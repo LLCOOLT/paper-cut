@@ -115,6 +115,12 @@ struct Reader {
   }
   std::vector<bool> defined(uint64_t count) { // "all defined", else a bit for each
     if (u8() != 0) {
+      // (a count from the header: never more than the bytes left could describe, a damaged or junk archive's
+      // count was a bad_alloc on the Downloads watcher's thread, which ended the game)
+      if (bad || count > uint64_t(n - at) * 8 + 8) {
+        bad = true;
+        return {};
+      }
       return std::vector<bool>(static_cast<size_t>(count), true);
     }
     return bits(count);
@@ -321,7 +327,10 @@ bool readStreams(Reader& r, Streams& s) {
         }
         uint64_t sum = 0;
         if (t == kSize) {
-          for (uint64_t j = 0; j + 1 < n; j++) {
+          for (uint64_t j = 0; j + 1 < n && !r.bad; j++) {
+            if (s.subSizes.size() >= 1000000) {
+              return false; // (more files than an archive this reads: a damaged one)
+            }
             const uint64_t size = r.num();
             s.subSizes.push_back(size);
             sum += size;
@@ -432,6 +441,9 @@ bool readFiles(Reader& r, std::vector<Entry>& entries) {
     }
     r.at = start;
     r.skip(size);
+  }
+  if (r.bad || emptyStream.size() < entries.size()) {
+    return false; // (a short empty-stream list: a damaged archive, never read past)
   }
   size_t empty = 0;
   for (size_t i = 0; i < entries.size(); i++) {

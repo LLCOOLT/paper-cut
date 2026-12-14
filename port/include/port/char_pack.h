@@ -24,17 +24,6 @@ extern "C" {
  * the ones that pass added to Play as's picks. Once. */
 void portCharPacksInit(void);
 
-/* A pack made in memory, not found in the mods folder: Link your Super Paper Mario's heroes (port/src/common/
- * spm_heroes_pc.c) serve a character.txt they write and the model and texture files of the player's own linked
- * disc. read(user, rel, max, size) gives one of its files whole ("character.txt", "a/<name>", "a/<name>-"),
- * malloc'd (NULL: none); every check a folder's pack gets is made on it alike. label: shown as its folder.
- * At any time after portCharPacksInit; the same label again is the pack already added. Its index, or -1 (the
- * table full, or refused: the log says why). */
-typedef void* (*PortCharPackSourceRead)(void* user, const char* rel, size_t max, size_t* size);
-int portCharPackAddSource(const char* label, PortCharPackSourceRead read, void* user);
-/* the pack was made in memory (portCharPackAddSource), not read from the mods folder */
-int portCharPackIsSource(int i);
-
 /* the packs found (refused ones too), in their folders' order */
 int portCharPackCount(void);
 const char* portCharPackId(int i);
@@ -52,6 +41,16 @@ const char* portCharPackName(int i, int lang, int upper, int utf8);
  * base's (docs/CHARACTER_PACKS.md, Fallbacks) */
 int portCharPackAnimCount(int i);
 #define PORT_CHAR_PACK_MARIO_ANIMS 196
+/* A partner's pack (character.txt's base a partner: goombella, koops, flurrie, yoshi, vivian, bobbery or mowz):
+ * the partner it dresses (party.h's id, 1 Goombella .. 7 Ms. Mowz), 0 for a Play as pack (or a refused one). It is
+ * a partner skin (port/include/port/costume.h, worn from the Wardrobe's Skin row of that partner), never a pick.
+ * portCharPackAnimTotal: the animations it is counted against (Mario's 196, or its partner's own);
+ * portCharPackStandIn: its own animation for the partner's want ("PKR_A_1"), NULL none; portCharPackScale: its size
+ * on top of the partner's height (1 for a Play as pack: its pick has its own). */
+int portCharPackPartner(int i);
+int portCharPackAnimTotal(int i);
+const char* portCharPackStandIn(int i, const char* want);
+float portCharPackScale(int i);
 
 /* the player's pick of pack (-1: none), kept in character_pack.txt in the user folder by its id */
 int portCharPackChosen(void);

@@ -27,6 +27,8 @@
 // Apply keeps what it replaced alive: the game may hold a message pointer or
 // an open file of the previous set.
 #include "port/mods.h"
+#include "port/code_import.h"
+#include "port/rel_pc.h"
 #include "port/translations.h"
 #include "port/char_pack.h"
 #include "port/lua_mods.h"
@@ -34,6 +36,9 @@
 #include "port/modes.h"
 #include "port/versus.h"
 #include "port/brothers.h"
+#include "port/coop_abilities.h"
+#include "port/coop_extras.h"
+#include "port/coop_partners.h"
 #include "port/story_test.h"
 #include "port/dungeon_master.h"
 #include "port/rules.h"
@@ -45,6 +50,7 @@
 #include "port/hd_textures.h"
 #include "port/remake_icons.h"
 #include "port/texture_packs.h"
+#include "port/sound_pack.h"
 #include "evt_asm.h"
 #include "../archipelago/ttyd_ap.h"
 #include "../archipelago/game_names.h"
@@ -425,6 +431,7 @@ struct Mod {
   bool enabled = true;
   PortModInfo info{};
   int files = 0, textures = 0, messages = 0, patches = 0;
+  int applies = 0, appliedData = 0, appliedTweaks = 0, notApplied = 0; // mod.json "applies" (a code mod's import)
   std::string warning; // the first patch that could not be applied
   std::vector<std::unique_ptr<Option>> options;
   struct MapSpec {
@@ -446,6 +453,8 @@ struct Mod {
   unsigned kinds = 0;
   bool pack = false;
   int online = PORT_MOD_ONLINE_OWN;
+  std::vector<std::string> startPaths; // its overlay files read only at the start (portModsReadAtStart), lower case
+  int characterFiles = 0;              // its a/ files that win (characters' models and textures)
 };
 
 // A mod's code (a library in lib/<platform>/, or built into the game): it
@@ -464,6 +473,13 @@ std::vector<std::unique_ptr<Mod>> sMods; // in order, the first winning
 bool sDisabledAll;
 bool sStarted; // the mods' code has been started (once, at the game's start)
 bool sLive;    // portModsInit ran: changes are applied (else a preview: the launcher's)
+// the files read only at the start (portModsReadAtStart), lower case: the mod whose copy wins, by id ("" none);
+// as this start had them, and now
+std::map<std::string, std::string> sStartWinners, sNowWinners;
+bool sStartWinnersKept;
+std::mutex sWinnersLock; // (sNowWinners: the game's file loads ask portModsOverlayOwner from their thread)
+// the mods' a/ files (characters' models and textures), lower case: the mod whose copy wins (portModsCharacterOwner)
+std::map<std::string, std::string> sCharacterFiles;
 std::map<std::string, Code> sCode;        // by mod id
 std::map<std::string, int> sOptionValues; // "id.key" -> value (mods/options.txt)
 // Settings a mod's code added (papercut_mod_api.h's PcModSettingsApi), by mod id: added again to the mod
@@ -898,6 +914,7 @@ void indexReflection() {
   for (int i = 0; i < portReflSymbolCount; i++) {
     sSymbols[portReflSymbols[i].name] = &portReflSymbols[i];
   }
+  sSymbols["portCodeKnobs"] = portCodeKnobsSymbol(); // (a code mod's tweaks, port/include/port/code_knobs.h)
   for (int i = 0; i < portReflEnumCount; i++) {
     sEnums[portReflEnums[i].name] = portReflEnums[i].value;
   }
@@ -915,6 +932,33 @@ void write(uint8_t* address, const void* data, size_t size) {
     sOriginal[address].assign(address, address + size);
   }
   memcpy(address, data, size);
+  // a REL's data: its fresh copy too, which each link of the REL starts from (port/include/port/rel_pc.h)
+  if (auto* fresh = reinterpret_cast<uint8_t*>(portRelSnapshotAt(address, size))) {
+    if (sOriginal.count(fresh) == 0) {
+      sOriginal[fresh].assign(fresh, fresh + size);
+    }
+    memcpy(fresh, data, size);
+  }
+}
+
+// The data a code mod's import names that the reflection table hasn't (a REL's, main.dol's other tables:
+// port/include/port/code_import.h), found once each.
+std::unordered_map<std::string, PortReflSymbol> sCodeSymbols;
+
+const PortReflSymbol* findSymbol(const std::string& name, std::string& why) {
+  if (const auto it = sSymbols.find(name); it != sSymbols.end()) {
+    return it->second;
+  }
+  if (const auto it = sCodeSymbols.find(name); it != sCodeSymbols.end()) {
+    return &it->second;
+  }
+  PortReflSymbol s{};
+  std::string whyNot;
+  if (!portCodeImportSymbol(name, &s, whyNot)) {
+    why = name.find("::") != std::string::npos ? whyNot : "no game data called " + name + " (docs/MOD_DATA.md lists them)";
+    return nullptr;
+  }
+  return &(sCodeSymbols[name] = s);
 }
 
 struct PatchValue {
@@ -1040,12 +1084,10 @@ bool resolveTarget(const std::string& text, std::vector<Place>& places, std::str
     why = "\"" + text + "\" is not a target (name, name[index], name.field...)";
     return false;
   }
-  const auto sym = sSymbols.find(parts[0].first);
-  if (sym == sSymbols.end()) {
-    why = "no game data called " + parts[0].first + " (docs/MOD_DATA.md lists them)";
+  const PortReflSymbol* s = findSymbol(parts[0].first, why);
+  if (s == nullptr) {
     return false;
   }
-  const PortReflSymbol* s = sym->second;
   std::vector<int> indexes;
   if (!resolveIndex(parts[0].second, s->count, indexes, why)) {
     why = parts[0].first + " " + why;
@@ -1243,6 +1285,17 @@ void describe(Mod& m, const Json& root) {
   mod->author = root.str("author");
   mod->description = root.str("description");
   mod->icon = root.str("icon"); // a PNG in the mod (the mod manager); else its icon.png
+  // what a GameCube code mod's import made of it (mods_install.cpp writes it): {"data": N, "tweaks": M, "left": K}
+  if (const Json* a = root.get("applies"); a != nullptr && a->type == Json::Object) {
+    const auto count = [a](const char* key) {
+      const Json* v = a->get(key);
+      return v != nullptr && v->type == Json::Number && v->n >= 0 && v->n < 1e9 ? int(v->n) : 0;
+    };
+    mod->applies = 1;
+    mod->appliedData = count("data");
+    mod->appliedTweaks = count("tweaks");
+    mod->notApplied = count("left");
+  }
   if (mod->id.empty()) {
     mod->error = "mod.json has no \"id\"";
   } else if (mod->id == "." || mod->id == ".." ||
@@ -1529,7 +1582,7 @@ void startCode() {
         SDL_CreateDirectory(dir.c_str());
         path = dir + "/" + rel.substr(rel.rfind('/') + 1);
         std::vector<uint8_t> bytes;
-        if (!mod.source->read(rel, bytes) || !SDL_SaveFile(path.c_str(), bytes.data(), bytes.size())) {
+        if (!mod.source->read(rel, bytes) || !portfile::writeAll(path, bytes.data(), bytes.size())) {
           sCode[mod.id].error = "its library can't be copied out of the zip";
           continue;
         }
@@ -1752,6 +1805,66 @@ aurora::texture::ReplacementGroup looseTextures(const std::string& root) {
   return group;
 }
 
+// Sound packs (port/include/port/sound_pack.h): each mod's sounds/ files by the game's sound name (the file's own
+// name, any case, its extension off), the higher mod first; read when the game first plays one
+struct SoundFile {
+  const Source* source;
+  std::string rel;
+};
+std::map<std::string, SoundFile> sSounds;
+PortSoundPackSource sSoundSource;
+
+std::string soundKey(const std::string& name) {
+  std::string key = name;
+  for (char& c : key) {
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  }
+  return key;
+}
+
+int soundHas(const char* name) { return sSounds.count(soundKey(name)) != 0 ? 1 : 0; }
+
+unsigned char* soundRead(const char* name, size_t* size) {
+  const auto it = sSounds.find(soundKey(name));
+  std::vector<uint8_t> bytes;
+  if (it == sSounds.end() || !it->second.source->read(it->second.rel, bytes) || bytes.empty()) {
+    return nullptr;
+  }
+  auto* out = static_cast<unsigned char*>(std::malloc(bytes.size()));
+  if (out != nullptr) {
+    std::memcpy(out, bytes.data(), bytes.size());
+    *size = bytes.size();
+  }
+  return out;
+}
+
+void applySounds() {
+  sSounds.clear();
+  for (size_t i = 0; i < sMods.size() && !sDisabledAll; i++) {
+    Mod& mod = *sMods[i];
+    if (!usable(mod) || mod.source == nullptr) {
+      continue;
+    }
+    for (const auto& [rel, size] : mod.source->list("sounds/")) {
+      const size_t slash = rel.find_last_of('/');
+      std::string file = slash == std::string::npos ? rel : rel.substr(slash + 1);
+      const size_t dot = file.find_last_of('.');
+      if (dot == std::string::npos || soundKey(file.substr(dot)) != ".WAV") {
+        continue;
+      }
+      sSounds.emplace(soundKey(file.substr(0, dot)), SoundFile{mod.source.get(), rel}); // (the higher mod's kept)
+    }
+  }
+  sSoundSource.has = soundHas;
+  sSoundSource.read = soundRead;
+  sSoundSource.generation++;
+  portSoundPackSetSource(&sSoundSource);
+  if (!sSounds.empty()) {
+    std::printf("[mods] sound packs: %zu sounds replaced\n", sSounds.size());
+    std::fflush(stdout);
+  }
+}
+
 // Textures: priority by order; the loose folder below every mod.
 void applyTextures() {
   for (auto& group : sTextureGroups) {
@@ -1878,19 +1991,38 @@ void applyOverlay() {
   auto files = std::make_unique<std::vector<OverlayFile>>();
   std::unordered_map<std::string, size_t> byPath; // lower-case disc path
   std::vector<AuroraOverlayFile> overlay;
+  std::map<std::string, std::string> winners, characters;
   for (auto& mod : sMods) {
     mod->files = 0;
-    if (!usable(*mod) || mod->source == nullptr) {
+    mod->startPaths.clear();
+    mod->characterFiles = 0;
+    if (mod->source == nullptr) {
       continue;
     }
+    const bool use = usable(*mod);
     for (const auto& [rel, size] : mod->source->list("overlay/")) {
       const std::string disc = lower(rel.substr(strlen("overlay")));
-      if (byPath.emplace(disc, files->size()).second) {
+      if (portModsReadAtStart(disc.c_str())) {
+        mod->startPaths.push_back(disc); // (an off mod's too: turned on, they wait for the next start)
+        if (use) {
+          winners.emplace(disc, mod->id);
+        }
+      }
+      if (use && byPath.emplace(disc, files->size()).second) {
         files->push_back({mod->source.get(), rel});
         overlay.push_back({nullptr, nullptr, size});
         mod->files++;
+        if (disc.rfind("/a/", 0) == 0) {
+          characters.emplace(disc, mod->id); // (a character's model or textures: portModsCharacterOwner)
+          mod->characterFiles++;
+        }
       }
     }
+  }
+  {
+    std::lock_guard lock(sWinnersLock);
+    sNowWinners.swap(winners);
+    sCharacterFiles.swap(characters);
   }
   for (const auto& [path, bytes] : sHostFiles) {
     if (byPath.emplace(lower(path), files->size()).second) {
@@ -1936,6 +2068,7 @@ void apply() {
   applyOverlay();
 
   applyTextures();
+  applySounds();
 
   // Messages: the first mod with a tag wins.
   auto messages = std::make_unique<Messages>();
@@ -2108,11 +2241,15 @@ void classify(Mod& mod) {
     mod.kinds |= any("patches/") ? PORT_MOD_KIND_DATA : 0;
     mod.kinds |= any("evt/") || !mod.maps.empty() ? PORT_MOD_KIND_SCRIPTS : 0;
     mod.kinds |= any("maps/") ? PORT_MOD_KIND_MAPS : 0;
+    mod.kinds |= any("sounds/") ? PORT_MOD_KIND_SOUNDS : 0;
+    mod.kinds |= any("creations/") ? PORT_MOD_KIND_CREATIONS : 0;
     mod.kinds |= mod.source->has("lua/main.lua") ? PORT_MOD_KIND_LUA : 0;
     mod.kinds |= mod.source->has("lang/pack.txt") ? PORT_MOD_KIND_LANG : 0;
   }
   mod.kinds |= hasCode(mod) ? PORT_MOD_KIND_CODE : 0;
-  const unsigned drawOnly = PORT_MOD_KIND_TEXTURES | PORT_MOD_KIND_LANG;
+  // (a sound pack is heard only, and creations are only offered in their lists: each player's own online)
+  const unsigned drawOnly =
+      PORT_MOD_KIND_TEXTURES | PORT_MOD_KIND_LANG | PORT_MOD_KIND_SOUNDS | PORT_MOD_KIND_CREATIONS;
   mod.online = (mod.kinds & ~drawOnly) == 0                     ? PORT_MOD_ONLINE_OWN
                : (mod.kinds & ~(drawOnly | PORT_MOD_KIND_LUA)) == 0 ? PORT_MOD_ONLINE_LUA
                                                                     : PORT_MOD_ONLINE_SHARED;
@@ -2150,7 +2287,8 @@ void publish() {
                  mod->enabled ? 1 : 0, mod->files, mod->textures, mod->messages, mod->patches,
                  mod->warning.empty() ? nullptr : mod->warning.c_str(), code, codeError, int(mod->options.size()),
                  mod->luaFiles, mod->kinds, mod->pack ? 1 : 0, mod->online,
-                 mod->source != nullptr ? mod->folder.c_str() : ""};
+                 mod->source != nullptr ? mod->folder.c_str() : "",
+                 mod->applies, mod->appliedData, mod->appliedTweaks, mod->notApplied};
     if (usable(*mod)) {
       const std::string scripts = (mod->scripts ? ", " + std::to_string(mod->scripts) + " scripts" : "") +
                                   (mod->mapEdits ? ", " + std::to_string(mod->mapEdits) + " map edits" : "");
@@ -2184,7 +2322,8 @@ std::string textureKey(const std::string& rel, std::string* label = nullptr) {
     *label = base;
   }
   char text[96];
-  std::snprintf(text, sizeof(text), "%ux%u_%016llx_%016llx_%u", key->width, key->height,
+  // (_m: Dolphin keeps a mipmapped texture's name apart from the same picture's without mipmaps)
+  std::snprintf(text, sizeof(text), "%ux%u%s_%016llx_%016llx_%u", key->width, key->height, key->mipmapped ? "_m" : "",
                 static_cast<unsigned long long>(key->textureHash),
                 static_cast<unsigned long long>(key->hasTlut ? key->tlutHash : 0), key->format);
   return text;
@@ -2326,6 +2465,7 @@ std::vector<TextureCollision> sTextureCollisions;
 bool sSafeMode;    // this start: every mod off
 bool sSafeDecided; // the launcher (or portModsInit) chose already
 int (*sSafeAsk)(const char* names);
+void (*sBeforeScan)(const char* userPath); // (portModsSetBeforeScan)
 std::string sStartingFile; // <user>/mods_starting.txt while this start is under way
 std::string sLastFailed;
 
@@ -2339,7 +2479,7 @@ void clearStart() {
 }
 
 void saveStart(const std::string& path, const std::string& names) {
-  if (SDL_SaveFile(path.c_str(), names.data(), names.size())) {
+  if (portfile::writeAll(path, names, portfile::kNoSync)) {
     sStartingFile = path;
     static bool sHooked;
     if (!sHooked) {
@@ -2398,6 +2538,9 @@ extern "C" {
 
 void portModsInit(const char* userPath, const char* cachePath) {
   sLive = true;
+  if (sBeforeScan != nullptr) {
+    sBeforeScan(userPath);
+  }
   sUserPath = userPath;
   sModsDir = sUserPath + "/mods";
   sDumpDir = std::string(cachePath) + "/texture_dumps";
@@ -2416,6 +2559,11 @@ void portModsInit(const char* userPath, const char* cachePath) {
   portModesRegisterMaps(); // the modes' maps (port/include/port/modes.h)
   portVersusRegisterMaps(); // the versus fight's map and hooks (port/include/port/versus.h)
   portBrothersRegister(); // Brothers mode's battle hooks (port/include/port/brothers.h)
+  portCoopPartnersRegister(); // co-op's own partners in battle (port/include/port/coop_partners.h)
+  portCoopExtrasRegister(); // players 3 and 4's own fighters in battle (port/include/port/coop_extras.h)
+  portCoopExtrasHudRegister(); // their HP bars (port/src/aurora/coop_extras_hud_aurora.c)
+  portCoopAbilitiesRegister(); // their companions' field moves (port/include/port/coop_abilities.h)
+  portCoopRelayRegister(); // the partner relay's free switch for players 3 and 4 (port/include/port/coop_partners.h)
   portDmRegister(); // dungeon master: player 2 plays the enemies (port/include/port/dungeon_master.h)
   portStoryModeRegister(); // story mode: battles that play themselves (port/include/port/rules.h)
   portStoryTestInit(); // tests: the story sweep's hooks, each only when its variable is set (port/include/port/story_test.h)
@@ -2425,6 +2573,8 @@ void portModsInit(const char* userPath, const char* cachePath) {
   readOptions();
   markStart(); // safe mode's file, while this start is under way (before any mod's code runs)
   apply();
+  sStartWinners = sNowWinners; // (the game's start: what Mario's model and the main text are read from)
+  sStartWinnersKept = true;
   startCode();
   sStarted = true;
   apply(); // the code's state, for the Mods tab
@@ -2624,7 +2774,123 @@ int portModsSetModMessage(const char* tag, const char* text) {
   return 0;
 }
 
+int portModsReadAtStart(const char* path) {
+  std::string p = lower(path != nullptr ? path : "");
+  if (!p.empty() && p[0] == '/') {
+    p.erase(0, 1);
+  }
+  if (p.rfind("msg/", 0) == 0) {
+    return endsWith(p, "/global.txt") ? 1 : 0;
+  }
+  if (p.rfind("a/", 0) != 0) {
+    return 0;
+  }
+  const std::string name = p.substr(2);
+  static const char* const kKept[] = {"a_mario", "b_mario", "c_mario", "d_mario", "e_mario", "c_pkr",
+                                      "c_pnk", "c_bomt_n", "c_babyyoshi", "c_windy", "c_vivian", "c_tyutyu",
+                                      "c_marco", "c_pguide", "c_kuri_h", "c_monban"};
+  for (const char* k : kKept) {
+    const size_t n = std::strlen(k);
+    // (the model, its textures "-", and its looks "_l", "_w"...: a Yoshi's colours "c_babyyoshi1"...)
+    if (name.compare(0, n, k) == 0 && (name.size() == n || name[n] == '-' || name[n] == '_' ||
+                                       std::isdigit(static_cast<unsigned char>(name[n])))) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+const char* portModsOverlayOwner(const char* path) {
+  std::string p = lower(path != nullptr ? path : "");
+  if (p.empty() || p[0] != '/') {
+    p.insert(0, "/");
+  }
+  static thread_local std::string sOwner;
+  std::lock_guard lock(sWinnersLock);
+  const auto it = sNowWinners.find(p);
+  if (it == sNowWinners.end()) {
+    return nullptr;
+  }
+  sOwner = it->second;
+  return sOwner.c_str();
+}
+
+const char* portModsCharacterOwner(const char* name) {
+  if (name == nullptr || name[0] == '\0') {
+    return nullptr;
+  }
+  static thread_local std::string sOwner;
+  std::lock_guard lock(sWinnersLock);
+  if (sCharacterFiles.empty()) {
+    return nullptr; // (no mod changes a character: asked per remake draw, so nothing made)
+  }
+  const std::string model = "/a/" + lower(name);
+  auto it = sCharacterFiles.find(model);
+  if (it == sCharacterFiles.end()) {
+    it = sCharacterFiles.find(model + "-");
+  }
+  if (it == sCharacterFiles.end()) {
+    return nullptr;
+  }
+  sOwner = it->second;
+  return sOwner.c_str();
+}
+
+int portModsCharacterFiles(int index) {
+  return sLive && index >= 0 && index < int(sMods.size()) ? sMods[size_t(index)]->characterFiles : 0;
+}
+
+int portModsRestartFiles(int index) {
+  if (!sLive || !sStartWinnersKept || index < 0 || index >= int(sMods.size())) {
+    return 0;
+  }
+  const Mod& mod = *sMods[size_t(index)];
+  const auto winner = [&mod](const std::map<std::string, std::string>& m, const std::string& p) {
+    const auto it = m.find(p);
+    return it != m.end() && it->second == mod.id;
+  };
+  int n = 0;
+  for (const std::string& p : mod.startPaths) {
+    n += winner(sStartWinners, p) != winner(sNowWinners, p) ? 1 : 0;
+  }
+  return n;
+}
+
 int portModsCount(void) { return int(sMods.size()); }
+
+extern "C++" std::string portModsPeek(const std::string& target) { // (C++: inside the C block)
+  indexReflection();
+  std::vector<Place> places;
+  std::string why;
+  if (!resolveTarget(target, places, why)) {
+    return "? " + why;
+  }
+  std::string out;
+  for (const Place& p : places) {
+    char num[64] = "?";
+    if ((p.kind == PORT_REFL_SIGNED || p.kind == PORT_REFL_UNSIGNED) && p.size >= 1 && p.size <= 8) {
+      unsigned long long u = 0;
+      memcpy(&u, p.address, p.size); // (little-endian hosts)
+      if (p.kind == PORT_REFL_SIGNED && p.size < 8) {
+        const int bits = int(p.size * 8);
+        std::snprintf(num, sizeof(num), "%lld", static_cast<long long>(u << (64 - bits)) >> (64 - bits));
+      } else {
+        std::snprintf(num, sizeof(num), p.kind == PORT_REFL_SIGNED ? "%lld" : "%llu", u);
+      }
+    } else if (p.kind == PORT_REFL_FLOAT && p.size == sizeof(float)) {
+      float f;
+      memcpy(&f, p.address, sizeof(f));
+      std::snprintf(num, sizeof(num), "%g", double(f));
+    } else if (p.kind == PORT_REFL_STRING && p.size == sizeof(const char*)) {
+      const char* s;
+      memcpy(&s, p.address, sizeof(s));
+      out += (out.empty() ? "" : ", ") + std::string("\"") + (s != nullptr ? s : "") + "\"";
+      continue;
+    }
+    out += (out.empty() ? "" : ", ") + std::string(num);
+  }
+  return out;
+}
 
 const PortModInfo* portModsGet(int index) {
   return index >= 0 && index < int(sMods.size()) ? &sMods[size_t(index)]->info : nullptr;
@@ -2669,6 +2935,9 @@ void portModsPreview(const char* userPath) {
   if (sLive || !sModsDir.empty()) {
     return;
   }
+  if (sBeforeScan != nullptr) {
+    sBeforeScan(userPath);
+  }
   sUserPath = userPath;
   sModsDir = sUserPath + "/mods";
   scan();
@@ -2705,6 +2974,7 @@ int portModsSafeMode(void) { return sSafeMode ? 1 : 0; }
 void portModsStartedOk(void) { clearStart(); }
 
 void portModsSetSafeAsk(int (*ask)(const char* names)) { sSafeAsk = ask; }
+void portModsSetBeforeScan(void (*before)(const char* userPath)) { sBeforeScan = before; }
 
 const char* portModsOnlineList(void) {
   static std::string sList;
@@ -2837,7 +3107,8 @@ void portModsTextureStats(PortTextureStats* out) {
     }
     out->files++;
     char loose[64];
-    std::snprintf(loose, sizeof(loose), "%ux%u_%u", key->width, key->height, key->format);
+    std::snprintf(loose, sizeof(loose), "%ux%u%s_%u", key->width, key->height, key->mipmapped ? "_m" : "",
+                  key->format);
     if (key->textureHash == aurora::texture::kWildcardTextureHash) {
       anyTexture.insert(loose);
     } else if (key->hasTlut && key->tlutHash == aurora::texture::kWildcardTlutHash) {
@@ -2882,7 +3153,8 @@ void portModsTextureStats(PortTextureStats* out) {
         out->dumped++;
         const auto key = aurora::texture::parse_replacement_filename(rel.substr(rel.rfind('/') + 1));
         char loose[64];
-        std::snprintf(loose, sizeof(loose), "%ux%u_%u", key->width, key->height, key->format);
+        std::snprintf(loose, sizeof(loose), "%ux%u%s_%u", key->width, key->height, key->mipmapped ? "_m" : "",
+                      key->format);
         if (packsOf.count(k) != 0 || anyTexture.count(loose) != 0 ||
             anyTlut.count(std::string(loose) + "_" + std::to_string(key->textureHash)) != 0) {
           out->dumpedCovered++;
@@ -3105,7 +3377,7 @@ bool portModsZipExtract(const std::string& zip, const std::string& from, const s
     const std::string path = to + "/" + out;
     const size_t slash = path.rfind('/');
     SDL_CreateDirectory(path.substr(0, slash).c_str());
-    if (!SDL_SaveFile(path.c_str(), bytes.data(), bytes.size())) {
+    if (!portfile::writeAll(path, bytes.data(), bytes.size(), portfile::kNoSync)) {
       why = std::string("can't write ") + path + ": " + SDL_GetError();
       return false;
     }
@@ -3153,6 +3425,25 @@ PortModProbe portModsProbeJson(const std::vector<uint8_t>& json) {
     }
   }
   return probe;
+}
+
+std::vector<std::string> portModsFiles(int index, const std::string& dir) {
+  std::vector<std::string> out;
+  if (index < 0 || index >= int(sMods.size()) || sMods[size_t(index)]->source == nullptr) {
+    return out;
+  }
+  for (const auto& [rel, size] : sMods[size_t(index)]->source->list(dir)) {
+    out.push_back(rel);
+  }
+  return out;
+}
+
+bool portModsReadFile(int index, const std::string& rel, std::vector<uint8_t>& out) {
+  if (index < 0 || index >= int(sMods.size()) || sMods[size_t(index)]->source == nullptr) {
+    return false;
+  }
+  const Source& src = *sMods[size_t(index)]->source;
+  return src.has(rel) && src.size(rel) <= 16u * 1024 * 1024 && src.read(rel, out);
 }
 
 bool portModsReadIcon(int index, std::vector<uint8_t>& out) {
@@ -3292,6 +3583,9 @@ const char* portModsFitMessage(const char* modded, const char* original) {
 }
 
 const char* portModMsgSearch(const char* tag, const char* langDir) {
+  if (tag == nullptr) {
+    return nullptr;
+  }
   std::lock_guard lock(sMessageLock);
   if (!sCodeMessages.empty()) {
     if (const auto it = sCodeMessages.find(tag); it != sCodeMessages.end()) {

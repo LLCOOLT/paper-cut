@@ -22,8 +22,8 @@ namespace modmgr {
 void install(const std::string& path);
 
 // The system's file or folder dialog, its choices installed. The desktop has
-// both; Android files only (content URIs); iOS neither (the Files app's mods
-// folder instead).
+// both; Android both (content URIs; a folder from its own folder picker, its
+// files copied in); iOS the document picker's.
 bool canPickFiles();
 bool canPickFolder();
 void pickFiles();
@@ -86,5 +86,9 @@ struct Recognised {
   std::string why;      // not ok: why not
 };
 Recognised recognise(const std::string& path);
+
+// How much of a mod made from a GameCube code mod applies (PortModInfo.applies), in the menu language: "Applies
+// fully", or "Partly applies: N changes don't run"; "" for any other mod. *full: it applies fully.
+std::string appliesWords(int index, bool* full = nullptr);
 
 } // namespace modmgr

@@ -2,7 +2,9 @@
 // looks players and the community make, from the mods folder. The choice (None, or each pack that
 // loaded) and, below it, every pack found: who made it, how many of Mario's animations it has of its own,
 // or why it wasn't loaded. Picking a pack sets Play as to the pick it plays as; it shows while Play as is
-// that pick. Drawn by the settings page's own controls: controller, keyboard, mouse and touch alike.
+// that pick. A partner's pack (its base a partner) is listed too: it is worn from the Wardrobe's Skin row of
+// that partner (port/include/port/costume.h), never picked here. Drawn by the settings page's own controls:
+// controller, keyboard, mouse and touch alike.
 #include "port/char_pack.h"
 #include "port/play_as_picks.h"
 #include "port/settings.h"
@@ -73,8 +75,9 @@ void set(int v) {
 
 void section(int) {
   names();
-  portui::hint("A character pack is a Play as look made by players: a folder in the mods folder with a "
-               "character.txt. It plays exactly as the pick it is made over; only the look, name and voice change.");
+  portui::hint("A character pack is a look made by players: a folder in the mods folder with a character.txt. "
+               "It plays exactly as the one it is made over; only the look, name and voice change. A partner's "
+               "pack is worn from that partner's Skin row in the Wardrobe.");
   if (portCharPackCount() == 0) {
     ImGui::TextDisabled("%s", portTr("No character packs in the mods folder."));
     return;
@@ -82,7 +85,21 @@ void section(int) {
   for (int i = 0; i < portCharPackCount(); i++) {
     const PortPick* p = portPick(portCharPackPick(i));
     ImGui::PushID(i);
-    if (p != nullptr) {
+    if (p == nullptr && portCharPackPartner(i) != 0) {
+      // a partner's pack: a partner skin
+      static const char* const kPartner[8] = {"",       "Goombella", "Koops",  "Bobbery",
+                                              "Yoshi",  "Flurrie",   "Vivian", "Ms. Mowz"};
+      const char* n = portCharPackName(i, portTrLanguage() < 5 ? portTrLanguage() : 0, 0, 1);
+      ImGui::BulletText("%s", n != nullptr ? n : portCharPackId(i));
+      ImGui::SameLine();
+      ImGui::TextDisabled("%s", portTrf("by %s, version %s", portCharPackAuthor(i)[0] ? portCharPackAuthor(i) : "?",
+                                        portCharPackVersion(i)[0] ? portCharPackVersion(i) : "?"));
+      ImGui::Indent();
+      ImGui::TextWrapped("%s", portTrf("Dresses %s: %d of %d animations of its own. Wear it from the Wardrobe.",
+                                       portTr(kPartner[portCharPackPartner(i)]), portCharPackAnimCount(i),
+                                       portCharPackAnimTotal(i)));
+      ImGui::Unindent();
+    } else if (p != nullptr) {
       ImGui::BulletText("%s", p->name);
       ImGui::SameLine();
       ImGui::TextDisabled("%s", portTrf("by %s, version %s", portCharPackAuthor(i)[0] ? portCharPackAuthor(i) : "?",

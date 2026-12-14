@@ -28,6 +28,8 @@ struct Known {
 struct Code {
   std::string name;
   const Known* known = nullptr;
+  std::string lines; // its code lines ("04xxxxxx yyyyyyyy", one per line): a code Paper Cut doesn't know may be
+                     // plain writes a code mod's import can match (port/include/port/code_import.h)
 };
 
 struct CodeFile {

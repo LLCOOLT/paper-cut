@@ -24,6 +24,11 @@ typedef enum PortReflKind {
 
 typedef struct PortReflStruct PortReflStruct;
 
+/* gcOffset of a field the GameCube's struct hasn't (one Paper Cut added) */
+#define PORT_REFL_NOT_ON_DISC 0xFFFFFFFFu
+
+/* The gc* members are the GameCube's layout of the same (big-endian, 32-bit
+ * pointers), for a modded disc's main.dol (port/mods/code_import.cpp). */
 typedef struct PortReflField {
     const char* name;
     int kind;                    /* PortReflKind */
@@ -31,6 +36,8 @@ typedef struct PortReflField {
     size_t size;                 /* of one element */
     int count;                   /* 1, or the array's length (all dimensions) */
     const PortReflStruct* type;  /* PORT_REFL_STRUCT */
+    unsigned gcOffset;           /* or PORT_REFL_NOT_ON_DISC */
+    unsigned gcSize;             /* of one element */
 } PortReflField;
 
 struct PortReflStruct {
@@ -38,6 +45,7 @@ struct PortReflStruct {
     size_t size;
     int fieldCount;
     const PortReflField* fields;
+    unsigned gcSize;             /* 0: not on the disc */
 };
 
 typedef struct PortReflSymbol {
@@ -47,7 +55,24 @@ typedef struct PortReflSymbol {
     size_t size;                 /* of an element */
     int count;                   /* elements */
     const PortReflStruct* type;  /* PORT_REFL_STRUCT */
+    unsigned gcAddress;          /* in main.dol; 0: not known */
+    unsigned gcSize;             /* of an element */
 } PortReflSymbol;
+
+/* main.dol's source files by address (the decomp's splits), sorted: what a
+ * modded disc's change that patches can't name is part of. */
+typedef struct PortReflDolFile {
+    unsigned start, end;
+    const char* file;            /* "battle/battle_unit.c" */
+    int code;                    /* code (else data) */
+} PortReflDolFile;
+
+/* Every described struct by name (its tag, and each typedef of it): the type
+ * a code mod's data symbol has in its source (port/mods/code_import.cpp). */
+typedef struct PortReflType {
+    const char* name;
+    const PortReflStruct* type;
+} PortReflType;
 
 typedef struct PortReflEnum {
     const char* name;
@@ -58,6 +83,10 @@ extern const PortReflSymbol portReflSymbols[];
 extern const int portReflSymbolCount;
 extern const PortReflEnum portReflEnums[];
 extern const int portReflEnumCount;
+extern const PortReflType portReflTypes[];
+extern const int portReflTypeCount;
+extern const PortReflDolFile portReflDolFiles[];
+extern const int portReflDolFileCount;
 
 #ifdef __cplusplus
 }

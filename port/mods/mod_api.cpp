@@ -22,11 +22,13 @@
 // unloaded: turning one off or on takes effect at the next start.
 #include "port/file_pc.h"
 #include "port/hook_slot.h"
+#include "port/registry_full.h"
 #include "port/hook_list.h"
 #include "port/layout.h"
 #include "port/lua_mods.h"
 #include "port/mod_host.h"
 #include "port/mods.h"
+#include "port/tr.h"
 #include "../archipelago/ttyd_ap.h"
 #include "evt_asm.h"
 #include "papercut_mod_api.h"
@@ -57,6 +59,13 @@
 constexpr uint32_t kOldestApi = 2;
 // The old API's number (ttyd_mod.h): loaded, with a note, until the next release.
 constexpr int kOldApi = 1;
+// The old API's headers' layout (ttyd_mod.h's TTYD_MOD_API_VERSION, which its TTYD_MOD_ENTRY exports as
+// ttyd_mod_api_version): a library built against other headers (0.6.0's had none: 1) reads the game's structs at the
+// wrong offsets, so it is refused before any of its code runs, its name in the notice
+constexpr int kOldLayout = 2;
+extern "C" void portSaveStateNoticeMade(const char* shown, const char* english); // (port/savestate.h: game types)
+static std::string sRefusedEnglish; // the mods refused so (their ids), told once in the game
+static int sRefusedWait = 0;        // (frames into the game before the notice: past the start's own)
 
 // The old mod API as the game provides it: ttyd_mod.h's struct, declared here
 // without the game's headers (the same layout: every member a pointer or int).
@@ -553,6 +562,14 @@ int framePreHook() {
 #ifdef PORT_HOOK_PROFILE
   profileFrame();
 #endif
+  if (!sRefusedEnglish.empty() && ++sRefusedWait == 300) { // (about 5 seconds in: past the start's own notices)
+    const std::string english =
+        "Code mods not started, built for another Paper Cut: " + sRefusedEnglish + ". The Mods tab says more.";
+    const char* shown = portTrf("Code mods not started, built for another Paper Cut: %s. The Mods tab says more.",
+                                sRefusedEnglish.c_str());
+    portSaveStateNoticeMade(shown, english.c_str());
+    sRefusedEnglish.clear();
+  }
   portApFrame(); // an Archipelago session's sync
   fire(sFrame);
   if (!sEvents.empty()) {
@@ -651,7 +668,7 @@ Running* start(const char* modId, const char* dataDir, ModInit init, PcModInit p
   } else {
     r->api = kOldApi;
     ModApi& a = r->oldApi;
-    a.version = 1;
+    a.version = kOldLayout;
     a.gameId = PORT_GAME_ID;
     a.modId = r->id.c_str();
     a.dataDir = r->dataDir.c_str();
@@ -732,6 +749,7 @@ void portModHostAddHook(int kind, int slot, void* fn) {
   if (addHook(kind, slot, fn) != 0) {
     std::fprintf(stderr, "[hooks] FULL: Paper Cut's own hook (kind %d) on slot %d not added (PORT_HOOK_MAX %d)\n",
                  kind, slot, PORT_HOOK_MAX);
+    portRegistryFull("a hook slot's Paper Cut hooks (PORT_HOOK_MAX)", PORT_HOOK_MAX);
   }
 }
 
@@ -771,6 +789,19 @@ const char* portModHostLoadLibrary(const char* modId, const char* libPath, const
   }
   if (init == nullptr) {
     why = "its library has no entry point (the mod SDK's PCMOD_ENTRY)";
+    return why.c_str();
+  }
+  // the old API: only a library built against this release's headers (nothing of it runs otherwise: no crash)
+  const auto layoutOf = reinterpret_cast<int (*)(void)>(SDL_LoadFunction(lib, "ttyd_mod_api_version"));
+  const int layout = layoutOf != nullptr ? layoutOf() : 1;
+  if (layout != kOldLayout) {
+    why = std::string(modId) + " was built for " +
+          (layout < kOldLayout ? "an older Paper Cut (0.6.0 or before)" : "a newer Paper Cut") +
+          " and reads the game's data where it no longer is, so it wasn't started. Its maker can rebuild it with the "
+          "mod SDK, which keeps working across releases";
+    SDL_Log("mods: %s: refused, built against ttyd_mod.h API %d (this game's: %d)", modId, layout, kOldLayout);
+    sRefusedEnglish += (sRefusedEnglish.empty() ? "" : ", ") + std::string(modId);
+    sRefusedWait = 0;
     return why.c_str();
   }
   return start(modId, dataDir, init, nullptr, 0, why) != nullptr ? nullptr : why.c_str();

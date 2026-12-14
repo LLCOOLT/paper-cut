@@ -38,6 +38,13 @@ typedef struct PortModInfo {
     int pack;          /* a language pack only (a folder with lang/pack.txt and no mod.json) */
     int online;        /* PORT_MOD_ONLINE_*: what online play asks of it */
     const char* folder; /* its folder's or file's name in the mods folder ("" built in) */
+    /* A mod made from a GameCube disc mod's code files (mod.json "applies", port/include/port/code_import.h):
+     * applies 1, the data changes and code tweaks that came across, and the changes that don't run (its
+     * not_imported.txt lists them); applies 0 for any other mod. */
+    int applies;
+    int appliedData;
+    int appliedTweaks;
+    int notApplied;
 } PortModInfo;
 
 /* What a mod holds (PortModInfo.kinds). */
@@ -51,6 +58,8 @@ enum {
     PORT_MOD_KIND_CODE = 1 << 6,     /* lib/ or built in */
     PORT_MOD_KIND_LANG = 1 << 7,     /* lang/pack.txt: a language pack for Paper Cut's menus */
     PORT_MOD_KIND_MAPS = 1 << 8,     /* maps/<room>.json: map edits (port/include/port/map_edits.h) */
+    PORT_MOD_KIND_SOUNDS = 1 << 9,   /* sounds/<SFX name>.wav: a sound pack (port/include/port/sound_pack.h) */
+    PORT_MOD_KIND_CREATIONS = 1 << 10, /* creations/: levels, Troubles, battles, enemies (port/include/port/creations.h) */
 };
 
 /* Online play and a mod (PortModInfo.online): draw-only mods (textures, a
@@ -79,6 +88,9 @@ void portModsStartedOk(void);
  * (no launcher, or it skipped to the disc): names as above; returns 1 for
  * safe mode. Set by the mod manager (port/settings/features/mods_manager.cpp). */
 void portModsSetSafeAsk(int (*ask)(const char* names));
+/* Called once at the top of portModsInit and portModsPreview, before the mods folder is first read (the mods tried
+ * in an earlier session moved out: port/settings/mods_try.h). Set at start by a feature's static initializer. */
+void portModsSetBeforeScan(void (*before)(const char* userPath));
 
 /* Language packs and mods' lang/ (port/settings/tr.cpp): the folder in the
  * mods folder is turned off in mods.txt (by its mod.json id, else its name). */
@@ -89,6 +101,26 @@ const char* portModsPath(int index);
 /* Moves mod index out of the mods folder into <user>/mods_old/ (kept there,
  * not deleted) and reads the folder again; NULL, or why it couldn't. */
 const char* portModsRemove(int index);
+
+/* A disc file the game reads once, when it starts, and keeps: Mario's models (a/a_mario..., b_ to e_mario: his
+ * looks, their textures "-" and back views), the partners' field models (c_pkr, c_pnk...) and the main text
+ * (msg/<language>/global.txt). A mod's copy of one shows after a restart. path: the disc's, '/' in front or not. */
+int portModsReadAtStart(const char* path);
+/* How many of mod index's overlay files read only at the start (portModsReadAtStart) the game has from somewhere
+ * else than now: the mod was installed, turned on or off, or moved since this start, so they change at the next
+ * start (Mario still the disc's after a skin mod is turned on). 0 none, or not in the game. */
+int portModsRestartFiles(int index);
+/* The id of the mod whose overlay serves a file read only at the start (portModsReadAtStart), or NULL (the disc's,
+ * or the host's own): for the log of what the game read (filemgr.c). Thread safe; the text lasts until the next
+ * call on the same thread. */
+const char* portModsOverlayOwner(const char* path);
+/* The id of the first mod on whose overlay replaces or adds the character file a/<name> or its textures a/<name>-
+ * (name: a model's, "a_mario"), or NULL. Remake characters, drawing the remake's model over such a character, says
+ * so once a start (remake_3d_pc.c). Thread safe; the text lasts until the next call on the same thread. */
+const char* portModsCharacterOwner(const char* name);
+/* How many of mod index's a/ files (characters' models and textures) are the ones the game reads: Remake
+ * characters draws the remake's models over them (the Mods card says so). 0 none, or not in the game. */
+int portModsCharacterFiles(int index);
 
 enum {
     PORT_MOD_CODE_NONE,             /* no code */
@@ -282,8 +314,17 @@ struct PortModProbe {
 PortModProbe portModsProbe(const std::string& path, bool isZip);
 /* The same from a mod.json's bytes alone (a mod inside a .7z, which Source can't open). */
 PortModProbe portModsProbeJson(const std::vector<uint8_t>& json);
+/* (A modded disc's main.dol and RELs, imported: port/include/port/code_import.h.) */
+
+/* Tests: a patch target's value in memory now ("itemDataTable[148].buy_price", "hei/unit_kuriboo::unit_kuriboo.maxHp"),
+ * as text; each element's, comma-separated, for one with [*]; "?" and why when it isn't one. */
+std::string portModsPeek(const std::string& target);
 /* Mod index's icon file (mod.json "icon", else icon.png), read; false if none. */
 bool portModsReadIcon(int index, std::vector<uint8_t>& out);
+/* Mod index's files under dir ("creations/": paths from the mod's top, as list gives them), and one of them read
+ * (at most 16 MB); for features that read a part of a mod themselves (Your creations as a mod: creations.cpp) */
+std::vector<std::string> portModsFiles(int index, const std::string& dir);
+bool portModsReadFile(int index, const std::string& rel, std::vector<uint8_t>& out);
 /* A game name's address, as a mod's script names it (a function, a variable,
  * file::name for a file's static); nullptr and why if there's none. */
 void* portModsGameAddress(const std::string& name, std::string& why);

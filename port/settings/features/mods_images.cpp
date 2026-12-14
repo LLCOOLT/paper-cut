@@ -3,11 +3,14 @@
 // the patched image is a temporary file deleted again, and a modded image is only read.
 #include "../mods_images.h"
 
+#include "port/mods.h"
+#include "port/code_import.h"
 #include "port/patch_apply.h"
 #include "port/tr.h"
 #include "../file_util.h"
 
 #include <SDL3/SDL.h>
+#include <dolphin/dvd.h>
 
 #include <algorithm>
 #include <cctype>
@@ -15,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <mutex>
 #include <system_error>
 #include <vector>
@@ -90,6 +94,8 @@ struct KeepCtx {
   std::string out;
   Overlay* result;
   bool failed = false;
+  std::vector<std::string> code; // the code files it changed, by path
+  std::vector<std::pair<uint64_t, uint32_t>> codeAt; // and where each is in the image
 };
 
 bool codeFile(const std::string& path) {
@@ -106,7 +112,9 @@ int keepFile(void* user, const char* path, uint64_t at, uint32_t size) {
     return 1;
   }
   if (codeFile(p)) {
-    c->result->code++; // (Paper Cut runs its own build of the game's code: a changed .rel or main.dol does nothing)
+    c->result->code++; // (Paper Cut runs its own build of the game's code: a changed .rel is imported, not kept)
+    c->code.push_back(p.substr(1));
+    c->codeAt.emplace_back(at, size);
     return 0;
   }
   const std::string host = c->out + "/overlay" + p;
@@ -137,6 +145,33 @@ int keepFile(void* user, const char* path, uint64_t at, uint32_t size) {
   return 0;
 }
 
+// an image's main.dol (its offset in the disc header, its length from its sections)
+bool readDol(IoFile& image, uint64_t imageSize, std::vector<uint8_t>& out) {
+  uint8_t at[4];
+  if (ioRead(&image, 0x420, at, sizeof(at)) != sizeof(at)) {
+    return false;
+  }
+  const uint64_t dol = uint64_t(at[0]) << 24 | uint32_t(at[1]) << 16 | uint32_t(at[2]) << 8 | at[3];
+  uint8_t head[0x100];
+  if (dol == 0 || dol + sizeof(head) > imageSize || ioRead(&image, dol, head, sizeof(head)) != sizeof(head)) {
+    return false;
+  }
+  const auto be = [&head](size_t k) {
+    return uint32_t(head[k]) << 24 | uint32_t(head[k + 1]) << 16 | uint32_t(head[k + 2]) << 8 | head[k + 3];
+  };
+  uint64_t size = sizeof(head);
+  for (int i = 0; i < 18; i++) {
+    if (be(0x90 + i * 4) != 0) {
+      size = std::max<uint64_t>(size, uint64_t(be(i * 4)) + be(0x90 + i * 4));
+    }
+  }
+  if (size > (64u << 20) || dol + size > imageSize) {
+    return false;
+  }
+  out.resize(size_t(size));
+  return ioRead(&image, dol, out.data(), out.size()) == static_cast<int64_t>(out.size());
+}
+
 // source's files against target's, the changed ones kept in out (result filled; false with why)
 bool diff(IoFile& source, uint64_t sourceSize, IoFile& target, uint64_t targetSize, const std::string& out,
           const Progress& progress, Overlay& result) {
@@ -156,7 +191,74 @@ bool diff(IoFile& source, uint64_t sourceSize, IoFile& target, uint64_t targetSi
     result.why = why[0] != '\0' ? portTr(why) : portTr("The disc images couldn't be compared.");
     return false;
   }
-  if (result.files == 0) {
+  // main.dol and the RELs: their data and known code tweaks imported, the rest listed (port/mods/code_import.cpp)
+  PortCodeImportInput in;
+  if (result.system & PORT_DISC_DOL) {
+    if (!readDol(source, sourceSize, in.dol) || !readDol(target, targetSize, in.moddedDol)) {
+      in.dol.clear();
+      in.moddedDol.clear();
+      result.codeLeft = true;
+      result.left++;
+      result.notImported.push_back("main.dol: it couldn't be read as the game's code, so nothing in it is applied.");
+    }
+  }
+  std::vector<std::string> otherCode;
+  if (!ctx.code.empty()) {
+    // the release's files where its image has them
+    struct Found {
+      std::map<std::string, std::pair<uint64_t, uint32_t>> at;
+      static int add(void* user, const char* path, uint64_t offset, uint32_t size) {
+        static_cast<Found*>(user)->at[lower(path)] = {offset, size};
+        return 0;
+      }
+    } found;
+    char why[200] = "";
+    portDiscListFiles(&s, Found::add, &found, why, sizeof(why));
+    const auto read = [](IoFile& f, uint64_t at, uint32_t size, std::vector<uint8_t>& out) {
+      out.resize(size);
+      return ioRead(&f, at, out.data(), size) == static_cast<int64_t>(size);
+    };
+    for (size_t i = 0; i < ctx.code.size(); i++) {
+      const std::string path = lower(ctx.code[i]);
+      const auto it = found.at.find("/" + path);
+      PortCodeImportInput::Rel rel;
+      if (path.rfind("rel/", 0) == 0 && endsWith(path, ".rel") && path.find('/', 4) == std::string::npos &&
+          it != found.at.end() && read(source, it->second.first, it->second.second, rel.release) &&
+          read(target, ctx.codeAt[i].first, ctx.codeAt[i].second, rel.modded)) {
+        rel.area = path.substr(4, path.size() - 8);
+        in.rels.push_back(std::move(rel));
+      } else {
+        otherCode.push_back(ctx.code[i]);
+      }
+    }
+  }
+  if (!in.moddedDol.empty() || !in.rels.empty()) {
+    if (!importCode(in, out, result)) {
+      return false;
+    }
+  }
+  if (!otherCode.empty()) {
+    result.codeLeft = true;
+    result.left += int(otherCode.size());
+    std::string names;
+    for (size_t i = 0; i < otherCode.size() && i < 8; i++) {
+      names += (i == 0 ? "" : ", ") + otherCode[i];
+    }
+    if (otherCode.size() > 8) {
+      names += " and " + std::to_string(otherCode.size() - 8) + " more";
+    }
+    result.notImported.push_back(std::to_string(otherCode.size()) + " of the game's code files (" + names +
+                                 ") that aren't on your disc, or not as the game's areas: Paper Cut runs its own "
+                                 "build of the game's code, so their changes don't run.");
+  }
+  if (!result.notImported.empty()) {
+    std::string text = "What this mod's disc changes that Paper Cut couldn't import:\n\n";
+    for (const std::string& line : result.notImported) {
+      text += (line.rfind("  ", 0) == 0 ? "  " : "- ") + line + "\n";
+    }
+    portfile::writeAll(out + "/not_imported.txt", text.data(), text.size());
+  }
+  if (result.files == 0 && result.data == 0 && result.tweaks == 0) {
     result.why = result.code > 0 || (result.system & PORT_DISC_DOL)
                      ? portTr("It only changes the game's code, which Paper Cut doesn't run: there's nothing to add. "
                               "Look for a Paper Cut version of this mod.")
@@ -405,6 +507,97 @@ Overlay fromImage(const std::string& image, const std::string& userDir, const st
   result.disc = best->path;
   result.ok = diff(src, best->size, img, size, out, progress, result);
   return result;
+}
+
+bool importCode(const PortCodeImportInput& in, const std::string& out, Overlay& result) {
+  const PortCodeImport im = portCodeImport(in);
+  for (const std::string& line : im.log) {
+    std::printf("%s\n", line.c_str());
+  }
+  std::fflush(stdout);
+  if (!im.patches.empty()) {
+    const std::string dir = out + "/patches";
+    SDL_CreateDirectory(dir.c_str());
+    if (!portfile::writeAll(dir + "/code_import.txt", im.patches.data(), im.patches.size())) {
+      result.why = portTr("The mod's files couldn't be written (is the storage full?).");
+      return false;
+    }
+  }
+  result.data += im.data;
+  result.tweaks += im.tweaks;
+  result.left += im.left;
+  result.codeLeft = result.codeLeft || im.left > 0;
+  for (const std::string& line : im.notApplied) {
+    result.notImported.push_back(line);
+  }
+  if (!result.notImported.empty()) {
+    std::string text = "What this mod changes that doesn't apply in Paper Cut:\n\n";
+    for (const std::string& line : result.notImported) {
+      text += (line.rfind("  ", 0) == 0 ? "  " : "- ") + line + "\n";
+    }
+    portfile::writeAll(out + "/not_imported.txt", text.data(), text.size());
+  }
+  return true;
+}
+
+bool releaseFile(const std::string& userDir, const std::string& gameId, const std::string& discPath,
+                 std::vector<uint8_t>& out) {
+  const std::string want = lower(discPath);
+  for (const Disc& disc : playerDiscs(userDir)) {
+    if (disc.id != gameId) {
+      continue;
+    }
+    IoFile f;
+    f.io = SDL_IOFromFile(disc.path.c_str(), "rb");
+    if (f.io == nullptr) {
+      continue;
+    }
+    if (want == "/main.dol") {
+      if (readDol(f, disc.size, out)) {
+        return true;
+      }
+      continue;
+    }
+    struct Find {
+      std::string want;
+      uint64_t at = 0;
+      uint32_t size = 0;
+      bool found = false;
+      static int on(void* user, const char* path, uint64_t offset, uint32_t size) {
+        auto* fd = static_cast<Find*>(user);
+        if (lower(path) == fd->want) {
+          fd->at = offset;
+          fd->size = size;
+          fd->found = true;
+          return 1;
+        }
+        return 0;
+      }
+    } find{want};
+    const PortPatchReader r{&f, ioRead, disc.size};
+    char why[200] = "";
+    portDiscListFiles(&r, Find::on, &find, why, sizeof(why));
+    if (find.found) {
+      out.resize(find.size);
+      if (ioRead(&f, find.at, out.data(), find.size) == static_cast<int64_t>(find.size)) {
+        return true;
+      }
+    }
+  }
+  if (want == "/main.dol" || gameId != PORT_GAME_ID) {
+    return false;
+  }
+  // the disc the game has open (its code files are never a mod's: the overlay keeps none)
+  DVDFileInfo info;
+  if (!DVDOpen(discPath.c_str(), &info)) {
+    return false;
+  }
+  const s32 length = static_cast<s32>(info.length);
+  out.assign((size_t(length) + 31) & ~size_t(31), 0);
+  const bool ok = DVDReadPrio(&info, out.data(), static_cast<s32>(out.size()), 0, 2) >= length;
+  DVDClose(&info);
+  out.resize(ok ? size_t(length) : 0);
+  return ok;
 }
 
 } // namespace modimg

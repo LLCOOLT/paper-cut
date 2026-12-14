@@ -4,6 +4,7 @@
 // textures dumped as PNGs on one key, to make a pack from. The Start menu's form (the game's UI kit) and the full
 // page's section (with the packs' thumbnails) show the same list.
 #include "../hd/hd_core.h"
+#include "../launcher_shot.h"
 #include "../hd/pack_compress.h"
 #include "../file_util.h"
 
@@ -42,6 +43,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <exception>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -91,8 +93,14 @@ std::string cacheDir() {
 
 fs::path u8path(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
 std::string fromPath(const fs::path& p) {
-  const std::u8string u = p.generic_u8string();
-  return std::string(u.begin(), u.end());
+  // (a name that isn't valid UTF-16 on Windows, an unpaired surrogate, throws here: a pack's file named so
+  // ended the game at its start, the scan being on the main thread and the watch thread; "" leaves it out)
+  try {
+    const std::u8string u = p.generic_u8string();
+    return std::string(u.begin(), u.end());
+  } catch (const std::exception&) {
+    return {};
+  }
 }
 
 std::string lower(std::string s) {
@@ -869,6 +877,7 @@ ImTextureID thumbOf(const Pack& p) {
   if (readPackFile(p, p.thumb, bytes) && bytes.size() < (8u << 20) && decodePng(bytes, img) && img.w <= 1024 &&
       img.h <= 1024) {
     tex = aurora_imgui_add_texture(uint32_t(img.w), uint32_t(img.h), img.px.data());
+    launcherShotTexture(tex, img.w, img.h, img.px.data()); // (so the UI captures draw it too)
   }
   sThumbs[key] = tex;
   return tex;
@@ -1013,6 +1022,9 @@ aurora::texture::ReplacementGroup portTexPacksGroup(const std::string& root) {
     std::printf("[texpacks] packs in %s, compressed copies in %s, dumps to %s\n", root.c_str(), cacheDir().c_str(),
                 dumpsDir().c_str());
   }
+  // $TTYD_TEXPACKS_PREVIEW=0 (tests): no previews read ahead (a .dds's small levels, drawn until the picture is in)
+  const char* previewEnv = SDL_getenv("TTYD_TEXPACKS_PREVIEW");
+  const bool preview = previewEnv == nullptr || std::strcmp(previewEnv, "0") != 0;
   auto packs = scan(root);
   int files = 0, on = 0;
   const bool remake = remakeShown();
@@ -1030,8 +1042,11 @@ aurora::texture::ReplacementGroup portTexPacksGroup(const std::string& root) {
       f.transcode = mode != kAsIs && endsWith(lower(rel), ".png");
       f.vpath = p->vroot + (f.transcode ? rel.substr(0, rel.size() - 4) + ".dds" : rel);
       sRefs.push_back(std::move(f));
-      const auto reg =
-          aurora::texture::register_virtual_replacement(sRefs.back().vpath, {readRef, &sRefs.back()}, {.priority = 0});
+      // (a compressed copy's mips are made here from its top level: drawn down to the game texture's size even where
+      // the game doesn't mipmap it; a pack's own DDS levels and _mipN files only where it does, as in Dolphin, #109)
+      const auto reg = aurora::texture::register_virtual_replacement(
+          sRefs.back().vpath, {readRef, &sRefs.back()},
+          {.priority = 0, .preview = preview, .mipsFromBase = sRefs.back().transcode});
       if (reg.id != 0) {
         group.registrations.push_back(reg);
         files++;

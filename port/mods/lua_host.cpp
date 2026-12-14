@@ -822,12 +822,12 @@ bool unpack(lua_State* L, const std::string& in, size_t& at, int depth) {
   }
   case 's': {
     uint32_t n;
-    if (at + 4 > in.size()) {
+    if (in.size() - at < 4) {
       return false;
     }
     std::memcpy(&n, in.data() + at, sizeof(n));
     at += 4;
-    if (at + n > in.size()) {
+    if (n > in.size() - at) {
       return false;
     }
     lua_pushlstring(L, in.data() + at, n);
@@ -901,12 +901,12 @@ void appendString(std::string& out, const std::string& s) {
 
 bool readString(const std::string& in, size_t& at, std::string& s) {
   uint32_t n;
-  if (at + 4 > in.size()) {
+  if (in.size() - at < 4) {
     return false;
   }
   std::memcpy(&n, in.data() + at, 4);
   at += 4;
-  if (at + n > in.size()) {
+  if (n > in.size() - at) {
     return false;
   }
   s.assign(in.data() + at, n);

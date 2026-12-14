@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-#define PORT_HOOK_MAX 48 /* (the frame slot alone takes ~20 of Paper Cut's own, plus the mods') */
+#define PORT_HOOK_MAX 64 /* (the frame slot alone takes ~49 of Paper Cut's own since players 3 and 4, plus the mods') */
 
 typedef struct PortHookSlot {
     int active;                  /* any hook: the dispatcher's fast path is off */

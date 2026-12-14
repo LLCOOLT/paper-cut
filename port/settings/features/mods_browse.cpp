@@ -10,10 +10,15 @@
 #include "../launcher_style.h"
 #include "../settings_ui.h"
 
+#include "../mod_manager.h" // appliesWords
+#include "../file_util.h"   // writeAll
+#include "port/mem_guard.h"
 #include "port/detach.h"
+#include "port/discover.h"
 #include "port/http.h"
 #include "port/json.h"
 #include "port/labs.h"
+#include "port/mods.h"
 #include "port/offscreen.h"
 #include "port/settings.h"
 #include "port/tr.h"
@@ -38,6 +43,10 @@
 #include <set>
 #include <string>
 #include <vector>
+
+// the Gameplay mods list (port/assets/gameplay_mods.txt, embedded by CMakeLists.txt)
+extern "C" const unsigned char portGameplayModsList[];
+extern "C" const unsigned int portGameplayModsList_size;
 
 namespace {
 
@@ -202,11 +211,8 @@ void saveCache(const std::vector<Entry>& list, int64_t at) {
                            {"updated", number(double(e.updated))}, {"added", number(double(e.added))}}));
   }
   const std::string text = dump(object({{"version", number(1)}, {"at", number(double(at))}, {"mods", array(mods)}}));
-  const std::string tmp = cachePath() + ".new";
-  if (SDL_SaveFile(tmp.c_str(), text.data(), text.size())) {
-    SDL_RemovePath(cachePath().c_str());
-    SDL_RenamePath(tmp.c_str(), cachePath().c_str());
-  }
+  // (through .tmp, the close checked: SDL_SaveFile doesn't check it, and on a full disk only the close fails)
+  portfile::writeAll(cachePath(), text.data(), text.size(), portfile::kNoSync);
 }
 
 bool loadCache(std::vector<Entry>& out, int64_t& at) {
@@ -463,7 +469,7 @@ void remember(const std::string& title) {
     std::replace(clean.begin(), clean.end(), '\t', ' ');
     text += std::to_string(o.at) + "\t" + clean + "\n";
   }
-  SDL_SaveFile(openedPath().c_str(), text.data(), text.size()); // (the player's own folder; never sent anywhere)
+  portfile::writeAll(openedPath(), text); // (the player's own folder; never sent anywhere; whole or not at all)
 }
 
 // letters and digits only, lower case (a file's name and a mod's title compared)
@@ -523,6 +529,7 @@ void note(const std::string& text, const ImVec4* color = nullptr) {
 
 const ImVec4 kAmber(0.70f, 0.42f, 0.02f, 1.0f);
 const ImVec4 kRed(0.78f, 0.16f, 0.14f, 1.0f);
+const ImVec4 kGreen(0.18f, 0.48f, 0.20f, 1.0f);
 
 std::string date(int64_t unixSeconds) {
   if (unixSeconds <= 0) {
@@ -1012,7 +1019,7 @@ void drawList(const std::vector<Entry>& rows, float w, float h, bool dense) {
 
 // The Installed and Browse switch, as a row of tabs (the launcher's own, or the page's)
 void viewTabs(bool inLauncher, float scale, bool force) {
-  const std::string installed = tr("Installed"), browse = tr("Browse (Experimental)");
+  const std::string installed = tr("Installed"), browse = tr("Browse");
   if (inLauncher) {
     const LauncherTab tabs[] = {{installed.c_str(), LauncherTabColour::Red}, {browse.c_str(), LauncherTabColour::Blue}};
     sView = launcherTabs(tabs, 2, sView, scale);
@@ -1123,6 +1130,7 @@ void scrollTest() {
   if (sTest.step >= last && sTest.step < 30) { // (30 and up: a step's second half)
     std::printf("[modbrowse] scroll test %s done\n", sTest.kind);
     std::fflush(stdout);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0);
   }
   if (sTest.step == 0) {
@@ -1147,6 +1155,7 @@ void scrollTest() {
       if (sTest.joy == nullptr) {
         std::printf("[modbrowse] scroll pad: NOT (no virtual controller: %s)\n", SDL_GetError());
         std::fflush(stdout);
+        portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
         std::_Exit(0);
       }
       testAxis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
@@ -1420,6 +1429,174 @@ const int* watchSetting() {
   return sValue;
 }
 
+// --- Gameplay mods: a list picked by hand (port/assets/gameplay_mods.txt), each with its project page ---
+
+struct Curated {
+  std::string name, by, about, region, tag, page;
+  std::vector<std::string> match; // folded words an installed mod's name or id holds when it's this one
+};
+
+const std::vector<Curated>& curated() {
+  static const std::vector<Curated> sList = [] {
+    std::vector<Curated> out;
+    const std::string text(reinterpret_cast<const char*>(portGameplayModsList), portGameplayModsList_size);
+    Curated cur;
+    const auto flush = [&]() {
+      // (only a project page's https link: never a file's, never another scheme)
+      if (!cur.name.empty() && cur.page.rfind("https://", 0) == 0) {
+        out.push_back(cur);
+      }
+      cur = Curated{};
+    };
+    size_t at = 0;
+    while (at <= text.size()) {
+      size_t end = text.find('\n', at);
+      if (end == std::string::npos) {
+        end = text.size();
+      }
+      std::string line = text.substr(at, end - at);
+      at = end + 1;
+      while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+        line.pop_back();
+      }
+      if (line.empty()) {
+        flush();
+        continue;
+      }
+      if (line[0] == '#') {
+        continue;
+      }
+      const size_t colon = line.find(": ");
+      if (colon == std::string::npos) {
+        continue;
+      }
+      const std::string key = line.substr(0, colon), value = line.substr(colon + 2);
+      if (key == "name") {
+        cur.name = value;
+      } else if (key == "by") {
+        cur.by = value;
+      } else if (key == "about") {
+        cur.about = value;
+      } else if (key == "region") {
+        cur.region = value;
+      } else if (key == "tag") {
+        cur.tag = value;
+      } else if (key == "page") {
+        cur.page = value;
+      } else if (key == "match") {
+        size_t p = 0;
+        while (p < value.size()) {
+          const size_t comma = std::min(value.find(',', p), value.size());
+          const std::string word = folded(value.substr(p, comma - p));
+          if (!word.empty()) {
+            cur.match.push_back(word);
+          }
+          p = comma + 1;
+        }
+      }
+    }
+    flush();
+    return out;
+  }();
+  return sList;
+}
+
+bool sCurated = false;      // Browse shows the Gameplay mods list (else GameBanana's)
+bool sCuratedSaid = false;  // its "[modbrowse] gameplay mods" line logged since it was opened
+
+// the installed mod that is this one (its index), or -1
+int installedAs(const Curated& c) {
+  for (int i = 0; i < portModsCount(); i++) {
+    const PortModInfo* m = portModsGet(i);
+    const std::string names = folded(m->name) + " " + folded(m->id);
+    for (const std::string& w : c.match) {
+      if (names.find(w) != std::string::npos) {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
+std::string regionWords(const std::string& region) {
+  if (region == "any" || region.empty()) {
+    return tr("Any release");
+  }
+  std::string out;
+  size_t p = 0;
+  while (p < region.size()) {
+    const size_t comma = std::min(region.find(',', p), region.size());
+    std::string r = folded(region.substr(p, comma - p));
+    for (char& ch : r) {
+      ch = char(std::toupper(static_cast<unsigned char>(ch)));
+    }
+    out += (out.empty() ? "" : ", ") + r;
+    p = comma + 1;
+  }
+  char text[160];
+  std::snprintf(text, sizeof(text), portTr("For %s"), out.c_str());
+  return text;
+}
+
+void openPage(const Curated& c) {
+  std::printf("[modbrowse] open page %s: %s\n", c.name.c_str(), c.page.c_str());
+  std::fflush(stdout);
+  char why[1200];
+  sGetSaid = portOpenUrl(c.page.c_str()) ? std::string()
+                                         : std::string(portOpenError(why, sizeof(why), c.page.c_str(), false));
+}
+
+void drawCurated(float w, float h) {
+  const std::vector<Curated>& list = curated();
+  if (!sCuratedSaid) {
+    sCuratedSaid = true;
+    std::printf("[modbrowse] gameplay mods: %d shown, the first %s\n", int(list.size()),
+                list.empty() ? "none" : list[0].name.c_str());
+    for (size_t i = 0; i < list.size(); i++) {
+      const int at = installedAs(list[i]);
+      std::printf("[modbrowse] gameplay mod %d: %s by %s (%s, %s)%s%s\n", int(i), list[i].name.c_str(),
+                  list[i].by.c_str(), list[i].region.c_str(), list[i].tag.c_str(), at >= 0 ? ": installed, " : "",
+                  at >= 0 ? (modmgr::appliesWords(at).empty() ? "its own" : modmgr::appliesWords(at).c_str()) : "");
+    }
+    std::fflush(stdout);
+  }
+  ImGui::BeginChild("gameplaymods", ImVec2(w, h), ImGuiChildFlags_None, ImGuiWindowFlags_NavFlattened);
+  for (size_t i = 0; i < list.size(); i++) {
+    const Curated& c = list[i];
+    ImGui::PushID(int(i));
+    if (sInLauncher) {
+      ImGui::PushFont(gLauncherFonts.heading);
+    }
+    ImGui::TextWrapped("%s", c.name.c_str());
+    if (sInLauncher) {
+      ImGui::PopFont();
+    }
+    char by[200];
+    std::snprintf(by, sizeof(by), portTr("by %s"), c.by.c_str());
+    note(std::string(by) + "  ·  " + regionWords(c.region));
+    // what it is in Paper Cut: an installed one's own import says; else what the list knows of it
+    const int at = installedAs(c);
+    bool full = false;
+    const std::string applies = at >= 0 ? modmgr::appliesWords(at, &full) : std::string();
+    if (!applies.empty()) {
+      note(tr("Installed:") + " " + applies, full ? &kGreen : &kAmber);
+    } else if (c.tag == "works") {
+      note(tr("Works"), &kGreen);
+    } else if (c.tag == "partly") {
+      note(tr("Partly works"), &kAmber);
+    } else {
+      note(tr("Needs a Paper Cut version"), &kRed);
+    }
+    ImGui::TextWrapped("%s", portTr(c.about.c_str()));
+    if (button((tr("Open page") + "##gpage" + std::to_string(i)).c_str())) {
+      openPage(c);
+    }
+    ImGui::Separator();
+    ImGui::PopID();
+  }
+  ImGui::EndChild();
+}
+
 } // namespace
 
 namespace modbrowse {
@@ -1490,6 +1667,14 @@ void showBrowse() {
   sViewForced = true;
 }
 
+void showSearch(const std::string& text) {
+  SDL_strlcpy(sSearch, text.c_str(), sizeof(sSearch));
+  sCategory.clear();
+  showBrowse();
+  std::printf("[modbrowse] search \"%s\" (the makers' shelf)\n", sSearch);
+  std::fflush(stdout);
+}
+
 bool back() {
   if (sView != kBrowse) {
     return false;
@@ -1503,6 +1688,11 @@ void draw(bool inGame, bool inLauncher, float scale) {
   (void)inGame;
   sInLauncher = inLauncher;
   sScale = scale;
+  static bool sUsedSaid = false; // (Things to try: Browse looked at)
+  if (!sUsedSaid) {
+    sUsedSaid = true;
+    portDiscoverUsed("mod_browse");
+  }
   testStart();
   if (sState == 0) {
     startLoad(false);
@@ -1536,6 +1726,36 @@ void draw(bool inGame, bool inLauncher, float scale) {
     } else {
       note(tr("Then add it here with Add a mod, on the Installed tab."));
     }
+  }
+
+  // GameBanana's list, or the Gameplay mods picked by hand ($TTYD_MODS_BROWSE_LIST=gameplay: tests open on it)
+  static bool sListAsked = false;
+  if (!sListAsked) {
+    sListAsked = true;
+    const char* e = SDL_getenv("TTYD_MODS_BROWSE_LIST");
+    sCurated = e != nullptr && std::strcmp(e, "gameplay") == 0;
+  }
+  if (button(sCurated ? portTrLabel("All mods##modbrowselist") : portTrLabel("Gameplay mods##modbrowselist"),
+             !sCurated)) {
+    sCurated = !sCurated;
+    sCuratedSaid = false;
+  }
+  if (sCurated) {
+    if (!compact || sHelp) {
+      note(tr("Mods that change how the game plays, picked by hand. Open page opens its maker's page in your web "
+              "browser; you download it there yourself."));
+    }
+    if (!sGetSaid.empty()) {
+      note(sGetSaid, &kRed);
+    }
+    if (side) {
+      ImGui::PopStyleVar();
+      ImGui::EndChild();
+      ImGui::SameLine(0, 14.f * scale);
+    }
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    drawCurated(room.x, side ? pageSize.y : room.y);
+    return;
   }
 
   std::vector<Entry> all;

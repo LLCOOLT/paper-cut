@@ -302,16 +302,23 @@ constexpr Theme kThemes[] = {
     // the Glitz Pit's crimson, gold and purple: the Glitz Pit career's prize (the belt won once on this device,
     // port/include/port/glitz_career.h); locked, it is skipped by the Wardrobe and draws as the game's own
     {"Glitz Pit", 0xC8283C, 0xD8A020, 0x8A4AC8, 0xA02838},
+    // a sunset's coral, amber, sky and plum: the weekend goal's reward (port/include/port/community_goal.h, the
+    // Playbill's look.community); locked, as the Glitz Pit's
+    {"Weekend", 0xE2574C, 0xF2B035, 0x4F8FE8, 0x6A3FA8},
 };
 constexpr int kThemeCount = int(sizeof(kThemes) / sizeof(kThemes[0]));
 const char* kThemeNames[kThemeCount];
 int* sTheme;
 
-constexpr int kThemeGlitz = kThemeCount - 1;
+constexpr int kThemeGlitz = 6;   // (kThemes' order is settings.txt's: new ones only ever go at the end)
+constexpr int kThemeWeekend = 7;
 
 // a theme can be worn (the Glitz Pit's once the belt is won: the career's record, or the Playbill's
 // look.glitz_theme, which the belt grants)
 bool themeOpen(int t) {
+  if (t == kThemeWeekend) {
+    return portUnlockOwned("look.community") != 0;
+  }
   return t != kThemeGlitz || portGlitzCareerBeltEver() != 0 || portUnlockOwned("look.glitz_theme") != 0;
 }
 
@@ -1033,9 +1040,11 @@ std::vector<Set> makeSets() {
                                 {10, 0.72f, 0.75f, 1.f, 1.f}}};
   // Flurrie's dress: her body's lavender, in the textures of her body (44), her whole picture (0) and her bust,
   // the two balls at the bottom left of her parts sheet (8) under the necklace (her chest is her
-  // dress's colour), not her face's, arms' and hands', the same lavender
+  // dress's colour), and her shoulders, the upper arm at her side and raised (31 and 32): cut flat where they
+  // meet her body, with no line there, they showed as a lavender patch between the necklace and the arm; as
+  // sleeves they end at the elbow's line. Not her face's, forearms' (33 to 35) and hands', the same lavender
   const Region flurrieDress{kFlurrieDress, 243.f, 14.f, 6.f, 0.1f, 0.45f, Hsl{243.f, 0.45f, 0.8f}, 1.f,
-                            {{0}, {44}, {8, 0.f, 0.68f, 0.42f, 1.f}}};
+                            {{0}, {44}, {8, 0.f, 0.68f, 0.42f, 1.f}, {31}, {32}}};
   // Bobbery's fuse: the rope's gold, its own texture (16) and where it is
   // in his whole picture (0), not the wheel's knob under it
   const Region bobberyFuse{kBobberyFuse, 45.f, 12.f, 5.f, 0.3f, 0.2f, Hsl{44.f, 0.7f, 0.5f}, 1.f,
@@ -2740,10 +2749,6 @@ int slotOwner(int s) {
   }
   const int member = slotMember(s);
   if (member == 0) {
-    return first;
-  }
-  // (the hero in a partner's part, Play as Goombella or Vivian: Mario's player's)
-  if ((hero == PORT_PLAY_AS_GOOMBELLA && member == 1) || (hero == PORT_PLAY_AS_VIVIAN && member == 6)) {
     return first;
   }
   for (int seat = 2; seat <= 4; seat++) {

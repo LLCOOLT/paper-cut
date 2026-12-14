@@ -48,6 +48,10 @@ bool takesTriggers();
 // Browse is shown on a short page (its filters in a column): the page around it may keep its margins small.
 bool shortPage();
 
+// Browse shown, its search the text given (the makers' shelf's "More by them": a maker's name; the listing is
+// searched here, by name, author and category, never sent anywhere).
+void showSearch(const std::string& text);
+
 // The title of a mod the player opened with Get in the last week that these names (a file's, its
 // mod.json's) match, else "".
 std::string openedTitle(const std::vector<std::string>& names);

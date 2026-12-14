@@ -8,25 +8,33 @@
 // a start that didn't get going. And texture packs: coverage, collisions,
 // dumping and reloading while the game runs. Built from the launcher's own
 // widgets (launcher_style.h), nothing of its own look.
+#include "../creations.h"
 #include "../mod_browse.h"
 #include "../mod_manager.h"
+#include "../mods_shelf.h"
+#include "../mod_sets.h"
+#include "../mods_try.h"
 #include "../launcher_look.h"
 #include "../launcher_shot.h"
 #include "../launcher_style.h"
 #include "../settings_ui.h"
 
+#include "port/labs.h"
 #include "port/lua_mods.h"
 #include "port/mod_host.h"
 #include "port/offscreen.h"
 #include "port/mods.h"
 #include "port/pause_forms.h"
+#include "port/remake_3d.h" // (portRemakeModelsOn: the card says Remake characters hides its characters)
 #include "port/restart.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/tr.h"
+#include "port/ui_click.h"
 #include <SDL3/SDL.h>
 #include <aurora/imgui.h>
 #include <imgui.h>
+#include <imgui_internal.h> // (GImGui: a disabled button takes no test click)
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #endif
@@ -46,6 +54,7 @@ using portui::hint;
 namespace {
 
 constexpr const char* kTab = "Mods";
+std::string sMadeSaid; // New mod's and Bundle's last word (the folder made, or why not)
 
 void note(const char* english) {
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
@@ -112,6 +121,7 @@ constexpr std::pair<unsigned, const char*> kBadges[] = {
     {PORT_MOD_KIND_FILES, "Files"},     {PORT_MOD_KIND_TEXTURES, "Textures"}, {PORT_MOD_KIND_TEXT, "Text"},
     {PORT_MOD_KIND_DATA, "Data"},       {PORT_MOD_KIND_SCRIPTS, "Scripts"},   {PORT_MOD_KIND_LUA, "Lua"},
     {PORT_MOD_KIND_CODE, "Code"},       {PORT_MOD_KIND_LANG, "Language pack"}, {PORT_MOD_KIND_MAPS, "Map edits"},
+    {PORT_MOD_KIND_SOUNDS, "Sounds"},   {PORT_MOD_KIND_CREATIONS, "Creations"},
 };
 
 std::string badges(const PortModInfo* mod) {
@@ -380,6 +390,10 @@ void setEnabled(int i, bool on) {
   const unsigned kinds = portModsGet(i)->kinds;
   portModsSetEnabled(i, on ? 1 : 0);
   modmgr::listChanged(kinds);
+  if (const int n = portModsRestartFiles(i); n > 0) { // (the testpass rows read it: the restart note shown)
+    std::printf("[mods] %s %s: %d files change after a restart\n", portModsGet(i)->id, on ? "on" : "off", n);
+    std::fflush(stdout);
+  }
 }
 
 void move(int i, int delta) {
@@ -410,7 +424,8 @@ bool modButton(const char* label, bool primary = false) {
       portui::pageChevron();
     }
   }
-  return pressed;
+  // (a test's queued click, as the other pages' buttons take one: never a disabled one's)
+  return pressed || ((GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0 && portUiClickTake(label));
 }
 
 // One mod's row: its switch, icon, name, version, author and what it holds;
@@ -426,8 +441,10 @@ void row(int i, float scale) {
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32(0, 0, 0, 0));
   }
-  const bool clicked =
+  bool clicked =
       ImGui::Selectable("##row", sSelected == mod->id, ImGuiSelectableFlags_AllowOverlap, ImVec2(0, height));
+  clicked = launcherOverlapPressed() || clicked; // (a click that came with the pointer's jump: a frame late)
+  portui::notePlaceHere((std::string("Mods/") + mod->name).c_str()); // (tests: "srow:Mods/NAME", the row's click)
   launcherClipCheck("mod_row");
   if (sInLauncher) {
     ImGui::PopStyleColor(3);
@@ -436,6 +453,8 @@ void row(int i, float scale) {
   if (clicked) {
     sSelected = mod->id;
     sConfirmRemove.clear();
+    std::printf("[mods] row clicked: %s\n", mod->id);
+    std::fflush(stdout);
   }
   if (ImGui::IsItemFocused() && sSelected != mod->id && ImGui::GetIO().NavVisible) {
     sSelected = mod->id; // with a controller the row under the focus is the one shown
@@ -471,8 +490,13 @@ void row(int i, float scale) {
   ImGui::SetCursorPos(ImVec2(start.x + ImGui::GetStyle().ItemSpacing.x * 0.5f, start.y + (height - ImGui::GetFrameHeight()) * 0.5f));
   bool on = mod->enabled != 0;
   ImGui::BeginDisabled(mod->error != nullptr);
-  const bool onChanged = ImGui::Checkbox("##on", &on);
+  bool onChanged = ImGui::Checkbox("##on", &on);
   launcherClipCheck("mod_on");
+  // (a test's queued click on its tick box: "mod_on_<id>", never a greyed one's)
+  if (!onChanged && mod->error == nullptr && portUiClickTake((std::string("mod_on_") + mod->id).c_str())) {
+    on = !on;
+    onChanged = true;
+  }
   if (onChanged) {
     setEnabled(i, on);
     mod = portModsGet(i);
@@ -507,6 +531,9 @@ void row(int i, float scale) {
     }
     const std::string kinds = badges(mod);
     line += (line.empty() || kinds.empty() ? "" : "  ·  ") + kinds;
+    if (modtry::trying(mod)) {
+      line = tr("Trying") + (line.empty() ? "" : "  ·  " + line); // (mods_try.h: this session only)
+    }
     if (mod->enabled && losing(i) > 0) {
       ImGui::TextColored(kAmber, "%s", (tr("Overlaps another mod") + (line.empty() ? "" : "  ·  " + line)).c_str());
     } else {
@@ -540,6 +567,13 @@ void installBar(bool launcher) {
       modmgr::pickFiles();
     }
   }
+  if (modtry::available() && modmgr::canPickFiles()) {
+    // (mods_try.h: installed for this session only; Experimental)
+    place(portTrLabel("Try a mod..."));
+    if (modButton(portTrLabel("Try a mod..."))) {
+      modtry::pickFiles();
+    }
+  }
   if (modmgr::canPickFolder()) {
     place(portTrLabel("Add a folder..."));
     if (modButton(portTrLabel("Add a folder..."))) {
@@ -557,11 +591,48 @@ void installBar(bool launcher) {
     portModsReload();
     modmgr::listChanged(PORT_MOD_KIND_LANG);
   }
+  // a starter mod: a working example of each kind (creations.cpp)
+  place(portTrLabel("New mod"));
+  if (modButton(portTrLabel("New mod"))) {
+    std::string folder, why;
+    sMadeSaid = creations::newMod(folder, why)
+                    ? std::string(portTrf("Made mods/%s: its README.txt says what each file does.", folder.c_str()))
+                    : std::string(portTr(why.c_str()));
+    modmgr::listChanged(PORT_MOD_KIND_LANG);
+  }
 #ifdef MODS_OPEN_FOLDERS
   if (!sOpenSaid.empty()) {
     colored(kRed, sOpenSaid); // (a folder the system didn't open: where it is)
   }
 #endif
+  // Your creations as a mod: the levels, Troubles, battles and enemies made here, in one mod folder with a name and a
+  // picture (a fold, as How mods work, so a controller, the keys, the mouse and a touch all open it)
+  const creations::Counts made = creations::mine();
+  if (made.total() > 0 &&
+      ImGui::TreeNodeEx("##bundle_creations", ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
+                        "%s", portTr("Bundle your creations"))) {
+    static char sName[64] = "";
+    static char sAuthor[48] = "";
+    static bool sPicture = true;
+    noteRaw(portTrf("Your %d levels, %d Troubles, %d battles and %d enemies, in one mod to share.", made.levels,
+                    made.troubles, made.battles, made.enemies));
+    ImGui::InputTextWithHint(portTrLabel("Name##creations"), portTr("My creations"), sName, sizeof(sName));
+    ImGui::InputTextWithHint(portTrLabel("By##creations"), portTr("(optional)"), sAuthor, sizeof(sAuthor));
+    const bool picture = creations::havePicture();
+    if (picture) {
+      ImGui::Checkbox(portTrLabel("Your newest photo as its picture"), &sPicture);
+    }
+    if (modButton(portTrLabel("Bundle"), true)) {
+      std::string folder, why;
+      sMadeSaid = creations::bundle(sName, sAuthor, sPicture && picture, folder, why)
+                      ? std::string(portTrf("Bundled into mods/%s: zip that folder to share it.", folder.c_str()))
+                      : std::string(portTr(why.c_str()));
+      modmgr::listChanged(PORT_MOD_KIND_LANG);
+    }
+  }
+  if (!sMadeSaid.empty()) {
+    noteRaw(sMadeSaid);
+  }
   // How mods work: where the mods folder is, what can be dropped, Dolphin's mods and cheat codes, folded away (shut at
   // first; a fold line, as Settings' panels, so a controller, the keys, the mouse and a touch all open it)
   if (portui::testPress("how_mods")) {
@@ -571,7 +642,7 @@ void installBar(bool launcher) {
                                         "%s", portTr("How mods work"));
   // (a phone's one way in stays out of the fold: how to add a mod there)
 #if defined(__APPLE__) && TARGET_OS_IPHONE
-  note("To add a mod: put it in the Files app's Paper Cut folder, Saves > mods, then press Reload.");
+  note("To add a mod: put it in the Files app's Paper Cut folder, Saves/mods, then press Reload.");
 #elif defined(__ANDROID__)
   note("Add a mod picks a .ttydmod or .zip file from your phone and installs it.");
 #endif
@@ -606,6 +677,13 @@ void installBar(bool launcher) {
     ImGui::ProgressBar(f, ImVec2(-1, 0), p.waiting > 0 ? (std::to_string(p.waiting) + " " + tr("more waiting")).c_str()
                                                        : nullptr);
   }
+  if (const std::string tried = modtry::said(); !tried.empty() && modtry::available()) {
+    std::string text = tr(tried.c_str());
+    if (portExperimental("mod_try")) {
+      text += " (" + tr(PORT_EXPERIMENTAL_WORD) + ")";
+    }
+    colored(kAmber, text);
+  }
   const std::vector<modmgr::Result> results = modmgr::results();
   for (auto it = results.rbegin(); it != results.rend() && it - results.rbegin() < 6; ++it) {
     colored(it->ok ? kGreen : kRed, it->text);
@@ -613,6 +691,7 @@ void installBar(bool launcher) {
   if (!results.empty() && !p.busy) {
     if (ImGui::SmallButton(portTrLabel("Clear##results"))) {
       modmgr::clearResults();
+      modtry::clearSaid();
     }
   }
 }
@@ -699,14 +778,39 @@ void details(int i, bool inGame, float scale) {
   }
   ImGui::EndGroup();
   if (mod->description[0] != '\0') {
-    ImGui::TextWrapped("%s", mod->pack ? portTr(mod->description) : mod->description);
+    // (wrapped at the edge that shows, not past it: a disc-file mod's long note was cut off at "Not ...")
+    const float right = std::min(ImGui::GetWindowContentRegionMax().x,
+                                 ImGui::GetWindowDrawList()->GetClipRectMax().x - ImGui::GetWindowPos().x);
+    ImGui::PushTextWrapPos(std::max(right, ImGui::GetCursorPosX() + 40.f * scale));
+    ImGui::TextUnformatted(mod->pack ? portTr(mod->description) : mod->description);
+    ImGui::PopTextWrapPos();
   }
   if (mod->error != nullptr) {
     colored(kRed, std::string(mod->path) + " " + mod->error);
   } else {
+    if (inGame && portModsRestartFiles(i) > 0) {
+      // (Mario's model, a partner's or the main text: read when the game starts, so the change waits for it)
+      colored(kAmber, tr("Some of its files (a model of Mario's or a partner's, or the game's main text) are read "
+                         "when the game starts: they change after a restart."));
+      if (portRestartSupported() && !portRestartWaiting() && modButton(portTrLabel("Restart with mods"))) {
+        std::printf("[mods] restart with mods: %s\n", mod->id); // (the testpass rows read it)
+        std::fflush(stdout);
+        portRestartRequest(1);
+      }
+    }
+    if (mod->enabled && portRemakeModelsOn() && portModsCharacterFiles(i) > 0) {
+      // (the remake's model drawn over the mod's skin: the Ralsei report)
+      colored(kAmber, tr("Remake characters is on: it draws the remake's models over this mod's characters. Switch "
+                         "it off in Settings > Graphics > Remake look and HD to see them."));
+    }
     noteRaw(badges(mod) + (badges(mod).empty() ? "" : "  ·  ") + summary(i));
     if (mod->warning != nullptr) {
       colored(kAmber, mod->warning);
+    }
+    // a GameCube code mod's: how much of it applies (its not_imported.txt lists what doesn't)
+    bool full = false;
+    if (const std::string applies = modmgr::appliesWords(i, &full); !applies.empty()) {
+      colored(full ? kGreen : kAmber, applies);
     }
     switch (mod->code) {
     case PORT_MOD_CODE_RUNNING: note("Code: running."); break;
@@ -726,7 +830,7 @@ void details(int i, bool inGame, float scale) {
     luaState(mod);
     note(onlineWords(mod));
     if (mod->pack) {
-      note("Turned off, the menus leave its language; Language > Menu language chooses it.");
+      note("Turned off, the menus leave its language; General > Language > Menu language chooses it.");
     }
     if (mod->enabled) {
       conflicts(i);
@@ -784,6 +888,13 @@ void details(int i, bool inGame, float scale) {
     }
 #endif
   }
+  if (modtry::trying(mod)) {
+    // (mods_try.h: tried this session; at the next start it goes to mods_old unless kept)
+    note("Trying it: it goes when Paper Cut closes (to mods_old, nothing deleted). Keep it to install it for good.");
+    if (modButton(portTrLabel("Keep it"), true)) {
+      modtry::keep(mod);
+    }
+  }
   if (mod->error == nullptr) {
     options(i, mod);
     changes(i);
@@ -795,6 +906,7 @@ void details(int i, bool inGame, float scale) {
 // the list on the left, the details on the right (else under it).
 void manager(bool inGame, bool twoColumns, float scale) {
   modmgr::poll(); // an install done: the list read again
+  modtry::tick();  // (a tried mod's install done: marked as tried)
   // the Downloads pickup's offers, and Browse (port/settings/mod_browse.h: Experimental)
   modbrowse::pickupTick();
   modbrowse::pickupBanner(sInLauncher, scale);
@@ -808,6 +920,11 @@ void manager(bool inGame, bool twoColumns, float scale) {
   installBar(!inGame);
   safeBanner(!inGame);
   onlineLine();
+  modshelf::draw(sInLauncher, scale, drawIcon, [](const char* label, bool primary) { return modButton(label, primary); });
+  if (sInLauncher) {
+    // (mod_sets.h: the settings page has it inside this panel, the launcher's Mods tab here)
+    modsets::draw(true, scale, [](const char* label, bool primary) { return modButton(label, primary); });
+  }
   ImGui::Spacing();
   const int n = portModsCount();
   if (n == 0) {
@@ -1117,8 +1234,18 @@ namespace {
 
 // --- the Start menu's Mods rows (port/include/port/pause_forms.h) ---
 
-enum { kRowManager = 1000, kRowReload, kRowFolder, kRowRestart, kRowSafe, kRowNone };
+enum { kRowManager = 1000, kRowReload, kRowFolder, kRowRestart, kRowSafe, kRowNone, kRowNewMod, kRowBundle };
 constexpr int kRowBrowse = 2000; // and on: the Downloads pickup's offers and Browse mods... (mod_browse.h)
+// a mod's own settings (mod.json "options"), as rows under its name: kRowOption + the mod's index * kOptionsMax + the
+// option's (Lua mods' own settings, idea ballot 2: the Start menu, by a controller, the keys, a click or a tap)
+constexpr int kRowOption = 100000;
+constexpr int kOptionsMax = 64;
+
+// an int option's step for left and right: its range in about 20 steps, at least 1
+int optionStep(const PortModOption* opt) {
+  const int range = opt->max - opt->min;
+  return range <= 20 ? 1 : range <= 100 ? 5 : range <= 1000 ? 10 : std::max(1, range / 100);
+}
 
 // a mod's name for the game's font: ASCII as it is, Latin-1 letters on the
 // US and EU releases (the font's own), else '?'
@@ -1155,16 +1282,20 @@ int formRows(PortPauseRow* out, int max) {
                               nullptr, kRowRestart, PORT_PAUSE_ROW_CONFIRM);
     }
   }
-  n += modbrowse::formRows(out + n, max - n - 4, kRowBrowse);
+  n += modbrowse::formRows(out + n, max - n - 6, kRowBrowse);
   const int count = portModsCount();
   if (count == 0) {
     out[n++] = portPauseRow("No mods yet.",
                             "A mod is a folder or a .ttydmod or .zip file in the mods folder; drop one on the window.",
                             nullptr, kRowNone, PORT_PAUSE_ROW_DIM);
   }
-  for (int i = 0; i < count && n < max - 3; i++) {
+  bool restart = false; // (a mod turned on or off whose files wait for the next start: Restart beside them)
+  for (int i = 0; i < count && n < max - 6; i++) {
     const PortModInfo* mod = portModsGet(i);
     const char* noteText = mod->error != nullptr ? "This mod can't be used: the full page (Mod manager) says why."
+                           : portModsRestartFiles(i) > 0
+                               ? "A mod: {A} turns it on or off. Some of its files (a model of Mario's or a partner's, "
+                                 "or the game's main text) change after a restart."
                            : mod->online == PORT_MOD_ONLINE_SHARED
                                ? "A mod: {A} turns it on or off; files change from the next room. Online, every player "
                                  "needs it on."
@@ -1176,12 +1307,54 @@ int formRows(PortPauseRow* out, int max) {
                                   mod->error != nullptr ? PORT_PAUSE_ROW_DIM : 0);
     gameText(mod->name, r.text, sizeof(r.text));
     out[n++] = r;
+    restart = restart || portModsRestartFiles(i) > 0;
+    // its own settings under it, while it is on (a mod's choices are its, by its own words: shown as they are)
+    for (int o = 0; mod->error == nullptr && mod->enabled && o < mod->optionCount && o < kOptionsMax && n < max - 6;
+         o++) {
+      const PortModOption* opt = portModsGetOption(i, o);
+      if (opt == nullptr) {
+        continue;
+      }
+      const bool own = opt->note != nullptr && opt->note[0] != '\0';
+      PortPauseRow orow =
+          portPauseRow(nullptr,
+                       own ? opt->note
+                           : (opt->type == PORT_MOD_OPTION_BOOL ? "A setting of the mod above: {A} turns it on or off."
+                                                                : "A setting of the mod above: left and right change "
+                                                                  "it, {A} steps through it."),
+                       opt->type == PORT_MOD_OPTION_BOOL ? (opt->value != 0 ? "On" : "Off") : nullptr,
+                       kRowOption + i * kOptionsMax + o,
+                       PORT_PAUSE_ROW_WRAP | (own ? PORT_PAUSE_ROW_NOTE_MADE : 0));
+      char label[64];
+      gameText(opt->label, label, sizeof(label));
+      std::snprintf(orow.text, sizeof(orow.text), "  %s", label);
+      if (opt->type == PORT_MOD_OPTION_INT) {
+        std::snprintf(orow.value, sizeof(orow.value), "%d", opt->value);
+      } else if (opt->type == PORT_MOD_OPTION_CHOICE && opt->value >= 0 && opt->value < opt->choiceCount) {
+        gameText(opt->choices[opt->value], orow.value, sizeof(orow.value));
+      }
+      out[n++] = orow;
+    }
+  }
+  if (restart && !portModsSafeMode() && portRestartSupported()) {
+    out[n++] = portPauseRow("Restart with mods", "Starts the game again with the mods on; quick resume brings you back.",
+                            nullptr, kRowRestart, PORT_PAUSE_ROW_CONFIRM);
   }
   out[n++] = portPauseRow("Mod manager...",
                           "Paper Cut's full settings page on Mods: the order, what each mod changes, its settings and "
                           "installing.",
                           nullptr, kRowManager);
   out[n++] = portPauseRow("Reload mods", "Reads the mods folder again: a mod added or changed.", nullptr, kRowReload);
+  out[n++] = portPauseRow("New mod",
+                          "Makes a starter mod in the mods folder, on at once: a text line, a Lua script, a texture "
+                          "and a setting of its own, with a README saying what each file does.",
+                          nullptr, kRowNewMod);
+  if (creations::mine().total() > 0) {
+    out[n++] = portPauseRow("Bundle your creations",
+                            "Your levels, Troubles, battles and enemies in one mod folder to share, named My "
+                            "creations, your newest photo as its picture. The full page (Mod manager) can name it.",
+                            nullptr, kRowBundle);
+  }
 #ifdef MODS_OPEN_FOLDERS
   out[n++] = portPauseRow("Open the mods folder",
                           "Shows the mods folder, in the user folder: the system's folder for app data, or User "
@@ -1197,6 +1370,33 @@ const char* formAct(int id, int dir) {
   if (browse) {
     return said;
   }
+  if (id >= kRowOption) {
+    const int index = (id - kRowOption) / kOptionsMax, o = (id - kRowOption) % kOptionsMax;
+    const PortModOption* opt = index < portModsCount() ? portModsGetOption(index, o) : nullptr;
+    if (opt == nullptr) {
+      return nullptr;
+    }
+    int value = opt->value;
+    if (opt->type == PORT_MOD_OPTION_BOOL) {
+      value = dir == 0 ? !value : dir > 0 ? 1 : 0;
+    } else if (opt->type == PORT_MOD_OPTION_INT) {
+      const int step = optionStep(opt);
+      value = dir == 0 ? (value + step > opt->max ? opt->min : value + step)
+                       : std::clamp(value + dir * step, opt->min, opt->max);
+    } else if (opt->choiceCount > 0) {
+      value = dir == 0 ? (value + 1) % opt->choiceCount : std::clamp(value + dir, 0, opt->choiceCount - 1);
+    }
+    if (value != opt->value) {
+      portModsSetOption(index, o, value);
+      std::printf("[mods] option %s.%s = %d (Start menu)\n", portModsGet(index)->id, opt->key, value);
+      std::fflush(stdout);
+      if (opt->nextStart) {
+        changedNextStart().insert(std::make_pair(std::string(portModsGet(index)->id), o));
+        return "The mod reads this one at the next start.";
+      }
+    }
+    return nullptr;
+  }
   if (id >= 0 && id < portModsCount()) {
     const PortModInfo* mod = portModsGet(id);
     if (mod->error != nullptr) {
@@ -1205,6 +1405,11 @@ const char* formAct(int id, int dir) {
     const bool on = dir == 0 ? !mod->enabled : dir > 0;
     if (on != (mod->enabled != 0)) {
       setEnabled(id, on);
+    }
+    if (portModsRestartFiles(id) > 0) {
+      // (Mario's model, a partner's or the main text: "files change from the next room" isn't so for them)
+      return "Some of its files (a model of Mario's or a partner's, or the game's main text) change after a "
+             "restart.";
     }
     return (portModsGet(id)->kinds & PORT_MOD_KIND_CODE) ? "Its code follows at the next start." : nullptr;
   }
@@ -1223,6 +1428,21 @@ const char* formAct(int id, int dir) {
     return sOpenSaid.empty() ? nullptr : "The mods folder didn't open: it is the mods folder in the save folder.";
 #endif
   case kRowRestart: portRestartRequest(1); return nullptr;
+  case kRowNewMod: {
+    std::string folder, why;
+    return creations::newMod(folder, why) ? "A starter mod is in the mods folder and on: its README.txt says what each "
+                                            "file does."
+                                          : "Couldn't write the new mod's folder.";
+  }
+  case kRowBundle: {
+    std::string folder, why;
+    if (creations::bundle("My creations", "", creations::havePicture(), folder, why)) {
+      return "Bundled into the mods folder as my-creations: zip that folder to share it.";
+    }
+    return why.rfind("Nothing", 0) == 0 ? "Nothing to bundle yet: make a level, a Trouble, a battle or an enemy first."
+           : why.rfind("A mod", 0) == 0 ? "A mod of that name is there already: choose another name."
+                                         : "Couldn't write the mod's folder.";
+  }
   case kRowSafe: return "Every mod is off for this start: they stay as they are and come back at the next start.";
   default: return nullptr;
   }
@@ -1259,6 +1479,15 @@ struct Register {
 // log ("[mods] page ..."). 1 done, else 0 and *why (the page's reason).
 extern "C" int portModManagerTest(const char* what, const char* id, const char** why) {
   *why = "";
+  if (std::strcmp(what, "peek") == 0) {
+    // practice mod peek TARGET: a patch target's value in the game's memory now (a code mod's import, applied)
+    static std::string said;
+    said = portModsPeek(id);
+    std::printf("[mods] peek %s = %s\n", id, said.c_str());
+    std::fflush(stdout);
+    *why = said.c_str();
+    return said.rfind("?", 0) != 0;
+  }
   int at = -1;
   for (int i = 0; i < portModsCount(); i++) {
     if (std::strcmp(portModsGet(i)->id, id) == 0) {
@@ -1295,7 +1524,31 @@ extern "C" int portModManagerTest(const char* what, const char* id, const char**
     std::printf("[mods] page %d: %s %s%s\n", i, mod->id,
                 mod->error != nullptr ? "can't be used" : mod->enabled ? "on" : "off",
                 mod->enabled && mod->error == nullptr && losing(i) > 0 ? ", overlaps another mod" : "");
+    if (mod->applies) { // (a GameCube code mod's import: what its card says)
+      std::printf("[mods] page %d: %s %s: %d data changes, %d code tweaks, %d not running\n", i, mod->id,
+                  mod->notApplied == 0 ? "applies fully" : "partly applies", mod->appliedData, mod->appliedTweaks,
+                  mod->notApplied);
+    }
   }
   std::fflush(stdout);
   return 1;
+}
+
+std::string modmgr::appliesWords(int index, bool* full) {
+  const PortModInfo* mod = portModsGet(index);
+  if (full != nullptr) {
+    *full = false;
+  }
+  if (mod == nullptr || !mod->applies) {
+    return "";
+  }
+  if (mod->notApplied == 0) {
+    if (full != nullptr) {
+      *full = true;
+    }
+    return portTr("Applies fully");
+  }
+  char text[200];
+  std::snprintf(text, sizeof(text), portTr("Partly applies: %d changes don't run"), mod->notApplied);
+  return text;
 }

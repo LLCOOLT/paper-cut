@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <map>
 #include <set>
 
 namespace modcode {
@@ -184,11 +185,16 @@ CodeFile readCodes(const std::string& name, const std::string& text) {
   if (ini) {
     // Dolphin's game settings: [Gecko] and [ActionReplay] name each code with "$"; [*_Enabled] the ones turned on
     std::vector<std::string> all;
+    std::map<std::string, std::string> body;
     std::set<std::string> enabled;
     std::string section;
     for (const std::string& l : lines(text)) {
       if (!l.empty() && l[0] == '[' && l.back() == ']') {
         section = lower(l);
+        continue;
+      }
+      if (!l.empty() && l[0] != '$' && section == "[gecko]" && !all.empty() && codeLine(l)) {
+        body[all.back()] += l + "\n";
         continue;
       }
       if (l.empty() || l[0] != '$') {
@@ -203,7 +209,7 @@ CodeFile readCodes(const std::string& name, const std::string& text) {
     out.codes = !all.empty();
     for (const std::string& n : all) {
       if (enabled.empty() || enabled.count(n) != 0) {
-        out.list.push_back({n, match(n)});
+        out.list.push_back({n, match(n), body[n]});
       }
     }
     return out;
@@ -220,6 +226,9 @@ CodeFile readCodes(const std::string& name, const std::string& text) {
       if (!inCode && !last.empty()) {
         const std::string n = codeName(last);
         out.list.push_back({n, match(n)});
+      }
+      if (!out.list.empty()) {
+        out.list.back().lines += l + "\n";
       }
       inCode = true;
       out.codes = true;

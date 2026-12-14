@@ -1,6 +1,6 @@
 // The Downloads pickup (port/settings/mod_browse.h), computers only: the player's Downloads folder looked at every
 // two seconds while Paper Cut runs and its "Watch the Downloads folder" switch is on. Something new there that the
-// installer recognises (modmgr::recognise, the mod-formats owner's: read only, nothing copied or unpacked) once it
+// installer recognises (modmgr::recognise, the mod installer's own check: read only, nothing copied or unpacked) once it
 // has stopped changing (a download finished) is offered: a notice over the game, a banner on the Mods page, rows
 // in the Start menu's Mods. Install is modmgr::install: a copy, so the file in Downloads stays where it is; Paper
 // Cut never moves or deletes it. Installed or put aside, it isn't offered again (mods_pickup_seen.txt in the user
@@ -9,7 +9,9 @@
 #include "../launcher_look.h"
 #include "../launcher_style.h"
 #include "../mod_manager.h"
+#include "../mods_try.h"
 #include "../settings_ui.h" // gPortLauncherShown
+#include "../file_util.h"
 
 #include "port/detach.h"
 #include "port/pause_forms.h"
@@ -27,8 +29,10 @@
 #include <atomic>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <exception>
 #include <map>
 #include <mutex>
 #include <set>
@@ -45,6 +49,16 @@ namespace {
 
 constexpr int64_t kOlderIgnored = 15 * 60; // seconds before the start: there already, not offered
 constexpr Uint32 kEveryMs = 2000;
+// $TTYD_PICKUP_EVERY_MS (tests): Downloads looked at this often. A launcher capture runs on a 60-frames-a-second
+// clock, not the wall's, so it can be made before a folder's second steady look at 2 s apart
+Uint32 everyMs() {
+  static const Uint32 sEvery = [] {
+    const char* v = SDL_getenv("TTYD_PICKUP_EVERY_MS");
+    const int ms = v != nullptr ? std::atoi(v) : 0;
+    return ms >= 50 ? static_cast<Uint32>(ms) : kEveryMs;
+  }();
+  return sEvery;
+}
 
 struct Item {
   modbrowse::Offer offer;
@@ -109,7 +123,7 @@ void handled(const std::string& key) { // (sLock held)
   for (const std::string& k : sHandled) {
     text += k + "\n";
   }
-  SDL_SaveFile(seenPath().c_str(), text.data(), text.size());
+  portfile::writeAll(seenPath(), text); // (whole or not at all: a full disk keeps the old list)
 }
 
 const char* kindWords(unsigned kind) {
@@ -207,7 +221,15 @@ void scan(const std::string& dir, std::map<std::string, Watch>& seen, int64_t st
     item.key = key;
     item.offer.path = path;
     {
-      const modmgr::Recognised r = modmgr::recognise(path); // (a .7z or .rar too: read in place, nothing unpacked)
+      modmgr::Recognised r;
+      try {
+        r = modmgr::recognise(path); // (a .7z or .rar too: read in place, nothing unpacked)
+      } catch (const std::exception& e) {
+        // (a damaged or junk download read here on the watcher's thread: never the end of the game; put aside)
+        r = modmgr::Recognised{};
+        r.ok = false;
+        r.why = std::string("couldn't be read: ") + e.what();
+      }
       if (!r.ok) {
         std::printf("[pickup] %s: not offered (%s)\n", name.c_str(), r.why.c_str());
         continue;
@@ -245,8 +267,8 @@ void watcher(std::string dir) {
   while (sWanted) {
     scan(dir, seen, sStartedAt, first);
     first = false;
-    for (Uint32 waited = 0; waited < kEveryMs && sWanted; waited += 100) {
-      SDL_Delay(100);
+    for (Uint32 waited = 0; waited < everyMs() && sWanted; waited += 50) {
+      SDL_Delay(50);
     }
   }
   std::printf("[pickup] stopped watching\n");
@@ -415,6 +437,19 @@ void pickupBanner(bool inLauncher, float scale) {
         continue; // (gone: its Not now isn't drawn, so no other press lands on it this frame)
       }
       ImGui::SameLine();
+      if (modtry::available()) {
+        // (mods_try.h: installed for this session only; then put aside, as Install puts it)
+        std::snprintf(text, sizeof(text), "%s##pickuptry%d", portTr("Try it"), n);
+        if (button(text)) {
+          if (modtry::tryPath(o.path)) {
+            dismissOffer(o.path);
+          }
+          ImGui::PopID();
+          n++;
+          continue;
+        }
+        ImGui::SameLine();
+      }
     } else {
       ImGui::TextWrapped("%s", portTr("Paper Cut can't open a .rar file: unpack it in Downloads, and the folder is "
                                       "offered."));

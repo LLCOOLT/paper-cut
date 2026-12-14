@@ -4,6 +4,8 @@
 // never kept, and nothing is downloaded: the player's own patch, image and disc are read where they are.
 #pragma once
 
+#include "port/code_import.h"
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -39,7 +41,24 @@ struct Overlay {
   int removed = 0;      // files it removes (they stay as the disc has them)
   unsigned system = 0;  // PORT_DISC_* outside the file system it changed
   uint64_t bytes = 0;
+  // main.dol's and the RELs' changes, imported as <out>/patches/code_import.txt (portCodeImport): the data fields
+  // and code tweaks applied, the changes not applied (each function, field or table), in plain words, also in
+  // <out>/not_imported.txt
+  int data = 0;
+  int tweaks = 0;
+  int left = 0;
+  bool codeLeft = false; // changes that don't apply (code Paper Cut doesn't run, data it can't match)
+  std::vector<std::string> notImported;
 };
+
+// A mod's code files (in) imported against the player's disc into out: <out>/patches/code_import.txt and
+// <out>/not_imported.txt, the counts and lines into result. false (result.why) if it couldn't write them.
+bool importCode(const PortCodeImportInput& in, const std::string& out, Overlay& result);
+
+// A file of the player's own disc of release gameId ("/rel/hei.rel", or "/main.dol" for its main.dol): from a plain
+// image of it (playerDiscs), else (a .rel) the disc the game has open. false if neither has it.
+bool releaseFile(const std::string& userDir, const std::string& gameId, const std::string& discPath,
+                 std::vector<uint8_t>& out);
 
 // done/total in bytes of the step running (the patch applied, the image compared)
 using Progress = std::function<void(uint64_t done, uint64_t total)>;

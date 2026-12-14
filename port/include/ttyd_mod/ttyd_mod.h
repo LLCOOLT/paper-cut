@@ -49,7 +49,10 @@
 extern "C" {
 #endif
 
-#define TTYD_MOD_API_VERSION 1
+/* 2 (0.7.0): the game's structs moved (BattleWork after its command menu's operation list, battle_seq_command.h;
+ * SMART_WORK_MAX, memory.h), so a library built against 0.6.0's headers (1) would read the wrong fields. The game
+ * refuses a library that doesn't say this number (ttyd_mod_api_version, which TTYD_MOD_ENTRY exports). */
+#define TTYD_MOD_API_VERSION 2
 
 typedef struct TtydModApi {
     int version;          /* TTYD_MOD_API_VERSION of the game running the mod */
@@ -114,9 +117,16 @@ typedef struct TtydModApi {
 #define TTYD_MOD_ENTRY(api) int TTYD_MOD_CAT(ttyd_mod_init_, TTYD_MOD_BUILTIN)(const TtydModApi* api)
 #elif defined(_WIN32)
 /* (the game's prefix header turns MWCC's __declspec off: the attribute form) */
-#define TTYD_MOD_ENTRY(api) TTYD_MOD_EXTERN_C __attribute__((dllexport)) int ttyd_mod_init(const TtydModApi* api)
+#define TTYD_MOD_EXPORT __attribute__((dllexport))
 #else
-#define TTYD_MOD_ENTRY(api) TTYD_MOD_EXTERN_C __attribute__((visibility("default"))) int ttyd_mod_init(const TtydModApi* api)
+#define TTYD_MOD_EXPORT __attribute__((visibility("default")))
+#endif
+#if !defined(TTYD_MOD_BUILTIN)
+/* the headers' API this library was built against (the game checks it before ttyd_mod_init), then the entry */
+#define TTYD_MOD_ENTRY(api)                                                                                            \
+    TTYD_MOD_EXTERN_C TTYD_MOD_EXPORT int ttyd_mod_api_version(void);                                                  \
+    TTYD_MOD_EXTERN_C TTYD_MOD_EXPORT int ttyd_mod_api_version(void) { return TTYD_MOD_API_VERSION; }                  \
+    TTYD_MOD_EXTERN_C TTYD_MOD_EXPORT int ttyd_mod_init(const TtydModApi* api)
 #endif
 #ifdef __cplusplus
 #define TTYD_MOD_EXTERN_C extern "C"

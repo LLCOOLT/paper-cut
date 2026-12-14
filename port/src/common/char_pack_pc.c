@@ -5,15 +5,21 @@
  * animation adds, as src/driver/animdrv.c reads them) and its texture file. Anything off and the pack is
  * refused with a plain message in the log and the Play as settings; nothing it holds is used. One that
  * passes has its model and textures served as disc files under names of its own (a/cpk<n>, a/cpk<n>-)
- * and is a pick in Play as's table (play_as_picks.h), on top of its base. */
+ * and is a pick in Play as's table (play_as_picks.h), on top of its base. A partner's pack (its base a
+ * partner: base=goombella ...) is a partner skin instead (port/include/port/costume.h): worn from the
+ * Wardrobe's Skin row of that partner, drawn in the partner's place by skin_pc.c, its name in the menus'
+ * partner lists and its HP face on the status bar. */
+#include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "port/char_pack.h"
+#include "port/costume.h"
+#include "port/discover.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/labs.h"
 #include "port/luigi.h"
 #include "port/mods.h"
 #include "port/play_as_picks.h"
 #include "port/settings.h"
-#include "port/spm.h"
 #include "pmario_sound.h"
 
 #include <ctype.h>
@@ -30,7 +36,7 @@
 #include <sys/stat.h>
 #endif
 
-#define LOG(...) (printf("[charpack] " __VA_ARGS__), putchar('\n'), fflush(stdout))
+#define LOG(...) (printf("[charpack] " __VA_ARGS__), putchar('\n'), portLogFlushSoon())
 
 /* what a pack may hold, at most */
 #define MANIFEST_MAX (64 * 1024)
@@ -49,12 +55,37 @@ static const struct {
 #include "play_as_mario_anims.inc"
 };
 
+/* the partners' animations (anim_parity.py pnames): party.h's id, name */
+static const struct {
+    int party;
+    const char* name;
+} kPartnerAnims[] = {
+#include "partner_anims.inc"
+};
+#define PARTNER_ANIMS ((int)(sizeof(kPartnerAnims) / sizeof(kPartnerAnims[0])))
+
+static int partnerHas(int party, const char* anim) {
+    int i;
+    for (i = 0; i < PARTNER_ANIMS; i++) {
+        if (kPartnerAnims[i].party == party && !strcmp(kPartnerAnims[i].name, anim)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int partnerAnimTotal(int party) {
+    int i, n = 0;
+    for (i = 0; i < PARTNER_ANIMS; i++) {
+        n += kPartnerAnims[i].party == party;
+    }
+    return n;
+}
+
 typedef struct Pack {
     char folder[256];
     char path[1024];
     int zip;
-    PortCharPackSourceRead source; /* (made in memory: portCharPackAddSource) */
-    void* sourceUser;
     char id[64], author[64], version[32];
     const char* error;
     char errorBuf[256];
@@ -72,7 +103,12 @@ typedef struct Pack {
     char faces[PORT_PICK_FACES][32];
     char flag[16];
     char sfx[PORT_PICK_SFX_COUNT][48];
-    int anims; /* of Mario's 196 */
+    int anims; /* of Mario's 196 (a partner's pack: of its partner's own) */
+    int party;   /* a partner's pack: party.h's id (1 Goombella .. 7 Ms. Mowz); 0 a Play as pack */
+    int loaded;  /* it passed every check */
+    float scale; /* (a partner's: on top of the partner's height) */
+    char marioKey[48]; /* the first line a partner's pack can't have (Play as packs only), "" none */
+    int marioLine;
     /* voices */
     char voiceFrom[VOICES_MAX][48], voiceTo[VOICES_MAX][48];
     int voices, voicePitch, voiceVolume, voiceIds[VOICES_MAX][2], voicesResolved;
@@ -128,15 +164,6 @@ static void* readFile(const Pack* p, const char* rel, size_t max, size_t* size) 
     *size = 0;
     if (strstr(rel, "..") != NULL || rel[0] == '/' || rel[0] == '\\' || strchr(rel, ':') != NULL) {
         return NULL;
-    }
-    if (p->source != NULL) {
-        data = (uint8_t*)p->source(p->sourceUser, rel, max, size);
-        if (data != NULL && *size > max) {
-            free(data);
-            data = NULL;
-            *size = 0;
-        }
-        return data;
     }
     if (p->zip) {
         return sZipRead != NULL ? sZipRead(p->path, rel, max, size) : NULL;
@@ -623,7 +650,21 @@ static const char* const kLangs[LANGS] = {"en", "de", "fr", "es", "it", "ja"};
 static const char* const kPlain[9] = {"idle", "stand", "walk", "run", "talk", "up", "down", "hurt", "attack"};
 static const char* const kSfxKeys[PORT_PICK_SFX_COUNT] = {"step_l", "step_r", "jump", "land", "hip_drop",
                                                           "hip_drop2"};
-static const char* const kBases[4] = {"mario", "luigi", "peach", "bowser"};
+/* the bases: the four Play as picks, then the partners (a partner skin: kBaseParty's party.h id) */
+#define BASES 11
+static const char* const kBases[BASES] = {"mario", "luigi", "peach", "bowser", "goombella", "koops", "flurrie",
+                                          "yoshi", "vivian", "bobbery", "mowz"};
+static const int kBaseParty[BASES] = {0, 0, 0, 0, 1, 2, 5, 4, 6, 3, 7};
+
+static int base0(int party) {
+    int b;
+    for (b = 4; b < BASES; b++) {
+        if (kBaseParty[b] == party) {
+            return b;
+        }
+    }
+    return 0;
+}
 
 /* one UTF-8 character at s: its code point and length (0: not UTF-8) */
 static int utf8At(const unsigned char* s, uint32_t* cp) {
@@ -760,6 +801,9 @@ static int readManifest(Pack* p, const char* text, size_t size, char* why, size_
     memset(p->models, 0, sizeof(p->models));
     memset(p->sfx, 0, sizeof(p->sfx));
     p->pick = -1;
+    p->party = 0;
+    p->marioKey[0] = 0;
+    p->marioLine = 0;
     if (size > MANIFEST_MAX || memchr(text, 0, size) != NULL) {
         return WHY("character.txt is too big or isn't text");
     }
@@ -802,6 +846,14 @@ static int readManifest(Pack* p, const char* text, size_t size, char* why, size_
             val++;
         }
 #define BAD(...) (snprintf(why, whySize, __VA_ARGS__), lineWhy(why, whySize, lineNo))
+        if (p->marioLine == 0 &&
+            (!strcmp(key, "back") || !strcmp(key, "front_only") || !strcmp(key, "breath_up") || !strcmp(key, "pronouns") ||
+             !strcmp(key, "text") || !strcmp(key, "menu_scale") || !strncmp(key, "plain.", 6) ||
+             !strncmp(key, "plain_back.", 11) || !strncmp(key, "sound.", 6) || !strncmp(key, "voice", 5))) {
+            /* (Play as's own: a partner's pack refuses them below, once its base is known) */
+            snprintf(p->marioKey, sizeof(p->marioKey), "%s", key);
+            p->marioLine = lineNo;
+        }
         if (!strcmp(key, "format")) {
             format = atoi(val);
         } else if (!strcmp(key, "id")) {
@@ -835,10 +887,11 @@ static int readManifest(Pack* p, const char* text, size_t size, char* why, size_
             }
             p->hasName[l] = 1;
         } else if (!strcmp(key, "base")) {
-            for (base = 0; base < 4 && strcmp(val, kBases[base]) != 0; base++) {
+            for (base = 0; base < BASES && strcmp(val, kBases[base]) != 0; base++) {
             }
-            if (base == 4) {
-                return BAD("base is mario, luigi, peach or bowser");
+            if (base == BASES) {
+                return BAD("base is mario, luigi, peach or bowser, or a partner: goombella, koops, flurrie, yoshi, "
+                           "vivian, bobbery or mowz");
             }
         } else if (!strcmp(key, "model") || !strcmp(key, "back")) {
             if (!plainWord(val, 12) || strchr(val, '@') != NULL || strchr(val, '.') != NULL) {
@@ -933,6 +986,10 @@ static int readManifest(Pack* p, const char* text, size_t size, char* why, size_
     if (p->id[0] == 0 || !p->hasName[0] || base < 0 || !hasModel) {
         return WHY("character.txt needs id, name, base and model");
     }
+    p->party = kBaseParty[base];
+    if (p->party != 0 && p->marioLine > 0) {
+        return WHY("character.txt line %d: a partner's pack has no %s (Play as packs only)", p->marioLine, p->marioKey);
+    }
     return 1;
 }
 
@@ -974,6 +1031,18 @@ static const char* manifestValue(const char* text, const char* key, char* buf, s
         s = s != NULL ? s + 1 : NULL;
     }
     return NULL;
+}
+
+/* a size from a manifest number: the 0.1 to 4 the check allows, never infinity or not-a-number */
+static float clampScale(float v) {
+    if (!isfinite(v)) {
+        return 1.0f;
+    }
+    return v < 0.1f ? 0.1f : v > 4.0f ? 4.0f : v;
+}
+
+static float manifestScale(const char* text, char* buf, size_t size) {
+    return manifestValue(text, "scale", buf, size) != NULL ? clampScale((float)atof(buf)) : 1.0f;
 }
 
 /* ------------------------------------------------------------- the loading */
@@ -1058,9 +1127,6 @@ static void listOne(void* user, const char* name, int dir) {
 static void listFiles(Pack* p) {
     static const char* const kDirs[] = {"tabs/", "faces/"};
     size_t k;
-    if (p->source != NULL) {
-        return; /* (made in memory: no faces or lettering; its base's) */
-    }
     if (p->zip) {
         const char* n;
         int i;
@@ -1143,7 +1209,7 @@ static void loadPack(Pack* p) {
         goto refused;
     }
     for (k = 0; k < sCount; k++) {
-        if (sPacks[k] != p && sPacks[k]->pick >= 0 && !strcmp(sPacks[k]->id, p->id)) {
+        if (sPacks[k] != p && sPacks[k]->loaded && !strcmp(sPacks[k]->id, p->id)) {
             snprintf(why, sizeof(why), "another pack (%s) has the id %s", sPacks[k]->folder, p->id);
             goto refused;
         }
@@ -1154,6 +1220,66 @@ static void loadPack(Pack* p) {
         if (p->models[b][0] != 0 && !loadModel(p, p->models[b], as[b], &models[b], why, sizeof(why))) {
             goto refused;
         }
+    }
+    if (p->party != 0) {
+        /* a partner's pack: a partner skin (port/include/port/costume.h), its stand-ins the partner's names */
+        int own = 0, total = 0, i;
+        for (k = 0; k < p->standIns; k++) {
+            if (!partnerHas(p->party, p->standInNames[k][0])) {
+                snprintf(why, sizeof(why), "standin.%s: %s has no animation of that name", p->standInNames[k][0],
+                         kBases[base0(p->party)]);
+                goto refused;
+            }
+            if (!modelHas(models[0], p->standInNames[k][1])) {
+                snprintf(why, sizeof(why), "standin.%s: its model has no %s", p->standInNames[k][0], p->standInNames[k][1]);
+                goto refused;
+            }
+            p->standIn[k].mario = p->standInNames[k][0];
+            p->standIn[k].to = p->standInNames[k][1];
+        }
+        for (i = 0; i < PARTNER_ANIMS; i++) {
+            const char* n = kPartnerAnims[i].name;
+            const char* bare = strchr(n, '_');
+            if (kPartnerAnims[i].party != p->party) {
+                continue;
+            }
+            total++;
+            bare = bare != NULL && strchr(bare + 1, '_') != NULL ? bare + 1 : n;
+            if (modelHas(models[0], n) || modelHas(models[0], bare)) {
+                own++;
+                continue;
+            }
+            for (k = 0; k < p->standIns; k++) {
+                if (!strcmp(p->standInNames[k][0], n)) {
+                    own++;
+                    break;
+                }
+            }
+        }
+        p->anims = own;
+        p->scale = manifestScale(text, buf, sizeof(buf));
+        for (l = 1; l < 5; l++) {
+            if (!p->hasName[l]) {
+                memcpy(p->name[l], p->name[0], sizeof(p->name[0]));
+            }
+        }
+        listFiles(p);
+        p->pick = -1;
+        p->loaded = 1;
+        p->error = NULL;
+        strcpy(p->models[0], as[0]);
+        for (k = 0; k < sCount; k++) {
+            if (sPacks[k] == p) {
+                portSkinAddPack(p->name[0][0][1], as[0], p->party, k);
+            }
+        }
+        free(models[0]);
+        free(models[1]);
+        free(text);
+        portDiscoverReady("partner_packs"); /* (the Things to try line: wear it from the Wardrobe) */
+        LOG("%s (%s, %s) loaded: dresses %s, %d of %d animations of its own", p->id, p->folder, p->name[0][0][1],
+            kBases[base0(p->party)], own, total);
+        return;
     }
     /* the stand-ins and plain moves name animations the model has */
     for (k = 0; k < p->standIns; k++) {
@@ -1203,8 +1329,8 @@ static void loadPack(Pack* p) {
     pick.pcBack = NULL;
     pick.map = p->standIn;
     pick.mapCount = p->standIns;
-    pick.scale = manifestValue(text, "scale", buf, sizeof(buf)) != NULL ? (float)atof(buf) : 1.0f;
-    pick.menuScale = manifestValue(text, "menu_scale", buf, sizeof(buf)) != NULL ? (float)atof(buf) : pick.scale;
+    pick.scale = manifestScale(text, buf, sizeof(buf));
+    pick.menuScale = manifestValue(text, "menu_scale", buf, sizeof(buf)) != NULL ? clampScale((float)atof(buf)) : pick.scale;
     pick.breathUp = manifestValue(text, "breath_up", buf, sizeof(buf)) != NULL ? (float)atof(buf) : 0.0f;
     pick.frontOnly = manifestValue(text, "front_only", buf, sizeof(buf)) != NULL && (!strcmp(buf, "1") || !strcmp(buf, "on"));
     /* plain moves: with a stand, it never falls back to its base; each one missing is its stand */
@@ -1259,6 +1385,7 @@ static void loadPack(Pack* p) {
         return;
     }
     p->error = NULL;
+    p->loaded = 1;
     LOG("%s (%s, %s) loaded: plays as %s, %d of %d animations of its own", p->id, p->folder, pick.name,
         kBases[pick.base], p->anims, PORT_CHAR_PACK_MARIO_ANIMS);
     return;
@@ -1269,6 +1396,7 @@ refused:
     snprintf(p->errorBuf, sizeof(p->errorBuf), "%s", why);
     p->error = p->errorBuf;
     p->pick = -1;
+    p->loaded = 0;
     LOG("%s refused: %s", p->folder, p->error);
 }
 
@@ -1315,7 +1443,6 @@ void portCharPacksInit(void) {
     sInited = 1;
     if (getenv("TTYD_NO_MODS") != NULL || !portLabOn("char_packs")) {
         /* (no mods, or "Your own Play as looks" off: the mods folder's packs aren't read at all) */
-        portSpmHeroesAdd(1); /* (not a mod: the player's own Super Paper Mario's heroes, spm_heroes_pc.c) */
         return;
     }
     snprintf(c.dir, sizeof(c.dir), "%s/mods", portSettingsUserPath());
@@ -1369,44 +1496,16 @@ void portCharPacksInit(void) {
         free(sNames[i]);
     }
     sNameCount = 0;
-    portSpmHeroesAdd(1); /* (the player's own Super Paper Mario's heroes, with their Lab on: spm_heroes_pc.c) */
-    LOG("%d character packs, %d loaded", sCount, (int)(portPickCount() - PORT_PICK_PACK_FIRST));
+    {
+        int loaded = 0; /* (Play as packs and partners' alike) */
+        for (i = 0; i < sCount; i++) {
+            loaded += sPacks[i]->loaded;
+        }
+        LOG("%d character packs, %d loaded", sCount, loaded);
+    }
     if (env != NULL && atoi(env) > 0) {
         portCharPackFuzz(atoi(env));
     }
-}
-
-int portCharPackAddSource(const char* label, PortCharPackSourceRead read, void* user) {
-    Pack* p;
-    int i;
-    if (label == NULL || read == NULL) {
-        return -1;
-    }
-    for (i = 0; i < sCount; i++) {
-        if (sPacks[i]->source != NULL && !strcmp(sPacks[i]->folder, label)) {
-            return sPacks[i]->pick >= 0 ? i : -1; /* (added already) */
-        }
-    }
-    if (sCount >= PORT_CHAR_PACKS_MAX) {
-        LOG("%s: too many character packs (at most %d); not made", label, PORT_CHAR_PACKS_MAX);
-        return -1;
-    }
-    if ((p = (Pack*)calloc(1, sizeof(Pack))) == NULL) {
-        return -1;
-    }
-    snprintf(p->folder, sizeof(p->folder), "%s", label);
-    p->source = read;
-    p->sourceUser = user;
-    sPacks[sCount++] = p;
-    loadPack(p);
-    if (sChosen == -1) {
-        sChosen = -2; /* (character_pack.txt read again: it may name this one) */
-    }
-    return p->pick >= 0 ? sCount - 1 : -1;
-}
-
-int portCharPackIsSource(int i) {
-    return i >= 0 && i < sCount && sPacks[i]->source != NULL;
 }
 
 /* ------------------------------------------------------------------ queries */
@@ -1444,12 +1543,43 @@ int portCharPackPick(int i) {
 }
 
 int portCharPackAnimCount(int i) {
-    return pack(i) != NULL && pack(i)->pick >= 0 ? pack(i)->anims : 0;
+    return pack(i) != NULL && pack(i)->loaded ? pack(i)->anims : 0;
+}
+
+int portCharPackPartner(int i) {
+    return pack(i) != NULL && pack(i)->loaded ? pack(i)->party : 0;
+}
+
+int portCharPackAnimTotal(int i) {
+    const Pack* p = pack(i);
+    if (p == NULL || !p->loaded) {
+        return 0;
+    }
+    return p->party != 0 ? partnerAnimTotal(p->party) : PORT_CHAR_PACK_MARIO_ANIMS;
+}
+
+const char* portCharPackStandIn(int i, const char* want) {
+    const Pack* p = pack(i);
+    int k;
+    if (p == NULL || !p->loaded || want == NULL) {
+        return NULL;
+    }
+    for (k = 0; k < p->standIns; k++) {
+        if (!strcmp(p->standInNames[k][0], want)) {
+            return p->standInNames[k][1];
+        }
+    }
+    return NULL;
+}
+
+float portCharPackScale(int i) {
+    const Pack* p = pack(i);
+    return p != NULL && p->loaded && p->party != 0 && p->scale > 0.0f ? p->scale : 1.0f;
 }
 
 const char* portCharPackName(int i, int lang, int upper, int utf8) {
     const Pack* p = pack(i);
-    if (p == NULL || p->pick < 0) {
+    if (p == NULL || !p->loaded) {
         return NULL;
     }
     if (p->textOff && lang >= 0) {
@@ -1468,14 +1598,14 @@ const char* portCharPackName(int i, int lang, int upper, int utf8) {
 void* portCharPackRead(int i, const char* rel, size_t max, size_t* size) {
     const Pack* p = pack(i);
     *size = 0;
-    return p != NULL && p->pick >= 0 && rel != NULL ? readFile(p, rel, max, size) : NULL;
+    return p != NULL && p->loaded && rel != NULL ? readFile(p, rel, max, size) : NULL;
 }
 
 const char* portCharPackListed(int i, const char* dir, int k) {
     const Pack* p = pack(i);
     int j;
     const size_t n = dir != NULL ? strlen(dir) : 0;
-    if (p == NULL || p->pick < 0) {
+    if (p == NULL || !p->loaded) {
         return NULL;
     }
     for (j = 0; j < p->listedCount; j++) {
@@ -1523,9 +1653,9 @@ void portCharPackChoose(int i) {
     FILE* f;
     sChosen = pack(i) != NULL && pack(i)->pick >= 0 ? i : -1;
     choicePath(path, sizeof(path));
-    if ((f = portFopen(path, "wb")) != NULL) {
+    if ((f = portFileWriteOpen(path, "wb")) != NULL) { /* (to .tmp, renamed over it once whole) */
         fprintf(f, "%s\n", sChosen >= 0 ? sPacks[sChosen]->id : "");
-        fclose(f);
+        portFileWriteClose(f, path);
     }
 }
 
