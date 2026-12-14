@@ -17,6 +17,7 @@
 #ifdef TARGET_PC
 #include "port/directors_cut.h"
 #include "port/statesync.h" /* portDefeatsMapLoad */
+#include "port/explore_aids.h" /* Foes stay beaten */
 #endif
 
 //.sbss
@@ -144,6 +145,7 @@ void setupDataBase(const char* areaName, const char* mapName) {
     s32 btl;
 #ifdef TARGET_PC
     int sharedRule; /* online: the players' shared rule kept or forgot this map's record (below) */
+    int gameRule;   /* the game's own rule for the records here (below): 0 every record kept */
 #endif
 
     fbat = fbatGetPointer();
@@ -196,8 +198,14 @@ void setupDataBase(const char* areaName, const char* mapName) {
             }
         }
         sharedRule = portDefeatsMapLoad(mapName, (attr->flags & MAP_ATTR_FLAG_RECORD_DEFEATS) != 0, rule);
+        gameRule = rule;
     }
-    if (!sharedRule && (attr->flags & MAP_ATTR_FLAG_RECORD_DEFEATS)) {
+    /* Foes stay beaten (port/include/port/explore_aids.h): alone, the records aged by visits to their rooms instead
+       of the clearing below; never where the game keeps every record (gameRule 0: an area's own maps, such as the
+       Great Tree's, while Mario stays in it): there its foes came back sooner than in the game, at the fourth
+       visit, and the Punies following Mario fled them off mri_06's walkways */
+    if (!sharedRule && gameRule != 0 && (attr->flags & MAP_ATTR_FLAG_RECORD_DEFEATS) &&
+        !portStayBeatenMapLoad(fbat->deadInfo, mapName)) {
 #else
     if (attr->flags & MAP_ATTR_FLAG_RECORD_DEFEATS) {
 #endif

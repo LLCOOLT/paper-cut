@@ -4,6 +4,7 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/scene_skip.h"
+#include "port/statesync.h" /* (portStateSyncGuestPressOn) */
 #include "port/platform.h"
 #include "port/remake_shop.h" /* remake menus: the coin counter as the remake's counter plate */
 #endif
@@ -303,7 +304,9 @@ USER_FUNC(evt_win_one_message) {
             break;
         case 2:
 #ifdef TARGET_PC
-            if ((keyGetButtonTrg(0) & PAD_BUTTON_A) || portSceneSkipAdvance()) { /* (a skip presses on) */
+            /* (a skip presses on; a co-op guest's copy once the host's game is free) */
+            if ((keyGetButtonTrg(0) & PAD_BUTTON_A) || portSceneSkipAdvance() ||
+                portStateSyncGuestPressOn("a one-message window")) {
 #else
             if (keyGetButtonTrg(0) & PAD_BUTTON_A) {
 #endif
@@ -403,7 +406,7 @@ roll:
         if (w->timer & 1) {
             w->coins += diff;
 #ifdef TARGET_PC
-            if (!portInterpInBetween())
+            if (portInterpPlaysHere())
 #endif
             statusWinForceUpdateCoin();
         }
@@ -412,14 +415,14 @@ roll:
 #if VERSION <= VERSION_DEMO_JP
         if (__abs(target - w->coins) == 1 || gp->retraceCount % 6 == 0) {
 #ifdef TARGET_PC
-            if (!portInterpInBetween())
+            if (portInterpPlaysHere())
 #endif
             psndSFXOn("SFX_COUNT_COIN1");
         }
 #else
         if (coinwin_se_wait == 0) {
 #ifdef TARGET_PC
-            if (!portInterpInBetween())
+            if (portInterpPlaysHere())
 #endif
             psndSFXOn(SFX_NAME_WORD(0x2005B));
             coinwin_se_wait = 7;

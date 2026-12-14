@@ -10,6 +10,9 @@
 #include "driver/animdrv.h"
 #include "pmario_sound.h"
 #include "driver/npcdrv.h"
+#ifdef TARGET_PC
+#include "driver/icondrv.h" // (PC: portEvtItemAfterReflection)
+#endif
 #include "memory.h"
 #include "dolphin/mtx.h"
 #include "stdlib.h"
@@ -58,6 +61,7 @@
 #include "evt/evt_story.h"
 #ifdef TARGET_PC
 #include "port/remake_maps.h"
+#include "port/remake_evf.h"
 #include "port/restorations.h"
 #endif
 #include "driver/casedrv.h"
@@ -1371,6 +1375,12 @@ EVT_BEGIN(usu00_vivian_joinup_event)
     CALL(evt_npc_get_position, STRING("ビビアン"), LW(0), LW(1), LW(2))
     ADD(LW(0), -20)
     CALL(evt_item_entry, STRING("ichikorori"), ITEM_SUPERBOMBOMB, LW(0), 10, LW(2), ITEM_ENTRY_FIXED_NO_TOUCH, -1, 0)
+#ifdef TARGET_PC
+    /* Paper Cut: the remake draws this Superbombomb after reflection from here (SetAfterReflectionEnable and
+       SetAfterReflectionIgnoreCategoryFlag on the event's item, never cleared); the GameCube's second copy below
+       ("shine", in Vivian's hand) is the same item there (driver/icondrv.h ICON_FLAG_PORT_AR) */
+    CALL(portEvtItemAfterReflection, STRING("ichikorori"))
+#endif
     WAIT_MS(1000)
     CALL(evt_item_delete, STRING("ichikorori"))
     CALL(evt_mario_dump_item, ITEM_SUPERBOMBOMB)
@@ -1383,6 +1393,9 @@ EVT_BEGIN(usu00_vivian_joinup_event)
     ADD(LW(0), 30)
     ADD(LW(2), -1)
     CALL(evt_item_entry, STRING("shine"), ITEM_SUPERBOMBOMB, LW(0), LW(1), LW(2), ITEM_ENTRY_FIXED_NO_TOUCH, -1, 0)
+#ifdef TARGET_PC
+    CALL(portEvtItemAfterReflection, STRING("shine"))
+#endif
     WAIT_MS(700)
     CALL(evt_eff_fukidashi, 1, STRING(""), STRING("ビビアン"), 0, 0, 0, 0, 0, 0, 0, 60)
     CALL(evt_npc_get_position, STRING("ビビアン"), LW(0), LW(1), LW(2))
@@ -3551,6 +3564,7 @@ static EVT_BEGIN(sekai_yami_evt)
     IF_INT_EQUAL(LW(14), 1)
         LOOP(2)
             CALL(evt_snd_sfxon, STRING("SFX_STG8_LIGHT1"), 0)
+            CALL(portEvtRemakeEvfBlurPulse) // (Paper Cut: the remake look's radial pulse with each flash)
             CALL(evt_fade_entry, FADE_OUT_BLACK, 0, 255, 255, 255)
             WAIT_MS(100)
             CALL(evt_fade_entry, FADE_IN_BLACK, 0, 255, 255, 255)
@@ -3564,6 +3578,10 @@ static EVT_BEGIN(sekai_yami_evt)
     LOOP(2)
 #endif
         CALL(evt_snd_sfxon, STRING("SFX_STG8_LIGHT1"), 0)
+#ifdef TARGET_PC
+        // Paper Cut: the remake look's radial pulse with each flash
+        CALL(portEvtRemakeEvfBlurPulse)
+#endif
         CALL(evt_fade_entry, FADE_OUT_BLACK, 0, 255, 255, 255)
         WAIT_MS(100)
         CALL(evt_fade_entry, FADE_IN_BLACK, 0, 255, 255, 255)

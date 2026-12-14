@@ -7,6 +7,9 @@
 #include "eff/eff_itemget.h"
 #include "battle/battle_unit.h"
 #include "evt/evt_cmd.h"
+#ifdef TARGET_PC
+#include "port/tutorials.h" /* Skip the tutorials */
+#endif
 
 #include "mario/mario.h"
 #include "manager/evtmgr_cmd.h"
@@ -542,6 +545,20 @@ EVT_BEGIN(all_party_lecture)
         CALL(evt_snd_bgmoff, PSND_FADE_OUT | PSND_CH(1))
         CALL(evt_snd_bgmon, PSND_FADE_RESUME | PSND_FADE_IN, 0)
     END_IF
+#ifdef TARGET_PC
+    /* Skip the tutorials (port/include/port/tutorials.h): the partner has joined and said so; the lesson is left
+       out: the field music the jingle held back, the backdrop gone, the partner on the field's camera again */
+    CALL(portEvtTutorialSkip, LW(13))
+    IF_INT_EQUAL(LW(13), 1)
+        IF_INT_EQUAL(LW(12), 0)
+            CALL(evt_snd_bgmoff, PSND_FADE_OUT | PSND_CH(1))
+            CALL(evt_snd_bgmon, PSND_FADE_RESUME | PSND_FADE_IN, 0)
+        END_IF
+        CALL(evt_eff_softdelete, STRING("sub_bg"))
+        CALL(evt_party_init_camid, 0)
+        RETURN
+    END_IF
+#endif
     // The lecture starts: its music plays and the scene is captured onto a paper sheet as a transition.
     CALL(evt_mario_dispflag_onoff, 1, 1)
     CALL(evt_mario_set_camid, 7)

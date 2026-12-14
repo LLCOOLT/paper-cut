@@ -45,6 +45,9 @@
 #include "libc_decls.h"
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
+#ifdef TTYD_BACKEND_AURORA
+#include "port/b2_adventure.h" /* portLobbyHosts: the crowd keeps clear of Paper Cut's hosts */
+#endif
 #if VERSION >= VERSION_US
 USER_FUNC(N_evt_sub_status_gauge_force_update);
 #endif
@@ -885,14 +888,14 @@ EVT_BEGIN(talk_kino5)
             CASE_GREATER(10)
             CALL(evt_msg_print, 0, STRING("stg3_npc_02_06_03"), 0, 0)
             CASE_GREATER(5)
-            CALL(evt_mario_get_party, LW(0))
+            CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
             IF_INT_EQUAL(LW(0), 4)
                 CALL(evt_msg_print_insert, 0, STRING("stg3_npc_02_06_04_yos"), 0, 0, LW(10))
             ELSE
                 CALL(evt_msg_print_insert, 0, STRING("stg3_npc_02_06_04"), 0, 0, LW(10))
             END_IF
             CASE_GREATER(0)
-            CALL(evt_mario_get_party, LW(0))
+            CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
             IF_INT_EQUAL(LW(0), 4)
 #if VERSION >= VERSION_DEMO_EU
                 CALL(evt_sub_get_language, LW(0))
@@ -913,7 +916,7 @@ EVT_BEGIN(talk_kino5)
                 CALL(evt_msg_print_insert, 0, STRING("stg3_npc_02_06_05"), 0, 0, LW(10))
             END_IF
             CASE_DEFAULT
-            CALL(evt_mario_get_party, LW(0))
+            CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
             IF_INT_EQUAL(LW(0), 4)
                 CALL(evt_msg_print_insert, 0, STRING("stg3_npc_02_06_06_yos"), 0, 0, LW(10))
             ELSE
@@ -923,7 +926,7 @@ EVT_BEGIN(talk_kino5)
         CASE_DEFAULT
         // After chapter 3: a farewell, or comments on Mario's return to the league.
         IF_INT_EQUAL(GSWF(GSWF_TOU_REENTERED_LEAGUE), 0)
-            CALL(evt_mario_get_party, LW(0))
+            CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
             IF_INT_EQUAL(LW(0), 4)
                 CALL(evt_msg_print_insert, 0, STRING("stg3_npc_02_06_07_yos"), 0, 0, LW(10))
             ELSE
@@ -933,14 +936,14 @@ EVT_BEGIN(talk_kino5)
             CALL(evt_tou_get_ranking, LW(0))
             SWITCH(LW(0))
                 CASE_EQUAL(0)
-                CALL(evt_mario_get_party, LW(0))
+                CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
                 IF_INT_EQUAL(LW(0), 4)
                     CALL(evt_msg_print, 0, STRING("stg3_npc_re_032_yos"), 0, 0)
                 ELSE
                     CALL(evt_msg_print, 0, STRING("stg3_npc_re_032"), 0, 0)
                 END_IF
                 CASE_LESS_OR_EQUAL(10)
-                CALL(evt_mario_get_party, LW(0))
+                CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
                 IF_INT_EQUAL(LW(0), 4)
                     CALL(evt_msg_print, 0, STRING("stg3_npc_re_032_1_yos"), 0, 0)
                 ELSE
@@ -948,7 +951,7 @@ EVT_BEGIN(talk_kino5)
                 END_IF
                 CASE_DEFAULT
                 IF_INT_EQUAL(GSWF(GSWF_TOU_REMATCH_PROMOTED), 0)
-                    CALL(evt_mario_get_party, LW(0))
+                    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
                     IF_INT_EQUAL(LW(0), 4)
                         CALL(evt_msg_print_insert, 0, STRING("stg3_npc_re_031_yos"), 0, 0, LW(10))
                     ELSE
@@ -961,7 +964,7 @@ EVT_BEGIN(talk_kino5)
                     CALL(evt_npc_set_anim, STRING("me"), STRING("S_1"))
 #endif
                 ELSE
-                    CALL(evt_mario_get_party, LW(0))
+                    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
                     IF_INT_EQUAL(LW(0), 4)
                         CALL(evt_msg_print, 0, STRING("stg3_npc_re_032_1_yos"), 0, 0)
                     ELSE
@@ -2052,6 +2055,29 @@ static void ext_fan_main(void) {
             }
         }
     }
+#ifdef TTYD_BACKEND_AURORA
+    {
+        /* Paper Cut's hosts in the lobby (the career's clerk: port/include/port/b2_adventure.h): the
+           crowd keeps a lane clear round each, so they're seen while they talk (the fans stood over them) */
+        f32 hosts[8];
+        const s32 n = portLobbyHosts(hosts, 4);
+        s32 h;
+        for (i = 0, fan = fan_wp->fans; n > 0 && i < fan_wp->num; i++, fan++) {
+            if (fan->state != 0 || (fan->flags & 1)) {
+                continue; /* (Mario's and the champion's stand-ins) */
+            }
+            for (h = 0; h < n; h++) {
+                const f32 d = distABf(hosts[h * 2], hosts[h * 2 + 1], fan->pos.x, fan->pos.z);
+                if (d < PORT_LOBBY_LANE) {
+                    const f32 k = d > 0.5f ? PORT_LOBBY_LANE / d : 0.0f;
+                    fan->pos.x = d > 0.5f ? hosts[h * 2] + (fan->pos.x - hosts[h * 2]) * k : hosts[h * 2] + PORT_LOBBY_LANE;
+                    fan->pos.z = d > 0.5f ? hosts[h * 2 + 1] + (fan->pos.z - hosts[h * 2 + 1]) * k : fan->pos.z;
+                    fan->vel.x = fan->vel.z = 0.0f;
+                }
+            }
+        }
+    }
+#endif
 
     {
         f32 angle;

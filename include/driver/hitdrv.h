@@ -33,7 +33,7 @@ typedef enum HitAttr PORT_ENUM_BASE(u32) {
     HIT_ATTR_SPRING_GRAB = 0x40000,      // a ceiling Mario's Spring Jump grabs and swings from (mot_jabara.c)
     HIT_ATTR_TUBE_PASS = 0x80000,        // Tube Mode and Vivian's shadow pass through; other rays always test it
     HIT_ATTR_PARTY_PASS = 0x800000,      // partner rays skip it; Mario's rays test it even with HIT_ATTR_PASS_THROUGH
-    HIT_ATTR_DAMAGE_RETURN = 0x40000000, // hitDamageReturnSet: hazard floor with a return point (damageHit)
+    HIT_ATTR_DAMAGE_RETURN = 0x40000000, // hitDamageReturnSet: a floor with a return point (damageHit); hurts no one
     HIT_ATTR_MOBJ = 0x80000000,          // the collision object of a map object (mobjHitObjPtrToPtr)
 } HitAttr;
 #pragma enumsalwaysint on

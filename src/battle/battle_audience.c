@@ -7,6 +7,7 @@
 #include "port/rules.h"
 #include "port/versus.h"
 #include "port/view.h"
+#include "port/wide_audience.h"
 #include <dolphin/vi.h>
 #include <stdio.h>
 /* Remake audience (packet B2, port/src/common/remake_audience_pc.c) */
@@ -432,6 +433,7 @@ void PORT_HOOKABLE(BattleAudience_Init)(void) {
     BattleAudienceNumToTarget();
 #ifdef TARGET_PC
     portCrowdSeatsReset(); /* idle players' seats in the crowd (port/include/port/crowd.h) */
+    portWideAudienceReset(); /* the wings' copies of the fans (port/include/port/wide_audience.h) */
 #endif
 }
 
@@ -1270,6 +1272,7 @@ void PORT_HOOKABLE(BattleAudience_Disp)(void) {
     BattleAudienceAnimProcess();
 #ifdef TARGET_PC
     portRemakeAudienceStep(); /* the remake audience's clip clocks (remake_audience_pc.c) */
+    portWideAudienceFrame(); /* the wings' copies follow their fans (port/include/port/wide_audience.h) */
 #endif
     if (!(BattleAudienceBaseGetPtr()->flags & AUDIENCE_FLAG_HIDDEN)) {
         dispEntry(CAMERA_3D, 0.0f, 1, BattleAudienceDispAudience, NULL);
@@ -1533,6 +1536,14 @@ static void BattleAudienceSettingAudience(void) {
     sum = 0;
     for (i = 0; i < 12; i++)
         sum += weights[i];
+#ifdef TARGET_PC
+    if (sum <= 0) {
+        for (i = 0; i < 12; i++) {
+            weights[i] = 1;
+        }
+        sum = 12;
+    }
+#endif
     for (i = 0; i < 12; i++) {
         counts[i] = ar * weights[i] / sum;
         if (audience_kind[i].flags & 1) {
@@ -1555,8 +1566,21 @@ static void BattleAudienceSettingAudience(void) {
     }
     i = 0;
     k = 0;
+#ifdef TARGET_PC
+    /* (a round of all 12 with none placed (no kind with a weight above 0) ends it: that was a hang at the
+       battle's start, the curtain up and the music on, on a table with no audience ranges) */
+    j = 0;
+#endif
     while (used < ar) {
         s32 id = perm[i];
+#ifdef TARGET_PC
+        if (weights[id] <= 0 && ++j >= 12) {
+            break;
+        }
+        if (weights[id] > 0) {
+            j = 0;
+        }
+#endif
         if (weights[id] > 0) {
             if (audience_kind[id].flags & 1) {
                 if (used <= ar - 2) {
@@ -2728,7 +2752,19 @@ static void BattleAudienceDispAudience(CameraId camId, void* param) {
     m = BattleAudienceGetPtr(0);
     hw = 20.0f;
     nhw = -hw;
+#ifdef TARGET_PC
+    /* after the 200 seats, a wide picture's wings: copies of fans (port/include/port/wide_audience.h), each
+       drawn as the fan it copies (src: that fan's seat) from a seat of its own */
+    const s32 wings = portWideAudienceCount();
+    s32 src = 0;
+    for (; i < 200 + wings; i++, m++) {
+        src = i;
+        if (i >= 200 && (m = portWideAudienceMember(i - 200, &src)) == NULL) {
+            continue;
+        }
+#else
     for (; i < 200; i++, m++) {
+#endif
         if (dispGetCurWork()->renderMode != 2) {
             if (m->colorA != 0xFF)
                 continue;
@@ -2828,11 +2864,11 @@ static void BattleAudienceDispAudience(CameraId camId, void* param) {
                 ang += 360.0f;
             }
             pflip = ang > 0.0f && ang <= 180.0f;
-            if ((u8)BattleAudience_GetFront(i) == 1 && curAnim != m->animTable[9] && curAnim != m->animTable[8] &&
+            if ((u8)BattleAudience_GetFront(src) == 1 && curAnim != m->animTable[9] && curAnim != m->animTable[8] &&
                 curAnim != m->animTable[7]) {
                 pflip ^= 1;
             }
-            if (portRemakeAudienceDraw(i, rot, at, 40.0f * m->scale.y, pflip, cam->view)) {
+            if (portRemakeAudienceDraw(src, rot, at, 40.0f * m->scale.y, pflip, cam->view)) {
                 remakeDrew = 1;
                 continue;
             }
@@ -2852,7 +2888,11 @@ static void BattleAudienceDispAudience(CameraId camId, void* param) {
                 0.0f, 1.075f, 0.0f, 0.075f, 1.0f, 0.075f, 1.0f, 1.075f,
                 0.0f, 0.075f, 0.0f, 1.075f, 1.0f, 1.075f, 0.0f, 1.075f};
             off = 0;
+#ifdef TARGET_PC
+            front = BattleAudience_GetFront(src); /* (a wing's copy: its fan's, which faces as it does) */
+#else
             front = BattleAudience_GetFront(i);
+#endif
             cr = m->colorR;
             cg = m->colorG;
             cb = m->colorB;
@@ -4489,6 +4529,9 @@ void PORT_HOOKABLE(BattleAudienceSoundBooingKind)(s32 kind) {
     char name[64];
     AudSound* sound;
     s32 right, left;
+#ifdef TARGET_PC
+    name[0] = '\0'; /* (none picked: the empty name, which plays nothing; BattleAudienceSound1) */
+#endif
 
     BattleAudienceBaseGetPtr();
     sound = AudSoundGetPtr(0);
@@ -4541,6 +4584,9 @@ void PORT_HOOKABLE(BattleAudienceSoundClap)(s32 duration, s32 fade) {
     char name[64];
     AudSound* sound;
     s32 right, left, sum;
+#ifdef TARGET_PC
+    name[0] = '\0'; /* (none picked: the empty name, which plays nothing; BattleAudienceSound1) */
+#endif
 
     BattleAudienceBaseGetPtr();
     sound = AudSoundGetPtr(1);
@@ -4578,6 +4624,9 @@ void BattleAudienceSoundNoiseAlways(void) {
     BattleAudience* audience;
     AudSound* sound;
     s32 right, left, sum;
+#ifdef TARGET_PC
+    name[0] = '\0'; /* (none picked: the empty name, which plays nothing; BattleAudienceSound1) */
+#endif
 
     audience = BattleAudienceBaseGetPtr();
     sound = AudSoundGetPtr(2);
@@ -4656,6 +4705,9 @@ void PORT_HOOKABLE(BattleAudienceSoundCheerKind)(s32 kind, s32 duration, s32 fad
     AudSound* sound5;
     s32 right, left;
     s32 lowPitch;
+#ifdef TARGET_PC
+    name[0] = '\0'; /* (none picked: the empty name, which plays nothing; BattleAudienceSound1) */
+#endif
 
     BattleAudienceBaseGetPtr();
     lowPitch = 0;
@@ -5038,6 +5090,15 @@ static s32 BattleAudienceSound1(const char* name, s32 right, s32 left) {
     s32 id;
 
     BattleAudienceSoundGetInfo1(right, left, &vol, &pos);
+#ifdef TARGET_PC
+    /* An empty name (the callers' buffer, with nobody in the stands or a kind they have no sound for) plays
+       nothing, as on the console where it is a name the list hasn't got. Passed as is, with host memory under
+       2 GiB it is not text, so it was read as a sound id, the buffer's address: a random sound, or one past the
+       list that crashed the battle's start (#134; include/sfx_name_word.h) */
+    if (name != NULL && name[0] == '\0') {
+        name = NULL;
+    }
+#endif
     id = psndSFXOn_3D(name, &pos);
     psndSFX_vol(id, vol);
     return id;

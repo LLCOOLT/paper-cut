@@ -10,6 +10,9 @@
 #include "party.h"
 #include "system.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/alone.h"
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_motion_mot_dokan.h"
 #endif
@@ -45,6 +48,11 @@ static void _partyEntry(s32 flag) {
 #endif
     for (i = 0; i < 2; i++) {
         if (mario->currPartySlotId[i] < 0) {
+#ifdef TARGET_PC
+            if (i == 0 && portAloneKeepAway(0)) {
+                continue; /* (Mario alone: the partner stays away out of a pipe too, port/alone.h) */
+            }
+#endif
             prev = mario->prevPartyMemberId[i];
             x = mario->position.x;
             y = mario->position.y;

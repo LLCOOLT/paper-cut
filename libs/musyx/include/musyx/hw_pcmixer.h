@@ -70,6 +70,12 @@ int salPcTag(int tag);
 extern u8 salPcVoiceTag[SYNTH_MAX_VOICES];
 extern volatile s32 salPcTagPeak[SAL_PC_TAGS];
 int salPcTagPeakTake(int tag); /* (and clears it) */
+int salPcTagPeakPeek(int tag); /* (the same, kept) */
+/* The level scan (port/src/common/sfx_levels_pc.c; hw_pc.c salPcScanQuantum makes the quanta): tag's voices'
+   sums of squares on the main mix per 32-frame sub-frame of the last quantum (5 of them), taken and cleared;
+   salPcScanTag(0) ends it (the null mix as it was) */
+void salPcScanTag(int tag);
+void salPcScanTake(double* sub);
 /* the slot's loudness: its voices' mean square on the main mix over the first SAL_PC_TAG_MS ms after they're first
    heard (0..32767 as an RMS level, 0 never heard), and starts it again */
 #define SAL_PC_TAG_MS 250

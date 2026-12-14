@@ -226,6 +226,17 @@ static void bgDisp(CameraId camId, void* param) {
         blend.b = blend.b * bgwork->color.b / 255;
         blend.a = blend.a * bgwork->color.a / 255;
         blend.r = blend.r * bgwork->color.r / 255;
+#ifdef TARGET_PC
+        {
+            /* a remake room with no sky of its own: at 1/h, as the room light pass gives h back (port/remake_3d.h) */
+            const f32 g = portRemakeBgGain();
+            if (g < 1.0f) {
+                blend.r = (u8)(blend.r * g + 0.5f);
+                blend.g = (u8)(blend.g * g + 0.5f);
+                blend.b = (u8)(blend.b * g + 0.5f);
+            }
+        }
+#endif
         GXSetTevColor(GX_TEVREG0, blend);
         if (!(bgwork->flags & BG_FLAT_COLOR)) {
             GXSetNumChans(0);

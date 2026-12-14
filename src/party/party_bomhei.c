@@ -1,6 +1,12 @@
 // Bobbery (bomhei): partner init, follow and the bomb ability.
+#if defined(TARGET_PC) && !defined(PORT_MODS)
+#define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
+#endif
 #include "port_hook.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/host_jobs.h" /* portFieldHostStateMasked: a Luigi friend's own move is not Bobbery's blast */
+#endif
 #include "mot/mot_damage.h"
 #include "driver/casedrv.h"
 #include "dolphin/types.h"
@@ -28,7 +34,7 @@
 #include "party/party_bomhei.h"
 #include "evt/evt_cam.h"
 #include <dolphin/pad.h>
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_party_party_bomhei.h"
 #endif
 
@@ -156,6 +162,10 @@ u8 PORT_HOOKABLE(bomheiGetStatus)() {
     if (party == NULL || (party->currentMemberId == PARTY_MEMBER_BOBBERY && (party->flags & PARTY_FLAG_IS_BEING_USED) == 0)) {
         status = 0;
         return status;
+#ifdef TARGET_PC
+    } else if (portFieldHostStateMasked(party)) {
+        return status; /* 2, in use: a Luigi friend's own move is never Bobbery's blast (1), whatever its motion */
+#endif
     } else if (party->useMotionId == 60) {
         status = 1;
     }
@@ -1238,6 +1248,116 @@ static HitEntry* check_front(PartyEntry* party) {
     return hit;
 }
 
-#ifdef PORT_MODS
+#if defined(TARGET_PC) && VERSION > VERSION_DEMO_JP
+/* Players 3 and 4's Bobbery (port/src/common/coop_abilities_pc.c): his blast where he stands, never in Mario's arms.
+ * bomhei_use_main's explosion (use motion 60) on this entry: the sound, the quake (the long one at a bomb rock),
+ * the effect, and what it breaks: check_front's pick (his hitobjAction, as the game's), a bomb rock map object hit
+ * as the blast hits it (mobjdrv.c: MOBJ_HIT_BOMB) or a wall's case fired (casedrv.c: CASE_COND_BOBBERY, which
+ * caseMain starts as its own). Those two read Mario's partner's hitobjAction, never a companion's: so here.
+ * 1 when something gave way.
+ * portBomheiBlastAt is the same for whoever wears Bobbery's slot (port/src/common/host_jobs_pc.c portHostBlast): fx 0
+ * leaves the sound, the effect and the short quake to the caller (the long one still plays at a bomb rock); wide 1
+ * also takes the room's nearest CASE_COND_BOBBERY wall within 90 across and 80 up or down when check_front's 30-50
+ * misses it (a wall whose faces sit just past his reach, as the Pixls' blast takes it: tik_01's bom_kabe_1). */
+int portBomheiBlastAt(PartyEntry* party, int fx, int wide) {
+    EffectEntry* eff;
+    HitEntry* hit;
+    int broke = 0;
+    if (party == NULL) {
+        return 0;
+    }
+    hit = check_front(party);
+    if (wide && !isBombRock(hit)) {
+        f32 best = 90.0f * 90.0f;
+        int i;
+        for (i = 0; i < 64; i++) {
+            CaseEntry* c = caseIdToPtr(i);
+            HitEntry* h;
+            Vec p;
+            f32 dx, dy, dz, d;
+            if (c == NULL || c->conditionId != CASE_COND_BOBBERY || c->hitObjName[0] == '\0' ||
+                (h = hitNameToPtr(c->hitObjName)) == NULL) {
+                continue;
+            }
+            hitObjGetPos(c->hitObjName, &p);
+            dx = p.x - party->position.x;
+            dy = p.y - party->position.y;
+            dz = p.z - party->position.z;
+            d = dx * dx + dz * dz;
+            if (d <= best && dy <= 80.0f && dy >= -80.0f) {
+                best = d;
+                hit = h;
+            }
+        }
+    }
+    party->hitobjAction = hit;
+    if (fx) {
+        psndSFXOn_3D((const char*)0x93B, &party->position);
+    }
+    if (isBombRock(hit)) {
+        evtEntryType(longQuake_evt, 0, 0, 0);
+    } else if (fx) {
+        evtEntryType(quake_evt, 0, 0, 0);
+    }
+    if (fx) {
+        eff = effSandarsEntry(pouchGetPartyAttackLv((PartyId)3), party->position.x, party->position.y + party->height,
+                              party->position.z, 0.0f);
+        if (eff != NULL) {
+            ((EffSandarsWork*)eff->userdata)->camId = party->camId;
+        }
+    }
+    if (isBombRock(hit)) {
+        if (hitGetAttr(hit) & HIT_ATTR_MOBJ) {
+            MapObjectEntry* m = mobjHitObjPtrToPtr(hit);
+            if (m != NULL && (m->flags & MOBJ_HIT_BOMB) && !(m->flags & (MOBJ_FLAG_HIT | MOBJ_FLAG_NO_HIT))) {
+                m->hitFlag = MOBJ_HIT_BOMB;
+                m->flags |= MOBJ_FLAG_HIT;
+                broke = 1;
+            }
+        } else {
+            CaseEntry* c = caseCheckHitObj2(hit);
+            if (c != NULL) {
+                c->flags |= CASE_ENTRY_FLAG_TRIGGERED;
+                broke = 1;
+            }
+        }
+    }
+    return broke;
+}
+
+int portBomheiExplodeAt(PartyEntry* party) {
+    return portBomheiBlastAt(party, 1, 0);
+}
+
+/* Luigi's partners (port/include/port/superluigi.h): a bomb rock within reach of x, y, z, in sixteen directions at
+   Bobbery's blast height, or underfoot (Jerry in Bobbery's slot then does Bobbery's own blast) */
+int portBomheiRockNear(float x, float y, float z, float reach) {
+    static const Vec down = {0.0f, -1.0f, 0.0f};
+    HitCheckQuery q;
+    HitEntry* hit;
+    int i;
+    for (i = 0; i < 16; i++) {
+        sincosf(&q.targetDir.x, &q.targetDir.z, 22.5f * (f32)i);
+        q.targetDir.y = 0.0f;
+        q.targetPos.x = x;
+        q.targetPos.y = y + 20.0f;
+        q.targetPos.z = z;
+        q.targetDistance = reach;
+        hit = hitCheckVecFilter(&q, NULL);
+        if (hit != NULL && isBombRock(hit)) {
+            return 1;
+        }
+    }
+    q.targetPos.x = x;
+    q.targetPos.y = y + 20.0f;
+    q.targetPos.z = z;
+    q.targetDir = down;
+    q.targetDistance = 30.0f;
+    hit = hitCheckVecFilter(&q, NULL);
+    return hit != NULL && isBombRock(hit);
+}
+#endif
+
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_party_party_bomhei.inc"
 #endif

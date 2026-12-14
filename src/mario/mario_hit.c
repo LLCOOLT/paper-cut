@@ -39,8 +39,6 @@
 struct HitEntry;
 int portPm64MarioAttr(struct HitEntry* hit);
 #define hitGetAttr(hit) portPm64MarioAttr(hit)
-/* Play as (luigi_pc.c reachLift): the frame Mario's head met a ceiling */
-void portPlayAsHeadHit(void);
 #endif
 
 static HitEntry* searchFrontWall(Vec* pos, f32* h, f32 dx, f32 dz, f32 w);
@@ -338,6 +336,64 @@ static inline HitEntry* marioHitCheckVecInl(Vec* pos, Vec* dir, Vec* outPos, Vec
 HitEntry* PORT_HOOKABLE(marioHitCheckVec)(Vec* pos, Vec* dir, Vec* outPos, Vec* outNrm, f32* dist) {
     return marioHitCheckVecInl(pos, dir, outPos, outNrm, dist);
 }
+
+#ifdef TARGET_PC
+/* Paper Cut: TRUE when a wall Mario may not pass stands on the step from `from` to `to` (x and z), at the front-wall
+ * check's heights. The wall checks (marioCheckWall, _roll, _Ship) test only the nearest wall in front: when that one
+ * is a wall he passes (marioChkBero: a boat-only 0x80 wall for the boat, a party-pass wall), he moved his whole step
+ * without a look at what stands behind it. Where such a wall meets a solid one (gor_02's harbour: pPlane398, the boat's
+ * wall at x -70, against the dock wall at z 399) the step went through the solid wall too, and the boat sailed off the
+ * water under the map (playtest 4, angel_150). The game steps at 60 a second at any frame rate, so this is the
+ * original game's, not a fast screen's. Passable walls are looked past (a few in a row); a solid one in the step
+ * stops it. */
+static BOOL portStepBlocked(const Vec* from, const Vec* to) {
+    const f32 heights[2] = {11.0f, VERSION_PICK(27.75f, 26.640001f)};
+    f32 dx = to->x - from->x;
+    f32 dz = to->z - from->z;
+    f32 len = sqrtf(dx * dx + dz * dz);
+    Vec dir;
+    s32 i;
+    s32 k;
+    if (len <= 0.0f) {
+        return FALSE;
+    }
+    dir = (Vec){dx / len, 0.0f, dz / len};
+    for (i = 0; i < 2; i++) {
+        Vec p = {from->x, from->y + heights[i], from->z};
+        f32 left = len;
+        for (k = 0; k < 4 && left > 0.0f; k++) {
+            f32 d = left;
+            HitEntry* hit = marioHitCheckVecInl(&p, &dir, NULL, NULL, &d);
+            if (hit == NULL) {
+                break;
+            }
+            if (!marioChkBeroInl(hit)) {
+                return TRUE;
+            }
+            d += 0.01f; /* past the wall he passes, for the next */
+            p.x += dir.x * d;
+            p.z += dir.z * d;
+            left -= d;
+        }
+    }
+    return FALSE;
+}
+
+/* Paper Cut: Mario's step through a wall he passes (the pass branches below): kept only when no solid wall stands on
+ * it (portStepBlocked); else he stays where he was, and the push out of the walls around him follows as usual */
+static void portPassStep(f32 dx, f32 dz) {
+    MarioWork* mario = marioGetPtr();
+    Vec from = mario->position;
+    movePos(&mario->position.x, &mario->position.z, dx, dz);
+    if (portStepBlocked(&from, &mario->position)) {
+        mario->position.x = from.x;
+        mario->position.z = from.z;
+    }
+}
+#define PASS_STEP(px, pz, dx, dz) portPassStep(dx, dz)
+#else
+#define PASS_STEP(px, pz, dx, dz) movePos(px, pz, dx, dz)
+#endif
 
 /**
  * Scalar wrapper of marioHitCheckVecInl: casts Mario's ray from (x, y, z) along (dx, dy, dz) for up to *dist
@@ -1878,9 +1934,6 @@ f32 PORT_HOOKABLE(marioChkOverhead)(void) {
     }
     mario->position.x = pos.x;
     if (mario->hitobjHead) {
-#ifdef TARGET_PC
-        portPlayAsHeadHit(); /* (a small pick drawn up to the ceiling: the block's hit clears hitobjHead before the draw) */
-#endif
         if (marioChkHeadBlock(mario->hitobjHead)) {
             mario->baseSpeed = 0.0f;
             mario->flags |= MARIO_FLAG_STOP_AIR_MOVEMENT;
@@ -2296,7 +2349,7 @@ void PORT_HOOKABLE(marioCheckWall)(f32 dx, f32 dz) {
                 mario->hitobjPush = hit;
                 mario->hitobjWall = hit;
             }
-            movePos(&mario->position.x, &mario->position.z, dx, dz);
+            PASS_STEP(&mario->position.x, &mario->position.z, dx, dz);
         } else {
             mario->frontWallDist = h;
             mario->hitobjWall = hit;
@@ -2460,7 +2513,7 @@ void PORT_HOOKABLE(marioCheckWall_roll)(f32 dx, f32 dz) {
                 } while (0);
                 mario->hitobjWall = hit;
             }
-            movePos(&mario->position.x, &mario->position.z, dx, dz);
+            PASS_STEP(&mario->position.x, &mario->position.z, dx, dz);
         } else {
             mario->frontWallDist = h;
             mario->hitobjWall = hit;
@@ -3295,9 +3348,19 @@ void PORT_HOOKABLE(marioCheckWallShip)(f32 dx, f32 dz) {
                 mario->hitobjPush = hit;
                 mario->hitobjWall = hit;
             }
+#ifdef TARGET_PC
+            /* Paper Cut: the boat through its own walls (0x80) went on without the push out of the walls around it
+               (marioChkWallAround below, which the walk and the roll keep): by a boat wall that meets the dock's, its
+               step and the next took it into and through the dock (gor_02: portStepBlocked). Now the step is checked
+               and the push follows, as on foot */
+            PASS_STEP(&mario->position.x, &mario->position.z, dx, dz);
+            pos = mario->position;
+            goto shipWallAround;
+#else
             movePos(&mario->position.x, &mario->position.z, dx, dz);
             pos = mario->position;
             return;
+#endif
         }
         if (!dx) {
             mario->wallPushTimer = 0;
@@ -3316,6 +3379,9 @@ void PORT_HOOKABLE(marioCheckWallShip)(f32 dx, f32 dz) {
         }
         mario->position = pos;
     }
+#ifdef TARGET_PC
+shipWallAround:
+#endif
     old = pos;
     mario->position = pos;
     tmp = pos;
@@ -3332,6 +3398,41 @@ void PORT_HOOKABLE(marioCheckWallShip)(f32 dx, f32 dz) {
         PSVECAdd(&old, &diff, &mario->position);
     }
 }
+
+#if defined(TARGET_PC) && VERSION >= VERSION_JP
+HitEntry* portHitCheckDownPairs(HitCheckQuery* query, HitFilterCallback callback, HitEntry* const* entries,
+                                HitVector* const* vectors, s32 n); /* (driver/hitdrv.c) */
+/* Paper Cut: searchUnder2 against the given (object, triangle) pairs only (portHitCheckDownPairs: the triangles whose
+ * XZ box holds (x, z)), with the filter marioHitCheckVecInl picks: the remake floor fit's many casts */
+HitEntry* portSearchUnderPairs(f32* out, f32 x, f32 y, f32 z, HitEntry* const* entries, HitVector* const* vectors,
+                               s32 n) {
+    HitCheckQuery query;
+    HitEntry* hit;
+    query.targetPos.x = x;
+    query.targetPos.y = y;
+    query.targetPos.z = z;
+    query.targetPos.y += 37.0f;
+    query.targetDir.x = 0.0f;
+    query.targetDir.y = -1.0f;
+    query.targetDir.z = 0.0f;
+    query.targetDistance = 1037.0f;
+    if (marioGetPtr()->currMotionId == MARIO_MOTION_VIVIAN) {
+        hit = portHitCheckDownPairs(&query, chkfilterVecVivian, entries, vectors, n);
+    } else if (marioGetPtr()->flags & MARIO_FLAG_TUBE_MODE) {
+        hit = portHitCheckDownPairs(&query, chkfilterVecRoll, entries, vectors, n);
+    } else {
+        hit = portHitCheckDownPairs(&query, chkfilterVec, entries, vectors, n);
+    }
+    if (hit) {
+        /* (rounded to a thousandth, as marioHitCheckVecInl's outPos) */
+        const f32 rf = query.hitPos.y >= 0.0f ? 0.5f : -0.5f;
+        *out = (s32)((1000.0f * query.hitPos.y) + rf) / 1000.0f;
+    } else {
+        *out = -1.0f;
+    }
+    return hit;
+}
+#endif
 
 #ifdef PORT_MODS
 #include "port/hooks/src_mario_mario_hit.inc"

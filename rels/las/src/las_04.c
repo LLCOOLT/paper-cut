@@ -28,6 +28,9 @@
 #include "mot/mot_damage.h"
 #include "mario/mario_motion.h"
 #include "driver/shadowdrv.h"
+#ifdef TARGET_PC
+#include "port/hazard_view.h"
+#endif
 #include "pmario_sound.h"
 #include <math.h>
 #include "evt/evt_story.h"
@@ -740,6 +743,11 @@ static USER_FUNC(firebar_disp_evt) {
         for (i = 0; i < wp->count; i++, ball++) {
             shadowId = shadowEntryMode(2, ball->pos.x, ball->pos.y, ball->pos.z, 17.0f * wp->scale);
             shadowSetVolumeDecay(shadowId, a, 0.2f * a, 0.4f * a);
+#ifdef TARGET_PC
+            /* Paper Cut: each ball for Hazard outlines (port/hazard_view.h), the size its hit check uses */
+            portHazardSpot(ball->pos.x, ball->pos.y - 4.0f, ball->pos.z, wp->spacing / 2.0f * wp->scale + 2.0f,
+                           15.0f * wp->scale + 4.0f);
+#endif
         }
         dispEntry(CAMERA_3D, dispCalcZ(&wp->pos), 1, firebar_disp, wp);
         return EVT_RETURN_BLOCK;

@@ -3,6 +3,9 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/field_remake.h"
+#include "port/explore_aids.h" /* Quicker moments: a pipe's trip */
+#include "port/host_jobs.h"  /* portFieldPartnerTalkId: who is really out */
+#include "port/alone.h"         /* Mario alone: the previous partner stays away */
 int portPm64SlotStandIn(int party); /* port/src/common/pm64_partner_pc.c (Watt in Ms. Mowz's slot) */
 #endif
 #include "evt/evt_npc.h"
@@ -21,6 +24,9 @@ int portPm64SlotStandIn(int party); /* port/src/common/pm64_partner_pc.c (Watt i
 #include "party.h"
 #include "system.h"
 #include <string.h>
+#ifdef TARGET_PC
+#include <stdio.h>
+#endif
 #include "evt/evt_mario.h"
 #include "eff/eff_kemuri.h"
 #include "mot/mot_roll.h"
@@ -221,6 +227,9 @@ USER_FUNC(evt_mario_paper_pose_dokan) {
 
     if (isFirstCall) {
         event->userdata[1] = 0;
+#ifdef TARGET_PC
+        portQuickPipeMark(); /* Quicker moments (port/include/port/explore_aids.h): a trip through a pipe */
+#endif
         if (mp->currMotionId == MARIO_MOTION_DOKAN) {
             marioPaperOff();
             mp->scale = (Vec){1.0f, 1.0f, 1.0f};
@@ -467,6 +476,41 @@ FLAGONOFF(flag, flags)
 FLAGONOFF(dispflag, dispFlags)
 
 FLAGONOFF(trigflag, trigFlags)
+
+#ifdef TARGET_PC
+/**
+ * PC (#121): Mario riding Yoshi into a scene that stops, moves or removes the party without normalizing him first
+ * (Frankly's lecture by the pipe in gor_02, Goombella's tip in hei_01, signboards and the many other scenes that
+ * start with evt_mario_key_onoff 0 + evt_party_stop 0: the open world and randomizer hand Yoshi out before them).
+ * Vanilla never stops a ridden Yoshi (its own scripts get Mario off first: evt_party_yoshi_ride 0, 0 or
+ * evt_mario_normalize); stopping him takes the ride out from under Mario and nothing moves Mario again.
+ * So the command first runs evt_mario_normalize, which has Yoshi play the dismount and waits for Mario to land,
+ * then goes on as on its first call. Only for Mario's own partner while he is actually on Yoshi.
+ * userdataTail[0] marks the get-off phase (evt_mario_normalize keeps its state in userdata[0..2]).
+ */
+s32 portEvtYoshiGetOffFirst(EventEntry* event, BOOL isFirstCall, struct PartyEntry* party) {
+    MarioWork* mp = marioGetPtr();
+
+    if (isFirstCall) {
+        event->userdataTail[0] = 0;
+        if (party == NULL || party != partyGetPtr(marioGetPartyId()) || party->currentMemberId != PARTY_MEMBER_YOSHI ||
+            mp->currMotionId != MARIO_MOTION_YOSHI || yoshiGetStatus() == 0) {
+            return 0;
+        }
+        printf("[yoshi] a scene takes the party while Mario rides Yoshi (status %d): he gets off first\n",
+               (int)yoshiGetStatus());
+        fflush(stdout);
+        event->userdataTail[0] = 1;
+    } else if (!event->userdataTail[0]) {
+        return 0;
+    }
+    if (evt_mario_normalize(event, isFirstCall) != EVT_RETURN_DONE) {
+        return 1;
+    }
+    event->userdataTail[0] = 0;
+    return 2;
+}
+#endif
 
 /** Arg 0 = on/off: enables or disables Mario's control (marioCtrlOn/Off). */
 USER_FUNC(evt_mario_cont_onoff) {
@@ -2186,6 +2230,15 @@ USER_FUNC(evt_mario_get_party) {
     return EVT_RETURN_DONE;
 }
 
+#ifdef TARGET_PC
+/** evt_mario_get_party for identity checks: one of Luigi's partners out answers his member id (include/evt/evt_mario.h). */
+USER_FUNC(evt_mario_get_party_talk) {
+    (void)isFirstCall;
+    evtSetValue(event, event->args[0], portFieldPartnerTalkId());
+    return EVT_RETURN_DONE;
+}
+#endif
+
 /** Writes the extra follower's member id (second party slot) to arg 0, or 0 when none. */
 USER_FUNC(evt_mario_get_exparty) {
     s32 id = event->args[0];
@@ -2237,6 +2290,11 @@ USER_FUNC(evt_mario_set_prev_party_dokan) {
         if (mp->currPartySlotId[slot] >= 0) {
             return EVT_RETURN_DONE;
         }
+#ifdef TARGET_PC
+        if (portAloneKeepAway(slot)) {
+            return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+        }
+#endif
         prev = mp->prevPartyMemberId[slot];
         if (!prev) {
             return EVT_RETURN_DONE;
@@ -2404,6 +2462,11 @@ USER_FUNC(evt_mario_set_prev_party) {
         if (mp->currPartySlotId[slot] >= 0) {
             return EVT_RETURN_DONE;
         }
+#ifdef TARGET_PC
+        if (portAloneKeepAway(slot)) {
+            return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+        }
+#endif
         prev = mp->prevPartyMemberId[slot];
         if (!prev) {
             return EVT_RETURN_DONE;
@@ -2440,6 +2503,11 @@ USER_FUNC(evt_mario_set_prev_party_pos) {
         x = evtGetValue(event, args[1]);
         y = evtGetValue(event, args[2]);
         z = evtGetValue(event, args[3]);
+#ifdef TARGET_PC
+        if (portAloneKeepAway(slot)) {
+            return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+        }
+#endif
         prev = mp->prevPartyMemberId[slot];
         if (!prev) {
             return EVT_RETURN_DONE;
@@ -2481,6 +2549,11 @@ USER_FUNC(evt_mario_kill_party) {
     if (id < 0) {
         return EVT_RETURN_DONE;
     }
+#ifdef TARGET_PC
+    if (portEvtYoshiGetOffFirst(event, isFirstCall, slot == 0 ? partyGetPtr(id) : NULL) == 1) {
+        return EVT_RETURN_BLOCK; /* #121: off Yoshi before he goes */
+    }
+#endif
     if (slot == 0) {
         partyKill(id);
     } else {
@@ -2500,6 +2573,11 @@ USER_FUNC(evt_mario_clear_party) {
     if (id < 0) {
         return EVT_RETURN_DONE;
     }
+#ifdef TARGET_PC
+    if (portEvtYoshiGetOffFirst(event, isFirstCall, slot == 0 ? partyGetPtr(id) : NULL) == 1) {
+        return EVT_RETURN_BLOCK; /* #121: off Yoshi before he goes */
+    }
+#endif
     if (slot == 0) {
         partyKill(id);
     } else {

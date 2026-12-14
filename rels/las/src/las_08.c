@@ -17,6 +17,9 @@
 #include "evt/evt_sub.h"
 #include "las.h"
 #include "evt/evt_story.h"
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: the wrong doors and the "solve it" */
+#endif
 
 static USER_FUNC(hi_onoff);
 static USER_FUNC(mugen_kairou_get_list);
@@ -149,6 +152,9 @@ static EVT_BEGIN(door_matigai_evt)
     IF_INT_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG8_01_02_LOCK)
         SET_VALUE(GSW(GSW_LAS08_CORRIDOR_STREAK), 0)
         SET_VALUE(GSWF(GSWF_LAS_WRONG_DOOR_TAKEN), 1)
+#ifdef TARGET_PC
+        CALL(portEvtPuzzleTry, PORT_PUZZLE_LAS08) /* a wrong door: a try gone wrong */
+#endif
     END_IF
     SET_VALUE(LW(0), 0)
     RETURN
@@ -387,6 +393,17 @@ s32 mugen_kairou_list[] = {
     7, 7, 3, 3, 7, 3, 7,
 };
 
+#ifdef TARGET_PC
+/* Puzzle help's "solve it": the seven right doors counted and the story moved on as the seventh does, then through
+   the hall's last door to las_09 (its arrival as after the seventh right door) */
+static EVT_BEGIN(port_puzzle_solve)
+    SET_VALUE(GSW(GSW_LAS08_CORRIDOR_STREAK), 7)
+    SET_VALUE(GSW(GSW_STORY_PROGRESS), STORY_STG8_02_FOLLOW_THE_LIT_TORCHES)
+    CALL(evt_bero_mapchange, STRING("las_09"), STRING("w_bero"))
+    RETURN
+EVT_END()
+#endif
+
 /**
  * Event script: sets up the endless corridor (mugen kairou),
  * a room that repeats until Mario takes the right door seven times.
@@ -395,11 +412,15 @@ s32 mugen_kairou_list[] = {
  * and rewires the east doors e_bero_1 and e_bero_2
  * so that the right one leads on (the list entry, 7 or 3, decides which).
  */
+
 EVT_BEGIN(mugen_kairou_init)
     CALL_CHILD(taimatu_evt)
     IF_INT_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG8_01_02_LOCK)
         CALL(mugen_kairou_get_list, GSW(GSW_LAS08_CORRIDOR_STREAK), LW(0))
         CALL(hi_onoff, LW(0), 1)
+#ifdef TARGET_PC
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_LAS08, PTR(port_puzzle_solve), 0, 0)
+#endif
         CALL(evt_seq_wait, 2)
         CALL(evt_bero_exec_wait, 65536)
         CALL(mugen_kairou_get_list, GSW(GSW_LAS08_CORRIDOR_STREAK), LW(0))

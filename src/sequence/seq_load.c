@@ -32,7 +32,11 @@
 #include "driver/msgdrv.h"
 #include <string.h>
 #ifdef TARGET_PC
+#include "port/alone.h"
+#endif
+#ifdef TARGET_PC
 #include "port/platform.h"
+#include "port/toggles.h" /* portDrawFrames */
 #include "port/qol.h"
 #include "port/together.h"
 /* a new file asked for from outside the file menu (the launcher's New adventure, a test's $TTYD_FILES_NEW:
@@ -51,6 +55,8 @@ int portRemakeSlotsOn(void);
 void portRemakeSlotDraw(int slot, float cx, float cy, float k, const unsigned char* rgba, float (*view)[4]);
 #include "port/remake_fileselect.h" /* the prompt's window, the cards' faces and medal, the copy's arrow */
 static int sRemakeCurtainUp; /* the remake's title's curtain going up on the files: its border lifted after */
+#include "port/remake_3d.h"  /* portRemakeCenterCurtainDrawn: which model the curtain is */
+FadeWork* portFadeWork(void); /* fadedrv.c */
 #define REMAKE_SLOT_K 0.3f
 #define REMAKE_SLOT_DY 14.0f
 #define REMAKE_SLOT_TOP(ry, h) (REMAKE_SLOT_DY + (ry) * REMAKE_SLOT_K + (h) * 0.5f)
@@ -329,6 +335,7 @@ void PORT_HOOKABLE(seq_loadMain)(SequenceWork* seq) {
 #ifdef TTYD_BACKEND_AURORA
             if (portRemakeTitleCurtainTake()) {
                 /* the remake's title brought the centre curtain down: it goes up on the files */
+                portRemakeCenterCurtainDrawn(1); /* (which model draws it: asked once it is up, case 4) */
                 fadeEntry(FADE_CURTAIN_CENTER_A1, 0, c);
                 portRemakeTitleCurtainSet(0);
                 sRemakeCurtainUp = 1;
@@ -343,9 +350,25 @@ void PORT_HOOKABLE(seq_loadMain)(SequenceWork* seq) {
         case 4:
 #ifdef TTYD_BACKEND_AURORA
             if (sRemakeCurtainUp && fadeIsFinish()) {
-                /* (then its border up and away, off the files' tabs) */
-                fadeEntry(FADE_CURTAIN_CENTER_A2, 0, (GXColor){0, 0, 0, 255});
+                /* (then its border up and away, off the files' tabs: the remake's model's A_2. The GameCube's
+                   curtain, drawn in its place whenever the remake's isn't (Remake menus on with Remake characters
+                   off or its Characters piece off; the model not there), has an A_2 that brings the whole curtain
+                   down again: the files stayed hidden behind it, the menu taking buttons blind (0.6.0, EU,
+                   Android). Its rise is all there is to it: left up. And only while the rise is the last fade: a
+                   file picked during it has closed the curtain since, and lifting a border then would open it) */
+                const int drawn = portRemakeCenterCurtainDrawn(0);
+                FadeWork* fw = portFadeWork();
                 sRemakeCurtainUp = 0;
+                if (fw == NULL || fw->lastEntryId != 1 || fw->entries[1].type != FADE_CURTAIN_CENTER_A1) {
+                    printf("[curtain] file select: the curtain's rise was replaced before it ended: no border lift\n");
+                } else if (drawn == 1) {
+                    fadeEntry(FADE_CURTAIN_CENTER_A2, 0, (GXColor){0, 0, 0, 255});
+                    printf("[curtain] file select: the remake's curtain up, its border lifted\n");
+                } else {
+                    printf("[curtain] file select: the GameCube's curtain up (%s), left up\n",
+                           drawn == 0 ? "the remake's model not drawn" : "not drawn");
+                }
+                fflush(stdout);
             }
 #endif
             loadMain(seq);
@@ -1724,6 +1747,8 @@ static void loadDraw(CameraId camera, void* param) {
 
 #ifdef TARGET_PC
     portInterpKeep(&wp->alpha, sizeof(wp->alpha)); /* the menu's mask fades in each draw: as it was after a frame drawn between the game's (Frame rate above 60, stereo 3D) */
+    /* and the steps of the game frames left undrawn since the one drawn before (port/toggles.h portDrawFrames) */
+    wp->alpha += (wp->flags & LOAD_FLAG_OPTION_MENU ? 0.05f : -0.05f) * (f32)(portDrawFrames() - 1);
 #endif
     if (wp->flags & LOAD_FLAG_OPTION_MENU) {
         wp->alpha += 0.05f;
@@ -1878,7 +1903,11 @@ static void continueGame(void) {
         m->prevPartyMemberId[1] = 0;
     }
     psndSetFlag(PSND_FLAG_SFX_OFF);
+#ifdef TARGET_PC
+    marioPartyEntry(portAloneLoadPartner(gp->savePartyId[0])); /* (a file saved alone loads alone: port/alone.h) */
+#else
     marioPartyEntry(gp->savePartyId[0]);
+#endif
     marioPartyEntry(gp->savePartyId[1]);
     psndClearFlag(PSND_FLAG_SFX_OFF);
     countDownSaveReStart();

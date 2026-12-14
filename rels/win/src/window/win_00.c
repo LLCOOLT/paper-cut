@@ -26,6 +26,9 @@
 #include "win.h"
 #include "data_tables.h"
 #include "evt/evt_story.h"
+#ifdef TARGET_PC
+#include "port/remake_evf.h"
+#endif
 
 static USER_FUNC(item_check_necklace_exist);
 static USER_FUNC(win_item_move_3d_position);
@@ -768,6 +771,10 @@ EVT_BEGIN(mario_vs_witchtrio)
         CALL(evt_npc_move_position, STRING("ビビアン"), LW(0), LW(2), 0, 200, 0)
     END_INLINE_EVENT
     CALL(evt_cam3d_evt_set, -375, 144, 533, -375, 40, -58, 750, 11)
+#ifdef TARGET_PC
+    // Paper Cut: the remake look's zoom streak as the Sirens charge
+    CALL(portEvtRemakeEvfBattleBlur)
+#endif
     WAIT_MS(600)
     CALL(evt_npc_set_battle_info, STRING("マジョリン"), 4)
     CALL(evt_npc_battle_start, STRING("マジョリン"))

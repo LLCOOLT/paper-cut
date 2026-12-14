@@ -40,7 +40,16 @@
 #include "port/pm64.h" /* Bow's Outta Sight: her veiled body drawn, see-through */
 #include "port/view.h"  /* mirror mode: btlGetScreenPoint */
 #include "port/remake_look.h" /* Remake characters' Custom: a unit on the enemies' side is an enemy's draw */
-#define animPoseDrawMtx(id, m, x, r, s)                                                                                  (portRemakeDrawAsEnemy(part->owner != NULL && part->owner->alliance == 1), portLuigiDrawMtx(id, m, x, r, s),        portRemakeDrawAsEnemy(0))
+/* and a part thrown apart from its unit (no main part, untargetable, placed in the world: a Hammer Bro's hammers, a
+   Magikoopa's magic, a Dry Bones' bones, a Yux's rings, Mario's thrown hammer) is a projectile's draw: Remake
+   characters keeps it the GameCube's (remake_look.h portRemakeDrawAsThrown) */
+#define REMAKE_THROWN_PART(p) \
+    (((p)->attributes & (PART_ATTR_MAIN | PART_ATTR_NOT_TARGETABLE | PART_ATTR_WORLD_POSITION)) == \
+     (PART_ATTR_NOT_TARGETABLE | PART_ATTR_WORLD_POSITION))
+#define animPoseDrawMtx(id, m, x, r, s) \
+    (portRemakeDrawAsEnemy(part->owner != NULL && part->owner->alliance == 1), \
+     portRemakeDrawAsThrown(REMAKE_THROWN_PART(part)), portLuigiDrawMtx(id, m, x, r, s), portRemakeDrawAsThrown(0), \
+     portRemakeDrawAsEnemy(0))
 #endif
 
 // FAKE: battle_disp.c calls iconDispGx through this prototype (the types it was compiled with) instead of the one in driver/icondrv.h; same registers, behaviour-identical.

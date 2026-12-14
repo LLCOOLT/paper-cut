@@ -18,6 +18,7 @@
 #include "port/gx_arrays.h"
 #include "port/tpl_pc.h"
 #include "port/companion_menu.h"
+#include <stdio.h>
 #endif
 
 //.bss
@@ -42,6 +43,61 @@ static FileEntry* _fileAlloc(const char* filename, s32 type, void (*callback)(Fi
 static void dvdReadDoneCallBack(s32 error, DVDFileInfo* info);
 #ifdef TARGET_PC
 static void portFileDataAdrSet(void* data, s32 type, u32 size, const char* name);
+
+/* PC port: the disc's developer test models (a/nakayama_test and its texture file, a 32x32 sign of a black "front"
+   kanji that floated in a Rogueport street on a phone) belong to no room, foe or scene of the game: one asked for
+   is refused (as a file the disc hasn't: the asker draws nothing) and logged, once a room and file, with who asked
+   (a few callers' names), so its source is seen. $TTYD_FILE_WATCH=<part of a name> logs other files the same way
+   ("a/" every model and texture file opened), and refuses nothing. 1: refused. */
+#include "mario/mariost.h"
+#include "port/platform.h"
+#include <stdlib.h>
+#ifdef _WIN32
+unsigned short __stdcall RtlCaptureStackBackTrace(unsigned long, unsigned long, void**, unsigned long*);
+#endif
+static int portFileWatch(const char* filename, void* caller) {
+    static const char* const kDev[] = {"a/nakayama_test", "a/MOBJ_nakayama_test"};
+    static char seen[512][96];
+    static int seenCount;
+    static const char* extra;
+    static int extraRead;
+    char key[96], sym[160];
+    void* frames[8];
+    int i, n = 0, hit = 0;
+    if (filename == NULL) {
+        return 0;
+    }
+    if (!extraRead) {
+        extraRead = 1;
+        extra = getenv("TTYD_FILE_WATCH");
+    }
+    for (i = 0; i < (int)(sizeof(kDev) / sizeof(kDev[0])); i++) {
+        hit |= strncmp(filename + (filename[0] == '/'), kDev[i], strlen(kDev[i])) == 0;
+    }
+    if (!hit && !(extra != NULL && extra[0] != 0 && strstr(filename, extra) != NULL)) {
+        return 0;
+    }
+    snprintf(key, sizeof(key), "%.15s %.78s", gp != NULL ? gp->currentMapName : "-", filename);
+    for (i = 0; i < seenCount; i++) {
+        if (strcmp(seen[i], key) == 0) {
+            return hit;
+        }
+    }
+    if (seenCount < 512) {
+        snprintf(seen[seenCount++], sizeof(seen[0]), "%s", key);
+    }
+    printf("[file watch] %s %s in %s by %s", filename, hit ? "refused (a test model's)" : "opened",
+           gp != NULL ? gp->currentMapName : "-", portSymbolName(caller, sym, sizeof(sym)));
+#ifdef _WIN32
+    n = RtlCaptureStackBackTrace(2, 8, frames, NULL);
+#endif
+    for (i = 0; i < n; i++) {
+        printf(" < %s", portSymbolName(frames[i], sym, sizeof(sym)));
+    }
+    putchar('\n');
+    fflush(stdout);
+    return hit;
+}
 #endif
 
 /** Boot-time setup: allocates the 1024 file entries and chains them all into the free list. */
@@ -515,15 +571,46 @@ static u32 portArcLength(const char* filename) {
 
 /* fileGarbageDataAdrSet with the blob size and name, for bounds checks.
  * Types 1-3 and 6-10 have no loader in the game; their fixups are unported. */
+#ifdef TTYD_BACKEND_AURORA
+/* port/include/port/mods.h (C linkage; the headless build has no mods) */
+int portModsReadAtStart(const char* path);
+const char* portModsOverlayOwner(const char* path);
+
+/* The log of a file read only at the game's start (Mario's models and textures, the partners' field models): where
+ * it came from (a mod's overlay or the disc), its size, and for a texture file how it decoded ("[files] ..."). */
+static void portFileSaySource(const void* decoded, s32 type, u32 size, const char* name) {
+    const char* owner;
+    if ((type != 4 && type != 5) || name == NULL || !portModsReadAtStart(name)) {
+        return;
+    }
+    owner = portModsOverlayOwner(name);
+    if (type == 4) {
+        const TEXPalette* tpl = (const TEXPalette*)decoded;
+        const TEXHeader* h = tpl != NULL && tpl->numDescriptors > 0 ? tpl->descriptorArray[0].textureHeader : NULL;
+        printf("[files] %s (%u bytes) from %s%s: %s, %u textures, the first %ux%u format %d%s\n", name, (unsigned)size,
+               owner != NULL ? "mod " : "the disc", owner != NULL ? owner : "", tpl != NULL ? "decoded" : "NOT decoded",
+               tpl != NULL ? (unsigned)tpl->numDescriptors : 0u, h != NULL ? (unsigned)h->width : 0u,
+               h != NULL ? (unsigned)h->height : 0u, h != NULL ? (int)h->format : -1,
+               tpl != NULL && tpl->numDescriptors > 0 && tpl->descriptorArray[0].CLUTHeader != NULL ? " with a palette"
+                                                                                                  : "");
+    } else {
+        printf("[files] %s (%u bytes) from %s%s: %s\n", name, (unsigned)size, owner != NULL ? "mod " : "the disc",
+               owner != NULL ? owner : "", decoded != NULL ? "decoded" : "NOT decoded");
+    }
+    fflush(stdout);
+}
+#endif
+
 static void portFileDataAdrSet(void* data, s32 type, u32 size, const char* name) {
+    void* decoded = NULL;
     switch (type) {
         case 0:
             break;
         case 4:
-            portTplDecode(data, size, name);
+            decoded = portTplDecode(data, size, name);
             break;
         case 5:
-            portAnimDecode(data, size, name);
+            decoded = portAnimDecode(data, size, name);
             if (size != PORT_DECODE_SIZE_UNKNOWN) {
                 /* Anim model vertex arrays are big-endian (port/gx_arrays.h). */
                 portGXRegisterDiscBlob(data, size);
@@ -533,6 +620,11 @@ static void portFileDataAdrSet(void* data, s32 type, u32 size, const char* name)
             OSPanic("filemgr.c", __LINE__, "file type %d (%s) is not supported on PC", type, name);
             break;
     }
+#ifdef TTYD_BACKEND_AURORA
+    portFileSaySource(decoded, type, size, name);
+#else
+    (void)decoded;
+#endif
 }
 
 /* the second screen's menu's own files (port/src/common/companion_menu_pc.c) */
@@ -692,6 +784,9 @@ static FileEntry* _fileAlloc(const char* filename, s32 type, void (*callback)(Fi
 #ifdef TARGET_PC
     if (gPortCompanionMenu) { /* the second screen's menu: its own files (port/companion_menu.h) */
         return portCompanionFileAlloc(filename, type);
+    }
+    if (portFileWatch(filename, __builtin_return_address(0))) {
+        return NULL;
     }
 #endif
     for (search = afp->firstused; search; search = search->next) {
@@ -893,6 +988,9 @@ FileEntry* fileAsync(const char* filename, s32 type, FileCallback callback) {
     u32 size, test;
 
 #ifdef TARGET_PC
+    if (portFileWatch(filename, __builtin_return_address(0))) {
+        return FILE_ASYNC_MISSING;
+    }
     if (gPortCompanionMenu) { /* loaded at once */
         FileEntry* f = portCompanionFileAlloc(filename, type);
         return f != NULL ? f : FILE_ASYNC_MISSING;

@@ -17,6 +17,7 @@
 #include "evt/evt_story.h"
 #ifdef TARGET_PC
 #include "wide_x.h"
+#include "port/niceties.h"
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_countdown.h"
@@ -82,6 +83,11 @@ void PORT_HOOKABLE(countDownSaveReStart)(void) {
  * and starts the ticking sound (bomb timer before chapter 7, alarm after).
  */
 void PORT_HOOKABLE(countDownStart)(u32 limit, u32 restart) {
+#ifdef TARGET_PC
+    /* Longer timers (port/include/port/niceties.h): twice the time, and twice the time back on a load */
+    limit = portCountdownTime(limit);
+    restart = portCountdownTime(restart);
+#endif
     wp->limit = limit;
     wp->restart = restart;
     wp->prevTime = gp->renderTime;
@@ -103,6 +109,9 @@ void PORT_HOOKABLE(countDownStart)(u32 limit, u32 restart) {
 
 /** Changes the minimum time (ms) a countdown gets back when a save is loaded mid-countdown. */
 void PORT_HOOKABLE(countDownSetRestartTime)(u32 restart) {
+#ifdef TARGET_PC
+    restart = portCountdownTime(restart); /* (Longer timers: port/include/port/niceties.h) */
+#endif
     wp->restart = restart;
 }
 

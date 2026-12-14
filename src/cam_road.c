@@ -84,7 +84,7 @@ s32 camRoadSetup(const char* name) {
     wp->keptIdx = -1;
     wp->unusedFlag = 0;
 #ifdef TARGET_PC
-    portRemakeRoadReset();
+    portRemakeRoadSetup();
 #endif
     camShiftInit();
     arcOpen(name, (void**)&wp->map, &size);

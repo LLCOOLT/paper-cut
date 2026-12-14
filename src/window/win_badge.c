@@ -48,6 +48,11 @@ static void winPageScissor(float x, float y, float w, float h); /* (below) */
 /* Play as Luigi: the badge page's figures have Luigi's stand-in, which goes with them (port/include/port/luigi.h) */
 #include "port/luigi.h"
 #define animPoseRelease portLuigiRelease
+/* Badge totals (port/include/port/badge_numbers.h): the tabs' help with what the worn badges add after it */
+#include "port/badge_numbers.h"
+#define WIN_BADGE_TAB_HELP(tab) portBadgeTotalsTag(tab)
+#else
+#define WIN_BADGE_TAB_HELP(tab) ((tab) == 0 ? "msg_menu_badge_all" : "msg_menu_badge_equip")
 #endif
 
 #ifdef TTYD_BACKEND_AURORA
@@ -250,7 +255,7 @@ void PORT_HOOKABLE(winBadgeInit2)(WindowWork* w) {
 #endif
     w->badge.scroll[0] = w->badge.scrollTgt[0] = 184.0f * w->badge.page[0];
     w->badge.scroll[1] = w->badge.scrollTgt[1] = 184.0f * w->badge.page[1];
-    winMsgEntry(w, 0, w->badge.tab == 0 ? "msg_menu_badge_all" : "msg_menu_badge_equip", 0);
+    winMsgEntry(w, 0, WIN_BADGE_TAB_HELP(w->badge.tab), 0);
     winMakeEquipList(w);
 }
 
@@ -340,6 +345,16 @@ s32 PORT_HOOKABLE(winBadgeMain)(WindowWork* w) {
 
 #ifdef TARGET_PC
 #ifdef TTYD_BACKEND_AURORA
+    /* Frankly's badge lesson has the menu (port/include/port/menu_tap.h: winLectureOn): none of Paper Cut's pages
+     * opens over the list meanwhile (the lesson lets through A, Right and Start alone, and every page's way out is
+     * B). One open under it all the same: B for it, its own way out, until it has closed */
+    const int lesson = portWinLectureOn();
+    if (lesson && (w->badge.state == 2000 || w->badge.state == 2001)) {
+        w->buttonTrg = PAD_BUTTON_B;
+        w->buttonRep = 0;
+        w->dirTrg = 0;
+        w->dirRep = 0;
+    }
     /* the loadouts page (port/include/port/badge_loadouts.h) over the list: the page's Loadouts button (A on
      * it, a click or a tap) or X opens it from the tabs or the list; back on the tabs (or the button) when it
      * closes, the badges worn as it left them */
@@ -350,16 +365,13 @@ s32 PORT_HOOKABLE(winBadgeMain)(WindowWork* w) {
             winMakeEquipList(w);
             mario_change(w, 0);
             winMsgEntry(w, 0,
-                        sLoadoutsChosen         ? portBadgeLoadoutsButtonMsg()
-                        : w->badge.tab == 0 ? "msg_menu_badge_all"
-                                            : "msg_menu_badge_equip",
-                        0);
+                        sLoadoutsChosen ? portBadgeLoadoutsButtonMsg() : WIN_BADGE_TAB_HELP(w->badge.tab), 0);
         }
         return 0;
     }
     /* the badge folder's stall's fold (port/include/port/badge_builder.h): the builder over the list as the tab
      * opens, back on the tabs when it closes (the loadouts page's state) */
-    if ((w->badge.state == 0 || w->badge.state == 10) && portBadgeStallOpen()) {
+    if ((w->badge.state == 0 || w->badge.state == 10) && !lesson && portBadgeStallOpen()) {
         w->badge.state = 2000;
         return 0;
     }
@@ -377,7 +389,7 @@ s32 PORT_HOOKABLE(winBadgeMain)(WindowWork* w) {
                 w->badge.page[0] = at / 8;
                 w->badge.state = 10;
             } else {
-                winMsgEntry(w, 0, w->badge.tab == 0 ? "msg_menu_badge_all" : "msg_menu_badge_equip", 0);
+                winMsgEntry(w, 0, WIN_BADGE_TAB_HELP(w->badge.tab), 0);
             }
         }
         return 0;
@@ -385,8 +397,10 @@ s32 PORT_HOOKABLE(winBadgeMain)(WindowWork* w) {
     {
         f32 fx, fy;
         winBadgeFindPlace(&fx, &fy);
-        if ((w->badge.state == 0 || w->badge.state == 10) && pouchGetHaveBadgeCnt() > 0 &&
-            portLabOn("menu_search") && ((w->buttonTrg & PAD_BUTTON_Y) || portMenuSearchHintTapped(fx, fy))) {
+        /* (the lesson last: the hint's tap is still asked, which keeps its place for the tests' "hint:find"; the
+           pointer gives it nothing in the lesson) */
+        if ((w->badge.state == 0 || w->badge.state == 10) && pouchGetHaveBadgeCnt() > 0 && portLabOn("menu_search") &&
+            ((w->buttonTrg & PAD_BUTTON_Y) || portMenuSearchHintTapped(fx, fy)) && !lesson) {
             psndSFXOn(SFX_NAME_WORD(0x20012));
             portPauseOpenPage(&gPortMenuSearch, PORT_SEARCH_BADGES);
             w->badge.state = 2001;
@@ -394,12 +408,12 @@ s32 PORT_HOOKABLE(winBadgeMain)(WindowWork* w) {
         }
     }
     winBadgeRemakeLoadoutsPlace(); /* (the Loadouts key's place on this page, for the pointer and the hand below) */
-    if (!portBadgeLoadoutsPageOn()) {
+    if (!portBadgeLoadoutsPageOn() || lesson) {
         sLoadoutsChosen = 0;
     }
     /* the page's own Loadouts button: the pointer over it chooses it (on the tabs), a click or a tap opens it; A
-     * with the hand on it opens it; X anywhere on the page is its shortcut */
-    if (w->badge.state == 0 || w->badge.state == 10) {
+     * with the hand on it opens it; X anywhere on the page is its shortcut (none of it in the lesson) */
+    if ((w->badge.state == 0 || w->badge.state == 10) && !lesson) {
         f32 gx, gy;
         const s32 point = portBadgeLoadoutsButtonPoint();
         if (point == 0 && sLoadoutsChosen && portMenuPoint(&gx, &gy) != 0) {
@@ -443,7 +457,7 @@ s32 PORT_HOOKABLE(winBadgeMain)(WindowWork* w) {
 #ifdef TTYD_BACKEND_AURORA
             winBadgeRemakeHand(w, 0, &w->helpTgtX, &w->helpTgtY);
 #endif
-            winMsgEntry(w, 0, w->badge.tab == 0 ? "msg_menu_badge_all" : "msg_menu_badge_equip", 0);
+            winMsgEntry(w, 0, WIN_BADGE_TAB_HELP(w->badge.tab), 0);
             return 0;
         }
         portBadgeLoadoutsButtonHand(&w->helpTgtX, &w->helpTgtY);
@@ -451,7 +465,7 @@ s32 PORT_HOOKABLE(winBadgeMain)(WindowWork* w) {
         return 0;
     }
     /* up from All Badges, down from Equipped Badges: onto the button */
-    if (w->badge.state == 0 && portBadgeLoadoutsPageOn() &&
+    if (w->badge.state == 0 && portBadgeLoadoutsPageOn() && !lesson &&
         (((w->dirRep & DEMO_STICK_UP) && w->badge.tab == 0) || ((w->dirRep & DEMO_STICK_DOWN) && w->badge.tab == 1))) {
         sLoadoutsChosen = 1;
         psndSFXOn(SFX_NAME_WORD(0x20005));
@@ -529,7 +543,7 @@ remake_mouse:
 #ifdef TTYD_BACKEND_AURORA
             winBadgeRemakeHand(w, 0, &w->helpTgtX, &w->helpTgtY);
 #endif
-            winMsgEntry(w, 0, w->badge.tab == 0 ? "msg_menu_badge_all" : "msg_menu_badge_equip", 0);
+            winMsgEntry(w, 0, WIN_BADGE_TAB_HELP(w->badge.tab), 0);
             break;
         case 10:
             if (w->badge.tab == 0) {

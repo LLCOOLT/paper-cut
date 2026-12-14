@@ -22,6 +22,7 @@
 #include "port/gameplus.h"
 #include "port/party.h"
 #include "port/legend_rank.h"
+#include "port/field_study.h"
 #include "port/world_entrances.h"
 #endif
 #include "stdio.h"
@@ -1610,6 +1611,8 @@ static EVT_BEGIN(kurihakase_talk)
     // Modes in the world (port/include/port/world_entrances.h): his notes and records, offered after his own line
     // (not at the story's steps: portWorldHostFrankly checks)
     CALL_CHILD(portWorldHostFrankly)
+    // Field studies after the story (port/include/port/field_study.h): the Tattle Log's missing foes, offered last
+    CALL_CHILD(portFieldStudyFrankly)
 #endif
     RETURN
 EVT_END()
@@ -2845,7 +2848,7 @@ EVT_BEGIN(kuragarisan_write_name)
     WAIT_MS(300)
     // He tells Mario the writing is done; the partner reacts (Yoshi's chosen name is worked into his line).
     CALL(evt_msg_print, 0, STRING("mac_3_016"), PTR(kuragarisan_msgcb), STRING("me"))
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 4)
         CALL(evt_pouch_get_yoshiname, LW(1))
         CALL(evt_msg_print_insert, 0, STRING("mac_3_017_yos"), 0, STRING("party"), LW(1))

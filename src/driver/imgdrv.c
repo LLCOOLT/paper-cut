@@ -363,6 +363,11 @@ static inline void imgCaptureCopy(ImageShadow* sh, ImageEntry* entry) {
         data = smartAlloc(size, 0);
     else
         data = smartAlloc(size, 3);
+#ifdef TARGET_PC
+    if (!data) {
+        return;
+    }
+#endif
     GXSetZMode(1, 3, 1);
     GXCopyTex(data->address, 0);
     GXPixModeSync();
@@ -422,6 +427,11 @@ static void imgCapture_Prim(ImageEntry* entry, s32 id) {
                     } else if (sh->allocMode == 2) {
                         sh->data = smartAlloc(size, 0);
                     }
+#ifdef TARGET_PC
+                    if (!sh->data) {
+                        return;
+                    }
+#endif
                     memcpy(sh->data->address, buf->address, size);
                     DCFlushRange(sh->data->address, size);
 #if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)

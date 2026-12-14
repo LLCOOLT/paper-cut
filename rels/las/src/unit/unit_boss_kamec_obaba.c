@@ -19,6 +19,9 @@
 #include "evt/evt_msg.h"
 #include "eff/eff_stardust.h"
 #include "eff/n64/eff_thunderflare_n64.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of Kammy Koopa (btlevtcmd_SetUnitWork / GetUnitWork / AddUnitWork; eff_* use 3 and 4).
 enum {
@@ -57,7 +60,11 @@ static EvtWord damage_event[74];
 static EvtWord dmg_fall_event[149];
 static EvtWord dead_event[155];
 static EvtWord phase_event[216];
+#ifdef TARGET_PC
+static EvtWord attack_event[352 + 13]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[352];
+#endif
 static EvtWord attack_magic_event[269];
 extern EvtWord magic_select_pri_obaba[];
 extern EvtWord magic_select_pri_koopa[];
@@ -794,6 +801,9 @@ static EVT_BEGIN(attack_event)
     ADD(LW(1), 50)
     SUBTRACT(LW(1), 1)
     CALL(evt_sub_random, LW(1), LW(0))
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES7(SF_HEAL, SF_HEAL_ALLY, SF_PLAIN, SF_PLAIN, SF_HIDE, SF_PLAIN, SF_PLAIN), SF_ROLL, 7, LW(5), LW(6), LW(7), LW(8), LW(10), LW(11), 50) // Smarter enemies (port/smart_foes.h)
+#endif
     SET_VALUE(LW(1), LW(5))
     ADD(LW(1), LW(6))
     IF_INT_LESS(LW(0), LW(1))

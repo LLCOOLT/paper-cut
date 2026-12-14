@@ -15,6 +15,9 @@
 #include "evt/evt_eff.h"
 #include "evt/evt_snd.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots (btlevtcmd_SetUnitWork / GetUnitWork)
 enum {
@@ -53,7 +56,11 @@ static EvtWord damage_event[10];
 extern EvtWord zonbaba_damage_sub_event[];
 static EvtWord dead_event[264];
 static EvtWord phase_event[94];
+#ifdef TARGET_PC
+static EvtWord attack_event[282 + 18]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[282];
+#endif
 static EvtWord wait_event[6];
 
 /** Unit data of Bonetail: stats, sounds, attributes, parts, init script and data table. */
@@ -1185,6 +1192,9 @@ static EVT_BEGIN(attack_event)
 #else
         CALL(btlevtcmd_DrawLots, LW(0), 6, 25, 20, 10, 10, 10, 10)
 #endif
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES6(SF_PLAIN, SF_PLAIN, SF_STATUS, SF_STATUS, SF_STATUS, SF_STATUS), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
             SET_VALUE(LW(9), PTR(&weapon_zonbaba_fumituke_attack))
@@ -1221,6 +1231,9 @@ static EVT_BEGIN(attack_event)
         CALL(btlevtcmd_DrawLots, LW(0), 7, 30, 15, 10, 10, 10, 10, LW(1))
 #else
         CALL(btlevtcmd_DrawLots, LW(0), 7, 25, 20, 10, 10, 10, 10, LW(1))
+#endif
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES7(SF_PLAIN, SF_PLAIN, SF_STATUS, SF_STATUS, SF_STATUS, SF_STATUS, SF_HEAL), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
 #endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
@@ -1259,6 +1272,9 @@ static EVT_BEGIN(attack_event)
         CALL(btlevtcmd_DrawLots, LW(0), 7, 30, 15, 10, 10, 10, 10, LW(1))
 #else
         CALL(btlevtcmd_DrawLots, LW(0), 7, 25, 20, 10, 10, 10, 10, LW(1))
+#endif
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES7(SF_PLAIN, SF_PLAIN, SF_STATUS, SF_STATUS, SF_STATUS, SF_STATUS, SF_HEAL), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
 #endif
         SWITCH(LW(0))
             CASE_EQUAL(0)

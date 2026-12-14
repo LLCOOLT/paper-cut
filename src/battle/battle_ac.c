@@ -34,10 +34,14 @@ void portAcCueUpdate(BattleWork* wp); /* port/src/common/ac_cue_pc.c */
 void portAcCueJudged(int kind, int result);
 BattleWorkPad* portSecondPlayerGuardPad(BattleUnit* unit); /* port/src/common/second_player_pc.c */
 static BattleWorkPad* sGuardPad; /* the pad record this guard is judged from (NULL: actionCommands.pad) */
+static s32 sGuardShift; /* frames back the guard's window is read: a PM64 enemy's drawn touch before its host's hit */
+static s32 sPm64JudgeBack; /* ... kept for the cue's learning (portAcCueJudged) */
+#include "port/pm64_foes.h"
 #include "port/gameplus.h"
 #include "port/settings.h" /* (the tests' log: hold_to_mash) */
 #include "port/battle_speed.h"
 #include "port/versus.h"
+#include "port/play_together.h" /* Buddy mode: a helper's guards */
 #include "port/dojo.h" /* the action-command dojo, timing assist by command type */
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,6 +84,7 @@ int portAcAttackAuto(const void* p) {
 /* tests ($TTYD_AC_LOG): each attack command's outcome, once, when it is judged */
 static s32 sLogId = -1; /* the command set up last (ac_table.c's id); -1 once logged */
 static int sHeldDraws, sLiveDraws; /* its draws in frames between the game's: as the frame shown, or live */
+static int sRunFrames; /* the frames its main ran from StartAC (acState 100 on) until judged */
 static void portAcLog(BattleWork* wp) {
     static int on = -1;
     if (on < 0) {
@@ -93,6 +98,14 @@ static void portAcLog(BattleWork* wp) {
                (int)wp->actionCommands.outputParams[0], (int)wp->actionCommands.outputParams[1],
                (int)wp->actionCommands.outputParams[2], portGameplus("ac_attack_assist"),
                portSettingsFind("hold_to_mash") != NULL ? *portSettingsFind("hold_to_mash") : -1);
+        /* its parameters as set (AcSetParamAll) and how long it ran: the timing checks (pm64ac rows) */
+        printf("[ac] command %d params %d %d %d %d %d %d %d, gauge %d %d %d %d, flags %d, ran %d frames\n",
+               (int)sLogId, (int)wp->actionCommands.params[0], (int)wp->actionCommands.params[1],
+               (int)wp->actionCommands.params[2], (int)wp->actionCommands.params[3],
+               (int)wp->actionCommands.params[4], (int)wp->actionCommands.params[5],
+               (int)wp->actionCommands.params[6], (int)wp->actionCommands.gaugeParams[0],
+               (int)wp->actionCommands.gaugeParams[1], (int)wp->actionCommands.gaugeParams[2],
+               (int)wp->actionCommands.gaugeParams[3], (int)wp->actionCommands.acFlags, sRunFrames);
         if (sHeldDraws + sLiveDraws > 0) {
             /* frame rates above 60: how the frames between the game's drew it (portBattleAcHold); live only for
              * a command's first frame */
@@ -186,12 +199,13 @@ void PORT_HOOKABLE(BattleActionCommandManager)(BattleWork* wp) {
 	portGuardStanceUpdate(wp); /* remake: Guard and Superguard stances (field_remake_pc.c) */
 	portBattleSpeedUpdate(wp); /* faster battles: this frame's speed (port/include/port/battle_speed.h) */
 	portDojoBattleFrame(wp); /* the dojo's judging and window (port/include/port/dojo.h) */
+	portPm64EnemiesFrame(wp); /* PM64 enemies: their reach, and the touches their guards are timed by (pm64_foes.h) */
 #endif
     main = wp->actionCommands.maincb;
     if (main) {
 #ifdef TARGET_PC
         const u8 autoSaved = portAutoAttackOn(wp);
-        const s32 more = main(wp);
+        const s32 more = (wp->actionCommands.acState >= 100 ? sRunFrames++ : 0, main(wp));
         portAutoAttackOff(wp, autoSaved);
         if (!more) {
 #else
@@ -282,6 +296,7 @@ void PORT_HOOKABLE(BattleActionCommandSetup)(BattleWork* work, s32 id, BattleUni
 #ifdef TARGET_PC
     sLogId = id;
     sHeldDraws = sLiveDraws = 0;
+    sRunFrames = 0;
     {
         extern int gPortAcSetupId; /* (port/src/common/ac_help_check_pc.c) */
         gPortAcSetupId = id;
@@ -361,6 +376,9 @@ s32 PORT_HOOKABLE(BattleActionCommandCheckDefence)(BattleUnit* unit, BattleWeapo
     normal = portBattleSpeedFrames(normal);
     superguard = portBattleSpeedFrames(superguard);
     const s32 mash = portBattleSpeedFrames(15);
+    // a PM64 enemy whose drawn touch comes before its host's hit by more than the Superguard's window: the windows
+    // read back from that touch
+    sGuardShift = portPm64GuardShift(unit, superguard);
 #else
 #define mash 15
 #endif
@@ -437,8 +455,12 @@ s32 PORT_HOOKABLE(BattleActionCommandCheckDefence)(BattleUnit* unit, BattleWeapo
     if (portGameplus("ac_guard_assist") == 2 && wp->actionCommands.defenseResult < 4) {
         wp->actionCommands.defenseResult = 4; // Accessibility: automatic guards (a Superguard is still the player's)
     }
+    wp->actionCommands.defenseResult = portBuddyGuard(unit, wp->actionCommands.defenseResult); // Buddy mode
     wp->actionCommands.defenseResult = portChallengeGuard(wp->actionCommands.defenseResult); // challenge: no guarding
     portAcGuardLog(unit, wp->actionCommands.defenseResult, normal, superguard);
+    portPm64GuardJudged(unit, wp->actionCommands.defenseResult, sGuardShift);
+    sPm64JudgeBack = sGuardShift;
+    sGuardShift = 0;
     portDojoGuardJudged(unit, weapon, normal, superguard, mash, sGuardPad != NULL ? sGuardPad : (BattleWorkPad*)pad,
                         wp->actionCommands.defenseResult); // the dojo: how far from the window
 #endif
@@ -447,13 +469,22 @@ s32 PORT_HOOKABLE(BattleActionCommandCheckDefence)(BattleUnit* unit, BattleWeapo
 #undef mash
 #endif
 #ifdef TARGET_PC
-	portAcCueJudged(2, wp->actionCommands.defenseResult); /* port/src/common/ac_cue_pc.c */
+	{
+		extern int gPortAcCueJudgeBack; /* (ac_cue_pc.c: a PM64 enemy's guard counts from its visible contact) */
+		gPortAcCueJudgeBack = sPm64JudgeBack;
+		portAcCueJudged(2, wp->actionCommands.defenseResult); /* port/src/common/ac_cue_pc.c */
+		gPortAcCueJudgeBack = 0;
+	}
 #endif
     return wp->actionCommands.defenseResult;
 }
 /** Returns the buttons in mask that were newly pressed chan frames ago in the action-command pad history. */
 static s32 BattleACPadCheckRecordTrigger(s32 chan, s32 mask) {
 #ifdef TARGET_PC
+    chan += sGuardShift; /* (0 but while a PM64 enemy's guard is judged: portPm64GuardShift) */
+    if (chan >= 30) {
+        return 0;
+    }
     if (sGuardPad != NULL) {
         return sGuardPad->buttonsPressedHistory[chan] & mask;
     }

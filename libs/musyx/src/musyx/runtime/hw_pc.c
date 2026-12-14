@@ -68,6 +68,8 @@ static void salPcOutputFrame(void); /* Speakers / Output rate changed while play
 int portLockstep(void);
 /* port/include/port/video_export.h: a replay's export listening to the mix (NULL: nobody) */
 void (*portVideoAudioTap)(const short* stereo, unsigned frames);
+/* port/include/port/clip.h: Clip that keeping the sound as the device gets it (NULL: nobody) */
+void (*portClipAudioTap)(const short* pcm, unsigned frames, int channels, int rate);
 #endif
 
 #define QUANTUM_FRAMES 160
@@ -113,17 +115,40 @@ int salPcAt48(void) { return sAt48; }
 extern u32 synthFlags;
 int salPcMono(void) { return (synthFlags & 1) != 0; }
 
+/* The game's Mono, the whole mix: left and right made one after the port's extra buses are added (portAudioMixExtra:
+ * the disc stream, music files, PM64, the remake, sound packs, SPM, movies) and again after the headphones' 3D. MusyX
+ * centres its own voices in mono, but a stereo wave, a stereo reverb or a pan a bus works out for itself would still
+ * reach one ear more than the other; with this nothing does. */
+static void monoFold(s16* stereo, u32 frames) {
+  u32 i;
+  for (i = 0; i < frames; i++) {
+    const s32 m = ((s32)stereo[2 * i] + (s32)stereo[2 * i + 1]) / 2;
+    stereo[2 * i] = stereo[2 * i + 1] = (s16)m;
+  }
+}
+
+/* Tests ($TTYD_BUS_BALANCE, port/include/port/audio_mix.h): the whole mix's left/right balance logged as each bus's
+ * is (audio_mix_pc.c sets it; NULL: off, or the tests' mixer with no port code): frames of channels (the front pair
+ * first) at rate. The mix as heard: the 32 kHz quantum, or the device's 48 kHz frames once the music files that take
+ * the 48 kHz path (sAt48) are in them. */
+void (*salPcBalanceHook)(const char* bus, const short* before, const short* after, unsigned frames, int channels,
+                         int rate);
+
 static void buildMulti(void) {
   const s32* s = salPcRear(0);
   const s32* rl = salPcRear(1);
   const s32* rr = salPcRear(2);
   const float a = 0.0235f; /* one-pole low pass: 1 - exp(-2 pi 120 / 32000) */
+  const int mono = salPcMono();
   u32 i;
   for (i = 0; i < QUANTUM_FRAMES; i++) {
     const s32 l = sQuantum[2 * i], r = sQuantum[2 * i + 1];
     const s32 sur = s != NULL ? s[i] : 0;
-    const s32 backL = sur + (rl != NULL ? rl[i] : 0), backR = sur + (rr != NULL ? rr[i] : 0);
+    s32 backL = sur + (rl != NULL ? rl[i] : 0), backR = sur + (rr != NULL ? rr[i] : 0);
     s16* o = sMulti + i * sSpeakers;
+    if (mono) { /* (the game's Mono: the back pair one as well, as the front) */
+      backL = backR = (backL + backR) / 2;
+    }
     sLfe += a * ((float)(l + r) * 0.5f - sLfe);
     o[0] = (s16)l;
     o[1] = (s16)r;
@@ -166,6 +191,18 @@ static void runQuantum(void) {
     memset(sQuantum, 0, sizeof(sQuantum));
   }
   portAudioMixExtra(sQuantum, QUANTUM_FRAMES);
+  {
+    static int sMonoWas;
+    const int mono = salPcMono();
+    if (mono != sMonoWas) {
+      sMonoWas = mono;
+      printf("[audio] mono %s\n", mono ? "on: left and right the same" : "off");
+      fflush(stdout);
+    }
+    if (mono) {
+      monoFold(sQuantum, QUANTUM_FRAMES);
+    }
+  }
 #ifdef TTYD_BACKEND_AURORA
   /* a replay saved as a video (port/include/port/video_export.h): the stereo mix, before the headphones' 3D
    * and the speakers' channels */
@@ -175,6 +212,12 @@ static void runQuantum(void) {
 #endif
   if (sHeadphones) {
     portHrtfProcess(sQuantum, salPcRear(0), salPcRear(1), salPcRear(2), QUANTUM_FRAMES);
+    if (salPcMono()) {
+      monoFold(sQuantum, QUANTUM_FRAMES); /* (its rear pair may differ: one again) */
+    }
+  }
+  if (salPcBalanceHook != NULL && !sAt48) {
+    salPcBalanceHook("mix", NULL, sQuantum, QUANTUM_FRAMES, 2, OUTPUT_RATE); /* (sAt48: after the music, below) */
   }
   if (sSpeakers > 2) {
     buildMulti();
@@ -335,7 +378,11 @@ static int renderOut(s16* out) {
   int bytes;
   if (sDeviceRate == OUTPUT_RATE) {
     sAt48 = 0;
-    return renderDevice(out);
+    bytes = renderDevice(out);
+    if (portClipAudioTap != NULL) {
+      portClipAudioTap(out, QUANTUM_FRAMES, sSpeakers, OUTPUT_RATE); /* (Clip that: port/clip.h) */
+    }
+    return bytes;
   }
   /* the music at 48 kHz, unless something takes the 32 kHz mix as the sound itself: the headphones' 3D (made on the
      32 kHz stereo), a replay's video export (its tap) or the surround WAV (a review clip's sound) */
@@ -344,6 +391,12 @@ static int renderOut(s16* out) {
   bytes = resample48(buf, out);
   if (sAt48) {
     salPcMix48Hook(out, DEVICE_FRAMES_MAX, sSpeakers);
+    if (salPcBalanceHook != NULL) {
+      salPcBalanceHook("mix", NULL, out, DEVICE_FRAMES_MAX, sSpeakers, sDeviceRate);
+    }
+  }
+  if (portClipAudioTap != NULL) {
+    portClipAudioTap(out, DEVICE_FRAMES_MAX, sSpeakers, sDeviceRate); /* (Clip that: port/clip.h) */
   }
   return bytes;
 }
@@ -464,6 +517,12 @@ void salPcHeadlessWrite(const s16* frames, u32 count) {
   if (sWav == NULL) {
     return;
   }
+  if (sWavFrames == 0) {
+    /* the retrace its first sample belongs to (tools/port/audio_oracle.py: the log's frames in the WAV) */
+    extern u32 VIGetRetraceCount(void);
+    printf("[audio] wav from frame %u, %u Hz, 2 channels\n", (unsigned)VIGetRetraceCount(), (unsigned)sDeviceRate);
+    fflush(stdout);
+  }
   for (i = 0; i < count * 2; i++) {
     u8 b[2] = {(u8)frames[i], (u8)((u16)frames[i] >> 8)};
     fwrite(b, 1, 2, sWav);
@@ -491,6 +550,9 @@ void salPcHeadlessPump(double seconds) {
       resample48(buf, out);
       if (sAt48) {
         salPcMix48Hook(out, DEVICE_FRAMES_MAX, 2);
+        if (salPcBalanceHook != NULL) {
+          salPcBalanceHook("mix", NULL, out, DEVICE_FRAMES_MAX, 2, sDeviceRate);
+        }
       }
       salPcHeadlessWrite(out, DEVICE_FRAMES_MAX);
     } else {
@@ -599,6 +661,26 @@ void salPcMixRelease(void) {
   }
   sMixHeldBy = 0;
 #endif
+}
+
+/* The level scan (port/src/common/sfx_levels_pc.c, at the start, before anything plays): the mix held as the
+ * second screen's menu holds it, a slice of sounds at a time, and MusyX's quanta made one at a time by the scan,
+ * heard by no one (the port's buses and the output left out). The scan runs on the link stage's thread while the
+ * game's thread waits in the stage (port/include/port/link_wait.h), or on the game's thread without a window: one
+ * thread at a time, each hold begun and ended on the same one. */
+void salPcScanBegin(void) {
+  salPcMixHold();
+}
+
+void salPcScanQuantum(void) {
+  salPcQuantumTick();
+  if (sStarted && userCallback != NULL) {
+    userCallback();
+  }
+}
+
+void salPcScanEnd(void) {
+  salPcMixRelease();
 }
 
 /* The game thread, each frame of the second screen's menu (companion_menu_aurora.c): on while the second

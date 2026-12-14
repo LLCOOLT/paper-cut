@@ -6,6 +6,7 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/world_entrances.h"
 #endif
 
 #include "mario/mario.h"
@@ -584,7 +585,7 @@ EVT_BEGIN(evt_hotdog)
     CALL(evt_mario_normalize)
 #endif
     CALL(evt_set_dir_to_target, STRING("ホットドッグ"), STRING("mario"))
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 4)
         CALL(evt_msg_print, 0, STRING("stg3_tou_13_01"), 0, STRING("ホットドッグ"))
     ELSE
@@ -698,6 +699,15 @@ static USER_FUNC(make_shadow) {
         wp->tex = smartAlloc(GXGetTexBufferSize(128, 128, GX_TF_RGB5A3, GX_FALSE, 0), 1);
     }
     wp = (ShadowWork*)event->userdata[0];
+#ifdef TARGET_PC
+    if (!wp->tex) {
+        /* PC port: smartAlloc returns NULL when the heap has no room: tried again each frame, no shadow until then */
+        wp->tex = smartAlloc(GXGetTexBufferSize(128, 128, GX_TF_RGB5A3, GX_FALSE, 0), 1);
+        if (!wp->tex) {
+            return EVT_RETURN_BLOCK;
+        }
+    }
+#endif
     GXInitTexObj(&wp->obj, wp->tex->address, 128, 128, GX_TF_RGB5A3, GX_CLAMP, GX_CLAMP, GX_FALSE);
     GXInitTexObjLOD(&wp->obj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
     mapSetProjTexObj(&wp->obj, wp->tex);
@@ -1254,6 +1264,11 @@ EVT_BEGIN(talk_kino_1)
             END_SWITCH
         END_IF
     END_SWITCH
+#ifdef TARGET_PC
+    // Modes in the world (port/include/port/world_entrances.h): the raid boss, offered after his own line (ballot 2
+    // #29: the raid's poster is gone from the Glitz Pit's landing)
+    CALL_CHILD(portWorldHostGlitzFan)
+#endif
     RETURN
 EVT_END()
 

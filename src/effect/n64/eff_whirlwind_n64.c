@@ -9,6 +9,9 @@
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 #include <stdlib.h>
+#ifdef TARGET_PC
+#include "port/remake_fx.h" /* PORT_REMAKE_FX_POS (effdrv.h has only the entry line) */
+#endif
 
 /**
  * Colours a wind band can take (white, red or blue), as red, green and blue tables;
@@ -205,6 +208,9 @@ static void effWhirlwindMain(EffectEntry* effect) {
         work->position.y = p->y;
         work->position.z = p->z;
     }
+    /* (in battle it is made with no target, at the origin, and its caller then sets its place: the remake's set
+     * follows from here) */
+    PORT_REMAKE_FX_POS(effect, work->position.x, work->position.y, work->position.z);
     work++;
     for (i = 1; i < effect->count; i++, work++) {
         switch (type) {

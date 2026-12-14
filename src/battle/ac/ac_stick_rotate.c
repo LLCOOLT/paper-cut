@@ -117,6 +117,11 @@ static s32 _CalcRollDir(void) {
     return d;
 }
 
+#ifdef TARGET_PC
+#define PORT_AUTO(ac) ((ac)->acUnit != NULL && (ac)->acUnit->badgesEquipped.AutoCommand)
+#else
+#define PORT_AUTO(ac) 0
+#endif
 #define FINISH(w)                           \
     do {                                    \
         (w)->actionCommands.result &= ~1;   \
@@ -188,7 +193,7 @@ s32 battleAcMain_StickRotate(BattleWork* work) {
                 }
                 sw->dir = _GetInputDir();
                 if (sw->dir == -1 || ((s32)AC_PARAMS(work)->button == 0 && sw->dir <= 0)) {
-                    if (ac->countdown <= 0) {
+                    if (ac->countdown <= 0 && !PORT_AUTO(ac)) {
                         if (--sw->timer > 0) {
                             break;
                         }
@@ -216,6 +221,26 @@ s32 battleAcMain_StickRotate(BattleWork* work) {
                     ac->acState = 1002;
                     ac->outputParams[0] = AC_PARAMS(work)->maxCount;
                 }
+#ifdef TARGET_PC
+                /* Auto Command (the badge or the automatic attack assist): the stick turns itself, one
+                 * step a frame, so the gauge fills as if by hand and the command succeeds at the top */
+                if (PORT_AUTO(ac) && ac->acState == 1001) {
+                    s8 t = (s8)(sw->iconB + 1);
+                    sw->count++;
+                    if (t >= 9) {
+                        t = 1;
+                    }
+                    sw->iconA = sw->iconB > 0 ? sw->iconB : 1;
+                    sw->iconB = t;
+                    ac->outputParams[0] = (sw->count + 7) / 8;
+                    if ((s32)ac->outputParams[0] >= AC_PARAMS(work)->maxCount) {
+                        ac->outputParams[0] = AC_PARAMS(work)->maxCount;
+                        ac->result |= 2;
+                        FINISH(work);
+                    }
+                    break;
+                }
+#endif
                 sw->timer--;
                 sw->stall++;
                 if ((s32)AC_PARAMS(work)->button != 0 && !PAD((s32)AC_PARAMS(work)->button)) {
@@ -356,6 +381,49 @@ s32 battleAcResult_StickRotate(BattleWork* work) {
     return work->actionCommands.result;
 }
 
+#ifdef TARGET_PC
+/* Paper Cut: the command had only the stick icon, so a player saw no progress (Jerry's Short Fuse, Luigi's partners,
+ * its only user). The game's own command gauge under it, as the other gauge commands draw it: it fills with the
+ * turns made (of maxCount), the band from needCount on is the success, tinted once it is reached */
+static f32 sPortGauge;
+static void portStickRotateGauge(BattleWork* work, f32 x, f32 y) {
+    BattleActions* ac = &work->actionCommands;
+    StickRotateParams* p = AC_PARAMS(work);
+    const s32 max = p->maxCount > 0 ? p->maxCount : 1;
+    s32 need = p->needCount * 100 / max;
+    f32 target = (f32)(s32)ac->outputParams[0] / (f32)max;
+    s32 flags = 0;
+    if (ac->acState == 99 || ac->acState == 100) {
+        sPortGauge = 0.0f;
+    }
+    if (target > 1.0f) {
+        target = 1.0f;
+    }
+    sPortGauge += (target - sPortGauge) * 0.25f;
+    if (need > 100) {
+        need = 100;
+    }
+    if ((s32)ac->outputParams[0] >= p->needCount) {
+        /* the success band reached: the fill pulses (flags 1 tints it by disp.color, which this command never set,
+           so it drew the fill black) */
+        static u8 sPulse;
+        const s32 k = (sPulse += 12) < 128 ? sPulse : 255 - sPulse;
+        const u8 v = (u8)(255 - k * 3 / 4);
+        ac->disp.color = (GXColor){255, v, v, 255};
+        flags |= 1;
+    }
+    BattleAcDrawGauge((s32)x, (s32)y, 176, sPortGauge, 2, need, 100, 100, flags);
+}
+#define PORT_GAUGE(x, y) portStickRotateGauge(work, (x), (y))
+/* where the icon and its gauge slide in from and out to: wholly off the picture's left edge. The game's -300 is off
+   a 4:3 picture, but on a wide one it is still inside it, so the gauge (176 wide, right of the icon) stood at the
+   edge, cut by it, for its last frame before it went (and its first before it came in) */
+#define AC_OFF_X (-300.0f - 330.0f)
+#else
+#define PORT_GAUGE(x, y)
+#define AC_OFF_X -300.0f
+#endif
+
 /**
  * Display callback: slides the stick icon in over 20 frames and out over 40 after the command is stopped,
  * drawn by actionCommandDisp with acFlags bit 1 and actionCommandDisp2 otherwise.
@@ -373,7 +441,8 @@ void battleAcDisp_StickRotate(CameraId cameraId, void* param) {
     }
     switch (ac->acState) {
         case 99:
-            disp->iconX = intplGetValue(4, -300.0f, 30.0f, 20 - disp->slideTimer, 20);
+            disp->iconX = intplGetValue(4, AC_OFF_X, 30.0f, 20 - disp->slideTimer, 20);
+            PORT_GAUGE(disp->iconX, disp->iconY);
             fn(disp->iconX, disp->iconY);
             if (disp->slideTimer > 0) {
                 disp->slideTimer--;
@@ -385,6 +454,7 @@ void battleAcDisp_StickRotate(CameraId cameraId, void* param) {
         case 1002:
         case 1003:
             disp->iconX = 30.0f;
+            PORT_GAUGE(disp->iconX, disp->iconY);
             fn(disp->iconX, disp->iconY);
             break;
         case 1004:
@@ -394,10 +464,11 @@ void battleAcDisp_StickRotate(CameraId cameraId, void* param) {
                 disp->slideTimer--;
             }
             if (disp->slideTimer <= 40) {
-                disp->iconX = intplGetValue(4, -300.0f, 30.0f, disp->slideTimer, 40);
+                disp->iconX = intplGetValue(4, AC_OFF_X, 30.0f, disp->slideTimer, 40);
             } else {
                 disp->iconX = 30.0f;
             }
+            PORT_GAUGE(disp->iconX, disp->iconY);
             fn(disp->iconX, disp->iconY);
             break;
     }

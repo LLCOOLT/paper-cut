@@ -265,7 +265,7 @@ EVT_BEGIN(evt_rsh_konarikin_irai_party_talk)
     END_IF
     CALL(evt_party_stop, 0)
     WAIT_MS(300)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     SWITCH(LW(0))
         CASE_EQUAL(1)
         CALL(evt_msg_print, 0, STRING("stg6_rsh_107_0"), 0, STRING("party"))

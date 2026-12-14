@@ -12,6 +12,7 @@
 #include "port/battle_speed.h"
 #include "port/battlex.h"
 #include "port/dojo.h"
+#include "port/battle_notes.h"
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_acrobat.h"
@@ -70,6 +71,9 @@ s32 PORT_HOOKABLE(BattleAcrobatMain)(BattleWork* work) {
         work->stylishResult = 1;
         return EVT_RETURN_YIELD;
     }
+#ifdef TARGET_PC
+    portStylishCueFrame(work, unit); // Stylish cue: a star over the unit for the window (port/include/port/battle_notes.h)
+#endif
     if ((work->badgeEquippedFlags & BADGE_FLAG_TIMING_TUTOR) && (work->stylishCurFrame > work->stylishWindowStart && work->stylishCurFrame <= work->stylishWindowEnd)) {
 #if VERSION <= VERSION_DEMO_JP
         dispEntry(CAMERA_3D, 900.0f, 1, _accrobat_timing_icon_disp, unit);
@@ -84,6 +88,12 @@ s32 PORT_HOOKABLE(BattleAcrobatMain)(BattleWork* work) {
     if (unit->badgesEquipped.AutoCommand && (work->stylishCurFrame > work->stylishWindowStart && work->stylishCurFrame <= work->stylishWindowEnd)) {
         doSimplified = TRUE;
     }
+#ifdef TARGET_PC
+    if (portStylishAutoTest() && work->stylishCurFrame > work->stylishWindowStart &&
+        work->stylishCurFrame <= work->stylishWindowEnd) {
+        doSimplified = TRUE; // tests (TTYD_STYLISH_AUTO): pressed in the window, as Auto Command would
+    }
+#endif
     if (work->stylishCurFrame <= 1 && work->stylishEarlyFrames > 0) {
         for (i = 0; i < work->stylishEarlyFrames; ++i) {
             if (BattlePadCheckRecordTrigger(i, 0x100)) {

@@ -32,6 +32,18 @@ static float musyx_vol_tab[129] = {
     0.87484401f,   0.89205599f,    0.90945202f,   0.927122f,     0.94500601f,
     0.96307302f,   0.98141402f,    1.f,           1.f,
 };
+/* The port's sounds that play in the game's place (port/src/common/remake_sfx_pc.c): the gain MusyX gives a voice at
+ * volume v (0..1, its MIDI volume over 127), and the gains its stereo pan gives each side (pan 0..127, 64 the middle:
+ * about 0.71 each there, 1 and 0 at the sides), as salCalcVolume works them out */
+float salPcVolCurve(float v) {
+  u32 i;
+  float f;
+  v = v < 0.f ? 0.f : v > 1.f ? 1.f : v;
+  i = (u32)(v * 127.f);
+  f = v * 127.f - (float)i;
+  return (1.f - f) * musyx_vol_tab[i] + f * musyx_vol_tab[i + 1];
+}
+
 /** Pan gains for the four surround speaker positions. */
 static float pan_tab[4] = {
     0.f,
@@ -47,6 +59,17 @@ static float pan_tab_dpl2[4] = {
     1.f,
     1.f,
 };
+
+void salPcPanGains(int pan, float* left, float* right) {
+  float p = pan <= 1 ? 0.f : (float)(pan - 1) / 63.f, q;
+  u32 i, k;
+  p = p > 2.f ? 2.f : p;
+  q = 2.f - p;
+  i = (u32)p;
+  k = (u32)q;
+  *right = (1.f - (p - (float)i)) * pan_tab[i] + (p - (float)i) * pan_tab[i + 1 > 3 ? 3 : i + 1];
+  *left = (1.f - (q - (float)k)) * pan_tab[k] + (q - (float)k) * pan_tab[k + 1 > 3 ? 3 : k + 1];
+}
 
 /**
  * MusyX volume helper for the stereo/surround path:

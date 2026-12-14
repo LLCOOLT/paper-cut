@@ -2,9 +2,11 @@
 // encounter, talk and first-strike checks.
 #ifdef TARGET_PC
 #include "port/platform.h"
+#include "port/explore_aids.h" /* Foes stay beaten */
 #include "port/split_screen.h"
 #include "port/statesync.h"
 #include "port/players.h"
+#include "port/brothers.h" /* Luigi's own first strikes */
 #include "port/gameplus.h"
 #include "port/rules.h"
 #include "port/qol.h"
@@ -14,12 +16,18 @@
 #include "port/fire_breath.h"
 #include "port/pm64_spin.h"
 #include "port/pixl.h"
+#include "port/superluigi.h"
 #include "port/ap_enemies.h"
 #include "port/remake_npc_tribe.h"
+#include "port/battle_aids.h" /* Easier First Strikes */
+#include "port/world_npc_clear.h" /* a talk reach of its own for some of Paper Cut's people */
 #include <stdio.h>
 #endif
 #ifndef TARGET_PC /* (the remake look's tribe states: PC only) */
 #define portRemakeTribeAnim(tribe, slot, name, poseId) (name)
+#endif
+#if defined(TARGET_PC) && !defined(PORT_MODS)
+#define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
 #endif
 #include "port_hook.h"
 #include "wide_x.h"
@@ -66,8 +74,13 @@
                   * the NPC's own pose (port/include/port/luigi.h); the NPC itself is unchanged */
 #include "port/luigi.h"
 #include "port/remake_look.h"
-/* (Remake characters' Custom tells enemies from the rest: an NPC with a battle is an enemy's draw) */
-#define NPC_DRAW_MTX(id, m, x, r, s)                                                                                  (portRemakeDrawAsEnemy(entry->battleInfo.groupSetup != NULL), portLuigiDrawMtx(id, m, x, r, s),                      portRemakeDrawAsEnemy(0))
+/* (Remake characters' Custom tells enemies from the rest: an NPC with a battle is an enemy's draw.
+ * A helper NPC (evt_npc_slave_entry: master set) is its enemy's projectile or prop, playing its master's file in a
+ * prop pose: a Hammer Bro's hammer (BRO_A_1B), a Dry Bones' bone (KRN_H_1), a Magikoopa's magic (KMK_Z_1), a
+ * Wizzerd's floating parts, an X-Naut PhD's potion. The remake look drew the master's whole model there (a second
+ * Hammer Bro spinning over the first, playtest 3): it is a thrown part's draw, kept the GameCube's as battle_disp.c
+ * keeps a unit's thrown parts (remake_look.h portRemakeDrawAsThrown; a Chain Chomp's links stay its body) */
+#define NPC_DRAW_MTX(id, m, x, r, s) (portRemakeDrawAsEnemy(entry->battleInfo.groupSetup != NULL), portRemakeDrawAsThrown(entry->master != NULL), portLuigiDrawMtx(id, m, x, r, s), portRemakeDrawAsThrown(0), portRemakeDrawAsEnemy(0))
 #define animPoseRelease portLuigiRelease
 #define NPC_LUIGI_STEP(id) portLuigiNpcUpdate(id)
 /* Flip to 3D: an NPC's pose updated and drawn as one (port/flip3d.h), so it keeps its 2D facing, edge-on */
@@ -1829,6 +1842,22 @@ void PORT_HOOKABLE(fbatChangeMode)(s16 mode) {
 void PORT_HOOKABLE(fbatSetAttackAnnounce)(s32 kind) {
     FirstStrikeInfo* firstStrike = &gp->fbatData->firstStrike;
 
+#ifdef TARGET_PC
+    { /* (tests: Easier First Strikes' rows read who struck first; once a meeting) */
+        static s32 sLastKind;
+        static u32 sLastAt;
+        if (kind != sLastKind || (u32)gp->retraceCount - sLastAt > 120u) {
+            printf("[fbat] %s (0x%x)\n",
+                   kind == FBAT_HIT_ENEMY_FIRST ? "the enemy struck first"
+                   : kind == FBAT_HIT_CONTACT   ? "an enemy touched: no First Strike"
+                                                : "Mario's side struck first",
+                   (unsigned)kind);
+            fflush(stdout);
+        }
+        sLastKind = kind;
+        sLastAt = (u32)gp->retraceCount;
+    }
+#endif
     firstStrike->enabled = FALSE;
     firstStrike->hitKind = kind;
     firstStrike->timer = 0;
@@ -1977,7 +2006,7 @@ static void _fbatFirstAttackAnnouceDisp(CameraId camId, void* param) {
 BOOL marioChkTalkable(void);
 
 #include "eff/eff_small_star.h"
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_driver_npcdrv.h"
 #endif
 static s32 _majinai_effect(EventEntry* event, BOOL isFirstCall);
@@ -2032,6 +2061,9 @@ void fbatEncountCheck(void) {
     s32 i;
     NpcEntry* talk;
     f32 best;
+#ifdef TARGET_PC
+    int luigiStomp = 0;
+#endif
     wp->talkTarget = NULL;
     if (((u32)marioStGetSystemLevel()) != 0) {
         return;
@@ -2059,11 +2091,15 @@ void fbatEncountCheck(void) {
     /* co-op: an enemy touching another player's character (a companion, the partner they walk, Luigi)
        starts the battle too, with no first strike either way (port/include/port/players.h) */
     npc = portCoopFieldTouch(npc, kind);
+    /* Brothers mode: Luigi's touch coming down on the enemy is his jump's first strike (port/brothers.h) */
+    npc = portBrothersStompHit(npc, kind);
     /* Paper Mario 64's Spin Dash: a spin into an enemy, with Spin Attack a first strike, with Dizzy Attack its
        dizzy (port/include/port/pm64_spin.h) */
     npc = portSpinDashHit(npc, kind);
     /* a Super Paper Mario Pixl's own field strike (port/include/port/pixl.h): its first strike, or its guard's */
     npc = pixlFieldTouch(npc, kind);
+    /* one of Luigi's partners' field moves reached a foe: his first strike (port/include/port/superluigi.h) */
+    npc = portSlFieldTouch(npc, kind);
 #endif
     if (npc && (data->mode == 1)) {
         AnimationPose* pose;
@@ -2080,6 +2116,9 @@ void fbatEncountCheck(void) {
         }
 #ifdef TARGET_PC
         portRulesFieldTouch(npc); /* the players' wish: a much weaker group beaten on touch (port/rules.h) */
+        /* Brothers mode: the hit Luigi's (his jump, hammer or spin): the battle opens with his strike, and a jump's
+           bounce off the enemy is his, not Mario's (port/brothers.h) */
+        luigiStomp = portBrothersStrikeTaken(npc, *kind);
 #endif
         switch (*kind) {
             case FBAT_HIT_CONTACT:
@@ -2089,6 +2128,9 @@ void fbatEncountCheck(void) {
             case FBAT_HIT_JUMP:
             case FBAT_HIT_SPIN_JUMP:
             case FBAT_HIT_JUMP_UNUSED:
+#ifdef TARGET_PC
+                if (!luigiStomp)
+#endif
                 marioChgMotJump2();
                 if (dbg_battleskip != 1) {
                     animPoseSetAnim(npc->poseId, portRemakeTribeAnim(npc->tribe, PORT_TRIBE_DAMAGE, npc->tribe->damageAnimation, npc->poseId), 1);
@@ -2183,6 +2225,11 @@ void fbatEncountCheck(void) {
             if (((!(npc->flags & NPC_FLAG_ACTIVE)) || (npc->flags & NPC_FLAG_ENEMY)) || (!npc->talkEvt)) {
                 continue;
             }
+#ifdef TARGET_PC
+            if (portBrothersStandIn(npc)) {
+                continue; /* Brothers mode: the story's Luigi out of sight; his talk is his brother's (below) */
+            }
+#endif
             hit = 0;
             if ((!(npc->position.y > (mario->position.y + mario->wPlayerCollisionBox.y))) && (!(mario->position.y > (npc->position.y + npc->height)))) {
                 Vec pos;
@@ -2197,7 +2244,11 @@ void fbatEncountCheck(void) {
                 pos.z = mario->position.z;
                 pos.y = npc->position.y;
                 dist = PSVECDistance(&pos, &npc->position);
+#ifdef TARGET_PC
+                if ((dist <= ((0.5f * (mario->wPlayerCollisionBox.x + npc->width)) + 10.0f + portNpcTalkExtra(npc))) && (dist < best)) {
+#else
                 if ((dist <= ((0.5f * (mario->wPlayerCollisionBox.x + npc->width)) + 10.0f)) && (dist < best)) {
+#endif
                     talk = npc;
                 }
                 facing = 0;
@@ -2241,7 +2292,11 @@ void fbatEncountCheck(void) {
                     pos.z = mario->position.z;
                     pos.y = npc->position.y;
                     dist = PSVECDistance(&pos, &npc->position);
+#ifdef TARGET_PC
+                    if (!(dist > ((0.5f * (mario->wPlayerCollisionBox.x + npc->width)) + 10.0f + portNpcTalkExtra(npc)))) {
+#else
                     if (!(dist > ((0.5f * (mario->wPlayerCollisionBox.x + npc->width)) + 10.0f))) {
+#endif
                         f32 dx = npc->position.x - mario->position.x;
                         f32 dz = npc->position.z - mario->position.z;
                         f32 s;
@@ -2285,6 +2340,12 @@ void fbatEncountCheck(void) {
                 }
             }
         }
+#ifdef TARGET_PC
+        if (wp->talkTarget == NULL && !gp->inBattle) {
+            /* Brothers mode: Mario facing his brother, the story's Luigi's talk (port/brothers.h) */
+            wp->talkTarget = portBrothersStandInTalk();
+        }
+#endif
 
         mario->touchNpc = talk;
         if (wp->talkTarget && (keyGetButtonTrg(0) & PAD_BUTTON_A)) {
@@ -2737,6 +2798,9 @@ static void _npcDead(NpcEntry* npc, u16 reason) {
     npc->koopaEncounterType = reason;
     if (npc->flags & NPC_FLAG_RECORD_DEFEAT) {
         fbatGetPointer()->deadInfo[0].mask |= 1 << npc->setupIndex;
+#ifdef TARGET_PC
+        portStayBeatenDefeat(&fbatGetPointer()->deadInfo[0]); /* Foes stay beaten: its visits start again */
+#endif
     }
 }
 
@@ -2965,6 +3029,9 @@ NpcEntry* PORT_HOOKABLE(fbatHitCheck)(u32 flags, void* unused) {
                 f20 = flags & FBAT_CHECK_JUMP;
                 for (i = 0; i < total; i++, npc++) {
                     f32 dx, dz;
+#ifdef TARGET_PC
+                    int stompOnly; /* (Easier First Strikes: past touching reach, a stomp's only) */
+#endif
                     if (npc == NULL)
                         continue;
                     if (!(npc->flags & NPC_FLAG_ACTIVE))
@@ -2992,15 +3059,27 @@ NpcEntry* PORT_HOOKABLE(fbatHitCheck)(u32 flags, void* unused) {
                     dz = mario->position.z - npc->position.z;
                     dx = mario->position.x - (*(f32*)&((NpcEntry*)npc)->position.x);
                     dist = sqrtf(dx * dx + dz * dz);
+#ifdef TARGET_PC
+                    /* Easier First Strikes (port/include/port/battle_aids.h): a stomp on an enemy lands a step
+                       farther across; an enemy touching Mario (its own First Strike, a plain battle) as ever */
+                    stompOnly = 0;
+                    if (dist > 0.5f * (mario->wPlayerCollisionBox.x + npc->width)) {
+                        if (!f20 || !(npc->flags & NPC_FLAG_ENEMY) ||
+                            dist > 0.5f * (mario->wPlayerCollisionBox.x + npc->width) + portEasyFirstStrikeStomp())
+                            continue;
+                        stompOnly = 1;
+                    }
+#else
                     if (dist > 0.5f * (mario->wPlayerCollisionBox.x + (*(f32*)&((NpcEntry*)npc)->width)))
                         continue;
+#endif
                     if (dist >= res.dist)
                         continue;
                     // FAKE: `(*(T*)&...)` reads, as above (FAKES.md, fbatHitCheck)
 #ifdef TARGET_PC
                     /* online: an enemy held still here to follow the room owner's (statesync_room_pc.c) still
                        starts a battle when it reaches this player (frozen otherwise means a battle under way) */
-                    if (noJump &&
+                    if (noJump && !stompOnly &&
                         (!((*(u32*)&((NpcEntry*)npc)->jumpFlags) & NPC_STATUS_FROZEN) ||
                          portStateSyncNpcFollowed((NpcEntry*)npc)) &&
                         mario->mutekiTimer <= 0) {
@@ -3344,7 +3423,15 @@ static NpcEntry* _npcHitCheckSphere(NpcEntry* npc, f32* dist, f32 x, f32 y, f32 
     f32 dz = z - npc->position.z;
 
 #ifdef TARGET_PC
-    r = portRulesFirstStrikeReach(npc, r); // remake rules: Piders and Arantulas easier to First Strike
+    {
+        const f32 r0 = r;
+        f32 wide;
+        r = portRulesFirstStrikeReach(npc, r0); // remake rules: Piders and Arantulas easier to First Strike
+        wide = portEasyFirstStrikeReach(npc, r0); // Easier First Strikes: every enemy a step (port/battle_aids.h)
+        if (wide > r) {
+            r = wide;
+        }
+    }
 #endif
     if (y != npc->position.y) {
         if (y >= npc->position.y && y <= npc->position.y + npc->height) {
@@ -3675,12 +3762,27 @@ void PORT_HOOKABLE(npcStartForOneEvent)(NpcEntry* npc) {
 
 /** Sets the named NPC's colour; alpha below 255 makes npcMain draw it translucent. */
 void PORT_HOOKABLE(npcSetColor)(const char* name, GXColor color) {
+#ifdef TARGET_PC
+    NpcEntry* npc = npcNameToPtr_NoAssert(name);
+    if (npc == NULL) {
+        return;
+    }
+    npc->color = color;
+#else
     npcNameToPtr(name)->color = color;
+#endif
 }
 
 /** Turns on the motion blur trail for the named NPC, with the position history filled with its current position. */
 void PORT_HOOKABLE(npcBlurOn)(const char* name) {
+#ifdef TARGET_PC
+    NpcEntry* npc = npcNameToPtr_NoAssert(name);
+    if (npc == NULL) {
+        return;
+    }
+#else
     NpcEntry* npc = npcNameToPtr(name);
+#endif
 
     npc->flags |= NPC_FLAG_BLUR;
     npc->positionHistory[0] = npc->position;
@@ -3692,7 +3794,15 @@ void PORT_HOOKABLE(npcBlurOn)(const char* name) {
 
 /** Turns off the named NPC's motion blur trail. */
 void PORT_HOOKABLE(npcBlurOff)(const char* name) {
+#ifdef TARGET_PC
+    NpcEntry* npc = npcNameToPtr_NoAssert(name);
+    if (npc == NULL) {
+        return;
+    }
+    npc->flags &= ~NPC_FLAG_BLUR;
+#else
     npcNameToPtr(name)->flags &= ~NPC_FLAG_BLUR;
+#endif
 }
 
 /** Reads one of the NPC's battle setup work values (battleInfo.btlSetupWork[index]); used by a script helper. */
@@ -4178,6 +4288,6 @@ BOOL PORT_HOOKABLE(N_fbatPreventMarioEventChk)(void) {
     return FALSE;
 }
 
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_driver_npcdrv.inc"
 #endif

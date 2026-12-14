@@ -17,6 +17,9 @@
 #include "las.h"
 #include "evt/evt_story.h"
 #include "driver/casedrv.h"
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: one beaten out of order, and the "solve it" */
+#endif
 
 static BeroEntry bero_entry_data[2];
 
@@ -110,6 +113,10 @@ EVT_BEGIN(enemy2_dead_evt)
     CALL_CHILD(enemy_common_dead_event)
     IF_INT_EQUAL(GSW(GSW_LAS17_ENEMY_ORDER), 1)
         SET_VALUE(GSW(GSW_LAS17_ENEMY_ORDER), 2)
+#ifdef TARGET_PC
+    ELSE
+        CALL(portEvtPuzzleTry, PORT_PUZZLE_LAS17) /* out of order: a try gone wrong */
+#endif
     END_IF
     RETURN
 EVT_END()
@@ -122,6 +129,10 @@ EVT_BEGIN(enemy3_dead_evt)
     CALL_CHILD(enemy_common_dead_event)
     IF_INT_EQUAL(GSW(GSW_LAS17_ENEMY_ORDER), 2)
         SET_VALUE(GSW(GSW_LAS17_ENEMY_ORDER), 3)
+#ifdef TARGET_PC
+    ELSE
+        CALL(portEvtPuzzleTry, PORT_PUZZLE_LAS17) /* out of order: a try gone wrong */
+#endif
     END_IF
     RETURN
 EVT_END()
@@ -161,9 +172,48 @@ EVT_BEGIN(enemy4_dead_evt)
         CALL(evt_mario_key_onoff, 1)
         CALL(evt_npc_change_fbat_mode, 1)
         CALL(evt_npc_start_for_event)
+#ifdef TARGET_PC
+    ELSE
+        CALL(portEvtPuzzleTry, PORT_PUZZLE_LAS17) /* out of order: a try gone wrong */
+#endif
     END_IF
     RETURN
 EVT_END()
+
+#ifdef TARGET_PC
+/* Puzzle help's "solve it": the four counted as beaten in order and the blue switch brought in as the last one's
+   does (the success jingle, the camera, the puff of smoke); any left standing are sent away as the init does once
+   the order is done */
+static EVT_BEGIN(port_puzzle_solve)
+    SET_VALUE(GSW(GSW_LAS17_ENEMY_ORDER), 4)
+    SET_VALUE(GSWF(GSWF_LAS17_ENEMIES_BEATEN_IN_ORDER), 1)
+    CALL(evt_mario_key_onoff, 0)
+    CALL(evt_npc_change_fbat_mode, 7)
+    CALL(evt_npc_stop_for_event)
+    CALL(evt_snd_bgmoff, PSND_FADE_HOLD)
+    CALL(evt_snd_bgmon, PSND_CH(1), STRING("BGM_FF_ENV_SUCCESS1"))
+    WAIT_MS(1000)
+    CALL(evt_cam3d_evt_set, 235, 90, 387, -147, 90, -8, 500, 11)
+    WAIT_MS(1000)
+    CALL(evt_snd_bgmoff, PSND_FADE_OUT | PSND_CH(1))
+    CALL(evt_snd_bgmon, PSND_FADE_RESUME | PSND_FADE_IN, 0)
+    WAIT_MS(500)
+    CALL(evt_snd_sfxon_3d, STRING("SFX_STG8_SWITCH_BIKKURI_APPEAR1"), -225, 60, 0, 0)
+    CALL(evt_eff, 0, STRING("kemuri_test"), 7, -205, 60, 20, 1, 0, 0, 0, 0, 0, 0, 0)
+    CALL(evt_npc_check_delete, STRING("クリボー"))
+    CALL(evt_npc_check_delete, STRING("トゲクリボー"))
+    CALL(evt_npc_check_delete, STRING("ノコノコ"))
+    CALL(evt_npc_check_delete, STRING("シンノスケ"))
+    WAIT_MS(100)
+    CALL(evt_mobj_floatswitch_blue, 0, STRING("switch"), -225, 60, 0, PTR(switch_evt), GSWF(GSWF_LAS17_SWITCH_PRESSED))
+    WAIT_MS(1500)
+    CALL(evt_cam3d_evt_off, 500, 11)
+    CALL(evt_mario_key_onoff, 1)
+    CALL(evt_npc_change_fbat_mode, 1)
+    CALL(evt_npc_start_for_event)
+    RETURN
+EVT_END()
+#endif
 
 /**
  * Event script: reading the hint plate of las_17 (stg8_las_42).
@@ -196,6 +246,9 @@ EVT_BEGIN(las_17_init_evt)
     CALL_CHILD(evt_bero_info_run)
     IF_INT_LESS(GSW(GSW_LAS17_ENEMY_ORDER), 4)
         SET_VALUE(GSW(GSW_LAS17_ENEMY_ORDER), 0)
+#ifdef TARGET_PC
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_LAS17, PTR(port_puzzle_solve), 0, 0)
+#endif
     END_IF
     CALL(evt_npc_flag_onoff, 0, STRING("クリボー"), NPC_FLAG_RECORD_DEFEAT)
     CALL(evt_npc_flag_onoff, 0, STRING("トゲクリボー"), NPC_FLAG_RECORD_DEFEAT)

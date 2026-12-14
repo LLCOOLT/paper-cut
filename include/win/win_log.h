@@ -28,6 +28,9 @@ typedef struct MonosiriWork {
     s32 pose2;         // 0x24
     smartEntry* smart; // 0x28
     s32 alpha;         // 0x2C
+#ifdef TARGET_PC
+    s32 retake; // PC port: the picture is taken again next frame (some of its draws had no pipeline yet)
+#endif
 } MonosiriWork;
 
 MonosiriWork* monosiriInit(s32 id, f32 x, f32 y); // id: the enemy's BattleUnitType

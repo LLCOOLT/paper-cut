@@ -108,6 +108,8 @@ USER_FUNC(evt_item_entry) {
     if (itemId == 0) {
         return EVT_RETURN_DONE;
     }
+    /* an Archipelago seed's item where the game gives one in its own way (the Whacka's bumps, the Boo's gift) */
+    itemId = portApSceneItem(name, itemId, &evtId);
 #endif
 #ifdef TARGET_PC
     {

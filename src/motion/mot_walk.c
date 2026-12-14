@@ -145,7 +145,8 @@ f32 PORT_HOOKABLE(marioGetDashSpd)(void) {
 
     dashSpeed *= mario->playerGravity;
 #ifdef TARGET_PC
-    dashSpeed *= gPortRunSpeed; /* PC port: the run speed setting */
+    dashSpeed *= portPairTimerCounting() ? 1.0f : gPortRunSpeed; /* PC port: the run speed setting (not while a
+                                                                   timer switch pair counts: gameplus.h) */
     portRuleTrace("run_speed", gPortRunSpeed != 1.0f, "Mario runs at %d%%", (int)(gPortRunSpeed * 100.0f + 0.5f));
     dashSpeed *= portWalkBoost(); /* Enhancements: the walk-speed boost, while held */
 #endif

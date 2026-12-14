@@ -33,6 +33,9 @@
 #include "evt/evt_offscreen.h"
 #include "evt/evt_paper.h"
 #include "evt/evt_party.h"
+#ifdef TARGET_PC
+#include "port/coop_mobj_hit.h"
+#endif
 #include "evt/evt_pouch.h"
 #include "evt/evt_seq.h"
 #include "evt/evt_snd.h"
@@ -161,6 +164,11 @@ static USER_FUNC(make_gonbaba_projection_evt) {
     }
     wp = (GonbabaProj*)event->userdata[0];
     wp->tex = smartAlloc(GXGetTexBufferSize(608, 480, GX_TF_RGBA8, GX_FALSE, 0), 3);
+#ifdef TARGET_PC
+    if (!wp->tex) {
+        return EVT_RETURN_BLOCK; /* PC port: smartAlloc returns NULL when the heap has no room: no projection this frame */
+    }
+#endif
     GXInitTexObj(&wp->obj, wp->tex->address, 608, 480, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
     GXInitTexObjLOD(&wp->obj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
     mapSetProjTexObj(&wp->obj, wp->tex);
@@ -1041,6 +1049,10 @@ static EVT_BEGIN(dokan_evt)
     SET_VALUE(LW(0), STRING("dokan"))
     CALL_CHILD(bero_case_switch_on)
     SET_VALUE(GSW(GSW_STORY_PROGRESS), STORY_STG1_08_OPENING_THE_PATH)
+#ifdef TARGET_PC
+    // Paper Cut: the way opened before Koops joined (any way it could): Koops joins (port/coop_mobj_hit.h)
+    CALL(portEvtKoopsBack)
+#endif
     CALL(evt_snd_bgmon_f, PSND_FADE_IN | PSND_FADE_OUT, STRING("BGM_STG1_HEI1"), 2000)
     CALL(evt_cam3d_evt_off, 500, 11)
     WAIT_MS(500)
@@ -1379,6 +1391,10 @@ EVT_BEGIN(hei_00_init_evt)
     IF_INT_LESS(GSW(GSW_STORY_PROGRESS), STORY_STG1_00_01_THE_SHADOW_OF_HOOKTAIL)
         SPAWN_EVENT(gonbaba_evt)
     END_IF
+#ifdef TARGET_PC
+    // Paper Cut: a file whose way here opened before Koops joined gets Koops (port/coop_mobj_hit.h)
+    CALL(portEvtKoopsBack)
+#endif
     // Once the path is open the carving is gone, the pipe is up and both stones count as placed.
     IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG1_08_OPENING_THE_PATH)
         CALL(evt_mapobj_flag_onoff, MAPOBJ_SINGLE, 1, STRING("isi_0"), MAPOBJ_FLAG_HIDE)

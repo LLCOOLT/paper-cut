@@ -19,6 +19,9 @@
 #include "battle/battle_database_common.h"
 #include "evt/evt_eff.h"
 #include "evt/evt_sub.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of the Wizzerd (slots 0-3 hold the hand offset buffers of hand_init).
 enum {
@@ -434,6 +437,9 @@ static EVT_BEGIN(attack_event)
     ADD(LW(0), 10)
     SUBTRACT(LW(0), 1)
     CALL(evt_sub_random, LW(0), LW(1))
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(1), SF_ROLES6(SF_PLAIN, SF_ALL, SF_POWER_UP, SF_DEF_UP, SF_STATUS, SF_HEAL), SF_ROLL, 6, 50, 30, 10, 10, 10, 10) // Smarter enemies (port/smart_foes.h)
+#endif
     SET_VALUE(LW(0), 50)
     IF_INT_LESS(LW(1), LW(0))
         SET_VALUE(LW(9), PTR(&weapon_mahorn_attack_magic))

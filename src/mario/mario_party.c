@@ -9,8 +9,18 @@
 #include "version.h"
 #include <dolphin/pad.h>
 #ifdef TARGET_PC
+#include "port/members.h"
+/* players 3 and 4's field moves (port/include/port/coop_abilities.h): this answer only inside the world
+   queries a companion's move asks, else -1 */
+int portPartyIdOverride(void);
 /* Ms. Mowz's slot held by Paper Mario 64's Watt alone (port/include/port/pm64.h): her own joining ends it */
 void portPm64PartyJoined(int party);
+/* Luigi's partners join regardless of their hosts (port/superluigi.h): a friend worn on a host who hasn't joined comes
+   out on the host's engine all the same (the host's own joined flag never set: the story's checks unchanged) */
+int portLuigiEngineCarried(int engine);
+#define PARTY_CAN_COME(id) (partyChkJoin(id) || portLuigiEngineCarried(id))
+#else
+#define PARTY_CAN_COME(id) partyChkJoin(id)
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_mario_mario_party.h"
@@ -81,6 +91,11 @@ s32 PORT_HOOKABLE(marioUseParty)(void) {
         mario->trigFlags &= ~MARIO_TRIG_FLAG_USE_PARTNER;
         return 0;
     }
+#ifdef TARGET_PC
+    if (party == NULL) {
+        return 0; /* (online: slot 0 may hold only a follower here, no partner) */
+    }
+#endif
     if ((mario->dispFlags & MARIO_DISP_FLAG_SLIT) || party->slitOn == 1) {
         return 0;
     }
@@ -140,7 +155,7 @@ s32 PORT_HOOKABLE(marioPartyEntry)(PartyId id) {
     s32 ret;
 
     if (id < 8) {
-        if (!partyChkJoin(id)) {
+        if (!PARTY_CAN_COME(id)) {
             return -1;
         }
         if (mario->currPartySlotId[0] >= 0) {
@@ -174,7 +189,7 @@ s32 PORT_HOOKABLE(marioPartyHello)(PartyId id) {
     MarioWork* mario = marioGetPtr();
 
     if (id < 8) {
-        if (!partyChkJoin(id)) {
+        if (!PARTY_CAN_COME(id)) {
             return -1;
         }
         if (mario->currPartySlotId[0] < 0) {
@@ -244,6 +259,11 @@ s32 PORT_HOOKABLE(marioUseParty)(void) {
     if (mario->dispFlags & MARIO_DISP_FLAG_SLIT) {
         return 0;
     }
+#ifdef TARGET_PC
+    if (partyGetPtr(marioGetPartyId()) == NULL) {
+        return 0;
+    }
+#endif
     if (partyGetPtr(marioGetPartyId())->flags & PARTY_FLAG_IS_BEING_USED) {
         return 0;
     }
@@ -281,7 +301,12 @@ s32 PORT_HOOKABLE(marioGetParty)(void) {
 
     id = marioGetPartyId();
     if (id >= 0) {
+#ifdef TARGET_PC
+        PartyEntry* party = partyGetPtr(id);
+        return party != NULL ? party->currentMemberId : 0;
+#else
         return partyGetPtr(id)->currentMemberId;
+#endif
     } else {
         return 0;
     }
@@ -296,6 +321,14 @@ s32 marioGetPartyId(void) {
     PartyEntry* party;
     s32 partyId;
 
+#ifdef TARGET_PC
+    {
+        const s32 o = portPartyIdOverride();
+        if (o >= 0) {
+            return o;
+        }
+    }
+#endif
     partyId = mario->currPartySlotId[0];
     if (partyId >= 0) {
         party = partyGetPtr(partyId);
@@ -349,6 +382,8 @@ void PORT_HOOKABLE(partyJoin)(PartyId partnerId) {
     if (partnerId < 8) {
         pouchGetPtr()->partyData[partnerId].flags |= POUCH_PARTY_FLAG_JOINED; // obtained
 #ifdef TARGET_PC
+        portMemberPartyJoined(partnerId);
+        portMemberSceneHold(partnerId);
         portPm64PartyJoined(partnerId);
 #endif
     }

@@ -24,6 +24,9 @@
 #include "version.h"
 #include "driver/lightdrv.h"
 #include "eff/n64/eff_kemuri9_n64.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of Hooktail.
 enum {
@@ -66,7 +69,11 @@ static EvtWord dead_event[281];
 static EvtWord dead_event[283];
 #endif
 static EvtWord init_event[160];
+#ifdef TARGET_PC
+static EvtWord attack_event[56 + 8]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[56];
+#endif
 static EvtWord fumituke_attack_event[386];
 extern EvtWord firebreath_attack_event[];
 static EvtWord wait_event[6];
@@ -1545,6 +1552,9 @@ static EVT_BEGIN(attack_event)
         CALL_CHILD(fumituke_attack_event)
         CASE_DEFAULT
         CALL(evt_sub_random, 99, LW(0))
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_STRONG, SF_ALL), SF_ROLL, 2, 50, 50) // Smarter enemies (port/smart_foes.h)
+#endif
         IF_INT_LESS(LW(0), 50)
             CALL_CHILD(fumituke_attack_event)
         ELSE

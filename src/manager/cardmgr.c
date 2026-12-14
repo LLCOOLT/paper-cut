@@ -31,10 +31,14 @@ s32 CARDFormatAsync(s32 chan, CARDCallback callback);
 #endif
 #ifdef TARGET_PC
 #include "port/cardsave_pc.h"
+#include "port/coop_baton.h" /* a trade of places (players 3 and 4's ability baton): never saved */
 #include "port/area_maps.h" /* the rooms seen as of each slot's save (fast travel's) */
 #include "port/shared_storage.h" /* the shared box saved with the file that changed it */
 #include "driver/swdrv.h"   /* portCardSnapshot: the resume kind */
 #include "evt/evt_story.h"
+#include "port/save_words.h" /* portCardSnapshot: Mario's state it keeps */
+#include "mario/mario_cam.h"
+static void portCardLoadModesTake(void); /* (cardCopy2Main: below, with the snapshot) */
 #include <stdio.h>
 #include <stdlib.h>
 int portCoopFollowerSaveId(int memberId); /* port/src/common/second_player_pc.c: player 3's companion is never saved */
@@ -497,6 +501,7 @@ void PORT_HOOKABLE(cardCopy2Main)(s32 slot) {
 #endif
 #ifdef TARGET_PC
     portCardExtraLoaded(slot); /* the save file's own settings (cardsave_pc.h) */
+    portCardLoadModesTake();   /* Mario's state a snapshot kept: put back as its map starts */
 #endif
 }
 
@@ -605,15 +610,45 @@ void portCardSlotPlace(s32 slot, char* map, char* bero, int size) {
 #endif
 
 #ifdef TARGET_PC
-/* Why a snapshot now would load wrong (NULL: it loads as it is). A save holds the map, Mario's place and the
- * file; it loads with Mario standing there in his plain field state (seq_mapchange.c's _load, kind 0). A state
- * the room's script or a panel put him in isn't in it, and a load drops it: in the background (a back strip
- * walked in 2D, BERO_TYPE_FLAG_BG: hei_00/hei_01, tik_01, gor_04, gra_02, moo_02 ...) he came back as normal
- * Mario at the back strip's place, in the scenery; a boat on the water or a plane over a gap loaded him
- * there in the air, falling, and the fall's respawn is that same place; a tube in a tunnel, the paper slit, a
- * pipe, the wind, a jump over a pit alike. Quick resume and the crash-safe snapshots keep the one from before
- * (as inside a house: resume_aurora.c's safe()), autosave waits until he is back, a practice state keeps its
- * memory part alone. Logged as it changes. */
+/* Mario's own states a snapshot keeps, in its GSW PORT_GSW_LOAD_MODES (port/include/port/save_words.h): a save
+ * holds the map, Mario's place and the file, and loads with him standing there in his plain field state
+ * (seq_mapchange.c's _load, kind 0), so these went with a load. The live game's word is always 0 (a Save Block's
+ * save never has one): the snapshot sets it in its copy alone, and a load takes it out at once (cardCopy2Main)
+ * and puts the state back as the map starts (portCardLoadModesBefore/After). */
+enum {
+    PORT_LOAD_MODE_BG = 0x01,    /* the back strip walked in 2D (BERO_TYPE_FLAG_BG): background mode, partners away */
+    PORT_LOAD_MODE_TUBE = 0x02,  /* Tube Mode (marioEntry: marioReInit_roll) */
+    PORT_LOAD_MODE_BOAT = 0x04,  /* Boat Mode on the water (marioReInit_ship) */
+    PORT_LOAD_MODE_PAPER = 0x08, /* Paper Mode, sideways in a gap (marioReInit_slit) */
+    /* (no Yoshi ride: marioChkKey is off all through one, so no snapshot is ever made on Yoshi: quick resume's,
+       autosave's, a practice state's and the online hand-off's all wait for it; the one from before loads) */
+};
+static s32 sLoadModes = -1;                            /* the loaded save's, until its map starts (-1: no load) */
+static char sLoadModesMap[sizeof(gp->currentMapName)]; /* ...and the map it was made on */
+static int sLoadModesAfter;                            /* portCardLoadModesBefore ran: After's turn */
+
+/* The states above Mario is in now, as the snapshot keeps them (0: none) */
+static s32 portCardModesOf(const MarioWork* m) {
+    s32 modes = 0;
+    if (m->flags & MARIO_FLAG_BG_MODE) {
+        modes |= PORT_LOAD_MODE_BG;
+    }
+    if ((m->flags & MARIO_FLAG_TUBE_MODE) || m->currMotionId == MARIO_MOTION_ROLL) {
+        modes |= PORT_LOAD_MODE_TUBE;
+    } else if (m->currMotionId == MARIO_MOTION_SHIP) {
+        modes |= PORT_LOAD_MODE_BOAT;
+    } else if (m->currMotionId == MARIO_MOTION_SLIT) {
+        modes |= PORT_LOAD_MODE_PAPER;
+    }
+    return modes;
+}
+
+/* Why a snapshot now would load wrong (NULL: it loads as it is). The states above load as they were
+ * (portCardModesOf); what's left are moves of a moment a load can't take up halfway: a plane over a gap loaded
+ * him there in the air, falling, and the fall's respawn is that same place; a pipe, the wind, a cloud, a fall, a
+ * jump over a pit alike, and a tube, a boat or the paper off the ground. Quick
+ * resume and the crash-safe snapshots keep the one from before (as inside a house: resume_aurora.c's safe()),
+ * autosave waits until he is back, a practice state keeps its memory part alone. Logged as it changes. */
 const char* portCardSnapshotHeld(void) {
     static const char* sSaid;
     const MarioWork* m = marioGetPtr();
@@ -621,21 +656,17 @@ const char* portCardSnapshotHeld(void) {
     if (m == NULL) {
         return NULL;
     }
-    if (m->flags & MARIO_FLAG_BG_MODE) {
-        why = "Mario in the background (2D)";
-    } else if ((m->flags & MARIO_FLAG_TUBE_MODE) || m->currMotionId == MARIO_MOTION_ROLL) {
-        why = "Mario in Tube Mode";
-    } else if (m->currMotionId == MARIO_MOTION_SHIP) {
-        why = "Mario in Boat Mode";
-    } else if (m->currMotionId == MARIO_MOTION_PLANE) {
+    if (m->currMotionId == MARIO_MOTION_PLANE) {
         why = "Mario in Plane Mode";
-    } else if (m->currMotionId == MARIO_MOTION_SLIT || m->currMotionId == MARIO_MOTION_DOKAN ||
-               m->currMotionId == MARIO_MOTION_KAZE || m->currMotionId == MARIO_MOTION_CLOUD ||
-               m->currMotionId == MARIO_MOTION_BOTTOMLESS) {
-        why = "Mario in a move of his own (slit, pipe, wind, cloud or a fall)";
+    } else if (m->currMotionId == MARIO_MOTION_DOKAN || m->currMotionId == MARIO_MOTION_KAZE ||
+               m->currMotionId == MARIO_MOTION_CLOUD || m->currMotionId == MARIO_MOTION_BOTTOMLESS) {
+        why = "Mario in a move of his own (pipe, wind, cloud or a fall)";
     } else if ((m->currMotionId >= MARIO_MOTION_JUMP && m->currMotionId <= MARIO_MOTION_FALL_2) ||
                m->currMotionId == MARIO_MOTION_HIP || m->currMotionId == MARIO_MOTION_HIP_2) {
         why = "Mario in the air";
+    } else if ((portCardModesOf(m) & ~PORT_LOAD_MODE_BG) != 0 &&
+               (m->hitobjStandOn == NULL || (m->flags & (MARIO_FLAG_IS_JUMPING | MARIO_FLAG_IS_FALLING)))) {
+        why = "Mario in the air"; /* (a tube, a boat or the paper off the ground) */
     }
     if (why != sSaid) {
         /* (the air comes and goes with every jump: said only for the others) */
@@ -647,6 +678,82 @@ const char* portCardSnapshotHeld(void) {
         sSaid = why;
     }
     return why;
+}
+
+/* cardCopy2Main: the loaded save's states (its PORT_GSW_LOAD_MODES) taken out of the live game */
+static void portCardLoadModesTake(void) {
+    sLoadModes = gp->gsw[PORT_GSW_LOAD_MODES_FIRST];
+    gp->gsw[PORT_GSW_LOAD_MODES_FIRST] = 0;
+    memcpy(sLoadModesMap, gp->currentMapName, sizeof(sLoadModesMap));
+    sLoadModesMap[sizeof(sLoadModesMap) - 1] = '\0';
+}
+
+/* seq_mapchange.c, a load's map start, before marioEntry: Mario's motion and background mode as the save had
+ * them. The live game's motion stays through a map change (marioReset), for marioEntry to carry a boat or a
+ * tube into the next room; a load's is the save's (before, a load made while sailing or riding Yoshi kept that
+ * motion for the loaded file's Mario, wherever he was). */
+void portCardLoadModesBefore(void) {
+    MarioWork* m = marioGetPtr();
+    s32 modes = sLoadModes;
+    if (m == NULL) {
+        return;
+    }
+    if (modes < 0 || strncmp(sLoadModesMap, gp->currentMapName, sizeof(sLoadModesMap)) != 0) {
+        modes = 0; /* (no card load, or another map) */
+    }
+    sLoadModes = -1;
+    sLoadModesAfter = 1;
+    m->currMotionId = MARIO_MOTION_STAY;
+    if (modes & PORT_LOAD_MODE_TUBE) {
+        m->currMotionId = MARIO_MOTION_ROLL;
+    } else if (modes & PORT_LOAD_MODE_BOAT) {
+        m->currMotionId = MARIO_MOTION_SHIP;
+    } else if (modes & PORT_LOAD_MODE_PAPER) {
+        m->currMotionId = MARIO_MOTION_SLIT;
+    }
+    if (modes & PORT_LOAD_MODE_BG) {
+        /* as a background entrance's arrival (evt_bero.c's evt_bero_info_run: evt_mario_bgmode_on, kill_party
+           0 and 1, cam_y_off): background mode, the partners put away (back as he leaves the strip, as ever) */
+        const s8 id = m->currPartySlotId[0];
+        marioBgmodeOn();
+        if (id >= 0) {
+            partyKill(id);
+        }
+        if (m->currPartySlotId[1] >= 0) {
+            partyKill(1);
+        }
+        camFollowYOff();
+    }
+    if (modes != 0) {
+        printf("[snapshot] loaded with Mario's state: %s%s%s%s\n", (modes & PORT_LOAD_MODE_BG) ? "background " : "",
+               (modes & PORT_LOAD_MODE_TUBE) ? "tube " : "", (modes & PORT_LOAD_MODE_BOAT) ? "boat " : "",
+               (modes & PORT_LOAD_MODE_PAPER) ? "paper " : "");
+        fflush(stdout);
+    }
+}
+
+/* ...and after marioEntry: 8-bit Mario. The file has it (GSWF_AJI09_PIXEL_MARIO_ACTIVE, from aji_09's ceiling
+ * drop until the X-Naut Fortress is left: aji.c's _epilog clears both), but only that drop turned him; a load
+ * there had normal Mario. And the 8-bit flag a map change keeps (marioReset) goes when the loaded file has none. */
+void portCardLoadModesAfter(void) {
+    MarioWork* m = marioGetPtr();
+    PartyEntry* party;
+    BOOL dot;
+    if (!sLoadModesAfter || m == NULL) {
+        return;
+    }
+    sLoadModesAfter = 0;
+    dot = swGet(GSWF_AJI09_PIXEL_MARIO_ACTIVE) && strncmp(gp->currentMapName, "aji_", 4) == 0;
+    if (dot == ((m->flags & MARIO_FLAG_IS_8_BIT) != 0)) {
+        return;
+    }
+    marioSetFamicomMode(dot ? 1 : 0);
+    party = partyGetPtr(marioGetPartyId());
+    if (party != NULL) {
+        partySetFamicomMode(party, dot ? 1 : 0);
+    }
+    printf("[snapshot] loaded with Mario %s\n", dot ? "8-bit" : "back from 8-bit");
+    fflush(stdout);
 }
 
 /* The running game as a save slot's card image, as cardWrite saves it but
@@ -666,17 +773,23 @@ BOOL portCardSnapshot(void* image) {
         return FALSE;
     }
 
+    /* (a trade of places standing: the image has the worn looks, HP and party from before it; the game goes on
+       with the trade's. port/include/port/coop_baton.h) */
+    portCoopBatonSaveWorn(1);
     swByteSet(GSW_SAVE_RESUME_KIND, 0);
     memcpy(&global, gp, sizeof(GlobalWork));
     swByteSet(GSW_SAVE_RESUME_KIND, kind);
+    global.gsw[PORT_GSW_LOAD_MODES_FIRST] = (u8)portCardModesOf(mario); /* (the back strip, a tube ...: the load's) */
     memset(&save, 0, sizeof(save));
     global.savePlayerPos = mario->position;
     party = partyGetPtr(marioGetPartyId());
     global.savePartyId[0] = party != NULL ? party->currentMemberId : mario->prevPartyMemberId[0];
+    global.savePartyId[0] = portCoopBatonSaveId(0, global.savePartyId[0]); /* (Mario's partner before a trade) */
     party = partyGetPtr(marioGetExtraPartyId());
     global.savePartyId[1] = party != NULL ? party->currentMemberId : mario->prevPartyMemberId[1];
 #ifdef TARGET_PC
     global.savePartyId[1] = portCoopFollowerSaveId(global.savePartyId[1]); /* (not player 3's companion) */
+    global.savePartyId[1] = portCoopBatonSaveId(1, global.savePartyId[1]); /* (nor a trade's stand-in) */
 #endif
     global.saveTime = (OSTime)portLockstepClock(); /* (the real clock, as a Save Block's save) */
     /* one more than the last save's count, as cardWrite counts a save (the live count stays): an autosave's or
@@ -695,6 +808,7 @@ BOOL portCardSnapshot(void* image) {
 #endif
     memcpy(&save.data.global, &global, sizeof(GlobalWork));
     memcpy(&save.data.pouch, pouchGetPtr(), sizeof(PouchData));
+    portCoopBatonSaveWorn(0); /* (the trade's looks again: the game goes on) */
     memcpy(save.data.deadInfo, fbatGetPointer()->deadInfo, sizeof(save.data.deadInfo));
     memcpy(&save.data.badgeShop, bdsw, sizeof(BadgeShopWork));
     memcpy(&save.data.parlor, yuwp, sizeof(PiantaParlorWork));
@@ -702,7 +816,13 @@ BOOL portCardSnapshot(void* image) {
     save.data.flags &= ~CARD_SAVE_FLAG_EMPTY;
     save.data.flags &= ~CARD_SAVE_FLAG_CORRUPT;
     check_sum(&save);
-    return portCardSlotToImage(&save, (uint8_t*)image);
+    if (!portCardSlotToImage(&save, (uint8_t*)image)) {
+        return FALSE;
+    }
+    /* (the file's Paper Cut block, as its save's image has it: a Continue from this image loaded none, so the
+       file lost its id and own settings, and its next save was another file's; the shared storage lost it) */
+    portCardImagePutExtra(gp->saveSlot, (uint8_t*)image);
+    return TRUE;
 }
 #endif
 
@@ -800,6 +920,11 @@ void PORT_HOOKABLE(cardWrite)(s32 slot) {
         wp->flags &= ~(CARD_FLAG_OP_DONE | CARD_FLAG_OP_FAILED);
         wp->flags &= ~CARD_FLAG_WRITE_STAGED;
         save = &wp->data->saves[slot];
+#ifdef TARGET_PC
+        /* a trade of places (players 3 and 4's ability baton) goes back first, at once: the file keeps the party,
+           the follower and the worn looks from before it (port/include/port/coop_baton.h) */
+        portCoopBatonEnd("save", 1);
+#endif
         mario = marioGetPtr();
         memset(save, 0, sizeof(CardSaveSlot));
         gp->savePlayerPos = mario->position;
@@ -809,6 +934,9 @@ void PORT_HOOKABLE(cardWrite)(s32 slot) {
         } else {
             partyId = mario->prevPartyMemberId[0];
         }
+#ifdef TARGET_PC
+        partyId = (s8)portCoopBatonSaveId(0, partyId); /* (no trade stands now: as it is) */
+#endif
         gp->savePartyId[0] = partyId;
         party = partyGetPtr(marioGetExtraPartyId());
         if (party != NULL) {
@@ -818,6 +946,7 @@ void PORT_HOOKABLE(cardWrite)(s32 slot) {
         }
 #ifdef TARGET_PC
         partyId = portCoopFollowerSaveId(partyId); /* (not player 3's companion) */
+        partyId = (s8)portCoopBatonSaveId(1, partyId);
 #endif
         gp->savePartyId[1] = partyId;
 #ifdef TARGET_PC
@@ -874,13 +1003,17 @@ int portCardLiveImage(u8* image) {
         return 0;
     }
     memset(save, 0, sizeof(CardSaveSlot));
+    /* (a trade of places standing: the copy has the party, the worn looks and HP from before it, and nothing of
+       the game changes; port/include/port/coop_baton.h) */
+    portCoopBatonSaveWorn(1);
     memcpy(&save->data.global, gp, sizeof(GlobalWork));
     save->data.global.savePlayerPos = mario->position;
     party = partyGetPtr(marioGetPartyId());
-    save->data.global.savePartyId[0] = party != NULL ? party->currentMemberId : mario->prevPartyMemberId[0];
+    save->data.global.savePartyId[0] =
+        portCoopBatonSaveId(0, party != NULL ? party->currentMemberId : mario->prevPartyMemberId[0]);
     party = partyGetPtr(marioGetExtraPartyId());
-    save->data.global.savePartyId[1] =
-        portCoopFollowerSaveId(party != NULL ? party->currentMemberId : mario->prevPartyMemberId[1]);
+    save->data.global.savePartyId[1] = portCoopBatonSaveId(
+        1, portCoopFollowerSaveId(party != NULL ? party->currentMemberId : mario->prevPartyMemberId[1]));
     save->data.global.saveTime = (OSTime)portLockstepClock(); /* (the real clock, as a Save Block's save) */
     save->data.global.flags &= ~(GLOBAL_FLAG_LOADED | GLOBAL_FLAG_SKIP_MAP_EVENTS);
     save->data.global.resetType = 0;
@@ -892,6 +1025,7 @@ int portCardLiveImage(u8* image) {
     save->data.global.dvdError = 0;
 #endif
     memcpy(&save->data.pouch, pouchGetPtr(), sizeof(PouchData));
+    portCoopBatonSaveWorn(0); /* (the trade's looks again) */
     memcpy(save->data.deadInfo, fbatGetPointer()->deadInfo, sizeof(save->data.deadInfo));
     memcpy(&save->data.badgeShop, bdsw, sizeof(BadgeShopWork));
     memcpy(&save->data.parlor, yuwp, sizeof(PiantaParlorWork));

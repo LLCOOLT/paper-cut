@@ -92,6 +92,9 @@ HandWork* hand_wp;
 #include "battle/battle_break_slot.h"
 #include "driver/extdrv.h"
 #include "driver/lightdrv.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 static USER_FUNC(eff_queen_set_alpha_evt);
 static USER_FUNC(make_pattern);
@@ -2302,6 +2305,9 @@ EVT_BEGIN(peach_attack_event)
         CALL_CHILD(peack_attack_dark_drag)
         CASE_EQUAL(3)
         CALL(btlevtcmd_DrawLots, LW(0), 4, 100, 30, 30, 30)
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES4(SF_STRONG, SF_DEF_UP, SF_DRAIN, SF_PLAIN), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         CALL(btlevtcmd_CheckStatus, BTL_UNIT_SELF, STATUS_DEFENSE_UP, LW(1))
         IF_INT_EQUAL(LW(1), 1)
             IF_INT_EQUAL(LW(0), 1)
@@ -3625,6 +3631,9 @@ EVT_BEGIN(queen_attack_event)
 #else
             CALL(btlevtcmd_DrawLots, LW(0), 4, 100, 20, 30, 30)
 #endif
+#ifdef TARGET_PC
+            CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES4(SF_STRONG, SF_STATUS, SF_STATUS, SF_STATUS), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
             SWITCH(LW(0))
                 CASE_EQUAL(0)
                 CALL_CHILD(queen_attack_black_thunder)
@@ -3656,6 +3665,9 @@ EVT_BEGIN(queen_attack_event)
         CALL(btlevtcmd_DrawLots, LW(0), 6, 100, 50, 50, 30, 30, 30)
 #else
         CALL(btlevtcmd_DrawLots, LW(0), 6, 100, 50, 30, 20, 30, 30)
+#endif
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES6(SF_STRONG, SF_DEF_UP, SF_CHARGE, SF_STATUS, SF_STATUS, SF_STATUS), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
 #endif
         CALL(btlevtcmd_CheckStatus, BTL_UNIT_SELF, STATUS_DEFENSE_UP, LW(1))
         IF_INT_EQUAL(LW(1), 1)
@@ -4149,6 +4161,9 @@ EVT_BEGIN(queen_hand_1_attack_event)
 #else
     CALL(btlevtcmd_DrawLots, LW(0), 2, 100, 20)
 #endif
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_STRONG, SF_DRAIN), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
     SWITCH(LW(0))
         CASE_EQUAL(0)
         SET_VALUE(LW(10), STRING("m_h_1"))
@@ -4245,6 +4260,9 @@ EVT_BEGIN(queen_hand_2_attack_event)
     CALL(btlevtcmd_DrawLots, LW(0), 2, 50, 50)
 #else
     CALL(btlevtcmd_DrawLots, LW(0), 2, 100, 20)
+#endif
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_STRONG, SF_DRAIN), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
 #endif
     SWITCH(LW(0))
         CASE_EQUAL(0)

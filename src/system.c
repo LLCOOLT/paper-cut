@@ -16,6 +16,8 @@
 #include "libc_decls.h"
 #ifdef TARGET_PC
 #include "port/companion_menu.h"
+#include "port/ss_kersti.h"
+#include "port/nostalgic.h"
 #endif
 #ifdef TARGET_PC
 void portSecondPlayerRoute(void);
@@ -30,18 +32,27 @@ void portRaceFrame(void);          /* port/include/port/race_room.h */
 void portSpmModelsFrame(void);     /* port/include/port/spm.h */
 void portUiKitFrame(void);         /* port/include/port/ui_kit.h */
 void portDiscoverFrame(void);      /* port/include/port/discover.h */
+void portRunRulesFrame(void);      /* port/include/port/run_rules.h */
+void portRandoFindsFrame(void);    /* port/include/port/rando_seeds.h */
 #endif
 #ifdef TTYD_BACKEND_AURORA
 void portSettingsHintFrame(void);
 void portWhatsNewFrame(void); /* port/include/port/whats_new.h */
 void portStoryRecapFrame(void); /* port/include/port/story_recap.h */
+void portAskCardFrame(void);    /* port/include/port/ask_card.h */
 void portResultsFrame(void);    /* port/include/port/results.h */
 void portTipsFrame(void);     /* port/include/port/tips.h */
 void portUiBoxFrame(void);    /* port/include/port/ui_boxes.h */
 void portNotesFrame(void);    /* port/include/port/notes.h */
 void portEchoesFrame(void);   /* port/include/port/echoes.h */
+void portPuzzleHelpFrame(void);   /* port/include/port/puzzle_help.h */
+void portPartnerSpotsFrame(void); /* port/include/port/partner_spots.h */
 void portBoardRunFrame(void); /* port/include/port/boards.h */
 void portDevViewFrame(void);  /* port/include/port/dev_view.h */
+void portExploreAidsDraw(void); /* port/include/port/explore_aids.h (explore_aids_aurora.c) */
+void portHazardViewFrame(void); /* High-contrast hazards (port/src/aurora/hazard_view_aurora.c) */
+void portBattleStatusFrame(void); /* Battle status on one key (port/src/aurora/battle_status_aurora.c) */
+void portInstallExpiryFrame(void); /* Before the iPhone install expires (port/src/aurora/ios_expiry_aurora.c) */
 void portCharacterExportTestFrame(void); /* tests: $TTYD_EXPORT_CHARACTER (character_export.cpp) */
 #endif
 
@@ -698,6 +709,10 @@ void makeKey(void) {
     portSceneSkipFrame();     /* Skip any scene and Hold B through text, off unless asked for (scene_skip_pc.c) */
     portRaceFrame();          /* a race room: the runners' chapters and splits, off unless in one (race_room_pc.c) */
     portSpmModelsFrame();     /* Super Paper Mario's models (spm_models_pc.c): off unless linked and asked for */
+    portSsKerstiFrame();      /* Kersti beside Mario (ss_kersti_pc.c): off unless Sticker Star is linked */
+    portRunRulesFrame();      /* the run rules: permadeath, one partner, no badges (run_rules_pc.c) */
+    portRandoFindsFrame();    /* the randomizer's finds' importance and the seeds played (rando_finds_pc.c) */
+    portNostalgicFrame();     /* Nostalgic Tunes: Dazzle's offer ready, the badge's state (nostalgic_pc.c) */
     portDiscoverFrame();      /* a feature ready: its one-line notice at a quiet moment, once (discover_pc.c) */
     portUiKitFrame();        /* the port's notices and windows in the game's look, posted last frame (ui_kit_pc.c) */
 #endif
@@ -705,13 +720,20 @@ void makeKey(void) {
     portSettingsHintFrame(); /* the first start's notice: where the settings are (settings_hint_aurora.c) */
     portWhatsNewFrame();     /* the first start after an update: what's new (whats_new_aurora.c) */
     portStoryRecapFrame();   /* "Previously on...", a Lab: a file back after days away (story_recap_aurora.c) */
+    portAskCardFrame();      /* one question over the field: Try changes, the check-in (ask_card_aurora.c) */
     portResultsFrame();      /* a mode's results screen, when one ended (results_aurora.c) */
     portTipsFrame();         /* first-time tips, once each (tips_aurora.c) */
     portUiBoxFrame();        /* tests: the 2D boxes drawn last frame checked for overlaps (port/ui_boxes.h) */
     portBoardRunFrame();     /* a leaderboard run's clock (board_run_aurora.c): reads the game, changes nothing */
     portNotesFrame();        /* paper notes on the ground (notes_aurora.c): drawn only, off in replays */
     portEchoesFrame();       /* paper echoes: other players' walks (echoes_aurora.c): drawn only, off in replays */
+    portPuzzleHelpFrame();   /* Puzzle help: the partner's offers in a puzzle's room (puzzle_help_aurora.c) */
+    portPartnerSpotsFrame(); /* Where a partner can help: faint faces over the spots (partner_spots_aurora.c) */
     portDevViewFrame();      /* Practice's developer view (dev_view_aurora.c): drawn only, off online */
+    portExploreAidsDraw();   /* the landing marker and partner aids on the floor (explore_aids_aurora.c): drawn only */
+    portHazardViewFrame();   /* High-contrast hazards (hazard_view_aurora.c): drawn only, off unless asked for */
+    portBattleStatusFrame(); /* Battle status on one key (battle_status_aurora.c): read aloud when asked, changes nothing */
+    portInstallExpiryFrame(); /* a sideloaded iPhone's install about to run out: a notice (ios_expiry_aurora.c) */
     portCharacterExportTestFrame(); /* tests: Mods > Export characters by $TTYD_EXPORT_CHARACTER, once */
 #endif
     gp->keyDataValid = 1;

@@ -28,6 +28,9 @@
 #include "evt/evt_sub.h"
 #include "version.h"
 #include "libc_decls.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of Magnus von Grapple (btlevtcmd_SetUnitWork / GetUnitWork)
 enum {
@@ -79,7 +82,11 @@ static EvtWord dead_event[216];
 static EvtWord dead_event[234];
 #endif
 static EvtWord entry_event[78];
+#ifdef TARGET_PC
+static EvtWord attack_event[150 + 8]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[150];
+#endif
 extern EvtWord stamp_attack_event[];
 static EvtWord shake_attack_event[324];
 static EvtWord arm_bunri_event[199];
@@ -724,6 +731,9 @@ static EVT_BEGIN(attack_event)
             ADD(LW(0), 40)
             SUBTRACT(LW(0), 1)
             CALL(evt_sub_random, LW(0), LW(1))
+#ifdef TARGET_PC
+            CALL(btlevtcmd_port_SmartPick, LW(1), SF_ROLES2(SF_PLAIN, SF_SUMMON), SF_ROLL, 2, 60, 40) // Smarter enemies (port/smart_foes.h)
+#endif
             SET_VALUE(LW(0), 60)
             IF_INT_LESS(LW(1), LW(0))
                 CALL_CHILD(stamp_attack_event)

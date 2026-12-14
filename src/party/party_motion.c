@@ -28,6 +28,14 @@
 #include "party/party_move.h"
 #include "mot/mot_slit.h"
 #include "mario/mario_hit.h"
+#ifdef TARGET_PC
+/* PC port: a Paper Mario 64 flier worn on its host (Watt on Ms. Mowz, Parakarry on Yoshi, Bow on Vivian) follows
+ * as Flurrie does, her distances and rules too (port/src/common/pm64_follow_pc.c) */
+int portPm64FollowFlies(const void* party);
+#define PARTY_FLIES_AS_FLURRIE(p) ((p)->currentMemberId == PARTY_MEMBER_FLURRIE || portPm64FollowFlies(p))
+#else
+#define PARTY_FLIES_AS_FLURRIE(p) ((p)->currentMemberId == PARTY_MEMBER_FLURRIE)
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_party_party_motion.h"
 #endif
@@ -695,7 +703,7 @@ static void party_force_reset_outofscreen(PartyEntry* party) {
     pos = party->position;
     if (party->moveKind == 0) {
         speed = party->width;
-    } else if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+    } else if (PARTY_FLIES_AS_FLURRIE(party)) {
         speed = 10.0f;
         margin = 70;
     } else {
@@ -2591,7 +2599,7 @@ void PORT_HOOKABLE(party_motion_stay)(PartyEntry* party) {
                 f32 sd;
                 if (party->moveKind == 0) {
                     sd = 18.0f;
-                } else if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+                } else if (PARTY_FLIES_AS_FLURRIE(party)) {
                     if (party->trigFlags & PARTY_TRIG_FLAG_DOOR_MOVE) {
                         sd = 8.0f;
                     } else {
@@ -2614,7 +2622,7 @@ void PORT_HOOKABLE(party_motion_stay)(PartyEntry* party) {
             f32 sd;
             if (party->moveKind == 0) {
                 sd = 18.0f;
-            } else if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+            } else if (PARTY_FLIES_AS_FLURRIE(party)) {
                 if (party->trigFlags & PARTY_TRIG_FLAG_DOOR_MOVE) {
                     sd = 8.0f;
                 } else {
@@ -5344,7 +5352,7 @@ static f32 partyStayDist(PartyEntry* party) {
     f32 d;
     if (party->moveKind == 0) {
         d = 18.0f;
-    } else if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+    } else if (PARTY_FLIES_AS_FLURRIE(party)) {
         if (party->trigFlags & PARTY_TRIG_FLAG_DOOR_MOVE) {
             d = 8.0f;
         } else {
@@ -5578,7 +5586,7 @@ static void party_force_reset_outofscreen(PartyEntry* party) {
     pos = party->position;
     if (party->moveKind == 0) {
         speed = party->width;
-    } else if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+    } else if (PARTY_FLIES_AS_FLURRIE(party)) {
         speed = 10.0f;
         margin = 70;
     } else {

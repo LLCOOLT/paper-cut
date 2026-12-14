@@ -1760,6 +1760,11 @@ static void projShadowEnd(CameraId cameraId, void* param) {
                                                                        : GXGetTexBufferSize(size, size, GX_TF_IA4, GX_FALSE, 0),
                                    3);
     }
+#ifdef TARGET_PC
+    if (!wp->texBuffer) {
+        return;
+    }
+#endif
 #if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
     /* (the allocation above is the game's size: on Aurora the copy's memory is only its identifier) */
     size = SHADOW_SIDE(size);
@@ -1819,6 +1824,11 @@ static void depthShadowEnd(CameraId cameraId, void* param) {
         size = ShadowSizeTbl[cfg->sizeIdx];
         wp->texBuffer = smartAlloc(GXGetTexBufferSize(size, size, texFmt, GX_FALSE, 0), 3);
     }
+#ifdef TARGET_PC
+    if (!wp->texBuffer) {
+        return;
+    }
+#endif
 #if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
     size = SHADOW_SIDE(ShadowSizeTbl[cfg->sizeIdx]); /* (as projShadowEnd: the copy at the pass's size) */
 #endif

@@ -20,15 +20,18 @@
 #endif
 #ifdef TARGET_PC
 #include <stddef.h>
+#include <stdio.h>
 #include "port/ai_pc.h"
 #include "port/audio_mix.h"
 #include "port/bedecode.h"
 #include "port/music.h"
 #include "port/musyx_swap_pc.h"
+#include "port/niceties.h"
 #endif
 #ifdef TARGET_PC
 typedef uintptr_t SoundARQArg; /* PC port: ARQCallback takes the request address pointer-sized */
 static int ssCategory[3]; /* each stream channel's mix category (port/audio_mix.h) */
+static char ssName[3][64]; /* each stream channel's track (SoundSSPlayChEx's name): Music carries on (port/niceties.h) */
 int gPortMusicBound[3];   /* the file bound in each channel's place (music_pc.c), restored with the state */
 PortMusicBinding gPortMusicBinding[3]; /* ... and what it is, to open again however old the state (music_pc.c) */
 #else
@@ -2128,6 +2131,38 @@ f64 SoundDemoStrippedRate(const char* ext, f64 t) {
 
 void SoundSSPlayChEx(s32 chan, const char* name, s32 aram);
 
+#ifdef TARGET_PC
+/* Music carries on (port/include/port/niceties.h): stream chan's header read, its reads not begun yet; a field track
+   that stopped part way through starts there, both channels' reads and play from the same byte (a 32-byte step, a
+   whole ADPCM frame), as the game's own start is from byte 0. Not a delta-coded or an ARAM-cached stream (their
+   decoder history or cache starts at the top). */
+static void ssCarryOn(SoundStream* stream, int chan) {
+    unsigned pos;
+    int k;
+    if ((stream->flags & (SOUND_SS_FLAG_ARAM | SOUND_SS_FLAG_DPCM)) || !portMusicCarryFrom(ssName[chan], &pos)) {
+        return;
+    }
+    pos &= ~0x1Fu;
+    for (k = 0; k < stream->count && k < 2; k++) {
+        if (pos >= stream->entries[k].size) {
+            return;
+        }
+    }
+    for (k = 0; k < stream->count && k < 2; k++) {
+        stream->entries[k].offset = pos;
+        stream->entries[k].pos = pos;
+    }
+}
+
+/* SoundSSStopCh: where a track on a music channel stopped, for Music carries on */
+static void ssCarryStopped(SoundStream* stream, int chan) {
+    if (!(stream->flags & (SOUND_SS_FLAG_ARAM | SOUND_SS_FLAG_DPCM)) && ssName[chan][0] != '\0') {
+        portMusicCarryStopped(ssName[chan], stream->entries[0].pos);
+    }
+    ssName[chan][0] = '\0';
+}
+#endif
+
 /** Plays stream name on stream channel chan from the disc (see SoundSSPlayChEx). */
 void SoundSSPlayCh(s32 chan, const char* name) {
     SoundSSPlayChEx(chan, name, 0);
@@ -2166,6 +2201,7 @@ void SoundSSPlayChEx(s32 chan, const char* name, s32 aram) {
 #ifdef TARGET_PC
     // its voices start when the header is read; silent when the player's own file plays in its place
     ssCategory[chan] = portMusicStreamStart(chan, salPcCategory(-1));
+    snprintf(ssName[chan], sizeof(ssName[chan]), "%s", name);
 #endif
     _ssResetEntries(stream);
     stream->pan = 0x40;
@@ -2279,6 +2315,9 @@ static void SoundSSPlayChEx_main(s32 result, DVDFileInfo* fileInfo) {
                 break;
         }
         _ssResetEntries(stream);
+#ifdef TARGET_PC
+        ssCarryOn(stream, i); /* Music carries on: where the track stopped, not its top (port/niceties.h) */
+#endif
         if (!(stream->flags & SOUND_SS_FLAG_ARAM)) {
             stream->entries[0].curBuf = 1;
             _ssDVDReadAsync(stream, 0);
@@ -2381,6 +2420,9 @@ void SoundSSStopCh(s32 chan) {
         if (stream->flags & SOUND_SS_FLAG_ARAM) {
             sound.slotUsed[stream->slot] = 0;
         }
+#ifdef TARGET_PC
+        ssCarryStopped(stream, chan);
+#endif
         stream->flags = 0;
 #ifdef TARGET_PC
         portMusicStreamStop(chan);
@@ -2415,6 +2457,26 @@ void SoundSSFadeoutCh(s32 chan) {
         }
         stream->fadeStep = stream->curVol / frames;
         stream->flags |= SOUND_SS_FLAG_FADE_OUT;
+#ifdef TARGET_PC
+        /* a fade-out asked while the stream's fade-in is still pending (a second track asked a few frames after the
+           first, before SoundSSMain has run the fade-in) wins: left set, SoundSSMain's fade-in step added back what
+           the fade-out took, reached the volume and zeroed fadeStep, and the fade-out then never moved: the old track
+           played on at full volume under the new one until something else stopped it (192 s in the audio oracle's
+           Super Paper Mario tour) */
+        stream->flags &= ~SOUND_SS_FLAG_FADE_IN;
+        /* and a fade-out of a paused stream ends it. psndBGMOn mutes a stream as it starts it and the channel's next
+           request lifts the mute; a second track asked before that (the music tour's tracks three frames apart, a
+           track no soundtrack has followed at once by one that has) left the first muted for good: a paused stream
+           gets no fades and no disc reads, so it never faded, and its voice, started with the header at the volume
+           psndBGMOn gave it, went round its two buffers under the new track until the channel was used again
+           (aoracle_tour_own: BGM_M_STGK_CASTLE1's stream under BGM_STG0_GOR1's file for 8 s). From nothing, the
+           fade-out stops it at SoundSSMain's next look once it is active */
+        if (stream->flags & SOUND_SS_FLAG_PAUSED) {
+            stream->flags &= ~SOUND_SS_FLAG_PAUSED;
+            stream->curVol = 0.0f;
+            stream->fadeStep = 0.0f;
+        }
+#endif
     }
 }
 

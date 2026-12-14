@@ -9,6 +9,7 @@
 #include "port/statesync.h" /* (a scene's text boxes shown to the players pulled into it) */
 #include "wide_x.h" /* mirror mode: the pole score reads as it is */
 #include "port/ap_native.h" /* (a seed's item where a block fills anew: portApOnceItem) */
+#include "port/gameplus.h" /* (portPairTimerCounting) */
 #endif
 #include "driver/mobjdrv.h"
 #include "driver/animdrv.h"
@@ -578,6 +579,17 @@ USER_FUNC(evt_mobj_tornadoswitch_blue) {
     EvtWord val;
     const char* anim;
     s32 inBattle;
+#ifdef TARGET_PC
+    /* an Archipelago seed's Blue Pipe Warp off (the apworld's blue_pipe_toggle): the sewers' blue switches to
+       the pipes (tik_16, tik_17) aren't there, so the pipes never open */
+    if (!portApNativeOption(PORT_AP_OPT_BLUE_PIPES) &&
+        (!strcmp(gp->currentMapName, "tik_16") || !strcmp(gp->currentMapName, "tik_17"))) {
+        printf("[ap] blue pipe warp off: %s's blue switch %s not placed\n", gp->currentMapName,
+               (const char*)evtGetValue(event, args[1]));
+        fflush(stdout);
+        return EVT_RETURN_DONE;
+    }
+#endif
     evtGetValue(event, args[0]);
     name = (const char*)evtGetValue(event, args[1]);
     x = evtGetFloat(event, args[2]);
@@ -776,6 +788,18 @@ USER_FUNC(evt_mobj_tornadoswitch_red) {
  * The blue pair then sparkles, sets both flags and deletes itself; the red pair resets for another try.
  * The demo does not stop on timeout first.
  */
+#ifdef TARGET_PC
+static s32 mobj_timerswitch(MapObjectEntry* mobj);
+/* Paper Cut: the pair whose countdown runs now (its first switch pressed). The field table is allocated once and
+ * cleared as a room starts, so the pointer stays readable; a cleared or reused entry is no longer counting. */
+static const MapObjectEntry* sPortPairTimer;
+
+int portPairTimerCounting(void) {
+    const MapObjectEntry* m = sPortPairTimer;
+    return m != NULL && (m->flags & MOBJ_FLAG_USED) && m->mainFunc == mobj_timerswitch && (m->state == 1 || m->state == 2);
+}
+#endif
+
 static s32 mobj_timerswitch(MapObjectEntry* mobj) {
     MapObjectEntry* other = mobjNameToPtr(mobj->linkedName);
     switch (mobj->state) {
@@ -791,6 +815,9 @@ static s32 mobj_timerswitch(MapObjectEntry* mobj) {
                 }
                 evtEntryType(evt_shake, 0, 0, 0);
                 animPoseSetAnim(mobj->poseId, "A_1", 1);
+#ifdef TARGET_PC
+                sPortPairTimer = mobj; /* (no speed boost while it counts: portPairTimerCounting) */
+#endif
                 mobj->state++;
                 mobj->flags &= ~MOBJ_FLAG_HIT;
             }
@@ -3819,6 +3846,12 @@ static void kururing_capture(CameraId camId, MapObjectEntry* mobj) {
     hh = ((u32)h >> 1) & 0x7fff;
     ww = ((u32)w >> 1) & 0x7fff;
     mobj->paperTexData = smartAlloc(GXGetTexBufferSize(hh, ww, 6, 0, 0), 3);
+#ifdef TARGET_PC
+    if (!mobj->paperTexData) {
+        memcpy(camGetPtr(camId), saved, sizeof(saved));
+        return;
+    }
+#endif
     GXSetTexCopySrc(0, 0, h, w);
     GXSetTexCopyDst(hh, ww, (GXTexFmt)6, 1);
     GXSetZMode(1, (GXCompare)3, 1);

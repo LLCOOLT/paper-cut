@@ -8,6 +8,9 @@
 #include "icon_ids.h"
 #include "battle/battle_unit.h"
 #include "evt/evt_cmd.h"
+#ifdef TARGET_PC
+#include "port/tutorials.h" /* Skip the tutorials */
+#endif
 
 #include "mario/mario.h"
 #include "manager/evtmgr_cmd.h"
@@ -837,6 +840,20 @@ EVT_BEGIN(all_party_lecture)
         CALL(evt_snd_bgmoff, PSND_FADE_OUT | PSND_CH(1))
         CALL(evt_snd_bgmon, PSND_FADE_RESUME | PSND_FADE_IN, 0)
     END_IF
+#ifdef TARGET_PC
+    /* Skip the tutorials (port/include/port/tutorials.h): the partner has joined and said so; the lesson is left
+       out: the field music the jingle held back, the backdrop gone, the partner on the field's camera again */
+    CALL(portEvtTutorialSkip, LW(13))
+    IF_INT_EQUAL(LW(13), 1)
+        IF_INT_EQUAL(LW(12), 0)
+            CALL(evt_snd_bgmoff, PSND_FADE_OUT | PSND_CH(1))
+            CALL(evt_snd_bgmon, PSND_FADE_RESUME | PSND_FADE_IN, 0)
+        END_IF
+        CALL(evt_eff_softdelete, STRING("sub_bg"))
+        CALL(evt_party_init_camid, 0)
+        RETURN
+    END_IF
+#endif
     CALL(evt_mario_dispflag_onoff, 1, 1)
     CALL(evt_mario_set_camid, 7)
     CALL(effitemget_open, STRING("sub_bg"))
@@ -931,6 +948,13 @@ EVT_END()
  * moves the event camera into place over 1 second and turns Mario to face right.
  */
 EVT_BEGIN(roll_majin_lecture_init)
+#ifdef TARGET_PC
+    /* Skip the tutorials (port/include/port/tutorials.h): the curse is in the bag; no lesson, so no set-up */
+    CALL(portEvtTutorialSkip, LW(13))
+    IF_INT_EQUAL(LW(13), 1)
+        RETURN
+    END_IF
+#endif
     CALL(lect_set_systemlevel, 0)
     CALL(lect_test_systemlevel)
     CALL(evt_cam3d_evt_set_rel_dir, FLOAT(0.0f), FLOAT(98.0f), FLOAT(558.0f), FLOAT(0.0f), FLOAT(42.0f), FLOAT(-101.799805f), 1000, 0)
@@ -998,6 +1022,15 @@ EVT_END()
  * and disappears.
  */
 EVT_BEGIN(roll_majin_lecture)
+#ifdef TARGET_PC
+    /* Skip the tutorials: the lesson left out, the demon out of sight as at its end */
+    CALL(portEvtTutorialSkip, LW(13))
+    IF_INT_EQUAL(LW(13), 1)
+        CALL(evt_npc_set_position, STRING("ペラ魔人"), 0, -1000, 0)
+        CALL(evt_npc_flag_onoff, 1, STRING("ペラ魔人"), NPC_FLAG_NO_DISPLAY)
+        RETURN
+    END_IF
+#endif
     // The chest spirit appears at the camera's focus and follows it.
     BEGIN_SIBLING_EVENT
         CALL(lecture_button_rtn)

@@ -1,12 +1,19 @@
 // Window manager: menu windows built from descriptors, and the selection lists of shops, partners,
 // level-ups, badges and the informant (winMgrSelect*).
 #ifdef TARGET_PC
+#include "port/members.h"
 #include "port/menu_tap.h"
 #include "port/gameplus.h"
 #include "port/rules.h" /* $TTYD_RULE_TRACE: the sell list's marks */
 #include "port/speech.h" /* Read text aloud's "Messages and menus": the row under the cursor and its help */
 #include "port/scene_skip.h"
 #include "port/legend_rank.h" /* Legend rank: Merlon's list for it, the Legend stars */
+#include "port/ap_native.h" /* (an Archipelago seed's Dazzle: portApDazzleNext) */
+#include "port/nostalgic.h"  /* (Nostalgic Tunes in Dazzle's list) */
+#include "port/rankup_preview.h" /* Rank-up preview: the next rank's move beside Merlon's list */
+#include "port/rank_blocks.h" /* a Super Block's pick: the Paper Mario 64 partners in Merlon's list */
+#include "port/spm.h"        /* a partner's row: her own picture (portSpmPixlIconForce) */
+#include "port/superluigi.h" /* (and portSlFriendIconForce) */
 #endif
 #include "port_hook.h"
 #include "version.h"
@@ -43,7 +50,9 @@
 #ifdef TARGET_PC
 #include "port/battlex.h"
 #include "port/remake_maps.h"
+#include "port/recipe_cook.h" /* Cook from the recipe book: Zess T.'s dishes (PORT_SELECT_RECIPE_BOOK) */
 #include "port/spm.h"
+#include "port/costume.h" /* a partner's character pack worn: its name */
 #include "evt/evt_shop.h" /* portShopRemakeFrame: the shop windows whose frame is the remake's */
 #include "port/remake_shop.h" /* the item lists and the coin counter as the remake's */
 extern WinMgrDesc coin_desc; /* (evt_window.c's coin counter) */
@@ -229,7 +238,15 @@ USER_FUNC(evt_win_party_lankup_chk) {
     s32 max;
 
     pouch = pouchGetPtr();
+#ifdef TARGET_PC
+    portMemberCanonical(1);
+#endif
     for (p = party_id_table; *p != 0; p++) {
+#ifdef TARGET_PC
+        if (portMemberStandIn(*p)) {
+            continue;
+        }
+#endif
         if (partyChkJoin(*p)) {
             if (!evtGetValue(event, GSWF(GSWF_MERLON_FIRST_UPGRADE_DONE))) {
                 if (pouch->partyData[*p].techLevel < 1) {
@@ -245,11 +262,17 @@ USER_FUNC(evt_win_party_lankup_chk) {
                 }
             }
             if (max == 0) {
+#ifdef TARGET_PC
+                portMemberCanonical(0);
+#endif
                 evtSetValue(event, args[0], 1);
                 return EVT_RETURN_DONE;
             }
         }
     }
+#ifdef TARGET_PC
+    portMemberCanonical(0);
+#endif
     evtSetValue(event, args[0], 0);
     return EVT_RETURN_DONE;
 }
@@ -268,10 +291,18 @@ USER_FUNC(evt_win_party_lankdown_chk) {
     s32 max;
 
     pouch = pouchGetPtr();
+#ifdef TARGET_PC
+    portMemberCanonical(1);
+#endif
     canRank = 0;
     num = 0;
     hasRank = 0;
     for (p = party_id_table; *p != 0; p++) {
+#ifdef TARGET_PC
+        if (portMemberStandIn(*p)) {
+            continue;
+        }
+#endif
         if (partyChkJoin(*p)) {
             num++;
             if (pouch->partyData[*p].techLevel != 0) {
@@ -300,6 +331,9 @@ USER_FUNC(evt_win_party_lankdown_chk) {
     } else {
         evtSetValue(event, args[0], 0);
     }
+#ifdef TARGET_PC
+    portMemberCanonical(0);
+#endif
     return EVT_RETURN_DONE;
 }
 #endif
@@ -630,6 +664,7 @@ WinMgrEntry* PORT_HOOKABLE(winMgrGetPtr)(s32 id) {
 
 #ifdef TARGET_PC
 #include "port/large_text.h" /* portHelpBoxWrap */
+#include "port/badge_numbers.h" /* Exact numbers: the help turns to an item's numbers by itself */
 #define WINMGR_HELP_ROOM 430.0f /* a help window's line at 100 %: rewrapped past 30 more (port/large_text.h) */
 #endif
 
@@ -649,6 +684,31 @@ void PORT_HOOKABLE(winMgrHelpInit)(WinMgrEntry* entry) {
 void PORT_HOOKABLE(winMgrHelpMain)(WinMgrEntry* entry) {
     u16 lines = 0;
 
+#ifdef TARGET_PC
+    {
+        /* a help that moves to another text (the cursor on another item) starts on its first page: the game's own
+           texts are one page, but Exact numbers' second page left the next item's box blank */
+        static const void* sWho[8];
+        static const char* sMsg[8];
+        int k, free_ = -1;
+        for (k = 0; k < 8; k++) {
+            if (sWho[k] == entry) {
+                break;
+            }
+            if (free_ < 0 && sWho[k] == NULL) {
+                free_ = k;
+            }
+        }
+        if (k == 8) {
+            k = free_ >= 0 ? free_ : 0;
+            sWho[k] = entry;
+            sMsg[k] = entry->msg;
+        } else if (sMsg[k] != entry->msg) {
+            sMsg[k] = entry->msg;
+            entry->scroll = 0;
+        }
+    }
+#endif
     if (!(entry->flags & WINMGR_ENTRY_ANIMATING)) {
         if (entry->msg) {
             FontGetMessageWidthLine(entry->msg, &lines);
@@ -679,7 +739,21 @@ void PORT_HOOKABLE(winMgrHelpMain)(WinMgrEntry* entry) {
                     entry->scroll += 2;
                 }
             }
+#ifdef TARGET_PC
+            /* Exact numbers (port/include/port/badge_numbers.h): an item's numbers on the help's next page are
+               turned to by themselves now and then, and back */
+            {
+                int scroll = entry->scroll;
+                portItemNumbersHelpTurn(entry, entry->msg, &scroll, entry->lines, FPS_FRAMES(210));
+                entry->scroll = scroll;
+            }
+#endif
         }
+#ifdef TARGET_PC
+        else {
+            entry->scroll = 0; /* (one page: never scrolled past it) */
+        }
+#endif
     }
 }
 
@@ -788,6 +862,10 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
         n = 11; /* the Paper Cut merchant's list, the Grotto's Toad's (port/include/port/remake_maps.h): the badge
                  * shop's window (port/include/port/battlex.h) */
     }
+    if (type == PORT_SELECT_RECIPE_BOOK) {
+        n = -1; /* Zess T.'s recipe book (port/include/port/recipe_cook.h): as a list of items, the window her
+                 * ingredients are picked in */
+    }
 #else
     n = type;
 #endif
@@ -825,6 +903,22 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
             sel->items[sel->numItems].id = (s16)stock[i];
             if (itemDataTable[stock[i]].buy_price > pouchGetCoin()) {
                 sel->items[sel->numItems].flags |= (WINMGR_ITEM_GRAY | WINMGR_ITEM_DISABLED);
+            }
+            sel->numItems++;
+        }
+        goto port_listed;
+    }
+    if (type == PORT_SELECT_RECIPE_BOOK) {
+        /* the dishes gor_01.c set: the ones the bag can't make now greyed, still chosen (she says what's missing) */
+        const s32 count = portRecipeCookListCount();
+        sel->items = __memAlloc(HEAP_DEFAULT, (count + 1) * 4);
+        memset(sel->items, 0, (count + 1) * 4);
+        sel->numItems = 0;
+        for (i = 0; i < count; i++) {
+            int grey = 0;
+            sel->items[sel->numItems].id = (s16)portRecipeCookListAt(i, &grey);
+            if (grey) {
+                sel->items[sel->numItems].flags |= WINMGR_ITEM_GRAY;
             }
             sel->numItems++;
         }
@@ -905,10 +999,34 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
             break;
         case 6:
         case 7: {
+#ifdef TARGET_PC
+            if (type == 6 && portRankBlockPicking()) {
+                /* a Super Block's pick (port/include/port/rank_blocks.h): its rows the Paper Mario 64 partners
+                   who have joined, as Merlon's list has his (a row's id its index there); one who can't rank up
+                   now greyed */
+                sel->items = __memAlloc(HEAP_DEFAULT, sizeof(WinMgrSelectItem) * 8);
+                memset(sel->items, 0, sizeof(WinMgrSelectItem) * 8);
+                sel->numItems = 0;
+                for (i = 0; i < portRankBlockPickCount() && i < 8; i++) {
+                    sel->items[sel->numItems].id = (u16)i;
+                    if (!portRankBlockPickCan(i)) {
+                        sel->items[sel->numItems].flags |= (WINMGR_ITEM_GRAY | WINMGR_ITEM_DISABLED);
+                    }
+                    sel->numItems++;
+                }
+                break;
+            }
+            portMemberCanonical(1);
+#endif
             sel->items = __memAlloc(HEAP_DEFAULT, 0x1C);
             memset(sel->items, 0, 0x1C);
             sel->numItems = 0;
             for (i = 0; party_id_table[i] != 0; i++) {
+#ifdef TARGET_PC
+                if (portMemberStandIn(party_id_table[i])) {
+                    continue;
+                }
+#endif
                 if (partyChkJoin(party_id_table[i])) {
                     sel->items[sel->numItems].id = i;
                     if (!evtGetValue(NULL, GSWF(GSWF_MERLON_FIRST_UPGRADE_DONE))) {
@@ -935,10 +1053,18 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
             break;
         }
         case 8: {
+#ifdef TARGET_PC
+            portMemberCanonical(1);
+#endif
             sel->items = __memAlloc(HEAP_DEFAULT, 0x1C);
             memset(sel->items, 0, 0x1C);
             sel->numItems = 0;
             for (i = 0; party_id_table[i] != 0; i++) {
+#ifdef TARGET_PC
+                if (portMemberStandIn(party_id_table[i])) {
+                    continue;
+                }
+#endif
                 if (partyChkJoin(party_id_table[i]) && party_id_table[i] != evtGetValue(NULL, GW(1))) {
                     sel->items[sel->numItems].id = i;
                     if (pouch->partyData[party_id_table[i]].techLevel == 0) {
@@ -1029,6 +1155,26 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
             sel->items = __memAlloc(HEAP_DEFAULT, m * 4);
             memset(sel->items, 0, m * 4);
             sel->numItems = 0;
+#ifdef TARGET_PC
+            {
+                /* an Archipelago seed's Dazzle: his next reward alone, at the apworld's step of Star Pieces
+                   (port/include/port/ap_native.h) */
+                int apItem, apPrice;
+                if (portApDazzleNext(&apItem, &apPrice, NULL)) {
+                    sel->items[0].id = (s16)apItem;
+                    if (apPrice > pouchGetStarPiece()) {
+                        sel->items[0].flags |= (WINMGR_ITEM_GRAY | WINMGR_ITEM_DISABLED);
+                    }
+                    sel->numItems = 1;
+                    break;
+                }
+                /* Nostalgic Tunes (port/nostalgic.h): free, with another game's soundtrack on, one a file (its room
+                   counted in getBadgeStarmaniacTableMaxCount) */
+                if (portNostalgicOffered()) {
+                    sel->items[sel->numItems++].id = PORT_BADGE_NOSTALGIC;
+                }
+            }
+#endif
             for (i = 0; i < 99; i++) {
                 m = (s16)badgeShop_get(bdsw->starmaniac_table, i + 240);
                 if (m - badgeShop_ThrowCheck(i + 240) > 0) {
@@ -1221,6 +1367,14 @@ s32 PORT_HOOKABLE(winMgrSelectOther)(WinMgrSelect* sel, EventEntry* evt) {
         switch (sel->type) {
             case 6:
             case 7:
+#ifdef TARGET_PC
+                if (sel->type == 6 && portRankBlockPicking()) {
+                    /* (a Super Block's pick: the member picked, 8..15, and his name) */
+                    evt->lwData[1] = portRankBlockPickMember(id);
+                    evt->lwData[3] = (EvtWord)portRankBlockPickName(id);
+                    break;
+                }
+#endif
                 evt->lwData[1] = party_id_table[id];
                 name = party_name_table_rtn(id);
                 evt->lwData[3] = (EvtWord)name;
@@ -1262,6 +1416,21 @@ s32 PORT_HOOKABLE(winMgrSelectOther)(WinMgrSelect* sel, EventEntry* evt) {
                 evt->lwData[2] = (EvtWord)VERSION_PICK(itemDataTable[id].id, msgSearch(itemDataTable[id].name));
                 evt->lwData[3] = itemDataTable[id].star_piece_price;
                 evt->lwData[4] = itemDataTable[id].bp_cost;
+#ifdef TARGET_PC
+                {
+                    /* an Archipelago seed's Dazzle: the step's price (the hand-over is that place's once the buy
+                       is confirmed: tik_00's portEvtApDazzleBuy, not on the pick, which may still be declined) */
+                    int apItem, apPrice;
+                    long long apPlace;
+                    if (portApDazzleNext(&apItem, &apPrice, &apPlace) && apItem == id) {
+                        const char* remote = portApPlaceRemoteName(apPlace);
+                        evt->lwData[3] = apPrice;
+                        if (remote != NULL) {
+                            evt->lwData[2] = (EvtWord)remote;
+                        }
+                    }
+                }
+#endif
                 break;
             case 14:
                 evt->lwData[1] = id;
@@ -1322,6 +1491,11 @@ void PORT_HOOKABLE(winMgrSelectDelete)(WinMgrSelect* sel) {
     WinMgrSelectItem* items2;
     WinMgrSelectItem* items3;
     WinMgrSelect* sel2;
+#ifdef TARGET_PC
+    if (sel->type >= 6 && sel->type <= 8) {
+        portMemberCanonical(0);
+    }
+#endif
     items3 = (sel2 = (sel3 = sel))->items;
     items2 = items3;
     heap = HEAP_DEFAULT;
@@ -1620,6 +1794,9 @@ static void select_disp(WinMgrEntry* entry) {
                     break;
                 case 13:
                     price = item->star_piece_price;
+#ifdef TARGET_PC
+                    portApDazzleNext(NULL, &price, NULL); /* (an Archipelago seed's Dazzle: the step's price) */
+#endif
                     show = TRUE;
                     break;
                 case 14:
@@ -1869,6 +2046,45 @@ static void select_disp_party(WinMgrEntry* entry) {
                 ofs = ofs + 0.0f;
             }
             winFontInit();
+#ifdef TARGET_PC
+            if (sel->type == 6 && portRankBlockPicking()) {
+                /* a Super Block's pick (port/include/port/rank_blocks.h): the PM64 partner's name, his face as the
+                   party icon of the place he takes, and his rank's stars, where Merlon's list draws its own */
+                const int row = sel->items[i].id;
+                const char* name = portRankBlockPickName(row);
+                const int host = portRankBlockPickHost(row);
+                const float nameW = FontGetMessageWidth(name);
+                s32 k, hostIdx = 0;
+                for (k = 0; party_id_table[k] != 0; k++) {
+                    if (party_id_table[k] == host) {
+                        hostIdx = k;
+                        break;
+                    }
+                }
+                winFontSet((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f},
+                           (Vec){nameW > 170 ? 170.0f / nameW : 1.0f, 1.0f, 1.0f},
+                           *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), name);
+                if (sel->items[i].flags & WINMGR_ITEM_GRAY) {
+                    winIconGrayInit();
+                } else {
+                    winIconInit();
+                }
+                portRankBlockPickFace(row);
+                portSlFriendIconForce(-1); /* (his face, never Luigi's partner worn on his host's place) */
+                winIconSet(iconid_conv(party_icon_table[hostIdx]), (Vec){entry->x + 35, sel->scrollY + (ofs + (entry->y - 44 - i * 24)), 0.0f}, (Vec){0.55f, 0.55f, 0.55f}, iconcol);
+                portSlFriendIconForce(0);
+                portRankBlockPickFace(-1);
+                for (j = 0; j < portRankBlockPickRank(row); j++) {
+                    if (sel->items[i].flags & WINMGR_ITEM_GRAY) {
+                        winIconGrayInit();
+                    } else {
+                        winIconInit();
+                    }
+                    winIconSet(ICON_102, (Vec){entry->x + 253 + j * 27, sel->scrollY + (ofs + (entry->y - 44 - i * 24)), 0.0f}, (Vec){0.55f, 0.55f, 0.55f}, iconcol);
+                }
+                continue;
+            }
+#endif
 #if VERSION <= VERSION_DEMO_JP
             winFontSet((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
                        *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), party_name_table_rtn(sel->items[i].id));
@@ -1882,7 +2098,16 @@ static void select_disp_party(WinMgrEntry* entry) {
             } else {
                 winIconInit();
             }
+#ifdef TARGET_PC
+            /* (the row's partner's own picture, never a Pixl or Luigi's partner worn in her place: 0.7.0 playtest 3) */
+            portSpmPixlIconForce(-1);
+            portSlFriendIconForce(-1);
+#endif
             winIconSet(iconid_conv(party_icon_table[sel->items[i].id]), (Vec){entry->x + 35, sel->scrollY + (ofs + (entry->y - 44 - i * 24)), 0.0f}, (Vec){0.55f, 0.55f, 0.55f}, iconcol);
+#ifdef TARGET_PC
+            portSlFriendIconForce(0);
+            portSpmPixlIconForce(0);
+#endif
 #if VERSION <= VERSION_DEMO_JP
             winIconInit();
             for (j = 0; j < pouch->partyData[party_id_table[sel->items[i].id]].techLevel; j++) {
@@ -2213,6 +2438,11 @@ static void select_disp2(WinMgrEntry* entry) {
         case 6:
         case 7:
             msg = msgSearch("msg_window_select_11");
+#ifdef TARGET_PC
+            if (sel->type == 6 && portRankBlockPicking() && portRankBlockPickText(0, 0) != NULL) {
+                msg = portRankBlockPickText(0, 0); /* (a Super Block's: PM64's own prompt) */
+            }
+#endif
             break;
         case 8:
             msg = msgSearch("msg_window_select_12");
@@ -2335,6 +2565,17 @@ static void select_disp3_party(WinMgrEntry* entry) {
             lank = "lankdown";
         }
         id = sel->items[sel->cursor].id;
+#ifdef TARGET_PC
+        if (sel->type == 6 && portRankBlockPicking()) {
+            /* a Super Block's pick (port/include/port/rank_blocks.h): PM64's own line for the row, what the
+               partner masters at the next rank (or that he can't go further), and no TTYD move preview */
+            const char* text = portRankBlockPickText(1, id);
+            entry->msg = text != NULL ? text : "";
+            portSpeechMenu(entry->msg);
+            winMgrHelpDraw(entry);
+            return;
+        }
+#endif
         sprintf(buf, "%s_%s_lank%d%s", help, lank, pouch->partyData[party_id_table[id]].techLevel + 1,
                 party_labelname_table[id]);
 #ifdef TARGET_PC
@@ -2345,11 +2586,30 @@ static void select_disp3_party(WinMgrEntry* entry) {
 #endif
         entry->msg = msgSearch(buf);
 #ifdef TARGET_PC
-        /* (a Pixl in the partner's place: its name where the line names the partner; the rank is the place's) */
-        entry->msg = portSpmPixlMenuText(party_id_table[id], entry->msg);
         portSpeechMenu(entry->msg); /* the partner row's help, read when it changes */
 #endif
         winMgrHelpDraw(entry);
+#ifdef TARGET_PC
+        /* Rank-up preview (port/include/port/rankup_preview.h): the move the next rank teaches, in the room under
+           the list's title window and over this help box */
+        if ((sel->type == 6 || sel->type == 7) && !(wp->entries[sel->descriptorId[1]].flags & WINMGR_ENTRY_ANIMATING)) {
+            const WinMgrEntry* title = &wp->entries[sel->descriptorId[1]];
+            const float top = (float)(title->y - title->height) - 20.0f;
+            float bottom = (float)entry->y + 8.0f;
+            int k;
+            /* (clear of any other window open in that room: Merlon's Shine Sprite count, Chet Rippo's coins) */
+            for (k = 0; k < wp->numEntries; k++) {
+                const WinMgrEntry* o = &wp->entries[k];
+                if (o == entry || o == title || !(o->flags & WINMGR_ENTRY_VISIBLE) || o->x >= title->x + title->width ||
+                    o->x + o->width <= title->x || (float)o->y >= top || (float)o->y + 8.0f <= bottom) {
+                    continue;
+                }
+                bottom = (float)o->y + 8.0f;
+            }
+            portRankupPreview(party_id_table[id], sel->type == 6 && portLegendPicking(), (float)title->x, top,
+                              (float)title->width, bottom);
+        }
+#endif
     }
 }
 
@@ -2477,8 +2737,11 @@ static inline const char* party_name_table_rtn(u16 id) {
     { /* a Super Paper Mario Pixl in the partner's place (the Pixl party, port/spm.h): its name in the lists */
         static const s8 kHost[7] = {1, 2, 5, 4, 6, 3, 7}; /* (this list's order -> party.h's ids) */
         const char* pixl = id < 7 ? portSpmPixlMenuName(kHost[id]) : NULL;
+        const char* pack = id < 7 ? portSkinMenuName(kHost[id]) : NULL;
         if (pixl != NULL) {
             name = pixl;
+        } else if (pack != NULL) {
+            name = pack; /* (a partner's character pack worn there: port/include/port/char_pack.h) */
         }
     }
 #endif

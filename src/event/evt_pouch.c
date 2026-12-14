@@ -157,6 +157,9 @@ USER_FUNC(evt_pouch_remove_keepitem) {
 /** Counts how many of item args[0] Mario carries (held items, or whether he has a key item/badge) into args[1]. */
 USER_FUNC(evt_pouch_check_item) {
     EvtWord* args = event->args;
+#ifdef TARGET_PC
+    portApTroublePack(evtGetValue(event, args[0])); /* Archipelago's Troublesanity packs (port/include/port/ap_native.h) */
+#endif
     evtSetValue(event, args[1], pouchCheckItem(evtGetValue(event, args[0])));
     return EVT_RETURN_DONE;
 }

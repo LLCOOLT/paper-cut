@@ -53,6 +53,7 @@
 #include "port/qol.h"
 #include "port/gameplus.h"
 #include "port/tr.h"
+#include "port/shop_qty.h"
 #endif
 
 #define SHOP_PTS(p) ((p)->shopPoints)
@@ -102,6 +103,9 @@ static USER_FUNC(shop_flag_onoff);
 static USER_FUNC(shop_point_item);
 static USER_FUNC(shopper_name);
 static USER_FUNC(unkeep_pouchcheck_func);
+#ifdef TARGET_PC
+static USER_FUNC(port_shop_qty_ok);
+#endif
 
 /**
  * Text colours of the shop windows: white for the item name, price, point count, list title and the list's
@@ -126,7 +130,7 @@ WinMgrDesc list_desc[3];
 extern EvtWord shopper_talk_evt[];
 extern EvtWord first_shopping_evt[];
 #ifdef TARGET_PC
-#define SELL_EVT_PORT_WORDS 55 /* (the port's lines in sell_evt: selling from storage 45, selling again 10) */
+#define SELL_EVT_PORT_WORDS 98 /* (the port's lines in sell_evt: selling from storage 45, selling again 12, how many 41) */
 #else
 #define SELL_EVT_PORT_WORDS 0
 #endif
@@ -234,6 +238,30 @@ static EVT_BEGIN(buy_evt)
         CALL(point_disp_onoff, 0)
         RETURN
     END_IF
+#ifdef TARGET_PC
+    /* Buy several at once (port/include/port/shop_qty.h): how many, LW(7); LW(13) their price. The sale timers
+       first (as add_shop_point takes them below): the points each item counts bound how many */
+    CALL(evt_sub_load_progresstime, GSW(GSW_MRI07_DOUBLE_POINTS_TIME), LW(0))
+    CALL(evt_sub_load_progresstime, GSW(GSW_USU01_DOUBLE_POINTS_TIME), LW(1))
+    CALL(evt_sub_load_progresstime, GSW(GSW_RSH03_DOUBLE_POINTS_TIME), LW(2))
+    CALL(port_shop_qty_ok, LW(7), LW(0), LW(1), LW(2))
+    CALL(portEvtShopQty, 0, LW(12), LW(13), LW(7), LW(5), LW(6))
+    SET_VALUE(LW(7), 1)
+    IF_INT_NOT_EQUAL(LW(6), 0)
+        CALL(evt_msg_print_add, 1, LW(5))
+        CALL(evt_msg_select, 1, LW(6))
+        CALL(portEvtShopQtyPick, LW(0), LW(7))
+        IF_INT_EQUAL(LW(7), 0)
+            /* Never mind (or B): the shopkeeper's line for a No */
+            CALL(get_msg, LW(10), 22, LW(14))
+            CALL(evt_msg_print_add, 0, LW(14))
+            CALL(evt_win_coin_off, LW(8))
+            CALL(point_disp_onoff, 0)
+            RETURN
+        END_IF
+        MULTIPLY(LW(13), LW(7))
+    END_IF
+#endif
     CALL(evt_pouch_get_coin, LW(0))
     IF_INT_LESS(LW(0), LW(13))
         CALL(get_msg, LW(10), 1, LW(14))
@@ -256,6 +284,15 @@ static EVT_BEGIN(buy_evt)
     CALL(evt_sub_load_progresstime, GSW(GSW_USU01_DOUBLE_POINTS_TIME), LW(1))
     CALL(evt_sub_load_progresstime, GSW(GSW_RSH03_DOUBLE_POINTS_TIME), LW(2))
     CALL(add_shop_point, 1, LW(0), LW(1), LW(2))
+#ifdef TARGET_PC
+    /* Buy several at once: the others into the bag, a shop point each */
+    IF_INT_GREATER(LW(7), 1)
+        CALL(portEvtShopQtyMore, LW(12), LW(7))
+        SET_VALUE(LW(6), LW(7))
+        SUBTRACT(LW(6), 1)
+        CALL(add_shop_point, LW(6), LW(0), LW(1), LW(2))
+    END_IF
+#endif
     MULTIPLY(LW(13), -1)
     CALL(evt_pouch_add_coin, LW(13))
     CALL(evt_win_coin_wait, LW(8))
@@ -604,6 +641,7 @@ static EVT_BEGIN(port_sell_stored_evt)
     WAIT_MS(200)
     CALL(portEvtQolOn, PORT_QOL_EVT_SELL_STORED, LW(0))
     IF_INT_EQUAL(LW(0), 1)
+        CALL(evt_msg_continue) /* (the price's window let finish: as the bag's, below) */
         GOTO(0)
     END_IF
     CALL(evt_win_coin_off, LW(8))
@@ -672,6 +710,21 @@ static EVT_BEGIN(sell_evt)
         CALL(evt_msg_print_add, 0, LW(14))
         GOTO(0)
     END_IF
+#ifdef TARGET_PC
+    /* Buy several at once (port/include/port/shop_qty.h): two or more held, how many to sell (SELL_EVT_PORT_WORDS) */
+    CALL(portEvtShopQty, 1, LW(1), LW(3), 1, LW(5), LW(6))
+    IF_INT_NOT_EQUAL(LW(6), 0)
+        CALL(evt_msg_print_add, 1, LW(5))
+        CALL(evt_msg_select, 1, LW(6))
+        CALL(portEvtShopQtySell, LW(0), LW(1), LW(3), LW(4))
+        IF_INT_EQUAL(LW(4), -1)
+            /* Never mind (or B): as a No, back to the list */
+            CALL(get_msg, LW(10), 9, LW(14))
+            CALL(evt_msg_print_add, 0, LW(14))
+            GOTO(0)
+        END_IF
+    END_IF
+#endif
     CALL(N_evt_pouch_remove_item_index, LW(1), LW(4), LW(0))
     CALL(evt_pouch_add_coin, LW(3))
     CALL(evt_win_coin_wait, LW(8))
@@ -680,6 +733,9 @@ static EVT_BEGIN(sell_evt)
     /* Shop improvements (port/include/port/qol.h): straight back to the list while there's more to sell */
     CALL(portEvtQolOn, PORT_QOL_EVT_SELL_AGAIN, LW(0))
     IF_INT_EQUAL(LW(0), 1)
+        /* the price's Yes/No window let finish first (as the game's "anything else?" is): left open, the next
+           item's price opened a second one over it, and the first stayed on screen until the room changed */
+        CALL(evt_msg_continue)
         GOTO(0)
     END_IF
 #endif
@@ -750,6 +806,9 @@ EVT_END()
     /* Shop improvements (port/include/port/qol.h): straight back to the list while there's more to sell */
     CALL(portEvtQolOn, PORT_QOL_EVT_SELL_AGAIN, LW(0))
     IF_INT_EQUAL(LW(0), 1)
+        /* the price's Yes/No window let finish first (as the game's "anything else?" is): left open, the next
+           item's price opened a second one over it, and the first stayed on screen until the room changed */
+        CALL(evt_msg_continue)
         GOTO(0)
     END_IF
 #endif
@@ -812,6 +871,21 @@ EVT_END()
         CALL(evt_msg_print_add, 0, LW(14))
         GOTO(0)
     END_IF
+#ifdef TARGET_PC
+    /* Buy several at once (port/include/port/shop_qty.h): two or more held, how many to sell (SELL_EVT_PORT_WORDS) */
+    CALL(portEvtShopQty, 1, LW(1), LW(3), 1, LW(5), LW(6))
+    IF_INT_NOT_EQUAL(LW(6), 0)
+        CALL(evt_msg_print_add, 1, LW(5))
+        CALL(evt_msg_select, 1, LW(6))
+        CALL(portEvtShopQtySell, LW(0), LW(1), LW(3), LW(4))
+        IF_INT_EQUAL(LW(4), -1)
+            /* Never mind (or B): as a No, back to the list */
+            CALL(get_msg, LW(10), 9, LW(14))
+            CALL(evt_msg_print_add, 0, LW(14))
+            GOTO(0)
+        END_IF
+    END_IF
+#endif
     CALL(N_evt_pouch_remove_item_index, LW(1), LW(4), LW(0))
     CALL(evt_pouch_add_coin, LW(3))
     CALL(evt_win_coin_wait, LW(8))
@@ -820,6 +894,9 @@ EVT_END()
     /* Shop improvements (port/include/port/qol.h): straight back to the list while there's more to sell */
     CALL(portEvtQolOn, PORT_QOL_EVT_SELL_AGAIN, LW(0))
     IF_INT_EQUAL(LW(0), 1)
+        /* the price's Yes/No window let finish first (as the game's "anything else?" is): left open, the next
+           item's price opened a second one over it, and the first stayed on screen until the room changed */
+        CALL(evt_msg_continue)
         GOTO(0)
     END_IF
 #endif
@@ -1924,6 +2001,34 @@ static USER_FUNC(get_buy_evt) {
     evtSetValue(event, event->args[0], (EvtWord)_wp->shopper->buy_evt);
     return EVT_RETURN_DONE;
 }
+
+#ifdef TARGET_PC
+/* Buy several at once (port/include/port/shop_qty.h): in args[0], 0 when the shelf Mario picked may not sell several
+ * (its shop runs a script of its own after a purchase, or it is an Archipelago seed's word), else the shop points
+ * one item counts: 1, doubled for each double-points sale on now as add_shop_point doubles them (args[1..3] the
+ * sales' timers, as it takes them) */
+static USER_FUNC(port_shop_qty_ok) {
+    EvtWord* args = event->args;
+    ShopWork* wp = _wp;
+    const int ok = wp != NULL && wp->shopper->buy_evt == NULL && portApWordRemoteName(&wp->items[wp->cur].id) == NULL;
+    const s32 t1 = evtGetValue(event, args[1]);
+    const s32 t2 = evtGetValue(event, args[2]);
+    const s32 t3 = evtGetValue(event, args[3]);
+    s32 each = 1;
+    (void)isFirstCall;
+    if (!strcmp(gp->currentMapName, "mri_07") && swGet(GSWF_MRI07_DOUBLE_POINTS_SALE) && t1 < 900000) {
+        each *= 2;
+    }
+    if (!strcmp(gp->currentMapName, "usu_01") && swGet(GSWF_USU01_DOUBLE_POINTS_SALE) && t2 < 900000) {
+        each *= 2;
+    }
+    if (!strncmp(gp->currentMapName, "rsh_03", 6) && swGet(GSWF_RSH03_DOUBLE_POINTS_SALE) && t3 < 900000) {
+        each *= 2;
+    }
+    evtSetValue(event, args[0], ok ? each : 0);
+    return EVT_RETURN_DONE;
+}
+#endif
 
 /**
  * Records the item id just bought (args[0]) so the shop driver can hide one-off items once the purchase script

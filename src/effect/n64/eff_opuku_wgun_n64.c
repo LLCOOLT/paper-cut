@@ -225,7 +225,17 @@ static void effOpukuWgunDisp(CameraId cameraId, EffectEntry* effect) {
     GXSetTevColor(GX_TEVREG0, (GXColor){work->colorR, work->colorG, work->colorB, work->alpha});
     GXSetTevColor(GX_TEVREG1, (GXColor){work->color2R, work->color2G, work->color2B, 200});
     GXSetCullMode(GX_CULL_NONE);
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(sizeof(effN64Vtx) * 48, 3);
+        if (!e) {
+            return;
+        }
+        p = (effN64Vtx*)e->address;
+    }
+#else
     p = (effN64Vtx*)smartAlloc(sizeof(effN64Vtx) * 48, 3)->address;
+#endif
     vtx = p;
     for (i = 0; i < 12; i++) {
         if (i == 0 || i == 0) {

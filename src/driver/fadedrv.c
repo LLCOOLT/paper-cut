@@ -32,9 +32,12 @@
 #include "driver/seqdrv.h"
 #include "port/rules.h"
 #include "port/remake_3d.h" /* portRemakeModelsOn: the remake's curtain in place of the side curtains */
+#include "port/remake_theatre.h" /* portRemake3dStageLvupCurtain: the remake stage's own level-up curtain */
 #ifdef TTYD_BACKEND_AURORA
 #include "port/remake_fileselect.h" /* portRemakeTitleCurtainDown: the remake's title's curtain */
+#include "port/room_offscreen.h"   /* portRemakeOffsPipe: the remake's pipe-link fade set up */
 #endif
+#include "../../port/settings/hd/remake_3d_api/room_lit_hold.h" /* portRemakeRoomLitHold */
 #include <stdio.h>
 #include <stdlib.h>
 static int portRemakeGcSideCurtain(void) {
@@ -73,6 +76,35 @@ const f32 fadeConstZero = 0.0f;
 #endif
 
 static FadeWork* wp;
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+/* the fades' work (interp_regions_aurora.c: their progress blended in a frame drawn between the game's) */
+FadeWork* portFadeWork(void) {
+    return wp;
+}
+int portInterp144Fix(void); /* interp_aurora.c ($TTYD_INTERP_144_FIX=0: off) */
+int portInterpActive(void); /* interp_aurora.c (Frame rate above 60) */
+/* Frame rate above 60: a curtain's pose (the battles' start and end, the level-up's, the file select's, Game
+ * Over's) is stepped by the fade's logic (fadeMain: animPoseMain), so a frame drawn between the game's showed it
+ * as the last game frame left it, and at 144 Hz it fell in steps of the game frames' uneven 2 and 3 frames shown.
+ * Posed at each frame's draw instead, from that frame's clock (an in-between frame's blended one: animdrv.c puts
+ * the pose back after it, as imgDisp's). The game's own frames too: posed by the logic, one game frame behind
+ * the clock they draw with, they set the curtain back up a step between the in-between frames' (the logic
+ * poses it again before it reads it: its timing is the same). At 60 Hz as the game. Not a pose made after the
+ * frame's moment (made in the live game frame: its clock would run backwards). */
+static void fadePoseInBetween(s32 poseId) {
+    AnimationPose* pose;
+    OSTime ms;
+    if (poseId < 0 || !portInterpActive() || !portInterp144Fix()) {
+        return;
+    }
+    pose = animPoseGetAnimPosePtr(poseId);
+    ms = OSTicksToMilliseconds(pose->type == 0 ? gp->renderFieldTime : gp->renderTime);
+    if (ms < pose->localTime) {
+        return;
+    }
+    animPoseMain(poseId);
+}
+#endif
 
 // local prototypes
 static void _callback(s32 error, DVDFileInfo* info);
@@ -176,20 +208,33 @@ void PORT_HOOKABLE(fadeEntry)(s32 type, s32 duration, GXColor color) {
        closes its battle stage's own curtain there (curtain_b, SE_BTL_CMN_LvUp_Curtain_Close), a part of the
        stage model, not a fade; the front curtain in their place showed only its hem as a dark band across the
        stage once the camera moved in. So there they draw nothing: no drape model, the stage stays open.
+       Only when that stage is the remake's, though: with the remake rooms off (or no theatre loaded) the battle
+       stands on the GameCube's stage, which has no curtain_b, and the level-up came and went with no curtain at all
+       (playtest, 12-07): there the side curtains close and open as the game's own, not swapped.
        $TTYD_REMAKE_GC_SIDECURTAIN=1 keeps the side curtains. */
-    if ((type == FADE_CURTAIN_SIDES_A1_3D || type == FADE_CURTAIN_SIDES_A2_3D || type == FADE_CURTAIN_SIDES_Z1_3D) &&
-        gp != NULL && gp->inBattle && portRemakeCurtainOn()) {
-        return; /* (the level-up: no drape) */
-    }
-    if (type == FADE_CURTAIN_SIDES_Z1_3D && portRemakeCurtainOn() && wp != NULL &&
-        wp->entries[1].type == FADE_CURTAIN_VERTICAL_A1) {
-        return; /* (already shut by the remake's curtain) */
-    }
-    if ((type == FADE_CURTAIN_SIDES_A1 || type == FADE_CURTAIN_SIDES_A2 || type == FADE_CURTAIN_SIDES_A1_3D ||
-         type == FADE_CURTAIN_SIDES_A2_3D) &&
-        portRemakeCurtainOn()) {
-        type = type == FADE_CURTAIN_SIDES_A2 || type == FADE_CURTAIN_SIDES_A2_3D ? FADE_CURTAIN_VERTICAL_A2
-                                                                                : FADE_CURTAIN_VERTICAL_A1;
+    {
+        /* (the level-up's 3D sides in battle: on the remake's stage nothing, on the GameCube's the game's own) */
+        const int lvupSides =
+            (type == FADE_CURTAIN_SIDES_A1_3D || type == FADE_CURTAIN_SIDES_A2_3D || type == FADE_CURTAIN_SIDES_Z1_3D) &&
+            gp != NULL && gp->inBattle && portRemakeCurtainOn();
+        if (lvupSides && portRemake3dStageLvupCurtain()) {
+            return; /* (the level-up on the remake's stage: its curtain_b, no drape) */
+        }
+        if (lvupSides) {
+            printf("[curtain] level-up on the GameCube's stage: its own side curtains (fade %d)\n", (int)type);
+            fflush(stdout);
+        } else {
+            if (type == FADE_CURTAIN_SIDES_Z1_3D && portRemakeCurtainOn() && wp != NULL &&
+                wp->entries[1].type == FADE_CURTAIN_VERTICAL_A1) {
+                return; /* (already shut by the remake's curtain) */
+            }
+            if ((type == FADE_CURTAIN_SIDES_A1 || type == FADE_CURTAIN_SIDES_A2 || type == FADE_CURTAIN_SIDES_A1_3D ||
+                 type == FADE_CURTAIN_SIDES_A2_3D) &&
+                portRemakeCurtainOn()) {
+                type = type == FADE_CURTAIN_SIDES_A2 || type == FADE_CURTAIN_SIDES_A2_3D ? FADE_CURTAIN_VERTICAL_A2
+                                                                                        : FADE_CURTAIN_VERTICAL_A1;
+            }
+        }
     }
 #endif
     if (type == FADE_IN_WHITE) { // the white fades are the colour fades in (240, 240, 240)
@@ -338,9 +383,14 @@ void PORT_HOOKABLE(fadeEntry)(s32 type, s32 duration, GXColor color) {
         return;
     }
     if (id == 0) {
-        portFadeFlash = portLabOn("fewer_flashes") && portFadeIsFlash(type, duration, color);
+        const BOOL flash = portFadeIsFlash(type, duration, color);
+        portFadeFlash = flash && portLabOn("fewer_flashes");
         if (portFadeFlash && portRulesFlashAlpha(255) != 255) {
             printf("[rules] less flashing: a %d ms flash toned down\n", (int)duration); /* (tests read it) */
+            fflush(stdout);
+        } else if (flash) {
+            /* (tests read it: a flash left as the game has it, with Calmer fades or Less flashing off) */
+            printf("[rules] less flashing: a %d ms flash at full strength\n", (int)duration);
             fflush(stdout);
         }
     }
@@ -651,6 +701,64 @@ int portFadeStory(void) {
     return 0;
 }
 
+/* room_lit_hold.h: the picture is hidden now behind a fade: a fade out that ended, or a fade in still at its start
+ * (closed, or nearly: its first tenth), so a draw left out of this frame is never seen (the custom draws' pipelines are
+ * built off the game thread then, and the fade in held for them: portWorkerPipelinesCoverHold) */
+int portFadeCovered(void) {
+    s32 i;
+    if (wp == NULL) {
+        return 0;
+    }
+    if (wp->flags & FADE_WORK_BLACK_SCREEN) {
+        return 1;
+    }
+    for (i = 0; i < 5; i++) {
+        const FadeEntry* entry = &wp->entries[i];
+        if (!(entry->flags & FADE_ENTRY_ACTIVE)) {
+            continue;
+        }
+        switch (entry->type) {
+            case FADE_OUT_IRIS:
+            case FADE_OUT_SPOT:
+            case FADE_OUT_SPOT_3D:
+            case FADE_OUT_BLACK:
+            case FADE_OUT_BLACK_2D:
+            case FADE_COVER_BLACK_2D:
+            case FADE_OUT_BLACK_3D:
+                if ((entry->flags & FADE_ENTRY_FINISHED) && i == wp->lastEntryId) {
+                    return 1;
+                }
+                break;
+            case FADE_IN_IRIS:
+            case FADE_IN_SPOT:
+            case FADE_IN_SPOT_3D:
+            case FADE_IN_BLACK:
+            case FADE_IN_BLACK_2D:
+            case FADE_IN_BLACK_3D:
+                if (entry->state == 0 && entry->elapsed <= 0.1f * (f32)entry->duration) {
+                    return 1;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+    return 0;
+}
+
+/* the fade in held closed for the custom draws' pipelines (portWorkerPipelinesCoverHold), unless the player presses:
+ * the game goes on behind a fade (a battle's menu, Mario's control), never played blind */
+static int portFadePipelinesHold(void) {
+    if (!portWorkerPipelinesCoverHold()) {
+        return 0;
+    }
+    if (keyGetButtonTrg(0) != 0 || keyGetDirTrg(0) != 0) {
+        portWorkerPipelinesCoverLetGo();
+        return 0;
+    }
+    return 1;
+}
+
 /* port/include/port/screen_live.h: the field on screen now, or what hides it */
 int portScreenLive(char* out, size_t size) {
 #if VERSION >= VERSION_JP
@@ -757,6 +865,17 @@ void PORT_HOOKABLE(fadeMain)(void) {
                         }
 #else
                         if (entry->duration != 0) {
+#ifdef TARGET_PC
+                            if (portRemakeRoomLitHold()) {
+                                /* the remake rooms: the fade into the room held closed until its light is drawn,
+                                   a few seconds at most (room_lit_hold.h): never an unlit room lit on screen */
+                            } else if (entry->elapsed <= 0.1f * (f32)entry->duration && portFadePipelinesHold()) {
+                                /* any room: the custom draws' pipelines its first frames asked for, built off the
+                                   game thread behind the fade, closed until they are (room_lit_hold.h); the fade
+                                   then plays whole */
+                                entry->elapsed = 0.0f;
+                            } else
+#endif
                             if ((s32)entry->delayFrames != 0) {
                                 entry->delayFrames--;
                             } else {
@@ -770,7 +889,14 @@ void PORT_HOOKABLE(fadeMain)(void) {
                                 entry->flags |= FADE_ENTRY_FINISHED;
                                 entry->state++;
                             }
-                        } else {
+                        } else
+#ifdef TARGET_PC
+                        if (portRemakeRoomLitHold() || portFadePipelinesHold()) {
+                            entry->progress = 1.0f; /* (an instant fade into a remake room: closed until it is lit;
+                                                       any room: until its first frames' custom pipelines are built) */
+                        } else
+#endif
+                        {
                             entry->progress = 0.0f;
                             entry->flags |= FADE_ENTRY_FINISHED;
                             entry->state++;
@@ -826,7 +952,15 @@ void PORT_HOOKABLE(fadeMain)(void) {
             case FADE_PIPE_RIGHT_A2:
                 switch (entry->state) {
                     case 0:
-                        if ((s32)animGroupBaseAsync(entry->animFile, entry->imageType, NULL) == 0) {
+                        if ((s32)animGroupBaseAsync(entry->animFile, entry->imageType, NULL) == 0
+#ifdef TARGET_PC
+                            /* (the pipe out into a remake room: held on its black until the room is lit,
+                               room_lit_hold.h) */
+                            || ((entry->type == FADE_PIPE_UP_A2 || entry->type == FADE_PIPE_DOWN_A2 ||
+                                 entry->type == FADE_PIPE_LEFT_A2 || entry->type == FADE_PIPE_RIGHT_A2) &&
+                                entry->paperPoseId < 0 && portRemakeRoomLitHold())
+#endif
+                        ) {
                             if (entry->paperPoseId < 0 && (entry->type == FADE_PIPE_UP_A2 || entry->type == FADE_PIPE_DOWN_A2 || entry->type == FADE_PIPE_LEFT_A2 || entry->type == FADE_PIPE_RIGHT_A2)) {
                                 wp->flags |= FADE_WORK_BLACK_SCREEN;
                             }
@@ -847,6 +981,14 @@ void PORT_HOOKABLE(fadeMain)(void) {
                         entry->image->animName = entry->animName;
                         imgClearVirtualPoint(entry->image);
                         fadeCapture("fImg_dokan", NULL, 0);
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+                        /* the remake look: its off-screen scene and drop shadow set up for this pipe (up, down,
+                           left, right; A_1 closing), on the GameCube's timing */
+                        if (portRemakeMapsOn()) { /* (only with the remake rooms drawn) */
+                            portRemakeOffsPipe((entry->type - FADE_PIPE_UP_A1) / 2,
+                                               ((entry->type - FADE_PIPE_UP_A1) & 1) == 0);
+                        }
+#endif
                         switch (entry->type) {
                             case FADE_PIPE_LEFT_A1:
 #if VERSION <= VERSION_DEMO_JP
@@ -1017,6 +1159,11 @@ void PORT_HOOKABLE(fadeMain)(void) {
             case FADE_STORY_BOWSER_A3:
                 switch (entry->state) {
                     case 0:
+#ifdef TARGET_PC
+                        if (portRemakeRoomLitHold()) {
+                            break; /* (the page turning onto a remake room: the last page kept up until it is lit) */
+                        }
+#endif
                         entry->image = imgNameToPtr("fImg_peron", entry->imageType);
                         entry->image->poseId = animPaperPoseGetId(entry->animFile, entry->imageType);
                         entry->image->animTime = animTimeGetTime(entry->imageType);
@@ -1088,7 +1235,11 @@ void PORT_HOOKABLE(fadeMain)(void) {
             case FADE_CURTAIN_VERTICAL_A2:
                 switch (entry->state) {
                     case 0:
-                        if ((s32)animGroupBaseAsync(entry->animFile, entry->imageType, NULL) == 0) {
+                        if ((s32)animGroupBaseAsync(entry->animFile, entry->imageType, NULL) == 0
+#ifdef TARGET_PC
+                            || portRemakeRoomLitHold() /* (the last curtain kept closed: room_lit_hold.h) */
+#endif
+                        ) {
                             break;
                         }
                         if (entry->poseId >= 0) {
@@ -1138,7 +1289,16 @@ void PORT_HOOKABLE(fadeMain)(void) {
             case FADE_CURTAIN_SIDES_A2_TOP:
                 switch (entry->state) {
                     case 0:
-                        if ((s32)animGroupBaseAsync(entry->animFile, entry->imageType, NULL) == 0) {
+                        if ((s32)animGroupBaseAsync(entry->animFile, entry->imageType, NULL) == 0
+#ifdef TARGET_PC
+                            /* (a curtain opening onto a remake room: the last one kept closed until the room is
+                               lit, room_lit_hold.h) */
+                            || ((entry->type == FADE_CURTAIN_SIDES_A2 || entry->type == FADE_CURTAIN_SIDES_A2_3D ||
+                                 entry->type == FADE_CURTAIN_SIDES_A2_TOP || entry->type == FADE_CURTAIN_CENTER_A1 ||
+                                 entry->type == FADE_CURTAIN_CENTER_A1_3D) &&
+                                portRemakeRoomLitHold())
+#endif
+                        ) {
                             break;
                         }
                         switch (entry->type) {
@@ -1673,6 +1833,9 @@ static void disp_maku(CameraId camId, void* param) {
     if (entry->poseId < 0) {
         return;
     }
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    fadePoseInBetween(entry->poseId); /* (at 144 Hz: posed at the in-between moment, above) */
+#endif
     if (entry->flags & FADE_ENTRY_VIRTUAL_POS) {
         camera = camGetPtr(CAMERA_3D);
         depth = camera->fovY;
@@ -1794,6 +1957,8 @@ static void disp_tec(CameraId camId, void* param) {
         /* the soft edge fades in each draw: as it was after a frame drawn between the game's (else twice as fast) */
         portInterpKeep(&wp->softness, sizeof(wp->softness));
         portInterpKeep(&wp->flags, sizeof(wp->flags));
+        /* and the steps of the game frames left undrawn since the one drawn before (port/toggles.h portDrawFrames) */
+        wp->softness += (wp->flags & FADE_WORK_TEC_SOFT_IN ? 0.04f : -0.04f) * (f32)(portDrawFrames() - 1);
 #endif
         if (wp->flags & FADE_WORK_TEC_SOFT_IN) {
             wp->softness += 0.04f;
@@ -1966,6 +2131,42 @@ BOOL portFadeMenuShown(void) {
             return TRUE;
         default:
             return FALSE;
+    }
+}
+
+/* a loaded file's room live, the fade into it over (seq_mapchange.c's key_off): a curtain of the file select's
+ * closing kinds (the side curtains or the remake's falling curtain in their place, the stage curtain's A_2, which the
+ * GameCube's model plays as a fall, the title's top sides) still up over the room is lifted, and said. A file's room
+ * opens with its own curtain (continueGame: the side curtains' opening) in the same slot, so this finds one only
+ * when something closed it again after (0.6.0: the stage curtain's fall on the file select, Android) */
+void portFadeCurtainOpenGuard(void) {
+    static const s32 ids[] = {1, 4};
+    s32 i;
+    if (wp == NULL) {
+        return;
+    }
+    for (i = 0; i < 2; i++) {
+        const FadeEntry* entry = &wp->entries[ids[i]];
+        if (!(entry->flags & FADE_ENTRY_ACTIVE)) {
+            continue;
+        }
+        switch (entry->type) {
+            case FADE_CURTAIN_SIDES_A1:
+            case FADE_CURTAIN_SIDES_A1_TOP:
+            case FADE_CURTAIN_SIDES_Z1_3D:
+            case FADE_CURTAIN_VERTICAL_A1:
+            case FADE_CURTAIN_CENTER_A2:
+                printf("[curtain] a loaded file's room under a closed curtain (fade %d, slot %d): raised\n",
+                       (int)entry->type, (int)ids[i]);
+                fflush(stdout);
+                fadeReset(ids[i]);
+                if (wp->lastEntryId == ids[i]) {
+                    wp->lastEntryId = -1; /* (a reset slot never finishes: fadeIsFinish's "no fade" instead) */
+                }
+                break;
+            default:
+                break;
+        }
     }
 }
 #endif

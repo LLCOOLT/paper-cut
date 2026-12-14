@@ -49,10 +49,12 @@ static void marioDisp(CameraId camId, void* param);
 #endif
 #ifdef TARGET_PC /* Play as Luigi: Mario's draws go through Luigi's stand-in (port/include/port/luigi.h) */
 #include "port/luigi.h"
+#include "port/ap_native.h"
 #define animPoseDrawMtx portLuigiDrawMtx
 #include "port/toggles.h"
 #include "port/pm64_spin.h"
 #include "port/dev_view.h"
+#include "port/host_jobs.h"
 #endif
 
 static void marioCtrlOff2Main(void);
@@ -617,6 +619,15 @@ BOOL PORT_HOOKABLE(marioChkKey)(void) {
     if (yoshiGetStatus()) {
         return FALSE;
     }
+#ifdef TARGET_PC
+    /* one of Luigi's partners on his own move in Goombella's or Yoshi's place (Blooey's Ink Squirt, Patty's Hop, a
+       held job): the keys stay held as christineGetStatus / yoshiGetStatus held them before those answered neutral
+       for him (portFieldHostStateMasked) */
+    if (portFieldHostStateMasked(party) &&
+        (party->currentMemberId == PARTY_MEMBER_GOOMBELLA || party->currentMemberId == PARTY_MEMBER_YOSHI)) {
+        return FALSE;
+    }
+#endif
     if (party->flags & PARTY_FLAG_IS_BEING_USED) {
         if (party->currentMemberId == PARTY_MEMBER_MS_MOWZ || party->currentMemberId == PARTY_MEMBER_FLURRIE || party->currentMemberId == PARTY_MEMBER_VIVIAN) {
             return FALSE;
@@ -1709,9 +1720,19 @@ static void marioMoveMain(void) {
         if (wp->currMotionId == MARIO_MOTION_YOSHI) {
             party = partyGetPtr(marioGetPartyId());
             wp->moveDirection = wp->directionView;
+#ifdef TARGET_PC
+            if (party != NULL) {
+                movePos(&party->position.x, &party->position.z, wp->baseSpeed, wp->directionView);
+                wp->position.x = party->position.x;
+                wp->position.z = party->position.z;
+            } else { /* (Yoshi gone from under him: Mario walks on his own) */
+                movePos(&wp->position.x, &wp->position.z, wp->baseSpeed, wp->directionView);
+            }
+#else
             movePos(&party->position.x, &party->position.z, wp->baseSpeed, wp->directionView);
             wp->position.x = party->position.x;
             wp->position.z = party->position.z;
+#endif
         } else if (wp->currMotionId == MARIO_MOTION_ROLL) {
             marioSetRollDispDir();
             movePos(&wp->position.x, &wp->position.z, wp->baseSpeed, wp->directionView);
@@ -1735,7 +1756,12 @@ static void marioMoveMain(void) {
     vx = 0.0f;
     vz = vx;
     if (!(wp->flags & MARIO_FLAG_STOP_AIR_MOVEMENT) && wp->airTimer) {
+#ifdef TARGET_PC
+        /* an Archipelago seed's Faster Moon Speed (the apworld's moon_speed): Mario's speed on the Moon as elsewhere */
+        spd = wp->controlStickSensitivity * (portApNativeOption(PORT_AP_OPT_MOON_SPEED) ? 1.0f : wp->playerGravity);
+#else
         spd = wp->controlStickSensitivity * wp->playerGravity;
+#endif
         if (wp->flags & MARIO_FLAG_PAPER_MODE) {
             if (wp->currMotionId != MARIO_MOTION_JUMP_STAND) {
                 spd = vx;
@@ -1795,7 +1821,11 @@ static void marioMoveMain(void) {
         spd = toMovedir(wp->displayDirection);
     }
     if (!(wp->flags & MARIO_FLAG_PAPER_MODE) && (wp->flags & (MARIO_FLAG_IS_JUMPING | MARIO_FLAG_IS_FALLING))) {
+#ifdef TARGET_PC
+        vx = wp->baseDashSpeed * (portApNativeOption(PORT_AP_OPT_MOON_SPEED) ? 1.0f : wp->playerGravity);
+#else
         vx = wp->baseDashSpeed * wp->playerGravity;
+#endif
         if (dist > vx) {
             dist = vx;
         }

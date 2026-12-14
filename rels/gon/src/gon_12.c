@@ -269,7 +269,7 @@ static EVT_BEGIN(chuchurina_sogu)
     CALL(evt_party_run, 0)
     // Remember whether Koops was along for the meeting.
 #if VERSION >= VERSION_JP
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 2)
         SET_VALUE(GSWF(GSWF_GON12_MOWZ_MET_WITH_KOOPS), 1)
     END_IF

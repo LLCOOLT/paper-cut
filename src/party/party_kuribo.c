@@ -13,8 +13,10 @@
 #include "driver/npcdrv.h"
 #include "driver/msgdrv.h"
 #include "port/qol.h"
+#include "port/host_jobs.h" /* portFieldHostStateMasked: a Luigi friend's own move is not her Tattle */
 #include "port/pm64.h"
 #include "port/spm.h"
+#include <stdio.h>
 /* the room's own Tattle; a room with none (the disc has rooms without one, and the modes' and the open
  * world's rooms read another's): Goombella's line for those, not the red "No messages". Goombario, out in
  * her place, says his own Paper Mario line where one fits (portPm64FieldTattle). */
@@ -27,6 +29,7 @@
 #endif
 #include "driver/mobjdrv.h"
 #include "evt/evt_msg.h"
+#include "manager/evtmgr_cmd.h" /* (port_kurio_voice) */
 #include "mario/mariost.h"
 #include "party/party_move.h"
 #include "system.h"
@@ -47,6 +50,11 @@ BOOL PORT_HOOKABLE(christineGetStatus)(void) {
     if (!party || party->currentMemberId != PARTY_MEMBER_GOOMBELLA || !(party->flags & PARTY_FLAG_IS_BEING_USED)) {
         return FALSE;
     }
+#ifdef TARGET_PC
+    if (portFieldHostStateMasked(party)) {
+        return FALSE; /* one of Luigi's partners on his own move (or a held job) on her entry: not the host's ability */
+    }
+#endif
     return TRUE;
 }
 
@@ -92,8 +100,13 @@ static USER_FUNC(pre_kurio_use) {
         portSpmPixlTattle((const float*)&((NpcEntry*)event->lwData[0])->position); /* Tippi floats over (spm_pixls_pc.c, a Lab) */
         /* the NPC's name is its Tattle's tag; one with none (Paper Cut's own NPCs
          * without a Tattle of theirs): Goombella's line for those, not "No messages" */
-        event->lwData[0] = (EvtWord)portPm64FieldTattle(((NpcEntry*)event->lwData[0])->description,
-                                                        portTattleTag(((NpcEntry*)event->lwData[0])->description));
+        {
+            const char* who = ((NpcEntry*)event->lwData[0])->description;
+            event->lwData[0] = (EvtWord)portPm64FieldTattle(who, portTattleTag(who));
+            /* (the NPC and the tag said: the tattle rows check each one has its own, not "pc_tattle_npc") */
+            printf("[tattle] npc %s: %s\n", who != NULL ? who : "?", (const char*)event->lwData[0]);
+            fflush(stdout);
+        }
         return EVT_RETURN_DONE;
 #else
         event->lwData[0] += 8;
@@ -258,6 +271,71 @@ EVT_BEGIN(kurio_msg_evt)
     CALL(post_kurio_use)
     RETURN
 EVT_END()
+#if defined(TARGET_PC) && VERSION > VERSION_DEMO_JP
+/* Goombella's field Tattle by whoever wears her slot (a Pixl, one of Luigi's partners: port/include/port/host_jobs.h
+ * portHostTattle): kurio_msg_evt's choice and text, its end without kuribo_use's states (the wearer's own move runs
+ * the entry), so post_kurio_use's useMotionId isn't touched */
+static s32 sPortTattleId; /* its script's id while it runs (a room change ends it with the room's scripts) */
+static USER_FUNC(port_kurio_end) {
+    PartyEntry* party = partyGetPtr(marioGetPartyId());
+    (void)event;
+    (void)isFirstCall;
+    marioStSystemLevel(0);
+    psndClearFlag(PSND_FLAG_MUTE_SFX);
+    if (party != NULL) {
+        party->flags &= ~PARTY_FLAG_DISABLE_FLOORS;
+        party->flags &= ~PARTY_FLAG_FORCE_FALL;
+    }
+    sPortTattleId = 0;
+    return EVT_RETURN_DONE;
+}
+/* in/out: the message chosen, the NPC tattled (or 0): the wearer's own words for it, if it has any
+   (portHostTattleVoice: Blooey's), else the game's */
+const char* portHostTattleVoice(const char* tag, NpcEntry* npc);
+static USER_FUNC(port_kurio_voice) {
+    (void)isFirstCall;
+    evtSetValue(event, event->args[0],
+                (EvtWord)portHostTattleVoice((const char*)evtGetValue(event, event->args[0]),
+                                             (NpcEntry*)evtGetValue(event, event->args[1])));
+    return EVT_RETURN_DONE;
+}
+static EVT_BEGIN(port_kurio_tattle_evt)
+    CALL(pre_kurio_use)
+    IF_INT_EQUAL(LW(0), 0)
+        CALL(port_kurio_end)
+        RETURN
+    END_IF
+    CALL(port_kurio_voice, LW(0), LW(1))
+    CALL(evt_msg_print, 0, LW(0), 0, STRING("party"))
+    CALL(port_kurio_end)
+    RETURN
+EVT_END()
+
+int portKuriboTattleBusy(void);
+/* npc: the NPC tattled (NULL: the map object Mario is at, else the room). 1 begun */
+int portKuriboTattle(NpcEntry* npc) {
+    EventEntry* evt;
+    if (portKuriboTattleBusy()) {
+        return 0;
+    }
+    evt = evtEntryType(port_kurio_tattle_evt, 0, 0, 26);
+    if (evt == NULL) {
+        return 0;
+    }
+    marioStSystemLevel(1);
+    evt->lwData[0] = (EvtWord)npc;
+    evt->lwData[1] = (EvtWord)npc; /* (kept for port_kurio_voice: pre_kurio_use puts the message in LW(0)) */
+    sPortTattleId = evt->eventId;
+    return 1;
+}
+
+int portKuriboTattleBusy(void) {
+    if (sPortTattleId != 0 && !evtCheckID(sPortTattleId)) {
+        sPortTattleId = 0;
+    }
+    return sPortTattleId != 0;
+}
+#endif
 f32 PSVECDistance(const Vec*, const Vec*);
 
 /**

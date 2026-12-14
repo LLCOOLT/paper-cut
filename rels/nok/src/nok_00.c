@@ -447,7 +447,7 @@ EVT_END()
  * With any other partner he asks Mario where his Goomba companion is (stg1_nok_16).
  */
 static EVT_BEGIN(kizayarou_talk)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 1)
         IF_INT_EQUAL(LSWF(1), 0)
             CALL(evt_msg_print, 0, STRING("stg1_nok_10"), 0, 0)

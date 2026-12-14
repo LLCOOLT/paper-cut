@@ -97,6 +97,11 @@ static void offscreenDisp(CameraId camId, void* param) {
             GXSetTexCopySrc(entry->currLeft, entry->currTop, width, height);
             GXSetTexCopyDst(width, height, (GXTexFmt)entry->copyFmt, GX_FALSE);
             entry->texBuf = smartAlloc(GXGetTexBufferSize(width, height, (u32)entry->copyFmt, GX_FALSE, 0), 3);
+#ifdef TARGET_PC
+            if (!entry->texBuf) {
+                continue;
+            }
+#endif
             GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
             GXCopyTex(entry->texBuf->address, GX_TRUE);
             GXPixModeSync();

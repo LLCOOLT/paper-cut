@@ -71,10 +71,18 @@ typedef struct WinMarioState {
     s32 wazaCount;  // 0x198, Star Powers obtained (the list length)
 } WinMarioState;
 
+/* the Party page's wheel: the game's seven partners; on the PC a page holds up to eight (Paper Mario 64's: Bow the
+   eighth). At 7 her pose id was written over partyIds[0] and her place over dtIdx, and the swap read dtIdx as the
+   partner to bring out (A on Bow: "Bow out", the field partner unchanged). The offsets below are the game's. */
+#ifdef TARGET_PC
+#define WIN_PARTY_SLOTS 8
+#else
+#define WIN_PARTY_SLOTS 7
+#endif
 typedef struct WinPartyState {
     s32 switchRequested;       // 0x19C, A pressed: switch to the selected partner
-    s32 poseIds[7];            // 0x1A0
-    s32 partyIds[7];           // 0x1BC
+    s32 poseIds[WIN_PARTY_SLOTS]; // 0x1A0
+    s32 partyIds[WIN_PARTY_SLOTS]; // 0x1BC
     s32 dtIdx;                 // 0x1D8
     s32 cursor;                // 0x1DC
     s32 count;                 // 0x1E0

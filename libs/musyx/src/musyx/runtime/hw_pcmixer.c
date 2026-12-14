@@ -412,6 +412,33 @@ static u32 sQuantumNo PORT_HOST_DATA;
 #define TAG_QUANTA (SAL_PC_TAG_MS / 5)
 #define TAG_HEARD 4.0 /* (a sub-frame's mean square that counts as heard: about -78 dBFS) */
 
+/* The level scan (salPcScanTag: port/src/common/sfx_levels_pc.c): the scan's tag's voices' sum of squares per
+ * sub-frame of the quantum just made, as the loudness above counts it (on the main mix, the louder side) */
+static int sScanTag PORT_HOST_DATA;
+static int sScanNullWas PORT_HOST_DATA;
+static double sScanSub[NUM_SUB] PORT_HOST_DATA;
+static int sNullMix;
+
+void salPcScanTag(int tag) {
+  if (tag > 0 && tag < SAL_PC_TAGS && sScanTag == 0) {
+    sScanNullWas = sNullMix; /* (headless's null mix decodes nothing: the scan needs the samples) */
+    sNullMix = 0;
+  } else if (tag == 0 && sScanTag != 0) {
+    sNullMix = sScanNullWas;
+  }
+  sScanTag = tag > 0 && tag < SAL_PC_TAGS ? tag : 0;
+  memset(sScanSub, 0, sizeof(sScanSub));
+}
+
+void salPcScanTake(double* sub) {
+  memcpy(sub, sScanSub, sizeof(sScanSub));
+  memset(sScanSub, 0, sizeof(sScanSub));
+}
+
+int salPcTagPeakPeek(int tag) {
+  return tag > 0 && tag < SAL_PC_TAGS ? (int)salPcTagPeak[tag] : 0;
+}
+
 int salPcTag(int tag) {
   int prev = sTag;
   if (tag >= 0 && tag < SAL_PC_TAGS) {
@@ -484,8 +511,6 @@ static s32 pbGain(const _PB* pb) {
  * no sample is decoded, filtered or mixed (the buses stay silent, the
  * de-pop values 0), so MusyX's voices, streams and the game's waits on
  * sounds go exactly as with sound. */
-static int sNullMix;
-
 void salPcSetNullMix(int on) { sNullMix = on; }
 
 /* fetch1's addressing without its sample */
@@ -643,6 +668,9 @@ void salPcProcessPb(_PB* pb, s32 (*bus)[FRAME_LEN]) {
         salPcTagPeak[tag] = pk;
       }
       sq *= ((double)mv / 32768.0) * ((double)mv / 32768.0);
+      if (tag == (u32)sScanTag && sScanTag != 0) {
+        sScanSub[sf] += sq;
+      }
       if (sTagFrom[tag] < 0 && sq / SUB_LEN >= TAG_HEARD) {
         sTagFrom[tag] = (s32)sQuantumNo;
       }

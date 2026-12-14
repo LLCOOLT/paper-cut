@@ -31,6 +31,9 @@
 #ifdef TARGET_PC
 #include "port/open_world.h"
 #include "port/remake_fx.h"
+#include "port/side_jobs.h"
+#include "port/badge_try.h" /* Try a badge before you buy: Dazzle's Try it first */
+#include "port/ap_native.h" /* (an Archipelago seed's Dazzle: portEvtApDazzleBuy) */
 #endif
 #include "data_tables.h"
 #include "mario/mario_pouch.h"
@@ -764,6 +767,16 @@ static void uranai_cap(CameraId cameraId, void* param) {
     animPosePeraOn(npc->poseId);
     PSMTXCopy(saved.view, camGetCurPtr()->view);
     uranai_wp->buf = smartAlloc(GXGetTexBufferSize(w, h, GX_TF_RGB5A3, GX_FALSE, 0), 3);
+#ifdef TARGET_PC
+    if (!uranai_wp->buf) {
+        /* PC port: smartAlloc returns NULL when the heap has no room: nothing in the ball this frame */
+        GXSetViewport(viewport[0], viewport[1], viewport[2], viewport[3], viewport[4], viewport[5]);
+        GXSetProjectionv(proj);
+        GXSetScissor(sx, sy, sw, sh);
+        uranai_wp->ready = 0;
+        return;
+    }
+#endif
     GXSetTexCopySrc(0, 0, w, h);
     GXSetTexCopyDst(w, h, GX_TF_RGB5A3, GX_FALSE);
     GXCopyTex(uranai_wp->buf->address, GX_TRUE);
@@ -1204,6 +1217,14 @@ EVT_BEGIN(uranaisi_table_talk)
         ELSE
             CALL(evt_msg_print, 0, STRING("uranaisi_02"), 0, STRING("me"))
         END_IF
+#ifdef TARGET_PC
+        // Merluvlee's readings of a shuffled world (port/include/port/side_jobs.h), offered first in a randomizer
+        // or Archipelago file: LW(13) 1 when the talk was that reading
+        CALL_CHILD(portMerluvleeReadings)
+        IF_INT_EQUAL(LW(13), 1)
+            GOTO(0)
+        END_IF
+#endif
         // A menu lists the three readings with their prices (My Next Path, Star Pieces, Shine Sprites);
         // cancelling ends the talk.
         SET_VALUE(GSWF(GSWF_TIK00_MERLUVLEE_SESSION), 1)
@@ -1387,6 +1408,9 @@ EVT_BEGIN(starmaniac_talk)
     END_IF
     // Dazzle names the badge and the Star Piece price (and the BP it needs) and asks for confirmation;
     // declining returns to the list.
+#ifdef TARGET_PC
+    LABEL(70) /* (back here after a try: the price asked again) */
+#endif
 #if VERSION <= VERSION_DEMO_JP
     CALL(evt_msg_print_insert, 0, STRING("starmaniac_09"), 0, STRING("me"), LW(2), LW(3), LW(4))
 #elif VERSION == VERSION_JP
@@ -1407,7 +1431,25 @@ EVT_BEGIN(starmaniac_talk)
         CALL(evt_msg_print_insert, 1, LW(14), 0, STRING("me"), LW(4))
     END_SWITCH
 #endif
+#ifdef TARGET_PC
+    /* Try a badge before you buy (port/include/port/badge_try.h): Yes / Try it first / No, and the try */
+    CALL(portEvtBadgeTryAsk, LW(1), LW(0))
+    IF_INT_NOT_EQUAL(LW(0), 0)
+        CALL(evt_msg_select, 1, LW(0))
+        CALL(portEvtBadgeTryPick, LW(0))
+    ELSE
+        CALL(evt_msg_select, 0, STRING("starmaniac_10"))
+    END_IF
+    IF_INT_EQUAL(LW(0), 2)
+        CALL(evt_win_coin_off, LW(12))
+        SET_VALUE(LW(0), LW(1))
+        CALL_CHILD(portBadgeTryEvt)
+        CALL(evt_win_coin_on, 2, LW(12))
+        GOTO(70)
+    END_IF
+#else
     CALL(evt_msg_select, 0, STRING("starmaniac_10"))
+#endif
     IF_INT_EQUAL(LW(0), 1)
         CALL(evt_win_coin_off, LW(12))
         CALL(evt_msg_print_add, 0, STRING("starmaniac_11"))
@@ -1415,6 +1457,9 @@ EVT_BEGIN(starmaniac_talk)
     END_IF
     // Mario is out of badge room: Dazzle sends him away; otherwise the badge is handed over
     // and the Star Pieces are paid.
+#ifdef TARGET_PC
+    CALL(portEvtApDazzleBuy, LW(1)) /* (an Archipelago seed's reward: the hand-over is its place's, bought now) */
+#endif
     CALL(evt_pouch_add_item, LW(1), LW(0))
     IF_INT_EQUAL(LW(0), -1)
         CALL(evt_win_coin_off, LW(12))

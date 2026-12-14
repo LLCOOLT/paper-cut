@@ -17,6 +17,9 @@
 #include "las.h"
 #include "evt/evt_story.h"
 #include "driver/casedrv.h"
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: the tries gone wrong and the "solve it" */
+#endif
 
 static USER_FUNC(small_star);
 
@@ -126,6 +129,19 @@ static EVT_BEGIN(switch1_evt)
     IF_INT_LESS(LSW(1), 255)
         ADD(LSW(1), 1)
     END_IF
+#ifdef TARGET_PC
+    /* Puzzle help: this try can no longer come right (switch 1 before switch 2's three, or a third hit on it) */
+    IF_INT_EQUAL(LSW(1), 1)
+        IF_INT_NOT_EQUAL(LSW(2), 3)
+            CALL(portEvtPuzzleTry, PORT_PUZZLE_LAS13)
+        END_IF
+    END_IF
+    IF_INT_EQUAL(LSW(1), 3)
+        IF_INT_EQUAL(LSW(2), 3)
+            CALL(portEvtPuzzleTry, PORT_PUZZLE_LAS13)
+        END_IF
+    END_IF
+#endif
     CALL_CHILD(switch_check)
     RETURN
 EVT_END()
@@ -139,10 +155,27 @@ static EVT_BEGIN(switch2_evt)
         IF_INT_LESS(LSW(2), 255)
             ADD(LSW(2), 1)
         END_IF
+#ifdef TARGET_PC
+        /* Puzzle help: a fourth hit on switch 2: this try can no longer come right */
+        IF_INT_EQUAL(LSW(2), 4)
+            CALL(portEvtPuzzleTry, PORT_PUZZLE_LAS13)
+        END_IF
+#endif
     END_IF
     CALL_CHILD(switch_check)
     RETURN
 EVT_END()
+
+#ifdef TARGET_PC
+/* Puzzle help's "solve it": the hits counted as the riddle wants them; switch_check then plays the room's own
+   ending (the switches sparkle away, the key chest drops in) */
+static EVT_BEGIN(port_puzzle_solve)
+    SET_VALUE(LSW(1), 2)
+    SET_VALUE(LSW(2), 3)
+    CALL_CHILD(switch_check)
+    RETURN
+EVT_END()
+#endif
 
 /** Event script: reading the hint plate of las_13 (stg8_las_38). */
 static EVT_BEGIN(hint_plate)
@@ -171,6 +204,9 @@ EVT_BEGIN(las_13_init_evt)
         SET_VALUE(LSW(2), 0)
         CALL(evt_mobj_floatswitch_red, 0, STRING("switch1"), 150, 60, 0, PTR(switch1_evt), GSWF(GSWF_LAS13_RED_SWITCHES_SOLVED))
         CALL(evt_mobj_floatswitch_red, 0, STRING("switch2"), -150, 60, 0, PTR(switch2_evt), GSWF(GSWF_LAS13_RED_SWITCHES_SOLVED))
+#ifdef TARGET_PC
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_LAS13, PTR(port_puzzle_solve), 0, 0)
+#endif
     END_IF
     CALL(evt_mobj_itembox, STRING("box"), 0, 0, 0, 0, 0, PTR(box_evt), GSWF(GSWF_LAS13_KEY_CHEST_OPENED))
     IF_INT_EQUAL(GSWF(GSWF_LAS13_RED_SWITCHES_SOLVED), 0)

@@ -168,6 +168,11 @@ void fadeReset(s32 id);
 TEXPalette* fadeGetTpl(void);
 void fadeSetNarrowFast(void);
 void fadeSetAnimVirtualPos(f32 x, f32 y, f32 z);
+#ifdef TARGET_PC
+/* PC port: a loaded file's room live (seq_mapchange.c's key_off): a file select curtain still closed over it is
+ * lifted, said in the log */
+void portFadeCurtainOpenGuard(void);
+#endif
 
 #if VERSION >= VERSION_US
 extern const f32 fadeConstOne;

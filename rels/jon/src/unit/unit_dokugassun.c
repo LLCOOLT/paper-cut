@@ -20,6 +20,9 @@
 #include "manager/evtmgr_cmd.h"
 #include "evt/evt_sub.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of the Poison Puff (btlevtcmd_SetUnitWork / GetUnitWork).
 enum {
@@ -260,6 +263,13 @@ static EVT_BEGIN(attack_event)
 #endif
     SUBTRACT(LW(0), 1)
     CALL(evt_sub_random, LW(0), LW(1))
+#ifdef TARGET_PC
+#if VERSION <= VERSION_DEMO_JP
+    CALL(btlevtcmd_port_SmartPick, LW(1), SF_ROLES2(SF_PLAIN, SF_CHARGE), SF_ROLL, 2, 70, 30) // Smarter enemies (port/smart_foes.h)
+#else
+    CALL(btlevtcmd_port_SmartPick, LW(1), SF_ROLES2(SF_PLAIN, SF_CHARGE), SF_ROLL, 2, 65, 35) // Smarter enemies (port/smart_foes.h)
+#endif
+#endif
 #if VERSION <= VERSION_DEMO_JP
     SET_VALUE(LW(0), 70)
 #else

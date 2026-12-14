@@ -20,6 +20,7 @@
 #include "port/stereo.h"
 #include "port/widescreen.h"
 #include <dolphin/gx.h>
+#include <stdlib.h>
 static void portDispPassesBefore(DispEntry* entry);
 #endif
 
@@ -277,7 +278,25 @@ void portDispBeforePasses(DispCallback callback) {
     }
 }
 
+/* A game frame that runs undrawn (battery saver's every other one; keep game speed's when the GPU falls behind, an
+ * iPhone at 120 fps with the remake rooms; an off-grid frame rate's) still runs camDraw, so its scene passes ran on a
+ * frame with nothing drawn, into Aurora's frame left open for the next game frame: the room light composed an empty
+ * scene there and told the next frame's draws it had not (headroom and lamps off for them), so every picture after an
+ * undrawn frame came out darker, a flash every few frames (11-30). Those frames run no pass now.
+ * $TTYD_UNDRAWN_PASSES=1: they do, as before */
+static int undrawnNoPasses(void) {
+    static int sAsBefore = -1;
+    if (sAsBefore < 0) {
+        const char* e = getenv("TTYD_UNDRAWN_PASSES");
+        sAsBefore = e != NULL && e[0] == '1';
+    }
+    return !sAsBefore && portBatteryUndrawn();
+}
+
 void portSceneDepthPasses(void) {
+    if (undrawnNoPasses()) {
+        return;
+    }
     portRoomLightApply();
     portRtLightingApply();
     portRemasterApply();
@@ -285,6 +304,10 @@ void portSceneDepthPasses(void) {
 }
 
 void portScenePasses(void) {
+    if (undrawnNoPasses()) {
+        sPassesEarly = 0;
+        return;
+    }
     if (!sPassesEarly) {
         portRoomLightApply();
         portRtLightingApply();

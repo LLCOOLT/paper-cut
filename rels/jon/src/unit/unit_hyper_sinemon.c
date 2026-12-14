@@ -10,6 +10,9 @@
 #include "evt/evt_eff.h"
 #include "battle/battle_database_common.h"
 #include "battle/battle_sub.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 BattleUnitKind unit_hyper_sinemon;
 static BattleUnitDefense defence;
@@ -26,7 +29,11 @@ static EvtWord init_event[42];
 static EvtWord dmg_avoid_counter_thorn_head_event[76];
 static EvtWord damage_event[58];
 static EvtWord dmg_turn_event[96];
+#ifdef TARGET_PC
+static EvtWord attack_event[595 + 6]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[595];
+#endif
 static EvtWord wait_event[6];
 
 /** Unit data of the Hyper Cleft: stats, sounds, attributes, parts, init script and data table. */
@@ -425,6 +432,9 @@ static EVT_BEGIN(attack_event)
         ELSE
             CALL(btlevtcmd_DrawLots, LW(0), 2, 25, 25)
         END_IF
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_PLAIN, SF_CHARGE), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         IF_INT_EQUAL(LW(0), 1)
             SET_VALUE(LW(9), PTR(&weapon_sinemon_charge))
             CALL(btlevtcmd_PayWeaponCost, BTL_UNIT_SELF, LW(9))

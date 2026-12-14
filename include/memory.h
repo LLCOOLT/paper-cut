@@ -29,10 +29,16 @@ typedef struct smartEntry {
     struct smartEntry* prev; // 0x18
 } smartEntry;
 
+#ifdef TARGET_PC
+#define SMART_WORK_MAX 0x2000
+#else
+#define SMART_WORK_MAX 0x800
+#endif
+
 typedef struct SmartWork {
-    void* ptr;              // 0x0
-    smartEntry work[0x800]; // 0x4-0xE004
-    u32 bytesLeft;          // 0xE004
+    void* ptr;                       // 0x0
+    smartEntry work[SMART_WORK_MAX]; // 0x4-0xE004 (GC)
+    u32 bytesLeft;                   // 0xE004
     smartEntry* allocHead;  // 0xE008, list of allocated blocks (smartAutoFree walks it)
     smartEntry* allocTail;  // 0xE00C
     smartEntry* head;       // 0xE010

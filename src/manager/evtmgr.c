@@ -11,6 +11,7 @@
 #include "port/statesync.h"
 #include "port/players.h"
 #include "port/ap_native.h"
+#include "port/troubles_more.h"
 #endif
 
 //.bss
@@ -546,6 +547,7 @@ void evtmgrMain(void) {
                 portCoopNpcTargetBegin(entry->ownerNPC);      /* co-op: or the nearest player's character */
                 portStateSyncBattleEvtBegin(entry);           /* online: an action's (a stage event's) own random numbers */
                 portApEvtBegin(entry);                        /* Archipelago: which event gives an item (ap_native.h) */
+                portTroubleEvtBegin(entry);                   /* Several Troubles: the event's own (troubles_more.h) */
 #endif
 
                 while (TRUE) {
@@ -563,6 +565,7 @@ void evtmgrMain(void) {
                     }
                 }
 #ifdef TARGET_PC
+                portTroubleEvtEnd();
                 portApEvtEnd();
                 portStateSyncBattleEvtEnd();
                 portCoopNpcTargetEnd();

@@ -4,6 +4,9 @@
 #include "eff/eff_starstone.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/world_entrances.h"
+#include "port/side_jobs.h"
+#include "port/b2_adventure.h" /* (the weekly treasure map: the shop keeper's talk hook) */
 #include "port/remake_music.h"
 #include "port/qol.h"
 #include "port/battlex.h"
@@ -12,6 +15,12 @@
 #include "port/settings.h"
 #include "port/pm64.h"
 #include "port/remake_subparams.h"
+#include "port/remake_evf.h"
+#include "port/ap_native.h" /* (an Archipelago seed's recipes: portApCookedItem, portApCookEverHad) */
+#include "port/recipe_cook.h" /* Cook from the recipe book (pc_book_*) */
+#include "port/discover.h"
+#include "win/win_main.h" /* (the Recipe Log's flags: WIN_RECIPE_MIN, WIN_RECIPE_COOKED_SW) */
+#include "port/badge_try.h" /* Try a badge before you buy: the shelves' Try it first */
 #endif
 #include "eff/eff_mahojin.h"
 #include "version.h"
@@ -113,13 +122,20 @@ typedef struct ShopSel {
 } ShopSel; /* head: u16 flags first (cleared by disp_off); listState: never accessed */
 #endif
 s32* iri_09_item_tbl;
+#ifdef TARGET_PC
+static s32 item_tbl[160]; /* (an Archipelago seed's Cooksanity lists the ingredients ever had too: make_item_tbl) */
+#else
 static s32 item_tbl[21];
+#endif
 
 static USER_FUNC(anim_tevcallback);
 static USER_FUNC(anim_tevcallback_mobj);
 static USER_FUNC(chk_cook_msg);
 static USER_FUNC(chk_special_cook);
 static USER_FUNC(cooking_flag);
+#ifdef TARGET_PC
+static USER_FUNC(pc_ap_cooked);
+#endif
 static USER_FUNC(delete_npc_regl_evt);
 static USER_FUNC(disp_off);
 static USER_FUNC(evt_StatusClose);
@@ -1255,7 +1271,15 @@ EVT_BEGIN(nancy_talk)
             CALL(evt_door_set_param, GW(6), 0, PTR(&door_data_01_npc))
         END_IF
     ELSE
+#ifdef TARGET_PC
+        // Zess T.'s orders (port/include/port/side_jobs.h): the dish of the day first; LW(13) 1 when that was the talk
+        CALL_CHILD(portZessOrders)
+        IF_INT_EQUAL(LW(13), 0)
+            CALL_CHILD(cooking_evt)
+        END_IF
+#else
         CALL_CHILD(cooking_evt)
+#endif
     END_IF
     RETURN
 EVT_END()
@@ -1855,6 +1879,11 @@ EVT_BEGIN(roten2_talk)
         CASE_DEFAULT
         CALL(evt_msg_print, 0, STRING("gor_01_025_08_2"), 0, STRING("me"))
     END_SWITCH
+#ifdef TARGET_PC
+    // Modes in the world (port/include/port/world_entrances.h): this week's bill, Bingo and the daily seed, offered
+    // after his own line (ballot 2 #29: the playbill sign is gone from the plaza)
+    CALL_CHILD(portWorldHostStallSeller)
+#endif
     RETURN
 EVT_END()
 
@@ -1871,7 +1900,13 @@ EVT_END()
  */
 EVT_BEGIN(kuribo1_regl)
     LOOP(0)
+#ifdef TARGET_PC
+        // PC port: his east end stops short of the Star Haven pipe (port/src/aurora/pm64_haven_aurora.c, at 350 410):
+        // at 375 he stood in it (playtest 12-13)
+        CALL(evt_npc_move_position, STRING("me"), 270, 390, 0, FLOAT(40.0f), 0)
+#else
         CALL(evt_npc_move_position, STRING("me"), 375, 390, 0, FLOAT(40.0f), 0)
+#endif
         WAIT_MS(1000)
         CALL(evt_npc_move_position, STRING("me"), -375, 390, 0, FLOAT(40.0f), 0)
         WAIT_MS(1000)
@@ -3528,6 +3563,9 @@ EVT_BEGIN(evt_badge_dummy)
     CALL(evt_mario_normalize)
     SET_VALUE(LW(10), LW(0))
     CALL(disp_off, LW(10))
+#ifdef TARGET_PC
+    LABEL(70) /* (back here after a try: the price asked again) */
+#endif
     CALL(evt_set_dir_to_target, STRING("バッジ店員"), STRING("mario"))
     CALL(evt_mario_set_dir_npc, STRING("バッジ店員"))
     CALL(evt_win_coin_on, 0, LW(8))
@@ -3541,7 +3579,24 @@ EVT_BEGIN(evt_badge_dummy)
         CALL(evt_msg_fmt_str, 1, LW(15), LW(15), LW(11))
         CALL(evt_msg_print_insert, 1, LW(15), 0, STRING("バッジ店員"), LW(14))
     END_SWITCH
+#ifdef TARGET_PC
+    /* Try a badge before you buy (port/include/port/badge_try.h): Yes / Try it first / No, and the try */
+    CALL(portEvtBadgeTryAsk, LW(12), LW(0))
+    IF_INT_NOT_EQUAL(LW(0), 0)
+        CALL(evt_msg_select, 1, LW(0))
+        CALL(portEvtBadgeTryPick, LW(0))
+    ELSE
+        CALL(evt_msg_select, 0, STRING("badgeshop_24"))
+    END_IF
+    IF_INT_EQUAL(LW(0), 2)
+        CALL(evt_win_coin_off, LW(8))
+        SET_VALUE(LW(0), LW(12))
+        CALL_CHILD(portBadgeTryEvt)
+        GOTO(70)
+    END_IF
+#else
     CALL(evt_msg_select, 0, STRING("badgeshop_24"))
+#endif
     IF_INT_EQUAL(LW(0), 1)
         CALL(evt_msg_print_add, 0, STRING("badgeshop_22"))
         CALL(evt_win_coin_off, LW(8))
@@ -3581,6 +3636,9 @@ EVT_BEGIN(evt_badge_dummy)
     CALL(evt_mario_normalize)
     SET_VALUE(LW(10), LW(0))
     CALL(disp_off, LW(10))
+#ifdef TARGET_PC
+    LABEL(70) /* (back here after a try: the price asked again) */
+#endif
     CALL(evt_set_dir_to_target, STRING("バッジ店員"), STRING("mario"))
     CALL(evt_mario_set_dir_npc, STRING("バッジ店員"))
     CALL(evt_win_coin_on, 0, LW(8))
@@ -3591,7 +3649,24 @@ EVT_BEGIN(evt_badge_dummy)
     ELSE
         CALL(evt_msg_print_insert, 0, STRING("badgeshop_00"), 0, STRING("バッジ店員"), LW(11), LW(13), LW(14))
     END_IF
+#ifdef TARGET_PC
+    /* Try a badge before you buy (port/include/port/badge_try.h): Yes / Try it first / No, and the try */
+    CALL(portEvtBadgeTryAsk, LW(12), LW(0))
+    IF_INT_NOT_EQUAL(LW(0), 0)
+        CALL(evt_msg_select, 1, LW(0))
+        CALL(portEvtBadgeTryPick, LW(0))
+    ELSE
+        CALL(evt_msg_select, 0, STRING("badgeshop_24"))
+    END_IF
+    IF_INT_EQUAL(LW(0), 2)
+        CALL(evt_win_coin_off, LW(8))
+        SET_VALUE(LW(0), LW(12))
+        CALL_CHILD(portBadgeTryEvt)
+        GOTO(70)
+    END_IF
+#else
     CALL(evt_msg_select, 0, STRING("badgeshop_24"))
+#endif
     IF_INT_EQUAL(LW(0), 1)
         CALL(evt_msg_print_add, 0, STRING("badgeshop_22"))
         CALL(evt_win_coin_off, LW(8))
@@ -4519,7 +4594,11 @@ static ShopDb trade_list[] = {
 /** Shopkeeper of the item shop in house 02: name and the shop's message keys. */
 static ShopperData35 shopper_data = {
     "店長", // name
+#ifdef TARGET_PC
+    portTreasureMapShopTalk, NULL, // fook_evt (the weekly treasure map: port/include/port/b2_adventure.h)..buy_evt
+#else
     NULL, NULL, // fook_evt..buy_evt
+#endif
     {"gor_shop1_00", "gor_shop1_01", "gor_shop1_02", "gor_shop1_03", "gor_shop1_04", "gor_shop1_05", "gor_shop1_06", "gor_shop1_07", "gor_shop1_08", "gor_shop1_09", "gor_shop1_10", "gor_shop1_11", "gor_shop1_12", "gor_shop1_13", "gor_shop1_14", "gor_shop1_15", "gor_shop1_16", "gor_shop1_17", "gor_shop1_18", "gor_shop1_19", "gor_shop1_20", "gor_shop1_21", "gor_shop1_22", "gor_shop1_23", "gor_shop1_24", "gor_shop1_25", "gor_shop1_26", "gor_shop1_27", "gor_shop1_28", "gor_shop1_29", "gor_shop1_30", "gor_shop1_31", "gor_shop1_32", "gor_shop1_33", "gor_shop1_34"}, // msgs
 };
 
@@ -5805,6 +5884,10 @@ static EVT_BEGIN(minnnanokoe_evt)
     WAIT_MS(7000)
     // A star stone rises out of the circle and spins as the voices theme starts.
     CALL(starstone_entry, 0, -50, 250)
+#ifdef TARGET_PC
+    // Paper Cut: the remake look paints the seven stones flat white as they come out of the circle
+    CALL(portEvtRemakeEvfStarWhite, 1)
+#endif
     SET_FLOAT_VALUE(GW(0), FLOAT(0.0f))
     SET_FLOAT_VALUE(GW(1), FLOAT(-50.0f))
     SET_FLOAT_VALUE(GW(2), FLOAT(250.0f))
@@ -5835,6 +5918,10 @@ static EVT_BEGIN(minnnanokoe_evt)
             BREAK_LOOP
         END_IF
     END_LOOP
+#ifdef TARGET_PC
+    // Paper Cut: risen, the stones' white fades out over a second (the remake look)
+    CALL(portEvtRemakeEvfStarWhite, 0)
+#endif
     // The stone pulses in height while the camera pushes in.
     SET_VALUE(GF(0), 0)
     SET_VALUE(GF(1), 0)
@@ -7407,6 +7494,7 @@ static s32 naniga_okorukana_cook(void) {
  * a player's report, Zess T.'s two-ingredient recipes on Windows). */
 #ifdef TARGET_PC
 #define COOK_ARG(w) (w)
+static int sPcCookQuiet; /* Cook from the recipe book's look-ups (pc_book_*): cook_chk2's log line kept quiet */
 #else
 #define COOK_ARG(w) ((volatile u32)(w))
 #endif
@@ -7615,8 +7703,11 @@ static USER_FUNC(cook_chk2) {
             // FAKE: volatile cast, see cook_chk.
             evtSetValue(event, COOK_ARG(args[2]), itemNameToID(R_cookbook_recipe_table[i].out));
 #ifdef TARGET_PC
-            printf("[cook] recipe %u: 0x%x + 0x%x -> 0x%x\n", (unsigned)i, (unsigned)item1, (unsigned)item2,
-                   (unsigned)evtGetValue(event, args[2])); /* (testpass: cook_*.json) */            fflush(stdout);
+            if (!sPcCookQuiet) { /* (not the recipe book's look through the bag: pc_book_*) */
+                printf("[cook] recipe %u: 0x%x + 0x%x -> 0x%x\n", (unsigned)i, (unsigned)item1, (unsigned)item2,
+                       (unsigned)evtGetValue(event, args[2])); /* (testpass: cook_*.json) */
+                fflush(stdout);
+            }
 #endif
             return EVT_RETURN_DONE;
         }
@@ -7739,6 +7830,36 @@ static BOOL chkCookItem(s32 item) {
  * picked), ends it with -1 and returns the count in args[1].
  * args[0] is the pouch slot to leave out (the item id in the demos).
  */
+#ifdef TARGET_PC
+/* an item one of Zess T.'s recipes takes (R_simple_recipe_table's, R_cookbook_recipe_table's, the Mystery) */
+static int pc_cook_ingredient(s32 item) {
+    const char* id;
+    u32 i;
+    if (item <= 0 || item >= ITEM_MAX) {
+        return 0;
+    }
+    if (item == 163) {
+        return 1;
+    }
+    id = itemDataTable[item].id;
+    if (id == NULL) {
+        return 0;
+    }
+    for (i = 0; i < sizeof(R_simple_recipe_table) / sizeof(R_simple_recipe_table[0]); i++) {
+        if (R_simple_recipe_table[i].ingredient != NULL && strcmp(id, R_simple_recipe_table[i].ingredient) == 0) {
+            return 1;
+        }
+    }
+    for (i = 0; i < sizeof(R_cookbook_recipe_table) / sizeof(R_cookbook_recipe_table[0]); i++) {
+        if ((R_cookbook_recipe_table[i].a != NULL && strcmp(id, R_cookbook_recipe_table[i].a) == 0) ||
+            (R_cookbook_recipe_table[i].b != NULL && strcmp(id, R_cookbook_recipe_table[i].b) == 0)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
+
 static USER_FUNC(make_item_tbl) {
     EvtWord* args = event->args;
     s32 skip = evtGetValue(event, args[0]);
@@ -7765,6 +7886,18 @@ static USER_FUNC(make_item_tbl) {
             }
         }
     }
+#ifdef TARGET_PC
+    /* an Archipelago seed's Cooksanity: every ingredient Mario has ever had, held or not (port/include/port/ap_native.h;
+       one not held is listed past the pouch's, so the hand-over by index takes nothing: evt_pouch.c, mario_pouch.c) */
+    if (portApNativeOn() && portApNativeOption(PORT_AP_OPT_COOKSANITY)) {
+        for (item = 1; item < 256 && n < (s32)(sizeof(item_tbl) / sizeof(item_tbl[0])) - 1; item++) {
+            if (portApCookEverHad(item) && !pouchCheckItem(item) && pc_cook_ingredient(item)) {
+                item_tbl[n] = item;
+                n++;
+            }
+        }
+    }
+#endif
     item_tbl[n] = -1;
     evtSetValue(event, args[1], n);
     return EVT_RETURN_DONE;
@@ -7843,6 +7976,335 @@ static USER_FUNC(cook_effect) {
     }
     return EVT_RETURN_DONE;
 }
+
+#if defined(TARGET_PC) && VERSION >= VERSION_JP
+/* --- Cook from the recipe book (port/include/port/recipe_cook.h; the setting "recipe_cook") ---
+ * "Want me to cook?" gains a row for a dish the recipe book has (cooked before on this file). The bag is tried
+ * through her own look-ups, cook_chk and cook_chk2, as cooking_evt would run them (the one-ingredient dish before
+ * or after the cookbook Trouble: result or result2; two ingredients only once GSWF_TROUBLE_18_SOLVED; Tayce T.'s,
+ * Paper Cut's and the Japanese release's recipes, Paper Mario 64's four pairs: whatever they answer now). The
+ * Mystery is never used (its dish is chance). The pick is the cheapest the bag can make (sell prices); it is then
+ * her own flow from LABEL(3): the confirm, the ingredients by their slots, the scene, the dish and its flag. */
+
+#define PC_BOOK_BAG_MAX 64
+#define PC_BOOK_DISH_IDS 0x200
+
+typedef struct PcBookBag {
+    s32 item, slot; /* an item held and its first slot (pouchHaveItem's index: N_evt_pouch_remove_item_index's) */
+} PcBookBag;
+
+static BOOL pcBookSolved(EventEntry* event) {
+    return evtGetValue(event, GSWF(GSWF_TROUBLE_18_SOLVED)) != 0;
+}
+
+/* the dish she makes now of item alone (cook_chk's answer, as cooking_evt takes it), 0 none */
+static s32 pcBookCookOne(EventEntry* event, s32 item) {
+    EvtWord* const saved = event->args;
+    const EvtWord keep6 = evtGetValue(event, LW(6)), keep7 = evtGetValue(event, LW(7));
+    EvtWord args[3];
+    s32 dish;
+    args[0] = item;
+    args[1] = LW(6);
+    args[2] = LW(7);
+    event->args = args;
+    cook_chk(event, TRUE);
+    event->args = saved;
+    dish = (s32)evtGetValue(event, pcBookSolved(event) ? LW(7) : LW(6));
+    evtSetValue(event, LW(6), keep6);
+    evtSetValue(event, LW(7), keep7);
+    return dish;
+}
+
+/* the dish she makes now of a and b together (cook_chk2's answer), 0 none (her Mistake) */
+static s32 pcBookCookTwo(EventEntry* event, s32 a, s32 b) {
+    EvtWord* const saved = event->args;
+    const EvtWord keep6 = evtGetValue(event, LW(6));
+    EvtWord args[3];
+    s32 dish;
+    args[0] = a;
+    args[1] = b;
+    args[2] = LW(6);
+    event->args = args;
+    sPcCookQuiet = 1;
+    cook_chk2(event, TRUE);
+    sPcCookQuiet = 0;
+    event->args = saved;
+    dish = (s32)evtGetValue(event, LW(6));
+    evtSetValue(event, LW(6), keep6);
+    return dish;
+}
+
+/* the bag's items, each once (not the Mystery), with their first slots */
+static int pcBookBag(PcBookBag* out, int max) {
+    const s32 cnt = pouchGetHaveItemCnt();
+    int i, j, n = 0;
+    for (i = 0; i < cnt && n < max; i++) {
+        const s32 item = pouchHaveItem(i);
+        if (item <= 0 || item == ITEM_MYSTERY) {
+            continue;
+        }
+        for (j = 0; j < n && out[j].item != item; j++) {
+        }
+        if (j == n) {
+            out[n].item = item;
+            out[n++].slot = i;
+        }
+    }
+    return n;
+}
+
+static s32 pcBookCost(s32 item) {
+    return item > 0 && item < PORT_ITEM_TABLE_SIZE ? (s32)itemDataTable[item].sell_price : 0;
+}
+
+/* the cheapest way the bag makes dish now: TRUE with the ingredients (b 0 for one) and their slots */
+static BOOL pcBookFind(EventEntry* event, s32 dish, s32* a, s32* sa, s32* b, s32* sb) {
+    PcBookBag bag[PC_BOOK_BAG_MAX];
+    const int n = pcBookBag(bag, PC_BOOK_BAG_MAX);
+    const BOOL two = pcBookSolved(event);
+    s32 best = 0x7FFFFFFF;
+    int i, j;
+    for (i = 0; i < n; i++) {
+        if (pcBookCookOne(event, bag[i].item) == dish && pcBookCost(bag[i].item) < best) {
+            best = pcBookCost(bag[i].item);
+            *a = bag[i].item;
+            *sa = bag[i].slot;
+            *b = 0;
+            *sb = -1;
+        }
+    }
+    for (i = 0; two && i < n; i++) {
+        for (j = i + 1; j < n; j++) {
+            const s32 cost = pcBookCost(bag[i].item) + pcBookCost(bag[j].item);
+            if (cost < best && pcBookCookTwo(event, bag[i].item, bag[j].item) == dish) {
+                best = cost;
+                *a = bag[i].item;
+                *sa = bag[i].slot;
+                *b = bag[j].item;
+                *sb = bag[j].slot;
+            }
+        }
+    }
+    return best != 0x7FFFFFFF;
+}
+
+/* every dish the bag makes now (can[dish] set) */
+static void pcBookMakeable(EventEntry* event, unsigned char* can) {
+    PcBookBag bag[PC_BOOK_BAG_MAX];
+    const int n = pcBookBag(bag, PC_BOOK_BAG_MAX);
+    int i, j;
+    s32 dish;
+    memset(can, 0, PC_BOOK_DISH_IDS);
+    for (i = 0; i < n; i++) {
+        dish = pcBookCookOne(event, bag[i].item);
+        if (dish > 0 && dish < PC_BOOK_DISH_IDS) {
+            can[dish] = 1;
+        }
+    }
+    if (!pcBookSolved(event)) {
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        for (j = i + 1; j < n; j++) {
+            dish = pcBookCookTwo(event, bag[i].item, bag[j].item);
+            if (dish > 0 && dish < PC_BOOK_DISH_IDS) {
+                can[dish] = 1;
+            }
+        }
+    }
+}
+
+/* the recipe book's cooked dishes, in its order (port/src/common/qol_pc.c portRecipeAt): the game's (their Recipe
+ * Log flags), then Tayce T.'s while Paper Mario 64's recipes are on; never the Mistake (made by no recipe) */
+static int pcBookDishes(s32* out, int max) {
+    int i, n = 0;
+    for (i = WIN_RECIPE_MIN; i < ITEM_MAX && n < max; i++) {
+        if (i != ITEM_MISTAKE && itemDataTable[i].type_sort_order != -1 &&
+            swGet(WIN_RECIPE_COOKED_SW(i - WIN_RECIPE_MIN))) {
+            out[n++] = i;
+        }
+    }
+    if (portPm64FoodActive()) {
+        for (i = 0; i < portPm64DishCount() && n < max; i++) {
+            if (portPm64FoodCooked(PORT_PM64_FOOD_MIN + i)) {
+                out[n++] = PORT_PM64_FOOD_MIN + i;
+            }
+        }
+    }
+    return n;
+}
+
+static const char* pcBookName(s32 item) {
+    const char* name = msgSearch(itemDataTable[item].name);
+    return name != NULL ? name : "?";
+}
+
+/* args[0]: the "Want me to cook?" choice with the recipe book's row (Yes 0, the book 1, No 2), or 0 for the
+ * game's own (the setting off, nothing in the book yet) */
+static USER_FUNC(pc_book_offer) {
+    s32 dishes[PORT_RECIPE_COOK_MAX];
+    const char* choice = NULL;
+    if (portRecipeCookOn() && pcBookDishes(dishes, PORT_RECIPE_COOK_MAX) > 0) {
+        choice = portRecipeCookChoice(msgSearch("gor_01_select"));
+    }
+    evtSetValue(event, event->args[0], (EvtWord)choice);
+    return EVT_RETURN_DONE;
+}
+
+/* sets the list (the dishes the bag makes now first, the rest greyed); args[0] how many, args[1] her line */
+static USER_FUNC(pc_book_list) {
+    static unsigned char can[PC_BOOK_DISH_IDS];
+    s32 dishes[PORT_RECIPE_COOK_MAX];
+    int ids[PORT_RECIPE_COOK_MAX], grey[PORT_RECIPE_COOK_MAX];
+    const int n = pcBookDishes(dishes, PORT_RECIPE_COOK_MAX);
+    int i, k = 0, ready = 0;
+    pcBookMakeable(event, can);
+    for (i = 0; i < n; i++) { /* the ones she can make now, then the rest: each in the book's order */
+        if (dishes[i] < PC_BOOK_DISH_IDS && can[dishes[i]]) {
+            ids[k] = dishes[i];
+            grey[k++] = 0;
+        }
+    }
+    ready = k;
+    for (i = 0; i < n; i++) {
+        if (!(dishes[i] < PC_BOOK_DISH_IDS && can[dishes[i]])) {
+            ids[k] = dishes[i];
+            grey[k++] = 1;
+        }
+    }
+    portRecipeCookSetList(ids, grey, k);
+    printf("[recipe cook] book: %d dishes, %d the bag can make now\n", k, ready);
+    fflush(stdout);
+    evtSetValue(event, event->args[0], k);
+    {
+        /* (added to her question's window: a page of its own, as her "Which item?" line) */
+        static char sLine[800];
+        snprintf(sLine, sizeof(sLine), "<p>%s",
+                 portRecipeCookSay(0, "Which dish from your recipe book?",
+                                   NULL, NULL, NULL, "<o>"));
+        evtSetValue(event, event->args[1], (EvtWord)sLine);
+    }
+    return EVT_RETURN_DONE;
+}
+
+/* her line when the bag can't make dish: the recipe nearest to it (most of its ingredients held) and what's
+ * missing from it */
+static const char* pcBookMissing(EventEntry* event, s32 dish) {
+    const BOOL two = pcBookSolved(event);
+    s32 bestA = 0, bestB = 0, a, b;
+    int bestHeld = -1, needsTwo = 0;
+    u32 i;
+    /* one ingredient: the game's table's (as cook_chk answers now) */
+    for (i = 0; i < sizeof(R_simple_recipe_table) / sizeof(R_simple_recipe_table[0]); i++) {
+        a = R_simple_recipe_table[i].ingredient != NULL ? itemNameToID(R_simple_recipe_table[i].ingredient) : 0;
+        if (a != 0 && a != ITEM_MYSTERY && pcBookCookOne(event, a) == dish) {
+            const int held = pouchCheckItem((u32)a) > 0;
+            if (held > bestHeld) {
+                bestHeld = held;
+                bestA = a;
+                bestB = 0;
+            }
+        }
+    }
+    /* two: the cookbook's (as cook_chk2 answers now: Paper Mario 64's four pairs may be taken) */
+    for (i = 0; i < sizeof(R_cookbook_recipe_table) / sizeof(R_cookbook_recipe_table[0]); i++) {
+        if (R_cookbook_recipe_table[i].a == NULL || R_cookbook_recipe_table[i].b == NULL ||
+            R_cookbook_recipe_table[i].out == NULL || itemNameToID(R_cookbook_recipe_table[i].out) != dish) {
+            continue;
+        }
+        a = itemNameToID(R_cookbook_recipe_table[i].a);
+        b = itemNameToID(R_cookbook_recipe_table[i].b);
+        if (a == 0 || b == 0 || a == b || a == ITEM_MYSTERY || b == ITEM_MYSTERY) {
+            continue;
+        }
+        if (!two) {
+            needsTwo = 1;
+            continue;
+        }
+        if (pcBookCookTwo(event, a, b) == dish) {
+            const int held = (pouchCheckItem((u32)a) > 0) + (pouchCheckItem((u32)b) > 0);
+            if (held > bestHeld) {
+                bestHeld = held;
+                bestA = a;
+                bestB = b;
+            }
+        }
+    }
+    /* Tayce T.'s (its first recipe) */
+    if (portPm64FoodIs(dish) && portPm64RecipeHint(dish, &a, &b) && a > 0 && a != ITEM_MYSTERY) {
+        int ok = 0;
+        if (b == 0) {
+            ok = pcBookCookOne(event, a) == dish;
+        } else if (two) {
+            ok = pcBookCookTwo(event, a, b) == dish;
+        } else {
+            needsTwo = 1;
+        }
+        if (ok) {
+            const int held = (pouchCheckItem((u32)a) > 0) + (b != 0 && pouchCheckItem((u32)b) > 0);
+            if (held > bestHeld) {
+                bestHeld = held;
+                bestA = a;
+                bestB = b;
+            }
+        }
+    }
+    if (bestA == 0) {
+        printf("[recipe cook] 0x%x: no recipe now%s\n", (unsigned)dish, needsTwo ? " (two ingredients)" : "");
+        fflush(stdout);
+        return needsTwo ? portRecipeCookSay(1, "%s takes two ingredients, and I only cook with one for now.",
+                                            pcBookName(dish), NULL, NULL, "<k>")
+                        : portRecipeCookSay(1, "Hmm... I can't think of a way to make %s right now.",
+                                            pcBookName(dish), NULL, NULL, "<k>");
+    }
+    printf("[recipe cook] 0x%x: missing from 0x%x + 0x%x\n", (unsigned)dish, (unsigned)bestA, (unsigned)bestB);
+    fflush(stdout);
+    /* (the ingredients she needs with the game's own articles: "a Fire Flower"; the dish and the one held bare) */
+    {
+        static char sNeedA[256], sNeedB[256];
+        if (bestB == 0) {
+            return portRecipeCookSay(1, "For %s, I need %s, and you don't have one.", pcBookName(dish),
+                                     portRecipeCookAnItem(pcBookName(bestA), sNeedA, sizeof(sNeedA)), NULL, "<k>");
+        }
+        if (bestHeld == 1) { /* one of the two held: the other named */
+            const BOOL haveA = pouchCheckItem((u32)bestA) > 0;
+            return portRecipeCookSay(
+                1, "For %s, I need %s to go with your %s.", pcBookName(dish),
+                portRecipeCookAnItem(pcBookName(haveA ? bestB : bestA), sNeedA, sizeof(sNeedA)),
+                pcBookName(haveA ? bestA : bestB), "<k>");
+        }
+        return portRecipeCookSay(1, "For %s, I need %s and %s, and you don't have either.", pcBookName(dish),
+                                 portRecipeCookAnItem(pcBookName(bestA), sNeedA, sizeof(sNeedA)),
+                                 portRecipeCookAnItem(pcBookName(bestB), sNeedB, sizeof(sNeedB)), "<k>");
+    }
+}
+
+/* args: [0] the dish picked; out [1] the first ingredient, [2] its slot, [3] the second (0 none), [4] its slot as
+ * cooking_evt takes it (after the first's removal), [5] 1 when the bag makes it, else 0 and [6] her line */
+static USER_FUNC(pc_book_pick) {
+    EvtWord* args = event->args;
+    const s32 dish = (s32)evtGetValue(event, args[0]);
+    s32 a = 0, sa = -1, b = 0, sb = -1;
+    if (!pcBookFind(event, dish, &a, &sa, &b, &sb)) {
+        evtSetValue(event, args[5], 0);
+        evtSetValue(event, args[6], (EvtWord)pcBookMissing(event, dish));
+        return EVT_RETURN_DONE;
+    }
+    if (b != 0 && sb > sa) {
+        sb--; /* (N_evt_pouch_remove_item_index takes the first out first: the slots after it move up one) */
+    }
+    evtSetValue(event, args[1], a);
+    evtSetValue(event, args[2], sa);
+    evtSetValue(event, args[3], b);
+    evtSetValue(event, args[4], b != 0 ? sb : -1);
+    evtSetValue(event, args[5], 1);
+    portDiscoverUsed("recipe_cook");
+    printf("[recipe cook] 0x%x from 0x%x (slot %d) + 0x%x (slot %d)\n", (unsigned)dish, (unsigned)a, (int)sa,
+           (unsigned)b, (int)sb);
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+#endif
 
 /**
  * Zess T. cooking animation: she walks to the stove, stirs and chops with cooking sounds,
@@ -8124,7 +8586,23 @@ EVT_BEGIN(cooking_evt)
     END_IF
     SET_VALUE(LSWF(1), 1)
     // Mario answers whether he wants her to cook something.
+#if defined(TARGET_PC) && VERSION >= VERSION_JP
+    // Cook from the recipe book (port/include/port/recipe_cook.h): a row for it between her Yes and No
+    CALL(pc_book_offer, LW(5))
+    IF_INT_EQUAL(LW(5), 0)
+        CALL(evt_msg_select, 0, STRING("gor_01_select"))
+    ELSE
+        CALL(evt_msg_select, MSG_PRINT_DIRECT, LW(5))
+        IF_INT_EQUAL(LW(0), 1)
+            GOTO(10)
+        END_IF
+        IF_INT_EQUAL(LW(0), 2)
+            SET_VALUE(LW(0), 1)
+        END_IF
+    END_IF
+#else
     CALL(evt_msg_select, 0, STRING("gor_01_select"))
+#endif
     IF_INT_EQUAL(LW(0), 1)
         GOTO(0)
     END_IF
@@ -8289,12 +8767,48 @@ EVT_BEGIN(cooking_evt)
     END_SWITCH
     // She hands over the dish; the recipe log is unlocked and she invites Mario to come back.
     CALL(evt_msg_print_add, 0, STRING("gor_01_cook_022"))
+#ifdef TARGET_PC
+    // an Archipelago seed's Cooksanity: a recipe's first dish is that place's item (port/include/port/ap_native.h)
+    CALL(pc_ap_cooked, LW(2), LW(10))
+    CALL(evt_item_entry, STRING("cook"), LW(10), 0, -1000, 0, ITEM_ENTRY_FIXED_NO_TOUCH, -1, 0)
+#else
     CALL(evt_item_entry, STRING("cook"), LW(2), 0, -1000, 0, ITEM_ENTRY_FIXED_NO_TOUCH, -1, 0)
+#endif
     CALL(evt_item_get_item, STRING("cook"))
     SET_VALUE(GSWF(GSWF_RECIPE_LOG_UNLOCKED), 1)
     CALL(cooking_flag, LW(2))
     CALL(evt_msg_print, 0, STRING("gor_01_cook_023"), 0, STRING("ナンシー"))
     GOTO(5)
+#if defined(TARGET_PC) && VERSION >= VERSION_JP
+    // Cook from the recipe book: her line, then the book's dishes in her ingredient window (those the bag makes
+    // now first, the rest greyed). A dish the bag makes goes to her own confirm (LABEL(3)) with its ingredients and
+    // slots in LW(14), LW(11), LW(15), LW(12); one it doesn't: she says what's missing and the list is back.
+    LABEL(10)
+    CALL(pc_book_list, LW(5), LW(6))
+    CALL(evt_msg_print_add, MSG_PRINT_DIRECT, LW(6))
+    LABEL(11)
+    CALL(evt_win_item_select, 1, PORT_SELECT_RECIPE_BOOK, LW(0), LW(1))
+    // her question's window, stopped at its <o> under the list, closed: a pick by the pointer is no A for it
+    // (by a controller the pick's A has already closed it: then this does nothing)
+    CALL(evt_msg_continue)
+    IF_INT_EQUAL(LW(0), -1)
+        // backing out, as from her ingredient list: "Don't want anything cooked?"
+        CALL(evt_msg_print, 0, STRING("gor_01_cook_008"), 0, STRING("ナンシー"))
+        CALL(evt_msg_select, 0, STRING("gor_01_select"))
+        IF_INT_EQUAL(LW(0), 0)
+            GOTO(0)
+        END_IF
+        CALL(evt_msg_continue)
+        GOTO(11)
+    END_IF
+    CALL(pc_book_pick, LW(0), LW(14), LW(11), LW(15), LW(12), LW(5), LW(6))
+    IF_INT_EQUAL(LW(5), 0)
+        CALL(evt_msg_print, MSG_PRINT_DIRECT, LW(6), 0, STRING("ナンシー"))
+        GOTO(11)
+    END_IF
+    SET_VALUE(LF(0), 0)
+    GOTO(3)
+#endif
     // Mario declined to have anything cooked: she is let down.
     LABEL(0)
     CALL(evt_msg_print_add, 0, STRING("gor_01_cook_006"))
@@ -8330,6 +8844,15 @@ static USER_FUNC(chk_cook_msg) {
     evtSetValue(event, args[1], msg);
     return EVT_RETURN_DONE;
 }
+
+#ifdef TARGET_PC
+/** args[1]: what Zess T. hands over for dish args[0]: an Archipelago seed's item the first time its recipe is cooked
+ * (Cooksanity), else the dish. */
+static USER_FUNC(pc_ap_cooked) {
+    evtSetValue(event, event->args[1], portApCookedItem(event, evtGetValue(event, event->args[0])));
+    return EVT_RETURN_DONE;
+}
+#endif
 
 /** Marks dish args[0] as cooked in the recipe log (swSet with the item number minus 114). */
 static USER_FUNC(cooking_flag) {

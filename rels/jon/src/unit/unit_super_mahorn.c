@@ -22,6 +22,9 @@
 #include "battle/battle_database_common.h"
 #include "evt/evt_eff.h"
 #include "evt/evt_sub.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of the Dark Wizzerd and its copies (btlevtcmd_SetUnitWork / GetUnitWork, unit->work)
 enum {
@@ -647,6 +650,9 @@ static EVT_BEGIN(attack_event)
             ADD(LW(0), 8)
             SUBTRACT(LW(0), 1)
             CALL(evt_sub_random, LW(0), LW(1))
+#ifdef TARGET_PC
+            CALL(btlevtcmd_port_SmartPick, LW(1), SF_ROLES8(SF_PLAIN, SF_PLAIN, SF_ALL, SF_POWER_UP, SF_DEF_UP, SF_HIDE, SF_DODGY, SF_HEAL), SF_ROLL, 8, 30, 60, 10, 8, 8, 8, 8, 8) // Smarter enemies (port/smart_foes.h)
+#endif
             SET_VALUE(LW(0), 30)
             IF_INT_LESS(LW(1), LW(0))
                 SET_VALUE(LW(9), PTR(&weapon_mahorn_attack_punch))

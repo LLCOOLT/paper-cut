@@ -92,7 +92,7 @@ static EVT_BEGIN(mario_fly)
         END_IF
     END_INLINE_EVENT
     WAIT_MS(1000)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     SWITCH(LW(0))
         CASE_EQUAL(0)
         CASE_EQUAL(1)

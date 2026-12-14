@@ -47,3 +47,8 @@ SequenceType seqGetSeq(void);
 SequenceType seqGetPrevSeq(void);
 SequenceType seqGetNextSeq(void);
 BOOL seqCheckSeq(void);
+#ifdef TARGET_PC
+/* set just before the game's own map change (a door, evt_bero_mapchange; a fall's reload, marioBottomless): seqSetSeq
+   leaves the music to the rooms' scripts then; any other from the field is the port's (port/music.h) */
+extern int gPortMapChangeByGame;
+#endif

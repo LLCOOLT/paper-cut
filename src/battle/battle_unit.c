@@ -24,6 +24,8 @@
 #endif
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/battle_notes.h"
+#include "port/ap_native.h"
 #include "port/brothers.h"
 #include "port/toggles.h"
 #include "port/enemy_variant.h"
@@ -31,6 +33,7 @@
 #include "port/rules.h"
 #include "port/remake_3d.h"
 #include "port/remake_battle_pose.h"
+#include "port/battlex.h"
 #include "port/pm64_media.h"
 #include "battle/battle_event_cmd.h"
 #include <stdio.h>
@@ -155,6 +158,12 @@ BattleUnit* PORT_HOOKABLE(BtlUnit_Entry)(BattleUnitSetup* setup) {
     unit->maxHp = unit->baseMaxHp;
 #ifdef TARGET_PC
     unit->currentHp = unit->baseMaxHp;
+    /* tests ($TTYD_BATTLE_UNIT_LOG): each unit's kind and HP as it enters (a code mod's enemy stats, mods.cpp) */
+    if (getenv("TTYD_BATTLE_UNIT_LOG") != NULL) {
+        printf("[battle] unit %s: %d HP (its kind's %d)\n", unit->kindParams->name != NULL ? unit->kindParams->name : "?",
+               (int)unit->maxHp, (int)setup->unitKindParams->maxHp);
+        fflush(stdout);
+    }
 #else
     unit->currentHp = setup->unitKindParams->maxHp;
 #endif
@@ -2034,6 +2043,13 @@ void PORT_HOOKABLE(BtlUnit_SetFp)(BattleUnit* unit, s32 value) {
 
 /** Adds HP to the unit, capped at its max HP (no lower bound, so a negative value can take HP below 0). */
 void PORT_HOOKABLE(BtlUnit_RecoverHp)(BattleUnit* unit, s32 value) {
+#ifdef TARGET_PC
+    {
+        /* Battle log: what it really gave, the cap counted (port/include/port/battle_notes.h) */
+        const s32 room = unit->maxHp - unit->currentHp;
+        portBattleLogRecover(unit, value < room ? value : room, 0);
+    }
+#endif
     unit->currentHp += value;
     if (unit->currentHp > unit->maxHp) {
         unit->currentHp = unit->maxHp;
@@ -2053,6 +2069,9 @@ void PORT_HOOKABLE(BtlUnit_RecoverFp)(BattleUnit* unit, s32 value) {
         max = BtlUnit_GetMaxFp(unit);
         fp = &unit->currentFp;
     }
+#ifdef TARGET_PC
+    portBattleLogRecover(unit, 0, value < max - *fp ? value : max - *fp); /* Battle log (port/battle_notes.h) */
+#endif
     *fp += value;
     if (*fp > max) {
         *fp = max;
@@ -2094,6 +2113,7 @@ s32 PORT_HOOKABLE(BtlUnit_GetWeaponCost)(BattleUnit* unit, BattleWeapon* weapon)
     s32 count;
 #ifdef TARGET_PC
     int pm64 = 0, pm64Fp = 0;
+    cost = portApWeaponFp(weapon, cost); /* an Archipelago seed's badge and partner FP (port/ap_native.h) */
 #endif
 
     if (weapon->itemId) {
@@ -2550,9 +2570,15 @@ void PORT_HOOKABLE(BtlUnit_HpGaugeMain)(BattleUnit* unit) {
 BOOL PORT_HOOKABLE(BtlUnit_EnemyItemCanUseCheck)(s32 item) {
     s32* table = _enemy_can_use_item_table;
 
+#ifdef TARGET_PC
+    if ((item >= 0xF0 && item < 0x153) || portItemIsBadge(item)) {
+        return item;
+    }
+#else
     if (item >= 0xF0 && item < 0x153) {
         return item;
     }
+#endif
     while (*table) {
         if (*table == item) {
             return item;

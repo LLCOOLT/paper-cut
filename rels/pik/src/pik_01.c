@@ -187,7 +187,7 @@ EVT_BEGIN(evt_powan)
     WAIT_FRAMES(1)
     CALL(evt_party_stop, 0)
     WAIT_MS(300)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     SWITCH(LW(0))
         CASE_EQUAL(1)
         // Mario's partner comments.
@@ -233,7 +233,7 @@ EVT_BEGIN(evt_powan)
         CALL(evt_mario_set_dir, 270, 200, 0)
     END_INLINE_EVENT
     CALL(evt_npc_move_position, STRING("ポワン探偵"), 159, -171, 0, FLOAT(50.0f), 1)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     SWITCH(LW(0))
         CASE_EQUAL(1)
         // Mario's partner comments again.

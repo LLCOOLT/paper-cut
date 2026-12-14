@@ -24,6 +24,9 @@
 #include "evt/evt_msg.h"
 #include "evt/evt_sub.h"
 #include "las.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of Bowser.
 enum {
@@ -59,7 +62,11 @@ static EvtWord damage_event[22];
 static EvtWord dead_event[172];
 static EvtWord phase_event[134];
 static EvtWord harf_hp_event[94];
+#ifdef TARGET_PC
+static EvtWord attack_event[110 + 6]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[110];
+#endif
 static EvtWord hip_attack_event[VERSION_PICK(431, 432)];
 static EvtWord bite_attack_event[278];
 static EvtWord critical_bite_attack_event[261];
@@ -687,6 +694,9 @@ static EVT_BEGIN(attack_event)
         CALL(btlevtcmd_DrawLots, LW(0), 4, 20, 30, 0, 30)
 #else
         CALL(btlevtcmd_DrawLots, LW(0), 4, 20, 20, 0, 40)
+#endif
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES4(SF_PLAIN, SF_PLAIN, SF_PLAIN, SF_ALL), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
 #endif
         SWITCH(LW(0))
             CASE_EQUAL(0)

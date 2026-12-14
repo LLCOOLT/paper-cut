@@ -6,6 +6,11 @@
 #include "port/results.h"
 #include "port/statesync.h"
 #include "port/pm64_media.h" /* portIconFrameSize: a Paper Mario 64 badge's icon at its frame's size */
+#include "port/members.h" /* a new look on the partner out: it goes and comes back (portMemberRelookDone) */
+#include "port/look_hp.h" /* the item menu's targets (portMemberItemTargets) */
+#include "port/alone.h"   /* Mario alone: a switch to nobody (100-102) */
+/* Mario alone: the switch going alone (100-102: the goodbye with no hello), and the partner who rests */
+static int sAloneGoing, sAloneLast;
 #endif
 #include "port_hook.h"
 #include "win/win_main.h"
@@ -114,6 +119,7 @@ static USER_FUNC(itemUseFunc);
 #include "port/companion.h"
 #include "port/companion_menu.h"
 #include "port/port_text.h"
+#include "port/menu_tap.h" /* portMenuLectureClick */
 #include "driver/mapdrv.h"
 #include <stdio.h>
 /* winFontSet & co.: what they make of Paper Cut's text (the format or a %s of it) is Paper Cut's
@@ -416,7 +422,7 @@ void PORT_HOOKABLE(winMain)(void) {
                     } else
 #endif
                     if (mario->characterId == 0 &&
-                        (quickSwap = portQuickSwapPoll(!marioBgmodeChk() ? marioGetParty() : mario->prevPartyMemberId[0])) >= 0) {
+                        (quickSwap = portQuickSwapPoll(portAloneCurrent(!marioBgmodeChk() ? marioGetParty() : mario->prevPartyMemberId[0]))) >= 0) {
                         wp->menuSel = 1;
                     } else
 #endif
@@ -646,9 +652,31 @@ void PORT_HOOKABLE(winMain)(void) {
             }
 #endif
             case 100:
+#ifdef TARGET_PC
+                /* Mario alone (port/alone.h): the Party tab's A on the partner out, or the wheel's Alone (0): the
+                   partner's goodbye with no hello after it (a background room's: none out, only remembered) */
+                if (portAloneTake() || wp->party.partyIds[wp->party.cursor] == 0) {
+                    MarioWork* m = marioGetPtr();
+                    portMemberRelookDone();
+                    if (marioBgmodeChk()) {
+                        portAloneBegin(m->prevPartyMemberId[0]);
+                        wp->menuState = 3;
+                    } else {
+                        sAloneLast = marioGetParty();
+                        sAloneGoing = 1;
+                        marioPartyGoodbye();
+                        wp->menuState = 102;
+                    }
+                    break;
+                }
+#endif
                 if (marioBgmodeChk()) {
                     MarioWork* m = marioGetPtr();
                     m->prevPartyMemberId[0] = wp->party.partyIds[wp->party.cursor];
+#ifdef TARGET_PC
+                    portMemberRelookDone();
+                    portAlonePartnerOut(m->prevPartyMemberId[0]); /* (a background room's pick: no longer alone) */
+#endif
                     wp->menuState = 3;
                 } else if (animGroupBaseAsync(partyDataTbl[wp->party.partyIds[wp->party.cursor]].name, 2, 0)) {
                     wp->menuState++;
@@ -666,6 +694,15 @@ void PORT_HOOKABLE(winMain)(void) {
 
             case 102:
                 if (!marioGetParty()) {
+#ifdef TARGET_PC
+                    if (sAloneGoing) {
+                        sAloneGoing = 0;
+                        portAloneBegin(sAloneLast);
+                        wp->menuState = 3;
+                        break;
+                    }
+                    portMemberRelookDone(); /* (a new look on the partner out: back in it, port/members.h) */
+#endif
                     marioPartyHello(wp->party.partyIds[wp->party.cursor]);
                     wp->menuState = 3;
                 }
@@ -724,6 +761,16 @@ void PORT_HOOKABLE(winMain)(void) {
                 wp->currentEvent = evtEntryType(evt_item_use, 0, 0, 0);
                 wp->currentEvent->lwData[10] = wp->item.useItem;
                 wp->currentEvent->lwData[11] = wp->item.useTarget == 0 ? 0 : list[wp->item.useTarget - 1]->partyId;
+#ifdef TARGET_PC
+                {
+                    /* the item menu's own list (win_item.c: every partner, each its own, port/look_hp.h): here only
+                       the partner out, whose HP is its place's pouch record */
+                    int targets[PORT_MEMBER_COUNT];
+                    const int n = portMemberItemTargets(targets);
+                    const int m = wp->item.useTarget >= 1 && wp->item.useTarget <= n ? targets[wp->item.useTarget - 1] : 0;
+                    wp->currentEvent->lwData[11] = m > 0 ? portMemberEngine(m) : 0;
+                }
+#endif
                 psndClearFlag(PSND_FLAG_MUTE_SFX);
                 wp->menuState++;
                 pouchRemoveItemIndex(wp->item.useItem, wp->item.useIdx);
@@ -1204,7 +1251,7 @@ static USER_FUNC(itemUseFunc) {
             statusWinForceOpen();
 #ifdef TARGET_PC
             /* a co-op guest playing Mario: the same HP, FP and SP in the host's game, the shared one */
-            portStateSyncCoopItemUsed(event->lwData[10], event->lwData[11]);
+            portStateSyncCoopItemUsed(event->lwData[10], event->lwData[11] != 0 ? portMemberWorn(event->lwData[11]) : 0);
 #endif
             if (event->lwData[11] == 0) {
                 PCCALL(((PouchSetHPS32Fn)pouchSetHP)(pouchGetHP() + item->hp_restored), pouchSetHP(pouchGetHP() + item->hp_restored));
@@ -1252,11 +1299,17 @@ static USER_FUNC(itemUseFunc) {
                 cnt = 300;
                 break;
             }
+#ifdef TARGET_PC
+            if (party != NULL) { /* (online: the partner may not be out in this game) */
+#endif
 #if VERSION <= VERSION_DEMO_JP
-            effRecoveryEntry(0, item->hp_restored, party->position.x, party->position.y + party->height, party->position.z);
+                effRecoveryEntry(0, item->hp_restored, party->position.x, party->position.y + party->height, party->position.z);
 #else
-            eff = effRecoveryEntry(0, item->hp_restored, party->position.x, party->position.y + party->height, party->position.z);
-            ((RecoveryWork*)eff->userdata)->baseY = -party->height * HALF_F;
+                eff = effRecoveryEntry(0, item->hp_restored, party->position.x, party->position.y + party->height, party->position.z);
+                ((RecoveryWork*)eff->userdata)->baseY = -party->height * HALF_F;
+#endif
+#ifdef TARGET_PC
+            }
 #endif
             cnt++;
             break;
@@ -1271,7 +1324,9 @@ static USER_FUNC(itemUseFunc) {
                 cnt = 999;
                 break;
             }
-            effRecoveryEntry(1, item->fp_restored, party->position.x, party->position.y + party->height, party->position.z);
+            if (party != NULL) {
+                effRecoveryEntry(1, item->fp_restored, party->position.x, party->position.y + party->height, party->position.z);
+            }
             cnt++;
             break;
         case 330:
@@ -1966,6 +2021,9 @@ USER_FUNC(lecture_key_mask_off) {
  * through while WIN_FLAG_LECTURE_KEY_MASK is set (outside the script's wait steps).
  */
 static void winLectureKeyMask(void) {
+#ifdef TARGET_PC
+    s32 click;
+#endif
     if (wp->flags & WIN_FLAG_LECTURE) {
 #if VERSION >= VERSION_JP
         if (wp->flags & WIN_FLAG_LECTURE_KEY_MASK) {
@@ -1973,7 +2031,32 @@ static void winLectureKeyMask(void) {
             wp->buttonRep = 0;
             wp->dirTrg = 0;
             wp->dirRep = 0;
-            return;
+            return; /* (a click or tap now is the text's A: msgdrv.c, portMenuClicked) */
+        }
+#endif
+#ifdef TARGET_PC
+        /* PC port: a click or a tap (the pointer stays out of the menu: port/menu_tap.h) stands for the press this
+           step asks for: A, Right or Start; the mouse-only and touch player finishes the lesson too */
+        click = portMenuLectureClick();
+        if (click) {
+            switch (wp->lectureStep) {
+                case 2:
+                case 3:
+                case 4:
+                    wp->dirTrg |= DEMO_STICK_RIGHT;
+                    break;
+                case 5:
+                case 6:
+                case 7:
+                case 8:
+                    wp->buttonTrg |= PAD_BUTTON_A;
+                    break;
+                case 9:
+                    wp->buttonTrg |= PAD_BUTTON_START;
+                    break;
+                default:
+                    break;
+            }
         }
 #endif
         switch (wp->lectureStep) {
@@ -1983,7 +2066,11 @@ static void winLectureKeyMask(void) {
                 wp->buttonRep = 0;
                 wp->dirTrg = 0;
                 wp->dirRep = 0;
+#ifdef TARGET_PC
+                if ((keyGetButtonTrg(0) & PAD_BUTTON_A) || click) {
+#else
                 if (keyGetButtonTrg(0) & PAD_BUTTON_A) {
+#endif
                     wp->lectureStep++;
                 }
                 break;
@@ -2020,6 +2107,17 @@ static void winLectureKeyMask(void) {
                 }
                 break;
         }
+#ifdef TARGET_PC
+        {
+            /* (tests: each step the lesson reaches, once) */
+            static s32 sSaidStep = -1;
+            if (wp->lectureStep != sSaidStep) {
+                sSaidStep = wp->lectureStep;
+                printf("[win] badge lesson: step %d\n", (int)wp->lectureStep);
+                fflush(stdout);
+            }
+        }
+#endif
     }
 }
 
@@ -2034,6 +2132,10 @@ void PORT_HOOKABLE(winLectureOn)(void) {
 #endif
     wp->lectureStep = 0;
     wp->lectureEvent = evtEntry(evt_lecture_msg, 0, 0);
+#ifdef TARGET_PC
+    printf("[win] badge lesson: on (the pointer stays out of the menu until it closes)\n");
+    fflush(stdout);
+#endif
 }
 
 /** TRUE while the badge tutorial's text script is still running; once it ends, clears the tutorial flag. */
@@ -2045,6 +2147,26 @@ BOOL PORT_HOOKABLE(winLectureCheck)(void) {
     wp->flags &= ~WIN_FLAG_LECTURE;
     return FALSE;
 }
+
+#ifdef TARGET_PC
+/* the badge lesson has the Start menu (port/include/port/menu_tap.h): the pointer stays out of it */
+int portWinLectureOn(void) {
+    return wp != NULL && (wp->flags & WIN_FLAG_LECTURE) != 0;
+}
+
+/* a click or tap in the lesson stands for A now (its text alone, or a step that asks for A) */
+int portWinLectureClickIsA(void) {
+    if (!portWinLectureOn()) {
+        return 0;
+    }
+#if VERSION >= VERSION_JP
+    if (wp->flags & WIN_FLAG_LECTURE_KEY_MASK) {
+        return 1;
+    }
+#endif
+    return wp->lectureStep <= 1 || (wp->lectureStep >= 5 && wp->lectureStep <= 8);
+}
+#endif
 
 // FAKE: see HALF_F at the top; volatile keeps each use a load from this word.
 const volatile f32 winConstHalf __attribute__((aligned(8))) = 0.5f;

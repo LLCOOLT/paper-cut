@@ -32,6 +32,7 @@
 #include "libc_decls.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h" /* portGameplus: the Automatic assist stops the reels */
+#include "port/brothers.h"  /* Brothers mode: a BINGO! heals Luigi as it heals Mario */
 #include <stdio.h>
 #endif
 #ifdef TARGET_PC
@@ -104,6 +105,19 @@ EVT_BEGIN(kinoko_effect)
     CALL(evt_eff, STRING(""), STRING("recovery"), 4, LW(0), LW(1), LW(2), LW(5), 0, 0, 0, 0, 0, 0, 0)
     CALL(btlevtcmd_RecoverHp, LW(3), LW(4), LW(5))
     CALL(btlevtcmd_AnimeChangePoseFromTable, LW(3), LW(4))
+#ifdef TARGET_PC
+    // Brothers mode: the other brother too (port/include/port/brothers.h; GitHub #127)
+    CALL(portEvtBrothersOther, BTL_UNIT_MARIO, LW(3), LW(6))
+    IF_INT_NOT_EQUAL(LW(3), -1)
+        CALL(btlevtcmd_GetBodyId, LW(3), LW(4))
+        CALL(btlevtcmd_GetMaxHp, LW(3), LW(5))
+        CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+        ADD(LW(1), 50)
+        CALL(evt_eff, STRING(""), STRING("recovery"), 4, LW(0), LW(1), LW(2), LW(5), 0, 0, 0, 0, 0, 0, 0)
+        CALL(btlevtcmd_RecoverHp, LW(3), LW(4), LW(5))
+        CALL(btlevtcmd_AnimeChangePoseFromTable, LW(3), LW(4))
+    END_IF
+#endif
     CALL(btlevtcmd_GetUnitId, BTL_UNIT_PARTNER, LW(3))
     IF_INT_NOT_EQUAL(LW(3), -1)
         CALL(btlevtcmd_CheckStatus, LW(3), STATUS_INSTANT_KILL, LW(0))
@@ -129,6 +143,20 @@ EVT_BEGIN(flower_effect)
     ADD(LW(1), 50)
     CALL(evt_eff, STRING(""), STRING("recovery"), 5, LW(0), LW(1), LW(2), LW(5), 0, 0, 0, 0, 0, 0, 0)
     CALL(btlevtcmd_RecoverFp, LW(3), LW(4), LW(5))
+#ifdef TARGET_PC
+    // Brothers mode: the other brother's FP too, when it is his own (port/include/port/brothers.h; GitHub #127)
+    CALL(portEvtBrothersOther, BTL_UNIT_MARIO, LW(3), LW(6))
+    IF_INT_NOT_EQUAL(LW(3), -1)
+        IF_INT_EQUAL(LW(6), 1)
+            CALL(btlevtcmd_GetBodyId, LW(3), LW(4))
+            CALL(btlevtcmd_GetMaxFp, LW(3), LW(5))
+            CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+            ADD(LW(1), 50)
+            CALL(evt_eff, STRING(""), STRING("recovery"), 5, LW(0), LW(1), LW(2), LW(5), 0, 0, 0, 0, 0, 0, 0)
+            CALL(btlevtcmd_RecoverFp, LW(3), LW(4), LW(5))
+        END_IF
+    END_IF
+#endif
     RETURN
 EVT_END()
 
@@ -142,6 +170,19 @@ EVT_BEGIN(shine_effect)
     CALL(evt_eff, STRING(""), STRING("recovery"), 4, LW(0), LW(1), LW(2), LW(5), 0, 0, 0, 0, 0, 0, 0)
     CALL(btlevtcmd_RecoverHp, LW(3), LW(4), LW(5))
     CALL(btlevtcmd_AnimeChangePoseFromTable, LW(3), LW(4))
+#ifdef TARGET_PC
+    // Brothers mode: the other brother too (port/include/port/brothers.h; GitHub #127)
+    CALL(portEvtBrothersOther, BTL_UNIT_MARIO, LW(3), LW(6))
+    IF_INT_NOT_EQUAL(LW(3), -1)
+        CALL(btlevtcmd_GetBodyId, LW(3), LW(4))
+        CALL(btlevtcmd_GetMaxHp, LW(3), LW(5))
+        CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+        ADD(LW(1), 50)
+        CALL(evt_eff, STRING(""), STRING("recovery"), 4, LW(0), LW(1), LW(2), LW(5), 0, 0, 0, 0, 0, 0, 0)
+        CALL(btlevtcmd_RecoverHp, LW(3), LW(4), LW(5))
+        CALL(btlevtcmd_AnimeChangePoseFromTable, LW(3), LW(4))
+    END_IF
+#endif
     CALL(btlevtcmd_GetUnitId, BTL_UNIT_PARTNER, LW(3))
     IF_INT_NOT_EQUAL(LW(3), -1)
         CALL(btlevtcmd_CheckStatus, LW(3), STATUS_INSTANT_KILL, LW(0))
@@ -163,6 +204,20 @@ EVT_BEGIN(shine_effect)
     ADD(LW(1), 50)
     CALL(evt_eff, STRING(""), STRING("recovery"), 5, LW(0), LW(1), LW(2), LW(5), 0, 0, 0, 0, 0, 0, 0)
     CALL(btlevtcmd_RecoverFp, LW(3), LW(4), LW(5))
+#ifdef TARGET_PC
+    // Brothers mode: the other brother's FP too, when it is his own (port/include/port/brothers.h; GitHub #127)
+    CALL(portEvtBrothersOther, BTL_UNIT_MARIO, LW(3), LW(6))
+    IF_INT_NOT_EQUAL(LW(3), -1)
+        IF_INT_EQUAL(LW(6), 1)
+            CALL(btlevtcmd_GetBodyId, LW(3), LW(4))
+            CALL(btlevtcmd_GetMaxFp, LW(3), LW(5))
+            CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+            ADD(LW(1), 50)
+            CALL(evt_eff, STRING(""), STRING("recovery"), 5, LW(0), LW(1), LW(2), LW(5), 0, 0, 0, 0, 0, 0, 0)
+            CALL(btlevtcmd_RecoverFp, LW(3), LW(4), LW(5))
+        END_IF
+    END_IF
+#endif
     RETURN
 EVT_END()
 

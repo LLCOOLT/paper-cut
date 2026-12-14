@@ -6,7 +6,9 @@
 #include "port/results.h"
 #include "port/world_entrances.h"
 #include "port/labs.h"
+#include "port/presets.h"
 #include "port/companion_menu.h"
+#include "port/badge_numbers.h" /* (Exact numbers, Badge totals: the help turns to their page by itself) */
 #include "port/speech.h"
 #include "port/tr.h"
 #include "port/text_fit.h"
@@ -19,6 +21,7 @@
 #include "port/pou.h" /* the Options window over the menu: nothing under it takes input */
 #include "port/remake_icons.h" /* the remake's page (Remake menus and windows) */
 #include "port/remake_explain.h" /* the help box as the remake's explain window */
+#include "port/battlex.h"
 #include "wide_x.h"
 #endif
 #include "version.h"
@@ -127,6 +130,7 @@ void winRootBgCaptureDisp(CameraId camId, void* param);
 #include "port/title_menu.h"
 #include "port/warp_map.h"
 #include "port/menu3.h"
+#include "port/gametabs3.h"
 /* four more tabs, Paper Cut's Modes (where its Wardrobe was until 0.6.0: port/include/port/menu3.h), Online, Settings
    and Quit's small X: the row a little closer together.
    (The last's slide out keeps the eight-tab row's timing: Quit's X, the ninth, goes with the first frame of it.) */
@@ -851,11 +855,16 @@ s32 PORT_HOOKABLE(winRootMain)(WindowWork* w) {
             /* Paper Cut's Modes, Online and Settings, on the second screen's menu too: the same code, with
                its state in the second screen's own block (port/companion_section.h). Modes stands where the
                Wardrobe's tab stood; the Wardrobe's models are still taken here, as the menu opens (its page opens
-               over the Mario and Party tabs' and Settings': portMenu3OpenWardrobe) */
-            WIN_ROOT_ADD_TAB(PORT_PAUSE_MODES_TAB);
+               over the Mario and Party tabs' and Settings': portMenu3OpenWardrobe). Modes and Multiplayer only while
+               something in them is on (port/include/port/presets.h: a Classic setup has the game's own tabs) */
+            if (portSetupModesTabShown()) {
+                WIN_ROOT_ADD_TAB(PORT_PAUSE_MODES_TAB);
+            }
             portPauseWardrobeInit(w);
             sWardrobe.ready = 1;
-            WIN_ROOT_ADD_TAB(PORT_PAUSE_ONLINE_TAB);
+            if (portSetupMultiplayerTabShown()) {
+                WIN_ROOT_ADD_TAB(PORT_PAUSE_ONLINE_TAB);
+            }
             portPauseOnlineInit(w);
             WIN_ROOT_ADD_TAB(PORT_PAUSE_SETTINGS_TAB);
             portPauseSettingsInit(w);
@@ -1035,7 +1044,13 @@ s32 PORT_HOOKABLE(winRootMain)(WindowWork* w) {
 #endif
             w->texBuf = smartAlloc(GXGetTexBufferSize(gp->fbWidth, gp->efbHeight, GX_TF_RGB565, GX_FALSE, 0), 1);
             w->texBufValid = 0;
+#ifdef TARGET_PC
+            if (w->texBuf) {
+                dispEntry(CAMERA_2D, 1000.0f, 0, winRootBgCaptureDisp, w);
+            }
+#else
             dispEntry(CAMERA_2D, 1000.0f, 0, winRootBgCaptureDisp, w);
+#endif
 #endif
             break;
         case 10:
@@ -1052,7 +1067,8 @@ s32 PORT_HOOKABLE(winRootMain)(WindowWork* w) {
                 break;
             }
             if ((w->buttonTrg & PAD_BUTTON_Y) && !(w->buttonTrg & (PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_START)) &&
-                w->tab[w->tabSel].id == 0 && w->menu[0].state == 100 && sWardrobe.ready && !gPortCompanionMenu) {
+                w->tab[w->tabSel].id == 0 && w->menu[0].state == 100 && sWardrobe.ready && !gPortCompanionMenu &&
+                portDressUpOn()) {
                 /* the Mario tab under the hand: Y is its page's "{Y} Wardrobe..." key from here (win_mario.c): the
                    tab entered as A enters it, the Wardrobe over it the next frame (winWardrobeTake) */
                 portMenu3TestWardrobe("Mario");
@@ -2067,7 +2083,14 @@ static void winMsgMain(WindowWork* wp) {
             if (wp->active == PORT_PAUSE_SETTINGS_TAB + 11 || wp->active == PORT_PAUSE_MODES_TAB + 11 ||
                 wp->active == PORT_PAUSE_ONLINE_TAB + 11 || wp->active == PORT_PAUSE_QUIT_TAB + 11 ||
                 (sWardrobe.over && wp->active >= 11 && wp->active < 20) || /* (the Wardrobe over a game's tab) */
-                (wp->active == 14 && portLabOn("badge_stall"))) {
+                (wp->active == 14 && portLabOn("badge_stall")) ||
+                /* (the Party tab: a partner's, a PM64 partner's or a Pixl's long note, a move's, never cut off
+                   mid-sentence on its first page with the C-stick its only way on, playtest 12-06 "partner menu") */
+                wp->active == 12 ||
+                /* (and the Items and Badges tabs' help with Exact numbers' line or Badge totals on its next page:
+                   port/include/port/badge_numbers.h) */
+                ((wp->active == 13 || wp->active == 14) && wp->msg != NULL &&
+                 portItemNumbersText(msgSearch(wp->msg)))) {
                 portPauseHelpTurn(wp);
             }
 #endif
@@ -2364,7 +2387,7 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
            its arrows, and narrowed again there */
         int pass;
 #ifdef TTYD_BACKEND_AURORA
-        /* the Settings tab's help box where it stood in 0.5.1, whole and at the bottom, on every screen (owner, on
+        /* the Settings tab's help box where it stood in 0.5.1, whole and at the bottom, on every screen (on
            an iPhone: lifted and narrowed off the touch controls it covered the tab's rows). The touch controls
            stay over the Start menu on a phone held sideways, as in 0.5.1 (they had gone from it); only
            Large text's taller box and the icon row along the bottom still stand it higher (its rows end above
@@ -2619,7 +2642,8 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
         const BOOL portSteady = wp->active == PORT_PAUSE_SETTINGS_TAB + 11 ||
                                 wp->active == PORT_PAUSE_MODES_TAB + 11 || wp->active == PORT_PAUSE_ONLINE_TAB + 11 ||
                                 wp->active == PORT_PAUSE_QUIT_TAB + 11 ||
-                                (sWardrobe.over && wp->active >= 11 && wp->active < 20);
+                                (sWardrobe.over && wp->active >= 11 && wp->active < 20) ||
+                                wp->active == 12; /* (the Party tab's, which turn by themselves too) */
 #define PORT_ARROW_ON (portSteady || (gp->retraceCount & 0x1F) < 0x14)
 #else
 #define PORT_ARROW_ON ((gp->retraceCount & 0x1F) < 0x14)
@@ -2657,9 +2681,9 @@ static void portSpeakHelp(s32 item, const char* msg, const char* name) {
         portSpeechMenu(help);
         return;
     }
-    if (item > 0 && item < BADGE_MAX) {
+    if ((item > 0 && item < BADGE_MAX) || portItemIsBadge(item)) {
         title = msgSearch(itemDataTable[item].name);
-        bp = item >= BADGE_MIN ? itemDataTable[item].bp_cost : 0;
+        bp = (item >= BADGE_MIN || portItemIsBadge(item)) ? itemDataTable[item].bp_cost : 0;
     } else if (name != NULL) {
         title = msgSearch(name);
     }
@@ -3492,6 +3516,19 @@ void PORT_HOOKABLE(winWazaGX)(WindowWork* wp, s32 a, f32 x, f32 y, f32 w, f32 h)
     GXLoadPosMtxImm(camGetPtr(CAMERA_2D)->view, 0);
     GXSetCurrentMtx(0);
 
+#ifdef TARGET_PC
+    if (a == 2) {
+        /* (one column, no FP's: Sticker Star's Ask Kersti list, whose rows ran through the FP column's dotted
+           divider, playtest 12-06 "partner menu error") */
+        winWazaQuad(wp, 0x98, x, y, w - 16.0f, 32.0f);
+        winWazaQuad(wp, 0x9B, x + (w - 16.0f), y, 16.0f, 32.0f);
+        winWazaQuad(wp, 0xA2, x, y - 32.0f, w - 8.0f, h - 32.0f - 16.0f);
+        winWazaQuad(wp, 0xA1, x + (w - 8.0f), y - 32.0f, 8.0f, h - 32.0f - 16.0f);
+        winWazaQuad(wp, 0x9C, x, y - (h - 16.0f), w - 16.0f, 16.0f);
+        winWazaQuad(wp, 0x9D, x + (w - 16.0f), y - (h - 16.0f), 16.0f, 16.0f);
+        return;
+    }
+#endif
     w1 = 0.75f * w;
     winWazaQuad(wp, 0x98, x, y, w1, 32.0f);
     winWazaQuad(wp, 0x9A, x + w1, y, w - w1 - 16.0f, 32.0f);

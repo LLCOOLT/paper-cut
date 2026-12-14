@@ -1,7 +1,11 @@
 // Koops (nokonoko): partner init, follow and the shell toss ability.
+#if defined(TARGET_PC) && !defined(PORT_MODS)
+#define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
+#endif
 #include "port_hook.h"
 #ifdef TARGET_PC
 #include "port/field_remake.h"
+#include "port/host_jobs.h" /* portFieldHostStateMasked: a Luigi friend's own move is not the host's ability */
 #endif
 #include "mario/mario_hit.h"
 #include "mario/mario.h"
@@ -32,7 +36,7 @@ static inline f32 nokonokoSin(f32 x) {
 #include "eff/n64/eff_small_star_n64.h"
 #include "mario/mariost.h"
 #include "version.h"
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_party_party_nokonoko.h"
 #endif
 #define val (val)
@@ -58,6 +62,11 @@ s32 PORT_HOOKABLE(nokonokoGetStatus)(PartyEntry* party) {
     if (party->currentMemberId != PARTY_MEMBER_KOOPS || !(party->flags & PARTY_FLAG_IS_BEING_USED)) {
         return 0;
     }
+#ifdef TARGET_PC
+    if (portFieldHostStateMasked(party)) {
+        return 0; /* one of Luigi's partners on his own move (or a held job) on his entry: not the host's ability */
+    }
+#endif
     status = 7;
     m = party->useMotionId;
     if (m <= 2) {
@@ -93,6 +102,11 @@ BOOL PORT_HOOKABLE(nokonoko_holdItem)(void) {
     if (party->currentMemberId != PARTY_MEMBER_KOOPS || !(party->flags & PARTY_FLAG_IS_BEING_USED)) {
         return FALSE;
     }
+#ifdef TARGET_PC
+    if (portFieldHostStateMasked(party)) {
+        return FALSE; /* one of Luigi's partners on his own move (or a held job) on his entry: not the host's ability */
+    }
+#endif
     return party->work.nokonoko.heldItem != NULL;
 }
 
@@ -258,7 +272,32 @@ static inline void noko_star(PartyEntry* party, s32 n) {
     effSmallStarN64Entry(3, n, party->position.x, party->position.y + party->height, party->position.z, s, -1.0f, -c);
 }
 
-#define NOKO_ITEM(party, body)                                                                                                                   \
+#ifdef TARGET_PC
+/**
+ * PC port: the toss ends where the shell's return stopped (case 70), and Koops stands up there with the floors back
+ * on. The return runs with floors off and no floor check on its last leg: past Mario (it goes back the distance it
+ * travelled, more than the straight line after a wall slid it), or to a safety spot found around Mario's old spot,
+ * it can stop beyond a walkway's edge, and Koops fell, the item he fetched dropped there with him (gon_04: the
+ * Castle Key fetched from the left ledge, Koops and the key down on the hall floor 150 below, under the picture with
+ * remake rooms' closer camera: "Koops left"). With no floor within the shell's own reach under that spot
+ * (ccwall's probe), he ends on Mario's spot instead: the item handed over there (case 71).
+ */
+static void portKoopsEndOnFloor(PartyEntry* party, MarioWork* mario) {
+    f32 hx, hy, hz, nx, ny, nz;
+    f32 dist = party->height + 30.0f;
+    HitEntry* hit = hitCheckFilter(NULL, &hx, &hy, &hz, &dist, &nx, &ny, &nz, party->position.x,
+                                   party->position.y + party->height + 10.0f, party->position.z, 0.0f, -1.0f, 0.0f);
+    if (hit != NULL && !((hitGetAttr(hit) >> 9) & 1)) {
+        return;
+    }
+    printf("[koops] toss ended over no floor at %.0f %.0f %.0f: on Mario's spot\n", party->position.x,
+           party->position.y, party->position.z);
+    fflush(stdout);
+    party->position = mario->position;
+}
+#endif
+
+#define NOKO_ITEM(party, body)                                                                                                                 \
     if (party->work.nokonoko.heldItem == NULL) {                                                                                                 \
         party->work.nokonoko.heldItem = itemNearDistCheck(party->position.x, party->position.y, party->position.z, 0.5f * party->width + 12.0f); \
         if (party->work.nokonoko.heldItem != NULL) {                                                                                             \
@@ -657,6 +696,9 @@ void PORT_HOOKABLE(nokonoko_use)(PartyEntry* party) {
                 movePos(&party->position.x, &party->position.z, 0.5f * mario->wPlayerCollisionBox.x, a);
                 ccwall(party, 1);
             }
+#ifdef TARGET_PC
+            portKoopsEndOnFloor(party, mario);
+#endif
             party->moveSpeed = 0.0f;
             party->flags2 &= ~PARTY_DISP_FLAG_DIR_LOCK;
             party->flags2 |= PARTY_DISP_FLAG_INSTANT_TURN;
@@ -1402,6 +1444,6 @@ static void lookupSafetyPosSub(Vec pos, f32 height, f32 angle, Vec* out) {
 
 // target pad words (G5: section sizes must match or later DOL addresses shift)
 
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_party_party_nokonoko.inc"
 #endif

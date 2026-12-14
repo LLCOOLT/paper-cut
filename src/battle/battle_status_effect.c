@@ -188,6 +188,7 @@ void PORT_HOOKABLE(BattleStatusEffectDelete)(BattleUnit* unit) {
 #endif
 #ifdef TARGET_PC
 #include "port/port_text.h"
+#include "port/pm64.h" /* Bow on Vivian's place: no Veil icon */
 #endif
 #ifdef TARGET_PC /* the real prototype: on Win64 the extra int would shift x, y, z */
 #include "eff/eff_spark.h"
@@ -391,6 +392,13 @@ static void BSE_Kagegakure(BattleUnit* unit) {
     if ((_battleWorkPointer->dispFlags & BATTLE_DISP_FLAG_COMMAND_MENU) && (unit->attributeFlags & UNIT_ATTR_VEILED)) {
         on = TRUE;
     }
+#ifdef TARGET_PC
+    /* Paper Mario 64's Bow keeps Vivian's veiled flag through her used turn after Outta Sight: the icon (Mario's
+       face, "Mario is hidden here") is the Veil's, and Mario is out by then (playtest 1); PM64 has none */
+    if (portPm64DrawVeiled(unit)) {
+        on = FALSE;
+    }
+#endif
     if (on) {
         if (unit->kageIcon == NULL) {
             sprintf(name, "_biK_%02x", *(s32*)unit);

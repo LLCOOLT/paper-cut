@@ -279,7 +279,17 @@ static void effCloudDisp(CameraId cameraId, EffectEntry* effect) {
     GXLoadPosMtxImm(camera->view, 0);
     GXSetCurrentMtx(0);
     GXSetCullMode(GX_CULL_NONE);
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(0x690, 3);
+        if (!e) {
+            return;
+        }
+        vtx = (effN64Vtx*)e->address;
+    }
+#else
     vtx = (effN64Vtx*)smartAlloc(0x690, 3)->address;
+#endif
     memset(vtx, 0, 0x690);
     effSetVtxDescN64(vtx);
     uo = (frame & 0x3F) << 5;

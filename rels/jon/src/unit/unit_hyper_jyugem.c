@@ -17,6 +17,9 @@
 #include "manager/evtmgr_cmd.h"
 #endif
 #include "manager/evtmgr_cmd.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots (btlevtcmd_SetUnitWork / GetUnitWork)
 enum {
@@ -44,7 +47,11 @@ static EvtWord damage_event[322];
 static EvtWord unison_phase_event[139];
 static EvtWord avoid_counter_thorn_head_event[61];
 static EvtWord dmg_first_attack_pos_event[19];
+#ifdef TARGET_PC
+static EvtWord attack_event[221 + 12]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[221];
+#endif
 static EvtWord normal_attack_event[585];
 static EvtWord friend_event[263];
 static EvtWord charge_event[102];
@@ -525,6 +532,9 @@ static EVT_BEGIN(attack_event)
     ELSE
         CALL(btlevtcmd_DrawLots, LW(0), 2, 40, 70)
     END_IF
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_SUMMON, SF_PLAIN), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
     SWITCH(LW(0))
         CASE_EQUAL(0)
         CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
@@ -575,6 +585,9 @@ static EVT_BEGIN(attack_event)
     ELSE
         CALL(btlevtcmd_DrawLots, LW(0), 3, 30, 30, 10)
     END_IF
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES3(SF_PLAIN, SF_PLAIN, SF_CHARGE), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
     SWITCH(LW(0))
         CASE_EQUAL(0)
         CALL(btlevtcmd_SetUnitWork, BTL_UNIT_SELF, UW_HYPER_JYUGEM_HATCH_ON_GUARD, 0)

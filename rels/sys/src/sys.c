@@ -2,6 +2,7 @@
 // that plays between chapters: the title's letters fly in over a rainbow light, followed by the chapter subtitle.
 #ifdef TARGET_PC
 #include "port/platform.h"
+#include "port/remake_chapter_card.h"
 #endif
 #include "battle/battle_unit.h"
 #include "eff/eff_itemget.h"
@@ -171,6 +172,35 @@ const char* lang_prefix[2];
 extern EvtWord sys_01_init_evt[];
 extern EvtWord evt_start[];
 
+#ifdef TARGET_PC
+extern char _next_bero[0x20];
+extern const char* portBgmName(int id);
+
+/* The cards of chapters 3, 5 and 6 play no jingle (evt_start): the ride that leads in (the blimp, the ship, the
+ * train) plays on through them, and the stories listed in _prolog keep it. Other stories reach that ride too:
+ * leaving Don Pianta's by the back door keeps the story at STORY_STG2_46_BLIMP_TICKET (only the front door moves
+ * it on), and the blimp's music then faded out at the card and the chapter began in silence, as it does on the
+ * GameCube. Here the ride's music is kept whenever it is the one playing into its own card, whatever the story. */
+static BOOL sysCardKeepsRide(void) {
+    static const char* const kRides[][2] = {
+        {"stg_3", "BGM_EVT_STG3_AIRSHIP1"},
+        {"stg_5", "BGM_EVT_SAILING1"},
+        {"stg_6", "BGM_EVT_STG4_TRAIN1"},
+    };
+    u32 i;
+
+    for (i = 0; i < sizeof(kRides) / sizeof(kRides[0]); i++) {
+        if (strcmp(_next_bero, kRides[i][0]) == 0 && psbgm[0].listId != 0xFFFFFFFF &&
+            strcmp(portBgmName((int)psbgm[0].listId), kRides[i][1]) == 0) {
+            printf("[music] %s's card: %s plays on (story %d)\n", kRides[i][0], kRides[i][1],
+                   (int)evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)));
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+#endif
+
 /**
  * REL entry point of sys.rel: runs the global constructors,
  * registers the empty init event for sys_00 and sys_01_init_evt for the chapter title map sys_01,
@@ -186,7 +216,11 @@ void _prolog(void) {
     relSetEvtAddr("sys_00", dummy_evt);
     relSetEvtAddr("sys_01", sys_01_init_evt);
     if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) != STORY_STG0_02_MARIOS_HOUSE && evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) != STORY_STG2_47_AFTER_GETTING_THE_TICKET && evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) != STORY_STG4_END_OFF_TO_THE_KEYS &&
-        evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) != STORY_STG5_66_BELDAM_FINDS_OUT) {
+        evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) != STORY_STG5_66_BELDAM_FINDS_OUT
+#ifdef TARGET_PC
+        && !sysCardKeepsRide()
+#endif
+    ) {
         psndStopAllFadeOut();
     }
     camGetPtr(CAMERA_2D)->flags |= CAM_FLAG_LETTER_BOX_DISABLE;
@@ -379,6 +413,12 @@ void sys_01_msg_tex_capture_func(CameraId cameraId, void* param) {
     wp->msgTexW = w;
     wp->msgTexH = h;
     wp->msgTex = smartAlloc(GXGetTexBufferSize(w, h, GX_TF_RGB5A3, GX_FALSE, 0), 1);
+#ifdef TARGET_PC
+    if (!wp->msgTex) {
+        PSMTXCopy(saved, camera->view); /* PC port: smartAlloc returns NULL when the heap has no room: tried again next frame */
+        return;
+    }
+#endif
     GXSetTexCopySrc(left, top, w, h);
     GXSetTexCopyDst(w, h, GX_TF_RGB5A3, GX_FALSE);
     GXCopyTex(wp->msgTex->address, GX_FALSE);
@@ -436,6 +476,15 @@ static void display_func(CameraId cameraId, void* param) {
     s32 rem;
 #endif
 
+#ifdef TARGET_PC
+    Mtx cardView; /* the camera's view, the card hung from the top in the remake's style (remake_chapter_card.h) */
+    /* (started once the curtain opens, state 2: this draw is queued from state 1, the title loaded behind the closed
+     * curtain, so "state != 0" ran the whole hang there and the card was already down, as Off's, when it showed) */
+    portRemakeChapterCardView(camera, wp->state >= 2, cardView);
+#define CARD_VIEW cardView
+#else
+#define CARD_VIEW camera->view
+#endif
     scroll = wp->scroll;
     wp->scroll++;
 #if VERSION <= VERSION_JP
@@ -452,7 +501,7 @@ static void display_func(CameraId cameraId, void* param) {
         Vec pos = {0.0f, 0.0f, 300.0f};
         lightPos = pos;
     }
-    PSMTXMultVec(camera->view, &lightPos, &lightPos);
+    PSMTXMultVec(CARD_VIEW, &lightPos, &lightPos);
     GXInitLightPos(&light, lightPos.x, lightPos.y, lightPos.z);
     {
         GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
@@ -493,7 +542,7 @@ static void display_func(CameraId cameraId, void* param) {
     PSMTXTrans(mtx, 0.0f, -40.0f, 0.0f);
     PSMTXRotRad(rot, 'y', 0.017453292f * (90.0f + wp->rot));
     PSMTXConcat(mtx, rot, mtx);
-    PSMTXConcat(camera->view, mtx, mtx);
+    PSMTXConcat(CARD_VIEW, mtx, mtx);
     GXLoadPosMtxImm(mtx, GX_PNMTX0);
     PSMTXInvXpose(mtx, mtx);
     GXLoadNrmMtxImm(mtx, GX_PNMTX0);
@@ -519,10 +568,13 @@ static void display_func(CameraId cameraId, void* param) {
 
 #if VERSION >= VERSION_US
     // US: the subtitle texture from sys_01_msg_tex_capture_func is bent into a ring strip and faded in along it
+#ifdef TARGET_PC
+    if (wp->msgTex != NULL) { /* (not captured yet: smartAlloc had no room) */
+#endif
     PSMTXTrans(mtx, 0.0f, -40.0f, 0.0f);
     PSMTXRotRad(rot, 'z', 0.017453292f * wp->angle);
     PSMTXConcat(mtx, rot, mtx);
-    PSMTXConcat(camera->view, mtx, mtx);
+    PSMTXConcat(CARD_VIEW, mtx, mtx);
     GXLoadPosMtxImm(mtx, GX_PNMTX0);
     GXSetCurrentMtx(GX_PNMTX0);
     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
@@ -577,6 +629,9 @@ static void display_func(CameraId cameraId, void* param) {
         }
         GXTexCoord2f32(u, v);
     }
+#ifdef TARGET_PC
+    }
+#endif
 #else
     msg = msgSearch(msg_tbl[wp->type]);
     FontDrawStart();
@@ -680,7 +735,7 @@ static void display_func(CameraId cameraId, void* param) {
         PSMTXRotRad(rot, 'y', 0.017453292f * chr->rot);
         PSMTXConcat(scale, mtx, mtx);
         PSMTXConcat(mtx, rot, mtx);
-        PSMTXConcat(camera->view, mtx, mtx);
+        PSMTXConcat(CARD_VIEW, mtx, mtx);
         GXLoadPosMtxImm(mtx, GX_PNMTX0);
         PSMTXInvXpose(mtx, mtx);
         GXLoadNrmMtxImm(mtx, GX_PNMTX0);
@@ -728,6 +783,7 @@ static void display_func(CameraId cameraId, void* param) {
         GXEnd();
     }
     GXSetTevSwapModeTable(GX_TEV_SWAP1, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
+#undef CARD_VIEW
 }
 
 /** Title letters of the prologue in Japanese: effect-texture ids in drawing order, -1 ends the list. */

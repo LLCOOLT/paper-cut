@@ -488,7 +488,7 @@ void PORT_HOOKABLE(monteCountDisp)(void) {
                 yuwp->dispTick = 0;
                 if (monte_snd_flag == 0 && y != 0) {
 #ifdef TARGET_PC
-                    if (!portInterpInBetween())
+                    if (portInterpPlaysHere())
 #endif
                     psndSFXOn(SFX_NAME_WORD(0x8CA));
 #if VERSION >= VERSION_JP

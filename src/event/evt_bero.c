@@ -231,6 +231,9 @@ USER_FUNC(evt_bero_mapchange) {
     map = (const char*)evtGetValue(event, args[0]);
     bero = (const char*)evtGetValue(event, args[1]);
     if (isFirstCall) {
+#ifdef TARGET_PC
+        gPortMapChangeByGame = 1;
+#endif
         seqSetSeq(SEQ_MAP_CHANGE, map, bero);
     }
     return EVT_RETURN_BLOCK;

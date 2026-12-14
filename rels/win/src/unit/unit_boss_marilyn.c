@@ -16,6 +16,9 @@
 #include "battle/battle_sub.h"
 #include "evt/evt_msg.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of this unit (btlevtcmd_SetUnitWork / GetUnitWork).
 enum {
@@ -41,7 +44,11 @@ static EvtWord init_event[37];
 static EvtWord damage_event[22];
 static EvtWord dead_event[152];
 static EvtWord phase_event[2];
+#ifdef TARGET_PC
+static EvtWord attack_event[193 + 6]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[193];
+#endif
 #if VERSION >= VERSION_US
 static EvtWord kagenuke_attack_event[241];
 #else
@@ -513,6 +520,9 @@ static EVT_BEGIN(attack_event)
             SET_VALUE(LW(2), 30)
         END_IF
         CALL(btlevtcmd_DrawLots, LW(0), 3, 50, LW(1), LW(2))
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES3(SF_PLAIN, SF_ALL, SF_CHARGE), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
             CALL(btlevtcmd_SetUnitWork, BTL_UNIT_SELF, UW_BOSS_MARILYN_CHARGES, 0)

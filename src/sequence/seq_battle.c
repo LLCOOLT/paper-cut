@@ -5,6 +5,8 @@
 #include "port/gameplus.h"
 #include "port/music.h"
 #include "port/statesync.h"
+#include "port/battle_aids.h"
+#include "port/run_rules.h"
 #endif
 #include "battle/battle.h"
 #include "battle/battle_information.h"
@@ -79,6 +81,10 @@ static BOOL seqBattleRefuse(FieldBattleData* fbat) {
 /* seq_battleInit's and state 2's part undone (battle_exit's tail, with nothing of a battle to free) */
 static void seqBattleRefusedExit(void) {
     sBattleRefused = FALSE;
+    {
+        GXColor color = {0, 0, 0, 255};
+        fadeEntry(FADE_CURTAIN_VERTICAL_A2, 200, color);
+    }
     evtStartAll(4);
     if (debug_battle_flag == 0) {
         marioCtrlOn();
@@ -309,6 +315,7 @@ void PORT_HOOKABLE(seq_battleMain)(SequenceWork* work) {
             work->state++;
 #ifdef TARGET_PC
             portRetryPoint(); // Enhancements: a battle's start, for a retry on Game Over
+            portBattleRetryStart(); // and for Retry this battle (port/include/port/battle_aids.h)
 #endif
         case 5: {
 #endif
@@ -466,7 +473,13 @@ static BOOL PORT_HOOKABLE(battle_init)(void) {
     if (party) {
         s32 id = party->currentMemberId;
         BattleUnitType kind = BattleTransPartyIdToUnitKind(id);
+#ifdef TARGET_PC
+        /* the run rules (port/run_rules.h): a partner gone, benched or not the file's one fights no more: the
+           battle is Mario's alone, as with a partner the story sent away */
+        if (!(pouch->partyData[id].flags & POUCH_PARTY_FLAG_AWAY) && portRunRulesBattleParty(id) != 0) {
+#else
         if (!(pouch->partyData[id].flags & POUCH_PARTY_FLAG_AWAY)) {
+#endif
             BattleInformationSetParty(info, kind);
         }
     }

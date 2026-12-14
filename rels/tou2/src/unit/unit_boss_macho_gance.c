@@ -18,6 +18,9 @@
 #include "evt/evt_env.h"
 #include "system.h"
 #include "driver/camdrv.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots (btlevtcmd_SetUnitWork / GetUnitWork)
 enum {
@@ -65,7 +68,11 @@ static EvtWord dead_event[64];
 #if VERSION >= VERSION_JP
 extern EvtWord macho_gance_damage_event[];
 #endif
+#ifdef TARGET_PC
+static EvtWord attack_event[151 + 18]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[151];
+#endif
 extern EvtWord gance_macho_speed_attack_event[];
 extern EvtWord gance_build_up_attack_event[];
 extern EvtWord gance_body_attack_event[];
@@ -1049,6 +1056,9 @@ static EVT_BEGIN(attack_event)
         IF_INT_LESS(LW(2), 2)
             IF_INT_LESS_OR_EQUAL(LW(1), 1)
                 CALL(btlevtcmd_DrawLots, LW(0), 3, 30, 20, 10)
+#ifdef TARGET_PC
+                CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES3(SF_POWER_UP, SF_DEF_UP, SF_DODGY), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
                 SWITCH(LW(0))
                     CASE_EQUAL(0)
                     SET_VALUE(LW(9), PTR(&weapon_gance_build_up))
@@ -1067,6 +1077,9 @@ static EVT_BEGIN(attack_event)
         ELSE
             IF_INT_LESS_OR_EQUAL(LW(1), 1)
                 CALL(btlevtcmd_DrawLots, LW(0), 4, 25, 20, 10, 10)
+#ifdef TARGET_PC
+                CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES4(SF_POWER_UP, SF_DEF_UP, SF_DODGY, SF_CHARGE), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
                 SWITCH(LW(0))
                     CASE_EQUAL(0)
                     SET_VALUE(LW(9), PTR(&weapon_gance_build_up))
@@ -1083,6 +1096,9 @@ static EVT_BEGIN(attack_event)
                 END_SWITCH
             ELSE
                 CALL(btlevtcmd_DrawLots, LW(0), 2, 10, 10)
+#ifdef TARGET_PC
+                CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_ALL, SF_PLAIN), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
                 SWITCH(LW(0))
                     CASE_EQUAL(0)
                     SET_VALUE(LW(9), PTR(&weapon_gance_rariat_attack))

@@ -43,6 +43,10 @@
 #include "port/luigi.h"
 #include "port/rules.h"
 #include "port/remake_icons.h" /* the remake's Sweet Treat stickers */
+#include "port/coop_extras.h"  /* players 3 and 4's own fighters: healed as the partner */
+#include "port/brothers.h"     /* Brothers mode: the other brother healed as the caster */
+/* their cure and heal after the partner's (below status_recover_evt) */
+extern EvtWord portGenkiExtrasEvt[];
 #endif
 
 static void weapon_entry(void);
@@ -1420,6 +1424,25 @@ EVT_BEGIN(genki_evt_common)
         CALL(evt_eff, STRING(""), STRING("stardust"), 2, LW(0), LW(1), LW(2), 50, 50, 50, 100, 0, 0, 0, 0)
         CALL(btlevtcmd_RecoverFp, BTL_UNIT_SELF, 1, LW(12))
     END_IF
+#ifdef TARGET_PC
+    // Brothers mode: the other brother standing (Luigi when Mario casts, Mario when Luigi does) is cured and healed
+    // as the caster is, by the hearts' and the flowers' scores; the flowers' FP only when his FP is his own
+    // (port/include/port/brothers.h; GitHub #127)
+    CALL(portEvtBrothersOther, BTL_UNIT_SELF, LW(9), LW(8))
+    IF_INT_NOT_EQUAL(LW(9), -1)
+        CALL_CHILD(status_recover_evt)
+        CALL(btlevtcmd_StartWaitEvent, LW(9))
+        CALL(btlevtcmd_RecoverHp, LW(9), 1, LW(10))
+        CALL(btlevtcmd_GetPos, LW(9), LW(0), LW(1), LW(2))
+        CALL(evt_eff, STRING(""), STRING("stardust"), 2, LW(0), LW(1), LW(2), 50, 50, 50, 100, 0, 0, 0, 0)
+        IF_INT_EQUAL(LW(8), 1)
+            CALL(btlevtcmd_RecoverFp, LW(9), 1, LW(12))
+        END_IF
+    END_IF
+    // Players 3 and 4's own fighters standing are cured and healed by the partner's score too
+    // (port/include/port/coop_extras.h)
+    CALL_CHILD(portGenkiExtrasEvt)
+#endif
     WAIT_MS(1000)
     // The enemies slide back and the camera returns to normal.
     CALL(sac_enemy_slide_return)
@@ -1497,6 +1520,29 @@ EVT_BEGIN(status_recover_evt)
     CALL(recover_cmd_disable)
     RETURN
 EVT_END()
+
+#ifdef TARGET_PC
+/**
+ * Players 3 and 4's own fighters (port/include/port/coop_extras.h): each one standing is cured as the partner is
+ * (status_recover_evt) and healed by the partner's score, LW(11). LW(8) walks them, LW(9) is each one's id.
+ */
+EVT_BEGIN(portGenkiExtrasEvt)
+    SET_VALUE(LW(8), 0)
+    LOOP(0)
+        CALL(portEvtCoopExtraNext, LW(8), LW(9))
+        IF_INT_EQUAL(LW(9), -1)
+            BREAK_LOOP
+        END_IF
+        CALL_CHILD(status_recover_evt)
+        CALL(btlevtcmd_StartWaitEvent, LW(9))
+        CALL(btlevtcmd_GetBodyId, LW(9), LW(14))
+        CALL(btlevtcmd_RecoverHp, LW(9), LW(14), LW(11))
+        CALL(btlevtcmd_GetPos, LW(9), LW(0), LW(1), LW(2))
+        CALL(evt_eff, STRING(""), STRING("stardust"), 2, LW(0), LW(1), LW(2), 50, 50, 50, 100, 0, 0, 0, 0)
+    END_LOOP
+    RETURN
+EVT_END()
+#endif
 
 #ifdef TARGET_PC
 BATTLE_AC_WORK_FITS(GenkiWork);
@@ -1632,6 +1678,9 @@ static USER_FUNC(recover_cmd_disable) {
             party->usCommandDisabled[1] = 0;
         }
     }
+#ifdef TARGET_PC
+    portCoopExtrasCommandBlocksOff(); /* (players 3 and 4's own fighters' too) */
+#endif
 #else
     w->commandDisabled[3] = 0;
     w->commandDisabled[4] = 0;

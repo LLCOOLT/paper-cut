@@ -95,5 +95,7 @@ void statusPartyHPBlink(s32 frames);
 // its HP and FP banners.
 void portStatusWinSetOther(const StatusValue* v, f32 openY);
 void portStatusWinSetOtherHpFpOnly(void);
+// ... and the HP banner's face a partner's (member 1-7: co-op's own partners, port/coop_partners.h), 0 Mario's
+void portStatusWinSetOtherFace(s32 party);
 void portStatusWinDispOther(CameraId camId, void* param);
 #endif

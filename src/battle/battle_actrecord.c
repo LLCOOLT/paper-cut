@@ -2,6 +2,9 @@
 #include "port_hook.h"
 #include "battle/battle_actrecord.h"
 #include "battle/battle.h"
+#ifdef TARGET_PC
+#include "port/ap_native.h"
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_actrecord.h"
 #endif
@@ -325,6 +328,12 @@ void PORT_HOOKABLE(BtlActRec_JudgeRuleKeep)(void) {
             }
             break;
     }
+#ifdef TARGET_PC
+    /* an Archipelago seed's Always Succeed Conditions (the apworld's succeed_conditions): the Glitz Pit's kept */
+    if (portApNativeOption(PORT_AP_OPT_SUCCEED_CONDITIONS)) {
+        rec->ruleKeepResult = 6;
+    }
+#endif
 }
 
 /**

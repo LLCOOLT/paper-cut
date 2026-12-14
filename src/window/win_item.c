@@ -51,6 +51,85 @@ static void winPageScissor(float x, float y, float w, float h); /* (below) */
 #include "port/gameplus.h"
 #include "port/menu_tap.h"
 #include "port/qol.h"
+#include "port/look_hp.h"
+#include "port/members.h"
+#include "port/pm64.h"
+#include "port/spm.h"
+#include "port/superluigi.h" /* a Luigi's partner's row: his own picture (portSlFriendIconForce) */
+/* The item's target list (state 300, itemUseDisp): Mario, then every partner the party holds, each its own, by
+ * member (port/members.h): the TTYD partners, the Paper Mario 64 partners and the Pixls, each with its own name,
+ * face and HP (port/look_hp.h). The game listed the seven TTYD places, as their TTYD partners, the HP of whoever
+ * was worn there, and no one put away (playtest: "Partners from PM64 and SPM aren't able to be healed on the
+ * overworld"). Its count came from the Party tab's page (w->party.count: a Paper Mario 64 or Pixl page's count
+ * with one of theirs out), not the list. Up to WIN_ITEM_TARGET_ROWS rows show; the rest scroll. */
+#define WIN_ITEM_TARGET_ROWS 7
+/* its scroll arrows (icon middles), centred on the list clear of the names and HP: up in the gap between the first
+ * partner row and the rest (the line under the partner out, which a scrolled list doesn't draw), down on the
+ * window's bottom edge below the last row */
+#define WIN_ITEM_TARGET_ARROW_X(e) ((f32)(e)->x + (f32)(e)->width / 2.0f)
+#define WIN_ITEM_TARGET_UP_Y(e) ((f32)(e)->y - 84.0f)
+#define WIN_ITEM_TARGET_DOWN_Y(e) ((f32)((e)->y - (e)->height) + 2.0f)
+static int sItemTargets[PORT_MEMBER_COUNT];
+static int sItemTargetN;   /* (the list's partners) */
+static int sItemTargetTop; /* (the first one shown) */
+
+static void winItemTargetsMake(void) {
+    int k;
+    sItemTargetN = portMemberItemTargets(sItemTargets);
+    sItemTargetTop = 0;
+    /* (the list, for the test pass: tests/port/testpass/item_target_members.json) */
+    for (k = 0; k < sItemTargetN; k++) {
+        int hp = 0, maxHp = 0;
+        portMemberHp(sItemTargets[k], &hp, &maxHp);
+        printf("[item] target row %d: %s (member %d, place %d), HP %d/%d\n", k + 1, portMemberName(sItemTargets[k]),
+               sItemTargets[k], portMemberEngine(sItemTargets[k]), hp, maxHp);
+        /* (the picture its row is drawn with, winItemTargetRowDisp: its own, never the one worn in its place) */
+        {
+            const int m = sItemTargets[k];
+            printf("[partner icons] item target row %d: %s (member %d), picture: %s %d's own\n", k + 1, portMemberName(m),
+                   m,
+                   portMemberLuigi(m) > 0  ? "Luigi's partner"
+                   : portMemberPixl(m) > 0 ? "Pixl"
+                   : portMemberPm64(m) > 0 ? "Paper Mario 64 partner"
+                                           : "partner",
+                   portMemberLuigi(m) > 0  ? portMemberLuigi(m)
+                   : portMemberPixl(m) > 0 ? portMemberPixl(m)
+                   : portMemberPm64(m) > 0 ? portMemberPm64(m)
+                                           : m);
+        }
+    }
+    fflush(stdout);
+}
+
+static s32 winItemTargetsShown(void) {
+    return sItemTargetN < WIN_ITEM_TARGET_ROWS ? sItemTargetN : WIN_ITEM_TARGET_ROWS;
+}
+
+/* the chosen one in view (t: 0 Mario, 1.. the partners) */
+static void winItemTargetsFollow(s32 t) {
+    if (t < 1) {
+        sItemTargetTop = 0;
+    } else if (t - 1 < sItemTargetTop) {
+        sItemTargetTop = t - 1;
+    } else if (t - 1 >= sItemTargetTop + WIN_ITEM_TARGET_ROWS) {
+        sItemTargetTop = t - WIN_ITEM_TARGET_ROWS;
+    }
+}
+
+/* target t's row on the window (0 Mario, 1.. the partners shown) */
+static s32 winItemTargetSlot(s32 t) {
+    return t < 1 ? 0 : t - sItemTargetTop;
+}
+
+/* target t's member (0 Mario, or none) */
+static int winItemTargetMember(s32 t) {
+    return t >= 1 && t <= sItemTargetN ? sItemTargets[t - 1] : 0;
+}
+
+/* the hand's height at row slot (the game's: Mario's two lines, then a gap) */
+static f32 winItemTargetHandY(s32 slot) {
+    return (130.0f - 28.0f * slot) + (slot == 0 ? 0.0f : slot == 1 ? -16.0f : -28.0f);
+}
 #ifdef TTYD_BACKEND_AURORA
 #include "port/menu_search.h" /* Y: find an item */
 #include "port/pause_forms.h"
@@ -544,7 +623,10 @@ static int winItemS3Key(f32* x, f32* top, f32* kw, f32* kh, const char** t) {
     if (gp->retraceCount != sAt) {
         PortSettingsPlaceInfo place;
         sAt = gp->retraceCount;
-        sShown = !(portSettingsPlace("Controls", "Item wheel", &place) && portSettingsPlaceHidden(&place));
+        const int* wheel = portSettingsFind("item_wheel");
+        /* (and the wheel itself on: off, as in Classic, the game's page as it was) */
+        sShown = !(portSettingsPlace("Controls", "Item wheel", &place) && portSettingsPlaceHidden(&place)) &&
+                 (wheel == NULL || *wheel != 0);
     }
     if (!sShown) {
         return 0;
@@ -769,6 +851,43 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
     }
 #endif
 #ifdef TARGET_PC
+    /* the mouse on the item's target list (state 300): a row points (the hand to it), a click uses the item on it;
+       a click on a scroll arrow moves one up or down (it scrolls) */
+    if (w->item.state == 300 && !w->item.blink) {
+        s32 slot = winItemTargetSlot(w->item.useTarget);
+        const s32 was = slot, shown = winItemTargetsShown();
+        s32 click = portWinMouse(&slot, 0, 1, -80.0f, winItemTargetHandY(0), 0.0f, 0.0f, 1, 360.0f, 40.0f,
+                                 SFX_NAME_WORD(0x20005));
+        if (shown >= 1) {
+            click |= portWinMouse(&slot, 1, 1, -80.0f, winItemTargetHandY(1), 0.0f, 0.0f, 1, 360.0f, 28.0f,
+                                  SFX_NAME_WORD(0x20005));
+        }
+        if (shown >= 2) {
+            click |= portWinMouse(&slot, 2, shown - 1, -80.0f, winItemTargetHandY(2), 0.0f, 28.0f, 1, 360.0f, 28.0f,
+                                  SFX_NAME_WORD(0x20005));
+        }
+        if (slot != was) {
+            w->item.useTarget = slot < 1 ? 0 : sItemTargetTop + slot;
+        }
+        if (click) {
+            w->buttonTrg |= PAD_BUTTON_A;
+        } else if (sItemTargetN > WIN_ITEM_TARGET_ROWS) {
+            WinMgrEntry* e = winMgrGetPtr(w->useWin[0]);
+            const f32 ax = WIN_ITEM_TARGET_ARROW_X(e) - 24.0f; /* (the arrows' places: itemUseDisp) */
+            if (sItemTargetTop > 0 && portWinClickIn(ax, WIN_ITEM_TARGET_UP_Y(e) - 6.0f, ax + 48.0f, WIN_ITEM_TARGET_UP_Y(e) + 6.0f)) {
+                w->dirRep |= DEMO_STICK_UP;
+                if (w->item.useTarget > 1) {
+                    w->item.useTarget = sItemTargetTop + 1; /* (one up from the top row shown: it scrolls) */
+                }
+            } else if (sItemTargetTop + WIN_ITEM_TARGET_ROWS < sItemTargetN &&
+                       portWinClickIn(ax, WIN_ITEM_TARGET_DOWN_Y(e) - 12.0f, ax + 48.0f, WIN_ITEM_TARGET_DOWN_Y(e) + 6.0f)) {
+                w->dirRep |= DEMO_STICK_DOWN;
+                if (w->item.useTarget < sItemTargetTop + WIN_ITEM_TARGET_ROWS) {
+                    w->item.useTarget = sItemTargetTop + WIN_ITEM_TARGET_ROWS; /* (one past the last shown) */
+                }
+            }
+        }
+    }
     /* the mouse (portWinMouse): the two lists' buttons, then the page's items, two to a row */
 #ifdef TTYD_BACKEND_AURORA
     if (winItemRemakeMouse(w)) {
@@ -853,7 +972,12 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                         w->item.blink = 0;
                         psndSFXOn(SFX_NAME_WORD(0x20012));
                         entry = winMgrGetPtr(w->useWin[0]);
+#ifdef TARGET_PC
+                        winItemTargetsMake(); /* (every partner, each its own: above) */
+                        winMgrSetSize(w->useWin[0], entry->x, entry->y, entry->width, winItemTargetsShown() * 28 + 68);
+#else
                         winMgrSetSize(w->useWin[0], entry->x, entry->y, entry->width, w->party.count * 28 + 68);
+#endif
                         winMgrOpen(w->useWin[0]);
                         winMgrOpen(w->useWin[1]);
                     }
@@ -1193,6 +1317,11 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                     ok = 1;
                 }
 #ifdef TARGET_PC
+                /* no partner out: the first row is a partner who isn't, used here as the others are (the scene's
+                   item use is the partner out's) */
+                if (w->item.useTarget == 1 && !marioBgmodeChk() && (marioGetParty() < 1 || marioGetParty() > 7)) {
+                    ok = 1;
+                }
                 /* the second screen's menu: any target as the menu closes (the game uses it, as a tap) */
                 if (gPortCompanionMenu) {
                     ok = 0;
@@ -1204,6 +1333,29 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                     return -2;
                 }
 #endif
+#ifdef TARGET_PC
+                /* every partner, each its own (sItemTargets, above): the item on that one's own HP */
+                if (w->item.useTarget < 1) {
+                    party = 0;
+                    pouchSetHP(pouchGetHP() + itemDataTable[w->item.useItem].hp_restored);
+                } else {
+                    const int m = winItemTargetMember(w->item.useTarget);
+                    int hp = 0, maxHp = 0;
+                    party = m;
+                    portMemberAddHp(m, itemDataTable[w->item.useItem].hp_restored);
+                    portHealOtherMembers(m, itemDataTable[w->item.useItem].hp_restored); // Enhancements
+                    portMemberHp(m, &hp, &maxHp);
+                    /* (the target picked, for the test pass: tests/port/testpass/item_target_out_of_order.json,
+                       item_target_members.json) */
+                    printf("[item] field item %d on row %d: partner %d, HP %d/%d\n", (int)w->item.useItem,
+                           (int)w->item.useTarget, m, hp, maxHp);
+                    printf("[item] field item %d on %s (member %d, place %d): HP %d/%d\n", (int)w->item.useItem,
+                           portMemberName(m), m, portMemberEngine(m), hp, maxHp);
+                    fflush(stdout);
+                }
+                pouchSetFP(pouchGetFP() + itemDataTable[w->item.useItem].fp_restored);
+                pouchSetAP(pouchGetAP() + itemDataTable[w->item.useItem].sp_restored);
+#else
                 party = !marioBgmodeChk() ? marioGetParty() : marioGetPtr()->prevPartyMemberId[0];
                 k = 0;
                 for (i = 0; i < 7; i++) {
@@ -1231,21 +1383,15 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 } else {
                     party = list[w->item.useTarget - 1]->partyId;
                     pouchSetPartyHP(party, pouchGetPartyHP(party) + itemDataTable[w->item.useItem].hp_restored);
-#ifdef TARGET_PC
-                    portHealOtherPartners(party, itemDataTable[w->item.useItem].hp_restored); // Enhancements
-                    /* (the target picked, for the test pass: tests/port/testpass/item_target_out_of_order.json) */
-                    printf("[item] field item %d on row %d: partner %d, HP %d/%d\n", (int)w->item.useItem, (int)w->item.useTarget,
-                           (int)party, (int)pouchGetPartyHP(party), (int)pouchGetPtr()->partyData[party].maximumHP);
-                    fflush(stdout);
-#endif
 #if VERSION >= VERSION_JP
                     PCCALL(((PouchSetFPS32Fn)pouchSetFP)(pouchGetFP() + itemDataTable[w->item.useItem].fp_restored), pouchSetFP(pouchGetFP() + itemDataTable[w->item.useItem].fp_restored));
                     PCCALL(((PouchSetAPS32Fn)pouchSetAP)(pouchGetAP() + itemDataTable[w->item.useItem].sp_restored), pouchSetAP(pouchGetAP() + itemDataTable[w->item.useItem].sp_restored));
 #endif
                 }
+#endif
 #ifdef TARGET_PC
                 /* a co-op guest playing Mario: the same HP, FP and SP in the host's game, the shared one, and the item
-                   gone from its pouch (I_ITEM_USE, as win_main.c's item use) */
+                   gone from its pouch (I_ITEM_USE, as win_main.c's item use); the target by member (0 Mario) */
                 portStateSyncCoopItemUsed(w->item.useItem, w->item.useTarget < 1 ? 0 : party);
 #endif
                 w->item.blink = 0;
@@ -1255,7 +1401,11 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 old = w->item.useTarget;
                 w->item.useTarget--;
                 if (w->item.useTarget < 0) {
+#ifdef TARGET_PC
+                    w->item.useTarget = sItemTargetN;
+#else
                     w->item.useTarget = w->party.count;
+#endif
                 }
                 if (old != w->item.useTarget) {
                     psndSFXOn(SFX_NAME_WORD(0x20005));
@@ -1263,7 +1413,11 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
             } else if (w->dirRep & DEMO_STICK_DOWN) {
                 old = w->item.useTarget;
                 w->item.useTarget++;
+#ifdef TARGET_PC
+                if (w->item.useTarget >= sItemTargetN + 1) {
+#else
                 if (w->item.useTarget >= w->party.count + 1) {
+#endif
                     w->item.useTarget = 0;
                 }
                 if (old != w->item.useTarget) {
@@ -1276,6 +1430,12 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 return -2;
             }
             w->helpTgtX = -80.0f;
+#ifdef TARGET_PC
+            /* (the list scrolled to the one chosen; the hand on its row) */
+            winItemTargetsFollow(w->item.useTarget);
+            w->helpTgtY = winItemTargetHandY(winItemTargetSlot(w->item.useTarget));
+            break;
+#endif
             old = w->item.useTarget;
             if (old == 0) {
                 yoff = 0.0f;
@@ -1519,6 +1679,68 @@ static const char* hpfp_name_table[7][2] = {
 #define WI_FP_NAME "ＦＰ"
 #endif
 
+#ifdef TARGET_PC
+/* itemUseDisp's partner row i, target t (sItemTargets, above): the member's own name, face and HP, laid out as the
+ * game's rows (its HP bar, the name squeezed to fit, HP now / most) */
+static void winItemTargetRowDisp(WinMgrEntry* entry, WindowWork* w, s32 i, s32 t, f32 yoff, s32 gray, GXColor black,
+                                 GXColor white3) {
+    const int m = winItemTargetMember(t);
+    const int eng = portMemberEngine(m);
+    const f32 rowY = yoff + (f32)(entry->y - 8 - i * 28);
+    const char* name = NULL;
+    s32 icon = ICON_155, k;
+    int hp = 0, maxHp = 0;
+    if (m <= 0 || (w->item.blink % 20 > 15 && t == w->item.useTarget)) {
+        return;
+    }
+    for (k = 0; k < 7; k++) {
+        if (winPartyDt[k].partyId == eng) {
+            icon = winPartyDt[k].nameMsgId;
+            if (m <= 7) {
+                name = eng != 4 ? msgSearch(winPartyDt[k].name) : pouchGetYoshiName();
+            }
+        }
+    }
+    if (name == NULL) {
+        name = portMemberGameName(m);
+    }
+    portMemberHp(m, &hp, &maxHp);
+    winTexInit(*w->res->data);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_C0);
+    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_A0, GX_CA_TEXA, GX_CA_ZERO);
+    winTexSet(0xAF, (Vec){entry->x + 220 + 0.9f * FontGetMessageWidth(WI_HP_NAME) / 2, rowY - 14.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, (GXColor){0xCB, 0x8C, 0xA2, 0xF4});
+    if (gray) {
+        winIconGrayInit();
+    } else {
+        winIconInit();
+    }
+    /* (its face: a Paper Mario 64 partner's from the ROM, a Pixl's from the disc, a TTYD partner's own whatever is
+       worn in its place, as the battle's partner list draws them) */
+    portPm64IconFace(portMemberPm64(m));
+    /* (a Luigi's partner's row his own; every other row never the friend worn in its place: 0.7.0 playtest 3) */
+    portSpmPixlIconForce(portMemberPixl(m) > 0 ? portMemberPixl(m) : -1);
+    portSlFriendIconForce(portMemberLuigi(m) > 0 ? portMemberLuigi(m) : -1);
+    winIconSet(icon, (Vec){entry->x + 30, rowY - 12.0f, 0.0f}, (Vec){0.65f, 0.65f, 0.65f}, white3);
+    portPm64IconFace(0);
+    portSpmPixlIconForce(0);
+    portSlFriendIconForce(0);
+    winFontInit();
+    winFontSet((Vec){entry->x + 50, rowY, 0.0f}, (Vec){FontGetMessageWidth(name) < 160.0f ? 1.0f : 160.0f / FontGetMessageWidth(name), 1.0f, 1.0f}, black, name);
+    winFontSet((Vec){entry->x + 220, rowY, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, WI_HP_NAME);
+#if VERSION >= VERSION_DEMO_EU
+    winFontSetRWidth((Vec){entry->x + 245, rowY, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 30.0f, "%d", hp);
+#else
+    winFontSetR((Vec){entry->x + 245, rowY, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, "%d", hp);
+#endif
+    winFontSetR((Vec){entry->x + 267, rowY, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, black, WI_SLASH);
+#if VERSION >= VERSION_DEMO_EU
+    winFontSetWidth((Vec){entry->x + 310, rowY - 2.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, black, 30.0f, "%d", maxHp);
+#else
+    winFontSet((Vec){entry->x + 310, rowY - 2.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, black, "%d", maxHp);
+#endif
+}
+#endif
+
 /**
  * winMgr draw callback for the item target window: Mario with his HP and FP, then each partner with HP;
  * the chosen target blinks while the item takes effect and the others gray out. Also draws the hand cursor.
@@ -1564,7 +1786,13 @@ static void itemUseDisp(WinMgrEntry* entry) {
                 list[n++] = &winPartyDt[i];
             }
         }
+#ifdef TARGET_PC
+        for (i = 0; i < winItemTargetsShown() + 1; i++) {
+            const s32 t = i == 0 ? 0 : sItemTargetTop + i; /* (the target on row i: the list scrolls) */
+#else
         for (i = 0; i < w->party.count + 1; i++) {
+            const s32 t = i;
+#endif
             off = i * 22;
             if (i == 0) {
                 yoff = 0.0f;
@@ -1575,7 +1803,7 @@ static void itemUseDisp(WinMgrEntry* entry) {
             }
             gray = 0;
             if (w->item.blink) {
-                if (i == w->item.useTarget) {
+                if (t == w->item.useTarget) {
                     black = (GXColor){0, 0, 0, 255};
                 } else {
                     black = (GXColor){0x80, 0x80, 0x80, 255};
@@ -1583,7 +1811,7 @@ static void itemUseDisp(WinMgrEntry* entry) {
                 }
             }
             if (i == 0) {
-                if (w->item.blink % 20 > 15 && i == w->item.useTarget) {
+                if (w->item.blink % 20 > 15 && t == w->item.useTarget) {
                     continue;
                 }
                 if (gray) {
@@ -1633,8 +1861,12 @@ static void itemUseDisp(WinMgrEntry* entry) {
                 winFontSet((Vec){entry->x + 310, entry->y - 10 - off3, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, black, "%d", ((PouchGetMaxFPRetS32Fn)pouchGetMaxFP)());
 #endif
             } else {
+#ifdef TARGET_PC
+                winItemTargetRowDisp(entry, w, i, t, yoff, gray, black, white3); /* (the member's own: above) */
+                continue;
+#endif
                 name = list[i - 1]->partyId != 4 ? msgSearch(list[i - 1]->name) : pouchGetYoshiName();
-                if (w->item.blink % 20 > 15 && i == w->item.useTarget) {
+                if (w->item.blink % 20 > 15 && t == w->item.useTarget) {
                     continue;
                 }
                 winTexInit(*w->res->data);
@@ -1667,12 +1899,30 @@ static void itemUseDisp(WinMgrEntry* entry) {
 #endif
             }
         }
+#ifdef TARGET_PC
+        /* (the line under the partner out: while the list's top is shown; the scroll arrows when there are more) */
+        if (sItemTargetN > 1 && sItemTargetTop == 0) {
+#else
         if (w->party.count > 1) {
+#endif
             winIconInit();
             for (i = 2; i < 30; i++) {
                 winIconSet(ICON_1B7, (Vec){entry->x + (entry->width / 31) * i, entry->y - 84, 0.0f}, (Vec){0.15f, 0.15f, 0.15f}, black);
             }
         }
+#ifdef TARGET_PC
+        if (sItemTargetN > WIN_ITEM_TARGET_ROWS) {
+            /* (centred on the list, clear of the names and HP: the up one in the gap over the scrolled rows, where
+               the line under the partner out sits unscrolled; the down one on the window's bottom edge) */
+            winIconInit();
+            if (sItemTargetTop > 0) {
+                winIconSet(ICON_1B5, (Vec){WIN_ITEM_TARGET_ARROW_X(entry), WIN_ITEM_TARGET_UP_Y(entry), 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, white);
+            }
+            if (sItemTargetTop + WIN_ITEM_TARGET_ROWS < sItemTargetN) {
+                winIconSet(ICON_1B6, (Vec){WIN_ITEM_TARGET_ARROW_X(entry), WIN_ITEM_TARGET_DOWN_Y(entry), 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, white);
+            }
+        }
+#endif
     }
     winTexInit(*w->res->data);
     winTexSet(0, (Vec){2.0f + w->helpX, w->helpY - 2.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, (GXColor){0, 0, 0, 0x80});

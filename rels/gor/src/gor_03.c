@@ -7,6 +7,7 @@
 #ifdef TARGET_PC
 #include "port/remake_music.h"
 #include "port/scene_skip.h"
+#include "port/side_jobs.h"
 #endif
 
 #include "driver/npcdrv.h"
@@ -3204,6 +3205,10 @@ EVT_BEGIN(ranking_set)
         CALL(evt_yuuranking_free)
     END_LOOP
     LABEL(0)
+#ifdef TARGET_PC
+    // Pianta Parlor league (port/include/port/side_jobs.h): the league's card, read at the board as Mario leaves it
+    CALL_CHILD(portParlorLeagueBoard)
+#endif
     CALL(evt_cam3d_evt_off, 600, 11)
     WAIT_MS(600)
 #if VERSION <= VERSION_DEMO_JP
@@ -3406,7 +3411,7 @@ EVT_END()
  * of the line is used instead (JP and later for the first range).
  */
 static EVT_BEGIN(kinopiko_b_talk)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     SWITCH(GSW(GSW_STORY_PROGRESS))
         CASE_LESS(STORY_STG2_25_AFTER_THE_BOSS_BATTLE)
 #if VERSION >= VERSION_JP

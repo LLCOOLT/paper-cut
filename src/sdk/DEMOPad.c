@@ -5,6 +5,7 @@
 #include "port/assist.h"
 #include "port/one_switch.h"
 #include "port/gameplus.h"
+#include "port/fast_travel.h"
 #include "port/item_wheel.h"
 #include "port/toggles.h"
 #include "port/platform.h"
@@ -17,6 +18,7 @@
 #include "port/player_menu.h"
 #include "port/menu_buttons.h"
 #include "port/spectate.h"
+#include "port/play_together.h"
 #include "port/practice_lag.h"
 #include "port/turn_replay.h"
 void portStickCalPad(PADStatus* pads);     /* port/include/port/stick_cal.h (every PC build) */
@@ -29,7 +31,10 @@ void portPartyPad(PADStatus* pads);        /* port/include/port/party.h */
 void portCurtainPad(PADStatus* pads);      /* port/include/port/wrapped.h */
 void portTrophyGalleryPad(PADStatus* pads); /* port/include/port/postgame.h */
 void portStoryRecapPad(PADStatus* pads);   /* port/include/port/story_recap.h */
+void portAskCardPad(PADStatus* pads);      /* port/include/port/ask_card.h */
 void portResultsPad(PADStatus* pads);      /* port/include/port/results.h */
+void portNumbersCardPad(PADStatus* pads);  /* port/include/port/scrapbook.h */
+void portRecapPad(PADStatus* pads);        /* port/include/port/stats.h */
 #endif
 #endif
 #define DEMO_STICK_THRESHOLD 48
@@ -106,6 +111,7 @@ void DEMOPadRead(void) {
     portStickCalPad(Pad); /* stick calibration: each controller's own raw stick, before anything else sees it */
     portInputApply(Pad);
     portStoryTestPad(Pad); /* tests: the story sweep's text advance (port/include/port/story_test.h) */
+    portTravelSweepPad(Pad); /* tests: the travel sweep's walk probe (port/include/port/fast_travel.h) */
 #ifdef TTYD_BACKEND_AURORA
     portKeyboardApplyPad(Pad); /* the stick's second keys, the arrows by default */
 #endif
@@ -126,9 +132,13 @@ void DEMOPadRead(void) {
     portCurtainPad(Pad); /* the curtain call or the Wrapped card up: their keys, nothing for the game (wrapped.h) */
     portTrophyGalleryPad(Pad); /* the trophy room's gallery up: its keys, nothing for the game (postgame.h) */
     portStoryRecapPad(Pad); /* "Previously on..." up: its keys, nothing for the game (story_recap.h) */
+    portAskCardPad(Pad);    /* a question card up: its keys, nothing for the game (ask_card.h) */
     portResultsPad(Pad);    /* a mode's results screen up: its keys, nothing for the game (results.h) */
+    portNumbersCardPad(Pad); /* the numbers card's A or B its own, not Mario's jump (scrapbook_aurora.c) */
+    portRecapPad(Pad);       /* the battle recap card's, the same (recap_aurora.c) */
 #endif
     portMapEditsPad(Pad); /* the map editor open: its keys and buttons, nothing for the game (map_edits_pc.c) */
+    portWatchCrowdPad(Pad);  /* a watcher's own buttons for the watchers' seat in a battle's crowd (play_together.h) */
     portSpectatePad(Pad);    /* a watcher's own camera: L and R, the free camera's sticks (spectate_pc.c) */
     portPracticeLagPad(Pad); /* Practice's simulated lag: a battle's input held back (practice_lag_pc.c; offline) */
     portStateSyncApplyPad(Pad); /* online play: a shared battle's lockstep (statesync_pc.c) */

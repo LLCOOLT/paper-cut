@@ -15,6 +15,9 @@
 #include "evt/evt_msg.h"
 #include "evt/evt_snd.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of Gloomtail (btlevtcmd_Get/SetUnitWork).
 enum {
@@ -46,7 +49,11 @@ static EvtWord damage_event[10];
 extern EvtWord bunbaba_damage_sub_event[];
 static EvtWord dead_event[264];
 static EvtWord phase_event[160];
+#ifdef TARGET_PC
+static EvtWord attack_event[237 + 18]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[237];
+#endif
 static EvtWord wait_event[6];
 
 /**
@@ -1191,6 +1198,9 @@ static EVT_BEGIN(attack_event)
         CALL_CHILD(poison_attack_event)
         CASE_EQUAL(1)
         CALL(btlevtcmd_DrawLots, LW(0), 3, 10, 10, 20)
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES3(SF_PLAIN, SF_PLAIN, SF_STATUS), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
             SET_VALUE(LW(9), PTR(&weapon_bunbaba_fumituke_attack))
@@ -1212,6 +1222,9 @@ static EVT_BEGIN(attack_event)
         CALL(btlevtcmd_DrawLots, LW(0), 4, 10, 10, 20, 10)
 #else
         CALL(btlevtcmd_DrawLots, LW(0), 4, 10, 10, 20, 15)
+#endif
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES4(SF_PLAIN, SF_PLAIN, SF_STATUS, SF_ALL), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
 #endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
@@ -1246,6 +1259,9 @@ static EVT_BEGIN(attack_event)
         CALL_CHILD(mega_attack_event)
         CASE_EQUAL(7)
         CALL(btlevtcmd_DrawLots, LW(0), 6, 10, 10, 20, 10, 20, 0)
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES6(SF_PLAIN, SF_PLAIN, SF_STATUS, SF_ALL, SF_CHARGE, SF_STRONG), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
             SET_VALUE(LW(9), PTR(&weapon_bunbaba_fumituke_attack))

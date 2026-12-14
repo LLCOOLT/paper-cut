@@ -10,6 +10,9 @@
 #include "port/hud.h"        /* (portStatusWinSnap) */
 #include "port/area_maps.h"  /* (portAreaRoomMapName) */
 #include "port/express_dusk.h" /* (portExpressDuskMapChange) */
+void portSeqGameLoadedWatch(void); /* seq_game.c */
+void portCardLoadModesBefore(void); /* src/manager/cardmgr.c: Mario's state a snapshot kept, put back on a load */
+void portCardLoadModesAfter(void);
 #endif
 #ifdef PORT_MODS
 #include "port/mods.h"
@@ -69,10 +72,24 @@ char _next_area[0x20];
 char _next_map[0x20];
 char _next_bero[0x20];
 
+#ifdef TARGET_PC
+/* PC port: the loaded file's room live and the fade into it over: no curtain of the file select's left closed over
+ * it (fadedrv.c portFadeCurtainOpenGuard) */
+static USER_FUNC(port_load_curtain_guard) {
+    (void)event;
+    (void)isFirstCall;
+    portFadeCurtainOpenGuard();
+    return EVT_RETURN_DONE;
+}
+#endif
+
 /** Started after loading a save: waits two sequence frames and for the fade to end, then gives Mario back key input. */
 EVT_BEGIN(key_off)
     CALL(evt_seq_wait, 2)
     CALL(evt_fade_end_wait)
+#ifdef TARGET_PC
+    CALL(port_load_curtain_guard)
+#endif
     CALL(evt_mario_key_onoff, 1)
     RETURN
 EVT_END()
@@ -480,13 +497,22 @@ void PORT_HOOKABLE(seq_mapChangeMain)(SequenceWork* work) {
                    flagging HP, FP and coins as changed, and once snapped here that stale flag blinked Mario's face
                    and the numbers away for 2 seconds as the HUD came in ("/20", "/15") */
                 portStatusWinSnap();
+                /* Mario's state a quick resume or autosave snapshot kept (the back strip, a tube, a boat ...:
+                   cardmgr.c), for marioEntry to take up */
+                portCardLoadModesBefore();
 #else
                 statusWinForceUpdate();
 #endif
                 gp->flags &= ~GLOBAL_FLAG_LOADED;
                 marioStSystemLevel(0);
+#ifdef TARGET_PC
+                portSeqGameLoadedWatch(); /* (a room's field battle mode after a load: seq_game.c) */
+#endif
             }
             marioEntry();
+#ifdef TARGET_PC
+            portCardLoadModesAfter(); /* (8-bit Mario: only after a load's Before) */
+#endif
             seqSetSeq(SEQ_GAME, NULL, NULL);
             break;
         }
@@ -660,7 +686,7 @@ void _load(const char* prevMapName, const char* newMapName, const char* beroName
             if (beroName == NULL || beroName[0] == '\0') {
                 /* (a co-op guest's first room after the host's whole progress came as a load: at the host's place
                    there, not the save's, which is another room's; a script waiting for Mario past a line took him
-                   there: tik_01's Goomba bullies in a guest's copy of the room alone, nm51f l51-051) */
+                   there: tik_01's Goomba bullies in a guest's copy of the room alone) */
                 portStateSyncArrivePlace(newMapName, &at.x, &at.y, &at.z);
             }
 #endif
@@ -720,7 +746,7 @@ void _load(const char* prevMapName, const char* newMapName, const char* beroName
             /* (by no entrance, "" (an empty name matched "e" above: by the floor beside the origin), following
                another player online, a co-op guest or a watcher after the host: at their place, not by the room's
                origin, where a script waiting for Mario past a line took him at once: tik_01's Goomba bullies in a
-               guest's copy of the room alone, nm51f l51-051) */
+               guest's copy of the room alone) */
             Vec t = marioGetPtr()->position;
             if (portStateSyncArrivePlace(newMapName, &t.x, &t.y, &t.z)) {
                 marioGetPtr()->position = t;

@@ -24,13 +24,19 @@
 #ifdef TARGET_PC
 #include "port/pm64.h"
 #include "port/look_hp.h"
+#include "port/members.h"
+#include "port/guard_notes.h"
 #include "port/spm.h" /* portPartnerLookNow */
 #include <stdio.h>
 #include "port/battlex.h"
+#include "port/pm64_spirits.h"
 #include "port/enemy_variant.h"
 #include "port/fire_breath.h"
+#include "port/battle_notes.h"
 #include "port/gameplus.h"
 #include "port/ap_enemies.h"
+#include "port/ap_native.h"
+#include "port/coop_extras.h" /* tests: players 3 and 4's extras (extra_sleep, extra_confuse, extra_hp) */
 #endif
 
 BattleWork* _battleWorkPointer;
@@ -182,6 +188,9 @@ void PORT_HOOKABLE(BattleEnd)(void) {
     battleMenuDispEnd();
     BattleStageEnd();
     BattleAudience_End();
+#ifdef TARGET_PC
+    portGuardNotesBattleEnd(); /* the Tattle Log's Guard notes: the moves seen kept (port/include/port/guard_notes.h) */
+#endif
     BattleBreakSlot_End();
     subMenu = wp->commandMenu.subMenu;
     if (subMenu) {
@@ -236,7 +245,17 @@ BOOL PORT_HOOKABLE(Btl_UnitSetup)(BattleWork* wp) {
 
     partyId = wp->fbatInfo->party;
     if (partyId) {
+#ifdef TARGET_PC
+        {
+            const s32 host = BattleTransPartyId((BattleUnitType)partyId);
+            const s32 m = host > 0 ? portMemberWorn(host) : 0;
+            const BattleUnitSetup* memberSetup = m > 7 ? portMemberUnitSetup(m) : NULL;
+            party = BtlUnit_Entry(memberSetup != NULL ? (BattleUnitSetup*)memberSetup
+                                                      : &entryunit_party[partyId - UNIT_GOOMBELLA]);
+        }
+#else
         party = BtlUnit_Entry(&entryunit_party[partyId - UNIT_GOOMBELLA]);
+#endif
         BtlUnit_GetHomePos(party, &x, &y, &z);
         BtlUnit_SetHomePos(party, -140.0, y, 5.0);
         BtlUnit_SetPos(party, -140.0, y, 5.0);
@@ -283,6 +302,8 @@ BOOL PORT_HOOKABLE(Btl_UnitSetup)(BattleWork* wp) {
 #ifdef TARGET_PC
     portBattlexBattleStart(groupSetup->numEnemies); /* battle grades (port/include/port/battlex.h) */
     portFireBreathBattleStart(); /* nothing of the field's breath goes on (port/include/port/fire_breath.h) */
+    portBattleLogStart(); /* Battle log: a battle's own (port/include/port/battle_notes.h) */
+    portPm64StarBeamBattleStart(); /* the Star Beam: no Peach Beam yet (port/include/port/pm64_spirits.h) */
 #endif
 
     wp->activeUnitId = -1;
@@ -336,11 +357,18 @@ BOOL PORT_HOOKABLE(Btl_UnitSetup)(BattleWork* wp) {
             {ITEM_QUICK_CHANGE, BADGE_FLAG_QUICK_CHANGE}, {ITEM_PEEKABOO, BADGE_FLAG_PEEKABOO},
             {ITEM_TIMING_TUTOR, BADGE_FLAG_TIMING_TUTOR}, {ITEM_HEART_FINDER, BADGE_FLAG_HEART_FINDER},
             {ITEM_FLOWER_FINDER, BADGE_FLAG_FLOWER_FINDER}, {ITEM_MONEY_MONEY, BADGE_FLAG_MONEY_MONEY},
+            {ITEM_ATTACK_FX_R, BADGE_FLAG_ATTACK_FX_R}, {ITEM_ATTACK_FX_B, BADGE_FLAG_ATTACK_FX_B},
+            {ITEM_ATTACK_FX_G, BADGE_FLAG_ATTACK_FX_G}, {ITEM_ATTACK_FX_Y, BADGE_FLAG_ATTACK_FX_Y},
+            {ITEM_ATTACK_FX_P, BADGE_FLAG_ATTACK_FX_P},
         };
         for (j = 0; j < (s32)(sizeof(kPortFlags) / sizeof(kPortFlags[0])); j++) {
             if (portBadgeEquippedGrants(kPortFlags[j].id) > 0) {
                 wp->badgeEquippedFlags |= kPortFlags[j].flag;
             }
+        }
+        /* an Archipelago seed's Permanent Peekaboo (the apworld's permanent_peekaboo): as if worn */
+        if (portApNativeOption(PORT_AP_OPT_PEEKABOO)) {
+            wp->badgeEquippedFlags |= BADGE_FLAG_PEEKABOO;
         }
     }
 #endif
@@ -574,14 +602,32 @@ BattleUnit* PORT_HOOKABLE(BattleChangeParty)(BattleWork* wp) {
     if (kind < UNIT_GOOMBELLA || kind >= UNIT_MAX) {
         return NULL;
     }
+#ifdef TARGET_PC
+    {
+        const s32 host = BattleTransPartyId((BattleUnitType)kind);
+        const s32 m = host > 0 ? portMemberWorn(host) : 0;
+        const BattleUnitSetup* memberSetup = m > 7 ? portMemberUnitSetup(m) : NULL;
+        unit = BtlUnit_Spawn(memberSetup != NULL ? (BattleUnitSetup*)memberSetup
+                                                 : &entryunit_party[kind - UNIT_GOOMBELLA],
+                             1);
+    }
+#else
     unit = BtlUnit_Spawn(&entryunit_party[kind - UNIT_GOOMBELLA], 1);
+#endif
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
         s32 id = wp->movePriorityQueue[i];
         if (id != -1) {
             if (id == oldId) {
                 wp->movePriorityQueue[i] = *(s32*)unit;
             } else if (id == *(s32*)unit) {
+#ifdef TARGET_PC
+                /* the new unit's id reused from one gone this phase (a beaten enemy's, still in the queue): the
+                   swap put the old partner, hidden, back in the turn order, and with its moves left it acted next
+                   (a crash: players 3 and 4's Change Partner, its move list made with no partner) */
+                wp->movePriorityQueue[i] = -1;
+#else
                 wp->movePriorityQueue[i] = oldId;
+#endif
             }
         }
     }
@@ -1307,6 +1353,36 @@ int portPartnerSleepTest(int turns) {
     return BtlUnit_SetStatus(u, STATUS_SLEEP, (s8)turns, 0) ? 1 : 0;
 }
 
+/* tests (the input script's "mario_status TYPE STRENGTH"): Mario under status TYPE (battle_status_effect.h's order:
+ * 0x10 Charge, 0xC Attack up, 0xE Defense up, 0x17 HP regen...) for 3 turns at STRENGTH, as a move or an item
+ * leaves him, its icon in his column; 1 if set */
+int portMarioStatusTest(int type, int strength) {
+    BattleWork* wp = _battleWorkPointer;
+    BattleUnit* u = wp != NULL ? BattleGetMarioPtr(wp) : NULL;
+    if (u == NULL || u->currentHp <= 0 || type < 0 || type >= STATUS_INVALID) {
+        return 0;
+    }
+    return BtlUnit_SetStatus(u, (StatusEffectType)type, 3, (s8)strength) ? 1 : 0;
+}
+
+/* tests (the input script's "foe_status TYPE STRENGTH"): every enemy under that status (StatusEffectType) for 3
+ * turns, its strength STRENGTH (Charge's amount, Attack Up's); how many took it */
+int portFoeStatusTest(int type, int strength) {
+    BattleWork* wp = _battleWorkPointer;
+    s32 i, n = 0;
+    if (wp == NULL || type < 0 || type >= STATUS_INVALID) {
+        return 0;
+    }
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        BattleUnit* u = BattleGetUnitPtr(wp, i);
+        if (u != NULL && u->alliance == 1 && u->currentHp > 0) {
+            BtlUnit_SetStatus(u, (StatusEffectType)type, 3, (s8)strength);
+            n += BtlUnit_CheckStatus(u, (StatusEffectType)type) ? 1 : 0;
+        }
+    }
+    return n;
+}
+
 /* tests (the input script's "partner_confuse N"): the partner confused for N turns (a Pixl wearing the place
  * must act from its own moves or be flustered, never run the partner's own: spm_pixl_party_pc.c); 1 if set */
 int portPartnerConfuseTest(int turns) {
@@ -1316,6 +1392,41 @@ int portPartnerConfuseTest(int turns) {
         return 0;
     }
     return BtlUnit_SetStatus(u, STATUS_CONFUSE, (s8)turns, 0) ? 1 : 0;
+}
+
+/* tests (the input script's "extra_sleep N", "extra_confuse N", "extra_hp N"): player 3's extra in this battle (else
+ * player 4's: the battle's first), asleep or confused for N turns as an enemy's move leaves it, or at N HP (1 to its
+ * maximum: an enemy's hit then knocks it out, the game's own KO); 1 if set */
+static BattleUnit* portExtraTestUnit(void) {
+    BattleUnit* u = (BattleUnit*)portCoopExtraUnitPtr(0);
+    return u != NULL && u->currentHp > 0 ? u : NULL;
+}
+
+int portExtraSleepTest(int turns) {
+    BattleUnit* u = portExtraTestUnit();
+    if (u == NULL || turns <= 0) {
+        return 0;
+    }
+    return BtlUnit_SetStatus(u, STATUS_SLEEP, (s8)turns, 0) ? 1 : 0;
+}
+
+int portExtraConfuseTest(int turns) {
+    BattleUnit* u = portExtraTestUnit();
+    if (u == NULL || turns <= 0) {
+        return 0;
+    }
+    return BtlUnit_SetStatus(u, STATUS_CONFUSE, (s8)turns, 0) ? 1 : 0;
+}
+
+int portExtraHpTest(int hp) {
+    BattleUnit* u = portExtraTestUnit();
+    if (u == NULL || hp <= 0) {
+        return 0;
+    }
+    u->currentHp = (s16)(hp < u->maxHp ? hp : u->maxHp);
+    printf("[extras] test: P%d's unit at HP %d/%d\n", portCoopExtraUnit(u), (int)u->currentHp, (int)u->maxHp);
+    fflush(stdout);
+    return 1;
 }
 #endif
 

@@ -17,6 +17,46 @@
 /* this file's own none_key, apart from mariost.h's (static after extern:
  * MSVC-only extension) */
 #define none_key seq_game_none_key
+#include <stdio.h>
+#include "driver/npcdrv.h"
+#include "win/win_main.h"
+
+/* A save loaded in a room whose init puts the field battle mode at 7 (#133: hei_12 before the Sun Stone, to keep
+ * its Fuzzy still) left Mario walking with every pick-up and exit dead (N_fbatPreventMarioEventChk) until the
+ * pause menu's close set it back to 1. evt_bero_info_run sets 1 on a load and returns, and the room's init sets 7
+ * after it; a walk-in sets 1 again as it ends, but a load has none. The game only ever loaded in save block rooms,
+ * none of which do this; quick resume's and the crash-safe snapshots' Continue loads where Mario stood. So for a
+ * while after a load: 7 with Mario free (keys and control, no menu, no scene) for a moment is set to 1, as the
+ * walk-in would have. */
+#define LOADED_WATCH_FRAMES 300 /* how long after the load */
+#define LOADED_FREE_FRAMES 10   /* Mario free that long, with 7 */
+static int sLoadedWatch, sLoadedFree;
+
+void portSeqGameLoadedWatch(void) {
+    sLoadedWatch = LOADED_WATCH_FRAMES;
+    sLoadedFree = 0;
+}
+
+static void loadedWatchFrame(void) {
+    FieldBattleData* fbat;
+    if (sLoadedWatch <= 0) {
+        return;
+    }
+    sLoadedWatch--;
+    fbat = fbatGetPointer();
+    if (fbat == NULL || fbat->mode != 7 || gp->inBattle || marioStGetSystemLevel() != 0 || winCheck() ||
+        !marioChkKey() || !marioChkCtrl()) {
+        sLoadedFree = 0;
+        return;
+    }
+    if (++sLoadedFree < LOADED_FREE_FRAMES) {
+        return;
+    }
+    fbatChangeMode(1);
+    sLoadedWatch = sLoadedFree = 0;
+    printf("[load] %s: field battle mode 7 after the load with Mario free: back to 1\n", gp->currentMapName);
+    fflush(stdout);
+}
 #endif
 //.sbss
 static OSTime none_key;
@@ -82,6 +122,9 @@ void PORT_HOOKABLE(seq_gameMain)(SequenceWork* wp) {
             position = camera->cameraPos;
             camera2 = camGetPtr(CAMERA_3D);
             psndSetPosDirListener(&position, camera2->viewYaw);
+#ifdef TARGET_PC
+            loadedWatchFrame();
+#endif
             break;
     }
 }

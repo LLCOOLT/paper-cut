@@ -221,7 +221,17 @@ static void effTimestampDisp(CameraId cameraId, EffectEntry* effect) {
     PSMTXScale(scale, 0.015625f, 0.015625f, 0.0f);
     GXLoadTexMtxImm(scale, GX_TEXMTX0, GX_MTX2x4);
     GXSetTevColor(GX_TEVREG1, (GXColor){0, 0, 0, work->alpha});
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(sizeof(effN64Vtx) * 32, 3);
+        if (!e) {
+            return;
+        }
+        vtx = (effN64Vtx*)e->address;
+    }
+#else
     vtx = (effN64Vtx*)smartAlloc(sizeof(effN64Vtx) * 32, 3)->address;
+#endif
     for (i = 0; i < 16; i++) {
         p = &vtx[i * 2];
         sc = work->scale2;

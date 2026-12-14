@@ -24,6 +24,9 @@
 #include "eff/eff_fall.h"
 #include "version.h"
 #include "evt/evt_story.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of this unit (btlevtcmd_SetUnitWork / GetUnitWork).
 enum {
@@ -52,7 +55,11 @@ static EvtWord entry_event[354];
 static EvtWord damage_event[75];
 static EvtWord dead_event[90];
 static EvtWord phase_event[450];
+#ifdef TARGET_PC
+static EvtWord attack_event[221 + 24]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[221];
+#endif
 extern EvtWord drop_kick_attack_event[];
 extern EvtWord screw_attack_event[];
 extern EvtWord flying_chop_attack_event[];
@@ -965,6 +972,9 @@ static EVT_BEGIN(attack_event)
     SWITCH(LW(0))
         CASE_EQUAL(0)
         CALL(btlevtcmd_DrawLots, LW(0), 2, 10, 15)
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_PLAIN, SF_ALL), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
             SET_VALUE(LW(9), PTR(&weapon_champion_drop_kick_attack))
@@ -981,6 +991,9 @@ static EVT_BEGIN(attack_event)
         CASE_EQUAL(2)
         // Then he picks freely among the three.
         CALL(btlevtcmd_DrawLots, LW(0), 3, 10, 15, 20)
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES3(SF_PLAIN, SF_ALL, SF_STRONG), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
             SET_VALUE(LW(9), PTR(&weapon_champion_drop_kick_attack))
@@ -1013,6 +1026,9 @@ static EVT_BEGIN(attack_event)
                 SET_VALUE(LW(2), 0)
             END_IF
             CALL(btlevtcmd_DrawLots, LW(0), 4, 10, 15, 20, LW(2))
+#ifdef TARGET_PC
+            CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES4(SF_PLAIN, SF_ALL, SF_STRONG, SF_PLAIN), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
             SWITCH(LW(0))
                 CASE_EQUAL(0)
                 SET_VALUE(LW(9), PTR(&weapon_champion_drop_kick_attack))
@@ -1031,6 +1047,9 @@ static EVT_BEGIN(attack_event)
         ELSE
             // Hanging from the ceiling, he picks among the Foot Stamp, his healing move and the Roof Shake.
             CALL(btlevtcmd_DrawLots, LW(0), 3, 10, 20, 20)
+#ifdef TARGET_PC
+            CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES3(SF_PLAIN, SF_HEAL, SF_WEAK), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
             SWITCH(LW(0))
                 CASE_EQUAL(0)
                 SET_VALUE(LW(9), PTR(&weapon_champion_foot_stamp_attack))

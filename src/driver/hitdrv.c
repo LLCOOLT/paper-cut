@@ -1633,12 +1633,14 @@ s32 hitGetAttr(HitEntry* hit) { // 1:1
 }
 
 /**
- * Marks hit and its descendants (and following siblings when recursing) as a damaging surface (attribute
- * 0x40000000) with damage as its return point.
- * Map scripts set these through evt_hit_damage_return_set (Pirate's Grotto, Rogueport Sewers, Keelhaul Key,
- * the Palace of Shadow and others); mario.c records such a floor in damageHit and the damage motions put Mario
- * back at its point.
- * They are the hazard water: mot_damage sinks Mario in it and has the Gazigazi bite him (evt_gazigazi).
+ * Marks hit and its descendants (and following siblings when recursing) as a floor with a return point
+ * (attribute 0x40000000, HIT_ATTR_DAMAGE_RETURN), damage giving the point.
+ * Map scripts set these through evt_hit_damage_return_set (Hooktail Castle, Pirate's Grotto, Rogueport Sewers,
+ * Keelhaul Key, the Palace of Shadow and others). The mark itself hurts no one: mario.c records the last such floor
+ * Mario stood on in damageHit, and when something else hurts him (the deep water of HIT_ATTR_DEEP_WATER, a pit)
+ * the damage motions put him back at that floor's point and, from water, have the Gazigazi bite him
+ * (evt_gazigazi). Rooms set it on the safe footing as often as on the pits: gon_01's planks over the moat
+ * ("mod_00".."mod_16"), las_04's pits ("A_oti_01".."A_oti_03").
  */
 static void hitDamageReturnSet(HitEntry* hit, HitDamageReturn* damage, BOOL recursion) { // 1:1
     hit->attributes |= HIT_ATTR_DAMAGE_RETURN;
@@ -1752,6 +1754,80 @@ void hitStrippedPool(f32* f) {
     f[0] = 0.0f;
     f[1] = 0.1f;
 }
+
+#if defined(TARGET_PC) && VERSION >= VERSION_JP
+/* Paper Cut: hitCheckVecFilter's straight-down cast (targetDir 0, -1, 0) against the given (object, triangle) pairs
+ * only, in their order: the remake floor fit (port/settings/hd/remake_autofit.inc) casts 100 000 rays and more at a
+ * room's load and looked at every triangle of the active list for each, a second and more of the game thread behind
+ * the room's cover (12-05). Given the triangles whose XZ box holds the ray's point (a grid of the active list's), the
+ * same answer: a straight-down ray meets no other. Each object's filter and bounding sphere test are asked once per
+ * run of its pairs. */
+HitEntry* portHitCheckDownPairs(HitCheckQuery* query, HitFilterCallback callback, HitEntry* const* entries,
+                                HitVector* const* vectors, s32 n) {
+    HitEntry* closest = NULL;
+    HitEntry* last = NULL;
+    BOOL ok = FALSE;
+    f32 minDist = -1.0f;
+    f32 distance = 0.0f;
+    f32 reach;
+    Vec position;
+    Vec hitNormalTmp;
+    Vec normal;
+    Vec endPos;
+    s32 i;
+    /* (its bounding sphere test kept: an object's sphere can leave out triangles that reach past it) */
+    reach = query->targetDistance * 0.5f;
+    PSVECScale(&query->targetDir, &endPos, reach);
+    PSVECAdd(&query->targetPos, &endPos, &endPos);
+    for (i = 0; i < n; i++) {
+        HitEntry* entry = entries[i];
+        HitVector* vector = vectors[i];
+        if (entry != last) {
+            last = entry;
+            ok = (callback == NULL || callback(query, entry)) &&
+                 !(PSVECDistance(&endPos, &entry->centerWorld) > reach + entry->radius);
+            query->singleSided = entry->joint->drawMode->cullMode == 1 ? 1 : 0;
+        }
+        if (!ok) {
+            continue;
+        }
+        if (query->singleSided == 0 || !(vector->normal.y <= 0.0f)) {
+            if (tempfunc(query, vector) && (minDist < 0.0f || minDist > query->targetDistance)) {
+                minDist = query->targetDistance;
+                closest = entry;
+                distance = minDist;
+                position = query->hitPos;
+                hitNormalTmp = query->hitNormal;
+            }
+        }
+    }
+    if (closest == NULL) {
+        return NULL;
+    }
+    PSVECNormalize(&hitNormalTmp, &normal);
+    query->targetDistance = distance;
+    query->hitPos = position;
+    query->hitNormal = normal;
+    return closest;
+}
+
+/* Paper Cut: every triangle of the active list, in its order, to cb (its object, the triangle and its corners): for
+ * a grid of them (portHitCheckDownPairs' pairs). The count */
+s32 portHitActiveTriangles(void (*cb)(void* entry, void* vector, const f32* v0, const f32* v1, const f32* v2, void* u),
+                           void* u) {
+    HitEntry* entry;
+    s32 n = 0;
+    for (entry = hitActiveListTop; entry != NULL; entry = entry->nextActive) {
+        HitVector* vector = entry->vectors;
+        s32 i;
+        for (i = 0; i < entry->vectorCount; i++, vector++) {
+            cb(entry, vector, &vector->v0.x, &vector->v1.x, &vector->v2.x, u);
+            n++;
+        }
+    }
+    return n;
+}
+#endif
 
 #ifdef PORT_MODS
 #include "port/hooks/src_driver_hitdrv.inc"

@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include "port/statesync.h"
 #include "port/remake_npc_tribe.h"
+#include "port/world_npc_clear.h"
 /* evt_npc_battle_start gave a fight already won with the other players its result (no battle started):
    evt_npc_wait_battle_end leaves the field's music playing */
 static int sWonTogether;
@@ -198,7 +199,19 @@ USER_FUNC(evt_npc_setup) {
                 npc->searchAngle = setup->searchAngle;
                 npc->homingRange = setup->homingRange;
                 npc->homingAngle = setup->homingAngle;
+#ifdef TARGET_PC
+                /* PC port: one of Paper Cut's own people (pc_, pb_, pg_) with no fight of its own (battleInfoId 0,
+                   no dead event) gets no battle info: id 0 is the area's btlSetupTbl[0], rolled with irand (its
+                   random fields, its group, each enemy's held item), so a friendly NPC the port sets up moved the
+                   game's random numbers for the fights after it (the photo jobs' reporter in gor_01: hei_00's
+                   first fight went another way, 7 turns where it took 3) */
+                npcSetBattleInfo(npc, setup->battleInfoId == 0 && setup->deadEvent == NULL &&
+                                              portWorldNpcIsOurs(setup->name)
+                                          ? -1
+                                          : setup->battleInfoId);
+#else
                 npcSetBattleInfo(npc, setup->battleInfoId);
+#endif
                 if (tribe->stayAnim) {
                     strcpy(npc->stayAnim, tribe->stayAnim);
                 }
@@ -552,6 +565,20 @@ USER_FUNC(evt_npc_move_position) {
     if ((moveFlags & 0x4) && npc->wallHit && event->userdata[0] > 5) {
         return EVT_RETURN_DONE;
     }
+#ifdef TARGET_PC
+    /* a co-op guest's room follows the host's NPCs (statesync_room_pc.c): its own copy of a scene moving one
+       of them never arrives, the host's place kept over it, and the scene held the keys and every battle for
+       good (online_59_after_boss_3p: win_00's Sirens, Beldam's step). Done by the time the move takes, twice
+       over and a second more: the host's NPC is the one shown */
+    if (portStateSyncCoopGuest() && npc->moveSpeed > 0.1f) {
+        VECSubtract(&npc->jumpTargetPos, &npc->jumpStartPos, &diff);
+        dist = sqrtf((diff.x * diff.x) + (diff.z * diff.z));
+        if ((f32)event->userdata[0] > 2.0f * (dist / npc->moveSpeed) * (f32)gp->framerate + (f32)gp->framerate) {
+            npc->moveSpeed = 0.0f;
+            return EVT_RETURN_DONE;
+        }
+    }
+#endif
 
     VECSubtract(&npc->jumpTargetPos, &npc->position, &diff);
     dist = sqrtf((diff.x * diff.x) + (diff.z * diff.z));

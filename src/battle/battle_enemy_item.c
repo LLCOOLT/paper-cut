@@ -13,6 +13,7 @@
 #include "port/hooks/src_battle_battle_enemy_item.h"
 #endif
 #ifdef TARGET_PC
+#include "port/smart_foes.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -80,6 +81,17 @@ void* PORT_HOOKABLE(BattleEnemyUseItemCheck)(BattleUnit* self) {
     r = testEnemyItem(self);
     if (r != NULL) {
         return r;
+    }
+    /* Smarter enemies (port/smart_foes.h): the game's answer first, then a healing item kept for when it counts and an
+       attack item used at once when it could KO */
+    {
+        static int sAsked;
+        if (!sAsked && itemId != 0 && itemDataTable[itemId].battle_params != NULL && portSmartFoesOn()) {
+            sAsked = 1;
+            r = BattleEnemyUseItemCheck(self);
+            sAsked = 0;
+            return portSmartFoesItem(self, r, itemDataTable[itemId].battle_params->attackEvtScript);
+        }
     }
 #endif
     if (itemId == 0) {

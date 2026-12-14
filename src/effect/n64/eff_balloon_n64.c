@@ -159,7 +159,7 @@ static void effBalloonDisp(CameraId cameraId, EffectEntry* effect) {
     CameraEntry* camera = camGetPtr(cameraId);
     EffBalloonN64Work* work = effect->userdata;
     s32 type;
-    effN64Vtx* vtx = (effN64Vtx*)smartAlloc(sizeof(effN64Vtx) * 32, 3)->address;
+    effN64Vtx* vtx;
     Vec v0;
     Vec v1;
     Vec v2;
@@ -170,6 +170,17 @@ static void effBalloonDisp(CameraId cameraId, EffectEntry* effect) {
     Mtx a;
     Mtx b;
     s32 i;
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(sizeof(effN64Vtx) * 32, 3);
+        if (!e) {
+            return;
+        }
+        vtx = (effN64Vtx*)e->address;
+    }
+#else
+    vtx = (effN64Vtx*)smartAlloc(sizeof(effN64Vtx) * 32, 3)->address;
+#endif
 
     type = work->lifetime;
     if (type == 0) {

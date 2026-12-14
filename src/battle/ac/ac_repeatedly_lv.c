@@ -30,6 +30,10 @@ enum {
     REPEATEDLY_LV_INSTANT_GAUGE = 0x10, // the drawn gauge jumps to the value
     REPEATEDLY_LV_HOLD = 0x20,          // holding counts, not pressing; a full gauge drains again
     REPEATEDLY_LV_MIN_LEVEL_1 = 0x40,   // the level is at least 1
+#ifdef TARGET_PC
+    REPEATEDLY_LV_PM64_METER = 0x80, // PC: PM64's mash meter (Paper Cut's PM64 partners): [3] the gain a press in
+                                     // hundredths of a percent, the drain by how full (PM64's DrainRateTable)
+#endif
 };
 
 typedef struct RepeatedlyLvWork {
@@ -256,7 +260,11 @@ s32 battleAcMain_RepeatedlyLv(BattleWork* work) {
             }
             if (p->state == 0) {
                 if (hit) {
+#ifdef TARGET_PC
+                    p->gauge = ((ac->acFlags & REPEATEDLY_LV_PM64_METER) ? 0.01f : 0.4f) * (f32)p->s1a + p->gauge;
+#else
                     p->gauge = 0.4f * (f32)p->s1a + p->gauge;
+#endif
                 }
                 if (p->gauge >= 100.0f) {
                     p->gauge = 100.0f;
@@ -265,6 +273,15 @@ s32 battleAcMain_RepeatedlyLv(BattleWork* work) {
                         p->state = -1;
                     }
                 } else {
+#ifdef TARGET_PC
+                    if (ac->acFlags & REPEATEDLY_LV_PM64_METER) {
+                        /* PM64's drain (its action_cmd sources' DrainRateTable {0, 25, 50, 75, 75}, mash units a 30 fps frame
+                           by fifths of the meter): none under a fifth, then 0.125, 0.25, 0.375% a 60 fps frame */
+                        static const f32 kPm64Drain[5] = {0.0f, 0.125f, 0.25f, 0.375f, 0.375f};
+                        s32 band = (s32)(p->gauge / 20.0f);
+                        p->gauge = p->gauge - kPm64Drain[band < 0 ? 0 : band > 4 ? 4 : band];
+                    } else
+#endif
                     p->gauge = p->gauge - p->rate;
                     if (p->gauge <= 0.0f) {
                         p->gauge = 0.0f;

@@ -53,6 +53,21 @@ static CloudWork* cloud_p;
 #ifdef TARGET_PC
 /* Pixls v2 (portCloudGust): the piece a Pixl's gust blows away whole, with no Flurrie mid-gust; NULL none */
 static CloudWork* sPixlGust;
+/* the room each slot's piece was registered in (the table isn't cleared when a room without pieces loads) */
+static char sCloudMap[16][16];
+
+/* Partner spots (port/include/port/partner_spots.h): the hit objects of the pieces Flurrie can still blow away in
+   this room (not being blown away or gone) */
+int portCloudPieces(const char** names, int max) {
+    int i, n = 0;
+    for (i = 0; i < 16 && n < max; i++) {
+        if ((cloud[i].flags & CLOUD_FLAG_USED) && cloud[i].state < 20 && cloud[i].hitName[0] != '\0' &&
+            strcmp(sCloudMap[i], gp->currentMapName) == 0) {
+            names[n++] = cloud[i].hitName;
+        }
+    }
+    return n;
+}
 #endif
 
 static USER_FUNC(evt_cloud_main);
@@ -306,7 +321,11 @@ struct HitEntry* portCloudPendingHit(s32 i) {
     if (i < 0 || i >= 16 || !(cloud[i].flags & CLOUD_FLAG_USED) || cloud[i].state != 0 || cloud_once_flag == 1) {
         return NULL;
     }
-    return hitNameToPtr(cloud[i].hitName);
+    {
+        /* (a piece already blown away goes back to state 0 with its hit object off: not waiting any more) */
+        HitEntry* hit = hitNameToPtr(cloud[i].hitName);
+        return hit != NULL && !(hit->flags & (HIT_FLAG_OFF | HIT_FLAG_DELETED)) ? hit : NULL;
+    }
 }
 
 /* Pixls v2: a Pixl's gust blows the pending piece whose hit object is hit away, whole (its end event, flag and all);
@@ -368,6 +387,10 @@ USER_FUNC(evt_cloud_ent) {
     }
     wp = &cloud[i];
     wp->flags |= CLOUD_FLAG_USED;
+#ifdef TARGET_PC
+    strncpy(sCloudMap[i], gp->currentMapName, sizeof(sCloudMap[i]) - 1);
+    sCloudMap[i][sizeof(sCloudMap[i]) - 1] = '\0';
+#endif
     strncpy(wp->animName, "P_oof_cloud_1", 0x20);
     if (multi == 0) {
         strncpy(wp->groupName, groupName, 0x20);

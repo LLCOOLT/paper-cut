@@ -17,6 +17,9 @@
 #include "manager/evtmgr_cmd.h"
 #include "battle/battle_sub.h"
 #include "evt/evt_eff.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots (btlevtcmd_SetUnitWork / GetUnitWork)
 enum {
@@ -51,7 +54,11 @@ static EvtWord damage_event[10];
 static EvtWord dmg_avoid_counter_thorn_head_event[61];
 static EvtWord dmg_turn_event[116];
 static BattleUnitSetup entry_togenoko;
+#ifdef TARGET_PC
+static EvtWord attack_event[333 + 10]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[333];
+#endif
 static EvtWord normal_attack_event[406];
 static EvtWord shell_attack_event[489];
 static EvtWord charge_event[99];
@@ -696,6 +703,9 @@ static EVT_BEGIN(attack_event)
         ADD(LW(0), 0)
         SUBTRACT(LW(0), 1)
         CALL(evt_sub_random, LW(0), LW(1))
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(1), SF_ROLES4(SF_PLAIN, SF_PLAIN, SF_CHARGE, SF_DEF_UP), SF_ROLL, 4, 50, 35, 15, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SET_VALUE(LW(0), 50)
         IF_INT_LESS(LW(1), LW(0))
             SET_VALUE(LW(9), PTR(&weapon_togenoko_normal_attack))

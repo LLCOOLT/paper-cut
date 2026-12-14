@@ -36,6 +36,9 @@
 #include "driver/casedrv.h"
 #include "driver/mapdrv.h"
 #include "driver/camdrv.h"
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: the tries and the "solve it" */
+#endif
 
 s32* command_work;
 
@@ -918,6 +921,9 @@ EVT_END()
  * the humming restarts and the case events are registered again.
  */
 EVT_BEGIN(penalty_event)
+#ifdef TARGET_PC
+    CALL(portEvtPuzzleTry, PORT_PUZZLE_MUJ05) /* a wrong eye: a try gone wrong */
+#endif
     CALL(evt_mario_key_onoff, 0)
     DELETE_EVENT(GW(2))
     CALL(evt_msg_close, STRING("stg5_muj_93_02_00"))
@@ -1301,6 +1307,14 @@ EVT_BEGIN(dokuroiwa_bomb)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/* Puzzle help's "solve it": the rock opens as for the right order (the strikes' case events go with it) */
+static EVT_BEGIN(port_puzzle_solve)
+    CALL_CHILD(answer_event)
+    RETURN
+EVT_END()
+#endif
+
 /**
  * Initialises the skull rock: hides the jewel, closes the lid hit box, clears the puzzle buffer and,
  * once STORY_STG5_19_SKULL_ROCK is reached, hides the rock and opens the exit hit box.
@@ -1330,6 +1344,10 @@ EVT_BEGIN(dokuroiwa_init)
     IF_INT_EQUAL(GSWF(GSWF_MUJ05_SKULL_ROCK_OPENED), 0)
         CALL_CHILD(case_event_entry)
         CALL(evt_run_case_evt, CASE_COND_NOT_STAND_ON, 1, STRING("A_iwa_atari"), 0, PTR(iwa02_nonride_a), 0)
+#ifdef TARGET_PC
+        /* (open once the Skull Gem is in place: puzzle_help_aurora.c waits for GSWF_MUJ05_SKULL_GEM_PLACED) */
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_MUJ05, PTR(port_puzzle_solve), 0, 0)
+#endif
     ELSE
         CALL(evt_map_playanim, STRING("S-dkr_iwa"), 2, 0)
         CALL(evt_hitobj_onoff, STRING("A_dkr_iwa_futa"), 1, 0)

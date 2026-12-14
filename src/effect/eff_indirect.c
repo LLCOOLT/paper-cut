@@ -53,6 +53,11 @@ EffectEntry* effIndirectEntry(s32 type, s32 duration, f32 x, f32 y, f32 z) {
     work->scale = 0.0f;
     work->alpha = 255;
     work->work = smartAlloc(GXGetTexBufferSize(64, 64, GX_TF_IA8, GX_FALSE, 0), 0);
+#ifdef TARGET_PC
+    if (!work->work) {
+        return effect;
+    }
+#endif
     work->rotX = 0.0f;
     work->rotY = 0.0f;
     work->rotZ = 0.0f;
@@ -146,7 +151,17 @@ static void effIndirectDisp(CameraId cameraId, EffectEntry* effect) {
     // copy the framebuffer for the distortion
     GXSetTexCopySrc(0, 0, 608, 480);
     GXSetTexCopyDst(304, 240, GX_TF_RGB565, GX_TRUE);
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(GXGetTexBufferSize(304, 240, GX_TF_RGB565, GX_FALSE, 0), 3);
+        if (!e) {
+            return;
+        }
+        buffer = e->address;
+    }
+#else
     buffer = smartAlloc(GXGetTexBufferSize(304, 240, GX_TF_RGB565, GX_FALSE, 0), 3)->address;
+#endif
     GXCopyTex(buffer, GX_FALSE);
     GXPixModeSync();
     GXInitTexObj(&texObj, buffer, 304, 240, GX_TF_RGB565, GX_CLAMP, GX_CLAMP, GX_FALSE);

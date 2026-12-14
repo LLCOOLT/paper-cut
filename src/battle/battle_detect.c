@@ -3,6 +3,7 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/rules.h"
+#include "port/pm64_foes.h"
 #include <stdio.h>
 #endif
 // this unit is size-optimised, as in the original (the object differs without it)
@@ -546,6 +547,9 @@ static void _btlSamplingEnemy(BattleWorkWeaponTargets* d) {
 BOOL PORT_HOOKABLE(BattleSamplingEnemy)(BattleWorkWeaponTargets* d, BattleWeapon* weapon, s32 unitId, s8 belong, u32 classFlags, u32 propFlags,
                          s8 direction) {
     BOOL r = FALSE;
+#ifdef TARGET_PC
+    portPm64ReachRefresh(); /* PM64 enemies: a flyer out of the hammer's reach whatever its host's script did (pm64_foes.h) */
+#endif
     d->weapon = weapon;
     d->unitId = unitId;
     d->belong = belong;

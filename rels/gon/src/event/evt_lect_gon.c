@@ -4,6 +4,9 @@
 #include "eff/eff_itemget.h"
 #include "battle/battle_unit.h"
 #include "evt/evt_cmd.h"
+#ifdef TARGET_PC
+#include "port/tutorials.h" /* Skip the tutorials */
+#endif
 
 #include "mario/mario.h"
 #include "manager/evtmgr_cmd.h"
@@ -623,6 +626,13 @@ static USER_FUNC(bgm_start_wait) {
  * system level 0, a fixed lecture camera shot, Mario facing right.
  */
 EVT_BEGIN(slit_majin_lecture_init)
+#ifdef TARGET_PC
+    /* Skip the tutorials (port/include/port/tutorials.h): the curse is in the bag; no lesson, so no set-up */
+    CALL(portEvtTutorialSkip, LW(13))
+    IF_INT_EQUAL(LW(13), 1)
+        RETURN
+    END_IF
+#endif
     CALL(lect_set_systemlevel, 0)
     CALL(lect_test_systemlevel)
     CALL(evt_cam3d_evt_set_rel, FLOAT(0.0f), FLOAT(98.0f), FLOAT(558.0f), FLOAT(0.0f), FLOAT(42.0f), FLOAT(-101.799805f), 1000, 0)
@@ -640,6 +650,14 @@ EVT_END()
  * otherwise the genie asks (stg1_gon_12_15_yn) whether to repeat it, and finally says goodbye (stg1_gon_12_17).
  */
 EVT_BEGIN(slit_majin_lecture)
+#ifdef TARGET_PC
+    /* Skip the tutorials: the lesson left out, the demon out of sight as at its end */
+    CALL(portEvtTutorialSkip, LW(13))
+    IF_INT_EQUAL(LW(13), 1)
+        CALL(evt_npc_set_position, STRING("ペラ魔人"), 0, -1000, 0)
+        RETURN
+    END_IF
+#endif
     // Set up the lesson: the button prompt icon appears beside Mario and the genie floats in front of the
     // camera.
     BEGIN_SIBLING_EVENT

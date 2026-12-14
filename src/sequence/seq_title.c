@@ -28,6 +28,12 @@
 /* Remake menus and windows: the remake's title scene in place of the picture (port/settings/hd/remake_title.cpp) */
 int portRemakeTitleBgDraw(float (*view)[4], float halfW, float halfH, float frame);
 #include "port/remake_fileselect.h" /* Press Start as the remake's Txt_Access: it fades in once and stays */
+#include "port/title_cast.h" /* the title follows the last file: its chapter's sky, its cast (port/title_cast.h) */
+#include "port/remake_3d.h"  /* portRemakeCenterCurtainDrawn: the title's stage curtain the remake's model or not */
+#include <stdio.h>
+#define TITLE_SKY() portTitleCastSky()
+#else
+#define TITLE_SKY() ((GXColor){0xFF, 0xFF, 0xFF, 0xFF})
 #endif
 
 TitleWork work2;
@@ -114,6 +120,9 @@ void PORT_HOOKABLE(seq_titleInit)(SequenceWork* work) {
 
 /** Leaves the title sequence: frees mariost.tpl and fades out all sound unless going on to the file select. */
 void PORT_HOOKABLE(seq_titleExit)(SequenceWork* work) {
+#ifdef TTYD_BACKEND_AURORA
+    portTitleCastRelease(); /* (the cast's poses let go: port/title_cast.h) */
+#endif
     fileFree(wp2->texture);
     if (seqGetNextSeq() != SEQ_LOAD) {
         psndStopAllFadeOut();
@@ -312,12 +321,23 @@ static void PORT_HOOKABLE(titleMain)(SequenceWork* work) {
             break;
         case 10:
 #ifdef TTYD_BACKEND_AURORA
-            if (portRemakeTitleOn()) {
+            if (portRemakeTitleOn() && portRemakeCenterCurtainDrawn(0) == 1) {
                 /* the remake's way into the file select: the logo goes up, then the centre curtain closes over
-                   the title (case 13), and the file select raises it again (seq_load.c) */
+                   the title (case 13), and the file select raises it again (seq_load.c). Only with the remake's
+                   own curtain model drawn (the title's stage curtain): its clips (A_3 the close, A_2 the border's
+                   lift) are not the GameCube's, whose A_2 is a fall, so with Remake menus on and the curtain the
+                   GameCube's (Remake characters off) the file select stayed behind a fallen curtain (0.6.0).
+                   Else the game's side curtains, as without the remake's title */
                 portRemakeTitleCurtainSet(1);
                 wp2->state = 13;
+                printf("[curtain] title: the remake's curtain closes over it\n");
+                fflush(stdout);
                 break;
+            }
+            if (portRemakeTitleOn()) {
+                printf("[curtain] title: the remake's title, the GameCube's curtain (%d): the side curtains\n",
+                       portRemakeCenterCurtainDrawn(0));
+                fflush(stdout);
             }
 #endif
             fadeEntry(FADE_CURTAIN_SIDES_A1_TOP, 0, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
@@ -485,21 +505,22 @@ static void titleWideSides(u32 id) {
     GXLoadPosMtxImm(camGetPtr(CAMERA_2D)->view, 0);
     GXSetCurrentMtx(0);
     for (side = -1; side <= 1; side += 2) {
-        /* u at the picture's edge column, clamped past it */
+        /* u at the picture's edge column, clamped past it; in the picture's colour (the chapter's sky) */
         const f32 u = side < 0 ? 0.0f : 1.0f;
         const f32 ux = side < 0 ? -0.5f : 1.5f;
+        const GXColor sky = TITLE_SKY();
         GXBegin(GX_QUADS, GX_VTXFMT0, 4);
         GXPosition3f32(side * hw, hh, 0.0f);
-        GXColor4u8(0xFF, 0xFF, 0xFF, 0xFF);
+        GXColor4u8(sky.r, sky.g, sky.b, 0xFF);
         GXTexCoord2f32(u, 0.0f);
         GXPosition3f32(side * e, hh, 0.0f);
-        GXColor4u8(0x50, 0x50, 0x50, 0xFF);
+        GXColor4u8((u8)(sky.r * 0x50 / 0xFF), (u8)(sky.g * 0x50 / 0xFF), (u8)(sky.b * 0x50 / 0xFF), 0xFF);
         GXTexCoord2f32(ux, 0.0f);
         GXPosition3f32(side * e, -hh, 0.0f);
-        GXColor4u8(0x50, 0x50, 0x50, 0xFF);
+        GXColor4u8((u8)(sky.r * 0x50 / 0xFF), (u8)(sky.g * 0x50 / 0xFF), (u8)(sky.b * 0x50 / 0xFF), 0xFF);
         GXTexCoord2f32(ux, 1.0f);
         GXPosition3f32(side * hw, -hh, 0.0f);
-        GXColor4u8(0xFF, 0xFF, 0xFF, 0xFF);
+        GXColor4u8(sky.r, sky.g, sky.b, 0xFF);
         GXTexCoord2f32(u, 1.0f);
     }
 }
@@ -554,9 +575,12 @@ static void disp1(CameraId cameraId, void* param) {
 #endif
     winTexInit(*wp2->texture->data);
 #if VERSION >= VERSION_US
-    winTexSet(5, (Vec){0.0f, 0.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+    winTexSet(5, (Vec){0.0f, 0.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, TITLE_SKY());
 #else
-    winTexSet(7, (Vec){0.0f, 0.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+    winTexSet(7, (Vec){0.0f, 0.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, TITLE_SKY());
+#endif
+#ifdef TTYD_BACKEND_AURORA
+    portTitleCastDisp(WIDE_X(304.0f)); /* the last file's cast on the grass (port/title_cast.h) */
 #endif
     *camGetPtr(cameraId) = saved;
     GXSetProjectionv(proj);

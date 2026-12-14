@@ -34,6 +34,10 @@
 #include "port/open_world.h"
 #include "port/ap_native.h"
 #include "port/statesync.h" /* (a scene's text boxes shown to the players pulled into it) */
+#include "port/battlex.h"
+#define ITEMDRV_IS_BADGE(id) (((id) >= BADGE_MIN && (id) < BADGE_MAX) || portItemIsBadge(id))
+#else
+#define ITEMDRV_IS_BADGE(id) ((id) >= BADGE_MIN && (id) < BADGE_MAX)
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_driver_itemdrv.h"
@@ -53,6 +57,7 @@
 #ifdef TARGET_PC
 #include "port/port_text.h"
 #include "port/qol.h"
+#include "port/full_bag_store.h"
 #include "port/special_places.h"
 /* an item's name from Paper Cut (Director's Cut's badges...) makes the box's text Paper Cut's:
  * drawn with the game's random numbers put back (port/include/port/port_text.h) */
@@ -62,8 +67,14 @@
 #endif
 #ifdef TARGET_PC
 #include "port/scene_skip.h"
-/* the item's box closed by a skip under way, as by A (port/include/port/scene_skip.h) */
-#define ITEM_KEY_TRG(mask) ((keyGetButtonTrg(0) & (mask)) || portSceneSkipAdvance())
+#include "port/partner_grab.h"
+static BOOL itemGrabKeyTrg(u32 mask);
+/* the item's box closed by a skip under way, as by A (port/include/port/scene_skip.h); a partner's pickup's box by
+ * that character's player too (port/include/port/partner_grab.h) */
+/* (a co-op guest's own copy of the host's item box presses on once the host's game is free: statesync.h) */
+#define ITEM_KEY_TRG(mask)                                                                                             \
+    ((keyGetButtonTrg(0) & (mask)) || portSceneSkipAdvance() || itemGrabKeyTrg(mask) ||                               \
+     portStateSyncGuestPressOn("an item's box"))
 #else
 #define ITEM_KEY_TRG(mask) (keyGetButtonTrg(0) & (mask))
 #endif
@@ -208,6 +219,33 @@ int portItemGetShowing(void) {
     }
     return 0;
 }
+
+/* PC port, Quicker moments (port/include/port/explore_aids.h): the field item get under way: 1 while it animates
+   (Mario taking the get pose, the "You got" window opening, Mario put back), 2 while it waits for the player (the
+   window up, the full pouch's list, the first item's lesson, an important item's scene), 0 none */
+int portItemGetPhase(void) {
+    ItemWork* wp = &work[0];
+    s32 i;
+    if (gp == NULL || gp->inBattle || wp->entries == NULL)
+        return 0;
+    for (i = 0; i < wp->count; i++) {
+        ItemEntry* entry = &wp->entries[i];
+        if (!(entry->flags & ITEM_FLAG_USED) || entry->mode != 2 || (entry->status & ITEM_STATUS_GET_ENDED))
+            continue;
+        switch (entry->subState) {
+            case 0:
+            case 1:
+            case 2:
+            case 8:
+                return 1;
+            case 3:
+                return entry->winId[0] >= 0 && winMgrAction(entry->winId[0]) ? 1 : 2;
+            default:
+                return 2;
+        }
+    }
+    return 0;
+}
 #endif
 
 #if VERSION <= VERSION_DEMO_JP
@@ -237,6 +275,19 @@ inline void itemCheckBadge(ItemEntry* entry) {
 #endif
 
 static void itemseq_Bound(ItemEntry* entry);
+#ifdef TARGET_PC
+/* A progressive upgrade is the item it gives now (the second Hammer is the Ultra Hammer): its icon, name and
+   box all come from that one, resolved before the pickup shows anything (GitHub #122). */
+static void itemResolveProgressive(ItemEntry* entry) {
+    const s32 now = portOpenProgressiveItem(portApProgressiveItem(entry->itemId));
+    if (now != entry->itemId) {
+        printf("[item] progressive: 0x%X shows and gives 0x%X\n", (unsigned)entry->itemId, (unsigned)now);
+        fflush(stdout);
+        entry->itemId = now;
+        iconChange(entry->name, itemDataTable[now].icon_id);
+    }
+}
+#endif
 /**
  * Puts the item into the pouch; FALSE if the pouch is full.
  * On success sets its collect flag (GSWF or LSWF) and starts its pickup script.
@@ -246,6 +297,8 @@ static inline BOOL itemGetPouch(ItemEntry* entry) {
 
 #ifdef TARGET_PC
     portApItemPickup(entry); /* Archipelago: the place this pickup is (port/include/port/ap_native.h) */
+    /* a progressive upgrade shows (icon, name) what it gives now: the second Hammer is the Ultra (GitHub #122) */
+    itemResolveProgressive(entry);
     if (!pouchGetItem(entry->itemId)) {
         portApItemPickup(NULL);
         return FALSE;
@@ -529,6 +582,114 @@ BOOL PORT_HOOKABLE(N_itemPickUpFromFieldCheck)(void) {
     return FALSE;
 }
 
+#ifdef TARGET_PC
+/*
+ * Other players' characters grab items (GitHub #128; port/include/port/partner_grab.h): a character another player walks picks up a
+ * field item it touches as Mario does. The touch is itemHitCheck's (Mario's reach and height, nothing through a
+ * floor above), and the item must be one Mario could take now (itemGetCheck: the field free, no other get under
+ * way). The get is the game's own (mode 2, itemseq_GetItem): coins, hearts and flowers at once, anything else
+ * with its jingle and box, shown over that character while Mario waits standing (sGrab). Key items (Shine Sprites
+ * aside) and an item with a pickup script stay Mario's: their scenes expect him beside the item.
+ */
+static struct {
+    ItemEntry* entry; /* the get under way is this character's (NULL: Mario's) */
+    Vec at;           /* where the character stood */
+    s32 port;         /* its player's controller (1-3): A or B closes the box as Mario's player's does */
+} sGrab;
+
+static BOOL itemGrabbing(const ItemEntry* entry) {
+    return entry != NULL && sGrab.entry == entry && (entry->flags & ITEM_FLAG_USED) && entry->mode == 2;
+}
+
+int portPartnerGrabUnderWay(void) {
+    return itemGrabbing(sGrab.entry);
+}
+
+static BOOL itemGrabKeyTrg(u32 mask) {
+    if (!itemGrabbing(sGrab.entry) || sGrab.port < 1 || sGrab.port >= PAD_MAX_CONTROLLERS ||
+        (keyGetButtonTrg((u32)sGrab.port) & mask) == 0) {
+        return FALSE;
+    }
+    printf("[item] player %d's button closes the box\n", (int)sGrab.port + 1);
+    fflush(stdout);
+    return TRUE;
+}
+
+/* an item a character other than Mario may take */
+static BOOL itemGrabOk(ItemEntry* entry) {
+    if (entry->itemId >= KEY_ITEM_MIN && entry->itemId < KEY_ITEM_MAX && entry->itemId != ITEM_SHINE_SPRITE) {
+        return FALSE; /* (a key item, a Crystal Star, an upgrade: Mario's ceremony) */
+    }
+    if (entry->evtCode != 0 || (entry->flags & ITEM_FLAG_FORCE_GET)) {
+        return FALSE; /* (a pickup script of its own, or a script's own get) */
+    }
+    return itemGetCheck(entry);
+}
+
+/* the item party touches, as itemHitCheck finds Mario's (his reach and height: the partners' are no bigger) */
+static ItemEntry* itemGrabTouch(const PartyEntry* party) {
+    MarioWork* mario = marioGetPtr();
+    ItemWork* wp = itemGetWork();
+    ItemEntry* entry;
+    ItemEntry* found = NULL;
+    const f32 x = party->position.x, y = party->position.y, z = party->position.z;
+    const f32 h = mario->wPlayerCollisionBox.y;
+    f32 range = mario->wPlayerCollisionBox.x * 0.5f + 12.0f;
+    int i;
+
+    if (!marioItemGetOk()) {
+        return NULL; /* (a script turned item gets off) */
+    }
+    for (entry = wp->entries, i = 0; i < wp->count; i++, entry++) {
+        f32 dx, dy, dz, dist;
+        if (!(entry->flags & ITEM_FLAG_USED) || (entry->flags & ITEM_FLAG_NO_TOUCH) ||
+            (entry->status & ITEM_STATUS_PARTY_HOLD) || entry->mode == 2) {
+            continue;
+        }
+        dx = x - entry->position.x;
+        dy = y - entry->position.y;
+        dz = z - entry->position.z;
+        dist = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (sqrtf(dx * dx + dz * dz) >= range || __fabs((y + h * 0.5f) - entry->position.y) >= h * 0.5f + 10.0f) {
+            continue;
+        }
+        if (y < entry->position.y) {
+            f32 hitX, hitY, hitZ, hitNX, hitNY, hitNZ;
+            f32 hitDist = 10.0f + (entry->position.y - y);
+            if (hitCheckAttr(0x80000000, &hitX, &hitY, &hitZ, &hitDist, &hitNX, &hitNY, &hitNZ, x, y, z, 0.0f, 1.0f,
+                             0.0f) != NULL) {
+                continue; /* (a floor between them) */
+            }
+        }
+        found = entry;
+        range = dist;
+    }
+    return found;
+}
+
+/* itemMain, after Mario's own touch: the first of the other players' characters touching an item it may take */
+static void itemGrabCheck(void) {
+    PartyEntry* who[4];
+    int ports[4];
+    const int n = portPartnerGrabbers(who, ports, 4);
+    int k;
+    for (k = 0; k < n; k++) {
+        ItemEntry* entry = itemGrabTouch(who[k]);
+        if (entry == NULL || !itemGrabOk(entry)) {
+            continue;
+        }
+        itemModeChange(entry, 2);
+        sGrab.entry = entry;
+        sGrab.at = who[k]->position;
+        sGrab.port = ports[k];
+        printf("[item] player %d's character picks up item 0x%X (%s)\n", (int)ports[k] + 1, (unsigned)entry->itemId,
+               entry->name);
+        fflush(stdout);
+        return;
+    }
+}
+#endif
+
 typedef struct ItemEffPos {
     u8 pad[8];
     Vec position;
@@ -557,6 +718,9 @@ void PORT_HOOKABLE(itemMain)(void) {
     if (itemGetCheck(entry)) {
         itemModeChange(entry, 2);
     }
+#ifdef TARGET_PC
+    itemGrabCheck(); /* (the other players' characters pick up items) */
+#endif
 
     for (entry = wp->entries, i = 0; i < wp->count; i++, entry++) {
         if (!(entry->flags & ITEM_FLAG_USED))
@@ -720,6 +884,11 @@ void PORT_HOOKABLE(itemMain)(void) {
 
 /** Puts an item into mode (resting, collecting, falling, bouncing, carried, ...) and restarts that mode's sub-state. */
 void PORT_HOOKABLE(itemModeChange)(ItemEntry* entry, s32 mode) {
+#ifdef TARGET_PC
+    if (mode == 2 || entry == sGrab.entry) {
+        sGrab.entry = NULL; /* (a new get is Mario's until itemGrabCheck says otherwise) */
+    }
+#endif
     entry->mode = mode;
     entry->subState = 0;
 }
@@ -1024,6 +1193,13 @@ void PORT_HOOKABLE(itemDelete)(const char* name) {
                 case ITEM_GARNET_STAR:
                 case ITEM_CRYSTAL_STAR:
                     effSoftDelete(entry->effect);
+#ifdef TARGET_PC
+                    /* PC port: the entry keeps its name (itemNameToPtr still finds it) while the stone fades and
+                       frees itself and its effect slot and work block go to other effects: a script still holding
+                       the stone (evt_sub_starstone's stone_ry and stone_bg, after online took the item from under
+                       it) wrote through the old pointer into another effect's heap block (OSFreeToHeap crash) */
+                    entry->effect = NULL;
+#endif
                     break;
                 default:
                     iconDelete(entry->name);
@@ -1165,7 +1341,7 @@ ItemEntry* PORT_HOOKABLE(itemNearDistCheck)(f32 x, f32 y, f32 z, f32 range) {
 static BOOL portGetItemRemake(WinMgrEntry* win, ItemEntry* entry, u16 width, u16 lines, BOOL burst, f32* top,
                               BOOL* ready) {
     const s32 id = entry->itemId;
-    const BOOL badge = id >= BADGE_MIN && id < BADGE_MAX;
+    const BOOL badge = ITEMDRV_IS_BADGE(id);
     if (!portRemakeGetItemOn()) {
         return FALSE;
     }
@@ -1237,13 +1413,13 @@ static void winNameDisp(WinMgrEntry* win) {
     }
 #endif
     if ((u32)gp->language == 0) {
-        if (entry->itemId >= BADGE_MIN && entry->itemId < BADGE_MAX) {
+        if (ITEMDRV_IS_BADGE(entry->itemId)) {
             sprintf(buffer, msgSearch("msg_window_badge_get"), name);
         } else {
             sprintf(buffer, msgSearch("msg_window_item_get"), name);
         }
     } else {
-        if (entry->itemId >= BADGE_MIN && entry->itemId < BADGE_MAX) {
+        if (ITEMDRV_IS_BADGE(entry->itemId)) {
             strcpy(buffer, msgSearch("msg_window_badge_get"));
         } else {
             strcpy(buffer, msgSearch("msg_window_item_get"));
@@ -1292,7 +1468,7 @@ static void winNameDisp(WinMgrEntry* win) {
         name = portApItemRemoteName(entry); /* Archipelago: another world's item, by name and whose */
     }
 #endif
-    if (entry->itemId >= BADGE_MIN && entry->itemId < BADGE_MAX) {
+    if (ITEMDRV_IS_BADGE(entry->itemId)) {
         sprintf(buffer, msgSearch("msg_window_badge_get"), name);
     } else {
         sprintf(buffer, msgSearch("msg_window_item_get"), name);
@@ -1460,7 +1636,7 @@ static void winFullDisp(WinMgrEntry* win) {
     u16 width;
     const char* msg;
 
-    if (entry->itemId >= BADGE_MIN && entry->itemId < BADGE_MAX) {
+    if (ITEMDRV_IS_BADGE(entry->itemId)) {
         isBadge = TRUE;
     }
     msg = isBadge ? msgSearch("msg_window_badge_full") : msgSearch("msg_window_item_full");
@@ -1494,6 +1670,9 @@ static void itemseq_GetItem(ItemEntry* entry) {
     mario = marioGetPtr();
     switch (entry->subState) {
         case 0:
+#ifdef TARGET_PC
+            itemResolveProgressive(entry);
+#endif
             entry->status &= ~ITEM_STATUS_GET_ENDED;
             if (entry->flags & ITEM_FLAG_INSTANT_GET) {
                 if (itemGetPouch(entry)) {
@@ -1548,7 +1727,11 @@ static void itemseq_GetItem(ItemEntry* entry) {
             } else if (entry->itemId < ITEM_MAX) {
                 type = 7;
                 bgm = -1;
+#ifdef TARGET_PC
+            } else if (ITEMDRV_IS_BADGE(entry->itemId)) {
+#else
             } else if (entry->itemId < BADGE_MAX) {
+#endif
                 type = 5;
                 bgm = 2;
             }
@@ -1679,7 +1862,7 @@ static void itemseq_GetItem(ItemEntry* entry) {
             iconFlagOn(entry->name, 2);
             {
                 s32 id = entry->itemId;
-                if (id >= 0xF0 && id < 0x153) {
+                if (ITEMDRV_IS_BADGE(id)) {
                     wp->select = winMgrSelectEntry(2, id, 1);
                 } else {
                     wp->select = winMgrSelectEntry(1, id, 1);
@@ -1749,7 +1932,7 @@ static void itemseq_GetItem(ItemEntry* entry) {
             entry->flags &= ~ITEM_FLAG_CUSTOM_BOUNCE;
             if (entry->itemId >= KEY_ITEM_MIN && entry->itemId < KEY_ITEM_MAX) {
                 entry->timer = 0;
-            } else if (entry->itemId >= BADGE_MIN && entry->itemId < BADGE_MAX) {
+            } else if (ITEMDRV_IS_BADGE(entry->itemId)) {
                 entry->timer = 0;
             } else {
                 entry->timer = 20000;
@@ -1777,6 +1960,9 @@ static void itemseq_GetItem(ItemEntry* entry) {
     mario = marioGetPtr();
     switch (entry->subState) {
         case 0:
+#ifdef TARGET_PC
+            itemResolveProgressive(entry);
+#endif
             entry->status &= ~ITEM_STATUS_GET_ENDED;
             if (entry->flags & ITEM_FLAG_BADGE_RETURN) {
                 entry->status |= ITEM_STATUS_SAVED_BADGE_RETURN;
@@ -1818,6 +2004,20 @@ static void itemseq_GetItem(ItemEntry* entry) {
                 }
             }
             entry->subState = 2;
+#ifdef TARGET_PC
+            if (itemGrabbing(entry)) {
+                /* (another player's character took it: the item over that character, Mario standing by) */
+                marioChgStayMotion();
+                entry->position.x = sGrab.at.x;
+                entry->position.y = 50.0f + sGrab.at.y;
+                entry->position.z = sGrab.at.z;
+            } else {
+                marioChgGetItemMotion();
+                entry->position.x = mario->position.x;
+                entry->position.y = 50.0f + mario->position.y;
+                entry->position.z = mario->position.z;
+            }
+#else
             marioChgGetItemMotion();
             {
                 f32 y = 50.0f + mario->position.y, z = mario->position.z;
@@ -1825,6 +2025,7 @@ static void itemseq_GetItem(ItemEntry* entry) {
                 entry->position.y = y;
                 entry->position.z = z;
             }
+#endif
             type = 7;
             bgm = -1;
             if (entry->itemId == ITEM_SHINE_SPRITE) {
@@ -1845,10 +2046,19 @@ static void itemseq_GetItem(ItemEntry* entry) {
             } else if (entry->itemId < ITEM_MAX) {
                 type = 7;
                 bgm = -1;
+#ifdef TARGET_PC
+            } else if (ITEMDRV_IS_BADGE(entry->itemId)) {
+#else
             } else if (entry->itemId < BADGE_MAX) {
+#endif
                 type = 5;
                 bgm = 2;
             }
+#ifdef TARGET_PC
+            if (itemGrabbing(entry)) {
+                wp->effect = effItemGetEntry(type, sGrab.at.x, 62.0f + sGrab.at.y, sGrab.at.z);
+            } else
+#endif
             wp->effect = effItemGetEntry(type, mario->position.x, 62.0f + mario->position.y, mario->position.z);
             if (entry->status & ITEM_STATUS_IMPORTANT) {
                 ((ItemGetWork*)wp->effect->userdata)->camera = 5;
@@ -1996,7 +2206,7 @@ static void itemseq_GetItem(ItemEntry* entry) {
             iconFlagOn(entry->name, 2);
             {
                 s32 id = entry->itemId;
-                if (id >= 0xF0 && id < 0x153) {
+                if (ITEMDRV_IS_BADGE(id)) {
                     wp->select = winMgrSelectEntry(2, id, 1);
                 } else {
                     wp->select = winMgrSelectEntry(1, id, 1);
@@ -2020,8 +2230,10 @@ static void itemseq_GetItem(ItemEntry* entry) {
             }
             winMgrSelectDelete(wp->select);
 #ifdef TARGET_PC
-            /* the remake's full bag (port/include/port/qol.h): the healing item chosen to go is eaten instead */
-            if (portFullBagUse(select < 0 ? entry->itemId : select)) {
+            /* the remake's full bag (port/include/port/qol.h): the healing item chosen to go is eaten instead; or
+             * (port/include/port/full_bag_store.h) sent to storage */
+            if (portFullBagUse(select < 0 ? entry->itemId : select) ||
+                portFullBagStore(select < 0 ? entry->itemId : select)) {
                 if (select > 0) {
                     pouchRemoveItem(select);
                     itemGetPouch(entry);
@@ -2071,6 +2283,9 @@ static void itemseq_GetItem(ItemEntry* entry) {
             entry->winId[0] = winMgrEntry(&itemdrv_window_desc[3]);
             winMgrOpen(entry->winId[0]);
             winMgrSetParam(entry->winId[0], entry);
+#ifdef TARGET_PC
+            if (!itemGrabbing(entry)) /* (a partner's pickup: the item goes back out from over that character) */
+#endif
             marioChgGetItemMotion();
             iconFlagOff(entry->name, 2);
             if (mario->flags & MARIO_FLAG_BG_MODE) {
@@ -2102,7 +2317,7 @@ static void itemseq_GetItem(ItemEntry* entry) {
             entry->flags &= ~ITEM_FLAG_CUSTOM_BOUNCE;
             if (entry->itemId >= KEY_ITEM_MIN && entry->itemId < KEY_ITEM_MAX) {
                 entry->timer = 0;
-            } else if (entry->itemId >= BADGE_MIN && entry->itemId < BADGE_MAX) {
+            } else if (ITEMDRV_IS_BADGE(entry->itemId)) {
                 entry->timer = 0;
             } else {
                 entry->timer = 20000;
@@ -2333,7 +2548,7 @@ static void itemseq_Bound(ItemEntry* entry) {
                 entry->status &= ~ITEM_STATUS_TIMER_HOLD;
                 if (entry->itemId >= KEY_ITEM_MIN && entry->itemId < KEY_ITEM_MAX) {
                     entry->timer = 0;
-                } else if (entry->itemId >= BADGE_MIN && entry->itemId < BADGE_MAX) {
+                } else if (ITEMDRV_IS_BADGE(entry->itemId)) {
                     entry->timer = 0;
                 } else {
                     entry->timer = 20000;
@@ -2418,7 +2633,7 @@ static void itemseq_Bound(ItemEntry* entry) {
                                 psndSFXOn_3D("SFX_EVT_STARSTONE_JUMP1", &pos);
                                 break;
                             default:
-                                if (itemId >= BADGE_MIN && itemId < BADGE_MAX) {
+                                if (ITEMDRV_IS_BADGE(itemId)) {
                                     psndSFXOn_3D("SFX_BADGE_LEAPED1", &pos);
                                 } else {
                                     psndSFXOn_3D("SFX_ITEM_LEAPED1", &pos);

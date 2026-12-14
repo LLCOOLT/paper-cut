@@ -4,6 +4,7 @@
 #ifdef TARGET_PC
 #include "port/field_remake.h"
 #include "port/pm64_spin.h"
+#include "port/host_jobs.h"
 #endif
 #include "dolphin/types.h"
 #include "mario/mario.h"
@@ -322,7 +323,13 @@ BOOL marioChkTalkable(void) {
     MarioWork* mario = marioGetPtr();
     BOOL ret = FALSE;
     PartyEntry* party = partyGetPtr(marioGetPartyId());
+#ifdef TARGET_PC
+    /* (on Yoshi's back: not Patty's Hop on his engine, portFieldHostStateMasked) */
+    if (party != NULL && (s32)(u8)party->currentMemberId == PARTY_MEMBER_YOSHI && (party->flags & PARTY_FLAG_IS_BEING_USED) &&
+        !portFieldHostStateMasked(party)) {
+#else
     if (party != NULL && (s32)(u8)party->currentMemberId == PARTY_MEMBER_YOSHI && (party->flags & PARTY_FLAG_IS_BEING_USED)) {
+#endif
 #ifdef TARGET_PC
         /* remake: talking from Yoshi's back (field_remake_pc.c) */
         return portYoshiTalk() && mario->currMotionId == MARIO_MOTION_YOSHI && marioBgmodeChk() != TRUE &&

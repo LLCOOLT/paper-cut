@@ -44,6 +44,9 @@
 #include "version.h"
 #include "evt/evt_story.h"
 #include "driver/camdrv.h"
+#ifdef TARGET_PC
+#include "port/remake_evf.h"
+#endif
 
 static u8* bp;
 
@@ -2453,6 +2456,10 @@ EVT_BEGIN(boss_battle)
         WAIT_MS(200)
     END_INLINE_EVENT
     BEGIN_INLINE_EVENT
+#ifdef TARGET_PC
+        // Paper Cut: the remake look's feedback blur over the Elder's swell (envBlurOn(300))
+        CALL(portEvtRemakeEvfFeedback, 300, 0)
+#endif
         CALL(evt_npc_get_position, STRING("プニ族長老"), LW(0), LW(1), LW(2))
         CALL(evt_snd_sfxon_3d, STRING("SFX_STG2_CHOUROU_BIG1"), LW(0), LW(1), LW(2), 0)
         CALL(evt_sub_intpl_msec_init, 2, FLOAT(1.0f), FLOAT(3.0f), 200)
@@ -2494,6 +2501,10 @@ EVT_BEGIN(boss_battle)
     // The Elder's back gives out as she tries to stand up to him.
     CALL(evt_msg_print, 0, STRING("stg2_mri_e24_02"), 0, STRING("プニ族長老"))
     BEGIN_INLINE_EVENT
+#ifdef TARGET_PC
+        // Paper Cut: and again as she shrinks back (the remake look)
+        CALL(portEvtRemakeEvfFeedback, 300, 0)
+#endif
         CALL(evt_sub_intpl_msec_init, 5, FLOAT(3.0f), FLOAT(1.0f), 200)
         LOOP(0)
             CALL(evt_sub_intpl_msec_get_value_para, LW(0), LW(1))
@@ -2698,6 +2709,13 @@ EVT_BEGIN(boss_battle)
     BEGIN_INLINE_EVENT_GET_ID(LW(12))
         CALL(evt_npc_move_position, LW(10), -20, 30, 1500, 0, 0)
     END_INLINE_EVENT
+#ifdef TARGET_PC
+    // Paper Cut: the remake look's zoom streak, 900 ms before the battle as the remake has it
+    BEGIN_INLINE_EVENT
+        WAIT_MS(400)
+        CALL(portEvtRemakeEvfBattleBlur)
+    END_INLINE_EVENT
+#endif
     WAIT_MS(1300)
     CALL(evt_snd_bgmoff, PSND_FADE_OUT)
     // The story advances and the battle with Magnus von Grapple (battle info 20) starts.

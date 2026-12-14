@@ -15,6 +15,9 @@
 #include "battle/battle_database_common.h"
 #include "manager/evtmgr_cmd.h"
 #include "evt/evt_sub.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of the Dull Bones.
 enum {
@@ -36,7 +39,11 @@ static EvtWord init_event[31];
 static EvtWord damage_event[10];
 static EvtWord dead_event[190];
 static EvtWord fake_dead_event[165];
+#ifdef TARGET_PC
+static EvtWord attack_event[185 + 9]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[185];
+#endif
 static EvtWord normal_attack_event[428];
 static EvtWord call_friend_event[311];
 static EvtWord wait_event[6];
@@ -417,6 +424,9 @@ static EVT_BEGIN(attack_event)
     ADD(LW(0), 15)
     SUBTRACT(LW(0), 1)
     CALL(evt_sub_random, LW(0), LW(1))
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(1), SF_ROLES3(SF_PLAIN, SF_PLAIN, SF_SUMMON), SF_ROLL, 3, 85, 0, 15) // Smarter enemies (port/smart_foes.h)
+#endif
     SET_VALUE(LW(0), 85)
     IF_INT_LESS(LW(1), LW(0))
         CALL_CHILD(normal_attack_event)

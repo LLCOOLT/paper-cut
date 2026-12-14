@@ -34,17 +34,18 @@
     }
 
 typedef struct RubWork {
-    s32 state;              // 0x0, never used
+    s32 state;              // 0x0, never used (PC: the frames in a row the stick held still, RUB_STALL_MAX)
     s32 count;              // 0x4
     s32 num;                // 0x8
     s32 idx;                // 0xC
     s32 dir;                // 0x10
     s32 start;              // 0x14
-    s32 lastAngle;          // 0x18, never used
+    s32 lastAngle;          // 0x18, never used (PC: steps' newest slot, low byte, slots filled, next byte, and
+                            // the frames left of the stick's last stop, RUB_STALL_SEEN, the byte after)
     s32 stallFrames;        // 0x1C, cleared on each turning step, never read
     s32 revDir;             // 0x20
     s32 idleTimer;          // 0x24
-    u8 pad_28[0x3C - 0x28]; // 0x28, never accessed
+    s16 steps[10];          // 0x28, never accessed (PC: the stick's last distinct angles, RUB_STEPS)
     s16 hist[21];           // 0x3C
 } RubWork;
 
@@ -107,6 +108,9 @@ void PORT_HOOKABLE(marioBottomless)(void) {
     if (marioBgmodeChk() == TRUE) {
         marioChgMot(MARIO_MOTION_BOTTOMLESS);
     } else if (mario->bottomlessReload) {
+#ifdef TARGET_PC
+        gPortMapChangeByGame = 1;
+#endif
         seqSetSeq(SEQ_MAP_CHANGE, gp->currentMapName, gp->beroEnterName);
     } else {
         mario->position = mario->bottomlessResetPosition;
@@ -559,6 +563,107 @@ s32 PORT_HOOKABLE(N_marioGetMovementSpeed)(void) {
 }
 #endif
 
+#ifdef TARGET_PC
+/* A stick read slower than the game's frames (GitHub #129: a handheld's built-in controls shown to the system
+ * as a DualSense, its stick reported every few frames): between two reports the stick holds still, and the
+ * tracker below, which wants four turning steps in its last ten frames and none back, saw too few steps to
+ * ever count a turn, so Tube Mode and the spin hammer never started however the stick was spun. The game's
+ * frame-by-frame history and its answer stay as they are; only when they find no turning way, the stick's last
+ * RUB_STEPS distinct angles (frames where it held still add none, up to RUB_STALL_MAX in a row: a stick really
+ * held still starts them over) are asked the same question. (Leaving the still frames out of the game's own
+ * history instead, 7e2a9642b, kept a step back or across, as the stick leaving its rest, ten steps rather than
+ * ten frames: a spin held a few frames a step, as the story run's, lost a turn.) The distinct angles are asked
+ * only while the stick has held still within the last RUB_STALL_SEEN frames: a stick read every frame and turned
+ * every frame never does, and its answers stay the game's own frame for frame. (Asked always, aa1664b69, they
+ * found a way a frame or two before the game would, and the restart that follows a found way (rubClearHist) put
+ * the game's own answers out of step: the Ultra Boots' Spring Jump, which wants a way found on the very frame
+ * Mario lands, missed it at a stick turned an eighth a frame.) Kept in the work's fields the game never uses, so a save state or a rewind keeps them with the rest. $TTYD_RUB_LOG=1: "[rub] turn N (button
+ * 0xB)" as each turn is counted. */
+#define RUB_STALL_MAX 8
+#define RUB_STEPS 10
+#define RUB_STALL_SEEN 10
+
+/* the distinct angles started over: none (n 0) or just v (the stick's last stop kept) */
+static void rubStepsReset(s32 n, s32 v) {
+    rubwork.steps[0] = v;
+    rubwork.lastAngle = (rubwork.lastAngle & 0xFF0000) | (n << 8);
+    rubwork.state = 0;
+}
+
+/* frames left of the stick's last stop (0: none in the last RUB_STALL_SEEN frames) */
+static s32 rubStallSeen(void) {
+    return (rubwork.lastAngle >> 16) & 0xFF;
+}
+
+static void rubStallSet(s32 v) {
+    rubwork.lastAngle = (rubwork.lastAngle & ~0xFF0000) | (v << 16);
+}
+
+/* this frame's stick angle: a new one added, the same as the newest counted as a frame held still */
+static void rubStepsAdd(s32 a) {
+    RubWork* rw = &rubwork;
+    s32 top = rw->lastAngle & 0xFF;
+    s32 n = (rw->lastAngle >> 8) & 0xFF;
+    if (n > 0 && rw->steps[top] == a) {
+        rubStallSet(RUB_STALL_SEEN);
+        if (++rw->state > RUB_STALL_MAX) {
+            rubStepsReset(1, a);
+        }
+        return;
+    }
+    rw->state = 0;
+    if (rubStallSeen() > 0) {
+        rubStallSet(rubStallSeen() - 1);
+    }
+    if (n > 0) {
+        top = (top + 1) % RUB_STEPS;
+    }
+    rw->steps[top] = a;
+    if (n < RUB_STEPS) {
+        n++;
+    }
+    rw->lastAngle = (rw->lastAngle & 0xFF0000) | top | (n << 8);
+}
+
+/* chkRevolveDir's question asked of the distinct angles: the counts of steps each way */
+static void rubStepsCount(s32* cw, s32* ccw) {
+    const RubWork* rw = &rubwork;
+    s32 top = rw->lastAngle & 0xFF;
+    s32 n = (rw->lastAngle >> 8) & 0xFF;
+    s32 i;
+    *cw = 0;
+    *ccw = 0;
+    for (i = 0; i + 1 < n; i++) {
+        s32 cur = rw->steps[(top - i + RUB_STEPS) % RUB_STEPS];
+        s32 prev = rw->steps[(top - i - 1 + RUB_STEPS) % RUB_STEPS];
+        s32 d = cur - prev;
+        if (d > 180) {
+            d -= 360;
+        } else if (d < -180) {
+            d += 360;
+        }
+        if (d > -90 && d < 0) {
+            ++*cw;
+        }
+        if (d > 0 && d < 90) {
+            ++*ccw;
+        }
+    }
+}
+
+static void rubLogTurn(u32 btn, s32 count) {
+    static int sLog = -1;
+    if (sLog < 0) {
+        const char* e = getenv("TTYD_RUB_LOG");
+        sLog = e != NULL && e[0] != '\0' && e[0] != '0';
+    }
+    if (sLog) {
+        printf("[rub] turn %d (button 0x%x)\n", (int)count, (unsigned)btn);
+        fflush(stdout);
+    }
+}
+#endif
+
 /** Resets the stick-rotation (rub) tracker; run at Mario init and when the tube motion starts. */
 void PORT_HOOKABLE(marioGetRubInit)(void) {
     memset(&rubwork, 0, sizeof(rubwork));
@@ -621,6 +726,24 @@ static s32 chkRevolveDir(s32* cw, s32* ccw) {
         *ccw = ccwCount;
         return 1;
     }
+#ifdef TARGET_PC
+    /* (no way in the last ten frames, and the stick stopped in them: the last distinct angles, GitHub #129) */
+    if (rubStallSeen() > 0) {
+        rubStepsCount(&cwCount, &ccwCount);
+    }
+    if (rubStallSeen() > 0 && cwCount == 0 && ccwCount >= 4) {
+        rw->revDir = 0;
+        *cw = cwCount;
+        *ccw = ccwCount;
+        return 0;
+    }
+    if (rubStallSeen() > 0 && ccwCount == 0 && cwCount >= 4) {
+        rw->revDir = 1;
+        *cw = cwCount;
+        *ccw = ccwCount;
+        return 1;
+    }
+#endif
     *cw = cwCount;
     *ccw = ccwCount;
     rw->revDir = -1;
@@ -694,6 +817,9 @@ static inline void rubClearHist(s32 v) {
     for (i = 0; i < 21; i++) {
         p[i] = v;
     }
+#ifdef TARGET_PC
+    rubStepsReset(1, v);
+#endif
 }
 
 /**
@@ -737,9 +863,16 @@ s32 PORT_HOOKABLE(marioGetRub)(u32 btn, s32* dirOut, s32* countOut, f32* magOut)
         if (++rw->idleTimer > 10) {
             rubClearHist(a);
             rw->num = 0;
+#ifdef TARGET_PC
+            rubStepsReset(0, a); /* (the stick at rest: its way isn't a step, nor a stop) */
+            rubStallSet(0);
+#endif
         }
         return -1;
     }
+#ifdef TARGET_PC
+    rubStepsAdd(a);
+#endif
     rw->idleTimer = 0;
     rw->hist[rw->idx] = a;
     j = rubwork.idx;
@@ -764,6 +897,9 @@ s32 PORT_HOOKABLE(marioGetRub)(u32 btn, s32* dirOut, s32* countOut, f32* magOut)
             ret = 1;
             rubClearHist(rw->start);
             rw->count++;
+#ifdef TARGET_PC
+            rubLogTurn(btn, rw->count);
+#endif
         }
         rw->dir = 1;
     }
@@ -791,6 +927,9 @@ s32 PORT_HOOKABLE(marioGetRub)(u32 btn, s32* dirOut, s32* countOut, f32* magOut)
             ret = 1;
             rubClearHist(rw->start);
             rw->count++;
+#ifdef TARGET_PC
+            rubLogTurn(btn, rw->count);
+#endif
         }
         rw->dir = 2;
     }

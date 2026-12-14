@@ -22,6 +22,9 @@
 #ifdef PORT_MODS
 #include "port/hooks/src_driver_envdrv.h"
 #endif
+#ifdef TARGET_PC
+#include "port/remake_evf.h" /* the remake look's event screen filters */
+#endif
 
 static void envGlare(EnvironmentGlare* glare);
 
@@ -196,6 +199,11 @@ void PORT_HOOKABLE(envInit)(void) {
 void PORT_HOOKABLE(envReInit)(void) {
     EnvironmentWork* wp = envGetWork();
     memset(wp, 0, sizeof(EnvironmentWork));
+#ifdef TARGET_PC
+    if (!gp->inBattle) {
+        portRemakeEvfReset(); /* PC port: the remake look's event filters off with the field's effects */
+    }
+#endif
 }
 
 /**
@@ -244,20 +252,32 @@ static void envCapture(CameraId camId, void* param) { // 1:1
         GXSetTexCopyDst(var2, var3, GX_TF_RGBA8, GX_TRUE);
         size = GXGetTexBufferSize(var2, var3, GX_TF_RGBA8, GX_FALSE, 0);
         wp->capture = smartAlloc(size, 3);
+#ifdef TARGET_PC
+        if (wp->capture) {
+#endif
         GXCopyTex(wp->capture->address, GX_FALSE);
         GXPixModeSync();
         GXInitTexObj(&wp->captureObj, wp->capture->address, var2, var3, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
         GXInitTexObjLOD(&wp->captureObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+#ifdef TARGET_PC
+        }
+#endif
     }
     if (wp->flags & ENV_FLAG_CAPTURE_DEPTH) {
         GXSetTexCopySrc(0, 0, var0, var1);
         GXSetTexCopyDst(var2, var3, GX_CTF_Z8M, GX_TRUE);
         size = GXGetTexBufferSize(var2, var3, GX_CTF_Z8M, GX_FALSE, 0);
         wp->capture2 = smartAlloc(size, 3);
+#ifdef TARGET_PC
+        if (wp->capture2) {
+#endif
         GXCopyTex(wp->capture2->address, 0);
         GXPixModeSync();
         GXInitTexObj(&wp->captureObj2, wp->capture2->address, var2, var3, GX_TF_I8, GX_CLAMP, GX_CLAMP, GX_FALSE);
         GXInitTexObjLOD(&wp->captureObj2, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+#ifdef TARGET_PC
+        }
+#endif
     }
 }
 
@@ -494,6 +514,13 @@ static void envDisp_DepthOfField(void) {
     tbl[0] = texmtx_tbl;
     mg[0] = 0x43300000;
     dof = &wp->dof;
+#ifdef TARGET_PC
+    /* the frame's copies failed to allocate (envCapture): nothing to draw back, and the texture objects are stale */
+    if ((wp->flags & ENV_FLAG_DOF) && (((wp->flags & ENV_FLAG_CAPTURE_COLOR) && !wp->capture) ||
+                                       ((wp->flags & ENV_FLAG_CAPTURE_DEPTH) && !wp->capture2))) {
+        return;
+    }
+#endif
     if (wp->flags & ENV_FLAG_DOF) {
         /* FAKE: cam is a one-element array so it becomes an @ temp numbered between mg and tbl2 */
         cam[0] = camGetPtr(CAMERA_2D);
@@ -656,6 +683,12 @@ static void envDisp_Blur(void) {
     u8 alpha;
     GXColor c;
 
+#ifdef TARGET_PC
+    /* PC port: with the remake look its feedback blur draws this one, after the tone map (remake_evf.h) */
+    if (portRemakeEvfEnvBlurOwns()) {
+        return;
+    }
+#endif
     if ((wp->flags & ENV_FLAG_BLUR) && (wp->flags & ENV_FLAG_BLUR_READY)) {
         cam = camGetPtr(CAMERA_2D);
         GXSetProjection(camGetPtr(CAMERA_2D)->projection, cam->projType);
@@ -730,6 +763,9 @@ void PORT_HOOKABLE(envBlurOn)(s32 type, s32 msec) {
     }
     wp->envBlur = _mapAlloc(GXGetTexBufferSize(gp->fbWidth / 2,
                                                gp->efbHeight / 2, GX_TF_RGB565, GX_FALSE, 0));
+#ifdef TARGET_PC
+    portRemakeEvfEnvBlurOn(type, msec); /* PC port: the remake look's feedback blur (type 1: once; 0: a trail) */
+#endif
 }
 
 /** Stops the motion blur and frees its capture texture. */
@@ -739,6 +775,9 @@ void PORT_HOOKABLE(envBlurOff)(void) {
     wp->flags &= ~ENV_FLAG_BLUR_CAPTURE;
     wp->flags &= ~ENV_FLAG_BLUR;
     _mapFree(wp->envBlur);
+#ifdef TARGET_PC
+    portRemakeEvfEnvBlurOff();
+#endif
 }
 
 /** almost 1:1, needs some regalloc work and type changes */
@@ -785,7 +824,17 @@ static void envGlare(EnvironmentGlare* glare) {
     texH = height >> 1;
     texW = width >> 1;
     size = GXGetTexBufferSize((u16)texW, (u16)texH, GX_TF_RGB565, GX_FALSE, 0);
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(size, 3);
+        if (!e) {
+            return;
+        }
+        texBuf = e->address;
+    }
+#else
     texBuf = smartAlloc(size, 3)->address;
+#endif
     GXSetTexCopySrc(x0, y0, width, height);
     GXSetTexCopyDst((u16)texW, (u16)texH, GX_TF_RGB565, GX_TRUE);
     GXCopyTex(texBuf, GX_FALSE);
@@ -952,6 +1001,12 @@ static void envDisp_FF(void) {
     f32 ofs;
     s32 i;
 
+#ifdef TARGET_PC
+    /* the frame copy failed to allocate (envCapture): its texture object is stale */
+    if ((wp->flags & ENV_FLAG_FF_LINES) && (wp->flags & ENV_FLAG_CAPTURE_COLOR) && !wp->capture) {
+        return;
+    }
+#endif
     if (wp->flags & ENV_FLAG_FF_LINES) {
         GXSetNumChans(0);
         GXSetChanCtrl(GX_COLOR0A0, GX_DISABLE, GX_SRC_REG, GX_SRC_REG, GX_LIGHT_NULL, GX_DF_CLAMP, GX_AF_NONE);
@@ -1476,7 +1531,17 @@ void PORT_HOOKABLE(envSetWater)(MapTevCallbackInfo* info) {
     w = x1 - x0;
     hw = w / 2;
     hh = h / 2;
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(GXGetTexBufferSize((u16)hw, (u16)hh, GX_TF_RGB565, GX_FALSE, 0), 3);
+        if (!e) {
+            return;
+        }
+        buf = e->address;
+    }
+#else
     buf = smartAlloc(GXGetTexBufferSize((u16)hw, (u16)hh, GX_TF_RGB565, GX_FALSE, 0), 3)->address;
+#endif
 #ifdef TARGET_PC
     /* the rect is the bounding box in the game's own projection: in the frame it is where the camera puts that
        (widescreen's squeeze, mirror's flip) */
@@ -1498,7 +1563,17 @@ void PORT_HOOKABLE(envSetWater)(MapTevCallbackInfo* info) {
     if (scale > 127.0f) {
         scale = 127.0f;
     }
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(GXGetTexBufferSize(64, 64, GX_TF_IA8, GX_FALSE, 0), 3);
+        if (!e) {
+            return;
+        }
+        buf2 = e->address;
+    }
+#else
     buf2 = smartAlloc(GXGetTexBufferSize(64, 64, GX_TF_IA8, GX_FALSE, 0), 3)->address;
+#endif
     for (i = 0; i < 64; i++) {
         for (j = 0; j < 64; j++) {
             f32 s = sin((f32)gp->retraceCount / 10.0f + (18.849552f * j) / 64.0f);

@@ -23,6 +23,29 @@
 #include "evt/evt_snd.h"
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: the shocks, the safe panels shown and the "solve it" */
+
+/* frames the safe panels stay lit for Puzzle help's bigger hint (ride_chk lights them; 0: as the game) */
+static s32 portShowSafe;
+
+/* the panel shocks (its shock bit 0x800, on it or a part of it) */
+static s32 port_panel_shocks(HitEntry* hit) {
+    HitEntry* part;
+    if (hit == NULL) {
+        return 0;
+    }
+    if (hit->attributes & 0x800) {
+        return 1;
+    }
+    for (part = hit->child; part != NULL; part = part->sibling) {
+        if (port_panel_shocks(part)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
 
 static USER_FUNC(_hikaru_off);
 static USER_FUNC(_hikaru_on);
@@ -138,6 +161,59 @@ static EVT_BEGIN(hikaru_off)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/* Puzzle help's bigger hint: the safe panels lit for about four seconds (ride_chk) */
+static USER_FUNC(port_show_safe_on) {
+    s32 i, safe = 0;
+    char name[32];
+    (void)event;
+    (void)isFirstCall;
+    for (i = 0; i < 24; i++) {
+        sprintf(name, "A_hikaru_%02d", i + 1);
+        safe += hitNameToPtr(name) != NULL && !port_panel_shocks(hitNameToPtr(name));
+    }
+    printf("[puzzle-help] aji_05: %d safe panels shown\n", (int)safe);
+    portShowSafe = 240;
+    return EVT_RETURN_DONE;
+}
+
+static EVT_BEGIN(port_puzzle_show)
+    CALL(port_show_safe_on)
+    WAIT_MS(3000)
+    RETURN
+EVT_END()
+
+/* Puzzle help's "solve it": no panel shocks any more (as taking the card key leaves the floor), the floor's power
+   going off as it does then, so the chest is Mario's to open */
+static USER_FUNC(port_floor_off) {
+    s32 i;
+    char name[32];
+    (void)event;
+    (void)isFirstCall;
+    for (i = 0; i < 24; i++) {
+        sprintf(name, "A_hikaru_%02d", i + 1);
+        hitGrpAttrOff(name, 0x800);
+    }
+    return EVT_RETURN_DONE;
+}
+
+static EVT_BEGIN(port_puzzle_solve)
+    CALL(evt_hitobj_attr_onoff, 1, 0, STRING("A_no1"), 2048)
+    CALL(port_floor_off)
+    LOOP(5)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("yukayu1"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("yukayu2"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("ato"), MAPOBJ_FLAG_HIDE)
+        WAIT_MS(150)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("yukayu1"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("yukayu2"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("ato"), MAPOBJ_FLAG_HIDE)
+        WAIT_MS(150)
+    END_LOOP
+    RETURN
+EVT_END()
+#endif
+
 /** Where Mario is put back after taking damage from the electrified floor: the map position named mod_01. */
 static HitDamageReturn dmgReturnPt[] = {
     {"mod_01", {0.0f, -1000.0f, 0.0f}},
@@ -186,6 +262,9 @@ EVT_BEGIN(aji_05_init_evt)
     IF_INT_EQUAL(GSWF(GSWF_AJI05_CARD_KEY_TAKEN), 0)
         CALL_CHILD(hikaru_yuka_init)
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("ato"), MAPOBJ_FLAG_HIDE)
+#ifdef TARGET_PC
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_AJI05, PTR(port_puzzle_solve), PTR(port_puzzle_show), 0)
+#endif
     ELSE
         CALL_CHILD(hikaru_off)
         CALL(evt_hitobj_attr_onoff, 1, 0, STRING("A_no1"), 2048)
@@ -249,6 +328,18 @@ static USER_FUNC(ride_chk) {
             }
         }
     }
+#ifdef TARGET_PC
+    if (portShowSafe > 0) {
+        /* Puzzle help's bigger hint: every panel that doesn't shock lit for a while, as if stood on */
+        portShowSafe--;
+        for (i = 0; i < 24; i++) {
+            sprintf(hitName, "A_hikaru_%02d", i + 1);
+            if (hitNameToPtr(hitName) != NULL && !port_panel_shocks(hitNameToPtr(hitName)) && onoff[i] < 2) {
+                onoff[i] = 2;
+            }
+        }
+    }
+#endif
     for (i = 0; i < 24; i++) {
         if (onoff[i] > 0) {
             onoff[i]--;
@@ -287,6 +378,9 @@ static USER_FUNC(thunder_main) {
             EffectEntry* eff;
 
             event->userdata[0] = 1;
+#ifdef TARGET_PC
+            portPuzzleHelpTry(PORT_PUZZLE_AJI05); /* a shock: a try gone wrong */
+#endif
             psndSFXOn_3D("SFX_STG7_ELECTRIC_SHOCK1", &mario->position);
             eff = effAkariChargeN64Entry(0, 100, mario->position.x, 30.0f + mario->position.y, mario->position.z, 1.0f);
             ((EffAkariChargeN64Work*)eff->userdata)->elem[0].r = 30;

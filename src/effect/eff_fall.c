@@ -597,6 +597,11 @@ static void effFallMain(EffectEntry* effect) {
                         break;
                 }
                 e->vtx = (EffFallVtx**)smartAlloc(0x280, 3);
+#ifdef TARGET_PC
+                if (!e->vtx) {
+                    break;
+                }
+#endif
                 {
                     EffFallVtx* v = *e->vtx;
                     for (j = 0; j < 32; j++, v++) {

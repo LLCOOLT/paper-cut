@@ -2,17 +2,20 @@
 #pragma optimize_for_size on
 #include "port_hook.h"
 #ifdef TARGET_PC
+#include "port/alone.h"
 #include "port/gameplus.h"
 #include "port/duo.h"
 #include "port/bros_attacks.h"
 #include "port/fire_breath.h"
 #include "port/pixl.h"
+#include "port/superluigi.h"
 #include "port/rules.h"
 #include "port/remake_icons.h"
 #include "port/battlex.h"
 #include "port/pm64_spin.h"
 #include "port/statesync.h" /* a shared online battle: player 1's steps, each player's choices */
 #include "port/turn_replay.h" /* a stylish turn's instant replay: a command made starts a turn */
+#include "port/pm64.h"        /* Bow's Outta Sight: Mario's side waits for her to bring him out */
 #endif
 #include <dolphin/pad.h>
 #include "battle/battle_seq.h"
@@ -344,6 +347,12 @@ static void btlseqInit(BattleWork* wp) { // 1:1, needs stmw
             if (party) {
                 party->flags2 |= PARTY_DISP_FLAG_HIDDEN;
             }
+#ifdef TARGET_PC
+            else if (portAloneOn()) {
+                printf("[alone] battle: Mario fights alone (no partner unit)\n"); /* (port/alone.h) */
+                fflush(stdout);
+            }
+#endif
             Btl_UnitSetup(wp);
             BattleSetSeq(wp, SEQ_INIT, 0x1000002);
             break;
@@ -383,6 +392,15 @@ static void btlseqInit(BattleWork* wp) { // 1:1, needs stmw
  * 0 (no first strike) gives NULL.
  */
 static BattleWeapon* _GetFirstAttackWeapon(s32 type) {
+#ifdef TARGET_PC
+    {
+        /* one of Luigi's partners' own (port/include/port/superluigi.h) */
+        BattleWeapon* const sw = portSlFirstAttackWeapon(type);
+        if (sw != NULL) {
+            return sw;
+        }
+    }
+#endif
     switch (type) {
         case 1:
             return (BattleWeapon*)marioDefaultWeapon_Jump;
@@ -746,6 +764,13 @@ static USER_FUNC(_set_effect_luck) {
     pz = (0, &z);
     py = (0, &y);
     sfx = (0, "SFX_SYSTEM_LUCKY1");
+#ifdef TARGET_PC
+    /* a shared online battle: each unit's Lucky Start status from the stage's decision numbers, alike in every
+       game (port/statesync.h, portStateSyncBattleStageDrawBegin), never from the game's own, which each game's
+       crowd has spent otherwise by the first turn; elsewhere 0, the game's own as ever */
+    unsigned luckKeep = 0;
+    const int luckOwn = portStateSyncBattleStageDrawBegin(&luckKeep);
+#endif
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
         unit = BattleGetUnitPtr(wp, i);
         if (unit && unit->badgesEquipped.LuckyStart && !BtlUnit_CheckStatus(unit, STATUS_INSTANT_KILL)) {
@@ -794,6 +819,11 @@ static USER_FUNC(_set_effect_luck) {
             }
         }
     }
+#ifdef TARGET_PC
+    if (luckOwn) {
+        portStateSyncBattleStageDrawEnd(luckKeep);
+    }
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -2168,6 +2198,11 @@ static void btlseqMove(BattleWork* wp) {
                 if (portRulesStagehandWait(BattleGetSeq(wp, SEQ_PHASE))) {
                     break;
                 }
+                /* Paper Mario 64's Bow: Outta Sight ends as Mario's side's turn begins (PM64 waits for her
+                   hidePlayer before the menu): Mario out again and Bow home first */
+                if (portPm64BowOutWait(BattleGetSeq(wp, SEQ_PHASE))) {
+                    break;
+                }
 #endif
                 BattleIncSeq(wp, SEQ_MOVE);
                 loop = TRUE;
@@ -2355,6 +2390,13 @@ static void btlseqMove(BattleWork* wp) {
                                 wp->flags &= b < 0xF7 ? ~BATTLE_FLAG_SINGLE_JUMP : ~BATTLE_FLAG_SINGLE_HAMMER;
                             }
                         }
+                    }
+                    // Cut attack badges (Director's Cut) sit outside 0xF0..0xFD but belong to the Jump/Hammer submenus.
+                    if (pouchEquipCheckBadge(ITEM_MEGA_JUMP) > 0) {
+                        wp->flags &= ~BATTLE_FLAG_SINGLE_JUMP;
+                    }
+                    if (pouchEquipCheckBadge(ITEM_MEGA_SMASH) > 0 || pouchEquipCheckBadge(ITEM_MEGA_QUAKE) > 0) {
+                        wp->flags &= ~BATTLE_FLAG_SINGLE_HAMMER;
                     }
                     { // duo moves: the Jump or Hammer list opens, with them under the move (port/include/port/duo.h)
                         const int duo = portDuoListsMario(wp);

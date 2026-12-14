@@ -5,6 +5,9 @@
 #include "driver/hitdrv.h"
 #include "evt/evt_cmd.h"
 #include "evt/evt_npc.h"
+#ifdef TARGET_PC
+#include "evt/evt_mario.h"
+#endif
 #include "mario/mario.h"
 #include "mario/mariost.h"
 #include "manager/evtmgr.h"
@@ -19,6 +22,9 @@
 #include "mario/mario_hit.h"
 #include "party/party_hit.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include <stdio.h>
+#endif
 // FAKE: evt_party.c calls partyChgPose through this prototype (the types it was compiled with) instead of the one in party.h; same registers, behaviour-identical.
 typedef void (*PartyChgPoseNoProtoFn)();
 
@@ -403,6 +409,11 @@ USER_FUNC(evt_party_set_dispdir) {
 /** Stops the partner in a slot from following Mario (partyStop); scripts pair it with evt_party_run. */
 USER_FUNC(evt_party_stop) {
     PartyEntry* p = GETPARTY(event->args);
+#ifdef TARGET_PC
+    if (portEvtYoshiGetOffFirst(event, isFirstCall, p) == 1) {
+        return EVT_RETURN_BLOCK; /* #121: Mario riding this partner (Yoshi) gets off first (evt_mario.c) */
+    }
+#endif
     if (p != NULL) {
         partyStop(p);
     }
@@ -427,6 +438,18 @@ USER_FUNC(evt_party_move_pos) {
     PartyEntry* p;
     EvtWord* args = event->args;
     f32 x, z, spd;
+#ifdef TARGET_PC
+    {
+        /* #121: Mario riding this partner (Yoshi) gets off first (evt_mario.c) */
+        s32 hop = portEvtYoshiGetOffFirst(event, isFirstCall, GETPARTY(args));
+        if (hop == 1) {
+            return EVT_RETURN_BLOCK;
+        }
+        if (hop == 2) {
+            isFirstCall = TRUE;
+        }
+    }
+#endif
     if (isFirstCall) {
         event->userdata[2] = 0;
     }
@@ -467,14 +490,40 @@ USER_FUNC(evt_party_move_pos2) {
     PartyEntry* p;
     EvtWord* args = event->args;
     f32 x, z, spd, dist;
+#ifdef TARGET_PC
+    {
+        /* #121: Mario riding this partner (Yoshi) gets off first (evt_mario.c) */
+        s32 hop = portEvtYoshiGetOffFirst(event, isFirstCall, GETPARTY(args));
+        if (hop == 1) {
+            return EVT_RETURN_BLOCK;
+        }
+        if (hop == 2) {
+            isFirstCall = TRUE;
+        }
+    }
+#endif
     if (isFirstCall) {
         event->userdata[2] = 0;
+#ifdef TARGET_PC
+        event->userdata[1] = 0;
+#endif
     }
     event->userdata[0] = PARTY_ID(args);
     p = partyGetPtr(event->userdata[0]);
     if (p == NULL) {
         return EVT_RETURN_DONE;
     }
+#ifdef TARGET_PC
+    /* PC port: a script's move that never ends holds its script for good (a co-op scene's copy: its fbat mode
+       left at the event's): said once, so a stuck scene says which move it waits on */
+    if (++event->userdata[1] == 900) {
+        printf("[party] a script's move of party entry %d (member %d) still under way after 900 frames (run mode %d, "
+               "forced frames %d, motion %d)\n",
+               (int)event->userdata[0], (int)p->currentMemberId, (int)p->runMode, (int)p->forceMoveFrames,
+               (int)p->motionId);
+        fflush(stdout);
+    }
+#endif
     if (event->userdata[2] == 0) {
         u8 t = p->runMode;
         if (t != 0 && (u8)(t - 1) > 1) {
@@ -517,6 +566,18 @@ USER_FUNC(evt_party_jump_pos) {
     f32 y, ff, half, dy, x, z, hgt, g;
     s32 ms, mode;
     f32 tmp[2];
+#ifdef TARGET_PC
+    {
+        /* #121: Mario riding this partner (Yoshi) gets off first (evt_mario.c) */
+        s32 hop = portEvtYoshiGetOffFirst(event, isFirstCall, GETPARTY(args));
+        if (hop == 1) {
+            return EVT_RETURN_BLOCK;
+        }
+        if (hop == 2) {
+            isFirstCall = TRUE;
+        }
+    }
+#endif
     if (isFirstCall) {
         PartyEntry* q;
         s32 id = (*args++ == 0) ? partyCtrlNo : 1;
@@ -535,6 +596,11 @@ USER_FUNC(evt_party_jump_pos) {
         args++;
     }
     p = partyGetPtr(event->userdata[0]);
+#ifdef TARGET_PC
+    if (p == NULL) {
+        return EVT_RETURN_DONE; /* (gone mid-jump: nothing left to wait for) */
+    }
+#endif
     x = evtGetFloat(event, args[0]);
     y = evtGetFloat(event, args[1]);
     z = evtGetFloat(event, args[2]);

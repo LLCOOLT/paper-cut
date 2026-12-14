@@ -11,12 +11,16 @@
 #ifdef TARGET_PC
 #include "port/brothers.h"
 #include "port/look_hp.h"
+#include "port/members.h"
 #include "port/scene_skip.h"
 #include "port/menu_tap.h"
 #include "port/view.h"
 #include "port/platform.h"
+#include "port/toggles.h" /* portDrawFrames */
 #include "port/legend_rank.h"
 #include "port/spm.h"
+#include "port/costume.h" /* a partner's character pack worn: its name */
+#include "port/superluigi.h" /* a partner's row: her own picture (portSlFriendIconForce) */
 #endif
 #include "driver/icondrv.h"
 #include "driver/camdrv.h"
@@ -217,8 +221,11 @@ static const char* party_name_table_rtn(s32 i) {
     { /* a Super Paper Mario Pixl in the partner's place (the Pixl party, port/spm.h): its name in the lists */
         static const s8 kHost[7] = {1, 2, 5, 4, 6, 3, 7}; /* (this list's order -> party.h's ids) */
         const char* pixl = i >= 0 && i < 7 ? portSpmPixlMenuName(kHost[i]) : NULL;
+        const char* pack = i >= 0 && i < 7 ? portSkinMenuName(kHost[i]) : NULL;
         if (pixl != NULL) {
             name = pixl;
+        } else if (pack != NULL) {
+            name = pack; /* (a partner's character pack worn there: port/include/port/char_pack.h) */
         }
     }
 #endif
@@ -1410,8 +1417,11 @@ static inline const char* party_name_table_rtn(s32 i) {
     { /* a Super Paper Mario Pixl in the partner's place (the Pixl party, port/spm.h): its name in the lists */
         static const s8 kHost[7] = {1, 2, 5, 4, 6, 3, 7}; /* (this list's order -> party.h's ids) */
         const char* pixl = i >= 0 && i < 7 ? portSpmPixlMenuName(kHost[i]) : NULL;
+        const char* pack = i >= 0 && i < 7 ? portSkinMenuName(kHost[i]) : NULL;
         if (pixl != NULL) {
             name = pixl;
+        } else if (pack != NULL) {
+            name = pack; /* (a partner's character pack worn there: port/include/port/char_pack.h) */
         }
     }
 #endif
@@ -1535,12 +1545,31 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
             if (wp->coinFrame & 1) {
                 wp->coin += delta;
 #ifdef TARGET_PC
-                if (!portInterpInBetween())
+                if (portInterpPlaysHere())
 #endif
                 statusWinForceUpdateCoin();
             }
             wp->coinFrame++;
             wp->coinFrame %= 1200;
+#ifdef TARGET_PC
+            /* and the steps of the game frames left undrawn since the one drawn before (port/toggles.h
+               portDrawFrames): the count keeps its pace */
+            if (portInterpPlaysHere()) {
+                s32 n;
+                for (n = portDrawFrames(); n > 1 && wp->coin != coin; n--) {
+                    delta = (coin - wp->coin) / 10;
+                    if (!delta) {
+                        delta = coin > wp->coin ? 1 : -1;
+                    }
+                    if (wp->coinFrame & 1) {
+                        wp->coin += delta;
+                        statusWinForceUpdateCoin();
+                    }
+                    wp->coinFrame++;
+                    wp->coinFrame %= 1200;
+                }
+            }
+#endif
 #if VERSION <= VERSION_DEMO_JP
             if (abs(coin - wp->coin) == 1 || gp->retraceCount % 6 == 0) {
                 psndSFXOn("SFX_COUNT_COIN1");
@@ -1549,7 +1578,7 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
 #else
             if (!unitwin_coin_se_wait) {
 #ifdef TARGET_PC
-                if (!portInterpInBetween())
+                if (portInterpPlaysHere())
 #endif
                 psndSFXOn("SFX_COUNT_COIN1");
                 unitwin_coin_se_wait = 7;
@@ -1984,7 +2013,16 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
                         flag = 0x20;
                     }
                 }
+#ifdef TARGET_PC
+                /* (the row's partner's own picture, never a Pixl or Luigi's partner worn in her place) */
+                portSpmPixlIconForce(-1);
+                portSlFriendIconForce(-1);
+#endif
                 ICONGX2(&(Vec){11.0f, wp->scroll + (56 - row * 24), 0.0f}, flag | ICON_DISP_2D, 0.5f, iconid_conv(party_icon_table[i]));
+#ifdef TARGET_PC
+                portSlFriendIconForce(0);
+                portSpmPixlIconForce(0);
+#endif
                 FontDrawStart();
                 FontDrawColor(color);
                 name = party_name_table_rtn(i);
@@ -2415,8 +2453,10 @@ USER_FUNC(unitwin_getpartylank) {
     PouchData* pouch = pouchGetPtr();
     s32 idx = evtGetValue(event, args[0]);
 #ifdef TARGET_PC
+    portMemberCanonical(1);
     /* Legend rank counts as 3 (port/include/port/legend_rank.h): Chet Rippo's trade takes it down to Ultra */
     evtSetValue(event, args[1], pouch->partyData[idx].techLevel + portLegendRank(idx));
+    portMemberCanonical(0);
 #else
     evtSetValue(event, args[1], pouch->partyData[idx].techLevel);
 #endif
@@ -2436,6 +2476,7 @@ USER_FUNC(unitwin_setpartylank) {
 #ifdef TARGET_PC
     /* Legend rank (port/include/port/legend_rank.h): 3 is Ultra and the Legend flag; any lower rank clears it */
     s32 lank = evtGetValue(event, args[1]);
+    portMemberCanonical(1);
     portLegendSetRank(idx, lank);
     pouch->partyData[idx].HPLevel = pouch->partyData[idx].attackLevel = pouch->partyData[idx].techLevel =
         lank > 2 ? 2 : lank;
@@ -2447,11 +2488,9 @@ USER_FUNC(unitwin_setpartylank) {
     pouch->partyData[idx].currentHP = pouch->partyData[idx].maximumHP;
 #ifdef TARGET_PC
     portLookHpHeal(idx); /* the rank is the place's: its other looks full too (port/look_hp.h) */
-    /* (tests: who was ranked, and the Pixl in that place, whose rank it is: port/spm.h portSpmPixlMenuText) */
-    printf("[party] rank: partner %d now rank %d, max HP %d, %d moves%s%s\n", (int)idx,
-           (int)pouch->partyData[idx].techLevel, (int)pouch->partyData[idx].maximumHP,
-           (int)pouch->partyData[idx].attackLevel + 2, idx >= 1 && idx <= 7 && portSpmPixlMenuName(idx) != NULL ? ", Pixl " : "",
-           idx >= 1 && idx <= 7 && portSpmPixlMenuName(idx) != NULL ? portSpmPixlMenuName(idx) : "");
+    printf("[member] Merlon: %s rank %d\n", portMemberName(idx), (int)pouch->partyData[idx].techLevel);
+    fflush(stdout);
+    portMemberCanonical(0);
 #endif
     return EVT_RETURN_DONE;
 }

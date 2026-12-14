@@ -53,6 +53,7 @@ void _prolog(void) {
     relSetBtlAddr("jin", btlsetup_jin_tbl, btl_jin_setup_no_tbl);
 #ifdef TARGET_PC
     jin_directors_cut(); /* Director's Cut's cut battles (its battle database) */
+    jin_dark_atmic_teresa_kind(); /* the Atomic Dark Boo's unit, from the Atomic Boo's (port/dark_boo.h) */
 #endif
     pose_buf = _mapAlloc(sizeof(partyPoseTbl[6]));
     memcpy(pose_buf, partyPoseTbl[6], sizeof(partyPoseTbl[6]));

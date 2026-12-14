@@ -109,10 +109,17 @@ typedef struct BattleCommand {
     s32 flags;                           // 0x4, BattleCommandFlags
     BattleCommandAct act[6];             // 0x8
     BattleCommandWeapon weapon[21];      // 0x80
-    BattleCommandOperation operation[7]; // 0x2CC
 #ifdef TARGET_PC
-    BattleCommandParty party[32]; // the seven partners, the Paper Mario 64 partners on them (port/pm64.h) and their
-                                  // Pixls (port/spm.h): the offsets below are the disc's, not this build's
+    BattleCommandOperation operation[11]; // the game's seven and Paper Cut's four: Badges, Retry (port/battle_aids.h),
+                                          // Battle log and The crowd (port/battle_notes.h), all at once; the list
+                                          // scrolls past seven; the offsets below are the disc's
+#else
+    BattleCommandOperation operation[7]; // 0x2CC
+#endif
+#ifdef TARGET_PC
+    BattleCommandParty party[40]; // the seven partners, the Paper Mario 64 partners on them (port/pm64.h), their
+                                  // Pixls (port/spm.h) and Luigi's partners (port/superluigi.h): 7 + 8 + 13 + 6;
+                                  // the offsets below are the disc's, not this build's
 #else
     BattleCommandParty party[8];         // 0x390
 #endif

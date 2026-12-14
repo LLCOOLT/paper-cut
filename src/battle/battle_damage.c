@@ -1,5 +1,8 @@
 // Battle damage: computes damage, defense, status effects, counterattacks and the resulting hit events.
 #include "port/pixl.h"
+#if defined(TARGET_PC) && !defined(PORT_MODS)
+#define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
+#endif
 #include "port_hook.h"
 #ifdef TARGET_PC
 #include "port/story_test.h"
@@ -13,10 +16,16 @@
 #include "port/battlex.h"
 #include "port/enemy_variant.h"
 #include "port/ap_enemies.h"
+#include "port/platform.h" /* (the damage preview: the game's random numbers kept) */
 #include "port/rules.h"
 #include "port/bros_attacks.h"
 #include "port/duo.h"
 #include "port/pm64.h"
+#include "port/battle_aids.h"
+#include "port/battle_notes.h"
+#include "port/guard_notes.h"
+#include "battle/battle_weapon_power.h" /* (the damage preview: which moves an action command decides) */
+#include "port/play_together.h" /* Buddy mode: a helper's character takes no damage */
 #endif
 #include "eff/eff_nice.h"
 #include "pc_call.h"
@@ -76,6 +85,27 @@ static void portGuardHitLog(BattleUnit* attacker, BattleUnit* target, s32 super)
         fflush(stdout);
     }
 }
+
+/* A boss's hit on everyone, its guard judged once for the party (ss_bosses_aurora.c and spm_bosses_aurora.c
+ * evt_*_all): the guard's clank and its "Nice" sounded once for the hit, for the first target that guards; each
+ * target still shows its own Nice. Each again on every target was the same two sounds stacked a frame apart on top
+ * of the blow's own, which summed past full scale (Sticker Star Bowser's Fire Breath and Inferno: ssbaud_bowser's
+ * clips). Bit 0 armed, bit 1 the Nice sounded, bit 2 the clank */
+static int sGuardSoundOnce;
+void portBattleGuardSoundOnce(int on) {
+    sGuardSoundOnce = on ? 1 : 0;
+}
+/* 1: the sound (2 the Nice, 4 the clank) plays; marks it sounded for the hit on everyone */
+static int portGuardSoundPlays(int bit) {
+    if (!(sGuardSoundOnce & 1)) {
+        return 1;
+    }
+    if (sGuardSoundOnce & bit) {
+        return 0;
+    }
+    sGuardSoundOnce |= bit;
+    return 1;
+}
 #endif
 
 /**
@@ -108,6 +138,7 @@ void PORT_HOOKABLE(BattleDamageDirect)(s32 unitId, BattleUnit* target, BattleUni
     }
 #ifdef TARGET_PC
     portBattlexHit(attacker ? attacker->alliance : -1, target->alliance, damage, (result & DAMAGE_FLAG_HEAL) != 0); /* the recap */
+    portBattleLogHit(unitId, target, damage, fpDamage, result); /* Battle log (port/include/port/battle_notes.h) */
 #endif
     if (part) {
         target->currentTarget = part;
@@ -253,6 +284,9 @@ void PORT_HOOKABLE(BattleDamageDirect)(s32 unitId, BattleUnit* target, BattleUni
         } else if (result & DAMAGE_FLAG_ATTACK_FX_P) {
             psndSFXOn_3D("SFX_MARIO_HAMMER_PIKKYO_P1", &pos);
         } else if (BtlUnit_GetBelong(target) == 0 && (result & DAMAGE_FLAG_GUARDED)) {
+#ifdef TARGET_PC
+            if (portGuardSoundPlays(4))
+#endif
             psndSFXOn_3D("SFX_MARIO_GUARD1", &pos);
         } else {
             if (damage > 0) {
@@ -754,6 +788,7 @@ skip:
         damage = portEnemyDamage(damage);
         damage = portLevelSyncDamage(damage, attacker->kindParams->level); // level sync (port/toggles.h)
         damage = portChallengeDamage(damage, target->currentHp); // challenge: one-hit KO
+        damage = portBuddyDamage(target, damage); // Buddy mode: a helper's character takes none
     }
 #endif
     return damage;
@@ -1104,6 +1139,9 @@ static u8 _getRegistStatus(BattleUnit* unit, s32 type) {
     if ((type == 25 || type == 26) && portVersusOn() && portVersusPlayerUnit(unit)) {
         return 0;
     }
+    if (v == NULL) {
+        return 100;
+    }
 #endif
     switch (type) {
         case 1:
@@ -1155,7 +1193,7 @@ static u8 _getRegistStatus(BattleUnit* unit, s32 type) {
 }
 
 #include "eff/n64/eff_stamp_n64.h"
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_battle_battle_damage.h"
 #endif
 
@@ -1303,6 +1341,7 @@ static s32 BattleSetStatusDamage(u32* result, BattleUnit* unit, BattleUnitPart* 
     if (irand(100) >= chance) {
 #ifdef TARGET_PC
         portPopupResisted(unit, type); // Enhancements battle pop-ups
+        portBattleLogStatus(unit, type, time, 0); // Battle log (port/include/port/battle_notes.h)
         /* Remake effects: the status's Condition _Miss set where its landing burst would be (nothing on GameCube) */
         BtlUnit_GetPos(unit, &x, &y, &z);
         if (unit->attributeFlags & UNIT_ATTR_CEILING) {
@@ -1329,6 +1368,12 @@ static s32 BattleSetStatusDamage(u32* result, BattleUnit* unit, BattleUnitPart* 
         }
         ok = PCCALL(((BtlUnit_SetStatusS8Fn)BtlUnit_SetStatus)(unit, type, time, strength), BtlUnit_SetStatus(unit, type, time, strength));
     }
+#ifdef TARGET_PC
+    /* Battle log (port/include/port/battle_notes.h): landed (Fright and Gale Force land as the hit's result) */
+    if (ok || (u32)type == STATUS_FRIGHT || (u32)type == STATUS_GALE_FORCE) {
+        portBattleLogStatus(unit, type, time, 1);
+    }
+#endif
     switch (type) {
         case 6:
         case 7:
@@ -1872,6 +1917,10 @@ s32 PORT_HOOKABLE(BattleCheckDamage)(BattleUnit* attacker, BattleUnit* target, B
     if (!target) {
         return 18;
     }
+#ifdef TARGET_PC
+    portBattleLogAttack(attacker, weapon); /* Battle log: a foe's attack's line (port/include/port/battle_notes.h) */
+    portGuardNotesHit(attacker, target, part, weapon); /* the Tattle Log's Guard notes: a foe's move seen */
+#endif
     if (part) {
         target->currentTarget = part;
     }
@@ -1884,6 +1933,8 @@ s32 PORT_HOOKABLE(BattleCheckDamage)(BattleUnit* attacker, BattleUnit* target, B
         NICE_WORK_GUARD((NiceEffectWork*)eff->userdata) = 1; /* (a Superguard's: the remake's guard colours) */
         portPopupGuard(target, part, 1); // Enhancements battle pop-ups
         portGuardHitLog(attacker, target, 1);
+        portGuardNotesGuard(attacker, target, 2);
+        portPm64Superguarded(target);
 #endif
         flags |= DAMAGE_FLAG_SUPERGUARDED;
         psndSFXOn("SFX_SYSTEM_GREAT1");
@@ -1895,6 +1946,7 @@ s32 PORT_HOOKABLE(BattleCheckDamage)(BattleUnit* attacker, BattleUnit* target, B
         target->superguardCountTaken = attacker->superguardedCount;
 #ifdef TARGET_PC
         portBattlexSuperguard(); /* battle grades */
+        portAudienceRequestSuperguard(); /* the crowd's request for one (port/battle_aids.h) */
 #endif
         switch (weapon->superguardsAllowed) {
             case 2:
@@ -1950,9 +2002,13 @@ s32 PORT_HOOKABLE(BattleCheckDamage)(BattleUnit* attacker, BattleUnit* target, B
                 NICE_WORK_GUARD((NiceEffectWork*)eff->userdata) = 1; /* (a guard's: the remake's guard colours) */
                 portPopupGuard(target, part, 0); // Enhancements battle pop-ups
                 portGuardHitLog(attacker, target, 0);
+                portGuardNotesGuard(attacker, target, 1);
                 portBattlexGuard(); /* the recap */
 #endif
                 flags |= DAMAGE_FLAG_GUARDED;
+#ifdef TARGET_PC
+                if (portGuardSoundPlays(2))
+#endif
                 psndSFXOn("SFX_SYSTEM_NICE1");
 #ifdef TARGET_PC
                 portCaptionSfx("PORT_GUARD", NULL); /* the sound is the action commands' Nice */
@@ -2119,6 +2175,9 @@ void PORT_HOOKABLE(BattleAttackDeclare)(s32* unitIdx, s32* partIdx) {
     BattleWork* wp;
     s32 j;
     s32 n;
+#ifdef TARGET_PC
+    sGuardSoundOnce = 0; /* (a new attack: a hit on everyone cut off before its end never holds the next's sounds) */
+#endif
 
     i = 0;
     wp = _battleWorkPointer;
@@ -2240,6 +2299,9 @@ void PORT_HOOKABLE(BattleAttackDeclareAll)(BattleWork* wp) {
     s32 k;
     s32 unit;
     s32 part;
+#ifdef TARGET_PC
+    sGuardSoundOnce = 0; /* (a new attack: a hit on everyone cut off before its end never holds the next's sounds) */
+#endif
 
     for (i = 0; i < wt->numTargets; i++) {
         t = &wt->targets[wt->targetIndices[i]];
@@ -2419,6 +2481,193 @@ s32 PORT_HOOKABLE(BattleCheckCounter)(CounterWork* work, BattleUnit* attacker, B
     return 0;
 }
 
-#ifdef PORT_MODS
+#ifdef TARGET_PC
+/* Damage preview (port/include/port/battle_aids.h): one hit's result as BattlePreCheckDamage, BattleCheckCounter and
+ * BattleCalculateDamage would give it, its action command landed, and nothing changed: no random roll (a roll that
+ * could make it miss reads "up to"), Charge not spent, the action command's result put back.
+ * Nothing it touches stays touched: the two units, the part and the game's random numbers are put back as they were,
+ * and the hooks around the two (a mod's damage event, Lua's "damage" filter, Boss Rush's and the raid's phase
+ * counts, the PM64 bosses' last hit) never run: the bodies are called, not the dispatchers. A preview that left a
+ * mark slowed every battle (a Lua listener, a counted hit) and would part a turn replay or an online battle from
+ * the game it copies. */
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
+#define PREVIEW_COUNTER BattleCheckCounter__body
+#define PREVIEW_DAMAGE BattleCalculateDamage__body
+#else
+#define PREVIEW_COUNTER BattleCheckCounter
+#define PREVIEW_DAMAGE BattleCalculateDamage
+#endif
+static int previewWorkedOut(BattleUnit* attacker, BattleUnit* target, BattleUnitPart* part, BattleWeapon* weapon,
+                            int* amount, int* upTo);
+
+int portBattleDamagePreview(BattleUnit* attacker, BattleUnit* target, BattleUnitPart* part, BattleWeapon* weapon,
+                            int* amount, int* upTo) {
+    BattleWork* wp = _battleWorkPointer;
+    BattleUnit keptAttacker, keptTarget;
+    BattleUnitPart keptPart;
+    s32 acResult;
+    u32 seed;
+    int kind;
+    if (wp == NULL || attacker == NULL || target == NULL || part == NULL) {
+        *amount = 0;
+        *upTo = 0;
+        return PORT_PREVIEW_NONE;
+    }
+    memcpy(&keptAttacker, attacker, sizeof(keptAttacker));
+    memcpy(&keptTarget, target, sizeof(keptTarget));
+    memcpy(&keptPart, part, sizeof(keptPart));
+    acResult = wp->actionCommands.result;
+    seed = portRandState();
+    portRuleTraceHold(1); /* (its sums' rules are the hit's, not this look: the trace tells the hit's) */
+    kind = previewWorkedOut(attacker, target, part, weapon, amount, upTo);
+    portRuleTraceHold(0);
+    portRandSetState(seed);
+    wp->actionCommands.result = acResult;
+    memcpy(part, &keptPart, sizeof(keptPart));
+    memcpy(target, &keptTarget, sizeof(keptTarget));
+    memcpy(attacker, &keptAttacker, sizeof(keptAttacker));
+    return kind;
+}
+
+static int previewWorkedOut(BattleUnit* attacker, BattleUnit* target, BattleUnitPart* part, BattleWeapon* weapon,
+                            int* amount, int* upTo) {
+    BattleWork* wp = _battleWorkPointer;
+    CounterWork cw;
+    u32 flags = DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS;
+    u32 result = 0;
+    u32 tokens;
+    s32 acResult;
+    s32 damage;
+    WeaponPowerFn fn;
+
+    *amount = 0;
+    *upTo = 0;
+    if (wp == NULL || attacker == NULL || target == NULL || part == NULL || weapon == NULL ||
+        (fn = weapon->hpDamageFn) == NULL || fn == weaponGetACOutputParam) {
+        return PORT_PREVIEW_NONE;
+    }
+    /* BattlePreCheckDamage's sure misses, in its order */
+    if ((part->attributes & PART_ATTR_EVASIVE) && !(weapon->special & SPECIAL_HITS_EVASIVE_PARTS)) {
+        return PORT_PREVIEW_MISS;
+    }
+    if (!(weapon->special & SPECIAL_ALWAYS_HITS)) {
+        if (BtlUnit_CheckStatus(target, STATUS_INVISIBLE) || (target->attributeFlags & UNIT_ATTR_INTANGIBLE) ||
+            (target->attributeFlags & UNIT_ATTR_VEILED)) {
+            return PORT_PREVIEW_MISS;
+        }
+        if ((part->counterAttributes & COUNTER_ATTR_PREEMPTIVE_FRONT_SPIKY) &&
+            !(weapon->counterResistFlags & COUNTER_RESIST_PREEMPTIVE_SPIKY) && !attacker->badgesEquipped.SpikeShield) {
+            return PORT_PREVIEW_HURTS_BACK;
+        }
+        if (part->attributes & PART_ATTR_INTANGIBLE) {
+            return PORT_PREVIEW_MISS;
+        }
+        /* its rolls: a lucky badge, Dodgy, the move's accuracy (halved Dizzy or in fog) */
+        if (target->badgesEquipped.PrettyLucky || target->badgesEquipped.LuckyDay ||
+            (target->badgesEquipped.CloseCall && target->currentHp <= target->kindParams->dangerHP) ||
+            (BtlUnit_CheckStatus(target, STATUS_DODGY) && !BtlUnit_CheckStatus(target, STATUS_SLEEP) &&
+             !BtlUnit_CheckStatus(target, STATUS_STOP)) ||
+            (u8)weapon->baseAccuracy < 100 || BtlUnit_CheckStatus(attacker, STATUS_DIZZY) ||
+            wp->stageObjectWork.fogEffect != NULL) {
+            *upTo = 1;
+        }
+    }
+    /* a counter that stops the hit (spikes, fire, ice, a shock): Mario is hurt, the enemy isn't */
+    BattleInitCounterPreCheckWork(&cw);
+    PREVIEW_COUNTER(&cw, attacker, target, part, weapon, &flags);
+    if (!cw.noHazard) {
+        return PORT_PREVIEW_HURTS_BACK;
+    }
+    /* the sum itself, its action command landed (a missed one gives less: "up to") */
+    if (fn == weaponGetPowerFromMarioJumpLv || fn == weaponGetPowerFromMarioHammerLv || fn == weaponGetPowerOverlapJump1 ||
+        fn == weaponGetPowerOverlapHammer1 || fn == weaponGetPowerFromPartyAttackLv ||
+        ((weapon->special & SPECIAL_BADGE_BUFFABLE) && attacker->badgesEquipped.AllOrNothing)) {
+        *upTo = 1;
+    }
+    tokens = attacker->tokenFlags;
+    acResult = wp->actionCommands.result;
+    wp->actionCommands.result |= 2;
+    damage = PREVIEW_DAMAGE(attacker, target, part, weapon, &result, flags);
+    wp->actionCommands.result = acResult;
+    attacker->tokenFlags = tokens;
+    if (result & DAMAGE_FLAG_HEAL) {
+        *amount = damage < 0 ? -damage : damage;
+        return PORT_PREVIEW_HEAL;
+    }
+    *amount = damage;
+    return PORT_PREVIEW_DAMAGE;
+}
+
+/* Status odds (port/include/port/battle_aids.h): BattleSetStatusDamage's chance for each status that works against
+ * an enemy the weapon carries, as its roll would see it once the hit lands, with nothing changed and nothing
+ * rolled: the part's and the unit's immunities (Allergic, Feeling Fine, Ice Power), the move's base chance with
+ * the attacker's badges, the target's vulnerability and Gale Force's level difference. */
+int portBattleStatusOdds(BattleUnit* attacker, BattleUnit* target, BattleUnitPart* part, BattleWeapon* weapon,
+                         int* types, int* chances, int max) {
+    /* the statuses that work against an enemy, in the order they are told */
+    static const s8 kHurts[] = {1, 2, 3, 4, 5, 8, 9, 11, 13, 15, 20, 25, 26, 27};
+    int n = 0;
+    u32 k;
+    if (attacker == NULL || target == NULL || part == NULL || weapon == NULL || max <= 0) {
+        return 0;
+    }
+    for (k = 0; k < sizeof(kHurts) && n < max; k++) {
+        const s32 type = kHurts[k];
+        const s32 rate = (s8)_getSickStatusRate(weapon, type);
+        s32 regist, chance, levelDiff = 0;
+        s8 time, strength;
+        if (rate <= 0) {
+            continue;
+        }
+        _getSickStatusParam(attacker, weapon, (u32)type, &time, &strength);
+        /* (one with no turns or no strength only takes a status away: no odds to tell) */
+        if ((type >= 1 && type <= 9 && time == 0) || ((type == 11 || type == 13 || type == 15) && strength == 0) ||
+            (type == 20 && time <= 0)) {
+            continue;
+        }
+        if (type == 26) {
+            levelDiff = attacker->level - target->level;
+        }
+        chance = rate;
+        /* BattleSetStatusDamage's refusals, in its order */
+        if (part->attributes & (PART_ATTR_IMMUNE_TO_DAMAGE_OR_STATUS | PART_ATTR_IMMUNE_TO_STATUS)) {
+            chance = 0;
+        }
+#if VERSION >= VERSION_JP
+        if (BtlUnit_CheckStatus(target, STATUS_ALLERGIC)) {
+            chance = 0;
+        }
+#endif
+        if ((part->attributes & PART_ATTR_IMMUNE_TO_MOST_STATUS) &&
+            (type == 1 || type == 2 || type == 3 || type == 4 || type == 5 || type == 8 || type == 9 || type == 0xb ||
+             type == 0xd || type == 0xf || type == 0x14 || type == 0x19 || type == 0x1a || type == 0x1b)) {
+            chance = 0;
+        }
+        if (target->badgesEquipped.FeelingFine &&
+            (type == 1 || type == 2 || type == 3 || type == 4 || type == 5 || type == 0xb || type == 0xd ||
+             type == 0xf || type == 0x1b)) {
+            chance = 0;
+        }
+        if (type == 8 && target->badgesEquipped.IcePower) {
+            chance = 0;
+        }
+        if (chance > 0) {
+            regist = _getRegistStatus(target, type);
+            if (!(weapon->special & SPECIAL_IGNORE_STATUS_VULNERABILITY) || regist == 0) {
+                chance = chance * regist / 100;
+                if (!(weapon->special & SPECIAL_IGNORE_STATUS_VULNERABILITY) && regist > 0) {
+                    chance += levelDiff;
+                }
+            }
+        }
+        types[n] = type;
+        chances[n] = chance < 0 ? 0 : chance > 100 ? 100 : chance;
+        n++;
+    }
+    return n;
+}
+#endif
+
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_battle_battle_damage.inc"
 #endif

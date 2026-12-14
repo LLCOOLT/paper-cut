@@ -46,10 +46,17 @@ void PORT_HOOKABLE(mot_yoshi_post)(void) {
 
     party = partyGetPtr(marioGetPartyId());
     mario = marioGetPtr();
+#ifdef TARGET_PC
+    if (party != NULL && party->yoshiPsndSFXId != -1) { /* (Yoshi may be gone already) */
+        psndSFXOff(party->yoshiPsndSFXId);
+        party->yoshiPsndSFXId = -1;
+    }
+#else
     if (party->yoshiPsndSFXId != -1) {
         psndSFXOff(party->yoshiPsndSFXId);
         party->yoshiPsndSFXId = -1;
     }
+#endif
     bero_clear_Offset();
     mario->dispFlags &= ~MARIO_DISP_FLAG_FRONT_POSE;
     mario->dispFlags &= ~MARIO_DISP_FLAG_NO_SHADOW;

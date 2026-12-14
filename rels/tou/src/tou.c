@@ -2907,6 +2907,12 @@ static USER_FUNC(make_monitor) {
     wp = event->userdatap[0];
     gans_wp = wp;
     wp->buf = smartAlloc(GXGetTexBufferSize(0x80, 0x80, GX_TF_RGB5A3, GX_FALSE, 0), 3);
+#ifdef TARGET_PC
+    if (!wp->buf) {
+        wp->ready = 0; /* PC port: smartAlloc returns NULL when the heap has no room: the monitor shows its own screen until the next frame's */
+        return EVT_RETURN_BLOCK;
+    }
+#endif
     GXInitTexObj(&wp->tex, wp->buf->address, 0x80, 0x80, GX_TF_RGB5A3, GX_CLAMP, GX_CLAMP, GX_FALSE);
     GXInitTexObjLOD(&wp->tex, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
     if (gans_wp->onoff) {

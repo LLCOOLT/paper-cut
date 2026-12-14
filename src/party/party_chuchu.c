@@ -23,6 +23,9 @@
 #ifdef PORT_MODS
 #include "port/hooks/src_party_party_chuchu.h"
 #endif
+#ifdef TARGET_PC
+int portPm64PartnerOn(int party); /* port/include/port/pm64.h */
+#endif
 // FAKE: party_chuchu.c calls effFukidashiEntry through this prototype (the types it was compiled with) instead of the one in eff/eff_fukidashi.h; same registers, behaviour-identical.
 typedef void* (*EffFukidashiEntryRetVoidptrS32Fn)(s32, s32, s32, f32, f32, f32, f32, f32, s32);
 
@@ -519,6 +522,13 @@ BOOL PORT_HOOKABLE(chuchu_searchObject)(void) {
     u32 i;
     f32 minDist;
 
+#ifdef TARGET_PC
+    /* PC port: Paper Mario 64's Watt worn on Ms. Mowz (port/src/common/pm64_follow_pc.c) never stops to sniff with
+     * Mowz's poses (her stand kept, PCH_A2_1): she shows hidden blocks her own way */
+    if (portPm64PartnerOn(PARTY_MEMBER_MS_MOWZ)) {
+        return FALSE;
+    }
+#endif
     if (itemNearDistCheck(player->position.x, player->position.y, player->position.z, 150.0f)) {
         return TRUE;
     }
@@ -665,6 +675,89 @@ EVT_END()
 
 void portChuchuSniff(void) {
     evtEntry(port_sniff_evt, 0, 0);
+}
+
+/* Players 3 and 4's Ms. Mowz (port/src/common/coop_abilities_pc.c): her find from where she stands, Mario free.
+ * set_msg looks from Mario's place and turns the partner: here it looks from hers and turns her (the party id the
+ * world answers for is hers for that one call: portCoopAbilityScope, never longer), her own sniff and bubble follow
+ * (search_result's, on her), and the line has no speaker (Mario's partner isn't the one talking). */
+int portCoopAbilityScope(int on); /* port/include/port/coop_abilities.h */
+static PartyEntry* sCompanionSniff;
+static NpcEntry* sCompanionBubble; /* the bubble's speaker: the follower's slot (-3), else none (NULL) */
+
+static USER_FUNC(port_companion_set_msg) {
+    static MarioWork sFrom; /* (Mario as set_msg reads him, at her place) */
+    PartyEntry* party = sCompanionSniff;
+    MarioWork* real;
+    s32 r;
+    event->lwData[0] = 0;
+    event->lwData[1] = 0;
+    if (party == NULL || (real = party->playerPtr) == NULL) {
+        return EVT_RETURN_DONE;
+    }
+    if (portCoopAbilityScope(1) < 0) {
+        return EVT_RETURN_DONE; /* (her move is over: set_msg would read Mario's partner) */
+    }
+    sFrom = *real;
+    sFrom.position = party->position;
+    party->playerPtr = &sFrom;
+    r = set_msg(event, isFirstCall);
+    party->playerPtr = real;
+    portCoopAbilityScope(0);
+    return r;
+}
+
+/* search_result's reaction, on her: 42 frames of her find pose and its sound, then the bubble */
+static USER_FUNC(port_companion_result) {
+    PartyEntry* party = sCompanionSniff;
+    if (party == NULL) {
+        return EVT_RETURN_DONE;
+    }
+    if (isFirstCall) {
+        if ((u32)event->lwData[0] == 0 || event->lwData[1] == 0) {
+            return EVT_RETURN_DONE;
+        }
+        if (event->lwData[1] == 1) {
+            if (sCompanionBubble != NULL) {
+                effFukidashiEntry(6, 0, sCompanionBubble, 0.0f, 18.0f, 0.0f, 0.0f, 0.0f, sysMsec2Frame(1500));
+            }
+            return EVT_RETURN_DONE;
+        }
+        psndSFXOn_3D((const char*)0x945, &party->position);
+        event->userdata3 = 42;
+        partyChgPose(party, "PCH_Y_1");
+    }
+    if ((s32)--event->userdata3 > 0) {
+        return EVT_RETURN_BLOCK;
+    }
+    if (sCompanionBubble != NULL) {
+        effFukidashiEntry(6, 0, sCompanionBubble, 0.0f, 18.0f, 0.0f, 0.0f, 0.0f, sysMsec2Frame(1500));
+    }
+    return EVT_RETURN_DONE;
+}
+
+static EVT_BEGIN(port_companion_sniff_evt)
+    CALL(port_companion_set_msg)
+    CALL(port_companion_result)
+    IF_INT_NOT_EQUAL(LW(0), 0)
+        CALL(evt_msg_print, 0, LW(0), 0, 0)
+    END_IF
+    RETURN
+EVT_END()
+
+/* her find's script (its text box read on by her player: second_player_pc.c's talk), NULL none */
+EventEntry* portChuchuCompanionSniff(PartyEntry* party, int inFollowerSlot) {
+    if (party == NULL) {
+        return NULL;
+    }
+    sCompanionSniff = party;
+    sCompanionBubble = inFollowerSlot ? (NpcEntry*)-3 : NULL;
+    return evtEntry(port_companion_sniff_evt, 0, 0);
+}
+
+/* her move stopped (a room change, a battle): the script, if still running, has nobody to act on */
+void portChuchuCompanionGone(void) {
+    sCompanionSniff = NULL;
 }
 #endif
 

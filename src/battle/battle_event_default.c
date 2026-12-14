@@ -24,6 +24,7 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/rules.h"
+#include "port/ap_native.h"
 #include "port/pm64.h"
 #define PARTY_KIND(k) PM64_BTL_KIND_OF(k) /* (a Paper Mario 64 row's look rides the kind: port/pm64.h) */
 #else
@@ -1150,8 +1151,12 @@ static USER_FUNC(_get_escape_rate) {
     BattleWork* wp = _battleWorkPointer;
 #ifdef TARGET_PC
     /* the remake: an easier Run Away gauge against Doopliss ("rules_doopliss", port/rules.h) */
+    /* an Archipelago seed's Full Run Bar (the apworld's full_run_bar): the gauge starts full (ac_repeatedly's
+       params[7], its starting fill) */
     evtSetValue(event, event->args[0],
-                portRulesEscapeRate(wp->fbatInfo->setup->groupSetup->enemyData->unitKindParams->runRate));
+                portApNativeOption(PORT_AP_OPT_FULL_RUN_BAR)
+                    ? 100
+                    : portRulesEscapeRate(wp->fbatInfo->setup->groupSetup->enemyData->unitKindParams->runRate));
 #else
     evtSetValue(event, event->args[0],
                 wp->fbatInfo->setup->groupSetup->enemyData->unitKindParams->runRate);

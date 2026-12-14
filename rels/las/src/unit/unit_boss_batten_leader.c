@@ -34,6 +34,12 @@
 #include "unit/unit_barriern.h"
 #include "libc_decls.h"
 #include "driver/camdrv.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#ifdef TARGET_PC
+#include "port/pm64_spirits.h" /* the Star Beam breaks his barrier */
+#endif
+#endif
 
 // Unit work slots (btlevtcmd_SetUnitWork / GetUnitWork)
 enum {
@@ -178,7 +184,11 @@ static Vec splineTableOut4_3[5];
 static Vec splineTableOut4_4[5];
 extern EvtWord sub_call_satellite[];
 extern EvtWord player_before_phase_event[];
+#ifdef TARGET_PC
+static EvtWord attack_event[141 + 12]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event[141];
+#endif
 extern EvtWord batten_leader_thunder_attack_event[];
 extern EvtWord batten_leader_fire_attack_event[];
 extern EvtWord batten_leader_ice_attack_event[];
@@ -874,6 +884,13 @@ static USER_FUNC(check_satellite) {
     if (count >= 4) {
         all = TRUE;
     }
+#ifdef TARGET_PC
+    /* the Star Beam broke his barrier (port/pm64_spirits.h): it stays down until a Grodus X is gone and he calls
+       new ones */
+    if (portPm64StarBeamBarrierDown(unit, all)) {
+        all = FALSE;
+    }
+#endif
     if (!all) {
         part = BtlUnit_GetPartsPtr(unit, BtlUnit_GetBodyPartsId(unit));
         part2 = BtlUnit_GetPartsPtr(unit, 2);
@@ -2192,6 +2209,9 @@ static EVT_BEGIN(attack_event)
     CALL(btlevtcmd_GetUnitWork, BTL_UNIT_SELF, UW_BOSS_BATTEN_LEADER_HP_STAGE, LW(2))
     IF_INT_LESS(LW(2), 2)
         CALL(btlevtcmd_DrawLots, LW(0), 6, 60, 40, 30, 20, 20, 20)
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES6(SF_STRONG, SF_ALL, SF_STATUS, SF_PAYBACK, SF_DODGY, SF_STATUS), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
             SET_VALUE(LW(9), PTR(&weapon_batten_leader_thunder))
@@ -2214,6 +2234,9 @@ static EVT_BEGIN(attack_event)
         END_SWITCH
     ELSE
         CALL(btlevtcmd_DrawLots, LW(0), 6, 60, 40, 30, 20, 20, 20)
+#ifdef TARGET_PC
+        CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES6(SF_STRONG, SF_ALL, SF_STATUS, SF_PAYBACK, SF_DODGY, SF_STATUS), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
         SWITCH(LW(0))
             CASE_EQUAL(0)
             SET_VALUE(LW(9), PTR(&weapon_batten_leader_thunder))

@@ -6,6 +6,7 @@
 #ifdef TARGET_PC
 #include "port/gameplus.h"
 #include "port/legend_rank.h"
+#include "port/pit_return.h"
 #include "port/statesync.h"
 #include "wide_x.h"
 #endif
@@ -2135,6 +2136,9 @@ EVT_END()
 
 /** Exit event of the pipe back to Rogueport: resets GSW_JON_FLOOR to 0. Returns 0 in LW(0). */
 EVT_BEGIN(floor_clear)
+#ifdef TARGET_PC
+    CALL(portEvtPitKeep) // Back to your Pit floor: a rest floor's pipe keeps the floor (port/pit_return.h)
+#endif
     SET_VALUE(GSW(GSW_JON_FLOOR), 0)
     SET_VALUE(LW(0), 0)
     RETURN
@@ -3591,8 +3595,27 @@ static void raster_disp(CameraId cameraId, void* param) {
     if (amp > 127.0f) {
         amp = 127.0f;
     }
+#ifdef TARGET_PC
+    {
+        /* PC port: smartAlloc returns NULL when the heap has no room: no warp drawn this frame */
+        smartEntry* e1 = smartAlloc(GXGetTexBufferSize(608, 480, GX_TF_RGBA8, GX_FALSE, 0), 3);
+        smartEntry* e2 = smartAlloc(GXGetTexBufferSize(64, 64, GX_TF_IA8, GX_FALSE, 0), 3);
+        if (!e1 || !e2) {
+            if (e1) {
+                smartFree(e1);
+            }
+            if (e2) {
+                smartFree(e2);
+            }
+            return;
+        }
+        copyBuf = e1->address;
+        buf = e2->address;
+    }
+#else
     copyBuf = smartAlloc(GXGetTexBufferSize(608, 480, GX_TF_RGBA8, GX_FALSE, 0), 3)->address;
     buf = smartAlloc(GXGetTexBufferSize(64, 64, GX_TF_IA8, GX_FALSE, 0), 3)->address;
+#endif
     phase = 6.2831855f * phase;
     for (i = 0; i < 64; i++) {
         for (j = 0; j < 64; j++) {

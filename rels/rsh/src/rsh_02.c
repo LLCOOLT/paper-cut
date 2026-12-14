@@ -1753,7 +1753,7 @@ EVT_BEGIN(rsh_02_a_init_evt)
                 CALL(evt_party_stop, 0)
                 WAIT_MS(2000)
                 CALL(evt_msg_print, 0, STRING("stg6_yado_04"), 0, 0)
-                CALL(evt_mario_get_party, LW(0))
+                CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
                 SWITCH(LW(0))
                     CASE_EQUAL(1)
                     // On day 3 the partner speaks.

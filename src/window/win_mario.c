@@ -702,6 +702,9 @@ static int winMarioS3Key(s32 k, f32* x, f32* top, f32* kw, f32* kh, const char**
     const char* playAs = portTab3PlayAsText();
     f32 x0, y0, x1, y1, a0, b0, a1, b1, w0, w1;
     snprintf(wardrobe, sizeof(wardrobe), "{Y} %s", portTrGame("Wardrobe..."));
+    if (!portDressUpOn()) {
+        return 0; /* (Dress-up off: the game's page as it was, Classic's and Classic+'s) */
+    }
     if (k == 0 && playAs == NULL) {
         return 0;
     }
@@ -750,6 +753,10 @@ static s32 winMarioS3Main(WindowWork* w) {
 
     if (portTab3ListMain(w)) {
         return 1;
+    }
+    if (!portDressUpOn()) {
+        sMarioS3Sel = -1; /* (no keys: the page's own moves, as the game's) */
+        return 0;
     }
     for (k = 0; k < 2; k++) {
         s32 point;
@@ -1079,8 +1086,8 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     cx = 10.0f + (x - 265.0f);
     winFontInit();
 #ifdef TARGET_PC
-    /* (a long name (Play as Goombella) narrowed to what leaves the face, "Lvl." and the level their room on the
-     * bar: at its own width it ran under them, r62_fix89 companion_playas_87_goombella) */
+    /* (a long name (a character pack's) narrowed to what leaves the face, "Lvl." and the level their room on the
+     * bar: at its own width it ran under them) */
     if (0.8f * FontGetMessageWidth(msgSearch("name_mario")) > PORT_NAME_BAR_MAX) {
         winFontSetEdgeWidth((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, PORT_NAME_BAR_MAX,
                             msgSearch("name_mario"));
@@ -1350,8 +1357,8 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     cx = 10.0f + (x - 265.0f);
     winFontInit();
 #ifdef TARGET_PC
-    /* (a long name (Play as Goombella) narrowed to what leaves the face, "Lvl." and the level their room on the
-     * bar: at its own width it ran under them, r62_fix89 companion_playas_87_goombella) */
+    /* (a long name (a character pack's) narrowed to what leaves the face, "Lvl." and the level their room on the
+     * bar: at its own width it ran under them) */
     if (0.8f * FontGetMessageWidth(msgSearch("name_mario")) > PORT_NAME_BAR_MAX) {
         /* (narrowed by its x scale: winFontSetEdgeWidth is the US build's and up only) */
         const f32 sx = PORT_NAME_BAR_MAX / (f32)FontGetMessageWidth(msgSearch("name_mario"));

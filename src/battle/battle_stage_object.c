@@ -3523,6 +3523,11 @@ static void _nozzle_type_init(void) {
             }
         }
         sw->nozzleType = i;
+#ifdef TARGET_PC
+        if (portStateSyncBattleNozzleType() >= 0) {
+            sw->nozzleType = (s8)portStateSyncBattleNozzleType(); /* tests: $TTYD_STAGE_NOZZLE_TYPE */
+        }
+#endif
     }
 }
 

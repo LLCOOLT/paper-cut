@@ -21,6 +21,9 @@
 #include "unit/unit_mario.h"
 #include "evt/evt_msg.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of Doopliss in the first fight.
 enum {
@@ -66,7 +69,11 @@ static BattleWeapon weapon_masao_kaiten_hammer;
 static EvtWord init_event_fmario[73];
 static EvtWord dead_event_fmario[93];
 static EvtWord damage_event_fmario[10];
+#ifdef TARGET_PC
+static EvtWord attack_event_fmario[58 + 6]; // + Smarter enemies' move pick (port/smart_foes.h)
+#else
 static EvtWord attack_event_fmario[58];
+#endif
 static EvtWord marioAttackEvent_NormalJump[344];
 static EvtWord marioAttackEvent_KururinJump[469];
 static EvtWord marioAttackEvent_NormalHammer[299];
@@ -1033,6 +1040,9 @@ static EVT_BEGIN(attack_event_fmario)
         RETURN
     END_IF
     CALL(btlevtcmd_DrawLots, LW(0), 2, 50, 50)
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_PLAIN, SF_STRONG), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
     SWITCH(LW(0))
         CASE_EQUAL(0)
         SET_VALUE(LW(9), PTR(&weapon_masao_jump))

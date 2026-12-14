@@ -233,7 +233,17 @@ static void effOpukuJetwrainDispPC(EffOpukuJetwrainWork* work) {
     GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
     GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, kNoFog);
 
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(GXGetTexBufferSize(304, 240, GX_TF_RGB565, GX_FALSE, 0), 3);
+        if (!e) {
+            return;
+        }
+        buf = e->address;
+    }
+#else
     buf = smartAlloc(GXGetTexBufferSize(304, 240, GX_TF_RGB565, GX_FALSE, 0), 3)->address;
+#endif
     GXSetTexCopySrc(0, 0, 608, 480);
     GXSetTexCopyDst(304, 240, GX_TF_RGB565, GX_TRUE);
     GXCopyTex(buf, GX_FALSE);
@@ -318,7 +328,17 @@ static void effOpukuJetwrainDisp(CameraId cameraId, EffectEntry* effect) {
     C_MTXOrtho(ortho, 0.0f, 480.0f, 0.0f, 608.0f, 1.0f, 32768.0f);
     GXSetProjection(ortho, GX_ORTHOGRAPHIC);
     GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(GXGetTexBufferSize(304, 240, GX_TF_RGB565, GX_FALSE, 0), 3);
+        if (!e) {
+            return;
+        }
+        buf = e->address;
+    }
+#else
     buf = smartAlloc(GXGetTexBufferSize(304, 240, GX_TF_RGB565, GX_FALSE, 0), 3)->address;
+#endif
     GXSetTexCopySrc(0, 0, 608, 480);
     GXSetTexCopyDst(304, 240, GX_TF_RGB565, GX_TRUE);
     GXCopyTex(buf, GX_FALSE);

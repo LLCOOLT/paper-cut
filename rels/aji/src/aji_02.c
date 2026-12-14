@@ -27,6 +27,9 @@
 #include "evt/evt_snd.h"
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: the shocks, the lit way again and the "solve it" */
+#endif
 
 static USER_FUNC(all_flag_off);
 static USER_FUNC(hikaru_off_func);
@@ -198,6 +201,26 @@ static EVT_BEGIN(evt_box)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/* Puzzle help's "solve it": the floor switched off as taking the key does (every panel and A_no01 safe), so the
+   chest is Mario's to open */
+static EVT_BEGIN(port_puzzle_solve)
+    CALL(evt_hitobj_attr_onoff, 1, 0, STRING("A_no01"), 2048)
+    CALL(all_flag_off)
+    LOOP(5)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("yukayu1"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("yukayu2"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("ato"), MAPOBJ_FLAG_HIDE)
+        WAIT_MS(150)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("yukayu1"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("yukayu2"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("ato"), MAPOBJ_FLAG_HIDE)
+        WAIT_MS(150)
+    END_LOOP
+    RETURN
+EVT_END()
+#endif
+
 /** Where Mario is put back after taking damage from the electrified floor: the map position named mod_01. */
 static HitDamageReturn dmgReturnPt[] = {
     {"mod_01", {0.0f, -1000.0f, 0.0f}},
@@ -298,6 +321,10 @@ EVT_BEGIN(aji_02_init_evt)
     CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("no1"), MAPOBJ_FLAG_HIDE)
     IF_INT_LESS(GSW(GSW_STORY_PROGRESS), STORY_STG7_09_ELEVATOR_KEY_A_LIT_FLOOR)
         SPAWN_EVENT(hikaru_yuka_init)
+#ifdef TARGET_PC
+        /* (the bigger hint lights the route again: hikaru_yuka) */
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_AJI02, PTR(port_puzzle_solve), PTR(hikaru_yuka), 0)
+#endif
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("ato"), MAPOBJ_FLAG_HIDE)
         WAIT_FRAMES(1)
     ELSE
@@ -400,6 +427,9 @@ static USER_FUNC(thunder_main) {
             EffectEntry* eff;
 
             event->userdata[0] = 1;
+#ifdef TARGET_PC
+            portPuzzleHelpTry(PORT_PUZZLE_AJI02); /* a shock: a try gone wrong */
+#endif
             psndSFXOn_3D("SFX_STG7_ELECTRIC_SHOCK1", &mario->position);
             eff = effAkariChargeN64Entry(0, 100, mario->position.x, 30.0f + mario->position.y, mario->position.z, 1.0f);
             ((EffAkariChargeN64Work*)eff->userdata)->elem[0].r = 30;

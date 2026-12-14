@@ -6,6 +6,7 @@
 #ifdef TARGET_PC
 #include "port/platform.h"
 #include "port/scene_skip.h"
+#include "port/minigame_assist.h"
 #include "port/remake_movie.h"
 #endif
 
@@ -310,7 +311,18 @@ static void noiseDisp(CameraId cameraId, void* param) {
     Mtx mtx;
     s32 start;
     cam = camGetPtr(cameraId);
+#ifdef TARGET_PC
+    {
+        /* PC port: smartAlloc returns NULL when the heap has no room: no noise this frame */
+        smartEntry* e = smartAlloc(GXGetTexBufferSize(64, 64, GX_TF_I8, GX_FALSE, 0), 3);
+        if (!e) {
+            return;
+        }
+        buf = e->address;
+    }
+#else
     buf = smartAlloc(GXGetTexBufferSize(64, 64, GX_TF_I8, GX_FALSE, 0), 3)->address;
+#endif
     for (y = 0; y < 64; y++) {
         for (x = 0; x < 64; x++) {
             by = y / 4;
@@ -3752,6 +3764,7 @@ static s32 btn_check(EventEntry* event, BOOL isFirstCall) {
 
 #ifdef TARGET_PC
     portSceneSkipListening(); /* Peach's dance takes the buttons: no scene to skip (port/scene_skip.h) */
+    portMinigameMark(PORT_MINIGAME_DANCE); /* (Minigame assists: the dance slowed, port/minigame_assist.h) */
 #endif
     switch (dir) {
         case 1:

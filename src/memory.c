@@ -686,13 +686,13 @@ void smartInit(void) {
     memset(wp->ptr, 0, smartHeapSize());
     memset(wp->work, 0, sizeof(wp->work));
     e = wp->work;
-    for (i = 0; i < 0x800; i++, e++) {
+    for (i = 0; i < SMART_WORK_MAX; i++, e++) {
         e->next = e + 1;
         e->prev = e - 1;
     }
     wp->head = &wp->work[0];
     wp->head->prev = NULL;
-    wp->tail = &wp->work[0x7FF];
+    wp->tail = &wp->work[SMART_WORK_MAX - 1];
     wp->tail->next = NULL;
     wp->waitsync = 0;
     g_bFirstSmartAlloc = FALSE;
@@ -725,13 +725,13 @@ void L_smartReInit(void) {
 #endif
     memset(wp->work, 0, sizeof(wp->work));
     e = wp->work;
-    for (i = 0; i < 0x800; i++, e++) {
+    for (i = 0; i < SMART_WORK_MAX; i++, e++) {
         e->next = e + 1;
         e->prev = e - 1;
     }
     wp->head = &wp->work[0];
     wp->head->prev = NULL;
-    wp->tail = &wp->work[0x7FF];
+    wp->tail = &wp->work[SMART_WORK_MAX - 1];
     wp->tail->next = NULL;
     g_bFirstSmartAlloc = 0;
 }
@@ -783,6 +783,9 @@ void smartFree(smartEntry* entry) {
         return; /* (a frame drawn between the game's: after its next own draw) */
     }
     portMemDeferredForget(entry);
+    if (!entry || !entry->inUse) {
+        return;
+    }
 #endif
     if (entry->type == 4) {
         entry->type = 3;
@@ -830,6 +833,23 @@ void smartFree(smartEntry* entry) {
     wp->waitsync++;
 }
 
+#ifdef TARGET_PC
+static void portSmartAllocLogFail(const char* why, u32 size, u8 type) {
+    static int sLogged;
+    smartEntry* e;
+    u32 used = 0;
+    if (sLogged >= 20) {
+        return;
+    }
+    sLogged++;
+    for (e = wp->allocHead; e; e = e->next) {
+        used++;
+    }
+    fprintf(stderr, "[smartAlloc] %s: size=%u type=%u bytesLeft=%u used=%u/%u\n",
+            why, (unsigned)size, (unsigned)type, (unsigned)wp->bytesLeft, (unsigned)used, (unsigned)SMART_WORK_MAX);
+}
+#endif
+
 /**
  * Allocates size bytes (rounded to 32) in the smart heap, tagged with the auto-free group type.
  * Tries the free space at the start and after each block;
@@ -864,6 +884,19 @@ smartEntry* smartAlloc(u32 size, u8 type) {
         sysWaitDrawSync();
         wp->waitsync = 0;
     }
+
+#ifdef TARGET_PC
+    if (!wp->head) {
+        _fileGarbage(1);
+    }
+    if (!wp->head) {
+        _fileGarbage(0);
+    }
+    if (!wp->head) {
+        portSmartAllocLogFail("out of descriptors", size, type);
+        return NULL;
+    }
+#endif
 
     entry2 = wp->head;
 
@@ -944,6 +977,22 @@ smartEntry* smartAlloc(u32 size, u8 type) {
             }
             smartGarbage();
             entry1 = wp->allocTail;
+#ifdef TARGET_PC
+            if (!entry1) {
+                if (wp->bytesLeft >= sz) {
+                    entry2->address = wp->ptr;
+                    entry2->spaceAfter = smartHeapSize() - sz;
+                    entry2->next = NULL;
+                    entry2->prev = NULL;
+                    wp->bytesLeft = 0;
+                    wp->allocHead = entry2;
+                    wp->allocTail = entry2;
+                    PORT_ASAN_UNPOISON(entry2->address, entry2->size);
+                    return entry2;
+                }
+                continue;
+            }
+#endif
             if (entry1->spaceAfter >= sz) {
                 entry2->address = (u8*)entry1->address + entry1->size;
                 entry2->spaceAfter = entry1->spaceAfter - sz;
@@ -962,6 +1011,22 @@ smartEntry* smartAlloc(u32 size, u8 type) {
                 return entry2;
             }
         }
+#ifdef TARGET_PC
+        entry2->inUse = 0;
+        entry2->size = 0;
+        entry2->spaceAfter = 0;
+        entry2->file = NULL;
+        entry2->next = NULL;
+        if (!wp->head) {
+            wp->head = entry2;
+            entry2->prev = NULL;
+        } else {
+            wp->tail->next = entry2;
+            entry2->prev = wp->tail;
+        }
+        wp->tail = entry2;
+        portSmartAllocLogFail("out of heap memory", sz, type);
+#endif
         return NULL;
     }
 }

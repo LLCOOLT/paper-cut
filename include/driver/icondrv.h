@@ -79,6 +79,14 @@ typedef struct IconBinary {
 // it in their flags argument.
 #define ICON_FLAG_PORT_ITEM 0x8000
 void portIconItemPicture(const char* name);
+// PC only (a bit no version uses): the item's remake model is drawn after reflection (the remake's
+// SetAfterReflectionEnable + IgnoreCategoryFlag on it; only usu_00's Vivian join-up event does it, to its Superbombomb).
+// Set by the event command portEvtItemAfterReflection(name); lasts as long as the icon entry (the item instance)
+#define ICON_FLAG_PORT_AR 0x4000
+struct EventEntry;
+int portEvtItemAfterReflection(struct EventEntry* event, int isFirstCall);
+// (the icon being drawn as a remake item model carries ICON_FLAG_PORT_AR: 1; remake_3d_deferred.inc reads it)
+int portIconDrawingAr(void);
 #endif
 
 typedef struct IconEntry {

@@ -12,6 +12,9 @@
 #include "eff/n64/eff_fire_spark_n64.h"
 #include "libc_decls.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/remake_fx.h" /* PORT_REMAKE_FX_POS (effdrv.h has only the entry line) */
+#endif
 
 typedef struct EffFireSmokeWork {
     s32 type;     // 0x0, always 0
@@ -218,6 +221,9 @@ static void effFireMain(EffectEntry* effect) {
         effDelete(effect);
         return;
     }
+    /* (its callers move it by its work's place: Fire Drive's fireball is made at the origin and carried, where a
+     * place can't be found by value, so the remake's set follows from here) */
+    PORT_REMAKE_FX_POS(effect, work->position.x, work->position.y, work->position.z);
     switch (type) {
         case 3:
         case 4:

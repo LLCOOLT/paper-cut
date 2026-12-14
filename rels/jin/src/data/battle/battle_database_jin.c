@@ -87,8 +87,8 @@ NpcBattleSelect btlgrpsel_jin_btlno_jin_10_03_off[2];
 NpcBattleSelect btlgrpsel_jin_btlno_jin_10_04_off[2];
 NpcBattleSelect btlgrpsel_jin_btlno_jin_10_05_off[2];
 NpcBattleSelect btlgrpsel_jin_btlno_jin_10_06_off[2];
-NpcSetupBattleInfo btlsetup_jin_tbl[26];
-NpcTerritoryInfo btl_jin_setup_no_tbl[26];
+NpcSetupBattleInfo btlsetup_jin_tbl[27];
+NpcTerritoryInfo btl_jin_setup_no_tbl[27];
 
 /**
  * Scenery objects of the Creepy Steeple battle stages (the ceiling frame and the lamp, desk, fridge and bath
@@ -270,6 +270,34 @@ BattleGroupSetup btlgrp_jin_jin_00_atmic_teresa = {
     battle_flower_drop_param_default, // fpDropTable
     5, // reserved_1C
 };
+
+#ifdef TARGET_PC
+/** The Atomic Dark Boo (port/dark_boo.h): the Atomic Boo's lineup with its darker self, where it stood. */
+BattleUnitSetup btlparty_jin_jin_00_dark_atmic_teresa[] = {
+    {
+        &unit_dark_atmic_teresa, // unitKindParams (filled in from the Atomic Boo's: jin_dark_atmic_teresa_kind)
+        1, // alliance
+        {0}, // pad_05
+        BATTLE_PHASE_ENEMY, // attackPhase
+        {70.0f, 20.0f, 0.0f}, // position
+        0, // hitOffsetX
+        {0}, // unitWork
+        battle_item_atmic_teresa, // itemDropTable
+    },
+};
+
+/** Its formation: the Atomic Boo's drops. */
+BattleGroupSetup btlgrp_jin_jin_00_dark_atmic_teresa = {
+    1, // numEnemies
+    btlparty_jin_jin_00_dark_atmic_teresa, // enemyData
+    0, // heldItemWeight
+    10, // randomItemWeight
+    0, // noItemWeight
+    battle_heart_drop_param_default, // hpDropTable
+    battle_flower_drop_param_default, // fpDropTable
+    5, // reserved_1C
+};
+#endif
 
 /**
  * Enemy lineup of formation 1 of BTLNO_JIN_00_02 and BTLNO_JIN_00_03 and BTLNO_JIN_00_04 and BTLNO_JIN_00_05
@@ -1330,6 +1358,14 @@ NpcBattleSelect btlgrpsel_jin_btlno_jin_00_01_off[] = {
     {0},
 };
 
+#ifdef TARGET_PC
+/** BTLNO_JIN_00_DARK always fights the Atomic Dark Boo on the Atomic Boo's stage, stg_04_2. */
+NpcBattleSelect btlgrpsel_jin_btlno_jin_00_dark_off[] = {
+    {50, &btlgrp_jin_jin_00_dark_atmic_teresa, &jin_btlstage_data[2]},
+    {0},
+};
+#endif
+
 /**
  * BTLNO_JIN_00_02 picks one of its formations by weight (10:20:10:10) on stage stg_04_2: Boo; Boo x2; Boo
  * x3; Boo x4.
@@ -1760,6 +1796,21 @@ NpcSetupBattleInfo btlsetup_jin_tbl[] = {
         {{4, 4}, {4, 4}, {0}, {0}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {0}, {4, 4}, {4, 4}, {1, 1}, {1, 1}, {1, 1}, {1, 1}}, // randomRanges
         "BGM_ZAKO_BATTLE1", // bgmName
     },
+#ifdef TARGET_PC
+    /* (Paper Cut's own, last, so every place before it stays where the game has it: the Atomic Dark Boo,
+       port/dark_boo.h. A loss is no Game Over: an optional fight after the story, as the post-game's bosses) */
+    {
+        "JIN_00_DARK_ATOMIC_BOO", // name
+        NULL, 0, // mapName..fixedItem
+        -1, // swFlag
+        NULL, // altSelect
+        btlgrpsel_jin_btlno_jin_00_dark_off, // select
+        NPC_BATTLE_MAX_COUNT | NPC_BATTLE_MARIO_PAUSE3_VOICE | NPC_BATTLE_LOSS_OK, // battleFlags
+        0, // randomMode
+        {{0}, {0}, {10, 10}, {0}, {0}, {0}, {0}, {0}, {0}, {0}, {0}, {0}, {1, 1}, {1, 1}, {1, 1}, {1, 1}}, // randomRanges
+        "BGM_CHUBOSS_BATTLE1", // bgmName
+    },
+#endif
     {0},
 };
 
@@ -1793,6 +1844,9 @@ NpcTerritoryInfo btl_jin_setup_no_tbl[] = {
     {"BTLNO_JIN_10_04", 22},
     {"BTLNO_JIN_10_05", 23},
     {"BTLNO_JIN_10_06", 24},
+#ifdef TARGET_PC
+    {"BTLNO_JIN_00_DARK", 25}, /* the Atomic Dark Boo (port/dark_boo.h) */
+#endif
     {0},
 };
 

@@ -339,6 +339,9 @@ USER_FUNC(btlevtcmd_BtlStageObjGetRotate);
 struct BattleUnit;
 USER_FUNC(btlevtcmd_port_GetKindHp); /* the HP, rounded up: "HP <= 7" holds while it is at most 7/10 of the max */
 USER_FUNC(btlevtcmd_port_SetKindHp); /* sets the HP to args[1] of the kind's HP, at least 1, at most the max */
+/* Smarter enemies (port/smart_foes.h, smart_foes_pc.c): after a move pick in args[0], its roles, form, count and
+ * weights; off, nothing */
+USER_FUNC(btlevtcmd_port_SmartPick);
 /* battle_unit.c BtlUnit_Entry: the kind's own maximum HP (before any rule) of unit id */
 void portBtlUnitKindHpSet(s32 id, s32 hp);
 /* the kind's own maximum HP of unit (its maximum HP when unknown) */

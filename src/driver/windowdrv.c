@@ -186,6 +186,14 @@ void PORT_HOOKABLE(windowReInit)(void) {
     int i;
 
     for (i = 0; i < PORT_WINDOW_SLOTS; i++) {
+#ifdef TTYD_BACKEND_AURORA
+        if (w[i].flags & WINDOW_FLAG_USED) {
+            /* Two languages at once (port/include/port/dual_text.h): a message window freed here gets no delete
+               callback, so its second text is forgotten here, not drawn under the next window in its slot */
+            extern void portDualTextClosed(const void* window);
+            portDualTextClosed(&w[i]);
+        }
+#endif
         w[i].flags = 0;
         w[i].userdata = NULL;
     }

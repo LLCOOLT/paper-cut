@@ -2618,6 +2618,11 @@ static void depthDisp(CameraId camera, void* param) {
     BOOL first;
     GXTevColorArg carg;
 
+#ifdef TARGET_PC
+    if (!buf) {
+        return; /* PC port: smartAlloc returns NULL when the heap has no room: no blur this frame */
+    }
+#endif
     GXSetTexCopySrc(0, 0, 608, 480);
     GXSetTexCopyDst(608, 480, GX_TF_RGB565, GX_FALSE);
     GXCopyTex(buf->address, GX_FALSE);

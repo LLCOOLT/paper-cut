@@ -25,6 +25,7 @@
 #include "port/qol.h"
 #include "port/split_screen.h"
 #include "port/remake_icons.h" /* remake mode: the bar in the remake's layout */
+#include "port/battle_aids.h"   /* Danger lines */
 int portStateSyncSceneShown(void); /* port/statesync.h */
 int portStateSyncCoopGuest(void);
 int portStateSyncWatcher(void);
@@ -123,6 +124,13 @@ static void (*sSplitRowFace)(int row);
 static BOOL sDrawingTurned; /* a turned bar's draw is under way (portTurnedDisp) */
 static BOOL portViewTurned(CameraId camId, void* param);
 static u16 portPartyFace(s32 party);
+static BOOL portOtherHpOnly(void);
+/* the colour the bar's banners, faces and numbers are drawn in: white, a fallen fighter's bar grey
+   (portStatusWinDispBar) */
+static GXColor sBarTint = {0xFF, 0xFF, 0xFF, 0xFF};
+/* port/coop_extras.h: the partner the HUD's partner row shows in battle: the main partner, never an extra (players 3
+   and 4's own fighters) while it acts and BattleGetPartyPtr answers with it */
+void* portCoopExtrasHudParty(void* wp, void* party);
 #endif
 static void gaugeDisp(s32 sp, f32 x, f32 y);
 static void statusGetValue(SVal* values);
@@ -348,7 +356,7 @@ static BOOL portRemakeStatusDisp(f32 y, s32 blinkOn) {
         return FALSE;
     }
     if (y > 0.0f && !(wp->flags & STATUSWIN_FLAG_DISP_OFF)) {
-        portRowsNote(y, h.rowY - 44.0f * h.k);
+        portRowsNote(y, h.low); /* (its lowest drawn edge: the plates, band and orbs) */
     }
     faces[0] = alwaysDt[1].iconId;
     faces[1] = h.party ? portPartyFace(h.party) : 0;
@@ -444,6 +452,14 @@ void PORT_HOOKABLE(statusWinReInit)(void) {
  * toggles with Z (held for 10 seconds, with a sound) and pops open for 2 seconds when a value changes.
  * Then starts and runs the slide animation (16 frames in, 28 out).
  */
+#ifdef TARGET_PC
+static int sPartyQuiet; /* portStatusWinPartyQuiet: frames left */
+
+void portStatusWinPartyQuiet(int frames) {
+    sPartyQuiet = frames;
+}
+#endif
+
 void PORT_HOOKABLE(statusWinMain)(void) {
     MarioWork* mario;
     f32 inv;
@@ -452,6 +468,11 @@ void PORT_HOOKABLE(statusWinMain)(void) {
 
 #ifdef TARGET_PC
     portRowsPublish();
+    if (sPartyQuiet > 0) {
+        sPartyQuiet--;
+        wp->pendingBlink &= ~8;
+        wp->blink &= ~8;
+    }
 #endif
     one = 1.0f;
     mario = marioGetPtr();
@@ -641,7 +662,11 @@ static inline void
 numDisp(f32 x, f32 y, s32 value, BOOL small) {
     Mtx m;
     MTXTrans(m, x, y, 0.0f);
+#ifdef TARGET_PC
+    iconNumberDispGx(m, value, small, sBarTint);
+#else
     iconNumberDispGx(m, value, small, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+#endif
 }
 
 /**
@@ -681,8 +706,44 @@ static void PORT_HOOKABLE(statusWinDisp)(CameraId camId, void* param) {
         sBlinkOffAt = (u32)gp->retraceCount; /* (portStatusWinBlinkOff: a test's named shot waits this out) */
         sBlinkOffSeen = 1;
     }
+    {
+        /* (tests: the partner row's face and HP blinked away, said once a blink) */
+        static BOOL sPartyBlinkSaid;
+        if (!blinkOn && (wp->blink & 8) && !sPartyBlinkSaid) {
+            printf("[hud] the partner row blinks (HP %d/%d)\n", wp->cur.partyHp, wp->cur.partyMaxHp);
+            fflush(stdout);
+            sPartyBlinkSaid = TRUE;
+        } else if (!(wp->blink & 8)) {
+            sPartyBlinkSaid = FALSE;
+        }
+    }
+    {
+        /* (tests: Mario's face and HP blinked away after a change, said once a blink: a shot of "  /200" with no
+           face is this blink's hidden half, the game's own, never a number left undrawn; playtest 3) */
+        static BOOL sMarioBlinkSaid;
+        if (!blinkOn && (wp->blink & 1) && !sMarioBlinkSaid) {
+            printf("[hud] Mario's HP blinks (HP %d/%d)\n", wp->cur.hp, wp->cur.maxHp);
+            fflush(stdout);
+            sMarioBlinkSaid = TRUE;
+        } else if (!(wp->blink & 1)) {
+            sMarioBlinkSaid = FALSE;
+        }
+    }
 #endif
 #ifdef TARGET_PC
+    {
+        /* (tests: which numbers blink, said once a change: "[hud] blink: fp" for an FP cost preview; the bits
+           only count while the timer runs) */
+        static s32 sBlinkSaid = -1;
+        s32 live = wp->blinkTimer > 0 ? wp->blink : 0;
+        if (live != sBlinkSaid && !sDrawingTurned && sSplitRowFace == NULL) {
+            printf("[hud] blink:%s%s%s%s%s%s\n", live == 0 ? " none" : "", (live & 1) ? " hp" : "",
+                   (live & 2) ? " fp" : "", (live & 8) ? " partner" : "", (live & 0x10) ? " coins" : "",
+                   (live & 4) ? " sp" : "");
+            fflush(stdout);
+            sBlinkSaid = live;
+        }
+    }
     if (portRemakeStatusDisp(y, blinkOn)) {
         goto menuHints; /* (its row's bottom noted there; the D-pad's menu hints as ever) */
     }
@@ -696,6 +757,9 @@ static void PORT_HOOKABLE(statusWinDisp)(CameraId camId, void* param) {
         }
 #ifdef TARGET_PC
         if (i >= 6 && portOtherHpFpOnly()) { /* (the HP and FP banners alone: Brothers mode's Luigi) */
+            break;
+        }
+        if (i >= 3 && portOtherHpOnly()) { /* (the HP banner alone: players 3 and 4's own fighters) */
             break;
         }
 #endif
@@ -733,8 +797,7 @@ static void PORT_HOOKABLE(statusWinDisp)(CameraId camId, void* param) {
         if (i == 1 && sSplitTopFace) {
             m[1][3] -= 4.0f; /* (a partner's face sits 4 lower on its banner than Mario's: partysDt) */
         }
-        iconDispGxCol(m, SW_ICON_FLAGS, i == 1 && sSplitTopFace ? sSplitTopFace : e->iconId,
-                      (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+        iconDispGxCol(m, SW_ICON_FLAGS, i == 1 && sSplitTopFace ? sSplitTopFace : e->iconId, sBarTint);
 #else
         iconDispGxCol(m, SW_ICON_FLAGS, e->iconId, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
 #endif
@@ -744,6 +807,11 @@ static void PORT_HOOKABLE(statusWinDisp)(CameraId camId, void* param) {
         numDisp(120.0f + HUD_X(x, 120) - 6.0f - 10.0f, 2.0f + (y - 38.0f), wp->cur.hp, 0);
     }
     numDisp(186.0f + HUD_X(x, 186) - 6.0f - 10.0f, 3.0f + (y - 38.0f), wp->cur.maxHp, 1);
+#ifdef TARGET_PC
+    if (portOtherHpOnly()) {
+        return;
+    }
+#endif
     if (!(wp->blink & 2) || blinkOn) {
         numDisp(292.0f + HUD_X(x, 292) - 6.0f, 2.0f + (y - 38.0f), wp->cur.fp, 0);
     }
@@ -752,6 +820,9 @@ static void PORT_HOOKABLE(statusWinDisp)(CameraId camId, void* param) {
     if (portOtherHpFpOnly()) {
         return;
     }
+    /* Danger lines (port/include/port/battle_aids.h): under the HP banner, with a Danger or Peril badge worn */
+    portDangerLinesDraw(0, HUD_X(x, alwaysDt[0].xpos) + (f32)alwaysDt[0].xpos, y - (f32)alwaysDt[0].ypos, wp->cur.hp,
+                        wp->cur.maxHp);
 #endif
     numDisp(462.0f + HUD_X(x, 462), 2.0f + (y - 38.0f), wp->cur.starPoints, 0);
     if (!(wp->blink & 0x10) || blinkOn) {
@@ -816,6 +887,10 @@ static void PORT_HOOKABLE(statusWinDisp)(CameraId camId, void* param) {
             numDisp(120.0f + HUD_X(x, 120) - 6.0f - 10.0f, 4.0f + (2.0f + (y - 78.0f)), wp->cur.partyHp, 0);
         }
         numDisp(186.0f + HUD_X(x, 186) - 6.0f - 10.0f, 4.0f + (2.0f + (y - 78.0f)), wp->cur.partyMaxHp, 1);
+#ifdef TARGET_PC
+        portDangerLinesDraw(1, HUD_X(x, partysDt[0].xpos) + (f32)partysDt[0].xpos, y - (f32)partysDt[0].ypos,
+                            wp->cur.partyHp, wp->cur.partyMaxHp);
+#endif
     }
 
 #ifdef TARGET_PC
@@ -932,7 +1007,13 @@ static void statusGetValue(SVal* values) {
         /* Brothers mode: Mario's numbers by his face while Luigi acts too (Luigi's have their own HUD) */
         mario = (BattleUnit*)portBrothersHudMario(bw, mario);
 #endif
+#ifdef TARGET_PC
+        /* (players 3 and 4's own fighters: the partner row stays the main partner's while one of them acts; their
+           HP is on their own bars, coop_extras_hud_aurora.c) */
+        party = (BattleUnit*)portCoopExtrasHudParty(bw, BattleGetPartyPtr(bw));
+#else
         party = BattleGetPartyPtr(bw);
+#endif
         values->hp = mario->currentHp;
         values->maxHp = mario->maxHp;
         values->fp = mario->currentFp;
@@ -1222,14 +1303,31 @@ void PORT_HOOKABLE(N_statusClearBlink)(void) {
 }
 #endif
 
+#ifdef TARGET_PC
+/* PC port: a blink that ran out leaves its bits in wp->blink (the draw only looks at them while the timer runs);
+   a new blink ORed in brought them back, so a battle's FP cost preview (rules_pc.c battle_fp_preview) hid
+   Mario's HP and face, the partner's row and the coins with the FP (playtest 3): only bits still
+   blinking are kept */
+#define PORT_BLINK_STALE_DROP() \
+    do { \
+        if (wp->blinkTimer <= 0) { \
+            wp->blink = 0; \
+        } \
+    } while (0)
+#else
+#define PORT_BLINK_STALE_DROP() ((void)0)
+#endif
+
 /** Makes the FP number blink for frames. */
 void PORT_HOOKABLE(statusFPBlink)(s32 frames) {
+    PORT_BLINK_STALE_DROP();
     wp->blink |= 2;
     wp->blinkTimer = frames;
 }
 
 /** Makes Mario's HP number blink for frames. */
 void PORT_HOOKABLE(statusMarioHPBlink)(s32 frames) {
+    PORT_BLINK_STALE_DROP();
     wp->blink |= 1;
     wp->blinkTimer = frames;
 }
@@ -1239,6 +1337,22 @@ void PORT_HOOKABLE(statusPartyHPBlink)(s32 frames) {
     wp->blink |= 8;
     wp->blinkTimer = frames;
 }
+
+#ifdef TARGET_PC
+/* port/hud.h: the FP cost preview, each frame the battle cursor rests on a move that costs FP: the FP number
+   alone blinks (a change's blink still running keeps its own bits), its timer kept cycling so it shows and hides
+   as the game's blink does rather than held in its hidden half; it stops within a cycle once the cursor moves */
+void portStatusWinFpPreview(void) {
+    if (wp == NULL) {
+        return;
+    }
+    PORT_BLINK_STALE_DROP();
+    wp->blink |= 2;
+    if (wp->blinkTimer <= 1) {
+        wp->blinkTimer = 16;
+    }
+}
+#endif
 
 /**
  * Stand-in for a stripped function: it is in no version's symbols and nothing calls it, so the link drops it.
@@ -1288,19 +1402,30 @@ static SVal sOther;
 static f32 sOtherY;
 static BOOL sOtherHpFpOnly; /* portStatusWinSetOtherHpFpOnly */
 static BOOL sDrawingOther;
+static s32 sOtherFace; /* portStatusWinSetOtherFace: a partner's face on its HP banner, 0 Mario's */
+static s32 sBarRows;   /* a PortHudBar drawing (portStatusWinDispBar): 1 its HP and FP banners, 2 its HP banner alone */
 
 static BOOL portOtherHpFpOnly(void) {
-    return sDrawingOther && sOtherHpFpOnly;
+    return sDrawingOther && (sOtherHpFpOnly || sBarRows != 0);
+}
+
+static BOOL portOtherHpOnly(void) {
+    return sDrawingOther && sBarRows == 2;
 }
 
 void portStatusWinSetOther(const StatusValue* v, f32 openY) {
     sOther = *v;
     sOtherY = openY;
     sOtherHpFpOnly = FALSE;
+    sOtherFace = 0;
 }
 
 void portStatusWinSetOtherHpFpOnly(void) {
     sOtherHpFpOnly = TRUE;
+}
+
+void portStatusWinSetOtherFace(s32 party) {
+    sOtherFace = party > 0 && party < 8 ? party : 0;
 }
 
 void portStatusWinDispOther(CameraId camId, void* param) {
@@ -1320,9 +1445,71 @@ void portStatusWinDispOther(CameraId camId, void* param) {
     wp->blink = 0;
     wp->blinkTimer = 0;
     sDrawingOther = TRUE;
+    if (sOtherFace != 0) {
+        sSplitTopFace = portPartyFace(sOtherFace); /* (a partner's face on the HP banner, as split screen's) */
+    }
     statusWinDisp(camId, param);
+    if (sOtherFace != 0) {
+        sSplitTopFace = 0;
+    }
     sDrawingOther = FALSE;
     wp->cur = keep;
+    wp->y = y;
+    wp->blink = blink;
+    wp->blinkTimer = timer;
+}
+
+/* Players 3 and 4's own fighters in battle (coop_extras_hud_aurora.c): one bar each at the bottom of the screen,
+ * side by side with Brothers mode's Luigi's or an own partner's (the "other" bar above, which keeps its single set):
+ * the game's own banners, face and numbers (its HP banner alone, or HP and FP), at x (the status window's x: the
+ * HUD's widescreen spread moves it as it moves the game's) with its top at openY in the bottom half, sliding in and
+ * out with the game's bar. A fallen fighter's is grey. The bar is the caller's, kept until it is drawn (dispEntry's
+ * param). The same layout in coop_extras_hud_aurora.c. */
+typedef struct PortHudBar {
+    StatusValue v;
+    s32 face;   /* the partner's face on its HP banner (1-7), 0 Mario's */
+    f32 openY;  /* its top with the bar open (the bottom half: below 0) */
+    f32 x;      /* its x, as the status window's */
+    u8 hpFpOnly; /* 1: the HP and FP banners; 2: the HP banner alone */
+    u8 grey;     /* 1: drawn grey (0 HP) */
+    u8 pad[2];
+} PortHudBar;
+
+void portStatusWinDispBar(CameraId camId, void* param);
+void portStatusWinDispBar(CameraId camId, void* param) {
+    const PortHudBar* bar = (const PortHudBar*)param;
+    SVal keep;
+    f32 x, y;
+    s32 blink, timer;
+    if (wp == NULL || bar == NULL || (wp->flags & STATUSWIN_FLAG_DISP_OFF) || sDrawingOther || sDrawingTurned) {
+        return;
+    }
+    keep = wp->cur;
+    x = wp->x;
+    y = wp->y;
+    blink = wp->blink;
+    timer = wp->blinkTimer;
+    wp->cur = bar->v;
+    wp->x = bar->x;
+    /* (down off the screen as the game's goes up, as versus' and Luigi's bars at the bottom) */
+    wp->y = bar->openY - (y - wp->openY);
+    wp->blink = 0;
+    wp->blinkTimer = 0;
+    sDrawingOther = TRUE;
+    sBarRows = bar->hpFpOnly == 2 ? 2 : 1;
+    if (bar->grey) {
+        sBarTint = (GXColor){0x80, 0x80, 0x80, 0xFF};
+    }
+    if (bar->face > 0 && bar->face < 8) {
+        sSplitTopFace = portPartyFace(bar->face);
+    }
+    statusWinDisp(camId, NULL);
+    sSplitTopFace = 0;
+    sBarTint = (GXColor){0xFF, 0xFF, 0xFF, 0xFF};
+    sBarRows = 0;
+    sDrawingOther = FALSE;
+    wp->cur = keep;
+    wp->x = x;
     wp->y = y;
     wp->blink = blink;
     wp->blinkTimer = timer;

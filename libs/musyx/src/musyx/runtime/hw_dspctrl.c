@@ -208,6 +208,18 @@ void salInitHRTFBuffer() {
 #endif
 }
 
+#if MUSY_TARGET == MUSY_TARGET_PC
+/* The port's level scan (port/src/common/sfx_levels_pc.c), once it is done: the de-pop sums its thousands of voices
+ * left. A sum under 160 is never faded (DoDepopFade), so each voice's end can leave a step of DC for good; summed
+ * over the scan's 2,400 sounds they stood about -47 dB on one side. Nothing else plays then. */
+void salPcClearDepop(void) {
+  u32 i;
+  for (i = 0; i < salMaxStudioNum; i++) {
+    memset(&dspStudio[i].hostDPopSum, 0, sizeof(dspStudio[i].hostDPopSum));
+  }
+}
+#endif
+
 /** Resets a studio to a clean running state: clears its main and aux buffers, parameter block and de-pop sums, empties
  * its voice lists and inputs, sets state 1 with the given master flag and type, and removes its aux handlers. */
 void salActivateStudio(u8 studio, u32 isMaster, SND_STUDIO_TYPE type) {

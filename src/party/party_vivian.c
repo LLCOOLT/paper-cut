@@ -1,7 +1,13 @@
 // Vivian: partner init, follow and the shadow (hide in the floor) ability.
+#if defined(TARGET_PC) && !defined(PORT_MODS)
+#define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
+#endif
 #include "port_hook.h"
 #include "version.h"
 #include "party/party_vivian.h"
+#ifdef TARGET_PC
+#include "port/host_jobs.h" /* portFieldHostStateMasked: a Luigi friend's own move is not the host's ability */
+#endif
 #include "driver/animdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_party.h"
@@ -19,7 +25,7 @@
 #include "pmario_sound.h"
 #include "eff/eff_ripple.h"
 #include <dolphin/pad.h>
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_party_party_vivian.h"
 #endif
 
@@ -172,6 +178,11 @@ s32 PORT_HOOKABLE(vivianGetStatus)(void) {
     if (party->currentMemberId != PARTY_MEMBER_VIVIAN || !(party->flags & PARTY_FLAG_IS_BEING_USED)) {
         return 0;
     }
+#ifdef TARGET_PC
+    if (portFieldHostStateMasked(party)) {
+        return 0; /* one of Luigi's partners on his own move (or a held job) on her entry: not the host's ability */
+    }
+#endif
     st = party->useMotionId;
     if (st < 10) {
         return 1;
@@ -193,6 +204,11 @@ void PORT_HOOKABLE(vivianUnhold)(PartyEntry* party) {
     if (party == NULL || party->currentMemberId != PARTY_MEMBER_VIVIAN || !(party->flags & PARTY_FLAG_IS_BEING_USED)) {
         return;
     }
+#ifdef TARGET_PC
+    if (portFieldHostStateMasked(party)) {
+        return; /* one of Luigi's partners on his own move (or a held job) on her entry: not the host's ability */
+    }
+#endif
     if (party->useMotionId == 10) {
         party->useMotionId = 20;
     }
@@ -857,6 +873,6 @@ void PORT_HOOKABLE(vivian_use)(PartyEntry* party) {
 }
 #endif
 
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_party_party_vivian.inc"
 #endif

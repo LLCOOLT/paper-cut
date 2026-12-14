@@ -34,6 +34,20 @@ static u32 _button_table[7] = {PAD_BUTTON_A, PAD_BUTTON_B, PAD_BUTTON_X, PAD_BUT
 
 static void actionCommandDisp(s32 unused, f32 x, f32 y);
 
+#ifdef TARGET_PC
+/* PC (tests: input_pc.c's "shown", through ac_cue_pc.c): the next button the row wants, as pad bits, 0 none */
+u32 battleAcButtonDownNext(BattleWork* work) {
+    const BDWork* p = (const BDWork*)work->actionCommands.work;
+    s32 i;
+    for (i = 0; i < work->actionCommands.params[2] && i < 13; i++) {
+        if (p->button[i] != 0 && !p->pressed[i]) {
+            return p->button[i];
+        }
+    }
+    return 0;
+}
+#endif
+
 // FAKE: the button[]/pressed[] indexes are cast (u32) (i, j >= 0 there, same value);
 // the cast stops IR strength reduction so the backend emits the target addi/lwzx
 // and the shared offset IV. allDone is declared first for the register order.
@@ -318,6 +332,9 @@ static void actionCommandDisp(s32 unused, f32 x, f32 y) {
 #endif
     by = 70.0f + y;
 #ifdef TTYD_BACKEND_AURORA
+    /* (the buttons below are drawn with the size the bar's pieces set: with the remake's frame drawn instead, none
+       of them runs, and the buttons took whatever was in it, drawn off the 2D picture or not at all) */
+    size = ICON_DISP_2D;
     /* the remake's gauge frame for the bar (port/remake_actrack.h); the game's pieces otherwise */
     if (!portRemakeAcTrackDisp(lx, lx + 16.0f * (f32)(end > 1 ? end : 1), by)) {
 #endif

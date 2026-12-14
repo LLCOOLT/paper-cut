@@ -15,9 +15,11 @@
 #include "port/widescreen.h"
 #include "port/stereo.h"
 #include "port/interp_replay.h"
+#include "port/p2_window.h"
 #include "port/split_screen.h"
 #include "driver/dispdrv.h"
 #include "port/ui_kit.h" /* portUiShadePass */
+#include "port/remake_movie.h" /* portRemakeMovieCoversFrame */
 void portBloomApply(void); /* port/src/aurora/bloom_aurora.c */
 void portRtLightingApply(void); /* port/src/aurora/rt_lighting_aurora.c */
 void portRemakeSunShadowApply(void); /* port/src/aurora/remake_sunshadow_aurora.c */
@@ -393,6 +395,9 @@ void camDraw(void) {
     int cameraId;
 #if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
     int eye, eyes;
+    /* a remake movie's opaque picture over the whole frame (the opening's storybook): the cameras under the 2D one
+       and the scene's passes not drawn while it covers them, from the frame it uncovers on as ever */
+    const int covered = portRemakeMovieCoversFrame();
 #endif
 
     camLetterBox();
@@ -403,6 +408,7 @@ void camDraw(void) {
 #if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
     /* Graphics > Stereoscopic 3D: the cameras once an eye, the first a redraw that changes nothing (stereo_aurora.c) */
     eyes = portStereoEyes();
+    portP2WindowCapture(); /* Player 2 in their own window (p2_window_aurora.c) */
     portSplitScreenFrameBegin(); /* Multiplayer > Split screen: player 1's view in its half (split_aurora.c) */
     for (eye = 0; eye < eyes; eye++) {
     portStereoEyeBegin(eye, eyes);
@@ -420,10 +426,15 @@ void camDraw(void) {
             /* Remake maps' sun shadow first (remake_sunshadow_aurora.c), Graphics > Ray-traced lighting
                (rt_lighting_aurora.c), Graphics > Remaster (remaster_aurora.c), unless a fade on the 3D camera ran
                them under it (dispdrv.h); then Graphics > Bloom: over the 3D scene, under the HUD (bloom_aurora.c) */
-            portScenePasses();
+            if (!covered) {
+                portScenePasses();
+            }
             portInterpHookEnd(PORT_INTERP_HOOK_LIGHT_BLOOM);
             portDispDrawAfterPost(); /* the overlays those passes must not shade (dispdrv.h) */
             portSplitScreenDivider(); /* split screen: the line between the views, over those passes */
+        }
+        if (covered && cameraId < CAMERA_2D) {
+            continue;
         }
 #endif
         if (!(camera->flags & CAM_FLAG_HIDDEN)) {

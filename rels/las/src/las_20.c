@@ -19,6 +19,9 @@
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
 #include "driver/camdrv.h"
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: the presses and the "solve it" */
+#endif
 
 static USER_FUNC(get_hosi_name);
 
@@ -371,6 +374,9 @@ EVT_END()
  * lighting it plays a stardust effect and sound, switching it off hides the lit model again.
  */
 EVT_BEGIN(hosi_onoff)
+#ifdef TARGET_PC
+    CALL(portEvtPuzzlePress, PORT_PUZZLE_LAS20)
+#endif
     GET_INT_INDEXED(LW(2), LW(3))
     IF_INT_EQUAL(LW(3), 0)
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(0), MAPOBJ_FLAG_HIDE)
@@ -461,6 +467,64 @@ EVT_BEGIN(hosi_08_sw_evt)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/* Puzzle help's "solve it": each star not yet as the answer wants it (1, 3, 4 and 6 lit) toggled as its switch
+   does, one after another, then hosi_sw_check's own ending (the light show, the story moved on) */
+static EVT_BEGIN(port_puzzle_solve)
+    IF_INT_EQUAL(LSWF(1), 0)
+        SET_VALUE(LW(0), STRING("S_hosi_02a"))
+        SET_VALUE(LW(1), STRING("S_hosi_02b"))
+        SET_RAW_VALUE(LW(2), LSWF(1))
+        CALL_CHILD(hosi_onoff)
+        WAIT_MS(250)
+    END_IF
+    IF_INT_EQUAL(LSWF(2), 1)
+        SET_VALUE(LW(0), STRING("S_hosi_03a"))
+        SET_VALUE(LW(1), STRING("S_hosi_03b"))
+        SET_RAW_VALUE(LW(2), LSWF(2))
+        CALL_CHILD(hosi_onoff)
+        WAIT_MS(250)
+    END_IF
+    IF_INT_EQUAL(LSWF(3), 0)
+        SET_VALUE(LW(0), STRING("S_hosi_04a"))
+        SET_VALUE(LW(1), STRING("S_hosi_04b"))
+        SET_RAW_VALUE(LW(2), LSWF(3))
+        CALL_CHILD(hosi_onoff)
+        WAIT_MS(250)
+    END_IF
+    IF_INT_EQUAL(LSWF(4), 0)
+        SET_VALUE(LW(0), STRING("S_hosi_05a"))
+        SET_VALUE(LW(1), STRING("S_hosi_05b"))
+        SET_RAW_VALUE(LW(2), LSWF(4))
+        CALL_CHILD(hosi_onoff)
+        WAIT_MS(250)
+    END_IF
+    IF_INT_EQUAL(LSWF(5), 1)
+        SET_VALUE(LW(0), STRING("S_hosi_06a"))
+        SET_VALUE(LW(1), STRING("S_hosi_06b"))
+        SET_RAW_VALUE(LW(2), LSWF(5))
+        CALL_CHILD(hosi_onoff)
+        WAIT_MS(250)
+    END_IF
+    IF_INT_EQUAL(LSWF(6), 0)
+        SET_VALUE(LW(0), STRING("S_hosi_07a"))
+        SET_VALUE(LW(1), STRING("S_hosi_07b"))
+        SET_RAW_VALUE(LW(2), LSWF(6))
+        CALL_CHILD(hosi_onoff)
+        WAIT_MS(250)
+    END_IF
+    IF_INT_EQUAL(LSWF(7), 1)
+        SET_VALUE(LW(0), STRING("S_hosi_08a"))
+        SET_VALUE(LW(1), STRING("S_hosi_08b"))
+        SET_RAW_VALUE(LW(2), LSWF(7))
+        CALL_CHILD(hosi_onoff)
+        WAIT_MS(250)
+    END_IF
+    CALL_CHILD(hosi_sw_check)
+    RETURN
+EVT_END()
+#endif
+
 /**
  * Event script: sets up the star puzzle.
  * Before STORY_STG8_11_STAR_PUZZLE it hides the lit stars,
@@ -490,6 +554,9 @@ EVT_BEGIN(hosi_init)
         CALL(evt_mobj_floatswitch_red, 0, STRING("hosi_06_sw"), -205, -50, -120, PTR(hosi_06_sw_evt), 0)
         CALL(evt_mobj_floatswitch_red, 0, STRING("hosi_07_sw"), -121, -50, -120, PTR(hosi_07_sw_evt), 0)
         CALL(evt_mobj_floatswitch_red, 0, STRING("hosi_08_sw"), -37, -50, -120, PTR(hosi_08_sw_evt), 0)
+#ifdef TARGET_PC
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_LAS20, PTR(port_puzzle_solve), 0, 0)
+#endif
     ELSE
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("S_hosi_02b"), MAPOBJ_FLAG_HIDE)
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("S_hosi_03b"), MAPOBJ_FLAG_HIDE)

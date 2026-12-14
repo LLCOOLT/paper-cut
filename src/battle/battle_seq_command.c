@@ -10,7 +10,9 @@
 #ifdef TARGET_PC
 #include "port/gameplus.h"
 #include "port/rules.h"
+#include "port/run_rules.h" /* a partner gone or benched: greyed out in Change Partner */
 #include "port/crowd.h"
+#include "port/play_together.h" /* Buddy mode: no Run Away on a helper's turn */
 #include "unit/party/unit_party_christine.h"
 #include "evt/evt_msg.h"
 #include "port/menu_tap.h"
@@ -21,6 +23,8 @@
 #include "port/brothers.h" /* Brothers mode's Luigi as the partner: his moves */
 #include "port/bros_attacks.h" /* Brothers mode's Bros. Attacks: the Bros. entry and its list */
 #include "port/music.h"        /* the remake's battle music's Think layer while the menu is up */
+#include "port/move_items.h"   /* partner moves as items: the learned ones in the partner's list */
+#include "port/coop_extras.h"  /* players 3 and 4's own fighters: their lists */
 /* A, or the mouse on the ring (0) or a list (1): moves the cursor to the pointer, a click on the cursor's
  * choice is A (battle_menu_disp.c) */
 #define BTL_MENU_A(list) (BattlePadCheckTrigger(PAD_BUTTON_A) | portBattleMenuMouse(list))
@@ -51,10 +55,18 @@
 #include "battle/battle_item_data.h"
 #ifdef TARGET_PC
 #include "port/pm64.h"       /* Paper Mario 64's partners in the partner change */
+#include "port/members.h"    /* standalone members */
 #include "port/spm.h"        /* Super Paper Mario's Pixls in a partner's place: their moves */
+#include "port/superluigi.h" /* Luigi's partners in their places (members 29..34) */
+#include "port/costume.h"    /* a partner's character pack worn: its name */
 #include "port/look_hp.h"    /* each look's own HP in the partner change */
 #include "port/pm64_media.h" /* Paper Mario 64's Peekaboo */
+#include "port/pm64_spirits.h" /* the Star Spirits' powers in the Special list */
+#include "port/niceties.h"   /* See enemy HP */
+#include "port/battle_aids.h" /* Retry this battle's Tactics entry */
+#include "port/battle_notes.h" /* Battle log's and The crowd's Tactics entries */
 #include "port/pixl.h"       /* a Pixl's first strike: its field weapon as the one picked */
+#include <stdlib.h>          /* (getenv: the tests' log of a member's battle list) */
 #endif
 #include "battle/battle_ac_help.h"
 #include "battle/battle_menu_disp.h"
@@ -784,8 +796,37 @@ static s32 _btlcmd_MakeSelectWeaponTable(BattleWork* wp, s32 type) {
             func = (void (*)(BattleCommand*, s32*))BtlUnit_GetData(unit, 1);
 #ifdef TARGET_PC
             {
+                const s32 host = (unit->currentKind >= TYPE_PARTNER_MIN && unit->currentKind < TYPE_PARTNER_MAX)
+                                     ? BattleTransPartyId(unit->currentKind)
+                                     : 0;
+                const s32 m = host > 0 ? portMemberOfUnit(host, unit->kindParams) : 0; /* (the unit's own: members.h) */
+                if (m > 7) {
+                    struct BattleWeapon* weapons[8];
+                    const char* names[8];
+                    int k, n = portMemberMoves(m, portMemberRank(m), weapons, names, 8);
+                    if (n > 0 && getenv("TTYD_PM64_LOG") != NULL) {
+                        /* (tests: the rank the battle sees, and how many moves it lists for it) */
+                        printf("[member] battle menu: %s rank %d, %d moves\n", portMemberName(m), portMemberRank(m), n);
+                        fflush(stdout);
+                    }
+                    if (n > 0) {
+                        for (k = 0; k < n && num < 21; k++) {
+                            cmd->weapon[num].index = -1;
+                            cmd->weapon[num].itemId = 0;
+                            cmd->weapon[num].weapon = weapons[k];
+                            cmd->weapon[num].enabled = 0;
+                            cmd->weapon[num].icon = weapons[k]->icon;
+                            cmd->weapon[num].name = (names[k] != NULL && names[k][0] != '\0')
+                                                        ? names[k]
+                                                        : msgSearch(weapons[k]->name);
+                            num++;
+                        }
+                        break;
+                    }
+                }
                 const s32 from = num;
-                func(cmd, &num);
+                // (partner moves as items, port/include/port/move_items.h: the learned ones; else func's)
+                portMoveItemsMenu(cmd, (void*)func, &num, unit->currentKind);
                 // a Super Paper Mario Pixl in the partner's place: its moves, slot by slot (port/include/port/spm.h)
                 portSpmPixlMoves(cmd, from, &num, unit->currentKind);
             }
@@ -858,6 +899,12 @@ static s32 _btlcmd_MakeSelectWeaponTable(BattleWork* wp, s32 type) {
                     if (++num >= 21) {
                         break;
                     }
+#ifdef TARGET_PC
+                    portPm64SpiritsAddAfter(cmd, type, &num, j); // the Star Spirit that comes with this one (port/pm64_spirits.h)
+                    if (num >= 21) {
+                        break;
+                    }
+#endif
                 }
             }
             break;
@@ -867,6 +914,7 @@ static s32 _btlcmd_MakeSelectWeaponTable(BattleWork* wp, s32 type) {
     portLegendAddWeapons(cmd, type, &num); // a Legend partner's move after its own (port/include/port/legend_rank.h)
     portDuoAddWeapons(cmd, type, &num); // duo moves after the list's own (port/include/port/duo.h)
     portBrosAttacksAddWeapons(cmd, type, &num); // the Bros. list (port/include/port/bros_attacks.h)
+    portPm64SpiritsListDone(cmd, type, num); // the Star Spirits' rows follow their Crystal Stars' (port/pm64_spirits.h)
 #endif
     if (num <= 0) {
         return 0;
@@ -905,11 +953,23 @@ BattleCheckPartyEntry _checkPartyTable[8] = {
  */
 EVT_BEGIN(_btl_cmd_error_msg_event)
 #ifdef TARGET_PC
-    // Enhancements free Tattle: the tattles of the enemies already tattled, one after another, then back to the menu
+    // Enhancements free Tattle: one tattled enemy kind's tattle per pick (the next kind each pick), then back to the menu
     CALL(portEvtTattleFree, LW(1))
     IF_INT_EQUAL(LW(1), 1)
         LOOP(0)
             CALL(portEvtTattleNext, LW(0))
+            IF_INT_EQUAL(LW(0), 0)
+                BREAK_LOOP
+            END_IF
+            CALL(evt_msg_print, 0, LW(0), 0, 0)
+        END_LOOP
+        RETURN
+    END_IF
+    // Audience notes' The crowd: a page for each kind in the stands, then back to the menu (port/battle_notes.h)
+    CALL(portEvtCrowdNotes, LW(1))
+    IF_INT_EQUAL(LW(1), 1)
+        LOOP(0)
+            CALL(portEvtCrowdNext, LW(0))
             IF_INT_EQUAL(LW(0), 0)
                 BREAK_LOOP
             END_IF
@@ -974,6 +1034,14 @@ static void _btlcmd_UpdateSelectWeaponTable(BattleWork* wp, s32 type) {
 #ifdef TARGET_PC
     portDuoCheckWeapons(cmd, n); // a duo move needs the other one's move too (port/include/port/duo.h)
     portBrosAttacksCheckWeapons(cmd, type, n); // a Bros. Attack needs both brothers (port/include/port/bros_attacks.h)
+    for (i = 0; i < n; i++) {
+        // Vivian's Veil and Koops' Shell Shield are Mario's partner's alone: greyed for players 3 and 4's own
+        // fighters (port/include/port/coop_extras.h)
+        if (cmd->weapon[i].weapon != NULL && !portCoopExtrasWeaponAllowed(unit, cmd->weapon[i].weapon)) {
+            cmd->weapon[i].enabled = 0;
+            cmd->weapon[i].disableReason = PORT_EXTRAS_REASON;
+        }
+    }
 #endif
 }
 
@@ -1172,7 +1240,63 @@ static void _btlcmd_MakeOperationTable(BattleWork* wp) {
         cmd->operation[idx].enabled = 0;
         cmd->operation[idx].disableReason = 3;
     }
+#ifdef TARGET_PC
+    if (portBuddyNoEscape(unit)) { /* Buddy mode: a helper can't end the fight by mistake */
+        cmd->operation[idx].enabled = 0;
+        cmd->operation[idx].disableReason = 3;
+    }
+#endif
     cursor->count = num + 2;
+#ifdef TARGET_PC
+    /* Badges in battle (port/include/port/battle_aids.h): after Run Away, where the entries leave room */
+    if (idx + 1 < (s32)(sizeof(cmd->operation) / sizeof(cmd->operation[0])) && portBattleBadgesOffered()) {
+        idx++;
+        cmd->operation[idx].type = PORT_OPERATION_BADGES;
+        cmd->operation[idx].enabled = 1;
+        cmd->operation[idx].name = msgSearch(PORT_BADGES_NAME_TAG);
+        cmd->operation[idx].icon = itemDataTable[ITEM_POWER_PLUS].icon_id; /* (a badge) */
+        cmd->operation[idx].disableReason = 0;
+        cmd->operation[idx].cost = 0;
+        cmd->operation[idx].help = portBattleBadgesCanChange() ? PORT_BADGES_HELP_CHANGE_TAG : PORT_BADGES_HELP_TAG;
+        cursor->count = idx + 1;
+    }
+    /* Retry this battle (port/include/port/battle_aids.h): last, where the entries leave room */
+    if (idx + 1 < (s32)(sizeof(cmd->operation) / sizeof(cmd->operation[0])) && portBattleRetryOffered()) {
+        idx++;
+        cmd->operation[idx].type = PORT_OPERATION_RETRY;
+        cmd->operation[idx].enabled = 1;
+        cmd->operation[idx].name = msgSearch(PORT_RETRY_NAME_TAG);
+        cmd->operation[idx].icon = ICON_034; /* the game's round arrows (Run Away keeps its red arrow) */
+        cmd->operation[idx].disableReason = 0;
+        cmd->operation[idx].cost = 0;
+        cmd->operation[idx].help = PORT_RETRY_HELP_TAG;
+        cursor->count = idx + 1;
+    }
+    /* Battle log and The crowd (port/include/port/battle_notes.h): after it (the array holds the game's seven and
+       all four of Paper Cut's: battle_seq_command.h) */
+    if (idx + 1 < (s32)(sizeof(cmd->operation) / sizeof(cmd->operation[0])) && portBattleLogOffered()) {
+        idx++;
+        cmd->operation[idx].type = PORT_OPERATION_BATTLE_LOG;
+        cmd->operation[idx].enabled = 1;
+        cmd->operation[idx].name = msgSearch(PORT_BATTLE_LOG_NAME_TAG);
+        cmd->operation[idx].icon = ICON_117;
+        cmd->operation[idx].disableReason = 0;
+        cmd->operation[idx].cost = 0;
+        cmd->operation[idx].help = PORT_BATTLE_LOG_HELP_TAG;
+        cursor->count = idx + 1;
+    }
+    if (idx + 1 < (s32)(sizeof(cmd->operation) / sizeof(cmd->operation[0])) && portCrowdNotesOffered()) {
+        idx++;
+        cmd->operation[idx].type = PORT_OPERATION_CROWD;
+        cmd->operation[idx].enabled = 1;
+        cmd->operation[idx].name = msgSearch(PORT_CROWD_NAME_TAG);
+        cmd->operation[idx].icon = ICON_209; /* the HUD audience count's head (Appeal keeps the thumbs-up) */
+        cmd->operation[idx].disableReason = 0;
+        cmd->operation[idx].cost = 0;
+        cmd->operation[idx].help = PORT_CROWD_HELP_TAG;
+        cursor->count = idx + 1;
+    }
+#endif
     if (cursor->absPos >= cursor->count) {
         cursor->absPos = cursor->count - 1;
     }
@@ -1325,6 +1449,118 @@ static s32 _btlcmd_MakePartyTable(BattleWork* wp) {
         return 0;
     }
     _btlcmd_GetCursorPtr(cmd, 10, &cursor);
+#ifdef TARGET_PC
+    {
+        /* (the partner unit changing: the acting one when it is a partner, Mario's partner on Mario's turn; with
+           players 3 and 4's own fighters another unit may stand as an engine too: greyed, never two of one) */
+        const BattleUnit* outUnit =
+            (unit->currentKind >= TYPE_PARTNER_MIN && unit->currentKind < TYPE_PARTNER_MAX) ? unit : partner;
+        const s32 outEngine = BattleTransPartyId(outUnit->currentKind);
+        const s32 outMember = outEngine > 0 ? portMemberWorn(outEngine) : 0;
+        s32 kindByEngine[8] = {0};
+        const char* helpByEngine[8] = {NULL};
+        s32 g, idx;
+        for (i = 0; i < 8; i++) {
+            s32 k = _checkPartyTable[i].kind;
+            if (k != 0) {
+                s32 eng = BattleTransPartyId(k);
+                kindByEngine[eng] = k;
+                helpByEngine[eng] = _checkPartyTable[i].help;
+            }
+        }
+        /* Flat grouped list: TTYD (0), Paper Mario (1), Pixls (2), Luigi's partners (3) */
+        for (g = 0; g < 4; g++) {
+            s32 limit = g == 0 ? 8 : g == 1 ? PM64_PARTNER_COUNT : g == 2 ? PORT_SPM_PIXLS + 1 : PORT_SL_FRIENDS;
+            s32 start = g == 0 ? 0 : 1;
+            for (idx = start; idx < limit && num < (s32)(sizeof(cmd->party) / sizeof(cmd->party[0])); idx++) {
+                s32 m, eng, engineKind, rowKind;
+                int hp = 0, maxHp = 0;
+                if (g == 0) {
+                    engineKind = _checkPartyTable[idx].kind;
+                    if (engineKind == 0) {
+                        continue;
+                    }
+                    eng = BattleTransPartyId(engineKind);
+                    m = eng;
+                    if (!portMemberAvailable(m)) {
+                        continue;
+                    }
+                    rowKind = portMemberWorn(eng) != eng ? PM64_BTL_KIND(engineKind, PM64_LOOK_TTYD) : engineKind;
+                } else if (g == 1) {
+                    m = portMemberOfPm64(idx);
+                    if (!portMemberAvailable(m)) {
+                        continue;
+                    }
+                    eng = portMemberEngine(m);
+                    engineKind = kindByEngine[eng];
+                    rowKind = PM64_BTL_KIND(engineKind, idx);
+                } else if (g == 3) {
+                    /* one of Luigi's partners (port/superluigi.h): his own member, on his place (his host's unit) */
+                    m = portMemberOfLuigi(idx);
+                    if (m == PORT_MEMBER_NONE || !portMemberAvailable(m)) {
+                        continue;
+                    }
+                    eng = portMemberEngine(m);
+                    engineKind = kindByEngine[eng];
+                    if (engineKind == 0) {
+                        continue;
+                    }
+                    rowKind = PM64_BTL_KIND(engineKind, 0) | PM64_BTL_LUIGI(idx);
+                } else {
+                    s32 k, nth = 0;
+                    m = portMemberOfPixl(idx);
+                    if (!portMemberAvailable(m)) {
+                        continue;
+                    }
+                    eng = portMemberEngine(m);
+                    engineKind = kindByEngine[eng];
+                    for (k = 1; k <= idx; k++) {
+                        if (portMemberEngine(portMemberOfPixl(k)) == eng) {
+                            nth++;
+                        }
+                    }
+                    rowKind = PM64_BTL_KIND(engineKind, PM64_LOOK_PIXL + nth);
+                }
+                party = &pouch->partyData[eng];
+                cmd->party[num].kind = rowKind;
+                cmd->party[num].name = portMemberGameName(m);
+                if (g == 0) {
+                    const char* pack = portSkinMenuName(eng);
+                    if (pack != NULL) {
+                        cmd->party[num].name = pack;
+                    }
+                }
+                cmd->party[num].icon = _battleGetPartyIcon(engineKind);
+                {
+                    /* the member's own words, each a tag (the help window looks it up): Luigi's partner's Party tab
+                       description, PM64's and the Pixls' first sentence (the box holds two lines); the place's TTYD
+                       partner's only for her own row (Blooey's row read Goombella's) */
+                    const char* own = g == 1   ? portPm64BattleHelpFor(idx)
+                                      : g == 2 ? portSpmPixlBattleHelpFor(idx)
+                                      : g == 3 ? portLuigiPartyHelpFor(idx)
+                                               : NULL;
+                    cmd->party[num].help = own != NULL ? own : helpByEngine[eng];
+                }
+                if (m == outMember) {
+                    hp = outUnit->currentHp;
+                    maxHp = outUnit->maxHp;
+                } else {
+                    portMemberHp(m, &hp, &maxHp);
+                }
+                cmd->party[num].hp = (s16)hp;
+                cmd->party[num].maxHp = (s16)maxHp;
+                if (m == outMember) {
+                    cmd->party[num].enabled = 0;
+                    selected = num;
+                } else {
+                    cmd->party[num].enabled = hp > 0 && !(party->flags & UNIT_FLAG_MOVE_COLOR_CHANGING) &&
+                                              portRunRulesPartnerMayFight(eng) && !portCoopExtrasEngineTaken(eng);
+                }
+                num++;
+            }
+        }
+    }
+#else
     for (i = 0; i < 8; i++) {
         kind = _checkPartyTable[i].kind;
         if (kind == 0) {
@@ -1355,111 +1591,9 @@ static s32 _btlcmd_MakePartyTable(BattleWork* wp) {
         if (party->flags & UNIT_FLAG_MOVE_COLOR_CHANGING) {
             cmd->party[num].enabled = 0;
         }
-#ifdef TARGET_PC
-        {
-            /* a Super Paper Mario Pixl in the partner's place (port/spm.h): its name in the list (the one-Pixl
-               battle switch; with the Pixls' rows below, the partner's own row is the partner's again) */
-            const char* pixl = portSpmPixlMenuName(BattleTransPartyId(kind));
-            if (pixl != NULL && !portSpmPixlPartyOn()) {
-                cmd->party[num].name = pixl;
-            }
-        }
-        {
-            /* Paper Mario 64's partners (port/pm64.h), each met one after its host in a row of its own: a pick
-               puts that look on the host (the TTYD row: the TTYD partner again), carried in the kind. With the
-               host out, the row of the look it has now is the one taken; the others switch to it. */
-            const s32 host = BattleTransPartyId(kind);
-            const s32 worn = portPm64PartnerOn(host);
-            const s32 out = unit->currentKind == kind || partner->currentKind == kind;
-            const s32 base = num;
-            const s32 canGo = party->currentHP > 0 && !(party->flags & UNIT_FLAG_MOVE_COLOR_CHANGING);
-            s32 p;
-            for (p = 1; p < PM64_PARTNER_COUNT && num + 1 < (s32)(sizeof(cmd->party) / sizeof(cmd->party[0])); p++) {
-                if (portPm64PartnerHost(p) != host || !portPm64PartnerAvailable(p)) {
-                    continue;
-                }
-                num++;
-                cmd->party[num] = cmd->party[base];
-                cmd->party[num].kind = PM64_BTL_KIND(kind, p);
-                cmd->party[num].name = portPm64PartnerGameName(p);
-                if (out) {
-                    cmd->party[num].enabled = worn != p && canGo;
-                    if (worn == p) {
-                        selected = num;
-                    }
-                }
-            }
-            /* then its Super Paper Mario Pixls (port/spm.h), as the PM64 partners: a row each, its look
-               PM64_LOOK_PIXL + its place among the partner's Pixls */
-            {
-                const s32 pixlNow = worn == 0 ? portSpmPixlOnHost(host) : 0;
-                s32 k;
-                for (k = 1; k <= portSpmPixlCountOn(host) && num + 1 < (s32)(sizeof(cmd->party) / sizeof(cmd->party[0]));
-                     k++) {
-                    const s32 which = portSpmPixlNthOn(host, k);
-                    if (PM64_LOOK_PIXL + k >= PM64_LOOK_TTYD || !portSpmPixlAvailable(which)) {
-                        continue;
-                    }
-                    num++;
-                    cmd->party[num] = cmd->party[base];
-                    cmd->party[num].kind = PM64_BTL_KIND(kind, PM64_LOOK_PIXL + k);
-                    cmd->party[num].name = portSpmPixlName(which);
-                    if (out) {
-                        cmd->party[num].enabled = pixlNow != which && canGo;
-                        if (pixlNow == which) {
-                            selected = num;
-                        }
-                    }
-                }
-                if (num > base && (worn != 0 || pixlNow != 0)) {
-                    cmd->party[base].kind = PM64_BTL_KIND(kind, PM64_LOOK_TTYD);
-                    if (out) {
-                        cmd->party[base].enabled = canGo;
-                    }
-                }
-                if (num > base && portPm64SlotStandIn(host)) {
-                    /* Watt alone in Ms. Mowz's slot (port/pm64.h): no row of hers, unrecruited (its pick, her
-                       look, is refused there: Watt stayed and the list offered her again) */
-                    memmove(&cmd->party[base], &cmd->party[base + 1], sizeof(cmd->party[0]) * (size_t)(num - base));
-                    num--;
-                    if (selected > base) {
-                        selected--;
-                    }
-                }
-            }
-            {
-                /* each row's HP its own look's (port/look_hp.h): the look worn, the place's (the unit's while it is
-                   out); another look, its own put-away HP, or the place's shared one with "Shared partner HP" on.
-                   A row can be taken while its HP is above 0 (a fallen Goombella's Goombario still can), never the
-                   one out. */
-                const BattleUnit* outUnit = unit->currentKind == kind ? unit : partner;
-                const s32 wornLook = portPartnerLookNow(host);
-                s32 r;
-                for (r = base; r <= num; r++) {
-                    const s32 rowLook = PM64_BTL_LOOK_OF(cmd->party[r].kind);
-                    const s32 look = rowLook == 0                ? wornLook
-                                     : rowLook == PM64_LOOK_TTYD ? 0
-                                     : rowLook > PM64_LOOK_PIXL
-                                         ? PORT_LOOK_PIXL + portSpmPixlNthOn(host, rowLook - PM64_LOOK_PIXL)
-                                         : rowLook;
-                    int hp, maxHp;
-                    if (!portLookHpOf(host, look, &hp, &maxHp)) {
-                        hp = out ? outUnit->currentHp : party->currentHP;
-                        maxHp = out ? outUnit->maxHp : party->maximumHP;
-                    }
-                    cmd->party[r].hp = (s16)hp;
-                    cmd->party[r].maxHp = (s16)maxHp;
-                    if (out && look == wornLook) {
-                        cmd->party[r].enabled = 0;
-                    } else {
-                        cmd->party[r].enabled = hp > 0 && !(party->flags & UNIT_FLAG_MOVE_COLOR_CHANGING);
-                    }
-                }
-            }
-        }
-#endif
         num++;
     }
+#endif
     cursor->count = num;
     cursor->absPos = selected;
     return num;
@@ -1606,12 +1740,22 @@ int portBattleCommandCursor(void) {
 }
 
 /* tests (flows_pc.c "battle pick=KEY"): a move list up, taking input, its cursor at rest on a row: that row's
- * move's name tag (a duo move's pc_duo_name_<key>, a Bros. Attack's pc_bros_name_<key>, the game's own); NULL
- * otherwise */
+ * move's name tag (a duo move's pc_duo_name_<key>, a Bros. Attack's pc_bros_name_<key>, the game's own); the
+ * Tactics list up: its row's help tag (msg_pkr_monosiri: the free Tattle); NULL otherwise */
 const char* portBattleCommandPick(void) {
     BattleWork* wp = _battleWorkPointer;
     BattleSubMenu* menu;
     const BattleCommandWeapon* row;
+    if (wp != NULL && portBattleCommandMenuUp() >= 0 && (wp->commandMenu.flags & CMD_MENU_FLAG_OPERATION) &&
+        !(wp->commandMenu.flags & (CMD_MENU_FLAG_TARGET_SELECT | CMD_MENU_FLAG_CHANGE_PARTY)) &&
+        wp->commandMenu.state == 21) { /* (the Tactics list taking input) */
+        BattleCursor* cursor = NULL;
+        _btlcmd_GetCursorPtr(&wp->commandMenu, 5, &cursor);
+        if (cursor == NULL || cursor->absPos < 0 || cursor->absPos >= cursor->count) {
+            return NULL;
+        }
+        return wp->commandMenu.operation[cursor->absPos].help;
+    }
     if (wp == NULL || portBattleCommandMenuUp() < 0 || !(wp->commandMenu.flags & CMD_MENU_FLAG_WEAPON_SELECT) ||
         (wp->commandMenu.flags & (CMD_MENU_FLAG_TARGET_SELECT | CMD_MENU_FLAG_MULTI_ITEM)) ||
         (menu = wp->commandMenu.subMenu) == NULL || menu->cursor == NULL || menu->weapons == NULL) {
@@ -2247,6 +2391,12 @@ BOOL PORT_HOOKABLE(BattleCommandCheckChangePositionEnable)(BattleWork* wp) {
     }
     unit = BattleGetPartyPtr(wp);
     CHECK_CHANGE_UNIT(unit)
+#ifdef TARGET_PC
+    /* Paper Mario 64's Bow after Outta Sight: her turn is used (veiled until it passes), so no swap to her */
+    if (unit->attributeFlags & UNIT_ATTR_VEILED) {
+        return FALSE;
+    }
+#endif
     return unit->flippedTurns <= 0;
 }
 
@@ -2540,10 +2690,51 @@ s32 BattleCommandDisplay_OperationMenuMain(BattleWork* wp) {
         wp->commandMenu.recCommand = 0;
     }
     if (BattleMenuKeyOKInACT(wp)) {
+#ifdef TARGET_PC
+        /* Badges in battle (port/include/port/battle_aids.h): its list over Tactics reads the buttons while it is up;
+           closed with a change made, the turn is used (the unit waits, as a Double Dip given up) */
+        if (portBattleBadgesUp()) {
+            if (portBattleBadgesMain() == 2) {
+                cmd->cancelled = 1;
+                BattleStageOffLightInCommand(0, 1);
+                cmd->state = 0x1d;
+                BattleCommandDisplay_OperationMenuEnd(wp);
+                ret = 1;
+            }
+            goto end;
+        }
+#endif
         _btlcmd_GetCursorPtr(cmd, 5, &cursor);
         if (BTL_MENU_A(1) || wp->commandMenu.attackAudience) {
             if (cmd->operation[cursor->absPos].enabled) {
                 psndSFXOn((const char*)0x9d8);
+#ifdef TARGET_PC
+                /* Badges in battle: the list opens over Tactics, which stays */
+                if (cmd->operation[cursor->absPos].type == PORT_OPERATION_BADGES) {
+                    if (!wp->commandMenu.attackAudience) {
+                        portBattleBadgesOpen();
+                    }
+                    wp->commandMenu.attackAudience = 0;
+                    goto end;
+                }
+                /* Retry this battle: the menu stays (the first press asks; the second's save state loads at the
+                   frame's end, the battle's start put back over all of this) */
+                if (cmd->operation[cursor->absPos].type == PORT_OPERATION_RETRY) {
+                    if (!wp->commandMenu.attackAudience) { /* (a stopped throw: as a greyed entry, nothing) */
+                        portBattleRetryChosen();
+                    }
+                    wp->commandMenu.attackAudience = 0;
+                    goto end;
+                }
+                /* Battle log: the menu stays; the reader opens over it, the game waiting (port/battle_notes.h) */
+                if (cmd->operation[cursor->absPos].type == PORT_OPERATION_BATTLE_LOG) {
+                    if (!wp->commandMenu.attackAudience) {
+                        portBattleLogChosen();
+                    }
+                    wp->commandMenu.attackAudience = 0;
+                    goto end;
+                }
+#endif
                 cmd->operationType = cmd->operation[cursor->absPos].type;
                 switch (cmd->operationType) {
                     case 1:
@@ -2567,6 +2758,11 @@ s32 BattleCommandDisplay_OperationMenuMain(BattleWork* wp) {
                         cmd->disableReason = PORT_OPERATION_TATTLE;
                         cmd->state = 0x16;
                         portTattleFreeBegin();
+                        break;
+                    case PORT_OPERATION_CROWD: // The crowd: its pages through the same route (port/battle_notes.h)
+                        cmd->disableReason = PORT_OPERATION_CROWD;
+                        cmd->state = 0x16;
+                        portCrowdNotesBegin();
                         break;
 #endif
                 }
@@ -2629,6 +2825,11 @@ end:
 
 /** Draw callback for the Tactics menu. */
 void BattleCommandDisplay_OperationMenuDisp(CameraId camId, void* param) {
+#ifdef TARGET_PC
+    if (portBattleBadgesUp()) {
+        return; /* (Badges in battle: its list stands in Tactics' place while it is up) */
+    }
+#endif
     BattleMenuDisp_Operation_Disp(param);
 }
 
@@ -2849,6 +3050,14 @@ void BattleCommandDisplay_TargetSelectMenuSetup(BattleWork* wp) {
 
     wp->commandMenu.flags |= CMD_MENU_FLAG_TARGET_SELECT;
     BtlUnit_SetAnimType(BtlUnit_GetPartsPtr(unit, BtlUnit_GetBodyPartsId(unit)), 0x28);
+#ifdef TARGET_PC
+    {
+        extern void portSpeechMenuAgain(void); /* port/include/port/speech.h */
+        if (portLabOn("read_aloud")) {
+            portSpeechMenuAgain(); /* (its first target said again: B and back, the next turn's same Goomba) */
+        }
+    }
+#endif
 }
 #pragma dont_inline reset
 
@@ -2890,7 +3099,8 @@ static void portTargetWords(BattleWork* wp, BattleWorkTarget* t, int place, char
         return;
     }
     if (!(unit->attributeFlags & UNIT_ATTR_NO_HP_GAUGE) &&
-        (unit->alliance == 0 || battleCheckUnitMonosiriFlag(unit) || (unit->alliance == 1 && portPm64Peekaboo()))) {
+        (unit->alliance == 0 || battleCheckUnitMonosiriFlag(unit) || (unit->alliance == 1 && portPm64Peekaboo()) ||
+         portSeeEnemyHp(unit))) {
         if (place > 0) {
             snprintf(out, size, portTrGame("%s %d: %d of %d HP"), name, place, (int)unit->currentHp,
                      (int)unit->maxHp);
@@ -2901,6 +3111,15 @@ static void portTargetWords(BattleWork* wp, BattleWorkTarget* t, int place, char
         snprintf(out, size, "%s %d", name, place);
     } else {
         snprintf(out, size, "%s", name);
+    }
+    {
+        /* Damage preview (port/include/port/battle_aids.h): what the move would do, said after it */
+        char preview[64];
+        const size_t used = strlen(out);
+        if (portDamagePreviewWords(unit, BtlUnit_GetPartsPtr(unit, t->partIdx), preview, sizeof(preview)) &&
+            used + 2 < size) {
+            snprintf(out + used, size - used, ", %s", preview);
+        }
     }
 }
 
@@ -3398,6 +3617,9 @@ static void _btlcmd_SetAttackEvent(BattleUnit* unit, BattleCommand* cmd) {
             unit->attackEventFlags = 0;
             break;
     }
+#ifdef TARGET_PC
+    portBattleLogCommand(unit, (s32)type, (s32)cmd->operationType); /* Battle log (port/include/port/battle_notes.h) */
+#endif
 }
 
 /**
@@ -3512,8 +3734,10 @@ void BattleDrawEnemyHP(CameraId camId, void* param) {
         if (BtlUnit_CheckStatus(unit, STATUS_INSTANT_KILL))
             continue;
 #ifdef TARGET_PC
-        /* Paper Mario 64's Peekaboo (port/include/port/pm64_media.h): every enemy's HP, tattled or not */
-        if (!battleCheckUnitMonosiriFlag(wp->units[i]) && !(unit->alliance == 1 && portPm64Peekaboo()))
+        /* Paper Mario 64's Peekaboo (port/include/port/pm64_media.h), and See enemy HP (port/niceties.h): every
+           enemy's HP, tattled or not */
+        if (!battleCheckUnitMonosiriFlag(wp->units[i]) && !(unit->alliance == 1 && portPm64Peekaboo()) &&
+            !portSeeEnemyHp(unit))
             continue;
 #else
         if (!battleCheckUnitMonosiriFlag(wp->units[i]))
@@ -3871,6 +4095,9 @@ static USER_FUNC(_get_msg) {
             break;
         case PORT_BROS_REASON: // a Bros. Attack whose other brother can't join now (port/include/port/bros_attacks.h)
             msg = "pc_bros_busy";
+            break;
+        case PORT_EXTRAS_REASON: // a move only Mario's partner can use (port/include/port/coop_extras.h)
+            msg = "pc_duo_extras_only";
             break;
 #endif
         default:

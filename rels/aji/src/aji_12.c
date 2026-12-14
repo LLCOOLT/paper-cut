@@ -22,6 +22,12 @@
 #include "version.h"
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: the shocks and the "solve it" */
+
+/* Puzzle help solved the floor on this visit: mario_chk stops putting the shocks back */
+static s32 portFloorOff;
+#endif
 
 static USER_FUNC(hikaru_off);
 static USER_FUNC(mario_chk);
@@ -199,6 +205,33 @@ static EVT_BEGIN(hikaru_yuka_init)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/* Puzzle help: the floor's shocks on (each visit starts with the puzzle as the game sets it) or off (solved) */
+static USER_FUNC(port_floor_set) {
+    portFloorOff = evtGetValue(event, event->args[0]);
+    (void)isFirstCall;
+    return EVT_RETURN_DONE;
+}
+
+/* Puzzle help's "solve it": the floor switched off as taking the card key leaves it, so the chest is Mario's */
+static EVT_BEGIN(port_puzzle_solve)
+    CALL(port_floor_set, 1)
+    WAIT_FRAMES(1)
+    CALL(hikaru_off)
+    LOOP(5)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("yukayu1"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("yukayu2"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("ato"), MAPOBJ_FLAG_HIDE)
+        WAIT_MS(150)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("yukayu1"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("yukayu2"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("ato"), MAPOBJ_FLAG_HIDE)
+        WAIT_MS(150)
+    END_LOOP
+    RETURN
+EVT_END()
+#endif
+
 /**
  * Init script of aji_12, a glowing-floor room with 44 panels:
  * plays BGM_STG7_DUN2, sets up the exits and an HP Drain badge block, and,
@@ -216,6 +249,10 @@ EVT_BEGIN(aji_12_init_evt)
     CALL_CHILD(evt_bero_info_run)
     CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("no1"), MAPOBJ_FLAG_HIDE)
     IF_INT_EQUAL(GSWF(GSWF_AJI12_CARD_KEY_TAKEN), 0)
+#ifdef TARGET_PC
+        CALL(port_floor_set, 0)
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_AJI12, PTR(port_puzzle_solve), 0, 0)
+#endif
         CALL_CHILD(hikaru_yuka_init)
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("ato"), MAPOBJ_FLAG_HIDE)
     ELSE
@@ -245,6 +282,9 @@ static USER_FUNC(thunder_main) {
             EffectEntry* eff;
 
             event->userdata[0] = 1;
+#ifdef TARGET_PC
+            portPuzzleHelpTry(PORT_PUZZLE_AJI12); /* a shock: a try gone wrong */
+#endif
             psndSFXOn_3D("SFX_STG7_ELECTRIC_SHOCK1", &mario->position);
             eff = effAkariChargeN64Entry(0, 100, mario->position.x, 30.0f + mario->position.y, mario->position.z, 1.0f);
             ((EffAkariChargeN64Work*)eff->userdata)->elem[0].r = 30;
@@ -286,6 +326,11 @@ static USER_FUNC(mario_chk) {
     if (evtGetValue(NULL, GSWF(GSWF_AJI12_CARD_KEY_TAKEN))) {
         return EVT_RETURN_DONE;
     }
+#ifdef TARGET_PC
+    if (portFloorOff) {
+        return EVT_RETURN_DONE;
+    }
+#endif
     for (i = 1; i <= 44; i++) {
         sprintf(name, "hikaru_%02d", i);
         mapGrpFlagOn(name, 1);

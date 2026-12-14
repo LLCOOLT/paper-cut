@@ -106,6 +106,11 @@ typedef struct MsgWinData {
     s16 portLargeGrow;  // PC port: ... how much taller the window is for them
     s32 portFollow; // PC port, playing together: another game's text box shown here, read on there (no keys here)
     s32 portJumpPages; // PC port: its pages turn at once, no slide (inn chats: each page heads with the speaker)
+    s32 portSnap;  // PC port, <snap>: never an empty bubble (its first letter from its first frame, a page turned in
+                   // place with the next page's first letter, the closing fade with the text in it)
+    s32 portShout; // PC port, <shout>: a speaker's short shout: a small bubble at the speaker, sized to its text,
+                   // printed at once (msgdrv.c portShout*)
+    s16 portTextW; // PC port: the widest line's width, the text's units (a shout's bubble is sized from it)
 #endif
 } MsgWinData;
 

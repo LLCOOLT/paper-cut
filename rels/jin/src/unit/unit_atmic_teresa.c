@@ -1490,3 +1490,96 @@ static USER_FUNC(teresa_wait_breath2) {
     ATMIC_TERESA_SCALE = 1.0f;
     return EVT_RETURN_DONE;
 }
+
+#ifdef TARGET_PC
+#include "port/dark_boo.h"
+
+/*
+ * The Atomic Dark Boo (port/include/port/dark_boo.h): Paper Cut's optional boss after the story, the Atomic Boo
+ * as the Pit's Dark Boos would make it. The same moves and AI as the Atomic Boo above, with twice its HP, Defense 2
+ * and 3 more Attack on every move (all four are badge-buffable: the unit's own Power Plus count, set as it enters).
+ * Drawn with the disc's own purple Atomic Boo (a/c_atmic_trs_p, never used by the game) and its small Boos with
+ * the Dark Boo's model (a/c_teresa_p), so nothing is drawn or recoloured by Paper Cut. Its battle setup is
+ * BTLNO_JIN_00_DARK in battle_database_jin.c, the last of the Steeple's table (the same in every build: shared
+ * battles online find it by its place there).
+ */
+#define DARK_ATMIC_TERESA_ATTACK_UP 3
+
+static BattleUnitDefense dark_defence = {{2, 2, 2, 2, 2}};
+
+static BattleUnitKindPart dark_parts[] = {
+    {1, "btl_un_dark_atmic_teresa", "c_atmic_trs_p", 0.0f, 0.0f, 0.0f, 10.0f, 80.0f, 0.0f, 0.0f, 110.0f, 0.0f, 20, 30, 255, &dark_defence, &defence_attr, PART_ATTR_MAIN | PART_ATTR_GUARD_COVER | PART_ATTR_HAMMERLIKE_CANNOT_TARGET | PART_ATTR_SHELL_TOSSLIKE_CANNOT_TARGET, 0, pose_table},
+};
+
+/** The small Boos of its moves: the Dark Boo's model, as teresa_ext_entry_data has the Boo's. */
+static ExtTexInfo dark_teresa_ext_entry_data[] = {
+    {"c_teresa_p", "S_1", 0.0f},
+    {"c_teresa_p", "S_1", 2.0f},
+    {"c_teresa_p", "S_1", 4.0f},
+    {"c_teresa_p", "S_1", 6.0f},
+    {"c_teresa_p", "S_1", 8.0f},
+    {"c_teresa_p", "S_1", 10.0f},
+    {"c_teresa_p", "S_1", 6.0f},
+    {"c_teresa_p", "S_1", 7.0f},
+    {"c_teresa_p", "A_1", 0.0f},
+    {"c_teresa_p", "A_2", 6.0f},
+    {"c_teresa_p", "A_2", 7.0f},
+    {"c_teresa_p", "A_2", 8.0f},
+    {"c_teresa_p", "A_2", 9.0f},
+    {"c_teresa_p", "A_2", 10.0f},
+    {"c_teresa_p", "A_2", 11.0f},
+    {"c_teresa_p", "A_2", 12.0f},
+    {0},
+};
+
+/** teresa_entry's own, with the Dark Boos. */
+static EVT_BEGIN(dark_teresa_entry)
+    CALL(evt_npc_entry, STRING("ext_teresa"), STRING("c_teresa_p"))
+    CALL(evt_npc_set_position, STRING("ext_teresa"), 0, -1000, 0)
+    CALL(evt_ext_entry, 30, PTR(dark_teresa_ext_entry_data), PTR(teresa_ext_init), PTR(teresa_ext_main), 0)
+    RETURN
+EVT_END()
+
+/** Its Attack (the unit's Power Plus count: every move of its is badge-buffable) and Paper Cut's side of the fight. */
+static USER_FUNC(dark_atmic_teresa_setup) {
+    BattleUnit* unit = BattleGetUnitPtr(_battleWorkPointer, BattleTransID(event, evtGetValue(event, event->args[0])));
+    (void)isFirstCall;
+    if (unit != NULL) {
+        unit->badgesEquipped.PowerPlus += DARK_ATMIC_TERESA_ATTACK_UP;
+        portDarkBooEntered(unit, weapon_atmic_teresa_press.hpDamageWork[0] + unit->badgesEquipped.PowerPlus,
+                           weapon_atmic_teresa_bikkuri.hpDamageWork[0] + unit->badgesEquipped.PowerPlus,
+                           weapon_atmic_teresa_surprise.hpDamageWork[0] + unit->badgesEquipped.PowerPlus,
+                           weapon_atmic_teresa_breath.hpDamageWork[0] + unit->badgesEquipped.PowerPlus,
+                           dark_defence.defenses[0]);
+    }
+    return EVT_RETURN_DONE;
+}
+
+/** init_event's own, with dark_teresa_entry and its setup. */
+static EVT_BEGIN(dark_init_event)
+    CALL(btlevtcmd_SetEventWait, BTL_UNIT_SELF, PTR(wait_event))
+    CALL(btlevtcmd_SetEventAttack, BTL_UNIT_SELF, PTR(attack_event))
+    CALL(btlevtcmd_SetEventDamage, BTL_UNIT_SELF, PTR(damage_event))
+    CALL(btlevtcmd_SetEventConfusion, BTL_UNIT_SELF, PTR(btldefaultevt_Confuse))
+    CALL(atmic_teresa_id_set, BTL_UNIT_SELF)
+    CALL(dark_atmic_teresa_setup, BTL_UNIT_SELF)
+    CALL_CHILD(dark_teresa_entry)
+    CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
+    RETURN
+EVT_END()
+
+/** The Atomic Dark Boo: unit_atmic_teresa with 80 HP, its own name, parts and init. Filled in from the Atomic Boo's
+    the first time its battle is set up (jin_dark_atmic_teresa_kind), so every other number stays the Atomic Boo's. */
+BattleUnitKind unit_dark_atmic_teresa;
+
+BattleUnitKind* jin_dark_atmic_teresa_kind(void) {
+    if (unit_dark_atmic_teresa.parts == NULL) {
+        unit_dark_atmic_teresa = unit_atmic_teresa;
+        unit_dark_atmic_teresa.name = "btl_un_dark_atmic_teresa";
+        unit_dark_atmic_teresa.maxHp = unit_atmic_teresa.maxHp * 2;
+        unit_dark_atmic_teresa.parts = dark_parts;
+        unit_dark_atmic_teresa.initEventCode = dark_init_event;
+    }
+    return &unit_dark_atmic_teresa;
+}
+#endif

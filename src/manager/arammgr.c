@@ -6,6 +6,9 @@
 #include "addr_word.h"
 #include <string.h>
 #include "pc_call.h"
+#ifdef TARGET_PC
+#include <stdio.h>
+#endif
 
 #define ARAM_OWNER 0x19751128
 
@@ -103,14 +106,28 @@ static void aramMgrGarbage(void) {
             wp->buffer = __memAlloc(HEAP_DEFAULT, wp->bufferSize);
             n = (curr->size + (wp->bufferSize - 1)) / wp->bufferSize;
             for (i = 0, offset = 0; i < n; i++, offset += 0x8000) {
+#ifdef TARGET_PC
+                /* Fixed (#133): the original moves every piece as a whole 32 KB, the last one too, so it read up to
+                   32 KB past the entry's end and wrote as much past its new place. The map manager's area ends
+                   16 KB short of ARAM's end (sound.c's 12 MB below it): an entry whose last piece started in
+                   ARAM's last 32 KB read past the host's ARAM buffer (a crash as a battle parked the field map,
+                   bmapLoad), and a short move wrote over the next entry's start before it moved. Only the entry's
+                   own bytes now (its size is rounded to 32, as ARQ wants). */
+                const u32 len = curr->size - offset < wp->bufferSize ? curr->size - offset : wp->bufferSize;
+#else
+#define len wp->bufferSize /* (the original's code, unchanged) */
+#endif
                 wp->busy = 1;
                 ARQPostRequest(&wp->request, ARAM_OWNER, ARQ_TYPE_ARAM_TO_MRAM, ARQ_PRIORITY_LOW,
-                               curr->aramAddr + offset, (AddrWord)wp->buffer, wp->bufferSize, aramCallbackGarbage);
+                               curr->aramAddr + offset, (AddrWord)wp->buffer, len, aramCallbackGarbage);
                 while (wp->busy) { PORT_SPIN(); }
                 wp->busy = 1;
                 ARQPostRequest(&wp->request, ARAM_OWNER, ARQ_TYPE_MRAM_TO_ARAM, ARQ_PRIORITY_LOW,
-                               (AddrWord)wp->buffer, addr + offset, wp->bufferSize, aramCallbackGarbage);
+                               (AddrWord)wp->buffer, addr + offset, len, aramCallbackGarbage);
                 while (wp->busy) { PORT_SPIN(); }
+#ifndef TARGET_PC
+#undef len
+#endif
             }
             __memFree(HEAP_DEFAULT, wp->buffer);
             wp->buffer = NULL;
@@ -149,6 +166,21 @@ ARAMEntry* aramMgrToAramAsync(void* src, u32 size) {
             break;
         }
     }
+#ifdef TARGET_PC
+    if (entry == NULL) {
+        /* every slot taken: the spent ones are freed only by a compaction (the original wrote through NULL) */
+        aramMgrGarbage();
+        for (i = 0, curr = wp->entries; i < wp->count; i++, curr++) {
+            if (!(curr->flags & ARAM_ENTRY_IN_USE)) {
+                entry = curr;
+                break;
+            }
+        }
+        if (entry == NULL) {
+            OSPanic(__FILE__, __LINE__, "aramMgrToAramAsync: all %d ARAM entries in use", wp->count);
+        }
+    }
+#endif
     memset(entry, 0, sizeof(ARAMEntry));
     size = (size + 31) & ~31;
     addr = wp->nextAddr;
@@ -157,6 +189,19 @@ ARAMEntry* aramMgrToAramAsync(void* src, u32 size) {
         aramMgrGarbage();
         addr = wp->nextAddr;
         wp->nextAddr += size;
+#ifdef TARGET_PC
+        if (wp->nextAddr > wp->baseAddr + wp->size) {
+            /* still no room (the live entries and this one past the area): the copy stays inside ARAM
+               (portARQPostRequest), said once */
+            static int sSaid;
+            if (!sSaid) {
+                sSaid = 1;
+                printf("[aram] map area full: 0x%x bytes at 0x%x, past its end 0x%x\n", (unsigned)size,
+                       (unsigned)addr, (unsigned)(wp->baseAddr + wp->size));
+                fflush(stdout);
+            }
+        }
+#endif
     }
     DCStoreRange(src, size);
     ARQPostRequest(&entry->request, ARAM_OWNER, ARQ_TYPE_MRAM_TO_ARAM, ARQ_PRIORITY_LOW,

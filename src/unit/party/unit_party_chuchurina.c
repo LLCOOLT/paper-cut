@@ -3,6 +3,7 @@
 #include "wide_x.h"
 #ifdef TARGET_PC
 #include "port/platform.h"
+#include "port/battlex.h"
 #endif
 #include "battle/battle.h"
 #include "battle/battle_database_common.h"
@@ -2455,7 +2456,11 @@ static USER_FUNC(_chuchu_item_steal) {
         arr[unit->groupSetupId + 7] = 0;
 #endif
     }
+#ifdef TARGET_PC
+    if (((u16)(s32)item >= 0xF0 && (u16)(s32)item < 0x153) || portItemIsBadge((u16)(s32)item)) {
+#else
     if ((u16)(s32)item >= 0xF0 && (u16)(s32)item < 0x153) {
+#endif
         if (unit->currentKind == UNIT_MARIO) {
             BtlUnit_EquipItem(unit, 3, 0);
         } else if (unit->currentKind >= TYPE_PARTNER_MIN && unit->currentKind < TYPE_PARTNER_MAX) {
@@ -2484,6 +2489,12 @@ static void mono_capture(CameraId camId, void* param) {
     }
 #endif
     unit->screenTexBuf = smartAlloc(GXGetTexBufferSize(0x260, 0x1E0, 1, 0, 0), 1);
+#ifdef TARGET_PC
+    if (!unit->screenTexBuf) {
+        part->animFlags &= ~PART_ANIM_NO_DISP; /* PC port: smartAlloc returns NULL when the heap has no room: no grey frame (mono_disp skips it) */
+        return;
+    }
+#endif
     GXSetTexCopySrc(0, 0, 0x260, 0x1E0);
     GXSetTexCopyDst(0x260, 0x1E0, 1, 0);
     GXCopyTex(unit->screenTexBuf->address, 0);

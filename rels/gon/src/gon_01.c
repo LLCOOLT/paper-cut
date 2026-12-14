@@ -365,7 +365,7 @@ EVT_BEGIN(gon_01_GATEEVENT_evt)
     // all four demos: one partner line from the demo message file
     CALL(evt_msg_print_party, STRING("E3_stg1_gon_00"))
 #else
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     SWITCH(LW(0))
         CASE_EQUAL(1)
         CALL(evt_msg_print, 0, STRING("stg1_gon_00"), 0, STRING("party"))

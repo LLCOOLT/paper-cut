@@ -1,5 +1,8 @@
 // Game start-up and the main loop: marioStInit initialises every driver, marioStMain/marioStDisp run them each
 // frame; also the DVD error check thread and the rumble check.
+#if defined(TARGET_PC) && !defined(PORT_MODS)
+#define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
+#endif
 #include "port_hook.h"
 #ifdef TARGET_PC
 #include "port/story_test.h"
@@ -70,7 +73,7 @@ void portStateSyncFrameEnd(void); /* online play: the frame's end (port/statesyn
 #include <dolphin/vi.h>
 #include <string.h>
 #include <demo/DEMOPad.h>
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_mario_mariost.h"
 #endif
 #include "version.h"
@@ -956,6 +959,6 @@ void L_gcResetCheck(void) {
 #pragma dont_inline reset
 #endif
 
-#ifdef PORT_MODS
+#if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_mario_mariost.inc"
 #endif

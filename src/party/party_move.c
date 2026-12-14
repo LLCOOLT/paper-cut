@@ -36,6 +36,12 @@
 #ifdef TARGET_PC
 int portCoopPartnerWalk(PartyEntry* party); /* port/src/common/second_player_pc.c */
 #include "port/brothers.h"
+int portPm64FollowFlies(const void* party); /* port/include/port/pm64.h */
+/* PC port: Flurrie's hover, bob and follow distance on her engine only while it flies (moveKind 1): a walker worn
+ * there (Hayzee, a Luigi's partner: kuribo_init's moveKind 0) stands on the ground (port/include/port/superluigi.h) */
+#define PARTY_FLURRIE_FLIES(p) ((p)->currentMemberId == PARTY_MEMBER_FLURRIE && (p)->moveKind == 1)
+#else
+#define PARTY_FLURRIE_FLIES(p) ((p)->currentMemberId == PARTY_MEMBER_FLURRIE)
 #endif
 
 static void walkMain(PartyEntry* party);
@@ -1629,14 +1635,14 @@ void party_move_mode_wait(PartyEntry* party) {
         party->trigFlags &= ~PARTY_TRIG_FLAG_CHG_MOVE_MODE;
         partyChgPoseId(party, 1);
         party->flags &= ~PARTY_FLAG_IS_BEING_USED;
-        if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+        if (PARTY_FLURRIE_FLIES(party)) {
             cloud_hover_init(party);
         }
     }
     switch (party->motionId) {
         case 0:
             party_motion_wait(party);
-            if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+            if (PARTY_FLURRIE_FLIES(party)) {
                 cloud_hover_main(party);
             }
             break;
@@ -1803,7 +1809,7 @@ void PORT_HOOKABLE(party_move_mode_stay)(PartyEntry* party) {
         party->trigFlags &= ~PARTY_TRIG_FLAG_CHG_MOVE_MODE;
         partyChgPoseId(party, 1);
 #if VERSION >= VERSION_JP
-        if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+        if (PARTY_FLURRIE_FLIES(party)) {
             cloud_hover_init(party);
         }
 #endif
@@ -1812,7 +1818,7 @@ void PORT_HOOKABLE(party_move_mode_stay)(PartyEntry* party) {
         case 0:
             party_motion_stay(party);
 #if VERSION >= VERSION_JP
-            if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+            if (PARTY_FLURRIE_FLIES(party)) {
                 cloud_hover_main(party);
             }
 #endif
@@ -2620,7 +2626,12 @@ BOOL PORT_HOOKABLE(partyGetAppearPos4)(PartyEntry* party, Vec* out) {
     f32 radius;
     f32 ang;
 
+#ifdef TARGET_PC
+    /* PC port: a Paper Mario 64 flier worn on its host appears as Flurrie does (port/src/common/pm64_follow_pc.c) */
+    if (PARTY_FLURRIE_FLIES(party) || portPm64FollowFlies(party)) {
+#else
     if (party->currentMemberId == PARTY_MEMBER_FLURRIE) {
+#endif
         radius = 32.0f;
     } else if (party->trigFlags & PARTY_TRIG_FLAG_DOOR_MOVE) {
         radius = 28.0f;

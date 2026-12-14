@@ -27,6 +27,11 @@ extern BattleUnitKind unit_boss_rampell;
 extern BattleUnitKind unit_met;
 extern BattleUnitKind unit_teresa;
 extern BattleUnitKind unit_togemet;
+#ifdef TARGET_PC
+/* the Atomic Dark Boo (port/dark_boo.h): its unit, filled in from the Atomic Boo's at the area's start */
+extern BattleUnitKind unit_dark_atmic_teresa;
+BattleUnitKind* jin_dark_atmic_teresa_kind(void);
+#endif
 
 USER_FUNC(evt_jin_vivian_pose_set);
 extern BattleUnitKind unit_faker_mario;

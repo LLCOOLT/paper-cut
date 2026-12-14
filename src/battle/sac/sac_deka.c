@@ -4,6 +4,7 @@
 #ifdef TARGET_PC
 #include "battle/battle_ac.h" /* portBattleAcHold */
 #include "port/remake_icons.h" /* portRemakeSpBarDisp */
+#include "port/settings.h" /* portDrawsWaitWhole */
 #endif
 #include <dolphin/pad.h>
 #include "battle/battle.h"
@@ -111,6 +112,9 @@ typedef struct DekaWork {
     /* 0x538 */ s32 waveIdx[6];
     /* 0x550 */ f32 wavePos[6];
     /* 0x568 */ f32 waveAmp[6];
+#ifdef TARGET_PC
+    s32 yukaRetake; /* PC port: the floor photo is taken again next frame (some of its draws had no pipeline yet) */
+#endif
 } DekaWork;
 
 static DekaWork* get_ptr(void);
@@ -185,6 +189,15 @@ static USER_FUNC(main_deka) {
     dispEntry(CAMERA_3D, 0.0f, 1, disp_3D, 0);
     dispEntry(CAMERA_3D, 0.0f, 2, disp_3D_alpha, 0);
     dispEntry(CAMERA_3D, 0.0f, 0, yuka_disp, 0);
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    /* The floor is photographed once (yuka_init) and that picture is the floor for the whole move. A phone's frame
+       waits a tenth of a second at most for new pipelines, the move's first frame spends that on its own, and the
+       photo's draws past it were skipped: the floor strip black. Taken again each frame until it is whole */
+    if (w->yukaRetake && w->tex != NULL && w->tex->address != NULL) {
+        w->yukaRetake = 0;
+        dispEntry(CAMERA_SHADOW, 0.0f, 0, yuka_capture, 0);
+    }
+#endif
     return 0;
 }
 
@@ -1049,6 +1062,9 @@ static void yuka_capture(CameraId cam, void* param) {
     GXSetScissor(0, 0, w->texW, w->texH);
     test_kururing_mapdisp(cam);
     sysWaitDrawSync();
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    w->yukaRetake = !portDrawsWaitWhole(); /* (main_deka takes it again next frame) */
+#endif
     GXSetTexCopySrc(0, 0, w->texW, w->texH);
     GXSetTexCopyDst(w->texW, w->texH, 4, 0);
     GXSetZMode(1, 3, 1);

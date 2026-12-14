@@ -5,9 +5,15 @@
 #include "port/duo.h"
 #include "port/legend_rank.h"
 #include "port/bros_attacks.h"
+#include "port/pm64_spirits.h"
 #include "port/fire_breath.h"
 #include "port/inn_chats.h"
 #include "port/rules.h"
+#include "port/battle_aids.h"
+#include "port/who_speaks.h"
+#include "port/badge_numbers.h"
+#include "port/eu_text.h"
+#include "port/text_fixes.h"
 #endif
 #include "port_hook.h"
 #include "driver/msgdrv.h"
@@ -20,6 +26,8 @@
 #include "port/gameplay.h"
 #include "port/gameplus.h"
 #include "port/luigi.h"
+#include "port/superluigi.h"
+#include "port/members.h" /* (portMemberOwnLooksOn: the Party tab's pages of the partners as themselves) */
 #include "port/directors_cut.h"
 #include "port/port_text.h"
 #include "port/statesync.h"
@@ -50,6 +58,7 @@
 #endif
 #ifdef TARGET_PC
 #include "port/view.h"
+#include "port/text_fit.h" /* (portTextFitMsgIcon: a button's picture placed in its line, the tests') */
 /* Enhancements: faster text outside battle, the message windows' 200 ms fades too */
 #define MSG_FADE_MS(ticks) (OSTicksToMilliseconds(ticks) * portFieldTextScale())
 #else
@@ -81,6 +90,7 @@
 #include "port/bedecode.h"
 #include "port/hud.h"
 #include "port/remake_icons.h" /* remake mode: the choice in the remake's layout */
+#include "port/remake_text_lang.h"
 /* PC port: Shift-JIS text is a byte stream; read a double-byte code big-endian. */
 #define SJIS_CODE(p) portBE16(p)
 #else
@@ -146,9 +156,11 @@ static void msgWindow_Delete(WindowEntry* window);
 static void selectWindow_Main(WindowEntry* window);
 #ifdef TARGET_PC
 #define PORT_SELECT_Y_AUTO 999 /* a <select> tag's top: placed clear of the question (portSelectPlace) */
-/* a choice's frame on the 4:3 picture (2D units, x from the centre): its hand, drawn left of the frame, inside too */
-#define PORT_SELECT_LEFT (-320 + 44)
-#define PORT_SELECT_RIGHT (320 - 6)
+/* a choice's frame on the picture (2D units, x from the centre): its hand, drawn left of the frame, inside too.
+   From the picture's safe edge, not the 4:3 frame's 320: at 16:9 a 4:3 clamp pulled the lists portSelectClearX
+   puts at the wide picture's edges back in to the 4:3 frame's (rel1208b gc2_play_pad) */
+#define PORT_SELECT_LEFT ((s16)(-portUiSafeHalfWidth() + 44.0f))
+#define PORT_SELECT_RIGHT ((s16)(portUiSafeHalfWidth() - 6.0f))
 /* a <select> tag's fifth number 999: the list at the picture's right (a port text's choices clear of Mario and
    the partner standing mid-picture, r62's Glitz Pit career); any other fifth number is ignored, as before.
    Read by msgAnalize, used by the select window it opens */
@@ -520,6 +532,33 @@ static inline void msgAddPage(smartEntry* smart, s32 y) {
 
 #ifdef TARGET_PC
 int portMsgWaiting(int* sel, int* numSel, const char** tag);
+/* Pages that turn themselves (port/src/common/auto_pages_pc.c): nonzero when the page window waits at (its key wait
+ * curPage, letters on it) has been read long enough and nothing else wants the press */
+int portAutoPageTurn(const void* window, int page, int letters);
+
+/* the letters on the page a window waits at (its reading time): those after the key wait before it */
+static int portMsgPageLetters(const MsgWinData* data) {
+    int j, from = 0, count = 0;
+    for (j = 0; j < data->charCount; j++) {
+        const MsgChar* e = &data->entries[j];
+        if (e->glyph == MSG_GLYPH_KEY) {
+            if (e->x == data->curPage) {
+                break;
+            }
+            from = j + 1;
+        }
+    }
+    for (j = from; j < data->charCount; j++) {
+        const MsgChar* e = &data->entries[j];
+        if (e->glyph == MSG_GLYPH_KEY || e->glyph == MSG_GLYPH_END) {
+            break;
+        }
+        if (e->glyph < MSG_GLYPH_PAPER_END) {
+            count++;
+        }
+    }
+    return count;
+}
 
 /* PC port: a click (or a tap) anywhere on the picture, this frame, while a message waits or prints: A, as for a
  * controller (port/menu_tap.h; asking makes the mouse's and the touch controls' clicks the message's). Not while a
@@ -681,6 +720,12 @@ static s32 msgMain(smartEntry* smart) {
                 data->scrollTarget -= entry->y;
 #ifdef TARGET_PC
                 if (instant) { /* (more lines than the window: the same frame, however many) */
+                    msgAddPage(smart, data->scrollTarget);
+                    data->scrollPos = data->scrollTarget;
+                    break;
+                }
+                if (data->portSnap) { /* the next page in place of this one with its first letter (no empty frame) */
+                    data->playTime = entry->time + 0x32;
                     msgAddPage(smart, data->scrollTarget);
                     data->scrollPos = data->scrollTarget;
                     break;
@@ -1325,6 +1370,11 @@ void PORT_HOOKABLE(msgAnalize)(smartEntry* smart, const char* msg) {
                 }
 #endif
 #endif
+#ifdef TARGET_PC
+                if (x > data->portTextW) {
+                    data->portTextW = (s16)x;
+                }
+#endif
                 data->parseTime = time;
                 data->parseX = x;
                 data->parseY = y;
@@ -1332,6 +1382,11 @@ void PORT_HOOKABLE(msgAnalize)(smartEntry* smart, const char* msg) {
                 data->parseScroll = scroll;
                 return;
             case '\n':
+#ifdef TARGET_PC
+                if (x > data->portTextW) {
+                    data->portTextW = (s16)x;
+                }
+#endif
 #if VERSION >= VERSION_US
                 entry->glyph = MSG_GLYPH_NEWLINE;
                 entry->time = time;
@@ -1566,6 +1621,17 @@ void PORT_HOOKABLE(msgAnalize)(smartEntry* smart, const char* msg) {
                 } else if (strcmp(tag, "small") == 0) {
                     window->type = 1;
                     data->flags |= MSG_WIN_FLAG_SMALL;
+#ifdef TARGET_PC
+                } else if (strcmp(tag, "shout") == 0) {
+                    /* (Paper Cut's: a small bubble at the speaker, sized to its text, printed at once; the normal
+                       line spacing, not <small>'s) */
+                    window->type = 1;
+                    data->portShout = 1;
+                    data->portSnap = 1;
+                    step = 0;
+                } else if (strcmp(tag, "snap") == 0) {
+                    data->portSnap = 1;
+#endif
                 } else if (strcmp(tag, "clear") == 0) {
                     window->type = 11;
                 } else if (strcmp(tag, "wpos") == 0) {
@@ -1638,6 +1704,9 @@ void PORT_HOOKABLE(msgAnalize)(smartEntry* smart, const char* msg) {
                         if (iconId < 0) {
                             iconId = 0;
                         }
+#ifdef TARGET_PC
+                        portTextFitMsgIcon(name, iconScale, iconOfsX, iconOfsY, iconAdvance);
+#endif
                     }
 #if VERSION != VERSION_DEMO_US
                     if (!isHM)
@@ -2187,6 +2256,24 @@ static const char* portMsgFitFix(const char* tag, const char* text) {
         return msgSearch("in_unknown_item");
     }
 #endif
+#if VERSION == VERSION_US
+    /* European text fixes: Nintendo's own English corrections from the European release, read from the player's
+       own European disc when they have one and the switch is on (port/include/port/eu_text.h) */
+    {
+        const char* eu = portEuTextMsg(tag, text);
+        if (eu != text) {
+            return eu;
+        }
+    }
+#endif
+    {
+        /* Text fixes: the original English text's slips the remake corrected, while the line still holds the
+           original piece (port/include/port/text_fixes.h) */
+        const char* fixed = portTextFixesMsg(tag, text);
+        if (fixed != text) {
+            return fixed;
+        }
+    }
     for (i = 0; i < sizeof(kMsgFitFixes) / sizeof(kMsgFitFixes[0]); i++) {
         if (!strcmp(tag, kMsgFitFixes[i].tag) && !strcmp(text, kMsgFitFixes[i].release)) {
             return kMsgFitFixes[i].fitted;
@@ -2207,6 +2294,31 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
     s32 i, max, j, index;
     s32 result;
 
+#ifdef TARGET_PC
+    if (tag == NULL) {
+        return ErrMessage[gp->language];
+    }
+    {
+        /* Exact numbers and Badge totals (port/include/port/badge_numbers.h): an item's or badge's description with
+           its numbers after it (its text looked up below as ever, a mod's too), the Badges page's tab help with the
+           worn badges' totals */
+        const char* numbers = portBadgeNumbersMsg(tag);
+        if (numbers != NULL) {
+            return numbers;
+        }
+    }
+    {
+        /* (not a partner's place's own words while the Party tab shows the partners as themselves, port/members.h:
+           Luigi's partner worn in Goombella's place has a page of his own, so hers says Goombella) */
+        const int own = portMemberOwnLooksOn() &&
+                        (strncmp(tag, "name_party", 10) == 0 || strncmp(tag, "msg_menu_party_", 15) == 0 ||
+                         strncmp(tag, "btl_cmd_pt_", 11) == 0);
+        const char* sl = own ? NULL : portSlPartnerMsg(tag);
+        if (sl != NULL) {
+            return portTextOwn(portLuigiTextTag(tag, sl)); /* (Mario in their text: the hero played) */
+        }
+    }
+#endif
 #ifdef PORT_MODS /* a mod's message for this tag wins (port/mods/mods.cpp) */
     {
         static int sOriginal; /* looking up the game's own text for a mod's (below) */
@@ -2233,6 +2345,30 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
         }
     }
 #endif
+#if defined(TARGET_PC) && defined(PORT_MODS)
+    {
+        static int sRemakeOrig;
+        const char* remake = sRemakeOrig ? NULL : portRemakeTextLangMsg(tag, language_dir[gp->language],
+#if VERSION <= VERSION_JP
+                                                                        0
+#else
+                                                                        gp != NULL ? (int)gp->language : 1
+#endif
+                                                  );
+        if (remake != NULL) {
+            const char* original;
+            sRemakeOrig = 1;
+            sMsgQuiet++;
+            original = msgSearch(tag);
+            sMsgQuiet--;
+            sRemakeOrig = 0;
+            if (original == ErrMessage[gp->language]) {
+                original = NULL;
+            }
+            return portTextOwn(portLuigiTextTag(tag, portModsFitMessage(remake, original)));
+        }
+    }
+#endif
 #ifdef TARGET_PC /* the open world's own messages (port/include/port/open_world.h) */
     {
         const char* pc = portOpenMsg(tag);
@@ -2246,6 +2382,9 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
             pc = portBrosAttacksMsg(tag); /* Bros. Attacks' (port/include/port/bros_attacks.h) */
         }
         if (pc == NULL) {
+            pc = portPm64SpiritsMsg(tag); /* the Star Spirits' powers (port/include/port/pm64_spirits.h) */
+        }
+        if (pc == NULL) {
             pc = portRulesMsg(tag); /* the remake rules' own lines (port/include/port/rules.h) */
         }
         if (pc == NULL) {
@@ -2253,6 +2392,9 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
         }
         if (pc == NULL) {
             pc = portInnChatMsg(tag); /* partner chats at inns (port/include/port/inn_chats.h) */
+        }
+        if (pc == NULL) {
+            pc = portBattleAidsMsg(tag); /* Retry this battle's Tactics entry (port/include/port/battle_aids.h) */
         }
         if (pc != NULL) {
             /* Paper Cut's text, in each player's language: the font puts the game's random
@@ -2703,6 +2845,67 @@ static char* portMsgLarge(MsgWinData* data, const char* msg, int first) {
  * parses the text and sizes the window for its type; returns the window id.
  * callback is a function (s32 event, smartEntry*) the window notifies, 0 for none.
  */
+#ifdef TARGET_PC
+/* <shout> (Paper Cut's): a speaker's short shout in battle or the field, "Fire in the hole!": the game's small speech
+ * bubble (type 1, <small>'s frame) by the speaker, sized to its words, its text there from its first frame (printed at
+ * once, the bubble at its size as it fades in and out) where the game's speech window stands at the top of the
+ * picture far from who speaks and grows in empty. The text's units: x from the text's left, a line's letters drawn
+ * down from 10 over its y. */
+/* the frame is an oval: the words in its middle, with room around them (a box's padding put them on its edge) */
+#define SHOUT_TEXT_H(data, scale) (-(data)->parseY + 24.0f * (scale))
+#define SHOUT_RISE 16.0f /* the bubble's bottom over the speaker's talk point (its tail, a fifth of its height, between) */
+/* the words' letter size (the first letter's: <scale> before them) */
+static f32 portShoutScale(const MsgWinData* data) {
+    s32 i;
+    for (i = 0; i < data->charCount; i++) {
+        if (data->entries[i].glyph < MSG_GLYPH_PAPER_END) {
+            return data->entries[i].scale > 0.0f ? data->entries[i].scale : 1.0f;
+        }
+    }
+    return 1.0f;
+}
+
+static void portShoutSize(WindowEntry* window, MsgWinData* data) {
+    window->height = (s16)(data->portTextW * 1.2f + 48.0f);
+    window->width = (s16)(SHOUT_TEXT_H(data, portShoutScale(data)) * 2.0f + 30.0f);
+}
+
+static void portShoutDisp(WindowEntry* window, CameraEntry* camera) {
+    Vec pos;
+    f32 x, y;
+    const f32 w = window->height, h = window->width;
+    if (window->tailMode & 0x10) {
+        pos = window->speakerPos;
+    } else {
+        getScreenPoint(&window->speakerPos, &pos);
+        if (portViewMirrored()) {
+            pos.x = -pos.x; /* mirror mode: at the speaker as the flipped 3D shows them */
+        }
+    }
+    /* over the speaker, a little to the side the bubble has room on; on the 4:3 picture, under its top */
+    x = pos.x - w * 0.3f;
+    if (x < -300.0f) {
+        x = -300.0f;
+    }
+    if (x + w > 300.0f) {
+        x = 300.0f - w;
+    }
+    y = pos.y + SHOUT_RISE + h;
+    if (y > 228.0f) {
+        y = 228.0f;
+    }
+    window->x = (s16)x;
+    window->y = (s16)y;
+    windowDispGX_Message(1, window->tailMode != 0 ? window->tailMode : 3, window->alpha, x, y, w, h, pos.x, pos.y);
+    if (window->alpha > 0) {
+        MsgWinData* data = WIN_DATA(window);
+        const f32 th = SHOUT_TEXT_H(data, portShoutScale(data));
+        GXSetScissor(camera->scissor[0], camera->scissor[1], camera->scissor[2], camera->scissor[3]);
+        msgDisp(window->userdata, window->alpha, x + (w - data->portTextW) * 0.5f, y - (h - th) * 0.5f);
+    }
+}
+#endif
+
 s32 PORT_HOOKABLE(msgWindow_Entry)(const char* msg, EvtWord callback, u16 priority) {
     WindowEntry* window;
     char* copy;
@@ -2819,10 +3022,14 @@ s32 PORT_HOOKABLE(msgWindow_Entry)(const char* msg, EvtWord callback, u16 priori
             if (WIN_DATA(window)->selY == PORT_SELECT_Y_AUTO) {
                 portSelectPlace(window); /* (clear of the question's bubble from its first frame) */
             }
-            /* (the tests' check: the frame's span and the hand's left edge, about 20 left of x + 2, on the 4:3
-               picture's 640) */
-            printf("[choice] frame x %d..%d, hand %s\n", (int)window->x, (int)(window->x + window->height),
-                   window->x + 2 - 22 >= -320 && window->x + window->height <= 320 ? "inside" : "OUTSIDE the picture");
+            /* (the tests' check: the frame's span and the hand's left edge, about 20 left of x + 2, inside the
+               picture's safe edges) */
+            {
+                const s32 safe = (s32)portUiSafeHalfWidth();
+                printf("[choice] frame x %d..%d, hand %s\n", (int)window->x, (int)(window->x + window->height),
+                       window->x + 2 - 22 >= -safe && window->x + window->height <= safe ? "inside"
+                                                                                       : "OUTSIDE the picture");
+            }
 #endif
             data->cursorY = window->y - (data->sel * 31 + 58);
             break;
@@ -2836,6 +3043,11 @@ s32 PORT_HOOKABLE(msgWindow_Entry)(const char* msg, EvtWord callback, u16 priori
             window->width = VERSION_PICK(0.7f, 0.9f) * GXGetTexObjHeight(getWakuTexObj(3));
             break;
     }
+#ifdef TARGET_PC
+    if (data->portShout) {
+        portShoutSize(window, data); /* (the bubble fits its words) */
+    }
+#endif
 #ifdef TARGET_PC
     /* Large text: the speech or system window taller (downward) for two lines of its bigger letters (its
        height is window->width; msgWindow_Disp's text area follows) */
@@ -3056,6 +3268,11 @@ static void msgWindow_Main(WindowEntry* window) {
             WIN_STATE(window) = 6;
         case 6:
             window->flags |= WINDOW_FLAG_PRINTING;
+#ifdef TARGET_PC
+            if (data->portSnap) {
+                (void)msgMain(smart); /* <snap>: the text prints as the bubble fades in, never empty */
+            }
+#endif
             window->alpha = MSG_FADE_MS(gp->renderTime - window->timestamp) * 255 / 200;
             if (window->alpha > 255) {
                 window->alpha = 255;
@@ -3124,6 +3341,12 @@ static void msgWindow_Main(WindowEntry* window) {
             if (portMsgClick(data)) {
                 trg |= PAD_BUTTON_A; /* (a click or a tap: A) */
             }
+            if (portAutoPageTurn(window, data->curPage, portMsgPageLetters(data))) {
+                trg |= PAD_BUTTON_A; /* (Pages that turn themselves: read long enough; a choice still waits) */
+            }
+            if (portStateSyncGuestPressOn("a text box")) {
+                trg |= PAD_BUTTON_A; /* (a co-op guest's own copy of a scene's: the host's read there) */
+            }
 #endif
             if (trg & (target | PAD_BUTTON_B)) {
                 WIN_STATE(window) = 1;
@@ -3188,6 +3411,9 @@ static void msgWindow_Main(WindowEntry* window) {
 #ifdef TARGET_PC
             if (portMsgClick(data)) {
                 trg |= PAD_BUTTON_A; /* (a click or a tap: A) */
+            }
+            if (portStateSyncGuestPressOn("a text box")) {
+                trg |= PAD_BUTTON_A; /* (a co-op guest's own copy of a scene's: the host's read there) */
             }
 #endif
             if (trg & target) {
@@ -3307,6 +3533,16 @@ static void msgWindow_Disp(CameraId camId, void* param) {
 
     GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, (GXColor){0, 0, 0, 0});
 
+#ifdef TARGET_PC
+    if (WIN_DATA(window)->portSnap && WIN_DATA(window)->nextEntry == 0) {
+        return; /* <snap>: no bubble before its first letter */
+    }
+    if (WIN_DATA(window)->portShout) {
+        portShoutDisp(window, camera);
+        GXSetScissor(camera->scissor[0], camera->scissor[1], camera->scissor[2], camera->scissor[3]);
+        return;
+    }
+#endif
     switch (window->type) {
         case 0:
         case 1:
@@ -3328,13 +3564,22 @@ static void msgWindow_Disp(CameraId camId, void* param) {
                     case 0:
                     case 6:
                     case 8:
-                    case 9:
-                        ex = intplGetValue(0, pos.x, (window->height / 2.0f) + window->x, window->alpha, 255);
-                        ey = intplGetValue(0, pos.y, window->y - (window->width / 2.0f), window->alpha, 255);
-                        w = intplGetValue(0, 10.0f, window->height, window->alpha, 255);
-                        h = intplGetValue(0, 10.0f, window->width, window->alpha, 255);
+                    case 9: {
+#ifdef TARGET_PC
+                        /* <snap>: the bubble at its size from the start, fading in and out with its text in it
+                           (the game's grows out of the speaker empty and shrinks back empty) */
+                        const s32 grow = WIN_DATA(window)->portSnap ? 255 : window->alpha;
+                        const BOOL text = WIN_DATA(window)->portSnap ? window->alpha > 0 : window->alpha == 255;
+#else
+                        const s32 grow = window->alpha;
+                        const BOOL text = window->alpha == 255;
+#endif
+                        ex = intplGetValue(0, pos.x, (window->height / 2.0f) + window->x, grow, 255);
+                        ey = intplGetValue(0, pos.y, window->y - (window->width / 2.0f), grow, 255);
+                        w = intplGetValue(0, 10.0f, window->height, grow, 255);
+                        h = intplGetValue(0, 10.0f, window->width, grow, 255);
                         windowDispGX_Message(window->type, window->tailMode, window->alpha, ex - (w / 2.0f), ey + (h / 2.0f), w, h, pos.x, pos.y);
-                        if (window->alpha == 255) {
+                        if (text) {
 #ifdef TARGET_PC
                             /* (Large text: the grown window's text area too. Its top 16 over the text's origin,
                                still inside the balloon (36 under its top): at 21:9 the first line's letters stood
@@ -3347,6 +3592,7 @@ static void msgWindow_Disp(CameraId camId, void* param) {
                             ret = msgDisp(window->userdata, window->alpha, 62.0f + window->x, window->y - 36.0f);
                         }
                         break;
+                    }
                     case 1:
                         window->x = pos.x - (window->height / 2.0f);
                         if (window->tailMode & 8) {
@@ -3417,6 +3663,9 @@ static void msgWindow_Disp(CameraId camId, void* param) {
     }
 
     GXSetScissor(camera->scissor[0], camera->scissor[1], camera->scissor[2], camera->scissor[3]);
+#ifdef TARGET_PC
+    portWhoSpeaksDraw(window); /* Who's speaking: the speaker's name tag on the window (port/include/port/who_speaks.h) */
+#endif
     if (ret) {
         if (active == 0) {
             active = 1;

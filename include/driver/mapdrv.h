@@ -499,6 +499,9 @@ typedef struct MapTevCallbackInfo {
 
 typedef void (*MapTevCallback)(MapTevCallbackInfo* info);
 void mapSetTevCallback(s32 index, MapTevCallback callback);
+#ifdef TARGET_PC
+s32 portMapTevCallbackStages(u32 flags, s32 tevStages); /* (mapdrv.c: a map TEV callback's stages for a draw of ours) */
+#endif
 void mapSetMaterialTev(s32 texCount, s32 drawMode, s32 flags, Mtx mtx);
 
 MapObject* mapGetMapObj(const char* name);

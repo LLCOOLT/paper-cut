@@ -31,6 +31,16 @@
 int pixlMarioAttr(int attr, struct HitEntry* hit);
 #define hitGetAttr(hit) pixlMarioAttr(hitGetAttr(hit), (hit))
 #endif
+/* "the partner out is <id> using its ability": Koops's shell ray filter, Yoshi's ride height, Bobbery's carried
+ * height. On PC not for one of Luigi's partners on his own move on that engine (Torque's Tune-up, Patty's Hop, a held
+ * job): only the host's job run through the host's code (port/host_jobs.h portFieldHostStateMasked) */
+#ifdef TARGET_PC
+#include "port/host_jobs.h"
+#define PARTY_USING(party, id) \
+    ((party)->currentMemberId == (id) && ((party)->flags & PARTY_FLAG_IS_BEING_USED) && !portFieldHostStateMasked(party))
+#else
+#define PARTY_USING(party, id) ((party)->currentMemberId == (id) && ((party)->flags & PARTY_FLAG_IS_BEING_USED))
+#endif
 
 /**
  * Default collision filter for partner rays (hitCheckVecFilter: TRUE collides, FALSE skips):
@@ -134,7 +144,7 @@ static inline HitEntry* partyHitCheckInl(PartyEntry* party, Vec* pos, Vec* dir, 
     query.targetDistance = *dist;
     if (yoshiGetStatus()) {
         hit = hitCheckVecFilter(&query, chkfilterYoshi);
-    } else if (party->currentMemberId == PARTY_MEMBER_KOOPS && (party->flags & PARTY_FLAG_IS_BEING_USED)) {
+    } else if (PARTY_USING(party, PARTY_MEMBER_KOOPS)) {
         hit = hitCheckVecFilter(&query, chkfilterNokotaro);
     } else {
         hit = hitCheckVecFilter(&query, chkfilter);
@@ -268,7 +278,7 @@ static inline HitEntry* partyHitCheckGnd(PartyEntry* party, Vec* pos, Vec* dir, 
     query.targetDistance = dist;
     if (yoshiGetStatus()) {
         hit = hitCheckVecFilter(&query, chkfilterYoshi);
-    } else if (party->currentMemberId == PARTY_MEMBER_KOOPS && (party->flags & PARTY_FLAG_IS_BEING_USED)) {
+    } else if (PARTY_USING(party, PARTY_MEMBER_KOOPS)) {
         hit = hitCheckVecFilter(&query, chkfilterNokotaro);
     } else {
         hit = hitCheckVecFilter(&query, chkfilter);
@@ -678,7 +688,7 @@ static inline HitEntry* partyHitCheckDistNrm(PartyEntry* party, Vec* pos, Vec* d
     query.targetDistance = *dist;
     if (yoshiGetStatus()) {
         hit = hitCheckVecFilter(&query, chkfilterYoshi);
-    } else if (party->currentMemberId == PARTY_MEMBER_KOOPS && (party->flags & PARTY_FLAG_IS_BEING_USED)) {
+    } else if (PARTY_USING(party, PARTY_MEMBER_KOOPS)) {
         hit = hitCheckVecFilter(&query, chkfilterNokotaro);
     } else {
         hit = hitCheckVecFilter(&query, chkfilter);
@@ -708,7 +718,7 @@ static inline HitEntry* partyHitCheckNrm(PartyEntry* party, Vec* pos, Vec* dir, 
     query.targetDistance = dist;
     if (yoshiGetStatus()) {
         hit = hitCheckVecFilter(&query, chkfilterYoshi);
-    } else if (party->currentMemberId == PARTY_MEMBER_KOOPS && (party->flags & PARTY_FLAG_IS_BEING_USED)) {
+    } else if (PARTY_USING(party, PARTY_MEMBER_KOOPS)) {
         hit = hitCheckVecFilter(&query, chkfilterNokotaro);
     } else {
         hit = hitCheckVecFilter(&query, chkfilter);
@@ -746,7 +756,7 @@ HitEntry* PORT_HOOKABLE(partySearchWallFront)(PartyEntry* party, Vec* pos, f32 d
             partyWallSlide(pos, nrm, dist, sn, cs);
             return hit;
         }
-        if (party->currentMemberId == PARTY_MEMBER_YOSHI && (party->flags & PARTY_FLAG_IS_BEING_USED)) {
+        if (PARTY_USING(party, PARTY_MEMBER_YOSHI)) {
             dy = 0.5f * partyGetHeight(party);
             p.y = pos->y + dy;
             hit = partyHitCheckNrm(party, &p, &dir, &nrm, d);
@@ -1061,7 +1071,7 @@ HitEntry* PORT_HOOKABLE(partySearchFrontWall)(PartyEntry* party, Vec* pos, f32 d
             return hit;
         }
         dy = 11.0f;
-        if (party->currentMemberId == PARTY_MEMBER_BOBBERY && (party->flags & PARTY_FLAG_IS_BEING_USED)) {
+        if (PARTY_USING(party, PARTY_MEMBER_BOBBERY)) {
             dy = 1.0f;
         }
         p = party->position;
@@ -1271,7 +1281,7 @@ static inline HitEntry* partyHitNrm(PartyEntry* party, Vec* pos, Vec* dir, Vec* 
     query.targetDistance = 20.0f;
     if (yoshiGetStatus()) {
         hit = hitCheckVecFilter(&query, chkfilterYoshi);
-    } else if (party->currentMemberId == PARTY_MEMBER_KOOPS && (party->flags & PARTY_FLAG_IS_BEING_USED)) {
+    } else if (PARTY_USING(party, PARTY_MEMBER_KOOPS)) {
         hit = hitCheckVecFilter(&query, chkfilterNokotaro);
     } else {
         hit = hitCheckVecFilter(&query, chkfilter);

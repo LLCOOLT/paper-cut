@@ -26,6 +26,9 @@
 #include "eff/eff_spirit.h"
 #include "eff/n64/eff_kumokumo_n64.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/smart_foes.h"
+#endif
 
 // Unit work slots of Cortez.
 enum {
@@ -1295,6 +1298,9 @@ EVT_BEGIN(attack_event_mode2)
         CASE_END
     END_SWITCH
     CALL(btlevtcmd_DrawLots, LW(0), 2, 25, 75)
+#ifdef TARGET_PC
+    CALL(btlevtcmd_port_SmartPick, LW(0), SF_ROLES2(SF_CHARGE, SF_PLAIN), SF_LOTS, 0) // Smarter enemies (port/smart_foes.h)
+#endif
     SWITCH(LW(0))
         CASE_EQUAL(0)
         CALL_CHILD(at2_hone_charge_event)

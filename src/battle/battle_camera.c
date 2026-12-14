@@ -14,6 +14,9 @@
 #include "port/rules.h"
 #include "port/bros_attacks.h"
 #include "wide_x.h"
+#include "port/battle_aids.h"
+/* the shakes' steps (battleCameraMain): Less screen shake's, never Calmer camera's */
+static int sPortCamShake;
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_camera.h"
@@ -530,6 +533,9 @@ void PORT_HOOKABLE(battleCameraMain)(void) {
     if (wp->cameraWork.flags & CAMERA_FLAG_NO_RUMBLE) {
         padRumbleOff(0);
     }
+#ifdef TARGET_PC
+    sPortCamShake = 1;
+#endif
     if (wp->cameraWork.flags & CAMERA_FLAG_SHAKE_W) {
         moveLv = wp->cameraWork.moveSpeedLv;
         zoomLv = wp->cameraWork.zoomSpeedLv;
@@ -570,6 +576,9 @@ void PORT_HOOKABLE(battleCameraMain)(void) {
         wp->cameraWork.zoomSpeedLv = zoomLv2;
         wp->cameraWork.shakeHTimer--;
     }
+#ifdef TARGET_PC
+    sPortCamShake = 0;
+#endif
 }
 
 /**
@@ -613,6 +622,31 @@ void battleCameraMoveTo(s32 mode, s32 clamp, f32 x, f32 y, f32 z, f32 atX, f32 a
         atY += wp->cameraWork.position.y;
         atZ += wp->cameraWork.position.z;
     }
+#ifdef TARGET_PC
+    s16 calmMoveLv = wp->cameraWork.moveSpeedLv, calmZoomLv = wp->cameraWork.zoomSpeedLv;
+    if (!sPortCamShake && portCalmCamera() && z > atZ) {
+        /* Calmer camera (port/include/port/battle_aids.h): the place asked for, at most halfway from the usual
+         * view over the stage (mode 0's, where mode 1 would put it); a view from behind or below the stage is
+         * left as it is. Its fast steps glide at the gentle one (a cut, speed 3, stays a cut) */
+        f32 ox = wp->cameraWork.position.x, oy = wp->cameraWork.position.y, oz = wp->cameraWork.position.z;
+        if (wp->flags & BATTLE_FLAG_WIDE_STAGE) {
+            oy += 0.25f * -mario->homePosition.z;
+            oz += mario->homePosition.z;
+        }
+        x = ox + 0.5f * (x - ox);
+        y = (110.0f + oy) + 0.5f * (y - (110.0f + oy));
+        z = (750.0f + oz) + 0.5f * (z - (750.0f + oz));
+        atX = ox + 0.5f * (atX - ox);
+        atY = (60.0f + oy) + 0.5f * (atY - (60.0f + oy));
+        atZ = oz + 0.5f * (atZ - oz);
+        if (wp->cameraWork.moveSpeedLv == 0 || wp->cameraWork.moveSpeedLv == 2) {
+            wp->cameraWork.moveSpeedLv = 1;
+        }
+        if (wp->cameraWork.zoomSpeedLv == 0 || wp->cameraWork.zoomSpeedLv == 2) {
+            wp->cameraWork.zoomSpeedLv = 1;
+        }
+    }
+#endif
     half = (600.0f - z) / 2.0f;
     if (half < 0.0f) {
         half = 0.0f;
@@ -781,6 +815,10 @@ void battleCameraMoveTo(s32 mode, s32 clamp, f32 x, f32 y, f32 z, f32 atX, f32 a
             cam->cameraAt.z += *dAtZ;
             break;
     }
+#ifdef TARGET_PC
+    wp->cameraWork.moveSpeedLv = calmMoveLv; /* (Calmer camera's gentle step was for this one only) */
+    wp->cameraWork.zoomSpeedLv = calmZoomLv;
+#endif
 }
 
 /** Returns how far the battle camera's eye moved this frame (length of cameraWork.moveSpeed). */

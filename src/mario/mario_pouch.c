@@ -17,7 +17,7 @@
 #include "driver/swdrv.h"
 #ifdef TARGET_PC
 #include "port/brothers.h"
-#include "port/luigi.h" /* Play as Yoshi: Mario in the Yoshi kid's partner slot (portPlayAsPartnerSlot) */
+#include "port/members.h"
 #include "port/open_world.h"
 #include "port/ap_native.h"
 #include "port/battlex.h"
@@ -567,6 +567,13 @@ BOOL PORT_HOOKABLE(pouchRemoveItemIndex)(ItemType type, s32 index) {
     if (!valid) {
         return FALSE;
     }
+#ifdef TARGET_PC
+    /* an index past the list: an entry a window listed that isn't held (Zess T.'s ingredients ever had, for an
+       Archipelago seed's Cooksanity: port/include/port/ap_native.h): nothing to take */
+    if (index < 0 || index >= maximum) {
+        return FALSE;
+    }
+#endif
     p = &table1[index];
     if (type != *p) {
         return FALSE;
@@ -1446,16 +1453,16 @@ void PORT_HOOKABLE(pouchReviseMarioParam)(void) {
             continue;
         switch (mpp->equippedBadges[i]) {
             case ITEM_HP_PLUS:
-                mpp->maximumHP += 5;
+                mpp->maximumHP += PORT_KNOB(hpPlusHp, 5);
                 break;
             case ITEM_FP_PLUS:
-                mpp->maximumFP += 5;
+                mpp->maximumFP += PORT_KNOB(fpPlusFp, 5);
                 break;
         }
     }
 #ifdef TARGET_PC
-    mpp->maximumHP += (s16)(5 * portBadgeEquippedGrants(ITEM_HP_PLUS)); /* the port's badges */
-    mpp->maximumFP += (s16)(5 * portBadgeEquippedGrants(ITEM_FP_PLUS));
+    mpp->maximumHP += (s16)(PORT_KNOB(hpPlusHp, 5) * portBadgeEquippedGrants(ITEM_HP_PLUS)); /* the port's badges */
+    mpp->maximumFP += (s16)(PORT_KNOB(fpPlusFp, 5) * portBadgeEquippedGrants(ITEM_FP_PLUS));
     /* Higher stat caps (port/include/port/gameplus.h): three digits on the HUD and in the menus at most */
     mpp->maximumHP = (s16)portStatShown(mpp->maximumHP);
     mpp->maximumFP = (s16)portStatShown(mpp->maximumFP);
@@ -1489,9 +1496,14 @@ void PORT_HOOKABLE(pouchRevisePartyParam)(void) {
             party = &mpp->partyData[i];
             party->baseMaxHP = _party_max_hp_table[i][party->HPLevel];
 #ifdef TARGET_PC
-            /* Legend rank (port/include/port/legend_rank.h): the last rank's step again */
-            if (portLegendRank(i)) {
-                party->baseMaxHP += _party_max_hp_table[i][2] - _party_max_hp_table[i][1];
+            {
+                int memberMax = 0;
+                if (portMemberHookMaxHp(i, &memberMax)) {
+                    party->baseMaxHP = (s16)memberMax;
+                } else if (portLegendRank(i)) {
+                    /* Legend rank (port/include/port/legend_rank.h): the last rank's step again */
+                    party->baseMaxHP += _party_max_hp_table[i][2] - _party_max_hp_table[i][1];
+                }
             }
 #endif
             party->maximumHP = (s16)(party->baseMaxHP + (count * 5));
@@ -1751,15 +1763,6 @@ void PORT_HOOKABLE(pouchSetYoshiName)(char* name) {
 
 /** Yoshi's name for messages: the stored name, or the default from message name_party3 when it is empty. */
 char* PORT_HOOKABLE(pouchGetYoshiName)(void) {
-#ifdef TARGET_PC
-    if (portPlayAsPartnerSlot() == PARTNER_YOSHI) {
-        /* Play as Yoshi: Mario takes the Yoshi kid's partner slot (port/include/port/luigi.h), so the name the
-           partner lists, the battle menus and the Party page give him is Mario's (a copy: the callers' char*) */
-        static char sMario[16];
-        strncpy(sMario, portPlayAsMarioGameName(), sizeof(sMario) - 1);
-        return sMario;
-    }
-#endif
     if (strlen(mpp->yoshiName) < 1) {
         return (char*)msgSearch("name_party3");
     }

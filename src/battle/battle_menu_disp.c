@@ -7,6 +7,7 @@
 #endif
 #ifdef TARGET_PC
 #include "port/large_text.h" /* portHelpBoxWrap */
+#include "port/badge_numbers.h" /* Exact numbers: an item's numbers under its help */
 #include "port/platform.h"
 #include "port/port_text.h"
 #include "port/view.h"
@@ -43,22 +44,74 @@ typedef void (*FontDrawStringCenterMtxLocalFn)(Mtx, const char*);
 #ifdef TARGET_PC
 #include "port/pm64.h"
 #include "port/spm.h" /* a Pixl row's picture (portSpmPixlIconForce) */
+#include "port/superluigi.h" /* a Luigi's partner's row: his picture (portSlFriendIconForce), his look */
+#include "port/members.h"
 #include "port/look_hp.h" /* each look's own HP ($TTYD_PARTY_HP_LOG) */
 #include "port/speech.h"
 /* Read text aloud's "Messages and menus" (port/include/port/speech.h): the ring's command and each list's row
  * under the cursor, its cost and its help, each read when it changes (the ring is drawn under an open list
  * too: each keeps its own last line). name: the row's text as drawn; help: its message's name; cost -1 for
  * the ring. */
+static char sLastBattleRing[128], sLastBattleRow[600];
+
+/* the Change Partner list's row of kind rowKind (battle_seq_command.c _btlcmd_MakePartyTable: the engine's kind, its
+ * look and Luigi's partner's bits): its member's own picture, whoever is worn in its place now. pixl: a Pixl row's
+ * Pixl, -1 for every other row (a TTYD partner's own, never the Pixl worn on her); luigi: a Luigi's partner's row's
+ * friend, -1 for every other row (never the friend worn on that engine: 0.7.0 playtest 3, every row wore Blooey's
+ * picture while he was out) */
+static void btlPartyRowFaces(s32 rowKind, s32* pixl, s32* luigi) {
+    const s32 look = PM64_BTL_LOOK_OF(rowKind);
+    *luigi = PM64_BTL_LUIGI_OF(rowKind) > 0 ? PM64_BTL_LUIGI_OF(rowKind) : -1;
+    *pixl = *luigi < 0 && look > PM64_LOOK_PIXL && look != PM64_LOOK_TTYD
+                ? portSpmPixlNthOn(BattleTransPartyId((BattleUnitType)PM64_BTL_KIND_OF(rowKind)), look - PM64_LOOK_PIXL)
+                : -1;
+}
+
+/* "[partner icons] Change Partner row 2 of 6: Koops (member 2), icon 0x156, picture: own": each row's member and the
+ * picture it is drawn with, once each time the list opens (testpass rows: no row wears another member's) */
+static void btlPartyIconLog(const BattleCommandParty* items, s32 count) {
+    s32 i;
+    for (i = 0; i < count; i++) {
+        const s32 kind = items[i].kind, look = PM64_BTL_LOOK_OF(kind);
+        const s32 eng = BattleTransPartyId((BattleUnitType)PM64_BTL_KIND_OF(kind));
+        s32 pixl, luigi, m;
+        char pic[64];
+        btlPartyRowFaces(kind, &pixl, &luigi);
+        if (luigi > 0) {
+            m = portMemberOfLuigi(luigi);
+            snprintf(pic, sizeof(pic), "Luigi's partner %d's own", (int)luigi);
+        } else if (pixl > 0) {
+            m = portMemberOfPixl(pixl);
+            snprintf(pic, sizeof(pic), "Pixl %d's own", (int)pixl);
+        } else if (look >= 1 && look < PM64_LOOK_PIXL) {
+            m = portMemberOfPm64(look);
+            snprintf(pic, sizeof(pic), "Paper Mario 64 partner %d's own", (int)look);
+        } else {
+            m = eng;
+            snprintf(pic, sizeof(pic), "own");
+        }
+        printf("[partner icons] Change Partner row %d of %d: %s (member %d), icon 0x%x, picture: %s%s\n", (int)i + 1,
+               (int)count, items[i].name != NULL ? items[i].name : "?", (int)m, (unsigned)items[i].icon, pic,
+               items[i].enabled ? "" : " (greyed)");
+    }
+    fflush(stdout);
+}
+
+static void portSpeakBattleRingReset(void) {
+    sLastBattleRing[0] = '\0';
+    sLastBattleRow[0] = '\0';
+    portSpeechMenuAgain();
+}
+
 static void portSpeakBattleRow(const char* name, s32 cost, const char* help) {
-    static char sLastRing[128], sLastRow[600];
     char line[600];
     const char* text = help != NULL ? msgSearch(help) : NULL;
     if (cost < 0) { /* the ring */
-        if (name == NULL || strcmp(name, sLastRing) == 0) {
+        if (name == NULL || strcmp(name, sLastBattleRing) == 0) {
             return;
         }
-        snprintf(sLastRing, sizeof(sLastRing), "%s", name);
-        sLastRow[0] = '\0'; /* a list opened from it is read from its first row again */
+        snprintf(sLastBattleRing, sizeof(sLastBattleRing), "%s", name);
+        sLastBattleRow[0] = '\0'; /* a list opened from it is read from its first row again */
         portSpeechMenu(name);
         return;
     }
@@ -68,10 +121,10 @@ static void portSpeakBattleRow(const char* name, s32 cost, const char* help) {
     } else {
         snprintf(line, sizeof(line), "%s. %s", name != NULL ? name : "", text != NULL ? text : "");
     }
-    if (strcmp(line, sLastRow) == 0) {
+    if (strcmp(line, sLastBattleRow) == 0) {
         return;
     }
-    snprintf(sLastRow, sizeof(sLastRow), "%s", line);
+    snprintf(sLastBattleRow, sizeof(sLastBattleRow), "%s", line);
     portSpeechMenu(line);
 }
 
@@ -100,7 +153,8 @@ static void portPartyRowHpCheck(s32 row, s32 kind, s32 hp, s32 maxHp) {
     {
         /* a look put away (port/look_hp.h): its own HP, not the place's */
         const s32 host = BattleTransPartyId(base), rowLook = PM64_BTL_LOOK_OF(kind);
-        const s32 look = rowLook == 0                ? portPartnerLookNow(host)
+        const s32 look = PM64_BTL_LUIGI_OF(kind) > 0 ? PORT_LOOK_LUIGI + PM64_BTL_LUIGI_OF(kind)
+                         : rowLook == 0              ? portPartnerLookNow(host)
                          : rowLook == PM64_LOOK_TTYD ? 0
                          : rowLook > PM64_LOOK_PIXL ? PORT_LOOK_PIXL + portSpmPixlNthOn(host, rowLook - PM64_LOOK_PIXL)
                                                     : rowLook;
@@ -110,6 +164,13 @@ static void portPartyRowHpCheck(s32 row, s32 kind, s32 hp, s32 maxHp) {
             realMax = keptMax;
             from = "kept";
             i = BATTLE_UNIT_MAX; /* (not the unit out's) */
+        } else if (PM64_BTL_LUIGI_OF(kind) > 0 && portMemberWorn(host) != portMemberOfLuigi(PM64_BTL_LUIGI_OF(kind))) {
+            /* (a friend of Luigi's not on his place yet, his host not joined: nobody's HP is in the pouch there) */
+            portMemberHp(portMemberOfLuigi(PM64_BTL_LUIGI_OF(kind)), &keptHp, &keptMax);
+            realHp = keptHp;
+            realMax = keptMax;
+            from = "his own";
+            i = BATTLE_UNIT_MAX;
         } else {
             i = 0;
         }
@@ -139,6 +200,7 @@ static void portPartyRowHpCheck(s32 row, s32 kind, s32 hp, s32 maxHp) {
 #ifdef TARGET_PC
 #include "port/menu_tap.h"
 #include "port/crowd.h"
+#include "battle/battle_pad.h" /* (portBattleMenuMouse: a key's move takes the ring's turn back) */
 #include "pmario_sound.h"
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
@@ -256,6 +318,21 @@ int portBattleMenuMouse(int list) {
         return FALSE;
     }
     cursor = menu->cursor;
+    {
+        /* the ring's turn toward a pointed-at entry is the pointer's until it gets there: a key, the stick or the
+         * D-pad moving the ring (or A, B) meanwhile takes it back, and so does the menu going away (sTarget kept,
+         * the next menu turned by itself toward an entry pointed at in an earlier one, and kept turning back to it
+         * after each key's move: a keyboard player's choice stuck) */
+        static u32 sLastFrame;
+        const u32 now = VIGetRetraceCount();
+        if (now - sLastFrame > 30u || /* (a ring's turn skips this for a few frames; a menu gone, far more) */
+            BattlePadCheckTrigger(BTL_PAD_STICK_UP | BTL_PAD_STICK_DOWN | BTL_PAD_STICK_LEFT | BTL_PAD_STICK_RIGHT |
+                                  PAD_BUTTON_UP | PAD_BUTTON_DOWN | PAD_BUTTON_LEFT | PAD_BUTTON_RIGHT | PAD_BUTTON_A |
+                                  PAD_BUTTON_B)) {
+            sTarget = -1;
+        }
+        sLastFrame = now;
+    }
     hit = portBattleMenuPick(list, &click);
     if (list != 0) {
         sTarget = -1;
@@ -995,14 +1072,11 @@ static void DrawSubIconSub(BattleSubMenu* menu, s32 i, Mtx m, s32 enabled, u16 i
                              ? PM64_BTL_LOOK_OF(((BattleCommandParty*)party)[j].kind)
                              : 0);
         {
-            /* (a Pixl's row: its own picture; the partner's own row, with other rows for its place: theirs) */
-            const s32 rowKind = ((BattleCommandParty*)party)[j].kind;
-            const s32 look = PM64_BTL_LOOK_OF(rowKind);
-            portSpmPixlIconForce(look == PM64_LOOK_TTYD ? -1
-                                 : look > PM64_LOOK_PIXL
-                                     ? portSpmPixlNthOn(BattleTransPartyId((BattleUnitType)PM64_BTL_KIND_OF(rowKind)),
-                                                        look - PM64_LOOK_PIXL)
-                                     : 0);
+            /* (each row its own member's picture: btlPartyRowFaces) */
+            s32 pixl, luigi;
+            btlPartyRowFaces(((BattleCommandParty*)party)[j].kind, &pixl, &luigi);
+            portSpmPixlIconForce(pixl);
+            portSlFriendIconForce(luigi);
         }
     }
 #endif
@@ -1012,8 +1086,13 @@ static void DrawSubIconSub(BattleSubMenu* menu, s32 i, Mtx m, s32 enabled, u16 i
         iconDispGxCol(out, ICON_DISP_2D | ICON_FLAG_GRAYSCALE, icon, (GXColor){0xFF, 0xFF, 0xFF, alpha});
     }
 #ifdef TARGET_PC
-    portPm64IconFace(0);
-    portSpmPixlIconForce(0);
+    if (party != NULL) {
+        /* (a partner list's row's own; another list keeps its caller's: the Tactics list's Change Partner row,
+           DrawOperationWin) */
+        portPm64IconFace(0);
+        portSpmPixlIconForce(0);
+        portSlFriendIconForce(0);
+    }
 #endif
     FontDrawStart();
     {
@@ -1343,7 +1422,7 @@ static void DrawMenuPartyChangeButton(void) {
         if (id != -1) {
             if (menu->partyBtnAngle == 90.0f) {
 #ifdef TARGET_PC
-                if (!portInterpInBetween()) /* (a frame drawn between the game's: the game's own frame plays it) */
+                if (portInterpPlaysHere()) /* (a frame drawn between the game's: the game's own frame plays it) */
 #endif
                 psndSFXOn("SFX_BTL_SYS_CAUTION_THROW1");
             }
@@ -1645,19 +1724,27 @@ static void DrawMenuHelpWin(const char* msg, f32 x, f32 y) {
     const s8* p;
     s8* dst;
     s32 i;
+#ifdef TARGET_PC
+    /* Exact numbers (port/include/port/badge_numbers.h): an item's or badge's numbers on a line of their own under
+       its help (looked up without them), the window a line taller when the help fills its two */
+    char numbers[256];
+    f32 grow = 0.0f;
+    const int hasNumbers = msg != NULL && portItemNumbersForTag(msg, numbers, sizeof(numbers));
+#endif
 
 #ifdef TTYD_BACKEND_AURORA
     /* remake mode: the remake's help balloon at its place, the lines in its text box */
     const BOOL remakeHelp = portRemakeCmdHelpPlace(&x, &y);
     portHudBattleHelpWin(1, x, y, 400.0f, 80.0f); /* HUD size: about its own middle, on screen (port/hud.h) */
-    if (!remakeHelp || !portRemakeCmdHelpDisp())
 #endif
-    windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, 0xCF}, x, y, 400.0f, 50.0f, 10.0f);
-    FontDrawStart();
-    FontDrawColorIDX(0);
-    FontDrawScale(0.8f);
-    msg = msgSearch(msg);
 #ifdef TARGET_PC
+    if (hasNumbers) {
+        portItemNumbersHold(1);
+    }
+    msg = msgSearch(msg);
+    if (hasNumbers) {
+        portItemNumbersHold(0);
+    }
     {
         /* Paper Cut's help (a Pixl move's, a translation's) with a line wider than the window, or more lines than
            its two (the third was drawn under it): rewrapped to its text room (360 at 0.8) with the game's font, or
@@ -1676,6 +1763,36 @@ static void DrawMenuHelpWin(const char* msg, f32 x, f32 y) {
             msg = wrapped;
         }
     }
+    if (hasNumbers && msg != NULL) {
+        /* (the help's lines: two or more, the numbers' line goes under them in a taller window) */
+        const char* q;
+        int helpLines = msg[0] != '\0';
+        for (q = msg; *q != '\0'; q++) {
+            if (*q == '\n' && q[1] != '\0') {
+                helpLines++;
+            }
+        }
+        if (helpLines >= 2) {
+            grow = 24.0f;
+        }
+    }
+#endif
+#ifdef TTYD_BACKEND_AURORA
+    portRemakeCmdHelpGrow(grow);
+    if (remakeHelp && portRemakeCmdHelpDisp()) {
+        y += grow; /* (the remake balloon sits near the screen's bottom: it grows upward, the lines start higher) */
+    } else
+#endif
+#ifdef TARGET_PC
+    windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, 0xCF}, x, y, 400.0f, 50.0f + grow, 10.0f);
+#else
+    windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, 0xCF}, x, y, 400.0f, 50.0f, 10.0f);
+#endif
+    FontDrawStart();
+    FontDrawColorIDX(0);
+    FontDrawScale(0.8f);
+#ifndef TARGET_PC
+    msg = msgSearch(msg);
 #endif
     if (msg) {
         for (i = 0; i < 4; i++) {
@@ -1743,6 +1860,21 @@ static void DrawMenuHelpWin(const char* msg, f32 x, f32 y) {
             const f32 w = 0.8f * FontGetMessageWidth((const char*)lines[i]);
             FontDrawScaleVec((Vec){w > 360.0f ? 0.8f * 360.0f / w : 0.8f, 0.8f, 0.8f});
             FontDrawString(tx, y - 4.0f - 24.0f * i, (char*)lines[i]);
+        }
+        if (hasNumbers) {
+            /* the numbers' line under the help's (squeezed across as the lines above, no thinner than 0.5) */
+            s32 used = 0;
+            for (i = 0; i < 3; i++) {
+                if (lines[i][0]) {
+                    used = i + 1;
+                }
+            }
+            if (used < 3) {
+                const f32 w = 0.8f * FontGetMessageWidth(numbers);
+                f32 sx = w > 360.0f ? 0.8f * 360.0f / w : 0.8f;
+                FontDrawScaleVec((Vec){sx < 0.5f ? 0.5f : sx, 0.8f, 0.8f});
+                FontDrawString(tx, y - 4.0f - 24.0f * used, numbers);
+            }
         }
         FontDrawScale(0.8f);
 #else
@@ -1855,6 +1987,10 @@ static void InitSubMenuCommonProcess(BattleSubMenu** out, BattleCursor** mainCur
         (*out)->rowTimer[i] = -i;
         (*out)->reserved_F8[i] = 0;
     }
+#ifdef TARGET_PC
+    sLastBattleRow[0] = '\0';
+    portSpeechMenuAgain();
+#endif
 }
 
 /**
@@ -2198,6 +2334,9 @@ void PORT_HOOKABLE(BattleMenuDisp_ActSelect_Init)(BattleWork* wp, BattleCursor* 
         BattleFree(WP_SUBMENU(wp));
     }
     WP_SUBMENU(wp) = BattleAlloc(sizeof(BattleSubMenu));
+#ifdef TARGET_PC
+    portSpeakBattleRingReset();
+#endif
     if (flag & 1) {
         menu = WP_SUBMENU(wp);
         menu->cursor = cursor;
@@ -2743,10 +2882,40 @@ void DrawOperationWin(void) {
         }
     }
     DrawMainIcon(menu, wp->commandMenu.act, iconMtx, iconPos, iconAngle);
+#ifdef TARGET_PC
+    {
+        /* (Change Partner's row: the one out, as the game's: one of Luigi's partners worn there, his own picture;
+           a list picture is otherwise its partner's own, luigi_faces_aurora.c portSlFriendIconOverride) */
+        BattleUnit* unit = BattleGetUnitPtr(wp, wp->activeUnitId);
+        const BattleUnit* out = unit == NULL ? NULL
+                                : unit->currentKind >= TYPE_PARTNER_MIN && unit->currentKind < TYPE_PARTNER_MAX
+                                    ? unit
+                                    : BattleGetPartnerPtr(wp, unit);
+        const s32 worn = out != NULL ? portMemberWorn(BattleTransPartyId(out->currentKind)) : 0;
+        /* (and a Pixl or a Paper Mario 64 partner out: his; every list picture is its partner's own otherwise,
+           spm_pixl_party_pc.c portSpmPixlIcon, pm64_partner_pc.c portPm64HudFace) */
+        portSlFriendIconForce(portMemberLuigi(worn) > 0 ? portMemberLuigi(worn) : 0);
+        portSpmPixlIconForce(portMemberPixl(worn) > 0 ? portMemberPixl(worn) : 0);
+        portPm64IconFace(portMemberPm64(worn));
+        {
+            static s32 sSaid = -1; /* (once each time it changes) */
+            if (sSaid != worn) {
+                sSaid = worn;
+                printf("[partner icons] Tactics Change Partner row: member %d's picture\n", (int)worn);
+                fflush(stdout);
+            }
+        }
+    }
+#endif
 #if VERSION <= VERSION_DEMO_JP
     DrawSubIcon(menu, rowMtx, enabled, icons, names, costs, p34, NULL);
 #else
     DrawSubIcon(menu, rowMtx, enabled, icons, names, costs, p34, NULL, 0);
+#endif
+#ifdef TARGET_PC
+    portSlFriendIconForce(0);
+    portSpmPixlIconForce(0);
+    portPm64IconFace(0);
 #endif
     v = (Vec){-60.0f, 35.0f, 0.0f};
     DrawMenuCursorAndScrollArrow(&v);
@@ -2772,6 +2941,9 @@ void PORT_HOOKABLE(BattleMenuDisp_ChangePartySelect_Init)(BattleWork* wp, BOOL f
     } else {
         InitSubMenuCommonProcess2(menu, mainCursor);
     }
+#ifdef TARGET_PC
+    btlPartyIconLog(wp->commandMenu.party, wp->commandMenu.cursor[10].count);
+#endif
 }
 
 /** Per-frame update of the Change Partner list; empty. */

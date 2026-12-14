@@ -37,12 +37,19 @@
 #include "port/rando_tracker.h" /* and the randomizer's Tracker */
 #include "port/pm64_media.h" /* and the Paper Mario 64 Tattle Log */
 #include "port/tattle_view.h" /* the Tattle log's model viewer */
+#include "port/settings.h" /* portDrawsWaitBegin: the card's picture drawn whole */
+#include "port/guard_notes.h" /* and its Guard notes beside the card */
 #include "port/remake_icons.h" /* the Switch remake's Tattle pictures */
 #include "port/button_markup.h" /* its hint's button pictures sized with its letters */
 #include "port/pm64_enemy.h" /* the Tattle card's picture of a Paper Mario 64 enemy or boss */
+#include "port/spm_bosses.h" /* and a Super Paper Mario boss's name alone on it */
+#include "port/spm_foes.h" /* and a Super Paper Mario enemy's picture and name */
+#include "port/ss_bosses.h" /* and a Sticker Star boss's */
 #include "port/warp_map.h" /* fast travel from the map (port/include/port/fast_travel.h) */
 #include "port/fast_travel.h"
+#include "port/niceties.h" /* Music on the map, Warp home */
 #include "port/journal_quests.h" /* the map's pins and the Quests entry */
+#include "port/b2_adventure.h" /* the weekly treasure map's X */
 #include "port/cards_journey.h" /* and the Card players entry */
 #include "port/story_recap.h" /* the Recap entry ("Previously on...") */
 #include "port/scrapbook.h" /* and the Scrapbook */
@@ -109,6 +116,18 @@ void portStartMenuFitScissor(float* x, float* y, float* w, float* h);
 /* a scissor in the Start menu's pages: fitted with them while the menu is fitted over its help box */
 static void logScissor(float x, float y, float w, float h) {
     portStartMenuFitScissor(&x, &y, &w, &h);
+    /* a scissor left of the screen (the panel off to one side) cut at the edge, not wrapped to 0 with its whole
+     * width: the map's art then showed left of its frame */
+    if (x < 0.0f) {
+        w += x;
+        x = 0.0f;
+    }
+    if (y < 0.0f) {
+        h += y;
+        y = 0.0f;
+    }
+    w = w < 0.0f ? 0.0f : w;
+    h = h < 0.0f ? 0.0f : h;
     GXSetScissor((u32)x, (u32)y, (u32)(w + 0.5f), (u32)(h + 0.5f));
 }
 #endif
@@ -298,8 +317,37 @@ static int logPlaceShown(const char* area) {
     }
     return 0;
 }
+/* Troubles on the map (port/include/port/troubles_more.h): a place's dot, in the map's units, while it shows */
+int portJournalAreaDot(const char* area, f32* x, f32* y) {
+    s32 k;
+    for (k = 0; area != NULL && k < (s32)(sizeof(tubuDt) / sizeof(TubuDt)); k++) {
+        if (tubuDt[k].big && !strcmp(tubuDt[k].map, area)) {
+            if (!logPlaceShown(area)) {
+                return 0;
+            }
+            logDotPos(k, x, y);
+            return 1;
+        }
+    }
+    return 0;
+}
+/* an area's place on the game's map (its big dot), in the map's place units: the weekly treasure map's X
+ * (port/include/port/b2_adventure.h); 0 for an area with none */
+int portLogAreaDot(const char* area, float* x, float* y) {
+    s32 k;
+    for (k = 0; area != NULL && k < (s32)(sizeof(tubuDt) / sizeof(TubuDt)); k++) {
+        if (tubuDt[k].big && !strcmp(tubuDt[k].map, area)) {
+            *x = tubuDt[k].x;
+            *y = tubuDt[k].y;
+            return 1;
+        }
+    }
+    return 0;
+}
 /* the remake's own place under the cursor (its id: port/include/port/remake_worldmap.h), NULL none */
 static const char* sLogMapExtra;
+/* the game's place nearest the glove as last seen (a map pin away from every place still names one) */
+static const char* sLogPinNear;
 /* and its tint: fast travel's places Mario has been in none of the rooms of, dark (as the game's dots) */
 static unsigned logPlaceDim(const char* area) {
     const GXColor c = portTravelJournalDot(area, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
@@ -514,11 +562,15 @@ void PORT_HOOKABLE(winLogInit)(WindowWork* w) {
     sLogSister = FALSE;
     /* (Progress is always the one book: with its feature off it still holds the Scrapbook, the Records and the
      * Recap, progress_hub_aurora.c's tabShown) */
-    winLogAddMenu(w, 11);
-    if (portJournalNotesEntry())
-        winLogAddMenu(w, 13);
-    if (portPhotoJournalEntry())
-        winLogAddMenu(w, 5);
+    /* (all three only while the Journal's own books are on: "journal_books", the Explorer pack's; off, the game's
+       five as on the console) */
+    if (portJournalBooksOn()) {
+        winLogAddMenu(w, 11);
+        if (portJournalNotesEntry())
+            winLogAddMenu(w, 13);
+        if (portPhotoJournalEntry())
+            winLogAddMenu(w, 5);
+    }
     {
         char ids[64];
         s32 at = 0;
@@ -614,6 +666,7 @@ void PORT_HOOKABLE(winLogInit)(WindowWork* w) {
     }
 #ifdef TTYD_BACKEND_AURORA
     sLogMapExtra = NULL;
+    sLogPinNear = NULL;
     {
         /* (the remake's map: its own place for Mario's, its own width) */
         f32 px, py;
@@ -779,6 +832,7 @@ void PORT_HOOKABLE(winLogExit)(WindowWork* w) {
 #ifdef TTYD_BACKEND_AURORA
     portJournalNotesClose(); /* (a page it had open: closed with the menu) */
     sLogSister = FALSE;
+    portMapMusicLeave(); /* (the map closed with the menu: the room's own track back, port/niceties.h) */
 #endif
     if (w->mapRes) {
         fileFree(w->mapRes);
@@ -1288,6 +1342,9 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 w->log.menu[w->log.cursor].state = 20;
                 w->log.state = 0;
                 w->log.mapPanelTy = -480.0f;
+#ifdef TTYD_BACKEND_AURORA
+                portMapMusicLeave(); /* (back to the books: the room's own track back, port/niceties.h) */
+#endif
                 fileFree(w->mapRes);
                 w->mapRes = NULL;
                 if (w->log.pose != -1)
@@ -1306,6 +1363,11 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                     w->log.state = 19;
                     break;
                 }
+            } else if ((w->buttonTrg & PAD_TRIGGER_Z) && portTravelJournalHomeShown()) {
+                /* Warp home (port/include/port/niceties.h): Rogueport's plaza, the menu closed for the trip */
+                if (portTravelJournalHome(w)) {
+                    return -2;
+                }
 #endif
             } else if (w->buttonTrg & PAD_BUTTON_START) {
                 return -2;
@@ -1317,7 +1379,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 f32 px = w->log.mapX - LOG_MAP_W / 2.0f, py = w->log.mapY - 240.0f;
                 if (portRemakeWorldMapOn())
                     portRemakeWorldMapToGame(px, py, &px, &py);
-                portJournalPinToggle(px, py, w->log.mapSel != -1 ? tubuDt[w->log.mapSel].map : NULL);
+                portJournalPinToggle(px, py, w->log.mapSel != -1 ? tubuDt[w->log.mapSel].map : sLogPinNear);
             }
 #endif
 #ifdef TARGET_PC
@@ -1331,6 +1393,13 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 if (pointed == 1 && portTravelJournalSpecialHit(gx, gy) && portTravelJournalSpecial(w)) {
                     w->log.state = 19;
                     break;
+                }
+                /* a click or tap on Warp home's key (a refusal says why there; the glove stays) */
+                if (pointed != 0 && portTravelJournalHomeHit(gx, gy)) {
+                    if (pointed == 1 && portTravelJournalHome(w)) {
+                        return -2;
+                    }
+                    pointed = 0;
                 }
 #endif
 #ifdef TTYD_BACKEND_AURORA
@@ -1380,6 +1449,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 }
             }
 #ifdef TTYD_BACKEND_AURORA
+            sLogPinNear = min < 10000.0f ? tubuDt[sel].map : NULL;
             {
                 /* the remake's map's own places (no place of the game's): their name and Paper Cut's own line */
                 f32 ed = 10000.0f;
@@ -1409,6 +1479,9 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 /* fast travel refused on this place: why, in the help box, until the glove leaves it */
                 if (portTravelJournalWhy(tubuDt[sel].map) != NULL)
                     winMsgEntry(w, 0, "pc_menu_travel_why", name);
+                /* the Troubles held with a note here: their numbers and clients (port/include/port/journal_quests.h) */
+                else if (portJournalTroubleHelp(tubuDt[sel].map) != NULL)
+                    winMsgEntry(w, 0, portJournalTroubleHelp(tubuDt[sel].map), name);
                 else
 #endif
                 winMsgEntry(w, 0, help, name);
@@ -1421,6 +1494,8 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 /* (a pin's change, for a moment: the place's name stays over it) */
                 winMsgEntry(w, 0, "pc_menu_quests_pin", w->log.mapSel != -1 ? name : 0);
             }
+            /* Music on the map (port/include/port/niceties.h): the place under the glove */
+            portMapMusicPlace(w->log.mapSel != -1 ? tubuDt[w->log.mapSel].map : NULL);
 #endif
 #ifdef TTYD_BACKEND_AURORA
             /* a click (a tap) on the place already picked: A */
@@ -1854,6 +1929,9 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 : w->log.state == 24 ? portProgressHubMain(w)
                 : w->log.state == 25 ? portCardsJournalMain(w)
                                      : portPm64JournalMain(w);
+            if (w->log.state == 19) {
+                portMapMusicPlace(NULL); /* (fast travel's pages: the place's music plays on, port/niceties.h) */
+            }
             w->buttonTrg = trg;
             w->buttonRep = rep;
             switch (r) {
@@ -1897,6 +1975,12 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
             } else {
 #ifdef TTYD_BACKEND_AURORA
                 portTattleViewInput(keyGetButton(0), w->buttonTrg, keyGetStickX(0), keyGetSubStickX(0));
+                /* Guard notes (port/include/port/guard_notes.h): the moves seen, beside the card; Y or a click on
+                   them turns their page */
+                portGuardNotesCardInput((unsigned)w->buttonTrg);
+                if (w->log.mono != NULL) {
+                    portGuardNotesCard(w->log.mono->id, w->log.mono->x, w->log.mono->y, 0);
+                }
 #endif
                 monosiriMain(w->log.mono);
             }
@@ -2074,8 +2158,9 @@ void PORT_HOOKABLE(winLogDisp)(s32 camId, void* param, s32 idx) {
     winBgGX(w, 4, x, y);
 #ifdef TTYD_BACKEND_AURORA
     /* (fast travel's page, state 19, covers the map: the map's scroll and its rolls stuck out round it at the
-       sides, playtest1) */
-    if (y + w->log.mapPanelY > -480.0f && w->log.state != 19)
+       sides, playtest1); the special places' list is a window over the map, which stays behind it (rel1208b
+       special_house) */
+    if (y + w->log.mapPanelY > -480.0f && (w->log.state != 19 || !portTravelJournalCoversMap()))
 #else
     if (y + w->log.mapPanelY > -480.0f)
 #endif
@@ -2481,6 +2566,8 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
             animPoseDrawMtx(w->log.pose, m, 2, 0.0f, scale);
             animPoseDrawMtx(w->log.pose, m, 3, 0.0f, scale);
         }
+        portJournalTroubleNotesDisp(mx, my); /* (the Troubles held: port/include/port/journal_quests.h) */
+        portTreasureMapDisp(mx, my); /* (the weekly treasure map's X: treasure_maps_aurora.c) */
         portJournalPinsDisp(mx, my); /* (each pin moved onto the remake's map: journal_quests_aurora.c) */
         GXSetScissor(0, 0, 0x260, 0x1E0);
         /* the remake's map sheet's rim round the view (none in the set: no frame; the game's white lines are not
@@ -2512,6 +2599,7 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
         if (w->log.state == 10) {
             portJournalPinHint(x, y); /* "{Y} Pin" */
             portTravelJournalSpecialTab(w, x, y); /* the special places' tab (port/include/port/special_places.h) */
+            portTravelJournalHomeKey(w, x, y);    /* Warp home's "{Z} Rogueport" (port/include/port/niceties.h) */
         }
         return;
     }
@@ -2614,7 +2702,9 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
         }
 #ifdef TTYD_BACKEND_AURORA
         /* the file's map pins (port/include/port/journal_quests.h), over Mario's marker: one put where he stands
-         * was hidden behind him */
+         * was hidden behind him; the weekly treasure map's X under them */
+        portJournalTroubleNotesDisp(mx, my);
+        portTreasureMapDisp(mx, my);
         portJournalPinsDisp(mx, my);
 #endif
         GXSetScissor(0, 0, 0x260, 0x1E0);
@@ -2640,6 +2730,7 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
         if (w->log.state == 10) {
             portJournalPinHint(x, y); /* "{Y} Pin" */
             portTravelJournalSpecialTab(w, x, y); /* the special places' tab (port/include/port/special_places.h) */
+            portTravelJournalHomeKey(w, x, y);    /* Warp home's "{Z} Rogueport" (port/include/port/niceties.h) */
         }
 #endif
     }
@@ -2908,6 +2999,28 @@ void PORT_HOOKABLE(monosiriMain)(MonosiriWork* m) {
             break;
         case 1:
             t = battleGetUnitMonosiriPtr(m->id);
+#ifdef TTYD_BACKEND_AURORA
+            {
+                /* a Super Paper Mario enemy of this battle (port/include/port/spm_foes.h): its own model on the card,
+                   standing, not its host's */
+                const char* spmModel;
+                const char* spmAnim;
+                if (portSpmFoesTattleModel(m->id, &spmModel, &spmAnim)) {
+                    if (!animGroupBaseAsync(spmModel, group, NULL))
+                        break;
+                    m->alpha += 20;
+                    if (m->alpha > 255)
+                        m->alpha = 255;
+                    if (m->pose1 == -1) {
+                        m->pose1 = animPoseEntry(spmModel, group);
+                        animPoseSetAnim(m->pose1, spmAnim, 1);
+                        animPoseMain(m->pose1);
+                        dispEntry(2, 0.0f, 6, capture, m);
+                    }
+                    break;
+                }
+            }
+#endif
             if (!animGroupBaseAsync(t->modelName, group, NULL))
                 break;
             if (m->id == UNIT_SMORG && !animGroupBaseAsync("c_n_moa_a", group, NULL))
@@ -2941,6 +3054,10 @@ void PORT_HOOKABLE(monosiriMain)(MonosiriWork* m) {
     /* the Tattle log's model viewer (port/include/port/tattle_view.h): drawn anew each frame, playing */
     if (m->state == 1 && m->pose1 != -1 && m->alpha >= 255 && portTattleViewOn()) {
         animPoseMain(m->pose1);
+        dispEntry(2, 0.0f, 6, capture, m);
+    } else if (m->state == 1 && m->pose1 != -1 && m->retake) {
+        /* (capture: the picture wasn't whole, some of its draws' pipelines still building) */
+        m->retake = 0;
         dispEntry(2, 0.0f, 6, capture, m);
     }
 #endif
@@ -3087,6 +3204,10 @@ static void capture(CameraId camera, void* param) {
     GXSetViewport(0.0f, 0.0f, tw, th, 0.0f, 1.0f);
     GXSetScissor(1, 1, tw - 2, th - 2);
 #ifdef TTYD_BACKEND_AURORA
+    /* The picture is taken once and kept while the card shows: its draws wait for their pipelines whatever
+       no_pop_in says (a phone skipped them and the card's frame was empty), and it is taken again next frame while
+       any was still building (a frame's waits have a budget: a phone's is a tenth of a second) */
+    portDrawsWaitBegin();
     if (portTattleViewOn()) {
         /* the model viewer: zoomed in, the model (and the card's soft edge round it) stays inside the frame */
         unsigned int kx, ky, kw, kh;
@@ -3124,6 +3245,11 @@ static void capture(CameraId camera, void* param) {
     for (i = 0; i < n; i++, e++) {
         if ((s32)portBE32(&e->id) == m->id) break;
     }
+#ifdef TTYD_BACKEND_AURORA
+    if (i < n && strncmp(animPoseGetAnimBaseDataPtr(m->pose1)->fileName, "spm_", 4) == 0) {
+        i = n; /* (a Super Paper Mario enemy's own model: the card's placing of its host's doesn't fit it) */
+    }
+#endif
     if (i < n) {
         tx = portBEF32(&e->x);
         ty = portBEF32(&e->y);
@@ -3178,8 +3304,26 @@ static void capture(CameraId camera, void* param) {
     animPosePeraOn(m->pose1);
     if (m->id == UNIT_SMORG) {
         gpos = *animPoseGetAnimPosePtr(m->pose1)->worldPositions;
+#ifdef TARGET_PC
+        {
+            smartEntry* e1 = smartAlloc(g_moamoa_chain_max * 4, 3);
+            smartEntry* e2 = smartAlloc(2000, 3);
+            if (!e1 || !e2) {
+                if (e1) {
+                    smartFree(e1);
+                }
+                if (e2) {
+                    smartFree(e2);
+                }
+                goto smorg_skip; /* (the camera and viewport below still get restored) */
+            }
+            cnt = e1->address;
+            idx = e2->address;
+        }
+#else
         cnt = smartAlloc(g_moamoa_chain_max * 4, 3)->address;
         idx = smartAlloc(2000, 3)->address;
+#endif
         memset(cnt, 0, g_moamoa_chain_max * 4);
         for (i = 0; 500 > i; i++) {
             idx[i] = cnt[i % g_moamoa_chain_max]++;
@@ -3201,9 +3345,14 @@ static void capture(CameraId camera, void* param) {
         }
         animPosePeraOn(m->pose2);
     }
+#ifdef TARGET_PC
+smorg_skip:
+#endif
     PSMTXCopy(bak.view, camGetCurPtr()->view);
 #ifdef TTYD_BACKEND_AURORA
 pm64_drawn:
+    portDrawsWaitEnd();
+    m->retake = !portDrawsWaitWhole();
 #endif
     sysWaitDrawSync();
     GXReadBoundingBox(&bb0, &bb1, &bb2, &bb3);
@@ -3212,7 +3361,13 @@ pm64_drawn:
 #if VERSION >= VERSION_US
     GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
 #endif
+#ifdef TARGET_PC
+    if (m->smart != NULL) { /* (smartAlloc returns NULL when the heap has no room: no picture, not a crash) */
+        GXCopyTex(m->smart->address, GX_TRUE);
+    }
+#else
     GXCopyTex(m->smart->address, GX_TRUE);
+#endif
     GXPixModeSync();
     GXSetViewport(vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
     GXSetProjectionv(proj);
@@ -3253,7 +3408,11 @@ static void monosiri_disp(CameraId camera, void* param) {
     x = m->curX;
     y = m->curY;
 #if VERSION >= VERSION_JP
+#ifdef TARGET_PC
+    if (m->file1 && m->smart) /* (no picture captured: smartAlloc had no room) */
+#else
     if (m->file1)
+#endif
 #endif
     {
         winHalfBookGX(*(TEXPalette**)m->file1->data, 0, x, y);
@@ -3393,8 +3552,10 @@ static void monosiri_disp(CameraId camera, void* param) {
         }
 #endif
 #ifdef TTYD_BACKEND_AURORA
-        if (portPm64TattleCardIs(id)) {
-            /* a Paper Mario 64 enemy or boss: its name alone (the number is its host's or a stand-in's) */
+        if (portPm64TattleCardIs(id) || portSpmBossTattleCardIs(id) || portSsBossTattleCardIs(id) ||
+            portSpmFoesTattleCardIs(id)) {
+            /* a Paper Mario 64 enemy or boss, a Super Paper Mario boss: its name alone (the number is its host's
+             * or a stand-in's) */
             sprintf(buf, "%s", msgSearch(te->enemyTag));
         }
 #endif

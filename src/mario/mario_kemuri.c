@@ -21,6 +21,12 @@
 #endif
 #ifdef TARGET_PC
 #include "port/remake_fx.h" /* gPortRemakeFxTypeAs (the dust's background-layer rows) */
+#include "port/host_jobs.h"
+/* Yoshi's ride dust: not Patty's Hop on his engine (portFieldHostStateMasked) */
+#define YOSHI_RIDE_DUST(party) \
+    ((party)->runMode == 3 && (party)->currentMemberId == PARTY_MEMBER_YOSHI && !portFieldHostStateMasked(party))
+#else
+#define YOSHI_RIDE_DUST(party) ((party)->runMode == 3 && (party)->currentMemberId == PARTY_MEMBER_YOSHI)
 #endif
 
 // FAKE: keeps the following function(s) out of line as in the target; removing it changes the code
@@ -321,7 +327,7 @@ void party_kemuri(PartyEntry* party) {
     if ((u32)marioStGetSystemLevel() == 0) {
         if (party->runMode != 10) {
             if (party->moveKind != 1) {
-                if (party->runMode == 3 && party->currentMemberId == PARTY_MEMBER_YOSHI) {
+                if (YOSHI_RIDE_DUST(party)) {
                     if (party->hitobjStandOn != NULL) {
                         if (!(hitGetAttr(party->hitobjStandOn) & HIT_ATTR_SHALLOW_WATER)) {
                             if (party->moveSpeed < 2.0f) {
@@ -369,7 +375,7 @@ void party_kemuri(PartyEntry* party) {
 void party_kemuri(PartyEntry* party) {
 
     if (party->moveKind != 1) {
-        if (party->runMode == 3 && party->currentMemberId == PARTY_MEMBER_YOSHI) {
+        if (YOSHI_RIDE_DUST(party)) {
             if (party->hitobjStandOn != NULL) {
                 if (party->moveSpeed < 2.0f) {
                     party->kemuriTimer = 7;

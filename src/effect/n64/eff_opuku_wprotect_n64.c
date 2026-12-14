@@ -257,7 +257,17 @@ static void effOpukuWprotectDisp(CameraId cameraId, EffectEntry* effect) {
     alpha = work->alpha;
     PSMTXTrans(mtx, work->position.x, work->position.y, work->position.z);
     PSMTXConcat(camera->view, mtx, mtx);
+#ifdef TARGET_PC
+    {
+        smartEntry* e = smartAlloc(sizeof(effN64Vtx) * 80, 3);
+        if (!e) {
+            return;
+        }
+        vtx = p = (effN64Vtx*)e->address;
+    }
+#else
     vtx = p = (effN64Vtx*)smartAlloc(sizeof(effN64Vtx) * 80, 3)->address;
+#endif
     pd = point_data;
     r = gp->retraceCount >> 1;
     for (i = 0; i < 40; i++) {

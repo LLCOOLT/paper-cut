@@ -1520,6 +1520,35 @@ static BOOL searchParent(PuniData* p) {
     return TRUE;
 }
 
+#ifdef TARGET_PC
+/**
+ * PC port: takes a Puni that is still in a follow chain out of it before it is set up again. The game's set-ups
+ * clear its links first and only then call PuniDokuritsu, so its old parent kept pointing at it; with the blue cell
+ * opened while Punio still follows Mario (the randomizer), Mario's stand-in ended with both child slots stale, no
+ * chain had room and a joining Puni followed no one. The GameCube then read its parent's position from low memory;
+ * here it crashed.
+ */
+static void puniUnlinkForSetup(PuniData* p) {
+    if (p->flags & PUNI_FLAG_IN_GROUP) {
+        PuniDokuritsu(p);
+    }
+}
+
+/**
+ * PC port: a Puni that found no place in any chain (searchParent FALSE), or follows a parent that is gone, waits
+ * as an idle Puni instead and joins again once Mario comes near. TRUE when it was sent back.
+ */
+static BOOL puniNoParent(PuniData* p) {
+    if (p->parent != NULL) {
+        return FALSE;
+    }
+    PuniDokuritsu(p);
+    p->mode = PUNI_MODE_IDLE;
+    p->modeStep = 0;
+    return TRUE;
+}
+#endif
+
 /** TRUE when Mario is within 150 units of the Puni, the range at which it joins him. */
 static BOOL searchMario(PuniData* p) {
     return p->marioDist < 150.0f;
@@ -2590,6 +2619,11 @@ static void puniModeParentpre(PuniData* p) {
     Vec v;
 
     searchParent(p);
+#ifdef TARGET_PC
+    if (puniNoParent(p)) {
+        return;
+    }
+#endif
     p->mode = PUNI_MODE_PARENT;
     p->flags |= PUNI_FLAG_IN_GROUP | PUNI_FLAG_COLLIDE;
     PSVECSubtract(&p->parent->pos, &p->pos, &v);
@@ -2640,6 +2674,11 @@ static void puniModeParent(PuniData* p) {
     if (p->flags & PUNI_FLAG_MOVE_STOP) {
         return;
     }
+#ifdef TARGET_PC
+    if (puniNoParent(p)) {
+        return;
+    }
+#endif
     flag = 0;
     PSVECSubtract(&p->parent->pos, &p->pos, &v);
     p->parentDist = PSVECMag(&v);
@@ -4496,6 +4535,11 @@ static void puniModeEnter(PuniData* p) {
             break;
         case 3: {
             searchParent(p);
+#ifdef TARGET_PC
+            if (puniNoParent(p)) {
+                break;
+            }
+#endif
             p->mode = PUNI_MODE_PARENT;
             p->flags |= PUNI_FLAG_IN_GROUP | PUNI_FLAG_COLLIDE;
             PSVECSubtract(&p->parent->pos, &p->pos, &d);
@@ -4896,6 +4940,11 @@ void puniModeMain(PuniData* p) {
             Vec d;
             p->flags &= ~PUNI_FLAG_STRAY;
             searchParent(p);
+#ifdef TARGET_PC
+            if (puniNoParent(p)) {
+                break;
+            }
+#endif
             p->mode = PUNI_MODE_PARENT;
             p->flags |= PUNI_FLAG_IN_GROUP | PUNI_FLAG_COLLIDE;
             PSVECSubtract(&p->parent->pos, &p->pos, &d);
@@ -6307,6 +6356,9 @@ static void puni_init_para(PuniData* p, f32 x, f32 y, f32 z) {
     p->attacked = 0;
     p->hitRate = 50;
     p->hitRateGuard = 70;
+#ifdef TARGET_PC
+    puniUnlinkForSetup(p);
+#endif
     p->parent = NULL;
     p->child1 = NULL;
     p->child2 = NULL;
@@ -6682,6 +6734,9 @@ static USER_FUNC(evt_puni_setup) {
         p->attacked = 0;
         p->hitRate = 50;
         p->hitRateGuard = 70;
+#ifdef TARGET_PC
+        puniUnlinkForSetup(p);
+#endif
         p->parent = NULL;
         p->child1 = NULL;
         p->child2 = NULL;
@@ -7090,6 +7145,9 @@ USER_FUNC(evt_puni_init_puni) {
     p->attacked = 0;
     p->hitRate = 50;
     p->hitRateGuard = 70;
+#ifdef TARGET_PC
+    puniUnlinkForSetup(p);
+#endif
     p->parent = NULL;
     p->child1 = NULL;
     p->child2 = NULL;

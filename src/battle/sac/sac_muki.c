@@ -37,6 +37,7 @@
 #include "libc_decls.h"
 #ifdef TARGET_PC
 #include "port/rules.h"
+#include "port/coop_extras.h" /* players 3 and 4's own fighters: raised as the partner */
 #endif
 // US battle texture ids are 0x16 higher for these entries.
 #define BTL_TEX(id) ((id) + VERSION_PICK(0, 0x16))
@@ -1168,6 +1169,25 @@ static USER_FUNC(star_stone_appear) {
  * then raises Mario's and the partner's attack and defense for 3 turns by the levels earned.
  * PAL stops the US double run of the enemy return and cleanup when only defense was raised.
  */
+#ifdef TARGET_PC
+/**
+ * Players 3 and 4's own fighters (port/include/port/coop_extras.h): Power Lift's raise (the weapon in LW(9)) on each
+ * one standing, as on the partner. LW(8) walks them; LW(6) and LW(7) are each one's id and body.
+ */
+EVT_BEGIN(portMukiExtrasEvt)
+    SET_VALUE(LW(8), 0)
+    LOOP(0)
+        CALL(portEvtCoopExtraNext, LW(8), LW(6))
+        IF_INT_EQUAL(LW(6), -1)
+            BREAK_LOOP
+        END_IF
+        CALL(btlevtcmd_GetBodyId, LW(6), LW(7))
+        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(6), LW(7), LW(9), DAMAGE_FLAG_LAST_HIT, LW(5))
+    END_LOOP
+    RETURN
+EVT_END()
+#endif
+
 EVT_BEGIN(marioAttackEvent_Muki)
     CALL(btlevtcmd_GetUnitId, BTL_UNIT_PARTNER, LW(14))
     CALL(btlevtcmd_GetBodyId, LW(14), LW(15))
@@ -1251,6 +1271,9 @@ EVT_BEGIN(marioAttackEvent_Muki)
                     CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(14), LW(15), LW(9), DAMAGE_FLAG_LAST_HIT, LW(5))
                 END_IF
                 CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, BTL_UNIT_SELF, 1, LW(9), DAMAGE_FLAG_LAST_HIT, LW(5))
+#ifdef TARGET_PC
+                CALL_CHILD(portMukiExtrasEvt)
+#endif
             END_IF
         END_INLINE_EVENT
         IF_INT_NOT_EQUAL(LW(0), 0)
@@ -1262,6 +1285,9 @@ EVT_BEGIN(marioAttackEvent_Muki)
                 CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(14), LW(15), LW(9), DAMAGE_FLAG_LAST_HIT, LW(5))
             END_IF
             CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, BTL_UNIT_SELF, 1, LW(9), DAMAGE_FLAG_LAST_HIT, LW(5))
+#ifdef TARGET_PC
+            CALL_CHILD(portMukiExtrasEvt)
+#endif
             RETURN
         END_IF
     END_IF

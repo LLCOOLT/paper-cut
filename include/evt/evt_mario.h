@@ -29,6 +29,21 @@ USER_FUNC(evt_mario_wait_move_end);
 
 extern const char* a_mario_group[];
 
+#ifdef TARGET_PC
+struct PartyEntry;
+/* #121: a script about to stop, move or remove the partner Mario is riding (Yoshi) has him get off first:
+   0 nothing to do, 1 still getting off (block), 2 just got off (run the command as on its first call) */
+s32 portEvtYoshiGetOffFirst(EventEntry* event, BOOL isFirstCall, struct PartyEntry* party);
+/* the scripts' identity checks ("is Vivian out" for an NPC's line to her, a story beat credited to her): as
+   evt_mario_get_party, but one of Luigi's partners out answers his own member id (29..34, port/members.h), so no
+   partner's case takes him for his host (port/host_jobs.h portFieldPartnerTalkId). The scripts that
+   use the id for poses, scenes, tables or the host's field jobs keep evt_mario_get_party */
+USER_FUNC(evt_mario_get_party_talk);
+#define EVT_MARIO_GET_PARTY_TALK evt_mario_get_party_talk
+#else
+#define EVT_MARIO_GET_PARTY_TALK evt_mario_get_party
+#endif
+
 USER_FUNC(evt_mario_dokan_prepare);
 USER_FUNC(evt_mario_paper_pose_dokan);
 USER_FUNC(evt_mario_dokan_end);

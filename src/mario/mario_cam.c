@@ -16,6 +16,13 @@
 #endif
 #ifdef TARGET_PC
 #include "port/coop_camera.h"
+#include "port/host_jobs.h"
+/* her gust's camera only for her gust: not Hayzee's song on her engine (portFieldHostStateMasked) */
+#define FLURRIE_GUSTING(party) \
+    ((party)->currentMemberId == PARTY_MEMBER_FLURRIE && ((party)->flags & PARTY_FLAG_IS_BEING_USED) && \
+     !portFieldHostStateMasked(party))
+#else
+#define FLURRIE_GUSTING(party) ((party)->currentMemberId == PARTY_MEMBER_FLURRIE && ((party)->flags & PARTY_FLAG_IS_BEING_USED))
 #endif
 
 /**
@@ -311,7 +318,7 @@ BOOL PORT_HOOKABLE(marioCamZoomUp)(void) {
         return FALSE;
     }
 
-    if (!party || party->currentMemberId != PARTY_MEMBER_FLURRIE || !(party->flags & PARTY_FLAG_IS_BEING_USED)) {
+    if (!party || !FLURRIE_GUSTING(party)) {
         if (camGetPtr(CAMERA_3D)->stateA) {
             return FALSE;
         }
@@ -338,7 +345,7 @@ BOOL PORT_HOOKABLE(marioCamZoomUp)(void) {
         yOffset = (320.0f - (f32)mario->screenY) / 3.5f;
     }
 
-    if (party && party->currentMemberId == PARTY_MEMBER_FLURRIE && party->flags & PARTY_FLAG_IS_BEING_USED) {
+    if (party && FLURRIE_GUSTING(party)) {
         angleAdjust = toMovedir(mario->displayDirection) >= 180.0f ? -70.0f : 70.0f;
         tempX = mario->screenX;
         zoomDistance = 550.0f;

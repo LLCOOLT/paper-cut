@@ -15,6 +15,8 @@
 #ifdef TARGET_PC
 #include "port/open_world.h"
 #include "port/special_places.h"
+#include "port/screening.h"
+#include "port/music.h"
 #endif
 extern SequenceCallback seq_data[8][3];
 
@@ -22,6 +24,9 @@ extern SequenceCallback seq_data[8][3];
 SequenceType now_seq = SEQ_UNDEFINED;
 SequenceType next_seq = SEQ_UNDEFINED;
 SequenceType prev_seq = SEQ_UNDEFINED;
+#ifdef TARGET_PC
+int gPortMapChangeByGame; /* the next seqSetSeq is a door's or a fall's of the game's own (evt_bero.c, mario_sbr.c) */
+#endif
 
 //.sbss
 SequenceWork seqWork;
@@ -76,8 +81,19 @@ void PORT_HOOKABLE(seqSetSeq)(SequenceType seq, const char* map, const char* ber
             portInterludeMapChange(&map, &bero); /* Skip the interludes on a replay (port/include/port/qol.h) */
             portApNativeMapChange(&map, &bero);  /* Archipelago's palace skip (port/include/port/ap_native.h) */
         }
+        if (!gPortMapChangeByGame && now_seq == SEQ_GAME) {
+            portMusicPortMapChange(); /* the port's own trip from the field: a room's laid-over music out (music.h) */
+        }
+        gPortMapChangeByGame = 0;
     } else {
-        portSpecialSeq((int)seq);
+        /* a screening's scene: a battle's start (or a Game Over, the credits' end) is its curtain, the way home
+           instead (port/screening.h) */
+        int s = (int)seq;
+        if (portScreeningSeqRedirect(&s, &map, &bero)) {
+            seq = (SequenceType)s;
+        } else {
+            portSpecialSeq((int)seq);
+        }
     }
 #endif
     next_seq = seq;

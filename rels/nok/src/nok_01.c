@@ -6,6 +6,8 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/eu_text.h"
+#include "port/text_fixes.h"
 #endif
 
 #include "manager/evtmgr_cmd.h"
@@ -322,7 +324,7 @@ EVT_END()
  * and on whether Koops (party id 2) is currently Mario's partner.
  */
 EVT_BEGIN(nokopapa_talk)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     SWITCH(GSW(GSW_STORY_PROGRESS))
         CASE_LESS(STORY_STG4_00_WELCOME_TO_STAGE_4)
         IF_INT_EQUAL(LW(0), 2)
@@ -623,7 +625,7 @@ EVT_BEGIN(nokorin_talk)
         CALL(evt_msg_print, 0, STRING("stg1_nok_66_01"), 0, 0)
         CASE_LESS(STORY_STG1_17_FATHER_AND_SON_REUNITED)
         IF_INT_EQUAL(GSWF(GSWF_NOK01_KOOPIE_KOO_TALKED_TO_KOOPS), 0)
-            CALL(evt_mario_get_party, LW(0))
+            CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
             IF_INT_EQUAL(LW(0), 2)
                 SET_VALUE(GSWF(GSWF_NOK01_KOOPIE_KOO_TALKED_TO_KOOPS), 1)
                 // Koops is in the party: she apologizes to him and hops away.
@@ -637,7 +639,7 @@ EVT_BEGIN(nokorin_talk)
                 CALL(evt_msg_print, 0, STRING("stg1_nok_70"), 0, 0)
             END_IF
             ELSE
-            CALL(evt_mario_get_party, LW(0))
+            CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
             IF_INT_EQUAL(LW(0), 2)
                 CALL(evt_msg_print, 0, STRING("stg1_nok_69"), 0, 0)
                 ELSE
@@ -646,7 +648,7 @@ EVT_BEGIN(nokorin_talk)
         END_IF
     END_IF // stray: no IF is open here; the original script has it too, and END_IF does nothing when run
     CASE_LESS(STORY_STG2_00_BOGGLY_WOODS)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 2)
         // Chapter 2 on: she cheers Koops on and asks Mario to look after him.
         CALL(evt_msg_print, 0, STRING("stg1_nok_71"), 0, 0)
@@ -654,21 +656,21 @@ EVT_BEGIN(nokorin_talk)
         CALL(evt_msg_print, 0, STRING("stg1_nok_72"), 0, 0)
     END_IF
     CASE_LESS(STORY_STG4_00_WELCOME_TO_STAGE_4)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 2)
         CALL(evt_msg_print, 0, STRING("stg1_nok_73"), 0, 0)
         ELSE
         CALL(evt_msg_print, 0, STRING("stg1_nok_74"), 0, 0)
     END_IF
     CASE_LESS(STORY_STG7_00_START)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 2)
         CALL(evt_msg_print, 0, STRING("stg1_nok_75"), 0, 0)
         ELSE
         CALL(evt_msg_print, 0, STRING("stg1_nok_76"), 0, 0)
     END_IF
     CASE_LESS_OR_EQUAL(STORY_STG8_END_AFTER_THE_BATTLE)
-    CALL(evt_mario_get_party, LW(0))
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 2)
         // The late game: she wonders whether Koops has changed.
         CALL(evt_msg_print, 0, STRING("stg1_nok_77"), 0, 0)
@@ -677,7 +679,21 @@ EVT_BEGIN(nokorin_talk)
     END_IF
     CASE_DEFAULT
 #if VERSION == VERSION_US || VERSION == VERSION_DEMO_US2 // PAL has the JP line
-    CALL(evt_mario_get_party, LW(0))
+#if defined(TARGET_PC) && VERSION == VERSION_US
+    // PC port: the PAL line, read from the player's own European disc when they have one (port/include/port/eu_text.h)
+    CALL(portEvtEuText, LW(0))
+    IF_INT_EQUAL(LW(0), 1)
+        CALL(evt_msg_print, 0, STRING("stg1_nok_78_01"), 0, 0)
+        RETURN
+    END_IF
+    // Text fixes (on by default): her post-game line, as the other releases have one (port/include/port/text_fixes.h)
+    CALL(portEvtTextFixes, LW(0))
+    IF_INT_EQUAL(LW(0), 1)
+        CALL(evt_msg_print, 0, STRING("stg1_nok_78_01"), 0, 0)
+        RETURN
+    END_IF
+#endif
+    CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
     IF_INT_EQUAL(LW(0), 2)
         CALL(evt_msg_print, 0, STRING("stg1_nok_77"), 0, 0)
         ELSE

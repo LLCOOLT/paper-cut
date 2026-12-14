@@ -9,6 +9,8 @@
 #include "port/ap_native.h"
 #include "port/dungeon_master.h"
 #include "port/scrapbook.h"
+#include "port/troubles_more.h"
+#include "evt/evt_story.h"
 int gPortStoryScriptWrites;
 int gPortStoryScriptValue;
 #endif
@@ -585,6 +587,11 @@ s32 evt_if_equal(EventEntry* entry) { // 24
 
     lhs = evtGetValue(entry, args[0]);
     rhs = evtGetValue(entry, args[1]);
+#ifdef TARGET_PC
+    if (args[0] == GSW(GSW_TROUBLE_ACTIVE)) {
+        lhs = portTroubleCompare((int)lhs, (int)rhs); /* Several Troubles at once (port/troubles_more.h) */
+    }
+#endif
     if (lhs != rhs) {
         entry->nextCommand = evtSearchElse(entry);
         return EVT_RETURN_DONE;
@@ -600,6 +607,11 @@ s32 evt_if_not_equal(EventEntry* entry) { // 25
 
     lhs = evtGetValue(entry, args[0]);
     rhs = evtGetValue(entry, args[1]);
+#ifdef TARGET_PC
+    if (args[0] == GSW(GSW_TROUBLE_ACTIVE)) {
+        lhs = portTroubleCompare((int)lhs, (int)rhs); /* (the same) */
+    }
+#endif
     if (lhs == rhs) {
         entry->nextCommand = evtSearchElse(entry);
         return EVT_RETURN_DONE;
@@ -725,6 +737,10 @@ s32 evt_switch(EventEntry* entry) { // 34
 
     entry->switchValues[depth] = value;
     entry->switchStates[depth] = 1;
+#ifdef TARGET_PC
+    /* a SWITCH on the Trouble taken: its cases compare through portTroubleCompare (port/troubles_more.h) */
+    portTroubleSwitchMark(entry, depth, *entry->args == GSW(GSW_TROUBLE_ACTIVE));
+#endif
 
     return EVT_RETURN_DONE;
 }
@@ -740,6 +756,9 @@ s32 evt_switchi(EventEntry* entry) { // 35
 
     entry->switchValues[depth] = value;
     entry->switchStates[depth] = 1;
+#ifdef TARGET_PC
+    portTroubleSwitchMark(entry, depth, 0);
+#endif
 
     return EVT_RETURN_DONE;
 }
@@ -765,6 +784,12 @@ s32 evt_case_equal(EventEntry* entry) { // 36
         entry->nextCommand = evtSearchEndSwitch(entry);
         return EVT_RETURN_DONE;
     } else {
+#ifdef TARGET_PC
+        if (targetValue != inputValue && portTroubleSwitchMarked(entry, depth)) {
+            inputValue = portTroubleCompare((int)inputValue, (int)targetValue);
+            entry->switchValues[depth] = inputValue;
+        }
+#endif
         if (targetValue != inputValue) {
             entry->nextCommand = evtSearchCase(entry);
         } else {

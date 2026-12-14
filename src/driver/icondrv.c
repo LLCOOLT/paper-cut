@@ -32,6 +32,9 @@
 #include "port/button_markup.h" // PORT_ICON_PAD_BASE: players 2-4's own button icons
 #include "port/remake_3d.h"     // portRemakeItemDraw: the remake's 3D field items
 #include "port/remake_icons.h"  // portRemakeIconPickBin: the remake icons' per-item picks
+#include "port/ss_things.h"     // portSsThingIconBin: Sticker Star's Things' own icons
+#include "port/nostalgic.h"     // portNostalgicIconBin: Nostalgic Tunes' own icon
+#include "port/members.h"       // portIconOwnFaceGame: a named partner's own face
 
 /* a GameCube button's icons (0 A, 1 B, 2 X, 3 Y, 4 Z, 5 L, 6 R, 7 Start), released and pressed */
 static const u16 kPortPadIcons[8][2] = {
@@ -42,6 +45,9 @@ static const u16 kPortPadIcons[8][2] = {
 /* the icon whose frame in icon.bin an id draws with: the port's own (Paper Mario 64's badges, a port's
    buttons) borrow one of the game's; their pictures come from portIconTexOverride */
 static unsigned portIconBinIdPc(unsigned iconId) {
+    if (portIconOwnFaceGame(iconId) != iconId) {
+        return portIconOwnFaceGame(iconId); /* (a named partner's own face, port/members.h: the game icon's frame) */
+    }
     if (iconId >= PORT_ICON_PAD_BASE && iconId < PORT_ICON_PAD_BASE + PORT_ICON_PAD_COUNT) {
         const unsigned k = (iconId - PORT_ICON_PAD_BASE) & 15u;
         return kPortPadIcons[k >> 1][k & 1];
@@ -58,6 +64,13 @@ static unsigned portIconBinIdPc(unsigned iconId) {
     }
     if (portRemakeIconPickBin(iconId) >= 0) {
         return (unsigned)portRemakeIconPickBin(iconId); /* (a remake icon's per-item pick: its item's own frame) */
+    }
+    if (portNostalgicIconBin(iconId) != iconId) {
+        return portIconBinIdPc(portNostalgicIconBin(iconId)); /* (Nostalgic Tunes: Attack FX R's frame) */
+    }
+    if (portSsThingIconBin(iconId) != iconId) {
+        /* (a Sticker Star Thing's own: its TTYD look-alike's frame, that id as the game's own would be) */
+        return portIconBinIdPc(portSsThingIconBin(iconId));
     }
     return portPm64IconBinId(iconId);
 }
@@ -619,6 +632,10 @@ void iconChange(const char* name, u16 iconId) {
    picture). 1: drawn (skip iconGX). Only icons marked as an item's own picture (ICON_FLAG_PORT_ITEM): every
    other icon these paths draw (a balloon, a digit, a price, a status mark, an item's icon used as a symbol) keeps
    its picture */
+static int sPortIconAr; /* (the icon being drawn as a remake item model is after reflection: portIconDrawingAr) */
+int portIconDrawingAr(void) {
+    return sPortIconAr;
+}
 static int portItemModelDraw(IconEntry* entry, const f32* pos, f32 scl, CameraEntry* camera) {
     if ((entry->uflags & ICON_FLAG_PORT_ITEM) && !(entry->uflags & (ICON_FLAG_2D | ICON_FLAG_GRAYSCALE)) &&
         camera != NULL && icon_tpl_ok && icon_bin_ok && portRemakeModelsOn()) {
@@ -645,8 +662,14 @@ static int portItemModelDraw(IconEntry* entry, const f32* pos, f32 scl, CameraEn
         }
         portIconTexOverride(entry->iconId, &texObj);
         frameH *= 0.6f * (entry->iconId == ICON_18B ? 0.8f : entry->iconId == ICON_18D ? 0.9f : 1.0f);
-        return portRemakeItemDraw(entry->iconId, pos, scl, frameH, &tex, &texObj, -camera->viewYaw,
-                                  entry->color.a, camera->view);
+        {
+            int drawn;
+            sPortIconAr = (entry->uflags & ICON_FLAG_PORT_AR) != 0;
+            drawn = portRemakeItemDraw(entry->iconId, pos, scl, frameH, &tex, &texObj, -camera->viewYaw,
+                                       entry->color.a, camera->view);
+            sPortIconAr = 0;
+            return drawn;
+        }
     }
     return 0;
 }
@@ -658,6 +681,18 @@ void portIconItemPicture(const char* name) {
     if (entry != NULL) {
         entry->uflags |= ICON_FLAG_PORT_ITEM;
     }
+}
+
+/* the event command CALL(portEvtItemAfterReflection, STRING(name)): the field item `name`'s remake model is drawn
+   after reflection from now on, for as long as that item lasts (the remake sets SetAfterReflectionEnable and
+   SetAfterReflectionIgnoreCategoryFlag on usu_00's Vivian join-up Superbombomb and never clears them) */
+int portEvtItemAfterReflection(struct EventEntry* event, int isFirstCall) {
+    IconEntry* entry = iconNameToPtr((char*)evtGetValue(event, event->args[0]));
+    (void)isFirstCall;
+    if (entry != NULL) {
+        entry->uflags |= ICON_FLAG_PORT_AR;
+    }
+    return EVT_RETURN_DONE;
 }
 #endif
 
@@ -885,7 +920,8 @@ int portIconFrameSize(unsigned iconId, u16* width, u16* height) {
     GXTexObj tex;
     IconBinData* data;
     /* (and a combined badge's, port/include/port/badge_builder.h: its picture is drawn at its own size) */
-    if ((portPm64IconBinId(iconId) == iconId && portBadgeComboIconSlot(iconId) < 0 && portRemakeIconPickBin(iconId) < 0) ||
+    if ((portPm64IconBinId(iconId) == iconId && portBadgeComboIconSlot(iconId) < 0 && portRemakeIconPickBin(iconId) < 0 &&
+         portSsThingIconBin(iconId) == iconId && portNostalgicIconBin(iconId) == iconId) ||
         !icon_tpl_ok || !icon_bin_ok) {
         return 0;
     }

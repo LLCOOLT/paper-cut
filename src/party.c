@@ -32,6 +32,7 @@
  * player 4's companion and Brothers mode's Luigi, one each */
 #include "port/brothers.h"
 #include "port/players.h"
+#include "port/alone.h"
 #else
 #define PORT_PARTY_SLOTS 2
 #endif
@@ -47,7 +48,80 @@
  * menu sees them. */
 PartyEntry* partyPtrTbl[PORT_PARTY_SLOTS];
 #ifdef TARGET_PC
+#include <stdio.h>
+/* "[party] field move: NAME (member N)" as the partner's field move starts (partyDoWork) and "[party] field move
+ * over: NAME (member N)" as it ends (her post function): the tests' proof a move ran (partner_field_moves_ttyd) */
+static void pcFieldMoveLog(const PartyEntry* party, const char* what) {
+    static const char* const kNames[] = {"none", "Goombella", "Koops", "Bobbery",
+                                         "Yoshi", "Flurrie", "Vivian", "Ms. Mowz"};
+    const int id = party ? (int)party->currentMemberId : 0;
+    printf("[party] field move%s: %s (member %d)\n", what,
+           id >= 0 && id < (int)(sizeof(kNames) / sizeof(kNames[0])) ? kNames[id] : "another", id);
+    fflush(stdout);
+}
+#endif
+#ifdef TARGET_PC
 int portCoopFollowerYield(void); /* second_player_pc.c: player 3's companion leaves the follower's slot */
+/* port/src/common/pm64_follow_pc.c: a Paper Mario 64 partner worn on its host follows as PM64 moves it (Flurrie's
+ * follow for the fliers, the walkers' for the rest): the entry's moveKind each frame, the move slot's function, and
+ * after the frame the draw's hover and the follow's checks */
+void portPm64PartyFrame(void* party);
+int portPm64PartyMove(void* party);
+void portPm64PartyAfter(void* party);
+/* second_player_pc.c: a character a player walks moved from (x, y, z) this frame (its walk, a hop, a fall): walls as
+ * solid as Mario's, and back at his side from anywhere no step takes it */
+void portCoopAfterMove(PartyEntry* party, f32 x, f32 y, f32 z);
+/* second_player_pc.c: a character a player walks (Luigi, a helper) carried by the moving floor it stood on,
+ * before its walk; after it, what it stands on now (walked: a walk's run mode ran) */
+void portCoopRideFloor(PartyEntry* party);
+void portCoopRideFloorAfter(PartyEntry* party, int walked);
+int portCoopFramePoints(float (*out)[3], int max); /* second_player_pc.c: characters this computer's players walk */
+
+/* Mario's partner stranded: following him (run mode 2), on a floor or falling, more than STRANDED_DY under him for
+ * STRANDED_FRAMES while he stands on a floor with control (nothing the follow leaves so: it walks his footmarks and
+ * jumps after him within a second or two). The game's own returns only cover a partner off the picture or under
+ * -2000 (party_force_reset_outofscreen, the fall motions); one landed on a lower floor in view, or just past the
+ * picture's edge under a closer camera, stayed there for good (Koops dropped off gon_04's walkway onto the hall
+ * floor). Back at Mario's side where the game's own returns put a partner (partyGetReturnPos, footmarks cleared).
+ * Off while a player walks a character (co-op, Brothers mode). */
+#define STRANDED_DY 100.0f /* (past a jump: a block or ledge Mario hops onto, his partner waiting below) */
+#define STRANDED_FRAMES 240
+static s32 sStrandedFrames[PORT_PARTY_SLOTS];
+
+static void portPartyStrandedNet(PartyEntry* party, MarioWork* mario) {
+    float pts[4][3];
+    s32 slot = party->currentSlotId;
+    Vec rp;
+    if (slot < 0 || slot >= PORT_PARTY_SLOTS) {
+        return;
+    }
+    if (party != partyGetPtr(marioGetPartyId()) || party->runMode != 2 ||
+        (party->flags & (PARTY_FLAG_IS_BEING_USED | PARTY_FLAG_IS_EVT_USE | PARTY_FLAG_CTRL_OFF)) ||
+        (party->flags2 & PARTY_DISP_FLAG_HIDDEN) || gp->inBattle || marioCtrlOffChk() || marioKeyOffChk() ||
+        mario->hitobjStandOn == NULL || mario->currMotionId > MARIO_MOTION_DASH ||
+        party->position.y >= mario->position.y - STRANDED_DY || portBrothersIsLuigi(party) ||
+        portCoopFramePoints(pts, 4) > 0) {
+        sStrandedFrames[slot] = 0;
+        return;
+    }
+    if (++sStrandedFrames[slot] < STRANDED_FRAMES) {
+        return;
+    }
+    sStrandedFrames[slot] = 0;
+    printf("[party] stranded: member %d at %.0f %.0f %.0f, %.0f under Mario: back at his side\n",
+           (int)party->currentMemberId, party->position.x, party->position.y, party->position.z,
+           mario->position.y - party->position.y);
+    fflush(stdout);
+    partyGetReturnPos(&rp);
+    partyClearFootmark();
+    party->position = rp;
+    party->trailPos = rp;
+    party->velY = 0.0f;
+    party->accelY = 0.0f;
+    party->moveSpeed = 0.0f;
+    party->flags &= ~(PARTY_FLAG_IS_JUMPING | PARTY_FLAG_IS_FALLING | PARTY_FLAG_FORCE_FALL);
+    partyChgMot(party, 0);
+}
 #endif
 PartyData* party_dp;
 s32 partyCtrlNo;
@@ -167,6 +241,10 @@ static inline const char* partyChgPoseId_inl(PartyEntry* party, s32 index) {
         }
     }
     if (!(party->flags2 & PARTY_DISP_FLAG_FAMICOM)) {
+#ifdef TARGET_PC
+        v6 = portCoopSlotPose(party->currentSlotId, party->currentMemberId, poseIdx);
+        if (v6 == NULL)
+#endif
         v6 = partyPoseTbl[party->currentMemberId][poseIdx];
     } else if (party->currentMemberId != PARTY_MEMBER_YOSHI) {
         v6 = partyDotPoseTbl[party->currentMemberId][poseIdx];
@@ -210,6 +288,10 @@ static inline const char* partyChgPoseIdNoPinch_inl(PartyEntry* party, s32 index
         }
     }
     if (!(party->flags2 & PARTY_DISP_FLAG_FAMICOM)) {
+#ifdef TARGET_PC
+        v6 = portCoopSlotPose(party->currentSlotId, party->currentMemberId, poseIdx);
+        if (v6 == NULL)
+#endif
         v6 = partyPoseTbl[party->currentMemberId][poseIdx];
     } else if (party->currentMemberId != PARTY_MEMBER_YOSHI) {
         v6 = partyDotPoseTbl[party->currentMemberId][poseIdx];
@@ -250,6 +332,10 @@ const char* partyChgPoseId(PartyEntry* party, s32 index) {
         }
     }
     if (!(party->flags2 & PARTY_DISP_FLAG_FAMICOM)) {
+#ifdef TARGET_PC
+        v6 = portCoopSlotPose(party->currentSlotId, party->currentMemberId, poseIdx);
+        if (v6 == NULL)
+#endif
         v6 = partyPoseTbl[party->currentMemberId][poseIdx];
     } else if (party->currentMemberId != PARTY_MEMBER_YOSHI) {
         v6 = partyDotPoseTbl[party->currentMemberId][poseIdx];
@@ -458,6 +544,12 @@ s32 PORT_HOOKABLE(partyKill)(s32 id) {
     }
     mario = party->playerPtr;
 #ifdef TARGET_PC
+    if (mario == NULL) {
+        partyPtrTbl[id] = NULL;
+        animPoseRelease(party->paperAnimGroup);
+        __memFree(HEAP_DEFAULT, party);
+        return 0;
+    }
     party_dp = &partyDataTbl[portPartyKillMember(party, mario, id)];
 #else
     party_dp = &partyDataTbl[partyGetPtr(mario->currPartySlotId[id])->currentMemberId];
@@ -495,6 +587,12 @@ s32 PORT_HOOKABLE(partyKill2)(s32 id) {
     }
     mario = party->playerPtr;
 #ifdef TARGET_PC
+    if (mario == NULL) {
+        partyPtrTbl[id] = NULL;
+        animPoseRelease(party->paperAnimGroup);
+        __memFree(HEAP_DEFAULT, party);
+        return 0;
+    }
     party_dp = &partyDataTbl[portPartyKillMember(party, mario, id)];
 #else
     party_dp = &partyDataTbl[partyGetPtr(mario->currPartySlotId[id])->currentMemberId];
@@ -572,6 +670,12 @@ static inline s32 partyGetFreeSlot(s32 start) {
 static inline void partyPoseEntry(PartyEntry* party) {
     char* animName;
 
+#ifdef TARGET_PC
+    const char* customModel = portCoopSlotModel(party->currentSlotId, party->currentMemberId);
+    if (customModel != NULL) {
+        animName = (char*)customModel;
+    } else
+#endif
     if (party->currentMemberId != PARTY_MEMBER_YOSHI) {
         if (!(party->flags2 & PARTY_DISP_FLAG_FAMICOM)) {
             animName = party_dp->name;
@@ -580,6 +684,14 @@ static inline void partyPoseEntry(PartyEntry* party) {
         }
     } else {
         animName = yoshigroup[pouchGetPartyColor(PARTNER_YOSHI)];
+#ifdef TARGET_PC
+        /* (another model put on his place, Patty of Luigi's partners: its own, not a colour of Yoshi's) */
+        if (partyDataTbl[PARTY_MEMBER_YOSHI].name != NULL && strcmp(partyDataTbl[PARTY_MEMBER_YOSHI].name, "c_babyyoshi") != 0) {
+            animName = partyDataTbl[PARTY_MEMBER_YOSHI].name;
+            printf("[party] partner 4 drawn as %s (its place's model, not a Yoshi colour)\n", animName);
+            fflush(stdout);
+        }
+#endif
         if (party->flags2 & PARTY_DISP_FLAG_FAMICOM) {
             animName = "d_mario";
         }
@@ -675,6 +787,11 @@ s32 partyEntryMain(s32 memberId) {
     partyChgPose(party, partyChgPoseId(party, 1));
     party->paperAnimName = 0;
     party_dp->init_func(party);
+#ifdef TARGET_PC
+    if (slot == 0 && memberId >= 1 && memberId <= 7) {
+        portAlonePartnerOut(memberId); /* (Mario alone: a partner out, picked or the story's, ends it) */
+    }
+#endif
     return slot;
 }
 
@@ -1017,6 +1134,9 @@ void PORT_HOOKABLE(partyReInit)(void) {
 void PORT_HOOKABLE(partyUsePost)(PartyEntry* party) {
     PartyFunc func;
     if (party && party->runMode == 3) {
+#ifdef TARGET_PC
+        pcFieldMoveLog(party, " over");
+#endif
         func = partyDataTbl[party->currentMemberId].post_func;
         if (func) {
             func(party);
@@ -1070,6 +1190,9 @@ void N__partyChgRunMode(PartyEntry* party, s32 prev, s32 mode) {
             partyShadowOn(party);
             break;
         case 3:
+#ifdef TARGET_PC
+            pcFieldMoveLog(party, " over");
+#endif
             func = partyDataTbl[party->currentMemberId].post_func;
             if (func) {
                 func(party);
@@ -1331,6 +1454,9 @@ static void driveParty(PartyEntry* party) {
 
     mario = party->playerPtr;
     party->camDir = mario->targetYaw;
+#ifdef TARGET_PC
+    portPm64PartyFrame(party);
+#endif
     if (party->mutekiTimer > 0) {
         party->mutekiTimer--;
     }
@@ -1349,6 +1475,10 @@ static void driveParty(PartyEntry* party) {
                 vivianShadow(party);
             }
             partyPreDisp(party);
+#ifdef TARGET_PC
+            portCoopRideFloorAfter(party, 0); /* (held: no ride stored up for when it moves again) */
+            portPm64PartyAfter(party);
+#endif
             return;
     }
     if (*(u32*)mario & MARIO_FLAG_BG_MODE) {
@@ -1361,6 +1491,13 @@ static void driveParty(PartyEntry* party) {
     party->hitobjHead = NULL;
     party->hitobjPush = NULL;
     party->hitobjAction = NULL;
+#ifdef TARGET_PC
+    if (party->runMode >= 0 && party->runMode <= 2) {
+        portCoopRideFloor(party); /* (a moving floor it stood on: carried as Mario is) */
+    }
+    const s32 portRunMode = party->runMode; /* (a walk's run modes, 0 and 2: portCoopAfterMove below) */
+    const Vec portWas = party->position;
+#endif
     switch (party->runMode) {
         case 0:
             if ((party->flags & PARTY_FLAG_CTRL_OFF) && !(party->flags & PARTY_FLAG_RUN_OFF))
@@ -1373,6 +1510,11 @@ static void driveParty(PartyEntry* party) {
                 partyChgMot(party, 0);
             }
             party_dp = &partyDataTbl[party->currentMemberId];
+#ifdef TARGET_PC
+            if (portPm64PartyMove(party)) {
+                break;
+            }
+#endif
             party_dp->move_func(party);
             break;
         case 1:
@@ -1401,6 +1543,11 @@ static void driveParty(PartyEntry* party) {
             if ((party->flags & PARTY_FLAG_CTRL_OFF) && !(party->flags & PARTY_FLAG_RUN_OFF))
                 break;
             party_dp = &partyDataTbl[party->currentMemberId];
+#ifdef TARGET_PC
+            if (portPm64PartyMove(party)) {
+                break;
+            }
+#endif
             party_dp->move_func(party);
             break;
         case 9:
@@ -1483,6 +1630,13 @@ static void driveParty(PartyEntry* party) {
             __memFree(0, party);
             return;
     }
+#ifdef TARGET_PC
+    if ((portRunMode == 0 || portRunMode == 2) && party->runMode == portRunMode) {
+        portCoopAfterMove(party, portWas.x, portWas.y, portWas.z);
+    }
+    portCoopRideFloorAfter(party, portRunMode >= 0 && portRunMode <= 2 && party->runMode == portRunMode);
+    portPartyStrandedNet(party, mario);
+#endif
     party_kemuri(party);
     marioGetScreenPos(party->position, &x, &y, &z);
     if (marioChkInScreen(x, y)) {
@@ -1492,6 +1646,9 @@ static void driveParty(PartyEntry* party) {
     }
     party->floorMove = (Vec){0.0f, 0.0f, 0.0f};
     partyPreDisp(party);
+#ifdef TARGET_PC
+    portPm64PartyAfter(party);
+#endif
 }
 /**
  * Starts and runs the partner's appear (run modes 4-7):
@@ -1548,6 +1705,9 @@ BOOL PORT_HOOKABLE(partyDoWork)(void) {
     }
     marioGetPtr()->baseSpeed = 0.0f;
     partyChgRunMode(party, 3);
+#ifdef TARGET_PC
+    pcFieldMoveLog(party, "");
+#endif
     return TRUE;
 }
 
@@ -2376,8 +2536,9 @@ static void getRidePos(PartyEntry* party, Vec* pos) {
             pos->z = mario->position.z - 20.0f * (f32)cos(angle);
             pos->y = 16.0f + mario->position.y;
         }
-        if (party->currentSlotId) {
-            ride = partyGetPtr(marioGetPartyId());
+#ifdef TARGET_PC
+        ride = party->currentSlotId ? partyGetPtr(marioGetPartyId()) : NULL;
+        if (ride != NULL) { /* (Yoshi may be gone already: the follower rides with Mario) */
             sincosf(&s, &c, toMovedir2(mario->displayDirectionTarget, 10.0f));
             if (yoshiGetStatus() != 2) {
                 pos->x = ride->position.x - 12.0f * s;
@@ -2389,6 +2550,19 @@ static void getRidePos(PartyEntry* party, Vec* pos) {
                 pos->y = 16.0f + ride->position.y;
             }
         }
+#else
+        ride = partyGetPtr(marioGetPartyId());
+        sincosf(&s, &c, toMovedir2(mario->displayDirectionTarget, 10.0f));
+        if (yoshiGetStatus() != 2) {
+            pos->x = ride->position.x - 12.0f * s;
+            pos->z = ride->position.z - 12.0f * c;
+            pos->y = 20.0f + ride->position.y;
+        } else {
+            pos->x = ride->position.x - 22.0f * s;
+            pos->z = ride->position.z - 22.0f * c;
+            pos->y = 16.0f + ride->position.y;
+        }
+#endif
     } else if (mario->currMotionId == MARIO_MOTION_PLANE) {
         pos->x = mario->position.x;
         pos->z = mario->position.z;
@@ -3599,11 +3773,6 @@ static void partyPreDisp(PartyEntry* party) {
         animPoseSetLocalTime(party->paperAnimGroup, party->poseTime);
     }
     animPoseMain(party->paperAnimGroup);
-#ifdef TARGET_PC
-    /* Play as a partner (Goombella, Yoshi, Vivian): Mario plays that partner's part, following too, as her NPC
-       and battle unit already are (npcdrv.c, battle_disp.c); without it a second of the pick followed her */
-    portLuigiNpcUpdate(party->paperAnimGroup);
-#endif
     if (party->flags2 & PARTY_DISP_FLAG_HIDDEN) {
         return;
     }
@@ -3819,6 +3988,12 @@ static inline void partyPoseEntryF(PartyEntry* party) {
         }
     } else {
         animName = yoshigroup[pouchGetPartyColor(PARTNER_YOSHI)];
+#ifdef TARGET_PC
+        /* (another model put on his place, Patty of Luigi's partners: its own, not a colour of Yoshi's) */
+        if (partyDataTbl[PARTY_MEMBER_YOSHI].name != NULL && strcmp(partyDataTbl[PARTY_MEMBER_YOSHI].name, "c_babyyoshi") != 0) {
+            animName = partyDataTbl[PARTY_MEMBER_YOSHI].name;
+        }
+#endif
         if (party->flags2 & PARTY_DISP_FLAG_FAMICOM) {
             animName = "d_mario";
         }

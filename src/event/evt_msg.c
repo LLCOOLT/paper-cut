@@ -12,10 +12,12 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/open_world.h"
+#include "port/alone.h"
 #include "port/port_text.h"
 #include "port/statesync.h"
 #include "port/view.h"
 #include "port/remake_roadcam.h" /* the remake cameras: a shot answered after a given line */
+#include "port/clue_notebook.h"    /* a clue read: the Journal's Notes keep it */
 #include <stdint.h>
 void portCoopTextOpened(s32 window); /* port/src/common/second_player_pc.c */
 /* PC port: a message filled in from Paper Cut's text (its own message, or an item's name of its
@@ -232,6 +234,7 @@ USER_FUNC(evt_msg_print) {
     }
     if (isFirstCall && !(a & MSG_PRINT_DIRECT)) {
         portRemakeShotMsg(b);
+        portClueRead(b);
     }
 #endif
     return _evt_msg_print(event, isFirstCall, a, b, c, d);
@@ -301,7 +304,13 @@ USER_FUNC(evt_msg_print_party) {
     static char partyLabel[0x40];
     s32 id;
     const char* msg = (const char*)evtGetValue(event, *event->args);
+#ifdef TARGET_PC
+    /* (Mario alone: a scene's partner line brings the last partner back first, port/alone.h) */
+    PartyEntry* party =
+        (isFirstCall ? portAloneSceneNeedsPartner("a scene's partner line") : (void)0, partyGetPtr(marioGetPartyId()));
+#else
     PartyEntry* party = partyGetPtr(marioGetPartyId());
+#endif
     if (party) {
         id = party->currentMemberId;
     } else {
@@ -328,7 +337,13 @@ USER_FUNC(evt_msg_print_party_add) {
     static char partyLabel[0x40];
     s32 id;
     const char* msg = (const char*)evtGetValue(event, *event->args);
+#ifdef TARGET_PC
+    /* (Mario alone: a scene's partner line brings the last partner back first, port/alone.h) */
+    PartyEntry* party =
+        (isFirstCall ? portAloneSceneNeedsPartner("a scene's partner line") : (void)0, partyGetPtr(marioGetPartyId()));
+#else
     PartyEntry* party = partyGetPtr(marioGetPartyId());
+#endif
     if (party) {
         id = party->currentMemberId;
     } else {
@@ -428,6 +443,7 @@ USER_FUNC(evt_msg_print_add) {
         if (!(flags & MSG_PRINT_DIRECT)) {
 #ifdef TARGET_PC
             portRemakeShotMsg(msg);
+            portClueRead(msg);
 #endif
             msgWindow_Add(msgSearch(msg), event->printWindowId);
         } else {

@@ -2,6 +2,7 @@
 #include "port_hook.h"
 #ifdef TARGET_PC
 #include "port/field_remake.h"
+#include "port/host_jobs.h" /* portFieldHostStateMasked: a Luigi friend's own move is not the host's ability */
 #endif
 #include "dolphin/types.h"
 #include "driver/animdrv.h"
@@ -38,6 +39,7 @@ int pixlMarioAttr(int attr, struct HitEntry* hit);
 #define hitGetAttr(hit) pixlMarioAttr(hitGetAttr(hit), (hit))
 #endif
 #ifdef TARGET_PC
+#include <stdio.h>
 /* the Paper Mario 64 partners' field abilities (port/src/common/pm64_field_pc.c): Parakarry's carry, held on X,
    flies three times as long, up to his reach */
 int portPm64FlutterFrames(int frames);
@@ -177,6 +179,11 @@ s32 PORT_HOOKABLE(yoshiGetStatus)(void) {
     if (party == NULL || party->currentMemberId != PARTY_MEMBER_YOSHI || !(party->flags & PARTY_FLAG_IS_BEING_USED)) {
         return 0;
     }
+#ifdef TARGET_PC
+    if (portFieldHostStateMasked(party)) {
+        return 0; /* one of Luigi's partners on his own move (or a held job) on his entry: not the host's ability */
+    }
+#endif
     motion = party->useMotionId;
     if (motion >= 10 && motion <= 13) {
         status = 1;
@@ -972,6 +979,14 @@ void PORT_HOOKABLE(yoshi_use)(PartyEntry* party) {
             }
             SYNC_MARIO(mario, party);
             mario->airTimer++;
+#ifdef TARGET_PC
+            if (mario->airTimer == 15 && !(party->flags & PARTY_FLAG_IS_EVT_USE) &&
+                (party->buttonHold & portPm64FlutterButton())) {
+                /* (the jump held past its rise: the tests' proof, partner_field_moves_ttyd) */
+                printf("[party] Yoshi's flutter\n");
+                fflush(stdout);
+            }
+#endif
             if (mario->airTimer > 14) {
                 if (party->flags & PARTY_FLAG_IS_EVT_USE) {
                     if (mario->airTimer > 68) {

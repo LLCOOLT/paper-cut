@@ -27,6 +27,10 @@
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
 #include "driver/camdrv.h"
+#ifdef TARGET_PC
+#include "manager/evtmgr_cmd.h"
+#include "port/puzzle_help.h" /* Puzzle help: the presses and the "solve it" */
+#endif
 
 BeroEntry bero_bluejail[1];
 static BeroEntry bero_entry_data[5];
@@ -302,6 +306,9 @@ EVT_BEGIN(slot00_event)
     IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG2_21_02_MATCHING_THE_PATTERNS)
         RETURN
     END_IF
+#ifdef TARGET_PC
+    CALL(portEvtPuzzlePress, PORT_PUZZLE_MRI09)
+#endif
     CALL(evt_mobj_hitevt_onoff, STRING("me"), 0)
     SET_VALUE(LW(10), GW(0))
     SET_VALUE(LW(11), GW(0))
@@ -327,6 +334,9 @@ EVT_BEGIN(slot01_event)
     IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG2_21_02_MATCHING_THE_PATTERNS)
         RETURN
     END_IF
+#ifdef TARGET_PC
+    CALL(portEvtPuzzlePress, PORT_PUZZLE_MRI09)
+#endif
     CALL(evt_mobj_hitevt_onoff, STRING("me"), 0)
     SET_VALUE(LW(10), GW(1))
     SET_VALUE(LW(11), GW(1))
@@ -352,6 +362,9 @@ EVT_BEGIN(slot02_event)
     IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG2_21_02_MATCHING_THE_PATTERNS)
         RETURN
     END_IF
+#ifdef TARGET_PC
+    CALL(portEvtPuzzlePress, PORT_PUZZLE_MRI09)
+#endif
     CALL(evt_mobj_hitevt_onoff, STRING("me"), 0)
     SET_VALUE(LW(10), GW(2))
     SET_VALUE(LW(11), GW(2))
@@ -377,6 +390,9 @@ EVT_BEGIN(slot03_event)
     IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG2_21_02_MATCHING_THE_PATTERNS)
         RETURN
     END_IF
+#ifdef TARGET_PC
+    CALL(portEvtPuzzlePress, PORT_PUZZLE_MRI09)
+#endif
     CALL(evt_mobj_hitevt_onoff, STRING("me"), 0)
     SET_VALUE(LW(10), GW(3))
     SET_VALUE(LW(11), GW(3))
@@ -432,6 +448,30 @@ EVT_BEGIN(slot_event)
     SPAWN_EVENT(wall_roll)
     RETURN
 EVT_END()
+
+#ifdef TARGET_PC
+/* Puzzle help's bigger hint: the hits each switch still needs, from the left (slot00 at x -80 to slot03 at 80), for
+   the pattern slot_event waits for (270, 180, 0, 90), from the panels' angles now (a panel mid-turn: as it ends) */
+static int port_puzzle_numbers(int* out, int max) {
+    static const int kTarget[4] = {270, 180, 0, 90};
+    int i;
+    for (i = 0; i < 4 && i < max; i++) {
+        const int turn = ((kTarget[i] - (int)evtGetValue(NULL, GW(i))) % 360 + 360) % 360;
+        out[i] = (turn + 89) / 90;
+    }
+    return i;
+}
+
+/* Puzzle help's "solve it": the panels set to the pattern; slot_event's loop sees it and plays the wall's turn */
+static EVT_BEGIN(port_puzzle_solve)
+    SET_VALUE(GW(0), 270)
+    SET_VALUE(GW(1), 180)
+    SET_VALUE(GW(2), 0)
+    SET_VALUE(GW(3), 90)
+    WAIT_FRAMES(2)
+    RETURN
+EVT_END()
+#endif
 
 /**
  * Chest script for the Blue Key: Mario opens the chest and receives the Blue Key, Punio comments,
@@ -525,6 +565,9 @@ EVT_BEGIN(mri_09_init_evt)
         CALL(evt_mobj_switch_red, 1, STRING("slot01"), -30, 0, 135, PTR(slot01_event), 0)
         CALL(evt_mobj_switch_red, 1, STRING("slot02"), 30, 0, 135, PTR(slot02_event), 0)
         CALL(evt_mobj_switch_red, 1, STRING("slot03"), 80, 0, 135, PTR(slot03_event), 0)
+#ifdef TARGET_PC
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_MRI09, PTR(port_puzzle_solve), 0, PTR(port_puzzle_numbers))
+#endif
 #if VERSION >= VERSION_JP
         CALL(evt_paper_entry, STRING("OFF_d_roll_down"))
         CALL(evt_paper_entry, STRING("OFF_d_roll_up"))

@@ -24,12 +24,15 @@
 #include "port/gameplus.h"
 #include "port/luigi.h"
 #include "port/music.h"
+#include "port/niceties.h"
 #include "port/pm64_sfx.h"
 #include "port/remake_sfx.h"
+#include "port/sound_pack.h"
 #include "port/play_as_voice.h"
 #include "port/companion_menu.h"
 #include "port/captions.h"
 #include "port/sound_shuffle.h"
+#include "port/sfx_levels.h"
 #include "port/platform.h"
 #include "port/statesync.h"
 #include "port/view.h"
@@ -10160,6 +10163,34 @@ int portPsndSfxCount(void) {
 const char* portPsndSfxName(int i) {
     return i >= 0 && i < PSSFX_COUNT && pssfxlist[i].fxId != 0 ? pssfxlist[i].name : "";
 }
+int portPsndSfxInfo(int i, unsigned* fxId, int* volume, int* pitch) {
+    if (i < 0 || i >= PSSFX_COUNT || pssfxlist[i].fxId == 0) {
+        return 0;
+    }
+    *fxId = pssfxlist[i].fxId;
+    *volume = pssfxlist[i].volume;
+    *pitch = pssfxlist[i].pitch;
+    return 1;
+}
+
+/* A name word read as an id (SFX_NAME_IS_ID) whose index (index & mask) is past its table's count: 0, the table's
+ * silent first entry, as a name it hasn't got. With host memory under 2 GiB (port/include/port/low_address.h) a
+ * name in a stack buffer that isn't text, such as the crowd noise's empty one with nobody in the stands, is read as
+ * an id, its address: past the end of pssfxlist, that read garbage and crashed (#134). Logged once each kind;
+ * tests look for "[sfx] an id past the list". */
+static s32 portPsndIdInRange(s32 id, s32 mask, s32 count, const char* what) {
+    static int sLogged[3];
+    const int k = what[0] == 's' ? 0 : what[0] == 'b' ? 1 : 2;
+    if (id >= 0 && (id & mask) < count) {
+        return id;
+    }
+    if (!sLogged[k]) {
+        sLogged[k] = 1;
+        printf("[sfx] an id past the list: %s 0x%x (of %d), plays nothing\n", what, (unsigned)id, (int)count);
+        fflush(stdout);
+    }
+    return 0;
+}
 #endif
 
 /**
@@ -10174,7 +10205,11 @@ s32 PORT_HOOKABLE(searchPSSFXList)(const char* name) {
 #endif
 
     if (SFX_NAME_IS_ID(name)) {
+#ifdef TARGET_PC
+        return portPsndIdInRange(SFX_NAME_ID(name), 0x1FFF, PSSFX_COUNT, "sound");
+#else
         return SFX_NAME_ID(name);
+#endif
     }
 #ifdef TARGET_PC /* "SOUND_X|SFX_Y": Paper Mario 64's X with Y as its stand-in (port/include/port/pm64_sfx.h) */
     name = portPm64SfxSplit(name, &pm64);
@@ -10185,8 +10220,29 @@ s32 PORT_HOOKABLE(searchPSSFXList)(const char* name) {
         }
         entry++;
     }
-    if (i >= PSSFX_COUNT) {
-        i = 0;
+    if (i >= PSSFX_COUNT || entry->fxId == 0) {
+#ifdef TARGET_PC
+        /* (a name the list hasn't got, or has with no sound (SFX_BOSS_KOOPA_ROAR1), plays nothing: logged once each,
+           so a feature's script asking for one is found; tests look for "[sfx] no such sound". The game's own ask
+           for a few with no sound, so those are "[sfx] a silent sound") */
+        if (name != NULL && name[0] != '\0' && strncmp(name, "SFX_", 4) == 0) {
+            static char sSeen[64][48];
+            static int sSeenCount;
+            int k;
+            for (k = 0; k < sSeenCount && strcmp(sSeen[k], name) != 0; k++) {
+            }
+            if (k == sSeenCount && sSeenCount < 64) {
+                snprintf(sSeen[sSeenCount++], sizeof(sSeen[0]), "%s", name);
+                printf(i < PSSFX_COUNT ? "[sfx] a silent sound: %s (in the list, with none)\n"
+                                       : "[sfx] no such sound: %s\n",
+                       name);
+                fflush(stdout);
+            }
+        }
+#endif
+        if (i >= PSSFX_COUNT) {
+            i = 0;
+        }
     }
 #ifdef TARGET_PC
     portPm64SfxNamed(i, pm64);
@@ -10268,6 +10324,7 @@ void PORT_HOOKABLE(psndMain)(void) {
 #ifdef TARGET_PC
         portSfxCuts(); /* the pick's clipped voices fade out (port/include/port/play_as_voice.h) */
         portMusicFollowSettings(); /* a soundtrack setting changed: the music playing follows it (port/music.h) */
+        portNicetiesFrame(); /* the Journal map's music back, the partners' voices (port/niceties.h) */
 #endif
         SoundMain();
     }
@@ -10302,6 +10359,9 @@ BOOL PORT_HOOKABLE(psndPushGroup)(void) {
     if (group > 11) {
         init_f = TRUE;
         SoundLoadDVD2Free();
+#ifdef TARGET_PC
+        portSfxLevelsScan(); /* the game's own sounds measured once, for the remake's (port/include/port/sfx_levels.h) */
+#endif
         return FALSE;
     }
     _psndPushGroup_trg = TRUE;
@@ -10725,7 +10785,11 @@ static inline s32 psndBGMSearch(char* name) {
     s32 i;
     entry = psbgmlist;
     if (SFX_NAME_IS_ID(name)) {
+#ifdef TARGET_PC
+        return portPsndIdInRange(SFX_NAME_ID(name), 0x7FFFFFFF, 0x106, "bgm");
+#else
         return SFX_NAME_ID(name);
+#endif
     }
     for (i = 0; i < 0x106; i++, entry++) {
         if (!strcmp(entry->name, name)) {
@@ -10743,7 +10807,11 @@ static inline void psndBGMSearchP(char* name, s32* pi) {
     SoundBGMEntry* entry;
     entry = psbgmlist;
     if (SFX_NAME_IS_ID(name)) {
+#ifdef TARGET_PC
+        *pi = portPsndIdInRange(SFX_NAME_ID(name), 0x7FFFFFFF, 0x106, "bgm");
+#else
         *pi = SFX_NAME_ID(name);
+#endif
         return;
     }
     for (*pi = 0; *pi < 0x106; (*pi)++, entry++) {
@@ -11556,10 +11624,12 @@ static void psndSFXMain(void) {
             /* (a sound Paper Mario 64's or the remake's plays in place of runs silently: port/include/port/pm64_sfx.h,
                port/include/port/remake_sfx.h; Paper Mario 64's first) */
             salPcTag(i + 1); /* (the slot its voices are: port/src/common/remake_sfx_pc.c checks the remake's by it) */
-            salPcCategory(portRemakeSfxCategory(
+            salPcCategory(portSoundPackCategory( /* (a mod's sound pack's first: port/include/port/sound_pack.h) */
                 i, sfx[0]->serial,
-                portPm64SfxCategory(i, sfx[0]->serial,
-                                    (sfx[0]->flags & PSND_SFX_ENV) ? PORT_MIX_AMBIENCE : PORT_MIX_SFX)));
+                portRemakeSfxCategory(
+                    i, sfx[0]->serial,
+                    portPm64SfxCategory(i, sfx[0]->serial,
+                                        (sfx[0]->flags & PSND_SFX_ENV) ? PORT_MIX_AMBIENCE : PORT_MIX_SFX))));
 #endif
             if (f & SFX_FLAG_STREAM) {
                 for (j = 0; j < 3; j++) {
@@ -11739,8 +11809,23 @@ static void psndSFXMain(void) {
                  : (f & SFX_FLAG_SONG) ? (s32)(u8)SoundSongGetVolCh(sfx[0]->channel)
                                        : (s32)SoundEfxGetVolume(sfx[0]->channel);
             pp = (sfx[0]->flags & PSND_SFX_3D) ? b[1] : sfx[0]->pan;
+            if (e->volume == 0) {
+                /* the game's own sound is silent (its entry's volume 0: Mario's field jump): a sound that takes its
+                   place (a sound pack's file, Paper Mario 64's, the remake's) plays at the level asked for, as if
+                   the entry were full, its distance as the game's would be; the game's own stays silent */
+                pv = (s32)sfx[0]->volume - (s32)sfx[0]->attenuation;
+                pv = pv < 0 ? 0 : pv > 127 ? 127 : pv;
+                if (sfx[0]->flags & PSND_SFX_3D) {
+                    u8 full[4];
+                    *((u32*)full) = calc3D(sfx[0]->listId, &sfx[0]->position, (u8)pv, sfx[0]->dist);
+                    pv = (full[0] * psnd.sfxVolume) / 100;
+                    pv = pv < 0 ? 0 : pv > 127 ? 127 : pv;
+                    pp = full[1];
+                }
+            }
             portPm64SfxSlot(i, sfx[0]->serial, pv, pp);
             portRemakeSfxSlot(i, sfx[0]->serial, pv, pp);
+            portSoundPackSlot(i, sfx[0]->serial, pv, pp);
         }
 #endif
     }
@@ -11808,6 +11893,11 @@ static s32 __psndSFXOn(const char* name, u8 vol, u8 pan, u16 pitch, Vec* pos, u3
     id = portSoundRemapSfx(id); /* the sound shuffle and the sound editor (port/include/port/sound_shuffle.h) */
 #endif
     sid = id & 0x1FFF;
+#ifdef TARGET_PC
+    if (sid >= PSSFX_COUNT) { /* (a feature's remap past the list: as one with no sound; #134) */
+        return -1;
+    }
+#endif
     entry = &pssfxlist[sid];
     if (entry->fxId == 0) {
         return -1;
@@ -11817,7 +11907,8 @@ static s32 __psndSFXOn(const char* name, u8 vol, u8 pan, u16 pitch, Vec* pos, u3
     }
 #ifdef TARGET_PC
     portCaptionSfx(entry->name, pos != NULL ? &pos->x : NULL); /* Captions for sounds (port/include/port/captions.h): shown only */
-    if (portPlayAsVoiceSpm(id, vol, pan)) {
+    /* (vol/pan 0xFF: the defaults, resolved here as below; raw, 0xFF pans his clip hard right) */
+    if (portPlayAsVoiceSpm(id, vol == 0xFF ? 0x7F : vol, pan == 0xFF ? entry->pan : pan)) {
         return -1; /* (Luigi's own Super Paper Mario clip plays instead: port/include/port/play_as_voice.h) */
     }
 #endif
@@ -11935,8 +12026,14 @@ static s32 __psndSFXOn(const char* name, u8 vol, u8 pan, u16 pitch, Vec* pos, u3
     sfx->lpf = 0x7D00;
     sfx->serial = ++psnd.sfxSerial;
 #ifdef TARGET_PC
-    portPm64SfxArm(idx, sfx->serial, entry->name, sid); /* Paper Mario 64's sound for it, if any (port/include/port/pm64_sfx.h) */
-    portRemakeSfxArm(idx, sfx->serial, entry->name, sid); /* the Switch remake's, if any (port/include/port/remake_sfx.h) */
+    if (portSoundPackArm(idx, sfx->serial, entry->name)) { /* a mod's sound pack's, if any (port/include/port/sound_pack.h) */
+        portPm64SfxArm(idx, sfx->serial, "", -1);    /* (theirs left unarmed for it) */
+        portRemakeSfxArm(idx, sfx->serial, "", -1);
+    } else {
+        portPm64SfxArm(idx, sfx->serial, entry->name, sid); /* Paper Mario 64's sound for it, if any (port/include/port/pm64_sfx.h) */
+        portRemakeSfxArm(idx, sfx->serial, entry->name, sid); /* the Switch remake's, if any (port/include/port/remake_sfx.h) */
+    }
+    portMusicSfxLog(entry->name, sfx->delay * PSND_FRAME_MS); /* (tests: $TTYD_SFX_LOG) */
 #endif
     idx |= psnd.sfxSerial << 8;
     return idx;
@@ -12054,6 +12151,7 @@ void PORT_HOOKABLE(psndSFXOff)(s32 id) {
 #ifdef TARGET_PC
     portPm64SfxOff(id & 0xFF); /* its Paper Mario 64 sound stops with it (port/include/port/pm64_sfx.h) */
     portRemakeSfxOff(id & 0xFF); /* and its remake one (port/include/port/remake_sfx.h) */
+    portSoundPackOff(id & 0xFF); /* and a mod's (port/include/port/sound_pack.h) */
 #endif
     if (sfx->flags & PSND_SFX_PENDING) {
         sfx->listId = -1;
@@ -12494,7 +12592,11 @@ BOOL PORT_HOOKABLE(psndENVOn)(u32 flags, const char* name) {
 static inline s32 psndENVSearch(const char** names, const char* name) {
     s32 id;
     if (SFX_NAME_IS_ID(name)) {
+#ifdef TARGET_PC
+        return portPsndIdInRange(SFX_NAME_ID(name), 0x7FFFFFFF, PSENV_COUNT, "env");
+#else
         return SFX_NAME_ID(name);
+#endif
     }
     for (id = 0; id < PSENV_COUNT; id++, names++) {
         if (strcmp(*names, name) == 0)

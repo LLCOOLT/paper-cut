@@ -22,6 +22,9 @@
 #include "driver/mapdrv.h"
 
 static s32 lock;
+#ifdef TARGET_PC
+#include "port/puzzle_help.h" /* Puzzle help: the tries and the "solve it" */
+#endif
 
 static USER_FUNC(sw_entry);
 static s32 sw_main(MapObjectEntry* mobj);
@@ -215,6 +218,26 @@ EVT_BEGIN(evt_sw_complete)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/* Puzzle help's "solve it": the three counts as if hit (the switches locked, as a hit does), then the switches'
+   own scene and the stairs */
+static USER_FUNC(port_puzzle_counts) {
+    (void)event;
+    (void)isFirstCall;
+    lock = 1;
+    evtSetValue(NULL, GW(0), 1);
+    evtSetValue(NULL, GW(1), 10);
+    evtSetValue(NULL, GW(2), 3);
+    return EVT_RETURN_DONE;
+}
+
+static EVT_BEGIN(port_puzzle_solve)
+    CALL(port_puzzle_counts)
+    CALL_CHILD(evt_sw_complete)
+    RETURN
+EVT_END()
+#endif
+
 /**
  * Adds one to the hit counter (GW(0), GW(1) or GW(2)) of the counting switch that was just hit,
  * chosen by the switch's name.
@@ -250,6 +273,10 @@ static s32 sw_cnt(MapObjectEntry* mobj) {
  */
 static void sw_reset(void) {
     MapObjectEntry* mobj;
+
+#ifdef TARGET_PC
+    portPuzzleHelpTry(PORT_PUZZLE_EKI06); /* one hit too many: a try gone wrong */
+#endif
 
     mobj = mobjNameToPtr("MOBJ_eki_06_su1");
     mobj->flags &= ~MOBJ_FLAG_NO_SHADOW;
@@ -431,6 +458,9 @@ EVT_BEGIN(eki_06_init_evt)
         CALL(sw_entry, STRING("MOBJ_eki_06_su3"), -240, 0, 40)
         CALL(sw_entry, STRING("MOBJ_eki_06_su2"), -140, 0, 40)
         CALL(sw_entry, STRING("MOBJ_eki_06_su1"), -40, 0, 40)
+#ifdef TARGET_PC
+        CALL(portEvtPuzzleRoom, PORT_PUZZLE_EKI06, PTR(port_puzzle_solve), 0, 0)
+#endif
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("origami"), MAPOBJ_FLAG_HIDE)
         CALL(evt_hitobj_onoff, STRING("a_ori"), 1, 0)
         CASE_DEFAULT

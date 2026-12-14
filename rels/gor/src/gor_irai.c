@@ -91,6 +91,10 @@ EvtWord* irai_end_event[30];
 extern EvtWord gor_irai_main[];
 extern EvtWord gor_irai_tenshu_main[];
 #ifdef TARGET_PC
+#include "port/troubles_more.h"
+#include "port/platform.h"
+#include "port/tr.h"
+#include <stdio.h>
 extern EvtWord portPlayerTroubleBoard[]; /* Player Troubles (port/include/port/player_trouble.h) */
 #endif
 
@@ -502,6 +506,21 @@ EVT_BEGIN(gor_irai_tenshu_main)
             CALL(evt_msg_continue)
             DEBUG_PUT_MSG(STRING("依頼メニューキャンセル"))
         END_IF
+#ifdef TARGET_PC
+        // Several Troubles at once (port/troubles_more.h): about one, or giving one up, with several held asks
+        // which one first (the one picked is made the Trouble taken)
+        IF_INT_NOT_EQUAL(LW(0), -1)
+            IF_INT_LESS(LW(0), 2)
+                SET_VALUE(LW(13), LW(0))
+                CALL_CHILD(portTroubleClerkWhich)
+                SET_VALUE(LW(0), LW(13))
+                IF_INT_EQUAL(LW(15), 0)
+                    CALL(evt_msg_continue)
+                    SET_VALUE(LW(0), -1)
+                END_IF
+            END_IF
+        END_IF
+#endif
         // About this trouble: he reminds Mario of the status of the current request.
         IF_INT_EQUAL(LW(0), 0)
             SET_VALUE(LW(10), GSW(GSW_TROUBLE_ACTIVE))
@@ -582,6 +601,9 @@ static void irai_flag_disp(void) {
 
 /** Script helper that starts a request: clears its working flags. */
 static USER_FUNC(irai_start_func) {
+#ifdef TARGET_PC
+    portTroubleTake((int)event->lwData[11]); /* (the Trouble taken until now keeps its flags aside: troubles_more.h) */
+#endif
     irai_flag_clear();
     return EVT_RETURN_DONE;
 }
@@ -744,11 +766,28 @@ static USER_FUNC(irai_main_func) {
             portSceneSkipListening(); /* the board takes the buttons (port/scene_skip.h) */
             portMenuMark(1);          /* B closes it on every controller (port/include/port/menu_buttons.h) */
 #endif
+#ifdef TARGET_PC
+            /* Several Troubles at once (port/troubles_more.h): up to three held; A on one that can't be taken now
+               (the list full) buzzes */
+            if ((keyGetButtonTrg(0) & PAD_BUTTON_A) && portTroubleCanTake(wp->list[wp->cursor])) {
+                psndSFXOn((const char*)0x12);
+                wp->state = 100;
+                break;
+            }
+            if ((keyGetButtonTrg(0) & PAD_BUTTON_A) && !portTroubleHeld(wp->list[wp->cursor]) &&
+                !swGet(wp->list[wp->cursor] + GSWF_TROUBLE_SOLVED_BASE)) {
+                psndSFXOn((const char*)0x20014);
+                printf("[troubles] the board: #%d can't be taken now (%s)\n", (int)wp->list[wp->cursor],
+                       portTroublesMoreOn() ? "three held" : "one held");
+                fflush(stdout);
+            }
+#else
             if ((keyGetButtonTrg(0) & PAD_BUTTON_A) && swByteGet(GSW_TROUBLE_ACTIVE) == 0 && !swGet(wp->list[wp->cursor] + GSWF_TROUBLE_SOLVED_BASE)) {
                 psndSFXOn((const char*)0x12);
                 wp->state = 100;
                 break;
             }
+#endif
             if (keyGetButtonTrg(0) & PAD_BUTTON_B) {
                 psndSFXOn((const char*)0x13);
                 wp->state = 101;
@@ -890,6 +929,44 @@ static USER_FUNC(irai_end_func) {
     return EVT_RETURN_DONE;
 }
 
+#ifdef TARGET_PC
+/* Several Troubles at once and Troubles on the map (port/troubles_more.h): under the board's title, how many are
+ * taken (red, as their rows) and, with the map's notes on, what green means; the game's random numbers kept as they
+ * were (the font takes two a letter) */
+static void iraiLegendLine(f32 y, GXColor c, const char* t) {
+    const f32 room = 119.0f;
+    const f32 w = FontGetMessageWidth(t) * 0.7f;
+    FontDrawColor(c);
+    FontDrawScaleVec((Vec){w > room ? 0.7f * room / w : 0.7f, 0.7f, 0.7f});
+    FontDrawString(-272.0f, y, t);
+}
+
+static void iraiLegend(void) {
+    const u32 seed = portRandState();
+    const int more = portTroublesMoreOn();
+    const int notes = portTroubleNotesOn();
+    int ids[PORT_TROUBLES_MAX];
+    int n;
+    char line[96];
+    /* both off: the board is the game's own, with no extra window */
+    if (!more && !notes) {
+        return;
+    }
+    n = more ? portTroublesHeld(ids) : 0;
+    windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, 0xFF}, -280.0f, 70.0f, 135.0f,
+                          (more && notes) ? 78.0f : 46.0f, 12.0f);
+    FontDrawStart();
+    if (more) {
+        snprintf(line, sizeof(line), portTrGame("Taken: %d of %d"), n, PORT_TROUBLES_MAX);
+        iraiLegendLine(52.0f, (GXColor){0xFF, 0x00, 0x00, 0xFF}, line);
+    }
+    if (notes) {
+        iraiLegendLine(more ? 28.0f : 52.0f, (GXColor){0x10, 0x80, 0x28, 0xFF}, portTrGame("Green: you can go there"));
+    }
+    portRandSetState(seed);
+}
+#endif
+
 // US and PAL fit the window texts to their boxes (centred and squeezed); JP and the demos draw them as they are
 #if VERSION >= VERSION_US
 
@@ -967,6 +1044,9 @@ static void irai_window_disp(CameraId camera, void* param) {
     FontDrawEdge();
     iraiDrawCentered(msg2, 91.0f, 180.0f, 120.0f, 100.0f, scale2, trans2, w);
     FontDrawEdgeOff();
+#ifdef TARGET_PC
+    iraiLegend();
+#endif
     GXGetScissor(&left, &top, &width, &height);
     GXSetScissor(175, 98, 410, 304);
     FontDrawStart();
@@ -978,9 +1058,19 @@ static void irai_window_disp(CameraId camera, void* param) {
         } else {
             FontDrawColor((GXColor){0x00, 0x00, 0x00, 0xFF});
         }
+#ifdef TARGET_PC
+        /* Troubles on the map (port/troubles_more.h): one Mario can get to now in green; every one held red */
+        if (!swGet(wp->list[i] + GSWF_TROUBLE_SOLVED_BASE) && portTroubleNotesOn() && portTroubleReachable(wp->list[i])) {
+            FontDrawColor((GXColor){0x10, 0x80, 0x28, 0xFF});
+        }
+        if (portTroubleHeld(wp->list[i])) {
+            FontDrawColor((GXColor){0xFF, 0x00, 0x00, 0xFF});
+        }
+#else
         if (wp->list[i] == swByteGet(GSW_TROUBLE_ACTIVE)) {
             FontDrawColor((GXColor){0xFF, 0x00, 0x00, 0xFF});
         }
+#endif
         no = wp->list[i] - 1;
         iraiDrawFit(wp->client[no], -119.0f, wp->scroll + (140 - i * 30), 180.0f, w);
         iraiDrawFit(wp->contents[no], 51.0f, wp->scroll + (140 - i * 30), 260.0f, w);
@@ -1039,6 +1129,9 @@ static void irai_window_disp(CameraId camera, void* param) {
     FontDrawEdge();
     FontDrawString(115.0f, 180.0f, msg);
     FontDrawEdgeOff();
+#ifdef TARGET_PC
+    iraiLegend();
+#endif
     GXGetScissor(&left, &top, &width, &height);
     GXSetScissor(175, 98, 410, 304);
     FontDrawStart();
@@ -1050,9 +1143,19 @@ static void irai_window_disp(CameraId camera, void* param) {
         } else {
             FontDrawColor((GXColor){0x00, 0x00, 0x00, 0xFF});
         }
+#ifdef TARGET_PC
+        /* Troubles on the map (port/troubles_more.h): one Mario can get to now in green; every one held red */
+        if (!swGet(wp->list[i] + GSWF_TROUBLE_SOLVED_BASE) && portTroubleNotesOn() && portTroubleReachable(wp->list[i])) {
+            FontDrawColor((GXColor){0x10, 0x80, 0x28, 0xFF});
+        }
+        if (portTroubleHeld(wp->list[i])) {
+            FontDrawColor((GXColor){0xFF, 0x00, 0x00, 0xFF});
+        }
+#else
         if (wp->list[i] == swByteGet(GSW_TROUBLE_ACTIVE)) {
             FontDrawColor((GXColor){0xFF, 0x00, 0x00, 0xFF});
         }
+#endif
         no = wp->list[i] - 1;
         FontDrawString(-119.0f, iraiAddI(wp->scroll, 140 - i * 30), wp->client[no]);
         FontDrawString(51.0f, wp->scroll + (140 - i * 30), wp->contents[no]);

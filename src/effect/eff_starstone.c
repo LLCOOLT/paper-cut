@@ -18,6 +18,7 @@
 #include "eff/n64/eff_stardust_n64.h"
 #ifdef TARGET_PC
 #include "port/remake_fx.h" /* the PORT_REMAKE_FX_* calls past the entry line (effdrv.h has only that) */
+#include "port/remake_evf.h" /* the remake look's event filter marks */
 #endif
 
 static void effStarStoneDisp_2(CameraId cameraId, EffectEntry* effect);
@@ -835,6 +836,10 @@ static void effStarStoneDisp_2(CameraId cameraId, EffectEntry* effect) {
 /** Draws the star with the right model: the round stone for types 0 and 6, the two-half stone otherwise. */
 void effStarStoneDraw(CameraId cameraId, EffectEntry* effect) {
     EffStarStoneWork* w = effect->userdata;
+#ifdef TARGET_PC
+    /* PC port: the remake look's EventFilter mask over the stones its fill paints (portEvtRemakeEvfStarWhite) */
+    portRemakeEvfStarstoneMarkBegin();
+#endif
     switch (w->type) {
         case 0:
         case 6:
@@ -844,6 +849,9 @@ void effStarStoneDraw(CameraId cameraId, EffectEntry* effect) {
             effStarStoneDisp_2(cameraId, effect);
             break;
     }
+#ifdef TARGET_PC
+    portRemakeEvfStarstoneMarkEnd();
+#endif
 }
 
 /* gen_eff_layouts.py: begin */

@@ -2,10 +2,14 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/ac_cue.h"
+#include "port/coop_extras.h"   /* players 3 and 4's fighters: btlevtcmd_GetPartyId while one acts */
+#include "port/coop_partners.h" /* co-op's own partners: each player's Star Points for a foe */
 #include "port/pm64.h"
+#include "port/pm64_foes.h"
 #include "port/pixl.h" /* pixlBtlMoveCut */
 #include "port/rules.h"
 #include "port/statesync.h"
+#include "port/smart_foes.h"
 #include "port/together.h"
 #include "port/toggles.h"
 #endif
@@ -248,6 +252,7 @@ USER_FUNC(btlevtcmd_DrawLots) {
     }
 #ifdef TARGET_PC
     portStateSyncBattleDrawDone(event, event->unitId, &nv[0], count);
+    portSmartFoesDrawn(event, nv[0], count, alloc); /* (kept for a SmartPick after it; port/smart_foes.h) */
 #endif
     evtSetValue(event, index, nv[0]);
     BattleFree(alloc);
@@ -2352,6 +2357,18 @@ USER_FUNC(btlevtcmd_GetPartyId) {
             }
         }
     }
+#ifdef TARGET_PC
+    {
+        /* players 3 and 4's extra acting (port/coop_extras.h): the party is that fighter, never the first partner
+           on the side (the game's own): Change Partner's event shrank and killed the game's partner, and the
+           extra it swapped out stayed in the turn order, hidden (a crash at its next turn) */
+        BattleUnit* extra = (BattleUnit*)portCoopExtraActing();
+        if (extra != NULL && extra->alliance == alliance) {
+            unit = extra;
+            i = 0;
+        }
+    }
+#endif
     if (i >= 64) {
         evtSetValue(event, index, -1);
     } else {
@@ -2987,6 +3004,7 @@ USER_FUNC(btlevtcmd_GetExp) {
                                *(s32*)_battleWorkPointer->fbatInfo->setup->groupSetup);
     }
     val = portRulesExp(unit, val); // remake rules: a Bob-omb that blew up gives none
+    portCoopPartnersEnemyExp(unit); // co-op's own partners: the foe's Star Points by each player's own level
 #endif
     evtSetValue(event, index, val);
     return EVT_RETURN_DONE;
@@ -3783,6 +3801,7 @@ USER_FUNC(btlevtcmd_ChoiceSamplingEnemy) {
     b = args[2];
     BattleChoiceSamplingEnemy(targets, ((BattleWeapon*)weapon)->targetWeightFlags, &ra, &rb);
 #ifdef TARGET_PC
+    portSmartFoesTarget(targets, &ra, &rb); /* Smarter enemies: the weaker side (port/smart_foes.h) */
     portStateSyncBattleTargetDone(event, event->unitId, targets, &ra, &rb);
 #endif
     evtSetValue(event, a, ra);
@@ -3802,6 +3821,12 @@ USER_FUNC(btlevtcmd_GetSelectEnemy) {
     s32 b = args[1];
     BattleWorkTarget* t;
 
+#ifdef TARGET_PC
+    {
+        extern void portAcFramesTarget(void);
+        portAcFramesTarget(); /* (the move's start: its command timed from here, ac_help_check_pc.c) */
+    }
+#endif
     if (wp->weaponTargets.numTargets <= 0) {
         evtSetValue(event, a, -1);
         evtSetValue(event, b, -1);
@@ -4056,6 +4081,7 @@ USER_FUNC(btlevtcmd_AttackDeclare) {
 #ifdef TARGET_PC
     /* port/src/common/ac_cue_pc.c: an attack starts (the haptic guard cue of attacks that aren't jumps) */
     portAcCueAttack(BattleGetUnitPtr(_battleWorkPointer, id), BattleGetUnitPtr(_battleWorkPointer, unitIdx), args);
+    portPm64AttackDeclared(BattleGetUnitPtr(_battleWorkPointer, id), BattleGetUnitPtr(_battleWorkPointer, unitIdx));
 #endif
     evtSetValue(event, a, unitIdx);
     evtSetValue(event, b, partIdx);
@@ -4517,6 +4543,10 @@ USER_FUNC(btlevtcmd_StartWaitEvent) {
 #ifdef TARGET_PC
     PC_UNIT_OR_DONE(unit);
     pixlBtlAfterMove(unit); /* (a Pixl's turn over: back home, shown and plain? port/pixl.h) */
+    {
+        extern void portAcFramesEnd(void);
+        portAcFramesEnd();
+    }
 #endif
     if (unit->waitEventCode) {
         BattleRunWaitEvent(unit);
@@ -5464,6 +5494,12 @@ USER_FUNC(btlevtcmd_StartAC) {
     }
 #endif
     BattleActionCommandStart(wp);
+#ifdef TARGET_PC
+    {
+        extern void portAcFramesMark(BattleWork * wp, const char* what);
+        portAcFramesMark(wp, "started"); /* (how soon after the target, ac_help_check_pc.c) */
+    }
+#endif
     if (help && !(wp->actionCommands.acUnit->tokenFlags & TOKEN_FLAG_CONFUSED_ACTION)) {
         BattleAcHelpSetDispType(2);
 #ifdef TARGET_PC
@@ -6798,6 +6834,11 @@ USER_FUNC(btlevtcmd_WeaponAftereffect) {
         return EVT_RETURN_DONE;
     }
     wp->debug.flags |= (s32)portStateSyncBattleStageForce(); // tests: $TTYD_STAGE_FORCE (0 in play)
+    /* a shared online battle: the stage's rolls below (and the nozzles' turns they start) draw from the stage's
+       own numbers, alike in every game, never from the action's, which each game has spent otherwise by now
+       (statesync_battle_pc.c, portStateSyncBattleStageDrawBegin); elsewhere 0, the game's own as ever */
+    unsigned stageKeep = 0;
+    const int stageOwn = portStateSyncBattleStageDrawBegin(&stageKeep);
 #endif
     b = 0;
     a2 = 0;
@@ -6852,6 +6893,11 @@ USER_FUNC(btlevtcmd_WeaponAftereffect) {
             BattleStage_ObjectFallCheck();
         }
     }
+#ifdef TARGET_PC
+    if (stageOwn) {
+        portStateSyncBattleStageDrawEnd(stageKeep);
+    }
+#endif
     return EVT_RETURN_DONE;
 }
 

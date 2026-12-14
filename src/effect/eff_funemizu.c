@@ -11,6 +11,9 @@
 #include <string.h>
 #include "libc_decls.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/remake_fx.h" /* PORT_REMAKE_FX_POS (effdrv.h has only the entry line) */
+#endif
 
 static void effFunemizuMain(EffectEntry* effect);
 static void effFunemizuDisp(CameraId cameraId, EffectEntry* effect);
@@ -226,6 +229,8 @@ static void effFunemizuMain(EffectEntry* effect) {
         work->timer -= 1000;
     }
     if (work->type == 0 || work->type == 2) {
+        /* (the ship's wake is made at the origin and carried under Mario by mot_ship: the remake's set follows) */
+        PORT_REMAKE_FX_POS(effect, work->position.x, work->position.y, work->position.z);
         f = work->speed;
         a = f;
         b = f - 1.0f;

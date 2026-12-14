@@ -14,6 +14,7 @@
 #include <stdio.h>
 #ifdef TARGET_PC
 #include <stdlib.h> /* malloc: the pose buffer heap grows (testAlloc) */
+#include "port/superluigi.h"
 #endif
 
 #include <string.h>
@@ -3229,16 +3230,27 @@ MoaChain g_moamoa_chain_tbl[47] = {
 };
 
 //.bss
+#ifdef TARGET_PC
+/* PC port: the model matrix stack, one a level of a pose's group tree. The game's 32 is as deep as its own models
+ * go; Super Paper Mario's are deeper (Fracktail, a/e_zun_all: a chain of body segments, each its last's child, over
+ * 32 deep), and the levels past 32 were written over the work after the stack (wp's pose pointers): a crash reading
+ * 0xffffffffffffffff in dispProc as Fracktail came into view at 16:9 (L idea #59's first fight). A tree deeper than
+ * this still is drawn only to this depth (animTooDeep) */
+#define ANIM_MTX_STACK 256
+#else
+#define ANIM_MTX_STACK 32
+#endif
 #if VERSION <= VERSION_DEMO_JP
 // the demo defines these before animPoseDrawMtx, so its local static mtx is emitted first in .bss (target order mtx, g_modeling_mtx_stack, work, tanfTbl)
 f32 tanfTbl[0xB2];
 AnimationWork work;
-Mtx g_modeling_mtx_stack[32];
+Mtx g_modeling_mtx_stack[ANIM_MTX_STACK];
 #else
-extern Mtx g_modeling_mtx_stack[32];
+extern Mtx g_modeling_mtx_stack[ANIM_MTX_STACK];
 extern AnimationWork work;
 extern f32 tanfTbl[0xB2];
 #endif
+
 
 #ifdef TARGET_PC
 extern Vec blurPos[8];
@@ -3341,6 +3353,28 @@ static void portAnimPoolFull(const char* pool, const char* animName, const void*
 //.sbss
 Mtx* g_modeling_mtx;
 s32 g_modeling_mtx_lv;
+
+#ifdef TARGET_PC
+/* a group tree deeper than the matrix stack: drawn to its depth, said once a run for each model */
+static int animTooDeep(void) {
+    static const AnimationPoseData* sSaid[16];
+    static int sSaidCount;
+    const AnimationPoseData* data = wp->curPoseData;
+    int i;
+    if (g_modeling_mtx_lv < ANIM_MTX_STACK - 1) {
+        return 0;
+    }
+    for (i = 0; i < sSaidCount && sSaid[i] != data; i++) {
+    }
+    if (i == sSaidCount && sSaidCount < 16) {
+        sSaid[sSaidCount++] = data;
+        printf("[anim] %s: its group tree is deeper than %d levels: drawn to that depth\n",
+               data != NULL ? data->fileName : "?", ANIM_MTX_STACK);
+        fflush(stdout);
+    }
+    return 1;
+}
+#endif
 
 // local declarations
 void animPoseRefresh(void);
@@ -3480,6 +3514,156 @@ const void* portRemakeGuardTex(const void* data, int width, int height, int fmt)
 #else
 #define ANIM_TEX_DATA(p) (p)
 #define ANIM_TEX_TINT(h) ((h)->data)
+#endif
+#ifdef TARGET_PC
+/* PC port: a model texture's object kept from one draw to the next. Each GXInitTexObj makes a new object, and Aurora
+ * finds a new object's picture by hashing every byte of it (its mips too), then keeps the object for 600 frames:
+ * Star Haven's bosses, Sticker Star's and Super Paper Mario's models, carry textures of up to 4 MiB, bound for each
+ * of their up to 160 shapes, and with all of them there Aurora's GX thread spent 62% of its time hashing the same
+ * pictures again (28-70 ms a frame, the perf_tik_hv_bosses row). The same object for the same texture finds Aurora's
+ * object cache at once, as a map's textures do. Only a texture straight from its loaded file (no worn, tinted or
+ * guard copy: those can change in place), and all are dropped when a texture file comes or goes, those in memory
+ * freed or moved with it (portAnimTexKeptDrop, portAnimTexKeptForget), so a new picture at an old one's address is
+ * hashed anew.
+ * Every size is kept, in a table big enough for a room full of bosses: it held only textures of 32 KB and up, in
+ * 256 places of which a texture could take 4, and with the bosses spread over the whole room (12-05, 12-06) more
+ * of them were drawn at once while Mario walked past than it held: a texture pushed out by another was made anew,
+ * and hashed whole, on each draw (2-4 MiB at a time), while every small texture drawn made one more of Aurora's
+ * objects (a frame's thousands of shapes, kept 600 frames each and walked every frame). */
+#define ANIM_TEX_KEEP_BITS 11
+#define ANIM_TEX_KEEP (1u << ANIM_TEX_KEEP_BITS)
+#define ANIM_TEX_KEEP_WAYS 8u
+typedef struct AnimTexKept {
+    const TEXHeader* hdr;
+    const void* data;
+    u32 gen;
+    u32 used; /* (sAnimTexKeptTick when last found or kept: the least recent one makes way) */
+    u16 width, height;
+    u32 format;
+    s32 wrapS, wrapT;
+    s32 minFilter, magFilter;
+    f32 lodBias;
+    u8 edgeLOD, minLOD, maxLOD;
+    GXTexObj obj;
+} AnimTexKept;
+static AnimTexKept sAnimTexKept[ANIM_TEX_KEEP];
+static u32 sAnimTexKeptGen = 1;
+static u32 sAnimTexKeptTick;
+/* the kept textures' texels all lie in [lo, hi) (since the last drop): a free elsewhere looks at none of them */
+static uintptr_t sAnimTexKeptLo = ~(uintptr_t)0, sAnimTexKeptHi;
+/* tests ($TTYD_ANIM_TEX_STATS=1): every 5 s, the objects found, made and pushed out, and the drops */
+static int sAnimTexStats = -1;
+static u32 sAnimTexFound, sAnimTexMade, sAnimTexPushed, sAnimTexDrops;
+static OSTime sAnimTexStatsAt;
+
+void portAnimTexKeptDrop(void) {
+    sAnimTexKeptGen++;
+    sAnimTexKeptLo = ~(uintptr_t)0;
+    sAnimTexKeptHi = 0;
+    sAnimTexDrops++;
+}
+
+void portAnimTexKeptForget(const void* lo, const void* hi) {
+    u32 i;
+    if ((uintptr_t)lo >= sAnimTexKeptHi || (uintptr_t)hi <= sAnimTexKeptLo) {
+        return;
+    }
+    for (i = 0; i < ANIM_TEX_KEEP; i++) {
+        AnimTexKept* k = &sAnimTexKept[i];
+        if (k->gen == sAnimTexKeptGen && (const u8*)k->data < (const u8*)hi &&
+            (const u8*)k->data + (u32)k->width * k->height * 4u > (const u8*)lo) { /* (4 a texel: every format's most) */
+            k->gen = 0;
+        }
+    }
+}
+
+static BOOL animTexKeptSame(const AnimTexKept* k, const TEXHeader* hdr, const void* data, s32 wrapS, s32 wrapT) {
+    return k->gen == sAnimTexKeptGen && k->hdr == hdr && k->data == data && k->width == hdr->width &&
+           k->height == hdr->height && k->format == hdr->format && k->wrapS == wrapS && k->wrapT == wrapT &&
+           k->minFilter == (s32)hdr->minFilter && k->magFilter == (s32)hdr->magFilter && k->lodBias == hdr->LODBias &&
+           k->edgeLOD == hdr->edgeLODEnable && k->minLOD == hdr->minLOD && k->maxLOD == hdr->maxLOD;
+}
+
+static void animTexStatsTick(void) {
+    OSTime now;
+    if (sAnimTexStats < 0) {
+        sAnimTexStats = getenv("TTYD_ANIM_TEX_STATS") != NULL;
+    }
+    if (!sAnimTexStats) {
+        return;
+    }
+    now = OSGetTime();
+    if (sAnimTexStatsAt == 0) {
+        sAnimTexStatsAt = now;
+    } else if (OSTicksToMilliseconds(now - sAnimTexStatsAt) >= 5000) {
+        printf("[anim] model textures' objects in 5 s: %u found kept, %u made, %u pushed out, %u drops\n",
+               (unsigned)sAnimTexFound, (unsigned)sAnimTexMade, (unsigned)sAnimTexPushed, (unsigned)sAnimTexDrops);
+        fflush(stdout);
+        sAnimTexFound = sAnimTexMade = sAnimTexPushed = sAnimTexDrops = 0;
+        sAnimTexStatsAt = now;
+    }
+}
+
+/* obj just made for hdr's texture at data (wrapS, wrapT): the one kept for it in its place (the same object as the
+ * last draw's), else this one kept */
+static void animTexObjKeep(GXTexObj* obj, const TEXHeader* hdr, const void* data, s32 wrapS, s32 wrapT) {
+    u32 at, i;
+    AnimTexKept* k;
+    AnimTexKept* way = NULL;
+    animTexStatsTick();
+    if (data == NULL || data != (const void*)hdr->data) {
+        return;
+    }
+    sAnimTexKeptTick++;
+    at = ((u32)((uintptr_t)data >> 5) * 2654435761u ^ (u32)((uintptr_t)hdr >> 2) * 2246822519u) >>
+         (32 - ANIM_TEX_KEEP_BITS);
+    for (i = 0; i < ANIM_TEX_KEEP_WAYS; i++) {
+        k = &sAnimTexKept[(at + i) & (ANIM_TEX_KEEP - 1)];
+        if (animTexKeptSame(k, hdr, data, wrapS, wrapT)) {
+            k->used = sAnimTexKeptTick;
+            *obj = k->obj;
+            sAnimTexFound++;
+            return;
+        }
+    }
+    for (i = 0; i < ANIM_TEX_KEEP_WAYS; i++) { /* (a free or stale place, else the least recently drawn) */
+        k = &sAnimTexKept[(at + i) & (ANIM_TEX_KEEP - 1)];
+        if (k->gen != sAnimTexKeptGen) {
+            way = k;
+            break;
+        }
+        if (way == NULL || sAnimTexKeptTick - k->used > sAnimTexKeptTick - way->used) {
+            way = k;
+        }
+    }
+    k = way;
+    if (k->gen == sAnimTexKeptGen) {
+        sAnimTexPushed++;
+    }
+    sAnimTexMade++;
+    k->hdr = hdr;
+    k->data = data;
+    k->gen = sAnimTexKeptGen;
+    k->used = sAnimTexKeptTick;
+    k->width = hdr->width;
+    k->height = hdr->height;
+    k->format = hdr->format;
+    k->wrapS = wrapS;
+    k->wrapT = wrapT;
+    k->minFilter = (s32)hdr->minFilter;
+    k->magFilter = (s32)hdr->magFilter;
+    k->lodBias = hdr->LODBias;
+    k->edgeLOD = hdr->edgeLODEnable;
+    k->minLOD = hdr->minLOD;
+    k->maxLOD = hdr->maxLOD;
+    k->obj = *obj;
+    if ((uintptr_t)data < sAnimTexKeptLo) {
+        sAnimTexKeptLo = (uintptr_t)data;
+    }
+    if ((uintptr_t)data + (uintptr_t)k->width * k->height * 4u > sAnimTexKeptHi) {
+        sAnimTexKeptHi = (uintptr_t)data + (uintptr_t)k->width * k->height * 4u;
+    }
+}
 #endif
 static void animSetMaterial_Texture(s32 texCount, s32* texIdRemap, AnimPoseTexEntry* pTexEntries, AnimTexMtx* animEntries, s32 texBindsCapacity, AnimTexBind* texBinds, AnimationTextureFile* texFile);
 static void dispProc(s32 parentId, s32 groupId, s32 xluStage, s32 nextKeyframe, f32 blend);
@@ -3639,7 +3823,11 @@ void animPoseRefresh(void) {
  * game's, and swapped in for its frames. The work holds the game's ag2tg
  * table (read only). */
 void portAnimWorkInit(AnimationWork* w) {
-    AnimationWork* game = wp;
+    /* (the game's own work, not wp: the second screen's frame swaps its work in before it makes it, so wp was w
+       itself, cleared below, and the table came out NULL: animGetTexName read through it, the dashboard's first
+       enemy picture crashed) */
+    AnimationWork* game = &work;
+    AnimationWork* was = wp;
     memset(w, 0, sizeof(*w));
     wp = w;
     wp->totalFiles = 64;
@@ -3654,13 +3842,18 @@ void portAnimWorkInit(AnimationWork* w) {
     wp->paperTexMode1 = 1;
     initTestHeap();
     wp->mp_ag2tg = game->mp_ag2tg;
-    wp = game;
+    wp = was;
 }
 
 AnimationWork* portAnimSwapWork(AnimationWork* w) {
     AnimationWork* old = wp;
     wp = w;
     return old;
+}
+
+/* (port/anim_pc.h) */
+int portAnimGamePool(void) {
+    return wp == &work;
 }
 #endif
 
@@ -3832,6 +4025,9 @@ have_pose:
 
             tex[0]->references++;
             tex[0]->handle = fileAlloc(textureName, 4);
+#ifdef TARGET_PC
+            portAnimTexKeptDrop(); /* (a texture file came: no kept object stands for its address) */
+#endif
         have_texture:
             file->textureId = pc[0];
         }
@@ -4193,6 +4389,7 @@ void animPoseSetAnim(s32 poseId, const char* animName, BOOL reset) {
         if (changed) {
             reset = TRUE; /* (the jump starts from its first frame, though the GameCube's stand plays on) */
         }
+        animName = portSlPoseAlias(animPoseGetBaseData(pose)->fileName, animName);
     }
 #endif
     animId = animPoseGetAnimIdx(animPoseGetBaseData(pose), animName);
@@ -4476,6 +4673,12 @@ static u8 sInterpBuffersKept[256];
 static s32 sInterpReleases[64];
 static int sInterpReleaseCount;
 static BOOL sInterpReleasing;
+/* (tests, $TTYD_INTERP_FIFO_CHECK: interp_aurora.c) the buffers the last animPoseInterpEnd changed back, and the
+ * poses the in-between frame posed first (never posed with their animation: their buffers as allocated) */
+BOOL gAnimPoseInterpCount PORT_HOST_DATA = FALSE;
+u32 gAnimPoseInterpChanged PORT_HOST_DATA = 0;
+u32 gAnimPoseInterpFresh PORT_HOST_DATA = 0;
+
 
 static void animPoseInterpKeep(void* p, size_t n) {
     if (p == NULL || n == 0) {
@@ -4499,6 +4702,7 @@ void animPoseInterpBegin(void) {
     }
     memcpy(sInterpPoses, wp->poses, size);
     memset(sInterpBuffersKept, 0, sizeof(sInterpBuffersKept));
+    gAnimPoseInterpFresh = 0;
     sInterpUsed = 0;
 }
 
@@ -4508,6 +4712,9 @@ static void animPoseInterpKeepBuffers(s32 poseId, AnimationPose* pose, Animation
         return;
     }
     sInterpBuffersKept[poseId] = 1;
+    if (gAnimPoseInterpCount && pose->lastFrameZero == -1) {
+        gAnimPoseInterpFresh++;
+    }
     animPoseInterpKeep(pose->bufferVtxPos, file->bufferPosNum * sizeof(Vec));
     animPoseInterpKeep(pose->vtxArrayPos, file->bufferPosNum * sizeof(Vec));
     animPoseInterpKeep(pose->bufferVtxNrm, file->bufferNrmNum * sizeof(Vec));
@@ -4525,14 +4732,19 @@ static void animPoseInterpKeepBuffers(s32 poseId, AnimationPose* pose, Animation
     }
 }
 
-/* After it: the buffers, then the pose table, as they were. */
+/* After it: the buffers, then the pose table, as they were. (Aurora draws from these buffers on its FIFO thread,
+ * behind the game: interp_aurora.c waits for it to catch up before this, #118.) */
 void animPoseInterpEnd(void) {
     size_t at = 0;
+    gAnimPoseInterpChanged = 0;
     while (at < sInterpUsed) {
         void* p;
         size_t n;
         memcpy(&p, sInterpKept + at, sizeof(void*));
         memcpy(&n, sInterpKept + at + sizeof(void*), sizeof(size_t));
+        if (gAnimPoseInterpCount && memcmp(p, sInterpKept + at + sizeof(void*) + sizeof(size_t), n) != 0) {
+            gAnimPoseInterpChanged++;
+        }
         memcpy(p, sInterpKept + at + sizeof(void*) + sizeof(size_t), n);
         at += sizeof(void*) + sizeof(size_t) + n;
     }
@@ -5997,9 +6209,19 @@ static void animSetMaterial_Texture(s32 texCount_, s32* texIdRemap_, AnimPoseTex
                     wrapT = (wrapFlags >> 1) & 1;
                 }
             }
+#ifdef TARGET_PC
+            {
+                void* texData = ANIM_TEX_TINT(hdr);
+                GXInitTexObj(&obj, texData, hdr->width, hdr->height, (GXTexFmt)hdr->format, wrapS, wrapT, hdr->minLOD != hdr->maxLOD);
+                hdr = desc->textureHeader;
+                GXInitTexObjLOD(&obj, hdr->minFilter, hdr->magFilter, hdr->minLOD, hdr->maxLOD, hdr->LODBias, (GXBool)0, hdr->edgeLODEnable, GX_ANISO_1);
+                animTexObjKeep(&obj, hdr, texData, wrapS, wrapT); /* (a big texture: the same object as before) */
+            }
+#else
             GXInitTexObj(&obj, ANIM_TEX_TINT(hdr), hdr->width, hdr->height, (GXTexFmt)hdr->format, wrapS, wrapT, hdr->minLOD != hdr->maxLOD);
             hdr = desc->textureHeader;
             GXInitTexObjLOD(&obj, hdr->minFilter, hdr->magFilter, hdr->minLOD, hdr->maxLOD, hdr->LODBias, (GXBool)0, hdr->edgeLODEnable, GX_ANISO_1);
+#endif
             GXLoadTexObj(&obj, (GXTexMapID)i[0]);
         }
 #ifdef TARGET_PC
@@ -6181,6 +6403,19 @@ inline BOOL animSetMaterial_ChangeTexture(AnimationPoseData* data, AnimPoseShape
  */
 static inline void animSetCullMode(s32 cullMode) {
     static s32 tbl[4] = {2, 1, 3, 0};
+#ifdef TARGET_PC
+    /* PC port: a made model's shape (port/anim_pc.h PORT_ANIM_CULL_OWN) culls by its own winding: its back or
+       front, the other way round while the modeling matrix mirrors it (a negative determinant) */
+    if (cullMode >= PORT_ANIM_CULL_OWN) {
+        Mtx* m = g_modeling_mtx;
+        const f32 det = (*m)[0][0] * ((*m)[1][1] * (*m)[2][2] - (*m)[1][2] * (*m)[2][1]) -
+                        (*m)[0][1] * ((*m)[1][0] * (*m)[2][2] - (*m)[1][2] * (*m)[2][0]) +
+                        (*m)[0][2] * ((*m)[1][0] * (*m)[2][1] - (*m)[1][1] * (*m)[2][0]);
+        cullMode = ((cullMode - PORT_ANIM_CULL_OWN) & 1) ^ (det < 0.0f ? 1 : 0);
+    } else if (cullMode < 0) {
+        cullMode = 3;
+    }
+#endif
     GXSetCullMode(tbl[cullMode]);
 }
 
@@ -6242,6 +6477,8 @@ static void materialProc(s32 shapeId, s32 xluStage) {
                         animBoxTexOf(draw, &boxTex);
                         portPm64ShapeTex(wp->curPose, shapeId, texCount, &boxTex);
                     }
+                    /* a marked character in a remake room: no GameCube light (the deferred light is its light) */
+                    portRemakeDeferredCharLight(wp->curPose->materialLightFlag);
 #endif
                 }
                 pose = wp->curPose;
@@ -6535,6 +6772,8 @@ static void renderProc(s32 shapeId, s32 unused) {
                         animBoxTexOf(draw, &boxTex);
                         portPm64ShapeTex(wp->curPose, shapeId, texCount, &boxTex);
                     }
+                    /* a marked character in a remake room: no GameCube light (the deferred light is its light) */
+                    portRemakeDeferredCharLight(wp->curPose->materialLightFlag);
 #endif
                 }
                 pose = wp->curPose;
@@ -6716,6 +6955,21 @@ static void materialProc(s32 shapeId, s32 xluStage);
  * pushes its node matrix, sets up its material and draws its shape.
  * Vivian, Marilyn and Beldam's hair and tail chains are bent towards their movement on the way.
  */
+#ifdef TARGET_PC
+/* a pose's joint bent further about its own z (radians), for an authored part animation (port/boss_tells.h: an
+ * other game's boss's bite); NULL: none */
+int (*gPortPoseJointBend)(const AnimationPose* pose, s32 groupId, f32* rad);
+
+static void portJointBend(s32 groupId) {
+    f32 rad;
+    if (gPortPoseJointBend != NULL && gPortPoseJointBend(wp->curPose, groupId, &rad)) {
+        Mtx r;
+        PSMTXRotRad(r, 'z', rad);
+        PSMTXConcat(*g_modeling_mtx, r, *g_modeling_mtx);
+    }
+}
+#endif
+
 static void dispProc(s32 parentId, s32 groupId, s32 xluStage, s32 nextKeyframe, f32 blend) {
     AnimPoseGroup* group;
     AnimPoseGroup* parent;
@@ -6727,6 +6981,11 @@ static void dispProc(s32 parentId, s32 groupId, s32 xluStage, s32 nextKeyframe, 
     if (groupId == -1) {
         return;
     }
+#ifdef TARGET_PC
+    if (animTooDeep()) {
+        return;
+    }
+#endif
     pose = wp->curPose;
     data = wp->curPoseData;
     group = &data->groups[groupId];
@@ -6734,6 +6993,18 @@ static void dispProc(s32 parentId, s32 groupId, s32 xluStage, s32 nextKeyframe, 
         pose = wp->curPose;
         node = (AnimPoseNode*)((u32*)pose->nodes + group->nodeId);
         if (group->useSSC) {
+#ifdef TARGET_PC
+            /* a model made from Sticker Star's (port/src/common/ss_model_make_pc.c): useSSC is 2 plus its parent
+             * group's index, whose own scale is taken off, flagged or not. parentId can't be used: a brother is
+             * drawn with the one before it as parentId */
+            if (group->useSSC >= 2 && group->useSSC - 2 < data->groupCount) {
+                AnimPoseNode* pnode =
+                    (AnimPoseNode*)((u32*)pose->nodes + data->groups[group->useSSC - 2].nodeId);
+                sx = pnode->scale.x;
+                sy = pnode->scale.y;
+                sz = pnode->scale.z;
+            } else
+#endif
             if (parentId == -1) {
                 sx = sy = sz = 1.0f;
             } else {
@@ -6751,6 +7022,9 @@ static void dispProc(s32 parentId, s32 groupId, s32 xluStage, s32 nextKeyframe, 
         } else {
             pushGXModelMtx_TransformNode__(node);
         }
+#ifdef TARGET_PC
+        portJointBend(groupId);
+#endif
         if (wp->curPose->flags & ANIM_POSE_FLAG_WORLD_POSITIONS) {
             Vec pos = {0.0f, 0.0f, 0.0f};
             pos.x = (*g_modeling_mtx)[0][3];
@@ -6767,7 +7041,7 @@ static void dispProc(s32 parentId, s32 groupId, s32 xluStage, s32 nextKeyframe, 
              * the world positions the game keeps; port/toggles.h) */
             f32 k;
             f32 c[3] = {node->rotationCenter.x, node->rotationCenter.y, node->rotationCenter.z};
-            if (portFunHeadScale(data, groupId, &k, c)) {
+            if (portFunHeadScale(data, groupId, &k, c) || portLuigiGroupScale(data, wp->curPose->bufferVtxPos, wp->curPose->animId, groupId, &k, c)) {
                 Mtx t;
                 PSMTXTrans(t, c[0], c[1], c[2]);
                 PSMTXConcat(*g_modeling_mtx, t, *g_modeling_mtx);
@@ -7013,7 +7287,7 @@ void _animPoseDrawMtx(AnimationPose* pose, Mtx matrix, s32 xluMode, f32 rotY, f3
 #ifdef TARGET_PC
             /* battery saver: the turn of each frame that wasn't drawn too (port/toggles.h) */
             int n;
-            for (n = portDrawFrames(); n > 1; n--) {
+            for (n = portDrawFramesPose(); n > 1; n--) {
                 pose->rotationY += 0.1f * (pose->peraTargetRotY - pose->rotationY);
             }
 #endif
@@ -7154,9 +7428,24 @@ void animPoseDrawMtx(s32 poseId, Mtx matrix, s32 xluMode, f32 rotY, f32 scale) {
 #ifdef TARGET_PC
     /* tests: the draws that follow named by the pose's model file (the lighting log, port/gxlog.h) */
     PORT_GXLOG_NAME(animPoseGetBaseDataId(poseId)->fileName);
-    /* Remake models: drawn as the remake's model (port/remake_3d.h) */
-    if (portRemakeModelDraw(poseId, matrix, xluMode, rotY, scale)) {
-        return;
+    {
+        static BOOL sCharMarked PORT_HOST_DATA = FALSE; /* (the pose drawn again below, marked: once) */
+        if (!sCharMarked) {
+            /* Remake models: drawn as the remake's model (port/remake_3d.h) */
+            if (portRemakeModelDraw(poseId, matrix, xluMode, rotY, scale)) {
+                return;
+            }
+            /* a GameCube-drawn character in a remake room (ours: the PM64, SPM and SS characters, the dojo, the
+               Toadettes; or any with no remake model): its pixels marked, so the deferred light lights them as the
+               remake's own characters (port/remake_3d.h portRemakeDeferredCharBegin) */
+            if (portRemakeDeferredCharBegin()) {
+                sCharMarked = TRUE;
+                animPoseDrawMtx(poseId, matrix, xluMode, rotY, scale);
+                sCharMarked = FALSE;
+                portRemakeDeferredCharEnd();
+                return;
+            }
+        }
     }
 #endif
     Mtx m1;
@@ -7330,6 +7619,9 @@ inline void animPoseFileRelease(s32 fileId) {
         if (tex->references <= 0) {
             fileFree(tex->handle);
             tex->active = FALSE;
+#ifdef TARGET_PC
+            portAnimTexKeptDrop(); /* (a texture file went: its kept objects with it) */
+#endif
         }
         fileFree(file->handle);
     }
@@ -7601,6 +7893,12 @@ static void animPaperPoseDispSub(s32 unused, AnimationPose* arg) {
     GXSetTexCopySrc(left, top, w, h);
     GXSetTexCopyDst(w, h, GX_TF_RGB5A3, GX_FALSE);
     pose->paperCapture0 = smartAlloc(GXGetTexBufferSize(w, h, GX_TF_RGB5A3, GX_FALSE, 0), 3);
+#ifdef TARGET_PC
+    if (!pose->paperCapture0) {
+        pose->paperCapture1 = 0;
+        return;
+    }
+#endif
     GXCopyTex(pose->paperCapture0->address, GX_TRUE);
     GXPixModeSync();
     GXInitTexObj(&pose->paperTexObj[0], pose->paperCapture0->address, w, h, GX_TF_RGB5A3, GX_CLAMP, GX_CLAMP, GX_FALSE);
@@ -7719,6 +8017,14 @@ void animPoseDisp_MakeExtTexture(const char* group, const char* anim, f32 frame,
     GXSetTexCopyDst(w, h, GX_TF_RGB5A3, GX_FALSE);
     anim_ext_tex_size += GXGetTexBufferSize(w, h, GX_TF_RGB5A3, GX_FALSE, 0);
     *image = smartAlloc(GXGetTexBufferSize(w, h, GX_TF_RGB5A3, GX_FALSE, 0), 1);
+#ifdef TARGET_PC
+    if (*image == NULL) {
+        /* PC port: smartAlloc returns NULL when the heap has no room: no texture (an empty box, *image NULL) */
+        *x0 = *y0 = *x1 = *y1 = 0;
+        *pose = backup;
+        return;
+    }
+#endif
     GXCopyTex((*image)->address, GX_TRUE);
     GXPixModeSync();
     GXInitTexObj(obj, (*image)->address, w, h, GX_TF_RGB5A3, GX_CLAMP, GX_CLAMP, GX_FALSE);
@@ -7856,6 +8162,11 @@ static void evalProc(s32 parentId, s32 groupId) {
     if (groupId == -1) {
         return;
     }
+#ifdef TARGET_PC
+    if (animTooDeep()) {
+        return;
+    }
+#endif
     pose = wp->curPose;
     data = wp->curPoseData;
     group = &data->groups[groupId];
@@ -7863,6 +8174,18 @@ static void evalProc(s32 parentId, s32 groupId) {
         pose = wp->curPose;
         node = (AnimPoseNode*)((u32*)pose->nodes + group->nodeId);
         if (group->useSSC) {
+#ifdef TARGET_PC
+            /* a model made from Sticker Star's (port/src/common/ss_model_make_pc.c): useSSC is 2 plus its parent
+             * group's index, whose own scale is taken off, flagged or not. parentId can't be used: a brother is
+             * drawn with the one before it as parentId */
+            if (group->useSSC >= 2 && group->useSSC - 2 < data->groupCount) {
+                AnimPoseNode* pnode =
+                    (AnimPoseNode*)((u32*)pose->nodes + data->groups[group->useSSC - 2].nodeId);
+                sx = pnode->scale.x;
+                sy = pnode->scale.y;
+                sz = pnode->scale.z;
+            } else
+#endif
             if (parentId == -1) {
                 sx = sy = sz = 1.0f;
             } else {
@@ -7880,6 +8203,9 @@ static void evalProc(s32 parentId, s32 groupId) {
         } else {
             pushGXModelMtx_TransformNode__(node);
         }
+#ifdef TARGET_PC
+        portJointBend(groupId);
+#endif
         if (wp->curPose->flags & ANIM_POSE_FLAG_WORLD_POSITIONS) {
             Vec pos = {0.0f, 0.0f, 0.0f};
             pos.x = (*g_modeling_mtx)[0][3];
@@ -8187,7 +8513,7 @@ const char* animPoseGetGroupName(s32 poseId, s32 group) {
 #if VERSION >= VERSION_JP
 f32 tanfTbl[0xB2];
 AnimationWork work;
-Mtx g_modeling_mtx_stack[32];
+Mtx g_modeling_mtx_stack[ANIM_MTX_STACK];
 #endif
 
 #ifdef TARGET_PC
@@ -8283,7 +8609,7 @@ float portAnimPoseStepTurn(int poseId, float rotY, float* flip) {
     if (pose->flags & ANIM_POSE_FLAG_INSTANT_TURN) {
         pose->rotationY = pose->peraTargetRotY;
     } else {
-        for (n = portDrawFrames() > 1 ? portDrawFrames() : 1; n > 0; n--) {
+        for (n = portDrawFramesPose() > 1 ? portDrawFramesPose() : 1; n > 0; n--) {
             pose->rotationY += 0.1f * (pose->peraTargetRotY - pose->rotationY);
         }
     }

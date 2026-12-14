@@ -5,6 +5,7 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/remake_icons.h"
+#include "port/side_jobs.h"
 #endif
 
 #include "manager/fontmgr.h"
@@ -1191,6 +1192,12 @@ USER_FUNC(evt_yuuranking_alloc) {
             }
             break;
     }
+#ifdef TARGET_PC
+    if (wp->mode == 1) {
+        // Pianta Parlor league (port/include/port/side_jobs.h): the result's medals and the week's target
+        portParlorLeagueResult(wp->type, wp->score, wp->max);
+    }
+#endif
     if (wp->mode == 0) {
         wp->dispFlags |= 4;
     }

@@ -10,13 +10,19 @@
 #include "port/brothers.h"
 #include "port/gameplus.h"
 #include "port/platform.h"
+#include "port/toggles.h" /* portDrawFrames */
 #include "port/qol.h"
 #include "port/battlex.h"
+#include "port/battle_aids.h"
+#include "port/battle_notes.h"
 #include "port/menu_tap.h"
+#include "port/remake_subparams.h" /* portRemakeSubParamsLevelUp: the level-up's light switches */
 #include "port/rules.h"
 #include "port/directors_cut.h"
 #include "port/brothers.h" /* Luigi as the partner: the field's partner kept after a battle he fought in its place */
 #include "port/players.h"  /* portPartySwapPartner: a battle with no partner empties the partner's slot only */
+#include "port/coop_partners.h" /* co-op's own partners: their Star Points, Mario's own partner back after */
+#include "port/coop_extras.h"   /* players 3 and 4's own fighters: their statuses, level-up and poses beside the partner's */
 // Enhancements (port/include/port/gameplus.h): the level-up screen takes the D-pad as well as the stick
 #define LVUP_DIR(stick, dpad) portLvupDir((stick), (dpad))
 // Higher stat caps (port/include/port/gameplus.h): the level-up's ceilings on HP, FP and BP
@@ -54,7 +60,7 @@
 #include "pmario_sound.h"
 #include "driver/msgdrv.h"
 #include "manager/fontmgr.h"
-#if VERSION >= VERSION_US
+#if VERSION >= VERSION_US || defined(TARGET_PC) /* (the PC's level-up fade reads gp on JP too) */
 #include "mario/mariost.h"
 #endif
 #include <stdio.h>
@@ -245,6 +251,21 @@ int portLvupStage(void) {
     }
 }
 
+/* the remake look's level-up select lamps (port/settings/hd/remake_3d_stage.h): 1 while the blocks are shown, *sel
+ * the block picked once the choice is up (else -1) */
+int portLvupLampState(int* sel) {
+    SeqEndWork* work;
+    *sel = -1;
+    if (_battleWorkPointer == NULL || (work = SEW(_battleWorkPointer)) == NULL ||
+        !(work->flags & SEQ_END_DISP_LVUP_OBJECTS)) {
+        return 0;
+    }
+    if (_battleWorkPointer->seqEndValue >= 0x7000012 && work->selected >= 0 && work->selected < 3) {
+        *sel = work->selected;
+    }
+    return 1;
+}
+
 /* tests (flows_pc.c's "lvup:N"): where block k is on the screen, in the 2D units; 0 when the blocks aren't up */
 int portLvupBlockPlace(int k, float* gx, float* gy) {
     SeqEndWork* work;
@@ -416,10 +437,15 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
             sBossBonusTimer = 0;
             if (BattleInformationGetResult(info) == 1) {
                 info->coins += portBattlexBattleWon(wp);
+                info->coins += portAudienceRequestBattleWon(); /* the crowd's request granted (port/battle_aids.h) */
                 portRulesBattleWon(wp); /* remake rules: boss coins */
                 sBossBonus = portRulesBossCoinsPaid();
             }
             portBattlexBattleOver(wp, BattleInformationGetResult(info));
+            /* Battle log (port/include/port/battle_notes.h): won, fled or lost */
+            portBattleLogEnd(BattleInformationGetResult(info) == 1   ? 1
+                             : BattleInformationGetResult(info) == 4 ? 2
+                                                                     : 0);
 #endif
             switch (BattleInformationGetResult(info)) {
                 case 1:
@@ -521,6 +547,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
                     BtlUnit_SetStatus(mario, i, 0, 0);
                 }
             }
+#ifdef TARGET_PC
+            portCoopExtrasEndStatuses(); /* players 3 and 4's own fighters too (port/include/port/coop_extras.h) */
+#endif
             if ((u32)mario->attributeFlags & UNIT_ATTR_VEILED) {
                 BattleUnit* p2 = BattleGetPartyPtr(wp);
                 EventEntry* e;
@@ -582,6 +611,7 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
 #ifdef TARGET_PC
             printf("[battle] star points won: %d (Mario level %d)\n", (int)work->exp, (int)pouch->level);
             fflush(stdout);
+            portCoopPartnersBattleWon(); /* co-op's own partners: each player's own Star Points (port/coop_partners.h) */
 #endif
             work->expDisp = work->exp;
             wp->dispFlags &= ~BATTLE_DISP_FLAG_STAR_POINTS;
@@ -637,6 +667,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
                         party->attackEventId = e->eventId;
                     }
                 }
+#ifdef TARGET_PC
+                portCoopExtrasVictoryEvents(); /* players 3 and 4's own fighters cheer too */
+#endif
                 if (!work->expEffect) {
                     work->expEffect = effPointGetEntry(0, 0.0f, 90.0f, 0.0f, work->exp, 0);
                 }
@@ -753,6 +786,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
             if (work->timer == 0) {
                 EventEntry* e = evtEntry(_curtain_close_event, 10, 0);
                 work->evtId = e->eventId;
+#ifdef TARGET_PC
+                portRemakeSubParamsLevelUp(1); /* (remake look: the stage's light to C1 as the curtain comes down) */
+#endif
                 BattleStatusWindowSystemOff();
                 psndBGMOff(PSND_FADE_HOLD);
                 psndBGMOn(PSND_CH(1), "BGM_BATTLE_WIN3");
@@ -948,24 +984,24 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
             pouch->level = pouch->level + 1;
             switch (work->selected) {
                 case 0:
-                    pouch->baseMaxHP = pouch->baseMaxHP + 5;
+                    pouch->baseMaxHP = pouch->baseMaxHP + PORT_KNOB(levelUpHp, 5);
                     break;
                 case 1:
-                    pouch->baseMaxFP = pouch->baseMaxFP + 5;
+                    pouch->baseMaxFP = pouch->baseMaxFP + PORT_KNOB(levelUpFp, 5);
                     break;
                 case 2:
-                    pouch->maximumBP = pouch->maximumBP + 3;
+                    pouch->maximumBP = pouch->maximumBP + PORT_KNOB(levelUpBp, 3);
                     break;
             }
 #ifdef TARGET_PC
             /* (a stat a trade left off the level-up's steps: held at its cap, not past it) */
-            if (pouch->baseMaxHP > LVUP_CAP(0) && pouch->baseMaxHP - 5 < LVUP_CAP(0)) {
+            if (pouch->baseMaxHP > LVUP_CAP(0) && pouch->baseMaxHP - PORT_KNOB(levelUpHp, 5) < LVUP_CAP(0)) {
                 pouch->baseMaxHP = (s16)LVUP_CAP(0);
             }
-            if (pouch->baseMaxFP > LVUP_CAP(1) && pouch->baseMaxFP - 5 < LVUP_CAP(1)) {
+            if (pouch->baseMaxFP > LVUP_CAP(1) && pouch->baseMaxFP - PORT_KNOB(levelUpFp, 5) < LVUP_CAP(1)) {
                 pouch->baseMaxFP = (s16)LVUP_CAP(1);
             }
-            if (pouch->maximumBP > LVUP_CAP(2) && pouch->maximumBP - 3 < LVUP_CAP(2)) {
+            if (pouch->maximumBP > LVUP_CAP(2) && pouch->maximumBP - PORT_KNOB(levelUpBp, 3) < LVUP_CAP(2)) {
                 pouch->maximumBP = (s16)LVUP_CAP(2);
             }
 #endif
@@ -991,6 +1027,7 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
 #ifdef TARGET_PC
             portLevelUpHealParty(); /* every partner who has joined (port/include/port/qol.h) */
             portBrothersLevelUp(); /* Brothers mode: Luigi full, with the new maximums (port/include/port/brothers.h) */
+            portCoopExtrasLevelUp(); /* players 3 and 4's own fighters full (port/include/port/coop_extras.h) */
 #endif
             fd = wp->fbatInfo->setup;
             ok = 1;
@@ -1023,6 +1060,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
             if (party) {
                 effRecoveryEntry(4, 0, party->position.x, 40.0f + party->position.y, party->position.z);
             }
+#ifdef TARGET_PC
+            portCoopExtrasLevelUpEffects();
+#endif
             break;
         }
         case 0x7000016:
@@ -1042,6 +1082,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
         case 0x7000017: {
             EventEntry* e;
             if (!_get_rank_data(pouch->level)) {
+#ifdef TARGET_PC
+                portRemakeSubParamsLevelUp(3); /* (remake look: the stage's light back to default as it ends) */
+#endif
                 SS(0x700001C);
                 break;
             }
@@ -1053,6 +1096,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
         case 0x7000018:
             if (evtCheckID(work->rankUpEvtId))
                 break;
+#ifdef TARGET_PC
+            portRemakeSubParamsLevelUp(3); /* (remake look: the stage's light back to default once the rank-up is over) */
+#endif
             SS(0x700001C);
             break;
         case 0x7000019: {
@@ -1090,6 +1136,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
                     BtlUnit_SetBodyAnimType(BattleGetPartyPtr(wp), 0x2A);
                 }
             }
+#ifdef TARGET_PC
+            portCoopExtrasVictoryPose(); /* players 3 and 4's own fighters too */
+#endif
             SS(0x700001B);
             break;
         case 0x700001B:
@@ -1146,6 +1195,21 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
             BattleSetSeq(wp, (BattleSequence)0, 4);
             mw = marioGetPtr();
             mw->dispFlags &= ~MARIO_DISP_FLAG_HIDDEN;
+#ifdef TARGET_PC
+            {
+                // Co-op's own partners (player 2's took the partner's slot) or the partner relay (a companion came
+                // in free): Mario's own partner is the field's again (port/coop_partners.h), whichever fought last.
+                // (Said as the one it was: a relay battle's line once read "own partners", with those off)
+                const s32 mine = portCoopPartnersFieldPartner();
+                if (mine >= 0) {
+                    printf("[coop] %s: after the battle Mario's partner %d is his again (%d fought last)\n",
+                           portCoopOwnPartnersOn() ? "own partners" : "the relay", (int)mine, kind ? (int)id : 0);
+                    fflush(stdout);
+                    id = mine;
+                    kind = mine;
+                }
+            }
+#endif
             if (kind)
                 marioPartyEntry((PartyId)id);
 #ifdef TARGET_PC
@@ -2408,6 +2472,12 @@ static USER_FUNC(_lvup_object_noselect_delete) {
     return 2;
 }
 
+#ifdef TARGET_PC
+/* the remake plates' bake fade (lvupPlateRemake): the picked block's plate and the frame its move began; -1 none */
+static s32 sLvupFadeSel = -1;
+static u32 sLvupFadeFrom;
+#endif
+
 /**
  * Script helper from _jump_event: carries the chosen level-up block over Mario's X and Z in 60 frames
  * while spinning it six full turns.
@@ -2419,6 +2489,10 @@ static USER_FUNC(_lvup_object_select_move) {
     SeqEndObj* obj = &work->objs[sel];
 
     if (isFirstCall) {
+#ifdef TARGET_PC
+        sLvupFadeSel = sel;
+        sLvupFadeFrom = gp->retraceCount;
+#endif
         event->userWork[0] = 0;
         event->userWork[1] = 60;
         event->userWork[2] = obj->pos.x;
@@ -2518,6 +2592,10 @@ static USER_FUNC(_lvup_select_object_init) {
     }
 
     work->flags |= SEQ_END_DISP_LVUP_OBJECTS;
+#ifdef TARGET_PC
+    sLvupFadeSel = -1; /* (no plate picked yet: every plate at its first bake) */
+    portRemakeSubParamsLevelUp(2); /* (remake look: the stage's light to C2 as the curtain goes up) */
+#endif
     return 2;
 }
 
@@ -2560,21 +2638,29 @@ static s32 _keta_get(s32 n) {
 #endif
 #ifdef TARGET_PC
 #include "port/remake_theatre.h"
+#include <stdlib.h> /* getenv */
 void btlDispGetTexSize(u32 id, u16* width, u16* height);
 /* Remake theatre (packet B1): the HP, FP and BP blocks as the remake's level-up plates (mobj/battle
  * Mobj_StgLvUpPlateA/B/C: A HP, B FP, C BP by the remake's order, a guess), in place of the block's picture and its
  * label, at the block's matrix: the plate as tall as the GameCube's picture, standing at its bottom edge (the
- * plates stand on their origin: a guess). C1 waiting, C3 once picked (paramDisp 2, 4, 5: a guess; C2 unused); the
- * block's colour (dimmed, lit) tints it. The numbers under it stay the game's (remake digits by the icons).
+ * plates stand on their origin: a guess). The block's colour (dimmed, lit) tints it. The numbers under it stay the
+ * game's (remake digits by the icons).
  * Drawn unlit, as the GameCube's pictures are: the plates are signs that glow in the remake (their own added-light
  * decals and bloom bone), and lit by the stage during the level-up (its stage dimmed for the spotlight) they came out
  * black squares (rmlight audit 11-26, hei_01_levelup).
+ * The decided plate shows through its materials' bake fade, the remake's: on the picked stat's plate only, from the
+ * frame its block starts to fly to Mario (_lvup_object_select_move), the mix of its two baked maps (param_0f) goes
+ * from 0 (the first) to 1 (the second) in a straight line over 60 frames, then after 10 frames the plate bobs once
+ * (a 20-frame sine); the other plates keep the first map. Each plate rests at its C1 clip.
+ * REMAKE_GAP(12.4): the bob's height is not known: 4 units up and back here.
+ * $TTYD_REMAKE_PLATEFADE=0: no fade, the old stand-in (C1 waiting, C3 once picked: paramDisp 2, 4, 5).
  * 0: the GameCube's picture. $TTYD_REMAKE_THEATRE=0 off. */
 static int lvupPlateRemake(SeqEndObj* o, s32 n, Mtx m) {
     static const char* const kPlates[3] = {"mobj/battle/Mobj_StgLvUpPlateA_btl", "mobj/battle/Mobj_StgLvUpPlateB_btl",
                                            "mobj/battle/Mobj_StgLvUpPlateC_btl"};
+    static int fadeOn = -1;
     u16 w, h;
-    f32 rh;
+    f32 rh, mix = 0.0f, lift = 0.0f;
     Mtx place, t;
     unsigned char tint[4];
     CameraEntry* cam = camGetCurPtr();
@@ -2585,15 +2671,39 @@ static int lvupPlateRemake(SeqEndObj* o, s32 n, Mtx m) {
     if (rh <= 0.0f) {
         return 0;
     }
+    if (fadeOn < 0) {
+        const char* e = getenv("TTYD_REMAKE_PLATEFADE");
+        fadeOn = e == NULL || e[0] != '0';
+    }
+    /* (the fade only over a remake battle stage, the remake rooms on: with them off the old clips, as the remake look
+     * has always drawn the plates) */
+    const int fadeHere = fadeOn && portRemake3dRoomActive();
+    if (fadeHere && n == sLvupFadeSel) {
+        const u32 k = gp->retraceCount - sLvupFadeFrom;
+        mix = k >= 60 ? 1.0f : (f32)k / 60.0f;
+        if (k >= 70 && k < 90) {
+            f32 s, c;
+            sincosf(&s, &c, 180.0f * (f32)(k - 70) / 20.0f);
+            lift = 4.0f * s;
+        }
+    }
     btlDispGetTexSize(VERSION_PICK(0x24, 0x31) + n, &w, &h);
     (void)w;
     PSMTXTrans(t, 0.0f, -0.5f * (f32)h, 0.0f);
     PSMTXConcat(m, t, place);
+    if (lift != 0.0f) {
+        PSMTXTrans(t, 0.0f, lift, 0.0f);
+        PSMTXConcat(t, place, place);
+    }
     tint[0] = o->color.r;
     tint[1] = o->color.g;
     tint[2] = o->color.b;
     tint[3] = o->color.a;
-    return portRemake3dTheatreDraw(kPlates[n], (o->paramDisp == 2 || o->paramDisp >= 4) ? "C3" : "C1", 0.0f, place,
+    if (fadeHere) {
+        portRemake3dTheatreNextBake(mix);
+    }
+    return portRemake3dTheatreDraw(kPlates[n],
+                                   !fadeHere && (o->paramDisp == 2 || o->paramDisp >= 4) ? "C3" : "C1", 0.0f, place,
                                    cam->view, (f32)h / rh, tint, REMAKE_THEATRE_HOLD);
 }
 /* the blocks' depth pass (dispdrv.h portDispDepthPassBegin): the GameCube's pictures again, into the depth alone,
@@ -2652,6 +2762,14 @@ static void _lvup_select_object_disp(CameraId camId, void* param) {
                 obj->paramDisp = 5;
                 obj->blinkTimer = 1;
             case 5:
+#ifdef TARGET_PC
+                /* (and the game frames left undrawn since the one drawn before: port/toggles.h portDrawFrames) */
+                obj->blinkTimer -= (u8)((portDrawFrames() - 1) % 8);
+                if ((s8)obj->blinkTimer <= 0) {
+                    obj->blinkTimer += 8;
+                    obj->blinkOn = !obj->blinkOn;
+                }
+#endif
                 obj->blinkTimer--;
                 if (obj->blinkTimer == 0) {
                     obj->blinkTimer = 8;
@@ -2703,6 +2821,13 @@ static void _lvup_select_object_disp(CameraId camId, void* param) {
                     iconDispGxCol(m3, 0, ICON_163, obj->color);
                 }
             } else if (obj->paramDisp == 2 || obj->paramDisp == 5) {
+#ifdef TARGET_PC
+                /* PC port, the remake's plates: once picked (5) the new value goes as the plate drops and the MAX
+                   recovery plays over Mario, where the number sat on the MAX sprite; the HUD already shows it */
+                if (obj->paramDisp == 5 && sLvupPlated[i]) {
+                    continue;
+                }
+#endif
                 pos2 = obj->pos;
                 pos2.x = pos2.x + ((_keta_get(obj->nextValue) * 8) / 2 - 4.0f);
                 pos2.y = pos2.y - (96.0f * obj->scale.y + 2.0f);

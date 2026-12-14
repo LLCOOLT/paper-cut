@@ -935,6 +935,11 @@ static void sun_tev(MapTevCallbackInfo* info) {
     if (ind_lp == NULL) {
         ind_lp = smartAlloc(GXGetTexBufferSize(64, 64, GX_TF_IA8, GX_FALSE, 0), 1);
     }
+#ifdef TARGET_PC
+    if (ind_lp == NULL) {
+        return; /* PC port: smartAlloc returns NULL when the heap has no room: no haze until there is (tried again next frame) */
+    }
+#endif
     buf = ind_lp->address;
     for (i = 0; i < 64; i++) {
         for (j = 0; j < 64; j++) {

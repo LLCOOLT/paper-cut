@@ -166,7 +166,7 @@ static EVT_BEGIN(garawaru_talk)
         // While Bobbery is being rescued, he comments on the admiral's plight.
         CALL(evt_msg_print, 0, STRING("stg5_muj_32_02"), 0, STRING("me"))
         CASE_EQUAL(STORY_STG5_18_01_BOBBERY_JOINS)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_NOT_EQUAL(LW(0), 3)
             // With Bobbery in the party, he greets the captain and spots Bobbery.
             CALL(evt_msg_print, 0, STRING("stg5_muj_71_05"), 0, STRING("me"))
@@ -174,7 +174,7 @@ static EVT_BEGIN(garawaru_talk)
             CALL(evt_msg_print, 0, STRING("stg5_muj_71_04"), 0, STRING("me"))
         END_IF
         CASE_BETWEEN(STORY_STG5_18_02_FLAVIOS_FAVOR_2, STORY_STG5_18_03_MARCOS_JEWEL)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_NOT_EQUAL(LW(0), 3)
             // He grows suspicious of the skull rock.
             CALL(evt_msg_print, 0, STRING("stg5_muj_90_02"), 0, STRING("me"))
@@ -182,14 +182,14 @@ static EVT_BEGIN(garawaru_talk)
             CALL(evt_msg_print, 0, STRING("stg5_muj_90_02_01"), 0, STRING("me"))
         END_IF
         CASE_BETWEEN(STORY_STG5_19_SKULL_ROCK, STORY_STG5_34_KICKED_OFF)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_NOT_EQUAL(LW(0), 3)
             CALL(evt_msg_print, 0, STRING("stg5_muj_90_13"), 0, STRING("me"))
         ELSE
             CALL(evt_msg_print, 0, STRING("stg5_muj_90_132_01"), 0, STRING("me"))
         END_IF
         CASE_BETWEEN(STORY_STG5_58_FAIR_WINDS, STORY_STG5_61_FRANKLYS_HOUSE)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_NOT_EQUAL(LW(0), 3)
             // After the departure, he reacts to the Piantas' commotion.
             CALL(evt_msg_print, 0, STRING("stg5_muj_149"), 0, STRING("me"))
@@ -197,14 +197,14 @@ static EVT_BEGIN(garawaru_talk)
             CALL(evt_msg_print, 0, STRING("stg5_muj_1492_01"), 0, STRING("me"))
         END_IF
         CASE_BETWEEN(STORY_STG5_62_AN_ILL_DON_PIANTA, STORY_STG5_64_LOST_WEDDING_RING)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_NOT_EQUAL(LW(0), 3)
             CALL(evt_msg_print, 0, STRING("stg5_muj_150"), 0, STRING("me"))
         ELSE
             CALL(evt_msg_print, 0, STRING("stg5_muj_1502_01"), 0, STRING("me"))
         END_IF
         CASE_EQUAL(STORY_STG5_64_01_WEDDING_RING_DELIVERY)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_NOT_EQUAL(LW(0), 3)
             CALL(evt_msg_print, 0, STRING("stg5_muj_151"), 0, STRING("me"))
         ELSE
@@ -221,14 +221,14 @@ static EVT_BEGIN(garawaru_talk)
             END_IF
         END_IF
         IF_INT_EQUAL(LF(0), 0)
-            CALL(evt_mario_get_party, LW(0))
+            CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
             IF_INT_NOT_EQUAL(LW(0), 3)
                 CALL(evt_msg_print, 0, STRING("stg5_muj_152"), 0, STRING("me"))
             ELSE
                 CALL(evt_msg_print, 0, STRING("stg5_muj_1522_01"), 0, STRING("me"))
             END_IF
         ELSE
-            CALL(evt_mario_get_party, LW(0))
+            CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
             IF_INT_NOT_EQUAL(LW(0), 3)
                 CALL(evt_msg_print, 0, STRING("stg7_muj_01"), 0, 0)
             ELSE
@@ -236,7 +236,7 @@ static EVT_BEGIN(garawaru_talk)
             END_IF
         END_IF
         CASE_LESS(STORY_STG8_16_SHADOW_QUEEN)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_NOT_EQUAL(LW(0), 3)
             // Late in the game, he remarks that the camp is quiet but dull.
             CALL(evt_msg_print, 0, STRING("stg5_muj_153"), 0, STRING("me"))
@@ -244,7 +244,7 @@ static EVT_BEGIN(garawaru_talk)
             CALL(evt_msg_print, 0, STRING("stg5_muj_1532_01"), 0, STRING("me"))
         END_IF
         CASE_DEFAULT
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_NOT_EQUAL(LW(0), 3)
             CALL(evt_msg_print, 0, STRING("stg5_muj_153_01"), 0, STRING("me"))
         ELSE
@@ -603,7 +603,7 @@ static EVT_BEGIN(megane_talk)
         CASE_BETWEEN(STORY_STG5_13_BOBBERY_AND_THE_BRIDGE, STORY_STG5_18_BOBBERY_RESCUE_2)
         CALL(evt_msg_print, 0, STRING("stg5_muj_32_01"), 0, STRING("me"))
         CASE_EQUAL(STORY_STG5_18_01_BOBBERY_JOINS)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_EQUAL(LW(0), 3)
             CALL(evt_msg_print, 0, STRING("stg5_muj_71_02"), 0, STRING("me"))
         ELSE
@@ -639,7 +639,7 @@ static EVT_BEGIN(odoodo_talk)
         CASE_BETWEEN(STORY_STG5_13_BOBBERY_AND_THE_BRIDGE, STORY_STG5_18_BOBBERY_RESCUE_2)
         CALL(evt_msg_print, 0, STRING("stg5_muj_32_00"), 0, STRING("me"))
         CASE_EQUAL(STORY_STG5_18_01_BOBBERY_JOINS)
-        CALL(evt_mario_get_party, LW(0))
+        CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
         IF_INT_EQUAL(LW(0), 3)
             CALL(evt_msg_print, 0, STRING("stg5_muj_71_00"), 0, STRING("me"))
         ELSE

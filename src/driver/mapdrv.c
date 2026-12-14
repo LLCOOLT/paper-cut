@@ -38,6 +38,8 @@
 #include "port/remake_collision.h"
 #include "port/remake_3d_stage_pc.h"
 #include "port/flip3d.h"
+#include "port/statesync.h"
+#include "port/settings.h" /* portDrawsWaitBegin */
 #endif
 #ifdef TARGET_PC
 /* Flip to 3D: a room's dark fog takes the flipped view's sky colour (port/flip3d.h) */
@@ -1355,6 +1357,7 @@ void mapLoad(const char* map) {
 #ifdef TARGET_PC
     remakeMinAlphaReset();
     portRemakeMapLoad(map); /* Remake maps: the remake's room for this one, if it has one */
+    portStateSyncDoorRoom(); /* online co-op: this room's house doors known anew, none shown from inside */
 #endif
     char path[256];
     MapWork* wp;
@@ -1397,6 +1400,7 @@ void mapLoad(const char* map) {
 #ifdef TARGET_PC
     remakeMinAlphaReset();
     portRemakeMapLoad(map); /* Remake maps: the remake's room for this one, if it has one */
+    portStateSyncDoorRoom(); /* online co-op: this room's house doors known anew, none shown from inside */
 #endif
     MapWork* wp;
 
@@ -2366,6 +2370,7 @@ static void _mapDispMapObj(CameraId cam, MapObject* obj) {
     void* material;
 #ifdef TARGET_PC
     int remakeUnmark;
+    int remakeGc;
 #endif
 #ifdef TARGET_PC
     /* tests: the draws that follow named by the part's joint (the lighting log, port/gxlog.h) */
@@ -2570,6 +2575,14 @@ static void _mapDispMapObj(CameraId cam, MapObject* obj) {
         }
         remakeUnmark = portRemakeMapSeeUnmark(obj->joints->name, a);
     }
+    /* a kept opaque part in the remake room: its texture alone, marked for the deferred path's row 0 */
+    remakeGc = 0;
+    if (cam == CAMERA_3D && !sRemakeKururingPass && portRemakeMapsOn() && obj->joints->partCount > 0 &&
+        !(obj->flags & MAPOBJ_FLAG_DISABLE) && obj->blendMode != 2 &&
+        !mapObjIsTranslucent(obj->flags, obj->color, obj->joints->parts[0].material->blendColor) &&
+        portFlip3dMapAlpha(obj) >= 0xFE) {
+        remakeGc = portRemakeDeferredGcBegin();
+    }
 #endif
     // a translucent-pass object is not drawn when it is hidden, unlit-only or fully transparent
     if (!(obj->flags & MAPOBJ_FLAG_IN_GROUP) ||
@@ -2589,6 +2602,11 @@ static void _mapDispMapObj(CameraId cam, MapObject* obj) {
                 material = obj->joints->parts[i].material;
                 mapSetTextureMatrix(material);
                 FLIP_FADED_BLEND(obj, ((MapMaterial*)material)->blendColor);
+#ifdef TARGET_PC
+                if (remakeGc) {
+                    portRemakeDeferredGcPart();
+                }
+#endif
                 mapSetPolygonVtxDesc(obj, mesh);
                 GXCallDisplayList(obj->displayList[i], obj->displayListSize[i]);
                 callPackedLists(mesh);
@@ -2601,6 +2619,11 @@ static void _mapDispMapObj(CameraId cam, MapObject* obj) {
                 mapSetTextureMatrix(material);
                 FLIP_FADED_BLEND(obj, ((MapMaterial*)material)->blendColor);
                 mapSetMaterial(obj, material);
+#ifdef TARGET_PC
+                if (remakeGc) {
+                    portRemakeDeferredGcPart();
+                }
+#endif
                 mapSetPolygon(obj, mesh);
             }
         }
@@ -2611,6 +2634,9 @@ static void _mapDispMapObj(CameraId cam, MapObject* obj) {
 #ifdef TARGET_PC
     if (remakeUnmark) {
         portRemakeMapSeeUnmarkEnd(cam);
+    }
+    if (remakeGc) {
+        portRemakeDeferredGcEnd();
     }
 #endif
     if (obj->flags & MAPOBJ_FLAG_DEPTH_BIAS) {
@@ -2689,6 +2715,15 @@ void test_kururing_mapdisp(CameraId cam) {
     int i;
     MapObject* obj;
 
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    /* Both callers photograph the floor once and keep the picture (Earth Tremor's rippling floor, a flip panel's
+       face): these draws wait for their pipelines whatever no_pop_in says. A phone (no_pop_in off) skipped the
+       ones still building, and the kept picture was the cleared frame: Earth Tremor's floor black. A frame's waits
+       have a budget (a phone's: a tenth of a second), past it they are skipped all the same: portDrawsWaitWhole
+       then says the picture isn't whole, and Earth Tremor takes it again (a flip panel takes its own each frame) */
+    portDrawsWaitBegin();
+#endif
+
     for (i = 0; i < wp->entries[0].count; entry++, i++) {
         obj = entry->objects;
         for (j = 0; j < entry->numJoints; j++, obj++) {
@@ -2706,6 +2741,9 @@ void test_kururing_mapdisp(CameraId cam) {
             }
         }
     }
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    portDrawsWaitEnd();
+#endif
 }
 
 /**
@@ -4204,6 +4242,10 @@ void mapSetMaterialLight(s32 flags, Vec position) {
         GXSetChanCtrl(GX_COLOR0, count > 0, GX_SRC_REG, GX_SRC_VTX, lightMask, GX_DF_CLAMP, (GXAttnFn)attnFn);
         GXSetChanCtrl(GX_ALPHA0, GX_FALSE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_CLAMP, GX_AF_NONE);
     }
+#ifdef TARGET_PC
+    /* a character marked in a remake room (port/remake_3d.h): the deferred light is its light, not these */
+    portRemakeDeferredCharLight(flags);
+#endif
 }
 
 /** Vertex formats of map geometry (float positions, normals and texture coordinates, RGBA8 colours). */
@@ -4992,6 +5034,29 @@ BOOL mapTestXLU(u32 flags, GXColor* color, GXColor* matColor) {
 void mapSetTevCallback(s32 index, MapTevCallback callback) {
     mapGetWork()->entries[0].tevCallbacks[index] = callback;
 }
+
+#ifdef TARGET_PC
+/* A draw of Paper Cut's own (a sprite drawer: Mario's Paper Mario 64 look) for a pose whose material flags name a
+ * map TEV callback (bits 24-27: chapter 4's Shadow Mario, evt_kagemario.c's 10, unit_mario.c's 11): the callback's
+ * stages after its own tevStages, as mapSetMaterialTev appends them; the new stage count (the caller sets
+ * GXSetNumTevStages), tevStages if none. */
+s32 portMapTevCallbackStages(u32 flags, s32 tevStages) {
+    MapTevCallbackInfo info = {{0}};
+    MapTevCallback callback;
+    if (!(flags & MAPOBJ_FLAG_TEV_CALLBACK_MASK)) {
+        return tevStages;
+    }
+    callback = ((MapTevCallback*)((u8*)&mapWork[activeGroup] + offsetof(MapEntry, tevCallbacks)))[(u32)(flags & MAPOBJ_FLAG_TEV_CALLBACK_MASK) >> 24];
+    if (callback == NULL) {
+        return tevStages;
+    }
+    info.tevStage = tevStages;
+    info.texCoord = 1;
+    info.texMap = 1;
+    callback(&info);
+    return info.tevStage;
+}
+#endif
 
 /** Turns on the flash colour of the map object name: its tint colour is added on top of its texture (flag 0x100000). */
 void mapObjFlushOn(const char* name) {

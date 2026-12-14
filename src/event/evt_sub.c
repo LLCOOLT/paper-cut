@@ -8,6 +8,7 @@
 #include "port/rules.h"
 #include "port/statesync.h"
 #include "port/menu_tap.h"
+#include "port/ap_native.h" /* (an Archipelago place where the game pays coins: portApCoinsGive) */
 #endif
 #include "mario/mario_cam.h"
 #include "eff/eff_stageclear.h"
@@ -2902,7 +2903,13 @@ static inline f32 coin_cos(f32 x) {
 USER_FUNC(evt_sub_get_coin) {
 #ifdef TARGET_PC
     /* a Trouble's reward (the window's "iraiCoin"): "rules_trouble_coins" makes 20 30 (port/include/port/rules.h) */
-    s32 coin = portRulesTroubleCoins(evtGetValue(event, event->args[0]));
+    s32 coin;
+    /* an Archipelago seed's item where the game pays coins (a trouble's reward, the Excess Express madam's):
+       given instead (port/include/port/ap_native.h) */
+    if (isFirstCall && portApCoinsGive(event, &event->args[0])) {
+        return EVT_RETURN_DONE;
+    }
+    coin = portRulesTroubleCoins(evtGetValue(event, event->args[0]));
 #else
     s32 coin = evtGetValue(event, event->args[0]);
 #endif
@@ -2988,7 +2995,9 @@ USER_FUNC(evt_sub_get_coin) {
             return EVT_RETURN_BLOCK;
         case 10:
 #ifdef TARGET_PC
-            if ((keyGetButtonTrg(0) & PAD_BUTTON_A) || portSceneSkipAdvance()) { /* (a skip presses on) */
+            /* (a skip presses on; a co-op guest's copy once the host's game is free) */
+            if ((keyGetButtonTrg(0) & PAD_BUTTON_A) || portSceneSkipAdvance() ||
+                portStateSyncGuestPressOn("a coins box")) {
 #else
             if (keyGetButtonTrg(0) & PAD_BUTTON_A) {
 #endif
@@ -3051,6 +3060,9 @@ static USER_FUNC(stone_bg) {
     cam = camGetPtr(CAMERA_2D);
     cam->letterBoxCamId = 5;
     eff = effNameToPtr("sub_bg");
+#ifdef TARGET_PC
+    if (eff != NULL) /* (missing when the effect table was full) */
+#endif
     ((ItemGetWork*)eff->userdata)->camera = CAMERA_3D_EFFECTA;
     item = (u8*)itemNameToPtr(name);
 #ifdef TARGET_PC
@@ -3072,6 +3084,11 @@ static USER_FUNC(stone_bg) {
 /** Starts the opening of the "sub_bg" item-get background effect in evt_sub_starstone. */
 static USER_FUNC(stone_bg_open) {
     EffectEntry* e = effNameToPtr("sub_bg");
+#ifdef TARGET_PC
+    if (e == NULL) {
+        return EVT_RETURN_DONE; /* (missing when the effect table was full) */
+    }
+#endif
     ((ItemGetWork*)e->userdata)->state = 1;
     return EVT_RETURN_DONE;
 }

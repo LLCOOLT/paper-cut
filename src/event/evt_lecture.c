@@ -8,6 +8,7 @@
 #include "party.h"
 #ifdef TARGET_PC
 #include "driver/effdrv.h"
+#include "port/tutorials.h"
 #include "driver/icondrv.h"
 #include "driver/itemdrv.h"
 #include "mario/mario_cam.h"
@@ -184,6 +185,12 @@ USER_FUNC(lect_juyoitem_rel_set) {
 /** void* evt (out) */
 USER_FUNC(lect_juyoitem_rel_get) {
 #ifdef TARGET_PC
+    if (lect_work != NULL && strcmp(lect_work_map, gp->currentMapName) == 0 &&
+        portTutorialsSkip("the boots' or hammer's lesson")) {
+        /* Skip the tutorials (port/include/port/tutorials.h): the item kept, its ending without the lesson */
+        evtSetValue(event, *event->args, (EvtWord)port_juyoitem_lecture_plain);
+        return EVT_RETURN_DONE;
+    }
     if (lect_work == NULL || strcmp(lect_work_map, gp->currentMapName) != 0) {
         printf("[lecture] important item on %s: no lecture here (set on '%s'), plain ending\n", gp->currentMapName,
                lect_work_map);

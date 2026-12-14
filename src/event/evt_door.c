@@ -36,6 +36,18 @@
 #include "port/remake_music.h"
 static USER_FUNC(door_entry);
 #include "port/players.h"
+#include "port/statesync.h"
+#include "port/rel_pc.h"
+#include "win/win_main.h"
+#include "mario/mariost.h"
+#include <stdio.h>
+#include <string.h>
+/* Online co-op (port/statesync.h, portStateSyncDoor*): which house door this game shows from inside, so a guest's
+ * game can show the host's the same way (defined at the end of the file). A door is known by the door primitives
+ * every script reaches it through (evt_door_param, door_dark_flag), whichever script set it up: the shared
+ * evt_door_entry or a room's own copy (gor_02, gor_03, tik_00, muj_01) */
+static u32 portDoorKnow(DoorParam* d);
+static void portDoorSeen(DoorParam* d, BOOL in);
 /* The port's own party slots past the game's two (the companion, Luigi in Brothers, player 2's lent partner):
  * the house's dark (the town blended to black, alpha 0) lights only the slots the game knows, so without this
  * they went black, then unseen, inside every house. */
@@ -1820,6 +1832,9 @@ USER_FUNC(door_dark_flag) {
     DoorParam* d = (DoorParam*)evtGetValue(event, args[0]);
     BOOL on = evtGetValue(event, args[1]);
     door_dark_flag_sub(on, d->npcs, d->mobjs, d->items);
+#ifdef TARGET_PC
+    portDoorSeen(d, on); /* (every way in calls it with 1 as it begins, every way out with 0 as it ends) */
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -1842,6 +1857,11 @@ USER_FUNC(evt_door_param) {
     Vec in = {0.0f, 0.0f, 0.0f};
     Vec out = {0.0f, 0.0f, 0.0f};
 
+#ifdef TARGET_PC
+    if (d != NULL) {
+        portDoorKnow(d); /* (online co-op: every door script reads its door here, a room's own copies too) */
+    }
+#endif
     switch (kind) {
         case 0:
             evtSetValue(event, args[2], d->type);
@@ -1969,6 +1989,10 @@ USER_FUNC(evt_door_data_copy) {
     DoorParam* dst = _mapAlloc(sizeof(DoorParam));
     *dst = *src;
     evtSetValue(event, args[1], (EvtWord)dst);
+#ifdef TARGET_PC
+    portDoorKnow(src); /* (online co-op: the room's own data is where the door is found in another game) */
+    portDoorKnow(dst);
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -1993,6 +2017,413 @@ USER_FUNC(evt_door_set_param) {
 USER_FUNC(evt_door_end_wait) {
     return DoorFLAG ? EVT_RETURN_BLOCK : EVT_RETURN_DONE;
 }
+
+#ifdef TARGET_PC
+/* ---- Online co-op: a guest's game shows a house the way the host's does ----
+ * A co-op guest's game follows the host's world (statesync_coop_pc.inc): its Mario is put where the host's is, but
+ * a house door walked through in the host's game ran only there. In a town like Rogueport the houses are in the
+ * room itself: going in swings the front wall away, shows the inside (its floor's hits on) and blends the town to
+ * black. The guest's game had none of it: its camera followed the host's Mario into a wall it still drew, and the
+ * guest's own character had no floor inside. Each game knows its room's doors by their names (the same in every
+ * game, wherever the data sits) and which one it shows from inside; the host says its one with its place
+ * (PlayerMsg.door), and a guest's game shows that door from inside, or none, as the host's does: the door's own
+ * set-up, without the walk, the keys or the camera, which are the host's Mario's. */
+#define PORT_DOORS_MAX 64
+
+static struct {
+    char map[16]; /* the room these doors are of */
+    u32 id[PORT_DOORS_MAX];
+    DoorParam* d[PORT_DOORS_MAX];   /* the newest copy */
+    DoorParam* org[PORT_DOORS_MAX]; /* the first known: the room's own data, unless a copy came first */
+    s32 n;
+    u32 in;         /* the door shown from inside now, 0 none */
+    char inMap[16]; /* its room */
+    s32 evt;        /* a guest's showing under way (its event's id), 0 none */
+    s32 evtAge;     /* frames it has run */
+    s32 settle;     /* a guest's frames until it next checks the door it shows is still shown so */
+} sPortDoors;
+
+static u32 portDoorIdOf(const DoorParam* d) {
+    const char* parts[4];
+    u32 h = 2166136261u;
+    s32 i;
+    parts[0] = d->mapobj;
+    parts[1] = d->hitIn;
+    parts[2] = d->hitOut;
+    parts[3] = d->inside;
+    for (i = 0; i < 4; i++) {
+        const char* s = parts[i] != NULL ? parts[i] : "";
+        for (; *s != '\0'; s++) {
+            h = (h ^ (u8)*s) * 16777619u;
+        }
+        h = (h ^ 0xFFu) * 16777619u; /* (between the names) */
+    }
+    return h != 0 ? h : 1;
+}
+
+/* the room's door, known here (the newest copy of it: Rogueport's maps change copies, evt_door_data_copy) */
+static u32 portDoorKnow(DoorParam* d) {
+    const u32 id = portDoorIdOf(d);
+    s32 i;
+    if (gp == NULL) {
+        return id;
+    }
+    if (strncmp(sPortDoors.map, gp->currentMapName, sizeof(sPortDoors.map)) != 0) {
+        snprintf(sPortDoors.map, sizeof(sPortDoors.map), "%s", gp->currentMapName);
+        sPortDoors.n = 0;
+    }
+    for (i = 0; i < sPortDoors.n; i++) {
+        if (sPortDoors.id[i] == id) {
+            sPortDoors.d[i] = d;
+            return id;
+        }
+    }
+    if (sPortDoors.n < PORT_DOORS_MAX) {
+        sPortDoors.id[sPortDoors.n] = id;
+        sPortDoors.d[sPortDoors.n] = d;
+        sPortDoors.org[sPortDoors.n] = d;
+        sPortDoors.n++;
+    }
+    return id;
+}
+
+static DoorParam* portDoorFind(u32 id) {
+    s32 i;
+    if (gp == NULL || strncmp(sPortDoors.map, gp->currentMapName, sizeof(sPortDoors.map)) != 0) {
+        return NULL;
+    }
+    for (i = 0; i < sPortDoors.n; i++) {
+        if (sPortDoors.id[i] == id) {
+            return sPortDoors.d[i];
+        }
+    }
+    return NULL;
+}
+
+static void portDoorSeen(DoorParam* d, BOOL in) {
+    const u32 id = portDoorKnow(d);
+    if (in) {
+        sPortDoors.in = id;
+        snprintf(sPortDoors.inMap, sizeof(sPortDoors.inMap), "%s", gp != NULL ? gp->currentMapName : "");
+    } else {
+        sPortDoors.in = 0;
+    }
+}
+
+/* a room loading (mapLoad): none of its doors known yet, and none shown from inside (a room come into again, even
+ * the same one, starts outside, whichever script sets its doors up) */
+void portStateSyncDoorRoom(void) {
+    memset(&sPortDoors, 0, sizeof(sPortDoors));
+}
+
+/* where the door shown from inside now is in the room's own data (port/rel_pc.h portRelDataOffset), 0 nowhere */
+uint32_t portStateSyncDoorWhere(uint32_t* relSize) {
+    const uint32_t in = portStateSyncDoorInside();
+    s32 i;
+    *relSize = 0;
+    for (i = 0; in != 0 && i < sPortDoors.n; i++) {
+        if (sPortDoors.id[i] == in) {
+            return portRelDataOffset(sPortDoors.org[i], sizeof(DoorParam), relSize);
+        }
+    }
+    return 0;
+}
+
+uint32_t portStateSyncDoorInside(void) {
+    if (sPortDoors.in == 0 || gp == NULL ||
+        strncmp(sPortDoors.inMap, gp->currentMapName, sizeof(sPortDoors.inMap)) != 0) {
+        return 0;
+    }
+    return sPortDoors.in;
+}
+
+/* the door shown from inside, as evt_door_open leaves it (its walk, keys and camera aside): the door's own open
+ * script (the music dips), the inside shown with its floor, the town blended to black, the front wall swung away */
+static EVT_BEGIN(port_door_show_in)
+    CALL(evt_door_param, LW(0), 7, LW(1), LW(2))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        SET_VALUE(LF(0), 0)
+        SPAWN_EVENT(LW(1))
+    END_IF
+    CALL(evt_door_param, LW(0), 2, LW(1), LW(2))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL(evt_door_save_mapflag, LW(1))
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(1), MAPOBJ_FLAG_BBOX_CULL)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, LW(1), MAPOBJ_FLAG_NO_BLEND)
+    END_IF
+    CALL(evt_door_param, LW(0), 1, LW(1), LW(2), LW(3))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, LW(1), MAPOBJ_FLAG_NO_BLEND)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, LW(1), MAPOBJ_FLAG_NO_BLEND2)
+    END_IF
+    CALL(evt_door_param, LW(0), 3, LW(1), LW(2))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(1), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, LW(1), MAPOBJ_FLAG_NO_BLEND)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, LW(1), MAPOBJ_FLAG_NO_BLEND2)
+    END_IF
+    IF_INT_NOT_EQUAL(LW(2), 0)
+        CALL(evt_hitobj_onoff, LW(2), 1, 1)
+    END_IF
+    CALL(evt_door_param, LW(0), 9, LW(1))
+    IF_BITS_SET(LW(1), 1)
+        CALL(npc_hide_onoff, LW(0), 0)
+    END_IF
+    CALL(door_dark_flag, LW(0), 1)
+    SPAWN_EVENT(door_dark)
+    CALL(evt_door_param, LW(0), 6, LW(7), LW(8), LW(9))
+    IF_INT_NOT_EQUAL(LW(9), 0)
+        SPAWN_EVENT(house_open_se)
+        BEGIN_INLINE_EVENT
+            SET_VALUE(LW(6), 0)
+            CALL(evt_sub_intpl_msec_init, 2, 0, 180, 500)
+            LABEL(2)
+            CALL(evt_sub_intpl_msec_get_value)
+            SET_VALUE(LW(5), LW(1))
+            SET_VALUE(LW(1), 0)
+            SET_VALUE(LF(0), 0)
+            SPAWN_EVENT(LW(9))
+            SET_VALUE(LW(6), 1)
+            WAIT_FRAMES(1)
+            IF_INT_EQUAL(LW(5), 1)
+                GOTO(2)
+            END_IF
+        END_INLINE_EVENT
+    END_IF
+    WAIT_FRAMES(30) /* (frames: a guest held with a window open stops the game's clock, not this) */
+    SPAWN_EVENT(door_dark2)
+    IF_INT_NOT_EQUAL(LW(8), 0)
+        BEGIN_INLINE_EVENT
+            CALL(evt_sub_intpl_msec_init, 2, 0, 180, 500)
+            LABEL(3)
+            CALL(evt_sub_intpl_msec_get_value)
+            SET_VALUE(LF(0), 0)
+            SPAWN_EVENT(LW(8))
+            WAIT_FRAMES(1)
+            IF_INT_EQUAL(LW(1), 1)
+                GOTO(3)
+            END_IF
+        END_INLINE_EVENT
+        WAIT_FRAMES(30)
+    END_IF
+    CALL(snd_door_in)
+    RETURN
+EVT_END()
+
+/* the door shut again, as evt_door_close leaves it (its walk, keys and camera aside) */
+static EVT_BEGIN(port_door_show_out)
+    CALL(evt_door_param, LW(0), 7, LW(1), LW(2))
+    IF_INT_NOT_EQUAL(LW(2), 0)
+        SET_VALUE(LF(0), 1)
+        SPAWN_EVENT(LW(2))
+    END_IF
+    SPAWN_EVENT(door_light2)
+    CALL(evt_door_param, LW(0), 6, LW(7), LW(8), LW(9))
+    IF_INT_NOT_EQUAL(LW(8), 0)
+        BEGIN_INLINE_EVENT
+            CALL(evt_door_param, LW(0), 6, LW(7), LW(8), LW(9))
+            CALL(evt_sub_intpl_msec_init, 5, 180, 0, 500)
+            LABEL(3)
+            CALL(evt_sub_intpl_msec_get_value)
+            SET_VALUE(LF(0), 1)
+            SPAWN_EVENT(LW(8))
+            WAIT_FRAMES(1)
+            IF_INT_EQUAL(LW(1), 1)
+                GOTO(3)
+            END_IF
+        END_INLINE_EVENT
+    END_IF
+    CALL(evt_door_param, LW(0), 6, LW(7), LW(8), LW(9))
+    IF_INT_NOT_EQUAL(LW(9), 0)
+        BEGIN_INLINE_EVENT
+            WAIT_MS(400)
+            SPAWN_EVENT(house_close_se)
+        END_INLINE_EVENT
+        BEGIN_INLINE_EVENT
+            CALL(evt_door_param, LW(0), 6, LW(7), LW(8), LW(9))
+            SET_VALUE(LW(6), 0)
+            CALL(evt_sub_intpl_msec_init, 5, 180, 0, 500)
+            LABEL(2)
+            CALL(evt_sub_intpl_msec_get_value)
+            SET_VALUE(LW(5), LW(1))
+            SET_VALUE(LW(1), 3)
+            SET_VALUE(LF(0), 1)
+            SPAWN_EVENT(LW(9))
+            SET_VALUE(LW(6), 1)
+            WAIT_FRAMES(1)
+            IF_INT_EQUAL(LW(5), 1)
+                GOTO(2)
+            END_IF
+        END_INLINE_EVENT
+    END_IF
+    WAIT_FRAMES(30) /* (frames: a guest held with a window open stops the game's clock, not this) */
+    SPAWN_EVENT(door_light)
+    CALL(door_dark_flag, LW(0), 0)
+    CALL(evt_door_param, LW(0), 9, LW(1))
+    IF_BITS_SET(LW(1), 1)
+        CALL(npc_hide_onoff, LW(0), 1)
+    END_IF
+    CALL(evt_door_param, LW(0), 3, LW(1), LW(2))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, LW(1), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(1), MAPOBJ_FLAG_NO_BLEND)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(1), MAPOBJ_FLAG_NO_BLEND2)
+    END_IF
+    IF_INT_NOT_EQUAL(LW(2), 0)
+        CALL(evt_hitobj_onoff, LW(2), 1, 0)
+    END_IF
+    CALL(evt_door_param, LW(0), 2, LW(1), LW(2))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(1), MAPOBJ_FLAG_NO_BLEND)
+    END_IF
+    CALL(evt_door_param, LW(0), 1, LW(1), LW(2), LW(3))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(1), MAPOBJ_FLAG_NO_BLEND)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(1), MAPOBJ_FLAG_NO_BLEND2)
+    END_IF
+    CALL(evt_door_param, LW(0), 2, LW(1), LW(2))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL(evt_door_load_mapflag, LW(1))
+    END_IF
+    CALL(snd_door_out)
+    RETURN
+EVT_END()
+
+/* the inside shown again, as port_door_show_in leaves it: a script of this game's own (a room's set-up run after the
+ * door was shown, a scene's door) hid it while the host's Mario is still in there */
+static EVT_BEGIN(port_door_show_inside)
+    CALL(evt_door_param, LW(0), 3, LW(1), LW(2))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, LW(1), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, LW(1), MAPOBJ_FLAG_NO_BLEND)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, LW(1), MAPOBJ_FLAG_NO_BLEND2)
+    END_IF
+    IF_INT_NOT_EQUAL(LW(2), 0)
+        CALL(evt_hitobj_onoff, LW(2), 1, 1)
+    END_IF
+    RETURN
+EVT_END()
+
+/* the door's inside is hidden in this game now (its group's top piece) */
+static BOOL portDoorInsideHidden(const DoorParam* d) {
+    MapObject* obj;
+    if (d->inside == NULL || d->inside[0] == 0) {
+        return FALSE;
+    }
+    obj = mapGetMapObj(d->inside);
+    return obj != NULL && (obj->flags & MAPOBJ_FLAG_HIDE) != 0;
+}
+
+#define PORT_DOOR_OWN_WAIT 300 /* frames a door walk of this game's own may hold a change (DoorFLAG) */
+#define PORT_DOOR_EVT_MAX 600  /* frames a showing may take (each takes about one second) */
+
+/* a showing begun: never paused with the game's own scripts (a scene's, the system level's: type 0, its spawned
+ * ones too), as it is the host's door, not this game's; a guest's game held for a scene paused one for good, and
+ * every door after it waited on that one */
+static void portDoorShowBegin(EventEntry* e, DoorParam* d) {
+    e->lwData[0] = (EvtWord)d;
+    e->lwData[15] = 0;
+    evtSetType(e, 0);
+    e->flags &= ~EVENT_STOPPED; /* (evtEntry stopped it already when the game is paused: its type was the game's) */
+    sPortDoors.evt = e->eventId;
+    sPortDoors.evtAge = 0;
+}
+#define PORT_DOOR_CHECK 30     /* frames between checks that the door shown from inside still is */
+
+/* the host's door, not one this game's scripts have reached (a scene only the host's game played set it up, as
+ * gor_03's back door the clerk unlocks): found where the host's is in the room's own data, the same in a game of the
+ * same build (its data's size the same), and only if it is that door (its names) */
+static DoorParam* portDoorFindAt(uint32_t want, const char* map, uint32_t at, uint32_t relSize) {
+    DoorParam* d;
+    if (at == 0 || map == NULL || gp == NULL || strncmp(map, gp->currentMapName, sizeof(sPortDoors.map)) != 0) {
+        return NULL;
+    }
+    d = (DoorParam*)portRelDataAt(at, sizeof(DoorParam), relSize);
+    if (d == NULL || portDoorIdOf(d) != want) {
+        return NULL;
+    }
+    portDoorKnow(d);
+    return d;
+}
+
+int portStateSyncDoorShow(uint32_t want, const char* map, uint32_t at, uint32_t relSize) {
+    static s32 sOwnWait;
+    uint32_t cur;
+    DoorParam* d;
+    EventEntry* e;
+    if (sPortDoors.evt != 0 && evtCheckID(sPortDoors.evt)) {
+        if (++sPortDoors.evtAge < PORT_DOOR_EVT_MAX) {
+            return 1; /* (one under way: its end first) */
+        }
+        {
+            /* (what held it, said once: its flags and command, an open window, the system level) */
+            EventWork* wp = evtGetWork();
+            s32 i;
+            for (i = 0; i < wp->count; i++) {
+                EventEntry* x = &wp->entries[i];
+                if ((x->flags & EVENT_ACTIVE) && x->eventId == sPortDoors.evt) {
+                    printf("[door] a showing held: event %d flags 0x%x opcode %d, window %d, system level 0x%x\n",
+                           (int)x->eventId, x->flags, (int)x->opcode, (int)winCheck(),
+                           (unsigned)gp->systemLevelFlags);
+                }
+            }
+            fflush(stdout);
+        }
+        evtDeleteID(sPortDoors.evt); /* (never ending: gone, and the door shown again from where it is) */
+        sPortDoors.evt = 0;
+        return -2;
+    }
+    sPortDoors.evt = 0;
+    cur = portStateSyncDoorInside();
+    if (cur == want) {
+        sOwnWait = 0;
+        /* (shown so, and still: a script of this game's own may have hidden the inside again since, as a room's
+           own door set-up does when it runs after the host's door was shown here) */
+        if (cur != 0 && --sPortDoors.settle <= 0) {
+            sPortDoors.settle = PORT_DOOR_CHECK;
+            d = portDoorFind(cur);
+            if (d != NULL && DoorFLAG == 0 && portDoorInsideHidden(d)) {
+                e = evtEntry(port_door_show_inside, 0, 0);
+                if (e != NULL) {
+                    portDoorShowBegin(e, d);
+                    return 4;
+                }
+            }
+        }
+        return 0;
+    }
+    /* a door walk of this game's own under way (a scene's, this player's own): its end first, as the game's own
+       doors wait for each other (evt_door_end_wait), but never for long */
+    if (DoorFLAG != 0 && sOwnWait < PORT_DOOR_OWN_WAIT) {
+        sOwnWait++;
+        return 1;
+    }
+    sOwnWait = 0;
+    if (cur != 0) {
+        d = portDoorFind(cur);
+        if (d == NULL) {
+            sPortDoors.in = 0; /* (not one of this room's: nothing to shut) */
+            return 0;
+        }
+        e = evtEntry(port_door_show_out, 0, 0);
+    } else {
+        d = portDoorFind(want);
+        if (d == NULL) {
+            d = portDoorFindAt(want, map, at, relSize);
+        }
+        if (d == NULL) {
+            return -1; /* (not one this room has set up, yet or at all) */
+        }
+        e = evtEntry(port_door_show_in, 0, 0);
+    }
+    if (e == NULL) {
+        return -1;
+    }
+    portDoorShowBegin(e, d);
+    sPortDoors.settle = PORT_DOOR_CHECK;
+    return cur != 0 ? 3 : 2;
+}
+#endif
 
 #ifdef PORT_MODS
 #include "port/hooks/src_event_evt_door.inc"

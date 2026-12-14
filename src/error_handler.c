@@ -136,11 +136,24 @@ void N_systemErrorHandler(OSError error, OSContext* context, u32 dsisr, u32 dar)
     OSFillFPUContext(context);
     HW_ENABLE_MSR_FP_RI();
     L_smartReInit();
+#ifdef TARGET_PC
+    {
+        /* PC port: smartAlloc returns NULL when the heap has no room; then no crash screen (its font has nowhere
+           to go), only the report in the log and the stop debug mode makes */
+        smartEntry* e = smartAlloc(OSGetFontEncode() == OS_FONT_ENCODE_SJIS ? OS_FONT_SIZE_SJIS : OS_FONT_SIZE_ANSI, 0);
+        if (e == NULL) {
+            OSReport("%s", print_buffer);
+            while (1) {}
+        }
+        fontHeader = e->address;
+    }
+#else
     if (OSGetFontEncode() == OS_FONT_ENCODE_SJIS) {
         fontHeader = smartAlloc(OS_FONT_SIZE_SJIS, 0)->address;
     } else {
         fontHeader = smartAlloc(OS_FONT_SIZE_ANSI, 0)->address;
     }
+#endif
     OSInitFont(fontHeader);
     GXSetCopyClear((GXColor){0, 0, 0, 0xFF}, 0xFFFFFF);
     GXCopyDisp(DEMOGetCurrentBuffer(), 1);

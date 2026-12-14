@@ -46,6 +46,13 @@ static USER_FUNC(free_tbl);
 static USER_FUNC(get_pos);
 static USER_FUNC(iri_13_make_name);
 static USER_FUNC(make_tbl);
+#ifdef TARGET_PC
+#include "port/ap_native.h"
+#include "driver/swdrv.h"
+static USER_FUNC(pc_ap_trunks);
+/* the spots job 13's own trunks took this load (bit: the spot in list), for the seed's to keep off (pc_ap_trunks) */
+static u32 sJobSpots;
+#endif
 
 const char* cloud_kontena2_list[5];
 
@@ -691,9 +698,18 @@ EVT_BEGIN(tou_06_init_evt)
     CALL(evt_map_playanim, STRING("anm_hae"), 1, 0)
 #if VERSION >= VERSION_JP
     CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("gor_hae"), MAPOBJ_FLAG_HIDE)
+#ifdef TARGET_PC
+#endif
     IF_INT_EQUAL(GSW(GSW_TROUBLE_ACTIVE), 13)
         CALL_CHILD(iri_13_init)
     END_IF
+#ifdef TARGET_PC
+    // an Archipelago seed's Battle Trunks: each a place of its own, there once the Gold Star is won (job 13 or not).
+    // Job 13's own trunks are made as well while it's the active trouble (pants00..19, apart from the seed's
+    // pc_ap_pants00..19): without them Jolene's job could never be finished. After them: the seed's keep to the
+    // spots the job left free (never two trunks on one spot, one touch giving both)
+    CALL(pc_ap_trunks, LW(0))
+#endif
     CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("kaidan"), MAPOBJ_FLAG_BBOX_CULL)
 #endif
     // Unless map events are skipped: Ms. Mowz's scene on the first visit, else music for the story stage.
@@ -751,6 +767,52 @@ static USER_FUNC(iri_13_make_name) {
     return EVT_RETURN_DONE;
 }
 
+#ifdef TARGET_PC
+/**
+ * An Archipelago seed's Battle Trunks (port/include/port/ap_native.h, PORT_AP_PLACE_TRUNKS): the apworld's twenty
+ * places, each its own item at one of the room's first twenty spots with its place's flag, the ones not found yet.
+ * args[0]: 1 when the session places them, else 0 (job 13's own trunks are made either way).
+ */
+static USER_FUNC(pc_ap_trunks) {
+    int i, made = 0, later = 0;
+    const u32 job = sJobSpots; /* (job 13's spots this load: none when it isn't on) */
+    u32 taken = job;
+    sJobSpots = 0;
+    if (portApNativePlaceOf(PORT_AP_PLACE_TRUNKS, 0) < 0) {
+        evtSetValue(event, event->args[0], 0);
+        return EVT_RETURN_DONE;
+    }
+    for (i = 0; i < 20; i++) {
+        const long long place = portApNativePlaceOf(PORT_AP_PLACE_TRUNKS, i);
+        const int item = portApNativePlaceItem(place);
+        const int flag = portApNativePlaceFlag(place);
+        char name[16];
+        int spot = i;
+        if (place < 0 || item <= 0 || flag < 0 || swGet(flag)) {
+            continue;
+        }
+        if (job != 0) {
+            /* (job 13's trunks lie here this load: the first spot it left free; none left, after the job) */
+            for (spot = 0; spot < 25 && (taken & (1u << spot)); spot++) {
+            }
+            if (spot >= 25) {
+                later++;
+                continue;
+            }
+        }
+        taken |= 1u << spot;
+        sprintf(name, "pc_ap_pants%02d", i);
+        itemEntry((f32)list[spot * 3 + 0], (f32)list[spot * 3 + 1], (f32)list[spot * 3 + 2], name, item,
+                  ITEM_ENTRY_FIXED, GSWF(flag), NULL);
+        made++;
+    }
+    printf("[ap] storage room: %d Battle Trunks places (%d more once job 13 is done)\n", made, later);
+    fflush(stdout);
+    evtSetValue(event, event->args[0], 1);
+    return EVT_RETURN_DONE;
+}
+#endif
+
 /** Script helper: frees the shuffled location table made by make_tbl. */
 static USER_FUNC(free_tbl) {
     _mapFree(tbl);
@@ -765,6 +827,11 @@ static USER_FUNC(get_pos) {
     s32* t = tbl;
     s32 idx = t[n];
 
+#ifdef TARGET_PC
+    if (idx >= 0 && idx < 25) {
+        sJobSpots |= 1u << idx; /* (job 13's: the seed's trunks keep off it, pc_ap_trunks) */
+    }
+#endif
     evtSetValue(event, args[1], list[idx * 3 + 0]);
     evtSetValue(event, args[2], list[idx * 3 + 1]);
     evtSetValue(event, args[3], list[idx * 3 + 2]);
@@ -779,6 +846,9 @@ static USER_FUNC(make_tbl) {
     s32 tmp;
 
     tbl = _mapAlloc(100);
+#ifdef TARGET_PC
+    sJobSpots = 0;
+#endif
     for (i = 0; i < 25; i++) {
         tbl[i] = i;
     }

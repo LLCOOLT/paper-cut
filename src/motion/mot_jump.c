@@ -29,6 +29,8 @@
 #ifdef TARGET_PC
 void portPm64SwimJump(void); /* port/include/port/pm64.h */
 void portLuigiJumpStart(void); /* port/include/port/luigi.h */
+#include "port/gameplay.h" /* gPortRunSpeed */
+#include "port/gameplus.h" /* portWalkBoost */
 #endif
 
 /**
@@ -68,6 +70,11 @@ void PORT_HOOKABLE(marioPreJump)(void) {
 #ifdef TARGET_PC
     portLuigiJumpStart(); /* Luigi's higher jump (luigi_jump_pc.c) */
     portPm64SwimJump(); /* off Sushie's back: high enough to reach the shore (pm64_field_pc.c) */
+    /* Sprint and the run speed setting speed Mario on the ground only: a jump leaves at no more than the game's own
+       run speed, so a sprinting jump clears no gap the rooms keep for a partner (Yoshi's flutter, a plane panel) */
+    if (portWalkBoost() * gPortRunSpeed > 1.0f && mario->baseSpeed > mario->baseDashSpeed * mario->playerGravity) {
+        mario->baseSpeed = mario->baseDashSpeed * mario->playerGravity;
+    }
 #endif
     mario->lastGroundPos = mario->position;
 #if VERSION >= VERSION_US

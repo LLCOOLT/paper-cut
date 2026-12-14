@@ -31,6 +31,7 @@
 #include "las.h"
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
+#include "port/grodus_reply.h"
 
 #if VERSION >= VERSION_JP
 static char name[8];
@@ -777,6 +778,11 @@ EVT_BEGIN(syuryo_evt)
     // The partner asks what to do; Mario chooses to attack or not and Grodus answers either way.
     CALL(evt_msg_print_party, STRING("stg8_las_82"))
     CALL(evt_msg_select, 0, STRING("stg8_las_82_yesno"))
+    // Paper Cut: the English choice puts "Attack!" first but the replies stay in the Japanese order; Grodus's reply
+    // (on by default) swaps the branches below for it, so each choice gets its own (port/include/port/grodus_reply.h)
+#ifdef TARGET_PC
+    CALL(portEvtGrodusReply, LW(0))
+#endif
     CALL(evt_npc_set_anim, STRING("シュリョー"), STRING("S_3"))
     CALL(evt_shuryolight_run_head_evt, PTR(shuryolight_head_off))
     CALL(evt_cam3d_evt_set, 70, 86, 230, 70, 50, -18, 0, 11)

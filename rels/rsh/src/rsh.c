@@ -382,7 +382,7 @@ EVT_BEGIN(evt_rsh_door_open)
                 CALL(evt_img_wait_animend, STRING("capture_img"))
                 CALL(evt_party_stop, 0)
                 WAIT_MS(300)
-                CALL(evt_mario_get_party, LW(0))
+                CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
                 SWITCH(LW(0))
                     CASE_EQUAL(1)
                     CALL(evt_msg_print, 0, STRING("stg6_rsh_146_0"), 0, STRING("party"))
@@ -410,7 +410,7 @@ EVT_BEGIN(evt_rsh_door_open)
                 CALL(evt_img_wait_animend, STRING("capture_img"))
                 CALL(evt_party_stop, 0)
                 WAIT_MS(300)
-                CALL(evt_mario_get_party, LW(0))
+                CALL(EVT_MARIO_GET_PARTY_TALK, LW(0))
                 SWITCH(LW(0))
                     CASE_EQUAL(1)
                     CALL(evt_msg_print, 0, STRING("stg6_rsh_224_0"), 0, STRING("party"))
@@ -1927,7 +1927,19 @@ static void rsh_window_tev(MapTevCallbackInfo* info) {
     height = y1 - y0;
     halfWidth = width / 2;
     halfHeight = height / 2;
+#ifdef TARGET_PC
+    {
+        /* PC port: smartAlloc returns NULL when the heap has no room: the window left without its reflection, as
+           for an empty box above */
+        smartEntry* e = smartAlloc(GXGetTexBufferSize(halfWidth, halfHeight, GX_TF_RGB5A3, GX_FALSE, 0), 3);
+        if (!e) {
+            return;
+        }
+        buf = e->address;
+    }
+#else
     buf = smartAlloc(GXGetTexBufferSize(halfWidth, halfHeight, GX_TF_RGB5A3, GX_FALSE, 0), 3)->address;
+#endif
     GXSetTexCopySrc(x0, y0, width, height);
     GXSetTexCopyDst(halfWidth, halfHeight, GX_TF_RGB5A3, GX_TRUE);
     GXCopyTex(buf, GX_FALSE);
