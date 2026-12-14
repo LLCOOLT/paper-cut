@@ -10,8 +10,7 @@
 #         phrase  anywhere in the text: a nickname or a description of the player in Mario's terms, a name the
 #                 story misremembers, Luigi's "big brother" (the pick's words; "to" the same as "from" keeps a
 #                 phrase as it is where a shorter one would change it)
-# picks:  luigi, peach, bowser, goombella, yoshi, vivian (comma apart); before, chain and after are Peach's
-#         (and every pick that is "she": Goombella's and Vivian's too)
+# picks:  luigi, peach, bowser (comma apart); before, chain and after are Peach's
 # tag:    the game's message tag (a '*' at its end: a prefix), or empty for any text
 # A space in from is any one space or line break of the text's, and the text's own are kept in to. Longer
 # texts are tried first. The game's text is Latin-1 (Japanese: Shift-JIS); this file is UTF-8.
@@ -139,700 +138,287 @@ after | peach | it | | è partito | è partita
 
 # --- Peach: where the name's words around it are her own ---
 phrase | peach | en | | He's Mario | She's Peach
-phrase | goombella | en |  | He's Mario | She's Goombella
-phrase | vivian | en | | He's Mario | She's Vivian
 phrase | peach | en | | Peachy girl | Mario girl
 phrase | peach | de | | Mario genau der Richtige | Peach genau die Richtige
-phrase | goombella | de |  | Mario genau der Richtige | Gumbrina genau die Richtige
-phrase | vivian | de | | Mario genau der Richtige | Barbara genau die Richtige
 phrase | peach | de | | Mario sein, der Retter | Peach sein, die Retterin
-phrase | goombella | de |  | Mario sein, der Retter | Gumbrina sein, die Retterin
-phrase | vivian | de | | Mario sein, der Retter | Barbara sein, die Retterin
 phrase | peach | de | | Mario, wie er | Peach, wie sie
-phrase | goombella | de |  | Mario, wie er | Gumbrina, wie sie
-phrase | vivian | de | | Mario, wie er | Barbara, wie sie
 phrase | peach | de | | Er heißt Mario | Sie heißt Peach
-phrase | goombella | de |  | Er heißt Mario | Sie heißt Gumbrina
-phrase | vivian | de | | Er heißt Mario | Sie heißt Barbara
 phrase | peach | de | | dem Mario dieser Datei | der Peach dieser Datei
-phrase | goombella | de |  | dem Mario dieser Datei | der Gumbrina dieser Datei
-phrase | vivian | de | | dem Mario dieser Datei | der Barbara dieser Datei
 phrase | peach | es | | un Mario falso | una Peach falsa
-phrase | goombella | es |  | un Mario falso | una Goomarina falsa
-phrase | vivian | es | | un Mario falso | una Bibiana falsa
 phrase | peach | it | | il Mario di questo file | la Peach di questo file
-phrase | goombella | it |  | il Mario di questo file | la Goombella di questo file
-phrase | vivian | it | | il Mario di questo file | l'Ombretta di questo file
-# (Italian: an article before a vowel's name drops its vowel, l'Ombretta; before Y it is lo, lo Yoshino; and
-# the other way, the disc's un'Ombretta and ad Ombretta made Mario's)
-phrase | vivian | it | | il Mario | l'Ombretta
-phrase | vivian | it | | Il Mario | L'Ombretta
-phrase | vivian | it | | al Mario | all'Ombretta
-phrase | vivian | it | | Al Mario | All'Ombretta
-phrase | vivian | it | | del Mario | dell'Ombretta
-phrase | vivian | it | | dal Mario | dall'Ombretta
-phrase | vivian | it | | nel Mario | nell'Ombretta
-phrase | vivian | it | | sul Mario | sull'Ombretta
-phrase | vivian | it | | quel Mario | quell'Ombretta
-phrase | vivian | it | | Quel Mario | Quell'Ombretta
-phrase | vivian | it | | questo Mario | quest'Ombretta
-phrase | vivian | it | | Questo Mario | Quest'Ombretta
-phrase | vivian | it | | un Mario | un'Ombretta
-phrase | vivian | it | | un'Ombretta | un Mario
-phrase | vivian | it | | ad Ombretta | a Mario
-phrase | yoshi | it | | il Mario | lo Yoshino
-phrase | yoshi | it | | Il Mario | Lo Yoshino
-phrase | yoshi | it | | al Mario | allo Yoshino
-phrase | yoshi | it | | Al Mario | Allo Yoshino
-phrase | yoshi | it | | del Mario | dello Yoshino
-phrase | yoshi | it | | dal Mario | dallo Yoshino
-phrase | yoshi | it | | nel Mario | nello Yoshino
-phrase | yoshi | it | | sul Mario | sullo Yoshino
-phrase | yoshi | it | | quel Mario | quello Yoshino
-phrase | yoshi | it | | Quel Mario | Quello Yoshino
-phrase | yoshi | it | | un Mario | uno Yoshino
 
 # --- The fruit and the game's own words that only look like the name ---
-phrase | peach,goombella,yoshi,vivian | en | | Peachy Peach | Peachy Peach
+phrase | peach | en | | Peachy Peach | Peachy Peach
 
-# --- Mustache nicknames: Peach's crown, Bowser's horns, Goombella's helmet, Yoshi's snout, Vivian's shadow and
-#     hat (Luigi has the mustache) ---
+# --- Mustache nicknames: Peach's crown, Bowser's horns (Luigi has the mustache) ---
 phrase | peach | en | | Mr. Mustache-Cutie | Miss Crown-Cutie
-phrase | goombella | en |  | Mr. Mustache-Cutie | Miss Helmet-Cutie
 phrase | bowser | en | | Mr. Mustache-Cutie | Mr. Horns-Cutie
-phrase | yoshi | en | | Mr. Mustache-Cutie | Mr. Snout-Cutie
-phrase | vivian | en | | Mr. Mustache-Cutie | Miss Shadow-Cutie
 phrase | peach | en | | Mr. Mustache-Person | Miss Crown-Person
-phrase | goombella | en |  | Mr. Mustache-Person | Miss Helmet-Person
 phrase | bowser | en | | Mr. Mustache-Person | Mr. Horns-Person
-phrase | yoshi | en | | Mr. Mustache-Person | Mr. Snout-Person
-phrase | vivian | en | | Mr. Mustache-Person | Miss Shadow-Person
 phrase | peach | en | | Mr. Mustache Guy | Miss Crown Girl
-phrase | goombella | en |  | Mr. Mustache Guy | Miss Helmet Girl
 phrase | bowser | en | | Mr. Mustache Guy | Mr. Horns Guy
-phrase | yoshi | en | | Mr. Mustache Guy | Mr. Snout Guy
-phrase | vivian | en | | Mr. Mustache Guy | Miss Shadow Girl
 phrase | peach | en | | Mr. Mustache | Miss Crown
-phrase | goombella | en |  | Mr. Mustache | Miss Helmet
 phrase | bowser | en | | Mr. Mustache | Mr. Horns
-phrase | yoshi | en | | Mr. Mustache | Mr. Snout
-phrase | vivian | en | | Mr. Mustache | Miss Shadow
 phrase | peach | en | | Monsieur le 'Stache | Mademoiselle la Couronne
-phrase | goombella | en |  | Monsieur le 'Stache | Mademoiselle le Casque
 phrase | bowser | en | | Monsieur le 'Stache | Monsieur les Cornes
-phrase | yoshi | en | | Monsieur le 'Stache | Monsieur le Museau
-phrase | vivian | en | | Monsieur le 'Stache | Mademoiselle l'Ombre
 phrase | peach | en | | Monsieur 'Stache | Mademoiselle Couronne
-phrase | goombella | en |  | Monsieur 'Stache | Mademoiselle Casque
 phrase | bowser | en | | Monsieur 'Stache | Monsieur Cornes
-phrase | yoshi | en | | Monsieur 'Stache | Monsieur Museau
-phrase | vivian | en | | Monsieur 'Stache | Mademoiselle Ombre
 phrase | peach | en | | Monsieur Mustache | Mademoiselle Crown
-phrase | goombella | en |  | Monsieur Mustache | Mademoiselle Helmet
 phrase | bowser | en | | Monsieur Mustache | Monsieur Horns
-phrase | yoshi | en | | Monsieur Mustache | Monsieur Snout
-phrase | vivian | en | | Monsieur Mustache | Mademoiselle Shadow
 phrase | peach | en | | Captain 'Stache | Captain Crown
-phrase | goombella | en |  | Captain 'Stache | Captain Helmet
 phrase | bowser | en | | Captain 'Stache | Captain Horns
-phrase | yoshi | en | | Captain 'Stache | Captain Snout
-phrase | vivian | en | | Captain 'Stache | Captain Shadow
 phrase | peach | en | | Super 'Stache | Super Crown
-phrase | goombella | en |  | Super 'Stache | Super Helmet
 phrase | bowser | en | | Super 'Stache | Super Horns
-phrase | yoshi | en | | Super 'Stache | Super Snout
-phrase | vivian | en | | Super 'Stache | Super Shadow
 phrase | peach | en | | Mustache guy | Crown girl
-phrase | goombella | en |  | Mustache guy | Helmet girl
 phrase | bowser | en | | Mustache guy | Horns guy
-phrase | yoshi | en | | Mustache guy | Snout guy
-phrase | vivian | en | | Mustache guy | Shadow girl
 phrase | peach | en | | Mustache | Crown
-phrase | goombella | en |  | Mustache | Helmet
 phrase | bowser | en | | Mustache | Horns
-phrase | yoshi | en | | Mustache | Snout
-phrase | vivian | en | | Mustache | Shadow
 phrase | peach | en | | Mustachio | Crownie
-phrase | goombella | en |  | Mustachio | Helmie
 phrase | bowser | en | | Mustachio | Hornio
-phrase | yoshi | en | | Mustachio | Snouty
-phrase | vivian | en | | Mustachio | Shady
 phrase | peach | en | | mustachioed man | crowned lady
-phrase | goombella | en |  | mustachioed man | helmeted lady
 phrase | bowser | en | | mustachioed man | horned brute
-phrase | yoshi | en | | mustachioed man | big-nosed dino
-phrase | vivian | en | | mustachioed man | shadowy lady
 phrase | peach | en | | mustachioed | crowned
-phrase | goombella | en |  | mustachioed | helmeted
 phrase | bowser | en | | mustachioed | horned
-phrase | yoshi | en | | mustachioed | big-nosed
-phrase | vivian | en | | mustachioed | shadowy
 phrase | peach | en | | mustached gentleman | crowned lady
-phrase | goombella | en |  | mustached gentleman | helmeted lady
-phrase | vivian | en | | mustached gentleman | shadowy lady
 phrase | peach | en | | mustached man | crowned lady
-phrase | goombella | en |  | mustached man | helmeted lady
-phrase | vivian | en | | mustached man | shadowy lady
 phrase | peach | en | | mustached guy | crowned girl
-phrase | goombella | en |  | mustached guy | helmeted girl
-phrase | vivian | en | | mustached guy | shadowy girl
 phrase | peach | en | | mustached fellow | crowned lady
-phrase | goombella | en |  | mustached fellow | helmeted lady
-phrase | vivian | en | | mustached fellow | shadowy lady
 phrase | peach | en | | mustached dude in a red hat and blue overalls | crowned girl in a pink dress and a golden crown
-phrase | goombella | en |  | mustached dude in a red hat and blue overalls | helmeted girl with a ponytail and a pith helmet
 phrase | bowser | en | | mustached dude in a red hat and blue overalls | horned brute with a spiky green shell
-phrase | yoshi | en | | mustached dude in a red hat and blue overalls | big-nosed dino with a saddle and big boots
-phrase | vivian | en | | mustached dude in a red hat and blue overalls | shadowy girl with a pointed hat and long pink hair
 phrase | peach | en | | mustached | crowned
-phrase | goombella | en |  | mustached | helmeted
 phrase | bowser | en | | mustached | horned
-phrase | yoshi | en | | mustached | big-nosed
-phrase | vivian | en | | mustached | shadowy
 phrase | peach | en | | plumber of a man | princess of a lady
-phrase | goombella | en |  | plumber of a man | scholar of a lady
 phrase | bowser | en | | plumber of a man | Koopa of a man
-phrase | yoshi | en | | plumber of a man | dino of a kid
-phrase | vivian | en | | plumber of a man | Siren of a lady
 phrase | peach | en | | The Red Raging Plumber | The Pink Raging Princess
-phrase | goombella | en |  | The Red Raging Plumber | The Pink Raging Scholar
 phrase | bowser | en | | The Red Raging Plumber | The Green Raging Koopa
-phrase | yoshi | en | | The Red Raging Plumber | The Green Raging Dino
-phrase | vivian | en | | The Red Raging Plumber | The Purple Raging Siren
 phrase | peach | en | | plumbers | princesses
-phrase | goombella | en |  | plumbers | students
 phrase | bowser | en | | plumbers | Koopas
-phrase | yoshi | en | | plumbers | dinos
-phrase | vivian | en | | plumbers | Sirens
 phrase | peach | en | | plumber | princess
-phrase | goombella | en |  | plumber | student
 phrase | bowser | en | | plumber | Koopa
-phrase | yoshi | en | | plumber | dino
-phrase | vivian | en | | plumber | Siren
 phrase | peach | en | | PLUMBER | PRINCESS
-phrase | goombella | en |  | PLUMBER | STUDENT
 phrase | bowser | en | | PLUMBER | KOOPA
-phrase | yoshi | en | | PLUMBER | DINO
-phrase | vivian | en | | PLUMBER | SIREN
-phrase | peach,bowser,goombella,yoshi,vivian | en | | Red 'Stache | Red 'Stache
-phrase | peach,bowser,goombella,yoshi,vivian | en | | Blue 'Stache | Blue 'Stache
-phrase | peach,bowser,goombella,yoshi,vivian | en | | 'Stache brothers | 'Stache brothers
+phrase | peach,bowser | en | | Red 'Stache | Red 'Stache
+phrase | peach,bowser | en | | Blue 'Stache | Blue 'Stache
+phrase | peach,bowser | en | | 'Stache brothers | 'Stache brothers
 
 phrase | peach | de | | Mister Schnauzbart | Miss Krönchen
-phrase | goombella | de |  | Mister Schnauzbart | Miss Helmchen
 phrase | bowser | de | | Mister Schnauzbart | Mister Stachelkopf
-phrase | yoshi | de | | Mister Schnauzbart | Mister Knubbelnase
-phrase | vivian | de | | Mister Schnauzbart | Miss Hütchen
 phrase | peach | de | | Mister Schnauzer | Miss Krönchen
-phrase | goombella | de |  | Mister Schnauzer | Miss Helmchen
 phrase | bowser | de | | Mister Schnauzer | Mister Stachelkopf
-phrase | yoshi | de | | Mister Schnauzer | Mister Knubbelnase
-phrase | vivian | de | | Mister Schnauzer | Miss Hütchen
 phrase | peach | de | | Monsieur Schnauzer | Mademoiselle Krönchen
-phrase | goombella | de |  | Monsieur Schnauzer | Mademoiselle Helmchen
 phrase | bowser | de | | Monsieur Schnauzer | Monsieur Stachelkopf
-phrase | yoshi | de | | Monsieur Schnauzer | Monsieur Knubbelnase
-phrase | vivian | de | | Monsieur Schnauzer | Mademoiselle Hütchen
 phrase | peach | de | | Schnauzer-Typ | Krönchen-Typ
-phrase | goombella | de |  | Schnauzer-Typ | Helmchen-Typ
 phrase | bowser | de | | Schnauzer-Typ | Stachelkopf-Typ
-phrase | yoshi | de | | Schnauzer-Typ | Knubbelnasen-Typ
-phrase | vivian | de | | Schnauzer-Typ | Hütchen-Typ
 phrase | peach | de | | Schnauzbart | Krönchen
-phrase | goombella | de |  | Schnauzbart | Helmchen
 phrase | bowser | de | | Schnauzbart | Stachelkopf
-phrase | yoshi | de | | Schnauzbart | Knubbelnase
-phrase | vivian | de | | Schnauzbart | Hütchen
 phrase | peach | de | | Schnauzer | Krönchen
-phrase | goombella | de |  | Schnauzer | Helmchen
 phrase | bowser | de | | Schnauzer | Stachelkopf
-phrase | yoshi | de | | Schnauzer | Knubbelnase
-phrase | vivian | de | | Schnauzer | Hütchen
 phrase | peach | de | | Bartträger mit roter Mütze und blauem Overall | Frau mit Krone und rosa Kleid
-phrase | goombella | de |  | Bartträger mit roter Mütze und blauem Overall | Studentin mit Helm und Pferdeschwanz
 phrase | bowser | de | | Bartträger mit roter Mütze und blauem Overall | Kerl mit Hörnern und grünem Stachelpanzer
-phrase | yoshi | de | | Bartträger mit roter Mütze und blauem Overall | Dino mit Sattel und großen Stiefeln
-phrase | vivian | de | | Bartträger mit roter Mütze und blauem Overall | Hexe mit Spitzhut und langem rosa Haar
 phrase | peach | de | | einem Mann mit Bart | einer Frau mit Krone
-phrase | goombella | de |  | einem Mann mit Bart | einer Studentin mit Helm
 phrase | bowser | de | | einem Mann mit Bart | einem Kerl mit Hörnern
-phrase | yoshi | de | | einem Mann mit Bart | einem Dino mit Sattel
-phrase | vivian | de | | einem Mann mit Bart | einer Hexe mit Spitzhut
 phrase | peach | de | | hirnloser Klempner | hirnlose Prinzessin
-phrase | goombella | de |  | hirnloser Klempner | hirnlose Studentin
 phrase | bowser | de | | hirnloser Klempner | hirnloser Koopa
-phrase | yoshi | de | | hirnloser Klempner | hirnloser Dino
-phrase | vivian | de | | hirnloser Klempner | hirnlose Hexe
 phrase | peach | de | | kleine Klempner | kleine Prinzessinnen
-phrase | goombella | de |  | kleine Klempner | kleine Studentinnen
 phrase | bowser | de | | kleine Klempner | kleine Koopas
-phrase | yoshi | de | | kleine Klempner | kleine Dinos
-phrase | vivian | de | | kleine Klempner | kleine Hexen
 phrase | peach | de | | diesem Klempner | dieser Prinzessin
-phrase | goombella | de |  | diesem Klempner | dieser Studentin
 phrase | bowser | de | | diesem Klempner | diesem Koopa
-phrase | yoshi | de | | diesem Klempner | diesem Dino
-phrase | vivian | de | | diesem Klempner | dieser Hexe
 phrase | peach | de | | Der keifende Klempner | Die keifende Prinzessin
-phrase | goombella | de |  | Der keifende Klempner | Die keifende Studentin
 phrase | bowser | de | | Der keifende Klempner | Der keifende Koopa
-phrase | yoshi | de | | Der keifende Klempner | Der keifende Dino
-phrase | vivian | de | | Der keifende Klempner | Die keifende Hexe
 
 phrase | peach | fr | | Mister Moustache | Miss Couronne
-phrase | goombella | fr |  | Mister Moustache | Miss Casque
 phrase | bowser | fr | | Mister Moustache | Mister Cornu
-phrase | yoshi | fr | | Mister Moustache | Mister Museau
-phrase | vivian | fr | | Mister Moustache | Miss Chapeau
 phrase | peach | fr | | Commandant Moustache | Commandant Couronne
-phrase | goombella | fr |  | Commandant Moustache | Commandant Casque
 phrase | bowser | fr | | Commandant Moustache | Commandant Cornu
-phrase | yoshi | fr | | Commandant Moustache | Commandant Museau
-phrase | vivian | fr | | Commandant Moustache | Commandant Chapeau
-phrase | peach,bowser,goombella,yoshi,vivian | fr | | Rouge moustache | Rouge moustache
-phrase | peach,bowser,goombella,yoshi,vivian | fr | | Moustache bleue | Moustache bleue
-phrase | peach,bowser,goombella,yoshi,vivian | fr | | Moustache rouge | Moustache rouge
-phrase | peach,bowser,goombella,yoshi,vivian | fr | | baron moustachu | baron moustachu
-phrase | peach,bowser,goombella,yoshi,vivian | fr | | moustachu à casquette verte | moustachu à casquette verte
+phrase | peach,bowser | fr | | Rouge moustache | Rouge moustache
+phrase | peach,bowser | fr | | Moustache bleue | Moustache bleue
+phrase | peach,bowser | fr | | Moustache rouge | Moustache rouge
+phrase | peach,bowser | fr | | baron moustachu | baron moustachu
+phrase | peach,bowser | fr | | moustachu à casquette verte | moustachu à casquette verte
 phrase | peach | fr | | Moustache | Couronne
-phrase | goombella | fr |  | Moustache | Casque
 phrase | bowser | fr | | Moustache | Cornu
-phrase | yoshi | fr | | Moustache | Museau
-phrase | vivian | fr | | Moustache | Chapeau
 phrase | peach | fr | | homme à casquette rouge, avec une grande moustache | femme à couronne dorée, avec une robe rose
-phrase | goombella | fr |  | homme à casquette rouge, avec une grande moustache | étudiante à casque, avec une queue de cheval
 phrase | bowser | fr | | homme à casquette rouge, avec une grande moustache | monstre à cornes, avec une carapace à piquants
-phrase | yoshi | fr | | homme à casquette rouge, avec une grande moustache | dino à selle, avec de grosses bottes
-phrase | vivian | fr | | homme à casquette rouge, avec une grande moustache | sorcière à chapeau pointu, avec de longs cheveux roses
 phrase | peach | fr | | «un moustachu à casquette portant un marteau | «une princesse à couronne portant une ombrelle
-phrase | goombella | fr |  | «un moustachu à casquette portant un marteau | «une étudiante à casque portant un carnet
 phrase | bowser | fr | | «un moustachu à casquette portant un marteau | «un monstre à cornes crachant du feu
-phrase | yoshi | fr | | «un moustachu à casquette portant un marteau | «un p'tit dino à selle portant de grosses bottes
-phrase | vivian | fr | | «un moustachu à casquette portant un marteau | «une sorcière à chapeau lançant des flammes
 phrase | peach | fr | | ton papy moustachu | ta mamie couronnée
-phrase | goombella | fr |  | ton papy moustachu | ta mamie casquée
-phrase | yoshi | fr | | ton papy moustachu | ton p'tit dino
-phrase | vivian | fr | | ton papy moustachu | ta mamie chapeautée
 phrase | peach | fr | | du papy moustachu | de la mamie couronnée
-phrase | goombella | fr |  | du papy moustachu | de la mamie casquée
-phrase | yoshi | fr | | du papy moustachu | du p'tit dino
-phrase | vivian | fr | | du papy moustachu | de la mamie chapeautée
 phrase | peach | fr | | au papy moustachu | à la mamie couronnée
-phrase | goombella | fr |  | au papy moustachu | à la mamie casquée
-phrase | yoshi | fr | | au papy moustachu | au p'tit dino
-phrase | vivian | fr | | au papy moustachu | à la mamie chapeautée
 phrase | peach | fr | | Papy moustachu | Mamie couronnée
-phrase | goombella | fr |  | Papy moustachu | Mamie casquée
-phrase | yoshi | fr | | Papy moustachu | P'tit dino
-phrase | vivian | fr | | Papy moustachu | Mamie chapeautée
 phrase | peach | fr | | ce fichu moustachu | cette fichue couronnée
-phrase | goombella | fr |  | ce fichu moustachu | cette fichue casquée
-phrase | vivian | fr | | ce fichu moustachu | cette fichue chapeautée
 phrase | peach | fr | | un type moustachu | une fille couronnée
-phrase | goombella | fr |  | un type moustachu | une fille casquée
-phrase | yoshi | fr | | un type moustachu | un p'tit dino
-phrase | vivian | fr | | un type moustachu | une fille chapeautée
 phrase | peach | fr | | Un héros moustachu | Une héroïne couronnée
-phrase | goombella | fr |  | Un héros moustachu | Une héroïne casquée
-phrase | vivian | fr | | Un héros moustachu | Une héroïne chapeautée
 phrase | peach | fr | | un moustachu légendaire | une couronnée légendaire
-phrase | goombella | fr |  | un moustachu légendaire | une casquée légendaire
-phrase | vivian | fr | | un moustachu légendaire | une chapeautée légendaire
 phrase | peach | fr | | un moustachu comme toi | une couronnée comme toi
-phrase | goombella | fr |  | un moustachu comme toi | une casquée comme toi
-phrase | vivian | fr | | un moustachu comme toi | une chapeautée comme toi
 phrase | peach | fr | | ce moustachu de Gonzales | cette couronnée de Gonzales
-phrase | goombella | fr |  | ce moustachu de Gonzales | cette casquée de Gonzales
-phrase | vivian | fr | | ce moustachu de Gonzales | cette chapeautée de Gonzales
 phrase | peach | fr | | Ce grand moustachu | Cette grande couronnée
-phrase | goombella | fr |  | Ce grand moustachu | Cette grande casquée
-phrase | vivian | fr | | Ce grand moustachu | Cette grande chapeautée
 phrase | peach | fr | | beau moustachu | belle couronnée
-phrase | goombella | fr |  | beau moustachu | belle casquée
-phrase | vivian | fr | | beau moustachu | belle chapeautée
 phrase | peach | fr | | Ami moustachu | Amie couronnée
-phrase | goombella | fr |  | Ami moustachu | Amie casquée
-phrase | vivian | fr | | Ami moustachu | Amie chapeautée
 phrase | peach | fr | | gentil moustachu | gentille couronnée
-phrase | goombella | fr |  | gentil moustachu | gentille casquée
-phrase | vivian | fr | | gentil moustachu | gentille chapeautée
 phrase | peach | fr | | Gentil moustachu | Gentille couronnée
-phrase | goombella | fr |  | Gentil moustachu | Gentille casquée
-phrase | vivian | fr | | Gentil moustachu | Gentille chapeautée
 phrase | peach | fr | | ce moustachu | cette couronnée
-phrase | goombella | fr |  | ce moustachu | cette casquée
-phrase | vivian | fr | | ce moustachu | cette chapeautée
 phrase | peach | fr | | le moustachu | la couronnée
-phrase | goombella | fr |  | le moustachu | la casquée
-phrase | vivian | fr | | le moustachu | la chapeautée
 phrase | peach | fr | | Le moustachu | La couronnée
-phrase | goombella | fr |  | Le moustachu | La casquée
-phrase | vivian | fr | | Le moustachu | La chapeautée
 phrase | peach | fr | | Moustachu | Couronnée
-phrase | goombella | fr |  | Moustachu | Casquée
 phrase | peach | fr | | moustachu | couronnée
-phrase | goombella | fr |  | moustachu | casquée
 phrase | bowser | fr | | Moustachu | Cornu
-phrase | yoshi | fr | | Moustachu | Dino
-phrase | vivian | fr | | Moustachu | Chapeautée
 phrase | bowser | fr | | moustachu | cornu
-phrase | yoshi | fr | | moustachu | dino
-phrase | vivian | fr | | moustachu | chapeautée
 phrase | peach | fr | | plombier | princesse
-phrase | goombella | fr |  | plombier | étudiante
 phrase | bowser | fr | | plombier | Koopa
-phrase | yoshi | fr | | plombier | dino
-phrase | vivian | fr | | plombier | sorcière
 
 phrase | peach | es | | sujeto bigotudo que viste un mono azul y lleva una gorra roja | chica con corona que viste un vestido rosa y lleva una sombrilla
-phrase | goombella | es |  | sujeto bigotudo que viste un mono azul y lleva una gorra roja | chica con casco que lleva una coleta y una libreta
 phrase | bowser | es | | sujeto bigotudo que viste un mono azul y lleva una gorra roja | sujeto con cuernos que lleva un caparazón verde lleno de pinchos
-phrase | yoshi | es | | sujeto bigotudo que viste un mono azul y lleva una gorra roja | dinosaurio narigudo que lleva una silla de montar y unas botas
-phrase | vivian | es | | sujeto bigotudo que viste un mono azul y lleva una gorra roja | chica sombría que lleva un sombrero de bruja y el pelo rosa
 phrase | peach | es | | pequeño gran héroe bigotudo | pequeña gran heroína coronada
-phrase | goombella | es |  | pequeño gran héroe bigotudo | pequeña gran heroína estudiosa
-phrase | vivian | es | | pequeño gran héroe bigotudo | pequeña gran heroína sombría
 phrase | peach | es | | el héroe bigotudo | la heroína coronada
-phrase | goombella | es |  | el héroe bigotudo | la heroína estudiosa
-phrase | vivian | es | | el héroe bigotudo | la heroína sombría
 phrase | peach | es | | tu bigotudo amigo | tu coronada amiga
-phrase | goombella | es |  | tu bigotudo amigo | tu estudiosa amiga
-phrase | vivian | es | | tu bigotudo amigo | tu sombría amiga
 phrase | peach | es | | Mi querido y bigotudo Mariano | Mi querida y coronada Paquita
-phrase | goombella | es |  | Mi querido y bigotudo Mariano | Mi querida y estudiosa Paquita
 phrase | bowser | es | | Mi querido y bigotudo Mariano | Mi querido y pinchudo Bosco
-phrase | yoshi | es | | Mi querido y bigotudo Mariano | Mi querido y narigudo Josito
-phrase | vivian | es | | Mi querido y bigotudo Mariano | Mi querida y sombría Fabiana
 phrase | peach | es | | Un estúpido tipejo bigotudo | Una estúpida tipeja coronada
-phrase | goombella | es |  | Un estúpido tipejo bigotudo | Una estúpida tipeja estudiosa
-phrase | vivian | es | | Un estúpido tipejo bigotudo | Una estúpida tipeja sombría
 phrase | peach | es | | el bigotudo de antes | la coronada de antes
-phrase | goombella | es |  | el bigotudo de antes | la estudiosa de antes
-phrase | vivian | es | | el bigotudo de antes | la sombría de antes
 phrase | peach | es | | ese bigotudo de pacotilla | esa coronada de pacotilla
-phrase | goombella | es |  | ese bigotudo de pacotilla | esa estudiosa de pacotilla
-phrase | vivian | es | | ese bigotudo de pacotilla | esa sombría de pacotilla
 phrase | peach | es | | Ese enano bigotudo | Esa enana coronada
-phrase | goombella | es |  | Ese enano bigotudo | Esa enana estudiosa
-phrase | vivian | es | | Ese enano bigotudo | Esa enana sombría
-phrase | peach,bowser,goombella,yoshi,vivian | es | | bigotudo alcalde | bigotudo alcalde
+phrase | peach,bowser | es | | bigotudo alcalde | bigotudo alcalde
 phrase | peach | es | | bigotudo | coronada
-phrase | goombella | es |  | bigotudo | estudiosa
 phrase | bowser | es | | bigotudo | pinchudo
-phrase | yoshi | es | | bigotudo | narigudo
-phrase | vivian | es | | bigotudo | sombría
 phrase | peach | es | | bigotes | coronita
-phrase | goombella | es |  | bigotes | casquito
 phrase | bowser | es | | bigotes | pinchos
-phrase | yoshi | es | | bigotes | narizón
-phrase | vivian | es | | bigotes | sombrerito
 phrase | peach | es | | lindo fontanero | linda princesa
-phrase | goombella | es |  | lindo fontanero | linda estudiante
 phrase | bowser | es | | lindo fontanero | lindo Koopa
-phrase | yoshi | es | | lindo fontanero | lindo dinosaurio
-phrase | vivian | es | | lindo fontanero | linda bruja
 phrase | peach | es | | ese fontanero | esa princesa
-phrase | goombella | es |  | ese fontanero | esa estudiante
 phrase | bowser | es | | ese fontanero | ese Koopa
-phrase | yoshi | es | | ese fontanero | ese dinosaurio
-phrase | vivian | es | | ese fontanero | esa bruja
 phrase | peach | es | | El Fontanero Loco | La Princesa Loca
-phrase | goombella | es |  | El Fontanero Loco | La Princesa Loca
 phrase | bowser | es | | El Fontanero Loco | El Koopa Loco
-phrase | yoshi | es | | El Fontanero Loco | El Dinosaurio Loco
-phrase | vivian | es | | El Fontanero Loco | La Bruja Loca
 phrase | peach | es | | este señor... del bigote | esta señora... de la corona
-phrase | goombella | es |  | este señor... del bigote | esta señora... del casco
 phrase | bowser | es | | este señor... del bigote | este señor... de los cuernos
-phrase | yoshi | es | | este señor... del bigote | este chico... de la nariz
-phrase | vivian | es | | este señor... del bigote | esta señora... del sombrero
 phrase | peach | es | | un señor bajito con bigote, un tal Mariano | una señora bajita con corona, una tal Paquita
-phrase | goombella | es |  | un señor bajito con bigote, un tal Mariano | una chica bajita con casco, una tal Paquita
 phrase | bowser | es | | un señor bajito con bigote, un tal Mariano | un señor grandote con cuernos, un tal Bosco
-phrase | yoshi | es | | un señor bajito con bigote, un tal Mariano | un dinosaurio bajito con botas, un tal Josito
-phrase | vivian | es | | un señor bajito con bigote, un tal Mariano | una chica bajita con sombrero, una tal Fabiana
 phrase | peach | es | | ningún Mariano! | ninguna Paquita!
-phrase | goombella | es |  | ningún Mariano! | ninguna Paquita!
-phrase | vivian | es | | ningún Mariano! | ninguna Fabiana!
 phrase | peach | es | | Ese hombre es Mario | Esa mujer es Peach
-phrase | goombella | es |  | Ese hombre es Mario | Esa mujer es Goomarina
-phrase | vivian | es | | Ese hombre es Mario | Esa mujer es Bibiana
 
-phrase | peach,bowser,goombella,yoshi,vivian | it | | Mastro Baffo | Mastro Baffo
-phrase | peach,bowser,goombella,yoshi,vivian | it | | Baffo Rosso | Baffo Rosso
-phrase | peach,bowser,goombella,yoshi,vivian | it | | Baffo Blu | Baffo Blu
-phrase | peach,bowser,goombella,yoshi,vivian | it | | baffone verde | baffone verde
-phrase | peach,bowser,goombella,yoshi,vivian | it | | Fratelli baffuti | Fratelli baffuti
+phrase | peach,bowser | it | | Mastro Baffo | Mastro Baffo
+phrase | peach,bowser | it | | Baffo Rosso | Baffo Rosso
+phrase | peach,bowser | it | | Baffo Blu | Baffo Blu
+phrase | peach,bowser | it | | baffone verde | baffone verde
+phrase | peach,bowser | it | | Fratelli baffuti | Fratelli baffuti
 phrase | peach | it | | coi baffi, una tuta blu e un cappello rosso | con una corona, un vestito rosa e un ombrellino
-phrase | goombella | it |  | coi baffi, una tuta blu e un cappello rosso | con un casco, una coda di cavallo e un taccuino
 phrase | bowser | it | | coi baffi, una tuta blu e un cappello rosso | con le corna, un guscio verde e tanti aculei
-phrase | yoshi | it | | coi baffi, una tuta blu e un cappello rosso | col nasone, una sella e due stivaloni
-phrase | vivian | it | | coi baffi, una tuta blu e un cappello rosso | con un cappello a punta, i capelli rosa e la pelle viola
 phrase | peach | it | | Un baffuto, con una M sul cappello e un martello | Una principessa, con una corona in testa e un ombrellino
-phrase | goombella | it |  | Un baffuto, con una M sul cappello e un martello | Una studentessa, con un casco in testa e un taccuino
 phrase | bowser | it | | Un baffuto, con una M sul cappello e un martello | Un bestione, con le corna in testa e il fuoco in bocca
-phrase | yoshi | it | | Un baffuto, con una M sul cappello e un martello | Un dinosauro, con una sella in groppa e due stivaloni
-phrase | vivian | it | | Un baffuto, con una M sul cappello e un martello | Una strega, con un cappello a punta e le fiamme in mano
 phrase | luigi | it | | con una M sul cappello | con una L sul cappello
 phrase | peach | it | | Capitan Baffo | Capitan Corona
-phrase | goombella | it |  | Capitan Baffo | Capitan Casco
 phrase | bowser | it | | Capitan Baffo | Capitan Capellone
-phrase | yoshi | it | | Capitan Baffo | Capitan Nasone
-phrase | vivian | it | | Capitan Baffo | Capitan Cappello
 phrase | peach | it | | Baffo | Corona
-phrase | goombella | it |  | Baffo | Casco
 phrase | bowser | it | | Baffo | Capellone
-phrase | yoshi | it | | Baffo | Nasone
-phrase | vivian | it | | Baffo | Cappello
 phrase | peach | it | | omaccione baffuto | donnona coronata
-phrase | goombella | it |  | omaccione baffuto | donnona studiosa
-phrase | vivian | it | | omaccione baffuto | donnona ombrosa
 phrase | peach | it | | uomo baffuto | donna coronata
-phrase | goombella | it |  | uomo baffuto | donna studiosa
-phrase | vivian | it | | uomo baffuto | donna ombrosa
 phrase | peach | it | | vecchio baffuto | vecchia coronata
-phrase | goombella | it |  | vecchio baffuto | vecchia studiosa
-phrase | vivian | it | | vecchio baffuto | vecchia ombrosa
 phrase | peach | it | | quell'impertinente baffuto | quell'impertinente coronata
-phrase | goombella | it |  | quell'impertinente baffuto | quell'impertinente studiosa
-phrase | vivian | it | | quell'impertinente baffuto | quell'impertinente ombrosa
 phrase | peach | it | | il baffuto | la coronata
-phrase | goombella | it |  | il baffuto | la studiosa
-phrase | vivian | it | | il baffuto | l'ombrosa
 phrase | peach | it | | dal baffuto | dalla coronata
-phrase | goombella | it |  | dal baffuto | dalla studiosa
-phrase | vivian | it | | dal baffuto | dall'ombrosa
 phrase | peach | it | | un baffuto | una coronata
-phrase | goombella | it |  | un baffuto | una studiosa
-phrase | vivian | it | | un baffuto | un'ombrosa
 phrase | peach | it | | baffuto | coronata
-phrase | goombella | it |  | baffuto | studiosa
 phrase | bowser | it | | baffuto | capelluto
-phrase | yoshi | it | | baffuto | nasuto
-phrase | vivian | it | | baffuto | ombrosa
 phrase | peach | it | | quel baffone | quella coroncina
-phrase | goombella | it |  | quel baffone | quella caschetta
-phrase | vivian | it | | quel baffone | quella cappellina
 phrase | peach | it | | questo baffone | questa coroncina
-phrase | goombella | it |  | questo baffone | questa caschetta
-phrase | vivian | it | | questo baffone | questa cappellina
 phrase | peach | it | | del baffone | della coroncina
-phrase | goombella | it |  | del baffone | della caschetta
-phrase | vivian | it | | del baffone | della cappellina
 phrase | peach | it | | il baffone | la coroncina
-phrase | goombella | it |  | il baffone | la caschetta
-phrase | vivian | it | | il baffone | la cappellina
 phrase | peach | it | | un baffone | una coroncina
-phrase | goombella | it |  | un baffone | una caschetta
-phrase | vivian | it | | un baffone | una cappellina
 phrase | peach | it | | signor baffone | signora coroncina
-phrase | goombella | it |  | signor baffone | signora caschetta
-phrase | vivian | it | | signor baffone | signora cappellina
 phrase | peach | it | | bel baffone | bella coroncina
-phrase | goombella | it |  | bel baffone | bella caschetta
-phrase | vivian | it | | bel baffone | bella cappellina
 phrase | peach | it | | amico baffone | amica coroncina
-phrase | goombella | it |  | amico baffone | amica caschetta
-phrase | vivian | it | | amico baffone | amica cappellina
 phrase | peach | it | | Baffone | Coroncina
-phrase | goombella | it |  | Baffone | Caschetta
 phrase | peach | it | | baffone | coroncina
-phrase | goombella | it |  | baffone | caschetta
 phrase | bowser | it | | Baffone | Capellone
-phrase | yoshi | it | | Baffone | Nasone
-phrase | vivian | it | | Baffone | Cappellina
 phrase | bowser | it | | baffone | capellone
-phrase | yoshi | it | | baffone | nasone
-phrase | vivian | it | | baffone | cappellina
 phrase | peach | it | | baffetto | coroncina
-phrase | goombella | it |  | baffetto | caschetta
 phrase | bowser | it | | baffetto | capellone
-phrase | yoshi | it | | baffetto | nasino
-phrase | vivian | it | | baffetto | cappellina
 phrase | peach | it | | Marzio, tu con quei baffi | Pesca, tu con quella corona
-phrase | goombella | it |  | Marzio, tu con quei baffi | Gumbetta, tu con quel casco
 phrase | bowser | it | | Marzio, tu con quei baffi | Bosco, tu con quelle corna
-phrase | yoshi | it | | Marzio, tu con quei baffi | Yoshimo, tu con quel nasone
-phrase | vivian | it | | Marzio, tu con quei baffi | Ombrina, tu con quel cappello
 phrase | peach | it | | un distinto signore con i baffi di nome | una distinta signora con la corona di nome
-phrase | goombella | it |  | un distinto signore con i baffi di nome | una distinta signora con il casco di nome
 phrase | bowser | it | | un distinto signore con i baffi di nome | un distinto signore con le corna di nome
-phrase | yoshi | it | | un distinto signore con i baffi di nome | un distinto signore col nasone di nome
-phrase | vivian | it | | un distinto signore con i baffi di nome | una distinta signora col cappello di nome
 phrase | peach | it | | idraulico | principessa
-phrase | goombella | it |  | idraulico | studentessa
 phrase | bowser | it | | idraulico | Koopa
-phrase | yoshi | it | | idraulico | dinosauro
-phrase | vivian | it | | idraulico | strega
 phrase | peach | it | | di un tizio | di una tizia
-phrase | goombella | it |  | di un tizio | di una tizia
-phrase | vivian | it | | di un tizio | di una tizia
 
-phrase | peach,bowser,goombella,yoshi,vivian | ja | | 赤ヒゲ | 赤ヒゲ
-phrase | peach,bowser,goombella,yoshi,vivian | ja | | 青ヒゲ | 青ヒゲ
-phrase | peach,bowser,goombella,yoshi,vivian | ja | | あかヒゲ | あかヒゲ
-phrase | peach,bowser,goombella,yoshi,vivian | ja | | あおヒゲ | あおヒゲ
+phrase | peach,bowser | ja | | 赤ヒゲ | 赤ヒゲ
+phrase | peach,bowser | ja | | 青ヒゲ | 青ヒゲ
+phrase | peach,bowser | ja | | あかヒゲ | あかヒゲ
+phrase | peach,bowser | ja | | あおヒゲ | あおヒゲ
 phrase | peach | ja | | ヒゲのダンナ | カンムリのおじょうさん
-phrase | goombella | ja |  | ヒゲのダンナ | ヘルメットのおじょうさん
 phrase | bowser | ja | | ヒゲのダンナ | ツノのダンナ
-phrase | yoshi | ja | | ヒゲのダンナ | ベロのダンナ
-phrase | vivian | ja | | ヒゲのダンナ | カゲのおじょうさん
 phrase | peach | ja | | ヒゲのムッシュ | カンムリのマドモアゼル
-phrase | goombella | ja |  | ヒゲのムッシュ | ヘルメットのマドモアゼル
 phrase | bowser | ja | | ヒゲのムッシュ | ツノのムッシュ
-phrase | yoshi | ja | | ヒゲのムッシュ | ベロのムッシュ
-phrase | vivian | ja | | ヒゲのムッシュ | カゲのマドモアゼル
 phrase | peach | ja | | ヒゲのオトコ | カンムリのムスメ
-phrase | goombella | ja |  | ヒゲのオトコ | ヘルメットのムスメ
 phrase | bowser | ja | | ヒゲのオトコ | ツノのオトコ
-phrase | yoshi | ja | | ヒゲのオトコ | ベロのオトコ
-phrase | vivian | ja | | ヒゲのオトコ | カゲのムスメ
 phrase | peach | ja | | ヒゲのオッサン | カンムリのおじょうちゃん
-phrase | goombella | ja |  | ヒゲのオッサン | ヘルメットのおじょうちゃん
 phrase | bowser | ja | | ヒゲのオッサン | ツノのオッサン
-phrase | yoshi | ja | | ヒゲのオッサン | ベロのボウヤ
-phrase | vivian | ja | | ヒゲのオッサン | カゲのおじょうちゃん
 phrase | peach | ja | | ヒゲオトコ | カンムリムスメ
-phrase | goombella | ja |  | ヒゲオトコ | ヘルメットムスメ
 phrase | bowser | ja | | ヒゲオトコ | ツノオトコ
-phrase | yoshi | ja | | ヒゲオトコ | ベロオトコ
-phrase | vivian | ja | | ヒゲオトコ | カゲムスメ
 phrase | peach | ja | | ヒゲオヤジ | カンムリムスメ
-phrase | goombella | ja |  | ヒゲオヤジ | ヘルメットムスメ
 phrase | bowser | ja | | ヒゲオヤジ | ツノオヤジ
-phrase | yoshi | ja | | ヒゲオヤジ | ベロボウズ
-phrase | vivian | ja | | ヒゲオヤジ | カゲムスメ
 phrase | peach | ja | | ヒゲおやじ | カンムリむすめ
-phrase | goombella | ja |  | ヒゲおやじ | ヘルメットむすめ
 phrase | bowser | ja | | ヒゲおやじ | ツノおやじ
-phrase | yoshi | ja | | ヒゲおやじ | ベロぼうず
-phrase | vivian | ja | | ヒゲおやじ | カゲむすめ
 phrase | peach | ja | | ヒゲボーイ | カンムリガール
-phrase | goombella | ja |  | ヒゲボーイ | ヘルメットガール
 phrase | bowser | ja | | ヒゲボーイ | ツノボーイ
-phrase | yoshi | ja | | ヒゲボーイ | ベロボーイ
-phrase | vivian | ja | | ヒゲボーイ | カゲガール
 phrase | peach | ja | | ヒゲ船長 | カンムリ船長
-phrase | goombella | ja |  | ヒゲ船長 | ヘルメット船長
 phrase | bowser | ja | | ヒゲ船長 | ツノ船長
-phrase | yoshi | ja | | ヒゲ船長 | ベロ船長
-phrase | vivian | ja | | ヒゲ船長 | カゲ船長
 phrase | peach | ja | | ヒゲの　ゴンザレス | カンムリの　ゴンザレス
-phrase | goombella | ja |  | ヒゲの　ゴンザレス | ヘルメットの　ゴンザレス
 phrase | bowser | ja | | ヒゲの　ゴンザレス | ツノの　ゴンザレス
-phrase | yoshi | ja | | ヒゲの　ゴンザレス | ベロの　ゴンザレス
-phrase | vivian | ja | | ヒゲの　ゴンザレス | カゲの　ゴンザレス
 phrase | peach | ja | | ヒゲのマリコ | カンムリのピーコ
-phrase | goombella | ja |  | ヒゲのマリコ | ヘルメットのクリコ
 phrase | bowser | ja | | ヒゲのマリコ | ツノのクッコ
-phrase | yoshi | ja | | ヒゲのマリコ | ベロのヨシコ
-phrase | vivian | ja | | ヒゲのマリコ | カゲのビビコ
 
 # --- Names the story misremembers: a near miss of the pick's name ---
 phrase | luigi | en | | Mr. Marty-o | Mr. Louie-o
 phrase | peach | en | | Mr. Marty-o | Ms. Patty-o
-phrase | goombella | en |  | Mr. Marty-o | Ms. Patty-o
 phrase | bowser | en | | Mr. Marty-o | Mr. Bowie-o
-phrase | yoshi | en | | Mr. Marty-o | Mr. Yoshy-o
-phrase | vivian | en | | Mr. Marty-o | Ms. Vivvy-o
 phrase | luigi | en | | Marty-o | Louie-o
 phrase | peach | en | | Marty-o | Patty-o
-phrase | goombella | en |  | Marty-o | Patty-o
 phrase | bowser | en | | Marty-o | Bowie-o
-phrase | yoshi | en | | Marty-o | Yoshy-o
-phrase | vivian | en | | Marty-o | Vivvy-o
 phrase | luigi | en | | Marty | Louie
 phrase | peach | en | | Marty | Patty
-phrase | goombella | en |  | Marty | Patty
 phrase | bowser | en | | Marty | Bowie
-phrase | yoshi | en | | Marty | Yoshy
-phrase | vivian | en | | Marty | Vivvy
 phrase | luigi | de | | Cabrio | Lucky
 phrase | peach | de | | Cabrio | Pfirsich
-phrase | goombella | de |  | Cabrio | Pfirsich
 phrase | bowser | de | | Cabrio | Bowle
-phrase | yoshi | de | | Cabrio | Yoschi
-phrase | vivian | de | | Cabrio | Bärbel
 phrase | luigi | fr | | Mariole-la-moustache | Loulou-la-moustache
 phrase | peach | fr | | Mariole-la-moustache | Pêchette-la-couronne
-phrase | goombella | fr |  | Mariole-la-moustache | Goomette-le-casque
 phrase | bowser | fr | | Mariole-la-moustache | Bouboule-les-cornes
-phrase | yoshi | fr | | Mariole-la-moustache | Yoyo-le-museau
-phrase | vivian | fr | | Mariole-la-moustache | Vivette-le-chapeau
 phrase | luigi | fr | | Mariole | Loulou
 phrase | peach | fr | | Mariole | Pêchette
-phrase | goombella | fr |  | Mariole | Goomette
 phrase | bowser | fr | | Mariole | Bouboule
-phrase | yoshi | fr | | Mariole | Yoyo
-phrase | vivian | fr | | Mariole | Vivette
 phrase | luigi | fr | | Maribo | Louibo
 phrase | peach | fr | | Maribo | Pêchebo
-phrase | goombella | fr |  | Maribo | Goomébo
 phrase | bowser | fr | | Maribo | Bouzbo
-phrase | yoshi | fr | | Maribo | Yoshbo
-phrase | vivian | fr | | Maribo | Vivibo
 phrase | luigi | es | | Mariano | Luciano
 phrase | peach | es | | Mariano | Paquita
-phrase | goombella | es |  | Mariano | Paquita
 phrase | bowser | es | | Mariano | Bosco
-phrase | yoshi | es | | Mariano | Josito
-phrase | vivian | es | | Mariano | Fabiana
 phrase | luigi | es | | Marioink | Luigioink
 phrase | peach | es | | Marioink | Peachoink
-phrase | goombella | es |  | Marioink | Goomarinaoink
 phrase | bowser | es | | Marioink | Bowseroink
-phrase | yoshi | es | | Marioink | Yoshitooink
-phrase | vivian | es | | Marioink | Bibianaoink
 phrase | luigi | it | | Marzio | Lucio
 phrase | peach | it | | Marzio | Pesca
-phrase | goombella | it |  | Marzio | Gumbetta
 phrase | bowser | it | | Marzio | Bosco
-phrase | yoshi | it | | Marzio | Yoshimo
-phrase | vivian | it | | Marzio | Ombrina
 phrase | luigi | ja | | マリコ | ルイコ
 phrase | peach | ja | | マリコ | ピーコ
-phrase | goombella | ja |  | マリコ | クリコ
 phrase | bowser | ja | | マリコ | クッコ
-phrase | yoshi | ja | | マリコ | ヨシコ
-phrase | vivian | ja | | マリコ | ビビコ
 
 # --- The fortune-teller's words for the one to seek (bom_02, Bobbery's cannon) ---
 phrase | luigi | en | stg7_bom_58 | red 'M' hat | green 'L' hat
 phrase | peach | en | stg7_bom_58 | "Seek the man with the red 'M' hat... | "Seek the woman with the golden crown...
-phrase | goombella | en | stg7_bom_58 | "Seek the man with the red 'M' hat... | "Seek the girl with the pith helmet...
 phrase | bowser | en | stg7_bom_58 | "Seek the man with the red 'M' hat... | "Seek the beast with the spiky shell...
-phrase | yoshi | en | stg7_bom_58 | "Seek the man with the red 'M' hat... | "Seek the dino with the saddle on his back...
-phrase | vivian | en | stg7_bom_58 | "Seek the man with the red 'M' hat... | "Seek the girl with the pointed hat...
 phrase | peach | en | stg7_bom_58 | the one with the hammer and 'stache... | the one with the parasol and pink dress...
-phrase | goombella | en | stg7_bom_58 | the one with the hammer and 'stache... | the one with the helmet and ponytail...
 phrase | bowser | en | stg7_bom_58 | the one with the hammer and 'stache... | the one with the horns and fiery breath...
-phrase | yoshi | en | stg7_bom_58 | the one with the hammer and 'stache... | the one with the long tongue and big boots...
-phrase | vivian | en | stg7_bom_58 | the one with the hammer and 'stache... | the one with the hat and pink hair...
 phrase | peach | en | stg7_bom_58 | "He will fulfill | "She will fulfill
-phrase | goombella | en | stg7_bom_58 | "He will fulfill | "She will fulfill
-phrase | vivian | en | stg7_bom_58 | "He will fulfill | "She will fulfill
 phrase | luigi | de | stg7_bom_58 | ein M auf der Mütze | ein L auf der Mütze
 phrase | peach | de | stg7_bom_58 | Der Mann, der deine Wünsche erfüllen kann, hat ein M auf der Mütze... | Die Frau, die deine Wünsche erfüllen kann, hat eine Krone auf dem Kopf...
-phrase | goombella | de | stg7_bom_58 | Der Mann, der deine Wünsche erfüllen kann, hat ein M auf der Mütze... | Die Frau, die deine Wünsche erfüllen kann, hat einen Helm auf dem Kopf...
 phrase | bowser | de | stg7_bom_58 | Der Mann, der deine Wünsche erfüllen kann, hat ein M auf der Mütze... | Der Kerl, der deine Wünsche erfüllen kann, hat Hörner auf dem Kopf...
-phrase | yoshi | de | stg7_bom_58 | Der Mann, der deine Wünsche erfüllen kann, hat ein M auf der Mütze... | Der Dino, der deine Wünsche erfüllen kann, hat einen Sattel auf dem Rücken...
-phrase | vivian | de | stg7_bom_58 | Der Mann, der deine Wünsche erfüllen kann, hat ein M auf der Mütze... | Die Frau, die deine Wünsche erfüllen kann, hat einen Spitzhut auf dem Kopf...
 phrase | peach | de | stg7_bom_58 | Er trägt einen Schnauzbart und hat einen großen Hammer. | Sie trägt ein rosa Kleid und hat einen Sonnenschirm.
-phrase | goombella | de | stg7_bom_58 | Er trägt einen Schnauzbart und hat einen großen Hammer. | Sie trägt einen Tropenhelm und hat einen Pferdeschwanz.
 phrase | bowser | de | stg7_bom_58 | Er trägt einen Schnauzbart und hat einen großen Hammer. | Er trägt einen Stachelpanzer und speit Feuer.
-phrase | yoshi | de | stg7_bom_58 | Er trägt einen Schnauzbart und hat einen großen Hammer. | Er trägt große Stiefel und hat eine lange Zunge.
-phrase | vivian | de | stg7_bom_58 | Er trägt einen Schnauzbart und hat einen großen Hammer. | Sie hat langes rosa Haar und spielt mit dem Feuer.
 phrase | luigi | ja | stg7_bom_58 | Ｍのマーク | Ｌのマーク
 phrase | peach | ja | stg7_bom_58 | 『Ｍのマークの　ボウシを　かぶり・・・ | 『きんいろの　カンムリを　かぶり・・・
-phrase | goombella | ja | stg7_bom_58 | 『Ｍのマークの　ボウシを　かぶり・・・ | 『たんけんの　ヘルメットを　かぶり・・・
 phrase | bowser | ja | stg7_bom_58 | 『Ｍのマークの　ボウシを　かぶり・・・ | 『とがった　ツノを　はやし・・・
-phrase | yoshi | ja | stg7_bom_58 | 『Ｍのマークの　ボウシを　かぶり・・・ | 『せなかに　クラを　のせ・・・
-phrase | vivian | ja | stg7_bom_58 | 『Ｍのマークの　ボウシを　かぶり・・・ | 『とんがった　ボウシを　かぶり・・・
 phrase | peach | ja | stg7_bom_58 | ハンマーを　もった　ヒゲおやじが | カサを　もった　おひめさまが
-phrase | goombella | ja | stg7_bom_58 | ハンマーを　もった　ヒゲおやじが | メモを　もった　だいがくせいが
 phrase | bowser | ja | stg7_bom_58 | ハンマーを　もった　ヒゲおやじが | コウラを　せおった　おおおとこが
-phrase | yoshi | ja | stg7_bom_58 | ハンマーを　もった　ヒゲおやじが | ながーい　ベロの　チビッコが
-phrase | vivian | ja | stg7_bom_58 | ハンマーを　もった　ヒゲおやじが | ほのおを　あやつる　カゲのムスメが
 
 # --- Luigi: the NPC Luigi is Mario then, the elder; the player Luigi the younger ---
 phrase | luigi | en | gor_luigi* | big brother | little brother
@@ -894,74 +480,10 @@ phrase | bowser | ja | irai_27_0* | にいさん | だいおう
 phrase | bowser | ja | pro_01 | にいさん | だいおう
 phrase | bowser | ja | pro_05 | にいさん | だいおう
 phrase | bowser | ja | ep_32 | にいさんは | だいおうは
-phrase | goombella | en | gor_luigi_talk_0000 | My big brother--that's you, Bro-- | Our hero--that's you, Kiddo--
-phrase | goombella | en | gor_luigi_00 | big brother | Kiddo
-phrase | goombella | en | pro_01 | Bro | Kiddo
-phrase | goombella | en | ep_3* | Bro | Kiddo
-phrase | goombella | en | ep_48 | Bro | Kiddo
-phrase | goombella | en | gor_luigi* | Bro | Kiddo
-phrase | goombella | en | irai_27_008 | Bro | Kiddo
-phrase | goombella | en | stg8_las_148_74_08 | BRO | KIDDO
-phrase | goombella | en | stg3_tel_10 | Brother | Kiddo
-phrase | goombella | fr | stg3_tel_10 | Grand frère | ma petite
-phrase | goombella | it | gor_luigi_00 | Fratello mio | Piccola mia
-phrase | goombella | it | gor_luigi_talk* | Fratello | Piccola
-phrase | goombella | it | stg3_tel_10 | fratellone | piccola
-phrase | goombella | it | stg8_las_148_74_08 | fratellone | piccola
-phrase | goombella | ja | gor_luigi* | にいさん | おじょうさん
-phrase | goombella | ja | stg3_tel_10 | にいさん | おじょうさん
-phrase | goombella | ja | irai_27_0* | にいさん | おじょうさん
-phrase | goombella | ja | pro_01 | にいさん | おじょうさん
-phrase | goombella | ja | pro_05 | にいさん | おじょうさん
-phrase | goombella | ja | ep_32 | にいさんは | おじょうさんは
-phrase | yoshi | en | gor_luigi_talk_0000 | My big brother--that's you, Bro-- | Our hero--that's you, Little Guy--
-phrase | yoshi | en | gor_luigi_00 | big brother | Little Guy
-phrase | yoshi | en | pro_01 | Bro | Little Guy
-phrase | yoshi | en | ep_3* | Bro | Little Guy
-phrase | yoshi | en | ep_48 | Bro | Little Guy
-phrase | yoshi | en | gor_luigi* | Bro | Little Guy
-phrase | yoshi | en | irai_27_008 | Bro | Little Guy
-phrase | yoshi | en | stg8_las_148_74_08 | BRO | LITTLE GUY
-phrase | yoshi | en | stg3_tel_10 | Brother | Little Guy
-phrase | yoshi | fr | stg3_tel_10 | Grand frère | mon petit
-phrase | yoshi | it | gor_luigi_00 | Fratello mio | Piccoletto mio
-phrase | yoshi | it | gor_luigi_talk* | Fratello | Piccoletto
-phrase | yoshi | it | stg3_tel_10 | fratellone | piccoletto
-phrase | yoshi | it | stg8_las_148_74_08 | fratellone | piccoletto
-phrase | yoshi | ja | gor_luigi* | にいさん | おチビさん
-phrase | yoshi | ja | stg3_tel_10 | にいさん | おチビさん
-phrase | yoshi | ja | irai_27_0* | にいさん | おチビさん
-phrase | yoshi | ja | pro_01 | にいさん | おチビさん
-phrase | yoshi | ja | pro_05 | にいさん | おチビさん
-phrase | yoshi | ja | ep_32 | にいさんは | おチビさんは
-phrase | vivian | en | gor_luigi_talk_0000 | My big brother--that's you, Bro-- | Our hero--that's you, Pal--
-phrase | vivian | en | gor_luigi_00 | big brother | Pal
-phrase | vivian | en | pro_01 | Bro | Pal
-phrase | vivian | en | ep_3* | Bro | Pal
-phrase | vivian | en | ep_48 | Bro | Pal
-phrase | vivian | en | gor_luigi* | Bro | Pal
-phrase | vivian | en | irai_27_008 | Bro | Pal
-phrase | vivian | en | stg8_las_148_74_08 | BRO | PAL
-phrase | vivian | en | stg3_tel_10 | Brother | Pal
-phrase | vivian | fr | stg3_tel_10 | Grand frère | ma belle
-phrase | vivian | it | gor_luigi_00 | Fratello mio | Amica mia
-phrase | vivian | it | gor_luigi_talk* | Fratello | Amica mia
-phrase | vivian | it | stg3_tel_10 | fratellone | amica mia
-phrase | vivian | it | stg8_las_148_74_08 | fratellone | amica mia
-phrase | vivian | ja | gor_luigi* | にいさん | おじょうさん
-phrase | vivian | ja | stg3_tel_10 | にいさん | おじょうさん
-phrase | vivian | ja | irai_27_0* | にいさん | おじょうさん
-phrase | vivian | ja | pro_01 | にいさん | おじょうさん
-phrase | vivian | ja | pro_05 | にいさん | おじょうさん
-phrase | vivian | ja | ep_32 | にいさんは | おじょうさんは
 
-# --- She: a he just before the name, where the name is hers (GitHub #96: Goombella's "Professor, he's Mario!") ---
+# --- She: a he just before the name, where the name is hers (GitHub #96: "Professor, he's Mario!") ---
 phrase | peach | en | | he's Mario | she's Peach
 phrase | peach | en | | Isn't he that Mario guy | Isn't she that Peach girl
-phrase | goombella | en | | he's Mario | she's Goombella
-phrase | goombella | en | | Isn't he that Mario guy | Isn't she that Goombella girl
-phrase | vivian | en | | he's Mario | she's Vivian
-phrase | vivian | en | | Isn't he that Mario guy | Isn't she that Vivian girl
 
 # --- Peach: a letter's and a form's address ---
 before | peach | fr | | M. | Mme
@@ -972,130 +494,55 @@ chain  | peach | it | | Egregio | Gentile
 
 # --- More of the player's nicknames, in Japanese (the ruby's <r> is part of the text) ---
 phrase | peach | ja | | ヒゲ<r>船長 | カンムリ<r>船長
-phrase | goombella | ja |  | ヒゲ<r>船長 | ヘルメット<r>船長
 phrase | bowser | ja | | ヒゲ<r>船長 | ツノ<r>船長
-phrase | yoshi | ja | | ヒゲ<r>船長 | ベロ<r>船長
-phrase | vivian | ja | | ヒゲ<r>船長 | カゲ<r>船長
 phrase | peach | ja | | ヒゲの<r>船長 | カンムリの<r>船長
-phrase | goombella | ja |  | ヒゲの<r>船長 | ヘルメットの<r>船長
 phrase | bowser | ja | | ヒゲの<r>船長 | ツノの<r>船長
-phrase | yoshi | ja | | ヒゲの<r>船長 | ベロの<r>船長
-phrase | vivian | ja | | ヒゲの<r>船長 | カゲの<r>船長
 phrase | peach | ja | | ステキなヒゲの　ミスター | ステキなカンムリの　レディ
-phrase | goombella | ja |  | ステキなヒゲの　ミスター | ステキなヘルメットの　レディ
 phrase | bowser | ja | | ステキなヒゲの　ミスター | ステキなツノの　ミスター
-phrase | yoshi | ja | | ステキなヒゲの　ミスター | ステキなベロの　ミスター
-phrase | vivian | ja | | ステキなヒゲの　ミスター | ステキなカゲの　レディ
 phrase | peach | ja | | ステキなヒゲのミスター | ステキなカンムリのレディ
-phrase | goombella | ja |  | ステキなヒゲのミスター | ステキなヘルメットのレディ
 phrase | bowser | ja | | ステキなヒゲのミスター | ステキなツノのミスター
-phrase | yoshi | ja | | ステキなヒゲのミスター | ステキなベロのミスター
-phrase | vivian | ja | | ステキなヒゲのミスター | ステキなカゲのレディ
 phrase | peach | ja | | ヒゲの　ゆうしゃ | カンムリの　ゆうしゃ
-phrase | goombella | ja |  | ヒゲの　ゆうしゃ | ヘルメットの　ゆうしゃ
 phrase | bowser | ja | | ヒゲの　ゆうしゃ | ツノの　ゆうしゃ
-phrase | yoshi | ja | | ヒゲの　ゆうしゃ | ベロの　ゆうしゃ
-phrase | vivian | ja | | ヒゲの　ゆうしゃ | カゲの　ゆうしゃ
 phrase | peach | ja | | ヒゲに　つなぎのオトコ | カンムリに　ドレスのムスメ
-phrase | goombella | ja |  | ヒゲに　つなぎのオトコ | ヘルメットに　ポニーテールのムスメ
 phrase | bowser | ja | | ヒゲに　つなぎのオトコ | ツノに　コウラのオトコ
-phrase | yoshi | ja | | ヒゲに　つなぎのオトコ | ベロに　クラのチビッコ
-phrase | vivian | ja | | ヒゲに　つなぎのオトコ | ボウシに　ピンクがみのムスメ
 phrase | peach | ja | | みろ　あのヒゲ | みろ　あのカンムリ
-phrase | goombella | ja |  | みろ　あのヒゲ | みろ　あのヘルメット
 phrase | bowser | ja | | みろ　あのヒゲ | みろ　あのツノ
-phrase | yoshi | ja | | みろ　あのヒゲ | みろ　あのベロ
-phrase | vivian | ja | | みろ　あのヒゲ | みろ　あのボウシ
 phrase | peach | ja | | ヒゲのアンタ | カンムリのアンタ
-phrase | goombella | ja |  | ヒゲのアンタ | ヘルメットのアンタ
 phrase | bowser | ja | | ヒゲのアンタ | ツノのアンタ
-phrase | yoshi | ja | | ヒゲのアンタ | ベロのアンタ
-phrase | vivian | ja | | ヒゲのアンタ | カゲのアンタ
 phrase | peach | ja | | ヒゲのおじちゃん | カンムリのおねえちゃん
-phrase | goombella | ja |  | ヒゲのおじちゃん | ヘルメットのおねえちゃん
 phrase | bowser | ja | | ヒゲのおじちゃん | ツノのおじちゃん
-phrase | yoshi | ja | | ヒゲのおじちゃん | ベロのボウヤ
-phrase | vivian | ja | | ヒゲのおじちゃん | カゲのおねえちゃん
 phrase | peach | ja | | ヒゲの　キミ | カンムリの　キミ
-phrase | goombella | ja |  | ヒゲの　キミ | ヘルメットの　キミ
 phrase | bowser | ja | | ヒゲの　キミ | ツノの　キミ
-phrase | yoshi | ja | | ヒゲの　キミ | ベロの　キミ
-phrase | vivian | ja | | ヒゲの　キミ | カゲの　キミ
 phrase | peach | ja | | そのヒゲ・・・ | そのカンムリ・・・
-phrase | goombella | ja |  | そのヒゲ・・・ | そのヘルメット・・・
 phrase | bowser | ja | | そのヒゲ・・・ | そのツノ・・・
-phrase | yoshi | ja | | そのヒゲ・・・ | そのベロ・・・
-phrase | vivian | ja | | そのヒゲ・・・ | そのボウシ・・・
 phrase | peach | ja | | ヒゲのゴンザレス | カンムリのゴンザレス
-phrase | goombella | ja |  | ヒゲのゴンザレス | ヘルメットのゴンザレス
 phrase | bowser | ja | | ヒゲのゴンザレス | ツノのゴンザレス
-phrase | yoshi | ja | | ヒゲのゴンザレス | ベロのゴンザレス
-phrase | vivian | ja | | ヒゲのゴンザレス | カゲのゴンザレス
 phrase | peach | ja | | ヒゲ　さわらせて | カンムリ　さわらせて
-phrase | goombella | ja |  | ヒゲ　さわらせて | ヘルメット　さわらせて
 phrase | bowser | ja | | ヒゲ　さわらせて | ツノ　さわらせて
-phrase | yoshi | ja | | ヒゲ　さわらせて | ベロ　さわらせて
-phrase | vivian | ja | | ヒゲ　さわらせて | ボウシ　さわらせて
 phrase | peach | ja | | ヒゲさわらせて | カンムリさわらせて
-phrase | goombella | ja |  | ヒゲさわらせて | ヘルメットさわらせて
 phrase | bowser | ja | | ヒゲさわらせて | ツノさわらせて
-phrase | yoshi | ja | | ヒゲさわらせて | ベロさわらせて
-phrase | vivian | ja | | ヒゲさわらせて | ボウシさわらせて
 phrase | peach | ja | | その　りっぱな　おヒゲ | その　りっぱな　カンムリ
-phrase | goombella | ja |  | その　りっぱな　おヒゲ | その　りっぱな　ヘルメット
 phrase | bowser | ja | | その　りっぱな　おヒゲ | その　りっぱな　ツノ
-phrase | yoshi | ja | | その　りっぱな　おヒゲ | その　りっぱな　ベロ
-phrase | vivian | ja | | その　りっぱな　おヒゲ | その　りっぱな　ボウシ
 
 # --- More in English: the song's rocks, the paper's headline ---
-phrase | peach,bowser,goombella,yoshi,vivian | en | | Blue Stache | Blue Stache
+phrase | peach,bowser | en | | Blue Stache | Blue Stache
 phrase | peach | en | | Mustached | Crowned
-phrase | goombella | en |  | Mustached | Helmeted
 phrase | bowser | en | | Mustached | Horned
-phrase | yoshi | en | | Mustached | Big-Nosed
-phrase | vivian | en | | Mustached | Shadowy
 phrase | peach | ja | | ヒゲの　おじちゃん | カンムリの　おねえちゃん
-phrase | goombella | ja |  | ヒゲの　おじちゃん | ヘルメットの　おねえちゃん
 phrase | bowser | ja | | ヒゲの　おじちゃん | ツノの　おじちゃん
-phrase | yoshi | ja | | ヒゲの　おじちゃん | ベロの　ボウヤ
-phrase | vivian | ja | | ヒゲの　おじちゃん | カゲの　おねえちゃん
 phrase | peach | ja | | ステキなヒゲの　チャンピオン | ステキなカンムリの　チャンピオン
-phrase | goombella | ja |  | ステキなヒゲの　チャンピオン | ステキなヘルメットの　チャンピオン
 phrase | bowser | ja | | ステキなヒゲの　チャンピオン | ステキなツノの　チャンピオン
-phrase | yoshi | ja | | ステキなヒゲの　チャンピオン | ステキなベロの　チャンピオン
-phrase | vivian | ja | | ステキなヒゲの　チャンピオン | ステキなカゲの　チャンピオン
 phrase | peach | ja | | ヒゲでも　あらって | カンムリでも　みがいて
-phrase | goombella | ja |  | ヒゲでも　あらって | ヘルメットでも　みがいて
 phrase | bowser | ja | | ヒゲでも　あらって | ツノでも　みがいて
-phrase | yoshi | ja | | ヒゲでも　あらって | ベロでも　みがいて
-phrase | vivian | ja | | ヒゲでも　あらって | ボウシでも　なおして
 phrase | peach | ja | | ヒゲを　あらって | カンムリを　みがいて
-phrase | goombella | ja |  | ヒゲを　あらって | ヘルメットを　みがいて
 phrase | bowser | ja | | ヒゲを　あらって | ツノを　みがいて
-phrase | yoshi | ja | | ヒゲを　あらって | ベロを　みがいて
-phrase | vivian | ja | | ヒゲを　あらって | ボウシを　なおして
 phrase | peach | ja | | ヒゲが　シブイわー | カンムリが　シブイわー
-phrase | goombella | ja |  | ヒゲが　シブイわー | ヘルメットが　シブイわー
 phrase | bowser | ja | | ヒゲが　シブイわー | ツノが　シブイわー
-phrase | yoshi | ja | | ヒゲが　シブイわー | ベロが　シブイわー
-phrase | vivian | ja | | ヒゲが　シブイわー | ボウシが　シブイわー
 phrase | peach | ja | | とかいう　ヒゲは | とかいう　カンムリは
-phrase | goombella | ja |  | とかいう　ヒゲは | とかいう　ヘルメットは
 phrase | bowser | ja | | とかいう　ヒゲは | とかいう　ツノは
-phrase | yoshi | ja | | とかいう　ヒゲは | とかいう　ベロは
-phrase | vivian | ja | | とかいう　ヒゲは | とかいう　カゲは
 phrase | peach | ja | | 『ヒゲの　ゆうわく | 『カンムリの　ゆうわく
-phrase | goombella | ja |  | 『ヒゲの　ゆうわく | 『ヘルメットの　ゆうわく
 phrase | bowser | ja | | 『ヒゲの　ゆうわく | 『ツノの　ゆうわく
-phrase | yoshi | ja | | 『ヒゲの　ゆうわく | 『ベロの　ゆうわく
-phrase | vivian | ja | | 『ヒゲの　ゆうわく | 『カゲの　ゆうわく
 phrase | peach | ja | | りっぱなヒゲの　わりには | りっぱなカンムリの　わりには
-phrase | goombella | ja |  | りっぱなヒゲの　わりには | りっぱなヘルメットの　わりには
 phrase | bowser | ja | | りっぱなヒゲの　わりには | りっぱなツノの　わりには
-phrase | yoshi | ja | | りっぱなヒゲの　わりには | りっぱなベロの　わりには
-phrase | vivian | ja | | りっぱなヒゲの　わりには | りっぱなボウシの　わりには
 phrase | peach | ja | | ダンディな　おヒゲも | ステキな　カンムリも
-phrase | goombella | ja |  | ダンディな　おヒゲも | ステキな　ヘルメットも
 phrase | bowser | ja | | ダンディな　おヒゲも | ダンディな　ツノも
-phrase | yoshi | ja | | ダンディな　おヒゲも | ステキな　ベロも
-phrase | vivian | ja | | ダンディな　おヒゲも | ステキな　ボウシも

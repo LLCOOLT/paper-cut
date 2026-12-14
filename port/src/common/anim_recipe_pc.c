@@ -33,6 +33,10 @@
 #define C_NODE 22
 #define C_GROUP 23
 #define C_ANIM 24
+#define T_TEXDATA 18
+#define T_TEXBIND 19
+#define C_TEXDATA 18
+#define C_TEXBIND 19
 
 static const double kDegToRad = 3.14159265358979323846 / 180.0; /* (math.radians) */
 static const double kRadToDeg = 180.0 / 3.14159265358979323846; /* (math.degrees) */
@@ -312,16 +316,18 @@ static int srcParse(Src* s, const uint8_t* d, uint32_t n) {
     for (i = 0; i < 8; i++) {
         p[i] = be32(d + 36 + 4 * i);
     }
+    /* (an empty section's pointer can be anything: the Spania's c_hannya's are 0xFFBExxxx; only a used one is
+       checked, as ttyd_anim.py reads them) */
     if (c[1] == 0 || c[2] == 0 || (uint64_t)p[0] + 12 > n || (uint64_t)p[1] + 0x2CULL * c[2] > n ||
-        (uint64_t)p[2] + 4ULL * c[3] > n || (uint64_t)p[4] + 12ULL * c[5] > n || (uint64_t)p[5] + 2ULL * c[6] > n ||
-        (uint64_t)p[6] + 4ULL * c[7] > n || c[2] > 100000) {
+        (c[3] && (uint64_t)p[2] + 4ULL * c[3] > n) || (c[5] && (uint64_t)p[4] + 12ULL * c[5] > n) ||
+        (c[6] && (uint64_t)p[5] + 2ULL * c[6] > n) || (c[7] && (uint64_t)p[6] + 4ULL * c[7] > n) || c[2] > 100000) {
         return 0;
     }
     s->loop = (int)be32(d + p[0]) != 0;
     s->start = bef(d + p[0] + 4);
     s->end = bef(d + p[0] + 8);
     s->nKeys = (int)c[2];
-    s->nodeBuf = d + p[6];
+    s->nodeBuf = c[7] ? d + p[6] : d;
     s->keys = calloc((size_t)s->nKeys, sizeof(SrcKey));
     if (s->keys == NULL) {
         return 0;
@@ -1140,6 +1146,81 @@ static int tauPut(Tau* taus, int* n, int cap, double tau, double sigma) {
     return 1;
 }
 
+/* ------------------------------------- texture switches by image name (anim_recipe.py tex_name, tex_remap) */
+
+/* texture bind img's base name ("hara/hannya/tex/R_me.2.tga" -> "R_me.2") into out (64 bytes): 0 if no such bind */
+static int texName(const Model* m, int img, char* out) {
+    const uint8_t* r;
+    size_t len, i, start = 0;
+    if (img < 0 || (uint32_t)img >= m->counts[C_TEXBIND] ||
+        (uint64_t)m->ptrs[T_TEXBIND] + 0x40 * ((uint64_t)img + 1) > m->size) {
+        return 0;
+    }
+    r = m->d + m->ptrs[T_TEXBIND] + 0x40 * (uint32_t)img + 12;
+    len = strnlen((const char*)r, 52);
+    for (i = 0; i < len; i++) {
+        if (r[i] == '/' || r[i] == '\\') {
+            start = i + 1;
+        }
+    }
+    len -= start;
+    if (len >= 4 && r[start + len - 4] == '.' && (r[start + len - 3] | 0x20) == 't' &&
+        (r[start + len - 2] | 0x20) == 'g' && (r[start + len - 1] | 0x20) == 'a') {
+        len -= 4;
+    }
+    memcpy(out, r + start, len);
+    out[len] = 0;
+    return 1;
+}
+
+/* texture slot v's first bind (its texData record), or -1 past the table */
+static int texFirst(const Model* m, int v) {
+    if (v < 0 || (uint32_t)v >= m->counts[C_TEXDATA] || (uint64_t)m->ptrs[T_TEXDATA] + 8 * ((uint64_t)v + 1) > m->size) {
+        return -1;
+    }
+    return (int)be32(m->d + m->ptrs[T_TEXDATA] + 8 * (uint32_t)v);
+}
+
+/* another model's (o) texture slots at a key (otb, ots) as this model's (m) in tb, ts: by image name, the recipe's
+ * texMap first (anim_recipe.py tex_remap) */
+static void texRemap(const Model* m, const Model* o, const PortRecipe* r, const int* otb, const double* ots, int* tb,
+                     double* ts) {
+    int v, i;
+    for (v = 0; v < m->nTex; v++) {
+        int bind = m->texBind[v];
+        if (v >= o->nTex) {
+            tb[v] = bind;
+            ts[2 * v] = m->texST[2 * v];
+            ts[2 * v + 1] = m->texST[2 * v + 1];
+            continue;
+        }
+        if (otb[v] != o->texBind[v] && texFirst(o, v) >= 0 && texFirst(m, v) >= 0) {
+            char n[64], b[64];
+            const char* to = NULL;
+            if (texName(o, texFirst(o, v) + otb[v], n)) {
+                to = n;
+                for (i = 0; i < r->nTexMap; i++) {
+                    if (!strcmp(r->texMap[2 * i], n)) {
+                        to = r->texMap[2 * i + 1];
+                        break;
+                    }
+                }
+            }
+            for (i = 0; to != NULL && to[0] != '\0' && (uint32_t)i < m->counts[C_TEXBIND]; i++) {
+                if (texName(m, i, b) && !strcmp(b, to)) {
+                    if (i - texFirst(m, v) >= 0 && i - texFirst(m, v) <= 255) {
+                        bind = i - texFirst(m, v);
+                    }
+                    break;
+                }
+            }
+        }
+        tb[v] = bind;
+        ts[2 * v] = m->texST[2 * v] + (ots[2 * v] - o->texST[2 * v]);
+        ts[2 * v + 1] = m->texST[2 * v + 1] + (ots[2 * v + 1] - o->texST[2 * v + 1]);
+    }
+}
+
 static uint8_t* (*sLoader)(const char* model, uint32_t* size);
 
 void portAnimRecipeSetLoader(uint8_t* (*load)(const char* model, uint32_t* size)) {
@@ -1156,7 +1237,8 @@ static int makeAnim(const Model* m, const PortRecipe* r, const PortRecipeAnim* s
     const uint8_t* data;
     uint32_t dsize;
     Src src;
-    Curves cur;
+    Curves cur, ocur; /* (ocur: the other model's own slots at each key, for the recipe's tex by name) */
+    int byName = 0;
     Track tracks[RECIPE_TRACKS];
     int nTracks = 0, i, j, turns, p, nTaus = 0, cap, ok = 0;
     double a, b, end, span, scale, inv;
@@ -1174,6 +1256,7 @@ static int makeAnim(const Model* m, const PortRecipe* r, const PortRecipeAnim* s
 
     memset(out, 0, sizeof(*out));
     memset(&cur, 0, sizeof(cur));
+    memset(&ocur, 0, sizeof(ocur));
     memset(&fm, 0, sizeof(fm));
     if (spec->fromModel != NULL && spec->fromModel[0] != '\0') {
         /* (another model's animation of the same rig: its keys on this one's rest, as the disc's are) */
@@ -1194,6 +1277,13 @@ static int makeAnim(const Model* m, const PortRecipe* r, const PortRecipeAnim* s
     if (!curvesOpen(&cur, m, &src)) {
         FAIL("%s: %s doesn't fit the model", spec->name, spec->from);
         goto done;
+    }
+    if (fromData != NULL && r->texByName) {
+        if (!curvesOpen(&ocur, &fm, &src)) {
+            FAIL("%s: %s doesn't fit %s", spec->name, spec->from, spec->fromModel);
+            goto done;
+        }
+        byName = 1;
     }
     a = spec->hasRange ? spec->a : src.start;
     b = spec->hasRange ? spec->b : src.end;
@@ -1422,8 +1512,10 @@ static int makeAnim(const Model* m, const PortRecipe* r, const PortRecipeAnim* s
         int* prevVis = malloc(sizeof(int) * (size_t)(m->nVis + 1));
         int* prevTB = malloc(sizeof(int) * (size_t)(m->nTex + 1));
         double* prevTS = malloc(sizeof(double) * 2 * (size_t)(m->nTex + 1));
-        if (prevPos == NULL || prevVis == NULL || prevTB == NULL || prevTS == NULL) {
-            free(prevPos), free(prevVis), free(prevTB), free(prevTS);
+        int* mapTB = malloc(sizeof(int) * (size_t)(m->nTex + 1)); /* (the recipe's tex by name: the slots remapped) */
+        double* mapTS = malloc(sizeof(double) * 2 * (size_t)(m->nTex + 1));
+        if (prevPos == NULL || prevVis == NULL || prevTB == NULL || prevTS == NULL || mapTB == NULL || mapTS == NULL) {
+            free(prevPos), free(prevVis), free(prevTB), free(prevTS), free(mapTB), free(mapTS);
             FAIL("out of memory");
             goto done;
         }
@@ -1436,6 +1528,12 @@ static int makeAnim(const Model* m, const PortRecipe* r, const PortRecipeAnim* s
             const int* tb = cur.atTexB + (size_t)k * m->nTex;
             const double* ts = cur.atTexST + (size_t)k * 2 * m->nTex;
             int v, last = 0;
+            if (byName) {
+                texRemap(m, &fm, r, ocur.atTexB + (size_t)k * fm.nTex, ocur.atTexST + (size_t)k * 2 * fm.nTex, mapTB,
+                         mapTS);
+                tb = mapTB;
+                ts = mapTS;
+            }
             curveMorph(&cur, sig[j], morph);
             for (v = 0; v < 3 * m->nPos; v++) {
                 const long q = pyRound((morph[v] - m->pos[v]) * 16);
@@ -1465,7 +1563,7 @@ static int makeAnim(const Model* m, const PortRecipe* r, const PortRecipeAnim* s
             memcpy(prevTB, tb, sizeof(int) * m->nTex);
             memcpy(prevTS, ts, sizeof(double) * 2 * m->nTex);
         }
-        free(prevPos), free(prevVis), free(prevTB), free(prevTS);
+        free(prevPos), free(prevVis), free(prevTB), free(prevTS), free(mapTB), free(mapTS);
         if (out->tex.bad) {
             FAIL("out of memory");
             goto done;
@@ -1488,6 +1586,7 @@ done:
     free(steps);
     free(morph);
     curvesFree(&cur);
+    curvesFree(&ocur);
     srcFree(&src);
     if (fromData != NULL) {
         modelClose(&fm);

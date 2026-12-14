@@ -8,13 +8,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include "port/luigi.h"
+#include "port/superluigi.h"
 #include "port/labs.h"
 #include "port/platform.h"
+#include "port/remake_3d.h"
 #include "port/play_as_picks.h"
 #include "port/char_pack.h"
 #include "port/brothers.h"
 #include "port/costume.h"
 #include "port/spm.h"
+#include "port/ss_looks.h"
+#include "port/spm_foes.h"
 #include "port/fire_breath.h"
 #include "port/gameplus.h"
 #include "port/paper.h"
@@ -54,7 +58,8 @@ typedef PortPick PlayChar;
 
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
-static int sModelReady[PORT_PICKS_MAX][2];
+/* (kept outside the save states' sections, PORT_HOST_DATA: made from the linked game, not game state; the second screen's menu puts this file's statics back after each of its frames, and a save state or rewind would too, so a cache in them was made again and its last allocation lost) */
+static int sModelReady[PORT_PICKS_MAX][2] PORT_HOST_DATA;
 
 /* the pick's row (Mario's for one not in the table) */
 static const PlayChar* pickOf(int chr) {
@@ -82,13 +87,6 @@ static const char* charModel(int chr, int back) {
     if (back && hasBack(chr)) {
         return sModelReady[chr][1] && c->pcBack != NULL ? c->pcBack : c->back;
     }
-    if (c->key != NULL && !strcmp(c->key, "yoshi")) {
-        /* Yoshi in the colour he hatched with: ours of that colour's model, else the disc's */
-        const int colour = pouchGetPartyColor(PARTNER_YOSHI);
-        const int k = colour >= 0 && colour < 7 ? colour : 0;
-        const char* made = portPlayAsYoshiModel(k, 0);
-        return made != NULL ? made : portPlayAsYoshiModel(k, 1);
-    }
     return sModelReady[chr][0] && c->pcModel != NULL ? c->pcModel : c->model;
 }
 
@@ -115,17 +113,9 @@ int portPlayAs(void) {
     if (portBrothersSetting()) {
         return PORT_PLAY_AS_MARIO;
     }
-    if (!portPlayAsPickOffered(v)) {
-        return PORT_PLAY_AS_MARIO; /* (a Lab switched off or stashed, port/include/port/labs.h: a saved pick is Mario) */
-    }
-    return v > 0 && v < PORT_PLAY_AS_COUNT ? v : 0;
-}
-
-int portPlayAsPickOffered(int pick) {
-    return pick == PORT_PLAY_AS_GOOMBELLA ? portLabOn("goombella")
-           : pick == PORT_PLAY_AS_YOSHI   ? portLabOn("yoshi_pick")
-           : pick == PORT_PLAY_AS_VIVIAN  ? portLabOn("vivian_pick")
-                                          : 1;
+    /* (Luigi's partners no longer pick the hero: an older build's "Luigi & his partners" became On plus Play as
+       Luigi once, luigi_setting_pc.c) */
+    return v > 0 && v < PORT_PLAY_AS_COUNT ? v : 0; /* (a saved value past Bowser, no pick now: Mario) */
 }
 
 /* the pick drawn instead of Mario now: the pack shown over portPlayAs, or itself */
@@ -315,8 +305,8 @@ static void slotFree(int where) {
  * for any animation of Mario's he has none of. One log line per name. Draw
  * only: the game's waits are on Mario's own pose, which runs as before. */
 static const char* haveAnim(int chr, int where, int back, const char* mario, const char* anim) {
-    static char logged[32][40];
-    static int nLogged;
+    static char logged[32][40] PORT_HOST_DATA; /* (once a run: not put back with the game) */
+    static int nLogged PORT_HOST_DATA;
     const PlayChar* c = pickOf(chr);
     const int pose = sStandIn[where].pose[back];
     AnimationPoseData* d;
@@ -406,6 +396,33 @@ static void standInClock(int pose, int src, const char* anim) {
     d->localTime = ms - (OSTime)(f * (1000.0f / 60.0f));
 }
 
+/* the story pose (portLuigiSetStoryAnim), "" none */
+static char sStoryAnim[24];
+
+void portLuigiSetStoryAnim(const char* name) {
+    snprintf(sStoryAnim, sizeof(sStoryAnim), "%s", (uintptr_t)name >= 0x10000 ? name : "");
+}
+
+/* the story pose's name in model d, or its nearest stand-in there, NULL none */
+static const char* storyAnim(AnimationPoseData* d) {
+    static const char* const kHang[] = {"SL_HANG", "L_HANG", "M_J_1B", "J_1B"};
+    size_t k;
+    if (sStoryAnim[0] == '\0' || d == NULL) {
+        return NULL;
+    }
+    if (portCosmeticFindAnim(d, sStoryAnim) != NULL) {
+        return sStoryAnim;
+    }
+    if (strstr(sStoryAnim, "HANG") != NULL) {
+        for (k = 0; k < sizeof(kHang) / sizeof(kHang[0]); k++) {
+            if (portCosmeticFindAnim(d, kHang[k]) != NULL) {
+                return kHang[k];
+            }
+        }
+    }
+    return NULL;
+}
+
 /* one slot's stand-in (slot: its place, or its place + SLOTS for a pack's base) for chr: 1 if it has one
  * this frame */
 static int standIn(int slot, int chr, int poseId, int allowed) {
@@ -476,9 +493,15 @@ static int standIn(int slot, int chr, int poseId, int allowed) {
                 anim = fl;
             }
         }
+        if (anim != NULL && where == PORT_LUIGI_FIELD && sStoryAnim[0] != '\0' && sStandIn[slot].pose[back] >= 0) {
+            const char* story = storyAnim(animPoseGetAnimBaseDataPtr(sStandIn[slot].pose[back]));
+            if (story != NULL) {
+                anim = story;
+            }
+        }
         if (trace()) {
             static const char* const kWhere[SLOTS] = {"field", "battle", "menu", "journal", "versus"};
-            static char last[ALL_SLOTS][80];
+            static char last[ALL_SLOTS][80] PORT_HOST_DATA; /* (a log: not game state, a save state load put it back) */
             char now[80];
             snprintf(now, sizeof(now), "%s %d %s%s", animPoseGetCurrentAnim(poseId)->name, chr,
                      anim != NULL ? anim : (src->paperId != -1 ? "(paper)" : "-"), back ? " (back)" : "");
@@ -531,6 +554,9 @@ void portLuigiUpdate(int where, int poseId, int allowed) {
     const int chr = where == PORT_LUIGI_VERSUS ? PORT_PLAY_AS_LUIGI : lookPick();
     const int base = portPickBase(chr);
 
+    if (!portAnimGamePool() && where != PORT_LUIGI_MENU && where != PORT_LUIGI_LOG) {
+        return; /* (the second screen's menu has slots of its own for its figures only: portLuigiCompanionSlots) */
+    }
     /* the menus' figures: Mario's own model only (not 8-bit Mario's d_mario,
      * whose animations have names of Luigi's); not versus's battle unit
      * (b_mario), whose slot comes after the menus' */
@@ -549,6 +575,12 @@ void portLuigiUpdate(int where, int poseId, int allowed) {
         return;
     }
     standIn(where + SLOTS, base, poseId, allowed);
+}
+
+/* the slot is one of the pool current's: all of them in the game's, only the menus' (the second screen's menu's own
+ * slots, swapped in for its frames: portLuigiCompanionSlots) in the second screen's menu's (port/anim_pc.h) */
+static int slotHere(int where) {
+    return portAnimGamePool() || where % SLOTS == PORT_LUIGI_MENU || where % SLOTS == PORT_LUIGI_LOG;
 }
 
 /* the slot's stand-in pose drawn now (-1: none) */
@@ -749,7 +781,7 @@ static int thrownParasol(int poseId, Mtx mtx, int xluMode) {
 
 /* the thrown hammer drawn as the pick's (1: done, nothing more to draw) */
 static int thrownDraw(int poseId, Mtx mtx, int xluMode) {
-    if (poseId < 0 || poseId != sThrown.part || portVersusOn() || !thrownAnim(poseId)) {
+    if (poseId < 0 || poseId != sThrown.part || !portAnimGamePool() || portVersusOn() || !thrownAnim(poseId)) {
         return 0;
     }
     switch (portPlayAs()) {
@@ -768,7 +800,7 @@ void portLuigiDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float scale)
     if (portPm64BowVeilDefer(poseId, mtx, xluMode, rotY, scale)) {
         return; /* (Mario see-through under Bow: drawn with the translucent things, pm64_field_pc.c) */
     }
-    if (poseId >= 0 && sStandIn[PORT_LUIGI_BATTLE].source == poseId) {
+    if (poseId >= 0 && sStandIn[PORT_LUIGI_BATTLE].source == poseId && portAnimGamePool()) {
         /* Bowser breathing in a hammer move's place: drawn back at his breath's distance from the one
          * struck (port/include/port/fire_breath.h), his paper shadow with him; his unit stays where the
          * hammer put it */
@@ -795,7 +827,8 @@ static float bobberyLift(int poseId, int xluMode) {
     const PartyEntry* p = partyGetPtr(0);
     const MarioWork* mario = marioGetPtr();
     float want = 0.0f;
-    if (p == NULL || poseId < 0 || p->paperAnimGroup != poseId || p->currentMemberId != PARTY_MEMBER_BOBBERY) {
+    if (p == NULL || poseId < 0 || p->paperAnimGroup != poseId || p->currentMemberId != PARTY_MEMBER_BOBBERY ||
+        !portAnimGamePool()) {
         return 0.0f;
     }
     if (portPlayAs() == PORT_PLAY_AS_BOWSER && mario != NULL && (mario->flags & MARIO_FLAG_IS_CARRYING_BOBBERY)) {
@@ -808,69 +841,6 @@ static float bobberyLift(int poseId, int xluMode) {
         sBobberyLift = sBobberyLift - 2.0f > want ? sBobberyLift - 2.0f : want;
     }
     return sBobberyLift;
-}
-
-/* A small pick reaching a block (a partner pick drawn at her own size: Goombella 15 units tall, Mario 22):
- * Mario's collision, height and jump are his, so his head hits the block while hers, drawn in his place, is
- * short of it. Draw-only: while his jump's head is on a ceiling (a ? block, a brick, any ceiling), she is drawn
- * that much higher, so her head meets it; then she eases back down onto his place over a few frames, as a hop
- * that bumps it. The gap: Mario's 22 less her height at her size. Once a frame (the draw comes twice). */
-#define MARIO_DRAWN_HEIGHT 22.0f
-static float sReach;
-static u32 sReachFrame = 0xFFFFFFFFu;
-static u32 sHeadFrame = 0xFFFFFFFFu; /* the frame his head search last found a ceiling (mario_hit.c) */
-
-void portPlayAsHeadHit(void) {
-    if (gp != NULL) {
-        sHeadFrame = gp->retraceCount;
-    }
-}
-
-static float reachLift(int chr) {
-    const MarioWork* mario = marioGetPtr();
-    const PlayChar* pc = pickOf(chr);
-    float height, gap;
-    switch (portPickBase(chr)) {
-    case PORT_PLAY_AS_GOOMBELLA:
-        height = 15.0f;
-        break;
-    case PORT_PLAY_AS_YOSHI:
-        height = 16.0f;
-        break;
-    case PORT_PLAY_AS_VIVIAN:
-        height = 20.0f;
-        break;
-    default:
-        return 0.0f; /* (Luigi, Peach and Bowser are Mario's height or over) */
-    }
-    gap = MARIO_DRAWN_HEIGHT - height * pc->scale;
-    if (gp == NULL || mario == NULL || gap <= 0.0f) {
-        return 0.0f;
-    }
-    if (gp->retraceCount != sReachFrame) {
-        sReachFrame = gp->retraceCount;
-        /* (airborne, rising or falling: a block's hit turns his jump into the fall in the same frame
-           (marioChkHeadBlock), so by the draw the jumping flag is already gone; r67_playasfix3 never lifted) */
-        const int airborne = (mario->flags & (MARIO_FLAG_IS_JUMPING | MARIO_FLAG_IS_FALLING)) != 0;
-        /* (and the block's own hit clears hitobjHead (mario.c, by its name) before the draw, so the head search's
-           own frame counts too: r72_playasfix4 still never lifted on the flags alone) */
-        const int head = mario->hitobjHead != NULL ||
-                         (sHeadFrame != 0xFFFFFFFFu && (u32)(gp->retraceCount - sHeadFrame) <= 1u);
-        if (trace() && airborne && head) {
-            printf("[play-as] reach trace: frame %u, flags %08x, head on a ceiling\n", (unsigned)gp->retraceCount,
-                   (unsigned)mario->flags);
-        }
-        if (airborne && head) {
-            if (sReach < gap) {
-                printf("[play-as] reach: head on a ceiling at frame %u, drawn %.1f higher\n",
-                       (unsigned)gp->retraceCount, gap);
-            }
-            sReach = gap; /* (his head on it: hers too) */
-        } else {
-            sReach = sReach * 0.7f < 0.1f ? 0.0f : sReach * 0.7f; /* (back down, about 8 frames) */
-        }
-    }
-    return sReach;
 }
 
 static void luigiDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float scale) {
@@ -889,14 +859,32 @@ static void luigiDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float sca
     if (thrownDraw(poseId, mtx, xluMode)) {
         return; /* Hammer Throw's hammer as Peach's parasol or Bowser's fireball */
     }
-    if (portPm64DrawPose(poseId, mtx, xluMode, rotY, scale) || portPm64EnemyDrawPose(poseId, mtx, xluMode, rotY, scale) ||
-        portPm64MediaDrawPose(poseId, mtx, xluMode, rotY, scale)) {
-        /* a Paper Mario 64 partner in a partner's place (port/include/port/pm64.h), an enemy in its host's
-           (pm64_enemy.h), Rowf, a field boss, the Star Spirits, Mario's PM64 look (pm64_media.h) */
-        portPm64NoteDrawn(poseId);
-        return;
+    {
+        /* the sprite drawers below (their own GX, never a remake model): in a remake room their pixels marked, as a
+           GameCube-drawn pose's are (animdrv.c), so the deferred light lights them as the remake's characters
+           (port/remake_3d.h portRemakeDeferredCharBegin) */
+        const int marked = portRemakeDeferredCharBegin();
+        int drawn = 0;
+        if (portPm64DrawPose(poseId, mtx, xluMode, rotY, scale) ||
+            portPm64EnemyDrawPose(poseId, mtx, xluMode, rotY, scale) ||
+            portPm64MediaDrawPose(poseId, mtx, xluMode, rotY, scale)) {
+            /* a Paper Mario 64 partner in a partner's place (port/include/port/pm64.h), an enemy in its host's
+               (pm64_enemy.h), Rowf, a field boss, the Star Spirits, Mario's PM64 look (pm64_media.h) */
+            portPm64NoteDrawn(poseId);
+            drawn = 1;
+        } else {
+            portPm64HostDrawCheck(poseId, xluMode); /* (none of those: never one that was, a moment ago) */
+            /* a foe drawn as its Sticker Star cousin (ss_looks.h), or as Super Paper Mario's enemy (spm_foes.h) */
+            drawn = portSsLooksDrawPose(poseId, mtx, xluMode, rotY, scale) ||
+                    portSpmFoesDrawPose(poseId, mtx, xluMode, rotY, scale);
+        }
+        if (marked) {
+            portRemakeDeferredCharEnd();
+        }
+        if (drawn) {
+            return;
+        }
     }
-    portPm64HostDrawCheck(poseId, xluMode); /* (none of those: never one that was, a moment ago) */
     if ((npc = npcStandIn(poseId)) >= 0) {
         copyMaterial(animPoseGetAnimPosePtr(npc), animPoseGetAnimPosePtr(poseId));
         animPoseDrawMtx(npc, mtx, xluMode, rotY, scale);
@@ -905,18 +893,10 @@ static void luigiDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float sca
     }
     for (where = 0; where < ALL_SLOTS; where++) {
         /* (a battle's stand-in stays recorded after the battle freed it) */
-        if (poseId >= 0 && sStandIn[where].source == poseId && (pose = slotPose(where)) >= 0 &&
+        if (poseId >= 0 && sStandIn[where].source == poseId && slotHere(where) && (pose = slotPose(where)) >= 0 &&
             animPoseGetAnimPosePtr(poseId)->paperId == -1) {
             const PlayChar* pc = pickOf(sStandIn[where].chr);
             float k = where % SLOTS == PORT_LUIGI_MENU || where % SLOTS == PORT_LUIGI_LOG ? pc->menuScale : pc->scale;
-            Mtx reached;
-            const float reach = where % SLOTS == PORT_LUIGI_FIELD ? reachLift(sStandIn[where].chr) : 0.0f;
-            if (reach != 0.0f) {
-                Mtx t;
-                PSMTXTrans(t, 0.0f, reach, 0.0f);
-                PSMTXConcat(t, mtx, reached);
-                mtx = reached;
-            }
             src = animPoseGetAnimPosePtr(poseId);
             copyMaterial(animPoseGetAnimPosePtr(pose), src); /* Mario's, as the game set it for this draw */
             if (k != 1.0f) {
@@ -1023,7 +1003,7 @@ static void luigiDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float sca
 struct AnimationPose* portLuigiPaperPose(struct AnimationPose* pose) {
     int where, p;
     for (where = 0; where < ALL_SLOTS; where++) {
-        if (sStandIn[where].source >= 0 && animPoseGetAnimPosePtr(sStandIn[where].source) == pose &&
+        if (sStandIn[where].source >= 0 && slotHere(where) && animPoseGetAnimPosePtr(sStandIn[where].source) == pose &&
             (p = slotPose(where)) >= 0) {
             AnimationPose* dst = animPoseGetAnimPosePtr(p);
             /* the capture draws with the pose's own material state: Mario's */
@@ -1040,7 +1020,7 @@ void portLuigiRelease(int poseId) {
     portSkinRelease(poseId);
     portPm64ModelRelease(poseId);
     portPm64NoteReleased(poseId);
-    for (where = PORT_LUIGI_MENU; where <= PORT_LUIGI_LOG; where++) {
+    for (where = PORT_LUIGI_MENU; where <= PORT_LUIGI_LOG; where++) { /* (the menus': slotHere in either pool) */
         if (poseId >= 0 && sStandIn[where].source == poseId) {
             slotFree(where);
         }
@@ -1213,10 +1193,6 @@ static int nameAt(const Swap* w, const char* s, size_t i, int n, int prevWide, s
     }
     k = i + len;
     *stretch = 0;
-    if (!NAME_IS_MARIO(n) && w->chr == PORT_PLAY_AS_YOSHI) {
-        return 0; /* "Yoshi" (チビヨッシー too) is his kind as well as his name ("a herd of Yoshis", "Name the
-                   * Yoshi!", the credits' Yoshito): it stays in every language */
-    }
     if (NAME_IS_JP(n)) {
         size_t j;
         const size_t paper = strlen(kJpPaper[u]), su = strlen(kJpSu[u]);
@@ -1400,9 +1376,6 @@ static size_t pronounAt(const Swap* w, const char* s, size_t i, char** o) {
 #define PK_L (1 << PORT_PLAY_AS_LUIGI)
 #define PK_P (1 << PORT_PLAY_AS_PEACH)
 #define PK_B (1 << PORT_PLAY_AS_BOWSER)
-#define PK_G (1 << PORT_PLAY_AS_GOOMBELLA)
-#define PK_Y (1 << PORT_PLAY_AS_YOSHI)
-#define PK_V (1 << PORT_PLAY_AS_VIVIAN)
 #define PK_PB (PK_P | PK_B)
 #define PK_ALL (PK_L | PK_P | PK_B)
 
@@ -1886,6 +1859,10 @@ static void swapText(const char* text, char* out, int chr, int enc, int lang, co
     substitute(&w, text, out);
 }
 
+int portPlayAsGameTextLang(void) {
+    return gameTextLang();
+}
+
 void portPlayAsSwapTextIn(const char* text, char* out, int chr, int enc, int lang) {
     swapText(text, out, chr, enc, lang, NULL);
 }
@@ -1965,7 +1942,7 @@ void portPlayAsPronounTest(void) {
  * Mario, and it turns Play as off), and the model files' names. */
 int portPlayAsKeepsMario(const char* english) {
     static const char* const kWhole[] = {
-        "Mario", "Luigi", "Peach", "Bowser", "Goombella", "Yoshi", "Vivian", "Fire Mario", "Luigi green",
+        "Mario", "Luigi", "Peach", "Bowser", "Fire Mario", "Luigi green",
         /* the colour slots, each named after the one it dresses (cosmetics.cpp: all four's listed together) */
         "Mario's cap and shirt", "Mario's overalls", "Luigi's cap and shirt", "Luigi's overalls", "Peach's dress",
         "Peach's crown", "Peach's hair", "Peach's gloves", "Peach's earrings", "Peach's shoes", "Bowser's shell",
@@ -1986,6 +1963,9 @@ int portPlayAsKeepsMario(const char* english) {
         "partners and the status bar look", "This outfit doesn't fit",
         /* the Restorations row's Vivian (#99): the partner as she was, not the player */
         "as in the Japanese release", "Vivian's lines",
+        /* the feature's own name (the Party tab's page, the wheel's set, its setting): Luigi's, whoever is played;
+           swapped, "Luigi & his partners" (Luigi played) read "Mario's partners" over Blooey and the rest */
+        "Luigi's partners",
     };
     size_t k;
     if (english == NULL) {
@@ -2016,7 +1996,7 @@ int portPlayAsKeepsMario(const char* english) {
 }
 
 /* $TTYD_PLAY_AS_TEXT_DUMP=<file> (portTraceFrame, at the first frame, then the game exits): every text in
- * the file swapped for Luigi, Peach, Bowser, Goombella, Yoshi and Vivian by the game's own rules, into <file>.out, for
+ * the file swapped for Luigi, Peach and Bowser by the game's own rules, into <file>.out, for
  * tools/port/playas_text_check.py. Each line of the file: kind (g the game's text: Shift-JIS in Japanese,
  * else Latin-1; u Paper Cut's own: UTF-8; what follows the letter, its source, isn't read), language (en de fr
  * es it ja), the key (the game's: file/tag, the tag for kPhrases; Paper Cut's own: its English, for the texts
@@ -2140,7 +2120,8 @@ typedef struct LuigiText {
     int chr;   /* the pick it was made for */
     char* tag; /* the message's tag, when a phrase of kPhrases is that message's own (else NULL: any message's) */
 } LuigiText;
-static LuigiText* sTexts[1024];
+/* the swapped texts, made on first use and kept kept outside the save states' sections, PORT_HOST_DATA: made from the linked game, not game state; the second screen's menu puts this file's statics back after each of its frames, and a save state or rewind would too, so a cache in them was made again and its last allocation lost: the second screen's menu texts were made again every frame, the last ones never freed) */
+static LuigiText* sTexts[1024] PORT_HOST_DATA;
 
 /* a phrase of kPhrases is this message's own, for chr */
 static int tagHasPhrases(const char* tag, int chr) {
@@ -2347,9 +2328,6 @@ static const char* standOf(int chr) {
 static int npcSwap(int poseId) {
     const char* file = animPoseGetAnimBaseDataPtr(poseId)->fileName;
     if (isPickModel(file)) {
-        if (!strncmp(file, "c_babyyoshi", 11) && !strncmp(animPoseGetCurrentAnim(poseId)->name, "PYS_E_", 6)) {
-            return -1; /* (Yoshi's egg, before he hatches, stays an egg) */
-        }
         return NPC_A_MARIO;
     }
     if (!strcmp(file, "a_mario")) {
@@ -2371,9 +2349,10 @@ static void npcFree(int s) {
     sNpc[s].anim[0] = '\0';
 }
 
+/* (the NPC stand-ins are the game's pool's: none named by the second screen's menu's ids, port/anim_pc.h) */
 static void npcRelease(int poseId) {
     int s;
-    for (s = 0; s < NPC_SLOTS; s++) {
+    for (s = 0; s < NPC_SLOTS && portAnimGamePool(); s++) {
         if (poseId >= 0 && sNpc[s].source1 == poseId + 1) {
             npcFree(s);
         }
@@ -2387,7 +2366,9 @@ static void npcRelease(int poseId) {
  * stand-in left over is the map change's to free (the same type as its source). */
 void portLuigiPoseGone(int poseId) {
     int s, m;
-    for (s = 0; s < NPC_SLOTS && poseId >= 0; s++) {
+    portSsLooksPoseGone(poseId); /* (Sticker Star looks: a foe's stand-in goes with it) */
+    portSpmFoesPoseGone(poseId); /* (Super Paper Mario's enemies: the stand-in goes with it) */
+    for (s = 0; s < NPC_SLOTS && poseId >= 0 && portAnimGamePool(); s++) {
         if (sNpc[s].source1 == poseId + 1) {
             memset(&sNpc[s], 0, sizeof(sNpc[s]));
             continue;
@@ -2403,7 +2384,7 @@ void portLuigiPoseGone(int poseId) {
 
 static int npcStandIn(int poseId) {
     int s, pose;
-    if (poseId < 0 || lookPick() != sNpcChr || sNpcChr == PORT_PLAY_AS_MARIO ||
+    if (poseId < 0 || !portAnimGamePool() || lookPick() != sNpcChr || sNpcChr == PORT_PLAY_AS_MARIO ||
         animPoseGetAnimPosePtr(poseId)->paperId != -1) {
         return -1;
     }
@@ -2453,18 +2434,7 @@ static const char* toMario(const char* anim, const char* file, int* model) {
     size_t len = strlen(anim), i;
     int back = len > 1 && len < sizeof(base) && anim[len - 1] == 'R';
     static char name[24];
-    const PlayChar* pc = pickOf(portPickBase(sNpcChr));
 
-    /* a partner's own map (Goombella's: Mario plays her part, her moves as his) */
-    for (i = 0; pc->npcMap != NULL && (int)i < pc->npcMapCount; i++) {
-        if (!strcmp(pc->npcMap[i].from, anim)) {
-            *model = pc->npcMap[i].e ? NPC_E_MARIO : NPC_A_MARIO;
-            return pc->npcMap[i].mario;
-        }
-    }
-    if (pc->npcMap != NULL) {
-        return toMarioByKind(anim, 0, model);
-    }
     if (portPickBase(sNpcChr) != PORT_PLAY_AS_LUIGI) {
         return toMarioByKind(anim, !strcmp(file, "c_peach_r"), model);
     }
@@ -2495,7 +2465,9 @@ void portLuigiNpcUpdate(int poseId) {
     const char* want;
     int s, swap, model, pose, type, back, chr = lookPick();
 
-    if (poseId < 0) {
+    portSsLooksStep(poseId); /* (Sticker Star looks: the foe's stand-in follows it, ss_looks.h) */
+    portSpmFoesStep(poseId); /* (Super Paper Mario's enemies in the modes: spm_foes.h) */
+    if (poseId < 0 || !portAnimGamePool()) {
         return;
     }
     if (chr != sNpcChr) {
@@ -2607,20 +2579,6 @@ const char* portPlayAsGhostAnim(int chr, const char* mario, int pose) {
 
 float portPlayAsScale(int chr) {
     return chr > PORT_PLAY_AS_MARIO && chr < PORT_PLAY_AS_COUNT ? pickOf(chr)->scale : 1.0f;
-}
-
-int portPlayAsPartnerSlot(void) {
-    const int chr = portPlayAsText(); /* (the brothers in versus, no pick with Brothers mode on) */
-    switch (chr > PORT_PLAY_AS_MARIO && chr < portPickCount() ? portPickBase(chr) : PORT_PLAY_AS_MARIO) {
-    case PORT_PLAY_AS_GOOMBELLA:
-        return 1; /* PARTNER_GOOMBELLA */
-    case PORT_PLAY_AS_YOSHI:
-        return 4; /* PARTNER_YOSHI */
-    case PORT_PLAY_AS_VIVIAN:
-        return 6; /* PARTNER_VIVIAN */
-    default:
-        return 0;
-    }
 }
 
 const char* portPlayAsMarioGameName(void) {

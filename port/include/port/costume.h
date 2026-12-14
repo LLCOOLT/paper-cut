@@ -53,6 +53,9 @@ int portCosmeticPose(const char* model, const char* anim);
 /* Room in the pose pool, its model files and its texture files for a pose of
  * our own, with plenty left for the game's (animPoseEntry doesn't check). */
 int portCosmeticPoolRoom(void);
+/* Room for a menu's own model (the Party tab's Pixls and Kersti): one more with a few slots left (the world is
+ * stopped under the menu, and the menu lets its models go when it turns the page or closes). */
+int portCosmeticMenuRoom(void);
 struct AnimationPoseData;
 /* d's animation named name (its own string), or NULL. */
 const char* portCosmeticFindAnim(struct AnimationPoseData* d, const char* name);
@@ -103,6 +106,18 @@ const char* portSkinName(int i);
 const char* portSkinModel(int i);
 /* skins_aurora.c: one found (its name, and the model file it was made into) */
 void portSkinAdd(const char* name, const char* model);
+/* char_pack_pc.c: a partner's character pack made a skin, for partner party alone (party.h's id), from pack (its
+ * index, char_pack.h); portSkinPack: skin i's pack (-1 a skins/ folder's); portSkinCountFor: the skins that fit
+ * partner party (the Wardrobe's row) */
+void portSkinAddPack(const char* name, const char* model, int party, int pack);
+int portSkinPack(int i);
+int portSkinCountFor(int party);
+/* A partner's character pack worn in host's place (party.h's id), unless a Paper Mario 64 partner or a Pixl is there:
+ * its name for the game's partner lists (the Party tab, the partner wheel, the battle's Change Partner, in the game's
+ * text language and encoding), NULL: the partner's own; and the pack whose faces/hud.png is the partner's face, -1
+ * none (luigi_faces_aurora.c) */
+const char* portSkinMenuName(int host);
+int portSkinFacePack(int host);
 /* The skins' files made from skins/ (port/src/aurora/skins_aurora.c), at
  * startup before the mods apply. */
 void portSkinsInit(const char* userPath);

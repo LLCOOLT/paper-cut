@@ -145,10 +145,9 @@ const char* portLooksName(int i) {
 
 int portLooksPick(int i) {
     readLooks();
-    return i >= 0 && i < sCount && sLooks[i].pick > 0 && sLooks[i].pick < PORT_PLAY_AS_COUNT &&
-                   portPlayAsPickOffered(sLooks[i].pick)
+    return i >= 0 && i < sCount && sLooks[i].pick > 0 && sLooks[i].pick < PORT_PLAY_AS_COUNT
                ? sLooks[i].pick
-               : 0; /* (a pick not offered, its Lab off or stashed: Mario's) */
+               : 0; /* (a pick not offered: Mario's) */
 }
 
 int portLooksLast(void) {
@@ -241,8 +240,8 @@ const char* portLooksWear(int i) {
         portPm64MarioLookSet(l->pm64);
     }
     pick = portSettingsFind("playable_luigi");
-    if (pick != NULL && *pick != l->pick && l->pick >= 0 && l->pick < PORT_PLAY_AS_COUNT &&
-        portPlayAsPickOffered(l->pick)) { /* (a look saved with a pick not offered now: its colours, Play as kept) */
+    if (pick != NULL && *pick != l->pick && l->pick >= 0 &&
+        l->pick < PORT_PLAY_AS_COUNT) { /* (a look saved with a pick not offered now: its colours, Play as kept) */
         if (pickFree()) {
             *pick = l->pick;
         } else {

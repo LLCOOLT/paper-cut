@@ -393,7 +393,7 @@ static void say(const char* what, int from, int to) {
 }
 
 void portPlayAsVoiceStarted(int asked, int id, const PortVoice* v) {
-    static const char* const kPick[] = {"Mario", "Luigi", "Peach", "Bowser", "Goombella", "Yoshi", "Vivian"};
+    static const char* const kPick[] = {"Mario", "Luigi", "Peach", "Bowser"};
     const char* name;
     const char* from;
     int chr;
@@ -407,7 +407,7 @@ void portPlayAsVoiceStarted(int asked, int id, const PortVoice* v) {
     }
     chr = sUnitChr >= 0 ? sUnitChr : portPlayAs();
     printf("[voice] %s for %s (pick %s, pitch %+d, volume %d/256, cut %d)\n", name, from,
-           chr >= 0 && chr < 7 ? kPick[chr] : "a pack", v->pitch, v->volume, v->cut);
+           chr >= 0 && chr < 4 ? kPick[chr] : "a pack", v->pitch, v->volume, v->cut);
     fflush(stdout);
 }
 
@@ -453,15 +453,7 @@ int portPlayAsVoice(int id, PortVoice* v) {
         return id;
     }
     if (chr != PORT_PLAY_AS_PEACH && chr != PORT_PLAY_AS_BOWSER) {
-        /* Goombella, Yoshi, Vivian: no voice clips of their own, and Mario's from them is someone else's voice
-           (Mario stands beside them as their partner): Mario's moments say nothing */
-        for (m = 0; m < MOMENTS; m++) {
-            if (sMario[m] == sid) {
-                say("none", sid, 0);
-                return -1;
-            }
-        }
-        return id;
+        return id; /* (no pick of that number: Mario's own) */
     }
     c = chr == PORT_PLAY_AS_PEACH ? PICK_PEACH : PICK_BOWSER;
     for (m = 0; m < MOMENTS; m++) {

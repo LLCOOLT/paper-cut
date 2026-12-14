@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include "port/anim_pc.h"
 #include "port/costume.h"
 #include "port/labs.h"
 #include "port/lua_mods.h"
@@ -44,8 +45,8 @@ static unsigned now(void) {
 static int ours(int s) {
     AnimationPose* p;
     unsigned magic;
-    if (sPose[s].pose1 == 0) {
-        return 0;
+    if (sPose[s].pose1 == 0 || !portAnimGamePool()) {
+        return 0; /* (the game's pool's: never read in the second screen's menu's 64) */
     }
     p = animPoseGetAnimPosePtr(sPose[s].pose1 - 1);
     memcpy(&magic, p->pad_16C, sizeof(magic));
@@ -63,23 +64,48 @@ static void letGo(int s) {
     sPose[s].model[0] = '\0';
 }
 
-/* room in the pose pool for the game's own (it doesn't check for a full one) */
-int portCosmeticPoolRoom(void) {
+/* the pool's free poses, model files and texture files ($TTYD_POOL_BUSY=N: at most N of each, as in a busy room: the
+   tests' way to a crowded pool in a small room) */
+static void poolFree(int* free, int* files, int* textures) {
     AnimationWork* w = animGetPtr();
-    int i, free = 0;
-    int files = 0, textures = 0;
+    static int most = -1;
+    int i;
+    if (most < 0) {
+        const char* busy = getenv("TTYD_POOL_BUSY");
+        most = busy != NULL && *busy != '\0' ? atoi(busy) : 0x7FFF;
+    }
+    *free = *files = *textures = 0;
     for (i = 0; i < w->totalPoses; i++) {
-        free += !(w->poses[i].flags & ANIM_POSE_FLAG_USED);
+        *free += !(w->poses[i].flags & ANIM_POSE_FLAG_USED);
     }
     /* and in its 64 model files and 64 texture files: animPoseEntry takes a
      * slot of each for a model not loaded yet, and crashes on a full table */
     for (i = 0; i < w->totalFiles; i++) {
-        files += !w->files[i].active;
+        *files += !w->files[i].active;
     }
     for (i = 0; i < w->totalTextures; i++) {
-        textures += !w->textures[i].active;
+        *textures += !w->textures[i].active;
     }
+    *free = *free < most ? *free : most;
+    *files = *files < most ? *files : most;
+    *textures = *textures < most ? *textures : most;
+}
+
+/* room in the pose pool for the game's own (it doesn't check for a full one) */
+int portCosmeticPoolRoom(void) {
+    int free, files, textures;
+    poolFree(&free, &files, &textures);
     return free >= 24 && files >= 16 && textures >= 16;
+}
+
+/* A menu's own models (the Party tab's Pixls and Kersti): room for one more with a few slots left. The world is
+ * stopped under the menu, and the menu lets its models go when it turns the page or closes, so it needs none of the
+ * field's plenty: with portCosmeticPoolRoom's, a busy room (playtest 1) left the Party tab's Pixls no room, and their
+ * page drew the TTYD partners they ride on in their places. */
+int portCosmeticMenuRoom(void) {
+    int free, files, textures;
+    poolFree(&free, &files, &textures);
+    return free >= 6 && files >= 3 && textures >= 3;
 }
 
 const char* portCosmeticFindAnim(AnimationPoseData* d, const char* name) {
@@ -120,6 +146,9 @@ int portCosmeticPoseWant(const char* model, const char* anim) {
     const unsigned t = now();
     int s;
 
+    if (!portAnimGamePool()) {
+        return -1; /* (the second screen's menu: its records kept as they are) */
+    }
     for (s = 0; s < POSES; s++) {
         if (sPose[s].pose1 != 0 && !ours(s)) {
             sPose[s].pose1 = 0; /* (gone: a save state from before it, ...) */
@@ -271,31 +300,17 @@ static const struct Costume {
 };
 #define COSTUMES ((int)(sizeof(kCostumes) / sizeof(kCostumes[0])))
 
-/* Each costume on each Play as pick (docs/PLAY_AS.md): fitted to their own
- * hat (or head) and body as it is to Mario's, by their models' parts
- * (kAnchors), then nudged: its size times size, moved by x and y (in sizes of
- * what it sits on, as the costume's own); or not worn at all (hidden), where
- * it can't sit sensibly on them. Mario's and Luigi's are as the table above;
- * Peach's sit higher (her skirt is most of her body's box); Bowser wears no
- * other shell (his own spiked one is where it would go, and hides it). */
-static const struct Fit {
+/* Each costume on each Play as pick (docs/PLAY_AS.md), and where it sits on each of their models: written by
+ * tools/port/gen_costume_fit.py (costume_fit.inc). A fit: its size times size, moved by x and y (in sizes of
+ * what it sits on, as the costume's own), dz further from the wearer on its side (in front or behind); or not
+ * worn at all (hidden), where it can't sit sensibly on them (Bowser wears no other shell: his own spiked one is
+ * where it would go). A slot: the wearer's hat, body or whole figure on one model, fastened to a group of that
+ * model's rig, so the costume follows that part through every animation, in the field and in battle. */
+struct Fit {
     unsigned char hidden;
-    float size, x, y;
-} kFits[COSTUMES][PORT_PLAY_AS_COUNT] = {
-    /* Mario, Luigi, Peach, Bowser, Goombella (small, and all head: her helmet and ponytail where a hood or a
-     * shell would go, so those stay off; the rest at her size, on her), Yoshi (a shell on his back, a helmet on
-     * his head, no hood over his snout), Vivian (her hat where a helmet or a hood would go and no feet under a
-     * shell, so those stay off) */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 1.0f, 0.0f, 0.25f}, {1, 1.0f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}, {0, 0.9f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}}, /* Koopa shell (Bowser: his own) */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 1.0f, 0.0f, 0.0f}, {0, 1.0f, 0.0f, 0.0f}, {0, 0.8f, 0.0f, 0.0f}, {0, 0.85f, 0.0f, 0.0f}, {0, 0.9f, 0.0f, 0.0f}}, /* Paratroopa wings */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 1.0f, 0.0f, 0.15f}, {0, 1.0f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}, {0, 0.85f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}}, /* Spiky Goomba helmet */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 0.85f, 0.0f, 0.0f}, {0, 1.0f, 0.0f, 0.0f}, {0, 0.8f, 0.0f, 0.0f}, {0, 0.85f, 0.0f, 0.0f}, {0, 0.9f, 0.0f, 0.0f}}, /* Paragoomba wings */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 1.0f, 0.0f, 0.0f}, {0, 1.0f, 0.0f, 0.0f}, {0, 0.8f, 0.0f, 0.0f}, {0, 0.85f, 0.0f, 0.0f}, {0, 0.9f, 0.0f, 0.0f}}, /* Boo sheet */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 0.85f, 0.0f, 0.3f}, {0, 1.0f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}}, /* X-Naut hood */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 1.0f, 0.0f, 0.2f}, {0, 1.0f, 0.0f, 0.0f}, {0, 0.8f, 0.0f, 0.0f}, {0, 0.85f, 0.0f, 0.0f}, {0, 0.9f, 0.0f, 0.0f}}, /* Bob-omb key */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 1.0f, 0.0f, 0.25f}, {1, 1.0f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}, {0, 0.9f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}}, /* Buzzy Beetle shell (Bowser: his own) */
-    {{0, 1, 0, 0}, {0, 1, 0, 0}, {0, 1.0f, 0.0f, 0.25f}, {1, 1.0f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}, {0, 0.9f, 0.0f, 0.0f}, {1, 1.0f, 0.0f, 0.0f}}, /* Spiny shell (Bowser: his own) */
+    float size, x, y, dz;
 };
+#include "costume_fit.inc"
 
 static const struct Fit* fitFor(int i, int pick) {
     return &kFits[i][pick >= 0 && pick < PORT_PLAY_AS_COUNT ? pick : 0];
@@ -451,6 +466,10 @@ void portCostumeNoteMario(int where, int poseId) {
 static int isMario(int poseId) {
     int w;
     for (w = 0; w < WHERE; w++) {
+        /* (in the second screen's menu its own figures only: the field's and battle's are the game's pool's) */
+        if (!portAnimGamePool() && w != PORT_LUIGI_MENU && w != PORT_LUIGI_LOG) {
+            continue;
+        }
         if (sMario1[w] == poseId + 1 && now() - sMarioAt[w] < 30) {
             return 1;
         }
@@ -521,18 +540,6 @@ static void groupBox(int poseId, Mtx* mtx, int g, Box* b) {
 }
 
 /* name is one of the comma-separated list's */
-static int listed(const char* list, const char* name);
-
-/* the groups a comma-separated list names, each one's box added */
-static void groupsBox(int poseId, Mtx* mtx, AnimationPoseData* d, const char* names, Box* b) {
-    int g;
-    for (g = 0; g < d->groupCount; g++) {
-        if (listed(names, d->groups[g].name)) {
-            groupBox(poseId, mtx, g, b);
-        }
-    }
-}
-
 static int listed(const char* list, const char* name) {
     const size_t n = strlen(name);
     const char* p = list;
@@ -547,70 +554,118 @@ static int listed(const char* list, const char* name) {
     return 0;
 }
 
-/* his hat's and body's groups, by his model (Luigi's planes by their
- * drawings; Peach's head is her face and hair, her body her bodice and
- * skirt, from the front or behind; Bowser's his head and mane, and body);
- * comma-separated, the box around them all; a model not here, or without
- * them, is cut by height. (The first prefix that fits: c_peach_r before
- * c_peach; ours, c_peach_pc and the others, keep the disc's names.) */
-static const struct {
-    const char* prefix;
-    const char* hat;
-    const char* body;
-} kAnchors[] = {
-    {"a_mario", "Hat", "Body"},
-    {"b_mario", "Hat", "Body"},
-    {"e_mario", "Hat", "Body"},
-    {"c_luigi", "pPlane4", "pPlane17"},
-    {"c_peach_r", "pPlane2,pPlane3,pPlane14", "pPlane9,pPlane24"},
-    {"c_peach", "pPlane7,pPlane3,pPlane5", "pPlane26,pPlane28"},
-    {"c_koopa", "head,hear", "body"},
-};
+/* Where a slot (AT_*) of the wearer is now: its middle (x, y) and how its group is turned (degrees, from
+ * standing) and squashed (its size over standing's) in the picture's plane, its size standing (w, h) and its
+ * drawings' depth (z0 nearest the back, z1 nearest the front), all in the model's units; from the slot's group in
+ * kSlots (costume_fit.inc: the group the slot is fastened to, or the one above it while that one is squashed to
+ * nothing or hidden). A model not there is cut by height, standing still. */
+typedef struct Place {
+    float x, y, turn, squash, w, h, z0, z1;
+    const char* group; /* (the group it follows, for the log; NULL: by height) */
+} Place;
 
-static int anchorBox(int poseId, int on, Box* out) {
+static int groupNamed(AnimationPoseData* d, const char* name, int n) {
+    int g;
+    for (g = 0; g < n; g++) {
+        if (!strcmp(d->groups[g].name, name)) {
+            return g;
+        }
+    }
+    return -1;
+}
+
+/* the slot's middle by group g's matrix now, as measured in its frame standing (x, y: there; scale, turn:
+ * the group's then); 0 if g isn't drawn now, mirrored, or squashed to under half its size */
+static int placeBy(int g, int n, float x, float y, float scale, float turn, Place* out) {
+    float det, s;
+    Mtx* m;
+    if (g < 0 || g >= n || !drawnGroup(sMarioMtx[g]) || !(scale > 0.0f)) {
+        return 0;
+    }
+    m = &sMarioMtx[g];
+    det = (*m)[0][0] * (*m)[1][1] - (*m)[0][1] * (*m)[1][0];
+    if (!(det > 0.0f) || (s = sqrtf(det)) < 0.5f * scale) {
+        return 0;
+    }
+    out->x = (*m)[0][0] * x + (*m)[0][1] * y + (*m)[0][3];
+    out->y = (*m)[1][0] * x + (*m)[1][1] * y + (*m)[1][3];
+    out->turn = 57.29578f * atan2f((*m)[1][0], (*m)[0][0]) - turn;
+    out->squash = fminf(fmaxf(s / scale, 0.6f), 1.4f);
+    return 1;
+}
+
+static int placeOn(int poseId, int on, Place* out) {
     AnimationPoseData* d = animPoseGetAnimBaseDataPtr(poseId);
-    Box hat = {0}, body = {0}, all = {0};
+    Box all = {0};
     size_t i;
     int g, n;
+    float h;
     Mtx id;
     PSMTXIdentity(id);
     n = portAnimPoseGroupMatrices(poseId, id, sMarioMtx, MAX_GROUPS);
     if (n <= 0) {
         return 0;
     }
-    for (i = 0; i < sizeof(kAnchors) / sizeof(kAnchors[0]); i++) {
-        if (!strncmp(d->fileName, kAnchors[i].prefix, strlen(kAnchors[i].prefix))) {
-            groupsBox(poseId, sMarioMtx, d, kAnchors[i].hat, &hat);
-            groupsBox(poseId, sMarioMtx, d, kAnchors[i].body, &body);
-            break;
+    for (i = 0; i < sizeof(kSlots) / sizeof(kSlots[0]); i++) {
+        const struct Slot* r = &kSlots[i];
+        if (r->on != on || strncmp(d->fileName, r->prefix, strlen(r->prefix)) != 0) {
+            continue;
         }
-    }
-    if (!hat.any || !body.any) {
-        /* by height: the top part his hat, the middle his body */
-        float h;
-        for (g = 0; g < n; g++) {
-            groupBox(poseId, sMarioMtx, g, &all);
+        out->w = r->w;
+        out->h = r->h;
+        out->z0 = r->z0;
+        out->z1 = r->z1;
+        if (placeBy(groupNamed(d, r->group, n), n, r->x, r->y, r->scale, r->turn, out)) {
+            out->group = r->group;
+            return 1;
         }
-        if (!all.any) {
-            return 0;
+        if (placeBy(groupNamed(d, r->group2, n), n, r->x2, r->y2, r->scale2, r->turn2, out)) {
+            out->group = r->group2;
+            return 1;
         }
-        h = all.y1 - all.y0;
-        hat = all;
-        hat.y0 = all.y0 + 0.62f * h;
-        body = all;
-        body.y0 = all.y0 + 0.15f * h;
-        body.y1 = all.y0 + 0.58f * h;
+        break; /* (neither drawn now: by height) */
     }
-    if (on == AT_HAT) {
-        *out = hat;
-    } else if (on == AT_BODY) {
-        *out = body;
-    } else {
-        *out = hat;
-        boxAdd(out, &(Vec){body.x0, body.y0, body.z0});
-        boxAdd(out, &(Vec){body.x1, body.y1, body.z1});
+    /* by height: the top part his hat, the middle his body */
+    for (g = 0; g < n; g++) {
+        groupBox(poseId, sMarioMtx, g, &all);
     }
+    if (!all.any) {
+        return 0;
+    }
+    h = all.y1 - all.y0;
+    out->y = on == AT_HAT ? all.y0 + 0.81f * h : on == AT_BODY ? all.y0 + 0.365f * h : all.y0 + 0.575f * h;
+    out->h = on == AT_HAT ? 0.38f * h : on == AT_BODY ? 0.43f * h : 0.85f * h;
+    out->x = (all.x0 + all.x1) * 0.5f;
+    out->w = all.x1 - all.x0;
+    out->z0 = all.z0;
+    out->z1 = all.z1;
+    out->turn = 0.0f;
+    out->squash = 1.0f;
+    out->group = NULL;
     return 1;
+}
+
+/* tests: $TTYD_COSTUME_LOG logs where a costume sits each time that changes ("[costume] ...") */
+static void costumeLog(const struct Costume* c, AnimationPoseData* d, int on, const Place* at) {
+    /* (a log's own: kept outside the save states' sections, PORT_HOST_DATA, not put back with the game) */
+    static const char* sLast[2] PORT_HOST_DATA;
+    static char sModel[64] PORT_HOST_DATA;
+    static int sOn PORT_HOST_DATA = -1;
+    static int sLog PORT_HOST_DATA = -1;
+    if (sLog < 0) {
+        sLog = getenv("TTYD_COSTUME_LOG") != NULL;
+    }
+    if (!sLog || (sLast[0] == c->name && sLast[1] == at->group && sOn == on && !strcmp(sModel, d->fileName))) {
+        return;
+    }
+    sLast[0] = c->name;
+    sLast[1] = at->group;
+    sOn = on;
+    snprintf(sModel, sizeof(sModel), "%s", d->fileName);
+    printf("[costume] %s on %s: %s %s%s\n", c->name, d->fileName,
+           on == AT_HAT ? "hat" : on == AT_BODY ? "body" : "figure",
+           at->group != NULL ? "at " : "", at->group != NULL ? at->group : "by height");
+    fflush(stdout);
 }
 
 static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xluMode, float rotY, float scale);
@@ -639,17 +694,18 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
     AnimationPose* cp;
     AnimationPoseData* dd;
     AnimationPoseData* cd;
-    Box at, part = {0};
+    Box part = {0};
+    Place at;
     Mtx m, t, id;
-    float height, k, x, z;
-    int pose, g, n, back;
+    float height, k, nx, ny, z, turn;
+    int pose, g, n, back, front;
 
     if (animPoseGetAnimPosePtr(source)->paperId != -1) {
         return; /* (a paper form: a plane, a boat, ... is a picture of him) */
     }
     c = &kCostumes[i];
     fit = fitFor(i, pick);
-    if ((pose = portCosmeticPose(c->model, c->anim)) < 0 || !anchorBox(drawn, c->on, &at)) {
+    if ((pose = portCosmeticPose(c->model, c->anim)) < 0 || !placeOn(drawn, c->on, &at)) {
         return;
     }
     cd = animPoseGetAnimBaseDataPtr(pose);
@@ -679,13 +735,23 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
      * sits on it goes on him in the middle, and everything is in front (a
      * helmet, a sheet over him, a shell on his back) */
     {
-        /* (Peach's back-facing model c_peach_r, and ours of it, c_peach_r_pc; Bowser has none) */
+        /* (Peach's back-facing model c_peach_r, and ours of it, c_peach_r_pc; Bowser's c_koopa_r_pc; Mario's
+         * emblem copies of his, a_mario_lr, _wr and _wlr) */
         const size_t len = strlen(dd->fileName);
         back = (len > 2 && !strcmp(dd->fileName + len - 2, "_r")) ||
-               (len > 5 && !strcmp(dd->fileName + len - 5, "_r_pc"));
+               (len > 5 && !strcmp(dd->fileName + len - 5, "_r_pc")) ||
+               (!strncmp(dd->fileName, "a_mario_", 8) && dd->fileName[len - 1] == 'r');
     }
-    z = back ? fabsf(c->z) : c->z;
-    x = back ? 0.0f : c->x + fit->x;
+    /* in front of what it sits on (z > 0; from behind everything is) or behind it, clear of its drawings */
+    front = back || c->z > 0.0f;
+    z = front ? fmaxf(fabsf(c->z), at.z1 + 0.2f) + fit->dz : fminf(c->z, at.z0 - 0.2f) - fit->dz;
+    /* moved on it as its group turns and squashes */
+    nx = (back ? 0.0f : c->x + fit->x) * at.w * at.squash;
+    ny = (c->y + fit->y) * at.h * at.squash;
+    turn = 0.017453292f * at.turn;
+    at.x += cosf(turn) * nx - sinf(turn) * ny;
+    at.y += sinf(turn) * nx + cosf(turn) * ny;
+    costumeLog(c, dd, c->on, &at);
 
     /* as _animPoseDrawMtx turns and sizes him, then onto him */
     dp = animPoseGetAnimPosePtr(drawn);
@@ -707,9 +773,13 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
         PSMTXScale(t, scale, scale, scale);
         PSMTXConcat(m, t, m);
     }
-    PSMTXTrans(t, (at.x0 + at.x1) * 0.5f + x * (at.x1 - at.x0), (at.y0 + at.y1) * 0.5f + (c->y + fit->y) * (at.y1 - at.y0),
-               z);
+    PSMTXTrans(t, at.x, at.y, z);
     PSMTXConcat(m, t, m);
+    if (at.turn != 0.0f) {
+        PSMTXRotRad(t, 'z', turn);
+        PSMTXConcat(m, t, m);
+    }
+    k *= at.squash;
     PSMTXScale(t, k, k, k);
     PSMTXConcat(m, t, m);
     PSMTXTrans(t, -(part.x0 + part.x1) * 0.5f, -(part.y0 + part.y1) * 0.5f, -(part.z0 + part.z1) * 0.5f);

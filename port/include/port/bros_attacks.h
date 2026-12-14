@@ -16,9 +16,13 @@
  * A good beat adds power and keeps the combo going; a miss lands that hit without the bonus and ends the combo.
  *
  * They unlock through the story (Leapfrog Stomp from the start, one more with each Crystal Star) or all at once
- * (the setting). Off while linked online (state sync
- * knows only the game's menus) and in versus fights. Everything that changes play reads the game's input and
- * the battle only. */
+ * (the setting). Online, in a shared battle, each brother's beats are judged on his own player's screen from their
+ * own controller (A or the stick, the mouse's click, the touch controls' A) and only the result crosses; every game
+ * waits for a beat's result before the move goes on, so all of them play the same beats to the same outcome (a
+ * mash: each player's presses counted on their own screen, added up in every game). A result that never comes is
+ * a miss on every screen (statesync.h portStateSyncBattleDuoLate); player 1's game's verdict on each beat is the
+ * one every screen plays (a guest's own beat waits for it, portStateSyncBattleDuoVerdict). Off in versus fights.
+ * Everything that changes play reads the game's input and the battle only. */
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,7 +37,7 @@ struct BattleCommand;
 /* a greyed-out Bros. entry or move's reason (its message: pc_bros_busy) */
 #define PORT_BROS_REASON 0x52
 
-/* Bros. Attacks are in this battle: the setting, Brothers mode with both brothers here, offline */
+/* Bros. Attacks are in this battle: the setting, Brothers mode with both brothers here, not a versus fight */
 int portBrosAttacksOn(void);
 /* battle_seq_command.c's command ring: the acting unit gets a "Bros." entry (1), *enabled 0 when the
  * other brother can't join this turn (*reason PORT_BROS_REASON) */

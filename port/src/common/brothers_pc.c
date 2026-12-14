@@ -28,6 +28,7 @@
 #include "port/duo.h"
 #include "port/gameplus.h"
 #include "port/luigi.h"
+#include "port/notes.h" /* portMarioAThing */
 #include "port/players.h"
 #include "port/pm64_spin.h"
 #include "port/settings.h"
@@ -35,8 +36,13 @@
 #include "port/versus.h"
 #include "battle/battle.h"
 #include "battle/battle_unit.h"
+#include "battle/battle_sub.h" /* BattleTransID */
+#include "evt/evt_cmd.h"
+#include "manager/evtmgr_cmd.h"
 #include "driver/animdrv.h"
+#include "driver/camdrv.h"
 #include "driver/hitdrv.h"
+#include "driver/mapdrv.h"
 #include "driver/mobjdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
@@ -65,6 +71,7 @@ extern PartyEntry* partyPtrTbl[];                                   /* party.c (
 EventEntry* mobjRunEvent(MapObjectEntry* entry, EvtWord* eventCode); /* mobjdrv.c */
 MapObjectWork* portMobjGetWork(void);                                /* mobjdrv.c */
 BOOL marioChkTalkable(void);                                         /* mario_motion.c */
+f32 marioGetDispDir(void);                                          /* mario_sbr.c */
 
 #define LUIGI_SLOT PORT_PARTY_SLOT_LUIGI
 #define LUIGI_MEMBER PARTY_MEMBER_PUNIO /* the pose-name row (partyPoseTbl[10]) */
@@ -76,6 +83,7 @@ BOOL marioChkTalkable(void);                                         /* mario_mo
 #define IDLE_FRAMES 150   /* the second player's hands off this long: he follows Mario again */
 #define JUMP_SPEED 9.5f   /* a little higher than Mario's */
 #define GRAVITY (-0.8f)
+#define PLACE_DROP_MAX 40.0f /* put below Mario's floor at most this far (a pipe's top: his hop back up is ~59) */
 #define HAMMER_FRAMES 26
 #define HAMMER_HIT 9      /* the frame the hammer comes down */
 #define HAMMER_REACH 34.0f
@@ -124,6 +132,11 @@ static struct {
     int carried, carryRest; /* frames a scene has carried Mario up or down (a lift), and since it stopped */
     float marioLastX, marioLastY, marioLastZ;
     int noPlace, noPlaceAge; /* nowhere beside Mario to stand: out of sight (checked again every few frames) */
+    int placeWait;   /* a place asked for before the room's floors (or Mario's own place in it) are there: out of
+                        sight, placed once they are */
+    int roomAge;     /* frames in this room */
+    float mapBottom; /* the room's lowest collision (below it: out of the world), once bottomKnown */
+    int bottomKnown;
     /* his own place beside Mario while Mario stands or a scene goes on (not in the partner, an NPC or Mario) */
     int spotOn, spotAge, spotStuck;
     Vec spot, spotAnchor;
@@ -152,6 +165,13 @@ static struct {
     int partnerHidFlags; /* the display flags hidden here on the partner's entry (PARTY_DISP_FLAG_*) */
     int partnerBattle;  /* this battle left the partner out for Luigi */
     int fpSeen;         /* the brothers' shared FP last frame of a battle (-1 none yet) */
+    /* the story's own Luigi between chapters in Rogueport (standInFrame): out of sight, his talk his brother's */
+    NpcEntry* standIn;  /* (NULL: none in this room) */
+    char standMap[16];  /* the room he is in */
+    Vec standHome;      /* where the story put him (his place again when the mode goes off) */
+    int standAdded;     /* the NPC flags set on him here (STAND_IN_FLAGS he didn't have) */
+    int standTalk;      /* Mario's talk with him under way (told once) */
+    char sceneMap[16];  /* the room the story's Luigi was last told to be in a scene in (once a room) */
 } sB = {.hp = -1, .fp = -1, .lastHp = -1, .lastFp = -1, .lastMaxHp = -1, .lastMaxFp = -1, .luigiUnit = -1,
         .fpSeen = -1};
 
@@ -180,14 +200,19 @@ int portBrothersSetting(void) {
     return settingOn();
 }
 
-/* Luigi as the partner: the setting, the mode on, and no online link (state sync knows nothing of a
- * partner hidden here: off online) */
+/* Luigi as the partner: the setting and the mode on. Online too: the setting is the host's in every game of the
+ * session (online_local.h's session rules), and the host's word says when the partner walks unseen
+ * (portBrothersPartnerUnseen), so no game draws it. (It was off while playing together until 0.7.0, with no word
+ * of it: two players online picked it and Goombella stayed.) */
 int portBrothersLuigiPartner(void) {
     if (sPartnerSetting == NULL) {
         sPartnerSetting = portSettingsDeclare("brothers_luigi_partner", 0, 0, 1);
     }
-    return sPartnerSetting != NULL && *sPartnerSetting && portLabOn("luigi_partner") && portBrothersOn() &&
-           !portStateSyncCoopOn();
+    return sPartnerSetting != NULL && *sPartnerSetting && portLabOn("luigi_partner") && portBrothersOn();
+}
+
+int portBrothersPartnerUnseen(void) {
+    return portBrothersLuigiPartner() && sB.partnerOut == 0 && gp != NULL && !gp->inBattle;
 }
 
 /* Luigi's HP as the partner: a partner's (10 at first, 5 more for each upgrade of the boots and the hammer:
@@ -228,6 +253,17 @@ PartyEntry* portBrothersFieldLuigi(void) {
 
 int portBrothersDriven(void) {
     return sB.driven;
+}
+
+static void placeAtMario(PartyEntry* p);
+
+void portBrothersPutBack(void) {
+    PartyEntry* p = luigi();
+    if (p != NULL) {
+        placeAtMario(p);
+        printf("[brothers] Luigi is back beside Mario\n");
+        fflush(stdout);
+    }
 }
 
 PartyEntry* portBrothersLuigiAny(void) {
@@ -617,8 +653,8 @@ static int pickSpot(PartyEntry* p, Vec* out) {
         if (!through && !overlapsOthers(p, x, z, y, NULL) && !overlapsAt(x, z, &mario->position, yaw)) {
             if (y < mario->position.y - 14.0f) {
                 /* (below Mario's floor, off the ledge he stands on: a place on Mario's own floor first, further
-                   out) */
-                if (!lowerFree) {
+                   out; of those below, the shortest drop: beside a pipe's top, the ground by its foot) */
+                if (!lowerFree || y > lowerAt.y + 1.0f) {
                     lowerFree = 1;
                     lowerAt = (Vec){x, y, z};
                 }
@@ -656,11 +692,13 @@ static int pickSpot(PartyEntry* p, Vec* out) {
         *out = firstAt;
         return 1;
     }
-    if (partyGetAppearPos(p, out)) {
+    if (partyGetAppearPos(p, out) && spotFree(out->x, out->z, &y) && fabsf(y - mario->position.y) <= 14.0f) {
+        out->y = y; /* (the partner's appear place, when it is a floor he can stand on by Mario) */
         return 1;
     }
     *out = mario->position;
-    return 0;
+    /* (Mario's own place, when he stands on a floor: in him rather than nowhere) */
+    return traceFloorGap(&mario->position) < 30.0f ? 1 : 0;
 }
 
 /* Mario has a floor under him (not held in the air or out of the room by a scene) */
@@ -669,12 +707,81 @@ static int marioOnFloor(void) {
     return traceFloorGap(&mario->position) < 200.0f;
 }
 
+/* a place beside Mario can be picked now: the room's floors are loaded and Mario stands on one (not yet put at
+   his entrance: a load's first frames have him at the room's origin, an entrance in the previous room's place or
+   under the map) */
+static int placeReady(void) {
+    MarioWork* mario = marioGetPtr();
+    if (mario->position.x == 0.0f && mario->position.z == 0.0f && sB.roomAge < 60) {
+        return 0;
+    }
+    return traceFloorGap(&mario->position) < 40.0f;
+}
+
+/* the room's lowest collision, from its hit objects' triangles (1e9: none loaded) */
+static float mapBottom(void) {
+    MapWork* mw = mapGetWork();
+    float lo = 1e9f;
+    s32 i, j, k;
+    for (i = 0; mw != NULL && i < mw->entries[0].count && i < 2; i++) {
+        MapEntry* map = &mw->entries[i];
+        HitEntry* hit = map->hitEntries;
+        for (j = 0; hit != NULL && j < map->hitNumJoints; j++, hit++) {
+            if ((hit->flags & (HIT_FLAG_DELETED | HIT_FLAG_OFF)) || hit->vectors == NULL) {
+                continue;
+            }
+            for (k = 0; k < hit->vectorCount; k++) {
+                const HitVector* v = &hit->vectors[k];
+                lo = fminf(lo, fminf(v->v0.y, fminf(v->v1.y, v->v2.y)));
+            }
+        }
+    }
+    return lo;
+}
+
+/* fallen out of the world: far below the room's lowest collision, or falling far below Mario */
+static int outOfWorld(const PartyEntry* p) {
+    MarioWork* mario = marioGetPtr();
+    if (p->position.y != p->position.y) {
+        return 1; /* (NaN) */
+    }
+    if (!sB.bottomKnown && placeReady()) {
+        sB.mapBottom = mapBottom();
+        sB.bottomKnown = sB.mapBottom < 1e9f;
+    }
+    return (sB.bottomKnown && p->position.y < sB.mapBottom - 200.0f) ||
+           ((p->flags & (PARTY_FLAG_IS_JUMPING | PARTY_FLAG_IS_FALLING)) && p->position.y < mario->position.y - 1000.0f);
+}
+
 /* Beside Mario (his own place there), standing, following him. */
 static void placeAtMario(PartyEntry* p) {
     MarioWork* mario = marioGetPtr();
     Vec pos;
+    if (!placeReady()) {
+        /* (the room's floors, or Mario's place in it, not there yet: out of sight, mustTuck, placed next frame
+           or once they are) */
+        sB.placeWait = 1;
+        p->position = mario->position;
+        p->trailPos = mario->position;
+        portCoopFallReset(0);
+        return;
+    }
+    sB.placeWait = 0;
     /* (nowhere beside Mario to stand: out of sight until there is, mustTuck) */
     sB.noPlace = !pickSpot(p, &pos);
+    {
+        /* (put there at once: only on Mario's own floor, a step from it at most; a place off his ledge is one
+           he walks down to, never one he appears on. But a short drop from a small top with no floor of Mario's
+           beside him, a pipe's that Mario comes out of (hei_07's from hei_10): the ground by its foot, a hop
+           below him, never in Mario (it was: arrive verdict=BAD:overlap, L=M)) */
+        const float floorY = mario->position.y - traceFloorGap(&mario->position);
+        if (fabsf(pos.y - floorY) > 14.0f &&
+            !(pos.y < floorY && floorY - pos.y <= PLACE_DROP_MAX &&
+              distABf(pos.x, pos.z, mario->position.x, mario->position.z) >= 30.0f &&
+              !wallBetween(&mario->position, &pos))) {
+            pos = mario->position;
+        }
+    }
     p->position = pos;
     p->trailPos = pos;
     portCoopFallReset(0);
@@ -721,7 +828,10 @@ static PartyEntry* create(void) {
     p->scale = (Vec){1.0f, 1.0f, 1.0f};
     p->yoshiPsndSFXId = -1;
     animPosePeraOff(p->paperAnimGroup);
-    animPoseSetMaterialFlagOn(p->paperAnimGroup, animPoseGetMaterialFlag(mario->paperAnimGroupId[marioAnimeId()]));
+    /* Mario's material, but never a map TEV callback's colour: chapter 4's Shadow Mario is Mario's alone (the game
+       keeps it off the partner too, evt_kagemario.c's check) */
+    animPoseSetMaterialFlagOn(p->paperAnimGroup, animPoseGetMaterialFlag(mario->paperAnimGroupId[marioAnimeId()]) &
+                                                     ~(u32)ANIM_MATERIAL_FLAG_TEV_CALLBACK_MASK);
     animPoseSetMaterialLightFlagOn(p->paperAnimGroup,
                                    animPoseGetMaterialLightFlag(mario->paperAnimGroupId[marioAnimeId()]));
     /* run mode 2 (moving: party_dp->move_func, the walkers' partyMoveWalk, then
@@ -778,10 +888,14 @@ void portBrothersReset(void) {
     sB.tucked = sB.driven = sB.swing = 0;
     sB.arrive = sB.marioHidden = sB.still = sB.walled = 0;
     sB.marioAway = sB.carried = sB.carryRest = sB.noPlace = 0;
+    sB.placeWait = sB.roomAge = sB.bottomKnown = 0;
     sB.spotOn = 0;
     sB.camX = sB.camZ = 0.0f;
     sB.luigiUnit = -1;
     sB.partnerOut = sB.partnerMember = sB.partnerHidFlags = 0; /* (a new or loaded file: its partner made anew) */
+    sB.standIn = NULL; /* (a new or loaded file: its NPCs made anew, nothing of ours on them) */
+    sB.standMap[0] = sB.sceneMap[0] = '\0';
+    sB.standAdded = sB.standTalk = 0;
 }
 
 /* a scene has Mario: his keys or control off (an event, a talk) */
@@ -819,9 +933,193 @@ static int marioTucks(void) {
     return 0;
 }
 
+/* --- the story's own Luigi --- */
+
+/* Two Luigis never stand in the field at once (playtest report, "2 Luigi don't make sense"):
+ * - Rogueport between chapters (gor_00 to gor_04: the harbor, the plaza, the east and west sides, the station),
+ *   where the story's Luigi stands with a friend from his adventure and tells his stories: he steps out of
+ *   sight (hidden, nothing touches him) and stands where our Luigi does, and Mario facing his brother with A
+ *   gets the same talk (the greeting, the chapter's line, the stories picked from the list, their music).
+ *   His friends stay where they are.
+ * - Scenes the story's Luigi plays a part in (Mario's house in the prologue and the ending, Poshley Heights'
+ *   Trouble Center request, the credits' parade and digest, the game corner's racer):
+ *   the scene as it is, ours out of sight while the story's is shown (storyLuigiHere, mustTuck). */
+#define STAND_IN_FLAGS (NPC_FLAG_HIDDEN | NPC_FLAG_INTANGIBLE)
+#define STAND_IN_REACH 60.0f /* Mario to his brother, for the talk (he stands about 45 beside Mario) */
+
+static int standInRoom(void) {
+    const char* m = gp->currentMapName;
+    return strncmp(m, "gor_0", 5) == 0 && m[5] >= '0' && m[5] <= '4' && m[6] == '\0';
+}
+
+/* the story's Luigi of this Rogueport room, standing in the room for Mario to talk to (not one parked off the stage
+   at y -1000, the game's own "not here yet") */
+static NpcEntry* standInFind(void) {
+    NpcWork* nw = npcGetWorkPtr();
+    int i;
+    for (i = 0; nw != NULL && i < nw->total; i++) {
+        NpcEntry* n = &nw->entries[i];
+        if ((n->flags & (NPC_FLAG_USED | NPC_FLAG_ACTIVE | NPC_FLAG_LUIGI)) ==
+                (NPC_FLAG_USED | NPC_FLAG_ACTIVE | NPC_FLAG_LUIGI) &&
+            !(n->flags & NPC_FLAG_ENEMY) && n->talkEvt != NULL && n->position.y > -500.0f) {
+            return n;
+        }
+    }
+    return NULL;
+}
+
+static void standInRelease(const char* why) {
+    NpcEntry* n = sB.standIn;
+    sB.standIn = NULL;
+    sB.standTalk = 0;
+    if (n == NULL || strncmp(sB.standMap, gp->currentMapName, sizeof(sB.standMap)) != 0 ||
+        (n->flags & (NPC_FLAG_USED | NPC_FLAG_LUIGI)) != (NPC_FLAG_USED | NPC_FLAG_LUIGI)) {
+        return; /* (another room: its NPCs made anew, nothing of ours on them) */
+    }
+    n->flags &= ~sB.standAdded;
+    n->position = sB.standHome;
+    sB.standAdded = 0;
+    printf("[brothers] the story's Luigi is back in %s (%s)\n", gp->currentMapName, why);
+    fflush(stdout);
+}
+
+/* each field frame (before mustTuck): the story's Luigi of a Rogueport room out of sight while the mode is on, at
+   our Luigi's place (the talk's speech balloons from him); back where the story put him when it goes off */
+static void standInFrame(PartyEntry* p) {
+    NpcEntry* n;
+    if (gp == NULL) {
+        return;
+    }
+    if (seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE) {
+        sB.standIn = NULL; /* (a room change, the title, a load: the room's NPCs made anew, nothing of ours on them) */
+        sB.standAdded = sB.standTalk = 0;
+        return;
+    }
+    if (gp->inBattle || seqGetSeq() != SEQ_GAME) {
+        return; /* (a battle: the field's NPCs wait as they are) */
+    }
+    if (sB.standIn != NULL && strncmp(sB.standMap, gp->currentMapName, sizeof(sB.standMap)) != 0) {
+        sB.standIn = NULL; /* (a new room) */
+        sB.standAdded = sB.standTalk = 0;
+    }
+    if (!portBrothersOn() || p == NULL) {
+        if (sB.standIn != NULL) {
+            standInRelease("the mode is off");
+        }
+        return;
+    }
+    n = sB.standIn;
+    if (n != NULL && (n->flags & (NPC_FLAG_USED | NPC_FLAG_ACTIVE | NPC_FLAG_LUIGI)) !=
+                         (NPC_FLAG_USED | NPC_FLAG_ACTIVE | NPC_FLAG_LUIGI)) {
+        sB.standIn = NULL; /* (taken away by the room's own script) */
+        sB.standAdded = sB.standTalk = 0;
+        n = NULL;
+    }
+    if (n == NULL) {
+        if (!standInRoom() || (n = standInFind()) == NULL) {
+            return;
+        }
+        sB.standIn = n;
+        snprintf(sB.standMap, sizeof(sB.standMap), "%s", gp->currentMapName);
+        sB.standHome = n->position;
+        sB.standAdded = 0;
+        sB.standTalk = 0;
+        printf("[brothers] the story's Luigi steps aside in %s (at %.0f %.0f %.0f): his talk is his brother's\n",
+               gp->currentMapName, n->position.x, n->position.y, n->position.z);
+        fflush(stdout);
+    }
+    /* (every frame: a room's script showing its people again, gor_03's back door, shows him too) */
+    sB.standAdded |= STAND_IN_FLAGS & ~n->flags;
+    n->flags |= STAND_IN_FLAGS;
+    n->position = p->position;
+    if (gp->fbatData != NULL && gp->fbatData->mode == 2 && gp->fbatData->npc == n) {
+        MarioWork* mario = marioGetPtr();
+        if (!sB.standTalk) {
+            sB.standTalk = 1;
+            printf("[brothers] Mario talks to his brother: the story's Luigi's talk (%s)\n", gp->currentMapName);
+            fflush(stdout);
+        }
+        if (!sB.tucked) {
+            /* (he turns to Mario, as the story's Luigi did) */
+            p->targetDir = p->moveDir = angleABf(p->position.x, p->position.z, mario->position.x, mario->position.z);
+        }
+    } else if (sB.standTalk) {
+        sB.standTalk = 0;
+        printf("[brothers] Mario's talk with his brother ends\n");
+        fflush(stdout);
+    }
+}
+
+int portBrothersStandIn(const NpcEntry* npc) {
+    return npc != NULL && npc == sB.standIn;
+}
+
+/* fbatEncountCheck (npcdrv.c), no NPC of the game's in reach: the story's Luigi out of sight, when Mario faces his
+   brother near enough, as the game picks the NPC Mario talks to (in front of him as the camera sees it, no wall
+   between) */
+NpcEntry* portBrothersStandInTalk(void) {
+    NpcEntry* n = sB.standIn;
+    PartyEntry* p = luigi();
+    MarioWork* mario = marioGetPtr();
+    float yaw, dir, a;
+    int facing;
+    if (n == NULL || p == NULL || mario == NULL || !portBrothersOn() || sB.tucked || sB.swing != 0 ||
+        (p->flags2 & PARTY_DISP_FLAG_HIDDEN) || (p->flags & (PARTY_FLAG_IS_JUMPING | PARTY_FLAG_IS_FALLING)) ||
+        strncmp(sB.standMap, gp->currentMapName, sizeof(sB.standMap)) != 0) {
+        return NULL;
+    }
+    if (portMarioAThing()) {
+        /* (A is for what Mario faces or stands on: a door, a sign, a pipe. He stands beside Mario always, so his
+           talk took every such A while he was on the side Mario faces: the plaza houses' doors talked to him
+           instead of opening, brothers_place_buildings/_inn) */
+        return NULL;
+    }
+    if (p->position.y > mario->position.y + mario->wPlayerCollisionBox.y ||
+        mario->position.y > p->position.y + p->height ||
+        distABf(mario->position.x, mario->position.z, p->position.x, p->position.z) > STAND_IN_REACH) {
+        return NULL;
+    }
+    yaw = camGetPtr(CAMERA_3D)->viewYaw;
+    dir = reviseAngle(marioGetDispDir() - yaw);
+    a = reviseAngle(angleABf(mario->position.x, mario->position.z, p->position.x, p->position.z) - yaw);
+    facing = a < 180.0f ? !(dir > 180.0f) : !(dir < 180.0f);
+    if (!facing || wallBetween(&mario->position, &p->position)) {
+        return NULL;
+    }
+    n->position = p->position; /* (the talk's balloons from him) */
+    return n;
+}
+
+/* the story's own Luigi NPC (anywhere a script puts "c_luigi" but the Rogueport rooms above) is shown in this room:
+   a scene of his, so ours steps aside (out of sight) while he is there. Not one parked off the stage (y -1000, the
+   game's own "not here yet": Poshley Heights keeps its Luigi so until his scene), as the tests' NPC finders read
+   it. */
+static int storyLuigiHere(void) {
+    NpcWork* nw = npcGetWorkPtr();
+    int i;
+    for (i = 0; nw != NULL && i < nw->total; i++) {
+        NpcEntry* n = &nw->entries[i];
+        if ((n->flags & (NPC_FLAG_USED | NPC_FLAG_ACTIVE | NPC_FLAG_LUIGI)) ==
+                (NPC_FLAG_USED | NPC_FLAG_ACTIVE | NPC_FLAG_LUIGI) &&
+            !(n->flags & (NPC_FLAG_HIDDEN | NPC_FLAG_NO_DISPLAY)) && n->position.y > -500.0f && n != sB.standIn) {
+            if (strncmp(sB.sceneMap, gp->currentMapName, sizeof(sB.sceneMap)) != 0) {
+                snprintf(sB.sceneMap, sizeof(sB.sceneMap), "%s", gp->currentMapName);
+                printf("[brothers] the story's Luigi is in a scene in %s: ours waits out of sight\n",
+                       gp->currentMapName);
+                fflush(stdout);
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int guestOwn(void);
 static int mustTuck(void) {
     MarioWork* mario = marioGetPtr();
+    if (storyLuigiHere() || sB.placeWait) {
+        return 1;
+    }
     /* an online guest's own Luigi (this game's, or the guest's in the host's game) roams the room by its own
        controller: only what Mario's form shuts him out of (a pipe, Yoshi, 8-bit, ...), never Mario's scenes */
     if (guestOwn() || portCoopRoams(1)) {
@@ -955,8 +1253,9 @@ static NpcEntry* talkTarget(PartyEntry* p) {
     for (i = 0; i < nw->total; i++) {
         NpcEntry* npc = &nw->entries[i];
         float d, a, s, c, hx, hy, hz, nx, ny, nz, len;
-        if (!(npc->flags & NPC_FLAG_ACTIVE) || (npc->flags & NPC_FLAG_ENEMY) || npc->talkEvt == NULL) {
-            continue;
+        if (!(npc->flags & NPC_FLAG_ACTIVE) || (npc->flags & NPC_FLAG_ENEMY) || npc->talkEvt == NULL ||
+            npc == sB.standIn) {
+            continue; /* (the story's Luigi out of sight stands where he does: no talk with himself) */
         }
         if (npc->position.y > p->position.y + p->height || p->position.y > npc->position.y + npc->height) {
             continue;
@@ -1113,6 +1412,17 @@ const PartyEntry* portBrothersSpinning(void) {
 #define HAMMER_LIVE_TO (HAMMER_HIT + 4)
 #define HAMMER_HEAD_RADIUS 12.0f
 
+/* Luigi's own first strikes (GitHub #127): the enemy his hammer, his jump or his spin reached in this field check
+ * (pending: fbatEncountCheck's battle not started yet), then the battle that hit started (npc: its first strike is
+ * his, kind 1 his jump, 2 his hammer), then in that battle his strike under way (on: the first act's attacker is
+ * his unit, and the game's "Mario" his while it runs) */
+static struct {
+    NpcEntry* pending;
+    NpcEntry* npc;
+    int kind;
+    int on;
+} sStrike;
+
 /* fbatHitCheck (npcdrv.c), after the game's own checks found nothing: Luigi's
  * hammer coming down on an NPC counts as Mario's (an enemy: a first strike
  * and the battle; a friendly NPC that reacts to the hammer: its reaction),
@@ -1124,6 +1434,9 @@ void portBrothersFbatHitPost(NpcEntry** r, u32 flags, void* result) {
     NpcEntry* hit = NULL;
     float x, y, z, best = 1000.0f;
     int i;
+    if (*r != NULL && !(flags & FBAT_CHECK_QUERY)) {
+        sStrike.pending = NULL; /* (the game's own hit: Mario's, or the partner's) */
+    }
     /* (a co-op guest's own swing hits nothing in its game: the host's game's swing hits) */
     if (*r != NULL || p == NULL || sB.tucked || sG.swingLocal || sB.swing < HAMMER_LIVE_FROM || sB.swing > HAMMER_LIVE_TO ||
         !(flags & FBAT_CHECK_HAMMER) || !(flags & FBAT_CHECK_LIVE_ATTACK) || !portBrothersOn() || !fieldControl() ||
@@ -1168,6 +1481,9 @@ void portBrothersFbatHitPost(NpcEntry** r, u32 flags, void* result) {
     }
     if (!(flags & FBAT_CHECK_QUERY)) {
         fbatSetAttackAnnounce(FBAT_HIT_HAMMER);
+        if (flags & FBAT_CHECK_ENEMIES) {
+            sStrike.pending = hit; /* (an enemy: its first strike is his, portBrothersStrikeTaken) */
+        }
         printf("[brothers] Luigi's hammer hits '%s'\n", hit->description);
         fflush(stdout);
         if (sG.guestSwing && !sG.told) {
@@ -1176,6 +1492,119 @@ void portBrothersFbatHitPost(NpcEntry** r, u32 flags, void* result) {
         }
     }
     *r = hit;
+}
+
+static void startJump(PartyEntry* p, float speed);
+
+NpcEntry* portBrothersStompHit(NpcEntry* found, void* kindp) {
+    u32* kind = (u32*)kindp;
+    PartyEntry* p = luigi();
+    float reach;
+    if (found == NULL || found != sStrike.pending) {
+        sStrike.pending = NULL; /* (his hammer's hit kept only for the enemy it hit) */
+    }
+    if (found == NULL || kind == NULL || p == NULL || *kind != FBAT_HIT_CONTACT || !portCoopTouchedBy(found) ||
+        !portBrothersOn() || sB.tucked || gp->fbatData == NULL || gp->fbatData->mode != 1) {
+        return found;
+    }
+    /* as the game takes Mario's stomp (fbatHitCheck): coming down (not still rising) onto an enemy that can be
+       struck in the field; the touch was his (the nearest character's: him, in reach) */
+    reach = 0.5f * ((p->width > 0.0f ? p->width : 24.0f) + found->width) + 1.0f;
+    if (!(p->flags & PARTY_FLAG_IS_FALLING) || (p->flags & PARTY_FLAG_IS_JUMPING) ||
+        (found->flags & NPC_FLAG_NO_FIELD_ATTACK) ||
+        distABf(p->position.x, p->position.z, found->position.x, found->position.z) > reach) {
+        return found;
+    }
+    *kind = FBAT_HIT_JUMP;
+    fbatSetAttackAnnounce(FBAT_HIT_JUMP);
+    portCoopTouchForget(); /* (a stomp, no longer a plain touch) */
+    sStrike.pending = found;
+    printf("[brothers] Luigi's jump lands on '%s': his first strike\n", found->description);
+    fflush(stdout);
+    return found;
+}
+
+void portBrothersSpinStrike(NpcEntry* npc) {
+    sStrike.pending = npc;
+}
+
+int portBrothersStrikeTaken(NpcEntry* npc, u32 kind) {
+    NpcEntry* const pending = sStrike.pending;
+    PartyEntry* p = luigi();
+    sStrike.pending = NULL;
+    sStrike.npc = NULL;
+    sStrike.kind = 0;
+    if (npc == NULL || pending != npc || !portBrothersOn()) {
+        return 0;
+    }
+    switch (kind) {
+        case FBAT_HIT_JUMP:
+        case FBAT_HIT_SPIN_JUMP:
+        case FBAT_HIT_JUMP_UNUSED:
+            sStrike.kind = 1;
+            if (p != NULL && !sB.tucked) {
+                startJump(p, 0.6f * JUMP_SPEED); /* (his bounce off it, as Mario's marioChgMotJump2) */
+            }
+            break;
+        case FBAT_HIT_HAMMER:
+        case FBAT_HIT_SPIN_HAMMER:
+        case FBAT_HIT_ULTRA_SPIN_HAMMER:
+            sStrike.kind = 2;
+            break;
+        default:
+            return 0;
+    }
+    sStrike.npc = npc;
+    return sStrike.kind == 1;
+}
+
+int portBrothersFirstStrike(void* wpv) {
+    BattleWork* wp = (BattleWork*)wpv;
+    NpcEntry* const npc = sStrike.npc;
+    const int kind = sStrike.kind;
+    BattleUnit* l = NULL;
+    int type;
+    sStrike.on = 0;
+    sStrike.npc = NULL;
+    sStrike.kind = 0;
+    if (wp == NULL || wp->fbatInfo == NULL || !portBrothersOn() || portVersusOn()) {
+        return 0;
+    }
+    /* (the battle's own first strike, as the field hit gave it: 1-3 a jump's, 4-6 a hammer's; the First Attack
+       badge's skip, 0, or a partner's, 7 and 8, stay as they are) */
+    type = (int)wp->fbatInfo->partyId;
+    if (npc == NULL || wp->fbatInfo->setup != &npc->battleInfo || portStateSyncSharedBattle() || sB.luigiUnit < 0 ||
+        !portBrothersLuigiUnit(l = BattleGetUnitPtr(wp, sB.luigiUnit)) || l->currentHp <= 0 ||
+        BtlUnit_CheckStatus(l, STATUS_INSTANT_KILL) ||
+        (kind == 1 ? (type < 1 || type > 3) : (type < 4 || type > 6))) {
+        if (type != 0) {
+            printf("[brothers] first strike %d: the game's own striker (not Luigi's)\n", type);
+            fflush(stdout);
+        }
+        return 0;
+    }
+    sStrike.on = 1;
+    printf("[brothers] Luigi strikes first: his %s (first strike %d, unit %d)\n", kind == 1 ? "jump" : "hammer", type,
+           (int)l->unitId);
+    fflush(stdout);
+    return 1;
+}
+
+int portBrothersFirstStriker(void* wpv, void** a) {
+    BattleWork* wp = (BattleWork*)wpv;
+    BattleUnit* l = NULL;
+    int type;
+    if (!sStrike.on || wp == NULL || wp->fbatInfo == NULL || a == NULL || sB.luigiUnit < 0 ||
+        BattleGetSeq(wp, SEQ_UNKNOWN) != 1 || !portBrothersLuigiUnit(l = BattleGetUnitPtr(wp, sB.luigiUnit))) {
+        return 0;
+    }
+    type = (int)wp->fbatInfo->partyId;
+    if (type < 1 || type > 6) {
+        sStrike.on = 0; /* (made a partner's after all: players 3 and 4's strike, coop_extras_aurora.c) */
+        return 0;
+    }
+    *a = l;
+    return 1;
 }
 
 /* --- Luigi as the partner, in the field --- */
@@ -1202,36 +1631,57 @@ static void partnerShow(PartyEntry* party) {
  * or it was just picked, and stays a little after; Luigi steps out of sight meanwhile (mustTuck). */
 static void partnerFrame(void) {
     PartyEntry* party = partnerEntry();
-    int busy;
+    int busy, hostOut;
     if (!portBrothersLuigiPartner() || party == NULL) {
         partnerShow(party);
         sB.partnerOut = 0;
         sB.partnerMember = party != NULL ? party->currentMemberId : -1;
         return;
     }
-    if (sB.partnerMember > 0 && party->currentMemberId != sB.partnerMember) {
-        sB.partnerHidFlags = 0; /* (another entry: nothing hidden on it yet) */
-        sB.partnerOut = PARTNER_PICK_FRAMES;
-        printf("[brothers] partner %d picked: out in Luigi's place for a while\n", (int)party->currentMemberId);
-        fflush(stdout);
-    }
-    sB.partnerMember = party->currentMemberId;
-    busy = (party->flags & (PARTY_FLAG_IS_BEING_USED | PARTY_FLAG_IS_EVT_USE)) != 0;
-    if (busy) {
-        if (sB.partnerOut == 0) {
-            printf("[brothers] partner %d needed: out in Luigi's place\n", (int)party->currentMemberId);
+    if ((hostOut = portStateSyncCoopHostPartnerOut()) >= 0) {
+        /* an online co-op guest: out or not as the host's game has it (the host's word), never by this game's own
+           count (its partner is the host's mirror: a pick or a scene here would tuck this game's Luigi while the
+           host's walks on) */
+        if (party->currentMemberId != sB.partnerMember) {
+            sB.partnerHidFlags = 0; /* (another entry: nothing hidden on it yet) */
+        }
+        sB.partnerMember = party->currentMemberId;
+        if ((sB.partnerOut > 0) != (hostOut > 0)) {
+            printf("[brothers] partner %s, as the host's game has it\n",
+                   hostOut > 0 ? "out in Luigi's place" : "back: Luigi is the partner again");
             fflush(stdout);
         }
-        if (sB.partnerOut < PARTNER_LINGER_FRAMES) {
-            sB.partnerOut = PARTNER_LINGER_FRAMES;
+        sB.partnerOut = hostOut;
+    } else {
+        if (sB.partnerMember > 0 && party->currentMemberId != sB.partnerMember) {
+            sB.partnerHidFlags = 0; /* (another entry: nothing hidden on it yet) */
+            sB.partnerOut = PARTNER_PICK_FRAMES;
+            printf("[brothers] partner %d picked: out in Luigi's place for a while\n", (int)party->currentMemberId);
+            fflush(stdout);
         }
-    } else if (sB.partnerOut > 0 && fieldControl() && --sB.partnerOut == 0) {
-        printf("[brothers] Luigi is the partner again\n");
-        fflush(stdout);
+        sB.partnerMember = party->currentMemberId;
+        busy = (party->flags & (PARTY_FLAG_IS_BEING_USED | PARTY_FLAG_IS_EVT_USE)) != 0;
+        if (busy) {
+            if (sB.partnerOut == 0) {
+                printf("[brothers] partner %d needed: out in Luigi's place\n", (int)party->currentMemberId);
+                fflush(stdout);
+            }
+            if (sB.partnerOut < PARTNER_LINGER_FRAMES) {
+                sB.partnerOut = PARTNER_LINGER_FRAMES;
+            }
+        } else if (sB.partnerOut > 0 && fieldControl() && --sB.partnerOut == 0) {
+            printf("[brothers] Luigi is the partner again\n");
+            fflush(stdout);
+        }
     }
     if (sB.partnerOut > 0) {
         partnerShow(party);
     } else if ((party->flags2 & PARTNER_HIDE) != PARTNER_HIDE) {
+        if (sB.partnerHidFlags == 0) {
+            printf("[brothers] partner %d walks unseen: Luigi is in its place%s\n", (int)party->currentMemberId,
+                   portStateSyncCoopOn() ? " (online: the host's setting, every game)" : "");
+            fflush(stdout);
+        }
         sB.partnerHidFlags |= (int)(PARTNER_HIDE & ~party->flags2);
         party->flags2 |= PARTNER_HIDE;
     }
@@ -1466,6 +1916,7 @@ void portBrothersFieldFrame(void) {
         return;
     }
     if (!portBrothersOn() || gp->inBattle || seqGetSeq() != SEQ_GAME) {
+        standInFrame(NULL); /* (the mode off: the story's Luigi back) */
         if (p != NULL && (!portBrothersOn() || seqGetSeq() != SEQ_GAME)) {
             destroy();
         }
@@ -1494,6 +1945,8 @@ void portBrothersFieldFrame(void) {
         p->playerPtr = mario;
         p->flags &= ~(PARTY_FLAG_CTRL_OFF | PARTY_FLAG_BG_MODE);
         p->flags2 = 0;
+        sB.roomAge = 0;
+        sB.bottomKnown = 0;
         placeAtMario(p);
         sB.camX = sB.camZ = 0.0f;
         sB.partnerHidFlags = 0; /* (the partner's entry in the new room: nothing hidden on it yet) */
@@ -1533,7 +1986,19 @@ void portBrothersFieldFrame(void) {
         Vec at;
         sB.noPlace = !pickSpot(p, &at); /* (somewhere to stand now: placed there as he comes back) */
     }
+    if (sB.roomAge < 100000) {
+        sB.roomAge++;
+    }
+    if (sB.placeWait && placeReady()) {
+        /* (the room's floors and Mario's place are there now: placed as he comes back, or now if not out of
+           sight yet) */
+        sB.placeWait = 0;
+        if (!sB.tucked) {
+            placeAtMario(p);
+        }
+    }
     partnerFrame();
+    standInFrame(p); /* (before mustTuck: the story's Luigi of a Rogueport room out of sight, ours shown) */
     if (mustTuck()) {
         if (!sB.tucked) {
             sB.tucked = 1;
@@ -1541,9 +2006,11 @@ void portBrothersFieldFrame(void) {
         }
         p->position = mario->position;
     } else if (sB.tucked) {
-        sB.tucked = 0;
-        p->flags2 &= ~(PARTY_DISP_FLAG_HIDDEN | PARTY_DISP_FLAG_NO_SHADOW);
         placeAtMario(p);
+        if (!sB.placeWait) {
+            sB.tucked = 0;
+            p->flags2 &= ~(PARTY_DISP_FLAG_HIDDEN | PARTY_DISP_FLAG_NO_SHADOW);
+        }
     }
     if (trailFrame() && !sB.tucked) {
         placeAtMario(p);
@@ -1958,7 +2425,7 @@ int portBrothersWalk(PartyEntry* p) {
     roams = portCoopRoams(1); /* an online guest's Luigi: the whole room */
     /* fallen, in deep water, stuck or left far behind: back at Mario's side (walked by his player, he
        is held at the picture's edge instead: coop_camera_pc.c; an online guest's has the room) */
-    fell = portCoopFallen(0, p);
+    fell = portCoopFallen(0, p) || outOfWorld(p);
     if (fell || (!roams && p->position.y < mario->position.y - 200.0f) ||
         (!roams && !sB.driven && dist > LEASH * 2.0f) || sB.stuck > 120) {
         if (fell && roams) {
@@ -2030,7 +2497,7 @@ int portBrothersWalk(PartyEntry* p) {
         if (sB.spin > 0) {
             dir = sB.spinDir; /* (fixed, as Mario's) */
             spd = portSpinDashSpeed(&sB.spinShape, sB.spin - 1, sB.spinRun);
-            if (sB.spin % 4 == 0) {
+            if (sB.spin % portSpinDashDustEvery() == 0) {
                 portSpinDashDust(p->position.x, p->position.y, p->position.z, -dir);
             }
             sB.spin++;
@@ -2220,6 +2687,9 @@ int portBrothersWalk(PartyEntry* p) {
     }
     if (roams) {
         /* an online guest's: never off the map's edge (an exit's road: the host's Mario takes the exits) */
+        portCoopHoldOnMap(p, was.x, was.y, was.z);
+    } else if (!sB.driven && grounded && !sB.aimOn && !(p->flags & PARTY_FLAG_IS_JUMPING)) {
+        /* following Mario on foot: never walked off a ledge into nothing (a drop onto a floor below is his way) */
         portCoopHoldOnMap(p, was.x, was.y, was.z);
     }
     sB.blocked = p->hitobjFront != NULL;
@@ -2411,6 +2881,34 @@ int portBrothersBattleIds(int* mario, int* luigi) {
     return 1;
 }
 
+int portEvtBrothersOther(EventEntry* event, int isFirstCall) {
+    EvtWord* args = event->args;
+    BattleWork* wp = _battleWorkPointer;
+    BattleUnit* self = NULL;
+    BattleUnit* other = NULL;
+    const s32 who = (s32)evtGetValue(event, args[0]);
+    int mario, luigi, selfId, id = -1, ownFp = 0;
+    (void)isFirstCall;
+    if (wp != NULL && !portVersusOn() && portBrothersBattleIds(&mario, &luigi) &&
+        (selfId = BattleTransID(event, who)) >= 0 &&
+        (self = BattleGetUnitPtr(wp, selfId)) != NULL &&
+        (self->unitId == mario || self->unitId == luigi)) {
+        other = BattleGetUnitPtr(wp, self->unitId == mario ? luigi : mario);
+    }
+    if (other != NULL && other->currentHp > 0 && !BtlUnit_CheckStatus(other, STATUS_INSTANT_KILL)) {
+        id = other->unitId;
+        /* (Luigi as the partner: the brothers' FP is one, Mario's, the caster's already) */
+        ownFp = !portBrothersLuigiPartner();
+        printf("[brothers] a heal of %s's is %s's too (HP %d/%d, FP %d/%d before)\n",
+               self->unitId == luigi ? "Luigi" : "Mario", self->unitId == luigi ? "Mario" : "Luigi",
+               other->currentHp, other->maxHp, other->currentFp, other->maxFp);
+        fflush(stdout);
+    }
+    evtSetValue(event, args[1], id);
+    evtSetValue(event, args[2], ownFp);
+    return EVT_RETURN_DONE;
+}
+
 static int sTwoPlayers; /* (portBrothersDuoFrame's, each frame) */
 
 int portBrothersTwoPlayers(void) {
@@ -2444,6 +2942,11 @@ int portBrothersLuigiActs(void) {
     BattleWork* wp = _battleWorkPointer;
     if (sB.luigiUnit < 0 || gp == NULL || !gp->inBattle || wp == NULL || wp->activeUnitId != sB.luigiUnit) {
         return 0;
+    }
+    /* his first strike, the battle's opening (GitHub #127: his jump or hammer in the field, his in the battle) */
+    if (sStrike.on && BattleGetSeq(wp, SEQ_UNKNOWN) == 1 && (wp->flags & BATTLE_FLAG_FIRST_ATTACK) &&
+        BattleGetSeq(wp, SEQ_FIRST_ACT) <= 0x2000002) { /* (until its script and the curtain are done) */
+        return portBrothersLuigiUnit(BattleGetUnitPtr(wp, wp->activeUnitId));
     }
     /* his act inside the player phase (not the battle's end, which still
      * names him the active unit when his move won it) */

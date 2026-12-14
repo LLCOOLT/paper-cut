@@ -50,6 +50,13 @@ typedef struct PortRecipe {
     int nAnims;
     const PortRecipeTrack* tracks;
     const PortRecipePoint* points;
+    /* (optional) a from_model animation's texture switches by image name (anim_recipe.py "tex"; Patty's c_lp_hannya
+     * from the Spania's c_hannya, whose binds differ): where the other model's slot shows another image than its
+     * rest, this model's shows the image of the same base name ("R_me.2"), or the one texMap maps it to (pairs,
+     * from then to); "" or a name this model hasn't: the slot's own rest. 0: the other model's binds as they are. */
+    int texByName;
+    const char* const* texMap;
+    int nTexMap;
 } PortRecipe;
 
 /* The disc's model file (model, size) with the recipe's animations added (one of the same name replaced),

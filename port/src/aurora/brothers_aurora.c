@@ -26,6 +26,8 @@
 #include "statuswindow.h"
 #include "system.h"
 #include "port/stats.h" /* portRecapRect: the battle's recap card */
+#include "port/coop_partners.h" /* portCoopPartnersUnitOwn: an own partner's FP is its own */
+#include "port/battle_notes.h"  /* portBattleLogRecover */
 
 #include <stdio.h>
 #include <string.h>
@@ -67,12 +69,12 @@ static int unitSetupPre(BOOL* r, BattleWork** wp) {
     return 0;
 }
 
-/* With a partner too, three stand on the left: Mario a step forward, Luigi 36 behind him and the partner 20
- * behind its place (Mario -100 -> -88, Luigi -124, the partner -140 -> -160), so the partner at the back stays
- * inside the stage at 4:3, whose curtain hides x below about -175 (it was at -185: half past the edge) */
+/* With a partner too, three stand on the left: Mario a step forward, Luigi 36 behind him and the partner 10
+ * behind its place (Mario -100 -> -88, Luigi -124, the partner -140 -> -150), so the partner at the back stays
+ * inside the stage and clear of the front-left bush (at -160 the bush hid half of it; at -185 the 4:3 curtain did) */
 #define BROS_MARIO_STEP 12.0f
 #define BROS_LUIGI_GAP 36.0f
-#define BROS_PARTY_BACK 20.0f
+#define BROS_PARTY_BACK 10.0f
 
 /* Btl_UnitSetup: Luigi beside Mario, the partner a step further back; as the partner, where it stands */
 static void unitSetupPost(BOOL* r, BattleWork* wp) {
@@ -248,6 +250,42 @@ static void statusWinPost(void) {
     dispEntry(CAMERA_2D, 500.0f, 0, luigiHud, NULL);
 }
 
+/* btlseqFirstAct, before its first step: a first strike of Luigi's in the field (his jump, his hammer) is his in the
+ * battle (GitHub #127) */
+static int firstActPre(BattleWork** wpp) {
+    if (*wpp != NULL && BattleGetSeq(*wpp, SEQ_FIRST_ACT) == 0x2000000) {
+        portBrothersFirstStrike(*wpp);
+    }
+    return 0;
+}
+
+/* BattleGetFirstAttackUnit: ... his unit the opening's attacker, with the game's jump or hammer script */
+static void firstAttackPost(BattleWork* wp, BattleUnit** a, BattleUnit** b) {
+    void* l;
+    (void)b;
+    if (a != NULL && portBrothersFirstStriker(wp, &l)) {
+        *a = (BattleUnit*)l;
+    }
+}
+
+/* BtlUnit_RecoverFp, before it: the partner's FP is Mario's (BattleGetMarioPtr's), and while Luigi acts that names
+ * Luigi; an item or a move that gives the partner FP on Luigi's turn gives it to Mario's own (GitHub #127) */
+static int recoverFpPre(BattleUnit** unit, s32* value) {
+    BattleUnit* u = *unit;
+    BattleUnit* m;
+    int mario, luigi, max, room;
+    if (u == NULL || u->currentKind < TYPE_PARTNER_MIN || u->currentKind >= TYPE_PARTNER_MAX ||
+        portCoopPartnersUnitOwn(u) || !portBrothersLuigiActs() || !portBrothersBattleIds(&mario, &luigi) ||
+        (m = BattleGetUnitPtr(_battleWorkPointer, mario)) == NULL) {
+        return 0;
+    }
+    max = BtlUnit_GetMaxFp(m);
+    room = max - m->currentFp;
+    portBattleLogRecover(u, 0, *value < room ? *value : room); /* (as the game's own logs it) */
+    m->currentFp = (s16)(m->currentFp + *value > max ? max : m->currentFp + *value);
+    return 1;
+}
+
 /* battleMain: Luigi as the partner, the brothers' one FP */
 static void battleMainPost(void) {
     portBrothersBattleFrame();
@@ -261,4 +299,7 @@ void portBrothersRegister(void) {
     portModHostAddHook(1, kSlot_BattleSetMarioParamToFieldBattle, (void*)paramPost);
     portModHostAddHook(1, kSlot_statusWinMain, (void*)statusWinPost);
     portModHostAddHook(1, kSlot_fbatHitCheck, (void*)portBrothersFbatHitPost);
+    portModHostAddHook(0, kSlot_btlseqFirstAct, (void*)firstActPre);
+    portModHostAddHook(1, kSlot_BattleGetFirstAttackUnit, (void*)firstAttackPost);
+    portModHostAddHook(0, kSlot_BtlUnit_RecoverFp, (void*)recoverFpPre);
 }

@@ -12,16 +12,14 @@
  * Peach's parasol cards take the hammer drawings' places later
  * (portPlayAsHammerCards). Byte for byte what tools/port/luigi_pack.py's
  * merge() makes (before the cards). On every backend: headless serves the
- * files from port/src/headless/sdk/dvd_pc.c.
- *
- * A pick whose animations bend by its own vertex morphs (Goombella's c_pkr_pc) has no pack: its animations are
- * made from its disc animations by a recipe of ours (anim_recipe.h, play_as_recipes.inc), byte for byte what
- * tools/port/anim_recipe.py's make_pick makes; its textures stay the disc's. */
+ * files from port/src/headless/sdk/dvd_pc.c. */
+#include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "port/file_pc.h"
 #include "port/anim_check.h"
 #include "port/anim_recipe.h"
 #include "port/art_recipe.h"
 #include "port/luigi.h"
+#include "port/superluigi.h"
 #include "port/char_pack.h"
 #include "port/mods.h"
 
@@ -32,10 +30,12 @@
 #include <string.h>
 
 /* (both backends: on headless too, so the tests play the same animations) */
-#define LOG(...) (printf(__VA_ARGS__), putchar('\n'), fflush(stdout))
+#define LOG(...) (printf(__VA_ARGS__), putchar('\n'), portLogFlushSoon())
 
 extern const unsigned char portLuigiPack[];
 extern const unsigned int portLuigiPack_size;
+extern const unsigned char portFriendsPack[];
+extern const unsigned int portFriendsPack_size;
 extern const unsigned char portPeachPack[];
 extern const unsigned int portPeachPack_size;
 extern const unsigned char portPeachRPack[];
@@ -236,12 +236,21 @@ static int mergeModel(const uint8_t* lu, uint32_t luSize, const uint8_t* pk, con
     for (i = 0; i < nOut; i++) {
         uint8_t* rec;
         size_t len;
+        uint32_t k;
         if (!align(o, 4)) {
             return 0;
         }
         rec = o->p + tableAt + 0x40 * i;
         len = strnlen((const char*)names[i], 59);
         memcpy(rec, names[i], len);
+        /* two entries pointing at one animation (a pack's W_1 and W_2): one copy, as the disc's own models share
+           animations (filemgr relocates a shared one once, the decoder decodes it once) */
+        for (k = 0; k < i && !(blobs[k] == blobs[i] && sizes[k] == sizes[i]); k++) {
+        }
+        if (k < i) {
+            memcpy(rec + 0x3C, o->p + tableAt + 0x40 * k + 0x3C, 4);
+            continue;
+        }
         put32(rec + 0x3C, (uint32_t)o->n);
         if (!put(o, blobs[i], sizes[i])) {
             return 0;
@@ -414,78 +423,6 @@ static const struct {
      sizeof(kBowserBackArt) / sizeof(kBowserBackArt[0])},
 };
 
-/* the picks a recipe makes (play_as_recipes.inc): the disc's model, ours, whose */
-#include "play_as_recipes.inc"
-static const struct {
-    const char *base, *name;
-    const PortRecipe* recipe;
-    int chr;
-    int colour; /* Yoshi's: the colour he hatched with (pouchGetPartyColor) whose model it is made from */
-} kRecipes[] = {
-    {"c_pkr", "c_pkr_pc", &kGoombellaRecipe, PORT_PLAY_AS_GOOMBELLA, 0},
-    /* (Yoshi's seven colours: the same groups and animations, each its own colours) */
-    {"c_babyyoshi", "c_babyyoshi_pc", &kYoshiRecipe, PORT_PLAY_AS_YOSHI, 0},
-    {"c_babyyoshi2", "c_babyyoshi2_pc", &kYoshiRecipe, PORT_PLAY_AS_YOSHI, 1},
-    {"c_babyyoshi3", "c_babyyoshi3_pc", &kYoshiRecipe, PORT_PLAY_AS_YOSHI, 2},
-    {"c_babyyoshi4", "c_babyyoshi4_pc", &kYoshiRecipe, PORT_PLAY_AS_YOSHI, 3},
-    {"c_babyyoshi5", "c_babyyoshi5_pc", &kYoshiRecipe, PORT_PLAY_AS_YOSHI, 4},
-    {"c_babyyoshi6", "c_babyyoshi6_pc", &kYoshiRecipe, PORT_PLAY_AS_YOSHI, 5},
-    {"c_babyyoshi7", "c_babyyoshi7_pc", &kYoshiRecipe, PORT_PLAY_AS_YOSHI, 6},
-    {"c_vivian", "c_vivian_pc", &kVivianRecipe, PORT_PLAY_AS_VIVIAN, 0},
-};
-#define RECIPES (sizeof(kRecipes) / sizeof(kRecipes[0]))
-static unsigned char sRecipeMade[RECIPES];
-
-const char* portPlayAsYoshiModel(int colour, int disc) {
-    size_t k;
-    for (k = 0; k < RECIPES; k++) {
-        if (kRecipes[k].chr == PORT_PLAY_AS_YOSHI && kRecipes[k].colour == colour) {
-            return disc ? kRecipes[k].base : sRecipeMade[k] ? kRecipes[k].name : NULL;
-        }
-    }
-    return NULL;
-}
-
-static int recipeAnim(const char* name, void* user) {
-    return portAnimRecipeHas((const PortRecipe*)user, name);
-}
-
-/* recipe k's model made from the disc and served as a disc file: 1, or 0 (logged; the disc's model stays) */
-static int makeRecipeModel(size_t k) {
-    uint32_t size = 0, outSize = 0;
-    uint8_t* disc;
-    uint8_t* made = NULL;
-    char path[96], why[200];
-    int ok = 0;
-    snprintf(path, sizeof(path), "a/%s", kRecipes[k].base);
-    if ((disc = readDisc(path, &size)) == NULL) {
-        LOG("play as: the disc's %s is missing; it stays the disc's", kRecipes[k].base);
-        return 0;
-    }
-    if (!portAnimRecipeMake(disc, size, kRecipes[k].recipe, kRecipes[k].name, &made, &outSize, why, sizeof(why))) {
-        LOG("play as: couldn't make %s from this disc (%s); the disc's model stays", kRecipes[k].name, why);
-    } else if (!portAnimCheckModel(made, outSize, recipeAnim, (void*)kRecipes[k].recipe, why, sizeof(why))) {
-        LOG("play as: %s fails its check (%s); the disc's model stays", kRecipes[k].name, why);
-    } else {
-        snprintf(path, sizeof(path), "/a/%s", kRecipes[k].name);
-        portModsSetHostFile(path, made, outSize);
-        if (kRecipes[k].colour == 0) {
-            portPlayAsSetModelReady(kRecipes[k].chr, 0, 1);
-        }
-        sRecipeMade[k] = 1;
-        ok = 1;
-        if (getenv("TTYD_PLAY_AS_DUMP") != NULL) { /* (the check against anim_recipe.py make_pick) */
-            char out[512];
-            Out o = {made, outSize, outSize};
-            snprintf(out, sizeof(out), "%s/%s", getenv("TTYD_PLAY_AS_DUMP"), kRecipes[k].name);
-            dump(out, &o);
-        }
-    }
-    free(made);
-    free(disc);
-    return ok;
-}
-
 /* an animation of the pack's (ours, so checked strictly: anim_check.h) */
 static int packAnim(const char* name, void* user) {
     const uint8_t* pk = user;
@@ -547,16 +484,559 @@ static int makeArt(size_t k, PortArtImage* art) {
     return ok;
 }
 
+/* ---- textures made at startup from the disc's (luigi_pack.apply_tx: the
+ * LUTX recipe; integers only, so the same bytes as the Python) ---- */
+
+static void expand565(uint32_t v, int c[3]) {
+    int r = (int)(v >> 11) & 31, g = (int)(v >> 5) & 63, b = (int)v & 31;
+    c[0] = (r << 3) | (r >> 2);
+    c[1] = (g << 2) | (g >> 4);
+    c[2] = (b << 3) | (b >> 2);
+}
+
+/* CMPR to RGBA (alpha 0 or 255) */
+static void cmprDecode(const uint8_t* d, uint32_t w, uint32_t h, uint8_t* px) {
+    uint32_t bx, by, sub, j, off = 0;
+    memset(px, 0, (size_t)w * h * 4);
+    for (by = 0; by < h; by += 8) {
+        for (bx = 0; bx < w; bx += 8) {
+            for (sub = 0; sub < 4; sub++) {
+                uint32_t sx = bx + (sub & 1) * 4, sy = by + (sub >> 1) * 4;
+                uint32_t c0 = (uint32_t)(d[off] << 8 | d[off + 1]), c1 = (uint32_t)(d[off + 2] << 8 | d[off + 3]);
+                uint32_t bits = be32(d + off + 4);
+                int p[4][4], a[3], b[3], k;
+                off += 8;
+                expand565(c0, a);
+                expand565(c1, b);
+                for (k = 0; k < 3; k++) {
+                    p[0][k] = a[k];
+                    p[1][k] = b[k];
+                    if (c0 > c1) {
+                        p[2][k] = (2 * a[k] + b[k]) / 3;
+                        p[3][k] = (a[k] + 2 * b[k]) / 3;
+                    } else {
+                        p[2][k] = (a[k] + b[k]) / 2;
+                        p[3][k] = 0;
+                    }
+                }
+                p[0][3] = p[1][3] = p[2][3] = 255;
+                p[3][3] = c0 > c1 ? 255 : 0;
+                for (j = 0; j < 16; j++) {
+                    uint32_t x = sx + (j & 3), y = sy + (j >> 2), sel = (bits >> (30 - 2 * j)) & 3;
+                    if (x < w && y < h) {
+                        uint8_t* q = px + 4 * ((size_t)y * w + x);
+                        for (k = 0; k < 4; k++) {
+                            q[k] = (uint8_t)p[sel][k];
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+static uint32_t to565(const int* c) {
+    return (uint32_t)(((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3));
+}
+
+/* RGBA to CMPR, as luigi_pack.cmpr_encode */
+static void cmprEncode(const uint8_t* px, uint32_t w, uint32_t h, uint8_t* d) {
+    uint32_t bx, by, sub, j, off = 0;
+    for (by = 0; by < h; by += 8) {
+        for (bx = 0; bx < w; bx += 8) {
+            for (sub = 0; sub < 4; sub++) {
+                uint32_t sx = bx + (sub & 1) * 4, sy = by + (sub >> 1) * 4, c0, c1, bits = 0;
+                int blk[16][4], nOpaque = 0, lo = -1, hi = -1, k, np, pal[4][3], ea[3], eb[3];
+                long loL = 0, hiL = 0;
+                for (j = 0; j < 16; j++) {
+                    uint32_t x = sx + (j & 3), y = sy + (j >> 2);
+                    for (k = 0; k < 4; k++) {
+                        blk[j][k] = (x < w && y < h) ? px[4 * ((size_t)y * w + x) + k] : 0;
+                    }
+                    if (blk[j][3] >= 128) {
+                        long L = 299L * blk[j][0] + 587L * blk[j][1] + 114L * blk[j][2];
+                        if (lo < 0 || L < loL) {
+                            lo = (int)j;
+                            loL = L;
+                        }
+                        if (hi < 0 || L > hiL) {
+                            hi = (int)j;
+                            hiL = L;
+                        }
+                        nOpaque++;
+                    }
+                }
+                if (nOpaque == 0) {
+                    memset(d + off, 0, 4);
+                    put32(d + off + 4, 0xFFFFFFFFu);
+                    off += 8;
+                    continue;
+                }
+                c0 = to565(blk[hi]);
+                c1 = to565(blk[lo]);
+                if (nOpaque < 16) {
+                    if (c0 > c1) {
+                        uint32_t t = c0;
+                        c0 = c1;
+                        c1 = t;
+                    }
+                    np = 3;
+                } else {
+                    if (c0 == c1) {
+                        d[off] = (uint8_t)(c0 >> 8);
+                        d[off + 1] = (uint8_t)c0;
+                        d[off + 2] = (uint8_t)(c1 >> 8);
+                        d[off + 3] = (uint8_t)c1;
+                        put32(d + off + 4, 0);
+                        off += 8;
+                        continue;
+                    }
+                    if (c0 < c1) {
+                        uint32_t t = c0;
+                        c0 = c1;
+                        c1 = t;
+                    }
+                    np = 4;
+                }
+                expand565(c0, ea);
+                expand565(c1, eb);
+                for (k = 0; k < 3; k++) {
+                    pal[0][k] = ea[k];
+                    pal[1][k] = eb[k];
+                    if (np == 3) {
+                        pal[2][k] = (ea[k] + eb[k]) / 2;
+                    } else {
+                        pal[2][k] = (2 * ea[k] + eb[k]) / 3;
+                        pal[3][k] = (ea[k] + 2 * eb[k]) / 3;
+                    }
+                }
+                for (j = 0; j < 16; j++) {
+                    int sel = 0;
+                    if (np == 3 && blk[j][3] < 128) {
+                        sel = 3;
+                    } else {
+                        long best = -1;
+                        for (k = 0; k < np; k++) {
+                            long dr = pal[k][0] - blk[j][0], dg = pal[k][1] - blk[j][1], db = pal[k][2] - blk[j][2];
+                            long dd = dr * dr + dg * dg + db * db;
+                            if (best < 0 || dd < best) {
+                                best = dd;
+                                sel = k;
+                            }
+                        }
+                    }
+                    bits |= (uint32_t)sel << (30 - 2 * j);
+                }
+                d[off] = (uint8_t)(c0 >> 8);
+                d[off + 1] = (uint8_t)c0;
+                d[off + 2] = (uint8_t)(c1 >> 8);
+                d[off + 3] = (uint8_t)c1;
+                put32(d + off + 4, bits);
+                off += 8;
+            }
+        }
+    }
+}
+
+/* the drawing burnt black (luigi_pack.soot): soot from each texel's
+ * brightness, ember spots (x, y, radius) glowing on it */
+static void sootPixels(uint8_t* px, uint32_t w, uint32_t h, const uint8_t* spots, uint32_t nSpots) {
+    static const int ember[2][3] = {{255, 140, 40}, {255, 214, 120}};
+    uint32_t x, y, s;
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            uint8_t* q = px + 4 * ((size_t)y * w + x);
+            int c[3], k, so;
+            if (q[3] < 128) {
+                continue;
+            }
+            so = 16 + (299 * q[0] + 587 * q[1] + 114 * q[2]) / 1000 * 28 / 100;
+            c[0] = so + 8;
+            c[1] = so + 3;
+            c[2] = so;
+            for (s = 0; s < nSpots; s++) {
+                int sx = (int)be32(spots + 12 * s), sy = (int)be32(spots + 12 * s + 4), r = (int)be32(spots + 12 * s + 8);
+                int dx = (int)x - sx, dy = (int)y - sy, d2 = dx * dx + dy * dy;
+                if (d2 < r * r) {
+                    int t = 255 - d2 * 255 / (r * r);
+                    const int* tg = ember[t > 190 ? 1 : 0];
+                    for (k = 0; k < 3; k++) {
+                        int diff = (tg[k] - c[k]) * t;
+                        /* Python's // floors; C's / truncates: the same for these (non-negative) */
+                        c[k] += diff >= 0 ? diff / 255 : -((-diff + 254) / 255);
+                    }
+                }
+            }
+            q[0] = (uint8_t)c[0];
+            q[1] = (uint8_t)c[1];
+            q[2] = (uint8_t)c[2];
+            q[3] = 255;
+        }
+    }
+}
+
+/* a disc TPL and a LUTX recipe: the TPL with the recipe's textures after its own */
+static int applyTx(const uint8_t* base, uint32_t baseSize, const uint8_t* tx, uint32_t txSize, Out* o) {
+    uint32_t na, nOps, n, i, at = 20;
+    const uint8_t* hdrs[64];
+    const uint8_t* datas[64];
+    uint8_t* made[64];
+    uint32_t lens[64];
+    uint8_t madeHdr[64][0x24];
+    int ok = 1;
+    if (txSize < 20 || be32(base) != 0x0020AF30u || baseSize != be32(tx + 8) || crc32(base, baseSize) != be32(tx + 12)) {
+        return 0;
+    }
+    na = be32(base + 4);
+    nOps = be32(tx + 16);
+    n = na + nOps;
+    if (n > 64) {
+        return 0;
+    }
+    memset(made, 0, sizeof(made));
+    for (i = 0; i < na; i++) {
+        if (!tplEntry(base, baseSize, i, &hdrs[i], &datas[i], &lens[i])) {
+            return 0;
+        }
+    }
+    for (i = na; i < n && ok; i++) {
+        uint32_t kind, len;
+        const uint8_t* p;
+        if (at + 8 > txSize) {
+            ok = 0;
+            break;
+        }
+        kind = be32(tx + at);
+        len = be32(tx + at + 4);
+        p = tx + at + 8;
+        if (at + 8 + len > txSize) {
+            ok = 0;
+            break;
+        }
+        at += 8 + len + ((4 - len % 4) % 4);
+        memset(madeHdr[i], 0, 0x24);
+        if (kind == 1 && len >= 8) { /* soot */
+            uint32_t src = be32(p), nSpots = be32(p + 4), w, h;
+            uint8_t* px;
+            if (src >= na || 8 + 12 * nSpots > len || be32(hdrs[src] + 4) != 14) {
+                ok = 0;
+                break;
+            }
+            h = (uint32_t)(hdrs[src][0] << 8 | hdrs[src][1]);
+            w = (uint32_t)(hdrs[src][2] << 8 | hdrs[src][3]);
+            px = malloc((size_t)w * h * 4);
+            made[i] = malloc(lens[src]);
+            if (px == NULL || made[i] == NULL) {
+                free(px);
+                ok = 0;
+                break;
+            }
+            cmprDecode(datas[src], w, h, px);
+            sootPixels(px, w, h, p + 8, nSpots);
+            cmprEncode(px, w, h, made[i]);
+            free(px);
+            memcpy(madeHdr[i], hdrs[src], 0x24);
+            hdrs[i] = madeHdr[i];
+            datas[i] = made[i];
+            lens[i] = lens[src];
+        } else if (kind == 2 && len >= 8) { /* a texture of our own */
+            uint32_t h = (uint32_t)(p[0] << 8 | p[1]), w = (uint32_t)(p[2] << 8 | p[3]), fmt = be32(p + 4);
+            uint32_t size = texSize(w, h, fmt);
+            if (size == 0 || 8 + size > len) {
+                ok = 0;
+                break;
+            }
+            memcpy(madeHdr[i], p, 8);
+            put32(madeHdr[i] + 0x14, 1); /* min and mag filter: linear, as the disc's */
+            put32(madeHdr[i] + 0x18, 1);
+            hdrs[i] = madeHdr[i];
+            datas[i] = p + 8;
+            lens[i] = size;
+        } else {
+            ok = 0;
+        }
+    }
+    if (ok) {
+        uint8_t head[12];
+        ok = put(o, NULL, 0xC + 8 * (size_t)n + 0x24 * (size_t)n) && align(o, 32);
+        put32(head, 0x0020AF30u);
+        put32(head + 4, n);
+        put32(head + 8, 0xC);
+        if (ok) {
+            memcpy(o->p, head, 12);
+        }
+        for (i = 0; i < n && ok; i++) {
+            uint32_t hoff = 0xC + 8 * n + 0x24 * i;
+            put32(o->p + 0xC + 8 * i, hoff);
+            put32(o->p + 0xC + 8 * i + 4, 0);
+            memcpy(o->p + hoff, hdrs[i], 0x24);
+            ok = align(o, 32);
+            if (ok) {
+                put32(o->p + hoff + 8, (uint32_t)o->n);
+                ok = put(o, datas[i], lens[i]);
+            }
+        }
+        ok = ok && align(o, 32);
+    }
+    for (i = 0; i < 64; i++) {
+        free(made[i]);
+    }
+    return ok;
+}
+
+/* Luigi's partners' models (port/assets/luigi/friend_anims.bin): merge each LUPK into the disc's c_lp_*. Only once
+ * the setting is on (portLuigiFriendsModels, superluigi.h): until then Rogueport's own Luigi's-partner NPCs keep the
+ * disc's models as they are. At startup each disc file is only checked against the one its animations fit (size and
+ * CRC): a release whose files differ has no Luigi's partners (portLuigiFriendsFit 0, the setting greyed) rather than
+ * friends with no animations. */
+/* The disc files the friends' packs and recipes fit, per release (the spec's sec. 2.2): {file, size, CRC32, the
+ * releases it was measured on}. All three TTYD discs (US G8ME01, JP G8MJ01, EU G8MP01) hold byte-identical copies
+ * today, so one pack delta serves them all. The pack entry's own (size, crc) stays what decides the fit; this table
+ * is where a release that ever differs gets its own row (and its own pack delta), and it names the release a disc
+ * matched in the log ("luigi: c_lp_met fits (US/JP/EU)"). */
+enum { REL_US = 1, REL_JP = 2, REL_EU = 4, REL_ALL = 7 };
+static const struct {
+    const char* file;
+    uint32_t size, crc;
+    int releases;
+} kFitTable[] = {
+    {"c_lp_gesso", 3948, 0xe4861136u, REL_ALL},   {"c_lp_gesso-", 18560, 0xfa06db48u, REL_ALL},
+    {"c_lp_bom", 6396, 0x1ff2f6c3u, REL_ALL},     {"c_lp_met", 8952, 0x8cd0692fu, REL_ALL},
+    {"c_lp_pansy", 7872, 0x973ca436u, REL_ALL},   {"c_lp_moa", 9344, 0xdbd5fe83u, REL_ALL},
+    {"c_lp_hannya", 15388, 0x2e2d5d55u, REL_ALL}, {"c_lp_hannya-", 63360, 0xc29949d4u, REL_ALL},
+    {"c_hannya", 21832, 0xc24b3fe9u, REL_ALL},    {"c_hannya-", 19712, 0x4c31209du, REL_ALL},
+    {"c_luigi", 49096, 0x08191bbau, REL_ALL},     {"c_luigi-", 42464, 0xd6c48068u, REL_ALL},
+};
+
+/* this build's release, for the log */
+static const char* thisRelease(void) {
+    if (strcmp(PORT_GAME_ID, "G8MJ01") == 0) {
+        return "JP";
+    }
+    if (strcmp(PORT_GAME_ID, "G8MP01") == 0) {
+        return "EU";
+    }
+    return "US";
+}
+
+/* which releases a disc file (size, crc) was measured on: "US/JP/EU", or NULL if it isn't in the table */
+static const char* fitReleases(const char* file, uint32_t size, uint32_t crc) {
+    size_t i;
+    for (i = 0; i < sizeof(kFitTable) / sizeof(kFitTable[0]); i++) {
+        if (strcmp(kFitTable[i].file, file) == 0 && kFitTable[i].size == size && kFitTable[i].crc == crc) {
+            switch (kFitTable[i].releases) {
+                case REL_ALL: return "US/JP/EU";
+                case REL_US: return "US";
+                case REL_JP: return "JP";
+                case REL_EU: return "EU";
+                default: return "some releases";
+            }
+        }
+    }
+    return NULL;
+}
+
+static int sFriendsFit = -1; /* -1 not checked, 0 a file differs (or none packed), 1 every file fits */
+static int sFriendsMerged;
+static int sDiscReady; /* portLuigiModelInit has run: the disc can be read */
+
+static int friendsPass(int apply) {
+    const uint8_t* fr = portFriendsPack;
+    uint32_t n, i;
+    int fit = 1, entries = 0;
+    if (portFriendsPack_size < 12 || memcmp(fr, "LUFR", 4) != 0 || getenv("TTYD_FRIENDS_DISC") != NULL) {
+        return 0;
+    }
+    n = be32(fr + 8);
+    for (i = 0; i < n && 12 + 0x28 * (i + 1) <= portFriendsPack_size; i++) {
+        const uint8_t* e = fr + 12 + 0x28 * i;
+        uint32_t off = be32(e + 32), size = be32(e + 36), baseSize = 0;
+        char name[33], path[48];
+        uint8_t* base;
+        Out model = {0};
+        memcpy(name, e, 32);
+        name[32] = 0;
+        if (off + (uint64_t)size > portFriendsPack_size) {
+            fit = 0;
+            continue;
+        }
+        if (size >= 20 && memcmp(fr + off, "LUTX", 4) == 0) {
+            /* a texture recipe (Blooey's soot, SOOT_*): the disc's TPL with textures made from it after its own,
+               which his merged model draws with; a TPL that isn't the one the recipe was made from doesn't fit */
+            snprintf(path, sizeof(path), "a/%s", name);
+            base = readDisc(path, &baseSize);
+            if (base == NULL || baseSize != be32(fr + off + 8) || crc32(base, baseSize) != be32(fr + off + 12)) {
+                LOG("luigi: %s isn't the texture file its recipe fits (this release's differs): no Luigi's partners",
+                    name);
+                fit = 0;
+            } else if (!apply) {
+                const char* rel = fitReleases(name, baseSize, crc32(base, baseSize));
+                LOG("luigi: %s fits (%s), release %s", name, rel != NULL ? rel : "not in the fit table", thisRelease());
+                entries++;
+            } else {
+                if (!applyTx(base, baseSize, fr + off, size, &model)) {
+                    LOG("luigi: couldn't make %s's textures", name);
+                    fit = 0;
+                } else {
+                    snprintf(path, sizeof(path), "/a/%s", name);
+                    portModsSetHostFile(path, model.p, model.n);
+                    LOG("luigi: %s's textures made (%u bytes)", name, (unsigned)model.n);
+                }
+            }
+            free(model.p);
+            free(base);
+            continue;
+        }
+        if (size < 0xE8 || memcmp(fr + off, "LUPK", 4) != 0) {
+            /* (not an animation pack: a new model's own file, the Super Luigi rooms' (c_lp_statue, our own work: its model and TPL share no 1 KB run with any disc a/ file,
+               checked on the US disc 12-08): nothing here
+               uses them, and they don't decide the fit) */
+            continue;
+        }
+        snprintf(path, sizeof(path), "a/%s", name);
+        base = readDisc(path, &baseSize);
+        if (base == NULL || baseSize != be32(fr + off + 8) || crc32(base, baseSize) != be32(fr + off + 12)) {
+            LOG("luigi: %s isn't the model its animations fit (this release's differs): no Luigi's partners", name);
+            fit = 0;
+        } else if (!apply) {
+            const char* rel = fitReleases(name, baseSize, crc32(base, baseSize));
+            LOG("luigi: %s fits (%s), release %s", name, rel != NULL ? rel : "not in the fit table", thisRelease());
+            entries++;
+        } else if (!mergeModel(base, baseSize, fr + off, name, &model)) {
+            LOG("luigi: couldn't add %s's animations", name);
+            fit = 0;
+        } else {
+            snprintf(path, sizeof(path), "/a/%s", name);
+            portModsSetHostFile(path, model.p, model.n);
+            LOG("luigi: %s's animations added (%u bytes)", name, (unsigned)model.n);
+        }
+        free(model.p);
+        free(base);
+    }
+    if (!apply) {
+        LOG("luigi: fit %s: %s (%d entries)", thisRelease(), fit && n > 0 ? "every entry fits" : "an entry does not fit",
+            entries);
+    }
+    return fit && n > 0;
+}
+
+/* a friend's group grown at draw time: none now (Screamy's O_2 eye grow was a scale of the drawn part, retired:
+   his O_2 is an authored clip in the friends' pack, the eyes reshaped by their own corners) */
+int portLuigiGroupScale(const void* poseData, const void* posNow, int animId, int groupId, float* scale,
+                        float pivot[3]) {
+    (void)poseData, (void)posNow, (void)animId, (void)groupId, (void)scale, (void)pivot;
+    return 0;
+}
+
+int portLuigiFriendsFit(void) {
+    if (!sDiscReady) {
+        return 1; /* (the launcher, before a disc: not known yet, nothing greyed) */
+    }
+    if (sFriendsFit < 0) {
+        sFriendsFit = friendsPass(0);
+        LOG("luigi: Luigi's partners' models %s", sFriendsFit ? "fit this disc" : "don't fit this disc (setting greyed)");
+    }
+    return sFriendsFit;
+}
+
+void portLuigiFriendsModels(void) {
+    if (sFriendsMerged || !portLuigiFriendsFit()) {
+        return;
+    }
+    sFriendsMerged = 1;
+    if (!friendsPass(1)) {
+        sFriendsFit = 0;
+    }
+    portModsHostFilesApply(); /* (handed over after startup: the overlay made again, as spm_models_pc.c does) */
+}
+
+/* Patty, Luigi's sixth partner (the disc's unused c_lp_hannya, a Spania stacked like a burger). The disc's model has only stand, talk and idle; every other move a partner needs
+ * is made here at startup from it and the enemy Spania's c_hannya (the same rig) by a recipe of ours
+ * (port/assets/luigi/art/recipes/patty.anim, made by tools/port/patty_motions.py; anim_recipe.h: our numbers only,
+ * the animations come from the player's disc), checked (anim_check.h) and served as the disc's a/c_lp_hannya. Nothing
+ * of the game loads that file but Patty, so it is made whatever the setting. Each file it is made from is first
+ * checked against the one the recipe was made on (size and CRC; the same on US, JP and EU): one that differs (a
+ * modded disc) leaves Patty out, not the five. */
+#include "luigi_patty_recipe.inc"
+
+/* the files Patty is made from, each checked against kFitTable (above): his model first */
+static const char* const kPattyFrom[] = {
+    "c_lp_hannya",
+    "c_lp_hannya-", /* (his textures: the recipe maps the Spania's switches onto their names) */
+    "c_hannya",     /* (the Spania: the walk, run, attacks, hurt, sleep, dizzy and cheer) */
+};
+static int sPattyMade;
+
+static uint8_t* pattyLoad(const char* model, uint32_t* size) {
+    char path[48];
+    snprintf(path, sizeof(path), "a/%s", model);
+    return readDisc(path, size);
+}
+
+static int pattyAnim(const char* name, void* user) {
+    return portAnimRecipeHas((const PortRecipe*)user, name); /* (ours: checked strictly) */
+}
+
+static void pattyMake(void) {
+    uint8_t* base = NULL;
+    uint8_t* out = NULL;
+    uint32_t baseSize = 0, outSize = 0;
+    size_t k;
+    char why[200];
+    sPattyMade = 0;
+    for (k = 0; k < sizeof(kPattyFrom) / sizeof(kPattyFrom[0]); k++) {
+        uint32_t size = 0;
+        char path[48];
+        uint8_t* d;
+        snprintf(path, sizeof(path), "a/%s", kPattyFrom[k]);
+        d = readDisc(path, &size);
+        if (d == NULL || fitReleases(kPattyFrom[k], size, crc32(d, size)) == NULL) {
+            LOG("luigi: %s isn't the file Patty's recipe fits (this release's differs): Patty stays out",
+                kPattyFrom[k]);
+            free(d);
+            free(base);
+            return;
+        }
+        if (k == 0) {
+            base = d, baseSize = size;
+        } else {
+            free(d);
+        }
+    }
+    portAnimRecipeSetLoader(pattyLoad); /* (the recipe's from_model: the Spania's c_hannya) */
+    if (!portAnimRecipeMake(base, baseSize, &kLuigiPattyRecipe, "c_lp_hannya", &out, &outSize, why, sizeof(why))) {
+        LOG("luigi: couldn't make Patty's model (%s): Patty stays out", why);
+    } else if (!portAnimCheckModel(out, outSize, pattyAnim, (void*)&kLuigiPattyRecipe, why, sizeof(why))) {
+        LOG("luigi: Patty's model fails its check (%s): Patty stays out", why);
+    } else {
+        portModsSetHostFile("/a/c_lp_hannya", out, outSize);
+        sPattyMade = 1;
+        LOG("luigi: Patty's model made from the disc: %d animations, every one checked", kLuigiPattyRecipe.nAnims);
+        if (getenv("TTYD_PATTY_DUMP") != NULL) {
+            /* (the made model, for tests/port/anim_recipe_check.py's byte check against anim_recipe.py) */
+            Out o = {out, outSize, outSize};
+            dump(getenv("TTYD_PATTY_DUMP"), &o);
+        }
+    }
+    free(out);
+    free(base);
+}
+
+/* Patty's model was made from the disc at startup (his moves' poses are there); 0: he stays out (his files differ) */
+int portLuigiPattyModel(void) {
+    return sPattyMade;
+}
+
 void portLuigiModelInit(void) {
     uint32_t mtSize = 0;
     uint8_t* mt;
     size_t k, made = 0;
 
+    sDiscReady = 1;
+    (void)portLuigiFriendsFit(); /* (merged only once Luigi's partners is on: portLuigiFriendsModels) */
+
     for (k = 0; k < sizeof(kPacks) / sizeof(kPacks[0]); k++) {
         portPlayAsSetModelReady(kPacks[k].chr, kPacks[k].back, 0);
-    }
-    for (k = 0; k < RECIPES; k++) {
-        portPlayAsSetModelReady(kRecipes[k].chr, 0, 0);
     }
     /* $TTYD_LUIGI_DISC: the disc's models as they are (side-by-side checks) */
     if (getenv("TTYD_LUIGI_DISC") != NULL) {
@@ -618,13 +1098,52 @@ void portLuigiModelInit(void) {
         free(lt);
     }
     free(mt);
-    for (k = 0; k < RECIPES; k++) {
-        made += (size_t)makeRecipeModel(k);
-    }
     LOG("play as: %u of %u models made from the disc, every animation checked", (unsigned)made,
-        (unsigned)(sizeof(kPacks) / sizeof(kPacks[0]) + RECIPES));
+        (unsigned)(sizeof(kPacks) / sizeof(kPacks[0])));
+    pattyMake(); /* (Luigi's sixth partner: his own model, made from the disc whatever the setting) */
     /* the player's character packs, after the built-in picks (docs/CHARACTER_PACKS.md) */
     portCharPacksInit();
+}
+
+int portPlayAsPackMerge(const unsigned char* model, unsigned int modelSize, const unsigned char* tex,
+                        unsigned int texSize, const unsigned char* pack, unsigned int packSize, const char* name,
+                        unsigned char** outModel, unsigned int* outModelSize, unsigned char** outTex,
+                        unsigned int* outTexSize, char* why, int whySize) {
+    uint32_t mtSize = 0;
+    uint8_t* mt;
+    Out m = {0}, t = {0};
+    char check[160];
+    *outModel = *outTex = NULL;
+    if (packSize < 0xE8 || memcmp(pack, "LUPK", 4) != 0) {
+        snprintf(why, (size_t)whySize, "not an animation pack");
+        return 0;
+    }
+    if (modelSize != be32(pack + 8) || crc32(model, modelSize) != be32(pack + 12)) {
+        snprintf(why, (size_t)whySize, "the model isn't the one the pack fits (%u bytes)", modelSize);
+        return 0;
+    }
+    if ((mt = readDisc("a/a_mario-", &mtSize)) == NULL) {
+        snprintf(why, (size_t)whySize, "no a/a_mario- for the hammer's drawings");
+        return 0;
+    }
+    if (!mergeModel(model, modelSize, pack, name, &m)) {
+        snprintf(why, (size_t)whySize, "the model couldn't be made");
+    } else if (!portAnimCheckModel(m.p, (uint32_t)m.n, packAnim, (void*)pack, check, sizeof(check))) {
+        snprintf(why, (size_t)whySize, "it fails its check (%s)", check);
+    } else if (!mergeTpl(tex, texSize, mt, mtSize, pack, NULL, 0, NULL, 0, &t)) {
+        snprintf(why, (size_t)whySize, "its textures couldn't be made");
+    } else {
+        free(mt);
+        *outModel = m.p;
+        *outModelSize = (unsigned int)m.n;
+        *outTex = t.p;
+        *outTexSize = (unsigned int)t.n;
+        return 1;
+    }
+    free(mt);
+    free(m.p);
+    free(t.p);
+    return 0;
 }
 
 /* Peach's parasol (art/recipes/peach_parasol.recipe, docs/PLAY_AS.md): her two models' textures made

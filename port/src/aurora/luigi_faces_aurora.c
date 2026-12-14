@@ -16,18 +16,25 @@
 #include "port/luigi.h"
 #include "port/play_as_picks.h"
 #include "port/char_pack.h"
+#include "port/costume.h" /* a partner's character pack worn: its face */
 #include "port/mods.h"
 #include "icon_ids.h"
 #include "mario/mario_pouch.h"
+#include "mario/mariost.h"
 #include <dolphin/gx.h>
 #include <SDL3/SDL.h>
 #include "port/pm64_media.h"
 #include "port/button_markup.h"
 #include "port/pm64.h"
+#include "port/pm64_spirits.h"
+#include "port/ss_things.h"
+#include "port/nostalgic.h"
 #include "port/spm.h"
 #include "port/toggles.h"
 #include "port/ap_native.h"
 #include "port/remake_icons.h" /* portRemakeIconPickTex */
+#include "port/superluigi.h"
+#include "port/members.h" /* portIconOwnFaceGame: a named partner's own face */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -209,17 +216,6 @@ static const u16 kFaceIcons[PORT_PICK_FACES] = {ICON_1A3, ICON_19E, ICON_1A1};
 /* the pick's face k (NULL: none, Mario's) */
 static const char* facePath(int chr, int k) {
     const PortPick* p = portPick(chr);
-    if (p != NULL && k >= 0 && k < PORT_PICK_FACES && p->pack < 0 && p->base == PORT_PLAY_AS_YOSHI) {
-        /* Yoshi's in the colour he hatched with (yoshi_icons.recipe: yoshi_*, yoshi2_* .. yoshi7_*) */
-        static const char* const kKind[PORT_PICK_FACES] = {"hud", "head", "emblem"};
-        static char sPath[PORT_PICK_FACES][48];
-        const int colour = pouchGetPartyColor(PARTNER_YOSHI);
-        if (colour <= 0 || colour > 6) {
-            return p->faces[k];
-        }
-        snprintf(sPath[k], sizeof(sPath[k]), "art/icons/yoshi/yoshi%d_%s.png", colour + 1, kKind[k]);
-        return sPath[k];
-    }
     return p != NULL && k >= 0 && k < PORT_PICK_FACES ? p->faces[k] : NULL;
 }
 
@@ -243,7 +239,7 @@ int portFunCoolTexture(void* out) {
     return 1;
 }
 
-int portIconTexOverride(unsigned int iconId, void* out) {
+static int iconTexOverride(unsigned int iconId, void* out) {
     size_t k;
     if (portPadIconTex(iconId, out)) {
         return 1; /* players 2-4's own button icons (button_prompts.cpp) */
@@ -280,10 +276,44 @@ int portIconTexOverride(unsigned int iconId, void* out) {
         if (pm64 == NULL) {
             pm64 = portSpmPixlIcon(iconId, &w, &h); /* (a Super Paper Mario Pixl's own: port/include/port/spm.h) */
         }
+        if (pm64 == NULL) {
+            pm64 = portPm64SpiritIcon(iconId, &w, &h); /* (a Star Spirit move's: its Spirit's face, pm64_spirits.h) */
+        }
+        if (pm64 == NULL) {
+            pm64 = portSsThingIcon(iconId, &w, &h); /* (a Sticker Star Thing's: its own sticker, ss_things.h) */
+        }
+        if (pm64 == NULL) {
+            /* (Nostalgic Tunes: Attack FX R's picture, the frame's own texture, in sepia: nostalgic.h) */
+            pm64 = portNostalgicIcon(iconId, GXGetTexObjData((GXTexObj*)out), (int)GXGetTexObjFmt((GXTexObj*)out),
+                                     GXGetTexObjWidth((GXTexObj*)out), GXGetTexObjHeight((GXTexObj*)out), &w, &h);
+        }
         if (pm64 != NULL) {
             GXInitTexObj((GXTexObj*)out, (void*)pm64, (u16)w, (u16)h, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
             GXInitTexObjLOD((GXTexObj*)out, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
             return 1;
+        }
+    }
+    {
+        /* a partner's character pack worn (port/include/port/costume.h): its faces/hud.png as that partner's HUD face
+           and list picture; the partner's own when it has none */
+        static const unsigned char kHost[] = {1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 5, 6, 7}; /* (Yoshi's: one a colour) */
+        int host = 0, pack;
+        if (iconId >= ICON_1A4 && iconId <= ICON_1B0) {
+            host = kHost[iconId - ICON_1A4];
+        } else if (iconId >= ICON_155 && iconId <= ICON_161) {
+            host = kHost[iconId - ICON_155];
+        }
+        if (host != 0 && (pack = portSkinFacePack(host)) >= 0) {
+            char path[48];
+            int i;
+            snprintf(path, sizeof(path), "charpack:%d/faces/hud.png", pack);
+            if ((i = texture(path)) >= 0) {
+                GXInitTexObj((GXTexObj*)out, sTex[i].data, (u16)sTex[i].w, (u16)sTex[i].h, GX_TF_RGBA8, GX_CLAMP,
+                             GX_CLAMP, GX_FALSE);
+                GXInitTexObjLOD((GXTexObj*)out, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE,
+                                GX_ANISO_1);
+                return 1;
+            }
         }
     }
     if (portApNativeRemoteIcon(iconId)) {
@@ -304,36 +334,6 @@ int portIconTexOverride(unsigned int iconId, void* out) {
     if (chr == PORT_PLAY_AS_MARIO) {
         return 0;
     }
-    {
-        /* a partner as the pick (Goombella, Yoshi, Vivian): Mario takes her partner slot (luigi.h
-           portPlayAsPartnerSlot; luigi_pc.c npcSwap draws her as him), so every picture of that partner is
-           Mario's own: the status bar's partner face (statuswindow.c party_icon; Yoshi's in each of his
-           colours) is Mario's status bar face, and her picture in the partner lists (the Party page's,
-           the battle's partner menus, the item menu's list, the partner wheel: ICON_155 ..) is Mario's
-           head from the item menu's list (ICON_19E, which those lists show beside them for Mario) */
-        const int base = portPickBase(chr);
-        const int party = base == PORT_PLAY_AS_GOOMBELLA ? 1 : base == PORT_PLAY_AS_YOSHI ? 4
-                          : base == PORT_PLAY_AS_VIVIAN  ? 6
-                                                         : 0;
-        int face = 0, picture = 0;
-        switch (party) {
-        case 1:
-            face = iconId == ICON_1A4;
-            picture = iconId == ICON_155;
-            break;
-        case 4:
-            face = iconId >= ICON_1A7 && iconId <= ICON_1AD;
-            picture = iconId >= ICON_158 && iconId <= ICON_15E;
-            break;
-        case 6:
-            face = iconId == ICON_1AF;
-            picture = iconId == ICON_160;
-            break;
-        }
-        if ((face && portIconGameTex(kFaceIcons[0], out)) || (picture && portIconGameTex(kFaceIcons[1], out))) {
-            return 1;
-        }
-    }
     for (k = 0; k < PORT_PICK_FACES; k++) {
         if (iconId == kFaceIcons[k] && facePath(chr, k) != NULL) {
             int i = texture(facePath(chr, k));
@@ -350,6 +350,128 @@ int portIconTexOverride(unsigned int iconId, void* out) {
         }
     }
     return 0;
+}
+
+/* Luigi's partners' portraits (menu, battle, partner wheel, HUD) */
+static int sForcedFriend;
+
+static void initTexObj(int i, GXTexObj* out) {
+    GXInitTexObj(out, sTex[i].data, (u16)sTex[i].w, (u16)sTex[i].h, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
+    GXInitTexObjLOD(out, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+}
+
+void portSlFriendIconForce(int friendId) {
+    sForcedFriend = friendId;
+}
+
+/* "[luigi icons] Patty: HUD picture art/icons/patty/patty_hud.png (icon 0x1a7)", once a friend, kind and picture */
+static void iconLog(const PortSlFriend* f, const char* kind, const char* path, unsigned int iconId) {
+    static unsigned char said[PORT_SL_FRIENDS][3];
+    const int which = kind[0] == 'H' ? 0 : kind[0] == 'm' ? 1 : 2;
+    if (f == NULL || f->id < 1 || f->id >= PORT_SL_FRIENDS || said[f->id][which]) {
+        return;
+    }
+    said[f->id][which] = 1;
+    printf("[luigi icons] %s: %s picture %s (icon 0x%x)\n", f->name, kind, path, iconId);
+    fflush(stdout);
+}
+
+int portSlFriendIconOverride(unsigned int iconId, void* out) {
+    /* each place's pictures: its menu/list face and its HUD face; Yoshi's are one per colour (evt_win.c's
+       party_icon_table, battle_seq_command.c, sac_genki.c): 0x158-0x15e and 0x1a7-0x1ad. Patty is on Yoshi's
+       place: every colour's picture is his while he is worn there (0x15c-0x15e were Goombella's, Koops's and
+       Bobbery's here: Yoshi colours, so a Yoshi of those colours showed Blooey, Torque or Jerry) */
+    static const struct {
+        int partyId;
+        u16 menuLo, menuHi, hudLo, hudHi;
+    } kFaces[] = {
+        {1, ICON_155, ICON_155, ICON_1A4, ICON_1A4}, {2, ICON_156, ICON_156, ICON_1A5, ICON_1A5},
+        {3, ICON_157, ICON_157, ICON_1A6, ICON_1A6}, {4, ICON_158, ICON_15E, ICON_1A7, ICON_1AD},
+        {5, ICON_15F, ICON_15F, ICON_1AE, ICON_1AE}, {6, ICON_160, ICON_160, ICON_1AF, ICON_1AF},
+    };
+    size_t k;
+    if (sForcedFriend < 0) {
+        return 0; /* (a partner herself, ui_kit_pc.c iconAt: her own face, whoever is worn in her place) */
+    }
+    for (k = 0; k < sizeof(kFaces) / sizeof(kFaces[0]); k++) {
+        const int isMenu = iconId >= kFaces[k].menuLo && iconId <= kFaces[k].menuHi;
+        const int isHud = iconId >= kFaces[k].hudLo && iconId <= kFaces[k].hudHi;
+        const PortSlFriend* f;
+        const char* path;
+        int i;
+        if (!isMenu && !isHud) {
+            continue;
+        }
+        if (sForcedFriend > 0) {
+            /* (a list's row of one of Luigi's partners: his own picture; only a partner's picture is his, never the
+               row's other icons) */
+            f = portSlGetFriend(sForcedFriend);
+            path = f != NULL ? f->iconMenu : NULL;
+        } else if (isHud) {
+            /* (the HUD's face of the one out: the friend worn in this place, its worn word) */
+            f = portSlFriendInSlot(kFaces[k].partyId);
+            path = f != NULL ? (f->iconHud != NULL ? f->iconHud : f->iconMenu) : NULL;
+        } else {
+            /* a list or menu picture (ICON_155 ..) names one partner: hers, whoever is worn in her place. A row of
+               Luigi's partner asks for his own (portSlFriendIconForce); by the place's worn friend every TTYD row
+               of a list (the battle's Change Partner, the item menu's targets, Merlon's, the partner wheel's Pixls)
+               showed him (0.7.0 playtest 3: Goombella's and the Pixls' rows wore Blooey's picture) */
+            return 0;
+        }
+        i = path != NULL ? texture(path) : -1;
+        if (i >= 0) {
+            iconLog(f, sForcedFriend > 0 ? "list" : "HUD", path, iconId);
+            initTexObj(i, (GXTexObj*)out);
+            return 1;
+        }
+        return 0;
+    }
+    return 0;
+}
+
+/* $TTYD_ICON_TEX_LOG=1 (diagnosis): each icon's picture as drawn, once a room and icon: the game's own or the
+   override that replaced it, with its address and size ("[icon tex] ..."), to tell which picture a world icon wore */
+int portIconTexOverride(unsigned int iconId, void* out) {
+    static int on = -1;
+    static char room[16];
+    static unsigned char seen[0x1000 / 8];
+    const void* before = on > 0 ? GXGetTexObjData((const GXTexObj*)out) : NULL;
+    int r;
+    if (portIconOwnFaceGame(iconId) != iconId) {
+        /* a named partner's own face (port/members.h PORT_ICON_OWN_FACE_BASE): the game icon's picture with every
+           worn look's override off (Luigi's partners, the Pixls, Paper Mario 64's), whoever is worn in her place;
+           her own character pack still hers. The forces are put back as they were. */
+        const int sl = sForcedFriend, pixl = portSpmPixlIconForced(), pm64 = portPm64IconFaced();
+        sForcedFriend = -1;
+        portSpmPixlIconForce(-1);
+        portPm64IconFace(-1);
+        r = portIconTexOverride(portIconOwnFaceGame(iconId), out);
+        sForcedFriend = sl;
+        portSpmPixlIconForce(pixl);
+        portPm64IconFace(pm64);
+        return r;
+    }
+    r = portSlFriendIconOverride(iconId, out) || iconTexOverride(iconId, out);
+    if (on < 0) {
+        const char* e = getenv("TTYD_ICON_TEX_LOG");
+        on = e != NULL && e[0] == '1';
+    }
+    if (on > 0 && iconId < 0x1000) {
+        const char* map = gp != NULL ? gp->currentMapName : "-";
+        if (strncmp(room, map, sizeof(room) - 1) != 0) {
+            snprintf(room, sizeof(room), "%s", map);
+            memset(seen, 0, sizeof(seen));
+        }
+        if (!(seen[iconId / 8] & (1u << (iconId % 8)))) {
+            const GXTexObj* t = (const GXTexObj*)out;
+            seen[iconId / 8] |= (unsigned char)(1u << (iconId % 8));
+            printf("[icon tex] %s icon %u: %s %p %ux%u format %d (the game's %p)\n", room, iconId,
+                   r ? "override" : "the game's", GXGetTexObjData(t), (unsigned)GXGetTexObjWidth(t),
+                   (unsigned)GXGetTexObjHeight(t), (int)GXGetTexObjFmt(t), before);
+            fflush(stdout);
+        }
+    }
+    return r;
 }
 
 /* the Wardrobe's colours on the pick's faces (cosmetics.cpp recolours them by
@@ -399,11 +521,6 @@ void portLuigiFacesInit(void) {
     mapTextures("*#peach", "art/icons/peach/ui_jp/");
     mapTextures("*#bowser", "art/icons/bowser/ui/");
     mapTextures("*#bowser", "art/icons/bowser/ui_jp/");
-    /* the partner picks' pause tab (goombella_tabs.recipe, yoshi_tabs.recipe, vivian_tabs.recipe; US and EU):
-     * without them their tab read "Mario", r62_fix89 companion_playas_87 */
-    mapTextures("*#goombella", "art/icons/goombella/ui/");
-    mapTextures("*#yoshi", "art/icons/yoshi/ui/");
-    mapTextures("*#vivian", "art/icons/vivian/ui/");
     /* a character pack's lettering (its tabs/, Dolphin's names), "#cpk<n>" (docs/CHARACTER_PACKS.md) */
     portCharPacksInit();
     {

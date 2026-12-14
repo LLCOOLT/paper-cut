@@ -30,20 +30,12 @@ extern "C" {
 #define PORT_PLAY_AS_LUIGI 1
 #define PORT_PLAY_AS_PEACH 2
 #define PORT_PLAY_AS_BOWSER 3
-#define PORT_PLAY_AS_GOOMBELLA 4 /* (Mario takes her part: her NPC and partner are drawn as him) */
-#define PORT_PLAY_AS_YOSHI 5     /* (the Yoshi kid, in the colour he hatched with; Mario takes his part) */
-#define PORT_PLAY_AS_VIVIAN 6    /* (Mario takes her part, as Goombella's) */
-#define PORT_PLAY_AS_COUNT 7
+#define PORT_PLAY_AS_COUNT 4
 /* the pick; Mario (none) while Brothers mode is on: Mario and Luigi as themselves */
 int portPlayAs(void);
-/* 1: pick may be played (Goombella, Yoshi and Vivian only while their Labs are on; stashed in 0.6.0, labs.h) */
-int portPlayAsPickOffered(int pick);
 /* a character's model with our animations (back: its back-facing one, Peach's
  * c_peach_r_pc) was made at startup (else the disc's) */
 void portPlayAsSetModelReady(int chr, int back, int ready);
-/* Yoshi's model in colour 0..6 (pouchGetPartyColor): ours made at startup (NULL: not made), or with disc the
- * disc's (c_babyyoshi, c_babyyoshi2 .. 7) (luigi_model_pc.c) */
-const char* portPlayAsYoshiModel(int colour, int disc);
 
 /* "Sync what matters" online (statesync_ghost_pc.c): the other player's pick chr
  * drawn as their ghost, for Mario's animation mario: the model to load (NULL:
@@ -52,11 +44,6 @@ const char* portPlayAsYoshiModel(int colour, int disc);
 const char* portPlayAsGhostModel(int chr, const char* mario);
 const char* portPlayAsGhostAnim(int chr, const char* mario, int pose);
 float portPlayAsScale(int chr);
-/* A partner as the pick (Goombella, Yoshi, Vivian, or a pack on one): Mario takes that partner's slot, so
- * wherever the game shows that partner (the field and battle model, the status bar's partner face, the
- * partner pictures of the Party page, the battle menus, the item menu's list and the partner wheel, her
- * name) it shows Mario. That partner's id (1 Goombella, 4 Yoshi, 6 Vivian), 0 none. */
-int portPlayAsPartnerSlot(void);
 /* Mario's own name in the game's text (Shift-JIS on the Japanese release), never swapped for the pick's */
 const char* portPlayAsMarioGameName(void);
 
@@ -73,6 +60,10 @@ void portLuigiJumpTop(void);
  * for it (where = PORT_LUIGI_FIELD or _BATTLE) when allowed and Mario's
  * animation has a Luigi version; his pose follows Mario's. */
 void portLuigiUpdate(int where, int poseId, int allowed);
+/* A story pose (Luigi's partners: SL_HANG hanging from Screamy): while set (NULL or "" clears it) the field
+ * stand-in plays it whatever Mario's animation is; a name the model lacks takes its stand-in (SL_HANG: L_HANG,
+ * then the jump's arms-up J_1B). Draw only: Mario's own pose and the game's waits on it run as before. */
+void portLuigiSetStoryAnim(const char* name);
 /* animPoseDrawMtx, drawing Luigi's stand-in for poseId when there is one
  * (with poseId's material state as it is now). */
 void portLuigiDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float scale);
@@ -131,6 +122,9 @@ int portPlayAsHasName(const char* text, int chr);
 /* text with Mario's and chr's names swapped both ways, by the game text's
  * rules (portLuigiText), into out (room for twice text and its end) */
 void portPlayAsSwapText(const char* text, char* out, int chr, int enc);
+/* the game's text language as tr.h numbers them (0 English .. 5 Japanese; 6 another: a translation of the
+ * player's own), for a name put into the game's own text (a partner's character pack's name in the menus) */
+int portPlayAsGameTextLang(void);
 /* the same in a language of tr.h's (0 English .. 5 Japanese; another: names only): where text names
  * Mario, his pronouns follow the pick (Peach's are hers; docs/PLAY_AS.md). portPlayAsSwapText takes the
  * game's language for its messages, the menus' for Paper Cut's own. */
@@ -191,6 +185,15 @@ void portLuigiModelInit(void);
  * then 3 open). 1 if every model of chr's took them. */
 struct PortArtImage;
 int portPlayAsHammerCards(int chr, const struct PortArtImage* cards, int ncards);
+/* Another game's model given a pack of ours as Play as's models are (luigi_pack.py merge): the model (model,
+ * modelSize) and its textures (tex, texSize) with the pack's hammer, records and animations, the hammer drawings
+ * from this disc's a_mario-, named `name`; every animation checked (anim_check.h). 1 with the two malloc'd files in
+ * *outModel and *outTex, or 0 and why (the pack doesn't fit the model, a file missing, a check failed). Mr. L's
+ * (tools/port/mrl_pack.py, spm_models_pc.c). */
+int portPlayAsPackMerge(const unsigned char* model, unsigned int modelSize, const unsigned char* tex,
+                        unsigned int texSize, const unsigned char* pack, unsigned int packSize, const char* name,
+                        unsigned char** outModel, unsigned int* outModelSize, unsigned char** outTex,
+                        unsigned int* outTexSize, char* why, int whySize);
 /* the parasol is on Peach's models (else Mario's hammer drawings) */
 int portPlayAsParasol(void);
 /* While Peach floats (peach_parasol_pc.c): the animation her stand-in plays in Mario's place (M_J_1P,

@@ -32,6 +32,7 @@
  * (baDamage): what the script set for the hit (baPower), from the boots or hammer and the beats. */
 #include "port/bros_attacks.h"
 #include "port/achievements.h"
+#include "port/coop_extras.h" /* players 3 and 4's own fighters: no Bros. list */
 #include "team_beats.h"
 #include "port/font_ext.h" /* portTextLead */
 #include <math.h>
@@ -44,6 +45,7 @@
 #include "battle/battle_audience.h"
 #include "battle/battle_camera.h"
 #include "battle/battle_damage.h"
+#include "battle/battle_detect.h"
 #include "battle/battle_disp.h"
 #include "battle/battle_event_cmd.h"
 #include "battle/battle_event_default.h"
@@ -156,9 +158,21 @@ static const Move kMoves[BA_COUNT] = {
      {NEED_NONE, NEED_NONE}},
 };
 
-/* The timed press's window (frames either side of the mark), as duo moves' */
+/* The timed press's window (frames either side of the mark), as duo moves'. These are the quicker pace's, with
+ * Accessibility's "Faster action commands" (ac_fast_timing) on; off (the default) each beat keeps a pace made for
+ * people (fair*, below): a streamer found the Bros. and team attacks too fast for inputs on 0.6.0, the cue showing
+ * 12-14 frames before the mark and the window shut 5 after it, so a press made in answer to the cue (a person's
+ * reaction is 12-15 frames at best) came in late, and one a little early was locked out as early */
 #define WINDOW 5
 #define PERFECT 1
+#define FAIR_WINDOW 6   /* the fair pace: frames before the mark a timed press is good, and the least after it */
+#define FAIR_STYLISH 4  /* a Stylish beat's */
+#define FAIR_REACH 22   /* and a timed beat is good up to this many frames after it was armed (its cue showed):
+                         * a beat armed 12 frames before its mark stays good 10 after it */
+#define FAIR_REACH_STYLISH 18
+#define FAIR_LEAD_MIN 18 /* the combos' quickest beat (baLead, baLeadFault): 18 frames from cue to mark, not 14 */
+#define MASH_FAST 80     /* Ember Fan's mash: the quicker pace's frames; the fair pace's (one player's A and B, about */
+#define MASH_FAIR 100    /* 9 presses a second, makes "good" with time to spare) */
 #define EARLY 12  /* a press this many frames before the window is a miss; earlier ones aren't counted */
 #define ARM_GRACE 5 /* nor ones this soon after the beat is armed (the last beat's press) */
 #define SHOW 30   /* frames before the mark the button shows */
@@ -204,11 +218,41 @@ int portBrosAttacksUnlocked(int i) {
 
 /* this battle's brothers (unit ids), 1 when Bros. Attacks are on in it */
 static int brothers(int* mario, int* luigi) {
-    if (setting() == 0 || portVersusOn() || portStateSyncCoopOn()) {
+    if (setting() == 0 || portVersusOn()) {
         *mario = *luigi = -1;
-        return 0; /* (online: state sync carries the game's menus only; versus: each side is one hero) */
+        return 0; /* (versus: each side is one hero. Online they're on (0.7.0): each brother's beats are judged on
+                     his own player's screen and sent, onlineSlots; they were off online in 0.6.0) */
     }
     return portBrothersBattleIds(mario, luigi);
+}
+
+/* a shared online battle (statesync_battle_pc.c): whose screen judges each slot's beats (slot 0 Mario, 1 Luigi or a
+ * duo move's partner). remote: another game's (its player's presses are read and judged there, its result taken
+ * here, judge); shared: this game's, read from this game's player's controller (pad: ssBattleApplyPad's place) and
+ * sent (baTick). 0, all of them 0: no shared battle (the game's own controllers, as ever) */
+static int onlineSlots(int mario, int luigi, int remote[2], int shared[2], int pad[2]) {
+    BattleWork* wp = _battleWorkPointer;
+    int s, on = 0;
+    for (s = 0; s < 2; s++) {
+        BattleUnit* u = wp != NULL ? BattleGetUnitPtr(wp, s ? luigi : mario) : NULL;
+        const int mine = u != NULL ? portStateSyncBattleDuoMine(u) : -1;
+        remote[s] = mine == -2;
+        shared[s] = mine >= 0;
+        pad[s] = mine >= 0 ? mine : 0;
+        on |= mine != -1;
+    }
+    return on;
+}
+
+/* one player plays both brothers here (A Mario's beats, B Luigi's): offline, no second controller for Luigi; online,
+ * this game's player has both (a dropped player's taken over), else each player presses their own A on their own
+ * screen */
+static int onePlayer(void) {
+    int m, l, remote[2], shared[2], pad[2];
+    if (brothers(&m, &l) && onlineSlots(m, l, remote, shared, pad)) {
+        return shared[0] && shared[1];
+    }
+    return !portBrothersTwoPlayers();
 }
 
 int portBrosAttacksOn(void) {
@@ -406,6 +450,33 @@ static int moveOf(const BattleWeapon* w) {
     return -1;
 }
 
+static int wouldCounter(BattleUnit* attacker, BattleUnit* target, int partNo, BattleWeapon* weapon);
+
+/* Pinwheel Line's line has a foe the actor's spin lands on: one its hit reaches that wouldn't counter it. The script
+ * hops over every foe that would (spikes, fire, ice, a shock), so a line of nothing else ran no spin at all, after
+ * the FP was paid: "it takes my FP, but the attack doesn't happen" (0.6.0, a #support report). Sampled as the
+ * script samples (btlevtcmd_SamplingEnemy), on a list of its own: the menu's targets stay as they are. */
+static int lineHasFoe(BattleWork* wp, BattleUnit* actor) {
+    static BattleWorkWeaponTargets t; /* (2.7 KB: off the stack) */
+    s8 belong;
+    int i;
+    if (wp == NULL || actor == NULL) {
+        return 0;
+    }
+    build(BA_PINWHEEL);
+    belong = (s8)BtlUnit_GetEnemyBelong(actor);
+    memset(&t, 0, sizeof(t));
+    BattleSamplingEnemy(&t, &sHeader[BA_PINWHEEL], actor->unitId, belong, sHeader[BA_PINWHEEL].targetClassFlags,
+                        sHeader[BA_PINWHEEL].targetPropertyFlags, (s8)-wp->alliances[belong].attackDirection);
+    for (i = 0; i < t.numTargets; i++) {
+        const BattleWorkTarget* e = &t.targets[t.targetIndices[i]];
+        if (!wouldCounter(actor, BattleGetUnitPtr(wp, e->unitIdx), e->partIdx, &sHit[BA_PINWHEEL])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* --- The "Bros." list (battle_seq_command.c) --- */
 
 #define WEAPON_SLOTS ((int)(sizeof(((BattleCommand*)0)->weapon) / sizeof(((BattleCommand*)0)->weapon[0])))
@@ -414,8 +485,9 @@ void portBrosAttacksAddWeapons(BattleCommand* cmd, int type, int* num) {
     BattleWork* wp = _battleWorkPointer;
     int i;
     if (cmd == NULL || num == NULL || wp == NULL || type != PORT_BROS_ACT_TYPE ||
-        otherOf(wp, BattleGetUnitPtr(wp, wp->activeUnitId)) == NULL) {
-        return;
+        otherOf(wp, BattleGetUnitPtr(wp, wp->activeUnitId)) == NULL ||
+        portCoopExtraUnit(BattleGetUnitPtr(wp, wp->activeUnitId)) != 0) {
+        return; /* (player 3's or 4's own fighter: the Bros. are Mario's and Luigi's) */
     }
     for (i = 0; i < BA_COUNT && *num < WEAPON_SLOTS; i++) {
         BattleCommandWeapon* e;
@@ -453,6 +525,11 @@ void portBrosAttacksCheckWeapons(BattleCommand* cmd, int type, int count) {
             !partCan(wp, other, kMoves[m].need[1])) {
             cmd->weapon[i].enabled = 0;
             cmd->weapon[i].disableReason = PORT_BROS_REASON;
+        } else if (m == BA_PINWHEEL && !lineHasFoe(wp, actor)) {
+            /* (every foe in reach would counter the spin: greyed out as the game's Jump with nothing to land on,
+             * its own message, btl_msg_cmderror_no_jump_target) */
+            cmd->weapon[i].enabled = 0;
+            cmd->weapon[i].disableReason = 4;
         }
     }
 }
@@ -526,7 +603,7 @@ const char* portBrosAttacksMsg(const char* tag) {
     }
     if (strcmp(tag, "pc_bros_ac") == 0) {
         const int h = sHelpMove >= 0 && sHelpMove < BA_COUNT ? kHelp[sHelpMove] : HELP_TIMED;
-        return withIcons(tr(kHelpText[h][portBrothersTwoPlayers() ? 1 : 0]));
+        return withIcons(tr(kHelpText[h][onePlayer() ? 0 : 1]));
     }
     if ((int)strlen(tag) <= TAG_HEAD) {
         return NULL;
@@ -556,6 +633,7 @@ typedef struct Beat {
     int mark;      /* the frame its hit lands (a charge: the meter full; a mash: its end) */
     int start;     /* the frame it was armed */
     int window, perfect;
+    int late;      /* frames after the mark a timed or Stylish press is still good (window: before it); a charge's window */
     int judged;
     int result;    /* 0 missed, 1 good, 2 just right */
     int pressedAt; /* -1 none */
@@ -566,6 +644,8 @@ typedef struct Beat {
     int pad;       /* two players: the controller it's read from */
     int k;         /* a duo move's beat's number in the move (a shared online battle's result key) */
     int sent;      /* ... its result sent to the others */
+    int k2;        /* a mash: the second slot's presses' key (k is the first's: each game sends its own player's) */
+    int final;     /* online, this game's own beat: player 1's game's verdict on it in (settled) */
 } Beat;
 
 typedef struct {
@@ -633,6 +713,9 @@ static struct {
      * here from their controller (pad) and sent (shared) */
     int remote[2], shared[2], sharedPad[2];
     int armSeq; /* the beats armed so far (each one's key) */
+    int mashOwn[2]; /* a shared online battle's mash: each slot's presses (this game's counted, another's taken) */
+    int mashIn[2];  /* ... that slot's count final (player 1's game's verdict on this game's, another's here) */
+    int mashSent[2]; /* ... this game's count sent (the mash over here) */
 } sBA;
 /* the duo moves' signs (kDuoNames), laid out the same way */
 static SignState sDuoSign[2];
@@ -713,6 +796,11 @@ static int assist(void) {
     return portGameplus("ac_attack_assist"); /* 0 off, 1 wider windows, 2 automatic */
 }
 
+/* Accessibility's "Faster action commands": the beats at their quicker pace (WINDOW above); off, the fair one */
+static int fastTiming(void) {
+    return portGameplus("ac_fast_timing");
+}
+
 static int levelOf(int need) {
     int lv = need == NEED_HAMMER ? pouchGetPtr()->hammerLevel : pouchGetPtr()->jumpLevel;
     return lv < 1 ? 1 : lv > 3 ? 3 : lv;
@@ -728,7 +816,7 @@ static int powerOf(int kind, int r, BattleUnit* attacker) {
             p = levelOf(NEED_JUMP) + good + (sBA.beats >= BEATS_LEAP && r >= 2 ? 2 : 0);
             break;
         case HIT_CATAPULT: {
-            /* (one fling since the owner's 4-5 s bar: twice the boots' level, +1 a good launch, +1 just right, +1 a
+            /* (one fling since the 4-5 s bar: twice the boots' level, +1 a good launch, +1 just right, +1 a
              * good drop) */
             const int launch = sBA.active ? sBA.launch : 1; /* (outside a move, a preview: a good launch) */
             p = 2 * levelOf(NEED_JUMP) + (launch >= 1 ? 1 : 0) + (launch >= 2 ? 1 : 0) + good;
@@ -811,6 +899,14 @@ USER_FUNC(baBegin) {
         evtSetValue(event, args[3], -1);
         return EVT_RETURN_DONE;
     }
+    if (move == BA_PINWHEEL && !lineHasFoe(wp, actor)) {
+        /* (the list greys it out then; a pick that came another way, the auto battle's, an online partner's, costs
+         * nothing and does nothing, as a move with no target) */
+        printf("[bros] pinwheel: no foe it can land on, not run (no FP)\n");
+        fflush(stdout);
+        evtSetValue(event, args[3], -1);
+        return EVT_RETURN_DONE;
+    }
     sBA.active = 1;
     sBA.move = move;
     sHelpMove = move;
@@ -825,6 +921,15 @@ USER_FUNC(baBegin) {
         if (u != NULL) {
             sBA.scale0[s] = u->scale;
         }
+    }
+    if (onlineSlots(m, l, sBA.remote, sBA.shared, sBA.sharedPad)) {
+        /* a shared online battle: each brother's beats on his own player's screen, from their own controller (A or
+         * the stick, as two players offline); this game's player both brothers (a dropped player's taken over): A
+         * Mario's, B Luigi's, as one player offline. The others' results come over (judge), never a press */
+        sBA.one = sBA.shared[0] && sBA.shared[1];
+        printf("[bros] online: Mario's beats %s, Luigi's %s\n", sBA.remote[0] ? "another player's" : "this game's",
+               sBA.remote[1] ? "another player's" : "this game's");
+        fflush(stdout);
     }
     if (BtlUnit_CheckStatusFlag(other, STATUS_FLAG_EXTRA_MOVE)) {
         BtlUnit_OffStatusFlag(other, STATUS_FLAG_EXTRA_MOVE);
@@ -1009,6 +1114,36 @@ USER_FUNC(baEnd) {
     return EVT_RETURN_DONE;
 }
 
+/* baPaid(unit, before, out): the move's FP, logged once paid (the rows: FP only once the move is sure to run).
+ * before -1: out takes the unit's FP now; else the FP paid since before is logged */
+USER_FUNC(baPaid) {
+    BattleUnit* u = unitOf(event, event->args[0]);
+    const int before = (int)evtGetValue(event, event->args[1]);
+    const int fp = u != NULL ? (int)BtlUnit_GetFp(u) : 0;
+    (void)isFirstCall;
+    if (before < 0) {
+        evtSetValue(event, event->args[2], fp);
+        return EVT_RETURN_DONE;
+    }
+    printf("[bros] %s: paid %d FP\n", moveKey(), before - fp);
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+
+/* baHitNote(target, result): a hit's outcome on that foe (PreCheckDamage's result: 1 a hit, its damage) */
+USER_FUNC(baHitNote) {
+    BattleUnit* t = unitOf(event, event->args[0]);
+    const int r = (int)evtGetValue(event, event->args[1]);
+    (void)isFirstCall;
+    if (t != NULL && r == 1) {
+        printf("[bros] %s hit kind %d: %d damage\n", moveKey(), (int)t->currentKind, (int)t->hpDamageTaken);
+    } else {
+        printf("[bros] %s missed kind %d (%d)\n", moveKey(), t != NULL ? (int)t->currentKind : -1, r);
+    }
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+
 void portBrosAttacksActEnd(BattleWork* wp, BattleUnit* actor, int phaseGoesOn) {
     BattleUnit* other;
     if (sBA.doneUnit <= 0 || wp == NULL || actor == NULL || sBA.active || actor->unitId != sBA.actor) {
@@ -1044,10 +1179,20 @@ static void arm(int s, int kind, int frames) {
         b->window += 2 * u->badgesEquipped.Simplifier;
     }
     b->window += 2 * portDojoTeamAssist(); /* (Accessibility's "By command type": Team attacks) */
+    b->late = b->window;
+    if (!fastTiming() && (kind == BEAT_TIMED || kind == BEAT_STYLISH)) {
+        /* the fair pace (WINDOW above): a little wider before the mark, and good after it until a press made in
+         * answer to the cue has come in; each assist and Simplifier still widens it the same */
+        const int stylish = kind == BEAT_STYLISH;
+        const int more = b->window - (stylish ? STYLISH_WINDOW : WINDOW);
+        const int reach = (stylish ? FAIR_REACH_STYLISH : FAIR_REACH) - frames;
+        b->window = (stylish ? FAIR_STYLISH : FAIR_WINDOW) + more;
+        b->late = b->window > reach + more ? b->window : reach + more;
+    }
     b->automatic = assist() == 2 || (u != NULL && u->badgesEquipped.AutoCommand);
     b->pad = sBA.one ? 0 : s; /* (two players: Mario's on controller 1, Luigi's on 2) */
     b->k = sBA.armSeq++;
-    if (sBA.duo && sBA.shared[s]) {
+    if (sBA.shared[s]) {
         b->pad = sBA.sharedPad[s]; /* (a shared online battle: this game's player's controller) */
     }
 }
@@ -1087,8 +1232,14 @@ USER_FUNC(baArmHold) {
 USER_FUNC(baArmMash) {
     (void)isFirstCall;
     if (sBA.active) {
-        arm(0, BEAT_MASH, (int)evtGetValue(event, event->args[0]));
+        const int frames = (int)evtGetValue(event, event->args[0]);
+        /* (the fair pace: a fifth longer, Ember Fan's 80 frames 100) */
+        arm(0, BEAT_MASH, fastTiming() ? frames : frames * MASH_FAIR / MASH_FAST);
         sBA.beat[1].armed = 0;
+        sBA.beat[0].k2 = sBA.armSeq++; /* (online: the second slot's presses' own key) */
+        sBA.mashOwn[0] = sBA.mashOwn[1] = 0;
+        sBA.mashIn[0] = sBA.mashIn[1] = 0;
+        sBA.mashSent[0] = sBA.mashSent[1] = 0;
     }
     return EVT_RETURN_DONE;
 }
@@ -1136,7 +1287,46 @@ static void tally(int s, int result) {
     fflush(stdout);
 }
 
-/* baWaitJudged(unit, out result): until that brother's beat is judged and its moment reached */
+/* a shared online battle: this game's player's beat, judged here, sent to the others once (baTick, settled) */
+static void sendOwn(int s) {
+    Beat* b = &sBA.beat[s];
+    if (sBA.shared[s] && b->armed && b->judged && !b->sent && b->kind != BEAT_MASH) {
+        /* (A mash's presses go as it ends, judgeMashOnline) */
+        b->sent = 1;
+        portStateSyncBattleDuoPut(b->k, b->result, b->pressedAt, b->presses);
+    }
+}
+
+/* a beat's result is the one every screen plays: always, but online this game's own beat on a guest's game waits for
+ * player 1's game's verdict on it (the result taken there, or a miss when it came too late there,
+ * portStateSyncBattleDuoVerdict) and plays that, so no screen lands another hit than player 1's. (iosmem2a: player
+ * 1's game scored Luigi's stomp a miss while the guest's landed it good: 1 damage there, 2 here) */
+static int settled(int s) {
+    Beat* b = &sBA.beat[s];
+    int result = 0, at = -1, count = 0, r;
+    if (!sBA.shared[s] || b->final || b->kind == BEAT_MASH) {
+        return 1;
+    }
+    if (!b->judged) {
+        return 0;
+    }
+    sendOwn(s);
+    r = portStateSyncBattleDuoVerdict(BattleGetUnitPtr(_battleWorkPointer, s ? sBA.luigi : sBA.mario), b->k, &result,
+                                      &at, &count);
+    if (r == 0) {
+        return 0;
+    }
+    b->final = 1;
+    if (r > 0 && result != b->result) {
+        printf("[bros] beat #%d: player 1's verdict %d (judged %d here)\n", b->k, result, b->result);
+        fflush(stdout);
+        b->result = result;
+    }
+    return 1;
+}
+
+/* baWaitJudged(unit, out result): until that brother's beat is judged and its moment reached (online, its result
+ * the one every screen plays: settled) */
 USER_FUNC(baWaitJudged) {
     BattleUnit* u = unitOf(event, event->args[0]);
     Beat* b;
@@ -1148,7 +1338,7 @@ USER_FUNC(baWaitJudged) {
     }
     s = slotOf(u->unitId);
     b = &sBA.beat[s];
-    if (b->armed && (!b->judged || (b->kind != BEAT_HOLD && sBA.frame < b->mark))) {
+    if (b->armed && (!b->judged || (b->kind != BEAT_HOLD && sBA.frame < b->mark) || !settled(s))) {
         return EVT_RETURN_BLOCK;
     }
     b->armed = 0;
@@ -1183,7 +1373,7 @@ USER_FUNC(baWaitTogether) {
         return EVT_RETURN_DONE;
     }
     if ((sBA.beat[0].armed && !sBA.beat[0].judged) || (sBA.beat[1].armed && !sBA.beat[1].judged) ||
-        sBA.frame < sBA.beat[0].mark) {
+        sBA.frame < sBA.beat[0].mark || (sBA.beat[0].armed && !settled(0)) || (sBA.beat[1].armed && !settled(1))) {
         return EVT_RETURN_BLOCK;
     }
     sBA.beat[0].armed = sBA.beat[1].armed = 0;
@@ -1226,21 +1416,27 @@ USER_FUNC(baWhose) {
 
 /* baLead(beat, out frames): a rhythm's frames to its next beat: each sooner than the last (20, 16, then 14:
  * 30..12 ran Leapfrog 7.9 s, and the touch row's sixth press, 12 frames out, missed, r62_ta2c; 26..14 still ran
- * its five stomps 5.5 s, r62_ta2e). Fault Line's too. */
+ * its five stomps 5.5 s, r62_ta2e). Faster action commands off: 24, 21, then 18 (skipzess). */
 USER_FUNC(baLead) {
     const int n = (int)evtGetValue(event, event->args[0]);
-    int f = 20 - 4 * n;
+    /* (the fair pace, Faster action commands off: 24, 21, 18; the moves' jumps take the lead's frames, so they
+     * slow with it) */
+    const int f = fastTiming() ? 20 - 4 * n : 24 - 3 * n;
+    const int least = fastTiming() ? 14 : FAIR_LEAD_MIN;
     (void)isFirstCall;
-    evtSetValue(event, event->args[1], f < 14 ? 14 : f);
+    evtSetValue(event, event->args[1], f < least ? least : f);
     return EVT_RETURN_DONE;
 }
 
-/* baLeadFault(slam, out frames): Fault Line's slams' leads, each armed as the last is judged: 30, 24, 18, 14 */
+/* baLeadFault(slam, out frames): Fault Line's slams' leads, each armed as the last is judged: 30, 24, 18, 14 (the
+ * quicker pace's; the fair one's 32, 27, 22, 18) */
 USER_FUNC(baLeadFault) {
     const int n = (int)evtGetValue(event, event->args[0]);
-    const int f = 30 - 6 * n;
+    /* (the fair pace: 32, 27, 22, 18) */
+    const int f = fastTiming() ? 30 - 6 * n : 32 - 5 * n;
+    const int least = fastTiming() ? 14 : FAIR_LEAD_MIN;
     (void)isFirstCall;
-    evtSetValue(event, event->args[1], f < 14 ? 14 : f);
+    evtSetValue(event, event->args[1], f < least ? least : f);
     return EVT_RETURN_DONE;
 }
 
@@ -3144,6 +3340,13 @@ static u32 buttonFor(int s) {
     return sBA.one && s == 1 ? PAD_BUTTON_B : PAD_BUTTON_A;
 }
 
+/* the controller of this computer a beat's rumble and a test's press cue (portPressCue) go to: its pad, or online this
+ * computer's own (the first: the place's pad is only the battle's read of it, ssBattleApplyPad; a guest's beats
+ * rumbled no controller and cued a press on a controller the test never pressed) */
+static int localPad(int s) {
+    return sBA.shared[s] ? 0 : sBA.beat[s].pad;
+}
+
 static int pressed(int s, int held) {
     return (buttonsOf(sBA.beat[s].pad, held) & buttonFor(s)) != 0;
 }
@@ -3168,10 +3371,91 @@ static void judged(int s, int noPress) {
         return;
     }
     if (b->kind == BEAT_TIMED || b->kind == BEAT_STYLISH) {
-        portDojoTeamJudged(1, 2 * b->window + 1, noPress ? -99 : b->pressedAt - (b->mark - b->window), button,
+        portDojoTeamJudged(1, b->window + b->late + 1, noPress ? -99 : b->pressedAt - (b->mark - b->window), button,
                            b->result);
     } else {
         portDojoTeamJudged(0, 0, 0, button, b->result);
+    }
+}
+
+/* a shared online battle's mash (slot s's beat, both brothers' presses into one meter): each game counts its own
+ * player's presses (its brother's button on its own controller: A, or one player's A and B) over its own frames and
+ * sends the count as the mash ends there; another game's brother's count is taken. Every game adds the same counts
+ * up, so the meter's result is the same on every screen; the move waits for the counts (baWaitMash). One that never
+ * comes (the player gone, or lost a few seconds after the mash ended here): none (portStateSyncBattleDuoLate). The
+ * other player's brother pumps in time meanwhile, as an automatic mash's do (his presses are on his own screen).
+ * (Before 0.7.0 a duo move's mash on another screen took that game's result whole: this player's presses counted
+ * for nothing there, and that game's never saw them) */
+static void judgeMashOnline(int s) {
+    Beat* b = &sBA.beat[s];
+    BattleWork* wp = _battleWorkPointer;
+    const int t = b->mark, f = sBA.frame;
+    int i, in = 1, total = 0, here = 0;
+    for (i = 0; i < 2; i++) {
+        const int key = i ? b->k2 : b->k;
+        if (sBA.remote[i]) {
+            if (!sBA.mashIn[i]) {
+                BattleUnit* u = BattleGetUnitPtr(wp, i ? sBA.luigi : sBA.mario);
+                int result = 0, at = -1, count = 0;
+                int r = portStateSyncBattleDuoTake(u, key, &result, &at, &count);
+                if (f < t && (f - b->start + 4 * i) % 8 == 0) {
+                    sBA.pump[i]++; /* (his hops in time: his own presses are on his own screen) */
+                }
+                if (r == 0 && f >= t && portStateSyncBattleDuoLate(u, key)) {
+                    r = -1;
+                }
+                if (r != 0) {
+                    sBA.mashIn[i] = 1;
+                    sBA.mashOwn[i] = r > 0 && count > 0 ? count : 0;
+                }
+            }
+        } else {
+            here = 1;
+            if (!sBA.mashSent[i]) {
+                const int pad = sBA.sharedPad[i];
+                const u32 button = buttonFor(i);
+                const int p = (gp->buttonNew[pad] & button) != 0;
+                if (portPressCueWanted()) {
+                    portPressCue(0, button == PAD_BUTTON_B ? PORT_PRESS_CUE_START_B : PORT_PRESS_CUE_START, 0);
+                }
+                sBA.pump[i] += p;
+                /* (one controller and one button for both: each press counted once) */
+                if (!(i == 1 && !sBA.remote[0] && sBA.sharedPad[0] == pad && buttonFor(0) == button)) {
+                    sBA.mashOwn[i] += p; /* (Controls' "Hold instead of mashing" is the input's: presses) */
+                }
+                if (f >= t) {
+                    sBA.mashSent[i] = 1;
+                    portStateSyncBattleDuoPut(key, 0, -1, sBA.mashOwn[i]);
+                }
+            }
+            if (sBA.mashSent[i] && !sBA.mashIn[i]) {
+                /* (player 1's game's verdict on this game's count: the one every screen adds, settled's) */
+                int result = 0, at = -1, count = 0;
+                const int r = portStateSyncBattleDuoVerdict(BattleGetUnitPtr(wp, i ? sBA.luigi : sBA.mario), key,
+                                                            &result, &at, &count);
+                if (r != 0) {
+                    sBA.mashIn[i] = 1;
+                    if (r > 0) {
+                        sBA.mashOwn[i] = count > 0 ? count : 0;
+                    }
+                }
+            }
+        }
+        in &= sBA.mashIn[i];
+        total += sBA.mashOwn[i];
+    }
+    b->presses = total; /* (the meter: this game's presses as they come, everyone's once all are in) */
+    if (!in) {
+        return;
+    }
+    b->judged = 1;
+    b->result = b->presses >= MASH_PERFECT * (assist() == 1 ? 2 : 3) / 3 ? 2
+                : b->presses >= MASH_GOOD * (assist() == 1 ? 2 : 3) / 3  ? 1
+                                                                         : 0;
+    b->pressedAt = f;
+    b->shownTill = f + 20;
+    if (here) {
+        judged(s, 0); /* (the dojo's verdict: on the screens of the players who mashed) */
     }
 }
 
@@ -3182,12 +3466,18 @@ static void judge(int s) {
     if (!b->armed || b->judged) {
         return;
     }
-    if (sBA.duo && sBA.remote[s]) {
-        /* another game's player's beat: its result once it's here (the move waits for it, baWaitJudged); none
-         * coming (the player gone): a miss */
+    if (sBA.remote[s] && b->kind != BEAT_MASH) {
+        /* another game's player's beat (a Bros. Attack's brother or a duo move's half played on another screen):
+         * its result once it's here (the move waits for it, baWaitJudged, baWaitTogether: no beat goes on before
+         * its result is in, so every screen plays the same beats to the same outcome); none coming (the player
+         * gone), or none a few seconds after its window closed here (lost): a miss on every screen
+         * (portStateSyncBattleDuoLate), never a wait for ever. (A mash is both players': judgeMashOnline) */
+        BattleUnit* u = BattleGetUnitPtr(_battleWorkPointer, s ? sBA.luigi : sBA.mario);
         int result = 0, at = -1, count = 0;
-        const int r = portStateSyncBattleDuoTake(BattleGetUnitPtr(_battleWorkPointer, s ? sBA.luigi : sBA.mario),
-                                                 b->k, &result, &at, &count);
+        int r = portStateSyncBattleDuoTake(u, b->k, &result, &at, &count);
+        if (r == 0 && f > t + b->late && portStateSyncBattleDuoLate(u, b->k)) {
+            r = -1;
+        }
         if (r != 0) {
             b->judged = 1;
             b->result = r > 0 ? result : 0;
@@ -3211,6 +3501,10 @@ static void judge(int s) {
     }
     switch (b->kind) {
         case BEAT_MASH: {
+            if (sBA.remote[0] || sBA.remote[1] || sBA.shared[0] || sBA.shared[1]) {
+                judgeMashOnline(s);
+                return;
+            }
             const int p = sBA.one ? ((gp->buttonNew[0] & PAD_BUTTON_A) != 0) + ((gp->buttonNew[0] & PAD_BUTTON_B) != 0)
                                   : ((gp->buttonNew[0] & PAD_BUTTON_A) != 0) + ((gp->buttonNew[1] & PAD_BUTTON_A) != 0);
             if (portPressCueWanted()) {
@@ -3237,10 +3531,10 @@ static void judge(int s) {
         }
         case BEAT_HOLD:
             if (portPressCueWanted()) {
-                portPressCue(b->pad, f >= t && f <= t + b->window ? PORT_PRESS_CUE_ZONE : PORT_PRESS_CUE_START, 0);
+                portPressCue(localPad(s), f >= t && f <= t + b->window ? PORT_PRESS_CUE_ZONE : PORT_PRESS_CUE_START, 0);
             }
             if (f == t && gPortHapticsCue != NULL) {
-                gPortHapticsCue(b->pad, PORT_HAPTICS_ZONE); /* the meter is full: let go now (feel only) */
+                gPortHapticsCue(localPad(s), PORT_HAPTICS_ZONE); /* the meter is full: let go now (feel only) */
             }
             if (holding(s)) {
                 if (b->heldFrom < 0) {
@@ -3277,10 +3571,10 @@ static void judge(int s) {
     /* a timed or Stylish press */
     if (portPressCueWanted()) {
         /* a test's timed press (input_pc.c); a duo move's partner beat, one player's, is B's (@acb, as before) */
-        portPressCue(b->pad, sBA.duo && sBA.one && s == 1 ? PORT_PRESS_CUE_AC_B : PORT_PRESS_CUE_AC, t - f);
+        portPressCue(localPad(s), sBA.duo && sBA.one && s == 1 ? PORT_PRESS_CUE_AC_B : PORT_PRESS_CUE_AC, t - f);
     }
     if (f == t - b->window && gPortHapticsCue != NULL) {
-        gPortHapticsCue(b->pad, PORT_HAPTICS_ATTACK); /* the window opens (feel only) */
+        gPortHapticsCue(localPad(s), PORT_HAPTICS_ATTACK); /* the window opens (feel only) */
     }
     /* (a press in the first frames after the beat is armed belongs to the beat before: one player pressing A and B
      * together for his brother's stomp locked this one out as early, its cue gone, Leapfrog's 4th, r62_ta2e) */
@@ -3288,12 +3582,12 @@ static void judge(int s) {
         b->judged = 1;
         b->pressedAt = f;
         d = f - t < 0 ? t - f : f - t;
-        b->result = f < t - b->window ? 0 : d <= b->perfect ? 2 : d <= b->window ? 1 : 0;
+        b->result = f < t - b->window ? 0 : d <= b->perfect ? 2 : f <= t + b->late ? 1 : 0;
         b->shownTill = (f > t ? f : t) + 12;
         judged(s, 0);
         return;
     }
-    if (f > t + b->window) {
+    if (f > t + b->late) {
         b->judged = 1; /* not pressed in time */
         b->result = 0;
         b->shownTill = f;
@@ -3465,11 +3759,7 @@ USER_FUNC(baTick) {
     {
         int s;
         for (s = 0; s < 2; s++) {
-            Beat* b = &sBA.beat[s];
-            if (sBA.duo && sBA.shared[s] && b->armed && b->judged && !b->sent) {
-                b->sent = 1; /* (a shared online battle: the others take this game's player's result) */
-                portStateSyncBattleDuoPut(b->k, b->result, b->pressedAt, b->presses);
-            }
+            sendOwn(s); /* (a shared online battle: the others take this game's player's result) */
         }
     }
     squashFrame();
@@ -3522,6 +3812,7 @@ EVT_BEGIN(ba_strike)
         IF_INT_EQUAL(LW(5), 2)
             CALL(btlevtcmd_StartAvoid, LW(3), 40)
         END_IF
+        CALL(baHitNote, LW(3), LW(5))
         GOTO(90)
     END_IF
     /* (spikes, fire, ice, a shock: the game's counter hurts him and the move ends, baCounter) */
@@ -3533,10 +3824,12 @@ EVT_BEGIN(ba_strike)
     END_IF
     IF_INT_EQUAL(LW(10), 0)
         CALL(btlevtcmd_CheckDamage, LW(11), LW(3), LW(4), LW(13), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_NO_STATUS, LW(5))
+        CALL(baHitNote, LW(3), 1)
         CALL(btlevtcmd_AudienceDeclareACResult, LW(13), -1)
         GOTO(90)
     END_IF
     CALL(btlevtcmd_CheckDamage, LW(11), LW(3), LW(4), LW(13), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
+    CALL(baHitNote, LW(3), 1)
     CALL(baPrize, LW(6))
     CALL(baRatingSpot, LW(3), LW(4), LW(0), LW(1), LW(2))
     CALL(baRating, LW(6), LW(0), LW(1), LW(2))
@@ -3565,8 +3858,10 @@ EVT_BEGIN(ba_strike_all)
         CASE_EQUAL(1)
             IF_INT_EQUAL(LW(10), 0)
                 CALL(btlevtcmd_CheckDamage, LW(11), LW(3), LW(4), LW(13), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_NO_STATUS, LW(5))
+                CALL(baHitNote, LW(3), 1)
             ELSE
                 CALL(btlevtcmd_CheckDamage, LW(11), LW(3), LW(4), LW(13), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
+                CALL(baHitNote, LW(3), 1)
             END_IF
     END_SWITCH
     CALL(btlevtcmd_GetSelectNextEnemy, LW(3), LW(4))
@@ -3619,7 +3914,7 @@ EVT_BEGIN(ba_hop_spot)
     CALL(btlevtcmd_GetHomePos, LW(11), EVT_NULLPTR, LW(1), EVT_NULLPTR)
     CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), LW(6))
     ADD(LW(2), LW(7))
-    CALL(btlevtcmd_JumpPosition, LW(11), LW(0), LW(1), LW(2), 14, -1) /* (20 before the owner's "tight" bar) */
+    CALL(btlevtcmd_JumpPosition, LW(11), LW(0), LW(1), LW(2), 14, -1) /* (20 before the "tight" bar) */
     CALL(btlevtcmd_AnimeChangePoseType, LW(11), 1, BTL_POSE_STAY)
     CALL(baBusy, LW(11), 0)
     RETURN
@@ -3886,7 +4181,7 @@ EVT_BEGIN(ba_victory)
     SET_VALUE(LW(11), LW(14))
     CALL_CHILD(ba_hop_pose)
     CALL(baWaitIdle, -1)
-    WAIT_FRAMES(18) /* (30 before the owner's "tight" bar: the pose reads in a third of a second) */
+    WAIT_FRAMES(18) /* (30 before the "tight" bar: the pose reads in a third of a second) */
     RETURN
 EVT_END()
 
@@ -4483,7 +4778,7 @@ EVT_BEGIN(ba_pinwheel)
     END_SIBLING_EVENT
     CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
     ADD(LW(2), 5)
-    SET_VALUE(LW(6), 22) /* (30 before the owner's "tight" bar: eight spins ran ~5 s) */
+    SET_VALUE(LW(6), 22) /* (30 before the "tight" bar: eight spins ran ~5 s) */
     CALL(btlevtcmd_MarioJumpParam, LW(11), LW(0), LW(1), LW(2), LW(6))
     CALL(btlevtcmd_MarioJumpPosition, LW(11), LW(0), LW(1), LW(2), LW(6), 0, -1)
     CALL(btlevtcmd_SetRotate, LW(11), 0, 0, 0)
@@ -4629,8 +4924,10 @@ EVT_BEGIN(ba_fire_trail)
         CASE_EQUAL(1)
             IF_INT_EQUAL(LW(10), 0)
                 CALL(btlevtcmd_CheckDamage, LW(11), LW(3), LW(4), LW(13), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_NO_STATUS, LW(5))
+                CALL(baHitNote, LW(3), 1)
             ELSE
                 CALL(btlevtcmd_CheckDamage, LW(11), LW(3), LW(4), LW(13), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
+                CALL(baHitNote, LW(3), 1)
                 IF_INT_GREATER_OR_EQUAL(LW(12), 2)
                     IF_INT_EQUAL(LW(6), 0)
                         /* (the camera stays wide on the whole line, as Fire Drive's: the punch is ba_punch's
@@ -4692,7 +4989,7 @@ EVT_BEGIN(ba_ember)
     CALL(baFlower, 1)
     CALL(evt_snd_sfxon, STRING("SFX_ITEM_FIRE_FLOWER1"), 0)
     WAIT_FRAMES(6)
-    CALL(baArmMash, 80) /* (100 before the owner's "tight" bar) */
+    CALL(baArmMash, 80) /* (100 before the "tight" bar) */
     /* the pumps: each brother hops for his own presses. This script watches for them itself: a sibling can't start
      * siblings of its own (evt_brother_evt takes the FIRST END_SIBLING_EVENT: no nesting; the nested watcher split
      * wrong and the game ran a NULL script on the first press). baScriptsSound checks every script for it. */
@@ -5082,7 +5379,7 @@ EVT_BEGIN(ba_piggyback)
     CALL(baHammerPose, 0, LW(5))
     CALL(btlevtcmd_AnimeChangePose, LW(14), 1, LW(5))
     CALL(btlevtcmd_snd_se, LW(14), STRING("SFX_VOICE_MARIO_POWER2"), EVT_NULLPTR, 0, EVT_NULLPTR)
-    CALL(baArmHold, LW(14), 36) /* (48 before the owner's "tight" bar; the ride in at 2.5 still arrives first) */
+    CALL(baArmHold, LW(14), 36) /* (48 before the "tight" bar; the ride in at 2.5 still arrives first) */
     CALL(baBusy, LW(15), 1)
     BEGIN_SIBLING_EVENT
         CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
@@ -5416,7 +5713,9 @@ EVT_BEGIN(bros_attack_event)
         SET_VALUE(LW(15), BTL_UNIT_SELF)
         GOTO(99)
     END_IF
+    CALL(baPaid, BTL_UNIT_SELF, -1, LW(10))
     CALL(btlevtcmd_CommandPayWeaponCost, BTL_UNIT_SELF) /* (once the move is sure: no FP lost) */
+    CALL(baPaid, BTL_UNIT_SELF, LW(10), EVT_NULLPTR)
     CALL(btlevtcmd_StopWaitEvent, LW(14))
     CALL(btlevtcmd_StopWaitEvent, LW(15))
     CALL(evt_btl_camera_set_mode, 0, 11)

@@ -134,12 +134,10 @@ static const struct {
     {PORT_COSMETIC_BOWSER_BRACELETS, "Bracelets"},
     {PORT_COSMETIC_BOWSER_OUTLINE, "Outline"},
 };
-static const char* const kPickNames[PORT_PLAY_AS_COUNT] = {"Mario", "Luigi", "Peach", "Bowser", "Goombella", "Yoshi",
-                                                            "Vivian"};
+static const char* const kPickNames[PORT_PLAY_AS_COUNT] = {"Mario", "Luigi", "Peach", "Bowser"};
 static const char* const kLooksNotes[PORT_PLAY_AS_COUNT] = {
     "Mario as his brother or his rivals, in one press.",
     "Luigi as his brother or his rivals, in one press.",
-    NULL,
     NULL,
     NULL,
 };
@@ -274,9 +272,6 @@ static const char* const kCostumeNoFit[PORT_PLAY_AS_COUNT] = {
     "This outfit doesn't fit Luigi, so he doesn't wear it.",
     "This outfit doesn't fit Peach, so she doesn't wear it. Left and right: the ones that do.",
     "This outfit doesn't fit Bowser, so he doesn't wear it. Left and right: the ones that do.",
-    "This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.",
-    "This outfit doesn't fit Yoshi, so he doesn't wear it. Left and right: the ones that do.",
-    "This outfit doesn't fit Vivian, so she doesn't wear it. Left and right: the ones that do.",
 };
 
 static void makeRows(void) {
@@ -415,8 +410,9 @@ static const char* rowNote(const Row* r) {
         return "Choose a saved look above first.";
     }
     if (r->kind == KIND_SKIN) {
-        return portSkinCount() == 0 ? "Put a character pack in the skins folder to dress them as someone else."
-                                    : "Someone else in their place: the character packs in the skins folder.";
+        /* (a partner's own character pack, from the mods folder, is theirs alone: char_pack.h) */
+        return portSkinCountFor(r->party) == 0 ? "Put a character pack in the mods folder to dress them as someone else."
+                                               : "Someone else in their place: your character packs.";
     }
     if (r->note != NULL) {
         return r->note;
@@ -600,7 +596,7 @@ static int change(const Row* r, int dir) {
     }
     if (r->kind == KIND_SKIN) {
         portSkinStep(r->party, dir);
-        return portSkinCount() > 0;
+        return portSkinCountFor(r->party) > 0;
     }
     if (r->kind == KIND_STICKER_KIND) {
         portStickerStepKind(dir);
@@ -1249,7 +1245,7 @@ void portPauseWardrobeDisp(s32 camId, WindowWork* wp, s32 idx) {
     } else {
         /* (Peach, a head taller, and Bowser, twice as wide, a little smaller:
          * her crown clear of the tabs, his snout on the page) */
-        static const f32 kStage[PORT_PLAY_AS_COUNT] = {2.2f, 2.2f, 1.8f, 1.6f, 2.2f, 2.2f, 1.9f};
+        static const f32 kStage[PORT_PLAY_AS_COUNT] = {2.2f, 2.2f, 1.8f, 1.6f};
         outfitNow(wp);
         stand(wp, wp->mario.poseId, x + STAGE_X, y + FEET_Y,
               kStage[portPlayAs()], 1, 0);

@@ -44,13 +44,16 @@ int portBrothersOn(void);
 int portBrothersSetting(void);
 
 /* --- Luigi as the partner ("brothers_luigi_partner", off by default; docs/BROTHERS.md) ---
- * With Brothers mode on and the game not linked online, Luigi takes the partner's place: the partner
+ * With Brothers mode on (online too: the host's setting), Luigi takes the partner's place: the partner
  * walks unseen, Luigi behind Mario, and in battle Luigi stands where the partner would with a partner's
  * strength (HP of his own, the P badges, Mario's FP, a jump and hammer set). The partner comes out
  * whenever it is needed (its field move used, a scene that moves it, picked in the wheel or the Start
  * menu) and goes back a few seconds after; the partner swap control sends it back at once. Story battles
  * that can't be fled (bosses and scripted fights) keep the partner beside the brothers. */
 int portBrothersLuigiPartner(void);
+/* in the field, the partner walks unseen for Luigi now (Luigi as the partner, the partner not out): online, the
+ * word this game sends says so, and no other game draws it (statesync_pc.c) */
+int portBrothersPartnerUnseen(void);
 /* gameplus_pc.c's quick swap, its control pressed: 1 when the partner was out and went back (Luigi again;
  * the press is taken), 0 else */
 int portBrothersPartnerBack(void);
@@ -88,6 +91,8 @@ int portBrothersIsLuigi(const struct PartyEntry* party);
 struct PartyEntry* portBrothersFieldLuigi(void);
 /* the second player is walking him now (else he follows Mario) */
 int portBrothersDriven(void);
+/* his player's walk took him somewhere no step takes him (coop_camera.h portCoopSolidStep): back beside Mario */
+void portBrothersPutBack(void);
 /* Luigi is in the field (shown, or out of sight for a pipe and the like):
  * his HP and FP on the HUD (brothers_aurora.c) */
 int portBrothersInField(void);
@@ -95,6 +100,37 @@ int portBrothersInField(void);
  * game's own checks hit nothing, Luigi's hammer coming down on an NPC is a
  * hit as Mario's (an enemy: the first strike and the battle). */
 void portBrothersFbatHitPost(struct NpcEntry** r, uint32_t flags, void* result);
+/* --- the story's own Luigi (docs/BROTHERS.md): never two Luigis at once ---
+ * Between chapters in Rogueport (gor_00 to gor_04) the story's Luigi NPC is out of sight (hidden, intangible) and
+ * stands where Luigi does; Mario facing his brother with A gets the story's Luigi's talk and stories. Elsewhere
+ * (Mario's house, the scenes he plays a part in) the story's Luigi stays and ours waits out of sight.
+ * npc is that NPC out of sight (fbatEncountCheck's talk check passes it over) */
+int portBrothersStandIn(const struct NpcEntry* npc);
+/* fbatEncountCheck, no NPC of the game's in reach: that NPC when Mario faces his brother near enough (his talk
+ * target), else NULL */
+struct NpcEntry* portBrothersStandInTalk(void);
+/* --- Luigi's own first strikes (GitHub #127): his jump, hammer or spin on an enemy opens the battle with his jump
+ * or hammer, done by his unit (the first strike's own weapon and timing; his action command his controller's) ---
+ * fbatEncountCheck (npcdrv.c), after portCoopFieldTouch: his touch coming down on the enemy (falling, as the game
+ * takes Mario's stomp) is a jump's first strike (kind: the hit's u32, changed), not a plain contact */
+struct NpcEntry* portBrothersStompHit(struct NpcEntry* found, void* kind);
+/* pm64_spin_pc.c: his spin's Spin Attack reached npc (its first strike his) */
+void portBrothersSpinStrike(struct NpcEntry* npc);
+/* fbatEncountCheck, the battle with npc started (kind its hit): the first strike his or not, kept for the battle;
+ * 1 when it is his jump's (Mario's bounce off the enemy is then his) */
+int portBrothersStrikeTaken(struct NpcEntry* npc, uint32_t kind);
+/* brothers_aurora.c, btlseqFirstAct's first step (wp a BattleWork*): this battle opens with his strike (1) */
+int portBrothersFirstStrike(void* wp);
+/* ... BattleGetFirstAttackUnit: *a his unit while it does (1), else 0 and *a as the game had it */
+int portBrothersFirstStriker(void* wp, void** a);
+
+/* A heal for both heroes (sac_genki.c's Sweet Treat and Sweet Feast, the audience's BINGO!, Paper Mario 64's
+ * Refresh): CALL(portEvtBrothersOther, who, LW(u), LW(f)): the other brother of who (a unit id, or BTL_UNIT_SELF,
+ * BTL_UNIT_MARIO...: Luigi for Mario, Mario for Luigi) in u (-1: none, or down), and f 1 when his FP is his own
+ * (0: Luigi as the partner, the brothers' FP one, Mario's) */
+struct EventEntry;
+int portEvtBrothersOther(struct EventEntry* event, int isFirstCall);
+
 /* seq_load.c, a file started or loaded (after its party is cleared): Luigi
  * comes in again with the next field frame, his HP and FP full. */
 void portBrothersReset(void);

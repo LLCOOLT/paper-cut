@@ -2,7 +2,7 @@
 #define PORT_PLAY_AS_PICKS_H
 
 /* Play as's picks as a table (port/src/common/play_as_picks_pc.c, docs/PLAY_AS.md, docs/CHARACTER_PACKS.md):
- * Mario, Luigi, Peach, Bowser, Goombella, Yoshi and Vivian built in (PORT_PLAY_AS_*, port/include/port/luigi.h), then the character
+ * Mario, Luigi, Peach and Bowser built in (PORT_PLAY_AS_*, port/include/port/luigi.h), then the character
  * packs the player installed (port/include/port/char_pack.h), each a look on top of a built-in "base" pick.
  *
  * Two numbers name a pick. portPlayAs() is always a built-in (0..3): it decides how the game plays (the
@@ -15,8 +15,8 @@ extern "C" {
 #endif
 
 /* the built-ins, then up to this many packs */
-#define PORT_PICKS_MAX 23
-#define PORT_PICK_PACK_FIRST 7
+#define PORT_PICKS_MAX 20
+#define PORT_PICK_PACK_FIRST 4
 
 /* one of Mario's animations a pick has a version of (luigi_pc.c charAnim): back, from its back-facing model */
 typedef struct PortPickAnim {
@@ -69,27 +69,10 @@ typedef struct PortPick {
     /* --- the Wardrobe */
     float wardrobeStage; /* the figure's size on its stage */
     int colourRows;      /* the built-in whose colour rows and recolours fit it (-1: none: a pack's model) */
-    /* --- (from Goombella on) her name in the other languages (de fr es it, UTF-8; NULL: the English one) */
-    const char* names[4];
-    const char* namesUpper[4];
-    /* the character's own animations to Mario's (a partner's: when she is the pick, Mario plays her part and
-     * fights in her place, luigi_pc.c toMario); NULL: by kind */
-    const struct PortPickNpcAnim* npcMap;
-    int npcMapCount;
-    /* the model of ours is made at startup from the disc's by a recipe (anim_recipe.h), not from a pack */
-    int recipe;
     /* a Bowser pick's Fire Breath: his mouth's height over his feet in the field (a pack's breath_up); 0: the
      * built-in's (last: the built-ins' tables leave it 0) */
     float breathUp;
 } PortPick;
-
-/* a partner's animation (hers, as her NPC or partner plays it) and Mario's for it: e 1 from e_mario (the story's
- * poses), else a_mario */
-typedef struct PortPickNpcAnim {
-    const char* from;
-    const char* mario;
-    int e;
-} PortPickNpcAnim;
 
 /* the picks (built-ins, then the packs that loaded) */
 int portPickCount(void);
