@@ -3,7 +3,8 @@
  "groups": [
   "battles",
   "gh42",
-  "coop"
+  "coop",
+  "release"
  ],
  "versions": [
   "us"

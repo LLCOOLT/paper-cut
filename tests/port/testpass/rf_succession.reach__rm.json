@@ -12,7 +12,8 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_LABS": "succession,remake_maps",
-  "TTYD_SHOT_FINAL": "1"
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_SET_lab_succession": "1"
  },
  "online": {
   "link": "relay",
@@ -34,7 +35,8 @@
      "TTYD_REMAKE_ROOT": "{remakedir}",
      "TTYD_REMAKE_MODELS": "1",
      "TTYD_REMAKE_MAPS": "1",
-     "TTYD_REMAKE_FEETLOG": "1"
+     "TTYD_REMAKE_FEETLOG": "1",
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "succession: player 2 told who comes after this host: players 2 3 0"
@@ -60,7 +62,8 @@
     ],
     "env": {
      "TTYD_EXIT_FRAMES": 9200,
-     "TTYD_SHOT_FINAL": "1"
+     "TTYD_SHOT_FINAL": "1",
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "succession: after the host: players 2 3 0 \\(this game player 2\\)",
@@ -92,7 +95,8 @@
     ],
     "env": {
      "TTYD_EXIT_FRAMES": 9200,
-     "TTYD_SHOT_FINAL": "1"
+     "TTYD_SHOT_FINAL": "1",
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "co-op: the host's game is back after"

@@ -1,7 +1,8 @@
 {
  "desc": "Action commands, attacks Automatic (#89): Goombella's Multibonk (Super rank) on a normal enemy at Petal Meadows (hei_00, battle 4, foe_hp 99): shares Power Bounce's cap (mario_get_renzoku_count_max), so it stops at 10 bounces and Mario's next turn comes",
  "groups": [
-  "ac_auto"
+  "ac_auto",
+  "release"
  ],
  "new": true,
  "versions": [

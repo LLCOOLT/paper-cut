@@ -2,7 +2,8 @@
  "desc": "GitHub #40: the supersampled targets out of video memory (AURORA_FAKE_TARGET_OOM=1 makes the first set fail) at 3840x2160 with 4x asked: the factor goes down to 1x and the game plays on, where 0.5.0 before ended on the device's error",
  "groups": [
   "gh40",
-  "gfx"
+  "gfx",
+  "release"
  ],
  "versions": [
   "us"

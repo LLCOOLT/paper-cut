@@ -11,7 +11,11 @@ usage: gen_texpack_real.py DEST DUMPDIR [MODE] [SCALE]
            them), pal (palette + tRNS PNG where 256 colours do, else RGBA), mix (each picture one of the three,
            in turn), mips (rgba with _mip1.. files beside it, as Dolphin packs ship them), clear (every
            picture fully transparent: what dropped draws of broken pack pictures look like, the checks' own
-           test), clearsome (every third one so)
+           test), clearsome (every third one so), arbmips (rgba with _mip1.. files beside it that are fully
+           transparent: mips Dolphin never samples for a texture the game doesn't mipmap, so a pack's may be
+           anything), ddsarb (each picture an RGBA8 DDS whose own mip levels are fully transparent, likewise), mtwin (rgba,
+           and beside each a fully transparent picture under the same name with Dolphin's "_m": the file for the
+           texture drawn with mipmaps, which Dolphin never uses for the one drawn without)
   SCALE    1, 2 or 4 (default 4): nearest-neighbour, so every source texel's colour and alpha stay as they were
 """
 import os
@@ -96,6 +100,14 @@ def write_pal(path, w, h, px):
     return "pal"
 
 
+def write_dds(path, w, h, levels):
+    """an RGBA8 DDS (legacy header, 32-bit RGBA masks) with these levels' pixels, the top level first"""
+    hdr = struct.pack("<4sIIIIIII44x", b"DDS ", 124, 0x1 | 0x2 | 0x4 | 0x1000 | 0x20000, h, w, w * 4, 0, len(levels))
+    pf = struct.pack("<IIIIIIII", 32, 0x41, 0, 32, 0xFF, 0xFF00, 0xFF0000, 0xFF000000)
+    caps = struct.pack("<IIIII", 0x1000 | 0x8 | 0x400000, 0, 0, 0, 0)
+    open(path, "wb").write(hdr + pf + caps + b"".join(levels))
+
+
 def main():
     dest, dumps = sys.argv[1], sys.argv[2]
     mode = sys.argv[3] if len(sys.argv) > 3 else "rgba"
@@ -118,6 +130,23 @@ def main():
             px = bytes(b)
         if m in ("clear", "clearsome"):
             m = "rgba"
+        if m == "mtwin":
+            write_rgba(out, w, h, px)
+            parts = f[:-4].split("_")
+            if parts[2] != "m":
+                twin = "_".join(parts[:2] + ["m"] + parts[2:]) + ".png"
+                write_rgba(os.path.join(dest, twin), w, h, bytes(len(px)))
+            made["mtwin"] = made.get("mtwin", 0) + 1
+            continue
+        if m == "ddsarb":
+            levels, lw, lh = [px], w, h
+            while max(lw, lh) > 1 and len(levels) < 4:
+                lw, lh = max(lw // 2, 1), max(lh // 2, 1)
+                levels.append(bytes(lw * lh * 4))
+            os.remove(out) if os.path.exists(out) else None
+            write_dds(out[:-4] + ".dds", w, h, levels)
+            made["ddsarb"] = made.get("ddsarb", 0) + 1
+            continue
         if m == "la":
             kind = write_la(out, w, h, px) or "rgba"
         elif m == "pal":
@@ -125,13 +154,14 @@ def main():
         else:
             write_rgba(out, w, h, px)
             kind = "rgba"
-            if m == "mips":
+            if m in ("mips", "arbmips"):
                 lw, lh, lp, lvl = w, h, px, 0
                 while max(lw, lh) > 1 and lvl < 3:
                     lw, lh, lp = half(lw, lh, lp)
                     lvl += 1
-                    write_rgba(os.path.join(dest, f"{f[:-4]}_mip{lvl}.png"), lw, lh, lp)
-                kind = "mips"
+                    write_rgba(os.path.join(dest, f"{f[:-4]}_mip{lvl}.png"), lw, lh,
+                               lp if m == "mips" else bytes(len(lp)))
+                kind = m
         made[kind] = made.get(kind, 0) + 1
     if not made:
         sys.exit(f"no RGBA8 dumps in {dumps}")

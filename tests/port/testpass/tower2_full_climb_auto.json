@@ -2,7 +2,8 @@
  "desc": "The Paper Tower playbill climbed whole, floor 1 to 30 from the Start menu (no TTYD_TOWER_TEST jumps; the climber walks): every act's five scenes and its curtain-call battle, the obstacles (banners torn, springs vaulted, the spotlights, the curtain's switch), each act cleared with its coins and Star Pieces, the climb over at floor 30, the playbill's rewards (the whole climb, the gilded flats earned) and its results; then the gilded flats' row on the Modes page",
  "groups": [
   "tower2",
-  "tower2_full"
+  "tower2_full",
+  "release"
  ],
  "versions": [
   "us"

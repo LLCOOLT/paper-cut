@@ -20,9 +20,7 @@
   "press_until_control b 3000",
   "wait 60",
   "shot clip_start",
-  "goto 425 0 30",
-  "wait 30",
-  "hold up 4",
+  "walk_to npc ロテン２ 900",
   "wait 40",
   "shot gone_at_load",
   "press a",
@@ -67,11 +65,11 @@
  ],
  "log_must": [
   "^\\[input\\] setting world_entrances = 1",
-  "(?s)setting world_entrances = 1.*\\[world\\] pc_we_bill in gor_01: placed at",
-  "(?s)\\[world\\] pc_we_bill in gor_01: placed at.*\\[world\\] pc_we_bill: talk",
-  "(?s)setting mode_on_daily_seed = 0.*\\[world\\] pc_we_bill taken away in gor_01",
-  "(?s)setting mode_on_this_week = 1.*\\[world\\] pc_we_bill in gor_01: placed at",
-  "(?s)setting world_entrances = 0.*\\[world\\] pc_we_bill taken away in gor_01",
+  "(?s)setting world_entrances = 1.*\\[world\\] pc_we_bill in gor_01: the game's own host, its offer on",
+  "(?s)\\[world\\] pc_we_bill in gor_01: the game's own host, its offer on.*\\[world\\] pc_we_bill: talk",
+  "(?s)setting mode_on_daily_seed = 0.*\\[world\\] pc_we_bill in gor_01: the game's own host, its offer off",
+  "(?s)setting mode_on_this_week = 1.*\\[world\\] pc_we_bill in gor_01: the game's own host, its offer on",
+  "(?s)setting world_entrances = 0.*\\[world\\] pc_we_bill in gor_01: the game's own host, its offer off",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
@@ -79,8 +77,8 @@
   "No messages",
   "\\[world\\] the request lapsed",
   "\\[world\\] .*not placed",
-  "(?s)\\A(?:(?!setting world_entrances = 1).)*\\[world\\] pc_we_bill in gor_01: placed at",
-  "(?s)\\[world\\] pc_we_bill taken away in gor_01(?:(?!placed at).)*\\[world\\] pc_we_bill: talk"
+  "(?s)\\A(?:(?!setting world_entrances = 1).)*\\[world\\] pc_we_bill in gor_01: the game's own host, its offer on",
+  "(?s)\\[world\\] pc_we_bill in gor_01: the game's own host, its offer off(?:(?!placed at).)*\\[world\\] pc_we_bill: talk"
  ],
  "timeout": 600,
  "clip": {

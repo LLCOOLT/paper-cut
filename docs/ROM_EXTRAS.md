@@ -1,6 +1,6 @@
 # Paper Mario 64 extras
 
-With your own Paper Mario (N64) ROM linked (Settings > Games and mods > Your games > Link Paper Mario 64), Paper
+With your own Paper Mario (N64) ROM linked (Settings > Games and mods > Paper Mario 64 > Link Paper Mario 64), Paper
 Cut can use more of it. Everything here is read from your ROM's cache in your user folder while you play;
 nothing from the ROM is part of Paper Cut, and without a linked ROM none of it appears.
 
@@ -20,7 +20,7 @@ The muffled copies the game plays behind doors use the same songs.
 
 ## Enemies
 
-Settings > Games and mods > Paper Mario 64: bosses and world > **Paper Mario 64 enemies** at **In the modes** (off at first): Paper Mario's own
+Settings > Games and mods > PM64: foes and more > **Paper Mario 64 enemies** at **In the modes** (off at first): Paper Mario's own
 enemies come into every battle mode (below), drawn as their sprites from your ROM, with their names and Tattles
 from your ROM's text. Each one with a Thousand-Year Door cousin takes its place and fights with its cousin's moves (a
 Paper Mario Koopa Troopa fights as a Koopa Troopa); the ones with no cousin (Shy Guys, Clubbas, Duplighosts...) join
@@ -69,7 +69,7 @@ Doopliss unbeaten), keep their own units. The roguelike's Paper Mario 64 floors 
 | Putrid Piranha, Frost Piranha, Lava Bubble, Ember | Putrid Piranha, Frost Piranha, Lava Bubble, Ember |
 | Dry Bones, Magikoopa, Koopatrol, Hammer Bro | Dry Bones, Magikoopa, Koopatrol, Hammer Bro |
 
-Settings > Games and mods > Paper Mario 64: bosses and world > **Tattle Log: Paper Mario 64** lists the ones you have met in battle (kept in
+Settings > Games and mods > PM64: foes and more > **Tattle Log: Paper Mario 64** lists the ones you have met in battle (kept in
 `pm64_tattles.txt` in the user folder) with your ROM's Tattle for each.
 
 The Journal has a **Paper Mario** entry too (after Records): a book page for each of the enemies above, with
@@ -82,7 +82,7 @@ they're only in the draft when both players have a ROM linked.
 
 ### In the story
 
-Settings > Games and mods > Paper Mario 64: bosses and world > **Paper Mario 64 enemies** at **In the modes and every area they fit** (off at first;
+Settings > Games and mods > PM64: foes and more > **Paper Mario 64 enemies** at **In the modes and every area they fit** (off at first;
 **In the modes and Bowser's places** keeps them to Bowser's places): the story's own fights can have Paper Mario's enemies, the ones that fit each area: Goombas, Paragoombas and
 Spiked Goombas in Petal Meadows, Koopa Troopas and Fuzzies by the hills, Clefts in Boggly Woods, Hyper
 Goombas and Dayzees on Twilight Trail, Embers and Lava Bubbles in Pirate's Grotto, Ruff Puffs and Pokeys by
@@ -116,7 +116,7 @@ X-Naut Fortress, Duplighosts in the Palace of Shadow.
 
 ## Bosses
 
-Settings > Games and mods > Paper Mario 64: bosses and world > **Paper Mario 64 bosses** (off at first; any choice but Off): the boss rush ends with ten of Paper Mario's
+Settings > Games and mods > PM64: foes and more > **Paper Mario 64 bosses** (off at first; any choice but Off): the boss rush ends with ten of Paper Mario's
 bosses, and once the story is over each can be fought again from the Modes tab's **Boss refights**:
 Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, the Crystal
 King, Kammy Koopa and Bowser. Each is drawn as its sprite from your ROM, with its name and Tattle from your
@@ -142,7 +142,7 @@ otherwise).
 
 ### In their own chapters
 
-Settings > Games and mods > Paper Mario 64: bosses and world > **Paper Mario 64 bosses**: **In Rogueport** or **In
+Settings > Games and mods > PM64: foes and more > **Paper Mario 64 bosses**: **In Rogueport** or **In
 their chapters** (the default once your ROM is linked; one place or the other, never both). In their chapters, each boss waits as an optional fight in a room of the
 Thousand-Year Door chapter that matches its own Paper Mario chapter, paired as the soundtrack pairs the places
 (above):
@@ -182,9 +182,22 @@ Mario's HP and attack for a low level up to exactly Paper Mario's numbers at tha
 From the boss list, the board or Boss refights it scales the same way; in the boss rush they're as strong as the game's post-game: HP 2.5 times
 Paper Mario's, each hit 2 more than Paper Mario's. Not online or in a replay.
 
+### The dojo
+
+Settings > Games and mods > PM64: foes and more > **PM64 dojo** (on): The Master and his
+students Chan and Lee stand in Star Haven's front-west corner, drawn as their sprites from your ROM. Talk to any of
+them and The Master offers the next fight, in Paper Mario's order: **Chan**, **Lee**, then **The Master** three
+times. Their HP, attacks and lines are Paper Mario's: Chan's Shell Toss (a jump flips him onto his back for a turn),
+Lee taking your partner's shape (the Paper Mario partner it stands for) for a turn before his Flying Tackle, and The
+Master's three rounds of growing strength (50, 75 and 99 HP; his Strike, then Strike Twice, then Strike Thrice). They
+scale to Mario's level as the boss list's do. The fights are in a ring; a loss is no Game Over. Each first win gives a
+rank, as Paper Mario's dojo did: the First to Fourth Degree, then The Master's **Diploma**, which comes with a
+**Power Rush** badge. The First Degree and the Diploma are achievements. After the Diploma, The Master stays for
+training bouts, no reward again.
+
 ## Badges
 
-Settings > Games and mods > Paper Mario 64: bosses and world > **Paper Mario 64 badges**: Rowf comes from Toad Town to the Star Haven corner of
+Settings > Games and mods > PM64: foes and more > **Paper Mario 64 badges**: Rowf comes from Toad Town to the Star Haven corner of
 Rogueport's plaza (at the end of the partners' back row) and sells Paper Mario badges the Thousand-Year Door hasn't got, for
 coins. Their names, descriptions, BP and icons are your ROM's; Rowf is drawn as his sprite from it.
 
@@ -233,7 +246,7 @@ same either way.
 
 ## Tayce T.'s recipes
 
-Settings > Games and mods > Paper Mario 64: bosses and world > **Tayce T.'s recipes**: Zess T. cooks Paper Mario's dishes too, from Paper Mario's
+Settings > Games and mods > PM64: foes and more > **Tayce T.'s recipes**: Zess T. cooks Paper Mario's dishes too, from Paper Mario's
 own recipes (one ingredient, two ingredients with the Cookbook, and Tayce T.'s dishes cooked with something
 else). Their names, descriptions, icons and what they restore are your ROM's. Rowf, at the Star Haven corner of
 Rogueport's plaza, comes for them as well and sells the Paper Mario ingredients the game hasn't got.
@@ -271,7 +284,7 @@ sold (docs/SAVE_FILES.md).
 
 ## The partners in a paper look
 
-Settings > Games and mods > Paper Mario 64: link and partners > **TTYD look** (off at first; GitHub #58): the Paper Mario
+Settings > Games and mods > PM64: foes and more > **TTYD look** (off at first; GitHub #58): the Paper Mario
 partners drawn as Thousand-Year Door paper models, in the field, in battle, on the Party tab and around the world.
 Each is the Thousand-Year Door's own paper model of that partner (from your disc), posed part by part as their
 Paper Mario sprite moves, frame for frame, with the sprite's own face and features from your ROM. Tucked into his
@@ -292,9 +305,26 @@ Where a model can't be made (a disc file missing), that partner is their sprite 
 Draw only: nothing about play changes, and online each player sees their own choice. Watt's sparks stay light,
 not paper.
 
+## Star Haven
+
+A room of Paper Cut's own, reached by the signboard in the Star Haven corner of Rogueport's plaza (from Petal
+Meadows on): a plaza of starred cream tiles floating on clouds under a twilight sky, a round dais at its back with a
+great gold star turning over it, a colonnade and a balustrade round its back half, and a walkway with star lamps out
+of each side, both back to the plaza. Its shape is Paper Cut's own; its textures are made on your device from your
+own Thousand-Year Door disc (tiles, gold, marble and clouds from Poshley Heights, the Palace of Shadow and other
+rooms, recoloured), so neither game's files are in Paper Cut's.
+
+- With your ROM linked and **Paper Mario 64 at home in the story** on, the Paper Mario partners you have met wait on
+  an arc before the dais: talk to one and they come along. Rowf's badge shop and the boss list's board stand on
+  either side, and the bosses you have beaten wait at the back as memories (above). The first visit opens with a
+  short scene. With either Paper Mario 64 **Soundtrack** choice, the room plays Paper Mario's own Star Haven theme
+  from your ROM; otherwise the Thousand-Year Door chamber's theme.
+- With your Super Paper Mario disc linked and **Super Paper Mario bosses** on, its bosses wait there to be fought
+  again. That needs no Paper Mario ROM: the room opens for either.
+
 ## The partners around the world
 
-**Partners around the world** (with Games and mods > Paper Mario 64: link and partners > **Paper Mario 64 partners** on;
+**Partners around the world** (with Games and mods > Paper Mario 64 > **Paper Mario 64 partners** on;
 GitHub #82): each Paper Mario partner who has joined but isn't in your party now (not your pick for their TTYD
 partner's place) waits in a place of the Thousand-Year Door that suits them, drawn as themselves and idling on
 their own animations. Talk to one for a word and to bring them along; the one they replace goes to their own
@@ -338,7 +368,7 @@ writes it:
 
 ## Small touches
 
-- **Star Spirits** (Settings > Games and mods > Paper Mario 64: link and partners > Paper Mario 64 Star Spirits, on): while Mario does a Special move,
+- **Star Spirits** (Settings > Games and mods > Paper Mario 64 > Paper Mario 64 Star Spirits, on): while Mario does a Special move,
   one of the seven Star Spirits looks on from the top of the screen, each Special its own.
 - **Paper Mario 64 look** (the Start menu's Wardrobe, under Mario, with a ROM linked): Mario drawn as his Paper
   Mario sprite, in the field and in battle, as tall as TTYD's Mario (the Paper Mario 64 partners and enemies keep

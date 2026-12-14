@@ -2,7 +2,8 @@
  "desc": "The badge builder's rules, through TTYD_BADGE_BUILD's steps in Rogueport (no menus): refused, two of one badge, Simplifier with Unsimplifier (they undo each other), an unused badge, too few coins, too few Star Pieces; then made, paid in coins (Power Jump + Charge, 2 BP, 20 coins) and in Star Pieces (Multibounce + Shrink Stomp, 1 Star Piece), Spike Shield + Simplifier at 3 BP (4, a quarter off, never under Spike Shield's own 3); worn, three combined badges, the fourth refused (at most 3); one split back; Spike Shield worn plain, so the combined one carrying it is refused (an effect that works once); the builder turned off splits every combined badge back",
  "groups": [
   "badges",
-  "badge_builder"
+  "badge_builder",
+  "release"
  ],
  "versions": [
   "us"

@@ -3,7 +3,8 @@
  "groups": [
   "remake_look",
   "labs_grad",
-  "menus"
+  "menus",
+  "release"
  ],
  "versions": [
   "us"

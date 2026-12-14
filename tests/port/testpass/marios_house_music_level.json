@@ -1,7 +1,8 @@
 {
  "desc": "Playtest report (Mario's house music very loud): a new file from the title, the opening's Mario's house (aaa_00) with the remake's music on, its music recorded through the letter scene; its level is checked against the other tracks' (the music log names the file and its volumes). Shots: the house",
  "groups": [
-  "levelup_fix"
+  "levelup_fix",
+  "release"
  ],
  "versions": [
   "us"

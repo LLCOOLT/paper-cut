@@ -3,7 +3,8 @@
  "groups": [
   "pm64",
   "pm64_npcs",
-  "lab_pm64_npcs"
+  "lab_pm64_npcs",
+  "release"
  ],
  "versions": [
   "us"

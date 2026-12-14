@@ -2,7 +2,8 @@
  "desc": "GitHub #79: rooms on a player's record with no way in known (the Glitz Pit's office, storage room, minor-league locker room and vents, reached by the story's own map changes from rooms not next door) are let through their first way in; the record as it is (not every room counted as Mario's), every Glitzville room asked for after the game, each trip landing with Mario in control",
  "groups": [
   "travel",
-  "travel_sweep"
+  "travel_sweep",
+  "release"
  ],
  "versions": [
   "us"

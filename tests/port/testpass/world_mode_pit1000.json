@@ -13,7 +13,7 @@
   "TTYD_LABS": "all,-pm64_integration,-playbill",
   "TTYD_SET_world_entrances": "1",
   "TTYD_SET_mode_on_pit1000": "0",
-  "TTYD_PAUSE_ROW": "Modes/Shown/Pit of 1000|Modes/Battles/Pit of 1000"
+  "TTYD_PAUSE_ROW": "Modes/Shown/Pit of 1000|Modes/Runs/Pit of 1000"
  },
  "input": [
   "wait_seq 2 3000",
@@ -89,7 +89,7 @@
  ],
  "log_must": [
   "\\[pause\\] row 'Modes/Shown/Pit of 1000(\\|[^']*)?': the cursor on it",
-  "(?s)setting mode_on_pit1000 = 1.*\\[pause\\] row 'Modes/Battles/Pit of 1000': the cursor on it",
+  "(?s)setting mode_on_pit1000 = 1.*\\[pause\\] row 'Modes/Runs/Pit of 1000': the cursor on it",
   "\\[world\\] pc_we_pit offers: (?!.*Pit of 1000)",
   "(?s)setting mode_on_pit1000 = 1.*\\[world\\] pc_we_pit offers: [^\\n]*Pit of 1000",
   "^\\[input\\] end$"
@@ -99,7 +99,7 @@
   "No messages",
   "\\[world\\] the request lapsed",
   "\\[world\\] .*not placed",
-  "\\[pause\\] row 'Modes/Battles/Pit of 1000': not found",
+  "\\[pause\\] row 'Modes/Runs/Pit of 1000': not found",
   "(?s)\\A(?:(?!setting mode_on_pit1000 = 1).)*\\[world\\] pc_we_pit offers: [^\\n]*Pit of 1000"
  ],
  "timeout": 600,

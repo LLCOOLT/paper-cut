@@ -32,8 +32,8 @@
  ],
  "log_must": [
   "^\\[charpack\\] example\\.cutout \\(ModRows_Cutout\\.zip, Cut-out\\) loaded: plays as mario",
-  "^\\[play-as\\] field: Mario M_S_1 7 M_S_1$",
-  "^\\[play-as\\] field: Mario M_W_1 7 M_W_1$"
+  "^\\[play-as\\] field: Mario M_S_1 4 M_S_1$",
+  "^\\[play-as\\] field: Mario M_W_1 4 M_W_1$"
  ],
  "log_must_not": [
   "OSPanic",

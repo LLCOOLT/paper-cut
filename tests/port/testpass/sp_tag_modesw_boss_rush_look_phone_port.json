@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag modesw_boss_rush (Boss rush's on/off switch in Field > Modes (its entrance in the world with it)): its row in the Start menu's Settings tab, on a phone upright (the touch build), in English: the row (its tag beside its name) and after one press",
+ "desc": "Feature modesw_boss_rush, out of Experimental (Boss rush's on/off switch in Field > Modes (its entrance in the world with it)): its row in the Start menu's Settings tab, on a phone upright (the touch build), in English: the row (no Experimental tag beside its name) and after one press",
  "groups": [
   "presentation_matrix",
   "sp_tag",

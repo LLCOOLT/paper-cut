@@ -719,7 +719,10 @@ class Evaluator:
                 g = groups[gi]
                 if vis[g.vis]:
                     nv = node[g.node:g.node + NODE_SIZE]
-                    if g.ssc:
+                    if g.ssc >= 2:  # (a Sticker Star model's: 2 + the group whose scale is taken off, animdrv.c)
+                        pn = groups[g.ssc - 2].node
+                        m = joint_matrix(nv, tuple(node[pn + 3:pn + 6]))
+                    elif g.ssc:
                         if parent == -1 or not groups[parent].ssc:
                             s = (1.0, 1.0, 1.0)
                         else:

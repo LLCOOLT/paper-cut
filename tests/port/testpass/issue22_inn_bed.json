@@ -2,7 +2,8 @@
  "desc": "Issue #22: the Rogueport inn's rest in widescreen after chapter 7 (Luigi upstairs): the bed shots in 4:3 bars, no head by the bed",
  "groups": [
   "world",
-  "scenes"
+  "scenes",
+  "release"
  ],
  "versions": [
   "us"

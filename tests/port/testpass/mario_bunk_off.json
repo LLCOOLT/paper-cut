@@ -3,7 +3,8 @@
  "groups": [
   "places_060",
   "gh81",
-  "special"
+  "special",
+  "release"
  ],
  "versions": [
   "us"
@@ -14,7 +15,8 @@
   "TTYD_EXIT_FRAMES": 5000
  },
  "settings": {
-  "fast_travel": 1
+  "fast_travel": 1,
+  "mario_bunk": 0
  },
  "input": [
   "wait 240",

@@ -2,7 +2,8 @@
  "desc": "Smoke: 59 settings from 0.4.x that no other scenario turns on, all on at once, over a walk in Rogueport's plaza with the partner out (no crash, stall, NaN polygon or stuck story)",
  "groups": [
   "smoke",
-  "settings"
+  "settings",
+  "release"
  ],
  "versions": [
   "us",

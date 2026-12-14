@@ -1,7 +1,8 @@
 {
  "desc": "The story's boss fight, Gloomtail, fought for real (TTYD_HANDS: no god mode, no auto-battle, the action commands pressed on their cue), segment 86_gloomtail on Aurora off screen from its checkpoint: every fight in pictures, each story step in pictures, and a review clip of the finish of the boss fight; written by tools/port/gen_fullrun_scenarios.py",
  "groups": [
-  "storyboss"
+  "storyboss",
+  "release"
  ],
  "versions": [
   "us"

@@ -1,5 +1,5 @@
 {
- "desc": "Super Paper Mario's soundtrack (a Lab) on the tester's own disc ($PAPERCUT_SPM_DISC; skipped without it), the 11-27 places (owner 11-27): Mario's house (aaa, both its tracks) plays Lineland Road (map_stg1_1), Bowser's first stage and its hurry (kpa, BGM_STGK_FIELD1 and _UP1/_UP2) Lineland Road, his second (BGM_STGK_FIELD3 and _UP1) the Tile Pool (map_stg3_water1), his star (BGM_STGK_FIELD2, kpa_bgm_change's invincibility track) SPM's star theme (evt_star1), a stage cleared (BGM_FF_KUPPA_GOAL1) SPM's chapter clear (sys_stage_clear_E3), the Pit of 100 Trials (jon) the Flipside Pit's (map_100f), the Pianta Parlor's games (yuu) the Flipside Arcade (map_yuugizyou1); the same tracks outside those places keep the default map. Checked by the lookup each room makes ($TTYD_SPM_MUSIC_CHECK) and played for real on a Pit floor (jon_01)",
+ "desc": "Super Paper Mario's soundtrack (a Lab) on the tester's own disc ($PAPERCUT_SPM_DISC; skipped without it), the 11-27 places: Mario's house (aaa, both its tracks) plays SPM's own house theme (evt_mario_house1, 12-04), Bowser's first stage and its hurry (kpa, BGM_STGK_FIELD1 and _UP1/_UP2) Lineland Road, his second (BGM_STGK_FIELD3 and _UP1) the Tile Pool (map_stg3_water1), his star (BGM_STGK_FIELD2, kpa_bgm_change's invincibility track) SPM's star theme (evt_star1), a stage cleared (BGM_FF_KUPPA_GOAL1) SPM's chapter clear (sys_stage_clear_E3), the Pit of 100 Trials (jon) the Flipside Pit's (map_100f), the Pianta Parlor's games (yuu) the Flipside Arcade (map_yuugizyou1); the same tracks outside those places keep the default map. Checked by the lookup each room makes ($TTYD_SPM_MUSIC_CHECK) and played for real on a Pit floor (jon_01)",
  "groups": [
   "audio",
   "spm"
@@ -21,8 +21,8 @@
  },
  "log_must": [
   "^\\[spm\\] TTYD_SPM_SOURCE: linked",
-  "^\\[spm\\] music check: BGM_EVT_MARIO_HOUSE1 in aaa_00: map_stg1_1_44k_e_lp$",
-  "^\\[spm\\] music check: BGM_EVT_MARIO_HOUSE2 in aaa_00: map_stg1_1_44k_e_lp$",
+  "^\\[spm\\] music check: BGM_EVT_MARIO_HOUSE1 in aaa_00: evt_mario_house1_44k_lp$",
+  "^\\[spm\\] music check: BGM_EVT_MARIO_HOUSE2 in aaa_00: evt_mario_house1_44k_lp$",
   "^\\[spm\\] music check: BGM_STGK_FIELD1 in kpa_01: map_stg1_1_44k_e_lp$",
   "^\\[spm\\] music check: BGM_STGK_FIELD1_UP1 in kpa_01: map_stg1_1_44k_e_lp$",
   "^\\[spm\\] music check: BGM_STGK_FIELD1_UP2 in kpa_01: map_stg1_1_44k_e_lp$",

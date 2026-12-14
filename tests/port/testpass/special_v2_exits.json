@@ -3,7 +3,8 @@
  "groups": [
   "special",
   "gh48",
-  "special_v2"
+  "special_v2",
+  "release"
  ],
  "versions": [
   "us"

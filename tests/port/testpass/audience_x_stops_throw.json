@@ -3,7 +3,8 @@
  "groups": [
   "battles",
   "menus",
-  "gh60"
+  "gh60",
+  "release"
  ],
  "versions": [
   "us"

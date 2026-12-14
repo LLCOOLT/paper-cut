@@ -13,7 +13,8 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
-  "TTYD_SET_second_player": "0"
+  "TTYD_SET_second_player": "1",
+  "TTYD_SCRIPT_PADS_JOIN": "1"
  },
  "input": "tests/port/input/mp_coop_late_join.txt",
  "timeout": 240,

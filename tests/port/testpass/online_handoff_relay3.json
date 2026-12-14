@@ -1,5 +1,5 @@
 {
- "desc": "the host hand-off with three players: the host passes the relay room to player 3 (a peer's place); player 3's game hosts with the host's session, player 2 sees its host come back (the same session: 'The room is moving to ...' while it waits, no 'welcome back', no room's end) and keeps seat 2, the old host takes player 3's old place and is back in Mario's seat, player 3's own seat its again; the same progress at the end",
+ "desc": "the host hand-off with three players: the host passes the relay room to player 3 (a peer's place); player 3's game hosts with the host's session, player 2 sees its host come back (the same session: 'The room is moving to ...' while it waits, no 'welcome back', no room's end) and keeps seat 2, player 3, the host now, takes Mario's seat and the old host takes player 3's old place and its seat 3; the same progress at the end",
  "groups": [
   "online"
  ],
@@ -69,7 +69,8 @@
      "handoff: the go: this game takes the room",
      "handoff: the room's save loaded and the room hosted with the host's session",
      "co-op: player 2 is back: seat 2 again",
-     "co-op: player 3 is back: seat 1 again \\(the host to seat 3\\)"
+     "handoff: the room's save loaded and the room hosted with the host's session \\(the old host's seat this game's, players 2-4 to seats 2 3 0, this game's 1\\): on",
+     "co-op: player 3 is back: seat 3 again"
     ],
     "log_must_not": [
      "\\] f[0-9]+ end: "

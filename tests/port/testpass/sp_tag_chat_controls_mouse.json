@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag chat_controls (chat's cooldown, harmful effects and Chat page): its row reached and changed by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row), out to the field (4:3)",
+ "desc": "Feature chat_controls, out of Experimental (chat's cooldown, harmful effects and Chat page): its row reached and changed by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",

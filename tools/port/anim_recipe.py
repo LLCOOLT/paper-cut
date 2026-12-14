@@ -28,6 +28,16 @@ is, never committed.
           (degrees) added, sx sy sz multiplied; [frame, value, ease]: "auto"
           (smooth), "linear" or "step"
 
+A recipe's "tex" (optional, for from_model's animations: the other model's
+texture binds differ, Patty's c_lp_hannya from the Spania's c_hannya): the
+other model's texture switches by image name. Where its animation shows a slot
+another image than its own rest, this model's slot shows the image of the same
+name (the file's base name, "R_me.2"), or of the name "tex" maps it to; a name
+mapped to "" or one this model hasn't: the slot's own rest image. Scrolls are
+added to this model's rest.
+
+  "tex": {"wa.2": "", "R_me.3": ""}
+
 Retarget by kind: every animation of Mario's (anim_parity.py's 196) from the
 model's disc animation of its kind (luigi_pc.c plainMove: stand, walk, run,
 jump up and down, talk, hurt, attack), fitted to Mario's length and loop,
@@ -253,15 +263,54 @@ def _track(pts):
 
 # ----------------------------------------------------------------- make ----
 
-def make(pose, name, spec):
-    """the animation `name` a recipe entry makes (ttyd_anim.Anim)"""
+def tex_name(pose, img):
+    """the base name of the texture bind img ("hara/hannya/tex/R_me.2.tga" -> "R_me.2"), or None"""
+    binds = pose.tables["texBinds"]
+    if not 0 <= img < len(binds):
+        return None
+    n = T._cstr(bytes(binds[img][12:64])).replace("\\", "/").rsplit("/", 1)[-1]
+    return n[:-4] if n.lower().endswith(".tga") else n
+
+
+def tex_remap(pose, other, tex, tmap):
+    """another model's texture slots (tex: [bind, s, t] each, as Evaluator.at_key) as this model's, by image
+    name (the recipe's "tex")"""
+    rest = T.Evaluator(pose).base_tex
+    orest = T.Evaluator(other).base_tex
+    data = [struct.unpack(">2i", r)[0] for r in pose.tables["texData"]]
+    odata = [struct.unpack(">2i", r)[0] for r in other.tables["texData"]]
+    names = {}
+    for i in range(len(pose.tables["texBinds"])):
+        names.setdefault(tex_name(pose, i), i)
+    out = []
+    for v in range(len(rest)):
+        r = rest[v]
+        if v >= len(orest) or v >= len(tex):
+            out.append([r[0], r[1], r[2]])
+            continue
+        o, c = orest[v], tex[v]
+        bind = r[0]
+        if c[0] != o[0] and v < len(odata) and v < len(data):
+            n = tex_name(other, odata[v] + c[0])
+            n = tmap.get(n, n) if n is not None else None
+            if n and n in names and 0 <= names[n] - data[v] <= 255:
+                bind = names[n] - data[v]
+        out.append([bind, r[1] + (c[1] - o[1]), r[2] + (c[2] - o[2])])
+    return out
+
+
+def make(pose, name, spec, tex=None):
+    """the animation `name` a recipe entry makes (ttyd_anim.Anim); tex: the recipe's "tex" (from_model's
+    texture switches by image name), or None"""
+    other = None
     if spec.get("from_model"):
         # another model's animation of the same rig (Sushie from Cheep Cheep's c_puku): its keys on this model's
         # rest, as the game's maker does (anim_recipe_pc.c sLoader); LOADER(name) -> that model's bytes
         if LOADER is None:
             raise ValueError("%s: from_model %s, but no LOADER (anim_recipe.LOADER = disc reader)" % (
                 name, spec["from_model"]))
-        src = T.PoseFile.parse(LOADER(spec["from_model"])).anim(spec["from"])
+        other = T.PoseFile.parse(LOADER(spec["from_model"]))
+        src = other.anim(spec["from"])
     else:
         src = pose.anim(spec["from"])
     if not src.keys:
@@ -370,6 +419,10 @@ def make(pose, name, spec):
     rest = [struct.unpack(">3f", r) for r in pose.tables["pos"]]
     ev0 = T.Evaluator(pose)
     prev_vis, prev_tex = list(ev0.base_vis), [list(x) for x in ev0.base_tex]
+    by_name = other is not None and tex is not None
+    if by_name:
+        oev = T.Evaluator(other)
+        otex = [oev.at_key(src, k)[3] for k in range(len(src.keys))]
     for j, s in enumerate(sig):
         cur_pos = cur.morph(s)
         q = [tuple(int(round((cur_pos[v][c] - rest[v][c]) * 16)) for c in range(3)) for v in range(len(rest))]
@@ -378,17 +431,19 @@ def make(pose, name, spec):
             if any(d):
                 out.keys[j].pos[v] = d
         prev_pos = q
-        vis, tex = cur.vis_tex(s)
+        vis, slots = cur.vis_tex(s)
+        if by_name:
+            slots = tex_remap(pose, other, otex[cur.segment(s)[0]], tex)
         for v in range(len(vis)):
             if vis[v] != prev_vis[v]:
                 out.keys[j].vis[v] = ((vis[v] - prev_vis[v] + 128) & 0xFF) - 128
         last = 0
-        for slot in range(len(tex)):
-            t0, t1 = prev_tex[slot], tex[slot]
+        for slot in range(len(slots)):
+            t0, t1 = prev_tex[slot], slots[slot]
             if t0[0] != t1[0] or t0[1] != t1[1] or t0[2] != t1[2]:
                 out.keys[j].tex.append((slot - last, (t1[0] - t0[0]) & 0xFF, t1[1] - t0[1], t1[2] - t0[2], 0))
                 last = slot
-        prev_vis, prev_tex = list(vis), [list(x) for x in tex]
+        prev_vis, prev_tex = list(vis), [list(x) for x in slots]
     import char_motions
     out.bbox = char_motions.anim_bbox(pose, out)
     return T.Anim.parse(name, out.build())  # (through the bytes: what the game reads)
@@ -415,9 +470,9 @@ def retarget_specs(pose, recipe=None):
     return out
 
 
-def apply(pose, specs):
-    """the model with the new animations (an animation of the same name replaced)"""
-    new = {name: make(pose, name, spec) for name, spec in specs.items()}
+def apply(pose, specs, tex=None):
+    """the model with the new animations (an animation of the same name replaced); tex: the recipe's tex map"""
+    new = {name: make(pose, name, spec, tex) for name, spec in specs.items()}
     anims = []
     for a in pose.anims:
         if a.name in new:
@@ -441,7 +496,7 @@ def make_pick(model, recipe, name):
     character are the pick's too), 32-aligned; byte for byte what the game makes ($TTYD_PLAY_AS_DUMP)"""
     pose = T.PoseFile.parse(model)
     specs = dict(recipe["anims"])
-    p = apply(pose, specs)
+    p = apply(pose, specs, recipe.get("tex"))
     p.set_names(file_name=name)
     data = p.build()
     ok, why = T.check_model(data, lambda n: n in specs)
@@ -504,8 +559,18 @@ def cinc_text(recipe, symbol, source):
         out.append('    {"%s", "%s", %d, %s, %s, %d, %s, %d, %d, %d, %d, %d%s},' % (
             a[0], a[1], a[2], _cnum(a[3]), _cnum(a[4]), a[5], _cnum(a[6]), a[7], a[8], a[9], a[10], a[11], fm))
     out.append("};")
-    out.append('static const PortRecipe %s = {"%s", %sAnims, %d, %sTracks, %sPoints};' % (
-        s, recipe["model"], s, len(anims), s, s))
+    tex = recipe.get("tex")
+    if tex is None:
+        out.append('static const PortRecipe %s = {"%s", %sAnims, %d, %sTracks, %sPoints};' % (
+            s, recipe["model"], s, len(anims), s, s))
+        return "\n".join(out) + "\n"
+    # (the "tex" map, from_model's switches by image name: pairs, from then to; only when given, so the tables
+    # before it stay as they were)
+    out.append("static const char* const %sTex[] = {" % s)
+    out += ['    "%s", "%s",' % (k, v) for k, v in tex.items()] or ['    "", "",']
+    out.append("};")
+    out.append('static const PortRecipe %s = {"%s", %sAnims, %d, %sTracks, %sPoints, 1, %sTex, %d};' % (
+        s, recipe["model"], s, len(anims), s, s, s, len(tex)))
     return "\n".join(out) + "\n"
 
 
@@ -574,7 +639,7 @@ def cmd_make(a):
     src = _source(a.src)
     pose = T.PoseFile.parse(src.read("a/" + recipe["model"]))
     specs = retarget_specs(pose, recipe) if a.retarget else dict(recipe["anims"])
-    p = apply(pose, specs)
+    p = apply(pose, specs, recipe.get("tex"))
     data = p.build()
     ok, why = T.check_model(data, lambda n: n in specs)
     if not ok:

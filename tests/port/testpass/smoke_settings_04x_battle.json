@@ -3,7 +3,8 @@
  "groups": [
   "smoke",
   "settings",
-  "battle"
+  "battle",
+  "release"
  ],
  "versions": [
   "us",

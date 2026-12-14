@@ -80,7 +80,9 @@
     },
     "input": [
      "wait_peer here 6000",
-     "wait 900",
+     "wait_peer paused 9000",
+     "wait_peer unpaused 9000",
+     "wait 60",
      "shot clip_start",
      "press start",
      "wait 60",

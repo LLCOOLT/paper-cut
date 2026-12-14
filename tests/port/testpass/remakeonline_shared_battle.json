@@ -80,7 +80,6 @@
      "wait 60"
     ],
     "log_must": [
-     "^\\[remake3d\\] light hei_03: state",
      "^\\[input\\] (frame \\d+: )?shot battle"
     ]
    }

@@ -2,7 +2,8 @@
  "desc": "Petal Meadows east (story 70, Goombella along): the area's battle 0, its command menu and a jump with its action command (battle_hei_00 before: it never left hei_00's arrival scene); waits on events, not frames: the room ready, Mario's command menu taking input with the ring at rest on Jump (the menu still), Goombella's menu taking input after the jump, its ring given half a second to open (the turn still)",
  "groups": [
   "baseline",
-  "battles"
+  "battles",
+  "release"
  ],
  "env": {
   "TTYD_MAP": "hei_01",

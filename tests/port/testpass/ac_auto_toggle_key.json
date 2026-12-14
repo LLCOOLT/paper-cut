@@ -1,5 +1,5 @@
 {
- "desc": "Automatic action commands on and off by a binding (#89's follow-up; K bound for the test, none by default): in Rogueport (gor_01) with attacks on Wider windows and guards off, K once turns both to Automatic with a notice, K again puts back what they were (Wider windows, off) with a notice. Stills of each notice",
+ "desc": "Automatic action commands on and off by a binding (#89's follow-up; K bound for the test, O by default): in Rogueport (gor_01) with attacks on Wider windows and guards off, K once turns both to Automatic with a notice, K again puts back what they were (Wider windows, off) with a notice. Stills of each notice",
  "groups": [
   "ac_auto"
  ],

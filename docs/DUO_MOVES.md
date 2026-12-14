@@ -75,3 +75,5 @@ Who presses what:
 - **One player** (Always without a second player, and each side of a versus fight): A for Mario and B for the partner, as in the Mario & Luigi games.
 
 Accessibility → Action commands → **Action commands: attacks** counts here too: **Wider windows** doubles the windows and lowers the mashing's marks, **Automatic** plays both perfectly. The Simplifier badge widens the window of the one wearing it, and an Auto Command badge ([DIRECTORS_CUT.md](DIRECTORS_CUT.md)) plays its wearer's half. Accessibility → Mashing and speed → **Hold instead of mashing** works for the mashing.
+
+**Faster action commands** (Accessibility → Action commands → inside Action commands: attacks, off by default) brings back the quick timings of 0.6.0 for Bros. Attacks, team attacks and the Paper Mario 64 partners' moves: less time to see each press coming and tighter windows. Off, each beat gives a fair warning before it, made for people's reaction time.

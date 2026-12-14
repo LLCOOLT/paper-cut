@@ -17,7 +17,8 @@
   "TTYD_AUTO_TEXT": 1,
   "TTYD_GOD": 1,
   "TTYD_EXIT_FRAMES": 5400,
-  "TTYD_LABS": "online_own"
+  "TTYD_LABS": "online_own",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "link": "relay",
@@ -27,6 +28,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": 1,
+     "TTYD_SET_lab_online_own": "1",
      "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63",
      "TTYD_UI_OVERLAP": 1
     },
@@ -118,7 +120,9 @@
      "co-op: the host went to gor_02",
      "\\[flows\\] FAIL"
     ],
-    "env": {}
+    "env": {
+     "TTYD_SET_lab_online_own": "1"
+    }
    }
   ],
   "check": {

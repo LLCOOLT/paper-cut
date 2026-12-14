@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag badge_sources (Badges v2's page of where each new badge comes from): its row reached and changed by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row), out to the field (4:3)",
+ "desc": "Feature badge_sources, out of Experimental (Badges v2's page of where each new badge comes from): its row reached and changed by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",

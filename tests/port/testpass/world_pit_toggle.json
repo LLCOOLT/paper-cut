@@ -1,7 +1,8 @@
 {
  "desc": "Modes in the world, off and on: pc_we_pit in tik_06 is not there while the setting is off (from the room's load: no prompt), comes back at once when it is turned on and talks, and is gone at once when it is turned off again; with each of its modes' own switches off (pit1000, rogue, paper_tower) it is gone at once too, and back when they are on",
  "groups": [
-  "world_entrances"
+  "world_entrances",
+  "release"
  ],
  "versions": [
   "us"

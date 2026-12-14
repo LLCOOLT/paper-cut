@@ -2,7 +2,8 @@
  "desc": "Spin Dash with Speedy Spin worn (#51) in Rogueport's plaza (no enemies to meet): a tap of L from a run with the stick held right through the spin's end, a longer and faster spin than pm64_spin_dash's; he runs straight on as it ends, the stick never let go (control back, the run's pace), then stands once it is let go; compare its logged distance with pm64_spin_dash's",
  "groups": [
   "pm64",
-  "pm64_spin"
+  "pm64_spin",
+  "release"
  ],
  "versions": [
   "us"

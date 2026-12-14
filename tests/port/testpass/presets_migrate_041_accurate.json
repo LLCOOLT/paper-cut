@@ -17,7 +17,7 @@
  },
  "log_must": [
   "\\[presets\\] Console-accurate mode on: the settings left as they are",
-  "\\[presets\\] away from default:.* captions=1"
+  "\\[setup\\] away from default:.* captions=1"
  ],
  "log_must_not": [
   "\\[presets\\] .* applied"

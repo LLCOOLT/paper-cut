@@ -9,6 +9,7 @@
   "TTYD_PARTY": 0,
   "TTYD_GFX_STATS": 60,
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
   "TTYD_COMPANION_HOLD_MS": 8,
   "TTYD_GPU": "vulkan"
  },

@@ -1,6 +1,6 @@
 {
  "desc": "The start after gpu_start_crash: gpu_start.txt still says Direct3D 12 was starting, so it is passed over from now on (skip=d3d12) and said so; Vulkan starts, draws the first frame (the starting line gone, the skip kept), the notice names both APIs and the next step (update the graphics driver); the crash's recovery screen, then Dismiss",
- "groups": ["gpu", "platform", "recovery"],
+ "groups": ["gpu", "platform", "recovery", "release"],
  "versions": ["us"],
  "user_from": "gpu_start_crash",
  "env": {"TTYD_RECOVERY_TEST": "dismiss:30", "TTYD_EXIT_FRAMES": 300},

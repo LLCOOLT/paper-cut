@@ -51,7 +51,7 @@
  ],
  "log_must": [
   "\\[pm64\\] Watt in 7's place",
-  "\\[pm64\\] Watt's static on \\(field, pose \\d+\\)",
+  "\\[pm64\\] Watt's sparks in the field: her sprite's own \\(row 8\\)",
   "\\[pm64\\] Watt's static on \\(battle, pose \\d+\\)",
   "^\\[input\\] end$"
  ],

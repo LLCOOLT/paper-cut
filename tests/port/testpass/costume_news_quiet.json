@@ -2,7 +2,8 @@
  "desc": "Costume polish (#15): the costumes a file has as it comes into play are only noted, never announced (TTYD_COSTUMES_ALL: all nine at once, no \"New costume in the Wardrobe\" notice); the Wardrobe's Costume row says how many of the nine this file has. Shots: the field (no notice), the Wardrobe on Costume (the Wardrobe is five rights from Mario; six landed on Multiplayer)",
  "groups": [
   "wardrobe",
-  "menus"
+  "menus",
+  "release"
  ],
  "versions": [
   "us"

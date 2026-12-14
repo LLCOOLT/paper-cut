@@ -11,7 +11,8 @@
  "settings": {
   "pm64_partners": 1,
   "pm64_join": 1,
-  "pm64_bosses": 1
+  "pm64_bosses": 1,
+  "pm64_boss_places": 0
  },
  "env": {
   "TTYD_PM64_ROM": "{pm64rom}",
@@ -25,8 +26,12 @@
  },
  "input": [
   "wait 240",
-  "walk_to -330 330 600",
-  "stick -127 0 60",
+  "walk_to -440 330 600",
+  "where",
+  "stick -127 0 20",
+  "press a",
+  "wait 30",
+  "press a",
   "wait_seq 4 3000",
   "wait 300",
   "end"

@@ -1,7 +1,8 @@
 {
  "desc": "Legend rank on, a file with every partner at Ultra and no Legend flag (as any save from before): every partner keeps the game's Ultra HP (Goombella 30 ... Ms. Mowz 25), and Goombella's move list is the game's four (no Legend move; the sweep uses all four)",
  "groups": [
-  "legend_rank"
+  "legend_rank",
+  "release"
  ],
  "versions": [
   "us"

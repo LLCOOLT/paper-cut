@@ -2,7 +2,8 @@
  "desc": "Effect blending at 144 Hz, a Petal Meadows battle (hei_01, the platform battle script): the battle's dust, stars and hits, every in-between frame checked ($TTYD_INTERP_CHECK)",
  "groups": [
   "interp",
-  "interp_check"
+  "interp_check",
+  "release"
  ],
  "versions": [
   "us"

@@ -1,7 +1,8 @@
 {
  "desc": "Play as Luigi, refight: A boss refight (Blooper) played in full with the pick (from moderun_refight; docs/PLAY_AS.md's modes table)",
  "groups": [
-  "playas_modes"
+  "playas_modes",
+  "release"
  ],
  "versions": [
   "us"

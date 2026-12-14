@@ -1,5 +1,5 @@
 {
- "desc": "SPM Pixl party (lab spm_pixl_party) by a controller: Slim's gate 4 in gor_01 (a narrow gap (MOBJ_EFF_laser) slipped through sideways). NOTE: the gate's coordinates in the code are still the placeholder 0 0 0 (the room's origin; pixl_slim_pc.c kGates), so this row walks there: it proves the ability, the pass-through and the reward, not the gate's final spot (re-aim the goto when the code places it). The room and the Pixl in the partner's place by env/settings, Mario walked 70 right of the origin (setup); pad X: the ability; the stick left through the gate: solved, its reward given (logged); stills of the gate, the ability and the reward",
+ "desc": "SPM Pixl party (lab spm_pixl_party) by a controller: Slim's gate 4 in gor_01, at its place: a laser curtain in the pocket between the barrels and the wall, under the wooden frame (340 0 -45). Mario walked 40 in front of it (setup); pad X: the ability; the stick up through the beams: solved, its reward given (logged); stills of the gate, the ability and the reward",
  "groups": [
   "cov_060",
   "lab_spm_pixl_party"
@@ -32,16 +32,16 @@
   "press_until_control b 1500",
   "dev pad 1 attach",
   "dev wait 30",
-  "goto 70 0 0",
+  "goto 340 20 -5",
   "dev wait 20",
-  "dev pad 1 left 4",
+  "dev pad 1 up 4",
   "dev wait 10",
   "shot clip_start",
   "shot 01_gate",
   "dev pad 1 x 4",
   "dev wait 60",
   "shot 02_ability",
-  "dev pad 1 left 50",
+  "dev pad 1 up 40",
   "dev wait 10",
   "shot 03_through",
   "dev wait 30",
@@ -57,7 +57,7 @@
   "04_reward"
  ],
  "log_must": [
-  "^\\[pixl\\] Slim: gate 4 \\(\\S+ kind \\d+\\) placed at ",
+  "^\\[pixl\\] Slim: gate 4 \\(\\S+ kind \\d+\\) placed at 340 0 -45$",
   "^\\[pixl\\] Slim: turns sideways$",
   "^\\[pixl\\] Slim: gate 4 solved$",
   "^\\[pixl\\] Slim: gate 4 reward -?\\d+$",
@@ -72,7 +72,8 @@
   "^\\[spm\\] Pixl \\S+: .* \\(no alias: the fallback\\)$",
   "\\[story\\] STUCK",
   "drawn-model change",
-  "reward refused"
+  "reward refused",
+  "not placed: no place"
  ],
  "timeout": 420,
  "clip": {

@@ -44,7 +44,7 @@
      "wait_seq 4 1500",
      "wait_seq 2 7000",
      "expect control 120",
-     "expect motion walk 60",
+     "expect moved 20 60",
      "watch 30",
      "release",
      "wait 300"
@@ -52,7 +52,7 @@
     "log_must": [
      "\\[input\\] frame \\d+: expect control: back after",
      "\\[input\\] frame \\d+: expect moved 20:",
-     "\\[input\\] frame \\d+: expect motion walk: ok after",
+     "(?s)\\[input\\] frame \\d+: expect moved 20:.*\\[input\\] frame \\d+: expect moved 20:",
      "seat 2's character walked by player 2's own game\\r?$(?:\\n.*)*?\\n.*seat 2's character walked by player 2's own game\\r?$(?:\\n.*)*?\\n.*seat 2's character walked by player 2's own game"
     ],
     "log_must_not": [

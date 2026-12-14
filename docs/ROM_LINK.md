@@ -18,12 +18,12 @@ Paper Mario 64 page, where the partners are turned on.
 
 **From the settings:**
 
-1. Settings > Games and mods > Your games > **Link Paper Mario 64**.
+1. Settings > Games and mods > Paper Mario 64 > **Link Paper Mario 64**.
 2. **Choose your Paper Mario ROM...** and pick the file (`.z64`, `.v64`, `.n64`; any byte order).
 3. Paper Cut checks that the file is a known retail release. A modified ROM or a hack isn't linked. When its N64
    header says it is Paper Mario, the refusal says which release it claims to be, so a patched, translated or
    badly dumped copy is told apart from another game.
-4. Turn on **Paper Mario 64 partners** (Settings > Games and mods > Paper Mario 64: link and partners), picking how they join.
+4. Turn on **Paper Mario 64 partners** (Settings > Games and mods > Paper Mario 64), picking how they join.
 
 The file picker is the same as the disc picker's, so this works on Windows, macOS, Linux, Android and iOS.
 
@@ -42,12 +42,12 @@ nothing from the ROM is in Paper Cut, its source or its releases.
 
 ## Unlinking
 
-Settings > Games and mods > Your games > Link Paper Mario 64 > **Unlink** deletes `pm64/rom_cache.bin`. You can
+Settings > Games and mods > Paper Mario 64 > Link Paper Mario 64 > **Unlink** deletes `pm64/rom_cache.bin`. You can
 also delete the `pm64` folder yourself. With no cache the partners are gone and everything is as before.
 
 ## A Paper Mario save
 
-Settings > Games and mods > Your games > **A Paper Mario save** (also in the Start menu's Settings): point Paper Cut at your
+Settings > Games and mods > Paper Mario 64 > **A Paper Mario save** (also in the Start menu's Settings): point Paper Cut at your
 emulator's save file for your own Paper Mario (Project64's or mupen64plus' `.fla`, RetroArch's `.srm`; any byte
 order) with **Choose your Paper Mario save...**, or put it in the user folder, its `pm64` folder or Downloads and
 check it from the list. Paper Cut reads it once, on this device, for Paper Mario's save block, and keeps only that
@@ -64,11 +64,11 @@ yours (with achievements on, once a file is loaded), and its plaque shows in the
   Bombette with Bobbery, Parakarry with Yoshi, Lakilester with Flurrie, Sushie and Bow with Vivian; Watt comes
   after chapter 4 and takes Ms. Mowz's place even if she hasn't joined (she isn't on the wheel then, and her own
   quest and joining are as ever: once she joins, both are there).
-- **Joining: won from their bosses.** Settings > Games and mods > Paper Mario 64: link and partners >
+- **Joining: won from their bosses.** Settings > Games and mods > Paper Mario 64 >
   **Paper Mario 64 partners** at **Won from their bosses**: each Paper Mario partner joins once you beat its Paper
   Mario boss, Goombario's Jr. Troopa, Kooper's the Koopa Bros., Bombette's their rematch, Parakarry's Tutankoopa,
   Bow's Tubba Blubba, Sushie's Lava Piranha, Lakilester's Huff N. Puff and Watt's General Guy. With
-  Settings > Games and mods > Paper Mario 64: bosses and world > **Paper Mario 64 bosses** at **In Rogueport** (or **Rogueport and their chapters**), each
+  Settings > Games and mods > PM64: foes and more > **Paper Mario 64 bosses** at **In Rogueport** (or **Rogueport and their chapters**), each
   boss waits in Rogueport once its partner's TTYD counterpart has joined (General Guy once chapter 4 is over);
   walk into it or talk to it to fight. Any time, the same fights are on **Paper Mario 64 bosses: list**. At
   **Join with their partner**, each joins with its TTYD counterpart instead, no boss needed. Either way a notice at the top
@@ -83,7 +83,7 @@ yours (with achievements on, once a file is loaded), and its plaque shows in the
   way; in the boss rush it's as strong as the game's post-game.
 - **Choosing them.** Hold Partner quick-swap for the **Partner wheel**: the Paper Mario partners are on it after
   your own. Picking one puts it in a TTYD partner's place; picking that TTYD partner brings them back. The
-  partner's face by your HP is theirs then (their sprite's head, from your ROM, with the white edge the game's own faces have), and Watt floats as he does in
+  partner's face by your HP is theirs then (their sprite's head, from your ROM, with the white edge the game's own faces have), and Watt floats as she does in
   Paper Mario.
 - **Whose place.** Each takes the place of the partner it joined with, and uses that partner's field ability,
   HP and rank, with a little of its own:
@@ -94,12 +94,12 @@ yours (with achievements on, once a file is loaded), and its plaque shows in the
   | Kooper | Koops | the shell |
   | Bombette | Bobbery | the blast |
   | Parakarry | Yoshi | ridden, he carries Mario: the flutter (hold A in the air) flies three times as far * |
-  | Watt | Ms. Mowz | finding hidden things; a dark room's gloom pushed back; hidden blocks near him spark |
+  | Watt | Ms. Mowz | finding hidden things; a dark room's gloom pushed back; hidden blocks near her spark |
   | Sushie | Vivian | the shadow; Mario swims on her back over deep water instead of falling in, and a jump off her back is high enough to climb back onto the shore (not in the boat's water: Pirate's Grotto and the rooms with boat panels) * |
   | Lakilester | Flurrie | his own: the button puts Mario on his cloud and takes him off it (not over spikes or lava); riding, Mario crosses spiked and burning floors unhurt and stops at spikes he walks into unhurt * |
   | Bow | Vivian | Outta Sight: Vivian's Veil (enemies don't notice Mario, and whatever passes over a hidden Mario passes him), with Mario standing see-through and Bow over him instead of the two sinking into a shadow |
 
-- **Field abilities** (Settings > Games and mods > Paper Mario 64: link and partners). The three marked * reach places their TTYD partner
+- **Field abilities** (Settings > Games and mods > Paper Mario 64). The three marked * reach places their TTYD partner
   can't, so they can skip parts of the game. **Full** (the default) keeps them. Every room of the game was checked
   for where they reach (its floors, walls, doors, pipes, blocks and items, and the story scripts that watch where
   Mario stands): none of those places holds a door or pipe out of the room or a story event the game needs, so
@@ -178,14 +178,14 @@ yours (with achievements on, once a file is loaded), and its plaque shows in the
 
 ## Sound effects
 
-With the ROM linked, Settings > Games and mods > Your games > **PM64 sounds** at **Its characters** (the default) gives the Paper Mario partners,
+With the ROM linked, Settings > Games and mods > PM64: foes and more > **PM64 sounds** at **Its characters** (the default) gives the Paper Mario partners,
 enemies, Star Spirits and the Star Haven corner Paper Mario's own sounds, played from your ROM by Paper Cut's
 own player for its sound effect scripts:
 
 - **The partners**, by the TTYD partner's sounds they stand in for: Goombario's jump, Headbonk, Tattle and
   Charge; Kooper's steps, shell spin-up, kick and swirl, and Fire Shell; Bombette's steps, fuse, Body Slam and
   her three blasts; Parakarry's wing flaps (for his steps and jumps), Sky Dive, Shell Shot and Air Raid; Watt
-  floating without a sound, his charge, Power Shock, Turbo Charge and Mega Shock; Sushie's steps, dive, Belly
+  floating without a sound, her charge, Power Shock, Turbo Charge and Mega Shock; Sushie's steps, dive, Belly
   Flop, Squirt, Water Block and Tidal Wave; Lakilester's cloud, Spiny Flip, Spiny Surge, Cloud Nine and
   Hurricane; Bow's vanishing and reappearing, Smack, Fan Smack, Outta Sight and Spook. In the field too: their
   steps and jumps, Kooper's shell, Bombette's fuse and blast, the rides, Sushie's dive.
@@ -200,7 +200,9 @@ replays play the same with it on or off, and with no ROM linked nothing changes.
 
 **PM64 sounds** at **Everywhere** goes further: Mario's jump (and the
 Stylish jump combo), his hammer, coins, hearts, flowers, Star Points, items, saving and the menus' cursor
-take Paper Mario's sounds too.
+take Paper Mario's sounds too. **PM64 jump and hammer**, in PM64 sounds' panel, gives Mario's jump and hammer
+Paper Mario's sounds on their own, whatever PM64 sounds is set to (on when Everywhere is picked; off, Everywhere
+keeps only the rest).
 
 ### For scripts and mods: Paper Mario's sounds by name
 

@@ -17,7 +17,8 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_BATTLE": 1,
   "TTYD_EXIT_FRAMES": 9000,
-  "TTYD_LABS": "online_own"
+  "TTYD_LABS": "online_own",
+  "TTYD_SET_lab_online_own": "1"
  },
  "settings": {
   "window_w": 1280,
@@ -32,7 +33,8 @@
     "role": "host",
     "backend": "offscreen",
     "env": {
-     "TTYD_SYNC_PICK": -1
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_SET_lab_online_own": "1"
     },
     "input": [
      "wait_peer here 6000",
@@ -82,7 +84,8 @@
      "wait 900"
     ],
     "env": {
-     "TTYD_MAP": "hei_02,e_bero"
+     "TTYD_MAP": "hei_02,e_bero",
+     "TTYD_SET_lab_online_own": "1"
     },
     "log_must": [
      "co-op: the host picked -1 \\(0, 0\\)",

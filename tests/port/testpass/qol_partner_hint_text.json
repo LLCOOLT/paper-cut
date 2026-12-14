@@ -2,7 +2,8 @@
  "desc": "Partner hint (#88): H in Rogueport with Goombella out after she joins; her speech window says the hint itself (Where next: Rogueport Sewers (3 Goomba Goons)), not the red No messages",
  "groups": [
   "qol",
-  "partner_hint"
+  "partner_hint",
+  "release"
  ],
  "versions": [
   "us"

@@ -6,8 +6,8 @@
     call outside the list, or the record's own "c key" line (Souvenir's);
   - it can be earned: a goal within what the game has (100 Star Pieces, 42 Shine Sprites, 30 troubles, 7 partners,
     level 99, a set's 31 bits; the card players, the raid's bosses, the Bros. Attacks, the Paper Tower's and the Pit of
-    1000's floors counted from their own tables), a feature it names (its lab) listed in settings_layout.cpp's kLabs
-    and not one of the stashed Play as picks, and Play as's set only Luigi, Peach and Bowser;
+    1000's floors counted from their own tables), a feature it names (its lab) listed in settings_layout.cpp's kLabs,
+    and Play as's set only Luigi, Peach and Bowser;
   - ids and names are unique.
 usage: check_achievements.py [REPORT]   (a testpass row's user_gen: REPORT in the run's user folder)
 Exit 1 with each problem listed; the report holds the table either way."""
@@ -19,9 +19,8 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LIST = os.path.join(REPO, "port", "src", "common", "achievements_pc.c")
 LANG = os.path.join(REPO, "port", "assets", "lang")
-ROW = re.compile(r'\{"(\w+)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*(K_\w+),\s*([^,]+),\s*(NULL|"\w+"),'
+ROW = re.compile(r'\{(\d+),\s*(\d+),\s*(T_\w+),\s*"(\w+)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*(K_\w+),\s*([^,]+),\s*(NULL|"\w+"),'
                  r'\s*([^,]+),\s*(C_\w+),\s*([^,]+),\s*(\w+)\s*(?:,\s*"(\w+)")?\s*\}', re.S)
-STASHED = {"goombella", "yoshi_pick", "vivian_pick", "spm_heroes"}
 
 
 def read(p):
@@ -36,9 +35,10 @@ def rows():
     body = re.sub(r'"\s*\n\s*"', "", body)
     out = []
     for m in ROW.finditer(body):
-        out.append(dict(id=m[1], name=m[2].replace('\\"', '"'), note=m[3].replace('\\"', '"'), kind=m[4],
-                        a=m[5].strip(), key=None if m[6] == "NULL" else m[6].strip('"'), b=m[7].strip(), cat=m[8],
-                        flags=m[9].strip(), lab=m[11]))
+        out.append(dict(num=int(m[1]), points=int(m[2]), type=m[3], id=m[4], name=m[5].replace('\\"', '"'),
+                        note=m[6].replace('\\"', '"'), kind=m[7], a=m[8].strip(),
+                        key=None if m[9] == "NULL" else m[9].strip('"'), b=m[10].strip(), cat=m[11],
+                        flags=m[12].strip(), item=m[13], lab=m[14]))
     return src, body, out
 
 
@@ -89,7 +89,7 @@ def main():
     report = sys.argv[1] if len(sys.argv) > 1 else None
     problems = []
     src, body, ach = rows()
-    expected = len(re.findall(r'^\s*\{"\w+",', body, re.M))
+    expected = len(re.findall(r'^\s*\{\d+,', body, re.M))
     if len(ach) != expected or not ach:
         problems.append(f"the list: {len(ach)} rows read of {expected} (a row this check can't read)")
     ids, names = {}, {}
@@ -100,6 +100,19 @@ def main():
             problems.append(f"{a['id']}: name {a['name']!r} also {names[a['name']]}'s")
         ids[a["id"]] = a
         names[a["name"]] = a["id"]
+
+    # Recomp Achievements' model: a number each (never reused), points 5/10/25/50, a type; Beaten needs a win
+    nums = {}
+    for a in ach:
+        if a["num"] in nums:
+            problems.append(f"{a['id']}: number {a['num']} also {nums[a['num']]}'s")
+        nums[a["num"]] = a["id"]
+        if a["points"] not in (5, 10, 25, 50):
+            problems.append(f"{a['id']}: {a['points']} points (5, 10, 25 or 50)")
+        if a["type"] not in ("T_NONE", "T_PROG", "T_WIN", "T_MISS", "T_BONUS"):
+            problems.append(f"{a['id']}: type {a['type']}")
+    if not any(a["type"] == "T_WIN" for a in ach) or not any(a["type"] == "T_PROG" for a in ach):
+        problems.append("no progression row or no win: nothing makes a file Beaten")
 
     # text in every language
     codes = sorted(c for c in os.listdir(LANG) if os.path.isdir(os.path.join(LANG, c)) and c != "ja_game")
@@ -131,6 +144,11 @@ def main():
     for n, s in texts.items():
         for m in re.finditer(r'portAchievementCounter(?:Add|Max|Bit)\(\s*"(\w+)"', s):
             writers.setdefault(m[1], set()).add(n)
+        # (a key named by the file's own #define: field_study_aurora.c's THESIS_KEY)
+        defs = dict(re.findall(r'#define\s+(\w+)\s+"(\w+)"', s))
+        for m in re.finditer(r'portAchievementCounter(?:Add|Max|Bit)\(\s*([A-Z_][A-Z0-9_]*)\s*,', s):
+            if m[1] in defs:
+                writers.setdefault(defs[m[1]], set()).add(n)
         for m in re.finditer(r'"c (\w+) ', s):
             writers.setdefault(m[1], set()).add(n)
     # (the badges worn: wornNow's kKeys, read by K_WORN; not in the list)
@@ -168,13 +186,11 @@ def main():
         if a["kind"] == "K_BIT":
             bit = num(a["b"])
             if a["key"] == "playas" and bit is not None and bit > 2:
-                problems.append(f"{a['id']}: a Play as pick past Bowser (the stashed picks)")
+                problems.append(f"{a['id']}: a Play as pick past Bowser")
         if a["key"] == "playas" and "PORT_PLAY_AS_" in a["b"] and not re.search(r"PEACH|BOWSER|LUIGI", a["b"]):
-            problems.append(f"{a['id']}: a stashed Play as pick ({a['b']})")
+            problems.append(f"{a['id']}: a Play as pick past Bowser ({a['b']})")
         if a["lab"]:
-            if a["lab"] in STASHED:
-                problems.append(f"{a['id']}: earned only in a stashed feature ({a['lab']})")
-            elif a["lab"] not in lab_ids:
+            if a["lab"] not in lab_ids:
                 problems.append(f"{a['id']}: its feature {a['lab']!r} isn't in settings_layout.cpp's kLabs")
 
     lines = [f"achievements: {len(ach)}, languages: {len(codes)} ({' '.join(codes)})", ""]

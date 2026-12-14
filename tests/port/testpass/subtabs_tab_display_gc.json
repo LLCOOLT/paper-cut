@@ -3,7 +3,8 @@
  "groups": [
   "subtabs_b",
   "subtabs_b_tabs",
-  "subtabs_b_gc"
+  "subtabs_b_gc",
+  "release"
  ],
  "versions": [
   "us"
@@ -55,7 +56,7 @@
  "log_must": [
   "^\\[pause\\] row 'Display/Screen/Display\\ mode': the cursor on it$",
   "^\\[pause\\] sub-tab Frame\\ rate \\(by pad\\)",
-  "^\\[pause\\] sub-tab Picture\\ shape \\(by pad\\)",
+  "^\\[pause\\] sub-tab Picture \\(by pad\\)",
   "^\\[pause\\] sub-tab HUD\\ and\\ pop\\-ups \\(by pad\\)",
   "^\\[input\\] end$"
  ],

@@ -1,5 +1,5 @@
 {
- "desc": "Start-to-join: player 1 on a controller in port 1, a second controller plugged in (SDL puts it in port 2) and pressed (A, B: nothing joins, even with Co-op (up to 4 players) on as by default), then its Start: only that makes it player 2 (2P joined, two playing), and its buttons then play the partner. Shot: joined (the 2P tag over the partner)",
+ "desc": "Start-to-join: player 1 on a controller in port 1, a second controller plugged in (SDL puts it in port 2) and pressed (A, B: nothing joins, even with Co-op on as by default), then its Start: only that makes it player 2 (2P joined, two playing), and its buttons then play the partner. Shot: joined (the 2P tag over the partner)",
  "groups": [
   "coop"
  ],

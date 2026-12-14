@@ -25,7 +25,7 @@ a third online.
      Brothers mode on), players 3 and 4 companions. A friend on the title
      screen or the file menu comes in on a file of their own that is never
      saved, and the host's world takes over.
-   - **Party** (Experimental): the host's pick from a picture menu: Versus, Raid boss, Boss rush, Quiz party,
+   - **Party**: the host's pick from a picture menu: Versus, Raid boss, Boss rush, Quiz party,
      Tattle-card duel, Bingo (on the room, no code of its own) and Dungeon
      master (one of you commands the bosses). No save needed.
 4. **Who's who** shows who plays what. Ask for a seat and its player says yes
@@ -40,7 +40,7 @@ their action command (Nice or better), a "Team bonus!" pop-up and a little
 extra Star Power. The host's setting (Multiplayer > Brothers and teams > Team bonus); the host's
 world gives it.
 
-**Watching** (Experimental): **Online...**, **Watch...**, a room's code or the host's
+**Watching**: **Online...**, **Watch...**, a room's code or the host's
 address: your game follows the host's and shows their battles; you don't play.
 
 **By address:** **Host by address** and **Join by address** work without the
@@ -69,7 +69,7 @@ flags, the pouch, the coins, Mario's stats). Every guest's game shows the
 host's world and plays its own character, and asks the host for anything
 else. Nothing is merged, so nothing can drift: see **The host's world**
 below. What's supported is the adventure together, two to four players, over
-a relay room or by address; everything else online is tagged **Experimental** (below).
+a relay room or by address; everything else online is covered below.
 
 The layers below are the engine's:
 
@@ -100,7 +100,23 @@ needs). `statesync_world_pc.inc`, `statesync_handoff_pc.inc`.
   nothing new writes nothing.
 - **No healing.** The mirror's hash after a delta is the host's by
   construction. A difference is a bug, logged `WORLD MISMATCH` (a test's
-  failure), and answered by the host's whole world, never by merging.
+  failure), and answered by the host's whole world, never by merging. The
+  guest also checks its mirror against the host's hash every 5 seconds (a
+  quiet room sends no deltas to find it by).
+- **Auto resync.** A guest takes the host's whole state again by itself, with
+  no button and nothing on screen (logged `auto resync: <reason>`): when a
+  mismatch isn't healed within 5 seconds or comes back soon after its heal,
+  when the room's or the progress digests still differ after their heal,
+  after a reconnect or a rejoin, after a hitch of 1.5 seconds or more (a
+  phone's stall, the app in the background), and when the host refuses one
+  of its actions because the two games disagree on its seat or character.
+  It takes the host's whole world, the room's defeat records, and its own
+  character's place when the host's is far from it (walked there over a few
+  frames, never popped). The room is loaded again only when it's another room
+  than the host's. For the relay's budget, at most one every 20 seconds and
+  four in 5 minutes; the host takes one a guest every 8 seconds at most.
+  `TTYD_SYNC_DRIFT_AT=<frame>[:stuck]` puts a guest's mirror off (tests;
+  `:stuck` drops the host's next whole world so the small heal doesn't take).
 - **Joining and coming back by revision.** A guest says what its mirror holds
   (a revision and a hash, or nothing). The host answers with the deltas after
   that revision from its log of the last 4,096 (up to 2 MB), or with its whole
@@ -112,12 +128,12 @@ needs). `statesync_world_pc.inc`, `statesync_handoff_pc.inc`.
   host's to fight; the host's game comes to it and invites everyone).
 - **The host's rules, seats, scenes, saves** as below.
 
-**Supported and Experimental.** The Multiplayer page offers the adventure together:
+**Supported.** The Multiplayer page offers the adventure together:
 two to four players, join from anywhere (the title, the file menu, the field,
 a menu, a scene, a battle), seats, a guest as Mario, shared battles, scenes on
 every screen, co-op save copies, leave, rejoin, reconnect and the host leaving.
-These are tagged Experimental (each off unless turned on, with its own switch where it changes play):
-each player's own game, watching, the party games, the roguelike's online
+Each is off unless turned on, with its own switch where it changes play:
+watching, the party games, the roguelike's online
 runs, race rooms, hub lobbies and passing the room while staying in it. A
 guest whose host plays one of them is told to turn it on to join.
 
@@ -201,10 +217,17 @@ over.
   the host as an action, with where its character was. The host's game does
   it for real from there (the swing's hits on blocks and enemies, the NPC's
   talk script, the block's event, the partner's move, the swap) and answers:
-  done, what the swing hit, or refused (the host's field not free, the NPC
-  or block not in reach where the host has the character, the partner not
-  free), and on a refusal the guest's game takes its own start back (the
-  swing stopped, the pose, the partner it had). A talk, a move or a swap
+  done, what the swing hit, or refused (the NPC or block not in reach where
+  the host has the character, the partner not free), and on a refusal the
+  guest's game takes its own start back (the swing stopped, the pose, the
+  partner it had) and shows why in a short line ("Nobody to talk to there.",
+  "That one is taken."): a press never does nothing. An action that comes
+  while the host's field is busy (a talk, a scene, a menu, a room change, a
+  battle) waits in the host's game, one a seat, and is done once the field is
+  free; past 3 seconds it's refused with the host's reason ("The host has a
+  menu open."). A press while the host's game holds the guest's character
+  says the same. `TTYD_SYNC_BUSY_AT=<frame>:<frames>` (or `act:<frames>`,
+  from the first action that comes) holds the host's field busy (tests). A talk, a move or a swap
   then holds the character in the host's game as before, so the scene and
   the move show on every screen from the host's game a round trip after the
   guest's own start. X held is the host's X as long as the guest's is down.
@@ -251,7 +274,7 @@ host again afterwards.
 ## Leaving and coming back
 
 - **The host leaves, in a room on the online service.** With "The
-  room goes on without its host" (Experimental) on in the host's game, the room goes on.
+  room goes on without its host" on in the host's game, the room goes on.
   (Without it, the host's Leave ends the room, as below by address.) The host's game keeps every guest told who comes after it (the guests in
   player order) and what taking its place needs (its session and its relay
   ticket). **Leave the room** asks who takes it (or **End the room for
@@ -283,7 +306,7 @@ host again afterwards.
   game crashed and is opened again within 15 minutes is offered **Open your
   room again** (below).
 - **A guest leaves.** **Leave the room** asks the same two choices.
-- **Passing the room on** (0.6.0, Experimental: `statesync_handoff_pc.inc`). In a room on
+- **Passing the room on** (0.6.0: `statesync_handoff_pc.inc`). In a room on
   the online service, the host's **Pass the room...** (the Multiplayer page)
   gives the room to a guest playing the adventure; **Leave the room** asks
   the same (who takes it, or **End the room for everyone**), and a phone's
@@ -365,8 +388,9 @@ host again afterwards.
 
 ## Testing
 
-From the environment (tests; the headless build has no relay, so it uses
-addresses, or the local stand-in below):
+From the environment (tests; the headless build has the relay's WebSocket and
+the sealing too, so it can play rooms on a local `wrangler dev` of the relay
+($TTYD_ONLINE_RELAY=ws://127.0.0.1:PORT), by address, or on the stand-in below):
 
 ```text
 TTYD_SYNC_HOST=47800            the first player (the host)
@@ -383,8 +407,9 @@ TTYD_SYNC_JOIN_ROOM=K7P2-QX9M   join it
 - `TTYD_NET_FAULTS` (`port/include/port/online_faults.h`): network trouble on
   purpose (drop, dup, reorder, delay, disconnects).
 - `TTYD_SYNC_TEST_RELAY=<address>:<port>` (tests): rooms on a local stand-in
-  for the relay over plain TCP, nothing sealed, for builds without the
-  relay's WebSocket (headless).
+  for the relay over plain TCP, nothing sealed (the older tests' path).
+- `TTYD_ONLINE_FOLLOW=1` (tests): `[online-follow]` lines, where this game is
+  each time that changes (`statesync_follow_pc.inc`; `tools/port/online_follow.py`).
 - `TTYD_ONLINE_VERSION=<name>` (tests): the build this game says it is.
 - `TTYD_ONLINE_PROTOCOL=<n>` (tests): the protocol this game says it plays.
 - `TTYD_SYNC_LIST=<name>` (tests): the room the host opens is in the room
@@ -743,7 +768,11 @@ here but is still there is sent to the owner again; an object used there is
 shown used. Things Paper Cut itself places for each player (the remake's map
 edits) and items dropped at run time (named by each game's own count) aren't
 compared, nor is a named item this game made itself after coming in (a tree
-it shook: its coins have names) that the owner's room never had. Something the owner's room has that this game never had can't be
+it shook: its coins have names) that the owner's room never had. Nor, after a
+hand-off, are the old host's own: it stays in the room it ran, with the props
+its scenes made (gor_02's Magical Map after Frankly's scene), which the new
+host's room, loaded from the save, never has; the owner's digest alone says
+which items are the room's. Something the owner's room has that this game never had can't be
 made here: it's logged once and left. A test's game logs how many it found and
 healed as it ends (`desync: rooms ... found, ... healed`).
 
@@ -757,7 +786,23 @@ waits frame by frame. The game of the player who started the battle decides
 it, and the others follow its steps; each player's own choices are made on
 their own screen and sent when they make them. Up to four players share a
 battle: the one who touched the enemy plays Mario, the next the partner,
-players 3 and 4 a companion each.
+players 3 and 4 a companion each (with three or four, the partner's turns go
+round players 2 to 4: the partner relay, [PLAYERS.md](PLAYERS.md)).
+
+**The entry fail-safe (protocol 9).** Every game builds the battle from its
+own copy of the room, so the invitation carries an entry manifest: A's story
+follower (or none) and the enemies' unit types as A's game resolved them. Each
+invited game checks, before it takes or builds anything, that it builds exactly
+that: the same enemies and stage from its own table, the same follower, a
+Paper Mario 64 partner it can load, and (a phone) enough memory left. A game
+that can't says no with its reason and watches the battle from the field,
+told why; A names who watches. It never joins that battle under way either,
+which would build it after all. At the gate, A names whoever it still waits
+for, and a game that hasn't come at the gate's bound is dropped: playing
+together, that game watches from the field too, told it was too slow. Tests:
+`TTYD_SYNC_ENTRY_FAULT=1` (the enemies taken as different),
+`TTYD_SYNC_GATE_SLOW_MS=<ms>` (the gate reached that late),
+`TTYD_SYNC_MEM_SHORT=1` (short of memory).
 
 1. Player A's game (the host's or a guest's) asks for the battle sequence
    (`fbatBattleMode`). At the start of the next frame, before the battle is

@@ -20,6 +20,10 @@ where have 139
 walk_to e_bero 3000              # hei_05
 press_until_control a 3000
 where
+give 139                         # a second POW Block: the bush's went on hei_04's Paragoomba pair on the way out
+                                 # (they wander onto the path after the bush; the computer's best was the POW, 65 to a
+                                 # jump's 1, and the Bristles then had nothing that hurt them: Run Away, no 30.
+                                 # rel1210h, os1210c; os1210b passed only on a POW the Paragoomba dropped)
 walk_to -118 -40 600             # before the west pillar (as hei_03's)
 hold up 6
 press a                          # it shakes: the Bristles jump down

@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -407,6 +408,65 @@ int main(int argc, char** argv) {
     }
   }
 
+  // Paper Mario 64's partners (kExtraPm64): eight distinct places that hold filler and a flag of the game's own,
+  // the same on every run of a seed, and nothing else in the seed changes; none in Paper Cut's open world
+  {
+    for (int logic : {int(kVanillaStory), int(kOpenWorld)}) {
+      for (int i = 0; i < 20; i++) {
+        Options base;
+        base.logic = logic;
+        base.seed = "pm64-" + std::to_string(i);
+        if (logic == kOpenWorld) base.pools |= kKeyItems;
+        Options with = base;
+        with.extra = kExtraPm64;
+        const Result a = generate(base), b = generate(with), c = generate(with);
+        check(a.ok && b.ok && c.ok, "pm64 partners: seeds made: " + a.error + b.error);
+        if (!a.ok || !b.ok || !c.ok) continue;
+        check(a.pm64.empty(), "pm64 partners: some without the option");
+        check(b.pm64.size() == 8, "pm64 partners: not eight places: " + std::to_string(b.pm64.size()));
+        check(b.pm64 == c.pm64 && b.spoiler == c.spoiler, "pm64 partners: a seed's places differ between runs");
+        check(a.placements.size() == b.placements.size() && a.moved == b.moved, "pm64 partners: the other draws changed");
+        std::set<int> places, partners;
+        for (const auto& [loc, partner] : b.pm64) {
+          places.insert(loc);
+          partners.insert(partner);
+          const TtydApLocation& l = kTtydApLocations[loc];
+          check(!(l.flags & (TTYD_AP_SHOP | TTYD_AP_TATTLE)) && l.gswOffset != 0, "pm64 partners: a place with no flag of its own");
+        }
+        check(places.size() == 8 && partners.size() == 8 && *partners.begin() == 1 && *partners.rbegin() == 8,
+              "pm64 partners: places or partners repeat");
+        if (logic == kOpenWorld) {
+          // each partner's place is one the seed's logic reaches (found as the tracker finds places, sphere by
+          // sphere, every item of a found place in hand)
+          std::vector<int64_t> held;
+          std::vector<int> found;
+          for (bool more = true; more;) {
+            more = false;
+            for (const Tracked& t : track(with, b.placements, held, found)) {
+              if (t.found || !t.reachable) continue;
+              found.push_back(t.location);
+              for (const Placement& p : b.placements) {
+                if (p.location == t.location) held.push_back(p.item);
+              }
+              more = true;
+            }
+          }
+          const std::set<int> got(found.begin(), found.end());
+          for (const auto& [loc, partner] : b.pm64) {
+            check(got.count(loc) != 0, "pm64 partners: a place the open world's logic never reaches: " +
+                                           std::string(kTtydApLocations[loc].name));
+          }
+        }
+      }
+    }
+    Options pc;
+    pc.logic = kPaperCut;
+    pc.seed = "pm64-pc";
+    pc.extra = kExtraPm64;
+    const Result r = generate(pc);
+    check(r.ok && r.pm64.empty(), "pm64 partners: none in Paper Cut's open world");
+  }
+
   // GitHub #111: the shop stock never takes what the story buys. The Contact
   // Lens is sold in the Rogueport shop's goods_list2 slot that the Mushroom
   // shelf's words write too, and the Pianta Parlor's password is a Dried
@@ -534,6 +594,117 @@ int main(int argc, char** argv) {
 #else
   check(digest(w) == 0x23F0CB2040C2B904ull, "the open world's PaperCut placements changed");
 #endif
+
+  // Plan your own: the player's places keep the items given, the rest go round them by the same logic; the plan
+  // as text and back; a place planned twice, or a seed naming a plan this side hasn't, refused
+  for (int logic : {int(kVanillaStory), int(kPaperCut)}) {
+    Options p;
+    p.logic = logic;
+    p.seed = "plan";
+    std::vector<Plannable> places;
+    for (const Plannable& pl : plannable(p)) {
+      if (poolOf(pl.vanilla) != kKeyItems && partnerOf(pl.vanilla) == 0) places.push_back(pl); // (filler: no logic)
+    }
+    check(places.size() > 10, "plan: places to plan");
+    if (places.size() > 10) {
+      p.plan = {{places[0].location, places[5].vanilla}, {places[5].location, places[0].vanilla}};
+      const Result r = generate(p);
+      check(r.ok, "plan: a swap of two places makes a seed: " + r.error);
+      int kept = 0;
+      for (const Placement& pl : r.placements) {
+        const int64_t id = kTtydApLocations[pl.location].id;
+        kept += (id == places[0].location && pl.item == places[5].vanilla) ||
+                (id == places[5].location && pl.item == places[0].vanilla);
+      }
+      check(kept == 2, "plan: both planned places hold their items");
+      check(digest(generate(p)) == digest(r), "plan: deterministic");
+      Plan back;
+      check(planFromText(planText(p.plan), back) && back == p.plan, "plan: as text and back");
+      Options twice = p;
+      twice.plan.push_back({places[0].location, places[9].vanilla});
+      check(!generate(twice).ok, "plan: a place planned twice is refused");
+    }
+    Options named = p;
+    named.plan.clear();
+    named.seed = "plan~0123abcd";
+    check(!generate(named).ok, "plan: a seed naming a plan that isn't here is refused");
+  }
+
+  // Partner moves as items (kExtraMoves): fourteen distinct places of filler items, the same draws otherwise (the
+  // moves are no progression), on every logic
+  for (int logic : {int(kVanillaStory), int(kPaperCut)}) {
+    Options o;
+    o.logic = logic;
+    o.seed = "moves";
+    Options m = o;
+    m.extra |= kExtraMoves;
+    const Result a = generate(o), b = generate(m);
+    check(a.ok && b.ok, "moves: both seeds made");
+    check(digest(a) == digest(b), "moves: the placements are the same with the moves on");
+    check(a.moves.empty(), "moves: none without the switch");
+    check(b.moves.size() == size_t(kMoveCount), "moves: all fourteen placed (" + std::to_string(b.moves.size()) + ")");
+    std::set<int> places, moves;
+    for (const auto& [at, move] : b.moves) {
+      places.insert(at);
+      moves.insert(move);
+      int64_t item = 0;
+      for (const Placement& p : b.placements) {
+        if (p.location == at) item = p.item;
+      }
+      check(poolOf(item) == kItems, "moves: a move waits at a filler item's place");
+    }
+    check(places.size() == b.moves.size() && moves.size() == b.moves.size(), "moves: each once, each its own place");
+    check(b.spoiler.find("Partner moves") != std::string::npos, "moves: in the spoiler log");
+  }
+  // Why can I reach this? (why): a place reachable with every key item in hand gets a set of them that is enough and
+  // has nothing to spare (each one taken away leaves the place out of reach); one unreachable gets none
+  {
+    Options pc;
+    pc.logic = kPaperCut;
+    pc.seed = "why";
+    const Result r = generate(pc);
+    check(r.ok, "why: the seed made");
+    std::vector<int64_t> all;
+    for (const Placement& p : r.placements) {
+      if (paperCutPoolOf(p.item) == kKeyItems || partnerOf(p.item) != 0) all.push_back(p.item);
+    }
+    const std::vector<Tracked> none = track(pc, r.placements, {}, {});
+    const std::vector<Tracked> t = track(pc, r.placements, all, {});
+    int tried = 0, needy = 0;
+    const auto t0 = std::chrono::steady_clock::now();
+    for (size_t k = 0; k < t.size() && tried < 12; k++) {
+      if (!t[k].reachable || none[k].reachable) continue; // (only places that need something)
+      tried++;
+      const Why w = why(pc, r.placements, all, {}, t[k].location);
+      check(w.logic && w.reachable, "why: a reachable place is reachable");
+      check(!w.items.empty(), "why: a place out of reach at the start names what it needs");
+      std::vector<int64_t> need;
+      for (const auto& [id, n] : w.items) {
+        for (int c = 0; c < n; c++) need.push_back(id);
+      }
+      bool enough = false;
+      for (const Tracked& x : track(pc, r.placements, need, {})) enough |= x.location == t[k].location && x.reachable;
+      check(enough, "why: its items are enough");
+      for (size_t drop = 0; drop < need.size(); drop++) {
+        std::vector<int64_t> less = need;
+        less.erase(less.begin() + long(drop));
+        bool still = false;
+        for (const Tracked& x : track(pc, r.placements, less, {})) still |= x.location == t[k].location && x.reachable;
+        check(!still, "why: none of its items is to spare");
+        needy++;
+      }
+    }
+    std::printf("rando_test: why: %d places, %.0f ms each\n", tried,
+                tried ? std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / tried
+                      : 0.0);
+    check(tried > 0 && needy > 0, "why: places tried");
+    for (size_t k = 0; k < t.size(); k++) {
+      if (!t[k].reachable) {
+        check(!why(pc, r.placements, all, {}, t[k].location).reachable, "why: an unreachable place gives no reason");
+        break;
+      }
+    }
+  }
 
   const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
   std::printf("rando_test: %s (%d seeds, %.1f s)\n", sFailures ? "FAILED" : "ok", seeds, s);

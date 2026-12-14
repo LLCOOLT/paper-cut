@@ -13,7 +13,7 @@
   "TTYD_AUTO_TEXT": 1,
   "TTYD_MAP": "hei_03",
   "TTYD_STORY": 11,
-  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_EXIT_FRAMES": 12000,
   "TTYD_LABS": "all"
  },
  "online": {
@@ -29,7 +29,9 @@
      "wait_peer field 4000",
      "wait 600",
      "battle 4",
-     "wait 2500"
+     "wait_seq 4 3000",
+     "wait_seq 2 9000",
+     "wait 200"
     ],
     "env": {
      "TTYD_SYNC_PICK": -1
@@ -45,7 +47,8 @@
     "role": "guest",
     "input": [
      "wait_peer battle 8000",
-     "wait 2500"
+     "wait_peer field 9000",
+     "wait 200"
     ]
    }
   ],

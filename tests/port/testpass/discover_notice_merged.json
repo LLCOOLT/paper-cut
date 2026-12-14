@@ -1,5 +1,5 @@
 {
- "desc": "Finding features: three features ready at once (a disc linked) make one notice saying how many and where (Settings, General, Things to try), never three stacked; all three told",
+ "desc": "Finding features: three features ready at once (a disc linked) make one notice saying how many and where (Settings > General > Things to try), never three stacked; all three told",
  "groups": [
   "discover"
  ],
@@ -24,7 +24,7 @@
   "^\\[discover\\] told play_as$",
   "^\\[discover\\] told brothers$",
   "^\\[discover\\] told item_wheel$",
-  "^\\[discover\\] notice #1 \\(3\\): %d new things to try: Settings, General, Things to try\\.$",
+  "^\\[discover\\] notice #1 \\(3\\): %d new things to try: Settings > General > Things to try\\.$",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

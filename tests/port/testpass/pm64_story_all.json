@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 bosses: in the story: a file after the credits with every partner: each room's bosses at their spots (plaza, Star Haven corner, harbour, east and west sides), drawn as their sprites",
+ "desc": "Paper Mario 64 bosses: in the story, placed in Rogueport (pm64_boss_places 0; the default is their chapters, beaten ones in Star Haven): a file after the credits with every partner: each room's bosses at their spots (plaza, Star Haven corner, harbour, east and west sides), drawn as their sprites",
  "env": {
   "TTYD_PM64_ROM": "{pm64rom}",
   "TTYD_PM64_LOG": 1,
@@ -12,7 +12,8 @@
  "settings": {
   "pm64_partners": 1,
   "pm64_join": 1,
-  "pm64_bosses": 1
+  "pm64_bosses": 1,
+  "pm64_boss_places": 0
  },
  "input": [
   "wait 240",

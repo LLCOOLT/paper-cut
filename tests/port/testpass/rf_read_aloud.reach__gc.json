@@ -11,8 +11,9 @@
   "TTYD_EXIT_FRAMES": 4500,
   "TTYD_SPEECH_LOG": "{out}/speech.txt",
   "TTYD_LABS": null,
-  "TTYD_PAUSE_ROW": "Accessibility/Hearing and reading/More read aloud",
-  "TTYD_SHOT_FINAL": "1"
+  "TTYD_PAUSE_ROW": "Accessibility/Hearing and reading/Read text aloud",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_SET_lab_read_aloud": "1"
  },
  "settings": {
   "tts": 2,
@@ -39,7 +40,6 @@
   "press a",
   "wait 60",
   "shot labs_off",
-  "press right",
   "wait 30",
   "wait 20",
   "shot labs_on",
@@ -80,8 +80,7 @@
   ]
  },
  "log_must": [
-  "\\[pause\\] row 'Accessibility/Hearing and reading/More read aloud': the cursor on it",
-  "\\[pause\\] set More read aloud: .*\\(1\\)$",
+  "\\[pause\\] row 'Accessibility/Hearing and reading/Read text aloud': the cursor on it",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

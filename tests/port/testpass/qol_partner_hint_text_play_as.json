@@ -2,7 +2,8 @@
  "desc": "Partner hint (#88) in Play as (Luigi): the hint's step names him where the story's name says Mario (Where next: Boggly Woods (Luigi vs. Shadow Sirens))",
  "groups": [
   "qol",
-  "partner_hint"
+  "partner_hint",
+  "release"
  ],
  "versions": [
   "us"

@@ -1,5 +1,5 @@
 {
- "desc": "Cross-version play (0.6.0): a game of an older protocol (TTYD_ONLINE_PROTOCOL 3, 0.5.0's) meets this build's (4): both refuse as before, and each names the lowest version that plays with the newer game (0.5.1: the newer game's own table, and its hello's word on the older one's side), saying whose update it is",
+ "desc": "Cross-version play (0.6.0): a game of an older protocol (TTYD_ONLINE_PROTOCOL 3, 0.5.0's) meets this build's: both refuse as before, and each names the lowest version that plays with the newer game (0.7.0: the newer game's own table, and its hello's word on the older one's side), saying whose update it is",
  "groups": [
   "online"
  ],
@@ -20,8 +20,8 @@
      "wait 800"
     ],
     "log_must": [
-     "net: another protocol: theirs 3 \\(Paper Cut 0\\.5\\.0-test\\), this game's 4",
-     "net: another protocol: the newer game plays with Paper Cut 0\\.5\\.1 or newer \\(the other game's to update\\)"
+     "net: another protocol: theirs 3 \\(Paper Cut 0\\.5\\.0-test\\), this game's \\d+ ",
+     "net: another protocol: the newer game plays with Paper Cut 0\\.7\\.0 or newer \\(the other game's to update\\)"
     ],
     "env": {
      "TTYD_SYNC_PICK": -1
@@ -37,8 +37,8 @@
      "TTYD_ONLINE_PROTOCOL": "3"
     },
     "log_must": [
-     "net: another protocol: theirs 4 \\(Paper Cut .*\\), this game's 3",
-     "net: another protocol: the newer game plays with Paper Cut 0\\.5\\.1 or newer \\(this game's to update\\)"
+     "net: another protocol: theirs \\d+ \\(Paper Cut .*\\), this game's 3",
+     "net: another protocol: the newer game plays with Paper Cut 0\\.7\\.0 or newer \\(this game's to update\\)"
     ]
    }
   ],

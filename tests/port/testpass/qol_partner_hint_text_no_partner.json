@@ -2,7 +2,8 @@
  "desc": "Partner hint (#88) before Goombella joins (no partner out): H still answers, from Mario, instead of doing nothing",
  "groups": [
   "qol",
-  "partner_hint"
+  "partner_hint",
+  "release"
  ],
  "versions": [
   "us"

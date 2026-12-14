@@ -29,12 +29,6 @@ END = "^\\[input\\] end$"
 LABS = {
     "charpack_builtins": ("char_packs", ["^\\[charpack\\] \\d+ character packs, [1-9]\\d* loaded$"], [],
                           "the template pack in the user folder is never loaded; Peach plays as ever"),
-    "playas_goombella_partner": ("goombella", ["^\\[play-as\\] (field|battle|menu): Mario \\S+ 4 "], [],
-                                 "a saved pick of Goombella (4) plays as Mario: no stand-in drawn"),
-    "playas_battle_yoshi": ("yoshi_pick", ["^\\[play-as\\] (field|battle|menu): Mario \\S+ 5 "], [],
-                            "a saved pick of Yoshi (5) plays as Mario"),
-    "playas_battle_vivian": ("vivian_pick", ["^\\[play-as\\] (field|battle|menu): Mario \\S+ 6 "], [],
-                             "a saved pick of Vivian (6) plays as Mario"),
     "wardrobe_looks_save_wear": ("wardrobe_looks", ["\\[wardrobe\\] look \\d+ (saved|worn)"], [],
                                  "the Wardrobe has no Saved looks rows: the same presses change colours only"),
     "badge_loadouts_page": ("wardrobe_looks", ["\\[gameplus\\] loadout \\d+ stored"], [],
@@ -104,11 +98,9 @@ def off(name, lab, must_not, must, note):
 
 
 def all_scenarios():
-    from stashed_picks import LABS as STASHED_LABS, stashed  # (a stashed Play as pick's: none; its file dropped below)
     # (a feature with no switch and nothing a player can turn off has no OFF run: switchless.py)
-    made = {PREFIX + n: off(n, *spec) for n, spec in LABS.items() if spec[0] not in STASHED_LABS
-            and not (switchless(spec[0]) and switchless(spec[0])["off"] is None)}
-    return {n: s for n, s in made.items() if not stashed(s)}
+    return {PREFIX + n: off(n, *spec) for n, spec in LABS.items()
+            if not (switchless(spec[0]) and switchless(spec[0])["off"] is None)}
 
 
 def main():

@@ -1,6 +1,6 @@
 # Star Haven, a talk (tests/port/testpass/pm64int_haven_talk.json): the arrival scene as pm64_haven.txt (two
 # presses of A a message), then $TTYD_PM64_HAVEN_TEST=2 sets Mario beside the first partner, on his east (the
-# ring's inner side): a step west faces him, A talks, A again finishes the question, A picks "Come along", and
+# arc's inner side): a step west faces him, A talks, A again finishes the question, A picks "Come along", and
 # two more read "Off we go!" to the end.
 wait 220
 press a

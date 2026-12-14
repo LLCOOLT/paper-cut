@@ -1,7 +1,8 @@
 {
  "desc": "Mods as .7z archives and as cheat codes, over the game (synthetic files made at test time: tools/port/make_archive_mods.py writes .7z archives with a 7z writer of its own, tools/port/make_code_mods.py code lists with made-up hex and a made-up REL loader card file; no game data, no real codes): a mod in an LZMA2 .7z dropped installs as its folder would; an extracted disc's files in an LZMA .7z with a packed header, picked, install as a disc-file mod; a cut-short .7z is refused as incomplete; Dolphin's .ini of Gecko codes becomes a Lua mod (Infinite HP), a setting turned on (Moon Jump: Moon gravity), a pointer (Widescreen) and an unknown code said plainly, the off code left out; a Gecko .txt picked becomes a Lua mod (Max coins, Infinite FP); a REL loader's .gci dropped is not taken as a save but said to be Infinite Pit with Paper Cut's own Pit modes; a compiled .gct is refused with what to add instead; then Remove",
  "groups": [
-  "mods"
+  "mods",
+  "release"
  ],
  "versions": [
   "us"

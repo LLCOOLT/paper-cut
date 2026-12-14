@@ -1,5 +1,5 @@
 {
- "desc": "Remake characters: the partner's face beside Mario in Rogueport, standing (idle, a blink) and talking (Partner hint, H): every layer of the face drawn (eye whites, pupils, lids, brows, mouth), none missing or under another; Flurrie by default, $TTYD_PARTY picks another (the faces sweep, review_1123/remake_faces)",
+ "desc": "Remake characters: the partner's face beside Mario in Rogueport, standing (idle, a blink) and talking (Partner hint, H): every layer of the face drawn (eye whites, pupils, lids, brows, mouth), none missing or under another; Flurrie by default, $TTYD_PARTY picks another (the faces sweep)",
  "groups": [
   "remake_look",
   "remake_faces"

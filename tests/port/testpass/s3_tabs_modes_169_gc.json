@@ -3,7 +3,8 @@
  "groups": [
   "s3",
   "s3_tabs",
-  "s3_tabs_gc"
+  "s3_tabs_gc",
+  "release"
  ],
  "versions": [
   "us"

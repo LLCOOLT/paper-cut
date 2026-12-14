@@ -2,7 +2,8 @@
  "desc": "GitHub #49 / Discussion #74 (\"shortcut pipe too high\", chapter 4): Mario stood on each chapter 4 remake pipe (Twilight Town's, the Trail's end's, the Steeple basement's) stands 30 above the floor, as on the rooms' own pipes (fixed in 0.5.1)",
  "groups": [
   "places_060",
-  "gh74"
+  "gh74",
+  "release"
  ],
  "versions": [
   "us"

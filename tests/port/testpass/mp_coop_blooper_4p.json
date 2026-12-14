@@ -1,7 +1,8 @@
 {
  "desc": "Couch co-op, four players, played across the prologue's end from the full run's checkpoint (segment 5: Frankly's house to Petal Meadows, the Blooper fought by four): joins with Start, each player walking and hopping their character, player 1's Start menu with the others pressing theirs, a controller out and back, player 4 leaving and joining again; every step ends settled (where coop: nobody mid-move, no menu up, control back) and the run reaches the segment's end (hei_00, story 23) and saves",
  "groups": [
-  "mpcoop"
+  "mpcoop",
+  "release"
  ],
  "versions": [
   "us"
@@ -21,7 +22,8 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_STORY_WATCH": "300",
   "TTYD_AUTO_CHOICE": "mac_0_121_02_yesno:1",
-  "TTYD_SET_second_player": "0",
+  "TTYD_SET_second_player": "1",
+  "TTYD_SCRIPT_PADS_JOIN": "1",
   "TTYD_SEAT_HOLD_FRAMES": "200"
  },
  "input": "tests/port/input/mp_coop_blooper.txt",

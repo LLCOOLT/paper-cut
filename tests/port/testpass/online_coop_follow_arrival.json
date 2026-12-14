@@ -1,5 +1,5 @@
 {
- "desc": "Online co-op: the host goes down gor_02's pipe into the sewers (tik_01, story 11) and waits by the pipe, west of the line the Goomba bullies' scene waits for Mario past (x -100); guest 1 joins at the title (the host's whole progress taken as a load), guest 2 from its own field. Each arrives in tik_01 by no entrance at the host's place, so its copy of the room never plays the bullies' scene alone, and the story stays 11 everywhere (0.5.1 before: a follow by no entrance put Mario by the room's origin, past the line; the guest's scene came to the fight and later set story 12 on its own, a DRIFT: nm51f l51-051)",
+ "desc": "Online co-op: the host goes down gor_02's pipe into the sewers (tik_01, story 11) and waits by the pipe, west of the line the Goomba bullies' scene waits for Mario past (x -100); guest 1 joins at the title (the host's whole progress taken as a load), guest 2 from its own field. Each arrives in tik_01 by no entrance at the host's place, so its copy of the room never plays the bullies' scene alone, and the story stays 11 everywhere (0.5.1 before: a follow by no entrance put Mario by the room's origin, past the line; the guest's scene came to the fight and later set story 12 on its own, a DRIFT:)",
  "groups": [
   "online"
  ],

@@ -1,5 +1,5 @@
 {
- "desc": "the first-run picker at 16:9 (1280x720) with Paper Mario 64's card (TTYD_PRESET_PICKER_PM64: seven cards, 4 and 3), in German: the cards, taglines and detail line fit without scrolling or cutting",
+ "desc": "the launcher's setup page (presets picker wide): every step, Your setup and its buttons in sight, nothing cut",
  "groups": [
   "presets",
   "menus"
@@ -19,7 +19,6 @@
  "env": {
   "TTYD_NO_LAUNCHER": null,
   "TTYD_PRESET_PICKER": 1,
-  "TTYD_PRESET_PICKER_PM64": 1,
   "TTYD_LAUNCHER_SHOT": "6:preset_picker_wide_de",
   "TTYD_LAUNCHER_STILL": 1
  },

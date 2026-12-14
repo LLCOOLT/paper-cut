@@ -34,7 +34,7 @@
   "dev wait 60",
   "shot labs_off",
   "dev click row:HD_textures",
-  "dev wait 40",
+  "dev wait 250",
   "dev click row:HD_textures",
   "dev wait 20",
   "dev wait 20",

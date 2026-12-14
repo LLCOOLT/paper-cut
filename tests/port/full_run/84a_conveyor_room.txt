@@ -63,6 +63,11 @@ press_until_control cdown 900
 where
 # --- the lane: Paper Mode through the slit
 walk_to -545 80 600              # in line with a slit strip (x -550..-540)
+# (walk_to stops within 10 of its point: from the east it can stop short of the strip, the paper slip then pushing
+# the fence between strips: online rel1210f/os1210b stopped at -537 85, Mario never through. A few steps west then.
+# Not at -538, where the single-player chain stops: from there the steps put him through cleanly but onto the floor
+# route, and the lifts, the pipe at 175 -450 and the barrier then go wrong: story 372 never came, 0.7.0 story070)
+unless mario x<-537; stick -100 0 6
 stick 0 127 20                   # against the fence (north)
 wait 30
 hold r 40                        # paper
@@ -147,7 +152,11 @@ stick 127 0 2
 stick 127 0 10 a
 wait 20
 walk_to -425 -450 30
-wait_hit A_ugoku_h_3 x >= -330   # ridden east
+# 12-13: zenmai1 turns a full turn in 360 frames, h_3 and h_4 come round every 400 (40 degrees later each time):
+# the slope the run-jump lands on depends on its turn, which the time the run reached here decided (the online
+# row, 1165 frames later, slid off it). Taken on the cycle it is turned right: at h_3's moment, r2 (its turn over
+# a half turn) 92..152 jumped well (jumps at 112, 152, 352), 172 and 12 slid off (jumps at 192, 32).
+wait_hit A_ugoku_h_3 x >= -330 and A_zenmai1 r2 >= 86 and A_zenmai1 r2 <= 160   # ridden east
 where
 wait_hit A_ugoku_h_4 y <= 218    # A_ugoku_h_4 (x -290..-260) at its foot
 stick 127 0 2
@@ -173,6 +182,9 @@ stick 127 0 30 a                 # a hop east: its east slope
 stick 127 0 4
 stick 127 0 14 a                 # a second hop: zenmai2's top
 where
+# (12-13: the first 6 always (he lands on zenmai2 in them), then held only until h_5 is down, up to 60 more, 600
+# frames: a full h_5 cycle is 480. A fixed 26 ran out with h_5 still up when the run came here later; the wait
+# after them let the cog carry him off its edge)
 stick -127 0 5
 wait 5
 stick -127 0 5
@@ -185,38 +197,126 @@ stick -127 0 5
 wait 5
 stick -127 0 5
 wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
 where
 where hits A_ugoku_h_5
 wait_hit A_ugoku_h_5 y <= 165    # h_5 (x -40..-10; hit centre ~ its top - 5) on its way down
@@ -360,7 +460,7 @@ stick 127 0 2
 stick 127 0 10 a
 wait 20
 walk_to -425 -450 30
-wait_hit A_ugoku_h_3 x >= -330
+wait_hit A_ugoku_h_3 x >= -330 and A_zenmai1 r2 >= 86 and A_zenmai1 r2 <= 160
 wait_hit A_ugoku_h_4 y <= 218
 stick 127 0 2
 stick 127 0 14 a
@@ -387,50 +487,126 @@ stick -127 0 5
 wait 5
 stick -127 0 5
 wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
-stick -127 0 5
-wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
+unless hit A_ugoku_h_5 y<166; stick -127 0 5
+unless hit A_ugoku_h_5 y<166; wait 5
 where
 where hits A_ugoku_h_5
 wait_hit A_ugoku_h_5 y <= 165

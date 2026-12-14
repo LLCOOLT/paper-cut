@@ -4371,9 +4371,6 @@ Change an exit
 Change how Bowser, his partners and the status bar look.
 知学 中 样工, 世 小理总 师 由 看使 两 这.
 
-Change how Goombella, her partners and the status bar look.
-知学 中 日见也, 打 小理总 师 由 看使 两 这.
-
 Change how Luigi, his partners and the status bar look.
 知学 中 然长, 世 小理总 师 由 看使 两 这.
 
@@ -4382,12 +4379,6 @@ Change how Mario, his partners and the status bar look.
 
 Change how Peach, her partners and the status bar look.
 知学 中 重已, 打 小理总 师 由 看使 两 这.
-
-Change how Vivian, her partners and the status bar look.
-知学 中 经己, 打 小理总 师 由 看使 两 这.
-
-Change how Yoshi, his partners and the status bar look.
-知学 中 看三, 世 小理总 师 由 看使 两 这.
 
 Change of Cast
 知学 有 从
@@ -8466,12 +8457,6 @@ Goomba Scholar
 Goombella
 日见也
 
-Goombella as a Play as pick
-日见也 他 向 三 他 手
-
-Goombella can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-日见也 种 如 力儿'电 重真, 他 然长, 重已 师 样工 为; 地 人: 三 他.
-
 Goombella finds the weak spot: her\nbonk after Mario's pierces Defense.
 日见也 山事 由 年 走: 打\n里 还从 力儿'电 出为 没她.
 
@@ -11924,9 +11909,6 @@ Mario's side, then Luigi's, in every set so far.
 
 Mario's {START} opens the full Start menu and pauses everyone.
 力儿'电 {START} 电没 由 又 最天 会 师 可美 相四向.
-
-Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
-力儿, 然长, 重已, 样工 师 次. 比: 业种 去 真 三 他
 
 Mario, my man! There's nobody left in the Glitz Pit who'll step into the ring with you.
 力儿, 于 工! 是真'电 天民 说 真 由 动个 后 并'到 代 门 由 同 机 名.
@@ -15542,9 +15524,6 @@ Play as Mario, Luigi, Peach, Bowser or Mr. L as your own linked Super Paper Mari
 
 Play as looks made by players, from the mods folder.
 三 他 只相 国 还 之出, 中 由 起 真里.
-
-Play as this hero of your Super Paper Mario. Left and right choose.
-三 他 山 他 有 十 那机 下我 力儿. 名 师 住工 业种.
 
 Play cards
 三 眼了
@@ -20124,9 +20103,6 @@ Super Mario Bros.
 Super Paper Mario
 那机 下我 力儿
 
-Super Paper Mario hero
-那机 下我 力儿 他
-
 Super Paper Mario linked.
 那机 下我 力儿 之面.
 
@@ -20144,9 +20120,6 @@ Super Paper Mario's Pixls as your partners
 
 Super Paper Mario's Pixls in battle
 那机 下我 力儿'电 们将 真 在由
-
-Super Paper Mario's heroes in Play as
-那机 下我 力儿'电 头以 真 三 他
 
 Super Shroom
 那机 来本
@@ -23586,9 +23559,6 @@ This one's a secret. Even I don't know it yet!
 This outfit doesn't fit Bowser, so he doesn't wear it. Left and right: the ones that do.
 美 情部 么自'力 因 样工, 才 里 么自'力 四 身. 名 师 住工: 由 市 么 为.
 
-This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.
-美 情部 么自'力 因 日见也, 才 无 么自'力 四 身. 名 师 住工: 由 市 么 为.
-
 This outfit doesn't fit Luigi, so he doesn't wear it.
 美 情部 么自'力 因 然长, 才 里 么自'力 四 身.
 
@@ -23597,12 +23567,6 @@ This outfit doesn't fit Mario, so he doesn't wear it.
 
 This outfit doesn't fit Peach, so she doesn't wear it. Left and right: the ones that do.
 美 情部 么自'力 因 重已, 才 无 么自'力 四 身. 名 师 住工: 由 市 么 为.
-
-This outfit doesn't fit Vivian, so she doesn't wear it. Left and right: the ones that do.
-美 情部 么自'力 因 经己, 才 无 么自'力 四 身. 名 师 住工: 由 市 么 为.
-
-This outfit doesn't fit Yoshi, so he doesn't wear it. Left and right: the ones that do.
-美 情部 么自'力 因 看三, 才 里 么自'力 四 身. 名 师 住工: 由 市 么 为.
 
 This partner's next rank: more HP and stronger moves.
 美 天家'电 你 走: 到 又 师 向在世 重问.
@@ -24807,12 +24771,6 @@ Visited
 Vivian
 经己
 
-Vivian as a Play as pick
-经己 他 向 三 他 手
-
-Vivian can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-经己 种 如 力儿'电 重真, 他 然长, 重已 师 样工 为; 地 人: 三 他.
-
 Vivian joins
 经己 由看
 
@@ -25940,12 +25898,6 @@ Yoshi Skip
 
 Yoshi Skip: the west sewers' gap to Twilight Town's and Fahr Outpost's pipes without Yoshi. Early Ultra Hammer: Rogueport's roof chest with the Super Boots' spin jump. Palace Skip: from the palace's first rooms to the Shadow Queen. Paper Cut's open world only; the TTYD AP mod's logic has its own.
 看三 日: 由 的 分想' 工 事 身世大 三'电 师 大 者化'电 定么 来所 看三. 去方 行大 教己: 军门家'电 中 军作 机 由 那机 为大' 海 着. 位无 日: 中 由 她着'电 这电 之东 事 由 使子 将地. 下我 能'电 老 明去 下; 由 现 却 其'电 学高 那 下 会.
-
-Yoshi as a Play as pick
-看三 他 向 三 他 手
-
-Yoshi can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-看三 种 如 力儿'电 重真, 他 然长, 重已 师 样工 为; 地 人: 三 他.
 
 Yoshi pounds it first, then Mario.\nNever misses; reaches fliers.
 看三 法分 身 这电, 高 力儿.\n全别 也们; 种看 第能.

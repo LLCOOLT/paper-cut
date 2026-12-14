@@ -1,7 +1,8 @@
 {
  "desc": "Remake look, lifts: every room with a placed remake elevator, moving step or gondola the GameCube's scripts ride, warped to in turn so the log names what each follows (\"lift ROOM: RECORD follows ...\", remake_3d.cpp doorPair) or that it stands still; a still per room",
  "groups": [
-  "remake_rooms"
+  "remake_rooms",
+  "release"
  ],
  "versions": [
   "us"

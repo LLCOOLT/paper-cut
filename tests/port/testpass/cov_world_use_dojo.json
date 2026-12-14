@@ -2,7 +2,8 @@
  "desc": "Modes in the world by the controller: Mario put beside pc_we_merlon in gor_02 (goto, the stick towards it), talked to (dev pad 1 A; the speech's pages by scripted A), Action-command dojo picked from its offers (their order pinned, so a shifted list fails); an S_FORM pick: the Start menu opens on Modes, Battles, Action-command dojo. Then A on that row opens the mode's own page, and on it: Enter the dojo by the pad, A again to confirm, the Start menu closed: the mode starts (its own start line). Setup: goto beside the host; every pick's Show switch on (mode_on_dungeon_master, mode_on_leaderboards, mode_on_pit_coop).",
  "groups": [
   "cov_060",
-  "lab_world_entrances"
+  "lab_world_entrances",
+  "release"
  ],
  "versions": [
   "us"
@@ -72,6 +73,8 @@
   "shot menu",
   "dev pad 1 a 4",
   "dev wait 30",
+  "dev pad 1 down 4",
+  "dev wait 14",
   "dev pad 1 down 4",
   "dev wait 14",
   "dev pad 1 down 4",

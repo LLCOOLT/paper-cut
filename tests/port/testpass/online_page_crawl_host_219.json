@@ -74,12 +74,13 @@
     "role": "guest",
     "input": [
      "wait_peer here 6000",
-     "wait 3000"
+     "wait_peer <here1 900000"
     ],
     "checked": false,
     "exit": "any",
     "env": {
-     "TTYD_MIX_BACKENDS": "1"
+     "TTYD_MIX_BACKENDS": "1",
+     "TTYD_EXIT_FRAMES": 900000
     }
    }
   ],

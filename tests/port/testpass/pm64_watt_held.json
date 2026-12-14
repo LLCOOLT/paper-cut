@@ -3,7 +3,8 @@
  "groups": [
   "pm64",
   "pm64_field",
-  "pm64_field_media"
+  "pm64_field_media",
+  "release"
  ],
  "versions": [
   "us"

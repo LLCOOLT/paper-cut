@@ -14,7 +14,7 @@
   "window_h": 720,
   "battle_popups": 1,
   "playable_luigi": 0,
-  "ac_guard_assist": 1
+  "ac_guard_assist": 0
  },
  "env": {
   "TTYD_MAP": "hei_00",

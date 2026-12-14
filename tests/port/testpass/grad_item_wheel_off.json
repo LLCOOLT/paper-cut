@@ -55,7 +55,8 @@
  ],
  "timeout": 320,
  "settings": {
-  "background_input": 1
+  "background_input": 1,
+  "item_wheel": 0
  },
  "log_must_not": [
   "\\[itemwheel\\] open",

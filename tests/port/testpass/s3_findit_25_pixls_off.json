@@ -1,5 +1,5 @@
 {
- "desc": "Find-it task 25 (turn off Pixls), NOW = 5 choices, on the Party tab (win_party.c): 1 the Start menu, 2 the Party tab, 3 its Partner sets... key (up from the list), 4 the Pixls row of its list (down), 5 A turns them off: pixls no longer 1 in settings.txt, the key Link your games' own switch sets. Needs the player's own Super Paper Mario ({spmdisc}; skipped without it). The GameCube look, 16:9 (1280x720); inputs as s3_gametabs_party_pixls_gc",
+ "desc": "Find-it task 25 (turn off Pixls), NOW = 5 choices, on the Party tab (win_party.c): 1 the Start menu, 2 the Party tab, 3 L to its Super Paper Mario tab, 4 up onto its Pixls switch, 5 A turns them off: pixls no longer 1 in settings.txt, the key Link your games' own switch sets. Needs the player's own Super Paper Mario ({spmdisc}; skipped without it). The GameCube look, 16:9 (1280x720); inputs as s3_gametabs_party_pixls_gc",
  "groups": [
   "s3",
   "s3_findit"
@@ -36,11 +36,9 @@
   "wait 40",
   "press a",
   "wait 50",
-  "press up",
-  "wait 10",
-  "press a",
+  "press l",
   "wait 30",
-  "press down",
+  "press up",
   "wait 10",
   "press a",
   "wait 30",
@@ -52,7 +50,6 @@
  ],
  "log_must": [
   "^\\[spm\\] TTYD_SPM_SOURCE: linked",
-  "^\\[s3\\] party tab: partner sets list opened$",
   "^\\[s3\\] party tab: pixls -> 0$",
   "^\\[your games\\] pixls = 0$",
   "^\\[input\\] end$"

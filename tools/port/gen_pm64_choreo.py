@@ -31,6 +31,11 @@ PARTNERS = [
 
 # the fight: three Spinias in the Rogueport Sewers (tik_01's battle table entry 25); joining by boss off
 MAP, BATTLE, WHERE = "tik_01", "battle 25", "tik_01, battle 25: three Spinias"
+# Goombario's Headbonk and Parakarry's Sky Dive are jumps: a Spinia's or Spania's spiked head counters them (0
+# damage, the move cut short, no Stylish window), so their Stylish rows fight tik_15_05 (Magikoopas, a Paragoomba or a
+# Hammer Bro: nothing spiky)
+JUMP_BATTLE, JUMP_WHERE = "battle 18", "tik_01, battle 18: Magikoopas, a Paragoomba or a Hammer Bro"
+JUMPERS = ("goombario", "parakarry")
 SETTINGS = {"pm64_join": 0, "pm64_partners": 1, "pm64_met_all": 1}
 LINKED = r"\[pm64\] TTYD_PM64_ROM: linked US"
 
@@ -123,6 +128,19 @@ def win_script():
     return s
 
 
+def stylish_script(battle=BATTLE):
+    """Mario's jump, then the partner's first move with nothing pressed (the command passed for the player), the
+    move captured now and then to its end."""
+    s = ["wait 160", battle, "wait 300", "shot idle",
+         "press a", "wait 30", "press a", "wait 50", "press a",
+         "until battle cursor=partner 1200",
+         "shot front", "press a", "wait 40", "shot moves", "press a", "wait 40", "shot target", "press a"]
+    for k in range(30):
+        s += ["wait 15", "shot m_%02d" % k]
+    s += ["wait 300", "shot later", "end"]
+    return s
+
+
 def env(party, wheel, badges, frames):
     return {
         "TTYD_MAP": MAP,
@@ -184,6 +202,28 @@ def main():
                 "log_must": [LINKED] + HITS.get((name, move + 1), []),
                 "timeout": 240,
             })
+    # the Stylish moves (pm64_stylish, on by default): each partner's first move, its command passed for the
+    # player and its Stylish window pressed in time (TTYD_PM64_STYLISH_AUTO); and with the setting off, no window
+    for name, party, wheel in PARTNERS + [("goombario_off", "1,2,3,4,5,6,7", 9)]:
+        off = name.endswith("_off")
+        cap = name.split("_")[0].capitalize()
+        jump = name in JUMPERS
+        sc = scenario(
+            "Paper Mario 64 partners: %s's first move in a battle in the Rogueport Sewers (%s), the command passed "
+            "for the player (ac_attack_assist 2), %s; written by tools/port/gen_pm64_choreo.py"
+            % (cap, JUMP_WHERE if jump else WHERE, "Stylish moves off: no Stylish window" if off else
+               "its Stylish window pressed in time (TTYD_PM64_STYLISH_AUTO): the Stylish and its turn"),
+            party, wheel, stylish_script(JUMP_BATTLE if jump else BATTLE), 2600, "0x118,0x118,0x118")
+        sc["groups"] = ["pm64_choreo", "pm64_stylish"]
+        sc["settings"]["ac_attack_assist"] = 2
+        if off:
+            sc["settings"]["pm64_stylish"] = 0
+            sc["log_must_not"] = [r"\[pm64\] Stylish window"]
+        else:
+            sc["env"]["TTYD_PM64_STYLISH_AUTO"] = 1
+            sc["log_must"] += [r"\[pm64\] Stylish window: frames \d+-\d+", r"\[pm64\] Stylish!"]
+        sc["expect_shots"] = ["idle", "moves"]
+        write("pm64_stylish_%s" % name, sc)
     if scenario_write.checking():
         return scenario_write.finish_check("gen_pm64_choreo")
     return 0

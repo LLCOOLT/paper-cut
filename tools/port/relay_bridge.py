@@ -270,6 +270,10 @@ async def client_in(gr, gw):
             k, d = await frame_in(gr)
             if over_budget():
                 return
+            if k == 4:  # (the game's heartbeat: the WebSocket's ping, which the relay's runtime answers uncounted)
+                w.write(ws_frame(9, d))
+                await w.drain()
+                continue
             COUNTS["messages in"] += 1
             COUNTS[f"{role} in"] += 1
             w.write(ws_frame(2 if k == 0 else 1, d))
@@ -283,6 +287,9 @@ async def client_in(gr, gw):
                 return
             if op == 9:
                 w.write(ws_frame(10, d))
+                continue
+            if op == 10:  # (the relay's pong: the game's heartbeat answered)
+                down.put(frame(4, b""))
                 continue
             if op in (1, 2):
                 COUNTS["messages out"] += 1

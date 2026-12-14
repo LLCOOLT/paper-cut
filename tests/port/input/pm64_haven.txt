@@ -22,8 +22,7 @@ press a
 wait 30
 press a
 wait 60
-# (walked in from the east door to the ring's east end, then across to its west: at the door the camera showed
-# only the gate's corner, r71_labsb2 J2)
+# (walked in by the east walkway to the arc's east end, by Rowf, then across the plaza to its west, by the board)
 goto 260 0 -40
 wait 30
 shot room

@@ -87,8 +87,32 @@ The table below is what each seat plays:
 |---|---|---|---|
 | 1 | Mario | as always | Mario's turns and guards |
 | 2 | the partner | its stick walks the partner (Multiplayer → Co-op → **Co-op (up to 4 players)**); before Mario has one, a lent partner | the partner's turns and guards |
-| 3 | the follower | the story's follower when there is one (Flavio, Frankly...), else a **companion** | the partner's, when it's their companion's partner |
-| 4 | a companion | a companion of their own | likewise |
+| 3 | the follower | the story's follower when there is one (Flavio, Frankly...), else a **companion**; B on an enemy strikes first; X with Goombella tattles | the partner's every few turns (the partner relay), their own companion brought in free |
+| 4 | a companion | a companion of their own; the same B and X | likewise |
+
+**The partner relay** (a battle of three or four players, online or on one
+computer): one partner fights on Mario's side, so its turns go round players
+2, 3 and 4, one battle turn each. The player whose turn it is plays it with
+their own controller (online also keys, mouse or touch), as player 2 does. On
+player 3's or 4's turn their own companion comes in first at no cost, as with
+Quick Change, and plays the turn; after the battle Mario's own partner is
+back. A boss or story fight that forbids partner changes keeps the partner
+out (the player plays that one), and a companion who is down stays out.
+Guards on the partner are that turn's player's. Each game counts the turns
+itself, so nothing more crosses online. A battle start says the rule once a
+session; each turn says who has the partner (online, also who is next). Not
+in Brothers mode, with Own partners, or in a versus fight; a dungeon master
+playing the enemies has no turns with the partner. Pit co-op uses the relay
+too when players 3 and 4 join.
+
+**Players 3 and 4 in the field.** **B** on an enemy in reach (with no one to
+talk to and nothing to hit there) is a first strike by their companion: the
+battle starts with "You struck first!", as Mario's hammer does (First Attack
+counts too). With Goombella as their companion, **X** is her Tattle of the
+nearest person in reach, or of the room, read on with their own A. Online the
+same buttons work for a guest in seat 3 or 4 (the touch controls' B and X
+too). The first time player 3 or 4 joins, a notice says so, and Things to try
+lists it.
 
 A **companion** is another partner, in the form the game uses for a partner
 tagging along (Ms. Mowz first, then Yoshi, Vivian, Flurrie, Bobbery, Koops,
@@ -161,7 +185,8 @@ Luigi in Brothers mode. An enemy chases whichever of them is nearest, and
 one that touches any of them (or is walked into) starts the battle. Such a
 touch is a plain contact: nobody gets a first strike, neither the players
 nor the enemy, and Bump Attack doesn't end it. First strikes stay Mario's
-and Luigi's own attacks (a jump or a hammer). With one player nothing
+and Luigi's own attacks (a jump or a hammer), and players 3 and 4's B on an
+enemy (below). With one player nothing
 changes. Online, each enemy is the room owner's game's, as Mario's touch is.
 
 In battle the partner fighting belongs to whoever has it in the field: switch
@@ -171,10 +196,10 @@ audience (below).
 
 ## In the audience
 
-With Multiplayer → Brothers and teams → **Idle players in the crowd** (off by default; it only
-does anything in co-op), a player with no character in the battle (player 3
+With Multiplayer → Brothers and teams → **Idle players in the crowd** (Auto, the default:
+online battles and battles of three or four players; Always: two players on one computer too; Off), a player with no character in the battle (online, whoever doesn't have the partner this turn; locally, player 3
 or 4 whose companion isn't the partner fighting, player 2 while the partner
-is player 3's or 4's, anyone when no partner is out) gets a Toad of their own
+is player 3's or 4's; anyone when no partner is out) gets a Toad of their own
 at the front of the crowd, tinted and tagged in their colour ("2P", "3P",
 "4P"). It isn't counted in the crowd, so Star Power and the crowd's size are
 as they were.
@@ -212,6 +237,111 @@ the partner, and the others keep their parts:
 The partner just follows Mario then ("2P" is over Luigi). Luigi and player
 4's companion each have a place of their own beside the partner and the
 follower, so all five can be out at once; neither is ever saved.
+
+## Own partners
+
+Multiplayer → Brothers and teams → **Own partners** (setting `coop_own_partners`, off by default;
+on one screen only) gives players 2 to 4 a partner and a level of their own:
+
+- **In the field** player 2 walks a partner of their own, never Mario's: one Mario has and nobody else
+  walks, picked with **L** or **R** or on the Character strip (the Paper Mario 64 partners and the Pixls too,
+  as copies). Mario's partner follows Mario, and its field move is his player's. With no partner free, a
+  lent one, as before. Players 3 and 4 keep their companions. In Brothers mode player 2 stays Luigi.
+- **Their own stats.** Players 2 to 4 each have a level, Star Points, HP, FP and BP: level 1 is 10 HP,
+  5 FP and 3 BP. Every 100 Star Points is a level, and the level-ups go HP +5, FP +5, BP +3 in turn (a
+  note says which; HP and FP are filled). HP and FP carry from battle to battle and fill whenever Mario's
+  fill in the field (a Heart Block, an inn, a bed). A player down after a won battle gets up with 1 HP.
+- **Star Points.** Each defeated enemy is worth Star Points to each player by the game's own rule, against
+  that player's level (the EXP multiplier counts). A player gets them when their partner fought in the
+  battle.
+- **In battle** player 2's own partner takes the partner's place, so Mario's partner sits it out;
+  battles that can't be fled, can't change partners or can be lost (the bosses and the story's fights)
+  keep Mario's partner, as does one that opens with its first strike. Whoever's partner is fighting
+  (the battle menu's partner change too) fights with its player's HP, max HP and FP, not its rank's HP
+  and Mario's FP; its moves and ranks are its own. Its HP and FP show at the bottom of the screen with
+  its face. With **Co-op players' own badges** on, its badges are paid from the player's own BP. After
+  the battle Mario's own partner is his again.
+- **Saved** in the save file (its Paper Cut block, `coop.p2=` and so on): an older save starts everyone at
+  level 1, and an older Paper Cut loads a newer save as before (it drops the lines at its next save). A new
+  game starts everyone at level 1; a save state keeps them.
+
+Why the partner's place and not a third fighter: Brothers mode's Luigi can stand beside Mario because he
+is a second Mario, and the battle asks for "Mario" in one place, which is his while he acts. The partner
+has no such single place: its turn, its moves, enemies aiming at it, the partner change, Quick Change and
+the end of the battle each take "the" partner, so a second one would have its moves land on the other.
+
+Not yet: online (the host's game would need each guest's stats and partner), replays, choosing the
+level-up's stat, a level line on the player's card, player 2's own partner's field move, and the Paper
+Mario 64 partners and Pixls fighting in their own look (they fight as their TTYD partner).
+
+## Players 3 and 4 in battle
+
+Multiplayer → Brothers and teams → **Four fighters** (on by default; online the host's setting). In a
+battle, player 3 and player 4 each fight beside Mario with a partner of their own: the one their
+companion is in the field. Each has a command menu on their own turn, played with their own controller (or,
+online, their own keys, mouse or touch), and guards and Superguards on their own pad. The turn order
+follows the game's: Mario, player 3's fighter, the partner, player 4's fighter. Players 3 and 4 stand in
+a back row, so the front row stays readable. A short note says so the first time (Settings: Multiplayer).
+
+- **The partner stays Mario's side's.** With two fighters out, the partner is player 2's (or Mario's
+  player's with Own partners or Brothers mode), and the partner relay is off for that battle. No fighter
+  is the same partner as another: Change Partner greys the ones already out.
+- **HP and FP.** A fighter's HP is that partner's HP in the party, so inns, Heart Blocks and items work
+  as they do for any partner; it carries back when the battle ends. FP is Mario's, as for any partner
+  (with Own partners, the player's own). A fighter at 0 HP sits the rest of the battle out like a
+  downed partner; a Life Shroom or a Mushroom brings them back. Their seat is not in the crowd then.
+- **Their moves.** Everything their partner has: Tactics, Items, Change Partner (the seat's companion is
+  the partner it ends with; Quick Change makes it free). **Vivian's Veil and Koops' Shell Shield** are
+  greyed for them (only Mario's partner can), and Duo moves and Bros. Attacks are Mario's side's alone.
+  Sweet Treat, Sweet Feast and Power Lift reach them as they reach the partner.
+- **The enemies keep up.** Each fighter adds 35% to every enemy's HP, 70% with two. Star Points are not
+  changed. Not in a Raid (its boss already counts players) or a versus fight.
+- **Which battles.** All of them except the fights that can't change partners or can be lost, the
+  lecture fights, versus and a few story fights that name the partner. There the players sit in the
+  crowd as before (or, with no fighter standing, the partner relay).
+- **Online.** The battle's player 1 decides who stands, and the others take its word, so every game
+  builds the same fighters. A guest with a Paper Mario 64 look the host's game can't build (no Paper
+  Mario 64 link there) watches that battle from the field instead. A fighter whose player drops is played
+  by player 1's pad until they are back.
+- **Nothing new is saved:** a fighter is that partner; its HP is the party's.
+
+## Their field moves
+
+Multiplayer → Brothers and teams → **Moves for all** (on by default; online the host's setting). In the
+field, **X** on player 3's or player 4's companion runs their partner's own move, where they stand:
+
+| Partner | X does |
+|---|---|
+| Goombella (Goombario) | Tattle: the text of what is in front of them |
+| Ms. Mowz | sniffs out what is hidden there; Watt's light shows hidden blocks |
+| Flurrie (Lakilester with the look set to their partner's move) | Gale Force: held X blows, pushing what can be blown |
+| Bobbery (Bombette) | lights their fuse, walks forward and blows up bombable walls |
+| Koops (Kooper) | tucks in and slides on release: hits switches and blocks, picks up what it passes |
+| Yoshi, Vivian (Parakarry, Sushie, Bow, Lakilester carrying) | **trade places** with Mario's partner, below |
+
+- **One move at a time** in the whole party: while any partner's move runs, another X gets a buzzer.
+  Text a move opens (Tattle, Mowz's find) closes on that player's own A or B.
+- **Trading places.** Yoshi, Vivian and the others that carry Mario only work from the partner's place,
+  so their player's X trades: they take the partner's place with Mario, the old partner walks as a
+  companion for player 2, and their move starts at once. It trades back with **L** or **R**, with X when no
+  move runs, or by itself after ten seconds of no move. Before any door, scene, battle or save it is
+  already back, so the save always holds the party you had. A partner Mario has not met yet gets a
+  buzzer ("Not in the party yet").
+- **Pixls** (with their link on): the Pixl a companion wears does its field move where the companion
+  stands, when that Pixl's move is only about its own place. The same Pixl never runs twice at once.
+- **Online.** A guest in seat 3 or 4 presses X (or the on-screen X); the host runs the move and everyone
+  sees it. Touch players have X and B on the screen as always.
+- **Controls.** Every one of these works by controller, keyboard (the seat's X key, if the keyboard is
+  that seat), and, online, mouse and touch; locally mouse and touch are player 1's.
+
+## Picking up items
+
+The characters players 2 to 4 walk (player 2's partner, Brothers mode's Luigi, players 3 and 4's companions)
+pick up the field items they touch, as Mario does: coins, hearts and flowers at once, with their sounds; items, badges, Star
+Pieces and Shine Sprites with the game's own "You got" box over that character, which that player's A or B
+(or player 1's) closes. A full bag asks player 1 what to throw away, as for Mario. Key items and items whose
+pickup starts a scene are still Mario's to pick up. A partner nobody plays picks up nothing, as before. Online
+the host's game picks up and every game sees the item go and the count change, so nothing is taken twice.
 
 ## The players' bars
 

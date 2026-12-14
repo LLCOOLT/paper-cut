@@ -1,5 +1,5 @@
 {
- "desc": "Playing together, the only guest's link drops once its join is through and the relay forgets its ticket a moment (relay --kill and --forget 2 s, from the guest's \"join: done\": relay_go); the host, seeing it gone, starts a script battle (hei_03's Paragoombas, the auto battler) and fights it as its own. The guest comes back while that battle is under way: a late join needs a shared battle, so it waits in the field (never pulled into the battle, never fighting a copy alone; its where during the battle shows it in the field) and, once the host's battle ends, follows it again: both settled in the same place, the battle's progress the same (drift check), no merge (nm51f l51-057's outcome, locked in)",
+ "desc": "Playing together, the only guest's link drops once its join is through and the relay forgets its ticket a moment (relay --kill and --forget 2 s, from the guest's \"join: done\": relay_go); the host, seeing it gone, starts a script battle (hei_03's Paragoombas, the auto battler) and fights it as its own. The guest comes back while that battle is under way: it comes into the host's battle under way as a watcher (never as a player of its own, never fighting a copy alone) and, once the host's battle ends, follows it again: both settled in the same place, the battle's progress the same (drift check), no merge outcome, locked in)",
  "groups": [
   "online"
  ],
@@ -47,10 +47,11 @@
      "TTYD_SYNC_BATTLE_LOG": 1
     },
     "log_must": [
-     "co-op: player 2 is back: seat 2 again"
+     "co-op: player 2 is back: seat 2 again",
+     "battle \\d+: player 2 joins it under way at frame \\d+, as a watcher"
     ],
     "log_must_not": [
-     "the shared battle begins"
+     "this battle alone"
     ]
    },
    {
@@ -66,10 +67,11 @@
     "log_must": [
      "co-op: the host's game is gone: waiting",
      "join: done after",
-     "co-op: the host's game is back after"
+     "co-op: the host's game is back after",
+     "battle \\d+: joining it under way \\(player 1 at frame \\d+\\), as a watcher",
+     "the shared battle begins \\(a watcher,"
     ],
     "log_must_not": [
-     "the shared battle begins",
      "this battle alone",
      "merge: joined the other game's progress",
      "NOT SETTLED: joining the room"

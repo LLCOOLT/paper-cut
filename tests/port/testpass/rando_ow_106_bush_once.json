@@ -1,7 +1,8 @@
 {
  "desc": "#106: the reporter's open-world seed (FRL4H7CVXH: a Progressive Hammer in Petalburg's Turtley Leaf bushes, whose leaf the game puts back each visit). Shaken from behind, bush 4 launches the Super Hammer; picked up, the place's flag (GSWF 6101) is set. Out to Petal Meadows and back: none of the three bushes gives anything again, the flag stays set, and the Ultra Hammer never comes",
  "groups": [
-  "rando"
+  "rando",
+  "release"
  ],
  "versions": [
   "us"

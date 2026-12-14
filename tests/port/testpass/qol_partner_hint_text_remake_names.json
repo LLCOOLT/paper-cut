@@ -2,7 +2,8 @@
  "desc": "Partner hint (#88) with the remake's place names on: the Sewers named as the banner and the Journal name them (Rogueport Underground)",
  "groups": [
   "qol",
-  "partner_hint"
+  "partner_hint",
+  "release"
  ],
  "versions": [
   "us"

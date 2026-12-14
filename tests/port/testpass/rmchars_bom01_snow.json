@@ -25,9 +25,10 @@
   "skip_scenes": 1,
   "skip_any_scene": 1,
   "remake_levels_060": 1,
-  "remake_look": 2,
+  "remake_look": 4,
   "remake_menus": 0,
-  "remake_rooms": 0
+  "remake_rooms": 0,
+  "remake_c_effects": 1
  },
  "input": [
   "wait_seq 2 3000",

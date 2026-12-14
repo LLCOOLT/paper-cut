@@ -1,5 +1,5 @@
 {
- "desc": "Spin Attack (#51): Mario spins left into Petal Meadows' Koopa Troopa (hei_04, as firebreath_field_strike) with Spin Attack and Dizzy Attack worn: a first strike, the spin hammer's (its banner), and the front enemy dizzy as the battle starts (the battle shot once its first command menu is up: the Dizzy Attack is set at the battle's first act, after the first strike's entrance, which took longer than a fixed 200 frames); played through as a player does: the stick held left from the run-up, through the spin and its first strike, until the battle has started",
+ "desc": "Spin Attack (#51): Mario spins left into Petal Meadows' Koopa Troopa (hei_04, as firebreath_field_strike: pinned 55 ahead of him, in the spin's way; left to wander it stood behind him, the spin missed and it struck him itself) with Spin Attack and Dizzy Attack worn: a first strike, the spin hammer's (its banner), and the front enemy dizzy as the battle starts (the battle shot once its first command menu is up: the Dizzy Attack is set at the battle's first act, after the first strike's entrance, which took longer than a fixed 200 frames); played through as a player does: the stick held left from the run-up, through the spin and its first strike, until the battle has started",
  "groups": [
   "pm64",
   "pm64_spin"
@@ -22,6 +22,7 @@
   "wait 150",
   "where npcs",
   "goto -150 0 -52",
+  "npc_pin 1 -205 0 -52",
   "wait 2",
   "stick -60 0 6",
   "through",

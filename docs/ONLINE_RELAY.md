@@ -134,6 +134,45 @@ its own, "net: relay messages: ... a minute of play"):
 | a watcher, on top | 40 | 1 to 5 |
 | any of these with Direct connection on in both games, when their networks allow it (UDP) | | none after the lobby (about 10 in all) |
 
+**Light places (0.6.1).** When every game in a room is 0.6.1 or newer, each one
+says so in its place messages, and a still player's place is sent again less
+and less often: after half a second, then 1 s, 2 s, and then every 3 s (at once
+for a paused game or a watcher). The keep-alive backs off the same way, and the
+room's digests wait for a message that is going anyway. A co-op guest's
+character and controller, when they don't change, are sent again at most once
+a second. With a 0.6.0 game in the room, everyone keeps the 0.6.0 timings (a
+co-op still place: up to 0.75 s), so mixed rooms still play together. Worked
+out from the games' timers, per room, two players:
+
+| A room | 0.6.0 | 0.6.1, light |
+|---|---|---|
+| each in their own game, standing or in menus, same room | about 5 | about 1.5 |
+| each in their own game, paused | about 5 | about 1.5 |
+| each in their own game, walking | about 20 | about 20 (moving places still go every 6 frames) |
+| each in their own game, in a battle | about 5 plus the battle's steps | about 1.5 plus the battle's steps |
+| together (co-op), standing, text, menus | about 14 | about 3 |
+| a watcher, on top | 1 to 5 | under 1 standing, about 3 while the host moves (the host's to it every 20 frames, not 15) |
+
+**Places between places (the next release).** When every game in a room is
+this release or newer (each says so in its place messages), a moving player's
+place isn't sent while the others' games can carry it on: each draws a ghost
+past its newest place along the line from the place before it, at the same
+pace, so a player walking straight is sent at most every half second instead
+of every 3 frames (every frame for a co-op host), and at once when they turn,
+stop, jump or change pose (the last place that still fitted first, so the line
+ends where they turned). The ghost is drawn as late as before: what it is drawn
+from just comes less often. A co-op guest's own character is sent the same
+way. Two smaller cuts ride along: a scene's camera goes only when it moves (a
+still camera went every 3 frames, each one reliable and acknowledged), and
+playing together, an acknowledgement with nothing lost waits for a message
+going anyway (up to 1.5 s, which the other side's resend allows for). What a
+player does still goes at the next 3 frames: a guest's controller, every
+reliable message, a state change, the room's enemies (every 6 frames while
+they move). Measured on the story rows (two players together, the games' own
+counts, 60 frames a second): about 770 relay messages a player-minute before,
+about 520 after. What is left is mostly the host's enemies moving and the
+guest's controller.
+
 Over an evening of play together (about 40% walking, 35% standing, text and
 menus, 25% battles): two players about 24 messages a second, 4,300 requests
 an hour, so **about 23 hours of two-player rooms a day** (0.5.0: 14), or 46
@@ -187,9 +226,12 @@ So that one script can't squat rooms or use up the free day for everyone (`port/
   counts are Cloudflare's; without it, a best-effort count in each Worker's memory. At 30 a minute,
   trying every room half takes one address about 21 days.
 - **A connection's messages.** One that sends more than 100 messages a second (a host: 300) or 4 MB a
-  second for 3 seconds running, or 1,000 in one second, is closed (1008 "Too fast"), counted with the
-  same per-connection count as the budget meter. A game sends
-  about 20.
+  second on average is closed (1008 "Too fast") once it has used up a burst of 20 seconds of that (2,000
+  messages; a host 6,000), counted with the same per-connection count as the budget meter. A game sends
+  about 20. The burst is for a game whose messages were held up on the way (a stalled network or computer)
+  and then all came in at once: before the next release, 3 seconds over the line or 1,000 in one second
+  closed it. A room's connections a minute from one address can be raised with the
+  `RELAY_ROOM_OPENS_A_MINUTE` var, for a test relay on one computer only.
 - **The host's say over its places.** The host can have the relay take a game out of its place:
   `drop guest` or `drop peer <N>` (text). A player the host removed is closed (4001 "Removed") and
   its ticket refused for the room's life. A game that held a place for 20 seconds without agreeing
@@ -244,7 +286,7 @@ answer only `Paper Cut relay`; `/` still does, for a quick "is it up".
 
 ### The relay's health
 
-So the owner can see whether online play goes well for people, the relay
+So the operator can see whether online play goes well for people, the relay
 counts how it goes, per UTC day, for the last 14 days:
 `https://papercut-relay.llcoolt.workers.dev/health` (text, newest day first)
 or `/health.json` (the same as JSON). It's open to anyone, since it holds
@@ -272,6 +314,9 @@ nothing personal, and limited per address like the room list (120 a minute).
   replaced (4000: its reconnect took over), removed (4001), blocked (4002),
   flood (1008), too long (1009), bad split (1007), other. The relay has no
   idle timeout of its own; a connection Cloudflare drops shows as dropped.
+- **close codes:** every connection's close code as the relay saw it (1000,
+  1001, 1005, 1006, 1011, 1015, 4000, 4001, 4002, 1007, 1008, 1009, other),
+  beside `ends`' meaning of them.
 - **player connections:** how long each lasted (watchers aside), in the
   room-lifetime buckets. A reconnect makes a new connection.
 - **guards:** how often each fired: slow (other requests), flood, too long,
@@ -302,6 +347,11 @@ a minute a room, a request counted in the day's meter. The Worker's own
 the Lobby. The Lobby keeps a record a day (`h:<date>`, one storage value),
 written with each report; days past 14 are dropped. Counts are best effort: a
 room let go of by Cloudflare with counts not yet handed over loses them.
+
+`python tools/port/relay_stats.py [--days N] [--relay URL]` prints the last
+N days from `/health.json`: rooms and the peak, failed joins by reason (a
+version mismatch from the games' own notes), reconnects and how many worked,
+clean leaves against drops, and the close codes.
 
 `sh port/relay/test/run_compat.sh` checks the counts too (`health.mjs`: rooms,
 joins, refusals, drops, reconnects, guards and errors played, the report read
@@ -431,6 +481,13 @@ Every refusal is a status other than 200 and one line, `<why>: <words>`
 (`slower`, `today`, `mine`, `own`, `rated`, `gone`, `big`, `bad`, ...); the
 games show their own text for it. A room's refusals keep their words ("No one
 is hosting that room", "That room is full", ...): the games read them.
+A room's refusal (before its WebSocket opens, so it has no close code) also
+says its reason in one word in the `X-Papercut-Refused` header: `no_host`
+(404), `full` (409), `watch_full` (409), `host_taken` (409), `expired` (409: a
+reconnect whose place another game holds now), `removed` (403), `blocked`
+(403), `today` (429), `slow_room` (403), `bad_code` (404), `bad_role` (400),
+`not_websocket` (426). A version the other game doesn't play is refused
+between the games, in their sealed hello: the relay never sees it.
 
 - A request's address (query and all) is at most 2,048 characters, a text
   body (a note, a check) at most 256 bytes, a replay at most 1 MB. Only GET
@@ -573,6 +630,28 @@ when the Mailbox SP is opened (at most once a minute). Letters taken are kept
 in `letters.txt` until their week is over, or until the player throws one
 away. `port/relay/test/mail.mjs` (run by `run_compat.sh`) plays the rules
 against a mock of the runtime; the stand-in relay answers `/mail` too.
+
+### The weekend goal
+
+One shared target each weekend for everyone who turns it on (Settings,
+Online: **Weekend goal**, off by default): "2,000 Superguards", "250,000
+coins". Each week's goal comes from a rotation both the game and the relay
+know (the same list in the same order), so the game needs no request to
+show it. What the player does that weekend (counted from Paper Cut's own
+lifetime stats on the device) is added once a session, never more often.
+
+`GET /goal/<WEEK>` answers `goal <WEEK> <KIND> <TARGET> <TOTAL> <HELPERS>
+<OPEN>`; `POST /goal/<WEEK>` with `add <KIND> <N> <TOKEN>` adds and answers
+the same line. The token is 16 hex digits the game makes once; the relay
+keeps only its salted hash, to count each device once as a helper, and the
+address's hash for the limit of 4 adds a day. Adds are taken from Friday
+00:00 UTC to the Monday 06:00 UTC after it, for that week's goal and up to
+that goal's most for one session. Each add counts in the relay's day; once
+the day is 80% used, adds wait until midnight UTC. A week is dropped 30 days
+after its first add. A relay without the `GOALS` binding answers 404, and
+the game says the goal isn't on it. Helping on a weekend whose goal is met,
+or on three weekends, gives a Wardrobe colour set. `port/relay/test/goal.mjs`
+(run by `run_compat.sh`) plays the rules against a mock of the runtime.
 
 ### Deploying one
 

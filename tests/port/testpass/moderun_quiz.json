@@ -1,7 +1,8 @@
 {
  "desc": "The quiz party played solo in full (TTYD_PARTY_GAME_TEST=quiz on a finished file in Rogueport): player 1 joins with A, Start begins it, each of the ten questions answered with A a second in (no Start to skip the reveal), the result logged (each player's points; a solo player tops the screen's list, but no one was beaten: no Quiz Whiz, which a solo quiz once gave even with 0 points), B closes it; then control back, no menu, the file as before (TTYD_MODERUN's party runs, moderun_party_aurora.c: \"[moderun] Quiz ...\"); the run ends when the mode does",
  "groups": [
-  "moderun"
+  "moderun",
+  "release"
  ],
  "versions": [
   "us"

@@ -26,7 +26,7 @@
   "shot clip_start",
   "wait 120",
   "shot field",
-  "walk_to 60 120 300",
+  "walk_to -10 10 600",
   "wait 60",
   "shot field2",
   "shot clip_end",

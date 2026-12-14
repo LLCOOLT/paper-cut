@@ -1,6 +1,6 @@
 {
  "desc": "The map editor ($TTYD_MAPEDIT_TEST): opened as the Start menu's row opens it, a click on the room places a pipe by the ray, a controller's Y and A a Save Block, Page Up, F, R, the arrows, LB, Delete, Ctrl+Z, Backspace, Tab and Back for test play, Ctrl+S saves the mod, Esc closes; Start pressed while it edits opens nothing (in test play it opens the Start menu); 0.6.0: Ctrl+Y redoes, Ctrl+C and Ctrl+V copy and paste, LB held with B undoes, a finger's tap works as a click",
- "groups": ["modes", "mapedit"],
+ "groups": ["modes", "mapedit", "release"],
  "env": {"TTYD_MAP": "gor_01", "TTYD_MAPEDIT_TEST": "1", "TTYD_EXIT_FRAMES": 1500},
  "input": ["wait 140", "shot editor_open", "wait 30", "shot placed", "wait 4", "press start", "wait 30", "shot start_pressed", "wait 90", "shot test_play", "wait 600", "shot closed", "end"],
  "expect_shots": ["editor_open", "placed", "start_pressed", "closed"],

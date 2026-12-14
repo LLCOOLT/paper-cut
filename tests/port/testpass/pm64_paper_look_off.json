@@ -2,7 +2,8 @@
  "desc": "GitHub #58, TTYD look off: the flat sprites as before, nothing drawn as paper or as a TTYD model",
  "groups": [
   "pm64",
-  "pm64_paper_look"
+  "pm64_paper_look",
+  "release"
  ],
  "versions": [
   "us"

@@ -6,6 +6,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
   "TTYD_COMPANION_DUMP": 1,
   "TTYD_COMPANION_TAB": 7,
   "TTYD_PAUSE_ROW": "Helpers/Partners and badges/Store worn",

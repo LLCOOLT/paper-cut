@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag online_core (co-op's switch, the online core's first row): its row in the Start menu's Settings tab, at 21:9, in English: the row (its tag beside its name) and after one press",
+ "desc": "Feature online_core, out of Experimental (co-op's switch, the online core's first row): its row in the Start menu's Settings tab, at 21:9, in English: the row (no Experimental tag beside its name) and after one press",
  "groups": [
   "presentation_matrix",
   "sp_tag",
@@ -15,7 +15,7 @@
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 30000,
-  "TTYD_PAUSE_ROW": "Multiplayer/Co-op/Co-op (up to 4 players)"
+  "TTYD_PAUSE_ROW": "Multiplayer/Co-op/Co-op"
  },
  "settings": {
   "background_input": 1,
@@ -57,8 +57,8 @@
   "en_changed"
  ],
  "log_must": [
-  "\\[pause\\] row 'Multiplayer/Co\\-op/Co\\-op \\(up to 4 players\\)': (the cursor on it|found on the [^']+ page)",
-  "\\[pause\\] set Co\\-op \\(up to 4 players\\): "
+  "\\[pause\\] row 'Multiplayer/Co\\-op/Co\\-op': (the cursor on it|found on the [^']+ page)",
+  "\\[pause\\] set Co\\-op: "
  ],
  "log_must_not": [
   "\\[pause\\] row '.*': not found",

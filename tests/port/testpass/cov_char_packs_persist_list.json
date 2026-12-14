@@ -88,7 +88,7 @@
  ],
  "log_must": [
   "^\\[charpack\\] example\\.cutout \\(cutout, Cut-out\\) loaded: plays as mario, 16 of 196 animations of its own$",
-  "^\\[play-as\\] field: Mario \\S+ 7 \\S+",
+  "^\\[play-as\\] field: Mario \\S+ 4 \\S+",
   "\\[pause\\] row 'Games and mods/Mods/Character packs(\\|[^']*)?': (the cursor on it|found on the [^']+ page)",
   "^\\[input\\] end$"
  ],

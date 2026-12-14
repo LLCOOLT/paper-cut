@@ -1,5 +1,5 @@
 {
- "desc": "Online core (Experimental tag online_core), its own screens by touch alone on a phone (the on-screen Start, fingers on the Multiplayer tab, Players..., Back and Leave the room): in a relay room with the host, the guest opens Start > Multiplayer, its Players... page, back, and leaves the room; the host's game sees the guest go and plays on alone",
+ "desc": "Online core (Experimental tag online_core), its own screens by touch alone on a phone (the on-screen Start, fingers on the Multiplayer tab, Players..., Back and Leave the room): in a relay room with the host, the guest opens Start > Multiplayer, its Players... page, back, and leaves the room; the host's game sees the guest go and plays on alone. A co-op guest playing the partner: its Start (or click, or touch) opens its player card, whose Multiplayer... opens the Start menu on the Multiplayer page",
  "groups": [
   "online",
   "tag_online_core",
@@ -46,13 +46,14 @@
      "wait 300",
      "shot clip_start",
      "dev touch start 4",
+     "dev until card 120",
+     "dev wait 30",
+     "dev finger pcard:Multiplayer... 4",
+     "dev wait 14",
+     "dev finger pcard:Multiplayer... 4",
      "dev until menu 120",
      "dev wait 40",
-     "dev finger tab:online 4",
-     "dev wait 50",
-     "dev finger tab:online 4",
-     "dev wait 40",
-     "dev expect tab=online",
+     "dev expect page=online",
      "shot page",
      "dev finger orow:Players... 4",
      "dev wait 14",
@@ -61,10 +62,10 @@
      "shot players",
      "dev finger orow:Back 4",
      "dev wait 20",
-     "dev finger orow:Back 4",
-     "dev wait 40",
      "dev finger orow:Leave_the_room 4",
      "dev wait 14",
+     "dev finger orow:Leave_the_room 4",
+     "dev wait 30",
      "dev finger orow:Leave_the_room 4",
      "dev wait 120",
      "shot left",
@@ -81,9 +82,10 @@
     ],
     "log_must": [
      "^\\[sync\\] after the leave: ",
-     "^\\[flows\\] ok: tab=online",
+     "^\\[flows\\] ok: page=online",
      "\\[flows\\] finger orow:Players\\.\\.\\.: at ",
-     "\\[flows\\] finger orow:Leave_the_room: at "
+     "\\[flows\\] finger orow:Leave_the_room: at ",
+     "^\\[playermenu\\] the Start menu opened on the Multiplayer page"
     ],
     "log_must_not": [
      "\\[flows\\] FAIL"

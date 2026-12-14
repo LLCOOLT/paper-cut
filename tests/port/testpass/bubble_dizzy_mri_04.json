@@ -2,7 +2,8 @@
  "desc": "The dizzy X-Naut's bubble in the Great Tree (mri_04, story 92, Ms. Mowz's scene chuchurina_sogu): eff_fukidashi type 2 draws the blue swirl inside the white bubble from eff_fukidashi.c's own vertex tables, big-endian bytes like the disc's. Read as native, the swirl's positions came out scrambled and the bubble showed empty (Discord report 11-23). The captures show the swirl (hue_check: blue in the bubble's corner of the frame)",
  "groups": [
   "world",
-  "effects"
+  "effects",
+  "release"
  ],
  "versions": [
   "us"

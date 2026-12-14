@@ -2,7 +2,8 @@
  "desc": "The title menu's row is Play, Modes, Multiplayer and Settings again (GitHub #47): right from Play is Modes, whose A opens the Start menu's Modes hub over the title (no room, no temporary file in a map); B on the hub closes it back to the buttons, on Modes; right goes on to Multiplayer and Settings, round to Play; nothing is saved",
  "groups": [
   "menu",
-  "title_modes"
+  "title_modes",
+  "release"
  ],
  "versions": [
   "us"

@@ -11,7 +11,10 @@ SS_MSG_ and SS_R_ values), and compares their digest with the record, tests/port
 - the same protocol and layout: passes.
 
 A change of meaning with no change of size (a field used another way, a rule every game must apply
-alike) is not seen here: that bump is the author's.
+alike) is not seen here: that bump is the author's. The other way round, a field added at the end of a
+message that an older game ignores (it takes any message at least its shortest, PLAYER_MIN, and copies what
+fits) and this one zero-fills when it's shorter (PlayerMsg's light places in 0.7.0, told apart by its caps)
+keeps the protocol, so games of both builds still play together: run --update alone, no bump.
 
 The hub lobbies (0.6.0, port/include/port/hub.h) speak their own messages under PORT_HUB_PROTOCOL: their sizes
 (hub_pc.c's HUB_WIRE_SIZE lines) are recorded the same way, as "hub-protocol" and "hub-layout". And cross-version

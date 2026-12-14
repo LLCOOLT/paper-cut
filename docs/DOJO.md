@@ -47,6 +47,8 @@ The dojo keeps your results by kind of command: Jump, Hammer, Special moves, eac
 
 ## Timing assist by command type (Accessibility tab)
 
+Separately, **Faster action commands** (inside Action commands: attacks) speeds up Bros. Attacks, team attacks and the Paper Mario 64 partners' moves; see [DUO_MOVES.md](DUO_MOVES.md).
+
 **Action commands: attacks** and **Action commands: guards** have a fourth choice, **By command type**, beside Off, Wider windows and Automatic. With it, **Timing assist by command type** chooses each kind's assist: Off, A little wider, Wider or Much wider.
 
 - **Attacks** (Jump, Hammer, Special moves, each partner, Stylish): each step is one Simplifier badge's worth, so Much wider is what Wider windows gives every attack. Stylish moves: a frame more on each side of the window a step.

@@ -38,7 +38,7 @@
   "fp 99",
   "rank 2",
   "battle 25",
-  "until ac 1 4000",
+  "until ac 20 4000",
   "shot m_00",
   "wait 8",
   "shot m_01",

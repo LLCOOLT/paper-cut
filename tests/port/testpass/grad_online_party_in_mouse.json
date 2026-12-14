@@ -46,7 +46,7 @@
      "dev click orow:Party...",
      "dev wait 60",
      "shot pictures",
-     "dev click 0.289 0.417",
+     "dev click tile:0",
      "dev wait 90",
      "shot picked",
      "dev click 0.5 0.5 right",
@@ -85,8 +85,7 @@
     "input": [
      "wait_peer here 6000",
      "wait_seq 4 4500",
-     "until battle menu 1800",
-     "wait 20",
+     "wait 120 # dwell",
      "shot versus",
      "wait 600"
     ],

@@ -12,7 +12,7 @@
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_LABS": "scrapbook,-progress_hub"
+  "TTYD_LABS": "scrapbook,-progress_hub,-adventure_numbers"
  },
  "settings": {
   "background_input": 1,
@@ -26,7 +26,7 @@
   "shot clip_start",
   "give 114",
   "wait 240",
-  "story 70",
+  "story_played 70",
   "wait 360",
   "press_until_menu start 600",
   "dev expect menu open",

@@ -1,7 +1,8 @@
 {
  "desc": "Battle info and Practice #13/#3 (Petal Meadows Goombas): Goombella ranked up and hurt, Power Bounce worn in the field, Power Smash worn in battle; the FP gauge blinks over Power Bounce, Specials greyed with no Star Power",
  "groups": [
-  "t_battle"
+  "t_battle",
+  "release"
  ],
  "versions": [
   "us"

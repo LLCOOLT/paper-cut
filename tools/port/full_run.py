@@ -743,7 +743,7 @@ def main():
     ap.add_argument("--backend", default="headless", choices=("aurora", "headless"),
                     help="headless (default): no window, about 25x faster; aurora: with the screenshots")
     ap.add_argument("--from", dest="lo", type=int, default=0)
-    ap.add_argument("--to", dest="hi", type=int, default=99)
+    ap.add_argument("--to", dest="hi", type=int, default=10**6)  # (every segment: there are more than 99)
     ap.add_argument("--only", type=int, default=None)
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--strict", action="store_true")

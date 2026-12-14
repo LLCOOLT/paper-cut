@@ -113,7 +113,7 @@ AURORA_KEYS = ["vsync", "widescreen", "resolution", "fps", "overlay_fps", "no_po
                "hud_scale", "hud_theme", "colorblind", "colorblind_strength", "paper_edges", "paper_shadows",
                "paper_notes", "text_scale", "perf_overlay", "vrr", "battery_saver", "input_display", "page_turn",
                "captions", "speakers", "game_sound_mode", "playable_luigi", "fun_big_heads"]
-AURORA_FRAMERATES = ["60", "120", "144", "240", "display"]
+AURORA_FRAMERATES = ["60", "90", "120", "144", "240", "display"]
 
 FAIL_PATTERNS = [
     (re.compile(r"\*\*\* crash"), "crash"),

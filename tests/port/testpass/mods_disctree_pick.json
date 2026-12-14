@@ -35,7 +35,7 @@
  ],
  "log_must": [
   "^\\[mods\\] recognise incoming/RiivoPick: yes kind 8 name \"RiivoPick\" id \"local\\.disc\\.riivopick\"",
-  "^\\[mods\\] install done: Installed RiivoPick\\. Installed as a disc-file mod \\(1 files\\)\\..* Options beside it, in the list and off: 1\\. Memory patches in its Riivolution XML, not applied \\(code changes need a Paper Cut version of the mod\\): 1\\.",
+  "^\\[mods\\] install done: Installed RiivoPick\\. Installed as a disc-file mod \\(1 files\\)\\..* Options beside it, in the list and off: 1\\. Nothing in its code files can apply in Paper Cut\\. 2 changes don't run in Paper Cut: not_imported\\.txt",
   "^\\[mods\\] install done: Installed RiivoPick \\(Extra\\)\\. An option of RiivoPick, off",
   "^\\[mods\\] page \\d+: local\\.disc\\.riivopick\\.extra off$",
   "^\\[mods\\] page \\d+: local\\.disc\\.riivopick\\.extra on$",
@@ -57,14 +57,18 @@
  "file_must": {
   "user/mods_old/RiivoPick/mod.json": [
    "\"id\": \"local\\.disc\\.riivopick\"",
-   "Memory patches in its Riivolution XML, not applied"
+   "From its code files: 0 data changes and 0 code tweaks apply; 2 changes don.t run"
   ],
   "user/mods_old/RiivoPick/overlay/msg/US/zz_riivo.txt": [],
   "user/mods_old/disctree_zip/overlay/msg/US/zz_zip.txt": []
  },
  "file_must_not": {
-  "user/mods_old/RiivoPick/overlay/riivolution/riivopick.xml": [""],
-  "user/mods/RiivoPick/mod.json": [""]
+  "user/mods_old/RiivoPick/overlay/riivolution/riivopick.xml": [
+   ""
+  ],
+  "user/mods/RiivoPick/mod.json": [
+   ""
+  ]
  },
  "timeout": 240,
  "new": true

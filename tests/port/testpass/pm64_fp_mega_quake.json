@@ -3,7 +3,8 @@
  "groups": [
   "pm64",
   "pm64_battle",
-  "pm64_fp"
+  "pm64_fp",
+  "release"
  ],
  "versions": [
   "us"

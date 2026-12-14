@@ -39,6 +39,7 @@
   "foe_hp 1",
   "wait_seq 2 6000",
   "until still 900",
+  "drop 0x94",
   "wait 600",
   "end"
  ],

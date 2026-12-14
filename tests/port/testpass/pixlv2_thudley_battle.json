@@ -49,7 +49,8 @@
   "^\\[pixl\\] Thudley: body press",
   "^\\[pixl\\] Thudley: quake thud",
   "^\\[pixl\\] Thudley: stake drive",
-  "after the move: home and shown"
+  "after the move: home and shown",
+  "^\\[acframes\\] .* frames after the target \\(Pixl; \\d+ ms\\)$"
  ],
  "log_must_not": [
   "^\\[achelp\\] MISMATCH",
@@ -62,7 +63,8 @@
   "walk_to \\S+: not reached",
   "reward refused",
   "^\\[spm\\] Pixl \\S+: .* \\(no alias: the fallback\\)$",
-  "after the move: NOT BACK"
+  "after the move: NOT BACK",
+  "^\\[acframes\\] .* SLOW$"
  ],
  "timeout": 900,
  "clip": {

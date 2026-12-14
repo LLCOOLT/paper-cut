@@ -1,5 +1,5 @@
 {
- "desc": "PM64 bosses in their chapters with In their chapters (pm64_boss_places 1, the default: one place or the other, never both), beaten there, not in Rogueport: Petal Meadows after the story with Goombella (Win partners from bosses on); Jr. Troopa waits there; Mario walks into him and fights by a controller (no TTYD_GOD; Jr. Troopa at 1 HP: foe_hp, the fight's length is not the part): A on Jump, A on the target, the press on its command; won: a Shine Sprite, and Goombario joins (his boss beaten); then fast travel to Rogueport (travel 0 with Fast travel on, setup) and the plaza: Jr. Troopa no longer waits there. Stills of the meadow before, the ring, the win, and the plaza after",
+ "desc": "PM64 bosses in their chapters with In their chapters (pm64_boss_places 1, the default: one place or the other, never both), beaten there, not in Rogueport: Petal Meadows after the story with Goombella (Win partners from bosses on); Jr. Troopa waits there; Mario walks up to and talks to him and fights by a controller (no TTYD_GOD; Jr. Troopa at 1 HP: foe_hp, the fight's length is not the part): A on Jump, A on the target, the press on its command; won: a Shine Sprite, and Goombario joins (his boss beaten); then fast travel to Rogueport (travel 0 with Fast travel on, setup) and the plaza: Jr. Troopa no longer waits there. Stills of the meadow before, the ring, the win, and the plaza after",
  "groups": [
   "cov_060",
   "lab_pm64_bosses"
@@ -40,6 +40,8 @@
   "shot clip_start",
   "shot 01_before",
   "dev pad 1 up 120",
+  "dev wait 20",
+  "dev pad 1 a 4",
   "wait_seq 4 3000",
   "dev until battle menu mario 3000",
   "foe_hp 1",
@@ -74,7 +76,7 @@
  ],
  "log_must": [
   "\\[pm64\\] story boss: Jr\\. Troopa waits in hei_00",
-  "\\[pm64\\] story boss: Jr\\. Troopa met \\(bump\\) in hei_00",
+  "\\[pm64\\] story boss: Jr\\. Troopa met \\(talk\\) in hei_00",
   "\\[pm64\\] story boss: Jr\\. Troopa won \\(battle result 1\\)",
   "\\[pm64\\] story boss: Jr\\. Troopa beaten in its chapter \\(hei_00\\): a Shine Sprite",
   "^\\[pm64\\] Goombario joins with partner 1, its boss beaten",

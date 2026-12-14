@@ -65,6 +65,7 @@
  ],
  "groups": [
   "softlock",
-  "world"
+  "world",
+  "release"
  ]
 }

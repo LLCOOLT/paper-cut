@@ -1,5 +1,5 @@
 {
- "desc": "SPM Pixl party (lab spm_pixl_party) by a controller, the per-partner pick in the Link Super Paper Mario form: Petal Meadows with Koops out (env setup), no spm_pixl_on_2 set (his place's default, Thoreau); Start, the Settings tab, A on the Koops row of the form (TTYD_PAUSE_ROW puts the cursor there: setup), A once: Thoreau -> Barry (his two since the spread) (each pick logged); B, B and Start to close the menu, then X in the field: Barry's barrier goes up in Koops's place. Stills of the form on Barry and of the barrier",
+ "desc": "SPM Pixl party (lab spm_pixl_party) by a controller, the per-partner pick in the Link Super Paper Mario form: Petal Meadows with Koops out (env setup), a new file: Koops' place is Koops himself (each partner as itself until a Pixl is picked); Start, the Settings tab, A on the Koops row of the form (TTYD_PAUSE_ROW puts the cursor there: setup), A twice: Koops -> Thoreau -> Barry (his two since the spread) (each pick logged); B, B and Start to close the menu, then X in the field: Barry's barrier goes up in Koops's place. Stills of the form on Barry and of the barrier",
  "groups": [
   "cov_060",
   "lab_spm_pixl_party"
@@ -20,6 +20,7 @@
  },
  "settings": {
   "pm64_partners": 0,
+  "spm_pixl_met_all": 1,
   "background_input": 1,
   "window_w": 1280,
   "window_h": 720,
@@ -54,6 +55,8 @@
   "dev expect tab=settings",
   "dev pad 1 a 4",
   "dev wait 60",
+  "dev pad 1 a 4",
+  "dev wait 40",
   "shot 01_form_thoreau",
   "dev pad 1 a 4",
   "dev wait 40",
@@ -84,6 +87,7 @@
   "04_after"
  ],
  "log_must": [
+  "^\\[spm\\] Pixl party: Thoreau in partner 2's place \\(the Start menu\\)$",
   "^\\[spm\\] Pixl party: Barry in partner 2's place \\(the Start menu\\)$",
   "^\\[spm\\] Pixl Barry: in the field in partner 2's place",
   "^\\[pixl\\] Barry: guard up at ",
@@ -107,6 +111,6 @@
   "frames": 9000,
   "window": "640x480",
   "feature": "SPM Pixl party: the per-partner Pixl pick",
-  "shows": "Start > Settings > the Link SPM form's Koops row stepped to Barry by pad A -> out of the menu -> X: Barry's barrier"
+  "shows": "Start > Settings > the Link SPM form's Koops row stepped to Thoreau, then Barry by pad A -> out of the menu -> X: Barry's barrier"
  }
 }

@@ -65,7 +65,7 @@
  "log_must": [
   "^\\[pause\\] row 'Tools/Timer/Speedrun\\ timer': the cursor on it$",
   "^\\[pause\\] sub-tab Practice\\ states \\(by pad\\)",
-  "^\\[pause\\] sub-tab Frames\\ and\\ RNG \\(by pad\\)",
+  "^\\[pause\\] sub-tab Debug \\(by pad\\)",
   "^\\[pause\\] sub-tab Edit\\ the\\ file \\(by pad\\)",
   "^\\[pause\\] sub-tab Editors \\(by pad\\)",
   "^\\[pause\\] sub-tab Streaming \\(by pad\\)",

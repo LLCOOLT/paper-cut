@@ -73,7 +73,7 @@
   "^\\[input\\] end$"
  ],
  "log_must_not": [
-  "^\\[play-as\\] field: Mario \\S+ 7 ",
+  "^\\[play-as\\] field: Mario \\S+ 4 ",
   "\\[pause\\] set Use a character pack: "
  ],
  "transition_exempt": "an OFF pass: the room as before, the Lab's own run plays it through",

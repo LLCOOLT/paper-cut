@@ -29,7 +29,8 @@
   "pm64_join": 1,
   "pm64_met_all": 0,
   "pm64_bosses": 1,
-  "pm64_story_bosses": 1
+  "pm64_story_bosses": 1,
+  "pm64_boss_places": 0
  },
  "env": {
   "TTYD_AUTO_BATTLE": 1,

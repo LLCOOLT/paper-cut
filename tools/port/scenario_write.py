@@ -60,6 +60,22 @@ def remove(path):
     os.remove(path)
 
 
+def keep_release(path, d):
+    """a row tagged "release" by hand (the release regression's set: testpass.py run --group release) keeps the tag
+    when its generator writes it again (gen_audio_oracle_rows, gen_team_attacks_scenarios, gen_labs_grad_d dropped
+    it); keep_start and write_json apply it"""
+    if not isinstance(d, dict) or "release" in (d.get("groups") or []) or not os.path.exists(path):
+        return d
+    try:
+        with open(path, encoding="utf-8") as f:
+            was = json.load(f).get("groups") or []
+    except (OSError, ValueError, AttributeError):
+        return d
+    if "release" in was:
+        d = dict(d, groups=list(d.get("groups") or []) + ["release"])
+    return d
+
+
 def keep_start(path, d):
     """a generated row as savestates.py migrate left it: when the file at `path` starts from a catalog state
     ("start") and the row `d` still warps to the very place that state stands for (the same recipe id) with nothing
@@ -67,7 +83,9 @@ def keep_start(path, d):
     switches out of env. A regeneration then keeps the migration and --check holds after it (gen_labs_b,
     gen_labs_grad_c(2), gen_presentation_matrix drifted on it). A row whose place changed goes back to its warp
     (its state may not be stored). A row that has its start already (made from a migrated row) keeps "start" last
-    where the file has it there (migrate appends it), so only real changes show."""
+    where the file has it there (migrate appends it), so only real changes show. A hand-set "release" tag stays
+    (keep_release)."""
+    d = keep_release(path, d)
     if not isinstance(d, dict) or "online" in d or not os.path.exists(path):
         return d
     try:

@@ -28,7 +28,7 @@
   "dev wait 60",
   "shot labs_off",
   "dev finger row:HD_textures",
-  "dev wait 40",
+  "dev wait 250",
   "dev finger row:HD_textures",
   "dev wait 20",
   "dev wait 20",

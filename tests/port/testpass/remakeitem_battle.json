@@ -18,7 +18,8 @@
   "TTYD_PARTY": "1,2",
   "TTYD_EXIT_FRAMES": 9000,
   "TTYD_SHOT_FINAL": "1",
-  "TTYD_WINDOW_SIZE": "1280x960"
+  "TTYD_WINDOW_SIZE": "1280x960",
+  "TTYD_REMAKE_MODELS": "1"
  },
  "settings": {
   "remake_models_on": 1,

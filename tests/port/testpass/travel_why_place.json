@@ -2,7 +2,8 @@
  "desc": "Fast travel: a refused place says why (GitHub #79, #94, playtest2: the buzzer alone read as \"warp not working\"). The Journal's map, story 405, a new file: {A} on the Pirate's Grotto, where Mario hasn't been (TTYD_TRAVEL_AREA dou,gor: the first open dou, the next gor), buzzes and the help box says \"Mario hasn't been here yet.\"; then {A} on Rogueport still travels (an allowed trip still works)",
  "groups": [
   "travel",
-  "menus"
+  "menus",
+  "release"
  ],
  "versions": [
   "us"

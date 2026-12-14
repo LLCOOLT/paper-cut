@@ -2,7 +2,8 @@
  "desc": "Boss rush from the title, no file (GitHub #47): Modes opens the hub over the title on the Battles page's Start the boss rush (TTYD_PAUSE_ROW); A twice keeps the start, the menu closes, the curtain closes and the temporary file goes to the hold room hidden (never shown or heard), the rush starts there and its own map change gives the first picture; left 600 frames in (TTYD_MODERUN_LEAVE), it comes back to the hidden hold room and straight to the title, the Modes hub open again on its Battles page; nothing is saved (no autosave, no quick resume)",
  "groups": [
   "modes",
-  "title_modes"
+  "title_modes",
+  "release"
  ],
  "versions": [
   "us"

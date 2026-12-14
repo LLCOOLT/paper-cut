@@ -3,7 +3,8 @@
  "groups": [
   "subtabs_b",
   "subtabs_b_tabs",
-  "subtabs_b_gc"
+  "subtabs_b_gc",
+  "release"
  ],
  "versions": [
   "us"

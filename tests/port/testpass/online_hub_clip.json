@@ -29,6 +29,7 @@
     "input": [
      "until still 1600",
      "wait 20",
+     "dev until map ready 1200",
      "shot clip_start",
      "press start",
      "wait 60",
@@ -94,13 +95,15 @@
     },
     "input": [
      "until still 2000",
+     "dev until hub walkers=2 80000",
      "wait 20",
      "hold right 60",
      "wait 120",
      "hold left 60",
      "wait 400",
      "hold right 60",
-     "wait 1000"
+     "wait 1000",
+     "dev until hub walkers=1 80000"
     ],
     "log_must": [
      "\\[hub\\] joined gor1",

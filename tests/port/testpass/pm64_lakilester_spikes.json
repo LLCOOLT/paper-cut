@@ -2,7 +2,8 @@
  "desc": "Paper Mario 64 partners: \"Field abilities: Full\": Lakilester (on Flurrie) out, X puts Mario on his cloud (his ride, not Gale Force), getting off on the trap refused, Mario riding over the Rogueport Sewers' spike floor trap (tik_21, in from tik_15) on his cloud: unhurt, and back (the trap's cycle differs by disc, JP's 200 ms longer: the steps wait on the spikes, up and down) (The wheel test holds the ring open 40 frames from when the field is free; X on an open ring turns to the next set (0.6.0), so the X waits it out.)",
  "groups": [
   "pm64",
-  "pm64_field"
+  "pm64_field",
+  "release"
  ],
  "versions": [
   "us",

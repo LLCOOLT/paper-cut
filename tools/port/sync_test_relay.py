@@ -3,7 +3,8 @@
 headless build's tests of "sync what matters" by room (sync_soak.py; the games reach it
 with $TTYD_SYNC_TEST_RELAY=127.0.0.1:<PORT>: the headless build has no WebSocket or sealing).
 
-TCP, frames [u32 length][u8 kind][data]: kind 0 binary, 1 text, 2 a refusal (then closed).
+TCP, frames [u32 length][u8 kind][data]: kind 0 binary, 1 text, 2 a refusal (then closed), 4 a game's
+heartbeat (empty: answered with the same at once, as the relay's WebSocket pings are; never while gone quiet).
 A client's first frame is the text "OPEN /room/<HALF>?role=host|guest|peer[&ticket=T]" (a host's
 may list the room: &list=<SECRET>&name=<NAME>&game=<ID>&v=<VERSION>&max=<2-4>). The room
 answers "open", "you <address>", "ticket <T>", and "peer" to both once both are in; it passes
@@ -207,6 +208,7 @@ ROOMS = {}
 KILLS = []
 QUIETS = []  # --quiet: (role, seconds, fail seconds)
 DEAF = set()  # the connections gone quiet (quieter): nothing sent to them, what they send dropped
+QUIET_AT = {}  # a connection gone quiet (--quiet, --halfopen): when, so its end says how long the game took to give it up
 FIRST = {}
 LIFETIME = None  # --lifetime SECONDS
 NET = ""  # --net: every connection's link
@@ -510,6 +512,9 @@ async def send(w, kind, data, plain=False):
         pass
 
 
+PING = 4  # a game's heartbeat (statesync_net_pc.c tState): answered at once, as the relay's WebSocket pings are;
+# a connection gone quiet (--quiet, --halfopen, --zombie) answers none, and the game gives it up as dead
+
 STALL_S = 20  # a game that reads nothing of what waits for it this long: its connection closed
 
 
@@ -554,9 +559,18 @@ async def lifetimer(w, seconds):
     await close_with(w, 1009, "lifetime")
 
 
+def quiet_given_up(w, who):
+    """a connection gone quiet that the game gave up itself (closed it, or came back with its ticket): it noticed the
+    link was dead, this long after it went quiet (a row's file_must holds it to a few seconds)"""
+    at = QUIET_AT.pop(w, None)
+    if at is not None:
+        log(who, "quiet connection given up by the game after %.1f s" % (time.time() - at))
+
+
 async def replace(old):
     """a place's old connection let go for the one that came with its ticket: told as the relay's 4000 "Replaced"
     (the host hand-off's sign that the new host took the place), nothing more passed from or to it, then closed"""
+    quiet_given_up(old, ROLE_OF.get(old, "?"))
     if old.is_closing():
         return
     await send(old, 2, b"close 4000")
@@ -602,9 +616,11 @@ async def quieter(role, seconds, fail, w):
         return
     log("quiet", role)
     DEAF.add(w)
+    QUIET_AT[w] = time.time()
     await asyncio.sleep(fail)
     if not w.is_closing():
         log("reset", role, "(quiet %.1f s)" % fail)
+        QUIET_AT.pop(w, None)  # (ended by the relay, not given up by the game)
         w.transport.abort()
 
 
@@ -1273,6 +1289,10 @@ async def client_in(r, w):
     try:
         while True:
             kind, data = await read_frame(r)
+            if kind == PING:
+                if w not in DEAF:
+                    await send(w, PING, b"")  # (its answer: a real relay's runtime answers a ping, uncounted)
+                continue
             COUNTS["%s %s" % (role, "bin" if kind == 0 else "text")] += 1
             if w in DEAF:
                 continue  # (gone quiet: what it sends goes nowhere)
@@ -1300,6 +1320,7 @@ async def client_in(r, w):
     except Exception as e:
         if not isinstance(e, asyncio.IncompleteReadError):
             log(half, role, "ended:", type(e).__name__, e)
+    quiet_given_up(w, half + " " + role)
     if room.conn[role] is w:
         room.conn[role] = None
         log(half, role, "gone")
@@ -1350,6 +1371,10 @@ async def peer_client(r, w, half, room, ticket, mark=None):
     try:
         while True:
             kind, data = await read_frame(r)
+            if kind == PING:
+                if w not in DEAF:
+                    await send(w, PING, b"")  # (its answer: a real relay's runtime answers a ping, uncounted)
+                continue
             COUNTS["%s %s" % (key, "bin" if kind == 0 else "text")] += 1
             if w in DEAF:
                 continue  # (gone quiet: what it sends goes nowhere)
@@ -1375,6 +1400,7 @@ async def peer_client(r, w, half, room, ticket, mark=None):
     except Exception as e:
         if not isinstance(e, asyncio.IncompleteReadError):
             log(half, key, "ended:", type(e).__name__, e)
+    quiet_given_up(w, half + " " + key)
     if room.conn.get(key) is w:
         room.conn[key] = None
         log(half, key, "gone")

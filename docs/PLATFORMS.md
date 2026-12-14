@@ -132,7 +132,7 @@ as an immersive app, so Horizon OS shows it as a 2D panel you can move and resiz
 
 1. Turn on developer mode for the headset (the Meta Horizon app on your phone, with a developer
    account of your own) and connect it to a computer.
-2. Install the APK (`papercut-<version>-us-android-arm64.apk`, or the JP or EU one) with SideQuest or
+2. Install the APK (`papercut-<version>-android-arm64.apk`: it plays US, JP and EU discs) with SideQuest or
    `adb install`. It shows under Apps > Unknown sources.
 3. Copy your disc image over USB into the headset's `Download/` folder, start Paper Cut, and pick the
    disc image in the launcher.

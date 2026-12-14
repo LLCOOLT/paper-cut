@@ -1,7 +1,8 @@
 {
  "desc": "upgrade, settings and saves: this release starts headless on a 0.5.1 player's folder (139 settings off their defaults across every page, merged and renamed ones included, the 0.5.x preset's marks, launcher_news_seen 501) and a saved card: the save loads, every setting reads back as the player had it (nothing reset), the What's new marks stay below this release (due once; upg060_audit)",
  "groups": [
-  "upgrade"
+  "upgrade",
+  "release"
  ],
  "versions": [
   "us"

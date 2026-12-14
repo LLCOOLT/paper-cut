@@ -57,7 +57,7 @@
   "dev wait 20",
   "shot pack_on",
   "dev click row:Loose_textures",
-  "dev wait 60",
+  "dev wait 250",
   "shot pack_off",
   "dev click row:Loose_textures",
   "dev wait 60",

@@ -304,7 +304,7 @@ def build(c, rep=0):
     coop = c["mode"] == "coop"
     pick = 1 if coop else -1
     act, join, lv = c["action"], c["join"], c["leave"]
-    seg = SEGMENTS.get(act)
+    seg = SEGMENTS.get(act) or (act[4:] if act.startswith("seg:") else None)  # (seg:NAME: any full-run segment)
     # the guests' join frame (field, walk, menu, battle, room, scene): game frames from the start, where the
     # scripts count from the map's load (LOAD frames in), so a join "at the host's step N" is LOAD + N
     LOAD = 690
@@ -331,6 +331,7 @@ def build(c, rep=0):
             env["TTYD_SYNC_UDP_FAULTS"] = f"blackhole_up:{b0}-4000"
     user_gen = []
     world = None
+    seg_end = {}  # (the segment's '#end' line: its last story, read for the ending's pause below)
     if seg:
         user_gen = [{"script": "tools/port/full_run_card.py", "args": [seg], "dest": "start.gci"}]
         env.update(TTYD_LOAD_SAVE="{out}/user/start.gci", TTYD_STORY_WATCH=300, TTYD_GOD_POWER=2)
@@ -341,6 +342,7 @@ def build(c, rep=0):
         d = full_run.directives(os.path.join(REPO, "tests", "port", "full_run", seg + ".txt"))
         env.update(d["env"])
         env.update({f"TTYD_SET_{k}": v for k, v in d["setting"].items()})
+        seg_end = d["end"]
     else:
         world = {"scene": "scene", "battle": "meadow", "room": "frankly"}.get(join) or ACTION_WORLD[act]
         env.update(WORLD[world])
@@ -351,7 +353,22 @@ def build(c, rep=0):
     # the host's script: its first steps (as the guests join), the action, the end
     host, guest = [], []
     hen, gen = {"TTYD_SYNC_PICK": pick}, {}
-    if seg or world == "frankly":
+    seg_lines = None
+    if seg:
+        seg_lines = [ln.split("#")[0].strip() for ln in open(os.path.join(REPO, "tests", "port", "full_run",
+                                                                         seg + ".txt"), encoding="utf-8")]
+        seg_lines = [ln for ln in seg_lines if ln and ln != "end"]
+        # (its own first steps are the load's, played before the guests join: its wait_seq, and the house control
+        # step when the segment's own first step is one too (that one stays, after the join). A segment whose first
+        # step after the load is no control step (a scene into a battle: 85_magnus's press_until_story 373; the
+        # epilogue's press_until_map end_00, 92_ending) gets none: the house press_until_control a 3000 failed
+        # there before the segment's own first step ever ran)
+        if seg_lines and seg_lines[0].split()[0] == "wait_seq":
+            seg_lines.pop(0)
+        host += ["wait_seq 2 3000"]
+        if seg_lines and seg_lines[0].split()[0] == "press_until_control":
+            host.append("press_until_control a 3000")
+    elif world == "frankly":
         host += ["wait_seq 2 3000", "press_until_control a 3000"]
     at = {"field": LOAD + 150, "walk": LOAD + 520, "menu": LOAD + 450, "battle": LOAD + 600, "room": LOAD + 560,
           "scene": 400}.get(join)
@@ -380,7 +397,7 @@ def build(c, rep=0):
         # (each their own game, joined at the title: the guest then plays a file of its own (a card's file 1, loaded
         # from the file menu). With none, its "game" was the headless title's idle demo (dmo_00): the host's
         # progress merged into that, and once the demo ended (a long row: halfopen, stall30) the title's zeros
-        # were its progress: "progress differs", nm51f l51-035. Rows that passed did so only while the demo lasted)
+        # were its progress: "progress differs". Rows that passed did so only while the demo lasted)
         own_file = ["press_until_seq start 6 3000", "wait 120", "press_until_seq a 2 3000", "wait_seq 2 6000"]
     if join == "menu":
         # (the guest's own Start menu up as it joins: from its step 300 to 800, the join at about 450)
@@ -390,15 +407,9 @@ def build(c, rep=0):
     gscript = gscript + own_file
     # the action
     if seg:
-        lines = [ln.split("#")[0].strip() for ln in open(os.path.join(REPO, "tests", "port", "full_run", seg + ".txt"),
-                                                        encoding="utf-8")]
-        lines = [ln for ln in lines if ln and ln != "end"]
-        # (its own first steps are the load's, done above)
-        while lines and lines[0].split()[0] in ("wait_seq", "press_until_control") and len(host) < 40:
-            lines.pop(0)
-            break
-        host += lines
-        fr = json.load(open(os.path.join(testpass.SCENARIOS, f"fullrun_{seg}.json"), encoding="utf-8"))
+        host += seg_lines  # (its own first steps, the load's, done above)
+        fr_path = os.path.join(testpass.SCENARIOS, f"fullrun_{seg}.json")
+        fr = json.load(open(fr_path, encoding="utf-8")) if os.path.exists(fr_path) else {}
         last_map = re.search(r"map '(\w+)'", json.dumps(fr.get("log_must", [])))
         final = last_map.group(1) if last_map else None
         # (judged as the full run judges it alone: its allow_failures (a walk_to that ends a step short of its point
@@ -421,7 +432,10 @@ def build(c, rep=0):
                               "press_until_control a 6000"],
             "battle_enemy_first": ["goto 340 -50 38", "wait 160", "goto 405 -50 38", "hold right 40",
                                    "wait_seq 4 1500", "wait_seq 2 12000", "press_until_control a 6000"],
-            "battle_host_first": ["where npcs", "walk_to npc 3 900", "press b", "wait_seq 4 1500",
+            # ("fought": the walk to the Spiky Goomba may run into it on the way (its detours: a jump onto it,
+            # Mario struck first); that battle is the action's, the hammer after it hitting nothing,
+            # so the wait never ended)
+            "battle_host_first": ["where npcs", "walk_to npc 3 900", "press b", "wait_seq 4 1500 fought",
                                   "wait_seq 2 12000", "press_until_control a 6000"],
             "battle_guest_first": ["wait_seq 4 4000", "wait_seq 2 12000", "press_until_control a 6000"],
             "pit": ["wait 1500", "press_until_control a 3000"],
@@ -441,7 +455,7 @@ def build(c, rep=0):
     # (Everyone still meant to be here is heard from first, and again a while into the pause: a guest whose link
     # stalled or went half-open (stall30, restart, halfopen, a rejoin) as the host paused reads as here for AWAY_MS
     # of wall time, and the host's TTYD_FAST frames run on: it paused and left while that guest couldn't hear it,
-    # the guest waited for a pause that was over, then was told the host had left (nm51s l51-005/008/012/016). The
+    # the guest waited for a pause that was over, then was told the host had left). The
     # pause held past AWAY_MS (2400 frames, seconds at any speed) and then till they're back, they see it)
     # (a guest dropped by address stays out; one the relay drops comes straight back: it stays, c60-041)
     stay = n - 1 - (1 if lv == "guest_leaves" or (lv == "guest_drops" and c["link"] != "relay") else 0)
@@ -449,48 +463,72 @@ def build(c, rep=0):
     away = "wait 2400" if c["id"].startswith("l") else "wait 240"  # (the real tier plays at 60 fps)
     # (the Start menu opens only in the field with control: pressed while the host fought a battle (tik_01's, story
     # 11) it opened nothing, every guest waited for a pause that never came and was left at the host's leave:
-    # nm51f l51-020/034/052/059. So the battle's end, the field's fade-in (a Start the frame after the battle
+    #. So the battle's end, the field's fade-in (a Start the frame after the battle
     # ended opened nothing either) and the host's control first)
     # ("online last_pause": this pause is marked the host's last in its words, the guests' "wait_peer paused_last")
     # (Peach's interludes (aji_*) have no Start menu: Start there opened nothing, every guest waited for a last pause
     # that never came and was left at the host's end, st51e s51-009 (seg_hooktail ends in aji_16). There the host
     # reads as paused by the test's own word, online hold_pause)
-    no_menu = bool(final and final.startswith("aji_"))
+    # (nor Bowser's stages (kpa_*): Start there opened nothing either, the host's press b never gave control back and
+    # the guest was left in a pause that never ended, 59d_doopliss_again (it ends in kpa_03). Nor the ending (its
+    # segments end from story 401 on, 91_shadow_queen's in gor_11 at 402): no control comes back there at all, so
+    # the control step before the pause goes too)
+    ending = bool(seg) and 401 <= int(seg_end.get("story", "0") or 0) < 405
+    no_menu = bool(final and final.startswith(("aji_", "kpa_"))) or ending
     pause_on = ["online hold_pause on"] if no_menu else ["press start"]
     pause_off = ["online hold_pause off", "wait 120"] if no_menu else ["press b", "press_until_control b 600", "wait 120"]
-    held = ["wait_seq 2 30000", "wait 300", "press_until_control b 3000", "online last_pause"] + pause_on + [
+    held = ["wait_seq 2 30000", "wait 300"] + ([] if ending else ["press_until_control b 3000"]) + [
+            "online last_pause"] + pause_on + [
             "wait 400"] + (
         [away] + here + ["wait 1200"] if here else []) + pause_off + here + ["wait_peer !last_seen 60000"]
     # ("!last_seen": no guest still sees that pause up, as it last heard the host. A guest whose link to the host
     # stalled through the pause's end (stall30) never heard it end; the host, still hearing that guest, went on and
-    # left, and the guest waited for an end that never came: nm51f l51-097. Everyone staying heard first: that guest
+    # left, and the guest waited for an end that never came. Everyone staying heard first: that guest
     # was back in the room as a new socket, its key not yet agreed (the stall), and read as gone it held nothing)
-    pause = ["wait 300", "where coop 900"] + held
+    # (the ending has no settled moment for "where coop" at all: every game's Mario is held in the host's scenes from
+    # the Shadow Queen's fall to the credits, the host's with no control ("NOT SETTLED: Mario's player has no
+    # control"), each guest's in the host's scene ("held in the host's battle or scene"), and the host's scenes go on
+    # from room to room through its pause (gor_11, gor_00, muj_21), so two games' lines never meet in one place. The
+    # guest's "where coop 2400" then waited out the host's whole pause and leave, its "!paused" after it waited for a
+    # host already gone, and its last line was its own copy's (aaa_00, alone): os1209d online_story_91. There the
+    # follow check (every room and scene of the host's on each guest) is the end's check, and no "where coop")
+    # (a segment whose save comes as its last room's scene begins (85e_gloomtails_door: las_26, Gloomtail's
+    # bonbaba_evt and then his fight) has the host in that scene and battle at "where coop": "NOT SETTLED: not in the
+    # field (sequence 4)", os1209c. The host plays on first to its control (the battle, the scenes after it) and is
+    # settled there; where it already has control this passes at once)
+    settle = ["wait_seq 2 30000", "press_until_control a 30000"] if seg and not ending else []
+    pause = ["wait 300"] + settle + ([] if ending else ["where coop 900"]) + held
     host += here
     # (each their own game: the host's own Start menu opened and closed all the same, a moment every guest waits
     # for: its link's blips (a half-open link stays "here" for QUIET_MS of wall time, many TTYD_FAST frames) never
-    # read as the host gone, which ended a guest's script mid-battle without the battle's progress, l51-013)
+    # read as the host gone, which ended a guest's script mid-battle without the battle's progress)
     host += pause if coop else ["wait 1500", "where coop 600"] + held
     gtail = []
     if final:
-        gtail.append(f"wait_peer map={final} 60000")
+        # (as long as the host's longest step at least: 91_shadow_queen's press_until_map gor_11 80000 took 53,000
+        # frames of the guest's 60,000 to come)
+        longest = max([int(ln.split()[-1]) for ln in seg_lines or []
+                       if ln.split()[0].startswith(("press_until", "wait", "walk_to")) and ln.split()[-1].isdigit()]
+                      + [60000])
+        gtail.append(f"wait_peer map={final} {longest}")
     # (the host's last pause is marked so ("online last_pause", wait_peer paused_last): the pauses before it (a menu
     # action's) never counted. Counted, a guest away for one of them (a rejoin over a relay restart) took the last
-    # for it, waited for one more that never came and ended on dmo_00 once the host left: nm51f l51-053)
+    # for it, waited for one more that never came and ended on dmo_00 once the host left)
     # (the last pause seen out to its end: "!paused" also holds while this guest's link is out, the host unheard,
-    # and a guest that ended then left the host's pause waiting for it, l51-004's half-open player 4. So once the
+    # and a guest that ended then left the host's pause waiting for it half-open player 4. So once the
     # host is heard again, its pause's end is waited for once more; unless the host leaves right after it)
     # (where coop waits up to 2400 frames, still inside the host's pause (400 + AWAY 2400 + 1200 with anyone staying):
     # a guest whose link stalled mid-battle follows the host's steps behind it and was still in the battle, its
-    # end 640 frames on, when 300 ran out: "battle 1, host's 0", nm51f l51-062. Settled sooner, it prints sooner)
-    last = ["wait_peer paused_last 60000", "wait 120", "where coop 2400", "wait_peer !paused 60000"] + (
+    # end 640 frames on, when 300 ran out: "battle 1, host's 0". Settled sooner, it prints sooner)
+    last = ["wait_peer paused_last 60000", "wait 120"] + ([] if ending else ["where coop 2400"]) + [
+        "wait_peer !paused 60000"] + (
         ["wait_peer host 60000", "wait_peer !paused 60000"] if lv != "host_leaves" else [])
     gtail += last if coop else [
                   "wait 1200", "wait_peer here 12000", "wait_peer paused_last 60000", "wait_peer !paused 60000",
                   "wait_peer !here 30000", "wait 600", "wait_peer !here 30000"]
     # (a dropped one back first; and a link that drops and resumes later on (a relay's kill, a stall) isn't the
     # host gone: once it's back the second wait holds till the host really goes. A guest that took its link's
-    # blip for the end left mid-battle without the battle's changes: "progress differs", l51-065/110)
+    # blip for the end left mid-battle without the battle's changes: "progress differs")
     if lv == "host_leaves":
         host += ["online leave", "wait 1500"]
         # (a relay room playing together passes on at the host's Leave: player 2 hosts on from its own game and the
@@ -500,7 +538,12 @@ def build(c, rep=0):
         # (the room to player 2 at the end's calm moment; with the drop, player 2's game ends as it takes the place
         # and the host hosts again after $TTYD_SYNC_HANDOFF_REVERT)
         host += ["online handoff 2", "wait 3000" if lv == "handoff" else "wait 4200"]
-        gtail += ["wait 3000" if lv == "handoff" else "wait 4200"]
+        # (the host offers only once everyone staying is heard again (its here wait above): a guest whose link
+        # stalled through the pause's end (stall30) is back thousands of TTYD_FAST frames later, and another guest's
+        # fixed wait ran out first, it left, and the host waited for it for good. So each guest
+        # stays till it has seen the hand-off end, moved or not (its own phase back to idle, or hosting), then its
+        # window; a watcher keeps the fixed wait)
+        gtail += ["wait_peer handoff_over 60000", "wait 3000" if lv == "handoff" else "wait 4200"]
     else:
         host += ["wait 600"]
         gtail += ["wait 300"]
@@ -526,7 +569,8 @@ def build(c, rep=0):
             role = pl["role"] = "watch"
             pe["TTYD_SYNC_WATCH"] = 1
             pe.pop("TTYD_SYNC_OWN_SEEK", None)
-            pl["input"] = [x for x in gscript_watch + gtail if not x.startswith("where")] + ["end"]
+            pl["input"] = [x for x in gscript_watch + gtail
+                           if not x.startswith("where") and "handoff_over" not in x] + ["end"]
             pl.pop("user_gen", None)  # (a watcher plays no file: never its own)
             pl["checked"] = False  # (a watcher: no seat; its own checks only, crash, exit, screen)
         players.append(pl)
@@ -544,14 +588,14 @@ def build(c, rep=0):
     if leaver is not None:
         if lv == "guest_leaves":
             # (in its game first, settled (where coop): joined at the title, "here" comes as it links, before the host's world is
-            # loaded, and a leave then is a join given up, not "You left the room": l51-012)
+            # loaded, and a leave then is a join given up, not "You left the room")
             # (and only once no game is busy: the host still in its scene when this guest left never saw it as a
-            # co-op guest, its "wait_peer coop1" ran out: nm51f l51-040)
+            # co-op guest, its "wait_peer coop1" ran out)
             # (a battle action: it leaves mid-battle, once the host's has begun. Left 600 frames after settling, it was
-            # gone before the host's battle, which nobody shared: "shared battle begins" never came, nm51f l51-038
-            # (2+watch), l51-082 (2 players, battle_guest_first))
+            # gone before the host's battle, which nobody shared: "shared battle begins" never came
+            # (2+watch; 2 players, battle_guest_first))
             # (for a battle, no "where coop" first: this guest is in the shared battle itself, so it settled only as the
-            # battle ended and its "wait_peer battle" then waited for one that was over: nl51r l51-049, l51-095. The
+            # battle ended and its "wait_peer battle" then waited for one that was over. The
             # host in battle means its world is loaded and this guest linked)
             calm = ["wait_peer battle 12000", "wait 300"] if act.startswith("battle_") else [
                 "wait_peer !busy 60000", "wait 600"]
@@ -566,7 +610,7 @@ def build(c, rep=0):
                 leaver["log_must"] = [r"net: off \(this player left\)"]
         elif lv == "rejoin":
             # (by address: the input script's "online join port" is [::1] on $TTYD_SYNC_PORT, the host's; a bare
-            # "[::1]" joined the default port 47700, where no test host listens: l51-005/012 never came back)
+            # "[::1]" joined the default port 47700, where no test host listens: never came back)
             target = CODE if c["link"] == "relay" else "port"
             if c["link"] != "relay":
                 leaver["env"]["TTYD_SYNC_PORT"] = "{port}"
@@ -618,12 +662,12 @@ def build(c, rep=0):
     for p in players:
         if p["role"] in musts:
             p["log_must"] = p.get("log_must", []) + musts[p["role"]]
-    check = {"linked": True, "drift": True, "names": True, "progress": not coop, "same_where": coop,
+    check = {"linked": True, "drift": True, "names": True, "progress": not coop, "same_where": coop and not ending,
              "battle_ended": act.startswith("battle")}
     if join == "title" and not coop and not own_file:
         # (each their own game, joined at the title, on a disc with no checkpoint card (the full run's are US saves):
         # the guest has no file of its own, its "game" the headless title's idle demo, whose progress is the title's
-        # once the demo ends (nm51f l51-035, JP). Nothing of its own to compare: the link, names and crashes only)
+        # once the demo ends, JP). Nothing of its own to compare: the link, names and crashes only)
         check["progress"] = False
     if lv in ("guest_leaves",):
         check["names"] = False
@@ -639,7 +683,7 @@ def build(c, rep=0):
         if seats == 2 and (lv in ("guest_drops", "reconnect", "halfopen") or c["net"] in ("restart", "stall30")):
             # (the only seated guest's link out as the host's battle began (the outage's time is the relay's or the
             # faults', not the battle's): the host fights it alone, as its own, and the guest, back mid-way, waits for
-            # its end (a late join needs a shared battle): nm51f l51-057. That's an outcome too)
+            # its end (a late join needs a shared battle). That's an outcome too)
             own = r"|player \d's progress kept for after this game's own battle"
         players[0]["log_must"] = players[0].get("log_must", []) + [r"battle \d+: the shared battle begins" + own,
                                                                    r"battle \d+: the shared battle ends" + own]
@@ -663,7 +707,7 @@ def build(c, rep=0):
     if c["settings"] == "randomizer":
         # (co-op: the last player's own file a randomizer, which it leaves for the host's. Each their own game:
         # every file the same seed, as players who play a randomizer together have; another kind of file is
-        # refused there by design, online_own_files_refused: nm51s l51-011's guest seed against a vanilla host)
+        # refused there by design, online_own_files_refused: guest seed against a vanilla host)
         seed = f"NM{rng.randrange(10**6)}"
         for p in (players if not coop else players[-1:]):
             p["env"]["TTYD_OPEN_SEED"] = seed

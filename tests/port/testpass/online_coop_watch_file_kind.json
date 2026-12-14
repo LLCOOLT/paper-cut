@@ -1,5 +1,5 @@
 {
- "desc": "A watcher whose own file is a randomizer (TTYD_OPEN_SEED) watches a co-op room on plain files: a watcher plays no file of its own in the session, so it is never turned away for its file's kind and stays (0.5.1 before: told \"Your file is a randomizer ... file and the other player's isn't\" and left, nm51f l51-017/033/075)",
+ "desc": "A watcher whose own file is a randomizer (TTYD_OPEN_SEED) watches a co-op room on plain files: a watcher plays no file of its own in the session, so it is never turned away for its file's kind and stays (0.5.1 before: told \"Your file is a randomizer ... file and the other player's isn't\" and left)",
  "groups": [
   "online"
  ],

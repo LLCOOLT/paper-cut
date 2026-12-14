@@ -65,9 +65,6 @@ SUBJECTS = {
     "luigi": {"settings": {"playable_luigi": 1}, "file": r"^c_luigi_pc$", "party": "0"},
     "peach": {"settings": {"playable_luigi": 2}, "file": r"^c_peach(_r)?_pc$", "party": "0"},
     "bowser": {"settings": {"playable_luigi": 3}, "file": r"^c_koopa(_r)?_pc$", "party": "0"},
-    "goombella": {"settings": {"playable_luigi": 4}, "file": r"^c_pkr_pc$", "party": "0"},
-    "yoshi": {"settings": {"playable_luigi": 5}, "file": r"^c_babyyoshi\d?_pc$", "party": "0"},
-    "vivian": {"settings": {"playable_luigi": 6}, "file": r"^c_vivian_pc$", "party": "0"},
     # partners (Mario plays; the subject is the partner beside him)
     "p_goombella": {"settings": {}, "file": r"^c_pkr$", "party": "1"},
     "p_koops": {"settings": {}, "file": r"^c_pnk$", "party": "2"},
@@ -121,7 +118,7 @@ BATTLE = [
     "wait_command any 3600", "wait 30",
     "shot clip_end", "wait 10", "end",
 ]
-# the hammer beside a partner (Goombella; Koops for the Goombella pick), facing right then left, each rank: a GameCube
+# the hammer beside a partner (Goombella), facing right then left, each rank: a GameCube
 # part kept over a remake model (Luigi's hammer, Peach's parasol) must show in front of what the hand is in front of
 HAMMER = [
     "press_until_control b 900", "give 0x7", "goto -100 27 50", "wait 40", "shot clip_start", "wait 20",
@@ -150,10 +147,10 @@ CONTEXTS = {
     "battle": {"map": "hei_00", "input": BATTLE, "frames": 9000,
                "shows": "battle stand, Jump (action command), partner move, Hammer, the enemies' turn (hurt/guard)"},
     "hammer": {"map": "hei_00", "input": HAMMER, "frames": 5000, "party": "1",
-               "subjects": ["mario", "luigi", "peach", "bowser", "goombella", "yoshi", "vivian"],
+               "subjects": ["mario", "luigi", "peach", "bowser"],
                "shows": "the hammer beside a partner, facing right and left, wooden, Super and Ultra"},
     "spin": {"map": "hei_00", "input": SPIN, "frames": 5000,
-             "subjects": ["mario", "luigi", "peach", "bowser", "goombella", "yoshi", "vivian"],
+             "subjects": ["mario", "luigi", "peach", "bowser"],
              "shows": "the spin hammer (hold B), Super then Ultra, facing right and left"},
     # a talk in Rogueport's square (gor_01's NPC 0 stands behind a pillar: the characters-alone rows don't draw it)
     "talk": {"map": "gor_01", "input": TALK, "frames": 5000, "env": {"TTYD_AUTO_TEXT": "1"},
@@ -165,7 +162,7 @@ def scenario(subj, ctx, remake, mask):
     s, c = SUBJECTS[subj], CONTEXTS[ctx]
     party = s["party"] if s["party"] != "0" or ctx == "field" else "1"
     if "party" in c and s["party"] == "0":
-        party = c["party"] if subj != "goombella" else "2"
+        party = c["party"]
     env = {"TTYD_MAP": s.get("map", c["map"]), "TTYD_STORY": s.get("story", "405"), "TTYD_PARTY": party,
            "TTYD_EXIT_FRAMES": c["frames"], "TTYD_ANIM_AUDIT": "1", "TTYD_P1_PRESS": "a@ac~6",
            "TTYD_REMAKE_ROOT": "{remakedir}"}
@@ -218,11 +215,6 @@ def cmd_rows(a):
             for mask in (False, True):
                 for remake in (True, False):
                     name, sc = scenario(subj, ctx, remake, mask)
-                    from stashed_picks import stashed  # (a stashed Play as pick's row: not written)
-                    if stashed(sc):
-                        if os.path.exists(os.path.join(a.out, name + ".json")):
-                            os.remove(os.path.join(a.out, name + ".json"))
-                        continue
                     with open(os.path.join(a.out, name + ".json"), "w", newline="\n") as f:
                         json.dump(sc, f, indent=1)
                         f.write("\n")

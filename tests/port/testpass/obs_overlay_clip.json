@@ -3,7 +3,8 @@
  "groups": [
   "tools",
   "platform",
-  "review"
+  "review",
+  "release"
  ],
  "versions": [
   "us"
@@ -11,7 +12,8 @@
  "backend": "offscreen",
  "settings": {
   "obs_overlay": 0,
-  "speedrun_timer": 1
+  "speedrun_timer": 1,
+  "obs_overlay_port": 18953
  },
  "env": {
   "TTYD_MAP": "gor_01",
@@ -94,7 +96,7 @@
   "shows": "Start menu, Practice -> OBS overlay switched On"
  },
  "log_must": [
-  "\\[obs\\] overlay at http://127\\.0\\.0\\.1:18934/",
+  "\\[obs\\] overlay at http://127\\.0\\.0\\.1:18953/",
   "\\[obs\\] test: / ok, \\d+ bytes, the overlay page",
   "\\[obs\\] test: /splits ok, \\d+ bytes, the overlay page",
   "\\[obs\\] test: /state\\.json ok, \\d+ bytes: timer yes, input yes, splits yes, run yes, rogue yes"

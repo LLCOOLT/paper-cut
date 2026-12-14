@@ -1,7 +1,8 @@
 {
  "desc": "Master Quest, part 1 of 2 (Aurora: its battle side is master_quest_aurora.c): Master Quest on (the curated set) in Petal Meadows (hei_01, story 25), three field fights remixed from the area's own enemies (the remix logged) and played out by the auto-battler with god mode; saved into file 1 of a card that has one (the 0.4.1 card's). moderun_master_quest_reload loads it",
  "groups": [
-  "moderun"
+  "moderun",
+  "release"
  ],
  "versions": [
   "us"

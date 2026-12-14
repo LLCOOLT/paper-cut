@@ -1,7 +1,8 @@
 {
  "desc": "Backups kept (5): a real file (the full run's 02 checkpoint) saved twice; each save first backs the card up (the next scenario restores one)",
  "groups": [
-  "saves"
+  "saves",
+  "release"
  ],
  "versions": [
   "us"

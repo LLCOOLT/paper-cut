@@ -2,7 +2,8 @@
  "desc": "Card players across the journey: after a win against the harbour deckhand, the Journal's Card players book at 169: every spread readable (names, records, hints), turned by R, the stick and taps",
  "groups": [
   "cards3",
-  "cards3_look"
+  "cards3_look",
+  "release"
  ],
  "versions": [
   "us"

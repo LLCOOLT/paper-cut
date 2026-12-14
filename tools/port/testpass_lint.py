@@ -995,6 +995,9 @@ def lint(rows, corpus, kinds):
             for k in ("user_from", "texpack_from"):
                 if row.get(k) and row[k] not in names:
                     add(name, "file", f"{k} {row[k]} is no row")
+            same = row.get("log_same_as")
+            if isinstance(same, dict) and same.get("scenario") and same["scenario"] not in names:
+                add(name, "file", f"log_same_as {same['scenario']} is no row")
     return findings
 
 

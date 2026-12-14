@@ -7,7 +7,7 @@ name: CI
 # machines. Nightly: the monkey runs and the story sweep; on demand, either
 # input (the "monkey", "story_sweep").
 on:
-  # Manual only (owner, 2026-11-25): run when building or cutting a release.
+  # Manual only: run when building or cutting a release.
   workflow_dispatch:
     inputs:
       full:

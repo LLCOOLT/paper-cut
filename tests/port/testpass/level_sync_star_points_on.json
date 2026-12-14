@@ -2,7 +2,8 @@
  "desc": "#113: Level sync Always, Mario at level 20 against chapter 1's Goombas (level 7): each pays a fight at his level's Star Points, 3 an enemy, not the over-levelled 0 (1 for the battle)",
  "groups": [
   "level_sync",
-  "gh113"
+  "gh113",
+  "release"
  ],
  "versions": [
   "us"

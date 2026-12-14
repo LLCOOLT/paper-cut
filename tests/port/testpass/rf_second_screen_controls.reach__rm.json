@@ -21,6 +21,7 @@
  },
  "env": {
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
   "TTYD_COMPANION_DUMP": 1,
   "TTYD_EXIT_FRAMES": 9000,
   "TTYD_LABS": "second_screen_controls,remake_maps",

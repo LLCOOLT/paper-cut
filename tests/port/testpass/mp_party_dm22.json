@@ -25,6 +25,7 @@
   "TTYD_GOD": "1",
   "TTYD_AUTO_TEXT": "1",
   "TTYD_STORY_WATCH": "1200",
+  "TTYD_RESULTS_PICK": "leave",
   "TTYD_SYNC_END_PICK": "back"
  },
  "online": {

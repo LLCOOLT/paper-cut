@@ -1378,7 +1378,7 @@ def achievements_off(vals):
                                                "coins 999", "wait 300", "shot 01_no_toast", "end"],
         "expect_shots": ["01_no_toast"], "log_must_not": ["^\\[achievement\\] (Castle Crasher|Rich Uncle)",
                                                           "^\\[achievement\\] toast shown"],
-        "file_must_not": {"user/Achievements/G8ME01/file1.txt": ["chapter1"]}, "timeout": 200,
+        "file_must_not": {"user/Achievements/G8ME01/file1.txt": ["(?m)^2 ", "chapter1"]}, "timeout": 200,
     }
 
 

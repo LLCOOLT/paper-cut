@@ -684,7 +684,7 @@ def recipe_of(doc, rows, info):
         events = sorted((int(e["f"]), str(e.get("what", ""))) for e in a.get("events") or [])
         exact = bool(a.get("exact", True))
         ok = approved_all or (battle, row) in approved or bool(a.get("approved", False))
-        # in play: the pose, unless the owner listed the row a sprite, or it is not exact and not approved yet
+        # in play: the pose, unless the row is listed as a sprite, or it is not exact and not approved yet
         keep = (battle, row) in sprite or (not exact and not ok)
         t = a.get("tint")
         tint = [int(x) for x in t][:3] + [255] if isinstance(t, list) and t and not isinstance(t[0], dict) else [0] * 4

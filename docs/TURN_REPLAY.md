@@ -1,6 +1,6 @@
 # Instant replay of stylish turns
 
-An Experimental feature (its switch "Instant replay of stylish turns" on Practice, the setting `lab_stylish_replay`). Code:
+A feature (its switch "Instant replay of stylish turns" on Practice, the setting `lab_stylish_replay`). Code:
 `port/include/port/turn_replay.h`, `port/src/aurora/turn_replay_aurora.c` (the game's side),
 `port/settings/features/turn_replay.cpp` (the prompt, the banner and Tools > Practice states' list).
 

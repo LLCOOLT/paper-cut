@@ -90,7 +90,7 @@ their own way (co-op: the host's way, everyone along).
   partner's next rank, or Mario's +5 max HP, for coins) and a **bargain bin** (an item swapped for a better one).
 - **Partners** join by picks and events and rank up by the rank upgrade, the training events and a boss's reward: after
   a boss (not the last), the first choice of the pick is a partner's next rank. With a linked Paper Mario 64 ROM and
-  its partners on (Games and mods > Paper Mario 64: link and partners > **Paper Mario 64 partners**), a partner pick or a new friend may be one of Paper
+  its partners on (Games and mods > Paper Mario 64 > **Paper Mario 64 partners**), a partner pick or a new friend may be one of Paper
   Mario's: he joins in his TTYD partner's place, as that setting puts him, with Paper Mario's moves; the file's own
   partner looks come back when the run ends. The hero is whoever Play as picks: the run's texts name them.
 - **Mario starts alone**, at level 1 with the plain boots and hammer, no badges and no Star Powers; he levels up from
@@ -183,7 +183,9 @@ The run plays over state sync ([STATE_SYNC.md](STATE_SYNC.md)), from the room th
   battle (each guest's floor puts its own hidden stand-in there for the invitation, as the modes' maps do). Each
   guest's game shows the host's floor over the picture and its pick of one of three. The pick is Mario's player's
   (seat 1), the rule for every choice playing together: a controller already plays the host's controller 1, and a
-  click or tap on the pick in a guest's game is sent to the host. A guest's own Start is refused ("The host starts
+  click or tap on the pick in a guest's game is sent to the host. With three or four players (online or on one
+  computer) the picks take turns instead, one draft each in seat order ("3P picks this reward."): that player's
+  controller, click or tap picks. A guest's own Start is refused ("The host starts
   the run: everyone comes along."); only the host leaves it. Each guest lends its pouch for the run (the host's
   progress it keeps is never touched) and has it back when the run ends.
 - **Versus** and **Race** (the host's rows): every game starts the same run (the seed, difficulty and floors of the

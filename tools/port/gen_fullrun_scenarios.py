@@ -137,7 +137,7 @@ def boss_scenario(idx, name, script, part=BOSS_PARTS[1]):
     s["log_must"].insert(2, r"^\[burst\] \S*" + end[1:] + r": until frame")
     s["timeout"] = 3600
     if name in HANDS_TACTICS:
-        # (known test tooling, the owner's rule: the hands lose the fight (exit 7, "[story] FAIL: a Game Over ...
+        # (known test tooling: the hands lose the fight (exit 7, "[story] FAIL: a Game Over ...
         # the battles fought for real"), so the segment's save and end never come; not a game bug. XFAIL while it is
         # so, XPASS once the hands win it: then drop it from HANDS_TACTICS)
         s["expected_fail"] = {"by": "the hands' tactics",

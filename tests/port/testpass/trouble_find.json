@@ -2,7 +2,8 @@
  "desc": "Player Trouble, find a hidden item: made, exported, imported, taken; the Mushroom hidden at Petalburg's spot picked up, then 20 coins from the Toad in Rogueport's plaza",
  "groups": [
   "t_postgame",
-  "troubles"
+  "troubles",
+  "release"
  ],
  "versions": [
   "us"

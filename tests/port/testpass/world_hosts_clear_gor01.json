@@ -44,9 +44,8 @@
   "plaza"
  ],
  "log_must": [
-  "\\[world\\] pc_we_bill in gor_01: clear \\(",
   "\\[world\\] pc_we_stage in gor_01: clear \\(",
-  "\\[world\\] pc_we_bill in gor_01: placed at",
+  "\\[world\\] pc_we_bill in gor_01: the game's own host, its offer on",
   "\\[world\\] pc_we_stage in gor_01: placed at",
   "^\\[input\\] end$"
  ],

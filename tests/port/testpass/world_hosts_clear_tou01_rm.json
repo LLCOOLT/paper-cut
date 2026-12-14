@@ -44,8 +44,7 @@
   "raid"
  ],
  "log_must": [
-  "\\[world\\] pc_we_raid in tou_01: clear \\(",
-  "\\[world\\] pc_we_raid in tou_01: placed at",
+  "\\[world\\] pc_we_raid in tou_01: the game's own host, its offer on",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

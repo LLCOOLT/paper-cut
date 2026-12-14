@@ -1,5 +1,5 @@
 {
- "desc": "A Paper Mario 64 boss fought in its own chapter: Jr. Troopa in Petal Meadows after the story, walked into, an ordinary battle on its NPC on Petal Meadows' own stage (the auto battler wins); beaten, it leaves a Shine Sprite (the notice) and is gone from Petal Meadows and from Rogueport",
+ "desc": "A Paper Mario 64 boss fought in its own chapter: Jr. Troopa in Petal Meadows after the story, walked up to and talked to, an ordinary battle on its NPC on Petal Meadows' own stage (the auto battler wins); beaten, it leaves a Shine Sprite (the notice) and is gone from Petal Meadows and from Rogueport",
  "groups": [
   "pm64",
   "pm64_story",
@@ -31,7 +31,9 @@
   "goto -120 25 20",
   "wait 30",
   "shot before",
-  "walk_to -120 -80 600",
+  "walk_to -120 -60 600",
+  "wait 20",
+  "press a",
   "wait_seq 2 20000",
   "wait 600",
   "shot after",
@@ -44,7 +46,7 @@
  ],
  "log_must": [
   "\\[pm64\\] story boss: Jr\\. Troopa waits in hei_00",
-  "\\[pm64\\] story boss: Jr\\. Troopa met \\(bump\\) in hei_00: an ordinary battle on its NPC",
+  "\\[pm64\\] story boss: Jr\\. Troopa met \\(talk\\) in hei_00: an ordinary battle on its NPC",
   "\\[pm64\\] story boss: Jr\\. Troopa won",
   "\\[pm64\\] story boss: Jr\\. Troopa beaten in its chapter \\(hei_00\\): a Shine Sprite"
  ],

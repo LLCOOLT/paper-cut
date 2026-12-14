@@ -24,6 +24,9 @@
 //   rando_solve [seeds per combination] [--threads N] [--logic pc|ap|vanilla|all]
 //   rando_solve --seed TEXT [--pools N] [--goal N] [--logic pc]   (one seed, in detail)
 //   rando_solve --digests N   (print a digest per seed: compare two machines' runs, or two discs' builds)
+//   both also take [--entrances N] [--level N] [--tricks N] [--extra N] (Options' bits, as a seed's settings
+//     give them): the seed is made with them, but the solver's own models stay glitchless and know nothing
+//     of shuffled shops, gates, ways or rides, so with those only "refused" (the generator's own check) counts
 //   rando_solve --ingame N [--goal N] [--pools N] [--pclogic N]
 //     (N open-world seeds played as the game plays them: each trip taken when the game's own
 //     check, heldOf and pcTripCanEnd from what the game sees, lets him; every seed must finish)
@@ -808,7 +811,8 @@ void one(const Options& o, Totals& t) {
 int main(int argc, char** argv) {
   int perCombo = 20, threads = 4, digests = 0, ingame = 0, entrances = 0, pcLogic = -1;
   std::string only = "all", seed;
-  int pools = -1, goal = 0;
+  int pools = -1, goal = 0, level = 0, extra = 0;
+  unsigned trickBits = 0;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
     auto next = [&]() { return i + 1 < argc ? std::string(argv[++i]) : std::string(); };
@@ -821,6 +825,9 @@ int main(int argc, char** argv) {
     else if (a == "--ingame") ingame = std::atoi(next().c_str());
     else if (a == "--entrances") entrances = std::atoi(next().c_str());
     else if (a == "--pclogic") pcLogic = std::atoi(next().c_str());
+    else if (a == "--level") level = std::atoi(next().c_str());
+    else if (a == "--tricks") trickBits = unsigned(std::atoi(next().c_str()));
+    else if (a == "--extra") extra = std::atoi(next().c_str());
     else if (!a.empty() && a.find_first_not_of("0123456789") == std::string::npos) perCombo = std::atoi(a.c_str());
     else {
       // (a mistyped flag once ran nothing and passed: its argument became the count)
@@ -841,6 +848,11 @@ int main(int argc, char** argv) {
     o.logic = only == "ap" ? kOpenWorld : only == "vanilla" ? kVanillaStory : kPaperCut;
     o.pools = pools >= 0 ? unsigned(pools) : kAll;
     o.goalStars = goal;
+    o.entrances = unsigned(entrances);
+    o.logicLevel = level;
+    o.tricks = trickBits;
+    o.extra = unsigned(extra);
+    if (pcLogic >= 0) o.pcLogic = pcLogic;
     Seed s = makeSeed(o);
     if (!s.r.ok) {
       std::printf("refused: %s\n", s.r.error.c_str());
@@ -875,6 +887,9 @@ int main(int argc, char** argv) {
           o.pools = pools >= 0 ? unsigned(pools) : kAll;
           o.goalStars = goal;
           o.entrances = unsigned(entrances);
+          o.logicLevel = level;
+          o.tricks = trickBits;
+          o.extra = unsigned(extra);
           if (pcLogic >= 0) o.pcLogic = pcLogic; // (an older file's logic)
           o.seed = seedText(uint64_t(i) * 104729 + 17);
           Seed s = makeSeed(o);

@@ -16,11 +16,15 @@ Targets (--targets, comma-separated; by default this machine's):
            papercut-VERSION-windows-arm64.zip; skipped, saying why, when
            Visual Studio's "MSVC ARM64 build tools" (its ARM64 libraries and C
            runtime) aren't installed
-  android  the three APKs (debug-signed, arm64-v8a), with an Android SDK
-  android-x86_64  optional: the three APKs for x86-64 (Intel and AMD
-           Chromebooks), papercut-VERSION-<jp|us|eu>-android-x86_64.apk; Dawn
-           has no prebuilt package for it, so it is built from source (long)
-  ios      an unsigned .ipa per version, for sideloading (on a Mac)
+  android  the universal APK (debug-signed, arm64-v8a: every version's game
+           library in one app, papercut-VERSION-android-arm64.apk) and the old
+           JP and EU apps' bridges (papercut-VERSION-move-from-<jp|eu>-android.apk),
+           with an Android SDK
+  android-x86_64  optional: the universal APK for x86-64 (Intel and AMD
+           Chromebooks), papercut-VERSION-android-x86_64.apk; Dawn has no
+           prebuilt package for it, so it is built from source (long)
+  ios      the universal unsigned .ipa (every version's game a framework) and
+           the old JP and EU apps' bridges, for sideloading (on a Mac)
   linux    the Linux x86-64 build, inside a Docker container (on a Mac or
            another machine with Docker: tools/port/linux-release.Dockerfile)
   linux-arm64  the same for Linux ARM64 (Raspberry Pi 5, Asahi Linux,
@@ -40,14 +44,16 @@ extracted from the disc), checked to hold none of the disc's data where the
 extracted data is there to check against. Desktop: one package with all
 three builds behind the launcher, papercut-VERSION-<platform>.zip (Paper Cut
 to start, the builds, their libraries, the C runtime on Windows, README,
-LICENSE, THIRD_PARTY.txt, the fonts' OFL licences and the example mods); phones: papercut-VERSION-<jp|us|eu>-*.apk/.ipa.
+LICENSE, THIRD_PARTY.txt, the fonts' OFL licences, the example mods and RecompLauncher's recomplauncher.json); phones:
+one app for every version too (papercut-VERSION-android-arm64.apk, papercut-VERSION-ios-unsigned.ipa) and the
+old one-version apps' bridges (papercut-VERSION-move-from-<jp|eu>-*).
 SHA256SUMS.txt and notes.md beside them. Each desktop package also gets
 papercut-VERSION-<platform>.manifest.json (every file's SHA-256) and, with
 --delta-from OLD[,OLD...], papercut-VERSION-<platform>-from-OLD.zip: only
 the files that changed since OLD, for the in-game updater's smaller download
 (tools/port/update_delta.py; for hand-tested packages made elsewhere,
 `update_delta.py make` makes them from the zips alone). With the IPAs, altstore-source.json:
-the AltStore / SideStore source for the three iOS apps (docs/UPDATES.md),
+the AltStore / SideStore source for the iOS app and the old apps' bridges (docs/UPDATES.md),
 uploaded with them; --altstore-source writes it alone from --out's IPAs.
 
 --publish TAG: the files on the GitHub release TAG (gh; in the release
@@ -265,17 +271,24 @@ def build(short, version_string, kind="desktop"):
             else f"-{host()}"
     else:
         suffix = f"-{kind}"
-    out = os.path.join(ROOT, f"build-release-{short}{suffix}")
+    # ($PAPERCUT_BUILD_ROOT: the build folders elsewhere, as the Linux container's on another drive)
+    out = os.path.join(os.environ.get("PAPERCUT_BUILD_ROOT") or ROOT, f"build-release-{short}{suffix}")
     args = ["cmake", "-S", ROOT, "-B", out, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
             f"-DTTYD_VERSION={VERSIONS[short]}", "-DTTYD_BACKEND=aurora", "-DTTYD_NO_DISC_ASSETS=ON",
             f"-DTTYD_PORT_VERSION={version_string}"]
+    # ($PAPERCUT_COMPILER_LAUNCHER: ccache, say, which the Linux container sets for a shared cache)
+    launcher = os.environ.get("PAPERCUT_COMPILER_LAUNCHER")
+    if launcher:
+        args += [f"-DCMAKE_C_COMPILER_LAUNCHER={launcher}", f"-DCMAKE_CXX_COMPILER_LAUNCHER={launcher}"]
     if kind == "arm64":
         # Linux ARM64 handhelds, cross-compiled (the pkg-config wrapper runs this Python)
         args += [f"--toolchain={os.path.join(TOOLCHAINS, 'linux-arm64.cmake')}",
                  f"-DPython3_EXECUTABLE={sys.executable}"]
     elif kind == "ios":
-        # unsigned: AltStore, SideStore and Sideloadly sign it on install
-        args += [f"--toolchain={os.path.join(TOOLCHAINS, 'ios.cmake')}", "-DTTYD_IOS_CODESIGN_IDENTITY="]
+        # unsigned: AltStore, SideStore and Sideloadly sign it on install. The universal app's game as a framework
+        # (port/ios/ios.cmake): package_ios puts the three into the US build's app
+        args += [f"--toolchain={os.path.join(TOOLCHAINS, 'ios.cmake')}", "-DTTYD_IOS_CODESIGN_IDENTITY=",
+                 "-DTTYD_IOS_UNIVERSAL=ON"]
     elif kind == "windows-arm64":
         # Windows on ARM, cross-compiled (Dawn, SDL3 and nod as their windows-arm64 packages)
         args.append(f"--toolchain={os.path.join(TOOLCHAINS, 'windows-arm64-clang.cmake')}")
@@ -313,7 +326,8 @@ def build(short, version_string, kind="desktop"):
         for stale in glob.glob(os.path.join(out, pattern)):
             if os.path.isfile(stale):
                 os.remove(stale)
-    targets = ["ttyd", "ttyd_ipa"] if kind == "ios" else ["ttyd"] if kind == "arm64" else ["ttyd", "hello-native"]
+    targets = (["ttyd", "ttyd_app"] if short == "us" else ["ttyd"]) if kind == "ios" else \
+        ["ttyd"] if kind == "arm64" else ["ttyd", "hello-native"]
     if (kind == "desktop" and host() == "windows" or kind == "windows-arm64") and short == "us":
         targets.append("papercut")  # Paper Cut.exe, what the player starts
     run(["ninja", "-C", out, *targets])
@@ -807,6 +821,10 @@ def package_desktop(outs, version_string, dist, machine=None, intel_outs=None):
     # its licence text (tools/port/third_party.py), and the font's licence
     notices = os.path.join(dist, f"_{name}_THIRD_PARTY.txt")
     open(notices, "w", encoding="utf-8", newline="\n").write(third_party.text(us))
+    # RecompLauncher's profile (recomplauncher.json: the disc it asks for, how it starts the game, where the saves
+    # and settings are), at the package's top beside the program as its guide asks; the Linux AppImage carries it
+    # at its root too (tools/port/linux_packages.py)
+    files.append((os.path.join(ROOT, "recomplauncher.json"), "recomplauncher.json"))
     files += [(os.path.join(ROOT, "README.md"), "README.md"), (os.path.join(ROOT, "LICENSE"), "LICENSE.txt"),
               (notices, "THIRD_PARTY.txt"), (os.path.join(ROOT, "port", "assets", "fonts", "OFL.txt"), "OFL.txt"),
               (os.path.join(ROOT, "port", "assets", "fonts", "OFL-AtkinsonHyperlegible.txt"),
@@ -936,11 +954,66 @@ and Lua mods (docs/LUA_MODDING.md).
 
 
 ANDROID_ABIS = {"arm64-v8a": "arm64", "x86_64": "x86_64"}  # (Gradle's ABI: the APK's name)
+ANDROID = os.path.join(ROOT, "port", "android")
 
 
-def package_android(dist, version_string, abi="arm64-v8a"):
-    """The three APKs for abi (port/android/app/build.gradle's ttyd.abis): arm64-v8a, or x86_64 for Intel and
-    AMD Chromebooks (its Dawn built from source: no prebuilt package for it)"""
+def android_apk(module, variant):
+    """the APK Gradle wrote for module's variant ("release", "jpRelease"...)"""
+    flavor = variant[:-len("Release")] if variant != "release" else ""
+    found = sorted(glob.glob(os.path.join(ANDROID, module, "build", "outputs", "apk", *( [flavor] if flavor else []),
+                                          "release", "*.apk")))
+    if not found:
+        sys.exit(f"release: no APK from :{module}:assemble{variant[0].upper() + variant[1:]}")
+    return found[0]
+
+
+def is_bridge(path):
+    """a bridge package (an old app's move to the universal one), or an old app's updater name for one"""
+    name = os.path.basename(path)
+    return "-move-from-" in name or bool(re.search(r"-(jp|eu)-android-[a-z0-9_]+\.apk$", name)) or \
+        bool(re.search(r"-(jp|eu)-ios-unsigned\.ipa$", name))
+
+
+def check_universal_apk(path, abi):
+    """The universal APK: every version's game library, compressed (the download) and checked for disc bytes as
+    the desktop builds are, and the small libraries beside them in lib/<abi>/, but no libmain.so there"""
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        game = {f"lib/{abi}/libmain.so"} | {f"lib/{abi}/libmain_{v}.so" for v in ("jp", "us", "eu")}
+        if any(n in game for n in names):  # (libmain_hook.so is the GPU driver's hook, not a game library)
+            sys.exit(f"release: {os.path.basename(path)} has a game library in lib/{abi}/ (they go in assets/native)")
+        for short, version in VERSIONS.items():
+            entry = f"assets/native/{abi}/libmain_{short}.lib"
+            if entry not in names:
+                sys.exit(f"release: {os.path.basename(path)} has no {entry}")
+            info = z.getinfo(entry)
+            if info.compress_type == zipfile.ZIP_STORED:
+                sys.exit(f"release: {os.path.basename(path)}: {entry} is stored uncompressed (the download triples)")
+            tmp = os.path.join(os.path.dirname(path), f"_{short}_libmain.so")
+            open(tmp, "wb").write(z.read(entry))
+            try:
+                check_no_disc_data([tmp], version)
+            finally:
+                os.remove(tmp)
+            print(f"  {entry}: {info.file_size} bytes, {info.compress_size} in the APK")
+
+
+def check_bridge_apk(path):
+    """A bridge holds no native code and nothing of the game"""
+    with zipfile.ZipFile(path) as z:
+        native = [n for n in z.namelist() if n.startswith("lib/") or n.startswith("assets/native/")]
+    if native:
+        sys.exit(f"release: the bridge {os.path.basename(path)} has native code: {', '.join(native)}")
+
+
+def package_android(dist, version_string, abi="arm64-v8a", per_region=False, old_app_names=False):
+    """The universal APK for abi (port/android/universal: the JP, US and EU game libraries in one app,
+    dev.ttyd.port.us) and, for arm64-v8a, the two bridges (port/android/bridge: the old Paper Cut (JP) and (EU)
+    apps updated in place to move their files into it; no native code, so any device's). abi: arm64-v8a, or
+    x86_64 for Intel and AMD Chromebooks (its Dawn built from source: no prebuilt package for it).
+    per_region: also the old one-version APKs (tests). old_app_names: the universal APK also as
+    papercut-VERSION-us-android-<abi>.apk and the bridges as -jp- and -eu-, the names the in-app updaters of
+    the one-version apps (0.6.x, the 0.7.0 playtests) ask for, so each old app updates itself to the right one."""
     sdk_home = os.path.join(os.path.expanduser("~"), "Android")
     gradle = shutil.which("gradle") or next(iter(sorted(glob.glob(os.path.join(
         sdk_home, "gradle-*", "bin", "gradle.bat" if os.name == "nt" else "gradle")))), None)
@@ -955,46 +1028,122 @@ def package_android(dist, version_string, abi="arm64-v8a"):
             env["JAVA_HOME"] = jdk[-1]
     # the release variant: the native code optimized and built with NDEBUG, as the desktop builds are.
     # The debug variant kept Aurora's internal checks, and one of them (GXBegin without a GXEnd, which
-    # the game's own code does: sysDummyDraw) aborted the first frame. Both are signed with the same
-    # (debug) key (port/android/app/build.gradle), so an update installs over an earlier APK.
+    # the game's own code does: sysDummyDraw) aborted the first frame. All are signed with the same
+    # (debug) key (port/android/app/build.gradle), so an update installs over an earlier APK, and the
+    # universal app and the bridges over the old one-version apps.
     # (each ABI's run writes the same APK paths: they are copied out before the next run)
     deps_cache_include()  # (the checkout's papercut-deps.cmake into the cache, which build.gradle reads)
-    run([gradle, "--no-daemon", "-p", os.path.join(ROOT, "port", "android"), "-PnoDiscAssets", f"-Pttyd.abis={abi}",
-         f"-PTTYD_PORT_VERSION={version_string}", "assembleJpRelease", "assembleUsRelease", "assembleEuRelease"],
-        env=env)
+    tasks = [":universal:assembleRelease"]
+    if abi == "arm64-v8a":
+        tasks += [":bridge:assembleJpRelease", ":bridge:assembleEuRelease"]
+    if per_region:
+        tasks += [":app:assembleJpRelease", ":app:assembleUsRelease", ":app:assembleEuRelease"]
+    run([gradle, "--no-daemon", "-p", ANDROID, "-PnoDiscAssets", f"-Pttyd.abis={abi}",
+         f"-PTTYD_PORT_VERSION={version_string}"] + tasks, env=env)
     if abi == "arm64-v8a":  # (what its configures downloaded, into the dependency cache: populate.py --android)
         # (the newest configure's only: older .cxx folders may hold an earlier pin's packages)
-        found = glob.glob(os.path.join(ROOT, "port", "android", "app", ".cxx", "*", "*", abi, "_deps"))
+        found = glob.glob(os.path.join(ANDROID, "app", ".cxx", "*", "*", abi, "_deps"))
         if found:
             deps_cache_fill(["--android", max(found, key=os.path.getmtime)])
     out = []
-    for short in ("jp", "us", "eu"):
-        apk = sorted(glob.glob(os.path.join(ROOT, "port", "android", "app", "build", "outputs", "apk", short, "release",
-                                            "*.apk")))
-        if not apk:
-            sys.exit(f"release: no {short} APK")
-        dst = os.path.join(dist, f"papercut-{version_string}-{short}-android-{ANDROID_ABIS[abi]}.apk")
-        shutil.copy(apk[0], dst)
-        with zipfile.ZipFile(dst) as z:  # the native library, checked like the desktop builds
-            libs = [n for n in z.namelist() if n.endswith("libmain.so") and f"/{abi}/" in n]
-            if not libs:
-                sys.exit(f"release: the {short} APK has no lib/{abi}/libmain.so")
-            tmp = os.path.join(dist, f"_{short}_libmain.so")
-            open(tmp, "wb").write(z.read(libs[0]))
-        check_no_disc_data([tmp], VERSIONS[short])
-        os.remove(tmp)
-        out.append(dst)
-        print("wrote", dst)
+    dst = os.path.join(dist, f"papercut-{version_string}-android-{ANDROID_ABIS[abi]}.apk")
+    shutil.copy(android_apk("universal", "release"), dst)
+    check_universal_apk(dst, abi)
+    out.append(dst)
+    print("wrote", dst)
+    if old_app_names:
+        legacy = os.path.join(dist, f"papercut-{version_string}-us-android-{ANDROID_ABIS[abi]}.apk")
+        shutil.copy2(dst, legacy)
+        out.append(legacy)
+        print("wrote", legacy, "(the same APK, for the US app's updater)")
+    if abi == "arm64-v8a":
+        for short in ("jp", "eu"):
+            bridge = os.path.join(dist, f"papercut-{version_string}-move-from-{short}-android.apk")
+            shutil.copy(android_apk("bridge", f"{short}Release"), bridge)
+            check_bridge_apk(bridge)
+            out.append(bridge)
+            print("wrote", bridge)
+            if old_app_names:
+                for a in ANDROID_ABIS.values():
+                    legacy = os.path.join(dist, f"papercut-{version_string}-{short}-android-{a}.apk")
+                    shutil.copy2(bridge, legacy)
+                    out.append(legacy)
+                    print("wrote", legacy, f"(the {short} bridge, for that app's updater)")
+    if per_region:
+        for short in ("jp", "us", "eu"):
+            apk = os.path.join(dist, f"papercut-{version_string}-{short}-only-android-{ANDROID_ABIS[abi]}.apk")
+            shutil.copy(android_apk("app", f"{short}Release"), apk)
+            with zipfile.ZipFile(apk) as z:  # the native library, checked like the desktop builds
+                libs = [n for n in z.namelist() if n.endswith("libmain.so") and f"/{abi}/" in n]
+                if not libs:
+                    sys.exit(f"release: the {short} APK has no lib/{abi}/libmain.so")
+                tmp = os.path.join(dist, f"_{short}_libmain.so")
+                open(tmp, "wb").write(z.read(libs[0]))
+            check_no_disc_data([tmp], VERSIONS[short])
+            os.remove(tmp)
+            out.append(apk)
+            print("wrote", apk)
     return out
 
 
-def package_ios(short, out, version_string, dist):
-    """The unsigned .ipa (Payload/ttyd-<short>.app) the ttyd_ipa target made."""
-    check_no_disc_data(binaries(os.path.join(out, f"ttyd-{short}.app")), VERSIONS[short])
-    dst = os.path.join(dist, f"papercut-{version_string}-{short}-ios-unsigned.ipa")
-    shutil.copy(os.path.join(out, f"ttyd-{short}.ipa"), dst)
+def package_ios(outs, version_string, dist, old_app_names=False):
+    """The universal IPA (port/ios/ios.cmake, TTYD_IOS_UNIVERSAL): the US build's app (PaperCut.app: the small
+    launcher, ios_stub.m, and its own ttyd_us.framework) with the JP and EU builds' frameworks added to its
+    Frameworks folder; unsigned (AltStore, SideStore and Sideloadly sign it, each framework too, on install).
+    old_app_names: also as papercut-VERSION-us-ios-unsigned.ipa (the US app's updater asks for that name)."""
+    stage = os.path.join(dist, "_ios")
+    shutil.rmtree(stage, ignore_errors=True)
+    app = os.path.join(stage, "Payload", "PaperCut.app")
+    shutil.copytree(os.path.join(outs["us"], "PaperCut.app"), app, symlinks=True)
+    for short, out in outs.items():
+        fw = os.path.join(app, "Frameworks", f"ttyd_{short}.framework")
+        if short != "us":
+            shutil.rmtree(fw, ignore_errors=True)
+            shutil.copytree(os.path.join(out, f"ttyd_{short}.framework"), fw, symlinks=True)
+        for stub in glob.glob(os.path.join(fw, "*.tbd")):  # (the linker's text stub: for linking against, not run)
+            os.remove(stub)
+        binary = os.path.join(fw, f"ttyd_{short}")
+        if not os.path.isfile(binary):
+            sys.exit(f"release: the universal app has no {binary}")
+        check_no_disc_data([binary], VERSIONS[short])
+    dst = os.path.join(dist, f"papercut-{version_string}-ios-unsigned.ipa")
+    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for folder, _, names in os.walk(os.path.join(stage, "Payload")):
+            for n in sorted(names):
+                p = os.path.join(folder, n)
+                info = zipfile.ZipInfo.from_file(p, os.path.relpath(p, stage).replace(os.sep, "/"))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                with open(p, "rb") as f:
+                    z.writestr(info, f.read(), compresslevel=9)
+    shutil.rmtree(stage, ignore_errors=True)
     print("wrote", dst)
-    return dst
+    out = [dst]
+    if old_app_names:
+        legacy = os.path.join(dist, f"papercut-{version_string}-us-ios-unsigned.ipa")
+        shutil.copy2(dst, legacy)
+        out.append(legacy)
+    return out
+
+
+def package_ios_bridges(version_string, dist, old_app_names=False):
+    """The iOS bridges (port/ios/bridge: the old Paper Cut (JP) and (EU) apps' last update, which exports their
+    saves for the universal app), unsigned, as papercut-VERSION-move-from-<jp|eu>-ios-unsigned.ipa"""
+    out = []
+    for short in ("jp", "eu"):
+        build_dir = os.path.join(os.environ.get("PAPERCUT_BUILD_ROOT") or ROOT, f"build-bridge-{short}")
+        run(["cmake", "--fresh", "-S", os.path.join(ROOT, "port", "ios", "bridge"), "-B", build_dir, "-G", "Ninja",
+             f"--toolchain={os.path.join(TOOLCHAINS, 'ios.cmake')}", "-DCMAKE_BUILD_TYPE=Release",
+             f"-DBRIDGE_FROM={short}", f"-DTTYD_PORT_VERSION={version_string}"])
+        run(["ninja", "-C", build_dir, "bridge_ipa"])
+        dst = os.path.join(dist, f"papercut-{version_string}-move-from-{short}-ios-unsigned.ipa")
+        shutil.copy(os.path.join(build_dir, f"bridge-{short}.ipa"), dst)
+        print("wrote", dst)
+        out.append(dst)
+        if old_app_names:
+            legacy = os.path.join(dist, f"papercut-{version_string}-{short}-ios-unsigned.ipa")
+            shutil.copy2(dst, legacy)
+            out.append(legacy)
+    return out
 
 
 def package_linux_container(version_string, dist, machine="x64"):
@@ -1004,10 +1153,12 @@ def package_linux_container(version_string, dist, machine="x64"):
     the x86-64 container runs emulated, the ARM64 one natively)."""
     import linux_container
     folder = "dist-linux" if machine == "x64" else f"dist-linux-{machine}"
-    # (the seed is refreshed and checked out here: the container's run checks the same file)
+    # (the seed is refreshed and checked out here: the container's run checks the same file. The packages go
+    # to this checkout's folder, mounted: on Windows the container's /src is a copy of the checkout in WSL)
     if linux_container.run(["python3", "tools/port/release.py", version_string, "--targets", "desktop",
-                            "--out", f"/src/{folder}", "--no-refresh-seed"],
-                           arch="amd64" if machine == "x64" else machine) != 0:
+                            "--out", "/papercut-dist", "--no-refresh-seed"],
+                           arch="amd64" if machine == "x64" else machine,
+                           mounts=[(os.path.join(ROOT, folder), "/papercut-dist")]) != 0:
         sys.exit(f"release: the Linux {machine} packages' build failed (in the container)")
     out = []
     for z in linux_package_files(os.path.join(ROOT, folder), version_string, machine):
@@ -1020,17 +1171,17 @@ def linux_package_files(folder, version_string, machine=None):
     """This version's Linux packages for machine (x64, arm64; this one's by
     default) in folder: the zip, the AppImage
     (Paper_Cut-<version>-<x86_64|aarch64>.AppImage, tools/port/linux_packages.py) and
-    its .zsync, on x86-64 the same AppImage under the old name
-    (papercut-<version>-linux-x64.AppImage, which mirrors look for), the
-    Flatpak; not an earlier release's left there."""
+    its .zsync, the same AppImage under the old name
+    (papercut-<version>-linux-<x64|arm64>.AppImage, which mirrors and RecompLauncher look for), the
+    Flatpak and the tarball (.tar.xz, RecompLauncher's); not an earlier release's left there."""
     machine = machine or arch()
     appimage_arch = {"x64": "x86_64", "arm64": "aarch64"}[machine]
     out = []
     patterns = [f"papercut-{version_string}-linux-{machine}.zip", f"Paper_Cut-{version_string}-{appimage_arch}.AppImage",
                 f"Paper_Cut-{version_string}-{appimage_arch}.AppImage.zsync",
-                f"papercut-{version_string}-linux-{machine}.flatpak"]
-    if machine == "x64":
-        patterns.append(f"papercut-{version_string}-linux-x64.AppImage")
+                f"papercut-{version_string}-linux-{machine}.flatpak",
+                f"papercut-{version_string}-linux-{machine}.tar.xz",
+                f"papercut-{version_string}-linux-{machine}.AppImage"]
     for pattern in patterns:
         found = sorted(glob.glob(os.path.join(folder, pattern)))
         if not found and PUBLISHING[0]:
@@ -1062,7 +1213,7 @@ def highlights(version_string):
 
 def altstore_source(dist, version_string, tag=None):
     """altstore-source.json, an AltStore / SideStore source (https://faq.altstore.io/developers/make-a-source)
-    for the IPAs in dist: one app per game version, this release's IPA as its version. Uploaded with the
+    for the IPAs in dist: the one app that plays every game version (plus the old JP and EU apps' bridge entries), this release's IPA as its version. Uploaded with the
     release, so releases/latest/download/altstore-source.json is always the newest (docs/UPDATES.md); the
     game's iOS notice adds it (port/settings/features/update_check.cpp). None when dist has no IPAs."""
     import datetime
@@ -1073,8 +1224,11 @@ def altstore_source(dist, version_string, tag=None):
     notes = "\n".join("- " + h for h in highlights(version_string)) or f"Paper Cut {version_string}."
     icon = f"https://raw.githubusercontent.com/{REPOSITORY}/main/port/assets/icon/papercut-512.png"
     apps = []
-    for short in VERSIONS:
-        name = f"papercut-{version_string}-{short}-ios-unsigned.ipa"
+    # the universal app (one for every version, the US app's bundle id), then the old JP and EU apps' entries,
+    # whose update is now their bridge (it exports their saves for the universal app)
+    for short in [None, "jp", "eu"]:
+        name = f"papercut-{version_string}-ios-unsigned.ipa" if short is None else \
+            f"papercut-{version_string}-move-from-{short}-ios-unsigned.ipa"
         ipa = os.path.join(dist, name)
         if not os.path.exists(ipa):
             continue
@@ -1083,21 +1237,29 @@ def altstore_source(dist, version_string, tag=None):
             if not plists:
                 sys.exit(f"release: {name} has no Payload/*.app/Info.plist")
             info = plistlib.loads(z.read(plists[0]))
-        label, language, game_id = NAMES[short]
         url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}"
         size = os.path.getsize(ipa)
         version = {"version": info["CFBundleShortVersionString"], "buildVersion": info["CFBundleVersion"],
                    "date": date, "localizedDescription": notes, "downloadURL": url, "size": size,
                    "minOSVersion": info.get("MinimumOSVersion", "14.0")}
+        if short is None:
+            title, subtitle = "Paper Cut", "The Thousand-Year Door: Japanese, US and European discs"
+            about = ("Paper Cut plays Paper Mario: The Thousand-Year Door (the Japanese, US and European releases) "
+                     "from the game's C decompilation, with no emulator. It includes no game data: add a disc image "
+                     "made from your own disc in the Files app. A fan project, not affiliated with or endorsed by "
+                     "Nintendo.")
+        else:
+            label = NAMES[short][0]
+            title, subtitle = f"Paper Cut ({label})", "Moves its saves to Paper Cut"
+            about = (f"Paper Cut is one app for every release now. This last update of Paper Cut ({label}) exports "
+                     "its saves and settings into one file for Paper Cut to import (Settings > Saves > Move from an "
+                     "older Paper Cut). Nothing in it is changed or removed.")
         apps.append({
-            "name": f"Paper Cut ({label})",
+            "name": title,
             "bundleIdentifier": info["CFBundleIdentifier"],
             "developerName": "Paper Cut",
-            "subtitle": f"The Thousand-Year Door, {language} version ({game_id})",
-            "localizedDescription": (
-                f"Paper Cut plays the {language} version ({game_id}) of Paper Mario: The Thousand-Year Door, from "
-                "the game's C decompilation, with no emulator. It includes no game data: add a disc image made "
-                "from your own disc in the Files app. A fan project, not affiliated with or endorsed by Nintendo."),
+            "subtitle": subtitle,
+            "localizedDescription": about,
             "iconURL": icon,
             "tintColor": "#CF7017",
             "category": "games",
@@ -1116,14 +1278,15 @@ def altstore_source(dist, version_string, tag=None):
     source = {
         "name": "Paper Cut",
         "subtitle": "Paper Mario: The Thousand-Year Door, from its decompilation",
-        "description": "Paper Cut's iOS and iPadOS apps, one per game version. Each release adds its version here.",
+        "description": "Paper Cut's iOS and iPadOS app, one for every game version (and the old one-version apps' "
+                       "last updates, which move their saves into it). Each release adds its version here.",
         "identifier": "io.github.ttyd-port.source",
         "sourceURL": f"https://github.com/{REPOSITORY}/releases/latest/download/{ALTSTORE_SOURCE}",
         "iconURL": icon,
         "website": f"https://github.com/{REPOSITORY}",
         "tintColor": "#CF7017",
         "nsfw": False,
-        "featuredApps": [a["bundleIdentifier"] for a in apps],
+        "featuredApps": [a["bundleIdentifier"] for a in apps[:1]],
         "apps": apps,
         "news": [],
     }
@@ -1255,6 +1418,12 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "dist"))
     ap.add_argument("--targets", default=default_targets(), help=",".join(TARGETS))
     ap.add_argument("--no-android", action="store_true")
+    ap.add_argument("--per-region", action="store_true",
+                    help="android: also the old one-version APKs, papercut-VERSION-<jp|us|eu>-only-android-*.apk (tests)")
+    ap.add_argument("--old-app-names", action="store_true",
+                    help="android and ios: the universal app and the bridges also under the names the one-version "
+                         "apps' updaters ask for (papercut-VERSION-<jp|us|eu>-android-arm64.apk, "
+                         "-<jp|us|eu>-ios-unsigned.ipa), so each old app updates itself to the right one")
     ap.add_argument("--delta-from", metavar="VERSIONS",
                     help="earlier releases (comma-separated, e.g. 0.5.1,0.5.0) each desktop package gets a delta from, "
                          "for the in-game updater's smaller download (tools/port/update_delta.py); their packages "
@@ -1294,7 +1463,7 @@ def main():
         if changed:
             sys.exit("release: the checkout has changes the tag hasn't; not published:\n" + changed)
     shutil.rmtree(a.out, ignore_errors=True)
-    os.makedirs(a.out)
+    os.makedirs(a.out, exist_ok=True)  # (exist_ok: a mounted folder, the Linux container's, stays)
     try:
         return make(a, targets)
     finally:
@@ -1369,9 +1538,10 @@ def make(a, targets):
                 retry=False)
             files += [p for p in linux_package_files(a.out, a.version) if not p.endswith(".zip")]
     if "ios" in targets:
-        # an app per version (an iOS app can't start another program)
-        for short in VERSIONS:
-            files.append(package_ios(short, build(short, a.version, "ios"), a.version, a.out))
+        # one app: each version's game a framework of its own, the launcher loads one a process
+        outs = {short: build(short, a.version, "ios") for short in VERSIONS}
+        files += package_ios(outs, a.version, a.out, old_app_names=a.old_app_names)
+        files += package_ios_bridges(a.version, a.out, old_app_names=a.old_app_names)
     if "windows-arm64" in targets:
         # Windows on ARM, cross-compiled here (needs Visual Studio's ARM64 build tools: skipped without them)
         why = windows_arm64_missing()
@@ -1381,9 +1551,10 @@ def make(a, targets):
             outs = {short: build(short, a.version, "windows-arm64") for short in VERSIONS}
             files.append(package_desktop(outs, a.version, a.out, machine="arm64"))
     if "android" in targets:
-        files += package_android(a.out, a.version)
+        files += package_android(a.out, a.version, per_region=a.per_region, old_app_names=a.old_app_names)
     if "android-x86_64" in targets:
-        files += package_android(a.out, a.version, "x86_64")
+        files += package_android(a.out, a.version, "x86_64", per_region=a.per_region,
+                                 old_app_names=a.old_app_names)
     if "linux" in targets:
         files += package_linux_container(a.version, a.out)
     if "linux-arm64" in targets:
@@ -1400,7 +1571,8 @@ def make(a, targets):
     for f in files:  # (each package as it will be uploaded, every file in it)
         if f.endswith((".zip", ".apk", ".ipa")):
             check_package(f)
-            check_seed_in(f, seed_digest)
+            if not is_bridge(f):  # (a bridge has no game in it: nothing to seed)
+                check_seed_in(f, seed_digest)
     sums = checksums(files)
     # the AltStore / SideStore source, beside the IPAs (the Mac's run): uploaded with them, not in the sums
     if "ios" in targets and altstore_source(a.out, a.version, a.publish):

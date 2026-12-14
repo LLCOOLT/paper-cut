@@ -3,7 +3,8 @@
  "groups": [
   "s3",
   "s3_home",
-  "s3_home_gc"
+  "s3_home_gc",
+  "release"
  ],
  "versions": [
   "us"
@@ -153,7 +154,7 @@
   "^.s3. home cursor: General$",
   "^.s3. home cursor: Full settings page[.][.][.]$",
   "^.s3. home cursor: Adventure$",
-  "^.s3. home cursor: Search settings[.][.][.]$",
+  "^.s3. home cursor: Presets$",
   "^.s3. home: Helpers opened .by click.$",
   "^.s3. home: Graphics opened .by click.$",
   "^.input. end$"

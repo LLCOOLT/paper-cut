@@ -104,8 +104,7 @@
     "input": [
      "wait_peer here 6000",
      "wait_seq 4 4500",
-     "until battle menu 1800",
-     "wait 20",
+     "wait 120 # dwell",
      "shot versus",
      "wait 600"
     ],

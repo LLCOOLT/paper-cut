@@ -2,7 +2,8 @@
  "desc": "A level built, saved, shared, added back from its code, played and won, and left ($TTYD_LEVEL_TEST, port/settings/features/levels.cpp): New level here in Rogueport's plaza opens the level editor (its start at Mario's feet), two coins and the goal Collect 2 coins, Ctrl+S saves levels/<id>.pclevel, its code is added as a new level, damaged and foreign codes are refused with a plain message, Esc closes the editor (the file's own state back), the added level is played from its start and won, its best time kept, and Leave puts Mario back with the file untouched",
  "groups": [
   "modes",
-  "levels"
+  "levels",
+  "release"
  ],
  "versions": [
   "us"

@@ -38,15 +38,12 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(REPO, "tests", "port", "testpass")
 PREFIX = "playas_look_"
 
-# pick: (setting value, name, a Lab or not)
+# pick: (setting value, name)
 PICKS = {
-    "mario": (0, "Mario", None),
-    "luigi": (1, "Luigi", None),
-    "peach": (2, "Peach", None),
-    "bowser": (3, "Bowser", None),
-    "goombella": (4, "Goombella", "goombella"),
-    "yoshi": (5, "Yoshi", "yoshi_pick"),
-    "vivian": (6, "Vivian", "vivian_pick"),
+    "mario": (0, "Mario"),
+    "luigi": (1, "Luigi"),
+    "peach": (2, "Peach"),
+    "bowser": (3, "Bowser"),
 }
 HAMMER = {"peach": "her parasol", "bowser": "his fire breath"}
 
@@ -128,7 +125,7 @@ def field_spin():
 
 
 def field_forms(ride=True):
-    """ride: Yoshi's ride first (not with Yoshi the pick: he isn't a partner then, the party's first is out)"""
+    """ride: Yoshi's ride first"""
     inp, must, shots = list(FIELD_START), [], []
     inp += ["shot clip_start"]
     if ride:
@@ -214,7 +211,7 @@ BATTLE_START = ["wait 60", "maxhp 99", "maxfp 50", "fp 50", "give 0x94", "give 0
                 "battle 4", "wait_seq 4"]
 
 
-# (the ring and lists below are moved by the stick held 3 frames: r49_labsb2's Goombella stills stayed on Jump
+# (the ring and lists below are moved by the stick held 3 frames: r49_labsb2's stills stayed on Jump
 # with the old presses; the battle's menus take the D-pad too since 0.6.0, input_parity_battle_menus checks it)
 # the entry the ring comes back on (it keeps its place between turns), each turn's start
 RING_AT = {"jump": "jump", "hammer": "jump", "item1": "jump", "item2": "item", "sweet_treat": "item",
@@ -464,14 +461,14 @@ def text_scenario(lang):
 
 
 def scenario(pick, kind, spec):
-    value, name, lab = PICKS[pick]
+    value, name = PICKS[pick]
     hammer = f" (as {name}: {HAMMER[pick]})" if pick in HAMMER else ""
     env = {"TTYD_MAP": spec["map"], "TTYD_STORY": "405", "TTYD_PARTY": spec["party"],
            "TTYD_EXIT_FRAMES": spec["frames"], "TTYD_LUIGI_TRACE": "1"}
     env.update(spec.get("env", {}))
     settings = {"playable_luigi": value}
     settings.update(spec.get("settings", {}))
-    feature = f"Play as {name}" + (" (Lab)" if lab else "")
+    feature = f"Play as {name}"
     desc = (f"{feature}, seen: " + spec["desc"].format(hammer=hammer) +
             f". The same input for every pick (tools/port/gen_playas_look.py: playas_look_*_{kind}), Mario's the "
             "reference; the stand-in's every pose in the log ($TTYD_LUIGI_TRACE) and no pose drawn by the safety "
@@ -508,8 +505,7 @@ def all_scenarios():
     out = {}
     for pick in PICKS:
         for kind, fn in list(FIELD.items()) + list(BATTLE.items()):
-            spec = field_forms(ride=False) if (pick, kind) == ("yoshi", "field_forms") else fn()
-            out[f"{PREFIX}{pick}_{kind}"] = scenario(pick, kind, spec)
+            out[f"{PREFIX}{pick}_{kind}"] = scenario(pick, kind, fn())
         if pick != "mario":
             for lang in LANGS:
                 out[f"{PREFIX}{pick}_text_{lang}"] = scenario(pick, f"text_{lang}", text_scenario(lang))
@@ -526,7 +522,7 @@ def all_scenarios():
 
 def travel_hei_10(pick):
     """travel_hub_hei_10 (GitHub #61: the fortress room no warp reached) played as the pick: no clip, a sweep"""
-    value, name, _ = PICKS[pick]
+    value, name = PICKS[pick]
     return {
         "desc": f"Play as {name} with GitHub #61's sweep (travel_hub_hei_10): fast travel from the Shhwonk Fortress "
                 "(hei_10) to every way into every Petal Meadows room and back home each time, as the pick: every "
@@ -550,9 +546,7 @@ def travel_hei_10(pick):
 
 def main():
     check = "--check" in sys.argv[1:]
-    from stashed_picks import stashed  # (a stashed Play as pick's: none; its files are dropped below)
-    want = {n: json.dumps(s, indent=1, ensure_ascii=False) + "\n" for n, s in all_scenarios().items()
-            if not stashed(s)}
+    want = {n: json.dumps(s, indent=1, ensure_ascii=False) + "\n" for n, s in all_scenarios().items()}
     have = {f[:-5] for f in os.listdir(OUT) if f.startswith(PREFIX) and f.endswith(".json")}
     bad = 0
     for n, text in want.items():

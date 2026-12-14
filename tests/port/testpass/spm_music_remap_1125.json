@@ -2,7 +2,8 @@
  "desc": "Super Paper Mario's soundtrack (a Lab) on the tester's own disc ($PAPERCUT_SPM_DISC; skipped without it), the places' own themes (playtest 11-25): Petal Meadows plays the Bitlands (map_stg3_1, Petal Meadows' and the Shhwonk Fortress' tracks), Glitzville Sammer's Kingdom (map_stg6, its three tracks) and the Glitz Pit's arena tou_03 a Sammer Guy duel (map_stg6_2: its own music and its fights), the Moon Outer Space (map_stg4), the X-Naut Fortress the Whoa Zone (map_stg4_4d1; the same track elsewhere left to the default map), the Palace of Shadow Castle Bleck (map_stg8_1, its first track; its depths' two In the Darkness, evt_peach_hen1: tester 11-26), a chapter's start its level-start fanfare (ff_areastart); Glitz Pit boss fights keep the default map's boss theme. Checked by the lookup each room makes ($TTYD_SPM_MUSIC_CHECK) and played for real in Petal Meadows (hei_01)",
  "groups": [
   "audio",
-  "spm"
+  "spm",
+  "release"
  ],
  "versions": [
   "us"

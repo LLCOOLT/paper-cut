@@ -5,7 +5,7 @@ that exist for TTYD were not used (no code or data of theirs).
 
 ## Playing it
 
-Modes > Battles > **Pit of 1000** (the Start menu's Modes tab, Battles; the settings page's Modes tab, the same page). It needs a file that has found the Pit of 100 Trials (or is past chapter 2), in the field.
+Modes > Runs > **Pit of 1000** (the Start menu's Modes tab, Runs; the settings page's Modes tab, the same page). It needs a file that has found the Pit of 100 Trials (or is past chapter 2), in the field.
 
 | Row | |
 |---|---|

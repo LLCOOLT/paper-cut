@@ -2,7 +2,8 @@
  "desc": "Skip the launcher off by default, never changed, the US disc on the command line (as a catalog app such as RecompLauncher starts it): the launcher shows with that disc chosen, as a plain start does, and one Play plays it (Discord #support 11-22: the box read off and such a start went straight in)",
  "groups": [
   "general",
-  "launcher"
+  "launcher",
+  "release"
  ],
  "versions": [
   "us"

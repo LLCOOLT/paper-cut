@@ -53,7 +53,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 3))
     ap.add_argument("--from", dest="lo", type=int, default=0)
-    ap.add_argument("--to", dest="hi", type=int, default=99)
+    ap.add_argument("--to", dest="hi", type=int, default=10**6)  # (every segment: there are more than 99)
     ap.add_argument("--out", default=os.path.join(ROOT, "build-full-run-parallel"))
     ap.add_argument("--set", dest="which", default="ttyd", choices=("ttyd", "pm64", "both"),
                     help="ttyd (default; headless), pm64 (full_run.py --pm64: Aurora off screen) or both at once")

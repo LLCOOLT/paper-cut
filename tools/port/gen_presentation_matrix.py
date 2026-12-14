@@ -613,14 +613,14 @@ TAGGED = {
                       "section", {}, {}, "Badges v2's page of where each new badge comes from"),
     "colour_sync": ("Multiplayer/Online/Show other players' colours", "Show other players' colours", "toggle", {}, {},
                     "other players' Wardrobe colours on the characters they play online"),
-    "online_core": ("Multiplayer/Co-op/Co-op (up to 4 players)", "Co-op (up to 4 players)", "toggle", {}, {},
+    "online_core": ("Multiplayer/Co-op/Co-op", "Co-op", "toggle", {}, {},
                     "co-op's switch, the online core's first row"),
     # (settings merge 3: Win partners from their bosses is a value of Paper Mario 64 partners)
     "pm64_extras": ("Games and mods/Paper Mario 64: link and partners/Paper Mario 64 partners", "Paper Mario 64 partners",
                     "choice", {"TTYD_PM64_ROM": "{pm64rom}", "TTYD_PM64_LOG": 1}, {"pm64_partners": 1},
                     "the Paper Mario 64 extras' rows (the player's ROM linked)"),
     "play_as_060": ("Adventure/Style and hero/Play as", "Play as", "choice", {}, {},
-                    "Play as (Mario, Luigi, Peach, Bowser, Goombella, Yoshi, Vivian)"),
+                    "Play as (Mario, Luigi, Peach, Bowser)"),
     "text_scale": ("Accessibility/Seeing/Text size", "Text size", "choice", {}, {"large_text": 4},
                    "Large text, which scales Paper Cut's own text everywhere (text_scale.h): from 200%, the "
                    "textscale rows' size, so every still shows the scaled text"),
@@ -666,7 +666,7 @@ def tag_base(tid, what, desc, inp, shots, must, settings=None, build=None, devic
     e = dict(TAG_ENV, TTYD_PAUSE_ROW=path, **env)
     if device:
         e["TTYD_TOUCH_DEVICE"] = device
-    d = {"desc": f"Experimental tag {tid} ({what}): {desc}",
+    d = {"desc": f"Feature {tid}, out of Experimental ({what}): {desc}",
          "groups": ["presentation_matrix", "sp_tag", f"tag_{tid}"], "versions": list(versions), "new": True,
          "backend": "offscreen", "env": e, "settings": dict(SETTINGS, **st, **(settings or {})),
          "input": inp, "expect_shots": shots,
@@ -710,8 +710,8 @@ def tag_look(tid, asp):
         where = f"on a phone {'on its side' if asp == 'phone_land' else 'upright'} (the touch build), in English"
     else:
         where = "in Japanese (the JP release)" if ja else "in en, de, fr, es and it (16:9)"
-    return tag_base(tid, what, f"its row in the Start menu's Settings tab, {where}: the row (its tag beside its "
-                               f"name) and after one {'A (its page)' if kind == 'section' else 'press'}",
+    return tag_base(tid, what, f"its row in the Start menu's Settings tab, {where}: the row (no Experimental tag "
+                               f"beside its name) and after one {'A (its page)' if kind == 'section' else 'press'}",
                     inp, shots, tag_set_must(tid), settings=settings, build=build, device=device,
                     versions=["jp"] if ja else ["us"])
 

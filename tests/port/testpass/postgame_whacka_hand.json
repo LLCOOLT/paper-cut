@@ -11,6 +11,7 @@
   "TTYD_MAP": "tik_06",
   "TTYD_EXIT_FRAMES": 5000,
   "TTYD_STORY": "405",
+  "TTYD_GSW": "721:8",
   "TTYD_PARTY": "1,2,3,4,5,6,7",
   "TTYD_GOD": "1",
   "TTYD_AUTO_TEXT": "1"

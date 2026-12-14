@@ -2,7 +2,8 @@
  "desc": "Issue #23: Goombella's Tattle of the badge folder (Paper Cut's own Toad in Rogueport's plaza), menu language en: her own line, not the red No messages",
  "groups": [
   "world",
-  "scenes"
+  "scenes",
+  "release"
  ],
  "versions": [
   "us"

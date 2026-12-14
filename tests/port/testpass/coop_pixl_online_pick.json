@@ -1,5 +1,5 @@
 {
- "desc": "online co-op, both games with Super Paper Mario linked and the Pixl party on: the guest plays player 2 (Koops, out) and picks Barry on its Character strip (its own controller: Start, Character, two to the right of Koops), once in the host's field: the host's game takes it, Koops' place wears Barry there (spm_pixl_on_2 2, his own HP in the place) and the guest draws Barry from the host's word; the host's player 3 (a controller on the host's computer) picks Tippi on their strip (two to the right of their companion's Dottie: Goombella, then Tippi), a copy on their companion, and the guest draws the host's companion's ghost as Tippi; then a shared Petal Meadows battle; both games' progress must match after it",
+ "desc": "online co-op, both games with Super Paper Mario linked and the Pixl party on: the guest plays player 2 (Koops, out) and picks Barry on its Character strip (its own controller: Start, Character, two to the right of Koops), once in the host's field: the host's game takes it, Koops' place wears Barry there (spm_pixl_on_2 2, his own HP in the place) and the guest draws Barry from the host's word; the host's player 3 (a controller on the host's computer) picks Tippi on their strip (three to the right of their companion, Ms. Mowz as herself: Dottie, Goombella, then Tippi), a copy on their companion, and the guest draws the host's companion's ghost as Tippi; then a shared Petal Meadows battle; both games' progress must match after it",
  "groups": [
   "coop",
   "lab_spm_pixl_party"
@@ -37,7 +37,7 @@
     ],
     "backend": "offscreen",
     "env": {
-     "TTYD_P3_PRESS": "start@1000,a@1040,right+full@1080+3,right+full@1088+3,start@1140,down+full@1160+25"
+     "TTYD_P3_PRESS": "start@1000,a@1040,right+full@1080+3,right+full@1088+3,right+full@1096+3,start@1140,down+full@1160+25"
     },
     "settings": {
      "pm64_partners": 0,
@@ -46,10 +46,10 @@
     },
     "log_must": [
      "\\[coop\\] player 2 picks Pixl 10 \\(\\S+, on partner 2: the partner wears it\\)",
-     "\\[spm\\] Pixl party: spm_pixl_on_2 2 \\(\\S+\\)",
-     "\\[lookhp\\] place 2",
+     "\\[spm\\] Pixl \\S+: in the field in partner 2's place",
+     "\\[coop\\] player 2's look: 110 on partner 2 \\(\\S+\\)",
      "\\[coop\\] player 3 picks Pixl \\d+ \\(\\S+, on partner \\d, a copy\\)",
-     "co-op: seats' characters 2:2 3:\\d 4:0 \\(looks 110 1\\d\\d 0\\)"
+     "co-op: seats' characters 2:2 3:\\d 4:0 \\(looks 110 1\\d\\d 0(, baton \\d+)?\\)"
     ],
     "log_must_not": [
      "OSPanic",
@@ -85,7 +85,7 @@
     },
     "log_must": [
      "\\[playermenu\\] player 2: picked Pixl 10",
-     "co-op: the host's seats' characters 2:2 3:\\d 4:0 \\(looks 110 1\\d\\d 0\\)",
+     "co-op: the host's seats' characters 2:2 3:\\d 4:0 \\(looks 110 1\\d\\d 0(, baton \\d+)?\\)",
      "\\[spm\\] Pixl \\S+: in the field in partner 2's place",
      "\\[spm\\] Pixl \\S+: a co-op guest's ghost of the host's companion drawn as it"
     ],

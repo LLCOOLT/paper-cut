@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag colour_sync (other players' Wardrobe colours on the characters they play online): its row reached and changed by touch alone on a phone (the on-screen Start, stick and B; a finger on the row), out to the field (4:3)",
+ "desc": "Feature colour_sync, out of Experimental (other players' Wardrobe colours on the characters they play online): its row reached and changed by touch alone on a phone (the on-screen Start, stick and B; a finger on the row), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",

@@ -1,5 +1,5 @@
 {
- "desc": "Remake characters's pieces always shown (owner 11-27): Remake characters On (not Custom), its row in Start > Settings > Graphics, A opens its panel and every piece's switch is there (still panel_on); Down to the first piece and Right turns it off, which turns the row to Custom (still panel_custom, the log's 'characters custom')",
+ "desc": "Remake characters's pieces always shown: Remake characters On (not Custom), its row in Start > Settings > Graphics, A opens its panel and every piece's switch is there (still panel_on); Down to the first piece and Right turns it off, which turns the row to Custom (still panel_custom, the log's 'characters custom')",
  "groups": [
   "remake_split",
   "remake_subrows"

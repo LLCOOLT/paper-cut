@@ -58,7 +58,7 @@ it plays at the game's real speed however fast or slow the run was: with step
 hundredths (GIF delays are hundredths of a second), the delays alternate
 (70, 60, 70 ms for step 4) so the clip never drifts.
 
-**What a run leaves**, in `local-docs/testpass/<run>/gifs/`:
+**What a run leaves**, in `testpass/<run>/gifs/` of the git-ignored output folder:
 
 - `<scenario>.gif` (`<scenario>.jp.gif` and `.eu.gif` for the other versions):
   the black bars every picture has cut off (a 4:3 picture in a wider window),
@@ -104,10 +104,9 @@ python3 tools/port/testpass.py review gifs --release 0.6.0
 ```
 
 adds a row per GIF of the run to the review queue, a Markdown table kept with
-the run output (in the git-ignored `local-docs/`, or `--queue FILE`, or
-`$PAPERCUT_REVIEW_QUEUE`):
+the run output (in the git-ignored output folder, or `--queue FILE`):
 
-| # | Release | Feature | GIF(s) | What it shows (entry -> end) | Agent pre-check | Verdict (owner) |
+| # | Release | Feature | GIF(s) | What it shows (entry -> end) | Agent pre-check | Verdict (reviewer) |
 |---|---|---|---|---|---|---|
 
 `#` counts on from the table's last row; Feature, GIF(s) (the GIF and the MP4
@@ -115,7 +114,7 @@ as links) and "What it shows" come from the clip's JSON, with the version, the
 span, its length, frame rate, size and any black pictures. A GIF already in the
 table is not added again. **Agent pre-check** is left empty for the agent that
 watches the clip (what it saw from start to end, anything wrong: a wrong pose,
-a flicker, a missing effect, text cut off), and **Verdict** for the owner.
+a flicker, a missing effect, text cut off), and **Verdict** for the reviewer.
 
 ## Good clips
 

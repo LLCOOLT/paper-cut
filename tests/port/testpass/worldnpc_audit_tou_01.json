@@ -9,6 +9,8 @@
  "new": true,
  "settings": {
   "pm64_partners": 1,
+  "pm64_npcs": 1,
+  "pm64_met_all": 1,
   "pm64_bosses": 1,
   "pm64_story_bosses": 1,
   "pm64_badges": 1,
@@ -37,7 +39,8 @@
   "^\\[input\\] end$"
  ],
  "log_must_not": [
-  "\\[worldnpc\\] OVERLAP"
+  "\\[worldnpc\\] OVERLAP",
+  "\\[worldnpc\\] MISPLACED"
  ],
  "timeout": 400
 }

@@ -162,10 +162,10 @@
   "page_box_office_end"
  ],
  "log_must": [
-  "^\\[s3\\] modes: page Raid\\ boss \\(needs: [^;]+; also at: the\\ poster\\ at\\ the\\ Glitz\\ Pit\\)$",
+  "^\\[s3\\] modes: page Raid\\ boss \\(needs: [^;]+; also at: a\\ Toad\\ fan\\ outside\\ the\\ Glitz\\ Pit\\)$",
   "^\\[s3\\] modes: page Boss\\ rush \\(needs: nothing; also at: the\\ Glitz\\ Pit's\\ clerk\\)$",
   "^\\[s3\\] modes: page The\\ Paper\\ Tower \\(needs: A finished file; also at: the\\ Pit's\\ attendant\\)$",
-  "^\\[s3\\] modes: page Chapter\\ select \\(needs: A finished file; also at: the\\ sewers'\\ stage\\ door\\)$",
+  "^\\[s3\\] modes: page Chapter\\ select \\(needs: A finished file; also at: the\\ stage\\ manager\\ by\\ the\\ Thousand\\-Year\\ Door\\)$",
   "^\\[s3\\] modes: page Box\\ Office \\(needs: nothing; also at: -\\)$",
   "^\\[input\\] end$"
  ],

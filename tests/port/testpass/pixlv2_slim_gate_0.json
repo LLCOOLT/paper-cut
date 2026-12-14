@@ -1,5 +1,5 @@
 {
- "desc": "Pixls v2: Slim's gate 0 in tik_21: placement survey (the room's shot and where; then the gate's coordinates go in kGates)",
+ "desc": "Pixls v2: Slim's gate 0 in tik_21, at its place (a laser curtain in the back corner of the chest alcove, 115 0 -132): a still of it from beside, then Mario walked up in front of it, Slim's ability by X, and up into it: solved where it stands, its reward given",
  "groups": [
   "pixl_v2",
   "pixlv2_slim"
@@ -27,12 +27,37 @@
   "wait 120",
   "press_until_control b 1500",
   "wait 30",
-  "shot room",
-  "where here",
+  "goto 160 20 -72",
+  "wait 60",
+  "until still 300",
+  "goto 160 20 -72",
+  "wait 90",
+  "shot gate",
+  "where vantage",
+  "goto 115 20 -82",
+  "wait 120",
+  "until still 300",
+  "where before",
+  "shot clip_start",
+  "press x",
+  "wait 70",
+  "shot ability",
+  "hold up 40",
+  "wait 10",
+  "shot through",
+  "wait 40",
+  "shot reward",
+  "where after",
+  "shot clip_end",
   "end"
  ],
  "log_must": [
-  "where: map 'tik_21'"
+  "^\\[pixl\\] Slim: gate 0 \\(\\S+ kind \\d+\\) placed at 115 0 -132$",
+  "^\\[pixl\\] Slim: turns sideways$",
+  "^\\[pixl\\] Slim: slipped through a gap$",
+  "^\\[pixl\\] Slim: gate 0 solved$",
+  "^\\[pixl\\] Slim: gate 0 reward -?\\d+$",
+  "where: map 'tik_21', .*control 1"
  ],
  "log_must_not": [
   "\\[tex\\] draw skipped",
@@ -41,8 +66,24 @@
   "\\[story\\] STUCK",
   "not given to the game",
   "^\\[spm\\] Pixl \\S+: .* \\(no alias: the fallback\\)$",
-  "^\\[spm\\] Pixl drawn-model change: ",
-  "drawn-model change"
+  "drawn-model change",
+  "reward refused",
+  "not placed: no place",
+  "test picture"
  ],
- "timeout": 420
+ "timeout": 420,
+ "expect_shots": [
+  "gate",
+  "ability",
+  "through",
+  "reward"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 3,
+  "window": "640x480",
+  "feature": "Pixl Slim gate 0 (tik_21)",
+  "shows": "Slim's gate at its place, solved by the ability"
+ }
 }

@@ -41,6 +41,7 @@
  ],
  "file_must_not": {
   "user/Achievements/G8ME01/file1.txt": [
+   "(?m)^2 ",
    "chapter1"
   ]
  },

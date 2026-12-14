@@ -25,11 +25,13 @@ what Mario does, for as long as he does it.
 
   anim_parity.py check
       fails (exit 1) if any animation of Mario's has no own or disc
-      counterpart for any pick (Luigi, Peach, Bowser, Goombella, Yoshi,
-      Vivian), if a map names an animation the pick's model doesn't have, if
+      counterpart for any pick (Luigi, Peach, Bowser), if a map names an animation the pick's model doesn't have, if
       one of ours doesn't loop or end as Mario's does, if a Play as pick of
       luigi.h isn't in PICKS, or if a Wardrobe look (Mr. L is Luigi's) carries
-      more than colours (CI; needs no disc)
+      more than colours; for Mario's Paper Mario 64 look, if any animation of
+      his has no entry, is drawn as a stand-in (PM64's standing, walking or a
+      mid-air frame for what isn't), or a paper form put on him is neither
+      drawn as PM64's nor deliberately TTYD's (CI; needs no disc)
   anim_parity.py report [--md FILE]
       the whole inventory: every animation of Mario's, where it's played,
       and each pick's counterpart
@@ -53,6 +55,9 @@ what Mario does, for as long as he does it.
       Mario's animations as the game's count of a pack's reads them
       (port/src/common/play_as_mario_anims.inc); checks it is current, or
       writes it
+  anim_parity.py pnames [--write]
+      the partners' animations, for a partner's character pack's count
+      (port/src/common/partner_anims.inc); checks it is current, or writes it
 
 Mario's set is a_mario (the field), a_mario_r (from behind), e_mario (the
 story's poses: every name evt_mario_set_pose plays that isn't in
@@ -107,9 +112,10 @@ EMBLEM_FILES = {"a_mario": ["a_mario_l", "a_mario_w", "a_mario_wl"],
                 "a_mario_r": ["a_mario_lr", "a_mario_wr", "a_mario_wlr"],
                 "e_mario": ["e_mario_l", "e_mario_w", "e_mario_wl"],
                 "b_mario": ["b_mario_l", "b_mario_w", "b_mario_wl"]}
-PICK_FILES = ["c_luigi", "c_peach", "c_peach_r", "c_koopa", "c_pkr", "c_babyyoshi", "c_vivian"]
+PICK_FILES = ["c_luigi", "c_peach", "c_peach_r", "c_koopa"]
 # other characters' disc animations the Remake models' tables map (remake_3d_chars.inc): names only
-REMAKE_FILES = ["c_pnk", "c_windy"] + ["c_babyyoshi%d" % i for i in range(2, 8)] + ["c_bomt_n", "c_tyutyu",
+REMAKE_FILES = ["c_pkr", "c_babyyoshi", "c_vivian", "c_pnk", "c_windy"] + ["c_babyyoshi%d" % i for i in range(2, 8)] + [
+                "c_bomt_n", "c_tyutyu",
                 # enemies and bosses, prologue to chapter 4 and the Pit's first (remake_3d_chars_en1.inc)
                 "c_kuribo", "c_kuribo_h", "c_kuribo_y", "c_kuri_h", "c_nokoteki", "c_touginoko", "c_uranoko",
                 "c_yaminoko", "c_chorobon", "c_chorobon_k", "c_chorobon_g", "c_chorobon_f", "c_sinnosuke",
@@ -127,14 +133,6 @@ PICKS = {
               "always": True},
     # (never from behind: luigi_pc.c frontOnly plays Mario's R names as the front ones, M_W_1R as M_W_1)
     "Bowser": {"map": "kBowserMap", "front": ("c_koopa", ["bowser"]), "back": None, "always": True,
-               "front_only": True},
-    # (her own are made at startup from her disc animations by a recipe: "recipe:<pick>", its names and timing)
-    "Goombella": {"map": "kGoombellaMap", "front": ("c_pkr", ["recipe:goombella"]), "back": None, "always": True,
-                  "front_only": True},
-    # (the Yoshi kid: one recipe, made from each of his colours' models)
-    "Yoshi": {"map": "kYoshiMap", "front": ("c_babyyoshi", ["recipe:yoshi"]), "back": None, "always": True,
-              "front_only": True},
-    "Vivian": {"map": "kVivianMap", "front": ("c_vivian", ["recipe:vivian"]), "back": None, "always": True,
                "front_only": True},
 }
 
@@ -192,12 +190,7 @@ def a_mario_group():
 
 
 def pack_anims(key):
-    """{name: (loop, end)} of a committed pack, or ("recipe:<pick>") of the recipe the game makes them by"""
-    if key.startswith("recipe:"):
-        import json
-        with open(os.path.join(PACKS, "%s_recipe.json" % key[7:]), encoding="utf-8") as f:
-            r = json.load(f)
-        return {n: (bool(s["loop"]), float(s["end"])) for n, s in r["anims"].items()}
+    """{name: (loop, end)} of a committed pack"""
     import luigi_pack
     import ttyd_anim as T
     with open(os.path.join(PACKS, "%s_anims.bin" % key), "rb") as f:
@@ -337,18 +330,20 @@ def cell(r):
 
 def cmd_report(a):
     rows, cmaps, files = inventory()
-    lines = ["| Where | Mario's | File | Length | " + " | ".join(PICKS) + " |",
-             "|---|---|---|---|" + "---|" * len(PICKS)]
+    pm64, _p = pm64_look_table()
+    lines = ["| Where | Mario's | File | Length | " + " | ".join(PICKS) + " | PM64 look |",
+             "|---|---|---|---|" + "---|" * len(PICKS) + "---|"]
     for ctx, name, timing, f, only, res in rows:
         note = " (%s only)" % only if only else ""
-        lines.append("| %s | `%s`%s | %s | %s | %s |" % (ctx, name, note, f, _fmt(timing),
-                                                        " | ".join(cell(res[w]) for w in PICKS)))
+        lines.append("| %s | `%s`%s | %s | %s | %s | %s |" % (ctx, name, note, f, _fmt(timing),
+                                                             " | ".join(cell(res[w]) for w in PICKS),
+                                                             pm64_cell(pm64, ctx, name)))
     counts = {w: {} for w in PICKS}
     for row in rows:
         for w, r in row[5].items():
             counts[w][r[0]] = counts[w].get(r[0], 0) + 1
     summary = ["%s: %s" % (w, ", ".join("%s %d" % (k, v) for k, v in sorted(c.items()))) for w, c in counts.items()]
-    probs = problems(rows, cmaps, files)
+    probs = problems(rows, cmaps, files) + pm64_look_problems(rows)
     text = "\n".join(lines)
     out = "%d animations of Mario's (%d field, %d battle)\n%s\n%d problems\n" % (
         len(rows), sum(r[0] == "field" for r in rows), sum(r[0] == "battle" for r in rows),
@@ -392,41 +387,125 @@ def coverage_problems():
     return out
 
 
-SPM_HEROES_C = os.path.join(REPO, "port", "src", "common", "spm_heroes_pc.c")
-SPM_HERO_FILES = [("Mario", "p_mario"), ("Luigi", "p_luigi"), ("Peach", "p_peach"), ("Bowser", "p_kuppa"),
-                  ("Mr. L", "e_dark_luigi")]
+PM64_PLAYER_C = os.path.join(REPO, "port", "src", "common", "pm64_player_pc.c")
+# the look's ways of playing an entry (pm64_player_pc.c LK_*): each a real counterpart (the hammer's from hammerLook)
+PM64_KINDS = {"LK_PLAIN", "LK_HAMMER", "LK_SPIN_JUMP", "LK_YOSHI", "LK_CELEBRATE", "LK_COMMAND", "LK_HOP",
+              "LK_STY_FLIP", "LK_STY_TWIRL", "LK_STY_LAYOUT", "LK_STY_POSE", "LK_STY_ROLL", "LK_JUMP", "LK_STATUS",
+              "LK_GUARD", "LK_KNOCKED"}
+PM64_WHERE = {"AT_F": ("field",), "AT_B": ("battle",), "AT_FB": ("field", "battle")}
+# A stand-in: his PM64 standing, walking or a mid-air frame drawn for a TTYD animation that is something else (a
+# Crystal Star held high drawn as a frozen jump, a yawn as his idle). Right for TTYD's own standing, walking, running
+# and jumping (PM64_PLAIN_NAMES); for any other name a gap that fails the check, unless PM64_STANDIN_DELIBERATE gives
+# why it is right.
+PM64_NEUTRAL = {"M1_Idle", "M1_Still", "M1_Jump", "M1_Fall", "M1_Walk", "M1_Run", "M1_Land"}
+PM64_PLAIN_NAMES = re.compile(r"^M_(Z_1|S_1|W_1|R_1|J_1[A-D]|J_5A|W_4A)R?$")
+PM64_STANDIN_DELIBERATE = {
+    ("field", "M_W_4C"): "the throw's settle back to standing (M_W_4B is PM64's Throw)",
+    ("field", "M_I_7"): "TTYD standing, arms at his sides",
+    ("field", "M_I_N"): "TTYD standing, a hand half raised, at a scene's start (aaa_00, aji_17)",
+    ("field", "M_I_M"): "no script plays it (src, rels)",
+    ("field", "M_F_2"): "a two-frame cheering step, PM64's walk",
+    ("battle", "M_A_3A"): "the hop of a Stylish's start: his Jump (SpinJump as it flips him)",
+}
+# Mario's paper forms ("p_" files: marioPaperOn, a battle unit's paper group or effect) the look draws as his PM64
+# sprites (pm64_player_pc.c portPm64MarioPaperLook / portPm64MarioPaperOver, or the hammer's spin), or deliberately
+# TTYD's folded model: PM64 has no frames of a plane, a boat, a tube or a paper-thin side.
+PM64_PAPER_LOOKS = {"p_jyabara", "p_dokan_x", "p_dokan_y", "p_b_st", "p_bibi", "p_kaiten_h"}
+PM64_PAPER_DELIBERATE = {
+    "p_hikohki": "the plane: TTYD's fold, PM64 has none", "p_hune": "the boat: TTYD's fold, PM64 has none",
+    "p_roll": "the tube: TTYD's fold, PM64 has none", "p_slit": "paper-thin, side on: TTYD's fold, PM64 has none",
+}
 
 
-def spm_tables():
-    """spm_heroes_pc.c's alias table {Mario's name without M_: [SPM names]} and its plain moves' lists"""
-    import re
-    text = _c_text(SPM_HEROES_C)
-    body = text[text.index("kAlias[] = {"):]
-    body = body[:body.index("};")]
-    alias = {m.group(1): re.findall(r'"([^"]+)"', m.group(2))
-             for m in re.finditer(r'\{"([^"]+)",\s*\{([^}]*)\}\}', body)}
-    plain = text[text.index("kPlain[9][4] = {"):]
-    plain = plain[:plain.index("};")]
-    plains = [re.findall(r'"([^"]+)"', g) for g in re.findall(r"\{([^{}]*)\}", plain)]
-    return alias, plains
+def pm64_look_table():
+    """{(context, name): (kind, sprite, anim)} of Mario's Paper Mario 64 look (pm64_player_pc.c kLook); [problems]"""
+    body = c_array(_c_text(PM64_PLAYER_C), "kLook")
+    out, probs = {}, []
+    for name, where, kind, sprite, anim in re.findall(
+            r'\{\s*"([^"]+)"\s*,\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\}', body):
+        if where not in PM64_WHERE or kind not in PM64_KINDS:
+            probs.append(("PM64 look", "-", name, "unknown where/kind %s %s" % (where, kind)))
+            continue
+        for ctx in PM64_WHERE[where]:
+            if (ctx, name) in out:
+                probs.append(("PM64 look", ctx, name, "two entries"))
+            out[(ctx, name)] = (kind, sprite, anim)
+    return out, probs
 
 
-def spm_problems():
-    """the Super Paper Mario heroes' table (no disc needed): each alias names one of Mario's animations, each list
-    and each of the nine plain moves has a name"""
-    probs = []
-    if not os.path.exists(SPM_HEROES_C):
-        return probs
-    names = {l.split('"')[1] for l in open(CNAMES_INC, encoding="utf-8") if l.startswith('{"')}
-    alias, plains = spm_tables()
-    for k, v in alias.items():
-        if "M_" + k not in names and "M_" + k + "R" not in names:
-            probs.append(("spm", "alias", k, "Mario has no M_%s" % k))
-        if not v:
-            probs.append(("spm", "alias", k, "no SPM name"))
-    if len(plains) != 9 or any(not p for p in plains):
-        probs.append(("spm", "plain", "-", "nine plain moves, each with a name, are needed (%d)" % len(plains)))
+def pm64_look_problems(rows):
+    """Play as parity for Mario's Paper Mario 64 look: every animation of Mario's, field and battle, has an entry of
+    its own in kLook (a PM64 sprite's animation, the hammer's moves, or a composed one: his Stylishes), and the table
+    names nothing Mario doesn't play there. [(who, context, name, what)]"""
+    table, probs = pm64_look_table()
+    known = {(ctx, name) for ctx, name, _t, _f, _o, _r in rows}
+    for ctx, name in sorted(known):
+        if (ctx, name) not in table:
+            probs.append(("PM64 look", ctx, name, "no counterpart (his Idle, standing still)"))
+    for key in sorted(set(table) - known):
+        probs.append(("PM64 look", key[0], key[1], "table entry for a name Mario doesn't play there"))
+    for (ctx, name), (kind, _sprite, anim) in sorted(table.items()):
+        if (ctx, name) not in known or kind not in ("LK_PLAIN", "LK_JUMP") or anim not in PM64_NEUTRAL:
+            continue
+        if not PM64_PLAIN_NAMES.match(name) and (ctx, name) not in PM64_STANDIN_DELIBERATE:
+            probs.append(("PM64 look", ctx, name, "a stand-in: drawn as PM64's %s (standing, walking or a mid-air "
+                          "frame); give it a pose of its own, or say why in PM64_STANDIN_DELIBERATE" % anim))
+    for key in sorted(set(PM64_STANDIN_DELIBERATE) - set(table)):
+        probs.append(("PM64 look", key[0], key[1], "PM64_STANDIN_DELIBERATE names an entry kLook hasn't"))
+    probs += pm64_paper_problems()
     return probs
+
+
+def pm64_paper_files():
+    """{file: [where]} of the paper forms and effects Mario's own code puts on him (src/, rels/)"""
+    found = {}
+    for top in ("src", "rels"):
+        for root, _dirs, files in os.walk(os.path.join(REPO, top)):
+            for f in files:
+                if not f.endswith(".c"):
+                    continue
+                path = os.path.join(root, f)
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+                if "p_" not in text:
+                    continue
+                for m in re.finditer(r'(?:marioPaperOn\(|PaperGroup,\s*BTL_UNIT_(?:SELF|MARIO)[^;]*?STRING\(|'
+                                     r'PaperGroup,\s*LW\(10\)[^;]*?STRING\(|'
+                                     r'animPoseSetEffect\(\s*part->poseId,\s*|animPoseSetEffect\(\s*pose,\s*)'
+                                     r'"(p_[a-z_]+)"', text):
+                    found.setdefault(m.group(1), []).append(os.path.relpath(path, REPO).replace(os.sep, "/"))
+    # (the plane's and the boat's, picked from tables by the emblem: mot_plane.c / mot_ship.c)
+    for name, src in (("p_hikohki", "src/motion/mot_plane.c"), ("p_hune", "src/motion/mot_ship.c")):
+        if os.path.exists(os.path.join(REPO, src)):
+            found.setdefault(name, []).append(src)
+    return found
+
+
+def pm64_paper_problems():
+    """each paper form or effect put on Mario is drawn as PM64's sprites by the look (its name in
+    pm64_player_pc.c), or deliberately TTYD's fold (PM64_PAPER_DELIBERATE)"""
+    probs = []
+    text = _c_text(PM64_PLAYER_C)
+    enemy = _c_text(os.path.join(REPO, "port", "src", "common", "pm64_enemy_pc.c"))
+    for name, where in sorted(pm64_paper_files().items()):
+        if name in PM64_PAPER_DELIBERATE:
+            continue
+        if name not in PM64_PAPER_LOOKS:
+            probs.append(("PM64 look", "paper", name, "a paper form of Mario's (%s) the look neither draws as PM64's "
+                          "nor lists in PM64_PAPER_DELIBERATE: TTYD's model under a PM64 Mario" % where[0]))
+        elif name.rstrip("xy") not in text and name not in enemy:
+            probs.append(("PM64 look", "paper", name, "listed in PM64_PAPER_LOOKS, but the look's code doesn't name it"))
+    return probs
+
+
+def pm64_cell(table, ctx, name):
+    t = table.get((ctx, name))
+    if t is None:
+        return "**MISSING**"
+    kind, _sprite, anim = t
+    if kind == "LK_HAMMER":
+        return "hammer (PM64's swings)"
+    return "%s `%s`" % ("own move" if kind.startswith("LK_STY") else kind[3:].lower().replace("_", " "), anim)
 
 
 SPM_PIXL_PARTY_C = os.path.join(REPO, "port", "src", "common", "spm_pixl_party_pc.c")
@@ -655,47 +734,22 @@ def cmd_spm_pixls(adir):
 
 
 def cmd_spm(a):
-    """the heroes on a real disc's files folder (DATA/files or its a/): each hero's model, its prefix, and how many
-    of Mario's animations its own name or the alias table answers (the rest: the plain move of their kind); and
-    the Pixls in battle (pixl_problems, cmd_spm_pixls)"""
-    probs = spm_problems() + pixl_problems()
+    """the Pixls in battle (pixl_problems); with DIR, a real disc's files folder (DATA/files or its a/): each
+    Pixl's model against the partner's animations (cmd_spm_pixls)"""
+    probs = pixl_problems()
     for p in probs:
         print("anim_parity: %s, %s %s: %s" % p)
     if not a.dir:
         print("anim_parity: spm table, %d problems" % len(probs))
         return 1 if probs else 0
     adir = a.dir if os.path.basename(os.path.normpath(a.dir)) == "a" else os.path.join(a.dir, "a")
-    names = sorted({l.split('"')[1] for l in open(CNAMES_INC, encoding="utf-8") if l.startswith('{"')})
-    alias, plains = spm_tables()
-    for who, f in SPM_HERO_FILES:
-        path = os.path.join(adir, f)
-        if not os.path.exists(path):
-            print("anim_parity: spm %s: no a/%s" % (who, f))
-            probs.append(("spm", who, f, "missing"))
-            continue
-        have = model_anims(path)
-        pre = next((n[:-3] for n in have if n.endswith("S_1") and (len(n) == 3 or n[-4] == "_")), None)
-        if pre is None:
-            print("anim_parity: spm %s: a/%s has no stand (S_1)" % (who, f))
-            probs.append(("spm", who, f, "no stand"))
-            continue
-        own = 0
-        for n in names:
-            core = n[2:-1] if is_back(n) else n[2:]
-            if any(pre + c in have or pre + c + "R" in have for c in alias.get(core, []) + [core]):
-                own += 1
-        missing = [k for k, p in zip("idle stand walk run talk up down hurt attack".split(), plains)
-                   if not any(pre + c in have for c in p)]
-        print("anim_parity: spm %s: a/%s, %d animations, prefix '%s': %d of Mario's %d by name or alias, the rest "
-              "by kind%s" % (who, f, len(have), pre, own, len(names),
-                             "; no plain move of its own for: " + ", ".join(missing) if missing else ""))
     probs += cmd_spm_pixls(adir)
     return 1 if probs else 0
 
 
 def cmd_check(_a):
     rows, cmaps, files = inventory()
-    probs = problems(rows, cmaps, files) + coverage_problems() + spm_problems() + pixl_problems()
+    probs = problems(rows, cmaps, files) + coverage_problems() + pixl_problems() + pm64_look_problems(rows)
     for p in probs:
         print("anim_parity: %s, %s %s: %s" % p)
     print("anim_parity: %d animations of Mario's x %d picks, %d problems" % (len(rows), len(PICKS), len(probs)))
@@ -822,6 +876,56 @@ def _cnames_text():
     return "\n".join(out) + "\n"
 
 
+# the partners' models (party.h's ids 1 Goombella .. 7 Ms. Mowz) and their packs' base names (char_pack_pc.c kBases)
+PARTNER_FILES = [(1, "goombella", "c_pkr"), (2, "koops", "c_pnk"), (3, "bobbery", "c_bomt_n"), (4, "yoshi", "c_babyyoshi"),
+                 (5, "flurrie", "c_windy"), (6, "vivian", "c_vivian"), (7, "mowz", "c_tyutyu")]
+PNAMES_INC = os.path.join(REPO, "port", "src", "common", "partner_anims.inc")
+
+
+def _pnames_text():
+    files, _only = disc_set()
+    out = ["/* The partners' animations (party.h's id, the name), for the game's count of a partner's character pack's",
+           " * own (char_pack_pc.c): made by tools/port/anim_parity.py pnames --write. Names only. */"]
+    for party, _base, f in PARTNER_FILES:
+        out += ['{%d, "%s"},' % (party, n) for n in files[f]]
+    return "\n".join(out) + "\n"
+
+
+def cmd_pnames(a):
+    text = _pnames_text()
+    if a.write:
+        with open(PNAMES_INC, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        print("anim_parity: %s written" % os.path.relpath(PNAMES_INC, REPO))
+        return 0
+    have = open(PNAMES_INC, encoding="utf-8").read() if os.path.exists(PNAMES_INC) else ""
+    if have != text:
+        print("anim_parity: %s is out of date (pnames --write)" % os.path.relpath(PNAMES_INC, REPO))
+        return 1
+    print("anim_parity: %s is current" % os.path.relpath(PNAMES_INC, REPO))
+    return 0
+
+
+def partner_own(man, model_names):
+    """a partner's pack ([(the partner's name, how: own|standin|partner, what)]) as the game counts it
+    (char_pack_pc.c loadPack; skin_pc.c skinAnim plays the rest from the nearest it has)"""
+    files, _only = disc_set()
+    f = {b: fl for _p, b, fl in PARTNER_FILES}[man["base"]]
+    stand = {m: to for m, to, _b in man["_standins"]}
+    rows = []
+    for n in files[f]:
+        bare = n.split("_", 1)[1] if n.count("_") >= 2 else n
+        if n in model_names:
+            rows.append((n, "own", n))
+        elif bare in model_names:
+            rows.append((n, "own", bare))
+        elif n in stand:
+            rows.append((n, "standin", stand[n]))
+        else:
+            rows.append((n, "partner", "-"))
+    return rows
+
+
 def cmd_cnames(a):
     text = _cnames_text()
     if a.write:
@@ -890,6 +994,22 @@ def pack_inventory(d):
 
 
 def cmd_pack(a):
+    man0 = read_manifest(os.path.join(a.dir, "character.txt"))
+    if man0.get("base") in {b for _p, b, _f in PARTNER_FILES}:
+        names = model_anims(os.path.join(a.dir, "a", man0["model"]))
+        rows = partner_own(man0, names)
+        problems = ["standin.%s: %s has no animation of that name" % (m, man0["base"]) for m, _t, _b in man0["_standins"]
+                    if m not in {r[0] for r in rows}]
+        problems += ["standin.%s: the model has no %s" % (m, to) for m, to, _b in man0["_standins"] if to not in names]
+        if a.list:
+            for n, how, what in rows:
+                print("%-12s %-8s %s" % (n, how, what))
+        own = sum(1 for r in rows if r[1] != "partner")
+        for p in problems:
+            print("anim_parity: %s" % p)
+        print("anim_parity: %s: %d of %d animations of its own (the rest: the nearest it has)" % (
+            man0.get("id", a.dir), own, len(rows)))
+        return 1 if problems or (a.strict and own < len(rows)) else 0
     man, rows = pack_inventory(a.dir)
     problems = []
     front = model_anims(os.path.join(a.dir, "a", man["model"]))
@@ -1102,8 +1222,7 @@ def cmd_remake_char(a):
             if r["back"]:
                 back_have = remake_model_anims(os.path.join(pera, r["back"] + ".bfres.zst"))
         if r["as"]:
-            # a Play-as row: Mario's names; its own table, then its "also" row's (Mario's, or a recipe pick's
-            # partner: c_pkr ...). remake_3d.cpp rowCovered: one name by the kind's stand-in keeps the whole row
+            # a Play-as row: Mario's names; its own table, then its "also" row's (Mario's). remake_3d.cpp rowCovered: one name by the kind's stand-in keeps the whole row
             # GameCube all session
             names = [(n + "@b" if ctx == "battle" else n) for ctx, n, _t, _f in mario_set(files, a_mario_group())]
             also = r.get("also") or "a_mario"
@@ -1244,7 +1363,9 @@ def main(argv):
     k.add_argument("--list", action="store_true", help="every animation of Mario's and what plays it")
     c = sub.add_parser("cnames")
     c.add_argument("--write", action="store_true")
-    s = sub.add_parser("spm", help="Super Paper Mario's heroes: the alias table; with DIR, a real disc's files")
+    pn = sub.add_parser("pnames")
+    pn.add_argument("--write", action="store_true")
+    s = sub.add_parser("spm", help="Super Paper Mario's Pixls: the alias table; with DIR, a real disc's files")
     s.add_argument("dir", nargs="?")
     rk = sub.add_parser("remake", help="Remake models: Mario's animations to the remake's (remake_3d_anims.inc)")
     rk.add_argument("--root", help="the extracted remake folder (character/pera inside)")
@@ -1255,7 +1376,7 @@ def main(argv):
                     "the player's dump; never committed): every row must agree with it where it has the name")
     a = ap.parse_args(argv)
     return {"remake": cmd_remake, "check": cmd_check, "report": cmd_report, "disc": cmd_disc, "pack": cmd_pack,
-            "cnames": cmd_cnames, "model": cmd_model, "spm": cmd_spm}[a.cmd](a)
+            "cnames": cmd_cnames, "pnames": cmd_pnames, "model": cmd_model, "spm": cmd_spm}[a.cmd](a)
 
 
 if __name__ == "__main__":

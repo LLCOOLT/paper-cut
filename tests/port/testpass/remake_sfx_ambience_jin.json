@@ -31,7 +31,7 @@
   "^\\[input\\] end$"
  ],
  "log_must_not": [
-  "can't be read",
+  "(?<! 0 )can't be read",
   "^\\[remake sfx\\] no sound archive"
  ],
  "timeout": 300

@@ -2,7 +2,8 @@
  "desc": "Director's Cut off, its cut badges held anyway (New Game+ or a save from a file played with it on, after a reinstall put the settings back: a player's report, 11-23): Mega Quake and Auto Command in the pouch, the Start menu's Badges tab, All Badges: both by their names with their own help (not 'Invalid Item' and garbage); the unused items' description msg_unknown_item reads 'Invalid Item', not the Japanese file's text",
  "groups": [
   "directors_cut",
-  "badges"
+  "badges",
+  "release"
  ],
  "versions": [
   "us"

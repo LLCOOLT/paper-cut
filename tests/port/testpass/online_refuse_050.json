@@ -19,7 +19,7 @@
      "wait 800"
     ],
     "log_must": [
-     "net: another protocol: theirs 3 \\(Paper Cut 0\\.5\\.0\\), this game's 5",
+     "net: another protocol: theirs 3 \\(Paper Cut 0\\.5\\.0\\), this game's \\d+ ",
      "Your friend has an older Paper Cut: they need to update from Settings, then Updates \\(or the store\\)"
     ],
     "env": {
@@ -36,7 +36,7 @@
      "TTYD_ONLINE_PROTOCOL": "3"
     },
     "log_must": [
-     "net: another protocol: theirs 5 \\(Paper Cut .*\\), this game's 3 \\(Paper Cut 0\\.5\\.0\\)",
+     "net: another protocol: theirs \\d+ \\(Paper Cut .*\\), this game's 3 \\(Paper Cut 0\\.5\\.0\\)",
      "Your friend has a newer Paper Cut: update yours from Settings, then Updates \\(or the store\\)"
     ]
    }

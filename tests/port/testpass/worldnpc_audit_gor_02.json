@@ -9,6 +9,8 @@
  "new": true,
  "settings": {
   "pm64_partners": 1,
+  "pm64_npcs": 1,
+  "pm64_met_all": 1,
   "pm64_bosses": 1,
   "pm64_story_bosses": 1,
   "pm64_badges": 1,
@@ -19,7 +21,7 @@
  "env": {
   "TTYD_MAP": "gor_02",
   "TTYD_STORY": "405",
-  "TTYD_PARTY": "1",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
   "TTYD_EXIT_FRAMES": 2400,
   "TTYD_LABS": "all,-pm64_integration",
   "TTYD_SET_world_entrances": "1",
@@ -37,7 +39,8 @@
   "^\\[input\\] end$"
  ],
  "log_must_not": [
-  "\\[worldnpc\\] OVERLAP"
+  "\\[worldnpc\\] OVERLAP",
+  "\\[worldnpc\\] MISPLACED"
  ],
  "timeout": 400
 }

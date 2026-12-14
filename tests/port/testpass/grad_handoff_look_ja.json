@@ -10,7 +10,8 @@
   "TTYD_MAP": "gor_01,s_bero",
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
-  "TTYD_LABS": "handoff"
+  "TTYD_LABS": "handoff",
+  "TTYD_SET_lab_handoff": "1"
  },
  "file_must_not": {
   "host/fit.txt": [
@@ -35,7 +36,8 @@
      "TTYD_EXIT_FRAMES": 6600,
      "TTYD_ONLINE_ROW": "Pass the room...>Test Guest",
      "TTYD_TEXT_FIT": "{out}/fit.txt",
-     "TTYD_TR_MISS": "{out}/tr_miss.txt"
+     "TTYD_TR_MISS": "{out}/tr_miss.txt",
+     "TTYD_SET_lab_handoff": "1"
     },
     "input": [
      "wait_peer here 6000",
@@ -105,7 +107,8 @@
     "role": "guest",
     "backend": "offscreen",
     "env": {
-     "TTYD_EXIT_FRAMES": 6600
+     "TTYD_EXIT_FRAMES": 6600,
+     "TTYD_SET_lab_handoff": "1"
     },
     "input": [
      "wait_peer here 6000",

@@ -29,9 +29,7 @@
   "wait_seq 2 3000",
   "press_until_control b 3000",
   "wait 60",
-  "goto 425 0 30",
-  "wait 30",
-  "hold up 4",
+  "walk_to npc ロテン２ 900",
   "wait 40",
   "dev pad 1 attach",
   "dev wait 30",
@@ -66,7 +64,7 @@
   "menu"
  ],
  "log_must": [
-  "\\[world\\] pc_we_bill in gor_01: placed at",
+  "\\[world\\] pc_we_bill in gor_01: the game's own host, its offer on",
   "\\[world\\] pc_we_bill: talk",
   "^\\[world\\] pc_we_bill offers: This week(?: \\(Experimental\\))?, Bingo(?: \\(Experimental\\))?, Daily seed(?: \\(Experimental\\))?$",
   "\\[world\\] pc_we_bill: Daily seed, the Start menu next",

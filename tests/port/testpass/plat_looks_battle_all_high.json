@@ -1,5 +1,5 @@
 {
- "desc": "Looks: Petal Meadows battle (hei_01, battle 0), everything high (ray tracing High, shadows High, bloom Strong, MSAA, widescreen); MSAA: TTYD_SHOT's readback is off with MSAA, so the player's screenshot (TTYD_USER_SHOT, in the user folder's photos: run with --keep-user)",
+ "desc": "Looks: Petal Meadows battle (hei_01, battle 0), everything high (ray tracing High, shadows High, bloom Strong, MSAA, widescreen); the player's screenshot too (TTYD_USER_SHOT, in the user folder's photos: run with --keep-user)",
  "groups": [
   "platform",
   "looks"

@@ -1,5 +1,5 @@
 {
- "desc": "PM64 bosses in their chapters, Glitzville's plaza: the Koopa Bros.' rematch (the end of chapter 5, story 281, Bobbery with Mario) waits south-west; Mario walks into them and the ordinary battle starts on the Glitz Pit stage (the same dead bump as General Guy's: no battle table in tou_01). Stills before and in the ring",
+ "desc": "PM64 bosses in their chapters, Glitzville's plaza: the Koopa Bros.' rematch (the end of chapter 5, story 281, Bobbery with Mario) waits south-west; Mario walks up to and talks to them and the ordinary battle starts on the Glitz Pit stage (the same refusal as General Guy's: no battle table in tou_01). Stills before and in the ring",
  "groups": [
   "cov_060",
   "lab_pm64_bosses"
@@ -40,6 +40,8 @@
   "until still 300",
   "shot 01_before",
   "hold right 240",
+  "wait 20",
+  "press a",
   "wait_seq 4 3000",
   "wait 90",
   "shot 02_battle",
@@ -52,7 +54,7 @@
  ],
  "log_must": [
   "\\[pm64\\] story boss: Koopa Bros\\. \\(rematch\\) waits in tou_01",
-  "\\[pm64\\] story boss: Koopa Bros\\. \\(rematch\\) met \\(bump\\) in tou_01: an ordinary battle on its NPC \\(stage 0\\)",
+  "\\[pm64\\] story boss: Koopa Bros\\. \\(rematch\\) met \\(talk\\) in tou_01: an ordinary battle on its NPC \\(stage 0\\)",
   "^\\[input\\] end$",
   "\\[pm64\\] boss: .* on tou's stage 0"
  ],

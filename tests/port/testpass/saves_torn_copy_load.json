@@ -1,7 +1,8 @@
 {
  "desc": "After a torn save (saves_torn_copy_make): the file select reads File 1's two copies; the one with the higher save count loads (copy 0, the newer save), though the older copy is dated later (by time alone, copy 1)",
  "groups": [
-  "saves"
+  "saves",
+  "release"
  ],
  "versions": [
   "us"

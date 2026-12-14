@@ -1,7 +1,8 @@
 {
  "desc": "Remake look (playtest 1, 11-23): Petal Meadows' bush by the bridge (hei_01, a_kusa_1) hit with A: the GameCube's anm_kusa_1 slides it aside and the pipe to the Rogueport Sewers shows. The remake's stand-in moves with it (remake_3d.cpp's named follows), not left standing over the pipe; then the map entered again (the bush already aside: anm_kusa_1 at its end)",
  "groups": [
-  "remake_rooms"
+  "remake_rooms",
+  "release"
  ],
  "versions": [
   "us"

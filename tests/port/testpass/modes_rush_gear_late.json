@@ -2,7 +2,8 @@
  "desc": "Boss rush, the late-game loadout ($TTYD_MODE_TEST=rush:2): its boots and hammer (#34), also as the field recounts them from the key items",
  "groups": [
   "modes",
-  "others"
+  "others",
+  "release"
  ],
  "env": {
   "TTYD_MAP": "gor_01",

@@ -2,7 +2,8 @@
  "desc": "Touch on the second screen's Start menu (the Lab second_screen_controls, TTYD_COMPANION_WINDOW; its buttons hidden, the picture filling the window): swipes across the tab row turn to the Items tab, a tap on the page below enters it and selects the row under it (into the list), a drag up steps down the list, a tap on the sort hint opens the sort menu, a tap there picks a row and a tap again sorts (the game sorts too); a tap on the Party tab from the page backs out to the tabs, a tap there enters it and a tap on a partner beside turns the wheel to it",
  "groups": [
   "menus",
-  "companion"
+  "companion",
+  "release"
  ],
  "versions": [
   "us"
@@ -11,6 +12,8 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_SET_lab_second_screen_controls": "1",
+  "TTYD_COMPANION_VIEW": "menu",
   "TTYD_COMPANION_DUMP": 1,
   "TTYD_EXIT_FRAMES": 9000
  },

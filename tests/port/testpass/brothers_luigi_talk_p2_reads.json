@@ -21,7 +21,9 @@
  "input": [
   "wait 60",
   "goto 170 0 180",
-  "wait 600",
+  "wait 200",
+  "shot p2_talk",
+  "wait 400",
   "where",
   "end"
  ],

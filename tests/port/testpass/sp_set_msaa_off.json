@@ -1,5 +1,5 @@
 {
- "desc": "Presentation matrix, off: Graphics > Anti-aliasing (4x MSAA)'s row opened and left alone; the field as it was, no change logged",
+ "desc": "Presentation matrix, off: Graphics > Anti-aliasing's row opened and left alone; the field as it was, no change logged",
  "groups": [
   "presentation_matrix",
   "sp_off"
@@ -13,7 +13,7 @@
   "TTYD_STORY": "24",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 60000,
-  "TTYD_PAUSE_ROW": "Graphics/Quality/Anti-aliasing (4x MSAA)"
+  "TTYD_PAUSE_ROW": "Graphics/Quality/Anti-aliasing"
  },
  "settings": {
   "background_input": 1
@@ -51,10 +51,10 @@
   "v0_fx"
  ],
  "log_must": [
-  "\\[pause\\] row 'Graphics/Quality/Anti\\-aliasing \\(4x MSAA\\)': the cursor on it"
+  "\\[pause\\] row 'Graphics/Quality/Anti\\-aliasing': the cursor on it"
  ],
  "log_must_not": [
-  "\\[pause\\] set Anti\\-aliasing \\(4x MSAA\\): "
+  "\\[pause\\] set Anti\\-aliasing: "
  ],
  "timeout": 300
 }

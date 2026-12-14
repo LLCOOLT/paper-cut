@@ -71,6 +71,22 @@ stick 0 -127 3 r
 stick -90 -90 3 r
 stick -127 0 3 r
 stick -90 90 3 r
+stick 0 127 3 r                  # two more turns (a held stick step adds no rub step since 7e2a9642b)
+stick 90 90 3 r
+stick 127 0 3 r
+stick 90 -90 3 r
+stick 0 -127 3 r
+stick -90 -90 3 r
+stick -127 0 3 r
+stick -90 90 3 r
+stick 0 127 3 r
+stick 90 90 3 r
+stick 127 0 3 r
+stick 90 -90 3 r
+stick 0 -127 3 r
+stick -90 -90 3 r
+stick -127 0 3 r
+stick -90 90 3 r
 wait 20
 stick -127 0 120
 press_until_control a 1200
@@ -117,6 +133,22 @@ stick -90 -90 3 r
 stick -127 0 3 r
 stick -90 90 3 r
 stick 0 127 3 r
+stick 90 90 3 r
+stick 127 0 3 r
+stick 90 -90 3 r
+stick 0 -127 3 r
+stick -90 -90 3 r
+stick -127 0 3 r
+stick -90 90 3 r
+stick 0 127 3 r
+stick 90 90 3 r
+stick 127 0 3 r
+stick 90 -90 3 r
+stick 0 -127 3 r
+stick -90 -90 3 r
+stick -127 0 3 r
+stick -90 90 3 r
+stick 0 127 3 r                  # two more turns (a held stick step adds no rub step since 7e2a9642b)
 stick 90 90 3 r
 stick 127 0 3 r
 stick 90 -90 3 r

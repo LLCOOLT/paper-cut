@@ -43,12 +43,14 @@ def row(room, story, names, what):
         "groups": ["worldnpc_audit"],
         "versions": ["us"],
         "new": True,
-        "settings": {"pm64_partners": 1, "pm64_bosses": 1, "pm64_story_bosses": 1, "pm64_badges": 1,
+        # (pm64_npcs, pm64_met_all: the PM64 partners about the world, joined: gor_02 has only Parakarry of ours)
+        "settings": {"pm64_partners": 1, "pm64_npcs": 1, "pm64_met_all": 1, "pm64_bosses": 1, "pm64_story_bosses": 1, "pm64_badges": 1,
                      "pg_boo_quiz": 1, "pg_newsletter": 1, "pg_buy_tokens": 1},
         "env": {
             "TTYD_MAP": room,
             "TTYD_STORY": str(story),
-            "TTYD_PARTY": "1",
+            # (gor_02: Parakarry stands there only once his host, Yoshi, has joined: the whole party)
+            "TTYD_PARTY": "1,2,3,4,5,6,7" if room == "gor_02" else "1",
             "TTYD_EXIT_FRAMES": 2400,
             "TTYD_LABS": "all,-pm64_integration",
             "TTYD_SET_world_entrances": "1",
@@ -62,7 +64,7 @@ def row(room, story, names, what):
             "end",
         ],
         "log_must": must,
-        "log_must_not": [r"\[worldnpc\] OVERLAP"],
+        "log_must_not": [r"\[worldnpc\] OVERLAP", r"\[worldnpc\] MISPLACED"],
         "timeout": 400,
     }
 

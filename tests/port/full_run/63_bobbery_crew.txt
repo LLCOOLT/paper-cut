@@ -72,7 +72,7 @@ walk_to w_bero 1200              # muj_03, its top
 press_until_control a 3000
 walk_to w_bero 1500              # down and west, its battles: muj_02
 press_until_control a 6000
-walk_to w_bero 1500              # muj_01, the camp
+walk_to w_bero 3600              # muj_01, the camp (muj_02's walk west stalls a while at -118 66, as in 62)
 press_until_control a 6000
 walk_to npc マルコ 900
 press_until_story a 240 6000     # Flavio: off to the skull rock (240)

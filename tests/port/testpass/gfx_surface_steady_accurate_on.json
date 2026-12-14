@@ -2,7 +2,8 @@
  "desc": "GitHub #86 (a black flash every few seconds on Direct3D 12, an RTX 3090 on Windows 11, Console-accurate mode on or off): about 60 s of play in Rogueport's plaza (walking, jumping, the Start menu opened and closed) with Console-accurate mode on, and Text speed set off the original's so its once-a-second check puts one back (the settings applied again: once each apply configured the surface). Aurora 0085 logs every swapchain configure with its reason (\"Surface configured #N at T ms: why\"): exactly one, as the window is made, already with vsync's present mode (main_aurora.c gives Aurora the setting; Aurora 0086 leaves the surface alone when only the picture's size changes), no refresh asked for at all and no present or acquire failure",
  "groups": [
   "gfx",
-  "bugs"
+  "bugs",
+  "release"
  ],
  "versions": [
   "us"

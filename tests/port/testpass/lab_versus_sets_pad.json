@@ -2,7 +2,8 @@
  "desc": "Lab versus_sets, the controller (16:9, en): Start > Settings > Modes > Start the Showdown (A twice) with a best-of-3 set-up (both sides the computer, every card Sudden death): bout 1 with the HUD's score, card and crowd, the results card between bouts, bout 2 in the next ring, the set's end card; Swap sides picked at the end starts the next set (the review clip from the menu to bout 2)",
  "groups": [
   "labs_versus",
-  "labs_versus_play"
+  "labs_versus_play",
+  "release"
  ],
  "env": {
   "TTYD_MAP": "gor_01",

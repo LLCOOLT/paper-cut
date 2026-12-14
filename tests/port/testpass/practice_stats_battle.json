@@ -2,7 +2,8 @@
  "desc": "Practice, Stats and Party in a battle (Petal Meadows Goombas): Mario's max HP and HP, max FP and FP, Goombella's max HP and HP set at the first command; the battle units and the HUD show them at once, and the field keeps them after the battle (the battle's end writes its units over the pouch)",
  "groups": [
   "practice",
-  "t_battle"
+  "t_battle",
+  "release"
  ],
  "versions": [
   "us"

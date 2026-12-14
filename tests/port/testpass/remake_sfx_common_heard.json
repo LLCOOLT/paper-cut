@@ -2,7 +2,8 @@
  "desc": "Remake sound effects: the common ones are heard (the jump and hit follow-up to liarsden's 11-23 Doopliss clip). In Rogueport's square (gor_01) with the music and ambience at 0, each of Mario's jumps and landings (field and battle), his jump voice, the stomp, Mario's and an enemy's damage, Doopliss's, the hammer's swing and hit, the guard, Nice, the menu cursor and its OK, and the audience's Stylish point plays once, 90 frames apart, from the tester's own extracted remake ($PAPERCUT_REMAKE_DIR, read on the device only); headless; every one is logged as the remake's or, with no counterpart (the stomp, the Stylish point), the game's, none comes out QUIETER than the game's, and audio.wav holds them in order, about 3 s apart (a run with --env TTYD_REMAKE_SFX=0 --set remake_sfx_on=0 is the game's own to compare)",
  "groups": [
   "remake_sfx",
-  "audio"
+  "audio",
+  "release"
  ],
  "versions": [
   "us"
@@ -40,7 +41,7 @@
   "^\\[remake sfx\\] SFX__BTL_SYS_AP_UP1: the game's"
  ],
  "log_must_not": [
-  "can't be read",
+  "(?<! 0 )can't be read",
   "^\\[remake sfx\\] no sound archive",
   "QUIETER"
  ],

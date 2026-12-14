@@ -40,7 +40,8 @@
  ],
  "flicker_check": {
   "dir": "burst",
-  "frames": 300
+  "frames": 300,
+  "motion": true
  },
  "log_must": [
   "^\\[burst\\] done: 360 frames \\(0 failed\\)",

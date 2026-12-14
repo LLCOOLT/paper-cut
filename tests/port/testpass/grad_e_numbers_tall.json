@@ -13,7 +13,7 @@
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_LABS": "adventure_numbers,-progress_hub",
+  "TTYD_LABS": "adventure_numbers,-progress_hub,-scrapbook",
   "TTYD_TOUCH_DEVICE": "1170x2532@460,0,141,0,102"
  },
  "settings": {
@@ -23,7 +23,7 @@
   "until still 1200",
   "wait 20",
   "shot clip_start",
-  "story 70",
+  "story_played 70",
   "wait 200",
   "shot numbers_card",
   "tap 0.5 0.45",

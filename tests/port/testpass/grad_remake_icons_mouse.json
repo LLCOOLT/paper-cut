@@ -45,7 +45,7 @@
   "dev click tab:settings",
   "dev wait 60",
   "shot labs_off",
-  "dev click row:Remake_menus",
+  "dev click vrow:Remake_menus",
   "dev wait 20",
   "dev wait 20",
   "shot labs_on",

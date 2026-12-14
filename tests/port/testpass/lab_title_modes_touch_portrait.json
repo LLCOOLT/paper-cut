@@ -53,6 +53,8 @@
   "shot clip_end",
   "dev touch b 4",
   "dev wait 60",
+  "dev touch b 4",
+  "dev wait 60",
   "shot 05_modes_page",
   "dev touch b 4",
   "dev wait 60",

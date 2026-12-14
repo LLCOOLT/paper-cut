@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 story bosses' badges: Jr. Troopa in the plaza wears Goombario's badge; Mario walks into him: none in the battle; the auto battler wins, Goombario joins and the badge is gone with Jr. Troopa",
+ "desc": "Paper Mario 64 story bosses' badges: Jr. Troopa in the plaza wears Goombario's badge; Mario walks up to and talks to him: none in the battle; the auto battler wins, Goombario joins and the badge is gone with Jr. Troopa",
  "env": {
   "TTYD_PM64_ROM": "{pm64rom}",
   "TTYD_PM64_LOG": 1,
@@ -16,7 +16,8 @@
  "settings": {
   "pm64_partners": 1,
   "pm64_join": 1,
-  "pm64_bosses": 1
+  "pm64_bosses": 1,
+  "pm64_boss_places": 0
  },
  "input": [
   "wait 240",
@@ -25,7 +26,11 @@
   "hold down 4",
   "wait 40",
   "shot before",
-  "walk_to -470 330 600",
+  "goto -420 0 330",
+  "wait 30",
+  "walk_to npc pc_pm64_sb0 900",
+  "wait 20",
+  "press a",
   "wait_seq 2 20000",
   "until still 2400",
   "wait 20",
@@ -38,7 +43,7 @@
  ],
  "log_must": [
   "\\[pm64\\] story boss badge: Jr\\. Troopa: Goombario",
-  "\\[pm64\\] story boss badges drawn: 1[\\s\\S]*story boss: Jr\\. Troopa met \\(bump\\)",
+  "\\[pm64\\] story boss badges drawn: 1[\\s\\S]*story boss: Jr\\. Troopa met \\(talk\\)",
   "\\[pm64\\] story boss: Jr\\. Troopa won",
   "\\[pm64\\] Goombario joins with partner 1, its boss beaten"
  ],

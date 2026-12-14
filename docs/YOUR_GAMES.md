@@ -1,6 +1,6 @@
 # Your games
 
-**Experimental.** Settings > Games and mods > Your games brings together every other game you can link to Paper
+Settings > Games and mods > Your games brings together every other game you can link to Paper
 Cut: your **Paper Mario** ROM, your **Super Paper Mario** and the folder you extracted from your own copy of the
 **Switch remake**. Each has a card that shows:
 
@@ -38,8 +38,30 @@ Pick either:
 An RVZ or WIA file in Paper Cut's user folder or your Downloads folder, or a folder there named `spm_disc`, is
 listed with a **Link** button.
 
-It unlocks its music, its heroes in Play as, a Pixl that follows Mario, a Pixl in battle, and the Pixls in the
-partners' places (each Pixl then uses that partner's field abilities and moves).
+On Android, the launcher's **Link...** opens both pickers: **Choose a folder...** uses Android's own folder picker,
+which can pick the extracted folder; **Choose an RVZ or WIA file...** picks a file. The launcher's **A folder...**
+beside **Add a game...** takes the extracted folder too.
+
+It unlocks its music, a Pixl that follows Mario, a Pixl in battle, and the Pixls in the
+partners' places (each Pixl then has abilities of its own; its moves are set under Pixl moves).
+
+### Its enemies in the modes
+
+With **Super Paper Mario foes** on (Games and mods > Super Paper Mario; on by default), its enemies join
+half of the modes' fights: the Pit of 100 Trials and the Pit of 1000, Master Quest, the boss rush and refights, the
+endless Glitz Pit, the Paper Tower, the raid and the roguelike. The dojo and versus battles keep their own.
+
+- **Cousins**: an enemy both games have (Goombas, Koopas, Buzzy Beetles, Spinies, Dull Bones, Hammer Bros.,
+  Magikoopas, Boos, Fuzzies, Clefts, Dayzees, Chain Chomps...) fights as the Thousand-Year Door's does, drawn with
+  your disc's model and animations.
+- **Its own**: an enemy only Super Paper Mario has takes the place of one of ours whose turn-based moves suit it:
+  a Squiglet a Goomba's, a Sproing-Oing a Paragoomba's (its landing dizzies), a Cherbil a Dark Puff's (its puff puts
+  you to sleep), a Tileoid a Bristle's, a Ninjoe an X-Naut's, a Skellobit a Red Bones's, a Koopa Striker a KP
+  Koopa's, a Jellien a Swooper's (its sting shocks).
+
+Each has its name and Tippi's Tattle from your disc's text, with the numbers it fights with. The card players' decks
+have them too, and a card of each is yours once you've met it in a fight. Nothing changes without your disc linked,
+online or in a replay; your disc's files are read where they are and never copied.
 
 ### "That's a plain disc image"
 
@@ -93,16 +115,27 @@ When the folder isn't the right one, the card says what it found:
 
 With no folder picked, a folder named `remake_music` in Paper Cut's user folder is used when it's there.
 
+## When a linked folder moves
+
+A folder you linked that is moved, deleted, emptied or can't be opened any more is left out at the start: its line
+says **Not found** (or that none of the remake's files are in it), with **Pick again** and **Unlink**. Nothing else
+changes; link it again whenever you like. A link is only ever left out because its files are really missing or wrong,
+never because Paper Cut closed: a crash never unlinks or turns off a linked game. Your saves are never touched.
+
 More: [REMAKE_MUSIC.md](REMAKE_MUSIC.md), [REMAKE_ICONS.md](REMAKE_ICONS.md).
 
 ## Phones and tablets
 
 - **Android:** the folder pickers are Android's own; Paper Cut keeps read access to the folder you pick, and only
-  that folder. In a picked folder only the files are checked, so the card's folder help is shorter there, and the
-  remake's models and maps need a folder Paper Cut can read directly.
+  that folder. A picked remake folder works as on a computer: its music, icons, menus, characters and rooms are all
+  read from it where it is (nothing copied). Pick the romfs folder itself or the one with romfs in it: Android lets
+  Paper Cut read nothing above the folder picked.
 - **iPhone and iPad:** the document picker; Paper Cut keeps access to the folder you pick for the next launch.
 
-## The old pages
+## Each game's own page
 
-Each game's own row still works (Games and mods > Your games > **Link Paper Mario 64**, **Link Super Paper Mario**
-and **Link the remake**), with a button that opens Your games.
+Games and mods has a page for each game after Your games, each in the same order: its link first, then its partners,
+its foes and bosses, then its looks and sounds. **Remake** (Link the remake, its sound effects, the Art gallery),
+**Paper Mario 64** and **PM64: foes and more** (its bosses, foes, badges, recipes, looks and sounds), **Super Paper
+Mario** (Link Super Paper Mario, Pixls, Flip to 3D, Flip secrets, its bosses and foes) and **Sticker Star**. Each
+link row is the same link as its card here, with a button that opens Your games.

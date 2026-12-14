@@ -2,7 +2,8 @@
  "desc": "With the Cookbook, Zess T. cooks a Mushroom and Honey Syrup into the game's Honey Shroom with Paper Mario 64 linked and every recipe option on (a player's report: with Paper Mario 64 linked and its recipes on, every recipe of the game's own gave a Mistake)",
  "groups": [
   "cooking",
-  "pm64_recipes"
+  "pm64_recipes",
+  "release"
  ],
  "versions": [
   "us",
@@ -26,7 +27,8 @@
   "pm64_recipes": 1,
   "pc_recipes": 1,
   "pg_jp_recipes": 1,
-  "skip_scenes": 1
+  "skip_scenes": 1,
+  "zess_orders": 0
  },
  "input": [
   "wait 1200",

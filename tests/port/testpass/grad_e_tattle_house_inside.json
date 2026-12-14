@@ -3,7 +3,8 @@
  "groups": [
   "grad_e",
   "grad_tattles_plus",
-  "tattles_plus_house"
+  "tattles_plus_house",
+  "release"
  ],
  "versions": [
   "us"
@@ -25,7 +26,7 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_AUTO_TEXT_DELAY": "120",
   "TTYD_EXIT_FRAMES": 9000,
-  "TTYD_LABS": "tattles_plus"
+  "TTYD_LABS": "tattles_plus,-trophy_shelf"
  },
  "input": [
   "wait_seq 2 3000",

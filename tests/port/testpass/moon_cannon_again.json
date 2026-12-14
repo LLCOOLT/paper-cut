@@ -2,7 +2,8 @@
  "desc": "GitHub #77: after the ending (story 405) with \"The cannon to the Moon after the ending\" on, Fahr Outpost's mayor offers the cannon; the first answer fires Mario off, the flight (moo_03) lands on the Moon's first crater (moo_00, by the west road) with control, the story value still 405",
  "groups": [
   "places_060",
-  "gh77"
+  "gh77",
+  "release"
  ],
  "versions": [
   "us"

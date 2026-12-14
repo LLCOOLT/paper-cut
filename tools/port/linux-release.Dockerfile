@@ -42,7 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev \
         libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libibus-1.0-dev \
         libudev-dev libthai-dev libpipewire-0.3-dev libwayland-dev libdecor-0-dev liburing-dev \
-        flatpak file desktop-file-utils zsync \
+        flatpak file desktop-file-utils zsync ccache \
     && rm -rf /var/lib/apt/lists/*
 # clang, clang++, ld.lld, llvm-ar... by their plain names; python3 is 3.12 for
 # the tools (the system's 3.10 stays /usr/bin/python3, for apt's own scripts)

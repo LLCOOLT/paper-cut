@@ -2,7 +2,8 @@
  "desc": "Back to the launcher from inside a boss rush (a save file loaded, the rush on the late loadout started), on the phone's way ($TTYD_LAUNCHER_BACK_HERE: the launcher in this process): the game goes back to its title, which ends the rush and puts the file's own pouch back before the launcher shows; the launcher's Play comes back to the game at its title",
  "groups": [
   "modes",
-  "launcher"
+  "launcher",
+  "release"
  ],
  "versions": [
   "us"

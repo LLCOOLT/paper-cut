@@ -32,34 +32,38 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 LAYOUT = os.path.join(ROOT, 'port', 'settings', 'settings_layout.cpp')
 FEATURES = os.path.join(ROOT, 'port', 'settings', 'features')
 
-# The 13 Settings tabs and their pages, in order (the plan's 2.3 with 9.1's names), then the three
-# that are not Settings categories in the Start menu.
+# The 14 Settings tabs and their pages, in order (the plan's 2.3 with 9.1's names; Presets first, 0.7.0's setups),
+# then the three that are not Settings categories in the Start menu.
 TABS = [
+    ('Presets', ['Presets']),
     ('Adventure', ['Style and hero', 'Difficulty and battle rules', 'Twists', 'Challenges', 'Randomizer',
                    'Remake rules']),
     ('Helpers', ['Speed', 'Skip and rewind', 'Travel and maps', 'Saving and collecting', 'Battle',
                  'Partners and badges']),
-    ('Extras', ['Restored content', 'Extra scenes', 'After the story', 'New badges and dishes', 'Just for fun']),
+    ('Extras', ['Restored content', 'Story extras', 'After the story', 'New badges and dishes', 'Just for fun', 'Side jobs']),
     ('Multiplayer', ['Co-op', 'Brothers and teams', 'Notes and echoes', 'Online', 'Online rooms']),
-    ('Games and mods', ['Your games', 'Paper Mario 64: link and partners', 'Paper Mario 64: bosses and world',
-                        'Mods']),
-    ('Tools', ['Timer', 'Practice states', 'Frames and RNG', 'Edit the file', 'Editors', 'Streaming']),
-    ('Display', ['Screen', 'Frame rate', 'Picture shape', 'HUD and pop-ups']),
+    ('Games and mods', ['Your games', 'Remake', 'Paper Mario 64', 'PM64: foes and more', 'Super Paper Mario',
+                        'Sticker Star', 'Mods']),
+    ('Tools', ['Timer', 'Practice states', 'Debug', 'Edit the file', 'Editors', 'Streaming']),
+    ('Display', ['Screen', 'Frame rate', 'Picture', 'HUD and pop-ups']),
     ('Graphics', ['Quality', 'Remake look and HD', 'Remaster and light', 'Paper and 3D', 'Loading and drivers']),
     ('Audio', ['Volume', 'Output', 'Soundtrack']),
     ('Controls', ['Controllers', 'Rumble and light', 'Touch layout', 'Touch play', 'Mouse and more']),
-    ('Accessibility', ['Seeing', 'Hearing and reading', 'Action commands', 'Mashing and speed', 'Ways to play']),
+    ('Accessibility', ['Seeing', 'Hearing and reading', 'Finding your way', 'Action commands', 'Battle info', 'Ways to play']),
     ('Saves', ['Saving', 'Backups and sync', 'Move to another device']),
-    ('General', ['Language', 'Starting', 'Updates and help', 'More']),
+    ('General', ['Language', 'Starting', 'Updates and help', 'Your settings', 'Tips', 'More']),
     ('Modes', ['Party', 'Battles', 'Runs', 'Story', 'Daily', 'Shown']),
     ('Journal', ['Notes', 'Progress']),
-    ('Wardrobe', ['Mario', 'Partners', 'Status bar']),
+    ('Wardrobe', ['Mario and Luigi', 'Peach', 'Bowser', 'Goombella and Koops', 'Flurrie and Bobbery', 'Mowz and Vivian',
+                  'Status bar']),
 ]
-SETTINGS_TABS = [t for t, _ in TABS[:13]]
+SETTINGS_TABS = [t for t, _ in TABS[:14]]
 # the 8-rows-a-page budget: the Settings tabs' pages and the Modes tab's (the Journal's and the Wardrobe's
 # are pages of their own in the Start menu: lists, not Settings pages)
 BUDGET_TABS = SETTINGS_TABS + ['Modes']
 MAX_PAGES, MAX_ROWS = 6, 8
+# (Games and mods: a page per game, Paper Mario 64's two: 7, settings_ui.cpp's kMaxPagesGames)
+MAX_PAGES_OF = {'Games and mods': 7}
 
 TAB_NOTES = {
     'Adventure': "// --- The game (the Settings home's left column) ---\n"
@@ -88,7 +92,7 @@ LATE = {
     ('General', 'Things to try'): ('Settings > General', 'Updates and help'),
 }
 # rows moved by hand since the map was made (label: where the table has it now), so the page keeps to 8 rows
-MOVED = {'Setup codes': ('Settings > General', 'More')}
+MOVED = {'Setup codes': ('Settings > General', 'Your settings')}
 GONE = {('Graphics', 'Remake look')}  # in the map, no longer a row
 
 ROW = re.compile(r'^(\s*)(TAB|PAGE|GROUP|ITEM|FROM|NEW|NEW_FROM|REMAKE|REMAKE_NEW)\("((?:[^"\\]|\\.)*)"'
@@ -251,8 +255,27 @@ def source_pairs():
         if not name.endswith('.cpp'):
             continue
         src = open(os.path.join(FEATURES, name), encoding='utf-8', errors='replace').read()
-        for m in re.finditer(r'portSettingsSetInside(?:Only)?\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)', src):
-            inside[unescape(m.group(1))] = unescape(m.group(2))
+        # (a label may be a constant of the file's: constexpr const char* kCharsLabel = "Remake characters")
+        consts = dict((m.group(1), m.group(2)) for m in re.finditer(
+            r'(?:constexpr\s+)?const\s+char\s*\*\s*(?:const\s+)?(k\w+)\s*=\s*"((?:[^"\\]|\\.)*)"\s*;', src))
+        arg = r'\s*("(?:[^"\\]|\\.)*"|k\w+)\s*'
+
+        def text(a):
+            return unescape(a[1:-1]) if a.startswith('"') else (unescape(consts[a]) if a in consts else None)
+
+        for m in re.finditer(r'portSettingsSetInside(?:Only)?\(' + arg + ',' + arg + r'\)', src):
+            row, holder = text(m.group(1)), text(m.group(2))
+            if row is not None and holder is not None:
+                inside[row] = holder
+        # (rows set inside one by one from a list: remake_look.cpp's addPieces(kCharPieces, n, kCharsLabel, ...),
+        # each Piece {key, label, ...} drawn inside its parent's panel)
+        for m in re.finditer(r'addPieces\(\s*(k\w+)\s*,\s*\w+\s*,' + arg + r'[,)]', src):
+            holder = text(m.group(2))
+            body = re.search(r'\b' + m.group(1) + r'\[\]\s*=\s*\{(.*?)\n\};', src, re.S)
+            if holder is None or body is None:
+                continue
+            for e in re.finditer(r'\{\s*"(?:[^"\\]|\\.)*"\s*,\s*"((?:[^"\\]|\\.)*)"', body.group(1)):
+                inside[unescape(e.group(1))] = holder
         if name == 'mode_panels.cpp':
             body = src[src.index('kInside[]'):src.index('kCovered[]')]
             for m in re.finditer(r'\{\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', body):
@@ -294,6 +317,8 @@ def switches(src, rows):
     out = []
     for l in labs:
         tagged = l['kind'] in ('LAB', 'EXPERIMENTAL', 'TAG')
+        if l['kind'] == 'TAG':
+            continue  # (a TAG is the tag alone, never a switch: settings_layout.cpp's optIn)
         if l['id'] in mode_labs:
             continue
         if not tagged and l['id'] in own:
@@ -328,10 +353,20 @@ def check(map_path):
     if list(seen.items()) != [(t, g) for t, g in TABS]:
         bad.append('the tabs and pages are not the plan\'s: %s' % json.dumps(seen))
     for t in SETTINGS_TABS:
-        if len(seen.get(t, [])) > MAX_PAGES:
-            bad.append('%s: %d pages (at most %d)' % (t, len(seen[t]), MAX_PAGES))
+        most = MAX_PAGES_OF.get(t, MAX_PAGES)
+        if len(seen.get(t, [])) > most:
+            bad.append('%s: %d pages (at most %d)' % (t, len(seen[t]), most))
     # every row once: (the tab its feature names, label) finds one row
-    keys = collections.Counter((r['decl'], unescape(r['label'])) for r in rows)
+    # (a row written twice, once under #ifdef X and once under #ifndef X, is one row on any one platform)
+    def branch(r):
+        for l in r['lead']:
+            m = re.match(r'\s*#if(n?)def\s+(\w+)', l)
+            if m:
+                return m.group(2), bool(m.group(1))
+        return None
+    keys = collections.Counter((r['decl'], unescape(r['label'])) for r in rows
+                               if not (branch(r) and branch(r)[1] and any(
+                                   branch(o) == (branch(r)[0], False) and o['label'] == r['label'] for o in rows)))
     for k, n in keys.items():
         if n > 1:
             bad.append('listed %d times: %s (%s)' % (n, k[1], k[0]))
@@ -368,10 +403,21 @@ def check(map_path):
     for row, holder in sorted(inside.items()):
         if holder not in names:
             bad.append('"%s" is drawn inside "%s", which is no row' % (row, holder))
-    count = collections.OrderedDict(((t, g), []) for t, gs in TABS for g in gs)
+    # (the table's own pages: one the plan above doesn't know yet is named by the plan's check, not a crash here)
+    count = collections.OrderedDict(((t, g), []) for t, gs in seen.items() for g in gs)
+    # (a row is inside its holder only on the holder's own tab, as settings_ui.cpp's sameTab: Tools' Items is no
+    # piece of Graphics' Remake characters; a holder that is no row, a feature's switch, keeps any tab)
+    tabs_of = collections.defaultdict(set)
+    for r in rows:
+        tabs_of[unescape(r['label'])].add(r['tab'])
+
+    def drawn_inside(label, tab):
+        holder = inside.get(label)
+        return holder in names and (holder not in tabs_of or tab in tabs_of[holder])
+
     for r in rows:
         label = unescape(r['label'])
-        if r['fold'] or r['home'] or (label in inside and inside[label] in names) or (label in covered and 'Link your games' in have):
+        if r['fold'] or r['home'] or drawn_inside(label, r['tab']) or (label in covered and 'Link your games' in have):
             continue
         count[(r['tab'], r['group'])].append(label)
     sw = switches(src, rows)

@@ -11,7 +11,7 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
-  "TTYD_LABS": "ghost_races",
+  "TTYD_LABS": "ghost_races", "TTYD_PAUSE_ROW": "Modes/Runs/Start the trial|Modes/Runs/Leave the trial",
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 40000,
   "TTYD_RESULTS_PICK": "next"

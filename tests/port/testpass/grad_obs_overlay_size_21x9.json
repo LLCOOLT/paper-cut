@@ -17,7 +17,8 @@
   "window_w": 1680,
   "window_h": 720,
   "widescreen": 1,
-  "aspect_ratio": 4
+  "aspect_ratio": 4,
+  "obs_overlay_port": 18949
  },
  "env": {
   "TTYD_MAP": "gor_01",
@@ -102,7 +103,7 @@
   "^\\[settings\\] focus: OBS overlay$",
   "\\[pause\\] row 'Full settings page': the cursor on it",
   "^\\[settings\\] set OBS overlay: 1$",
-  "\\[obs\\] overlay at http://127\\.0\\.0\\.1:18934/",
+  "\\[obs\\] overlay at http://127\\.0\\.0\\.1:18949/",
   "\\[obs\\] test: / ok, \\d+ bytes, the overlay page",
   "\\[obs\\] test: /splits ok, \\d+ bytes, the overlay page",
   "\\[obs\\] test: /state\\.json ok, \\d+ bytes: timer yes, input yes, splits yes, run yes, rogue yes",

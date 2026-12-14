@@ -2,7 +2,8 @@
  "desc": "A double recipe at Zess T.'s with her whole cooking scene (the Cookbook given, nothing cooked before, skip scenes off): with Paper Cut's new dishes on, Cake Mix and a Thunder Bolt cook into Charge Cookies (one of Paper Cut's own dishes, a port item, handed over and put in the bag). No crash; the dish is handed over (a player's report: 0.5.0 crashed on a double recipe)",
  "groups": [
   "world",
-  "cooking"
+  "cooking",
+  "release"
  ],
  "versions": [
   "us",
@@ -24,7 +25,8 @@
  },
  "settings": {
   "skip_scenes": 0,
-  "pc_recipes": 1
+  "pc_recipes": 1,
+  "zess_orders": 0
  },
  "input": [
   "wait 1500",

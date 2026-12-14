@@ -28,11 +28,19 @@ name), never kept or committed.
   make_modrows_fixture.py DEST data              ModRows_Data.zip: a mod.json mod whose patches/ make a Mushroom heal 9 HP
   make_modrows_fixture.py DEST native TREE       ModRows_Native.zip: examples/mods/hello-native with the library TREE's
                                                  US Aurora build made (build-pc-us-aurora/mods), in lib/<platform>/
+  make_modrows_fixture.py DEST restart          "ModRows Restart/": a mod folder whose overlay/ holds a made-up file of
+                                                 Mario's model's names (a/e_mario_zzmodrows: read only at the start by
+                                                 name, never loaded by the game): turned on or off in play, its note
+                                                 says it changes after a restart
+  make_modrows_fixture.py DEST remakechar TREE   "ModRows Remake Char/": a mod folder whose overlay/a/a_mario- is Mario's
+                                                 textures as the tester's disc has them (unchanged, made at test time):
+                                                 a mod that changes Mario, for Remake characters' notice
   make_modrows_fixture.py DEST charpack REPO     ModRows_Cutout.zip: the template character pack
                                                  (examples/character_packs/cutout) zipped as a player would share it
 
 TREE: the checkout whose orig/G8ME01/*.iso is the tester's disc ({tree}); REPO: this checkout ({repo})."""
 import glob
+import json
 import os
 import re
 import struct
@@ -191,6 +199,38 @@ def main():
             ("ModRowsLang/lang/strings.txt", b"Browse mods...\nBrowse mods (Mod rows pack)...\n\n"
                                              b"Settings\nSettings (Mod rows pack)\n"),
         ])
+    elif what == "remakechar":
+        root = os.path.join(dest, "ModRows Remake Char")
+        os.makedirs(os.path.join(root, "overlay", "a"))
+        manifest = {
+            "id": "test.modrows.remakechar",
+            "name": "Mod rows remake char",
+            "version": "1.0",
+            "author": "Paper Cut tests",
+            "description": "A test mod: Mario's textures (the disc's own, unchanged), so a mod changes Mario.",
+            "games": ["G8ME01"],
+        }
+        with open(os.path.join(root, "mod.json"), "w") as f:
+            json.dump(manifest, f, indent=2)
+        with open(os.path.join(root, "overlay", "a", "a_mario-"), "wb") as f:
+            f.write(disc(args[0]).read("a/a_mario-"))
+    elif what == "restart":
+        root = os.path.join(dest, "ModRows Restart")
+        os.makedirs(os.path.join(root, "overlay", "a"))
+        manifest = {
+            "id": "test.modrows.restart",
+            "name": "Mod rows restart",
+            "version": "1.0",
+            "author": "Paper Cut tests",
+            "description": "A test mod: a made-up file under one of Mario's model names, read only at the start. "
+                           "Its note is long on purpose, to wrap on the Mods page: it says so, then says it again, "
+                           "so the line runs past the width of the page.",
+            "games": ["G8ME01"],
+        }
+        with open(os.path.join(root, "mod.json"), "w") as f:
+            json.dump(manifest, f, indent=2)
+        with open(os.path.join(root, "overlay", "a", "e_mario_zzmodrows"), "w") as f:
+            f.write("Paper Cut test file: not a model, never loaded by the game.")
     elif what == "data":
         write_zip(os.path.join(dest, "ModRows_Data.zip"), [
             ("mod.json", b'{\n  "id": "test.modrows.data",\n  "name": "Mod rows data",\n  "version": "1.0",\n'

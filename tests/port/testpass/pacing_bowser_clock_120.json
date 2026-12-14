@@ -2,7 +2,8 @@
  "desc": "Bowser's stage (kpa_03, story 216) on the real clock at 120 with in-between frames and a slow GPU ($TTYD_TEST_RENDER_DELAY_MS: late game frames undrawn, keep game speed catching up): the stage clock still counts 1 s for each second of game time (#43), and draws its digits right",
  "groups": [
   "world",
-  "pacing"
+  "pacing",
+  "release"
  ],
  "versions": [
   "us"

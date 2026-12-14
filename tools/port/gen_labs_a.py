@@ -1070,9 +1070,10 @@ def title_body(dev, look=()):
     inp += ["shot 02_hub"] + (langs_shot("02_hub", look) if look else []) + pick_row(dev, row=TITLE_ROW)
     inp += ["wait_seq 4 4000", "wait 400", "shot 03_refight", "wait_seq 2 30000", "wait 600", "shot 04_list"]
     inp += (langs_shot("04_list", look) if look else []) + ["shot clip_end"]
-    # the hub opens again on Battles: B to the Modes page, B again closes it (r56: one B left it on the Modes page)
+    # the hub opens again where $TTYD_PAUSE_ROW puts it, Boss refights' Fight on the right page: B to Battles' left
+    # page, B to the Modes page, B again closes it (r56: one B left it on the Modes page; gate1213b: two left it there)
     back = ["back", "dev wait 60"] if dev == "mouse" else press(dev, "b", 60)
-    inp += back + ["shot 05_modes_page"] + back + ["dev wait 30", "shot 06_buttons", "dev wait 30"]
+    inp += back + back + ["shot 05_modes_page"] + back + ["dev wait 30", "shot 06_buttons", "dev wait 30"]
     return inp
 
 

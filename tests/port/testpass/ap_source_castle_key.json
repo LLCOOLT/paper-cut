@@ -14,7 +14,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38295",
+    "{aport}",
     "--slot",
     "Mario",
     "--seconds",
@@ -31,7 +31,7 @@
   "TTYD_MAP": "gon_02,e_bero",
   "TTYD_PARTY": "1",
   "TTYD_NO_MODS": "1",
-  "TTYD_AP_SERVER": "ws://127.0.0.1:38295",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_AP_SLOT": "Mario",
   "TTYD_AP_SOCKET": "mbedtls",
   "TTYD_AUTO_TEXT": "1",

@@ -2,7 +2,8 @@
  "desc": "Vivian's lines as in the remake, off (the default, GitHub #99), with the tester's remake linked all the same ({remakedir}): the same Shadow Sirens meeting and fight as vivian_jp_sirens_on, with the disc's own US lines (PLUG-UGLY, Shadow Beauties) and no text set",
  "groups": [
   "remake_look",
-  "labs_grad"
+  "labs_grad",
+  "release"
  ],
  "versions": [
   "us"

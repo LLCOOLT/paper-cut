@@ -37,7 +37,7 @@
   "^\\[mods\\] recognise incoming/modded\\.iso: yes kind 10 name \"modded\" id \"local\\.disc\\.modded\"",
   "^\\[mods\\] recognise incoming/compressed\\.rvz: no kind 0 .* why: a compressed disc image",
   "^\\[mods\\] whole disc modded\\.iso: 1 files, 1 code, 0 removed",
-  "^\\[mods\\] install done: Installed modded\\. Installed as a disc-file mod \\(1 files\\)\\. It also changes the game's code.* The disc image itself isn't kept or needed",
+  "^\\[mods\\] install done: Installed modded\\. Installed as a disc-file mod \\(1 files\\)\\. Nothing in its code files can apply in Paper Cut\\. 1 changes don't run in Paper Cut: not_imported\\.txt.* The disc image itself isn't kept or needed",
   "^\\[mods\\] install failed: compressed\\.rvz is a compressed disc image: to make a mod of what it changes, convert it",
   "^\\[mods\\] page \\d+: local\\.disc\\.modded on$",
   "^\\[mods\\] read /msg/US/aaa_00\\.txt: \\d+ bytes: synthetic text from a modded disc image over aaa_00\\.txt",

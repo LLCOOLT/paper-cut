@@ -1,5 +1,5 @@
 {
- "desc": "Pixls easy to find on a phone held sideways (touch build, an iPhone's screen): Super Paper Mario linked at start ($PAPERCUT_SPM_DISC; skipped without it), two partners (Goombella out, Koops), the Pixls switch at its default. The notice in the touch words ('tap the Pixls row on the Party tab'); Start, the Party tab, A: the looks row (no {Y} by touch: 'Pixls:' and the names); a finger on Tiptron puts her on, then on Goombella the partner herself again. Stills of the notice and the row each time. Then Koops (right): his three looks (Koops, Thoreau, Barry) on one page, the text never smaller and each tap target at least 9 mm (the arrow's paging: pixlux_remake_phone)",
+ "desc": "Pixls easy to find on a phone held sideways (touch build, an iPhone's screen): Super Paper Mario linked at start ($PAPERCUT_SPM_DISC; skipped without it), two partners (Goombella out, Koops), the Pixls switch at its default. The notice in the touch words ('tap the Pixls row on the Party tab'); Start, the Party tab, A: the Thousand-Year Door's page, Y by touch puts no Pixl on; R to Super Paper Mario's first page and its second, right twice onto Tiptron (the page: Dottie, Barry, Tiptron), A: she comes out in Goombella's place (each game's partners on its own page). Stills of the notice and each page",
  "groups": [
   "cov_060",
   "pixlux"
@@ -36,35 +36,47 @@
   "wait 40",
   "press a",
   "wait 50",
-  "shot 02_party_row",
-  "dev finger hint:look:2",
+  "shot 02_party_ttyd",
+  "dev touch y 4",
   "dev wait 40",
-  "shot 03_tapped_tiptron",
-  "dev finger hint:look:0",
+  "shot 03_y_refused",
+  "dev touch r 4",
   "dev wait 40",
-  "shot 04_tapped_goombella",
-  "press right",
-  "wait 50",
-  "shot 05_koops_row",
+  "shot 04_pixls_page_1",
+  "dev touch r 4",
+  "dev wait 40",
+  "dev touch stick-right 4",
+  "dev wait 40",
+  "dev touch stick-right 4",
+  "dev wait 40",
+  "shot 05_pixls_page_2_tiptron",
+  "dev touch a 4",
+  "dev wait 90",
+  "dev wait 60",
+  "shot 06_tiptron_field",
   "end"
  ],
  "expect_shots": [
   "01_notice_touch",
-  "02_party_row",
-  "03_tapped_tiptron",
-  "04_tapped_goombella",
-  "05_koops_row"
+  "02_party_ttyd",
+  "03_y_refused",
+  "04_pixls_page_1",
+  "05_pixls_page_2_tiptron",
+  "06_tiptron_field"
  ],
  "log_must": [
   "^\\[spm\\] TTYD_SPM_SOURCE: linked",
-  "^\\[pixl\\] notice: the Pixls are here \\(4 with you, touch\\)$",
-  "^\\[pixl\\] Party tab: Tiptron in 1's place \\(the looks row\\)$",
-  "^\\[pixl\\] Party tab: \\S+ in 1's place \\(the looks row\\)$",
+  "^\\[pixl\\] notice: the Pixls are here \\(5 with you, touch\\)$",
+  "^\\[member\\] Party tab: no next look on Thousand-Year Door's page \\(Y\\)$",
+  "^\\[member\\] Party tab: page Super Paper Mario 1 \\([a-z]+\\)$",
+  "^\\[member\\] Party tab: page Super Paper Mario 2 \\([a-z]+\\)$",
+  "^\\[member\\] Party tab: Tiptron out \\(engine 1\\)$",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
   "not given to the game",
-  "\\[flows\\] (FAIL|STUCK)"
+  "\\[flows\\] (FAIL|STUCK)",
+  "^\\[(pm64|pixl)\\] Party tab: .* \\(Y\\)$"
  ],
  "timeout": 600
 }

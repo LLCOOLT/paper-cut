@@ -11,6 +11,9 @@ and a second player ("Luigi", another game) whose finds the slot receives.
                        [--placements LOC:ITEM:PLAYER,...]  what LocationScouts finds (others: Luigi's item 1)
                        [--slot-data JSON] [--seconds N] [--spawn]
                        [--deathlink-after S]          a DeathLink from Luigi S seconds after the slot connects
+                       [--deathlink-from set]         ... S seconds after its first Set instead (the game in a
+                                                      room: its room key), so a slow start's frames (a test
+                                                      run's pace, the machine's) never bring it before control
                        [--deathlink-on-tag]           a DeathLink from Luigi as soon as the client turns
                                                       DeathLink on (its ConnectUpdate's tags), not on a clock
 
@@ -91,6 +94,7 @@ class Room:
         self.slot_data = json.loads(a.slot_data)
         self.clients = set()
         self.death_sent = False  # (--deathlink-on-tag: once)
+        self.death_clock = False  # (--deathlink-from set: the first Set seen)
         self.log = open(a.log, "a", encoding="utf-8")
 
     def write_log(self, cmd):
@@ -103,7 +107,7 @@ class Room:
     def data_package(self):
         ttyd_items = {f"Item {i}": i for i in self.items + [v[0] for v in self.placements.values() if v[1] == 1]}
         ttyd_locs = {f"Location {l}": l for l in self.missing + self.checked}
-        return {"games": {GAME: {"item_name_to_id": ttyd_items, "location_name_to_id": ttyd_locs, "checksum": "standin"},
+        return {"games": {self.a.game: {"item_name_to_id": ttyd_items, "location_name_to_id": ttyd_locs, "checksum": "standin"},
                           OTHER: {"item_name_to_id": {"Luigi's Thing": 1}, "location_name_to_id": {"Luigi's Place": 1},
                                   "checksum": "standin"}}}
 
@@ -151,11 +155,11 @@ class Room:
                 return [{"cmd": "ConnectionRefused", "errors": ["InvalidSlot"]}]
             if self.a.password and cmd.get("password") != self.a.password:
                 return [{"cmd": "ConnectionRefused", "errors": ["InvalidPassword"]}]
-            if cmd.get("game") != GAME:
+            if cmd.get("game") != self.a.game:
                 return [{"cmd": "ConnectionRefused", "errors": ["InvalidGame"]}]
             players = [{"team": 0, "slot": 1, "alias": self.a.slot, "name": self.a.slot, "class": "NetworkPlayer"},
                        {"team": 0, "slot": 2, "alias": "Luigi", "name": "Luigi", "class": "NetworkPlayer"}]
-            slot_info = {"1": {"name": self.a.slot, "game": GAME, "type": 1, "group_members": [], "class": "NetworkSlot"},
+            slot_info = {"1": {"name": self.a.slot, "game": self.a.game, "type": 1, "group_members": [], "class": "NetworkSlot"},
                          "2": {"name": "Luigi", "game": OTHER, "type": 1, "group_members": [], "class": "NetworkSlot"}}
             connected = {"cmd": "Connected", "team": 0, "slot": 1, "players": players, "missing_locations": self.missing,
                          "checked_locations": self.checked, "slot_info": slot_info, "hint_points": 0}
@@ -226,8 +230,8 @@ async def serve(a):
                "generator_version": {"major": 0, "minor": 6, "build": 4, "class": "Version"},
                "tags": ["AP"], "password": bool(a.password),
                "permissions": {"release": 2, "collect": 2, "remaining": 2}, "hint_cost": 10,
-               "location_check_points": 1, "games": [GAME, OTHER],
-               "datapackage_checksums": {GAME: "standin", OTHER: "standin"}, "seed_name": "standin",
+               "location_check_points": 1, "games": [a.game, OTHER],
+               "datapackage_checksums": {a.game: "standin", OTHER: "standin"}, "seed_name": "standin",
                "time": time.time()}])
         try:
             while True:
@@ -238,7 +242,12 @@ async def serve(a):
                     room.write_log(cmd)
                     on_tag = (a.deathlink_on_tag and not room.death_sent and cmd.get("cmd") == "ConnectUpdate"
                               and "DeathLink" in (cmd.get("tags") or []))
-                    if on_tag or (cmd.get("cmd") == "Connect" and a.deathlink_after > 0 and not a.deathlink_on_tag):
+                    clock = "Set" if a.deathlink_from == "set" else "Connect"
+                    if clock == "Set" and cmd.get("cmd") == "Set":
+                        if room.death_clock:
+                            clock = ""  # (its first Set only)
+                        room.death_clock = True
+                    if on_tag or (cmd.get("cmd") == clock and a.deathlink_after > 0 and not a.deathlink_on_tag):
                         if on_tag:
                             room.death_sent = True
 
@@ -282,6 +291,7 @@ def main():
     ap.add_argument("log")
     ap.add_argument("--port", type=int, default=38291)
     ap.add_argument("--slot", default="Mario")
+    ap.add_argument("--game", default=GAME, help="the slot's game (\"Paper Cut\": Paper Cut's own world)")
     ap.add_argument("--password", default="")
     ap.add_argument("--items", default="")
     ap.add_argument("--missing", default="")
@@ -291,6 +301,7 @@ def main():
     ap.add_argument("--seconds", type=float, default=600)
     ap.add_argument("--deathlink-after", type=float, default=0)
     ap.add_argument("--deathlink-on-tag", action="store_true")
+    ap.add_argument("--deathlink-from", choices=["connect", "set"], default="connect")
     ap.add_argument("--spawn", action="store_true")
     a = ap.parse_args()
     if a.spawn:

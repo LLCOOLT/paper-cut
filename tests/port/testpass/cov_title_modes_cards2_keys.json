@@ -2,7 +2,8 @@
  "desc": "Lab title_modes with cards_stage, a Tattle cards duel on the stage from the title, by the keyboard alone (16:9): the title's Modes button: the hub on Party games > Your Tattle card deck (TTYD_PAUSE_ROW), down, Space: the duel against the Westside rookie on the battle stage; played by keys (Space, the arrows, F for Curtain!) to its end; the results left; back on the title's Modes list. Nothing saved.",
  "groups": [
   "cov_060",
-  "lab_title_modes"
+  "lab_title_modes",
+  "release"
  ],
  "versions": [
   "us"

@@ -2,7 +2,8 @@
  "desc": "Rogueport's plaza: the Start menu and each of its tabs",
  "groups": [
   "baseline",
-  "menus"
+  "menus",
+  "release"
  ],
  "env": {
   "TTYD_MAP": "gor_01",

@@ -3,7 +3,8 @@
  "groups": [
   "t_postgame",
   "express_dusk",
-  "review"
+  "review",
+  "release"
  ],
  "versions": [
   "us"

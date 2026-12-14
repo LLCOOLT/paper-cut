@@ -1,7 +1,8 @@
 {
  "desc": "Modes in the world, off and on: pc_we_stage in gor_01 is not there while the setting is off (from the room's load: no prompt), comes back at once when it is turned on and talks, and is gone at once when it is turned off again; with each of its modes' own switches off (map_editor, levels, dungeon_master) it is gone at once too, and back when they are on",
  "groups": [
-  "world_entrances"
+  "world_entrances",
+  "release"
  ],
  "versions": [
   "us"
@@ -20,7 +21,7 @@
   "press_until_control b 3000",
   "wait 60",
   "shot clip_start",
-  "goto 340 0 225",
+  "goto -145 0 300",
   "wait 30",
   "hold right 4",
   "wait 40",

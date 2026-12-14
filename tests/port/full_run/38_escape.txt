@@ -518,6 +518,16 @@ walk_to 195 60 400
 walk_to 175 -40 400
 wait 200
 wait_punies 101 900
+walk_to 195 60 400               # (0.7.0 chain: that round left one stray at the front bars' west end, -10 65: the
+walk_to 70 95 400                # walk back to the lane drops one now and then) a second round, further west
+walk_to -10 100 400
+wait 200
+wait_punies 101 900
+walk_to 70 95 400
+walk_to 195 60 400
+walk_to 175 -40 400
+wait 200
+wait_punies 101 900
 where punies list
 where
 where

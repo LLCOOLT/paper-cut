@@ -1,7 +1,8 @@
 {
  "groups": [
   "gh40",
-  "save"
+  "save",
+  "release"
  ],
  "versions": [
   "us"

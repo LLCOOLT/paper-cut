@@ -10,7 +10,7 @@
  "backend": "headless",
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_EXIT_FRAMES": 900,
+  "TTYD_EXIT_FRAMES": 4000,
   "TTYD_HUB_JOIN": "gor",
   "TTYD_LABS": "all"
  },
@@ -24,7 +24,7 @@
    {
     "role": "host",
     "input": [
-     "wait 800"
+     "wait 3600"
     ],
     "env": {
      "TTYD_SYNC_HOST_ROOM": null
@@ -36,7 +36,7 @@
    {
     "role": "guest",
     "input": [
-     "wait 800"
+     "wait 3600"
     ],
     "env": {
      "TTYD_SYNC_JOIN_ROOM": null

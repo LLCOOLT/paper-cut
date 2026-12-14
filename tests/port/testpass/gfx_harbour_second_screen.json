@@ -1,6 +1,6 @@
 {
  "desc": "GitHub #39 as the AYN Thor plays it: its second screen on (the Thor's default), the game's own Start menu run, drawn, copied and read back every frame from the harbour on (companion_menu_aurora.c), on Vulkan (Android's API). The boat's arrival (gor_00, story 2) to control and up the pier: the second screen's menu runs (its picture made), the guard never trips, and the resources stay bounded as without it (gfx_harbour_arrival)",
- "groups": ["bugs", "gfx"],
+ "groups": ["bugs", "gfx", "release"],
  "versions": ["us"],
  "env": {
   "TTYD_MAP": "gor_00",
@@ -8,6 +8,7 @@
   "TTYD_PARTY": 0,
   "TTYD_GFX_STATS": 60,
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
   "TTYD_GPU": "vulkan"
  },
  "input": [

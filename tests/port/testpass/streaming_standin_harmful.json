@@ -1,11 +1,12 @@
 {
- "desc": "Streaming: Allow the harmful ones on, through the stand-in Twitch server: all eight commands (!gift !rock !star !drain !bingo !cheer !leave !join), each from its own viewer, taken one per 5 s cooldown and each done in the battle ([crowd] command 0 to 7), none refused",
+ "desc": "Streaming: Allow the harmful ones on, through the stand-in Twitch server: all eight commands (!gift !rock !star !drain !bingo !cheer !leave !join), each from its own viewer, taken one per 5 s cooldown and each done in the battle ([crowd] command 0 to 7), none refused (sixteen taken: the 5 s cooldown against the chat's 5.6 s round walks back one viewer a round, and a late frame can skip one, so a second round makes sure each of the eight is taken; the cooldown counts wall seconds, so the sixteen take about 100 s and the clip window is in frames for the fastest the game runs, 500 a second)",
  "groups": [
   "settings",
   "battle",
   "crowd",
   "streaming",
-  "review"
+  "review",
+  "release"
  ],
  "backend": "offscreen",
  "user_gen": [
@@ -52,7 +53,7 @@
   "wait_command any 6000",
   "wait 30",
   "shot crowd_start",
-  "wait_crowd 8 140000",
+  "wait_crowd 16 140000",
   "wait 240",
   "shot crowd_end",
   "end"
@@ -60,8 +61,8 @@
  "clip": {
   "from": "@crowd_start",
   "to": "@crowd_end",
-  "frames": 9000,
-  "step": 4,
+  "frames": 50000,
+  "step": 10,
   "feature": "Streaming: every chat command, the harmful ones allowed",
   "shows": "a battle at its command menu -> all eight commands, each done by the crowd and named over the picture"
  },

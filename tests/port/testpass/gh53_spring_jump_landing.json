@@ -1,7 +1,8 @@
 {
  "desc": "#57: the Ultra Boots' quick Spring Jump, as the game has it (spring_jump_standing off): a jump in place with A held, the stick spun as Mario comes down: he springs up as he lands. Played through: the stick held through the Spring Jump's flight and landing, walking on, then a walking jump with A and the stick held through its landing, control and the walk expected back with them still held.",
  "groups": [
-  "spring_jump"
+  "spring_jump",
+  "release"
  ],
  "versions": [
   "us"

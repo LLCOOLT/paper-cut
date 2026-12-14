@@ -28,9 +28,9 @@
   "after"
  ],
  "log_must": [
-  "\\[pm64\\] Watt joins into Ms. Mowz's slot \\(she isn't recruited\\)",
+  "\\[member\\] Mowz slot held by Watt",
   "\\[pm64\\] TTYD_PM64_JOIN_AT: partner 7 joined",
-  "\\[pm64\\] Ms. Mowz joined: her slot is hers, Watt on it as on any host",
+  "\\[member\\] Ms\\. Mowz joined: her slot is hers",
   "where: map 'gor_01', .*partner 7 "
  ],
  "log_must_not": [

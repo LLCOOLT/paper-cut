@@ -1,14 +1,16 @@
 # Remake icons
 
-**Experimental.** Settings > Graphics > Remake look and HD > **Remake menus** draws the game's item
+Settings > Graphics > Remake look and HD > **Remake menus** draws the game's item
 and badge icons as the 2024 Switch remake draws them, using the remake you own, with the status bar's and battle's
 icons and the Tattle pictures. They have no rows of their own: they follow that row.
 
 ## How it works
 
 1. Extract the RomFS of your own copy of the remake to a folder (the same folder the remake's soundtrack uses:
-   Settings > Audio > Soundtrack > **Remake music**). Paper Cut needs `ui/icon/icon.bntx.zst` inside it.
-2. Link that folder ([Your games](YOUR_GAMES.md), Settings > Games and mods > Your games > **Link the remake**) and
+   Settings > Audio > Soundtrack > **Remake music**). Paper Cut needs `ui/icon/icon.bntx.zst` inside it. Make sure
+   you extract the **full base game** (or the merged base game + 1.0.1 update), **not** the 1.0.1 update alone —
+   an update-only dump only contains the changed files and is missing most assets.
+2. Link that folder ([Your games](YOUR_GAMES.md), Settings > Games and mods > Remake > **Link the remake**) and
    turn on Remake menus.
 3. Play. There is nothing to prepare: the icons, the Tattle pictures and the menus and windows are made by
    themselves in the background, in the launcher or while you play (about a minute on a phone). Until they are
@@ -55,7 +57,7 @@ remake's characters, maps and windows are not used here.
 
 ## Menus and windows
 
-**Experimental.** Remake menus (Settings > Graphics > Remake look and HD) also rebuilds the game's speech
+Remake menus (Settings > Graphics > Remake look and HD) also rebuilds the game's speech
 balloons and its menu and list frame from the remake's own, from the same folder. They are made by themselves
 with the icons, in `<user folder>/textures/_remake/` beside them, and show once ready.
 

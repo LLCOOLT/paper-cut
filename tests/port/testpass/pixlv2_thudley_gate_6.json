@@ -1,5 +1,5 @@
 {
- "desc": "Pixls v2: Thudley's own gate 6 in bom_04 (an SPM post / thud switch at 0 0 0, first-guess spot: fix from the 'where' lines and the room's hit dump): solved by his own ability, its reward given; never a Star Piece or Shine Sprite (the room's foes beaten first with Bobbery himself: the auto battler plays the partner's own moves, never a Pixl's)",
+ "desc": "Pixls v2: Thudley's own gate 6 in bom_04 (an SPM post on the snow above the path, west of the middle, -220 5 -75): Mario at -256 5 -75 facing right, X: he hops over it and pounds it; its reward; never a Star Piece or Shine Sprite",
  "groups": [
   "pixl_v2",
   "pixlv2_gate"
@@ -22,22 +22,18 @@
  },
  "settings": {
   "pm64_partners": 0,
-  "spm_pixl_on_3": 0
+  "spm_pixl_on_3": 2
  },
  "input": [
   "wait 120",
   "press_until_control b 1500",
   "wait 300",
   "press_until_control b 3000",
-  "goto -36 150 0",
+  "goto -256 25 -75",
   "wait 120",
   "until control 1800",
   "until still 600",
-  "party 3",
-  "wait 30",
-  "setting spm_pixl_on_3 2",
-  "wait 30",
-  "goto -36 150 0",
+  "goto -256 25 -75",
   "wait 60",
   "wait 20",
   "where before",
@@ -52,8 +48,11 @@
   "end"
  ],
  "log_must": [
+  "^\\[pixl\\] Thudley: gate 6 \\(\\S+ kind \\d+\\) placed at -220 5 -75$",
   "^\\[pixl\\] Thudley: up over .* \\(a gate\\)$",
-  "^\\[pixl\\] Thudley: gate pounded \\(1\\)$"
+  "^\\[pixl\\] Thudley: gate pounded \\(1\\)$",
+  "^\\[pixl\\] Thudley: gate 6 solved$",
+  "^\\[pixl\\] Thudley: gate 6 reward -?\\d+$"
  ],
  "log_must_not": [
   "\\[tex\\] draw skipped",
@@ -64,7 +63,8 @@
   "drawn-model change",
   "walk_to \\S+: not reached",
   "reward refused",
-  "^\\[spm\\] Pixl \\S+: .* \\(no alias: the fallback\\)$"
+  "^\\[spm\\] Pixl \\S+: .* \\(no alias: the fallback\\)$",
+  "not placed: no place"
  ],
  "timeout": 360,
  "clip": {

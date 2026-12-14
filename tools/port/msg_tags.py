@@ -34,7 +34,16 @@ NOT_ASKED = {
                                   "(pm64_badges_aurora.c)",
     ("pc_recipes", "headless"): "a setting's key, not a message: gor_01.c's cook_sweep (tests) looks the recipe "
                                 "options up by name, and Paper Cut's recipes setting is Aurora's (battlex.cpp)",
+    ("pc_guide", "headless"): "a setting's and Things to try's key (discover_pc.c), not a message: the guide's "
+                              "Toad is Aurora's alone (pc_guide_aurora.c)",
 }
+# tags whose text the code sets at run time under the tag before the game asks for it (portSlSetMessage,
+# portModsSetMessage), from a table this lint can't follow: answered on every build that asks
+SET_AT_RUNTIME = dict(
+    [("pc_lp_party_name%d" % i, "win_party.c's kWinPartyLuigiName: each Luigi friend's own name, set with "
+                                "portSlSetMessage as his party page opens") for i in range(1, 7)] +
+    [("pc_party_own_help%d" % i, "win_party.c's kOwnHelp: a member's own help words, set with portModsSetMessage "
+                                 "before the page's help box looks the tag up") for i in range(1, 8)])
 LITERAL = re.compile(r'"([A-Za-z0-9_]+)"')
 
 # what each build defines (CMakeLists.txt); VERSION as the US release's (both regions' code paths are
@@ -168,7 +177,7 @@ def pc_tag_problems():
     for build in BUILDS:
         other = [b for b in BUILDS if b != build][0]
         for tag, at in sorted(seen[build].items()):
-            if any(tag.startswith(p) for p in prefixes[build]) or (tag, build) in NOT_ASKED:
+            if any(tag.startswith(p) for p in prefixes[build]) or (tag, build) in NOT_ASKED or tag in SET_AT_RUNTIME:
                 continue
             mine = {r for r, _ in at["port"]}
             theirs = {r for r, _ in seen[other].get(tag, {"port": []})["port"]} - mine

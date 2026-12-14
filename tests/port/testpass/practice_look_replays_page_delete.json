@@ -2,7 +2,8 @@
  "desc": "Practice > Replays' Delete (replays_page_record's 'Page test' and a damaged file): nothing picked, refused; the damaged file's Delete asked and answered Keep it (both still there); a yes without the question refused; then each deleted after its question, the list read again each time down to none",
  "groups": [
   "practice_look",
-  "practice"
+  "practice",
+  "release"
  ],
  "versions": [
   "us"

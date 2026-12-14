@@ -3,7 +3,8 @@
  "groups": [
   "bugs",
   "companion",
-  "crash"
+  "crash",
+  "release"
  ],
  "versions": [
   "us"
@@ -20,6 +21,7 @@
   "TTYD_SET_skip_scenes": "1",
   "TTYD_SET_battle_speed": "2",
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
   "TTYD_COMPANION_DUMP": 1,
   "TTYD_EXIT_FRAMES": 60000
  },

@@ -1,5 +1,5 @@
 {
- "desc": "Party games online with their Lab off (every other Lab on): two games linked in a relay room play the adventure together. Both open the Multiplayer page with the cursor asked for 'Party...' (the host by Start > Multiplayer, the guest by its card's Multiplayer...): each page opens but the row isn't there for the host or the guest (no cursor line). Then the host's game picks Versus as the page's picture would (TTYD_TOGETHER_PICK): the pick is refused with the Lab's line, nothing is sent, no versus fight is set up, and the guest never hears a pick or joins a fight",
+ "desc": "Party games online with their Lab off (every other Lab on): two games linked in a relay room play the adventure together. Both open the Multiplayer page in turn (the guest first, by its card; the host once the guest's card is closed: TTYD_FAST runs the two games' frames at different speeds, so each waits on the other's state, not on frames) with the cursor asked for 'Party...' (the host by Start > Multiplayer, the guest by its card's Multiplayer...): each page opens but the row isn't there for the host or the guest (no cursor line). Then the host's game picks Versus as the page's picture would (TTYD_TOGETHER_PICK): the pick is refused with the Lab's line, nothing is sent, no versus fight is set up, and the guest never hears a pick or joins a fight",
  "groups": [
   "online",
   "labs"
@@ -16,7 +16,7 @@
   "TTYD_AUTO_TEXT": 1,
   "TTYD_AUTO_BATTLE": 1,
   "TTYD_GOD": 1,
-  "TTYD_EXIT_FRAMES": 3600,
+  "TTYD_EXIT_FRAMES": 12000,
   "TTYD_LABS": "all,-pm64_integration,-online_party"
  },
  "online": {
@@ -32,7 +32,9 @@
     },
     "input": [
      "wait_peer here 6000",
-     "wait 300",
+     "wait_peer card 6000",
+     "wait_peer !card 3000",
+     "wait 120",
      "press start",
      "wait 60",
      "press right",
@@ -53,7 +55,8 @@
      "press b",
      "wait 20",
      "press b",
-     "wait 2000"
+     "wait 1500",
+     "end"
     ],
     "log_must": [
      "^\\[online\\] page: front",
@@ -75,9 +78,8 @@
     },
     "input": [
      "wait_peer here 6000",
+     "wait_peer field 4000",
      "wait 200",
-     "wait_peer paused 2400",
-     "wait_peer !paused 2400",
      "wait 60",
      "press start",
      "wait 60",
@@ -98,7 +100,8 @@
      "press b",
      "wait 20",
      "press b",
-     "wait 2000"
+     "wait_peer !here 9000",
+     "end"
     ],
     "log_must": [
      "^\\[playermenu\\] player 2: the Multiplayer page asked for$",

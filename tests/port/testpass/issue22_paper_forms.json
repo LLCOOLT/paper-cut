@@ -1,7 +1,8 @@
 {
  "desc": "Issue #22 sweep: Mario's paper forms in the Rogueport Sewers (tik_04, the Paper, Tube and Plane Curses given): standing, the tube, then the plane from its panel; each sheet sized as on the GameCube (the box of the pixels drawn)",
  "groups": [
-  "world"
+  "world",
+  "release"
  ],
  "versions": [
   "us"

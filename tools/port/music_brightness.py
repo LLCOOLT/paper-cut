@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Is the music Paper Cut plays as bright as its file? (liarsden, 11-23: "the music is muffled")
+"""Is the music Paper Cut plays as bright as its file? (a tester report: "the music is muffled")
 
   music_brightness.py GAME_WAV SOURCE [--from S] [--to S] [--max-loss DB]
 

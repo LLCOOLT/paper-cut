@@ -1,8 +1,9 @@
 {
- "desc": "GitHub #82, the Lab pm64_npcs: Kooper not in the party stands at Keelhaul Key's camp shop (muj_01) as himself (his PM64 sprite, idling on his own rows); Mario walks up and talks to him (his line, then Come along), and he joins in his TTYD partner's place and leaves the room's NPCs (never in the party and standing out at once)",
+ "desc": "GitHub #82, the Lab pm64_npcs: Kooper not in the party stands at Keelhaul Key's camp, at its way in by the barrels (muj_01; out of the shop's clerk since 43585ebe4), as himself (his PM64 sprite, idling on his own rows); Mario walks up and talks to him (his line, then Come along), and he joins in his TTYD partner's place and leaves the room's NPCs (never in the party and standing out at once)",
  "groups": [
   "pm64",
-  "pm64_npcs"
+  "pm64_npcs",
+  "release"
  ],
  "versions": [
   "us"

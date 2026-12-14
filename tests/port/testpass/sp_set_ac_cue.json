@@ -1,5 +1,5 @@
 {
- "desc": "Presentation matrix: Accessibility > Action Command cue (ac_cue) changed from its own row in the Start menu's Settings tab, 3 presses, a still of the row and of the battle after each",
+ "desc": "Presentation matrix: Accessibility > Action command cue (ac_cue) changed from its own row in the Start menu's Settings tab, 3 presses, a still of the row and of the battle after each",
  "groups": [
   "presentation_matrix",
   "sp_set"
@@ -16,7 +16,7 @@
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_AUTO_BATTLE_TURNS": "200",
   "TTYD_GOD": "1",
-  "TTYD_PAUSE_ROW": "Accessibility/Action commands/Action Command cue"
+  "TTYD_PAUSE_ROW": "Accessibility/Action commands/Action command cue"
  },
  "settings": {
   "background_input": 1
@@ -126,8 +126,8 @@
   "v3_fx"
  ],
  "log_must": [
-  "\\[pause\\] row 'Accessibility/Action commands/Action Command cue': the cursor on it",
-  "\\[pause\\] set Action Command cue: "
+  "\\[pause\\] row 'Accessibility/Action commands/Action command cue': the cursor on it",
+  "\\[pause\\] set Action command cue: "
  ],
  "log_must_not": [
   "\\[pause\\] row '.*': not found"
@@ -139,7 +139,7 @@
   "step": 4,
   "frames": 3600,
   "window": "640x480",
-  "feature": "Accessibility: Action Command cue",
-  "shows": "Start > Settings > Accessibility > Action Command cue: one press, the menu closed, the battle with the new value"
+  "feature": "Accessibility: Action command cue",
+  "shows": "Start > Settings > Accessibility > Action command cue: one press, the menu closed, the battle with the new value"
  }
 }

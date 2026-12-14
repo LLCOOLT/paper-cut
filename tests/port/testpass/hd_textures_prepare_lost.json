@@ -4,7 +4,8 @@
   "lab_hd_textures",
   "hd_prepare",
   "launcher",
-  "test_infra"
+  "test_infra",
+  "release"
  ],
  "versions": [
   "us"
@@ -22,7 +23,7 @@
   "TTYD_LAUNCHER_TAB": "Settings",
   "TTYD_SETTINGS_TAB": "Graphics/Remake look and HD",
   "TTYD_UI_CLICK": "hd_go",
-  "TTYD_HD_PREPARE_ONLY": "a/a_mario",
+  "TTYD_HD_PREPARE_ONLY": "m/gor_01/",
   "TTYD_HD_TEST_LOSE": "2",
   "TTYD_HD_LOST_ANSWER": "retry",
   "TTYD_RESTART_WAIT": 1,

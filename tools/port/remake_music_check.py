@@ -456,7 +456,7 @@ def main():
             m = re.match(r"(?:Remake__)?(.+)_seam(\d+)_(\d+)_(\d+)\.wav$", os.path.basename(w))
             if not m:
                 continue
-            name = m.group(1)
+            name = re.sub(r"^_h([0-9a-f]{16})", r"#h\1", m.group(1))  # (the dump's file name: '#' made '_')
             keyed = {name_key(n + t): n for n in files for t in ("_opus", "_opus_f")}
             name = keyed.get(name, name)  # (the game names a remake file by its key)
             for tail in ("_opus_f", "_opus"):
@@ -469,7 +469,7 @@ def main():
             ww = wave.open(w)
             y = np.frombuffer(ww.readframes(ww.getnframes()), dtype="<i2").reshape(-1, 2).astype(np.float64)
             x, _ = decode(files[name])
-            before = min(len(y), frm)
+            before = min(len(y) // 2, frm)  # (the game writes 2 s each side: port/music.h)
             src_main = x
             if to == 0 and frm != 0:
                 print(f"{os.path.basename(w)}: an intro's end into its music (checked by the pairs above)")

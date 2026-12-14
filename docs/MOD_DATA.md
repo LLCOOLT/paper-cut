@@ -317,10 +317,140 @@ What a mod's `patches/` files can change ([MODDING.md](MODDING.md#patches-game-d
 | `y` | number |  |
 | `z` | number |  |
 
+## BattleUnitKindPart
+
+| Field | Value | Count |
+|---|---|---|
+| `partNum` | whole number |  |
+| `partName` | "text" |  |
+| `modelName` | "text" |  |
+| `positionOffset` | [Vec](#vec) |  |
+| `hitBaseOffset` | [Vec](#vec) |  |
+| `hitCursorBaseOffset` | [Vec](#vec) |  |
+| `shadowSize` | whole number |  |
+| `hitHeight` | whole number |  |
+| `baseAlpha` | whole number |  |
+| `defense` | (pointer: fixed) |  |
+| `defenseAttr` | (pointer: fixed) |  |
+| `attributes` | whole number |  |
+| `counterAttributes` | whole number |  |
+| `poseTable` | (pointer: fixed) |  |
+
+## BattleUnitDefense
+
+| Field | Value | Count |
+|---|---|---|
+| `defenses` | whole number | 5 |
+
+## BattleUnitDefenseAttr
+
+| Field | Value | Count |
+|---|---|---|
+| `defenseAttrs` | whole number | 5 |
+
+## StatusVulnerability
+
+| Field | Value | Count |
+|---|---|---|
+| `sleep` | whole number (≥ 0) |  |
+| `stop` | whole number (≥ 0) |  |
+| `dizzy` | whole number (≥ 0) |  |
+| `poison` | whole number (≥ 0) |  |
+| `confuse` | whole number (≥ 0) |  |
+| `electric` | whole number (≥ 0) |  |
+| `burn` | whole number (≥ 0) |  |
+| `freeze` | whole number (≥ 0) |  |
+| `huge` | whole number (≥ 0) |  |
+| `tiny` | whole number (≥ 0) |  |
+| `attackUp` | whole number (≥ 0) |  |
+| `attackDown` | whole number (≥ 0) |  |
+| `defenseUp` | whole number (≥ 0) |  |
+| `defenseDown` | whole number (≥ 0) |  |
+| `allergic` | whole number (≥ 0) |  |
+| `fright` | whole number (≥ 0) |  |
+| `galeForce` | whole number (≥ 0) |  |
+| `fast` | whole number (≥ 0) |  |
+| `slow` | whole number (≥ 0) |  |
+| `dodgy` | whole number (≥ 0) |  |
+| `invisible` | whole number (≥ 0) |  |
+| `ohko` | whole number (≥ 0) |  |
+
+## BattleDataEntry
+
+| Field | Value | Count |
+|---|---|---|
+| `tag` | whole number |  |
+| `data` | (pointer: fixed) |  |
+
+## BattleUnitSetup
+
+| Field | Value | Count |
+|---|---|---|
+| `unitKindParams` | (pointer: fixed) |  |
+| `alliance` | whole number |  |
+| `pad_05` | whole number (≥ 0) | 3 |
+| `attackPhase` | whole number |  |
+| `position` | [Vec](#vec) |  |
+| `hitOffsetX` | whole number |  |
+| `unitWork` | whole number | 4 |
+| `itemDropTable` | (pointer: fixed) |  |
+
+## ItemDropData
+
+| Field | Value | Count |
+|---|---|---|
+| `type` | whole number |  |
+| `holdWeight` | whole number |  |
+| `dropWeight` | whole number |  |
+
+## BattleGroupSetup
+
+| Field | Value | Count |
+|---|---|---|
+| `numEnemies` | whole number |  |
+| `enemyData` | (pointer: fixed) |  |
+| `heldItemWeight` | whole number |  |
+| `randomItemWeight` | whole number |  |
+| `noItemWeight` | whole number |  |
+| `hpDropTable` | (pointer: fixed) |  |
+| `fpDropTable` | (pointer: fixed) |  |
+| `reserved_1C` | whole number |  |
+
+## PointDropData
+
+| Field | Value | Count |
+|---|---|---|
+| `maxStatPercent` | whole number |  |
+| `overallDropChance` | whole number |  |
+| `numDrops` | whole number |  |
+| `dropChance` | whole number |  |
+
+## NpcSetupBattleInfo
+
+| Field | Value | Count |
+|---|---|---|
+| `name` | "text" |  |
+| `mapName` | "text" |  |
+| `fixedItem` | whole number |  |
+| `swFlag` | whole number |  |
+| `altSelect` | (pointer: fixed) |  |
+| `ttyd_select` | (pointer: fixed) |  |
+| `battleFlags` | whole number |  |
+| `randomMode` | whole number |  |
+| `randomRanges` | whole number | 32 |
+| `bgmName` | "text" |  |
+
+## ShopItem
+
+| Field | Value | Count |
+|---|---|---|
+| `id` | whole number |  |
+| `price` | whole number |  |
+
 ## Constants
 
 Indexes and values can be the decomp's enum constants. Items, for example (`include/mario/mario_pouch.h`):
 
 `ITEM_ALL_OR_NOTHING`, `ITEM_ALL_OR_NOTHING_P`, `ITEM_ATTACK_FX_B`, `ITEM_ATTACK_FX_B_KEY_ITEM`, `ITEM_ATTACK_FX_G`, `ITEM_ATTACK_FX_P`, `ITEM_ATTACK_FX_R`, `ITEM_ATTACK_FX_Y`, `ITEM_AUDIENCE_BONE`, `ITEM_AUDIENCE_CAN`, `ITEM_AUDIENCE_HAMMER`, `ITEM_AUDIENCE_ROCK`, `ITEM_AUTOGRAPH`, `ITEM_AUTO_COMMAND_BADGE`, `ITEM_BATTLE_TRUNKS`, `ITEM_BLACK_KEY_0x21`, `ITEM_BLACK_KEY_0x22`, `ITEM_BLACK_KEY_0x23`, `ITEM_BLACK_KEY_0x24`, `ITEM_BLANKET`, `ITEM_BLIMP_TICKET`, `ITEM_BLUE_KEY`, `ITEM_BLUE_POTION`, `ITEM_BOAT_CURSE`, `ITEM_BOOS_SHEET`, `ITEM_BOOTS`, `ITEM_BOWSER_BROS_MEAT`, `ITEM_BOX`, `ITEM_BRIEFCASE`, `ITEM_BUMP_ATTACK`, `ITEM_CAKE`, `ITEM_CAKE_MIX`, `ITEM_CARD_KEY_0x1D`, `ITEM_CARD_KEY_0x1E`, `ITEM_CARD_KEY_0x1F`, `ITEM_CARD_KEY_0x20`, `ITEM_CASTLE_KEY_0x0C`, `ITEM_CASTLE_KEY_0x0D`, `ITEM_CASTLE_KEY_0x0E`, `ITEM_CASTLE_KEY_0x0F`, `ITEM_CHAMPS_BELT`, `ITEM_CHARGE`, `ITEM_CHARGE_P`, `ITEM_CHILL_OUT`, `ITEM_CHOCO_CAKE`, `ITEM_CHUCKOLA_COLA`, `ITEM_CLOSE_CALL`, `ITEM_CLOSE_CALL_P`, `ITEM_COCONUT`, `ITEM_COCONUT_BOMB`, `ITEM_COCO_CANDY`, `ITEM_COG`, `ITEM_COIN`, `ITEM_CONTACT_LENS`, `ITEM_COOKBOOK`, `ITEM_COUPLES_CAKE`, `ITEM_COURAGE_MEAL`, `ITEM_COURAGE_SHELL`, `ITEM_CRYSTAL_STAR`, `ITEM_DAMAGE_DODGE`, `ITEM_DAMAGE_DODGE_P`, `ITEM_DATA_DISK`, `ITEM_DEFEND_PLUS`, `ITEM_DEFEND_PLUS_P`, `ITEM_DIAMOND_STAR`, `ITEM_DIZZY_DIAL`, `ITEM_DOUBLE_DIP`, `ITEM_DOUBLE_DIP_P`, `ITEM_DOUBLE_PAIN`, `ITEM_DRIED_BOUQUET`, `ITEM_DRIED_SHROOM`, `ITEM_DUBIOUS_PAPER`, `ITEM_EARTH_QUAKE`, `ITEM_EGG_BOMB`, `ITEM_ELECTRO_POP`, `ITEM_ELEVATOR_KEY_0x1A`, `ITEM_ELEVATOR_KEY_0x1B`, `ITEM_ELEVATOR_KEY_0x1C`, `ITEM_EMERALD_STAR`, `ITEM_FEELING_FINE`, `ITEM_FEELING_FINE_P`, `ITEM_FIRE_DRIVE`, `ITEM_FIRE_FLOWER`, `ITEM_FIRE_POP`, `ITEM_FIRST_ATTACK`, `ITEM_FLOWER`, `ITEM_FLOWER_FINDER`, `ITEM_FLOWER_SAVER`, `ITEM_FLOWER_SAVER_P`, `ITEM_FP_DRAIN`, `ITEM_FP_DRAIN_P`, `ITEM_FP_PLUS`, `ITEM_FRESH_JUICE`, `ITEM_FRESH_PASTA`, `ITEM_FRIED_EGG`, `ITEM_FRIGHT_MASK`, `ITEM_FRUIT_PARFAIT`, `ITEM_GALLEY_POT`, `ITEM_GARNET_STAR`, `ITEM_GATE_HANDLE`, `ITEM_GOLDBOB_GUIDE`, `ITEM_GOLDEN_LEAF`, `ITEM_GOLD_BAR`, `ITEM_GOLD_BAR_X3`, `ITEM_GOLD_CARD`, `ITEM_GOLD_RING`, `ITEM_GOLD_STAR`, `ITEM_GRADUAL_SYRUP`, `ITEM_GREEN_POTION`, `ITEM_GROTTO_KEY`, `ITEM_HAMMER`, `ITEM_HAMMERMAN`, `ITEM_HAMMER_THROW`, `ITEM_HAPPY_FLOWER`, `ITEM_HAPPY_HEART`, `ITEM_HAPPY_HEART_P`, `ITEM_HEAD_RATTLE`, `ITEM_HEALTHY_SALAD`, `ITEM_HEART`, `ITEM_HEARTFUL_CAKE`, `ITEM_HEART_FINDER`, `ITEM_HONEY_CANDY`, `ITEM_HONEY_SHROOM`, `ITEM_HONEY_SUPER`, `ITEM_HONEY_SYRUP`, `ITEM_HONEY_ULTRA`, `ITEM_HORSETAIL`, `ITEM_HOT_DOG`, `ITEM_HOT_SAUCE`, `ITEM_HOUSE_KEY`, `ITEM_HP_DRAIN_BADGE`, `ITEM_HP_DRAIN_ITEM`, `ITEM_HP_DRAIN_P`, `ITEM_HP_PLUS`, `ITEM_HP_PLUS_P`, `ITEM_ICE_POWER`, `ITEM_ICE_SMASH`, `ITEM_ICE_STORM`, `ITEM_ICICLE_POP`, `ITEM_INKY_SAUCE`, `ITEM_INK_PASTA`, `ITEM_INN_COUPON`, `ITEM_ITEM_HOG`, `ITEM_JAMMIN_JELLY`, `ITEM_JELLY_CANDY`, `ITEM_JELLY_SHROOM`, `ITEM_JELLY_SUPER`, `ITEM_JELLY_ULTRA`, `ITEM_JUMPMAN`, `ITEM_KEEL_MANGO`, `ITEM_KOOPASTA`, `ITEM_KOOPA_BUN`, `ITEM_KOOPA_CURSE`, `ITEM_KOOPA_TEA`, `ITEM_LAST_STAND`, `ITEM_LAST_STAND_P`, `ITEM_LIFE_SHROOM`, `ITEM_LOTTERY_PICK`, `ITEM_LOVE_PUDDING`, `ITEM_LUCKY_DAY`, `ITEM_LUCKY_DAY_P`, `ITEM_LUCKY_START`, `ITEM_LUCKY_START_P`, `ITEM_L_EMBLEM`, `ITEM_MAGICAL_MAP`, `ITEM_MAGICAL_MAP_LARGE`, `ITEM_MAILBOX_SP`, `ITEM_MANGO_DELIGHT`, `ITEM_MAPLE_SHROOM`, `ITEM_MAPLE_SUPER`, `ITEM_MAPLE_SYRUP`, `ITEM_MAPLE_ULTRA`, `ITEM_MARIO_POSTER`, `ITEM_MEGA_JUMP`, `ITEM_MEGA_QUAKE`, `ITEM_MEGA_RUSH`, `ITEM_MEGA_RUSH_P`, `ITEM_MEGA_SMASH`, `ITEM_METEOR_MEAL`, `ITEM_MINI_MR_MINI`, `ITEM_MISTAKE`, `ITEM_MONEY_MONEY`, `ITEM_MOON_STONE`, `ITEM_MOUSSE_CAKE`, `ITEM_MR_SOFTENER`, `ITEM_MULTIBOUNCE`, `ITEM_MUSHROOM`, `ITEM_MYSTERY`, `ITEM_MYSTIC_EGG`, `ITEM_NECKLACE`, `ITEM_NULL`, `ITEM_OLD_LETTER`, `ITEM_OMELETTE_MEAL`, `ITEM_ORANGE_POTION`, `ITEM_PACKAGE`, `ITEM_PALACE_KEY_0x26`, `ITEM_PALACE_KEY_0x27`, `ITEM_PALACE_KEY_0x28`, `ITEM_PALACE_KEY_0x29`, `ITEM_PALACE_KEY_0x2A`, `ITEM_PALACE_KEY_0x2B`, `ITEM_PALACE_KEY_0x2C`, `ITEM_PALACE_KEY_0x2D`, `ITEM_PALACE_KEY_0x2E`, `ITEM_PALACE_KEY_0x2F`, `ITEM_PALACE_KEY_0x30`, `ITEM_PAPER_CURSE`, `ITEM_PEACHY_PEACH`, `ITEM_PEACH_TART`, `ITEM_PEEKABOO`, `ITEM_PIANTA_TOKEN`, `ITEM_PIERCING_BLOW`, `ITEM_PITY_FLOWER`, `ITEM_PITY_FLOWER_P`, `ITEM_PLANE_CURSE`, `ITEM_PLATINUM_CARD`, `ITEM_POINT_SWAP`, `ITEM_POISONED_CAKE`, `ITEM_POISON_SHROOM`, `ITEM_POWER_BOUNCE`, `ITEM_POWER_JUMP`, `ITEM_POWER_PLUS`, `ITEM_POWER_PLUS_P`, `ITEM_POWER_PUNCH`, `ITEM_POWER_RUSH`, `ITEM_POWER_RUSH_P`, `ITEM_POWER_SMASH`, `ITEM_POW_BLOCK`, `ITEM_PRESENT`, `ITEM_PRETTY_LUCKY`, `ITEM_PRETTY_LUCKY_P`, `ITEM_PUNI_ORB`, `ITEM_P_DOWN_D_UP`, `ITEM_P_DOWN_D_UP_P`, `ITEM_P_UP_D_DOWN`, `ITEM_P_UP_D_DOWN_P`, `ITEM_QUAKE_HAMMER`, `ITEM_QUICK_CHANGE`, `ITEM_RAGGED_DIARY`, `ITEM_RED_KEY`, `ITEM_RED_POTION`, `ITEM_REFUND`, `ITEM_REPEL_CAPE`, `ITEM_RETURN_POSTAGE`, `ITEM_ROUTING_SLIP`, `ITEM_RUBY_STAR`, `ITEM_RUIN_POWDER`, `ITEM_SAPPHIRE_STAR`, `ITEM_SHELL_EARRINGS`, `ITEM_SHINE_SPRITE`, `ITEM_SHOOTING_STAR`, `ITEM_SHOP_KEY`, `ITEM_SHRINK_STOMP`, `ITEM_SHROOM_BROTH`, `ITEM_SHROOM_CAKE`, `ITEM_SHROOM_CREPE`, `ITEM_SHROOM_FRY`, `ITEM_SHROOM_ROAST`, `ITEM_SHROOM_STEAK`, `ITEM_SILVER_CARD`, `ITEM_SIMPLIFIER`, `ITEM_SKULL_GEM`, `ITEM_SLEEPY_SHEEP`, `ITEM_SLEEPY_STOMP`, `ITEM_SLOW_GO`, `ITEM_SLOW_SHROOM`, `ITEM_SNOW_BUNNY`, `ITEM_SOFT_STOMP`, `ITEM_SPACE_FOOD`, `ITEM_SPAGHETTI`, `ITEM_SPECIAL_CARD`, `ITEM_SPICY_PASTA`, `ITEM_SPICY_SOUP`, `ITEM_SPIKE_SHIELD`, `ITEM_SPITE_POUCH`, `ITEM_STAR_KEY`, `ITEM_STAR_PIECE`, `ITEM_STATION_KEY_0x18`, `ITEM_STATION_KEY_0x19`, `ITEM_STEEPLE_KEY_0x16`, `ITEM_STEEPLE_KEY_0x17`, `ITEM_STOPWATCH`, `ITEM_STORAGE_KEY_0x12`, `ITEM_STORAGE_KEY_0x13`, `ITEM_STRANGE_SACK`, `ITEM_SUN_STONE`, `ITEM_SUPERBOMBOMB`, `ITEM_SUPER_APPEAL`, `ITEM_SUPER_APPEAL_P`, `ITEM_SUPER_BOOTS`, `ITEM_SUPER_CHARGE`, `ITEM_SUPER_CHARGE_P`, `ITEM_SUPER_HAMMER`, `ITEM_SUPER_LUIGI1`, `ITEM_SUPER_LUIGI2`, `ITEM_SUPER_LUIGI3`, `ITEM_SUPER_LUIGI4`, `ITEM_SUPER_LUIGI5`, `ITEM_SUPER_SHROOM`, `ITEM_TASTY_TONIC`, `ITEM_THE_LETTER_P`, `ITEM_THUNDER_BOLT`, `ITEM_THUNDER_RAGE`, `ITEM_TIMING_TUTOR`, `ITEM_TORNADO_JUMP`, `ITEM_TRADE_OFF`, `ITEM_TRAIN_TICKET`, `ITEM_TRIAL_STEW`, `ITEM_TRIPLE_DIP`, `ITEM_TUBE_CURSE`, `ITEM_TURTLEY_LEAF`, `ITEM_TYPE_MAX`, `ITEM_ULTRA_BOOTS`, `ITEM_ULTRA_HAMMER`, `ITEM_ULTRA_SHROOM`, `ITEM_ULTRA_STONE`, `ITEM_UNKNOWN_0x6F`, `ITEM_UNKNOWN_0x70`, `ITEM_UNKNOWN_0x71`, `ITEM_UNK_PAPER_0x53`, `ITEM_UNK_PAPER_0x54`, `ITEM_UNK_STAR_0x69`, `ITEM_UNSIMPLIFIER`, `ITEM_UNUSED_DEFEND_BADGE`, `ITEM_UNUSED_DEFEND_BADGE_P`, `ITEM_UP_ARROW`, `ITEM_VITAL_PAPER`, `ITEM_VOLT_SHROOM`, `ITEM_WEDDING_RING`, `ITEM_WHACKA_BUMP`, `ITEM_WRESTLING_MAG`, `ITEM_W_EMBLEM`, `ITEM_ZAP_TAP`, `ITEM_ZESS_COOKIE`, `ITEM_ZESS_DELUXE`, `ITEM_ZESS_DINNER`, `ITEM_ZESS_DYNAMITE`, `ITEM_ZESS_FRAPPE`, `ITEM_ZESS_SPECIAL`, `ITEM_ZESS_TEA`
 
-Other groups: `ATTACK_*` (5), `BATTLE_*` (7), `BTL_*` (22), `CAM_*` (10), `CAMERA_*` (14), `COUNTER_*` (25), `DAMAGE_*` (46), `DVDMGR_*` (7), `ELEMENT_*` (5), `EVENT_*` (4), `FBAT_*` (10), `HIT_*` (18), `MOBJ_*` (27), `NPC_*` (58), `OPCODE_*` (119), `PART_*` (39), `PARTNER_*` (8), `SPECIAL_*` (19), `STATUS_*` (42), `TARGET_*` (47), `TOKEN_*` (12), `UNIT_*` (269), `UW_*` (5).
+Other groups: `ATTACK_*` (5), `BATTLE_*` (7), `BTL_*` (22), `CAM_*` (10), `CAMERA_*` (14), `COUNTER_*` (25), `DAMAGE_*` (46), `DVDMGR_*` (7), `ELEMENT_*` (5), `EVENT_*` (4), `FBAT_*` (10), `HIT_*` (18), `MOBJ_*` (27), `NPC_*` (58), `OPCODE_*` (119), `PART_*` (39), `PARTNER_*` (8), `SHOP_*` (4), `SPECIAL_*` (19), `STATUS_*` (42), `TARGET_*` (47), `TOKEN_*` (12), `UNIT_*` (269), `UW_*` (5).

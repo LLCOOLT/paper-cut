@@ -19,6 +19,7 @@
   "TTYD_AUTO_TEXT": "1"
  },
  "settings": {
+  "zess_orders": 0,
   "pg_jp_recipes": 1,
   "skip_scenes": 1
  },

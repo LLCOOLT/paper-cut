@@ -2,7 +2,8 @@
  "desc": "Time trials, the controller: Start the trial, a run, the results screen's Try again (back at the start at once), a second run raced against the first's paper ghost (each checkpoint ahead or behind), Try again again, then Start menu > Leave the trial (A twice): the game back as it was",
  "groups": [
   "races_v2",
-  "races_v2_input"
+  "races_v2_input",
+  "release"
  ],
  "versions": [
   "us"

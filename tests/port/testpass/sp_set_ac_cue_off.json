@@ -1,5 +1,5 @@
 {
- "desc": "Presentation matrix, off: Accessibility > Action Command cue's row opened and left alone; the battle as it was, no change logged",
+ "desc": "Presentation matrix, off: Accessibility > Action command cue's row opened and left alone; the battle as it was, no change logged",
  "groups": [
   "presentation_matrix",
   "sp_off"
@@ -16,7 +16,7 @@
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_AUTO_BATTLE_TURNS": "200",
   "TTYD_GOD": "1",
-  "TTYD_PAUSE_ROW": "Accessibility/Action commands/Action Command cue"
+  "TTYD_PAUSE_ROW": "Accessibility/Action commands/Action command cue"
  },
  "settings": {
   "background_input": 1
@@ -59,10 +59,10 @@
   "v0_fx"
  ],
  "log_must": [
-  "\\[pause\\] row 'Accessibility/Action commands/Action Command cue': the cursor on it"
+  "\\[pause\\] row 'Accessibility/Action commands/Action command cue': the cursor on it"
  ],
  "log_must_not": [
-  "\\[pause\\] set Action Command cue: "
+  "\\[pause\\] set Action command cue: "
  ],
  "timeout": 600
 }

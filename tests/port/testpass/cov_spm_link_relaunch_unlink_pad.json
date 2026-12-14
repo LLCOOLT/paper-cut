@@ -2,7 +2,8 @@
  "desc": "Lab spm_link, the link and its music remembered across a restart, then Unlink by a controller: the user folder of cov_spm_link_music_plays_pad (its synthetic disc linked from the Start menu, music on) started again with no TTYD_SPM_SOURCE: Rogueport's track plays from the linked disc at once; Start, the Settings tab, A on Link Super Paper Mario (TTYD_PAUSE_ROW: setup), A opens its form (Your Super Paper Mario: linked), down to Unlink, A (and A to confirm): unlinked. Stills of the form linked after the restart, on Unlink, and after",
  "groups": [
   "cov_060",
-  "lab_spm_link"
+  "lab_spm_link",
+  "release"
  ],
  "versions": [
   "us"

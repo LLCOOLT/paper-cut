@@ -1,7 +1,8 @@
 {
  "desc": "GameCube look: Flurrie's rose petals in win_04 (flower_event, started by the TTYD_TEST_ROSES hook) draw as roses, not noise: the built-in CMPR texture in GameCube byte order on a little-endian host (GitHub #101)",
  "groups": [
-  "gfx"
+  "gfx",
+  "release"
  ],
  "versions": [
   "us"

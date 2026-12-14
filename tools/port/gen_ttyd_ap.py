@@ -118,6 +118,10 @@ def main():
                             failures.append(f"{loc['name']} {file}:0x{at:X}: {e}")
                             us_failed.add((loc["id"], i, what))
                             continue
+                        if "configure build-pc-" in str(e):
+                            # (a missing build, not the disc: written empty, the place would leave the open
+                            # world's shuffle on every disc and every shared seed would place otherwise)
+                            raise SystemExit(f"{version} {loc['name']}: {e} (configure it, then generate again)")
                         failures.append(f"{version} {loc['name']} {file}:0x{at:X}: {e}")
                         tl.append('    {"", "", 0, TTYD_AP_SCRIPT, 0, 0, 0},')
                         count += 1

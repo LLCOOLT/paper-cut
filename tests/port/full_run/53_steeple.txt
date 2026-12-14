@@ -8,6 +8,11 @@
 # (A facing west) to jin_07: the Boo box (A_hako, from the south facing north) (196); back east, the red jump stand
 # (jin_06, 0 0) up into the hall. The central Boo: yes (stg4_jin_54_yn:1): the 1000 Boos (197); the spin hammer (B
 # held, the stick round) knocks the clinging ones off until they gather into the Atomic Boo: the fight.
+# (90 frames between rounds, not 45: a spin and its finish run 60-90 frames after B is let go, and a round begun
+# during it turned nothing; online (fix1210c, the host's pose as the guest drew it) only every third round spun,
+# and 20 Boos clung between spins: carried out twice). Then each round waits for the spin to be over (until
+# hammer over), not a fixed count: with 90 the host still spun only every second round (rel1210h: the guest saw
+# M_H_6B 100 frames after a release, and the next round's charge, begun meanwhile, turned nothing)
 wait_seq 2 3000
 press_until_control a 3000
 walk_to 244 235 600              # south of the hole in the wall (x 214..273)
@@ -29,6 +34,22 @@ stick -90 -90 3 r
 stick -127 0 3 r
 stick -90 90 3 r
 stick 0 127 3 r
+stick 90 90 3 r
+stick 127 0 3 r
+stick 90 -90 3 r
+stick 0 -127 3 r
+stick -90 -90 3 r
+stick -127 0 3 r
+stick -90 90 3 r
+stick 0 127 3 r
+stick 90 90 3 r
+stick 127 0 3 r
+stick 90 -90 3 r
+stick 0 -127 3 r
+stick -90 -90 3 r
+stick -127 0 3 r
+stick -90 90 3 r
+stick 0 127 3 r                  # two more turns (a held stick step adds no rub step since 7e2a9642b)
 stick 90 90 3 r
 stick 127 0 3 r
 stick 90 -90 3 r
@@ -115,7 +136,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -132,7 +153,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -149,7 +170,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -166,7 +187,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -183,7 +204,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -200,7 +221,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -217,7 +238,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -234,7 +255,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -251,7 +272,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -268,7 +289,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -285,7 +306,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -302,7 +323,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -319,7 +340,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -336,7 +357,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -353,7 +374,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -370,7 +391,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -387,7 +408,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -404,7 +425,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -421,7 +442,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -438,7 +459,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -455,7 +476,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -472,7 +493,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -489,7 +510,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -506,7 +527,7 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 stick 0 127 3 b
 stick 90 90 3 b
 stick 127 0 3 b
@@ -523,8 +544,448 @@ stick 0 -127 3 b
 stick -90 -90 3 b
 stick -127 0 3 b
 stick -90 90 3 b
-wait 45
+until hammer over 600
 press_until_control a 20000   # the Atomic Boo
+# Carried out (20 Boos clung before 20 were knocked off: the swarm lifts Mario out to gra_06, at the steeple's
+# door; online rel1210f/os1210b, at the 10th round): back in, where the swarm starts again until the Atomic Boo
+# is beaten, and the spins again. Passed over in the hall (map=jin_00) and once he is beaten (gswf 2226:
+# GSWF_JIN00_ATOMIC_BOO_DEFEATED).
+unless map=jin_00; press_until_control a 3000
+unless map=jin_00; walk_to 25 -235 900
+unless map=jin_00; walk_to 25 -250 60
+unless map=jin_00; wait 10
+unless map=jin_00; stick 90 90 3
+unless map=jin_00; wait 10
+unless map=jin_00; press a
+unless map=jin_00; press_until_map a jin_00 1200
+unless gswf 2226; press_until_control a 3000
+unless gswf 2226; wait 120
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; stick 0 127 3 b
+unless gswf 2226; stick 90 90 3 b
+unless gswf 2226; stick 127 0 3 b
+unless gswf 2226; stick 90 -90 3 b
+unless gswf 2226; stick 0 -127 3 b
+unless gswf 2226; stick -90 -90 3 b
+unless gswf 2226; stick -127 0 3 b
+unless gswf 2226; stick -90 90 3 b
+unless gswf 2226; until hammer over 600
+unless gswf 2226; press_until_control a 20000
 where
 where flag GSWF_JIN00_ATOMIC_BOO_DEFEATED
 save

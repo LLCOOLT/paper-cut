@@ -11,7 +11,8 @@
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
   "TTYD_LABS": "handoff,remake_maps",
-  "TTYD_SHOT_FINAL": "1"
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_SET_lab_handoff": "1"
  },
  "online": {
   "link": "relay",
@@ -30,7 +31,8 @@
      "TTYD_REMAKE_ROOT": "{remakedir}",
      "TTYD_REMAKE_MODELS": "1",
      "TTYD_REMAKE_MAPS": "1",
-     "TTYD_REMAKE_FEETLOG": "1"
+     "TTYD_REMAKE_FEETLOG": "1",
+     "TTYD_SET_lab_handoff": "1"
     },
     "input": [
      "wait_peer here 6000",
@@ -108,7 +110,8 @@
     "backend": "offscreen",
     "env": {
      "TTYD_EXIT_FRAMES": 6600,
-     "TTYD_SHOT_FINAL": "1"
+     "TTYD_SHOT_FINAL": "1",
+     "TTYD_SET_lab_handoff": "1"
     },
     "input": [
      "wait_peer here 6000",
@@ -117,7 +120,8 @@
      "wait 3200",
      "shot clip_end",
      "shot hosting",
-     "wait 1200"
+     "wait 1200",
+     "wait_peer !here 30000"
     ],
     "expect_shots": [
      "hosting"

@@ -1,5 +1,5 @@
 {
- "desc": "pm64_watt_static with the TTYD look (Lab pm64_paper_look): Watt as a paper cut-out keeps her electric crackle in the field and in battle (coincraze255, Discord #testers 11-26: 'where are watt's electric sparks')",
+ "desc": "pm64_watt_static with the TTYD look (Lab pm64_paper_look): Watt as a paper cut-out keeps her electric crackle in the field and in battle (coincraze255, Discord #testers 11-26: 'where are watt's electric sparks') Since 445dcf1a3 (battle) and 232ae1e93 (field) the TTYD look's crackle is her model's own A_2 sparks drawn over her as a second model (the eff_spark static only where the model has no A_2): the rows look for those",
  "groups": [
   "pm64",
   "pm64_field",
@@ -27,6 +27,7 @@
   "TTYD_LABS": "pm64_paper_look"
  },
  "input": [
+  "wait_live",
   "wait 70",
   "until still 600",
   "wait 60",
@@ -49,8 +50,8 @@
  ],
  "log_must": [
   "\\[pm64\\] Watt in 7's place",
-  "\\[pm64\\] Watt's static on \\(field, pose \\d+\\)",
-  "\\[pm64\\] Watt's static on \\(battle, pose \\d+\\)",
+  "(?s)\\[pm64\\] TTYD look: Watt's sparks \\(A_2\\) drawn as a second model.*\\[pm64\\] TTYD look: Watt drawn as a TTYD model \\(field\\)",
+  "(?s)\\[input\\] frame \\d+: battle 25 .*\\[pm64\\] TTYD look: Watt's sparks \\(A_2\\) drawn as a second model.*\\[pm64\\] TTYD look: Watt drawn as a TTYD model \\(battle\\)",
   "\\[pm64\\] TTYD look: \\S+ drawn as a TTYD model",
   "^\\[input\\] end$"
  ],

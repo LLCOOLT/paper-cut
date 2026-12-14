@@ -74,7 +74,7 @@
  "log_must_not": [
   "OSPanic",
   "\\*\\*\\* crash",
-  "\bassert"
+  "\\bassert"
  ],
  "timeout": 420,
  "user_from": "remake2d_prepare"

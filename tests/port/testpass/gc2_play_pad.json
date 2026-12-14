@@ -2,7 +2,8 @@
  "desc": "Glitz Pit career v2 by a controller: Start > Settings > Modes > New career, the style (Slugger), Grubba's offers (the next in line), the match, the Gazette; Jolene's free turn (Train, HP +5), the career record; the step-up; a sponsor deal; a third match; Leave or retire > Retire for good > Yes: the summary, back in Rogueport, the results screen (B), the savings in the file",
  "groups": [
   "glitz_career_v2",
-  "glitz_career_v2_play"
+  "glitz_career_v2_play",
+  "release"
  ],
  "versions": [
   "us"
@@ -302,7 +303,8 @@
   "frames": 30000,
   "window": "640x360",
   "feature": "Glitz Pit career v2 (Lab glitz_career): offers, free turns, the Gazette, retire",
-  "shows": "The locker room -> Grubba's offers -> match -> the Gazette -> Jolene's free turn: Train, HP +5"
+  "shows": "The locker room -> Grubba's offers -> match -> the Gazette -> Jolene's free turn: Train, HP +5",
+  "max_mb": 10
  },
  "start": "gor_01.s405"
 }

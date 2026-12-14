@@ -1,5 +1,5 @@
 {
- "desc": "launcher_your_games on a phone held upright (touch sizes, 540x1170): each line's buttons under its name where it's narrow",
+ "desc": "launcher_your_games on a phone held upright (touch sizes, 540x1170), Your games scrolled into view (TTYD_LAUNCHER_YG_SHOW: below the fold there): each line's buttons under its name where it's narrow, every line laid out alike",
  "groups": [
   "menus",
   "launcher"
@@ -17,13 +17,15 @@
   "TTYD_LAUNCHER_ADD": "2:{iso}",
   "TTYD_LAUNCHER_STILL": 1,
   "TTYD_LAUNCHER_TOUCH": 1,
+  "TTYD_LAUNCHER_YG_SHOW": 1,
   "TTYD_LAUNCHER_SHOT": "6:your_games_phone"
  },
  "expect_shots": [
   "your_games_phone"
  ],
  "log_must": [
-  "^\\[launcher\\] your games: Paper Mario 64 not linked, Super Paper Mario not linked, the remake not linked$"
+  "^\\[launcher\\] your games: Paper Mario 64 not linked, Super Paper Mario not linked, Sticker Star (?:not linked|hidden), the remake not linked$",
+  "^\\[launcher\\] your games scrolled into view$"
  ],
  "exit": "any",
  "timeout": 40,

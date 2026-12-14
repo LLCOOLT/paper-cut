@@ -2,7 +2,8 @@
  "desc": "Lab spm_link by a controller, linked from the Start menu and its music heard: a synthetic Dolphin-extracted folder made at test time in the user folder (tools/port/make_spm_test.py: a made-up tune, no game data) is the only one found ($TTYD_SPM_FIND_IN: the run's own user folder); Petal Meadows, Start, the Settings tab, A on Link Super Paper Mario (TTYD_PAUSE_ROW puts the cursor there: setup) opens its form; A on the found folder links it; up to its music row, A: on; the menu closed and Mario fast-travels to Rogueport (travel 0 with Fast travel on, setup): Rogueport's track plays from the linked disc's music. Stills of the found list, linked, music on, and the field after",
  "groups": [
   "cov_060",
-  "lab_spm_link"
+  "lab_spm_link",
+  "release"
  ],
  "versions": [
   "us"

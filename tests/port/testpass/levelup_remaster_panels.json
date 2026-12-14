@@ -1,7 +1,8 @@
 {
  "desc": "Playtest report (level-up with the Remaster effects on): a won fight's level-up with the Remaster group's ambient occlusion (Strong), rim light, area colours and Soft bloom on, and the remake's music: the HP, FP and BP blocks are drawn solid (none of the stage shows through them), the remake's level-up jingle plays to its end and the field's music comes back after the battle. Shots: the blocks, the pick, the field after",
  "groups": [
-  "levelup_fix"
+  "levelup_fix",
+  "release"
  ],
  "versions": [
   "us"

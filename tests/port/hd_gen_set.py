@@ -9,9 +9,15 @@ folder (nothing from the disc is committed).
       MODE   classic or hd (hd: the network on the GPU, with the checkout's weights)
       SCALE  2 or 4
       ONLY   disc path prefixes, comma-separated (a/a_mario,m/gor_01/)
+
+A set is made once per hd_tool build, disc, mode, scale and ONLY, kept in local-docs/testpass/.hdset-cache (git-ignored;
+$TTYD_HD_SET_CACHE elsewhere) and copied from there for the rows after it: a large set (every character's textures,
+the skipzess_*hd rows) takes minutes to make.
 """
 import glob
+import hashlib
 import os
+import shutil
 import subprocess
 import sys
 
@@ -32,13 +38,31 @@ def main():
     isos = sorted(glob.glob(os.path.join(tree, "orig", "G8ME01", "*.iso")))
     if not isos:
         sys.exit("no US disc image in orig/G8ME01")
-    cmd = [exe, "build", isos[0], dest, mode, scale, "--only", only]
+    key = hashlib.sha1("|".join([os.path.abspath(exe), str(os.path.getmtime(exe)), os.path.abspath(isos[0]), mode,
+                                 scale, only]).encode()).hexdigest()[:16]
+    here = os.path.dirname(os.path.abspath(__file__))
+    cache_root = os.environ.get("TTYD_HD_SET_CACHE") or os.path.join(here, "..", "..", "local-docs", "testpass",
+                                                                     ".hdset-cache")
+    cached = os.path.join(cache_root, key)
+    if os.path.isfile(os.path.join(cached, ".done")):
+        shutil.copytree(cached, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".done"))
+        print(f"hd set from the cache {cached}")
+        return
+    made = cached + f".making{os.getpid()}"
+    os.makedirs(made, exist_ok=True)
+    cmd = [exe, "build", isos[0], made, mode, scale, "--only", only]
     if mode == "hd":
         cmd += ["--weights", os.path.join(tree, "port", "assets", "hd", "realesr-animevideov3.pcsr")]
     r = subprocess.run(cmd, capture_output=True, text=True)
     print(r.stdout.strip())
-    if r.returncode != 0 or not any(f.startswith("tex1_") for f in os.listdir(dest)):
+    if r.returncode != 0 or not any(f.startswith("tex1_") for f in os.listdir(made)):
         sys.exit(f"hd_tool build failed: {(r.stderr or r.stdout).strip()[-300:]}")
+    open(os.path.join(made, ".done"), "w").close()
+    try:
+        os.replace(made, cached)  # (two rows making the same set at once: the first one in is kept)
+    except OSError:
+        cached = made
+    shutil.copytree(cached, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".done"))
 
 
 if __name__ == "__main__":

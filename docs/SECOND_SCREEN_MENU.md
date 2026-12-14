@@ -13,7 +13,7 @@ game's frame is out and the next one has begun (`VIWaitForRetrace`, end, in
 `port/src/aurora/companion_menu_aurora.c`), when:
 
 - a presenter shows the second screen (`portCompanionShowing`), the
-  readback works (no MSAA), and `$TTYD_COMPANION_MENU` isn't `0`;
+  readback works, and `$TTYD_COMPANION_MENU` isn't `0`;
 - the game is in the field (`SEQ_GAME`, no map change), Mario himself
   (`characterId 0`), and the game's own Start menu is closed (its
   `wp->menuState == 0`) and has been for 2 frames. Otherwise the second
@@ -115,8 +115,16 @@ window manager into its own list, sorts it, draws a plain background
 (a quad, CAMERA_2D's view) and each camera with entries as `camDraw` does
 (no widescreen: the picture is 4:3), then `GXCopyTex` 640x480 RGBA8 with
 clear (the frame buffer as the frame began) and
-`AuroraReadbackCaptureCopies`; `collect()` picks it up a frame or two later
-and untiles it into the picture (`portCompanionMenuPicture`).
+`AuroraReadbackCaptureCopies`, every frame under a new key; `collect()`
+takes the newest copy come back (two or three frames later; the stream keeps
+only its latest packet) and untiles it into the picture
+(`portCompanionMenuPicture`). Several copies are on their way at once, so a
+picture comes every game frame (until 0.7.0 one was in flight at a time: a
+picture every two or three frames). `$TTYD_COMPANION_DUMP` logs
+`[companion] menu fps` every 300 frames the menu runs;
+`$TTYD_COMPANION_ONE_IN_FLIGHT=1` is the old way, for comparison. The
+desktop window draws each new picture as it comes (30 a second when idle);
+Android's looks for one at every frame of the display (`Choreographer`).
 
 Presenting: the desktop window (`port/settings/features/companion.cpp`,
 only with `$TTYD_COMPANION_WINDOW=1`: no setting, note or translation) shows
@@ -134,7 +142,82 @@ NAME.png in `$TTYD_SHOT_DIR`); `$TTYD_COMPANION_TAB=<index>` the tab it opens
 at. Pictures lag the input by many frames under `TTYD_FAST` (the GPU behind
 the unpaced game): wait ~150 frames before a shot.
 
-## Controller and touch (Experimental: "second_screen_controls")
+## The dashboard
+
+The second screen's other view (`port/include/port/companion_dash.h`,
+`port/src/aurora/companion_dash_aurora.c`): a page of its own, run in the
+same frame as the menu (`enter`/`leave`: the game put back exactly as
+above), drawn only with the game's own code and art:
+
+| Part | From |
+|---|---|
+| Boxes, plates, text, the hand | the Start menu's `winKirinukiGX`, `winNameGX` (types 0 and 1), `winFontSet*`, win.tpl's texture 0 (its own win.tpl, loaded in its frame) |
+| HP, partner HP, FP, Star Power, Star Points and coins | the HUD's rows (`statuswindow.c`'s banners, faces, numbers `iconNumberDispGx` and gauge), at the HUD's own offsets, those Mario has spread down the box |
+| Level, BP, Star Points to the next level | the Mario page's icons and words (`msg_menu_mario_level`, `msg_menu_mario_num_sp`), at its size |
+| Tab and button labels | the HUD's D-pad hint labels (Party, Gear, Badges, Journal) and its control pad (`ICON_212`, on Tattle log and Settings: the game's font has no D-pad icon); `{L}` `{R}` `{Z}` `{X}` `{Y}` `{A}` `{B}` as the font's button icons |
+| Items, badges | their icons (`winIconSet`; an item it can't use now in grey, `winIconGrayInit`) |
+| This area | the area's rooms and exits (`port/include/port/area_maps.h`, made again on a room change) in the Journal map's big dots (0xBA), its frame line (0xBF) and arrows (0xBB-0xBE), scaled to fill the panel; dark where the file hasn't been; each room's number beside its dot (the game names areas, not rooms); Mario's HUD face in his room |
+| World | the Journal's map (`winGetMapTplName`'s map0-7.tpl), its places' dots (`portLogAreaDot`), the chapter's goal icon at the story's next place (`portJournalNextStep`), Mario's face at his |
+| The story's next step | the Journal's hint (`portJournalHintMsg("pc_menu_hint")`) on the top plate |
+| Battle | the enemies (as the snapshot's: tattled or Peekaboo for their HP), each its Tattle Log picture's model (its `TattleEntry` model and pose, a Super Paper Mario enemy's own; poses in the frame's own animation work, let go after the battle; none for a Paper Mario 64 enemy), the battle's own HP bar textures (`BattleDrawEnemyHPBar`'s), the turn order, the Tattle Log's text wrapped to the box |
+
+Field page: the map on the left (This area / World, `{Z}`), the values on
+the right, the Party / Items / Badges tabs (`{L}` `{R}`), and Journal,
+Tattle log, Settings and Menu along the bottom. The tabs' grids are as big
+as their count lets them be (84 units a cell down to 40). Battle page (by
+itself in a battle: `SEQ_BATTLE`, whoever plays): the turn and its order on
+top, the enemies' cards filling the left column (one across for up to
+three, two across for more), the values and the chosen card's Tattle Log
+text on the right.
+
+Its shape: the page is drawn on its own canvas, 620 x 540 units (1.15:1,
+the Thor's lower screen, 1240 x 1080: a unit is two of its pixels) on the
+frame buffer's top left 552 x 480 (`PORT_COMPANION_DASH_*`), copied at that
+size (`$TTYD_COMPANION_DASH_SCALE=2`: twice it). The presenters show each
+picture at its own size and shape (`portCompanionMenuPictureEx`): the
+dashboard fills the screen with no buttons under it (its page has its own);
+the Start menu stays 640 x 480. Targets are 40 units (80 pixels) or more.
+
+The Party tab: every member who has joined and is allowed, with the faces
+the Partner wheel draws (TTYD's seven as the battle menu's partner icons,
+Paper Mario 64's partners from the ROM, `portPm64MenuFace`, the Pixls from
+the linked disc, `portSpmPixlFace`, Luigi's partners over their engine's
+icon); the HUD's own faces follow Play as and what is worn by themselves.
+
+What it does goes to the game as the menu's taps: a partner's face is
+`PORT_COMPANION_TAP_PARTNER` with its Partner wheel id (TTYD 1-7, Paper
+Mario 64 8+, Pixls 17+; Luigi's partners are past what a tap can name: the
+page says to use the wheel); an item it can use picks it, then Mario's or
+the partner's face is `PORT_COMPANION_TAP_ITEM_ON`; a worn badge chosen, then
+tapped again, is `PORT_COMPANION_TAP_BADGE` (its place in the badge list).
+With badge loadouts on, the Badges tab lists the four loadouts instead: one
+chosen, then tapped again (or A), wears it as the Start menu's Settings row
+does (`PORT_COMPANION_TAP_FORM`: the Badge loadouts form's Wear row).
+Menu, Journal and Settings show the Start menu, opened on that tab
+(`portCompanionDashTakePage`, as a D-pad shortcut opens it); Tattle log opens
+the Journal and then its Tattle Log entry (A on it, as the player would). On
+the Start menu a "{B} Dashboard" plate over its top left, and the
+presenter's B on its tab row, go back. Buttons: L/R the tabs, the arrows the
+hand (down past a tab's last row to the bottom row, where A presses the
+button the hand is on: Tattle log and Settings carry the HUD's control pad,
+the hand's {A} on them), A, B (an item's target let go), Z the map, X Menu,
+Y Journal; in a battle the arrows choose a card.
+
+Which view: Android's Second screen setting (Off, Dashboard (the default),
+Menu, Menu with buttons: `second_screen_view` 0/1 with `second_screen` and
+`second_screen_buttons`); the Menu button and the Start menu's {B} Dashboard plate write it back, so the last view is kept; the desktop's test window, the dashboard too
+(the Start menu's rows set `$TTYD_COMPANION_VIEW=menu`).
+Tests: `$TTYD_COMPANION_VIEW=dash` (or `menu`), `$TTYD_COMPANION_DASH_SCENE=
+field|battle` (that page whatever the game is in), `$TTYD_COMPANION_DASH_TAB=
+0|1|2`, `$TTYD_COMPANION_DASH_MAP=area|world`; with `$TTYD_COMPANION_DUMP`
+its taps and pages in the log (`[companion] dash ...`). Rows
+`companion_dash_field`, `companion_dash_battle`, `companion_dash_loadouts`.
+
+Not yet: Save here; items in a battle and the action command's hint;
+switching to Luigi's partners by tap (their wheel ids are past a tap's 31);
+storing or renaming a loadout (the Start menu's Settings row does).
+
+## Controller and touch ("second_screen_controls")
 
 - Start (or a D-pad shortcut) in the field, with the second screen's menu
   live (`portCompanionFocusWanted`), doesn't open the game's own Start
@@ -175,9 +258,14 @@ the unpaced game): wait ~150 frames before a shot.
 - Windows, macOS, Linux, iOS: no setting, no window (only
   `$TTYD_COMPANION_WINDOW=1` for tests). The old Display > Picture shape > Second screen
   setting and its desktop note are gone.
-- Android: `second_screen` (on by default), shown on the settings page and
+- Android: `second_screen` (on by default; one choice with the view, "The
+  dashboard" above), shown on the settings page and
   the Start menu's Settings tab only while the device reports a second
   display of its own (`portSettingsSetShown`, `portCompanionDualScreen`).
+- `second_screen_bg` (Second screen background, in Second screen's panel):
+  Purple (the default) or Black, behind the menu's picture and every
+  presenter's page (`portCompanionBlackBackground`). Any platform reads it
+  (`$TTYD_SET_second_screen_bg=1` for tests: `companion_background_black_67`).
 
 ## Android
 
@@ -212,7 +300,7 @@ first picture, the old panels.
 ## Left out, and why
 
 - Battles, Bowser and Peach: the menu is the field's and Mario's; the
-  second screen keeps its last picture.
+  second screen keeps its last picture (the dashboard has a battle page).
 - Everything that changes the game goes to it as a tap (see above): items,
   partners, badges, sorting, mail, the Mailbox SP, the Ragged Diary, the
   Settings tab's rows, fast travel, the jukebox, loadouts,

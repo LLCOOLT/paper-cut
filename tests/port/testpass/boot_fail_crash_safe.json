@@ -1,6 +1,6 @@
 {
  "desc": "FIRST_HOUR fix 10 (port/include/port/boot_fail.h), 1 of 4: a crash before the first frame (TTYD_CRASH_TEST=early, before Aurora starts): the report says 'when: starting, before the first frame', the program is started again as the helper ('--boot-fail crash'), whose message (box answered by TTYD_BOOT_FAIL_PRESS=safe) says what failed, the version, the folder and the Discord and GitHub links, and goes to boot_fail.txt; Try Safe graphics writes safe_graphics=1 and starts the game again, which starts with Safe graphics and offers it no more (already on); TTYD_RESTART_WAIT keeps the chain in the run",
- "groups": ["gpu", "platform", "recovery"],
+ "groups": ["gpu", "platform", "recovery", "release"],
  "versions": ["us"],
  "disc": false,
  "env": {

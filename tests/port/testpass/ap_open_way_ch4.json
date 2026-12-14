@@ -15,7 +15,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38313",
+    "{aport}",
     "--slot",
     "Mario",
     "--seconds",
@@ -32,7 +32,7 @@
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
   "TTYD_NO_MODS": "1",
-  "TTYD_AP_SERVER": "ws://127.0.0.1:38313",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_AP_SLOT": "Mario",
   "TTYD_AP_SOCKET": "mbedtls",
   "TTYD_OPEN_SEED": "APWAYS",

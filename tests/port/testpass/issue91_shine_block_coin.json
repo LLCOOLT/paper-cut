@@ -2,7 +2,8 @@
  "desc": "Issue #91: a coin in a Shine Sprite block (a randomizer seed's; $TTYD_SHINE_BLOCK_ITEM=121 puts one in every block) hit in Rogueport Eastside: the coin pops out of the block, the coin count goes up by one, and the field runs again (system level 0, control back, a room change works); it stayed stopped for good, no pause, doors or partner swap",
  "groups": [
   "rando",
-  "issues"
+  "issues",
+  "release"
  ],
  "versions": [
   "us"

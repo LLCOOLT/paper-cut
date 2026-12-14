@@ -2,7 +2,8 @@
  "desc": "Badge loadouts from the Badges page (#29): Badge loadouts on; the Start menu's Badges tab, up puts the hand on the page's own Loadouts button (above the list, right), A opens the loadouts page over the list; down to Store worn, A stores the badges worn now in Loadout 1; B back (the hand still on the button), down to All Badges, A into the list, A takes the first badge off; B, up to the button, A, down to Wear, A wears Loadout 1 at once (BP checked: the badge is back on); B back to the page. Shots: the page with its button, the button chosen, the loadouts page, stored, one badge off, after Wear, back",
  "groups": [
   "badges",
-  "menus"
+  "menus",
+  "release"
  ],
  "versions": [
   "us"

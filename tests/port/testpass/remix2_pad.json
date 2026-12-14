@@ -2,7 +2,8 @@
  "desc": "Remix v2 by a controller: Start > Modes > Story twists > Remix, right once (Off to Remix); the menu closed, the area's card says what changed; west to the next room, its fight remixed from Petal Meadows' own foes on Petal Meadows' own stage; the field after",
  "groups": [
   "remix2",
-  "remix2_play"
+  "remix2_play",
+  "release"
  ],
  "versions": [
   "us"

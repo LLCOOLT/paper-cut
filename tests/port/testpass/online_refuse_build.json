@@ -1,5 +1,5 @@
 {
- "desc": "another protocol (TTYD_ONLINE_PROTOCOL 8 on the guest, one past this build's PORT_SYNC_PROTOCOL 7: a newer game's): both refuse, each saying plainly which side must update (the host's older: update yours; the guest's newer: your friend must), the builds in the log, and the guest stops trying",
+ "desc": "another protocol (TTYD_ONLINE_PROTOCOL 99 on the guest, past any this build plays: a newer game's): both refuse, each saying plainly which side must update (the host's older: update yours; the guest's newer: your friend must), the builds in the log, and the guest stops trying",
  "groups": [
   "online"
  ],
@@ -20,7 +20,7 @@
      "wait 800"
     ],
     "log_must": [
-     "net: another protocol: theirs 8 \\(Paper Cut 0\\.5\\.9-test\\), this game's 7",
+     "net: another protocol: theirs 99 \\(Paper Cut 0\\.6\\.9-test\\), this game's \\d+ ",
      "Your friend has a newer Paper Cut: update yours from Settings, then Updates \\(or the store\\)"
     ],
     "env": {
@@ -33,11 +33,11 @@
      "wait 800"
     ],
     "env": {
-     "TTYD_ONLINE_VERSION": "0.5.9-test",
-     "TTYD_ONLINE_PROTOCOL": "8"
+     "TTYD_ONLINE_VERSION": "0.6.9-test",
+     "TTYD_ONLINE_PROTOCOL": "99"
     },
     "log_must": [
-     "net: another protocol: theirs 7 \\(Paper Cut .*\\), this game's 8 \\(Paper Cut 0\\.5\\.9-test\\)",
+     "net: another protocol: theirs \\d+ \\(Paper Cut .*\\), this game's 99 \\(Paper Cut 0\\.6\\.9-test\\)",
      "Your friend has an older Paper Cut: they need to update from Settings, then Updates \\(or the store\\)"
     ]
    }

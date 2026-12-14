@@ -44,7 +44,7 @@
  "timeout": 700,
  "log_must": [
   "Seeded pipeline cache from '[^']*initial_pipeline_cache\\.db' \\([1-9]\\d* rows merged",
-  "^\\[warmup\\] Preparing graphics done: [1-9]\\d* pipelines built in \\d+ ms \\(\\d+ queued at the start, 0 left, ",
+  "^\\[warmup\\] Preparing graphics done: [1-9]\\d* pipelines built in \\d+ ms \\(\\d+ Aurora's, \\d+ the custom draws'; \\d+ queued at the start, 0 left, ",
   "^\\[notes\\] test: 1 notes placed in gor_00",
   "^\\[notes\\] near t0: ",
   "^\\[notes\\] drawn: .*balloon t0",

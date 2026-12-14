@@ -15,7 +15,8 @@
   "TTYD_EXIT_FRAMES": 2000
  },
  "settings": {
-  "fast_travel": 1
+  "fast_travel": 1,
+  "special_bowser": 0
  },
  "input": [
   "wait 240",

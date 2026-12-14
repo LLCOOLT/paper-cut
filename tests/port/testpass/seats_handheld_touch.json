@@ -1,5 +1,5 @@
 {
- "desc": "A handheld (an AYN Odin, a Steam Deck): the touch controls on and one controller in port 1 (its built-in controls, a virtual controller here) pressing its buttons: it stays player 1's, the touch controls hide for it, and co-op stays off (nobody is player 2, one player), with Co-op (up to 4 players) on as by default. The playtest's Odin had its built-in controls moved to player 2 and co-op going on by itself. Shot: field (no 2P tag, no touch controls)",
+ "desc": "A handheld (an AYN Odin, a Steam Deck): the touch controls on and one controller in port 1 (its built-in controls, a virtual controller here) pressing its buttons: it stays player 1's, the touch controls hide for it, and co-op stays off (nobody is player 2, one player), with Co-op on as by default. The playtest's Odin had its built-in controls moved to player 2 and co-op going on by itself. Shot: field (no 2P tag, no touch controls)",
  "groups": [
   "coop",
   "touch"

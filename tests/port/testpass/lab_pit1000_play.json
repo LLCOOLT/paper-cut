@@ -1,8 +1,9 @@
 {
- "desc": "Lab pit1000 graduation, the play-through: TTYD_LABS=pit1000 only, seed 4242 (the page's setting). From Rogueport's plaza by a controller (a virtual pad): Start, the Settings tab, A: the Modes hub on Battles > The rules (TTYD_PAUSE_ROW), up to Start a run, A and A. Floors 1-9 fought (the auto-battler, god mode), floor 10's rest and its pick (A), floor 11's battle left as a player leaves a mode's battle (Start, its ask, Start again): the run kept, the result notice, Mario back as he was. Then the same page's Continue the run: floor 11 again, left again; then Your runs",
+ "desc": "Lab pit1000 graduation, the play-through: TTYD_LABS=pit1000 only, seed 4242 (the page's setting). From Rogueport's plaza by a controller (a virtual pad): Start, the Settings tab, A: the Modes hub on Battles > The rules (TTYD_PAUSE_ROW), up to Start a run, A and A. Floors 1-9 fought (the auto-battler, god mode), floor 10's rest and its pick (A), floor 11's battle left as a player leaves a mode's battle (Start, its ask, Start again): the run kept, the result notice, Mario back as he was. Then the same page's Continue the run: floor 11 again, left again; then the cursor on Your runs, a row of the Pit's own panel on the Modes tab's Runs sub-tab (the runs played as rows under it, the run kept in Continue the run above; it opens no page now, b41c15436)",
  "groups": [
   "labs_a",
-  "labs_a_play"
+  "labs_a_play",
+  "release"
  ],
  "versions": [
   "us"
@@ -206,10 +207,12 @@
   "dev pad 1 a 4",
   "dev wait 90",
   "dev expect page=settings",
-  "dev pad 1 down 4",
+  "dev ifnot row=Your_runs then pad 1 down 4",
   "dev wait 20",
-  "dev pad 1 a 4",
-  "dev wait 60",
+  "dev ifnot row=Your_runs then pad 1 down 4",
+  "dev wait 20",
+  "dev expect row=Your_runs",
+  "dev wait 30",
   "shot 08_runs",
   "dev ifnot menu closed then pad 1 cancel 4",
   "dev wait 30",

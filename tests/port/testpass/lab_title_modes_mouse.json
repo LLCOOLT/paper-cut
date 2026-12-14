@@ -53,6 +53,8 @@
   "shot clip_end",
   "back",
   "dev wait 60",
+  "back",
+  "dev wait 60",
   "shot 05_modes_page",
   "back",
   "dev wait 60",

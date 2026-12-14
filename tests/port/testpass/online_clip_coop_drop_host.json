@@ -21,6 +21,7 @@
     },
     "input": [
      "wait_peer here 6000",
+     "wait 300",
      "shot clip_start",
      "hold left 200",
      "wait 1600",
@@ -35,6 +36,7 @@
     "backend": "offscreen",
     "input": [
      "wait_peer here 6000",
+     "wait 300",
      "shot clip_start",
      "hold right 200",
      "wait 2000",

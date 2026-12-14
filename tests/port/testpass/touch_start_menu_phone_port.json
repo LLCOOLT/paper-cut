@@ -2,7 +2,8 @@
  "desc": "Touch on a phone held upright (owner, on an iPhone: the on-screen controls had gone from the Start menu in 0.6.0): the Start menu opened with the touch Start, every tab walked with the touch stick and opened with the touch A (Mario, party, items, badges, journal, the Wardrobe, the Multiplayer page, the Settings tab and a page inside it), each left with the touch B, and the controls shown on every one of them, as in 0.5.1",
  "groups": [
   "touch_parity",
-  "touch_start_menu"
+  "touch_start_menu",
+  "release"
  ],
  "versions": [
   "us"

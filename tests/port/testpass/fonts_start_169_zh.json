@@ -2,7 +2,8 @@
  "groups": [
   "fonts_060",
   "fonts_060_start",
-  "fonts_060_zh"
+  "fonts_060_zh",
+  "release"
  ],
  "versions": [
   "us"

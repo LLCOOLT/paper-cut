@@ -1,5 +1,5 @@
 {
- "desc": "PM64 bosses in their chapters, Glitzville's plaza (tou_01: the Glitz Pit's REL has no battle table in the plaza, so the bump was refused: 'no fight set (tou, stage -1)'): after chapter 4 (story 222) General Guy waits there; Mario walks into him and the ordinary battle starts on the Glitz Pit stage (stage 0 of the port's own table). Stills before and in the ring",
+ "desc": "PM64 bosses in their chapters, Glitzville's plaza (tou_01: the Glitz Pit's REL has no battle table in the plaza, so the fight was refused: 'no fight set (tou, stage -1)'): after chapter 4 (story 222) General Guy waits there; Mario walks up to and talks to him and the ordinary battle starts on the Glitz Pit stage (stage 0 of the port's own table). Stills before and in the ring",
  "groups": [
   "cov_060",
   "lab_pm64_bosses"
@@ -40,6 +40,8 @@
   "until still 300",
   "shot 01_before",
   "hold right 240",
+  "wait 20",
+  "press a",
   "wait_seq 4 3000",
   "wait 90",
   "shot 02_battle",
@@ -52,7 +54,7 @@
  ],
  "log_must": [
   "\\[pm64\\] story boss: General Guy waits in tou_01",
-  "\\[pm64\\] story boss: General Guy met \\(bump\\) in tou_01: an ordinary battle on its NPC \\(stage 0\\)",
+  "\\[pm64\\] story boss: General Guy met \\(talk\\) in tou_01: an ordinary battle on its NPC \\(stage 0\\)",
   "^\\[input\\] end$",
   "\\[pm64\\] boss: .* on tou's stage 0"
  ],

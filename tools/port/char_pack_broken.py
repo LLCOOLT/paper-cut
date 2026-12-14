@@ -6,7 +6,9 @@ message and never crash on (docs/CHARACTER_PACKS.md, Safety). Made at test time;
   char_pack_broken.py DEST KIND
       KIND: model_table (a table past the file's end), anim_index (an animation's change past the model's
       parts), tree_loop (a part its own brother), tpl_size (the texture file cut short), manifest_format
-      (format=2), manifest_nobase (no base line), texture_missing (no texture file)
+      (format=2), manifest_nobase (no base line), texture_missing (no texture file); from the partner's
+      template (examples/character_packs/cutout_goombella): partner_mario_key (a Play as pack's key, pronouns=),
+      partner_standin (a stand-in for an animation Goombella hasn't)
 """
 import os
 import shutil
@@ -25,7 +27,7 @@ def main(argv):
     dest, kind = argv[0], argv[1]
     if os.path.exists(dest):
         shutil.rmtree(dest)
-    shutil.copytree(TEMPLATE, dest)
+    shutil.copytree(TEMPLATE + ("_goombella" if kind.startswith("partner_") else ""), dest)
     model = os.path.join(dest, "a", "cutout")
     tex = model + "-"
     man = os.path.join(dest, "character.txt")
@@ -50,6 +52,10 @@ def main(argv):
         text = "\n".join(l for l in text.splitlines() if not l.startswith("base=")) + "\n"
     elif kind == "texture_missing":
         os.remove(tex)
+    elif kind == "partner_mario_key":
+        text += "pronouns=she\n"
+    elif kind == "partner_standin":
+        text += "standin.PKR_NOPE_1=S_1\n"
     else:
         sys.exit("char_pack_broken: no kind %s" % kind)
     open(model, "wb").write(d)

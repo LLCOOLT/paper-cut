@@ -1,5 +1,5 @@
 {
- "desc": "Pixl action commands (playtest1: 'impossible ... no indicator on what to press'): Fleep's Flip, a timed A press, played by a player following its prompt only ($TTYD_AC_CUE_PRESS: A pressed when the ring closes; no assist). The move holds where its hit lands, the timing ring is shown with the cue setting off, the game's A lights for the whole window, and the press lands (verdict 3). The clip is the review's (local-docs/review_1123/pixl_ac).",
+ "desc": "Pixl action commands (playtest1: 'impossible ... no indicator on what to press'): Fleep's Flip, a timed A press, played by a player following its prompt only ($TTYD_AC_CUE_PRESS: A pressed when the ring closes; no assist). The move holds where its hit lands, the timing ring is shown with the cue setting off, the game's A lights for the whole window, and the press lands (verdict 3). The clip is the review's.",
  "groups": [
   "pixl_v2",
   "pixlv2_battle",

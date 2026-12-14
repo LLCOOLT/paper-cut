@@ -20,6 +20,7 @@
     },
     "input": [
      "wait_peer here 6000",
+     "wait 300",
      "shot clip_start",
      "hold left 300",
      "wait 900",
@@ -35,6 +36,7 @@
     "faults": "offline_ms:1200-4000",
     "input": [
      "wait_peer here 6000",
+     "wait 300",
      "shot clip_start",
      "wait 1800",
      "shot clip_end",

@@ -14,6 +14,16 @@ reconnect, and viewers' commands arriving over a real connection. Python's stand
                                            it joined (once; the game's reconnect then stays)
                          [--kick-bad-keys N]  Pusher answers the first N connections' app keys with error 4001
                                            (the game tries its other key)
+                         [--kick-key K]    Pusher takes app key K only, as the real one takes Kick's current key
+                                           only: any other is answered with error 4001 ("not in this cluster")
+                         [--kick-descriptor-key K]  the Pusher app key Kick's realtime descriptor names (default
+                                           --kick-key, else "standinkey0001"); "none": it names no Pusher app
+                         [--ssn-session S] Social Stream Ninja's chat goes to session S only (another session's
+                                           connection hears nothing, as on the real server); the connect logs
+                                           whether it matched, never the session
+                         [--ssn-idle-drop S]  a Social Stream Ninja connection quiet both ways for S seconds (no
+                                           frame from the game, a pong included, and no chat to it) is closed, as
+                                           the real server closes a quiet one after about two minutes
                          [--ping S]        a server ping every S seconds (Twitch's PING, Pusher's pusher:ping;
                                            default 5): the game's answer is logged
                          [--kick-chatroom N]  the chatroom Kick's channel lookup names (default 2915325; the
@@ -25,6 +35,9 @@ reconnect, and viewers' commands arriving over a real connection. Python's stand
 
 Plain GETs (no Upgrade; the game's HTTPS fetches under $TTYD_CROWD_SERVER, as HTTP/1.0):
   /kick/api/v2/channels/<name>    Kick's public channel page: {"chatroom": {"id": --kick-chatroom}}
+  POST /kick/api/v1/realtime/connection  Kick's realtime descriptor (web.kick.com's): {"data": {"mode":
+                                  "websocket", "connections": [{"provider": "pusher", "credentials": {"app_key":
+                                  --kick-descriptor-key, "cluster": "us2"}}]}}; the providers asked for are logged
   /rumble/...livestream-api...?key=K  Rumble's Live Stream API: one live stream whose chat.recent_messages hold
                                   the --chat lines said so far (a line every --gap s, the last 50), each its own
                                   created_on (the key is logged by its length only)
@@ -67,9 +80,9 @@ GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 PLATFORMS = ("twitch", "kick", "pomf", "ssn")  # (the WebSockets; Rumble is polled: http_answer)
 
 
-async def read_message(reader):
+async def read_message(reader, seen=None):
     """The next text message (a client's frames are masked; pings answered by the caller's loop); None once
-    closed."""
+    closed. seen(op): called for every frame, control frames too"""
     message = b""
     while True:
         h = await reader.readexactly(2)
@@ -80,6 +93,8 @@ async def read_message(reader):
             n = struct.unpack(">Q", await reader.readexactly(8))[0]
         mask = await reader.readexactly(4) if h[1] & 0x80 else b"\0\0\0\0"
         data = bytes(b ^ mask[i & 3] for i, b in enumerate(await reader.readexactly(n)))
+        if seen is not None:
+            seen(op)
         if op == 0x8:
             return None
         if op in (0x9, 0xA):
@@ -166,9 +181,20 @@ class Server:
                                       "+00:00"})
         return out
 
-    def http_answer(self, platform, path):
-        """(status, JSON body) for a plain GET of platform's path, logged (a Rumble key by its length only)"""
+    def http_answer(self, platform, path, body=None):
+        """(status, JSON body) for a plain GET (body: a POST's) of platform's path, logged (a Rumble key by its
+        length only)"""
         where, _, query = path.partition("?")
+        if platform == "kick" and where.rstrip("/").endswith("/api/v1/realtime/connection") and body is not None:
+            try:
+                asked = [p.get("provider") for p in json.loads(body)["capabilities"]["accepted_providers"]]
+            except (ValueError, KeyError, TypeError, AttributeError):
+                asked = None
+            key = self.a.kick_descriptor_key or self.a.kick_key or "standinkey0001"
+            self.log(platform, 0, "descriptor", providers=asked, names=key)
+            conns = [] if key == "none" else [{"provider": "pusher",
+                                                "credentials": {"app_key": key, "cluster": "us2"}}]
+            return 200, json.dumps({"data": {"mode": "websocket", "connections": conns}})
         if platform == "kick" and "/api/" in where and "/channels/" in where:
             name = where.rstrip("/").rsplit("/", 1)[-1]
             self.log(platform, 0, "lookup", channel=name)
@@ -255,11 +281,21 @@ class Server:
                 writer.close()
                 return
             head += chunk
+        head, _, rest = head.partition(b"\r\n\r\n")
         lines = head.split(b"\r\n")
         path = lines[0].split(b" ")[1].decode("latin-1") if len(lines[0].split(b" ")) > 1 else "/"
+        post = None
+        if lines[0].startswith(b"POST "):
+            length = next((int(l.split(b":", 1)[1]) for l in lines if l.lower().startswith(b"content-length:")), 0)
+            while len(rest) < length:
+                chunk = await reader.read(4096)
+                if not chunk:
+                    break
+                rest += chunk
+            post = rest[:length].decode("utf-8", errors="replace")
         platform = path.strip("/").split("/")[0] if path.strip("/") else ""
         if not any(l.lower().startswith(b"upgrade:") for l in lines):  # a plain GET: Kick's lookup, Rumble's API
-            status, body = self.http_answer(platform, path)
+            status, body = self.http_answer(platform, path, post)
             data = body.encode("utf-8")
             writer.write(f"HTTP/1.0 {status} {'OK' if status == 200 else 'Error'}\r\nContent-Type: application/json"
                          f"\r\nContent-Length: {len(data)}\r\nConnection: close\r\n\r\n".encode() + data)
@@ -278,12 +314,18 @@ class Server:
         self.conns[platform] += 1
         conn = self.conns[platform]
         where = path.split("?")[0]
+        state = {"joined": False, "channel": "", "chatroom": "", "closed": False, "n": 0, "heard": time.time(),
+                 "deaf": False}
         if platform == "ssn":  # (the session is a secret in real use: its length only)
             parts = where.strip("/").split("/")
-            self.log(platform, conn, "connect", session_length=len(parts[2]) if len(parts) > 2 else 0)
+            session = parts[2] if len(parts) > 2 else ""
+            more = {}
+            if self.a.ssn_session:
+                more["session_matches"] = session == self.a.ssn_session
+                state["deaf"] = session != self.a.ssn_session
+            self.log(platform, conn, "connect", session_length=len(session), **more)
         else:
             self.log(platform, conn, "connect", path=where)
-        state = {"joined": False, "channel": "", "chatroom": "", "closed": False, "n": 0}
         tasks = []
 
         def send(text):
@@ -295,8 +337,11 @@ class Server:
                 return
             state["joined"] = True
             self.log(platform, conn, "joined", channel=state["channel"] or state["chatroom"])
-            tasks.append(asyncio.ensure_future(talk()))
+            if not state["deaf"]:
+                tasks.append(asyncio.ensure_future(talk()))
             tasks.append(asyncio.ensure_future(pings()))
+            if platform == "ssn" and self.a.ssn_idle_drop > 0:
+                tasks.append(asyncio.ensure_future(idle_drop()))
             if self.a.drop_after > 0 and platform not in self.dropped:
                 self.dropped.add(platform)
                 tasks.append(asyncio.ensure_future(drop_later()))
@@ -316,6 +361,7 @@ class Server:
                     send(self.pomf_line(viewer, text))
                 else:
                     send(self.ssn_line(state["n"], viewer, text))
+                    state["heard"] = time.time()  # (traffic: the connection isn't quiet)
                 await writer.drain()
                 self.log(platform, conn, "said", viewer=viewer, text=text)
                 await asyncio.sleep(self.a.gap)
@@ -331,6 +377,20 @@ class Server:
                     continue
                 await writer.drain()
 
+        async def idle_drop():
+            while not state["closed"]:
+                await asyncio.sleep(0.5)
+                if time.time() - state["heard"] >= self.a.ssn_idle_drop and not state["closed"]:
+                    self.log(platform, conn, "idle dropped", quiet=round(time.time() - state["heard"], 1))
+                    state["closed"] = True
+                    writer.close()  # (the real server's: the TCP connection ends, no close frame)
+                    return
+
+        def seen(op):
+            state["heard"] = time.time()
+            if op == 0xA:
+                self.log(platform, conn, "keep-alive")
+
         async def drop_later():
             await asyncio.sleep(self.a.drop_after)
             if not state["closed"]:
@@ -343,6 +403,14 @@ class Server:
         if platform == "kick":
             parts = where.strip("/").split("/")  # kick, app, <key>
             app_key = parts[2] if len(parts) > 2 else ""
+            if self.a.kick_key and app_key != self.a.kick_key:
+                self.log(platform, conn, "key turned away", key=app_key)
+                send(json.dumps({"event": "pusher:error", "data": {"code": 4001, "message": f"App key {app_key} not "
+                                 "in this cluster. Did you forget to specify the cluster?"}}))
+                writer.write(close_frame(4001))
+                await writer.drain()
+                writer.close()
+                return
             if self.kick_keys_turned < self.a.kick_bad_keys:
                 self.kick_keys_turned += 1
                 self.log(platform, conn, "key turned away", key=app_key)
@@ -358,7 +426,7 @@ class Server:
             joined()
         try:
             while not state["closed"]:
-                text = await read_message(reader)
+                text = await read_message(reader, seen)
                 if text is None:
                     break
                 if platform == "twitch":
@@ -456,6 +524,10 @@ def main():
     ap.add_argument("--kick-bad-keys", type=int, default=0)
     ap.add_argument("--ping", type=float, default=5)
     ap.add_argument("--kick-chatroom", type=int, default=2915325)
+    ap.add_argument("--kick-key", default="")
+    ap.add_argument("--kick-descriptor-key", default="")
+    ap.add_argument("--ssn-session", default="")
+    ap.add_argument("--ssn-idle-drop", type=float, default=0)
     ap.add_argument("--rumble-429", type=int, default=0)
     ap.add_argument("--rumble-live-after", type=float, default=0)
     ap.add_argument("--youtube-live-after", type=float, default=0)

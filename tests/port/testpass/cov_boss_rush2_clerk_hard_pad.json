@@ -31,7 +31,7 @@
   "wait_seq 2 3000",
   "dev until settled 3000",
   "wait 60",
-  "goto 540 0 -75",
+  "goto 215 0 60",
   "wait 30",
   "hold right 4",
   "wait 40",

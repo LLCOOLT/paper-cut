@@ -2,11 +2,11 @@
 """Test rows for the remake models with Play as (REMAKE_CUSTOM_ANIMS.md first slice; REMAKE_MODES_AUDIT.md gaps 4
 and 5): tests/port/testpass/remakeplay_<pick>.json, Aurora (offscreen), US, the player's dump ({remakedir}).
 
-- goombella, yoshi, vivian: the pick on its remake model (remake_3d.cpp rowCovered logs "rowcover <file>_pc:
+- luigi, peach, bowser: the pick on its remake model (remake_3d.cpp rowCovered logs "rowcover <file>_pc:
   remake model"): Rogueport's square walked, run, jumped, a talk, then a battle (Jump, Hammer, the foe's turn);
-  stills of each. No move of theirs falls to a kind's stand-in (TTYD_REMAKE_MODEL_LOG lines "(kind)").
-- luigi, peach, bowser: the retarget landed (all of Mario's 195 animations have a clip on their remake models), so
-  they are drawn as the remake's own model all session too (until 11-27 these rows expected the old gap).
+  stills of each. The retarget landed (all of Mario's 195 animations have a clip on their remake models), so
+  they are drawn as the remake's own model all session; no move falls to a kind's stand-in
+  (TTYD_REMAKE_MODEL_LOG lines "(kind)").
 - brosattack: Brothers mode with Bros. Attacks, the remake on: Luigi on his remake model, Mario holds one model
   through the attack ("rowcover hold b_mario: the remake model through the attack").
 
@@ -19,16 +19,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "tests", "port", "testpass"))
 
-# pick: (playable_luigi value, name, Lab, the GameCube model files its rowcover lines name)
+# pick: (playable_luigi value, name, the GameCube model files its rowcover lines name)
 PICKS = {
-    "goombella": (4, "Goombella", "goombella", ["c_pkr_pc"]),
-    "yoshi": (5, "Yoshi", "yoshi_pick", ["c_babyyoshi\\d?_pc"]),
-    "vivian": (6, "Vivian", "vivian_pick", ["c_vivian_pc"]),
-    "luigi": (1, "Luigi", None, ["c_luigi_pc"]),
-    "peach": (2, "Peach", None, ["c_peach_pc", "c_peach_r_pc"]),
-    "bowser": (3, "Bowser", None, ["c_koopa_pc", "c_koopa_r_pc"]),
+    "luigi": (1, "Luigi", ["c_luigi_pc"]),
+    "peach": (2, "Peach", ["c_peach_pc", "c_peach_r_pc"]),
+    "bowser": (3, "Bowser", ["c_koopa_pc", "c_koopa_r_pc"]),
 }
-REMAKE_ONLY = ("goombella", "yoshi", "vivian")
 
 SETTINGS = {
     "remake_models_on": 1,
@@ -79,32 +75,21 @@ def field_and_battle():
 
 
 def pick_row(pick):
-    value, name, lab, files = PICKS[pick]
+    value, name, files = PICKS[pick]
     inp, must, shots = field_and_battle()
     # (no $TTYD_LABS: the run's house default has every feature on but a few that move others, the remake's
-    # and the pick's Lab among them; a list would switch off every feature it doesn't name)
-    del lab
+    # among them; a list would switch off every feature it doesn't name)
     alt = "|".join(files)
-    if pick in REMAKE_ONLY:
-        desc = ("Remake models, Play as %s: the pick drawn as the remake's own partner model all session (its "
-                "recipe's source clips: remake_3d_anims_*_pc.inc), never the GameCube's mid-move: Rogueport's square "
-                "walked, run, jumped and a talk, then a sewer battle's Jump, the foe's turn and the Hammer. Stills "
-                "for owner #18; no move by a kind's stand-in" % name)
-        must += ["^\\[remake3d\\] rowcover (%s): remake model \\S+, all 195 of Mario's animations" % alt,
-                 "^\\[remake3d\\] (%s) M_\\S+ -> \\S+ \\S+ \\(table\\)" % alt]
-        must_not = ["^\\[remake3d\\] rowcover (%s): GameCube" % alt,
-                    "^\\[remake3d\\] (%s) \\S+ -> \\S+ \\S+ \\(kind\\)" % alt]
-    else:
-        # (the retarget landed: every one of Mario's animations has a clip on their remake model, so they are drawn
-        # as it all session, never the GameCube's mid-move; their clips' names are their own, not M_)
-        desc = ("Remake models, Play as %s: every one of Mario's 195 animations has a clip on %s's remake model (the "
-                "retarget), so %s is drawn as the remake's model all session, never flipping to the GameCube's per "
-                "move: the same field moves, a talk and a battle as the remake picks' rows. Stills for owner #18" %
-                (name, name, name))
-        must += ["^\\[remake3d\\] rowcover (%s): remake model \\S+, all 195 of Mario's animations" % alt,
-                 "^\\[remake3d\\] (%s) \\S+ -> \\S+ \\S+ \\(table\\)" % alt]
-        must_not = ["^\\[remake3d\\] rowcover (%s): GameCube" % alt,
-                    "^\\[remake3d\\] (%s) \\S+ -> \\S+ \\S+ \\(kind\\)" % alt]
+    # (the retarget landed: every one of Mario's animations has a clip on their remake model, so they are drawn
+    # as it all session, never the GameCube's mid-move; their clips' names are their own, not M_)
+    desc = ("Remake models, Play as %s: every one of Mario's 195 animations has a clip on %s's remake model (the "
+            "retarget), so %s is drawn as the remake's model all session, never flipping to the GameCube's per "
+            "move: Rogueport's square walked, run, jumped and a talk, then a sewer battle's Jump, the foe's turn "
+            "and the Hammer. Stills for review" % (name, name, name))
+    must += ["^\\[remake3d\\] rowcover (%s): remake model \\S+, all 195 of Mario's animations" % alt,
+             "^\\[remake3d\\] (%s) \\S+ -> \\S+ \\S+ \\(table\\)" % alt]
+    must_not = ["^\\[remake3d\\] rowcover (%s): GameCube" % alt,
+                "^\\[remake3d\\] (%s) \\S+ -> \\S+ \\S+ \\(kind\\)" % alt]
     must.append("^\\[input\\] end$")
     must_not += [NO_TEX_FAIL, "OSPanic"]
     return {
@@ -138,7 +123,7 @@ def bros_row():
     return {
         "desc": ("Remake models in Brothers mode with Bros. Attacks (gap 5): Luigi (c_luigi_pc) on his remake model "
                  "(the retarget: every one of Mario's animations has a clip); through a Bros. Attack Mario keeps the one model he started it with (the "
-                 "rowcover hold line), never flipping mid-attack. Stills of the attack for owner #18"),
+                 "rowcover hold line), never flipping mid-attack. Stills of the attack for review"),
         "groups": ["remake_look", "remake_play"],
         "versions": ["us"],
         "backend": "offscreen",
@@ -178,15 +163,7 @@ def bros_row():
 
 def main(argv):
     check = "--check" in argv
-    from stashed_picks import stashed  # (a stashed Play as pick's row: not written, its old file dropped)
     rows = {"remakeplay_" + p: pick_row(p) for p in PICKS}
-    for name in [n for n, r in rows.items() if stashed(r)]:
-        del rows[name]
-        if os.path.exists(os.path.join(OUT, name + ".json")):
-            if check:
-                print("gen_remake_play_rows: %s is retired (stashed pick)" % name)
-                return 1
-            os.remove(os.path.join(OUT, name + ".json"))
     rows["remakeplay_brosattack"] = bros_row()
     bad = 0
     for name, row in rows.items():

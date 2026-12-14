@@ -47,7 +47,6 @@
   "wait 10",
   "dev click row:Show_the_GameCube_look",
   "wait 20",
-  "dev click row:Show_the_GameCube_look",
   "wait 30",
   "shot menu_gc_click",
   "wait 10",

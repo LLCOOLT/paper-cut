@@ -56,7 +56,7 @@
   "dev wait 30",
   "walk_to -120 60 300",
   "wait 30",
-  "walk_to 60 120 300",
+  "walk_to -10 10 600",
   "wait 30",
   "end"
  ],

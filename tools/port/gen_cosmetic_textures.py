@@ -13,6 +13,13 @@ recoloured wherever the game draws it, in whatever file it is loaded from.
 Only hashes are written: no texel of the disc. The three releases' textures
 are the same (checked: --check-versions).
 
+A texture of the Party page's model that the partner's own file lacks (Koops's
+head and his arm with the hoodie's cuff, drawn again for that page) is listed
+after the own file's, its place counted on from their end, so a mask with no
+textures named (Koops's hoodie) takes it too.
+
+ISO may be the disc's extracted files folder (the one holding a/).
+
   gen_cosmetic_textures.py ISO                    write the table
   gen_cosmetic_textures.py ISO --check            fail if it is out of date
   gen_cosmetic_textures.py ISO --check-versions ISO2 ISO3
@@ -52,6 +59,28 @@ BLOCKS = {
     14: (8, 8, 32),  # CMPR
 }
 
+# the Party page's models (win_party.c), by owner: their textures not in the own file come after it
+PARTY = {
+    "kGoombella": "EFF_m_kuriko",
+    "kKoops": "EFF_m_noko",
+    "kBobbery": "EFF_m_bomb",
+    "kFlurrie": "EFF_m_cloud",
+    "kMowz": "EFF_m_chu",
+    "kYoshi": "EFF_m_yoshi",
+}
+
+
+class Folder:
+    """an extracted disc (the folder holding a/), read as gcdisc.Disc reads"""
+
+    def __init__(self, path):
+        self.path = path
+
+    def read(self, name):
+        with open(os.path.join(self.path, name), "rb") as f:
+            return f.read()
+
+
 FNV_OFFSET = 0xCBF29CE484222325
 FNV_PRIME = 0x100000001B3
 
@@ -89,16 +118,24 @@ def texture_hashes(tpl):
 
 
 def table(iso):
-    d = gcdisc.Disc(iso)
+    d = Folder(iso) if os.path.isdir(iso) else gcdisc.Disc(iso)
     seen = {}
     rows = []
     for owner, (name, files) in enumerate(OWNERS):
-        for file in [files] if isinstance(files, str) else files:
+        files = [files] if isinstance(files, str) else files
+        count = len(texture_hashes(d.read("a/" + files[0] + "-")))
+        for file in files:
             for index, hv in enumerate(texture_hashes(d.read("a/" + file + "-"))):
                 if hv in seen:
                     continue  # (the same texture twice: the first is its place)
                 seen[hv] = (owner, index)
                 rows.append((hv, name, index))
+        if name in PARTY:
+            for hv in texture_hashes(d.read("a/" + PARTY[name] + "-")):
+                if hv not in seen:
+                    seen[hv] = (owner, count)
+                    rows.append((hv, name, count))
+                    count += 1
     rows.sort()
     return rows
 

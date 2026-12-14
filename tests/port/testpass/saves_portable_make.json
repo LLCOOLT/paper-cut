@@ -2,7 +2,8 @@
  "desc": "Saves > Portable mode, Make this copy portable (asked: Copy everything and make this copy portable, confirmed) pressed on the page: the user folder copied to User beside 'the program' (the run's program/ folder stands for it: TTYD_PORTABLE_BASE), portable.txt written, 'Done: it applies from the next start.'",
  "groups": [
   "saves",
-  "platform-portable"
+  "platform-portable",
+  "release"
  ],
  "versions": [
   "us"
@@ -14,9 +15,9 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_SETTINGS_OPEN": 1,
-  "TTYD_SETTINGS_TAB": "Saves",
+  "TTYD_SETTINGS_TAB": "Saves/Backups and sync",
   "TTYD_PORTABLE_BASE": "{out}/program",
-  "TTYD_EXIT_FRAMES": 1200
+  "TTYD_EXIT_FRAMES": 3000
  },
  "input": [
   "wait 300",
@@ -24,7 +25,7 @@
   "wait 30",
   "shot portable_asked",
   "ui_click portable",
-  "wait 400",
+  "wait 1800",
   "shot portable_done",
   "end"
  ],

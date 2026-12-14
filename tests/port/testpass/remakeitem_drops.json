@@ -1,7 +1,8 @@
 {
  "desc": "Field items (packet F4) with Remake models on, hei_00: a coin, a heart, a flower, a Mushroom, a badge (Power Jump), a Star Piece and a Shine Sprite, each dropped 40 units to Mario's right (drop_ahead) with Mario 100 units further right each time, so no two lie on one spot (remakeitem_field dropped all three on one spot: the oversized coin hid the heart and flower, r64_itemfield1); a full-resolution still (TTYD_SHOT_FINAL, 1280x960) 30 frames after each lands and 4 on. The remake's own model for each item, as tall as what shows of the GameCube picture and standing where it stands: the coin, heart and flower models, and the remake's paper card with the item's icon for the rest (pair: remakeitem_drops_gc)",
  "groups": [
-  "remake_look"
+  "remake_look",
+  "release"
  ],
  "versions": [
   "us"
@@ -18,7 +19,8 @@
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 4000,
   "TTYD_SHOT_FINAL": "1",
-  "TTYD_WINDOW_SIZE": "1280x960"
+  "TTYD_WINDOW_SIZE": "1280x960",
+  "TTYD_REMAKE_MODELS": "1"
  },
  "settings": {
   "remake_models_on": 1,

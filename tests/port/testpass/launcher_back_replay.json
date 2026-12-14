@@ -2,7 +2,8 @@
  "desc": "Back to the launcher asked during a replay's playback (replay_slash_record's recording, on the phone's way, $TTYD_LAUNCHER_BACK_HERE): refused, 'Not during a replay.', so the playback plays on in step to its end instead of the title coming back with the replay still feeding it",
  "groups": [
   "replay",
-  "launcher"
+  "launcher",
+  "release"
  ],
  "versions": [
   "us"

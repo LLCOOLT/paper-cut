@@ -2,7 +2,8 @@
  "desc": "Pixls v2: Piccolo fights in Flurrie's place at Ultra rank with her own four moves (Fortissimo, Lullaby, Hush, Fight Song), commands pressed well (assist 2); tik_01 battle 25, the move sweep uses each; never the host's moves or props",
  "groups": [
   "pixl_v2",
-  "pixlv2_piccolo"
+  "pixlv2_piccolo",
+  "release"
  ],
  "versions": [
   "us"
@@ -52,7 +53,8 @@
   "^\\[pixl\\] Piccolo: Lullaby: sung",
   "^\\[pixl\\] Piccolo: Hush: their songs fade$",
   "^\\[pixl\\] Piccolo: Fight Song: curses lifted",
-  "after the move: home and shown"
+  "after the move: home and shown",
+  "^\\[acframes\\] .* frames after the target \\(Pixl; \\d+ ms\\)$"
  ],
  "log_must_not": [
   "^\\[achelp\\] MISMATCH",
@@ -64,7 +66,8 @@
   "walk_to \\S+: not reached",
   "\\[story\\] STUCK",
   "drawn-model change",
-  "after the move: NOT BACK"
+  "after the move: NOT BACK",
+  "^\\[acframes\\] .* SLOW$"
  ],
  "timeout": 900,
  "clip": {

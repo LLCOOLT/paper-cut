@@ -3,7 +3,8 @@
  "groups": [
   "modbrowse",
   "modrows",
-  "mods"
+  "mods",
+  "release"
  ],
  "versions": [
   "us"

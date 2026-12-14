@@ -2,7 +2,8 @@
  "desc": "GitHub #94 on a 0.5.1 record: jin_05 visited as Mario but with no way into it on the record (0.5.1 kept only the ways walked between two rooms of the tables, and the player's way into jin_05 was not one). The travel sweep reads the record as it is (TTYD_TRAVEL_SWEEP_RECORD=1, the steeple only). jin_05 should get its first way (s_bero), as a visited room with none has, and the trip should go. jin_00, whose record has its west way, should go too.",
  "groups": [
   "travel",
-  "gh94"
+  "gh94",
+  "release"
  ],
  "versions": [
   "us"

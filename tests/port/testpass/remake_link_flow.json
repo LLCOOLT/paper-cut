@@ -2,7 +2,8 @@
  "desc": "Link the remake (Lab remake_music) from the Start menu, the way a player does: Settings tab, Audio > Soundtrack, A on Remake music (its panel: Folder None, Tracks matched, Pick the folder, Look again), down twice to Pick the folder, A; the picker answers with a synthetic extracted folder made at test time (TTYD_REMAKE_PICK, tools/port/make_nx_audio_test.py: no remake data) holding a little-endian DSP-ADPCM BFSTM named as the remake names Rogueport's theme, a BARS archive of two BWAVs named in their AMTAs (the remake's first battle theme and BGM_STG1_NOK1), a big-endian PCM16 BFSTM named after a game track, a Switch Opus file named as the remake names Petal Meadows' track (tools/port/make_nx_opus_test.py) and a packed game file that must stay unopened; the check finds 5 playable sounds, matches them, says so in the game's own notice window, and the panel shows the folder and the tracks matched",
  "groups": [
   "audio",
-  "remake_music"
+  "remake_music",
+  "release"
  ],
  "versions": [
   "us"

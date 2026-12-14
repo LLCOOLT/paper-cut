@@ -1,5 +1,5 @@
 {
- "desc": "Pixls easy to find in the remake menu look (the player's own remake folder, $PAPERCUT_REMAKE_DIR, and Super Paper Mario, $PAPERCUT_SPM_DISC; skipped without them), a phone held sideways (touch build): the remake Party page's looks row under its swap plate (Goombella, Tippi, Tiptron), a finger on Tiptron; then Koops: his looks paged, the arrow's next page (the remake's menus made first: remake2d_prepare's user folder)",
+ "desc": "Pixls easy to find in the remake menu look (the player's own remake folder, $PAPERCUT_REMAKE_DIR, and Super Paper Mario, $PAPERCUT_SPM_DISC; skipped without them), a phone held sideways (touch build): the remake Party page of the Thousand-Year Door, Y by touch puts no Pixl on; R to Super Paper Mario's first page and its second, right twice onto Tiptron (the page: Dottie, Barry, Tiptron), A brings her out in Goombella's place (the remake's menus made first: remake2d_prepare's user folder)",
  "groups": [
   "cov_060",
   "pixlux"
@@ -41,35 +41,42 @@
   "wait 40",
   "press a",
   "wait 50",
-  "shot 01_remake_row",
-  "dev finger hint:look:next",
+  "shot 01_remake_ttyd",
+  "dev touch y 4",
   "dev wait 40",
-  "dev finger hint:look:2",
+  "shot 02_remake_y_refused",
+  "dev touch r 4",
   "dev wait 40",
-  "shot 02_remake_tiptron",
-  "press right",
-  "wait 50",
-  "shot 03_remake_koops",
-  "dev finger hint:look:next",
+  "shot 03_remake_pixls_1",
+  "dev touch r 4",
   "dev wait 40",
-  "shot 04_remake_koops_page2",
+  "dev touch stick-right 4",
+  "dev wait 40",
+  "dev touch stick-right 4",
+  "dev wait 40",
+  "shot 04_remake_tiptron",
+  "dev touch a 4",
+  "dev wait 120",
   "end"
  ],
  "expect_shots": [
-  "01_remake_row",
-  "02_remake_tiptron",
-  "03_remake_koops",
-  "04_remake_koops_page2"
+  "01_remake_ttyd",
+  "02_remake_y_refused",
+  "03_remake_pixls_1",
+  "04_remake_tiptron"
  ],
  "log_must": [
   "^\\[spm\\] TTYD_SPM_SOURCE: linked",
-  "^\\[pixl\\] Party tab: Tiptron in 1's place \\(the looks row\\)$",
-  "^\\[pixl\\] Party tab: the looks row's page [2-9] of [2-9]$",
+  "^\\[member\\] Party tab: no next look on Thousand-Year Door's page \\(Y\\)$",
+  "^\\[member\\] Party tab: page Super Paper Mario 1 \\([a-z]+\\)$",
+  "^\\[member\\] Party tab: page Super Paper Mario 2 \\([a-z]+\\)$",
+  "^\\[member\\] Party tab: Tiptron out \\(engine 1\\)$",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
   "not given to the game",
-  "\\[flows\\] (FAIL|STUCK)"
+  "\\[flows\\] (FAIL|STUCK)",
+  "^\\[(pm64|pixl)\\] Party tab: .* \\(Y\\)$"
  ],
  "timeout": 600,
  "user_from": "remake2d_prepare"

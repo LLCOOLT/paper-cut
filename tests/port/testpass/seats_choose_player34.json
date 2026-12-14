@@ -2,7 +2,8 @@
  "desc": "Players -> Choose player 3's and player 4's controllers, on purpose: three more controllers plugged in (ports 2-4, nobody), player 3's choice asked and A on pad 3, then player 4's (player 1's A is not a pick) and A on pad 4: each plays at once in its own seat (no Start), player 2's seat stays empty, player 1's controller stays player 1's. Then Let player 3 go and Let player 4 go free both seats at once. Shot: chosen",
  "groups": [
   "coop",
-  "seats"
+  "seats",
+  "release"
  ],
  "versions": [
   "us"

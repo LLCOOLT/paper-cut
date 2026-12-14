@@ -1,5 +1,5 @@
 {
- "desc": "Remake rooms stashed in 0.6.0 (owner 11-27; labs.h PORT_REMAKE_ROOMS): an old settings.txt with Remake rooms On, lighter and $TTYD_REMAKE_MAPS=1 too: the rooms stay off (no remake room read, placed or probed, the 'not in this build: off' line), the remake's characters on the GameCube's plaza, and the Graphics page has no Remake rooms row ($TTYD_PAUSE_ROW on it: not found)",
+ "desc": "Remake rooms stashed in 0.6.0 (labs.h PORT_REMAKE_ROOMS): an old settings.txt with Remake rooms On, lighter and $TTYD_REMAKE_MAPS=1 too: the rooms stay off (no remake room read, placed or probed, the 'not in this build: off' line), the remake's characters on the GameCube's plaza, and the Graphics page has no Remake rooms row ($TTYD_PAUSE_ROW on it: not found)",
  "groups": [
   "remake_split",
   "stash"

@@ -25,9 +25,21 @@ char hoshi no remake model: npcdrv's stand-in star for an NPC without a model; n
 se SFX_AUDIENCE_CALL_ALLY1 a crowd call: the remake's crowd voices go by hall, none for this call; the game's stays
 se SFX_AUDIENCE_CALL_ALLY2 a crowd call: the remake's crowd voices go by hall, none for this call; the game's stays
 se SFX_AUDIENCE_HANDBEAT1 the crowd's clapping loop for a Special Move: the remake's crowd voices go by hall, no one clap; the game's stays
+se SFX_BTL_JUMP_CONTINUE1 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE10 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE2 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE3 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE4 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE5 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE6 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE7 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE8 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_CONTINUE9 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
+se SFX_BTL_JUMP_TUGITUGI1 a jump attack's bounce, one step higher each bounce (Power Bounce's and Multibounce's too): the remake has no bounce sound of its own (its battle jump is the take-off); the game's stays
 se SFX_CONDITION_INSIDE the flip-over sound (Spiny, Koops flipped): no remake counterpart; the game's stays
 se SFX_DOOR_FALL1 evt_door's wall-door fall (tou_03, usu_01): no remake door sound for a falling wall; the game's stays
 se SFX_DOOR_OPEN_TURN1 door kind 9 (a turning door; pik_00): the remake has no turning-door sound; the game's stays
+se SFX_ENM_BORODO_LAUGH1 the Bandit's laugh over its loot: no remake counterpart (it was paired with its escape jump); the game's stays
 se SFX_EVT_BTL_INCANT_CUBE1 played as a scene the remake plays as one sound (remake_sfx_pc.c kSceneSounds: the scene's first call plays the remake's sound, its later parts nothing)
 se SFX_EVT_BTL_INCANT_CUBE2 played as a scene the remake plays as one sound (remake_sfx_pc.c kSceneSounds: the scene's first call plays the remake's sound, its later parts nothing)
 se SFX_EVT_BTL_INCANT_CUBE3 played as a scene the remake plays as one sound (remake_sfx_pc.c kSceneSounds: the scene's first call plays the remake's sound, its later parts nothing)
@@ -67,6 +79,8 @@ se SFX_KUPPA_ITIKORO_LIGHT1 no remake counterpart; the game's stays
 se SFX_KUPPA_ITIKORO_SHINE1 no remake counterpart; the game's stays
 se SFX_KUPPA_POST_THROW1 evt_mobj's throw: no remake counterpart; the game's stays
 se SFX_KUPPA_STONE_FALL1 no remake counterpart; the game's stays
+se SFX_MARIO_BATTLE_STAMP1 Mario stamping his feet as he runs from a fight: no remake counterpart (it was paired with Power Jump's quake); the game's stays
+se SFX_MARIO_HAMMER_KAITEN1 the hammer's spin: no remake counterpart (it was paired with a Stylish jump); the game's stays
 se SFX_MARIO_HAMMER_TURANUKI1 Piercing Blow: the remake has no hammer-pierce sound (Tsuranuki only for the shell); the game's stays
 se SFX_MARIO_SHIP1_1 played as a scene the remake plays as one sound (remake_sfx_pc.c kSceneSounds: the scene's first call plays the remake's sound, its later parts nothing)
 se SFX_MOBJ_BREAK_FLOOR1 no remake counterpart; the game's stays
@@ -81,6 +95,7 @@ se SFX_OFF_BTL_KORTESS_CHANGE2 demo builds only (fadedrv; the releases play this
 se SFX_OFF_KUPPA_WALL_BREAK1 no remake counterpart; the game's stays
 se SFX_OFF_SHIP_REVERSE1 no remake counterpart; the game's stays
 se SFX_PARTY_BATTLE_HANG1 the floating partners' (Flurrie, Vivian) step sound: no per-step remake sound (held loops a per-step call cannot stop); the game's stays
+se SFX_PARTY_BATTLE_JUMP1 every partner's battle jump (Goombella's bonks): the remake gives each partner a jump of its own and none for the shared one; the game's stays
 se SFX_PARTY_BATTLE_SUBHANG1 the floating partners' step sound at a battle's end: no per-step remake sound (held loops); the game's stays
 se SFX_PARTY_MOJIMOJI1 no remake counterpart; the game's stays
 se SFX_PARTY_PBM_DOWN1 no remake counterpart; the game's stays

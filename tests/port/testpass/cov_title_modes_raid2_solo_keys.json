@@ -18,7 +18,8 @@
   "TTYD_GOD": "1",
   "TTYD_LABS": "title_modes,raid_v2",
   "TTYD_ONLINE_RELAY": " ",
-  "TTYD_ONLINE_SERVICES": " "
+  "TTYD_ONLINE_SERVICES": " ",
+  "TTYD_SET_lab_hub": "0"
  },
  "settings": {
   "window_w": 1280,

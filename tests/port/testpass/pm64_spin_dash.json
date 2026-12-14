@@ -2,7 +2,8 @@
  "desc": "Paper Mario 64's Spin Dash (#51) in Rogueport's plaza (no enemies to meet): from a run with the stick held right the whole time (as a player holds it), L spins him away and he runs straight on as the spin ends: control back, the run's motion at the run's pace, ground covered, the stick never let go (0.5.1's Spin Dash needed it let go first); he turns back left still running, jumps on the run, stands once it is let go; then a tap of L from standing spins him; the log gives each spin's distance",
  "groups": [
   "pm64",
-  "pm64_spin"
+  "pm64_spin",
+  "release"
  ],
  "versions": [
   "us"

@@ -1,5 +1,5 @@
 {
- "desc": "Playtest2 (cliffordlonghead 19:24, owner 11-24): Lakilester with TTYD look on in the GC look, as his posed TTYD model: standing, walking left and right (the turn between), and in battle (tik_01, three Spinias) at the start and on his turn; his wings and face as his PM64 sprite's, facing where he goes; his idle and walk loops (the flap) measured at one frame a retrace, PM64's own 60ths",
+ "desc": "Playtest2 (cliffordlonghead 19:24): Lakilester with TTYD look on in the GC look, as his posed TTYD model: standing, walking left and right (the turn between), and in battle (tik_01, three Spinias) at the start and on his turn; his wings and face as his PM64 sprite's, facing where he goes; his idle and walk loops (the flap) measured at one frame a retrace, PM64's own 60ths",
  "groups": [
   "pm64",
   "pm64_paper_look"

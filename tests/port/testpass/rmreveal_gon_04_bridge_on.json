@@ -1,7 +1,8 @@
 {
  "desc": "Remake rooms, a revealed part shows: gon_04's right paper bridge (tuuro_02, hidden until the blue switch), before and after the switch unfolds it; the remake's bridge must draw where Mario then walks (playtest report 11-24: revealed floors invisible, collision there)",
  "groups": [
-  "remake_rooms"
+  "remake_rooms",
+  "release"
  ],
  "versions": [
   "us"
@@ -49,7 +50,7 @@
  ],
  "log_must": [
   "^\\[input\\] end$",
-  "^\\[remake3d\\] linklead gon_04: "
+  "(?s)walk_to 250 -100 300.*walk_to: reached \\(2[4-6]\\d -9\\d\\)"
  ],
  "log_must_not": [
   "OSPanic",

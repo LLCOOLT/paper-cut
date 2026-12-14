@@ -15,7 +15,7 @@
   "TTYD_INTERP_CHECK": 1
  },
  "input": [
-  "wait 1300\b",
+  "wait 1300",
   "end"
  ],
  "log_must": [

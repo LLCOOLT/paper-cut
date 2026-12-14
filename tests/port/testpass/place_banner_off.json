@@ -1,7 +1,8 @@
 {
  "desc": "Place names (#84), off (the default): the same sewers entry as place_banner_every shows no banner",
  "groups": [
-  "place_names"
+  "place_names",
+  "release"
  ],
  "new": true,
  "versions": [

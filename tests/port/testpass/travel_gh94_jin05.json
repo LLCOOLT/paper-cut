@@ -2,7 +2,8 @@
  "desc": "GitHub #94: Creepy Steeple's jin_05, whose one way in is jin_00's north door n_bero_1, a crevice that Mario rolls through in Tube Mode (check_roll). The row rolls in and back out to jin_00, opens the Journal's map of the steeple, moves the cursor up twice and left to jin_05 and presses A: its way in (s_bero) should be known and the trip should go. Reported: the room stayed grey with 'No way in known yet' after the player had walked in. The story warp has no curses, so the row gives Paper and Tube Mode first.",
  "groups": [
   "travel",
-  "gh94"
+  "gh94",
+  "release"
  ],
  "versions": [
   "us"

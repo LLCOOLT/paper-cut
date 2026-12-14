@@ -1,5 +1,5 @@
 {
- "desc": "Playing together, a guest's link drops while it joins: the host's whole progress already came, but the guest's own game takes it only once its file's game begins, and by then the relay has dropped its connection and forgotten its ticket a moment (relay --kill and --forget 2 s, from the host's whole progress sent: relay_go). Its session resumes: the reliable messages go on and no new snapshot comes, so what it took stands. Before: every session, resumed too, forgot it (C.took), the host sends a snapshot to a new session alone, and the guest stayed \"joining the room (step 4)\" for good, its join's 'taking long' window up. Now the join's progress and world steps are done once it is back, and the two play on settled",
+ "desc": "Playing together, a guest's link drops while it joins: the host's whole progress already came, but the guest's own game takes it only once its file's game begins, and by then the relay has dropped its connection and forgotten its ticket a moment (relay --kill and --forget 2 s, from the host's whole world sent to it: relay_go; protocol 5 on, the host's world crosses whole, never a merge's progress). Its session resumes: the reliable messages go on and no new snapshot comes, so what it took stands. Before: every session, resumed too, forgot it (C.took), the host sends a snapshot to a new session alone, and the guest stayed \"joining the room (step 4)\" for good, its join's 'taking long' window up. Now the join's progress and world steps are done once it is back, and the two play on settled",
  "groups": [
   "online"
  ],
@@ -24,7 +24,7 @@
   ],
   "relay_go": {
    "role": "host",
-   "log": "sent the whole progress for the merge"
+   "log": "world: the whole world at rev \\d+ to player 2"
   },
   "players": [
    {

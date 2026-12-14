@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Tiny synthetic BFSTM, BWAV and BARS files for the remake-music tests (docs/REMAKE_MUSIC.md), made from nothing:
+"""Tiny synthetic BFSTM, BWAV and BARS files (and a WAV, as a converted rip) for the remake-music tests (docs/REMAKE_MUSIC.md), made from nothing:
 no game audio, laid out from the public format notes (as port/src/common/nx_audio_pc.c reads them). The sound is a
 quiet tone (PCM16) or pseudo-random DSP-ADPCM frames from a fixed seed (with zero coefficients any bytes decode),
 the same every run.
 
-    make_nx_audio_test.py DEST --kind bfstm|bwav|bars|packed [--seconds S] [--channels 1|2] [--rate R]
+    make_nx_audio_test.py DEST --kind bfstm|bwav|bars|packed|wav [--seconds S] [--channels 1|2] [--rate R]
                           [--codec pcm16|dsp] [--loop START END] [--names A,B,...] [--big-endian] [--broken]
 
 bars: one BWAV per name in --names, each named in its AMTA (and hashed, CRC-32, in the archive's table).
@@ -136,10 +136,29 @@ def bars(names, wave):
     return bytes(out)
 
 
+def wav(channels, frames, rate, loop):
+    """a PCM16 WAV of the tone (a rip converted to WAV), its loop in a sampler chunk when given (as converters write
+    one: the loop's last frame inclusive)"""
+    rnd = random.Random(0)
+    chans = [pack_samples("pcm16", frames, c, rnd, rate) for c in range(channels)]
+    body = bytearray()
+    for i in range(frames):
+        for c in range(channels):
+            body += chans[c][2 * i:2 * i + 2]
+    fmt = struct.pack("<HHIIHH", 1, channels, rate, rate * 2 * channels, 2 * channels, 16)
+    chunks = b"fmt " + struct.pack("<I", len(fmt)) + fmt
+    if loop:
+        smpl = struct.pack("<IIIIIIIII", 0, 0, 1000000000 // rate, 60, 0, 0, 0, 1, 0)
+        smpl += struct.pack("<IIIIII", 0, 0, loop[0], loop[1] - 1, 0, 0)
+        chunks += b"smpl" + struct.pack("<I", len(smpl)) + smpl
+    chunks += b"data" + struct.pack("<I", len(body)) + bytes(body)
+    return b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WAVE" + chunks
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dest")
-    ap.add_argument("--kind", choices=["bfstm", "bwav", "bars", "packed"], required=True)
+    ap.add_argument("--kind", choices=["bfstm", "bwav", "bars", "packed", "wav"], required=True)
     ap.add_argument("--seconds", type=float, default=2.0)
     ap.add_argument("--channels", type=int, default=2)
     ap.add_argument("--rate", type=int, default=48000)
@@ -160,6 +179,8 @@ def main():
         if not names:
             sys.exit("--names: at least one")
         data = bars(names, lambda k: bwav(a.codec, a.channels, frames, a.rate, a.loop, a.seed + k))
+    elif a.kind == "wav":
+        data = wav(a.channels, frames, a.rate, a.loop)
     else:
         rnd = random.Random(a.seed)
         data = bytes(rnd.randrange(256) for _ in range(4096))

@@ -3,7 +3,8 @@
  "groups": [
   "online",
   "together",
-  "world"
+  "world",
+  "release"
  ],
  "versions": [
   "us"

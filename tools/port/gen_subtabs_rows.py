@@ -34,8 +34,15 @@ def pages_from_map(m):
     if problems:
         raise SystemExit("gen_settings_paths.py's ORDER and the map disagree:\n  " + "\n  ".join(problems))
     out = []
+    # (the row a page opens on: the layout table's own first shown row of it, else the map's first)
+    import gen_settings_layout3 as layout3
+    _, lrows = layout3.parse(layout3.LAYOUT)
     for tab, subs in paths.ORDER:
-        first = next((r["label"] for r in m.rows if not r["inside"] and m.dest(r) == ("settings", tab, subs[0])), None)
+        first = next((layout3.unescape(r["label"]) for r in lrows if r["tab"] == tab and r["group"] == subs[0]
+                      and not r["fold"] and not r.get("home")
+                      and any(x["label"] == layout3.unescape(r["label"]) and not x["inside"] for x in m.rows)), None)
+        if first is None:
+            first = next((r["label"] for r in m.rows if not r["inside"] and m.dest(r) == ("settings", tab, subs[0])), None)
         if first is None:
             raise SystemExit(f"{tab}: its first page, {subs[0]}, has no row of its own in the map; give a run's log")
         out.append((tab, subs, subs[0], first))
@@ -88,7 +95,7 @@ def row(tab, subs, page, first, look, write):
                 + (f"{len(subs)} pages, ZR through each with a still" if len(subs) > 1 else "one page")
                 + (" in the remake's menu look (remake_look 1, the remake's 2D sets made first)" if look == "rm"
                    else " in the GameCube menu look") + ", 16:9 (1280x720): the review stills",
-        "groups": ["subtabs_b", "subtabs_b_tabs", f"subtabs_b_{look}"],
+        "groups": ["subtabs_b", "subtabs_b_tabs", f"subtabs_b_{look}"] + (["release"] if look == "gc" else []),
         "versions": ["us"],
         "new": True,
         "env": {"TTYD_MAP": "gor_01", "TTYD_STORY": "405", "TTYD_PARTY": "1", "TTYD_EXIT_FRAMES": 2000 + 200 * len(subs),

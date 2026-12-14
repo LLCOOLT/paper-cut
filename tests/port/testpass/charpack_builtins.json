@@ -2,7 +2,8 @@
  "desc": "Character packs: Play as Peach with the template pack installed and chosen (its base is Mario, so it doesn't show over Peach): Peach's own stand-ins exactly as playas_moves_peach (her walk and stand from her model), the same moves and motions; the four built-in picks are unchanged by the table and the packs (with the play_as group)",
  "groups": [
   "charpack",
-  "play_as"
+  "play_as",
+  "release"
  ],
  "versions": [
   "us",

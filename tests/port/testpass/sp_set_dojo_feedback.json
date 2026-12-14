@@ -1,5 +1,5 @@
 {
- "desc": "Presentation matrix: Accessibility > Action command timing in every battle (dojo_feedback) changed from its own row in the Start menu's Settings tab, 2 presses, a still of the row and of the battle after each",
+ "desc": "Presentation matrix: Accessibility > Timing notes in every battle (dojo_feedback) changed from its own row in the Start menu's Settings tab, 2 presses, a still of the row and of the battle after each",
  "groups": [
   "presentation_matrix",
   "sp_set"
@@ -16,7 +16,7 @@
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_AUTO_BATTLE_TURNS": "200",
   "TTYD_GOD": "1",
-  "TTYD_PAUSE_ROW": "Accessibility/Action commands/Action command timing in every battle"
+  "TTYD_PAUSE_ROW": "Accessibility/Action commands/Timing notes in every battle"
  },
  "settings": {
   "background_input": 1
@@ -96,10 +96,10 @@
   "v2_fx"
  ],
  "log_must": [
-  "\\[pause\\] row 'Accessibility/Action commands/Action command timing in every battle': the cursor on it",
-  "\\[pause\\] set Action command timing in every battle: ",
-  "\\[pause\\] set Action command timing in every battle: .*\\(0\\)$",
-  "\\[pause\\] set Action command timing in every battle: .*\\(1\\)$"
+  "\\[pause\\] row 'Accessibility/Action commands/Timing notes in every battle': the cursor on it",
+  "\\[pause\\] set Timing notes in every battle: ",
+  "\\[pause\\] set Timing notes in every battle: .*\\(0\\)$",
+  "\\[pause\\] set Timing notes in every battle: .*\\(1\\)$"
  ],
  "log_must_not": [
   "\\[pause\\] row '.*': not found"
@@ -111,7 +111,7 @@
   "step": 4,
   "frames": 3600,
   "window": "640x480",
-  "feature": "Accessibility: Action command timing in every battle",
-  "shows": "Start > Settings > Accessibility > Action command timing in every battle: one press, the menu closed, the battle with the new value"
+  "feature": "Accessibility: Timing notes in every battle",
+  "shows": "Start > Settings > Accessibility > Timing notes in every battle: one press, the menu closed, the battle with the new value"
  }
 }

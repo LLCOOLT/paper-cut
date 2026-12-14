@@ -8,7 +8,9 @@ mash), the keyboard's, touch's and mouse's through those devices' own paths (inp
 or mouse).
 
   gen_team_attacks_scenarios.py          write them
-  gen_team_attacks_scenarios.py --check  fail if one is out of date
+  gen_team_attacks_scenarios.py --check  fail if one is out of date (names it)
+
+A row's hand-set "release" tag and its catalog start are kept (scenario_write.keep_start).
 """
 import json
 import os
@@ -258,8 +260,88 @@ def duo(party, key, rank):
     }
 
 
+# Human pace (ta2h_*): every press made as a person makes it, never on the frame: each timed press no sooner than
+# REACT frames after its cue showed (^R, input_pc.c) and LATE frames off the ideal moment, a mash at a person's pace
+# (mash6: 5 a second each button). With "Faster action commands" off (the default), every beat must be good.
+REACT = 12
+HUMAN = {"pad": (3, None), "2p": (-3, None), "kbd": (2, "kbd")}  # how: frames off the ideal press, device
+
+
+def human_presses(kinds, how, keys):
+    late, dev = HUMAN[how]
+    d = "+" + dev if dev else ""
+    out = []
+    for k in keys:
+        if "timed" in kinds:
+            out.append(f"{k}{d}@ac~{late}^{REACT}")
+        if "hold" in kinds:
+            out.append(f"{k}{d}@acstart..zone")
+        if "mash" in kinds:
+            out.append(f"{k}{d}+mash6@acstart+110")
+    return ",".join(out)
+
+
+def bros_human(key, name, kinds, shows, how):
+    s = bros(key, name, kinds, shows, how)
+    two = how == "2p"
+    if two:
+        s["env"]["TTYD_P1_PRESS"] = human_presses(kinds, how, ["a"])
+        s["env"]["TTYD_P2_PRESS"] = human_presses(kinds, how, ["a"])
+    else:
+        s["env"]["TTYD_P1_PRESS"] = human_presses(kinds, how, ["a", "b"])
+    late = HUMAN[how][0]
+    s["desc"] = (f"Team attacks at a person's pace: Bros. Attacks: {name}, "
+                 f"{'two players' if two else 'one player by ' + DEVICES[how][0]}; each timed press at least "
+                 f"{REACT} frames after its cue and {abs(late)} {'late' if late > 0 else 'early'}, a mash at 5 a "
+                 "second each button; Faster action commands off (the default), so every beat is good")
+    s["groups"] = ["brothers", "bros_attacks", "team_attacks", "human_pace"]
+    s["settings"]["ac_fast_timing"] = 0
+    s["log_must"] = s["log_must"][:1] + [rf"^\[bros\] {key} ends: ([1-9]) of \1 beats good"]
+    if "timed" in kinds:
+        s["log_must"].append(r"^\[input\] frame \d+: controller \d pressed (1[2-9]|[2-9]\d) frames after its cue")
+    s["log_must_not"] = s["log_must_not"] + [r"^\[bros\] beat \d+: \w+ \w+ 0$"]
+    s["clip"]["feature"] = f"Bros. Attacks at a person's pace: {name}"
+    s.pop("new", None)
+    return s
+
+
+def duo_human(party, key, rank):
+    s = duo(party, key, rank)
+    # (the choreographed duo moves, duo_team_*_pc.c, are timed, Stylish and charge beats whatever their old command
+    # was: a mash move's beats are timed now, and its old a+mash presses missed every one)
+    s["env"]["TTYD_P1_PRESS"] = f"a@ac~3^{REACT},b@acb~3^{REACT},a@acstart..zone,b@acstart..zone"
+    s["desc"] = (f"Team attacks at a person's pace: duo move {key}, one player; each timed press at least {REACT} "
+                 "frames after its cue and 3 late, a charge let go as it fills; Faster action commands off: "
+                 "every beat good")
+    s["groups"] = ["duo", "team_attacks", "human_pace"]
+    s["settings"]["ac_fast_timing"] = 0
+    s["log_must"] = s["log_must"][:2] + [rf"^\[bros\] {key} ends: ([1-9]) of \1 beats good"]
+    s["log_must_not"] = s["log_must_not"] + [r"^\[bros\] beat \d+: \w+ \w+ 0$"]
+    s["clip"]["feature"] = f"Duo move at a person's pace: {key}"
+    s.pop("new", None)
+    return s
+
+
 def all_scenarios():
     out = {}
+    for key, name, kinds, shows in BROS:
+        for how in HUMAN:
+            out[f"ta2h_bros_{key}_{how}"] = bros_human(key, name, kinds, shows, how)
+    for party, key, rank in DUO:
+        out[f"ta2h_duo_{key}"] = duo_human(party, key, rank)
+    # the switch itself: a slow reaction (20 frames after each cue) keeps Leapfrog going at the fair pace and loses
+    # a beat at the quicker one ("Faster action commands" on)
+    for fast in (0, 1):
+        s = bros_human("leapfrog", "Leapfrog Stomp", ["timed"], "", "pad")
+        s["env"]["TTYD_P1_PRESS"] = "a@ac~0^20,b@ac~0^20"
+        s["settings"]["ac_fast_timing"] = fast
+        s["desc"] = ("Team attacks' pace switch: Leapfrog Stomp, one player, each press 20 frames after its cue (a slow "
+                     "reaction); Faster action commands " + ("on: the quicker beats leave it late, a beat missed"
+                                                             if fast else "off: every beat still good"))
+        if fast:
+            s["log_must"] = s["log_must"][:1] + [r"^\[bros\] beat \d+: \w+ timed 0$"]
+            s["log_must_not"] = ["OSPanic", r"\bassert"]
+        out[f"ta2h_bros_leapfrog_react20_{'fast' if fast else 'fair'}"] = s
     for key, name, kinds, shows in BROS:
         for how in ("pad", "2p", "kbd", "touch", "mouse"):
             out[f"ta2_bros_{key}_{how}"] = bros(key, name, kinds, shows, how)
@@ -280,7 +362,7 @@ def main():
         old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
         if old != text:
             if check:
-                print("out of date:", path)
+                print("out of date:", name)
                 bad = 1
             else:
                 with open(path, "w", encoding="utf-8", newline="\n") as f:

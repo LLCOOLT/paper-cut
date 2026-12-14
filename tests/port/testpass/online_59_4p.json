@@ -3,7 +3,8 @@
  "groups": [
   "online",
   "together",
-  "issue59"
+  "issue59",
+  "release"
  ],
  "versions": [
   "us"
@@ -26,8 +27,9 @@
    {
     "role": "host",
     "input": [
-     "wait_peer coop3 6000",
+     "wait_peer coop3 9000",
      "wait_peer room3 6000",
+     "online enemy_to_seat",
      "wait 60",
      "stick 60 0 2",
      "press_until_seq b 4 2400",
@@ -39,7 +41,7 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_SYNC_ENEMY_TO_SEAT": "1100:1:30:0"
+     "TTYD_SYNC_ENEMY_TO_SEAT": "0:1:30:0"
     },
     "log_must": [
      "test: the enemy .* put by seat 1's character",
@@ -51,10 +53,10 @@
    {
     "role": "guest",
     "input": [
-     "wait_peer here3 6000",
+     "wait_peer here3 9000",
      "wait_peer room3 6000",
      "wait_peer battle 9000",
-     "wait_peer field 14000",
+     "wait_peer field3 14000",
      "wait 200",
      "where"
     ],
@@ -66,10 +68,10 @@
    {
     "role": "guest2",
     "input": [
-     "wait_peer here3 6000",
+     "wait_peer here3 9000",
      "wait_peer room3 6000",
      "wait_peer battle 9000",
-     "wait_peer field 14000",
+     "wait_peer field3 14000",
      "wait 200",
      "where"
     ],
@@ -85,11 +87,11 @@
    {
     "role": "guest3",
     "input": [
-     "wait_peer here3 6000",
+     "wait_peer here3 9000",
      "wait_peer room3 6000",
      "online stall 1200",
      "wait_peer battle 9000",
-     "wait_peer field 14000",
+     "wait_peer field3 14000",
      "wait 200",
      "where"
     ],

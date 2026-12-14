@@ -3,7 +3,8 @@
  "groups": [
   "online",
   "together",
-  "issue59"
+  "issue59",
+  "release"
  ],
  "versions": [
   "us"
@@ -143,7 +144,7 @@
      "where"
     ],
     "log_must": [
-     "battle \\d+: both games load the battle",
+     "battle \\d+: all 3 games load the battle",
      "battle \\d+: this game's follower \\(10\\) out, kept",
      "battle \\d+: \\d+ settings as the host's / the other player's for the battle"
     ]
@@ -163,7 +164,7 @@
      "where"
     ],
     "log_must": [
-     "battle \\d+: both games load the battle",
+     "battle \\d+: all 3 games load the battle",
      "battle \\d+: this game's follower \\(10\\) out, kept",
      "battle \\d+: \\d+ settings as the host's / the other player's for the battle"
     ]

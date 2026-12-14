@@ -11,7 +11,8 @@
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 2600,
-  "TTYD_LABS": "lua_party"
+  "TTYD_LABS": "lua_party",
+  "TTYD_SET_lab_lua_party": "1"
  },
  "user_files": [
   "tests/port/testpass/files/luaparty/mods"
@@ -27,7 +28,8 @@
     "env": {
      "TTYD_SYNC_PICK": -1,
      "TTYD_UI_OVERLAP": 1,
-     "TTYD_TOUCH_DEVICE": "1170x2532@460,0,141,0,102"
+     "TTYD_TOUCH_DEVICE": "1170x2532@460,0,141,0,102",
+     "TTYD_SET_lab_lua_party": "1"
     },
     "input": [
      "wait_peer here 6000",
@@ -116,7 +118,10 @@
      "^\\[luaparty\\] quick started by the host",
      "lua: \\[dev\\.ttyd\\.lua-party-test\\] quick: this guest drew the host's state \\(player 2\\)",
      "^\\[luaparty\\] quick over: 2 rows"
-    ]
+    ],
+    "env": {
+     "TTYD_SET_lab_lua_party": "1"
+    }
    }
   ]
  },

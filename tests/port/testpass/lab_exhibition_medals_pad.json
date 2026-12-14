@@ -2,7 +2,8 @@
  "desc": "Lab exhibition_medals, the controller: Start > Settings > Modes > Rawk Hawk, right twice to Heat (the row's value), A twice: the match with Grubba's condition shown by the game and the team stronger; the results card with the medal or the broken condition",
  "groups": [
   "labs_exhibition",
-  "labs_exhibition_play"
+  "labs_exhibition_play",
+  "release"
  ],
  "env": {
   "TTYD_ACHIEVEMENT_FILE": "1",

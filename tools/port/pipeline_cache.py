@@ -20,6 +20,13 @@ a paper note or talks to someone.
                            repository. --current keeps only the configuration
                            versions this checkout's Aurora reads (others are
                            never built).
+                           Its pipeline sets come along (Aurora's pipeline_sets
+                           table, AuroraPipelineSetBegin: per remake room, the
+                           pipelines its draws asked for, as configuration hashes
+                           and render target formats; no game data), every
+                           input's merged, kept where the merged seed has the
+                           configuration; a player's first visit to a room then
+                           has them built behind its load.
   info DB                  pipelines per shader type and config version
   check DB [--min N]       DB is a seed this checkout's Aurora uses (its
                            schema, and at least N GX pipelines, default 4000,
@@ -104,7 +111,9 @@ def rows(path):
             for suffix in ("", "-wal", "-shm"):
                 if os.path.exists(path + suffix):
                     shutil.copyfile(path + suffix, os.path.join(tmp, "c.db" + suffix))
-            return rows_of(os.path.join(tmp, "c.db"), readonly=False)
+            r = rows_of(os.path.join(tmp, "c.db"), readonly=False)
+            SETS[path] = SETS.pop(os.path.join(tmp, "c.db"), [])
+            return r
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     return rows_of(path, readonly=True)
@@ -116,10 +125,22 @@ def rows_of(path, readonly):
         out = list(con.execute("SELECT type, hash, config_version, config_size, config, first_frame_used "
                                "FROM pipeline_cache"))
         schema = [r[0] for r in con.execute("SELECT value FROM aurora_schema")]
+        try:
+            sets = list(con.execute("SELECT name, type, hash, layout FROM pipeline_sets"))
+        except sqlite3.Error:
+            sets = []  # (a cache from before the pipeline sets)
         con.close()
+        SETS[path] = sets
         return schema, out
     except sqlite3.Error:
         return None, []  # a run that never wrote its cache (stopped early)
+
+
+SETS = {}  # path -> its pipeline_sets rows (rows_of)
+
+
+def set_rows(path):
+    return SETS.get(path, [])
 
 
 def merge(out, inputs, keep=None):
@@ -153,6 +174,13 @@ def merge(out, inputs, keep=None):
                 merged[key] = (t, h, ver, size, cfg, first)
     if schema is None:
         sys.exit("pipeline_cache: none of the caches could be read")
+    # the pipeline sets: every input's, where the merged seed has the configuration (a set row names it by its hash)
+    have = {(t, h) for (t, h, _v) in merged}
+    sets = set()
+    for db in dbs:
+        for name, t, h, layout in set_rows(db):
+            if (t, h) in have and isinstance(name, str) and name.startswith("remake/") and layout:
+                sets.add((name, t, h, bytes(layout)))
     tmp = out + ".tmp"
     if os.path.exists(tmp):
         os.remove(tmp)
@@ -170,6 +198,9 @@ def merge(out, inputs, keep=None):
         );
         CREATE INDEX pipeline_cache_load_order_idx ON pipeline_cache(type, config_version, first_frame_used);
     """)
+    con.execute("CREATE TABLE pipeline_sets (name TEXT NOT NULL, type INTEGER NOT NULL, hash INTEGER NOT NULL, "
+                "layout BLOB NOT NULL, PRIMARY KEY (name, type, hash, layout)) WITHOUT ROWID")
+    con.executemany("INSERT OR IGNORE INTO pipeline_sets VALUES (?, ?, ?, ?)", sorted(sets))
     con.executemany("INSERT INTO aurora_schema VALUES (?)", [(v,) for v in schema])
     con.executemany("INSERT OR REPLACE INTO pipeline_cache VALUES (?, ?, ?, ?, ?, ?)",
                     sorted(merged.values(), key=lambda r: (r[0], r[5])))
@@ -180,7 +211,8 @@ def merge(out, inputs, keep=None):
     os.replace(tmp, out)
     print(f"pipeline_cache: {len(merged)} pipelines from {len(dbs) - empty} caches -> {out}"
           + (f" ({empty} without a cache table skipped)" if empty else "")
-          + (f" ({dropped} rows of other configuration versions left out)" if dropped else ""))
+          + (f" ({dropped} rows of other configuration versions left out)" if dropped else "")
+          + f"; {len(sets)} pipeline set rows in {len({r[0] for r in sets})} sets")
     return len(merged)
 
 
@@ -194,6 +226,8 @@ def info(path):
     s, c = counts(path)
     print(f"{path}: schema {s}, {sum(c.values())} pipelines")
     print("  by type/version:", dict(c))
+    sets = set_rows(path)
+    print(f"  pipeline sets: {len(sets)} rows in {len({r[0] for r in sets})} sets")
 
 
 def check(path, minimum=MIN_GX_PIPELINES, versions=None):

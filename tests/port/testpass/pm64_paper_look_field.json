@@ -2,7 +2,8 @@
  "desc": "GitHub #58, TTYD look on: Goombario in the field as his own Thousand-Year Door paper model, posed as his sprite (standing, walking both ways, the paper turn), and on the Party tab",
  "groups": [
   "pm64",
-  "pm64_paper_look"
+  "pm64_paper_look",
+  "release"
  ],
  "versions": [
   "us"

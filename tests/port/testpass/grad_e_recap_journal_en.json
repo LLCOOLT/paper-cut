@@ -3,7 +3,8 @@
  "groups": [
   "grad_e",
   "grad_recap",
-  "grad_e_en"
+  "grad_e_en",
+  "release"
  ],
  "versions": [
   "us"

@@ -15,6 +15,10 @@ below: each says what in the code makes it so). Every option that changes the wo
 Blue Pipe Warp, Open West Side, Palace Skip, the goal (the Shadow Queen or Crystal Stars), the palace's and the
 goal's stars and Star Shuffle.
 
+Then every place (location) the game gives in an order of its own (pc_world.h's places: a chapter's scenes) or by
+a scene the client checks (ttyd_ap.cpp's kScenePlaces): with every minimal set of items its apworld region and
+rule (json/rules.json) need, the game must give it; and the one-way trips need their way back held (Fast travel).
+
   python3 tools/port/ap_open_check.py [--apworld ../ArchipelagoTTYD] [-v]
   python3 tools/port/ap_open_check.py --scenarios     also writes the test pass's scenarios (group ap_open):
       each chapter's way in on a stand-in server's seed (tools/port/ap_standin_server.py) that gives exactly
@@ -435,6 +439,152 @@ def options_text(o):
             f"{o['palace_stars']}/{o['goal_stars']}, star shuffle {o['star_shuffle']}")
 
 
+
+# --- the places: every location of the apworld's, by its own rule ------------------------------------------
+#
+# A region reached is not yet every place in it: a chapter's story gives some of its places only in its own order
+# (Bobbery's rescue after Flavio's cola, the Skull Gem after Bobbery: pc_world.h's places, written from the
+# decomp's scripts), where the apworld asks only for its own rule (json/rules.json). An Archipelago file gives
+# those places by the apworld's rule instead (ttyd_ap.cpp's kScenePlaces: checked and given in their rooms once
+# the rule holds), and a one-way trip has its way back (Fast travel, held on for the session: ttyd_ap.cpp's
+# applyRules). For every location, with every minimal set of items its region and rule need, the game must give it.
+
+APWORLD_REGION_TAGS = {
+    "rogueport": "Rogueport", "rogueport_westside": "Rogueport (Westside)", "sewers": "Rogueport Sewers",
+    "sewers_westside": "Rogueport Sewers Westside", "sewers_westside_ground": "Rogueport Sewers Westside Ground",
+    "petal_left": "Petal Meadows (Left)", "petal_right": "Petal Meadows (Right)",
+    "hooktails_castle": "Hooktail's Castle", "boggly_woods": "Boggly Woods", "great_tree": "Great Tree",
+    "glitzville": "Glitzville", "twilight_town": "Twilight Town", "twilight_trail": "Twilight Trail",
+    "creepy_steeple": "Creepy Steeple", "keelhaul_key": "Keelhaul Key", "pirates_grotto": "Pirate's Grotto",
+    "excess_express": "Excess Express", "riverside": "Riverside Station", "poshley_heights": "Poshley Heights",
+    "fahr_outpost": "Fahr Outpost", "xnaut_fortress": "X-Naut Fortress", "palace": "Palace of Shadow",
+    "riddle_tower": "Palace of Shadow (Post-Riddle Tower)", "pit": "Pit of 100 Trials",
+}  # (Regions.py's get_regions_dict, by tag)
+TTYD_AP = os.path.join(ROOT, "port", "archipelago", "ttyd_ap.cpp")
+
+
+def apworld_places(apworld):
+    """{location: region} from the apworld's json/locations.json tags (Regions.get_regions_dict's order: a
+    location's first tag that names a region)"""
+    out = {}
+    for loc in json.load(open(os.path.join(apworld, "json", "locations.json"), encoding="utf-8")):
+        for tag in loc.get("tags", []):
+            if tag in APWORLD_REGION_TAGS:
+                out.setdefault(loc["name"], APWORLD_REGION_TAGS[tag])
+    return out
+
+
+def apworld_rule(req, state_logic):
+    """json/rules.json's rule as a function of a State (Rules.py's _build_single_lambda's meaning)"""
+    if "or" in req:
+        kids = [apworld_rule(r, state_logic) for r in req["or"]]
+        return lambda s: any(k(s) for k in kids)
+    if "and" in req:
+        kids = [apworld_rule(r, state_logic) for r in req["and"]]
+        return lambda s: all(k(s) for k in kids)
+    if "has" in req:
+        h = req["has"]
+        item, count = (h.get("item", ""), h.get("count", 1)) if isinstance(h, dict) else (str(h), req.get("count", 1))
+        return lambda s: s.has(item, 1, count)
+    if "function" in req:
+        fn = req["function"]
+        name, count = (fn.get("name", ""), fn.get("count")) if isinstance(fn, dict) else (fn, None)
+        f = getattr(state_logic, name)
+        return (lambda s: f(s, 1, int(count))) if count is not None else (lambda s: f(s, 1))
+    if "can_reach" in req:
+        where = req["can_reach"]
+        return lambda s: s.can_reach(where, "Location", 1)
+    return lambda s: False
+
+
+def pc_places():
+    """pcWorld()'s place rules ({location: rule}), with AP_CONSTS in their places"""
+    consts = pc_consts()
+    consts.update({name: parse_rule(text, consts) for name, (text, _why) in AP_CONSTS.items()})
+    src = open(PC_WORLD, encoding="utf-8").read()
+    body = src[src.index("inline const PcWorld& pcWorld()"):src.index("inline const char* const* pcGateRegions()")]
+    init = body[body.index("static const PcWorld w = ") + len("static const PcWorld w = "):]
+    world = Parser(tokens(init), consts).value()
+    return {p[0]: p[1] for p in world[5]}
+
+
+def ap_scene_places():
+    """ttyd_ap.cpp's kScenePlaces: {location: (rooms, chapter, after)}"""
+    src = open(TTYD_AP, encoding="utf-8").read()
+    body = src[src.index("const ScenePlace kScenePlaces[] = {"):]
+    body = body[:body.index("};")]
+    body = re.sub(r"//[^\n]*", "", body)
+    return {m.group(1).replace('\\"', '"'): (m.group(2), int(m.group(3)), int(m.group(4)))
+            for m in re.finditer(r'\{"((?:\\.|[^"\\])*)",\s*"([^"]*)",\s*(\d+),\s*(\d+)\}', body)}
+
+
+def check_places(state_logic, regions, apworld, verbose):
+    """every location's minimal sets (its region reached, its rule): the game gives it with each"""
+    where = apworld_places(apworld)
+    rules_json = json.load(open(os.path.join(apworld, "json", "rules.json"), encoding="utf-8"))
+    rules = {name: apworld_rule(r, state_logic) for name, r in rules_json.items()}
+    extra = pc_places()
+    scenes = ap_scene_places()
+    o = dict(DEFAULT)
+    edges = game_edges(o)
+    door = door_stars(o)
+    bad, looked, sets_seen = [], 0, 0
+
+    def ap_rule(name):
+        rule = rules.get(name, lambda s: True)
+        region = where[name]
+        return lambda s: s.can_reach(region, "Region") and rule(s)
+
+    def game_gives(name, have, depth=0):
+        """the game gives the place with these: its region reached, the apworld's rule, and the game's own
+        order (pc_world.h's place rule) unless the Archipelago file gives it by the apworld's rule"""
+        if depth > 12 or name not in where:
+            return False
+        if where[name] not in game_reaches(edges, {"Menu"}, have, door):
+            return False
+        s = State(have)
+        if not rules.get(name, lambda st: True)(s):
+            return False
+        if name in scenes and scenes[name][1] == 0:
+            return True  # (ttyd_ap.cpp apScenePlaces: in its rooms, by the apworld's rule)
+        if name in scenes:
+            return False  # (a chapter's story value besides: not the apworld's rule alone)
+        if name in extra:
+            return game_holds(extra[name], have, depth)
+        return True
+
+    def game_holds(rule, have, depth):
+        op = rule[0]
+        if op == "reach":
+            return have.get("loc:" + rule[1], 0) > 0 or game_gives(rule[1], have, depth + 1)
+        if op == "all":
+            return all(game_holds(r, have, depth) for r in rule[1])
+        if op == "any":
+            return any(game_holds(r, have, depth) for r in rule[1])
+        if op == "region":
+            return rule[1] in game_reaches(edges, {"Menu"}, have, door) or have.get("region:" + rule[1], 0) > 0
+        return holds(rule, have, set(), door)
+
+    for name in sorted(where):
+        if name not in extra and name not in scenes:
+            continue  # (the game's place is its region's and the apworld's rule: the regions' check)
+        looked += 1
+        for m in minimal_sets(ap_rule(name)):
+            sets_seen += 1
+            if not game_gives(name, m):
+                what = ", ".join(f"{k} x{v}" if v > 1 else k for k, v in sorted(m.items())) or "nothing"
+                bad.append(f"{name} with {what}: the apworld gives it, the game doesn't")
+    # the one-way trips (pc_world.h's trips): the apworld comes back from every region freely; an Archipelago
+    # file's way back is Fast travel, held on for it (ttyd_ap.cpp applyRules)
+    src = open(TTYD_AP, encoding="utf-8").read()
+    if 'portOpenApFile() || optionOr("fast_travel"' not in src:
+        bad.append("the one-way trips (Flavio's ship, the train's first ride, the cannon): no way back held for an "
+                   "Archipelago file (ttyd_ap.cpp applyRules' Fast travel)")
+    if verbose:
+        print(f"  places: {len(extra)} of the game's own order, {len(scenes)} given by the apworld's rule")
+    return bad, looked, sets_seen
+
+
 # --- the scenarios ----------------------------------------------------------------------------------------
 
 # each chapter's first region (pc_world.h's ways) and the apworld's smallest set of items to get there
@@ -502,7 +652,7 @@ def ids_of(m, ids, stars_order):
 
 
 def standin(port, items, slot_data, missing="", placements=""):
-    args = ["--spawn", "--port", str(port), "--slot", "Mario", "--seconds", "600", "--items",
+    args = ["--spawn", "--port", "{aport}", "--slot", "Mario", "--seconds", "600", "--items",
             ",".join(str(i) for i in items), "--slot-data", json.dumps(slot_data, separators=(",", ":"))]
     if missing:
         args += ["--missing", missing]
@@ -516,7 +666,7 @@ def base_env(port, story=21, extra=None):
         "TTYD_STORY": str(story),
         "TTYD_PARTY": "1",
         "TTYD_NO_MODS": "1",
-        "TTYD_AP_SERVER": f"ws://127.0.0.1:{port}",
+        "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",  # (testpass.py fills {aport}: a free port found when the row runs)
         "TTYD_AP_SLOT": "Mario",
         "TTYD_AP_SOCKET": "mbedtls",
         "TTYD_OPEN_SEED": SEED,
@@ -768,8 +918,9 @@ def main():
     ap.add_argument("--scenarios", action="store_true", help="write the test pass's ap_open_* scenarios")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
-    _state_logic, regions, _star_shuffle = load_apworld(a.apworld)
+    state_logic, regions, _star_shuffle = load_apworld(a.apworld)
     bad, looked, sets_seen = check(regions, a.verbose)
+    pbad, plooked, psets = check_places(state_logic, regions, a.apworld, a.verbose)
     unchecked = sorted({f"{x[0]} -> {x[1]}" for x in AP_EXTRA if x[4].startswith("UNCHECKED")})
     print(f"ap_open_check: {looked} apworld connections over {sum(1 for _ in option_sets())} option sets, "
           f"{sets_seen} minimal item sets: {len(bad)} the game doesn't follow")
@@ -777,6 +928,11 @@ def main():
         print(f"  (taken from the apworld, not from the game: {u})")
     for b in bad:
         print("  MISMATCH: " + b)
+    print(f"ap_open_check: {plooked} places the game gives in an order of its own or by a scene, {psets} minimal "
+          f"item sets: {len(pbad)} the game doesn't give")
+    for b in pbad:
+        print("  MISMATCH: " + b)
+    bad = bad + pbad
     if a.scenarios:
         written = scenarios(regions, a.apworld)
         for name, s in written.items():

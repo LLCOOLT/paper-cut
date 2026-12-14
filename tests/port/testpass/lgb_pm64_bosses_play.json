@@ -23,7 +23,7 @@
   "pm64_boss_places": 0
  },
  "timeout": 2600,
- "desc": "Labs B, pm64_bosses: Paper Mario 64's bosses in their own chapters, played with only its Lab on: Start > Settings > Enhancements > Paper Mario 64 > Paper Mario 64 bosses changed by the player's presses, the menu closed with the stick held through it, then the feature as a player plays it",
+ "desc": "Labs B, pm64_bosses: Paper Mario 64's bosses in their own chapters, played with only its Lab on: Start > Settings > Enhancements > Paper Mario 64 > Paper Mario 64 bosses changed by the player's presses, the menu closed with the stick held through it, then the feature as a player plays it (started by talking, A)",
  "groups": [
   "labs_b",
   "labs_b_pm64_bosses",
@@ -55,7 +55,9 @@
   "goto -120 25 20",
   "wait 30",
   "shot before",
-  "walk_to -120 -80 600",
+  "walk_to -120 -60 600",
+  "wait 20",
+  "press a",
   "wait_seq 2 20000",
   "until still 2400",
   "wait 20",
@@ -80,7 +82,7 @@
   "\\[pause\\] row 'Games and mods/Paper Mario 64: bosses and world/Paper Mario 64 bosses': (the cursor on it|found on the [^']+ page)",
   "\\[pause\\] set Paper Mario 64 bosses: .*In their chapters \\(3\\)$",
   "\\[pm64\\] story boss: Jr\\. Troopa waits in hei_00",
-  "\\[pm64\\] story boss: Jr\\. Troopa met \\(bump\\) in hei_00: an ordinary battle on its NPC",
+  "\\[pm64\\] story boss: Jr\\. Troopa met \\(talk\\) in hei_00: an ordinary battle on its NPC",
   "\\[pm64\\] story boss: Jr\\. Troopa beaten in its chapter \\(hei_00\\): a Shine Sprite",
   "^\\[input\\] end$"
  ],

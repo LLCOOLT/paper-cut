@@ -1,7 +1,8 @@
 {
  "desc": "Chapter select 2.0 (the Lab chapters2) chapter 1 to its real end on this file's Mario: the Start menu > Modes > After the story > Chapter 1 opens its playbill page (A), A raises the curtain; the full run's chained segments play it; at its end the records (<user>/chapter_records.txt), the stamps (curtain call, no Game Over), the shared results screen (Leave picked), the file's story put back",
  "groups": [
-  "chapters2"
+  "chapters2",
+  "release"
  ],
  "versions": [
   "us"

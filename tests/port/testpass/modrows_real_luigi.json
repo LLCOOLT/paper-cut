@@ -1,7 +1,8 @@
 {
  "desc": "Mod browser in use, a real big .rar (PAPER LUIGI TTYD): offered, installed by keys, what it holds used (files read or textures registered) (third-party mod from https://gamebanana.com/mods/489771, downloaded by the tester into {testmods}; skipped when it isn't there; never committed)",
  "groups": [
-  "modrows_real"
+  "modrows_real",
+  "release"
  ],
  "versions": [
   "us"

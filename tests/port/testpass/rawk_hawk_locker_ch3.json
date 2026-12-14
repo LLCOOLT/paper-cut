@@ -2,7 +2,8 @@
  "desc": "Rawk Hawk in the locker room (#90): during chapter 3 (story 150, before the title match) the setting on adds nobody: the story's own Rawk Hawk scenes are untouched",
  "groups": [
   "t_postgame",
-  "rawk_hawk_locker"
+  "rawk_hawk_locker",
+  "release"
  ],
  "new": true,
  "versions": [

@@ -2,7 +2,8 @@
  "desc": "Paper Mario 64's Spin Dash (#51) in every direction in Rogueport's plaza (playtest1 report: spinning up the screen, Mario just stood): from a run with the stick held through the spin and past its end, the spin's pose is the back-facing set's (M_J_1BR) going away from the camera and the front set's (M_J_1B) otherwise",
  "groups": [
   "pm64",
-  "pm64_spin"
+  "pm64_spin",
+  "release"
  ],
  "versions": [
   "us"

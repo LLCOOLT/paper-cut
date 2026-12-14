@@ -31,7 +31,7 @@
     },
     "input": [
      "wait_peer here 6000",
-     "wait_peer !here 900000"
+     "wait_peer <here1 900000"
     ],
     "checked": false,
     "exit": "any"

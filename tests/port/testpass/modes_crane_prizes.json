@@ -1,6 +1,6 @@
 {
  "desc": "The post-game's crane prizes (X-Naut Fortress, aji_03, story 405): the coins' places hold the first batch (Super Shroom, Maple Syrup, Fire Flower, Thunder Rage, Honey Syrup, a coin)",
- "groups": ["modes", "rando"],
+ "groups": ["modes", "rando", "release"],
  "settings": {"pg_crane_prizes": 1},
  "env": {"TTYD_MAP": "aji_03", "TTYD_STORY": "405", "TTYD_EXIT_FRAMES": 700},
  "input": ["wait 300", "where items", "shot crane", "end"],

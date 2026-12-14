@@ -38,9 +38,9 @@
      "TTYD_SYNC_BACKGROUND_AT": "1500:1000:kill"
     },
     "input": [
-     "wait 1300",
+     "wait 400",
      "shot guest_before",
-     "wait 300"
+     "wait 3000"
     ],
     "relaunch": {
      "env": {

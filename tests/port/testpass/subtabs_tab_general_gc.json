@@ -1,9 +1,10 @@
 {
- "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, General as 4 pages, ZR through each with a still in the GameCube menu look, 16:9 (1280x720): the review stills",
+ "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, General as 6 pages, ZR through each with a still in the GameCube menu look, 16:9 (1280x720): the review stills",
  "groups": [
   "subtabs_b",
   "subtabs_b_tabs",
-  "subtabs_b_gc"
+  "subtabs_b_gc",
+  "release"
  ],
  "versions": [
   "us"
@@ -13,7 +14,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
-  "TTYD_EXIT_FRAMES": 2800,
+  "TTYD_EXIT_FRAMES": 3200,
   "TTYD_PAUSE_ROW": "General/Language/Text language",
   "TTYD_SHOT_FINAL": "1",
   "TTYD_LABS": "all"
@@ -44,18 +45,28 @@
   "press r",
   "wait 40",
   "shot s4",
+  "press r",
+  "wait 40",
+  "shot s5",
+  "press r",
+  "wait 40",
+  "shot s6",
   "end"
  ],
  "expect_shots": [
   "s1",
   "s2",
   "s3",
-  "s4"
+  "s4",
+  "s5",
+  "s6"
  ],
  "log_must": [
   "^\\[pause\\] row 'General/Language/Text\\ language': the cursor on it$",
   "^\\[pause\\] sub-tab Starting \\(by pad\\)",
   "^\\[pause\\] sub-tab Updates\\ and\\ help \\(by pad\\)",
+  "^\\[pause\\] sub-tab Your\\ settings \\(by pad\\)",
+  "^\\[pause\\] sub-tab Tips \\(by pad\\)",
   "^\\[pause\\] sub-tab More \\(by pad\\)",
   "^\\[input\\] end$"
  ],

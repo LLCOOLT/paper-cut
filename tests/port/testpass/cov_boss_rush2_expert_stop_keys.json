@@ -2,7 +2,8 @@
  "desc": "Lab boss_rush2, Expert tier stopped mid-run, by the keyboard alone (16:9): Rogueport's plaza: Start, the Settings tab, A: the Modes hub on Battles > Start Boss Rush 2.0 (TTYD_PAUSE_ROW); up to Difficulty, right twice: Expert; down to Start, Space, Space: the first boss's remix begins (Expert); fought (the auto-battler with god mode but no extra power: the fight, not the part under test) into its later phases; Start in the battle: Stop Boss Rush 2.0 asked, Start again: stopped, the file's pouch back, back in the plaza.",
  "groups": [
   "cov_060",
-  "lab_boss_rush2"
+  "lab_boss_rush2",
+  "release"
  ],
  "versions": [
   "us"

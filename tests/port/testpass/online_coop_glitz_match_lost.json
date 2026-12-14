@@ -1,5 +1,5 @@
 {
- "desc": "Online co-op through the Glitz Pit's Iron Clefts match (the full run's 44_yoshi_hatches, two players): the host fights it and loses (they can't be hurt before Yoshi), while the guest's copy of the host's scene came to the same fight, left it to the host and ran on as if it had won (its win's flags and ranking kept quiet, never sent). Once the host's fight is over the guest takes the host's whole progress, the loss, as the outcome it is (0.5.1 before: it kept the win's flags (F2393/2398/2475/2512) and ranking words until two digests in a row called it a DRIFT, netmatrix s51-001)",
+ "desc": "Online co-op through the Glitz Pit's Iron Clefts match (the full run's 44_yoshi_hatches, two players): the host fights it and loses (they can't be hurt before Yoshi), while the guest's copy of the host's scene came to the same fight, left it to the host and ran on as if it had won (its win's flags and ranking kept quiet, never sent). The guest then comes along into the host's fight, and the host's world (its mirror) undoes the guest's own win's changes: both end on the host's progress, the loss (0.5.1 before: it kept the win's flags (F2393/2398/2475/2512) and ranking words until two digests in a row called it a DRIFT, netmatrix s51-001)",
  "groups": [
   "online"
  ],
@@ -183,7 +183,8 @@
     ],
     "log_must": [
      "battle: this co-op guest's copy of the host's scene comes to a fight",
-     "co-op: this game's script went past a fight the host fought, and its story differs"
+     "battle \\d+: joining the other player's script battle with ",
+     "world: this game's own change to .* undone: the host's world"
     ]
    }
   ],
@@ -192,7 +193,7 @@
    "linked": true,
    "drift": true,
    "names": true,
-   "progress": false,
+   "progress": true,
    "same_where": true,
    "battle_ended": false
   },

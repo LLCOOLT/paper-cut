@@ -1015,3 +1015,15 @@ MOTIONS["M_F_2"] = {"end": 2, "keys": [(0, _STRIDE), (2, _STRIDE)]}
 MOTIONS["M_W_5"] = {"end": 40, "loop": True,
                     "tracks": dict(_walk_tracks(40, 10), pPlane16={"rz": [(0, -70.0), (40, -70.0)]},
                                    pPlane15={"rz": [(0, -80.0), (40, -80.0)]})}
+
+# hanging from both hands under a partner who carries him (Screamy's Float):
+# M_J_5B's arms straight up, the body stretched a little under them, legs
+# dangling and swinging in turn (SL_HANG, a 40-frame loop; the partner's
+# script asks for it by name)
+_HANG = dict(_UP, locator3={"ty": -0.4, "sy": 1.0625}, pPlane14={"rz": 8})
+MOTIONS["SL_HANG"] = {"end": 40, "loop": True, "keys": [
+    (0, dict(_HANG, locator4={"rz": -20, "ty": -0.4}, locator5={"rz": 12, "ty": -0.4}, locator2={"rz": 4})),
+    (20, dict(_HANG, locator4={"rz": 14, "ty": -0.4}, locator5={"rz": -18, "ty": -0.4}, locator2={"rz": -4},
+              pPlane14={"rz": 4})),
+    (40, dict(_HANG, locator4={"rz": -20, "ty": -0.4}, locator5={"rz": 12, "ty": -0.4}, locator2={"rz": 4})),
+]}

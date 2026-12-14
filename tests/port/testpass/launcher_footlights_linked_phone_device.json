@@ -28,7 +28,7 @@
  ],
  "log_must": [
   "^\\[add a game\\] said: Found Paper Mario: The Thousand-Year Door \\(US\\)\\. It's in your discs\\.$",
-  "^\\[launcher\\] your games: Paper Mario 64 linked, Super Paper Mario linked, the remake linked$"
+  "^\\[launcher\\] your games: Paper Mario 64 linked, Super Paper Mario linked, Sticker Star (?:not linked|hidden), the remake linked$"
  ],
  "exit": "any",
  "timeout": 90,

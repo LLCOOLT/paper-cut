@@ -2,7 +2,8 @@
  "desc": "Hide Toadsworth after the ending (#85, #92; Experimental hide_toadsworth), on: after the ending (story 405) Toadsworth is put away in gor_01 (below the floor, hidden, intangible: no talk). Mario walks up to the inn, where the GameCube game keeps him; the still shows the inn without him. Still: inn",
  "groups": [
   "t_postgame",
-  "hide_toadsworth"
+  "hide_toadsworth",
+  "release"
  ],
  "new": true,
  "versions": [

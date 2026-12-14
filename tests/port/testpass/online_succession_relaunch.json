@@ -9,7 +9,8 @@
  "backend": "headless",
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_LABS": "succession"
+  "TTYD_LABS": "succession",
+  "TTYD_SET_lab_succession": "1"
  },
  "online": {
   "link": "relay",
@@ -23,7 +24,8 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_SYNC_BACKGROUND_AT": "1500:0:crash"
+     "TTYD_SYNC_BACKGROUND_AT": "1500:0:crash",
+     "TTYD_SET_lab_succession": "1"
     },
     "relaunch": {
      "delay": 25,
@@ -56,7 +58,8 @@
      "wait 9000"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 9200
+     "TTYD_EXIT_FRAMES": 9200,
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "succession: the host's place is empty: this game takes the room",
@@ -75,7 +78,8 @@
      "wait 9000"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 9200
+     "TTYD_EXIT_FRAMES": 9200,
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "co-op: the host's game is back after"

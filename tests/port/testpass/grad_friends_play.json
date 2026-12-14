@@ -3,7 +3,8 @@
  "groups": [
   "labs_grad",
   "grad_friends",
-  "review"
+  "review",
+  "release"
  ],
  "backend": "headless",
  "env": {

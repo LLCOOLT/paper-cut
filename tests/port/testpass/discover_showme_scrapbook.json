@@ -19,7 +19,8 @@
   "TTYD_DISCOVER_POLL": "0",
   "TTYD_DISCOVER_READY": "scrapbook@30",
   "TTYD_EXIT_FRAMES": 3000,
-  "TTYD_PAUSE_ROW": "General/Updates and help/Things to try"
+  "TTYD_PAUSE_ROW": "General/Updates and help/Things to try",
+  "TTYD_SET_lab_scrapbook": "1"
  },
  "input": [
   "wait_seq 2 3000",

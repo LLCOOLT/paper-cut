@@ -9,7 +9,8 @@
  "backend": "headless",
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_LABS": "succession"
+  "TTYD_LABS": "succession",
+  "TTYD_SET_lab_succession": "1"
  },
  "online": {
   "link": "relay",
@@ -24,7 +25,8 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_EXIT_FRAMES": 2400
+     "TTYD_EXIT_FRAMES": 2400,
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "succession: player 2 told who comes after this host: players 2 3 0"
@@ -38,7 +40,8 @@
      "wait 9000"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 9200
+     "TTYD_EXIT_FRAMES": 9200,
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "succession: after the host: players 2 3 0 \\(this game player 2\\)",
@@ -58,7 +61,8 @@
      "wait 9000"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 9200
+     "TTYD_EXIT_FRAMES": 9200,
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "co-op: the host's game is back after"

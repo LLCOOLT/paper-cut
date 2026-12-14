@@ -21,7 +21,7 @@
   "press_until_control b 3000",
   "wait 60",
   "shot clip_start",
-  "goto -400 0 130",
+  "goto -200 0 330",
   "wait 30",
   "hold up 4",
   "wait 40",

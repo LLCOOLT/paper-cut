@@ -2,7 +2,8 @@
  "desc": "GitHub #60: a Switch Pro Controller (a virtual one, 057E:2009) as player 1 on a fresh user folder: the game's A, B, X and Y are on the buttons printed A, B, X and Y (its right, bottom, top and left ones), the page's defaults the same, the menus' confirm its A; the prompts draw those letters (TTYD_PADBIND_TEST=switch:attach)",
  "groups": [
   "menus",
-  "padbind"
+  "padbind",
+  "release"
  ],
  "versions": [
   "us"

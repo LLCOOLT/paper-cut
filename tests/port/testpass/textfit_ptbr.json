@@ -2,7 +2,8 @@
  "desc": "Every Settings page, row and choice in pt-BR, each text measured against its box (TTYD_TEXT_FIT)",
  "groups": [
   "world",
-  "textfit"
+  "textfit",
+  "release"
  ],
  "versions": [
   "us"

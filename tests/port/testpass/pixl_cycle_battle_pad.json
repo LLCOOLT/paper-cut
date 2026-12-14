@@ -1,5 +1,5 @@
 {
- "desc": "The battle's Change Partner with Pixls (controller): Koops out in the Rogueport Sewers; Mario's ring to Tactics, Change Partner: Goombella, Tippi, Tiptron, Koops, Thoreau, Barry (Thudley and Cudge on Bobbery and Vivian since the spread), each Pixl with its own icon; down to Barry and A: Barry in Koops's place",
+ "desc": "The battle's Change Partner with Pixls (controller): Koops out in the Rogueport Sewers; Mario's ring to Tactics, Change Partner: Goombella, Koops, Tippi, Thoreau, Dottie, Barry (Thudley and Cudge on Bobbery and Vivian since the spread), each Pixl with its own icon; down to Barry and A: Barry in Koops's place",
  "groups": [
   "pixl_cycle",
   "lab_spm_pixl_party"
@@ -43,6 +43,10 @@
   "dev pad 1 a 4",
   "dev wait 40",
   "shot partner_list",
+  "dev pad 1 down 4",
+  "dev wait 20",
+  "dev pad 1 down 4",
+  "dev wait 20",
   "dev pad 1 down 4",
   "dev wait 20",
   "dev pad 1 down 4",

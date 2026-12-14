@@ -2,7 +2,8 @@
  "desc": "Playtest (Continue not loading the last saved file): a save where quick resume makes no snapshot is Continue's from then on. Rogueport's snapshot, then Practice's Jump to chapter (ch1, no snapshots of a jumped game) and a save of file 1 in Petal Meadows: Continue (as the launcher's) loads that save, hei_00, never the Rogueport snapshot from before it",
  "groups": [
   "saves",
-  "resume"
+  "resume",
+  "release"
  ],
  "versions": [
   "us"

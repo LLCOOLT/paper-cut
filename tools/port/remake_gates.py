@@ -39,6 +39,9 @@ says what the view must hold; tone bands are wide because the remake's light is 
              in another language than the version's), map (no bone to hide/follow, a bad story gate), prim (a
              primitive not drawn)
   flickerlog (log) "lamps ...: set churn" or "light ...: state flicker" (the flicker detectors)
+  exit       (log) "doorcheck <room>: <exit> ... BLOCKED by ..." (remake_roaddoor.inc, on with TTYD_REMAKE_ROOMS_DEV or
+             TTYD_REMAKE_DOORCHECK): a GameCube road or door exit whose walk out crosses a remake wall or a record that
+             never opens, or a pipe with a remake lid over its mouth (Mario walks into a drawn wall)
   lightflip  (log) the room's remake light state changes more than 4 times in one run (flicker between states)
   nogc       the GameCube pair is blank (no evidence: a harness fault, FAIL until rerun)
   nocapture  a planned still missing; moved: the still is of another room (a walk went through an exit: harness,
@@ -46,7 +49,8 @@ says what the view must hold; tone bands are wide because the remake's light is 
 Feature rows (modes, menus, hubs: every shipped feature with remake on): a plan.json entry
 {"key": "<feature>.<state>", "room": <its map>, "area": "feat", "state", "cams": [...], "anymap": true} with rows
 <key>__gc / <key>__rm (remake off / on) goes through the same gates; anymap: a still on another map is no "moved".
-Allowances (--allow): lines "room[.state] gate reason..." (a reason is required): that gate is not a FAIL there.
+Allowances (--allow): lines "room[.state] gate reason..." (a reason is required): that gate is not a FAIL there;
+"room exit:<hit name> reason" passes that one exit only (an exit reviewed from its stills).
 
 Classes (for the FAIL table): black/tone -> lighting state; white/magenta/notex/texfail/blur -> material/missing
 texture; hole -> mapping/claims (geometry hidden or not drawn); flicker -> doubles/z-fight; mix -> all-or-nothing;
@@ -72,7 +76,7 @@ W, H, B = 480, 270, 8
 CLASS = {"hue": "material/alpha", "black": "lighting state", "tone": "lighting state", "white": "material/alpha", "magenta": "missing texture",
          "notex": "missing texture", "texfail": "missing texture", "blur": "missing texture",
          "hole": "mapping/claims", "map": "mapping/claims", "flicker": "doubles/z-fight", "mix": "all-or-nothing",
-         "lang": "text", "lightflip": "lighting state", "flickerlog": "doubles/z-fight", "prim": "material/alpha", "nocapture": "harness", "nogc": "harness", "moved": "harness", "gcmix": "GameCube drawn (mapping)"}
+         "lang": "text", "lightflip": "lighting state", "flickerlog": "doubles/z-fight", "prim": "material/alpha", "nocapture": "harness", "nogc": "harness", "moved": "harness", "gcmix": "GameCube drawn (mapping)", "exit": "mapping/claims"}
 
 # ------------------------------------------------------------------------------------------------ plan ---
 LOOK = re.compile(r"evt_mapobj_flag_onoff|evt_map_playanim|evt_mapobj_trans|evt_map_set_blend|evt_mapobj_color|"
@@ -242,7 +246,7 @@ def story_order():
             order.append(m)
     return order
 
-# the moving-camera flicker row (plan --flicker; flicker fixer's recipe, testpass flicker_las_29_light.json): a
+# the moving-camera flicker row (plan --flicker; the flicker row's recipe, testpass flicker_las_29_light.json): a
 # z-fight that only shows while the camera moves (las_29's kept GameCube floor sheets against the remake floor, ~200
 # events walking, none standing). 360 frames from `shot flk`, every frame shown, Mario walked right then back.
 FLK_FRAMES = 360
@@ -282,7 +286,7 @@ def plan(args):
     base = {"TTYD_SHOT_FINAL": "1", "TTYD_WINDOW_SIZE": args.size, "TTYD_AUTO_BATTLE": "1",
             "TTYD_AUTO_BATTLE_RUN": "1"}
     rmenv = dict(base, TTYD_REMAKE_ROOT=args.root, TTYD_REMAKE_MODELS="1", TTYD_REMAKE_MAPS="1",
-                 TTYD_REMAKE_FEETLOG="1")
+                 TTYD_REMAKE_FEETLOG="1", TTYD_REMAKE_DOORCHECK="1")
     entries, specs, cur = [], [], []
     for i, r in enumerate(rooms):
         room = r["room"]
@@ -507,10 +511,13 @@ LOGGATES = (
     ("mix", re.compile(r"\[remake3d\] (missing: \S+\.bfres\.zst|.*too little memory left for the remake room)")),
     ("map", re.compile(r"\[remake3d\] \S+: (no bone \S+ to (hide|follow)|bad story gate)")),
     ("prim", re.compile(r"\[remake3d\] \S+: primitive \d+ not drawn")),
-    # the flicker fixer's own detectors : a lamp set churning, a light state flickering
+    # the flicker row's own detectors : a lamp set churning, a light state flickering
     ("flickerlog", re.compile(r"^\[remake3d\] (lamps .*: set churn|light .*: state flicker)")),
+    # the exits' check: a GameCube exit the remake draws a wall or a shut record over (remake_roaddoor.inc)
+    ("exit", re.compile(r"^\[remake3d\] doorcheck \S+: .* BLOCKED by ")),
 )
 WORDS = re.compile(r"\[remake3d\] (\S+): words in (\S+) \(wanted (\S+);")
+EXIT_NAME = re.compile(r"doorcheck \S+: (\S+) ")  # (an exit gate line's hit name: per-exit allowances)
 
 
 LIGHT = re.compile(r"\[remake3d\] light (\S+): state (\S+), set")
@@ -858,6 +865,11 @@ def check(args):
             continue
         lg = log_gates(row_log(rmrow[0]))
         lg = {g: v for g, v in lg.items() if not allowed(allow, key, room, g)}
+        if "exit" in lg:  # (an exit reviewed as fine: "room exit:<its hit name> reason" in the allowances)
+            lg["exit"] = [ln for ln in lg["exit"] if not (EXIT_NAME.search(ln) and allowed(
+                allow, key, room, "exit:" + EXIT_NAME.search(ln).group(1)))]
+            if not lg["exit"]:
+                del lg["exit"]
         if e["state"] == "flk":
             gates = flk_gates(args.testpass, rmrow[0], gcrow[0] if gcrow else None)
             gates = {g: v for g, v in gates.items() if not allowed(allow, key, room, g)}

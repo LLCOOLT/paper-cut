@@ -2,7 +2,8 @@
  "desc": "A double recipe at Zess T.'s with her whole cooking scene (the Cookbook given, nothing cooked before, skip scenes off): a Super Shroom and Maple Syrup, both chosen in her item lists, cook into a Maple Super. No crash; the item windows and the dish's name show, and the dish is handed over (#115: 0.4.1 crashed in the item window's name lookup cooking a Maple Super)",
  "groups": [
   "world",
-  "cooking"
+  "cooking",
+  "release"
  ],
  "versions": [
   "us",
@@ -23,7 +24,8 @@
   "TTYD_TRACE_BUDGET": "100000"
  },
  "settings": {
-  "skip_scenes": 0
+  "skip_scenes": 0,
+  "zess_orders": 0
  },
  "input": [
   "wait 560",

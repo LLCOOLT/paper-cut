@@ -2,7 +2,8 @@
  "desc": "Coverage 0.6.0, story_mode: Battles play themselves (story_mode 1, saved: setup; the menu is grad_story_mode's). Petal Meadows' Goomba field (hei_02, story 405, Goombella), by pad: Mario walks on and a Goomba runs into him (no battle step), the battle then plays with no input: Mario's and Goombella's commands chosen for them, their action commands and the guards against the enemy's attacks automatic (TTYD_AC_LOG), the battle won and Mario back in the field. Shots: battle, partner_turn, won (the field after)",
  "groups": [
   "cov_060",
-  "lab_story_mode"
+  "lab_story_mode",
+  "release"
  ],
  "versions": [
   "us"

@@ -2,7 +2,8 @@
  "desc": "Lab large_text, the keyboard: Start > Settings > Accessibility > Large text (TTYD_PAUSE_ROW: the cursor on it) stepped right four times to 200%: the Settings page's rows and help box at the biggest size (shot settings_rows_200); the menu closed, Charlieton (remake_merchants on) walked to and spoken to with A: his message rewrapped at 200%, two lines a page, the window 35 taller, pages added (TTYD_LARGE_TEXT_LOG; shot window_200)",
  "groups": [
   "cov_060",
-  "lab_large_text"
+  "lab_large_text",
+  "release"
  ],
  "versions": [
   "us"

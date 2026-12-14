@@ -3,7 +3,8 @@
  "groups": [
   "menus",
   "launcher",
-  "pixls"
+  "pixls",
+  "release"
  ],
  "versions": [
   "us"

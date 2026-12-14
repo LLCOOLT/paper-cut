@@ -78,7 +78,7 @@ walk_to w_bero 1200              # muj_03, its top
 press_until_control a 3000
 walk_to w_bero 1500              # down and west through muj_03 and its battles: muj_02
 press_until_control a 6000
-walk_to w_bero 1500              # muj_01, the camp
+walk_to w_bero 3600              # muj_01, the camp (muj_02's walk west stalls for a while among its Monty Moles: 1500 ran out at -118 66, on 0.7.0-playtest-1 too)
 press_until_control a 6000
 walk_to npc マルコ 900
 press_until_story a 236 6000     # Flavio: Chuckola Cola for the admiral? A trade (236)

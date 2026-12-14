@@ -30,7 +30,7 @@
   "\\[music\\] BGM_STG0_GOR1: BGM_STG0_GOR1\\.ogg \\(32000 Hz\\)"
  ],
  "log_must_not": [
-  "can't be read"
+  "(?<! 0 )can't be read"
  ],
  "timeout": 180
 }

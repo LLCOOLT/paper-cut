@@ -46,21 +46,24 @@ MINE = {"gen_settings_paths.py", "gen_settings_docs.py", "gen_subtabs_rows.py"}
 # the 13 Settings tabs and their pages, in the order the plan shows them (section 2.3, with 9.1's names; the map
 # lists rows in today's order, so the order is kept here and checked against the map: Map.order_problems)
 ORDER = [
+    ("Presets", ["Presets"]),
     ("Adventure", ["Style and hero", "Twists", "Challenges", "Randomizer", "Remake rules",
                    "Difficulty and battle rules"]),
     ("Helpers", ["Speed", "Skip and rewind", "Travel and maps", "Saving and collecting", "Battle",
                  "Partners and badges"]),
-    ("Extras", ["Restored content", "Extra scenes", "After the story", "New badges and dishes", "Just for fun"]),
+    ("Extras", ["Restored content", "Story extras", "After the story", "New badges and dishes", "Just for fun", "Side jobs"]),
     ("Multiplayer", ["Co-op", "Brothers and teams", "Notes and echoes", "Online", "Online rooms"]),
-    ("Games and mods", ["Your games", "Paper Mario 64: link and partners", "Paper Mario 64: bosses and world", "Mods"]),
-    ("Tools", ["Timer", "Practice states", "Frames and RNG", "Edit the file", "Editors", "Streaming"]),
-    ("Display", ["Screen", "Frame rate", "Picture shape", "HUD and pop-ups"]),
+    ("Games and mods", ["Your games", "Remake", "Paper Mario 64", "PM64: foes and more", "Super Paper Mario",
+                        "Sticker Star", "Mods"]),
+    ("Tools", ["Timer", "Practice states", "Debug", "Edit the file", "Editors", "Streaming"]),
+    ("Display", ["Screen", "Frame rate", "Picture", "HUD and pop-ups"]),
     ("Graphics", ["Quality", "Remake look and HD", "Remaster and light", "Paper and 3D", "Loading and drivers"]),
     ("Audio", ["Volume", "Output", "Soundtrack"]),
     ("Controls", ["Controllers", "Rumble and light", "Touch layout", "Touch play", "Mouse and more"]),
-    ("Accessibility", ["Seeing", "Hearing and reading", "Action commands", "Mashing and speed", "Ways to play"]),
+    ("Accessibility", ["Seeing", "Hearing and reading", "Finding your way", "Action commands", "Battle info",
+                       "Ways to play"]),
     ("Saves", ["Saving", "Backups and sync", "Move to another device"]),
-    ("General", ["Language", "Starting", "Updates and help", "More"]),
+    ("General", ["Language", "Starting", "Updates and help", "Your settings", "Tips", "More"]),
 ]
 
 # rows the map does not list, and the row that owns them (a mode's own page, a panel's inner rows): the path takes

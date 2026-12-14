@@ -2,7 +2,8 @@
  "desc": "Super Paper Mario's Pixls as your partners (Labs spm_link, spm_pixl_party; Experimental) on the tester's own disc ($PAPERCUT_SPM_DISC; skipped without it): in Petal Meadows (hei_01) Koops' place is Thoreau's (a/FRY_throw): Mario below the Star Piece on the ledge, X: Thoreau flies out where Koops' shell would (Thoreau's grab: A_2A reaching, A_2B flying out, A_3B carrying it back), takes the Star Piece and brings it back (GSWF_HEI01_STAR_PIECE), Koops' own field code; Mario in control after; shots out, back, after",
  "groups": [
   "spm",
-  "spm_pixl_field"
+  "spm_pixl_field",
+  "release"
  ],
  "versions": [
   "us"

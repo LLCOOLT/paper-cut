@@ -15,7 +15,7 @@
   "TTYD_STORY_KICK_AFTER": "300",
   "TTYD_LABS": null,
   "TTYD_SET_lab_fewer_flashes": "1",
-  "TTYD_PAUSE_ROW": "Accessibility/Seeing/Calmer fades",
+  "TTYD_PAUSE_ROW": "Accessibility/Seeing/Less flashing",
   "TTYD_SHOT_FINAL": "1"
  },
  "settings": {
@@ -57,7 +57,7 @@
  "log_must": [
   "kick rel_tik__mahojin_event",
   "\\[rules\\] less flashing: a 150 ms flash toned down",
-  "\\[pause\\] row 'Accessibility/Seeing/Calmer fades': the cursor on it",
+  "\\[pause\\] row 'Accessibility/Seeing/Less flashing': the cursor on it",
   "^\\[input\\] end$"
  ],
  "timeout": 320,

@@ -1,7 +1,8 @@
 {
  "desc": "Action commands, attacks Automatic (#89): Power Bounce (the repeating jump players call Multibounce) on a normal enemy at Petal Meadows (hei_00, battle 4, kept alive with foe_hp 99). Every press lands for the player, and a normal enemy's own soft cap is far above a boss's, so before the fix Mario bounced forever; now he stops at a boss's cap of 10 and the partner's turn comes. Multibonk shares the same cap (mario_get_renzoku_count_max). The bounces in the log (TTYD_AC_LOG)",
  "groups": [
-  "ac_auto"
+  "ac_auto",
+  "release"
  ],
  "new": true,
  "versions": [

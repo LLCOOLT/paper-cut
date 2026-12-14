@@ -1,7 +1,8 @@
 {
  "desc": "upgrade, Labs carry-over: a playtest build's settings.txt with lab_item_wheel=0 keeps the Item wheel off (once), the features it has no lab_ line for are as the switch was off too",
  "groups": [
-  "upgrade"
+  "upgrade",
+  "release"
  ],
  "versions": [
   "us"

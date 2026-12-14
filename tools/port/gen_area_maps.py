@@ -118,8 +118,13 @@ def string_of(field):
     return m.group(1) if m else None
 
 
+INNER = set()  # (room, hit): a pipe end whose pair is in its own room (read_exits)
+
+
 def read_exits():
-    """(from room, hit name, to room or None) for every bero, by area."""
+    """(from room, hit name, to room or None) for every bero, by area. A bero with no next map whose next bero is
+    another of its own table's hits is one end of a pipe pair inside the room (gor_04's roof ledge, tik_01's pipes
+    behind the wall, the X-Naut Fortress's pipe maze): those go in INNER, never a way in from anywhere."""
     exits = []
     rooms = set()
     # (an area's rooms may be in more than one rel: Glitzville's arena, tou_03, is in tou2's)
@@ -141,6 +146,7 @@ def read_exits():
                     owner = owner.group(1) if owner else stem
                     if not re.fullmatch(r"[a-z]{3}_\d\d\w*", owner):
                         continue
+                    entries = []
                     for e in split_entries(body):
                         f = fields(e)
                         if len(f) < 13:
@@ -149,8 +155,13 @@ def read_exits():
                         nxt = string_of(f[11])
                         if not hit:
                             continue
+                        entries.append((hit, nxt, string_of(f[12])))
                         exits.append((room(owner), hit, room(nxt) if nxt else None))
                         rooms.add(room(owner))
+                    hits = {h for h, _, _ in entries}
+                    for hit, nxt, bero in entries:
+                        if not nxt and bero and bero != hit and bero in hits:
+                            INNER.add((room(owner), hit))
     return sorted(rooms), exits
 
 
@@ -262,6 +273,14 @@ def main():
         out.append('    {%d, "%s", "%s", %d, %d},' % (frm, hit, to, toi, d))
     out.append("};")
     out.append("const int portAreaExitCount = %d;" % len(exit_rows))
+    out.append("")
+    inner = [i for i, (frm, hit, _, _, _) in enumerate(exit_rows) if (room_rows[frm][0], hit) in INNER]
+    out.append("/* the exits that are one end of a pipe pair inside their own room (never a way in from elsewhere) */")
+    out.append("const int portAreaInnerExits[] = {")
+    for k in range(0, len(inner), 16):
+        out.append("    " + ", ".join(str(i) for i in inner[k:k + 16]) + ",")
+    out.append("};")
+    out.append("const int portAreaInnerExitCount = %d;" % len(inner))
     out.append("")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out))

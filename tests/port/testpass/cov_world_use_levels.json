@@ -29,7 +29,7 @@
   "wait_seq 2 3000",
   "press_until_control b 3000",
   "wait 60",
-  "goto 340 0 225",
+  "goto -145 0 300",
   "wait 30",
   "hold right 4",
   "wait 40",

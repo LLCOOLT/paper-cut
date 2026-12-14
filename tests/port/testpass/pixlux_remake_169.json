@@ -1,5 +1,5 @@
 {
- "desc": "Pixls easy to find in the remake menu look at 16:9 by a controller and the mouse ($PAPERCUT_REMAKE_DIR and $PAPERCUT_SPM_DISC; skipped without them): the remake Party page's looks row ('{Y} Pixls:' Goombella, Tippi, Tiptron), Y puts Tiptron on, a click on Tippi; then Koops' row (the remake's menus made first: remake2d_prepare's user folder)",
+ "desc": "Pixls easy to find in the remake menu look at 16:9 by a controller ($PAPERCUT_REMAKE_DIR and $PAPERCUT_SPM_DISC; skipped without them): the remake Party page of the Thousand-Year Door (no Next Look hint, Y puts no Pixl on), R to Super Paper Mario's first page and its second, right twice onto Tiptron (the page: Dottie, Barry, Tiptron), A brings her out in Goombella's place (the remake's menus made first: remake2d_prepare's user folder)",
  "groups": [
   "cov_060",
   "pixlux"
@@ -43,33 +43,42 @@
   "dev wait 50",
   "dev pad 1 a 4",
   "dev wait 40",
-  "shot 01_remake_row",
+  "shot 01_remake_ttyd",
   "dev pad 1 y 4",
   "dev wait 40",
-  "shot 02_remake_y_tiptron",
-  "dev click hint:look:1",
+  "shot 02_remake_y_refused",
+  "dev pad 1 r 4",
+  "dev wait 50",
+  "shot 03_remake_pixls_1",
+  "dev pad 1 r 4",
   "dev wait 40",
-  "shot 03_remake_click_tippi",
   "dev pad 1 right 4",
   "dev wait 50",
-  "shot 04_remake_koops",
+  "dev pad 1 right 4",
+  "dev wait 50",
+  "shot 04_remake_tiptron",
+  "dev pad 1 a 4",
+  "dev wait 120",
   "end"
  ],
  "expect_shots": [
-  "01_remake_row",
-  "02_remake_y_tiptron",
-  "03_remake_click_tippi",
-  "04_remake_koops"
+  "01_remake_ttyd",
+  "02_remake_y_refused",
+  "03_remake_pixls_1",
+  "04_remake_tiptron"
  ],
  "log_must": [
   "^\\[spm\\] TTYD_SPM_SOURCE: linked",
-  "^\\[pixl\\] Party tab: Tiptron in 1's place$",
-  "^\\[pixl\\] Party tab: Tippi in 1's place \\(the looks row\\)$",
+  "^\\[member\\] Party tab: no next look on Thousand-Year Door's page \\(Y\\)$",
+  "^\\[member\\] Party tab: page Super Paper Mario 1 \\([a-z]+\\)$",
+  "^\\[member\\] Party tab: page Super Paper Mario 2 \\([a-z]+\\)$",
+  "^\\[member\\] Party tab: Tiptron out \\(engine 1\\)$",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
   "not given to the game",
-  "\\[flows\\] (FAIL|STUCK)"
+  "\\[flows\\] (FAIL|STUCK)",
+  "^\\[(pm64|pixl)\\] Party tab: .* \\(Y\\)$"
  ],
  "timeout": 600,
  "user_from": "remake2d_prepare"

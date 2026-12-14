@@ -13,7 +13,7 @@
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_LABS": "adventure_numbers,-progress_hub",
+  "TTYD_LABS": "adventure_numbers,-progress_hub,-scrapbook",
   "TTYD_LANGUAGE": "it",
   "TTYD_TEXT_FIT": "{out}/fit.txt",
   "TTYD_TR_MISS": "{out}/tr_miss.txt"
@@ -29,7 +29,7 @@
   "until still 1200",
   "wait 20",
   "shot clip_start",
-  "story 70",
+  "story_played 70",
   "wait 200",
   "shot numbers_card",
   "key Space 4",

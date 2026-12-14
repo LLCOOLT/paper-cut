@@ -20,7 +20,8 @@
   "TTYD_PARTY": "1",
   "TTYD_STORY_KICK": "case:A_ie_02_f1_doa01",
   "TTYD_STORY_KICK_AFTER": 200,
-  "TTYD_EXIT_FRAMES": 4000
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_REMAKE_MODELS": "1"
  },
  "settings": {
   "remake_models_on": 1,

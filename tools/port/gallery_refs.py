@@ -3,7 +3,7 @@
 
   gallery_refs.py --dump DUMP --rtex DIR --out OUT [--map MAP.json] [--min medium|high] [--all]
 
-Reads DUMP/ui/gallery/<gallery>.bntx.zst with rtex.py (the remake owner's scratch texture tool, loaded from --rtex),
+Reads DUMP/ui/gallery/<gallery>.bntx.zst with rtex.py (a scratch texture tool, loaded from --rtex),
 crops each entry's panel and writes OUT/<room>__<state>.jpg plus OUT/gallery_map.json in the format
 refscore.py --gallery reads ({"room": {"image": ...}}): a room's "default" entry, else its first, at or above --min
 confidence (default high). --all also lists every entry in OUT/gallery_all.json. Local only: OUT holds the dump's
@@ -30,7 +30,7 @@ def main(argv):
     ap.add_argument("--width", type=int, default=1280)
     a = ap.parse_args(argv)
     sys.path.insert(0, a.rtex)
-    import rtex  # noqa: E402 (the owner's scratch tool)
+    import rtex  # noqa: E402 (a local scratch tool)
 
     with open(a.map, encoding="utf-8") as f:
         entries = json.load(f)["entries"]

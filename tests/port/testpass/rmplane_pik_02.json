@@ -1,7 +1,8 @@
 {
  "desc": "Remake rooms, the Plane Mode panel (playtest 11-26: the airplane panel was gone in remake rooms): Poshley Heights' (pik_02)'s panel (hikou) stays the GameCube's and draws, since the remake places its own panel from its scripts and its room has nothing there; Mario stands on it (its GameCube collision) and becomes a plane",
  "groups": [
-  "remake_rooms"
+  "remake_rooms",
+  "release"
  ],
  "versions": [
   "us"

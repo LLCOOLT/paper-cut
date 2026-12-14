@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag modesw_boss_rush (Boss rush's on/off switch in Field > Modes (its entrance in the world with it)): its row reached and changed by the keyboard alone (arrows, its A key and Esc), out to the field (4:3)",
+ "desc": "Feature modesw_boss_rush, out of Experimental (Boss rush's on/off switch in Field > Modes (its entrance in the world with it)): its row reached and changed by the keyboard alone (arrows, its A key and Esc), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",

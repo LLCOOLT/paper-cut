@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 bosses: in the story: Jr. Troopa stands in the plaza once Goombella has joined (Koops not: no Koopa Bros. at the harbour); Mario walks into him and it is an ORDINARY battle on his field NPC (no mode, no refight, no map change): his FIRST fight (5 HP, defence 0) at a level-1 Mario's 100%, the auto battler wins, Mario stays in the plaza, the fight is marked beaten, Goombario joins with his notice and Jr. Troopa is gone",
+ "desc": "Paper Mario 64 bosses: in the story: Jr. Troopa stands in the plaza once Goombella has joined (Koops not: no Koopa Bros. at the harbour); Mario walks up to and talks to him and it is an ORDINARY battle on his field NPC (no mode, no refight, no map change): his FIRST fight (5 HP, defence 0) at a level-1 Mario's 100%, the auto battler wins, Mario stays in the plaza, the fight is marked beaten, Goombario joins with his notice and Jr. Troopa is gone",
  "env": {
   "TTYD_PM64_ROM": "{pm64rom}",
   "TTYD_PM64_LOG": 1,
@@ -16,7 +16,8 @@
  "settings": {
   "pm64_partners": 1,
   "pm64_join": 1,
-  "pm64_bosses": 1
+  "pm64_bosses": 1,
+  "pm64_boss_places": 0
  },
  "input": [
   "wait 240",
@@ -25,7 +26,11 @@
   "hold down 4",
   "wait 30",
   "shot before",
-  "walk_to -470 330 600",
+  "goto -420 0 330",
+  "wait 30",
+  "walk_to npc pc_pm64_sb0 900",
+  "wait 20",
+  "press a",
   "wait_seq 2 20000",
   "until still 2400",
   "wait 20",
@@ -39,7 +44,7 @@
  ],
  "log_must": [
   "\\[pm64\\] story boss: Jr\\. Troopa waits in gor_01",
-  "\\[pm64\\] story boss: Jr\\. Troopa met \\(bump\\) in gor_01: an ordinary battle on its NPC",
+  "\\[pm64\\] story boss: Jr\\. Troopa met \\(talk\\) in gor_01: an ordinary battle on its NPC",
   "\\[pm64\\] boss version: Jr\\. Troopa's first fight",
   "\\[pm64\\] boss scaled: Mario level 1 against 1: 100% of PM64's own \\(Jr\\. Troopa: 5 HP of 5, defence 0 of 0\\)",
   "\\[pm64\\] story boss: Jr\\. Troopa won",

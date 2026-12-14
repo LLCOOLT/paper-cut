@@ -10,7 +10,8 @@
   "TTYD_MAP": "gor_01,s_bero",
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
-  "TTYD_LABS": "handoff"
+  "TTYD_LABS": "handoff",
+  "TTYD_SET_lab_handoff": "1"
  },
  "online": {
   "link": "relay",
@@ -25,7 +26,8 @@
      "TTYD_SYNC_PICK": 1,
      "TTYD_EXIT_FRAMES": 6600,
      "TTYD_ONLINE_ROW": "Pass the room...>Test Guest",
-     "TTYD_UI_OVERLAP": 1
+     "TTYD_UI_OVERLAP": 1,
+     "TTYD_SET_lab_handoff": "1"
     },
     "input": [
      "wait_peer here 6000",
@@ -98,7 +100,8 @@
     "role": "guest",
     "backend": "offscreen",
     "env": {
-     "TTYD_EXIT_FRAMES": 6600
+     "TTYD_EXIT_FRAMES": 6600,
+     "TTYD_SET_lab_handoff": "1"
     },
     "input": [
      "wait_peer here 6000",

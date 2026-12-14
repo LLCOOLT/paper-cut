@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 partners: Sushie at Rogueport's harbour (gor_00): X on the quay walking along it (no water ahead) is refused (the buzzer); facing the water, X hops Mario from the edge onto her back (as PM64's), he rides still, swims and comes back up onto the quay",
+ "desc": "Paper Mario 64 partners: Sushie at Rogueport's harbour (gor_00): Mario's last steps along the quay (no water that way), X beside the water still hops him from the edge onto her back into the water beside him (the nearest), as PM64's; he rides still, swims and comes back up onto the quay",
  "groups": [
   "pm64",
   "pm64_field"
@@ -30,12 +30,6 @@
   "hold left 4",
   "wait 10",
   "press x",
-  "wait 30",
-  "shot refused",
-  "hold down 3",
-  "wait 10",
-  "shot facing",
-  "press x",
   "wait 6",
   "shot hop_a",
   "wait 10",
@@ -55,7 +49,6 @@
   "end"
  ],
  "expect_shots": [
-  "refused",
   "hop_a",
   "boarded",
   "swim",
@@ -63,14 +56,14 @@
  ],
  "log_must": [
   "\\[pm64\\] Sushie in 6's place",
-  "\\[pm64\\] Sushie: refused, not on deep water, at .* in gor_00",
   "\\[pm64\\] Sushie: Mario hops onto her back from",
   "\\[pm64\\] Sushie: swimming",
   "\\[pm64\\] Sushie: Mario's pose on her back: M_Y_1",
   "\\[pm64\\] Sushie: ashore"
  ],
  "log_must_not": [
-  "\\[pm64\\] Sushie: Mario's pose on her back: M_[SWR]_"
+  "\\[pm64\\] Sushie: Mario's pose on her back: M_[SWR]_",
+  "\\[pm64\\] Sushie: refused"
  ],
  "timeout": 240
 }

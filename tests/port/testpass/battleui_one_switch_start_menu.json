@@ -2,7 +2,8 @@
  "desc": "One-switch play (one_switch 1, a 600 ms scan) in Rogueport (gor_01): a long hold of A (the switch) in the field opens the Start menu (Start); its tabs scan right on their own; a press enters the tab in focus and its page scans down; a long hold is back (B) to the tabs, another closes the menu",
  "groups": [
   "access",
-  "menus"
+  "menus",
+  "release"
  ],
  "versions": [
   "us",

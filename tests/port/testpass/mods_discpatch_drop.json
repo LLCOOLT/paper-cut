@@ -31,7 +31,7 @@
   "^\\[mods\\] recognise incoming/ttydplus_test\\.xdelta: yes kind 9 name \"ttydplus_test\" id \"local\\.disc\\.ttydplus-test\"",
   "^\\[mods\\] patch .*ttydplus_test\\.xdelta on .*\\(G8ME01\\): applied",
   "^\\[mods\\] whole disc ttydplus_test\\.xdelta: 1 files, 1 code, 0 removed",
-  "^\\[mods\\] install done: Installed ttydplus_test\\. Installed as a disc-file mod \\(1 files\\)\\. It also changes the game's code, which Paper Cut doesn't run.* The patched disc image isn't kept\\.",
+  "^\\[mods\\] install done: Installed ttydplus_test\\. Installed as a disc-file mod \\(1 files\\)\\. Nothing in its code files can apply in Paper Cut\\. 1 changes don't run in Paper Cut: not_imported\\.txt.* The patched disc image isn't kept\\.",
   "^\\[mods\\] page \\d+: local\\.disc\\.ttydplus-test on$",
   "^\\[mods\\] read /msg/US/aaa_00\\.txt: \\d+ bytes: synthetic text from a disc patch over aaa_00\\.txt",
   "^\\[input\\] practice mod remove local\\.disc\\.ttydplus-test: done$",

@@ -54,11 +54,11 @@ def _door(x, z):  # into a gor_02 house: in front of its door, A
 HOSTS = {
     "bill": ("gor_01", "goto 425 0 30", "hold up 4", "pc_we_bill"),
     "merlon": ("gor_02,w_bero", _door(-321, -10) + "|goto A_power_up", "hold up 4", "pc_we_merlon"),
-    "stage": ("gor_01", "goto 340 0 225", "hold right 4", "pc_we_stage"),
+    "stage": ("gor_01", "goto -145 0 300", "hold right 4", "pc_we_stage"),
     "notices": ("gor_02,w_bero", _door(250, 90) + "|goto A_i04_kunter", "hold up 4", "pc_we_notices"),
     "pit": ("tik_06", "goto -175 0 -110", "hold up 4", "pc_we_pit"),
-    "door": ("tik_05", "goto -400 0 130", "hold up 4", "pc_we_door"),
-    "clerk": ("tou_02", "goto 540 0 -75", "hold right 4", "pc_we_clerk"),
+    "door": ("tik_05", "goto -200 0 330", "hold up 4", "pc_we_door"),
+    "clerk": ("tou_02", "goto 215 0 60", "hold right 4", "pc_we_clerk"),
     "raid": ("tou_01,a_door_mon", "goto 150 50 -500", "hold up 4", "pc_we_raid"),
     "quiz": ("hei_07", "goto 169 0 55", "hold up 6", "pc_we_quiz"),
 }
@@ -126,9 +126,6 @@ def H(feature, state, host, downs, answer=None, tail=(), form=False, env=None, l
 
 def B(feature, state, base, cut=None):
     """a state an existing scenario already plays (its input, saves and env as they are)"""
-    from stashed_picks import stashed_name
-    if stashed_name(base) and not os.path.exists(os.path.join(SCEN, base + ".json")):
-        return (feature, state, {"_stashed": base})  # (a stashed Play as pick's row, retired: main leaves it out)
     s = json.load(open(os.path.join(SCEN, base + ".json"), encoding="utf-8"))
     s["desc"] = f"from {base}: " + s.get("desc", "")[:300]
     if cut:  # (a long base: only its first steps, then end)
@@ -204,9 +201,6 @@ STATES = [
     B("playas_bowser", "battle", "playas_look_bowser_battle_basic"),
     B("playas_peach", "parasol", "parasol_peach_field"),
     B("playas_peach", "parasol_battle", "parasol_peach_battle"),
-    B("playas_goombella", "field", "playas_look_goombella_field_moves"),
-    B("playas_yoshi", "field", "lgb_yoshi_pick__playas_look_yoshi_field_moves"),
-    B("playas_vivian", "battle", "playas_battle_vivian"),
     B("pm64", "battle", "pm64_battle_goombario"),
     B("pm64", "field", "pm64_field_bombette"),
     B("spm_pixl", "battle", "spm_pixl_battle_barry_real"),
@@ -283,12 +277,15 @@ STATES2 = [
 ]
 
 
-def L(lab, base, rm=None, strip=None, rm_over=None, rm_downs=None):
+def L(lab, base, rm=None, strip=None, rm_over=None, rm_downs=None, outlast=()):
     """an Experimental feature's remake gate, rf_<lab>.reach (third batch: every Lab):
     the graduation row that reaches and plays it, Lab on, as it is; for an online base, the remake in the game named
-    rm (the one that shows the feature). Its review clip and video check are left out (a GIF's size is no reach
+    rm (the one that shows the feature; outlast: the other games that must wait for it to leave, never end first).
+    Its review clip and video check are left out (a GIF's size is no reach
     fail), and a game with no still of its own gets one at its end ("reach") so the pair has a still to match"""
     f, st, s = O(lab, "reach", base, rm=(rm,)) if rm else B(lab, "reach", base)
+    if outlast:
+        s["_online"]["outlast"] = list(outlast)
     s.pop("clip", None)
     s.pop("video_check", None)
     for t in [s] + list((s.get("online") or {}).get("players") or []):  # (the clip's own burst lines go with it)
@@ -360,8 +357,7 @@ STATES3 = [
     L("fewer_flashes", "grad_fewer_flashes"),
     L("file_backups", "grad_file_backups"),
     L("friends", "grad_friends_play", rm="host"),
-    L("goombella", "lgb_goombella_play"),
-    L("handoff", "grad_handoff_play", rm="host"),
+    L("handoff", "grad_handoff_play", rm="host", outlast=("guest",)),
     L("hide_toadsworth", "hide_toadsworth_story"),
     L("hub", "grad_hub_play", rm="host"),
     L("item_wheel", "grad_item_wheel"),
@@ -397,7 +393,6 @@ STATES3 = [
     L("special_bowser", "special_v2_sweep_bowser"),
     L("special_more", "special_v2_sweep_scenes"),
     L("special_peach", "special_v2_sweep_peach"),
-    L("spm_heroes", "lgb_spm_heroes_play"),
     L("spm_link", "lgb_spm_link_play"),
     L("spm_pixl_party", "lgb_spm_pixl_party_play"),
     L("spm_pixls", "lgb_spm_pixls_play"),
@@ -411,11 +406,9 @@ STATES3 = [
     L("title_modes", "lab_title_modes_play"),
     L("translations", "grad_translations"),
     L("turn_order", "grad_turn_order"),
-    L("vivian_pick", "lgb_vivian_pick_play"),
-    L("yoshi_pick", "lgb_yoshi_pick_play"),
     L("your_games", "yourgames_all_43_en"),
     L("remaster", "grad_remaster"),
-    # (the owner's must-graduate 64 include the remake's own Labs and the texture ones: each reached as its
+    # (the must-graduate set includes the remake's own Labs and the texture ones: each reached as its
     # graduation row does, in both builds; the judge looks at sanity, not the remake look)
     # (their rows turn the remake key on themselves and check it and its models: in __gc the key is off and in
     # __rm already on, so those checks go; the stills and the row's end stay)
@@ -472,7 +465,7 @@ STATES3 = [
     L("badge_sources", "bv2_source_line"),
     L("colour_sync", "mp_online_colours_3p", rm="host"),
     L("archipelago_tab", "ap_client_standin"),
-    L("outlines", "cosmetic_outline_peach"),  # (was Goombella's: a stashed pick, labs.h; Peach's is the same row)
+    L("outlines", "cosmetic_outline_peach"),
     L("pm64_extras", "pm64_extras_board"),
     L("play_as_060", "playas_block_reach_mario"),
 ]
@@ -513,6 +506,10 @@ SHIPS_OFF = {"badge_sources.reach": "badge_stall", "badge_stall.reach": "badge_s
 # the probe on, never a player's: fin060r S30)
 NO_FEETLOG = {"levels.reach"}
 
+# an online remake row's other games: their wait for the remake game to leave (frames of theirs, about 10 minutes of
+# a TTYD_FAST game's in a room; the row's timeout ends it sooner)
+OUTLAST_FRAMES = 30000
+
 
 def variant(s, kind, key=None):
     v = copy.deepcopy(s)
@@ -536,6 +533,17 @@ def variant(s, kind, key=None):
         labs = [x.strip() for x in str(t["env"].get("TTYD_LABS") or "").split(",") if x.strip()]
         if labs and labs[0] != "all" and "none" not in labs:
             t["env"]["TTYD_LABS"] = ",".join(labs + [i for i in REMAKE_LOOK_LABS if i not in labs and "-" + i not in labs])
+        if ol and on and t is not v and not lit and isinstance(t.get("input"), list):
+            # (the remake game runs far slower than this one: this one's wait for it to leave is its wall time, never
+            # the GameCube pair's frames, and one named in outlast waits for it too. Ended first, the remake game saw
+            # it leave and failed ("left the room"), or it gave up its wait (exit 5) and its connection reset under
+            # the remake game: rf_handoff / rf_lua_party .reach__rm, RC 0.7.0)
+            inp = [re.sub(r"^wait_peer !here \d+$", "wait_peer !here %d" % OUTLAST_FRAMES, str(x).strip())
+                   if str(x).strip().startswith("wait_peer !here") else x for x in t["input"]]
+            if t.get("role") in ol.get("outlast", ()) and not any(str(x).strip().startswith("wait_peer !here")
+                                                                  for x in inp):
+                inp = [x for x in inp if str(x).strip() != "end"] + ["wait_peer !here %d" % OUTLAST_FRAMES]
+            t["input"] = inp
         if lit:
             t["env"].update(RM_ENV)
             if key in NO_FEETLOG:
@@ -577,11 +585,8 @@ def main():
     check = "--check" in sys.argv
     want = {}
     entries = []
-    from stashed_picks import stashed  # (a stashed Play as pick's states: no pair, no plan entry; files dropped)
     for batch, group in ((STATES, GROUP), (STATES2, GROUP + "2"), (STATES3, GROUP + "3")):
         for feature, state, s in batch:
-            if stashed(s) or s.get("_stashed"):
-                continue
             key = f"{feature}.{state}"
             s["_group"] = group
             room = str((s.get("env") or {}).get("TTYD_MAP") or "gor_01").split(",")[0]

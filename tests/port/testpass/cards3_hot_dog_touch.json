@@ -2,7 +2,8 @@
  "desc": "Card players across the journey: Hot dog vendor (tou_01) talked to, Play cards chosen by touch, the duel on the stage to its end, back in the room their line and the signature card Hot Dog Lakitu said; the Journal's Card players book: the record (1 beaten), the area's page with them beaten 1-0",
  "groups": [
   "cards3",
-  "cards3_play"
+  "cards3_play",
+  "release"
  ],
  "versions": [
   "us"

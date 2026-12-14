@@ -1,5 +1,5 @@
 {
- "desc": "Remake menus's pieces always shown (owner 11-27): Remake menus On (not Custom), its row in Start > Settings > Graphics, A opens its panel and every piece's switch is there (still panel_on); Down to the first piece and Right turns it off, which turns the row to Custom (still panel_custom, the log's 'menus custom')",
+ "desc": "Remake menus's pieces always shown: Remake menus On (not Custom), its row in Start > Settings > Graphics, A opens its panel and every piece's switch is there (still panel_on); Down to the first piece and Right turns it off, which turns the row to Custom (still panel_custom, the log's 'menus custom')",
  "groups": [
   "remake_split",
   "remake_subrows"

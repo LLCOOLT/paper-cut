@@ -12,7 +12,8 @@
  "env": {
   "TTYD_MAP": "gor_01,s_bero",
   "TTYD_STORY": "21",
-  "TTYD_PARTY": "1"
+  "TTYD_PARTY": "1",
+  "TTYD_SET_lab_succession": "1"
  },
  "online": {
   "link": "relay",
@@ -29,7 +30,8 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_MIX_BACKENDS": "1"
+     "TTYD_MIX_BACKENDS": "1",
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "quit: the app closes on purpose: this game leaves the room first",
@@ -50,7 +52,8 @@
      "wait 1200"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 5200
+     "TTYD_EXIT_FRAMES": 5200,
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "succession: the host left and named this game: this game takes the room",
@@ -74,7 +77,8 @@
      "wait 1200"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 5200
+     "TTYD_EXIT_FRAMES": 5200,
+     "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "handoff: said: .* hosts the room now\\."

@@ -14,7 +14,7 @@
   "TTYD_MAP": "gor_01,s_bero",
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
-  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_EXIT_FRAMES": 7000,
   "TTYD_HUB_JOIN": "gor",
   "TTYD_LABS": "hub"
  },
@@ -28,11 +28,11 @@
    {
     "role": "host",
     "input": [
-     "wait 19900"
+     "wait 6900"
     ],
     "env": {
      "TTYD_SYNC_HOST_ROOM": null,
-     "TTYD_HUB_EMOTE_AT": "300:0"
+     "TTYD_HUB_EMOTE_AT": "1500:0"
     },
     "log_must": [
      "\\[hub\\] joined gor1 as walker \\d+ \\(of 16\\)",
@@ -52,11 +52,11 @@
      "until still 1200",
      "wait 20",
      "hold right 55",
-     "wait 19600"
+     "wait 6600"
     ],
     "env": {
      "TTYD_SYNC_JOIN_ROOM": null,
-     "TTYD_HUB_SAY_AT": "12000:12:0"
+     "TTYD_HUB_SAY_AT": "4000:12:0"
     },
     "log_must": [
      "\\[hub\\] joined gor1",
@@ -77,6 +77,6 @@
    "names": false
   }
  },
- "timeout": 420,
+ "timeout": 600,
  "new": true
 }

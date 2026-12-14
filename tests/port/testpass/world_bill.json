@@ -19,9 +19,7 @@
   "press_until_control b 3000",
   "wait 60",
   "shot clip_start",
-  "goto 425 0 30",
-  "wait 30",
-  "hold up 4",
+  "walk_to npc ロテン２ 900",
   "wait 40",
   "press a",
   "wait 150",
@@ -42,7 +40,7 @@
   "menu"
  ],
  "log_must": [
-  "\\[world\\] pc_we_bill in gor_01: placed at",
+  "\\[world\\] pc_we_bill in gor_01: the game's own host, its offer on",
   "\\[world\\] pc_we_bill: talk",
   "\\[world\\] pc_we_bill: This week, the Start menu next",
   "\\[world\\] the Start menu on Modes, Daily, This week",

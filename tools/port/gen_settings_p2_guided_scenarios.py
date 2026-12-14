@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes Settings Plan 2's guided steps' scenarios (tests/port/testpass/setp2b_*.json, group "settings_p2b"),
-each on a phone (the touch build, a 19.5:9 phone in landscape), as the owner sees them:
+each on a phone (the touch build, a 19.5:9 phone in landscape), as a player sees them:
 
   setp2b_g1_search_touch      G1: the Start menu's Settings front page, its last button "Search settings..."
                               (the cursor on it), A: the game's keyboard with "camera" typed ($TTYD_SETTINGS_SEARCH),

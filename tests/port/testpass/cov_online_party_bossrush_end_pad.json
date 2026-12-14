@@ -2,7 +2,8 @@
  "desc": "Party games online, Boss rush to its result (Labs online_party; a relay room in Rogueport's plaza, the adventure together): the host's controller opens Start > Multiplayer > Party..., steps the pictures to Boss rush, sets Start at to its last boss (A fifteen times on the row: left and right do nothing there, a bug reported; the Shadow Queen, no PM64 bosses linked) and starts it; host and guest fight it together (auto battle, god mode: the fight's play is not the part) to the rush's result, no TTYD_MODE_STOP; the room goes back to the adventure, both settled. Checked: the picture pick (pick 12, arg 15), the last step's battle, the clock stopped at the result and the win, the guest loading the shared battle and its end, back to the adventure on both. Shots: Party..., the Boss rush picture, Start at, the answer, both fights, the result.",
  "groups": [
   "cov_060",
-  "lab_online_party"
+  "lab_online_party",
+  "release"
  ],
  "versions": [
   "us"

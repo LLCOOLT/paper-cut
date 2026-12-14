@@ -48,7 +48,8 @@ LANGS = gen_lang.LANGS + ["ja_game"]
 # other programs' menus, named as their first name (LiveSplit's Control > Start Server, macOS's System Settings)
 EXTERNAL = {"Control", "System Settings", "Edit Layout, add Control"}
 # texts that name another program's places (iOS's Settings app)
-EXEMPT = ("Settings > Privacy > Photos", "Settings, System, Display")
+EXEMPT = ("Settings > Privacy > Photos", "Settings, System, Display",
+          "Found %s (Paper Mario 64).")  # (a partner of that game, not a tab)
 
 ARROW = re.compile(r" (?:>|›) ")
 # a path written with commas: "Settings, Adventure, Style and hero", "in Settings: Multiplayer"

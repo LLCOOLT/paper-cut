@@ -2,7 +2,8 @@
  "desc": "Coverage 0.6.0, remake_maps: the remake look On (saved: setup; Remake maps on by its own key), pad: Start > Settings > Graphics > Remake look (the cursor put on it: TTYD_PAUSE_ROW; the old Remake look quality row is its On, lighter since 0.6.0) stepped from On to On, lighter (Light), the menu closed, the next room entered (quality from the next room); then back to On (Auto: High on a PC) the same way and the room walked back into: stills of each",
  "groups": [
   "cov_060",
-  "lab_remake_maps"
+  "lab_remake_maps",
+  "release"
  ],
  "versions": [
   "us"
@@ -32,7 +33,8 @@
   "texture_remake_battle": 0,
   "texture_remake_tattle": 0,
   "playable_luigi": 0,
-  "remake_look": 1
+  "remake_look": 1,
+  "try_changes": 0
  },
  "input": [
   "wait_seq 2 3000",

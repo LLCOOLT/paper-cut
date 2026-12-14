@@ -6,7 +6,8 @@
 # A_ie3_door3 at 234 -102) since the Twilight Town hint: his bed's side (A_w_bed, a diagonal face from 339 -158
 # to 389 -108, case FRONT_A) answers A only when Mario faces it, north-east, from its south-west (walk_to
 # A_w_bed stop, then the stick at 45 degrees): "bounce on it?" yes ten times (the default answer), White wakes
-# (3876). Poshley Heights (fast travel): Goldbob (ナリキンパパ, pik_00, -195 350; from the west, Mama stands east of
+# (3876). Poshley Heights (fast travel: the Excess Express ride since 12-01, Mario walked out on the station's
+# platform (pik_00 n_bero, y 60): down its stairs at x 9, then round the villa to the west): Goldbob (ナリキンパパ, pik_00, -195 350; from the west, Mama stands east of
 # him) asks what Mario would pay: everything (stg7_pik_04_yn:3), yes five times: the approval (3874, 355). The
 # hooks answer the choices: after A, `press_until_control cdown` (an A of the script's own would take the first
 # option). Back in Fahr Outpost the mayor (Bobbery out) has the cannon put online (356); in bom_01 he fires it:
@@ -33,7 +34,10 @@ wait 30
 travel 6                         # Poshley Heights
 wait_map pik_00 3000
 press_until_control a 3000
-walk_to -200 300 1500
+walk_to 9 -200 900                # (the ride walks Mario out on the station's platform: its stairs, south)
+walk_to 9 -30 600
+walk_to -100 280 900
+walk_to -200 300 600
 walk_to -230 345 300             # west of Goldbob
 walk_to npc ナリキンパパ 300
 where

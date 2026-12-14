@@ -3,7 +3,8 @@
  "groups": [
   "gfx",
   "bugs",
-  "gpu_robust"
+  "gpu_robust",
+  "release"
  ],
  "versions": [
   "us"

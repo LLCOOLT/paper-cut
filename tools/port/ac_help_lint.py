@@ -35,6 +35,37 @@ HELP_KIND = {
     "pixl_ac_aim": "aim",
     "pixl_ac_fill": "fill_a",
 }
+# What each PM64 move's command must be: PM64's own (its MSG_Menus_MoveTip_*, battle/action_cmd/*.c), or where
+# TTYD has no such command the nearest it has (the help text then says what that one asks). Every PM64 move's
+# script must run this kind and its help text must be about exactly this kind (no SAME stand-ins): a text that
+# fits the command but not PM64's, or a command that isn't PM64's, both fail.
+PM64_EXPECT = {
+    # Press A right before striking / landing (action_cmd/jump.c)
+    "sHeadbonkEvt": "timing_a", "sMultibonkEvt": "timing_a", "sSkyDiveEvt": "timing_a",
+    # Push the stick left and release it when the star lights up (hammer.c); Shell Shot's push-left-to-aim
+    # (TTYD has no aiming release: the same held-left gauge)
+    "sShellTossEvt": "left_gauge", "sPowerShellEvt": "left_gauge", "sBellyFlopEvt": "left_gauge",
+    "sShellShotEvt": "left_gauge",
+    # Press A repeatedly (dizzy_shell.c, bomb.c, air_lift.c, power_shock.c)
+    "sDizzyShellEvt": "mash_a", "sBombEvt": "mash_a", "sPowerBombEvt": "mash_a", "sMegaBombEvt": "mash_a",
+    "sAirLiftEvt": "mash_a", "sPowerShockEvt": "mash_a",
+    # Push the stick left repeatedly (fire_shell.c, air_raid.c, spiny_surge.c, smack.c, spook.c)
+    "sFireShellEvt": "release_left", "sAirRaidEvt": "release_left", "sSpinySurgeEvt": "release_left",
+    "sSmackEvt": "release_left", "sSpookEvt": "release_left",
+    # Hold A down and release it when the star lights up (body_slam.c)
+    "sBodySlamEvt": "hold_a", "sElectroDashEvt": "hold_a",
+    # Hold then tap A to power up, but don't let it reach the edge (squirt.c)
+    "sSquirtEvt": "fill_a",
+    # Press A as the light lights up, three times (three_chances.c): Mini-Egg's three lights
+    "sWaterBlockEvt": "ac20", "sTurboChargeEvt": "ac20", "sCloudNineEvt": "ac20",
+    # Press the buttons as shown (tidal_wave.c)
+    "sTidalWaveEvt": "buttons",
+    # Press A and B together repeatedly (mega_shock.c, hurricane.c): TTYD's gauge has no together; A and B by turns
+    "sMegaShockEvt": "mash_ab", "sHurricaneEvt": "mash_ab",
+    # Move the cursor with the stick and aim at the target (lakilester.c's Spiny Flip)
+    "sSpinyFlipEvt": "aim",
+}
+
 # kinds a text fits as well as its own (the same thing to do on screen)
 SAME = {
     ("signal_a", "timing_a"),  # "Press A when the light comes on": the timed A lit as the cue
@@ -355,7 +386,14 @@ def main():
                 tag = game["partyWeapon_NokotarouTsuranukiKoura"][0]
         want = sorted(tag_kinds.get(tag, set())) if tag else []
         ok, why = True, ""
-        if tag is None and kinds:
+        pm = PM64_EXPECT.get(script)
+        if kinds and pm is None:
+            ok, why = False, "runs %s; PM64_EXPECT has no command for it" % ",".join(kinds)
+        elif pm is not None and pm not in kinds:
+            ok, why = False, "runs %s, not PM64's %s" % (",".join(kinds), pm)
+        elif pm is not None and pm not in want:
+            ok, why = False, "help %s (%s) is not about PM64's %s" % (tag, ",".join(want) or "?", pm)
+        elif tag is None and kinds:
             ok, why = False, "no help text, runs " + ",".join(kinds)
         elif tag is not None and not kinds:
             ok, why = False, "help %s, runs no command" % tag

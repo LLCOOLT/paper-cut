@@ -286,7 +286,7 @@ again("moderun_chapter", "chapter1_end", "Chapter select (chapter 1 to its end)"
 
 
 # --- Director's Cut's rooms ----------------------------------------------------------------------------
-# All after the story (405), where the owner looked and saw nothing new: each row walks to the restored thing
+# All after the story (405), where a look found nothing new: each row walks to the restored thing
 # itself (walk_to npc: its name in the map's setup) and proves it by its own log line, its battle there and stills.
 # The rooms: the setup files on the disc (m/<map>/s) and the RELs' battle databases (rels/*/src/data/battle).
 def dc_battle(room):

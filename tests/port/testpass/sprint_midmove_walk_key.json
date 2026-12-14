@@ -1,5 +1,5 @@
 {
- "desc": "Sprint pressed mid-walk (owner 11-24: it only worked from standing): Mario walks, Left Shift (Sprint's default key) pressed and held while he walks: within a few frames he walks 150% fast (speed 1.50); let go while still walking: back to 1.00",
+ "desc": "Sprint pressed mid-walk (it only worked from standing): Mario walks, Left Shift (Sprint's default key) pressed and held while he walks: within a few frames he walks 150% fast (speed 1.50); let go while still walking: back to 1.00",
  "groups": [
   "sprint_midmove"
  ],

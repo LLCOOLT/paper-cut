@@ -27,7 +27,6 @@
   "press_until_seq start 6 1200",
   "wait 420",
   "wait 600",
-  "press a",
   "wait 300",
   "shot files",
   "press a",

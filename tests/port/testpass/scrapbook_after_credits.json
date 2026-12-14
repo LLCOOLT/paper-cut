@@ -18,7 +18,7 @@
  },
  "input": [
   "wait 300",
-  "story 405",
+  "story_played 405",
   "wait 200",
   "shot adventure_card",
   "wait 1300",

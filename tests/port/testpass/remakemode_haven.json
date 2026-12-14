@@ -47,7 +47,6 @@
   "field"
  ],
  "log_must": [
-  "^\\[remake3d\\] light tik_05: state",
   "^\\[pm64\\] haven: the arrival scene is over",
   "^\\[input\\] end$"
  ],

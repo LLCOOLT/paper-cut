@@ -1,5 +1,5 @@
 {
- "desc": "the Paper Mario 64 partners on in one game only: refused with the PM64 note",
+ "desc": "the Paper Mario 64 partners on in one game only: refused with the PM64 link note (protocol 13: the guest has no ROM linked)",
  "groups": [
   "online"
  ],
@@ -24,7 +24,7 @@
      "TTYD_SYNC_PICK": -1
     },
     "log_must": [
-     "Paper Mario 64 partners are on in one game"
+     "Paper Mario 64 linked"
     ]
    },
    {
@@ -33,7 +33,7 @@
      "wait 800"
     ],
     "log_must": [
-     "Paper Mario 64 partners are on in one game"
+     "Paper Mario 64 linked"
     ]
    }
   ],

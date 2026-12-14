@@ -1,5 +1,5 @@
 {
- "desc": "Feet on stairs (owner 11-27, 'collision on stairs and everything still wrong'), the GameCube look: Rogueport: into Podley's bar and up its stairs along the west wall to the inn (stills on the stairs' foot, middle and top), then out to the plaza's door step (y 8). Mario's feet must sit on the treads as in the GameCube look's twin row (feet_stairs_gor01_gc); the pair is judged side by side",
+ "desc": "Feet on stairs (reported: 'collision on stairs and everything still wrong'), the GameCube look: Rogueport: into Podley's bar and up its stairs along the west wall to the inn (stills on the stairs' foot, middle and top), then out to the plaza's door step (y 8). Mario's feet must sit on the treads as in the GameCube look's twin row (feet_stairs_gor01_gc); the pair is judged side by side",
  "groups": [
   "feet_stairs"
  ],

@@ -39,7 +39,7 @@
   "dev finger tab:settings",
   "dev wait 60",
   "shot labs_off",
-  "dev finger row:Remake_menus",
+  "dev finger vrow:Remake_menus",
   "dev wait 20",
   "dev wait 20",
   "shot labs_on",

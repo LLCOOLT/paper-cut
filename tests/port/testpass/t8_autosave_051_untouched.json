@@ -1,7 +1,8 @@
 {
  "groups": [
   "cov_060_fresh",
-  "t8_upgrade"
+  "t8_upgrade",
+  "release"
  ],
  "versions": [
   "us"

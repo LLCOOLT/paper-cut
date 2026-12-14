@@ -124,6 +124,9 @@ LABS = {
                         must_not=[r"\[search\] open"], words=True, draws=True, parity=True,
                         off_note="Y on the Items page opens no Find page, and no Find hint shows"),
     "item_wheel": dict(switch="Item wheel", base="qol060_item_wheel_r_hold", how="menu", own_row_switch=True,
+                       # (on by default since it graduated: saved Off as a player who turned it off, so the play's
+                       # press turns it on and the OFF run is really off; unsaved, the press turned it OFF)
+                       settings={"item_wheel": 0},
                        must_not=[r"\[itemwheel\] open", r"Item wheel: "], words=True, draws=True,
                        off_note="R held in the field is the game's own: no ring, no notice"),
     "quests": dict(switch="Map pins and quests", base="qol060_journal_pins_quests", how="menu",

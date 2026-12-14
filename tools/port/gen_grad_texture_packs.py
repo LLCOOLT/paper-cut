@@ -162,7 +162,8 @@ def parity(kind):
         row = lambda r: f"dev {point} row:{r.replace(' ', '_')}"  # noqa: E731
         way = start + [f"dev {point} tab:settings", "dev wait 80", f"dev {point} tab:settings", "dev wait 60",
                        "shot form", row("Loose textures"), "dev wait 20", "shot pack_on", row("Loose textures"),
-                       "dev wait 60", "shot pack_off", row("Loose textures"), "dev wait 60", "shot pack_back",
+                       # (apart: a second press on the cursor's row within 240 frames is taken as the first's)
+                       "dev wait 250", "shot pack_off", row("Loose textures"), "dev wait 60", "shot pack_back",
                        row("Reload the packs"), "dev wait 20", row("Reload the packs"), "dev wait 40",
                        "shot reloaded"]
         if kind == "mouse":

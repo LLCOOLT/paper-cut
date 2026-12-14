@@ -2,7 +2,8 @@
  "desc": "GitHub #79's class: every way into every room of the Palace of Shadow, Grodus's hall, the stairs and the throne room too (rooms to walk once the game is beaten) by fast travel at story 406, each trip landing with Mario in control; no room the game lets Mario walk to after the ending may be refused",
  "groups": [
   "travel",
-  "travel_sweep"
+  "travel_sweep",
+  "release"
  ],
  "versions": [
   "us"

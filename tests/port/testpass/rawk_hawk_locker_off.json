@@ -2,7 +2,8 @@
  "desc": "Rawk Hawk in the locker room (#90), off (the default): nobody added in tou_08 after the ending",
  "groups": [
   "t_postgame",
-  "rawk_hawk_locker"
+  "rawk_hawk_locker",
+  "release"
  ],
  "new": true,
  "versions": [

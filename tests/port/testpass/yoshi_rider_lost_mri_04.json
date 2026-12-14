@@ -3,7 +3,8 @@
  "groups": [
   "world",
   "partners",
-  "yoshi_field"
+  "yoshi_field",
+  "release"
  ],
  "versions": [
   "us"

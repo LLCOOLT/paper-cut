@@ -16,7 +16,8 @@
   "speedrun_timer": 1,
   "window_w": 540,
   "window_h": 1170,
-  "widescreen": 0
+  "widescreen": 0,
+  "obs_overlay_port": 18952
  },
  "env": {
   "TTYD_MAP": "gor_01",
@@ -57,7 +58,7 @@
  "log_must": [
   "^\\[settings\\] focus: OBS overlay$",
   "^\\[settings\\] set OBS overlay: 1$",
-  "\\[obs\\] overlay at http://127\\.0\\.0\\.1:18934/",
+  "\\[obs\\] overlay at http://127\\.0\\.0\\.1:18952/",
   "\\[obs\\] test: / ok, \\d+ bytes, the overlay page",
   "\\[obs\\] test: /splits ok, \\d+ bytes, the overlay page",
   "\\[obs\\] test: /state\\.json ok, \\d+ bytes: timer yes, input yes, splits yes, run yes, rogue yes",

@@ -41,7 +41,10 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
               {pm64rom} the tester's own Paper Mario ROM ($PAPERCUT_PM64_ROM; a scenario that names it
               is skipped, not failed, when it is unset: docs/ROM_LINK.md; set to no file, it fails), {spmdisc} the
               tester's own Super Paper Mario (a Dolphin-extracted folder or an RVZ/WIA, $PAPERCUT_SPM_DISC; skipped
-              when unset, failed when set to nothing there), {remakedir} the tester's own extracted Switch
+              when unset, failed when set to nothing there), {ssdisc} the tester's own Sticker Star (a decrypted
+              .3ds/.cia or RomFS folder, $PAPERCUT_SS_DISC, else the first in a paper-ss folder beside the
+              checkout's; skipped when neither), {eudisc} the European disc image beside the US one (orig/G8MP01:
+              a US row that links it, port/include/port/eu_text.h), {remakedir} the tester's own extracted Switch
               remake folder ($PAPERCUT_REMAKE_DIR, the one with ui/ in it; skipped when unset), {data_root} the extracted
               discs' folder (data/: the player's saves in data/saves; a worktree's falls back to the main
               checkout's; skipped, not failed, when no data/ has the files it names)
@@ -51,14 +54,21 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
               copied (another run's user folder, kept with --keep-user: old data)
   user_gen    files made into the fresh user folder at test time: [{"script": "tools/port/x.py", "args": [...],
               "dest": "music/A.ogg"}], the script run as "script DEST args..." (generated, nothing committed;
-              {repo}, {version} and {run} in the args: another scenario's output of the same run; {tree} the
+              {repo}, {version} and {run} in the args: another scenario's output of the same run ({iso}: the disc the
+              game runs, read in place); {tree} the
               checkout whose build runs: a library it built, tools/port/stage_mod_lib.py; {testmods} the tester's
               own third-party test mods, $PAPERCUT_TEST_MODS else local-docs/test-mods: a named file not there
               is a skip, never downloaded by a test)
+  {aport}     anywhere in a scenario: a free port of 127.0.0.1 taken when the row starts (the Archipelago rows' server
+              and the game's address to it; two rows at once never share one). When the row ends the stand-in server
+              or the rig's server on it is stopped
   mid_gen     user_gen made while the game runs: [{"script": ..., "args": [...], "dest": ..., "when": <a regex of
               a log line> or "when_file": <a file in the run's folder, a capture>}]: run once the log has the line
               or the file is there (a translator editing a file while the game is up); its exit goes in mid_gen.txt;
               {out} (the run's folder) and {user} (the user folder) in its args
+  log_same_as {"scenario": NAME, "lines": [regex, ...]}: each regex's matching lines (all, in order) the same as
+              in NAME's log of the same run and version (played first: a fight with a setting on and off,
+              its turns and HP alike); a regex with no line in either fails
   user_from   another scenario's name: its user folder from the same run (and version) instead of a
               fresh one, as a second launch finds it (its settings.txt kept: the house defaults only fill
               what it lacks); such scenarios run after the ones they start from, which a run of them
@@ -84,8 +94,13 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
   shots       frames to capture (TTYD_SHOT; the script's "shot NAME" lines capture too); on Aurora each one
               asked for (frame or script line) must be made, or the run fails
   expect_shots  capture names that must be made (any backend: launcher shots, a script's on a TTYD_MAP run)
+  cold_pipelines true: the row's own empty pipeline cache ({out}/cache), the path a fresh install takes (its first
+              room's fade in held while the custom draws' pipelines build); else the runner's cache, seeded from the
+              warmest idle one of the same build kind when it is new or far colder (warm_cache)
   black_ok    capture names that may be black: else a clip_start, clip_end or expect_shots still whose mean
               brightness is under 2/255 fails the run ("black still: NAME": taken before the first frame, or in a fade)
+  detail_shots  capture names that must show something: a still that is one colour, or one colour along each row
+              (a gradient: a background with nothing drawn over it), fails the run ("empty still: NAME")
   file_must, file_must_not  {"file under the run folder": [regular expressions]}: crash_test.txt, a dump; a
               file_must file must be there (with [], not empty; a folder, not empty)
   shots_partial  true: captures asked for a frame or two apart (a GIF's) or past where the run ends (a sweep):
@@ -101,6 +116,9 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
   exit        the exit codes that pass (default [0]); "any" for a run stopped by its timeout
   log_must, log_must_not   regular expressions over the log (crash, panic, stall, a warp
               not reached, a stuck story and a battle with no music always fail, unless "allow_failures" lists them)
+  repeat_ok   regular expressions: log lines that may repeat (every run fails on one identical line coming
+              REPEAT_MAX times within REPEAT_SPAN log lines: a load, decode or cache fill that never stays made,
+              repeat_log_problems; the per-second status lines in REPEAT_OK are allowed everywhere)
   frame_budget {"base": "game", "screens": ["home"], "max_extra_ms": 2.0, "max_ratio": 1.5}: each screen's mean
               frame work ($TTYD_FPS_LOG, real timing) between its captures NAME_a and NAME_b against the base's;
               over by more than both fails (frame_budget_verdict); "base_ms": a fixed base (the launcher's pages);
@@ -123,7 +141,7 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
               eyes found where the layout puts them, matching block by block); "depth": false
               (3D depth 0) nearly none shifted; each "hud" rectangle (shares of an eye) at screen depth.
               "testpass.py stereo PNG LAYOUT" prints one capture's numbers
-  tattle_check  {"min": 0.04, "max": 0.9, "count": 1}: with $TTYD_TATTLE_SHOT=1 each Tattle card is captured once
+  tattle_check  {"min": 0.04, "max": 0.9, "count": 1, "aspect": false}: with $TTYD_TATTLE_SHOT=1 each Tattle card is captured once
               it rests (its "[tattle] card: ... picture x0 y0 x1 y1" line); the share of its picture that isn't the
               card's paper (tattle_fill) must be in [min, max] (none: empty; all of it: garbage), and at least
               count cards must be captured
@@ -139,6 +157,23 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
               jumps by jump in a frame and comes back within back frames (flicker_events), past ignored cells; and
               no "lamps ...: set churn" or "light ...: state flicker" line in the log ("testpass.py flicker DIR"); "motion": true
               measures each cell after the picture's own pan (burst_luma_moving: a walk's camera carries no edge into a cell)
+  pace_check  {"dir": "burst", "frames": 100, "box": [0, 0, 1, 1], "moving": 0.3, "still": 0.05, "gap": 30,
+              "min_moving": 10, "max_run": 4, "max_still": null, "max_cv": null}: frame pacing on a burst of every
+              frame shown (as edge_check's): each frame's change from the one before in the box (fractions of the
+              picture, mean luma); the motion is cut into stretches at "gap" frames without change; in each, no
+              more than max_run frames in a row unchanged (a thing moving on a few game frames only: 144 Hz's
+              undrawn frames, #117), at most max_still of its frames unchanged (1.0: one in each game frame is
+              enough; 0.1: blended between them), and the changes even to max_cv (their spread over their mean: a
+              fade or a spin stepping by the game frames' uneven 2 and 3 frames shown at 144 Hz), and, over the
+              worst "window" (24) frames, the mean change from one step to the next at most max_jitter of the mean
+              step; at least min_moving frames that move ("testpass.py pace DIR" prints it)
+  audio_oracle {"seams_min": 1, "expect": [{"track": "BGM_STG1_HEI1", "file": "Hei"}], "anchor": FILE, "sfx": true,
+              "sfx_expect": [...], "pm64_dump": "{out}/pm64", ...}: the run's audio.wav (TTYD_AUDIO_WAV={out}/audio.wav,
+              TTYD_AUDIO_RATE=48000) and its music log (TTYD_MUSIC_LOG=1; TTYD_SFX_LOG=1 for effects) checked by
+              tools/port/audio_oracle.py against references from each file's own data: no track twice or restarted,
+              every seam in place with no click, stems, loudness against the anchor, ducking, no gap, clip or drift,
+              the right file, effects heard once each; any threshold of its DEFAULTS can be set here
+              (docs/dev/AUDIO_ORACLE.md; needs numpy+scipy in $PAPERCUT_AUDIO_PY, default this Python)
   video_check {"path": "export.mp4", "frames": 360, "fps": 60, "width": 1280, "height": 720, "png": false}: a
               replay's exported video (TTYD_VIDEO_EXPORT, docs/VIDEO_EXPORT.md) under the run folder: an MP4 with
               a video track of exactly frames frames lasting frames/fps seconds (fps the stream's) at that size, and
@@ -203,7 +238,15 @@ VERSIONS = {"jp": "G8MJ01", "us": "G8ME01", "eu": "G8MP01"}
 # puzzle, the week's raid boss, the bill) and dates shown are the same whatever day a test runs, so stills keep
 # their goldens; a row about the real clock sets "TTYD_CLOCK_DATE": null
 HOUSE_DATE = "2026-11-01"
-HOUSE_SETTINGS = {"skip_intro": 1, "fullscreen": 0, "discord_status": 0, "settings_hint_shown": 1}
+# every row starts as before setups (0.7.0, port/include/port/presets.h): a new install (fresh_install, a launcher
+# row's first start) keeps every setting at its default, as the ~11k rows were written for, instead of the default
+# setup (Classic+: no modes, no side jobs, no Multiplayer tab). A row about setups' own new install sets
+# "TTYD_SETUP_BASELINE": null in its env. (A settings.txt from the house is no new install: nothing changes there.)
+HOUSE_SETUP_BASELINE = "1"
+HOUSE_SETTINGS = {"skip_intro": 1, "fullscreen": 0, "discord_status": 0, "settings_hint_shown": 1,
+                  # (the Pixls join with their partners, as every Pixl row was written for; a player's default is won
+                  # from their bosses, spm_bosses.cpp: the pixlboss rows set spm_pixl_join 1 themselves)
+                  "spm_pixl_join": 0}
 # a fresh user folder's settings.txt stands for one this release wrote: its one-time upgrade steps' marks set
 # (settings_aurora.c's portSettingsLoad: without wide_hud_050 a file reads as 0.4.x's, and wide_hud=0 in it, a
 # scenario's own, would be turned on); a scenario that tests the step sets the mark to 0
@@ -218,7 +261,10 @@ HOUSE_SETTINGS = {"skip_intro": 1, "fullscreen": 0, "discord_status": 0, "settin
 # and carried over as a player's are, unless the row sets that mark and writes the new ones)
 HOUSE_SETTINGS_NEW = {"wide_hud_050": 1, "lab_pm64_bosses_one": 1, "lab_bros_attacks_one": 1, "remake_look_060": 1,
                       "lab_pm64_integration_one": 1, "pm64_partners_060": 1, "cards_stage_060": 1,
-                      "badge_stall_060": 1, "recap_060": 1, "remake_rules_060": 1, "pixl_spread_060": 1}
+                      "badge_stall_060": 1, "recap_060": 1, "remake_rules_060": 1, "pixl_spread_060": 1,
+                      # (0.7.0: the changed defaults and the new default keys kept off for a file from before;
+                      # settings_layout.cpp defaultsCarryOver, bindings.cpp portBindingsCarryOver)
+                      "defaults_070": 1, "bindings_070": 1}
 
 
 def house_settings(s):
@@ -250,6 +296,9 @@ FAILURES = {
     # $TTYD_PAUSE_ROW's path or row not found (pause_settings_aurora.c): no quiet fallback to some other row, as a
     # path in English under another menu language once did
     "pause_row": r"^\[pause_row\] no match",
+    # a fixed-size registry of Paper Cut's own with no room for one more (port/include/port/registry_full.h): a
+    # feature silently off. The frame hook slot once filled and the story test hooks never ran
+    "registry_full": r"^\[(registry|hooks)\] FULL",
 }
 
 
@@ -715,6 +764,90 @@ def flicker_verdict(burst_dir, check, text=""):
     return summary, why
 
 
+def pace_numbers(burst_dir, check):
+    """pace_check's numbers: the burst's frames, each one's change from the one before in the box (mean luma
+    difference, 0..255) and the stretches of motion (lists of frame indices into the changes)"""
+    import numpy as np
+    from PIL import Image
+    files = sorted(glob.glob(os.path.join(burst_dir, "*.bmp")) + glob.glob(os.path.join(burst_dir, "*.png")))
+    x0, y0, x1, y1 = check.get("box", (0, 0, 1, 1))
+    moving, gap = float(check.get("moving", 0.3)), int(check.get("gap", 30))
+    diffs, prev = [], None
+    for f in files:
+        a = np.asarray(Image.open(f).convert("L"), dtype=np.float32)
+        h, w = a.shape
+        a = a[int(y0 * h):max(int(y1 * h), int(y0 * h) + 1), int(x0 * w):max(int(x1 * w), int(x0 * w) + 1)]
+        if prev is not None:
+            diffs.append(float(np.abs(a - prev).mean()))
+        prev = a
+    stretches, cur, quiet = [], [], 0
+    for i, d in enumerate(diffs):
+        if d >= moving:
+            if cur and quiet > gap:
+                stretches.append(cur[:len(cur) - quiet])
+                cur = []
+            cur.append(i)
+            quiet = 0
+        elif cur:
+            cur.append(i)
+            quiet += 1
+    if cur:
+        stretches.append(cur[:len(cur) - quiet] if quiet else cur)
+    return len(files), diffs, [s for s in stretches if s]
+
+
+def pace_verdict(burst_dir, check):
+    """pace_check: in every stretch of motion (pace_numbers) no more than max_run frames shown in a row unchanged,
+    at most max_still of them unchanged, the changes' spread at most max_cv of their mean; at least min_moving frames
+    that move in all. Returns (summary, [failures])"""
+    frames, diffs, stretches = pace_numbers(burst_dir, check)
+    still, moving = float(check.get("still", 0.05)), float(check.get("moving", 0.3))
+    if frames < check.get("frames", 2):
+        return {"frames": frames}, [f"pace_check: {frames} frames in {burst_dir}, {check.get('frames', 2)} wanted"]
+    why, rows = [], []
+    moved = sum(1 for d in diffs if d >= moving)
+    for st in stretches:
+        vals = [diffs[i] for i in st]
+        run = best = 0
+        for v in vals:
+            run = run + 1 if v < still else 0
+            best = max(best, run)
+        share = sum(1 for v in vals if v < still) / len(vals)
+        mean = sum(vals) / len(vals)
+        cv = (sum((v - mean) ** 2 for v in vals) / len(vals)) ** 0.5 / mean if mean > 0 else 0.0
+        rows.append({"from": st[0] + 1, "frames": len(st), "longest_still": best, "still": round(share, 3),
+                     "cv": round(cv, 3)})
+        if len(st) < int(check.get("min_stretch", 6)):
+            continue  # (a blip: a single step, not motion)
+        if best > int(check.get("max_run", 4)):
+            why.append(f"pace_check: {best} frames in a row unchanged in the motion from frame {st[0] + 1} "
+                       f"({len(st)} frames; at most {check.get('max_run', 4)})")
+        if check.get("max_still") is not None and share > float(check["max_still"]):
+            why.append(f"pace_check: {share:.0%} of the frames unchanged in the motion from frame {st[0] + 1} "
+                       f"(at most {float(check['max_still']):.0%})")
+        if check.get("max_cv") is not None and cv > float(check["max_cv"]):
+            why.append(f"pace_check: uneven steps in the motion from frame {st[0] + 1}: spread {cv:.2f} of their "
+                       f"mean (at most {check['max_cv']})")
+        # jitter: over each window of frames, the mean change between one frame's step and the next's against the
+        # mean step; the worst window (a fade stepping 3.5, 0, 3.5, 0, 0: 1.4; blended, even steps: 0.2)
+        win = int(check.get("window", 24))
+        worst, at = 0.0, st[0]
+        for k in range(0, max(1, len(vals) - win + 1)):
+            w = vals[k:k + win]
+            m = sum(w) / len(w)
+            if len(w) > 2 and m >= moving:
+                j = sum(abs(w[q] - w[q - 1]) for q in range(1, len(w))) / (len(w) - 1) / m
+                if j > worst:
+                    worst, at = j, st[k]
+        rows[-1]["jitter"] = round(worst, 3)
+        if check.get("max_jitter") is not None and worst > float(check["max_jitter"]):
+            why.append(f"pace_check: uneven steps from frame {at + 1}: jitter {worst:.2f} over {win} frames "
+                       f"(at most {check['max_jitter']}; the steps of 2 and 3 frames shown a game frame)")
+    if moved < int(check.get("min_moving", 10)):
+        why.append(f"pace_check: {moved} frames move in the box, {check.get('min_moving', 10)} wanted")
+    return {"frames": frames, "moving": moved, "stretches": rows[:12]}, why
+
+
 def edge_verdict(burst_dir, check):
     """edge_check: every frame shown of a burst (TTYD_USER_SHOT_INBETWEEN=1, bmp) has the same picture rectangle,
     centred, with the bars around it the clear colour (black) in every frame, and no frame with rows or columns at
@@ -1011,19 +1144,24 @@ TATTLE_FRAME = (15, 16, 13, 9)
 TATTLE_SOFT = 0.10
 
 
-def tattle_fill(path, pic, tolerance=40):
+def tattle_fill(path, pic, tolerance=40, aspect=False):
     """The share of a Tattle card's picture (pic: x0, y0, x1, y1 on the card's 608 x 480 screen, as the game's
     "[tattle] card:" line gives it) that isn't the card's paper: the enemy drawn on it. The paper's colour is the
     picture's own inside edge (its commonest colour there); a pixel more than tolerance from it (summed over the
-    channels) counts. None when the picture isn't inside the capture."""
+    channels) counts. None when the picture isn't inside the capture. aspect: the 608 x 480 screen kept at its
+    shape in the middle of a wider (or taller) capture (widescreen, a phone's 20:9), not stretched over it."""
     w, h, px = png_read(path)
     x0, y0, x1, y1 = pic
     sx, sy = w / 608.0, h / 480.0
+    ox = oy = 0.0
+    if aspect:
+        sx = sy = min(sx, sy)
+        ox, oy = (w - 608.0 * sx) / 2, (h - 480.0 * sy) / 2
     pw, ph = x1 - x0, y1 - y0
     l, t, r, b = TATTLE_FRAME
     ix0, ix1 = x0 + l + pw * TATTLE_SOFT / 2, x1 - r - pw * TATTLE_SOFT / 2
     iy0, iy1 = y0 + t + ph * TATTLE_SOFT / 2, y1 - b - ph * TATTLE_SOFT / 2
-    X0, X1, Y0, Y1 = int(ix0 * sx), int(ix1 * sx), int(iy0 * sy), int(iy1 * sy)
+    X0, X1, Y0, Y1 = int(ox + ix0 * sx), int(ox + ix1 * sx), int(oy + iy0 * sy), int(oy + iy1 * sy)
     if X0 < 0 or Y0 < 0 or X1 > w or Y1 > h or X1 - X0 < 8 or Y1 - Y0 < 8:
         return None
 
@@ -1065,7 +1203,7 @@ def tattle_verdict(s, text, out):
         if not shots:
             why.append(f"tattle_check: card {m.group(2)} (kind {m.group(1)}) was not captured")
             continue
-        share = tattle_fill(shots[0], tuple(int(m.group(i)) for i in range(3, 7)))
+        share = tattle_fill(shots[0], tuple(int(m.group(i)) for i in range(3, 7)), aspect=tc.get("aspect", False))
         got[m.group(2)] = None if share is None else round(share, 4)
         if share is None:
             why.append(f"tattle_check: {m.group(2)}: the picture is not inside the capture")
@@ -1233,7 +1371,7 @@ def all_scenarios():
     for extra in filter(None, os.environ.get("TESTPASS_EXTRA_SCENARIOS", "").split(os.pathsep)):
         paths += sorted(glob.glob(os.path.join(extra, "*.json")))
     out = []
-    from stashed_picks import stashed, needs_rooms  # (beside this file)
+    from stashed_picks import needs_rooms, needs_ss  # (beside this file)
     for p in paths:
         # one broken file (a regex's "\(" unescaped in JSON, say) fails as itself, not the whole run
         try:
@@ -1242,19 +1380,17 @@ def all_scenarios():
             BROKEN[p] = str(e)
             print(f"testpass: {os.path.basename(p)} does not parse: {e}", file=sys.stderr)
             continue
-        # a row of a stashed Play as pick (tools/port/stashed_picks.py): retired while the four are stashed
-        if stashed(s):
-            STASHED[s["name"]] = stashed(s)
-            continue
-        # a row that needs Remake rooms (stashed in 0.6.0: stashed_picks.py): kept, run as skipped-for-0.6.0
+        # a row that needs Remake rooms while they are stashed (or the stash's own row while they are in) or Sticker
+        # Star while it is stashed (both stashed_picks.py): kept, run as skipped
         if needs_rooms(s):
-            HELD_060[s["name"]] = needs_rooms(s)
+            HELD_060[s["name"]] = "Remake rooms (%s)" % needs_rooms(s)
+        elif needs_ss(s):
+            HELD_060[s["name"]] = "Sticker Star (%s), out of the next release" % needs_ss(s)
         out.append(s)
     return out
 
 
-STASHED = {}  # the rows all_scenarios left out: {name: why} (stashed_picks.py)
-HELD_060 = {}  # the rows run as skipped-for-0.6.0, Remake rooms being out of it: {name: why} (stashed_picks.py)
+HELD_060 = {}  # the rows run as skipped, Remake rooms or Sticker Star being stashed: {name: why} (stashed_picks.py)
 
 
 def broken_rows():
@@ -1269,19 +1405,20 @@ FIELDS = {"name", "path", "desc", "groups", "versions", "backend", "build", "env
           "fingerprint", "timeout", "exit", "log_must", "log_must_not", "allow_failures", "flat_max", "compare",
           "online", "save_matches", "expect_shots", "file_must", "file_must_not", "new", "shots_partial",
           "shots_unchecked", "stereo_check", "user_gen", "user_dir_slash", "tattle_check", "library_last",
-          "expected_fail", "clean_frame", "bloom_check", "edge_check", "flicker_check", "wide_check", "video_check", "clip",
+          "expected_fail", "clean_frame", "bloom_check", "edge_check", "flicker_check", "pace_check", "wide_check", "video_check", "clip",
           "livesplit", "transition", "transition_exempt", "hue_check", "strict_waits", "fresh_install",
-          "input_written", "start", "start_settle", "catalog_id", "black_ok", "mid_gen", "frame_budget",
-          "handmade"}  # (handmade: a row gen_ftmap_scenarios.py leaves alone; input_written: the script as written, before its transition blocks: load_scenario)
+          "input_written", "start", "start_settle", "catalog_id", "black_ok", "cold_pipelines", "mid_gen", "frame_budget",
+          "handmade", "log_same_as", "needs_ap_rig", "audio_oracle", "detail_shots", "repeat_ok"}  # (handmade: a row gen_ftmap_scenarios.py leaves alone; input_written: the script as written, before its transition blocks: load_scenario)
 LIVESPLIT_FIELDS = {"late", "drop_after"}
 CLIP_FIELDS = {"from", "to", "frames", "step", "width", "max_mb", "dither", "feature", "shows", "window", "gif", "audio"}
 ONLINE_FIELDS = {"link", "relay_args", "relay_go", "faults", "seed", "pace", "code", "players", "check", "budget",
                  "join_order"}
 PLAYER_FIELDS = {"role", "env", "input", "settings", "version", "backend", "tree", "link", "checked", "log_must",
                  "log_must_not", "exit", "allow_failures", "expect_shots", "user_files", "start_delay", "disc",
-                 "faults", "ui_shots", "shots", "build", "user_gen", "relaunch", "hue_check"}
-CHECK_FIELDS = {"linked", "drift", "progress", "names", "battle_ended", "same_hits", "same_where", "screen",
-                "relay_per_min"}
+                 "faults", "ui_shots", "shots", "build", "user_gen", "relaunch", "hue_check", "optional_build",
+                 "repeat_ok"}
+CHECK_FIELDS = {"linked", "drift", "progress", "names", "battle_ended", "same_hits", "same_where", "screen", "follow",
+                "relay_per_min", "relay_last_min"}
 
 
 def script_lines(script):
@@ -1318,7 +1455,8 @@ def positive_checks(s):
             got.append("hue_check")
         return got
     for k in ("log_must", "expect_shots", "save_matches", "fingerprint", "file_must", "stereo_check", "tattle_check",
-              "bloom_check", "edge_check", "flicker_check", "wide_check", "video_check", "hue_check"):
+              "bloom_check", "edge_check", "flicker_check", "pace_check", "wide_check", "video_check", "hue_check",
+              "audio_oracle"):
         if s.get(k):
             got.append(k)
     return got
@@ -1523,12 +1661,25 @@ def lint_scenario(s, by_name):
     for k in ("user_from", "texpack_from"):
         if s.get(k) and s[k] not in by_name:
             bad.append(f"{k} {s[k]!r} is no scenario")
+    if "log_same_as" in s:
+        same = s["log_same_as"]
+        if not isinstance(same, dict) or not isinstance(same.get("scenario"), str) or \
+                not isinstance(same.get("lines"), list) or not same["lines"]:
+            bad.append('log_same_as is {"scenario": NAME, "lines": [regex, ...]}')
+        else:
+            if same["scenario"] not in by_name:
+                bad.append(f"log_same_as {same['scenario']!r} is no scenario")
+            for rx in same["lines"]:
+                try:
+                    re.compile(rx)
+                except re.error as e:
+                    bad.append(f"log_same_as: /{rx}/ is no regular expression: {e}")
     for f in s.get("shots") or []:
         if not isinstance(f, int):
             bad.append(f"shots: {f!r} is not a frame number")
     if "black_ok" in s and (not isinstance(s["black_ok"], list) or not all(isinstance(n, str) for n in s["black_ok"])):
         bad.append('black_ok is ["capture name", ...] (stills that may be black)')
-    for k in ("log_must", "log_must_not"):
+    for k in ("log_must", "log_must_not", "repeat_ok"):
         for rx in s.get(k, []):
             try:
                 re.compile(rx)
@@ -1622,24 +1773,31 @@ def headless_brothers_problems(s):
     """Brothers mode's Luigi joins a battle in the Aurora build only (port/src/aurora/brothers_aurora.c): a
     headless game with Brothers mode on fights without him. A scenario checking him in a battle (his log line,
     a Bros. move: TTYD_AUTO_DUO, a [duo] line) must run that game offscreen, else it fails on any run without
-    --backend offscreen (pt1: online_brothers2_duo passed under --backend offscreen only)."""
+    --backend offscreen (pt1: online_brothers2_duo passed under --backend offscreen only). Brothers mode on by
+    $TTYD_SET_brothers_mode or the row's (or a player's) settings; a Bros. Attack picked (TTYD_AUTO_BROS) or a
+    [bros] line checked counts too (brosol1: three online Bros. rows ran headless, Mario jumped every turn)."""
     env0 = s.get("env") or {}
+    sets0 = s.get("settings") or {}
     games = []
     if "online" in s:
         for i, pl in enumerate(s["online"].get("players", [])):
             env = dict(env0, **(pl.get("env") or {}))
             games.append((f"online player {pl.get('role', i)}", env, pl.get("backend", s.get("backend", "headless")),
-                          list(s.get("log_must", [])) + list(pl.get("log_must", []))))
+                          list(s.get("log_must", [])) + list(pl.get("log_must", [])),
+                          dict(sets0, **(pl.get("settings") or {}))))
     else:
-        games.append(("the game", env0, s.get("backend", "offscreen"), list(s.get("log_must", []))))
+        games.append(("the game", env0, s.get("backend", "offscreen"), list(s.get("log_must", [])), sets0))
     bad = []
-    for who, env, backend, must in games:
-        if backend != "headless" or str(env.get("TTYD_SET_brothers_mode", "0")) in ("0", ""):
+    for who, env, backend, must, sets in games:
+        on = env.get("TTYD_SET_brothers_mode", sets.get("brothers_mode", "0"))
+        if backend != "headless" or str(on) in ("0", ""):
             continue
-        wants = [m for m in must if BROTHERS_IN_BATTLE.search(m) or "[duo]" in m.replace("\\", "")]
-        if env.get("TTYD_AUTO_DUO") or wants:
+        wants = [m for m in must if BROTHERS_IN_BATTLE.search(m) or "[duo]" in m.replace("\\", "") or
+                 "[bros]" in m.replace("\\", "")]
+        auto = "TTYD_AUTO_DUO" if env.get("TTYD_AUTO_DUO") else "TTYD_AUTO_BROS" if env.get("TTYD_AUTO_BROS") else None
+        if auto or wants:
             bad.append(f"{who}: Brothers mode headless, but it checks Luigi in a battle "
-                       f"({'TTYD_AUTO_DUO' if env.get('TTYD_AUTO_DUO') else wants[0]}): headless battles have no "
+                       f"({auto or wants[0]}): headless battles have no "
                        "Luigi (brothers_aurora.c); give that game \"backend\": \"offscreen\"")
     return bad
 
@@ -1864,9 +2022,11 @@ THREAD_WAIT_OK = {
     "port/settings/features/crowd_chat.cpp": "Pomf.tv's ping thread joined by the chat's own thread (never the "
                                              "game's): the pings share the socket, freed only after the join",
     "port/src/common/low_address_pc.c": "a launcher process waiting for the game process it started, no network",
+    "port/src/aurora/quit_aurora.c": "a thread of its own waiting for Paper Cut.exe to end (a process handle, no "
+                                     "network), to quit as the window's close does",
     "port/src/aurora/boot_fail_aurora.c": "waits for a stalled game process it just terminated (a process handle, not a thread; "
                                           "at most 5 s, no network, on the boot-failure window only)",
-    "port/windows/papercut_start.c": "the Windows starter waiting for the game process it started, no network",
+    "port/windows/papercut_start.c": "the Windows starter waiting for the game processes it started (its job object), no network",
     "port/settings/features/hd_textures.cpp": "HD texture workers (CPU only, no sockets) joined when a prepare "
                                               "ends: done, Cancel, the disc yielded or the game started; at most one "
                                               "texture's work, never per frame",
@@ -1879,6 +2039,14 @@ THREAD_WAIT_OK = {
     "port/settings/features/remake_ui.cpp":"the remake windows' one worker (CPU and its own files, no sockets) "
                                             "joined once it has finished, or on Cancel after it stops at the next "
                                             "row",
+    "port/include/port/sdl_thread_shim.h": "the headless build's stand-in for SDL_WaitThread: no thread is ever made "
+                                           "there (SDL_CreateThread gives NULL), so it waits for nothing",
+    "port/settings/features/sample_prof.cpp": "the test profiler's sampler waiting on its own 1 ms timer (a timer "
+                                              "handle, not a thread; $TTYD_SAMPLE_PROF only, no network)",
+    "port/settings/features/warmup.cpp": "a game link's worker (the player's own files, no sockets) joined only "
+                                         "after it has said it is done, so the join returns at once",
+    "port/src/common/audio_mix_pc.c": "the resample's helper threads (CPU only, no sockets) joined when their "
+                                      "share of one sound's resample is done (the caller does a share alongside)",
 }
 
 
@@ -2295,6 +2463,17 @@ def lint(names=(), rows_only=False):
         bad = msg_tags.problems()
         rows.append({"scenario": "(source: message tags per build and language)", "version": "-", "ok": not bad,
                      **({"why": bad} if bad else {})})
+        # Recomp Achievements' list (packaging/recomp_achievements.json): every achievement of the game's own table,
+        # the same ids, events, titles and points
+        import gen_recomp_achievements
+        lst, bad = gen_recomp_achievements.build()
+        path = gen_recomp_achievements.OUT
+        if not os.path.isfile(path) or open(path, encoding="utf-8").read().replace("\r\n", "\n") != \
+                gen_recomp_achievements.text(lst):
+            bad.append(f"packaging/recomp_achievements.json differs from achievements_pc.c's {len(lst['achievements'])} "
+                       "achievements: run tools/port/gen_recomp_achievements.py")
+        rows.append({"scenario": "(source: Recomp Achievements list matches the game's)", "version": "-",
+                     "ok": not bad, **({"why": bad} if bad else {})})
         bad = manifest_merge_problems()
         rows.append({"scenario": "(runner: jobs.json across parts)", "version": "-", "ok": not bad,
                      **({"why": bad} if bad else {})})
@@ -2484,6 +2663,47 @@ def bash():
     return "bash"
 
 
+# each Pixl's partner's place (party.h ids), in the game's Pixl order (spm_pixl_party_pc.c kPixls): Tippi 1 ..
+# Tiptron 13
+PIXL_HOSTS = [1, 2, 3, 6, 3, 4, 5, 6, 7, 2, 4, 5, 1]
+GSW_WORN_FIRST = 2012  # (members_pc.c: 2011 + place; 0 the partner itself, 8 + n Pixl n)
+GSW_MEMBERS_LAYOUT = 2020
+
+
+def pixl_worn_gsw(settings, env, loads_save):
+    """A row's spm_pixl_on_<h> = k > 0 (the place's k-th Pixl) as that place's worn byte in the new file's save:
+    $TTYD_GSW 2011+h = 8 + the Pixl's number, and the members layout 3 so the migration (which wears every place as
+    itself) leaves it. The setting alone no longer puts a Pixl in a place (it was carried onto the file by the
+    members layout 2, which the layout 3 undid). The row's own $TTYD_GSW values win; a row that loads an old save
+    is left as it is (the migration's to handle). Returns the new $TTYD_GSW, or None for no change."""
+    if loads_save:
+        return None
+    worn = {}
+    for h in range(1, 8):
+        try:
+            k = int(str((settings or {}).get(f"spm_pixl_on_{h}", 0)))
+        except ValueError:
+            continue
+        mine = [n for n, host in enumerate(PIXL_HOSTS, 1) if host == h]
+        if k > 0 and mine:
+            worn[GSW_WORN_FIRST + h - 1] = 8 + mine[min(k, len(mine)) - 1]
+    if not worn:
+        return None
+    own = {}
+    for part in str(env.get("TTYD_GSW") or "").split(","):
+        w, colon, v = part.partition(":")
+        if colon and w.strip().isdigit():
+            own[int(w)] = v.strip()
+    words = {GSW_MEMBERS_LAYOUT: 3, **worn, **own}
+    return ",".join(f"{w}:{v}" for w, v in words.items())
+
+
+def loads_old_save(env, *rows):
+    """a row (or an online player) that starts from a save: $TTYD_LOAD_*, copied user files or another run's folder"""
+    return any(k.startswith("TTYD_LOAD") for k in env) or \
+        any(r.get("user_files") or r.get("user_from") for r in rows)
+
+
 def apply_settings_over(user, wanted):
     # a scenario's own "settings" win over a settings.txt that user_files copied in (old data, a kept folder):
     # the copy keeps every other line, these keys take the scenario's values
@@ -2514,8 +2734,8 @@ def missing_captures(s, env, shots, backend):
     def made(name):
         return any(f == name + ".png" or f.endswith("__" + name + ".png") for f in shots)
     why = [f"no capture {name}.png" for name in dict.fromkeys(s.get("expect_shots") or []) if not made(name)]
-    if backend == "headless" or str((s.get("settings") or {}).get("msaa", 0)) not in ("0", ""):
-        return why  # (with MSAA, Aurora has no readback for TTYD_SHOT: the player's screenshot is the check there)
+    if backend == "headless":
+        return why
     if s.get("shots_unchecked"):
         return why
     k = str(env.get("TTYD_SHOT_INBETWEEN", "0")).strip()
@@ -2562,6 +2782,32 @@ def black_stills(s, out, shots):
                 continue
             if mean < STILL_BLACK:
                 why.append(f"black still: {name} ({f}, mean {mean:.2f}/255; \"black_ok\" if meant)")
+    return why
+
+
+STILL_DETAIL = 1.0  # (mean |left - right neighbour| of a 160-wide grey thumbnail: a flat or vertical-gradient frame ~0)
+
+
+def empty_stills(s, out, shots):
+    """the "detail_shots" stills that came out empty: one colour, or a background's vertical gradient with nothing
+    over it (companion_dash_*'s pages, drawn to nowhere, passed on their log lines alone). [why]"""
+    why = []
+    for name in dict.fromkeys(s.get("detail_shots") or []):
+        for f in shots:
+            if not (f == name + ".png" or f.endswith("__" + name + ".png")):
+                continue
+            try:
+                from PIL import Image
+                im = Image.open(os.path.join(out, "shots", f)).convert("L")
+                im.thumbnail((160, 160))
+                w, h = im.size
+                px = im.load()
+                diff = sum(abs(px[x, y] - px[x + 1, y]) for y in range(h) for x in range(w - 1))
+                detail = diff / max(1, (w - 1) * h)
+            except Exception:  # (no PIL, or an unreadable file: missing_captures judges it)
+                continue
+            if detail < STILL_DETAIL:
+                why.append(f"empty still: {name} ({f}, detail {detail:.2f}: nothing drawn over the background)")
     return why
 
 
@@ -2748,6 +2994,46 @@ def clip_burst_env(s, out):
     if clip_wants_audio(c):  # (the whole run's sound; the clip's part is cut from it: clip_audio_cut)
         env["TTYD_SURROUND_WAV"] = os.path.join(out, "clip_audio.wav")
     return env
+
+
+def scenario_dep(s):
+    """the scenario s is played after (and brings along): the one whose user folder it starts from (user_from), whose
+    texture dumps it packs (texpack_from), whose log it matches (log_same_as), or whose sound effects its audio oracle
+    judges it against (audio_oracle.sfx_baseline: the GameCube run of the same scenario, whose report must be there
+    when its oracle runs; played side by side, the remake's and PM64's rows found none and failed)"""
+    ao = s.get("audio_oracle") if isinstance(s.get("audio_oracle"), dict) else {}
+    return (s.get("user_from") or s.get("texpack_from") or (s.get("log_same_as") or {}).get("scenario")
+            or ao.get("sfx_baseline"))
+
+
+def audio_oracle_verdict(out, spec):
+    """audio_oracle: tools/port/audio_oracle.py check on the run's audio.wav and log (each window against its
+    reference; twice, restarts, seams, stems, loudness, ducking, gaps, clipping, drift, the track, sound effects),
+    run by $PAPERCUT_AUDIO_PY (a Python with numpy and scipy; default this one). Its report, pictures and phone
+    clips are in <out>/audio_oracle"""
+    py = os.environ.get("PAPERCUT_AUDIO_PY") or sys.executable
+    spec = dict(spec) if isinstance(spec, dict) else {}
+    for k in ("pm64_dump", "anchor"):
+        if isinstance(spec.get(k), str):
+            spec[k] = spec[k].replace("{out}", out).replace("{repo}", REPO)
+    cmd = [py, os.path.join(REPO, "tools", "port", "audio_oracle.py"), "check", out, "--spec", json.dumps(spec)]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    except subprocess.TimeoutExpired:
+        return {}, ["audio_oracle: over 30 min"]
+    try:
+        rep = json.load(open(os.path.join(out, "audio_oracle", "report.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        tail = (r.stderr or r.stdout or "").strip().splitlines()[-3:]
+        return {}, [f"audio_oracle: no report ({' / '.join(tail)})"]
+    why = [f"audio_oracle: {f['kind']} at {f['t']} s: {f['msg']}" for f in rep.get("fails", [])][:40]
+    if len(rep.get("fails", [])) > 40:
+        why.append(f"audio_oracle: and {len(rep['fails']) - 40} more (audio_oracle/report.json)")
+    keep = {k: rep.get(k) for k in ("seconds", "windows", "matched", "seams", "levels", "stems", "ducks", "borderline",
+                                    "warnings", "media", "sfx")}
+    if isinstance(keep.get("sfx"), dict):
+        keep["sfx"] = {k: v for k, v in keep["sfx"].items() if k != "rows"}
+    return keep, why
 
 
 def clip_wants_audio(c):
@@ -2964,6 +3250,17 @@ def encode_clip_mp4(folder, files, path, step, crop=None, audio=None):
         return None
     ext = os.path.splitext(files[0])[1]
     start = int(re.search(r"(\d+)", os.path.basename(files[0])).group(1))
+    # (a picture the burst left out ("[burst] frame N: the writers made no room ... left out") is a gap in the
+    # numbers, and ffmpeg's numbered-picture input ends at the first gap: lp_show_hayzee_moves's MP4 stopped at
+    # 21 s of 66, mid-sweep. Each gap is filled with the picture before it, so the clip runs on, a frame held)
+    nums = {int(re.search(r"(\d+)", os.path.basename(f)).group(1)) for f in files if os.path.splitext(f)[1] == ext}
+    held = 0
+    for n in range(start + 1, max(nums) + 1) if nums else ():
+        if n not in nums:
+            shutil.copyfile(os.path.join(folder, "burst_%05d%s" % (n - 1, ext)), os.path.join(folder, "burst_%05d%s" % (n, ext)))
+            nums.add(n)
+            held += 1
+    files = files + [None] * held
     seconds = len(files) * step / 60
     cmd = [ff, "-hide_banner", "-loglevel", "error", "-y", "-framerate", f"{60 / step:g}", "-start_number",
            str(start), "-i", os.path.join(folder, "burst_%05d" + ext)]
@@ -3212,7 +3509,7 @@ def online_clip_verdict(s, version, out, run, games, res, keep=False):
 
 def review_rows(run, release, queue, versions=None):
     """testpass.py review: a row per GIF of <run>/gifs appended to the review queue's table (# Release Feature
-    GIF(s) What-it-shows Agent-pre-check Verdict), the last two left for the agent and the owner; a GIF already
+    GIF(s) What-it-shows Agent-pre-check Verdict), the last two left for the agent and the reviewer; a GIF already
     in the table is left as it is. Returns the rows added."""
     gdir = os.path.join(run if os.path.isdir(os.path.join(run, "gifs")) else os.path.join(OUT_ROOT, run), "gifs")
     metas = []
@@ -3224,7 +3521,7 @@ def review_rows(run, release, queue, versions=None):
         if os.path.exists(m.get("gif") or "") and (not versions or m.get("version") in versions):
             metas.append(m)
     if not os.path.exists(queue):
-        sys.exit(f"testpass review: no review queue at {queue} (--queue, or $PAPERCUT_REVIEW_QUEUE)")
+        sys.exit(f"testpass review: no review queue at {queue} (use --queue)")
     lines = open(queue, encoding="utf-8").read().splitlines()
     head = next((i for i, ln in enumerate(lines) if ln.startswith("| # |")), None)
     if head is None or head + 1 >= len(lines) or not lines[head + 1].startswith("|---"):
@@ -3318,6 +3615,57 @@ def cache_lease(base):
     return base
 
 
+CACHE_SEED_FILES = ("dawn_cache.db", "dawn_cache.db-wal", "dawn_cache.db-shm", "pipeline_cache.db",
+                    "pipeline_cache.db-wal", "pipeline_cache.db-shm", "custom_pipelines.txt")
+
+
+def warm_cache(d, kin=None):
+    """A leased runner cache far colder than the warmest idle one of its kind (the same tree, version and backend;
+    none of it leased now) is seeded from it: a cold cache holds the first room's fade in black while the custom
+    draws' pipelines build (9-12 s, 52b6b5b0a), and stills at fixed frames came out black. Colder: its Dawn cache
+    under half the warmest's. Only the cache's own files; nothing of the user folder. kin: the stem of the caches
+    to seed from instead (an online player's: the single games' of its tree, version and backend, leased while in
+    use; never another online player's, which may be running)"""
+    base = re.sub(r"-\d+$", "", d) if re.search(r"-\d+-\d+$", d) else d
+    stem = kin if kin is not None else re.sub(r"-\d+$", "", base)
+    root = os.path.dirname(d)
+    def size(x):
+        try:
+            return os.path.getsize(os.path.join(x, "dawn_cache.db"))
+        except OSError:
+            return 0
+    best, best_size = None, 0
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return False
+    for n in names:
+        x = os.path.join(root, n)
+        if (not n.startswith(os.path.basename(stem) + "-") or n.endswith(".lease") or os.path.normpath(x) ==
+                os.path.normpath(d) or os.path.exists(x + ".lease") or not os.path.isdir(x)):
+            continue
+        s = size(x)
+        if s > best_size:
+            best, best_size = x, s
+    if best is None or size(d) * 2 >= best_size:
+        return False
+    for f in CACHE_SEED_FILES:
+        try:
+            os.remove(os.path.join(d, f))
+        except OSError:
+            pass
+    for f in CACHE_SEED_FILES:
+        src = os.path.join(best, f)
+        if os.path.isfile(src):
+            try:
+                shutil.copy2(src, os.path.join(d, f))
+            except OSError:
+                return False
+    print(f"[testpass] pipeline cache {os.path.basename(d)} seeded from {os.path.basename(best)} "
+          f"({best_size // 2**20} MB Dawn cache)", flush=True)
+    return True
+
+
 def cache_release():
     lease = _CACHE_LEASES.pop(threading.get_ident(), None)
     if lease:
@@ -3361,12 +3709,18 @@ def run_one_safe(s, version, a):
     # a boot stall (the game's "no frame for 60 s" before its first scripted frame: the machine, not the row; 29 in
     # 3 days of gapsint runs, half of them at 8+ games at once) is played again once, and said so in the result
     for attempt in (1, 2):
+        AP_LOCAL.port = None
         try:
             res = run_one(s, version, a)
         except Exception as e:
-            res = {"scenario": s["name"], "version": version, "ok": False, "why": f"testpass error: {e!r}"}
+            import traceback
+            res = {"scenario": s["name"], "version": version, "ok": False, "why": f"testpass error: {e!r}",
+                   "traceback": traceback.format_exc()}
         finally:
             cache_release()
+            if getattr(AP_LOCAL, "port", None):
+                ap_port_release(AP_LOCAL.port)
+                AP_LOCAL.port = None
         if attempt == 1 and not res.get("ok") and boot_stalled(s, version, a, res):
             print(f"[testpass] {s['name']} {version}: boot stall (no first frame in 60 s, "
                   f"{busy_game_slots()} game slots busy): played again once", flush=True)
@@ -3434,6 +3788,41 @@ def spmdisc_problem(text):
     return False, f"$PAPERCUT_SPM_DISC is set to {disc!r}, which isn't there"
 
 
+def ssdisc():
+    """the tester's own Sticker Star ($PAPERCUT_SS_DISC: a decrypted .3ds/.cci/.cia or an extracted RomFS folder);
+    unset, the first .3ds/.cci/.cia in a paper-ss folder beside the checkout's own folder, else none ("")"""
+    disc = os.environ.get("PAPERCUT_SS_DISC", "")
+    if disc:
+        return disc
+    near = os.path.join(os.path.dirname(REPO), "paper-ss")
+    try:
+        for name in sorted(os.listdir(near)):
+            if name.lower().endswith((".3ds", ".cci", ".cia")):
+                return os.path.join(near, name)
+    except OSError:
+        pass
+    return ""
+
+
+def ss_fill(text):
+    """{ssdisc} (or ${ssdisc}; {ssgame} the same) in text made the tester's own Sticker Star"""
+    text = str(text)
+    for key in ("${ssdisc}", "{ssdisc}", "${ssgame}", "{ssgame}"):
+        text = text.replace(key, ssdisc())
+    return text
+
+
+def ssdisc_problem(text):
+    """(skip, why) for a scenario whose text names {ssdisc} or {ssgame}: as spmdisc_problem, for $PAPERCUT_SS_DISC
+    (else a paper-ss folder beside the checkout's: ssdisc)"""
+    disc = ssdisc()
+    if ("{ssdisc}" not in text and "{ssgame}" not in text) or (disc and os.path.exists(disc)):
+        return None
+    if not os.environ.get("PAPERCUT_SS_DISC", ""):
+        return True, "no Sticker Star dump ($PAPERCUT_SS_DISC)"
+    return False, f"$PAPERCUT_SS_DISC is set to {disc!r}, which isn't there"
+
+
 def remakedir_problem(text):
     """(skip, why) for a scenario whose text names {remakedir}: as pm64rom_problem, for $PAPERCUT_REMAKE_DIR (the
     tester's own extracted remake folder, the one with ui/ and item/ in it; read in place, nothing copied)"""
@@ -3458,6 +3847,23 @@ def testmods_problem(s):
         for x in g.get("args", []):
             if "{testmods}" in str(x) and not os.path.exists(str(x).replace("{testmods}", testmods_dir())):
                 return True, f"no {str(x).replace('{testmods}', testmods_dir())} (the tester's own test mods)"
+    return None
+
+
+def aprig_dir():
+    """the Archipelago test rig ($AP_RIG, else ../ap-rig beside this checkout): Archipelago's own source release run
+    headless, the TTYD apworld and Paper Cut's, and the seeds made with them (ap-rig/gen.sh). Downloaded by a person
+    once, never by a test, never committed (the ap_real_* rows)"""
+    return os.environ.get("AP_RIG", "") or os.path.join(os.path.dirname(REPO), "ap-rig")
+
+
+def aprig_problem(s):
+    """(True, why) for a scenario with "needs_ap_rig": [seed, ...] when the rig or one of its generated seeds isn't
+    there: a skip (a tester without the rig); None when it can run"""
+    rig = aprig_dir()
+    for seed in s.get("needs_ap_rig", []):
+        if not glob.glob(os.path.join(rig, "out", seed, "AP_*.zip")):
+            return True, f"no Archipelago seed {seed} in {rig}/out (the ap-rig folder: gen.sh {seed})"
     return None
 
 
@@ -3526,7 +3932,71 @@ def real_size_stills(out):
     return kept
 
 
+def log_same_as_verdict(s, version, a, text):
+    """log_same_as: each regex's lines here and in the named scenario's log of this run alike (its failures)"""
+    same = s.get("log_same_as")
+    if not isinstance(same, dict) or not same.get("scenario"):
+        return []
+    other_path = os.path.join(OUT_ROOT, a.run, same["scenario"], version, "log.txt")
+    try:
+        other = open(other_path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return [f"log_same_as: no log from {same['scenario']} in run {a.run}"]
+    why = []
+    for rx in same.get("lines", []):
+        here = [m.group(0) for m in re.finditer(rx, text, re.M)]
+        there = [m.group(0) for m in re.finditer(rx, other, re.M)]
+        if not here and not there:
+            why.append(f"log_same_as: /{rx}/ in neither log")
+        elif here != there:
+            why.append(f"log_same_as: /{rx}/ differs from {same['scenario']}: {here[:3]} vs {there[:3]}")
+    return why
+
+
+AP_PORTS = set()  # the {aport}s taken by rows running now (held from the pick to the row's end)
+AP_LOCAL = threading.local()
+
+
+def ap_port_take():
+    """A free port for a scenario's {aport}: 38400-39999 (clear of the older fixed 382xx-383xx rows), never one
+    another running row holds, and nothing listening on it."""
+    import random
+    with PORT_LOCK:
+        start = random.randrange(1600)
+        for i in range(1600):
+            port = 38400 + (start + i) % 1600
+            if port not in AP_PORTS and port_free(port):
+                AP_PORTS.add(port)
+                return port
+    raise RuntimeError("no free port for {aport}")
+
+
+def ap_port_release(port):
+    """The row ended: the stand-in server (asked to go: it does when no game is in it) or the rig's server on
+    the port stops now, not at its --seconds."""
+    import socket
+    if not port_free(port):  # (something still listens: the rig's server, whose pid file is the wrapper's)
+        try:
+            rig = os.environ.get("AP_RIG") or os.path.join(os.path.dirname(REPO), "ap-rig")
+            kill_pid(int(open(os.path.join(rig, f"server_{port}.pid")).read().strip()))
+        except (OSError, ValueError):
+            pass
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1) as c:
+            c.sendall(b"GET /standin-quit HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            c.settimeout(1)
+            c.recv(64)
+    except OSError:
+        pass
+    with PORT_LOCK:
+        AP_PORTS.discard(port)
+
+
 def run_one(s, version, a):
+    if "{aport}" in json.dumps(s):
+        port = ap_port_take()
+        AP_LOCAL.port = port
+        s = json.loads(json.dumps(s).replace("{aport}", str(port)))
     if "online" in s:
         return run_online(s, version, a)
     backend = a.backend or s.get("backend", "offscreen")
@@ -3537,10 +4007,10 @@ def run_one(s, version, a):
     if s.get("tree"):
         tree = REF_TREES.get(s["tree"], s["tree"])
     res = {"scenario": s["name"], "version": version, "backend": backend, "tree": tree, "ok": False}
-    if s["name"] in HELD_060:  # (Remake rooms stashed in 0.6.0, labs.h PORT_REMAKE_ROOMS: not run, not a failure)
+    if s["name"] in HELD_060:  # (stashed, labs.h PORT_REMAKE_ROOMS / PORT_STICKER_STAR: not run, not a failure)
         res["skipped"] = res["ok"] = True
         res["held_060"] = True
-        res["why"] = f"skipped for 0.6.0: needs Remake rooms ({HELD_060[s['name']]}), out of 0.6.0 (stashed_picks.py)"
+        res["why"] = f"skipped: needs {HELD_060[s['name']]} (stashed_picks.py)"
         json.dump(res, open(os.path.join(out, "result.json"), "w"), indent=1)
         return res
     build = s.get("build")
@@ -3577,10 +4047,11 @@ def run_one(s, version, a):
             return res
         data_root = found[0]
     pm64rom = os.environ.get("PAPERCUT_PM64_ROM", "")
-    if (rom := pm64rom_problem(" ".join(str(v) for v in s.get("env", {}).values()))
+    if (rom := pm64rom_problem(" ".join([str(v) for v in s.get("env", {}).values()] + s.get("user_files", [])))
             or spmdisc_problem(" ".join(str(v) for v in s.get("env", {}).values()))
+            or ssdisc_problem(" ".join(str(v) for v in s.get("env", {}).values()))
             or remakedir_problem(" ".join(str(v) for v in s.get("env", {}).values()))
-            or testmods_problem(s)):
+            or testmods_problem(s) or aprig_problem(s)):
         res["skipped"] = res["ok"] = rom[0]  # (unset, not a failure: nothing to run it with; set and wrong, one)
         res["why"] = rom[1]
         json.dump(res, open(os.path.join(out, "result.json"), "w"), indent=1)
@@ -3727,7 +4198,8 @@ def run_one(s, version, a):
     for src in s.get("user_files", []):  # saves, a card: copied into the fresh user folder
         # ({version} is this run's version, {run} its name; a folder ending in "/" has its contents copied, as another
         # run's kept user folder: --keep-user)
-        p = os.path.join(REPO, src.replace("{version}", version).replace("{run}", a.run))
+        # ({pm64rom}: the tester's Paper Mario ROM, as a player's left in the user folder, "{pm64rom}>pm64/x.z64")
+        p = os.path.join(REPO, src.replace("{version}", version).replace("{run}", a.run).replace("{pm64rom}", pm64rom))
         if src.endswith("/"):
             if not os.path.isdir(p):
                 res["why"] = f"no user folder {p} (make it first: its scenario with --keep-user)"
@@ -3741,7 +4213,8 @@ def run_one(s, version, a):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         r = subprocess.run([sys.executable, os.path.join(REPO, g["script"]), dest] +
                            [str(x).replace("{repo}", REPO).replace("{version}", version).replace("{run}", a.run)
-                            .replace("{tree}", tree).replace("{testmods}", testmods_dir()) for x in g.get("args", [])],
+                            .replace("{tree}", tree).replace("{testmods}", testmods_dir())
+                            .replace("{iso}", iso or "") for x in g.get("args", [])],
                            capture_output=True, text=True)
         if r.returncode != 0:
             res["why"] = f"{g['script']} failed: {(r.stderr or r.stdout).strip()[-300:]}"
@@ -3753,12 +4226,24 @@ def run_one(s, version, a):
     cache = cache_lease(os.path.join(OUT_ROOT, ".cache",
                                      f"{os.path.basename(os.path.normpath(tree))}-{version}-{backend}-{slot}"))
     os.makedirs(cache, exist_ok=True)
+    if s.get("cold_pipelines"):  # (a fresh install's path: its own empty cache, the runner's kept warm)
+        cache = os.path.join(out, "cache")
+        os.makedirs(cache, exist_ok=True)
+    else:
+        warm_cache(cache)
     env = dict(os.environ)
     for k in [k for k in env if k.startswith("TTYD_") and k not in ("TTYD_GAME_SLOT",)]:
         del env[k]  # only the scenario's switches
     env.update(TTYD_FAST="1", TTYD_USER_DIR=user, TTYD_SHOT_DIR=os.path.join(out, "shots"), TTYD_CACHE_DIR=cache,
                TTYD_NO_LAUNCHER="1", TTYD_LABS=HOUSE_LABS, TTYD_CLOCK_DATE=HOUSE_DATE, TTYD_WATCHDOG="60", TTYD_WINDOW_POS="-5000,-5000",
-               SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0", **NO_HOST_PADS, **NO_LIVE_SERVICES)
+               SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0", TTYD_SETUP_BASELINE=HOUSE_SETUP_BASELINE, **NO_HOST_PADS,
+               **NO_LIVE_SERVICES)
+    if not s.get("cold_pipelines"):
+        # (as a player's start does behind Preparing graphics: the known pipelines built before the game starts.
+        # Scripted runs skip that wait unless asked; without it the custom draws' ahead build (about 4 s) was still
+        # going as the first room came, its fade in was held for them, and a row's fixed-frame still or Start press
+        # met a black, unfinished fade: 94 rows on 26c5a139a)
+        env["TTYD_WARMUP"] = "1"
     if s.get("user_dir_slash"):  # the user folder named with a separator at its end, as SDL_GetPrefPath's is
         env["TTYD_USER_DIR"] = user + os.sep
     if portable:  # (no user or cache folder named: the game finds both beside "the program", TTYD_PORTABLE_BASE)
@@ -3781,12 +4266,16 @@ def run_one(s, version, a):
             env.pop(k, None)
         else:
             # ({data_root}: chosen above, where the player's own files are: data/saves)
-            env[k] = (str(v).replace("{iso}", iso).replace("{out}", out).replace("{repo}", REPO)
+            env[k] = (ss_fill(v).replace("{iso}", iso).replace("{out}", out).replace("{repo}", REPO)
                       .replace("{pm64rom}", pm64rom).replace("{data_root}", data_root)
                       .replace("{spmdisc}", os.environ.get("PAPERCUT_SPM_DISC", ""))
+                      .replace("{eudisc}", disc_of(REPO, "eu", None) or "")
                       .replace("{remakedir}", os.environ.get("PAPERCUT_REMAKE_DIR", ""))
                       .replace("{version}", version).replace("{run}", a.run)
                       .replace("{from_out}", os.path.join(OUT_ROOT, a.run, s.get("user_from") or s["name"], version)))
+    gsw = pixl_worn_gsw(s.get("settings"), env, loads_old_save(env, s))
+    if gsw is not None:
+        env["TTYD_GSW"] = gsw
     if s.get("fresh_install"):
         # a new player's first start: no settings.txt at all (portSettingsFileFound() 0, so the one-time upgrade
         # steps and the Labs' carry-over see a new install: portLabsCarryOver zeroed graduated features there once).
@@ -3935,6 +4424,8 @@ def run_one(s, version, a):
     for rx in s.get("log_must_not", []):
         if (m := re.search(rx, text, re.M)):
             why.append(f"log has /{rx}/: {text[m.start():text.find(chr(10), m.start())][:160]}")
+    why += repeat_log_problems(text, s.get("repeat_ok", []))
+    why += log_same_as_verdict(s, version, a, text)
     if s.get("start_meta"):  # arrived where the state was made: checked, and the validity kept per build
         bad = savestates.check_arrival(s, version, text, a.run)
         if bad:
@@ -3942,6 +4433,7 @@ def run_one(s, version, a):
         why += bad
     why += missing_captures(s, env, res["shots"], backend)
     why += black_stills(s, out, res["shots"])
+    why += empty_stills(s, out, res["shots"])
     why += file_checks(s, out)
     why += video_verdict(s, out)
     if s.get("clip"):  # a review clip: its GIF (and MP4) into <run>/gifs (clip_verdict)
@@ -4025,9 +4517,15 @@ def run_one(s, version, a):
     if s.get("edge_check"):  # every frame shown: the same centred picture, clear bars, nothing flashing at its edges
         res["edges"], bad = edge_verdict(os.path.join(out, s["edge_check"].get("dir", "burst")), s["edge_check"])
         why += bad
+    if s.get("audio_oracle"):  # the sound against references from each file's own data (tools/port/audio_oracle.py)
+        res["audio_oracle"], bad = audio_oracle_verdict(out, s["audio_oracle"])
+        why += bad
     if s.get("flicker_check"):  # no cell of the picture pops and comes back; no lamp set churn or light state flicker
         res["flicker"], bad = flicker_verdict(os.path.join(out, s["flicker_check"].get("dir", "burst")),
                                               s["flicker_check"], text)
+        why += bad
+    if s.get("pace_check"):  # what moves on screen moves on every frame shown, or on every game frame at least
+        res["pace"], bad = pace_verdict(os.path.join(out, s["pace_check"].get("dir", "burst")), s["pace_check"])
         why += bad
     if s.get("tattle_check"):  # each Tattle card's picture neither empty nor garbage (tattle_verdict)
         res["tattle"], bad = tattle_verdict(s, text, out)
@@ -4055,6 +4553,8 @@ def run_one(s, version, a):
 # (null drops one: the first start's TTYD_SYNC_HOST_ROOM, say; TTYD_SYNC_BACKGROUND_AT is always dropped unless the
 # relaunch names it again) and its own input; its log goes on in the same log.txt,
 # and the second program's exit is the one checked.
+# optional_build: true (a player of another disc version, "version": "jp"): the row is skipped, not failed, when the
+# tested tree has no build or disc of that version for it (a run that builds US only; refuse_disc's JP guest)
 # same_hits: every checked game's "[story] damage:" lines (TTYD_SYNC_BATTLE_LOG) the same, in the same order:
 # a shared battle's hits and the HP they met alike on every screen
 # relay_go: {"role": ROLE, "log": REGEX} (a relay room): the stand-in relay's timed faults (--kill, --seconds) count
@@ -4063,6 +4563,9 @@ def run_one(s, version, a):
 # relay_per_min: N (a relay room): every checked game sent the relay at most N messages a minute of play (3600
 # frames), as its last "net: relay messages: ... in all" line says (statesync_net_pc.c countLog; each message in
 # is a twentieth of a request of the relay's free day); relay.txt has the stand-in's own count by the wall clock
+# relay_last_min: N (a relay room): every checked game's last "net: relay messages: N in the last minute of play"
+# line (one a minute of play after the first message) is at most N: a steady state's rate without the join's burst
+# that relay_per_min's whole-session count carries
 # Every game is a fresh user folder, TTYD_FAST=1, paced (TTYD_SYNC_PACE) and named; the first is the
 # host (by address on the IPv6 loopback, or a room on tools/port/sync_test_relay.py), the rest join.
 # A group holds one game slot per game for as long as it plays (taken one group at a time, so two
@@ -4074,6 +4577,7 @@ PORT_NEXT = [47600]
 SYNC_PROGRESS = re.compile(r"progress ([0-9a-f]{16}/[0-9a-f]{16})")
 SYNC_NAME = re.compile(r"peer: player (\d)'s name: \"")
 RELAY_RATE = re.compile(r"net: relay messages: (\d+) in all over (\d+) frames, ([0-9.]+) a minute of play")
+RELAY_MINUTE = re.compile(r"net: relay messages: (\d+) in the last minute of play")
 
 
 def hold_slots(n):
@@ -4282,10 +4786,211 @@ def screen_problems(text):
     return bad
 
 
+# A load that never stays made (0.7.0 playtest 3: the second screen's Party tab read the Pixls' names and icons from
+# the disc every frame for 78 s, its log three lines a frame, till Android killed the game): an identical line
+# repeating fails every row. The logs carry no clock, so a span of lines stands in for the time: a load's line
+# ([spm], [pm64], [ss], [remake], [luigi], a texture, model, icon or file read, made or decoded: REPEAT_LOAD)
+# REPEAT_MAX times within REPEAT_SPAN lines; any other line REPEAT_ANY_MAX times within REPEAT_ANY_SPAN (a player's
+# own repeats, a jump's two lines each jump, come 30 times in 60 lines on the Thor's log; a line said every frame
+# comes hundreds of times). The game's own repeat guard (port/log_repeat.h) prints such a line once a second with a
+# count, so its "(again: N more times in the last second)" lines fail too.
+REPEAT_MAX = 30
+REPEAT_SPAN = 150
+REPEAT_ANY_MAX = 200
+REPEAT_ANY_SPAN = 600
+REPEAT_LOAD = re.compile(r"(?i)^\[(spm|pm64|ss|sticker|remake\w*|luigi|pixl|faces?|icons?|texpack|tex|mods?|charpack)\]"
+                         r"|\b(load(ed|ing)?|read|decod(ed|ing)|made|making)\b.*\b(texture|model|icon|picture|"
+                         r"tpl|file|disc|rom|sheet|font|image|pack)|\b(texture|model|icon|tpl|font|image)s?\b.*"
+                         r"\b(load(ed)?|read|decoded|made)\b")
+# lines that are meant to come again and again: per-second status and pacing lines, the harness's own input echo
+REPEAT_OK = re.compile(r"status:|^\[flows\]|^\[fps\]|^\[perf\]|^\[netfaults\]|^\[relay\]|^dev\s|^\s*$|^-+$|^=+$")
+REPEAT_AGAIN = re.compile(r"\(again: \d+ more times in the last second")
+
+
+def repeat_log_problems(text, ok=()):
+    """one identical log line REPEAT_MAX times within REPEAT_SPAN lines (a load or log every frame), or the game's
+    own repeat guard's "(again: N more times in the last second" line: [why]"""
+    oks = [re.compile(rx) for rx in ok or []]
+    seen = {}
+    out = []
+    flagged = set()
+    for i, ln in enumerate(text.splitlines()):
+        ln = ln.rstrip()
+        if REPEAT_AGAIN.search(ln) and not any(r.search(ln) for r in oks):
+            key = REPEAT_AGAIN.split(ln)[0]
+            if key not in flagged:
+                flagged.add(key)
+                out.append(f"a line came every frame (the game's repeat guard): {ln[:160]}")
+            continue
+        if REPEAT_OK.search(ln) or ln in flagged:
+            continue
+        most, span = (REPEAT_MAX, REPEAT_SPAN) if REPEAT_LOAD.search(ln) else (REPEAT_ANY_MAX, REPEAT_ANY_SPAN)
+        q = seen.setdefault(ln, [])
+        q.append(i)
+        if len(q) > most:
+            del q[0]
+        if len(q) == most and q[-1] - q[0] < span and not any(r.search(ln) for r in oks):
+            flagged.add(ln)
+            out.append(f"a line repeats {most} times within {q[-1] - q[0] + 1} log lines (a load or log "
+                       f"every frame? repeat_ok allows it): {ln[:160]}")
+        if len(out) >= 4:
+            break
+    return out
+
+
 def log_problems(text, limit=8):
     """error and warning lines in one game's log (reported, not failed on): (count, [first few])"""
     hits = [ln for ln in text.splitlines() if LOG_PROBLEM.search(ln) and not LOG_PROBLEM_NOISE.search(ln)]
     return len(hits), [h[:200] for h in hits[:limit]]
+
+
+# "link": "local": the real relay's own code (port/relay, the Cloudflare Worker and its Durable Objects) run on this
+# computer by `wrangler dev`, one for the whole run, shared by every such row (each its own room code), and the
+# games' shipped path to it: the relay's WebSocket and the rooms' sealing (online_ws_pc.c, online_seal_pc.c; the
+# headless build has them too, port/net_sdl.h) over ws:// on the loopback. Never a deploy, never the live relay.
+# $TESTPASS_LOCAL_RELAY=ws://host:port uses one already running instead.
+LOCAL_RELAY = {"url": None, "proc": None, "lock": threading.Lock()}
+WRANGLER_JS = os.path.expanduser("~/AppData/Local/npm-cache/_npx/32026684e21afda6/node_modules/wrangler/bin/wrangler.js")
+
+
+def local_relay_url():
+    """the local relay's ws:// address (started on first use), or None when it couldn't be"""
+    with LOCAL_RELAY["lock"]:
+        if LOCAL_RELAY["url"]:
+            return LOCAL_RELAY["url"]
+        if os.environ.get("TESTPASS_LOCAL_RELAY"):
+            LOCAL_RELAY["url"] = os.environ["TESTPASS_LOCAL_RELAY"].rstrip("/")
+            return LOCAL_RELAY["url"]
+        import urllib.request
+        # (a port nobody listens on from 8790, and a state folder of this run's own, removed at its end: a
+        # wrangler left over from a killed run (its workerd answers nothing) never takes this run's rooms, and the
+        # rooms' Durable Objects never pile up across runs: 700 MB after one full pass)
+        # (12-09, os1209b's quiet links: the port is reserved by a lock file too, so two runs starting together
+        # never pick the same free port. wrangler prints "Ready" even when its port was taken meanwhile, and the
+        # other run's relay (or anything else there) then answered this run's /budget: two runs' games on one relay)
+        port = int(os.environ.get("TESTPASS_LOCAL_RELAY_PORT", "8790"))
+        while port < 8890 and not (port_free(port) and local_relay_port_lock(port)):
+            port += 1
+        state = os.path.join(OUT_ROOT, ".relay-state", str(os.getpid()))
+        shutil.rmtree(state, ignore_errors=True)
+        os.makedirs(state, exist_ok=True)
+        LOCAL_RELAY["state"] = state
+        # the relay's code as it is now, run from a copy: wrangler dev reloads on any change to its source, and a
+        # merge into the tree mid-run closed every room's connections at once
+        code = os.path.join(state, "relay")
+        shutil.copytree(os.path.join(REPO, "port", "relay", "src"), os.path.join(code, "src"))
+        shutil.copy2(os.path.join(REPO, "port", "relay", "wrangler.toml"), code)
+        wrangler = os.environ.get("ONLINE_REAL_WRANGLER", WRANGLER_JS)
+        local_bin = os.path.join(REPO, "port", "relay", "node_modules", "wrangler", "bin", "wrangler.js")
+        if os.path.exists(local_bin):
+            wrangler = local_bin
+        log = open(os.path.join(OUT_ROOT, ".relay-state", "wrangler.log"), "a")
+        # (the day's meter set high: test rooms on this computer only; the Worker's code is the live one's as it is.
+        # Every game here is one address, 127.0.0.1: its room connections a minute set high too, or a run's
+        # reconnects together were refused "slow". X_LOCAL_OBSERVABILITY / X_LOCAL_EXPLORER off: wrangler 4's local
+        # trace store writes a row to its own SQLite for every WebSocket message, in the relay's process; while
+        # the disk was busy (a build's link on D:) those writes stalled the whole relay for 5 to 56 s, every room
+        # at once, with no close: the "quiet" links of the online story rows. Measured: a 12 GB write on D: froze a
+        # relay with it on for 56 s, with it off 2 s at most)
+        p = subprocess.Popen(["node", wrangler, "dev", "--local", "--ip", "127.0.0.1", "--port", str(port),
+                              "--persist-to", state, "--var", "RELAY_DAY_REQUESTS:100000000",
+                              "--var", "RELAY_HUB_DAY_REQUESTS:100000000",
+                              "--var", "RELAY_ROOM_OPENS_A_MINUTE:100000"],
+                             cwd=code, stdout=log, stderr=subprocess.STDOUT,
+                             env=dict(os.environ, WRANGLER_SEND_METRICS="false", CI="1",
+                                      X_LOCAL_OBSERVABILITY="false", X_LOCAL_EXPLORER="false"))
+        LOCAL_RELAY["proc"] = p
+        LOCAL_RELAY["port"] = port
+        for _ in range(120):
+            if p.poll() is not None:
+                return None
+            try:
+                answer = urllib.request.urlopen("http://127.0.0.1:%d/budget" % port, timeout=2).read()
+                if not answer.startswith(b"budget "):
+                    # (something else on that port: never taken for this run's relay)
+                    print("testpass: the local relay's port %d answers as something else: %r" % (port, answer[:40]))
+                    local_relay_stop()
+                    return None
+                LOCAL_RELAY["url"] = "ws://127.0.0.1:%d" % port
+                import atexit
+                atexit.register(local_relay_stop)
+                return LOCAL_RELAY["url"]
+            except Exception:
+                time.sleep(1)
+        return None
+
+
+def _pid_alive(pid):
+    if os.name == "nt":
+        import ctypes
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)  # (PROCESS_QUERY_LIMITED_INFORMATION)
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
+        ctypes.windll.kernel32.CloseHandle(h)
+        return bool(ok) and code.value == 259  # (STILL_ACTIVE)
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def local_relay_port_lock(port):
+    """this run's claim on a local relay port (a lock file in the system's temp folder, shared by every tree's
+    testpass): False when a live run holds it"""
+    import tempfile
+    d = os.path.join(tempfile.gettempdir(), "papercut-local-relay")
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, "%d.lock" % port)
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            LOCAL_RELAY["port_lock"] = path
+            return True
+        except FileExistsError:
+            try:
+                pid = int(open(path).read().strip() or "0")
+            except (OSError, ValueError):
+                pid = 0
+            if pid and _pid_alive(pid):
+                return False
+            try:
+                os.remove(path)  # (a killed run's: free again)
+            except OSError:
+                return False
+    return False
+
+
+def local_relay_stop():
+    p = LOCAL_RELAY["proc"]
+    if p is not None and p.poll() is None:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        else:
+            p.kill()
+    LOCAL_RELAY["proc"] = None
+    LOCAL_RELAY["url"] = None
+    if LOCAL_RELAY.get("state"):
+        shutil.rmtree(LOCAL_RELAY["state"], ignore_errors=True)
+    if LOCAL_RELAY.get("port_lock"):
+        try:
+            os.remove(LOCAL_RELAY["port_lock"])
+        except OSError:
+            pass
+        LOCAL_RELAY["port_lock"] = None
+
+
+def fresh_room_code():
+    """a room code no other row of this run plays (the local relay keeps rooms by their first half)"""
+    import random
+    chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+    r = random.SystemRandom()
+    c = "".join(r.choice(chars) for _ in range(8))
+    return c[:4] + "-" + c[4:]
 
 
 def run_online(s, version, a):
@@ -4294,7 +4999,7 @@ def run_online(s, version, a):
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     res = {"scenario": s["name"], "version": version, "online": True, "tree": a.tree, "ok": False, "games": {}}
-    if o.get("link") == "real" and not getattr(a, "real_relay", False):
+    if o.get("link") in ("real", "live") and not getattr(a, "real_relay", False):
         # (the real relay's requests are shared with players: only a run that asks for it, with its budget)
         res["skipped"] = res["ok"] = True
         res["why"] = "the real relay: run with --real-relay (tools/port/netmatrix.py real prints its cost first)"
@@ -4302,14 +5007,32 @@ def run_online(s, version, a):
         return res
     pm64rom = os.environ.get("PAPERCUT_PM64_ROM", "")
     if (rom := pm64rom_problem(json.dumps(o) + json.dumps(s.get("env", {})))
-            or spmdisc_problem(json.dumps(o) + json.dumps(s.get("env", {})))):
+            or spmdisc_problem(json.dumps(o) + json.dumps(s.get("env", {})))
+            or ssdisc_problem(json.dumps(o) + json.dumps(s.get("env", {})))):
         res["skipped"] = res["ok"] = rom[0]  # (unset, not a failure: nothing to run it with; set and wrong, one)
         res["why"] = rom[1]
         json.dump(res, open(os.path.join(out, "result.json"), "w"), indent=1)
         return res
     port, rport = next_ports()
     relay = o.get("link", "address") in ("relay", "real")  # (real: relay_bridge.py to the real relay)
+    local = o.get("link") in ("local", "live")  # (the real relay's code on this computer, the shipped client path)
     code = o.get("code", "2TST-RXYM")
+    local_url = None
+    if o.get("link") == "live":
+        # (the live relay itself, wss:// through Cloudflare: the shipped path end to end. Only with --real-relay, as
+        # "real" rows: its requests are the players' day)
+        local_url = "wss://papercut-relay.llcoolt.workers.dev"
+        code = o.get("code") or fresh_room_code()
+        res["relay"], res["code"] = local_url, code
+    elif local:
+        local_url = local_relay_url()
+        if local_url is None:
+            res["why"] = "the local relay (wrangler dev, port/relay) didn't start: local-docs/testpass/.relay-state/wrangler.log"
+            json.dump(res, open(os.path.join(out, "result.json"), "w"), indent=1)
+            return res
+        code = o.get("code") or fresh_room_code()
+        res["relay"] = local_url
+        res["code"] = code
     timeout = int(s.get("timeout", 300) * a.timeout_scale)
     games = []
     for i, pl in enumerate(o["players"]):
@@ -4326,6 +5049,10 @@ def run_online(s, version, a):
                 # (as a single game's "tree": a reference checkout the tester hasn't is a skip; one named, a failure)
                 res["skipped"] = res["ok"] = True
                 res["why"] += f" (set ${REF_TREE_ENV[pl['tree']]} to a checkout with its builds)"
+            elif pl.get("optional_build") and v != version:
+                # (another disc version's player the run has no build or disc for: build it to run the row)
+                res["skipped"] = res["ok"] = True
+                res["why"] += f" (its {v} {backend} build is optional: build it to run this row)"
             json.dump(res, open(os.path.join(out, "result.json"), "w"), indent=1)
             return res
         d = os.path.join(out, role)
@@ -4354,13 +5081,20 @@ def run_online(s, version, a):
         slot = threading.current_thread().name.rsplit("_", 1)[-1]
         cache = os.path.join(OUT_ROOT, ".cache", f"online-{os.path.basename(tree)}-{v}-{backend}-{slot}-{i}")
         os.makedirs(cache, exist_ok=True)
+        if not s.get("cold_pipelines"):
+            # (seeded from the warmest of its kind, as a single game's: a cold one held an offscreen watcher 90 s in
+            # Preparing graphics while its host and guest gave up on it (wait_peer here2 6000), every still of
+            # grad_spectate_in_mouse missing, RC 0.7.0 B rerun)
+            warm_cache(cache, os.path.join(OUT_ROOT, ".cache", f"{os.path.basename(os.path.normpath(tree))}-{v}-{backend}"))
         env = {k: x for k, x in os.environ.items() if not k.startswith("TTYD_")}
         env.update(TTYD_FAST="1", TTYD_USER_DIR=user, TTYD_SHOT_DIR=os.path.join(d, "shots"), TTYD_CACHE_DIR=cache,
                    TTYD_NO_LAUNCHER="1", TTYD_LABS=HOUSE_LABS, TTYD_CLOCK_DATE=HOUSE_DATE, TTYD_WATCHDOG="60", TTYD_WINDOW_POS="-5000,-5000",
-                   SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0", TTYD_WARP_LIMIT="120", **NO_HOST_PADS, **NO_LIVE_SERVICES,
+                   SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0", TTYD_WARP_LIMIT="120", TTYD_SETUP_BASELINE=HOUSE_SETUP_BASELINE,
+                   TTYD_WARMUP="0" if s.get("cold_pipelines") else "1",
+                   **NO_HOST_PADS, **NO_LIVE_SERVICES,
                    TTYD_SYNC_PACE=str(o.get("pace", 300)), TTYD_SYNC_LOG="60",
                    TTYD_SYNC_NAME="Test " + role.capitalize(),
-                   # (house defaults: the direct connection, on by default for players since 0.6.0, off unless a
+                   # (house defaults: the direct connection (off by default for players too: online_direct), off unless a
                    # scenario plays it (TTYD_SYNC_DIRECT=force), and never a STUN server on the internet)
                    TTYD_SYNC_STUN="none")
         if not any("online_direct" in (q.get("settings") or {}) for q in o.get("players", [])):
@@ -4373,7 +5107,10 @@ def run_online(s, version, a):
             # in on each headless game, so they keep it. A scenario's own "TTYD_PAD2": 0 takes it out.)
             env["TTYD_PAD2"] = "1"
         if pl.get("link", True):
-            if relay:
+            if local:
+                env["TTYD_ONLINE_RELAY"] = local_url
+                env["TTYD_SYNC_HOST_ROOM" if i == 0 else "TTYD_SYNC_JOIN_ROOM"] = code
+            elif relay:
                 env["TTYD_SYNC_TEST_RELAY"] = f"127.0.0.1:{rport}"
                 env["TTYD_SYNC_HOST_ROOM" if i == 0 else "TTYD_SYNC_JOIN_ROOM"] = code
             elif i == 0:
@@ -4390,10 +5127,14 @@ def run_online(s, version, a):
             if x is None:
                 env.pop(k, None)
             else:
-                env[k] = str(x).replace("{iso}", iso).replace("{out}", d).replace("{port}", str(port)) \
+                env[k] = ss_fill(x).replace("{iso}", iso).replace("{out}", d).replace("{port}", str(port)) \
                     .replace("{relay}", str(rport)).replace("{repo}", REPO).replace("{pm64rom}", pm64rom) \
                     .replace("{spmdisc}", os.environ.get("PAPERCUT_SPM_DISC", "")) \
                     .replace("{remakedir}", os.environ.get("PAPERCUT_REMAKE_DIR", ""))
+        gsw = pixl_worn_gsw({**(s.get("settings") or {}), **(pl.get("settings") or {})}, env,
+                            loads_old_save(env, s, pl))
+        if gsw is not None:
+            env["TTYD_GSW"] = gsw
         if pl.get("shots"):
             env["TTYD_SHOT"] = ",".join(str(f) for f in pl["shots"])
         if s.get("ui_shots") or pl.get("ui_shots") or getattr(a, "ui_shots", False):
@@ -4460,11 +5201,38 @@ def run_online(s, version, a):
             # as they connect, and under load a later guest's first try could beat an earlier one's retry (r46:
             # guest2 was player 2 in own_seat3, own_seat_swap3, stall_peer_relay, companion_entry3; every seat
             # line then on the other game). The next guest starts once this one is numbered (at most 20 s),
-            # unless a scenario times the starts itself (start_delay) or says "join_order": false
+            # unless a scenario times the starts itself (start_delay, or a later TTYD_SYNC_AT on the next guest
+            # than on this one: it joins at its own frame, already after this one; waiting for this one's join
+            # first put walk3/walk4's guest2 (TTYD_SYNC_AT 1400 after 1100) past the host's last frame) or says
+            # "join_order": false. Games that never link ("check": {"linked": false}: the hub's walkers, no room
+            # session) are never numbered: waiting for that held hub_walk3/hub_shards' guest2 back the whole 20 s,
+            # and it came after the host had left
             k = len(procs) - 1
             nxt = games[k + 1] if k + 1 < len(games) else None
+            # the host's room open on the relay before the first guest asks for it (m1209: the host took long to
+            # start, guest1's asks came first, "No one is hosting", and its retries 4 then 8 s apart made it the
+            # last numbered; every other guest's wait for it ran out, and the numbers were in the wrong order)
+            if (k == 0 and nxt is not None and o.get("link") in ("relay", "local") and o.get("join_order", True) and
+                    g["pl"].get("link", True) and "start_delay" not in g["pl"] and "start_delay" not in nxt["pl"]
+                    and o.get("check", {}).get("linked", True) is not False):
+                until = time.time() + 30.0
+                while time.time() < until and procs[k].poll() is None:
+                    try:
+                        with open(os.path.join(g["dir"], "log.txt"), encoding="utf-8", errors="replace") as lf:
+                            if "net: in the relay's room" in lf.read():
+                                break
+                    except OSError:
+                        pass
+                    time.sleep(0.1)
+
+            def sync_at(x):
+                try:
+                    return int(x["pl"].get("env", {}).get("TTYD_SYNC_AT", 0))
+                except (TypeError, ValueError):
+                    return 0
             if (k >= 1 and nxt is not None and o.get("join_order", True) and g["pl"].get("link", True) and
-                    nxt["pl"].get("link", True) and "start_delay" not in g["pl"] and "start_delay" not in nxt["pl"]):
+                    nxt["pl"].get("link", True) and "start_delay" not in g["pl"] and "start_delay" not in nxt["pl"]
+                    and not sync_at(nxt) > sync_at(g) and o.get("check", {}).get("linked", True) is not False):
                 until = time.time() + 20.0
                 while time.time() < until and procs[k].poll() is None:
                     try:
@@ -4607,6 +5375,7 @@ def run_online(s, version, a):
         for rx in s.get("log_must_not", []) + pl.get("log_must_not", []):
             if (m := re.search(rx, text, re.M)):
                 why.append(f"{role}: log has /{rx}/: {text[m.start():text.find(chr(10), m.start())][:160]}")
+        why += [f"{role}: {w}" for w in repeat_log_problems(text, s.get("repeat_ok", []) + pl.get("repeat_ok", []))]
         # (the scenario's settings under the player's, as the game got them: a scenario-wide msaa counts)
         seen = dict(pl, settings={**(s.get("settings") or {}), **(pl.get("settings") or {})})
         why += [f"{role}: {w}" for w in missing_captures(seen, g["env"], gres["shots"], g["backend"])]
@@ -4640,10 +5409,34 @@ def run_online(s, version, a):
             elif float(rates[-1].group(3)) > float(chk["relay_per_min"]):
                 why.append(f"{role}: {float(rates[-1].group(3)):.0f} relay messages a minute of play "
                            f"(over {chk['relay_per_min']})")
+        if chk.get("relay_last_min") is not None:
+            mins = [m for l in sync for m in [RELAY_MINUTE.search(l)] if m]
+            if not mins:
+                why.append(f"{role}: no 'net: relay messages: ... in the last minute of play' line "
+                           "(relay_last_min needs a relay room and over two minutes of play)")
+            elif int(mins[-1].group(1)) > int(chk["relay_last_min"]):
+                gres["relay_last_min"] = int(mins[-1].group(1))
+                why.append(f"{role}: {mins[-1].group(1)} relay messages in the last minute of play "
+                           f"(over {chk['relay_last_min']})")
         if chk["battle_ended"] and g is checked[0] and \
                 not any("the shared battle ends (back in the field)" in l for l in sync):
             why.append(f"{role}: the shared battle never ended back in the field")
     res["progress"] = hashes
+    if chk.get("follow"):
+        # (online co-op's follow check: every guest in the host's room, house, scene and battle as the host plays on,
+        # from both games' [online-follow] lines; tools/port/online_follow.py)
+        import online_follow
+        logs = {g["role"]: online_follow.parse(open(os.path.join(g["dir"], "log.txt"), encoding="utf-8",
+                                                    errors="replace").read()) for g in games}
+        opts = chk["follow"] if isinstance(chk["follow"], dict) else {}
+        ffails, fstats = online_follow.check_logs({r: v for r, v in logs.items() if not r.startswith("watch")},
+                                                  **{k: v for k, v in opts.items() if k in ("min_frames", "grace")})
+        res["follow"] = {"stats": fstats, "failures": ffails}
+        with open(os.path.join(out, "follow.txt"), "w", encoding="utf-8") as ff:
+            ff.write(json.dumps(fstats) + "\n" + "".join(online_follow.format_fail(f) + "\n" for f in ffails))
+        why += ["follow: " + online_follow.format_fail(f) for f in ffails[:12]]
+        if len(ffails) > 12:
+            why.append(f"follow: {len(ffails) - 12} more (follow.txt)")
     if chk.get("same_where"):
         why += same_where_problems(wheres, chk["same_where"])
     if chk["same_hits"] and hits:
@@ -5015,6 +5808,11 @@ def main():
     fl.add_argument("--log")
     fl.add_argument("--jump", type=float, default=8)
     fl.add_argument("--back", type=int, default=8)
+    pc = sub.add_parser("pace", help="a burst folder's frame pacing (pace_check's numbers): each frame's change and "
+                                     "the stretches of motion")
+    pc.add_argument("dir")
+    pc.add_argument("--box", type=float, nargs=4, default=(0, 0, 1, 1))
+    pc.add_argument("--moving", type=float, default=0.3)
     st = sub.add_parser("stereo", help="one stereo capture's disparity numbers (stereo_check's)")
     st.add_argument("png")
     st.add_argument("layout", choices=sorted(STEREO_LAYOUTS))
@@ -5041,7 +5839,7 @@ def main():
     rv.add_argument("--release", required=True, help="the release the features are in (0.6.0)")
     rv.add_argument("--queue", default=os.environ.get("PAPERCUT_REVIEW_QUEUE") or
                     os.path.join(REPO, "local-docs", "REVIEW_QUEUE.md"),
-                    help="the queue file (default $PAPERCUT_REVIEW_QUEUE, else one in the git-ignored local-docs/)")
+                    help="the queue file (default: one in the git-ignored output folder)")
     rv.add_argument("--versions", help="only these versions' GIFs (us,jp,eu)")
     gf = sub.add_parser("gif", help="a run's kept clips (run --keep-clip) made into GIFs again (another width, step)")
     gf.add_argument("run")
@@ -5086,6 +5884,14 @@ def main():
             bad_any = bad_any or bool(bad)
         return 1 if bad_any else 0
 
+    if a.cmd == "pace":
+        summary, why = pace_verdict(a.dir, {"box": a.box, "moving": a.moving, "max_jitter": 0.5, "max_still": 0.1})
+        frames, diffs, _ = pace_numbers(a.dir, {"box": a.box, "moving": a.moving})
+        print("".join("." if d < 0.05 else ("%d" % min(9, int(d)) if d >= 1 else "o") for d in diffs))
+        print(json.dumps(summary, indent=1))
+        for w in why:
+            print(w)
+        return 0
     if a.cmd == "flicker":
         text = open(a.log, encoding="utf-8", errors="replace").read() if a.log else ""
         summary, bad = flicker_verdict(a.dir, {"jump": a.jump, "back": a.back}, text)
@@ -5186,7 +5992,7 @@ def main():
         # one along, and its own
         by_name = {s["name"]: s for s in all_scenarios()}
         for s in chosen:
-            dep = s.get("user_from") or s.get("texpack_from")
+            dep = scenario_dep(s)
             if dep and dep in by_name and by_name[dep] not in chosen:
                 chosen.append(by_name[dep])  # (appended: the loop reaches it and its own user_from too)
         a.tree = os.path.abspath(a.tree)
@@ -5225,7 +6031,7 @@ def main():
         names = {s["name"]: s for s in chosen}
 
         def depth(s, seen=()):
-            dep = s.get("user_from") or s.get("texpack_from")
+            dep = scenario_dep(s)
             if not dep or dep not in names or dep in seen:
                 return 0
             return 1 + depth(names[dep], seen + (s["name"],))

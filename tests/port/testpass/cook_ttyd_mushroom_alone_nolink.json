@@ -18,6 +18,7 @@
   "TTYD_AUTO_TEXT": "1"
  },
  "settings": {
+  "zess_orders": 0,
   "pm64_recipes": 1,
   "pc_recipes": 1,
   "pg_jp_recipes": 1,

@@ -22,7 +22,8 @@
   "TTYD_GOD": "1",
   "TTYD_AUTO_TEXT": "1",
   "TTYD_STORY_WATCH": "300",
-  "TTYD_SET_second_player": "0"
+  "TTYD_SET_second_player": "1",
+  "TTYD_SCRIPT_PADS_JOIN": "1"
  },
  "input": "tests/port/input/mp_coop_meadows.txt",
  "timeout": 300,

@@ -10,7 +10,7 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
-  "TTYD_PAUSE_ROW": "Adventure/Style and hero/Presets",
+  "TTYD_PAUSE_ROW": "Presets/Presets/Presets",
   "TTYD_EXIT_FRAMES": 1200,
   "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63"
  },

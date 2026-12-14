@@ -3,7 +3,8 @@
  "groups": [
   "menus",
   "qol",
-  "journal"
+  "journal",
+  "release"
  ],
  "versions": [
   "us"

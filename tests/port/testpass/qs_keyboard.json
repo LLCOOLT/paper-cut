@@ -1,7 +1,8 @@
 {
  "desc": "Quiz Show by keyboard: Enter opens the Start menu, Space chooses the quiz party, Space starts it (the lobby up); W and D change Difficulty to 2 in the lobby, Enter starts Thwomp's Trial, Space, E, R and F answer its three questions (seed 7: all three wrong), three strikes end the Trial and its results come up (left by TTYD_RESULTS_PICK), Q at the end",
  "groups": [
-  "quiz_show"
+  "quiz_show",
+  "release"
  ],
  "versions": [
   "us"

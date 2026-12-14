@@ -1,5 +1,5 @@
 {
- "desc": "PM64 bosses in their chapters, Petalburg (nok_00): the Koopa Bros. wait in the south-east corner after chapter 1 (story 70, Goombella and Koops); Mario walks into them and the ordinary battle starts on Petal Meadows' stage (hei's stg_01_0, a port-owned table over Petalburg's own dusk stage), not nok's own. Stills before and in the ring",
+ "desc": "PM64 bosses in their chapters, Petalburg (nok_00): the Koopa Bros. wait in the south-east corner after chapter 1 (story 70, Goombella and Koops); Mario walks up to and talks to them and the ordinary battle starts on Petal Meadows' stage (hei's stg_01_0, a port-owned table over Petalburg's own dusk stage), not nok's own. Stills before and in the ring",
  "groups": [
   "cov_060",
   "lab_pm64_bosses"
@@ -40,6 +40,8 @@
   "until still 300",
   "shot 01_before",
   "hold right 240",
+  "wait 20",
+  "press a",
   "wait_seq 4 3000",
   "wait 90",
   "shot 02_battle",
@@ -52,7 +54,7 @@
  ],
  "log_must": [
   "\\[pm64\\] story boss: Koopa Bros\\. waits in nok_00",
-  "\\[pm64\\] story boss: Koopa Bros\\. met \\(bump\\) in nok_00: an ordinary battle on its NPC \\(stage 0\\)",
+  "\\[pm64\\] story boss: Koopa Bros\\. met \\(talk\\) in nok_00: an ordinary battle on its NPC \\(stage 0\\)",
   "\\[pm64\\] boss: nok's fight on Petal Meadows' stage \\(stg_01_0\\)",
   "^\\[input\\] end$"
  ],

@@ -2,7 +2,8 @@
  "desc": "Bowser's stage (kpa_03, story 216): the HUD's score and time (#43). Each digit is drawn with its own icon (before: the digit icons were read in swapped pairs on PC, 180 shown as 091 and a zero score as 111111), the clock counts 1 s for each second of game time, a coin adds to the score; a HUD capture at the start and after the coin",
  "groups": [
   "world",
-  "visual"
+  "visual",
+  "release"
  ],
  "versions": [
   "us",

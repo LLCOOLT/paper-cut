@@ -64,7 +64,7 @@
  },
  "log_must": [
   "^\\[input\\] end$",
-  "sub params jon_06_Sub C1: .* fog 1 45\\.\\.75",
+  "^\\[remake3d\\] light jon_06: at rest C1 \\(set jon_06\\): .* fog on 45\\.0\\.\\.75\\.0 ",
   "light jon_06: sub params C1"
  ],
  "log_must_not": [

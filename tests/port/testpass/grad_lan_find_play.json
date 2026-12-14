@@ -1,9 +1,10 @@
 {
- "desc": "Rooms on your network (the Lab lan_find alone on): a host by address turns Show my room on this network on where a player does (Start > Settings > Multiplayer, its row) and says its room on the local network (TTYD_LAN_PORT: this scenario's own port); the guest, who never typed an address, opens Start > Multiplayer > Online..., sees the host's room under On this network (by its host's name) and joins it from that row: linked by address with no code and no typing. Played with a controller, recorded (clip)",
+ "desc": "Rooms on your network (the Lab lan_find alone on): a host by address turns Show my room on this network on where a player does (Start > Settings > Multiplayer, its row) and says its room on the local network (TTYD_LAN_PORT: this scenario's own port); the guest, who never typed an address, opens Start > Multiplayer > Online..., sees the host's room under On this network (by its host's name) and joins it from that row: linked by address with no code and no typing; the Start menu closes for the host's game as it joins (joined: the field and the Playing together notice). Played with a controller, recorded (clip)",
  "groups": [
   "labs_grad",
   "grad_lan_find",
-  "review"
+  "review",
+  "release"
  ],
  "backend": "headless",
  "env": {
@@ -106,18 +107,16 @@
      "wait 60",
      "shot room_found",
      "press a",
+     "dev until nomenu 600",
      "wait_peer here 6000",
-     "wait 120",
+     "wait 30",
      "shot joined",
-     "press b",
-     "wait 20",
-     "press b",
-     "wait 20",
-     "press b",
-     "wait 20",
+     "dev ifnot menu closed then key b 4",
+     "dev wait 20",
      "dev until nomenu 120",
      "wait 150",
      "shot together",
+     "wait 60",
      "shot clip_end",
      "wait 600"
     ],
@@ -132,7 +131,8 @@
      "^\\[online\\] joining a room found on this network \\(by address\\)",
      "join: begins \\(by address\\)",
      "^\\[online\\] test: the cursor on 'Online\\.\\.\\.'",
-     "^\\[online\\] test: the cursor on 'Test Host'"
+     "^\\[online\\] test: the cursor on 'Test Host'",
+     "^\\[online\\] joined: the Start menu closes for the host's game"
     ],
     "log_must_not": [
      "another version",

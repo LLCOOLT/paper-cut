@@ -99,6 +99,17 @@ hold right 2
 hold x 900
 wait 60
 where punies list
+walk_to -108 0 200                # (0.7.0 chain: the round above left #39 at the gap's west edge, deep in the chain
+wait 90                          # until then: it only came up behind Mario in that round) a second one for it
+stick -127 0 55
+hold right 2
+hold x 500
+wait 60
+walk_to -195 0 200
+hold right 2
+hold x 900
+wait 60
+where punies list
 walk_to -160 0 200
 walk_to -148 -5 60
 stick 127 0 24                   # east at a run, a jump over the gap (x -100..-50) onto the pillar (x -50..50)

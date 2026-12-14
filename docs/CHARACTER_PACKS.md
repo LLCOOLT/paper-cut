@@ -15,10 +15,6 @@ The Wardrobe shows the pack's name, "n of 196 animations of its own", and the co
 
 The choice is kept in `character_pack.txt` in the user folder, by the pack's id. The settings rows work by controller, keyboard, mouse and touch like every other row.
 
-## Super Paper Mario's heroes
-
-With your own Super Paper Mario linked (Games and mods > Your games > Link Super Paper Mario) and **Super Paper Mario's heroes in Play as** on (tagged Experimental), its Mario, Luigi, Peach, Bowser and Mr. L are packs too, made while the game runs from the files on your own disc: nothing is copied anywhere. Choose one in Games and mods > Your games > Link Super Paper Mario (the "Super Paper Mario hero" row, left and right). Each plays as the pick it stands for (Mr. L as Luigi). Super Paper Mario has fewer animations than Mario has here, so each of Mario's 196 gets one of the hero's: the same move where it has one, an alias Paper Cut chose, else the nearest plain move of its kind (stand, walk, jump, hurt, swing). `tools/port/anim_parity.py spm DIR` lists, for your own disc's files folder, how many each hero answers by name or alias.
-
 ## Online, replays and saves
 
 A pack is **look-only**. It never changes how the game plays, so it is not part of the online mods check, and other players don't need it:
@@ -51,7 +47,7 @@ Zips may hold the pack in one top-level folder (zipping the folder does that); e
 | `name.de` `name.fr` `name.es` `name.it` | its name in that language (else `name`) |
 | `name.ja` | its name in Japanese, in kana (up to 12); without it, Japanese text keeps Mario's name |
 | `author`, `version`, `description` | shown on the settings page |
-| `base` | required: `mario`, `luigi`, `peach` or `bowser` |
+| `base` | required: `mario`, `luigi`, `peach` or `bowser`; or a partner (`goombella` ... [A partner's pack](#a-partners-pack)) |
 | `model` | required: its model, `a/<model>` (up to 11 letters, digits, `_`, `-`) |
 | `back` | optional: its back view's model; Mario's back-facing animations (`M_W_1R`...) play there |
 | `front_only` | `1`: never from behind (Mario's back-facing animations play as the front ones) |
@@ -78,9 +74,23 @@ Each frame Paper Cut looks up Mario's animation for the pack, as it does for the
 
 So a pack is playable from its first animation, and every animation added makes more of the game its own. The Wardrobe and the settings page show the count: **n of 196 animations of its own** (Mario's 111 field and 85 battle animations; `tools/port/anim_parity.py report` lists them with their lengths and loops).
 
+## A partner's pack
+
+The same pack, with the same tools and checks, can dress a partner instead: set `base` to `goombella`, `koops`, `flurrie`, `yoshi`, `vivian`, `bobbery` or `mowz`. A partner's pack is never a Play as pick: it is a [partner skin](COSTUMES.md#partner-skins) of that partner alone, worn from the partner's **Skin** row in the Wardrobe (Start menu, Mario or Party tab). While it's worn:
+
+- it is drawn in the partner's place, at the partner's height times its `scale`;
+- its `name` is the partner's in the menus' partner lists (the Party tab, battle's Change Partner), in the menu language (`name.de` ...; `name.ja` in Japanese, else the partner's own);
+- its `faces/hud.png` is the partner's face on the status bar and the partner lists (else the partner's own).
+
+It plays exactly as the partner does: the moves, the field ability, the dialogue's name in the story's text all stay the partner's. Look-only, like a Play as pack: it is a skin, so it's off in online co-op and replays (COSTUMES.md says why).
+
+Its animations are named as the partner's (`anim_parity.py pnames` lists them: `PKR_W_1` for Goombella), with or without the prefix (`W_1`); a `standin.<the partner's animation>` names one of its own for one it lacks. Anything else plays the nearest it has: the same move's first (`W_1` for `W_2`), else standing (`S_1`). The settings page's **Character packs** shows "Dresses Goombella: n of 32 animations of its own".
+
+Play as's own keys (`back`, `front_only`, `breath_up`, `pronouns`, `text`, `menu_scale`, `plain.*`, `plain_back.*`, `sound.*`, `voice*`) are refused in a partner's pack, with the line they're on. `char_pack.py template OUT --base goombella` writes a partner's template; `char_pack.py check` and `anim_parity.py pack` count it against the partner's animations.
+
 ## Tools
 
-- `tools/port/char_pack.py template OUT`: the empty template (below), written into OUT.
+- `tools/port/char_pack.py template OUT [--base PARTNER]`: the empty template (below), written into OUT; with a partner, a partner's pack.
 - `tools/port/char_pack.py check DIR`: the checks the game makes, with the same plain messages, then its animation count. Run it before sharing a pack.
 - `tools/port/anim_parity.py pack DIR [--list] [--strict]`: for each of Mario's 196 animations, the pack's own, its stand-in or its base's. `--strict` fails unless all 196 are its own.
 - `tools/port/char_pack.py zip DIR OUT.zip`: the pack zipped to share.
@@ -88,7 +98,7 @@ So a pack is playable from its first animation, and every animation added makes 
 
 ## The template
 
-[`examples/character_packs/cutout`](../examples/character_packs/cutout) is a plain paper cut-out: a card body and a round card head in cream with a red band, made from scratch by `char_pack.py template` (plain shapes and colours, nothing taken from any game). It has eight of Mario's animations (stand, idle, walk, run, jump up and down, talk, hurt) and two stand-ins, faces, and every line of `character.txt` explained. Its base is Mario, so everything else is Mario's own model: copy it, rename the id, and replace it piece by piece.
+[`examples/character_packs/cutout`](../examples/character_packs/cutout) is a plain paper cut-out: a card body and a round card head in cream with a red band, made from scratch by `char_pack.py template` (plain shapes and colours, nothing taken from any game). It has eight of Mario's animations (stand, idle, walk, run, jump up and down, talk, hurt) and two stand-ins, faces, and every line of `character.txt` explained. Its base is Mario, so everything else is Mario's own model: copy it, rename the id, and replace it piece by piece. [`cutout_goombella`](../examples/character_packs/cutout_goombella) is the same cut-out as a partner's pack (`char_pack.py template OUT --base goombella`): Goombella's stand, idle, walk, run, jump, talk and hurt under her names, and its HP face.
 
 ## How to test
 

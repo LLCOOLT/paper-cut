@@ -2,8 +2,8 @@
 """Play as's models, checked for parts that come apart: every animation of ours (Mario's names, "M_...") of
 every pick, frame by frame, each drawn part (a group with a shape) against the rest of the body (docs/PLAY_AS.md,
 The parity check). A part's gap is how far its outline (front-on, the game's x and y) is from the nearest other
-part's; the disc's own animations of the same model say how far each part may be from the rest (Vivian's gloves
-float beside her, Yoshi's egg leaves his mouth), and an animation of ours fails where a part goes farther than
+part's; the disc's own animations of the same model say how far each part may be from the rest (a glove that
+floats beside a hand, a shell thrown off), and an animation of ours fails where a part goes farther than
 that, plus a tolerance. Pure Python on ttyd_anim; needs the disc (the picks' models are made from it).
 
   anim_attach.py check [--iso ISO] [--disc DIR] [--picks luigi,peach,...] [--tol 1.0] [--frames 12]
@@ -30,7 +30,6 @@ import ttyd_anim as T  # noqa: E402
 PICKS = {
     "luigi": ("pack", "luigi"), "peach": ("pack", "peach"), "peach_r": ("pack", "peach_r"),
     "bowser": ("pack", "bowser"),
-    "goombella": ("recipe", "c_pkr"), "yoshi": ("recipe", "c_babyyoshi"), "vivian": ("recipe", "c_vivian"),
     # Paper Mario 64's partners on the disc's models of them (pm64_partner_motions.py; the Lab pm64_integration)
     "pm64_goombario": ("recipe", "c_kurio"), "pm64_kooper": ("recipe", "c_kameki"),
     "pm64_bombette": ("recipe", "c_pinky"), "pm64_parakarry": ("recipe", "c_paretta"),
@@ -41,9 +40,9 @@ PICKS = {
 
 RIGID = 1.0  # (game units: two parts whose places on each other move less than this in the disc are one)
 
-# joints of ours: two top groups of a pick's model that our animations bend apart on purpose (Goombella's head
-# and body over her feet: her nods, leans and headbutt); parts under one and under the other aren't held together
-BENDS = {"goombella": {("|group1", "|locator6")}}
+# joints of ours: two top groups of a pick's model that our animations bend apart on purpose; parts under one and
+# under the other aren't held together (none now)
+BENDS = {}
 
 # findings looked at by eye and meant (pick, animation): why. Each was drawn at its frame (check --sheet) and
 # every part is on the body: the pose is one the disc's own animations never make, so the check can't know it.
@@ -235,8 +234,7 @@ def model_of(pick, iso, disc_dir):
 def as_played(pick, pose, tpl, disc_dir):
     """the model and its textures as the game draws them in play: Peach's hammer drawings are her parasol's
     cards (art/recipes/peach_parasol.recipe, made from the disc; luigi_model_pc.c portPlayAsHammerCards), Bowser's
-    hammer plane isn't drawn (his fire breath is, fire_breath_pc.c); Luigi swings Mario's hammer, and Goombella,
-    Yoshi and Vivian have no hammer plane"""
+    hammer plane isn't drawn (his fire breath is, fire_breath_pc.c); Luigi swings Mario's hammer"""
     images = [(w, h, rows) for w, h, rows, _s, _t in T.tpl_images(tpl)]
     kind, what = PICKS[pick]
     if kind != "pack" or what not in ("peach", "peach_r", "bowser"):

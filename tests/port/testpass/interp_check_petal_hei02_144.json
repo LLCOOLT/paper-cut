@@ -11,18 +11,18 @@
  "env": {
   "TTYD_MAP": "hei_02,w_bero",
   "TTYD_STORY": 405,
-  "TTYD_PARTY": "1\b",
+  "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 1800,
   "TTYD_FRAMERATE": 144,
   "TTYD_INTERP_CHECK": 1
  },
  "input": [
-  "wait 200\b",
-  "stick 127 0 90\b",
-  "stick -127 0 90\b",
-  "stick 0 127 80\b",
-  "stick 0 -127 80\b",
-  "wait 600\b",
+  "wait 200",
+  "stick 127 0 90",
+  "stick -127 0 90",
+  "stick 0 127 80",
+  "stick 0 -127 80",
+  "wait 600",
   "end"
  ],
  "log_must": [

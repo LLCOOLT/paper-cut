@@ -34,7 +34,7 @@
      "^\\[sync\\] f\\d+ quality: the connection icon shows (good|fair|poor)"
     ],
     "log_must_not": [
-     "quality: the connection icon hidden"
+     "quality: the connection icon hidden \\("
     ]
    },
    {
@@ -52,7 +52,7 @@
      "quality: player 1 \\w+ -> poor"
     ],
     "log_must_not": [
-     "quality: the connection icon hidden"
+     "quality: the connection icon hidden \\("
     ]
    }
   ],

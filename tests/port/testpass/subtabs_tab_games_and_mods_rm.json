@@ -1,5 +1,5 @@
 {
- "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, Games and mods as 4 pages, ZR through each with a still in the remake's menu look (remake_look 1, the remake's 2D sets made first), 16:9 (1280x720): the review stills",
+ "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, Games and mods as 7 pages, ZR through each with a still in the remake's menu look (remake_look 1, the remake's 2D sets made first), 16:9 (1280x720): the review stills",
  "groups": [
   "subtabs_b",
   "subtabs_b_tabs",
@@ -13,7 +13,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
-  "TTYD_EXIT_FRAMES": 2800,
+  "TTYD_EXIT_FRAMES": 3400,
   "TTYD_PAUSE_ROW": "Games and mods/Your games/Link your games",
   "TTYD_SHOT_FINAL": "1",
   "TTYD_LABS": "all",
@@ -46,18 +46,33 @@
   "press r",
   "wait 40",
   "shot s4",
+  "press r",
+  "wait 40",
+  "shot s5",
+  "press r",
+  "wait 40",
+  "shot s6",
+  "press r",
+  "wait 40",
+  "shot s7",
   "end"
  ],
  "expect_shots": [
   "s1",
   "s2",
   "s3",
-  "s4"
+  "s4",
+  "s5",
+  "s6",
+  "s7"
  ],
  "log_must": [
   "^\\[pause\\] row 'Games\\ and\\ mods/Your\\ games/Link\\ your\\ games': the cursor on it$",
-  "^\\[pause\\] sub-tab Paper\\ Mario\\ 64:\\ link\\ and\\ partners \\(by pad\\)",
-  "^\\[pause\\] sub-tab Paper\\ Mario\\ 64:\\ bosses\\ and\\ world \\(by pad\\)",
+  "^\\[pause\\] sub-tab Remake \\(by pad\\)",
+  "^\\[pause\\] sub-tab Paper\\ Mario\\ 64 \\(by pad\\)",
+  "^\\[pause\\] sub-tab PM64:\\ foes\\ and\\ more \\(by pad\\)",
+  "^\\[pause\\] sub-tab Super\\ Paper\\ Mario \\(by pad\\)",
+  "^\\[pause\\] sub-tab Sticker\\ Star \\(by pad\\)",
   "^\\[pause\\] sub-tab Mods \\(by pad\\)",
   "^\\[input\\] end$"
  ],

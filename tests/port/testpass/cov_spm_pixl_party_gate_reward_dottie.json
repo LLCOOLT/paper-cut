@@ -1,5 +1,5 @@
 {
- "desc": "SPM Pixl party (lab spm_pixl_party) by a controller: Dottie's gate 1 in gor_03 (a tiny door (OFF_doorL) walked into while tiny). NOTE: the gate's coordinates in the code are still the placeholder 0 0 0 (the room's origin; pixl_dottie_pc.c kGates), so this row walks there: it proves the ability, the pass-through and the reward, not the gate's final spot (re-aim the goto when the code places it). The room and the Pixl in the partner's place by env/settings, Mario walked 70 right of the origin (setup); pad X: the ability; the stick left through the gate: solved, its reward given (logged); stills of the gate, the ability and the reward",
+ "desc": "SPM Pixl party (lab spm_pixl_party) by a controller: Dottie's gate 1 in gor_03, at its place: a tiny door at the foot of the house front on the east side of the street (148 0 -218), Super Paper Mario's paper-door card dressed with TTYD's own Petalburg door picture. Mario walked 50 in front of it (setup); pad X: the ability; the stick up into the door: solved, its reward given (logged); stills of the gate, the ability and the reward",
  "groups": [
   "cov_060",
   "lab_spm_pixl_party"
@@ -32,16 +32,16 @@
   "press_until_control b 1500",
   "dev pad 1 attach",
   "dev wait 30",
-  "goto 70 0 0",
+  "goto 148 20 -168",
   "dev wait 20",
-  "dev pad 1 left 4",
+  "dev pad 1 up 4",
   "dev wait 10",
   "shot clip_start",
   "shot 01_gate",
   "dev pad 1 x 4",
   "dev wait 150",
   "shot 02_ability",
-  "dev pad 1 left 50",
+  "dev pad 1 up 50",
   "dev wait 10",
   "shot 03_through",
   "dev wait 30",
@@ -57,7 +57,7 @@
   "04_reward"
  ],
  "log_must": [
-  "^\\[pixl\\] Dottie: gate 1 \\(\\S+ kind \\d+\\) placed at ",
+  "^\\[pixl\\] Dottie: gate 1 \\(\\S+ kind \\d+\\) placed at 148 0 -218$",
   "^\\[pixl\\] Dottie: Mario is tiny$",
   "^\\[pixl\\] Dottie: gate 1 solved$",
   "^\\[pixl\\] Dottie: gate 1 reward -?\\d+$",
@@ -72,7 +72,9 @@
   "^\\[spm\\] Pixl \\S+: .* \\(no alias: the fallback\\)$",
   "\\[story\\] STUCK",
   "drawn-model change",
-  "reward refused"
+  "reward refused",
+  "not placed: no place",
+  "test picture"
  ],
  "timeout": 420,
  "clip": {
@@ -82,6 +84,6 @@
   "frames": 6000,
   "window": "640x480",
   "feature": "SPM Pixl party: a Pixl's own gate and its reward",
-  "shows": "Dottie's ability by pad -> a tiny door (OFF_doorL) walked into while tiny -> the reward"
+  "shows": "Dottie's ability by pad -> a tiny door walked into while tiny -> the reward"
  }
 }

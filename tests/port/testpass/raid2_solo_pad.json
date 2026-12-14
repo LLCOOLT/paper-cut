@@ -2,7 +2,8 @@
  "desc": "Raid 2.0 (Lab raid_v2), controller: Start, the Settings tab, A: Modes > Party games > Raid boss; Showdown's rows (Quick join, Open a lobby, Friends only, Watch a raid, Play here); Play here alone, played to its end (three acts, cues, applause), the reviews card back in Rogueport",
  "groups": [
   "raid2",
-  "raid2_pad"
+  "raid2_pad",
+  "release"
  ],
  "versions": [
   "us"

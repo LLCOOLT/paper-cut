@@ -2,7 +2,8 @@
  "desc": "Rogueport's plaza with the walk boost held (TTYD_WALK_BOOST_HELD) at 150 %, the free camera turned with the C-stick, a custom controller light, VRR, 32:9 held to 16:9 by Widest picture, 5.1 speakers and the Discord status on (a stand-in pipe that isn't there: no real Discord); each one's log line",
  "groups": [
   "settings",
-  "field"
+  "field",
+  "release"
  ],
  "versions": [
   "us"

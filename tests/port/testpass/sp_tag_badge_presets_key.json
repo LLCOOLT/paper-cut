@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag badge_presets (Badges v2's presets (Original, New badges, New and balanced)): its row reached and changed by the keyboard alone (arrows, its A key and Esc), out to the field (4:3)",
+ "desc": "Feature badge_presets, out of Experimental (Badges v2's presets (Original, New badges, New and balanced)): its row reached, its panel opened (A) and the preset changed three times (right: through all three, Original among them) by the keyboard alone (arrows, its A key and Esc), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",
@@ -59,10 +59,19 @@
   "dev key a 4",
   "dev wait 60",
   "shot row",
+  "dev key a 4",
+  "dev wait 40",
+  "shot panel",
+  "dev key right 4",
+  "dev wait 30",
+  "dev key right 4",
+  "dev wait 30",
   "dev key right 4",
   "dev wait 40",
   "shot changed",
   "dev key esc 4",
+  "dev wait 30",
+  "dev ifnot menu closed then key esc 4",
   "dev wait 30",
   "dev ifnot menu closed then key esc 4",
   "dev wait 30",
@@ -82,12 +91,15 @@
  ],
  "expect_shots": [
   "row",
+  "panel",
   "changed",
   "field"
  ],
  "log_must": [
   "\\[pause\\] row 'Helpers/Partners and badges/Badge presets': (the cursor on it|found on the [^']+ page)",
+  "\\[pause\\] panel Badge presets: \\d+ rows",
   "\\[badges\\] preset \\S.*: \\d+ settings",
+  "\\[badges\\] preset Original: \\d+ settings",
   "^\\[flows\\] ok: menu closed"
  ],
  "log_must_not": [
@@ -103,6 +115,6 @@
   "frames": 3600,
   "window": "640x480",
   "feature": "Experimental badge_presets: key",
-  "shows": "Badge presets by the keyboard alone (arrows, its A key and Esc)"
+  "shows": "Badge presets by the keyboard alone: its panel opened, the preset changed through all three"
  }
 }

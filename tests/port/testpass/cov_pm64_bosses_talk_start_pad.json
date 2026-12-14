@@ -33,7 +33,7 @@
  },
  "input": [
   "wait 240",
-  "goto -120 25 -40",
+  "goto -120 25 -60",
   "until still 600",
   "dev pad 1 attach",
   "dev wait 30",

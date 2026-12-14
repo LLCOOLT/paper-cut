@@ -3,7 +3,8 @@
  "groups": [
   "s3",
   "s3_walk",
-  "s3_walk_lang"
+  "s3_walk_lang",
+  "release"
  ],
  "versions": [
   "us"

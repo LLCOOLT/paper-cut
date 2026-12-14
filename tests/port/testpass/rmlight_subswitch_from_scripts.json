@@ -2,7 +2,8 @@
  "desc": "Remake look's light switches from the player's own remake scripts: the switch table is read at run time (no remake timing committed), every one of the port's uses is found with its time and wait (the charm, the arena, Hooktail's entrance with the values its caller hands its event, the ship's ghosts and Embers with their call's wait, Cortez's curtain), and Pit's last floor (jon_06) still takes its load-time slot C1",
  "groups": [
   "remake_rooms",
-  "remake_jon"
+  "remake_jon",
+  "release"
  ],
  "versions": [
   "us"

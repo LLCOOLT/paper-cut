@@ -17,7 +17,7 @@ RUN is a still run from tools/port/remake_room_rows.py: rows <room>__rm (and <ro
 <room>__room_<view>_final.png, stdout.log with "[remake3d] camera eye ..." lines (each still's camera = the last
 camera line before its "[shot] wrote"). render writes REFDIR/<room>__<view>.png and .cam (the camera line; a
 render with the same camera is kept). It loads refrender.py from --refrender (a scratch tool, which
-reads the owner's dump); the placement rows come from TREE/port/src/common/remake_3d_rooms_<area>.inc. One child
+reads a local dump); the placement rows come from TREE/port/src/common/remake_3d_rooms_<area>.inc. One child
 process per room; waits while under 8 GB of RAM is free.
 
 score writes OUT/refscore.csv, OUT/refscore.md (worst first, FLAG under the threshold) and OUT/sheets/<room>__<view>.jpg

@@ -294,7 +294,7 @@
   "\\[pause\\] text 'Server' done \\([^)]*\\): 15 letters",
   "\\[pause\\] text 'Slot' done \\([^)]*\\): 5 letters",
   "\\[pause\\] text 'Password' done \\([^)]*\\): 2 letters",
-  "archipelago: connecting to 127\\.0\\.0\\.1:383\\d\\d",
+  "archipelago: connecting to 127\\.0\\.0\\.1:38360",
   "archipelago: connected as Mario",
   "archipelago: the game's side built in",
   "archipelago: asking the server for \\d+ locations' items",

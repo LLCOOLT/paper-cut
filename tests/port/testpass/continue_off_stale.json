@@ -2,7 +2,8 @@
  "desc": "Playtest (Continue not loading the last saved file): quick resume turned off with its save from before still in the user folder (resume_G8ME01.gci): the first save since drops it, so the launcher offers no Continue of a place older than every save made since",
  "groups": [
   "saves",
-  "resume"
+  "resume",
+  "release"
  ],
  "versions": [
   "us"

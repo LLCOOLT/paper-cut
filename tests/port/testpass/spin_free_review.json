@@ -1,5 +1,5 @@
 {
- "desc": "Review clip with sound (owner, 11-25): the Spin Dash from a run, from standing, then the control held (a spin; with $TTYD_SPIN_KAZE=1 the bare mot_kaze in place). Run once per sound candidate ($TTYD_SPIN_SOUND kaiten1, kaiten2 (default), turn; a ROM linked for Paper Mario 64's)",
+ "desc": "Review clip with sound: the Spin Dash from a run, from standing, then the control held (a spin; with $TTYD_SPIN_KAZE=1 the bare mot_kaze in place). Run once per sound candidate ($TTYD_SPIN_SOUND kaiten1, kaiten2 (default), turn; a ROM linked for Paper Mario 64's)",
  "groups": [
   "review_spin_free"
  ],

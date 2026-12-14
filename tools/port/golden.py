@@ -29,7 +29,7 @@ Run layouts read (testpass.py and remake_room_rows.py runs):
   golden.py diff A.png B.png [--sheet OUT.jpg]                    one pair's numbers (tuning)
 
 accept with no --shot replaces the row's whole golden set (stills gone from the row are dropped); with --shot it adds
-or replaces those stills only. Accept only what a judge or the owner looked at: a golden is a promise it looked right.
+or replaces those stills only. Accept only what a judge or a person looked at: a golden is a promise it looked right.
 Images are read one at a time (memory stays small); nothing here launches the game.
 """
 import argparse

@@ -39,7 +39,7 @@
   "\\[flows\\] FAIL",
   "^\\[input\\] practice mod .*: refused$",
   "\\[lua\\].*[Ee]rror",
-  "^\\[play-as\\] field: Mario M_S_1 7 M_S_1$"
+  "^\\[play-as\\] field: Mario M_S_1 4 M_S_1$"
  ],
  "timeout": 600,
  "new": true,

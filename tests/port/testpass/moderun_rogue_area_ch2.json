@@ -1,7 +1,8 @@
 {
  "desc": "Roguelike chapter area, chapter 2 (docs/ROGUELIKE.md, Chapter areas): a one-floor run (seed 32, Normal) from gor_01 on a finished file whose floor is Boggly Woods' stretch (TTYD_ROGUE_AREA=2): win_00 and win_04 read as the run's own maps (win_c0, win_c1; no Flurrie, no scenes), Mario in by each room's west way and walked out by its east one, on to the next room and then to the Shadow Sirens' boss map. Each room's Dark Puff and Pale Piranha are made from their tribe and AI with a battle of Boggly Woods' table and fought by walking into them (the auto-battler with god mode). The Shadow Sirens won end the run, won, and Mario is back in gor_01.",
  "groups": [
-  "moderun"
+  "moderun",
+  "release"
  ],
  "versions": [
   "us"

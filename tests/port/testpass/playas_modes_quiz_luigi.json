@@ -1,7 +1,8 @@
 {
  "desc": "Play as Luigi, quiz: The quiz party in full: the pick in the field around it (from moderun_quiz; docs/PLAY_AS.md's modes table)",
  "groups": [
-  "playas_modes"
+  "playas_modes",
+  "release"
  ],
  "versions": [
   "us"

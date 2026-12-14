@@ -2,7 +2,8 @@
  "desc": "Modes matrix: Quiz party started from the Start menu's Modes hub (Party games > Start a quiz party), played to its end; the review clip from the menu opening",
  "groups": [
   "modes_matrix",
-  "mm_func"
+  "mm_func",
+  "release"
  ],
  "versions": [
   "us"

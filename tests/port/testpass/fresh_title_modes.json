@@ -55,6 +55,8 @@
   "shot clip_end",
   "dev key b 4",
   "dev wait 60",
+  "dev key b 4",
+  "dev wait 60",
   "shot 05_modes_page",
   "dev key b 4",
   "dev wait 60",

@@ -1,9 +1,10 @@
 {
- "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, Controls as 3 pages, ZR through each with a still in the GameCube menu look, 16:9 (1280x720): the review stills",
+ "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, Controls as 3 pages on a computer (the two Touch pages only with a touch screen), ZR through each with a still in the GameCube menu look, 16:9 (1280x720): the review stills",
  "groups": [
   "subtabs_b",
   "subtabs_b_tabs",
-  "subtabs_b_gc"
+  "subtabs_b_gc",
+  "release"
  ],
  "versions": [
   "us"
@@ -13,7 +14,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
-  "TTYD_EXIT_FRAMES": 2600,
+  "TTYD_EXIT_FRAMES": 3000,
   "TTYD_PAUSE_ROW": "Controls/Controllers/Bindings",
   "TTYD_SHOT_FINAL": "1",
   "TTYD_LABS": "all"
@@ -41,18 +42,30 @@
   "press r",
   "wait 40",
   "shot s3",
+  "press r",
+  "wait 40",
+  "shot s4",
+  "press r",
+  "wait 40",
+  "shot s5",
   "end"
  ],
  "expect_shots": [
   "s1",
   "s2",
-  "s3"
+  "s3",
+  "s4",
+  "s5"
  ],
  "log_must": [
   "^\\[pause\\] row 'Controls/Controllers/Bindings': the cursor on it$",
+  "^\\[pause\\] sub-tab Controllers \\(by pad\\)",
   "^\\[pause\\] sub-tab Rumble\\ and\\ light \\(by pad\\)",
   "^\\[pause\\] sub-tab Mouse\\ and\\ more \\(by pad\\)",
   "^\\[input\\] end$"
  ],
- "timeout": 300
+ "timeout": 300,
+ "log_must_not": [
+  "^\\[pause\\] sub-tab Touch"
+ ]
 }

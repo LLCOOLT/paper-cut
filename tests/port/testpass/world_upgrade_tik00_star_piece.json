@@ -1,6 +1,6 @@
 {
  "desc": "#36: the open world's Super Boots on a Star Piece's place (seed DSU6EWFQKM: tik_00's item_01 by Merluvlee's, behind the pillar; the file stamped as 0.4.1 stamped it: pools 31, logic 1), picked up as the field item it is: the plain ceremony (no lecture, no crash), the place's flag set (clear before), the Super Boots in the pouch (none before), and Mario walks on",
- "groups": ["rando", "crash"],
+ "groups": ["rando", "crash", "release"],
  "versions": ["us"],
  "backend": "headless",
  "env": {"TTYD_MAP": "tik_00", "TTYD_STORY": "21", "TTYD_OPEN_SEED": "DSU6EWFQKM", "TTYD_OPEN_POOLS": "31", "TTYD_OPEN_LOGIC": "1", "TTYD_EXIT_FRAMES": 1500},

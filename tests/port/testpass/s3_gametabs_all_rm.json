@@ -1,5 +1,5 @@
 {
- "desc": "Settings 3, the game's tabs' keys in the remake look at 16:9 (a prepared remake; skipped without it): the Mario tab's two keys under the arch, the Party tab's two over the name bar, the Gear tab's on the third plate, Badge presets on the Loadouts page; each used by pad (the Mario tab's by a click too), a still of each. Needs flows_pc.c to know the btn:s3_<name> targets (portTab3TargetAt) and, for the Settings still, the Settings table's new paths ($TTYD_PAUSE_ROW).",
+ "desc": "Settings 3, the game's tabs' keys in the remake look at 16:9 (a prepared remake; skipped without it): the Mario tab's two keys under the arch, the Party tab's Looks key over the name bar (no game linked: no game strip and no Partners key; the linked tabs are s3_partytab_all_spm_gc's), the Gear tab's on the third plate, Badge presets on the Loadouts page; each used by pad (the Mario tab's by a click too), a still of each. Needs flows_pc.c to know the btn:s3_<name> targets (portTab3TargetAt) and, for the Settings still, the Settings table's new paths ($TTYD_PAUSE_ROW).",
  "groups": [
   "s3",
   "s3_gametabs"
@@ -84,19 +84,6 @@
   "wait 10",
   "shot party_key",
   "press a",
-  "wait 30",
-  "press a",
-  "wait 20",
-  "press down",
-  "wait 10",
-  "press a",
-  "wait 20",
-  "shot party_list",
-  "press b",
-  "wait 20",
-  "press right",
-  "wait 10",
-  "press a",
   "wait 60",
   "shot party_looks",
   "press b",
@@ -142,7 +129,6 @@
   "mario_wardrobe",
   "mario_back",
   "party_key",
-  "party_list",
   "party_looks",
   "gear_key",
   "gear_options",
@@ -155,10 +141,8 @@
   "^\\[s3\\] mario tab: wardrobe$",
   "^\\[s3\\] wardrobe opened from ",
   "^\\[s3\\] mario tab: play as -> Mario \\(playable_luigi=0\\)$",
-  "^\\[s3\\] party tab: partner sets list opened$",
-  "^\\[s3\\] party tab: paper mario 64 partners kept \\(Needs your own Paper Mario 64",
-  "^\\[s3\\] party tab: pixls kept \\(Needs your own Super Paper Mario",
   "^\\[s3\\] party tab: looks -> Goombella$",
+  "^\\[s3\\] wardrobe opened from Party at Goombella$",
   "^\\[s3\\] gear tab: item wheel options$",
   "^\\[s3\\] options: .* opened \\([0-9]+ rows\\)",
   "^\\[s3\\] badges tab: badge presets -> (Original|New badges|New and balanced)$",
@@ -168,7 +152,8 @@
  "log_must_not": [
   "not given to the game",
   "\\[flows\\] (FAIL|STUCK)",
-  "font: no glyph for"
+  "font: no glyph for",
+  "^\\[member\\] Party tab: .*'s card"
  ],
  "timeout": 600
 }

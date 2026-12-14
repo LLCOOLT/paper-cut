@@ -23,7 +23,7 @@
   "^\\[remake\\]   not counted, no stream on the disc: BGM_EVT_REST1"
  ],
  "log_must_not": [
-  "can't be read",
+  "(?<! 0 )can't be read",
   "no sound/sound.bfsar"
  ],
  "timeout": 240

@@ -21,6 +21,7 @@
   "TTYD_PAUSE_ROW": "Extras/Restored content/Japanese recipes"
  },
  "settings": {
+  "zess_orders": 0,
   "background_input": 1,
   "skip_any_scene": 1,
   "skip_scenes": 1,

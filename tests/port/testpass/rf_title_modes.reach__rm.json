@@ -66,6 +66,8 @@
   "shot clip_end",
   "dev pad 1 cancel 4",
   "dev wait 60",
+  "dev pad 1 cancel 4",
+  "dev wait 60",
   "shot 05_modes_page",
   "dev pad 1 cancel 4",
   "dev wait 60",

@@ -97,8 +97,8 @@
  "log_must": [
   "^\\[charpack\\] example\\.cutout \\(cutout, Cut-out\\) loaded: plays as mario, 16 of 196 animations of its own$",
   "\\[flows\\] ok: tab=wardrobe",
-  "^\\[play-as\\] battle: Mario M_\\S+ 7 M_\\S+$",
-  "^\\[play-as\\] battle: Mario \\S+ 7 -",
+  "^\\[play-as\\] battle: Mario M_\\S+ 4 M_\\S+$",
+  "^\\[play-as\\] battle: Mario \\S+ 4 -",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

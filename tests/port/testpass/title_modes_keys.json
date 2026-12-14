@@ -1,5 +1,5 @@
 {
- "desc": "The title's Modes by keyboard (the default keys: Enter is Start, the arrows the stick, Space is A, Escape backs out of menus): Enter brings the buttons, Right to Modes, Space opens the hub over the title on the boss rush's start (TTYD_PAUSE_ROW), Space twice keeps it; the rush plays from the hidden hold room and is left 600 frames in (TTYD_MODERUN_LEAVE), back on the title's Modes list; Escape closes the hub back to the buttons; nothing is saved",
+ "desc": "The title's Modes by keyboard (the default keys: Enter is Start, the arrows the stick, Space is A, Escape backs out of menus): Enter brings the buttons, Right to Modes, Space opens the hub over the title on the boss rush's start (TTYD_PAUSE_ROW), Space twice keeps it; the rush plays from the hidden hold room and is left 600 frames in (TTYD_MODERUN_LEAVE), back on the title's Modes list; Escape backs out of the rush's own page and Escapes back through Battles and the Modes home close the hub back to the buttons; nothing is saved",
  "groups": [
   "modes",
   "title_modes"
@@ -36,7 +36,9 @@
   "shot 01_back_on_the_list",
   "key Escape 4",
   "wait 40",
-  "dev ifnot menu closed then key b 4",
+  "dev ifnot menu closed then key esc 4",
+  "wait 40",
+  "dev ifnot menu closed then key esc 4",
   "wait 90",
   "shot 02_the_buttons",
   "wait 30",

@@ -10,7 +10,7 @@ Goombella's blue hair is blue on yours.
   (or the other brother's, with Brothers mode on) seat 2's, a companion's seats 3 and 4's. That character wears
   its player's colours everywhere it is drawn: in the field, in battles, on the Party page, in scenes, and its
   face on the status bar. A partner nobody plays wears the colours of Mario's player.
-- **Each in their own game** (Experimental): another player's ghost wears their colours even beside your own character
+- **Each in their own game**: another player's ghost wears their colours even beside your own character
   of the same kind, so two Marios can stand side by side in different colours.
 - A change in the Wardrobe shows on the others' screens within a second or two. No room change is needed.
 - The status bar's banners, the menus' colour and the theme are never shared: they stay each player's own.
@@ -34,7 +34,7 @@ nothing on your own screen while they play it (their colours show there). The pa
 player's name beside that character's name, and the row's help says whose colours show. Your choice is kept, and
 shows when you play that character (after a swap of seats in Who's who, at once).
 
-A watcher (Experimental) sees what the players see: the host tells a watcher's game which character each seat plays, as
+A watcher sees what the players see: the host tells a watcher's game which character each seat plays, as
 it tells a guest's.
 
 Local co-op on one computer needs nothing: there is one Wardrobe, and each player plays a different character

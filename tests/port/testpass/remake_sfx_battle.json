@@ -35,8 +35,10 @@
   "^\\[input\\] end$"
  ],
  "log_must_not": [
-  "can't be read",
-  "^\\[remake sfx\\] no sound archive"
+  "(?<! 0 )can't be read",
+  "^\\[remake sfx\\] no sound archive",
+  "^\\[remake sfx\\] SFX_(BTL_JUMP_CONTINUE\\d+|BTL_JUMP_TUGITUGI1|PARTY_BATTLE_JUMP1) -> ",
+  "^\\[remake sfx\\] SFX_VOICE_MARIO_BATTLE_JUMP1 -> #h321b41d3e85610e2"
  ],
  "timeout": 300
 }

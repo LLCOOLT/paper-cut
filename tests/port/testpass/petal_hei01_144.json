@@ -2,7 +2,8 @@
  "desc": "Petal Meadows (hei_01) at 144 Hz, default settings: the room's own animations, effects and a walk east (in-between frames: the first after each listed frame)",
  "groups": [
   "interp",
-  "petal_hz"
+  "petal_hz",
+  "release"
  ],
  "versions": [
   "us"
@@ -30,7 +31,7 @@
   "stick -127 0 90",
   "stick 0 127 80",
   "stick 0 -127 80",
-  "wait 200",
+  "wait 300",
   "end"
  ],
  "log_must": [

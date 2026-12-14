@@ -2,7 +2,8 @@
  "desc": "a trigger (an axis, as an 8BitDo's ZL and ZR are) as the first controller binding of Z and of the Spin Dash (GitHub #110): the right trigger asked for as Z's through the page's cursor (R's, swapped), the game reading Z with it pulled and let go, the profile's pad_z; the left trigger as the Spin Dash's (L's, swapped), held and let go; a Press action on the left trigger pressed in play (TTYD_PADBIND_TEST)",
  "groups": [
   "menus",
-  "padbind"
+  "padbind",
+  "release"
  ],
  "versions": [
   "us"

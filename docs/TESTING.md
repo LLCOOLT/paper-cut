@@ -68,7 +68,7 @@ python3 tools/port/testpass.py sheet mine
   slot is free), every game
   waits for a free slot so a pass never runs more games than the machine is
   meant to.
-- Each run lands in `local-docs/testpass/<run>/<scenario>/<version>/` (a
+- Each run lands in `testpass/<run>/<scenario>/<version>/` of the git-ignored output folder (a
   git-ignored folder for the test tools' output):
   `log.txt`, `shots/`, `fingerprint.txt`, `input.txt`, `result.json` (exit
   code, time, captures, why it failed) and `report.txt` for the whole run.
@@ -156,7 +156,7 @@ Small JSON (or TOML) files in `tests/port/testpass/`, named by their file:
 
 **Wait for the event, not a count of frames.** A loaded machine runs late: a fixed `wait 1200` before a guest's join came before the host's room did, and a press after `wait 90` landed while another page still had the cursor. `until COND [MAX]` (no input until COND holds, at most MAX frames, default 3600) waits for the event itself, with the same checks as `dev until`: `still` (Mario on a floor, at rest, unmoved for 4 frames: a warp's fall over), `map ready` / `map ready=NAME`, `menu`, `nomenu`, `control`, `settled`, `battle start`, `battle menu [mario|partner]`, `battle over`, `message idle`, `message waiting`, `message typed` (a page all typed: waiting for A, or its choice up), `message typing` (the next page begun), `language applied`, `setting KEY=V`, `drawn`, `lan rooms N`, `pick changed`, `map=NAME` and the rest of `dev until`'s. One not reached prints `[flows] FAIL: until COND not reached` and ends the run, which fails the row; `allow_failures` can't let a `[flows]` FAIL by. `shot NAME` holds the script until its frame is drawn and copied, so the next step's change (a language, a press) is never in the still. `testpass.py lint` counts the bare fixed waits over 60 frames that stand right before a press or a shot (`--waits` lists them, `--strict-waits` fails them); a wait kept on purpose (a clip's dwell, a press timed into an animation) says so with a `# dwell` or `# timed` comment on its line. It also fails a `log_must` that a harness line meets by itself (a press "chosen by the press before", an `ifnot`'s way out).
 
-**No false passes.** A scenario must have a positive check: `log_must`, `expect_shots`, `file_must`, `save_matches` or `fingerprint` (online: `linked` or `progress` left on, or a player's `log_must`). Without one, a run fails, and so does `testpass.py lint`, which also checks that every file parses and its fields and versions are known. On Aurora every capture asked for (`shots` frames, a script's `shot NAME`) must be made (with MSAA, which has no readback, the player's screenshot is the check). A file that doesn't parse, an unknown `--versions`, a run that selects nothing, and a scenario whose `user_from` failed all fail.
+**No false passes.** A scenario must have a positive check: `log_must`, `expect_shots`, `file_must`, `save_matches` or `fingerprint` (online: `linked` or `progress` left on, or a player's `log_must`). Without one, a run fails, and so does `testpass.py lint`, which also checks that every file parses and its fields and versions are known. On Aurora every capture asked for (`shots` frames, a script's `shot NAME`) must be made, with MSAA too. A file that doesn't parse, an unknown `--versions`, a run that selects nothing, and a scenario whose `user_from` failed all fail.
 
 **Online scenarios.** `"online": {"players": [...], "link": "address" or
 "relay", "faults": "...", "relay_args": [...], "check": {...}}` plays every
@@ -191,6 +191,32 @@ in `log_problem_lines`) without failing it alone. `"link": "real"` plays the
 scenario on the real relay through `tools/port/relay_bridge.py`, only with
 `testpass.py run --real-relay` (skipped otherwise), each with a hard budget of
 the relay's requests (`--real-budget`, default 2,000).
+
+### The online story playthrough
+
+The testpass group `online_story` (written by `tools/port/gen_online_story.py`) plays the
+story chain online: for every full-run segment the host plays the segment's own script
+and a guest joins at its start and follows. Both games are headless with `TTYD_FAST`, on
+the real relay's code run here (`"link": "local"`: `wrangler dev` in `port/relay`, one
+for the whole run) through the shipped client path: the relay's WebSocket and the rooms'
+sealing, which the headless build has too (`port/include/port/net_sdl.h`).
+
+With `$TTYD_ONLINE_FOLLOW` every game writes an `[online-follow]` line each time its
+room, house door, scene or battle changes, and again once it has held for a second
+(where its Mario, partner and camera are). `"check": {"follow": true}` runs
+`tools/port/online_follow.py` over both logs: every place the host stayed in must be
+the guest's too (the same map, the same house door shown from inside, the host's battle
+played or watched, its scene shown), and each failure names the host's map, input
+step and story value (`follow.txt` in the row's folder). A few rows play four players
+(`online_story4p_*`) or hand the room to the guest, who plays the next segment as host
+(`online_story_swap_*`). A thin Aurora tier (`online_story_aurora_*`, offscreen) and the
+live relay smoke (`online_story_live_smoke`, `"link": "live"`, only with
+`--real-relay`) cover what headless can't.
+
+```text
+python tools/port/testpass.py run online_story --run NAME --versions us --jobs 2
+python tools/port/online_follow.py <output>/testpass/NAME/online_story_02_frankly/us
+```
 
 ### The online matrix
 
@@ -255,7 +281,7 @@ python tools/port/netmatrix.py real                       # the real relay: its 
 python tools/port/netmatrix.py real --smoke --yes         # 2 players, a minute
 ```
 
-`local-docs/netmatrix/<run>/report.txt` ranks the failing combinations (a
+`netmatrix/<run>/report.txt` in the git-ignored output folder ranks the failing combinations (a
 crash, a hang, a stuck screen, players apart, drift, a link, a log line), each
 with its pass rate, the first reasons, its logs' folder and the command that
 reruns it exactly. Set `PAPERCUT_PM64_ROM` to the tester's own ROM for the
@@ -459,7 +485,7 @@ Scenarios can add `"ERROR: AddressSanitizer"` and `"runtime error:"` to their
 
 The overnight soak, `tools/port/asan_soak.py [--hours 8] [--undrawn]`, does that round after round with every
 headless scenario (online ones too, never the real relay) until its deadline, and collects every sanitizer
-report, one entry per place in the code, in `local-docs/asan_soak/<name>/findings.txt`.
+report, one entry per place in the code, in `asan_soak/<name>/findings.txt` of the git-ignored output folder.
 
 Two test hooks reproduce how a phone runs:
 
@@ -474,10 +500,6 @@ Two test hooks reproduce how a phone runs:
 
 ### Known limits
 
-- Captures need MSAA off (the test settings leave it at its default, off): with
-  MSAA on, Aurora's readback of the frame fails, and `TTYD_SHOT`, an input
-  script's `shot` and a player's screenshot capture nothing (`[shot] readback
-  unavailable on this GPU`).
 - `TTYD_EXIT_FRAMES` ends a run with no warp (no `TTYD_MAP`, `TTYD_EVENT`,
   `TTYD_LOAD_SAVE` or input script) that many frames from the start; a run with
   an input script ends at its `end`.

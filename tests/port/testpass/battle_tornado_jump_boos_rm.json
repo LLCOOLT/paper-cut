@@ -3,7 +3,8 @@
  "groups": [
   "battle_moves",
   "remake_anim",
-  "remake_anim_mario"
+  "remake_anim_mario",
+  "release"
  ],
  "new": true,
  "versions": [

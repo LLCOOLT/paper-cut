@@ -2,7 +2,8 @@
  "desc": "Hide Toadsworth after the ending (#85, #92), on but mid-story (story 150, chapter 3): only after the ending is he put away, so here he still stands in Rogueport's inn with his chapter line. Still: inn, with him in it",
  "groups": [
   "t_postgame",
-  "hide_toadsworth"
+  "hide_toadsworth",
+  "release"
  ],
  "new": true,
  "versions": [

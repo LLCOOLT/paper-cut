@@ -16,7 +16,7 @@
   },
   {
    "script": "tools/port/ap_standin_server.py",
-   "args": ["--spawn", "--port", "38297", "--slot", "Mario", "--seconds", "300", "--items", "77772162"],
+   "args": ["--spawn", "--port", "{aport}", "--slot", "Mario", "--seconds", "300", "--items", "77772162"],
    "dest": "ap_server.jsonl"
   }
  ],
@@ -25,7 +25,7 @@
   "TTYD_PARTY": "1",
   "TTYD_NO_MODS": "1",
   "TTYD_AP_SEED": "{out}/user/test.apttyd",
-  "TTYD_AP_SERVER": "127.0.0.1:38297",
+  "TTYD_AP_SERVER": "127.0.0.1:{aport}",
   "TTYD_AP_SOCKET": "mbedtls",
   "TTYD_LABS": "-archipelago",
   "TTYD_AUTO_TEXT": "1",
@@ -39,7 +39,7 @@
   "end"
  ],
  "log_must": [
-  "archipelago: connecting to 127.0.0.1:38297",
+  "archipelago: connecting to 127.0.0.1:{aport}",
   "archipelago: connected as Mario",
   "archipelago: no enabled code mod looks like the TTYD AP mod \\(Mods tab\\): it gives the items and runs the checks, so nothing is sent or received without it",
   "\\[input\\] end"

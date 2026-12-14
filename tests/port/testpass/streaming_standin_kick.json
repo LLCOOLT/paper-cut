@@ -60,7 +60,8 @@
  ],
  "log_must": [
   "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:38412/kick$",
-  "^\\[crowd\\] kick: Pusher said pusher:error with key [01]$",
+  "^\\[crowd\\] kick: Pusher turned app standinkey0001 \\(us2\\) away: ",
+  "^\\[crowd\\] kick: Pusher took app 34bf7a0ff419a2a775b9 \\(us2\\)$",
   "^\\[crowd\\] status: Reading the Kick chat of 2915325\\.$",
   "^\\[crowd\\] heard !(gift|star|cheer|bingo|join) from (giftfan|starfan|cheerfan|bingofan|joinfan) \\(cooldown 5 s, harmful 0\\)",
   "^\\[crowd\\] !rock refused: the harmful ones aren't allowed",

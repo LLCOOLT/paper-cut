@@ -14,7 +14,7 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
   "TTYD_EXIT_FRAMES": 60000,
-  "TTYD_PAUSE_ROW": "Adventure/Style and hero/Presets"
+  "TTYD_PAUSE_ROW": "Adventure/Style and hero/Console-accurate mode"
  },
  "settings": {
   "background_input": 1,

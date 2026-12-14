@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag modesw_cards (Tattle cards's on/off switch in Field > Modes (its entrance in the world with it)): its row reached and changed by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row), out to the field (4:3)",
+ "desc": "Feature modesw_cards, out of Experimental (Tattle cards's on/off switch in Field > Modes (its entrance in the world with it)): its row reached and changed by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",

@@ -2,7 +2,8 @@
  "desc": "Lab wardrobe_looks, saved looks managed by the keyboard alone (16:9): Rogueport's plaza. Start, the Wardrobe tab, A: down to Save this look, Space: Look 1 (Mario, no costume). Out; Start, the Settings tab, A on Enhancements > Characters > Play as (TTYD_PAUSE_ROW), right: Luigi; out; then (setup, not the part under test) the Koopa Troopa's Tattle flag set (the Koopa shell costume unlocked, its notice). The Wardrobe again: Costume, right: the Koopa shell; Save this look: Look 2 (Luigi, the shell). Rename (Space): the name page, Backspace x6, 'Koopa' typed, Enter: Look 2 is Koopa. Look, left: Look 1 worn again; Delete, Space, Space: Look 1 deleted, Koopa left alone. (cov_wardrobe_looks_persist_keys starts from this user folder.)",
  "groups": [
   "cov_060",
-  "lab_wardrobe_looks"
+  "lab_wardrobe_looks",
+  "release"
  ],
  "versions": [
   "us"

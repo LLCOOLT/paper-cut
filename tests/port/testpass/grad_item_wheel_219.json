@@ -69,7 +69,8 @@
   "background_input": 1,
   "aspect_ratio": 4,
   "window_w": 1680,
-  "window_h": 720
+  "window_h": 720,
+  "item_wheel": 0
  },
  "log_must_not": [
   "STUCK",

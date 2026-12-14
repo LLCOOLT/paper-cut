@@ -1,5 +1,5 @@
 {
- "desc": "Feet on stairs (owner 11-27, 'collision on stairs and everything still wrong'), Remake characters On, rooms off (0.6.0: Remake rooms stashed): Creepy Steeple, jin_03's front flight (z 110..180, 25-high steps, a jump each): stills on the floor and on the first two steps. Mario's feet must sit on the treads as in the GameCube look's twin row (feet_stairs_jin03_gc); the pair is judged side by side",
+ "desc": "Feet on stairs (reported: 'collision on stairs and everything still wrong'), Remake characters On, rooms off (0.6.0: Remake rooms stashed): Creepy Steeple, jin_03's front flight (z 110..180, 25-high steps, a jump each): stills on the floor and on the first two steps. Mario's feet must sit on the treads as in the GameCube look's twin row (feet_stairs_jin03_gc); the pair is judged side by side",
  "groups": [
   "feet_stairs"
  ],

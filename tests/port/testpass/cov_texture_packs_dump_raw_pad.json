@@ -2,7 +2,8 @@
  "desc": "Lab texture_packs (as a player has it), a controller (dev pad 1): a test pack (texpacks_dump_gor_01's dump names) in the textures folder; Start > Settings > Mods' Texture pack list (TTYD_PAUSE_ROW: the cursor on Dump this scene's textures): A dumps the scene's textures (shot dumped); down to Watch the textures folder, A: Off; down to Compress for the GPU, A: Off (the packs reloaded as they are, no BC7; shot raw_off); the menu closed, then a picture saved over one of the pack's files (TTYD_TEXPACKS_EDIT_AT, the editor's stand-in): with Watch Off nothing reloads (shot not_reloaded)",
  "groups": [
   "cov_060",
-  "lab_texture_packs"
+  "lab_texture_packs",
+  "release"
  ],
  "versions": [
   "us"

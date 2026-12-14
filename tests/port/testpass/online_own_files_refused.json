@@ -1,5 +1,5 @@
 {
- "desc": "Each their own game (no co-op pick) with files of another kind: the guest's is an open-world randomizer seed ($TTYD_OPEN_SEED), the host's isn't. Nothing of either file is taken by the other (before, the merge stamped the vanilla host's file with the guest's seed, and the rooms' drift checks 'healed' the guest's randomized items away to the host's: nm51s l51-011); the host turns the guest away and the guest leaves, each saying plainly why",
+ "desc": "Each their own game (no co-op pick) with files of another kind: the guest's is an open-world randomizer seed ($TTYD_OPEN_SEED), the host's isn't. Nothing of either file is taken by the other (before, the merge stamped the vanilla host's file with the guest's seed, and the rooms' drift checks 'healed' the guest's randomized items away to the host's:); the host turns the guest away and the guest leaves, each saying plainly why",
  "groups": [
   "online"
  ],

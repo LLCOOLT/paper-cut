@@ -14,10 +14,11 @@ With --undrawn every other round runs as a phone does (TTYD_TEST_UNDRAWN=1). Add
 game at its first error (the scenario fails); UBSan's reports go on (halt_on_error=0), so every log is
 read for them. The findings, after each round:
 
-  local-docs/asan_soak/<name>/findings.txt   one block per place: how many times, which scenarios, the
-                                             first report's lines
-  local-docs/asan_soak/<name>/findings.json  the same, for tools
-  local-docs/asan_soak/<name>/rounds.txt     each round's run name, its scenarios' pass count, its time
+  <git-ignored output folder>/asan_soak/<name>/findings.txt   one block per place: how many times, which
+                                                              scenarios, the first report's lines
+  <git-ignored output folder>/asan_soak/<name>/findings.json  the same, for tools
+  <git-ignored output folder>/asan_soak/<name>/rounds.txt     each round's run name, its scenarios' pass count,
+                                                              its time
 
 Build first: `cmake --preset headless-asan-us && cmake --build --preset headless-asan-us` (or hbsan.sh).
 Exit 0: no sanitizer report and every round passed; 1: findings or failed scenarios; 2: can't start.

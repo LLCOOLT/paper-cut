@@ -20,6 +20,7 @@
   "TTYD_AUTO_TEXT": "1"
  },
  "settings": {
+  "zess_orders": 0,
   "pm64_recipes": 0,
   "skip_scenes": 1
  },

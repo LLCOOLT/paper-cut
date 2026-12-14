@@ -85,7 +85,7 @@
   "host_back"
  ],
  "log_must": [
-  "(?s)\\[world\\] pc_we_raid in tou_01: placed at.*\\[s3\\] modes: page Raid\\ boss.*\\[s3\\] modes: hide raid\\n.*\\[world\\] pc_we_raid taken away in tou_01.*\\[s3\\] modes: show raid\\n.*\\[world\\] pc_we_raid in tou_01: placed at",
+  "(?s)\\[world\\] pc_we_raid in tou_01: the game's own host, its offer on.*\\[s3\\] modes: page Raid\\ boss.*\\[s3\\] modes: hide raid\\n.*\\[world\\] pc_we_raid in tou_01: the game's own host, its offer off.*\\[s3\\] modes: show raid\\n.*\\[world\\] pc_we_raid in tou_01: the game's own host, its offer on",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

@@ -55,7 +55,8 @@
   "^\\[pixl\\] Tippi: Revelation: every foe tattled",
   "^\\[pixl\\] Tippi: Heartlight: Mario healed",
   "after the move: home and shown",
-  "^\\[spm\\] Pixl Tippi: battle, wings shown, facing right"
+  "^\\[spm\\] Pixl Tippi: battle, wings shown, facing right",
+  "^\\[acframes\\] .* frames after the target \\(Pixl; \\d+ ms\\)$"
  ],
  "log_must_not": [
   "^\\[achelp\\] MISMATCH",
@@ -67,7 +68,8 @@
   "walk_to \\S+: not reached",
   "\\[story\\] STUCK",
   "drawn-model change",
-  "after the move: NOT BACK"
+  "after the move: NOT BACK",
+  "^\\[acframes\\] .* SLOW$"
  ],
  "timeout": 900,
  "clip": {

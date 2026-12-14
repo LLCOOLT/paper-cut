@@ -1,8 +1,9 @@
 {
- "desc": "Settings 3, the game's tabs' keys by a finger on a phone held sideways (touch build, 2532x1170), the GameCube look: each key tapped (Play as and its list's rows, Wardrobe..., Partner sets... and Pixls, Looks..., Item wheel..., the Loadouts page's Badge presets row), a still of each page: no key under the touch controls, nothing moved for them. Needs flows_pc.c to know the btn:s3_<name> targets (portTab3TargetAt) and, for the Settings still, the Settings table's new paths ($TTYD_PAUSE_ROW).",
+ "desc": "Settings 3, the game's tabs' keys by a finger on a phone held sideways (touch build, 2532x1170), the GameCube look: each key tapped (Play as and its list's rows, Wardrobe..., the Super Paper Mario tab and its Pixls switch, Looks..., Item wheel..., the Loadouts page's Badge presets row), a still of each page: no key under the touch controls, nothing moved for them. Needs flows_pc.c to know the btn:s3_<name> targets (portTab3TargetAt) and, for the Settings still, the Settings table's new paths ($TTYD_PAUSE_ROW). No game linked: the Party tab shows no game strip (the linked tabs are s3_partytab_all_*'s).",
  "groups": [
   "s3",
-  "s3_gametabs"
+  "s3_gametabs",
+  "release"
  ],
  "versions": [
   "us"
@@ -61,15 +62,6 @@
   "press a",
   "wait 50",
   "shot party_page",
-  "dev finger btn:s3_party_sets",
-  "dev wait 30",
-  "dev finger btn:s3_list_1",
-  "dev wait 20",
-  "dev finger btn:s3_list_1",
-  "dev wait 30",
-  "shot party_list_ptr",
-  "press b",
-  "wait 20",
   "dev finger btn:s3_party_looks",
   "dev wait 60",
   "shot party_looks_ptr",
@@ -112,7 +104,6 @@
   "mario_back",
   "mario_wardrobe",
   "party_page",
-  "party_list_ptr",
   "party_looks_ptr",
   "gear_page",
   "gear_options_ptr",
@@ -125,8 +116,6 @@
   "^\\[s3\\] mario tab: wardrobe$",
   "^\\[s3\\] wardrobe opened from ",
   "^\\[s3\\] mario tab: play as -> Mario \\(playable_luigi=0\\)$",
-  "^\\[s3\\] party tab: partner sets list opened$",
-  "^\\[s3\\] party tab: pixls kept \\(Needs your own Super Paper Mario",
   "^\\[s3\\] party tab: looks -> Goombella$",
   "^\\[s3\\] gear tab: item wheel options$",
   "^\\[s3\\] options: .* opened \\([0-9]+ rows\\)",
@@ -137,7 +126,8 @@
  "log_must_not": [
   "not given to the game",
   "\\[flows\\] (FAIL|STUCK)",
-  "font: no glyph for"
+  "font: no glyph for",
+  "^\\[member\\] Party tab: .*'s card"
  ],
  "timeout": 600
 }

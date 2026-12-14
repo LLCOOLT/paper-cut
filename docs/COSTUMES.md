@@ -91,7 +91,7 @@ The Wardrobe's **Saved looks**, under the pick's rows, keep whole looks to wear 
 
 Looks are kept for the device, not the save file, in the user folder's `wardrobe_looks.txt`. A look's **Play as** is put on only where the settings page could change it: not online (the host's pick is everyone's), in a replay or in Brothers mode; the look's colours and costume are still worn and the help box says so. How it works: `port/src/aurora/wardrobe_looks_aurora.c`.
 
-How it works: `port/src/common/costume_pc.c`. Each costume is a row of its table: the enemy's model and the animation it stands in, the names of the model's parts that make the outfit, what it sits on (Mario's hat, body or whole figure), its size against his height, where it sits (toward his back, up) and in front of or behind him. The parts' names are the model's groups as the character tools list them ([CHARACTERS.md](CHARACTERS.md): `model.json`'s `groups`). The animation driver draws only those parts while the costume is drawn (`gPortAnimShapeMask` in `src/driver/animdrv.c`) and gives each part's place (`portAnimPoseGroupMatrices`), which is how the outfit is measured and fitted.
+How it works: `port/src/common/costume_pc.c`. Each costume is a row of its table: the enemy's model and the animation it stands in, the names of the model's parts that make the outfit, what it sits on (Mario's hat, body or whole figure), its size against his height, where it sits (toward his back, up) and in front of or behind him. The parts' names are the model's groups as the character tools list them ([CHARACTERS.md](CHARACTERS.md): `model.json`'s `groups`). The animation driver draws only those parts while the costume is drawn (`gPortAnimShapeMask` in `src/driver/animdrv.c`) and gives each part's place (`portAnimPoseGroupMatrices`), which is how the outfit is measured and fitted. Where it sits on each wearer's models (Mario's in the field, from behind and in battle, and each Play as pick's) is data: `port/src/common/costume_fit.inc`, written by `tools/port/gen_costume_fit.py` from the models as the game builds them, fastens each one's hat, body and whole figure to a group of that model's rig, so a costume follows the part it sits on through every animation; the same file has each costume's fit on each pick.
 
 ## Partner skins
 
@@ -104,6 +104,8 @@ skins/My Luigi/overlay/a/c_luigi-      its drawings
 ```
 
 or an export folder as it is (`exports/<name>/`, with `disc/` or, once built, `build/a/`). The folder is read at the next start. Its name in the Wardrobe is the pack's `mod.json` name, or the folder's.
+
+A [character pack](CHARACTER_PACKS.md#a-partners-pack) made over a partner (`base=goombella` ...) in the mods folder is a skin too, of that partner alone: its name in the menus' partner lists and its face on the status bar while it's worn.
 
 Then in the Wardrobe, each partner has a **Skin** row (Yoshi's is under his colour): left and right step through their own look and each skin. The skin plays the animation the partner plays when it has one of the same name (`PKR_W_1`), else the same move without the model's prefix (`W_1`, or `KUR_W_1` in an enemy's model), else that move's first (`W_1` for `W_2`), else standing (`S_1`), else its first. It is drawn at the partner's height. Paper forms stay the partner's own.
 

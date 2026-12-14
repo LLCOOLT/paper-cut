@@ -14,12 +14,25 @@ wait_seq 2 3000
 press_until_control a 3000
 where
 where npcs
-swim_to -1040 40 900             # along the bottom, under the brick at -1100 (200..250)
+# fire: over the first Blooper and down onto it (a stomp). Swum into, it made him small Bowser, whose breath
+# reaches about 20, and the second Blooper ended him at about 210 130 (online 59e, every run 12-09..12-12).
+swim_to -1040 40 900 fire        # along the bottom, under the brick at -1100 (200..250)
 where
 swim_to -620 165 900 fire        # up over the columns (-925, -725: up to 150)
 where
 swim_to 1080 128 2400 fire        # 128..173: the -375 brick (250..), the gaps at -225/-75, the tunnel (125..250)
 where
+# A Blooper's touch sends him back to the start (-1400): the room reloads and its start scene plays (online
+# rel1210f/os1210b: hit at 183 115 by the second Blooper, the next swim's 300 frames spent in that scene). The
+# swim again from there, a while later past the columns so the Bloopers are elsewhere when he comes (the room's
+# reload puts them back where they started: the same swim met the same Blooper, fix1210c). Passed over once he is
+# across the middle (x 0).
+unless mario x>0; press_until_control a 3000
+unless mario x>0; swim_to -1040 40 900 fire
+unless mario x>0; swim_to -620 165 900 fire
+unless mario x>0; wait 150
+unless mario x>0; swim_to 1080 128 2400 fire
+unless mario x>0; where
 swim_to 1150 -100 300            # no strokes: across, stopped over the jump stand
 wait 240                         # he sinks onto it: kpa_04
 where

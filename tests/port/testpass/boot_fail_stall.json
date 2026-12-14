@@ -1,6 +1,6 @@
 {
  "desc": "FIRST_HOUR fix 10 (port/include/port/boot_fail.h), 2 of 4: a start held inside the graphics driver (TTYD_CRASH_TEST=boot_stall: an API 'starting' that never answers) for TTYD_BOOT_STALL_SECS=4 with no first frame starts the helper ('--boot-fail stall'): its message says the window hasn't opened after 4 seconds; Try Safe graphics (TTYD_BOOT_FAIL_PRESS) writes safe_graphics=1 and ends the stalled game, so the run ends instead of hanging",
- "groups": ["gpu", "platform", "recovery"],
+ "groups": ["gpu", "platform", "recovery", "release"],
  "versions": ["us"],
  "disc": false,
  "env": {

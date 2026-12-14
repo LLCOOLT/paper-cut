@@ -6,7 +6,7 @@ name: Nightly settings tests
 # images. Self-hosted jobs use no GitHub Actions minutes. No pull_request
 # trigger: a fork's pull request would run its own code on this machine.
 on:
-  # Manual only (owner, 2026-11-25): no nightly; run when building or cutting a release.
+  # Manual only: no nightly; run when building or cutting a release.
   workflow_dispatch:
     inputs:
       runs:

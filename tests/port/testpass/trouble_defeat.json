@@ -2,7 +2,8 @@
  "desc": "Player Trouble, defeat an enemy kind: made, exported, imported, taken; a Goomba in Petal Meadows (hei_01) beaten (the sewers' tik_01 has only a Spiky Goomba's pair there at this story, which a Goomba Trouble never counts), then the Toad in Rogueport's plaza gives a Honey Syrup",
  "groups": [
   "t_postgame",
-  "troubles"
+  "troubles",
+  "release"
  ],
  "versions": [
   "us"

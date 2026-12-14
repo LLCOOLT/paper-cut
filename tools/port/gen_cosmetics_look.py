@@ -6,12 +6,14 @@
                              from the top: each row chosen, its value turned once (right) and back (left), a still of
                              each turned value: the pick's colours and looks, the costume, the saved looks, every
                              partner's colours and skin, Yoshi's colour, the stickers, the status bar and the theme
-                             (each pick's rows are its own; Goombella, Yoshi and Vivian are Labs)
+                             (each pick's rows are its own)
   wardrobe_tour_mario_<lang> the same page in de, fr, es, it, ja (the menu language and the disc's), every row
                              measured ($TTYD_TEXT_FIT: nothing may run past its box)
   wardrobe_tour_mario_brothers  Mario's Wardrobe in Brothers mode with Mr. L off ($TTYD_LABS=all,-mr_l): the same
                              walk, through the "Luigi (player 2)" heading and his looks and colours
-  costumes_<pick>            each of the nine costumes worn in the field: standing, facing the camera, a walk, a jump
+  costumes_<pick>            each of the nine costumes worn in the field: side on, facing the camera, a walk, a jump,
+                             turned to face right, the back to the camera
+  costumes_battle_<pick>     each of the nine worn in a battle at the command menu, then the shell through a Jump
   costume_unlock             a Koopa Troopa's Tattle flag set in play: "New costume in the Wardrobe" said once, the
                              Costume row then has it, worn in the field
   partner_colours_<partner>  each partner's own colour rows set far from their own: following in the field, in a
@@ -32,9 +34,8 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(REPO, "tests", "port", "testpass")
 PREFIX = "cosmetics_look_"
 
-PICKS = {"mario": 0, "luigi": 1, "peach": 2, "bowser": 3, "goombella": 4, "yoshi": 5, "vivian": 6}
-NAMES = {"mario": "Mario", "luigi": "Luigi", "peach": "Peach", "bowser": "Bowser", "goombella": "Goombella",
-         "yoshi": "Yoshi", "vivian": "Vivian"}
+PICKS = {"mario": 0, "luigi": 1, "peach": 2, "bowser": 3}
+NAMES = {"mario": "Mario", "luigi": "Luigi", "peach": "Peach", "bowser": "Bowser"}
 # menu_language (port/settings/tr.cpp): 1 en 2 de 3 fr 4 es 5 it 6 ja; the disc's text with it
 LANGS = {"de": (2, "eu", "de"), "fr": (3, "eu", "fr"), "es": (4, "eu", "es"), "it": (5, "eu", "it"),
          "ja": (6, "jp", None)}
@@ -92,9 +93,8 @@ def tour(pick, lang=None):
         where = lang
         if code:
             env["TTYD_LANGUAGE"] = code
-    lab = " (a Lab pick)" if pick in ("goombella", "yoshi", "vivian") else ""
     return base(
-        f"The Wardrobe as {NAMES[pick]}{lab}, in {where}: the Start menu's Wardrobe tab with every costume and "
+        f"The Wardrobe as {NAMES[pick]}, in {where}: the Start menu's Wardrobe tab with every costume and "
         "sticker unlocked, walked from the top row to the last: each row chosen, its value turned once and back, "
         "a still of each turned value (the pick's colours and Looks presets, the costume, the saved looks, every "
         "partner's colours and skin, Yoshi's colour, the stickers' rows, the status bar, the theme, the colour "
@@ -125,19 +125,45 @@ def costumes(pick):
     inp = ["press_until_control b 900", "goto -100 27 50", "wait 40", "shot clip_start"]
     shots = []
     for c in range(1, COSTUMES + 1):
+        # (side on facing left, toward us, a walk, a jump's top, turned to face right, the back to us)
         inp += [f"setting costume {c}", "wait 30", f"shot c{c}_stand", "stick 0 -127 12", "wait 20",
                 f"shot c{c}_front", "stick 60 0 30", f"shot c{c}_walk", "press a", "wait 14", f"shot c{c}_jump",
-                "wait 40", "goto -100 27 50", "wait 20"]
-        shots += [f"c{c}_front", f"c{c}_jump"]
+                "wait 40", "goto -100 27 50", "wait 20", "stick 127 0 4", "wait 30", f"shot c{c}_right",
+                "stick 0 127 12", "wait 20", f"shot c{c}_back", "goto -100 27 50", "wait 20", "stick -127 0 4",
+                "wait 30"]
+        shots += [f"c{c}_front", f"c{c}_jump", f"c{c}_right", f"c{c}_back"]
     inp += ["setting costume 0", "wait 30", "shot none", "shot clip_end", "wait 10", "end"]
-    lab = " (a Lab pick)" if pick in ("goombella", "yoshi", "vivian") else ""
     return base(
-        f"Costumes on {NAMES[pick]}{lab}: each of the nine worn in Petal Meadows (hei_00) in turn: standing, "
-        "facing the camera, a walk, a jump's top; then none again (TTYD_COSTUME_LOG: each one's fit in the log)",
-        f"Costumes ({NAMES[pick]})", "each costume in turn: standing, facing us, a walk, a jump -> none",
+        f"Costumes on {NAMES[pick]}: each of the nine worn in Petal Meadows (hei_00) in turn: standing side on, "
+        "facing the camera, a walk, a jump's top, turned to face right, the back to the camera; then none again "
+        "(TTYD_COSTUME_LOG: each one's slot and the rig group it follows in the log)",
+        f"Costumes ({NAMES[pick]})", "each costume in turn: side, front, a walk, a jump, facing right, back -> none",
         {"TTYD_MAP": "hei_00", "TTYD_PARTY": "1", "TTYD_COSTUMES_ALL": "1", "TTYD_COSTUME_LOG": "1",
-         "TTYD_EXIT_FRAMES": 6000, "TTYD_LUIGI_TRACE": "1"},
-        inp, shots + ["none"], ["^\\[input\\] setting costume = 9", "^\\[costume\\] "],
+         "TTYD_EXIT_FRAMES": 9000, "TTYD_LUIGI_TRACE": "1"},
+        inp, shots + ["none"], ["^\\[input\\] setting costume = 9", "^\\[costume\\] \\S.* on \\S+: (hat|body|figure) "],
+        settings={"playable_luigi": PICKS[pick]}, step=4, dither="light", timeout=600)
+
+
+def costumes_battle(pick):
+    # (a battle's model is another: Mario's b_mario, each pick's battle animations; each costume stays on him)
+    inp = ["press_until_control b 900", "wait 30", "battle", "wait_seq 4", "wait_command mario 3600", "wait 30",
+           "shot clip_start"]
+    shots = []
+    for c in range(1, COSTUMES + 1):
+        inp += [f"setting costume {c}", "wait 40", f"shot c{c}_battle"]
+        shots.append(f"c{c}_battle")
+    inp += ["setting costume 1", "wait 30", "press a", "wait 30", "press a", "wait 40", "shot c1_attack",
+            "wait 60", "shot c1_attack_late", "shot clip_end", "wait 10", "end"]
+    return base(
+        f"Costumes on {NAMES[pick]} in battle: a battle in the Rogueport Sewers (tik_01), each of the nine worn "
+        "in turn at the command menu, then the Koopa shell through a Jump (TTYD_COSTUME_LOG: the battle model's "
+        "slot and rig group in the log)",
+        f"Costumes in battle ({NAMES[pick]})", "each costume at the command menu -> the shell through a Jump",
+        {"TTYD_MAP": "tik_01", "TTYD_PARTY": "1", "TTYD_COSTUMES_ALL": "1", "TTYD_COSTUME_LOG": "1",
+         "TTYD_EXIT_FRAMES": 4000, "TTYD_LUIGI_TRACE": "1"},
+        inp, shots + ["c1_attack"],
+        ["^\\[input\\] frame \\d+: wait_command mario", "^\\[input\\] setting costume = 9",
+         "^\\[costume\\] \\S.* on \\S+: (hat|body|figure) "],
         settings={"playable_luigi": PICKS[pick]}, step=4, dither="light")
 
 
@@ -230,6 +256,7 @@ def all_scenarios():
     for pick in PICKS:
         out[f"{PREFIX}wardrobe_tour_{pick}"] = tour(pick)
         out[f"{PREFIX}costumes_{pick}"] = costumes(pick)
+        out[f"{PREFIX}costumes_battle_{pick}"] = costumes_battle(pick)
     for lang in LANGS:
         out[f"{PREFIX}wardrobe_tour_mario_{lang}"] = tour("mario", lang)
     out[f"{PREFIX}wardrobe_tour_mario_brothers"] = tour_brothers()
@@ -245,9 +272,7 @@ def all_scenarios():
 
 def main():
     check = "--check" in sys.argv[1:]
-    from stashed_picks import stashed  # (a stashed Play as pick's: none; its files are dropped below)
-    want = {n: json.dumps(s, indent=1, ensure_ascii=False) + "\n" for n, s in all_scenarios().items()
-            if not stashed(s)}
+    want = {n: json.dumps(s, indent=1, ensure_ascii=False) + "\n" for n, s in all_scenarios().items()}
     have = {f[:-5] for f in os.listdir(OUT) if f.startswith(PREFIX) and f.endswith(".json")}
     bad = 0
     for n, text in want.items():

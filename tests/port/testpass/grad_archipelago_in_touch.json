@@ -157,6 +157,7 @@
   "wait 10",
   "dev finger key:o 4",
   "wait 10",
+  "shot text_slot",
   "dev finger key:Done 4",
   "wait 10",
   "dev finger key:Done 4",

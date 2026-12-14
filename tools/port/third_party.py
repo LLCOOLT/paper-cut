@@ -187,6 +187,13 @@ COMPONENTS = [
      ["_deps/libjuice-src/LICENSE"], None, None),
     ("QR Code generator", "the QR code for sending saves to another device, by Project Nayuki; its source: "
      "https://github.com/nayuki/QR-Code-generator (v1.8.0, unchanged)", "MIT", ["@/libs/qrcodegen/LICENSE"], None, None),
+    ("Recomp Achievements", "telling RecompLauncher the achievements earned, by Ripalda; its source: "
+     "https://github.com/elripalda/RecompAchievements (v1.2.0, the library's files unchanged)",
+     "Recomp Achievements License 1.0", ["@/libs/rl_achievements/LICENSE"], None, None),
+    ("cJSON", "the Recomp Achievements library's messages, by Dave Gamble and cJSON contributors", "MIT",
+     ["@/libs/rl_achievements/third_party/cjson/LICENSE"], None, None),
+    ("rcheevos", "the Recomp Achievements library's rule runtime, by the RetroAchievements team", "MIT",
+     ["@/libs/rl_achievements/third_party/rcheevos/LICENSE"], None, None),
     ("Lua", "the language of Lua mods, by Lua.org, PUC-Rio; its source: https://www.lua.org (5.4.8, unchanged)",
      "MIT", ["@/libs/lua/LICENSE"], None, None),
     ("libvpx", "the VP9 decoder for the remake's movies from the player's own dump, by the WebM Project "

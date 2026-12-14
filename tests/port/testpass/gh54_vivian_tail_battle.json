@@ -2,7 +2,8 @@
  "desc": "GitHub #54: Vivian's Shade Fist and Veil in battle (tik_01, battle 25), used by the move sweep: she sinks into her shadow for both, and her tail ribbon is part of the paper capture (its box counts the ribbon's pixels), so no piece of it stays in the middle of the stage while she is under it. Shots while she is under for each",
  "groups": [
   "gh54",
-  "battles"
+  "battles",
+  "release"
  ],
  "versions": [
   "us"

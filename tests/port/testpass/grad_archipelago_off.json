@@ -1,5 +1,5 @@
 {
- "desc": "Archipelago built in with its Lab off (TTYD_LABS none), for a player who had a server and slot saved (archipelago.json, and the stand-in server listening): no connection at start (the built-in client never starts: no server's seed, nothing sent), the Start menu's Settings tab has no Archipelago page (TTYD_PAUSE_ROW's Archipelago/Server not found: it is the full page's tool tab, as before), the full settings page still lists its Archipelago tab; and the game plays as before: gon_02 to gon_03 and the Castle Key picked up as the game has it",
+ "desc": "Archipelago built in with its Lab off (TTYD_LABS none), for a player who had a server and slot saved (archipelago.json, and the stand-in server listening): no connection at start (the built-in client never starts: no server's seed, nothing sent), the Start menu's Settings tab has no Archipelago page (TTYD_PAUSE_ROW's Archipelago/Server not found: it is the full page's tool tab, as before), the full settings page still lists its Archipelago page (Adventure > Randomizer since the settings regroup, no tab of its own); and the game plays as before: gon_02 to gon_03 and the Castle Key picked up as the game has it",
  "groups": [
   "labs_grad",
   "grad_archipelago",
@@ -52,7 +52,8 @@
   "TTYD_LABS": "none",
   "TTYD_PAUSE_ROW": "Adventure/Randomizer/Server",
   "TTYD_EXIT_FRAMES": 20000,
-  "TTYD_SETTINGS_TABS_LOG": 1
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_SETTINGS_TAB": "Adventure/Randomizer"
  },
  "input": [
   "wait 120",
@@ -92,7 +93,7 @@
  ],
  "log_must": [
   "\\[pause\\] row 'Adventure/Randomizer/Server': not found",
-  "\\[settings\\] the game's tabs: .*Archipelago",
+  "\\[settings\\] Adventure rows: .*\\| Archipelago \\|",
   "\\[input\\] end"
  ],
  "log_must_not": [

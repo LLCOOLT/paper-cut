@@ -78,18 +78,25 @@ int main(void) {
         CHECK(portRemakeTierPick(t, 1, 0, 0, 2) == t - 1);
         CHECK(portRemakeTierPick(t, 0, 1, 1, 0) == t - 1);
     }
-    /* a phone's resolution (a 1206-line iPhone): High the screen's own, Balanced 960 lines, Light 720 */
-    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_HIGH, 0, 1206.0f), 0.0f));
-    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 0, 1206.0f), 2.0f));
-    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_LIGHT, 0, 1206.0f), 1.5f));
-    /* hot: one tier lower at once, below Light 600 lines */
-    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_HIGH, 1, 1206.0f), 2.0f));
-    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 1, 1206.0f), 1.5f));
-    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_LIGHT, 1, 1206.0f), 1.25f));
+    /* a phone's resolution (a 1206-line iPhone): High the screen's own, Balanced 960 lines, Light 480 */
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_HIGH, 0, 1206.0f, 0), 0.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 0, 1206.0f, 0), 2.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_LIGHT, 0, 1206.0f, 0), 1.0f));
+    /* hot: one tier lower at once; Light stays at 480 lines */
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_HIGH, 1, 1206.0f, 0), 2.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 1, 1206.0f, 0), 1.5f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_LIGHT, 1, 1206.0f, 0), 1.0f));
     /* never above the screen's own; a resolution picked by hand stays */
-    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 0, 720.0f), 0.0f));
-    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_LIGHT, 0, 720.0f), 0.0f));
-    CHECK(near(portRemakePhoneResolution(3, PORT_REMAKE_LIGHT, 2, 1206.0f), 3.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 0, 720.0f, 0), 0.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_LIGHT, 0, 720.0f, 0), 1.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_LIGHT, 0, 480.0f, 0), 0.0f));
+    CHECK(near(portRemakePhoneResolution(3, PORT_REMAKE_LIGHT, 2, 1206.0f, 0), 3.0f));
+    /* the rooms on lighter or lighting off: Light's 480 lines on any tier, cool or hot; full light as the tier */
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 0, 1206.0f, 1), 1.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_HIGH, 0, 1206.0f, 2), 1.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 1, 1206.0f, 1), 1.0f));
+    CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 0, 480.0f, 1), 0.0f));
+    CHECK(near(portRemakePhoneResolution(2, PORT_REMAKE_BALANCED, 0, 1206.0f, 1), 2.0f));
     if (sFailed) {
         printf("remake_tier_test: %d FAILED\n", sFailed);
         return 1;

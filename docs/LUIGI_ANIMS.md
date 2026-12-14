@@ -166,12 +166,11 @@ Goombella (walk, run, jump up with a hop and stretch of ours, falling, hurt
 with a lean of ours), made from her disc animations with their morphs, check
 strictly and come back byte for byte through Blender.
 
-Play as Goombella's 158 are made the same way, by the game itself at startup
+The game makes a recipe's animations itself at startup the same way
 (`port/src/common/anim_recipe_pc.c`, the recipe's C tables made by
 `anim_recipe.py cinc`): `make` in C, step for step, byte for byte Python's
-(`tests/port/anim_recipe_check.py`; [PLAY_AS.md](PLAY_AS.md), Goombella). A
-one-shot can also repeat its part (`turns`: Mario's 60-frame talk is four of
-her 14-frame talk's turns).
+(`tests/port/anim_recipe_check.py`). A one-shot can also repeat its part
+(`turns`: a 60-frame talk is four turns of a 14-frame one).
 
 ### The game plays them as the disc's
 

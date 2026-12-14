@@ -2,7 +2,8 @@
  "desc": "Archipelago, chapters in any order, a way in's story jump never mid-room: chapter 5 on the island (232), Mario in the camp by its west door (muj_01, its crew split waiting for him to walk in) as Yoshi, Bobbery and the Skull Gem come from the server: the camp stays at 232; out on the beach (muj_00) the story is at Skull Rock's (241), and back in the camp it stays there: no Embers' fight, no drop back (tools/port/ap_open_check.py)",
  "groups": [
   "archipelago",
-  "ap_open"
+  "ap_open",
+  "release"
  ],
  "versions": [
   "us"
@@ -15,7 +16,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38328",
+    "{aport}",
     "--slot",
     "Mario",
     "--seconds",
@@ -32,7 +33,7 @@
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
   "TTYD_NO_MODS": "1",
-  "TTYD_AP_SERVER": "ws://127.0.0.1:38328",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_AP_SLOT": "Mario",
   "TTYD_AP_SOCKET": "mbedtls",
   "TTYD_OPEN_SEED": "APWAYS",

@@ -11,6 +11,7 @@
  "backend": "offscreen",
  "env": {
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
   "TTYD_COMPANION_DUMP": 1,
   "TTYD_EXIT_FRAMES": 3000,
   "TTYD_LABS": "all,-pm64_integration,-second_screen_controls"

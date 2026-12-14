@@ -30,8 +30,8 @@
  "input": [
   "wait 900",
   "shot room",
-  "hold left 60",
-  "wait 30",
+  "goto -200 0 -40",
+  "wait 60",
   "shot back_row",
   "where npcs",
   "end"
@@ -42,7 +42,7 @@
  ],
  "log_must": [
   "\\[pm64\\] haven: the arrival scene is over",
-  "\\[pm64\\] story boss: Jr\\. Troopa waits in tik_hv at -360 -?\\d+ -300 \\(Star Haven"
+  "\\[pm64\\] story boss: Jr\\. Troopa waits in tik_hv at 270 -?\\d+ -150 \\(Star Haven"
  ],
  "log_must_not": [
   "\\[pm64\\] story boss: .* waits in gor_01",

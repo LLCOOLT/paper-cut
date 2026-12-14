@@ -3,7 +3,8 @@
  "groups": [
   "battles",
   "gh42",
-  "play_as"
+  "play_as",
+  "release"
  ],
  "versions": [
   "us"

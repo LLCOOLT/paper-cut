@@ -9,6 +9,7 @@
  "backend": "headless",
  "env": {
   "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": 1,
   "TTYD_GOD_POWER": "3",
   "TTYD_AUTO_TEXT": 1,
   "TTYD_MAP": "gor_01,s_bero",
@@ -34,10 +35,10 @@
      "wait_peer map=gor_02 6000",
      "wait_peer room1 6000",
      "wait 300",
-     "battle 12",
+     "battle 5",
      "wait_seq 4 3000",
      "wait 120",
-     "press_until_seq a 2 12000",
+     "wait_seq 2 12000",
      "wait 300"
     ],
     "log_must": [

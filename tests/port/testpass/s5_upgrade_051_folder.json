@@ -3,7 +3,8 @@
  "groups": [
   "saves",
   "upgrade",
-  "settings3"
+  "settings3",
+  "release"
  ],
  "versions": [
   "us"

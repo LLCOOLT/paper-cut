@@ -2,7 +2,8 @@
  "desc": "Spin Dash against Mario's other moves (#51): a jump, the hammer and the partner's move (X) each end a spin under way at once, and A, B and X never start one; the jump's spin played through, the stick held across the jump and its landing and control expected back while it is; L at a standstill still spins after them and ends standing, under control (after the partner's move, Goombella's Tattle of the place is read through to control before the last L: two fixed presses left her text up and Mario without control)",
  "groups": [
   "pm64",
-  "pm64_spin"
+  "pm64_spin",
+  "release"
  ],
  "versions": [
   "us"

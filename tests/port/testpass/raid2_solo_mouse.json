@@ -2,7 +2,8 @@
  "desc": "Raid 2.0, the mouse alone: a right click in the field opens the Start menu, then clicks only: the Settings tab (twice: its page, at Raid boss's rows: Raid boss itself is their section's heading, not a row), Play here clicked by its row, played to its end",
  "groups": [
   "raid2",
-  "raid2_mouse"
+  "raid2_mouse",
+  "release"
  ],
  "versions": [
   "us"

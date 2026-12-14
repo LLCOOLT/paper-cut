@@ -247,6 +247,8 @@ def end_run(chapter, how):
         # (a Spike Shield on the file, as a finished file has: this file's Mario now (the Playbill's kit), whose
         #  jumps, hammer and Goombella's Headbonk hei_05's two Bristles all counter; the auto-battler ran away and
         #  walked into them again for ever, fin060b moderun_chapter. The tower and pit_long rows wear it alike)
+        # (every Lab on but the ones that change the run's way or Chapter select itself, as the row has had it)
+        hooks["TTYD_LABS"] = "all,-pm64_integration,-badge_stall,-cards_stage,-paper_tower2,-progress_hub,-chapters2"
         hooks = dict(hooks, TTYD_BADGES="284")
         s = base(desc, ["moderun"], False, hooks)
         # (no must_not Playbill any more: chapters2 is a tag on Chapter select now, no switch of its own, so the
@@ -319,6 +321,7 @@ def device_run(dev):
     if dev == "touch":
         s["build"] = "touch"
         s["env"]["TTYD_TOUCH_DEVICE"] = "2532x1170@460,141,0,141,63"
+    s["env"]["TTYD_RESULTS_PICK"] = "leave"  # (a results screen on the way out: Leave, as the end runs pick it)
     if dev == "mouse":
         s["settings"].update({"aspect_ratio": 1, "window_w": 960, "window_h": 720})
     s["input"] = inp

@@ -26,7 +26,7 @@
     "link": false,
     "input": "tests/port/input/tt_race_room_course.txt",
     "env": {
-     "TTYD_RACE_HOST": "TRIA-LTST",
+     "TTYD_RACE_HOST": "TRJA-MTST",
      "TTYD_RACE_GO_WHEN": 2,
      "TTYD_RACE_COURSE": "0"
     },
@@ -45,7 +45,7 @@
     "link": false,
     "input": "tests/port/input/tt_race_room_course.txt",
     "env": {
-     "TTYD_RACE_JOIN": "TRIA-LTST",
+     "TTYD_RACE_JOIN": "TRJA-MTST",
      "TTYD_RACE_AT": 60
     },
     "log_must": [

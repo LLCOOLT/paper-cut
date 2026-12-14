@@ -23,7 +23,8 @@
   "TTYD_TRACE_BUDGET": "100000"
  },
  "settings": {
-  "skip_scenes": 0
+  "skip_scenes": 0,
+  "zess_orders": 0
  },
  "input": [
   "wait 1500",

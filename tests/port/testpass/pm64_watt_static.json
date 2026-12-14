@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 partners: Watt's electric crackle (coincraze255, Discord #testers 11-26: 'where are watt's electric sparks'): PM64 keeps fx_static_status on her whenever she's out; here TTYD's Electrified sparks on her middle. Watt picked on the wheel in the Rogueport Sewers (tik_01): the crackle on her in the field (shots field, field2), then a fight (battle 25): on her on the battle stage (shots battle, battle2)",
+ "desc": "Paper Mario 64 partners: Watt's electric crackle (coincraze255, Discord #testers 11-26: 'where are watt's electric sparks'): PM64 keeps fx_static_status on her whenever she's out; here TTYD's Electrified sparks on her middle. Watt picked on the wheel in the Rogueport Sewers (tik_01): the crackle on her in the field (her world sprite's own sparks, row 8, as PM64) (shots field, field2), then a fight (battle 25): on her on the battle stage (shots battle, battle2)",
  "groups": [
   "pm64",
   "pm64_field"
@@ -45,7 +45,7 @@
  ],
  "log_must": [
   "\\[pm64\\] Watt in 7's place",
-  "\\[pm64\\] Watt's static on \\(field, pose \\d+\\)",
+  "\\[pm64\\] Watt's sparks in the field: her sprite's own \\(row 8\\)",
   "\\[pm64\\] Watt's static on \\(battle, pose \\d+\\)",
   "^\\[input\\] end$"
  ],

@@ -23,7 +23,7 @@ image.
 | Linux | x86_64: built and tested on Ubuntu 24.04 in CI (headless: unit and disc tests, every map with golden audio, memory card scripts; the Aurora build is packaged but not yet played on a Linux desktop); aarch64: cross-compiled and linked only |
 | macOS (arm64, x86_64; headless and Aurora; one `Paper Cut.app` holds the three builds) | builds (Apple clang, Xcode 26); every map boots headless, JP and US (arm64; JP also x86_64 under Rosetta); every JP map captured on Aurora, 4:3 and widescreen; unit tests and audits pass; GameCube matching build runs here (wibo); golden audio differs from Windows (libm, Testing); EU not yet checked on the Mac |
 | iOS | Simulator: boots from the disc in Documents, plays, touch controls drive Mario, background pause/resume; 4:3 by default, 16:9 widescreen opt-in (Settings app). Device: the US build runs on an iPhone 17 Pro (development-signed; iOS section) |
-| Android | builds (three APKs: jp, us, eu; on Windows); not yet run on a device |
+| Android | one APK for every version (`port/android/universal`), built on Windows |
 
 ## Building
 
@@ -178,7 +178,7 @@ cmake --install build-pc-jp --prefix dist  # self-contained, ad hoc signed copy
 
 ## Running
 
-Aurora: `ttyd-jp.exe <path to your G8MJ01 disc image>` (or `$TTYD_DISC`).
+Aurora: `ttyd-jp.exe <path to your G8MJ01 disc image>`, or `--game <path>` (`--game=<path>`), or `$TTYD_DISC`.
 Without one, the disc chosen last time (`disc.txt` in the user folder), else
 a file dialog asks for it (any image Aurora's nod reads: ISO, GCM, CISO, GCZ,
 RVZ, WIA, ...); a disc of the other region or game is refused with a message.
@@ -353,7 +353,7 @@ Environment switches (all optional):
 | `TTYD_TRACE_EVERY=<n>` | with `TTYD_TRACE=2` or more: the running scripts listed every n frames (default 3000) |
 | `TTYD_FAST` | frames back to back on a virtual 60 Hz clock (timed waits keep their frame counts); Aurora draws wait for their pipelines |
 | `TTYD_CLOCK_DAYS=<n>` | the real clock `n` days on (negative: back), for the game clock and every date Paper Cut draws from (the daily seed, the daily puzzle, the shop specials, the Paper Tower's day, the raid's week): a replay played back as on another day keeps its recording's dates |
-| `TTYD_MAP=<map>[,<bero>]` | at the first field map or the title, start a new game on that map (with a partner, `TTYD_PARTY`, default Goombella; `TTYD_PARTY=1,2,5` joins more, the first one out; `TTYD_PARTY_RANK=1` puts every partner at Super rank, 2 Ultra, as Merlon would; `TTYD_SP=800` gives that much Star Power, as much at most, and every Special; `TTYD_BADGES=0x1A6,98` puts those badges in the bag and wears them, FP filled to the most they allow, `[badges] TTYD_BADGES: ...`; `TTYD_ITEMS=0x1B0,148` puts those items in the bag, `[items] TTYD_ITEMS: ...`; `TTYD_MARIO_HP=5,1` sets Mario's HP and FP) |
+| `TTYD_MAP=<map>[,<bero>]` | at the first field map or the title, start a new game on that map (with a partner, `TTYD_PARTY`, default Goombella; `TTYD_PARTY=1,2,5` joins more, the first one out; `TTYD_PARTY_RANK=1` puts every partner at Super rank, 2 Ultra, as Merlon would; `TTYD_SP=800` gives that much Star Power, as much at most, and every Special; `TTYD_BADGES=0x1A6,98` puts those badges in the bag and wears them, FP filled to the most they allow, `[badges] TTYD_BADGES: ...`; `TTYD_ITEMS=0x1B0,148` puts those items in the bag, `[items] TTYD_ITEMS: ...`; `TTYD_MARIO_HP=5,1` sets Mario's HP and FP; `TTYD_PARTY_HP=3` every partner's HP, their low-HP poses at 5 or less) |
 | `TTYD_EXIT_FRAMES`, `TTYD_WARP_LIMIT` | with `TTYD_MAP`: exit 0 after N frames on the map; exit 3 if not reached in N seconds. `TTYD_EXIT_FRAMES` with no `TTYD_MAP`, `TTYD_EVENT`, `TTYD_LOAD_SAVE` or input script: exit 0 N frames from the start (a run left at the title or its attract demo) |
 | `TTYD_INPUT=<script>` | scripted controller 1 (below) |
 | `TTYD_EVENT=<row>` | Aurora, tests: at the title, start a new game at that row of the game's own story table (`src/event.c`'s `event_dt`, counted from 0 over every stage; `tests/port/story_beats.json` lists them), as its scenario select does: the story just before the row, every set-up function up to it, its partners, map and entrance; exit 3 if the map isn't reached in `TTYD_WARP_LIMIT` seconds (default 60) |
@@ -432,10 +432,13 @@ Environment switches (all optional):
 | `TTYD_COSTUMES_ALL`, `TTYD_STICKERS_ALL` | every costume, or every sticker, unlocked whatever the file has ([COSTUMES.md](COSTUMES.md)) |
 | `TTYD_FUN_TRACE`, `TTYD_LUIGI_TRACE` | log the head groups Big heads finds in each model; log Play as's stand-in model and pose changes in each place (field, battle, menu, journal, versus) |
 | `TTYD_PM64_ROM=<file>` / `unlink`, `TTYD_PM64_UNLINK_AT=<frames>`, `TTYD_PM64_LOG=1` | tests: that Paper Mario ROM linked into the user folder as the settings page's picker links it (or the link undone) at the first look at the cache, `[pm64] TTYD_PM64_ROM: ...`; the ROM itself isn't kept ([ROM_LINK.md](ROM_LINK.md)). `TTYD_PM64_UNLINK_AT` unlinks that many frames into play, as the settings page's Unlink while playing. With the log, the PM64 partners' field abilities as they act (Sushie swimming, Watt's fog and sparks, Lakilester over spikes, Parakarry's flutter), each room's water, spike, lava and boat-panel hit objects, the moves worn with their FP and damage by rank, Mega Shock's stop chance, and the Paper Mario enemies armed for a battle |
+| `TTYD_PFOLLOW_LOG=1`, `TTYD_PFOLLOW_OFF=1` | tests: the Paper Mario 64 partner out checked each field frame as it follows Mario (port/src/common/pm64_follow_pc.c): `[pfollow] <partner> ...` lines, a `FAIL` one for a jump of its drawn place, too far from Mario, its animation not matching how it moves, its facing, a flier not floating or a walker off the floor (the `pfollow_*` rows, tools/port/gen_pfollow_rows.py). `TTYD_PFOLLOW_OFF` gives each its host's own follow again (the rows' before) |
 | `TTYD_WHEEL_TEST=<id>[,<frames>]` | tests: the Partner wheel held open that many frames (default 90) once the field is free, pointing at partner id (1-7, a Paper Mario 64 partner 9-15), then let go; its entries logged |
 | `TTYD_OPEN_SEED=<seed>`, `TTYD_OPEN_SELFTEST` | a new file (and `TTYD_MAP`'s) is an open-world randomizer file with that seed ([RANDOMIZER.md](RANDOMIZER.md)); with a `TTYD_MAP` start, the items and chapters' stories checked at once, PASS/FAIL lines (on a story after the prologue: `TTYD_STORY=21`). Without it a `TTYD_MAP` start is stamped as a new file is, from the user folder's `randomizer.json` when its open world is on (its seed, goal, logic and entrance shuffle) |
 | `TTYD_MAPEDIT_TEST=1` | Aurora: once the field is up, the map editor opened as the Start menu's row opens it and driven by SDL events as a player's would come (a click on the room, a controller's buttons, keys), each step logged as `[mapedit test] ...` (`tests/port/testpass/modes_mapedit_editor.json`) |
 | `TTYD_ACHIEVEMENT_TOAST=<n>` | achievement n's notice shown as the file loads |
+| `RL_ACH_TEST=<list.json>`, `RL_ACH_TEST_LOG=<path>` | the Recomp Achievements library's Test Mode (no RecompLauncher): every event, save load and leaderboard result written to stderr and the log, checked against the list (`packaging/recomp_achievements.json`, from `tools/port/gen_recomp_achievements.py`) |
+| `RL_SESSION` | set by RecompLauncher: its local pipe (Windows) or socket (on Android the intent's extra); with the Recomp Achievements setting on (the default), the achievements earned go to it by event through `libs/rl_achievements`, the loaded file's earlier ones as it loads, the boards' results by id |
 | `TTYD_AC_CUE_PRESS`, `TTYD_AC_CUE_SHOW=<lead>` | the Action Command cue on and logged, with A pressed for two frames each time it comes on; the cue held on screen at that lead |
 | `TTYD_P2_PRESS=<keys>@<frame>[+N][,...]` | scripted controller 2: those keys held from that frame for N frames (`port/src/common/input_pc.c`); `left right up down` tilt the stick about half way, with `+full` all the way, with `+tiltN` N% of the way (a stick whose full tilt reads short) |
 | `TTYD_COOP_ANIM_TRACE=1/2` | co-op, tests: a `[animtrace]` line for each stretch player 2 walks the partner (frames, top speed, poses, frames in the wrong pose for its speed, how far the animation got); 2 adds the partner's pose and animation frame every frame |
@@ -443,7 +446,7 @@ Environment switches (all optional):
 | `TTYD_SEATS_TEST=<steps>` | Aurora: virtual controllers through SDL, as real ones: `N:attach@F` plugs in controller N (1-4; 2-4 are one model, each with a serial of its own), `N:detach@F` unplugs it, `N:<button>@F[+H]` holds SDL's button (`a`, `start`...) H frames (6), `report@F` prints `[seats] F:` who is in each port, whether player 2 plays and whether player 1 is on the touch screen, `choose@F` presses Players → Choose player 2's controller (`port/settings/features/second_player.cpp`) |
 | `TTYD_VERSUS_LUIGI=player` | Aurora: a versus fight's Luigi's side is a player's whatever the set-up says; the fight's start logs whose controller plays it (`port/src/aurora/versus_aurora.c`) |
 | `TTYD_HAPTICS_PRESS=<k>/last`, `TTYD_HAPTICS_LOG` | Aurora: A pressed k frames into each window a haptic cue announces; log each cue, pulse and judgement |
-| `TTYD_RUMBLE_LOG` | Log each motor command the game sends (rumble, stop, hard stop) as it reaches the backend, and why Settings turned one off; Aurora also logs where each port's rumble goes (the controller's motors, the device's vibrator, or no motor) whenever that changes |
+| `TTYD_RUMBLE_LOG` | Log each motor command the game sends (rumble, stop, hard stop) as it reaches the backend, and why Settings turned one off; Aurora also logs where each port's rumble goes (the controller's motors, the device's vibrator, or no motor; with the controller's name, whether SDL's HIDAPI or the system drives it, and whether it has motors) whenever that changes |
 | `TTYD_RUMBLE_TEST=<frame>` | The game's own rumble calls on controller 1 at that frame (counted from the start): padRumbleOn, padRumbleOff 30 frames later, padRumbleHardOff 30 after that, so the rumble can be checked without a scene that rumbles |
 | `TTYD_RUMBLE_TEST_PAD=vvvv:pppp` | Aurora: the rumble route takes controller 1 as that USB vendor and product (hex), so a controller's own rules (a Switch 2 controller's, `057e:2073`) can be checked without it |
 | `TTYD_BATTLE_SPEED_LOG` | log Faster battles' speed changes and guard windows |
@@ -589,8 +592,12 @@ not done.
 Built and run in the Simulator (iPhone 17 Pro, iOS 26.3, Xcode 26.3): the
 disc image in Documents is found, the game boots, plays (field, HUD,
 partner), the touch controls drive Mario, and Home / back pauses and resumes
-the same process. Aurora backend, arm64, devices and the Simulator (Apple silicon Macs); one
-app per version (`ttyd-jp.app`, `ttyd-us.app`, `ttyd-eu.app`, bundle ids
+the same process. Aurora backend, arm64, devices and the Simulator (Apple silicon Macs). The
+released app (0.7.0 on, `-DTTYD_IOS_UNIVERSAL=ON`): each version's game is a framework
+(`ttyd_jp.framework`...), and `PaperCut.app`'s small launcher (`port/ios/ios_stub.m`) loads the one
+the player plays (another version's disc: the app closes and opens on that one); bundle id
+`io.github.ttyd-port.us`; `release.py` joins the three builds' frameworks into one IPA. Without it,
+one app per version (`ttyd-jp.app`, `ttyd-us.app`, `ttyd-eu.app`, bundle ids
 `io.github.ttyd-port.jp`/`.us`/`.eu`, `-DTTYD_IOS_BUNDLE_ID_PREFIX` to change).
 
 ### Building
@@ -1156,8 +1163,18 @@ gradle wrapper --gradle-version 8.12   # once; or run an installed gradle direct
   the NDK's `llvm-dlltool` named `dlltool.exe` on `PATH` for Cargo
   (`build*/rust-host-tools`). The `windows-msvc` toolchain needs nothing.
 
+- The released app is `:universal` (`gradle :universal:assembleRelease`): one APK, app id
+  `dev.ttyd.port.us`, with the three versions' `libmain.so` from `:app`'s release flavors as
+  compressed assets (`assets/native/<abi>/libmain_<jp|us|eu>.lib`, about 36 MB each in the APK, 99-102 MB
+  unpacked; `.lib`, not `.so`, because the build stores `.so` assets uncompressed). The APK is about 132 MB.
+  `GameLibrary.java` unpacks the one a start plays into the no-backup folder (once per install
+  or update; the others' copies removed) and loads it; the launcher's Play of another version's
+  disc writes `region.txt` and the disc, and `RelaunchActivity` starts the app again in a new
+  process (one game library a process). `AppData.java` backs up the user folder before the first
+  start and before each move or restore (Settings > Saves > Backups of everything); `:bridge`
+  makes the old JP and EU apps' last update, which hands their files to `MoveImportActivity`.
 - Flavors `jp`/`us`/`eu` set `TTYD_VERSION` and the app id (`dev.ttyd.port.jp`,
-  `.us`, `.eu`), so all three install side by side. `-PTTYD_PORT_VERSION=X.Y.Z`
+  `.us`, `.eu`), one-version builds for tests. `-PTTYD_PORT_VERSION=X.Y.Z`
   or a pre-release `X.Y.Z-tag` sets the app's version, its name in full
   (versionCode (X*10000 + Y*100 + Z) * 10, plus 9 for the release and the
   tag's trailing number, 0 to 8, for a pre-release: a release installs over

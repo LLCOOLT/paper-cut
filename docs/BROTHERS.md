@@ -15,9 +15,13 @@ controls are player 1's then).
 ## In the field
 
 - The stick walks Luigi, **A** jumps (a little higher than Mario; a block he
-  hits from below is hit as Mario's head would hit it), **B** swings his hammer
+  hits from below is hit as Mario's head would hit it; coming down on an enemy
+  is a first strike, as Mario's stomp is), **B** swings his hammer
   (blocks and switches in front of him, as Mario's hammer works them; an enemy
-  it comes down on is a first strike, as with Mario's hammer).
+  it comes down on is a first strike, as with Mario's hammer). Luigi's first
+  strikes are his own in the battle: he opens it with his jump or his hammer.
+- Star Power and audience heals for the heroes (Sweet Treat, Sweet Feast, the
+  BINGO! reels, Refresh) heal both brothers, each his own HP and FP.
 - **A** in front of someone Mario could talk to starts the talk, as Mario's A
   would, while Mario is near (the scene is Mario's: they turn to him).
 - Left alone for a few seconds, he follows Mario's steps again, hopping where
@@ -39,6 +43,14 @@ controls are player 1's then).
   Through jumps in place he keeps his place beside Mario, never on him; when
   Mario jumps up onto a ledge or down off one, Luigi comes down beside him on
   the same floor.
+- There is only ever one Luigi. Between chapters in Rogueport the story's own
+  Luigi (who stands with a friend from his adventure and tells his stories) is
+  not there: Mario faces his brother and presses A for the same talk, the
+  greeting, the chapter's news and the stories picked from the list. His
+  friends stay where they were. In the scenes the story's Luigi plays a part
+  in (Mario's house in the prologue and the ending, a Trouble Center request
+  in Poshley Heights, the credits) the scene plays as it always has and our
+  Luigi waits out of sight until it is done.
 - The camera keeps both brothers in view: with Multiplayer → Co-op → Co-op camera on Fit
   everyone it frames them (and players 3 and 4) as co-op does
   ([PLAYERS.md](PLAYERS.md)), and Luigi walked to the picture's edge is held
@@ -78,7 +90,9 @@ the disc's Luigi model (stand, walk, run, jump: no hammer).
 ## Luigi as the partner
 
 Multiplayer → Brothers and teams → **Brothers mode** at **Luigi in the partner's place** (setting
-`brothers_luigi_partner`, off by default): a Mario & Luigi style run. Luigi takes the partner's place:
+`brothers_luigi_partner`, off by default; also the game's Multiplayer page's **Brothers mode** row, which steps
+Off, **Beside Mario**, **Partner's place**): a Mario & Luigi style run, just Mario and Luigi. Luigi takes the
+partner's place:
 
 - In the field the partner walks unseen and Luigi follows Mario. The partner comes out, and Luigi steps out
   of sight, whenever it is needed: its field move used ({X}), a scene that moves it, or picked in the partner
@@ -92,7 +106,7 @@ Multiplayer → Brothers and teams → **Brothers mode** at **Luigi in the partn
   badges, and no Special moves. Items and Tactics as a partner's.
 - Battles that can't be fled, can't change partners or can be lost (the bosses and the story's scripted
   fights) keep the partner: it fights beside the brothers there, as in Brothers mode.
-- Off while linked online (there the guest in seat 2 plays Luigi: Online, below).
+- Online too: the host's pick is the room's (Online, below).
 
 ## Duo moves
 
@@ -138,7 +152,11 @@ keys work as for any command. Accessibility → Action commands → **Action com
 doubles the windows, Automatic plays every beat perfectly, By command type's **Team attacks** widens
 them), as do the Simplifier and an Auto Command badge on the brother wearing it. Every beat is judged
 in the [action-command dojo](DOJO.md) as **Team attacks**, so a dojo battle in Brothers mode is the
-place to practise them. Off while linked online and in versus fights.
+place to practise them. Online, in a shared battle, each player plays their own brother's beats on
+their own screen with their own A (or stick, click or touch), as two players do; the other games wait
+for each beat's result before the move goes on, so every screen shows the same beats and the same
+outcome, and a mash adds up both players' presses. A result that never comes counts as a miss a few
+seconds later. Off in versus fights.
 
 ## With three or four players
 
@@ -152,3 +170,9 @@ Luigi's are always player 2's.
 Playing together online, the guest in seat 2 is Luigi: their controller walks
 him in the host's game, which every game shows, and they play his turns and
 guards in shared battles ([STATE_SYNC.md](STATE_SYNC.md#playing-together)).
+Brothers mode and Luigi in the partner's place are the host's: the host picks
+them (the Multiplayer page's **Brothers mode** row, or Settings), before or
+during the session, and every game in the room plays them; a guest's row says
+that only the host can change it. With Luigi in the partner's place the partner
+walks unseen in every game (it comes out for its field move, as offline), and
+in shared battles Luigi stands in its place.

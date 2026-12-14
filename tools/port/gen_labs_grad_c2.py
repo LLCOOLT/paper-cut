@@ -51,7 +51,7 @@ LOOK_ROW = "Graphics/Remake look and HD/Remake characters"  # (the remake look i
 MENUS_ROW = "Graphics/Remake look and HD/Remake menus"
 ROOMS_ROW = "Graphics/Remake look and HD/Remake rooms"
 MODEL = r"^\[remake3d\] \S+: \d+ bones, \d+ shapes"
-WALK = ["walk_to -120 60 300", "wait 30", "shot field", "walk_to 60 120 300", "wait 30", "shot field2"]
+WALK = ["walk_to -120 60 300", "wait 30", "shot field", "walk_to -10 10 600", "wait 30", "shot field2"]  # (back the way it came: towards 60 120 a wall stops Mario at -80 126)
 
 # the remake's soundtrack: a synthetic Opus file under Rogueport's theme's remake name (no game audio)
 RM_GEN = {"script": "tools/port/make_nx_opus_test.py", "args": ["--seconds", "3", "--loop", "24000", "96000"],
@@ -75,7 +75,7 @@ LABS = {
              "the disc and the old Toad speaks in capitals",
         off_note="the translation stays chosen but is not laid over the disc: the old Toad's own words"),
     "remake_models": dict(
-        row=LOOK_ROW, key="remake_look", presses=1, value=1, remake=True, effect=WALK,
+        row=LOOK_ROW, key="remake_look", presses=1, value=1, remake=True, effect=WALK, value_side=True,
         proof=[MODEL], must_not=[MODEL],
         what="Remake look turned On in Graphics (its models: the old Remake models row): Mario drawn as the remake's "
              "paper model at once, walked about",
@@ -91,7 +91,7 @@ LABS = {
              "remake builds it, walked about",
         off_note="the GameCube's plaza: no remake room read"),
     "remake_icons": dict(
-        row=MENUS_ROW, key="remake_menus", presses=1, value=1, remake=True, next=True,
+        row=MENUS_ROW, key="remake_menus", presses=1, value=1, remake=True, next=True, value_side=True,
         next_shots=["items"],
         effect=["press_until_menu start 600", "wait 60", "press right", "wait 40", "shot items", "press b",
                 "wait 30", "press_until_control b 900", "wait 30"],
@@ -241,6 +241,9 @@ def parity(play, lab, spec, kind):
     presses = spec.get("point_presses", spec["presses"]) if kind in ("mouse", "touch") else spec["presses"]
     rows = [(spec["row"].split("/")[-1], presses, spec["value"])]
     way = labs_by({"rows": rows}, kind, switch=False)
+    if spec.get("value_side") and kind in ("mouse", "touch"):
+        # (a panel's row that is a setting too: a click or tap on its name opens its rows, on its value changes it)
+        way = [w.replace(" row:", " vrow:") for w in way]
     d["input"] = PRE + way + ([] if spec.get("next") else [s for s in spec["effect"] if not s.startswith("shot")]) \
         + ["end"]
     if kind == "touch":

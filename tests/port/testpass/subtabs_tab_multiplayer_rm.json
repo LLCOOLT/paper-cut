@@ -14,7 +14,7 @@
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 3000,
-  "TTYD_PAUSE_ROW": "Multiplayer/Co-op/Co-op (up to 4 players)",
+  "TTYD_PAUSE_ROW": "Multiplayer/Co-op/Players",
   "TTYD_SHOT_FINAL": "1",
   "TTYD_LABS": "all",
   "TTYD_REMAKE_ROOT": "{remakedir}"
@@ -59,7 +59,7 @@
   "s5"
  ],
  "log_must": [
-  "^\\[pause\\] row 'Multiplayer/Co\\-op/Co\\-op\\ \\(up\\ to\\ 4\\ players\\)': the cursor on it$",
+  "^\\[pause\\] row 'Multiplayer/Co\\-op/Players': the cursor on it$",
   "^\\[pause\\] sub-tab Brothers\\ and\\ teams \\(by pad\\)",
   "^\\[pause\\] sub-tab Notes\\ and\\ echoes \\(by pad\\)",
   "^\\[pause\\] sub-tab Online \\(by pad\\)",

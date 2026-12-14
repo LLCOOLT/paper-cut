@@ -12,7 +12,7 @@
  "env": {
   "TTYD_MAP": "gor_01,s_bero",
   "TTYD_EXIT_FRAMES": 1100,
-  "TTYD_LABS": "all"
+  "TTYD_LABS": "all,lua_party"
  },
  "online": {
   "link": "relay",

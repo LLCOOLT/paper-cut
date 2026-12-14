@@ -13,7 +13,7 @@
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_LABS": "scrapbook,-progress_hub",
+  "TTYD_LABS": "scrapbook,-progress_hub,-adventure_numbers",
   "TTYD_LANGUAGE": "it",
   "TTYD_TEXT_FIT": "{out}/fit.txt",
   "TTYD_TR_MISS": "{out}/tr_miss.txt"
@@ -31,7 +31,7 @@
   "shot clip_start",
   "give 114",
   "wait 240",
-  "story 70",
+  "story_played 70",
   "wait 360",
   "key Return 4",
   "wait 60",

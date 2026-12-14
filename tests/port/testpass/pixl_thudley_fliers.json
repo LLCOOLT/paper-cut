@@ -2,7 +2,8 @@
  "desc": "Lab spm_pixl_partners: Thudley (in Bobbery's place) on Paragoombas (hei_00, battle 26: hei13's Paragoombas only, x2 or x4 as the table picks, kept alive with foe_hp 99), the commands done by the automatic assist. Mario jumps the front one down; then Thud is chosen from the list (not greyed: a flier is a target, as for Mario's Jump), the cursor moved onto a Paragoomba still in the air, and the drop lands on it (Thud's timed press, command 1, a success). Next turn Body Press (command 6, the mash): its prompt shows A, as the help line says. Stills of the list, the flier targeted, the drop and the mash prompt (a playtest1 report: 'Thudley can't hit flying enemies')",
  "groups": [
   "cov_060",
-  "lab_spm_pixl_partners"
+  "lab_spm_pixl_partners",
+  "release"
  ],
  "versions": [
   "us"

@@ -13,7 +13,7 @@
   "TTYD_EXIT_FRAMES": 3900,
   "TTYD_SPEECH_LOG": "{out}/speech.txt",
   "TTYD_LABS": "none",
-  "TTYD_PAUSE_ROW": "Accessibility/Hearing and reading/More read aloud"
+  "TTYD_PAUSE_ROW": "Accessibility/Hearing and reading/Read text aloud"
  },
  "settings": {
   "tts": 2,

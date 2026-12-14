@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag modesw_raid (Raid boss's on/off switch in Field > Modes (its entrance in the world with it)): its row reached and changed by touch alone on a phone (the on-screen Start, stick and B; a finger on the row), out to the field (4:3)",
+ "desc": "Feature modesw_raid, out of Experimental (Raid boss's on/off switch in Field > Modes (its entrance in the world with it)): its row reached and changed by touch alone on a phone (the on-screen Start, stick and B; a finger on the row), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",

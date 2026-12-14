@@ -15,6 +15,14 @@ where
 walk_to -200 -36 1500            # east of the side pipe (dokan2, -243 0 -36, its mouth facing east)
 stick -127 0 90                  # in (pushing west: walk_to would jump): up to its top (dokan1)
 press_until_control a 3000
+# (an enemy that strikes first on the way in (a fight's timing, online's os1210r: Mario back on the floor at -234 -26
+# after it) undoes the climb: taken again while he is still on the floor, twice at most)
+unless mario y>100; walk_to -200 -36 1500
+unless mario y>100; stick -127 0 90
+unless mario y>100; press_until_control a 3000
+unless mario y>100; walk_to -200 -36 1500
+unless mario y>100; stick -127 0 90
+unless mario y>100; press_until_control a 3000
 where
 walk_to -295 20 200              # down onto the raised plane panel (a_hi, -300 300 20)
 hold right 4                     # facing east

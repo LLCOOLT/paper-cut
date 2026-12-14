@@ -44,8 +44,8 @@ PHONE = "2532x1170@460,141,0,141,63"  # a 6.1 in iPhone sideways (the presentati
 SHAPES = ["43", "169", "219", "phone", "ja", "large"]
 PORTRAIT = "1170x2532@460,0,141,0,102"  # the same phone held upright (gen_labs_a's)
 # (the phone held upright, look_phone_port: the 0.6.0 bar's portrait row, written for these Labs (test-row slice B,
-# 2026-11-18); the Play-as Labs' own writer adds theirs)
-PORTRAIT_LABS = set("spm_link spm_heroes spm_pixls spm_pixl_partners spm_pixl_party pm64_bosses pm64_paper_look "
+# 2026-11-18))
+PORTRAIT_LABS = set("spm_link spm_pixls spm_pixl_partners spm_pixl_party pm64_bosses pm64_paper_look "
                     "pm64_npcs pm64_save pm64_integration stat_caps luigi_partner coop_badges legend_rank "
                     "bros_attacks team_attacks badge_builder badge_stall".split()) \
     | {"char_packs", "wardrobe_looks", "mr_l"}  # (and test-row slice C's)
@@ -132,42 +132,7 @@ def pm64_field_lines():
     return lines + ["wait 20"] + CLOSE_THROUGH
 
 
-def pick(id_, n, name):
-    return {
-        "id": id_, "row": "Adventure/Style and hero/Play as", "label": "Play as", "presses": ["right"] * 4,
-        "set": rf"{name} \(\d\)",
-        # (Petal Meadows' second field in chapter 1: Goombas about to walk into. r53: hei_00 at story 405 had no
-        # enemy NPC, "fight: no enemy NPC on this map")
-        "env": {"TTYD_MAP": "hei_01", "TTYD_STORY": "25", "TTYD_PARTY": "1", "TTYD_LUIGI_TRACE": "1",
-                "TTYD_AUTO_BATTLE": "1", "TTYD_AUTO_TEXT": "1", "TTYD_EXIT_FRAMES": 12000},
-        "settings": {}, "on_settings": {"playable_luigi": n},
-        "play": FIELD_MOVES + ["shot fight_start", "fight 4000", "wait 60", "shot fight_back"],
-        "must": [rf"^\[play-as\] field: Mario \S+ {n} ", rf"^\[play-as\] battle: Mario \S+ {n} ",
-                 r"\[input\] frame \d+: fight enemy: beaten"],
-        "off_play": FIELD_MOVES, "off_must_not": [rf"^\[play-as\] (field|battle): Mario \S+ {n} "],
-        "screens": lambda L: ["press_until_menu start 600", "wait 60", f"shot {L}_menu_mario",
-                              "press_until_tab right 1 600", "wait 40", f"shot {L}_menu_party"] + CLOSE,
-        "parity": True, "timeout": 700,
-        # (the pick's own fight by hand: its Jump from the ring, the rest tapped through, the fight won)
-        "extra": {"hands": {
-            "desc": f"a Petal Meadows fight as {name}, played by hand: the Jump picked from the command ring, list "
-                    "and target by the player's presses, the action command on time, every foe at 1 HP, the fight "
-                    "tapped through to the win and control back",
-            "env": dict(HANDS_ENV, TTYD_PARTY="1,2", TTYD_MAP="hei_00", TTYD_STORY="405"),
-            "play": [HANDS_BATTLE, "wait_seq 4 1500", "wait_command mario 1500", "foe_hp 1"] + JUMP_BY_HAND
-            + ["wait 60", "shot jumped"] + FIGHT_OUT + ["shot fight_back"] + BATTLE_END,
-            "must": [rf"^\[play-as\] battle: Mario \S+ {n} ", r"\[input\] frame \d+: wait_command mario", TIMED_A],
-            "timeout": 800}},
-        "carry": [f"playas_look_{id_.replace('_pick', '')}_battle_basic",
-                  f"playas_look_{id_.replace('_pick', '')}_field_moves"],
-        "what": f"{name} as a Play as pick",
-    }
-
-
 LABS = [
-    pick("goombella", 4, "Goombella"),
-    pick("yoshi_pick", 5, "Yoshi"),
-    pick("vivian_pick", 6, "Vivian"),
     {
         "id": "char_packs", "row": "Games and mods/Mods/Use a character pack", "label": "Use a character pack",
         # (the row shows the pack's own name: r55 read "Mario (1)", the pick's name swapped back)
@@ -180,7 +145,7 @@ LABS = [
         "settings": {}, "on_settings": {},
         # (the template pack has its own front moves only (16 of 196): its look is seen facing the camera, standing,
         # walking, running and jumping; from behind and with the hammer it is Mario's, its base's, by design. r55's
-        # clip began from behind and hammered: the owner saw only Mario)
+        # clip began from behind and hammered: only Mario was seen)
         "play": ["stick 0 -127 6", "wait 30", "shot stand", "hold right 30", "shot walk", "stick 127 0 30",
                  "shot run", "press a", "wait 14", "shot jump", "wait 40", "stick 0 -127 10", "through", "press a",
                  "wait 40", "expect control 90", "release", "wait 20", "shot front"],
@@ -625,16 +590,14 @@ LABS = [
         "settings": {"pm64_partners": 1, "pm64_join": 0, "pm64_met_all": 1, "pm64_badges": 1, "pm64_bosses": 1,
                      "pm64_story_bosses": 1, "pm64_boss_places": 0},
         "on_settings": {"pm64_boss_places": 1},
-        # (the sign read by A until its question takes keys: two fixed presses 40 frames apart left a longer
-        # language's text still typing (de: "... Jetzt"), and the third A only finished it: no trip)
-        "play": ["goto 270 0 460", "wait 60", "stick 0 127 40", "wait 10", "shot sign", "press a", "wait 20",
-                 "press_until_choice a 900", "wait 20", "shot sign_ask", "press a", "wait_map tik_hv 900", "wait 220",
-                 "shot arrive_0"]
+        # (down the plaza's gold pipe: set on its top, the stick down; the arrival scene's first message waited for)
+        "play": ["goto 350 60 410", "wait 40", "shot pipe", "hold down 40", "wait_map tik_hv 900",
+                 "until message waiting 900", "wait 20", "shot arrive_0"]
         # (A until Mario has the controls again: three fixed pairs of presses left the last message open when the
         # first pair came before the window (r71_labsb1: Mario stuck under "Talk to any of us...", control 0))
         + ["press_until_control a 1800", "wait 60", "shot room", "hold left 60", "wait 30",
                                                              "shot back_row"],
-        "must": [r"^\[pm64\] haven: going down from the plaza$", r"^\[pm64\] haven: the arrival scene$",
+        "must": [r"^\[pm64\] haven pipe: placed at \(350, -?\d+, 410\) in gor_01, gold", r"^\[pm64\] haven: the arrival scene$",
                  r"^\[pm64\] haven: the arrival scene is over$", r"^\[pm64\] haven: [1-8] partners waiting$",
                  r"\[pm64\] story boss: Jr\. Troopa waits in tik_hv at -360 -?\d+ -300 \(Star Haven"],
         "off_play": ["goto 270 0 460", "wait 60", "stick 0 127 40", "wait 10", "press a", "wait 90", "shot corner",
@@ -652,14 +615,14 @@ LABS = [
             # board at (-330, -150))
             "env": {"TTYD_PARTY": "2,1,3,4,5,6,7"},
             "after_set": [],
-            "play": ["goto 270 0 460", "wait 60", "stick 0 127 40", "wait 10", "press a", "wait 20",
-                     "press_until_choice a 900", "wait 20", "press a", "wait_map tik_hv 900", "wait 220"]
+            "play": ["goto 350 60 410", "wait 40", "hold down 40", "wait_map tik_hv 900",
+                     "until message waiting 900"]
             + ["press_until_control a 1800"]  # (the arrival scene through: fixed presses left its last one open)
             + ["wait 60", "walk_to 250 0 600", "walk_to -250 0 900", "walk_to -275 -110 600",
                "walk_to npc pc_hv_1 600", "wait 20", "shot beside", "press a", "wait 60", "shot talk",
                "press a", "wait 30", "press a", "wait 40", "shot chosen", "press a", "wait 15", "press a", "wait 60",
                "press_until_control b 600", "shot after"],
-            "must": [r"^\[pm64\] haven: going down from the plaza$", r"^\[pm64\] haven: pc_hv_1 comes along$",
+            "must": [r"^\[pm64\] haven pipe: placed at \(350, -?\d+, 410\) in gor_01, gold", r"^\[pm64\] haven: pc_hv_1 comes along$",
                      r"\[pm64\] Goombario in 1's place"]}},
         "carry": ["pm64int_haven", "pm64int_haven_bosses", "pm64int_haven_talk"],
         "what": "Star Haven: the Paper Mario 64 partners' room and its bosses as memories",
@@ -769,7 +732,7 @@ LABS = [
         "what": "your own Super Paper Mario linked for its music",
     },
 ] + [
-    # Super Paper Mario's heroes / Pixls (the tester's own disc, $PAPERCUT_SPM_DISC; skipped without it): the Link
+    # Super Paper Mario's Pixls (the tester's own disc, $PAPERCUT_SPM_DISC; skipped without it): the Link
     # page's form (A on its row) and its own row there, picked by name (flows' row:NAME: the form's rows move with
     # what is linked, so a count of downs would guess), stepped once to its first choice, the menu closed with the
     # stick held through; then the field (or a fight) as it. Pixls' switches (kOptIn, last on the Super Paper
@@ -779,7 +742,7 @@ LABS = [
         "label": None, "presses": [], "set": None,
         "env": dict({"TTYD_MAP": "hei_00", "TTYD_STORY": "405", "TTYD_PARTY": party,
                      "TTYD_SPM_SOURCE": "{spmdisc}", "TTYD_EXIT_FRAMES": 7000},
-                    **({} if i == "spm_heroes" else {f"TTYD_SET_lab_{i}": 1}), **extra_env),
+                    **{f"TTYD_SET_lab_{i}": 1}, **extra_env),
         "settings": dict(settings), "on_settings": {},
         "after_set": ["press a", "wait 60", "shot form"] + SPM_FORM_END("form_end")
         + click(f"row:{rowname.replace(' ', '_')}", 2, 30) + ["wait 30", "shot picked"],
@@ -787,7 +750,7 @@ LABS = [
         "must": [rf"^\[spm\] {logname}: \S.* \(the Start menu\)$"] + must,
         "off_must_not": [rf"^\[spm\] {logname}: "] + off_not,
         # (its look rows: the Link form, with this Lab's row in it, in each language (the row's words are Paper
-        # Cut's), then once the pick made and played; by the mouse: the Link row clicked (the cursor on it: one
+        # Cut's), then once the Pixl picked and played; by the mouse: the Link row clicked (the cursor on it: one
         # click is its A), the form's row picked by name, the pick's log line checked. The form scrolls: its last
         # row shot too, so every row is seen, J1 B_p2)
         "screens": lambda L: TO_SET + ["press a", "wait 60", f"shot {L}_form"] + SPM_FORM_END(f"{L}_form_end")
@@ -796,8 +759,7 @@ LABS = [
         "look_play_steps": TO_SET + ["press a", "wait 60"] + click(f"row:{rowname.replace(' ', '_')}", 2, 30)
         + ["wait 30", "shot picked"] + CLOSE_THROUGH + play_,
         # (the key and touch runs play it after the close too, by that device: their checks are the play run's,
-        # the Pixl's fight and the hero's field moves included; the mouse has no walk or fight of its own, so its
-        # run checks the pick)
+        # the Pixl's fight included; the mouse has no walk or fight of its own, so its run checks the pick)
         "row_play": play_,
         "mouse_must": [rf"^\[spm\] {logname}: \S.* \(the Start menu\)$"],
         "clicks": 1,
@@ -806,7 +768,7 @@ LABS = [
         "timeout": 900, "carry": carry_,
         "what": what,
         # (graduated: TTYD_LABS=none still lists Link Super Paper Mario in General's Things to try)
-        "off_row_in_place": i != "spm_heroes",  # (still a Lab: its row not found)
+        "off_row_in_place": True,
         # (the Pixls parity rows open Link Super Paper Mario as it opens now, in place on Your games: no second A
         # by the keys or the touch controls, no click on its row by the mouse. pixl_partners' key run went on to
         # the form's rows with that A and never reached its file row: ti9wG2_c1)
@@ -824,11 +786,6 @@ LABS = [
                       ["shot row", "dev wait 30", "shot row_set"])},
     }
     for i, party, settings, extra_env, rowname, logname, play_, must, off_not, carry_, what in (
-        ("spm_heroes", "4", {"playable_luigi": 0}, {"TTYD_LUIGI_TRACE": "1"}, "Super Paper Mario hero", "Play as",
-         FIELD_MOVES, [r"^\[charpack\] spm\.\S+ .* loaded: plays as \S+, 196 of 196 animations of its own$"],
-         [r"^\[charpack\] spm\."],
-         ["spm_hero_" + k + "_real" for k in ("mario", "luigi", "peach", "bowser", "mr_l")],
-         "Super Paper Mario's heroes in Play as"),
         ("spm_pixls", "1", {}, {}, "Following Pixl", "Following Pixl", ["hold right 60", "wait 30", "shot field"],
          [r"^\[spm\] Pixl \S+: follows Mario in hei_00"], [r"^\[spm\] Pixl \S+: follows"],
          ["spm_pixl_tippi_real",
@@ -1209,7 +1166,7 @@ def mouse_row(L):
         d["input"] = swap_steps(d["input"], *L["parity_steps"]["mouse"])
     # (250 frames apart, as Mr. L's Looks row: flows_pc.c takes a second click on the same row within 240 frames,
     # the cursor already on it, for the double tap's A and drops it, so r71_labsb2's 30-frame clicks set every
-    # other value only: Play as stopped at Peach for Goombella, Yoshi, Vivian; Stat caps, PM64 boss places alike)
+    # other value only: Stat caps and PM64 boss places stopped one short)
     d["desc"] = d["desc"].replace("played with only", "by the mouse alone, played with only")
     d["groups"] = ["labs_b", f"labs_b_{L['id']}", "labs_b_parity"]
     d["expect_shots"] = shots_of(d["input"])
@@ -1295,10 +1252,7 @@ def render(d, path):
 
 
 def main():
-    from stashed_picks import stashed  # (a stashed Play as pick's rows: left out, their files dropped)
     sc = scenarios()
-    gone = [n for n, d in sc if stashed(d)]
-    sc = [(n, d) for n, d in sc if not stashed(d)]
     if "--list" in sys.argv:
         for n, _ in sc:
             print(n)
@@ -1312,12 +1266,6 @@ def main():
                 stale.append(n)
             continue
         write_text(p, text)
-    for n in gone:
-        if os.path.exists(os.path.join(OUT, n + ".json")):
-            if "--check" in sys.argv:
-                stale.append(n)
-            else:
-                os.remove(os.path.join(OUT, n + ".json"))
     if "--check" in sys.argv:
         for n in stale:
             print("gen_labs_b: stale", n)

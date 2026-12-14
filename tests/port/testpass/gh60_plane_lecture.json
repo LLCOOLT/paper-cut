@@ -2,7 +2,8 @@
  "desc": "GitHub #60: the Plane Curse's lesson (tik_19's black chest, from the full run's segment 04 start) reads Y itself while its message waits on the panel: that read sees the menu layer off, so a controller's Y is the field's Y there, the button its picture shows (0.5.0 kept the layer on under any message, and with X and Y bound to a controller's X and Y labels the lesson's Y was its X). Y alone then turns Mario into a plane (story 15)",
  "groups": [
   "gh60",
-  "menus"
+  "menus",
+  "release"
  ],
  "versions": [
   "us"

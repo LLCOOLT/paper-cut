@@ -20,9 +20,7 @@
   "press_until_control b 3000",
   "wait 60",
   "shot clip_start",
-  "goto 150 50 -500",
-  "wait 30",
-  "hold up 4",
+  "walk_to npc キノピオ1 900",
   "wait 40",
   "wait 60",
   "shot host_off",
@@ -76,7 +74,7 @@
  "log_must": [
   "\\[pause\\] row 'Modes/Shown/Raid boss(\\|[^']*)?': the cursor on it",
   "(?s)setting mode_on_raid = 1.*\\[pause\\] row 'Modes/Party/Raid boss': the cursor on it",
-  "(?s)setting mode_on_raid = 1.*\\[world\\] pc_we_raid in tou_01: placed at",
+  "(?s)setting mode_on_raid = 1.*\\[world\\] pc_we_raid in tou_01: the game's own host, its offer on",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
@@ -85,7 +83,7 @@
   "\\[world\\] the request lapsed",
   "\\[world\\] .*not placed",
   "\\[pause\\] row 'Modes/Party/Raid boss': not found",
-  "(?s)\\A(?:(?!setting mode_on_raid = 1).)*\\[world\\] pc_we_raid in tou_01: placed at"
+  "(?s)\\A(?:(?!setting mode_on_raid = 1).)*\\[world\\] pc_we_raid in tou_01: the game's own host, its offer on"
  ],
  "timeout": 600,
  "clip": {

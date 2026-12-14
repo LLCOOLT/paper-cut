@@ -21,7 +21,7 @@
   "press_until_control b 3000",
   "wait 60",
   "shot clip_start",
-  "goto 340 0 225",
+  "goto -145 0 300",
   "wait 30",
   "hold right 4",
   "wait 40",
@@ -36,7 +36,7 @@
   "gone"
  ],
  "log_must": [
-  "\\[world\\] pc_we_bill in gor_01: placed at",
+  "\\[world\\] pc_we_bill in gor_01: the game's own host, its offer on",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

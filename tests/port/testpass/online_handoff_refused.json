@@ -1,5 +1,5 @@
 {
- "desc": "hand-off refusals are plain and change nothing: the guest's game plays as a version from before the hand-off (TTYD_SYNC_HANDOFF_OFF=1: it never says it can take a room), so the host's Pass the room is refused at once ('That player's Paper Cut is an older version'); a hand-off to a player who isn't there is refused too; by address it can't be asked (online_handoff_refused_busy covers a guest that says no); the session plays on, the same progress at the end",
+ "desc": "hand-off refusals are plain and change nothing: the guest's game plays as a version from before the hand-off (TTYD_SYNC_HANDOFF_OFF=1: it never says it can take a room), so the host's Pass the room is refused at once ('That player has Pass the room turned off in Online options, or is on an older version'); a hand-off to a player who isn't there is refused too; by address it can't be asked (online_handoff_refused_busy covers a guest that says no); the session plays on, the same progress at the end",
  "groups": [
   "online"
  ],
@@ -30,7 +30,7 @@
      "TTYD_EXIT_FRAMES": 3200
     },
     "log_must": [
-     "\\[input\\] online handoff 2: That player's Paper Cut is an older version: it can't take the room\\.",
+     "\\[input\\] online handoff 2: That player has Pass the room turned off in Online options, or is on an older version\\.",
      "\\[input\\] online handoff 3: That player isn't in the room\\."
     ],
     "log_must_not": [

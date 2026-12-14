@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play as's recipe-made models, C against Python: tests/port/anim_recipe_test (port/src/common/anim_recipe_pc.c,
-what the game runs at startup) against tools/port/anim_recipe.py make_pick, byte for byte, for each recipe the
-game has (port/src/common/play_as_recipes.inc) and the proof, from the player's disc.
+what the game runs at startup) against tools/port/anim_recipe.py make_pick, byte for byte, for the proof
+(tests/port/anim_recipes), from the player's disc.
 
   anim_recipe_check.py TEST_EXE [ISO]     (ISO: default orig/G8ME01's; every model is the same on the three discs)
 
@@ -23,7 +23,9 @@ import gcdisc  # noqa: E402
 # (the test's name for it, the recipe, the name the game gives the model)
 RECIPES = [
     ("proof", os.path.join(HERE, "anim_recipes", "c_pkr_proof.json"), "c_pkr_proof"),
-    ("goombella", os.path.join(REPO, "port", "assets", "luigi", "goombella_recipe.json"), "c_pkr_pc"),
+    # Patty (Luigi's sixth partner): his own stand and the Spania's animations (from_model c_hannya, its texture
+    # switches by image name), as luigi_model_pc.c makes him (tools/port/patty_motions.py)
+    ("patty", os.path.join(REPO, "port", "assets", "luigi", "art", "recipes", "patty.anim"), "c_lp_hannya"),
 ]
 
 
@@ -45,6 +47,10 @@ def main():
             model = disc.read("a/" + recipe["model"])
             src = os.path.join(tmp, recipe["model"])
             open(src, "wb").write(model)
+            # (a from_model's file beside it, where the test reads it)
+            for other in sorted({a["from_model"] for a in recipe["anims"].values() if a.get("from_model")}):
+                open(os.path.join(tmp, other), "wb").write(disc.read("a/" + other))
+            anim_recipe.LOADER = lambda m: disc.read("a/" + m)
             want = anim_recipe.make_pick(model, recipe, name)
             out = os.path.join(tmp, name)
             r = subprocess.run([exe, src, key, name, out], capture_output=True, text=True)

@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag modesw_trophy_room (Trophy room's on/off switch in Field > Modes (its entrance in the world with it)): its row in the Start menu's Settings tab, in Japanese (the JP release): the row (its tag beside its name) and after one press",
+ "desc": "Feature modesw_trophy_room, out of Experimental (Trophy room's on/off switch in Field > Modes (its entrance in the world with it)): its row in the Start menu's Settings tab, in Japanese (the JP release): the row (no Experimental tag beside its name) and after one press",
  "groups": [
   "presentation_matrix",
   "sp_tag",

@@ -5,7 +5,7 @@
  "env": {"TTYD_MAP": "gor_01", "TTYD_EXIT_FRAMES": 5000},
  "input": [
   "wait 120",
-  "walk_to e_bero 900", "wait_map gor_03 300", "wait 60", "shot exit_redirected",
+  "walk_to e_bero 900", "shot walk_end", "wait_map gor_03 300", "wait 60", "shot exit_redirected",
   "end"
  ],
  "expect_shots": ["exit_redirected"],

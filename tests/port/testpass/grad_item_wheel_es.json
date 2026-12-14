@@ -67,7 +67,8 @@
  "timeout": 320,
  "settings": {
   "background_input": 1,
-  "menu_language": 4
+  "menu_language": 4,
+  "item_wheel": 0
  },
  "log_must_not": [
   "STUCK",

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The Start menu's hand cursor, swept (the owner on an iPhone, 11-21: "The hand does not line up with what is
-selected"): every tab of the row with the hand on it, then each tab's page with its cursor, the Settings tab's page of
+"""The Start menu's hand cursor, swept (on a phone: the hand did not line up with what is
+selected): every tab of the row with the hand on it, then each tab's page with its cursor, the Settings tab's page of
 sub-tabs (the strip chosen first, then a row), and the X's page, in both menu looks, on a 16:9 window and on a phone
 held sideways (the touch build). Pixls in the Party tab have rows of their own (the tester's Super Paper Mario).
 
@@ -39,8 +39,8 @@ def sweep(screen, look):
     lookName = "the remake menu look" if look == "rm" else "the GameCube menu look"
     screenName = "a phone held sideways (touch build, 2532x1170)" if screen == "phone" else "a 16:9 window (1280x720)"
     row = base(screen, look, (
-        "The Start menu's hand cursor swept (the owner on an iPhone, 11-21: \"The hand does not line up with what is "
-        "selected\"), " + lookName + ", " + screenName + ": each tab chosen on the row (still t_<tab>), then its page "
+        "The Start menu's hand cursor swept (on a phone: the hand did not line up with what is "
+        "selected), " + lookName + ", " + screenName + ": each tab chosen on the row (still t_<tab>), then its page "
         "opened with A and its cursor (p_<tab>); the Settings tab: Graphics opened by the pad (its strip chosen first, "
         "p_settings_strip), down into its first row (p_settings_row), ZR to the next sub-tab (chosen on the strip, "
         "p_settings_r); the X's page (Back to the launcher's question on "

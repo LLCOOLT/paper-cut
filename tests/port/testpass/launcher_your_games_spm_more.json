@@ -1,5 +1,5 @@
 {
- "desc": "launcher_your_games with Super Paper Mario's What it adds open (TTYD_LAUNCHER_YG_MORE=1): what linking it adds, Choose a folder..., Your games",
+ "desc": "launcher_your_games with Super Paper Mario's What it adds open (its pop-up over the dimmed page) (TTYD_LAUNCHER_YG_MORE=1): what linking it adds, Choose a folder..., Your games",
  "groups": [
   "menus",
   "launcher"
@@ -23,7 +23,7 @@
   "your_games_spm_more"
  ],
  "log_must": [
-  "^\\[launcher\\] your games: Paper Mario 64 not linked, Super Paper Mario not linked, the remake not linked$"
+  "^\\[launcher\\] your games: Paper Mario 64 not linked, Super Paper Mario not linked, Sticker Star (?:not linked|hidden), the remake not linked$"
  ],
  "exit": "any",
  "timeout": 40,

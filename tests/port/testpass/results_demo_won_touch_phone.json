@@ -27,7 +27,7 @@
   "until results 1800",
   "wait 40",
   "shot phone_summary",
-  "dev finger 0.184 0.653 4",
+  "dev finger 0.184 0.51 4",
   "dev wait 30",
   "shot clip_end",
   "wait 60",

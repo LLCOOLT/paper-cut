@@ -2,7 +2,8 @@
  "desc": "Remix v2 by the mouse at 4:3 (960x720): a right click opens the Start menu, clicks on the Settings tab, on the Remix row (its panel) and on Remix in it turn it on; the menu closed by the menu back, the area's card",
  "groups": [
   "remix2",
-  "remix2_input"
+  "remix2_input",
+  "release"
  ],
  "versions": [
   "us"

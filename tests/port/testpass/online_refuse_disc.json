@@ -32,6 +32,7 @@
      "wait 800"
     ],
     "version": "jp",
+    "optional_build": true,
     "log_must": [
      "Different disc release \\(yours [A-Z?]+, your friend.s [A-Z?]+\\): both need the same release\\."
     ]

@@ -2,7 +2,8 @@
  "desc": "dou_03 after chapter 5 with remake_keelhaul on: the floodgate room's barrel and bottle float again (the remake's two)",
  "groups": [
   "world",
-  "maps_remake"
+  "maps_remake",
+  "release"
  ],
  "versions": [
   "us",

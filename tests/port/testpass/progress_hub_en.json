@@ -2,7 +2,8 @@
  "desc": "Progress book (Lab progress_hub, with scrapbook, adventure_numbers, this_week and playbill): chapter 1's end in Rogueport (story 66 -> 70, the Diamond Star got: two Scrapbook pictures and chapter 1's card), then the Journal's fifth entry, Progress (the Diamond Star): the Plaques tab (Almost there, then the Story group's plaques), the Scrapbook tab (its pictures, no cards), Numbers (Goombella's notes, chapter 1's card, the Records book one A deeper and back), This week (its rows, the streak, this week's bill), back out and the field's controls back. Variant en: English, 16:9, a controller",
  "groups": [
   "progress_hub",
-  "progress_hub_en"
+  "progress_hub_en",
+  "release"
  ],
  "versions": [
   "us"

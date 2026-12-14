@@ -19,6 +19,7 @@
   "TTYD_LABS": "pm64_integration",
   "TTYD_PM64_LOG": "1",
   "TTYD_PM64_HAVEN_TEST": "1",
+  "TTYD_GSW": "2024:1",
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": 405,
   "TTYD_PARTY": "1",
@@ -42,7 +43,7 @@
  ],
  "log_must": [
   "\\[pm64\\] haven: the arrival scene is over",
-  "\\[pm64\\] story boss: Jr\\. Troopa waits in tik_hv at -360 -?\\d+ -300 \\(Star Haven"
+  "\\[pm64\\] story boss: Jr\\. Troopa waits in tik_hv at 270 -?\\d+ -150 \\(Star Haven"
  ],
  "log_must_not": [
   "\\[pm64\\] story boss: .* waits in gor_01",

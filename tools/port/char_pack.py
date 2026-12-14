@@ -5,11 +5,14 @@ A character pack is a Play as look made by players: a folder (or a zip of it) in
 character.txt, a model in the game's own format (a/<model>) with its texture file (a/<texture>-), and
 optionally faces/ and tabs/. Paper Cut ships this tool, the format and the template, and no character art.
 
-  char_pack.py template OUT
+  char_pack.py template OUT [--base PARTNER]
       writes the template pack into OUT: a plain paper cut-out (a card body and a round card head, our own
       placeholder shapes and colours, nothing from any game), a handful of Mario's animations of its own
       (stand, idle, walk, run, jump, talk, hurt), faces, and a character.txt that says what each line does.
-      Everything else it lacks plays as its base (Mario's model, by default).
+      Everything else it lacks plays as its base (Mario's model, by default). With --base and a partner
+      (goombella, koops, flurrie, yoshi, vivian, bobbery or mowz): a partner's pack instead, worn from that
+      partner's Skin row in the Wardrobe, its animations under the partner's names without their prefix
+      (S_1, W_1, ...: the partner's own lengths), the rest played from the nearest it has.
   char_pack.py check DIR
       the checks the game makes when it loads the pack (src/driver/animdrv.c's reads; the C side is
       port/src/common/char_pack_pc.c), with the same plain messages; then its animation count
@@ -220,6 +223,58 @@ def template_anims():
     ]
 
 
+PARTNER_BASES = ("goombella", "koops", "flurrie", "yoshi", "vivian", "bobbery", "mowz")
+
+
+def partner_template_anims(base):
+    """the template's moves for a partner's pack, under the partner's names without the prefix, the partner's
+    lengths and loops (anim_parity_set.py)"""
+    import anim_parity as AP
+    files, _only = AP.disc_set()
+    f = {b: fl for _p, b, fl in AP.PARTNER_FILES}[base]
+    tm = {}
+    for n, le in files[f].items():
+        tm.setdefault(n.split("_", 1)[1] if n.count("_") >= 2 else n, le)  # (Bobbery's have no prefix)
+    bob = [(0.0, 0.0), (0.5, 0.5), (1.0, 0.0)]
+    sway = [(0.0, -6.0), (0.5, 6.0), (1.0, -6.0)]
+    moves = {
+        "S_1": {(HEAD, "ty"): bob},
+        "Z_1": {(HEAD, "r1z"): [(0.0, 0.0), (0.5, 8.0), (1.0, 0.0)]},
+        "W_1": {(BODY, "r1z"): sway, (HEAD, "r1z"): sway, (HEAD, "ty"): bob},
+        "R_1": {(BODY, "r1z"): [(0.0, -12.0), (0.5, 12.0), (1.0, -12.0)], (HEAD, "ty"): [(0.0, 0.0), (0.5, 1.0), (1.0, 0.0)]},
+        "J_1A": {(BODY, "sy"): [(0.0, 0.0), (1.0, 0.15)]},
+        "J_1B": {(BODY, "sy"): [(0.0, 0.1), (1.0, 0.0)]},
+        "T_1": {(HEAD, "r1x"): [(0.0, 0.0), (0.25, 10.0), (0.5, 0.0), (0.75, 10.0), (1.0, 0.0)]},
+        "D_1": {(BODY, "r1z"): [(0.0, 0.0), (0.3, -20.0), (1.0, 0.0)]},
+    }
+    return [_anim(n, tm, mv) for n, mv in moves.items() if n in tm]
+
+
+PARTNER_MANIFEST = """# A Paper Cut character pack for a partner (docs/CHARACTER_PACKS.md, A partner's pack). This one is the
+# empty template: a paper cut-out made of plain shapes, to start your own from. Keep the format line; give it
+# your own id and name. It is worn from the partner's Skin row in the Wardrobe (Start menu, Mario tab).
+format=1
+id=example.cutout_%(base)s
+name=Cut-out
+name.de=Ausschnitt
+name.fr=Découpage
+name.es=Recorte
+name.it=Ritaglio
+name.ja=カットアウト
+author=Paper Cut template
+version=1.0
+# the partner it dresses: goombella, koops, flurrie, yoshi, vivian, bobbery or mowz
+base=%(base)s
+# its model: a/cutout and the texture file it names (a/cutout-)
+model=cutout
+# its size on top of the partner's height
+scale=1.0
+# its animations are named as the partner's, with or without their prefix (%(example)s or %(bare)s); where it has
+# none of a name, a stand-in of the model's own (else the nearest it has: W_2 plays W_1, and so on):
+standin.%(standin)s=S_1
+"""
+
+
 MANIFEST = """# A Paper Cut character pack (docs/CHARACTER_PACKS.md). This one is the empty template: a paper cut-out
 # made of plain shapes, to start your own from. Keep the format line; give it your own id and name.
 format=1
@@ -255,13 +310,34 @@ standin.M_I_3=M_I_2
 
 def cmd_template(a):
     out = a.out
+    base = getattr(a, "base", None) or "mario"
+    if base != "mario" and base not in PARTNER_BASES:
+        print("char_pack: --base is a partner: %s" % ", ".join(PARTNER_BASES))
+        return 1
     os.makedirs(os.path.join(out, "a"), exist_ok=True)
     os.makedirs(os.path.join(out, "faces"), exist_ok=True)
-    model = template_model(template_anims()).build()
+    partner = base in PARTNER_BASES
+    model = template_model(partner_template_anims(base) if partner else template_anims()).build()
     open(os.path.join(out, "a", MODEL), "wb").write(model)
     open(os.path.join(out, "a", MODEL + "-"), "wb").write(_tpl(_atlas()))
     with open(os.path.join(out, "character.txt"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(MANIFEST)
+        if partner:
+            import anim_parity as AP
+            files, _only = AP.disc_set()
+            fl = {b: x for _p, b, x in AP.PARTNER_FILES}[base]
+            names = list(files[fl])
+            bare = lambda n: n.split("_", 1)[1] if n.count("_") >= 2 else n  # noqa: E731
+            walk = next(n for n in names if bare(n) == "W_1")
+            mine = {an.name for an in partner_template_anims(base)}
+            f.write(PARTNER_MANIFEST % {"base": base, "example": walk, "bare": bare(walk),
+                                        "standin": next(n for n in names if bare(n) not in mine)})
+        else:
+            f.write(MANIFEST)
+    if partner:
+        # (a partner's pack: its HP face on the status bar and the menus' lists alone)
+        ttyd_tpl.write_png(os.path.join(out, "faces", "hud.png"), _face(52, 4))
+        print("char_pack: the template is in %s (dresses %s)" % (out, base))
+        return cmd_check(argparse.Namespace(dir=out))
     ttyd_tpl.write_png(os.path.join(out, "faces", "hud.png"), _face(52, 4))
     ttyd_tpl.write_png(os.path.join(out, "faces", "head.png"), _face(40, 3))
     ttyd_tpl.write_png(os.path.join(out, "faces", "emblem.png"), _face(40, 3))
@@ -352,8 +428,14 @@ def cmd_check(a):
             bad.append("character.txt needs %s" % k)
     if man.get("format") and man["format"] != str(FORMAT):
         bad.append("format is %s; this Paper Cut reads %d" % (man["format"], FORMAT))
-    if man.get("base") and man["base"] not in ("mario", "luigi", "peach", "bowser"):
-        bad.append("base is mario, luigi, peach or bowser")
+    if man.get("base") and man["base"] not in ("mario", "luigi", "peach", "bowser") + PARTNER_BASES:
+        bad.append("base is mario, luigi, peach or bowser, or a partner: " + ", ".join(PARTNER_BASES))
+    if man.get("base") in PARTNER_BASES:
+        # (Play as's own keys: the game refuses them in a partner's pack)
+        for key in [k for k in man if not k.startswith("_")]:
+            if (key in ("back", "front_only", "breath_up", "pronouns", "text", "menu_scale") or
+                    key.startswith(("plain.", "plain_back.", "sound.", "voice"))):
+                bad.append("a partner's pack has no %s (Play as packs only)" % key)
     for key in ("model", "back"):
         if not man.get(key):
             continue
@@ -395,6 +477,8 @@ def main(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("template")
     t.add_argument("out")
+    t.add_argument("--base", default="mario", help="a partner's pack: goombella, koops, flurrie, yoshi, vivian, "
+                   "bobbery or mowz")
     c = sub.add_parser("check")
     c.add_argument("dir")
     z = sub.add_parser("zip")

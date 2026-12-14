@@ -2,7 +2,8 @@
  "desc": "Paper Mario 64's soundtrack, every song the game's tracks map to at an even level (playtest 11-25: Petal Meadows' Pleasant Path too quiet): each rendered through Paper Cut's player for 60 s ($TTYD_PM64_LOUDNESS), its gated RMS logged; no place's or battle's song more than 3 dB from their middle; then Petal Meadows (hei_01) plays Pleasant Path",
  "groups": [
   "audio",
-  "pm64"
+  "pm64",
+  "release"
  ],
  "versions": [
   "us"

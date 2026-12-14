@@ -1,7 +1,8 @@
 {
  "desc": "Bowser's fire breath in the field (#24), Petal Meadows: the flame at each hammer rank in the open (wooden orange, Super blue, Ultra white-hot), the Star Piece tree and the Mushroom tree struck by his breath, and a breath while facing away",
  "groups": [
-  "firebreath"
+  "firebreath",
+  "release"
  ],
  "settings": {
   "playable_luigi": 3

@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 partners: Sushie's X in Rogueport's plaza, on land: refused with the game's buzzer, as PM64 refuses her off deep water; Mario and Sushie stay in sight (no Vivian's Veil sinking them out of it), and he walks on as ever (The wheel test holds the ring open 40 frames from when the field is free; X on an open ring turns to the next set (0.6.0), so the X waits it out.)",
+ "desc": "Paper Mario 64 partners: Sushie's X in Rogueport's plaza, on land: refused with the game's buzzer, as PM64 refuses her off deep water; Mario and Sushie stay in sight (no Vivian's Veil sinking them out of it), and he walks on as ever (The wheel test holds the ring open 40 frames from when the field is free; X on an open ring turns to the next set (0.6.0), so the X waits it out.) A notice says in plain words what she needs (deep water, from its edge).",
  "groups": [
   "pm64",
   "pm64_field"
@@ -47,7 +47,8 @@
  ],
  "log_must": [
   "\\[pm64\\] Sushie in 6's place",
-  "\\[pm64\\] Sushie: refused, not on deep water"
+  "\\[pm64\\] Sushie: refused, not on deep water",
+  "\\[pm64\\] Sushie: told \"Sushie swims in deep water"
  ],
  "timeout": 180
 }

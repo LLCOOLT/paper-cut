@@ -1,5 +1,5 @@
 {
- "desc": "Presentation matrix: Graphics > Anti-aliasing (4x MSAA) (msaa) changed from its own row in the Start menu's Settings tab, 2 presses, a still of the row and of the field after each",
+ "desc": "Presentation matrix: Graphics > Anti-aliasing (msaa) changed from its own row in the Start menu's Settings tab, 2 presses, a still of the row and of the field after each",
  "groups": [
   "presentation_matrix",
   "sp_set"
@@ -13,7 +13,7 @@
   "TTYD_STORY": "24",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 60000,
-  "TTYD_PAUSE_ROW": "Graphics/Quality/Anti-aliasing (4x MSAA)"
+  "TTYD_PAUSE_ROW": "Graphics/Quality/Anti-aliasing"
  },
  "settings": {
   "background_input": 1
@@ -80,10 +80,10 @@
   "v2_fx"
  ],
  "log_must": [
-  "\\[pause\\] row 'Graphics/Quality/Anti\\-aliasing \\(4x MSAA\\)': the cursor on it",
-  "\\[pause\\] set Anti\\-aliasing \\(4x MSAA\\): ",
-  "\\[pause\\] set Anti\\-aliasing \\(4x MSAA\\): .*\\(0\\)$",
-  "\\[pause\\] set Anti\\-aliasing \\(4x MSAA\\): .*\\(1\\)$"
+  "\\[pause\\] row 'Graphics/Quality/Anti\\-aliasing': the cursor on it",
+  "\\[pause\\] set Anti\\-aliasing: ",
+  "\\[pause\\] set Anti\\-aliasing: .*\\(0\\)$",
+  "\\[pause\\] set Anti\\-aliasing: .*\\(1\\)$"
  ],
  "log_must_not": [
   "\\[pause\\] row '.*': not found"
@@ -95,7 +95,7 @@
   "step": 4,
   "frames": 3600,
   "window": "640x480",
-  "feature": "Graphics: Anti-aliasing (4x MSAA)",
-  "shows": "Start > Settings > Graphics > Anti-aliasing (4x MSAA): one press, the menu closed, the field with the new value"
+  "feature": "Graphics: Anti-aliasing",
+  "shows": "Start > Settings > Graphics > Anti-aliasing: one press, the menu closed, the field with the new value"
  }
 }

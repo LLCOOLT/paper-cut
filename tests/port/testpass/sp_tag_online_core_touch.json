@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag online_core (co-op's switch, the online core's first row): its row reached and changed by touch alone on a phone (the on-screen Start, stick and B; a finger on the row), out to the field (4:3)",
+ "desc": "Feature online_core, out of Experimental (co-op's switch, the online core's first row): its row reached and changed by touch alone on a phone (the on-screen Start, stick and B; a finger on the row), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",
@@ -16,7 +16,7 @@
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 30000,
-  "TTYD_PAUSE_ROW": "Multiplayer/Co-op/Co-op (up to 4 players)",
+  "TTYD_PAUSE_ROW": "Multiplayer/Co-op/Co-op",
   "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63"
  },
  "settings": {
@@ -58,7 +58,7 @@
   "dev touch a 4",
   "dev wait 60",
   "shot row",
-  "dev finger row:Co-op_(up_to_4_players) 4",
+  "dev finger row:Co-op 4",
   "dev wait 40",
   "shot changed",
   "dev touch b 4",
@@ -85,9 +85,9 @@
   "field"
  ],
  "log_must": [
-  "\\[pause\\] row 'Multiplayer/Co\\-op/Co\\-op \\(up to 4 players\\)': (the cursor on it|found on the [^']+ page)",
-  "\\[flows\\] finger row:Co\\-op_\\(up_to_4_players\\): at ",
-  "\\[pause\\] set Co\\-op \\(up to 4 players\\): ",
+  "\\[pause\\] row 'Multiplayer/Co\\-op/Co\\-op': (the cursor on it|found on the [^']+ page)",
+  "\\[flows\\] finger row:Co\\-op: at ",
+  "\\[pause\\] set Co\\-op: ",
   "^\\[flows\\] ok: menu closed"
  ],
  "log_must_not": [
@@ -104,6 +104,6 @@
   "frames": 3600,
   "window": "640x480",
   "feature": "Experimental online_core: touch",
-  "shows": "Co-op (up to 4 players) by touch alone on a phone (the on-screen Start, stick and B; a finger on the row)"
+  "shows": "Co-op by touch alone on a phone (the on-screen Start, stick and B; a finger on the row)"
  }
 }

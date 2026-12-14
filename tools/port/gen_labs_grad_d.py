@@ -33,6 +33,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from event_waits import eventize  # noqa: E402
+from scenario_write import keep_release  # noqa: E402
 from gen_labs_grad_c import LANGS, OUT_OF_MENU, PHONE, PORTRAIT, TO_LABS, labs_by  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -252,7 +253,7 @@ def party(variant):
         pick = ["shot pictures", "dev key a 4", "dev wait 90"]
         close = presses("key", "b", 2)
     elif dev == "mouse":
-        pick = ["shot pictures", f"dev click {VERSUS_AT['mouse']}", "dev wait 90"]
+        pick = ["shot pictures", "dev click tile:0", "dev wait 90"]  # (the Versus picture, where it is drawn)
         close = presses("mouse", "b", 2)
     elif variant == "size_phone_port":
         pick = ["shot pictures", "dev touch a 4", "dev wait 90"]  # (upright the controls stay below the picture)
@@ -260,7 +261,7 @@ def party(variant):
     else:
         # (sideways the controls are hidden under the Multiplayer page, flows_pc.c's devTouch: a finger on the
         # picture itself)
-        pick = ["shot pictures", f"dev finger {VERSUS_AT['touch']}", "dev wait 90"]
+        pick = ["shot pictures", "dev finger tile:0", "dev wait 90"]
         close = presses("touch", "b", 2)
     host["input"] = ["wait_peer here 6000", "wait 400", "shot clip_start"] + online_page(dev, PARTY_ROW) + pick \
         + ["shot picked"] + close + ["wait 900", "shot clip_end", "wait 900"]
@@ -268,7 +269,9 @@ def party(variant):
     host["log_must"] = [row_proof(dev, PARTY_ROW)] + [m for m in base["online"]["players"][0]["log_must"]
                                                        if "the cursor on" not in m]
     host["allow_failures"] = ["stuck"]
-    guest["input"] = ["wait_peer here 6000", "wait_seq 4 4500", "wait 120", "shot versus", "wait 600"]
+    # (a dwell, not the first command menu: the guest's Luigi side need not have a menu up in 1800 frames, the
+    # host's side moving first)
+    guest["input"] = ["wait_peer here 6000", "wait_seq 4 4500", "wait 120 # dwell", "shot versus", "wait 600"]
     guest["expect_shots"] = ["versus"]
     d["desc"] = ("Party games online (the Lab online_party alone on): two games linked in a relay room in "
                  "Rogueport's plaza; the host opens Start > Multiplayer, chooses Party... and the first picture "
@@ -294,6 +297,10 @@ def own(variant):
     d["env"]["TTYD_LABS"] = "online_own"
     d["env"]["TTYD_EXIT_FRAMES"] = 5400
     d["groups"] = ["labs_grad", "grad_online_own", "online"]
+    # (online_own ships off and TTYD_LABS=all no longer turns it on: its switch on in every game, named where
+    # testpass lint reads each game's own env)
+    for t in [d] + d["online"]["players"]:
+        t.setdefault("env", {})["TTYD_SET_lab_online_own"] = "1"
     d["versions"] = ["us"]
     d["new"] = True
     d["timeout"] = 600
@@ -396,7 +403,7 @@ def main():
     differ = []
     for name, d in made.items():
         path = os.path.join(OUT, name + ".json")
-        text = json.dumps(eventize(d), indent=1, ensure_ascii=False) + "\n"
+        text = json.dumps(keep_release(path, eventize(d)), indent=1, ensure_ascii=False) + "\n"
         old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
         if old != text:
             differ.append(name)

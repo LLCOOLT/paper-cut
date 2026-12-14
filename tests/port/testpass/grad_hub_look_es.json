@@ -41,6 +41,7 @@
     "input": [
      "until still 1600",
      "wait 20",
+     "dev until map ready 1200",
      "shot clip_start",
      "press start",
      "wait 60",

@@ -1,7 +1,8 @@
 {
  "desc": "autosave_pit_floor's card (its user folder: file 1 as autosave wrote it on the Pit's second floor) loaded again as file 1: Mario is back in the Pit (jon_00) on floor 2 (GSW_JON_FLOOR 1), and floor 2's enemy is there to fight (the auto-battler with god mode); won, Mario has the controls on that floor",
  "groups": [
-  "autosave"
+  "autosave",
+  "release"
  ],
  "versions": [
   "us"

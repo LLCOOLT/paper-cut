@@ -52,7 +52,7 @@
     "log_must": [
      "handoff: the host offers this game the room \\(its app going to the background: now\\): yes",
      "handoff: the room's save loaded and the room hosted with the host's session",
-     "co-op: player 2 is back: seat 1 again"
+     "co-op: player 2 is back: seat 2 again"
     ],
     "log_must_not": [
      "\\] f[0-9]+ end: "

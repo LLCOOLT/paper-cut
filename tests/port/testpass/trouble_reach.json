@@ -2,7 +2,8 @@
  "desc": "Player Trouble, reach a place: made, exported, imported, taken; Petalburg reached, then the Toad in Rogueport's plaza gives a Close Call",
  "groups": [
   "t_postgame",
-  "troubles"
+  "troubles",
+  "release"
  ],
  "versions": [
   "us"

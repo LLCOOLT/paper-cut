@@ -2,7 +2,8 @@
  "desc": "Super Paper Mario's Pixls as your partners (Labs spm_link, spm_pixl_party; Experimental) on the tester's own disc ($PAPERCUT_SPM_DISC; skipped without it): in Petal Meadows (hei_01) Koops' place is Barry's (a/FRY_count): Mario below the Star Piece on the ledge, X: Barry flies out where Koops' shell would (its A_*), takes the Star Piece and brings it back (GSWF_HEI01_STAR_PIECE), Koops' own field code; Mario in control after; shots out, back, after",
  "groups": [
   "spm",
-  "spm_pixl_field"
+  "spm_pixl_field",
+  "release"
  ],
  "versions": [
   "us"

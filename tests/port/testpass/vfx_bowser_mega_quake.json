@@ -2,7 +2,8 @@
  "desc": "Bowser's Mega Quake (Power Quake's slam with the stronger weapon; Play as Bowser, hei_01, the badge worn) as his stomp: a leap, hanging there while the command runs, his hip drop onto the ground; the quake's own shake and hits",
  "groups": [
   "vfx",
-  "firebreath"
+  "firebreath",
+  "release"
  ],
  "versions": [
   "us"

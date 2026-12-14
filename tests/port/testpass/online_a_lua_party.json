@@ -14,8 +14,8 @@
  ],
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_EXIT_FRAMES": 1500,
-  "TTYD_LABS": "all"
+  "TTYD_EXIT_FRAMES": 2600,
+  "TTYD_LABS": "all,lua_party"
  },
  "online": {
   "link": "relay",
@@ -23,11 +23,11 @@
    {
     "role": "host",
     "input": [
-     "wait 1400"
+     "wait 2500"
     ],
     "env": {
      "TTYD_SYNC_PICK": -1,
-     "TTYD_LUA_PARTY_START": "quick@600"
+     "TTYD_LUA_PARTY_START": "quick@1500"
     },
     "log_must": [
      "^\\[luaparty\\] quick asked of everyone \\(2 in the room\\)",
@@ -43,7 +43,7 @@
    {
     "role": "guest",
     "input": [
-     "wait 1400"
+     "wait 2500"
     ],
     "log_must": [
      "^\\[luaparty\\] the host asks for quick: in",

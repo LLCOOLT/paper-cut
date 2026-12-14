@@ -5,7 +5,8 @@
   "grad_e",
   "grad_echoes",
   "echoes",
-  "online"
+  "online",
+  "release"
  ],
  "versions": [
   "us"

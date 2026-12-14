@@ -2,7 +2,8 @@
  "desc": "Lab boss_modes2: the endless Glitz Pit started and left by a controller (16:9). Start, Settings tab, A: Modes > Battles at Start the endless Glitz Pit (TTYD_PAUSE_ROW); A, A starts it from round 1. Rounds 1 and 2 fought one after the other (the auto-battler, god mode; TTYD_MODERUN_PIT_RULE=5 makes each condition 'no items', which the auto-battler keeps, so no strike repeats a round), the run box's round count and fans rising; in round 3's battle Start asks to leave and Start again leaves: the results screen (Left the run, Round 3, Rounds won 2; its second page by RT), its Leave button by the pad, and Mario back in Rogueport.",
  "groups": [
   "cov_060",
-  "lab_boss_modes2"
+  "lab_boss_modes2",
+  "release"
  ],
  "versions": [
   "us"
@@ -135,7 +136,7 @@
   "\\[results\\] closed: leave",
   "^\\[modes2\\] left: the results of mode \\S+ at step \\d+",
   "^\\[results\\] shown: bm2\\.pit",
-  "\\[modes2\\] results row 2: The KP Koopas, "
+  "\\[modes2\\] results row [12]: The KP Koopas, "
  ],
  "log_must_not": [
   "\\[flows\\] (FAIL|STUCK)",
@@ -150,7 +151,8 @@
   "step": 6,
   "frames": 40000,
   "feature": "Boss modes 2.0: the endless Glitz Pit",
-  "shows": "Start the endless Glitz Pit by a controller; rounds 1, 2 and 3 one after another; Start twice in round 3 leaves; the results and their second page"
+  "shows": "Start the endless Glitz Pit by a controller; rounds 1, 2 and 3 one after another; Start twice in round 3 leaves; the results and their second page",
+  "max_mb": 12
  },
  "start": "gor_01.s405"
 }

@@ -4,7 +4,8 @@
   "lab_hd_textures",
   "hd_prepare",
   "launcher",
-  "test_infra"
+  "test_infra",
+  "release"
  ],
  "versions": [
   "us"

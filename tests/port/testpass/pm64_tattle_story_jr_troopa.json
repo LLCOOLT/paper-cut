@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 bosses: in the story (the report: Jr. Troopa's Tattle picture was wacky): Mario walks into Jr. Troopa in the plaza, Goombella Tattles him; the Tattle card's picture is his sprite from the ROM (JrTroopa 32: the story meeting is his first fight, plain Jr. Troopa with no other forms), not his stand-in unit's model, Whacka (c_koburon), centred and filling the picture on clean paper, captured ($TTYD_TATTLE_SHOT) and checked neither empty nor garbage (tattle_check). His three forms' cards: pm64_tattle_boss_01 (his last fight)",
+ "desc": "Paper Mario 64 bosses: in the story (the report: Jr. Troopa's Tattle picture was wacky): Mario walks up to and talks to Jr. Troopa in the plaza, Goombella Tattles him; the Tattle card's picture is his sprite from the ROM (JrTroopa 32: the story meeting is his first fight, plain Jr. Troopa with no other forms), not his stand-in unit's model, Whacka (c_koburon), centred and filling the picture on clean paper, captured ($TTYD_TATTLE_SHOT) and checked neither empty nor garbage (tattle_check). His three forms' cards: pm64_tattle_boss_01 (his last fight)",
  "groups": [
   "pm64",
   "pm64_story",
@@ -27,7 +27,8 @@
  "settings": {
   "pm64_partners": 1,
   "pm64_join": 1,
-  "pm64_bosses": 1
+  "pm64_bosses": 1,
+  "pm64_boss_places": 0
  },
  "input": [
   "wait 240",
@@ -35,7 +36,11 @@
   "wait 30",
   "hold down 4",
   "wait 30",
-  "walk_to -470 330 600",
+  "goto -420 0 330",
+  "wait 30",
+  "walk_to npc pc_pm64_sb0 900",
+  "wait 20",
+  "press a",
   "wait_seq 2 20000",
   "wait 600",
   "end"
@@ -46,7 +51,7 @@
   "count": 1
  },
  "log_must": [
-  "\\[pm64\\] story boss: Jr\\. Troopa met \\(bump\\)",
+  "\\[pm64\\] story boss: Jr\\. Troopa met \\(talk\\)",
   "\\[pm64\\] boss version: Jr\\. Troopa's first fight",
   "\\[story\\] tattle: kind",
   "\\[pm64\\] tattle card: kind \\d+ drawn as sprite 32 row \\d+ \\(a boss",

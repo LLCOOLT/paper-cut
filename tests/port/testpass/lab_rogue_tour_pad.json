@@ -3,7 +3,8 @@
  "groups": [
   "labs_a",
   "labs_a_input",
-  "rogue_tour"
+  "rogue_tour",
+  "release"
  ],
  "versions": [
   "us"

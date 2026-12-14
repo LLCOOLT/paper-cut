@@ -2,7 +2,8 @@
  "desc": "Partner move sweep: Kooper's (Paper Mario 64, on Koops's place) every move (Shell Toss, Power Shell, Dizzy Shell, Fire Shell), at Ultra rank, action commands Automatic, the foes taking no status, used through the battle menu in the Rogueport Sewers (tik_01, battle 25), their targets shown with immunities crossed out; no crash, no skipped texture, animation or effect, no sound of a move still playing 5 s after it (story_test_aurora.c's sound watch), back to the menu after each. Written by tools/port/gen_partner_moves_all.py",
  "groups": [
   "partner_moves_all",
-  "pm64"
+  "pm64",
+  "release"
  ],
  "versions": [
   "us"

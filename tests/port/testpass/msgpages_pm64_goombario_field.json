@@ -3,7 +3,8 @@
  "groups": [
   "pm64",
   "pm64_field",
-  "msg_pages"
+  "msg_pages",
+  "release"
  ],
  "versions": [
   "us"

@@ -1,7 +1,8 @@
 {
  "desc": "The warp map: the cursor moved over the world with the D-pad, three warps in three chapters (Koopie Koo's send-off in hei_01 set as seen: a story-row start leaves it to play): Petal Meadows (chapter 1, a room two to the right, its safe spawn), Twilight Town (chapter 4, by its first way in) and, by touch and the mouse, the Excess Express (chapter 6) (opened from Practice's Warp to a room, Map: practice warpmap)",
  "groups": [
-  "warpmap"
+  "warpmap",
+  "release"
  ],
  "versions": [
   "us",

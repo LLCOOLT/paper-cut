@@ -6,6 +6,7 @@
   "TTYD_AUTO_TEXT": 1,
   "TTYD_GFX_STATS": 60,
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
   "TTYD_GPU": "vulkan"
  },
  "input": [

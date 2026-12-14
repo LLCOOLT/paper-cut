@@ -2,7 +2,8 @@
  "desc": "GitHub #42 at 16:9 with the wide HUD: as gh42_partner_hp (each Change Partner row draws its partner's own HP, before and after a swap), widescreen and the wide HUD on",
  "groups": [
   "battles",
-  "gh42"
+  "gh42",
+  "release"
  ],
  "versions": [
   "us"

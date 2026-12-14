@@ -1,7 +1,8 @@
 {
  "desc": "Bowser's Fire Breath on a fire-weak enemy (#24): Fahr Outpost's Frost Piranha (bom battle 3): the extra fire damage",
  "groups": [
-  "firebreath"
+  "firebreath",
+  "release"
  ],
  "settings": {
   "playable_luigi": 3,

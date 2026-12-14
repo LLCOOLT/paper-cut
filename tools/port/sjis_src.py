@@ -83,7 +83,13 @@ def main():
     src, dst = sys.argv[1], sys.argv[2]
     text = open(src, encoding="utf-8").read()
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    body = f'#line 1 "{os.path.abspath(src).replace(os.sep, "/")}"\n' + convert(text, src)
+    # the original's path relative to the build dir (the compile's cwd), so the copy reads the same
+    # in every worktree and the shared compile cache hits; absolute only when no relative path exists
+    try:
+        line_path = os.path.relpath(src)
+    except ValueError:  # (another drive)
+        line_path = os.path.abspath(src)
+    body = f'#line 1 "{line_path.replace(os.sep, "/")}"\n' + convert(text, src)
     if os.path.exists(dst) and open(dst, encoding="ascii", errors="replace").read() == body:
         return
     with open(dst, "w", encoding="ascii", errors="strict", newline="\n") as f:

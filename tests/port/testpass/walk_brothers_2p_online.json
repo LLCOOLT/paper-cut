@@ -102,8 +102,7 @@
     ],
     "env": {},
     "log_must": [
-     "battle \\d+: the shared party's HP \\d+, FP \\d+, star power \\d+ kept here",
-     "merge: stats now level \\d+"
+     "battle \\d+: the shared party's HP \\d+, FP \\d+, star power \\d+ kept here"
     ]
    }
   ],

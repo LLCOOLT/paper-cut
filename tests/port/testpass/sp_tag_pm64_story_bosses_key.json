@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag pm64_story_bosses (Paper Mario 64's bosses met in the story (the player's ROM linked)): its row reached and changed by the keyboard alone (arrows, its A key and Esc), out to the field (4:3)",
+ "desc": "Feature pm64_story_bosses, out of Experimental (Paper Mario 64's bosses met in the story (the player's ROM linked)): its row reached and changed by the keyboard alone (arrows, its A key and Esc), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",

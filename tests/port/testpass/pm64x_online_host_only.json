@@ -1,5 +1,5 @@
 {
- "desc": "online: only the host linked (PM64 everything on), the guest has no ROM: both refuse with the PM64 note",
+ "desc": "online: only the host linked (PM64 everything on), the guest has no ROM: both refuse with the PM64 link note (protocol 13: \"Link Paper Mario 64 to join this game\" / \"A player without Paper Mario 64 linked\")",
  "groups": [
   "pm64x"
  ],
@@ -41,7 +41,7 @@
     },
     "log_must": [
      "\\[pm64\\] TTYD_PM64_ROM: linked US",
-     "Paper Mario 64 partners are on in one game"
+     "Paper Mario 64 linked"
     ],
     "log_must_not": [
      "OSPanic",
@@ -59,7 +59,7 @@
     },
     "settings": {},
     "log_must": [
-     "Paper Mario 64 partners are on in one game"
+     "Paper Mario 64 linked"
     ],
     "log_must_not": [
      "OSPanic",

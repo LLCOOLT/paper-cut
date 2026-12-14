@@ -14,7 +14,7 @@
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 3200,
-  "TTYD_PAUSE_ROW": "Adventure/Style and hero/Presets",
+  "TTYD_PAUSE_ROW": "Adventure/Style and hero/Console-accurate mode",
   "TTYD_SHOT_FINAL": "1",
   "TTYD_LABS": "all",
   "TTYD_REMAKE_ROOT": "{remakedir}"
@@ -63,7 +63,7 @@
   "s6"
  ],
  "log_must": [
-  "^\\[pause\\] row 'Adventure/Style\\ and\\ hero/Presets': the cursor on it$",
+  "^\\[pause\\] row 'Adventure/Style\\ and\\ hero/Console\\-accurate\\ mode': the cursor on it$",
   "^\\[pause\\] sub-tab Twists \\(by pad\\)",
   "^\\[pause\\] sub-tab Challenges \\(by pad\\)",
   "^\\[pause\\] sub-tab Randomizer \\(by pad\\)",

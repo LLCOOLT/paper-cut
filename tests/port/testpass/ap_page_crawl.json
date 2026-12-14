@@ -13,7 +13,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38381",
+    "{aport}",
     "--slot",
     "Mario",
     "--seconds",
@@ -31,7 +31,7 @@
  "env": {
   "TTYD_MENU_CRAWL": 1,
   "TTYD_NO_MODS": "1",
-  "TTYD_AP_SERVER": "ws://127.0.0.1:38381",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_AP_SLOT": "Mario",
   "TTYD_AP_SOCKET": "mbedtls"
  },

@@ -1,5 +1,5 @@
 {
- "desc": "GitHub #40: the start (the title and the file select, where the reporter's game crashed) at 3840x2160 with 4x supersampling (2x: the 8192 texture limit) and MSAA: no crash, the file select drawn (MSAA: no captures, TTYD_SHOT's readback is off with it; where says how far it got)",
+ "desc": "GitHub #40: the start (the title and the file select, where the reporter's game crashed) at 3840x2160 with 4x supersampling (2x: the 8192 texture limit) and MSAA: no crash, the file select drawn (where says how far it got)",
  "groups": [
   "gh40",
   "gfx"

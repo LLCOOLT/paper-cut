@@ -21,9 +21,9 @@ from scenario_write import write_json, write_text  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "tests", "port", "testpass")
 
-PICKS = ["mario", "luigi", "peach", "bowser", "goombella", "yoshi", "vivian"]
-# (the pick's own outline slot; Goombella, Yoshi and Vivian as picks wear their partner's)
-PICK_SLOT = ["mario", "luigi", "peach", "bowser", "goombella", "yoshi", "vivian"]
+PICKS = ["mario", "luigi", "peach", "bowser"]
+# (the pick's own outline slot)
+PICK_SLOT = ["mario", "luigi", "peach", "bowser"]
 PARTNERS = [("goombella", 1), ("koops", 2), ("bobbery", 3), ("yoshi", 4), ("flurrie", 5), ("vivian", 6), ("mowz", 7)]
 COLOURS = {"blue": 6, "white": 5, "red": 1}
 DUMP = r"\[cosmetics\] dump \S+ #\d+: \d+ texels whole, \d+ in part, \d+ spots, [1-9]\d* outline"
@@ -257,17 +257,8 @@ def scenarios():
 def main():
     check = "--check" in sys.argv
     stale = 0
-    from stashed_picks import stashed  # (a stashed Play as pick's: not written, its old file dropped)
     for name, s in scenarios().items():
         path = os.path.join(OUT, name + ".json")
-        if stashed(s):
-            if os.path.exists(path):
-                if check:
-                    print("out of date (stashed pick):", name)
-                    stale += 1
-                else:
-                    os.remove(path)
-            continue
         text = json.dumps(s, indent=1) + "\n"
         if check:
             try:

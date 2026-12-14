@@ -1,8 +1,9 @@
 {
- "desc": "Remake models, Play as Luigi: every one of Mario's 195 animations has a clip on Luigi's remake model (the retarget), so Luigi is drawn as the remake's model all session, never flipping to the GameCube's per move: the same field moves, a talk and a battle as the remake picks' rows. Stills for owner #18",
+ "desc": "Remake models, Play as Luigi: every one of Mario's 195 animations has a clip on Luigi's remake model (the retarget), so Luigi is drawn as the remake's model all session, never flipping to the GameCube's per move: Rogueport's square walked, run, jumped and a talk, then a sewer battle's Jump, the foe's turn and the Hammer. Stills for owner #18",
  "groups": [
   "remake_look",
-  "remake_play"
+  "remake_play",
+  "release"
  ],
  "versions": [
   "us"

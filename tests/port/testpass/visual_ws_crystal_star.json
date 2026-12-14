@@ -2,7 +2,8 @@
  "desc": "Screen copies in widescreen (16:9): the Garnet Star's pickup (pik_03, story 337, a first star's fanfare and the story fade), a capture every 30 frames",
  "groups": [
   "visual",
-  "visual_ws"
+  "visual_ws",
+  "release"
  ],
  "versions": [
   "us"

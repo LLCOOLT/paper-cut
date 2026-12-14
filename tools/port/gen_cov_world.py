@@ -34,7 +34,7 @@ HOSTS = {
                  offers="This week (Experimental), Bingo, Daily seed"),
     "merlon": dict(map="gor_01", at="-450 0 255", face="up", npc=False,
                    offers="Battle puzzles, Action-command dojo"),
-    "stage": dict(map="gor_01", at="340 0 225", face="right", npc=True,
+    "stage": dict(map="gor_01", at="-145 0 300", face="right", npc=True,
                   offers="Map editor (Experimental), Your levels (Experimental), Dungeon master"),
     "notices": dict(map="gor_02,w_bero", at="-500 0 -20", face="up", npc=False,
                     offers="Your Troubles (Experimental), Ghost races (Experimental), Time trials (Experimental)"),

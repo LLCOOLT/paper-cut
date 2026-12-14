@@ -1,5 +1,5 @@
 {
- "desc": "Tag-only Experimental features (TAG lines in settings_layout.cpp) are never hidden: with $TTYD_LABS naming one other Lab only, the Multiplayer page still lists Co-op (up to 4 players), Players and Show other players' colours",
+ "desc": "Tag-only Experimental features (TAG lines in settings_layout.cpp) are never hidden: with $TTYD_LABS naming one other Lab only, the Multiplayer page still lists Co-op, Players and Show other players' colours",
  "groups": [
   "setp1",
   "labs"
@@ -28,7 +28,7 @@
   "mp_rows"
  ],
  "log_must": [
-  "\\[settings\\] Multiplayer rows: .*\\| Co-op \\(up to 4 players\\) \\|",
+  "\\[settings\\] Multiplayer rows: .*\\| Co-op \\|",
   "\\[settings\\] Multiplayer rows: .*\\| Players \\|",
   "\\[settings\\] Multiplayer rows: .*\\| Show other players' colours \\|"
  ],

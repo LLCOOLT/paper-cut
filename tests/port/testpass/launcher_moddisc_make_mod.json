@@ -44,7 +44,7 @@
   "\\[launcher\\] test input: click mod_make at \\d+,\\d+\n(?:.*\n)*?\\[launcher\\] modded disc: Make it a mod: modded\\.iso",
   "^\\[launcher\\] modded disc: your own disc chosen in its place: ",
   "^\\[mods\\] whole disc modded\\.iso: 1 files, 1 code, 0 removed",
-  "^\\[mods\\] install done: .*Installed as a disc-file mod \\(1 files\\)\\. It also changes the game's code"
+  "^\\[mods\\] install done: .*Installed as a disc-file mod \\(1 files\\)\\. From its code files: 1 data changes and 0 code tweaks apply\\."
  ],
  "log_must_not": [
   "no such item",

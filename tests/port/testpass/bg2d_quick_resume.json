@@ -1,7 +1,8 @@
 {
- "desc": "Playtest (loading a save from a background scene loads the wrong state): hei_01's back strip, walked in 2D (Mario in the background, BERO_TYPE_FLAG_BG, by the pipe out of the bush), with quick resume on: no snapshot is made while he is there, so Continue (the launcher's) loads the one from before, Mario in front on the pipe in his normal state, never normal Mario put at the back strip's place in the scenery",
+ "desc": "Playtest (loading a save from a background scene loads the wrong state): hei_01's back strip, walked in 2D (Mario in the background, BERO_TYPE_FLAG_BG, by the pipe out of the bush), with quick resume on: the snapshot is made there and keeps the state (cardmgr.c's PORT_GSW_LOAD_MODES), so Continue (the launcher's) loads Mario back on the back strip in the background, partners away, never normal 3D Mario put at the back strip's place in the scenery",
  "groups": [
-  "saves"
+  "saves",
+  "release"
  ],
  "versions": [
   "us"
@@ -79,15 +80,16 @@
  ],
  "log_must": [
   "^\\[input\\] where: map 'hei_01'",
-  "^\\[snapshot\\] none while: Mario in the background \\(2D\\)",
-  "(?s)none while: Mario in the background.*\\[input\\] where mario: background 1",
+  "(?s)\\[input\\] where mario: background 1.*\\[resume\\] continue: file 1",
   "\\[resume\\] continue: file 1",
+  "(?s)\\[resume\\] continue: file 1.*\\[snapshot\\] loaded with Mario's state: background",
   "(?s)\\[resume\\] continue: file 1.*\\[input\\] where: map 'hei_01'",
-  "(?s)\\[resume\\] continue: file 1.*\\[input\\] where mario: background 0",
+  "(?s)\\[resume\\] continue: file 1.*\\[input\\] where mario: background 1",
   "^\\[input\\] end"
  ],
  "log_must_not": [
-  "(?s)\\[resume\\] continue: file 1.*\\[input\\] where: map 'hei_01', Mario at -?\\d+ -?\\d+ -(4\\d\\d|3[5-9]\\d)\\b",
+  "\\[snapshot\\] none while: Mario in the background",
+  "(?s)\\[resume\\] continue: file 1.*\\[input\\] where mario: background 0",
   "\\[story\\] STUCK"
  ],
  "timeout": 600

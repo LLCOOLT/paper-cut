@@ -1,5 +1,5 @@
 {
- "desc": "a game with its own Paper Mario ROM linked and the PM64 partners on joins one without: both refuse with the PM64 note ($PAPERCUT_PM64_ROM)",
+ "desc": "a game with its own Paper Mario ROM linked and the PM64 partners on joins one without: both refuse with the PM64 link note (protocol 13: \"Link Paper Mario 64 to join this game\" / \"A player without Paper Mario 64 linked\") ($PAPERCUT_PM64_ROM)",
  "groups": [
   "online",
   "pm64"
@@ -28,7 +28,7 @@
     },
     "log_must": [
      "TTYD_PM64_ROM: linked",
-     "Paper Mario 64 partners are on in one game"
+     "Paper Mario 64 linked"
     ],
     "backend": "offscreen"
    },
@@ -38,7 +38,7 @@
      "wait 800"
     ],
     "log_must": [
-     "Paper Mario 64 partners are on in one game"
+     "Paper Mario 64 linked"
     ],
     "backend": "offscreen"
    }

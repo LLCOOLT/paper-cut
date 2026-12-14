@@ -9,6 +9,10 @@ Input: port/mods/reflect.spec, one directive per line ('#' comments):
   symbol <name> <header>   one variable the game defines but no header
                            declares; its type is read from its definition
                            (any .c file under src/), the header gives the type
+  type <name> <header>     a struct type (its typedef or tag) described too,
+                           for the data a code mod changes in the RELs and
+                           main.dol (port/mods/code_import.cpp): listed in
+                           portReflTypes by name
 
 For each variable the table holds its address, its type (fields by name,
 offset, size, kind, nested structs and arrays, recursively) and its element
@@ -16,7 +20,11 @@ count (the GameCube symbol's size over the element's GameCube size, from
 config/<version>/symbols.txt). Every enum constant the listed headers can see
 (from include/) is listed by name too, so patches can say ITEM_MUSHROOM.
 Offsets and sizes are offsetof()/sizeof() in the generated C: the compiler's
-native layout.
+native layout. Beside them, the GameCube's layout (clang's powerpc layout of
+the same headers): each field's offset and element size on the disc, each
+variable's address in main.dol, and main.dol's source files by address
+(config/<version>/splits.txt), for importing a modded disc's data
+(port/mods/code_import.cpp).
 
 Usage: gen_reflect.py [--check]
 """
@@ -42,7 +50,7 @@ class Error(Exception):
 
 
 def parse_spec():
-    externs, symbols = [], []
+    externs, symbols, types = [], [], []
     for lineno, raw in enumerate(open(SPEC, encoding="utf-8"), 1):
         line = raw.split("#", 1)[0].split()
         if not line:
@@ -54,9 +62,11 @@ def parse_spec():
             externs += [os.path.relpath(p, os.path.join(ROOT, "include")).replace(os.sep, "/") for p in found]
         elif line[0] == "symbol" and len(line) == 3:
             symbols.append((line[1], line[2]))
+        elif line[0] == "type" and len(line) == 3:
+            types.append((line[1], line[2]))
         else:
             raise Error(f"reflect.spec:{lineno}: cannot parse: {raw.strip()}")
-    return externs, symbols
+    return externs, symbols, types
 
 
 LOC_FILE = re.compile(r"<([A-Za-z0-9_./\\-]+\.[ch]):\d+")
@@ -142,20 +152,60 @@ def classify(t, typedefs):
     return "OPAQUE", count, None
 
 
-def gc_sizes(version):
-    """GameCube symbol sizes: name -> size (DOL symbols, first definition)."""
+def gc_symbols(version):
+    """GameCube symbols: name -> (address, size) (DOL symbols, first definition)."""
     out = {}
     for ln in open(os.path.join(ROOT, "config", version, "symbols.txt"), encoding="utf-8"):
-        m = re.match(r"^(\w+) = \.\w+:0x[0-9A-Fa-f]+; // type:object size:0x([0-9A-Fa-f]+)", ln)
+        m = re.match(r"^(\w+) = \.\w+:0x([0-9A-Fa-f]+); // type:object size:0x([0-9A-Fa-f]+)", ln)
         if m:
-            out.setdefault(m.group(1), int(m.group(2), 16))
+            out.setdefault(m.group(1), (int(m.group(2), 16), int(m.group(3), 16)))
     return out
+
+
+def gc_sizes(version):
+    """GameCube symbol sizes: name -> size (DOL symbols, first definition)."""
+    return {name: size for name, (_, size) in gc_symbols(version).items()}
+
+
+def dol_ranges(version):
+    """main.dol's source files by address, from config/<version>/splits.txt: [(start, end, file, code)] of every
+    section the DOL holds (bss, which it doesn't, left out), sorted."""
+    types, out, cur = {}, [], None
+    for ln in open(os.path.join(ROOT, "config", version, "splits.txt"), encoding="utf-8"):
+        m = re.match(r"^\t(\.\w+)\s+type:(\w+)", ln)
+        if m and cur is None:
+            types[m.group(1)] = m.group(2)
+            continue
+        m = re.match(r"^(\S.*):\s*$", ln)
+        if m:
+            cur = m.group(1) if m.group(1) != "Sections" else None
+            continue
+        m = re.match(r"^\t(\.\w+)\s+start:0x([0-9A-Fa-f]+) end:0x([0-9A-Fa-f]+)", ln)
+        if m and cur is not None and types.get(m.group(1)) != "bss":
+            out.append((int(m.group(2), 16), int(m.group(3), 16), cur, types.get(m.group(1)) == "code"))
+    return sorted(out)
+
+
+def disc_sizes(headers, exprs):
+    """sizeof() of each expression as the GameCube's compiler lays it out (clang's powerpc layout, as
+    gen_bedecode's disc probes), or the value of one written "=expr" (a constant above 0): [size]."""
+    with tempfile.TemporaryDirectory() as td:
+        probe = os.path.join(td, "sizes.c")
+        with open(probe, "w") as f:
+            for h in headers:
+                f.write(f'#include "{h}"\n')
+            for i, e in enumerate(exprs):
+                f.write(f"char portsz_{i}[{e[1:]}];\n" if e.startswith("=") else f"char portsz_{i}[sizeof({e})];\n")
+        ast = gb.run_clang(gb.DISC_ARGS, probe, ["-Xclang", "-ast-dump"])
+    got = {int(m.group(1)): int(m.group(2)) for m in re.finditer(r"VarDecl 0x[0-9a-f]+ <.*?> (?:col|line):[\d:]+ "
+                                                                  r"portsz_(\d+) 'char\[(\d+)\]'", ast)}
+    return [got[i] for i in range(len(exprs))]
 
 
 def generate(version):
     gb.VERSION_ARGS[:] = portversion.version_args(version)
-    externs, symbols = parse_spec()
-    headers = list(dict.fromkeys(externs + [h for _, h in symbols]))
+    externs, symbols, types = parse_spec()
+    headers = list(dict.fromkeys(externs + [h for _, h in symbols] + [h for _, h in types]))
     with tempfile.TemporaryDirectory() as td:
         probe = os.path.join(td, "probe.c")
         with open(probe, "w") as f:
@@ -164,7 +214,8 @@ def generate(version):
         native = gb.run_clang(gb.NATIVE_ARGS, probe, ["-Xclang", "-ast-dump"])
         variables, enums, records, typedefs = scan_ast(native)
         disc_text = gb.run_clang(gb.DISC_ARGS, probe, ["-Xclang", "-fdump-record-layouts-complete"])
-    sizes = gc_sizes(version)
+    gcsyms = gc_symbols(version)
+    sizes = {name: size for name, (_, size) in gcsyms.items()}
 
     # The variables: extern ones from the listed headers, and the named ones,
     # whose type comes from their definition.
@@ -227,6 +278,48 @@ def generate(version):
                     continue
                 count = sizes[name] // elem
         syms.append((name, base, kind, tag, count, array, declare))
+    # the named types (reflect.spec "type"): described whether or not a variable has them
+    for tname, _ in types:
+        kind, _, tag = classify(tname, typedefs)
+        if kind != "STRUCT" and tname in records:
+            kind, tag = "STRUCT", tname
+        if kind != "STRUCT":
+            raise Error(f"type {tname}: not a struct")
+        need(tag)
+        if structs.get(tag) is None:
+            raise Error(f"type {tname}: has a union or an unnamed member, which a patch can't describe")
+
+    # The same as the GameCube lays it out, for a modded disc's main.dol (port/mods/code_import.cpp): each field's
+    # offset and element size there (a field the disc hasn't: no offset), each variable's address and element size.
+    order = [t for t in structs if structs[t] is not None]
+    gc_lay = gb.parse_layouts(disc_text, set(order))
+    # a struct the disc's headers only name by a typedef of an untagged struct (the SDK's Vec): offsets probed too
+    untagged = [t for t in order if t not in gc_lay]
+    probes = [f"=__builtin_offsetof({t}, {f[0]}) + 1" for t in untagged for f in structs[t]] + \
+             [f"{t}" for t in untagged]
+    got = disc_sizes(headers, probes)
+    for t in untagged:
+        gc_lay[t] = {"fields": {}, "size": got[len(got) - len(untagged) + untagged.index(t)]}
+    at = 0
+    for t in untagged:
+        for f in structs[t]:
+            gc_lay[t]["fields"][f[0]] = (got[at] - 1, "")
+            at += 1
+    spell = {t: (t if t in untagged else f"struct {t}") for t in order}
+    keys = [(tag, f[0]) for tag in order if tag in gc_lay for f in structs[tag] if f[0] in gc_lay[tag]["fields"]]
+    totals = dict(zip(keys, disc_sizes(headers, [f"(({spell[t]}*)0)->{f}" for t, f in keys])))
+    gcfield = {}
+    for tag in order:
+        for fname, kind, count, sub in structs[tag]:
+            if (tag, fname) in totals:
+                if totals[(tag, fname)] % count:
+                    raise Error(f"{tag}.{fname}: {totals[(tag, fname)]} bytes on the disc is not {count} elements")
+                gcfield[(tag, fname)] = (gc_lay[tag]["fields"][fname][0], totals[(tag, fname)] // count)
+    gcsym = {}
+    for name, base, kind, tag, count, array, declare in syms:
+        addr, size = gcsyms.get(name, (0, 0))
+        elem = gc_lay[tag]["size"] if tag else (size // count if count else 0)
+        gcsym[name] = (addr, elem if addr and elem and elem * count <= size else 0)
 
     out = []
     w = out.append
@@ -242,7 +335,6 @@ def generate(version):
         if declare:
             w(f"extern {'struct ' + tag if tag else base} {name}{'[]' if array else ''};")
     w("")
-    order = [t for t in structs if structs[t] is not None]
     for tag in order:
         w(f"extern const PortReflStruct portRefl_{tag};")
     w("")
@@ -252,18 +344,43 @@ def generate(version):
         T = f"struct {tag}"
         w(f"static const PortReflField portReflFields_{tag}[] = {{")
         for fname, kind, count, sub in structs[tag]:
+            goff, gsize = gcfield.get((tag, fname), (None, 0))
             w(f'    {{"{fname}", {kinds[kind]}, offsetof({T}, {fname}), FSIZE({T}, {fname}) / {count}, {count}, '
-              f'{"&portRefl_" + sub if sub else "NULL"}}},')
+              f'{"&portRefl_" + sub if sub else "NULL"}, {"0x%X" % goff if goff is not None else "PORT_REFL_NOT_ON_DISC"}, '
+              f'{gsize}}},')
         w("};")
         w(f'const PortReflStruct portRefl_{tag} = {{"{tag}", sizeof({T}), '
-          f"sizeof(portReflFields_{tag}) / sizeof(portReflFields_{tag}[0]), portReflFields_{tag}}};")
+          f"sizeof(portReflFields_{tag}) / sizeof(portReflFields_{tag}[0]), portReflFields_{tag}, "
+          f"{gc_lay[tag]['size'] if tag in gc_lay else 0}}};")
         w("")
     w("const PortReflSymbol portReflSymbols[] = {")
     for name, base, kind, tag, count, array, declare in syms:
         elem = f"sizeof(struct {tag})" if tag else f"sizeof({name}{'[0]' if array else ''})"
-        w(f'    {{"{name}", (void*)&{name}, {kinds[kind]}, {elem}, {count}, {"&portRefl_" + tag if tag else "NULL"}}},')
+        gaddr, gelem = gcsym[name]
+        w(f'    {{"{name}", (void*)&{name}, {kinds[kind]}, {elem}, {count}, {"&portRefl_" + tag if tag else "NULL"}, '
+          f'0x{gaddr:08X}u, {gelem}}},')
     w("};")
     w("const int portReflSymbolCount = sizeof(portReflSymbols) / sizeof(portReflSymbols[0]);")
+    w("")
+    # every described struct by its tag and each typedef naming it (a code mod's data, by its source's type)
+    names = {}
+    for tag in order:
+        names[tag] = tag
+    for alias, target in typedefs.items():
+        m = re.match(r"^struct (\w+)$", strip_qual(target))
+        if m and m.group(1) in structs and structs[m.group(1)] is not None:
+            names.setdefault(alias, m.group(1))
+    w("const PortReflType portReflTypes[] = {")
+    for alias in sorted(names):
+        w(f'    {{"{alias}", &portRefl_{names[alias]}}},')
+    w("};")
+    w("const int portReflTypeCount = sizeof(portReflTypes) / sizeof(portReflTypes[0]);")
+    w("")
+    w("const PortReflDolFile portReflDolFiles[] = {")
+    for start, end, path, code in dol_ranges(version):
+        w(f'    {{0x{start:08X}u, 0x{end:08X}u, "{path}", {1 if code else 0}}},')
+    w("};")
+    w("const int portReflDolFileCount = sizeof(portReflDolFiles) / sizeof(portReflDolFiles[0]);")
     w("")
     w("const PortReflEnum portReflEnums[] = {")
     for e in sorted(set(enums)):

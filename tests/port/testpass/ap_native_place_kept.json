@@ -31,7 +31,7 @@
  "log_must": [
   "archipelago: seed test, Mario \\(4 placements\\)",
   "archipelago: Twilight Town Leftside: Mayor Dour's Trouble Reward: usu_00::village_chief_talk\\+0x278 holds 30, not an item: left as the game has it",
-  "archipelago: Twilight Town Leftside: Vivian: usu_00::usu00_vivian_joinup_event\\+0x11B0 holds 6, not an item: left as the game has it",
+  "archipelago: Twilight Town Leftside: Vivian: usu_00::usu00_vivian_joinup_event\\+0x11E0 holds 6, not an item: left as the game has it",
   "\\[input\\] end"
  ],
  "log_must_not": [

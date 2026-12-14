@@ -59,9 +59,6 @@ PROFILES = {
     "luigi": {"settings": {"playable_luigi": 1}},
     "peach": {"settings": {"playable_luigi": 2}},
     "bowser": {"settings": {"playable_luigi": 3}},
-    "goombella": {"settings": {"playable_luigi": 4}},
-    "yoshi": {"settings": {"playable_luigi": 5, "lab_yoshi_pick": 1}},
-    "vivian": {"settings": {"playable_luigi": 6, "lab_vivian_pick": 1}},
     "brothers": {"settings": {"brothers_mode": 1, "second_player": 1}},
     # (the picture's shape only changes drawing; headless draws nothing, so these run on Aurora only)
     "wide16x9": {"settings": {"widescreen": 1}, "aurora_only": True},

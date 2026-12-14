@@ -2,7 +2,8 @@
  "desc": "Issue #22: the Poshley Heights hotel's rest (pik_04, story 405) in 4:3: into the hotel and to the desk (kicks), the elevator, the penthouse bed; frames every 40 from Mario's walk to the bed to the dark",
  "groups": [
   "world",
-  "scenes"
+  "scenes",
+  "release"
  ],
  "versions": [
   "us"

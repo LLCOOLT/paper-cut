@@ -10,14 +10,18 @@ Linux: in the container, tools/port/linux-release.Dockerfile):
                                         beside it for AppImageUpdate
   papercut-<version>-linux-x64.AppImage the same AppImage under the name
                                         releases before 0.5.0 had, for the
-                                        sites and stores that look for it
-                                        (x86-64 only: ARM64 had no such release)
+                                        sites and stores that look for it,
+                                        and RecompLauncher (arm64 on ARM64)
   papercut-<version>-linux-x64.flatpak  a Flatpak bundle (flatpak build-export
                                         and build-bundle; installing it takes
                                         its runtime from Flathub)
+  papercut-<version>-linux-x64.tar.xz   the zip's files as a tarball, at its top
+                                        (recomplauncher.json beside the
+                                        programs): RecompLauncher installs it
+                                        where an AppImage won't unpack
 
 The same for papercut-<version>-linux-arm64.zip (Paper_Cut-<version>-aarch64.AppImage,
-papercut-<version>-linux-arm64.flatpak): Raspberry Pi 5, Asahi Linux, Snapdragon
+papercut-<version>-linux-arm64.AppImage, papercut-<version>-linux-arm64.flatpak, papercut-<version>-linux-arm64.tar.xz): Raspberry Pi 5, Asahi Linux, Snapdragon
 Linux laptops, made in the ARM64 container (release.py's linux-arm64 target).
 
 Both hold what the zip does: the three builds (ttyd-jp, ttyd-us, ttyd-eu, the
@@ -41,6 +45,7 @@ the runtime (org.freedesktop.Platform) and the sandbox's permissions. Those
 are the whole file system (disc images and a sync folder can be anywhere,
 an SD card on a Steam Deck included), every device (controllers, the GPU),
 the display, sound, and the network (the update check)."""
+import calendar
 import os
 import platform
 import re
@@ -48,6 +53,8 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
+import tempfile
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -284,6 +291,12 @@ def appimage(zpath, outdir, version, arch, work, top):
     share(os.path.join(appdir, "usr"))
     shutil.copy(os.path.join(appdir, "usr", "share", "applications", f"{APP_ID}.desktop"), appdir)
     shutil.copy(os.path.join(appdir, "usr", "share", "icons", "hicolor", "256x256", "apps", f"{APP_ID}.png"), appdir)
+    # RecompLauncher reads its profile from the AppImage's root (/recomplauncher.json), never from usr/bin: the
+    # zip's copy, beside the programs there
+    profile = os.path.join(appdir, "usr", "bin", "recomplauncher.json")
+    if not os.path.exists(profile):
+        sys.exit("linux_packages: the zip has no recomplauncher.json")
+    shutil.copy(profile, appdir)
     run = os.path.join(appdir, "AppRun")
     with open(run, "w", newline="\n") as f:
         f.write('#!/bin/sh\n# Paper Cut: the launcher (the US build), which starts the disc\'s version\n'
@@ -305,11 +318,10 @@ def appimage(zpath, outdir, version, arch, work, top):
         made.append(out + ".zsync")
     else:
         print("linux_packages: appimagetool wrote no .zsync: AppImageUpdate won't find this release")
-    # the same file under the old name (papercut-<version>-linux-x64.AppImage), as releases before 0.5.0
-    # were named: mirrors and stores that look for that name find this release too (no .zsync of its own:
-    # its update information is the new name's). x86-64 only: no ARM64 AppImage had that name.
-    if arch != "x86_64":
-        return made
+    # the same file as papercut-<version>-linux-<x64|arm64>.AppImage: the name releases before 0.5.0 had
+    # (mirrors and stores that look for it find this release too), and the one whose processor RecompLauncher
+    # reads (its guide: ARM builds say arm64, which aarch64 doesn't). No .zsync of its own: its update
+    # information is the new name's.
     legacy = os.path.join(outdir, f"{top}.AppImage")
     if os.path.exists(legacy):
         os.remove(legacy)
@@ -338,14 +350,48 @@ def flatpak(zpath, outdir, top, work, arch="x86_64"):
     check_desktop_entry(entry)
     with open(os.path.join(build, "metadata"), "w", newline="\n") as f:
         f.write(FLATPAK_METADATA.replace("@ARCH@", arch))
-    repo = os.path.join(work, "repo")
+    # (the repository in a temporary folder, not beside the output: ostree
+    # refuses to write when the output's drive has less than 3% free, which
+    # a big, well-filled drive mounted into the container can have)
+    repo = tempfile.mkdtemp(prefix="papercut-flatpak-repo-")
     out = os.path.join(outdir, f"{top}.flatpak")
     # (--disable-sandbox: the icon's check runs without bwrap, which a
     # container can't start)
-    for cmd in ([tool, "build-export", "--disable-sandbox", f"--arch={arch}", repo, build, "stable"],
-                [tool, "build-bundle", f"--arch={arch}", f"--runtime-repo={FLATHUB}", repo, out, APP_ID, "stable"]):
-        if subprocess.run(cmd).returncode != 0:
-            sys.exit(f"linux_packages: failed: {' '.join(cmd)}")
+    try:
+        for cmd in ([tool, "build-export", "--disable-sandbox", f"--arch={arch}", repo, build, "stable"],
+                    [tool, "build-bundle", f"--arch={arch}", f"--runtime-repo={FLATHUB}", repo, out, APP_ID,
+                     "stable"]):
+            if subprocess.run(cmd).returncode != 0:
+                sys.exit(f"linux_packages: failed: {' '.join(cmd)}")
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
+    print("wrote", out)
+    return [out]
+
+
+def tarball(zpath, outdir, top):
+    """The zip's files as papercut-<version>-linux-<x64|arm64>.tar.xz, at its top (no folder around them):
+    RecompLauncher reads recomplauncher.json there, beside the programs, and installs the tarball where the
+    AppImage won't unpack. Straight from the zip: its modes (the executables stay ones), owner root, its order."""
+    out = os.path.join(outdir, f"{top}.tar.xz")
+    if os.path.exists(out):
+        os.remove(out)
+    with zipfile.ZipFile(zpath) as z, tarfile.open(out, "w:xz", format=tarfile.PAX_FORMAT) as t:
+        names = [i.filename[len(top) + 1:] for i in z.infolist()]
+        if "recomplauncher.json" not in names:
+            sys.exit("linux_packages: the zip has no recomplauncher.json")
+        for info in z.infolist():
+            rel = info.filename[len(top) + 1:]
+            if not rel or info.is_dir():
+                continue
+            entry = tarfile.TarInfo(rel)
+            entry.size = info.file_size
+            entry.mode = (info.external_attr >> 16) & 0o777 or 0o644
+            entry.mtime = calendar.timegm(info.date_time + (0, 0, 0))
+            entry.uid = entry.gid = 0
+            entry.uname = entry.gname = "root"
+            with z.open(info) as src:
+                t.addfile(entry, src)
     print("wrote", out)
     return [out]
 
@@ -367,7 +413,8 @@ def main():
     check_versions(builds)
     check_starts(builds, arch)
     shutil.rmtree(builds)
-    made = appimage(zpath, outdir, version, arch, work, top) + flatpak(zpath, outdir, top, work, arch)
+    made = (appimage(zpath, outdir, version, arch, work, top) + flatpak(zpath, outdir, top, work, arch) +
+            tarball(zpath, outdir, top))
     shutil.rmtree(work, ignore_errors=True)
     if not made:
         print("linux_packages: neither package made")

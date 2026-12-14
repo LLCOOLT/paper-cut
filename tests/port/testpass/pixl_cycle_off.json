@@ -1,5 +1,5 @@
 {
- "desc": "Pixls off (the Pixls switch off, Super Paper Mario linked): the partner wheel's X goes TTYD -> Paper Mario 64 -> TTYD, no Pixl set; the Party tab's Y on Goombella brings Goombario (PM64), never a Pixl",
+ "desc": "Pixls off (the Pixls switch off, Super Paper Mario linked): the partner wheel's X goes TTYD -> Paper Mario 64 -> TTYD, no Pixl set; the Party tab has no Super Paper Mario page (the strip is the Thousand-Year Door | Paper Mario 64), Y on Goombella's page puts nothing on, R to Paper Mario 64's page and A brings Goombario out in Goombella's place",
  "groups": [
   "pixl_cycle",
   "lab_spm_pixl_party"
@@ -78,6 +78,11 @@
   "dev pad 1 y 4",
   "dev wait 40",
   "shot party_y",
+  "dev pad 1 r 4",
+  "dev wait 40",
+  "shot party_pm64",
+  "dev pad 1 a 4",
+  "dev wait 90",
   "dev ifnot menu closed then pad 1 start 4",
   "dev wait 40",
   "dev ifnot menu closed then pad 1 start 4",
@@ -97,18 +102,23 @@
   "set_pm64",
   "set_back",
   "party",
-  "party_y"
+  "party_y",
+  "party_pm64"
  ],
  "log_must": [
   "^\\[wheel\\] set 1 shown",
   "^\\[wheel\\] set 0 shown",
-  "^\\[pm64\\] Party tab: Goombario in 1's place"
+  "^\\[member\\] Party tab: no next look on Thousand-Year Door's page \\(Y\\)$",
+  "^\\[member\\] Party tab: page Paper Mario 64 \\([a-z]+\\)$",
+  "^\\[member\\] Party tab: Goombario out \\(engine 1\\)$"
  ],
  "log_must_not": [
   "\\[flows\\] (FAIL|STUCK)",
   "font: no glyph for",
   "^\\[wheel\\] set 2 shown",
-  "^\\[pixl\\] (wheel|Party tab|battle):"
+  "^\\[pixl\\] (wheel|Party tab|battle):",
+  "^\\[member\\] Party tab: page Super Paper Mario",
+  "^\\[(pm64|pixl)\\] Party tab: .* \\(Y\\)$"
  ],
  "timeout": 300
 }

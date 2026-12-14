@@ -1,9 +1,9 @@
-# High refresh rates (120/144/240 Hz) by frame interpolation
+# High refresh rates (90/120/144/240 Hz) by frame interpolation
 
 Status: steps 1 to 3 done (Aurora backend). An optional setting, off by
 default: Frame rate on the settings page (F1), `framerate=` in
 `settings.txt` in Aurora's user folder (by the memory cards), or
-`$TTYD_FRAMERATE`: `60` (off), `120`, `144`, `165`, `240`, ... or
+`$TTYD_FRAMERATE`: `60` (off), `90`, `120`, `144`, `165`, `240`, ... or
 `display` (the rate of the display the window is on). The rate is shown as
 set, at most 8 frames per game frame: a rate that isn't a multiple of 60
 gets its share of frames per game frame in turn, the remainder carried
@@ -64,7 +64,10 @@ Tests: `TTYD_INTERP_MODE=replay|redraw` (over the setting);
 check runs on every run, and `[drawonce] FAIL` fails any test pass scenario; the automatic
 mode's own redrawing is counted, not failed); `TTYD_INTERP_STATS=1` logs the recording's size
 and the pairing and replay times; `TTYD_LATENCY_LOG=1` the time from a frame's logic to its
-picture shown.
+picture shown; `TTYD_TEST_BEHIND=N` a GPU behind as keep game speed meets it, in `TTYD_FAST` runs
+too: every Nth drawn frame's in-between frames left out and the game frame after it run undrawn
+(`flicker_*_phone_120_behind`: a frame run undrawn runs no scene passes, dispdrv.c; before, the
+remake rooms' light ran on it and every picture after one came out darker on a phone at 120 fps).
 
 ## Redraw (`port/src/aurora/interp_aurora.c`): the in-between frames of 120 Hz and up, and stereo with them
 
@@ -94,6 +97,39 @@ Frame timing: each game frame is presented at its field's start and the
 in-between frames evenly through the field (`SDL_DelayPrecise`). In-between
 frames run after the game's frame N+1 is computed, so at 120 Hz the image is
 half a game frame (8 ms) behind the logic.
+
+## Rates that aren't a multiple of 60: undrawn game frames
+
+At 144 Hz (2.4 frames shown a game frame) the frames shown fall at the display's even pace, so a game frame that
+starts between two of them runs undrawn (`portInterpOffGrid`, `battery_aurora.c`): four game frames in five. What
+the game's own draw did for each game frame is done for those as follows:
+
+- **Draw-time steps** (everything kept with `portInterpKeep`, the counters behind `portInterpStepsHere`, the sounds
+  behind `portInterpPlaysHere`): the first in-between frame after an undrawn game frame stands in for its draw
+  (`portInterpCommitNext`, from `vi_aurora.c`): what its draw code stepped stays stepped, and `portDrawFrames`
+  counts from it (`portBatteryCommit`; the poses' paper turn, which every in-between frame puts back, counts the
+  game's own draws, `portDrawFramesPose`). Before, the battle menu's ring, its lists, the arrows' bob, the glyphs'
+  pop, a message window's scroll and the like moved in the drawn game frames only: at a fifth of their speed.
+- **Held regions** (`portInterpHold`): at each game frame's end in a battle, each region a draw held is copied again
+  as the next game frame's draw will find it (`holdsAhead`), so an undrawn frame's in-between frames draw an action
+  command as the game frame shown, not live.
+- **Blended at last**: Mario's, the partners' and the field NPCs' facing, rotation, scale and draw offsets (the
+  spin down a pipe, the Spin Jump), the screen fades' progress, and the message windows' alpha
+  (`interp_regions_aurora.c`). At 120 Hz these stepped evenly on the game's frames; at 144 Hz they stepped by 2 and
+  3 frames shown in turn.
+
+`$TTYD_INTERP_144_FIX=0` (tests) turns all three off. The testpass group `hz144` plays them at 144 Hz with every
+frame shown captured and checks the pacing (`pace_check`: no long runs of unchanged frames while something moves,
+even steps); `hz144_detects` runs the same with the fixes off and fails as expected.
+
+Hitches (a room's load, a battle's set-up) at any rate above 60 (`vi_aurora.c`): keep game speed's measure reads
+each frame shown against its share of a field (6.9 ms at 144 Hz), so a 40 ms load frame counted 2.4 times over, and
+the two or three of a room change flagged a GPU that keeps up as overloaded: in-between frames left out and game
+frames run undrawn for a fifth of a second after each pipe or door. A frame shown over twice its share is now a
+hitch, not measured (unless 8 come in a row: a GPU that slow), and a game frame over a field late while not
+overloaded starts the clock again from now instead of catching up (its in-between frames all sent at once, then,
+with vsync's queue full, late for good). Neither applies at 60 Hz, on the tests' virtual clocks or while
+fast-forwarding.
 
 ## Purity: in-between frames must not change the game
 
@@ -155,6 +191,16 @@ state, which a redraw must not change:
 - **The draw list's order**: kept, see above.
 - **The `$TTYD_FAST` virtual clock**: it advances 1 us per read, so it is put
   back after the in-between frames.
+- **Aurora's FIFO thread** (#118): Aurora reads what a draw uses (posed vertex
+  arrays, matrix arrays, textures) from game memory when its thread gets to
+  the draw, behind the game. The game's own frame waits for it
+  (`DEMODoneRender`'s `GXDrawDone`) before its logic writes again; an
+  in-between frame waits for it (`AuroraGXSync`) before putting anything back.
+  Without the wait, a footstep puff first posed by the in-between frame drew
+  from its vertex buffers as allocated (triangles jutting about).
+  `$TTYD_INTERP_FIFO_CHECK=1` checks it (`[interp-fifo] ...`: frames put back
+  with the thread still drawing); `$TTYD_INTERP_FIFO_SYNC=0` leaves the wait
+  out (the testpass group `gh118`).
 
 `$TTYD_INTERP_AUDIT` (Windows, `interp_audit.c`) finds such writes during in-between frames:
 - the game heaps are made read-only and each write is trapped and reported by function, line and two callers;

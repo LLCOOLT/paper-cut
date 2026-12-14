@@ -10,16 +10,42 @@
 #include "port/anim_check.h"
 #include "port/anim_recipe.h"
 
-#include "../../port/src/common/play_as_recipes.inc"
 #include "anim_recipes/c_pkr_proof.inc"
+#include "../../port/src/common/luigi_patty_recipe.inc"
 
 static const struct {
     const char* name;
     const PortRecipe* recipe;
 } kRecipes[] = {
     {"proof", &kPkrProofRecipe},
-    PORT_PLAY_AS_RECIPES
+    {"patty", &kLuigiPattyRecipe}, /* (from_model c_hannya: read beside MODEL) */
 };
+
+/* a recipe's from_model: the file of that name beside MODEL (anim_recipe_check.py writes it there) */
+static char sDir[1024];
+
+static uint8_t* loadBeside(const char* model, uint32_t* size) {
+    char path[1200];
+    FILE* f;
+    long n;
+    uint8_t* d;
+    snprintf(path, sizeof(path), "%s%s", sDir, model);
+    if ((f = fopen(path, "rb")) == NULL) {
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    d = malloc((size_t)n + 1);
+    if (d == NULL || fread(d, 1, (size_t)n, f) != (size_t)n) {
+        fclose(f);
+        free(d);
+        return NULL;
+    }
+    fclose(f);
+    *size = (uint32_t)n;
+    return d;
+}
 
 static int recipeAnim(const char* name, void* user) {
     return portAnimRecipeHas((const PortRecipe*)user, name);
@@ -55,6 +81,23 @@ int main(int argc, char** argv) {
         return 2;
     }
     fclose(f);
+    {
+        const char* slash = strrchr(argv[1], '/');
+        const char* back = strrchr(argv[1], '\\');
+        size_t len = 0;
+        if (back != NULL && (slash == NULL || back > slash)) {
+            slash = back;
+        }
+        if (slash != NULL) {
+            len = (size_t)(slash - argv[1]) + 1;
+        }
+        if (len >= sizeof(sDir)) {
+            return 2;
+        }
+        memcpy(sDir, argv[1], len);
+        sDir[len] = 0;
+        portAnimRecipeSetLoader(loadBeside);
+    }
     if (!portAnimRecipeMake(data, (uint32_t)n, r, argv[3], &out, &outSize, why, sizeof(why))) {
         printf("FAIL %s\n", why);
         return 1;

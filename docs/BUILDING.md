@@ -44,7 +44,7 @@ open build-pc-us-aurora/ttyd-us.app
 
 ## iOS and iPadOS
 
-An iPhone app can't start another program, so there is one app per version. Each app's launcher plays its own version's discs.
+An iPhone app can't start another program, so each version's game is a framework inside one app, and its launcher loads the version of the disc you play (the app closes and opens on that one).
 
 Needs the same tools as macOS, plus Rust with the iOS targets (Aurora's disc reader is built from source):
 

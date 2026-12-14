@@ -39,7 +39,7 @@
   "dev finger tab:settings",
   "dev wait 60",
   "shot labs_off",
-  "dev finger row:Remake_characters",
+  "dev finger vrow:Remake_characters",
   "dev wait 20",
   "dev wait 20",
   "shot labs_on",
@@ -55,7 +55,7 @@
   "dev wait 30",
   "walk_to -120 60 300",
   "wait 30",
-  "walk_to 60 120 300",
+  "walk_to -10 10 600",
   "wait 30",
   "end"
  ],

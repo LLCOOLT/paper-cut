@@ -1,5 +1,5 @@
 {
- "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, Controls as 3 pages, ZR through each with a still in the remake's menu look (remake_look 1, the remake's 2D sets made first), 16:9 (1280x720): the review stills",
+ "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, Controls as 5 pages, ZR through each with a still in the remake's menu look (remake_look 1, the remake's 2D sets made first), 16:9 (1280x720): the review stills",
  "groups": [
   "subtabs_b",
   "subtabs_b_tabs",
@@ -13,7 +13,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
-  "TTYD_EXIT_FRAMES": 2600,
+  "TTYD_EXIT_FRAMES": 3000,
   "TTYD_PAUSE_ROW": "Controls/Controllers/Bindings",
   "TTYD_SHOT_FINAL": "1",
   "TTYD_LABS": "all",
@@ -43,16 +43,26 @@
   "press r",
   "wait 40",
   "shot s3",
+  "press r",
+  "wait 40",
+  "shot s4",
+  "press r",
+  "wait 40",
+  "shot s5",
   "end"
  ],
  "expect_shots": [
   "s1",
   "s2",
-  "s3"
+  "s3",
+  "s4",
+  "s5"
  ],
  "log_must": [
   "^\\[pause\\] row 'Controls/Controllers/Bindings': the cursor on it$",
   "^\\[pause\\] sub-tab Rumble\\ and\\ light \\(by pad\\)",
+  "^\\[pause\\] sub-tab Touch\\ layout \\(by pad\\)",
+  "^\\[pause\\] sub-tab Touch\\ play \\(by pad\\)",
   "^\\[pause\\] sub-tab Mouse\\ and\\ more \\(by pad\\)",
   "^\\[input\\] end$"
  ],

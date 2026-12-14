@@ -1,5 +1,5 @@
 {
- "desc": "Feet on stairs (owner 11-27, 'collision on stairs and everything still wrong'), Remake characters On, rooms off (0.6.0: Remake rooms stashed): Hooktail Castle, gon_04's stairs up to the stage (z -120, 25-high steps, a jump each, as remake_cam_gon04_stairs): stills on the floor and on the first, second and fourth steps. Mario's feet must sit on the treads as in the GameCube look's twin row (feet_stairs_gon04_gc); the pair is judged side by side",
+ "desc": "Feet on stairs (reported: 'collision on stairs and everything still wrong'), Remake characters On, rooms off (0.6.0: Remake rooms stashed): Hooktail Castle, gon_04's stairs up to the stage (z -120, 25-high steps, a jump each, as remake_cam_gon04_stairs): stills on the floor and on the first, second and fourth steps. Mario's feet must sit on the treads as in the GameCube look's twin row (feet_stairs_gon04_gc); the pair is judged side by side",
  "groups": [
   "feet_stairs"
  ],

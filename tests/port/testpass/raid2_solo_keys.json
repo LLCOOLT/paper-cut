@@ -2,7 +2,8 @@
  "desc": "Raid 2.0, the keyboard alone: Start, the Settings tab, Enter: Modes > Party games > Raid boss > Play here, played to its end",
  "groups": [
   "raid2",
-  "raid2_keys"
+  "raid2_keys",
+  "release"
  ],
  "versions": [
   "us"

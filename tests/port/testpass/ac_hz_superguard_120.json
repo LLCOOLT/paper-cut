@@ -2,7 +2,8 @@
  "desc": "The Superguard at 120 Hz: the enemies' stomps at Petal Meadows (battle 4) met with B in time (TTYD_P1_PRESS b@ac~6: the guard cue is the middle of the Guard window, 16 frames with the wider windows, so 6 frames after it is in the Superguard's 5); each judged a Superguard (result 5) with the same windows as the 60 Hz row's (ac_hz_superguard_60); the enemies' last attack isn't a jump (no cue to time B by) and is let through unguarded (result 2)",
  "groups": [
   "ac_hz",
-  "interp"
+  "interp",
+  "release"
  ],
  "versions": [
   "us"

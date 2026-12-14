@@ -1,5 +1,5 @@
 {
- "desc": "Experimental tag online_core (co-op's switch, the online core's first row): its row reached and changed by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row), out to the field (4:3)",
+ "desc": "Feature online_core, out of Experimental (co-op's switch, the online core's first row): its row reached and changed by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row), out to the field (4:3)",
  "groups": [
   "presentation_matrix",
   "sp_tag",
@@ -16,7 +16,7 @@
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 30000,
-  "TTYD_PAUSE_ROW": "Multiplayer/Co-op/Co-op (up to 4 players)"
+  "TTYD_PAUSE_ROW": "Multiplayer/Co-op/Co-op"
  },
  "settings": {
   "background_input": 1,
@@ -40,7 +40,7 @@
   "dev wait 70",
   "dev expect page=settings",
   "shot row",
-  "dev click row:Co-op_(up_to_4_players)",
+  "dev click row:Co-op",
   "dev wait 40",
   "shot changed",
   "rclick",
@@ -67,10 +67,10 @@
   "field"
  ],
  "log_must": [
-  "\\[pause\\] row 'Multiplayer/Co\\-op/Co\\-op \\(up to 4 players\\)': (the cursor on it|found on the [^']+ page)",
-  "\\[flows\\] click row:Co\\-op_\\(up_to_4_players\\): at ",
+  "\\[pause\\] row 'Multiplayer/Co\\-op/Co\\-op': (the cursor on it|found on the [^']+ page)",
+  "\\[flows\\] click row:Co\\-op: at ",
   "\\[menu\\] right click in the field: Start",
-  "\\[pause\\] set Co\\-op \\(up to 4 players\\): ",
+  "\\[pause\\] set Co\\-op: ",
   "^\\[flows\\] ok: menu closed"
  ],
  "log_must_not": [
@@ -86,6 +86,6 @@
   "frames": 3600,
   "window": "640x480",
   "feature": "Experimental online_core: mouse",
-  "shows": "Co-op (up to 4 players) by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row)"
+  "shows": "Co-op by the mouse alone (a right click opens the Start menu, clicks on its Settings tab and on the row)"
  }
 }

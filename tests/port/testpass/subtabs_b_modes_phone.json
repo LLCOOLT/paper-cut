@@ -2,7 +2,8 @@
  "desc": "Layout B on a phone held sideways (touch build, 2532x1170), the GameCube menu look: the Start menu's Modes tab, its strip of six pages (Party, Battles, Runs, Story, Daily, Shown) opened on Story, ZR through each (round the strip's end) with a still, then a finger's tap on Story's tab: the review stills",
  "groups": [
   "subtabs_b",
-  "subtabs_b_tabs"
+  "subtabs_b_tabs",
+  "release"
  ],
  "versions": [
   "us"

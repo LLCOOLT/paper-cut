@@ -3,7 +3,8 @@
  "groups": [
   "badges",
   "menus",
-  "qol"
+  "qol",
+  "release"
  ],
  "versions": [
   "us"

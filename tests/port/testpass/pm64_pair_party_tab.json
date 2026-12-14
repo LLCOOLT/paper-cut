@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 partners on the Start menu's Party tab: Goombella out, Goombario and Kooper met. The tab shows Goombella with \"{Y} Goombario\" under the Swap Partners line (with room between them); Y puts Goombario in her place: his sprite, his name, his own description from the ROM, \"{Y} Goombella\"; X: his moves with PM64's names, FP and descriptions; Y again Goombella herself (her own text); Koops, Y: Kooper likewise. Shots: the tab, Goombario, his description scrolled (two), his moves (two), Goombella, Kooper, his moves, the field after",
+ "desc": "Paper Mario 64 partners on the Start menu's Party tab: Goombella out, Goombario and Kooper met. The Thousand-Year Door's page shows Goombella alone (no Next Look hint; Y puts no other game's partner on); R to Paper Mario 64's page: Goombario with his sprite, his name, his own description from the ROM (scrolled), X: his moves with PM64's names, FP and descriptions; right to Kooper, his moves likewise; A brings Kooper out in Koops' place. Shots: the tab, Y refused, Goombario, his description scrolled (two), his moves (two), Kooper, his moves, the field after",
  "groups": [
   "pm64",
   "pm64_field"
@@ -23,11 +23,14 @@
  "input": "tests/port/input/pm64_pair_party_tab.txt",
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
-  "\\[pm64\\] Party tab: Goombario in 1's place",
+  "^\\[member\\] Party tab: no next look on Thousand-Year Door's page \\(Y\\)$",
+  "^\\[member\\] Party tab: page Paper Mario 64 \\([a-z]+\\)$",
   "\\[pm64\\] Party tab: Goombario's description: ",
-  "\\[pm64\\] Party tab: the partner in 1's place",
-  "\\[pm64\\] Party tab: Kooper in 2's place",
-  "\\[pm64\\] Party tab: Kooper's description: "
+  "\\[pm64\\] Party tab: Kooper's description: ",
+  "^\\[member\\] Party tab: Kooper out \\(engine 2\\)$"
  ],
- "timeout": 240
+ "timeout": 240,
+ "log_must_not": [
+  "^\\[(pm64|pixl)\\] Party tab: .* \\(Y\\)$"
+ ]
 }

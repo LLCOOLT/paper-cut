@@ -12,7 +12,7 @@
   "widescreen": 1,
   "window_w": 1280,
   "window_h": 720,
-  "second_text": 2
+  "second_text": 2, "remake_merchants": 1
  },
  "env": {
   "TTYD_MAP": "mri_00",

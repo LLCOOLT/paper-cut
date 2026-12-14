@@ -7,7 +7,7 @@
  "user_gen": [
   {
    "script": "tools/port/ap_standin_server.py",
-   "args": ["--spawn", "--port", "38291", "--slot", "Mario", "--seconds", "420",
+   "args": ["--spawn", "--port", "{aport}", "--slot", "Mario", "--seconds", "420",
             "--items", "77772162,77772177",
             "--missing", "78780004,78780001",
             "--placements", "78780004:77772124:1,78780001:1:2"],
@@ -18,7 +18,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_PARTY": "1",
   "TTYD_NO_MODS": "1",
-  "TTYD_AP_SERVER": "ws://127.0.0.1:38291",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_AP_SLOT": "Mario",
   "TTYD_AP_SOCKET": "mbedtls",
   "TTYD_AUTO_TEXT": "1",

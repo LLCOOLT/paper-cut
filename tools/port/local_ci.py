@@ -6,7 +6,8 @@ Stages (each logs to build-ci/<stage>.log; independent ones run at once):
   build      the PC builds: headless and Aurora, each version (configured if new)
   unit       unit tests (ctest -LE slow), each version
   audits     proto_audit, noproto_calls, proto_mismatch, gen_bedecode --check, gen_reflect --check,
-             gen_hooks --check, character_tool selftest, anim_parity check (Play as has
+             gen_hooks --check, testpass.py lint (every test row, the source checks and
+             ap_drift: the Archipelago table's scripts), character_tool selftest, anim_parity check (Play as has
              every animation of Mario's), save_words --check (no two features share a
              save word), pm64_swap_check (each PM64 enemy swap like for like, in the
              archive; townsfolk never swapped), diag_census (fatal classes)
@@ -219,6 +220,9 @@ def stage_audits(s):
     s.run([sys.executable, "tools/port/gen_labs_b.py", "--check"])  # group B's Labs graduation scenarios
     s.run([sys.executable, "tools/port/gen_practice_look.py", "--check"])  # Practice, Mods and the settings tours
     s.run([sys.executable, "tools/port/gen_ftmap_scenarios.py", "--check"])  # fast travel's map with the pictures
+    s.run([sys.executable, "tools/port/gen_chapter_scenarios.py", "--check"])  # Chapter select's runs
+    # every test row as written and the source checks, the Archipelago table's scripts among them (ap_drift.py)
+    s.run([sys.executable, "tools/port/testpass.py", "lint"])
     s.run([sys.executable, "tools/port/save_words.py", "--check"])
     s.run([sys.executable, "tools/port/pm64_swap_check.py", "all"])
     s.run([sys.executable, "tools/port/diag_census.py"] + [build_dir(short, "headless") for _, short in VERSIONS])
@@ -402,11 +406,13 @@ def stage_archipelago(s):
     if os.environ.get("TTYD_APWORLD"):
         s.run([sys.executable, "tools/port/gen_ttyd_ap.py", "--apworld", os.environ["TTYD_APWORLD"], "--check"])
         s.run([sys.executable, "tools/port/gen_ttyd_rando.py", "--apworld", os.environ["TTYD_APWORLD"], "--check"])
+    s.run([sys.executable, "tools/port/gen_papercut_ap.py", "--check"])
+    s.run([sys.executable, "tools/port/ap_drift.py", "check"])
     work = os.path.join(LOGS, "archipelago")
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(os.path.join(work, "user"))
     base = dict(ENV, TTYD_FAST="1", TTYD_TRACE="1", TTYD_WATCHDOG="30", TTYD_USER_DIR=os.path.join(work, "user"),
-                TTYD_WINDOW_POS="-4000,0", TTYD_OFFSCREEN="1", SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0",
+                TTYD_WINDOW_POS="-4000,0", TTYD_OFFSCREEN="1", TTYD_NO_LAUNCHER="1", SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0",
                 TTYD_CACHE_DIR=os.path.join(work, "cache"))
     # every version built with its disc: each has targets of its own (ttyd_ap_data.h), and Paper Cut's
     # lines in a script (#ifdef TARGET_PC) move the words after them (gen_ttyd_ap.py then needs a run)

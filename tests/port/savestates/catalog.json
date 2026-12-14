@@ -3676,25 +3676,6 @@
    ],
    "uses": 69
   },
-  "hei_00.s405.p1-2": {
-   "map": "hei_00",
-   "env": {
-    "TTYD_MAP": "hei_00",
-    "TTYD_STORY": "405",
-    "TTYD_PARTY": "1,2"
-   },
-   "foes": "beat",
-   "source": "derive",
-   "used_by": [
-    "lgb_goombella__playas_look_goombella_battle_basic",
-    "lgb_goombella_play_hands",
-    "lgb_vivian_pick__playas_look_vivian_battle_basic",
-    "lgb_vivian_pick_play_hands",
-    "lgb_yoshi_pick__playas_look_yoshi_battle_basic",
-    "lgb_yoshi_pick_play_hands"
-   ],
-   "uses": 6
-  },
   "hei_00.s405.p1-2-3-4-5-6-7": {
    "map": "hei_00",
    "env": {
@@ -3748,15 +3729,9 @@
    "source": "derive",
    "used_by": [
     "lgb_char_packs__charpack_builtins",
-    "lgb_char_packs__charpack_template",
-    "lgb_spm_heroes__spm_hero_bowser_real",
-    "lgb_spm_heroes__spm_hero_luigi_real",
-    "lgb_spm_heroes__spm_hero_mario_real",
-    "lgb_spm_heroes__spm_hero_mr_l_real",
-    "lgb_spm_heroes__spm_hero_peach_real",
-    "lgb_spm_heroes_look_169"
+    "lgb_char_packs__charpack_template"
    ],
-   "uses": 18
+   "uses": 12
   },
   "hei_00@dokan_2.s21": {
    "map": "hei_00",

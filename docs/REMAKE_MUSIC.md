@@ -11,7 +11,7 @@ Paper Cut can play the music of the remake of The Thousand-Year Door in place of
 
 ## Linking it
 
-1. Games and mods > Your games > **Link the remake**: *Pick the remake's folder...*. This is the folder you extracted from your own copy of the remake (the whole extracted tree is fine: folders up to seven levels down are read).
+1. Games and mods > Remake > **Link the remake**: *Pick the remake's folder...*. This is the folder you extracted from your own copy of the remake (the whole extracted tree is fine: folders up to seven levels down are read). A folder whose sound files are 1.0.0's and 1.0.1's but whose other files are another release's (a later update that changed text or scripts) still plays the remake's music and sounds; its scripts, models and maps stay unread. A folder with only the update's own files says so. Make sure you extract the **full base game** (or the merged base game + 1.0.1 update), **not** the 1.0.1 update alone — an update-only dump only contains the few changed files and is missing the soundtrack and other assets.
    - Windows, Linux and macOS: the system's folder picker.
    - Android: Android's own folder picker. Paper Cut keeps read access to that folder only.
    - iPhone and iPad: the document picker. Paper Cut keeps access to that folder for the next launch.
@@ -34,7 +34,9 @@ Paper Cut reads, from public format notes, with code of its own:
 - **BWAV** (`.bwav`): a wave file, PCM16 or DSP-ADPCM.
 - **BARS** (`.bars`): an archive of sounds; each of its BWAVs is a track of its own, named by the name in its AMTA. A BWAV there that holds only a stream's first seconds is left out; the whole stream in its own `.bwav` file plays instead.
 
-The remake's own music is Opus in that container, one file per track, in its `sound/stream` folder; the BFSTM, BWAV and BARS readers are there for other releases and for files converted to them. The remake's copies of the GameCube's tracks (`BGM_O_...`) and its sound-effect streams (`SE_...`) are left out. A file's or sound's loop comes from its own header; the remake's Opus files carry none and loop whole (the remake cuts its intros into files of their own). Files of any other kind in the folder are left alone. Packed game files (`.nsp`, `.xci`, `.nca`) are never opened: the check only says they aren't what Paper Cut reads.
+- **WAV, OGG, FLAC and MP3** (`.wav`, `.ogg`, `.flac`, `.mp3`): a rip converted with the usual tools, read as the music folder's own files are (OGG, FLAC and MP3 when the build has their readers). The names are matched as the remake's are, with the original extension kept or not: `BGM_STG1_NOK1_opus.wav`, `BGM_STG1_NOK1_opus.opus.wav`, `BGM_STG1_NOK1.lopus.flac`. A `.opus` file that is Ogg Opus (a converter's, not the remake's container) isn't read: the folder check says so for that file.
+
+The remake's own music is Opus in that container, one file per track, in its `sound/stream` folder; the BFSTM, BWAV and BARS readers are there for other releases and for files converted to them. The remake's second, "original sound" set (its remakes of the GameCube's tracks, `BGM_O_...` in `stream/BGM/O/`, which the remake swaps in for its own in its original-sound mode) and its sound-effect streams (`SE_...`, `..._opus_f.opus`) are left out: the game's own music already plays where that set would, so a rip of both sets counts only the remake's own. A file's or sound's loop comes from its own header; the remake's Opus files carry none: their loops are in the remake's sound archive, `sound/sound.bfsar` (see *Loops*), counted in 48 kHz samples from the first sample after the Opus pre-skip. Folders up to seven levels down are read, so a whole extracted tree, its `romfs`, its `sound` folder or the `stream` folder alone all work. Files of any other kind in the folder are left alone. Packed game files (`.nsp`, `.xci`, `.nca`) are never opened: the check only says they aren't what Paper Cut reads.
 
 The folder check says plainly when the folder doesn't look right:
 
@@ -76,13 +78,19 @@ Left to the game: the title sequence's digest, the file menu and Peach's disc-se
 
 A track loops at:
 
-1. the file's own loop, when its header has one (a "context" chunk);
+1. the file's own loop, when it has one (an Opus file's "context" chunk, a BFSTM's or BWAV's loop, a WAV's sampler loop, `LOOPSTART` with `LOOPLENGTH` or `LOOPEND` tags in an OGG or FLAC);
 2. otherwise `remake_tracks.txt`'s loop points for it: `BGM_STG1_NOK1 = <file> 123456 2345678`, in samples at 48 kHz (or as times, `m:ss.s`);
 3. otherwise a `.txtp` file of the same name beside it, the play-list text some players use for loop points (its `#I start end`);
-4. otherwise the remake's own loop for it, from its sound archive (`sound/sound.bfsar` beside the music), as the remake plays it;
+4. otherwise the remake's own loop for it, from its sound archive (`sound/sound.bfsar`), as the remake plays it. It is found in the folder picked, its `romfs` or `sound` folder, or (but on Android, which only lets Paper Cut read the folder picked) a folder up to three above it; `sound.bfsar` copied beside the music works too. This is where nearly all the remake's loops are: with the `stream` folder alone picked on Android, pick the `sound` folder (or one above it) instead, or copy `sound.bfsar` in;
 5. otherwise the whole file.
 
+Each look at the folder logs one `[remake] scan:` line: how many music files, how many play for one of the game's tracks, how many are parts played with them (intros, battle menu layers, wins), how many are the remake's own with no place in this game, how many have names nothing matches, how many can't be read, and what was left out (sound effects, other files, packed game files), and one `[remake] music loops:` line saying whether the sound archive was found.
+
+Some of the remake's music plays in layers (stems: several files started together, such as Rogueport's town theme and its underground's), with each piece's own volume and its ducking. Those come from the remake's sound data (`sound/data`), read from the folder picked, its `sound` folder, or the `sound` folder itself picked. With the `stream` folder alone, the music plays but each layered piece plays only its first part: Paper Cut says so on screen once (`[remake] music stems: none` in the log). Pick the `sound` folder or one above it instead.
+
 Jingles and fanfares play once.
+
+The remake's piece volumes, stems and ducking are cached in the user folder (`remake_sound_tables.txt`) only when the music's own table was read: a cache without stems (0.6.0 could write one before the remake's names were made) is made again, and Rogueport's street always plays its B stem with A, tables or not.
 
 ## Stems
 
@@ -98,4 +106,4 @@ Only you hear it: the soundtrack is each player's own choice, never the host's.
 
 ## For testers
 
-`tools/port/make_nx_opus_test.py` makes a tiny Opus file in that container from nothing (random CELT packets, no game audio and no encoder), and `tools/port/make_nx_audio_test.py` tiny BFSTM, BWAV and BARS files (a tone or random DSP-ADPCM frames), for the `remake_music_*` and `remake_link_*` scenarios in `tests/port/testpass`. `TTYD_REMAKE_PICK=<folder>` answers the folder picker in tests. `tests/port/nx_audio_test.c` checks the readers sample by sample against files it makes in memory (build target `nx_audio_test`; give it file paths to read those too). The log lines start `[remake]`.
+`tools/port/make_nx_opus_test.py` makes a tiny Opus file in that container from nothing (random CELT packets, no game audio and no encoder), and `tools/port/make_nx_audio_test.py` tiny BFSTM, BWAV and BARS files (a tone or random DSP-ADPCM frames), for the `remake_music_*` and `remake_link_*` scenarios in `tests/port/testpass`. `TTYD_REMAKE_PICK=<folder>` answers the folder picker in tests. `tools/port/remake_music_audit.py` (the `remake_music_audit` row) checks every remake music file against what the game mixes for it: `TTYD_REMAKE_MUSIC_AUDIT=<file>` has the game write each file's loop and the files mixed with it, and the tool compares that with the remake's own data read on its own (the Sound Gallery's groups in `sound/data/voice`, the loops in `sound.bfsar`). `tests/port/nx_audio_test.c` checks the readers sample by sample against files it makes in memory (build target `nx_audio_test`; give it file paths to read those too). The log lines start `[remake]`.

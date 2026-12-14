@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 bosses: list: General Guy on his own (TTYD_MODE_TEST=pm64:4, Mid-game loadout) with Beat their boss on, the story past chapter 4 and Ms. Mowz never recruited: back in the plaza Watt joins into her slot (she stays unrecruited) with his notice",
+ "desc": "Paper Mario 64 bosses: list: General Guy on his own (TTYD_MODE_TEST=pm64:4, Mid-game loadout) with Beat their boss on, the story past chapter 4 and Ms. Mowz never recruited: back in the plaza Watt holds her slot (she stays unrecruited; the members' \"[member] Mowz slot held by Watt\") and joins with his notice",
  "env": {
   "TTYD_PM64_ROM": "{pm64rom}",
   "TTYD_PM64_LOG": 1,
@@ -34,7 +34,7 @@
  "log_must": [
   "\\[pm64\\] boss 4 beaten on this file",
   "\\[modes\\] back at",
-  "\\[pm64\\] Watt joins into Ms. Mowz's slot \\(she isn't recruited\\)",
+  "\\[member\\] Mowz slot held by Watt",
   "\\[pm64\\] Watt joins with partner 7, its boss beaten",
   "\\[pm64\\] notice: Watt joined too"
  ],
