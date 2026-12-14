@@ -49,8 +49,8 @@ typedef struct Pick {
 
 static const Pick kPicks[] = {
     {PORT_PICK_TOGETHER, "The adventure", /* (no button: a room's default, picked by itself in the host's file) */
-     "The adventure on the host's file: player 2 plays the partner (Luigi with Brothers mode), players 3 and 4 "
-     "companions. Everyone stays in the same room.",
+     "The adventure on the host's file: player 2 plays the partner, players 3 and 4 companions (Brothers mode: 2 "
+     "is Luigi, 3 the partner). Everyone stays in the same room.",
      ITEM_MUSHROOM},
     {PORT_PICK_VERSUS, "Versus", "Mario's side against Luigi's, on the Versus page's set-up.", ITEM_HAMMER},
     {PORT_PICK_RAID, "Raid boss", "This week's raid boss, everyone against it together.", ITEM_THUNDER_RAGE},
@@ -151,6 +151,10 @@ static int start(int pick, int arg, const char** why) {
                 portSettingsSave();
             }
             sDmRun = portModeStart(PORT_MODE_BOSS_RUSH, PORT_LOADOUT_MID, why);
+            if (!sDmRun && dm != NULL) {
+                *dm = 0;
+                portSettingsSave();
+            }
             return sDmRun;
         }
         case PORT_PICK_QUIZ:
@@ -732,10 +736,20 @@ static void hostFrame(void) {
 
 void portTogetherFrame(void) {
     static unsigned sFrame;
+    static int sWasOnline;
+    const int isOnline = online();
     const int calm = !atTitle() && portPartyFieldReady();
+    if (sWasOnline && !isOnline) {
+        sPicked = PORT_PICK_NONE;
+        sPending = PORT_PICK_NONE;
+        sParty = 0;
+    }
+    sWasOnline = isOnline;
     testFrame(++sFrame);
     if (guest()) {
         follow();
+    } else {
+        sSeenVersion = 0;
     }
     guestGo();
     hostFrame();

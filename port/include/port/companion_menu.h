@@ -69,6 +69,14 @@ void portCompanionMenuFrame(void);
 #define PORT_COMPANION_MENU_WIDTH 640
 #define PORT_COMPANION_MENU_HEIGHT 480
 unsigned portCompanionMenuPicture(unsigned char* rgba, unsigned* seen);
+/* The same at the picture's own size (the dashboard's is its own shape, port/companion_dash.h; the Start menu's
+ * 640 x 480): RGBA, rows of *width, copied only when it fits cap bytes and differs from *seen; *width, *height and
+ * *dash (1: the dashboard's) are the picture's, whichever (any may be NULL). Every picture fits
+ * PORT_COMPANION_PICTURE_MAX_BYTES. */
+#define PORT_COMPANION_PICTURE_MAX_W 1280
+#define PORT_COMPANION_PICTURE_MAX_H 1088
+#define PORT_COMPANION_PICTURE_MAX_BYTES (PORT_COMPANION_PICTURE_MAX_W * PORT_COMPANION_PICTURE_MAX_H * 4)
+unsigned portCompanionMenuPictureEx(unsigned char* rgba, int cap, int* width, int* height, int* dash, unsigned* seen);
 /* The menu can be shown (a game runs, readback works); 0: the presenter shows
  * its own panels instead. */
 int portCompanionMenuReady(void);

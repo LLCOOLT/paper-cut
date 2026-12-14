@@ -11,6 +11,7 @@
 #include "evt/evt_story.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "mario/mariost.h"
 #include <stdio.h>
 
 /* linked to an object of its own kind (a timer switch's pair, both pressed in time), not to the block a float
@@ -84,19 +85,30 @@ int portEvtBlackKeyBack(struct EventEntry* event, int isFirstCall) {
     return EVT_RETURN_DONE;
 }
 
-int portEvtKoopsBack(struct EventEntry* event, int isFirstCall) {
+/* Koops into the party when the way to the castle opened without him (where: the log's), from Opening the Path to
+ * chapter 2. Once he has joined it finds nothing, so it acts once a file. */
+static void koopsBack(const char* where) {
     const s32 story = swByteGet(GSW_STORY_PROGRESS);
     PouchData* pouch = pouchGetPtr();
-    (void)event;
-    (void)isFirstCall;
     if (portOpenOn() || portApNativeOn() || portReplayActive() || portStateSyncCoopGuest() || pouch == NULL) {
-        return EVT_RETURN_DONE;
+        return;
     }
     if (story >= STORY_STG1_08_OPENING_THE_PATH && story < STORY_STG2_00_BOGGLY_WOODS &&
         !(pouch->partyData[PARTNER_KOOPS].flags & POUCH_PARTY_FLAG_JOINED)) {
         partyJoin(PARTNER_KOOPS);
-        printf("[coop] gon_06: the way to the castle opened without Koops (a co-op hit before 0.6.0): Koops joins\n");
+        printf("[coop] %s: the way to the castle opened without Koops (story %d): Koops joins\n", where, (int)story);
         fflush(stdout);
     }
+}
+
+int portEvtKoopsBack(struct EventEntry* event, int isFirstCall) {
+    (void)event;
+    (void)isFirstCall;
+    koopsBack(gp != NULL ? gp->currentMapName : "a room");
     return EVT_RETURN_DONE;
 }
+
+void portKoopsBackFileLoaded(void) {
+    koopsBack("a save loaded");
+}
+

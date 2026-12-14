@@ -185,7 +185,7 @@ int ssResumeRead(SsResumeFile* r) {
         r->seat > 4) {
         return 0; /* (not one of these, or half of one) */
     }
-    if (r->at > now + 60 || now - r->at > maxS) {
+    if (r->at <= 0 || r->at > now + 60 || now - r->at > maxS) {
         return 0; /* (too old to come back to: the others have long gone on) */
     }
     return 1;

@@ -47,7 +47,22 @@ int portStateSyncMe(void); /* this game's player number (1 the host, 2-4 a guest
 int portStateSyncPingSend(int seat, int qx, int qz);
 /* this game follows the host's world as a co-op guest now (its own Mario hidden, its keys off) */
 int portStateSyncCoopGuest(void);
+/* a co-op guest: the host's partner, by the host's newest word: 1 out, 0 walking unseen (Brothers mode's Luigi in
+   its place, brothers.h portBrothersPartnerUnseen), -1 no word of it (not a guest, no word yet, none out, a battle) */
+int portStateSyncCoopHostPartnerOut(void);
 int ssWorldMirrorHeld(void); /* a co-op guest whose game holds the host's world (protocol 6's mirror) */
+/* House doors (evt_door.c): the door this game's room shows from inside now (its names' hash, the same in every
+   game; 0 none), which the host says with its place (PlayerMsg.door); and a co-op guest's game shown with that door
+   inside, or none, as the host's is: 0 already so, 1 a change under way, 2 going in, 3 going out, -1 not one this
+   room has set up (yet) */
+uint32_t portStateSyncDoorInside(void);
+/* that door's place in the room's own data (port/rel_pc.h portRelDataOffset; its size in *relSize), 0 none: a guest's
+   game finds it there when none of its own scripts has reached it (a scene only the host's game played set it up) */
+uint32_t portStateSyncDoorWhere(uint32_t* relSize);
+/* (the host's door, its map, and its place there; 4 too: the inside shown again, a script of this game's own hid it;
+   -2: a showing that never ended, stopped, to be shown again) */
+int portStateSyncDoorShow(uint32_t door, const char* map, uint32_t at, uint32_t relSize);
+void portStateSyncDoorRoom(void);          /* a room loading (mapLoad): its doors known anew, none shown inside */
 /* the host's game, with co-op guests playing: their controllers are players 2-4's (second_player_pc.c) */
 int portStateSyncCoopHost(void);
 /* the host's game: seat s's (2-4) player has a controller here now (an online guest's) */
@@ -74,7 +89,7 @@ void portStateSyncCoopBadgeWorn(int badge, int on); /* win_badge.c: worn (1) or 
 int portStateSyncPeerShows(const char* what);
 /* tests (input_pc.c's "online last_pause"): this game's pauses from now on are marked its last (a bit of
    PlayerMsg.paused, set only while paused): a guest's "wait_peer paused_last" waits for that one alone, never
-   counting pauses it may have missed while away (nm51f l51-053) */
+   counting pauses it may have missed while away) */
 void portStateSyncMarkLastPause(void);
 void portStateSyncTestPause(int on); /* a test's: this game reads as paused to the others (online hold_pause) */
 /* The host's pick for everyone (the Online screen's lobby): pick 1 the adventure, 10-16 the party games;
@@ -174,6 +189,10 @@ int portStateSyncCopyHeld(void);
 /* camdrv.c's cutscene bars and statuswindow.c's HUD: 1 when this screen shows a scene now (Mario's keys
    off; a co-op guest's or a watcher's: the host's, as theirs are off all session) */
 int portStateSyncSceneShown(void);
+/* a co-op guest's own copy of a host-driven box waiting for A (an item's "You got" box, a text box of its own
+   copy of a scene, the mail's): 1 when it presses on by itself, the host's game free again (its own read there;
+   `what` names it for the log). Never in a game that isn't a co-op guest (statesync_resync_pc.inc) */
+int portStateSyncGuestPressOn(const char* what);
 /* Try again after a failure (the last Host or Join, as it was asked); 0 none to try */
 int portStateSyncRetry(void);
 /* A phone's app and online play (docs/STATE_SYNC.md "Leaving and coming back"): the system's lifecycle
@@ -207,6 +226,8 @@ void portStateSyncResumeForget(void);
 int portStateSyncHandoffCan(int player, const char** why);
 int portStateSyncHandoff(int player, int thenLeave, const char** why);
 int portStateSyncHandoffBusy(void);
+/* 1 while this host's world is held still for a hand-off's offer (Mario's control off, never a scene) */
+int portStateSyncHandoffHeld(void);
 /* Succession (protocol 6, statesync_handoff_pc.inc; docs/STATE_SYNC.md "When the host leaves"): in a relay room
  * playing together, the host keeps every guest told who comes after it (the guests in player order) and how to
  * take its place (its session id and relay ticket). The host's Leave passes the room on at once to the first of
@@ -272,6 +293,7 @@ enum {
     PORT_COOP_ACT_ITEM,       /* an item from Mario's Start menu (seat 1): the host's answer to it */
     PORT_COOP_ACT_MENU_PARTNER, /* a partner from Mario's Start menu (seat 1): the host's answer */
     PORT_COOP_ACT_SPIN,         /* Luigi's Spin Dash (Brothers mode, port/include/port/pm64_spin.h): where, which way */
+    PORT_COOP_ACT_STRIKE,       /* player 3's or 4's B on an enemy: a first strike (protocol 11): name the enemy */
 };
 /* the guest: an action of its seat's character, shown here now (at x, y, z facing dir; name: the NPC or block;
    a, b: the kind's numbers; prev: what a refusal puts back, the partner or companion it had). Its number, 0:
@@ -287,6 +309,13 @@ int portCoopGuestHit(int h, const char* mobj, float x, float y, float z);
 int portCoopGuestSwap(int h, int member);
 int portCoopGuestPick(int h, int id);
 void portCoopGuestAbility(int down);
+/* players 3 and 4 (h 1, 2): a strike at this enemy (1: it waits for the game's field check, a first strike); X on
+   their Goombella (member: their companion there), her Tattle (1: begun) */
+int portCoopGuestStrike(int h, const char* npc, float x, float y, float z);
+int portCoopGuestTattle(int h, int member);
+/* players 3 and 4 (h 1, 2), "Moves for all" (port/coop_abilities.h): X on their companion, its partner's own field
+ * move (down 1: 1 begun, 0 none now); let go (down 0) */
+int portCoopGuestAbilityAt(int h, int down);
 /* second_player_pc.c, the guest: a refused action of helper h's taken back (prev: the partner or companion before
    a swap or pick) */
 void portCoopGuestActUndo(int h, int kind, int prev);
@@ -307,6 +336,12 @@ int portStateSyncBattlePlayers(void);
 /* this game's player in the shared battle running now (0 to 3, its controller there: this
  * computer's own controller 1 plays it), -1 a watcher or none */
 int portStateSyncBattleSelf(void);
+/* players 3 and 4's own fighters (Four fighters, port/coop_extras.h) in the shared battle loading or running here:
+ * player 1's game's word (Go), the same in every game: bit 0 seat 3 has one, bit 1 seat 4, with each one's partner
+ * (1-7) and the member it wears (portMemberWorn: 8-34 a Paper Mario 64 partner, a Pixl or one of Luigi's partners)
+ * in member[k] and worn[k] (k 0 seat 3, 1 seat 4; 0 none; either may be NULL). decideExtras takes it in every game, player 1's too, and
+ * applies the battle's own rules to it. -1: no shared battle here (the game decides from its own field) */
+int portStateSyncBattleExtras(int member[2], int worn[2]);
 /* seq_battle.c before battle_init: 1 while a shared battle waits for the other game to get there */
 int portStateSyncBattleGate(void);
 /* The shared battle's hooks in the battle's own code (battle_seq.c, battle_event_cmd.c; each returns
@@ -346,12 +381,17 @@ void portStateSyncBattleEvtEnd(void);
  * status) then. So each stage event draws from random numbers of its own, the same in every game (from the
  * battle, the step and its order in the step), never from the rest's. `what` names it in the log */
 void portStateSyncBattleStageEvent(void* entry, const char* what);
-/* a stage decision outside an action's script (the nozzles' type at the first turn): its draws from the stage's
- * own numbers in a shared battle (Begin: 1 swapped, *keep the rest's; End puts them back) */
+/* a stage decision (the nozzles' type at the first turn, an attack's aftereffect on the stage) or another pick
+ * outside the action's numbers (Lucky Start's status): its draws from the stage's own numbers in a shared battle,
+ * made from the battle, the step and the decision's order in it (Begin: 1 swapped, *keep the rest's; End puts
+ * them back; 0 inside a stage event or another decision, which draw on with their own) */
 int portStateSyncBattleStageDrawBegin(unsigned* keep);
 void portStateSyncBattleStageDrawEnd(unsigned keep);
 /* tests: $TTYD_STAGE_FORCE, BattleDebugFlags the stage's events are forced with (0 none) */
 unsigned portStateSyncBattleStageForce(void);
+/* tests: $TTYD_STAGE_NOZZLE_TYPE (0..3), the battle's nozzle type in place of its draw (0: with a forced nozzle
+ * work, the stage's dry-ice fog); -1 none */
+int portStateSyncBattleNozzleType(void);
 /* a draw by chance of the acting unit's scripts in a shared battle (btlevtcmd_ChoiceSamplingEnemy,
  * btlevtcmd_DrawLots, btlevtcmd_GetRandomValue, evt_sub_random): the deciding game's (A's for an enemy).
  * Wait, before this game's own draw: 1 the script waits for the decider's; Done, after it: the decider's
@@ -388,6 +428,14 @@ int portStateSyncBattleCharacterOf(int place);
 int portStateSyncBattleDuoMine(void* unit);
 void portStateSyncBattleDuoPut(int half, int result, int at, int count);
 int portStateSyncBattleDuoTake(void* unit, int half, int* result, int* at, int* count);
+/* ... a half (or a Bros. Attack's beat, bros_attacks_pc.c) another game judges, due on this screen and not taken yet,
+   called each frame it's due: 1 once it's been late too long (A: a miss every game takes), the caller takes it as
+   missed; else 0 (a follower: always 0, A's miss comes to it as the outcome) */
+int portStateSyncBattleDuoLate(void* unit, int half);
+/* ... this game's own half or beat (judged here and sent), on a follower: the verdict of player 1's game on it (A's
+   is the one every game plays: the result taken there, or a miss when it came too late there): 1 with A's values, 0
+   not yet (wait), -1 none to wait for (this game's own stands) */
+int portStateSyncBattleDuoVerdict(void* unit, int half, int* result, int* at, int* count);
 void portStateSyncBattlePut(int kind, int a, int b, int c);
 int portStateSyncBattleTake(int kind, int place, int* a, int* b, int* c);
 /* the other game was refused (another build of Paper Cut, another disc version, other mods on):
@@ -412,6 +460,8 @@ void portStateSyncLeave(void);
 void portStateSyncAppQuit(void);
 /* tests (input step "online stall MS"): this game stands still MS milliseconds, nothing read or sent */
 void portStateSyncTestStall(int ms);
+/* tests (input step "online enemy_to_seat"): $TTYD_SYNC_ENEMY_TO_SEAT's enemy put now (its frame 0: this step) */
+void portStateSyncTestEnemyToSeat(void);
 int portStateSyncPhase(void);
 const char* portStateSyncCode(void); /* the room's code as shown (K7P2-QX9M), "" when not in a room */
 int portStateSyncPort(void);         /* hosting by address: the port, 0 otherwise */
@@ -448,7 +498,7 @@ int portStateSyncHostPick(void);
  * player into the room (a co-op guest or a watcher after the host, a scene's pull): the other player's
  * place there, 1; 0 the game's own (0, 0, 0). Without it Mario stood at the room's origin for the first
  * frames, and a script that waits for him past a line took him there: tik_01's Goomba bullies' scene
- * played in a co-op guest's copy of the room alone (nm51f l51-051) */
+ * played in a co-op guest's copy of the room alone) */
 int portStateSyncArrivePlace(const char* map, float* x, float* y, float* z);
 /* The room list (the relay's: docs/ONLINE_RELAY.md): the next room this game
  * hosts is listed under this name, open to anyone (NULL: not listed; $TTYD_SYNC_LIST=<name> in
@@ -541,7 +591,27 @@ void portStateSyncLaunch(int host, int byAddress, const char* code, int port, in
    the messages' layouts change and it doesn't; after the bump, "sync_protocol.py --update" writes its
    record (tests/port/sync_protocol.txt) again. (0: a build from before it, which compared whole build
    strings: always older.) */
-#define PORT_SYNC_PROTOCOL 8 /* (8, 0.6.0: co-op pings are a message, SS_R_PING (39), not pad bits.
+#define PORT_SYNC_PROTOCOL 13 /* (13: remake_quality each device's own (never a session rule); the hello's links (what the guest's device has linked) and match (the host's
+                                luigi_partners, pm64_partners and Pixls settings, Hello 592 bytes): a guest whose
+                                switches differ takes the host's for the session instead of being refused; only a
+                                game the guest hasn't linked, or user mods, still refuse.
+                                12: Luigi's partners as members 29..34: the Change Partner kind's friend bits (pm64.h
+                                PM64_BTL_LUIGI, the battle choice's partyKind taken up to 0x7FFF), worn members and
+                                players 3 and 4's fighters up to 34, their looks PORT_LOOK_LUIGI + f on the seats, the
+                                "luigip" token in the hello's mods (every player the same).
+                                11: players 3 and 4's field actions: a first strike (PORT_COOP_ACT_STRIKE) and
+                                Goombella's Tattle (PORT_COOP_ACT_ABILITY from seats 3 and 4); the partner relay's
+                                free switch on their turns (decided by each game alike, nothing more crosses);
+                                players 3 and 4's own fighters (Go.extras, 56 bytes, LateGo 64; SnapUnit.role;
+                                Invite.extraKind, 2740) and field moves (ABILITY from seats 3 and 4, held per seat,
+                                the baton seat (portCoopBatonSeat) in the seats' word, C_SEATS v[4] bits 25-27);
+                                "four_fighters" and "coop_moves" the session's rules.
+                                10: unified party members / standalone partners state sync layout.
+                                 9: a shared battle's invitation carries its entry manifest (the story follower, the
+                                enemies' unit types: Invite, 2712 bytes) and a game that can't build exactly that
+                                watches from the field (B_DECLINE data[0] why); with three or four players the
+                                partner's turns go round players 2-4 by the battle's turn count (the partner relay).
+                                8, 0.6.0: co-op pings are a message, SS_R_PING (39), not pad bits.
                                 7, 0.6.0: the Playbill's title in PlayerMsg, 568 bytes (536 before).
                                 6, 0.6.0: playing together the host's world is the only one: a guest sends no
                                 progress, keeps a mirror of the host's world from its deltas (SS_R_WORLD: absolute
@@ -715,12 +785,27 @@ void ssNetSendToNow(int player, int type, const void* p, size_t n);
 /* a room's pace to that player (statesync_net_pc.c "a room's batches"): the frames places, lists and
  * acknowledgements may wait for its next relay message (0: every 3 frames); watch: a watcher's link */
 void ssNetPace(int player, int frames, int watch);
+/* a room's light link to that player (0.7.0: its PLAYER words say it takes this game's still places and keep-alive
+ * slower, statesync_pc.c "light places"): its keep-alive backs off, the words that only ride along wait longer for
+ * a batch, and this game waits longer before calling the link poor. After each new key a normal link until that
+ * game says so again (a 0.6.0 game never does) */
+void ssNetLight(int player, int on);
+int ssNetLightLink(int player);
 /* blocks for up to ms waiting for something to arrive (a shared battle's set-up) */
 void ssNetWait(int ms);
 void ssNetSleep(int ms); /* the tests' pace */
 int ssNetRandom(void* out, size_t n); /* n bytes of the system's randomness (a room's code's source); 0 none */
 /* a game ending: pumps until every reliable message is acknowledged (at most ms) */
 void ssNetDrain(int ms);
+void portStateSyncMatchLine(char* out, size_t cap); /* (0.7.0) "Paper Cut V, US disc, mods: none, ..." */
+void ssNetRelayNote(const char* word); /* (0.7.0) a play count for the relay's health page ("note WORD") */
+/* protocol 13: a guest's settings taken from the host's hello for the session (Luigi's partners, the Paper Mario 64
+   partners, Pixls: statesync_net_pc.c joinAdopt), the player's own back when the session ends or is refused; the
+   list (key, this player's own, the host's) for the Online page's Rules; the one notice per session */
+void ssNetJoinAdoptBack(const char* why);
+int ssNetJoinAdoptCount(void);
+const char* ssNetJoinAdoptAt(int i, int* own, int* host);
+void ssNetHostSettingsNotice(void);
 int ssNetRttMs(int player);   /* the last round trip to that player (the host's guests, a guest's host), -1 none */
 /* the connection's state for online_status_pc.c: ms since anything came from that player (-1 not linked); the
    protocol this game plays (this game's own way out down: ssNetSelfDown, below) */
@@ -768,6 +853,7 @@ void ssNetResumeSet(uint64_t nonce, const char* ticket, int asPeer, const uint64
    game's room is listed under ("" none) */
 void ssNetHandoffHold(int on);
 int ssNetHandoffClosed(void);
+unsigned ssNetReplaced(void);
 const char* ssNetListName(void);
 /* a player said they stepped away (a phone's app in the background) and hasn't said they're back (the
    game's side, statesync_coop_pc.inc): a shared battle plays their units at once */
@@ -844,7 +930,9 @@ typedef struct SsGhostPose {
     int chr;     /* the player's Play as pick (port/luigi.h; 0 Mario) */
     int costume; /* the player's costume (portCostumeCurrent: 0 none) */
     int pm64;    /* the partner's: the Paper Mario 64 partner in its place (port/pm64.h), 0 none; a co-op host's
-                    follower or companion: its look, a Pixl too (PORT_LOOK_PIXL + i, port/spm.h) */
+                    follower or companion: its look, a Pixl too (PORT_LOOK_PIXL + i, port/spm.h) or one of Luigi's
+                    partners (PORT_LOOK_LUIGI + f, port/superluigi.h; the partner out with a player wearing him needs
+                    none: the place's model is his then, its name in model) */
 } SsGhostPose;
 /* other: which other player (0..SS_PLAYERS-2, the statesync_pc.c's order); which: 0 the player,
    1 the partner, 2 Brothers mode's Luigi */
@@ -865,6 +953,7 @@ void ssBattleFrame(unsigned frame, int peerHere);
 void ssBattleRel(int from, int type, const uint8_t* p, size_t n);
 int ssBattleApplyPad(struct PADStatus* pads);
 int ssBattleBusy(void);
+int portStateSyncBattleFollow(uint32_t* id, int* watching); /* the follow lines: shared battle state, id */
 int ssBattlePullArrive(const char* map, float* x, float* y, float* z); /* a scene's pull's place in map, 1 */
 unsigned ssBattleStageDrifts(void); /* a shared battle's stage apart from player 1's at two steps in a row (healed) */
 int ssBattleHeld(void);  /* a shared battle or scene asked for, under way or waiting (its player kept) */
@@ -933,7 +1022,25 @@ void ssBattleSendTo(unsigned mask, int type, const void* p, size_t n);
    who plays a battle's partner unit */
 void portCoopBattleCompanions(int players, const int* forms);
 int portCoopBattleCompanion(int wanted, int partner, int taken);
+/* second_player_pc.c: the partner (a plain member, 1-7) player 3 or 4 walks in this game's field as their
+   companion, 0 none (no companion, a lent one, the story's own follower); the companion (a follower form) a shared
+   battle gave player 3 or 4, 0 none */
+int portCoopFieldCompanion(int player);
+int portCoopBattleCompanionOf(int player);
 int portSecondPlayerPartnerOwner(const void* unit);
+/* second_player_pc.c, the partner relay (a battle of three or four players, online or on one computer,
+   docs/PLAYERS.md): the rule holds for a battle of that many players (not Brothers mode, Own partners or a versus
+   fight); and the character (1 to 3: players 2, 3 and 4's) whose turn with the partner it is now, `ahead` turns on,
+   by the battle's turn count (the same in every game: no message), 0 when no relay runs. Switch: on player 3's or
+   4's turn the partner unit's command (wp, unit: BattleWork, BattleUnit) opens with their companion's kind to change
+   to at no cost, 0 none; FieldPartner: the battle's end, Mario's partner (1-7) to give back, -1 the game's own;
+   NoticeBattle: a notice over the picture that also shows in a battle (the relay's turns; made: already the game's
+   text) */
+int portCoopPartnerRelayRule(int players);
+int portCoopPartnerRelay(int ahead);
+int portCoopRelaySwitch(const void* wp, const void* unit);
+int portCoopRelayFieldPartner(void);
+void portCoopNoticeBattle(const char* text, int made);
 void ssProgressRebase(void); /* this game's progress as it is now is the shadow's: nothing of it sent */
 /* a co-op guest: its story flags and words changed for that many frames aren't sent (its script went past a fight
    the host's game fights or won: the host's flags are the world's; its digest asks for them if they differ) */

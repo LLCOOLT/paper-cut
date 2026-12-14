@@ -42,6 +42,8 @@ static struct {
     uint32_t hostSession;
     unsigned long long hash;
     unsigned asked;    /* the frame the host's whole world was last asked for */
+    uint32_t saidRev;
+    unsigned saidAt;
     unsigned mismatches;
     unsigned undoneAt[8]; /* the frame each kind's undoing was last logged */
     unsigned undone[8];   /* undone since */
@@ -56,7 +58,11 @@ static struct {
     unsigned refused; /* progress a guest playing together sent (a protocol error: a newer guest never does) */
 } W;
 
-/* the world is the host's now: playing together (no mode lending a loadout, no party game) */
+static int worldHasMirror(void) {
+    return W.have;
+}
+
+/* the host's world is the host's now: playing together (no mode lending a loadout, no party game) */
 static int worldOn(void) {
     return G.on && ssNetConnected() && coopTogether() && !modeHold();
 }
@@ -210,10 +216,14 @@ static void worldFlush(WorldOut* o) {
     o->ops = 0;
 }
 
-static void worldOp(WorldOut* o, uint8_t op, const void* p, size_t n) {
+static void worldReserve(WorldOut* o, size_t n) {
     if (o->n + 1 + n > sizeof(o->buf)) {
         worldFlush(o); /* (a delta that doesn't fit one message: the next revision takes the rest) */
     }
+}
+
+static void worldOp(WorldOut* o, uint8_t op, const void* p, size_t n) {
+    worldReserve(o, n);
     o->buf[o->n] = op;
     memcpy(o->buf + o->n + 1, p, n);
     o->n += 1 + n;
@@ -260,25 +270,31 @@ static void worldOut(void) {
     o->ops = 0;
     for (i = 0; i < 0x100; i++) {
         if (now->gswf[i] != s->gswf[i]) {
+            worldReserve(o, 6);
             s->gswf[i] = now->gswf[i];
             worldOp16x32(o, W_GSWF, i, now->gswf[i]);
         }
     }
     for (i = 1; i < 0x800; i++) {
         if (now->gsw[i] != s->gsw[i]) {
-            s->gsw[i] = now->gsw[i];
             if (!ownWord(i)) {
+                worldReserve(o, 3);
+                s->gsw[i] = now->gsw[i];
                 worldOp16x8(o, W_GSW, i, now->gsw[i]);
+            } else {
+                s->gsw[i] = now->gsw[i];
             }
         }
     }
     if (now->gsw0 != s->gsw0) {
+        worldReserve(o, 4);
         ssLog("story GSW(0) %d -> %d here: sent", s->gsw0, now->gsw0);
         s->gsw0 = now->gsw0;
         worldOp(o, W_GSW0, &now->gsw0, 4);
     }
     if (memcmp(now->area, s->area, 4) != 0) {
         /* (a new area: its flags whole, from nothing) */
+        worldReserve(o, 4);
         memcpy(s->area, now->area, 4);
         memset(s->lswf, 0, sizeof(s->lswf));
         memset(s->lsw, 0, sizeof(s->lsw));
@@ -286,12 +302,14 @@ static void worldOut(void) {
     }
     for (i = 0; i < 0x10; i++) {
         if (now->lswf[i] != s->lswf[i]) {
+            worldReserve(o, 6);
             s->lswf[i] = now->lswf[i];
             worldOp16x32(o, W_LSWF, i, now->lswf[i]);
         }
     }
     for (i = 0; i < 0x400; i++) {
         if (now->lsw[i] != s->lsw[i]) {
+            worldReserve(o, 3);
             s->lsw[i] = now->lsw[i];
             worldOp16x8(o, W_LSW, i, now->lsw[i]);
         }
@@ -301,6 +319,7 @@ static void worldOut(void) {
             if (now->count[l][id] != s->count[l][id]) {
                 uint8_t b[4];
                 const int16_t v = (int16_t)id;
+                worldReserve(o, 4);
                 ssLog("item %d %+d here (list %d): sent", id, (int)now->count[l][id] - (int)s->count[l][id], l);
                 s->count[l][id] = now->count[l][id];
                 b[0] = (uint8_t)l;
@@ -312,6 +331,7 @@ static void worldOut(void) {
     }
     if (now->coins != s->coins || now->starPieces != s->starPieces || now->shines != s->shines) {
         int16_t c[3];
+        worldReserve(o, sizeof(c));
         ssLog("coins %+d, star pieces %+d, shines %+d here: sent", now->coins - s->coins,
               now->starPieces - s->starPieces, now->shines - s->shines);
         s->coins = now->coins;
@@ -323,6 +343,7 @@ static void worldOut(void) {
         worldOp(o, W_COUNTS, c, sizeof(c));
     }
     if (memcmp(&now->stats, &s->stats, sizeof(Stats)) != 0) {
+        worldReserve(o, sizeof(Stats));
         s->stats = now->stats;
         worldOp(o, W_STATS, &now->stats, sizeof(Stats));
     }
@@ -366,6 +387,14 @@ static void worldHaveRel(int from, const uint8_t* p, size_t n) {
         return; /* (the session's own snapshot comes once there's a file's world) */
     }
     if (rev != 0 && rev == W.outRev && session == W.session && hash == worldHash(&G.shadow)) {
+        uint8_t ack[WORLD_HDR];
+        uint16_t ops = 0;
+        memcpy(ack, &W.outRev, 4);
+        memcpy(ack + 4, &W.outRev, 4);
+        memcpy(ack + 8, &hash, 8);
+        memcpy(ack + 16, &ops, 2);
+        memcpy(ack + 18, &W.session, 4);
+        ssNetSendRelTo(from, SS_R_WORLD, ack, sizeof(ack));
         ssLog("world: player %d holds rev %u: in step", from, rev);
         return;
     }
@@ -396,23 +425,25 @@ static void worldAskWhole(const char* why) {
 }
 
 /* a guest's session with the host began: what its mirror holds */
-static void worldHello(void) {
-    static uint32_t sSaidRev;
-    static unsigned sSaidAt;
+static void worldHelloForce(int force) {
     uint8_t m[16];
     const uint32_t rev = W.have ? W.rev : 0;
     if (ssNetIsHost() || ssNetMe() < 2) {
         return;
     }
-    if (sSaidAt != 0 && sSaidRev == rev && G.frame - sSaidAt < 60) {
+    if (!force && W.saidAt != 0 && W.saidRev == rev && G.frame - W.saidAt < 60) {
         return; /* (said this frame or just now: the session's start and the file's both ask) */
     }
-    sSaidRev = rev;
-    sSaidAt = G.frame;
+    W.saidRev = rev;
+    W.saidAt = G.frame;
     memcpy(m, &rev, 4);
     memcpy(m + 4, &W.hash, 8);
     memcpy(m + 12, &W.hostSession, 4);
     ssNetSendRelTo(1, SS_R_WHAVE, m, sizeof(m));
+}
+
+static void worldHello(void) {
+    worldHelloForce(0);
 }
 
 /* a guest: a new session with the host (not one resumed): the reliable stream starts again, so the deltas sent
@@ -420,7 +451,7 @@ static void worldHello(void) {
 static void worldSessionNew(void) {
     W.stale = W.have;
     if (W.have) {
-        worldHello(); /* (what it holds: the host sends the deltas after it, or the whole world) */
+        worldHelloForce(1); /* (what it holds: the host sends the deltas after it, or the whole world) */
     }
 }
 
@@ -821,6 +852,7 @@ static void worldRel(const uint8_t* p, size_t n) {
             return;
         }
         W.stale = 0;
+        C.took = 1;
     }
     if (session != W.hostSession || base != W.rev) {
         if (session == W.hostSession && (int32_t)(rev - W.rev) <= 0) {
@@ -829,6 +861,7 @@ static void worldRel(const uint8_t* p, size_t n) {
         W.mismatches++;
         ssLog("WORLD MISMATCH rev %u: its base %u isn't this mirror's rev %u%s", rev, base, W.rev,
               session != W.hostSession ? " (another host's session)" : "");
+        resyncWorldMismatch(); /* (not healed in a few seconds: the whole state again, statesync_resync_pc.inc) */
         worldAskWhole("a delta out of order");
         return;
     }
@@ -843,6 +876,7 @@ static void worldRel(const uint8_t* p, size_t n) {
               (unsigned)ops);
         sMismatched = W.mirror;
         sMismatchKept = 1;
+        resyncWorldMismatch();
         worldAskWhole("the mirror's hash differs");
         return;
     }
@@ -859,6 +893,9 @@ static void worldSnapRel(const uint8_t* p, size_t n) {
     memcpy(&rev, p, 4);
     memcpy(&session, p + 4, 4);
     memcpy(&hash, p + 8, 8);
+    if (resyncSnapDropped()) {
+        return;
+    }
     if (sMismatchKept) {
         static Progress sHost;
         memcpy(&sHost, p + 16, sizeof(Progress));
@@ -889,6 +926,7 @@ static void worldSnapRel(const uint8_t* p, size_t n) {
     readProgress(&G.shadow);
     ssLog("world: the host's whole world taken at rev %u (story %d%s)", rev, W.mirror.gsw0,
           worldOn() ? "" : "; playing apart here for now");
+    resyncWorldTaken();
     worldPinFrame();
 }
 

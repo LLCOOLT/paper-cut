@@ -924,7 +924,7 @@ void portIceTick(int link, int player, int linked, unsigned frame, unsigned long
         return;
     }
     /* the packets in */
-    for (;;) {
+    for (int iter = 0; iter < RING; iter++) {
         Dgram d;
         int got = 0;
         const unsigned epoch = s->epoch;
@@ -1021,7 +1021,7 @@ void portIceSignalIn(int link, const uint8_t* p, size_t n) {
                 return;
             }
             if (s->phase != IDLE) {
-                dropAgent(s); /* (a newer try: the old one's over) */
+                endTry(s, "the host started a new try", 0, now); /* (a newer try: the old one's over) */
             }
             s->gen = h.gen;
             s->tries++;

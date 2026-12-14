@@ -12,6 +12,7 @@
 #include "port/save_files.h"
 #include "port/settings.h"
 #include "port/statesync.h"
+#include "port/file_write.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,8 +151,15 @@ int portCoopCopyWrite(const char* hostName, const char* room, const uint8_t* ima
         removePath(tmp);
         return 0;
     }
-    fflush(f);
-    fclose(f);
+    if (fflush(f) != 0) {
+        fclose(f);
+        removePath(tmp);
+        return 0;
+    }
+    if (fclose(f) != 0) {
+        removePath(tmp);
+        return 0;
+    }
     if (!replaceFile(tmp, path)) {
         removePath(tmp);
         return 0;
@@ -166,9 +174,9 @@ int portCoopCopyWrite(const char* hostName, const char* room, const uint8_t* ima
         /* the host's name as it is ("Test Host", not the file's "Test_Host"), for the menus that offer it */
         char named[1040];
         snprintf(named, sizeof(named), "%s" NAME_EXT, path);
-        if ((f = openPath(named, "wb")) != NULL) {
+        if ((f = portFileWriteOpen(named, "wb")) != NULL) { /* (to .tmp, renamed over it once whole) */
             fputs(hostName != NULL && hostName[0] != '\0' ? hostName : name, f);
-            fclose(f);
+            portFileWriteClose(f, named);
         }
     }
     return 1;
@@ -373,6 +381,9 @@ static void infoFor(const char* dir, const char* name, long long mtime, int take
 int portCoopCopyList(PortCoopCopyInfo* out, int max) {
     char dir[768], path[1024], taken[1040];
     int n = 0, i, j;
+    if (out == NULL || max <= 0) {
+        return 0;
+    }
 #ifdef _WIN32
     wchar_t w[1024];
     WIN32_FIND_DATAW fd;
@@ -385,14 +396,33 @@ int portCoopCopyList(PortCoopCopyInfo* out, int max) {
     do {
         char name[512];
         ULARGE_INTEGER t;
-        if (n >= max || WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, sizeof(name), NULL, NULL) <= 0 ||
+        PortCoopCopyInfo item;
+        long long mtime;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+            WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, sizeof(name), NULL, NULL) <= 0 ||
             strlen(name) >= sizeof(out[0].file)) {
             continue;
         }
         snprintf(taken, sizeof(taken), "%s/%s" TAKEN_EXT, dir, name);
         t.LowPart = fd.ftLastWriteTime.dwLowDateTime;
         t.HighPart = fd.ftLastWriteTime.dwHighDateTime;
-        infoFor(dir, name, (long long)(t.QuadPart / 10000000ull) - 11644473600ll, exists(taken), &out[n++]);
+        mtime = (long long)(t.QuadPart / 10000000ull) - 11644473600ll;
+        infoFor(dir, name, mtime, exists(taken), &item);
+        if (n < max) {
+            out[n++] = item;
+            for (j = n - 1; j > 0 && out[j].mtime > out[j - 1].mtime; j--) {
+                PortCoopCopyInfo tmp = out[j];
+                out[j] = out[j - 1];
+                out[j - 1] = tmp;
+            }
+        } else if (mtime > out[max - 1].mtime) {
+            out[max - 1] = item;
+            for (j = max - 1; j > 0 && out[j].mtime > out[j - 1].mtime; j--) {
+                PortCoopCopyInfo tmp = out[j];
+                out[j] = out[j - 1];
+                out[j - 1] = tmp;
+            }
+        }
     } while (FindNextFileW(h, &fd));
     FindClose(h);
 #else
@@ -402,28 +432,38 @@ int portCoopCopyList(PortCoopCopyInfo* out, int max) {
     if ((d = opendir(dir)) == NULL) {
         return 0;
     }
-    while ((e = readdir(d)) != NULL && n < max) {
+    while ((e = readdir(d)) != NULL) {
         struct stat st;
+        PortCoopCopyInfo item;
         const size_t len = strlen(e->d_name);
         if (len < 5 || strcmp(e->d_name + len - 4, COPY_EXT) != 0 || len >= sizeof(out[0].file)) {
             continue;
         }
         snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
         snprintf(taken, sizeof(taken), "%s" TAKEN_EXT, path);
-        if (stat(path, &st) != 0) {
+        if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
             continue;
         }
-        infoFor(dir, e->d_name, (long long)st.st_mtime, exists(taken), &out[n++]);
+        infoFor(dir, e->d_name, (long long)st.st_mtime, exists(taken), &item);
+        if (n < max) {
+            out[n++] = item;
+            for (j = n - 1; j > 0 && out[j].mtime > out[j - 1].mtime; j--) {
+                PortCoopCopyInfo tmp = out[j];
+                out[j] = out[j - 1];
+                out[j - 1] = tmp;
+            }
+        } else if (item.mtime > out[max - 1].mtime) {
+            out[max - 1] = item;
+            for (j = max - 1; j > 0 && out[j].mtime > out[j - 1].mtime; j--) {
+                PortCoopCopyInfo tmp = out[j];
+                out[j] = out[j - 1];
+                out[j - 1] = tmp;
+            }
+        }
     }
     closedir(d);
 #endif
-    for (i = 1; i < n; i++) { /* newest first */
-        for (j = i; j > 0 && out[j].mtime > out[j - 1].mtime; j--) {
-            PortCoopCopyInfo t = out[j];
-            out[j] = out[j - 1];
-            out[j - 1] = t;
-        }
-    }
+    (void)i;
     return n;
 }
 

@@ -34,15 +34,8 @@ namespace {
 
 std::string prefsPath() { return std::string(portSettingsUserPath()) + "/online.txt"; }
 
-bool writeFile(const std::string& path, const std::string& data) {
-  SDL_IOStream* io = SDL_IOFromFile(path.c_str(), "wb");
-  if (io == nullptr) {
-    return false;
-  }
-  const bool ok = SDL_WriteIO(io, data.data(), data.size()) == data.size();
-  SDL_CloseIO(io);
-  return ok;
-}
+// (whole or not at all: a full disk keeps the old file)
+bool writeFile(const std::string& path, const std::string& data) { return portfile::writeAll(path, data); }
 
 // a player's name as the room shows it: at most 24 bytes of whole UTF-8 characters, up to the first control
 // character; "Player" when nothing's left (the game's keyboard takes 24 too; the room's names 31)

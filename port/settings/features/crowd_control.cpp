@@ -320,7 +320,12 @@ private:
       std::string error;
       if (source->connect(error)) {
         std::vector<port_crowd::ChatMessage> messages;
+        bool arriving = false; // (logged once a connection: proof the chat is read, without its words)
         while (!mStop && source->read(messages, error)) {
+          if (!arriving && !messages.empty()) {
+            arriving = true;
+            std::printf("[crowd] %s: chat messages are coming in\n", port_crowd::platformId(mPlatform));
+          }
           for (const port_crowd::ChatMessage& m : messages) {
             heard(m.user, m.text);
           }

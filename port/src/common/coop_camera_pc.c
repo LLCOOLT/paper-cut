@@ -21,6 +21,8 @@
  * frame's shape only picks the halves, which change nothing but the picture), and what each view shows. */
 #include "driver/camdrv.h"
 #include "driver/hitdrv.h"
+#include "driver/mapdrv.h"
+#include "driver/mobjdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_sbr.h"
 #include "mario/mariost.h"
@@ -28,6 +30,7 @@
 #include "system.h"
 #include "wide_x.h"
 #include "port/brothers.h"
+#include "port/p2_window.h"
 #include "port/labs.h"
 #include "port/coop_camera.h"
 #include "port/replay.h"
@@ -37,6 +40,7 @@
 #include "port/view.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define PAN_MAX 150.0f     /* units the target may move from Mario toward the group */
@@ -202,7 +206,47 @@ static struct {
     unsigned stamp; /* gp->retraceCount of the last step (the camera follows Mario then) */
 } sSplit;
 
+static int* sP2WinSetting;
+static struct {
+    Spring off[3];
+    int active;
+    unsigned stamp;
+} sP2Win;
+
+int portP2WindowSetting(void) {
+    if (sP2WinSetting == NULL) {
+        sP2WinSetting = portSettingsDeclare("p2_window", 0, 0, 1);
+    }
+    return *sP2WinSetting != 0 && !portStateSyncOn();
+}
+
+int portP2WindowActive(void) {
+    return portP2WindowSetting() && sP2Win.active && gp != NULL && !gp->inBattle &&
+           gp->retraceCount - sP2Win.stamp <= 2u && portSplitScreenDrawAllowed();
+}
+
+int portP2WindowShift(float viewShift[3]) {
+    const CameraEntry* cam;
+    int r;
+    viewShift[0] = viewShift[1] = viewShift[2] = 0.0f;
+    if (!portP2WindowActive()) {
+        return 0;
+    }
+    cam = camGetPtr(CAMERA_3D);
+    if (cam == NULL) {
+        return 0;
+    }
+    for (r = 0; r < 3; r++) {
+        viewShift[r] = cam->view[r][0] * sP2Win.off[0].x + cam->view[r][1] * sP2Win.off[1].x +
+                       cam->view[r][2] * sP2Win.off[2].x;
+    }
+    return 1;
+}
+
 int portSplitScreenSetting(void) {
+    if (portP2WindowSetting()) {
+        return 0; /* Player 2 in their own window supersedes in-window split screen */
+    }
     if (sSplitSetting == NULL) {
         sSplitSetting = portSettingsDeclare("split_screen", 0, 0, 1);
     }
@@ -471,6 +515,29 @@ void portCoopCamera(float* x, float* y, float* z, int followY) {
         } else {
             sGuestFall.seen = 0;
         }
+    } else if (portP2WindowSetting() && mode != MODE_GUEST) {
+        float pts[4][3];
+        const int n = portCoopFramePoints(pts, 4);
+        sP2Win.stamp = gp->retraceCount;
+        if (n > 0 && !gp->inBattle) {
+            const Vec m = marioGetPtr()->position;
+            float avg[3] = {0.0f, 0.0f, 0.0f};
+            int i;
+            for (i = 0; i < n; i++) {
+                avg[0] += pts[i][0] - m.x;
+                avg[1] += pts[i][1] - m.y;
+                avg[2] += pts[i][2] - m.z;
+            }
+            for (k = 0; k < 3; k++) {
+                const float target = avg[k] / (float)n;
+                const float c = 2.0f * sqrtf(SPLIT_FOLLOW_K);
+                sP2Win.off[k].v += SPLIT_FOLLOW_K * (target - sP2Win.off[k].x) - c * sP2Win.off[k].v;
+                sP2Win.off[k].x += sP2Win.off[k].v;
+            }
+            sP2Win.active = 1;
+        } else {
+            sP2Win.active = 0;
+        }
     } else if (portCoopCameraFit()) {
         float pts[4][3];
         const int n = portCoopFramePoints(pts, 4);
@@ -633,6 +700,389 @@ void portCoopFallReset(int slot) {
     }
 }
 
+/* --- walls as solid as Mario's for the characters players walk ---
+ *
+ * The game's partner move (party_move.c partyMoveMain, the hop's partyJumpFrontMove) was made for a follower on
+ * Mario's footmarks: one ray straight ahead from the body's middle, and on a hit a slide along that wall with no
+ * second look, nor any push out of the walls around in the air. A player's stick held into a corner (two walls)
+ * slid it along the first wall into the second a little each frame, and hops (no push-out at all in the air) took it
+ * on through: Luigi and player 2's partner left the room (Hooktail Castle's gon_04, a playtest of 0.7.0). Here, after
+ * the game's move each field frame: the step swept from where it was (stopped half a body from the first wall, the
+ * rest slid along it and swept again: the corner's second wall), then pushed out of every wall nearer than half its
+ * width, at three heights; walls are Mario's (he walks through an exit's doorway onto its road, and so may they:
+ * the fall watch and the picture's edge have them there, as before). The game's logic runs at 60 a second whatever the picture's rate (an
+ * in-between frame moves nothing), so the same at 60, 120 or 144. */
+
+#define WALL_LOW 11.0f          /* the lowest ray above the feet (Mario's: a step under it is walked up) */
+#define WALL_NY 0.7071f         /* a surface leaning more than 45 degrees from upright is a floor or slope */
+#define WALL_SPOKES 16
+#define WALL_PASSES 4
+#define WALL_STUCK 45           /* field frames left inside a wall (pushed out short) before it is put back */
+#define ROOM_MARGIN 40.0f       /* past the room's collision by this much: outside it */
+#define INSIDE_REACH 400.0f     /* how far the inside test looks round */
+#define INSIDE_BACKS 8          /* of WALL_SPOKES looks, this many (and more than meet a face) meet a back first */
+#define INSIDE_FRAMES 20        /* ... this many frames in a row: put back */
+
+static struct {
+    char map[16];
+    int known;
+    float lo[3], hi[3];
+} sRoom;
+
+static struct {
+    int stuck;  /* frames in a row pushed out short */
+    int walled; /* frames in a row a wall was between it and where it was */
+    int inside; /* frames in a row inside solid ground (insideSolid) */
+    int frames; /* walked frames (the trace's clock) */
+    int clipAt; /* $TTYD_COOP_CLIP_AT's frame (tests), done once */
+} sSolid[4];
+
+/* the walls Mario's own walk is held by (mario_hit.c chkfilterVec, less the exits' doorways his wall checks pass,
+ * marioChkBero) */
+static BOOL solidFilter(HitCheckQuery* query, HitEntry* entry) {
+    MapObjectEntry* mobj;
+    (void)query;
+    if (entry->attributes & (HIT_ATTR_ALWAYS_SOLID | HIT_ATTR_TUBE_PASS)) {
+        return TRUE;
+    }
+    if (entry->attributes & (HIT_ATTR_PASS_THROUGH | HIT_ATTR_PARTY_PASS)) {
+        return FALSE;
+    }
+    if (!(entry->attributes & HIT_ATTR_MOBJ)) {
+        return TRUE;
+    }
+    mobj = mobjHitObjPtrToPtr(entry);
+    if (mobj != NULL && (!strcmp(mobj->animName, "MOBJ_HiddenHatenaBlock") ||
+                         !strcmp(mobj->animName, "MOBJ_HiddenBadgeBlock") ||
+                         !strcmp(mobj->animName, "MOBJ_Hidden10CountBlock"))) {
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* a wall along (dx, dz) (a unit) from (x, y, z) within *dist: 1, *dist its distance, *nx *nz its normal flat */
+static int wallAt(float x, float y, float z, float dx, float dz, float* dist, float* nx, float* nz) {
+    HitCheckQuery q;
+    float len;
+    memset(&q, 0, sizeof(q));
+    q.targetPos = (Vec){x, y, z};
+    q.targetDir = (Vec){dx, 0.0f, dz};
+    q.targetDistance = *dist;
+    if (hitCheckVecFilter(&q, solidFilter) == NULL || fabsf(q.hitNormal.y) > WALL_NY) {
+        return 0;
+    }
+    len = hypotf(q.hitNormal.x, q.hitNormal.z);
+    if (len < 0.001f || q.targetDistance < 0.0f) {
+        return 0;
+    }
+    *dist = q.targetDistance;
+    *nx = q.hitNormal.x / len;
+    *nz = q.hitNormal.z / len;
+    if (*nx * dx + *nz * dz > 0.0f) {
+        *nx = -*nx; /* (toward the ray's start: a wall seen from its back) */
+        *nz = -*nz;
+    }
+    return 1;
+}
+
+/* Inside solid ground (a block's inside, behind a room's wall): looking round at the body's middle, the nearest wall
+ * along most looks turns its back to it. The map's walls are one-sided (seen only from the floor they bound, as the
+ * rays see them), so each look is made both ways: out from the body (a face turned toward it) and back toward it from
+ * INSIDE_REACH away (a face turned away from it, between); the nearer decides */
+static int insideSolid(float x, float y, float z) {
+    int i, backs = 0, faces = 0;
+    for (i = 0; i < WALL_SPOKES; i++) {
+        HitCheckQuery q;
+        float s, c, out = -1.0f, in = -1.0f;
+        sincosf(&s, &c, (360.0f / WALL_SPOKES) * (float)i);
+        memset(&q, 0, sizeof(q));
+        q.targetPos = (Vec){x, y, z};
+        q.targetDir = (Vec){s, 0.0f, c};
+        q.targetDistance = INSIDE_REACH;
+        if (hitCheckVecFilter(&q, solidFilter) != NULL) {
+            out = q.targetDistance;
+        }
+        memset(&q, 0, sizeof(q));
+        q.targetPos = (Vec){x + s * INSIDE_REACH, y, z + c * INSIDE_REACH};
+        q.targetDir = (Vec){-s, 0.0f, -c};
+        q.targetDistance = INSIDE_REACH;
+        if (hitCheckVecFilter(&q, solidFilter) != NULL) {
+            in = INSIDE_REACH - q.targetDistance; /* (its distance from the body) */
+        }
+        if (in >= 0.0f && (out < 0.0f || in < out - 0.5f)) {
+            backs++;
+        } else if (out >= 0.0f) {
+            faces++;
+        }
+    }
+    return backs >= INSIDE_BACKS && backs > faces;
+}
+
+/* the heights above the feet a body of height h is tested at: Mario's two (11 and h - 1) and its middle */
+static int wallHeights(float h, float* out) {
+    int n = 0;
+    out[n++] = WALL_LOW;
+    if (0.5f * h > WALL_LOW + 2.0f) {
+        out[n++] = 0.5f * h;
+    }
+    if (h - 1.0f > WALL_LOW + 2.0f) {
+        out[n++] = h - 1.0f;
+    }
+    return n;
+}
+
+/* how far from (x, z) along (dx, dz) it may go, up to len, half a body short of the first wall (at the heights over
+ * feet at y and at y2); *nx *nz that wall's normal */
+static float sweepFrom(float x, float y, float y2, float z, float dx, float dz, float len, float half, const float* off,
+                       int nOff, float* nx, float* nz) {
+    float allow = len;
+    int i, k;
+    for (k = 0; k < 2; k++) {
+        const float base = k == 0 ? y : y2;
+        if (k == 1 && fabsf(y2 - y) < 2.0f) {
+            break;
+        }
+        for (i = 0; i < nOff; i++) {
+            float d = len + half, wx, wz;
+            if (wallAt(x, base + off[i], z, dx, dz, &d, &wx, &wz) && d - half < allow) {
+                allow = fmaxf(0.0f, d - half);
+                *nx = wx;
+                *nz = wz;
+            }
+        }
+    }
+    return allow;
+}
+
+/* out of every wall nearer than half: the deepest pushed out along its normal, up to WALL_PASSES times (a corner's two
+ * walls); how far it is still in one after */
+static float pushOut(Vec* pos, float half, const float* off, int nOff) {
+    int pass, i, k;
+    float depth = 0.0f;
+    for (pass = 0; pass <= WALL_PASSES; pass++) {
+        float bestPerp = half, bnx = 0.0f, bnz = 0.0f;
+        for (i = 0; i < WALL_SPOKES; i++) {
+            float s, c;
+            sincosf(&s, &c, (360.0f / WALL_SPOKES) * (float)i);
+            for (k = 0; k < nOff; k++) {
+                float d = half, nx, nz, perp;
+                if (!wallAt(pos->x, pos->y + off[k], pos->z, s, c, &d, &nx, &nz)) {
+                    continue;
+                }
+                perp = d * fabsf(s * nx + c * nz); /* (the wall's distance from the middle, square to it) */
+                if (perp < bestPerp) {
+                    bestPerp = perp;
+                    bnx = nx;
+                    bnz = nz;
+                }
+            }
+        }
+        depth = half - bestPerp;
+        if (depth < 0.05f || pass == WALL_PASSES) {
+            break;
+        }
+        pos->x += bnx * (depth + 0.01f);
+        pos->z += bnz * (depth + 0.01f);
+    }
+    return depth;
+}
+
+/* the room's collision box (its hit objects' triangles); 0 while none is loaded */
+static int roomBox(void) {
+    MapWork* mw = mapGetWork();
+    s32 i, j, k;
+    int any = 0;
+    if (gp == NULL) {
+        return 0;
+    }
+    if (sRoom.known && strncmp(sRoom.map, gp->currentMapName, sizeof(sRoom.map)) == 0) {
+        return 1;
+    }
+    for (k = 0; k < 3; k++) {
+        sRoom.lo[k] = 1e9f;
+        sRoom.hi[k] = -1e9f;
+    }
+    for (i = 0; mw != NULL && i < mw->entries[0].count && i < 2; i++) {
+        MapEntry* map = &mw->entries[i];
+        HitEntry* hit = map->hitEntries;
+        for (j = 0; hit != NULL && j < map->hitNumJoints; j++, hit++) {
+            if ((hit->flags & (HIT_FLAG_DELETED | HIT_FLAG_OFF)) || hit->vectors == NULL ||
+                (hit->attributes & HIT_ATTR_MOBJ)) {
+                continue;
+            }
+            for (k = 0; k < hit->vectorCount; k++) {
+                const HitVector* v = &hit->vectors[k];
+                const Vec* p[3] = {&v->v0, &v->v1, &v->v2};
+                int m;
+                for (m = 0; m < 3; m++) {
+                    sRoom.lo[0] = fminf(sRoom.lo[0], p[m]->x), sRoom.hi[0] = fmaxf(sRoom.hi[0], p[m]->x);
+                    sRoom.lo[1] = fminf(sRoom.lo[1], p[m]->y), sRoom.hi[1] = fmaxf(sRoom.hi[1], p[m]->y);
+                    sRoom.lo[2] = fminf(sRoom.lo[2], p[m]->z), sRoom.hi[2] = fmaxf(sRoom.hi[2], p[m]->z);
+                }
+                any = 1;
+            }
+        }
+    }
+    if (!any) {
+        return 0;
+    }
+    snprintf(sRoom.map, sizeof(sRoom.map), "%s", gp->currentMapName);
+    sRoom.known = 1;
+    return 1;
+}
+
+/* $TTYD_COOP_WALL_TRACE=1 (tests): where the character is, every 20 walked frames. $TTYD_COOP_WALL_KEEP=X0,X1,Z0,Z1,Y1
+ * (tests): the part of the room a row's character must stay in (from X0 to X1, Z0 to Z1, below Y1: the open floor
+ * beside a corner, short of the walls' far sides); each walked frame it is outside it says so (the rows' proof that
+ * nothing got through) */
+static void wallTrace(int slot, const PartyEntry* party) {
+    static int on = -1, keep = -1;
+    static float box[5];
+    const MarioWork* mario = marioGetPtr();
+    const Vec* at = &party->position;
+    if (on < 0) {
+        const char* e = getenv("TTYD_COOP_WALL_TRACE");
+        on = e != NULL && e[0] == '1';
+        e = getenv("TTYD_COOP_WALL_KEEP");
+        keep = e != NULL && sscanf(e, "%f,%f,%f,%f,%f", &box[0], &box[1], &box[2], &box[3], &box[4]) == 5;
+    }
+    if (keep && (at->x < box[0] || at->x > box[1] || at->z < box[2] || at->z > box[3] || at->y > box[4])) {
+        printf("[coopwall] slot %d left the room's open floor at (%.1f, %.1f, %.1f) in %s\n", slot, at->x, at->y,
+               at->z, gp->currentMapName);
+        fflush(stdout);
+    }
+    if (!on || sSolid[slot].frames % 20 != 0 || mario == NULL) {
+        return;
+    }
+    printf("[coopwall] slot %d at (%.1f, %.1f, %.1f) in %s, Mario at (%.1f, %.1f, %.1f)\n", slot, at->x, at->y, at->z,
+           gp->currentMapName, mario->position.x, mario->position.y, mario->position.z);
+    fflush(stdout);
+}
+
+int portCoopSolidStep(int slot, PartyEntry* party, float wasX, float wasY, float wasZ) {
+    float off[3], half, dx, dz, len;
+    int nOff, i;
+    Vec pos;
+    if (slot < 0 || slot >= 4 || party == NULL || gp == NULL || gp->inBattle) {
+        return 0;
+    }
+    if (party->position.x != party->position.x || party->position.z != party->position.z) {
+        return 1; /* (NaN: never a place) */
+    }
+    sSolid[slot].frames++;
+    {
+        /* $TTYD_COOP_CLIP_AT=F:x,y,z (tests): on its Fth walked frame the character is put at (x, y, z) as if it
+           had got through a wall: the fail-safe's row */
+        const char* e = getenv("TTYD_COOP_CLIP_AT");
+        int f;
+        float cx, cy, cz;
+        if (e != NULL && !sSolid[slot].clipAt && sscanf(e, "%d:%f,%f,%f", &f, &cx, &cy, &cz) == 4 &&
+            sSolid[slot].frames >= f) {
+            sSolid[slot].clipAt = 1;
+            party->position = (Vec){cx, cy, cz};
+            wasX = cx, wasY = cy, wasZ = cz;
+            printf("[coopwall] slot %d put at (%.1f, %.1f, %.1f) (TTYD_COOP_CLIP_AT)\n", slot, cx, cy, cz);
+            fflush(stdout);
+        }
+    }
+    {
+        /* $TTYD_COOP_SOLID=0 (tests): the game's own walls alone, as before (the rows' before and after) */
+        static int off = -1;
+        if (off < 0) {
+            const char* e = getenv("TTYD_COOP_SOLID");
+            off = e != NULL && e[0] == '0';
+        }
+        if (off) {
+            wallTrace(slot, party);
+            return 0;
+        }
+    }
+    half = 0.5f * ((party->flags & PARTY_FLAG_PAPER_MODE) ? 6.0f : party->width);
+    if (half < 2.0f) {
+        half = 2.0f;
+    }
+    nOff = wallHeights(party->height, off);
+    pos = party->position;
+    dx = pos.x - wasX;
+    dz = pos.z - wasZ;
+    len = hypotf(dx, dz);
+    if (len > 0.001f && len < 200.0f) {
+        /* the step swept from where it was: no wall passed through */
+        float nx = 0.0f, nz = 0.0f, allow;
+        dx /= len;
+        dz /= len;
+        allow = sweepFrom(wasX, wasY, pos.y, wasZ, dx, dz, len, half, off, nOff, &nx, &nz);
+        if (allow < len) {
+            /* stopped half a body from the wall; the rest slid along it, swept again (a corner's second wall) */
+            float rx = dx * (len - allow), rz = dz * (len - allow), dot = rx * nx + rz * nz, rl;
+            pos.x = wasX + dx * allow;
+            pos.z = wasZ + dz * allow;
+            if (dot < 0.0f) {
+                rx -= dot * nx;
+                rz -= dot * nz;
+            }
+            rl = hypotf(rx, rz);
+            if (rl > 0.001f) {
+                float nx2 = 0.0f, nz2 = 0.0f;
+                const float a2 = sweepFrom(pos.x, wasY, pos.y, pos.z, rx / rl, rz / rl, rl, half, off, nOff, &nx2, &nz2);
+                pos.x += rx / rl * a2;
+                pos.z += rz / rl * a2;
+            }
+        }
+    }
+    /* out of the walls around it (the corner's two included), in the air too */
+    {
+        const float depth = pushOut(&pos, half, off, nOff);
+        sSolid[slot].stuck = depth > 0.5f * half ? sSolid[slot].stuck + 1 : 0;
+    }
+    /* last: never through a wall from where it was (the centre's own line, at its heights) */
+    dx = pos.x - wasX;
+    dz = pos.z - wasZ;
+    len = hypotf(dx, dz);
+    {
+        int crossed = 0;
+        if (len > 0.001f && len < 200.0f) {
+            for (i = 0; i < nOff && !crossed; i++) {
+                float d = len, nx, nz;
+                crossed = wallAt(wasX, wasY + off[i], wasZ, dx / len, dz / len, &d, &nx, &nz);
+            }
+        }
+        if (crossed) {
+            pos.x = wasX;
+            pos.z = wasZ;
+            sSolid[slot].walled++;
+        } else {
+            sSolid[slot].walled = 0;
+        }
+    }
+    party->position.x = pos.x;
+    party->position.z = pos.z;
+    wallTrace(slot, party);
+    /* the fail-safe: somewhere no step takes it */
+    if (roomBox() && (pos.x < sRoom.lo[0] - ROOM_MARGIN || pos.x > sRoom.hi[0] + ROOM_MARGIN ||
+                      pos.z < sRoom.lo[2] - ROOM_MARGIN || pos.z > sRoom.hi[2] + ROOM_MARGIN ||
+                      party->position.y > sRoom.hi[1] + 200.0f)) {
+        printf("[coopwall] slot %d outside the room's collision at (%.1f, %.1f, %.1f) in %s: back beside Mario\n",
+               slot, party->position.x, party->position.y, party->position.z, gp->currentMapName);
+        fflush(stdout);
+        sSolid[slot].stuck = sSolid[slot].walled = 0;
+        return 1;
+    }
+    sSolid[slot].inside =
+        insideSolid(pos.x, party->position.y + 0.5f * party->height, pos.z) ? sSolid[slot].inside + 1 : 0;
+    if (sSolid[slot].stuck > WALL_STUCK || sSolid[slot].walled > 3 || sSolid[slot].inside > INSIDE_FRAMES) {
+        printf("[coopwall] slot %d %s at (%.1f, %.1f, %.1f) in %s: back beside Mario\n", slot,
+               sSolid[slot].inside > INSIDE_FRAMES ? "inside solid ground"
+               : sSolid[slot].stuck > WALL_STUCK  ? "inside a wall"
+                                                  : "walled in",
+               party->position.x, party->position.y, party->position.z, gp->currentMapName);
+        fflush(stdout);
+        sSolid[slot].stuck = sSolid[slot].walled = sSolid[slot].inside = 0;
+        return 1;
+    }
+    return 0;
+}
+
 /* --- online: each guest's yaw --- */
 
 static struct {
@@ -662,6 +1112,14 @@ float portCoopStickYaw(int player, float fallback) {
         return own != 0 ? (float)(own - 1) * (360.0f / 65000.0f) : fallback;
     }
     if (!portCoopRoams(player) || sSeat[seat].wire == 0) {
+        {
+            /* $TTYD_COOP_STICK_YAW (tests): the stick turned by this many degrees more (a row's corner met at its
+               angle, as a turned camera has it) */
+            const char* e = getenv("TTYD_COOP_STICK_YAW");
+            if (e != NULL) {
+                return fallback + (float)atof(e);
+            }
+        }
         return fallback; /* (a guest that sends none: an older release, or its game not in the field) */
     }
     return (float)(sSeat[seat].wire - 1) * (360.0f / 65000.0f);

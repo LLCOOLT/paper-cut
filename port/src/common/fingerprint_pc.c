@@ -12,6 +12,7 @@
  * file, "frame hash map", to compare two runs of the same input; with
  * $TTYD_FINGERPRINT_PARTS, the hash after each part too, the random numbers, the game clock and Mario's and
  * the partner's positions. */
+#include "port/mem_guard.h" /* (portMemGuardQuit: the Aurora backend's) */
 #include "port/file_pc.h"
 #include "battle/battle.h"
 #include "battle/battle_unit.h"
@@ -180,13 +181,22 @@ void portTestEnding(void) {
 void portStateSyncExitDrain(void); /* statesync_pc.c */
 void portStackReport(void);        /* stack_report_pc.c: $TTYD_STACK_REPORT */
 
+/* set by a feature with a file still being written on a thread of its own (Clip that): waits for it */
+void (*gPortTestExitWait)(void);
+
 void portTestExit(int code) {
     if (code == 0) {
         portStateSyncExitDrain(); /* (online: what's on the way delivered before the game goes) */
     }
     portShotSavesWait(5000); /* (a screenshot being saved: written before _Exit ends its thread) */
+    if (gPortTestExitWait != NULL) {
+        gPortTestExitWait(); /* (Clip that's clip being written: port/settings/features/clip_that.cpp) */
+    }
     portStackReport();
     portTestFlush();
+#ifdef TTYD_BACKEND_AURORA
+    portMemGuardQuit(); /* (every test's end: the memory guard's record and "[memory] peak over the run") */
+#endif
     _Exit(code);
 }
 

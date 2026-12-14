@@ -27,6 +27,7 @@
 #include "driver/mobjdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
+#include "evt/evt_cmd.h"
 #include "manager/evtmgr.h"
 #include "mario/mario.h"
 #include "mario/mariost.h"
@@ -76,12 +77,23 @@ typedef struct ListHead {
     uint32_t count;
 } ListHead;
 
+/* an item as this game's room had it, to make it again just so (itemMakeAgain) */
+typedef struct ItemKept {
+    uint16_t have; /* 1: the rest is set */
+    uint16_t type;  /* ItemEntryType */
+    uint16_t flags; /* ItemFlags (its collect flag's kind, no touch) */
+    int32_t collect; /* ItemEntry.collectFlag as kept there (the save flag's own number) */
+    EvtWord evt;     /* its pickup script (the room's own: good while this room is) */
+    float x, y, z;   /* where it was first seen in this room (a pickup lifts it over the player's head first) */
+} ItemKept;
+
 /* what this game had last frame, to see what went */
 typedef struct Seen {
     char name[32];
     int alive;
     int32_t id;
     float x, y, z;
+    ItemKept item; /* (an item's) */
 } Seen;
 
 typedef struct DeadMsg {
@@ -125,7 +137,7 @@ typedef struct RoomSum {
 
 /* what differs, waiting for the next digest to say it again (then it's a drift) */
 enum { D_ENEMY_DEAD = 1, D_OBJ_GONE, D_OBJ_USED, D_OBJ_TELL, D_OBJ_LOST, D_ITEM_GONE, D_ITEM_TELL,
-       D_ITEM_LOST };
+       D_ITEM_LOST, D_ITEM_BACK };
 typedef struct Cand {
     uint32_t hash;
     uint8_t kind, what;
@@ -135,8 +147,16 @@ typedef struct Cand {
 typedef struct GoneRec {
     uint8_t kind; /* SUM_MOBJ, SUM_ITEM; 0 free */
     uint8_t told; /* told again this many times */
+    /* 1: gone by this game's own doing (its player took it, its own event); 0: on the other game's word (taken
+       there, or healed away here as not in the owner's room). Only this game's own is ever told again: one gone
+       on the owner's word and back in the owner's room was made again there (a scene putting it back, a room
+       making it anew), and telling the owner to lose it again broke the owner's room (69d_crump, aji_06: Peach's
+       four potion bottles, put back on the shelf by the host's scene, deleted from the host's game by the
+       guest's "told again"; kpa_03's meat the same). The owner's room is the room: made again here instead */
+    uint8_t own;
     uint32_t hash;
     GoneMsg m;
+    ItemKept item; /* (an item's, when this game had it: to make it again here, D_ITEM_BACK) */
 } GoneRec;
 
 static struct {
@@ -388,7 +408,7 @@ static void puppets(void) {
     for (k = 0; k < R.npcN; k++) {
         const NpcSync* s = &R.npc[k];
         NpcEntry* npc;
-        if ((s->status & 1) || s->model[0] == '\0' || npcNameToPtr_NoAssert(s->name) != NULL) {
+        if (s->name[0] == '\0' || (s->status & 1) || s->model[0] == '\0' || npcNameToPtr_NoAssert(s->name) != NULL) {
             continue;
         }
         for (i = 0; i < PUPPETS && R.puppet[i][0]; i++) {
@@ -672,14 +692,32 @@ static int namedItem(const ItemEntry* it) {
 
 /* a map object of the room's own (not the port's: portMade) */
 static int roomMobj(const MapObjectEntry* m) {
-    return (m->flags & MOBJ_FLAG_USED) && !portMade(m->name);
+    /* (0.7.0: nor a save block. A guest who joined from the title plays on a temporary file with save blocks off
+       (title_menu_aurora.c's tempStart), so the host's were never in its room: each room with one came up "the
+       owner's object isn't in this game's room", and the guest's game resent everything (an auto resync) at every
+       door. The real path's test showed it on all of tik_01's visits) */
+    return (m->flags & MOBJ_FLAG_USED) && !portMade(m->name) && strcmp(m->animName, "MOBJ_SaveBlock") != 0;
 }
 
 static uint32_t itemHash(const char* name, int32_t id) {
     return nameHash(name, id);
 }
 
-static void goneAdd(int kind, const GoneMsg* m) {
+static void itemKeep(ItemKept* k, const ItemEntry* it) {
+    memset(k, 0, sizeof(*k));
+    if (it != NULL) {
+        k->have = 1;
+        k->type = it->type;
+        k->flags = it->flags;
+        k->collect = it->collectFlag;
+        k->evt = it->evtCode;
+        k->x = it->position.x;
+        k->y = it->position.y;
+        k->z = it->position.z;
+    }
+}
+
+static void goneAdd(int kind, const GoneMsg* m, int own, const ItemKept* item) {
     const uint32_t h = kind == SUM_ITEM ? itemHash(m->name, m->id) : nameHash(m->name, 0);
     GoneRec* r = NULL;
     int i;
@@ -694,8 +732,46 @@ static void goneAdd(int kind, const GoneMsg* m) {
     }
     r->kind = (uint8_t)kind;
     r->told = 0;
+    r->own = (uint8_t)(own != 0);
     r->hash = h;
     r->m = *m;
+    if (item != NULL) {
+        r->item = *item;
+    } else {
+        memset(&r->item, 0, sizeof(r->item));
+    }
+}
+
+/* an item gone here made again as this game's room had it (the owner's room has it again: D_ITEM_BACK): 1 made
+   (or here already), 0 not (never kept, or its save flag set: taken for good) */
+static int itemMakeAgain(const GoneRec* r) {
+    const ItemKept* k = &r->item;
+    s32 collect = -1;
+    ItemEntry* it;
+    if (!k->have) {
+        return 0;
+    }
+    {
+        ItemWork* w = portItemGetWork();
+        int i;
+        for (i = 0; w != NULL && i < w->count; i++) {
+            if ((w->entries[i].flags & ITEM_FLAG_USED) && !strcmp(w->entries[i].name, r->m.name)) {
+                return 1;
+            }
+        }
+    }
+    /* (itemEntry takes the flag as the script gives it, GSWF(n)/LSWF(n), and keeps n: given back the same way) */
+    if (k->flags & ITEM_FLAG_COLLECT_GSWF) {
+        collect = k->collect - EVTDAT_GSWF_BASE;
+    } else if (k->flags & ITEM_FLAG_COLLECT_LSWF) {
+        collect = k->collect - EVTDAT_LSWF_BASE;
+    }
+    it = itemEntry(k->x, k->y, k->z, r->m.name, r->m.id, k->type, collect, (EvtWord*)k->evt);
+    if (it == NULL) {
+        return 0;
+    }
+    it->flags |= (uint16_t)(k->flags & (ITEM_FLAG_NO_TOUCH | ITEM_FLAG_NO_JINGLE | ITEM_FLAG_BADGE_RETURN));
+    return 1;
 }
 
 static GoneRec* goneFind(int kind, uint32_t h) {
@@ -756,6 +832,16 @@ static void watchNpcs(void) {
     }
 }
 
+/* A co-op guest's game is a copy of the host's: its own Mario has no keys for the session (seat 2's character
+   acts in the host's game), so what goes from its room went by its own copies of the host's scripts, and the host's
+   game does the same itself. Sent, it took the host's own: the Puni Orb item00 the guest's copy of mri_01's elder
+   scene handed over first was deleted from the host's room before its own scene gave it, so the host never had it
+   and mri_02's pedestal said "no item" for good (31_punies). Kept here as gone on the owner's word: made again if
+   the host's room still has it (D_ITEM_BACK), the host's own word takes it from here otherwise */
+static int copyOnly(void) {
+    return portStateSyncCoopGuest();
+}
+
 static void watchItems(void) {
     ItemWork* w = portItemGetWork();
     Seen now[MAX_ITEMS];
@@ -775,6 +861,16 @@ static void watchItems(void) {
         now[n].y = it->position.y;
         now[n].z = it->position.z;
         now[n].alive = 1;
+        itemKeep(&now[n].item, it);
+        for (k = 0; k < R.itemSeenN; k++) {
+            /* (where it was first seen here: kept while it stays) */
+            if (!strcmp(R.itemSeen[k].name, it->name) && R.itemSeen[k].id == it->itemId && R.itemSeen[k].item.have) {
+                now[n].item.x = R.itemSeen[k].item.x;
+                now[n].item.y = R.itemSeen[k].item.y;
+                now[n].item.z = R.itemSeen[k].item.z;
+                break;
+            }
+        }
         if (namedItem(it)) {
             goneDrop(SUM_ITEM, itemHash(it->name, it->itemId));
         }
@@ -797,8 +893,15 @@ static void watchItems(void) {
             m.x = R.itemSeen[k].x;
             m.y = R.itemSeen[k].y;
             m.z = R.itemSeen[k].z;
+            if (copyOnly()) {
+                /* (a co-op guest's copy: kept here, never sent; made again if the host's room still has it) */
+                goneAdd(SUM_ITEM, &m, 0, &R.itemSeen[k].item);
+                ssLog("room: item %s (%d) gone here in %s: this guest's copy, not sent (the host's game takes it)",
+                      m.name, m.id, m.map);
+                continue;
+            }
             ssNetSendRel(SS_R_ITEM_GONE, &m, sizeof(m));
-            goneAdd(SUM_ITEM, &m);
+            goneAdd(SUM_ITEM, &m, 1, &R.itemSeen[k].item);
             ssLog("room: item %s (%d) gone here in %s: sent", m.name, m.id, m.map);
         }
     }
@@ -837,8 +940,14 @@ static void watchMobjs(void) {
             memset(&m, 0, sizeof(m));
             snprintf(m.map, sizeof(m.map), "%s", gp->currentMapName);
             snprintf(m.name, sizeof(m.name), "%s", R.mobjSeen[k].name);
+            if (copyOnly()) {
+                goneAdd(SUM_MOBJ, &m, 0, NULL); /* (a co-op guest's copy: as for an item, watchItems) */
+                ssLog("room: object %s gone here in %s: this guest's copy, not sent (the host's game does it)", m.name,
+                      m.map);
+                continue;
+            }
             ssNetSendRel(SS_R_MOBJ_GONE, &m, sizeof(m));
-            goneAdd(SUM_MOBJ, &m);
+            goneAdd(SUM_MOBJ, &m, 1, NULL);
             ssLog("room: object %s gone here in %s: sent", m.name, m.map);
         }
     }
@@ -1059,7 +1168,7 @@ static void objGoneHere(MapObjectEntry* m, const char* why) {
             R.mobjSeen[k].name[0] = '\0'; /* (not sent back) */
         }
     }
-    goneAdd(SUM_MOBJ, &g);
+    goneAdd(SUM_MOBJ, &g, 0, NULL);
     if (portMobjPressBlueSwitch(m)) {
         ssLog("room: blue switch %s pressed here too (%s)", g.name, why);
         return;
@@ -1083,7 +1192,11 @@ static void itemGoneHere(ItemEntry* it, const char* why) {
             R.itemSeen[k].name[0] = '\0'; /* (not sent back) */
         }
     }
-    goneAdd(SUM_ITEM, &g);
+    {
+        ItemKept kept;
+        itemKeep(&kept, it);
+        goneAdd(SUM_ITEM, &g, 0, &kept);
+    }
     itemDelete(g.name);
     ssLog("room: item %s (%d) gone here too (%s)", g.name, (int)g.id, why);
 }
@@ -1134,6 +1247,20 @@ static int heal(const Cand* c) {
                 }
             }
             return 1;
+        case D_ITEM_BACK: {
+            GoneRec* r = goneFind(SUM_ITEM, c->hash);
+            if (r == NULL) {
+                return 0;
+            }
+            if (!itemMakeAgain(r)) {
+                r->item.have = 0; /* (its save flag set, or no room for it: said once as can't be made, next) */
+                ssLog("room: item %s (%d) is back in the owner's room but can't be made here", r->m.name,
+                      (int)r->m.id);
+                return 0;
+            }
+            ssLog("room: item %s (%d) made here again (back in the owner's room)", r->m.name, (int)r->m.id);
+            return 1;
+        }
         case D_OBJ_TELL:
         case D_ITEM_TELL: {
             GoneRec* r = goneFind(c->kind, c->hash);
@@ -1165,6 +1292,8 @@ static const char* candWords(int what) {
             return "an item here is gone there";
         case D_ITEM_TELL:
             return "an item gone here is still there";
+        case D_ITEM_BACK:
+            return "an item gone here is back in the owner's room";
         default:
             return "?";
     }
@@ -1184,6 +1313,21 @@ static void itemBaseAdd(uint32_t h) {
     if (R.itemBaseN < MAX_ITEMS && !itemBaseHas(h)) {
         R.itemBase[R.itemBaseN++] = h;
     }
+}
+
+/* this map's load as this game had it, kept across ssRoomReset (a session's restart in the same room: a hand-off's,
+   whose old host stays in the room it ran as the host): its field frames since, and whether this game owned it
+   meanwhile */
+static unsigned sLoadFrames;
+static int sOwnedSinceLoad;
+
+/* this game's own named items are the room's own (its set-up's): not when the room's record was started afresh
+   well after the map's load in a room this game owned. The old host after a hand-off kept the props its scenes had
+   made (gor_02's Magical Map, hidden at y -1000 once Frankly's scene is over), which a room loaded from the save
+   never has: "an item here is gone there", DRIFT, online_story_swap_02_frankly. There the owner's digest alone
+   says what the room's own items are */
+static int ownItemsAreBase(void) {
+    return !(sOwnedSinceLoad && sLoadFrames > (unsigned)R.itemBaseFrames + 2u * ITEM_BASE_FRAMES);
 }
 
 /* the owner's digest against this game's room */
@@ -1238,8 +1382,9 @@ static void sumCheck(void) {
         }
         for (i = 0; i < theirN; i++) {
             if (R.sumE[i].kind == SUM_MOBJ && sumFind(mine.e, (int)mine.s.h.count, SUM_MOBJ, R.sumE[i].hash) < 0) {
-                addCand(now, &nowN, R.sumE[i].hash, SUM_MOBJ,
-                        goneFind(SUM_MOBJ, R.sumE[i].hash) != NULL ? D_OBJ_TELL : D_OBJ_LOST);
+                const GoneRec* r = goneFind(SUM_MOBJ, R.sumE[i].hash);
+                /* (told again only when it went by this game's own doing: GoneRec.own) */
+                addCand(now, &nowN, R.sumE[i].hash, SUM_MOBJ, r != NULL && r->own ? D_OBJ_TELL : D_OBJ_LOST);
             }
         }
     }
@@ -1262,7 +1407,7 @@ static void sumCheck(void) {
                 continue;
             }
             h = itemHash(it->name, it->itemId);
-            if (first) {
+            if (first && ownItemsAreBase()) {
                 itemBaseAdd(h);
             }
             if (sumFind(R.sumE, theirN, SUM_ITEM, h) < 0 && itemBaseHas(h)) {
@@ -1271,8 +1416,18 @@ static void sumCheck(void) {
         }
         for (i = 0; i < theirN; i++) {
             if (R.sumE[i].kind == SUM_ITEM && sumFind(mine.e, (int)mine.s.h.count, SUM_ITEM, R.sumE[i].hash) < 0) {
-                addCand(now, &nowN, R.sumE[i].hash, SUM_ITEM,
-                        goneFind(SUM_ITEM, R.sumE[i].hash) != NULL ? D_ITEM_TELL : D_ITEM_LOST);
+                const GoneRec* r = goneFind(SUM_ITEM, R.sumE[i].hash);
+                int what = D_ITEM_LOST;
+                /* (gone here and still, or again, in the owner's room. This game's own taking, the host's: told
+                   again (its word may have been lost). Otherwise the owner's room made it again, or kept it while
+                   this game lost it: the owner's room is the room (a guest heals to it, "follow the host"), so
+                   it's made again here as this game had it. Never kept: it can't be made, left as is) */
+                if (r != NULL && r->own && !portStateSyncCoopGuest()) {
+                    what = D_ITEM_TELL;
+                } else if (r != NULL && r->item.have) {
+                    what = D_ITEM_BACK;
+                }
+                addCand(now, &nowN, R.sumE[i].hash, SUM_ITEM, what);
             }
         }
     }
@@ -1292,6 +1447,13 @@ static void sumCheck(void) {
                     ssLog("room: the owner's %s %08x isn't in this game's room and can't be made here: left as is",
                           c->kind == SUM_MOBJ ? "object" : "item", c->hash);
                 }
+                continue;
+            }
+            if (c->what == D_ITEM_BACK) {
+                /* (not a drift: the owner's room made an item again by its own events (a scene putting it back),
+                   which a game following that scene doesn't run. Made here as the owner's other changes are
+                   followed ("taken by the other player: gone here too"), logged by heal) */
+                R.healed += (unsigned)heal(c);
                 continue;
             }
             acted++;
@@ -1316,7 +1478,8 @@ static void sumCheck(void) {
                   (unsigned)R.sum.n[2], (unsigned)mine.s.n[0], (unsigned)mine.s.n[1], (unsigned)mine.s.n[2]);
             for (i = 0; i < nowN; i++) {
                 const Cand* c = &now[i];
-                if (c->what != D_OBJ_LOST && c->what != D_ITEM_LOST && wasCand(c) && !toldOut(c)) {
+                if (c->what != D_OBJ_LOST && c->what != D_ITEM_LOST && c->what != D_ITEM_BACK && wasCand(c) &&
+                    !toldOut(c)) {
                     healedNow += heal(c);
                 }
             }
@@ -1422,7 +1585,7 @@ static void corruptFrame(void) {
             memset(&g, 0, sizeof(g));
             snprintf(g.map, sizeof(g.map), "%s", gp->currentMapName);
             snprintf(g.name, sizeof(g.name), "%s", arg);
-            goneAdd(SUM_MOBJ, &g); /* (gone here: as a word lost on the way) */
+            goneAdd(SUM_MOBJ, &g, 1, NULL); /* (gone here: as a word lost on the way) */
             mobjDelete(arg);
             ssLog("test: corrupt: object %s deleted here, unsaid", arg);
         }
@@ -1448,7 +1611,9 @@ static void corruptFrame(void) {
                     }
                 }
                 if (namedItem(it)) {
-                    goneAdd(SUM_ITEM, &g);
+                    ItemKept kept;
+                    itemKeep(&kept, it);
+                    goneAdd(SUM_ITEM, &g, 1, &kept); /* (as this game's own, its word lost on the way) */
                 }
                 itemDelete(arg);
                 done = 1;
@@ -1529,9 +1694,17 @@ void ssRoomFrame(unsigned frame, int peerHere, int iOwn) {
     R.owner = 0;
     if (seqGetSeq() == SEQ_MAP_CHANGE) {
         R.reload = 1;
+        sLoadFrames = 0;
+        sOwnedSinceLoad = 0;
     }
     if (gp == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle) {
         return;
+    }
+    if (sLoadFrames < 0x7FFFFFFFu) {
+        sLoadFrames++;
+    }
+    if (iOwn) {
+        sOwnedSinceLoad = 1;
     }
     if (strncmp(R.map, gp->currentMapName, 16) != 0 || R.reload) {
         /* (the same room entered again (a fall's way back in, a co-op guest's room as the host's file has it) is a
@@ -1551,6 +1724,11 @@ void ssRoomFrame(unsigned frame, int peerHere, int iOwn) {
         ItemWork* iw = portItemGetWork();
         int i;
         R.itemBaseSet = 1;
+        if (!ownItemsAreBase()) {
+            ssLog("room: %s's record started afresh in a room this game ran: its own items aren't the room's (the "
+                  "owner's digest says which are)", gp->currentMapName);
+            iw = NULL;
+        }
         for (i = 0; iw != NULL && i < iw->count; i++) {
             const ItemEntry* it = &iw->entries[i];
             if ((it->flags & ITEM_FLAG_USED) && namedItem(it)) {
@@ -1648,6 +1826,12 @@ void ssRoomMessage(int type, const uint8_t* p, size_t n) {
         for (i = 0; i < c; i++) {
             NpcSync* s = &sIn[i];
             s->name[31] = s->anim[31] = s->model[31] = '\0';
+            if (s->name[0] == '\0') {
+                R.npcN = 0;
+                R.laterCount = 0;
+                ssLog("room: the owner's NPC list dropped (empty name)");
+                return;
+            }
             if (!sane(s->x) || !sane(s->y) || !sane(s->z) || !sane(s->dir)) {
                 R.npcN = 0;
                 R.laterCount = 0;
@@ -1771,6 +1955,24 @@ typedef struct HeldHead {
 static char sKeep[KEEP_MAX][16];                     /* this game's own rule's list, the newest first */
 static char sHeldBy[SS_PLAYERS + 1][KEEP_MAX][16];   /* each other player's (theirs, as last told) */
 static int sHeldN[SS_PLAYERS + 1];
+static int32_t sHeldMask[SS_PLAYERS + 1][KEEP_MAX]; /* (each of those maps' defeats, as last told with the list) */
+
+/* the defeats the other players' games keep for a map, joined (their lists, as last told: 0 none) */
+static int32_t heldMaskOthers(const char* map) {
+    int32_t m = 0;
+    int p, i;
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        if (!ssPlayerIn(p)) {
+            continue;
+        }
+        for (i = 0; i < sHeldN[p]; i++) {
+            if (!strncmp(sHeldBy[p][i], map, 16)) {
+                m |= sHeldMask[p][i];
+            }
+        }
+    }
+    return m;
+}
 
 static int keepHas(const char* map) {
     int i;
@@ -1900,6 +2102,19 @@ int portDefeatsMapLoad(const char* mapName, int recordMap, int rule) {
         ssLog("room: %s's defeats kept (%08x): player %d's game keeps them", mapName, (unsigned)fb->deadInfo[0].mask,
               by);
     }
+    if (recordMap) {
+        /* the defeats the others' games keep for this map, joined with this game's before its
+           enemies are set up: a defeat in any game stands (the records are a union, as recordDead's), so one coming
+           (back) into a room never sets up an enemy the room's owner beat. A game that rejoined loaded its file
+           after their lists came at the session's start, and the load's table had dropped them: its room set the
+           Spiky Goomba the host beat up again, a room DRIFT till the digests healed it */
+        const int32_t add = heldMaskOthers(mapName) & ~fb->deadInfo[0].mask;
+        if (add != 0) {
+            fb->deadInfo[0].mask |= add;
+            ssLog("room: %s's defeats now %08x as it loads (the other games' records)", mapName,
+                  (unsigned)fb->deadInfo[0].mask);
+        }
+    }
     /* the records no player keeps any more: gone from the table, as the game's own rule would have */
     for (i = 1; i < 64; i++) {
         const char* m = fb->deadInfo[i].mapName;
@@ -1932,6 +2147,7 @@ void ssRoomHeldRel(int from, const uint8_t* p, size_t n) {
     h.back[15] = '\0';
     /* theirs: the maps whose records their own game's rule keeps */
     memset(sHeldBy[from], 0, sizeof(sHeldBy[from]));
+    memset(sHeldMask[from], 0, sizeof(sHeldMask[from]));
     sHeldN[from] = 0;
     for (i = 0; i < (int)c; i++) {
         HeldEntry e;
@@ -1940,6 +2156,7 @@ void ssRoomHeldRel(int from, const uint8_t* p, size_t n) {
         if (!ssMapNameOk(e.map, sizeof(e.map))) {
             continue;
         }
+        sHeldMask[from][sHeldN[from]] = e.mask; /* (joined in as the map loads here: portDefeatsMapLoad) */
         memcpy(sHeldBy[from][sHeldN[from]++], e.map, 16);
     }
     /* a map whose enemies their game just let come back (no player kept its record): forgotten here too */
@@ -2013,7 +2230,11 @@ static int goneApply(int type, const GoneMsg* m) {
                     }
                 }
                 if (namedItem(it)) {
-                    goneAdd(SUM_ITEM, m); /* (gone here too: told again if the owner's room still has it) */
+                    /* (gone here on the other game's word: never told back; made again here if the owner's
+                       room has it again, GoneRec.own) */
+                    ItemKept kept;
+                    itemKeep(&kept, it);
+                    goneAdd(SUM_ITEM, m, 0, &kept);
                 }
                 itemDelete(m->name);
                 ssLog("room: item %s (%d) taken by the other player: gone here too", m->name, m->id);
@@ -2036,7 +2257,7 @@ static int goneApply(int type, const GoneMsg* m) {
         return 1;
     }
     mobjDelete(m->name);
-    goneAdd(SUM_MOBJ, m);
+    goneAdd(SUM_MOBJ, m, 0, NULL);
     ssLog("room: object %s gone by the other player: gone here too", m->name);
     return 1;
 }
@@ -2126,10 +2347,37 @@ void ssRoomRel(int type, const uint8_t* p, size_t n) {
     }
 }
 
-void ssRoomStop(void) {
-    if (R.following) {
+/* left while in a battle: the field's NPCs (still frozen to follow the room) are given back once this game is
+   in the field again, on the map they were frozen on; a game that went elsewhere meanwhile (a game over, the
+   title, another map) has other NPCs in those slots: its room state is only forgotten, nothing thawed */
+static int sPendingThaw;
+static char sThawMap[32];
+
+void ssRoomDeferredThaw(void) {
+    if (!sPendingThaw || gp == NULL) {
+        return;
+    }
+    if (gp->inBattle || seqGetSeq() == SEQ_BATTLE || seqCheckSeq()) {
+        return; /* (still in it, or on the way back) */
+    }
+    sPendingThaw = 0;
+    if (seqGetSeq() == SEQ_GAME && strncmp(sThawMap, gp->currentMapName, sizeof(sThawMap)) == 0) {
         thawAll();
     }
+    ssRoomReset();
+}
+
+void ssRoomStop(void) {
+    if (R.following) {
+        if (gp != NULL && (gp->inBattle || seqGetSeq() == SEQ_BATTLE)) {
+            sPendingThaw = 1;
+            snprintf(sThawMap, sizeof(sThawMap), "%s", gp->currentMapName);
+            sGoneN = 0;
+            return;
+        }
+        thawAll();
+    }
+    sPendingThaw = 0;
     sGoneN = 0;
     ssRoomReset();
 }

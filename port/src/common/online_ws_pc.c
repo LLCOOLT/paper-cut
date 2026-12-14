@@ -132,7 +132,7 @@ void portWsClose(void) {
     webWsClose();
 }
 
-#elif defined(__EMSCRIPTEN__) || !defined(TTYD_BACKEND_AURORA)
+#elif defined(__EMSCRIPTEN__) || !defined(PORT_ONLINE_WS)
 
 int portWsOpen(const char* url) {
     (void)url;
@@ -172,11 +172,12 @@ void portWsClose(void) {}
 #include <stdlib.h>
 #include <string.h>
 #undef select /* port_prefix.h's rename for the game (tik_05.c): this is the host's */
+#include "port/online_fail.h"
 #include "port/online_sock.h"
 /* (the thread's alternate signal stack: port/platform.h's, declared alone, as that header brings the
    game's types) */
 void portCrashThreadInit(void);
-#include <SDL3/SDL.h>
+#include "port/net_sdl.h" /* (SDL's; headless: the system's threads) */
 #include <mbedtls/base64.h>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
@@ -190,6 +191,7 @@ void portCrashThreadInit(void);
 #include "online_roots.inc"
 
 #define MAX_FRAME (2u << 20) /* the relay passes up to 1 MB */
+#define MAX_IN_BACKLOG (8u << 20)
 #define TEXTS 64 /* the relay's words not yet read (a host's welcome alone is up to ten) */
 
 typedef struct {
@@ -197,13 +199,22 @@ typedef struct {
     size_t len, cap;
 } Buf;
 
-static void bufAdd(Buf* b, const void* data, size_t len) {
+static int bufAdd(Buf* b, const void* data, size_t len) {
+    if (len == 0) {
+        return 1;
+    }
     if (b->len + len > b->cap) {
-        b->cap = (b->len + len) * 2 + 4096;
-        b->p = (unsigned char*)realloc(b->p, b->cap);
+        const size_t nextCap = (b->len + len) * 2 + 4096;
+        unsigned char* next = (unsigned char*)realloc(b->p, nextCap);
+        if (next == NULL) {
+            return 0;
+        }
+        b->p = next;
+        b->cap = nextCap;
     }
     memcpy(b->p + b->len, data, len);
     b->len += len;
+    return 1;
 }
 
 static void bufTake(Buf* b, size_t n) {
@@ -213,6 +224,14 @@ static void bufTake(Buf* b, size_t n) {
 
 #define CONNECT_MS 15000 /* an address that never answers: given up after this */
 #define SEND_MS 10000    /* a send that can't go out: given up after this (the link is lost) */
+/* The link's heartbeat: nothing at all from the relay for RX_PING_MS, a ping (one out at a time). Once the relay
+   has answered one on this connection (its pong), one left unanswered for RX_DEAD_MS - RX_PING_MS (nothing at all
+   for RX_DEAD_MS) is a dead link: said and closed, never left half-open with the others still shown as there. A
+   relay that never answers pings never arms it (as before). RX_DEAD_MS is past statesync_net_pc.c's QUIET_MS, which
+   finds a dead link first while anyone else is in the room; this one is for a link with no one else's messages on
+   it (a host waiting alone, a player stepped away) */
+#define RX_PING_MS 4000
+#define RX_DEAD_MS 12000
 
 /* One connection's state, shared by the game's thread and that connection's own, under sLock (one
  * for every link, made once and never freed). The game never waits for the thread: a close marks
@@ -258,6 +277,10 @@ typedef struct {
     Buf rx;
     unsigned maskSeed;
     int tlsHeld; /* this thread holds sTlsBusy */
+    int ponged;  /* the relay answered a ping on this connection: its silence can be timed (RX_DEAD_MS) */
+    int fragOp;
+    char textFrag[96];
+    size_t textFragLen;
     Link* link;
 } Conn;
 
@@ -397,7 +420,9 @@ static int readSome(Conn* c, int ms) {
     if (n <= 0) {
         return -1;
     }
-    bufAdd(&c->rx, tmp, (size_t)n);
+    if (!bufAdd(&c->rx, tmp, (size_t)n)) {
+        return -1;
+    }
     return n;
 }
 
@@ -416,40 +441,61 @@ static int connectTcp(Conn* c) {
         return 0;
     }
     c->sock = BAD_SOCKET;
-    for (a = found; a != NULL && c->sock == BAD_SOCKET && !stopped(c); a = a->ai_next) {
-        /* without blocking, looked at every 100 ms: a close (Leave, Try again) ends it at once, and an
-           address that never answers gives up after CONNECT_MS, not the OS's 20 s to 2 minutes */
-        const Uint64 until = SDL_GetTicks() + CONNECT_MS;
-        int done = 0;
-        c->sock = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-        if (c->sock == BAD_SOCKET) {
-            continue;
-        }
-        onlineNonBlocking(c->sock, 1);
-        if (connect(c->sock, a->ai_addr, (int)a->ai_addrlen) == 0) {
-            done = 1;
-        } else if (WOULD_BLOCK()) {
-            while (done == 0 && SDL_GetTicks() < until && !stopped(c)) {
-                fd_set w, e;
-                struct timeval wait = {0, 100000};
-                FD_ZERO(&w);
-                FD_ZERO(&e);
-                FD_SET(c->sock, &w);
-                FD_SET(c->sock, &e);
-                if (select((int)c->sock + 1, NULL, &w, &e, &wait) > 0) {
-                    int soError = 0;
-                    socklen_t len = sizeof(soError);
-                    done = !FD_ISSET(c->sock, &e) &&
-                                   getsockopt(c->sock, SOL_SOCKET, SO_ERROR, (char*)&soError, &len) == 0 &&
-                                   soError == 0
-                               ? 1
-                               : -1;
+    /* try IPv4 before IPv6 and cap each address at 2500 ms so a stalled AAAA doesn't burn the 6 s budget */
+    for (int pass = 0; pass < 2 && c->sock == BAD_SOCKET && !stopped(c); pass++) {
+        for (a = found; a != NULL && c->sock == BAD_SOCKET && !stopped(c); a = a->ai_next) {
+            if ((pass == 0 && a->ai_family != AF_INET) || (pass == 1 && a->ai_family == AF_INET)) {
+                continue;
+            }
+            const Uint64 attemptMs = a->ai_next != NULL || pass == 0 ? 2500 : CONNECT_MS;
+            const Uint64 until = SDL_GetTicks() + attemptMs;
+            int done = 0;
+            c->sock = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+            if (c->sock == BAD_SOCKET) {
+                continue;
+            }
+            onlineNonBlocking(c->sock, 1);
+            if (connect(c->sock, a->ai_addr, (int)a->ai_addrlen) == 0) {
+                done = 1;
+            } else if (WOULD_BLOCK()) {
+                while (done == 0 && SDL_GetTicks() < until && !stopped(c)) {
+#ifdef _WIN32
+                    fd_set w, e;
+                    struct timeval wait = {0, 100000};
+                    FD_ZERO(&w);
+                    FD_ZERO(&e);
+                    FD_SET(c->sock, &w);
+                    FD_SET(c->sock, &e);
+                    if (select((int)c->sock + 1, NULL, &w, &e, &wait) > 0) {
+                        int soError = 0;
+                        socklen_t len = sizeof(soError);
+                        done = !FD_ISSET(c->sock, &e) &&
+                                       getsockopt(c->sock, SOL_SOCKET, SO_ERROR, (char*)&soError, &len) == 0 &&
+                                       soError == 0
+                                   ? 1
+                                   : -1;
+                    }
+#else
+                    struct pollfd pfd;
+                    pfd.fd = c->sock;
+                    pfd.events = POLLOUT;
+                    pfd.revents = 0;
+                    if (poll(&pfd, 1, 100) > 0) {
+                        int soError = 0;
+                        socklen_t len = sizeof(soError);
+                        done = !(pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) &&
+                                       getsockopt(c->sock, SOL_SOCKET, SO_ERROR, (char*)&soError, &len) == 0 &&
+                                       soError == 0
+                                   ? 1
+                                   : -1;
+                    }
+#endif
                 }
             }
-        }
-        if (done != 1) {
-            closeSocket(c->sock);
-            c->sock = BAD_SOCKET;
+            if (done != 1) {
+                closeSocket(c->sock);
+                c->sock = BAD_SOCKET;
+            }
         }
     }
     freeaddrinfo(found);
@@ -568,16 +614,28 @@ static int upgrade(Conn* c) {
         setError("The relay couldn't be reached.");
         return 0;
     }
-    for (;;) {
-        bufAdd(&c->rx, "", 1); /* a terminator, taken off below */
-        c->rx.len--;
-        end = strstr((const char*)c->rx.p, "\r\n\r\n");
-        if (end != NULL) {
-            break;
-        }
-        if (c->rx.len > 16384 || readSome(c, 10000) <= 0) {
-            setError("The relay didn't answer.");
-            return 0;
+    {
+        const Uint64 until = SDL_GetTicks() + 10000;
+        for (;;) {
+            int got;
+            if (!bufAdd(&c->rx, "", 1)) { /* a terminator, taken off below */
+                setError("The relay didn't answer.");
+                return 0;
+            }
+            c->rx.len--;
+            end = strstr((const char*)c->rx.p, "\r\n\r\n");
+            if (end != NULL) {
+                break;
+            }
+            if (c->rx.len > 16384 || stopped(c) || SDL_GetTicks() >= until) {
+                setError("The relay didn't answer.");
+                return 0;
+            }
+            got = readSome(c, 500);
+            if (got < 0) {
+                setError("The relay didn't answer.");
+                return 0;
+            }
         }
     }
     status = c->rx.len > 12 ? atoi((const char*)c->rx.p + 9) : 0;
@@ -594,35 +652,15 @@ static int upgrade(Conn* c) {
             n++;
         }
         line[n] = '\0';
-        SDL_Log("online: relay answered %d: %s", status, line);
-        if (status == 429) {
-            setError("The relay is full for today: it opens again at midnight UTC. Connecting by address "
-                     "still works.");
-        } else if (status >= 500) {
-            setError("The relay isn't answering right now: try again later, or connect by address.");
-        } else if (status == 404 && strstr(line, "hosting") != NULL) {
-            /* (a wrong code, or the host not there yet: the relay can't tell them apart) */
-            setError("No one is hosting that room yet: check the code, or ask the host to open it and try again.");
-        } else if (status == 400 && strstr(line, "role") != NULL) {
-            /* a relay from before watching or players 3 and 4 in rooms (port/relay not deployed since) */
-            setError("The relay can't do that yet (it needs an update): use the host's address instead.");
-        } else if (status == 409 && strstr(line, "full") != NULL) {
-            /* (port/relay's room refusals: a guest's "full", a watcher's, a seat's; a host's "has a host") */
-            setError("That room already has its second player: play as player 3 or 4, or watch.");
-        } else if (status == 409 && strstr(line, "watching") != NULL) {
-            setError("As many are watching that room as can: try again later.");
-        } else if (status == 409 && strstr(line, "players") != NULL) {
-            setError("That room has as many players as it can: watch it instead.");
-        } else if (status == 409) {
-            setError("That room code is taken.");
-        } else if (status == 403 && strstr(line, "removed") != NULL) {
-            /* (0.5.1's relay: this game's ticket, which the host had it take out of the room) */
-            setError("Removed: the host removed you from the room.");
-        } else if (status == 403 && (strstr(line, "slow") != NULL || strstr(line, "blocked") != NULL)) {
-            /* (0.5.1's relay: too many tries from this address lately, or kept out of that room a while) */
-            setError("The relay is holding this network's tries back a moment: it tries again by itself.");
-        } else {
-            setError("The relay refused the connection.");
+        {
+            /* (its kind and the note this game keeps for it: online_fail_pc.c's one table of the relay's answers,
+               by its X-Papercut-Refused reason, else by the status and the body's words) */
+            char text[200];
+            const char* note;
+            portOnlineRelayText((const char*)c->rx.p, line, text, sizeof(text));
+            SDL_Log("online: relay answered %d: %s", status, text);
+            note = portOnlineRelayAnswer(status, text, NULL);
+            setError(note != NULL ? note : "The relay refused the connection.");
         }
         return 0;
     }
@@ -640,7 +678,7 @@ static int upgrade(Conn* c) {
 
 /* --- frames --- */
 
-static void frame(Buf* out, int opcode, const void* data, size_t len, unsigned* seed) {
+static int frame(Buf* out, int opcode, const void* data, size_t len, unsigned* seed) {
     unsigned char head[14], mask[4];
     size_t n = 0, i;
     head[n++] = (unsigned char)(0x80 | opcode);
@@ -660,16 +698,47 @@ static void frame(Buf* out, int opcode, const void* data, size_t len, unsigned* 
     for (i = 0; i < 4; i++) {
         mask[i] = (unsigned char)(*seed >> (8 * i));
     }
-    bufAdd(out, head, n);
-    bufAdd(out, mask, 4);
+    if (!bufAdd(out, head, n) || !bufAdd(out, mask, 4)) {
+        return 0;
+    }
     if (out->len + len > out->cap) {
-        out->cap = (out->len + len) * 2;
-        out->p = (unsigned char*)realloc(out->p, out->cap);
+        const size_t nextCap = (out->len + len) * 2;
+        unsigned char* next = (unsigned char*)realloc(out->p, nextCap);
+        if (next == NULL) {
+            return 0;
+        }
+        out->p = next;
+        out->cap = nextCap;
     }
     for (i = 0; i < len; i++) {
         out->p[out->len + i] = ((const unsigned char*)data)[i] ^ mask[i & 3];
     }
     out->len += len;
+    return 1;
+}
+
+static int pushText(Conn* c, const char* text, size_t len) {
+    Link* L = c->link;
+    int full;
+    SDL_LockMutex(sLock);
+    full = L->textCount >= TEXTS;
+    if (!full) {
+        const size_t m = len < sizeof(L->texts[0]) - 1 ? len : sizeof(L->texts[0]) - 1;
+        char* t = L->texts[(L->textHead + L->textCount) % TEXTS];
+        memcpy(t, text, m);
+        t[m] = '\0';
+        L->textCount++;
+    }
+    SDL_UnlockMutex(sLock);
+    if (full) {
+        /* (a word with no room: never let go of quietly, as up to 0.5.0 (a host's welcome with
+           players 3 and 4 there, "busy" and a watcher filled the eight there were, and the guest's
+           "peer" was lost). The connection again instead: the relay's welcome says it all anew) */
+        SDL_Log("online: relay: too many words unread: connecting again");
+        setError("The connection to the relay was lost.");
+        return 0;
+    }
+    return 1;
 }
 
 /* the whole frames in rx, handled; 0 when the relay closed */
@@ -677,82 +746,117 @@ static int handleFrames(Conn* c) {
     for (;;) {
         const unsigned char* p = c->rx.p;
         size_t n = 2, len, i;
-        int opcode;
+        uint64_t len64;
+        int opcode, fin, effOp;
         if (c->rx.len < 2) {
             return 1;
         }
-        opcode = p[0] & 0x0F;
-        len = p[1] & 0x7F;
-        if (len == 126) {
-            if (c->rx.len < 4) {
-                return 1;
-            }
-            len = ((size_t)p[2] << 8) | p[3];
-            n = 4;
-        } else if (len == 127) {
-            if (c->rx.len < 10) {
-                return 1;
-            }
-            len = 0;
-            for (i = 0; i < 8; i++) {
-                len = (len << 8) | p[2 + i];
-            }
-            n = 10;
-        }
-        if (len > MAX_FRAME) {
+        if ((p[1] & 0x80) != 0) {
             setError("The relay sent something that isn't Paper Cut's.");
             return 0;
         }
+        fin = (p[0] & 0x80) != 0;
+        opcode = p[0] & 0x0F;
+        len64 = p[1] & 0x7F;
+        if (len64 == 126) {
+            if (c->rx.len < 4) {
+                return 1;
+            }
+            len64 = ((uint64_t)p[2] << 8) | p[3];
+            n = 4;
+        } else if (len64 == 127) {
+            if (c->rx.len < 10) {
+                return 1;
+            }
+            len64 = 0;
+            for (i = 0; i < 8; i++) {
+                len64 = (len64 << 8) | p[2 + i];
+            }
+            n = 10;
+        }
+        if (len64 > MAX_FRAME) {
+            setError("The relay sent something that isn't Paper Cut's.");
+            return 0;
+        }
+        len = (size_t)len64;
         if (c->rx.len < n + len) {
             return 1;
         }
         p += n;
-        if (opcode == 2 || opcode == 0) { /* binary (and its continuations: the relay doesn't split) */
-            SDL_LockMutex(sLock);
-            bufAdd(&c->link->in, p, len);
-            SDL_UnlockMutex(sLock);
-        } else if (opcode == 1) {
-            Link* L = c->link;
-            int full;
-            SDL_LockMutex(sLock);
-            full = L->textCount >= TEXTS;
-            if (!full) {
-                const size_t m = len < sizeof(L->texts[0]) - 1 ? len : sizeof(L->texts[0]) - 1;
-                char* t = L->texts[(L->textHead + L->textCount) % TEXTS];
-                memcpy(t, p, m);
-                t[m] = '\0';
-                L->textCount++;
+        if (opcode == 0) {
+            if (c->fragOp == 0) {
+                setError("The relay sent something that isn't Paper Cut's.");
+                return 0;
             }
+            effOp = c->fragOp;
+        } else {
+            effOp = opcode;
+        }
+        if (opcode == 1 || opcode == 2) {
+            c->fragOp = fin ? 0 : opcode;
+            if (!fin && opcode == 1) {
+                c->textFragLen = 0;
+            }
+        } else if (opcode == 0 && fin) {
+            c->fragOp = 0;
+        }
+        if (effOp == 2) { /* binary (and its continuations) */
+            int ok;
+            SDL_LockMutex(sLock);
+            ok = c->link->in.len + len <= MAX_IN_BACKLOG && bufAdd(&c->link->in, p, len);
             SDL_UnlockMutex(sLock);
-            if (full) {
-                /* (a word with no room: never let go of quietly, as up to 0.5.0 (a host's welcome with
-                   players 3 and 4 there, "busy" and a watcher filled the eight there were, and the guest's
-                   "peer" was lost). The connection again instead: the relay's welcome says it all anew) */
-                SDL_Log("online: relay: too many words unread: connecting again");
+            if (!ok) {
                 setError("The connection to the relay was lost.");
                 return 0;
             }
+        } else if (effOp == 1) {
+            if (opcode == 1 && fin) {
+                if (!pushText(c, (const char*)p, len)) {
+                    return 0;
+                }
+            } else {
+                const size_t avail = sizeof(c->textFrag) - 1 - c->textFragLen;
+                const size_t take = len < avail ? len : avail;
+                if (take > 0) {
+                    memcpy(c->textFrag + c->textFragLen, p, take);
+                    c->textFragLen += take;
+                }
+                if (fin) {
+                    const size_t total = c->textFragLen;
+                    c->textFragLen = 0;
+                    if (!pushText(c, c->textFrag, total)) {
+                        return 0;
+                    }
+                }
+            }
         } else if (opcode == 9) {
             Buf pong = {0};
-            frame(&pong, 10, p, len, &c->maskSeed);
-            writeAll(c, pong.p, pong.len);
+            if (frame(&pong, 10, p, len, &c->maskSeed)) {
+                writeAll(c, pong.p, pong.len);
+            }
             free(pong.p);
+        } else if (opcode == 10) {
+            c->ponged = 1;
         } else if (opcode == 8) {
             /* its code: a restart, a deploy, the old relay's 6-hour cut or its own error is "come back now"
                (PORT_WS_RESTARTED: the game connects again at once, no loss); 0.5.1's relay takes a game out for
                its host with 4001 (no more tries) and closes a connection that sends far too much with 1008 (an
                error); anything else the room closed */
             const int code = len >= 2 ? ((int)p[0] << 8) | p[1] : 1005;
+            char why[124];
+            const size_t whyLen = len > 2 && len - 2 < sizeof(why) ? (size_t)len - 2 : 0;
+            const char* note;
+            memcpy(why, p + 2, whyLen);
+            why[whyLen] = '\0';
             bufTake(&c->rx, n + len);
-            if (code == 1001 || code == 1009 || code == 1011 || code == 1012 || code == 1013) {
+            /* (its kind and note: online_fail_pc.c's one table of the relay's answers) */
+            note = portOnlineRelayAnswer(code, why, NULL);
+            if (note != NULL && strcmp(note, PORT_WS_RESTARTED) == 0) {
                 SDL_Log("online: relay: closed with %d: connecting again", code);
-                setError(PORT_WS_RESTARTED);
-            } else {
-                setError(code == 4001   ? "Removed: the host removed you from the room."
-                         : code == 4000 ? PORT_WS_REPLACED /* (another took this place with its ticket) */
-                         : code == 1008 ? "The relay closed the connection: this game sent too much at once."
-                                        : "The relay closed the room.");
+            } else if (note == NULL) {
+                SDL_Log("online: relay: closed with %d (%s)", code, why);
             }
+            setError(note != NULL ? note : "The relay closed the room.");
             return 0;
         }
         bufTake(&c->rx, n + len);
@@ -764,6 +868,8 @@ static int SDLCALL run(void* data) {
     Link* L = c->link;
     int ok;
     Uint64 lastOut = 0; /* when something last went to the relay (the keep-alive ping below) */
+    Uint64 lastIn = 0;  /* when something last came from it (the heartbeat: RX_PING_MS, RX_DEAD_MS) */
+    Uint64 lastPing = 0;
     portCrashThreadInit(); /* (a stack overflow here reported too) */
     ok = connectTcp(c) && !stopped(c) && (!c->tls || startTls(c)) && !stopped(c) && upgrade(c) &&
          handleFrames(c);
@@ -792,11 +898,17 @@ static int SDLCALL run(void* data) {
                ping, which the relay's runtime answers without waking the room (no request of its day),
                keeps the connection and the networks' mappings on the way alive, and finds a dead one */
             const Uint64 t = SDL_GetTicks();
+            if (lastIn == 0) {
+                lastIn = t;
+            }
             if (out.len > 0 || lastOut == 0) {
                 lastOut = t;
-            } else if (ok && !stop && t - lastOut > 20000) {
+            }
+            if (ok && !stop && (t - lastOut > 20000 || (t - lastIn > RX_PING_MS && lastPing <= lastIn))) {
+                /* (or nothing come in for RX_PING_MS: the heartbeat asks the relay for a word) */
                 Buf ping = {0};
                 lastOut = t;
+                lastPing = t;
                 frame(&ping, 9, "pc", 2, &c->maskSeed);
                 if (!writeAll(c, ping.p, ping.len)) {
                     setError("The connection to the relay was lost.");
@@ -810,19 +922,31 @@ static int SDLCALL run(void* data) {
         SDL_UnlockMutex(sLock);
         free(out.p);
         if (stop) {
-            Buf bye = {0};
-            frame(&bye, 8, "\x03\xE8", 2, &c->maskSeed); /* 1000: normal */
-            writeAll(c, bye.p, bye.len);
-            free(bye.p);
+            if (ok) {
+                Buf bye = {0};
+                if (frame(&bye, 8, "\x03\xE8", 2, &c->maskSeed)) { /* 1000: normal */
+                    writeAll(c, bye.p, bye.len);
+                }
+                free(bye.p);
+            }
             break;
         }
         if (ok) {
             const int got = readSome(c, 2);
+            const Uint64 t = SDL_GetTicks();
             if (got < 0) {
                 setError("The connection to the relay was lost.");
                 ok = 0;
             } else if (got > 0) {
+                lastIn = t;
                 ok = handleFrames(c);
+            } else if (c->ponged && lastPing > lastIn && t - lastPing > RX_DEAD_MS - RX_PING_MS) {
+                /* a link gone silent both ways and never reset (a network that dropped it, a relay that hung):
+                   the game told, and in again with its ticket, never left showing the others as there */
+                SDL_Log("online: relay: nothing came for %u ms (its pings unanswered): the connection is lost",
+                        (unsigned)(t - lastIn));
+                setError("The connection to the relay was lost.");
+                ok = 0;
             }
         }
     }

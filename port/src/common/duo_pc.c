@@ -24,8 +24,10 @@
  * command's display draws with the game's font: the random numbers are kept
  * as they were around it (second_player_pc.c's tagDisp says why). */
 #include "port/duo.h"
+#include "port/niceties.h"
 #include "port/font_ext.h" /* portTextLead */
 #include "port/bros_attacks.h"
+#include "port/coop_extras.h" /* players 3 and 4's own fighters: no duo moves, Mario's partner's alone */
 #include "team_beats.h"
 #include "port/players.h"
 #include "port/text_scale.h"
@@ -77,6 +79,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+#include "port/registry_full.h"
 
 /* the basic moves the halves are copied from */
 extern BattleWeapon marioDefaultWeapon_Jump;
@@ -295,8 +298,11 @@ const PortDuoMove* portDuoMoveAt(int i) {
 }
 
 int portDuoRegister(const PortDuoMove* move) {
-    if (move == NULL || move->key == NULL || strlen(move->key) > TAG_SIZE - sizeof("pc_duo_name_") ||
-        sAddedCount >= (int)(sizeof(sAdded) / sizeof(sAdded[0]))) {
+    if (move == NULL || move->key == NULL || strlen(move->key) > TAG_SIZE - sizeof("pc_duo_name_")) {
+        return -1;
+    }
+    if (sAddedCount >= (int)(sizeof(sAdded) / sizeof(sAdded[0]))) {
+        portRegistryFull("duo moves", (int)(sizeof(sAdded) / sizeof(sAdded[0])));
         return -1;
     }
     sAdded[sAddedCount] = *move;
@@ -552,6 +558,9 @@ void portDuoAddWeapons(BattleCommand* cmd, int type, int* num) {
         return;
     }
     actor = BattleGetUnitPtr(wp, wp->activeUnitId);
+    if (portCoopExtraUnit(actor) != 0) {
+        return; /* (player 3's or 4's own fighter: a duo move is Mario's and his partner's) */
+    }
     for (i = 0; i < portDuoMoveCount() && *num < WEAPON_SLOTS; i++) {
         const PortDuoMove* m = portDuoMoveAt(i);
         BattleCommandWeapon* e;
@@ -660,6 +669,10 @@ const char* portDuoMsg(const char* tag) {
     if (tag == NULL || strncmp(tag, "pc_duo_", 7) != 0) {
         return NULL;
     }
+    if (strcmp(tag, "pc_duo_extras_only") == 0) {
+        /* (players 3 and 4's own fighters: Vivian's Veil, Koops' Shell Shield; port/coop_extras.h) */
+        return tr("Only Mario's partner can.");
+    }
     if (strcmp(tag, "pc_duo_busy") == 0) {
         return tr("A duo move needs Mario and the\npartner both still to have their move.");
     }
@@ -716,6 +729,7 @@ static struct {
     int pad[2];       /* two players: the controller each half is read from */
     int remote[2];    /* a shared online battle: that half is judged on another game's screen */
     int shared[2];    /* ... or on this one, and sent */
+    int final[2];     /* ... this one's: player 1's game's verdict on it in (duoSettled) */
     int one;          /* one player plays both */
     /* a shared online battle: the halves hit in one order on every game, each with both results known
        (duoWaitHit), so no game's hits hang on when another's result came over the network */
@@ -823,6 +837,9 @@ static s32 duoPower(BattleUnit* attacker, BattleWeapon* weapon, BattleUnit* targ
            judged it) */
         printf("[duo] half %d hits: power %d (command %d)\n", half, (int)power, sDuo.result[half]);
         fflush(stdout);
+        if (half == 1 && sDuo.result[0] >= 1 && sDuo.result[1] >= 1) {
+            portPartnerVoiceDuo(attacker->currentKind); /* Partner voices: both halves landed (port/niceties.h) */
+        }
     }
     return power;
 }
@@ -1100,6 +1117,29 @@ static USER_FUNC(duoWaitMark) {
  * half at once and takes the others' over the network, so without this each game's own half would
  * land first there, and one that knocks the enemy out would leave the other half no target on that
  * game only: different hits, different HP. */
+/* a shared online battle: this game's own half, judged here and sent, waits for player 1's game's verdict on it (the
+ * result taken there, or a miss when it came too late there) and plays that, so every screen lands the same hits */
+static int duoSettled(int q) {
+    int result = 0, at = -1, count = 0, r;
+    if (!sDuo.shared[q] || sDuo.final[q]) {
+        return 1;
+    }
+    if (!sDuo.judged[q]) {
+        return 0;
+    }
+    r = portStateSyncBattleDuoVerdict(halfUnit(q), q, &result, &at, &count);
+    if (r == 0) {
+        return 0;
+    }
+    sDuo.final[q] = 1;
+    if (r > 0) {
+        sDuo.result[q] = result;
+        sDuo.pressedAt[q] = at;
+        sDuo.count[q] = count;
+    }
+    return 1;
+}
+
 static USER_FUNC(duoWaitHit) {
     const int p = (int)evtGetValue(event, event->args[0]) & 1;
     (void)isFirstCall;
@@ -1109,7 +1149,8 @@ static USER_FUNC(duoWaitHit) {
     if (!sDuo.started || !sDuo.judged[p] || sDuo.frame < sDuo.target[p]) {
         return EVT_RETURN_BLOCK;
     }
-    if (sDuo.online && (!sDuo.judged[p ^ 1] || (p != sDuo.first && !sDuo.struck[sDuo.first]))) {
+    if (sDuo.online && (!sDuo.judged[p ^ 1] || !duoSettled(p) || !duoSettled(p ^ 1) ||
+                        (p != sDuo.first && !sDuo.struck[sDuo.first]))) {
         return EVT_RETURN_BLOCK;
     }
     return EVT_RETURN_DONE;
@@ -1217,7 +1258,7 @@ static void commandStart(void) {
                 sDuo.pad[p] = c; /* the mode's own (Brothers: Luigi's player 2 whoever acts) */
             }
         }
-        sDuo.remote[p] = sDuo.shared[p] = 0;
+        sDuo.remote[p] = sDuo.shared[p] = sDuo.final[p] = 0;
         {
             const int mine = portStateSyncBattleDuoMine(u);
             if (mine == -2) {
@@ -1259,10 +1300,15 @@ static int pressed(int p, int held) {
     return (buttons[sDuo.pad[p]] & PAD_BUTTON_A) != 0;
 }
 
-/* a shared online battle: another game's half, its result once it's here (1 judged) */
-static int judgeRemote(int p) {
+/* a shared online battle: another game's half, its result once it's here (1 judged); due: its moment and window
+ * passed on this screen (from then, one that never comes is a miss after a few seconds, never a wait for ever:
+ * portStateSyncBattleDuoLate) */
+static int judgeRemote(int p, int due) {
     int result = 0, at = -1, count = 0;
-    const int r = portStateSyncBattleDuoTake(halfUnit(p), p, &result, &at, &count);
+    int r = portStateSyncBattleDuoTake(halfUnit(p), p, &result, &at, &count);
+    if (r == 0 && due && portStateSyncBattleDuoLate(halfUnit(p), p)) {
+        r = -1;
+    }
     if (r == 0) {
         return 0; /* (the bar runs on meanwhile) */
     }
@@ -1297,7 +1343,7 @@ static void judgeTimed(int p) {
         return;
     }
     if (sDuo.remote[p]) {
-        judgeRemote(p);
+        judgeRemote(p, f > t + sDuo.window[p]);
         return;
     }
     if (sDuo.automatic[p]) {
@@ -1312,10 +1358,13 @@ static void judgeTimed(int p) {
     if (portPressCueWanted()) {
         /* a test's timed press (input_pc.c); one player: the partner's half is B's own cue ("@acb"), or a row's A
          * and B both fired at whichever half came first and Mario's A was early (r62_ta2b4) */
-        portPressCue(sDuo.one ? 0 : sDuo.pad[p], sDuo.one && p == 1 ? PORT_PRESS_CUE_AC_B : PORT_PRESS_CUE_AC, t - f);
+        /* (online, this computer's own controller: the place's pad is only the battle's read of it) */
+        portPressCue(sDuo.one || sDuo.shared[p] ? 0 : sDuo.pad[p],
+                     sDuo.one && p == 1 ? PORT_PRESS_CUE_AC_B : PORT_PRESS_CUE_AC, t - f);
     }
     if (f == t - sDuo.window[p] && gPortHapticsCue != NULL) {
-        gPortHapticsCue(sDuo.one ? 0 : sDuo.pad[p], PORT_HAPTICS_ATTACK); /* the window opens (feel only) */
+        /* the window opens (feel only) */
+        gPortHapticsCue(sDuo.one || sDuo.shared[p] ? 0 : sDuo.pad[p], PORT_HAPTICS_ATTACK);
     }
     if (pressed(p, 0) && f >= t - sDuo.window[p] - EARLY) {
         sDuo.judged[p] = 1;
@@ -1337,13 +1386,14 @@ static void judgeMash(int p) {
         return;
     }
     if (sDuo.remote[p]) {
-        judgeRemote(p);
+        judgeRemote(p, sDuo.frame >= sDuo.target[p]);
         return;
     }
     if (!sDuo.automatic[p] && portPressCueWanted()) {
         /* a test's mash (input_pc.c @acstart): the timed half reported its cue, the mash never did, so the test
          * never pressed and the duo row timed out (r62_ta2b2) */
-        portPressCue(sDuo.one ? 0 : sDuo.pad[p], sDuo.one && p == 1 ? PORT_PRESS_CUE_START_B : PORT_PRESS_CUE_START, 0);
+        portPressCue(sDuo.one || sDuo.shared[p] ? 0 : sDuo.pad[p],
+                     sDuo.one && p == 1 ? PORT_PRESS_CUE_START_B : PORT_PRESS_CUE_START, 0);
     }
     if (sDuo.automatic[p]) {
         sDuo.count[p] = sDuo.mashPerfect[p];

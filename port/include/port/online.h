@@ -22,6 +22,10 @@ extern "C" {
  * between the games (port/include/port/online_link.h), never sent */
 #define PORT_ONLINE_CODE_LENGTH 8
 #define PORT_ONLINE_ROOM_HALF 4
+/* (0.7.0) the room half's last character: a hash of what must match to play together (the protocol, the disc,
+   the mods) in a code this game makes. Only a hint in the joining guest's log (older codes have a random one
+   there): the hello's refusal says what differs (statesync_net_pc.c matchCheckChar) */
+#define PORT_ONLINE_CODE_CHECK_AT 3
 
 /* port/src/common/online_relay_pc.c: the relay's address (the build's
  * TTYD_ONLINE_RELAY, or $TTYD_ONLINE_RELAY), "" when there's none; the build's

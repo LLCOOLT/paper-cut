@@ -15,6 +15,8 @@
 #include "port/menu_tap.h"
 #include "port/fast_travel.h"
 #include "port/gameplus.h"
+#include "port/look_hp.h" /* an item on a partner: its own HP */
+#include "port/members.h"
 #include "port/settings.h"
 #include "port/spectate.h"
 #include "port/statesync.h"
@@ -31,6 +33,8 @@
 #include "battle/battle_monosiri.h"
 #include "battle/battle_unit.h"
 #include "data/item_data.h"
+#include "driver/fadedrv.h"
+#include "driver/mobjdrv.h"
 #include "driver/msgdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
@@ -103,12 +107,27 @@ int portCompanionDualScreen(void) {
     return sDualScreen;
 }
 
+int portCompanionBlackBackground(void) {
+    static int* sValue;
+    if (sValue == NULL) {
+        sValue = portSettingsDeclare("second_screen_bg", 0, 0, 1); /* 0 the purple, 1 black */
+    }
+    return sValue != NULL && *sValue != 0;
+}
+
 void portCompanionSetActive(int active) {
     sActive = active;
 }
 
 int portCompanionShowing(void) {
     return sActive;
+}
+
+/* the side bars' info (port/settings/features/side_bars.cpp) reads the snapshot too: filled while it shows */
+static int sWanted;
+
+void portCompanionWant(int want) {
+    sWanted = want;
 }
 
 /* --- The game's text as UTF-8 --- */
@@ -503,7 +522,7 @@ static void fill(void) {
 
 void portCompanionFrame(void) {
     static int sClock;
-    if (!sActive) {
+    if (!sActive && !sWanted) {
         return;
     }
     if (++sClock >= FILL_FRAMES) {
@@ -651,7 +670,7 @@ void portCompanionTap(int kind, int arg, int target) {
     lock();
     const int wide = wideKind(kind);
     if (sQueueCount < QUEUE && kind > 0 && kind < TAP_MORE && arg >= 0 && arg < (wide ? 256 : 32)) {
-        push(kind, arg, wide ? 0 : kind == PORT_COMPANION_TAP_ITEM_ON ? target & 7 : target != 0);
+        push(kind, arg, wide ? 0 : kind == PORT_COMPANION_TAP_ITEM_ON ? target & 31 : target != 0);
     }
     unlock();
 }
@@ -821,6 +840,7 @@ void portCompanionApplyPad(PADStatus* pad) {
 
 /* this frame's tap, as the game read it */
 static int sTapKind, sTapArg, sTapTarget;
+#define PARTNER_WAIT_MAX 90 /* frames a partner pick waits for the field before "Not now." */
 static unsigned sTapValue; /* the whole value (portCompanionTapValue): its upper bytes, then this frame's */
 static unsigned sTapHigh;  /* the upper bytes read so far */
 
@@ -845,6 +865,24 @@ static void notNow(void) {
 void portCompanionRoute(void) {
     const u8 a = DemoPad[0].pst.analogA;
     const u8 b = DemoPad[0].pst.analogB;
+    static int sPartnerWait; /* frames a partner pick has waited for the field */
+    if (sTapKind == PORT_COMPANION_TAP_PARTNER && (a & 0xF0) != PAD_MARK && sPartnerWait < PARTNER_WAIT_MAX) {
+        /* a partner pick (the Partner wheel's, the second screen's) the field didn't take on its frame: kept for the
+           field's next free frame, a second and a half at most. Dropped at once, a wheel let go on a frame the pause
+           menu's gates were shut lost the pick, and the battle after had the host partner with its TTYD moves
+           (pm64ac_auto_*, pm64_moves_own_wheel) */
+        if (sPartnerWait++ == 0) {
+            const WindowWork* w = winGetPtr();
+            printf("[companion] partner %d waits for the field (fade %s, map object %s, system level %u, menu off %d, "
+                   "menu state %d)\n",
+                   sTapArg, fadeIsFinish() ? "done" : "on", mobjCheckExec() ? "busy" : "free",
+                   (unsigned)marioStGetSystemLevel(), (int)marioCheckMenuDisable(),
+                   w != NULL ? (int)w->menuState : -1);
+            fflush(stdout);
+        }
+        return;
+    }
+    sPartnerWait = 0;
     if (sTapKind != 0) {
         notNow(); /* last frame's tap, never taken: nothing read it there (not the field, or not Mario) */
     }
@@ -874,22 +912,23 @@ int portCompanionPartner(void) {
 }
 
 /* An item on a partner who isn't out, as the Start menu's item list uses one
- * (win_item.c, states 300-301: at once, without the scene). */
-static int companionItemOn(int idx, int partyId) {
+ * (win_item.c, states 300-301: at once, without the scene). member: any partner (port/members.h), its own HP
+ * (port/look_hp.h). */
+static int companionItemOn(int idx, int member) {
     PouchData* p = pouchGetPtr();
     int id;
     if (idx >= MAX_HELD_ITEMS || (id = p->heldItems[idx]) == ITEM_NULL || !(itemDataTable[id].usable_locations & 4) ||
-        partyId < 1 || partyId > 7 || !(p->partyData[partyId].flags & POUCH_PARTY_FLAG_JOINED)) {
+        member < 1 || member >= PORT_MEMBER_COUNT || !portMemberAvailable(member)) {
         notNow();
         return 0;
     }
     psndSFXOn(SFX_NAME_WORD(0x20012));
-    pouchSetPartyHP(partyId, pouchGetPartyHP((PartyId)partyId) + itemDataTable[id].hp_restored);
-    portHealOtherPartners(partyId, itemDataTable[id].hp_restored); /* Enhancements */
+    portMemberAddHp(member, itemDataTable[id].hp_restored);
+    portHealOtherMembers(member, itemDataTable[id].hp_restored); /* Enhancements */
     pouchSetFP((s16)(pouchGetFP() + itemDataTable[id].fp_restored));
     pouchSetAP((s16)(pouchGetAP() + itemDataTable[id].sp_restored));
     pouchRemoveItemIndex((ItemType)id, idx);
-    printf("[companion] item %d (slot %d) used on partner %d\n", id, idx, partyId);
+    printf("[companion] item %d (slot %d) used on partner %d (%s)\n", id, idx, member, portMemberName(member));
     fflush(stdout);
     return 1;
 }
@@ -945,10 +984,11 @@ int portCompanionFieldItem(void) {
     }
     idx = sTapArg;
     if (sTapKind == PORT_COMPANION_TAP_ITEM_ON) {
-        /* a partner named (the second screen's Start menu): as the partner out when it's that one */
+        /* a partner named (the second screen's Start menu, a member: port/members.h): as the partner out when it's
+           that one */
         party = !marioBgmodeChk() ? marioGetParty() : mp->prevPartyMemberId[0];
         sTapKind = 0;
-        if (sTapTarget != 0 && sTapTarget != party) {
+        if (sTapTarget != 0 && (party < 1 || party > 7 || sTapTarget != portMemberWorn(party))) {
             return companionItemOn(idx, sTapTarget);
         }
         sTapTarget = sTapTarget != 0;

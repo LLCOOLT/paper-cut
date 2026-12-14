@@ -10,8 +10,13 @@
 #ifdef _WIN32
 #include <bcrypt.h>
 #pragma comment(lib, "bcrypt.lib")
-#elif defined(__APPLE__)
+#else
+#include <cerrno>
+#include <chrono>
+#include <poll.h>
+#if defined(__APPLE__)
 #include <stdlib.h> // arc4random_buf
+#endif
 #endif
 
 namespace port_lan {
@@ -84,16 +89,39 @@ Socket connectTo(const std::string& host, int port, int seconds, std::string& er
       s = BAD_SOCKET;
       continue;
     }
+    int soError = 0;
+    socklen_t len = sizeof(soError);
+#ifdef _WIN32
     fd_set w, e;
     FD_ZERO(&w);
     FD_ZERO(&e);
     FD_SET(s, &w);
     FD_SET(s, &e);
     timeval wait{seconds, 0};
-    int soError = 0;
-    socklen_t len = sizeof(soError);
     if (select(int(s) + 1, nullptr, &w, &e, &wait) <= 0 || FD_ISSET(s, &e) ||
         getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&soError), &len) != 0 || soError != 0) {
+#else
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    int ready = 0;
+    for (;;) {
+      const auto rem = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+      if (rem.count() <= 0) {
+        ready = 0;
+        break;
+      }
+      struct pollfd pfd{s, POLLOUT, 0};
+      ready = ::poll(&pfd, 1, int(rem.count()));
+      if (ready < 0 && errno == EINTR) {
+        continue;
+      }
+      if (ready > 0 && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+        ready = -1;
+      }
+      break;
+    }
+    if (ready <= 0 || getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&soError), &len) != 0 ||
+        soError != 0) {
+#endif
       closeSocket(s);
       s = BAD_SOCKET;
       continue;
@@ -128,7 +156,21 @@ bool get(const std::string& url, const port_http::Sink& sink, uint64_t maxBytes,
   setTimeout(s, 15);
   const std::string request = "GET " + path + " HTTP/1.0\r\nHost: " + host + ":" + std::to_string(port) +
                               "\r\nUser-Agent: PaperCut\r\nConnection: close\r\n\r\n";
-  bool ok = send(s, request.data(), int(request.size()), SEND_FLAGS) == int(request.size());
+  bool ok = true;
+  for (size_t sent = 0; sent < request.size();) {
+    const int w = int(send(s, request.data() + sent, int(request.size() - sent), SEND_FLAGS));
+    if (w > 0) {
+      sent += size_t(w);
+      continue;
+    }
+#ifndef _WIN32
+    if (w < 0 && errno == EINTR) {
+      continue;
+    }
+#endif
+    ok = false;
+    break;
+  }
   if (!ok) {
     error = "the request couldn't be sent";
   }
@@ -140,11 +182,21 @@ bool get(const std::string& url, const port_http::Sink& sink, uint64_t maxBytes,
   uint64_t length = 0;
   static thread_local char chunk[65536];
   while (ok) {
+    if (progress != nullptr && progress->cancel) {
+      error = "cancelled";
+      ok = false;
+      break;
+    }
     const int n = int(recv(s, chunk, sizeof(chunk), 0));
     if (n == 0) {
       break;
     }
     if (n < 0) {
+#ifndef _WIN32
+      if (errno == EINTR) {
+        continue;
+      }
+#endif
       error = "the transfer broke off";
       ok = false;
       break;

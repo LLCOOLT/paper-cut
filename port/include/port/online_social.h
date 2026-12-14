@@ -9,7 +9,7 @@
  * - Streamer mode (a setting, off by default): room codes and other players' names never on screen (codes as
  *   dots, names as "Player N"); invites by the copy buttons, which still copy the real code or link.
  * - Cross-version play inside a minor line: two games play together when their protocol (PORT_SYNC_PROTOCOL)
- *   is the same, whatever their builds (0.6.0 with 0.6.1 while the wire hasn't changed). The table here says
+ *   is the same, whatever their builds (0.6.0 with a later release while the wire hasn't changed). The table here says
  *   which release first spoke each protocol, so a refusal names the lowest version that plays with the other
  *   game ("Paper Cut 0.6.0 or newer"); tools/port/sync_protocol.py fails when the protocol has no row.
  * - Online notes in every language: the relay's and the connection's notes are English with a value or two

@@ -25,6 +25,7 @@
 #include "win/win_main.h"
 #include "port/cardsave_pc.h"
 #include "port/online_end.h"
+#include "port/online_fail.h"
 #include "port/online_status.h"
 #include "port/platform.h"
 #include "port/save_files.h"
@@ -44,6 +45,7 @@
 #include "port/party.h"
 #include "port/text_fit.h"
 #include "port/text_scale.h"
+#include "port/title_menu.h"
 #include "sdk/texPalette.h"
 #include <math.h>
 void* portLoadMenuTpl(void); /* seq_load.c: the file menu's pictures */
@@ -59,12 +61,15 @@ enum { R_OWN, R_TITLE, R_RETRY, R_BACK };
 static struct {
     int why;      /* PORT_END_*, 0 none */
     int shown;    /* drawn and taking input now (else waiting for a calm moment) */
+    int keysOff;  /* Mario's controls taken off by this window */
     int ownSlot;  /* the player's own file, -1 none on the card */
     int row;
     int rows[3];
     int count;
     unsigned at;  /* frames shown */
     int noServiceSeen; /* (the service's failure asked about once per failure) */
+    int kind;          /* PORT_FAIL_*: what failed (PORT_END_NO_SERVICE: any failure this window tells; SERVICE: lost) */
+    char note[256];    /* the session's note as it failed (its values: the disc releases) */
     char host[96];     /* UTF-8 */
 } E;
 
@@ -144,9 +149,21 @@ static void mainLine(char* out, size_t cap, int game) {
         case PORT_END_LEFT:
             snprintf(out, cap, "%s", game ? portTrGame("You left the room.") : "You left the room.");
             return;
-        default:
-            snprintf(out, cap, "%s", game ? portTrGame(PORT_SYNC_NO_SERVICE) : PORT_SYNC_NO_SERVICE);
+        default: {
+            /* (a failure: its own short title, port/include/port/online_fail.h) */
+            char hint[8];
+            portOnlineFailText(E.kind, E.note, game, out, cap, hint, sizeof(hint));
             return;
+        }
+    }
+}
+
+/* a failure's hint under the title (the game's encoding), "" for the room's other ends */
+static void hintLine(char* out, size_t cap) {
+    char title[8];
+    out[0] = '\0';
+    if (E.why == PORT_END_NO_SERVICE || E.why == PORT_END_SERVICE) {
+        portOnlineFailText(E.kind, E.note, 1, title, sizeof(title), out, cap);
     }
 }
 
@@ -217,7 +234,18 @@ static void open_(int why, const char* host, int ownSlot) {
     /* (a file that is really there: a game started without one, as a test's or the launcher's warp, still
        says file 1, and loading an empty file leaves the screen black; none: the title screen alone) */
     E.ownSlot = slotSaved(ownSlot) != -1 ? ownSlot : newestSlot();
-    if (why == PORT_END_NO_SERVICE || why == PORT_END_SERVICE) {
+    /* what failed: the room's connection lost while playing (after its own reconnects: Try again rejoins), or the
+       session's failure as it is now (the relay unreachable, its day used up, a code no one hosts...) */
+    snprintf(E.note, sizeof(E.note), "%s", portStateSyncNote());
+    E.kind = why == PORT_END_SERVICE      ? PORT_FAIL_LOST
+             : why == PORT_END_HOST_LEFT  ? PORT_FAIL_HOST_LEFT
+             : why == PORT_END_REMOVED    ? PORT_FAIL_REMOVED
+             : why == PORT_END_NO_SERVICE ? portOnlineFailKind(E.note)
+                                          : PORT_FAIL_NONE;
+    if (why == PORT_END_NO_SERVICE && E.kind == PORT_FAIL_NONE) {
+        E.kind = PORT_FAIL_NO_SERVICE;
+    }
+    if ((why == PORT_END_NO_SERVICE && portOnlineFailRetry(E.kind)) || why == PORT_END_SERVICE) {
         E.rows[E.count++] = R_RETRY;
     }
     if (why == PORT_END_NO_SERVICE) {
@@ -231,6 +259,10 @@ static void open_(int why, const char* host, int ownSlot) {
     mainLine(line, sizeof(line), 0);
     ssLog("end: %s%s (%s)", line, keeps() ? " Your copy of the adventure is kept." : "",
           E.ownSlot >= 0 && keeps() ? "the player's own file is there" : "no file of the player's own");
+    if (E.kind != PORT_FAIL_NONE) {
+        portOnlineFailForget("end");
+        portOnlineFailShown(E.kind, "end", E.note);
+    }
 }
 
 void portOnlineEnd(int why, const char* host, int ownSlot) {
@@ -269,9 +301,11 @@ static void close_(void) {
     E.why = PORT_END_NONE;
     E.shown = 0;
     letterHold(0);
-    if (gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle && !marioChkKey()) {
+    if (E.keysOff && gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle && !marioChkKey() &&
+        !portStateSyncCoopGuest()) {
         marioKeyOn();
     }
+    E.keysOff = 0;
 }
 
 void portOnlineEndDrop(void) {
@@ -343,7 +377,7 @@ static int calm(void) {
         return 0;
     }
 #ifdef TTYD_BACKEND_AURORA
-    if (portSettingsIsOpen()) {
+    if (portSettingsIsOpen() || portTitleOnPages()) {
         return 0;
     }
 #endif
@@ -383,6 +417,7 @@ static void disp(CameraId camId, void* param) {
     /* closed: it fades out with its words as last shown (close_ clears the reason they come from) */
     static char sLine[256];
     static int sKeeps;
+    static char sHint[300];
     const u32 seed = portRandState();
     GXColor black;
     TEXPalette* tpl = (TEXPalette*)portLoadMenuTpl();
@@ -393,6 +428,7 @@ static void disp(CameraId camId, void* param) {
     (void)param;
     if (E.shown) {
         mainLine(sLine, sizeof(sLine), 1);
+        hintLine(sHint, sizeof(sHint));
         sKeeps = keeps();
     }
     /* the window as tall as its words and rows (at a fixed 230 a lone "Title screen" sat over a third of it
@@ -402,11 +438,21 @@ static void disp(CameraId camId, void* param) {
                                                      : "Your copy of the adventure is kept: the launcher offers to put "
                                                        "it in a file of your own.");
         const float g = GROW;
-        const float noteY =
+        const float hintY =
             WIN_Y - 18.0f - (float)portPartyTextLines(0.75f * g, WIN_W - 56.0f, sLine) * 24.0f * 0.75f * g - 12.0f * g;
+        const float noteY = sHint[0] != '\0'
+                                ? hintY - (float)portPartyTextLines(0.6f * g, WIN_W - 56.0f, sHint) * 24.0f * 0.6f * g - 6.0f * g
+                                : hintY;
         const float rowsY = (sKeeps ? noteY - (float)portPartyTextLines(0.6f * g, WIN_W - 56.0f, note) * 24.0f * 0.6f * g
                                     : noteY) - 34.0f * g;
-        const float h = WIN_Y - (rowsY - (float)(E.count > 0 ? E.count - 1 : 0) * ROW_STEP) + 30.0f;
+        const float footY = rowsY - (float)(E.count > 0 ? E.count - 1 : 0) * ROW_STEP - 30.0f * g;
+        const float h = WIN_Y - footY + 18.0f * g;
+        int hasBack = 0;
+        const char* foot;
+        for (i = 0; i < E.count; i++) {
+            hasBack |= E.rows[i] == R_BACK; /* (B is Back only where there's that row) */
+        }
+        foot = portOnlineFailFoot(hasBack ? 1 : 2);
         a = (u8)(255.0f * portUiDialogFade(&sUi, E.shown, WIN_X, WIN_Y, WIN_W, h, 0x70));
         if (a == 0) {
             portRandSetState(seed);
@@ -414,6 +460,12 @@ static void disp(CameraId camId, void* param) {
         }
         black = (GXColor){0x20, 0x20, 0x20, a};
         portPartyText(WIN_X + 28.0f, WIN_Y - 18.0f, 0.75f * g, 0x20202000u | a, WIN_W - 56.0f, sLine);
+        if (sHint[0] != '\0') {
+            portPartyText(WIN_X + 28.0f, hintY, 0.6f * g, 0x40404000u | a, WIN_W - 56.0f, sHint);
+        }
+        /* the buttons, as the game draws its own ({A} and {B}: the controller's pictures, the keys' on a keyboard) */
+        portPartyText(WIN_X + WIN_W - 28.0f - portPartyTextWidth(foot, 0.5f * g), footY, 0.5f * g, 0x50505000u | a,
+                      0.0f, foot);
         if (sKeeps) {
             /* (with no file of the player's own, Title screen alone under it: where the copy is and what becomes of
                it, the launcher's "Keep your co-op save" offer; "kept" alone read as "kept where?") */
@@ -564,7 +616,11 @@ void portOnlineEndFrame(void) {
     if (E.why == PORT_END_NONE) {
         /* the online service never reached (any of the ways in): asked once per failure, not from the
            Start menu's page (it has its own Try again and Back) */
-        const int failed = portStateSyncPhase() == PORT_SYNC_FAILED && !strcmp(portStateSyncNote(), PORT_SYNC_NO_SERVICE);
+        /* (and any other failure of a game with no join of its own under way, a room's host: the relay's day
+           used up, its code taken. A guest's join says its failures in the join's window, online_status_pc.c) */
+        const int failed = portStateSyncPhase() == PORT_SYNC_FAILED &&
+                           (!strcmp(portStateSyncNote(), PORT_SYNC_NO_SERVICE) ||
+                            (portOnlineJoinStepNow() == PORT_JOIN_NONE && portStateSyncNote()[0] != '\0'));
         if (failed && !E.noServiceSeen) {
             E.noServiceSeen = 1;
             open_(PORT_END_NO_SERVICE, NULL, -1);
@@ -590,8 +646,12 @@ void portOnlineEndFrame(void) {
     if (seqGetSeq() == SEQ_GAME && marioChkKey()) {
         letterHold(1);
         marioKeyOff(); /* (nothing goes on in the world meanwhile) */
+        E.keysOff = 1;
     }
 #ifdef TTYD_BACKEND_AURORA
+    if (portSettingsIsOpen()) {
+        return;
+    }
     if (!closing) { /* (drawn once a frame: a new one asked as the last closes reopens it) */
         /* (a lower order is drawn later: 60 is in front of the HUD and the players' tags and HP rows, 500 and
            900-905; behind player 1's lost-controller bar, 50) */
@@ -613,7 +673,9 @@ void portOnlineEndFrame(void) {
 #ifdef TTYD_BACKEND_AURORA
         const int autoPick = want != NULL;
 #else
-        const int autoPick = 1;
+        /* (a failure other than the service unreachable stays up for a test's choice: the rows' tests before it
+           read the failed session as it was) */
+        const int autoPick = want != NULL || E.why != PORT_END_NO_SERVICE || E.kind == PORT_FAIL_NO_SERVICE;
 #endif
         if (autoPick && E.at == 60) {
             int i, pick = E.count - 1;

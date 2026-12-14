@@ -87,6 +87,11 @@ int portCoopWhere(int print);
  * player's number ("2P" & co.), so no colour has to be told by its hue alone. */
 unsigned portPlayerColour(int player);
 
+/* Co-op interlude characters (Peach / Bowser sections, second_player_pc.c): when non-NULL,
+ * party.c loads this model and maps poseIdx (0-14) to these poses for that party slot. */
+const char* portCoopSlotModel(int slot, int memberId);
+const char* portCoopSlotPose(int slot, int memberId, int poseIdx);
+
 #ifdef __cplusplus
 }
 #endif

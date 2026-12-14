@@ -283,6 +283,15 @@ unsigned portCompanionMenuPicture(unsigned char* rgba, unsigned* seen) {
     (void)seen;
     return 0;
 }
+unsigned portCompanionMenuPictureEx(unsigned char* rgba, int cap, int* width, int* height, int* dash, unsigned* seen) {
+    (void)rgba;
+    (void)cap;
+    (void)width;
+    (void)height;
+    (void)dash;
+    (void)seen;
+    return 0;
+}
 int portCompanionMenuReady(void) {
     return 0;
 }

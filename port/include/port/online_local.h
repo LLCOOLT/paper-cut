@@ -12,7 +12,7 @@ static const char* const kPortOnlineLocalKeys[] = {
     "cloud_sync", "rumble", "phone_rumble", "touch_", "auto_run", "stick_fixed", "tap_a", "orientation",
     "safe_area", "ff_", "launcher_skip", "dump_textures", "key2_", "menu_language", "speedrun_timer", "timer_",
     "split_category", "livesplit", "memory_watch", "achievements", "button_prompts", "aspect_", "hud_scale",
-    "text_scale", "aniso", "lod_bias", "texture_upscale", "supersample", "post_filter", "vrr", "perf_overlay",
+    "text_scale", "aniso", "lod_bias", "texture_upscale", "supersample", "post_filter", "paper_grain", "vrr", "perf_overlay",
     "hdr", "collectible_tracker", "sell_helper", "menu_mouse", "quick_resume", "save_backups", "sharp_text",
     "update_check", "window_", "jukebox", "cosmetic", "mirror", "free_cam", "input_display", "second_screen",
     "companion", "ac_cue", "controller_haptics", "crowd_", "custom_music", "settings_hint", "game_sound_mode", "speakers",
@@ -34,7 +34,7 @@ static const char* const kPortOnlineLocalKeys[] = {
     /* 0.5.0's own look and sound, and this device's: the picture's bloom and ray-traced light, the sound's
        rate, the Paper Mario 64 soundtrack, the talk blips, the texture pack's memory, the touchpad, the
        handheld's one-time preset, the save before the device sleeps */
-    "bloom", "rt_lighting", "audio_48k", "pm64_music", "pm64_sfx", "pm64_sfx_general", "pg_talk_blips", "texture_pack_memory", "touchpad_scroll",
+    "bloom", "rt_lighting", "audio_48k", "pm64_music", "pm64_sfx", "pm64_sfx_general", "pm64_sfx_jump", "pg_talk_blips", "texture_pack_memory", "touchpad_scroll",
     "handheld_preset", "save_before_sleep",
     /* stereoscopic 3D: the picture for two eyes (this player's screen or glasses) */
     "stereo_",
@@ -63,8 +63,14 @@ static const char* const kPortOnlineLocalKeys[] = {
     "remake_look", "remake_rooms", "remake_models_on", "remake_maps_on", "texture_remake_", "remake_place_names",
     /* (the remake look in three: its menus row, the rows' Custom pieces, Auto's choice for this machine) */
     "remake_menus", "remake_c_", "remake_m_", "remake_r_", "remake_auto_",
+    /* the remake look's quality tier for this device (remake_perf.cpp: Auto, High, Balanced, Light) and the phone
+       tip: each device's own, never the host's ("remake_" below made the quality a session rule, and a phone
+       guest played and saved a desktop host's tier) */
+    "remake_quality", "remake_phone_tip",
     /* 0.6.0: Super Paper Mario's soundtrack, from this player's own linked disc (port/spm.h) */
     "spm_music",
+    /* Sticker Star's soundtrack, from this player's own linked game (port/sticker_star.h) */
+    "ss_music",
     /* 0.6.0: the Pixl following Mario, from this player's own linked disc (look only, spm_pixls_pc.c) */
     "spm_pixl",
     /* 0.6.0: the Pixl in a partner's place in battle (a look while its moves are the partner's own,
@@ -76,6 +82,12 @@ static const char* const kPortOnlineLocalKeys[] = {
     "spm_pixl_on_7",
     /* 0.6.0: the Pixls' one switch (pixls.cpp: in the field, as the partners, in battle; looks only, as above) */
     "pixls",
+    /* (the Pixls' moves, their own or their partner's TTYD ones: each player's own Pixls, as "pixls") */
+    "pixl_moves",
+    /* ballot 2: draw-only and this player's own: the PM64 sprites sharp or smooth, the side bars' panels, the
+       soundtrack's places' picks (place_music.txt beside the settings), the remake's art gallery from their own
+       files, and Nostalgic Tunes' switch (a badge worn only puts the disc's music back for its wearer) */
+    "pm64_sprite_smooth", "side_bar_info", "place_music", "remake_gallery", "nostalgic_tunes",
 };
 
 /* The session's field rules: the host's in every game for the whole session, not only in shared
@@ -107,6 +119,9 @@ static const char* const kPortOnlineSessionKeys[] = {
        Brothers mode's Luigi in the field */
     "console_accurate", "directors_cut", "remake_", "rules_", "daily_specials", "pit_plus", "battle_grades", "remix_",
     "fun_moon_gravity", "brothers_mode", "rs_xnaut_crowd",
+    /* Brothers mode's Luigi in the partner's place: whether the partner walks unseen and who stands in its place in
+       battle, the same in every game (0.7.0; it was off online until then) */
+    "brothers_luigi_partner",
     /* the scenes skipped and the fixed random numbers: every guest is pulled into the host's scenes and shared
        battles, so these match the host's (the daily specials' day is the host's too: its roster, statesync_pc.c) */
     "skip_scenes", "rng_fixed", "rng_seed",

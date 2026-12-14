@@ -23,16 +23,25 @@
  * and sends the event to every game (EMOTE, THROW, then LAND with what the throw did when it lands
  * on A's screen), and every game, the requester's too, plays it from A's event. The HP or FP a
  * throw gives or takes is A's, applied by A at its landing: it is in A's next step's snapshot; the
- * others apply LAND's amount when it comes. Units go by the battle's unit ids, never pointers. */
+ * others apply LAND's amount when it comes. Units go by the battle's unit ids, never pointers.
+ *
+ * Watchers in the crowd (port/include/port/play_together.h, "watch_crowd"): online, a shared battle someone watches
+ * has one more seat, WATCH, the watchers' Toad (gold, tagged "Watchers"), whatever "audience_players" says. Every
+ * watcher plays it from their own controller (portWatchCrowdPad: read before online puts the players' controllers in
+ * its place) or the keys over their picture (portWatchCrowdAct): the emotes, and THROWS_WATCH throws a battle with
+ * no aiming (a gift to whoever on Mario's side needs it most, a rock at the front enemy). Their requests go to A as
+ * the idle players' do (place 0xFF: a watcher has no battle place); A takes them while its own setting is on. */
 #include "port/achievements.h"
 #include "port/text_scale.h"
 #include "port/crowd.h"
 #include "port/brothers.h"
+#include "port/coop_extras.h" /* players 3 and 4 fighting as their own units: not idle */
 #include "port/dungeon_master.h"
 #include "port/platform.h"
 #include "port/players.h"
 #include "port/settings.h"
 #include "port/statesync.h"
+#include "port/play_together.h"
 #include "port/versus.h"
 #include "port/view.h"
 #include "battle/battle.h"
@@ -61,13 +70,17 @@
 
 extern PADStatus Pad[PAD_MAX_CONTROLLERS]; /* DEMOPad.c: the frame's controllers (online and replays: as played) */
 #include "port/tips.h"
+#include "port/tr.h"
 
 #ifndef WIRE_SIZE
 #define WIRE_SIZE(T, n) _Static_assert(sizeof(T) == (n), #T " is " #n " bytes on the wire")
 #endif
 
 #define PLACES 4
+#define WATCH PLACES       /* the watchers' seat, after the players' */
+#define SEATS (PLACES + 1)
 #define THROWS_PER_BATTLE 3
+#define THROWS_WATCH 2     /* the watchers', all of them together */
 #define EMOTE_GAP 40       /* frames between a player's emotes */
 #define HOLD_FRAMES 12     /* the item held up before it flies */
 #define SEAT_RANGE 50.0f   /* how far the stick moves the seat each way */
@@ -145,7 +158,7 @@ typedef struct Seat {
 } Seat;
 
 static struct {
-    Seat s[PLACES];
+    Seat s[SEATS];
     int frame;
     uint32_t seq;
     int ready;
@@ -154,11 +167,16 @@ static int sNoticed;
 
 /* a place's player's colour (the Player colours setting's, port/include/port/players.h) */
 static GXColor placeColour(int p) {
-    const unsigned v = portPlayerColour(p);
+    const unsigned v = p == WATCH ? 0xE8C050FFu : portPlayerColour(p); /* (the watchers: gold, no player's) */
     return (GXColor){(u8)(v >> 24), (u8)(v >> 16), (u8)(v >> 8), 0xFF};
 }
-static const char* const kTag[PLACES] = {"1P", "2P", "3P", "4P"};
-static const float kHomeX[PLACES] = {0.0f, -120.0f, -40.0f, 40.0f};
+static const char* const kTag[SEATS] = {"1P", "2P", "3P", "4P", "W"};
+static const float kHomeX[SEATS] = {0.0f, -120.0f, -40.0f, 40.0f, 120.0f};
+
+/* a seat's tag as drawn: the players' numbers, the watchers' word in the game's encoding */
+static const char* tagText(int p) {
+    return p == WATCH ? portTrGame("Watchers") : kTag[p];
+}
 
 
 static void say(int p, const char* what, int a, int b) {
@@ -168,12 +186,19 @@ static void say(int p, const char* what, int a, int b) {
 
 /* ---- the setting and who is idle ---- */
 
-static int settingOn(void) {
+/* "audience_players": 0 auto (the default: a battle of three or four, online or on one computer, leaves players idle
+   between their partner relay turns; and every online battle), 1 always, 2 off. Two players on one computer keep the
+   old default (off) */
+int portCrowdIdleOn(int online) {
     static int* sOn;
     if (sOn == NULL) {
-        sOn = portSettingsDeclare("audience_players", PORT_AUDIENCE_PLAYERS_DEFAULT, 0, 1);
+        sOn = portSettingsDeclare("audience_players", PORT_AUDIENCE_PLAYERS_DEFAULT, 0, 2);
     }
-    return *sOn;
+    return *sOn == 1 || (*sOn == 0 && online);
+}
+
+static int settingOn(void) {
+    return portCrowdIdleOn(portStateSyncSharedBattle() || portCoopPlayers() >= 3);
 }
 
 int portCrowdSeatsOn(void) {
@@ -182,6 +207,19 @@ int portCrowdSeatsOn(void) {
 
 static int shared(void) {
     return portStateSyncSharedBattle();
+}
+
+/* the watchers' seat: this game's setting (A's decides), a shared battle with a watcher in it */
+static int watchSetting(void) {
+    static int* sOn;
+    if (sOn == NULL) {
+        sOn = portSettingsDeclare("watch_crowd", 1, 0, 1);
+    }
+    return sOn != NULL && *sOn != 0;
+}
+
+static int watchSeat(void) {
+    return watchSetting() && !portVersusOn() && shared() && portStateSyncBattleWatchers() != 0;
 }
 
 static int deciding(void) {
@@ -200,14 +238,25 @@ static int idle(BattleWork* wp, int p) {
     if (c == 1 && portBrothersOn()) {
         return 0; /* (player 2 plays Luigi) */
     }
-    partner = BattleGetPartyPtr(wp);
+    if (portCoopExtraSeatHas(c + 1)) {
+        return 0; /* (players 3 and 4: their own fighter stands, KO'd too: no throws for a fallen one) */
+    }
+    /* (the game's partner, not an extra acting as it) */
+    partner = (BattleUnit*)portCoopExtrasHudParty(wp, BattleGetPartyPtr(wp));
     /* (the owner is a character: its place plays it, a guest in seat 1 playing Mario) */
     return partner == NULL || portStateSyncBattlePlaceOf(portSecondPlayerPartnerOwner(partner)) != p;
 }
 
 /* this game reads place p's controller (its own player's, in a shared battle) */
 static int mine(int p) {
+    if (p == WATCH) {
+        return shared() && portStateSyncBattleWatchingMe();
+    }
     return shared() ? portStateSyncBattleSelf() == p : 1;
+}
+
+static int throwsFor(int p) {
+    return p == WATCH ? THROWS_WATCH : THROWS_PER_BATTLE;
 }
 
 static int usable(void) {
@@ -318,7 +367,7 @@ static void place(int p) {
     s->member = idx;
     s->drawX = s->x;
     say(p, "seated", idx, 0);
-    if (mine(p) && !sNoticed) {
+    if (mine(p) && !sNoticed && p != WATCH) { /* (the watchers' keys say theirs: watch_crowd.cpp) */
         sNoticed = 1;
         portTipOffer(PORT_TIP_AUDIENCE); /* (once per install: the buttons, tips_aurora.c) */
     }
@@ -421,7 +470,12 @@ static int applyThrow(int kind, int target, int amount) {
         case THROW_FP: {
             BattleUnit* mario = BattleGetMarioPtr(_battleWorkPointer);
             n = amount >= 0 ? amount : itemDataTable[ITEM_HONEY_SYRUP].fp_restored;
-            if (mario != NULL) {
+            if (unit->currentKind == UNIT_MARIO || (unit->currentKind >= TYPE_PARTNER_MIN &&
+                                                    unit->currentKind < TYPE_PARTNER_MAX)) {
+                /* (the one it lands on: Brothers mode's Luigi has FP of his own, a partner's is Mario's, as
+                   BtlUnit_RecoverFp gives it) */
+                BtlUnit_RecoverFp(unit, n);
+            } else if (mario != NULL) {
                 BtlUnit_RecoverFp(mario, n); /* (the party's FP: Mario's) */
             }
             unitTop(unit, &at);
@@ -459,7 +513,7 @@ static void decideThrow(int p, int rock, int target) {
     BattleUnit* unit = unitAt(target);
     BattleUnit* mario;
     int item, kind;
-    if (wp == NULL || s->member < 0 || s->f.on || s->used >= THROWS_PER_BATTLE || s->lastTurn == wp->turnCount ||
+    if (wp == NULL || s->member < 0 || s->f.on || s->used >= throwsFor(p) || s->lastTurn == wp->turnCount ||
         !throwTime() || !targetable(target, rock) || unit == NULL) {
         goto no;
     }
@@ -699,6 +753,111 @@ static void input(int p) {
     }
 }
 
+/* ---- the watchers' seat's input (a watcher's game: port/include/port/play_together.h) ---- */
+
+static PADStatus sWatchPad; /* this watcher's own controller 1 this frame */
+static uint16_t sWatchPrev;
+static int sWatchAsk = -1; /* a key's action from the watcher's keys (watch_crowd.cpp, any thread), -1 none */
+
+void portWatchCrowdPad(struct PADStatus* pads) {
+    if (!portStateSyncWatcher()) {
+        memset(&sWatchPad, 0, sizeof(sWatchPad));
+        sWatchPad.err = PAD_ERR_NO_CONTROLLER;
+        return;
+    }
+    sWatchPad = pads[0]; /* (before the shared battle's exchange puts the players' controllers there) */
+}
+
+/* the one on Mario's side who needs a gift most (the most HP missing; Mario when nobody's hurt: his FP), -1 none */
+static int neediest(void) {
+    BattleWork* wp = _battleWorkPointer;
+    BattleUnit* mario = wp != NULL ? BattleGetMarioPtr(wp) : NULL;
+    int id, best = -1, most = 0;
+    for (id = 0; id < BATTLE_UNIT_MAX; id++) {
+        BattleUnit* unit = unitAt(id);
+        if (targetable(id, 0) && unit->maxHp - unit->currentHp > most) {
+            most = unit->maxHp - unit->currentHp;
+            best = id;
+        }
+    }
+    if (best < 0 && mario != NULL && targetable(mario->unitId, 0)) {
+        best = mario->unitId; /* (Honey Syrup if his FP is down: decideThrow's choice) */
+    }
+    return best;
+}
+
+static void watchAct(int a) {
+    int target;
+    switch (a) {
+    case PORT_WATCH_CHEER:
+    case PORT_WATCH_BOO:
+    case PORT_WATCH_CLAP:
+    case PORT_WATCH_JUMP:
+        requestEmote(WATCH, a - PORT_WATCH_CHEER + EMOTE_CHEER); /* (the same order) */
+        break;
+    case PORT_WATCH_GIFT:
+    case PORT_WATCH_ROCK:
+        target = a == PORT_WATCH_GIFT ? neediest() : nextTarget(-1, 1, 1);
+        if (target < 0) {
+            startDeny(WATCH);
+        } else {
+            requestThrow(WATCH, a == PORT_WATCH_ROCK, target);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+static void watchInput(void) {
+    const uint16_t b = sWatchPad.err == PAD_ERR_NONE ? sWatchPad.button : 0;
+    const uint16_t pressed = (uint16_t)(b & ~sWatchPrev);
+    int ask = __atomic_exchange_n(&sWatchAsk, -1, __ATOMIC_ACQ_REL);
+    sWatchPrev = b;
+    if (!usable()) {
+        return;
+    }
+    if (pressed & PAD_BUTTON_A) {
+        ask = PORT_WATCH_CHEER;
+    } else if (pressed & PAD_BUTTON_B) {
+        ask = PORT_WATCH_BOO;
+    } else if (pressed & PAD_BUTTON_X) {
+        ask = PORT_WATCH_CLAP;
+    } else if (pressed & PAD_BUTTON_Y) {
+        ask = PORT_WATCH_JUMP;
+    } else if (pressed & PAD_TRIGGER_L) {
+        ask = PORT_WATCH_GIFT;
+    } else if (pressed & PAD_TRIGGER_R) {
+        ask = PORT_WATCH_ROCK;
+    }
+    if (ask >= 0 && ask < PORT_WATCH_ACTIONS) {
+        say(WATCH, "asks", ask, 0);
+        watchAct(ask);
+    }
+}
+
+int portWatchCrowdMine(void) {
+    return C.ready && C.s[WATCH].member >= 0 && mine(WATCH) && usable();
+}
+
+int portWatchCrowdCan(int action) {
+    const Seat* s = &C.s[WATCH];
+    BattleWork* wp = _battleWorkPointer;
+    if (!portWatchCrowdMine() || action < 0 || action >= PORT_WATCH_ACTIONS) {
+        return 0;
+    }
+    if (action == PORT_WATCH_GIFT || action == PORT_WATCH_ROCK) {
+        return wp != NULL && !s->f.on && s->used < THROWS_WATCH && s->lastTurn != wp->turnCount && throwTime();
+    }
+    return 1;
+}
+
+void portWatchCrowdAct(int action) {
+    if (action >= 0 && action < PORT_WATCH_ACTIONS) {
+        __atomic_store_n(&sWatchAsk, action, __ATOMIC_RELEASE);
+    }
+}
+
 static void animate(int p) {
     Seat* s = &C.s[p];
     BattleAudienceMember* m = member(p);
@@ -779,7 +938,7 @@ static void animate(int p) {
 void portCrowdSeatsReset(void) {
     int p;
     memset(&C, 0, sizeof(C));
-    for (p = 0; p < PLACES; p++) {
+    for (p = 0; p < SEATS; p++) {
         C.s[p].member = -1;
         C.s[p].lastTurn = -1;
         C.s[p].lastEmote = -EMOTE_GAP;
@@ -790,15 +949,16 @@ void portCrowdSeatsReset(void) {
 void portCrowdSeatsFrame(void) {
     BattleWork* wp = _battleWorkPointer;
     const int on = wp != NULL && portCrowdSeatsOn() && !(wp->flags & BATTLE_FLAG_WIDE_STAGE);
+    const int watchOn = wp != NULL && !(wp->flags & BATTLE_FLAG_WIDE_STAGE) && watchSeat();
     int p;
     if (!C.ready) {
         portCrowdSeatsReset();
     }
     C.frame++;
-    for (p = 1; p < PLACES; p++) {
+    for (p = 1; p < SEATS; p++) {
         Seat* s = &C.s[p];
         BattleAudienceMember* m;
-        if (!on || !idle(wp, p)) {
+        if (p == WATCH ? !watchOn : (!on || !idle(wp, p))) {
             unplace(p);
             s->f.on = 0;
             continue;
@@ -810,7 +970,9 @@ void portCrowdSeatsFrame(void) {
         if (s->member < 0) {
             place(p);
         }
-        if (mine(p)) {
+        if (mine(p) && p == WATCH) {
+            watchInput(); /* (no seat to move: the watchers' stays in its place) */
+        } else if (mine(p)) {
             input(p);
             if (shared() && !deciding() && C.frame - s->posAt >= 6 && fabsf(s->x - s->sentX) > 0.5f) {
                 s->sentX = s->x;
@@ -837,15 +999,16 @@ void portCrowdSeatsNet(int from, const void* data, size_t n) {
     }
     memcpy(&m, data, sizeof(m));
     p = m.seat;
-    if (m.kind != B_CROWD || m.id != portStateSyncBattleId() || p < 1 || p >= PLACES) {
+    if (m.kind != B_CROWD || m.id != portStateSyncBattleId() || p < 1 || p >= SEATS) {
         return;
     }
     if (!C.ready) {
         portCrowdSeatsReset();
     }
     if (portStateSyncBattleIsA()) {
-        if (from != p || !portCrowdSeatsOn() || !idle(_battleWorkPointer, p)) {
-            return; /* (only a seat's own player asks for it) */
+        if (p == WATCH ? (from >= 0 || !watchSeat() || m.op == OP_REQ_POS)
+                       : (from != p || !portCrowdSeatsOn() || !idle(_battleWorkPointer, p))) {
+            return; /* (only a seat's own player asks for it; the watchers' seat, a watcher: no battle place) */
         }
         switch (m.op) {
             case OP_REQ_EMOTE:
@@ -950,7 +1113,7 @@ static void tagsDisp(CameraId camId, void* param) {
     int p;
     (void)camId;
     (void)param;
-    for (p = 1; p < PLACES; p++) {
+    for (p = 1; p < SEATS; p++) {
         Seat* s = &C.s[p];
         BattleAudienceMember* m = member(p);
         GXColor color = placeColour(p);
@@ -960,10 +1123,10 @@ static void tagsDisp(CameraId camId, void* param) {
         }
         top = m->position;
         top.y += 52.0f + m->hopY;
-        if (wp != NULL && (s->used >= THROWS_PER_BATTLE || s->lastTurn == wp->turnCount)) {
+        if (wp != NULL && (s->used >= throwsFor(p) || s->lastTurn == wp->turnCount)) {
             color.a = 0x90;
         }
-        tag(&top, kTag[p], color, 0.7f);
+        tag(&top, tagText(p), color, 0.7f);
         if (s->aim != AIM_NONE && mine(p)) {
             BattleUnit* unit = unitAt(s->aimUnit);
             if (unit != NULL && unit->alliance == 0 && wheelUp()) {
@@ -1019,7 +1182,7 @@ static void itemsDisp(CameraId camId, void* param) {
     (void)camId;
     (void)param;
     gxInit();
-    for (p = 1; p < PLACES; p++) {
+    for (p = 1; p < SEATS; p++) {
         Seat* s = &C.s[p];
         BattleAudienceMember* m = member(p);
         if (s->f.on && (s->f.phase != 3 || (s->f.fade & 3) <= 1 || s->f.fade > 20)) {
@@ -1040,7 +1203,7 @@ void portCrowdSeatsDisp(void) {
     if (!C.ready || (BattleAudienceBaseGetPtr()->flags & AUDIENCE_FLAG_HIDDEN)) {
         return;
     }
-    for (p = 1; p < PLACES; p++) {
+    for (p = 1; p < SEATS; p++) {
         any |= C.s[p].member >= 0;
     }
     if (any) {

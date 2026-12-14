@@ -61,8 +61,9 @@
 //   "slow: ..." (not "busy", the day nearly used: below). With a rate limit binding (ROOM_LIMIT, HTTP_LIMIT in wrangler.toml) it's that,
 //   else a best-effort count in this isolate's memory. Requests without CF-Connecting-IP (tests)
 //   aren't counted.
-// - a connection that sends more than FLOOD_MESSAGES messages (or FLOOD_BYTES) a second for
-//   FLOOD_SECONDS seconds in a row is closed (1008 "Too fast"); the games send far fewer. It is counted with the day's meter (Room.count).
+// - a connection that sends more than FLOOD_MESSAGES messages (or FLOOD_BYTES) a second on average, past a burst of
+//   FLOOD_BURST_SECONDS seconds of that (a backlog held up on the way, coming in at once), is closed (1008 "Too
+//   fast"); the games send far fewer. It is counted with the day's meter (Room.count).
 // - the host may take a game out of its place (text, ignored by older relays): "drop guest" or
 //   "drop peer <N>" (a player it removed): that connection closed (4001 "Removed") and its ticket
 //   refused for the room's life (403 "removed: ..."); with " block" after it (a game that held the
@@ -71,7 +72,7 @@
 //   "peergone <N>" as for a leave.
 // - the host's first connection makes the room's Durable Object near it (a location hint from
 //   Cloudflare's idea of where the host is); a 0.5.0+ host (&framed=1) is told "where <COLO> <HINT>"
-//   (its edge and the hint asked for: for the owner's checks, only logged).
+//   (its edge and the hint asked for: for the operator's checks, only logged).
 
 const CODE = /^[0-9A-Z]{4,8}$/;
 const TICKET = /^[0-9a-f]{32}$/;
@@ -127,8 +128,7 @@ const REQUESTS_A_MINUTE = 120;    // an address's other requests (notes, boards,
 const LIMIT_KEYS = 5000;          // addresses counted in an isolate's memory at most
 const FLOOD_MESSAGES = 100;       // a second, from one connection (a game: about 20; a host: this for each player)
 const FLOOD_BYTES = 4 << 20;
-const FLOOD_SECONDS = 3;
-const FLOOD_AT_ONCE = 1000;       // in one second: closed at once
+const FLOOD_BURST_SECONDS = 20;  // a burst over the cap taken (a held-up backlog coming in at once), in seconds of it
 const BLOCK_MS = 5 * 60e3;        // a blocked squatter's address refused this long
 const MAX_REFUSED = 32;           // tickets and addresses a host's room refuses, kept at most
 const DROP = /^drop (guest|peer ([0-9]))( block)?$/;
@@ -161,7 +161,30 @@ const HEALTH_GROUPS = {
   life: SPANS,
   guard: ["slow_http", "flood", "too_long", "bad_split", "drop", "drop_block", "busy_told"],
   error: ["worker", "room_open", "room_message", "room_close", "lobby"],
+  // (0.7.0) what the games say happened in the room, one word of text each ("note <WORD>", PLAY_NOTE): the shared
+  // battles started and how they ended, the refusals a hello made between the games (the relay never sees those:
+  // the link is sealed) and a guest's leave. Only counts: no code, name or player.
+  play: ["battle_start", "battle_end", "battle_fled", "battle_watch", "battle_alone", "refused_version",
+         "refused_disc", "refused_mods", "refused_pm64", "guest_left"],
+  // (0.7.0) why rooms end: how the host's connection ended (the room is over once the host is gone for good)
+  room_end: ["host_clean", "host_away", "host_dropped", "host_other"],
+  // (the next release) every connection's close code as the relay saw it (any other: "other"): 1000 a leave, 1001
+  // going away, 1005 no code, 1006 no close at all (a drop), 1011 an error, 1015 TLS; the relay's own: 4000 replaced
+  // by its reconnect, 4001 removed, 4002 no key, 1007 bad split, 1008 too fast, 1009 too long
+  close: ["c1000", "c1001", "c1005", "c1006", "c1011", "c1015", "c4000", "c4001", "c4002", "c1007", "c1008", "c1009",
+          "other"],
 };
+// "note <WORD>" from a game in the room: a play count (above). Counted on the host's connection (it outlives
+// the others' reconnects and the room's eviction from memory), for an hour at a time: at most PLAY_NOTES_MAX
+// from one place (its ticket, kept across its reconnects) and PLAY_NOTES_ROOM_MAX from the whole room
+const PLAY_NOTE = /^note ([a-z_]{1,24})$/;
+const PLAY_NOTES_MAX = 120;
+const PLAY_NOTES_ROOM_MAX = 400;
+const PLAY_NOTES_PLACES = 12;   // the places counted in an hour (each reconnect without its ticket is a new one)
+const PLAY_NOTES_WINDOW_MS = 3600e3;
+// a peer's place kept for its reconnect this long after it left (in the host's attachment: see peerSlots)
+const PEER_SLOT_KEEP_MS = 60000;
+const PEER_SLOTS_KEPT = 8;
 const HEALTH_KEYS = new Set(Object.entries(HEALTH_GROUPS).flatMap(([g, names]) => names.map((n) => g + "." + n)));
 
 // a length of time's bucket (SPANS)
@@ -211,8 +234,22 @@ function say(text, status = 200) {
 }
 
 // a room's refusal, its reason kept on it for the health counts (refused.<why>)
+// A room connection refused (before its WebSocket opens, so no close code: its HTTP status and its reason, the
+// REFUSED_HEADER below, one word a reason; the words in the body stay as older games read them). The reasons:
+//   no_host 404 (no one is hosting that room)       full 409 (every player's place taken)
+//   watch_full 409 (every watcher's place taken)    host_taken 409 (the room has a host already)
+//   expired 409 (a reconnect's ticket whose place is gone: another game holds it now)
+//   removed 403 (the host removed that ticket)      blocked 403 (the host blocked that address a while)
+//   today 429 (the relay's day is used up)          slow_room 403 (too many tries from that address)
+//   bad_code 404 (not a room's code)                bad_role 400 (not host, guest, seat, watch or peer)
+//   not_websocket 426 (not a WebSocket upgrade)
+// A version the other game doesn't play is refused between the games (their hello, sealed: the relay never sees
+// it); the games say so ("note refused_version": play.refused_version in the health counts).
+const REFUSED_HEADER = "X-Papercut-Refused";
+
 function refusal(why, text, status) {
   const res = say(text, status);
+  res.headers.set(REFUSED_HEADER, why);
   res.why = why;
   return res;
 }
@@ -324,7 +361,9 @@ async function overLimit(request, env, kind) {
       // (the binding's trouble: the memory's count instead)
     }
   }
-  return countedOver(kind + ":" + ip, kind === "room" ? ROOM_OPENS_A_MINUTE : REQUESTS_A_MINUTE);
+  // (RELAY_ROOM_OPENS_A_MINUTE, a [vars] entry: a test relay on one computer, where every game is one address)
+  const rooms = Number(env && env.RELAY_ROOM_OPENS_A_MINUTE) > 0 ? Number(env.RELAY_ROOM_OPENS_A_MINUTE) : ROOM_OPENS_A_MINUTE;
+  return countedOver(kind + ":" + ip, kind === "room" ? rooms : REQUESTS_A_MINUTE);
 }
 
 // The Worker's own health counts (its refusals and errors), in this isolate's memory until its next request to
@@ -416,7 +455,8 @@ async function route(request, env) {
       // (before any Durable Object is asked. Not 429, which the games read as the day used up ("today"), nor
       // "busy", the day mostly used (the budget meter): this address alone is slowed)
       frontCount(toRoom ? "refused.slow_room" : "guard.slow_http");
-      return say("slow: too many tries from your address: wait a minute", 403);
+      return toRoom ? refusal("slow_room", "slow: too many tries from your address: wait a minute", 403)
+                    : say("slow: too many tries from your address: wait a minute", 403);
     }
     if (url.pathname === "/health" || url.pathname === "/health.json") {
       // the relay's health (HEALTH_GROUPS): counts only, nothing personal, so anyone may read it
@@ -460,6 +500,14 @@ async function route(request, env) {
     if (raid) {
       return env.RAID.get(env.RAID.idFromName("raid:" + Number(raid[1]))).fetch(request);
     }
+    const goal = url.pathname.match(/^\/goal\/(\d{1,6})$/);
+    if (goal) {
+      // the weekend goal (the Goal class): one Durable Object a week
+      if (!env.GOALS) {
+        return say("Not here", 404); // (a relay without the binding: the games say the goal isn't on it)
+      }
+      return env.GOALS.get(env.GOALS.idFromName("goal:" + Number(goal[1]))).fetch(request);
+    }
     const daily = url.pathname.match(/^\/daily\/(\d{8})$/);
     if (daily) {
       if (dayNumber(daily[1]) === null) {
@@ -494,16 +542,17 @@ async function route(request, env) {
     if (!m || !CODE.test(m[1])) {
       if (toRoom) {
         frontCount("refused.bad_code");
+        return refusal("bad_code", "Not a room", 404);
       }
       return say("Not a room", 404);
     }
     if (!ROLES.includes(url.searchParams.get("role"))) {
       frontCount("refused.bad_role");
-      return say("role: host, guest, seat, watch or peer", 400);
+      return refusal("bad_role", "role: host, guest, seat, watch or peer", 400);
     }
     if (request.headers.get("Upgrade") !== "websocket") {
       frontCount("refused.not_websocket");
-      return say("A WebSocket upgrade, please", 426);
+      return refusal("not_websocket", "A WebSocket upgrade, please", 426);
     }
     const hint = url.searchParams.get("role") === "host" ? locationHint(request) : null;
     if (hint === null) {
@@ -533,30 +582,24 @@ function dayLimit(env) {
   return n > 0 ? n : DAY_REQUESTS;
 }
 
-// The flood cap's rate, kept with the day's count on the same attachment (Room.count): this second's
-// messages and bytes, and how many seconds in a row were over the line. A copy of r, moved on by one
-// message of that many bytes; .fast when the connection is to be closed. (max: messages a second.)
+// The flood cap's rate, kept with the day's count on the same attachment (Room.count): a bucket of messages
+// (and one of bytes) that empties at the cap's rate (max messages a second, FLOOD_BYTES a second) and holds
+// FLOOD_BURST_SECONDS of it. A copy of r, moved on by one message of that many bytes; .fast when the connection is
+// to be closed: the bucket overflowed, a sender over the cap for longer than the burst covers.
+// (Until the next release: "over max in each of 3 seconds in a row, or 1000 in one", which closed a game whose own
+// messages were held up on the way (a slow network, a stalled machine) and then came in all at once: only their
+// arrival here was fast. The bucket takes that burst and still closes anything that keeps over the cap.)
 function rateStep(r, bytes, max) {
-  const second = Math.floor(Date.now() / 1000);
-  const out = r && typeof r.s === "number" ? { ...r } : { s: second, n: 0, b: 0, streak: 0, last: -2 };
+  const now = Date.now();
+  const out = r && typeof r.t === "number" ? { ...r } : { t: now, m: 0, k: 0 };
   if (out.fast) {
     return out;
   }
-  if (second !== out.s) {
-    // the second just gone: over the line or not (a streak of seconds over it in a row)
-    if (out.n > max || out.b > FLOOD_BYTES) {
-      out.streak = out.last === out.s - 1 ? out.streak + 1 : 1;
-      out.last = out.s;
-    } else {
-      out.streak = 0;
-    }
-    out.s = second;
-    out.n = 0;
-    out.b = 0;
-  }
-  out.n++;
-  out.b += bytes;
-  if (out.n > FLOOD_AT_ONCE || out.streak >= FLOOD_SECONDS) {
+  const gone = Math.max(0, now - out.t) / 1000;
+  out.t = now;
+  out.m = Math.max(0, out.m - gone * max) + 1;
+  out.k = Math.max(0, out.k - gone * FLOOD_BYTES) + bytes;
+  if (out.m > max * FLOOD_BURST_SECONDS || out.k > FLOOD_BYTES * FLOOD_BURST_SECONDS) {
     out.fast = true;
   }
   return out;
@@ -616,11 +659,87 @@ export class Room extends Stored {
     return [0, dayLimit(this.env)];
   }
 
+  // The peers' places kept for their reconnects (ticket -> { slot, at }). The room's memory goes when it is
+  // evicted while its sockets hibernate, so the host's attachment keeps a copy: read back when memory has none.
+  peerSlotsNow() {
+    if (!this.peerSlots) {
+      this.peerSlots = new Map();
+      const hosts = this.here("host");
+      try {
+        const h = hosts.length > 0 ? hosts[0].deserializeAttachment() : null;
+        if (h && h.peerSlots && typeof h.peerSlots === "object") {
+          for (const [k, v] of Object.entries(h.peerSlots)) {
+            if (TICKET.test(k) && v && typeof v.at === "number" && (v.slot === 0 || v.slot === 1)) {
+              this.peerSlots.set(k, { slot: v.slot, at: v.at });
+            }
+          }
+        }
+      } catch {
+        // (none kept)
+      }
+    }
+    const now = Date.now();
+    for (const [k, v] of this.peerSlots) {
+      if (now - v.at >= PEER_SLOT_KEEP_MS) {
+        this.peerSlots.delete(k);
+      }
+    }
+    return this.peerSlots;
+  }
+
+  // the kept places for the host's attachment: the newest few (an attachment holds 2 KB)
+  peerSlotsSaved() {
+    const newest = [...this.peerSlotsNow()].sort((x, y) => y[1].at - x[1].at).slice(0, PEER_SLOTS_KEPT);
+    return Object.fromEntries(newest);
+  }
+
+  // a "note <WORD>" from connection a counted (true) or over its hour's share: counted on the host's attachment
+  // by place (a ticket is kept across reconnects), so a game that reconnects, or the room's eviction from
+  // memory, starts no new count. No host in the room: not counted
+  playNoteAllowed(a) {
+    const hosts = this.here("host");
+    if (hosts.length === 0) {
+      return false;
+    }
+    let h;
+    try {
+      h = hosts[0].deserializeAttachment();
+    } catch {
+      return false;
+    }
+    if (!h) {
+      return false;
+    }
+    const now = Date.now();
+    const was = h.playNotes;
+    const w = was && typeof was.at === "number" && now - was.at < PLAY_NOTES_WINDOW_MS && was.by &&
+              typeof was.by === "object" ? { at: was.at, n: was.n || 0, by: { ...was.by } }
+                                         : { at: now, n: 0, by: {} };
+    const key = a.ticket || a.role + (a.slot === null || a.slot === undefined ? "" : a.slot);
+    const mineSoFar = w.by[key] || 0;
+    if (w.n >= PLAY_NOTES_ROOM_MAX || mineSoFar >= PLAY_NOTES_MAX ||
+        (mineSoFar === 0 && Object.keys(w.by).length >= PLAY_NOTES_PLACES)) {
+      return false;
+    }
+    w.n++;
+    w.by[key] = mineSoFar + 1;
+    try {
+      hosts[0].serializeAttachment({ ...h, playNotes: w });
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
   // the room's connections in a role, without those replaced by a reconnect
   here(role) {
     return this.ctx.getWebSockets(role).filter((ws) => {
-      const a = ws.deserializeAttachment();
-      return a && !a.replaced;
+      try {
+        const a = ws.deserializeAttachment();
+        return a && !a.replaced;
+      } catch {
+        return false;
+      }
     });
   }
 
@@ -752,6 +871,9 @@ export class Room extends Stored {
         this.tally("refused." + why);
         if (reconnect) {
           this.tally(why === "removed" || why === "blocked" ? "resume.refused" : "resume.expired");
+          if (why === "full") {
+            res.headers.set(REFUSED_HEADER, "expired"); // (its place is another game's now)
+          }
         }
         await this.flushCounts();
       }
@@ -788,8 +910,9 @@ export class Room extends Stored {
         const a = old.deserializeAttachment();
         if (a.ticket === ticket) {
           oldSlot = a.slot;
-          if (a.refused || a.blocked || a.last) {
-            carried = { refused: a.refused, blocked: a.blocked, last: a.last };
+          if (a.refused || a.blocked || a.last || a.peerSlots || a.playNotes) {
+            carried = { refused: a.refused, blocked: a.blocked, last: a.last, peerSlots: a.peerSlots,
+                        playNotes: a.playNotes };
           }
           old.serializeAttachment({ ...this.ended(a, "replaced"), replaced: true });
           this.tally("resume.took_over"); // (the old connection was still there)
@@ -801,6 +924,16 @@ export class Room extends Stored {
         }
       }
       here = this.here(role);
+    }
+    if (reconnect && role === "peer" && oldSlot === null) {
+      // (its connection already gone: the place it left, if still free)
+      const kept = this.peerSlotsNow().get(ticket);
+      if (kept) {
+        const taken = here.map((ws) => ws.deserializeAttachment().slot);
+        if (!taken.includes(kept.slot)) {
+          oldSlot = kept.slot;
+        }
+      }
     }
     if (role === "host" && here.length > 0) {
       return refusal("host_taken", "That room has a host", 409);
@@ -822,6 +955,7 @@ export class Room extends Stored {
         return refusal("full", "That room has as many players as it can", 409);
       }
     }
+    const mine = role === "watch" || role === "seat" ? null : reconnect ? ticket : newTicket();
     // a seat's place in the room (0 or 1): the host knows its messages by it
     let slot = null;
     if (role === "seat") {
@@ -836,6 +970,7 @@ export class Room extends Stored {
         const taken = here.map((ws) => ws.deserializeAttachment().slot);
         slot = taken.includes(0) ? 1 : 0;
       }
+      this.peerSlotsNow().set(mine, { slot, at: Date.now() });
     }
     // a new 0.5.1 host (one that can be told "busy"): the relay's day asked first; nearly used, no new room
     const caps = role === "host" && params.get("caps") === "1";
@@ -846,9 +981,12 @@ export class Room extends Stored {
         return refusal("today", "today: the relay's day is used up", 429);
       }
       busy = used >= limit * BUSY_AT;
+      // re-check host uniqueness after the external await
+      if (this.here("host").length > 0) {
+        return refusal("host_taken", "That room has a host", 409);
+      }
     }
     const pair = new WebSocketPair();
-    const mine = role === "watch" || role === "seat" ? null : reconnect ? ticket : newTicket();
     // a host's listing: the whole code, its name, the game and version it plays
     let list = null;
     const secret = params.get("list");
@@ -909,7 +1047,11 @@ export class Room extends Stored {
       if (hosts.length > 0) {
         const h = hosts[0].deserializeAttachment();
         const key = role === "guest" ? "guest" : "peer" + slot;
-        hosts[0].serializeAttachment({ ...h, last: { ...(h.last || {}), [key]: mine } });
+        const next = { ...h, last: { ...(h.last || {}), [key]: mine } };
+        if (role === "peer") {
+          next.peerSlots = this.peerSlotsSaved();
+        }
+        hosts[0].serializeAttachment(next);
       }
     }
     if (role === "watch" || role === "seat") {
@@ -942,8 +1084,12 @@ export class Room extends Stored {
     if (role === "peer") {
       const hosts = this.here("host");
       if (hosts.length > 0) {
-        pair[1].send("peer");
-        hosts[0].send("peer " + slot);
+        try {
+          pair[1].send("peer");
+          hosts[0].send("peer " + slot);
+        } catch {
+          // closing
+        }
       }
       await this.report();
       return new Response(null, { status: 101, webSocket: pair[0] });
@@ -960,8 +1106,12 @@ export class Room extends Stored {
     }
     const other = this.here(role === "host" ? "guest" : "host");
     if (other.length > 0) {
-      pair[1].send("peer");
-      other[0].send("peer");
+      try {
+        pair[1].send("peer");
+        other[0].send("peer");
+      } catch {
+        // closing
+      }
     }
     await this.report();
     return new Response(null, { status: 101, webSocket: pair[0] });
@@ -1073,8 +1223,16 @@ export class Room extends Stored {
 
   async pass(ws, message) {
     if (typeof message === "string") {
-      // a listed host's refresh ("list"), a host's "drop ..."; the games send nothing else as text
+      // a listed host's refresh ("list"), a host's "drop ...", a game's "note <WORD>" (0.7.0: a play count)
       const a = ws.deserializeAttachment();
+      const note = a && !a.replaced && a.role !== "watch" ? message.match(PLAY_NOTE) : null;
+      if (note) {
+        if (HEALTH_KEYS.has("play." + note[1]) && this.playNoteAllowed(a)) {
+          this.tally("play." + note[1]);
+          await this.flushCounts();
+        }
+        return;
+      }
       if (message === "list" && a && a.role === "host" && !a.replaced && a.list) {
         await this.report();
       }
@@ -1113,7 +1271,11 @@ export class Room extends Stored {
         wrapped[4] = role === "peer" ? FROM_PEER : FROM_SEAT;
         wrapped[5] = slot;
         wrapped.set(new Uint8Array(message), 6);
-        hosts[0].send(wrapped.buffer);
+        try {
+          hosts[0].send(wrapped.buffer);
+        } catch {
+          // closing
+        }
       }
       return;
     }
@@ -1172,10 +1334,18 @@ export class Room extends Stored {
         wrapped[3] = (total >>> 24) & 0xff;
         wrapped[4] = FROM_GUEST;
         wrapped.set(new Uint8Array(message), 5);
-        other[0].send(wrapped.buffer);
+        try {
+          other[0].send(wrapped.buffer);
+        } catch {
+          // closing
+        }
         return;
       }
-      other[0].send(message);
+      try {
+        other[0].send(message);
+      } catch {
+        // closing
+      }
     }
   }
 
@@ -1190,13 +1360,22 @@ export class Room extends Stored {
   }
 
   async leave(ws, code) {
-    const a = ws.deserializeAttachment();
+    let a = null;
+    try {
+      a = ws.deserializeAttachment();
+    } catch {
+      a = null;
+    }
+    if (!a) {
+      return;
+    }
     const { role, replaced, slot } = a;
     // how it ended (unless the relay ended it and counted it then: ended): a leave (1000, or 1005 no code), the
     // other end going away (1001: a restart, a page closed), a drop (1006 no close at all, 1011 an error,
     // 1015 TLS), a reconnect taking its place (replaced), anything else
     const how = replaced ? "replaced" : code === 1000 || code === 1005 ? "clean" : code === 1001 ? "away"
               : code === 1006 || code === 1011 || code === 1015 ? "dropped" : "other";
+    this.tally("close." + (HEALTH_KEYS.has("close.c" + code) ? "c" + code : "other"));
     try {
       ws.serializeAttachment({ ...this.ended(a, how), replaced: true, n: 0 }); // (no longer counted while it closes)
     } catch {
@@ -1210,6 +1389,21 @@ export class Room extends Stored {
     }
     if (replaced) {
       return; // its place is the new connection's: nobody left
+    }
+    if (role === "peer" && a.ticket && slot !== null && slot !== undefined) {
+      this.peerSlotsNow().set(a.ticket, { slot, at: Date.now() });
+      const hosts = this.here("host");
+      if (hosts.length > 0) {
+        try {
+          const h = hosts[0].deserializeAttachment();
+          hosts[0].serializeAttachment({ ...h, peerSlots: this.peerSlotsSaved() });
+        } catch {
+          // closing
+        }
+      }
+    }
+    if (role === "host") {
+      this.tally("room_end.host_" + (how === "replaced" ? "other" : how)); // (0.7.0: why rooms end)
     }
     if (typeof a.room === "number" && this.everyone().every((o) => (o.deserializeAttachment() || {}).replaced)) {
       this.tally("life." + span(Date.now() - a.room)); // (the room's last one gone: how long it had anyone in it)
@@ -1370,7 +1564,7 @@ export class Lobby extends Stored {
 Lobby.prototype.healthToday = async function () {
   const day = today();
   const rec = await this.ctx.storage.get("h:" + day);
-  if (rec) {
+  if (isHealthRecord(rec)) {
     return [day, rec];
   }
   const all = await this.ctx.storage.list({ prefix: "h:" });
@@ -1380,7 +1574,7 @@ Lobby.prototype.healthToday = async function () {
   for (const [key, r] of all) {
     if (key.slice(2) < keep) {
       old.push(key);
-    } else if (key.slice(2) < day && (!last || key > last[0])) {
+    } else if (key.slice(2) < day && isHealthRecord(r) && (!last || key > last[0])) {
       last = [key, r];
     }
   }
@@ -1390,6 +1584,11 @@ Lobby.prototype.healthToday = async function () {
   const live = last && last[1].live ? { ...last[1].live } : { players: 0, rooms: 0 };
   return [day, { c: {}, peak: { ...live }, live }];
 };
+
+// a day's health record (an old hub count, a number or a string, stored under its key before 0.7.0 is not)
+function isHealthRecord(r) {
+  return r !== null && typeof r === "object" && !Array.isArray(r);
+}
 
 // counts added to today's, who's online moved by a change (delta) or set (set); one write, none if nothing
 Lobby.prototype.addHealth = async function (counts, delta = null, set = null) {
@@ -1433,7 +1632,8 @@ Lobby.prototype.health = async function (json) {
   const days = [];
   for (let i = 0; i < HEALTH_DAYS; i++) {
     const day = new Date(day0 - i * 86400e3).toISOString().slice(0, 10);
-    const rec = all.get("h:" + day) || { c: {}, peak: { players: 0, rooms: 0 } };
+    const got = all.get("h:" + day);
+    const rec = isHealthRecord(got) ? got : { c: {}, peak: { players: 0, rooms: 0 } };
     const counts = {};
     for (const [g, names] of Object.entries(HEALTH_GROUPS)) {
       counts[g] = {};
@@ -1460,7 +1660,8 @@ function healthText(now, days) {
   days.forEach((d, i) => {
     const c = d.counts;
     text += "\n" + d.day + (i === 0 ? " (today, so far)" : "") + "\n";
-    if (sum(c.join) + sum(c.refused) + sum(c.end) + sum(c.error) + sum(c.guard) === 0 && d.peak.players === 0) {
+    if (sum(c.join) + sum(c.refused) + sum(c.end) + sum(c.error) + sum(c.guard) + sum(c.play) === 0 &&
+        d.peak.players === 0) {
       text += "  nothing\n";
       return;
     }
@@ -1480,6 +1681,9 @@ function healthText(now, days) {
     text += "  guards: " + list(c.guard) + ", slow room " + c.refused.slow_room + ", day full " + c.refused.today +
             ", removed back " + c.refused.removed + ", blocked back " + c.refused.blocked + "\n";
     text += "  errors: " + list(c.error) + "\n";
+    text += "  play: " + list(c.play) + "\n";
+    text += "  rooms ended: " + list(c.room_end) + "\n";
+    text += "  close codes: " + list(c.close) + "\n";
   });
   return text;
 }
@@ -1519,15 +1723,20 @@ Lobby.prototype.day = async function (request, url) {
 };
 
 // the hub lobbies' units for the day: add more (a hub's meter), and the total
+// (0.7.0: under "hb:<day>". Until then it used "h:<day>", the health record's own key: it read the day's health
+// record as its count ("hubs NaN" on /budget, so the hubs' cap never applied), a hub's first meter of a day
+// deleted the health of two days before, and a later one wrote a string over the day's health: the days that
+// read "nothing" on /health after busy ones. A count that isn't a number reads as none.)
 Lobby.prototype.hubDay = async function (day, add) {
-  let units = (await this.ctx.storage.get("h:" + day)) || 0;
+  const was = await this.ctx.storage.get("hb:" + day);
+  let units = typeof was === "number" && Number.isFinite(was) ? was : 0;
   if (add > 0) {
     if (units === 0) {
       const old = new Date(Date.now() - 2 * 86400e3).toISOString().slice(0, 10);
-      await this.ctx.storage.delete("h:" + old);
+      await this.ctx.storage.delete("hb:" + old);
     }
     units += add;
-    await this.ctx.storage.put("h:" + day, units);
+    await this.ctx.storage.put("hb:" + day, units);
   }
   return units;
 };
@@ -1604,13 +1813,17 @@ export class Hub extends Room {
 
   async fetch(request) {
     const params = new URL(request.url).searchParams;
-    const here = this.walkers();
-    if (here.length >= HUB_WALKERS) {
+    if (this.walkers().length >= HUB_WALKERS) {
       return say("full: this hub has as many walkers as it can", 409);
     }
     const [used, limit, hubs, cap] = await this.hubBudget();
     if (used >= limit * BUSY_AT || hubs >= cap) {
       return say("today: the hub lobbies are closed until midnight UTC", 429);
+    }
+    // re-snapshot after external await so concurrent joins cannot collide on slots or exceed HUB_WALKERS
+    const here = this.walkers();
+    if (here.length >= HUB_WALKERS) {
+      return say("full: this hub has as many walkers as it can", 409);
     }
     const taken = here.map((ws) => ws.deserializeAttachment().slot);
     let slot = 0;
@@ -1750,8 +1963,9 @@ const NOTE_COORD = 20000;
 // -50: the EU release at 50 Hz. pit1000: the Pit of 1000's deepest floor (its frames a score: (1001 - floor) << 21 |
 // frames, port/include/port/boards.h). rogue-<CODE>: the roguelike's run of that seed code (the daily run's: a board a
 // day, port/include/port/boards.h), its "frames" a score (ROGUE_SHIFT below), dropped ROGUE_KEEP_MS after its first run
-// bossrush2-<tier>: Boss Rush 2.0 (port/include/port/boss_rush2.h) at a tier
-const BOARD = /^(bossrush-mid|bossrush-late|bossrush2-(?:normal|hard|expert)|pit100|pit1000|rogue-[0-9A-Z]{6})(-50)?$/;
+// bossrush2-<tier>: Boss Rush 2.0 (port/include/port/boss_rush2.h) at a tier. chapter-<N>: chapter select's chapter
+// N on the Stage kit (port/include/port/boards.h), its frames a time as the boss rushes'
+const BOARD = /^(bossrush-mid|bossrush-late|bossrush2-(?:normal|hard|expert)|pit100|pit1000|chapter-[1-8]|rogue-[0-9A-Z]{6})(-50)?$/;
 // A rogue board's score ranks the deepest floor first, then the fastest: (31 - floor) << ROGUE_SHIFT | frames,
 // so its order and its checks (the same score) are every board's; the floor is 1..30
 const ROGUE_SHIFT = 26;
@@ -2596,5 +2810,115 @@ export class Mail extends Stored {
     }
     const oldest = Math.min(...letters.map((l) => l.at));
     await this.ctx.storage.setAlarm(oldest + MAIL_KEEP_MS);
+  }
+}
+
+// --- the weekend goal (port/settings/features/community_goal.cpp, docs/ONLINE_RELAY.md) ---
+//
+// One shared target each weekend for everyone who turned it on (Settings, Online: Weekend goal, off by default):
+// "2,000 Superguards", counted here from what each game adds once a session. One Durable Object per week (weeks
+// since Monday 1969-12-29, UTC, as the raid's); the week's goal is the rotation's (goalKindOf, the game's own copy
+// in community_goal.cpp: the same list in the same order), so the game knows it with no request.
+//
+//   GET  /goal/<WEEK>                          -> "goal <WEEK> <KIND> <TARGET> <TOTAL> <HELPERS> <OPEN>"
+//   POST /goal/<WEEK>  "add <KIND> <N> <TOKEN>" -> the same line, the count added
+//
+// OPEN is 1 while adds are taken: from Friday 00:00 UTC of the week to Monday 06:00 UTC after it. An add must be
+// for the week's goal, 1 to that goal's most for one session (GOALS[kind].most), with the device's token (16 hex
+// digits, made once by the game): its hash counts the helpers (each device once), never the token itself, and the
+// address's hash allows GOAL_ADDS_A_DAY adds a day. The total stops at 4 times the target. Each add is counted in
+// the relay's day (the Lobby's meter) and adds stop once the day is BUSY_AT used; reads aren't metered (one a few
+// minutes a game at most, and the board the game shows is its own copy). A week is dropped GOAL_KEEP_MS after its
+// first add. A refusal is a status other than 200 and "<WHY>: <words>": bad, closed, today.
+const GOALS = [
+  { name: "superguards", target: 2000, most: 1500 },
+  { name: "enemies", target: 20000, most: 6000 },
+  { name: "coins", target: 250000, most: 50000 },
+  { name: "stylish", target: 5000, most: 3000 },
+  { name: "battles", target: 5000, most: 1500 },
+  { name: "hammers", target: 50000, most: 20000 },
+  { name: "jumps", target: 200000, most: 60000 },
+  { name: "star_points", target: 100000, most: 30000 },
+];
+const GOAL_TOKEN = /^[0-9a-f]{16}$/;
+const GOAL_ADDS_A_DAY = 4;
+const GOAL_HELPERS_KEPT = 5000; // device hashes kept to count each once (past it, every add counts a helper)
+const GOAL_KEEP_MS = 30 * 24 * 3600e3;
+
+function goalKindOf(week) {
+  return (week * 5 + 3) % GOALS.length;
+}
+
+// adds for week are taken from its Friday 00:00 UTC to the Monday 06:00 UTC after it
+function goalOpen(week, at = Date.now()) {
+  const friday = (week * 7 + 1) * 86400e3;
+  const monday = (week * 7 + 4) * 86400e3 + 6 * 3600e3;
+  return at >= friday && at < monday;
+}
+
+export class Goal extends Stored {
+  async line(week, g) {
+    const kind = goalKindOf(week);
+    return "goal " + week + " " + kind + " " + GOALS[kind].target + " " + g.total + " " + g.helpers + " " +
+           (goalOpen(week) ? 1 : 0);
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const week = Number.parseInt(url.pathname.split("/").pop(), 10);
+    const storage = this.ctx.storage;
+    if (request.method === "GET") {
+      const g = (await storage.get("g")) || { total: 0, helpers: 0, seen: [] };
+      return say(await this.line(week, g));
+    }
+    const text = await readText(request);
+    if (text === null) {
+      return say("bad: not an add", 400);
+    }
+    const body = text.trim().split(/\s+/);
+    const kind = goalKindOf(week);
+    const n = body[0] === "add" && body.length === 4 && int(body[1], 0, GOALS.length - 1) === kind
+      ? int(body[2], 1, GOALS[kind].most) : null;
+    if (n === null || !GOAL_TOKEN.test(body[3] || "")) {
+      return say("bad: not an add for this week's goal", 400);
+    }
+    if (!goalOpen(week)) {
+      return say("closed: this goal takes adds over its weekend only", 409);
+    }
+    try {
+      const res = await this.env.LOBBY.get(this.env.LOBBY.idFromName("lobby")).fetch("https://lobby/meter", {
+        method: "POST",
+        body: JSON.stringify({ day: today(), units: 20 }),
+      });
+      const m = String(await res.text()).match(/^budget (\d+) (\d+)/);
+      if (m && Number(m[1]) >= Number(m[2]) * BUSY_AT) {
+        return say("today: the relay rests until midnight UTC", 429);
+      }
+    } catch {
+      // (the count is a guide: adds work without it)
+    }
+    const hash = await addressHash(request, this.env, "goal:" + week);
+    if (!(await spend(storage, "add", hash, GOAL_ADDS_A_DAY))) {
+      return say("today: enough adds from here today", 429);
+    }
+    const device = (await sha256hex((this.env.HASH_SALT || "papercut") + ":goal:" + week + ":" + body[3])).slice(0, 16);
+    // read-modify-write only after all non-storage awaits so DO input gates protect the update
+    const g = (await storage.get("g")) || { total: 0, helpers: 0, seen: [] };
+    if (!g.seen.includes(device)) {
+      g.helpers++;
+      if (g.seen.length < GOAL_HELPERS_KEPT) {
+        g.seen.push(device);
+      }
+    }
+    g.total = Math.min(g.total + n, GOALS[kind].target * 4);
+    await storage.put("g", g);
+    if ((await storage.getAlarm()) === null) {
+      await storage.setAlarm(Date.now() + GOAL_KEEP_MS);
+    }
+    return say(await this.line(week, g));
+  }
+
+  async alarm() {
+    await this.ctx.storage.deleteAll();
   }
 }

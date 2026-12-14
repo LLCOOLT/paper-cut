@@ -107,3 +107,13 @@ class_name = "Echoes"
 [[migrations]]
 tag = "echoes-v1"
 new_sqlite_classes = ["Echoes"]
+
+# the weekend goal (the next release): one Durable Object per week (src/index.js, the Goal class). Without this
+# binding /goal answers 404 and the games say the weekend goal isn't on the relay.
+[[durable_objects.bindings]]
+name = "GOALS"
+class_name = "Goal"
+
+[[migrations]]
+tag = "goal-v1"
+new_sqlite_classes = ["Goal"]

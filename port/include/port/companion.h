@@ -114,9 +114,16 @@ int portCompanionSetting(void);
  * (built in, not an external monitor or a cast screen); the setting shows. */
 void portCompanionSetDualScreen(int dual);
 int portCompanionDualScreen(void);
+/* The setting "second_screen_bg" (Second screen background: 0 the purple, the default; 1 black, for an
+ * OLED screen and the DS's look): what every presenter and the menu's picture draw behind the menu. Any
+ * thread (declared at start by the presenter's settings file). */
+int portCompanionBlackBackground(void);
 /* A presenter is showing the companion (the snapshot is filled meanwhile). */
 void portCompanionSetActive(int active);
 int portCompanionShowing(void);
+/* Another reader wants the snapshot filled (the side bars' info, port/settings/features/side_bars.cpp); it does
+ * not count as a presenter showing (portCompanionShowing stays as it is). */
+void portCompanionWant(int want);
 /* Once per game frame (vi_aurora.c): the snapshot filled every few frames
  * while a presenter is showing it. */
 void portCompanionFrame(void);
@@ -130,7 +137,7 @@ int portCompanionText(char* out, int size);
 enum {
     PORT_COMPANION_TAP_ITEM = 1,    /* arg: the item's place in the bag; target 0 Mario, 1 the partner out */
     PORT_COMPANION_TAP_PARTNER = 2, /* arg: the partner to switch to (1-7) */
-    PORT_COMPANION_TAP_ITEM_ON = 3, /* arg: the item's place in the bag; target: 0 Mario, 1-7 that partner */
+    PORT_COMPANION_TAP_ITEM_ON = 3, /* arg: the item's place in the bag; target: 0 Mario, else that partner (a member, port/members.h: 1-28) */
     PORT_COMPANION_TAP_BADGE = 4,   /* arg: a badge's place in the badge list (0-199), worn or taken off */
     PORT_COMPANION_TAP_SORT = 5,    /* arg: pouchSortItem's mode (the second screen's Start menu sorted) */
     /* From 6 on a tap takes no target, and portCompanionTapValue's value can be more than a byte: */

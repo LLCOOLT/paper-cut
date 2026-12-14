@@ -235,8 +235,15 @@ int portStateSyncRaidTake(int* week, int* players) {
 static struct {
     int pending;
     uint32_t kind, seed;
+    unsigned long long at;
     unsigned followAt; /* G.frame of the last follow asked */
 } sTogether;
+
+static void ssModesReset(void) {
+    memset(&sParty, 0, sizeof(sParty));
+    memset(&sRaid, 0, sizeof(sRaid));
+    memset(&sTogether, 0, sizeof(sTogether));
+}
 
 /* ---- the roguelike online (rogue_net_aurora.c): its words, through the host ---- */
 
@@ -608,6 +615,10 @@ static void modesFrame(void) {
     lookFrame();
     /* (never under this game's open Start menu: a map change there wiped it with the field still hidden behind
        its backdrop, followHeld) */
+    if (sTogether.pending && sTogether.at != 0 && ssNetMs() - sTogether.at > 20000) {
+        sTogether.pending = 0;
+        ssLog("together: the host's start timed out");
+    }
     if (sTogether.pending && G.seq == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkKey() && !winCheck()) {
         const char* why = NULL;
         sTogether.pending = 0;
@@ -678,11 +689,15 @@ void ssModesRel(int from, int type, const uint8_t* p, size_t n) {
                 return;
             }
             sTogether.pending = 1;
+            sTogether.at = ssNetMs();
             ssLog("together: the host started %u (seed %u): starting it here", sTogether.kind, sTogether.seed);
             break;
         case M_PARTY_PRESS: {
             unsigned short b;
-            if (!ssNetIsHost() || from < 2 || from > SS_PLAYERS || n < 3) {
+            if (!ssNetIsHost() || from < 2 || from > SS_PLAYERS || n < 3 || p[0] < 1 || p[0] > 2) {
+                return;
+            }
+            if (sParty.game != 0 && p[0] != sParty.game) {
                 return;
             }
             memcpy(&b, p + 1, 2);

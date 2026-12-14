@@ -87,19 +87,29 @@ int portPlayerMenuStartMenuUp(void);
 /* second_player_pc.c for it: player 1..3's (controller port) character: a partner (1-7,
    PARTY_MEMBER_GOOMBELLA...), another follower (its member id), -1 Luigi (Brothers mode), 0 none */
 int portCoopCharacterOf(int port);
+/* during a Peach or Bowser interlude: the name of the hologram or minion player 2..4 (port 1..3) walks, else NULL
+   (portCoopCharacterOf says 0 for it) */
+const char* portCoopInterludeNameOf(int port);
+/* a Peach (1) or Bowser (2) interlude is on, 0 not: players 2-4 walk its stand-ins, no partner pick */
+int portCoopInterludeOn(void);
 /* and the Paper Mario 64 partner (port/pm64.h, 1-8) that character is drawn as, 0 none; the Super Paper Mario Pixl
    (port/spm.h, 1-13), 0 none; either as one look (port/spm.h's: 1-8 PM64, PORT_LOOK_PIXL + i a Pixl, 0 its own: what
    a co-op host sends its guests) */
 int portCoopPm64Of(int port);
 int portCoopPixlOf(int port);
+/* and the one of Luigi's partners (port/superluigi.h, 1-6), 0 none; portCoopLookOf's PORT_LOOK_LUIGI + f */
+int portCoopLuigiOf(int port);
 int portCoopLookOf(int port);
 /* a Character strip entry: a partner (1-7), a Paper Mario 64 partner p (1-8, port/pm64.h: a copy of its TTYD
-   counterpart, drawn as p), or a Pixl i (1-13, port/spm.h: on its partner, drawn as i). The Partner wheel's ids
-   (PM64_WHEEL_BASE + p, PORT_PIXL_WHEEL_BASE + i) */
+   counterpart, drawn as p), a Pixl i (1-13, port/spm.h: on its partner, drawn as i), or one of Luigi's partners f
+   (1-6, port/superluigi.h: on his host, drawn as him, his host's field job). The Partner wheel's ids
+   (PM64_WHEEL_BASE + p, PORT_PIXL_WHEEL_BASE + i, LUIGI_WHEEL_BASE + f) */
 #define PORT_STRIP_PM64(p) (8 + (p))
 #define PORT_STRIP_PM64_OF(id) ((id) > 8 && (id) <= 16 ? (id) - 8 : 0)
 #define PORT_STRIP_PIXL(i) (17 + (i))
 #define PORT_STRIP_PIXL_OF(id) ((id) > 17 && (id) <= 17 + 13 ? (id) - 17 : 0)
+#define PORT_STRIP_LUIGI(f) (32 + (f))
+#define PORT_STRIP_LUIGI_OF(id) ((id) > 32 && (id) <= 32 + 6 ? (id) - 32 : 0)
 /* a player's one-frame mark in their controller's analogA (player_menu_pc.c: an emote, a pick): 0xD0 and up (the
    second screen's taps are 0xC0 to 0xCF, on controller 1) */
 #define PORT_PLAYER_MENU_MARK(a) (((unsigned)(a) & 0xFFu) >= 0xD0u)
@@ -115,6 +125,10 @@ int portCoopPartnerPlayer(int member);
    controller moves there). The seat's port, -1 none. */
 int portCoopUnseated(int port);
 int portCoopJoinStart(int port);
+/* a seat on this computer (port 1-3) may be joined and played: the Co-op setting ("second_player") on, or with
+   it off Brothers mode's Luigi seat (port 1). With it off, no Start joins another seat, no pick gives one, no
+   free bar says "to join", and seats already joined are let go. Online seats are the session's, not this */
+int portCoopLocalSeatOpen(int port);
 /* A controller is never a player for being in a port (SDL puts each one that connects in the next free one:
    a handheld's built-in controls and the first controller paired are player 1's). Port 1-3's plays once it
    joined by Start, or once its seat was given on purpose: Choose player 2's controller, the Controllers

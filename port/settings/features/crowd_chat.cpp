@@ -245,8 +245,9 @@ bool secureSockets(int platform) {
 // A plain HTTP/1.0 GET of the stand-in server's <platform><url's path> (tests only: the real sites are HTTPS,
 // port_http). The answer's body into out; false and why ("the server answered 429") otherwise. Every wait is
 // a short one, so a stop is seen within a second.
+// post: a POST of that JSON instead (Kick's chat descriptor)
 bool standInGet(int platform, const std::string& url, std::vector<uint8_t>& out, std::string& why,
-                const std::atomic<bool>& stop) {
+                const std::atomic<bool>& stop, const std::string* post = nullptr) {
   const std::string server = standInServer();
   const size_t hostAt = server.find("://") == std::string::npos ? 0 : server.find("://") + 3;
   const size_t colon = server.find(':', hostAt);
@@ -277,7 +278,11 @@ bool standInGet(int platform, const std::string& url, std::vector<uint8_t>& out,
     return false;
   }
   bool ok = ::connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0;
-  const std::string ask = "GET " + path + " HTTP/1.0\r\nHost: " + host + "\r\nAccept: application/json\r\n\r\n";
+  const std::string ask =
+      post != nullptr ? "POST " + path + " HTTP/1.0\r\nHost: " + host +
+                            "\r\nAccept: application/json\r\nContent-Type: application/json\r\nContent-Length: " +
+                            std::to_string(post->size()) + "\r\n\r\n" + *post
+                      : "GET " + path + " HTTP/1.0\r\nHost: " + host + "\r\nAccept: application/json\r\n\r\n";
   ok = ok && ::send(s, ask.data(), int(ask.size()), SEND_FLAGS) == int(ask.size());
   std::string answer;
   for (int quiet = 0; ok && !stop && quiet < 10;) { // (10 s with nothing: given up)
@@ -472,10 +477,30 @@ private:
 // Kick's web chat: the channel's public page (kick.com/api/v2/channels/<name>, JSON) names its
 // chatroom's number; the chatroom's messages come on Pusher's public channel
 // "chatrooms.<number>.v2" as "App\Events\ChatMessageEvent", whose data is JSON in a string:
-// {"content": "...", "sender": {"username": "..."}}. Pusher's app key is Kick's web player's;
-// the older one is tried when Pusher says the key isn't its (an error 4001 and the like).
+// {"content": "...", "sender": {"username": "..."}}. Emotes are tokens in the content
+// ("[emote:37226:KEKW]"); a command is still the "!word" the message starts with.
+//
+// Pusher's app (key and cluster) is Kick's web player's, and Kick changes it: in 2026-10 it retired
+// the key every reader had built in (Pusher then answers every connection with error 4001, "App key
+// ... not in this cluster", and no chat came). Kick's own player asks for the app each time (a POST
+// of the client's capabilities to web.kick.com/api/v1/realtime/connection, answered with
+// {"mode": "websocket", "connections": [{"provider": "pusher", "credentials": {"app_key", "cluster"}}]},
+// sometimes inside "data"); Paper Cut does too, offering Pusher only (Kick's other provider,
+// Centrifugo, isn't spoken here), and falls back to the app last known to work, then the built-in one.
+// The app that worked and each channel's chatroom are kept for the reconnects (each a new KickChat).
 
-constexpr const char* kPusherKeys[] = {"32cbd69e4b950bf97679", "eb1d5f283081a78b932c"};
+struct PusherApp {
+  std::string key, cluster;
+  bool operator==(const PusherApp& o) const { return key == o.key && cluster == o.cluster; }
+};
+
+const PusherApp kKickBuiltIn = {"34bf7a0ff419a2a775b9", "us2"}; // (Kick's since 2026-10)
+constexpr const char* kKickDescriptor = "https://web.kick.com/api/v1/realtime/connection";
+
+// kept across reconnects (under sKickLock)
+std::mutex sKickLock;
+PusherApp sKickWorked;                // the app that last took a connection
+std::string sKickChannel, sKickRoom;  // the last channel looked up and its chatroom
 
 bool allDigits(const std::string& s) {
   return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) { return c >= '0' && c <= '9'; });
@@ -496,11 +521,46 @@ std::string numberText(const port_json::Json* v) {
   return "";
 }
 
+// s is made only of the given characters, 1 to max of them
+bool plainWord(const std::string& s, size_t max, bool upper) {
+  return !s.empty() && s.size() <= max && std::all_of(s.begin(), s.end(), [upper](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || (upper && c >= 'A' && c <= 'Z');
+  });
+}
+
+// The Pusher app in Kick's realtime descriptor (empty key: none)
+PusherApp pusherAppIn(const port_json::Json& answer) {
+  const port_json::Json* d = &answer;
+  if (d->get("connections") == nullptr && d->get("data") != nullptr && d->get("data")->type == port_json::Json::Object) {
+    d = d->get("data");
+  }
+  const port_json::Json* list = d->get("connections");
+  if (list == nullptr || list->type != port_json::Json::Array) {
+    return {};
+  }
+  for (const port_json::Json& c : list->items) {
+    const port_json::Json* creds = c.get("credentials");
+    if (c.str("provider") != "pusher" || creds == nullptr) {
+      continue;
+    }
+    PusherApp app{creds->str("app_key"), creds->str("cluster")};
+    if (plainWord(app.key, 64, true) && plainWord(app.cluster, 20, false)) {
+      return app;
+    }
+  }
+  return {};
+}
+
 class KickChat : public SocketChat {
 public:
   explicit KickChat(std::string channel) : SocketChat(kKick), mChannel(std::move(channel)) {
     if (allDigits(mChannel)) {
       mChatroom = mChannel; // the chatroom's own number, typed: no lookup
+    } else {
+      std::lock_guard lock(sKickLock);
+      if (sKickChannel == mChannel) {
+        mChatroom = sKickRoom; // (a reconnect: no lookup)
+      }
     }
   }
 
@@ -509,15 +569,27 @@ public:
     if (mChatroom.empty() && !lookUp(error)) {
       return false;
     }
-    for (int tries = 0; tries < int(std::size(kPusherKeys)) && !mStop; tries++) {
-      const int key = (mKey + tries) % int(std::size(kPusherKeys));
-      const std::string url = std::string(secureSockets(mPlatform) ? "wss://ws-us2.pusher.com/app/"
-                                                          : "ws://ws-us2.pusher.com:80/app/") +
-                              kPusherKeys[key] + "?protocol=7&client=js&version=8.4.0-rc2&flash=false";
+    PusherApp worked;
+    {
+      std::lock_guard lock(sKickLock);
+      worked = sKickWorked;
+    }
+    // the app that last worked; else (or once it's turned away) the one Kick names now; then the built-in one
+    std::vector<PusherApp> tried;
+    for (int step = 0; step < 3 && !mStop; step++) {
+      PusherApp app = step == 0 ? worked : step == 1 ? askKick() : kKickBuiltIn;
+      if (app.key.empty() || std::find(tried.begin(), tried.end(), app) != tried.end()) {
+        continue;
+      }
+      tried.push_back(app);
+      const std::string url = std::string(secureSockets(mPlatform) ? "wss://ws-" : "ws://ws-") + app.cluster +
+                              ".pusher.com" + (secureSockets(mPlatform) ? "" : ":80") + "/app/" + app.key +
+                              "?protocol=7&client=js&version=8.4.0&flash=false";
       std::string why;
       if (!open(url, why)) {
         std::printf("[crowd] kick: Pusher didn't connect (%s)\n", why.c_str());
-        break;
+        error = mStop ? "" : portTrf("Kick's chat server didn't answer (%s)", why.c_str());
+        return false; // (the network, not the key: the next try is the reconnect's)
       }
       std::string first;
       port_json::Json msg;
@@ -527,14 +599,19 @@ public:
       }
       const std::string event = msg.str("event");
       if (event == "pusher:connection_established") {
-        mKey = key;
+        {
+          std::lock_guard lock(sKickLock);
+          sKickWorked = app;
+        }
+        std::printf("[crowd] kick: Pusher took app %s (%s)\n", app.key.c_str(), app.cluster.c_str());
         socket()->send("{\"event\":\"pusher:subscribe\",\"data\":{\"auth\":\"\",\"channel\":\"chatrooms." + mChatroom +
                        ".v2\"}}");
         return true;
       }
-      std::printf("[crowd] kick: Pusher said %s with key %d\n", event.c_str(), key);
+      std::printf("[crowd] kick: Pusher turned app %s (%s) away: %s\n", app.key.c_str(), app.cluster.c_str(),
+                  first.substr(0, 200).c_str());
     }
-    error = mStop ? "" : portTr("Kick's chat server didn't take the connection");
+    error = mStop ? "" : portTr("Kick's chat server turned the connection away (Kick may have changed its chat)");
     return false;
   }
 
@@ -590,6 +667,46 @@ public:
   }
 
 private:
+  // The Pusher app Kick's realtime descriptor names now (empty: none, or not asked: a recording plays the old
+  // flow). Never fails the connection: the built-in app comes next
+  PusherApp askKick() {
+    if (fakePath(kKick) != nullptr && standInServer() == nullptr) {
+      return {};
+    }
+    // a client of Kick's web player's kind; its ID a fresh random one (Kick's own player makes one per visit)
+    char id[40];
+    std::mt19937 rng{std::random_device{}()};
+    std::snprintf(id, sizeof(id), "%08x-%04x-4%03x-%04x-%08x%04x", unsigned(rng()), unsigned(rng() & 0xFFFF),
+                  unsigned(rng() & 0xFFF), unsigned((rng() & 0x3FFF) | 0x8000), unsigned(rng()),
+                  unsigned(rng() & 0xFFFF));
+    const std::string body = std::string("{\"client\":{\"id\":\"") + id +
+                             "\",\"type\":\"web\"},\"capabilities\":{\"accepted_providers\":[{\"provider\":\"pusher\"}]}}";
+    std::vector<uint8_t> answer;
+    std::string why;
+    int status = 0;
+    bool ok;
+    if (standInServer() != nullptr) {
+      ok = standInGet(kKick, kKickDescriptor, answer, why, mStop, &body);
+      status = ok ? 200 : 0;
+    } else {
+      ok = port_http::post(kKickDescriptor, body, "application/json", answer, status, 1u << 16, why);
+    }
+    if (!ok || status != 200) {
+      std::printf("[crowd] kick: the chat descriptor didn't come (%s)\n",
+                  ok ? ("the server answered " + std::to_string(status)).c_str() : why.c_str());
+      return {};
+    }
+    port_json::Json page;
+    std::string perr;
+    PusherApp app;
+    if (port_json::parseJson(answer, page, perr)) {
+      app = pusherAppIn(page);
+    }
+    std::printf("[crowd] kick: the chat descriptor names %s\n",
+                app.key.empty() ? "no Pusher app" : (app.key + " (" + app.cluster + ")").c_str());
+    return app;
+  }
+
   // The chatroom's number from Kick's public channel page (v2, then v1)
   bool lookUp(std::string& error) {
     std::string why;
@@ -614,6 +731,11 @@ private:
       const std::string id = room != nullptr ? numberText(room->get("id")) : std::string();
       if (!id.empty()) {
         mChatroom = id;
+        {
+          std::lock_guard lock(sKickLock);
+          sKickChannel = mChannel;
+          sKickRoom = id;
+        }
         std::printf("[crowd] kick: %s's chatroom is %s\n", mChannel.c_str(), id.c_str());
         return true;
       }
@@ -624,8 +746,7 @@ private:
   }
 
   std::string mChannel;
-  std::string mChatroom; // its number, once known (reconnects skip the lookup)
-  int mKey = 0;          // the Pusher key that worked
+  std::string mChatroom; // its number, once known
   port_http::Progress mProgress;
 };
 
@@ -889,7 +1010,10 @@ private:
 // to API server". Each message is JSON: {"chatname", "chatmessage" (HTML unless "textonly"),
 // "type": the site}. Feednom sends its chat to a session itself (its dashboard's Social Stream
 // Ninja setting). The session ID is a secret (anyone with it can post to the streamer's overlays):
-// never logged or shown.
+// never logged or shown. The server sends nothing while the chat is quiet and closes a connection
+// that hasn't sent anything for about two minutes: the socket's keep-alive (a pong every 30 s, WinHTTP's
+// and ap_tls_socket.cpp's) keeps it open. Joining says nothing back, so the status line waits for
+// the first message before it says the chat is being read.
 
 // a message's fields, wrapped or not
 const port_json::Json* ssnMessage(const port_json::Json& msg) {
@@ -919,7 +1043,7 @@ public:
               error)) {
       return false;
     }
-    say(portTr("Reading your Social Stream Ninja session's chat."));
+    say(portTr("Connected to Social Stream Ninja; waiting for chat (Send chat messages to API server must be on)"));
     return true;
   }
 
@@ -942,6 +1066,10 @@ public:
     const bool plain = only != nullptr && only->type == port_json::Json::Bool && only->b;
     const std::string user = htmlText(m->str("chatname"));
     const std::string said = plain ? m->str("chatmessage") : htmlText(m->str("chatmessage"));
+    if (!mHeard) {
+      mHeard = true;
+      say(portTr("Reading your Social Stream Ninja session's chat."));
+    }
     if (!user.empty() && !said.empty()) {
       out.push_back({user, said});
     }
@@ -950,6 +1078,7 @@ public:
 
 private:
   std::string mSession;
+  bool mHeard = false; // (a message came on this connection)
 };
 
 // --- YouTube ---------------------------------------------------------------------------------
@@ -1376,8 +1505,22 @@ std::string cleanWhere(int platform, const std::string& typed) {
   if (platform == kSsn) { // a session's link pasted whole (?session=<id>): the ID
     if (const size_t at = name.find("session="); at != std::string::npos) {
       name = name.substr(at + 8);
-      name = name.substr(0, name.find('&'));
+      name = name.substr(0, name.find_first_of("&#"));
     }
+    // as Social Stream Ninja makes it (its validateRoomId): trimmed, every character but a letter or a digit
+    // a "_" ("my-room" is its session my_room); quotes around it dropped
+    size_t b = 0, e = name.size();
+    while (b < e && (std::isspace(static_cast<unsigned char>(name[b])) || name[b] == '"' || name[b] == '\'')) {
+      b++;
+    }
+    while (e > b && (std::isspace(static_cast<unsigned char>(name[e - 1])) || name[e - 1] == '"' || name[e - 1] == '\'')) {
+      e--;
+    }
+    for (size_t i = b; i < e && out.size() < 80; i++) {
+      const unsigned char c = static_cast<unsigned char>(name[i]);
+      out += c < 128 && std::isalnum(c) ? char(c) : '_';
+    }
+    return out;
   }
   // Pomf.tv's names and Social Stream Ninja's IDs keep their case; Twitch's and Kick's don't
   const bool keepCase = platform == kPomf || platform == kSsn;

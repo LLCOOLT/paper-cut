@@ -300,7 +300,7 @@ static int pointer(void) {
 int portCoopCopyOffer(unsigned trg, unsigned dir) {
 #ifdef TTYD_BACKEND_AURORA
     if (S.state == S_OFF && (sUi.live || sUi.closing)) {
-        dispEntry(CAMERA_2D, 960.0f, 1, disp, NULL); /* (closing: its page fades out with it) */
+        dispEntry(CAMERA_2D, 62.0f, 1, disp, NULL); /* (closing: its page fades out with it) */
         return 0;
     }
 #endif
@@ -308,7 +308,8 @@ int portCoopCopyOffer(unsigned trg, unsigned dir) {
         return 0;
     }
 #ifdef TTYD_BACKEND_AURORA
-    dispEntry(CAMERA_2D, 960.0f, 1, disp, NULL);
+    /* (a lower order is drawn later: 62 is in front of the players' tags and HP rows, 900-905) */
+    dispEntry(CAMERA_2D, 62.0f, 1, disp, NULL);
     if (S.state == S_WRITING) {
         if (cardIsExec()) {
             return 1;

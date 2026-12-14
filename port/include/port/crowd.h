@@ -39,10 +39,13 @@ void portCrowdBattleFrame(void);
 
 /* Idle players in the audience (port/src/common/crowd_seats_pc.c, docs/PLAYERS.md): in co-op a
  * player with no character in the battle has a seat in the crowd, emotes and a few throws.
- * "audience_players" (off by default); battle_audience.c calls Reset (BattleAudience_Init), Frame
+ * "audience_players" (0 auto, the default: online, or three or more players; 1 always; 2 off); battle_audience.c calls Reset (BattleAudience_Init), Frame
  * (BattleAudience_Main) and Disp (BattleAudience_Disp). PORT_AUDIENCE_PLAYERS_DEFAULT: the default for both
  * of its declarations (crowd_seats_pc.c, port/settings/features/audience_players.cpp). */
 #define PORT_AUDIENCE_PLAYERS_DEFAULT 0
+/* the setting says idle players sit in the crowd: in an online shared battle or one of three or four players
+   (online: either), or in any co-op battle */
+int portCrowdIdleOn(int online);
 int portCrowdSeatsOn(void);
 void portCrowdSeatsReset(void);
 void portCrowdSeatsFrame(void);

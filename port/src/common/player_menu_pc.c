@@ -56,6 +56,8 @@
 #include "port/players.h"
 #include "port/pm64.h"
 #include "port/spm.h" /* the Pixls on the Character strip */
+#include "port/members.h"    /* Luigi's partners on the Character strip: their members */
+#include "port/superluigi.h" /* and their pictures (portSlFriendIconForce) */
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/split_screen.h"
@@ -103,6 +105,7 @@ extern BinaryFontHeader* pfh;             /* fontmgr.c: the font, NULL until the
 #define PICK_MARK 0xE8   /* 11101: a partner picked on the Character strip (1-7) */
 #define PM64_PICK_MARK 0xF0 /* 11110: a Paper Mario 64 partner picked there (1-8, port/pm64.h), less one */
 #define PIXL_PICK_MARK 0xD0 /* 1101: a Pixl picked there (1-13, port/spm.h), less one, in the low four bits */
+#define LUIGI_PICK_MARK 0xF8 /* 11111: one of Luigi's partners picked there (1-6, port/superluigi.h), less one */
 #define STRIP_MAX 32 /* the strip's entries: the seven partners, the PM64 partners and the Pixls after their hosts */
 /* (the strip's Pixls are the Partner wheel's ids, player_menu.h's 13 are spm.h's, and they fit the mark's four bits) */
 typedef char StripPixlCheck[PORT_STRIP_PIXL(1) == PORT_PIXL_WHEEL_BASE + 1 && PORT_SPM_PIXLS == 13 ? 1 : -1];
@@ -512,12 +515,19 @@ static int isLuigi(int port) {
     return !playerOne(port) && portCoopCharacterOf(seatPort(port)) < 0;
 }
 
+/* a Peach or Bowser interlude: players 2-4 walk its stand-ins (second_player_pc.c), nothing to pick */
+static int inInterlude(int port) {
+    return !playerOne(port) && portCoopInterludeOn() != 0;
+}
+
 /* a character (portCoopCharacterOf) of controller port cp (1-3) as a strip entry: a Paper Mario 64 partner's
-   (PORT_STRIP_PM64) or a Pixl's (PORT_STRIP_PIXL) when drawn as one */
+   (PORT_STRIP_PM64), a Pixl's (PORT_STRIP_PIXL) or a Luigi's partner's (PORT_STRIP_LUIGI) when drawn as one */
 static int characterEntry(int cp, int character) {
     const int pm64 = character > 0 ? portCoopPm64Of(cp) : 0;
     const int pixl = character > 0 && pm64 <= 0 ? portCoopPixlOf(cp) : 0;
-    return pm64 > 0 ? PORT_STRIP_PM64(pm64) : pixl > 0 ? PORT_STRIP_PIXL(pixl) : character;
+    const int luigi = character > 0 && pm64 <= 0 && pixl <= 0 ? portCoopLuigiOf(cp) : 0;
+    return pm64 > 0 ? PORT_STRIP_PM64(pm64) : pixl > 0 ? PORT_STRIP_PIXL(pixl) : luigi > 0 ? PORT_STRIP_LUIGI(luigi)
+                                                                                              : character;
 }
 
 /* the Character strip: the partners offered, in the Party menu's order, each with the Paper Mario 64
@@ -529,12 +539,16 @@ static int strip(int port, int* members, int* states) {
     if (playerOne(port)) {
         /* player 1's: Mario's partners, as the partner wheel offers them (the one out his own); a pick switches
            to them as the wheel's does (port/include/port/gameplus.h) */
-        int ids[STRIP_MAX], current = 0, pm64Current = 0, pixlCurrent = 0;
-        /* (the wheel's TTYD, Paper Mario 64 and Pixl sets) */
+        int ids[STRIP_MAX], current = 0, pm64Current = 0, pixlCurrent = 0, luigiCurrent = 0;
+        /* (the wheel's TTYD, Paper Mario 64, Pixl and Luigi's partners' sets) */
         int k = portPartnerWheelSetList(PORT_WHEEL_SET_TTYD, ids, STRIP_MAX, &current);
         k += portPartnerWheelSetList(PORT_WHEEL_SET_PM64, ids + k, STRIP_MAX - k, &pm64Current);
         k += portPartnerWheelSetList(PORT_WHEEL_SET_PIXLS, ids + k, STRIP_MAX - k, &pixlCurrent);
-        current = pm64Current != 0 ? pm64Current : pixlCurrent != 0 ? pixlCurrent : current;
+        k += portPartnerWheelSetList(PORT_WHEEL_SET_LUIGI, ids + k, STRIP_MAX - k, &luigiCurrent);
+        current = pm64Current != 0    ? pm64Current
+                  : pixlCurrent != 0  ? pixlCurrent
+                  : luigiCurrent != 0 ? luigiCurrent
+                                      : current;
         for (i = 0; i < k; i++) {
             members[i] = ids[i];
             states[i] = ids[i] == current ? PORT_STRIP_MINE : PORT_STRIP_FREE;
@@ -560,6 +574,15 @@ static int strip(int port, int* members, int* states) {
             const int st = portSpmPixlHost(p) == member ? portCoopPickState(sp, PORT_STRIP_PIXL(p)) : PORT_STRIP_NONE;
             if (st != PORT_STRIP_NONE && n < STRIP_MAX) {
                 members[n] = PORT_STRIP_PIXL(p);
+                states[n++] = st;
+            }
+        }
+        for (p = 1; sp > 0 && p < PORT_SL_FRIENDS; p++) {
+            /* (Luigi's partners, port/superluigi.h: each after his host, once he has joined) */
+            const int st = portMemberEngine(portMemberOfLuigi(p)) == member ? portCoopPickState(sp, PORT_STRIP_LUIGI(p))
+                                                                            : PORT_STRIP_NONE;
+            if (st != PORT_STRIP_NONE && n < STRIP_MAX) {
+                members[n] = PORT_STRIP_LUIGI(p);
                 states[n++] = st;
             }
         }
@@ -665,6 +688,12 @@ static void homeAct(int port, int b) {
             if (isLuigi(port)) {
                 psndSFXOn(SFX_BACK);
                 m->answer = "In Brothers mode you play Luigi.";
+                return;
+            }
+            if (inInterlude(port)) {
+                psndSFXOn(SFX_BACK);
+                m->answer = portCoopInterludeOn() == 1 ? "While Peach is played you're a hologram of her."
+                                                       : "While Bowser is played you're one of his minions.";
                 return;
             }
             psndSFXOn(SFX_OK);
@@ -861,6 +890,8 @@ static void menuInput(int port, u16 held, u16 pressed, int sx, int sy) {
                     snprintf(line, sizeof(line), "picked Paper Mario 64 partner %d", PORT_STRIP_PM64_OF(members[m->sel]));
                 } else if (PORT_STRIP_PIXL_OF(members[m->sel]) > 0) {
                     snprintf(line, sizeof(line), "picked Pixl %d", PORT_STRIP_PIXL_OF(members[m->sel]));
+                } else if (PORT_STRIP_LUIGI_OF(members[m->sel]) > 0) {
+                    snprintf(line, sizeof(line), "picked Luigi's partner %d", PORT_STRIP_LUIGI_OF(members[m->sel]));
                 } else {
                     snprintf(line, sizeof(line), "picked partner %d", members[m->sel]);
                 }
@@ -1776,9 +1807,10 @@ void portPlayerMenuPad(PADStatus* pads) {
         if (markBusy(pad)) {
             /* (a mark on the pad already, the second screen's tap: the pick or emote goes next frame) */
         } else if (m->pick) {
-            pad->analogA = PORT_STRIP_PM64_OF(m->pick) > 0   ? (u8)(PM64_PICK_MARK | (PORT_STRIP_PM64_OF(m->pick) - 1))
-                           : PORT_STRIP_PIXL_OF(m->pick) > 0 ? (u8)(PIXL_PICK_MARK | (PORT_STRIP_PIXL_OF(m->pick) - 1))
-                                                             : (u8)(PICK_MARK | m->pick);
+            pad->analogA = PORT_STRIP_PM64_OF(m->pick) > 0    ? (u8)(PM64_PICK_MARK | (PORT_STRIP_PM64_OF(m->pick) - 1))
+                           : PORT_STRIP_PIXL_OF(m->pick) > 0  ? (u8)(PIXL_PICK_MARK | (PORT_STRIP_PIXL_OF(m->pick) - 1))
+                           : PORT_STRIP_LUIGI_OF(m->pick) > 0 ? (u8)(LUIGI_PICK_MARK | (PORT_STRIP_LUIGI_OF(m->pick) - 1))
+                                                              : (u8)(PICK_MARK | m->pick);
             m->pick = 0;
         } else if (m->emote) {
             pad->analogA = (u8)(EMOTE_MARK | m->emote);
@@ -1869,6 +1901,12 @@ void portPlayerMenuTakePad(PADStatus* pads) {
                 sTakenPick[port] = PORT_STRIP_PIXL((a & 15) + 1);
                 sTakenPickAge[port] = 0;
             }
+        } else if ((a & 0xF8) == LUIGI_PICK_MARK) {
+            pads[port].analogA = 0;
+            if ((a & 7) + 1 < PORT_SL_FRIENDS) {
+                sTakenPick[port] = PORT_STRIP_LUIGI((a & 7) + 1);
+                sTakenPickAge[port] = 0;
+            }
         }
     }
 }
@@ -1900,7 +1938,8 @@ int portPlayerMenuWheelPick(int id) {
     if (!wheelGuest()) {
         return 0;
     }
-    if (id <= 0 || (id >= PORT_STRIP_PM64(PM64_PARTNER_COUNT) && PORT_STRIP_PIXL_OF(id) <= 0)) {
+    if (id <= 0 || (id >= PORT_STRIP_PM64(PM64_PARTNER_COUNT) && PORT_STRIP_PIXL_OF(id) <= 0 &&
+                    PORT_STRIP_LUIGI_OF(id) <= 0)) {
         return 1; /* (nothing chosen: nothing to send) */
     }
     sMenu[0].pick = sMenu[0].pickSent = id; /* (portPlayerMenuPad puts it in the controller's input, as the strip's) */
@@ -1908,6 +1947,8 @@ int portPlayerMenuWheelPick(int id) {
         snprintf(line, sizeof(line), "picked Paper Mario 64 partner %d (the wheel)", PORT_STRIP_PM64_OF(id));
     } else if (PORT_STRIP_PIXL_OF(id) > 0) {
         snprintf(line, sizeof(line), "picked Pixl %d (the wheel)", PORT_STRIP_PIXL_OF(id));
+    } else if (PORT_STRIP_LUIGI_OF(id) > 0) {
+        snprintf(line, sizeof(line), "picked Luigi's partner %d (the wheel)", PORT_STRIP_LUIGI_OF(id));
     } else {
         snprintf(line, sizeof(line), "picked partner %d (the wheel)", id);
     }
@@ -2200,14 +2241,20 @@ static const char* partnerName(int member) {
     if (PORT_STRIP_PIXL_OF(member) > 0) {
         return portSpmPixlName(PORT_STRIP_PIXL_OF(member)); /* (the linked disc's, in the game's text: the menus') */
     }
+    if (PORT_STRIP_LUIGI_OF(member) > 0) {
+        return portMemberGameName(portMemberOfLuigi(PORT_STRIP_LUIGI_OF(member))); /* (translated, the game's text) */
+    }
     return member >= 1 && member <= 7 ? msgSearch(kTags[member - 1]) : "";
 }
 
 /* a strip entry's picture centred at (x, y), s its size as the icons', tinted c: the party menu's icon, or the
    Paper Mario 64 partner's face from the ROM (port/pm64.h), as big as its host's icon */
 static void partnerFace(int member, float x, float y, float s, GXColor c) {
-    const int p = PORT_STRIP_PM64_OF(member), px = PORT_STRIP_PIXL_OF(member);
-    const int host = p > 0 ? portPm64PartnerHost(p) : px > 0 ? portSpmPixlHost(px) : member;
+    const int p = PORT_STRIP_PM64_OF(member), px = PORT_STRIP_PIXL_OF(member), lf = PORT_STRIP_LUIGI_OF(member);
+    const int host = p > 0    ? portPm64PartnerHost(p)
+                     : px > 0 ? portSpmPixlHost(px)
+                     : lf > 0 ? portMemberEngine(portMemberOfLuigi(lf))
+                              : member;
     int size = 0;
     const void* tex = p > 0 ? portPm64MenuFace(p, &size) : NULL;
     u16 iw = 0, ih = 0;
@@ -2218,7 +2265,9 @@ static void partnerFace(int member, float x, float y, float s, GXColor c) {
         /* (the partner's picture: a Pixl's own from the linked disc on a Pixl's entry, the partner's own on the
            partner's, whatever its place wears) */
         portSpmPixlIconForce(px > 0 ? px : -1);
+        portSlFriendIconForce(lf > 0 ? lf : -1); /* (a Luigi's partner's entry his own; no other the one worn) */
         icon(partnerIcon(host), x, y, s, c);
+        portSlFriendIconForce(0);
         portSpmPixlIconForce(0);
         return;
     }
@@ -2279,6 +2328,9 @@ static const char* seatName(int seat) {
         return portTrGame(portPlayAsName());
     }
     character = portCoopCharacterOf(seat - 1);
+    if (character == 0 && portCoopInterludeNameOf(seat - 1) != NULL) {
+        return portTrGame(portCoopInterludeNameOf(seat - 1));
+    }
     return character < 0    ? portTrGame("Luigi")
            : character > 0 ? partnerName(characterEntry(seat - 1, character))
                            : portTrGame("Open");
@@ -2730,7 +2782,7 @@ static void homeDisp(int port, const Menu* m, float x, float top, unsigned colou
         const float cx = x + CARD_W / 2.0f + ((float)col - (float)(inRow - 1) / 2.0f) * cellW;
         const float cy = top - HEAD_H - 34.0f - 46.0f * (float)row;
         const float pop = on ? 1.04f + 0.04f * sinf((float)sFrame * 0.2f) : 1.0f;
-        const int greyed = buttons[i] == B_CHARACTER && isLuigi(port);
+        const int greyed = buttons[i] == B_CHARACTER && (isLuigi(port) || inInterlude(port));
         pad(cx - (on ? 1.0f : 0.0f), cy + (on ? 1.0f : 0.0f), 38.0f * pop, 38.0f * pop, on, colour);
         homeButtonPicture(port, buttons[i], cx - (on ? 1.0f : 0.0f), cy + (on ? 1.0f : 0.0f), on ? 1.15f : 1.0f,
                           greyed ? dim : white);
@@ -2749,7 +2801,9 @@ static void stripBadge(int port, int member, int state, float bx, float by) {
     const int who = state == PORT_STRIP_LENT ? seatOf(port) : state == PORT_STRIP_TAKEN
                         ? portCoopPartnerPlayer(PORT_STRIP_PM64_OF(member) > 0   ? portPm64PartnerHost(PORT_STRIP_PM64_OF(member))
                                                 : PORT_STRIP_PIXL_OF(member) > 0 ? portSpmPixlHost(PORT_STRIP_PIXL_OF(member))
-                                                                                 : member)
+                                                : PORT_STRIP_LUIGI_OF(member) > 0
+                                                    ? portMemberEngine(portMemberOfLuigi(PORT_STRIP_LUIGI_OF(member)))
+                                                    : member)
                         : 0;
     char badge[8];
     if (who < 1 || who > PORTS) {
@@ -3138,6 +3192,10 @@ static void barFreeDisp(int s, float a) {
     char badge[8];
     int vertical;
     a *= 1.0f - barSplit(&vertical); /* (split: no join hint over the views' foregrounds) */
+    if (!portStateSyncCoopOn() && !portCoopLocalSeatOpen(s - 1)) {
+        return; /* (Co-op off, one computer: that seat can't be joined, so no "to join" well; Brothers mode's
+                   two bars stand alone) */
+    }
     if (a <= 0.004f) {
         return;
     }
@@ -3339,6 +3397,35 @@ static void animate(int port) {
             m->height = target;
         }
     }
+}
+
+/* tests (flows "pcard:NAME"): the middle of the open card's home button NAME ("Multiplayer...", "Leave the room"),
+   in the places cardTap reads; 0 none up */
+int portPlayerMenuButtonAt(const char* name, float* gx, float* gy) {
+    int port, i;
+    for (port = 0; port < PORTS; port++) {
+        const Menu* m = &sMenu[port];
+        int buttons[B_COUNT];
+        int n;
+        float x, top, cellW;
+        if (!m->open || m->slide < 1.0f || m->page != PAGE_HOME || cardPlayer(port) == 0) {
+            continue;
+        }
+        n = homeButtons(port, buttons);
+        x = cardX(port);
+        top = CARD_BOTTOM + m->height;
+        cellW = (CARD_W - 16.0f) / (float)HOME_COLS;
+        for (i = 0; i < n; i++) {
+            if (strcmp(buttonName(buttons[i]), name) == 0) {
+                const int row = i / HOME_COLS, col = i % HOME_COLS;
+                const int inRow = n - row * HOME_COLS < HOME_COLS ? n - row * HOME_COLS : HOME_COLS;
+                *gx = x + CARD_W / 2.0f + ((float)col - (float)(inRow - 1) / 2.0f) * cellW;
+                *gy = top - HEAD_H - 34.0f - 46.0f * (float)row;
+                return 1;
+            }
+        }
+    }
+    return 0;
 }
 
 /* A tap (a phone's touch screen; a click) on this computer's player's card, in the drawing's places: the

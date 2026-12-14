@@ -71,6 +71,10 @@ namespace {
 int* sOn;
 int sChoosing; // 0, or the port (1-3: players 2-4) the next A or Start on any controller gives its controller
 
+// a seat (port 1-3) a controller on this computer may take now: Co-op on (or Brothers mode's Luigi seat;
+// second_player_pc.c's portCoopLocalSeatOpen). Online the session's seats are another matter: as before
+bool seatOpen(int port) { return portStateSyncOn() || portCoopLocalSeatOpen(port); }
+
 // Aurora's index of the controller an SDL event came from (-1 none)
 s32 indexOf(SDL_JoystickID which) {
   SDL_Gamepad* pad = SDL_GetGamepadFromID(which);
@@ -84,6 +88,9 @@ s32 indexOf(SDL_JoystickID which) {
 
 // the controller made player port + 1 (port 1-3), on purpose: it plays now, no Start needed
 void makePlayer(s32 index, int port) {
+  if (!seatOpen(port)) {
+    return; // (Co-op off: no seat given; portCoopSeatChosen would refuse it too)
+  }
   int was = -1; // (another player's controller chosen: that seat is let go, its controller now this one's)
   for (int p = 1; p < 4; p++) {
     if (p != port && PADGetIndexForPort(static_cast<u32>(p)) == index) {
@@ -184,8 +191,10 @@ int choosingEvent(const SDL_Event* e, const void* ev) {
     }
   }
   for (u32 port = 1; port < 4; port++) {
-    // (not into the keyboard's seat: a seat swap's keyboard player there plays it)
-    if (PADGetIndexForPort(port) < 0 && portInputHomePort() != static_cast<int>(port)) {
+    // (not into the keyboard's seat: a seat swap's keyboard player there plays it; with Co-op off, not into a
+    // seat nobody may join: its Start does nothing, unless the Multiplayer page's join turns co-op on below)
+    if (PADGetIndexForPort(port) < 0 && portInputHomePort() != static_cast<int>(port) &&
+        (gPortTogetherJoinOpen || seatOpen(static_cast<int>(port)))) {
       PADSetPortForIndex(static_cast<u32>(index), port);
       PADSerializeMappings();
       if (gPortTogetherJoinOpen && sOn != nullptr && !*sOn) {
@@ -259,6 +268,9 @@ const char* partOf(int seat, bool game = false) {
   if (character >= 1 && character <= 7) {
     return kNames[character];
   }
+  if (character == 0 && portCoopInterludeNameOf(seat - 1) != nullptr) {
+    return portCoopInterludeNameOf(seat - 1);
+  }
   if (seat == 2) {
     return portBrothersSetting() ? "Luigi" : "the partner";
   }
@@ -306,12 +318,13 @@ void playersSection(int) {
     } else if (portInputHomePort() == port) {
       // (player 1 on the keyboard or the touch screen; or a seat swap took the keyboard to this seat)
       ImGui::Text(portTr("Player %d (%s): %s"), seat, who.c_str(), portTr("Keyboard"));
-    } else if (!*sOn) {
+    } else if (!seatOpen(port)) {
       ImGui::TextDisabled(portTr("Player %d: nobody (co-op is off)."), seat);
     } else {
       ImGui::TextDisabled(portTr("Player %d: nobody yet. Press {START} on another controller to join."), seat);
     }
-    if (seat >= 2 && !onlineSeat(seat, online, sizeof(online))) {
+    if (seat >= 2 && !onlineSeat(seat, online, sizeof(online)) &&
+        (seatOpen(port) || PADGetIndexForPort(static_cast<u32>(port)) >= 0)) {
       ImGui::Indent();
       if (sChoosing == port) {
         ImGui::TextUnformatted(portTr(kChoosingLabel[port]));
@@ -320,11 +333,13 @@ void playersSection(int) {
           sChoosing = 0;
         }
       } else {
-        if (ImGui::SmallButton(portTr(kChooseLabel[port]))) {
-          sChoosing = port;
+        if (seatOpen(port) && ImGui::SmallButton(portTr(kChooseLabel[port]))) {
+          sChoosing = port; // (Co-op off: no pick; Start co-op above first)
         }
         if (PADGetIndexForPort(static_cast<u32>(port)) >= 0) {
-          ImGui::SameLine();
+          if (seatOpen(port)) {
+            ImGui::SameLine();
+          }
           if (ImGui::SmallButton(portTr(kLetGoLabel[port]))) {
             letGo(port);
           }
@@ -361,16 +376,18 @@ int formRows(PortPauseRow* out, int max) {
       row.note = seat == 1 ? "Player 1's controller, or the keyboard." : "This player's controller.";
       row.valueTr = "The keyboard"; // (player 1's; or a seat swap took the keyboard there)
     } else {
-      row.note = *sOn ? "Nobody yet: press {START} on another controller to join." : "Co-op is off.";
+      row.note = seatOpen(port) ? "Nobody yet: press {START} on another controller to join." : "Co-op is off.";
       row.valueTr = "Nobody";
     }
     out[n++] = row;
     if (seat == 1) {
       continue;
     }
-    out[n++] = portPauseRow(sChoosing == port ? kChoosingLabel[port] : kChooseLabel[port],
-                            "Press {A} on another controller than player 1's. {A} on player 1's leaves this.",
-                            nullptr, kChoose + port);
+    if (seatOpen(port)) { // (Co-op off: nobody may take the seat, so no pick)
+      out[n++] = portPauseRow(sChoosing == port ? kChoosingLabel[port] : kChooseLabel[port],
+                              "Press {A} on another controller than player 1's. {A} on player 1's leaves this.",
+                              nullptr, kChoose + port);
+    }
     if (PADGetIndexForPort(static_cast<u32>(port)) >= 0) {
       out[n++] = portPauseRow(kLetGoLabel[port], "This player's controller plays as nobody until it joins again.",
                               nullptr, kLetGo + port, PORT_PAUSE_ROW_CONFIRM);
@@ -386,6 +403,10 @@ const char* formAct(int id, int dir) {
   if (id > kChoose && id < kChoose + 4) {
     const int port = id - kChoose;
     int pads = 0;
+    if (!seatOpen(port)) {
+      sChoosing = 0;
+      return "Co-op is off.";
+    }
     SDL_free(SDL_GetGamepads(&pads));
     if (sChoosing != port && pads == 0) {
       return "Connect a controller first."; // (none: nothing could answer)
@@ -406,11 +427,11 @@ const PortPauseForm kForm = {"Multiplayer", "Players", formRows, formAct, PORT_P
 // "N:detach@F" unplugs it, "report@F" prints "[seats] F: ..." (each port's controller, whether player 2 plays,
 // how many play, and whether player 1 plays on the touch screen; a second line ports 3 and 4), "choose@F" (or
 // "choose3@F", "choose4@F") presses Players' Choose player N's controller, "letgo2@F" to "letgo4@F" its Let
-// player N go. Pads 2-4 are one model (one GUID, as two pads of a kind are), each with a serial of its own
-// (portPadIdentity's "seat pad N").
+// player N go, "coopoff@F" / "coopon@F" turns the Co-op switch off or on as its page does. Pads 2-4 are one
+// model (one GUID, as two pads of a kind are), each with a serial of its own (portPadIdentity's "seat pad N").
 struct SeatStep {
   int pad, frame, hold;
-  int button; // -1 attach, -2 report, -3 choose, -4 detach
+  int button; // -1 attach, -2 report, -3 choose, -4 detach, -5 let go, -6 the Co-op switch (pad: 0 off, 1 on)
 };
 constexpr int kSeatPads = 4;
 SDL_Joystick* sSeatJoy[kSeatPads];
@@ -494,6 +515,9 @@ void seatsTestFrame() {
       } else if (what == "letgo2" || what == "letgo3" || what == "letgo4") {
         s.button = -5;
         s.pad = what[5] - '1';
+      } else if (what == "coopoff" || what == "coopon") {
+        s.button = -6;
+        s.pad = what == "coopon" ? 1 : 0;
       } else if (what != "report") {
         continue;
       }
@@ -507,6 +531,11 @@ void seatsTestFrame() {
     if (s.button == -3 && frame == s.frame) {
       sChoosing = s.pad; // (as the Players section's Choose player N's controller)
       std::printf("[seats] %d: choosing player %d's controller\n", frame, s.pad + 1);
+      std::fflush(stdout);
+    } else if (s.button == -6 && frame == s.frame && sOn != nullptr) {
+      *sOn = s.pad; // (as the Co-op switch on its page)
+      portSettingsSave();
+      std::printf("[seats] %d: co-op setting %s\n", frame, s.pad ? "on" : "off");
       std::fflush(stdout);
     } else if (s.button == -5 && frame == s.frame) {
       std::printf("[seats] %d: letting player %d go\n", frame, s.pad + 1); // (as its Let player N go)
@@ -557,12 +586,17 @@ void seatsTestFrame() {
   }
 }
 
-void overlayFrame(int) { seatsTestFrame(); }
+void overlayFrame(int) {
+  if (sChoosing != 0 && !seatOpen(sChoosing)) {
+    sChoosing = 0; // (Co-op turned off mid-pick: the next press gives no seat)
+  }
+  seatsTestFrame();
+}
 
 struct SecondPlayerSettings {
   SecondPlayerSettings() {
     sOn = portSettingsDeclare("second_player", 1, 0, 1); // (on: nothing changes until a second controller joins)
-    portSettingsAddToggle("Multiplayer", "Co-op (up to 4 players)",
+    portSettingsAddToggle("Multiplayer", "Co-op",
                           "Players 2 to 4 join with {START} on their own controller: player 2 plays the partner "
                           "(Luigi in Brothers mode), players 3 and 4 play companions, in the field and in battle. In "
                           "the field, {A} hops, {B} talks or hits and {X} uses the partner's ability. On a handheld "
@@ -582,6 +616,14 @@ struct SecondPlayerSettings {
                           0, "player_colours", kColours, 2,
                           "player colours colors colour blind color blind deuteranopia protanopia tritanopia "
                           "contrast accessibility 2p 3p 4p tint");
+    // co-op players' own partners and levels (port/include/port/coop_partners.h, coop_partners_pc.c reads the key)
+    portSettingsDeclare("coop_own_partners", 0, 0, 1);
+    portSettingsAddToggle("Multiplayer", "Own partners",
+                          "In co-op on one screen, players 2 to 4 each walk and fight with a partner of their own, "
+                          "never Mario's, with their own level, HP, FP and BP from the Star Points of the battles "
+                          "they fight in. Kept in the save. Not online yet.",
+                          PORT_SETTING_CHANGES_PLAY, "coop_own_partners",
+                          "own partner player 2 p2 partner level levels star points hp fp bp stats co-op coop");
     portPauseAddForm(&kForm);
     portSettingsAddOverlay(overlayFrame, inputEvent);
   }

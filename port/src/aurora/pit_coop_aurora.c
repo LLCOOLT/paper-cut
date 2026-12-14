@@ -5,7 +5,10 @@
  * time to the bottom kept in <user>/modes.txt's neighbour pit_coop.txt.
  *
  * The start is the Pit's own: GSW_JON_FLOOR to 0, and the map change the
- * pipe in Rogueport's underground makes (jon_00, "dokan_2"). The run ends
+ * pipe in Rogueport's underground makes (jon_00, "dokan_2"). Players 3 and 4
+ * who join take the partner's turns in rotation with player 2 (the partner
+ * relay, second_player_pc.c), each with their own companion brought in free;
+ * idle between turns, they sit in the crowd. The run ends
  * when Mario leaves the Pit (its pipe home, or the 100th floor's way out), at
  * a Game Over or at the title; then he goes back to the room he started in
  * if he isn't in Rogueport already. Online (portPitCoopStartOnline, the
@@ -22,11 +25,13 @@
 #include "port/results.h"
 #include "port/tr.h"
 #include "port/settings.h"
+#include "port/statesync.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
 #include "mario/mariost.h"
 
+#include "port/run_clock.h"
 #include <SDL3/SDL_timer.h>
 #include <stdio.h>
 #include <string.h>
@@ -91,7 +96,7 @@ int portPitCoopFloor(void) {
 }
 
 unsigned long long portPitCoopElapsed(void) {
-    return sActive ? SDL_GetTicks() - sStartedAt : 0;
+    return sActive ? portRunClockMs() - sStartedAt : 0;
 }
 
 int portPitCoopResult(int* floor, unsigned long long* ms) {
@@ -204,7 +209,7 @@ static void endRun(int goHome) {
     const int floor = gp != NULL ? swByteGet(GSW_JON_FLOOR) + 1 : 0;
     const int bottom = gp != NULL && swByteGet(GSW_JON_FLOOR) >= 99;
     sResultFloor = sEntered ? floor : 0;
-    sResultMs = SDL_GetTicks() - sStartedAt;
+    sResultMs = portRunClockMs() - sStartedAt;
     sResultCount++;
     readBest();
     if (sResultFloor > sBestFloor) {
@@ -263,6 +268,9 @@ void portPitCoopFrame(void) {
             __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
             endRun(1); /* out of the Pit */
             return;
+        } else if (!seqCheckSeq() && portRunClockMs() - sStartedAt > 10000) {
+            endRun(0);
+            return;
         }
         if (__atomic_exchange_n(&sStopAsked, 0, __ATOMIC_SEQ_CST)) {
             endRun(1);
@@ -270,6 +278,10 @@ void portPitCoopFrame(void) {
         return;
     }
     __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
+    if (seq == SEQ_TITLE || seq == SEQ_GAME_OVER || (sOnline && !portStateSyncLinked())) {
+        __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
+        sOnline = 0;
+    }
     /* (and once a menu is closed: the Start menu's page starts it too) */
     if (seq == SEQ_GAME && gp != NULL && !gp->inBattle && !seqCheckSeq() && marioStGetSystemLevel() == 0 &&
         __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST)) {
@@ -283,7 +295,7 @@ void portPitCoopFrame(void) {
         swByteSet(GSW_JON_FLOOR, 0);
         sActive = 1;
         sEntered = 0;
-        sStartedAt = SDL_GetTicks();
+        sStartedAt = portRunClockMs();
         portRunStatsBegin(); /* (the run's battle numbers, for its results card) */
         printf("[pit] co-op run from %s\n", sReturnMap);
         fflush(stdout);

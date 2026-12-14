@@ -1,6 +1,6 @@
 /* Crowd Control's commands done in the battle (port/include/port/crowd.h):
  * through the audience's own functions, as the crowd does on its own. The
- * chat thread leaves one command at a time; the battle frame takes it. */
+ * chat thread leaves its commands in a few slots; the battle frame takes one a frame. */
 #include "port/crowd.h"
 #include "port/replay.h"
 #include "battle/battle.h"
@@ -10,14 +10,28 @@
 #include "system.h"
 #include <stdio.h>
 
-static int sWaiting = -1; /* the command waiting, -1 none (__atomic: the chat thread sets it) */
+/* the commands waiting, -1 a free slot (__atomic: the chat thread fills them). One slot dropped every command heard
+   while one waited (a Bingo held for the slot's spin, a boss's entrance): taken from the chat, counted, never done */
+#define WAIT_SLOTS 16
+static int sWaiting[WAIT_SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+
+/* into the first free slot (0: all full, the command dropped) */
+static int waitPut(int command) {
+    int i;
+    for (i = 0; i < WAIT_SLOTS; i++) {
+        int none = -1;
+        if (__atomic_compare_exchange_n(&sWaiting[i], &none, command, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) {
+            return 1;
+        }
+    }
+    return 0;
+}
 static unsigned sBattleFrames;
 static unsigned sChatTaken; /* the chat's commands taken so far (__atomic: the chat thread counts) */
 
 void portCrowdPush(int command) {
-    int none = -1;
     if (command >= 0 && command < PORT_CROWD_COUNT && !portReplayActive()) {
-        __atomic_compare_exchange_n(&sWaiting, &none, command, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+        waitPut(command);
         __atomic_add_fetch(&sChatTaken, 1u, __ATOMIC_SEQ_CST);
     }
 }
@@ -27,9 +41,8 @@ unsigned portCrowdChatTaken(void) {
 }
 
 void portCrowdPushGame(int command) {
-    int none = -1;
     if (command >= 0 && command < PORT_CROWD_COUNT && !portReplayActive()) {
-        __atomic_compare_exchange_n(&sWaiting, &none, command, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+        waitPut(command);
     }
 }
 
@@ -66,10 +79,22 @@ static int slotIdle(void) {
     return slot->phase == 0 && slot->evt == NULL;
 }
 
-/* the command waits for a later frame (unless a new one came meanwhile) */
-static void requeue(int command) {
-    int none = -1;
-    __atomic_compare_exchange_n(&sWaiting, &none, command, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+/* the first command waiting that can be done now (a Bingo waits for the slot's spin, the others go past it); -1
+   none */
+static int waitTake(void) {
+    const int bingoOk = slotIdle();
+    int i;
+    for (i = 0; i < WAIT_SLOTS; i++) {
+        int c = __atomic_load_n(&sWaiting[i], __ATOMIC_SEQ_CST);
+        const int was = c;
+        if (c < 0 || (c == PORT_CROWD_BINGO && !bingoOk)) {
+            continue;
+        }
+        if (__atomic_compare_exchange_n(&sWaiting[i], &c, -1, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) {
+            return was;
+        }
+    }
+    return -1;
 }
 
 void portCrowdBattleFrame(void) {
@@ -82,11 +107,7 @@ void portCrowdBattleFrame(void) {
     if (audience->flags & AUDIENCE_FLAG_FROZEN || _battleWorkPointer->flags & BATTLE_FLAG_WIDE_STAGE) {
         return;
     }
-    command = __atomic_exchange_n(&sWaiting, -1, __ATOMIC_SEQ_CST);
-    if (command == PORT_CROWD_BINGO && !slotIdle()) {
-        requeue(command); /* (the Bingo below waits for the slot) */
-        return;
-    }
+    command = waitTake(); /* (a Bingo below waits for the slot) */
     if (command >= 0) {
         printf("[crowd] command %d\n", command);
         fflush(stdout);

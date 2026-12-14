@@ -199,13 +199,21 @@ function pose(x) {
   check("/budget's two lines", m !== null, text);
   check("the hubs' share counted apart (with the walkers' closes above)", m && Number(m[3]) >= 100 && Number(m[3]) < 110 && Number(m[4]) === 30000, text);
   check("the day counts the hubs too", m && Number(m[1]) >= 300, text);
+  // (0.7.0) the hubs' count and the day's health record never share a key: a health count, then a hub's meter,
+  // and both still read right (before, /budget said "hubs NaN" and the day's health was written over)
+  await lobby.fetch(new Request("https://lobby/count", { method: "POST", body: JSON.stringify({ h: { "join.host": 3 } }) }));
+  await meter(2000, true);
+  const t2 = String((await lobby.fetch(new Request("https://lobby/budget"))).body);
+  check("hubs a number beside a day's health", /\nhubs \d+ \d+/.test(t2), t2);
+  const health = String((await lobby.fetch(new Request("https://lobby/health"))).body);
+  check("the day's health kept after a hub's meter", /joins: host 3,/.test(health), health.slice(0, 400));
 }
 
 // --- the flood cap closes a hub walker as a room's ---
 {
   const h = makeHub();
   const a = await join(h, "Ann");
-  for (let i = 0; i < 1100; i++) {
+  for (let i = 0; i < 2100 && !a.closed; i++) { // (past the burst the cap takes: FLOOD_BURST_SECONDS of it)
     await h.hub.webSocketMessage(a, new Uint8Array([2, 0, 0, 0]).buffer);
   }
   check("a flood closed", a.closed && a.closed.code === 1008, a.closed);

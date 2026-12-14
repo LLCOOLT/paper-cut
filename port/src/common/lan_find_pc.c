@@ -264,19 +264,34 @@ static int nearby(unsigned long a, int* loopback) {
 /* another player's name as it came: UTF-8 kept, control characters and the menus' markup (< > { }) out */
 static void cleanName(const char* in, char* out, size_t size) {
     size_t n = 0;
-    for (; *in != '\0' && n + 1 < size; in++) {
+    for (; in != NULL && *in != '\0' && n + 1 < size; in++) {
         const unsigned char c = (unsigned char)*in;
         if (c < 0x20 || c == 0x7F || c == '<' || c == '>' || c == '{' || c == '}') {
             continue;
         }
+        if (c >= 0xC0) {
+            const size_t len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
+            size_t k;
+            if (n + len >= size) {
+                break;
+            }
+            for (k = 1; k < len; k++) {
+                if (((unsigned char)in[k] & 0xC0) != 0x80) {
+                    break;
+                }
+            }
+            if (k != len) {
+                continue;
+            }
+            memcpy(out + n, in, len);
+            n += len;
+            in += len - 1;
+            continue;
+        }
+        if (c >= 0x80) {
+            continue;
+        }
         out[n++] = (char)c;
-    }
-    /* (a cut in the middle of a UTF-8 letter: that letter's bytes off) */
-    while (n > 0 && ((unsigned char)out[n - 1] & 0xC0) == 0x80) {
-        n--;
-    }
-    if (n > 0 && ((unsigned char)out[n - 1] & 0xC0) == 0xC0) {
-        n--;
     }
     out[n] = '\0';
 }
@@ -320,8 +335,8 @@ static void heard(const char* text, unsigned long from, unsigned long long now) 
         return;
     }
     memset(&h, 0, sizeof(h));
-    cleanName(text + strlen(MAGIC) + used, name, sizeof(name));
-    snprintf(h.room.name, sizeof(h.room.name), "%s", name);
+    cleanName(text + strlen(MAGIC) + used, h.room.name, sizeof(h.room.name));
+    (void)name;
     h.room.byAddress = port > 0;
     if (port > 0) {
         snprintf(h.room.where, sizeof(h.room.where), "%s:%d", fromText, port);
@@ -420,6 +435,12 @@ void portLanFindListen(void) {
 void portLanFindFrame(void) {
     unsigned long long now;
     if (!portLabOn("lan_find")) {
+        if (L.read) {
+            closeSay();
+            closeEar();
+            L.showing = 0;
+            L.count = 0;
+        }
         return; /* (a Lab off: nothing said or heard on the network, port/include/port/labs.h) */
     }
     readEnv();

@@ -140,11 +140,11 @@ const front = async (path, { ws = true, ip = null } = {}) => {
   }
   return mod.default.fetch(new Request("https://relay" + path, { headers }), env);
 };
-// a player's connection: its server side, or the refusal ("<status> <words>")
+// a player's connection: its server side, or the refusal ("<status> <words> [<reason>]": X-Papercut-Refused)
 const open = async (code, query, ip) => {
   const res = await front(`/room/${code}?${query}`, { ip });
   if (res.status !== 101) {
-    return res.status + " " + String(res.body).trim();
+    return res.status + " " + String(res.body).trim() + " [" + (res.headers.get("X-Papercut-Refused") || "-") + "]";
   }
   const s = rooms.get(code).sockets;
   return s[s.length - 1];
@@ -166,8 +166,8 @@ const aHost = await open("AAAA", "role=host&list=QX9M&name=Bob%20B&game=G8ME01&v
 const aGuest = await open("AAAA", "role=guest");
 const aSeat = await open("AAAA", "role=seat");
 const aWatch = await open("AAAA", "role=watch");
-check(typeof (await open("AAAA", "role=host")) === "string", "a second host was let in");
-check(typeof (await open("AAAA", "role=guest")) === "string", "a second guest was let in");
+check(String(await open("AAAA", "role=host")).endsWith("[host_taken]"), "a second host was let in (or no reason)");
+check(String(await open("AAAA", "role=guest")).endsWith("[full]"), "a second guest was let in (or no reason)");
 
 // --- a 0.5.1 sync room, private: host (framed, caps), guest, two peers, a third refused ---
 const bHost = await open("BBBB", "role=host&framed=1&caps=1");
@@ -196,12 +196,13 @@ check(typeof bGuest2 === "object" && typeof bGuest3 === "object", "a reconnect w
 check(bGuest2.closed && bGuest2.closed.code === 4000, "the replaced connection wasn't closed 4000");
 await leave("BBBB", bGuest2, 1006); // (the replaced one's close comes later: counted once, as replaced)
 
-// the host removes peer 0; its ticket back is refused; peer 1 floods (1001 in a second) and is closed
+// the host removes peer 0; its ticket back is refused; peer 1 floods (past the burst the relay takes: 2001 in a second) and is closed
 const p0Ticket = ticketOf(bPeer0);
 await roomOf("BBBB").webSocketMessage(bHost, "drop peer 0");
 await leave("BBBB", bPeer0, 4001);
-check(typeof (await open("BBBB", "role=peer&ticket=" + p0Ticket)) === "string", "a removed peer's ticket was let in");
-for (let i = 0; i < 1005 && !bPeer1.closed; i++) {
+check(String(await open("BBBB", "role=peer&ticket=" + p0Ticket)).endsWith("[removed]"),
+      "a removed peer's ticket was let in (or no reason)");
+for (let i = 0; i < 2100 && !bPeer1.closed; i++) {
   await roomOf("BBBB").webSocketMessage(bPeer1, new Uint8Array([1, 0, 0, 0, 7]).buffer);
 }
 check(bPeer1.closed && bPeer1.closed.code === 1008, "the flooding peer wasn't closed");
@@ -212,7 +213,7 @@ await leave("BBBB", bPeer1, 1008);
 // ticket (expired); a minute on, once more (sent then) ---
 const countsBefore = lobbyAsked.count;
 const unitsBefore = (await lobbyStorage.get("d:" + new Date().toISOString().slice(0, 10))) || 0;
-await open("CCCC", "role=guest");
+check(String(await open("CCCC", "role=guest")).endsWith("[no_host]"), "nobody hosting: not said so");
 await open("CCCC", "role=guest&ticket=" + "ab".repeat(16));
 check(lobbyAsked.count === countsBefore + 1, `nobody-hosting refusals: ${lobbyAsked.count - countsBefore} sends, not 1`);
 minutes(1.5);
@@ -226,7 +227,8 @@ await lobbyStorage.put("d:" + new Date().toISOString().slice(0, 10), 850 * 20);
 const dHost = await open("DDDD", "role=host&framed=1&caps=1");
 check(typeof dHost === "object" && dHost.received.includes("T busy"), "a caps host at 85% wasn't told busy");
 await lobbyStorage.put("d:" + new Date().toISOString().slice(0, 10), 960 * 20);
-check(String(await open("EEEE", "role=host&framed=1&caps=1")).startsWith("429"), "a caps host at 96% wasn't turned away");
+check(/^429 .*\[today\]$/.test(String(await open("EEEE", "role=host&framed=1&caps=1"))),
+      "a caps host at 96% wasn't turned away (or no reason)");
 await lobbyStorage.put("d:" + new Date().toISOString().slice(0, 10), unitsAfter);
 
 // --- an error in a room's handler (a connection with no attachment) and in the Worker (no ROOMS) ---
@@ -293,6 +295,10 @@ const want = {
   // flooder (2 min) and the lockstep guest (3) 1-5; the seat and host (20) 15-60; the rest past 3 h
   session: { "0_1m": 1, "1_5m": 4, "5_15m": 0, "15_60m": 2, "1_3h": 0, "3h_plus": 3 },
   life: { "0_1m": 0, "1_5m": 0, "5_15m": 0, "15_60m": 1, "1_3h": 0, "3h_plus": 2 },
+  // every close as it came (the relay's own closes come back as their codes too: the flooder's 1008, the
+  // removed peer's 4001; the replaced guest's 4000 close never came back here, 1006)
+  close: { c1000: 3, c1001: 1, c1005: 1, c1006: 3, c1011: 0, c1015: 0, c4000: 0, c4001: 1, c4002: 0, c1007: 0,
+           c1008: 1, c1009: 0, other: 1 },
 };
 for (const [g, names] of Object.entries(want)) {
   for (const [n, v] of Object.entries(names)) {

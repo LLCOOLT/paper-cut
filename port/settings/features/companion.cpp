@@ -6,6 +6,7 @@
 // Android's presenter is in Java (port/android, TtydCompanion.java); iOS has
 // none yet.
 #include "port/companion.h"
+#include "port/companion_dash.h"
 #include "port/companion_menu.h"
 #include "port/large_text.h"
 #include "port/offscreen.h"
@@ -51,6 +52,13 @@ namespace {
 constexpr float kLoad = 2.f; // fonts loaded at twice their size, drawn smaller
 constexpr ImU32 kNight = IM_COL32(24, 28, 74, 255);
 constexpr ImU32 kNight2 = IM_COL32(70, 44, 110, 255);
+constexpr ImU32 kBlack = IM_COL32(0, 0, 0, 255);
+// the page behind everything: the purple, or black (Second screen background, GitHub #67)
+void backdrop(ImDrawList* dl, ImVec2 size) {
+  const bool black = portCompanionBlackBackground() != 0;
+  dl->AddRectFilledMultiColor(ImVec2(0, 0), size, black ? kBlack : kNight, black ? kBlack : kNight,
+                              black ? kBlack : kNight2, black ? kBlack : kNight2);
+}
 constexpr ImU32 kHp = IM_COL32(214, 44, 52, 255);
 constexpr ImU32 kFp = IM_COL32(64, 140, 220, 255);
 constexpr ImU32 kTrack = IM_COL32(222, 196, 160, 255);
@@ -61,8 +69,12 @@ SDL_Renderer* sRenderer;
 SDL_Texture* sMenuTex; // the second screen's Start menu's picture (companion_menu.h)
 unsigned sMenuSeen;
 std::vector<unsigned char> sMenuPixels;
+// the picture's size and whose (the dashboard's is its own shape, port/companion_dash.h), and its texture's size
+int sMenuW = PORT_COMPANION_MENU_WIDTH, sMenuH = PORT_COMPANION_MENU_HEIGHT, sMenuDash;
+int sTexW, sTexH;
 ImGuiContext* sCtx;
 bool sFailed, sCloseAsked, sFontsDirty;
+bool sInputPending; // an event on the window since the last draw
 Uint64 sLastDraw, sLastFonts;
 float sStyleScale;
 PortCompanionSnapshot sSnap;
@@ -714,23 +726,36 @@ bool menuPicture() {
     return false;
   }
   if (sMenuPixels.empty()) {
-    sMenuPixels.resize(PORT_COMPANION_MENU_WIDTH * PORT_COMPANION_MENU_HEIGHT * 4);
+    sMenuPixels.resize(PORT_COMPANION_PICTURE_MAX_BYTES);
   }
   const unsigned before = sMenuSeen;
-  if (portCompanionMenuPicture(sMenuPixels.data(), &sMenuSeen) == 0) {
+  int w = 0, h = 0, dash = 0;
+  if (portCompanionMenuPictureEx(sMenuPixels.data(), static_cast<int>(sMenuPixels.size()), &w, &h, &dash,
+                                 &sMenuSeen) == 0) {
     return false;
   }
+  if (sMenuSeen != before) { // (the pixels copied are this size)
+    sMenuW = w;
+    sMenuH = h;
+    sMenuDash = dash;
+  }
+  if (sMenuTex != nullptr && (sTexW != sMenuW || sTexH != sMenuH)) {
+    SDL_DestroyTexture(sMenuTex);
+    sMenuTex = nullptr;
+  }
+  bool made = false;
   if (sMenuTex == nullptr) {
-    sMenuTex = SDL_CreateTexture(sRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                                 PORT_COMPANION_MENU_WIDTH, PORT_COMPANION_MENU_HEIGHT);
+    sMenuTex = SDL_CreateTexture(sRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, sMenuW, sMenuH);
     if (sMenuTex == nullptr) {
       return false;
     }
     SDL_SetTextureScaleMode(sMenuTex, SDL_SCALEMODE_LINEAR);
-    sMenuSeen = 0;
+    sTexW = sMenuW;
+    sTexH = sMenuH;
+    made = true;
   }
-  if (sMenuSeen != before || before == 0) {
-    SDL_UpdateTexture(sMenuTex, nullptr, sMenuPixels.data(), PORT_COMPANION_MENU_WIDTH * 4);
+  if (sMenuSeen != before || made) {
+    SDL_UpdateTexture(sMenuTex, nullptr, sMenuPixels.data(), sMenuW * 4);
   }
   return true;
 }
@@ -766,15 +791,17 @@ bool menuButton(ImDrawList* dl, ImVec2 c, float r, const char* letter, int dir, 
 void drawMenu() {
   const ImVec2 size = ImGui::GetIO().DisplaySize;
   ImDrawList* dl = ImGui::GetBackgroundDrawList();
-  dl->AddRectFilledMultiColor(ImVec2(0, 0), size, kNight, kNight, kNight2, kNight2);
+  backdrop(dl, size);
   // the picture, 4:3, as wide as it fits above the buttons (the whole window when they are hidden: the Lab
   // second_screen_controls, the menu taking the controller and touch itself)
-  const bool buttons = portCompanionButtonsShown() != 0;
+  // (the dashboard: its own shape, the whole window, no buttons: its page has its own)
+  const bool buttons = portCompanionButtonsShown() != 0 && !sMenuDash;
   const float barH = buttons ? std::min(px(96), size.y * 0.3f) : 0.f;
-  float w = size.x, h = w * 0.75f;
+  const float aspect = sMenuW > 0 ? static_cast<float>(sMenuH) / static_cast<float>(sMenuW) : 0.75f;
+  float w = size.x, h = w * aspect;
   if (h > size.y - barH) {
     h = size.y - barH;
-    w = h / 0.75f;
+    w = h / aspect;
   }
   const ImVec2 p0((size.x - w) / 2, std::max(0.f, (size.y - barH - h) / 2));
   const ImVec2 p1(p0.x + w, p0.y + h);
@@ -858,7 +885,7 @@ void drawUi() {
   const PortCompanionSnapshot& s = sSnap;
   const ImVec2 size = ImGui::GetIO().DisplaySize;
   ImDrawList* bg = ImGui::GetBackgroundDrawList();
-  bg->AddRectFilledMultiColor(ImVec2(0, 0), size, kNight, kNight, kNight2, kNight2);
+  backdrop(bg, size);
   bg->AddRectFilled(ImVec2(0, 0), ImVec2(size.x, px(6)), kCurtain);
   bg->AddRectFilled(ImVec2(0, px(6)), ImVec2(size.x, px(9)), kGold);
   ImGui::SetNextWindowPos(ImVec2(0, px(9)));
@@ -932,7 +959,11 @@ void drawWindow() {
   ImGui::NewFrame();
   drawUi();
   ImGui::Render();
-  SDL_SetRenderDrawColor(sRenderer, 24, 28, 74, 255);
+  if (portCompanionBlackBackground()) {
+    SDL_SetRenderDrawColor(sRenderer, 0, 0, 0, 255);
+  } else {
+    SDL_SetRenderDrawColor(sRenderer, 24, 28, 74, 255);
+  }
   SDL_RenderClear(sRenderer);
   ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), sRenderer);
   SDL_RenderPresent(sRenderer);
@@ -963,32 +994,63 @@ const bool sAdded = [] {
   // the Lab second_screen_controls: the menu takes the controller and touch itself, its buttons hidden unless
   // asked for (portCompanionButtonsShown)
   portCompanionButtonsShown(); // declared at start
-  // Second screen and its buttons, one choice (settings merge 8): Off, Menu (the buttons hidden: the default),
-  // Menu with buttons. The keys stay as saved: second_screen 0/1, second_screen_buttons 0 hidden / 1 shown
-  static const char* const kScreen[] = {"Off", "Menu", "Menu with buttons"};
+  portCompanionDashView();     // (second_screen_view: 0 the dashboard, the default; 1 the Start menu)
+  // Second screen, its view and its buttons, one choice (settings merge 8): Off, Dashboard (the default), Menu (the
+  // buttons hidden), Menu with buttons. The keys stay as saved: second_screen 0/1, second_screen_view 0 the
+  // dashboard / 1 the menu, second_screen_buttons 0 hidden / 1 shown
+  static const char* const kScreen[] = {"Off", "Dashboard", "Menu", "Menu with buttons"};
   portSettingsAddChoiceOf("Display", "Second screen",
-                          "On a device with a second screen of its own (a dual-screen handheld): the Start menu "
-                          "there, live while you play. With buttons: the on-screen buttons under it; without, the "
-                          "menu fills the screen and takes the controller (Start) or touch.",
+                          "On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, "
+                          "your party, items and badges and, in a battle, the enemies, all at a touch; its Menu "
+                          "button shows the Start menu. Menu: the Start menu there, live while you play; with "
+                          "buttons, the on-screen buttons under it.",
                           0, "second_screen_menu",
                           [] {
                             const int* on = portSettingsFind("second_screen");
+                            const int* view = portSettingsFind("second_screen_view");
                             const int* buttons = portSettingsFind("second_screen_buttons");
-                            return on == nullptr || *on == 0 ? 0 : buttons != nullptr && *buttons != 0 ? 2 : 1;
+                            if (on == nullptr || *on == 0) {
+                              return 0;
+                            }
+                            if (view == nullptr || *view == 0) {
+                              return 1;
+                            }
+                            return buttons != nullptr && *buttons != 0 ? 3 : 2;
                           },
                           [](int v) {
                             if (int* on = portSettingsFind("second_screen")) {
                               *on = v > 0 ? 1 : 0;
                             }
-                            if (int* buttons = portSettingsFind("second_screen_buttons"); buttons != nullptr && v > 0) {
-                              *buttons = v == 2 ? 1 : 0;
+                            if (int* view = portSettingsFind("second_screen_view"); view != nullptr && v > 0) {
+                              *view = v >= 2 ? 1 : 0;
+                            }
+                            if (int* buttons = portSettingsFind("second_screen_buttons"); buttons != nullptr && v >= 2) {
+                              *buttons = v == 3 ? 1 : 0;
                             }
                           },
-                          kScreen, 3, "companion dual screen display thor second start menu buttons touch controller");
+                          kScreen, 4,
+                          "companion dual screen display thor second start menu dashboard map buttons touch controller");
   portSettingsSetShown("second_screen_menu", dualScreen);
+  // behind the menu: the purple, or black (an OLED screen, the DS's look: GitHub #67)
+  portCompanionBlackBackground(); // declared first
+  static const char* const kBackground[] = {"Purple", "Black"};
+  portSettingsAddChoice("Display", "Second screen background", "Behind the menu on the second screen. Black suits OLED screens.",
+                        0, "second_screen_bg", kBackground, 2,
+                        "companion dual screen second background black purple oled colour color ds thor");
+  portSettingsSetShown("second_screen_bg", []() -> int {
+    const int* on = portSettingsFind("second_screen");
+    return dualScreen() && (on == nullptr || *on != 0);
+  });
+  portSettingsSetInside("Second screen background", "Second screen"); // (in its panel: 8 rows a page)
   return true;
 }();
 #endif
+
+// Second screen background declared at start everywhere (the desktop's window reads it too: tests)
+const bool sBackgroundDeclared = [] {
+  portCompanionBlackBackground();
+  return true;
+}();
 
 } // namespace
 
@@ -1006,6 +1068,7 @@ extern "C" int portCompanionEvent(const void* sdlEvent) {
   ImGui::SetCurrentContext(sCtx);
   ImGui_ImplSDL3_ProcessEvent(e);
   ImGui::SetCurrentContext(prev);
+  sInputPending = true; // (drawn at the next frame, not after the idle wait)
   return 1;
 #else
   (void)sdlEvent;
@@ -1037,10 +1100,17 @@ extern "C" void portCompanionDraw(void) {
   }
   const Uint64 now = SDL_GetTicks();
   static const bool sEveryFrame = SDL_getenv("TTYD_COMPANION_HOLD_MS") != nullptr; // tests: drawn every frame
-  if ((!sEveryFrame && now - sLastDraw < 33) || (SDL_GetWindowFlags(sWindow) & SDL_WINDOW_MINIMIZED)) {
+  // A new picture of the menu, or input on the window: drawn now, every game frame it comes (GitHub #67: a
+  // 33 ms wait here held the window to 30 a second whatever came). Idle (no new picture, no input: the
+  // panels, or the menu held), 30 a second.
+  unsigned latest = sMenuSeen;
+  const bool fresh = portCompanionMenuReady() && portCompanionMenuPicture(nullptr, &latest) != sMenuSeen;
+  if ((!sEveryFrame && !fresh && !sInputPending && now - sLastDraw < 33) ||
+      (SDL_GetWindowFlags(sWindow) & SDL_WINDOW_MINIMIZED)) {
     return;
   }
   sLastDraw = now;
+  sInputPending = false;
   portCompanionCopy(&sSnap);
   drawWindow();
 #endif

@@ -25,7 +25,10 @@
  * Mario or a partner, a partner switch. */
 #include "port/companion_menu.h"
 #include "port/companion.h"
+#include "port/companion_dash.h" /* its other view: the dashboard */
 #include "port/launcher_back.h"
+#include "port/look_hp.h" /* the item menu's targets: every partner, each its own */
+#include "port/members.h"
 #include "port/mode_leave.h"
 #include "port/pause_forms.h"
 #include "port/pause_settings.h"
@@ -42,6 +45,7 @@ void portCoopNotice(const char* english); /* second_player_pc.c: a notice over t
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "battle/battle.h"
 #include "data/item_data.h"
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
@@ -65,6 +69,7 @@ void portCoopNotice(const char* english); /* second_player_pc.c: a notice over t
 #include "win/win_log.h"
 #include "win/win_mario.h"
 #include "port/luigi.h" /* the menus' stand-ins: slots of its own (GitHub #87) */
+#include "port/spm.h"   /* the Party tab's Pixls: slots of its own too */
 
 size_t portSnapSection(int which, char** start);    /* snapshot_bounds_pc.c */
 size_t portCompanionBlock(int which, char** start); /* snapshot_bounds_pc.c */
@@ -98,8 +103,9 @@ static void unlock(void) {
     __atomic_clear(&sLock, __ATOMIC_RELEASE);
 }
 
-static unsigned char* sPicture; /* RGBA, under the lock */
+static unsigned char* sPicture; /* RGBA, under the lock (PORT_COMPANION_PICTURE_MAX_BYTES) */
 static unsigned sSerial;        /* under the lock */
+static int sPicW = W, sPicH = H, sPicDash; /* its size, and whose (under the lock) */
 static volatile int sReady;     /* a picture can come (readback works) */
 static volatile int sFailed;    /* readback unavailable: the presenter's own panels */
 
@@ -164,16 +170,29 @@ static int nextInput(Input* out) {
     return got;
 }
 
-unsigned portCompanionMenuPicture(unsigned char* rgba, unsigned* seen) {
+unsigned portCompanionMenuPictureEx(unsigned char* rgba, int cap, int* width, int* height, int* dash, unsigned* seen) {
     unsigned serial;
     lock();
     serial = sSerial;
-    if (serial != 0 && serial != *seen && rgba != NULL) {
-        memcpy(rgba, sPicture, PICTURE_BYTES);
+    if (width != NULL) {
+        *width = sPicW;
+    }
+    if (height != NULL) {
+        *height = sPicH;
+    }
+    if (dash != NULL) {
+        *dash = sPicDash;
+    }
+    if (serial != 0 && serial != *seen && rgba != NULL && sPicW * sPicH * 4 <= cap) {
+        memcpy(rgba, sPicture, (size_t)sPicW * sPicH * 4);
         *seen = serial;
     }
     unlock();
     return serial;
+}
+
+unsigned portCompanionMenuPicture(unsigned char* rgba, unsigned* seen) {
+    return portCompanionMenuPictureEx(rgba, PICTURE_BYTES, NULL, NULL, NULL, seen);
 }
 
 static volatile int sSuspended; /* the graphics guard's watchdog held it (port/gfx_guard.h) */
@@ -219,6 +238,8 @@ static int sSigSteady;
 static int sOpenedOnce;
 /* its own menu and journal stand-in slots (luigi_pc.c's state is put back after each frame: GitHub #87) */
 static void* sLuigiSlots;
+static void* sPixlSlots; /* (its Party tab's Pixls, spm_pixl_party_pc.c's, likewise) */
+/* (both with its pose pool, outside the save states: a state loaded keeps the menu's poses and its slots together) */
 
 /* the input this frame */
 static unsigned sKeys[8];
@@ -282,12 +303,14 @@ static int setUp(void) {
     memcpy(sMenu[0].mine, sMenuPristine, sMenu[0].size);
     memset(sMenu[1].mine, 0, sMenu[1].size);
     sLuigiSlots = malloc(portLuigiCompanionSlotsSize());
-    if (sLuigiSlots == NULL) {
+    sPixlSlots = malloc(portSpmPixlMenuSlotsSize());
+    if (sLuigiSlots == NULL || sPixlSlots == NULL) {
         printf("[companion] menu: no room for its stand-ins' slots (off)\n");
         fflush(stdout);
         return 0;
     }
     portLuigiCompanionSlots(sLuigiSlots, -1);
+    portSpmPixlMenuSlots(sPixlSlots, -1);
     sSetUp = 1;
     return 1;
 }
@@ -359,6 +382,7 @@ static void enter(void) {
     }
     gPortCompanionMenu = 1;
     portLuigiCompanionSlots(sLuigiSlots, 1); /* (the game's own are in the copy put back at leave) */
+    portSpmPixlMenuSlots(sPixlSlots, 1);
     portWinSetPtr(&sWork);
     portAnimSwapWork(&sAnim);
     portWinMgrSwapWork(&sWinMgr);
@@ -372,6 +396,7 @@ static void leave(void) {
     portCompanionFrameEnd();
     gPortCompanionMenu = 0;
     portLuigiCompanionSlots(sLuigiSlots, 0); /* (kept before the game's state is put back over them) */
+    portSpmPixlMenuSlots(sPixlSlots, 0);
     for (i = 0; i < 2; i++) {
         memcpy(sMenu[i].mine, sMenu[i].at, sMenu[i].size);
 #if defined(_WIN32)
@@ -396,31 +421,17 @@ static void leave(void) {
 
 /* --- the menu --- */
 
-/* the partner menu's target list (win_main.c case 200, win_item.c state 300):
- * the partner with Mario first, then the others */
+/* the item menu's target list (win_item.c state 300, port/look_hp.h's portMemberItemTargets): the partner out
+ * first, then every other partner the party holds, each its own (TTYD's, Paper Mario 64's, the Pixls): the
+ * target's member (port/members.h), 0 Mario, -1 none now */
 static int targetParty(int useTarget) {
-    WindowPartyDt* list[7];
-    int i, n = 0, party;
+    int list[PORT_MEMBER_COUNT];
+    int n;
     if (useTarget <= 0) {
         return 0;
     }
-    party = !marioBgmodeChk() ? marioGetParty() : marioGetPtr()->prevPartyMemberId[0];
-    for (i = 0; i < 7; i++) {
-        if (party == winPartyDt[i].partyId) {
-            list[n++] = &winPartyDt[i];
-        }
-    }
-    for (i = 0; i < 7; i++) {
-#if VERSION >= VERSION_DEMO_EU || defined(TARGET_PC) /* PC: joined, not away, any version: out-of-order partners */
-        if (party != winPartyDt[i].partyId && (pouchGetPtr()->partyData[winPartyDt[i].partyId].flags & POUCH_PARTY_FLAG_JOINED) &&
-            !(pouchGetPtr()->partyData[winPartyDt[i].partyId].flags & POUCH_PARTY_FLAG_AWAY)) {
-#else
-        if (party != winPartyDt[i].partyId) {
-#endif
-            list[n++] = &winPartyDt[i];
-        }
-    }
-    return useTarget - 1 < n ? list[useTarget - 1]->partyId : -1;
+    n = portMemberItemTargets(list);
+    return useTarget - 1 < n ? list[useTarget - 1] : -1;
 }
 
 static void open(int page) {
@@ -465,6 +476,7 @@ static void closed(int ret) {
     /* a choice closes the Start menu: the controller back to the game, as from its own menu */
     portCompanionFocusLeave();
     portLuigiCompanionSlotsFree(); /* (its pages' stand-ins, should a page's exit have left one) */
+    portSpmPixlMenuSlotsFree();
     sOpen = 0;
 }
 
@@ -635,6 +647,38 @@ static void carry(int* kind, float* gx, float* gy) {
     }
 }
 
+/* The dashboard's Tattle log (port/companion_dash.h): on the Journal's page, its entries' list up (state 0), the
+ * hand put on the Tattle Log's entry (id 4) and A, a few times while the page slides in, until it is open */
+#define TATTLE_FRAMES 90
+static int sWantTattle;
+
+static void tattleStep(void) {
+    int k;
+    if (sWantTattle <= 0) {
+        return;
+    }
+    sWantTattle--;
+    if (sWork.active != 15) { /* (the Journal's page: its tab id 4 + 11) */
+        return;
+    }
+    if (sWork.log.state != 0) {
+        sWantTattle = 0; /* (an entry open: the Tattle Log's, 14) */
+        return;
+    }
+    for (k = 0; k < sWork.log.count; k++) {
+        if (sWork.log.menu[k].id == 4) {
+            sWork.log.cursor = k;
+            sKeys[1] |= PAD_BUTTON_A;
+            sKeys[0] |= PAD_BUTTON_A;
+            if (sDump) {
+                printf("[companion] the Journal's Tattle Log asked for (entry %d)\n", k);
+                fflush(stdout);
+            }
+            return;
+        }
+    }
+}
+
 /* This frame's input for the menu: one of the presenter's at a time, as a
  * press (and its repeat), the way winMain fills them from the pad. */
 static void input(void) {
@@ -670,6 +714,11 @@ static void input(void) {
         }
         break; /* (one press or tap a frame) */
     }
+    if (kind == 1 && portCompanionDashBackAt(gx, gy)) {
+        /* the plate over the top left: back to the dashboard (port/companion_dash.h) */
+        portCompanionDashSetView(1, -1);
+        kind = 0;
+    }
     step = dragStep();
     if (step != 0) {
         stepKeys(step);
@@ -694,7 +743,12 @@ static void input(void) {
     if (touchMode || sCarry > 0 || (kind == 1 && sWork.active == 10 && gy < TAB_ROW_Y)) {
         carry(&kind, &gx, &gy);
     }
-    /* B on the tab row would close it: the second screen's menu stays open; Start never closes it */
+    tattleStep();
+    /* B on the tab row would close it: the second screen's menu stays open; Start never closes it. The presenter's
+       B there (not the controller's: that gives the controller back) goes back to the dashboard */
+    if (sWork.active == 10 && (sKeys[1] & PAD_BUTTON_B) && !portCompanionFocused()) {
+        portCompanionDashSetView(1, -1);
+    }
     if (sWork.active == 10) {
         sKeys[1] &= ~(PAD_BUTTON_B | PAD_BUTTON_START);
     }
@@ -713,27 +767,53 @@ static void winDisp(CameraId camId, void* param) {
     winRootDisp(camId, &sWork);
 }
 
+/* the way back to the dashboard, over the menu */
+static void backDisp(CameraId camId, void* param) {
+    (void)camId;
+    (void)param;
+    portCompanionDashBackDisp();
+}
+
+/* the dashboard (param: nonzero in a battle) */
+static void dashDisp(CameraId camId, void* param) {
+    (void)camId;
+    portCompanionDashDisp(param != NULL);
+}
+
 /* --- the picture --- */
 
 static AuroraReadbackStream sStream;
 static u8 sCopyId; /* GXCopyTex's dest: only an identifier for Aurora */
-static u64 sKey;
+/* Every frame the menu draws is copied out and asked for (GitHub #67): readback takes two or three game
+ * frames to come back, and asking again only once the last had come (one in flight) held the second
+ * screen to a picture every two to three frames, 20-30 a second. Now several are on their way at once,
+ * each frame's under its own key, and collect() takes the newest come back (the stream keeps only its
+ * latest packet): a picture every game frame. */
+static u64 sKey;      /* the last copy asked for */
+/* each copy's size and whose (by its key, KEYS_BACK of them): the dashboard's is its own shape */
+static struct {
+    u16 w, h;
+    u8 dash;
+} sCopySize[64];
+static u64 sGotKey;   /* the last one read back (those before it never come now) */
+#define KEYS_BACK 32  /* keys looked for back from the newest (a readback later than this: lost) */
 static u8* sTiles;
-static int sInFlight;
 static char sShotName[64];
+/* tests ($TTYD_COMPANION_DUMP): the pictures a second, logged every 5 seconds of game frames */
+static unsigned sRateFrames, sRatePictures;
 
 void portCompanionMenuShot(const char* name) {
     snprintf(sShotName, sizeof(sShotName), "%s", name);
 }
 
-static void untile(const u8* tex, u8* rgba) {
+static void untile(const u8* tex, u8* rgba, u32 w, u32 h) {
     u32 tx, ty, i;
-    for (ty = 0; ty < H / 4; ty++) {
-        for (tx = 0; tx < W / 4; tx++) {
-            const u8* t = tex + (ty * (W / 4) + tx) * 64;
+    for (ty = 0; ty < h / 4; ty++) {
+        for (tx = 0; tx < w / 4; tx++) {
+            const u8* t = tex + (ty * (w / 4) + tx) * 64;
             for (i = 0; i < 16; i++) {
                 const u32 x = tx * 4 + (i & 3), y = ty * 4 + (i >> 2);
-                u8* o = rgba + (y * W + x) * 4;
+                u8* o = rgba + (y * w + x) * 4;
                 o[0] = t[i * 2 + 1];
                 o[1] = t[32 + i * 2];
                 o[2] = t[32 + i * 2 + 1];
@@ -743,49 +823,76 @@ static void untile(const u8* tex, u8* rgba) {
     }
 }
 
-/* the last copy, read back */
+/* the newest copy come back, read */
 static void collect(void) {
     AuroraReadbackDest dest;
-    if (!sInFlight) {
+    u64 key;
+    int found = 0;
+    if (sKey == sGotKey) {
         return;
     }
     if (sTiles == NULL) {
-        sTiles = (u8*)malloc(PICTURE_BYTES);
+        sTiles = (u8*)malloc(PORT_COMPANION_PICTURE_MAX_BYTES);
+        if (sTiles == NULL) {
+            return;
+        }
     }
-    dest.key = sKey;
-    dest.dest = sTiles;
-    dest.size = PICTURE_BYTES;
-    dest.found = GX_FALSE;
-    if (AuroraReadbackGet(sStream, &dest, 1) && dest.found) {
+    for (key = sKey; key > sGotKey && sKey - key < KEYS_BACK && !found; key--) {
+        dest.key = key;
+        dest.dest = sTiles;
+        dest.size = (u32)sCopySize[key % 64].w * sCopySize[key % 64].h * 4;
+        dest.found = GX_FALSE;
+        found = AuroraReadbackGet(sStream, &dest, 1) && dest.found;
+        if (found) {
+            sGotKey = key;
+        }
+    }
+    if (found) {
+        const u32 w = sCopySize[sGotKey % 64].w, h = sCopySize[sGotKey % 64].h;
         lock();
         if (sPicture == NULL) {
-            sPicture = (unsigned char*)malloc(PICTURE_BYTES);
+            sPicture = (unsigned char*)malloc(PORT_COMPANION_PICTURE_MAX_BYTES);
         }
-        untile(sTiles, sPicture);
-        sSerial++;
+        if (sPicture != NULL) {
+            untile(sTiles, sPicture, w, h);
+            sPicW = (int)w;
+            sPicH = (int)h;
+            sPicDash = sCopySize[sGotKey % 64].dash;
+            sSerial++;
+        }
         unlock();
-        sInFlight = 0;
-        if (sShotName[0] != 0) { /* tests: the picture as a file */
-            u8* rgb = (u8*)malloc(W * H * 3);
-            int i;
-            for (i = 0; rgb != NULL && i < W * H; i++) {
+        sRatePictures++;
+        if (sShotName[0] != 0 && sPicture != NULL) { /* tests: the picture as a file */
+            u8* rgb = (u8*)malloc(w * h * 3);
+            u32 i;
+            for (i = 0; rgb != NULL && i < w * h; i++) {
                 memcpy(rgb + i * 3, sPicture + i * 4, 3);
             }
             if (rgb != NULL) {
-                portShotWriteNamed(sShotName, rgb, W, H);
+                portShotWriteNamed(sShotName, rgb, w, h);
             }
             free(rgb);
             sShotName[0] = 0;
         }
-    } else if (++sInFlight > 30) {
-        sInFlight = 0; /* lost: ask again */
+    } else if (sKey - sGotKey >= KEYS_BACK) {
+        sGotKey = sKey - KEYS_BACK / 2; /* (lost a while: looked for from the newer ones on) */
     }
 }
 
 /* A plain background for the menu: the game draws its own over a capture of
- * the field, which the second screen does without. */
+ * the field, which the second screen does without. The purple, or black (the
+ * setting "second_screen_bg": an OLED screen, the DS's look, GitHub #67). */
 static void background(void) {
     Mtx m;
+    const int black = portCompanionBlackBackground();
+    const GXColor top = black ? (GXColor){0, 0, 0, 0xFF} : (GXColor){0x3A, 0x2C, 0x5C, 0xFF};
+    const GXColor bottom = black ? (GXColor){0, 0, 0, 0xFF} : (GXColor){0x16, 0x12, 0x2A, 0xFF};
+    static int sSaid = -1;
+    if (sDump && sSaid != black) { /* tests */
+        sSaid = black;
+        printf("[companion] menu background: %s\n", black ? "black" : "purple");
+        fflush(stdout);
+    }
     GXSetNumChans(1);
     GXSetChanCtrl(GX_COLOR0A0, GX_FALSE, GX_SRC_VTX, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
     GXSetNumTexGens(0);
@@ -806,20 +913,20 @@ static void background(void) {
     GXSetCurrentMtx(GX_PNMTX0);
     GXBegin(GX_QUADS, GX_VTXFMT0, 4);
     GXPosition3f32(-400.0f, 300.0f, 0.0f);
-    GXColor4u8(0x3A, 0x2C, 0x5C, 0xFF);
+    GXColor4u8(top.r, top.g, top.b, top.a);
     GXPosition3f32(400.0f, 300.0f, 0.0f);
-    GXColor4u8(0x3A, 0x2C, 0x5C, 0xFF);
+    GXColor4u8(top.r, top.g, top.b, top.a);
     GXPosition3f32(400.0f, -300.0f, 0.0f);
-    GXColor4u8(0x16, 0x12, 0x2A, 0xFF);
+    GXColor4u8(bottom.r, bottom.g, bottom.b, bottom.a);
     GXPosition3f32(-400.0f, -300.0f, 0.0f);
-    GXColor4u8(0x16, 0x12, 0x2A, 0xFF);
+    GXColor4u8(bottom.r, bottom.g, bottom.b, bottom.a);
     GXEnd();
 }
 
 /* The menu's draws, as camDraw does for each camera (no widescreen: the
  * picture is the game's 4:3), then copied out, the frame buffer cleared as
  * the frame began. */
-static void draw(void) {
+static void draw(int dash, int battle) {
     GXRenderModeObj* rmode = DEMOGetRenderModeObj();
     AuroraReadbackCopySrc src;
     /* the cameras' widescreen squeeze, left loaded by the game's frame: not
@@ -827,8 +934,13 @@ static void draw(void) {
     const f32 scaleX = portWidescreenScaleX();
     int id;
     GXSetProjectionScaleX(1.0f);
-    dispEntry(CAMERA_2D, 250.0f, 0, winDisp, NULL);
-    winMgrMain(); /* the item list's target windows (its own slots) */
+    if (dash) {
+        dispEntry(CAMERA_2D, 250.0f, 0, dashDisp, battle ? (void*)&sWork : NULL);
+    } else {
+        dispEntry(CAMERA_2D, 250.0f, 0, winDisp, NULL);
+        dispEntry(CAMERA_2D, 200.0f, 0, backDisp, NULL); /* (a smaller order: drawn after) */
+        winMgrMain(); /* the item list's target windows (its own slots) */
+    }
     dispSort();
     GXSetViewport(0.0f, 0.0f, (f32)rmode->fbWidth, (f32)rmode->efbHeight, 0.0f, 1.0f);
     GXSetScissor(0, 0, rmode->fbWidth, rmode->efbHeight);
@@ -865,23 +977,40 @@ static void draw(void) {
     if (sStream == 0) {
         sStream = AuroraReadbackCreateStream();
     }
-    GXSetTexCopySrc(0, 0, W, H);
-    GXSetTexCopyDst(W, H, GX_TF_RGBA8, GX_FALSE);
-    GXCopyTex(&sCopyId, GX_TRUE);
-    if (sInFlight) {
-        return; /* the last is still on its way */
+    {
+        /* the Start menu's 640 x 480; the dashboard's its own shape (port/companion_dash.h: the frame buffer's top
+           left, PORT_COMPANION_DASH_PX x _PY, copied at its scale) */
+        const u16 sw = dash ? PORT_COMPANION_DASH_PX : W, sh = dash ? PORT_COMPANION_DASH_PY : H;
+        const int k = dash ? portCompanionDashCopyScale() : 1;
+        GXSetTexCopySrc(0, 0, sw, sh);
+        GXSetTexCopyDst((u16)(sw * k), (u16)(sh * k), GX_TF_RGBA8, GX_FALSE);
+        GXCopyTex(&sCopyId, GX_TRUE);
+        sCopySize[(sKey + 1) % 64].w = (u16)(sw * k);
+        sCopySize[(sKey + 1) % 64].h = (u16)(sh * k);
+        sCopySize[(sKey + 1) % 64].dash = (u8)(dash != 0);
     }
-    src.key = ++sKey;
+    {
+        /* tests: $TTYD_COMPANION_ONE_IN_FLIGHT=1, as before GitHub #67 (a copy asked for only once the last came
+           back), for the before-and-after of the menu fps line */
+        static int sOne = -1;
+        if (sOne < 0) {
+            sOne = getenv("TTYD_COMPANION_ONE_IN_FLIGHT") != NULL && atoi(getenv("TTYD_COMPANION_ONE_IN_FLIGHT")) != 0;
+        }
+        if (sOne && sKey != sGotKey && sKey - sGotKey < 30) {
+            return;
+        }
+    }
+    src.key = ++sKey; /* (every frame: several on their way at once, collect() takes the newest) */
     src.src = &sCopyId;
     if (!AuroraReadbackCaptureCopies(sStream, &src, 1)) {
         if (!sFailed) {
-            printf("[companion] menu: no readback on this GPU (or with MSAA): the panels instead\n");
+            printf("[companion] menu: no readback on this GPU: the panels instead\n");
             fflush(stdout);
         }
         sFailed = 1;
+        sGotKey = sKey;
         return;
     }
-    sInFlight = 1;
 }
 
 /* --- the frame --- */
@@ -921,6 +1050,50 @@ static int allowed(void) {
     return ++sBusyFrames > 2;
 }
 
+/* The dashboard's (port/companion_dash.h): the field as the menu's, and a battle too (*battle set), Mario's or
+ * not (its page reads the battle's units and the pouch, never the field's Mario). */
+static int dashAllowed(int* battle) {
+    *battle = 0;
+    if (gp == NULL || pouchGetPtr() == NULL || seqCheckSeq()) {
+        return 0;
+    }
+    if (seqGetSeq() == SEQ_BATTLE) {
+        sBusyFrames = 0;
+        *battle = _battleWorkPointer != NULL;
+        return *battle;
+    }
+    return allowed();
+}
+
+/* The dashboard's frame: the presenter's input (a tap, a finger lifted without a drag, a button), then its page
+ * drawn. The menu stays as it was meanwhile (its state kept for its own view). */
+static void dashFrame(int battle) {
+    Input in;
+    int tap = 0, button = 0;
+    float gx = 0.0f, gy = 0.0f;
+    while (nextInput(&in)) {
+        if (in.button <= TOUCH_EVENT) {
+            if (touchEvent(TOUCH_EVENT - in.button, in.x, in.y)) {
+                tap = 1;
+                gx = (in.x - 0.5f) * PORT_COMPANION_DASH_UNITS_W;
+                gy = (0.5f - in.y) * PORT_COMPANION_DASH_UNITS_H;
+                break;
+            }
+            continue;
+        }
+        if (in.button == 0) {
+            tap = 1;
+            gx = (in.x - 0.5f) * PORT_COMPANION_DASH_UNITS_W;
+            gy = (0.5f - in.y) * PORT_COMPANION_DASH_UNITS_H;
+        } else {
+            button = in.button;
+        }
+        break; /* (one a frame, as the menu's) */
+    }
+    portCompanionDashMain(battle, tap, gx, gy, button);
+    draw(1, battle);
+}
+
 static unsigned sFrames, sRanAt; /* its frames counted; the last one it ran */
 
 int portCompanionMenuLive(void) {
@@ -931,7 +1104,7 @@ void portCompanionMenuFrame(void) {
     static int sTabEnv = -2;
     int ret;
     static int sReserve = -1;
-    int want;
+    int want, dash, battle = 0;
     sFrames++;
     collect();
     want = wanted();
@@ -939,7 +1112,8 @@ void portCompanionMenuFrame(void) {
         sReserve = want;
         salPcMixReserve(want);
     }
-    if (!want || !allowed() || !setUp()) {
+    dash = want && portCompanionDashView();
+    if (!want || !(dash ? dashAllowed(&battle) : allowed()) || !setUp()) {
         return;
     }
     if (sTabEnv == -2) { /* tests: the tab it opens at; its input in the log */
@@ -956,6 +1130,15 @@ void portCompanionMenuFrame(void) {
         portAnimWorkInit(&sAnim);
         portWinMgrWorkInit(&sWinMgr);
     }
+    if (dash) {
+        /* the dashboard (port/companion_dash.h): its own page, the menu left as it is */
+        dashFrame(battle);
+        leave();
+        portCompanionAuditEnd();
+        sReady = 1;
+        return;
+    }
+    portCompanionDashPicturesFree(); /* (the dashboard's battle pictures: their poses are this pool's too) */
     {
         /* the game's pouch or map changed: the menu's lists are made when it
          * opens, so it opens again (at the tab row, where nothing is lost), once the change has settled (an item
@@ -964,8 +1147,14 @@ void portCompanionMenuFrame(void) {
         const unsigned sig = signature();
         /* a D-pad shortcut handed the controller over: the menu opened again in its page (from the tab row,
            where nothing is lost; in a page it stays where it is) */
-        const int page = portCompanionFocusPage();
-        const int reopen = page >= 1 && page <= 4;
+        /* (or the dashboard's Journal or Settings: the menu opened again on that tab, the same way) */
+        int asked = portCompanionDashTakePage();
+        if (asked == PORT_COMPANION_DASH_PAGE_TATTLE) {
+            asked = 4; /* the Journal, then its Tattle Log (input(): its entry chosen, A) */
+            sWantTattle = TATTLE_FRAMES;
+        }
+        const int page = asked >= 1 ? asked : portCompanionFocusPage();
+        const int reopen = page >= 1 && page <= (asked >= 1 ? PORT_PAUSE_SETTINGS_TAB : 4);
         if (sig != sSigSeen) {
             sSigSeen = sig;
             sSigSteady = 0;
@@ -979,6 +1168,7 @@ void portCompanionMenuFrame(void) {
                pool ran out and winPartyInit read through NULL: GitHub #83) */
             portWinRootExit(&sWork);
             portLuigiCompanionSlotsFree(); /* (the pick's stand-ins too: GitHub #87) */
+            portSpmPixlMenuSlotsFree();    /* (and its Party tab's Pixls) */
             sTabSel = sWork.tabSel;
             sOpen = 0;
             if (sDump) { /* tests: the pool stays as it was each time */
@@ -1030,7 +1220,14 @@ void portCompanionMenuFrame(void) {
             closed(ret);
         }
         sRanAt = sFrames;
-        draw();
+        draw(0, 0);
+        if (sDump && ++sRateFrames >= 300) {
+            /* tests: the second screen's pictures over the last 300 frames the menu ran (60 a second) */
+            printf("[companion] menu fps: %.1f pictures a second (%u in %u game frames)\n",
+                   sRatePictures * 60.0f / (float)sRateFrames, sRatePictures, sRateFrames);
+            fflush(stdout);
+            sRateFrames = sRatePictures = 0;
+        }
     }
     leave();
     portCompanionAuditEnd();

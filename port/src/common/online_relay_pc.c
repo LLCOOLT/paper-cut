@@ -60,14 +60,22 @@ static void loadRelays(void) {
         while (p[n] != '\0' && p[n] != ' ' && n < sizeof(sRelays[0]) - 1) {
             n++;
         }
-        if (n > 0) {
-            memcpy(sRelays[sRelayCount], p, n);
-            while (n > 0 && sRelays[sRelayCount][n - 1] == '/') {
-                n--;
+        {
+            size_t consumed = n;
+            while (p[consumed] != '\0' && p[consumed] != ' ') {
+                consumed++;
             }
-            sRelays[sRelayCount++][n] = '\0';
+            if (n > 0) {
+                memcpy(sRelays[sRelayCount], p, n);
+                while (n > 0 && sRelays[sRelayCount][n - 1] == '/') {
+                    n--;
+                }
+                if (n > 0) {
+                    sRelays[sRelayCount++][n] = '\0';
+                }
+            }
+            p += consumed;
         }
-        p += n;
     }
 }
 

@@ -31,6 +31,11 @@ static const struct {
     SYNC_SINCE(6, "0.6.0")
     SYNC_SINCE(7, "0.6.0")
     SYNC_SINCE(8, "0.6.0")
+    SYNC_SINCE(9, "0.7.0") /* (protocol 9 was never released on its own: 0.7.0 is the first release that plays it) */
+    SYNC_SINCE(10, "0.7.0")
+    SYNC_SINCE(11, "0.7.0")
+    SYNC_SINCE(12, "0.7.0")
+    SYNC_SINCE(13, "0.7.0")
 };
 
 const char* portSyncLowestVersion(unsigned proto) {
@@ -66,10 +71,11 @@ void portSyncUnpackVersion(unsigned packed, char* out, size_t size) {
 static const char* const kNotePatterns[] = {
     "Different disc release (yours %s, your friend's %s): both need the same release.",
     "Different disc release (yours %s revision %.2s, your friend's %.2s): both need the same release.",
+    "Can't join: that room's game differs from yours (version, disc, mods). Yours: %s",
 };
 
-/* note read by pattern: 1 and its values (at most 3, each at most 31 bytes) */
-static int matchPattern(const char* pat, const char* note, char vals[3][32], int* n) {
+/* note read by pattern: 1 and its values (at most 3, each at most 159 bytes) */
+static int matchPattern(const char* pat, const char* note, char vals[3][160], int* n) {
     *n = 0;
     while (*pat != '\0') {
         if (*pat == '%' && pat[1] != '%') {
@@ -129,7 +135,7 @@ const char* portOnlineNoteTr(const char* note, int game) {
         return "";
     }
     for (i = 0; i < sizeof(kNotePatterns) / sizeof(kNotePatterns[0]); i++) {
-        char vals[3][32];
+        char vals[3][160];
         int n;
         if (strchr(note, '%') == NULL && matchPattern(kNotePatterns[i], note, vals, &n)) {
             const char* tr = game ? portTrGame(kNotePatterns[i]) : portTr(kNotePatterns[i]);
@@ -303,7 +309,10 @@ static void friendsSave(void) {
         }
         fprintf(f, " %s\n", sFriends[i].mail[0] != '\0' ? sFriends[i].mail : "-");
     }
-    fclose(f);
+    if (!portCloseWritten(f)) { /* (the error flag too: a write the flush didn't see failing) */
+        portRemove(tmp);
+        return;
+    }
     portRename(tmp, path);
     sDirty = 0;
 }

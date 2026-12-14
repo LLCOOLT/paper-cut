@@ -57,6 +57,8 @@ enum { HO_IDLE, HO_PENDING, HO_OFFERED, HO_GOING, HO_CANCELLED, HO_GUESTING, HO_
 #define HO_TAKE_MS 12000ull       /* gone: the new host in the place within this, else called off */
 #define HO_LATE_MS 60000ull       /* called off or hosting again: a late take still followed this long */
 #define HO_GO_WAIT_MS 15000ull    /* the taker: the go within this after its yes */
+#define HO_GO_BUSY_MS 8000ull     /* the taker, busy as the go came: free within this (under HO_TAKE_MS), else no */
+#define HO_RETRY_MS 1500ull       /* the host: a busy taker's no, offered again no sooner than this */
 #define HO_CONFIRM_MS 30000ull    /* the new host: its place its own for good after this (or the old host in) */
 #define HO_MOVING_MS 180000ull    /* another guest: the move said on screen at most this long */
 
@@ -97,7 +99,23 @@ static struct {
     int linkLost;  /* a mover: the host's link went (the move under way) */
     int takeNow;   /* the taker: the go came (or the offer was its own go): the room taken at the frame's step */
     int world;    /* the adventure in memory came with the room: its saves go to the co-op copies */
+    int took;     /* the taker, hosting the room it took: its old host back in the place ("Replaced") steps it down */
+    unsigned tookReplaced; /* ... ssNetReplaced() as it took it */
+    /* (onlhand 12-09) the taker: the go came while it was busy (a menu, a scene, a battle): it takes the room as
+       soon as it's free (since goAt, at most HO_GO_BUSY_MS), never a no for a passing moment */
+    int goWait;
+    unsigned long long goAt;
+    /* the host: asked at askedAt (the calm-moment window runs from there across retries); a busy taker's no asks
+       again at the next calm moment from retryAt on, retries the times so far */
+    unsigned long long askedAt, retryAt;
+    int retries;
+    unsigned overs; /* tests: the hand-off steps that end one here, moved or not (wait_peer handoff_over) */
 } H;
+
+/* (statesync_pc.c's portStateSyncPeerShows "handoff_over": declared there) */
+static unsigned hoOvers(void) {
+    return H.overs;
+}
 
 static const char* const kHoPhase[] = {"idle", "asked", "offered", "going", "called off", "joining as a guest",
                                        "hosting again", "said yes", "the new host", "moving"};
@@ -107,9 +125,18 @@ static void hoCrashTest(const char* when);
 static void hoPhase(int phase) {
     if (phase != H.phase) {
         ssLog("handoff: %s -> %s", kHoPhase[H.phase], kHoPhase[phase]);
+        /* (an end as this game sees it: back to idle, the taker hosting, the old host a guest or hosting again,
+           the host's call-off) */
+        if (phase == HO_IDLE || phase == HO_NEWHOST || phase == HO_GUESTING || phase == HO_REVERTED ||
+            phase == HO_CANCELLED) {
+            H.overs++;
+        }
     }
     H.phase = phase;
     H.at = ssNetMs();
+    if (phase != HO_ACCEPTED) {
+        H.goWait = 0;
+    }
 }
 
 static int hoTestOff(void) {
@@ -233,6 +260,10 @@ static int hoTakerCalm(void) {
            !winCheck() && !ssScenePulled() && !portOnlineEndUp() && portStateSyncCoopGuest() && C.was;
 }
 
+int portStateSyncHandoffHeld(void) {
+    return H.held;
+}
+
 int portStateSyncHandoffBusy(void) {
     return G.on && H.phase != HO_IDLE && H.phase != HO_MOVING && H.phase != HO_CANCELLED &&
            !(H.phase == HO_NEWHOST && H.confirmed);
@@ -260,7 +291,7 @@ static const char* hoCheck(int player, int anyPhase) {
     } else if (ssPlayerAway(player)) {
         no = "That player stepped away.";
     } else if (H.can[player] < 1) {
-        no = "That player's Paper Cut is an older version: it can't take the room.";
+        no = "That player has Pass the room turned off in Online options, or is on an older version.";
     }
     return no;
 }
@@ -284,8 +315,12 @@ int portStateSyncHandoff(int player, int thenLeave, const char** why) {
     H.to = player;
     H.leave = thenLeave != 0;
     H.autoGo = 0;
+    H.reverted = 0;
+    H.retries = 0;
+    H.retryAt = 0;
     hoName(player, H.toName, sizeof(H.toName));
     hoPhase(HO_PENDING);
+    H.askedAt = H.at;
     ssLog("handoff: asked: the room to player %d at the next calm moment%s", player, H.leave ? ", then this player leaves" : "");
     return 1;
 }
@@ -324,6 +359,7 @@ static int hoOffer(int autoGo) {
         ssLog("handoff: no save to offer (not in a file's game)");
         return 0;
     }
+    portCardImageDropExtra(H.image); /* (this game's own Paper Cut block stays here: the taker's game is its own) */
     m[HO_AT_LEN] = (uint8_t)len;
     m[HO_AT_LEN + 1] = (uint8_t)(len >> 8);
     m[HO_AT_LEN + 2] = (uint8_t)(len >> 16);
@@ -386,6 +422,11 @@ static void hoBecomeGuest(void) {
     ok = portStateSyncJoin(H.code);
     ssLog("handoff: into player %d's old place as a guest (%s): %s", H.to, H.placePeer ? "a peer's" : "the guest's",
           ok ? "on" : portStateSyncNote());
+    if (!ok) {
+        hoNotice("Couldn't rejoin the room as a guest (%s).", portStateSyncNote(), NULL);
+        hoPhase(HO_IDLE);
+        return;
+    }
     hoNotice("%s takes the room: you're a guest now.", H.toName, NULL);
     hoPhase(HO_GUESTING);
 }
@@ -410,10 +451,15 @@ static void hoRevert(void) {
     snprintf(sHostCode, sizeof(sHostCode), "%s", H.code);
     ok = portStateSyncHost(0, 0);
     sHostCode[0] = '\0';
-    ssNetHandoffHold(1); /* (a late take by the new host is followed, not fought: HO_REVERTED) */
-    H.reverted = 1;
     ssLog("handoff: player %d's game never hosted the room: this game hosts it again (%s)", H.to,
           ok ? "on" : portStateSyncNote());
+    if (!ok) {
+        hoNotice("Couldn't host the room again (%s).", portStateSyncNote(), NULL);
+        hoPhase(HO_IDLE);
+        return;
+    }
+    ssNetHandoffHold(1); /* (a late take by the new host is followed, not fought: HO_REVERTED) */
+    H.reverted = 1;
     hoNotice("%s didn't come: you host the room again.", H.toName, NULL);
     hoPhase(HO_REVERTED);
 }
@@ -428,6 +474,7 @@ static void hoTake(void) {
         hoPhase(HO_IDLE);
         return;
     }
+    portCardImageDropExtra(H.image); /* (the host's own block, an older host's: never taken for this game's) */
     if (!portCardLoadSlotImage(HO_SLOT, H.image)) {
         portCardSlotHold(HO_SLOT, 0);
         ssLog("handoff: the host's save didn't load: said no");
@@ -443,14 +490,19 @@ static void hoTake(void) {
     snprintf(H.owner, sizeof(H.owner), "%s", portStateSyncPlayerName(1));
     worldCarryTake(); /* (the mirror: the world this game hosts from, at the old host's revision) */
     hoQuietLeave();
-    /* the seats in the new numbering: the host and this game swap numbers (1 <-> b), each seat stays with its player */
+    /* the seats in the new numbering: the host and this game swap numbers (1 <-> b), and so their seats: this game,
+       the room's host now, takes the old host's seat (Mario's, as a host has) and the old host this game's, a guest
+       like any other. Players 3 and 4 keep theirs. (Before, each seat stayed with its player: the new host walked
+       the partner while Mario was the old host's, now a guest following it, so nobody led: the swap rows' new host
+       never moved, its run ended and the old host was left on the title, online_story_swap_10/_50. A host whose
+       own seat wasn't Mario's (K.hostSeat) hands that seat on the same way) */
     memset(K.lastSeat, 0, sizeof(K.lastSeat));
     memset(K.awayUntil, 0, sizeof(K.awayUntil));
     K.hostSeat = 0;
     for (s = 1; s <= 4; s++) {
+        /* (the old numbering's 1 is the new host's seat now and b the old host's: the numbers aren't swapped here) */
         p = H.seats[s] & 0x7F;
-        p = p == 1 ? b : p == b ? 1 : p;
-        if (p == 1 && s >= 2) {
+        if (p == 1 && s >= 2 && !(H.seats[s] & 0x80)) {
             K.hostSeat = s; /* (this game's own seat: back to it once the old host comes back to Mario's) */
         } else if (p >= 2 && p <= SS_PLAYERS && !(H.seats[s] & 0x80) && K.lastSeat[p] == 0 && !(H.leave && p == b)) {
             K.lastSeat[p] = s;
@@ -466,14 +518,23 @@ static void hoTake(void) {
     snprintf(sHostCode, sizeof(sHostCode), "%s", H.code);
     ok = portStateSyncHost(0, 0);
     sHostCode[0] = '\0';
-    if (ok) {
-        worldCarryPut();
+    if (!ok) {
+        H.confirmed = 0;
+        H.took = 0;
+        ssLog("handoff: couldn't host the room (%s)", portStateSyncNote());
+        hoNotice("Couldn't host the room (%s).", portStateSyncNote(), NULL);
+        hoPhase(HO_IDLE);
+        return;
     }
+    worldCarryPut();
     ssNetHandoffHold(1); /* (until the room is surely this game's: a take back by the old host is followed) */
     H.confirmed = 0;
-    ssLog("handoff: the room's save loaded and the room hosted with the host's session (seats kept: players 2-4 to "
-          "seats %d %d %d, this game's %d): %s",
-          K.lastSeat[2], K.lastSeat[3], K.lastSeat[4], K.hostSeat ? K.hostSeat : 1, ok ? "on" : portStateSyncNote());
+    H.took = 1;
+    H.tookReplaced = ssNetReplaced();
+    ssLog("handoff: the room's save loaded and the room hosted with the host's session (the old host's seat "
+          "this game's, players 2-4 to "
+          "seats %d %d %d, this game's %d): on",
+          K.lastSeat[2], K.lastSeat[3], K.lastSeat[4], K.hostSeat ? K.hostSeat : 1);
     hoNotice("You host the room now.", NULL, NULL);
     hoPhase(HO_NEWHOST);
 }
@@ -487,6 +548,11 @@ static void hoStepDown(void) {
     ok = portStateSyncJoin(H.code);
     ssLog("handoff: the old host hosts the room again: this game back in its place as a guest: %s",
           ok ? "on" : portStateSyncNote());
+    if (!ok) {
+        hoNotice("Couldn't rejoin the room (%s).", portStateSyncNote(), NULL);
+        hoPhase(HO_IDLE);
+        return;
+    }
     hoNotice("%s hosts the room again: you're a guest.", H.fromName, NULL);
     hoPhase(HO_IDLE);
 }
@@ -598,6 +664,18 @@ static void handoffRel(int from, const uint8_t* p, size_t n) {
                 ssNetHandoffHold(0);
             }
             hoHold(0);
+            if (n >= 2 && p[1] == HO_WHY_BUSY && !H.autoGo && ssNetMs() - H.askedAt < HO_CALM_WAIT_MS) {
+                /* (onlhand 12-09) busy for now (a menu, a scene, a battle): asked again at the next calm moment
+                   from a little later on, within the ask's own window, never dropped for a passing moment */
+                ssLog("handoff: player %d is busy: offered again in a moment (try %d)", from, H.retries + 1);
+                if (H.retries++ == 0) {
+                    hoNotice("%s is busy (a menu, a scene or a battle): the room passes once they're free.",
+                             H.toName, NULL);
+                }
+                hoPhase(HO_PENDING);
+                H.retryAt = ssNetMs() + HO_RETRY_MS;
+                break;
+            }
             hoNotice(n >= 2 && p[1] == HO_WHY_BUSY
                          ? "%s can't take the room now (a menu, a scene or a battle): try again in a moment."
                          : "%s didn't take the room: you're still the host.",
@@ -613,8 +691,12 @@ static void handoffRel(int from, const uint8_t* p, size_t n) {
                     ssLog("handoff: the go: this game takes the room");
                     hoCrashTest("go"); /* (tests: gone after its yes, before it takes the place) */
                     if (!hoTakerCalm()) {
-                        hoWord(1, HO_REFUSE, HO_WHY_BUSY); /* (a menu opened meanwhile: the host calls it off) */
-                        hoPhase(HO_IDLE);
+                        /* (onlhand 12-09) a menu, a scene or a battle came meanwhile: the yes stands, the room
+                           taken once this game is free (handoffFrame), a no only if it stays busy. Before, a
+                           passing moment said no at once and the host gave the hand-off up */
+                        ssLog("handoff: the go came while this game is busy: it takes the room once free");
+                        H.goWait = 1;
+                        H.goAt = ssNetMs();
                     } else {
                         H.takeNow = 1; /* (at the frame's hand-off step: the session is left there, not in its pump) */
                     }
@@ -694,6 +776,7 @@ static void handoffFrame(void) {
     succFrame();
     titleJoinFrame();
     if (!G.on) {
+        H.reverted = 0;
         if (H.phase != HO_IDLE) {
             hoHold(0);
             hoPhase(HO_IDLE); /* (left meanwhile: nothing to finish) */
@@ -701,6 +784,18 @@ static void handoffFrame(void) {
         return;
     }
     hoTests();
+    if (H.took && (!ssNetIsHost() || H.phase == HO_PENDING || H.phase == HO_OFFERED || H.phase == HO_GOING)) {
+        H.took = 0; /* (a guest again, or passing the room on itself: what comes next is that's own) */
+    } else if (H.took && ssNetReplaced() != H.tookReplaced) {
+        /* the room taken (succession, a hand-off) and confirmed this game's, then its old host came back to the
+           place with its ticket (a blip longer than succession's wait: its link back): the relay put it in, and
+           this game in again would put it out, the two in turns for good (online_host_gone_back's succession).
+           The old host's room it is: this game back in its own place as a guest */
+        H.took = 0;
+        ssLog("succession: the old host is back in its place: this game steps down to its own as a guest");
+        hoStepDown();
+        return;
+    }
     if (H.takeNow) {
         H.takeNow = 0;
         if (H.phase == HO_ACCEPTED) {
@@ -730,10 +825,12 @@ static void handoffFrame(void) {
                 ssLog("handoff: dropped before its calm moment (%s)", why);
                 portCoopNotice(why);
                 hoPhase(HO_IDLE);
-            } else if (since > HO_CALM_WAIT_MS) {
-                hoNotice("The room wasn't passed on: no calm moment came (a battle, a scene or a menu).", NULL, NULL);
+            } else if (now - H.askedAt > HO_CALM_WAIT_MS) {
+                hoNotice(H.retries > 0 ? "The room wasn't passed on: %s stayed busy (a battle, a scene or a menu)."
+                                       : "The room wasn't passed on: no calm moment came (a battle, a scene or a menu).",
+                         H.toName, NULL);
                 hoPhase(HO_IDLE);
-            } else if (hoHostCalm()) {
+            } else if (now >= H.retryAt && hoHostCalm()) {
                 hoHold(1);
                 if (hoOffer(0)) {
                     hoPhase(HO_OFFERED);
@@ -780,8 +877,13 @@ static void handoffFrame(void) {
                 hoWord(1, HO_DONE, 0);
                 ssLog("handoff: in the new host's room as player %d: done", ssNetMe());
                 hoPhase(HO_IDLE);
-            } else if (since > hoRevertMs() && !H.reverted) {
-                hoRevert();
+            } else if (since > hoRevertMs()) {
+                if (!H.reverted) {
+                    hoRevert();
+                } else {
+                    hoNotice("The room didn't move: couldn't rejoin.", NULL, NULL);
+                    hoPhase(HO_IDLE);
+                }
             }
             break;
         case HO_REVERTED:
@@ -794,6 +896,23 @@ static void handoffFrame(void) {
             }
             break;
         case HO_ACCEPTED:
+            if (H.goWait) {
+                const unsigned long long busy = now > H.goAt ? now - H.goAt : 0;
+                if (!ssNetLinked(1)) {
+                    ssLog("handoff: the host is gone while this game waited to be free: the offer let go");
+                    hoPhase(HO_IDLE);
+                } else if (hoTakerCalm()) {
+                    ssLog("handoff: free again after %llu ms: this game takes the room", busy);
+                    H.goWait = 0;
+                    hoTake();
+                    return;
+                } else if (busy > HO_GO_BUSY_MS) {
+                    ssLog("handoff: still busy %llu ms after the go: no", busy);
+                    hoWord(1, HO_REFUSE, HO_WHY_BUSY); /* (the host calls it off, and asks again if it can) */
+                    hoPhase(HO_IDLE);
+                }
+                break;
+            }
             if (since > HO_GO_WAIT_MS || !ssNetLinked(1)) {
                 ssLog("handoff: no go from the host: the offer let go");
                 hoPhase(HO_IDLE);
@@ -1228,6 +1347,7 @@ static void titleJoinFrame(void) {
     if (!portCardSlotHold(HO_SLOT, 1)) {
         return;
     }
+    portCardImageDropExtra(sTitleImage); /* (the host's own block: never taken for this game's) */
     if (portCardLoadSlotImage(HO_SLOT, sTitleImage)) {
         portContinueGame(HO_SLOT);
         sHostWorld = 1; /* (the room's adventure: never saved over this player's own file) */

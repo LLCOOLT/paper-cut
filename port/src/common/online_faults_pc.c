@@ -185,6 +185,10 @@ static void queue(const void* data, size_t len, unsigned long long release) {
     h->release = release;
     h->len = len;
     h->data = (unsigned char*)malloc(len > 0 ? len : 1);
+    if (h->data == NULL) {
+        sQueueLen--;
+        return;
+    }
     memcpy(h->data, data, len);
 }
 
@@ -242,10 +246,13 @@ int portNetFaultsSend(const void* message, size_t len, int droppable, unsigned l
             return 1;
         }
         if (!sHaveHeld && chance(sReorder)) {
+            sHeld.data = (unsigned char*)malloc(len > 0 ? len : 1);
+            if (sHeld.data == NULL) {
+                return 0;
+            }
             sHaveHeld = 1;
             sHeldAt = nowMs;
             sHeld.len = len;
-            sHeld.data = (unsigned char*)malloc(len > 0 ? len : 1);
             memcpy(sHeld.data, message, len);
             sReordered++;
             return 1;

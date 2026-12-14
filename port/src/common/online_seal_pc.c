@@ -5,7 +5,7 @@
  * order; a packet's in front of it), never used twice under one key. */
 #include "port/online_link.h"
 
-#if (defined(__EMSCRIPTEN__) && !defined(PORT_WEB_ONLINE)) || !defined(TTYD_BACKEND_AURORA)
+#if (defined(__EMSCRIPTEN__) && !defined(PORT_WEB_ONLINE)) || !defined(PORT_ONLINE_WS)
 
 int portPakeBegin(int host, const char* secret, unsigned char* out, size_t cap, size_t* len) {
     (void)host;
@@ -80,7 +80,7 @@ int portOpenAt(int link, int channel, const unsigned char* in, size_t len, unsig
 
 #include <stdio.h>
 #include <string.h>
-#include <SDL3/SDL.h>
+#include "port/net_sdl.h" /* (SDL's; headless: the system's threads) */
 #include <mbedtls/chachapoly.h>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/ecjpake.h>
@@ -245,10 +245,17 @@ size_t portSealAt(int link, int channel, const unsigned char* in, size_t len, un
     unsigned char* body = out;
     unsigned long long count;
     int i;
-    if (L == NULL || !L->ready) {
+    if (L == NULL || (channel != PORT_SEAL_STREAM && channel != PORT_SEAL_PACKET)) {
         return 0;
     }
+    if (sLock == NULL) {
+        sLock = SDL_CreateMutex();
+    }
     SDL_LockMutex(sLock);
+    if (!L->ready) {
+        SDL_UnlockMutex(sLock);
+        return 0;
+    }
     count = L->out[channel].count++;
     nonce(iv, count);
     if (channel == PORT_SEAL_PACKET) { /* its count in front: packets come out of order, or not at all */
@@ -268,10 +275,18 @@ int portOpenAt(int link, int channel, const unsigned char* in, size_t len, unsig
     unsigned long long count = 0;
     size_t body;
     int i, ok;
-    if (L == NULL || !L->ready || len < PORT_SEAL_TAG + (channel == PORT_SEAL_PACKET ? PORT_SEAL_COUNT : 0)) {
+    if (L == NULL || (channel != PORT_SEAL_STREAM && channel != PORT_SEAL_PACKET) ||
+        len < PORT_SEAL_TAG + (channel == PORT_SEAL_PACKET ? PORT_SEAL_COUNT : 0)) {
         return 0;
     }
+    if (sLock == NULL) {
+        sLock = SDL_CreateMutex();
+    }
     SDL_LockMutex(sLock);
+    if (!L->ready) {
+        SDL_UnlockMutex(sLock);
+        return 0;
+    }
     if (channel == PORT_SEAL_PACKET) {
         for (i = 0; i < 8; i++) {
             count |= (unsigned long long)in[i] << (8 * i);

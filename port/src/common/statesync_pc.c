@@ -15,6 +15,7 @@
  *   whole progress both ways (union of flags, the higher of each word, the
  *   more of each item, ...), so the two end up with the same.
  * Layers 2-4 are in statesync_room_pc.c and statesync_battle_pc.c. */
+#include "port/mem_guard.h" /* (portMemGuardQuit: the Aurora backend's) */
 #include "port/qol.h"
 #include "port/labs.h"
 #include "port/save_words.h" /* (a file's own words: fileWord) */
@@ -24,6 +25,7 @@
 #include "data/item_data.h"
 #include "data/mapdata.h"
 #include "driver/animdrv.h"
+#include "driver/camdrv.h" /* (the follow lines: the camera, statesync_follow_pc.inc) */
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
@@ -51,6 +53,8 @@
 #include "port/platform.h"
 #include "port/pm64.h"
 #include "port/spm.h" /* the host's Pixls worn, to its co-op guests (statesync_coop_pc.inc) */
+#include "port/members.h"
+#include "port/look_hp.h" /* a co-op guest's item on a partner: its own HP (statesync_coop_pc.inc) */
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/lan_find.h" /* (0.6.0: find games on your network) */
@@ -68,6 +72,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef PORT_MODS
 #include "port/lua_mods.h"
@@ -114,12 +119,42 @@
    other player's room one goes every PLAYER_AWAY_EVERY frames; a changed state at once (the next 3 frames) */
 #define PLAYER_SAME_MS 500
 #define PLAYER_SAME_COOP_MS 250 /* playing together (the host's every frame otherwise) */
+/* Light places (0.7.0): a still place again waits twice as long each time it goes unchanged, up to a cap: with a
+   0.6.0 game in the room, PLAYER_SAME_MS as before (its away is AWAY_MS) and, playing together (every batch at the
+   next 3 frames), PLAYER_SAME_COOP_MAX_MS; when every game in the room is light (each says PLAYER_CAP_LIGHT, the
+   host says the whole room is: PlayerMsg.roomLight), LIGHT_SAME_MS, and each says its cap (PlayerMsg.sameMs): the
+   others take it as away only past that and AWAY_LIGHT_MARGIN_MS more. A paused game's or a watcher's still place
+   waits the cap from the first */
+#define PLAYER_SAME_COOP_MAX_MS 750
+#define LIGHT_SAME_MS 3000
+#define AWAY_LIGHT_MARGIN_MS 3000
+#define PLAYER_CAP_LIGHT 1 /* PlayerMsg.caps: this game takes light places and a light link (ssNetLight) */
+/* Places between places (the next release): a moving player's place isn't sent while the others' games, carrying
+   it on from the last two places sent (placeSpan: on in a straight line at the same pace, the same look), draw it
+   within DR_EPS of where it is; it goes once they wouldn't (a turn, a stop, a jump: the last place that still fitted
+   first, so the line ends where the player turned), at DR_BASE_MS after one sent close behind another (so the next
+   line is carried on from places far enough apart to measure the pace well) and at DR_MAX_MS at the latest. Walking
+   straight, a place every half second instead of every 3 frames (every frame playing together); the ghost is drawn
+   as late as before (INTERP_MS: what it is drawn from just comes less often). Only when every game in the room
+   carries places on (PLAYER_CAP_DR; the host says the room does: PlayerMsg.roomLight's ROOM_DR); any game carries
+   on a place it has no newer one of, DR_CARRY_MS at most */
+#define PLAYER_CAP_DR 2
+#define ROOM_DR 2
+#define DR_EPS 4.0f
+#define DR_DIR_EPS 3.0f
+#define DR_BASE_MS 90
+#define DR_MAX_MS 500
+#define DR_CARRY_MS 750
 #define PLAYER_AWAY_EVERY 15
 /* a room's pace to each player (ssNetPace): the frames its places and lists may wait for the next batch */
 #define PACE_HERE 6       /* a player in the same room as another: 100 ms (ghosts drawn interpolated) */
 #define PACE_AWAY 30      /* in no other player's room, or in a battle: 500 ms (only the state matters) */
 #define PACE_TO_WATCHER 15 /* the host's to a watcher (it sends nothing that matters back) */
 #define PACE_WATCHING 45  /* a watcher's own (its place is never drawn) */
+/* the same on a light link (ssNetLightLink): the host's to a watcher every 333 ms (its ghosts still drawn within
+   INTERP_MAX_MS), a watcher's own once a second */
+#define PACE_TO_WATCHER_LIGHT 20
+#define PACE_WATCHING_LIGHT 60
 #define SAMPLES 32
 #define IDS 1024
 #define LISTS 4
@@ -174,7 +209,22 @@ typedef struct PlayerMsg {
        checks only that a message is at least its own size) the Playbill's title worn by its player: the title's
        id ("title.critic", "rank.rogue"), never its text: each game names it in its own language; "" none */
     char title[SS_NAME];
+    /* (0.7.0, at the end as the title: light places, PLAYER_CAP_LIGHT above) what this game takes (caps), the
+       host's: every game linked to it takes them (its guests' still places may wait LIGHT_SAME_MS too), and the
+       longest this game's still place waits now (0: an older game's, PLAYER_SAME_MS) */
+    uint8_t caps, roomLight;
+    uint16_t sameMs;
+    /* (0.7.0, at the end as well) the house door this game's room shows from inside (portStateSyncDoorInside), 0
+       none: the host's, shown so in its co-op guests' games (coopDoorFrame); an older game's: none */
+    uint32_t door;
+    /* (0.7.0, at the end) where that door is in the room's own data, and that data's size (portStateSyncDoorWhere):
+       a guest's game whose own scripts never reached the door finds it there (0: nowhere; an older game's: none) */
+    uint32_t doorAt, doorRel;
 } PlayerMsg;
+/* PlayerMsg.hasPartner: their partner is out (1), and walks unseen in their game (2: Brothers mode's Luigi in its
+   place, brothers.h portBrothersPartnerUnseen); an older game reads any of it as out */
+#define PARTNER_HERE 1
+#define PARTNER_UNSEEN 2
 /* the shortest PLAYER message taken: an older game's, without the fields added at the end since */
 #define PLAYER_MIN offsetof(PlayerMsg, title)
 
@@ -206,6 +256,9 @@ typedef struct Other {
     long long offset; /* our clock minus theirs, the smallest seen (drifting up slowly) */
     int offsetSet;
     unsigned long long lastAt; /* the newest's arrival (a player not heard from for a while is away) */
+    unsigned sameMs; /* their PlayerMsg.sameMs: the longest their still place waits (awayMs) */
+    int roomLight;   /* the host's PlayerMsg.roomLight */
+    int caps;        /* their PlayerMsg.caps */
     SsPeer info;
     int ghostShown;
     char name[SS_NAME]; /* cleaned */
@@ -224,6 +277,17 @@ typedef struct Other {
 } Other;
 
 #define AWAY_MS 2000
+/* a player not heard from this long is away: AWAY_MS, longer when they said their still place waits longer */
+/* a PlayerMsg.sameMs as it came off the network, held to what a game ever says (LIGHT_SAME_MS): a larger one
+   (65535 from a damaged or foreign message) kept a gone player's ghost standing for over a minute */
+static unsigned sameMsCapped(unsigned sameMs) {
+    return sameMs > LIGHT_SAME_MS ? LIGHT_SAME_MS : sameMs;
+}
+
+static unsigned long long awayFor(unsigned sameMs) {
+    sameMs = sameMsCapped(sameMs);
+    return sameMs > PLAYER_SAME_COOP_MAX_MS ? (unsigned long long)sameMs + AWAY_LIGHT_MARGIN_MS : AWAY_MS;
+}
 static int sLastPause; /* a test's: this game's pauses from now on are its last (portStateSyncMarkLastPause) */
 static int sTestPause; /* a test's: this game reads as paused (portStateSyncTestPause: Peach's interludes have no
                           Start menu, a test's last pause there) */
@@ -281,6 +345,9 @@ static unsigned sFightSkippedAt;
    (s51-026: a guest's LSW(1) 1 in nok_01, the host's 0, an area DRIFT) */
 /* each player's link mark (ssNetRelMark) after this game's last progress change sent (diffOut) */
 static unsigned sProgressMark[SS_PLAYERS + 1];
+/* the players whose session resumed (the link back after a drop or the relay's restart) with this game's progress
+   still to merge again both ways (bit p: player p; resumeMergeFrame) */
+static unsigned sResumeMerge;
 #define AREA_HELD_FRAMES 3600
 static struct {
     char area[4];
@@ -301,9 +368,11 @@ void ssProgressQuiet(unsigned frames) {
 /* the last place this game sent in a room, and the one made since but held back as the same (playerOut) */
 static struct {
     PlayerMsg sent, held;
-    int haveSent, heldSame;
+    PlayerMsg prev; /* the one sent before sent (havePrev): the others carry sent on from it (drCarry) */
+    int haveSent, heldSame, havePrev;
     unsigned sentFrame;
     unsigned long long sentMs;
+    int sameSteps; /* the still place sent unchanged this many times in a row (its wait doubling: sameWaitMs) */
 } PO;
 
 /* Playing together (statesync_coop_pc.inc, included below) */
@@ -341,6 +410,19 @@ static void coopOwnFrame(void);
 static void coopActRel(int from, const uint8_t* p, size_t n); /* the guests' field actions */
 static void coopPingRel(int from, const uint8_t* p, size_t n); /* the players' pings (ping_pc.c) */
 static void coopActFrame(void);
+/* the guest's auto resync (statesync_resync_pc.inc, included below); C_RESYNC's v[0] for one */
+#define RESYNC_FULL 1
+#define RESYNC_BLEND_FRAMES 10 /* the guest: its character's way to the host's place after one (no pop) */
+static void resyncAuto(const char* why);
+static void resyncWorldMismatch(void);
+static void resyncWorldTaken(void);
+static int resyncSnapDropped(void);
+static void resyncProgressAsked(const char* what);
+static void resyncSession(int player, int fresh);
+static int resyncHostTake(int from);
+static void resyncHostRest(int from);
+static int resyncBlendNow(void);
+static void resyncFrame(void);
 static int coopSendsEveryFrame(void);
 static void ndGuestFrame(int afterDraw);
 static void resumeWrite(int now); /* the session's file (below, "a session resumed") */
@@ -350,7 +432,7 @@ static void lifecycleTest(void);
 /* player p plays with this game now: linked (directly, or through the host), heard from lately */
 static int present(int p) {
     if (p < 1 || p > SS_PLAYERS || p == ssNetMe() || !G.pl[p].info.valid ||
-        ssNetMs() - G.pl[p].lastAt > AWAY_MS) {
+        ssNetMs() - G.pl[p].lastAt > awayFor(G.pl[p].sameMs)) {
         return 0;
     }
     return ssNetIsHost() || p == 1 ? ssNetLinked(p) : ssNetLinked(1);
@@ -425,7 +507,7 @@ static void readStats(const PouchData* pd, Stats* s) {
    each their own game, the file's own words (fileWord) */
 /* a file's own identity, never another file's (each their own game: the progress merge and its deltas): the
    open world's stamp and tracks (a randomizer file's seed, pools, goal), the hardcore mark, the Archipelago
-   slot's counters. Merged, a vanilla host's file took a randomizer guest's stamp (+15 words, nm51s l51-011) and
+   slot's counters. Merged, a vanilla host's file took a randomizer guest's stamp (+15 words) and
    would have taken a hardcore mark the same way. Playing together they're the host's world's, as the rest */
 static int fileWord(int i) {
     return (i >= PORT_GSW_OPEN_FIRST && i <= PORT_GSW_OPEN_LAST) ||
@@ -461,8 +543,36 @@ static int fileKindWord(int i) {
            (i >= PORT_GSW_AP_RECEIVED_FIRST && i <= PORT_GSW_AP_COUNTERS_LAST);
 }
 
+/* each partner's own HP (port/look_hp.h): a put-away look's HP and max, and which look's HP each place's pouch record
+   holds. They follow the looks worn, which are each player's own (portPm64GswOwn), and the partners' HP is never
+   merged; taken across, two players wearing different looks pushed them back and forth every few frames and the
+   progress digests never met (lpm_online_token: Jerry worn on Bobbery's place in one game only). Each their own
+   game's alone; playing together the guests take the host's file, these with it */
+static int lookHpWord(int i) {
+    return (i >= PORT_GSW_LOOK_HP_FIRST && i <= PORT_GSW_LOOK_HP_LAST) ||
+           (i >= PORT_GSW_LOOK_HP_POUCH_FIRST && i <= PORT_GSW_LOOK_HP_POUCH_LAST) ||
+           (i >= PORT_GSW_LOOK_HP_MAX_FIRST && i <= PORT_GSW_LOOK_HP_MAX_LAST);
+}
+
+/* (the same for the flags: Luigi's partners' put-away HP) */
+static uint32_t lookHpFlagBits(int w) {
+    uint32_t m = 0;
+    int b;
+    if (w * 32 + 31 < PORT_GSWF_LOOK_HP_LUIGI_FIRST || w * 32 > PORT_GSWF_LOOK_HP_LUIGI_LAST) {
+        return 0;
+    }
+    for (b = 0; b < 32; b++) {
+        const int f = w * 32 + b;
+        if (f >= PORT_GSWF_LOOK_HP_LUIGI_FIRST && f <= PORT_GSWF_LOOK_HP_LUIGI_LAST) {
+            m |= 1u << b;
+        }
+    }
+    return m;
+}
+
 static int ownWord(int i) {
-    return portPm64GswOwn(i) || i == GSW_JON_FLOOR || portBadgeComboGswOwn(i) || (fileWord(i) && !coopTogether());
+    return portPm64GswOwn(i) || i == GSW_JON_FLOOR || portBadgeComboGswOwn(i) ||
+           ((fileWord(i) || lookHpWord(i)) && !coopTogether());
 }
 
 /* a word a co-op guest's game sets for itself but the host's game decides: the Great Tree's Puni counter as last
@@ -480,8 +590,7 @@ static int notTakenWord(int i) {
 
 /* Each their own game with files of another kind: an open-world randomizer seed, an Archipelago slot or a hardcore
    file against one that isn't, or two seeds that differ. Their rooms aren't the same rooms (a randomized room's items
-   are its seed's), so nothing can be shared or healed between them: the session refuses it, said plainly (nm51s
-   l51-011: a randomized guest's items "healed" away to the vanilla host's). The host turns that player away, a
+   are its seed's), so nothing can be shared or healed between them: the session refuses it, said plainly: a randomized guest's items "healed" away to the vanilla host's). The host turns that player away, a
    guest leaves (from the host's file alone: another guest's is the host's to judge). Playing together the guests
    take the host's file and this never comes up. */
 static int sRelFrom;                   /* (the message being taken: whose) */
@@ -524,7 +633,7 @@ static int fileKindRefused(const Progress* theirs) {
     const char* why;
     if (G.watch || (sRelFrom >= 1 && sRelFrom <= SS_PLAYERS && G.pl[sRelFrom].info.watch)) {
         /* (a watcher plays no file of its own in the session: never turned away for its kind. A watcher of a co-op
-           room on a randomizer host was told its file was another kind and left: nm51f l51-017) */
+           room on a randomizer host was told its file was another kind and left) */
         return 0;
     }
     fileKind(gp->gsw, mine);
@@ -564,9 +673,9 @@ static void fileRefusalFrame(void) {
     }
 }
 
-/* a flag word's bits that cross between games (those not a file's own, as ownWord) */
+/* a flag word's bits that cross between games (those not a file's or a player's own, as ownWord) */
 static uint32_t sharedFlagBits(int w) {
-    return coopTogether() ? 0xFFFFFFFFu : ~fileFlagBits(w);
+    return coopTogether() ? 0xFFFFFFFFu : ~(fileFlagBits(w) | lookHpFlagBits(w));
 }
 
 static void readProgress(Progress* p) {
@@ -1592,11 +1701,13 @@ static int worldShadowOwned(void);
 
 void ssOnSession(int player, int fresh) {
     PO.haveSent = 0; /* (a session, new or again: this game's place to it at once, never held as the same) */
+    PO.havePrev = 0;
     if (fresh && !ssNetIsHost() && player == 1) {
         worldSessionNew(); /* (the host's deltas from before it are gone: its whole world comes again) */
     }
     ssBattleSession(player, fresh);
     coopSession(player, fresh);
+    resyncSession(player, fresh);
     lookSession(player, fresh);
     joinMenuBegin(player);
     if (fresh) {
@@ -1621,12 +1732,50 @@ void ssOnSession(int player, int fresh) {
             }
             if (!G.watch && !worldHost()) {
                 sendSnapshot(player); /* (a watcher's progress isn't anyone's, nor a co-op guest's) */
+            } else if (G.watch && player == 1 && coopTogether()) {
+                worldHello(); /* (a watcher with its file already: the host's whole world, or the deltas it missed) */
             }
             /* (playing together the host waits for the guest's word on what its mirror holds, SS_R_WHAVE, or its
                own file at its join: the deltas it missed, or the whole world; statesync_world_pc.inc) */
             if (!modeHold() && !worldShadowOwned()) {
                 readProgress(&G.shadow); /* (what changed while apart is in the merge, not sent again) */
             }
+        }
+    } else if (player >= 1 && player <= SS_PLAYERS && !coopTogether()) {
+        /* a session resumed, each their own game: the two progresses merged again both ways, as a
+           new session's are. While the link was down a whole progress taken here (a merge kept for after a battle)
+           rebased the shadow over this game's own change, which couldn't go out (ownDiffsOut: not connected); the
+           resumed link's backlog never had it and the digests called it a drift at the next two. Done at the next free frame
+           (resumeMergeFrame); playing together the guest's auto resync takes the host's world instead */
+        sResumeMerge |= 1u << player;
+    }
+}
+
+/* the resumed sessions' merges (ssOnSession): once this game's own changes may go out, those first (to everyone:
+   the merge below must not count them again), then its whole progress to that player; their digests are compared
+   only once they've taken it (sProgressMark). Their game does the same, so both end the same */
+static void resumeMergeFrame(void) {
+    int p;
+    if (sResumeMerge == 0) {
+        return;
+    }
+    if (coopTogether() || G.watch) {
+        sResumeMerge = 0; /* (playing together: the auto resync's; a watcher's progress isn't anyone's) */
+        return;
+    }
+    if (!G.baseline || !ownDiffsOk() || G.seq != SEQ_GAME || !ssNetConnected()) {
+        return; /* (no file, a battle or a mode: when it's over) */
+    }
+    ownDiffsArea();
+    sendDiffs();
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        if ((sResumeMerge & (1u << p)) && ssNetLinked(p)) {
+            sResumeMerge &= ~(1u << p);
+            ssLog("net: session with player %d resumed: the progress merged again both ways", p);
+            sendSnapshot(p);
+            sProgressMark[p] = ssNetRelMark(p);
+        } else if (!ssPlayerIn(p)) {
+            sResumeMerge &= ~(1u << p);
         }
     }
 }
@@ -2237,14 +2386,15 @@ int portStateSyncAllTravel(void) {
    character is, which way, its pose: the player's state alone). Every message is built from zeros, so its
    bytes compare whole */
 static int playerSame(const PlayerMsg* a, const PlayerMsg* b, int motion) {
-    static PlayerMsg x, y;
+    static PlayerMsg sSameX, sSameY;
     int k;
-    x = *a;
-    y = *b;
-    x.ms = y.ms = 0;
-    x.roomFrames = y.roomFrames = 0;
+    sSameX = *a;
+    sSameY = *b;
+    sSameX.ms = sSameY.ms = 0;
+    sSameX.roomFrames = sSameY.roomFrames = 0;
+    sSameX.sameMs = sSameY.sameMs = 0; /* (its wait, backing off: no change of the player's) */
     if (!motion) {
-        PlayerMsg* m[2] = {&x, &y};
+        PlayerMsg* m[2] = {&sSameX, &sSameY};
         int i;
         for (i = 0; i < 2; i++) {
             PlayerMsg* q = m[i];
@@ -2264,7 +2414,85 @@ static int playerSame(const PlayerMsg* a, const PlayerMsg* b, int motion) {
             }
         }
     }
-    return !memcmp(&x, &y, sizeof(x));
+    return !memcmp(&sSameX, &sSameY, sizeof(sSameX));
+}
+
+/* two places alike but for where (the same room, models, moves, who's out): one can be carried on from the other */
+static int drLook(const PlayerMsg* a, const PlayerMsg* b) {
+    int k;
+    if (strncmp(a->map, b->map, sizeof(a->map)) != 0 || strcmp(a->model, b->model) != 0 ||
+        strcmp(a->anim, b->anim) != 0 || a->hasPartner != b->hasPartner || a->hasLuigi != b->hasLuigi) {
+        return 0;
+    }
+    if (a->hasPartner && (strcmp(a->pmodel, b->pmodel) != 0 || strcmp(a->panim, b->panim) != 0)) {
+        return 0;
+    }
+    if (a->hasLuigi && (strcmp(a->lmodel, b->lmodel) != 0 || strcmp(a->lanim, b->lanim) != 0)) {
+        return 0;
+    }
+    for (k = 0; k < 2; k++) {
+        if (a->hasHelper[k] != b->hasHelper[k] ||
+            (a->hasHelper[k] && (strcmp(a->hmodel[k], b->hmodel[k]) != 0 || strcmp(a->hanim[k], b->hanim[k]) != 0))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Where a player is drawn at time at (their clock) from their places a (the one before) and b (the newest, at or
+   before at): 1 and *t (from a, b at 1) when b is carried on along a to b ("places between places", above), else 0
+   (drawn at b). The sender's own test (drFits) and every game's ghost (placeSpan) take it from here alike */
+static int drCarry(const PlayerMsg* a, const PlayerMsg* b, long long at, float* t) {
+    const long long span = (long long)b->ms - (long long)a->ms;
+    long long past = at - (long long)b->ms;
+    if (span <= 0 || span > 60000 || past <= 0 || !drLook(a, b)) {
+        return 0;
+    }
+    if (past > DR_CARRY_MS) {
+        past = DR_CARRY_MS;
+    }
+    *t = (float)(span + past) / (float)span;
+    return 1;
+}
+
+/* the two of player p's places around target, as interpolate() draws them: *a and *b (b == a: a alone) and *t,
+   carried on past the newest (drCarry); 0 with none */
+static int placeSpan(const Other* o, long long target, const PlayerMsg** pa, const PlayerMsg** pb, float* pt) {
+    const PlayerMsg *a = NULL, *b = NULL;
+    float t = 0.0f;
+    int i;
+    for (i = 0; i < o->count; i++) {
+        const PlayerMsg* s = &o->s[(o->head + SAMPLES - o->count + i) % SAMPLES];
+        if ((long long)s->ms <= target) {
+            a = s;
+        } else {
+            b = s;
+            break;
+        }
+    }
+    if (a == NULL) {
+        if (b == NULL) {
+            return 0;
+        }
+        a = b; /* all newer than the target (just came): the oldest */
+    } else if (b != NULL && b->ms != a->ms) {
+        t = (float)(target - (long long)a->ms) / (float)(b->ms - a->ms);
+    } else if (b == NULL && o->count >= 2) {
+        /* (past the newest: carried on from the one before it, as its game expects) */
+        const PlayerMsg* before = &o->s[(o->head + SAMPLES - 2) % SAMPLES];
+        if (drCarry(before, a, target, &t)) {
+            b = a;
+            a = before;
+        } else {
+            b = a;
+        }
+    } else {
+        b = a;
+    }
+    *pa = a;
+    *pb = b;
+    *pt = t;
+    return 1;
 }
 
 /* another player in this game's room (a watcher too: it watches this one) */
@@ -2298,11 +2526,11 @@ static void roomPace(void) {
             continue; /* (a guest's one link is the host's) */
         }
         if (G.watch) {
-            pace = PACE_WATCHING, watch = 1;
+            pace = ssNetLightLink(p) ? PACE_WATCHING_LIGHT : PACE_WATCHING, watch = 1;
         } else if (!present(p)) {
             pace = 0; /* (nothing known of it yet, or away: as before 0.5.1, every 3 frames) */
         } else if (G.pl[p].info.watch) {
-            pace = PACE_TO_WATCHER, watch = 1;
+            pace = ssNetLightLink(p) ? PACE_TO_WATCHER_LIGHT : PACE_TO_WATCHER, watch = 1;
         } else if (portStateSyncCoopHost() || portStateSyncCoopGuest() || G.pl[p].info.coop) {
             pace = 0; /* (playing together: the host's world and each guest's controller, every 3 frames) */
         } else if (ssNetIsHost()) {
@@ -2321,30 +2549,183 @@ static void roomPace(void) {
 /* this game's place out. By address each one as before. In a room a place goes when the player's state
    changed (at once), when they moved (each one playing together, the co-op host's every frame; otherwise
    every SEND_EVERY frames with another player in the room, else every PLAYER_AWAY_EVERY), or the same again
-   after PLAYER_SAME_MS (PLAYER_SAME_COOP_MS). A still player starting to move: the last still one first, so
-   their ghost sets off when they did, not drawn creeping from where they stood a while back */
+   after PLAYER_SAME_MS (PLAYER_SAME_COOP_MS), backing off (sameWaitMs). A still player starting to move: the last
+   still one first, so their ghost sets off when they did, not drawn creeping from where they stood a while back */
+
+/* every game in this room takes light places ("Light places", above): a guest's word is the host's, which sees
+   them all; the host's, every game linked to it says so */
+static int lightPlaces(void) {
+    int p;
+    if (!ssNetRoom() || !ssNetConnected()) {
+        return 0;
+    }
+    if (!ssNetIsHost()) {
+        return ssNetLightLink(1) && G.pl[1].roomLight;
+    }
+    for (p = 2; p <= SS_PLAYERS; p++) {
+        if (ssNetLinked(p) && !ssNetLightLink(p)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* the longest this game's still place waits now: light places' LIGHT_SAME_MS, else as a 0.6.0 game takes it */
+static unsigned sameCapMs(int coop) {
+    return lightPlaces() ? LIGHT_SAME_MS : coop ? PLAYER_SAME_COOP_MAX_MS : PLAYER_SAME_MS;
+}
+
+/* a still place's wait before it goes again: doubling each time it went unchanged, up to the cap; a paused game's
+   or a watcher's the cap at once */
+static unsigned long long sameWaitMs(const PlayerMsg* m, int coop) {
+    const unsigned cap = sameCapMs(coop);
+    unsigned long long ms = coop ? PLAYER_SAME_COOP_MS : PLAYER_SAME_MS;
+    int k;
+    if ((m->paused & 1) || G.watch) {
+        return cap;
+    }
+    for (k = 0; k < PO.sameSteps && ms < cap; k++) {
+        ms *= 2;
+    }
+    return ms < cap ? ms : cap;
+}
+
+/* every game in this room carries places on ("places between places"): a light room whose games all say so, the
+   host's word for a guest */
+static int drPlaces(void) {
+    int p;
+    if (!lightPlaces()) {
+        return 0;
+    }
+    if (!ssNetIsHost()) {
+        return (G.pl[1].roomLight & ROOM_DR) != 0;
+    }
+    for (p = 2; p <= SS_PLAYERS; p++) {
+        if (ssNetLinked(p) && !(G.pl[p].caps & PLAYER_CAP_DR)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static float lerpAngle(float a, float b, float t);
+
+static float drOff(float x, float y, float z, float ax, float ay, float az, float bx, float by, float bz, float t) {
+    const float dx = x - (ax + (bx - ax) * t), dy = y - (ay + (by - ay) * t), dz = z - (az + (bz - az) * t);
+    return dx * dx + dy * dy + dz * dz;
+}
+
+static int drDirOff(float d, float a, float b, float t) {
+    float e = d - lerpAngle(a, b, t);
+    while (e > 180.0f) {
+        e -= 360.0f;
+    }
+    while (e < -180.0f) {
+        e += 360.0f;
+    }
+    return e > DR_DIR_EPS || e < -DR_DIR_EPS;
+}
+
+/* this game's place m as the others' games draw it now from the last two sent (drCarry: carried on, or at the last
+   sent), within DR_EPS: everything drawn of it (Mario, the partner, Luigi, the helpers), its look the same */
+static unsigned sDrMiss[8]; /* (the log's: why a place didn't fit, by what: drFits) */
+static int drFits(const PlayerMsg* m) {
+    const PlayerMsg *a = &PO.prev, *b = &PO.sent;
+    const float e2 = DR_EPS * DR_EPS;
+    float t = 1.0f;
+    int k;
+    if (!PO.haveSent || !drLook(b, m)) {
+        sDrMiss[0]++;
+        return 0;
+    }
+    if (!PO.havePrev || !drCarry(a, b, (long long)m->ms, &t)) {
+        a = b; /* (drawn at the last sent) */
+        t = 1.0f;
+    }
+    if (drOff(m->x, m->y, m->z, a->x, a->y, a->z, b->x, b->y, b->z, t) > e2) {
+        sDrMiss[1]++;
+        return 0;
+    }
+    if (drDirOff(m->dir, a->dir, b->dir, t)) {
+        sDrMiss[2]++;
+        return 0;
+    }
+    if (m->hasPartner && drOff(m->px, m->py, m->pz, a->px, a->py, a->pz, b->px, b->py, b->pz, t) > e2) {
+        sDrMiss[3]++;
+        return 0;
+    }
+    if (m->hasPartner && drDirOff(m->pdir, a->pdir, b->pdir, t)) {
+        sDrMiss[4]++;
+        return 0;
+    }
+    if (m->hasLuigi && (drOff(m->lx, m->ly, m->lz, a->lx, a->ly, a->lz, b->lx, b->ly, b->lz, t) > e2 ||
+                        drDirOff(m->ldir, a->ldir, b->ldir, t))) {
+        return 0;
+    }
+    for (k = 0; k < 2; k++) {
+        if (m->hasHelper[k] &&
+            (drOff(m->hx[k], m->hy[k], m->hz[k], a->hx[k], a->hy[k], a->hz[k], b->hx[k], b->hy[k], b->hz[k], t) > e2 ||
+             drDirOff(m->hdir[k], a->hdir[k], b->hdir[k], t))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void playerOut(const PlayerMsg* m) {
     const unsigned long long now = ssNetMs();
     const int coop = portStateSyncCoopHost() || portStateSyncCoopGuest();
-    int state, moved;
+    int state, moved, fits;
     if (!ssNetRoom()) {
         ssNetSend(SS_MSG_PLAYER, m, sizeof(*m));
         PO.haveSent = 0;
+        PO.havePrev = 0;
         return;
     }
     state = !PO.haveSent || !playerSame(m, &PO.sent, 0);
     moved = state || !playerSame(m, &PO.sent, 1);
-    if (!moved && now - PO.sentMs < (coop ? PLAYER_SAME_COOP_MS : PLAYER_SAME_MS)) {
+    fits = !state && drFits(m);
+    if (!moved && now - PO.sentMs < sameWaitMs(m, coop) && (fits || !drPlaces())) {
         PO.held = *m;
         PO.heldSame = 1;
         return; /* (the same as the last: the others draw it as it was) */
+    }
+    if (moved && !state && fits && drPlaces() &&
+        m->ms - PO.sent.ms < (PO.sent.ms - PO.prev.ms >= DR_BASE_MS ? DR_MAX_MS : DR_BASE_MS)) {
+        PO.held = *m;
+        PO.heldSame = 1;
+        return; /* (carried on there as it is: "places between places") */
     }
     if (!coop && !state && moved && !anyoneHere() && G.frame - PO.sentFrame < PLAYER_AWAY_EVERY) {
         PO.heldSame = 0;
         return; /* (nobody draws it: fewer places) */
     }
+    {
+        /* (the log's count of places sent, by why, once a minute: what spends the relay's messages) */
+        static unsigned sWhy[6], sHeld;
+        static unsigned sWhyAt; /* (G.frame: a minute of play) */
+        sWhy[state ? 0 : !drPlaces() ? 5 : moved && !fits ? 1 : moved ? 2 : fits ? 3 : 4]++;
+        sHeld += PO.heldSame && moved;
+        if (G.frame - sWhyAt >= 3600u) {
+            if (sWhyAt != 0) {
+                ssLog("places: sent %u changed, %u off the line, %u on time, %u still, %u stopped, %u not carried; "
+                      "%u last-fitting first; off the line by its look %u, where %u, facing %u, the partner's place %u, "
+                      "facing %u",
+                      sWhy[0], sWhy[1], sWhy[2], sWhy[3], sWhy[4], sWhy[5], sHeld, sDrMiss[0], sDrMiss[1], sDrMiss[2],
+                      sDrMiss[3], sDrMiss[4]);
+                memset(sDrMiss, 0, sizeof(sDrMiss));
+            }
+            memset(sWhy, 0, sizeof(sWhy));
+            sHeld = 0;
+            sWhyAt = G.frame;
+        }
+    }
+    PO.prev = PO.sent;
+    PO.havePrev = PO.haveSent;
     if (PO.heldSame && moved) {
         ssNetSend(SS_MSG_PLAYER, &PO.held, sizeof(PO.held));
+        PO.prev = PO.held;
+        PO.havePrev = 1;
     }
     if (state && !G.watch) {
         ssNetSendToNow(SS_ALL, SS_MSG_PLAYER, m, sizeof(*m)); /* (a battle, a menu, a map, keys: at once) */
@@ -2356,6 +2737,7 @@ static void playerOut(const PlayerMsg* m) {
     PO.heldSame = 0;
     PO.sentFrame = G.frame;
     PO.sentMs = now;
+    PO.sameSteps = moved ? 0 : PO.sameSteps < 8 ? PO.sameSteps + 1 : 8;
 }
 
 static void sendPlayer(void) {
@@ -2378,21 +2760,32 @@ static void sendPlayer(void) {
     m.player = ssNetMe();
     m.watch = G.watch;
     m.coop = (uint8_t)portStateSyncCoopGuest();
+    if (ssNetRoom()) {
+        /* (light places: what this game takes, the host's word for the room, this game's still place's cap) */
+        const int light = lightPlaces();
+        m.caps = PLAYER_CAP_LIGHT | PLAYER_CAP_DR;
+        m.roomLight = (uint8_t)(ssNetIsHost() && light ? (drPlaces() ? 1 | ROOM_DR : 1) : 0);
+        m.sameMs = (uint16_t)(light ? LIGHT_SAME_MS : 0);
+    }
     if (m.coop) {
         m.keysOff = (uint8_t)(G.seq == SEQ_GAME && winCheck()); /* (its keys are off: it follows; busy in a menu) */
     }
     {
         const WindowWork* w = winGetPtr();
-        /* (the host's: its own Start menu, or the guest playing Mario's, which holds this world too) */
-        m.paused = (uint8_t)(G.seq == SEQ_GAME && ((w != NULL && w->menuState > 0 && w->menuState < 100) ||
-                                                   portStateSyncCoopMarioMenuHeld() || sTestPause));
+        /* (the host's: its own Start menu, or the guest playing Mario's, which holds this world too. A test's held
+           pause holds in any sequence: the ending's scenes change rooms under it (gor_11, gor_00), and each map
+           change read as the pause's end, the guest went on and left while the host still held it, waiting for
+           that guest for good: online_story_91_shadow_queen) */
+        m.paused = (uint8_t)((G.seq == SEQ_GAME && ((w != NULL && w->menuState > 0 && w->menuState < 100) ||
+                                                    portStateSyncCoopMarioMenuHeld())) ||
+                             sTestPause);
         if (m.paused && sLastPause) {
             m.paused |= 2; /* (a test's: the host's last pause, portStateSyncMarkLastPause) */
         }
         if (!ssNetIsHost() && (G.pl[1].info.paused & 2)) {
             /* (a test's: the host's last pause is up here, as this game last heard it; the host waits for every
                guest to have seen it end before it goes, "wait_peer !last_seen": a guest whose link stalled through
-               it was left waiting for an end it never heard, nm51f l51-097) */
+               it was left waiting for an end it never heard) */
             m.paused |= 4;
         }
     }
@@ -2411,7 +2804,8 @@ static void sendPlayer(void) {
     }
     party = G.seq == SEQ_GAME ? partyGetPtr(marioGetPartyId()) : NULL;
     if (party != NULL && party->paperAnimGroup >= 0) {
-        m.hasPartner = 1;
+        /* (Luigi as the partner: it walks unseen here, so it's in the party (the seats, a swap) but drawn nowhere) */
+        m.hasPartner = portBrothersPartnerUnseen() ? (PARTNER_HERE | PARTNER_UNSEEN) : PARTNER_HERE;
         m.partner = party->currentMemberId;
         m.px = party->position.x;
         m.py = party->position.y;
@@ -2427,6 +2821,8 @@ static void sendPlayer(void) {
         m.costume = c > 0 && portCostumeUnlocked(c - 1) && portCostumeFits(c - 1) ? c : 0;
     }
     m.modeFloor = myModeFloor();
+    m.door = G.seq == SEQ_GAME ? portStateSyncDoorInside() : 0;
+    m.doorAt = m.door != 0 ? portStateSyncDoorWhere(&m.doorRel) : 0;
     party = G.seq == SEQ_GAME && portBrothersInField() ? portBrothersFieldLuigi() : NULL;
     if (party != NULL && party->paperAnimGroup >= 0) {
         m.hasLuigi = 1;
@@ -2453,6 +2849,8 @@ static void gotPlayer(int from, const PlayerMsg* m) {
     const unsigned long long now = ssNetMs();
     const long long off = (long long)(uint32_t)now - (long long)m->ms;
     const int last = (o->head + SAMPLES - 1) % SAMPLES;
+    /* (their away as they say it now, or said it last: the longer) */
+    const unsigned long long away = awayFor(m->sameMs > o->sameMs ? m->sameMs : o->sameMs);
     if (from == 1 && !ssNetIsHost()) {
         /* the host's word: a new session in another player's number (another device there now, its clock
            its own) forgets what this game had of that number's, else its words could all seem older */
@@ -2461,7 +2859,7 @@ static void gotPlayer(int from, const PlayerMsg* m) {
             epochHeard(q, m->sessEpoch[q - 1]);
         }
     }
-    if (o->count > 0 && now - o->lastAt > AWAY_MS) {
+    if (o->count > 0 && now - o->lastAt > away) {
         forgetPlayer(from); /* (away a while: what comes now may be another device's clock, its own start) */
     }
     if (o->count > 0 && (int32_t)(m->ms - o->s[last].ms) <= 0) {
@@ -2498,7 +2896,7 @@ static void gotPlayer(int from, const PlayerMsg* m) {
     if (o->count < SAMPLES) {
         o->count++;
     }
-    if (!o->info.valid || now - o->lastAt > AWAY_MS) {
+    if (!o->info.valid || now - o->lastAt > away) {
         ssLog("peer: player %d is here in this online game (in %s)", from, m->map);
     }
     if (o->renewed) {
@@ -2506,6 +2904,12 @@ static void gotPlayer(int from, const PlayerMsg* m) {
         ssLog("peer: player %d's words taken again (their new session, in %s)", from, m->map);
     }
     o->lastAt = now;
+    o->sameMs = sameMsCapped(m->sameMs);
+    o->roomLight = m->roomLight;
+    o->caps = m->caps;
+    if (ssNetIsHost() ? from >= 2 : from == 1) {
+        ssNetLight(from, (m->caps & PLAYER_CAP_LIGHT) != 0); /* (a link of this game's own: light when it says so) */
+    }
     o->info.valid = 1;
     snprintf(o->info.map, sizeof(o->info.map), "%s", m->map);
     o->info.seq = m->seq;
@@ -2639,6 +3043,7 @@ const SsPeer* ssPeerOf(int player) {
    battle), "field" (in the field: seq 2), "room" (in this game's room), "coop" (a co-op guest following the
    host), "free" (in the field, keys on), "busy" (a player not free), "map=NAME" (in that room); a count after it (e.g. "here3", "room2") asks that many other players at
    least, else one; '!' before it: none shows it */
+static unsigned hoOvers(void); /* statesync_handoff_pc.inc */
 int portStateSyncPeerShows(const char* what) {
     const int negate = what[0] == '!';
     const int fewer = what[0] == '<'; /* ("<here3": fewer than 3 show it, as the frame one leaves) */
@@ -2646,6 +3051,13 @@ int portStateSyncPeerShows(const char* what) {
     size_t n;
     int p, shows = 0, need = 1, stale = 0;
     snprintf(name, sizeof(name), "%s", negate || fewer ? what + 1 : what);
+    if (strcmp(name, "handoff_over") == 0) {
+        /* (onlhand 12-09) "handoff_over": this game saw a hand-off end, moved or not: the other guests of a
+           netmatrix hand-off row stay till then (a fixed wait ran out while the host still waited for a stalled
+           taker, and the host then waited for them for good) */
+        shows = hoOvers() > 0;
+        return negate ? !shows : shows;
+    }
     if (strncmp(name, "look=", 5) == 0) {
         /* "look=P,N": this game took player P's Wardrobe colours N times at least (1: heard at all; each change
            is one more): two games' scripts and clips meet on a change of colours (a game with no picture: at once) */
@@ -2678,8 +3090,10 @@ int portStateSyncPeerShows(const char* what) {
                isn't. Not its player messages: a guest sends none while the host's world is paused) */
             /* (and one whose relay place a game holds while not linked: a stall's reconnect, its hello held) */
             if (p != ssNetMe() && (ssNetLinked(p) || ssNetPlaceHeld(p)) && !(o->valid && o->watch)) {
-                if (ssNetLinked(p) && ssNetQuietMs(p) >= 0 && ssNetQuietMs(p) < 1500 && ssNetPongMs(p) >= 0 &&
-                    ssNetPongMs(p) < 6000) {
+                /* (a light link's keep-alive and still places come up to 3 s apart, its pings with them) */
+                const int light = ssNetLightLink(p);
+                if (ssNetLinked(p) && ssNetQuietMs(p) >= 0 && ssNetQuietMs(p) < (light ? 4000 : 1500) &&
+                    ssNetPongMs(p) >= 0 && ssNetPongMs(p) < (light ? 10000 : 6000)) {
                     shows++;
                 } else {
                     stale++; /* (every linked player fresh: one stalled or half open holds it) */
@@ -2708,10 +3122,23 @@ int portStateSyncPeerShows(const char* what) {
             shows++;
         }
     }
+    if (negate && strcmp(name, "last_seen") == 0) {
+        /* (no guest still sees the host's last pause up: each one still in the room heard saying so. A guest linked
+           (or its place held for a reconnect) but unheard counts as still seeing it: the relay went quiet both ways
+           in the pause, the guest's words stopped, and the host read the silence as "none sees it", went on and
+           left; the guest, its link back, waited for a pause's end from a host already gone (42_egg, 63, 71 online,
+           "wait_peer !paused" never). A guest really gone (no link, no place) holds nothing) */
+        for (p = 2; p <= SS_PLAYERS; p++) {
+            if (p != ssNetMe() && (ssNetLinked(p) || ssNetPlaceHeld(p)) && !ssPeerOf(p)->valid) {
+                return 0;
+            }
+        }
+        return shows == 0;
+    }
     if (negate && strcmp(name, "paused") == 0) {
         /* (the host's pause seen over: the host heard now and not paused. A link out read as "!paused" too, so a guest
            took its own stall for the pause's end, went on and ended while the host still held its pause waiting for
-           it: nm51f l51-021/058) */
+           it) */
         return shows == 0 && (ssNetIsHost() || ssPeerOf(1)->valid);
     }
     return negate ? shows == 0 : fewer ? shows < need : shows >= need && stale == 0;
@@ -2859,33 +3286,10 @@ static void interpStep(void) {
 
 static int interpolate(int p, SsGhostPose* me, SsGhostPose* partner, int* hasPartner, SsGhostPose* luigi,
                        int* hasLuigi) {
-    const long long target = interpTarget(p);
     const PlayerMsg *a = NULL, *b = NULL;
     float t = 0.0f;
-    int i;
-    if (G.pl[p].count == 0) {
+    if (!placeSpan(&G.pl[p], interpTarget(p), &a, &b, &t)) {
         return 0;
-    }
-    for (i = 0; i < G.pl[p].count; i++) {
-        const PlayerMsg* s = &G.pl[p].s[(G.pl[p].head + SAMPLES - G.pl[p].count + i) % SAMPLES];
-        if ((long long)s->ms <= target) {
-            a = s;
-        } else {
-            b = s;
-            break;
-        }
-    }
-    if (a == NULL) {
-        a = b; /* all newer than the target (just came): the oldest */
-        b = NULL;
-    }
-    if (a == NULL) {
-        return 0; /* (never: count > 0 gives one or the other; the bound for the analyzer) */
-    }
-    if (b != NULL && b->ms != a->ms) {
-        t = (float)(target - (long long)a->ms) / (float)(b->ms - a->ms);
-    } else {
-        b = a;
     }
     me->x = a->x + (b->x - a->x) * t;
     me->y = a->y + (b->y - a->y) * t;
@@ -2895,7 +3299,9 @@ static int interpolate(int p, SsGhostPose* me, SsGhostPose* partner, int* hasPar
     snprintf(me->anim, sizeof(me->anim), "%s", t < 0.5f ? a->anim : b->anim);
     me->chr = a->playAs;
     me->costume = a->costume;
-    *hasPartner = a->hasPartner && b->hasPartner && !strcmp(a->pmodel, b->pmodel);
+    /* (one walking unseen in their game, Luigi in its place, isn't drawn here either) */
+    *hasPartner = a->hasPartner && b->hasPartner && !((a->hasPartner | b->hasPartner) & PARTNER_UNSEEN) &&
+                  !strcmp(a->pmodel, b->pmodel);
     if (*hasPartner) {
         between(partner, t, a->px, a->py, a->pz, a->pdir, b->px, b->py, b->pz, b->pdir, a->pmodel, a->panim, b->panim);
         partner->pm64 = a->pm64; /* their own pick, drawn on their partner's ghost */
@@ -3145,7 +3551,13 @@ int portStateSyncArrivePlace(const char* map, float* x, float* y, float* z) {
     /* (the host's newest place in that room, in its field: the follow's warps go where the host is) */
     for (i = 0; i < G.pl[1].count; i++) {
         const PlayerMsg* s = &G.pl[1].s[(G.pl[1].head + SAMPLES - 1 - i) % SAMPLES];
-        if (strncmp(s->map, map, sizeof(s->map)) != 0 || s->inBattle || !isfinite(s->x) || !isfinite(s->y) ||
+        if (strncmp(s->map, map, sizeof(s->map)) != 0) {
+            break; /* (onlfollow2 12-09: older words of that room are from an earlier stay there, not this one) */
+        }
+        /* (only a place said from that room's field: while the host's game still loads it, its word names
+           the room but Mario is still where he was in the last one; the follow now starts then) */
+        if (s->inBattle || s->seq != SEQ_GAME || !isfinite(s->x) ||
+            !isfinite(s->y) ||
             !isfinite(s->z) || fabsf(s->x) >= 1e6f || fabsf(s->y) >= 1e6f || fabsf(s->z) >= 1e6f) {
             continue;
         }
@@ -3157,6 +3569,18 @@ int portStateSyncArrivePlace(const char* map, float* x, float* y, float* z) {
     }
     ssLog("arrive: %s by no entrance, no place of the host's there yet: the room's origin", map);
     return 0;
+}
+
+int portStateSyncCoopHostPartnerOut(void) {
+    const PlayerMsg* s;
+    if (!portStateSyncCoopGuest() || G.pl[1].count == 0) {
+        return -1;
+    }
+    s = &G.pl[1].s[(G.pl[1].head + SAMPLES - 1) % SAMPLES]; /* (the newest) */
+    if (s->inBattle || !s->hasPartner) {
+        return -1;
+    }
+    return (s->hasPartner & PARTNER_UNSEEN) ? 0 : 1;
 }
 
 int ssWatchChosen(void) {
@@ -3426,9 +3850,15 @@ static void watchFrame(void) {
     }
 }
 
+static int sRestoreKeys, sRestoreWatchShow, sRestoreCoopHide;
+static void ssModesReset(void);
+static int worldHasMirror(void);
+
 #include "statesync_coop_pc.inc"
 #include "statesync_world_pc.inc"
+#include "statesync_resync_pc.inc"
 #include "statesync_spectate_pc.inc"
+#include "statesync_follow_pc.inc"
 
 static void launchFrame(void);
 
@@ -3517,6 +3947,28 @@ static void leaveScreenFrame(void) {
     }
 }
 
+void ssRoomDeferredThaw(void);
+
+static void deferredRestoreFrame(void) {
+    if (gp == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle) {
+        return;
+    }
+    if (sRestoreWatchShow) {
+        sRestoreWatchShow = 0;
+        watchShow(0);
+    }
+    if (sRestoreCoopHide) {
+        sRestoreCoopHide = 0;
+        coopHideOwn(0);
+    }
+    if (sRestoreKeys) {
+        sRestoreKeys = 0;
+        if (!marioChkKey()) {
+            marioKeyOn();
+        }
+    }
+}
+
 void portStateSyncGameFrame(void) {
     int p;
 
@@ -3528,6 +3980,8 @@ void portStateSyncGameFrame(void) {
     portLanFindFrame(); /* (0.6.0: a shown room said on the local network, the join page's listener: lan_find_pc.c) */
     ssBattleFieldFrame(); /* (on or off line: a battle taken from another game ends in the field all the same) */
     handoffFrame();       /* (the host hand-off's next step: on or off line, a switch leaves and comes back) */
+    ssRoomDeferredThaw();
+    deferredRestoreFrame();
     if (!portStateSyncOn()) {
         sFileRefuseFrom = 0;
         return;
@@ -3567,6 +4021,12 @@ void portStateSyncGameFrame(void) {
         ssLog("a file's game began on %s, story %d: its progress is the shadow's", gp->currentMapName, gp->gsw0);
         if (ssNetConnected() && !G.watch) {
             sendSnapshot(SS_ALL); /* (another file here: merged again) */
+        } else if (ssNetConnected() && coopTogether()) {
+            /* (a watcher: no progress of its own to give, but the host's whole world to ask for, as a co-op
+               guest's hello does. The host answers what its mirror holds, SS_R_WHAVE, and never sends it
+               unasked: without this a watcher kept its own file's world, keys 0 to the host's 1, every digest
+               "story differs", grad_spectate_play) */
+            worldHello();
         }
     }
     {
@@ -3630,6 +4090,7 @@ void portStateSyncGameFrame(void) {
             }
         }
     }
+    resumeMergeFrame(); /* (a resumed session's merge both ways, its own changes out first) */
     if (ownDiffsOk()) {
         ownDiffsArea();
         if (ssNetConnected() && !G.watch) {
@@ -3679,6 +4140,8 @@ void portStateSyncGameFrame(void) {
     coopFollowFrame();
     coopOwnFrame(); /* (each guest's own character: the host's hold, the guest's own walk) */
     coopActFrame(); /* (the guests' field actions: answers waited for, the host's watched ones) */
+    resyncFrame();  /* (a guest's auto resync: the host's whole state again when the small heals didn't do) */
+    followFrame();  /* (tests: where this game is, each time it changes: statesync_follow_pc.inc) */
     coopSaveFrame();
     if (coopPeopleFrame()) {
         return; /* (this game left: the room is over, online_end_pc.c asks where to go) */
@@ -3719,7 +4182,7 @@ void portStateSyncGameFrame(void) {
             if (p == 1) {
                 coopOwnNewest(&partner, &hasPartner, &luigi, &hasLuigi); /* (a co-op guest's own character) */
             }
-            coopHelperGhosts(p, slot, portStateSyncCoopGuest() && p == 1);
+            coopHelperGhosts(p, slot, (portStateSyncCoopGuest() || (G.watch && coopTogether())) && p == 1);
             ssGhostDraw(slot, 0, &me);
             if (me.costume > 0) {
                 portCostumeWantOther(me.costume); /* (its pose loaded here too: else it's never drawn) */
@@ -3882,6 +4345,7 @@ static void menuStarted(void) {
     memset(G.pl, 0, sizeof(G.pl));
     memset(G.sessEpoch, 0, sizeof(G.sessEpoch));
     lookForgetAll();
+    ssModesReset();
     G.rosterHash = 0;
     G.battlePeer = 0;
     G.map[0] = '\0';
@@ -3986,6 +4450,7 @@ void portStateSyncLeave(void) {
     }
     ssBattleStop();
     ssRoomStop();
+    ssModesReset();
     ssGhostHide(-1, -1);
     coopLeave();
     ssNetStop();
@@ -4000,9 +4465,18 @@ void portStateSyncLeave(void) {
     memset(G.pl, 0, sizeof(G.pl));
     G.battlePeer = 0;
     G.owns = 0;
-    if (G.watch && gp != NULL && seqGetSeq() == SEQ_GAME) {
-        watchShow(0);
-        marioKeyOn();
+    if (G.watch && gp != NULL) {
+        if (seqGetSeq() == SEQ_GAME && !gp->inBattle) {
+            watchShow(0);
+            if (!marioChkKey()) {
+                marioKeyOn();
+            }
+        } else if (gp->inBattle || seqGetSeq() == SEQ_BATTLE || seqGetSeq() == SEQ_MAP_CHANGE) {
+            sRestoreWatchShow = 1;
+            sRestoreKeys = 1;
+        } else {
+            watchShow(0);
+        }
     }
     if (gp != NULL) {
         watchHudPin(0);
@@ -4154,6 +4628,9 @@ static void lifecycleGo(int ms, const char* mode) {
         ssLog("test: the app quits on purpose (the window closed)");
         portStateSyncAppQuit(); /* (as vi_aurora.c's AURORA_EXIT) */
         fflush(stdout);
+#ifdef TTYD_BACKEND_AURORA
+        portMemGuardQuit(); /* (the memory guard's record and the run's peak: a clean end) */
+#endif
         _Exit(0);
     }
     if (!strcmp(mode, "crash")) {
@@ -4397,7 +4874,8 @@ static void launchFrame(void) {
 _Static_assert(M_HANDOFF == SS_R_HANDOFF_WORD, "the hand-off's word is never passed on (shared)");
 
 /* every message's size, the same in every build (port/statesync.h WIRE_SIZE) */
-WIRE_SIZE(PlayerMsg, 568); /* (536 before 0.6.0's title: PLAYER_MIN) */
+WIRE_SIZE(PlayerMsg, 584); /* (536 before 0.6.0's title: PLAYER_MIN; 568 before 0.7.0's light places, 572 before
+                              its house doors, 576 before their places) */
 _Static_assert(offsetof(PlayerMsg, title) == 536, "an older game's PLAYER message is the start of this one");
 WIRE_SIZE(RosterEntry, 40);
 WIRE_SIZE(Stats, 98);

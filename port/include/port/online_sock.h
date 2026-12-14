@@ -74,8 +74,13 @@ static inline void onlineNonBlocking(Socket s, int on) {
 #endif
 }
 
+#ifndef _WIN32
+#include <poll.h>
+#endif
+
 /* a socket readable within ms milliseconds */
 static inline int onlineReadable(Socket s, int ms) {
+#ifdef _WIN32
     fd_set r;
     struct timeval wait;
     wait.tv_sec = ms / 1000;
@@ -83,6 +88,13 @@ static inline int onlineReadable(Socket s, int ms) {
     FD_ZERO(&r);
     FD_SET(s, &r);
     return select((int)s + 1, &r, NULL, NULL, &wait) > 0;
+#else
+    struct pollfd pfd;
+    pfd.fd = s;
+    pfd.events = POLLIN;
+    pfd.revents = 0;
+    return poll(&pfd, 1, ms) > 0 && (pfd.revents & (POLLIN | POLLERR | POLLHUP)) != 0;
+#endif
 }
 
 #endif

@@ -33,6 +33,7 @@
 #include "port/ui_kit.h"
 #include "port/players.h"
 #include "port/replay.h"
+#include "port/ss_kersti.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/view.h"
@@ -356,7 +357,9 @@ void portPingPad(PADStatus* pads) {
         }
         if (!send && port == 0 && clicked && busy) {
             sClick.clicked = 1; /* (the tap's frame: the click waits for the next, as a ping does) */
-        } else if (!send && port == 0 && clicked && portFieldPartnerAt(sClick.nx, sClick.ny)) {
+        } else if (!send && port == 0 && clicked &&
+                   (portFieldPartnerAt(sClick.nx, sClick.ny) || portFieldTalkNpcAt(sClick.nx, sClick.ny) ||
+                    portSsKerstiAt(sClick.nx, sClick.ny))) {
             /* (a click on the partner out is its ability's, menu_tap_pc.c: never a ping too) */
         } else if (!send && port == 0 && clicked) {
             const Vec at = character(player);

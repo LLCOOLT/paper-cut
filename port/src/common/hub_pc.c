@@ -18,6 +18,7 @@
 #include "port/online_menu.h"
 #include "port/online_social.h"
 #include "port/online_sock.h"
+#include "port/race_room.h"
 #include "port/statesync.h"
 #include "driver/animdrv.h"
 #include "driver/dispdrv.h"
@@ -115,7 +116,7 @@ static struct {
     uint8_t rx[RX_MAX];
     size_t rxLen;
     HubPose sent;
-    unsigned long long lastPoseMs, lastSayMs; /* (by the clock: a test game runs faster than 60 frames a second) */
+    unsigned long long lastPoseMs, lastSayMs, joinStartMs; /* (by the clock: a test game runs faster than 60 frames a second) */
     unsigned frame;
     int sentAny;
     int reconnects;                /* the lost link's tries since the hub was last steady (retryLater) */
@@ -156,11 +157,12 @@ static void tFrame(int kind, const void* data, size_t len) {
     memcpy(buf, &n, 4);
     buf[4] = (uint8_t)kind;
     memcpy(buf + 5, data, len);
+    const unsigned long long start = ssNetMs();
     while (sent < len + 5) {
         const int k = (int)send(T.s, (const char*)buf + sent, (int)(len + 5 - sent), SEND_FLAGS);
         if (k > 0) {
             sent += (size_t)k;
-        } else if (!(k < 0 && WOULD_BLOCK())) {
+        } else if (!(k < 0 && WOULD_BLOCK()) || ssNetMs() - start >= 2000) {
             tClose("The connection to the relay was lost.");
             return;
         }
@@ -561,6 +563,7 @@ static int openShard(void) {
     name[n] = '\0';
     snprintf(path, sizeof(path), "/hub/%s%d?hp=%d&name=%s", kPlaceIds[H.place], H.shard, PORT_HUB_PROTOCOL, name);
     forgetWalkers();
+    H.joinStartMs = ssNetMs();
     printf("[hub] joining %s%d\n", kPlaceIds[H.place], H.shard);
     fflush(stdout);
     return pipeOpen(path);
@@ -571,8 +574,10 @@ static int openShard(void) {
  * lost on the way (a phone's Wi-Fi to mobile data, a router's restart, the relay away a moment) after 1, 2, 4, 8
  * and 15 s, as a race room's link (race_room_pc.c closed()), never the relay's refusals (full, closed for today,
  * refused) or a close of its own. The walkers go and come back with the hub's "here" lines. */
-static int retryLater(const char* e) {
+static int retryLater(const char* why) {
     static const unsigned kWaitMs[HUB_TRIES] = {1000, 2000, 4000, 8000, 15000};
+    char e[160]; /* (a copy: why is the link's own error, which pipeClose below clears; the log said "closed ()") */
+    snprintf(e, sizeof(e), "%s", why);
     const int restarted = !strcmp(e, PORT_WS_RESTARTED);
     const int lost = H.wasIn && (!strcmp(e, "The connection to the relay was lost.") ||
                                  !strcmp(e, "The relay couldn't be reached.") || !strcmp(e, "The relay didn't answer.") ||
@@ -606,6 +611,10 @@ int portHubJoin(int place, const char** why) {
     }
     if (portStateSyncOn()) {
         *why = "Leave the room first: you can't be in a room and a hub at once.";
+        return 0;
+    }
+    if (portRaceState() == PORT_RACE_CONNECTING || portRaceState() == PORT_RACE_IN) {
+        *why = "Leave the race room first: you can't be in a race room and a hub at once.";
         return 0;
     }
     if (H.state != PORT_HUB_OFF) {
@@ -903,7 +912,7 @@ static void sendPose(void) {
 /* tests: $TTYD_HUB_JOIN at the start (or at frame $TTYD_HUB_JOIN_AT), $TTYD_HUB_EMOTE_AT / $TTYD_HUB_SAY_AT at a
    frame */
 static void testDrive(void) {
-    static int sJoined;
+    static int sJoined, sEmoted, sSaid;
     const char* env;
     const char* joinAt = getenv("TTYD_HUB_JOIN_AT");
     unsigned at;
@@ -923,14 +932,20 @@ static void testDrive(void) {
             fflush(stdout);
         }
     }
-    if ((env = getenv("TTYD_HUB_EMOTE_AT")) != NULL && sscanf(env, "%u:%d", &at, &a) == 2 && H.frame == at) {
+    /* (each at its frame, or once in the hub if that is later: the frames count from the start, and a slow link's
+       join came after an early one, "not in a hub"; refused only when still out 1800 frames on) */
+    if (!sEmoted && (env = getenv("TTYD_HUB_EMOTE_AT")) != NULL && sscanf(env, "%u:%d", &at, &a) == 2 &&
+        H.frame >= at && (H.state == PORT_HUB_IN || H.frame >= at + 1800)) {
         const char* why = NULL;
+        sEmoted = 1;
         if (!portHubEmote(a, &why)) {
             printf("[hub] test emote refused: %s\n", why);
         }
     }
-    if ((env = getenv("TTYD_HUB_SAY_AT")) != NULL && sscanf(env, "%u:%d:%d", &at, &a, &b) == 3 && H.frame == at) {
+    if (!sSaid && (env = getenv("TTYD_HUB_SAY_AT")) != NULL && sscanf(env, "%u:%d:%d", &at, &a, &b) == 3 &&
+        H.frame >= at && (H.state == PORT_HUB_IN || H.frame >= at + 1800)) {
         const char* why = NULL;
+        sSaid = 1;
         if (!portHubSay(a, b, &why)) {
             printf("[hub] test phrase refused: %s\n", why);
         }
@@ -946,7 +961,7 @@ void portHubFrame(void) {
     if (H.state == PORT_HUB_OFF || H.state == PORT_HUB_FAILED) {
         return;
     }
-    if (portStateSyncOn()) {
+    if (portStateSyncOn() || portRaceState() == PORT_RACE_CONNECTING || portRaceState() == PORT_RACE_IN) {
         /* (a room's session took the relay's link: the hub let go, its WebSocket left alone, the room's now; the
            stand-in's connection is the hub's own and closes) */
         if (H.testRelay) {
@@ -985,8 +1000,9 @@ void portHubFrame(void) {
     while (pipeText(text, sizeof(text))) {
         gotText(text);
     }
-    if (st == PORT_WS_CLOSED) {
-        const char* e = pipeError();
+    if (st == PORT_WS_CLOSED || st == PORT_WS_IDLE ||
+        (H.state == PORT_HUB_JOINING && ssNetMs() - H.joinStartMs > 15000)) {
+        const char* e = st == PORT_WS_CLOSED ? pipeError() : "The relay didn't answer.";
         if (strstr(e, "second player") != NULL && H.state == PORT_HUB_JOINING && H.shard < SHARDS) {
             /* (the relay's "full" for a hub: the next shard) */
             printf("[hub] %s%d is full: trying %s%d\n", kPlaceIds[H.place], H.shard, kPlaceIds[H.place], H.shard + 1);

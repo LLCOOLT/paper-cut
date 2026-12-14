@@ -30,6 +30,7 @@
 #include "port/settings.h"
 #include "port/spm.h" /* a companion's Pixl look (portSpmPixlGhostStandIn) */
 #include "port/statesync.h"
+#include "port/superluigi.h" /* a companion's Luigi's partner look (PORT_LOOK_LUIGI) */
 #include "system.h"
 #include <dolphin/mtx.h>
 #include <math.h>
@@ -154,6 +155,17 @@ static void ghostDisp(CameraId camId, void* param) {
             p->materialFlag &= ~ANIM_MATERIAL_FLAG_EVT_COLOR;
             p->materialColor = (GXColor){0xFF, 0xFF, 0xFF, 0xFF};
         }
+        {
+            /* another player's Mario (or their pick standing in) in chapter 4 while Doopliss has the name: Shadow
+               Mario as this player's own is (one story for all; the map's TEV callback this Mario's pose names,
+               evt_kagemario.c), never in full colour */
+            const int marioPose = mario->paperAnimGroupId[marioAnimeId()];
+            const u32 mask = ANIM_MATERIAL_FLAG_TEV_CALLBACK_MASK;
+            const u32 shadow = marioPose >= 0 && ((w % PER == 0 && !strncmp(g->model, "a_mario", 7)) || w % PER == STAND_IN)
+                                   ? animPoseGetMaterialFlag(marioPose) & mask
+                                   : 0;
+            p->materialFlag = (p->materialFlag & ~mask) | shadow;
+        }
     }
     {
         /* their costume: on their pick standing in (fitted to it), or on Mario's own field model */
@@ -168,7 +180,14 @@ static void ghostDisp(CameraId camId, void* param) {
         /* (pm64: the host's word of the companion's look, a Paper Mario 64 partner 1-8 or a Pixl, PORT_LOOK_PIXL + i:
            drawn as it, as the host's game and the guest's own walk draw it) */
         float pixlLift = 0.0f;
-        const int pixl = helper && g->at.pm64 > PORT_LOOK_PIXL ? g->at.pm64 - PORT_LOOK_PIXL : 0;
+        const int pixl = helper && g->at.pm64 > PORT_LOOK_PIXL && g->at.pm64 - PORT_LOOK_PIXL <= PORT_SPM_PIXLS
+                             ? g->at.pm64 - PORT_LOOK_PIXL
+                             : 0;
+        /* (or one of Luigi's partners, PORT_LOOK_LUIGI + f: a co-op host's companion wearing him. The partner out
+           with a player needs none: his model is the place's own then, its name in the word) */
+        const int luigiFriend = helper && g->at.pm64 > PORT_LOOK_LUIGI && g->at.pm64 - PORT_LOOK_LUIGI < PORT_SL_FRIENDS
+                                    ? g->at.pm64 - PORT_LOOK_LUIGI
+                                    : 0;
         int skin = -1;
         int xlu;
         Mtx pixlMtx;
@@ -217,6 +236,9 @@ static void ghostDisp(CameraId camId, void* param) {
                 portPm64DrawPoseAs(g->pose1 - 1, m, xlu, 0.0f, 1.0f, g->at.pm64)) {
                 portPm64NoteDrawn(g->pose1 - 1);
                 continue;
+            }
+            if (luigiFriend > 0 && portLuigiDrawPoseAs(g->pose1 - 1, m, xlu, 0.0f, 1.0f, luigiFriend)) {
+                continue; /* (his own model on the host's pose: the slot look's draw) */
             }
             portPm64HostDrawCheck(g->pose1 - 1, xlu); /* (never their PM64 partner's host a moment after it) */
             animPoseDrawMtx(g->pose1 - 1, m, xlu, 0.0f, 1.0f);

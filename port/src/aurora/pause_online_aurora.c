@@ -37,6 +37,7 @@
 #include "port/online_social.h"
 #include "port/hub.h"
 #include "port/postgame.h"
+#include "port/online_fail.h"
 #include "port/online_status.h"
 #include "port/lan_find.h" /* (0.6.0: find games on your network) */
 #include "port/update_check.h"
@@ -948,6 +949,8 @@ static void listDisp(WindowWork* wp, f32 x, f32 y) {
         const char* say = state == PORT_ROOM_LIST_LOADING      ? "Looking for rooms..."
                           : state == PORT_ROOM_LIST_OLD_RELAY ? "The room list isn't on this relay yet."
                           : state == PORT_ROOM_LIST_FAILED    ? "The room list couldn't be reached."
+                          : n == 0 && online > 0
+                                ? "No open rooms for your region right now (others may be private or another region)."
                           : n == 0 ? "No open rooms right now. Host one with List my room on."
                                    : "Anyone can join a listed room: {A} joins.";
         fitText(x + PANEL_X + 20.0f, y + STATUS_TOP - 34.0f, PANEL_W - 40.0f, 0.7f, kBlack, portTrGame(say), 0);
@@ -1019,6 +1022,11 @@ static int gridMain(WindowWork* wp) {
         sGrid.open = 0;
         return 0;
     }
+    if (kind == 1 && getenv("TTYD_INPUT") != NULL) { /* scripted runs (tests): where a click or tap came in */
+        printf("[online] pictures: a %s at %.0f, %.0f (the cursor on %d)\n", portMenuPointMouse() ? "click" : "tap",
+               gx, gy, sGrid.at);
+        fflush(stdout);
+    }
     if (kind != 0) {
         int i;
         for (i = 0; i < n; i++) {
@@ -1026,11 +1034,12 @@ static int gridMain(WindowWork* wp) {
             gridAt(i, &x, &y);
             if (gx >= x - GRID_W / 2 + 4.0f && gx <= x + GRID_W / 2 - 4.0f && gy <= y + GRID_H / 2 - 4.0f &&
                 gy > y - GRID_H / 2 + 4.0f) {
-                if (i == sGrid.at) {
-                    press |= kind == 1;
-                } else {
-                    sGrid.at = i;
-                }
+                /* a picture is a button: a click or a tap on any of them picks it at once (one not under the
+                   cursor only moved the cursor, so a click there did nothing: the mouse's hover had left the
+                   cursor on the picture under the row clicked to open the page, grad_online_party_in_mouse);
+                   the pointer passing over one moves the cursor to it */
+                sGrid.at = i;
+                press |= kind == 1;
                 break;
             }
         }
@@ -1324,8 +1333,9 @@ static const char* settingLocked(const PortSettingsControl* c) {
 }
 
 /* the online options that were only on the Settings page (Multiplayer > Online and its Experimental switches) */
-static const char* const kMoreKeys[] = {"online_direct", "cosmetic_others", "online_quality_icon", "lab_online_own",
-                                        "lab_handoff",   "lab_succession",  "lab_lua_party"};
+static const char* const kMoreKeys[] = {"online_direct",  "online_lan_show", "cosmetic_others", "online_quality_icon",
+                                        "watch_crowd",    "lab_online_own",  "lab_handoff",     "lab_succession",
+                                        "lab_lua_party"};
 
 static int moreCount(void) {
     int i, n = 0;
@@ -1369,6 +1379,16 @@ static int lastRoom(char* out, size_t size) {
 
 static int inRoom(void) {
     return portStateSyncOn() && portStateSyncPhase() != PORT_SYNC_OFF;
+}
+
+/* Brothers mode as the Settings page's one choice (brothers.cpp): 0 off, 1 Luigi beside Mario, 2 in the partner's
+   place */
+static int brothersChoice(void) {
+    const int* partner = portSettingsFind("brothers_luigi_partner");
+    if (!portBrothersSetting()) {
+        return 0;
+    }
+    return partner != NULL && *partner ? 2 : 1;
 }
 
 /* a seat's part, English */
@@ -1451,7 +1471,9 @@ static void buildMain(void) {
     }
     /* (no row for the adventure: co-op is on by default, a controller's {PADSTART} joins, and a room's guests
        come into the host's adventure by themselves; together_aurora.c) */
-    add(ROW_BROTHERS, "Brothers mode", "Player 2 plays Luigi beside Mario.", 0);
+    add(ROW_BROTHERS, "Brothers mode",
+        "Player 2 plays Luigi: beside Mario, or in the partner's place (just Mario and Luigi). Online, the host's.",
+        0);
     /* (next, in sight on every screen: hosting, joining by code or address, the room list, invites) */
     add(ROW_INVITE_PAGE, "Online...",
         inRoom() ? "The room's code, the invite link, and leaving."
@@ -2074,6 +2096,22 @@ static void build(void) {
             buildMain();
             break;
     }
+    if (sCount == 0 && sSub != SUB_MAIN) {
+        sSub = (sSub == SUB_LETTER)                              ? SUB_FRIEND
+               : (sSub == SUB_LUA_RESULTS)                       ? SUB_LUA
+               : (sSub == SUB_OPTIONS)                           ? SUB_INVITE
+               : (sSub == SUB_HUB_EMOTES || sSub == SUB_HUB_SAYS) ? SUB_HUB
+               : (sSub == SUB_FRIEND)                            ? SUB_FRIENDS
+                                                                 : SUB_MAIN;
+        sRow = sTop = 0;
+        sWasKind = sWasArg = -1;
+        build();
+        return;
+    }
+    if (sCount <= 0) {
+        sRow = sTop = 0;
+        return;
+    }
     /* the cursor on the same row as before: kind and arg (a seat, a player, a rule: rows of one kind told
        apart by their arg), the one it is on if that still matches; else the first row of that kind */
     if (sWasKind >= 0 && !(sRow >= 0 && sRow < sCount && sRows[sRow].kind == sWasKind &&
@@ -2203,7 +2241,11 @@ static void valueText(const Row* r, char* out, size_t size) {
             snprintf(out, size, "%s", portTrGame(portTeamBonusOn() ? "On" : "Off"));
             break;
         case ROW_BROTHERS:
-            snprintf(out, size, "%s", portTrGame(portBrothersSetting() ? "On" : "Off"));
+            /* (the Settings page's three: Off, beside Mario, the partner's place; brothers.cpp) */
+            snprintf(out, size, "%s",
+                     portTrGame(brothersChoice() == 2   ? "Partner's place"
+                                : brothersChoice() == 1 ? "Beside Mario"
+                                                        : "Off"));
             break;
         case ROW_PORT:
             snprintf(out, size, "%d", portOnlineMenuPort());
@@ -2648,14 +2690,22 @@ static const char* act(const Row* r, int dir) {
             }
             return NULL;
         case ROW_BROTHERS: {
+            /* Off, Luigi beside Mario, Luigi in the partner's place (the Settings page's one choice, brothers.cpp):
+               A and right step on, left back. (Only on and off here until 0.7.0: two players online who wanted just
+               Mario and Luigi found no partner's place on this page, and the Settings page's was ignored online.) */
             int* v = portSettingsFind("brothers_mode");
+            int* partner = portSettingsFind("brothers_luigi_partner");
             const char* why;
+            int pick;
             if (v == NULL) {
                 return NULL;
             }
             if (!portTogetherCanPick()) {
                 /* (a guest plays in the host's world: the host's setting is the room's) */
-                return "Online, the host's world decides: only the host can turn Brothers mode on or off.";
+                printf("[online] Brothers mode: the host's, refused on a guest's Multiplayer page\n");
+                fflush(stdout);
+                return "Online, the host's world decides: only the host can change Brothers mode (Luigi beside "
+                       "Mario or in the partner's place).";
             }
             if (portConsoleAccurateLockedValue(PORT_SETTING_CHANGES_PLAY, v)) {
                 return "Console-accurate mode is on: rules that change play stay as the original's.";
@@ -2663,13 +2713,27 @@ static const char* act(const Row* r, int dir) {
             if ((why = portSettingWhyLocked(v)) != NULL) {
                 return why;
             }
-            *v = !*v;
+            pick = (brothersChoice() + (dir < 0 ? 2 : 1)) % 3;
+            *v = pick > 0;
+            if (partner != NULL && pick > 0) {
+                *partner = pick == 2; /* (Off keeps the place picked, as the Settings page does) */
+            }
             portSettingsApply();
             portSettingsSave();
-            printf("[online] Brothers mode %s from the Multiplayer page\n", *v ? "on" : "off");
+            printf("[online] Brothers mode %s from the Multiplayer page\n",
+                   pick == 2 ? "on, Luigi in the partner's place" : pick == 1 ? "on, Luigi beside Mario" : "off");
             fflush(stdout);
-            if (!*v) {
+            if (pick == 0) {
                 return "Brothers mode is off: Luigi leaves, and player 2 plays the partner again.";
+            }
+            if (pick == 2) {
+                if (portTitleScope() == PORT_TITLE_NO_FILE) {
+                    return "Luigi in the partner's place: just Mario and Luigi once the adventure starts.";
+                }
+                return inRoom() ? "Luigi in the partner's place: the partner steps back, in everyone's game in the "
+                                  "room. It comes out for its field move; player 2 plays Luigi."
+                                : "Luigi in the partner's place: the partner steps back and comes out for its field "
+                                  "move. Player 2 plays Luigi; alone, he follows Mario.";
             }
             if (portTitleScope() == PORT_TITLE_NO_FILE) {
                 return "Brothers mode is on: Luigi is at Mario's side once the adventure starts.";
@@ -3114,7 +3178,11 @@ static void help(WindowWork* wp, const char* english) {
 }
 
 static void pointAt(WindowWork* wp) {
-    const Row* r = &sRows[sRow];
+    const Row* r;
+    if (sCount <= 0 || sRow < 0 || sRow >= sCount) {
+        return;
+    }
+    r = &sRows[sRow];
     if (sKb.open) {
         /* the shortcuts, as the player's own buttons (the menu layer's pictures): a console's keyboard */
         /* (on a keyboard the keys type: {A} and {B} have no key to show, "?" caps were drawn) */
@@ -3196,6 +3264,9 @@ void portPauseOnlineInit2(WindowWork* wp) {
 
 static void move(int dir) {
     int guard = MAX_ROWS;
+    if (sCount <= 0) {
+        return;
+    }
     do {
         sRow = (sRow + dir + sCount) % sCount;
     } while (!selectable(sRows[sRow].kind) && --guard > 0);
@@ -3279,9 +3350,10 @@ static void backDisp(WindowWork* wp, f32 x, f32 y) {
         winKirinukiGX(wp, 0, x + TABS_RIGHT - BACK_W, y + BACK_TOP, BACK_W, BACK_H);
     }
     winFontInit();
-    /* (the front list: Close the whole menu, and {B} Back to the tabs beside it; a page inside: {B} Back) */
+    /* (the front list: {START} Close the whole menu (Start closes it there, win_root.c, the button too), and {B}
+       Back to the tabs beside it; a page inside: {B} Back) */
     centredText(x + BACK_RIGHT - BACK_W / 2.0f, y + BACK_TOP - 4.0f, BACK_W - 12.0f, 0.7f, kBlack,
-                portTrGame(frontList() ? "Close" : "{B} Back"));
+                portTrGame(frontList() ? "{START} Close" : "{B} Back"));
     if (frontList()) {
         centredText(x + TABS_RIGHT - BACK_W / 2.0f, y + BACK_TOP - 4.0f, BACK_W - 12.0f, 0.7f, kBlack,
                     portTrGame("{B} Back"));
@@ -3376,15 +3448,30 @@ int portOnlineRowAt(const char* want, float* gx, float* gy) {
     return 0;
 }
 
+/* tests ("dev click tile:N", flows_pc.c): the middle of the party games' picture N (from 0: Versus first) while
+ * that page is up, where gridMain takes a click or tap (one picks it: a button) */
+int portOnlinePictureAt(int i, float* gx, float* gy) {
+    f32 x, y;
+    if (!sGrid.open || i < 0 || i >= PORT_PARTY_GAMES || VIGetRetraceCount() - sDrawnAt > 2u) {
+        return 0;
+    }
+    portFlowsRowCursor(2); /* (a button: one click or tap picks it) */
+    gridAt(i, &x, &y);
+    *gx = x;
+    *gy = y;
+    return 1;
+}
+
 s32 portPauseOnlineMain(WindowWork* wp) {
     const s32 wasRow = sRow;
     const int wasPage = sKb.open * 2 + sList.open;
     sMainAt = VIGetRetraceCount();
     logView();
     /* The touch controls stay over it as everywhere (they never hide for a page): A/B/X/Y,
-       the stick and Start, as in 0.5.1 (owner, on an iPhone: they had gone from the Start menu); its rows, Back and
+       the stick and Start, as in 0.5.1 (on a phone they had gone from the Start menu); its rows, Back and
        Close still take a finger or a click too */
-    if (portStateSyncMenuCloseWanted() && frontList() && !gPortCompanionMenu) {
+    if (portStateSyncMenuCloseWanted() && !sKb.open && !sList.open && !sGrid.open && !sHelpPage.open &&
+        !portPauseNotesIsOpen() && !sSettings && (sSub == SUB_MAIN || sSub == SUB_INVITE) && !gPortCompanionMenu) {
         /* joined from here: the whole menu closes, as the page's Close does, and the game follows the host's */
         printf("[online] joined: the Start menu closes for the host's game\n");
         fflush(stdout);
@@ -3528,7 +3615,7 @@ s32 portPauseOnlineMain(WindowWork* wp) {
         }
         return -1;
     }
-    if (pointer() || (wp->buttonTrg & PAD_BUTTON_A)) {
+    if ((pointer() || (wp->buttonTrg & PAD_BUTTON_A)) && sCount > 0 && sRow >= 0 && sRow < sCount) {
         const Row* r = &sRows[sRow];
         psndSFXOn((const char*)0x20012);
         if (r->confirm && !sConfirm) {
@@ -3684,23 +3771,48 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
                 if (portOnlineJoinLine(line, sizeof(line))) {
                     snprintf(detail, sizeof(detail), "%s%s%s", line, advice != NULL ? "\n" : "",
                              advice != NULL ? portTrGame(advice) : "");
+                } else {
+                    int anyDirect = 0, anyRelay = 0, rtt = -1, p;
+                    if (!ssNetIsHost()) {
+                        anyDirect = (code[0] == '\0') || ssNetDirect(1);
+                        anyRelay = !anyDirect;
+                        rtt = ssNetRttMs(1);
+                    } else {
+                        for (p = 2; p <= SS_PLAYERS; p++) {
+                            if (ssPeerOf(p)->valid) {
+                                const int d = (code[0] == '\0') || ssNetDirect(p);
+                                const int pr = ssNetRttMs(p);
+                                anyDirect |= d;
+                                anyRelay |= !d;
+                                if (pr > rtt) {
+                                    rtt = pr;
+                                }
+                            }
+                        }
+                    }
+                    if (anyDirect || anyRelay) {
+                        const char* kind = anyDirect && anyRelay ? "Direct + Relay"
+                                           : anyDirect           ? "Direct"
+                                                                 : "Relay";
+                        char linkLine[96];
+                        if (rtt >= 0) {
+                            snprintf(linkLine, sizeof(linkLine), "%s (%d ms)", portTrGame(kind), rtt);
+                        } else {
+                            snprintf(linkLine, sizeof(linkLine), "%s", portTrGame(kind));
+                        }
+                        if (strlen(detail) + strlen(linkLine) + 2 < sizeof(detail)) {
+                            snprintf(detail + strlen(detail), sizeof(detail) - strlen(detail), "%s%s",
+                                     detail[0] != '\0' ? "\n" : "", linkLine);
+                        }
+                    }
                 }
             }
             break;
         }
-        case PORT_SYNC_FAILED: {
-            const int step = portOnlineJoinStepNow();
-            snprintf(title, sizeof(title), "%s", portTrGame("Not connected"));
-            detail[0] = '\0';
-            if (step > PORT_JOIN_NONE && step < PORT_JOIN_DONE) {
-                /* (a join's failure: at which step, online_status_pc.c) */
-                snprintf(detail, sizeof(detail), portTrGame("Joining stopped at step %d of %d: %s."), step,
-                         PORT_JOIN_DONE - 1, portTrGame(portOnlineJoinStepName(step)));
-            }
-            snprintf(detail + strlen(detail), sizeof(detail) - strlen(detail), "%s%s", detail[0] != '\0' ? "\n" : "",
-                     portOnlineNoteTr(note, 1));
+        case PORT_SYNC_FAILED:
+            /* (what failed, plainly, as the join's and the room's windows say it: port/include/port/online_fail.h) */
+            portOnlineFailText(portOnlineFailKind(note), note, 1, title, sizeof(title), detail, sizeof(detail));
             break;
-        }
         default: {
             const int players = portCoopPlayers();
             const int* coop = portSettingsFind("second_player");
@@ -3888,13 +4000,22 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
         perPage = perPage < 1 ? 1 : perPage;
         pages = details > perPage ? (details + perPage - 1) / perPage : 1;
         if (pages > 1) {
-            /* (the note's pages turn every 3 seconds; a new note starts at its first) */
+            /* (the note's pages turn every 3 seconds, or manually with L/R; a new note starts at its first) */
             if (strcmp(sPageOf, detail) != 0) {
                 snprintf(sPageOf, sizeof(sPageOf), "%s", detail);
                 sPage = sPageWait = 0;
-            } else if (++sPageWait >= FPS_FRAMES(180)) {
-                sPage = (sPage + 1) % pages;
-                sPageWait = 0;
+            } else {
+                const u32 trig = wp->buttonTrg;
+                if (trig & PAD_TRIGGER_L) {
+                    sPage = (sPage + pages - 1) % pages;
+                    sPageWait = -FPS_FRAMES(420);
+                } else if (trig & PAD_TRIGGER_R) {
+                    sPage = (sPage + 1) % pages;
+                    sPageWait = -FPS_FRAMES(420);
+                } else if (++sPageWait >= FPS_FRAMES(180)) {
+                    sPage = (sPage + 1) % pages;
+                    sPageWait = 0;
+                }
             }
         } else {
             sPage = 0;

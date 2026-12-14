@@ -37,7 +37,9 @@
 #include "port/online_social.h"
 #include "port/online.h"
 #include "port/online_end.h"
+#include "port/online_fail.h"
 #include "port/statesync.h"
+#include "port/online_faults.h"
 #include "port/tr.h"
 #include "port/platform.h"
 #include "port/versions.h"
@@ -99,7 +101,7 @@ static struct {
     int lobby;     /* the host isn't in a game yet */
     int skipped;   /* the last two steps not needed (a party game, each player's own game) */
     /* the window */
-    int shown, row, count, rows[5];
+    int shown, shownFailed, row, count, rows[5];
     unsigned at; /* frames up */
     int keysOff; /* Mario's controls taken off for it (given back as it closes) */
     const char* answer; /* a row's answer (English), under the rows a while */
@@ -155,6 +157,28 @@ static const char* stepAdvice(int step) {
     }
 }
 
+/* the same, short, for the window: a join that takes too long (PORT_FAIL_TIMEOUT) */
+static const char* stepHint(int step) {
+    switch (step) {
+        case PORT_JOIN_CONNECT:
+            return J.room ? "The online service hasn't let you in yet."
+                          : "The host's game isn't answering. Check the address and port.";
+        case PORT_JOIN_KEY:
+            return "The host isn't answering. Check they're still hosting.";
+        case PORT_JOIN_WORLD:
+            return "Your game is still loading the host's room.";
+        default:
+            return "The host may be in a menu or loading.";
+    }
+}
+
+/* what a join that takes long says: while the relay keeps answering that no one hosts the code (it is asked
+   again for 2 minutes), the room's own words, else the step's (PORT_FAIL_TIMEOUT) */
+static int slowKind(void) {
+    return J.room && portOnlineFailKind(portStateSyncNote()) == PORT_FAIL_NO_ROOM ? PORT_FAIL_NO_ROOM
+                                                                                   : PORT_FAIL_TIMEOUT;
+}
+
 static unsigned stepMs(int step) {
     static int sRead;
     static unsigned sTest;
@@ -174,6 +198,7 @@ static void windowClose(void);
 void portOnlineJoinBegin(int host, int room, int watch) {
     windowClose();
     memset(&J, 0, sizeof(J));
+    portOnlineFailForget("join");
     if (host) {
         return; /* (the host's room just opens: its guests' joins are theirs) */
     }
@@ -373,6 +398,8 @@ static void joinFrame(void) {
 #define RTT_KEPT 64
 #define WINDOW_MS 10000ull
 #define QUIET_POOR_MS 2500
+/* a light link's (ssNetLightLink: its keep-alive and still places up to 3 s apart, statesync_net_pc.c) */
+#define QUIET_POOR_LIGHT_MS 5000
 #define HOLD_MS 2000ull
 #define FIRST_RTT_MS 6000ull /* (a room's pings go every 4 s) */
 #define UNSTABLE_MS 10000ull
@@ -506,14 +533,15 @@ static void qualityFrame(void) {
         quiet = ssNetQuietMs(p);
         {
             const int rtt = portOnlineLinkRttP90(p);
+            const long long quietPoor = ssNetLightLink(p) ? QUIET_POOR_LIGHT_MS : QUIET_POOR_MS;
             if (Q[p].linkedAt == 0) {
                 Q[p].linkedAt = now | 1;
             }
-            if (Q[p].level == PORT_LINK_NONE && rtt < 0 && quiet <= QUIET_POOR_MS && now < Q[p].linkedAt + FIRST_RTT_MS) {
+            if (Q[p].level == PORT_LINK_NONE && rtt < 0 && quiet <= quietPoor && now < Q[p].linkedAt + FIRST_RTT_MS) {
                 continue; /* (just linked, no round trip measured yet: rated on the first, not guessed) */
             }
             raw = rtt < 0 ? PORT_LINK_GOOD : rtt < 100 ? PORT_LINK_GOOD : rtt < 250 ? PORT_LINK_FAIR : PORT_LINK_POOR;
-            if (quiet > QUIET_POOR_MS) {
+            if (quiet > quietPoor) {
                 raw = PORT_LINK_POOR;
             }
             if (raw != Q[p].want) {
@@ -533,10 +561,11 @@ static void qualityFrame(void) {
             }
             if (!Q[p].noticed && now - Q[p].poorSince >= UNSTABLE_MS && gp != NULL && !gp->inBattle) {
                 Q[p].noticed = 1; /* (in battle a notice isn't drawn: said once back in the field) */
-                if (ssNetLocal(p)) {
+                if (ssNetLocal(p) && !portNetFaultsOn()) {
                     /* (a game on this computer or this network, or a room on a relay here: its slow spell is the
                        computer's load, a room loading, not a connection a player can do anything about; the
-                       corner bars still show it. r62_mpfix5: loopback hosts and the streamer clip told it) */
+                       corner bars still show it. r62_mpfix5: loopback hosts and the streamer clip told it. A
+                       test's network faults ($TTYD_NET_FAULTS) stand for a far link: told, online_quality_poor) */
                     ssLog("quality: player %d poor for %llu s on this computer or network: no notice", p,
                           UNSTABLE_MS / 1000ull);
                 } else {
@@ -609,18 +638,25 @@ void portOnlineStatusLogLine(const char* line) {
 
 /* every "what" in s replaced with "with" (in place, s's room cap) */
 static void scrub(char* s, size_t cap, const char* what, const char* with) {
-    const size_t wl = strlen(what), nl = strlen(with);
-    char* at;
-    if (wl < 2) {
+    size_t wl, nl;
+    char *cur, *at;
+    if (s == NULL || what == NULL || with == NULL) {
+        return;
+    }
+    wl = strlen(what);
+    nl = strlen(with);
+    if (wl < 2 || strcmp(what, with) == 0) {
         return; /* (a one-letter name would take letters out of every word) */
     }
-    while ((at = strstr(s, what)) != NULL) {
+    cur = s;
+    while ((at = strstr(cur, what)) != NULL) {
         const size_t tail = strlen(at + wl);
         if ((size_t)(at - s) + nl + tail + 1 > cap) {
             break;
         }
         memmove(at + nl, at + wl, tail + 1);
         memcpy(at, with, nl);
+        cur = at + nl;
     }
 }
 
@@ -799,18 +835,26 @@ static void windowOpen(void) {
     J.at = 0;
     J.answer = NULL;
     if (J.failed) {
+        /* (what it was, plainly, and only the rows that can help: no Try again for another version or disc) */
+        const int kind = portOnlineFailNow();
         if (portOnlineRefusedNewer() && updatesHere()) {
             J.rows[J.count++] = W_UPDATE;
         }
-        J.rows[J.count++] = W_RETRY;
+        if (portOnlineFailRetry(kind)) {
+            J.rows[J.count++] = W_RETRY;
+        }
         J.rows[J.count++] = W_COPY;
         J.rows[J.count++] = W_BACK;
+        portOnlineFailShown(kind, "join", portStateSyncNote());
     } else {
+        const int kind = slowKind();
+        portOnlineFailShown(kind, "join", kind == PORT_FAIL_TIMEOUT ? stepHint(J.step) : portStateSyncNote());
         J.rows[J.count++] = W_WAIT;
         J.rows[J.count++] = W_COPY;
         J.rows[J.count++] = W_LEAVE;
     }
     J.shown = 1;
+    J.shownFailed = J.failed;
     ssLog("join: the window is up (step %d %s %s)", J.step, stepKey(J.step), J.failed ? "failed" : "taking long");
 }
 
@@ -873,7 +917,7 @@ static int windowAllowed(void) {
 static float sNoticeTop = 150.0f;
 static unsigned sNoticeDrawnAt; /* (the frame it last drew, +1; 0 never) */
 #define WIN_Y sNoticeTop
-#define WIN_H 290.0f
+#define WIN_H 310.0f
 #define ROW_X (WIN_X + 110.0f)
 #define ROW_Y (WIN_Y - 168.0f)
 #define ROW_STEP 26.0f
@@ -931,7 +975,19 @@ static void noticeDisp(CameraId camId, void* param) {
         }
     }
     if (N.answer[0] != '\0') {
-        portPartyText(WIN_X + 24.0f, WIN_Y - WIN_H + 30.0f, 0.5f, 0x30503000u | a, WIN_W - 48.0f, N.answer);
+        portPartyText(WIN_X + 24.0f, WIN_Y - WIN_H + 50.0f, 0.5f, 0x30503000u | a, WIN_W - 48.0f, N.answer);
+    }
+    {
+        /* the buttons, as the game draws its own (button_markup.h: {A} and {B} are the controller's pictures, the
+           keys' on the keyboard); B is Keep waiting where there's that row, else Back */
+        int back = 1;
+        const char* foot;
+        for (i = 0; i < N.count; i++) {
+            back &= strcmp(N.rows[i], "Keep waiting") != 0;
+        }
+        foot = portOnlineFailFoot(back);
+        portPartyText(WIN_X + WIN_W - 24.0f - portPartyTextWidth(foot, 0.5f), WIN_Y - WIN_H + 26.0f, 0.5f,
+                      0x50505000u | a, 0.0f, foot);
     }
     portRandSetState(seed);
 }
@@ -994,12 +1050,10 @@ static void windowShow(void) {
     char value[NOTICE_ROWS][96];
     int i, st = 0;
     char v[48];
-    snprintf(line, sizeof(line), portTrGame(J.failed ? "Joining stopped at step %d of %d: %s."
-                                                     : "Joining is taking a while at step %d of %d: %s."),
-             J.step, PORT_JOIN_DONE - 1, portTrGame(portOnlineJoinStepName(J.step)));
     if (J.failed) {
+        /* (the failure's own title and hint, port/include/port/online_fail.h: no step numbers, no codes) */
         const char *theirs, *mine;
-        snprintf(advice, sizeof(advice), "%s", portOnlineNoteTr(portStateSyncNote(), 1)); /* (its values too: online_social.h) */
+        portOnlineFailText(portOnlineFailNow(), portStateSyncNote(), 1, line, sizeof(line), advice, sizeof(advice));
         if (portStateSyncRefusedBuilds(&theirs, &mine)) {
             const size_t n = strlen(advice);
             snprintf(advice + n, sizeof(advice) - n, " ");
@@ -1007,7 +1061,14 @@ static void windowShow(void) {
                      theirs, mine);
         }
     } else {
-        snprintf(advice, sizeof(advice), "%s", portTrGame(stepAdvice(J.step)));
+        const int kind = slowKind();
+        if (kind == PORT_FAIL_TIMEOUT) {
+            char unused[8];
+            portOnlineFailText(kind, "", 1, line, sizeof(line), unused, sizeof(unused));
+            snprintf(advice, sizeof(advice), "%s", portTrGame(stepHint(J.step)));
+        } else {
+            portOnlineFailText(kind, portStateSyncNote(), 1, line, sizeof(line), advice, sizeof(advice));
+        }
     }
     for (i = 0; i < J.count && i < NOTICE_ROWS; i++) {
         labels[i] = rowLabel(J.rows[i]);
@@ -1051,7 +1112,7 @@ static void windowFrame(void) {
         }
         return;
     }
-    if (!J.shown) {
+    if (!J.shown || J.shownFailed != J.failed) {
         windowOpen();
     }
     J.at++;
@@ -1191,7 +1252,8 @@ static void drawFrame(void) {
                             ? 1 + L.level
                             : 0;
         if (now != sWas && (sWas >= 0 || now != 0)) { /* (tests: each change once; the setting's effect seen) */
-            ssLog("quality: the connection icon %s%s (Connection icon: %s)", now ? "shows " : "hidden",
+            ssLog("quality: the connection icon %s%s (Connection icon: %s)",
+                  now ? "shows " : L.level == PORT_LINK_NONE ? "hidden, no link" : "hidden",
                   now ? levelName(now - 1) : "", show == 0 ? "Always" : show == 1 ? "When it's bad" : "Never");
         }
         sWas = now;

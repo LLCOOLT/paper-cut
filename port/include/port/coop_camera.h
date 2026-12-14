@@ -58,6 +58,13 @@ int portCoopFallen(int slot, const struct PartyEntry* party);
 int portCoopHoldOnMap(struct PartyEntry* party, float wasX, float wasY, float wasZ);
 /* the character a player walks was put back at Mario's side: its fall watch starts again */
 void portCoopFallReset(int slot);
+/* slot's character (0 Luigi, 1 to 3 the helpers), walked by its player, moved from was to where party is now this
+ * field frame (its walk, a hop, a fall: after the game's own move). Walls as solid as Mario's for it: the step is
+ * swept from was (no wall passed through, a corner's second wall included, in the air too), then it is pushed out of
+ * every wall nearer than half its width. 1 when it is somewhere no step takes it all the same (outside the room's
+ * collision, inside solid ground or a wall for a while, walled in): the caller puts it back beside Mario, as after a
+ * fall. Tests: $TTYD_COOP_WALL_TRACE, $TTYD_COOP_WALL_KEEP, $TTYD_COOP_CLIP_AT, $TTYD_COOP_SOLID=0 (coop_camera_pc.c) */
+int portCoopSolidStep(int slot, struct PartyEntry* party, float wasX, float wasY, float wasZ);
 /* the camera yaw a player's stick turns by: an online guest's own camera's (it sends it with its
  * controller), else fallback (Mario's) */
 float portCoopStickYaw(int player, float fallback);

@@ -30,6 +30,7 @@
 #include "driver/seqdrv.h"
 #include "mario/mario.h"
 #include "mario/mariost.h"
+#include "win/win_main.h"
 #include <dolphin/mtx.h>
 #include <math.h>
 #include <stdint.h>
@@ -287,9 +288,17 @@ static int walkFrames(const Shown* s) {
     return (s->e.count - 1) * s->e.every * 60 / 1000;
 }
 
+/* the Start menu up: the field is stopped under it, so an echo's walk is held where it is (it walked on behind the
+   menu, its fade-in over before the menu closed: rel1208b grad_e_echoes_in_keys echo_60 with Settings still open) */
+static int menuHolds(void) {
+    const WindowWork* w = winGetPtr();
+    return w != NULL && w->menuState > 0 && w->menuState < 100;
+}
+
 /* one echo this frame: its pose made and stepped, drawn; 0 once its walk is over */
 static int showFrame(int i) {
     Shown* s = &sShow[i];
+    const int held = menuHolds();
     const int len = walkFrames(s);
     const PortEchoSample* now;
     const char* model = marioAnimeGroupData[0][0];
@@ -298,7 +307,7 @@ static int showFrame(int i) {
     int cls, back, at;
     Vec v;
     if (s->wait > 0) {
-        s->wait--;
+        s->wait -= held ? 0 : 1;
         return 1;
     }
     if (s->t > len) {
@@ -322,7 +331,7 @@ static int showFrame(int i) {
         s->alpha = out < s->alpha ? out : s->alpha;
     }
     s->alpha = s->alpha < 0.0f ? 0.0f : s->alpha;
-    s->t++;
+    s->t += held ? 0 : 1;
     s->scale = marioGetScale();
     /* the pick, standing in for Mario's model where its animation has a version of this one (as online ghosts) */
     if (s->e.hero > 0) {
@@ -349,8 +358,10 @@ static int showFrame(int i) {
         animPoseSetAnim(s->pose1 - 1, anim, 1);
         snprintf(s->anim, sizeof(s->anim), "%s", anim);
     }
-    animPoseMain(s->pose1 - 1);
-    if (i == 0) {
+    if (!held) {
+        animPoseMain(s->pose1 - 1);
+    }
+    if (i == 0 && !held) {
         /* tests ($TTYD_ECHOES_TEST_SHOT="F1,F2,..."): a capture "echo_<F>" as the first echo's walk reaches frame F */
         const char* shots = getenv("TTYD_ECHOES_TEST_SHOT");
         while (shots != NULL && *shots != '\0') {

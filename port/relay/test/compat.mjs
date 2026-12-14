@@ -853,7 +853,9 @@ async function boards(modPath) {
   await call(1, "GET", "/raid/" + week + rq("Bob%20%26%20Ann", boss, 12, 39000, 2));
   await call(2, "GET", "/raid/" + week + rq("Four", boss, 9, 90000, 4));
   await call(2, "GET", "/raid/" + week + rq("WrongBoss", (boss + 1) % 6, 9, 90000, 4));
-  await call(2, "GET", "/raid/" + week + rq("Alone", boss, 9, 90000, 1));
+  // (no players: refused by both. A solo clear, players=1, is taken since 0.6.0's Raid 2.0, which a 0.4.1 game
+  // never sends: the 0.4.1 worker refused it, so it isn't compared here)
+  await call(2, "GET", "/raid/" + week + rq("Nobody", boss, 9, 90000, 0));
   await call(2, "GET", "/raid/" + week + rq("Five", boss, 9, 90000, 5));
   await call(2, "GET", "/raid/" + week + rq("Quick", boss, 3, 90000, 2));
   await call(2, "GET", "/raid/" + week + rq("Blink", boss, 9, 100, 2));
@@ -1015,7 +1017,9 @@ async function guards(modPath) {
     const realNow = Date.now;
     let t = 1_000_000_000_000;
     Date.now = () => t;
-    for (let s = 0; s < 5 && !real.closed; s++) {
+    // (150 a second: the old relay closed it after 3 s; since the next release, once the burst it takes is used,
+    // FLOOD_BURST_SECONDS of the cap: 40 s at 50 a second over it)
+    for (let s = 0; s < 60 && !real.closed; s++) {
       for (let i = 0; i < 150 && !real.closed; i++) {
         await room.webSocketMessage(real, new Uint8Array([1, 0, 0, 0, 7]).buffer);
       }
@@ -1047,6 +1051,28 @@ async function guards(modPath) {
     Date.now = realNow;
     if (g.closed) {
       problems.push("a game's pace was taken for a flood");
+    }
+  }
+  // (the next release) a game's messages held up on the way (a stalled network or machine: 30 s of a fast test
+  // game's 50 a second) coming in at once, then its pace again: never closed
+  {
+    const r2 = makeRoom(mod.Room, []);
+    await r2.room.fetch(new Request("https://relay/room/K7P7?role=host"));
+    await r2.room.fetch(new Request("https://relay/room/K7P7?role=guest"));
+    const g = r2.sockets[1];
+    const realNow = Date.now;
+    let t = 1_000_000_000_000;
+    Date.now = () => t;
+    for (let i = 0; i < 1500; i++) {
+      await r2.room.webSocketMessage(g, new Uint8Array([1, 0, 0, 0, 7]).buffer);
+    }
+    for (let i = 0; i < 50 * 30; i++) {
+      await r2.room.webSocketMessage(g, new Uint8Array([1, 0, 0, 0, 7]).buffer);
+      t += 20;
+    }
+    Date.now = realNow;
+    if (g.closed) {
+      problems.push("a held-up backlog coming in at once was taken for a flood");
     }
   }
   // a removed guest whose game left before the host's "drop guest" (told first, it leaves at once): the drop

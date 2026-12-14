@@ -36,10 +36,14 @@ int portCoopMobjHit(struct MapObjectEntry* m, int kind, const char* who);
  * replay. */
 struct EventEntry;
 int portEvtBlackKeyBack(struct EventEntry* event, int isFirstCall);
-/* gon_06's init too (CALL(portEvtKoopsBack)): a file whose way to the castle opened before Koops joined (a co-op B
- * on one of Petal Meadows' timer switches before 0.6.0; the letter scene only lends him) gets Koops into the party:
- * the story from Opening the Path to chapter 2, Koops never joined. Same exceptions as the key. */
+/* gon_06's init too (CALL(portEvtKoopsBack)), and hei_00's (its init, and as its timer switch opens the way): a file
+ * whose way to the castle opened before Koops joined (a co-op B on one of Petal Meadows' timer switches before
+ * 0.6.0, Sprint reaching the second switch in time before 0.7.0; the letter scene only lends him) gets Koops into
+ * the party: the story from Opening the Path to chapter 2, Koops never joined. Same exceptions as the key. */
 int portEvtKoopsBack(struct EventEntry* event, int isFirstCall);
+/* the same check as a save loads (practice_pc.c portPracticeFileLoaded: the file select, a save warp), so a file
+   left that way has Koops back wherever it was saved */
+void portKoopsBackFileLoaded(void);
 
 #ifdef __cplusplus
 }
