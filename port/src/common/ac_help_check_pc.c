@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 int gPortAcSetupId = -1; /* the command btlevtcmd_SetupAC set up last (ac_table.c's id) */
 
@@ -96,7 +97,7 @@ static const char* const kHelp[][2] = {
     {"msg_ac_tatsumaki_jump", "buttons|timing_a"},
     {"msg_ac_kagenuke", "signal"},
     {"msg_ac_kumogakure", "signal"},
-    {"msg_ac_bom_counter", "signal_a|timing_a"}, /* (the A lit as the light: Water Block) */
+    {"msg_ac_bom_counter", "signal_a"},
     {"msg_ac_body_press", "aim"},
     {"msg_ac_jigen_bakudan", "aim"},
     {"msg_ac_chuchurina_kiss", "mash_ab"},
@@ -112,6 +113,7 @@ static const char* const kHelp[][2] = {
     {"msg_ac_sexy_kiss", "ac17"},
     {"msg_ac_monoshiri", "ac21"},
     {"msg_ac_koura_no_mamori", "ac12"},
+    {"sl_tq_spike_ac", "timing_a"}, /* Torque's Spike Guard (luigi_torque_pc.c) */
 };
 
 static const char* helpKinds(const char* tag) {
@@ -195,4 +197,101 @@ void portAcHelpCheck(BattleWork* wp) {
         printf("[achelp] ok %s: help '%s' over command %d (%s)\n", name, shown, gPortAcSetupId, kind);
         fflush(stdout);
     }
+}
+
+/* ---------------------------------------------------------------- how soon a move's command starts
+ * A playtest found Pixl moves whose command began seconds after the target was picked. With TTYD_AC_LOG each
+ * command's start is timed from the move's first look at its target (btlevtcmd_GetSelectEnemy, the first thing a
+ * move's script does once the target is confirmed), in game frames, Pixl or TTYD partner alike:
+ *   [acframes] <weapon>: started <n> frames after the target (<who>; <ms> ms)
+ * and a Pixl's timed press its ring too (pixl_battle_pc.c): [acframes] <weapon>: ring <n> frames after the target.
+ * Over PORT_AC_FRAMES_MAX for a Pixl's: SLOW, which the Pixl move rows log_must_not. */
+unsigned portInputFrameNow(void);
+int portSpmPixlInBattle(int host);
+#define PORT_AC_FRAMES_MAX 75 /* 1.25 s: TTYD's own partners start theirs in 20-60 */
+
+static unsigned sAcTargetFrame; /* the frame the move first read its target, +1 (0: no move running) */
+static int sAcStarted;          /* its command's start logged */
+static int sAcRinged;           /* a Pixl's timed press: its first ring logged */
+static double sAcTargetMs;      /* the wall clock then (a load that stalls the game shows there, not in frames) */
+
+static double acNowMs(void) {
+    struct timespec ts;
+#ifdef _WIN32
+    timespec_get(&ts, TIME_UTC);
+#else
+    clock_gettime(CLOCK_MONOTONIC, &ts); /* Android before API 29 has no timespec_get */
+#endif
+    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+}
+
+static int acLogOn(void) {
+    static int sOn = -1;
+    if (sOn < 0) {
+        sOn = getenv("TTYD_AC_LOG") != NULL;
+    }
+    return sOn;
+}
+
+void portAcFramesTarget(void);
+void portAcFramesTarget(void) {
+    if (sAcTargetFrame == 0) {
+        sAcTargetFrame = portInputFrameNow() + 1;
+        sAcTargetMs = acNowMs();
+        sAcStarted = 0;
+        sAcRinged = 0;
+    }
+}
+
+void portAcFramesEnd(void);
+void portAcFramesEnd(void) {
+    sAcTargetFrame = 0;
+    sAcStarted = 0;
+    sAcRinged = 0;
+}
+
+static const char* acWho(const BattleWork* wp, int* pixl) {
+    const BattleUnit* u = wp->actionCommands.acUnit;
+    int host;
+    *pixl = 0;
+    if (u == NULL) {
+        return "?";
+    }
+    if (u->currentKind == UNIT_MARIO) {
+        return "Mario";
+    }
+    host = BattleTransPartyId((BattleUnitType)u->currentKind);
+    if (host >= 1 && host <= 7 && portSpmPixlInBattle(host) != 0) {
+        *pixl = 1;
+        return "Pixl";
+    }
+    return "partner";
+}
+
+/* what: "started" (btlevtcmd_StartAC) or "ring" (a Pixl's timed press, its prompt shown) */
+void portAcFramesMark(BattleWork* wp, const char* what);
+void portAcFramesMark(BattleWork* wp, const char* what) {
+    const BattleWeapon* w;
+    unsigned n;
+    int pixl;
+    const char* who;
+    const int ring = strcmp(what, "ring") == 0;
+    int judged; /* the first prompt the player sees: a timed press's first ring, any other command's start */
+    if (!acLogOn() || wp == NULL || sAcTargetFrame == 0 || (!ring && sAcStarted)) {
+        return;
+    }
+    if (ring) {
+        judged = !sAcRinged;
+        sAcRinged = 1;
+    } else {
+        sAcStarted = 1;
+        judged = gPortAcSetupId != 1 && gPortAcSetupId != 11; /* (a timed press: judged at its ring) */
+    }
+    w = BattleGetSelectWeapon(wp);
+    n = portInputFrameNow() + 1 - sAcTargetFrame;
+    who = acWho(wp, &pixl);
+    printf("[acframes] %s: %s %u frames after the target (%s; %.0f ms)%s\n",
+           w != NULL && w->name != NULL ? w->name : "?", ring && !judged ? "ring again" : what, n, who,
+           acNowMs() - sAcTargetMs, pixl && judged && n > PORT_AC_FRAMES_MAX ? " SLOW" : "");
+    fflush(stdout);
 }

@@ -6,6 +6,10 @@
  *   Wear         wears it now in place of the badges worn (Mario's BP checked), as the list's A does
  *   Store worn   the badges worn now become this set (A twice when it has badges)
  *   Rename       types its name (the text page, port/include/port/pause_forms.h)
+ *   Share as code  with Loadout codes on (port/include/port/loadout_codes.h): its code copied, and with Codes as
+ *                pictures on, shown as a card with a QR code (B back here)
+ *   Load code    a code typed or pasted on the text page becomes this set (A twice when it has badges); the
+ *                badges Mario's bag hasn't are listed on a page of their own (B back here)
  *
  * With Badge loadouts off, one row turns it on. With the badge builder on (port/include/port/badge_builder.h), a
  * row opens its page. Last, Badge presets: the Settings row of that name (port/settings/features/
@@ -17,6 +21,8 @@
 #include "port/companion_section.h"
 #include "port/gametabs3.h"
 #include "port/labs.h"
+#include "port/discover.h"
+#include "port/loadout_codes.h"
 #include "port/badge_builder.h"
 #include "port/badge_loadouts.h"
 #include "port/button_markup.h"
@@ -32,6 +38,8 @@
 #include "port/settings.h"
 #include "port/speech.h"
 #include "port/spm.h"
+#include "port/ss_kersti.h"
+#include "port/sticker_star.h"
 #include "port/statesync.h"
 #include "port/text_fit.h"
 #include "port/text_scale.h"
@@ -45,16 +53,18 @@
 #include <dolphin/gx.h>
 #include <dolphin/pad.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-enum { ROW_SET, ROW_WEAR, ROW_STORE, ROW_RENAME, ROWS };
+enum { ROW_SET, ROW_WEAR, ROW_STORE, ROW_RENAME, ROW_SHARE, ROW_LOAD, ROWS_MOST };
+#define ROWS 4 /* (the four always there; Share as code and Load code after them with Loadout codes on) */
 #define PANEL_X (-250.0f)
 #define PANEL_TOP (PORT_PAGE_PANEL_TOP - 6.0f)
 #define PANEL_W 500.0f
 /* (Large text and a phone's floor: bigger letters, taller rows; five rows still fit the panel; text_scale.h) */
 #define GROW portUiPageGrow()
-/* the rows' step: 30 a row at the page's growth; closer when that many rows would run past the panel's foot (six
- * rows with Large text or a phone's floor: the builder's and the presets' rows after the four) */
+/* the rows' step: 30 a row at the page's growth; closer when that many rows would run past the panel's foot (the
+ * codes', the builder's and the presets' rows after the four: up to eight) */
 #define ROW_STEP_FULL 30.0f
 #define ROWS_ROOM 196.0f /* from the first row's top to the last's, inside the panel */
 static int rows(void);
@@ -69,7 +79,7 @@ static int sSet;           /* the loadout chosen (0-3) */
 static int sRow;           /* the row chosen */
 static int sConfirm;       /* Store worn asked once */
 static const char* sSaid;  /* the last answer (English), in the help box until the row changes */
-static char sAnswer[128];  /* (or a formatted one, in the game's encoding) */
+static char sAnswer[192];  /* (or a formatted one, in the game's encoding) */
 static char sHelp[512];
 
 static const GXColor kInk = {0x00, 0x00, 0x00, 0xFF};
@@ -92,7 +102,12 @@ static int loadoutsLab(void) {
 }
 
 int portBadgeLoadoutsPageOn(void) {
-    return loadoutsLab() || portBadgeComboSettingOn();
+    /* (0.7.0's setups: the Badges page's key only while loadouts, their codes or the combos are on; Classic has none
+       of them, so the game's page as it was) */
+    const int* sets = portSettingsFind("badge_loadouts");
+    const int* codes = portSettingsFind("loadout_codes");
+    const int any = (sets != NULL && *sets != 0) || (codes == NULL || *codes != 0);
+    return (loadoutsLab() && any) || portBadgeComboSettingOn();
 }
 
 /* the loadouts' own rows: the four, or the one that turns them on (or says why not); none without their Lab */
@@ -100,7 +115,12 @@ static int ownRows(void) {
     if (!loadoutsLab()) {
         return 0;
     }
-    return held() || !enabled() ? 1 : ROWS;
+    return held() || !enabled() ? 1 : ROWS + (portLoadoutCodesOn() ? 2 : 0);
+}
+
+/* the loadouts' rows themselves are there (not the one that turns them on or says why not) */
+static int full(void) {
+    return loadoutsLab() && !held() && enabled();
 }
 
 /* the badge builder's row after them while it's on, else -1 */
@@ -216,6 +236,132 @@ static void presetsAct(int dir) {
     fflush(stdout);
 }
 
+/* --- Loadout codes (port/include/port/loadout_codes.h) --- */
+
+/* a page opened from this one (the code's picture, the badges missing): B on it comes back here, not to the list */
+static const PortPausePage* sChild;
+
+static int childMain(struct WindowWork* wp) {
+    const int r = sChild->main(wp);
+    if (r == -1) {
+        portPauseResumePage(&gPortBadgeLoadouts);
+        return 0;
+    }
+    return r;
+}
+
+static void childDisp(struct WindowWork* wp, float x, float y) {
+    sChild->disp(wp, x, y);
+}
+
+static const char* childHelp(void) {
+    return sChild->help != NULL ? sChild->help() : NULL;
+}
+
+static const PortPausePage kChild = {NULL, childMain, childDisp, childHelp};
+
+/* the page just opened over this one (portPauseInfoOpen's) made a child of it */
+static void adoptChild(void) {
+    const PortPausePage* now = portPausePage();
+    if (now != NULL && now != &gPortBadgeLoadouts && now != &kChild) {
+        sChild = now;
+        portPauseResumePage(&kChild);
+    }
+}
+
+#define MISSING_MAX 64
+static PortLoadoutMissing sMissing[MISSING_MAX];
+static int sMissingKinds;
+
+static int missingLines(char (*out)[PORT_PAUSE_LINE], int max) {
+    int i;
+    for (i = 0; i < sMissingKinds && i < max; i++) {
+        portLoadoutMissingLine(&sMissing[i], out[i], PORT_PAUSE_LINE);
+    }
+    return i;
+}
+
+static const char* missingHelp(void) {
+    return "Not in Mario's bag yet: the loadout keeps them, worn once he has them. \"A + B\" is two badges fused "
+           "into one with Fuse badges.";
+}
+
+static const PortPauseInfo kMissing = {"Not in Mario's bag", missingLines, NULL, missingHelp, NULL, NULL, 0};
+
+static void shareCode(void) {
+    char code[PORT_LOADOUT_CODE_MAX + 1];
+    int leftOut = 0;
+    if (portLoadoutCodeMake(sSet, code, sizeof(code), &leftOut) <= 0) {
+        psndSFXOn((const char*)0x20013);
+        answer(leftOut > 0 ? "Badges made with the badge maker are yours alone: this loadout has nothing else to share."
+                           : "This loadout is empty: Store worn fills it.");
+        return;
+    }
+    psndSFXOn((const char*)0x20012);
+    portDiscoverUsed("loadout_codes");
+    printf("[loadout code] loadout %d shared: %s (%d left out)\n", sSet + 1, code, leftOut);
+    fflush(stdout);
+    answer(leftOut > 0 ? "Code copied. Badges made with the badge maker stay out of it: they're yours alone."
+                       : "Code copied: paste it wherever you share it.");
+    if (portLoadoutCodeShare(code)) {
+        adoptChild(); /* (the picture's page: B comes back here) */
+    }
+}
+
+/* the text page's Done on Load code */
+static void codeTyped(const char* text) {
+    int loaded = 0, missingTotal = 0;
+    if (text == NULL || text[0] == '\0') {
+        return;
+    }
+    switch (portLoadoutCodeLoad(sSet, text, &loaded, sMissing, MISSING_MAX, &sMissingKinds, &missingTotal)) {
+        case PORT_LCODE_OK:
+            portDiscoverUsed("loadout_codes");
+            if (missingTotal > 0) {
+                psndSFXOn((const char*)0x20012);
+                snprintf(sAnswer, sizeof(sAnswer), portTrGame("Loaded. Mario's bag hasn't %d of its badges."),
+                         missingTotal);
+                sSaid = NULL;
+                portPauseInfoOpen(&kMissing);
+                adoptChild();
+            } else {
+                psndSFXOn((const char*)0x20038);
+                snprintf(sAnswer, sizeof(sAnswer), portTrGame("Loaded: %d badges, every one in Mario's bag."), loaded);
+                sSaid = NULL;
+            }
+            return;
+        case PORT_LCODE_NEWER:
+            psndSFXOn((const char*)0x20014);
+            answer("This code is from a newer Paper Cut: update to load it.");
+            break;
+        case PORT_LCODE_NO_GAME:
+            psndSFXOn((const char*)0x20013);
+            answer("No game is being played.");
+            break;
+        default:
+            psndSFXOn((const char*)0x20014);
+            answer("That isn't a badge loadout code. Nothing changed.");
+            break;
+    }
+    printf("[loadout code] loadout %d: code refused\n", sSet + 1);
+    fflush(stdout);
+}
+
+static void loadCode(void) {
+    const char* test = getenv("TTYD_LOADOUT_CODE"); /* (tests: the text page opens with this code typed) */
+    if (portLoadoutGet(sSet, NULL, 0) > 0 && !sConfirm) {
+        sConfirm = 1;
+        psndSFXOn((const char*)0x20012);
+        answer("Press {A} again: a code replaces this loadout's badges.");
+        return;
+    }
+    sConfirm = 0;
+    psndSFXOn((const char*)0x20012);
+    answer(NULL);
+    portPauseTextOpen("Badge loadout code", test != NULL ? test : "", PORT_LOADOUT_CODE_MAX, PORT_LOADOUT_CODE_CHARS,
+                      codeTyped);
+}
+
 static void act(int dir) {
     int cost, found;
     if (sRow == builderRow()) {
@@ -306,6 +452,16 @@ static void act(int dir) {
                 portPauseTextOpen("Rename", name, PORT_LOADOUT_NAME - 1, PORT_PAUSE_CHARS_NAME, renamed);
             }
             return;
+        case ROW_SHARE:
+            if (dir == 0) {
+                shareCode();
+            }
+            return;
+        case ROW_LOAD:
+            if (dir == 0) {
+                loadCode();
+            }
+            return;
     }
 }
 
@@ -367,14 +523,14 @@ static int pageMain(struct WindowWork* wp) {
         answer(NULL);
         psndSFXOn((const char*)0x20005);
     } else if ((wp->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)) &&
-               (sRow == presetsRow() || (sRow == ROW_SET && ownRows() == ROWS))) {
+               (sRow == presetsRow() || (sRow == ROW_SET && full()))) {
         act((wp->dirRep & DEMO_STICK_LEFT) ? -1 : 1);
     }
     return 0;
 }
 
 static const char* rowLabel(int row) {
-    static const char* const kLabels[ROWS] = {"Loadout", "Wear", "Store worn", "Rename"};
+    static const char* const kLabels[ROWS_MOST] = {"Loadout", "Wear", "Store worn", "Rename", "Share as code", "Load code"};
     if (row == builderRow()) {
         return "Fuse badges";
     }
@@ -391,11 +547,13 @@ static const char* rowLabel(int row) {
 }
 
 static const char* rowNote(int row) {
-    static const char* const kNotes[ROWS] = {
+    static const char* const kNotes[ROWS_MOST] = {
         "Left and right: the file's four loadouts.",
         "Wears this loadout in place of the badges worn now, when Mario's BP covers it.",
         "This loadout becomes the badges worn now.",
         "{A} types its name.",
+        "Copies this loadout as a short code to paste wherever you share it.",
+        "{A} types or pastes a friend's code: it becomes this loadout. Badges Mario doesn't have are listed.",
     };
     if (row == builderRow()) {
         return "Combine two badges into one that does both, or split one back.";
@@ -416,7 +574,6 @@ static const char* rowNote(int row) {
 
 static void pageDisp(struct WindowWork* wp, float x, float y) {
     int i;
-    const int shown = rows() > ROWS ? rows() : ROWS; /* (the builder's row past the four) */
     /* the Start menu's own inset panel, not a flat cream box */
     winKirinukiGX(wp, 0, x - 270.0f, y + PORT_PAGE_PANEL_TOP, 540.0f, PORT_PAGE_PANEL_H);
     /* the hand at the chosen row (it stayed up at the tab) */
@@ -436,7 +593,7 @@ static void pageDisp(struct WindowWork* wp, float x, float y) {
             text(x + PANEL_X + PANEL_W - 10.0f, ry, PANEL_W - 250.0f, 0.75f * GROW, c, presetsValue(r), 1);
         }
         text(x + PANEL_X + 30.0f, ry, 200.0f, 0.75f * GROW, c, portTrGame(rowLabel(i)), 0);
-        if (i == ROW_SET && ownRows() == ROWS) {
+        if (i == ROW_SET && full()) {
             char raw[PORT_LOADOUT_NAME], name[64], value[128];
             int found = 0;
             const int count = portLoadoutGet(sSet, raw, sizeof(raw));
@@ -786,15 +943,29 @@ const char* portTab3PlayAsText(void) {
     return sText;
 }
 
+int portDressUpOn(void) {
+    const int* v = portSettingsDeclare("dress_up", 1, 0, 1);
+    return v == NULL || *v != 0;
+}
+
 int portTab3PlayAsLocked(void) {
     const PortSettingsControl* c = tab3Choice("play_as");
     return c != NULL && tab3Locked(c) != NULL;
 }
 
 /* --- the lists --- */
-#define TAB3_LIST_W 300.0f     /* the game's moves window (winWazaGX: its dotted line at 0.75 of the way across) */
-#define TAB3_LIST_X (-150.0f)  /* its left: centred on the page */
-#define TAB3_LIST_TOP 132.0f   /* its top */
+#define TAB3_LIST_W0 300.0f    /* the game's moves window (winWazaGX: its dotted line at 0.75 of the way across) */
+#define TAB3_LIST_X0 (-150.0f) /* its left: centred on the page */
+#define TAB3_LIST_TOP0 132.0f  /* its top */
+/* a game's card on the Party page: in the moves window's own place (win_party.c's winWazaGX, right of the
+   partners' wheel, under the HP box), never over the page's keys, the HP box or the wheel */
+#define TAB3_CARD_W 260.0f
+#define TAB3_CARD_X (-5.0f)
+#define TAB3_CARD_TOP 50.0f
+#define TAB3_LIST_CARD (sTab3List >= PORT_TAB3_LIST_GAME_TTYD && sTab3List <= PORT_TAB3_LIST_GAME_SS)
+#define TAB3_LIST_W (TAB3_LIST_CARD ? TAB3_CARD_W : TAB3_LIST_W0)
+#define TAB3_LIST_X (TAB3_LIST_CARD ? TAB3_CARD_X : TAB3_LIST_X0)
+#define TAB3_LIST_TOP (TAB3_LIST_CARD ? TAB3_CARD_TOP : TAB3_LIST_TOP0)
 #define TAB3_LIST_HEAD 38.0f   /* from its top to the first row's letters (the header strip is 32) */
 #define TAB3_LIST_FOOT 20.0f   /* under the last row's step */
 #define TAB3_LIST_STEP 26.0f   /* a row (the Party page's moves' step) */
@@ -802,7 +973,7 @@ int portTab3PlayAsLocked(void) {
 #define TAB3_LIST_TEXT 0.8f
 #define TAB3_LIST_MAX 10
 
-enum { T3_PICK, T3_BROTHERS, T3_PM64, T3_PIXLS };
+enum { T3_PICK, T3_BROTHERS, T3_TTYD, T3_PM64, T3_PIXLS, T3_SS };
 typedef struct Tab3Row {
     int kind, arg;
     char label[72], value[40];
@@ -815,16 +986,63 @@ static int sTab3List;         /* PORT_TAB3_LIST_* */
 static int sTab3Row;          /* the row chosen */
 static int sTab3Changed;      /* a setting changed since portTab3ListChanged was asked */
 static const char* sTab3Said; /* the last answer (English), in the help box until the row changes */
+static const char* sTab3GameSaid; /* the last answer of a games' key (portTab3GamePress), of game sTab3GameSaidOf */
+static int sTab3GameSaidOf;
 static Tab3Row sTab3Rows[TAB3_LIST_MAX];
 
 static const char kTab3Pm64Needs[] = "Needs your own Paper Mario 64: link it under Your games.";
 static const char kTab3SpmNeeds[] = "Needs your own Super Paper Mario: link it under Your games."; /* (pixls.cpp's) */
+static const char kTab3SsNeeds[] = "Needs your own Sticker Star: link it under Your games.";
+static const char kTab3SsLab[] = "Kersti is turned off: Settings, Games and mods, Sticker Star, Kersti.";
+static const char kTab3TtydAlways[] = "Thousand-Year Door partners are always here.";
 static const char kTab3OwnHeld[] = "This one is this device's own (its files, controllers or screen): it waits until the "
                                    "online game or the replay is over."; /* (pause_settings_aurora.c's kOwnNote) */
 
 static void tab3RowText(Tab3Row* r, const char* label, const char* value) {
     snprintf(r->label, sizeof(r->label), "%s", label);
     snprintf(r->value, sizeof(r->value), "%s", value != NULL ? value : "");
+}
+
+/* The Party tab's games (src/window/win_party.c's strip: 0 Thousand-Year Door, 1 Paper Mario 64, 2 Super Paper
+ * Mario): the switch of each game's partners, as its tab's key and its card show it. The Thousand-Year Door's are
+ * always on (grey, saying so); the others are the Settings rows Paper Mario 64 partners and Pixls, grey with what
+ * they need while their game isn't linked. */
+static const char* const kTab3GameNames[4] = {"Thousand-Year Door", "Paper Mario 64", "Super Paper Mario",
+                                              "Sticker Star"};
+static void tab3GameRow(int game, Tab3Row* r) {
+    r->arg = 0;
+    r->mark = 0;
+    if (game == 1) {
+        const PortSettingsControl* c = tab3Choice("pm64_partners_join");
+        r->kind = T3_PM64;
+        r->why = portPm64Linked() == PM64_NONE || c == NULL ? kTab3Pm64Needs : tab3Locked(c);
+        r->note = "Goombario, Kooper and the others, each in a partner's place: {Y} on this page puts one on. "
+                  "{A} turns them on or off.";
+        tab3RowText(r, portTrGame("Partners"),
+                    portTrGame((c != NULL ? *c->value > 0 : tab3Key("pm64_partners") != 0) ? "On" : "Off"));
+    } else if (game == 2) {
+        const int* pixls = portSettingsFind("pixls");
+        r->kind = T3_PIXLS;
+        r->why = !portSpmLinked() || pixls == NULL ? kTab3SpmNeeds : portSettingWhyLocked(pixls);
+        r->note = "Super Paper Mario's Pixls, each in a partner's place: {Y} on this page puts one on. {A} turns "
+                  "them on or off.";
+        tab3RowText(r, portTrGame("Pixls"), portTrGame(pixls != NULL && *pixls != 0 ? "On" : "Off"));
+    } else if (game == 3) {
+        /* (Sticker Star's tab: Kersti at Mario's shoulder, the Settings row "ss_kersti" itself) */
+        const int* v;
+        portSsKerstiDeclare();
+        v = portSettingsFind("ss_kersti");
+        r->kind = T3_SS;
+        r->why = !portSsOn() || v == NULL ? kTab3SsNeeds : !portLabOn("ss_kersti") ? kTab3SsLab : portSettingWhyLocked(v);
+        r->note = "Kersti from your own Sticker Star floats at Mario's shoulder: ask her about the room, the people "
+                  "and the foes. {A} turns her on or off.";
+        tab3RowText(r, portTrGame("Kersti"), portTrGame(v != NULL && *v != 0 ? "On" : "Off"));
+    } else {
+        r->kind = T3_TTYD;
+        r->why = kTab3TtydAlways;
+        r->note = kTab3TtydAlways;
+        tab3RowText(r, portTrGame("Partners"), portTrGame("On"));
+    }
 }
 
 /* the list's rows as they are now */
@@ -863,26 +1081,8 @@ static int tab3Build(void) {
                               "as waits while it is on.";
             tab3RowText(r, portTrGame("Brothers mode"), portTrGame(v > 0 ? "On" : "Off"));
         }
-    } else if (sTab3List == PORT_TAB3_LIST_PARTNER_SETS) {
-        const PortSettingsControl* c = tab3Choice("pm64_partners_join");
-        const int* pixls = portSettingsFind("pixls");
-        Tab3Row* r = &sTab3Rows[n++];
-        r->kind = T3_PM64;
-        r->arg = 0;
-        r->mark = 0;
-        r->why = portPm64Linked() == PM64_NONE || c == NULL ? kTab3Pm64Needs : tab3Locked(c);
-        r->note = "Goombario, Kooper and the others, each in a partner's place: {Y} on this page puts one on. "
-                  "{A} turns them on or off.";
-        tab3RowText(r, portTrGame("Paper Mario 64 partners"),
-                    portTrGame((c != NULL ? *c->value > 0 : tab3Key("pm64_partners") != 0) ? "On" : "Off"));
-        r = &sTab3Rows[n++];
-        r->kind = T3_PIXLS;
-        r->arg = 0;
-        r->mark = 0;
-        r->why = !portSpmLinked() || pixls == NULL ? kTab3SpmNeeds : portSettingWhyLocked(pixls);
-        r->note = "Super Paper Mario's Pixls, each in a partner's place: {Y} on this page puts one on. {A} turns "
-                  "them on or off.";
-        tab3RowText(r, portTrGame("Pixls"), portTrGame(pixls != NULL && *pixls != 0 ? "On" : "Off"));
+    } else if (sTab3List >= PORT_TAB3_LIST_GAME_TTYD && sTab3List <= PORT_TAB3_LIST_GAME_SS) {
+        tab3GameRow(sTab3List - PORT_TAB3_LIST_GAME_TTYD, &sTab3Rows[n++]);
     }
     return n;
 }
@@ -900,6 +1100,7 @@ void portTab3ListOpen(int which) {
     sTab3List = which;
     sTab3Row = 0;
     sTab3Said = NULL;
+    sTab3GameSaid = NULL;
     sTab3ControlN = -1;
     if (which == PORT_TAB3_LIST_PLAY_AS) {
         /* (the hand starts on the hero in place) */
@@ -911,6 +1112,57 @@ void portTab3ListOpen(int which) {
             }
         }
     }
+}
+
+static void tab3Act(int dir);
+
+const char* portTab3GameKey(int game, const char** help, int* grey) {
+    static char text[120];
+    Tab3Row r;
+    if (game < 0 || game > 3) {
+        game = 0;
+    }
+    tab3GameRow(game, &r);
+    snprintf(text, sizeof(text), "%s: %s", r.label, r.value);
+    if (help != NULL) {
+        *help = sTab3GameSaid != NULL && sTab3GameSaidOf == game ? sTab3GameSaid : r.why != NULL ? r.why : r.note;
+    }
+    if (grey != NULL) {
+        *grey = r.why != NULL;
+    }
+    return text;
+}
+
+int portTab3GamePress(int game) {
+    const int wasList = sTab3List, wasRow = sTab3Row;
+    const char* wasSaid = sTab3Said;
+    int changed;
+    if (game < 0 || game > 3) {
+        return 0;
+    }
+    /* (the card's own act on the game's one row, the list put back after: a key's press, no card up) */
+    sTab3List = PORT_TAB3_LIST_GAME_TTYD + game;
+    (void)tab3Build();
+    sTab3Row = 0;
+    sTab3Said = NULL;
+    sTab3Changed = 0;
+    tab3Act(0);
+    changed = sTab3Changed;
+    sTab3Changed = 0;
+    sTab3GameSaid = sTab3Said;
+    sTab3GameSaidOf = game;
+    sTab3List = wasList;
+    sTab3Row = wasRow;
+    sTab3Said = wasSaid;
+    return changed;
+}
+
+const char* portTab3GameName(int game) {
+    return kTab3GameNames[game >= 0 && game <= 3 ? game : 0];
+}
+
+void portTab3TargetSet(const char* name, float gx, float gy) {
+    tab3Target(name, gx, gy);
 }
 
 int portTab3ListUp(void) {
@@ -970,6 +1222,9 @@ static void tab3Act(int dir) {
             sTab3Changed = 1;
             return;
         }
+        case T3_TTYD:
+            tab3Cant("party", "thousand-year door", r->why != NULL ? r->why : kTab3TtydAlways);
+            return;
         case T3_PM64: {
             const PortSettingsControl* c = tab3Choice("pm64_partners_join");
             int v;
@@ -1018,6 +1273,24 @@ static void tab3Act(int dir) {
             psndSFXOn((const char*)0x20012);
             sTab3Said = NULL;
             printf("[s3] party tab: pixls -> %d\n", tab3Key("pixls"));
+            fflush(stdout);
+            sTab3Changed = 1;
+            return;
+        }
+        case T3_SS: {
+            /* (the Settings row's own value: one switch for Kersti, wherever it is turned) */
+            int* v = portSettingsFind("ss_kersti");
+            if (r->why != NULL || v == NULL) {
+                tab3Cant("party", "kersti", r->why != NULL ? r->why : kTab3SsNeeds);
+                return;
+            }
+            *v = *v != 0 ? 0 : 1;
+            portSettingsApply();
+            portSettingsSave();
+            sTab3ControlN = -1;
+            psndSFXOn((const char*)0x20012);
+            sTab3Said = NULL;
+            printf("[s3] party tab: kersti -> %d\n", *v);
             fflush(stdout);
             sTab3Changed = 1;
             return;
@@ -1101,7 +1374,8 @@ void portTab3ListDisp(struct WindowWork* wp, float xo, float yo) {
     }
     winWazaGX(wp, 0, xo + TAB3_LIST_X, yo + TAB3_LIST_TOP, TAB3_LIST_W,
               TAB3_LIST_HEAD + step * (f32)n + TAB3_LIST_FOOT - 6.0f);
-    title = sTab3List == PORT_TAB3_LIST_PLAY_AS ? portTrGameNoPlayAs("Play as") : portTrGame("Partner sets");
+    title = sTab3List == PORT_TAB3_LIST_PLAY_AS ? portTrGameNoPlayAs("Play as")
+                                                : portTrGame(kTab3GameNames[sTab3List - PORT_TAB3_LIST_GAME_TTYD]);
     winFontInit();
     winFontSetEdge((Vec){xo + TAB3_LIST_X + (0.75f * TAB3_LIST_W - 0.8f * (f32)FontGetMessageWidth(title)) / 2,
                          yo + TAB3_LIST_TOP - 5.0f, 0.0f},

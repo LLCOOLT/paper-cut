@@ -726,10 +726,12 @@ static void disp(CameraId camId, void* param) {
     portRandSetState(seed);
 }
 
-/* the tests' log: the list, and each enemy's box, when they change */
+/* the tests' log: the list, and each enemy's box, when they change (both forgotten between battles, so the next
+ * battle's first list is logged even when it reads as the last one's) */
+static char sLast[512];
+static char sBox[BATTLE_UNIT_MAX][48];
+
 static void logFrame(BattleWork* wp, int intent) {
-    static char sLast[512];
-    static char sBox[BATTLE_UNIT_MAX][48];
     char line[512];
     size_t n;
     int i;
@@ -762,12 +764,23 @@ static void logFrame(BattleWork* wp, int intent) {
 void portBattleOrderFrame(void) {
     BattleWork* wp = _battleWorkPointer;
     const int* setting = portBattleOrderSetting();
-    if (wp != sReadFor) {
-        sReadFor = wp;
+    const int inBattle = wp != NULL && seqGetSeq() == SEQ_BATTLE;
+    /* the readings are of scripts at their addresses: forgotten out of battle, as the next battle's BattleWork can be
+     * allocated where this one's was while another area's scripts are loaded where these were */
+    if (!inBattle || wp != sReadFor) {
+        sReadFor = inBattle ? wp : NULL;
         sReadN = 0;
     }
     sRowN = 0;
-    if (setting == NULL || *setting == 0 || !portLabOn("turn_order") || wp == NULL || seqGetSeq() != SEQ_BATTLE) {
+    if (!inBattle) {
+        if (sLast[0] != 0) {
+            printf("[battle order] battle over: the list and the readings forgotten\n");
+            fflush(stdout);
+        }
+        sLast[0] = 0;
+        memset(sBox, 0, sizeof(sBox));
+    }
+    if (setting == NULL || *setting == 0 || !portLabOn("turn_order") || !inBattle) {
         return;
     }
     buildRows(wp);

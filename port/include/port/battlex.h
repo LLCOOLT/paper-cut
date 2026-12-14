@@ -46,7 +46,9 @@ extern "C" {
 #define PORT_PM64_FOOD_COUNT 32
 #define PORT_BADGE_COMBO_MIN 0x1D0 /* the badge builder's combined badges (port/include/port/badge_builder.h) */
 #define PORT_BADGE_COMBO_COUNT 16
-#define PORT_ITEM_END 0x1E0
+#define PORT_SS_THING_MIN 0x1E0 /* Sticker Star's Things, with the game linked (port/include/port/ss_things.h) */
+#define PORT_SS_THING_COUNT 16
+#define PORT_ITEM_END 0x1F0
 #define PORT_ITEM_TABLE_SIZE PORT_ITEM_END /* itemDataTable's length on PC */
 
 #define PORT_BADGE_GRANTS 4 /* a made badge's effects: up to four of the game's badges */

@@ -4,6 +4,7 @@
  * data is in the save states (CMakeLists.txt's snapshot list), so a rewind
  * or an online resync in a battle keeps them. */
 #include "port/enemy_variant.h"
+#include "port/pm64_foes.h"
 #include "port/battlex.h"
 #include "port/code64.h"
 #include "port/pm64_enemy.h"
@@ -14,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "port/registry_full.h"
 
 static const char kPrefix[] = "PCFOE1:";
 
@@ -113,6 +115,13 @@ int portEnemyVariantCode(const PortEnemyVariant* v, char* out, int size) {
         }
         at += n;
     }
+    if (v->spm > 0) { /* a Super Paper Mario enemy (port/include/port/spm_foes.h) */
+        const int n = snprintf(body + at, sizeof(body) - (size_t)at, ";q=%d", v->spm);
+        if (n < 0 || at + n >= (int)sizeof(body)) {
+            return 0;
+        }
+        at += n;
+    }
     if (v->name[0] != 0 && (at = putText(body, at, (int)sizeof(body), "n", v->name)) < 0) {
         return 0;
     }
@@ -166,6 +175,7 @@ int portEnemyVariantParse(const char* code, PortEnemyVariant* out) {
                 case 'n': getText(val, vlen, out->name, (int)sizeof(out->name)); break;
                 case 't': getText(val, vlen, out->tattle, (int)sizeof(out->tattle)); break;
                 case 'g': out->pm64 = clampi(atoi(num), 0, 255); break;
+                case 'q': out->spm = clampi(atoi(num), 0, 255); break;
                 default: break; /* a key a later version adds */
             }
         }
@@ -201,7 +211,11 @@ int portEnemyVariantArmed(const PortEnemyVariant** list) {
 }
 
 int portEnemyVariantAdd(const PortEnemyVariant* v) {
-    if (v == NULL || sArmedCount >= PORT_VARIANT_ARMED_MAX) {
+    if (v == NULL) {
+        return 0;
+    }
+    if (sArmedCount >= PORT_VARIANT_ARMED_MAX) {
+        portRegistryFull("enemy variants", PORT_VARIANT_ARMED_MAX);
         return 0;
     }
     sArmed[sArmedCount++] = *v;
@@ -260,6 +274,7 @@ void portEnemyVariantSpawn(BattleUnit* unit) {
     }
     v = &sArmed[i];
     sUnitVariant[unit->unitId] = (signed char)(i + 1);
+    portPm64EnemySpawned(unit, v); /* a PM64 look: PM64's reach and touch, not the host's (port/include/port/pm64_foes.h) */
     /* a PM64 variant's HP was set as it entered (portEnemyVariantEntryHp), under the difficulty, level sync and
        the modes' rules; a TTYD variant's percent and add go on top of its HP as those left it */
     if (pm64OwnHp(v) <= 0) {
@@ -288,10 +303,11 @@ void portEnemyVariantSpawn(BattleUnit* unit) {
         unit->height = (s16)(unit->height * s);
     }
     sSpawnedCoins += v->coins;
-    if (!sTextsOn && (v->name[0] != 0 || v->tattle[0] != 0)) {
+    /* (a variant with no texts of its own, a tint or a size alone, leaves the kind's own name and Tattle alone) */
+    if (v->name[0] != 0 || v->tattle[0] != 0) {
         sTextsOn = 1;
+        portBattlexVariantTexts(v->baseKind, v->name, v->tattle);
     }
-    portBattlexVariantTexts(v->baseKind, v->name, v->tattle);
 }
 
 const PortEnemyVariant* portEnemyVariantOf(const BattleUnit* unit) {

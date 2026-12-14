@@ -70,7 +70,9 @@ enum {
                                * on "@ac" both keys fired at whichever half came first, Mario's A early, r62_ta2b4) */
     PORT_PRESS_CUE_START_B = 4, /* a mash for the B button running: one player's duo move, the partner's half
                                  * ("@acbstart"), each half's keys on its own command */
-    PORT_PRESS_CUE_KINDS = 5
+    PORT_PRESS_CUE_CONTACT = 5, /* a PM64 enemy's drawn body has just touched Mario or his partner ("@pm64": a guard
+                                 * pressed on the visible contact, port/include/port/pm64_foes.h) */
+    PORT_PRESS_CUE_KINDS = 6
 };
 void portPressCue(int port, int kind, int toIdeal);
 /* a $TTYD_Pn_PRESS waits on these: the commands report them even with haptics and the cue off */
@@ -84,6 +86,8 @@ int portPressCueButtons(unsigned* hold, unsigned* tap);
 int portPressCueStick(int* sx, int* sy);
 /* the button the running command wants pressed again and again (Gale Force's A), or 0 */
 unsigned portPressCueMash(void);
+/* the button a buttons-shown command (ac_button_down: Fiery Jinx, Tidal Wave) wants next, as pad bits, or 0 */
+unsigned portPressCueShown(void);
 
 #ifdef __cplusplus
 }

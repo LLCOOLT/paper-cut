@@ -18,10 +18,24 @@
 namespace {
 
 constexpr const char* kAttacks[] = {"Every turn", "On Defend", "Never"};
+constexpr const char* kPractice[] = {"A Glitz Pit fighter", "A boss's attack"};
 constexpr const char* kLevels[] = {"Off", "A little wider", "Wider", "Much wider"};
 
 std::string sMessage;
-PortDojoSetup sSetup = {0, PORT_DOJO_DUMMY_ON_DEFEND, 0, 1}; // the page's and the Start menu's
+PortDojoSetup sSetup = {0, PORT_DOJO_DUMMY_ON_DEFEND, 0, 1, 0, 0, 0}; // the page's and the Start menu's
+
+// a boss's attack (ballot 2 #44): the boss chosen kept on one faced (its moves seen in the Guard notes), the move
+// on one of its moves; false when no boss is faced yet
+bool bossFix() {
+  const int b = portDojoBossStep(sSetup.boss, 0);
+  if (b < 0) {
+    return false;
+  }
+  sSetup.boss = b;
+  const int moves = portDojoBossMoveCount(b);
+  sSetup.move = moves > 0 ? (sSetup.move % moves + moves) % moves : 0;
+  return true;
+}
 
 // a command type's name: the game's own (the battle menu's, the partners'), else the page's
 const char* typeName(int type) {
@@ -99,13 +113,52 @@ void dojoSection(int inGame) {
   const bool running = portDojoRunning() != 0;
   ImGui::BeginDisabled(running);
   {
+    const char* practice[2] = {portTr(kPractice[0]), portTr(kPractice[1])};
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    ImGui::Combo(portTrLabel("Practise"), &sSetup.practice, practice, 2);
+    const bool faced = bossFix();
+    if (sSetup.practice && !faced) {
+      ImGui::TextDisabled("%s", portTr("No boss's attack seen yet: the attacks of a boss you've faced, in its Guard "
+                                       "notes, can be practised here."));
+    } else if (sSetup.practice) {
+      // the bosses faced, and the chosen one's moves
+      const char* bosses[32];
+      int ids[32], n = 0, at = 0;
+      for (int b = 0; b < portDojoBossCount() && n < 32; b++) {
+        if (portDojoBossMoveCount(b) > 0) {
+          if (b == sSetup.boss) {
+            at = n;
+          }
+          ids[n] = b;
+          bosses[n++] = portDojoBossName(b);
+        }
+      }
+      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+      if (ImGui::Combo(portTrLabel("Boss"), &at, bosses, n)) {
+        sSetup.boss = ids[at];
+        sSetup.move = 0;
+      }
+      std::string moveNames[32];
+      const char* moves[32];
+      const int m = portDojoBossMoveCount(sSetup.boss) < 32 ? portDojoBossMoveCount(sSetup.boss) : 32;
+      for (int i = 0; i < m; i++) {
+        moveNames[i] = portDojoBossMoveName(sSetup.boss, i);
+        moves[i] = moveNames[i].c_str();
+      }
+      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+      ImGui::Combo(portTrLabel("Move"), &sSetup.move, moves, m);
+      ImGui::TextDisabled("%s", portTr("Its own fight on its own stage: it never falls and makes only that attack. "
+                                       "An attack of a later form waits until that form is out."));
+    }
     const char* names[64];
     const int n = portDojoDummyCount() < 64 ? portDojoDummyCount() : 64;
     for (int i = 0; i < n; i++) {
       names[i] = portDojoDummyName(i);
     }
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
-    ImGui::Combo(portTrLabel("Dummy"), &sSetup.dummy, names, n);
+    if (!sSetup.practice) {
+      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+      ImGui::Combo(portTrLabel("Dummy"), &sSetup.dummy, names, n);
+    }
     const char* partners[8];
     partners[0] = portTr("None");
     for (int i = 1; i <= 7; i++) {
@@ -286,25 +339,46 @@ int resultLines(char (*out)[PORT_PAUSE_LINE], int max) {
 
 const PortPauseInfo kResultsInfo = {"Your dojo results", resultLines, nullptr, nullptr, nullptr, nullptr, 0};
 
-enum { kRowDummy, kRowPartner, kRowEvery, kRowAttacks, kRowEnter, kRowLeave, kRowResults, kRowApplyAttacks };
+enum {
+  kRowDummy, kRowPartner, kRowEvery, kRowAttacks, kRowEnter, kRowLeave, kRowResults, kRowApplyAttacks,
+  kRowPractice, kRowBoss, kRowMove
+};
 
 bool dojoHeld() { return portReplayActive() != 0; }
 
 int dojoRows(PortPauseRow* out, int max) {
   int n = 0;
-  if (max < 6) {
+  if (max < 8) {
     return 0;
   }
   const bool running = portDojoRunning() != 0;
   const unsigned setup = running || dojoHeld() ? PORT_PAUSE_ROW_DIM : 0;
   const int dummies = portDojoDummyCount();
   sSetup.dummy = dummies > 0 ? (sSetup.dummy % dummies + dummies) % dummies : 0;
-  PortPauseRow d = portPauseRow("Dummy", "The Glitz Pit fighter to practise on: it never falls.", nullptr, kRowDummy,
-                                setup);
   char fallback[16];
-  std::snprintf(fallback, sizeof(fallback), "%d", sSetup.dummy + 1);
-  std::snprintf(d.value, sizeof(d.value), "%s", gameText(portDojoDummyName(sSetup.dummy), fallback).c_str());
-  out[n++] = d;
+  const bool faced = bossFix();
+  out[n++] = portPauseRow("Practise", "A Glitz Pit fighter as a dummy, or one attack of a boss you've faced, again "
+                          "and again in its own fight.", kPractice[sSetup.practice ? 1 : 0], kRowPractice, setup);
+  if (sSetup.practice && faced) {
+    PortPauseRow b = portPauseRow("Boss", "A boss you've faced: its own fight on its own stage. It never falls.",
+                                  nullptr, kRowBoss, setup);
+    std::snprintf(fallback, sizeof(fallback), "%d", sSetup.boss + 1);
+    std::snprintf(b.value, sizeof(b.value), "%s", gameText(portDojoBossName(sSetup.boss), fallback).c_str());
+    out[n++] = b;
+    PortPauseRow m = portPauseRow("Move", "One of its attacks you've seen (its Guard notes): the boss makes only "
+                                  "that one. An attack of a later form waits until that form is out.", nullptr,
+                                  kRowMove, setup);
+    std::snprintf(fallback, sizeof(fallback), "%d", sSetup.move + 1);
+    std::snprintf(m.value, sizeof(m.value), "%s",
+                  gameText(portDojoBossMoveName(sSetup.boss, sSetup.move), fallback).c_str());
+    out[n++] = m;
+  } else {
+    PortPauseRow d = portPauseRow("Dummy", "The Glitz Pit fighter to practise on: it never falls.", nullptr,
+                                  kRowDummy, setup);
+    std::snprintf(fallback, sizeof(fallback), "%d", sSetup.dummy + 1);
+    std::snprintf(d.value, sizeof(d.value), "%s", gameText(portDojoDummyName(sSetup.dummy), fallback).c_str());
+    out[n++] = d;
+  }
   PortPauseRow p = portPauseRow("First partner out", "The partner beside Mario as the fight starts.", nullptr,
                                 kRowPartner, setup);
   if (sSetup.partner == 0) {
@@ -361,9 +435,31 @@ const char* dojoAct(int id, int dir) {
     }
     return nullptr;
   }
-  if (id == kRowDummy || id == kRowPartner || id == kRowEvery) {
+  if (id == kRowDummy || id == kRowPartner || id == kRowEvery || id == kRowPractice || id == kRowBoss ||
+      id == kRowMove) {
     if (running) {
       return dir == 0 ? "Set up the dojo before entering it." : nullptr;
+    }
+    if (id == kRowPractice) {
+      sSetup.practice = !sSetup.practice;
+      if (sSetup.practice && !bossFix()) {
+        return "No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised "
+               "here.";
+      }
+      return nullptr;
+    }
+    if (id == kRowBoss) {
+      const int b = portDojoBossStep(sSetup.boss, step);
+      if (b >= 0 && b != sSetup.boss) {
+        sSetup.boss = b;
+        sSetup.move = 0;
+      }
+      return nullptr;
+    }
+    if (id == kRowMove) {
+      const int moves = portDojoBossMoveCount(sSetup.boss);
+      sSetup.move = moves > 0 ? (sSetup.move + step + moves) % moves : 0;
+      return nullptr;
     }
     if (id == kRowDummy) {
       const int count = portDojoDummyCount();
@@ -400,7 +496,7 @@ struct Register {
     portSettingsAddSection("Accessibility", "Timing assist by command type", nullptr, PORT_SETTING_CHANGES_PLAY,
                            assistSection, "timing assist action command wider window jump hammer guard superguard "
                                           "stylish partner dojo");
-    portSettingsAddToggle("Accessibility", "Action command timing in every battle",
+    portSettingsAddToggle("Accessibility", "Timing notes in every battle",
                           "After each action command, guard and Stylish move, in every battle, a note shows how many "
                           "frames early or late you were.",
                           0, "dojo_feedback", "dojo timing frames feedback action command guard superguard");

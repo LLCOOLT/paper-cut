@@ -15,6 +15,7 @@
 #include "port/mod_host.h"
 #include "port/enemy_variant.h"
 #include "port/pm64.h"
+#include "port/postgame_extra.h"
 #include "port/pm64_enemy.h"
 #include "port/pm64_foes.h"
 #include "port/replay.h"
@@ -22,6 +23,9 @@
 #include "port/stats.h"
 #include "port/room_thumbs.h"
 #include "port/scrapbook.h"
+#include "port/seals.h"
+#include "port/pit_return.h"
+#include "port/side_jobs.h"
 #include "port/tr.h"
 #include "battle/battle_monosiri.h"
 #include "data/item_data.h"
@@ -77,11 +81,7 @@ static int lineCols(int cols, int pageLines, int lines) {
  * it). The text's own <p> starts a page; its <k> before one, or at its end,
  * is kept; other tags are copied and take no room. One long line ran off
  * the bubble's edge, and a bare <p> without its <k> made no page. */
-static const char* gameLayout(const char* in, int cols, int pageLines) {
-    static char out[2][2048]; /* (a Japanese letter is three bytes) */
-    static int which;
-    char* o = out[which ^= 1];
-    const size_t size = sizeof(out[0]);
+static void layoutInto(char* o, size_t size, const char* in, int cols, int pageLines) {
     size_t n = 0;
     int line = 0, lines = 1, wait = 0, prevCjk = 0;
     /* A Japanese text written with its words apart (the JP font's own forms: "Paper Cutの　せつめい") keeps them
@@ -236,6 +236,336 @@ static const char* gameLayout(const char* in, int cols, int pageLines) {
 #undef PUT
 #undef IDEO_SPACE
     o[n] = '\0';
+}
+
+/* --- pages at sentence ends --- */
+
+/* A laid-out piece's size: its lines, its last line's columns, and whether it ran past one page */
+typedef struct {
+    int lines, lastCols, over;
+} LaidSize;
+
+static LaidSize laidSize(const char* in, size_t len, int cols, int pageLines) {
+    static char piece[2048], laid[2560];
+    LaidSize s = {1, 0, 0};
+    const char* p;
+    if (len >= sizeof(piece)) {
+        len = sizeof(piece) - 1;
+    }
+    memcpy(piece, in, len);
+    piece[len] = '\0';
+    layoutInto(laid, sizeof(laid), piece, cols, pageLines);
+    s.over = strstr(laid, "<p>") != NULL;
+    for (p = laid; *p != '\0';) {
+        if (*p == '\n') {
+            s.lines++;
+            s.lastCols = 0;
+            while (*p == '\n') { /* (a tag's extra line break is no line) */
+                p++;
+            }
+        } else if (*p == '<') {
+            const char* end = strchr(p, '>');
+            p = end != NULL ? end + 1 : p + strlen(p);
+        } else {
+            if ((unsigned char)*p >= 0xE0) {
+                s.lastCols += 2;
+            } else if (((unsigned char)*p & 0xC0) != 0x80) {
+                s.lastCols++;
+            }
+            p++;
+        }
+    }
+    return s;
+}
+
+/* p starts one of the list's three-byte UTF-8 letters */
+static int isAny3(const char* p, const char* list) {
+    for (; *list != '\0'; list += 3) {
+        if (memcmp(p, list, 3) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* (UTF-8's 。 、 」 of the menus' Japanese, as bytes: patterns looked for in text that has them, which is drawn
+ * whole in the bundled Noto font, never in the game's, which has none of them) font_chars: off */
+#define JP_ENDS "\xE3\x80\x82\xEF\xBC\x81\xEF\xBC\x9F"     /* the JP full stop, ! and ? */
+#define JP_CLOSERS "\xE3\x80\x8D\xE3\x80\x8F\xEF\xBC\x89" /* the JP closing quotes and bracket */
+#define JP_COMMA "\xE3\x80\x81"
+/* font_chars: on */
+
+/* Whether a page may end after the letter ending at text[i] (tags may follow it up to next, the byte after the
+ * candidate: a space or the next letter): 2 after a sentence's end (". ! ?", a ": " before a capital, the JP
+ * full stop, ! and ?), 1 after a clause's (", ;" and the JP comma), 0 between two words; -1 nowhere. */
+static int breakKind(const char* text, size_t i, size_t next, size_t len) {
+    const unsigned char after = next < len ? (unsigned char)text[next] : 0;
+    const size_t letterEnd = i;
+    if (i == 0 || next >= len) {
+        return -1;
+    }
+    /* back over closing quotes and brackets */
+    while (i > 0 && (text[i - 1] == '"' || text[i - 1] == '\'' || text[i - 1] == ')')) {
+        i--;
+    }
+    while (i >= 3 && isAny3(text + i - 3, JP_CLOSERS)) {
+        i -= 3;
+    }
+    if (i >= 3 && isAny3(text + i - 3, JP_ENDS)) {
+        return 2;
+    }
+    if (i >= 3 && memcmp(text + i - 3, JP_COMMA, 3) == 0) {
+        return 1;
+    }
+    if (after != ' ' && after != '\n') {
+        /* unspaced Japanese: between any two letters */
+        return (unsigned char)text[letterEnd - 1] >= 0x80 && after >= 0xE0 ? 0 : -1;
+    }
+    if (i == 0) {
+        return 0;
+    }
+    {
+        size_t j = next, wordStart = i, k;
+        unsigned char first;
+        int digits = 0, number = 1;
+        /* the next word's first letter */
+        while (j < len && (text[j] == ' ' || text[j] == '\n')) {
+            j++;
+        }
+        first = j < len ? (unsigned char)text[j] : 0;
+        if (first == '"' || first == '\'' || first == '(') {
+            first = j + 1 < len ? (unsigned char)text[j + 1] : 0;
+        }
+        while (wordStart > 0 && text[wordStart - 1] != ' ' && text[wordStart - 1] != '\n') {
+            wordStart--;
+        }
+        switch (text[i - 1]) {
+        case '!':
+        case '?':
+            return first >= 'a' && first <= 'z' ? 0 : 2;
+        case '.': {
+            /* not an initial ("Zess T."), a title ("Mr.") or a trail-off before a small letter ("Hmm... so") */
+            static const char* const kTitles[] = {"Mr", "Mrs", "Ms", "Dr", "St", "Jr", "vs", "Prof", "Gen", "Lt"};
+            const size_t word = i - 1 - wordStart;
+            size_t t;
+            if (first >= 'a' && first <= 'z') {
+                return 0;
+            }
+            if (word == 1 && text[wordStart] >= 'A' && text[wordStart] <= 'Z') {
+                return 0;
+            }
+            for (t = 0; t < sizeof(kTitles) / sizeof(kTitles[0]); t++) {
+                if (strlen(kTitles[t]) == word && memcmp(text + wordStart, kTitles[t], word) == 0) {
+                    return 0;
+                }
+            }
+            return 2;
+        }
+        case ':':
+            return first >= 'A' && first <= 'Z' ? 2 : 1;
+        case ',':
+        case ';':
+            return 1;
+        default:
+            break;
+        }
+        /* a number and the word after it stay together ("0 coins"), as on a line */
+        for (k = wordStart; k < letterEnd; k++) {
+            digits += text[k] >= '0' && text[k] <= '9';
+            number = number && ((text[k] >= '0' && text[k] <= '9') || text[k] == ',' || text[k] == '.' ||
+                                text[k] == '/');
+        }
+        if (number && digits > 0 && first >= 'A' && first < 0x80) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* the byte after a page break's spaces */
+static size_t skipSpaces(const char* text, size_t at, size_t len) {
+    while (at < len && (text[at] == ' ' || text[at] == '\n')) {
+        at++;
+    }
+    return at;
+}
+
+/* the candidates in text[0..len), outside tags: their offsets and kinds */
+#define MAX_BREAKS 512
+static int findBreaks(const char* text, size_t len, size_t* at, signed char* kind) {
+    const int spaced = strstr(text, "\xE3\x80\x80") != NULL;
+    int count = 0;
+    size_t i = 0;
+    while (i < len && count < MAX_BREAKS) {
+        size_t j;
+        int k;
+        if (text[i] == '<') {
+            const char* end = memchr(text + i, '>', len - i);
+            i = end != NULL ? (size_t)(end - text) + 1 : len;
+            continue;
+        }
+        i++;
+        while (i < len && ((unsigned char)text[i] & 0xC0) == 0x80) {
+            i++; /* (a letter's continuation bytes) */
+        }
+        /* a break after the tags that follow the letter ("Hi!<wait 250> Bye": the wait stays on its page) */
+        j = i;
+        while (j < len && text[j] == '<') {
+            const char* end = memchr(text + j, '>', len - j);
+            if (end == NULL) {
+                break;
+            }
+            j = (size_t)(end - text) + 1;
+        }
+        if (j >= len || (j > i && text[j] != ' ' && text[j] != '\n')) {
+            continue;
+        }
+        k = breakKind(text, i, j, len);
+        if (k == 0 && spaced && j < len && (unsigned char)text[j] >= 0xE0 && memcmp(text + j, "\xE3\x80\x80", 3) != 0) {
+            continue; /* (a Japanese text with its words apart: between words only, as its lines) */
+        }
+        if (k >= 0 && (count == 0 || at[count - 1] != j)) {
+            at[count] = j;
+            kind[count] = (signed char)k;
+            count++;
+        }
+    }
+    return count;
+}
+
+/* the break between two pages (one more line break after a tag: msgAnalize takes it as the tag's) */
+static size_t putPageBreak(char* o, size_t n, size_t size) {
+    const char* brk = n > 0 && o[n - 1] == '>' ? "\n\n<k>\n<p>\n" : "\n<k>\n<p>\n";
+    if (n + strlen(brk) + 1 < size) {
+        memcpy(o + n, brk, strlen(brk));
+        n += strlen(brk);
+    }
+    return n;
+}
+
+static size_t putText(char* o, size_t n, size_t size, const char* text) {
+    const size_t l = strlen(text);
+    if (n + l + 1 < size) {
+        memcpy(o + n, text, l);
+        n += l;
+    }
+    o[n] = '\0';
+    return n;
+}
+
+/* One text with no <p> or <k> of its own, as pages: each page ends where a sentence does (one that ends on
+ * the page's line 2 or 3), else at a clause's or the last line's end; the rest of a sentence carried to the
+ * next page is never a word or two (the page before gives it a line's end instead). The pages, laid out, to o. */
+static void pagesInto(char* o, size_t size, const char* text, int cols, int pageLines) {
+    static size_t at[MAX_BREAKS];
+    static signed char kind[MAX_BREAKS];
+    static char laid[2560], piece[2048];
+    const size_t len = strlen(text);
+    const int count = findBreaks(text, len, at, kind);
+    const int minLines = pageLines >= 3 ? pageLines - 1 : 1;
+    size_t pos = skipSpaces(text, 0, len), n = 0;
+    o[0] = '\0';
+    while (pos < len) {
+        size_t end = len, plen;
+        if (laidSize(text + pos, len - pos, cols, pageLines).over) {
+            int best = -1, clause = -1, fit = -1, i;
+            for (i = 0; i < count; i++) {
+                LaidSize s;
+                if (at[i] <= pos) {
+                    continue;
+                }
+                s = laidSize(text + pos, at[i] - pos, cols, pageLines);
+                if (s.over) {
+                    break;
+                }
+                fit = i;
+                if (kind[i] == 2 && s.lines >= minLines) {
+                    best = i;
+                } else if (kind[i] == 1 && s.lines >= minLines) {
+                    clause = i;
+                }
+            }
+            if (best < 0) {
+                /* no sentence ends on the page: a clause's end, else the last word that fits; then the
+                   sentence's rest on the next page at least ~12 columns, pulled down from this page */
+                int b = clause >= 0 ? clause : fit;
+                if (b >= 0) {
+                    int sentEnd = b + 1;
+                    while (sentEnd < count && kind[sentEnd] != 2) {
+                        sentEnd++;
+                    }
+                    for (;;) {
+                        const size_t from = skipSpaces(text, at[b], len);
+                        const size_t to = sentEnd < count ? at[sentEnd] : len;
+                        const LaidSize rest = laidSize(text + from, to - from, cols, pageLines);
+                        if (rest.lines > 1 || rest.lastCols >= 12 || b == 0 || at[b - 1] <= pos ||
+                            laidSize(text + pos, at[b - 1] - pos, cols, pageLines).lines < minLines) {
+                            break;
+                        }
+                        b--;
+                    }
+                }
+                best = b;
+            }
+            if (best >= 0) {
+                end = at[best];
+            }
+            /* (else one word longer than a page: the plain layout pages it) */
+        }
+        plen = end - pos < sizeof(piece) ? end - pos : sizeof(piece) - 1;
+        memcpy(piece, text + pos, plen);
+        piece[plen] = '\0';
+        layoutInto(laid, sizeof(laid), piece, cols, pageLines);
+        if (n > 0) {
+            n = putPageBreak(o, n, size);
+        }
+        n = putText(o, n, size, laid);
+        pos = skipSpaces(text, end, len);
+    }
+}
+
+/* the text laid out; speech (pageLines > 0) paged at sentence ends, each of the text's own <p> a page */
+static const char* gameLayout(const char* in, int cols, int pageLines) {
+    static char out[2][2048]; /* (a Japanese letter is three bytes) */
+    static char chunk[2048], laid[2048];
+    static int which;
+    char* o = out[which ^= 1];
+    const size_t size = sizeof(out[0]);
+    size_t n = 0;
+    int wait = 0;
+    if (pageLines <= 0) {
+        layoutInto(o, size, in, cols, pageLines);
+        return o;
+    }
+    o[0] = '\0';
+    for (;;) {
+        /* one of the text's own pages, without its <k>s (one after the last <p>: a <k> at the end) */
+        const char* p = strstr(in, "<p>");
+        const size_t clen = p != NULL ? (size_t)(p - in) : strlen(in);
+        size_t c = 0, i;
+        wait = 0;
+        for (i = 0; i < clen && c + 1 < sizeof(chunk); i++) {
+            if (in[i] == '<' && i + 2 < clen && in[i + 1] == 'k' && in[i + 2] == '>') {
+                wait = 1;
+                i += 2;
+                continue;
+            }
+            chunk[c++] = in[i];
+        }
+        chunk[c] = '\0';
+        pagesInto(laid, sizeof(laid), chunk, cols, pageLines);
+        if (n > 0) {
+            n = putPageBreak(o, n, size);
+        }
+        n = putText(o, n, size, laid);
+        if (p == NULL) {
+            break;
+        }
+        in = p + 3;
+    }
+    if (wait) {
+        n = putText(o, n, size, "\n<k>");
+    }
     return o;
 }
 
@@ -424,11 +754,22 @@ void portBattlexVariantTexts(int kind, const char* name, const char* tattle) {
     if (t == NULL) {
         return;
     }
+    /* (none: the kind's own again. A kind of Paper Cut's own keeps its name and Tattle in the post-game's lists
+       (Prince Mush's "pc_un_mush", the Pit's Whacka): those are set again, never left cleared, or the bout read
+       "missing 'pc_un_mush'" as his tinted variant spawned with no name of its own, b2_prince_mush) */
     if (t->enemyTag != NULL) {
-        portModsSetMessage(t->enemyTag, name != NULL && name[0] != 0 ? name : NULL);
+        if (name != NULL && name[0] != 0) {
+            portModsSetMessage(t->enemyTag, name);
+        } else if (!portPgRestoreText(t->enemyTag)) {
+            portModsSetMessage(t->enemyTag, NULL);
+        }
     }
     if (t->tattleBtlTag != NULL) {
-        portModsSetMessage(t->tattleBtlTag, tattle != NULL && tattle[0] != 0 ? tattleLayout(tattle) : NULL);
+        if (tattle != NULL && tattle[0] != 0) {
+            portModsSetMessage(t->tattleBtlTag, tattleLayout(tattle));
+        } else if (!portPgRestoreText(t->tattleBtlTag)) {
+            portModsSetMessage(t->tattleBtlTag, NULL);
+        }
     }
 }
 
@@ -525,7 +866,9 @@ static NpcSetupInfo sMerchantSetup[] = {
 static EVT_BEGIN(merchant_spawn)
     CALL(evt_npc_entry, STRING(MERCHANT), STRING("c_kinopio"))
     CALL(evt_npc_set_tribe, STRING(MERCHANT), STRING("\x83\x4C\x83\x6D\x83\x73\x83\x49"))
-    CALL(evt_npc_set_position, STRING(MERCHANT), -235, 0, 160)
+    /* (the plaza's west half before the curb, beside the stalls but not in them: at -235 0 160 he stood inside the
+       first stall's seller, ロテン１ at -239 0 150, placement rows place_gor_01) */
+    CALL(evt_npc_set_position, STRING(MERCHANT), -330, 0, 180)
     CALL(evt_npc_set_ry, STRING(MERCHANT), 90)
     CALL(evt_npc_setup, PTR(sMerchantSetup))
     CALL(evt_npc_set_anim, STRING(MERCHANT), STRING("S_1"))
@@ -603,6 +946,9 @@ void portBattlexInit(void) {
     portBattlexHooks();
     portRecapInit(); /* the battle recap and the lifetime stats (port/include/port/stats.h) */
     portScrapbookInit(); /* the Scrapbook and the Adventure in numbers (port/include/port/scrapbook.h) */
+    portSealsInit(); /* challenge seals (port/include/port/seals.h) */
+    portPitReturnInit(); /* back to your Pit floor (port/include/port/pit_return.h) */
+    portSideJobsInit(); /* side jobs in the world (port/include/port/side_jobs.h) */
     portRoomThumbsInit(); /* the rooms' small pictures for fast travel's map (port/include/port/room_thumbs.h) */
     portBadgeBuilderInit(); /* the badge builder's combined badges (port/include/port/badge_builder.h) */
 }

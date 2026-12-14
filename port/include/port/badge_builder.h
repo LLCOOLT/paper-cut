@@ -51,7 +51,8 @@ enum {
     PORT_COMBO_EMPTY,       /* split: a combined badge whose pair the save doesn't have */
 };
 /* the wear checks (pouchEquipBadgeIndex, win_badge.c) */
-enum { PORT_COMBO_WEAR_OK = 0, PORT_COMBO_WEAR_CAP, PORT_COMBO_WEAR_TWICE };
+/* (PORT_COMBO_WEAR_RULE: the run rule No badges is on, port/run_rules.h: no badge at all) */
+enum { PORT_COMBO_WEAR_OK = 0, PORT_COMBO_WEAR_CAP, PORT_COMBO_WEAR_TWICE, PORT_COMBO_WEAR_RULE };
 
 /* the setting on (the page's rows show; online it says why it's closed) */
 int portBadgeComboSettingOn(void);

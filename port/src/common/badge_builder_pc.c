@@ -3,6 +3,7 @@
  * and the setting turned off splitting them all back. Its statics are read again from the save (the slots'
  * words): nothing here needs to be in a save state. */
 #include "port/badge_builder.h"
+#include "port/run_rules.h"
 #include "port/labs.h"
 #include "port/battlex.h"
 #include "port/replay.h"
@@ -63,7 +64,7 @@ int portBadgeComboSettingOn(void) {
 
 /* the effects: the setting on, and no other game linked (another game's slots hold other pairs) */
 static int effectsOn(void) {
-    return settingOn() && !portStateSyncLinked();
+    return settingOn() && !portStateSyncOn();
 }
 
 int portBadgeComboActive(void) {
@@ -454,6 +455,9 @@ int portBadgeComboWearCheck(int id) {
     const PouchData* p = pouchGetPtr();
     const int slot = portBadgeComboIs(id);
     int fx[2] = {0, 0}, nfx, i, k;
+    if (p != NULL && portRunRulesNoBadges()) {
+        return PORT_COMBO_WEAR_RULE; /* (the run rule No badges: none at all) */
+    }
     if (p == NULL || !effectsOn()) {
         return PORT_COMBO_WEAR_OK; /* (resting: they do nothing) */
     }
@@ -502,7 +506,9 @@ int portBadgeComboWearRefused(int id) {
     sRefusedWhy = why;
     sRefusedLeft = 120;
     say("not worn: 0x%x (%s)", id,
-        why == PORT_COMBO_WEAR_CAP ? "combined badges worn at most" : "an effect that works once, twice");
+        why == PORT_COMBO_WEAR_CAP    ? "combined badges worn at most"
+        : why == PORT_COMBO_WEAR_RULE ? "the run rule No badges"
+                                      : "an effect that works once, twice");
     return 1;
 }
 

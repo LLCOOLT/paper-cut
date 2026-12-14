@@ -7,8 +7,7 @@
  *   1-7     the Thousand-Year Door partner's own model (the Party tab's, win_party.c, walking as it does there);
  *   8+p     Paper Mario 64 partner p on his host's model, as the field draws him (the ROM's sprite, or his TTYD look:
  *           portPm64DrawPoseAs); none without the ROM;
- *   17+k    Pixl k's own model from the linked Super Paper Mario disc (portSpmPixlModelFile); none without it;
- *   a Play as pick's partner slot: Mario's own model, standing.
+ *   17+k    Pixl k's own model from the linked Super Paper Mario disc (portSpmPixlModelFile); none without it.
  * The models are the game's own poses (animPoseEntry), made as one is first pointed at and let go when the wheel has
  * closed (portWheelPreviewRelease); a pose the game freed meanwhile (a room change) is made again. */
 

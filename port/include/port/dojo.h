@@ -80,6 +80,9 @@ void portDojoBattleFrame(struct BattleWork* wp);
 /* BattleActionCommandResult, around the command's result callback. */
 void portDojoBeforeResult(struct BattleWork* wp);
 void portDojoAfterResult(struct BattleWork* wp);
+/* Try a badge before you buy (port/include/port/badge_try.h): kind non-NULL while a try's battle runs (the dummy
+ * drives itself as the dojo's, Mario's HP is not refilled), hint its notice at the top; NULL ends it */
+void portDojoSetTry(const void* kind, const char* hint);
 /* BattleActionCommandCheckDefence, judged (before its pad record is cleared). */
 void portDojoGuardJudged(struct BattleUnit* unit, struct BattleWeapon* weapon, int normal, int superguard, int mash,
                          const struct BattleWorkPad* pad, int result);
@@ -116,7 +119,34 @@ typedef struct PortDojoSetup {
     int attacks; /* PORT_DOJO_DUMMY_* */
     int partner; /* the first partner out: 0 none, 1-7 the game's party ids */
     int everyMove; /* lend every partner (at Ultra rank), the jump and hammer badges and all Star Powers */
+    /* ballot 2 #44, a boss's attack: practice 1 practises one attack of a boss you've faced, again and again, in
+       that boss's own fight on its own stage (boss: portDojoBossName's index; move: portDojoBossMove's), instead
+       of a Glitz Pit fighter (practice 0, dummy) */
+    int practice;
+    int boss;
+    int move;
 } PortDojoSetup;
+
+/* Practise a boss's attack (ballot 2 #44). The bosses are the story's sixteen fights, in story order (the boss
+ * rush's); a boss is listed once its Guard notes (port/include/port/guard_notes.h) hold one of its moves, and its
+ * moves are the ones seen there (each once by name). In the dojo's fight the boss never falls once the unit that
+ * makes that move is out (a later form's attack waits for that form: the fight plays as the story's until then),
+ * Mario's side fills up every turn, and the boss makes only that attack, as Dummy attacks says. Its moves are
+ * found in its own scripts (dojo_aurora.c: the attack's own script, from the boss's attack script down) by the
+ * move's weapon, so the attack runs as the game runs it, outside of its turn order. */
+int portDojoBossCount(void);           /* the story's bosses (16); one is faced while it has moves */
+const char* portDojoBossName(int b);   /* its name (the game's, UTF-8; English with no game) */
+int portDojoBossMoveCount(int b);      /* its moves seen (0: not faced yet) */
+/* the next faced boss from b in steps of dir (-1, 1; 0: b itself if faced), -1 when none is */
+int portDojoBossStep(int b, int dir);
+const char* portDojoBossMoveName(int b, int i); /* the move's English name (a portTr key) */
+/* the boss being practised's notice: 1 while its attack waits for a later form */
+int portDojoBossWaiting(void);
+/* dojo_pc.c's battle frame calls this one (dojo_aurora.c sets it) in a boss's fight */
+struct BattleWork;
+void portDojoSetBossFrame(void (*frame)(struct BattleWork* wp));
+/* Defend chosen this turn by Mario or the partner (Dummy attacks: On Defend) */
+int portDojoDefendChosen(struct BattleWork* wp);
 /* The dummies: the Glitz Pit's fighters (their names in the game's text when
  * a game runs, as UTF-8; English otherwise). */
 int portDojoDummyCount(void);

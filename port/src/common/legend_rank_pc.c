@@ -100,7 +100,7 @@ static int setting(void) {
 
 int portLegendOn(void) {
     static int sWas = -1;
-    const int on = setting() && portLabOn("legend_rank") && !portConsoleAccurate() && !portStateSyncLinked();
+    const int on = setting() && portLabOn("legend_rank") && !portConsoleAccurate() && !portStateSyncOn();
     if (on != sWas) {
         /* turned on or off in play (its row, Console-accurate, a session joined): a Legend partner's max HP
            follows at once, not at the next level-up or badge change (pouchRevisePartyParam asks again: sWas
@@ -148,7 +148,7 @@ void portLegendSetRank(int party, int rank) {
 /* in the player's language, in the game's encoding (English online, as every game of a session reads alike) */
 static const char* tr(const char* english) {
 #ifdef TTYD_BACKEND_AURORA
-    if (portStateSyncLinked()) {
+    if (portStateSyncOn()) {
         return english;
     }
     return portTrGame(english);

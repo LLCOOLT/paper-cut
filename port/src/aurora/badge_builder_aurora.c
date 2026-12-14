@@ -108,6 +108,8 @@ static void setTexts(void) {
     }
     snprintf(buf, sizeof(buf), trUtf8("At most %d combined badges can be worn at once."), PORT_BADGE_COMBO_WORN_MAX);
     portModsSetMessage("pc_combo_wear_cap", portGameLayout(buf, DESC_COLS, 0));
+    portModsSetMessage("pc_combo_wear_rule",
+                       portGameLayout(trUtf8("The No badges rule is on: no badge can be worn."), DESC_COLS, 0));
     portModsSetMessage("pc_combo_wear_twice",
                        portGameLayout(trUtf8("A combined badge worn already has this effect, and it works only once."),
                                       DESC_COLS, 0));
@@ -115,7 +117,10 @@ static void setTexts(void) {
 
 const char* portBadgeComboWearMsg(int selected) {
     const int why = portBadgeComboWearWhy(selected);
-    return why == PORT_COMBO_WEAR_CAP ? "pc_combo_wear_cap" : why == PORT_COMBO_WEAR_TWICE ? "pc_combo_wear_twice" : NULL;
+    return why == PORT_COMBO_WEAR_CAP     ? "pc_combo_wear_cap"
+           : why == PORT_COMBO_WEAR_TWICE ? "pc_combo_wear_twice"
+           : why == PORT_COMBO_WEAR_RULE  ? "pc_combo_wear_rule"
+                                          : NULL;
 }
 
 /* the texts again when a pair or the language changed */

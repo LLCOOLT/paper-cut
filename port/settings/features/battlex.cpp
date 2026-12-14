@@ -10,7 +10,9 @@
 // The badge maker's effects are settings (the online host sends them); the
 // names are kept in <user>/badges.txt, the Enemy maker's list in
 // <user>/enemies.txt (a code a line).
+#include "port/battle_aids.h" // (portBattleHudDown)
 #include "port/battlex.h"
+#include "port/battle_maker.h"
 #include "port/companion_menu.h"
 #include "port/enemy_variant.h"
 #include "port/pause_forms.h"
@@ -920,13 +922,19 @@ void overlay(int pageOpen) {
 void goalNotice() {
   int daily = 0, turn = 0, maxTurns = 0;
   const int puzzle = portPuzzleActive(&daily, &turn, &maxTurns);
-  if (puzzle >= 0 && !portOverlayStepAside()) { // (not over a speech bubble's words)
+  // (not over a speech bubble's words; and as the game's HUD, down through an attack and its action command, whose
+  // button picture it sat on, and through the battle's end: Star Points and the results)
+  if (puzzle >= 0 && !portOverlayStepAside() && !portBattleHudDown()) {
     const PortPuzzleInfo* p = portPuzzleActiveMaster() ? portPuzzleMasterInfo(puzzle) : portPuzzleInfo(puzzle);
     char a[160], b[300], c[120];
     // (each part in the game's encoding, portTrGame: from UTF-8 the JP release's notice was all "???", J1
     // lab_this_week_look_ja 02_puzzle)
-    std::snprintf(a, sizeof(a), "%s%d. %s%s", daily ? portTrGame("Today's puzzle: ") : "", puzzle + 1,
-                  portTrGame(p->name), portPuzzleActiveMaster() ? portTrGame(" (Master)") : "");
+    if (puzzle == portPuzzleMadeIndex()) { // (the battle maker's: its own name, no number)
+      std::snprintf(a, sizeof(a), "%s", portTrGame(p->name));
+    } else {
+      std::snprintf(a, sizeof(a), "%s%d. %s%s", daily ? portTrGame("Today's puzzle: ") : "", puzzle + 1,
+                    portTrGame(p->name), portPuzzleActiveMaster() ? portTrGame(" (Master)") : "");
+    }
     std::snprintf(b, sizeof(b), portTrGame("%s  Turn %d of %d"), goalGame(p).c_str(), turn < 1 ? 1 : turn, maxTurns);
     std::string text = std::string(a) + "\n" + b;
     if (portPuzzleProgress(portTrGame, c, sizeof(c)) > 0) {
@@ -992,3 +1000,11 @@ struct Register {
 } sRegister;
 
 } // namespace
+
+// Your creations as a mod (creations.cpp): enemies joined into enemies.txt, read again and armed
+void portEnemyMakerReload();
+void portEnemyMakerReload() {
+  sFoesRead = false;
+  sFoes.clear();
+  readFoes();
+}

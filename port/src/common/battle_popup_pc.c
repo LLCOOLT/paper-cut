@@ -130,6 +130,15 @@ static void disp(CameraId camId, void* param) {
         h = 24.0f * POPUP_SCALE + 8.0f;
         x0 = screen.x - w * 0.5f - 10.0f;
         {
+            const f32 edge = portUiSafeHalfWidth() - 4.0f; /* (kept on the picture at any aspect) */
+            if (x0 + w + 20.0f > edge) {
+                x0 = edge - w - 20.0f;
+            }
+            if (x0 < -edge) {
+                x0 = -edge;
+            }
+        }
+        {
             const f32 above = p->icon >= 0 ? 48.0f : 0.0f; /* (its icon over it is part of it) */
             for (k = 0; k < n; k++) {
                 if (x0 < boxes[k][1] && x0 + w + 20.0f > boxes[k][0] && top + 4.0f + above > boxes[k][3] &&
@@ -161,7 +170,7 @@ static void disp(CameraId camId, void* param) {
             const unsigned ink = ((unsigned)p->color.r << 24 | (unsigned)p->color.g << 16 | (unsigned)p->color.b << 8) |
                                  alpha;
             portUiWindowKind(PORT_UI_WIN_BATTLE, x0, top + 4.0f, w + 20.0f, h, PORT_UI_WHITE, (f32)alpha / 255.0f);
-            portUiText(screen.x, top, POPUP_SCALE, ink, PORT_UI_CENTRE, 0.0f, p->text);
+            portUiText(x0 + 10.0f + w * 0.5f, top, POPUP_SCALE, ink, PORT_UI_CENTRE, 0.0f, p->text);
         }
     }
     portRandSetState(seed);

@@ -21,10 +21,12 @@
 #include "battle/battle.h"
 #include "battle/battle_ac.h"
 #include "battle/battle_unit.h"
+#include "battle/ac/ac_table.h"
 #include "battle/ac/ac_timing_a.h"
 #include "icon_ids.h"
 #include "mario/mariost.h"
 #include "port/ac_cue.h"
+#include "port/enemy_variant.h"
 #include "port/labs.h"
 #include "port/rules.h"
 #include "port/dojo.h"
@@ -95,7 +97,17 @@ static int sLag[3] = {0, 4, 4}; /* judgement after the landing, by kind (learned
  * cued from the default (or from whichever kind came first), 4 frames off,
  * and a test's timed guard (an online guest's TTYD_P1_PRESS=a@ac, b@ac~2)
  * pressed after the hit or too early for a Superguard's 3 frames */
-static s8 sLagOf[3][256] = {[2] = {[UNIT_GOOMBA] = 0 + 1, [UNIT_SPIKY_GOOMBA] = 4 + 1}};
+#define LAG_KEY 32 /* (a lag kept as lag + LAG_KEY: 0 not yet, and a guard judged before the landing, a PM64 enemy's
+                      drawn body touching first (gPortAcCueJudgeBack), negative) */
+static s8 sLagOf[3][256] = {[2] = {[UNIT_GOOMBA] = 0 + LAG_KEY, [UNIT_SPIKY_GOOMBA] = 4 + LAG_KEY}};
+static s8 sLagOfPm64[3][64]; /* (the same for a PM64 enemy in a TTYD one's place, by the PM64 enemy: its drawn body
+                                 lands when it lands, not when the host's model would) */
+static s8* lagSlot(int kind, const BattleUnit* u) {
+    const PortEnemyVariant* v = portEnemyVariantOf(u);
+    return v != NULL && v->pm64 > 0 ? &sLagOfPm64[kind][v->pm64 & 63] : &sLagOf[kind][u->currentKind & 0xFF];
+}
+int gPortAcCueJudgeBack; /* the judgement being made counts as this many frames earlier (battle_ac.c: a PM64 enemy's
+                            guard read from its visible contact, port/include/port/pm64_foes.h) */
 static int sTest = -1;
 static BattleUnit* sDoneUnit; /* judged last: its bounce away is no new attack */
 static u32 sDoneUntil;
@@ -203,6 +215,19 @@ int portPressCueButtons(unsigned* hold, unsigned* tap) {
         *tap = ac->params[0] == 0 ? 0x20 : 0x100;
     }
     return *hold != 0 || *tap != 0;
+}
+
+u32 battleAcButtonDownNext(BattleWork* work); /* ac_button_down.c */
+unsigned portPressCueShown(void) {
+    /* (ac_button_down.c: the button the row wants next, as pad bits: a test pressing the buttons shown at a person's
+       pace, "shown+mash4": Sushie's Tidal Wave) */
+    BattleWork* wp = _battleWorkPointer;
+    const BattleActions* ac = wp != NULL ? &wp->actionCommands : NULL;
+    if (ac == NULL || ac->maincb != battleAcMain_ButtonDown || ac->acUnit == NULL || ac->acUnit->alliance != 0 ||
+        ac->acState < 1000 || ac->acState > 1002) {
+        return 0;
+    }
+    return (unsigned)battleAcButtonDownNext(wp);
 }
 
 unsigned portPressCueMash(void) {
@@ -414,6 +439,10 @@ static void acHaptics(BattleWork* wp) {
             }
             if (in) {
                 zoneSaid(1);
+                if (!sAcTargetIn[i] && portPressCueWanted()) {
+                    /* (a test's press as each light comes on, A@zone: the PM64 three-chances moves, Mini-Egg) */
+                    portPressCue(localPort(portSecondPlayerPlayerFor(ac->acUnit, 0)), PORT_PRESS_CUE_ZONE, 0);
+                }
             }
             sAcTargetIn[i] = (u8)in;
         }
@@ -546,7 +575,7 @@ void* portAcCueDefender(void) {
 
 static void attackJudged(void) {
     if (sAtk != NULL) {
-        const int lag = (int)(VIGetRetraceCount() - sAtkAt);
+        const int lag = (int)(VIGetRetraceCount() - sAtkAt) - gPortAcCueJudgeBack;
         if (lag > 0 && lag < 0x7FFF) {
             sAtk->lag[1] = sAtk->lag[0];
             sAtk->lag[0] = (s16)lag;
@@ -581,11 +610,13 @@ static void attackCue(void) {
 void portAcCueJudged(int kind, int result) {
     if (kind == sKind && sLanded != 0 && sJudgeAt == 0) {
         /* learn when this kind is judged after a landing */
-        const int lag = (int)(VIGetRetraceCount() - sLanded);
-        if (lag >= 0 && lag < 30) {
-            sLag[kind] = lag;
+        const int lag = (int)(VIGetRetraceCount() - sLanded) - gPortAcCueJudgeBack;
+        if (lag >= -LAG_KEY + 1 && lag < 30) {
+            if (gPortAcCueJudgeBack == 0) {
+                sLag[kind] = lag; /* (the kinds' default: TTYD's own enemies) */
+            }
             if (sJumpUnit != NULL) {
-                sLagOf[kind][sJumpUnit->currentKind & 0xFF] = (s8)(lag + 1);
+                *lagSlot(kind, sJumpUnit) = (s8)(lag + LAG_KEY);
             }
         }
     }
@@ -712,8 +743,8 @@ void portAcCueUpdate(BattleWork* wp) {
     if (sKind != 0) {
         /* frames until the judgement, then until the ideal press (the
          * window's middle, before it) */
-        const int known = sLagOf[sKind][j->currentKind & 0xFF];
-        const int lag = known > 0 ? known - 1 : sLag[sKind];
+        const int known = *lagSlot(sKind, j);
+        const int lag = known > 0 ? known - LAG_KEY : sLag[sKind];
         const int toJudge = sJudgeAt != 0  ? (int)(sJudgeAt - VIGetRetraceCount())
                             : sLanded == 0 ? j->moveFrames + lag
                                            : lag - (int)(VIGetRetraceCount() - sLanded);

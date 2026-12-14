@@ -14,11 +14,13 @@
 #include "port/player_trouble.h"
 #include "port/rules.h"
 #include "port/settings.h"
+#include "port/ss_things.h"
 #include "port/stats.h"
 #include "port/results.h"
 #include "port/turn_replay.h"
 #include "port/wrapped.h"
 #include "port/directors_cut.h"
+#include "port/nostalgic.h"
 #include "battle/battle.h"
 #include "battle/battle_database_common.h"
 #include "data/item_data.h"
@@ -135,14 +137,15 @@ static int clampi(int v, int lo, int hi) {
 }
 
 int portItemIsBadge(int id) {
-    return id >= PORT_BADGE_SET_MIN && id < PORT_BADGE_SET_MIN + PORT_BADGE_SET_COUNT ||
+    return id >= PORT_BADGE_SET_MIN && id < PORT_BADGE_SET_MIN + PORT_BADGE_SET_COUNT || id == PORT_BADGE_NOSTALGIC ||
            id >= PORT_BADGE_CUSTOM_MIN && id < PORT_BADGE_CUSTOM_MIN + PORT_BADGE_CUSTOM_COUNT ||
            portPm64BadgeIndex(id) >= 0 || portBadgeComboIs(id) >= 0;
 }
 
 int portItemIsHeld(int id) {
     return (id >= PORT_DISH_MIN && id < PORT_DISH_MIN + PORT_DISH_COUNT) ||
-           portPm64FoodIs(id); /* (Tayce T.'s recipes: held with or without a ROM, so a save keeps them) */
+           portPm64FoodIs(id) || /* (Tayce T.'s recipes: held with or without a ROM, so a save keeps them) */
+           portSsThingIs(id); /* (Sticker Star's Things: the same) */
 }
 
 /* the badge maker's slots, read from the settings each frame (portBattlexFrame) */
@@ -203,6 +206,7 @@ void portItemsInit(void) {
     for (i = 0; i < PORT_BADGE_CUSTOM_COUNT; i++) {
         fillBadge(PORT_BADGE_CUSTOM_MIN + i, sCustom[i], sCustomIcon[i]);
     }
+    portNostalgicFill(); /* Nostalgic Tunes (port/nostalgic.h): Dazzle's, with another soundtrack on */
     for (i = 0; i < PORT_BADGE_SET_COUNT + PORT_BADGE_CUSTOM_COUNT; i++) {
         const int id = i < PORT_BADGE_SET_COUNT ? PORT_BADGE_SET_MIN + i : PORT_BADGE_CUSTOM_MIN + i - PORT_BADGE_SET_COUNT;
         snprintf(sMenuTags[i], sizeof(sMenuTags[i]), "pc_mn_%03x", id);
@@ -256,6 +260,7 @@ void portItemsInit(void) {
         d->battle_params = w;
     }
     portPm64FoodFill(); /* Paper Mario 64's dishes (pm64_food_pc.c) */
+    portSsThingsFill(); /* Sticker Star's Things (ss_things_pc.c) */
 }
 
 const char* portItemName(int id) {
@@ -268,6 +273,9 @@ const char* portItemName(int id) {
     if (id >= PORT_DISH_MIN && id < PORT_DISH_MIN + PORT_DISH_COUNT) { /* (Paper Mario's dishes: pm64_badges_aurora.c) */
         return kDishes[id - PORT_DISH_MIN].name;
     }
+    if (id == PORT_BADGE_NOSTALGIC) {
+        return "Nostalgic Tunes";
+    }
     return "";
 }
 
@@ -277,6 +285,9 @@ const char* portItemDescription(int id) {
     }
     if (id >= PORT_DISH_MIN && id < PORT_DISH_MIN + PORT_DISH_COUNT) { /* (Paper Mario's dishes: pm64_badges_aurora.c) */
         return kDishes[id - PORT_DISH_MIN].description;
+    }
+    if (id == PORT_BADGE_NOSTALGIC) {
+        return "Wear it to hear the game's own music again, in place of the soundtrack you chose.";
     }
     return "";
 }

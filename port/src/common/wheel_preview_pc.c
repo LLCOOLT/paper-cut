@@ -8,6 +8,7 @@
 #include "port/platform.h"
 #include "port/pm64.h"
 #include "port/spm.h"
+#include "port/superluigi.h"
 #include "port/ui_kit.h"
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
@@ -64,13 +65,6 @@ static const char* fileOf(int id, char* file, size_t size, const char** anim, fl
     int host = 0;
     *anim = "W_1";
     *scale = MENU_SCALE;
-    if (id >= 1 && id <= 7 && id == portPlayAsPartnerSlot()) {
-        /* (a partner as the pick: Mario in her partner slot, standing) */
-        *anim = "M_S_1";
-        *scale = 1.0f;
-        snprintf(file, size, "%s", "a_mario");
-        return file;
-    }
     if (id >= 1 && id <= 7) {
         host = id;
     } else if (pm64Of(id) != 0) {
@@ -87,6 +81,15 @@ static const char* fileOf(int id, char* file, size_t size, const char** anim, fl
         *anim = "S_1";
         *scale = 2.0f; /* (a Pixl about Mario's head's size beside him, as in the field) */
         snprintf(file, size, "%s", f);
+        return file;
+    } else if (id > LUIGI_WHEEL_BASE && id < LUIGI_WHEEL_BASE + PORT_SL_FRIENDS) {
+        /* Luigi's partner (port/include/port/superluigi.h): his own model and pose, as the Party tab's page has him */
+        const PortSlFriend* f = portSlGetFriend(id - LUIGI_WHEEL_BASE);
+        if (f == NULL || f->model == NULL) {
+            return NULL;
+        }
+        *anim = f->menuPose != NULL ? f->menuPose : "S_1";
+        snprintf(file, size, "%s", f->model);
         return file;
     }
     if (host < 1 || host > 7) {

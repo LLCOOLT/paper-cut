@@ -659,6 +659,13 @@ void portDojoSetDummyKind(const void* kind) {
     sDummyAttack = NULL;
 }
 
+/* a boss's fight (ballot 2 #44): dojo_aurora.c's frame for the boss's units */
+static void (*sBossFrame)(BattleWork* wp);
+
+void portDojoSetBossFrame(void (*frame)(BattleWork* wp)) {
+    sBossFrame = frame;
+}
+
 void portDojoSetAttacks(int attacks) {
     sAttacks = attacks;
 }
@@ -667,8 +674,20 @@ int portDojoAttacks(void) {
     return sAttacks;
 }
 
+/* a badge shop's try (port/include/port/badge_try.h): its dummy, without the dojo */
+static int sTry;
+static char sTryHint[320];
+
+void portDojoSetTry(const void* kind, const char* hint) {
+    sTry = kind != NULL;
+    sDummyKind = kind;
+    sDummyAttack = NULL;
+    sAttacks = PORT_DOJO_DUMMY_EVERY_TURN;
+    snprintf(sTryHint, sizeof(sTryHint), "%s", sTry && hint != NULL ? hint : "");
+}
+
 /* Defend chosen this turn by Mario or the partner */
-static int defendChosen(BattleWork* wp) {
+int portDojoDefendChosen(BattleWork* wp) {
     BattleUnit* m = BattleGetMarioPtr(wp);
     BattleUnit* p = BattleGetPartyPtr(wp);
     return (m != NULL && m->attackEventCode == btldefaultevt_Defend) ||
@@ -687,6 +706,10 @@ static void dojoUnits(BattleWork* wp) {
         if (u->alliance == 1 && sDummyKind != NULL && u->kindParams == sDummyKind) {
             /* never falls: its HP back after each hit */
             if (u->currentHp > 0 && u->currentHp < u->maxHp) {
+                if (sTry) {
+                    printf("[badge try] the dummy took %d damage\n", u->maxHp - u->currentHp);
+                    fflush(stdout);
+                }
                 u->currentHp = u->maxHp;
             }
             /* attacks when asked: its own script, or the game's "does nothing this turn" */
@@ -695,12 +718,15 @@ static void dojoUnits(BattleWork* wp) {
             }
             if (!(u->tokenFlags & TOKEN_FLAG_CURRENTLY_ACTING) && sDummyAttack != NULL) {
                 const int attack = sAttacks == PORT_DOJO_DUMMY_EVERY_TURN ||
-                                   (sAttacks == PORT_DOJO_DUMMY_ON_DEFEND && defendChosen(wp));
+                                   (sAttacks == PORT_DOJO_DUMMY_ON_DEFEND && portDojoDefendChosen(wp));
                 u->attackEventCode = attack ? sDummyAttack : btldefaultevt_Wait;
             }
         } else if (u->alliance == 0 && menu && u->currentHp > 0) {
-            /* Mario's side: full again for each turn's command */
-            u->currentHp = u->maxHp;
+            /* Mario's side: full again for each turn's command (a badge's try: FP alone, so a peril badge can be
+               tried; the pouch goes back after it) */
+            if (!sTry) {
+                u->currentHp = u->maxHp;
+            }
             if (u->currentKind == UNIT_MARIO) {
                 u->currentFp = u->maxFp;
             }
@@ -708,6 +734,9 @@ static void dojoUnits(BattleWork* wp) {
     }
     if (menu && pouch != NULL) {
         pouch->currentSP = pouch->maximumSP;
+    }
+    if (sBossFrame != NULL) {
+        sBossFrame(wp);
     }
 }
 
@@ -999,8 +1028,12 @@ void portDojoBattleFrame(BattleWork* wp) {
     if (sBattleFrames > 0 || (wp->flags & BATTLE_FLAG_COMMAND_INPUT)) {
         sBattleFrames++;
     }
-    if (sRunning) {
+    if (sRunning || sTry) {
         dojoUnits(wp);
+    }
+    if (sTry && !sRunning && sBattleFrames > 0 && sBattleFrames < HINT_FRAMES && sTryHint[0] != '\0') {
+        /* a badge's try: what it is and how it ends, at the top while the first command menu is up */
+        portUiPostNotice("dojo_badge_try", PORT_UI_AT_TOP, 0, sTryHint);
     }
     if (!portDojoWanted()) {
         sHaveVerdict = 0;
