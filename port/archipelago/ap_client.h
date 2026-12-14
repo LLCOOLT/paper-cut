@@ -6,6 +6,7 @@
 
 #include "port/json.h"
 
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -33,6 +34,9 @@ struct Settings {
   std::string slot;     // the player's name in the multiworld
   std::string password;
   std::string game;     // the game's name as its apworld has it
+  // the games to try next, in order, when the server says the slot plays another (InvalidGame): a slot of
+  // Paper Cut's own world after one of TTYD's
+  std::vector<std::string> otherGames;
   int itemsHandling = 0b111;
   std::vector<std::string> tags;
   std::string uuid; // this player's, the same every time ("" a new one per connection)
@@ -77,6 +81,11 @@ public:
   void stop();
   // on the game's thread: the queued packets, as callbacks
   void poll();
+  // before the game runs (the launcher): only the joining's own packets (RoomInfo's Connect, a refusal, the
+  // data package), no callbacks; the slot's Connected and all after it wait for the game's poll(). Without
+  // it a Connect from the launcher never went out: the server saw no player and the status said
+  // "connecting" for good
+  void pollJoin();
 
   Status status() const;
   std::string message() const; // why it failed, or where it is
@@ -96,6 +105,8 @@ public:
   // the server said no (a wrong password or slot): trying again won't help
   bool refused() const { return mRefused; }
   const std::string& seedName() const { return mSeedName; }
+  // the game this connection plays (Settings.game, or the one of otherGames the slot took)
+  const std::string& game() const { return mSettings.game; }
 
   std::string playerName(int slot) const;
   std::string itemName(int64_t id, int slot) const;
@@ -113,7 +124,10 @@ public:
 private:
   bool send(const port_json::Json& packet);
   void handle(const port_json::Json& cmd);
+  void sendConnect();
   void setStatus(Status s, std::string message);
+  // still connecting kConnectTimeoutMs after start(): stopped, and the status says so
+  void expire();
 
   // One connection's state, shared with its thread. The game never waits for that thread (one in a
   // name's lookup or a connect can take until the OS's timeout, tens of seconds): stop() marks it
@@ -136,8 +150,12 @@ private:
   int mSlot = 0, mTeam = 0;
   int mItemsHeld = 0; // the slot's items had so far (ReceivedItems: the next batch's index)
   bool mRefused = false;
+  bool mJoinHeld = false; // pollJoin() saw the slot's Connected: the game's poll() takes it from there
+  std::chrono::steady_clock::time_point mStartedAt{}; // the last start()'s; none: stopped
+  size_t mOtherGame = 0; // the otherGames tried so far
   std::string mSeedName;
-  std::set<int64_t> mMissing, mChecked;
+  std::set<int64_t> mMissing, mChecked, mPendingChecks;
+  bool mPendingGoal = false;
   int mHintPoints = 0, mHintCost = 0;
   std::map<std::string, int> mPermissions;
   std::map<int, std::string> mPlayers;       // slot -> alias

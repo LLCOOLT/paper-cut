@@ -10,6 +10,7 @@
 #include "port/statesync.h"
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
+#include "port/resume.h"
 #include "mario/mariost.h"
 #include "port/platform.h"
 #include "port/practice.h"
@@ -17,7 +18,12 @@ int portPracticeCanEdit(void); /* port/include/port/practice_tools.h (whose stat
 #include "port/stats.h"
 #include "port/costume.h"
 #include "port/area_maps.h"
+#include "port/sound_guide.h"
+#include "port/explore_aids.h"
 #include "port/pm64_media.h"
+#include "port/members.h" /* portMemberFileLoaded */
+#include "port/spm.h" /* portSpmPixlFileLoaded */
+#include "port/coop_mobj_hit.h" /* portKoopsBackFileLoaded */
 #include "port/settings.h"
 #include "port/shared_storage.h"
 #ifdef TTYD_BACKEND_AURORA
@@ -477,13 +483,17 @@ int portPracticeFileLoads(void) {
 void portPracticeFileLoaded(void) {
     sFileLoads++;
     sTainted = 0; /* its achievements, without the practice tools' changes */
+    portGlitzMatchPendingDrop(); /* (a match booked with no guard coming: port/resume.h) */
     portStateSyncHostWorldGone("a file loaded"); /* (a co-op guest's: the host's world no longer in memory) */
     portAchievementsFileLoaded();
     portStickersFileLoaded(); /* its stickers (sticker_pc.c) */
     portStatsFileLoaded(); /* its lifetime stats (port/include/port/stats.h) */
     portAreaMapsFileLoaded(); /* the area maps' rooms seen (port/include/port/area_maps.h) */
     portPm64FoodFileLoaded(); /* the Paper Mario dishes it has cooked (pm64_food_pc.c) */
+    portSpmPixlFileLoaded();  /* a save from before the Pixls were won from bosses keeps those it had (spm.h) */
+    portMemberFileLoaded();   /* a 0.6.0 save keeps the looks it showed (members.h) */
     portSharedStorageFileLoaded(); /* the shared box as last saved, and the file's place in it (shared_storage.h) */
+    portKoopsBackFileLoaded(); /* a file whose way to Hooktail Castle opened without Koops gets him (coop_mobj_hit.h) */
 #ifdef TTYD_BACKEND_AURORA
     portJournalPinsFileLoaded(); /* its map pins, its own and no other save's (journal_quests.h) */
 #endif
@@ -548,4 +558,6 @@ void portPracticeFrame(void) {
     sPrevSeq = seq;
     portAchievementsFrame();
     portAreaMapsFrame();
+    portSoundGuideFrame(); /* Find your way by sound (port/include/port/sound_guide.h) */
+    portExploreAidsFrame(); /* Exploring the world's helpers (port/include/port/explore_aids.h) */
 }

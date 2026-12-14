@@ -17,9 +17,13 @@
  * game of an online session (and a replay) plays the computer out the same. */
 #include "port/versus.h"
 #include "port/spm.h" /* portSpmPixlMoves */
+#include "port/members.h" /* portMemberMoves: a PM64 partner's own moves */
+#include "port/pm64_spirits.h" /* $TTYD_AUTO_PICK's spirit:N */
 #include "port/brothers.h"
+#include "port/coop_extras.h" /* $TTYD_AUTO_EXTRA_CHANGE */
 #include "port/duo.h"
 #include "port/bros_attacks.h"
+#include "port/statesync.h" /* a shared battle: the partner played in another game */
 #include "battle/battle.h"
 #include "battle/battle_ac_help.h"
 #include "battle/battle_actrecord.h"
@@ -419,11 +423,32 @@ static void listOptions(BattleWork* wp, BattleUnit* unit) {
                     sOptions[sCount - 1].special = i;
                 }
             }
+            if (sAnyFoe && foeBehindBarrier(wp) == BARRIER_STAR_POWER && portPm64StarBeamLearned() &&
+                sCount < MAX_OPTIONS) {
+                /* (tests: with the Star Beam here only its Peach Beam breaks Paper Mario's Bowser's Star Rod
+                   barrier, port/pm64_spirits.h: the beam, as a player would) */
+                addWeapon(4, (BattleWeapon*)portPm64BeamWeapon(portPm64PeachBeamNow() ? PM64_BEAM_PEACH : PM64_BEAM_STAR),
+                          0, -1);
+                sOptions[sCount - 1].special = -1;
+            }
         }
     } else if (!unit->flippedTurns) {
         void (*make)(BattleCommand*, s32*) = (void (*)(BattleCommand*, s32*))BtlUnit_GetData(unit, 1);
         s32 n = 0;
-        if (make != NULL) {
+        const s32 host = (unit->currentKind >= TYPE_PARTNER_MIN && unit->currentKind < TYPE_PARTNER_MAX)
+                             ? BattleTransPartyId(unit->currentKind)
+                             : 0;
+        const s32 m = host > 0 ? portMemberOfUnit(host, unit->kindParams) : 0; /* (the unit's own: members.h) */
+        BattleWeapon* own[8];
+        const int nOwn = m > 7 ? portMemberMoves(m, portMemberRank(m), own, NULL, 8) : 0;
+        if (nOwn > 0) {
+            /* a PM64 partner (or another member) in the host's place: its own moves, as the menu lists them
+               (battle_seq_command.c), never the host's TTYD moves (Mini-Egg's script on Parakarry crashed in
+               btlevtcmd_SetPartsWork) */
+            for (i = 0; i < nOwn; i++) {
+                addWeapon(6, own[i], 0, -1);
+            }
+        } else if (make != NULL) {
             memset(&sScratch, 0, sizeof(sScratch));
             make(&sScratch, &n);
             /* a Super Paper Mario Pixl wearing the place: its moves, as the menu has them, never the partner's own
@@ -1214,6 +1239,14 @@ static void judgeSpecial(BattleWork* wp, BattleUnit* unit, Option* o, int n) {
     BattleUnit* party = BattleGetPartnerPtr(wp, unit);
     const int force = sacForced(); /* (tests: this Star Power whenever it can) */
     int i, v = 0;
+    if (o->special < 0 || o->special >= 8) {
+        /* (not one of the game's own: the Star Beam, over any other special while a foe is behind a barrier) */
+        if (portPm64BeamOf(o->w.weapon) != PM64_BEAM_NONE && sAnyFoe && foeBehindBarrier(wp) == BARRIER_STAR_POWER) {
+            o->target = 0;
+            o->score = 6000;
+        }
+        return;
+    }
     if (force >= 0 && !(sAnyFoe && (wp->flags & BATTLE_FLAG_LECTURE_SPECIAL))) {
         if (force == o->special) {
             o->target = 0;
@@ -1487,6 +1520,42 @@ static void judge(BattleWork* wp, BattleUnit* unit, Option* o) {
     }
 }
 
+/* Tests ($TTYD_AUTO_EXTRA_CHANGE=1): player 3's or 4's own fighter (port/coop_extras.h), at its first turn of each
+ * battle, changes partner (Tactics) to the first joined partner no one else on Mario's side stands as: an extra's
+ * Change Partner (and Quick Change's free turn) played without a menu script */
+static int extraChange(BattleWork* wp, BattleUnit* unit, Option* o) {
+    static const void* sDone[2];
+    static const void* sBattle;
+    PouchData* pouch = pouchGetPtr();
+    int id, seat;
+    if (getenv("TTYD_AUTO_EXTRA_CHANGE") == NULL || (seat = portCoopExtraUnit(unit)) == 0) {
+        return 0;
+    }
+    if (sBattle != (const void*)wp->fbatInfo) {
+        sBattle = wp->fbatInfo; /* (a new battle: each extra changes once more) */
+        sDone[0] = sDone[1] = NULL;
+    }
+    if (sDone[seat - 3] != NULL) {
+        return 0;
+    }
+    for (id = 1; id <= PARTNER_MSMOWZ; id++) {
+        const BattleUnitType kind = BattleTransPartyIdToUnitKind(id);
+        if ((pouch->partyData[id].flags & POUCH_PARTY_FLAG_JOINED) && pouch->partyData[id].currentHP > 0 &&
+            kind != unit->currentKind && !portCoopExtrasEngineTaken(id)) {
+            sDone[seat - 3] = unit;
+            memset(o, 0, sizeof(*o));
+            o->type = 5;
+            o->operation = 0;
+            o->partyKind = kind;
+            o->score = 120;
+            printf("[story] test: P%d's extra changes partner to %d\n", seat, id);
+            fflush(stdout);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Tactics: another partner when the one out is down */
 static int changePartner(BattleWork* wp, BattleUnit* unit, Option* o) {
     BattleUnit* party = BattleGetPartnerPtr(wp, unit);
@@ -1706,6 +1775,9 @@ static void decide(BattleWork* wp, BattleUnit* unit, const Option* o) {
     } else {
         BattleCursor* cursor = cursorFor(cmd, o->type);
         cmd->weapon[0] = o->w;
+        /* (the move's action command help, as the menu sets it at its pick (battle_seq_command.c's state 10): a
+           move whose script never sets it showed the last one picked, online_guest_battle_mash) */
+        BattleAcHelpSetHelp(o->w.weapon != NULL ? o->w.weapon->acHelpMsg : NULL);
         cursor->absPos = 0;
         cursor->relPos = 0;
         cursor->count = 1;
@@ -1763,8 +1835,8 @@ static int appealForBarrier(BattleWork* wp, BattleUnit* unit, Option* o) {
     static const int kBreakers[3] = {1, 4, 7}; /* (judgeSpecial's: Earth Tremor, Art Attack, Supernova hit the foes) */
     int k, i, cheapest = -1;
     if (!sAnyFoe || unit->alliance != 0 || pouch->starPowersObtained == 0 ||
-        foeBehindBarrier(wp) != BARRIER_STAR_POWER) {
-        return 0;
+        foeBehindBarrier(wp) != BARRIER_STAR_POWER || portPm64StarBeamLearned()) {
+        return 0; /* (the Star Beam costs nothing: no Appeal for it) */
     }
     for (k = 0; k < 3; k++) {
         i = kBreakers[k];
@@ -1791,7 +1863,8 @@ static const char* pickName(const Option* o) {
 
 /* tests ($TTYD_AUTO_PICK, the auto battler's): Mario's first commands of each battle given in order, one each,
  * before it judges anything: "item:ID" (the bag's item ID, on its first target), "special:N" (superActionTable's
- * Star Power N, when it is had and affordable), "spring" (the Spring Jump, the Ultra Boots had), "run" (Tactics:
+ * Star Power N, when it is had and affordable), "spirit:N" (Star Spirit N's power, port/pm64_spirits.h), "starbeam"
+ * (the Star Beam, or the Peach Beam once it has become that), "spring" (the Spring Jump, the Ultra Boots had), "run" (Tactics:
  * Run Away), "defend"; a pick that can't be made is passed over. Then the auto battler's own choices. */
 static int sForcedNext; /* the next of the list (portVersusCpuAutoReset: each battle from its first) */
 
@@ -1836,6 +1909,25 @@ static int forcedPick(BattleWork* wp, BattleUnit* unit, Option* o) {
             pouchGetAP() >= superActionTable[n]->baseSpCost * 100) {
             addWeapon(4, superActionTable[n], 0, -1);
             sOptions[0].special = n;
+        }
+    } else if (strncmp(want, "spirit:", 7) == 0) {
+        /* a Star Spirit's power (port/pm64_spirits.h), when learned and affordable */
+        const int n = atoi(want + 7);
+        BattleWeapon* w = (BattleWeapon*)portPm64SpiritWeapon(n);
+        if (w != NULL && portPm64SpiritLearned(n) && pouchGetAP() >= w->baseSpCost * 100) {
+            addWeapon(4, w, 0, -1);
+            if (sCount > 0) {
+                sOptions[0].special = -1; /* (no Crystal Star move's command to play) */
+            }
+        }
+    } else if (strcmp(want, "starbeam") == 0) {
+        /* the Star Beam, or this battle's Peach Beam (port/pm64_spirits.h), when learned */
+        BattleWeapon* w = (BattleWeapon*)portPm64BeamWeapon(portPm64PeachBeamNow() ? PM64_BEAM_PEACH : PM64_BEAM_STAR);
+        if (w != NULL && portPm64StarBeamLearned() && pouchGetAP() >= w->baseSpCost * 100) {
+            addWeapon(4, w, 0, -1);
+            if (sCount > 0) {
+                sOptions[0].special = -1;
+            }
         }
     } else if (strcmp(want, "spring") == 0 && pouchGetPtr()->jumpLevel >= 3) {
         addWeapon(0, &marioWeapon_JyabaraJump, 0, -1);
@@ -1888,6 +1980,34 @@ int portVersusCpuCommand(BattleWork* wp, BattleUnit* unit) {
     if (forcedPick(wp, unit, &sPick)) {
         decide(wp, unit, &sPick);
         return 1;
+    }
+    if (sAnyFoe && unit->alliance == 0 && unit->currentKind == UNIT_MARIO && portStateSyncSharedBattle() &&
+        portStateSyncBattleSelf() == 0 && portStateSyncBattlePlayers() >= 2) {
+        /* (tests, a shared battle: the partner's commands are its player's, picked in that game, so this game never
+           judged them and usefulPartner never fired: Mario jumped on the Glitz Pit's Bristles and Yoshi gulped at
+           them, both harmless, to the harmless run's Run Away (46_super_hammer online; solo the partner changed).
+           Her moves judged here too, as her own command would, before Mario's list) */
+        BattleUnit* party = BattleGetPartnerPtr(wp, unit);
+        if (party != NULL && party->currentHp > 0) {
+            int k, hurts = 0;
+            listOptions(wp, party);
+            for (k = 0; k < sCount; k++) {
+                judge(wp, party, &sOptions[k]);
+                hurts |= sOptions[k].hurts && sOptions[k].score > 1;
+            }
+            if (sPartnerUseless != !hurts) {
+                printf("[versus] the computer: the partner (played in another game) %s\n",
+                       hurts ? "has a move that hurts" : "has nothing that hurts: another may come in");
+                fflush(stdout);
+            }
+            sPartnerUseless = !hurts;
+        }
+    }
+    if (getenv("TTYD_VERSUS_CPU_LOG") != NULL) {
+        printf("[versus]   listing unit %d (kind %d, active %d, the game's partner %d)\n", (int)unit->unitId,
+               (int)unit->currentKind, (int)wp->activeUnitId,
+               BattleGetPartyPtr(wp) != NULL ? (int)BattleGetPartyPtr(wp)->unitId : -1);
+        fflush(stdout);
     }
     listOptions(wp, unit);
     for (i = 0; i < sCount; i++) {
@@ -1978,7 +2098,9 @@ int portVersusCpuCommand(BattleWork* wp, BattleUnit* unit) {
         }
     }
     sLastBest = best >= 0 ? sOptions[best].score : 0;
-    if ((best < 0 || sOptions[best].score <= 1) && appealForBarrier(wp, unit, &sPick)) {
+    if (extraChange(wp, unit, &sPick)) {
+        /* (tests: $TTYD_AUTO_EXTRA_CHANGE, an extra's first turn: Change Partner) */
+    } else if ((best < 0 || sOptions[best].score <= 1) && appealForBarrier(wp, unit, &sPick)) {
         /* (tests: a barrier only a Star Power breaks, none affordable, nothing better: Appeal for it) */
     } else if ((best < 0 || sOptions[best].score < 400) && changePartner(wp, unit, &sPick)) {
         /* (the partner down and no win in sight: another partner first) */

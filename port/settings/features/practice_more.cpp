@@ -7,6 +7,10 @@
 #include "../settings_ui.h"
 #include "port/warp_map.h"
 #include "port/practice_tools.h"
+#include "port/members.h"
+#include "port/pm64.h"
+#include "port/spm.h"
+#include "port/superluigi.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include <imgui.h>
@@ -65,44 +69,143 @@ void badgeSection(int) {
   ImGui::TextDisabled("%s", portTr("In a battle it counts at once. Items: the Items section's Give works in battle too."));
 }
 
-// #3: each partner in the party
+// #3: each partner in the party; each game's partners on its own tab (playtest, 2026-12-05): TTYD | PM64 | SPM, a
+// game's tab only while it is linked, as the Start menu's Party tab (src/window/win_party.c), and no strip with
+// only TTYD's. The Paper Mario 64 partners and the Pixls (port/members.h) keep HP and rank of their own and their
+// joining; their max HP is their rank's (shown, greyed). One not joined yet has Join.
+// Luigi's partners (port/include/port/superluigi.h, members 29..34) have a tab of their own while their setting is
+// on, as the Party tab's "Luigi's partners" page: each keeps joined, HP and rank of his own. Join sets the joined bit
+// only: no scene plays (as on the PM64 tab)
+enum { kPartyTtyd, kPartyPm64, kPartySpm, kPartyLuigi, kPartyTabs };
+
+// a member's row: its name (shown: another's, e.g. Luigi's partner on his host's place), HP, max HP and rank (a TTYD
+// partner not in the party: none). True: drawn
+bool memberRow(int m, bool joinable, const char* shown = nullptr) {
+  static const char* const kFields[PORT_PARTY_FIELDS] = {"HP", "Max HP", "Rank"};
+  const bool joined = portPracticeMember(m, PORT_PARTY_HP) >= 0;
+  if (!joined && !joinable) {
+    return false;
+  }
+  ImGui::PushID(m);
+  char name[64];
+  ImGui::TextUnformatted(shown != nullptr ? shown
+                         : m <= 7         ? portPracticePartyName(m, name, sizeof(name))
+                                          : portMemberName(m));
+  if (!joined) {
+    ImGui::SameLine(ImGui::GetFontSize() * 7.f);
+    if (ImGui::Button(portTrLabel("Join"))) {
+      portPracticeMemberJoin(m);
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", portTr("Not joined"));
+    ImGui::PopID();
+    return true;
+  }
+  for (int f = 0; f < PORT_PARTY_FIELDS; f++) {
+    int v = portPracticeMember(m, f);
+    ImGui::SameLine(ImGui::GetFontSize() * (7.f + f * 8.f));
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * (f == PORT_PARTY_RANK ? 5.5f : 4.5f)); // ("Normal" whole)
+    ImGui::PushID(f);
+    if (f == PORT_PARTY_RANK) {
+      static const char* const kRanks[] = {"Normal", "Super", "Ultra"};
+      const char* names[3] = {portTr(kRanks[0]), portTr(kRanks[1]), portTr(kRanks[2])};
+      if (ImGui::Combo(portTr(kFields[f]), &v, names, 3)) {
+        portPracticeSetMember(m, f, v);
+      }
+    } else if (f == PORT_PARTY_MAX_HP && !portPracticeMemberMaxHpSettable(m)) {
+      ImGui::BeginDisabled(); // (the rank's: shown, as the Party tab shows it)
+      ImGui::InputInt(portTr(kFields[f]), &v, 0, 0, ImGuiInputTextFlags_ReadOnly);
+      ImGui::EndDisabled();
+    } else if (ImGui::InputInt(portTr(kFields[f]), &v, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue) ||
+               ImGui::IsItemDeactivatedAfterEdit()) {
+      portPracticeSetMember(m, f, v);
+    }
+    ImGui::PopID();
+  }
+  ImGui::PopID();
+  return true;
+}
+
+void partyTab(int tab) {
+  bool any = false;
+  if (tab == kPartyTtyd) {
+    // (the partners themselves, always: no Luigi's partner's name in his host's place)
+    for (int p = 1; p <= 7; p++) {
+      char name[64];
+      const int was = portMemberOwnLooks(1); // (her name, not the worn one's: msgdrv.c)
+      portPracticePartyName(p, name, sizeof(name));
+      portMemberOwnLooks(was);
+      any |= memberRow(p, false, name);
+    }
+    if (!any) {
+      ImGui::TextDisabled("%s", portTr("No partner has joined yet."));
+    }
+    return;
+  }
+  if (tab == kPartyLuigi) {
+    for (int m = PORT_MEMBER_LUIGI_FIRST; m < PORT_MEMBER_COUNT; m++) {
+      memberRow(m, true);
+    }
+    ImGui::TextDisabled("%s", portTr("Max HP follows the rank. Join brings in one who hasn't joined."));
+    (void)any;
+    return;
+  }
+  const int first = tab == kPartyPm64 ? PORT_MEMBER_PM64_FIRST : PORT_MEMBER_PIXL_FIRST;
+  const int end = tab == kPartyPm64 ? PORT_MEMBER_PIXL_FIRST : PORT_MEMBER_LUIGI_FIRST;
+  for (int m = first; m < end; m++) {
+    memberRow(m, true);
+  }
+  if (tab == kPartyPm64 ? !portPm64PartnersActive() : !portSpmPixlPartyOn()) {
+    ImGui::TextDisabled("%s", portTr("Their partners are off now: what is set here waits in the file."));
+  }
+  ImGui::TextDisabled("%s", portTr("Max HP follows the rank. Join brings in one who hasn't joined."));
+}
+
 void partySection(int) {
   if (const char* why = portPracticeEditRefusal()) { // online, a replay: no edits (port/include/port/practice_tools.h)
     ImGui::TextDisabled("%s", portTr(why));
     return;
   }
-  static const char* const kFields[PORT_PARTY_FIELDS] = {"HP", "Max HP", "Rank"};
-  bool any = false;
-  for (int p = 1; p <= 7; p++) {
-    if (portPracticeParty(p, PORT_PARTY_HP) < 0) {
+  static const char* const kTabNames[kPartyTabs] = {"TTYD", "PM64", "SPM", "Luigi"};
+  const bool shown[kPartyTabs] = {true, portPm64Linked() != PM64_NONE, portSpmLinked() != 0,
+                                  portLuigiPartnersSetting() > 0};
+  // (the tabs shown, said when they change: a test reads them)
+  static int sShownLogged = -1;
+  const int shownBits = (shown[1] ? 2 : 0) | (shown[2] ? 4 : 0) | (shown[3] ? 8 : 0) | 1;
+  if (shownBits != sShownLogged) {
+    sShownLogged = shownBits;
+    std::printf("[practice] party tabs: %s%s%s%s%s\n", "TTYD", shown[1] ? " PM64" : "", shown[2] ? " SPM" : "",
+                shown[3] ? " Luigi" : "", shownBits == 1 ? " (no strip: no other game linked)" : "");
+    std::fflush(stdout);
+  }
+  static int sTab = kPartyTtyd;
+  if (!shown[sTab]) {
+    sTab = kPartyTtyd;
+  }
+  if (shownBits == 1) {
+    partyTab(kPartyTtyd);
+    return;
+  }
+  const int asked = portPracticePartyTabTake(); // (a test's: practice partytab)
+  if (!ImGui::BeginTabBar("##partygames")) {
+    return;
+  }
+  for (int t = 0; t < kPartyTabs; t++) {
+    if (!shown[t]) {
       continue;
     }
-    any = true;
-    char name[64];
-    ImGui::PushID(p);
-    ImGui::TextUnformatted(portPracticePartyName(p, name, sizeof(name)));
-    for (int f = 0; f < PORT_PARTY_FIELDS; f++) {
-      int v = portPracticeParty(p, f);
-      ImGui::SameLine(ImGui::GetFontSize() * (7.f + f * 8.f));
-      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 4.5f);
-      ImGui::PushID(f);
-      if (f == PORT_PARTY_RANK) {
-        static const char* const kRanks[] = {"Normal", "Super", "Ultra"};
-        const char* names[3] = {portTr(kRanks[0]), portTr(kRanks[1]), portTr(kRanks[2])};
-        if (ImGui::Combo(portTr(kFields[f]), &v, names, 3)) {
-          portPracticeSetParty(p, f, v);
-        }
-      } else if (ImGui::InputInt(portTr(kFields[f]), &v, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue) ||
-                 ImGui::IsItemDeactivatedAfterEdit()) {
-        portPracticeSetParty(p, f, v);
+    const ImGuiTabItemFlags flags = asked == t ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+    if (ImGui::BeginTabItem(portTrLabel(kTabNames[t]), nullptr, flags)) {
+      if (sTab != t) {
+        sTab = t;
+        std::printf("[practice] party tab: %s\n", kTabNames[t]);
+        std::fflush(stdout);
       }
-      ImGui::PopID();
+      partyTab(t);
+      ImGui::EndTabItem();
     }
-    ImGui::PopID();
   }
-  if (!any) {
-    ImGui::TextDisabled("%s", portTr("No partner has joined yet."));
-  }
+  ImGui::EndTabBar();
 }
 
 // #4: the warp map, in the Start menu: the full page closes and the menu opens on it
@@ -210,10 +313,12 @@ void warpSection(int) {
 
 struct Register {
   Register() {
-    portSettingsAddSection("Practice", "Badges in battle", "Any badge, the bosses' too, given and worn at once.",
+    portSettingsAddSection("Practice", "Battle badges", "Any badge, the bosses' too, given and worn at once.",
                            kInGame, badgeSection, "badge give wear battle boss enemy cheat practice");
-    portSettingsAddSection("Practice", "Party", "Each partner's HP, max HP and rank.", kInGame, partySection,
-                           "partner party hp max rank edit cheat practice");
+    portSettingsAddSection("Practice", "Party",
+                           "Each partner's HP, max HP and rank: each linked game's partners on its own tab.", kInGame,
+                           partySection,
+                           "partner party hp max rank edit cheat practice pm64 paper mario 64 spm pixl pixls join");
     portSettingsAddSection("Practice", "Warp to a room", nullptr, kInGame, warpSection,
                            "warp map room teleport any area practice travel");
   }

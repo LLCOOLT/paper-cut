@@ -1659,8 +1659,8 @@ const char* const kKeysLine =
     "look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: "
     "undo / redo. Tab: test play. H: the panel. F1: help. Esc: save and close.";
 const char* const kPadLine =
-    "{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. "
-    "{third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.";
+    "{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. "
+    "{third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.";
 const char* const kTouchLine =
     "Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). "
     "The panel's buttons do the rest.";
@@ -1668,8 +1668,8 @@ const char* const kTouchLine =
 // the strip's: the few that start a room, and where the rest are
 const char* const kKeysShort = "Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: "
                                "test play. Esc: save and close. F1: every control.";
-const char* const kPadShort = "{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. "
-                              "Start: the panel. {back}: save and close.";
+const char* const kPadShort = "{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. "
+                              "{MENU}: the panel. {back}: save and close.";
 const char* const kTouchShort =
     "Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.";
 
@@ -2841,7 +2841,9 @@ const bool sAdded = [] {
                          "Place pipes, blocks, switches, signs, items, NPCs and loading zones in the room Mario is in, "
                          "from the game's own models; move them, test them, and save them as a mod in your mods "
                          "folder (maps/<room>.json), which the mod manager then lists. Mouse: click to place or pick, "
-                         "drag to move, right-drag to look; WASD and Q / E fly; Tab test play; Esc closes and saves.",
+                         "drag to move, right-drag to look; WASD and Q / E fly; Tab test play; Esc closes and saves. "
+                         "Controller: the sticks fly and look, {PADA} places, {VIEW} tests, {PADB} closes. Touch: tap "
+                         "to place or pick, drag to move.",
                          0, section, "map editor level maker room place pipe block npc door mod create build");
   portSettingsAddOverlay(tick, nullptr);
   portSettingsAddEventFirst(event);

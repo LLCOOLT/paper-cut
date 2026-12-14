@@ -36,13 +36,26 @@ typedef struct PortRandoSettings {
     int rooms;        /* its room doors swap within their area (port/archipelago/pc_doors.h) */
     int mixWays;      /* its ways between areas lead to one another's areas */
     int transports;   /* the blimp, Flavio's ship and the train lead to one another's destinations */
+    int pm64;         /* the eight Paper Mario 64 partners wait at eight places, each found with its place's item (the classic randomizer) */
+    int moves;        /* the partners' rank-up moves wait at fourteen places, each learned with its place's item (rando_gen.h's kExtraMoves) */
+    /* next release */
+    int shineGoal;    /* the open world's Shine Sprite hunt: 0 off (the Crystal Stars), 1..7: 5 x that many Shine Sprites
+                         open the Thousand-Year Door (portRandoShineGoal) */
 } PortRandoSettings;
+/* the Shine Sprites a shineGoal asks for (0: none) */
+#define PORT_RANDO_SHINES_PER_STEP 5
+#define PORT_RANDO_SHINE_STEPS 7
 
 /* A permalink: one text for the seed and every setting above that makes the
  * game ("PC1-<settings>-<seed>"); the spoiler log's choice isn't in it. */
 const char* portRandoPermalink(void);
 /* The settings and seed from a permalink (saved); NULL, or why it isn't one. */
 const char* portRandoApplyPermalink(const char* text);
+/* Plan your own (port/settings/features/rando_plan.cpp): the settings' seed with its plan as one text to share
+ * ("<permalink>|<plan>"; "" when the seed has no plan), and such a text put in place (the plan kept on this
+ * device, the permalink applied); NULL, or why it isn't one. */
+const char* portRandoPlanCode(void);
+const char* portRandoApplyPlanCode(const char* text);
 /* Named presets: the built-in ones, then the player's (randomizer.json).
  * Applying one keeps the seed. */
 int portRandoPresetCount(void);
@@ -95,14 +108,26 @@ struct PortRandoRun {
     std::string seed;
     bool openWorld = false;
     std::vector<std::pair<int, int64_t>> placements; /* kTtydApLocations index, Archipelago item id */
+    std::vector<std::pair<int, int>> pm64;       /* kTtydApLocations index, Paper Mario 64 partner (port/pm64.h's ids) */
+    std::vector<std::pair<int, int>> moves;      /* kTtydApLocations index, partner move (rando_gen.h's moveIndex) */
 };
 bool portRandoStartRun(const char* userPath, PortRandoRun& out);
 /* What portRandoStartRun applied this run (the tracker's): false if nothing. */
 namespace ttyd_rando {
 struct Options;
 struct Placement;
+struct Plannable;
 }
+/* Plan your own: the settings' seed's plan (Archipelago location id, item id; false: none); a plan set (kept on
+ * this device, the seed made "<text>~<id>"; an empty one takes the plan off), NULL or why; and what can be
+ * planned with the settings now (why: the generator's trouble, when nothing) */
+bool portRandoPlanOf(std::vector<std::pair<int64_t, int64_t>>& out);
+const char* portRandoSetPlan(const std::vector<std::pair<int64_t, int64_t>>& plan);
+std::vector<ttyd_rando::Plannable> portRandoPlannable(std::string* why);
 bool portRandoRunSeed(ttyd_rando::Options& options, std::vector<ttyd_rando::Placement>& placements);
+/* Partner moves as items: this open-world file's seed's (kTtydApLocations index, move; rando_tracker.cpp, made
+ * once per seed), empty when it has none */
+std::vector<std::pair<int, int>> portRandoFileMoves();
 
 /* The settings as text, for online's setup and a replay's "RAND" trailer (a
  * seed made first when it is on with none, so every side has the same). */

@@ -29,7 +29,9 @@
 #include <stdlib.h>
 #include <string.h>
 #undef select /* port_prefix.h's rename for the game (tik_05.c): this is the host's */
+#include "port/mem_guard.h" /* (portMemGuardQuit: the Aurora backend's) */
 #include "port/race_room.h"
+#include "port/hub.h"
 #include "port/online_labs.h"
 #include "port/online.h"
 #include "port/online_link.h"
@@ -76,6 +78,7 @@ static struct {
     int framed;      /* the host: the relay wraps the guest's messages (FROM_GUEST) */
     int open;        /* the connection is in the room */
     int heardHost;   /* a runner: the host's board came */
+    int tries;       /* consecutive reconnect attempts */
     char code[PORT_ONLINE_CODE_LENGTH + 1];
     char ticket[48];
     char status[200];
@@ -834,6 +837,8 @@ static void runnerStream(void) {
             pClose();
             R.open = 0;
             R.state = PORT_RACE_ENDED;
+            R.rxLen = 0;
+            return;
         }
         at += 4 + len;
     }
@@ -843,7 +848,7 @@ static void runnerStream(void) {
 
 /* ---- the connection's life ---- */
 
-static void openRoom(void) {
+static int openRoom(void) {
     char path[160];
     snprintf(path, sizeof(path), "/room/%.*s?role=%s%s%s%s", PORT_ONLINE_ROOM_HALF, R.code,
              R.host ? "host" : R.asPeer ? "peer" : "guest", R.ticket[0] != '\0' ? "&ticket=" : "", R.ticket,
@@ -855,10 +860,11 @@ static void openRoom(void) {
     if (!pOpen(path)) {
         say(R.test ? pError() : "There's no relay in this build.");
         logLine("couldn't open the room: %s", R.status);
-        return;
+        return 0;
     }
     R.state = PORT_RACE_CONNECTING;
     say("Connecting to the relay...");
+    return 1;
 }
 
 /* the connection closed: why, and whether to try again (and how) */
@@ -867,6 +873,8 @@ static void closed(const char* why) {
     const int guestTaken = strstr(why, "room is full") != NULL || strstr(why, "second player") != NULL;
     const int full = strstr(why, "as many players") != NULL;
     const int hostTaken = strstr(why, "already has a host") != NULL;
+    const int permanent = strstr(why, "full for today") != NULL || strstr(why, "isn't right") != NULL ||
+                          strstr(why, "no relay") != NULL || (guestTaken && R.asPeer);
     R.open = 0;
     R.heardHost = 0;
     if (R.host) {
@@ -882,17 +890,23 @@ static void closed(const char* why) {
         R.asPeer = 1; /* (the guest's place is taken: a peer's) */
         R.ticket[0] = '\0';
         R.retryMs = 0;
-    } else if (full || (R.host && hostTaken && R.ticket[0] == '\0') || strncmp(why, "Removed", 7) == 0) {
-        say(full ? "The race room is full (four runners)." : hostTaken ? "That room already has a host." : why);
+    } else if (full || permanent || (R.host && hostTaken && R.ticket[0] == '\0') || strncmp(why, "Removed", 7) == 0 ||
+               R.tries >= 10) {
+        say(full ? "The race room is full (four runners)."
+                 : hostTaken ? "That room already has a host."
+                             : why[0] != '\0' ? why : "The connection to the relay was lost.");
+        pClose();
         R.state = PORT_RACE_ENDED;
         return;
     } else if (noHost) {
         say("No one is hosting that room yet: waiting for its host...");
         R.ticket[0] = '\0';
         R.retryMs = 3000;
+        R.tries++;
     } else {
         say("The connection to the relay was lost: trying again...");
         R.retryMs = R.retryMs == 0 ? 1000 : R.retryMs * 2 > 30000 ? 30000 : R.retryMs * 2;
+        R.tries++;
     }
     R.state = PORT_RACE_CONNECTING;
     R.tryAt = ssNetMs() + R.retryMs;
@@ -941,7 +955,10 @@ static void pump(void) {
         if (now < R.tryAt) {
             return;
         }
-        openRoom();
+        if (!openRoom()) {
+            closed(pError()[0] != '\0' ? pError() : R.status);
+            return;
+        }
         R.openedAt = now;
         if (R.state != PORT_RACE_CONNECTING) {
             return;
@@ -951,6 +968,7 @@ static void pump(void) {
     if (!R.open && st == PORT_WS_OPEN) {
         R.open = 1;
         R.retryMs = 0;
+        R.tries = 0;
         R.state = PORT_RACE_IN;
         say(R.host ? "In the race room: share its code." : "In the room: waiting for its host...");
         logLine("in the room %.4s-%.4s as %s", R.code, R.code + 4, R.host ? "its host" : R.asPeer ? "a peer" : "the guest");
@@ -981,8 +999,8 @@ static void pump(void) {
         return;
     }
     st = pState();
-    if (st == PORT_WS_CLOSED && (R.open || R.openedAt != 0)) {
-        closed(pError());
+    if ((st == PORT_WS_CLOSED || st == PORT_WS_IDLE) && (R.open || R.openedAt != 0)) {
+        closed(st == PORT_WS_CLOSED ? pError() : "The connection to the relay was lost.");
         return;
     }
     if (R.open && !R.host && !R.heardHost && R.openedAt != 0 && now - R.openedAt > HOST_WAIT_MS) {
@@ -1114,6 +1132,9 @@ static int unavailable(const char** why) {
         *why = "Not during online play: leave its room first.";
         return 1;
     }
+    if (portHubState() != PORT_HUB_OFF) {
+        portHubLeave();
+    }
     if (getenv("TTYD_SYNC_TEST_RELAY") == NULL && (portOnlineRelay()[0] == '\0' || portOnlineRelayAt(0) == NULL)) {
         *why = "Race rooms need the online relay, which this build has none of.";
         return 1;
@@ -1157,8 +1178,8 @@ void portRaceLeave(void) {
     if (R.open && !R.host) {
         sendTo(0, K_BYE, NULL, 0);
     }
-    if (R.open || R.state == PORT_RACE_CONNECTING) {
-        if (!portStateSyncOn() || R.test) { /* (online play's connection is the same one: never closed for it) */
+    if (R.open || R.state == PORT_RACE_CONNECTING || R.state == PORT_RACE_ENDED) {
+        if ((!portStateSyncOn() && portHubState() == PORT_HUB_OFF) || R.test) {
             pClose();
         }
     }
@@ -1344,6 +1365,9 @@ static void testFrame(unsigned frame) {
     if (sDoneAt != 0 && ssNetMs() - sDoneAt > 3000) {
         logBoard();
         logLine("test: done");
+#ifdef TTYD_BACKEND_AURORA
+        portMemGuardQuit(); /* (the memory guard's record and the run's peak: a clean end) */
+#endif
         _Exit(0);
     }
     if (!sLeft && leaveAt != NULL && frame >= (unsigned)atoi(leaveAt)) {
@@ -1356,6 +1380,9 @@ static void testFrame(unsigned frame) {
         if (R.open && !R.host) {
             sendTo(0, K_BYE, NULL, 0);
         }
+#ifdef TTYD_BACKEND_AURORA
+        portMemGuardQuit(); /* (the memory guard's record and the run's peak: a clean end) */
+#endif
         _Exit(0);
     }
 }

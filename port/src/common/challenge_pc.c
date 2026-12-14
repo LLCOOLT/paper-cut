@@ -9,7 +9,18 @@
  *   challenge_commands        1: attack commands' windows as with 2
  *                             Unsimplifiers, 2: as with 3 (battle_ac.c)
  *   challenge_no_battle_items the Items command is greyed out in battle
- *                             (battle_seq_command.c) */
+ *                             (battle_seq_command.c)
+ * and the run rules (port/include/port/run_rules.h, run_rules_pc.c):
+ *   challenge_no_levels       battles give no Star Points: Mario never
+ *                             levels up
+ *   challenge_one_partner     only the file's first partner fights
+ *   challenge_no_badges       no badge can be worn
+ *   challenge_permadeath      a partner knocked out in battle never fights
+ *                             again on that file
+ *   challenge_first_partner   (with permadeath) only each chapter's first
+ *                             partner may fight
+ *   challenge_fresh_seed      (with permadeath) each new file takes a new
+ *                             randomizer seed */
 #include <stdio.h>
 #include <string.h>
 #include "port/gameplus.h"
@@ -25,7 +36,14 @@ static const struct {
     {"challenge_guard", 0, 0, 2},
     {"challenge_commands", 0, 0, 2},
     {"challenge_no_battle_items", 0, 0, 1},
+    {"challenge_no_levels", 0, 0, 1},
+    {"challenge_one_partner", 0, 0, 1},
+    {"challenge_no_badges", 0, 0, 1},
+    {"challenge_permadeath", 0, 0, 1},
+    {"challenge_first_partner", 0, 0, 1},
+    {"challenge_fresh_seed", 0, 0, 1},
 };
+#define CHALLENGES ((int)(sizeof(kChallenges) / sizeof(kChallenges[0])))
 
 void portChallengeDeclare(void) {
     static int sDone;
@@ -40,7 +58,8 @@ void portChallengeDeclare(void) {
 }
 
 /* a mode's own rules (portChallengeOverride): in memory only, so no settings save, quit or crash keeps them */
-static int sOverride[sizeof(kChallenges) / sizeof(kChallenges[0])] = {-1, -1, -1, -1};
+static int sOverride[CHALLENGES] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+_Static_assert(CHALLENGES == 10, "sOverride: one -1 a rule");
 
 static int overrideIndex(const char* key) {
     size_t i;
@@ -72,12 +91,12 @@ int portChallenge(const char* key) {
         return sOverride[o]; /* a mode's rule (the Pit of 1000's layers), at least the player's own */
     }
     if (v != 0 && *v != 0) { /* the first time each rule is found on (the tests' signal) */
-        static const char* sTold[8];
+        static const char* sTold[CHALLENGES];
         size_t i = 0;
-        while (i < 8 && sTold[i] != 0 && strcmp(sTold[i], key) != 0) {
+        while (i < CHALLENGES && sTold[i] != 0 && strcmp(sTold[i], key) != 0) {
             i++;
         }
-        if (i < 8 && sTold[i] == 0) {
+        if (i < CHALLENGES && sTold[i] == 0) {
             sTold[i] = key;
             printf("[challenge] %s: on (%d)\n", key, *v);
         }

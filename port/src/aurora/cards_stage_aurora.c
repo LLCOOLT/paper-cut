@@ -20,6 +20,8 @@
 #include "port/party.h"
 #include "port/cards_journey.h"
 #include "port/pm64_enemy.h"
+#include "port/spm_foes.h"
+#include "port/enemy_variant.h"
 #include "port/achievements.h"
 #include "port/costume.h"
 #include "port/labs.h"
@@ -942,8 +944,17 @@ static int pm64Of(int card) {
                : -1;
 }
 
+/* a Super Paper Mario card's enemy (port/include/port/spm_foes.h: PORT_CARDS_SPM + i), -1 another card */
+static int spmOf(int card) {
+    return portSpmFoeOfCard(card);
+}
+
 static int modelKind(int card) {
     const int i = pm64Of(card);
+    if (spmOf(card) >= 0) {
+        /* a Super Paper Mario card: its host kind's model, drawn as the disc's model (portSpmFoesPoseAs, each frame) */
+        return portSpmFoeHost(spmOf(card));
+    }
     card = portCardsHost(card); /* (a signature card stands as its host kind: cards_journey.h) */
     if (i >= 0) {
         /* a PM64 card: its host kind's model, drawn as the enemy's sprite (portPm64EnemyPoseAs, each frame) */
@@ -955,6 +966,7 @@ static int modelKind(int card) {
 static void actorFree(Actor* a) {
     if (a->pose >= 0) {
         portPm64EnemyPoseAs(a->pose, -1); /* (the pose id goes back to the pool) */
+        portSpmFoesPoseAs(a->pose, -1);
         animPoseRelease(a->pose);
     }
     memset(a, 0, sizeof(*a));
@@ -1215,7 +1227,7 @@ static void fxShow(void) {
                 effKemuriEntry(0, a->x, 4.0f, a->z + 6.0f, 0.0f);
                 effSmallStarEntry(0, 4, a->x, a->height * 0.5f, a->z + 6.0f, 0.0f, -1.0f, 0.0f);
                 portRandSetState(seed);
-                psndSFXOn("SFX_BTL_DEATH_SMOKE1");
+                psndSFXOn("SFX_BTL_ENEMY_DIE1_1");
             }
             cheer(0);
             break;
@@ -1316,6 +1328,12 @@ static void actorDisp(CameraId cam, void* param) {
     animPoseSetMaterialEvtColor(a->pose, (a->flash & 2) ? (GXColor){0xFF, 0x80, 0x80, alpha}
                                                          : (GXColor){0xFF, 0xFF, 0xFF, alpha});
     animPoseSetMaterialFlagOn(a->pose, ANIM_MATERIAL_FLAG_EVT_COLOR);
+    if (spmOf(a->card) >= 0 && portSpmFoesDrawPose(a->pose, m, 1, 0.0f, 2.0f)) {
+        /* a Super Paper Mario card: the disc's model in its host's place (spm_foes.h) */
+        portSpmFoesDrawPose(a->pose, m, 2, 0.0f, 2.0f);
+        portSpmFoesDrawPose(a->pose, m, 3, 0.0f, 2.0f);
+        return;
+    }
     animPoseDrawMtx(a->pose, m, 1, 0.0f, 2.0f); /* (the battle's own units: battle_disp.c) */
     animPoseDrawMtx(a->pose, m, 2, 0.0f, 2.0f);
     animPoseDrawMtx(a->pose, m, 3, 0.0f, 2.0f);
@@ -1356,6 +1374,7 @@ static void picsFree(int all) {
     for (i = 0; i < PICS; i++) {
         if (sPic[i].m != NULL && (all || (unsigned short)(sPicFrame - sPic[i].used) > 120)) {
             portPm64EnemyPoseAs(sPic[i].m->pose1, -1); /* (the pose id goes back to the pool) */
+            portSpmFoesPoseAs(sPic[i].m->pose1, -1);
             monosiriExit(sPic[i].m);
             sPic[i].m = NULL;
             sPic[i].card = 0;
@@ -1370,7 +1389,9 @@ static void picsForget(void) {
 /* the card's picture (NULL while it loads), asked for each frame it shows */
 static MonosiriWork* pic(int card) {
     /* (a signature card: its host kind's picture; a PM64 card: its host's, captured as the enemy's sprite) */
-    const int kind = pm64Of(card) >= 0 ? portPm64EnemyInfo(pm64Of(card))->host : portCardsHost(card);
+    const int kind = pm64Of(card) >= 0  ? portPm64EnemyInfo(pm64Of(card))->host
+                     : spmOf(card) >= 0 ? portSpmFoeHost(spmOf(card))
+                                        : portCardsHost(card);
     int i, free = -1;
     for (i = 0; i < PICS; i++) {
         if (sPic[i].m != NULL && sPic[i].card == card) {
@@ -1403,6 +1424,10 @@ static void picsMain(void) {
             if (pm64Of(sPic[i].card) >= 0 && sPic[i].m->pose1 >= 0) {
                 /* a PM64 card: the capture (this frame's, once the model loads) draws the enemy's sprite */
                 portPm64EnemyPoseAs(sPic[i].m->pose1, pm64Of(sPic[i].card));
+            }
+            if (spmOf(sPic[i].card) >= 0 && sPic[i].m->pose1 >= 0) {
+                /* a Super Paper Mario card: the capture draws the disc's model */
+                portSpmFoesPoseAs(sPic[i].m->pose1, spmOf(sPic[i].card));
             }
         }
     }
@@ -1572,7 +1597,7 @@ static const char* traitHelp(unsigned t) {
     return "";
 }
 
-/* The look (2.1, the owner's "a decent foundation"): a card game's clarity in the game's own pieces.
+/* The look (2.1): a card game's clarity in the game's own pieces.
  *  - Whose is whose: the left is the battle menu's blue, the right a curtain red: the duelists' boxes carry it
  *    as a strip, each unit stands on a plate of it, and the turn's box is the chosen cream with the blue tab
  *    ("Your turn!") hanging under it.
@@ -1685,6 +1710,12 @@ static const char* tattleWords(int card, float width) {
         /* a PM64 card: Goombario's Tattle from the linked ROM (as the Tattle Log's PM64 page) */
         char rom[512];
         flatWords(portPm64EnemyTattle(pm64Of(card), rom, (int)sizeof(rom)), sWords, sizeof(sWords));
+    } else if (spmOf(card) >= 0) {
+        /* a Super Paper Mario card: Tippi's Tattle from the linked disc, the card's numbers in it */
+        char disc[PORT_VARIANT_TATTLE_MAX];
+        const PortCardStats st = portCardStats(card);
+        portSpmFoeTattle(spmOf(card), st.hp, st.atk, disc, (int)sizeof(disc));
+        flatWords(disc, sWords, sizeof(sWords));
     } else {
         card = card > 0 ? portCardsHost(card) : card; /* (a signature card: its host kind's words) */
         if (card <= 0 || card >= PORT_CARDS_PM64 || (t = battleGetUnitMonosiriPtr(card)) == NULL ||
@@ -2781,6 +2812,9 @@ static int seqManagerPre(void) {
                 portPm64EnemyPoseAs(a->pose, pm64Of(a->card)); /* (its host's model drawn as the PM64 sprite) */
             }
             animPoseMain(a->pose);
+            if (spmOf(a->card) >= 0) {
+                portSpmFoesPoseAs(a->pose, spmOf(a->card)); /* (its stand-in follows the host's step) */
+            }
             dispEntry(CAMERA_3D, dispCalcZ(&at), 2, actorDisp, a);
         }
     }

@@ -10,6 +10,7 @@
  * The card is drawn in the game's window and font, over the floor's room before its battle, and goes on with A (a
  * controller or the keyboard), a click or a tap; the floor's script waits for it with the field's controls off. */
 #include "pit1000_internal.h"
+#include "port/button_markup.h"
 #include "port/gameplus.h"
 #include "port/text_scale.h"
 #include "port/hook_list.h"
@@ -207,10 +208,6 @@ static int sAutoClose = -2; /* tests: $TTYD_PIT1000_CARD frames before the card 
 static float sCardH = 300.0f; /* as last drawn (the pointer's hit test) */
 static PortUiOpen sCardUi;    /* the window opening and closing as the game's, its contents with it (port/ui_kit.h) */
 
-static float fitScale(float width, float room, float want) {
-    return width * want > room && width > 0.0f ? room / width : want;
-}
-
 int pit1000CardOpen(int floor) {
     const int n = portPit1000RulesAt(floor);
     if (floor % 100 != 0 || n < 1) {
@@ -234,55 +231,94 @@ void pit1000CardClose(void) {
 
 static u8 sCardA = 0xFF; /* (the card's contents' alpha: they fade in and out with its window) */
 
-static void drawLine(const char* text, float y, float scale, GXColor color) {
-    const float s = fitScale((float)FontGetMessageWidth(text), CARD_W - 40.0f, scale);
-    color.a = 0xFF; /* (the alpha once: FontDrawStart_alpha scales it) */
-    FontDrawStart_alpha(sCardA);
-    FontDrawColor(color);
-    FontDrawScale(s);
-    FontDrawString(-(float)FontGetMessageWidth(text) * s * 0.5f, y, text);
+/* The card as the kit's other cards (the device check's, the results'): the game's menu window with "Floor N" on its
+ * blue title tab, every line centred, the new rule's line wrapped at a readable size, the rules in play as one
+ * centred list under their heading, and a key with the confirm button's picture to go on. */
+#define TEXT_W (CARD_W - 48.0f)
+#define S_LEAD (0.75f * K)
+#define S_NAME (0.95f * K)
+#define S_ABOUT (0.75f * K)
+#define S_HEAD (0.7f * K)
+#define S_LIST (0.7f * K)
+#define KEY_H (30.0f * K)
+#define S_KEY (0.75f * K)
+
+/* the rules in play joined into one line for the list (game encoding) */
+static void rulesList(int n, char* out, size_t size) {
+    size_t len = 0;
+    int i;
+    out[0] = '\0';
+    for (i = 0; i < n && len + 1 < size; i++) {
+        const int w = snprintf(out + len, size - len, "%s%s", i > 0 ? ", " : "", portTrGame(kRules[i].name));
+        if (w < 0) {
+            break;
+        }
+        len += (size_t)w;
+    }
+}
+
+static float cardHeight(const char* about, const char* list) {
+    const int aboutLines = portUiTextLines(S_ABOUT, TEXT_W, about);
+    const int listLines = portUiTextLines(S_LIST, TEXT_W, list);
+    return 30.0f * K + 26.0f * K + 32.0f * K + (float)(aboutLines < 1 ? 1 : aboutLines) * 24.0f * S_ABOUT + 14.0f * K +
+           24.0f * K + (float)(listLines < 1 ? 1 : listLines) * 24.0f * S_LIST + 16.0f * K + KEY_H + 18.0f * K;
 }
 
 static void cardDisp(CameraId cam, void* param) {
     const int n = portPit1000RulesAt(sFloor);
-    const int rows = (n + 1) / 2;
     const float x0 = -CARD_W / 2, y0 = CARD_Y0;
-    const float h = (214.0f + 22.0f * (float)rows) * K;
-    char line[96];
-    float y;
-    int i;
+    char title[64], lead[96], name[96], about[256], head[96], list[512], key[64];
+    float h, y, a, tw, kw;
+    unsigned char ab;
     /* the game's font takes random numbers per letter: the random state as it was (as the draft's) */
     const u32 seed = portRandState();
     (void)cam;
     (void)param;
+    /* (each text copied: the translations' buffers are reused) */
+    snprintf(title, sizeof(title), portTrGame("Floor %d"), sFloor);
+    snprintf(lead, sizeof(lead), "%s", portTrGame("A new rule joins the Pit:"));
+    snprintf(name, sizeof(name), "%s", portTrGame(kRules[n - 1].name));
+    snprintf(about, sizeof(about), "%s", portTrGame(kRules[n - 1].about));
+    snprintf(head, sizeof(head), portTrGame("Rules in play: %d of %d"), n, PIT1000_RULES);
+    rulesList(n, list, sizeof(list));
+    snprintf(key, sizeof(key), "%s", portTrGame("{A} Go on"));
+    h = cardHeight(about, list);
     if (sUp) {
         sCardH = h;
     }
     sCardUi.sound = 1;
     /* (closed: the card fades out where it stood with its floor's rules on it) */
-    sCardA = (u8)(255.0f * portUiDialogFade(&sCardUi, sUp, x0, y0, CARD_W, h, 0));
+    a = portUiDialogFade(&sCardUi, sUp, x0, y0, CARD_W, h, 0);
+    sCardA = (u8)(255.0f * a);
     if (sCardA == 0) {
         portRandSetState(seed);
         return;
     }
-    snprintf(line, sizeof(line), portTrGame("Floor %d"), sFloor);
-    drawLine(line, y0 - 12.0f * K, 1.0f * K, (GXColor){0x00, 0x00, 0x00, 0xFF});
-    drawLine(portTrGame("A new rule joins the Pit:"), y0 - 46.0f * K, 0.75f * K, (GXColor){0x40, 0x40, 0x40, 0xFF});
-    drawLine(portTrGame(kRules[n - 1].name), y0 - 72.0f * K, 0.9f * K, (GXColor){0xD0, 0x20, 0x20, 0xFF});
-    drawLine(portTrGame(kRules[n - 1].about), y0 - 100.0f * K, 0.65f * K, (GXColor){0x30, 0x30, 0x30, 0xFF});
-    snprintf(line, sizeof(line), portTrGame("Rules in play: %d of %d"), n, PIT1000_RULES);
-    drawLine(line, y0 - 132.0f * K, 0.65f * K, (GXColor){0x40, 0x40, 0x40, 0xFF});
-    y = y0 - 156.0f * K;
-    for (i = 0; i < n; i++) {
-        const char* name = portTrGame(kRules[i].name);
-        const float colX = (i % 2 == 0 ? -CARD_W / 4 : CARD_W / 4);
-        const float s = fitScale((float)FontGetMessageWidth(name), CARD_W / 2 - 24.0f, 0.6f * K);
-        FontDrawStart_alpha(sCardA);
-        FontDrawColor(i == n - 1 ? (GXColor){0xD0, 0x20, 0x20, 0xFF} : (GXColor){0x30, 0x30, 0x30, 0xFF});
-        FontDrawScale(s);
-        FontDrawString(colX - (float)FontGetMessageWidth(name) * s * 0.5f, y - 22.0f * K * (float)(i / 2), name);
+    ab = sCardA;
+    tw = portUiTextWidth(title, 0.8f) + 48.0f;
+    tw = tw < 140.0f ? 140.0f : tw > CARD_W - 80.0f ? CARD_W - 80.0f : tw;
+    portUiTitleTab(0.0f, y0 + 14.0f, tw, title, ab);
+    y = y0 - 30.0f * K;
+    portUiText(0.0f, y, S_LEAD, portUiFade(PORT_UI_HEAD, a), PORT_UI_CENTRE | PORT_UI_SQUEEZE, TEXT_W, lead);
+    y -= 26.0f * K;
+    portUiText(0.0f, y, S_NAME, portUiFade(PORT_UI_RED, a), PORT_UI_CENTRE | PORT_UI_SQUEEZE, TEXT_W, name);
+    y -= 32.0f * K;
+    y -= (float)portUiText(0.0f, y, S_ABOUT, portUiFade(PORT_UI_INK, a), PORT_UI_CENTRE, TEXT_W, about) * 24.0f *
+         S_ABOUT;
+    y -= 14.0f * K;
+    portUiText(0.0f, y, S_HEAD, portUiFade(PORT_UI_HEAD, a), PORT_UI_CENTRE | PORT_UI_SQUEEZE, TEXT_W, head);
+    y -= 24.0f * K;
+    portUiText(0.0f, y, S_LIST, portUiFade(PORT_UI_INK, a), PORT_UI_CENTRE, TEXT_W, list);
+    /* the key: {A} Go on (a click or a tap on the card goes on too) */
+    {
+        const float textWas = portButtonsGameTextScale(S_KEY), iconWas = portButtonsGameIconScale(PORT_UI_KEY_ICON);
+        kw = portUiTextWidth(key, S_KEY) + 32.0f;
+        portUiKey(-kw * 0.5f, y0 - h + 18.0f * K + KEY_H, kw, KEY_H, 1, ab);
+        portUiText(0.0f, y0 - h + 18.0f * K + KEY_H - (KEY_H - 24.0f * S_KEY) * 0.5f, S_KEY,
+                   portUiFade(PORT_UI_INK, a), PORT_UI_CENTRE, 0.0f, key);
+        portButtonsGameIconScale(iconWas);
+        portButtonsGameTextScale(textWas);
     }
-    drawLine(portTrGame("Go on"), y0 - h + 34.0f * K, 0.75f * K, (GXColor){0x20, 0x60, 0xC0, 0xFF});
     portRandSetState(seed);
 }
 

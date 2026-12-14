@@ -421,6 +421,16 @@ void frame(void*) {
   if (active == 0) {
     return;
   }
+  if (!portChapterClockShown()) {
+    // the Replay clock setting is off: no clock or split pop-ups (it counts on; records and results are as ever)
+    static bool sSaid;
+    if (!sSaid) {
+      sSaid = true;
+      std::printf("[chapters] replay clock hidden\n");
+      std::fflush(stdout);
+    }
+    return;
+  }
   int kit = 0;
   unsigned frames = 0;
   if (portChapterV2Active(&kit, &frames)) {

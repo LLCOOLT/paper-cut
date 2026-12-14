@@ -175,38 +175,42 @@ void rogueSection(int inGame) {
 
 // --- the Start menu's form (port/include/port/pause_forms.h) ---
 
-enum { kRowStart, kRowContinue, kRowLeave, kRowRuns };
+enum { kRowStart, kRowContinue, kRowLeave };
+constexpr int kRunRows = 6; // (the newest runs on the form; the full page lists them all)
 
-int historyLines(char (*out)[PORT_PAUSE_LINE], int max) {
+// Your runs as the form's own rows (a page of lines before: near empty, one small line): its row with the runs won,
+// then a row a run under it, the day and how far it got; the run kept is the Continue row above
+int runsRows(PortPauseRow* out, int max) {
   int n = 0;
   PortRogueTotals t;
   portRogueHistoryTotals(&t);
-  if (n < max && runNowLine(out[n], PORT_PAUSE_LINE, true)) {
-    n++;
-  }
-  if (t.runs == 0) {
-    if (n == 0) {
-      std::snprintf(out[n++], PORT_PAUSE_LINE, "%s", portTrGame("No runs yet."));
+  if (n < max) {
+    PortPauseRow b = portPauseRow("Your runs",
+                                  "The runs played, the newest first: each one's day, the floor reached of its floors "
+                                  "and how it ended. Here: the runs won of all those played.",
+                                  t.runs == 0 ? "None yet" : nullptr, -1);
+    if (t.runs > 0) {
+      std::snprintf(b.value, sizeof(b.value), portTrGame("%d of %d won"), t.wins, t.runs);
     }
-    return n;
+    out[n++] = b;
   }
-  std::snprintf(out[n++], PORT_PAUSE_LINE, portTrGame("Runs: %d, won: %d, best floor: %d"), t.runs, t.wins,
-                t.bestFloor);
-  for (int i = 0; i < portRogueHistoryCount() && n < max; i++) {
+  for (int i = 0; i < portRogueHistoryCount() && i < kRunRows && n < max; i++) {
     PortRogueRun r;
     if (!portRogueHistoryGet(i, &r)) {
       break;
     }
-    char date[16], cause[48];
-    portDateText(r.day, date, sizeof(date));
-    portTextForGame(r.cause, cause, sizeof(cause));
-    std::snprintf(out[n++], PORT_PAUSE_LINE, "%s  %2d/%-2d  %-6.6s  %s  %s", date, r.reached, r.floors,
-                  portTrGame(resultWord(r.result)), clock(r.ms).c_str(), cause);
+    PortPauseRow row = portPauseRow(nullptr,
+                                    "A run played: its day, the floor reached of its floors and how it ended. Its "
+                                    "time and what ended it are on the full page.",
+                                    nullptr, -1);
+    portDateText(r.day, row.text, sizeof(row.text));
+    char word[48];
+    std::snprintf(word, sizeof(word), "%s", portTrGame(resultWord(r.result)));
+    std::snprintf(row.value, sizeof(row.value), "%d/%d, %s", r.reached, r.floors, word);
+    out[n++] = row;
   }
   return n;
 }
-
-const PortPauseInfo kRunsInfo = {"Your runs", historyLines, nullptr, nullptr, nullptr, nullptr, 0};
 
 int rogueRows(PortPauseRow* out, int max) {
   int n = 0;
@@ -229,18 +233,13 @@ int rogueRows(PortPauseRow* out, int max) {
                               nullptr, kRowContinue, PORT_PAUSE_ROW_CONFIRM);
     }
   }
-  out[n++] = portPauseRow("Your runs", "The runs played: the floor reached, the result, the time and what ended "
-                          "them.", nullptr, kRowRuns);
+  n += runsRows(out + n, max - n);
   return n;
 }
 
 const char* rogueAct(int id, int dir) {
   const char* why = nullptr;
   if (dir != 0 || id < 0) {
-    return nullptr;
-  }
-  if (id == kRowRuns) {
-    portPauseInfoOpen(&kRunsInfo);
     return nullptr;
   }
   if (gPortCompanionMenu) {

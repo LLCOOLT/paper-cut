@@ -50,7 +50,7 @@
 
 static int on(const char* key) {
     int* v = portSettingsDeclare(key, 0, 0, 1);
-    return v != NULL && *v != 0 && !portStateSyncLinked() && !portReplayActive();
+    return v != NULL && *v != 0 && !portStateSyncOn() && !portReplayActive();
 }
 
 /* --- second-fight Tattles ---------------------------------------------------- */
@@ -409,10 +409,12 @@ typedef struct Spot {
 } Spot;
 
 static const Spot kSpots[] = {
-    /* Creepy Steeple's hall: a Boo ("テレサ") */
-    {"jin_00", QUIZ, "c_teresa", "\x83\x65\x83\x8C\x83\x54", 60, 20, 40, sQuizSetup, "S_1"},
-    /* Rogueport's plaza: the editor, a Toad ("キノピオ") */
-    {"gor_01", EDITOR, "c_kinopio", "\x83\x4C\x83\x6D\x83\x73\x83\x49", 200, 0, 160, sEditorSetup, "KNP_S_1"},
+    /* Creepy Steeple's hall: a Boo ("テレサ"), the middle's north side (at 60 20 40 Bow and the Trouble's Boo stood
+       within 72 of him, place_jin_00) */
+    {"jin_00", QUIZ, "c_teresa", "\x83\x65\x83\x8C\x83\x54", 50, 20, -60, sQuizSetup, "S_1"},
+    /* Rogueport's plaza: the editor, a Toad ("キノピオ") (at 200 0 160 the Goomba at 200 0 250 stood before him as
+       the camera looks, the stand check, 12-05) */
+    {"gor_01", EDITOR, "c_kinopio", "\x83\x4C\x83\x6D\x83\x73\x83\x49", 280, 0, 170, sEditorSetup, "KNP_S_1"},
     /* the readers: Petalburg, Glitzville, Twilight Town */
     {"nok_00", READER, "c_kinopio", "\x83\x4C\x83\x6D\x83\x73\x83\x49", 60, 0, 120, sReaderSetup, "KNP_S_1"},
     /* (Glitzville's plaza: by the other Toad, clear of the ticket booth at the middle) */

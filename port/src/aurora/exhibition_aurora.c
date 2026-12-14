@@ -21,6 +21,7 @@
  * None of them runs online or in a replay. */
 #include "port/statesync.h"
 #include "port/postgame_extra.h"
+#include "port/b2_adventure.h"
 #include "port/enemy_variant.h"
 #include "port/tattles_plus.h"
 #include "port/mods.h"
@@ -44,7 +45,9 @@
 #include "evt/evt_story.h"
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
+#include "mario/mario.h"
 #include "mario/mariost.h"
+#include "party.h"
 
 #include <stdio.h>
 
@@ -52,7 +55,7 @@ void npcSetupBattleInfo(NpcEntry* npc, NpcSetupBattleInfo* setup); /* npcdrv.c *
 void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture */
 #include <string.h>
 
-enum { FIGHT_NONE, FIGHT_EXHIBITION, FIGHT_CHAMPION, FIGHT_NIGHTTAIL };
+enum { FIGHT_NONE, FIGHT_EXHIBITION, FIGHT_CHAMPION, FIGHT_NIGHTTAIL, FIGHT_MUSH /* Prince Mush's Exhibition Match: b2_adventure.h */ };
 
 /* The Glitz Pit's roster (tou2.c fighterDt, the player's own left out): the
  * English name, its fighter id (GSWF_TOU_FIGHTER_BELOW_BASE + id: ranked
@@ -92,13 +95,17 @@ _Static_assert(TEAMS <= PORT_EXHIBITION_TEAMS, "the header's count");
 #define CHOMP_SETUP 18    /* Chomp Country's Red Chomps */
 #define GLOOMTAIL_SETUP 14 /* btlsetup_las_tbl's Gloomtail (modes_aurora.c's boss rush) */
 
-static const char* const kMap[] = {NULL, "tou_pg", "tou_pg", "las_pg"};
-static const char* const kFiles[] = {NULL, "tou_03", "tou_03", "las_26"};
-static const char* const kArea[] = {NULL, "tou", "tou", "las"};
+static const char* const kMap[] = {NULL, "tou_pg", "tou_pg", "las_pg", "tou_pg"};
+static const char* const kFiles[] = {NULL, "tou_03", "tou_03", "las_26", "tou_03"};
+static const char* const kArea[] = {NULL, "tou", "tou", "las", "tou"};
 
 static int sKind;          /* the fight going (FIGHT_*) */
 static int sTeam;          /* an exhibition's team */
 static char sReturn[16];   /* the room it started from */
+/* where Mario stood there, put back once he's free in it again (with no entrance the room puts him at its own start:
+   in the Glitz Pit's ring corridor, tou_04, that is inside the arena's walls, out of the picture; b2_prince_mush) */
+static Vec sReturnPos;
+static int sReturnPosAsked;
 static int sAskKind, sAskTeam; /* from the settings page's thread (__atomic) */
 static int sAskTier, sTier;    /* Champions' medals: the challenge asked for, and the one being fought */
 static int sAskGauntlet;       /* the gauntlet asked for (__atomic) */
@@ -142,7 +149,7 @@ static int allowed(const char** why) {
         *why = "Start it in the field, with a file loaded.";
         return 0;
     }
-    if (portStateSyncLinked() || portReplayActive()) {
+    if (portStateSyncOn() || portReplayActive()) {
         *why = "Not online or in a replay.";
         return 0;
     }
@@ -378,11 +385,23 @@ int portNighttailStart(const char** why) {
     return 1;
 }
 
+/* Prince Mush's Exhibition Match (prince_mush_aurora.c: his talk in the hall, or the Exhibition matches page; on the
+   game's thread): the ring once the talk or the menu is over (portExhibitionFrame) */
+int portExhibitionMushStart(void) {
+    const char* why = NULL;
+    if (!allowed(&why)) {
+        return 0;
+    }
+    __atomic_store_n(&sAskKind, FIGHT_MUSH, __ATOMIC_SEQ_CST);
+    return 1;
+}
+
 const char* portExhibitionRunning(void) {
     switch (sKind) {
     case FIGHT_EXHIBITION: return kTeams[sTeam].name;
     case FIGHT_CHAMPION: return "The Golden Talon";
     case FIGHT_NIGHTTAIL: return "Nighttail";
+    case FIGHT_MUSH: return "Prince Mush";
     default: return NULL;
     }
 }
@@ -540,7 +559,9 @@ USER_FUNC(evt_pg_fight) {
     }
     ad = areaDataPtr(kArea[sKind]);
     tbl = ad != NULL ? (const NpcSetupBattleInfo*)ad->btlSetupTbl : NULL;
-    setup = sKind == FIGHT_EXHIBITION ? kTeams[sTeam].setup : sKind == FIGHT_CHAMPION ? CHAMPION_SETUP : GLOOMTAIL_SETUP;
+    setup = sKind == FIGHT_EXHIBITION                          ? kTeams[sTeam].setup
+            : sKind == FIGHT_CHAMPION || sKind == FIGHT_MUSH ? CHAMPION_SETUP
+                                                             : GLOOMTAIL_SETUP;
     if (tbl == NULL || tbl[setup].select == NULL) {
         printf("[postgame] no battle %d in %s's table\n", setup, kArea[sKind]);
         fflush(stdout);
@@ -567,6 +588,22 @@ USER_FUNC(evt_pg_fight) {
     } else if (sKind == FIGHT_NIGHTTAIL) {
         nighttail(tbl);
         sInfo.bgmName = "BGM_BOSS_STG8_3RDHEAD1";
+    } else if (sKind == FIGHT_MUSH) {
+        int rule = 0, param = 0, param2 = 0;
+        if (!portPrinceMushSetup(&sInfo, &rule, &param, &param2)) {
+            sKind = FIGHT_NONE;
+            goBack();
+            return EVT_RETURN_DONE;
+        }
+        npcSetupBattleInfo(npc, &sInfo);
+        printf("[postgame] Prince Mush: an Exhibition Match\n");
+        fflush(stdout);
+        evtSetValue(event, args[1], 1);
+        evtSetValue(event, args[2], rule != 0); /* (an Exhibition Match: no condition) */
+        evtSetValue(event, args[3], rule);
+        evtSetValue(event, args[4], param);
+        evtSetValue(event, args[5], param2);
+        return EVT_RETURN_DONE;
     }
     if (sKind == FIGHT_EXHIBITION && sTier >= PORT_EXHIBITION_TIER_HEAT) {
         armHeat(tbl[setup].select[0].groupSetup);
@@ -707,6 +744,12 @@ USER_FUNC(evt_pg_fight_end) {
         goBack();
         return EVT_RETURN_DONE;
     }
+    if (sKind == FIGHT_MUSH) {
+        portPrinceMushResult(result, kept);
+        sKind = FIGHT_NONE;
+        goBack();
+        return EVT_RETURN_DONE;
+    }
     if (result == 1 && sKind == FIGHT_CHAMPION) {
         swSet(PORT_GSWF_PG_CHAMPION_BEATEN);
     } else if (result == 1 && sKind == FIGHT_NIGHTTAIL) {
@@ -757,6 +800,34 @@ USER_FUNC(evt_pg_fight_end) {
     return EVT_RETURN_DONE;
 }
 
+static void returnToSpot(void) {
+    PartyEntry* party;
+    int i;
+    if (!sReturnPosAsked || sKind != FIGHT_NONE) {
+        return;
+    }
+    if (strcmp(gp->currentMapName, sReturn) != 0) {
+        if (!pgMap()) {
+            sReturnPosAsked = 0; /* (somewhere else) */
+        }
+        return;
+    }
+    if (!marioChkCtrl()) {
+        return;
+    }
+    sReturnPosAsked = 0;
+    marioGetPtr()->position = sReturnPos;
+    for (i = 0; i < 2; i++) {
+        if ((party = partyGetPtr(i == 0 ? partyCtrlNo : 1)) != NULL) {
+            party->position = sReturnPos; /* (a step to Mario's side, not inside him) */
+            party->position.x -= 30.0f;
+            party->position.z -= 10.0f;
+        }
+    }
+    printf("[postgame] back where Mario stood (%.0f %.0f %.0f)\n", sReturnPos.x, sReturnPos.y, sReturnPos.z);
+    fflush(stdout);
+}
+
 void portExhibitionFrame(void) {
     int kind;
     if (gp == NULL) {
@@ -769,6 +840,7 @@ void portExhibitionFrame(void) {
     if (seqGetSeq() != SEQ_GAME || gp->inBattle || seqCheckSeq() || marioStGetSystemLevel() != 0) {
         return;
     }
+    returnToSpot();
     kind = __atomic_exchange_n(&sAskKind, 0, __ATOMIC_SEQ_CST);
     if (kind == FIGHT_NONE || sKind != FIGHT_NONE) {
         return;
@@ -784,6 +856,8 @@ void portExhibitionFrame(void) {
         printf("[postgame] challenge: %s, %s\n", kTeams[sTeam].name, portExhibitionTierName(sTier));
     }
     snprintf(sReturn, sizeof(sReturn), "%s", gp->currentMapName);
+    sReturnPos = marioGetPtr()->position;
+    sReturnPosAsked = 1;
     marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
     seqSetSeq(SEQ_MAP_CHANGE, kMap[kind], NULL);
 }

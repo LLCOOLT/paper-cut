@@ -106,8 +106,9 @@ typedef struct PortMapThing {
 } PortMapThing;
 
 /* A pipe's colour (PortMapThing.tint): the game's green pipe drawn blue, as the remake's pipe room's chapter
- * pipes (GitHub #80): its texture's colours with green and blue swapped (portMapEditsTintTex). */
-enum { PORT_MT_TINT_NONE = 0, PORT_MT_TINT_BLUE = 1 };
+ * pipes (GitHub #80): its texture's colours with green and blue swapped; or gold (Star Haven's pipe in Rogueport's
+ * plaza): its texture's brightness on a warm gold ramp (portMapEditsTintTex). */
+enum { PORT_MT_TINT_NONE = 0, PORT_MT_TINT_BLUE = 1, PORT_MT_TINT_GOLD = 2 };
 /* For animdrv.c (TARGET_PC): the pose being drawn (NULL after), and a texture's texels to draw for it: a blue
  * copy while the pose is a blue pipe's, the texture's own otherwise (fmt: GXTexFmt; CMPR is recoloured, others
  * kept). */

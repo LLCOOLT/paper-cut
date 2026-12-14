@@ -189,6 +189,8 @@ void portRulesAcWindow(void* unit, int kind, int toJudge, int window);
  * its own way at the same place, the first 4 of each key and state (tools/port/gen_gameplay_matrix.py turns a
  * rule on or off from its Start-menu row and asserts the line). Nothing without the variable. */
 void portRuleTrace(const char* key, int isOn, const char* fmt, ...);
+/* the trace held (1) while a sum is only looked at, the Damage preview's: its lines are the hit's; 0 lets it go */
+void portRuleTraceHold(int hold);
 /* $TTYD_RULE_TRACE=1: an off rule's check that costs something is made only for its trace line then */
 int portRuleTracing(void);
 

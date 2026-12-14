@@ -2,6 +2,7 @@
  * medals and the files. Draws nothing: the box, the Start menu's rows and the result are
  * port/settings/features/courses.cpp's. */
 #include "port/courses.h"
+#include "port/ap_native.h"
 #include "port/area_maps.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
@@ -189,7 +190,7 @@ static void writeRecords(void) {
     FILE* f;
     int c, i;
     filePath(p, sizeof(p));
-    f = portFopen(p, "w");
+    f = portFileWriteOpen(p, "w");
     if (f == NULL) {
         return;
     }
@@ -364,6 +365,11 @@ static int refusal(const char** why) {
     }
     if (portHardcoreActive()) {
         *why = "Not on a hardcore file.";
+        return 1;
+    }
+    if (portApSessionOn()) {
+        /* (its end puts the start's state back: the server keeps what was sent and received meanwhile) */
+        *why = "Not in an Archipelago game: items sent and received can't go back.";
         return 1;
     }
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle) {

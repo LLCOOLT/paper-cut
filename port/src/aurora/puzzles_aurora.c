@@ -25,6 +25,7 @@
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/battlex.h"
+#include "port/battle_maker.h"
 #include "port/date_seed.h"
 #include "port/enemy_variant.h"
 #include "port/hook_list.h"
@@ -60,6 +61,7 @@
 
 void portPuzzleSolutionsRegister(void); /* puzzle_solutions.c (tests) */
 void portPuzzleSolutionsBegin(int puzzle, int master);
+void npcSetupBattleInfo(NpcEntry* npc, NpcSetupBattleInfo* setup); /* npcdrv.c (the made battle's own) */
 
 /* The areas: the puzzle map, the map whose files it reads */
 typedef struct PuzzleArea {
@@ -391,6 +393,18 @@ static const Puzzle kPuzzles[] = {
 #define PZ_MAX 128
 _Static_assert(PUZZLE_COUNT <= PZ_MAX, "sBest holds a best for each puzzle");
 
+/* The battle maker's battle (port/include/port/battle_maker.h): played as one more puzzle, in the last slot,
+   never kept in puzzles.txt, the Playbill or the results hook */
+#define PZ_MADE (PZ_MAX - 1)
+_Static_assert(PUZZLE_COUNT < PZ_MADE, "the made battle's slot is past the puzzles'");
+static Puzzle sMade;
+static int sMadeOn;
+static char sMadeName[PORT_MADE_NAME], sMadeFoes[200];
+
+static const Puzzle* puz(int i) {
+    return i == PZ_MADE ? &sMade : &kPuzzles[i];
+}
+
 void (*gPortPuzzleResultHook)(int puzzle, int daily, unsigned day, int solved, int turns);
 
 static PortPuzzleInfo sInfo[PZ_MAX], sMasterInfo[PZ_MAX]; /* the info with par and waves filled; the Masters' */
@@ -456,6 +470,9 @@ int portPuzzleCount(void) {
 
 const PortPuzzleInfo* portPuzzleInfo(int i) {
     makeInfo();
+    if (i == PZ_MADE) {
+        return sMadeOn ? &sInfo[PZ_MADE] : NULL;
+    }
     return i >= 0 && i < PUZZLE_COUNT ? &sInfo[i] : NULL;
 }
 
@@ -842,9 +859,9 @@ USER_FUNC(evt_puzzle_phase2) {
     const s32 result = evtGetValue(event, args[0]);
     s32 next = -1;
     (void)isFirstCall;
-    if (result == 5 && sActive >= 0 && !sGiveUp && !sSurvived && gp != NULL &&
-        strcmp(gp->currentMapName, kAreas[kPuzzles[sActive].area].map) == 0) {
-        next = portModeStoryPhase2(kAreas[kPuzzles[sActive].area].files, kPuzzles[sActive].battle);
+    if (result == 5 && sActive >= 0 && sActive != PZ_MADE && !sGiveUp && !sSurvived && gp != NULL &&
+        strcmp(gp->currentMapName, kAreas[puz(sActive)->area].map) == 0) {
+        next = portModeStoryPhase2(kAreas[puz(sActive)->area].files, puz(sActive)->battle);
     }
     if (next >= 0) {
         printf("[puzzles] %d: the first form held off: the second fight, battle %d\n", sActive + 1, (int)next);
@@ -863,7 +880,7 @@ USER_FUNC(evt_puzzle_next_wave) {
     if (result == 1 && sActive >= 0 && !sGiveUp && sWaveWon && sWave + 1 < activeInfo()->waves) {
         sWave++;
         sWaveWon = 0;
-        next = waveBattle(&kPuzzles[sActive]);
+        next = waveBattle(puz(sActive));
         printf("[puzzles] %d: wave %d, battle %d (%d turns so far)\n", sActive + 1, sWave + 1, (int)next, sTurnBase);
         fflush(stdout);
     }
@@ -930,7 +947,7 @@ EVT_END()
 /* out: the battle entry (-1: no puzzle for this map); the second call sets
  * the stand-in's battle flags (every stand-in's: the waves' too) */
 USER_FUNC(evt_puzzle_battle) {
-    const Puzzle* z = sActive >= 0 ? &kPuzzles[sActive] : NULL;
+    const Puzzle* z = sActive >= 0 ? puz(sActive) : NULL;
     const PortPuzzleInfo* p = activeInfo();
     static const char* const kFoes[3] = {"puzzle_foe", "puzzle_foe2", "puzzle_foe3"};
     NpcEntry* npc;
@@ -945,6 +962,14 @@ USER_FUNC(evt_puzzle_battle) {
         return EVT_RETURN_DONE;
     }
     sInFight = 1;
+    if (sActive == PZ_MADE && (npc = npcNameToPtr_NoAssert(kFoes[0])) != NULL) {
+        /* (the second call, the stand-in made: the made battle's own foes on its stage, its versions armed) */
+        struct NpcSetupBattleInfo* made = portMadeBattleSetup();
+        if (made != NULL) {
+            npcSetupBattleInfo(npc, made);
+        }
+        portMadeArmVariants();
+    }
     for (k = 0; k < 3; k++) {
         if ((npc = npcNameToPtr_NoAssert(kFoes[k])) != NULL) {
             s32 f = NPC_BATTLE_LOSS_OK | NPC_BATTLE_NO_COINS | NPC_BATTLE_NO_ITEM | NPC_BATTLE_NO_HEARTS |
@@ -969,6 +994,9 @@ static int sAfterPuzzle = -1, sAfterDaily, sAfterMaster;
 
 static int nextInTrack(int i) {
     int list[PZ_MAX], n, k;
+    if (i == PZ_MADE) {
+        return -1;
+    }
     n = portPuzzleTrackList(kPuzzles[i].info.track, list, PZ_MAX);
     for (k = 0; k + 1 < n; k++) {
         if (list[k] == i) {
@@ -1085,6 +1113,25 @@ static void finish(int solved, int turns) {
     sResultTurns = turns;
     sResultMaster = master;
     sResultCount++;
+    if (was == PZ_MADE) {
+        /* the battle maker's: nothing kept but its result (no best, no hook, no Playbill: a code anyone makes) */
+        printf("[battle maker] %s %s in %d turns%s: back to %s\n", sMadeName, solved ? "won" : "lost", turns,
+               sGiveUp ? " (given up)" : "", sReturnMap[0] != '\0' ? sReturnMap : "gor_01");
+        fflush(stdout);
+        portMadeResult(solved, turns);
+        portResultsBegin("made", solved ? "Battle won!" : "Not won this time",
+                         solved ? PORT_RESULTS_WON : sGiveUp ? PORT_RESULTS_LEFT : PORT_RESULTS_LOST, 0);
+        portResultsSubtitle(sMadeName);
+        portResultsStatInt("Turns", turns, solved ? PORT_RESULTS_LOWER : PORT_RESULTS_PLAIN);
+        portResultsStatInt("Turn limit", sInfo[PZ_MADE].maxTurns, PORT_RESULTS_PLAIN);
+        portResultsBattleStats(NULL);
+        sAfterPuzzle = PZ_MADE;
+        sAfterDaily = 0;
+        sAfterMaster = 0;
+        portResultsActions(PORT_RESULTS_RETRY | PORT_RESULTS_MODES | PORT_RESULTS_LEAVE, resultsAct);
+        portResultsShow(PORT_RESULTS_IN_FIELD);
+        goto back;
+    }
     if (solved) {
         int* best = master ? sMasterBest : sBest;
         readBest();
@@ -1106,6 +1153,7 @@ static void finish(int solved, int turns) {
            sReturnMap[0] != '\0' ? sReturnMap : "gor_01");
     fflush(stdout);
     showResults(was, master, solved, turns);
+back:
     restorePouch();
     sActive = -1;
     sMaster = 0;
@@ -1392,7 +1440,7 @@ static int unitSetupPre(BOOL* result, BattleWork** wp) {
     if (sActive >= 0 && (*wp)->fbatInfo != NULL) {
         /* the field holds the partner's battle unit kind (as seq_battle sets it), not its PartyId: the
          * PartyId, read as a kind, indexed entryunit_party far out of range (a crash in BtlUnit_Entry) */
-        const int partner = kPuzzles[sActive].partner;
+        const int partner = puz(sActive)->partner;
         (*wp)->fbatInfo->party = partner > 0 ? BattleTransPartyIdToUnitKind(partner) : (BattleUnitType)0;
         sStarted = 1;
         sJudged = 0;
@@ -1410,7 +1458,7 @@ static void startNow(int i, int daily, int master) {
     sGiveUp = 0;
     sInFight = 0;
     sActive = i;
-    sMaster = master && kPuzzles[i].info.hasMaster;
+    sMaster = master && puz(i)->info.hasMaster;
     sDaily = daily;
     sTurn = 0;
     sStarted = 0;
@@ -1419,13 +1467,13 @@ static void startNow(int i, int daily, int master) {
     sSpGained = sPartnerDown = sDirectHits = sSuperguards = sAcLanded = sSurvived = 0;
     sFirstKind = sLastKind = sLastKoAct = sCurAct = sSoleKind = -1;
     sKos = 0;
-    giveSetup(&kPuzzles[i], sMaster);
+    giveSetup(puz(i), sMaster);
     portRunStatsBegin(); /* (the results screen's battle numbers: this puzzle's) */
     sSpLast = pouchGetPtr()->currentSP;
     portPuzzleSolutionsBegin(i, sMaster);
     marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-    seqSetSeq(SEQ_MAP_CHANGE, kAreas[kPuzzles[i].area].map, NULL);
-    printf("[puzzles] %d (%s)%s started\n", i + 1, kPuzzles[i].info.name, sMaster ? " master" : "");
+    seqSetSeq(SEQ_MAP_CHANGE, kAreas[puz(i)->area].map, NULL);
+    printf("[puzzles] %d (%s)%s started\n", i + 1, puz(i)->info.name, sMaster ? " master" : "");
     fflush(stdout);
 }
 
@@ -1492,6 +1540,7 @@ static void frameHook(void) {
     const int calm = seqGetSeq() == SEQ_GAME && !gp->inBattle && !seqCheckSeq() && marioStGetSystemLevel() == 0;
     int ask = -1;
     testFrame(calm);
+    portMadeTestFrame(calm); /* (battle_maker_aurora.c: $TTYD_BATTLE_CODE) */
     {
         /* $TTYD_PUZZLE_GIVEUP=N (tests): Give up N frames into the puzzle, as the Start menu's row does */
         static unsigned sPlayFrames;
@@ -1546,7 +1595,7 @@ static void frameHook(void) {
 }
 
 static int startAsk(int i, int daily, int master, const char** why) {
-    if (i < 0 || i >= PUZZLE_COUNT) {
+    if ((i < 0 || i >= PUZZLE_COUNT) && !(i == PZ_MADE && sMadeOn && !master)) {
         *why = "No such puzzle.";
         return 0;
     }
@@ -1593,6 +1642,94 @@ int portPuzzleStartMaster(int i, const char** why) {
 
 void portPuzzleGiveUp(void) {
     __atomic_store_n(&sStopAsk, 1, __ATOMIC_SEQ_CST);
+}
+
+/* --- the battle maker's battle (port/include/port/battle_maker.h) --- */
+
+int portPuzzleMadeIndex(void) {
+    return PZ_MADE;
+}
+
+int portPuzzleAreaCount(void) {
+    return A_COUNT;
+}
+
+const char* portPuzzleAreaFiles(int area) {
+    return area >= 0 && area < A_COUNT ? kAreas[area].files : NULL;
+}
+
+int portPuzzleStartMade(const PortMadeBattle* b, const char** why) {
+    Puzzle* z = &sMade;
+    PortPuzzleInfo* p = &sInfo[PZ_MADE];
+    static Puzzle sWas;
+    static PortPuzzleInfo sWasInfo;
+    static char sWasName[sizeof(sMadeName)], sWasFoes[sizeof(sMadeFoes)];
+    const int wasOn = sMadeOn;
+    int i, n = 0;
+    if (b == NULL || b->area < 0 || b->area >= A_COUNT || b->tier < 0 ||
+        b->tier >= (int)(sizeof(kTiers) / sizeof(kTiers[0]))) {
+        *why = "That battle can't be played.";
+        return 0;
+    }
+    if (sActive >= 0 || __atomic_load_n(&sStartAsk, __ATOMIC_SEQ_CST) >= 0) {
+        *why = "A puzzle is being played.";
+        return 0;
+    }
+    makeInfo();
+    /* (the one before, put back if the start is refused: the results screen's Retry plays it) */
+    sWas = sMade;
+    sWasInfo = *p;
+    memcpy(sWasName, sMadeName, sizeof(sWasName));
+    memcpy(sWasFoes, sMadeFoes, sizeof(sWasFoes));
+    snprintf(sMadeName, sizeof(sMadeName), "%s", b->name[0] != '\0' ? b->name : "My battle");
+    sMadeFoes[0] = '\0';
+    for (i = 0; i < b->foeCount && i < PORT_MADE_FOES; i++) {
+        char name[64];
+        const char* shown = b->hasVariant[i] && b->variants[i].name[0] != '\0'
+                                ? b->variants[i].name
+                                : portMadeFoeName(b->foes[i], name, sizeof(name));
+        n += snprintf(sMadeFoes + n, n < (int)sizeof(sMadeFoes) ? sizeof(sMadeFoes) - (size_t)n : 0, "%s%s",
+                      i > 0 ? ", " : "", shown);
+        if (n >= (int)sizeof(sMadeFoes)) {
+            break;
+        }
+    }
+    memset(z, 0, sizeof(*z));
+    z->info.name = sMadeName;
+    z->info.hint = "";
+    z->info.foes = sMadeFoes;
+    z->info.difficulty = 1;
+    z->info.maxTurns = b->maxTurns;
+    z->info.flags = b->rules;
+    z->info.track = PORT_PUZZLE_TRACK_TUTORIAL;
+    z->info.goal = b->goal;
+    z->info.par = b->maxTurns;
+    z->info.waves = 1;
+    z->area = (s8)b->area;
+    z->battle = (s8)b->stage;
+    z->tier = (s8)b->tier;
+    z->partner = (s8)b->partner;
+    for (i = 0; i < PZ_BADGES && i < PORT_MADE_BADGES; i++) {
+        z->badges[i] = (s16)b->badges[i];
+    }
+    for (i = 0; i < PZ_ITEMS && i < PORT_MADE_ITEMS; i++) {
+        z->items[i] = (s16)b->items[i];
+    }
+    *p = z->info;
+    sMadeOn = 1;
+    if (!startAsk(PZ_MADE, 0, 0, why)) {
+        sMade = sWas;
+        *p = sWasInfo;
+        memcpy(sMadeName, sWasName, sizeof(sWasName));
+        memcpy(sMadeFoes, sWasFoes, sizeof(sWasFoes));
+        sMadeOn = wasOn;
+        return 0;
+    }
+    printf("[battle maker] %s asked: %s, stage %d, %s; tier %d, partner %d, goal %d in %d turns, rules %u\n",
+           sMadeName, kAreas[b->area].map, b->stage, sMadeFoes, b->tier, b->partner, b->goal, b->maxTurns,
+           b->rules);
+    fflush(stdout);
+    return 1;
 }
 
 #define PORT_HOOK(index, name) static const int kSlot_##name = index;

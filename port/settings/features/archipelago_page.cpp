@@ -6,6 +6,11 @@
 // Archipelago section, in the Settings tab and on the second screen's copy of the
 // menu (gPortCompanionMenu: the same forms).
 //
+// Your YAML (port/archipelago/ap_yaml.h): before a room exists, the page writes the YAML file the room's host
+// needs from a few choices (the name, the goal, the first partner...), every other option of the TTYD apworld at
+// its own default; then it says where the file is and what to do next. Copy puts the file's text on the
+// clipboard (a phone's way to send it).
+//
 // Connected, it is also the tracker and the server's commands: each region's
 // checks found and still to find (A on a region lists them), the hints about this
 // slot, asking for a hint, !getitem and !release (Say, as Archipelago's text
@@ -14,7 +19,15 @@
 #include "port/pause_forms.h"
 #include "../../archipelago/ap_native_session.h"
 #include "../../archipelago/ttyd_ap.h"
+#include "../../archipelago/ap_yaml.h"
+#include "port/offscreen.h"
+#include "port/settings.h"
 #include "port/tr.h"
+
+#include <SDL3/SDL.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -39,8 +52,18 @@ enum {
   kGetItem,
   kRelease,
   kMessages,
+  kYamlName,
+  kYamlSave,
+  kYamlSaved,
+  kYamlCopy,
+  kYamlFolder,
   kRegionFirst = 100, // the tracker's regions: kRegionFirst + their index in kRegions
+  kYamlPickFirst = 200, // Your YAML's choices: kYamlPickFirst + their index in port_ap_yaml::picks()
 };
+
+#if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
+#define YAML_OPEN_FOLDER 1 // (a desktop's file manager: phones have none to show a folder in)
+#endif
 
 // what's typed, kept until Connect (the settings' own until then)
 char sServer[128], sSlot[64], sPassword[64];
@@ -60,12 +83,17 @@ void fill() {
 }
 
 void serverTyped(const char* text) { snprintf(sServer, sizeof(sServer), "%s", text); }
+void yamlNameTyped(const char* text) {
+  char utf8[64];
+  portTextFromGame(text, utf8, sizeof(utf8)); // (the game's encoding as typed: the file is UTF-8)
+  port_ap_yaml::setName(utf8);
+}
 void slotTyped(const char* text) { snprintf(sSlot, sizeof(sSlot), "%s", text); }
 void passwordTyped(const char* text) { snprintf(sPassword, sizeof(sPassword), "%s", text); }
 
 const char* deathLinkValue() {
   const int mode = portApDeathLink();
-  return mode < 0 ? "As the slot says" : mode > 0 ? "On" : "Off";
+  return mode < 0 ? "Slot's" : mode > 0 ? "On" : "Off"; // (short: on the row's own line; the help box says more)
 }
 
 // --- the server's commands (Say) ---
@@ -210,16 +238,70 @@ int rows(PortPauseRow* out, int max) {
   add(r);
   add(portPauseRow("DeathLink", "When one player falls, everyone does: as the slot's options say, on or off.",
                    deathLinkValue(), kDeathLink));
+  // A connection that failed: a short line under Connect that fits its row, what to do in Connect's help box (the
+  // hand is on it), and the client's whole error in the log (it was cut off on the row, at a tiny size)
+  const port_ap::Client* session = port_ap_native::sessionClient();
+  const bool failed = session != nullptr && session->status() == port_ap::Status::Failed;
+  const bool refused = failed && session->refused();
+  if (failed) {
+    static std::string sLogged;
+    if (session->message() != sLogged) {
+      sLogged = session->message();
+      SDL_Log("archipelago: the connection failed: %s", sLogged.c_str());
+    }
+  }
   add(portPauseRow(portApConnected() ? "Disconnect" : "Connect",
-                   "Items others find for you arrive in the field; what you find goes to them.", nullptr, kConnect,
-                   sServer[0] == '\0' || sSlot[0] == '\0' ? unsigned(PORT_PAUSE_ROW_DIM) : 0u));
+                   refused  ? "The server turned the slot away: check the slot's name and the password, then Connect "
+                              "again. The server's whole answer is in the log."
+                   : failed ? "The server didn't answer: check the address and its port (archipelago.gg:38281), then "
+                              "Connect again. The whole error is in the log."
+                            : "Items others find for you arrive in the field; what you find goes to them.",
+                   nullptr, kConnect, sServer[0] == '\0' || sSlot[0] == '\0' ? unsigned(PORT_PAUSE_ROW_DIM) : 0u));
   r = portPauseRow(nullptr, nullptr, nullptr, kStatus, PORT_PAUSE_ROW_DIM);
   // (the game's font: on JP its own kana, from ja_game; the server's words, the slot's name made its encoding)
-  std::snprintf(r.text, sizeof(r.text), "%s", portApStatusGame());
+  std::snprintf(r.text, sizeof(r.text), "%s",
+                refused  ? portTrGame("Refused: check the slot and password")
+                : failed ? portTrGame("Can't connect: check the address")
+                         : portApStatusGame());
   add(r);
 
   port_ap::Client* c = connectedClient();
-  if (c == nullptr) return n;
+  if (c == nullptr) {
+    // Your YAML: the file the room's host needs, made here (not while connected: the room is made already)
+    add(portPauseRow("Your YAML", nullptr, nullptr, 0, PORT_PAUSE_ROW_HEADING));
+    r = portPauseRow("Name", "Your name in the multiworld (16 letters at most). {A}: type it.", nullptr, kYamlName);
+    portTextForGame(port_ap_yaml::name().empty() ? "-" : port_ap_yaml::name().c_str(), r.value, sizeof(r.value));
+    add(r);
+    const std::vector<port_ap_yaml::Pick>& picks = port_ap_yaml::picks();
+    for (size_t i = 0; i < picks.size(); i++) {
+      if (!port_ap_yaml::shown(picks[i].key)) continue;
+      r = portPauseRow(picks[i].label, picks[i].note, nullptr, kYamlPickFirst + int(i));
+      snprintf(r.value, sizeof(r.value), "%s", portTrGame(port_ap_yaml::valueText(picks[i].key).c_str()));
+      add(r);
+    }
+    add(portPauseRow("Save the YAML",
+                     "Writes your YAML, with every other option at the apworld's default, to the archipelago folder "
+                     "in the user folder.",
+                     nullptr, kYamlSave, port_ap_yaml::name().empty() ? unsigned(PORT_PAUSE_ROW_DIM) : 0u));
+    if (!port_ap_yaml::saved().empty()) {
+      r = portPauseRow(nullptr,
+                       "Next: give this file to the room's host (or put it in your Archipelago's Players folder and "
+                       "generate), then type the room's server and your name above and Connect.",
+                       nullptr, kYamlSaved, PORT_PAUSE_ROW_DIM);
+      const std::string& path = port_ap_yaml::saved();
+      const size_t slash = path.find_last_of("/\\");
+      portTextForGame(portTrf("Saved: %s", (slash == std::string::npos ? path : path.substr(slash + 1)).c_str()),
+                      r.text, sizeof(r.text));
+      add(r);
+    }
+    add(portPauseRow("Copy the YAML", "Puts the YAML's text on the clipboard, to paste into a message to the host.",
+                     nullptr, kYamlCopy, port_ap_yaml::name().empty() ? unsigned(PORT_PAUSE_ROW_DIM) : 0u));
+#ifdef YAML_OPEN_FOLDER
+    add(portPauseRow("Open the YAML folder", "Shows the archipelago folder in the user folder, where the YAML is.",
+                     nullptr, kYamlFolder));
+#endif
+    return n;
+  }
   // the tracker: each region's checks found and to find
   const std::vector<Check> all = checks();
   int found = 0;
@@ -267,6 +349,10 @@ int rows(PortPauseRow* out, int max) {
 
 const char* act(int id, int dir) {
   fill();
+  if (id >= kYamlPickFirst && id < kYamlPickFirst + int(port_ap_yaml::picks().size())) {
+    port_ap_yaml::step(port_ap_yaml::picks()[size_t(id - kYamlPickFirst)].key, dir == 0 ? 1 : dir);
+    return nullptr;
+  }
   if (id >= kRegionFirst && id <= kRegionFirst + kRegionCount) {
     if (dir == 0) {
       sRegionShown = id - kRegionFirst;
@@ -303,6 +389,34 @@ const char* act(int id, int dir) {
     // the status line just below says where it is as it changes)
     std::printf("[pause] Archipelago: connecting\n");
     std::fflush(stdout);
+    return nullptr;
+  case kYamlName:
+    if (dir == 0) {
+      static char typed[64];
+      portTextForGame(port_ap_yaml::name().c_str(), typed, sizeof(typed));
+      portPauseTextOpen("Name", typed, 16, PORT_PAUSE_CHARS_NAME, yamlNameTyped);
+    }
+    return nullptr;
+  case kYamlSave: {
+    if (dir != 0) return nullptr;
+    std::string path, why;
+    if (!port_ap_yaml::save(path, why)) {
+      return port_ap_yaml::name().empty() ? "Type your name first." : "The YAML couldn't be written.";
+    }
+    return "Saved. Next: give it to the room's host, or put it in Archipelago's Players folder and generate.";
+  }
+  case kYamlCopy:
+    if (dir != 0) return nullptr;
+    if (port_ap_yaml::name().empty()) return "Type your name first.";
+    return SDL_SetClipboardText(port_ap_yaml::text().c_str()) ? "The YAML is on the clipboard." : "The clipboard didn't take it.";
+  case kYamlFolder:
+#ifdef YAML_OPEN_FOLDER
+    if (dir == 0) {
+      const std::string folder = port_ap_yaml::folder();
+      SDL_CreateDirectory(folder.c_str());
+      if (!portOpenFolder(folder.c_str())) return "The folder didn't open: it is the archipelago folder in the user folder.";
+    }
+#endif
     return nullptr;
   case kHints:
     if (dir == 0) portPauseInfoOpen(&kHintInfo);

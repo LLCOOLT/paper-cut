@@ -461,6 +461,11 @@ static void begin(int week, int players) {
     sSt.week = week >= 0 ? week : portRaidWeek();
     sSt.boss = portRaidOfWeek(sSt.week, &sSt.borrowA, &sSt.borrowB);
     sSt.players = players > 0 ? players : playersNow();
+    if (sSt.players < 1) {
+        sSt.players = 1;
+    } else if (sSt.players > 4) {
+        sSt.players = 4;
+    }
     portStateSyncRaidSend(sSt.week, sSt.players); /* (the host: the guests' games start it too) */
     sSt.phase = 1;
     sSt.shellNeeded = SHELL_HITS;
@@ -1372,15 +1377,20 @@ static void boardRead(const char* text) {
         const char* c;
         line++;
         memset(e, 0, sizeof(*e));
-        if (sscanf(line, "%15s %d/%d %95s", e->code, &e->players, &e->max, name) >= 3) {
+        if (sscanf(line, "%15s %d/%d %95s", e->code, &e->players, &e->max, name) >= 3 &&
+            e->players >= 0 && e->max > 0 && e->max <= 8) {
             for (c = name; *c != '\0' && k < (int)sizeof(e->name) - 1; c++) {
+                unsigned char ch = (unsigned char)*c;
                 if (c[0] == '%' && c[1] != '\0' && c[2] != '\0') {
                     char hex[3] = {c[1], c[2], 0};
-                    e->name[k++] = (char)strtol(hex, NULL, 16);
+                    ch = (unsigned char)strtol(hex, NULL, 16);
                     c += 2;
-                } else {
-                    e->name[k++] = *c;
                 }
+                if (ch < 0x20 || ch == 0x7F || ch == '<' || ch == '>' || ch == '{' || ch == '}' || ch == '\\' ||
+                    ch == '%') {
+                    continue;
+                }
+                e->name[k++] = (char)ch;
             }
             e->name[k] = '\0';
             sBoardCount++;
@@ -1497,11 +1507,18 @@ int portRaidLobbyJoin(const char* code, int watch, const char** why) {
 static int startSearch(int watch, int boardOnly, const char** why) {
     char version[48];
     sLobbyNote = "";
+    if (sLobby.state == PORT_RAID_LOBBY_SEARCHING && sLobbyBoardOnly && !boardOnly) {
+        lobbyClear();
+    }
     if ((*why = lobbyRefusal()) != NULL) {
         return 0;
     }
-    lobbyTag();
-    snprintf(version, sizeof(version), "%s", portStateSyncListVersionTagged());
+    if (!boardOnly) {
+        lobbyTag();
+        snprintf(version, sizeof(version), "%s", portStateSyncListVersionTagged());
+    } else {
+        snprintf(version, sizeof(version), "sync-p%d-raid%d", PORT_SYNC_PROTOCOL, portRaidWeek());
+    }
     sLobby.state = PORT_RAID_LOBBY_SEARCHING;
     sLobby.watch = watch != 0;
     sLobbyQuickWatch = watch != 0;
@@ -1590,6 +1607,7 @@ static void lobbySearchFrame(void) {
     }
     if (got > 0 && lobbyPick(text, code, sizeof(code))) {
         if (!portRaidLobbyJoin(code, sLobbyQuickWatch, &why)) {
+            lobbyClear();
             lobbySay(why != NULL ? why : "That lobby couldn't be joined.");
         }
         return;
@@ -1657,6 +1675,10 @@ static void lobbyFrame(void) {
         sHubWas = hub;
     }
     if (sLobby.state == PORT_RAID_LOBBY_OFF) {
+        return;
+    }
+    if (gp == NULL || seqGetSeq() == SEQ_TITLE) {
+        portRaidLobbyLeave();
         return;
     }
     if (sLobby.state == PORT_RAID_LOBBY_SEARCHING) {
@@ -1779,6 +1801,14 @@ static void frameHook(void) {
            keeps it 20 s) */
         if (gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle &&
             portStateSyncRaidTake(&week, &players)) {
+            if (week < 0 || week >= 1000000) {
+                week = portRaidWeek();
+            }
+            if (players < 1) {
+                players = 1;
+            } else if (players > 4) {
+                players = 4;
+            }
             if (sSt.active || otherModeRuns()) {
                 printf("[raid] the host started one, but this game is busy: not joined\n");
                 fflush(stdout);

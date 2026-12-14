@@ -11,6 +11,7 @@
 #include "port/pause_forms.h"
 #include "port/results.h"
 #include "port/settings.h"
+#include "port/story_test.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include <imgui.h>
@@ -164,33 +165,39 @@ void pitSection(int inGame) {
 
 // --- the Start menu's form (port/include/port/pause_forms.h) ---
 
-enum { kRowStart, kRowContinue, kRowLeave, kRowRules, kRowRuns };
+enum { kRowStart, kRowContinue, kRowLeave, kRowRules };
+constexpr int kRunRows = 6; // (the newest runs on the form; the full page lists them all)
 
-int historyLines(char (*out)[PORT_PAUSE_LINE], int max) {
+// Your runs as the form's own rows (a page of lines before: near empty, one small line): its row with the best floor,
+// then a row a run under it, the day and how deep it got; the run kept is the Continue row above
+int runsRows(PortPauseRow* out, int max) {
   int n = 0;
   PortPit1000Totals t;
   portPit1000HistoryTotals(&t);
-  if (n < max && runNowLine(out[n], PORT_PAUSE_LINE, true)) {
-    n++;
-  }
-  if (t.runs == 0) {
-    if (n == 0) {
-      std::snprintf(out[n++], PORT_PAUSE_LINE, "%s", portTrGame("No runs yet."));
+  if (n < max) {
+    PortPauseRow b = portPauseRow("Your runs",
+                                  "The runs played, the newest first: each one's day, the deepest floor and how it "
+                                  "ended. Here: the deepest floor a run reached, and that run's time.",
+                                  t.runs == 0 ? "None yet" : nullptr, -1);
+    if (t.runs > 0) {
+      std::snprintf(b.value, sizeof(b.value), portTrGame("Best %d (%s)"), t.bestFloor, clock(t.bestMs).c_str());
     }
-    return n;
+    out[n++] = b;
   }
-  std::snprintf(out[n++], PORT_PAUSE_LINE, portTrGame("Runs: %d, best floor: %d (%s)"), t.runs, t.bestFloor,
-                clock(t.bestMs).c_str());
-  for (int i = 0; i < portPit1000HistoryCount() && n < max; i++) {
+  for (int i = 0; i < portPit1000HistoryCount() && i < kRunRows && n < max; i++) {
     PortPit1000Run r;
     if (!portPit1000HistoryGet(i, &r)) {
       break;
     }
-    char date[16], cause[48];
-    portDateText(r.day, date, sizeof(date));
-    portTextForGame(r.cause, cause, sizeof(cause));
-    std::snprintf(out[n++], PORT_PAUSE_LINE, "%s  %4d  %-10.10s  %s  %s", date, r.reached,
-                  portTrGame(resultWord(r.result)), clock(r.ms).c_str(), cause);
+    PortPauseRow row = portPauseRow(nullptr,
+                                    "A run played: its day, the deepest floor and how it ended. Its time and what "
+                                    "ended it are on the full page.",
+                                    nullptr, -1);
+    portDateText(r.day, row.text, sizeof(row.text));
+    char word[48];
+    std::snprintf(word, sizeof(word), "%s", portTrGame(resultWord(r.result)));
+    std::snprintf(row.value, sizeof(row.value), portTrGame("Floor %d, %s"), r.reached, word);
+    out[n++] = row;
   }
   return n;
 }
@@ -204,7 +211,6 @@ int rulesLines(char (*out)[PORT_PAUSE_LINE], int max) {
   return n;
 }
 
-const PortPauseInfo kRunsInfo = {"Your runs", historyLines, nullptr, nullptr, nullptr, nullptr, 0};
 const PortPauseInfo kRulesInfo = {"The rules", rulesLines, nullptr, nullptr, nullptr, nullptr, 0};
 
 int pitRows(PortPauseRow* out, int max) {
@@ -233,18 +239,13 @@ int pitRows(PortPauseRow* out, int max) {
     }
   }
   out[n++] = portPauseRow("The rules", "What each hundredth floor adds, in the order they join.", nullptr, kRowRules);
-  out[n++] = portPauseRow("Your runs", "The runs played: the floor reached, the result, the time and what ended them.",
-                          nullptr, kRowRuns);
+  n += runsRows(out + n, max - n);
   return n;
 }
 
 const char* pitAct(int id, int dir) {
   const char* why = nullptr;
   if (dir != 0 || id < 0) {
-    return nullptr;
-  }
-  if (id == kRowRuns) {
-    portPauseInfoOpen(&kRunsInfo);
     return nullptr;
   }
   if (id == kRowRules) {
@@ -300,6 +301,26 @@ void hud(void*) {
   }
   if (count != sSeen) {
     sSeen = count;
+    sShownAt = ImGui::GetTime();
+  }
+  // a kept run continued: where it was left, said again over its first battle (the 8 seconds from Mario's first
+  // command menu, or 10 s after the start when none comes), so the player sees the floor and time it goes on from
+  static bool sWasActive = false;
+  static int sContinued = 0; // 1: a continue's notice waits for its battle
+  static double sContinuedAt;
+  const bool active = portPit1000Active() != 0;
+  if (active && !sWasActive) {
+    sContinued = (result == PIT1000_LEFT && count > 0 && portPit1000Floor() > 1) ? 1 : 0;
+    sContinuedAt = ImGui::GetTime();
+    if (sContinued) {
+      sShownAt = 0.0; // (the left run's own notice, if still up, gives way to the continue's)
+    }
+  }
+  sWasActive = active;
+  if (!active) {
+    sContinued = 0;
+  } else if (sContinued && (portBattleCommandMenuUp() >= 0 || ImGui::GetTime() - sContinuedAt > 10.0)) {
+    sContinued = 0;
     sShownAt = ImGui::GetTime();
   }
   if (sShownAt > 0.0 && portResultsUp() != 0) {

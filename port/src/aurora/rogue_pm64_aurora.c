@@ -29,7 +29,7 @@
 #include <string.h>
 
 int roguePm64Ready(void) {
-    return portPm64Linked() != PM64_NONE && !portReplayActive() && !portStateSyncLinked();
+    return portPm64Linked() != PM64_NONE && !portReplayActive() && !portStateSyncOn();
 }
 
 int roguePm64PartnersReady(void) {

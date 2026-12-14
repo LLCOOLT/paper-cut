@@ -7,6 +7,7 @@
 #include "port/achievements.h"
 #include "port/mod_host.h"
 #include "port/hook_list.h"
+#include "port/screening.h"
 
 #define PORT_HOOK(index, name) static const int kSlot_##name = index;
 PORT_HOOK_LIST
@@ -26,6 +27,7 @@ void portPostgameInit(void) {
     }
     sDone = 1;
     portTrophyRoomRegisterMap();
+    portScreeningRoomInit(); /* (the screening room off the trophy room: port/screening.h) */
     portTowerRegisterMaps();
     portDailyShopInit();
     portModHostAddHook(1, kSlot_marioStMain, (void*)frameHook);

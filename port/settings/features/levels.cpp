@@ -18,6 +18,7 @@
 #include "port/settings.h"
 #include "port/tr.h"
 
+#include "../code_cards.h"
 #include "../file_util.h"
 #include "../settings_ui.h" // (portui::)
 
@@ -273,6 +274,9 @@ void section(int inGame) {
                                                                : "The code couldn't be copied.");
         }
       }
+      // (the code on a card with a QR code, code_cards.h; made when pressed: one too big says so there)
+      portui::sameLineOrSmallButton(portTrLabel("Show as a picture"));
+      codecard::button(("level_" + e.id).c_str(), [&e] { return portLevelEncode(e.level); }, true);
     }
     portui::sameLineOrSmallButton(portTrLabel("Remove##levels"));
     if (sConfirmRemove == i) {

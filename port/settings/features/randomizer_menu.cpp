@@ -8,14 +8,17 @@
 // Adding a row: an on/off is one line in kToggles (its field in
 // PortRandoSettings, and when it is shown); anything else gets an id in the
 // enum and a case in rows() and act().
+#include "port/labs.h"
 #include "port/offscreen.h"
 #include "port/pause_forms.h"
 #include "port/restart.h"
 #include "port/settings.h"
 #include "port/companion_menu.h"
+#include "../code_cards.h"
 #include "../../archipelago/ttyd_ap.h"
 #include "../../archipelago/ttyd_rando.h"
 #include "../../archipelago/rando_gen.h"
+#include "port/pm64.h"
 
 #include <SDL3/SDL.h>
 #ifdef __APPLE__
@@ -44,6 +47,8 @@ struct Toggle {
 };
 bool noOpenWorld(const PortRandoSettings& s) { return s.openWorld == 0 && portRandoApWorldSupported(); }
 bool openWorldOn(const PortRandoSettings& s) { return s.openWorld != 0; }
+// (a linked Paper Mario 64 ROM's; one already on stays shown so it can be turned off)
+bool pm64Offered(const PortRandoSettings& s) { return s.pm64 != 0 || (s.openWorld == 0 && portPm64Linked() != 0); }
 const Toggle kToggles[] = {
     {"Badges", "Badges move among the places the game hands them out.", &PortRandoSettings::badges, nullptr},
     {"Items", "Items nothing needs move among their places.", &PortRandoSettings::items, nullptr},
@@ -53,6 +58,11 @@ const Toggle kToggles[] = {
     {"Shop stock", "The shops' items swap shelves, each at its own price.", &PortRandoSettings::shops, nullptr},
     {"Mystery items", "An item lying in a place shows as a Mystery until picked up.", &PortRandoSettings::mystery,
      nullptr},
+    {"Partner moves",
+     "Each partner's Super and Ultra rank moves are found around the world. Merlon's ranks still raise HP.",
+     &PortRandoSettings::moves, nullptr},
+    {"PM64 partners", "Eight filler items' places each hold a Paper Mario 64 partner, who joins once it is found.",
+     &PortRandoSettings::pm64, pm64Offered},
     {"Paper Cut's open world",
      "Chapters 1 to 8 in any order: key items and partners move too, placed so the goal's Crystal Stars can be "
      "reached. Each new file started while it is on takes the seed.",
@@ -92,6 +102,9 @@ enum {
   kPermalink, // the permalink shown; A types one in
   kSpoilerFolder, // the spoiler logs' folder opened (desktops)
   kRestart,       // Restart now: a change made this run applies (the seed is placed into the game as it starts)
+  kPermalinkPicture, // the permalink on a card with a QR code (code_cards.h)
+  kShineHunt,        // the open world's Shine Sprite hunt (left and right; A goes round), Experimental "shine_hunt"
+  kSeedsPlayed,      // Seeds you've played (rando_seeds.cpp's page)
   kTrickBase = 200,
   kToggleBase = 100,
 };
@@ -160,13 +173,27 @@ int rows(PortPauseRow* out, int max) {
     }
 #endif
     if (t.field == &PortRandoSettings::openWorld && s.openWorld) {
-      PortPauseRow r = portPauseRow("Crystal Stars for the goal",
-                                    "The goal: this many Crystal Stars, from any chapters. The logic makes sure that "
-                                    "many can be reached; a notice says when they are. The others may need items "
-                                    "that lie past the goal.",
-                                    nullptr, kGoal);
-      std::snprintf(r.value, sizeof(r.value), "%d", s.openGoal > 0 && s.openGoal < 7 ? s.openGoal : 7);
-      add(r);
+      const bool hunt = s.shineGoal > 0 && portLabOn("shine_hunt");
+      if (portLabOn("shine_hunt")) {
+        PortPauseRow r = portPauseRow("Shine Sprite hunt",
+                                      "A goal of Shine Sprites instead of Crystal Stars: this many, found anywhere, open "
+                                      "the Thousand-Year Door. The logic places them so that many can be reached first.",
+                                      hunt ? nullptr : "Off", kShineHunt,
+                                      portExperimental("shine_hunt") ? PORT_PAUSE_ROW_EXPERIMENTAL : 0u);
+        if (hunt) {
+          std::snprintf(r.value, sizeof(r.value), "%d", s.shineGoal * PORT_RANDO_SHINES_PER_STEP);
+        }
+        add(r);
+      }
+      if (!hunt) {
+        PortPauseRow r = portPauseRow("Crystal Stars for the goal",
+                                      "The goal: this many Crystal Stars, from any chapters. The logic makes sure that "
+                                      "many can be reached; a notice says when they are. The others may need items "
+                                      "that lie past the goal.",
+                                      nullptr, kGoal);
+        std::snprintf(r.value, sizeof(r.value), "%d", s.openGoal > 0 && s.openGoal < 7 ? s.openGoal : 7);
+        add(r);
+      }
     }
   }
   if (s.openWorld || (s.keyItems && portRandoApWorldSupported())) {
@@ -204,6 +231,11 @@ int rows(PortPauseRow* out, int max) {
     plainCopy(r.value, sizeof(r.value), portRandoPermalink());
     add(r);
   }
+  if (portLabOn("code_pictures") != 0) {
+    add(portPauseRow("Permalink as a picture",
+                     "The permalink on a card with a QR code: scan it with a phone, or save the picture.", nullptr,
+                     kPermalinkPicture, portExperimental("code_pictures") ? PORT_PAUSE_ROW_EXPERIMENTAL : 0u));
+  }
   if (sChangedThisRun && portRestartSupported()) {
     add(portPauseRow("Restart now", "Press {A} twice to restart; quick resume brings you back.", nullptr, kRestart,
                      PORT_PAUSE_ROW_CONFIRM));
@@ -238,7 +270,7 @@ const char* act(int id, int dir) {
   // Online (and in a replay) the settings are the session's, the host's: a
   // change here would stamp another seed on this side's next new file. Only
   // looking stays (the presets' notes, the permalink, "Check this seed").
-  const bool looks = id == kCheck || id == kThisRun || id == kUseBuiltIn || id == kPermalink ||
+  const bool looks = id == kCheck || id == kThisRun || id == kUseBuiltIn || id == kPermalink || id == kPermalinkPicture ||
                      id == kSpoilerFolder || (id == kPreset && dir != 0);
   if (portRandoShared() && !looks) return "The session's settings can't be changed here.";
   if (id >= kToggleBase && id < kToggleBase + kToggleCount) {
@@ -273,6 +305,11 @@ const char* act(int id, int dir) {
   case kPermalink:
     if (dir == 0) {
       portPauseTextOpen("Permalink", portRandoPermalink(), 90, PORT_PAUSE_CHARS_NAME, permalinkTyped);
+    }
+    return nullptr;
+  case kPermalinkPicture:
+    if (dir == 0) {
+      codecard::openPage("Permalink as a picture", portRandoPermalink());
     }
     return nullptr;
   case kUseBuiltIn:
@@ -320,6 +357,13 @@ const char* act(int id, int dir) {
     }
     return nullptr;
 #endif
+  case kShineHunt: {
+    // Off, then 5 to 35 in fives (left and right; A goes round)
+    const int steps = s->shineGoal >= 0 && s->shineGoal <= PORT_RANDO_SHINE_STEPS ? s->shineGoal : 0;
+    const int top = PORT_RANDO_SHINE_STEPS;
+    s->shineGoal = dir < 0 ? (steps > 0 ? steps - 1 : 0) : dir > 0 ? (steps < top ? steps + 1 : top) : (steps + 1) % (top + 1);
+    return changed();
+  }
   case kGoal: {
     // 1 to 5 (left and right; A goes round), 5 kept as 0: all the chapters
     const int goal = s->openGoal > 0 && s->openGoal < 7 ? s->openGoal : 7;

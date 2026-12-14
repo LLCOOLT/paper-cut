@@ -332,6 +332,18 @@ static void putExtra(int index, uint8_t* image) {
     }
 }
 
+void portCardImagePutExtra(int slot, uint8_t* image) {
+    if (slot >= 0 && slot < 4 && image != NULL) {
+        putExtra(slot, image);
+    }
+}
+
+void portCardImageDropExtra(uint8_t* image) {
+    if (image != NULL) {
+        memset(image + PORT_CARD_EXTRA_AT, 0, PORT_CARD_EXTRA_SIZE);
+    }
+}
+
 /* a slot just read into the game's card data (the copy the load chose, main
  * or backup): its block kept. The reads that only check a slot's two copies
  * (before a write, or for a load's choice) leave it: before a write, the

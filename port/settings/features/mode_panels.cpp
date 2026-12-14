@@ -57,9 +57,15 @@ const Inside kInside[] = {
     {"Texture pack memory", "Texture packs"},
     {"Lua dev mode", "Lua mods"},
     {"Watch the Downloads folder", "Mods"},
-    // settings merge 11: the Paper Mario save's plaque and the remake's sound effects with the games they need
-    {"A Paper Mario save", "Link your games"},
-    {"Remake sound effects", "Link your games"},
+    // settings merge 11: the Paper Mario save's plaque and the remake's sound effects with the games they need; since
+    // each game has its own page on Games and mods, in that game's own link's panel (the save's parcel with it)
+    {"A Paper Mario save", "Link Paper Mario 64"},
+    {"Rowf's parcel", "Link Paper Mario 64"},
+    {"Remake sound effects", "Link the remake"},
+    // (Games and mods' per-game pages: a row that only serves another under it, so Paper Mario 64's two pages
+    // hold 8 rows each)
+    {"Paper Mario 64 bosses: list", "Paper Mario 64 bosses"},
+    {"Sprites", "TTYD look"},
     // 0.6.0's regroup (the fold-ins): a row that only serves another goes under
     // it, so no page holds more than 8 rows. (Classic duels in Tattle cards and Enemies in the modes: how many in
     // Paper Mario 64 enemies were already so: cards.cpp, pm64_media.cpp.)
@@ -67,8 +73,9 @@ const Inside kInside[] = {
     {"Enemy attack (custom)", "Difficulty"},
     {"Rewind length", "Rewind"},
     {"Rewind key", "Rewind"},
-    {"Mouse camera speed", "Mouse camera"},
-    {"Invert mouse camera", "Mouse camera"},
+    {"Mouse camera", "Free camera"}, // (it acts only with the free camera on)
+    {"Mouse camera speed", "Free camera"},
+    {"Invert mouse camera", "Free camera"},
     {"Boost speed", "Sprint"},
     {"Boost key", "Sprint"},
     {"New Game+ from file", "New Game+"},
@@ -98,15 +105,35 @@ const Inside kInside[] = {
     // Glitz Pit Showdown is versus battles in sets: its Experimental switch and its page (they share the name) in
     // Versus battle's panel (with both as rows Modes > Party held 9)
     {"Glitz Pit Showdown", "Versus battle"},
-    {"Allow Showdown", "Versus battle"}, // (versus_sets' Experimental switch, renamed from the page's name)
+    {"Versus sets", "Versus battle"}, // (versus_sets' Experimental switch, renamed from the page's name)
     // Experimental switches with no row of their own (settings_layout.cpp's kHome): in the row they serve
     {"Champions' medals", "Exhibition matches"},
     {"Controller and touch on the second screen", "Second screen"},
     {"Dusk rides on the Excess Express", "After-the-story touches"},
+    // a row that only acts with another, or only adds to it, inside that row's panel
+    {"Luigi's higher jump", "Play as"},
+    {"Spin Dash look", "Spin Dash"},
+    {"Skip scenes", "Skip any scene"},
+    {"Fast-forward stays on", "Fast-forward speed"},
+    {"Warp home", "Fast travel"},
+    {"On this map", "Star Piece and Shine Sprite tracker"},
+    {"Battle recap", "Battle grades"},
+    {"Back to your Pit floor", "Pit of 100 Trials extras"},
+    {"Badge favourites", "Badge loadouts"},
+    {"Pit Mover", "Whacka in the Pit"},
+    {"Troubles on the map", "Several Troubles"},
+    {"Recomp Achievements", "Achievements"},
+    {"Aspect ratio", "Widescreen"},
+    {"Grain", "Picture filter"},
+    {"Chapter cards", "Remake menus"},
+    {"Chat from", "Chat"},
+    {"Slower only in battle", "Game speed"},
 };
 
-// settings merge 11: the same pickers as Link your games' cards, so covered by it on the full page
-const char* const kCovered[] = {"Link Super Paper Mario", "Link the remake", "Remake music"};
+// settings merge 11: the same pickers as Link your games' cards, so covered by it on the full page. Link Super
+// Paper Mario and Link the remake are rows again: each heads its game's own page on Games and mods (every
+// game's link and features on its own page; Your games keeps the overview)
+const char* const kCovered[] = {"Remake music"};
 
 const bool sAdded = [] {
   for (const Inside& in : kInside) {

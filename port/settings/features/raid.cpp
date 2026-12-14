@@ -4,6 +4,7 @@
 // fight's state over the picture. Everything here only reads the raid; the start from the Start menu
 // is in the game's frame (the same in every game online), the page's only off a session.
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/detach.h"
 #include "port/companion_menu.h"
 #include "port/http.h"
@@ -66,15 +67,23 @@ struct Entry {
   std::string name;
 };
 
-std::mutex sLock;
-std::vector<Entry> sBoard;
-std::string sBoardError;
+struct RaidShared {
+  std::mutex lock;
+  std::vector<Entry> board;
+  std::string boardError;
+  std::string message;
+};
+// Heap-allocated so detached worker threads never touch destroyed statics on exit().
+RaidShared& sRaidShared = *new RaidShared;
+std::mutex& sLock = sRaidShared.lock;
+std::vector<Entry>& sBoard = sRaidShared.board;
+std::string& sBoardError = sRaidShared.boardError;
 int sBoardWeek = -1, sBoardBoss = -1, sBoardClears = 0, sYourRank = 0;
 bool sBusy = false;
 unsigned sSentSerial = 0;
 char sName[32];
 bool sNameRead = false;
-std::string sMessage;
+std::string& sMessage = sRaidShared.message;
 
 std::string namePath() { return std::string(portSettingsUserPath()) + "/raid_name.txt"; }
 
@@ -92,9 +101,9 @@ void readName() {
 }
 
 void saveName() {
-  if (FILE* f = portFopen(namePath().c_str(), "w")) {
+  if (FILE* f = portFileWriteOpen(namePath().c_str(), "w")) {
     std::fprintf(f, "%s\n", sName);
-    std::fclose(f);
+    portFileWriteClose(f, namePath().c_str()); // (whole or not at all: a full disk keeps the old file)
   }
 }
 

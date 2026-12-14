@@ -6,6 +6,9 @@
 #include "port/practice_more.h"
 #include "port/practice.h"
 #include "port/practice_tools.h"
+#include "port/members.h"
+#include "port/look_hp.h"
+#include "port/pm64.h"
 #include "port/area_maps.h"
 #include "port/online.h"
 #include "port/replay.h"
@@ -198,6 +201,115 @@ const char* portPracticePartyName(int partner, char* out, int size) {
     }
     out[n] = '\0';
     return out;
+}
+
+/* --- Each game's partners on its own tab (playtest, 2026-12-05): the TTYD partners as themselves, the Paper Mario 64
+ * partners and the Pixls (port/members.h's 8..28) with what they keep: joined, HP and rank (their max HP is their
+ * rank's, HP Plus P's and Legend rank's: shown, not set). The member worn in its place now is the pouch's record,
+ * the TTYD partner's row as before; any other is its own kept HP (port/include/port/look_hp.h). --- */
+
+static int memberWornNow(int m) {
+    const int engine = portMemberEngine(m);
+    return engine >= 1 && engine <= 7 && portMemberWorn(engine) == m;
+}
+
+int portPracticeMember(int m, int field) {
+    int hp, maxHp;
+    if (!portPracticeInGame() || m < 1 || m >= PORT_MEMBER_COUNT) {
+        return -1;
+    }
+    if (m <= 7 && memberWornNow(m)) {
+        return portPracticeParty(m, field); /* (the TTYD partner in its own place: the pouch's, the battle unit's) */
+    }
+    if (!portMemberJoined(m)) {
+        return -1;
+    }
+    if (field == PORT_PARTY_RANK) {
+        return portMemberRank(m);
+    }
+    if (memberWornNow(m)) {
+        const int v = portPracticeParty(portMemberEngine(m), field);
+        if (v >= 0) {
+            return v;
+        }
+    }
+    portMemberHp(m, &hp, &maxHp);
+    return field == PORT_PARTY_HP ? hp : field == PORT_PARTY_MAX_HP ? maxHp : -1;
+}
+
+int portPracticeMemberMaxHpSettable(int m) {
+    return m >= 1 && m <= 7 && memberWornNow(m);
+}
+
+void portPracticeSetMember(int m, int field, int value) {
+    const int engine = portMemberEngine(m);
+    const int worn = memberWornNow(m);
+    int hp, maxHp;
+    if (portPracticeMember(m, field) < 0 || !portPracticeCanEdit()) {
+        return;
+    }
+    if (m <= 7 && worn) {
+        if (field == PORT_PARTY_RANK) {
+            portMemberSetRank(m, value); /* (its own rank too: the place's records follow it) */
+        }
+        portPracticeSetParty(m, field, value);
+        return;
+    }
+    switch (field) {
+        case PORT_PARTY_HP:
+            if (worn || portLookHpInPouch(m)) {
+                portPracticeSetParty(engine, PORT_PARTY_HP, value); /* (worn, or "Shared partner HP": the pouch's) */
+                return;
+            }
+            portMemberHp(m, &hp, &maxHp);
+            value = value < 0 ? 0 : value > maxHp ? maxHp : value;
+            if (value != hp) {
+                portMemberAddHp(m, value - hp);
+            }
+            break;
+        case PORT_PARTY_RANK:
+            value = value < 0 ? 0 : value > 2 ? 2 : value;
+            portMemberSetRank(m, value);
+            if (worn) {
+                portPracticeSetParty(engine, PORT_PARTY_RANK, value); /* (its battle unit too) */
+                return;
+            }
+            break;
+        default: return; /* (max HP: the rank's) */
+    }
+    portMemberHp(m, &hp, &maxHp);
+    printf("[practice] member %d (%s) %s set to %d: HP %d/%d, rank %d\n", m, portMemberName(m),
+           field == PORT_PARTY_HP ? "hp" : "rank", value, hp, maxHp, portMemberRank(m));
+    fflush(stdout);
+    portPracticeTaint();
+}
+
+int portPracticeMemberJoin(int m) {
+    if (!portPracticeInGame() || !portPracticeCanEdit() || m < PORT_MEMBER_PM64_FIRST || m >= PORT_MEMBER_COUNT ||
+        portMemberJoined(m)) {
+        return 0;
+    }
+    if (m < PORT_MEMBER_PIXL_FIRST) {
+        portPm64PartnerSetMet(portMemberPm64(m)); /* (as its joining does: told, so no notice comes after) */
+    } else {
+        portMemberSetJoined(m); /* (a Pixl, or one of Luigi's partners (29..34): the joined bit only, no scene) */
+    }
+    printf("[practice] member %d (%s) joined\n", m, portMemberName(m));
+    fflush(stdout);
+    portPracticeTaint();
+    return 1;
+}
+
+static int sPartyTabAsked = -1;
+
+void portPracticePartyTabAsk(int tab) {
+    sPartyTabAsked = tab;
+}
+
+int portPracticePartyTabTake(void) {
+    const int t = sPartyTabAsked;
+    sPartyTabAsked = -1;
+    return t;
 }
 
 /* --- #4: a warp to any room --- */

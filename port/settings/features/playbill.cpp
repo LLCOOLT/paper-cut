@@ -4,6 +4,7 @@
 // All of it in the game's windows (pause forms: controller, keyboard, mouse and touch alike). The full settings
 // page's section only says where it is. A notice at the top tells each payout as it comes (draw-only).
 #include "port/playbill.h"
+#include "port/community_goal.h"
 #include "port/companion_menu.h"
 #include "port/labs.h"
 #include "port/pause_forms.h"
@@ -33,7 +34,7 @@ constexpr const char* kTab = "Modes";
 constexpr const char* kSection = "Box Office";
 constexpr const char* kSecondScreen = "Not on the second screen: use the game's Start menu.";
 
-enum { kRowTitle = 1, kRowNext = 2, kRowWeek = 100, kRowMode = 200, kRowUnlock = 400 };
+enum { kRowTitle = 1, kRowNext = 2, kRowWeek = 100, kRowMode = 200, kRowUnlock = 400, kRowGoal = 900 };
 
 // --- the full settings page: where it is ---
 
@@ -150,6 +151,8 @@ int formRows(PortPauseRow* out, int max) {
                                   played[i] ? "Done" : "Not yet", kRowWeek + i);
     add(r);
   }
+  // the weekend goal's board (community_goal.h: Experimental, opt-in; its own rows)
+  n += portGoalBoxRows(out + n, max - n, kRowGoal);
 
   std::snprintf(text, sizeof(text), portTrGame("The Playbill: %d%% complete"), portPlaybillPercent());
   add(heading(text));
@@ -220,6 +223,9 @@ const char* stepTitle(int dir) {
 const char* formAct(int id, int dir) {
   if (id == kRowTitle) {
     return stepTitle(dir == 0 ? 1 : dir);
+  }
+  if (id >= kRowGoal && id < kRowGoal + PORT_GOAL_BOX_ROWS) {
+    return portGoalBoxAct(id - kRowGoal, dir); // (community_goal.h)
   }
   if (dir != 0) {
     return nullptr;

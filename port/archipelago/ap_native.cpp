@@ -3,19 +3,53 @@
 // mod (GPL), whose part this is when it's installed.
 #include "ap_native_session.h"
 
+#include "port/rando_seeds.h"
 #include "port/ap_native.h"
 #include "port/tr.h"
+#include "port/ui_kit.h"
+#include "../settings/file_util.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstdio>
+#include <deque>
 #include <random>
-
-extern "C" void portSaveStateNotice(const char* text); // a notice over the picture (savestate_aurora.c)
 
 namespace port_ap_native {
 
 namespace {
+
+// the notices: one at a time at the top, "Archipelago" on the title tab, the item's icon left of the text
+struct Notice {
+  std::string text; // (the game's encoding: the title's line, then the line)
+  int icon;
+  unsigned serial;
+};
+std::deque<Notice> sNotices;
+int sNoticeAge;
+unsigned sNoticeSerial;
+
+void noticePoster() {
+  if (sNotices.empty()) {
+    return;
+  }
+  const Notice& n = sNotices.front();
+  // as long as reading it takes (about 15 letters a second, at least 3 s); shorter while more are waiting
+  int life = int(n.text.size()) * 4 + 120;
+  life = life < 180 ? 180 : life;
+  if (sNotices.size() > 1) {
+    life = 150;
+  }
+  if (++sNoticeAge > life) {
+    sNotices.pop_front();
+    sNoticeAge = 0;
+    return;
+  }
+  char id[24];
+  std::snprintf(id, sizeof(id), "ap-notice%u", n.serial); // (each its own window: the next opens with its sound)
+  portUiPostNoticeIcon(id, PORT_UI_AT_TOP, PORT_UI_TITLED | (sNoticeAge == 1 ? PORT_UI_SOUND : 0), n.icon,
+                       n.text.c_str());
+}
 
 // DeathLink
 bool sDeathPending;          // one came in, not shown yet
@@ -33,8 +67,44 @@ int sReconnectTries;
 } // namespace
 
 void notice(const std::string& text) {
+  notice(text, -1);
+}
+
+void notice(const std::string& text, int icon) {
+  static bool sPosting;
   SDL_Log("archipelago: %s", text.c_str());
-  portSaveStateNotice(text.c_str());
+  if (!sPosting) {
+    portUiAddPoster(noticePoster);
+    sPosting = true;
+  }
+  if (sNotices.size() >= 8) {
+    return; // (a burst, a server's resend: the log has them all)
+  }
+  // (each line the font's form of its own text: the title's English, the line already in the menu language)
+  std::string shown = portUiGameTextMade("Archipelago");
+  shown += '\n';
+  shown += portUiGameTextMade(text.c_str());
+  sNotices.push_back({shown, icon, ++sNoticeSerial});
+}
+
+bool unnamed(const std::string& name, int64_t id) {
+  return name == "item " + std::to_string(id); // (ap_client.cpp's itemName with no DataPackage name)
+}
+
+std::string itemShown(port_ap::Client& client, int64_t id, int rom, int* icon) {
+  char own[96];
+  const int ownIcon = rom > 0 ? portApItemShown(rom, own, int(sizeof(own))) : -1;
+  if (rom <= 0) {
+    own[0] = '\0';
+  }
+  if (icon != nullptr) {
+    *icon = ownIcon >= 0 ? ownIcon : PORT_ICON_AP;
+  }
+  std::string name = client.itemName(id, client.slot());
+  if (unnamed(name, id) && own[0] != '\0') {
+    name = own;
+  }
+  return name;
 }
 
 void giveItems(port_ap::Client& client, const std::vector<port_ap::NetworkItem>& items, uint32_t& index,
@@ -54,17 +124,20 @@ void giveItems(port_ap::Client& client, const std::vector<port_ap::NetworkItem>&
     return;
   }
   const port_ap::NetworkItem& item = items[index];
-  const std::string name = client.itemName(item.item, client.slot());
   const int rom = lookups.romOf(item.item);
   if (rom <= 0) { // (not an item this game knows: the apworld is newer than the build's table)
     SDL_Log("archipelago: item %lld isn't one this build knows; passed over", (long long)item.item);
     index++;
     return;
   }
+  // (the server's name; the game's own when the server sent none, never the bare id. Asked before the give: a
+  // progressive item's tier)
+  int icon = PORT_ICON_AP;
+  const std::string name = itemShown(client, item.item, rom, &icon);
   if (!portApNativeGive(rom)) {
     if (sFullAt != index) {
       sFullAt = index;
-      notice(portTrf("No room for %s: it comes once there's room.", name.c_str()));
+      notice(portTrf("No room for %s: it comes once there's room.", name.c_str()), icon);
     }
     sGiveWait = 120; // (2 s at 60 Hz)
     return;
@@ -73,10 +146,16 @@ void giveItems(port_ap::Client& client, const std::vector<port_ap::NetworkItem>&
   index++;
   sGiveWait = 42; // (0.7 s at 60 Hz: one notice at a time, readable)
   if (item.player != client.slot()) {
-    notice(portTrf("Received %s from %s.", name.c_str(), client.playerName(item.player).c_str()));
+    notice(portTrf("Received %s from %s.", name.c_str(), client.playerName(item.player).c_str()), icon);
   } else {
-    notice(portTrf("Received %s.", name.c_str()));
+    notice(portTrf("Received %s.", name.c_str()), icon);
   }
+  // Importance colours (port/rando_seeds.h): what the item is for the slot, by the server's flags
+  portRandoImportanceNotice((item.flags & 4) ? PORT_RANDO_TRAP
+                            : (item.flags & 1) ? PORT_RANDO_NEEDED
+                            : (item.flags & 2) ? PORT_RANDO_USEFUL
+                                               : PORT_RANDO_FILLER,
+                            name.c_str());
   SDL_Log("archipelago: gave item %lld (game item 0x%X), %u of %u", (long long)item.item, rom, index,
           unsigned(items.size()));
 }
@@ -150,10 +229,7 @@ std::string uuid(const std::string& userPath) {
   std::random_device rd;
   std::string id;
   for (int i = 0; i < 32; i++) id += "0123456789abcdef"[rd() & 15];
-  if (SDL_IOStream* io = SDL_IOFromFile(path.c_str(), "wb")) {
-    SDL_WriteIO(io, id.data(), id.size());
-    SDL_CloseIO(io);
-  }
+  portfile::writeAll(path, id); // (whole or not at all: a cut-short id is made again next time)
   return id;
 }
 

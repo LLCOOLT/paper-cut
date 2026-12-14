@@ -1,4 +1,4 @@
-// Modes shown (Modes tab, last; owner-approved merge 1, 11-20): one row that opens a checklist of every mode, grouped
+// Modes shown (Modes tab, last): one row that opens a checklist of every mode, grouped
 // as the Modes tab is (port/include/port/labs.h's PortModeInfo; settings_layout.cpp's kModes). Each tick is the mode's
 // own on/off, as the 31 "Show <mode>" rows were (same keys: mode_on_<id>, or the Lab switch it shares): on by default
 // (Remix and Curtain call keep their Labs' switches, off until turned on). Off, the mode leaves the Modes tab, the Start

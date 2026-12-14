@@ -2,7 +2,10 @@
 // RFC 6455 over a TCP socket, Mbed TLS for wss:// (ap_tls_socket.cpp).
 #include "websocket.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -16,7 +19,10 @@
 #include <windows.h>
 #include <winhttp.h>
 #else
+#include <cerrno>
+#include <fcntl.h>
 #include <netdb.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -48,18 +54,54 @@ bool parseUrl(const std::string& url, Url& out, std::string& error) {
     out.path = rest.substr(slash);
     rest = rest.substr(0, slash);
   }
-  const size_t colon = rest.rfind(':');
-  if (colon != std::string::npos) {
-    out.port = std::atoi(rest.substr(colon + 1).c_str());
-    rest = rest.substr(0, colon);
+  out.port = out.secure ? 443 : 80;
+  if (!rest.empty() && rest[0] == '[') {
+    const size_t close = rest.find(']');
+    if (close == std::string::npos) {
+      error = "invalid IPv6 host";
+      return false;
+    }
+    out.host = rest.substr(1, close - 1);
+    if (close + 1 < rest.size()) {
+      if (rest[close + 1] != ':') {
+        error = "invalid port";
+        return false;
+      }
+      const std::string p = rest.substr(close + 2);
+      if (p.empty() || !std::all_of(p.begin(), p.end(), [](unsigned char c) { return std::isdigit(c); })) {
+        error = "invalid port";
+        return false;
+      }
+      out.port = std::atoi(p.c_str());
+    }
+  } else {
+    const size_t colon = rest.rfind(':');
+    if (colon != std::string::npos) {
+      const std::string p = rest.substr(colon + 1);
+      if (p.empty() || !std::all_of(p.begin(), p.end(), [](unsigned char c) { return std::isdigit(c); })) {
+        error = "invalid port";
+        return false;
+      }
+      out.port = std::atoi(p.c_str());
+      rest = rest.substr(0, colon);
+    }
+    out.host = rest;
   }
-  out.host = rest;
-  if (out.port == 0) {
-    out.port = out.secure ? 443 : 80;
-  }
-  if (out.host.empty()) {
+  if (out.host.empty() || out.port < 1 || out.port > 65535) {
     error = "no host";
     return false;
+  }
+  for (unsigned char c : out.host) {
+    if (c <= 0x20 || c == 0x7F) {
+      error = "invalid host";
+      return false;
+    }
+  }
+  for (unsigned char c : out.path) {
+    if (c <= 0x20 || c == 0x7F) {
+      error = "invalid path";
+      return false;
+    }
   }
   return true;
 }
@@ -176,6 +218,9 @@ public:
       if (type == WINHTTP_WEB_SOCKET_CLOSE_BUFFER_TYPE) {
         return false;
       }
+      if (text.size() + read > (64u << 20)) {
+        return false;
+      }
       text.append(buf.data(), read);
       if (type == WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE || type == WINHTTP_WEB_SOCKET_BINARY_MESSAGE_BUFFER_TYPE) {
         return true;
@@ -226,6 +271,8 @@ private:
   // mSendLock held: the close frame, once, when interrupt() asked for it
   void shutLocked() {
     if (mShutAsked.load() && mSocket && !mShut.exchange(true)) {
+      DWORD shortMs = 250;
+      WinHttpSetOption(mSocket, WINHTTP_OPTION_SEND_TIMEOUT, &shortMs, sizeof(shortMs));
       WinHttpWebSocketShutdown(mSocket, WINHTTP_WEB_SOCKET_SUCCESS_CLOSE_STATUS, nullptr, 0);
     }
   }
@@ -260,13 +307,24 @@ public:
     }
     for (addrinfo* a = res; a != nullptr; a = a->ai_next) {
       const int fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-      if (fd >= 0 && ::connect(fd, a->ai_addr, a->ai_addrlen) == 0) {
+      if (fd < 0) continue;
+      const int flags = fcntl(fd, F_GETFL, 0);
+      fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+      int ok = ::connect(fd, a->ai_addr, a->ai_addrlen) == 0 ? 1 : 0;
+      if (!ok && errno == EINPROGRESS) {
+        struct pollfd pfd = {fd, POLLOUT, 0};
+        if (::poll(&pfd, 1, 10000) > 0 && !(pfd.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+          int soError = 0;
+          socklen_t len = sizeof(soError);
+          ok = getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &len) == 0 && soError == 0 ? 1 : 0;
+        }
+      }
+      if (ok) {
+        fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
         mFd = fd;
         break;
       }
-      if (fd >= 0) {
-        ::close(fd);
-      }
+      ::close(fd);
     }
     freeaddrinfo(res);
     if (mFd < 0) {
@@ -276,14 +334,16 @@ public:
     // the upgrade (RFC 6455 4.1); the server's key isn't checked. Its answer comes in 10 s or the try
     // fails (a server that never answers isn't "connecting" for good); after it, a receive waits as long
     // as the room is quiet
-    timeval handshake = {10, 0}, forever = {0, 0};
+    timeval handshake = {10, 0}, sendTo = {5, 0}, forever = {0, 0};
     setsockopt(mFd, SOL_SOCKET, SO_RCVTIMEO, &handshake, sizeof(handshake));
+    setsockopt(mFd, SOL_SOCKET, SO_SNDTIMEO, &sendTo, sizeof(sendTo));
     unsigned char key[16];
     std::random_device rd;
     for (unsigned char& k : key) {
       k = static_cast<unsigned char>(rd());
     }
-    const std::string request = "GET " + u.path + " HTTP/1.1\r\nHost: " + u.host + ":" + std::to_string(u.port) +
+    const std::string hostHdr = u.host.find(':') != std::string::npos ? "[" + u.host + "]" : u.host;
+    const std::string request = "GET " + u.path + " HTTP/1.1\r\nHost: " + hostHdr + ":" + std::to_string(u.port) +
                                 "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " +
                                 base64(key, sizeof(key)) + "\r\nSec-WebSocket-Version: 13\r\n\r\n";
     if (!writeAll(request.data(), request.size())) {
@@ -292,8 +352,9 @@ public:
     }
     std::string head;
     char c;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (head.size() < 8192 && head.find("\r\n\r\n") == std::string::npos) {
-      if (::recv(mFd, &c, 1, 0) != 1) {
+      if (std::chrono::steady_clock::now() >= deadline || ::recv(mFd, &c, 1, 0) != 1) {
         error = "no answer";
         return false;
       }
@@ -329,6 +390,9 @@ public:
         len = 0;
         for (unsigned char b : e) len = (len << 8) | b;
       }
+      if (len > (64u << 20)) {
+        return false;
+      }
       unsigned char mask[4] = {};
       const bool masked = (h[1] & 0x80) != 0;
       if (masked && !readAll(mask, 4)) {
@@ -350,6 +414,9 @@ public:
       }
       if (op == 0xA) {
         continue;
+      }
+      if (text.size() + payload.size() > (64u << 20)) {
+        return false;
       }
       text += payload;
       if (fin) {

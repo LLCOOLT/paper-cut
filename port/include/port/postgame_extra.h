@@ -45,6 +45,10 @@ enum {
     PORT_GSWF_PG_CRANE_1 = PORT_GSWF_PG_BASE + 8,
     PORT_GSWF_PG_CHAMPION_BEATEN = PORT_GSWF_PG_BASE + 9,
     PORT_GSWF_PG_NIGHTTAIL_BEATEN = PORT_GSWF_PG_BASE + 10,
+    PORT_GSWF_PG_DARKBOO_WON = PORT_GSWF_PG_BASE + 11, /* the Atomic Dark Boo beaten, its Lucky Day given (dark_boo.h) */
+    PORT_GSWF_PG_SORRY_DOOPLISS = PORT_GSWF_PG_BASE + 12, /* Doopliss's apology heard (sorry.h) */
+    PORT_GSWF_PG_SORRY_BELDAM = PORT_GSWF_PG_BASE + 13,   /* Beldam's */
+    PORT_GSWF_PG_SORRY_MARILYN = PORT_GSWF_PG_BASE + 14,  /* Marilyn's */
 };
 
 /* --- Whacka and the Pit Mover --------------------------------------------- */
@@ -180,6 +184,9 @@ typedef struct PortPgText {
     int kind;
 } PortPgText;
 void portPgAddTexts(const PortPgText* texts, int count);
+/* A tag of these lists set again (its own text, in the menu language), as a battle's variant lets go of it: 1 if
+ * one of the lists has it, 0 if none does (the caller then leaves it cleared) */
+int portPgRestoreText(const char* tag);
 /* Goombella's Tattles of Paper Cut's own NPCs (npc_tattles_aurora.c, portTattleTag) */
 void portNpcTattlesRegister(void);
 

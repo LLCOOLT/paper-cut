@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "port/rules.h"
+#include "port/ui_kit.h"
 #include "port/labs.h"
 #include "port/crowd.h"
 #include <dolphin/pad.h>
@@ -14,6 +15,7 @@
 #include "port/practice_more.h"
 #include "port/practice_jump.h"
 #include "port/mode_lending.h"
+#include "port/tutorials.h"
 #include "mario/mario_pouch.h"
 #include "data/item_data.h"
 #include "driver/seqdrv.h"
@@ -130,6 +132,12 @@ int portRuleTracing(void) {
     return sTrace;
 }
 
+static int sTraceHeld;
+
+void portRuleTraceHold(int hold) {
+    sTraceHeld = hold != 0;
+}
+
 void portRuleTrace(const char* key, int isOn, const char* fmt, ...) {
     static struct {
         const char* key;
@@ -139,7 +147,7 @@ void portRuleTrace(const char* key, int isOn, const char* fmt, ...) {
     char what[160];
     va_list ap;
     int i;
-    if (!portRuleTracing() || key == NULL) {
+    if (!portRuleTracing() || key == NULL || sTraceHeld) {
         return;
     }
     isOn = isOn != 0;
@@ -536,10 +544,18 @@ int portEvtRuleChompHold(EventEntry* event, int isFirstCall) {
 }
 
 /* the prologue's fight with Lord Crump is at STORY_STG0_05_1000_X_NAUTS_BEFORE (gor_00); after it, or in a mode's
-   fight with him, Goombella's first-battle lessons aren't said again */
+   fight with him, Goombella's first-battle lessons aren't said again; nor with Skip the tutorials on
+   (port/include/port/tutorials.h) */
 int portEvtCrumpTutorialDone(EventEntry* event, int isFirstCall) {
     int done = swStoryPeek() >= STORY_STG0_06_1000_X_NAUTS_AFTER;
     (void)isFirstCall;
+    if (!done && portTutorialsSkipped()) {
+        static unsigned sTold;
+        done = 1;
+        if (sTold++ == 0) { /* (asked at each of the fight's lesson points: said once) */
+            portTutorialsSkip("Goombella's lessons in the fight with Lord Crump");
+        }
+    }
 #ifdef TTYD_BACKEND_AURORA
     if (!done && portModeLending() != 0) {
         static unsigned sSaid;
@@ -730,6 +746,8 @@ void portRulesAcWindow(void* unit, int kind, int toJudge, int window) {
     psndSFXOn("SFX_BTL_CURSOR_OK1");
 }
 
+void portStatusWinFpPreview(void); /* port/hud.h */
+
 /* the FP gauge blinks while the cursor is on a move that costs FP */
 static void fpPreview(void) {
     BattleWork* wp = _battleWorkPointer;
@@ -748,7 +766,7 @@ static void fpPreview(void) {
             portRuleTrace("battle_fp_preview", on("battle_fp_preview"), "the cursor on a %d FP move: the gauge %s",
                           (int)w->baseFpCost, on("battle_fp_preview") ? "blinks" : "still");
             if (on("battle_fp_preview")) {
-                statusFPBlink(2);
+                portStatusWinFpPreview(); /* (the FP number alone, blinking: port/hud.h) */
             }
         }
     }
@@ -841,7 +859,9 @@ static void immuneDisp(CameraId camId, void* param) {
         y = (t->attributeFlags & UNIT_ATTR_CEILING) ? screen.y - 58.0f : screen.y + 58.0f;
         for (i = 0; i < n; i++) {
             Mtx m;
-            const f32 x = screen.x + (i - (n - 1) * 0.5f) * 26.0f;
+            const f32 edge = portUiSafeHalfWidth() - 14.0f; /* (the icon's half width in, at any aspect) */
+            f32 x = screen.x + (i - (n - 1) * 0.5f) * 26.0f;
+            x = x > edge ? edge : x < -edge ? -edge : x;
             PSMTXScale(m, 0.7f, 0.7f, 1.0f);
             m[0][3] = x;
             m[1][3] = y;
@@ -1146,6 +1166,16 @@ static struct {
     int facingRight;
 } sHand = {HAND_IDLE, NULL, -1, "", 0.0f, 0.0f, 0.0f, 0};
 
+/* the stagehand's running sound (the audience's run, a loop: nothing stops it by itself, so it is his to stop) */
+static s32 sHandSfx = -1;
+
+static void handSfxOff(void) {
+    if (sHandSfx != -1 && psndSFXChk(sHandSfx) == 0) {
+        psndSFXOff(sHandSfx);
+    }
+    sHandSfx = -1;
+}
+
 static int handPoseOurs(void) {
     const AnimationPose* p;
     if (sHand.pose < 0) {
@@ -1159,6 +1189,7 @@ static void handReset(void) {
     if (handPoseOurs()) {
         animPoseRelease(sHand.pose);
     }
+    handSfxOff();
     sHand.state = HAND_IDLE;
     sHand.partner = NULL;
     sHand.pose = -1;
@@ -1178,7 +1209,8 @@ static void handRun(int right) {
     if (handPoseOurs()) {
         animPoseSetAnim(sHand.pose, "KNP_R_1", TRUE);
     }
-    psndSFXOn_3D("SFX_AUDIENCE_RUN1", &sHand.partner->position);
+    handSfxOff();
+    sHandSfx = psndSFXOn_3D("SFX_AUDIENCE_RUN1", &sHand.partner->position);
 }
 
 static void stagehandTargets(BattleWorkWeaponTargets* d) {
@@ -1296,6 +1328,7 @@ static void stagehandFrame(void) {
             partner->position.y = sHand.y + HAND_LIFT;
             if (sHand.x <= HAND_EDGE) {
                 sHand.state = HAND_AWAY;
+                handSfxOff(); /* (off stage: his run heard no more) */
             }
             break;
         case HAND_AWAY:

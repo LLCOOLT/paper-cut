@@ -3,6 +3,7 @@
 // port/include/port/pause_forms.h) while a file is in play; the run's time or round over
 // the picture; the best ones kept in <user>/modes.txt.
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/companion_menu.h"
 #include "port/layout.h"
 #include "port/pause_forms.h"
@@ -128,7 +129,7 @@ void readBests() {
 }
 
 void writeBests() {
-  if (FILE* f = portFopen(bestsFile().c_str(), "w")) {
+  if (FILE* f = portFileWriteOpen(bestsFile().c_str(), "w")) { // (to .tmp, renamed over it once whole)
     for (int i = 0; i < PORT_LOADOUT_COUNT; i++) {
       std::fprintf(f, "rush%d %llu\n", i, sBestRush[i]);
     }
@@ -136,7 +137,7 @@ void writeBests() {
       std::fprintf(f, "rush2_%d %llu\n", i + 1, sBestRush2[i]);
     }
     std::fprintf(f, "pit %d\n", sBestRound);
-    std::fclose(f);
+    portFileWriteClose(f, bestsFile().c_str()); // (a full disk keeps the old file)
   }
 }
 
@@ -268,11 +269,11 @@ void readRecs() {
 }
 
 void writeRecs() {
-  if (FILE* f = portFopen(recFile().c_str(), "w")) {
+  if (FILE* f = portFileWriteOpen(recFile().c_str(), "w")) { // (to .tmp, renamed over it once whole)
     for (const auto& [k, r] : sRec) {
       std::fprintf(f, "%s %llu %llu %llu\n", k.c_str(), r.a, r.b, r.c);
     }
-    std::fclose(f);
+    portFileWriteClose(f, recFile().c_str()); // (a full disk keeps the old file)
   }
 }
 

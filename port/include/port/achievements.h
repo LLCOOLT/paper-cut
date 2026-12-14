@@ -49,6 +49,35 @@ void portAchievementsModesFrame(void);
 /* tests: toasts up or waiting their turn (an input script's end waits for them under $TTYD_ACHIEVEMENT_SHOTS) */
 int portAchievementToastsPending(void);
 
+/* The list in Recomp Achievements' model (achievements_pc.c's kList; the launcher's side is recomp_ach_pc.c, its
+ * list tools/port/gen_recomp_achievements.py): for row i (0 .. portAchievementCount()-1) its id (a number, never
+ * reused), its name key (the list's event: "chapter1"), its points (5, 10, 25, 50) and its type. Beaten:
+ * every progression row and a win earned; Mastered: every row but the bonus ones. */
+enum { PORT_ACH_PLAIN, PORT_ACH_PROGRESSION, PORT_ACH_WIN, PORT_ACH_MISSABLE, PORT_ACH_BONUS };
+int portAchievementId(int i);
+const char* portAchievementSlug(int i);
+int portAchievementPoints(int i);
+int portAchievementType(int i);
+int portAchievementPointsEarned(int* total); /* this file's */
+int portAchievementsBeaten(void);
+int portAchievementsMastered(void);
+/* the leaderboards: board b's id (0: none), its English title and note, the list's format ("value",
+ * "millisecs", "frames") and whether lower is better; portAchievementBoard: a mode's result for board id (sent
+ * while achievements are counted) */
+int portAchievementBoardCount(void);
+int portAchievementBoardInfo(int b, const char** title, const char** note, const char** format, int* lowerBetter);
+void portAchievementBoard(int id, long long value);
+
+/* Recomp Achievements (port/src/common/recomp_ach_pc.c, through libs/rl_achievements): only with its setting on and
+ * the game started by RecompLauncher ($RL_SESSION, its local pipe or socket; on Android the intent's extra);
+ * otherwise each does nothing. Only event names and board values go out, and only to the launcher. */
+void portRecompAchFrame(void);                /* each game frame (achievements_pc.c) */
+void portRecompAchRecordLoaded(void);         /* a file's record loaded: a save loaded, then what it has earned */
+void portRecompAchEarned(int i, int earlier); /* row i earned (earlier: the loaded file had already done it) */
+void portRecompAchCasual(const char* reason); /* the practice tools changed the game (once a load) */
+void portRecompAchBoard(int id, int value);
+int portRecompAchQuietToasts(void); /* the launcher shows the notices itself */
+
 #ifdef __cplusplus
 }
 #endif

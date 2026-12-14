@@ -139,6 +139,7 @@ void portAchievementsModesFrame(void) {
                     if (ms < 30ull * 60ull * 1000ull) {
                         portAchievementCounterMax("tower_fast", 1);
                     }
+                    portAchievementBoard(1, (long long)ms); /* (the Paper Tower's board: the climb's time) */
                 }
             }
         }
@@ -202,6 +203,9 @@ void portAchievementsModesFrame(void) {
         if (sChapterResults != 0 || n == 1) {
             if (floor > 0) {
                 portAchievementCounterMax("chapter_replay", 1);
+                if (floor <= 8) {
+                    portAchievementBoard(10 + floor, (long long)ms); /* (chapter N's replay board: 11-18) */
+                }
             }
         }
         sChapterResults = n;

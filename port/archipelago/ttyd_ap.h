@@ -57,6 +57,9 @@ void portApInit(const char* userPath);
 void portApAreaLinked(const char* area);
 /* each game frame, on the game's thread: the server's packets, the slot's sync */
 void portApFrame(void);
+/* each launcher frame (no game frames run there): a connection's joining only, so a Connect from the launcher
+ * reaches the room; the slot's sync waits for the game's portApFrame */
+void portApLauncherFrame(void);
 /* the settings page's state and actions */
 const char* portApStatus(void);
 /* the same in the game's encoding (portTrGame's), for a line its font draws: the Archipelago page's status row */
@@ -74,6 +77,8 @@ const char* portApServer(void);
 const char* portApSlot(void);
 const char* portApPassword(void);
 int portApConnected(void);
+/* a session on: connected, or connected before and connecting again after a drop (the save-state guard) */
+int portApSessionLive(void);
 /* DeathLink: -1 as the slot's options say, 0 off, 1 on (kept; the next connection's) */
 void portApSetDeathLink(int mode);
 int portApDeathLink(void);

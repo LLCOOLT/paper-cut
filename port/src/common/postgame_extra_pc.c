@@ -42,7 +42,7 @@ static int settingOn(const char* key) {
 
 /* play-changing ones: never online or in a replay */
 static int playOn(const char* key) {
-    return settingOn(key) && !portStateSyncLinked() && !portReplayActive();
+    return settingOn(key) && !portStateSyncOn() && !portReplayActive();
 }
 
 /* --- the Japanese release's recipe ------------------------------------------------- */

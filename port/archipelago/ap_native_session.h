@@ -40,8 +40,15 @@ void reconnectReset();
 // this player's id for the server (Connect's uuid), kept in the user folder
 std::string uuid(const std::string& userPath);
 
-// a line over the picture (translated format, then the values)
+// a notice at the top (translated format, then the values; UTF-8): "Archipelago" on its title tab, one at a
+// time; icon: the game's icon left of the text (-1 none)
 void notice(const std::string& text);
+void notice(const std::string& text, int icon);
+// the name is ap_client.cpp's stand-in for an item the server's DataPackage didn't name ("item <id>")
+bool unnamed(const std::string& name, int64_t id);
+// an item for the notices: the server's name, else the game's own for its rom (> 0); icon: the game's, else
+// the Archipelago item's (PORT_ICON_AP). Asked before the give (a progressive item's tier)
+std::string itemShown(port_ap::Client& client, int64_t id, int rom, int* icon);
 
 // --- the session as ttyd_ap.cpp keeps it, for the Start menu's tracker and hints (archipelago_tracker.cpp) ---
 // the connection (nullptr before the first Connect); its status says whether it's up

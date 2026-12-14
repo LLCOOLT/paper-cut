@@ -52,6 +52,7 @@ enum {
     PORT_STAT_STAR_POINTS,
     PORT_STAT_STAR_PIECES,
     PORT_STAT_SHINE_SPRITES,
+    PORT_STAT_PIANTA_TOKENS,
     PORT_STAT_COUNT
 };
 /* In a battle HP and FP are read from and set on Mario's battle unit as well (its HUD shows the unit's,

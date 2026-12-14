@@ -34,6 +34,7 @@
 #include "port/playbill.h"
 #include "port/pm64.h"
 #include "port/pm64_enemy.h"
+#include "port/spm_foes.h"
 #include "port/platform.h"
 #include "port/replay.h"
 #include "port/statesync.h"
@@ -108,7 +109,18 @@ static int pm64Card(int unit) {
     if (i < 0 || i >= portPm64EnemyCount() || portPm64Linked() == PM64_NONE) {
         return -1;
     }
-    if (portStateSyncLinked() && !portPm64PartnersActive()) {
+    if (portStateSyncOn() && !portPm64PartnersActive()) {
+        return -1;
+    }
+    return i;
+}
+
+/* Super Paper Mario's enemies as cards (PORT_CARDS_SPM + i, with Super Paper Mario linked: port/include/port/
+ * spm_foes.h): the Thousand-Year Door enemy they fight as, its numbers with Paper Cut's twist; owned once met in
+ * battle (portSpmFoeSeen). Offline only: the other player may have no disc linked. */
+static int spmCard(int unit) {
+    const int i = portSpmFoeOfCard(unit);
+    if (i < 0 || !portSpmFoesOn()) {
         return -1;
     }
     return i;
@@ -134,6 +146,19 @@ static const PortCardStats* rawStats(int unit) {
         sSig.def = (short)(host->def + def);
         return &sSig;
     }
+    if (spmCard(unit) >= 0) {
+        static PortCardStats sSpm;
+        int atk, def;
+        if ((host = portPartyStats(portSpmFoeHost(spmCard(unit)))) == NULL) {
+            return NULL;
+        }
+        portSpmFoeTwist(spmCard(unit), &atk, &def);
+        sSpm = *host;
+        sSpm.unit = (short)unit;
+        sSpm.atk = (short)(host->atk + atk);
+        sSpm.def = (short)(host->def + def);
+        return &sSpm;
+    }
     if (i < 0) {
         return portPartyStats(unit);
     }
@@ -154,6 +179,9 @@ static int cardListed(int unit) {
     if (portCardsJourneyIndex(unit) >= 0) {
         return portPartyEnemyListed(portCardsHost(unit));
     }
+    if (spmCard(unit) >= 0) {
+        return portPartyStats(portSpmFoeHost(spmCard(unit))) != NULL;
+    }
     return i >= 0 ? portPartyStats(portPm64EnemyInfo(i)->host) != NULL : portPartyEnemyListed(unit);
 }
 
@@ -161,6 +189,9 @@ static int cardTattled(int unit) {
     const int i = pm64Card(unit);
     if (portCardsJourneyIndex(unit) >= 0) {
         return cardListed(unit) && portCardsJourneyOwned(unit); /* (won from its player) */
+    }
+    if (spmCard(unit) >= 0) {
+        return cardListed(unit) && portSpmFoeSeen(spmCard(unit));
     }
     return i >= 0 ? cardListed(unit) && portPm64EnemySeen(i) : portPartyEnemyTattled(unit);
 }
@@ -173,6 +204,14 @@ static const char* cardName(int unit) {
     if (portCardsJourneyIndex(unit) >= 0) {
         return portTrGame(portCardsJourneyCardName(unit));
     }
+    if (spmCard(unit) >= 0) {
+        /* (a cousin told from its TTYD self as Paper Mario 64's are: "Goomba (SPM)"; its own by its name) */
+        static char sSpmNames[64][48];
+        const int k = spmCard(unit) % 64;
+        portSpmFoeName(spmCard(unit), n, (int)sizeof(n));
+        snprintf(sSpmNames[k], sizeof(sSpmNames[k]), portSpmFoeCousin(spmCard(unit)) ? "%s (SPM)" : "%s", n);
+        return sSpmNames[k];
+    }
     if (i < 0 || i >= 64) {
         return i < 0 ? portPartyEnemyName(unit) : "";
     }
@@ -181,8 +220,8 @@ static const char* cardName(int unit) {
     return sNames[i];
 }
 
-/* every card id there may be now: the kinds, then PM64's */
-#define CARD_IDS (PORT_PARTY_UNITS + 64 + PORT_CARDS_JOURNEY_MAX)
+/* every card id there may be now: the kinds, then PM64's, then Super Paper Mario's */
+#define CARD_IDS (PORT_PARTY_UNITS + 64 + 64 + PORT_CARDS_JOURNEY_MAX)
 static int cardIds(int* out) {
     int n = 0, i;
     for (i = 1; i < PORT_PARTY_UNITS; i++) {
@@ -191,6 +230,11 @@ static int cardIds(int* out) {
     for (i = 0; i < portPm64EnemyCount() && i < 64; i++) {
         if (pm64Card(PORT_CARDS_PM64 + i) >= 0) {
             out[n++] = PORT_CARDS_PM64 + i;
+        }
+    }
+    for (i = 0; i < portSpmFoeCount() && i < 64; i++) {
+        if (spmCard(PORT_CARDS_SPM + i) >= 0) {
+            out[n++] = PORT_CARDS_SPM + i;
         }
     }
     for (i = 0; i < portCardsJourneyCards() && i < PORT_CARDS_JOURNEY_MAX; i++) {

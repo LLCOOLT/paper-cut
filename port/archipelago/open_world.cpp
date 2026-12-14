@@ -12,9 +12,12 @@
 
 #include "port/ap_native.h"
 #include "port/mods.h"
+#include "port/pause_forms.h"
 #include "port/save_words.h"
+#include "port/side_jobs.h"
 #include "port/tr.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -112,7 +115,7 @@ const Made& made() {
     return sNone;
   }
   const ttyd_rando::Options& m = sMade.o;
-  if (sMade.tried && m.seed == o.seed && m.pools == o.pools && m.goalStars == o.goalStars && m.pcLogic == o.pcLogic &&
+  if (sMade.tried && m.seed == o.seed && m.pools == o.pools && m.goalStars == o.goalStars && m.goalShines == o.goalShines && m.pcLogic == o.pcLogic &&
       m.logicLevel == o.logicLevel && m.tricks == o.tricks && m.extra == o.extra && m.entrances == o.entrances) {
     return sMade;
   }
@@ -126,6 +129,22 @@ const Made& made() {
     return sMade;
   }
   for (const ttyd_rando::Placement& p : r.placements) sMade.byLocation[p.location] = p.item;
+  // a scripted run's own placements over the seed's ($TTYD_OPEN_PLACE "GSWF=item,...", the item an Archipelago
+  // item id: a test of what one item does at a known place, e.g. "1802=77772000", the apworld's "10 Coins")
+  const char* place = portOpenTestSeed() != nullptr ? getenv("TTYD_OPEN_PLACE") : nullptr;
+  while (place != nullptr && *place != '\0') {
+    char* end;
+    const long flag = std::strtol(place, &end, 0);
+    if (*end != '=') break;
+    const long long item = std::strtoll(end + 1, &end, 0);
+    for (int i = 0; i < int(sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0])); i++) {
+      if (kTtydApLocations[i].gswType == 1 && kTtydApLocations[i].gswOffset == flag) {
+        sMade.byLocation[i] = item;
+        portApLog("open world: test: flag %ld's place holds %s", flag, ttyd_rando::itemName(item));
+      }
+    }
+    place = *end == ',' ? end + 1 : nullptr;
+  }
   portApLog("open world: seed %s: %d places, %d moved%s", seed.c_str(), r.shuffled, r.moved,
           logic < ttyd_rando::Options::kPcLogicVersion ? " (made with an older version of the logic: its placements as then)" : "");
   return sMade;
@@ -174,6 +193,8 @@ bool tenCoins(int64_t item) { return std::strcmp(ttyd_rando::itemName(item), "10
 } // namespace
 
 extern "C" {
+
+const char* msgSearch(const char* tag); // (driver/msgdrv.h: the game's text for a tag)
 
 // Every area's words are written afresh on each link: the link itself starts
 // from the REL's own data (rel_pc.c: a static build copies its snapshot back,
@@ -337,6 +358,25 @@ const char* portOpenSpeech(const char* text) { return speech(text); }
 const char* portOpenMsg(const char* tag) {
   if (tag == nullptr) return nullptr;
   if (std::strcmp(tag, "pc_open_partner_item") == 0) return portTrGame("A partner who joins Mario's party.");
+  // the TTYD apworld's own 10 Coins (its item 0x53: open_world_pc.c's prepareTokens)
+  if (std::strcmp(tag, "pc_ap_ten_coins") == 0) return portTrGame("10 Coins");
+  if (std::strcmp(tag, "pc_ap_ten_coins_help") == 0) return portTrGame("Ten coins for Mario's wallet.");
+  // its Troublesanity packs: named for the game's own item, in the game's language ("Courage Shell Pack"),
+  // the help lines wrapped as the game's descriptions
+  const bool courage = std::strncmp(tag, "pc_ap_courage_pack", 18) == 0;
+  if (courage || std::strncmp(tag, "pc_ap_trunk_pack", 16) == 0) {
+    static char text[2][2][256];
+    const bool help = std::strstr(tag, "_help") != nullptr;
+    char* out = text[courage ? 0 : 1][help ? 1 : 0];
+    if (help) {
+      portPauseWrapCols(portTrGame(courage ? "The Courage Shells Plenn T. asked for." : "The Battle Trunks Jolene asked for."),
+                        out, sizeof(text[0][0]), 34);
+    } else {
+      std::snprintf(out, sizeof(text[0][0]), portTrGame("%s Pack"),
+                    msgSearch(courage ? "in_kachikachi_koura" : "in_fighters_pants"));
+    }
+    return out;
+  }
   // the curses' names, for a place's pickup (open_world_pc.c's prepareTokens)
   if (std::strcmp(tag, "pc_open_curse_paper") == 0) return portTrGame("Paper Mode");
   if (std::strcmp(tag, "pc_open_curse_tube") == 0) return portTrGame("Tube Mode");
@@ -366,6 +406,65 @@ const char* portOpenMsg(const char* tag) {
     return speech(portTrGame("The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>"));
   }
   return nullptr;
+}
+
+// Merluvlee's readings (port/include/port/side_jobs.h): where a thing still unfound lies, from this file's own
+// placements. A place's region is the start of its name (the apworld's), its area the game's own code for it.
+int portOpenReading(int kind, int* thing, char* area, int areaSize, int* chapter) {
+  static const struct {
+    const char* region;
+    const char* area;
+    int chapter;
+  } kAreas[] = {
+      {"Rogueport Sewers", "tik", 0}, {"Rogueport", "gor", 0},        {"Petal Meadows", "hei", 1},
+      {"Petalburg", "nok", 1},        {"Hooktail's Castle", "gon", 1}, {"Boggly Woods", "win", 2},
+      {"Great Tree", "mri", 2},       {"Glitzville", "tou", 3},        {"Twilight Town", "usu", 4},
+      {"Twilight Trail", "gra", 4},   {"Creepy Steeple", "jin", 4},    {"Keelhaul Key", "muj", 5},
+      {"Pirate's Grotto", "dou", 5},  {"Excess Express", "rsh", 6},    {"Riverside Station", "hom", 6},
+      {"Poshley Heights", "pik", 6},  {"Fahr Outpost", "bom", 7},      {"Moon", "moo", 7},
+      {"X-Naut Fortress", "aji", 7},  {"Palace of Shadow", "las", 8},  {"Riddle Tower", "las", 8},
+      {"Pit of 100 Trials", "jon", 0},
+  };
+  if (!portOpenOn() || portOpenApFile() || kind < 0 || kind > 3) return 0;
+  const Made& m = made();
+  if (!m.ok) return 0;
+  // the next hammer or boots: the Super ones, then the Ultra ones (the Progressive items' order)
+  const int hammer = portOpenHeldCount(0x0B) > 0 ? 0 : portOpenHeldCount(0x0A) > 0 ? 0x0B : 0x0A;
+  const int boots = portOpenHeldCount(0x08) > 0 ? 0 : portOpenHeldCount(0x07) > 0 ? 0x08 : 0x07;
+  for (const auto& [index, item] : m.byLocation) {
+    const TtydApLocation& l = kTtydApLocations[index];
+    if (l.name[0] == '\0' || portOpenPlaceFound(l.gswType, l.gswOffset, l.gswValue)) continue;
+    const char* name = ttyd_rando::itemName(item);
+    int what = 0;
+    if (kind == 0) {
+      const int p = ttyd_rando::partnerOf(item);
+      what = p > 0 && !portOpenPartnerIn(p) ? -p : 0;
+    } else if (kind == 1) {
+      what = hammer != 0 && std::strcmp(name, "Progressive Hammer") == 0 ? hammer : 0;
+    } else if (kind == 2) {
+      what = boots != 0 && std::strcmp(name, "Progressive Boots") == 0 ? boots : 0;
+    } else {
+      const int rom = ttyd_rando::gameItemOf(item);
+      what = rom >= 0x02 && rom <= 0x05 && portOpenHeldCount(rom) == 0 ? rom : 0; // (the four curses)
+    }
+    if (what == 0) continue;
+    for (const auto& a : kAreas) {
+      if (std::strncmp(l.name, a.region, std::strlen(a.region)) == 0) {
+        *thing = what;
+        std::snprintf(area, size_t(areaSize), "%s", a.area);
+        *chapter = a.chapter;
+        portApLog("open world: Merluvlee reads %s at %s (%s)", name, l.name, a.area);
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
+int portOpenReadingVague(void) {
+  ttyd_rando::Options o;
+  portOpenFileOptions(o);
+  return o.logicLevel != ttyd_rando::kGlitchless || o.entrances != 0;
 }
 
 } // extern "C"

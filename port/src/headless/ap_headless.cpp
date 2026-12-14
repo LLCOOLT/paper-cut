@@ -30,6 +30,11 @@ const PortModInfo* portModsGet(int index) {
   return nullptr;
 }
 
+const char* portModsCharacterOwner(const char* name) {
+  (void)name;
+  return nullptr;
+}
+
 void portSaveFilesRunBoot(void) {
 }
 

@@ -31,6 +31,7 @@ constexpr int kLocationCount = int(sizeof(kTtydRandoLocations) / sizeof(kTtydRan
 constexpr int kItemCount = int(sizeof(kTtydRandoItems) / sizeof(kTtydRandoItems[0]));
 constexpr int kStarsItem = 0;  // kTtydRandoItems[0]: the Crystal Stars collected
 constexpr int kMaxAttempts = 100;
+PlanLookup sPlanLookup; // (setPlanLookup: the device's plans; none on the host's tests)
 constexpr int kStarPiece = 0x7D, kShineSprite = 0x57;
 constexpr int64_t kStartingPartnerLocation = 78780002; // Rogueport Center: Goombella
 const char* const kPartners[] = {"Goombella", "Koops", "Flurrie", "Yoshi", "Vivian", "Bobbery", "Ms. Mowz"};
@@ -697,6 +698,13 @@ thread_local unsigned tTricks = 0;
 thread_local unsigned tGates = 0; // the chapter gates' permutation (2 bits a gate), 0: as the game has them
 thread_local std::vector<int> tDoors; // the doors' targets (doorTargets), empty: as the game has them
 thread_local unsigned tRides = 0;     // the rides' permutation (2 bits a ride), 0: as the game has them
+thread_local int tGoalShines = 0;     // the Shine Sprite hunt's goal (Options::goalShines), 0: the Crystal Stars
+
+// the Shine Sprite's Archipelago id
+int64_t shineItem() {
+  static const int64_t id = itemByName("Shine Sprite");
+  return id;
+}
 
 // The gates a seed's options shuffle to: a permutation of the four, from the
 // seed alone (its own numbers), 0 when they aren't shuffled or it is the
@@ -742,10 +750,13 @@ std::shared_ptr<const PcLogic> logicInForce() {
 
 struct TricksScope {
   unsigned saved, savedGates, savedRides;
+  int savedShines;
   std::vector<int> savedDoors;
   std::shared_ptr<const PcLogic> savedLogic;
   explicit TricksScope(const Options& o)
-      : saved(tTricks), savedGates(tGates), savedRides(tRides), savedDoors(tDoors), savedLogic(tLogic) {
+      : saved(tTricks), savedGates(tGates), savedRides(tRides), savedShines(tGoalShines), savedDoors(tDoors),
+        savedLogic(tLogic) {
+    tGoalShines = o.logic == kPaperCut && o.goalShines > 0 ? o.goalShines : 0;
     tTricks = o.logicLevel == kTricks ? o.tricks : 0u;
     tGates = gatesOf(o);
     tDoors = doorsOf(o);
@@ -757,6 +768,7 @@ struct TricksScope {
     tGates = savedGates;
     tDoors.swap(savedDoors); // (a swap: a copy could throw in a destructor)
     tRides = savedRides;
+    tGoalShines = savedShines;
     tLogic.swap(savedLogic);
   }
 };
@@ -872,15 +884,20 @@ unsigned ridesOf(const Options& o) {
 struct PcSweep : Sweep {
   const PcLogic& L = pcLogic();
   int need = 0;                  // the goal's Crystal Stars (0: all of them)
+  int needShines = tGoalShines;  // the Shine Sprite hunt's (0: none; the scope's, TricksScope)
+  int shines = 0;                // Shine Sprites in hand
   std::map<int64_t, int> other;  // items in hand that no apworld rule names
 
   void collect(int64_t item) {
     Sweep::collect(item);
     for (const auto& [name, id] : L.otherItem) other[id] += id == item;
+    shines += item == shineItem();
     version++;
   }
 
   int goalStars() const { return need > 0 && need < int(L.goal.size()) ? need : int(L.goal.size()); }
+  // the goal's door open: the Shine Sprites of the hunt, else the Crystal Stars
+  bool doorOpen() const { return needShines > 0 ? shines >= needShines : have[kStarsItem] >= goalStars(); }
 
   bool evalPc(const PcRule& r) const {
     switch (r.op) {
@@ -888,12 +905,20 @@ struct PcSweep : Sweep {
     case PcRule::kHas: {
       const auto it = L.itemIndex.find(r.name);
       if (it != L.itemIndex.end()) return have[it->second] >= r.count;
-      const auto o = other.find(L.otherItem.at(r.name));
+      const auto oi = L.otherItem.find(r.name);
+      if (oi == L.otherItem.end()) return false;
+      const auto o = other.find(oi->second);
       return o != other.end() && o->second >= r.count;
     }
-    case PcRule::kGoal: return have[kStarsItem] >= goalStars();
-    case PcRule::kReach: return reached[L.locationIndex.at(r.name)] != 0;
-    case PcRule::kRegion: return region[PcLogic::region(r.name.c_str())] != 0;
+    case PcRule::kGoal: return doorOpen();
+    case PcRule::kReach: {
+      const auto li = L.locationIndex.find(r.name);
+      return li != L.locationIndex.end() && reached[li->second] != 0;
+    }
+    case PcRule::kRegion: {
+      const int ri = PcLogic::region(r.name.c_str());
+      return ri >= 0 && ri < int(region.size()) && region[ri] != 0;
+    }
     case PcRule::kAll:
       for (const PcRule& k : r.kids) {
         if (!evalPc(k)) return false;
@@ -952,6 +977,7 @@ struct PcSweep : Sweep {
     if (!ends) return false;
     have = s.have;
     other = s.other;
+    shines = s.shines;
     reached = s.reached;
     for (int r = 0; r < RANDO_REGION_COUNT; r++) {
       if (t.revisit && t.inside[r]) region[r] = 1;
@@ -1032,8 +1058,9 @@ struct PcSweep : Sweep {
     return {};
   }
 
-  // the goal's Crystal Stars reached
+  // the goal's Crystal Stars reached (the hunt's: its Shine Sprites in hand)
   bool goal() const {
+    if (needShines > 0) return shines >= needShines;
     int n = 0;
     for (int i : L.goal) n += reached[i] != 0;
     return n >= goalStars();
@@ -1096,7 +1123,52 @@ std::set<int64_t> eatenNeeds(const PcLogic& L) {
   return out;
 }
 
-Result generatePaperCut(const Options& o) {
+// Plan your own: the plan's places among the slots, their items taken out of what is left to place (a key item
+// or partner out of the progression, else the rest). false and why when a place doesn't take part, an item has no
+// copy left to place, or (progOk) a place can't hold a key item.
+bool takePlan(const Plan& plan, const std::vector<int>& slots, std::vector<int64_t>& progression,
+              std::vector<int64_t>& rest, const std::vector<char>* progOk, std::vector<std::pair<int, int64_t>>& placed,
+              std::string& why) {
+  placed.clear();
+  for (const auto& [loc, item] : plan) {
+    int at = -1;
+    for (int i : slots) {
+      if (kTtydRandoLocations[i].id == loc) {
+        at = i;
+        break;
+      }
+    }
+    if (at < 0) {
+      why = "the plan's place " + placeName(loc) + " doesn't take part with these settings";
+      return false;
+    }
+    for (const auto& p : placed) {
+      if (p.first == at) {
+        why = "the plan gives " + placeName(loc) + " two items";
+        return false;
+      }
+    }
+    auto takeFrom = [&](std::vector<int64_t>& from) {
+      const auto it = std::find(from.begin(), from.end(), item);
+      if (it == from.end()) return false;
+      from.erase(it);
+      return true;
+    };
+    const bool prog = takeFrom(progression);
+    if (!prog && !takeFrom(rest)) {
+      why = std::string("the plan places one ") + itemName(item) + " too many, or it isn't shuffled with these settings";
+      return false;
+    }
+    if (prog && progOk != nullptr && !(*progOk)[size_t(at)]) {
+      why = "the plan's place " + placeName(loc) + " can't hold a key item or partner";
+      return false;
+    }
+    placed.push_back({at, item});
+  }
+  return true;
+}
+
+Result generatePaperCut(const Options& o, const Plan& plan) {
   const TricksScope scope(o);
   Result r;
   r.hash = seedHash(o.seed);
@@ -1174,7 +1246,10 @@ Result generatePaperCut(const Options& o) {
     for (const char* n : L.w.extraItems) s.collect(itemByName(n));
     s.run(none, inLogic);
     if (!s.goal()) {
-      r.error = "the logic can't reach the goal's Crystal Stars even with every key item in hand";
+      r.error = tGoalShines > 0 ? "the logic can't reach " + std::to_string(tGoalShines) +
+                                      " Shine Sprites before the door, even with every key item in hand"
+                                : std::string("the logic can't reach the goal's Crystal Stars even with every key item "
+                                              "in hand");
       return r;
     }
     for (int i = 0; i < kLocationCount; i++) {
@@ -1186,7 +1261,8 @@ Result generatePaperCut(const Options& o) {
     if (!part[i]) continue;
     slots.push_back(i);
     r.shuffled++;
-    (paperCutPoolOf(vanilla[i]) == kKeyItems ? progression : rest).push_back(vanilla[i]);
+    const bool hunted = tGoalShines > 0 && vanilla[i] == shineItem(); // (the hunt's: placed by the logic)
+    (paperCutPoolOf(vanilla[i]) == kKeyItems || hunted ? progression : rest).push_back(vanilla[i]);
   }
   // A key item whose own place this stage can't reach (the Old Letter) is
   // placed anyway, in the place of one other item.
@@ -1201,19 +1277,44 @@ Result generatePaperCut(const Options& o) {
     progression.push_back(id);
   }
 
-  Rng rng(r.hash ^ (uint64_t(pools) << 56) ^ (uint64_t(kPaperCut) << 62) ^ (uint64_t(L.w.stage) << 48) ^
-          (uint64_t(need) << 40) ^ logicSalt(o));
   const bool noLogic = o.logicLevel == kNoLogic;
+  // the player's plan in its places first (the rest go round it), checked by the same sweep the fill uses
+  std::vector<std::pair<int, int64_t>> placed;
+  if (!takePlan(plan, slots, progression, rest, &progOk, placed, r.error)) {
+    return r;
+  }
+  if (!placed.empty() && !noLogic) {
+    std::vector<int64_t> at0 = vanilla;
+    for (int i : slots) at0[i] = 0;
+    for (const auto& p : placed) at0[size_t(p.first)] = p.second;
+    PcSweep s;
+    s.legacy = legacy;
+    s.need = need;
+    for (int64_t p : progression) s.collect(p);
+    s.run(at0, inLogic);
+    if (!s.goal()) {
+      r.error = "the plan can't be finished: a key item or partner it places is behind what it opens";
+      return r;
+    }
+  }
+
+  Rng rng(r.hash ^ (uint64_t(pools) << 56) ^ (uint64_t(kPaperCut) << 62) ^ (uint64_t(L.w.stage) << 48) ^
+          (uint64_t(need) << 40) ^ (uint64_t(tGoalShines) << 32) ^ logicSalt(o));
   std::vector<int64_t> at;
   for (r.attempts = 1; r.attempts <= kMaxAttempts; r.attempts++) {
     at = vanilla;
     for (int i : slots) at[i] = 0;
+    for (const auto& p : placed) at[size_t(p.first)] = p.second;
     if (noLogic) {
       // no logic: every item anywhere among the places, nothing checked
       std::vector<int64_t> items = progression;
       items.insert(items.end(), rest.begin(), rest.end());
       rng.shuffle(items);
-      for (size_t k = 0; k < slots.size(); k++) at[slots[k]] = items[k];
+      std::vector<int> blank;
+      for (int i : slots) {
+        if (at[i] == 0) blank.push_back(i);
+      }
+      for (size_t k = 0; k < blank.size(); k++) at[blank[k]] = items[k];
       r.chaptersReached = 0;
       break;
     }
@@ -1262,7 +1363,8 @@ Result generatePaperCut(const Options& o) {
     }
   }
   if (r.attempts > kMaxAttempts) {
-    r.error = "no placement found in " + std::to_string(kMaxAttempts) + " tries";
+    r.error = placed.empty() ? "no placement found in " + std::to_string(kMaxAttempts) + " tries"
+                             : "no way to finish was found round the plan in " + std::to_string(kMaxAttempts) + " tries";
     return r;
   }
   for (int i : slots) {
@@ -1310,8 +1412,13 @@ Result generatePaperCut(const Options& o) {
     }
     t += "\n";
   }
-  t += "Goal: " + std::to_string(need) + " of the " + std::to_string(stars) + " Crystal Stars\n";
+  if (tGoalShines > 0) {
+    t += "Goal: a Shine Sprite hunt, " + std::to_string(tGoalShines) + " Shine Sprites open the Thousand-Year Door\n";
+  } else {
+    t += "Goal: " + std::to_string(need) + " of the " + std::to_string(stars) + " Crystal Stars\n";
+  }
   t += "Shuffled: " + poolsText(pools) + "\n";
+  if (!placed.empty()) t += "Planned by the player: " + std::to_string(placed.size()) + " places\n";
   t += std::to_string(r.shuffled) + " locations, " + std::to_string(r.moved) + " items moved\n";
   if (!L.w.extraItems.empty()) {
     t += "Placed without a place of their own here:";
@@ -1328,7 +1435,9 @@ Result generatePaperCut(const Options& o) {
       if (round.empty()) break;
       std::string line;
       for (int i : round) {
-        if (part[i] && paperCutPoolOf(at[i]) == kKeyItems) line += "  " + locationName(i) + ": " + itemName(at[i]) + "\n";
+        if (part[i] && (paperCutPoolOf(at[i]) == kKeyItems || (tGoalShines > 0 && at[i] == shineItem()))) {
+          line += "  " + locationName(i) + ": " + itemName(at[i]) + "\n";
+        }
       }
       if (!line.empty()) t += "Sphere " + std::to_string(sphere) + "\n" + line;
     }
@@ -1508,7 +1617,98 @@ void shuffleShops(const Options& o, Result& r) {
   }
 }
 
+// Paper Mario 64's partners (Options::extra's kExtraPm64): eight places whose item is filler (an item nothing
+// needs) each wait for one of the eight partners. The place still gives its item; finding it is what brings the
+// partner (the game side, ttyd_ap.cpp). Only a place the game itself saves a flag for can say it was found: not
+// the TTYD AP mod's own flags (GSWF 6002..6456, GSW 1700..1789: port/include/port/save_words.h), which nothing
+// sets without the mod. Its own numbers, so a seed's other draws stay as they were.
+// They are finds, not progression: each one stands in his TTYD host's party slot with the host's abilities
+// (port/src/common/pm64_partner_pc.c's kWho: Kooper on Koops, Parakarry on Yoshi, Sushie and Bow on Vivian...)
+// and joins only once that host has joined (its hostJoined), so none of them clears anything his host's own item
+// doesn't. Their field extras (pm64_field_pc.c: Parakarry's longer carry, Sushie's swim, Lakilester's ride over
+// spikes and lava) were laid out to reach no door, pipe or story trigger their hosts don't, and Sushie never swims
+// the boat's channels or its tunnels' exits; Watt's light opens nothing. So the logic counts none of them.
+// reachable (kTtydApLocations index, the open world's logic): only places the seed's logic reaches with the
+// shuffled places' items in hand (the tracker's view: never one behind a Crystal Star's door), so each partner
+// can be found; null: every place (the vanilla story reaches them all).
+void placePm64Partners(const Options& o, Result& r, const std::vector<char>* reachable) {
+  if (!(o.extra & kExtraPm64) || o.logic == kPaperCut) return;
+  std::vector<int> fit;
+  for (const Placement& p : r.placements) {
+    if (!p.shuffled || poolOf(p.item) != kItems || logicItem(p.item) >= 0) continue;
+    if (reachable != nullptr && !(*reachable)[size_t(p.location)]) continue;
+    const TtydApLocation& loc = kTtydApLocations[p.location];
+    if ((loc.flags & (TTYD_AP_SHOP | TTYD_AP_TATTLE)) || loc.gswOffset == 0) continue;
+    const bool mod = loc.gswType == 1 ? loc.gswOffset >= 6002 && loc.gswOffset <= 6456
+                                      : loc.gswOffset >= 1700 && loc.gswOffset <= 1789;
+    if (!mod) fit.push_back(p.location);
+  }
+  Rng rng(r.hash ^ 0x504D363450415254ull ^ (uint64_t(o.logic) << 60)); // ("PM64PART")
+  rng.shuffle(fit);
+  static const char* const kNames[] = {"Goombario", "Kooper", "Bombette", "Parakarry", "Watt", "Sushie",
+                                       "Lakilester", "Bow"};
+  r.spoiler += "\nPaper Mario 64 partners (found with the item of their place):\n";
+  for (size_t k = 0; k < fit.size() && k < 8; k++) {
+    r.pm64.emplace_back(fit[k], int(k) + 1);
+    r.spoiler += std::string("  ") + kTtydApLocations[fit[k]].name + ": " + kNames[k] + "\n";
+  }
+  if (r.pm64.size() < 8) r.spoiler += "  (only " + std::to_string(r.pm64.size()) + " places could hold one)\n";
+}
+
+// Partner moves as items (Options::extra's kExtraMoves): the fourteen rank-up moves each wait at a place whose item is
+// filler, as the Paper Mario 64 partners do (the place still gives its item; finding it teaches the move: the game
+// side, move_items.cpp). Only a place the game saves a flag for, never a mod's flag, a shop's shelf or a tattle, and
+// none a PM64 partner waits at. They are never progression (no rule names a move), so every logic takes them as they
+// are; in the TTYD AP mod's open world only places its logic reaches with everything in hand, so each can be found.
+// Its own numbers, so a seed's other draws stay as they were.
+void placeMoves(const Options& o, Result& r, const std::vector<char>* reachable) {
+  if (!(o.extra & kExtraMoves)) return;
+  std::vector<int> fit;
+  for (const Placement& p : r.placements) {
+    if (!p.shuffled || poolOf(p.item) != kItems || logicItem(p.item) >= 0) continue;
+    if (reachable != nullptr && !(*reachable)[size_t(p.location)]) continue;
+    const TtydApLocation& loc = kTtydApLocations[p.location];
+    if ((loc.flags & (TTYD_AP_SHOP | TTYD_AP_TATTLE)) || loc.gswOffset == 0) continue;
+    const bool mod = loc.gswType == 1 ? loc.gswOffset >= 6002 && loc.gswOffset <= 6456
+                                      : loc.gswOffset >= 1700 && loc.gswOffset <= 1789;
+    bool taken = false;
+    for (const auto& [at, who] : r.pm64) taken = taken || at == p.location;
+    if (!mod && !taken) fit.push_back(p.location);
+  }
+  Rng rng(r.hash ^ 0x4D4F56454954454Dull ^ (uint64_t(o.logic) << 60)); // ("MOVEITEM")
+  rng.shuffle(fit);
+  r.spoiler += "\nPartner moves (learned with the item of their place):\n";
+  for (int k = 0; k < kMoveCount && size_t(k) < fit.size(); k++) {
+    r.moves.emplace_back(fit[size_t(k)], k);
+    r.spoiler += std::string("  ") + kTtydApLocations[fit[size_t(k)]].name + ": " + movePartnerName(k) + "'s " +
+                 moveName(k) + "\n";
+  }
+  if (r.moves.size() < size_t(kMoveCount)) {
+    r.spoiler += "  (only " + std::to_string(r.moves.size()) + " places could hold one; the rest come with the "
+                 "partner's rank as in the game)\n";
+  }
+}
+
 } // namespace
+
+const char* moveName(int move) {
+  // (each partner's Super rank's move, then its Ultra rank's: the units' menus, unit_party_*.c)
+  static const char* const kNames[kMoveCount] = {
+      "Multibonk", "Rally Wink",  // Goombella
+      "Shell Shield", "Shell Slam", // Koops
+      "Hold Fast", "Bob-ombast",  // Bobbery
+      "Mini-Egg", "Stampede",     // Yoshi
+      "Lip Lock", "Dodgy Fog",    // Flurrie
+      "Fiery Jinx", "Infatuate",  // Vivian
+      "Tease", "Smooch",          // Ms. Mowz
+  };
+  return move >= 0 && move < kMoveCount ? kNames[move] : "?";
+}
+
+const char* movePartnerName(int move) {
+  static const char* const kNames[7] = {"Goombella", "Koops", "Bobbery", "Yoshi", "Flurrie", "Vivian", "Ms. Mowz"};
+  return move >= 0 && move < kMoveCount ? kNames[move / 2] : "?";
+}
 
 int gateTarget(const Options& o, int gate) {
   const unsigned g = gatesOf(o);
@@ -1551,47 +1751,61 @@ const char* regionName(int region) {
   return region >= 0 && region < RANDO_REGION_COUNT ? kTtydRandoRegions[region] : "?";
 }
 
+namespace {
+
+// Archipelago location id -> kTtydRandoLocations index
+const std::map<int64_t, int>& randoIndex() {
+  static const std::map<int64_t, int> m = [] {
+    std::map<int64_t, int> out;
+    for (int i = 0; i < kLocationCount; i++) out[kTtydRandoLocations[i].id] = i;
+    return out;
+  }();
+  return m;
+}
+
+bool hasLogic(const Options& o) { return o.logicLevel != kNoLogic && (o.logic == kPaperCut || o.logic == kOpenWorld); }
+
+// What the logic reaches with `held` in hand and the places `found` (kTtydApLocations indexes) found, nothing more
+// collected: by kTtydRandoLocations index. The caller's TricksScope says which tricks count.
+std::vector<char> reachedNow(const Options& o, const std::vector<int64_t>& held, const std::vector<int>& found) {
+  const std::map<int64_t, int>& kIndex = randoIndex();
+  const std::vector<int64_t> none(kLocationCount, 0); // (nothing more collected: what is in hand now)
+  std::vector<char> inLogic(kLocationCount, 0);
+  if (o.logic == kPaperCut) {
+    const PcLogic& L = pcLogic();
+    for (int i = 0; i < kLocationCount; i++) {
+      const TtydRandoLocation& l = kTtydRandoLocations[i];
+      inLogic[i] = L.regionOn[l.region] && !(l.tags & RANDO_TAG_TROUBLE);
+    }
+    PcSweep s;
+    s.need = o.goalStars;
+    s.legacy = o.pcLogic < 1;
+    for (int64_t h : held) s.collect(h);
+    for (int f : found) {
+      const auto it = kIndex.find(kTtydApLocations[f].id);
+      if (it != kIndex.end()) s.reached[it->second] = 1;
+    }
+    s.run(none, inLogic);
+    return s.reached;
+  }
+  for (int i = 0; i < kLocationCount; i++) inLogic[i] = (kTtydRandoLocations[i].tags & RANDO_TAG_TROUBLE) == 0;
+  Sweep s;
+  for (int64_t h : held) s.collect(h);
+  s.run(none, inLogic);
+  return s.reached;
+}
+
+} // namespace
+
 std::vector<Tracked> track(const Options& o, const std::vector<Placement>& placements,
                            const std::vector<int64_t>& held, const std::vector<int>& found) {
   const TricksScope scope(o);
-  static const std::map<int64_t, int> kIndex = [] { // Archipelago location id -> kTtydRandoLocations index
-    std::map<int64_t, int> m;
-    for (int i = 0; i < kLocationCount; i++) m[kTtydRandoLocations[i].id] = i;
-    return m;
-  }();
+  const std::map<int64_t, int>& kIndex = randoIndex();
   std::vector<char> isFound(sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0]), 0);
   for (int f : found) {
     if (f >= 0 && size_t(f) < isFound.size()) isFound[size_t(f)] = 1;
   }
-  const bool logic = o.logicLevel != kNoLogic && (o.logic == kPaperCut || o.logic == kOpenWorld);
-  std::vector<char> reached(kLocationCount, 1);
-  if (logic) {
-    const std::vector<int64_t> none(kLocationCount, 0); // (nothing more collected: what is in hand now)
-    std::vector<char> inLogic(kLocationCount, 0);
-    if (o.logic == kPaperCut) {
-      const PcLogic& L = pcLogic();
-      for (int i = 0; i < kLocationCount; i++) {
-        const TtydRandoLocation& l = kTtydRandoLocations[i];
-        inLogic[i] = L.regionOn[l.region] && !(l.tags & RANDO_TAG_TROUBLE);
-      }
-      PcSweep s;
-      s.need = o.goalStars;
-      s.legacy = o.pcLogic < 1;
-      for (int64_t h : held) s.collect(h);
-      for (int f : found) {
-        const auto it = kIndex.find(kTtydApLocations[f].id);
-        if (it != kIndex.end()) s.reached[it->second] = 1;
-      }
-      s.run(none, inLogic);
-      reached = s.reached;
-    } else {
-      for (int i = 0; i < kLocationCount; i++) inLogic[i] = (kTtydRandoLocations[i].tags & RANDO_TAG_TROUBLE) == 0;
-      Sweep s;
-      for (int64_t h : held) s.collect(h);
-      s.run(none, inLogic);
-      reached = s.reached;
-    }
-  }
+  const std::vector<char> reached = hasLogic(o) ? reachedNow(o, held, found) : std::vector<char>(kLocationCount, 1);
   std::vector<Tracked> out;
   for (const Placement& p : placements) {
     if (!p.shuffled) continue;
@@ -1603,10 +1817,186 @@ std::vector<Tracked> track(const Options& o, const std::vector<Placement>& place
   return out;
 }
 
+Why why(const Options& o, const std::vector<Placement>& placements, const std::vector<int64_t>& held,
+        const std::vector<int>& found, int location) {
+  (void)placements; // (what is in hand is the reason, not what lies about: the tracker's sweep collects nothing)
+  Why w;
+  w.logic = hasLogic(o);
+  if (!w.logic || location < 0 || size_t(location) >= sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0])) return w;
+  const auto it = randoIndex().find(kTtydApLocations[location].id);
+  if (it == randoIndex().end()) return w;
+  const int at = it->second;
+  // A found place counts as unfound here: what took Mario there is the question, not that he was
+  std::vector<int> others;
+  for (int f : found) {
+    if (f != location) others.push_back(f);
+  }
+  auto reaches = [&](const Options& with, const std::vector<int64_t>& in) {
+    const TricksScope scope(with);
+    return reachedNow(with, in, others)[size_t(at)] != 0;
+  };
+  if (!reaches(o, held)) return w;
+  w.reachable = true;
+  // the tricks it needs: each one left out that it doesn't
+  Options lean = o;
+  if (o.logic == kPaperCut && o.logicLevel == kTricks) {
+    for (const TrickInfo& t : tricks()) {
+      if (!(lean.tricks & t.bit)) continue;
+      Options without = lean;
+      without.tricks &= ~t.bit;
+      if (reaches(without, held)) lean = without;
+      else w.tricks.push_back(t.name);
+    }
+  }
+  // the items: each kind as few copies as still reach it (none: not needed). Crystal Stars as one kind.
+  std::vector<int64_t> kinds;
+  std::map<int64_t, int> count;
+  for (int64_t h : held) {
+    const int64_t k = isStar(h) ? 0 : h;
+    if (count[k]++ == 0) kinds.push_back(k);
+  }
+  auto inHand = [&]() {
+    std::vector<int64_t> v;
+    for (const auto& [k, n] : count) {
+      if (k != 0) {
+        for (int c = 0; c < n; c++) v.push_back(k);
+        continue;
+      }
+      int stars = 0; // (the Crystal Stars held, first ones first: any star counts as one)
+      for (int64_t h : held) {
+        if (isStar(h) && stars < n) {
+          v.push_back(h);
+          stars++;
+        }
+      }
+    }
+    return v;
+  };
+  // (the last ones taken in hand first are tried first: a later find is the likelier reason, and partners and
+  // key items, listed first by heldOf, are what the tracker's reader expects to see)
+  const TricksScope scope(lean); // (one scope for every try: the doors' shuffle is worked out once)
+  for (auto k = kinds.rbegin(); k != kinds.rend(); ++k) {
+    while (count[*k] > 0) {
+      count[*k]--;
+      if (reachedNow(lean, inHand(), others)[size_t(at)] != 0) continue;
+      count[*k]++;
+      break;
+    }
+  }
+  for (int64_t k : kinds) {
+    if (count[k] > 0) w.items.emplace_back(k, count[k]);
+  }
+  return w;
+}
+
+std::string planText(const Plan& plan) {
+  auto b36 = [](int64_t v) {
+    std::string out;
+    uint64_t u = uint64_t(v);
+    do {
+      out.insert(out.begin(), "0123456789abcdefghijklmnopqrstuvwxyz"[u % 36]);
+      u /= 36;
+    } while (u != 0);
+    return out;
+  };
+  std::string t;
+  for (const auto& [loc, item] : plan) t += (t.empty() ? "" : ",") + b36(loc) + "." + b36(item);
+  return t;
+}
+
+bool planFromText(const std::string& text, Plan& out) {
+  out.clear();
+  int64_t v[2] = {0, 0};
+  int part = 0, digits = 0;
+  for (size_t i = 0; i <= text.size(); i++) {
+    const char c = i < text.size() ? text[i] : ',';
+    if (c == '.' && part == 0 && digits > 0) {
+      part = 1;
+      digits = 0;
+    } else if (c == ',' && part == 1 && digits > 0) {
+      out.push_back({v[0], v[1]});
+      v[0] = v[1] = 0;
+      part = digits = 0;
+    } else if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+      const int d = c <= '9' ? c - '0' : c >= 'a' ? c - 'a' + 10 : c - 'A' + 10;
+      if (++digits > 12) return false;
+      v[part] = v[part] * 36 + d;
+    } else if (!(c == ',' && i == text.size() && text.empty())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::string planId(const Plan& plan) {
+  const std::string t = planText(plan);
+  uint32_t h = 2166136261u;
+  for (unsigned char c : t) h = (h ^ c) * 16777619u;
+  char out[9];
+  std::snprintf(out, sizeof(out), "%08x", h);
+  return out;
+}
+
+std::string planSeedId(const std::string& seed) {
+  const size_t t = seed.rfind('~');
+  if (t == std::string::npos || seed.size() - t != 9) return "";
+  for (size_t i = t + 1; i < seed.size(); i++) {
+    if (!std::isxdigit(static_cast<unsigned char>(seed[i]))) return "";
+  }
+  return seed.substr(t + 1);
+}
+
+std::string planSeedBase(const std::string& seed) {
+  return planSeedId(seed).empty() ? seed : seed.substr(0, seed.size() - 9);
+}
+
+void setPlanLookup(PlanLookup lookup) { sPlanLookup = lookup; }
+
+std::string placeName(int64_t location) {
+  const int ap = apLocation(location);
+  return ap >= 0 && kTtydApLocations[ap].name != nullptr && kTtydApLocations[ap].name[0] != 0 ? kTtydApLocations[ap].name
+                                                                                              : "?";
+}
+
+std::vector<Plannable> plannable(const Options& options, std::string* why) {
+  Options o = options;
+  o.plan.clear();
+  o.seed = planSeedBase(o.seed); // (the places don't hang on the seed: its plan left out)
+  const Result r = generate(o);
+  std::vector<Plannable> out;
+  if (!r.ok) {
+    if (why != nullptr) *why = r.error;
+    return out;
+  }
+  for (const Placement& p : r.placements) {
+    if (!p.shuffled) continue;
+    const int64_t id = kTtydApLocations[p.location].id;
+    for (int i = 0; i < kLocationCount; i++) {
+      if (kTtydRandoLocations[i].id == id) {
+        out.push_back({id, placeName(id), kTtydRandoLocations[i].region, kTtydRandoLocations[i].vanilla});
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 Result generate(const Options& o) {
+  // the plan: the options' own, else the one the seed names (missing: no game, never one without its plan)
+  Plan plan = o.plan;
+  if (plan.empty()) {
+    const std::string id = planSeedId(o.seed);
+    if (!id.empty() && (sPlanLookup == nullptr || !sPlanLookup(id, plan))) {
+      Result r;
+      r.hash = seedHash(o.seed);
+      r.error = "this seed's plan (" + id + ") isn't on this device: paste its plan code";
+      return r;
+    }
+  }
   if (o.logic == kPaperCut) {
-    Result pc = generatePaperCut(o);
+    Result pc = generatePaperCut(o, plan);
     if (pc.ok) shuffleShops(o, pc);
+    if (pc.ok) placeMoves(o, pc, nullptr); // (its logic placed every item where it can be reached)
     return pc;
   }
   Result r;
@@ -1672,6 +2062,23 @@ Result generate(const Options& o) {
   // With every one of them in hand, the goal must be reachable (the data's sanity)
   std::vector<int64_t> vanilla(kLocationCount);
   for (int i = 0; i < kLocationCount; i++) vanilla[i] = kTtydRandoLocations[i].vanilla;
+  // the player's plan in its places first (the rest go round it), checked by the same sweep the fill uses
+  std::vector<std::pair<int, int64_t>> placed;
+  if (!takePlan(plan, slots, progression, rest, nullptr, placed, r.error)) {
+    return r;
+  }
+  if (!placed.empty() && open && o.logicLevel != kNoLogic) {
+    std::vector<int64_t> at0 = vanilla;
+    for (int i : slots) at0[i] = 0;
+    for (const auto& p : placed) at0[size_t(p.first)] = p.second;
+    Sweep s;
+    for (int64_t p : progression) s.collect(p);
+    s.run(at0, inLogic);
+    if (!s.region[RANDO_REGION_GOAL]) {
+      r.error = "the plan can't be finished: a key item or partner it places is behind what it opens";
+      return r;
+    }
+  }
   if (open && o.logicLevel != kNoLogic) {
     std::vector<int64_t> none = vanilla;
     for (int i : slots) none[i] = 0;
@@ -1689,6 +2096,7 @@ Result generate(const Options& o) {
   for (r.attempts = 1; r.attempts <= kMaxAttempts; r.attempts++) {
     at = vanilla;
     for (int i : slots) at[i] = 0;
+    for (const auto& p : placed) at[size_t(p.first)] = p.second;
     std::vector<int64_t> prog = progression;
     rng.shuffle(prog);
     bool failed = false;
@@ -1725,7 +2133,8 @@ Result generate(const Options& o) {
     break;
   }
   if (r.attempts > kMaxAttempts) {
-    r.error = "no placement found in " + std::to_string(kMaxAttempts) + " tries";
+    r.error = placed.empty() ? "no placement found in " + std::to_string(kMaxAttempts) + " tries"
+                             : "no way to finish was found round the plan in " + std::to_string(kMaxAttempts) + " tries";
     return r;
   }
 
@@ -1742,6 +2151,7 @@ Result generate(const Options& o) {
   t += std::string("Logic: ") + (open ? "open world (the TTYD AP mod)" : "vanilla story") + "\n";
   if (open) t += logicLine(o);
   t += "Shuffled: " + poolsText(pools) + "\n";
+  if (!placed.empty()) t += "Planned by the player: " + std::to_string(placed.size()) + " places\n";
   t += std::to_string(r.shuffled) + " locations, " + std::to_string(r.moved) + " items moved\n";
   if (open) {
     t += "\nPlaythrough (what the logic expects, sphere by sphere; key items only):\n";
@@ -1775,6 +2185,35 @@ Result generate(const Options& o) {
   }
   r.ok = true;
   shuffleShops(o, r);
+  if ((o.extra & kExtraPm64) && open && o.logicLevel != kNoLogic) {
+    // reached by the shuffled places' items alone, as the check tracker (track) sees the seed: the places that
+    // keep their own item (the Crystal Stars at their bosses, Goombella) are never on it, so a partner behind a
+    // Crystal Star's door (the Palace of Shadow, Riddle Tower) would wait where the tracker never shows a way in
+    std::vector<int64_t> shuffledOnly(kLocationCount, 0);
+    for (int i = 0; i < kLocationCount; i++) {
+      if (part[i]) shuffledOnly[i] = at[i];
+    }
+    Sweep s;
+    s.run(shuffledOnly, inLogic);
+    std::vector<char> reachable(sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0]), 0);
+    for (int i = 0; i < kLocationCount; i++) {
+      if (s.reached[i]) reachable[size_t(ap[i])] = 1;
+    }
+    placePm64Partners(o, r, &reachable);
+  } else {
+    placePm64Partners(o, r, nullptr);
+  }
+  if ((o.extra & kExtraMoves) && open && o.logicLevel != kNoLogic) {
+    Sweep s;
+    s.run(at, inLogic);
+    std::vector<char> reachable(sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0]), 0);
+    for (int i = 0; i < kLocationCount; i++) {
+      if (s.reached[i]) reachable[size_t(ap[i])] = 1;
+    }
+    placeMoves(o, r, &reachable);
+  } else {
+    placeMoves(o, r, nullptr);
+  }
   return r;
 }
 

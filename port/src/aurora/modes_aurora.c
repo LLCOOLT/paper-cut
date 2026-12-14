@@ -6,6 +6,7 @@
  * stand-in NPC (as the area's own scripts do: evt_npc_set_battle_info, then
  * evt_npc_battle_start) and, after it, goes on to the next map. */
 #include "port/place_names.h"
+#include "port/scene_describe.h"
 #include "port/modes.h"
 #include "port/boss_rush2.h"
 #include "port/mode_leave.h"
@@ -24,6 +25,7 @@
 #include "port/mode_hud.h"
 #include "port/raid.h"
 #include "port/pit1000.h"
+#include "port/field_trials.h"
 #include "port/glitz_career.h"
 #include "port/rogue.h"
 #include "port/levels.h"
@@ -37,6 +39,7 @@
 #include "port/labs.h"
 #include "port/statesync.h"
 #include "port/special_places.h"
+#include "port/badge_try.h" /* a badge shop's try lends the pouch */
 #include "battle/battle.h"
 #include "driver/dispdrv.h"
 #include "driver/msgdrv.h"
@@ -67,6 +70,7 @@
 #include "port/versus.h"
 #include "pmario_sound.h"
 
+#include "port/run_clock.h"
 #include <SDL3/SDL_timer.h>
 #include <stdio.h>
 
@@ -332,7 +336,7 @@ static void sampleFight(void) {
         return;
     }
     if (BattleGetSeq(wp, SEQ_UNKNOWN) >= 3) { /* (3 its end, 4 over: the result, as resultFightEnding) */
-        sFightEnd = sFightEnd != 0 ? sFightEnd : SDL_GetTicks();
+        sFightEnd = sFightEnd != 0 ? sFightEnd : portRunClockMs();
     } else {
         sFightEnd = 0; /* (the Shadow Queen's second form: the fight goes on) */
     }
@@ -354,7 +358,7 @@ static void bankBattle(void) {
 }
 
 static void fightBegins(void) {
-    sFightStart = SDL_GetTicks();
+    sFightStart = portRunClockMs();
     sFightEnd = 0;
     sBankRounds = sBankDamage = 0;
     memset(&sLive, 0, sizeof(sLive));
@@ -372,7 +376,7 @@ static PortModeFight* fightRow(const char* name, int boss, int result) {
     {
         /* (to its result, as the run's clock: the pose and Star Points after it read as the fight's, and a
            refight's row said 1:23.3 under a run of 1:19.4, J1 11-19) */
-        const Uint64 end = sFightEnd != 0 ? sFightEnd : SDL_GetTicks();
+        const Uint64 end = sFightEnd != 0 ? sFightEnd : portRunClockMs();
         r->ms = end - sFightStart;
         r->at = end - sStartedAt;
     }
@@ -427,29 +431,32 @@ static void restBetween(void) {
     fflush(stdout);
 }
 
-/* a badge worn on the lent pouch (owned too: the equip list is the owned ones'), first in the equip list when
-   first: kept when the BP runs short (portModeLendRevise takes the last ones off) */
+/* a badge worn on the lent pouch (owned too: equippedBadges pairs with the badge list slot for slot,
+   pouchEquipBadgeIndex), an owned unworn copy's slot else a free one; moved to the lists' top, the pair together,
+   when first: kept when the BP runs short (portModeLendRevise takes the last ones off) */
 static void wearBadge(s16 badge, int first) {
     PouchData* p = pouchGetPtr();
-    s32 i, owned = 0, slot = -1;
-    for (i = 0; i < MAX_BADGES; i++) {
-        owned = owned || p->badges[i] == badge;
-        slot = slot < 0 && p->badges[i] == ITEM_NULL ? i : slot;
-    }
-    if (!owned && slot >= 0) {
-        p->badges[slot] = badge;
-    }
-    if (first) {
-        memmove(&p->equippedBadges[1], &p->equippedBadges[0], sizeof(p->equippedBadges[0]) * (MAX_BADGES - 1));
-        p->equippedBadges[0] = badge;
-        return;
-    }
-    for (i = 0; i < MAX_BADGES; i++) {
-        if (p->equippedBadges[i] == ITEM_NULL) {
-            p->equippedBadges[i] = badge;
-            return;
+    s32 i, slot = -1, empty = -1;
+    for (i = 0; i < MAX_BADGES && slot < 0; i++) {
+        if (p->badges[i] == badge && p->equippedBadges[i] == ITEM_NULL) {
+            slot = i;
+        } else if (empty < 0 && p->badges[i] == ITEM_NULL && p->equippedBadges[i] == ITEM_NULL) {
+            empty = i;
         }
     }
+    if (slot < 0) {
+        if (empty < 0) {
+            return; /* (no room in the list) */
+        }
+        slot = empty;
+    }
+    if (first && slot > 0) {
+        memmove(&p->badges[1], &p->badges[0], sizeof(p->badges[0]) * (size_t)slot);
+        memmove(&p->equippedBadges[1], &p->equippedBadges[0], sizeof(p->equippedBadges[0]) * (size_t)slot);
+        slot = 0;
+    }
+    p->badges[slot] = badge;
+    p->equippedBadges[slot] = badge;
 }
 
 /* the rush's kit and twists, on the pouch it lends (saved first: giveLoadout, or v2's own save) */
@@ -1032,7 +1039,7 @@ static void v2BattleEnd(s32 result, s32 kept) {
         const char* last = getenv("TTYD_MODE_LAST"); /* (tests, as below) */
         fightRow(name, boss, 1);
         if (sStatus.remix > 0 && sStatus.step >= 1 && sStatus.step <= 16) {
-            sSplits[sStatus.step - 1] = SDL_GetTicks() - sStartedAt;
+            sSplits[sStatus.step - 1] = portRunClockMs() - sStartedAt;
         }
         if (sStatus.step >= rushCount() || (last != NULL && atoi(last) >= 1 && sStatus.step >= atoi(last))) {
             finish(1);
@@ -1139,7 +1146,7 @@ USER_FUNC(evt_mode_battle_end) {
         /* $TTYD_MODE_LAST=N (tests): the rush ends, won, after its Nth boss (one remixed fight on its own) */
         const char* last = getenv("TTYD_MODE_LAST");
         if (sStatus.step >= 1 && sStatus.step <= 16) { /* (every rush's: its results screen's splits) */
-            sSplits[sStatus.step - 1] = SDL_GetTicks() - sStartedAt;
+            sSplits[sStatus.step - 1] = portRunClockMs() - sStartedAt;
         }
         if (sStatus.step >= rushCount() || (last != NULL && atoi(last) >= 1 && sStatus.step >= atoi(last))) {
             finish(1);
@@ -1300,7 +1307,7 @@ static void startNow(int mode, int loadout) {
     sFightCount = 0;
     memset(sSplits, 0, sizeof(sSplits));
     portRunStatsBegin(); /* the run's battle numbers, for its results screen (port/include/port/results.h) */
-    sStartedAt = SDL_GetTicks();
+    sStartedAt = portRunClockMs();
     sStoppedMs = 0;
     sStopPending = 0;
     sInFight = 0;
@@ -1369,7 +1376,7 @@ static void goLaterFrame(void) {
         return;
     }
     if (sStatus.mode != PORT_MODE_NONE && !sStatus.finished && !sStopPending) {
-        sStartedAt = SDL_GetTicks(); /* (the clock from the map change, as before the fade) */
+        sStartedAt = portRunClockMs(); /* (the clock from the map change, as before the fade) */
         sStoppedMs = 0;
         goTo(sGoLater);
     }
@@ -1724,9 +1731,11 @@ int portModeLending(void) {
     }
     s |= portRogueLending(); /* the roguelike's run (port/include/port/rogue.h) */
     s |= portPit1000Lending(); /* the Pit of 1000's run (port/include/port/pit1000.h) */
+    s |= portFieldTrialLending(); /* a partner field trial (port/include/port/field_trials.h) */
     s |= portGlitzCareerLending(); /* the Glitz Pit career (port/include/port/glitz_career.h) */
     s |= portLevelLending(); /* a level edited or played (port/include/port/levels.h) */
     s |= portSpecialLending(); /* a special place's visit (port/special_places.h) */
+    s |= portBadgeTryLending() ? PORT_LEND_POUCH : 0; /* a badge shop's try (port/include/port/badge_try.h) */
     /* the modes' own maps (a start's and an end's frames too: the map change asked, not yet made), and a
        refight's room before Mario is back in his spot. Star Haven is a host map but no mode's: an ordinary room
        of the file, its board's refights and story bosses start from it as from the plaza (pm64_haven_aurora.c) */
@@ -1806,7 +1815,7 @@ int portModeStart(int mode, int loadout, const char** why) {
 }
 
 int portModeStartRemix(int tier, int loadout, const char** why) {
-    if (portStateSyncLinked()) {
+    if (portStateSyncOn()) {
         *why = "Remixed bosses are off during online play.";
         return 0;
     }
@@ -1942,14 +1951,14 @@ static unsigned long long clockNow(void) {
     if (sStatus.mode == PORT_MODE_NONE) {
         sStoppedMs = 0;
     } else if (sStoppedMs == 0 && resultFightEnding()) {
-        sStoppedMs = SDL_GetTicks() - sStartedAt;
+        sStoppedMs = portRunClockMs() - sStartedAt;
         sStoppedMs = sStoppedMs != 0 ? sStoppedMs : 1;
         printf("[modes] %s's clock stopped at the result: %llu ms\n", modeName(), sStoppedMs);
         fflush(stdout);
     } else if (sStoppedMs != 0 && seqGetSeq() == SEQ_BATTLE && !resultFightEnding()) {
         sStoppedMs = 0; /* (a fight begun again: fled, or lost and retried) */
     }
-    return sStoppedMs != 0 ? sStoppedMs : SDL_GetTicks() - sStartedAt;
+    return sStoppedMs != 0 ? sStoppedMs : portRunClockMs() - sStartedAt;
 }
 
 const PortModeStatus* portModeStatus(void) {
@@ -2000,6 +2009,7 @@ void portModesRegisterMaps(void) {
     portDirectorsCutInit(); /* Director's Cut's hooks (directors_cut.h) */
     portMapEditsInit();     /* the map edits' frame (map_edits.h) */
     portAreaBannerInit();   /* the area name banner on every area entry (place_names.h) */
+    portSceneDescribeInit(); /* the story's scenes described by Read text aloud (scene_describe.h) */
     portRaidInit();         /* the raid boss's maps and hooks (raid.h) */
     portModeHudInit();      /* the modes' boxes at the top, in the game's look (mode_hud.h) */
     portDojoRegisterMaps(); /* the action-command dojo's map and hooks (dojo.h) */

@@ -390,14 +390,14 @@ void statsSection(int) {
   }
   static const char* const kNames[PORT_STAT_COUNT] = {"Coins", "HP", "Max HP (base)", "FP", "Max FP (base)",
                                                       "BP", "Star Power", "Max Star Power", "Level",
-                                                      "Star Points", "Star Pieces", "Shine Sprites"};
+                                                      "Star Points", "Star Pieces", "Shine Sprites", "Pianta tokens"};
   for (int i = 0; i < PORT_STAT_COUNT; i++) {
     int v = portPracticeStat(i);
     ImGui::PushID(i);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.f);
     if (ImGui::InputInt(kNames[i], &v, 1, 10, ImGuiInputTextFlags_EnterReturnsTrue) ||
         (ImGui::IsItemDeactivatedAfterEdit())) {
-      portPracticeSetStat(i, std::clamp(v, 0, 9999));
+      portPracticeSetStat(i, std::clamp(v, 0, i == PORT_STAT_PIANTA_TOKENS ? 99999 : 9999));
     }
     ImGui::PopID();
     if (i % 2 == 0 && i + 1 < PORT_STAT_COUNT) {
@@ -669,7 +669,7 @@ struct Register {
                           "computer.",
                           0, "livesplit", "livesplit server autosplitter speedrun");
     portSettingsAddSection(kTab, "LiveSplit connection", nullptr, 0, liveSplitSection, "livesplit server port");
-    portSettingsAddToggle(kTab, "Frame advance keys", "F6 holds the game (and lets it go on), F7 moves one frame.",
+    portSettingsAddToggle(kTab, "Frame advance keys", "{FRAMEHOLD} holds the game (and lets it go on), {FRAMESTEP} moves one frame.",
                           kInGame, "frame_advance", "frame advance step pause tas");
     portSettingsAddSection(kTab, "Frame advance", nullptr, kInGame, frameSection, "frame advance step pause");
     portSettingsAddToggle(kTab, "Fixed RNG", "The game's random numbers start from a fixed seed (RNG, "
@@ -678,7 +678,7 @@ struct Register {
                           PORT_SETTING_CHANGES_PLAY | kInGame, "rng_fixed", "rng random seed luck");
     portSettingsAddSection(kTab, "RNG", nullptr, kInGame, rngSection, "rng random seed rand luck");
     portSettingsAddSection(kTab, "Stats", "Changes count as practice: no achievements until a file is loaded.",
-                           kInGame, statsSection, "coins hp fp bp level star points pieces shine edit cheat");
+                           kInGame, statsSection, "coins hp fp bp level star points pieces shine pianta tokens edit cheat");
     portSettingsAddSection(kTab, "Items", nullptr, kInGame, itemsSection, "items badges key items give edit cheat");
     portSettingsAddSection(kTab, "Story and flags",
                            "The story's progress and what has happened so far, to read or change.", kInGame,

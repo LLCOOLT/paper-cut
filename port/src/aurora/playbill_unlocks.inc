@@ -44,6 +44,8 @@
  PB_UNLOCK_LOOK, 0, PB_CAREER, 1, 0, 0, "glitz_career"},
 {"look.tower_gilt", "Gilded flats", "The Paper Tower's scenery flats in gold and crimson. Earned by climbing the whole tower.",
  PB_UNLOCK_LOOK, 0, PB_TOWER, 1, 0, 0, "paper_tower2"},
+{"look.community", "Weekend colours", "The Wardrobe's Weekend theme. Earned by helping the weekend goal.",
+ PB_UNLOCK_LOOK, 0, NULL, 1, 0, 0, "weekend_goal"},
 
 /* the roguelike's (rogue_meta_aurora.c: the run's starts and rules, bought here or on its own unlocks page; a
    profile's medals and unlocks became the Playbill's once) */

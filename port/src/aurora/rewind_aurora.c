@@ -27,6 +27,7 @@
  * $TTYD_REWIND_LOG logs each state's and step's cost. */
 #include "port/rewind.h"
 #include "port/savestate.h"
+#include "port/ap_native.h" /* (an Archipelago session: never back) */
 
 #if defined(TTYD_SAVE_STATES)
 #include <SDL3/SDL.h>
@@ -515,9 +516,10 @@ static int enabled(void) {
     }
     /* (a replay's input runs on, a shared battle's games run together: one game alone can't go back. Online,
        or a co-op guest's game still holding the host's world: off, its states dropped (portRewindFrame), so
-       none of the host's world is ever rewound into after the session, under the player's own file) */
+       none of the host's world is ever rewound into after the session, under the player's own file. An
+       Archipelago session: the server keeps what was sent and received, so the game never goes back) */
     return *sOn && !portStateSyncSharedBattle() && !portReplayActive() && !portStateSyncOn() &&
-           !portStateSyncHostWorld();
+           !portStateSyncHostWorld() && !portApSessionOn();
 }
 
 void portRewindHold(int down) {
@@ -589,7 +591,8 @@ float portRewindSeconds(void) {
 }
 
 int portRewindSupported(void) {
-    return !portStateSyncSharedBattle() && !portReplayActive() && !portStateSyncOn() && !portStateSyncHostWorld();
+    return !portStateSyncSharedBattle() && !portReplayActive() && !portStateSyncOn() && !portStateSyncHostWorld() &&
+           !portApSessionOn();
 }
 
 void portRewindCosts(float* statesMiB, float* mirrorMiB, float* avgMs, float* maxMs) {

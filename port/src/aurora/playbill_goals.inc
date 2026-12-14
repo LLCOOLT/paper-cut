@@ -60,6 +60,9 @@
 {PB_CHAPTERS, "played", "A chapter played again", 5},
 {PB_CHAPTERS, "par", "A chapter under par", 15},
 {PB_CHAPTERS, "all", "Every chapter again", 25},
+{PB_CHAPTERS, "screen_first", "A scene watched again", 5},
+{PB_CHAPTERS, "screen_card", "A chapter's whole card", 10},
+{PB_CHAPTERS, "screen_all", "The whole programme", 25},
 
 {PB_REMIX, "mq_chapter", "A Master Quest chapter", 15},
 {PB_REMIX, "mq_end", "Master Quest finished", 40},

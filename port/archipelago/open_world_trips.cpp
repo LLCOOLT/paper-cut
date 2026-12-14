@@ -23,10 +23,12 @@ struct Trips {
   ttyd_rando::Options o;
   bool made = false, ok = false;
   std::vector<ttyd_rando::Placement> placements;
+  int made_count = 0; // (bumped each time they are made: the Shine Sprite places' list follows)
 };
 
 bool same(const ttyd_rando::Options& a, const ttyd_rando::Options& b) {
-  return a.seed == b.seed && a.pools == b.pools && a.goalStars == b.goalStars && a.pcLogic == b.pcLogic &&
+  return a.seed == b.seed && a.pools == b.pools && a.goalStars == b.goalStars && a.goalShines == b.goalShines &&
+         a.pcLogic == b.pcLogic &&
          a.logicLevel == b.logicLevel && a.tricks == b.tricks && a.extra == b.extra && a.entrances == b.entrances;
 }
 
@@ -35,7 +37,9 @@ const Trips& trips() {
   ttyd_rando::Options o;
   portOpenFileOptions(o);
   if (t.made && same(t.o, o)) return t;
+  const int count = t.made_count + 1;
   t = Trips();
+  t.made_count = count;
   t.o = o;
   t.made = true;
   const ttyd_rando::Result r = ttyd_rando::generate(o);
@@ -55,7 +59,9 @@ bool portOpenFileOptions(ttyd_rando::Options& o) {
   portOpenRulesRead(&rules);
   o.seed = seed;
   o.pools = pools;
-  o.goalStars = goal;
+  // (the goal byte: the Crystal Stars, or a Shine Sprite hunt's count with PORT_OPEN_GOAL_SHINES)
+  o.goalStars = (goal & PORT_OPEN_GOAL_SHINES) ? 0 : goal;
+  o.goalShines = (goal & PORT_OPEN_GOAL_SHINES) ? goal & 0x7F : 0;
   o.pcLogic = logic;
   o.logic = ttyd_rando::kPaperCut;
   o.logicLevel = int(rules.level);
@@ -93,4 +99,42 @@ extern "C" int portOpenTripCanEnd(int trip) {
   std::vector<int> found;
   portOpenFileState(t.placements, held, found);
   return ttyd_rando::pcTripCanEnd(t.o, t.placements, trip, held, found) ? 1 : 0;
+}
+
+// The Shine Sprite hunt (open_world.h's portOpenShinesFound): the places that hold a Shine Sprite on this file's
+// seed (its placements, else the game's own item there), and how many of them were found. A Shine Sprite spent
+// at Merlon's still counts: its place was found.
+extern "C" int portOpenShinesCount(void) {
+  if (!portOpenOn() || portOpenApFile()) return 0;
+  const Trips& t = trips();
+  if (!t.ok) return 0;
+  static int sFor = -1;
+  static std::vector<int> sAt; // kTtydApLocations indexes
+  if (sFor != t.made_count) {
+    sFor = t.made_count;
+    sAt.clear();
+    const int64_t shine = ttyd_rando::itemByName("Shine Sprite");
+    const int n = int(sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0]));
+    std::vector<int64_t> at(size_t(n), 0);
+    for (const TtydRandoLocation& l : kTtydRandoLocations) {
+      for (int i = 0; i < n; i++) {
+        if (kTtydApLocations[i].id == l.id) {
+          at[size_t(i)] = l.vanilla;
+          break;
+        }
+      }
+    }
+    for (const ttyd_rando::Placement& p : t.placements) {
+      if (p.location >= 0 && p.location < n) at[size_t(p.location)] = p.item;
+    }
+    for (int i = 0; i < n; i++) {
+      if (at[size_t(i)] == shine && kTtydApLocations[i].gswOffset != 0) sAt.push_back(i);
+    }
+  }
+  int found = 0;
+  for (int i : sAt) {
+    const TtydApLocation& l = kTtydApLocations[i];
+    found += portOpenPlaceFound(l.gswType, l.gswOffset, l.gswValue) != 0;
+  }
+  return found;
 }

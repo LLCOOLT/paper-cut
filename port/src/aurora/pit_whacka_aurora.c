@@ -1,20 +1,22 @@
 /* Whacka in the Pit of 100 Trials, and the Pit Mover (port/include/port/postgame_extra.h).
  *
- * With "pg_pit_whacka" on, once Bonetail has fallen (on an earlier visit),
- * Whacka waits on the 100th floor (jon_06, the Pit's floor 99 counting from
- * 0). Talk to him for a fight: a battle unit of Paper Cut's own on Whacka's
- * field model from the disc (c_koburon), on Bonetail's stage, with three
- * moves of its own and their choice (below). Each win drops a Whacka Bump;
- * the first sets PORT_GSWF_PG_WHACKA_BEATEN, after which the Whacka on
- * Keelhaul Key never runs out of bumps (his count, GSW_MUJ00_WHACKA_BUMPS,
- * is kept below his farewell). A loss is the Pit's: a Game Over.
+ * With "pg_pit_whacka" on, once Bonetail has fallen (on an earlier visit) and
+ * Keelhaul Key's Whacka has given his last bump and gone (the remake's way
+ * in), Whacka waits on the 100th floor (jon_06, the Pit's floor 99 counting
+ * from 0). Talk to him for a fight: a battle unit of Paper Cut's own on
+ * Whacka's field model from the disc (c_koburon; with the remake look on,
+ * the remake bridge's actor row brings the remake's own Whacka), on
+ * Bonetail's stage, with the remake's numbers (Max HP 108, Attack 10,
+ * Defence 1, level 99, 100 coins; only a burn sticks) and three moves of its
+ * own (below). Each win drops a Whacka Bump; the first sets
+ * PORT_GSWF_PG_WHACKA_BEATEN. A loss is the Pit's: a Game Over.
  *
  * His moves:
- *   - Bump Rush: runs at one of the party and butts it (5).
+ *   - Bump Rush: runs at one of the party and butts it (10).
  *   - Pound Quake: hops high and lands on the stage; everyone on the ground
  *     is hit (3, a chance of dizzy). Every third turn.
- *   - Bump Snack: below half his HP, eats a bump of his own: 15 HP back,
- *     then not again for three turns.
+ *   - Bump Snack: below half his HP, eats a bump of his own: 25 HP back,
+ *     once a battle.
  *
  * The Pit Mover: from the Pit's entrance (tik_06) to the 50th floor's rest
  * room (jon_04, floor 49), once the Pit has been cleared (Bonetail beaten). */
@@ -65,6 +67,7 @@ void npcSetupBattleInfo(NpcEntry* npc, NpcSetupBattleInfo* setup); /* npcdrv.c *
 #define WHACKA "pg_whacka"
 #define FLOOR_100 99
 #define BONETAIL_SETUP 51 /* btlsetup_jon_tbl's Bonetail: his stage */
+#define WHACKA_GONE 8     /* GSW_MUJ00_WHACKA_BUMPS: Keelhaul Key's Whacka has given his last bump and gone (muj_00.c) */
 
 static int* sOn;
 
@@ -72,7 +75,7 @@ int portPitWhackaOn(void) {
     if (sOn == NULL) {
         sOn = portSettingsDeclare("pg_pit_whacka", 0, 0, 1);
     }
-    return sOn != NULL && *sOn && !portStateSyncLinked() && !portReplayActive();
+    return sOn != NULL && *sOn && !portStateSyncOn() && !portReplayActive();
 }
 
 int portPitWhackaBeaten(void) {
@@ -87,8 +90,8 @@ static BattleUnitDefense sDefence = {{1, 1, 1, 1, 1}};
 static BattleUnitDefenseAttr sDefenceAttr = {{0, 0, 0, 0, 0}};
 /* (percent, 100 normal: sleep, stop, dizzy, poison, confuse, electric, burn, freeze, huge, tiny, attack up,
  * attack down, defence up, defence down, allergic, fright, gale force, fast, slow, dodgy, invisible, OHKO) */
-static StatusVulnerability sRegist = {60, 50, 80, 80, 60, 100, 100, 80, 100, 80, 100, 100, 100, 100, 100, 0, 0,
-                                      100, 70, 100, 100, 0};
+/* (the remake's: nothing sticks but a burn) */
+static StatusVulnerability sRegist = {0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 static PoseTableEntry sPoses[] = {
     {1, "S_1"},  {2, "S_1"},  {9, "S_1"},  {5, "S_1"},  {4, "S_1"},  {3, "S_1"},  {28, "S_1"},
@@ -111,7 +114,7 @@ static BattleUnitKindPart sParts[] = {
     (TARGET_CLASS_NO_TREE_OR_SWITCH | TARGET_CLASS_NO_SYSTEM_UNIT | TARGET_CLASS_NO_OWN_ALLIANCE | TARGET_CLASS_NO_SELF | \
      TARGET_CLASS_MAIN_PARTS)
 
-/* Bump Rush: one target, a butt from the front */
+/* Bump Rush: one target, a butt from the front (10, the remake's bump throw) */
 static BattleWeapon sRush = {
     .baseAccuracy = 100,
     .superguardsAllowed = 1,
@@ -121,7 +124,7 @@ static BattleWeapon sRush = {
     .bingoSlotChance = 1,
     .reserved_1B = 1,
     .hpDamageFn = weaponGetPowerDefault,
-    .hpDamageWork = {5, 0, 0, 0, 0, 0, 0, 0},
+    .hpDamageWork = {10, 0, 0, 0, 0, 0, 0, 0},
     .targetClassFlags = WHACKA_TARGETS | TARGET_CLASS_SINGLE,
     .targetPropertyFlags = TARGET_PROP_START_OPPOSING_SIDE,
     .element = ELEMENT_NORMAL,
@@ -167,7 +170,7 @@ static EVT_BEGIN(whacka_wait)
     RETURN
 EVT_END()
 
-/* Bump Snack: 15 HP back */
+/* Bump Snack: 25 HP back, once a battle (the remake's) */
 static EVT_BEGIN(whacka_snack)
     CALL(evt_btl_camera_set_mode, 0, 8)
     CALL(evt_btl_camera_set_homing_unit, 0, BTL_UNIT_SELF, BTL_UNIT_SELF)
@@ -176,10 +179,10 @@ static EVT_BEGIN(whacka_snack)
     WAIT_FRAMES(20)
     CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_BOSS_GNB_EAT1"), EVT_NULLPTR, 0, EVT_NULLPTR)
     WAIT_FRAMES(30)
-    CALL(btlevtcmd_RecoverHp, BTL_UNIT_SELF, 1, 15)
+    CALL(btlevtcmd_RecoverHp, BTL_UNIT_SELF, 1, 25)
     WAIT_FRAMES(40)
     CALL(evt_btl_camera_set_mode, 0, 0)
-    CALL(btlevtcmd_SetUnitWork, BTL_UNIT_SELF, UW_SNACK_WAIT, 3)
+    CALL(btlevtcmd_SetUnitWork, BTL_UNIT_SELF, UW_SNACK_WAIT, 9999)
     RETURN
 EVT_END()
 
@@ -339,12 +342,12 @@ EVT_END()
 static BattleUnitKind sWhackaKind = {
     .unitType = WHACKA_TYPE,
     .name = "pc_un_whacka",
-    .maxHp = 150,
+    .maxHp = 108,
     .dangerHP = 40,
     .perilHP = 15,
-    .level = 45,
-    .bonusExp = 10,
-    .baseCoin = 20,
+    .level = 99,
+    .bonusExp = 0,
+    .baseCoin = 100,
     .runRate = 0,
     .pbSoftCap = 9999,
     .width = 44,
@@ -504,9 +507,9 @@ EVT_END()
 static const PortPgText kTexts[] = {
     {"pc_un_whacka", "Whacka", 0},
     {"pc_hlp_whacka",
-     "That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, "
-     "he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats "
-     "again, Mario!<k>",
+     "That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, "
+     "he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it "
+     "fast, Mario!<k>",
      1},
     {"pc_pg_whacka_00",
      "Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. "
@@ -542,7 +545,7 @@ int portPitMoverGo(const char** why) {
         *why = "Stand by the Pit's entrance, under Rogueport.";
         return 0;
     }
-    if (portStateSyncLinked() || portReplayActive()) {
+    if (portStateSyncOn() || portReplayActive()) {
         *why = "Not online or in a replay.";
         return 0;
     }
@@ -570,10 +573,6 @@ void portPitWhackaFrame(void) {
         fflush(stdout);
         portCoopNotice("The Pit Mover can't run now: stand by the Pit's entrance.");
     }
-    /* Keelhaul Key's Whacka: kept below his farewell (7) once he's been beaten in the Pit */
-    if (portPitWhackaOn() && portPitWhackaBeaten() && swByteGet(GSW_MUJ00_WHACKA_BUMPS) > 5) {
-        swByteSet(GSW_MUJ00_WHACKA_BUMPS, 5);
-    }
     if (gp->inBattle || seqCheckSeq()) {
         return;
     }
@@ -581,7 +580,7 @@ void portPitWhackaFrame(void) {
         /* a new room: Whacka waits if Bonetail fell before this visit */
         snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
         sArmed = strcmp(sMap, "jon_06") == 0 && swByteGet(GSW_JON_FLOOR) == FLOOR_100 &&
-                 swGet(GSWF_JON_BONETAIL_DEFEATED);
+                 swGet(GSWF_JON_BONETAIL_DEFEATED) && swByteGet(GSW_MUJ00_WHACKA_BUMPS) >= WHACKA_GONE;
         sState = 0;
     }
     if (sArmed && sState == 0 && portPitWhackaOn() && marioStGetSystemLevel() == 0) {

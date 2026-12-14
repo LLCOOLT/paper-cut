@@ -2,14 +2,25 @@
  * flags and the pouch, so a save from anywhere counts what it has done. Kept
  * per save file beside the memory cards, not in the .gci:
  *   <user>/Achievements/<game id>/file<N>.txt  "name=<player>", then "<id> <date>"
+ * and its backup file<N>.txt.prev. 0.7.0: a record is never started over (one under another player's name is
+ * kept as the file's) and a damaged one is read back from its backup.
  * Given only while the "achievements" setting is on and the practice tools
  * haven't changed the game since the file was loaded; what a file has already
  * done when it's loaded is recorded quietly, without a toast.
  *
  * 0.5.0: grouped on the page (a category each), each with an item's icon; Paper
  * Mario 64's listed only with a ROM linked; secrets named once earned. In co-op
- * every game present counts what the party does (its own record). */
+ * every game present counts what the party does (its own record).
+ *
+ * Next release: one list for the page and for Recomp Achievements (RecompLauncher's, recomp_ach_pc.c),
+ * in that list's model: each row's number is its id (in the record and on the launcher's list, never reused),
+ * its points 5, 10, 25 or 50, and its type: the story's progression rows and its win (the credits) make the
+ * file Beaten, every row but the bonus ones (online or more players, another game linked, a mode off by
+ * default, the calendar, the long grinds and secrets) Mastered. The name key after it ("chapter1") is the
+ * row's event on that list and its name in the logs and tests. A record from before keeps the name keys; they
+ * are read and written back as the numbers (migrateKey). The leaderboards are kBoards. */
 #include "port/turn_replay.h"
+#include "port/replay.h"
 #include "port/file_pc.h"
 #include "port/labs.h"
 #include <stdio.h>
@@ -42,6 +53,7 @@
 #include "port/legend_rank.h"
 #include "port/pixl.h"
 #include "port/flip3d.h"
+#include "port/flip_secrets.h"
 #include "port/pm64_spin.h"
 #include "port/remix2.h"
 #include "port/spm.h"
@@ -95,6 +107,7 @@ typedef enum Kind {
     K_PM64_DISHES, /* Paper Mario 64 dishes cooked (a; 0 all) */
     K_PM64_FOES,   /* Paper Mario 64 enemies met (a; 0 all) */
     K_PM64_SAVE,   /* a Paper Mario 64 save found on this device (port/include/port/pm64_save.h) */
+    K_FLIP_SECRETS, /* flip-only secrets found on this file (a; the save's own flags: port/include/port/flip_secrets.h) */
 } Kind;
 
 /* the page's groups (portAchievementCategoryName) */
@@ -106,8 +119,18 @@ static const char* const kCategories[C_COUNT] = {
 #define F_SECRET 2 /* named once earned */
 #define F_SPM 4    /* listed only with Super Paper Mario linked (port/include/port/spm.h) */
 
+/* the row's type on Recomp Achievements' list (port/include/port/achievements.h) */
+#define T_NONE PORT_ACH_PLAIN
+#define T_PROG PORT_ACH_PROGRESSION
+#define T_WIN PORT_ACH_WIN
+#define T_MISS PORT_ACH_MISSABLE
+#define T_BONUS PORT_ACH_BONUS
+
 typedef struct Achievement {
-    const char* id; /* in the file: never renamed */
+    int num;          /* its id: in the record and on Recomp Achievements' list, never reused */
+    int points;       /* 5, 10, 25 or 50 */
+    int type;         /* T_* */
+    const char* slug; /* its name key: the list's event, the logs', the tests' (an older record's id) */
     const char* name;
     const char* note;
     Kind kind;
@@ -122,428 +145,529 @@ typedef struct Achievement {
 } Achievement;
 
 static const Achievement kList[] = {
-    {"prologue", "A Paper Adventure", "Finish the prologue.", K_STORY, STORY_STG1_00_PETAL_MEADOWS, NULL, 0, C_STORY, 0,
-     ITEM_MAGICAL_MAP},
-    {"chapter1", "Castle Crasher", "Finish Chapter 1: Castle and Dragon.", K_STORY, STORY_STG2_00_BOGGLY_WOODS, NULL, 0,
-     C_STORY, 0, ITEM_DIAMOND_STAR},
-    {"chapter2", "Tree Hugger", "Finish Chapter 2: The Great Boggly Tree.", K_STORY,
+    {1, 5, T_PROG, "prologue", "A Paper Adventure", "Finish the prologue.", K_STORY, STORY_STG1_00_PETAL_MEADOWS, NULL,
+     0, C_STORY, 0, ITEM_MAGICAL_MAP},
+    {2, 10, T_PROG, "chapter1", "Castle Crasher", "Finish Chapter 1: Castle and Dragon.", K_STORY,
+     STORY_STG2_00_BOGGLY_WOODS, NULL, 0, C_STORY, 0, ITEM_DIAMOND_STAR},
+    {3, 10, T_PROG, "chapter2", "Tree Hugger", "Finish Chapter 2: The Great Boggly Tree.", K_STORY,
      STORY_STG3_00_WELCOME_TO_GLITZVILLE, NULL, 0, C_STORY, 0, ITEM_EMERALD_STAR},
-    {"chapter3", "Champ", "Finish Chapter 3: Of Glitz and Glory.", K_STORY, STORY_STG4_00_WELCOME_TO_STAGE_4, NULL, 0,
-     C_STORY, 0, ITEM_GOLD_STAR},
-    {"chapter4", "Name Recalled", "Finish Chapter 4: For Pigs the Bell Tolls.", K_STORY, STORY_STG5_00_LOGBOOK, NULL, 0,
-     C_STORY, 0, ITEM_RUBY_STAR},
-    {"chapter5", "Shipwrecked", "Finish Chapter 5: The Key to Pirates.", K_STORY, STORY_STG6_00_START, NULL, 0, C_STORY,
-     0, ITEM_SAPPHIRE_STAR},
-    {"chapter6", "All Aboard", "Finish Chapter 6: 3 Days of Excess.", K_STORY, STORY_STG7_00_START, NULL, 0, C_STORY, 0,
-     ITEM_GARNET_STAR},
-    {"chapter7", "Moonwalker", "Finish Chapter 7: Mario Shoots the Moon.", K_STORY, STORY_STG8_00_START, NULL, 0, C_STORY,
-     0, ITEM_CRYSTAL_STAR},
-    {"chapter8", "The Door Closes", "Defeat the Shadow Queen.", K_STORY, STORY_STG8_END_AFTER_THE_BATTLE, NULL, 0, C_STORY,
-     0, ITEM_STAR_KEY},
-    {"credits", "Happily Ever After", "See the end credits.", K_STORY, STORY_STG9_01_END_CREDITS, NULL, 0, C_STORY, 0,
-     ITEM_PEACH_TART},
-    {"star_pieces_half", "Shiny Things", "Find 50 Star Pieces.", K_STAR_PIECES, 50, NULL, 0, C_COLLECT, 0,
-     ITEM_STAR_PIECE},
-    {"star_pieces_all", "Star Piece Collector", "Find every Star Piece.", K_STAR_PIECES, 0, NULL, 0, C_COLLECT, 0,
-     ITEM_STAR_PIECE},
-    {"shine_sprites_all", "Sprite Hunter", "Find every Shine Sprite.", K_SHINES, 0, NULL, 0, C_COLLECT, 0,
-     ITEM_SHINE_SPRITE},
-    {"recipe_first", "First Course", "Have Zess T. cook a dish.", K_FLAG, GSWF_RECIPE_LOG_UNLOCKED, NULL, 0, C_COLLECT, 0,
-     ITEM_COOKBOOK},
-    {"recipes_all", "Master Chef", "Fill in every recipe in the Journal.", K_RECIPES, 0, NULL, 0, C_COLLECT, 0,
-     ITEM_ZESS_DELUXE},
-    {"badges_half", "Badge Fan", "Find 40 kinds of badge.", K_BADGES, 40, NULL, 0, C_COLLECT, 0, ITEM_POWER_PLUS},
-    {"badges_all", "Badge Log Complete", "Find every kind of badge.", K_BADGES, 0, NULL, 0, C_COLLECT, 0,
-     ITEM_POWER_PLUS_P},
-    {"tattles_half", "Know Your Enemy", "Tattle 60 kinds of enemy.", K_TATTLES, 60, NULL, 0, C_COLLECT, 0,
-     ITEM_PEEKABOO},
-    {"tattles_all", "Tattle Log Complete", "Tattle every enemy in the Tattle Log.", K_TATTLES, 0, NULL, 0, C_COLLECT, 0,
-     ITEM_PEEKABOO},
-    {"pit_50", "Halfway Down", "Reach the 50th floor of the Pit of 100 Trials.", K_FLAG, GSWF_JON_FLOOR50_CHEST_OPENED,
-     NULL, 0, C_BATTLE, 0, ITEM_STRANGE_SACK},
-    {"pit_cleared", "Pit of 100 Trials", "Defeat Bonetail at the bottom of the Pit.", K_FLAG, GSWF_JON_BONETAIL_DEFEATED,
-     NULL, 0, C_BATTLE, 0, ITEM_RETURN_POSTAGE},
-    {"troubles_all", "Trouble Shooter", "Solve every trouble at the Trouble Center.", K_TROUBLES, 30, NULL, 0, C_EXPLORE,
-     0, ITEM_ROUTING_SLIP},
-    {"partners_all", "Full Party", "Have all seven partners join.", K_PARTNERS, 7, NULL, 0, C_STORY, 0,
+    {4, 10, T_PROG, "chapter3", "Champ", "Finish Chapter 3: Of Glitz and Glory.", K_STORY,
+     STORY_STG4_00_WELCOME_TO_STAGE_4, NULL, 0, C_STORY, 0, ITEM_GOLD_STAR},
+    {5, 10, T_PROG, "chapter4", "Name Recalled", "Finish Chapter 4: For Pigs the Bell Tolls.", K_STORY,
+     STORY_STG5_00_LOGBOOK, NULL, 0, C_STORY, 0, ITEM_RUBY_STAR},
+    {6, 10, T_PROG, "chapter5", "Shipwrecked", "Finish Chapter 5: The Key to Pirates.", K_STORY, STORY_STG6_00_START,
+     NULL, 0, C_STORY, 0, ITEM_SAPPHIRE_STAR},
+    {7, 10, T_PROG, "chapter6", "All Aboard", "Finish Chapter 6: 3 Days of Excess.", K_STORY, STORY_STG7_00_START, NULL,
+     0, C_STORY, 0, ITEM_GARNET_STAR},
+    {8, 10, T_PROG, "chapter7", "Moonwalker", "Finish Chapter 7: Mario Shoots the Moon.", K_STORY, STORY_STG8_00_START,
+     NULL, 0, C_STORY, 0, ITEM_CRYSTAL_STAR},
+    {9, 25, T_PROG, "chapter8", "The Door Closes", "Defeat the Shadow Queen.", K_STORY, STORY_STG8_END_AFTER_THE_BATTLE,
+     NULL, 0, C_STORY, 0, ITEM_STAR_KEY},
+    {10, 50, T_WIN, "credits", "Happily Ever After", "See the end credits.", K_STORY, STORY_STG9_01_END_CREDITS, NULL,
+     0, C_STORY, 0, ITEM_PEACH_TART},
+    {11, 25, T_NONE, "star_pieces_half", "Shiny Things", "Find 50 Star Pieces.", K_STAR_PIECES, 50, NULL, 0, C_COLLECT,
+     0, ITEM_STAR_PIECE},
+    {12, 50, T_NONE, "star_pieces_all", "Star Piece Collector", "Find every Star Piece.", K_STAR_PIECES, 0, NULL, 0,
+     C_COLLECT, 0, ITEM_STAR_PIECE},
+    {13, 50, T_NONE, "shine_sprites_all", "Sprite Hunter", "Find every Shine Sprite.", K_SHINES, 0, NULL, 0, C_COLLECT,
+     0, ITEM_SHINE_SPRITE},
+    {14, 5, T_NONE, "recipe_first", "First Course", "Have Zess T. cook a dish.", K_FLAG, GSWF_RECIPE_LOG_UNLOCKED, NULL,
+     0, C_COLLECT, 0, ITEM_COOKBOOK},
+    {15, 50, T_NONE, "recipes_all", "Master Chef", "Fill in every recipe in the Journal.", K_RECIPES, 0, NULL, 0,
+     C_COLLECT, 0, ITEM_ZESS_DELUXE},
+    {16, 25, T_NONE, "badges_half", "Badge Fan", "Find 40 kinds of badge.", K_BADGES, 40, NULL, 0, C_COLLECT, 0,
+     ITEM_POWER_PLUS},
+    {17, 50, T_NONE, "badges_all", "Badge Log Complete", "Find every kind of badge.", K_BADGES, 0, NULL, 0, C_COLLECT,
+     0, ITEM_POWER_PLUS_P},
+    {18, 25, T_NONE, "tattles_half", "Know Your Enemy", "Tattle 60 kinds of enemy.", K_TATTLES, 60, NULL, 0, C_COLLECT,
+     0, ITEM_PEEKABOO},
+    {19, 50, T_NONE, "tattles_all", "Tattle Log Complete", "Tattle every enemy in the Tattle Log.", K_TATTLES, 0, NULL,
+     0, C_COLLECT, 0, ITEM_PEEKABOO},
+    {20, 25, T_NONE, "pit_50", "Halfway Down", "Reach the 50th floor of the Pit of 100 Trials.", K_FLAG,
+     GSWF_JON_FLOOR50_CHEST_OPENED, NULL, 0, C_BATTLE, 0, ITEM_STRANGE_SACK},
+    {21, 50, T_NONE, "pit_cleared", "Pit of 100 Trials", "Defeat Bonetail at the bottom of the Pit.", K_FLAG,
+     GSWF_JON_BONETAIL_DEFEATED, NULL, 0, C_BATTLE, 0, ITEM_RETURN_POSTAGE},
+    {22, 50, T_NONE, "troubles_all", "Trouble Shooter", "Solve every trouble at the Trouble Center.", K_TROUBLES, 30,
+     NULL, 0, C_EXPLORE, 0, ITEM_ROUTING_SLIP},
+    {23, 25, T_NONE, "partners_all", "Full Party", "Have all seven partners join.", K_PARTNERS, 7, NULL, 0, C_STORY, 0,
      ITEM_HAPPY_HEART},
-    {"level_20", "Seasoned", "Reach level 20.", K_LEVEL, 20, NULL, 0, C_COLLECT, 0, ITEM_UP_ARROW},
-    {"coins_999", "Rich Uncle", "Carry 999 coins.", K_COINS, 999, NULL, 0, C_COLLECT, 0, ITEM_COIN},
+    {24, 10, T_NONE, "level_20", "Seasoned", "Reach level 20.", K_LEVEL, 20, NULL, 0, C_COLLECT, 0, ITEM_UP_ARROW},
+    {25, 10, T_NONE, "coins_999", "Rich Uncle", "Carry 999 coins.", K_COINS, 999, NULL, 0, C_COLLECT, 0, ITEM_COIN},
     /* the post-game places and the modes. To add one: a row here
      * (a new id, never renamed) and, for a mode, a counter it counts with
      * portAchievementCounterAdd / portAchievementCounterMax
      * (port/include/port/achievements.h; most are watched from the modes' own
      * calls in port/src/aurora/achievements_modes_aurora.c). */
-    {"maps_rogueport", "Know Your Way Around", "Visit every room of Rogueport on its area map.", K_AREA, 0, "gor", 0,
+    {26, 10, T_NONE, "maps_rogueport", "Know Your Way Around", "Visit every room of Rogueport on its area map.", K_AREA,
+     0, "gor", 0, C_EXPLORE, 0, ITEM_MAGICAL_MAP},
+    {27, 10, T_NONE, "maps_sewers", "Down Under", "Visit every room of Rogueport's underground.", K_AREA, 0, "tik", 0,
      C_EXPLORE, 0, ITEM_MAGICAL_MAP},
-    {"maps_sewers", "Down Under", "Visit every room of Rogueport's underground.", K_AREA, 0, "tik", 0, C_EXPLORE, 0,
-     ITEM_MAGICAL_MAP},
-    {"maps_100", "Explorer", "Visit 100 rooms on the area maps.", K_ROOMS, 100, NULL, 0, C_EXPLORE, 0,
+    {28, 25, T_NONE, "maps_100", "Explorer", "Visit 100 rooms on the area maps.", K_ROOMS, 100, NULL, 0, C_EXPLORE, 0,
      ITEM_MAGICAL_MAP_LARGE},
-    {"maps_all", "Cartographer", "Visit every room on the area maps.", K_ROOMS, 0, NULL, 0, C_EXPLORE, 0,
-     ITEM_MAGICAL_MAP_LARGE},
-    {"trophy_visit", "Hall of Fame", "Visit the trophy room.", K_COUNTER, 1, "trophy_visit", 0, C_EXPLORE, 0,
-     ITEM_CHAMPS_BELT},
-    {"trophy_full", "A Full Shelf", "Visit the trophy room with every Crystal Star and every boss in it.", K_COUNTER, 1,
-     "trophy_full", 0, C_EXPLORE, 0, ITEM_CRYSTAL_STAR},
-    {"tower_10", "Ten Floors Up", "Reach the 10th floor of the Paper Tower.", K_COUNTER, 10, "tower_floor", 0, C_MODES, 0,
-     ITEM_UP_ARROW},
-    {"tower_20", "Thin Air", "Reach the 20th floor of the Paper Tower.", K_COUNTER, 20, "tower_floor", 0, C_MODES, 0,
-     ITEM_UP_ARROW},
-    {"tower_top", "Top of the Tower", "Climb all 30 floors of the Paper Tower.", K_COUNTER, 1, "tower_cleared", 0,
-     C_MODES, 0, ITEM_UP_ARROW},
-    {"tower_fast", "Paper Airplane", "Climb the Paper Tower in under 30 minutes.", K_COUNTER, 1, "tower_fast", 0, C_MODES,
-     0, ITEM_STOPWATCH},
-    {"daily_first", "Bargain Hunter", "Buy a daily shop special.", K_COUNTER, 1, "daily_bought", 0, C_COLLECT, 0,
-     ITEM_SILVER_CARD},
-    {"daily_10", "Regular Customer", "Buy 10 daily shop specials.", K_COUNTER, 10, "daily_bought", 0, C_COLLECT, 0,
-     ITEM_GOLD_CARD},
-    {"versus_first", "Brotherly Rivalry", "Finish a versus battle.", K_COUNTER, 1, "versus_battles", 0, C_MULTI, 0,
-     ITEM_L_EMBLEM},
-    {"versus_10", "Old Rivals", "Finish 10 versus battles.", K_COUNTER, 10, "versus_battles", 0, C_MULTI, 0,
-     ITEM_L_EMBLEM},
-    {"rando_file", "Shuffled", "Play an open-world randomizer file.", K_COUNTER, 1, "rando_file", 0, C_MODES, 0,
-     ITEM_MYSTERY},
-    {"rando_3", "Stars Anywhere", "Hold three Crystal Stars on an open-world file.", K_COUNTER, 3, "rando_stars", 0,
-     C_MODES, 0, ITEM_EMERALD_STAR},
-    {"rando_7", "Seed Master", "Hold all seven Crystal Stars on an open-world file.", K_COUNTER, 7, "rando_stars", 0,
-     C_MODES, 0, ITEM_CRYSTAL_STAR},
-    {"ghost_race", "Racing a Ghost", "Race a ghost.", K_COUNTER, 1, "ghost_race", 0, C_MODES, 0, ITEM_BOOS_SHEET,
-     "ghost_races"},
-    {"ghost_ahead", "Faster Than Your Shadow", "Get 10 seconds ahead of a ghost.", K_COUNTER, 1, "ghost_ahead", 0,
-     C_MODES, 0, ITEM_STOPWATCH, "ghost_races"},
-    {"pitcoop_25", "Better Together", "Reach the 25th floor of the Pit in co-op.", K_COUNTER, 25, "pitcoop_floor", 0,
-     C_MULTI, 0, ITEM_STRANGE_SACK},
-    {"pitcoop_100", "Rock Bottom, Together", "Reach the Pit's 100th floor in co-op.", K_COUNTER, 100, "pitcoop_floor", 0,
-     C_MULTI, 0, ITEM_RETURN_POSTAGE},
-    {"bossrush_won", "Boss Rush", "Win a boss rush.", K_COUNTER, 1, "bossrush_won", 0, C_MODES, 0, ITEM_SKULL_GEM},
-    {"glitz_10", "Crowd Favorite", "Win 10 rounds in one endless Glitz Pit run.", K_COUNTER, 10, "glitz_rounds", 0,
-     C_MODES, 0, ITEM_CHAMPS_BELT},
+    {29, 50, T_NONE, "maps_all", "Cartographer", "Visit every room on the area maps.", K_ROOMS, 0, NULL, 0, C_EXPLORE,
+     0, ITEM_MAGICAL_MAP_LARGE},
+    {30, 5, T_NONE, "trophy_visit", "Hall of Fame", "Visit the trophy room.", K_COUNTER, 1, "trophy_visit", 0,
+     C_EXPLORE, 0, ITEM_CHAMPS_BELT},
+    {31, 25, T_NONE, "trophy_full", "A Full Shelf",
+     "Visit the trophy room with every Crystal Star and every boss in it.", K_COUNTER, 1, "trophy_full", 0, C_EXPLORE,
+     0, ITEM_CRYSTAL_STAR},
+    {32, 10, T_NONE, "tower_10", "Ten Floors Up", "Reach the 10th floor of the Paper Tower.", K_COUNTER, 10,
+     "tower_floor", 0, C_MODES, 0, ITEM_UP_ARROW},
+    {33, 25, T_NONE, "tower_20", "Thin Air", "Reach the 20th floor of the Paper Tower.", K_COUNTER, 20, "tower_floor",
+     0, C_MODES, 0, ITEM_UP_ARROW},
+    {34, 50, T_NONE, "tower_top", "Top of the Tower", "Climb all 30 floors of the Paper Tower.", K_COUNTER, 1,
+     "tower_cleared", 0, C_MODES, 0, ITEM_UP_ARROW},
+    {35, 25, T_NONE, "tower_fast", "Paper Airplane", "Climb the Paper Tower in under 30 minutes.", K_COUNTER, 1,
+     "tower_fast", 0, C_MODES, 0, ITEM_STOPWATCH},
+    {36, 5, T_NONE, "daily_first", "Bargain Hunter", "Buy a daily shop special.", K_COUNTER, 1, "daily_bought", 0,
+     C_COLLECT, 0, ITEM_SILVER_CARD},
+    {37, 10, T_BONUS, "daily_10", "Regular Customer", "Buy 10 daily shop specials.", K_COUNTER, 10, "daily_bought", 0,
+     C_COLLECT, 0, ITEM_GOLD_CARD},
+    {38, 5, T_BONUS, "versus_first", "Brotherly Rivalry", "Finish a versus battle.", K_COUNTER, 1, "versus_battles", 0,
+     C_MULTI, 0, ITEM_L_EMBLEM},
+    {39, 10, T_BONUS, "versus_10", "Old Rivals", "Finish 10 versus battles.", K_COUNTER, 10, "versus_battles", 0,
+     C_MULTI, 0, ITEM_L_EMBLEM},
+    {40, 5, T_NONE, "rando_file", "Shuffled", "Play an open-world randomizer file.", K_COUNTER, 1, "rando_file", 0,
+     C_MODES, 0, ITEM_MYSTERY},
+    {41, 10, T_NONE, "rando_3", "Stars Anywhere", "Hold three Crystal Stars on an open-world file.", K_COUNTER, 3,
+     "rando_stars", 0, C_MODES, 0, ITEM_EMERALD_STAR},
+    {42, 50, T_NONE, "rando_7", "Seed Master", "Hold all seven Crystal Stars on an open-world file.", K_COUNTER, 7,
+     "rando_stars", 0, C_MODES, 0, ITEM_CRYSTAL_STAR},
+    {43, 5, T_BONUS, "ghost_race", "Racing a Ghost", "Race a ghost.", K_COUNTER, 1, "ghost_race", 0, C_MODES, 0,
+     ITEM_BOOS_SHEET, "ghost_races"},
+    {44, 10, T_BONUS, "ghost_ahead", "Faster Than Your Shadow", "Get 10 seconds ahead of a ghost.", K_COUNTER, 1,
+     "ghost_ahead", 0, C_MODES, 0, ITEM_STOPWATCH, "ghost_races"},
+    {45, 10, T_BONUS, "pitcoop_25", "Better Together", "Reach the 25th floor of the Pit in co-op.", K_COUNTER, 25,
+     "pitcoop_floor", 0, C_MULTI, 0, ITEM_STRANGE_SACK},
+    {46, 25, T_BONUS, "pitcoop_100", "Rock Bottom, Together", "Reach the Pit's 100th floor in co-op.", K_COUNTER, 100,
+     "pitcoop_floor", 0, C_MULTI, 0, ITEM_RETURN_POSTAGE},
+    {47, 25, T_NONE, "bossrush_won", "Boss Rush", "Win a boss rush.", K_COUNTER, 1, "bossrush_won", 0, C_MODES, 0,
+     ITEM_SKULL_GEM},
+    {48, 10, T_NONE, "glitz_10", "Crowd Favorite", "Win 10 rounds in one endless Glitz Pit run.", K_COUNTER, 10,
+     "glitz_rounds", 0, C_MODES, 0, ITEM_CHAMPS_BELT},
     /* the Glitz Pit career (port/include/port/glitz_career.h): listed while its feature is on */
-    {"gc_major", "Big League", "Reach the major league in a Glitz Pit career.", K_COUNTER, 1, "gc_major", 0, C_MODES,
-     0, ITEM_POWER_PUNCH, "glitz_career"},
-    {"gc_belt", "Champ of the Glitz Pit", "Win the champion's belt in a Glitz Pit career.", K_COUNTER, 1, "gc_belt", 0,
-     C_MODES, 0, ITEM_CHAMPS_BELT, "glitz_career"},
-    {"gc_hall", "Hall of Famer", "Beat Macho Grubba's title challenge in a Glitz Pit career.", K_COUNTER, 1, "gc_hall",
-     0, C_MODES, 0, ITEM_CHAMPS_BELT, "glitz_career"},
-    {"gc_sponsors", "Sponsored", "Sign all 8 sponsors in one Glitz Pit career.", K_COUNTER, 8, "gc_sponsors", 0,
-     C_MODES, 0, ITEM_SUPER_APPEAL, "glitz_career"},
-    {"gc_fast", "Fast Track", "Win the belt in under an hour of a Glitz Pit career.", K_COUNTER, 1, "gc_fast", 0,
-     C_MODES, 0, ITEM_TIMING_TUTOR, "glitz_career"},
-    {"refight_won", "Rematch", "Win a boss refight.", K_COUNTER, 1, "refight_won", 0, C_MODES, 0, ITEM_QUAKE_HAMMER},
-    {"chapter_replay", "Once More, With Feeling", "Finish a chapter again in chapter select.", K_COUNTER, 1,
-     "chapter_replay", 0, C_MODES, 0, ITEM_RAGGED_DIARY},
-    {"hardcore_ch1", "One Life", "Finish chapter 1 on a hardcore (one-life) file.", K_COUNTER, 1, "hardcore_ch1", 0,
-     C_MODES, 0, ITEM_LAST_STAND},
-    {"remix_chapter", "Remixed", "Finish a chapter with remixed fights.", K_COUNTER, 1, "remix_chapter", 0, C_MODES,
-     0, ITEM_MYSTERY},
-    {"luigi_chapter", "Green Thunder", "Finish a chapter playing as Luigi.", K_COUNTER, 1, "luigi_chapter", 0, C_PLAYAS,
-     0, ITEM_L_EMBLEM},
-    {"photo_first", "Say Cheese", "Take a picture in photo mode.", K_COUNTER, 1, "photos", 0, C_MODES, 0,
+    {49, 10, T_NONE, "gc_major", "Big League", "Reach the major league in a Glitz Pit career.", K_COUNTER, 1,
+     "gc_major", 0, C_MODES, 0, ITEM_POWER_PUNCH, "glitz_career"},
+    {50, 25, T_NONE, "gc_belt", "Champ of the Glitz Pit", "Win the champion's belt in a Glitz Pit career.", K_COUNTER,
+     1, "gc_belt", 0, C_MODES, 0, ITEM_CHAMPS_BELT, "glitz_career"},
+    {51, 50, T_NONE, "gc_hall", "Hall of Famer", "Beat Macho Grubba's title challenge in a Glitz Pit career.",
+     K_COUNTER, 1, "gc_hall", 0, C_MODES, 0, ITEM_CHAMPS_BELT, "glitz_career"},
+    {52, 25, T_NONE, "gc_sponsors", "Sponsored", "Sign all 8 sponsors in one Glitz Pit career.", K_COUNTER, 8,
+     "gc_sponsors", 0, C_MODES, 0, ITEM_SUPER_APPEAL, "glitz_career"},
+    {53, 25, T_NONE, "gc_fast", "Fast Track", "Win the belt in under an hour of a Glitz Pit career.", K_COUNTER, 1,
+     "gc_fast", 0, C_MODES, 0, ITEM_TIMING_TUTOR, "glitz_career"},
+    {54, 10, T_NONE, "refight_won", "Rematch", "Win a boss refight.", K_COUNTER, 1, "refight_won", 0, C_MODES, 0,
+     ITEM_QUAKE_HAMMER},
+    {55, 5, T_NONE, "chapter_replay", "Once More, With Feeling", "Finish a chapter again in chapter select.", K_COUNTER,
+     1, "chapter_replay", 0, C_MODES, 0, ITEM_RAGGED_DIARY},
+    {56, 25, T_NONE, "hardcore_ch1", "One Life", "Finish chapter 1 on a hardcore (one-life) file.", K_COUNTER, 1,
+     "hardcore_ch1", 0, C_MODES, 0, ITEM_LAST_STAND},
+    {57, 10, T_NONE, "remix_chapter", "Remixed", "Finish a chapter with remixed fights.", K_COUNTER, 1, "remix_chapter",
+     0, C_MODES, 0, ITEM_MYSTERY},
+    {58, 10, T_NONE, "luigi_chapter", "Green Thunder", "Finish a chapter playing as Luigi.", K_COUNTER, 1,
+     "luigi_chapter", 0, C_PLAYAS, 0, ITEM_L_EMBLEM},
+    {59, 5, T_NONE, "photo_first", "Say Cheese", "Take a picture in photo mode.", K_COUNTER, 1, "photos", 0, C_MODES, 0,
      ITEM_MARIO_POSTER},
-    {"photo_25", "Photo Album", "Take 25 pictures in photo mode.", K_COUNTER, 25, "photos", 0, C_MODES, 0,
-     ITEM_MARIO_POSTER},
-    {"online_coop", "Two Plumbers, Two Places", "Play online co-op.", K_COUNTER, 1, "online_coop", 0, C_MULTI, 0,
-     ITEM_MAILBOX_SP},
-    {"raid_first", "Raid Party", "Beat a raid boss.", K_COUNTER, 1, "raid_wins", 0, C_MULTI, 0, ITEM_SUPERBOMBOMB},
-    {"raid_5", "Weekly Regulars", "Beat five raid bosses.", K_COUNTER, 5, "raid_wins", 0, C_MULTI, 0, ITEM_SUPERBOMBOMB},
-    {"raid_full", "Full House", "Beat a raid boss with four players.", K_COUNTER, 1, "raid_full", 0, C_MULTI, 0,
+    {60, 10, T_NONE, "photo_25", "Photo Album", "Take 25 pictures in photo mode.", K_COUNTER, 25, "photos", 0, C_MODES,
+     0, ITEM_MARIO_POSTER},
+    {61, 5, T_BONUS, "online_coop", "Two Plumbers, Two Places", "Play online co-op.", K_COUNTER, 1, "online_coop", 0,
+     C_MULTI, 0, ITEM_MAILBOX_SP},
+    {62, 5, T_BONUS, "raid_first", "Raid Party", "Beat a raid boss.", K_COUNTER, 1, "raid_wins", 0, C_MULTI, 0,
      ITEM_SUPERBOMBOMB},
-    {"raid_all", "Every Boss in Turn", "Beat each of the raid rotation's six bosses.", K_COUNTER, 6, "raid_kinds", 0,
-     C_MULTI, 0, ITEM_SKULL_GEM},
+    {63, 10, T_BONUS, "raid_5", "Weekly Regulars", "Beat five raid bosses.", K_COUNTER, 5, "raid_wins", 0, C_MULTI, 0,
+     ITEM_SUPERBOMBOMB},
+    {64, 10, T_BONUS, "raid_full", "Full House", "Beat a raid boss with four players.", K_COUNTER, 1, "raid_full", 0,
+     C_MULTI, 0, ITEM_SUPERBOMBOMB},
+    {65, 25, T_BONUS, "raid_all", "Every Boss in Turn", "Beat each of the raid rotation's six bosses.", K_COUNTER, 6,
+     "raid_kinds", 0, C_MULTI, 0, ITEM_SKULL_GEM},
     /* 0.5.0: more after the story (port/include/port/postgame_extra.h) */
-    {"gold_medal", "Gold Medal", "Tattle every enemy, find every badge and have every recipe cooked.", K_GOLD, 3, NULL, 0,
-     C_COLLECT, 0, ITEM_GOLD_BAR},
-    {"pit_whacka", "Bump in the Road", "Beat Whacka at the bottom of the Pit of 100 Trials.", K_FLAG,
+    {66, 50, T_NONE, "gold_medal", "Gold Medal", "Tattle every enemy, find every badge and have every recipe cooked.",
+     K_GOLD, 3, NULL, 0, C_COLLECT, 0, ITEM_GOLD_BAR},
+    {67, 25, T_NONE, "pit_whacka", "Bump in the Road", "Beat Whacka at the bottom of the Pit of 100 Trials.", K_FLAG,
      PORT_GSWF_PG_WHACKA_BEATEN, NULL, 0, C_BATTLE, 0, ITEM_WHACKA_BUMP},
-    {"pg_champion", "Talon Tamer", "Beat the returning champion in the Glitz Pit.", K_FLAG, PORT_GSWF_PG_CHAMPION_BEATEN,
-     NULL, 0, C_BATTLE, 0, ITEM_CHAMPS_BELT},
-    {"pg_nighttail", "Lights Out", "Beat Nighttail in the Palace of Shadow.", K_FLAG, PORT_GSWF_PG_NIGHTTAIL_BEATEN, NULL,
-     0, C_BATTLE, 0, ITEM_SKULL_GEM},
-    {"pg_boo_quiz", "Ghost Scholar", "Answer every question of the Boo quiz in Creepy Steeple.", K_FLAG,
+    {68, 25, T_NONE, "pg_champion", "Talon Tamer", "Beat the returning champion in the Glitz Pit.", K_FLAG,
+     PORT_GSWF_PG_CHAMPION_BEATEN, NULL, 0, C_BATTLE, 0, ITEM_CHAMPS_BELT},
+    {69, 25, T_NONE, "pg_nighttail", "Lights Out", "Beat Nighttail in the Palace of Shadow.", K_FLAG,
+     PORT_GSWF_PG_NIGHTTAIL_BEATEN, NULL, 0, C_BATTLE, 0, ITEM_SKULL_GEM},
+    {70, 25, T_NONE, "pg_boo_quiz", "Ghost Scholar", "Answer every question of the Boo quiz in Creepy Steeple.", K_FLAG,
      PORT_GSWF_PG_QUIZ_WON, NULL, 0, C_EXPLORE, 0, ITEM_BOOS_SHEET},
-    {"pg_newsletter", "Extra! Extra!", "Deliver every newsletter for the Rogueport paper.", K_FLAG, PORT_GSWF_PG_NEWS_DONE,
-     NULL, 0, C_EXPLORE, 0, ITEM_DUBIOUS_PAPER},
+    {71, 25, T_NONE, "pg_newsletter", "Extra! Extra!", "Deliver every newsletter for the Rogueport paper.", K_FLAG,
+     PORT_GSWF_PG_NEWS_DONE, NULL, 0, C_EXPLORE, 0, ITEM_DUBIOUS_PAPER},
 
     /* --- 0.5.0's batch ------------------------------------------------------------------------------------ */
     /* Paper Mario 64 (a ROM linked): the partners out with Mario (bit = PM64_PARTNER_*), then their field moves */
-    {"pm64_goombario", "Goomba Scholar", "Have Goombario join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_GOOMBARIO,
-     C_PM64, F_PM64, ITEM_PEEKABOO},
-    {"pm64_kooper", "Shell Shocked", "Have Kooper join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_KOOPER, C_PM64, F_PM64,
-     ITEM_COURAGE_SHELL},
-    {"pm64_bombette", "Pink and Explosive", "Have Bombette join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_BOMBETTE,
-     C_PM64, F_PM64, ITEM_FIRE_FLOWER},
-    {"pm64_parakarry", "Special Delivery", "Have Parakarry join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_PARAKARRY,
-     C_PM64, F_PM64, ITEM_PACKAGE},
-    {"pm64_watt", "Bright Idea", "Have Watt join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_WATT, C_PM64, F_PM64,
-     ITEM_THUNDER_BOLT},
-    {"pm64_sushie", "Nanny on Board", "Have Sushie join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_SUSHIE, C_PM64, F_PM64,
-     ITEM_SNOW_BUNNY},
-    {"pm64_lakilester", "On Cloud Nine", "Have Lakilester join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_LAKILESTER,
-     C_PM64, F_PM64, ITEM_SPIKE_SHIELD},
-    {"pm64_bow", "Boo-tiful", "Have Bow join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_BOW, C_PM64, F_PM64,
-     ITEM_BOOS_SHEET},
-    {"pm64_party_all", "Old Friends", "Have all eight Paper Mario 64 partners join you.", K_BITS, 8, "pm64_party", 0,
-     C_PM64, F_PM64, ITEM_HAPPY_HEART},
-    {"pm64_move_goombario", "Know-It-All", "Use Goombario's move in the field.", K_BIT, 0, "pm64_field",
+    {72, 5, T_BONUS, "pm64_goombario", "Goomba Scholar", "Have Goombario join you.", K_BIT, 0, "pm64_party",
      PM64_PARTNER_GOOMBARIO, C_PM64, F_PM64, ITEM_PEEKABOO},
-    {"pm64_move_kooper", "Shell Game", "Toss Kooper's shell in the field.", K_BIT, 0, "pm64_field", PM64_PARTNER_KOOPER,
-     C_PM64, F_PM64, ITEM_COURAGE_SHELL},
-    {"pm64_move_bombette", "Blast Radius", "Set off Bombette in the field.", K_BIT, 0, "pm64_field",
+    {73, 5, T_BONUS, "pm64_kooper", "Shell Shocked", "Have Kooper join you.", K_BIT, 0, "pm64_party",
+     PM64_PARTNER_KOOPER, C_PM64, F_PM64, ITEM_COURAGE_SHELL},
+    {74, 5, T_BONUS, "pm64_bombette", "Pink and Explosive", "Have Bombette join you.", K_BIT, 0, "pm64_party",
      PM64_PARTNER_BOMBETTE, C_PM64, F_PM64, ITEM_FIRE_FLOWER},
-    {"pm64_move_parakarry", "Airmail", "Fly with Parakarry.", K_BIT, 0, "pm64_field", PM64_PARTNER_PARAKARRY, C_PM64,
-     F_PM64, ITEM_PACKAGE},
-    {"pm64_move_watt", "Lights On", "Light the way with Watt.", K_BIT, 0, "pm64_field", PM64_PARTNER_WATT, C_PM64, F_PM64,
-     ITEM_THUNDER_BOLT},
-    {"pm64_move_sushie", "Smooth Sailing", "Swim with Sushie.", K_BIT, 0, "pm64_field", PM64_PARTNER_SUSHIE, C_PM64,
-     F_PM64, ITEM_SNOW_BUNNY},
-    {"pm64_move_lakilester", "Spike Strip", "Ride Lakilester.", K_BIT, 0, "pm64_field", PM64_PARTNER_LAKILESTER, C_PM64,
-     F_PM64, ITEM_SPIKE_SHIELD},
-    {"pm64_move_bow", "Now You See Me", "Hide with Bow.", K_BIT, 0, "pm64_field", PM64_PARTNER_BOW, C_PM64, F_PM64,
-     ITEM_BOOS_SHEET},
+    {75, 5, T_BONUS, "pm64_parakarry", "Special Delivery", "Have Parakarry join you.", K_BIT, 0, "pm64_party",
+     PM64_PARTNER_PARAKARRY, C_PM64, F_PM64, ITEM_PACKAGE},
+    {76, 5, T_BONUS, "pm64_watt", "Bright Idea", "Have Watt join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_WATT,
+     C_PM64, F_PM64, ITEM_THUNDER_BOLT},
+    {77, 5, T_BONUS, "pm64_sushie", "Nanny on Board", "Have Sushie join you.", K_BIT, 0, "pm64_party",
+     PM64_PARTNER_SUSHIE, C_PM64, F_PM64, ITEM_SNOW_BUNNY},
+    {78, 5, T_BONUS, "pm64_lakilester", "On Cloud Nine", "Have Lakilester join you.", K_BIT, 0, "pm64_party",
+     PM64_PARTNER_LAKILESTER, C_PM64, F_PM64, ITEM_SPIKE_SHIELD},
+    {79, 5, T_BONUS, "pm64_bow", "Boo-tiful", "Have Bow join you.", K_BIT, 0, "pm64_party", PM64_PARTNER_BOW, C_PM64,
+     F_PM64, ITEM_BOOS_SHEET},
+    {80, 25, T_BONUS, "pm64_party_all", "Old Friends", "Have all eight Paper Mario 64 partners join you.", K_BITS, 8,
+     "pm64_party", 0, C_PM64, F_PM64, ITEM_HAPPY_HEART},
+    {81, 5, T_BONUS, "pm64_move_goombario", "Know-It-All", "Use Goombario's move in the field.", K_BIT, 0, "pm64_field",
+     PM64_PARTNER_GOOMBARIO, C_PM64, F_PM64, ITEM_PEEKABOO},
+    {82, 5, T_BONUS, "pm64_move_kooper", "Shell Game", "Toss Kooper's shell in the field.", K_BIT, 0, "pm64_field",
+     PM64_PARTNER_KOOPER, C_PM64, F_PM64, ITEM_COURAGE_SHELL},
+    {83, 5, T_BONUS, "pm64_move_bombette", "Blast Radius", "Set off Bombette in the field.", K_BIT, 0, "pm64_field",
+     PM64_PARTNER_BOMBETTE, C_PM64, F_PM64, ITEM_FIRE_FLOWER},
+    {84, 5, T_BONUS, "pm64_move_parakarry", "Airmail", "Fly with Parakarry.", K_BIT, 0, "pm64_field",
+     PM64_PARTNER_PARAKARRY, C_PM64, F_PM64, ITEM_PACKAGE},
+    {85, 5, T_BONUS, "pm64_move_watt", "Lights On", "Light the way with Watt.", K_BIT, 0, "pm64_field",
+     PM64_PARTNER_WATT, C_PM64, F_PM64, ITEM_THUNDER_BOLT},
+    {86, 5, T_BONUS, "pm64_move_sushie", "Smooth Sailing", "Swim with Sushie.", K_BIT, 0, "pm64_field",
+     PM64_PARTNER_SUSHIE, C_PM64, F_PM64, ITEM_SNOW_BUNNY},
+    {87, 5, T_BONUS, "pm64_move_lakilester", "Spike Strip", "Ride Lakilester.", K_BIT, 0, "pm64_field",
+     PM64_PARTNER_LAKILESTER, C_PM64, F_PM64, ITEM_SPIKE_SHIELD},
+    {88, 5, T_BONUS, "pm64_move_bow", "Now You See Me", "Hide with Bow.", K_BIT, 0, "pm64_field", PM64_PARTNER_BOW,
+     C_PM64, F_PM64, ITEM_BOOS_SHEET},
     /* the bosses (pm64_bosses/registry.h's order), refought or in a boss rush */
-    {"pm64_boss_jr_troopa", "Playground Bully", "Beat Jr. Troopa.", K_BIT, 0, "pm64_bosses", 0, C_PM64, F_PM64,
-     ITEM_HAMMER},
-    {"pm64_boss_koopa_bros", "Four Shells Down", "Beat the Koopa Bros.", K_BIT, 0, "pm64_bosses", 1, C_PM64, F_PM64,
-     ITEM_COURAGE_SHELL},
-    {"pm64_boss_tutankoopa", "Mummy's the Word", "Beat Tutankoopa.", K_BIT, 0, "pm64_bosses", 2, C_PM64, F_PM64,
-     ITEM_RUIN_POWDER},
-    {"pm64_boss_tubba", "Heart of the Matter", "Beat Tubba Blubba.", K_BIT, 0, "pm64_bosses", 3, C_PM64, F_PM64,
-     ITEM_HAPPY_HEART},
-    {"pm64_boss_general_guy", "Toy Box Shake-Up", "Beat General Guy.", K_BIT, 0, "pm64_bosses", 4, C_PM64, F_PM64,
-     ITEM_BOX},
-    {"pm64_boss_lava_piranha", "Hot Potted Plant", "Beat Lava Piranha.", K_BIT, 0, "pm64_bosses", 5, C_PM64, F_PM64,
-     ITEM_FIRE_POP},
-    {"pm64_boss_huff", "Blown Away", "Beat Huff N. Puff.", K_BIT, 0, "pm64_bosses", 6, C_PM64, F_PM64, ITEM_THUNDER_RAGE},
-    {"pm64_boss_crystal_king", "Shattered Ice", "Beat the Crystal King.", K_BIT, 0, "pm64_bosses", 7, C_PM64, F_PM64,
-     ITEM_ICE_STORM},
-    {"pm64_boss_kammy", "Grounded Broom", "Beat Kammy Koopa.", K_BIT, 0, "pm64_bosses", 8, C_PM64, F_PM64,
-     ITEM_SLOW_SHROOM},
-    {"pm64_boss_bowser", "Koopa King, Again", "Beat Paper Mario 64's Bowser.", K_BIT, 0, "pm64_bosses", 9, C_PM64, F_PM64,
-     ITEM_BOWSER_BROS_MEAT},
-    {"pm64_bosses_all", "Seven Stars Saved", "Beat all ten Paper Mario 64 bosses.", K_BITS, 10, "pm64_bosses", 0, C_PM64,
-     F_PM64, ITEM_SKULL_GEM},
-    {"pm64_rush", "Two Adventures, One Rush", "Win a boss rush with the Paper Mario 64 bosses in it.", K_COUNTER, 1,
-     "pm64_rush", 0, C_PM64, F_PM64, ITEM_SKULL_GEM},
-    {"pm64_dish_first", "Tayce T.'s Apprentice", "Cook a Paper Mario 64 dish.", K_PM64_DISHES, 1, NULL, 0, C_PM64, F_PM64,
-     ITEM_COOKBOOK},
-    {"pm64_dishes_all", "Toad Town Gourmet", "Cook every Paper Mario 64 dish.", K_PM64_DISHES, 0, NULL, 0, C_PM64, F_PM64,
-     ITEM_ZESS_DELUXE},
-    {"pm64_rowf_all", "Rowf's Best Customer", "Own every badge from Rowf's shop.", K_BITS, 0, "pm64_rowf", 0, C_PM64,
-     F_PM64, ITEM_POWER_PLUS},
-    {"pm64_foes_20", "Mushroom Kingdom Field Guide", "Meet 20 kinds of Paper Mario 64 enemy.", K_PM64_FOES, 20, NULL, 0,
-     C_PM64, F_PM64, ITEM_PEEKABOO},
-    {"pm64_foes_all", "Know Your Goombas", "Meet every Paper Mario 64 enemy in its Tattle Log.", K_PM64_FOES, 0, NULL, 0,
-     C_PM64, F_PM64, ITEM_PEEKABOO},
-    {"pm64_spirit", "Star Spirit Sighting", "See a Star Spirit cheer on a Special move.", K_BITS, 1, "pm64_spirits", 0,
-     C_PM64, F_PM64, ITEM_SHOOTING_STAR},
-    {"pm64_spirits_all", "All Seven Stars", "See all seven Star Spirits cheer on Special moves.", K_BITS, 7,
+    {89, 10, T_BONUS, "pm64_boss_jr_troopa", "Playground Bully", "Beat Jr. Troopa.", K_BIT, 0, "pm64_bosses", 0, C_PM64,
+     F_PM64, ITEM_HAMMER},
+    {90, 10, T_BONUS, "pm64_boss_koopa_bros", "Four Shells Down", "Beat the Koopa Bros.", K_BIT, 0, "pm64_bosses", 1,
+     C_PM64, F_PM64, ITEM_COURAGE_SHELL},
+    {91, 10, T_BONUS, "pm64_boss_tutankoopa", "Mummy's the Word", "Beat Tutankoopa.", K_BIT, 0, "pm64_bosses", 2,
+     C_PM64, F_PM64, ITEM_RUIN_POWDER},
+    {92, 10, T_BONUS, "pm64_boss_tubba", "Heart of the Matter", "Beat Tubba Blubba.", K_BIT, 0, "pm64_bosses", 3,
+     C_PM64, F_PM64, ITEM_HAPPY_HEART},
+    {93, 10, T_BONUS, "pm64_boss_general_guy", "Toy Box Shake-Up", "Beat General Guy.", K_BIT, 0, "pm64_bosses", 4,
+     C_PM64, F_PM64, ITEM_BOX},
+    {94, 10, T_BONUS, "pm64_boss_lava_piranha", "Hot Potted Plant", "Beat Lava Piranha.", K_BIT, 0, "pm64_bosses", 5,
+     C_PM64, F_PM64, ITEM_FIRE_POP},
+    {95, 10, T_BONUS, "pm64_boss_huff", "Blown Away", "Beat Huff N. Puff.", K_BIT, 0, "pm64_bosses", 6, C_PM64, F_PM64,
+     ITEM_THUNDER_RAGE},
+    {96, 10, T_BONUS, "pm64_boss_crystal_king", "Shattered Ice", "Beat the Crystal King.", K_BIT, 0, "pm64_bosses", 7,
+     C_PM64, F_PM64, ITEM_ICE_STORM},
+    {97, 10, T_BONUS, "pm64_boss_kammy", "Grounded Broom", "Beat Kammy Koopa.", K_BIT, 0, "pm64_bosses", 8, C_PM64,
+     F_PM64, ITEM_SLOW_SHROOM},
+    {98, 10, T_BONUS, "pm64_boss_bowser", "Koopa King, Again", "Beat Paper Mario 64's Bowser.", K_BIT, 0, "pm64_bosses",
+     9, C_PM64, F_PM64, ITEM_BOWSER_BROS_MEAT},
+    {99, 50, T_BONUS, "pm64_bosses_all", "Seven Stars Saved", "Beat all ten Paper Mario 64 bosses.", K_BITS, 10,
+     "pm64_bosses", 0, C_PM64, F_PM64, ITEM_SKULL_GEM},
+    {100, 25, T_BONUS, "pm64_rush", "Two Adventures, One Rush", "Win a boss rush with the Paper Mario 64 bosses in it.",
+     K_COUNTER, 1, "pm64_rush", 0, C_PM64, F_PM64, ITEM_SKULL_GEM},
+    {101, 5, T_BONUS, "pm64_dish_first", "Tayce T.'s Apprentice", "Cook a Paper Mario 64 dish.", K_PM64_DISHES, 1, NULL,
+     0, C_PM64, F_PM64, ITEM_COOKBOOK},
+    {102, 50, T_BONUS, "pm64_dishes_all", "Toad Town Gourmet", "Cook every Paper Mario 64 dish.", K_PM64_DISHES, 0,
+     NULL, 0, C_PM64, F_PM64, ITEM_ZESS_DELUXE},
+    {103, 25, T_BONUS, "pm64_rowf_all", "Rowf's Best Customer", "Own every badge from Rowf's shop.", K_BITS, 0,
+     "pm64_rowf", 0, C_PM64, F_PM64, ITEM_POWER_PLUS},
+    {104, 10, T_BONUS, "pm64_foes_20", "Mushroom Kingdom Field Guide", "Meet 20 kinds of Paper Mario 64 enemy.",
+     K_PM64_FOES, 20, NULL, 0, C_PM64, F_PM64, ITEM_PEEKABOO},
+    {105, 50, T_BONUS, "pm64_foes_all", "Know Your Goombas", "Meet every Paper Mario 64 enemy in its Tattle Log.",
+     K_PM64_FOES, 0, NULL, 0, C_PM64, F_PM64, ITEM_PEEKABOO},
+    {106, 5, T_BONUS, "pm64_spirit", "Star Spirit Sighting", "See a Star Spirit cheer on a Special move.", K_BITS, 1,
      "pm64_spirits", 0, C_PM64, F_PM64, ITEM_SHOOTING_STAR},
+    {107, 25, T_BONUS, "pm64_spirits_all", "All Seven Stars", "See all seven Star Spirits cheer on Special moves.",
+     K_BITS, 7, "pm64_spirits", 0, C_PM64, F_PM64, ITEM_SHOOTING_STAR},
 
     /* multiplayer: in co-op each game present counts */
-    {"coop_chapter", "Two Heads Are Better", "Finish a chapter with two or more players.", K_COUNTER, 1, "coop_chapter",
-     0, C_MULTI, 0, ITEM_HAPPY_HEART},
-    {"coop_four", "Full Table", "Play with four players at once.", K_COUNTER, 1, "coop_four", 0, C_MULTI, 0,
-     ITEM_COUPLES_CAKE},
-    {"brothers_chapter", "Super Mario Bros.", "Finish a chapter in Brothers mode.", K_COUNTER, 1, "brothers_chapter", 0,
-     C_MULTI, 0, ITEM_L_EMBLEM},
-    {"lent_partner", "Borrowed Buddy", "Have a lent partner join another player.", K_COUNTER, 1, "lent_partner", 0,
-     C_MULTI, 0, ITEM_PRESENT},
-    {"crowd_throw", "From the Cheap Seats", "Land a throw from the audience.", K_COUNTER, 1, "crowd_throws", 0, C_MULTI, 0,
-     ITEM_AUDIENCE_CAN},
-    {"crowd_10", "Heckler", "Land 10 throws from the audience.", K_COUNTER, 10, "crowd_throws", 0, C_MULTI, 0,
-     ITEM_AUDIENCE_ROCK},
-    {"emotes_all", "Expressive", "Use all six emotes.", K_BITS, 6, "emotes", 0, C_MULTI, 0, ITEM_HAPPY_FLOWER},
-    {"whos_who", "Musical Chairs", "Swap seats with Who's who.", K_COUNTER, 1, "seat_swaps", 0, C_MULTI, 0,
-     ITEM_POINT_SWAP},
-    {"team_bonus", "Teamwork!", "Earn a team bonus.", K_COUNTER, 1, "team_bonus", 0, C_MULTI, 0, ITEM_SUPER_APPEAL},
-    {"team_bonus_10", "Dream Team", "Earn 10 team bonuses.", K_COUNTER, 10, "team_bonus", 0, C_MULTI, 0,
-     ITEM_SUPER_APPEAL_P},
-    {"versus_won", "Bragging Rights", "Win a versus battle.", K_COUNTER, 1, "versus_won", 0, C_MULTI, 0, ITEM_W_EMBLEM},
-    {"quiz_won", "Quiz Whiz", "Win the party quiz.", K_COUNTER, 1, "quiz_won", 0, C_MULTI, 0, ITEM_DUBIOUS_PAPER},
-    {"cards_won", "Card Shark", "Win a Tattle-card duel.", K_COUNTER, 1, "cards_won", 0, C_MULTI, 0, ITEM_SPECIAL_CARD},
+    {108, 10, T_BONUS, "coop_chapter", "Two Heads Are Better", "Finish a chapter with two or more players.", K_COUNTER,
+     1, "coop_chapter", 0, C_MULTI, 0, ITEM_HAPPY_HEART},
+    {109, 10, T_BONUS, "coop_four", "Full Table", "Play with four players at once.", K_COUNTER, 1, "coop_four", 0,
+     C_MULTI, 0, ITEM_COUPLES_CAKE},
+    {110, 10, T_BONUS, "brothers_chapter", "Super Mario Bros.", "Finish a chapter in Brothers mode.", K_COUNTER, 1,
+     "brothers_chapter", 0, C_MULTI, 0, ITEM_L_EMBLEM},
+    {111, 5, T_BONUS, "lent_partner", "Borrowed Buddy", "Have a lent partner join another player.", K_COUNTER, 1,
+     "lent_partner", 0, C_MULTI, 0, ITEM_PRESENT},
+    {112, 5, T_BONUS, "crowd_throw", "From the Cheap Seats", "Land a throw from the audience.", K_COUNTER, 1,
+     "crowd_throws", 0, C_MULTI, 0, ITEM_AUDIENCE_CAN},
+    {113, 10, T_BONUS, "crowd_10", "Heckler", "Land 10 throws from the audience.", K_COUNTER, 10, "crowd_throws", 0,
+     C_MULTI, 0, ITEM_AUDIENCE_ROCK},
+    {114, 5, T_BONUS, "emotes_all", "Expressive", "Use all six emotes.", K_BITS, 6, "emotes", 0, C_MULTI, 0,
+     ITEM_HAPPY_FLOWER},
+    {115, 5, T_BONUS, "whos_who", "Musical Chairs", "Swap seats with Who's who.", K_COUNTER, 1, "seat_swaps", 0,
+     C_MULTI, 0, ITEM_POINT_SWAP},
+    {116, 5, T_BONUS, "team_bonus", "Teamwork!", "Earn a team bonus.", K_COUNTER, 1, "team_bonus", 0, C_MULTI, 0,
+     ITEM_SUPER_APPEAL},
+    {117, 10, T_BONUS, "team_bonus_10", "Dream Team", "Earn 10 team bonuses.", K_COUNTER, 10, "team_bonus", 0, C_MULTI,
+     0, ITEM_SUPER_APPEAL_P},
+    {118, 10, T_BONUS, "versus_won", "Bragging Rights", "Win a versus battle.", K_COUNTER, 1, "versus_won", 0, C_MULTI,
+     0, ITEM_W_EMBLEM},
+    {119, 10, T_BONUS, "quiz_won", "Quiz Whiz", "Win the party quiz.", K_COUNTER, 1, "quiz_won", 0, C_MULTI, 0,
+     ITEM_DUBIOUS_PAPER},
+    {120, 10, T_BONUS, "cards_won", "Card Shark", "Win a Tattle-card duel.", K_COUNTER, 1, "cards_won", 0, C_MULTI, 0,
+     ITEM_SPECIAL_CARD},
     /* the card players across the journey (port/src/aurora/cards_journey_aurora.c) */
-    {"card_circuit", "On the Card Circuit", "Beat 5 card players on your journey.", K_COUNTER, 5, "card_players", 0,
-     C_MODES, 0, ITEM_SILVER_CARD},
-    {"card_all", "Card Sharp of the Realm", "Beat every card player on your journey.", K_COUNTER, 27, "card_players",
-     0, C_MODES, 0, ITEM_GOLD_CARD},
-    {"card_grandmaster", "Grand Master", "Beat the grand master of Tattle cards.", K_COUNTER, 1, "card_grandmaster", 0,
-     C_MODES, 0, ITEM_PLATINUM_CARD},
-    {"bingo_line", "Bingo!", "Complete a line in Bingo.", K_COUNTER, 1, "bingo_line", 0, C_MULTI, 0, ITEM_LOTTERY_PICK},
-    {"party_all", "Party Animal", "Win each party game: Versus, Raid, Boss rush, Quiz, Tattle-card duel and Bingo.",
-     K_PARTY, 6, NULL, 0, C_MULTI, 0, ITEM_CAKE},
-    {"online_four", "Long-Distance Party", "Play online with four games linked.", K_COUNTER, 1, "online_four", 0, C_MULTI,
-     0, ITEM_MAILBOX_SP},
-    {"online_guest", "Plus One", "Join someone else's online game as a guest.", K_COUNTER, 1, "online_guest", 0, C_MULTI,
-     0, ITEM_TRAIN_TICKET},
-    {"coop_copy", "Souvenir", "As a guest, keep the co-op copy in a file.", K_COUNTER, 1, "coop_copy", 0, C_MULTI, 0,
-     ITEM_PACKAGE},
+    {121, 10, T_NONE, "card_circuit", "On the Card Circuit", "Beat 5 card players on your journey.", K_COUNTER, 5,
+     "card_players", 0, C_MODES, 0, ITEM_SILVER_CARD},
+    {122, 50, T_NONE, "card_all", "Card Sharp of the Realm", "Beat every card player on your journey.", K_COUNTER, 27,
+     "card_players", 0, C_MODES, 0, ITEM_GOLD_CARD},
+    {123, 25, T_NONE, "card_grandmaster", "Grand Master", "Beat the grand master of Tattle cards.", K_COUNTER, 1,
+     "card_grandmaster", 0, C_MODES, 0, ITEM_PLATINUM_CARD},
+    {124, 5, T_BONUS, "bingo_line", "Bingo!", "Complete a line in Bingo.", K_COUNTER, 1, "bingo_line", 0, C_MULTI, 0,
+     ITEM_LOTTERY_PICK},
+    {125, 25, T_BONUS, "party_all", "Party Animal",
+     "Win each party game: Versus, Raid, Boss rush, Quiz, Tattle-card duel and Bingo.", K_PARTY, 6, NULL, 0, C_MULTI, 0,
+     ITEM_CAKE},
+    {126, 10, T_BONUS, "online_four", "Long-Distance Party", "Play online with four games linked.", K_COUNTER, 1,
+     "online_four", 0, C_MULTI, 0, ITEM_MAILBOX_SP},
+    {127, 5, T_BONUS, "online_guest", "Plus One", "Join someone else's online game as a guest.", K_COUNTER, 1,
+     "online_guest", 0, C_MULTI, 0, ITEM_TRAIN_TICKET},
+    {128, 5, T_BONUS, "coop_copy", "Souvenir", "As a guest, keep the co-op copy in a file.", K_COUNTER, 1, "coop_copy",
+     0, C_MULTI, 0, ITEM_PACKAGE},
 
     /* battle feats */
-    {"superguards_100", "Iron Wall", "Superguard 100 times.", K_STAT, 100, NULL, PORT_STAT_SUPERGUARDS, C_BATTLE, 0,
-     ITEM_DEFEND_PLUS},
-    {"stylish_500", "Showboat", "Pull off 500 Stylish moves.", K_STAT, 500, NULL, PORT_STAT_STYLISH, C_BATTLE, 0,
-     ITEM_SUPER_APPEAL},
-    {"boss_flawless", "Untouchable", "Beat a chapter boss without Mario taking any damage.", K_COUNTER, 1,
-     "boss_flawless", 0, C_BATTLE, 0, ITEM_DAMAGE_DODGE},
-    {"win_1hp", "By a Thread", "Win a battle with Mario at 1 HP.", K_COUNTER, 1, "win_1hp", 0, C_BATTLE, 0,
-     ITEM_LAST_STAND},
-    {"win_one_turn", "One and Done", "Win a battle in a single turn.", K_COUNTER, 1, "win_one_turn", 0, C_BATTLE, 0,
-     ITEM_STOPWATCH},
-    {"win_danger", "Danger Zone", "Win a battle with Mario in Danger.", K_COUNTER, 1, "win_danger", 0, C_BATTLE, 0,
-     ITEM_HP_DRAIN_BADGE},
-    {"specials_all", "Star Studded", "Use all eight Special moves.", K_BITS, 8, "specials", 0, C_BATTLE, 0,
-     ITEM_SHOOTING_STAR},
-    {"hammer_only", "Hammer Time", "Win a battle with Mario using only his hammer.", K_COUNTER, 1, "hammer_only", 0,
-     C_BATTLE, 0, ITEM_HAMMER},
-    {"first_strike_50", "Strike First", "Strike first in the field 50 times.", K_COUNTER, 50, "first_strikes", 0,
-     C_BATTLE, 0, ITEM_FIRST_ATTACK},
-    {"battles_500", "Seasoned Brawler", "Win 500 battles.", K_STAT, 500, NULL, PORT_STAT_BATTLES_WON, C_BATTLE, 0,
-     ITEM_POWER_PUNCH},
-    {"enemies_1000", "Thousand Foes", "Defeat 1,000 enemies.", K_STAT, 1000, NULL, PORT_STAT_ENEMIES, C_BATTLE, 0,
-     ITEM_POWER_SMASH},
-    {"grade_s", "Top Marks", "Earn an S battle grade.", K_STAT, 1, NULL, PORT_STAT_GRADE_S, C_BATTLE, 0, ITEM_GOLD_STAR},
-    {"appeals_100", "Crowd Pleaser", "Appeal to the audience 100 times.", K_STAT, 100, NULL, PORT_STAT_APPEALS, C_BATTLE,
-     0, ITEM_SUPER_APPEAL_P},
+    {129, 25, T_NONE, "superguards_100", "Iron Wall", "Superguard 100 times.", K_STAT, 100, NULL, PORT_STAT_SUPERGUARDS,
+     C_BATTLE, 0, ITEM_DEFEND_PLUS},
+    {130, 25, T_BONUS, "stylish_500", "Showboat", "Pull off 500 Stylish moves.", K_STAT, 500, NULL, PORT_STAT_STYLISH,
+     C_BATTLE, 0, ITEM_SUPER_APPEAL},
+    {131, 25, T_NONE, "boss_flawless", "Untouchable", "Beat a chapter boss without Mario taking any damage.", K_COUNTER,
+     1, "boss_flawless", 0, C_BATTLE, 0, ITEM_DAMAGE_DODGE},
+    {132, 10, T_NONE, "win_1hp", "By a Thread", "Win a battle with Mario at 1 HP.", K_COUNTER, 1, "win_1hp", 0,
+     C_BATTLE, 0, ITEM_LAST_STAND},
+    {133, 10, T_NONE, "win_one_turn", "One and Done", "Win a battle in a single turn.", K_COUNTER, 1, "win_one_turn", 0,
+     C_BATTLE, 0, ITEM_STOPWATCH},
+    {134, 10, T_NONE, "win_danger", "Danger Zone", "Win a battle with Mario in Danger.", K_COUNTER, 1, "win_danger", 0,
+     C_BATTLE, 0, ITEM_HP_DRAIN_BADGE},
+    {135, 25, T_NONE, "specials_all", "Star Studded", "Use all eight Special moves.", K_BITS, 8, "specials", 0,
+     C_BATTLE, 0, ITEM_SHOOTING_STAR},
+    {136, 10, T_NONE, "hammer_only", "Hammer Time", "Win a battle with Mario using only his hammer.", K_COUNTER, 1,
+     "hammer_only", 0, C_BATTLE, 0, ITEM_HAMMER},
+    {137, 10, T_NONE, "first_strike_50", "Strike First", "Strike first in the field 50 times.", K_COUNTER, 50,
+     "first_strikes", 0, C_BATTLE, 0, ITEM_FIRST_ATTACK},
+    {138, 25, T_BONUS, "battles_500", "Seasoned Brawler", "Win 500 battles.", K_STAT, 500, NULL, PORT_STAT_BATTLES_WON,
+     C_BATTLE, 0, ITEM_POWER_PUNCH},
+    {139, 25, T_BONUS, "enemies_1000", "Thousand Foes", "Defeat 1,000 enemies.", K_STAT, 1000, NULL, PORT_STAT_ENEMIES,
+     C_BATTLE, 0, ITEM_POWER_SMASH},
+    {140, 10, T_NONE, "grade_s", "Top Marks", "Earn an S battle grade.", K_STAT, 1, NULL, PORT_STAT_GRADE_S, C_BATTLE,
+     0, ITEM_GOLD_STAR},
+    {141, 10, T_NONE, "appeals_100", "Crowd Pleaser", "Appeal to the audience 100 times.", K_STAT, 100, NULL,
+     PORT_STAT_APPEALS, C_BATTLE, 0, ITEM_SUPER_APPEAL_P},
 
     /* play as */
-    {"peach_chapter", "Royal Rescue", "Finish a chapter playing as Peach.", K_BIT, 0, "playas", PORT_PLAY_AS_PEACH - 1,
-     C_PLAYAS, 0, ITEM_PEACHY_PEACH},
-    {"bowser_chapter", "King of the Koopas", "Finish a chapter playing as Bowser.", K_BIT, 0, "playas",
+    {142, 10, T_NONE, "peach_chapter", "Royal Rescue", "Finish a chapter playing as Peach.", K_BIT, 0, "playas",
+     PORT_PLAY_AS_PEACH - 1, C_PLAYAS, 0, ITEM_PEACHY_PEACH},
+    {143, 10, T_NONE, "bowser_chapter", "King of the Koopas", "Finish a chapter playing as Bowser.", K_BIT, 0, "playas",
      PORT_PLAY_AS_BOWSER - 1, C_PLAYAS, 0, ITEM_BOWSER_BROS_MEAT},
-    {"playas_all", "Change of Cast", "Finish a chapter as Luigi, as Peach and as Bowser.", K_BITS, 3, "playas", 0,
-     C_PLAYAS, 0, ITEM_SUPER_LUIGI1},
-    {"luigi_three", "Year of Luigi", "Finish three chapters playing as Luigi.", K_COUNTER, 3, "luigi_chapters", 0,
-     C_PLAYAS, 0, ITEM_SUPER_LUIGI2},
-    {"cool_chapter", "Too Cool", "Finish a chapter with Cool Mode on.", K_COUNTER, 1, "cool_chapter", 0, C_PLAYAS, 0,
-     ITEM_ICICLE_POP},
+    {144, 25, T_NONE, "playas_all", "Change of Cast", "Finish a chapter as Luigi, as Peach and as Bowser.", K_BITS, 3,
+     "playas", 0, C_PLAYAS, 0, ITEM_SUPER_LUIGI1},
+    {145, 25, T_NONE, "luigi_three", "Year of Luigi", "Finish three chapters playing as Luigi.", K_COUNTER, 3,
+     "luigi_chapters", 0, C_PLAYAS, 0, ITEM_SUPER_LUIGI2},
+    {146, 10, T_NONE, "cool_chapter", "Too Cool", "Finish a chapter with Cool Mode on.", K_COUNTER, 1, "cool_chapter",
+     0, C_PLAYAS, 0, ITEM_ICICLE_POP},
 
     /* exploration */
-    {"troubles_10", "Odd Jobs", "Solve 10 troubles at the Trouble Center.", K_TROUBLES, 10, NULL, 0, C_EXPLORE, 0,
-     ITEM_ROUTING_SLIP},
-    {"shines_early", "Early Bird", "Find 10 Shine Sprites before Chapter 3 is over.", K_COUNTER, 10, "shines_early", 0,
-     C_EXPLORE, 0, ITEM_SHINE_SPRITE},
-    {"shines_half", "Sprite Spotter", "Find 21 Shine Sprites.", K_SHINES, 21, NULL, 0, C_COLLECT, 0, ITEM_SHINE_SPRITE},
-    {"sewer_pipes", "Plumbing Inspector", "Open every warp pipe in Rogueport's underground.", K_PIPES, 5, NULL, 0,
-     C_EXPLORE, 0, ITEM_UP_ARROW},
-    {"emails_30", "Pen Pal", "Read 30 letters on the Mailbox SP.", K_EMAILS, 30, NULL, 0, C_EXPLORE, 0, ITEM_MAILBOX_SP},
-    {"maps_hei", "Stop and Smell the Petals", "Visit every room of Petal Meadows.", K_AREA, 0, "hei", 0, C_EXPLORE, 0,
-     ITEM_FLOWER},
-    {"maps_gon", "Castle Crawler", "Visit every room of Hooktail Castle.", K_AREA, 0, "gon", 0, C_EXPLORE, 0,
-     ITEM_DIAMOND_STAR},
-    {"maps_win", "Into the Woods", "Visit every room of Boggly Woods.", K_AREA, 0, "win", 0, C_EXPLORE, 0,
-     ITEM_HORSETAIL},
-    {"maps_mri", "Branching Out", "Visit every room of the Great Tree.", K_AREA, 0, "mri", 0, C_EXPLORE, 0,
-     ITEM_PUNI_ORB},
-    {"maps_tou", "Ringside Seat", "Visit every room of Glitzville.", K_AREA, 0, "tou", 0, C_EXPLORE, 0,
+    {147, 10, T_NONE, "troubles_10", "Odd Jobs", "Solve 10 troubles at the Trouble Center.", K_TROUBLES, 10, NULL, 0,
+     C_EXPLORE, 0, ITEM_ROUTING_SLIP},
+    {148, 10, T_MISS, "shines_early", "Early Bird", "Find 10 Shine Sprites before Chapter 3 is over.", K_COUNTER, 10,
+     "shines_early", 0, C_EXPLORE, 0, ITEM_SHINE_SPRITE},
+    {149, 25, T_NONE, "shines_half", "Sprite Spotter", "Find 21 Shine Sprites.", K_SHINES, 21, NULL, 0, C_COLLECT, 0,
+     ITEM_SHINE_SPRITE},
+    {150, 10, T_NONE, "sewer_pipes", "Plumbing Inspector", "Open every warp pipe in Rogueport's underground.", K_PIPES,
+     5, NULL, 0, C_EXPLORE, 0, ITEM_UP_ARROW},
+    {151, 10, T_NONE, "emails_30", "Pen Pal", "Read 30 letters on the Mailbox SP.", K_EMAILS, 30, NULL, 0, C_EXPLORE, 0,
+     ITEM_MAILBOX_SP},
+    {152, 10, T_NONE, "maps_hei", "Stop and Smell the Petals", "Visit every room of Petal Meadows.", K_AREA, 0, "hei",
+     0, C_EXPLORE, 0, ITEM_FLOWER},
+    {153, 10, T_NONE, "maps_gon", "Castle Crawler", "Visit every room of Hooktail Castle.", K_AREA, 0, "gon", 0,
+     C_EXPLORE, 0, ITEM_DIAMOND_STAR},
+    {154, 10, T_NONE, "maps_win", "Into the Woods", "Visit every room of Boggly Woods.", K_AREA, 0, "win", 0, C_EXPLORE,
+     0, ITEM_HORSETAIL},
+    {155, 10, T_NONE, "maps_mri", "Branching Out", "Visit every room of the Great Tree.", K_AREA, 0, "mri", 0,
+     C_EXPLORE, 0, ITEM_PUNI_ORB},
+    {156, 10, T_NONE, "maps_tou", "Ringside Seat", "Visit every room of Glitzville.", K_AREA, 0, "tou", 0, C_EXPLORE, 0,
      ITEM_CHAMPS_BELT},
-    {"maps_jin", "Steeple Chase", "Visit every room of Creepy Steeple.", K_AREA, 0, "jin", 0, C_EXPLORE, 0,
-     ITEM_RUBY_STAR},
-    {"maps_muj", "Castaway", "Visit every room of Keelhaul Key.", K_AREA, 0, "muj", 0, C_EXPLORE, 0, ITEM_COCONUT},
-    {"maps_dou", "Grotto Spelunker", "Visit every room of the Pirate's Grotto.", K_AREA, 0, "dou", 0, C_EXPLORE, 0,
-     ITEM_GROTTO_KEY},
-    {"maps_rsh", "Every Car, Every Cabin", "Visit every room of the Excess Express.", K_AREA, 0, "rsh", 0, C_EXPLORE, 0,
-     ITEM_TRAIN_TICKET},
-    {"maps_bom", "Cold Feet", "Visit every room of Fahr Outpost.", K_AREA, 0, "bom", 0, C_EXPLORE, 0, ITEM_SNOW_BUNNY},
-    {"maps_aji", "Infiltrator", "Visit every room of the X-Naut Fortress.", K_AREA, 0, "aji", 0, C_EXPLORE, 0,
-     ITEM_DATA_DISK},
-    {"maps_las", "Shadow Walker", "Visit every room of the Palace of Shadow.", K_AREA, 0, "las", 0, C_EXPLORE, 0,
-     ITEM_SKULL_GEM},
+    {157, 10, T_NONE, "maps_jin", "Steeple Chase", "Visit every room of Creepy Steeple.", K_AREA, 0, "jin", 0,
+     C_EXPLORE, 0, ITEM_RUBY_STAR},
+    {158, 10, T_NONE, "maps_muj", "Castaway", "Visit every room of Keelhaul Key.", K_AREA, 0, "muj", 0, C_EXPLORE, 0,
+     ITEM_COCONUT},
+    {159, 10, T_NONE, "maps_dou", "Grotto Spelunker", "Visit every room of the Pirate's Grotto.", K_AREA, 0, "dou", 0,
+     C_EXPLORE, 0, ITEM_GROTTO_KEY},
+    {160, 10, T_NONE, "maps_rsh", "Every Car, Every Cabin", "Visit every room of the Excess Express.", K_AREA, 0, "rsh",
+     0, C_EXPLORE, 0, ITEM_TRAIN_TICKET},
+    {161, 10, T_NONE, "maps_bom", "Cold Feet", "Visit every room of Fahr Outpost.", K_AREA, 0, "bom", 0, C_EXPLORE, 0,
+     ITEM_SNOW_BUNNY},
+    {162, 10, T_NONE, "maps_aji", "Infiltrator", "Visit every room of the X-Naut Fortress.", K_AREA, 0, "aji", 0,
+     C_EXPLORE, 0, ITEM_DATA_DISK},
+    {163, 10, T_NONE, "maps_las", "Shadow Walker", "Visit every room of the Palace of Shadow.", K_AREA, 0, "las", 0,
+     C_EXPLORE, 0, ITEM_SKULL_GEM},
 
     /* collection */
-    {"full_bag", "Packed to the Brim", "Carry 20 items at once.", K_FULL_BAG, 20, NULL, 0, C_COLLECT, 0,
+    {164, 5, T_NONE, "full_bag", "Packed to the Brim", "Carry 20 items at once.", K_FULL_BAG, 20, NULL, 0, C_COLLECT, 0,
      ITEM_STRANGE_SACK},
-    {"badges_worn_50", "Fashion Plate", "Wear 50 different badges.", K_WORN, 50, NULL, 0, C_COLLECT, 0,
+    {165, 25, T_NONE, "badges_worn_50", "Fashion Plate", "Wear 50 different badges.", K_WORN, 50, NULL, 0, C_COLLECT, 0,
      ITEM_DOUBLE_DIP},
-    {"star_power_max", "Full Gauge", "Have all eight Star Power gauges.", K_STAR_POWER, 800, NULL, 0, C_COLLECT, 0,
-     ITEM_SHOOTING_STAR},
-    {"level_50", "Veteran", "Reach level 50.", K_LEVEL, 50, NULL, 0, C_COLLECT, 0, ITEM_UP_ARROW},
-    {"level_99", "Maxed Out", "Reach level 99.", K_LEVEL, 99, NULL, 0, C_COLLECT, 0, ITEM_UP_ARROW},
-    {"coins_spent", "Big Spender", "Spend 5,000 coins.", K_COUNTER, 5000, "coins_spent", 0, C_COLLECT, 0,
-     ITEM_GOLD_BAR_X3},
-    {"coins_10000", "Coin Magnet", "Collect 10,000 coins.", K_STAT, 10000, NULL, PORT_STAT_COINS, C_COLLECT, 0,
-     ITEM_COIN},
-    {"shop_prize", "Points Card", "Claim a shop-points prize.", K_SHOP_PRIZE, 1, NULL, 0, C_COLLECT, 0,
+    {166, 25, T_NONE, "star_power_max", "Full Gauge", "Have all eight Star Power gauges.", K_STAR_POWER, 800, NULL, 0,
+     C_COLLECT, 0, ITEM_SHOOTING_STAR},
+    {167, 25, T_NONE, "level_50", "Veteran", "Reach level 50.", K_LEVEL, 50, NULL, 0, C_COLLECT, 0, ITEM_UP_ARROW},
+    {168, 50, T_BONUS, "level_99", "Maxed Out", "Reach level 99.", K_LEVEL, 99, NULL, 0, C_COLLECT, 0, ITEM_UP_ARROW},
+    {169, 25, T_NONE, "coins_spent", "Big Spender", "Spend 5,000 coins.", K_COUNTER, 5000, "coins_spent", 0, C_COLLECT,
+     0, ITEM_GOLD_BAR_X3},
+    {170, 25, T_BONUS, "coins_10000", "Coin Magnet", "Collect 10,000 coins.", K_STAT, 10000, NULL, PORT_STAT_COINS,
+     C_COLLECT, 0, ITEM_COIN},
+    {171, 10, T_NONE, "shop_prize", "Points Card", "Claim a shop-points prize.", K_SHOP_PRIZE, 1, NULL, 0, C_COLLECT, 0,
      ITEM_PLATINUM_CARD},
 
     /* modes */
-    {"quick_start_ch1", "Fast Forward", "Start in Rogueport and finish Chapter 1.", K_COUNTER, 1, "quick_start_ch1", 0,
-     C_MODES, 0, ITEM_STOPWATCH},
-    {"skips_50", "Seen It Before", "Skip 50 scenes.", K_COUNTER, 50, "scene_skips", 0, C_MODES, 0, ITEM_SLOW_GO},
-    {"mq_chapter", "Quest Master", "Finish a chapter in Master Quest.", K_COUNTER, 1, "mq_chapter", 0, C_MODES, 0,
-     ITEM_SKULL_GEM},
-    {"mq_done", "Master of the Door", "Defeat the Shadow Queen in Master Quest.", K_COUNTER, 1, "mq_done", 0, C_MODES, 0,
-     ITEM_STAR_KEY},
-    {"rando_everything", "Everything Shuffled", "Play an open-world file with every pool, option and entrance shuffle on.",
-     K_COUNTER, 1, "rando_everything", 0, C_MODES, 0, ITEM_MYSTERY},
-    {"daily_done", "Daily Grind", "Reach the goal of a daily seed.", K_COUNTER, 1, "daily_done", 0, C_MODES, 0,
-     ITEM_LOTTERY_PICK},
-    {"daily_7", "Seven-Day Streak", "Reach the daily seed's goal seven days in a row.", K_COUNTER, 7, "daily_streak", 0,
+    {172, 10, T_NONE, "quick_start_ch1", "Fast Forward", "Start in Rogueport and finish Chapter 1.", K_COUNTER, 1,
+     "quick_start_ch1", 0, C_MODES, 0, ITEM_STOPWATCH},
+    {173, 5, T_BONUS, "skips_50", "Seen It Before", "Skip 50 scenes.", K_COUNTER, 50, "scene_skips", 0, C_MODES, 0,
+     ITEM_SLOW_GO},
+    {174, 25, T_NONE, "mq_chapter", "Quest Master", "Finish a chapter in Master Quest.", K_COUNTER, 1, "mq_chapter", 0,
+     C_MODES, 0, ITEM_SKULL_GEM},
+    {175, 50, T_NONE, "mq_done", "Master of the Door", "Defeat the Shadow Queen in Master Quest.", K_COUNTER, 1,
+     "mq_done", 0, C_MODES, 0, ITEM_STAR_KEY},
+    {176, 25, T_NONE, "rando_everything", "Everything Shuffled",
+     "Play an open-world file with every pool, option and entrance shuffle on.", K_COUNTER, 1, "rando_everything", 0,
+     C_MODES, 0, ITEM_MYSTERY},
+    {177, 10, T_NONE, "daily_done", "Daily Grind", "Reach the goal of a daily seed.", K_COUNTER, 1, "daily_done", 0,
      C_MODES, 0, ITEM_LOTTERY_PICK},
-    {"hardcore_game", "Iron Plumber", "Defeat the Shadow Queen on a hardcore (one-life) file.", K_COUNTER, 1,
-     "hardcore_game", 0, C_MODES, 0, ITEM_LAST_STAND_P},
+    {178, 25, T_BONUS, "daily_7", "Seven-Day Streak", "Reach the daily seed's goal seven days in a row.", K_COUNTER, 7,
+     "daily_streak", 0, C_MODES, 0, ITEM_LOTTERY_PICK},
+    {179, 50, T_NONE, "hardcore_game", "Iron Plumber", "Defeat the Shadow Queen on a hardcore (one-life) file.",
+     K_COUNTER, 1, "hardcore_game", 0, C_MODES, 0, ITEM_LAST_STAND_P},
 
     /* secrets */
-    {"secret_lost", "Better Luck Next Time", "Lose a battle.", K_STAT, 1, NULL, PORT_STAT_BATTLES_LOST, C_SECRET,
-     F_SECRET, ITEM_DRIED_SHROOM},
-    {"secret_flee_50", "Strategic Retreat", "Run away from 50 battles.", K_STAT, 50, NULL, PORT_STAT_BATTLES_FLED,
-     C_SECRET, F_SECRET, ITEM_REPEL_CAPE},
-    {"secret_spin_1000", "Dizzy Yet?", "Spin Jump 1,000 times in the field.", K_STAT, 1000, NULL, PORT_STAT_SPIN_JUMPS,
-     C_SECRET, F_SECRET, ITEM_DIZZY_DIAL},
-    {"secret_marathon", "Marathon", "Walk 42.195 kilometres.", K_STAT, 4219500, NULL, PORT_STAT_DISTANCE, C_SECRET,
-     F_SECRET, ITEM_BOOTS},
-    {"secret_hammer_1000", "Whack-a-Lot", "Swing the hammer 1,000 times in the field.", K_STAT, 1000, NULL,
-     PORT_STAT_FIELD_HAMMERS, C_SECRET, F_SECRET, ITEM_HAMMER},
-    {"secret_jumps_10000", "Jumpman", "Jump 10,000 times in the field.", K_STAT, 10000, NULL, PORT_STAT_FIELD_JUMPS,
-     C_SECRET, F_SECRET, ITEM_JUMPMAN},
-    {"secret_big_hit", "Fifty-Point Smash", "Deal 50 damage in a single hit.", K_STAT, 50, NULL, PORT_STAT_BEST_HIT,
-     C_SECRET, F_SECRET, ITEM_POWER_RUSH},
-    {"secret_100h", "Dedicated", "Play this file for 100 hours.", K_STAT, 100 * 3600 * 60, NULL, PORT_STAT_PLAY_FRAMES,
-     C_SECRET, F_SECRET, ITEM_STOPWATCH},
-    {"secret_broke", "Flat Broke", "Have no coins at all after Chapter 1.", K_BROKE, 1, NULL, 0, C_SECRET, F_SECRET,
-     ITEM_COIN},
-    {"secret_fp_1000", "Flower Power", "Spend 1,000 FP in battle.", K_STAT, 1000, NULL, PORT_STAT_FP_SPENT, C_SECRET,
-     F_SECRET, ITEM_FP_PLUS},
+    {180, 5, T_BONUS, "secret_lost", "Better Luck Next Time", "Lose a battle.", K_STAT, 1, NULL, PORT_STAT_BATTLES_LOST,
+     C_SECRET, F_SECRET, ITEM_DRIED_SHROOM},
+    {181, 10, T_BONUS, "secret_flee_50", "Strategic Retreat", "Run away from 50 battles.", K_STAT, 50, NULL,
+     PORT_STAT_BATTLES_FLED, C_SECRET, F_SECRET, ITEM_REPEL_CAPE},
+    {182, 10, T_BONUS, "secret_spin_1000", "Dizzy Yet?", "Spin Jump 1,000 times in the field.", K_STAT, 1000, NULL,
+     PORT_STAT_SPIN_JUMPS, C_SECRET, F_SECRET, ITEM_DIZZY_DIAL},
+    {183, 25, T_BONUS, "secret_marathon", "Marathon", "Walk 42.195 kilometres.", K_STAT, 4219500, NULL,
+     PORT_STAT_DISTANCE, C_SECRET, F_SECRET, ITEM_BOOTS},
+    {184, 10, T_BONUS, "secret_hammer_1000", "Whack-a-Lot", "Swing the hammer 1,000 times in the field.", K_STAT, 1000,
+     NULL, PORT_STAT_FIELD_HAMMERS, C_SECRET, F_SECRET, ITEM_HAMMER},
+    {185, 25, T_BONUS, "secret_jumps_10000", "Jumpman", "Jump 10,000 times in the field.", K_STAT, 10000, NULL,
+     PORT_STAT_FIELD_JUMPS, C_SECRET, F_SECRET, ITEM_JUMPMAN},
+    {186, 10, T_BONUS, "secret_big_hit", "Fifty-Point Smash", "Deal 50 damage in a single hit.", K_STAT, 50, NULL,
+     PORT_STAT_BEST_HIT, C_SECRET, F_SECRET, ITEM_POWER_RUSH},
+    {187, 50, T_BONUS, "secret_100h", "Dedicated", "Play this file for 100 hours.", K_STAT, 100 * 3600 * 60, NULL,
+     PORT_STAT_PLAY_FRAMES, C_SECRET, F_SECRET, ITEM_STOPWATCH},
+    {188, 5, T_BONUS, "secret_broke", "Flat Broke", "Have no coins at all after Chapter 1.", K_BROKE, 1, NULL, 0,
+     C_SECRET, F_SECRET, ITEM_COIN},
+    {189, 10, T_BONUS, "secret_fp_1000", "Flower Power", "Spend 1,000 FP in battle.", K_STAT, 1000, NULL,
+     PORT_STAT_FP_SPENT, C_SECRET, F_SECRET, ITEM_FP_PLUS},
     /* 0.6.0: a Paper Mario 64 save of the player's own found on this device (port/include/port/pm64_save.h): no ROM
        needed, so listed without one */
-    {"pm64_save", "Star Rod Veteran",
+    {190, 5, T_BONUS, "pm64_save", "Star Rod Veteran",
      "Show Paper Cut a Paper Mario 64 save of your own (Games and mods: A Paper Mario save).", K_PM64_SAVE, 1, NULL, 0,
      C_PM64, 0, ITEM_SHOOTING_STAR, "pm64_save"},
 
     /* --- 0.6.0's modes and moves (a small set each, as the older modes have) ----------------------------------- */
     /* the Roguelike (rogue_meta_aurora.c) and the Pit of 1000 (pit1000_aurora.c, a run from the first floor) */
-    {"rogue_won", "Rave Reviews", "Win a Roguelike run.", K_COUNTER, 1, "rogue_won", 0, C_MODES, 0, ITEM_STAR_PIECE,
-     "rogue"},
-    {"rogue_encore", "Encore!", "Win a Roguelike run at encore 3 or higher.", K_COUNTER, 3, "rogue_encore", 0, C_MODES,
-     0, ITEM_STAR_PIECE, "rogue"},
-    {"pit1000_100", "Deeper Still", "Reach floor 100 of the Pit of 1000.", K_COUNTER, 100, "pit1000_floor", 0, C_MODES,
-     0, ITEM_SKULL_GEM, "pit1000"},
-    {"pit1000_won", "A Thousand Trials", "Reach the bottom of the Pit of 1000.", K_COUNTER, 1, "pit1000_won", 0,
-     C_MODES, 0, ITEM_SKULL_GEM, "pit1000"},
+    {191, 25, T_NONE, "rogue_won", "Rave Reviews", "Win a Roguelike run.", K_COUNTER, 1, "rogue_won", 0, C_MODES, 0,
+     ITEM_STAR_PIECE, "rogue"},
+    {192, 25, T_NONE, "rogue_encore", "Encore!", "Win a Roguelike run at encore 3 or higher.", K_COUNTER, 3,
+     "rogue_encore", 0, C_MODES, 0, ITEM_STAR_PIECE, "rogue"},
+    {193, 25, T_NONE, "pit1000_100", "Deeper Still", "Reach floor 100 of the Pit of 1000.", K_COUNTER, 100,
+     "pit1000_floor", 0, C_MODES, 0, ITEM_SKULL_GEM, "pit1000"},
+    {194, 50, T_NONE, "pit1000_won", "A Thousand Trials", "Reach the bottom of the Pit of 1000.", K_COUNTER, 1,
+     "pit1000_won", 0, C_MODES, 0, ITEM_SKULL_GEM, "pit1000"},
     /* the Box Office (playbill_aurora.c): a ticket spent, a mode's top rank */
-    {"box_bought", "Front Row Seat", "Buy something at the Box Office.", K_COUNTER, 1, "box_bought", 0, C_MODES, 0,
-     ITEM_TRAIN_TICKET, "playbill"},
-    {"box_superstar", "Superstar", "Reach a mode's Superstar rank at the Box Office.", K_COUNTER, 1, "box_superstar", 0,
-     C_MODES, 0, ITEM_GOLD_STAR, "playbill"},
+    {195, 5, T_NONE, "box_bought", "Front Row Seat", "Buy something at the Box Office.", K_COUNTER, 1, "box_bought", 0,
+     C_MODES, 0, ITEM_TRAIN_TICKET, "playbill"},
+    {196, 25, T_NONE, "box_superstar", "Superstar", "Reach a mode's Superstar rank at the Box Office.", K_COUNTER, 1,
+     "box_superstar", 0, C_MODES, 0, ITEM_GOLD_STAR, "playbill"},
     /* Brothers mode: the Bros. Attacks (bros_attacks_pc.c, bit = the move), Luigi as the partner (watchChapter) */
-    {"bros_attack", "Bros. Moves", "Use a Bros. Attack in Brothers mode.", K_BITS, 1, "bros_attacks", 0, C_BATTLE, 0,
+    {197, 5, T_NONE, "bros_attack", "Bros. Moves", "Use a Bros. Attack in Brothers mode.", K_BITS, 1, "bros_attacks", 0,
+     C_BATTLE, 0, ITEM_L_EMBLEM},
+    {198, 25, T_NONE, "bros_attacks_all", "Every Bros. Attack", "Use all seven Bros. Attacks.", K_BITS, 7,
+     "bros_attacks", 0, C_BATTLE, 0, ITEM_W_EMBLEM},
+    {199, 10, T_BONUS, "luigi_partner", "Green Sidekick",
+     "Finish a chapter with Luigi as your partner in Brothers mode.", K_COUNTER, 1, "luigi_partner", 0, C_MULTI, 0,
      ITEM_L_EMBLEM},
-    {"bros_attacks_all", "Every Bros. Attack", "Use all seven Bros. Attacks.", K_BITS, 7, "bros_attacks", 0, C_BATTLE,
-     0, ITEM_W_EMBLEM},
-    {"luigi_partner", "Green Sidekick", "Finish a chapter with Luigi as your partner in Brothers mode.", K_COUNTER, 1,
-     "luigi_partner", 0, C_MULTI, 0, ITEM_L_EMBLEM},
     /* moves and ranks: the Spin Dash, Legend rank (port/include/port/pm64_spin.h, legend_rank.h) */
-    {"spin_dash_100", "Spin Cycle", "Spin Dash 100 times.", K_COUNTER, 100, "spin_dashes", 0, C_EXPLORE, 0,
-     ITEM_TORNADO_JUMP},
-    {"legend_rank", "Legendary", "Raise a partner to Legend rank.", K_COUNTER, 1, "legend_rank", 0, C_COLLECT, 0,
-     ITEM_ULTRA_STONE},
+    {200, 10, T_NONE, "spin_dash_100", "Spin Cycle", "Spin Dash 100 times.", K_COUNTER, 100, "spin_dashes", 0,
+     C_EXPLORE, 0, ITEM_TORNADO_JUMP},
+    {201, 25, T_NONE, "legend_rank", "Legendary", "Raise a partner to Legend rank.", K_COUNTER, 1, "legend_rank", 0,
+     C_COLLECT, 0, ITEM_ULTRA_STONE},
     /* Super Paper Mario linked (port/include/port/spm.h): a Pixl out with Mario, Flip to 3D with Tippi */
-    {"pixl_partner", "Pixl Pal", "Travel with a Pixl.", K_COUNTER, 1, "pixl_out", 0, C_EXPLORE, F_SPM, ITEM_SHINE_SPRITE,
-     "spm_pixls"},
-    {"flip_3d", "A New Dimension", "Flip to 3D with Tippi.", K_COUNTER, 1, "flip_3d", 0, C_EXPLORE, F_SPM,
-     ITEM_DIZZY_DIAL, "spm_pixls"},
+    {202, 5, T_BONUS, "pixl_partner", "Pixl Pal", "Travel with a Pixl.", K_COUNTER, 1, "pixl_out", 0, C_EXPLORE, F_SPM,
+     ITEM_SHINE_SPRITE, "spm_pixls"},
+    {203, 5, T_BONUS, "flip_3d", "A New Dimension", "Flip to 3D with Tippi.", K_COUNTER, 1, "flip_3d", 0, C_EXPLORE,
+     F_SPM, ITEM_DIZZY_DIAL, "spm_pixls"},
+
+    /* --- next release: the Box Office's goals as the Recomp list's mode set has them (playbill_aurora.c) ------ */
+    {204, 10, T_NONE, "box_full_week", "Sold Out", "Play all three acts of a week's bill at the Box Office.", K_COUNTER,
+     1, "box_full_week", 0, C_MODES, 0, ITEM_TRAIN_TICKET, "playbill"},
+    {205, 25, T_NONE, "box_mode_goals", "Smash Hit", "Meet every Box Office goal of one mode.", K_COUNTER, 1,
+     "box_mode_goals", 0, C_MODES, 0, ITEM_SUPER_APPEAL_P, "playbill"},
+
+    /* --- next release: challenge seals (port/include/port/seals.h; bits: the chapter, kBoss's boss) ------------- */
+    {206, 10, T_NONE, "seal_chapter", "Sealed", "Finish a chapter with a challenge rule on from its start.", K_BITS, 1,
+     "seal_chapters", 0, C_BATTLE, 0, ITEM_DIAMOND_STAR, "challenge_seals"},
+    {207, 50, T_NONE, "seal_chapters_all", "Signed and Sealed",
+     "Finish the prologue and every chapter with a challenge rule on from each one's start.", K_BITS, 9,
+     "seal_chapters", 0, C_BATTLE, 0, ITEM_CRYSTAL_STAR, "challenge_seals"},
+    {208, 10, T_NONE, "seal_boss", "Seal of Approval", "Beat a boss with a challenge rule on since its chapter began.",
+     K_BITS, 1, "seal_bosses", 0, C_BATTLE, 0, ITEM_SKULL_GEM, "challenge_seals"},
+    {209, 50, T_NONE, "seal_story", "Sealed Adventure",
+     "Finish the story with a challenge rule on from the new game to the end.", K_COUNTER, 1, "seal_story", 0,
+     C_BATTLE, 0, ITEM_CHAMPS_BELT, "challenge_seals"},
+
+    /* --- next release: side jobs in the world (port/include/port/side_jobs.h) ------------------------------------ */
+    {260, 25, T_NONE, "parlor_gold", "Gold Pianta", "Win every medal of the Pianta Parlor league.", K_BITS, 12,
+     "parlor_medals", 0, C_MODES, 0, ITEM_GOLD_BAR_X3, "parlor_league"},
+    {261, 25, T_NONE, "zess_orders_10", "Zess T.'s Right Hand", "Bring Zess T. ten of her orders.", K_COUNTER, 10,
+     "zess_orders", 0, C_MODES, 0, ITEM_ZESS_DELUXE, "zess_orders"},
+    {262, 25, T_NONE, "photo_jobs_all", "Front Page", "Finish every photo assignment of Rogueport's reporter.",
+     K_COUNTER, 10, "photo_jobs", 0, C_MODES, 0, ITEM_MARIO_POSTER, "photo_jobs"},
+    /* --- next release: ballot 2's adventure extras (port/include/port/b2_adventure.h) --------------------------- */
+    {280, 25, T_NONE, "wanted_all", "Most Wanted", "Collect every bounty on Rogueport's wanted posters.", K_COUNTER, 8,
+     "wanted_bounties", 0, C_MODES, 0, ITEM_GOLD_BAR_X3, "wanted_posters"},
+    {281, 10, T_NONE, "treasure_maps_5", "X Marks the Spot", "Dig up the treasure of five weekly treasure maps.",
+     K_COUNTER, 5, "treasure_maps", 0, C_EXPLORE, 0, ITEM_GOLD_BAR, "treasure_maps"},
+    {282, 25, T_NONE, "prince_mush", "Royal Bout", "Beat Prince Mush in an Exhibition Match.",
+     K_COUNTER, 1, "prince_mush", 0, C_BATTLE, 0, ITEM_CHAMPS_BELT, "prince_mush"},
+    /* --- next release: the PM64 dojo in Star Haven (pm64_dojo_aurora.c; the counter's bits: each fight's first win,
+       b0 Chan .. b4 The Master's third round) --- */
+    {283, 10, T_BONUS, "pm64_dojo_first", "First Degree", "Beat Chan in The Master's dojo.", K_BIT, 0, "pm64_dojo", 0,
+     C_PM64, F_PM64, ITEM_POWER_PUNCH, "pm64_dojo"},
+    {284, 25, T_BONUS, "pm64_dojo_diploma", "Master's Diploma", "Beat The Master's third round in his dojo.", K_BIT, 0,
+     "pm64_dojo", 4, C_PM64, F_PM64, ITEM_POWER_RUSH, "pm64_dojo"},
+    /* --- next release: Professor Frankly's field studies (port/include/port/field_study.h; the counter: the thesis
+       given) --- */
+    {236, 25, T_BONUS, "frankly_thesis", "Frankly's Thesis",
+     "Fill the Tattle Log with every foe Professor Frankly's field studies can show you.", K_COUNTER, 1,
+     "frankly_thesis", 0, C_COLLECT, 0, ITEM_RAGGED_DIARY, "field_study"},
+    /* --- next release: flip-only secrets (port/include/port/flip_secrets.h; the save's flags, 24 rooms; flipping
+       needs Tippi: Super Paper Mario linked) --- */
+    {230, 10, T_NONE, "flip_secret", "Flip Side", "Find a secret only the flipped view shows.", K_FLIP_SECRETS, 1,
+     NULL, 0, C_EXPLORE, F_SPM, ITEM_PAPER_CURSE, "flip_secrets"},
+    {231, 50, T_NONE, "flip_secrets_all", "Depth Perception",
+     "Find all 24 secrets only the flipped view shows, across the adventure.", K_FLIP_SECRETS, 24, NULL, 0,
+     C_EXPLORE, F_SPM, ITEM_PAPER_CURSE, "flip_secrets"},
 };
 #define COUNT ((int)(sizeof(kList) / sizeof(kList[0])))
+
+/* The leaderboards (Recomp Achievements' list, recomp_ach_pc.c), from what the modes already keep: a
+ * counter's new best on this file is sent as it comes (key), or the mode sends its time itself
+ * (portAchievementBoard; key NULL). An id is never reused. */
+typedef struct Board {
+    int id;
+    const char* title;
+    const char* note;
+    const char* format; /* the list's: "value", "millisecs", "frames" */
+    int lowerBetter;
+    const char* key; /* the counter it follows, or NULL */
+} Board;
+static const Board kBoards[] = {
+    {1, "Paper Tower", "The fastest climb to the top of the Paper Tower, unhelped.", "millisecs", 1, NULL},
+    {2, "Pit of 1000", "The deepest floor of the Pit of 1000, from the first floor.", "value", 0, "pit1000_floor"},
+    {3, "Roguelike encore", "The highest encore of a Roguelike run won.", "value", 0, "rogue_encore"},
+    {4, "Endless Glitz Pit", "The most rounds won in one endless Glitz Pit run.", "value", 0, "glitz_rounds"},
+    {5, "The whole adventure", "This file's play time when the end credits roll.", "frames", 1, NULL},
+    {11, "Chapter 1 replay", "The fastest replay of Chapter 1 in chapter select.", "millisecs", 1, NULL},
+    {12, "Chapter 2 replay", "The fastest replay of Chapter 2 in chapter select.", "millisecs", 1, NULL},
+    {13, "Chapter 3 replay", "The fastest replay of Chapter 3 in chapter select.", "millisecs", 1, NULL},
+    {14, "Chapter 4 replay", "The fastest replay of Chapter 4 in chapter select.", "millisecs", 1, NULL},
+    {15, "Chapter 5 replay", "The fastest replay of Chapter 5 in chapter select.", "millisecs", 1, NULL},
+    {16, "Chapter 6 replay", "The fastest replay of Chapter 6 in chapter select.", "millisecs", 1, NULL},
+    {17, "Chapter 7 replay", "The fastest replay of Chapter 7 in chapter select.", "millisecs", 1, NULL},
+    {18, "Chapter 8 replay", "The fastest replay of Chapter 8 in chapter select.", "millisecs", 1, NULL},
+};
+#define BOARDS ((int)(sizeof(kBoards) / sizeof(kBoards[0])))
 
 static char sEarned[COUNT][11]; /* "YYYY-MM-DD", or "" */
 static char sPath[1024];        /* the file's record, "" with no save file */
@@ -624,10 +748,23 @@ static int countersOnly(Kind k) {
 
 static void counterChanged(const char* key) {
     const int i = counterIndex(key, 0);
+    int b;
     if (i >= 0) {
         sCounters[i].raised = 1;
+        for (b = 0; b < BOARDS; b++) {
+            if (kBoards[b].key != NULL && strcmp(kBoards[b].key, key) == 0) {
+                portRecompAchBoard(kBoards[b].id, sCounters[i].value); /* (a new best of the file's) */
+            }
+        }
     }
     sCountersChanged = 1;
+}
+
+void portAchievementBoard(int id, long long value) {
+    if (!counting() || value < 0) {
+        return;
+    }
+    portRecompAchBoard(id, value > 0x7FFFFFFF ? 0x7FFFFFFF : (int)value);
 }
 
 void portAchievementCounterAdd(const char* key, int n) {
@@ -915,6 +1052,9 @@ static int progress(const Achievement* a, int* goal) {
             n += portPm64EnemySeen(i) ? 1 : 0;
         }
         break;
+    case K_FLIP_SECRETS:
+        *goal = a->a;
+        return bitCount(portFlipSecretsMask());
     case K_PM64_SAVE:
         *goal = 1;
         return portLabOn("pm64_save") ? portPm64SaveFound() : 0;
@@ -1165,9 +1305,34 @@ static void watchFrame(void) {
 
 /* --- the record -------------------------------------------------------------- */
 
-static void save(void) {
+/* The record is never started over (a player's report, 0.6.0 EU Android: achievements lost every so often).
+ * Written whole (port/file_write.h: a temp file renamed over it), then the same again as "<record>.prev", its
+ * backup: a record found unreadable, emptied or cut short is read back from that. */
+static void backupPath(const char* path, char* out, size_t cap) {
+    snprintf(out, cap, "%s.prev", path);
+}
+
+static int writeRecordTo(const char* path) {
     FILE* f;
     int i;
+    f = portFileWriteOpen(path, "w");
+    if (f == NULL) {
+        return 0;
+    }
+    fprintf(f, "name=%s\n", sName);
+    for (i = 0; i < COUNT; i++) {
+        if (sEarned[i][0] != '\0') {
+            fprintf(f, "%d %s\n", kList[i].num, sEarned[i]);
+        }
+    }
+    for (i = 0; i < sCounterCount; i++) {
+        fprintf(f, "c %s %d\n", sCounters[i].key, sCounters[i].value);
+    }
+    return portFileWriteClose(f, path);
+}
+
+static void save(void) {
+    char prev[1040];
     if (sPath[0] == '\0') {
         return;
     }
@@ -1175,26 +1340,25 @@ static void save(void) {
     if (sGuest) {
         portPracticeGameDir("Achievements/coop");
     }
-    f = portFileWriteOpen(sPath, "w");
-    if (f == NULL) {
-        return;
-    }
-    fprintf(f, "name=%s\n", sName);
-    for (i = 0; i < COUNT; i++) {
-        if (sEarned[i][0] != '\0') {
-            fprintf(f, "%s %s\n", kList[i].id, sEarned[i]);
+    if (!writeRecordTo(sPath)) {
+        static int sSaid;
+        if (!sSaid) {
+            sSaid = 1;
+            printf("[achievement] %s couldn't be written: kept in memory, tried again\n", sPath);
+            fflush(stdout);
         }
+        sCountersChanged = 1; /* (tried again at the next check) */
+        return; /* (the backup left as it was: the last whole record) */
     }
-    for (i = 0; i < sCounterCount; i++) {
-        fprintf(f, "c %s %d\n", sCounters[i].key, sCounters[i].value);
-    }
-    portFileWriteClose(f, sPath);
+    backupPath(sPath, prev, sizeof(prev));
+    writeRecordTo(prev);
 }
 
 /* a co-op guest (no save file of its own): its record is its copy of the host's adventure's,
  * <user>/Achievements/coop/<game id>/<host>_<room>.txt (coop_save_pc.c's name for the copy) */
 
 static int sAdopted; /* the record was a guest's, kept as this file ("name=*"): it takes the file's name */
+static char sOwnPath[1024], sOwnName[32], sOwnFile[128]; /* the record before joining as a guest ("" none) */
 
 static void loadRecord(void);
 
@@ -1202,10 +1366,21 @@ static void guestRecord(void) {
     char key[96], path[1024];
     const int guest = portStateSyncCoopGuest();
     if (!guest) {
-        if (sGuest) { /* the session over: nothing kept until a file is loaded */
+        /* the session over (or the host's link gone a moment). The host's world still in this game's memory
+           (portStateSyncCopyHeld: "where now", Try again, played on until the title or a file): the guest's record
+           keeps counting it. Gone (left before the first merge, or the title reached): the file played before
+           joining has its record back, so a guest who plays on counts there */
+        if (sGuest && !portStateSyncCopyHeld()) {
             save();
             sGuest = 0;
-            sPath[0] = '\0';
+            snprintf(sPath, sizeof(sPath), "%s", sOwnPath);
+            snprintf(sName, sizeof(sName), "%s", sOwnName);
+            snprintf(sFile, sizeof(sFile), "%s", sOwnFile);
+            if (sPath[0] != '\0') {
+                loadRecord();
+                printf("[achievement] the co-op session over: back to %s\n", sFile);
+                fflush(stdout);
+            }
         }
         return;
     }
@@ -1216,6 +1391,12 @@ static void guestRecord(void) {
     }
     if (sPath[0] != '\0') {
         save(); /* (the file played before joining: its record as it stood) */
+    }
+    if (!sGuest) {
+        /* (that file's record, for when the session is over: back to it) */
+        snprintf(sOwnPath, sizeof(sOwnPath), "%s", sPath);
+        snprintf(sOwnName, sizeof(sOwnName), "%s", sName);
+        snprintf(sOwnFile, sizeof(sOwnFile), "%s", sFile);
     }
     sGuest = 1;
     snprintf(sPath, sizeof(sPath), "%s", path);
@@ -1258,6 +1439,22 @@ void portAchievementsCoopCopyKept(int slot) {
         return; /* (the guest's record stays where it was) */
     }
     portRemove(from); /* (only once the file's is in place) */
+    {
+        char prev[1040];
+        backupPath(from, prev, sizeof(prev));
+        portRemove(prev); /* (its backup too: never read back as the guest's again) */
+        backupPath(to, prev, sizeof(prev));
+        portRemove(prev); /* (the slot's old backup: the copy's record is the file's now, whole) */
+    }
+    if (sGuest && strcmp(sPath, from) == 0) {
+        /* (the copy still played on: counted as that file's, its name taken when the file is loaded) */
+        sGuest = 0;
+        sOwnPath[0] = '\0';
+        snprintf(sPath, sizeof(sPath), "%s", to);
+        snprintf(sName, sizeof(sName), "*");
+        snprintf(sFile, sizeof(sFile), portTr("File %d"), slot + 1);
+        loadRecord();
+    }
     printf("[achievement] the co-op copy's record kept for file %d\n", slot + 1);
     fflush(stdout);
 }
@@ -1271,6 +1468,14 @@ void portAchievementsFileLoaded(void) {
         sPath[0] = '\0';
         return;
     }
+    if (portReplayPlaying()) {
+        /* a replay's start loaded into its recorded slot (replay.cpp), maybe another player's: not this file's
+           play, so nothing of it read or written into the file's record */
+        sPath[0] = '\0';
+        printf("[achievement] a replay plays: no file's record meanwhile\n");
+        fflush(stdout);
+        return;
+    }
     snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
     snprintf(sPath, sizeof(sPath), "%s/Achievements/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
              (int)gp->lastSlot + 1);
@@ -1278,66 +1483,136 @@ void portAchievementsFileLoaded(void) {
     loadRecord();
 }
 
+static int indexOfNum(int num) {
+    int i;
+    for (i = 0; i < COUNT; i++) {
+        if (kList[i].num == num) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* one record file read into sEarned and the counters, kept with what is there already (a union: an earned one
+   stays earned, a counter keeps the higher value). 0: no file. *whole: it had its name line and every line's end;
+   *other: the name in it, when it isn't sName's (nor "*") */
+static int readRecord(const char* path, int* whole, int* migrated, char* other, size_t otherCap) {
+    char line[128];
+    FILE* f = portFopen(path, "r");
+    int named = 0, cut = 0, i;
+    *whole = 0;
+    if (other != NULL && otherCap > 0) {
+        other[0] = '\0';
+    }
+    if (f == NULL) {
+        return 0;
+    }
+    while (fgets(line, sizeof(line), f) != NULL) {
+        char id[64], date[16];
+        const size_t len = strlen(line);
+        if (len > 0 && line[len - 1] != '\n' && feof(f)) {
+            cut = 1; /* (every line is written with its end: one without is a file cut short, not read) */
+            break;
+        }
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strncmp(line, "name=", 5) == 0) {
+            named = 1;
+            if (strcmp(line + 5, "*") == 0) {
+                sAdopted = 1;
+            } else if (strcmp(line + 5, sName) != 0 && other != NULL && otherCap > 0) {
+                snprintf(other, otherCap, "%s", line + 5);
+            }
+            continue;
+        }
+        /* (a record under another name is kept too: a file's achievements are never started over) */
+        if (line[0] == 'c' && line[1] == ' ') {
+            char key[24];
+            int value, existed;
+            int* v;
+            if (sscanf(line + 2, "%23s %d", key, &value) == 2) {
+                existed = counterIndex(key, 0) >= 0;
+                if ((v = counterSlot(key, 1)) != NULL && (!existed || value > *v)) {
+                    *v = value;
+                }
+            }
+            continue;
+        }
+        if (sscanf(line, "%63s %15s", id, date) != 2) {
+            continue;
+        }
+        /* "<number> <date>"; a record from before the numbers: "<name key> <date>", migrated (written back
+           as the number with the next save) */
+        if (id[0] >= '0' && id[0] <= '9') {
+            i = indexOfNum(atoi(id));
+        } else {
+            i = portAchievementFind(id);
+            *migrated += i >= 0;
+        }
+        if (i >= 0 && sEarned[i][0] == '\0') {
+            snprintf(sEarned[i], sizeof(sEarned[i]), "%s", date);
+        }
+    }
+    fclose(f);
+    *whole = named && !cut;
+    if (!*whole) {
+        printf("[achievement] %s %s\n", path, cut ? "was cut short" : "had no name line");
+        fflush(stdout);
+    }
+    return 1;
+}
+
+static int earnedCount(void) {
+    int i, n = 0;
+    for (i = 0; i < COUNT; i++) {
+        n += sEarned[i][0] != '\0';
+    }
+    return n;
+}
+
 /* sPath's record, for sName */
 static void loadRecord(void) {
-    char line[128];
-    FILE* f;
-    int i, sameName = 0;
+    char prev[1040], other[40];
+    int whole = 0, migrated = 0, found, recovered = 0, renamed = 0;
     memset(sEarned, 0, sizeof(sEarned));
     sCounterCount = 0;
     sCountersChanged = 0;
     sAdopted = 0;
-    f = portFopen(sPath, "r");
-    if (f != NULL) {
-        int named = 0, cut = 0;
-        while (fgets(line, sizeof(line), f) != NULL) {
-            char id[64], date[16];
-            const size_t len = strlen(line);
-            if (len > 0 && line[len - 1] != '\n' && feof(f)) {
-                cut = 1; /* (every line is written with its end: one without is a file cut short, not read) */
-                break;
-            }
-            line[strcspn(line, "\r\n")] = '\0';
-            if (strncmp(line, "name=", 5) == 0) {
-                named = 1;
-                sameName = strcmp(line + 5, sName) == 0 || strcmp(line + 5, "*") == 0;
-                sAdopted |= strcmp(line + 5, "*") == 0;
-                continue;
-            }
-            if (!sameName) {
-                continue; /* another game begun in the file: its record starts again */
-            }
-            if (line[0] == 'c' && line[1] == ' ') {
-                char key[24];
-                int value;
-                int* v;
-                if (sscanf(line + 2, "%23s %d", key, &value) == 2 && (v = counterSlot(key, 1)) != NULL) {
-                    *v = value;
-                }
-                continue;
-            }
-            if (sscanf(line, "%63s %15s", id, date) != 2) {
-                continue;
-            }
-            for (i = 0; i < COUNT; i++) {
-                if (strcmp(kList[i].id, id) == 0) {
-                    snprintf(sEarned[i], sizeof(sEarned[i]), "%s", date);
-                }
-            }
+    found = readRecord(sPath, &whole, &migrated, other, sizeof(other));
+    if (found && other[0] != '\0') {
+        /* another name in it (a new game begun in the slot, a save put there, a renamed file): kept as this
+           file's all the same, under its name from now on; never started over and written over */
+        printf("[achievement] %s was \"%s\"'s: kept, now \"%s\"'s (%d earned)\n", sPath, other, sName,
+               earnedCount());
+        fflush(stdout);
+        renamed = 1;
+    }
+    if (!whole) {
+        /* none, or unreadable, emptied or cut short: its backup read too (what was earned is never lost) */
+        int prevWhole = 0;
+        const int before = earnedCount() + sCounterCount;
+        backupPath(sPath, prev, sizeof(prev));
+        if (readRecord(prev, &prevWhole, &migrated, NULL, 0) && earnedCount() + sCounterCount > before) {
+            recovered = 1;
+            printf("[achievement] %s recovered from its backup (%d earned)\n", sPath, earnedCount());
+            fflush(stdout);
         }
-        fclose(f);
-        if (!named) {
-            /* no name line: a record cut short (a crash mid-write before 0.5.0's whole writes) or emptied. Not
-               taken for a new game's and written over: kept aside as it is */
+        if (found) {
+            /* (the damaged one kept aside as it was, for a look; written again whole below) */
             char aside[1040];
             snprintf(aside, sizeof(aside), "%s.damaged", sPath);
             portRename(sPath, aside);
-            printf("[achievement] %s had no name line%s: kept as %s\n", sPath, cut ? " (cut short)" : "", aside);
+            printf("[achievement] %s kept as %s\n", sPath, aside);
             fflush(stdout);
         }
     }
-    sCountersChanged = sAdopted; /* (a kept co-op copy's: written again under the file's name) */
+    if (migrated > 0) {
+        printf("[achievement] %d earned from before the ids were numbers: kept under their numbers\n", migrated);
+        fflush(stdout);
+    }
+    /* (a kept co-op copy's: written again under the file's name; an older record's: under the numbers) */
+    sCountersChanged = sAdopted || migrated > 0 || renamed || recovered || (found && !whole);
     sFirstCheck = 1;
+    portRecompAchRecordLoaded(); /* (Recomp Achievements: a save loaded, then what this file has earned) */
     {
         /* $TTYD_ACHIEVEMENT_TOAST=<n> or <id> (tests): achievement n's (or the one with that id's) toast shown as
            the file loads (by id: a number moved when achievements were added, r57_toast showed another one) */
@@ -1386,6 +1661,10 @@ void portAchievementsFrame(void) {
                 fflush(stdout);
             }
         }
+    }
+    portRecompAchFrame(); /* (Recomp Achievements: its frame count; on connecting, this file's state) */
+    if (*sOn && sPath[0] != '\0' && gp != NULL && portPracticeTainted()) {
+        portRecompAchCasual("practice"); /* (the launcher keeps what comes after as Casual; said once a load) */
     }
     if (!*sOn || sPath[0] == '\0' || gp == NULL || portPracticeTainted()) {
         return;
@@ -1447,6 +1726,14 @@ void portAchievementsFrame(void) {
             }
             printf("[achievement] %s%s\n", kList[i].name, before ? " (already done)" : "");
             fflush(stdout);
+            portRecompAchEarned(i, before); /* (Recomp Achievements: its event; one the file had done, earlier) */
+            if (!before && kList[i].kind == K_STORY && kList[i].a == STORY_STG9_01_END_CREDITS) {
+                /* the whole adventure's board: this file's play time as the credits roll, live */
+                const PortStats* s = portStatsFile();
+                if (s != NULL) {
+                    portAchievementBoard(5, s->v[PORT_STAT_PLAY_FRAMES]);
+                }
+            }
         } else if (sFirstCheck && !done && !portAchievementHidden(i)) {
             /* (one the page doesn't list, a Lab's that is off, isn't counted here either) */
             printf("[achievement] %s: %d of %d\n", kList[i].name, progress(&kList[i], &goal), goal);
@@ -1514,7 +1801,7 @@ int portAchievementItem(int i) {
 int portAchievementFind(const char* id) {
     int i;
     for (i = 0; id != NULL && i < COUNT; i++) {
-        if (strcmp(kList[i].id, id) == 0) {
+        if (strcmp(kList[i].slug, id) == 0) {
             return i;
         }
     }
@@ -1537,6 +1824,72 @@ const char* portAchievementFile(void) {
     return sPath[0] != '\0' ? sFile : "";
 }
 
+/* --- Recomp Achievements' model (port/include/port/achievements.h) ------------------------------------------ */
+
+int portAchievementId(int i) {
+    return i >= 0 && i < COUNT ? kList[i].num : 0;
+}
+
+const char* portAchievementSlug(int i) {
+    return i >= 0 && i < COUNT ? kList[i].slug : "";
+}
+
+int portAchievementPoints(int i) {
+    return i >= 0 && i < COUNT ? kList[i].points : 0;
+}
+
+int portAchievementType(int i) {
+    return i >= 0 && i < COUNT ? kList[i].type : PORT_ACH_PLAIN;
+}
+
+/* this file's points earned, of all (the bonus ones' too, as the list counts them) */
+int portAchievementPointsEarned(int* total) {
+    int i, n = 0;
+    *total = 0;
+    for (i = 0; i < COUNT; i++) {
+        *total += kList[i].points;
+        n += portAchievementEarned(i) != NULL ? kList[i].points : 0;
+    }
+    return n;
+}
+
+/* Beaten: every progression row and a win; Mastered: every row but the bonus ones (the list's rules) */
+int portAchievementsBeaten(void) {
+    int i, win = 0;
+    for (i = 0; i < COUNT; i++) {
+        if (kList[i].type == T_PROG && portAchievementEarned(i) == NULL) {
+            return 0;
+        }
+        win |= kList[i].type == T_WIN && portAchievementEarned(i) != NULL;
+    }
+    return win;
+}
+
+int portAchievementsMastered(void) {
+    int i;
+    for (i = 0; i < COUNT; i++) {
+        if (kList[i].type != T_BONUS && portAchievementEarned(i) == NULL) {
+            return 0;
+        }
+    }
+    return COUNT > 0;
+}
+
+int portAchievementBoardCount(void) {
+    return BOARDS;
+}
+
+int portAchievementBoardInfo(int b, const char** title, const char** note, const char** format, int* lowerBetter) {
+    if (b < 0 || b >= BOARDS) {
+        return 0;
+    }
+    *title = kBoards[b].title;
+    *note = kBoards[b].note;
+    *format = kBoards[b].format;
+    *lowerBetter = kBoards[b].lowerBetter;
+    return kBoards[b].id;
+}
+
 /* $TTYD_ACHIEVEMENT_SHOTS (tests): a named capture as achievement ID's toast comes up ("achv_ID") and as it
  * goes ("achv_ID_end"): the marks a review clip of a toast earned by real play starts and ends at (testpass.py
  * "clip": "@achv_ID" .. "@achv_ID_end") */
@@ -1545,7 +1898,7 @@ static void toastMark(int i, const char* suffix) {
     if (getenv("TTYD_ACHIEVEMENT_SHOTS") == NULL || i < 0 || i >= COUNT) {
         return;
     }
-    snprintf(name, sizeof(name), "achv_%s%s", kList[i].id, suffix);
+    snprintf(name, sizeof(name), "achv_%s%s", kList[i].slug, suffix);
     portShotRequest(name);
 }
 
@@ -1625,6 +1978,11 @@ static double portToastSeconds(void) {
 
 int portAchievementToast(double* age) {
     const double now = portHostSeconds();
+    if (portRecompAchQuietToasts() && getenv("TTYD_ACHIEVEMENT_TOAST") == NULL) {
+        /* RecompLauncher shows its own notice for each one (it said so: "quiet"): the game's would be a second */
+        sToastCount = 0;
+        return -1;
+    }
     if (portCleanFrame() && getenv("TTYD_ACHIEVEMENT_TOAST") == NULL) {
         /* $TTYD_CLEAN_FRAME (media captures): earned and listed, no toast over the picture (settings_extra.c);
            a toast asked for by a test still shows */

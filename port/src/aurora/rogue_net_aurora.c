@@ -29,6 +29,8 @@
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/ui_kit.h"
+#include "port/battlex.h"
+#include "data/item_data.h"
 #include "driver/seqdrv.h"
 #include "evt/evt_cmd.h"
 #include "manager/evtmgr_cmd.h"
@@ -270,6 +272,7 @@ static void fillState(StateMsg* m, int result) {
     m->runId = sRunId;
     m->ms = (uint32_t)(portRogueActive() ? portRogueElapsed() : sRivals[0].s.ms);
     m->pad[0] = (uint8_t)(m->active && portRogueRouteUp());
+    m->pad[1] = (uint8_t)(rogueDraftPicker() + 1); /* (the seat whose player picks: the picks take turns) */
     if (m->active && (m->count = (uint8_t)rogueDraftShown(c, &cursor, &floor)) != 0) {
         m->drafting = 1;
         m->cursor = (uint8_t)cursor;
@@ -328,6 +331,49 @@ static void mirrorEnd(const char* why) {
     fflush(stdout);
 }
 
+static int roguePickOk(int kind, int id) {
+    switch (kind) {
+    case PICK_ITEM:
+    case PICK_BADGE:
+        return id > 0 && id < PORT_ITEM_TABLE_SIZE;
+    case PICK_PARTNER:
+        return id >= 1 && id <= 7;
+    case PICK_UPGRADE:
+        return (id & 0xF) >= UPGRADE_HP && (id & 0xF) <= UPGRADE_RANK;
+    default:
+        return 0;
+    }
+}
+
+static int roguePouchOk(const PouchData* p) {
+    int i;
+    if (p->level < 1 || p->level > 99) {
+        return 0;
+    }
+    for (i = 0; i < MAX_HELD_ITEMS; i++) {
+        if (p->heldItems[i] < 0 || p->heldItems[i] >= PORT_ITEM_TABLE_SIZE) {
+            return 0;
+        }
+    }
+    for (i = 0; i < MAX_KEY_ITEMS; i++) {
+        if (p->keyItems[i] < 0 || p->keyItems[i] >= PORT_ITEM_TABLE_SIZE) {
+            return 0;
+        }
+    }
+    for (i = 0; i < MAX_STORED_ITEMS; i++) {
+        if (p->storedItems[i] < 0 || p->storedItems[i] >= PORT_ITEM_TABLE_SIZE) {
+            return 0;
+        }
+    }
+    for (i = 0; i < MAX_BADGES; i++) {
+        if (p->badges[i] < 0 || p->badges[i] >= PORT_ITEM_TABLE_SIZE ||
+            p->equippedBadges[i] < 0 || p->equippedBadges[i] >= PORT_ITEM_TABLE_SIZE) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void mirrorHeard(const StateMsg* m, const uint8_t* pouch) {
     if (!m->active) {
         if (sMirror.on && sEndWhy == NULL) {
@@ -339,6 +385,9 @@ static void mirrorHeard(const StateMsg* m, const uint8_t* pouch) {
             sEndWhy = r == ROGUE_WON ? "won" : r == ROGUE_LOST ? "lost" : "left";
         }
         return;
+    }
+    if (sEndWhy != NULL && m->runId != sMirror.s.runId) {
+        sEndWhy = NULL;
     }
     if (!sMirror.on) {
         sMirror.on = 1;
@@ -359,18 +408,33 @@ static void mirrorHeard(const StateMsg* m, const uint8_t* pouch) {
     sMirror.s = *m;
     sMirror.heardAt = nowMs();
     if (pouch != NULL) {
-        memcpy(&sMirror.pouch, pouch, sizeof(PouchData));
-        sMirror.pouchFresh = 1;
+        PouchData tmp;
+        memcpy(&tmp, pouch, sizeof(PouchData));
+        tmp.yoshiName[sizeof(tmp.yoshiName) - 1] = '\0';
+        if (roguePouchOk(&tmp)) {
+            sMirror.pouch = tmp;
+            sMirror.pouchFresh = 1;
+        }
+    }
+    {
+        const int seat = m->pad[1] >= 1 && m->pad[1] <= 4 ? m->pad[1] : 1;
+        rogueDraftMirrorPicker(seat, portStateSyncSeatPlayer(seat) == portStateSyncMe());
     }
     rogueDraftMirror(NULL, 0, m->floor, m->cursor, 0);
     if (m->drafting) {
         RoguePick c[ROGUE_DRAFT_MAX];
-        int i;
+        int i, ok = 1;
         for (i = 0; i < m->count; i++) {
             c[i].kind = m->choices[i][0];
             c[i].id = m->choices[i][1];
+            if (!roguePickOk(c[i].kind, c[i].id)) {
+                ok = 0;
+                break;
+            }
         }
-        rogueDraftMirror(c, m->count, m->floor, m->cursor, 1);
+        if (ok) {
+            rogueDraftMirror(c, m->count, m->floor, m->cursor, 1);
+        }
     }
 }
 
@@ -417,13 +481,15 @@ static void mirrorFrame(void) {
         portUiPostNotice("rogue-route-host", PORT_UI_AT_TOP, PORT_UI_ENGLISH, "The host chooses the way.");
     }
     if (sMirror.s.drafting && fieldNow()) {
+        const int seat = sMirror.s.pad[1] >= 1 && sMirror.s.pad[1] <= 4 ? sMirror.s.pad[1] : 1;
         k = rogueDraftMirrorFrame();
-        if (k >= 0 && portStateSyncSeatPlayer(1) == portStateSyncMe()) {
+        if (k >= 0 && portStateSyncSeatPlayer(seat) == portStateSyncMe()) {
             uint8_t m[2];
             m[0] = sMirror.s.floor;
             m[1] = (uint8_t)k;
             tell(1, K_PICK, m, sizeof(m));
-            printf("[roguenet] Mario's player picks %d on floor %d: sent to the host\n", k, sMirror.s.floor);
+            printf("[roguenet] the picking player (seat %d) picks %d on floor %d: sent to the host\n", seat, k,
+                   sMirror.s.floor);
             fflush(stdout);
         }
     }
@@ -481,6 +547,9 @@ void portRogueNetRel(int origin, int kind, const uint8_t* p, size_t n) {
         }
         if (m.net == ROGUE_NET_VERSUS || m.net == ROGUE_NET_RACE) {
             Rival* r = &sRivals[origin];
+            if (sRunId == 0 || m.runId != sRunId) {
+                return;
+            }
             if (!r->known || r->s.floor != m.floor || r->s.result != m.result) {
                 printf("[roguenet] player %d's run: floor %d of %d, %s\n", origin, m.floor, m.floors,
                        m.result == 0 ? "under way" : m.result - 1 == ROGUE_WON ? "won" : m.result - 1 == ROGUE_LOST ? "lost" : "left");
@@ -500,7 +569,8 @@ void portRogueNetRel(int origin, int kind, const uint8_t* p, size_t n) {
         break;
     }
     case K_PICK:
-        if (!isHost() || n < 2 || p[1] >= ROGUE_DRAFT_MAX || sNet != ROGUE_NET_COOP || origin != portStateSyncSeatPlayer(1)) {
+        if (!isHost() || n < 2 || p[1] > ROGUE_DRAFT_MAX || sNet != ROGUE_NET_COOP ||
+            origin != portStateSyncSeatPlayer(rogueDraftPicker() + 1)) {
             return;
         }
         sRemoteFloor = p[0];
@@ -822,7 +892,8 @@ static void ownFrame(void) {
     }
     if (sNet == ROGUE_NET_COOP && sRemotePick >= 0) {
         if (rogueDraftShown(c, &cursor, &floor) && floor == sRemoteFloor) {
-            printf("[roguenet] Mario's player (player %d) picked %d on floor %d\n", portStateSyncSeatPlayer(1),
+            printf("[roguenet] the picking player (player %d) picked %d on floor %d\n",
+                   portStateSyncSeatPlayer(rogueDraftPicker() + 1),
                    sRemotePick, floor);
             fflush(stdout);
             rogueDraftTakeRemote(sRemotePick);

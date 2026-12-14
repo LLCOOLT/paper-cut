@@ -42,6 +42,7 @@ typedef struct TtydRandoEdge {
 #ifdef __cplusplus
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct TtydApLocation; // ttyd_ap.h
@@ -81,6 +82,11 @@ struct Options {
   // Paper Cut's open world: the Crystal Stars that are the goal (0: all of
   // the stage's chapters'); the logic makes sure that many can be reached.
   int goalStars = 0;
+  // Paper Cut's open world: a Shine Sprite hunt (0: none): this many Shine
+  // Sprites open the Thousand-Year Door instead of Crystal Stars (the goal's
+  // stars no longer count). Shuffled Shine Sprites are placed by the logic as
+  // key items are, so that many can always be reached before the door.
+  int goalShines = 0;
   // Paper Cut's open world: the logic's version (a file keeps the one it was
   // made with: PORT_OPEN_LOGIC). 0 had no one-way trips (the ship, the train's
   // first ride and the moon counted as ways back) and didn't check the Shadow
@@ -100,12 +106,43 @@ struct Options {
   // and the entrances shuffled (Entrance bits).
   unsigned extra = 0;
   unsigned entrances = 0;
+  // Plan your own (port/settings/features/rando_plan.cpp): places given their item by the player, the rest
+  // shuffled around them by the same logic, which checks the game can still be finished. Archipelago location
+  // ids and item ids. Empty: the plan the seed names, if it names one (planOf).
+  std::vector<std::pair<int64_t, int64_t>> plan;
 };
+
+// A plan (Options::plan) as text and back: "<location>.<item>,..." in base 36, the Archipelago ids, so a plan
+// keeps its meaning across versions; and its id, 8 hex digits of its text's hash. A seed text that ends in
+// "~<id>" names a plan: generate() takes it from the lookup (setPlanLookup: the device's own plans) and fails
+// when there's none, so a planned seed is never played without its plan.
+using Plan = std::vector<std::pair<int64_t, int64_t>>;
+std::string planText(const Plan& plan);
+bool planFromText(const std::string& text, Plan& out);
+std::string planId(const Plan& plan);
+// the seed text without a plan's "~<id>", and the id ("" none)
+std::string planSeedBase(const std::string& seed);
+std::string planSeedId(const std::string& seed);
+using PlanLookup = bool (*)(const std::string& id, Plan& out);
+void setPlanLookup(PlanLookup lookup);
+// What a plan can use with these options (their seed's plan left out): each place that takes part, with its
+// name and region and the game's own item there; the items to place are those places' items.
+struct Plannable {
+  int64_t location;
+  std::string name;
+  int region;
+  int64_t vanilla;
+};
+std::vector<Plannable> plannable(const Options& options, std::string* why = nullptr);
+// a location's name (its kTtydApLocations name), "?" unknown
+std::string placeName(int64_t location);
 
 enum Extra : unsigned {
   kExtraShops = 1u,    // shop stock moves among the shops' shelves (with its price)
   kExtraTroubles = 2u, // troubles' rewards take part (the vanilla story's kinds)
   kExtraMystery = 4u,  // items lying about show as a Mystery until picked up (the game side only)
+  kExtraPm64 = 8u,     // the eight Paper Mario 64 partners take the places of eight filler items (not in Paper Cut's open world)
+  kExtraMoves = 16u,   // the partners' fourteen rank-up moves wait at fourteen filler items' places (moveItems)
 };
 enum Entrance : unsigned {
   kEntranceGates = 1u,      // the chapters' pipes in the sewers lead to other chapters
@@ -138,7 +175,22 @@ struct Result {
   std::vector<Placement> placements;
   std::string spoiler; // the spoiler log's text
   int chaptersReached = 0; // Paper Cut's open world: the chapters whose way in the final sweep reached
+  // kExtraPm64: where each Paper Mario 64 partner (1 Goombario ... 8 Bow, port/pm64.h's ids) waits: the
+  // kTtydApLocations index of its place, whose placement holds a stand-in coin item
+  std::vector<std::pair<int, int>> pm64;
+  // kExtraMoves: where each partner's rank-up move waits: the kTtydApLocations index of its place (whose placement
+  // still holds its own filler item) and the move (moveIndex)
+  std::vector<std::pair<int, int>> moves;
 };
+
+// Partner moves as items (kExtraMoves): the fourteen moves a partner gets at Super and Ultra rank, numbered
+// (party id - 1) * 2 + (0 the Super rank's, 1 the Ultra rank's); party ids 1 Goombella ... 7 Ms. Mowz. Not
+// progression: no rule names a move, so the logic is the same with or without them.
+enum { kMoveCount = 14 };
+inline int moveIndex(int partyId, int ultra) { return (partyId - 1) * 2 + (ultra ? 1 : 0); }
+// its English name ("Rally Wink") and its partner's ("Goombella")
+const char* moveName(int move);
+const char* movePartnerName(int move);
 
 Result generate(const Options& options);
 
@@ -192,6 +244,19 @@ struct Tracked {
 std::vector<Tracked> track(const Options& options, const std::vector<Placement>& placements,
                            const std::vector<int64_t>& held, const std::vector<int>& found);
 const char* regionName(int region);
+
+// Why can I reach this? (the tracker): for a place that `track` reaches now, what its logic counted on: one set of
+// the items in hand that is enough (each item not needed taken away, until every one left is), and the tricks it
+// needs (Paper Cut's open world, at the tricks level). Each held item once, with how many copies count (the
+// Progressive Hammer's 2: the Ultra Hammer; Crystal Stars by kTtydRandoStars, given as one "stars" entry).
+struct Why {
+  bool logic = false;     // the seed has logic (else every place counts as reachable: no reason to give)
+  bool reachable = false; // reachable now (found places too: the reason it was)
+  std::vector<std::pair<int64_t, int>> items; // Archipelago item id (0: Crystal Stars), copies
+  std::vector<std::string> tricks;            // pcTricks' names
+};
+Why why(const Options& options, const std::vector<Placement>& placements, const std::vector<int64_t>& held,
+        const std::vector<int>& found, int location);
 
 // The chapter gates (kEntranceGates, Paper Cut's open world): the gate the
 // pipe of gate `gate` leads to (0 tik_02's, chapter 1; 1 tik_03's, 2;

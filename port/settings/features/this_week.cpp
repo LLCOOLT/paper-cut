@@ -15,6 +15,7 @@
 #include "port/date_seed.h"
 #include "port/detach.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/http.h"
 #include "port/party.h"
 #include "port/playbill.h"
@@ -128,7 +129,7 @@ void readBest() {
 }
 
 void writeBest() {
-  if (FILE* f = portFopen(bestPath().c_str(), "w")) {
+  if (FILE* f = portFileWriteOpen(bestPath().c_str(), "w")) { // (to .tmp, renamed over it once whole)
     std::fprintf(f, "# Paper Cut: This week's bests (Modes > This week)\n");
     if (sBest.raidWeek >= 0) {
       std::fprintf(f, "raid %d %d %u\n", sBest.raidWeek, sBest.raidTurns, sBest.raidFrames);
@@ -139,7 +140,7 @@ void writeBest() {
     if (sBest.streakDay != 0) {
       std::fprintf(f, "streak %u %d %d %d\n", sBest.streakDay, sBest.streakDays, sBest.streakBest, sBest.graceWeek);
     }
-    std::fclose(f);
+    portFileWriteClose(f, bestPath().c_str()); // (a full disk keeps the old file)
   }
 }
 
@@ -188,7 +189,7 @@ std::string raidBest(const char* (*tr)(const char*)) {
   std::lock_guard<std::mutex> lock(sBestLock);
   readBest();
   if (sBest.raidWeek != portRaidWeek()) {
-    return tr("Not beaten yet");
+    return tr("Not yet"); // (short: on its row's own line in the Start menu)
   }
   char text[64];
   std::snprintf(text, sizeof(text), tr("%d turns (%s)"), sBest.raidTurns, mmss(sBest.raidFrames).c_str());
@@ -199,7 +200,7 @@ std::string dailyBest(const char* (*tr)(const char*)) {
   std::lock_guard<std::mutex> lock(sBestLock);
   readBest();
   if (sBest.dailyDate != portDailyToday()) {
-    return tr("Not finished yet");
+    return tr("Not yet"); // (short: on its row's own line in the Start menu)
   }
   return mmss(sBest.dailyFrames);
 }

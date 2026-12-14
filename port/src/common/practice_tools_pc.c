@@ -12,6 +12,7 @@
 #include "driver/msgdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
+#include "evt/evt_yuugijou.h"
 #include "mario/mario.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
@@ -276,8 +277,12 @@ static BattleUnit* battleMario(void) {
 }
 
 int portPracticeStat(int which) {
-    s16* f = portPracticeInGame() ? statField(pouchGetPtr(), which) : NULL;
+    s16* f;
     BattleUnit* u;
+    if (which == PORT_STAT_PIANTA_TOKENS) {
+        return portPracticeInGame() && yuwp != NULL ? (int)yuwp->tokens : 0;
+    }
+    f = portPracticeInGame() ? statField(pouchGetPtr(), which) : NULL;
     if (f != NULL && (which == PORT_STAT_HP || which == PORT_STAT_FP) && (u = battleMario()) != NULL) {
         return which == PORT_STAT_HP ? u->currentHp : u->currentFp;
     }
@@ -288,6 +293,15 @@ void portPracticeSetStat(int which, int value) {
     PouchData* p;
     BattleUnit* u;
     s16* f;
+    if (which == PORT_STAT_PIANTA_TOKENS) {
+        if (portPracticeCanEdit() && yuwp != NULL) {
+            const int clamped = value < 0 ? 0 : (value > 99999 ? 99999 : value);
+            yuwp->tokens = (s32)clamped;
+            yuwp->dispTokens = (u32)clamped;
+            portPracticeTaint();
+        }
+        return;
+    }
     if (!portPracticeCanEdit() || (f = statField(p = pouchGetPtr(), which)) == NULL) {
         return;
     }
@@ -319,7 +333,8 @@ void portPracticeSetStat(int which, int value) {
 
 int portPracticeStatByName(const char* name) {
     static const char* const kNames[PORT_STAT_COUNT] = {"coins", "hp",    "maxhp", "fp",         "maxfp",  "bp",
-                                                        "sp",    "maxsp", "level", "starpoints", "pieces", "shines"};
+                                                        "sp",    "maxsp", "level", "starpoints", "pieces", "shines",
+                                                        "tokens"};
     int i;
     for (i = 0; name != NULL && i < PORT_STAT_COUNT; i++) {
         if (strcmp(name, kNames[i]) == 0) {

@@ -41,6 +41,10 @@ const char* portTrackerPlaceName(int area, int i);
 /* the room it is in (the apworld's name before the colon) */
 const char* portTrackerPlaceRoom(int area, int i);
 int portTrackerPlaceState(int area, int i);
+/* Why can I reach this? What the seed's logic counted on for the place (a reachable or found one): "Reachable
+ * with: Yoshi, Super Hammer." and the tricks it needs, "Trick: ...". NULL while it is worked out (a moment, on a
+ * thread of its own: ask again next frame) or with no logic. game: in the game's encoding (its font), else UTF-8. */
+const char* portTrackerPlaceWhy(int area, int i, int game);
 /* all areas: the total, and the found and reachable counts out */
 int portTrackerTotals(int* found, int* reachable);
 

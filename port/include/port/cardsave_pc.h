@@ -78,6 +78,12 @@ void portCardSlotExtraSet(int slot, const char* text);
 int portCardSlotId(int slot, char* out, int size);
 /* The block from a slot image (NULL when it has none). */
 const char* portCardImageExtra(const uint8_t* image);
+/* The block kept for slot put into a slot image made from the game (portCardSnapshot: quick resume's and the
+ * crash-safe snapshots), as a save's image has it: a Continue from one keeps the file's id and settings. */
+void portCardImagePutExtra(int slot, uint8_t* image);
+/* A slot image's block taken out (online: the host hand-off's save, which another player's game loads; the block
+ * is this player's own, its file id, per-file settings, mod notes and relay names, never another game's) */
+void portCardImageDropExtra(uint8_t* image);
 /* cardmgr's calls: a save into slot (cardWrite), a copy (cardCopy), an erase,
  * a slot loaded into the game (cardCopy2Main) and a slot put in place
  * without the card (portCardLoadSlotImage: quick resume, warps, whose load

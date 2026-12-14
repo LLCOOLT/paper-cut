@@ -5,6 +5,7 @@
 #include "port/wrapped.h"
 #include "port/statesync.h"
 #include "port/postgame_extra.h"
+#include "port/world_people.h"
 #include "port/playbill.h"
 #include "port/hook_list.h"
 #include "port/mod_host.h"
@@ -27,7 +28,9 @@ PORT_HOOK_LIST
 
 /* --- texts ---------------------------------------------------------------- */
 
-#define TEXT_LISTS 16
+/* (17 features add lists now; at 16 the last to come, the Box Office usher's (added at its first frame), was dropped
+   and his talk's choice read "No messages.", placement rows place_gor_03) */
+#define TEXT_LISTS 32
 static struct {
     const PortPgText* texts;
     int count;
@@ -36,7 +39,7 @@ static int sListCount;
 static int sTextsLang = -2, sTextsOnline = -1;
 
 const char* portPgTr(const char* english) {
-    if (portStateSyncLinked() || portReplayActive() || (portTrLanguage() == 5 && PORT_GAME_ID[3] != 'J')) {
+    if (portStateSyncOn() || portReplayActive() || (portTrLanguage() == 5 && PORT_GAME_ID[3] != 'J')) {
         return english;
     }
     /* (a game message: the pick's name is put in once, by msgSearch as it is looked up; portTr's
@@ -103,7 +106,27 @@ void portPgAddTexts(const PortPgText* texts, int count) {
         sLists[sListCount].count = count;
         sListCount++;
         sTextsLang = -2; /* set at the next frame */
+    } else {
+        printf("[postgame] text lists full (%d): %s and the rest of its list not set\n", TEXT_LISTS,
+               count > 0 && texts != NULL ? texts[0].tag : "?");
+        fflush(stdout);
     }
+}
+
+int portPgRestoreText(const char* tag) {
+    int l, i;
+    if (tag == NULL) {
+        return 0;
+    }
+    for (l = 0; l < sListCount; l++) {
+        for (i = 0; i < sLists[l].count; i++) {
+            if (strcmp(sLists[l].texts[i].tag, tag) == 0) {
+                setOne(&sLists[l].texts[i]);
+                return 1;
+            }
+        }
+    }
+    return 0;
 }
 
 /* --- tests ----------------------------------------------------------------- */
@@ -144,7 +167,7 @@ static void msgTest(void) {
 
 static void frameHook(void) {
     const int lang = portTrLanguage();
-    const int online = portStateSyncLinked() || portReplayActive();
+    const int online = portStateSyncOn() || portReplayActive();
     if (lang != sTextsLang || online != sTextsOnline) {
         sTextsLang = lang;
         sTextsOnline = online;
@@ -169,5 +192,6 @@ void portPostgameExtraInit(void) {
     portCurtainInit(); /* the curtain call and the Wrapped card (port/include/port/wrapped.h) */
     portNpcTattlesRegister(); /* (Goombella's Tattles of our NPCs: everyone's, not only the post-game's) */
     portTattlesPlusInit();    /* (the Lab tattles_plus: port/include/port/tattles_plus.h) */
+    portWorldPeopleInit();    /* (the guide, the partners at home, the album, the heads-up, field studies) */
     portModHostAddHook(1, kSlot_marioStMain, (void*)frameHook);
 }

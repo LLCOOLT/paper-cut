@@ -36,6 +36,13 @@ bool portGameName(const std::string& text, void*& out, std::string& why) {
     scope = text.substr(0, c);
     name = text.substr(c + 2);
   }
+  // "rel/file::name": a REL's file's (a code mod's import names a REL's data so: the same file name, gor_01's
+  // goods_list, can be in more than one REL, and the same static in more than one of a REL's files)
+  std::string scopeRel;
+  if (const size_t slash = scope.find('/'); slash != std::string::npos) {
+    scopeRel = scope.substr(0, slash);
+    scope = scope.substr(slash + 1);
+  }
   if (scope.empty()) {
     if (void* p = findExport(name)) {
       out = p;
@@ -57,7 +64,7 @@ bool portGameName(const std::string& text, void*& out, std::string& why) {
     // a REL's globals: rel_<rel>__name (once per REL)
     if (inRel && rel != lastRel) {
       lastRel = rel;
-      if (scope.empty() || scope == rel) {
+      if ((scope.empty() || scope == rel || !scopeRel.empty()) && (scopeRel.empty() || scopeRel == rel)) {
         if (void* p = findExport("rel_" + rel + "__" + name)) {
           hits.push_back({rel, p});
         }
@@ -68,7 +75,7 @@ bool portGameName(const std::string& text, void*& out, std::string& why) {
     }
     const size_t slash = path.rfind('/');
     const std::string stem = path.substr(slash + 1, path.size() - slash - 3); // gor_01.c -> gor_01
-    if (!scope.empty() && scope != stem && scope != rel) {
+    if ((!scope.empty() && scope != stem && scope != rel) || (!scopeRel.empty() && scopeRel != rel)) {
       continue;
     }
     std::string id = path.substr(0, path.size() - 2);
@@ -83,7 +90,7 @@ bool portGameName(const std::string& text, void*& out, std::string& why) {
       hits.push_back({stem, *static_cast<void* const*>(p)});
     }
   }
-  if (hits.empty() && !scope.empty()) {
+  if (hits.empty() && !scope.empty() && scopeRel.empty()) {
     // file::name of a global (no static there): the global, wherever it is
     // (a REL's carries the REL's prefix, not the file's)
     std::string ignored;

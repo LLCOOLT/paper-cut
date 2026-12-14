@@ -6,6 +6,7 @@
 // default; those that change play are locked by Console-accurate and kept
 // out of online sessions and replays by the game side.
 #include "port/postgame_extra.h"
+#include "port/b2_adventure.h"
 #include "../settings_ui.h"
 #include "port/companion_menu.h"
 #include "port/pause_forms.h"
@@ -29,9 +30,9 @@ void say(int ok, const char* why, const char* done) {
 // --- Whacka and the Pit Mover ---
 
 void pitSection(int inGame) {
-  ImGui::TextWrapped("%s", portTr("Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials "
-                                  "for a fight of his own. Each win gives a Whacka Bump, and after the first the "
-                                  "Whacka on Keelhaul Key never runs out of bumps."));
+  ImGui::TextWrapped("%s", portTr("Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, "
+                                  "Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each "
+                                  "win gives a Whacka Bump."));
   if (!inGame) {
     return;
   }
@@ -146,6 +147,14 @@ int medalRows(PortPauseRow* out, int max) {
   return n;
 }
 
+// Prince Mush's Exhibition Match, once his challenge has come (port/include/port/b2_adventure.h)
+constexpr int kMushRow = 1003;
+
+PortPauseRow mushRow() {
+  return portPauseRow("Prince Mush", "The Glitz Pit's first champion. Superguard his hits to break his stance.",
+                      nullptr, kMushRow, PORT_PAUSE_ROW_CONFIRM);
+}
+
 int exhibitionRows(PortPauseRow* out, int max) {
   int n = 0;
   if (portExhibitionMedalsOn()) {
@@ -157,6 +166,9 @@ int exhibitionRows(PortPauseRow* out, int max) {
     if (n < max) {
       out[n++] = portPauseRow("Nighttail", "After the credits: a super-boss in the Palace of Shadow.", nullptr, 1001,
                               portNighttailOpen() ? PORT_PAUSE_ROW_CONFIRM : PORT_PAUSE_ROW_DIM);
+    }
+    if (n < max && portPrinceMushOpen()) {
+      out[n++] = mushRow();
     }
     return n;
   }
@@ -170,6 +182,9 @@ int exhibitionRows(PortPauseRow* out, int max) {
   }
   if (n < max) {
     out[n++] = portPauseRow("Exhibition matches", nullptr, nullptr, -1, PORT_PAUSE_ROW_HEADING);
+  }
+  if (n < max && portPrinceMushOpen()) {
+    out[n++] = mushRow();
   }
   for (int i = 0; i < portExhibitionCount() && n < max; i++) {
     if (portExhibitionOpen(i)) {
@@ -206,6 +221,9 @@ const char* exhibitionAct(int id, int dir) {
     ok = portChampionStart(&why);
   } else if (id == 1001) {
     ok = portNighttailStart(&why);
+  } else if (id == kMushRow) {
+    ok = portPrinceMushOpen() && portExhibitionMushStart();
+    why = "Not now: start it in the field, with no other fight on.";
   } else {
     ok = portExhibitionStart(id, &why);
   }
@@ -286,8 +304,8 @@ struct Register {
   Register() {
     portSettingsDeclare("pg_pit_whacka", 0, 0, 1);
     portSettingsAddToggle(kTab, "Whacka in the Pit",
-                          "Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight "
-                          "of his own; a Whacka Bump for each win. Not online.",
+                          "Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 "
+                          "Trials' 100th floor; a Whacka Bump for each win. Not online.",
                           kPlay, "pg_pit_whacka", "whacka pit 100 trials boss bump post game");
     portSettingsAddSection(kTab, "Pit Mover", nullptr, 0, pitSection, "pit mover 50th floor whacka post game");
     portPauseAddForm(&kPitForm);

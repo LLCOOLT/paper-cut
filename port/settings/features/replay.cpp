@@ -28,6 +28,7 @@
 //   ("VERS", u32 8, u32 format, u32 logic: port/include/port/replay_compat.h;
 //   files before 0.6.0 have none, and are known by their version string).
 #include "../../archipelago/ttyd_rando.h"
+#include "port/mem_guard.h"
 #include "port/boards.h"
 #include "port/labs.h"
 #include "port/translations.h"
@@ -115,7 +116,7 @@ constexpr const char* kOnSince[] = {"luigi_high_jump"};
 using portfile::readFile;
 
 bool writeFile(const std::string& path, const std::string& data) {
-  return SDL_SaveFile(path.c_str(), data.data(), data.size());
+  return portfile::writeAll(path, data); // (whole or not at all: a full disk keeps the old file)
 }
 
 // "key=value" lines -> key -> value
@@ -669,9 +670,10 @@ void beginRecording() {
     sRec.start = sRec.save.empty() ? 0 : 1;
   }
   // a leaderboard run's (boards.cpp): armed now, so its start comes on the same frame in the playback
-  if (const char* board = SDL_getenv("TTYD_BOARD_RUN"); board != nullptr && board[0] >= '0' &&
-                                                        board[0] < '0' + PORT_BOARD_COUNT) {
-    sRec.board = board[0] - '0';
+  // (its number in full: the chapter boards are 8 and on, past one digit)
+  if (const char* board = SDL_getenv("TTYD_BOARD_RUN"); board != nullptr && board[0] >= '0' && board[0] <= '9' &&
+                                                        std::atoi(board) < PORT_BOARD_COUNT) {
+    sRec.board = std::atoi(board);
     portBoardRunArm(sRec.board);
   }
   portLockstepBegin(static_cast<long long>(sRec.base));
@@ -767,7 +769,7 @@ bool beginPlayback(const char* path, bool race = false) {
     // randomizer applied: this only makes sure, for the open world's new files)
     portRandoSettingsForRun(sPlay.rando);
   }
-  portSettingsHoldSaves(1); // nothing of it saved to this player's settings.txt
+  portSettingsHoldSavesFor(PORT_HOLD_SAVES_REPLAY, 1); // nothing of it saved to this player's settings.txt
   portSettingsApply();
   // its card, in a folder of the playback's own
   const std::string base = playDir();
@@ -1392,6 +1394,7 @@ void frame(int pageOpen) {
   if (portReplayRecording() && sStopAt != nullptr && portReplayFrame() >= static_cast<unsigned>(std::atoi(sStopAt))) {
     const bool saved = !stopAndSave().empty();
     if (sExit) {
+      portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
       std::_Exit(saved ? 0 : 4); // a recording that couldn't be saved fails the test
     }
   }
@@ -1409,6 +1412,7 @@ void frame(int pageOpen) {
                    " " + path;
       }
       if (sExit) {
+        portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
         std::_Exit(path.empty() ? 4 : 0);
       }
     }
@@ -1440,6 +1444,7 @@ void frame(int pageOpen) {
     const int splits = portGhostDelta(&delta);
     std::printf("[ghost] test: done (%d splits, the last %+.2f s)\n", splits, static_cast<double>(delta));
     std::fflush(stdout);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0);
   }
   if (portVideoExporting()) {
@@ -1453,6 +1458,7 @@ void frame(int pageOpen) {
   if (portReplayPlaying() && sExit && portReplayFinished()) {
     std::printf("[replay] test: done\n");
     std::fflush(stdout);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(portReplayOutOfStep() >= 0 ? 3 : 0);
   }
   if (portReplayPlaying() && portReplayStopAsked() && !sLeaving) {

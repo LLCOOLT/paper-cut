@@ -257,16 +257,20 @@ static void battleFrame(void) {
  * boxes a two-line notice at the top reaches down to the wheel's top too */
 static void battlePost(void) {
     char text[512];
+    int titled = PORT_UI_TITLED; /* (the label on the window's blue title tab, as the other titled notices) */
     if (sBattleAsk > 0 && portModeLeaveLabel() != NULL) {
         snprintf(text, sizeof(text), "%s\n%s", portUiGameText(portModeLeaveLabel()),
                  portUiGameText(sAskMouse ? "Click here to leave, or wait to play on."
                                           : "Press {START} again to leave, or wait to play on."));
+    } else if (sSaidFrames > 0 && sSaid != NULL && portModeLeaveName() != NULL) {
+        snprintf(text, sizeof(text), "%s\n%s", portUiGameText(portModeLeaveName()), portUiGameText(sSaid));
     } else if (sSaidFrames > 0 && sSaid != NULL) {
         snprintf(text, sizeof(text), "%s", portUiGameText(sSaid));
+        titled = 0;
     } else {
         return;
     }
-    portUiPostNotice("mode-leave", PORT_UI_AT_BOTTOM, PORT_UI_SOUND, text);
+    portUiPostNotice("mode-leave", PORT_UI_AT_BOTTOM, PORT_UI_SOUND | titled, text);
 }
 
 void portModeLeaveInit(void) {

@@ -1,6 +1,7 @@
 // The "Randomizer" tab (port/archipelago/ttyd_rando.h, docs/RANDOMIZER.md):
 // the built-in item randomizer's seed and what it shuffles, for the next
 // start's game; what this run's game was given.
+#include "port/labs.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "../../archipelago/ttyd_ap.h"
@@ -8,7 +9,9 @@
 #include "port/open_world.h"
 #include "../../archipelago/rando_gen.h"
 #include "port/rando_tracker.h"
+#include "port/pm64.h"
 #include "port/sound_shuffle.h"
+#include "../code_cards.h"
 #include "../settings_ui.h"
 #include "port/offscreen.h"
 #include <SDL3/SDL.h>
@@ -60,6 +63,32 @@ void spoilerFolderRow() {
 #else
 void spoilerFolderRow() {}
 #endif
+// The open world's goal kind: the Crystal Stars, or a Shine Sprite hunt (Experimental "shine_hunt")
+void shineHuntRow(PortRandoSettings* s, bool& changed) {
+  if (!portLabOn("shine_hunt")) {
+    return;
+  }
+  int steps = s->shineGoal >= 0 && s->shineGoal <= PORT_RANDO_SHINE_STEPS ? s->shineGoal : 0;
+  char shown[64];
+  if (steps == 0) {
+    std::snprintf(shown, sizeof(shown), "%s", portTr("Off"));
+  } else {
+    std::snprintf(shown, sizeof(shown), portTr("%d Shine Sprites"), steps * PORT_RANDO_SHINES_PER_STEP);
+  }
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.0f);
+  if (ImGui::SliderInt(portTrLabel("Shine Sprite hunt"), &steps, 0, PORT_RANDO_SHINE_STEPS, shown,
+                       ImGuiSliderFlags_NoInput)) {
+    s->shineGoal = steps;
+    changed = true;
+  }
+  if (portExperimental("shine_hunt")) {
+    ImGui::SameLine();
+    ImGui::TextDisabled("(%s)", portTr(PORT_EXPERIMENTAL_WORD));
+  }
+  hint("A goal of Shine Sprites instead of Crystal Stars: this many, found anywhere, open the Thousand-Year Door. "
+       "The logic places them so that many can be reached first; spent ones still count.");
+}
+
 char sPresetName[48];
 char sPaste[96];
 std::string sPasteNote;
@@ -148,6 +177,8 @@ void presetRows(PortRandoSettings* s, bool& changed) {
   const char* link = portRandoPermalink();
   ImGui::TextWrapped("%s", link);
   if (ImGui::Button(portTrLabel("Copy the permalink"))) ImGui::SetClipboardText(link);
+  portui::sameLineOrButton(portTrLabel("Show as a picture"));
+  codecard::button("permalink", [] { return std::string(portRandoPermalink()); }); // (code_cards.h)
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18.0f);
   ImGui::InputText(portTrLabel("Paste a permalink"), sPaste, sizeof(sPaste));
   portui::sameLineOrButton(portTrLabel("Use it"));
@@ -170,6 +201,7 @@ void presetRows(PortRandoSettings* s, bool& changed) {
 // in play shuffled, by area, with a search box
 char sSearch[64];
 int sTrackerFrame = -1000;
+int sWhyPicked = -1; // the place whose reason is shown (its area * 10000 + its index), -1 none
 
 bool matches(const char* text, const char* needle) {
   if (needle[0] == '\0') return true;
@@ -230,13 +262,25 @@ void trackerRows(int inGame) {
     if (!ImGui::TreeNode(head)) continue;
     for (int i : shown) {
       const int state = portTrackerPlaceState(a, i);
+      // a place picked (a click, a tap, A): why it can be reached, under it (Why can I reach this?)
+      const int key = a * 10000 + i;
+      char label[200];
+      std::snprintf(label, sizeof(label), "%s: %s###place%d", portTrackerPlaceRoom(a, i), portTrackerPlaceName(a, i),
+                    key);
       ImGui::PushStyleColor(ImGuiCol_Text, colors[state >= 0 && state <= 2 ? state : 0]);
-      ImGui::BulletText("%s: %s", portTrackerPlaceRoom(a, i), portTrackerPlaceName(a, i));
+      if (ImGui::Selectable(label, sWhyPicked == key)) sWhyPicked = sWhyPicked == key ? -1 : key;
       ImGui::PopStyleColor();
+      if (sWhyPicked == key && portTrackerHasLogic()) {
+        const char* why = portTrackerPlaceWhy(a, i, 0);
+        ImGui::Indent();
+        ImGui::TextWrapped("%s", why != nullptr ? why : portTr("Working out why..."));
+        ImGui::Unindent();
+      }
     }
     ImGui::TreePop();
   }
-  hint("Green: reachable now with what Mario holds. Red: not yet. Grey: found. Place names are the TTYD apworld's.");
+  hint("Green: reachable now with what Mario holds. Red: not yet. Grey: found. Pick a place to see what the logic "
+       "counted on to reach it. Place names are the TTYD apworld's.");
 }
 
 // The sound editor (port/include/port/sound_shuffle.h): music or sound effects
@@ -362,6 +406,14 @@ void section(int inGame) {
        "stock: the shops' items swap shelves among all the shops, each at its new item's own price (badges stay "
        "out: a shop would sell one again and again). Mystery items: an item lying in a place shows as a Mystery "
        "until it is picked up.");
+  box("Partner moves", s->moves);
+  hint("Each partner's Super and Ultra rank moves wait at places around the world instead, so Rally Wink can come "
+       "early or late. Merlon's ranks still raise HP and power.");
+  if (s->pm64 != 0 || (!s->openWorld && portPm64Linked() != 0)) {
+    box("PM64 partners", s->pm64);
+    hint("PM64 partners: eight places whose item is filler each hold one of the Paper Mario 64 partners, who joins "
+         "once that place is found (the place still gives its item). Not in Paper Cut's open world.");
+  }
   box("Paper Cut's open world: chapters 1 to 8 in any order", s->openWorld);
   if (s->openWorld) {
     hint("Key items and partners move too (Koops, Flurrie, Yoshi, Vivian, Bobbery, the curses, the keys, the "
@@ -371,17 +423,24 @@ void section(int inGame) {
          "whatever order they allow. Rogueport's own scenes follow how many chapters are done. No mod needed. It "
          "is the file's, not the run's: each new file started while this is on takes the seed (the file keeps "
          "it), and other files stay as they are. Badges, items or Star Pieces must be shuffled too.");
-    int goal = s->openGoal > 0 && s->openGoal < 7 ? s->openGoal : 7;
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.0f);
-    if (ImGui::SliderInt(portTrLabel("Crystal Stars for the goal"), &goal, 1, 7)) {
-      s->openGoal = goal >= 7 ? 0 : goal;
-      changed = true;
+    shineHuntRow(s, changed);
+    if (s->shineGoal == 0 || !portLabOn("shine_hunt")) {
+      int goal = s->openGoal > 0 && s->openGoal < 7 ? s->openGoal : 7;
+      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.0f);
+      if (ImGui::SliderInt(portTrLabel("Crystal Stars for the goal"), &goal, 1, 7)) {
+        s->openGoal = goal >= 7 ? 0 : goal;
+        changed = true;
+      }
+      hint("The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a "
+           "notice says when they are, and the Thousand-Year Door opens with them (chapter 8, the palace, leads to "
+           "the end). The others may need items that lie past the goal.");
     }
-    hint("The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a "
-         "notice says when they are, and the Thousand-Year Door opens with them (chapter 8, the palace, leads to "
-         "the end). The others may need items that lie past the goal.");
     if (portOpenOn() && portOpenFileGoal() > 0) {
       ImGui::TextWrapped(portTr("This file's goal: %d Crystal Stars"), portOpenFileGoal());
+    }
+    if (portOpenOn() && portOpenFileShineGoal() > 0) {
+      ImGui::TextWrapped(portTr("This file's goal: %d Shine Sprites (%d found)"), portOpenFileShineGoal(),
+                         portOpenShinesFound());
     }
     box("Shuffle the chapter gates", s->gates);
     hint("The sewers' four chapter pipes (to Petal Meadows, Boggly Woods, Twilight Town and Fahr Outpost) lead to "

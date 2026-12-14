@@ -40,16 +40,17 @@ static void* grow(void* p, size_t* cap, size_t need, size_t size) {
     if (need <= *cap) {
         return p;
     }
-    *cap = *cap < 64 ? 64 : *cap * 2;
-    if (*cap < need) {
-        *cap = need;
+    size_t nextCap = *cap < 64 ? 64 : *cap * 2;
+    if (nextCap < need) {
+        nextCap = need;
     }
-    p = realloc(p, *cap * size);
-    if (p == NULL) {
+    void* next = realloc(p, nextCap * size);
+    if (next == NULL) {
         fprintf(stdout, "[replay] out of memory\n");
         abort();
     }
-    return p;
+    *cap = nextCap;
+    return next;
 }
 
 static void clearAll(void) {

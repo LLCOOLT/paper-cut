@@ -8,6 +8,7 @@
 #include "port/directors_cut.h"
 #include "port/menu_buttons.h"
 #include "port/menu_tap.h"
+#include "port/players.h" /* the picks taking turns: who plays */
 #include "port/modes.h"
 #include "port/platform.h"
 #include "port/replay.h"
@@ -180,10 +181,51 @@ static int same(const RoguePick* a, const RoguePick* b) {
     return a->kind == b->kind && a->id == b->id;
 }
 
+/* the picks taking turns: with three or four players, each draft's pick is the next player's (a port, 0-3), in seat
+   order; with one or two, Mario's player's as ever */
+static int sPicker;
+static unsigned sDrafts;
+static int sMirrorSeat = 1, sMirrorMine; /* a guest's mirror: the seat that picks, and whether it is this guest's */
+static const char* const kSeatTag[4] = {"1P", "2P", "3P", "4P"};
+
+static int pickerNext(void) {
+    int ports[4], n = 0, p;
+    for (p = 0; p < 4; p++) {
+        if (portCoopPlayerHere(p)) {
+            ports[n++] = p;
+        }
+    }
+    return n >= 3 ? ports[sDrafts++ % (unsigned)n] : 0;
+}
+
+int rogueDraftPicker(void) {
+    return sUp ? sPicker : 0;
+}
+
+void rogueDraftMirrorPicker(int seat, int mine) {
+    sMirrorSeat = seat >= 1 && seat <= 4 ? seat : 1;
+    sMirrorMine = mine;
+}
+
+/* who picks, over the draft (only while the picks take turns) */
+static void pickerNotice(int port) {
+    static char sText[64];
+    if (port < 0 || port > 3 || (port == 0 && portCoopPlayers() < 3)) {
+        return;
+    }
+    snprintf(sText, sizeof(sText), portTrGame("%s picks this reward."), kSeatTag[port]);
+    portUiPostNotice("rogue-picker", PORT_UI_AT_TOP, 0, sText);
+}
+
 void rogueDraftOpen(unsigned seed, int floor, int floors, int difficulty, int wantPartner) {
     PortSeedRand r;
     int n = 0, tries = 0, i;
     (void)floors;
+    sPicker = pickerNext();
+    if (sPicker != 0) {
+        printf("[rogue] the picks take turns: player %d picks this one\n", sPicker + 1);
+        fflush(stdout);
+    }
     portSeedRandInit(&r, seed ^ (unsigned)(floor * 0x9E3779B1u) ^ 0xD1u);
     sMode = sNextMode;
     sUp2 = sNextUp;
@@ -728,11 +770,13 @@ void rogueDraftFrame(void) {
         dispEntry(CAMERA_2D, 900.0f, 1, draftDisp, NULL);
         return;
     }
-    trg = portMenuButtons(0, keyGetButtonTrg(0)); /* (the controller's own confirm: port/include/port/menu_buttons.h) */
+    /* (the picking player's controller: Mario's, or with three or four players whoever's turn it is) */
+    trg = portMenuButtons(sPicker, keyGetButtonTrg((u32)sPicker)); /* (its own confirm: port/menu_buttons.h) */
     /* the stick turns the cursor as the d-pad does (the keyboard's arrows and WASD are the stick: they had no
        way to the other choices) */
-    trg |= ((keyGetDirTrg(0) & DEMO_STICK_LEFT) ? PAD_BUTTON_LEFT : 0u) |
-           ((keyGetDirTrg(0) & DEMO_STICK_RIGHT) ? PAD_BUTTON_RIGHT : 0u);
+    trg |= ((keyGetDirTrg((u32)sPicker) & DEMO_STICK_LEFT) ? PAD_BUTTON_LEFT : 0u) |
+           ((keyGetDirTrg((u32)sPicker) & DEMO_STICK_RIGHT) ? PAD_BUTTON_RIGHT : 0u);
+    pickerNotice(sPicker);
     if (trg & PAD_BUTTON_LEFT) {
         sCursor = (sCursor + sCount - 1) % sCount;
         portUiSfx(PORT_UI_SFX_MOVE);
@@ -862,6 +906,9 @@ void rogueDraftMirror(const RoguePick* in, int count, int floor, int cursor, int
     if (sUp) {
         return; /* (a draft of this game's own: never a mirror over it) */
     }
+    if (sMirrorMine && up && sMirrorUp && floor == sFloor) {
+        cursor = sCursor; /* (this guest picks: its own cursor stands, not the host's echo of it) */
+    }
     sMirrorUp = up;
     sFloor = floor;
     sSkip = 3 + floor / 3; /* (the host's skip, as its draft's) */
@@ -882,7 +929,27 @@ int rogueDraftMirrorFrame(void) {
     if (!sMirrorUp || sUp) {
         return -1;
     }
-    /* (a controller already plays the host's controller 1 for Mario's player: only a click or a tap here) */
+    /* (a controller already plays the host's controller 1 for Mario's player: only a click or a tap here; a guest in
+       another seat whose turn it is to pick: its own controller too) */
+    pickerNotice(sMirrorSeat - 1);
+    if (sMirrorMine && sMirrorSeat != 1) {
+        u32 trg = portMenuButtons(0, keyGetButtonTrg(0));
+        trg |= ((keyGetDirTrg(0) & DEMO_STICK_LEFT) ? PAD_BUTTON_LEFT : 0u) |
+               ((keyGetDirTrg(0) & DEMO_STICK_RIGHT) ? PAD_BUTTON_RIGHT : 0u);
+        if (trg & PAD_BUTTON_LEFT) {
+            sCursor = (sCursor + sCount - 1) % sCount;
+            portUiSfx(PORT_UI_SFX_MOVE);
+        } else if (trg & PAD_BUTTON_RIGHT) {
+            sCursor = (sCursor + 1) % sCount;
+            portUiSfx(PORT_UI_SFX_MOVE);
+        } else if (trg & PAD_BUTTON_A) {
+            portUiSfx(PORT_UI_SFX_OK);
+            return sCursor;
+        } else if ((trg & PAD_BUTTON_B) && sSkip > 0) {
+            portUiSfx(PORT_UI_SFX_BACK);
+            return sCount; /* (the skip) */
+        }
+    }
     point = portMenuPoint(&gx, &gy);
     {
         float kx0, ky0, kx1, ky1;

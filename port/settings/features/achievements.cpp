@@ -7,6 +7,7 @@
 // icon (the game's own, from icon.tpl), a progress bar for the counted ones,
 // and secrets kept as "???" until earned. Paper Mario 64's show only with a ROM.
 #include "../launcher_shot.h"
+#include "port/achievements.h"
 #include "port/cosmetics.h"
 #include "port/practice.h"
 #include "port/settings.h"
@@ -18,6 +19,9 @@
 #include <cstdio>
 #include <map>
 #include <vector>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 bool portCosmeticsDecode(const PortTexInfo& t, std::vector<uint8_t>& out); // cosmetics.cpp
 ImTextureID portAchievementIconTexture(int i);
@@ -148,6 +152,18 @@ void list(int) {
     ImGui::Text(portTr("%s: %d of %d earned"), file, all.earned, all.shown);
     ImGui::ProgressBar(all.shown > 0 ? static_cast<float>(all.earned) / static_cast<float>(all.shown) : 0.f,
                        ImVec2(-1.f, ImGui::GetFontSize() * 0.5f), "");
+    // the points, and Beaten (the story's rows and the ending) and Mastered (all but the bonus ones), as
+    // Recomp Achievements counts them
+    int total = 0;
+    const int points = portAchievementPointsEarned(&total);
+    ImGui::TextDisabled(portTr("%d of %d points"), points, total);
+    if (portAchievementsMastered()) {
+      ImGui::SameLine();
+      ImGui::TextColored(kGold, "%s", portTr("Mastered"));
+    } else if (portAchievementsBeaten()) {
+      ImGui::SameLine();
+      ImGui::TextColored(kGold, "%s", portTr("Game beaten"));
+    }
   } else {
     ImGui::TextDisabled("%s", portTr("Load a save file to keep its achievements."));
   }
@@ -175,6 +191,15 @@ void list(int) {
   ImGui::EndTabBar();
 }
 
+// RecompLauncher runs on computers and Android: no row for it on iPhone, iPad or the web
+int recompShown() {
+#if defined(__EMSCRIPTEN__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+  return 0;
+#else
+  return 1;
+#endif
+}
+
 struct Register {
   Register() {
     portPracticeDeclare();
@@ -182,6 +207,14 @@ struct Register {
                           "Earn achievements for what each save file has done, with a small notice for each. Kept "
                           "beside your saves, not in them.",
                           0, "achievements", "achievements trophies progress completion");
+    // Recomp Achievements (port/src/common/recomp_ach_pc.c): on, and inert unless RecompLauncher started the game;
+    // only event names and board values, only to RecompLauncher's own local pipe
+    portSettingsDeclare("achievements_recomp", 1, 0, 1);
+    portSettingsAddToggle(kTab, "Recomp Achievements",
+                          "When RecompLauncher starts Paper Cut, it gets the achievements you earn (just their ids) "
+                          "for its list, Beaten, Mastered and leaderboards.",
+                          0, "achievements_recomp", "recomp achievements recomplauncher beaten mastered leaderboards");
+    portSettingsSetShown("achievements_recomp", recompShown);
     portSettingsAddSection(kTab, "This file", nullptr, PORT_SETTING_IN_GAME, list,
                            "achievements list progress star pieces recipes badges tattle pit battle multiplayer "
                            "co-op paper mario 64 secrets");

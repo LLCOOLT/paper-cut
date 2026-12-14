@@ -43,7 +43,7 @@
  * (39b, 70, 72; gm_achv_chapter5) ran into him and stuck; now against the west building's wall, x -320, z -40..100.) */
 #define USHER_X (-295)
 #define USHER_Y 0
-#define USHER_Z 25
+#define USHER_Z 95 /* (at z 25 the parlor's customer at -283 0 -60 stood behind him as the camera looks, 12-05) */
 /* the Box Office on the Start menu's Modes tab: its strip page and its row (port/settings/features/mode_pages.cpp
  * kPages; port/include/port/menu3.h) */
 #define BOX_OFFICE_PAGE "Daily"
@@ -52,7 +52,7 @@
 #define BOX_OFFICE_ROW "Modes/Every day/Your title"
 
 static int wanted(void) {
-    return portLabOn("playbill") && portModeOn("box_office") && !portStateSyncLinked() && !portReplayActive() &&
+    return portLabOn("playbill") && portModeOn("box_office") && !portStateSyncOn() && !portReplayActive() &&
            swByteGet(0) >= STORY_STG2_44_FINDING_DON_PIANTA;
 }
 
@@ -187,7 +187,7 @@ USER_FUNC(evt_pb_usher_counter) {
     }
     /* (as postgame_extra_aurora.c makes a choice: "<select default cancel width height>", an option a line) */
     at = snprintf(sChoice, sizeof(sChoice), "<select 0 %d %d %d>", n - 1, widest + 110 > 440 ? 440 : widest + 110,
-                  n * 35 > 210 ? 210 : n * 35);
+                  999); /* (the top 999: placed clear of the question, msgdrv.c portSelectPlace) */
     for (i = 0; i < n && at > 0 && at < (int)sizeof(sChoice); i++) {
         at += snprintf(sChoice + at, sizeof(sChoice) - (size_t)at, "\n%s", opts[i]);
     }

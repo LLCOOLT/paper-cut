@@ -25,6 +25,18 @@ void portPracticeSetParty(int partner, int field, int value);
 /* the partner's name in the game's own text (UTF-8) */
 const char* portPracticePartyName(int partner, char* out, int size);
 
+/* Each game's partners on its own tab: member m (port/members.h: 1..7 the TTYD partners as themselves, 8..15 the
+ * Paper Mario 64 partners, 16..28 the Pixls), the same fields; -1 not joined. A member not worn in its place now
+ * has its own kept HP (port/look_hp.h); max HP is set only on a TTYD partner in its own place (the others' is their
+ * rank's: shown). Rank: theirs (a Pixl's rises with the story again). Join: one not joined yet joins (FALSE refused).
+ * Tab: the Party section's tab to show next (0 TTYD, 1 PM64, 2 SPM; a test's ask), taken once (-1 none). */
+int portPracticeMember(int m, int field);
+int portPracticeMemberMaxHpSettable(int m);
+void portPracticeSetMember(int m, int field, int value);
+int portPracticeMemberJoin(int m);
+void portPracticePartyTabAsk(int tab);
+int portPracticePartyTabTake(void);
+
 /* #4: the rooms (the area maps' list): how many, and each one's map id and
  * area name ("" where the game has none) */
 int portRoomWarpCount(void);

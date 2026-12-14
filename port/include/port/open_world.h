@@ -41,7 +41,8 @@ enum {
     PORT_OPEN_VERSION = PORT_OPEN_GSW + 4, /* the stage the file was made with */
     PORT_OPEN_POOLS = PORT_OPEN_GSW + 5,   /* ttyd_rando::Pool bits */
     PORT_OPEN_STICKY = PORT_OPEN_GSW + 6,  /* the chapter last played (title cards, intermissions) */
-    PORT_OPEN_GOAL = PORT_OPEN_GSW + 7,    /* the Crystal Stars that are the goal (0: all of the stage's) */
+    PORT_OPEN_GOAL = PORT_OPEN_GSW + 7,    /* the Crystal Stars that are the goal (0: all of the stage's); with
+                                              PORT_OPEN_GOAL_SHINES, a Shine Sprite hunt: the low bits its count */
     PORT_OPEN_SEED = PORT_OPEN_GSW + 8,    /* the seed text, NUL-terminated */
     PORT_OPEN_SEED_MAX = 48,
     PORT_OPEN_TRACKS = PORT_OPEN_GSW + 56, /* u16 per chapter 0..9: its story (0: not begun) */
@@ -52,6 +53,7 @@ enum {
     PORT_OPEN_RULES = PORT_OPEN_GSW + 87,  /* 4 bytes: PortOpenRules (level, tricks, extra, entrances) */
     PORT_OPEN_END = PORT_OPEN_GSW + 91,    /* past the open world's bytes (PORT_GSW_OPEN_LAST + 1); the GSWs after
                                               them are other features' (save_words.h) */
+    PORT_OPEN_GOAL_SHINES = 0x80,          /* PORT_OPEN_GOAL: a Shine Sprite hunt */
     PORT_OPEN_FLAG_GOAL = 1,               /* the goal's notice was shown */
     PORT_OPEN_FLAG_AP = 2,                 /* an Archipelago file: the server's seed (portOpenApFile) */
     PORT_OPEN_STAGE = 3,                   /* this build's stage (PORT_OPEN_VERSION): chapters 1 to 8 */
@@ -72,6 +74,7 @@ enum {
     PORT_OPEN_X_SHOPS = 1,        /* shop stock shuffled among the shops */
     PORT_OPEN_X_TROUBLES = 2,     /* troubles' rewards in the shuffle */
     PORT_OPEN_X_MYSTERY = 4,      /* items lying about shown as a Mystery until picked up */
+    PORT_OPEN_X_MOVES = 16,       /* the partners' rank-up moves found as items (rando_gen.h's kExtraMoves) */
     PORT_OPEN_ENTRANCE_GATES = 1,      /* the chapters' pipes lead to other chapters */
     PORT_OPEN_ENTRANCE_ROOMS = 2,      /* room doors swap within their area (pc_doors.h) */
     PORT_OPEN_ENTRANCE_MIX = 4,        /* the ways between areas mix across the world */
@@ -82,8 +85,16 @@ enum {
 int portOpenOn(void);
 /* its seed's text ("" if it isn't one) */
 const char* portOpenFileSeed(void);
-/* its goal: the Crystal Stars it asks for (0: all of its stage's, or not one) */
+/* its goal: the Crystal Stars it asks for (0: all of its stage's, a Shine Sprite hunt, or not one) */
 int portOpenFileGoal(void);
+/* its Shine Sprite hunt: the Shine Sprites that open the Thousand-Year Door (0: none, the Crystal Stars), and those
+ * found so far (the places holding one on its seed whose flags are set: spent ones count) */
+int portOpenFileShineGoal(void);
+int portOpenShinesFound(void);
+/* the C++ side's count behind portOpenShinesFound (open_world_trips.cpp, every backend) */
+int portOpenShinesCount(void);
+/* the hunt's goal reached now: its notice once (1 when it was just shown) */
+int portOpenShineGoalCheck(void);
 /* GSW 0 as the current chapter sees it (raw: the game's own value) */
 int portOpenStoryGet(int raw);
 /* GSW 0 as portOpenStoryGet reads it, changing nothing (no room noted, no
@@ -99,6 +110,9 @@ int portOpenTrack(void);
 unsigned portOpenItemAlias(unsigned item);
 /* pouchGetItem: 1 if this item was given otherwise (a partner joined) */
 int portOpenGetItem(int item);
+
+/* the item really given for a placed one (a second Super Boots/Hammer: the Ultra), for the get-item display */
+int portOpenProgressiveItem(int item);
 /* evt_pouch.c: a script sends a partner away (left) or brings one back
  * (join); join returns 1 to leave it out (not found yet in this file) */
 int portOpenPartyLeft(int partner);
@@ -138,6 +152,9 @@ void portOpenApStamp(const char* seed, int doorStars);
 int portOpenChapterStory(int chapter);
 /* $TTYD_OPEN_SELFTEST: the items and stories checked at once (PASS/FAIL lines) */
 void portOpenSelfTest(void);
+/* each field frame (gameplus_pc.c): in an open-world or Archipelago file, Professor Frankly sent home once the
+ * story is past the prologue's walk back to his house (the scene that would have done it skipped) */
+void portOpenFranklyFrame(void);
 /* Script functions (USER_FUNC): the room reads this chapter's story for the
  * rest of the visit (args[0]: the chapter); 1 into args[0] if this file is an
  * open-world file */
@@ -205,6 +222,10 @@ const char* portOpenMsg(const char* tag);
 int portOpenTripCanEnd(int trip);
 /* the area's partner scene (all_party_lecture), from portOpenAreaLinked */
 void portOpenSetLecture(void* script);
+/* the game's unused items named and drawn as this file's (or an Archipelago session's) things: the open
+ * world's partners, or the TTYD apworld's own ids (10 Coins, the partners, the Briefcase); again whenever
+ * the file or the session changes (open_world_pc.c, ap_native_game_pc.c) */
+void portOpenPrepareItems(void);
 
 /* the coins a coin picked up at the place with saved flag gswf (a GSWF index) gives: 10 where this
  * open-world file's seed put the apworld's "10 Coins" (its words hold the game's coin), 1 otherwise

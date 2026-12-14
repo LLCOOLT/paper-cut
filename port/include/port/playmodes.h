@@ -57,11 +57,16 @@ int portChapterV2(void);
 /* The kit the next start uses (the Playbill's Kit row), and sets it. */
 int portChapterKit(void);
 void portChapterSetKit(int kit);
+/* the Stage kit's Mario, partners, boots and hammer for chapter c (1..8): what a first playthrough has at its
+ * start (tests: spm_bosses_aurora.c's $TTYD_SPMB_TEST fights at the boss's own point); out: its level */
+int portChapterStageKitFor(int chapter);
 /* The running replay is a v2 one: its kit, game frames into it (60 a second). */
 int portChapterV2Active(int* kit, unsigned* frames);
 /* The last split reached: its count (a different one each split), its index in the chapter's splits, its time
  * against the best run's (frames; INT_MIN when there is no best yet). */
 unsigned portChapterSplitSerial(int* index, int* delta);
+/* the Replay clock setting: 1 shown over a replay (default), 0 hidden (it counts either way) */
+int portChapterClockShown(void);
 /* A chapter's split i (0-4): its name (English), or NULL past the last. */
 const char* portChapterSplitName(int chapter, int i);
 /* The Playbill's page for chapter 1-8 over the Start menu's Settings tab. */

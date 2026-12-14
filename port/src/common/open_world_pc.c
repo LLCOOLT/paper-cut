@@ -52,11 +52,17 @@
 #include "port/open_world.h"
 #include "port/ap_native.h"
 #include "port/pm64.h"
+#include "port/players.h"
+#include "port/practice.h"
 #include "port/replay.h"
+#include "port/statesync.h"
 #include "port/tr.h"
+#include "port/ui_kit.h"
+#include <dolphin/vi.h>
 #include "data/item_data.h"
 #include "driver/itemdrv.h"
 #include "driver/msgdrv.h"
+#include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_cmd.h"
 #include "evt/evt_item.h"
@@ -70,6 +76,7 @@
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
+#include "party.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,7 +102,27 @@ const char* portOpenFileSeed(void) {
 }
 
 int portOpenFileGoal(void) {
-    return portOpenOn() ? gp->gsw[PORT_OPEN_GOAL] : 0;
+    return portOpenOn() && !(gp->gsw[PORT_OPEN_GOAL] & PORT_OPEN_GOAL_SHINES) ? gp->gsw[PORT_OPEN_GOAL] : 0;
+}
+
+int portOpenFileShineGoal(void) {
+    return portOpenOn() && (gp->gsw[PORT_OPEN_GOAL] & PORT_OPEN_GOAL_SHINES) ? gp->gsw[PORT_OPEN_GOAL] & 0x7F : 0;
+}
+
+int portOpenShinesFound(void) {
+    /* (asked by the door's rooms' story reads, many a frame: counted again twice a second) */
+    static unsigned sAt;
+    static int sCount, sMade;
+    const unsigned now = VIGetRetraceCount();
+    if (portOpenFileShineGoal() == 0) {
+        return 0;
+    }
+    if (!sMade || now - sAt >= 30) {
+        sCount = portOpenShinesCount();
+        sAt = now;
+        sMade = 1;
+    }
+    return sCount;
 }
 
 /* --- each chapter's own story --- */
@@ -181,11 +208,17 @@ static int starsHeld(void) {
     return bitCount(pouchGetPtr()->starPowersObtained & 0xFE);
 }
 
-/* the goal's Crystal Stars (0 in the stamp: all of the stage's) */
+/* the goal's Crystal Stars (0 in the stamp: all of the stage's; a Shine Sprite hunt's: all, they don't count) */
 static int goalStars(void) {
     const int all = chapterCount() < 7 ? chapterCount() : 7;
-    const int goal = gp->gsw[PORT_OPEN_GOAL];
+    const int goal = portOpenFileGoal();
     return goal > 0 && goal < all ? goal : all;
+}
+
+/* the goal's door open: the hunt's Shine Sprites found, else the goal's Crystal Stars held */
+static int goalHeld(void) {
+    const int shines = portOpenFileShineGoal();
+    return shines > 0 ? portOpenShinesFound() >= shines : starsHeld() >= goalStars();
 }
 
 static int trackValue(int chapter) {
@@ -302,7 +335,7 @@ static int doorIsChapter8(void) {
     if (chapterCount() < 8 || !hubSettled()) {
         return 0;
     }
-    return trackValue(8) > kChapterStart[8] || starsHeld() >= goalStars();
+    return trackValue(8) > kChapterStart[8] || goalHeld();
 }
 
 static int inHunt(void) {
@@ -410,6 +443,14 @@ static int sApRoomRead;
 static void muteScene(EventEntry* entry); /* (a joining scene's lines, below) */
 
 static void noteRoom(void) {
+    static int sLoads = -1;
+    if (portPracticeFileLoads() != sLoads) {
+        /* a save file loaded: its first room is an entry too, even if the file before was left in the same room */
+        sLoads = portPracticeFileLoads();
+        memset(sLastMap, 0, sizeof(sLastMap));
+        sRoomEntered = 0;
+        sApRoomRead = 0;
+    }
     if (memcmp(sLastMap, gp->currentMapName, sizeof(sLastMap)) != 0) {
         memcpy(sLastMap, gp->currentMapName, sizeof(sLastMap));
         sRoomEntered = 1;
@@ -959,24 +1000,52 @@ static int tokenPartner(int item) {
     return 0;
 }
 
+/* the TTYD apworld's own things on the game's items (ap_native_game_pc.c's special: its rom ids), which the
+ * game leaves unnamed ("Invalid Item") or names as something else (0x37 to 0x3B: the Super Luigi books) */
+static const struct {
+    int item;
+    const char* name;
+    const char* description;
+    int icon; /* -1: the icon of the game's item `like` */
+    int like;
+} kApOwn[] = {
+    {0x37, "name_party0", "pc_open_partner_item", ICON_155, 0}, /* Goombella */
+    {0x38, "name_party1", "pc_open_partner_item", ICON_156, 0}, /* Koops */
+    {0x39, "name_party4", "pc_open_partner_item", ICON_15F, 0}, /* Flurrie */
+    {0x3A, "name_party3", "pc_open_partner_item", ICON_158, 0}, /* Yoshi */
+    {0x3B, "name_party5", "pc_open_partner_item", ICON_160, 0}, /* Vivian */
+    {0x6F, "name_party2", "pc_open_partner_item", ICON_157, 0}, /* Bobbery */
+    {0x70, "name_party6", "pc_open_partner_item", ICON_161, 0}, /* Ms. Mowz */
+    {PORT_AP_ROM_TEN_COINS, "pc_ap_ten_coins", "pc_ap_ten_coins_help", -1, ITEM_COIN},
+    {PORT_AP_ROM_BRIEFCASE, NULL, NULL, -1, ITEM_BRIEFCASE}, /* (NULL: the game's item's own text) */
+    /* Troublesanity's packs (ap_native_game_pc.c's portApTroublePack); the Battle Trunk Pack as held here */
+    {PORT_AP_ROM_COURAGE_PACK, "pc_ap_courage_pack", "pc_ap_courage_pack_help", -1, ITEM_COURAGE_SHELL},
+    {PORT_AP_TRUNK_PACK_HELD, "pc_ap_trunk_pack", "pc_ap_trunk_pack_help", -1, ITEM_BATTLE_TRUNKS},
+};
+
+/* every item named here, as the game has it */
+static const int kNamed[] = {0x37, 0x38, 0x39, 0x3A, 0x3B, 0x53, 0x54, 0x5A, 0x6F, 0x70, 0x71, PORT_AP_ROM_BRIEFCASE};
+
 /* the partners' items named and drawn as the partners (the entries are unused by the game), in a file of
- * Paper Cut's open world only: the TTYD apworld numbers its own things with the same unused items
- * (0x53 its 10 coins, 0x6F Bobbery, 0x70 Ms. Mowz, 0x71 another world's item: ap_native.h), so any other
- * file (an Archipelago one above all) has them as they were. In an Archipelago file Bobbery's (0x6F) is
- * named and drawn as him, the apworld's. */
+ * Paper Cut's open world only: the TTYD apworld numbers its own things with unused items too (0x53 its
+ * 10 coins, 0x6F Bobbery, 0x70 Ms. Mowz, 0x71 another world's item: ap_native.h), and its partners with
+ * the Super Luigi books, so an Archipelago file, or any file while the game's side of a TTYD slot is on,
+ * has those named and drawn as the apworld's (a shop's shelf, a field item, a get box); any other file
+ * has them as they were. */
 static void prepareTokens(void) {
     static struct {
         const char* name;
         const char* description;
         const char* menuDescription;
         u16 icon;
-    } sOwn[sizeof(kTokens) / sizeof(kTokens[0])];
+    } sOwn[sizeof(kNamed) / sizeof(kNamed[0])];
     static int sSaved;
     const int ours = portOpenOn() && !portOpenApFile();
-    size_t i;
+    const int ap = !ours && (portOpenApFile() || portApNativeOn());
+    size_t i, k;
     if (!sSaved) {
-        for (i = 0; i < sizeof(kTokens) / sizeof(kTokens[0]); i++) {
-            const ItemData* d = &itemDataTable[kTokens[i].item];
+        for (i = 0; i < sizeof(kNamed) / sizeof(kNamed[0]); i++) {
+            const ItemData* d = &itemDataTable[kNamed[i]];
             sOwn[i].name = d->name;
             sOwn[i].description = d->description;
             sOwn[i].menuDescription = d->menu_description;
@@ -984,26 +1053,29 @@ static void prepareTokens(void) {
         }
         sSaved = 1;
     }
-    for (i = 0; i < sizeof(kTokens) / sizeof(kTokens[0]); i++) {
-        ItemData* d = &itemDataTable[kTokens[i].item];
-        if (ours) {
-            d->name = kTokens[i].name;
-            d->description = "pc_open_partner_item";
-            d->menu_description = "pc_open_partner_item";
-            d->icon_id = (u16)kTokens[i].icon;
-        } else if (portOpenApFile() && kTokens[i].item == 0x6F) {
-            d->name = "name_party2"; /* the apworld's Bobbery */
-            d->description = "pc_open_partner_item";
-            d->menu_description = "pc_open_partner_item";
-            d->icon_id = (u16)ICON_157;
-        } else {
-            d->name = sOwn[i].name;
-            d->description = sOwn[i].description;
-            d->menu_description = sOwn[i].menuDescription;
-            if (d->icon_id == (u16)kTokens[i].icon || kTokens[i].item == 0x6F) {
-                d->icon_id = sOwn[i].icon; /* (not the AP item's icon the client gives 0x71: ap_native_game_pc.c) */
-            }
+    for (i = 0; i < sizeof(kNamed) / sizeof(kNamed[0]); i++) {
+        ItemData* d = &itemDataTable[kNamed[i]];
+        d->name = sOwn[i].name;
+        d->description = sOwn[i].description;
+        d->menu_description = sOwn[i].menuDescription;
+        if (d->icon_id != (u16)PORT_ICON_AP) {
+            d->icon_id = sOwn[i].icon; /* (not the AP item's icon the client gives 0x71: ap_native_game_pc.c) */
         }
+    }
+    for (i = 0; ours && i < sizeof(kTokens) / sizeof(kTokens[0]); i++) {
+        ItemData* d = &itemDataTable[kTokens[i].item];
+        d->name = kTokens[i].name;
+        d->description = "pc_open_partner_item";
+        d->menu_description = "pc_open_partner_item";
+        d->icon_id = (u16)kTokens[i].icon;
+    }
+    for (k = 0; ap && k < sizeof(kApOwn) / sizeof(kApOwn[0]); k++) {
+        ItemData* d = &itemDataTable[kApOwn[k].item];
+        const ItemData* like = kApOwn[k].like != 0 ? &itemDataTable[kApOwn[k].like] : NULL;
+        d->name = kApOwn[k].name != NULL ? kApOwn[k].name : like->name;
+        d->description = kApOwn[k].description != NULL ? kApOwn[k].description : like->description;
+        d->menu_description = kApOwn[k].description != NULL ? kApOwn[k].description : like->menu_description;
+        d->icon_id = (u16)(kApOwn[k].icon >= 0 ? kApOwn[k].icon : like->icon_id);
     }
     /* the four curses (items 2 to 5), which the game only gives in its black chests' scenes: named for a
      * place's pickup ("You got Paper Mode!", not its unused "Invalid Item"), the Mario tab's help as their
@@ -1017,6 +1089,21 @@ static void prepareTokens(void) {
         d->description = kHelp[i];
         d->menu_description = kHelp[i];
     }
+    {
+        static int sWasAp = -1;
+        if (ap != sWasAp) {
+            if (ap || sWasAp == 1) {
+                printf("[ap] the apworld's own items %s (10 Coins, the partners, the Briefcase, the packs)\n",
+                       ap ? "named as its" : "as the game has them");
+                fflush(stdout);
+            }
+            sWasAp = ap;
+        }
+    }
+}
+
+void portOpenPrepareItems(void) {
+    prepareTokens();
 }
 
 unsigned portOpenItemAlias(unsigned item) {
@@ -1069,16 +1156,56 @@ int portOpenGetItem(int item) {
         return pouchGetItem((ItemType)alias); /* (a script's own key: the one key) */
     }
     /* the boots and hammers are progressive: a second Super Boots is the Ultra Boots */
-    if (item == ITEM_SUPER_BOOTS && pouchCheckItem(ITEM_SUPER_BOOTS)) {
-        return pouchGetItem(ITEM_ULTRA_BOOTS);
-    }
-    if (item == ITEM_SUPER_HAMMER && pouchCheckItem(ITEM_SUPER_HAMMER)) {
-        return pouchGetItem(ITEM_ULTRA_HAMMER);
+    if (portOpenProgressiveItem(item) != item) {
+        return pouchGetItem((ItemType)portOpenProgressiveItem(item));
     }
     return 0;
 }
 
+/* the item really given for a placed one: a second Super Boots / Hammer is the Ultra (the get-item box and
+   notices show this one, GitHub #122) */
+int portOpenProgressiveItem(int item) {
+    if (!portOpenOn()) {
+        return item;
+    }
+    if (item == ITEM_SUPER_BOOTS && pouchCheckItem(ITEM_SUPER_BOOTS)) {
+        return ITEM_ULTRA_BOOTS;
+    }
+    if (item == ITEM_SUPER_HAMMER && pouchCheckItem(ITEM_SUPER_HAMMER)) {
+        return ITEM_ULTRA_HAMMER;
+    }
+    return item;
+}
+
 /* --- the Crystal Stars --- */
+
+/* the goal's notice: titled, with its item's icon, as the randomizer's other notices (about 6 s) */
+static char sGoalText[240];
+static int sGoalIcon, sGoalAge;
+
+static void goalPoster(void) {
+    if (sGoalText[0] == '\0') {
+        return;
+    }
+    if (++sGoalAge > 360) {
+        sGoalText[0] = '\0';
+        return;
+    }
+    portUiPostNoticeIcon("open-goal", PORT_UI_AT_TOP, PORT_UI_TITLED | (sGoalAge == 1 ? PORT_UI_SOUND : 0), sGoalIcon,
+                         sGoalText);
+}
+
+/* title: English (a portTr key); body: already in the menu language (portOpenText's, filled in) */
+static void goalNotice(const char* title, const char* body, int item) {
+    static int sPosting;
+    if (!sPosting) {
+        portUiAddPoster(goalPoster);
+        sPosting = 1;
+    }
+    snprintf(sGoalText, sizeof(sGoalText), "%s\n%s", portUiGameText(title), portUiGameTextMade(body));
+    sGoalIcon = item > 0 && item < ITEM_TYPE_MAX ? (int)itemDataTable[item].icon_id : -1;
+    sGoalAge = 0;
+}
 
 void portOpenStarStone(void) {
     PouchData* pouch;
@@ -1094,15 +1221,50 @@ void portOpenStarStone(void) {
     }
     stars = starsHeld();
     goal = goalStars();
-    /* (an Archipelago file's goal is the slot's, which the client reports: ttyd_ap.cpp) */
-    if (!portOpenApFile() && stars >= goal && !(gp->gsw[PORT_OPEN_FLAGS] & PORT_OPEN_FLAG_GOAL)) {
-        char text[96];
+    /* (an Archipelago file's goal is the slot's, which the client reports: ttyd_ap.cpp; a Shine Sprite hunt's is
+       the Shine Sprites': portOpenShineGoalCheck) */
+    if (!portOpenApFile() && portOpenFileShineGoal() == 0 && stars >= goal &&
+        !(gp->gsw[PORT_OPEN_FLAGS] & PORT_OPEN_FLAG_GOAL)) {
+        char text[160];
         gp->gsw[PORT_OPEN_FLAGS] |= PORT_OPEN_FLAG_GOAL;
-        snprintf(text, sizeof(text), portOpenText("The randomizer's goal is reached: %d Crystal Stars!"), stars);
-        portSaveStateNotice(text);
+        if (stars == 1) {
+            snprintf(text, sizeof(text), "%s", portOpenText("The randomizer's goal is reached: 1 Crystal Star!"));
+        } else {
+            snprintf(text, sizeof(text), portOpenText("The randomizer's goal is reached: %d Crystal Stars!"), stars);
+        }
+        goalNotice("Randomizer", text, ITEM_CRYSTAL_STAR);
         printf("[open] goal: %d Crystal Stars\n", stars);
         fflush(stdout);
     }
+}
+
+/* the Shine Sprite hunt's goal reached: its notice, once (rando_seeds.cpp's frame asks, on Aurora) */
+int portOpenShineGoalCheck(void) {
+    const int goal = portOpenFileShineGoal();
+    int found;
+    if (goal == 0 || portOpenApFile() || (gp->gsw[PORT_OPEN_FLAGS] & PORT_OPEN_FLAG_GOAL)) {
+        return 0;
+    }
+    found = portOpenShinesFound();
+    if (found < goal) {
+        return 0;
+    }
+    {
+        char text[200];
+        gp->gsw[PORT_OPEN_FLAGS] |= PORT_OPEN_FLAG_GOAL;
+        if (found == 1) {
+            snprintf(text, sizeof(text), "%s",
+                     portOpenText("The Shine Sprite hunt is done: 1 Shine Sprite! The Thousand-Year Door opens."));
+        } else {
+            snprintf(text, sizeof(text),
+                     portOpenText("The Shine Sprite hunt is done: %d Shine Sprites! The Thousand-Year Door opens."),
+                     found);
+        }
+        goalNotice("Shine Sprite hunt", text, ITEM_SHINE_SPRITE);
+        printf("[open] goal: %d Shine Sprites\n", found);
+        fflush(stdout);
+    }
+    return 1;
 }
 
 int portOpenStarShown(int star) {
@@ -1171,13 +1333,53 @@ int portOpenMuteLine(struct EventEntry* event, const char* speaker) {
     return 0;
 }
 
+/* An Archipelago seed's item other than a partner (given already, portApNativePlaceGive): the
+ * partner's NPC steps away, as in the scene */
+static EVT_BEGIN(open_lecture_away)
+    CALL(evt_mario_normalize)
+    CALL(evt_npc_set_position, LW(8), 0, -1000, 0)
+    RETURN
+EVT_END()
+
+/* An Archipelago session's seed at a partner's joining place (the apworld's "Petal Meadows Bridge
+ * Room: Koops" and the rest: port/include/port/ap_native.h's PORT_AP_PLACE_PARTNER): its own
+ * partner, another one, or an item (another world's too). -1: not a seed's place here */
+static int apPartnerReward(int partner) {
+    const long long place = portApNativePlaceOf(PORT_AP_PLACE_PARTNER, partner);
+    int rom, other;
+    if (place < 0) {
+        return -1;
+    }
+    if (portApNativePlaceDone(place)) {
+        return 0x2000; /* (given already by the apworld's rule, ttyd_ap.cpp's kScenePlaces: nothing again) */
+    }
+    rom = portApNativePlaceItem(place);
+    other = portApPartnerOfRom(rom);
+    if (other != 0) {
+        portApNativePlaceFound(place);
+        return other == partner ? 0 : 0x1000 + other;
+    }
+    portApNativePlaceGive(place);
+    return 0x2000;
+}
+
 void* portOpenChildScript(struct EventEntry* entry, void* script) {
     int partner, reward;
     if (script == NULL || script != sLecture || !portOpenOn()) {
         return script;
     }
     partner = (int)evtGetValue(entry, LW(9));
-    reward = portOpenPartnerReward(partner);
+    reward = apPartnerReward(partner);
+    if (reward == 0x2000) {
+        printf("[open] partner %d's scene: the seed's item there, given\n", partner);
+        fflush(stdout);
+        sLectureParty = 0;
+        muteScene(entry);
+        return open_lecture_away;
+    }
+    if (reward < 0) {
+        reward = portOpenPartnerReward(partner);
+    }
     printf("[open] partner %d's scene: %s %d\n", partner, reward >= 0x1000 ? "partner" : "item",
            reward >= 0x1000 ? reward - 0x1000 : reward);
     fflush(stdout);
@@ -1205,8 +1407,23 @@ void* portOpenChildScript(struct EventEntry* entry, void* script) {
 int portEvtOpenChest(struct EventEntry* event, int isFirstCall) {
     const int curse = (int)evtGetValue(event, event->args[0]);
     int reward = 0;
+    const long long place = gp != NULL ? portApNativePlaceOf(PORT_AP_PLACE_CHEST, curse) : -1;
     (void)isFirstCall;
-    if (gp != NULL && portOpenOn()) {
+    if (place >= 0) {
+        /* an Archipelago session's seed there (port/include/port/ap_native.h's PORT_AP_PLACE_CHEST):
+         * its own curse is the scene as the game has it; another item the chest gives (the place's,
+         * so the pickup isn't taken for another place's) */
+        const int rom = portApNativePlaceDone(place) ? curse : portApNativePlaceItem(place);
+        reward = rom == curse ? 0 : rom;
+        if (reward == 0) {
+            portApNativePlaceFound(place);
+        } else {
+            portApEvtTaintPlace(event, place);
+        }
+        printf("[ap] black chest of curse %d: %s %d\n", curse, reward != 0 ? "gives the seed's item" : "its own curse",
+               reward);
+        fflush(stdout);
+    } else if (gp != NULL && portOpenOn()) {
         reward = portOpenChestReward(curse);
         printf("[open] black chest of curse %d: %s %d\n", curse, reward != 0 ? "gives item" : "its own curse", reward);
         fflush(stdout);
@@ -1329,6 +1546,10 @@ void portOpenStamp(const char* seed, unsigned pools, int goal) {
         if ((v = getenv("TTYD_OPEN_GOAL")) != NULL) {
             gp->gsw[PORT_OPEN_GOAL] = (u8)atoi(v);
         }
+        /* ... or a Shine Sprite hunt of that many ($TTYD_OPEN_SHINES) */
+        if ((v = getenv("TTYD_OPEN_SHINES")) != NULL && atoi(v) > 0 && atoi(v) < 0x80) {
+            gp->gsw[PORT_OPEN_GOAL] = (u8)(PORT_OPEN_GOAL_SHINES | atoi(v));
+        }
         /* a file as an earlier version stamped it: its pools ($TTYD_OPEN_POOLS, the stamp's bits: 31 with the
          * key items' bit, as 0.4.x's) and its logic's version ($TTYD_OPEN_LOGIC), so its placements are as then */
         if ((v = getenv("TTYD_OPEN_POOLS")) != NULL) {
@@ -1406,6 +1627,36 @@ void portOpenNewFile(void) {
         printf("[open] the seed can't be made: a file of the game's own\n");
         fflush(stdout);
     }
+}
+
+/* Professor Frankly follows Mario from gor_02 (story 9, kurihakase_lecture's end) to the Thousand-Year Door, and
+ * gor_02's epigraphy_map takes him out of the follower slot (evt_mario_clear_party 1) when the pedestal's scene
+ * (tik_05, story 15) sends Mario back to the house. In an open-world or Archipelago file the story can run past
+ * that without the scene: before the prologue's end every chapter's room reads and writes GSW 0 itself (trackOf:
+ * the prologue is the game's own), so a chapter reached by another way (the blimp, which checks no story) moved it
+ * on with Frankly still behind Mario, who then never went home, and fast travel and Special places refused for him
+ * (a 0.6.0 Archipelago report, chapter 3). The game never has him follow past story 15, so once Rogueport's story
+ * (GSW 0 itself) is past it he goes, as the scene's own call does (partyKill2: the slot forgotten, not brought back
+ * by the next door), at a load and as the story moves alike, wherever Mario is (his house too). Mario free in the
+ * field only: no scene running with him. */
+void portOpenFranklyFrame(void) {
+    s32 id;
+    const PartyEntry* party;
+    /* (the field first: Mario's work isn't there before the game's first field frame) */
+    if (gp == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle || marioGetPtr() == NULL ||
+        gp->gsw0 <= STORY_STG0_15_THE_PEDESTAL || !(portOpenOn() || portApNativeOn() || portApSessionOn())) {
+        return;
+    }
+    id = marioGetExtraPartyId();
+    party = id >= 0 ? partyGetPtr(id) : NULL;
+    if (party == NULL || party->currentMemberId != PARTY_MEMBER_FRANKLY || marioStGetSystemLevel() != 0 ||
+        !marioChkKey() || portStateSyncCoopGuest() || portCoopStoryFollowerId() != id) {
+        return;
+    }
+    printf("[open] Professor Frankly goes home: story %d is past the prologue's walk back (map '%.*s')\n",
+           (int)gp->gsw0, (int)sizeof(gp->currentMapName), gp->currentMapName);
+    fflush(stdout);
+    partyKill2(id);
 }
 
 /* $TTYD_OPEN_SELFTEST (with $TTYD_OPEN_SEED at a warp start): the items given

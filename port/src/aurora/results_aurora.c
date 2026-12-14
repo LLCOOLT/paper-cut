@@ -418,9 +418,11 @@ static int inside(const float b[4], float x, float y, float grow) {
 static PortUiOpen sUi;
 
 static unsigned stampColour(void) {
+    /* (each a mid tone under the stamp's dark outline: the left run's was the ink's black, and black inside a dark
+       edge read as a smeared, soft blot) */
     return gPortResults.outcome == PORT_RESULTS_WON ? 0xE0A000FFu
            : gPortResults.outcome == PORT_RESULTS_LOST ? 0x5A6A80FFu
-                                                       : PORT_UI_INK;
+                                                       : 0x8A7458FFu;
 }
 
 static const char* stampWord(void) {

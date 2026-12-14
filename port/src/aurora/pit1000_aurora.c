@@ -55,6 +55,7 @@
 #include "pmario_sound.h"
 #include "system.h"
 
+#include "port/run_clock.h"
 #include <SDL3/SDL_timer.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -259,6 +260,7 @@ static unsigned long long sResultMs;
 static char sResultCause[48];
 static int sKept;      /* __atomic: a run is kept in pit1000_run.bin */
 static int sKeptFloor; /* __atomic: its next floor */
+static int sLostOver;  /* __atomic: the run was lost and its Game Over is still up (no retry offered from inside it) */
 static int sCardFloor; /* the floor whose card was shown (a floor fled and fought again shows none) */
 static int sTestStart; /* tests: $TTYD_PIT1000_TEST's floor */
 static unsigned sTestSeed;
@@ -282,7 +284,7 @@ unsigned portPit1000Seed(void) {
 }
 
 unsigned long long portPit1000Elapsed(void) {
-    return portPit1000Active() ? sMsBefore + (SDL_GetTicks() - sStartedAt) : 0;
+    return portPit1000Active() ? sMsBefore + (portRunClockMs() - sStartedAt) : 0;
 }
 
 void portPit1000Scale(int* hpPercent, int* attackPercent) {
@@ -301,7 +303,9 @@ const char* portPit1000ResultCause(void) {
 }
 
 int portPit1000NoRetry(void) {
-    return portPit1000Active();
+    /* (the run is over once its Game Over begins, but the retry point is still one from inside it: none offered
+       until that Game Over ends) */
+    return portPit1000Active() || __atomic_load_n(&sLostOver, __ATOMIC_SEQ_CST);
 }
 
 int portPit1000CanContinue(void) {
@@ -427,7 +431,7 @@ static void begin(void) {
     sCause[0] = '\0';
     sCardFloor = 0;
     portRunStatsBegin(); /* the run's battle numbers, for its results screen (port/include/port/results.h) */
-    sStartedAt = SDL_GetTicks();
+    sStartedAt = portRunClockMs();
     __atomic_store_n(&sActive, 1, __ATOMIC_SEQ_CST);
 }
 
@@ -634,6 +638,9 @@ static void endRun(int result, int goHome) {
     }
     sResultCount++;
     results(result, over); /* (shown once the field is back) */
+    if (result == PIT1000_LOST) {
+        __atomic_store_n(&sLostOver, 1, __ATOMIC_SEQ_CST);
+    }
     __atomic_store_n(&sActive, 0, __ATOMIC_SEQ_CST);
     restore(goHome);
     if (goHome && gp != NULL) {
@@ -837,7 +844,7 @@ static const char* refusal(void) {
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle) {
         return "Start it in the field, with a file loaded.";
     }
-    if ((portReplayActive() && !boardArmed()) || portStateSyncLinked()) {
+    if ((portReplayActive() && !boardArmed()) || portStateSyncOn()) {
         return "Not during online play or a replay.";
     }
     if (portPit1000Active()) {
@@ -1013,6 +1020,9 @@ static void frameHook(void) {
     }
     testFrame();
     returnToSpot();
+    if (seq != SEQ_GAME_OVER) {
+        __atomic_store_n(&sLostOver, 0, __ATOMIC_SEQ_CST); /* (the lost run's Game Over is over) */
+    }
     if (!portPit1000Active()) {
         __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
         if (fieldFree()) {

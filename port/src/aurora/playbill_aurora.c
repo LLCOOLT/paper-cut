@@ -555,6 +555,9 @@ int portModeReward(const char* mode, int kind, int amount, const char* key) {
             pay(m, PB_REWARD_BONUS, WEEK_FULL, 0, "full_house");
             changed = 1;
         }
+        if (sWeekPlayed == (1 << PB_WEEK_ACTS) - 1) {
+            portAchievementCounterMax("box_full_week", 1); /* (Sold Out: the save file loaded as it was played) */
+        }
         break;
     }
     case PB_REWARD_GOAL: {
@@ -562,10 +565,19 @@ int portModeReward(const char* mode, int kind, int amount, const char* key) {
         if (g < 0) {
             printf("[playbill] no goal %s.%s (playbill_goals.inc)\n", mode, key != NULL ? key : "(null)");
             fflush(stdout);
-        } else if (!sGoalMet[g]) {
-            sGoalMet[g] = 1;
-            pay(m, PB_REWARD_GOAL, kGoals[g].tickets, 0, key);
-            changed = 1;
+        } else {
+            int k, all = 1;
+            if (!sGoalMet[g]) {
+                sGoalMet[g] = 1;
+                pay(m, PB_REWARD_GOAL, kGoals[g].tickets, 0, key);
+                changed = 1;
+            }
+            for (k = 0; k < GOALS; k++) {
+                all &= strcmp(kGoals[k].mode, kGoals[g].mode) != 0 || sGoalMet[k];
+            }
+            if (all) {
+                portAchievementCounterMax("box_mode_goals", 1); /* (Standing Ovation: every goal of this mode) */
+            }
         }
         break;
     }
@@ -1106,7 +1118,7 @@ int portUnlockClaim(const char* id, const char** why) {
         *why = "That isn't a gift.";
         return 0;
     }
-    if (portStateSyncLinked() || portReplayActive()) {
+    if (portStateSyncOn() || portReplayActive()) {
         *why = "Not while playing online or watching a replay.";
         return 0;
     }
@@ -1220,7 +1232,7 @@ void portPlaybillStoryFrame(void) {
         sPrev = -1;
     }
     story = swStoryPeek();
-    if (sPrev >= 0 && story > sPrev && !portStateSyncLinked()) {
+    if (sPrev >= 0 && story > sPrev && !portStateSyncOn()) {
         for (i = 0; i < (int)(sizeof(kEnds) / sizeof(kEnds[0])); i++) {
             if (sPrev < kEnds[i] && story >= kEnds[i]) {
                 portModeGoal(PB_STORY, kGoal[i]);

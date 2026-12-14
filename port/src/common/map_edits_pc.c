@@ -516,8 +516,9 @@ static USER_FUNC(evt_me_pipe_entry) {
     animPoseSetAnim(mobj->poseId, "S_1", 1);
     {
         const int i = slotOfName(name);
-        if (i >= 0 && sSlots[i].t.tint == PORT_MT_TINT_BLUE) {
-            printf("[map edits] %s: %s blue\n", gp->currentMapName, name);
+        if (i >= 0 && sSlots[i].t.tint != PORT_MT_TINT_NONE) {
+            printf("[map edits] %s: %s %s\n", gp->currentMapName, name,
+                   sSlots[i].t.tint == PORT_MT_TINT_GOLD ? "gold" : "blue");
             fflush(stdout);
         }
     }
@@ -526,7 +527,7 @@ static USER_FUNC(evt_me_pipe_entry) {
 
 /* --- a pipe's colour (PortMapThing.tint) --- */
 
-static int sTintNow; /* the pose being drawn is a blue pipe's */
+static int sTintNow; /* the pose being drawn is a tinted pipe's: its PORT_MT_TINT_* (0 none) */
 
 void portMapEditsTintPose(const void* pose) {
     int i;
@@ -536,22 +537,23 @@ void portMapEditsTintPose(const void* pose) {
     }
     for (i = 0; i < SLOTS; i++) {
         MapObjectEntry* mobj;
-        if (!sSlots[i].used || sSlots[i].t.type != PORT_MT_PIPE || sSlots[i].t.tint != PORT_MT_TINT_BLUE) {
+        if (!sSlots[i].used || sSlots[i].t.type != PORT_MT_PIPE || sSlots[i].t.tint == PORT_MT_TINT_NONE) {
             continue;
         }
         mobj = mobjNameToPtrNoAssert(sSlots[i].name);
         if (mobj != NULL && (const void*)animPoseGetAnimPosePtr(mobj->poseId) == pose) {
-            sTintNow = 1;
+            sTintNow = sSlots[i].t.tint;
             return;
         }
     }
 }
 
-/* the blue copies: each texture's own texels (to tell a reused address) and its copy */
+/* the tinted copies: each texture's own texels (to tell a reused address), its tint and its copy */
 #define TINTS 8
 static struct {
     const void* data;
     int size;
+    int tint;
     unsigned char* was;
     unsigned char* blue;
 } sTints[TINTS];
@@ -562,13 +564,30 @@ static unsigned swapGB(unsigned c) {
     return r << 11 | (b << 1 | b >> 4) << 5 | g >> 1;
 }
 
-/* CMPR (DXT1 blocks of 8 bytes: two RGB565 ends, then 16 two-bit picks): the ends' green and blue swapped, kept
- * in their order (c0 > c1: four colours; else three and clear), the picks remapped where they turn round */
-static void tintCmpr(unsigned char* p, int size) {
+/* RGB565 as gold: the colour's brightness on a warm gold ramp (as the game's gold: deep amber in the shade, pale
+ * yellow in the light) */
+static unsigned goldOf(unsigned c) {
+    const unsigned r = (c >> 11 & 31) * 255 / 31, g = (c >> 5 & 63) * 255 / 63, b = (c & 31) * 255 / 31;
+    /* (the green pipe is dark: its brightness lifted first, or the gold reads as brown wood) */
+    unsigned l = (77 * r + 150 * g + 29 * b) >> 8;
+    l = 70 + l * 7 / 4;
+    l = l > 255 ? 255 : l;
+    unsigned R = l * 280 / 255 + 15, G = l * 225 / 255 + 5;
+    const unsigned B = l * l / 255 * 70 / 255;
+    R = R > 255 ? 255 : R;
+    G = G > 255 ? 255 : G;
+    return (R * 31 / 255) << 11 | (G * 63 / 255) << 5 | B * 31 / 255;
+}
+
+/* CMPR (DXT1 blocks of 8 bytes: two RGB565 ends, then 16 two-bit picks): the ends recoloured (blue: green and blue
+ * swapped; gold: goldOf), kept in their order (c0 > c1: four colours; else three and clear), the picks remapped
+ * where they turn round */
+static void tintCmpr(unsigned char* p, int size, int tint) {
     int at;
     for (at = 0; at + 8 <= size; at += 8) {
         const unsigned c0 = (unsigned)p[at] << 8 | p[at + 1], c1 = (unsigned)p[at + 2] << 8 | p[at + 3];
-        unsigned n0 = swapGB(c0), n1 = swapGB(c1);
+        unsigned n0 = tint == PORT_MT_TINT_GOLD ? goldOf(c0) : swapGB(c0);
+        unsigned n1 = tint == PORT_MT_TINT_GOLD ? goldOf(c1) : swapGB(c1);
         const int four = c0 > c1;
         int k;
         if (four && n0 == n1) {
@@ -604,7 +623,7 @@ const void* portMapEditsTintTex(const void* data, int width, int height, int fmt
     }
     size = ((width + 7) & ~7) * ((height + 7) & ~7) / 2;
     for (i = 0; i < TINTS; i++) {
-        if (sTints[i].data == data && sTints[i].size == size) {
+        if (sTints[i].data == data && sTints[i].size == size && sTints[i].tint == sTintNow) {
             if (memcmp(sTints[i].was, data, (size_t)size) == 0) {
                 return sTints[i].blue;
             }
@@ -630,10 +649,12 @@ const void* portMapEditsTintTex(const void* data, int width, int height, int fmt
     }
     memcpy(sTints[freeAt].was, data, (size_t)size);
     memcpy(sTints[freeAt].blue, data, (size_t)size);
-    tintCmpr(sTints[freeAt].blue, size);
+    tintCmpr(sTints[freeAt].blue, size, sTintNow);
     sTints[freeAt].data = data;
     sTints[freeAt].size = size;
-    printf("[map edits] blue pipe texture made (%dx%d)\n", width, height);
+    sTints[freeAt].tint = sTintNow;
+    printf("[map edits] %s pipe texture made (%dx%d)\n", sTintNow == PORT_MT_TINT_GOLD ? "gold" : "blue", width,
+           height);
     fflush(stdout);
     return sTints[freeAt].blue;
 }

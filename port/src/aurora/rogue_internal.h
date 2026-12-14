@@ -93,6 +93,11 @@ void rogueDraftTakeRemote(int i); /* Mario's player's pick from another game */
    floor) */
 void rogueDraftMirror(const RoguePick* in, int count, int floor, int cursor, int up);
 int rogueDraftMirrorFrame(void); /* each frame while mirrored: drawn; a click or tap's pick, or -1 */
+/* With three or four players the picks take turns (docs/ROGUELIKE.md): the controller port (0-3) whose player picks
+   the draft up now (0: Mario's); a co-op guest's mirror: that seat's (1-4) player picks (mine: this guest, whose own
+   controller then moves the cursor and picks too) */
+int rogueDraftPicker(void);
+void rogueDraftMirrorPicker(int seat, int mine);
 
 /* rogue_net_aurora.c: seeds, the daily run and online runs */
 void rogueNetInit(void);

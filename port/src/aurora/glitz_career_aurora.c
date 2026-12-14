@@ -2577,7 +2577,7 @@ static const char* refusal(void) {
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle) {
         return "Start it in the field, with a file loaded.";
     }
-    if (portReplayActive() || portStateSyncLinked()) {
+    if (portReplayActive() || portStateSyncOn()) {
         return "Not during online play or a replay.";
     }
     if (portGlitzCareerActive()) {

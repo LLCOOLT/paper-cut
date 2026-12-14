@@ -44,6 +44,7 @@
 #include "pmario_sound.h"
 #include "system.h"
 
+#include "port/run_clock.h"
 #include <SDL3/SDL_timer.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -205,6 +206,7 @@ static int sAgain;         /* __atomic: 1 the last run's seed again, 2 a new see
 static unsigned sLastSeed;
 static int sLastDifficulty, sLastFloors;
 static int sKept; /* __atomic: a run is kept in roguelike_run.bin (read at start, then as it is written) */
+static int sLostOver; /* __atomic: the run was lost and its Game Over is still up (no retry offered from inside it) */
 
 static int* sSetDifficulty;
 static int* sSetFloors;
@@ -240,7 +242,7 @@ unsigned portRogueSeed(void) {
 }
 
 unsigned long long portRogueElapsed(void) {
-    return portRogueActive() ? sMsBefore + (SDL_GetTicks() - sStartedAt) : 0;
+    return portRogueActive() ? sMsBefore + (portRunClockMs() - sStartedAt) : 0;
 }
 
 int portRogueResult(int* result, int* floor, unsigned long long* ms) {
@@ -255,7 +257,9 @@ const char* portRogueResultCause(void) {
 }
 
 int portRogueNoRetry(void) {
-    return portRogueActive();
+    /* (the run is over once its Game Over begins, but the retry point is still one from inside it: none offered
+       until that Game Over ends) */
+    return portRogueActive() || __atomic_load_n(&sLostOver, __ATOMIC_SEQ_CST);
 }
 
 int portRogueLending(void) {
@@ -405,7 +409,7 @@ static void begin(void) {
     sReturnPos = marioGetPtr()->position;
     sReturnAsked = 0;
     sCauseTag[0] = sCause[0] = '\0';
-    sStartedAt = SDL_GetTicks();
+    sStartedAt = portRunClockMs();
     sOpened = 0;
     memset(sSplit, 0, sizeof(sSplit));
     sFloorAt = 0;
@@ -559,6 +563,9 @@ static void endRun(int result, int goHome) {
     sResultMs = r.ms;
     snprintf(sResultCause, sizeof(sResultCause), "%s", r.cause);
     sResultCount++;
+    if (result == ROGUE_LOST) {
+        __atomic_store_n(&sLostOver, 1, __ATOMIC_SEQ_CST);
+    }
     __atomic_store_n(&sActive, 0, __ATOMIC_SEQ_CST);
     restore(goHome);
     if (goHome && gp != NULL) {
@@ -986,6 +993,9 @@ static void frameHook(void) {
     }
     testFrame();
     returnToSpot();
+    if (seq != SEQ_GAME_OVER) {
+        __atomic_store_n(&sLostOver, 0, __ATOMIC_SEQ_CST); /* (the lost run's Game Over is over) */
+    }
     if (!portRogueActive()) {
         __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
         if (fieldFree()) {
