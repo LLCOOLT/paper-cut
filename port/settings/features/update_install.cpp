@@ -350,7 +350,9 @@ bool extract(SDL_IOStream* io, const Entry& entry, const std::string& to, std::s
   }
 #endif
   static const uint8_t kNothing = 0;
-  if (!SDL_SaveFile(to.c_str(), out.empty() ? &kNothing : out.data(), out.size())) {
+  // (the close checked: SDL_SaveFile doesn't check it, and on a full disk only the close fails, leaving a cut-short
+  // file to be moved into the install)
+  if (!portfile::writeAll(to, out.empty() ? &kNothing : out.data(), out.size(), portfile::kNoSync)) {
     why = std::string("can't write beside the install (") + SDL_GetError() + ")";
     return false;
   }
@@ -428,17 +430,15 @@ bool holdsUserFolder(const std::string& path) {
 
 std::string assetName(const std::string& version) {
 #if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
-  // one app per game version (tools/port/release.py's names)
-  const std::string id = PORT_GAME_ID;
-  const char* game = id == "G8MJ01" ? "jp" : id == "G8MP01" ? "eu" : "us";
+  // one app for every game version since 0.7.0 (tools/port/release.py's names)
 #ifdef __ANDROID__
 #ifdef __x86_64__
-  return "papercut-" + version + "-" + game + "-android-x86_64.apk"; // (Intel and AMD Chromebooks)
+  return "papercut-" + version + "-android-x86_64.apk"; // (Intel and AMD Chromebooks)
 #else
-  return "papercut-" + version + "-" + game + "-android-arm64.apk";
+  return "papercut-" + version + "-android-arm64.apk";
 #endif
 #else
-  return "papercut-" + version + "-" + game + "-ios-unsigned.ipa";
+  return "papercut-" + version + "-ios-unsigned.ipa";
 #endif
 #endif
 #if defined(__APPLE__) && !TARGET_OS_IPHONE
@@ -476,7 +476,14 @@ std::string stageDir() {
 Mode mode(std::string* why) {
 #ifdef UPDATE_NONE
 #if defined(__ANDROID__)
-  (void)why;
+  // started by RecompLauncher on Android (its RECOMPLAUNCHER intent extra, set as $RECOMPLAUNCHER by TtydActivity):
+  // it installs and updates the APK, so no APK from here
+  if (const char* launcher = SDL_getenv("RECOMPLAUNCHER"); launcher != nullptr && std::strcmp(launcher, "1") == 0) {
+    if (why != nullptr) {
+      *why = "RecompLauncher installs and updates it";
+    }
+    return Mode::Launcher;
+  }
   return Mode::Android; // (update_check.cpp: the APK to Android's installer)
 #elif defined(__APPLE__) && TARGET_OS_IPHONE
   (void)why;
@@ -488,6 +495,14 @@ Mode mode(std::string* why) {
   return Mode::Elsewhere;
 #endif
 #else
+  // RecompLauncher installs and updates the game itself, an update from here would replace files under it
+  // (first: its Flatpak has a /.flatpak-info, and its Linux installs are unpacked AppImages, $APPIMAGE unset)
+  if (const char* launcher = SDL_getenv("RECOMPLAUNCHER"); launcher != nullptr && std::strcmp(launcher, "1") == 0) {
+    if (why != nullptr) {
+      *why = "RecompLauncher installs and updates it";
+    }
+    return Mode::Launcher;
+  }
 #if defined(__linux__)
   if (exists("/.flatpak-info")) {
     return Mode::Flatpak;
@@ -819,6 +834,9 @@ extern "C" void portUpdateApplyStaged(int argc, char** argv) {
   (void)argv;
 #else
   using namespace port_update;
+  if (mode() == Mode::Launcher) {
+    return; // (RecompLauncher's install: nothing here moves its files, an update staged before is left as it is)
+  }
   const std::string dir = stageDir();
   if (dir.empty()) {
     return;

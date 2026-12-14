@@ -35,12 +35,14 @@ enum class Mode {
   Elsewhere, // not a release's install (a build folder, the browser): the release page
   Android, // this version's APK: downloaded, checked, then Android's own installer asks
   AltStore, // iOS: AltStore or SideStore update it from Paper Cut's source
+  Launcher, // started by RecompLauncher ($RECOMPLAUNCHER=1, recomplauncher.json), which installs and updates it:
+            // nothing is checked at start, downloaded or put in place from here
 };
 Mode mode(std::string* why = nullptr);
 
 /* This platform's release file: "papercut-<version>-windows-x64.zip"; on
- * phones this game version's app, "papercut-<version>-us-android-arm64.apk"
- * or "papercut-<version>-us-ios-unsigned.ipa" (PORT_GAME_ID: jp, us, eu). */
+ * phones the one app for every game version, "papercut-<version>-android-arm64.apk"
+ * or "papercut-<version>-ios-unsigned.ipa". */
 std::string assetName(const std::string& version);
 
 /* SHA-256 of a file, lower-case hex; empty when it can't be read. */

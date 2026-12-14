@@ -17,6 +17,7 @@ import android.os.Looper;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.util.Log;
+import android.view.Choreographer;
 import android.view.Display;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
@@ -53,6 +54,8 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
     private static native String tr(String english);
     private static native boolean menuReady();
     private static native int menuPicture(int[] argb, int seen);
+    private static native int menuPictureSize(); // (width << 16) | height of the last picture
+    private static native boolean menuPictureDash(); // the dashboard's: its own shape, no buttons under it
     private static native void menuTap(float x, float y);
     private static native void menuButton(int button);
     private static native void menuTouch(int phase, float x, float y); // the Lab second_screen_controls
@@ -60,12 +63,15 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
     private static native boolean buttonsShown();
     private static native void setDualScreen(boolean dual);
     private static native boolean anyDisplay(); // tests: $TTYD_COMPANION_ANY_DISPLAY
+    private static native boolean blackBackground(); // Second screen background: Black (GitHub #67)
 
     // port/include/port/companion_menu.h
     private static final int MENU_W = 640, MENU_H = 480;
+    private static final int PICTURE_MAX = 1280 * 1088; // (companion_menu.h's PORT_COMPANION_PICTURE_MAX_W x _H)
     private static final int BUTTON_A = 1, BUTTON_B = 2, BUTTON_UP = 3, BUTTON_DOWN = 4, BUTTON_LEFT = 5,
             BUTTON_RIGHT = 6, BUTTON_L = 7, BUTTON_R = 8, BUTTON_X = 9, BUTTON_Y = 10, BUTTON_Z = 11;
-    private static final long MENU_REFRESH_MS = 33;
+    // the Start menu's picture: looked for at every frame of the display (Choreographer), as the game makes one
+    // every game frame (GitHub #67: a 33 ms timer here held it to under 30 a second)
 
     private static final int TAP_ITEM = 1;
     private static final int TAP_PARTNER = 2;
@@ -76,6 +82,7 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Screen screen;
     private boolean running;
+    private boolean frameLoop; // the picture looked for at every display frame (the menu shows)
 
     TtydCompanion(Activity activity) {
         this.activity = activity;
@@ -94,6 +101,10 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
     void stop() {
         running = false;
         handler.removeCallbacks(tick);
+        if (frameLoop) {
+            Choreographer.getInstance().removeFrameCallback(frame);
+            frameLoop = false;
+        }
         displays.unregisterDisplayListener(this);
         dismiss();
     }
@@ -104,12 +115,26 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
             if (!running) {
                 return;
             }
-            update();
-            boolean menu = false;
-            if (screen != null) {
-                menu = screen.view.refresh();
+            update(); // (the displays looked at five times a second, never every frame)
+            if (screen != null && !frameLoop && screen.view.refresh()) {
+                // the menu's picture shows: from now on looked for at every frame of the display, as long as it
+                // shows; the panels (no picture) stay at five times a second, as they change only that often
+                frameLoop = true;
+                Choreographer.getInstance().postFrameCallback(frame);
             }
-            handler.postDelayed(this, menu ? MENU_REFRESH_MS : REFRESH_MS);
+            handler.postDelayed(this, REFRESH_MS);
+        }
+    };
+
+    private final Choreographer.FrameCallback frame = new Choreographer.FrameCallback() {
+        @Override
+        public void doFrame(long frameTimeNanos) {
+            // (refresh() draws again only when a new picture has come: nothing redrawn while the menu is still)
+            if (running && screen != null && screen.view.refresh()) {
+                Choreographer.getInstance().postFrameCallback(this);
+            } else {
+                frameLoop = false;
+            }
         }
     };
 
@@ -427,7 +452,34 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
             super.onCreate(state);
             // touches there leave the game's window with the focus (and its input)
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            fullRate();
             setContentView(view);
+        }
+
+        /**
+         * A display that runs below 60 Hz now (a power-saving mode) asked for its fastest mode at the same
+         * size while the menu shows there, so the game's 60 pictures a second all show (GitHub #67). At 60 or
+         * more it is left as the system chose.
+         */
+        private void fullRate() {
+            Display d = getDisplay();
+            Display.Mode now = d.getMode();
+            if (now == null || now.getRefreshRate() >= 59f) {
+                return;
+            }
+            Display.Mode best = null;
+            for (Display.Mode m : d.getSupportedModes()) {
+                if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight()
+                        && (best == null || m.getRefreshRate() > best.getRefreshRate())) {
+                    best = m;
+                }
+            }
+            if (best != null && best.getRefreshRate() > now.getRefreshRate()) {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.preferredDisplayModeId = best.getModeId();
+                getWindow().setAttributes(lp);
+                Log.i(TAG, "companion: display mode " + best.getRefreshRate() + " Hz (was " + now.getRefreshRate() + ")");
+            }
         }
     }
 
@@ -457,8 +509,9 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
         private Snap snap = new Snap();
         private int tab, lastScene = -1;
         // the Start menu's picture (companion_menu.h)
-        private final int[] argb = new int[MENU_W * MENU_H];
-        private final Bitmap picture = Bitmap.createBitmap(MENU_W, MENU_H, Bitmap.Config.ARGB_8888);
+        private final int[] argb = new int[PICTURE_MAX];
+        private Bitmap picture = Bitmap.createBitmap(MENU_W, MENU_H, Bitmap.Config.ARGB_8888);
+        private boolean pictureDash;
         private final Paint filtered = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         private int seen;
         private boolean menuMode;
@@ -494,6 +547,15 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
             });
         }
 
+        /** The page behind everything: the purple's night blue, or black (Second screen background). */
+        private static int night() {
+            try {
+                return blackBackground() ? 0xFF000000 : NIGHT;
+            } catch (UnsatisfiedLinkError e) {
+                return NIGHT; // the game's library isn't loaded yet
+            }
+        }
+
         /** True while it shows the Start menu's picture (refreshed often then). */
         boolean refresh() {
             try {
@@ -501,7 +563,16 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
                     int serial = menuPicture(argb, seen);
                     if (serial != 0) {
                         if (serial != seen) {
-                            picture.setPixels(argb, 0, MENU_W, 0, 0, MENU_W, MENU_H);
+                            int size = menuPictureSize(), pw = size >>> 16, ph = size & 0xFFFF;
+                            if (pw <= 0 || ph <= 0 || pw * ph > PICTURE_MAX) {
+                                pw = MENU_W;
+                                ph = MENU_H;
+                            }
+                            if (picture.getWidth() != pw || picture.getHeight() != ph) {
+                                picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
+                            }
+                            pictureDash = menuPictureDash();
+                            picture.setPixels(argb, 0, pw, 0, 0, pw, ph);
                             seen = serial;
                             invalidate();
                         }
@@ -514,14 +585,17 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
                 return false; // the game's library isn't loaded yet
             }
             try {
-                Snap s = Snap.parse(snapshot());
-                if (s.scene != lastScene) {
-                    tab = s.scene == 2 ? 2 : 0; // a battle brings its tab forward; its end, the party's
-                    lastScene = s.scene;
-                    scroll = 0;
+                String raw = snapshot();
+                Snap s = raw != null ? Snap.parse(raw) : null;
+                if (s != null) {
+                    if (s.scene != lastScene) {
+                        tab = s.scene == 2 ? 2 : 0; // a battle brings its tab forward; its end, the party's
+                        lastScene = s.scene;
+                        scroll = 0;
+                    }
+                    snap = s;
+                    invalidate();
                 }
-                snap = s;
-                invalidate();
             } catch (UnsatisfiedLinkError e) {
                 // the game's library isn't loaded yet
             }
@@ -616,10 +690,14 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
         private float x0, x1;
 
         private float line(Canvas c, String s, float y, float size, int color, boolean bold) {
+            if (s == null) {
+                s = "";
+            }
             text.setTextSize(size * dp);
             text.setColor(color);
             text.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), text, (int) (x1 - x0)).build();
+            int width = Math.max(1, (int) (x1 - x0));
+            StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), text, width).build();
             c.save();
             c.translate(x0, y);
             l.draw(c);
@@ -724,20 +802,22 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
 
         private void drawMenu(Canvas c) {
             final float W = getWidth(), H = getHeight();
-            c.drawColor(NIGHT);
+            c.drawColor(night());
             // the buttons under the picture; hidden (the Lab second_screen_controls, its setting) the picture
             // takes the whole screen: the controller (Start) and touch drive the menu
-            boolean buttons = true;
+            // (the dashboard: its own shape, the whole screen, no buttons: its page has its own)
+            boolean buttons = !pictureDash;
             try {
-                buttons = buttonsShown();
+                buttons = buttons && buttonsShown();
             } catch (UnsatisfiedLinkError err) {
                 // the game's library isn't loaded yet
             }
             float barH = buttons ? Math.min(96 * dp, H * 0.3f) : 0;
-            float w = W, h = w * 0.75f;
+            float aspect = (float) picture.getHeight() / picture.getWidth();
+            float w = W, h = w * aspect;
             if (h > H - barH) {
                 h = H - barH;
-                w = h / 0.75f;
+                w = h / aspect;
             }
             RectF r = new RectF((W - w) / 2, Math.max(0, (H - barH - h) / 2), (W + w) / 2, 0);
             r.bottom = r.top + h;
@@ -772,7 +852,7 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
                 drawMenu(c);
                 return;
             }
-            c.drawColor(NIGHT);
+            c.drawColor(night());
             paint.setColor(CURTAIN);
             c.drawRect(0, 0, getWidth(), 5 * dp, paint);
             paint.setColor(GOLD);

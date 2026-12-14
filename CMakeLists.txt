@@ -100,8 +100,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     endif()
     set(TTYD_RELS_STATIC ON CACHE BOOL "Link the RELs into the executable" FORCE)
     enable_language(OBJC)
+    # The universal app (0.7.0 on; release.py passes it): the game as a framework of its own,
+    # ttyd_<jp|us|eu>.framework, which a small launcher executable loads (port/ios/ios_stub.m); release.py puts
+    # the three versions' frameworks into one app. OFF: the one-version app, the game as its executable.
+    option(TTYD_IOS_UNIVERSAL "iOS: the game as a framework for the universal app" OFF)
 else()
     set(TTYD_IOS OFF)
+    set(TTYD_IOS_UNIVERSAL OFF)
 endif()
 # On-screen touch controls (port/touch): touches as Aurora's virtual PAD
 # status, drawn with Aurora's Dear ImGui. On by default on iOS and Android;
@@ -261,6 +266,15 @@ if(TTYD_BACKEND STREQUAL "aurora" OR EXISTS ${CMAKE_SOURCE_DIR}/extern/aurora/li
     # counts only for the commit it names and while the tree has changes (a
     # checkout or reset drops them); a patch not in it (new, changed, or the
     # tree patched before the stamp) is taken as applied if it reverses.
+    # A patch is also known by its diff alone ("<name> body <SHA-256>" lines,
+    # which configures from before them pass over): its mail header and commit
+    # message change with a squash or a rebase (a trailer dropped) while what
+    # it does to the tree doesn't, and the same diff under a new header or a
+    # new number is the same patch. The stamp is only ever written whole, once
+    # every patch is in: a configure that stops leaves it as it was (what it
+    # applied before stopping goes in ttyd-port-patches.pending, read with it),
+    # and lines it has for patches this checkout doesn't have (another
+    # branch's, or another copy of one) are kept for the trees that do.
     # (OFF: extern/aurora is a branch that has them already, as while making new ones)
     option(TTYD_AURORA_APPLY_PATCHES "Apply port/patches/aurora to extern/aurora" ON)
     #
@@ -327,19 +341,63 @@ if(_aurora_patching)
     execute_process(COMMAND ${GIT_EXECUTABLE} diff --quiet HEAD
         WORKING_DIRECTORY ${_aurora_dir} RESULT_VARIABLE _aurora_clean)
     set(_stamp ${_aurora_git_dir}/ttyd-port-patches)
+    set(_stamp_pending ${_stamp}.pending)
+    # The stamp's lines and a stopped configure's, for this commit; and the diffs among them
     set(_stamped "")
-    if(EXISTS ${_stamp} AND NOT _aurora_clean EQUAL 0)
-        file(STRINGS ${_stamp} _stamp_lines)
-        list(POP_FRONT _stamp_lines _stamp_base)
-        if(_stamp_base STREQUAL "base ${_aurora_head}")
-            set(_stamped ${_stamp_lines})
-        endif()
+    if(NOT _aurora_clean EQUAL 0)
+        foreach(_stamp_file ${_stamp} ${_stamp_pending})
+            if(EXISTS ${_stamp_file})
+                file(STRINGS ${_stamp_file} _stamp_lines)
+                list(POP_FRONT _stamp_lines _stamp_base)
+                if(_stamp_base STREQUAL "base ${_aurora_head}")
+                    list(APPEND _stamped ${_stamp_lines})
+                endif()
+            endif()
+        endforeach()
     endif()
-    set(_stamp_out "base ${_aurora_head}\n")
+    set(_stamped_bodies "")
+    foreach(_line ${_stamped})
+        if(_line MATCHES "^[^ ]+ body ([0-9a-f]+)$")
+            list(APPEND _stamped_bodies ${CMAKE_MATCH_1})
+        endif()
+    endforeach()
+    # A patch's diff: from its first "diff --git" on, less format-patch's signature ("-- " and git's
+    # version) and trailing blank lines, with line endings as LF (a checkout may have made them CRLF)
+    function(_ttyd_aurora_patch_body patch out)
+        file(READ ${patch} _text)
+        string(REPLACE "\r" "" _text "${_text}")
+        string(PREPEND _text "\n")
+        string(FIND "${_text}" "\ndiff --git " _start)
+        if(_start GREATER -1)
+            math(EXPR _start "${_start} + 1")
+            string(SUBSTRING "${_text}" ${_start} -1 _text)
+        endif()
+        string(FIND "${_text}" "\n-- \n" _sig REVERSE)
+        if(_sig GREATER -1)
+            math(EXPR _after "${_sig} + 5")
+            string(SUBSTRING "${_text}" ${_after} -1 _tail)
+            if(_tail MATCHES "^[0-9][^\n]*\n*$")
+                string(SUBSTRING "${_text}" 0 ${_sig} _text)
+            endif()
+        endif()
+        string(REGEX REPLACE "\n+$" "" _text "${_text}")
+        string(SHA256 _hash "${_text}")
+        set(${out} ${_hash} PARENT_SCOPE)
+    endfunction()
+    # (written to a file beside it and moved over it, so a reader never sees half of one)
+    function(_ttyd_aurora_write_stamp file lines)
+        list(REMOVE_ITEM lines "")
+        list(REMOVE_DUPLICATES lines)
+        list(JOIN lines "\n" _text)
+        file(WRITE ${file}.tmp "${_text}\n")
+        file(RENAME ${file}.tmp ${file})
+    endfunction()
+    set(_stamp_new "")
     foreach(_patch ${_aurora_patches})
         get_filename_component(_name ${_patch} NAME)
         file(SHA256 ${_patch} _hash)
-        if(NOT "${_name} ${_hash}" IN_LIST _stamped)
+        _ttyd_aurora_patch_body(${_patch} _body)
+        if(NOT "${_name} ${_hash}" IN_LIST _stamped AND NOT _body IN_LIST _stamped_bodies)
             # not recorded (a tree patched before the stamp, or the patch changed): applied if it reverses
             execute_process(COMMAND ${GIT_EXECUTABLE} apply --reverse --check ${_patch}
                 WORKING_DIRECTORY ${_aurora_dir} RESULT_VARIABLE _applied OUTPUT_QUIET ERROR_QUIET)
@@ -347,14 +405,29 @@ if(_aurora_patching)
                 execute_process(COMMAND ${GIT_EXECUTABLE} apply --whitespace=nowarn ${_patch}
                     WORKING_DIRECTORY ${_aurora_dir} RESULT_VARIABLE _result ERROR_VARIABLE _error)
                 if(NOT _result EQUAL 0)
+                    # the stamp stays as it was; the ones in so far are kept apart, for the next configure
+                    if(_stamp_new)
+                        set(_pending_lines "base ${_aurora_head}" ${_stamp_new})
+                        if(EXISTS ${_stamp_pending})
+                            file(STRINGS ${_stamp_pending} _stamp_lines)
+                            list(POP_FRONT _stamp_lines _stamp_base)
+                            if(_stamp_base STREQUAL "base ${_aurora_head}")
+                                list(APPEND _pending_lines ${_stamp_lines})
+                            endif()
+                        endif()
+                        _ttyd_aurora_write_stamp(${_stamp_pending} "${_pending_lines}")
+                    endif()
+                    file(LOCK ${_aurora_git_dir}/ttyd-port-patches.lock RELEASE)
                     message(FATAL_ERROR "port/patches/aurora/${_name} does not apply to extern/aurora:\n${_error}")
                 endif()
                 message(STATUS "Aurora: applied ${_name}")
             endif()
         endif()
-        string(APPEND _stamp_out "${_name} ${_hash}\n")
-        file(WRITE ${_stamp} "${_stamp_out}") # as each lands, so a failure keeps the ones before it
+        list(APPEND _stamp_new "${_name} ${_hash}" "${_name} body ${_body}")
     endforeach()
+    # every patch in: the stamp whole (this checkout's patches, then the lines it had for others)
+    _ttyd_aurora_write_stamp(${_stamp} "base ${_aurora_head};${_stamp_new};${_stamped}")
+    file(REMOVE ${_stamp_pending})
     file(LOCK ${_aurora_git_dir}/ttyd-port-patches.lock RELEASE)
 endif()
 
@@ -673,15 +746,19 @@ if(_statics_wanted AND EXISTS ${_statics_list})
                 list(APPEND out ${src})
                 continue()
             endif()
+            set(gen ${CMAKE_BINARY_DIR}/statics/${rel})
+            # included by a path relative to the wrapper, so the wrapper (and __FILE__) reads the same in
+            # every worktree and the shared compile cache hits (absolute only across drives)
+            get_filename_component(_gendir ${gen} DIRECTORY)
+            file(RELATIVE_PATH _inc ${_gendir} ${src})
             set(body "/* Generated by CMakeLists.txt: ${rel} and its statics' addresses, for mods. */\n")
-            string(APPEND body "#include \"${src}\"\n\n")
+            string(APPEND body "#include \"${_inc}\"\n\n")
             foreach(name ${_statics_of_${id}})
                 if(name MATCHES "__body$" AND NOT "PORT_MODS=1" IN_LIST TTYD_DEFINES)
                     continue() # (a hookable function's body: only with mods' hooks)
                 endif()
                 string(APPEND body "void* const port_static__${id}__${name} = (void*)&${name};\n")
             endforeach()
-            set(gen ${CMAKE_BINARY_DIR}/statics/${rel})
             file(CONFIGURE OUTPUT ${gen} CONTENT "${body}" @ONLY)
             get_filename_component(srcdir ${CMAKE_SOURCE_DIR}/${rel} DIRECTORY)
             # (OBJECT_DEPENDS: a Shift-JIS copy is generated before it's included)
@@ -962,7 +1039,8 @@ if(TTYD_BACKEND STREQUAL "headless")
     # headless tests play the pick's own animations
     foreach(_pack luigi_anims:portLuigiPack:luigi_pack peach_anims:portPeachPack:peach_pack
             peach_r_anims:portPeachRPack:peach_r_pack bowser_anims:portBowserPack:bowser_pack
-            bowser_r_anims:portBowserRPack:bowser_r_pack)
+            bowser_r_anims:portBowserRPack:bowser_r_pack mrl_anims:portMrlPack:mrl_pack
+            friend_anims:portFriendsPack:friends_pack)
         string(REPLACE ":" ";" _pack "${_pack}")
         list(GET _pack 0 _in)
         list(GET _pack 1 _sym)
@@ -986,6 +1064,32 @@ if(ANDROID)
     file(GLOB android_sources CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/port/android/native/*.c)
     list(APPEND TTYD_PORT_SOURCES ${android_sources})
 endif()
+# The Paper Mario 64 partners' new faces in the TTYD look (port/src/common/pm64_models_pc.c): the recipe that makes
+# them from the player's disc, and the community-made drawings and lines laid over them
+# (port/assets/luigi/art/pm64/community/README.md), by their path under port/assets/luigi
+set(_pf_root ${CMAKE_SOURCE_DIR}/port/assets/luigi)
+file(GLOB _pf_assets CONFIGURE_DEPENDS RELATIVE ${_pf_root} ${_pf_root}/art/pm64/community/*/*.png)
+list(SORT _pf_assets)
+list(APPEND _pf_assets art/recipes/pm64_faces.recipe)
+set(_pf_c "/* GENERATED from port/assets/luigi/art by CMakeLists.txt. Do not edit. */\n")
+set(_pf_index "")
+set(_pf_n 0)
+foreach(_rel ${_pf_assets})
+    file(READ ${_pf_root}/${_rel} _hex HEX)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_pf_root}/${_rel})
+    string(LENGTH "${_hex}" _len)
+    math(EXPR _len "${_len} / 2")
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _hex "${_hex}")
+    string(APPEND _pf_c "static const unsigned char f${_pf_n}[] = {${_hex}};\n")
+    string(APPEND _pf_index "    {\"${_rel}\", f${_pf_n}, ${_len}},\n")
+    math(EXPR _pf_n "${_pf_n} + 1")
+endforeach()
+string(APPEND _pf_c "const struct { const char* path; const unsigned char* data; unsigned int size; } "
+    "portPm64FacesArt[] = {\n${_pf_index}    {0, 0, 0},\n};\n")
+file(WRITE ${CMAKE_BINARY_DIR}/generated/pm64_faces_art.c.tmp "${_pf_c}")
+file(COPY_FILE ${CMAKE_BINARY_DIR}/generated/pm64_faces_art.c.tmp ${CMAKE_BINARY_DIR}/generated/pm64_faces_art.c
+    ONLY_IF_DIFFERENT)
+list(APPEND TTYD_PORT_SOURCES ${CMAKE_BINARY_DIR}/generated/pm64_faces_art.c)
 # Paper Cut's own code: its calls to the game's font put the game's random numbers back after
 # (port/include/port/port_text.h; manager/fontmgr.h, win/win_main.h)
 set_property(SOURCE ${TTYD_PORT_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS TTYD_PORT_SOURCE=1)
@@ -1057,6 +1161,31 @@ else()
 endif()
 set_target_properties(ttyd_opus PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
 
+# Recomp Achievements' library (libs/rl_achievements, v1.2.0 of github.com/elripalda/RecompAchievements, its own
+# licence in LICENSE, with cJSON and rcheevos' runtime under MIT; docs/THIRD_PARTY.md): the achievements earned, told
+# to RecompLauncher when it started the game (port/src/common/recomp_ach_pc.c). Without its RetroAchievements part
+# (RL_ACH_WITH_RA off: rcheevos' client, hashing and HTTP aren't here). Its warnings are its own (-w).
+set(_rl ${CMAKE_SOURCE_DIR}/libs/rl_achievements)
+file(GLOB TTYD_RL_ACH_SOURCES CONFIGURE_DEPENDS ${_rl}/third_party/rcheevos/src/runtime/*.c
+    ${_rl}/third_party/rcheevos/src/util/*.c)
+add_library(ttyd_rl_ach STATIC ${_rl}/src/rl_achievements.c ${_rl}/src/rl_ra.c ${_rl}/third_party/cjson/cJSON.c
+    ${TTYD_RL_ACH_SOURCES})
+target_include_directories(ttyd_rl_ach PUBLIC ${_rl}/include PRIVATE ${_rl}/third_party/rcheevos/include
+    ${_rl}/third_party/rcheevos/src ${_rl}/third_party/cjson)
+target_compile_definitions(ttyd_rl_ach PRIVATE RC_DISABLE_LUA)
+if(MSVC)
+    target_compile_options(ttyd_rl_ach PRIVATE /w)
+else()
+    target_compile_options(ttyd_rl_ach PRIVATE -w)
+endif()
+if(WIN32)
+    target_compile_definitions(ttyd_rl_ach PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+elseif(NOT EMSCRIPTEN)
+    find_package(Threads REQUIRED)
+    target_link_libraries(ttyd_rl_ach PUBLIC Threads::Threads)
+endif()
+set_target_properties(ttyd_rl_ach PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
+
 # libvpx 1.15.2's VP9 decoder (libs/libvpx, BSD licence in its LICENSE, with its PATENTS grant; docs/THIRD_PARTY.md):
 # the remake's movies from the player's own dump (port/src/aurora/remake_movie_aurora.c, port/remake_movie.h).
 # Plain C (libvpx's "generic" target: no assembly, no intrinsics, the same on every target) with its own threads;
@@ -1107,11 +1236,17 @@ if(TTYD_BACKEND STREQUAL "aurora" AND TTYD_RELS_STATIC)
     # coop_camera_pc, the co-op camera's springs and the players' fall watch; 0.6.0: legend_rank_pc, the Legend
     # rank moves a battle's menu and scripts point at; inn_chats_pc, the chat a message window shows;
     # spm_pixl_party_pc, the Pixl stand-ins' poses in the game's pool; special_places_pc, a visit's phase and the
-    # file kept for home, so a state taken or loaded on a visit carries it)
+    # file kept for home, so a state taken or loaded on a visit carries it; next: coop_partners_pc, co-op players'
+    # own levels and HP, and a battle's Star Points for them; screening_pc, a screening's phase and the file kept
+    # for home, as special_places_pc's; badge_try_pc, a badge try's dummy units and the file kept to put back;
+    # pm64_spirits_pc, the Star Spirit moves' weapons a battle points at; 0.7.0: coop_extras_pc, players 3 and 4's
+    # fighters in a battle; coop_baton_pc, a traded partner and what to trade back; coop_abilities_pc, a companion's
+    # field move mid-way)
     foreach(_f anim_pc tpl_pc map_pc camroad_pc gx_arrays_pc snapshot_bounds_pc luigi_pc luigi_jump_pc costume_pc skin_pc battlex_pc enemy_variant_pc duo_pc
                brothers_pc page_turn_pc chaos_pc open_world_pc heap_overflow_pc second_player_pc crowd_seats_pc
                coop_camera_pc bros_attacks_pc legend_rank_pc inn_chats_pc pm64_models_pc spm_pixl_party_pc
-               special_places_pc)
+               special_places_pc coop_partners_pc screening_pc badge_try_pc pm64_spirits_pc coop_extras_pc
+               coop_baton_pc coop_abilities_pc)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/common/${_f}.c APPEND PROPERTY
             COMPILE_DEFINITIONS TTYD_SNAPSHOT_SECTION=1)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/common/${_f}.c APPEND PROPERTY COMPILE_OPTIONS -fno-common)
@@ -1137,8 +1272,9 @@ if(TTYD_BACKEND STREQUAL "aurora" AND TTYD_RELS_STATIC)
     endforeach()
 endif()
 
-if(ANDROID)
-    # Android: SDLActivity loads the game as libmain.so and calls its SDL_main.
+if(ANDROID OR TTYD_IOS_UNIVERSAL)
+    # Android: SDLActivity loads the game as libmain.so and calls its SDL_main. The universal iOS app: the
+    # game as a framework its launcher loads (port/ios/ios.cmake).
     add_library(ttyd SHARED $<TARGET_OBJECTS:ttyd_dol> $<TARGET_OBJECTS:musyx_pc> ${TTYD_PORT_SOURCES}
         ${TTYD_REL_STATIC_SOURCES})
 else()
@@ -1181,7 +1317,8 @@ if(TTYD_BACKEND STREQUAL "headless")
         ${CMAKE_SOURCE_DIR}/port/archipelago/websocket.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/ttyd_ap.cpp
         ${CMAKE_SOURCE_DIR}/port/archipelago/ap_native.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/ap_tls_socket.cpp
         ${CMAKE_SOURCE_DIR}/port/archipelago/ap_enemies.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/ttyd_rando.cpp
-        ${CMAKE_SOURCE_DIR}/port/archipelago/rando_tracker.cpp ${CMAKE_SOURCE_DIR}/port/src/headless/ap_headless.cpp)
+        ${CMAKE_SOURCE_DIR}/port/archipelago/rando_tracker.cpp ${CMAKE_SOURCE_DIR}/port/src/headless/ap_headless.cpp
+        ${CMAKE_SOURCE_DIR}/port/archipelago/papercut_ap.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/ap_yaml.cpp)
     target_include_directories(ttyd_ap_headless PRIVATE ${CMAKE_SOURCE_DIR}/port/src/headless/ap_sdl
         ${CMAKE_SOURCE_DIR}/port/include)
     target_compile_features(ttyd_ap_headless PRIVATE cxx_std_20)
@@ -1193,7 +1330,8 @@ if(TTYD_BACKEND STREQUAL "headless")
     target_link_libraries(ttyd PRIVATE ttyd_ap_headless ttyd_open_world)
     # the settings' layout, for Labs (port/include/port/labs.h: portLabOn, which the game's code asks too)
     add_library(ttyd_layout OBJECT ${CMAKE_SOURCE_DIR}/port/settings/settings_layout.cpp)
-    target_include_directories(ttyd_layout PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+    target_include_directories(ttyd_layout PRIVATE ${CMAKE_SOURCE_DIR}/port/include ${CMAKE_SOURCE_DIR}/libs/dolsdk2004/include)
+    target_compile_definitions(ttyd_layout PRIVATE TARGET_PC)
     target_compile_features(ttyd_layout PRIVATE cxx_std_17)
     target_sources(ttyd PRIVATE $<TARGET_OBJECTS:ttyd_layout>) # (objects: the mods library asks for it too)
 endif()
@@ -1351,7 +1489,7 @@ if(TTYD_SAVE_STATES)
 endif()
 target_include_directories(ttyd PRIVATE ${TTYD_INCLUDES} ${CMAKE_BINARY_DIR}/generated)
 target_compile_options(ttyd PRIVATE ${TTYD_CFLAGS})
-target_link_libraries(ttyd PRIVATE ttyd_opus ${TTYD_LIBM} ${CMAKE_DL_LIBS})
+target_link_libraries(ttyd PRIVATE ttyd_opus ttyd_rl_ach ${TTYD_LIBM} ${CMAKE_DL_LIBS})
 if(TARGET ttyd_vpx)
     target_link_libraries(ttyd PRIVATE ttyd_vpx) # the remake's movies (above)
 endif()
@@ -1399,7 +1537,9 @@ add_library(ttyd_remake_script STATIC ${CMAKE_SOURCE_DIR}/port/src/common/remake
     # (and the GameCube flowers' colours from the disc's map files, port/remake_flowers.h: C++ beside them)
     ${CMAKE_SOURCE_DIR}/port/src/common/remake_flowers_pc.cpp
     # (and the light's sub-params switches as the remake's scripts make them, port/remake_subparams.h)
-    ${CMAKE_SOURCE_DIR}/port/src/common/remake_subswitch_pc.cpp)
+    ${CMAKE_SOURCE_DIR}/port/src/common/remake_subswitch_pc.cpp
+    # (and the small files the game keeps as it plays, written off the game thread: port/bg_write.h)
+    ${CMAKE_SOURCE_DIR}/port/src/common/bg_write_pc.cpp)
 target_include_directories(ttyd_remake_script PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
 target_compile_features(ttyd_remake_script PRIVATE cxx_std_17)
 target_compile_definitions(ttyd_remake_script PRIVATE _CRT_SECURE_NO_WARNINGS=1)
@@ -1500,6 +1640,35 @@ if(TTYD_DIRECT AND NOT EMSCRIPTEN)
     target_link_libraries(ttyd PRIVATE ttyd_juice)
     target_compile_definitions(ttyd PRIVATE PORT_DIRECT=1)
 endif()
+# The headless test build speaks online play's shipped path too: the relay's WebSocket over TLS
+# (online_ws_pc.c) and the rooms' sealing (online_seal_pc.c), with Mbed TLS as Aurora has it, on the
+# system's threads (port/net_sdl.h). Its tests then play rooms on the real relay code (a local
+# `wrangler dev`: testpass.py's "link": "local"); $TTYD_SYNC_TEST_RELAY's stand-in stays for the rest.
+# No relay is built in: a headless game reaches one only when $TTYD_ONLINE_RELAY names it.
+if(TTYD_BACKEND STREQUAL "headless" AND NOT EMSCRIPTEN)
+    option(TTYD_HEADLESS_ONLINE_WS "Headless: online play's WebSocket, TLS and sealing (Mbed TLS)" ON)
+    if(TTYD_HEADLESS_ONLINE_WS)
+        include(FetchContent)
+        set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+        set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+        set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
+        set(USE_SHARED_MBEDTLS_LIBRARY OFF CACHE BOOL "" FORCE)
+        set(USE_STATIC_MBEDTLS_LIBRARY ON CACHE BOOL "" FORCE)
+        FetchContent_Declare(mbedtls
+            URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2
+            URL_HASH SHA256=a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6
+            DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+        set(_ttyd_simulate ${CMAKE_C_SIMULATE_ID})
+        set(CMAKE_C_SIMULATE_ID "")
+        FetchContent_MakeAvailable(mbedtls)
+        set(CMAKE_C_SIMULATE_ID ${_ttyd_simulate})
+        target_link_libraries(ttyd PRIVATE mbedtls mbedx509 mbedcrypto)
+        target_compile_definitions(ttyd PRIVATE PORT_ONLINE_WS=1)
+        if(WIN32)
+            target_link_libraries(ttyd PRIVATE ws2_32 bcrypt)
+        endif()
+    endif()
+endif()
 if(TTYD_BACKEND STREQUAL "aurora")
     target_link_libraries(ttyd PRIVATE aurora::core aurora::gx aurora::gd aurora::vi
         aurora::pad aurora::si aurora::os aurora::mtx aurora::card aurora::dvd
@@ -1529,6 +1698,7 @@ if(TTYD_BACKEND STREQUAL "aurora")
         FetchContent_MakeAvailable(mbedtls)
         set(CMAKE_C_SIMULATE_ID ${_ttyd_simulate})
         target_link_libraries(ttyd PRIVATE mbedtls mbedx509 mbedcrypto)
+        target_compile_definitions(ttyd PRIVATE PORT_ONLINE_WS=1) # (online_ws_pc.c, online_seal_pc.c)
         if(EMSCRIPTEN)
             target_compile_definitions(ttyd PRIVATE PORT_WEB_ONLINE=1)
         endif()
@@ -1563,6 +1733,9 @@ if(TTYD_BACKEND STREQUAL "aurora")
         ${CMAKE_BINARY_DIR}/generated/font_readable.c)
     ttyd_embed_file(${CMAKE_SOURCE_DIR}/port/assets/fonts/AtkinsonHyperlegible-Bold.ttf portFontReadableBold
         ${CMAKE_BINARY_DIR}/generated/font_readable_bold.c)
+    # Mods > Browse's Gameplay mods list (port/assets/gameplay_mods.txt: names, makers and their pages' links)
+    ttyd_embed_file(${CMAKE_SOURCE_DIR}/port/assets/gameplay_mods.txt portGameplayModsList
+        ${CMAKE_BINARY_DIR}/generated/gameplay_mods.c)
     # Paper Cut's own menus in the languages Fredoka and the disc's font can't write (Russian, Polish, Korean,
     # Chinese...): Noto Sans and Noto Sans CJK SC/KR, cut down to the letters used (tools/port/subset_fonts.py;
     # SIL OFL: docs/THIRD_PARTY.md). The settings page's fonts (port/settings/tr.cpp) and the game's windows
@@ -1584,6 +1757,9 @@ if(TTYD_BACKEND STREQUAL "aurora")
     # Luigi's animation pack, our own work (port/src/common/luigi_model_pc.c, docs/LUIGI_ANIMS.md)
     ttyd_embed_file(${CMAKE_SOURCE_DIR}/port/assets/luigi/luigi_anims.bin portLuigiPack
         ${CMAKE_BINARY_DIR}/generated/luigi_pack.c)
+    # Luigi's partners' animations, our own work (port/src/common/luigi_model_pc.c)
+    ttyd_embed_file(${CMAKE_SOURCE_DIR}/port/assets/luigi/friend_anims.bin portFriendsPack
+        ${CMAKE_BINARY_DIR}/generated/friends_pack.c)
     # Paper Cut's logo, for the artwork of Add to Steam (port/settings/features/steam_shortcut.cpp)
     ttyd_embed_file(${CMAKE_SOURCE_DIR}/port/assets/icon/papercut-512.png portLogo512
         ${CMAKE_BINARY_DIR}/generated/logo512.c)
@@ -1596,6 +1772,9 @@ if(TTYD_BACKEND STREQUAL "aurora")
         ${CMAKE_BINARY_DIR}/generated/bowser_pack.c)
     ttyd_embed_file(${CMAKE_SOURCE_DIR}/port/assets/luigi/bowser_r_anims.bin portBowserRPack
         ${CMAKE_BINARY_DIR}/generated/bowser_r_pack.c)
+    # Mr. L's (the Super Paper Mario bosses): Luigi's hammer swings on his own model (port/src/common/spm_models_pc.c)
+    ttyd_embed_file(${CMAKE_SOURCE_DIR}/port/assets/luigi/mrl_anims.bin portMrlPack
+        ${CMAKE_BINARY_DIR}/generated/mrl_pack.c)
     # and the recipe of his back view's drawings, made with that model (luigi_model_pc.c)
     ttyd_embed_file(${CMAKE_SOURCE_DIR}/port/assets/luigi/art/recipes/bowser_back.recipe portBowserBackRecipe
         ${CMAKE_BINARY_DIR}/generated/bowser_back_recipe.c)
@@ -1634,6 +1813,7 @@ if(TTYD_BACKEND STREQUAL "aurora")
         ${CMAKE_SOURCE_DIR}/port/settings/launcher_ui.cpp ${CMAKE_SOURCE_DIR}/port/settings/launcher_style.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/launcher_popup.cpp ${CMAKE_SOURCE_DIR}/port/settings/launcher_stage.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/launcher_pixls.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/launcher_kersti.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/settings_layout.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/launcher_shot.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/launcher_look.cpp ${CMAKE_SOURCE_DIR}/port/settings/launcher_brand.cpp
@@ -1643,12 +1823,14 @@ if(TTYD_BACKEND STREQUAL "aurora")
         ${CMAKE_SOURCE_DIR}/port/settings/lan_http.cpp ${CMAKE_SOURCE_DIR}/libs/qrcodegen/qrcodegen.c
         ${CMAKE_BINARY_DIR}/generated/font_bold.c ${CMAKE_BINARY_DIR}/generated/font_medium.c
         ${CMAKE_BINARY_DIR}/generated/font_readable.c ${CMAKE_BINARY_DIR}/generated/font_readable_bold.c
+        ${CMAKE_BINARY_DIR}/generated/gameplay_mods.c
         ${CMAKE_BINARY_DIR}/generated/font_noto.c ${CMAKE_BINARY_DIR}/generated/font_noto_kr.c
         ${CMAKE_BINARY_DIR}/generated/font_noto_sc.c ${CMAKE_SOURCE_DIR}/port/settings/font_ext.cpp
         ${CMAKE_BINARY_DIR}/generated/icon64.c ${CMAKE_BINARY_DIR}/generated/luigi_pack.c
+        ${CMAKE_BINARY_DIR}/generated/friends_pack.c
         ${CMAKE_BINARY_DIR}/generated/peach_pack.c ${CMAKE_BINARY_DIR}/generated/peach_r_pack.c
         ${CMAKE_BINARY_DIR}/generated/bowser_pack.c ${CMAKE_BINARY_DIR}/generated/bowser_r_pack.c
-        ${CMAKE_BINARY_DIR}/generated/bowser_back_recipe.c
+        ${CMAKE_BINARY_DIR}/generated/bowser_back_recipe.c ${CMAKE_BINARY_DIR}/generated/mrl_pack.c
         ${CMAKE_BINARY_DIR}/generated/controller_db.c ${CMAKE_BINARY_DIR}/generated/logo512.c
         ${CMAKE_SOURCE_DIR}/port/settings/hd/hd_core.cpp ${CMAKE_SOURCE_DIR}/port/settings/hd/hd_gpu.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/hd/pack_compress.cpp
@@ -1738,6 +1920,7 @@ if(TTYD_BACKEND STREQUAL "aurora")
     # Remake models and maps (port/include/port/remake_3d.h): the remake's BFRES models drawn in the game
     target_sources(ttyd_settings PRIVATE ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_3d.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/hd/room_set.cpp ${CMAKE_SOURCE_DIR}/port/settings/hd/room_lamps.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/hd/room_params.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_material.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_matclass.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_retarget.cpp
@@ -1773,6 +1956,9 @@ if(TTYD_BACKEND STREQUAL "aurora")
         target_link_libraries(pack_tool PRIVATE zstd::libzstd)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_tex.cpp TARGET_DIRECTORY ttyd_settings
             remake_tool pack_tool APPEND PROPERTY COMPILE_DEFINITIONS PORT_HAVE_ZSTD=1)
+        # (the remake's art gallery, port/settings/features/art_gallery.cpp: a set's header unpacked alone)
+        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/settings/features/art_gallery.cpp TARGET_DIRECTORY ttyd_settings
+            APPEND PROPERTY COMPILE_DEFINITIONS PORT_HAVE_ZSTD=1)
     endif()
     # aurora/gfx.hpp's WebGPU (custom draws: port/settings/features/rt_lighting.cpp)
     target_link_libraries(ttyd_settings PRIVATE aurora::gx)
@@ -1837,7 +2023,19 @@ if(TTYD_BACKEND STREQUAL "aurora")
     else()
         set(TTYD_MOD_PLATFORM linux-${_mod_arch})
     endif()
+    # a code mod's import (port/mods/code_import.cpp): the decomp's symbol maps of this version, made from
+    # config/<version>/ (tools/port/gen_codemod_syms.py; not committed: ~3 MB of C)
+    file(GLOB _codemod_maps CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/config/${TTYD_VERSION}/*.txt
+        ${CMAKE_SOURCE_DIR}/config/${TTYD_VERSION}/*/*.txt)
+    add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/codemod_syms_gen.c
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/gen_codemod_syms.py --version ${TTYD_VERSION}
+            --out ${CMAKE_BINARY_DIR}/generated/codemod_syms_gen.c
+        DEPENDS ${_codemod_maps} ${CMAKE_SOURCE_DIR}/tools/port/gen_codemod_syms.py
+            ${CMAKE_SOURCE_DIR}/tools/port/codemod_lib.py
+        COMMENT "Symbol maps for code mods (${TTYD_VERSION})")
     add_library(ttyd_mods STATIC ${CMAKE_SOURCE_DIR}/port/mods/mods.cpp ${CMAKE_SOURCE_DIR}/port/mods/mod_api.cpp
+        ${CMAKE_SOURCE_DIR}/port/mods/code_import.cpp
+        ${CMAKE_BINARY_DIR}/generated/codemod_syms_gen.c
         ${CMAKE_SOURCE_DIR}/port/mods/evt_asm.cpp ${CMAKE_BINARY_DIR}/generated/statics_index.c
         ${CMAKE_SOURCE_DIR}/port/mods/lua_host.cpp ${CMAKE_SOURCE_DIR}/port/mods/map_edits.cpp
         ${CMAKE_SOURCE_DIR}/port/archipelago/ap_client.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/websocket.cpp
@@ -1846,7 +2044,8 @@ if(TTYD_BACKEND STREQUAL "aurora")
         ${CMAKE_SOURCE_DIR}/port/archipelago/open_world_trips.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/game_names.cpp
         ${CMAKE_SOURCE_DIR}/port/archipelago/ap_verify.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/rando_tracker.cpp
         ${CMAKE_SOURCE_DIR}/port/archipelago/ap_native.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/ap_tls_socket.cpp
-        ${CMAKE_SOURCE_DIR}/port/archipelago/ap_enemies.cpp)
+        ${CMAKE_SOURCE_DIR}/port/archipelago/ap_enemies.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/papercut_ap.cpp
+        ${CMAKE_SOURCE_DIR}/port/archipelago/ap_yaml.cpp)
     target_include_directories(ttyd_mods PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
     # the stable mod API's header (tools/mod_sdk: the host's tables, and its game side,
     # port/src/aurora/mod_sdk_game_aurora.c)
@@ -2034,12 +2233,11 @@ const int portBuiltinModCount = @_builtin_count@;
         target_link_libraries(ttyd PRIVATE ttyd_cloud "-framework Foundation" "-framework AVFoundation"
             "-framework Network" "-framework CoreMedia" "-framework CoreVideo")
     endif()
-    if(NOT ANDROID)
-        # Save sync: iCloud Drive on Apple devices (above), any folder on Windows and Linux
-        # (port/src/aurora/folder_sync_aurora.c). The settings page has its section too.
-        target_compile_definitions(ttyd PRIVATE PORT_CLOUD_SYNC=1)
-        target_compile_definitions(ttyd_settings PRIVATE PORT_CLOUD_SYNC=1)
-    endif()
+    # Save sync: iCloud Drive on Apple devices (above), any folder on Windows and Linux
+    # (port/src/aurora/folder_sync_aurora.c), a folder picked with Android's own picker on Android
+    # (port/android/native/folder_sync_android.c). The settings page has its section too.
+    target_compile_definitions(ttyd PRIVATE PORT_CLOUD_SYNC=1)
+    target_compile_definitions(ttyd_settings PRIVATE PORT_CLOUD_SYNC=1)
     # Aurora's pipeline seed (tools/port/pipeline_cache.py): every GX pipeline
     # the game uses, built at launch so no draw waits for one (on a slow GPU a
     # model drawn for the first time was skipped until its pipeline was ready:
@@ -2059,7 +2257,10 @@ const int portBuiltinModCount = @_builtin_count@;
         if(APPLE)
             target_sources(ttyd PRIVATE ${TTYD_PIPELINE_SEED})
             if(TTYD_IOS)
-                set_property(TARGET ttyd APPEND PROPERTY RESOURCE ${TTYD_PIPELINE_SEED})
+                # (the app's bundle: the universal app's launcher, ttyd_app, or the one-version app's ttyd)
+                target_sources(${TTYD_IOS_BUNDLE_TARGET} PRIVATE ${TTYD_PIPELINE_SEED})
+                set_property(TARGET ${TTYD_IOS_BUNDLE_TARGET} APPEND PROPERTY RESOURCE ${TTYD_PIPELINE_SEED})
+                set_property(TARGET ${TTYD_IOS_BUNDLE_TARGET} APPEND PROPERTY LINK_DEPENDS ${TTYD_PIPELINE_SEED})
             else()
                 set_source_files_properties(${TTYD_PIPELINE_SEED} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
             endif()
@@ -2230,7 +2431,7 @@ target_include_directories(anim_check_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(anim_check_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME anim_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/anim_check_check.py
     $<TARGET_FILE:anim_check_test>)
-# anim_recipe_test: Play as's recipe-made models (Goombella's), as the game makes them at startup
+# anim_recipe_test: a recipe-made model (the proof's), as the game would make it at startup
 # (anim_recipe_pc.c); tests/port/anim_recipe_check.py compares them with tools/port/anim_recipe.py make_pick byte
 # for byte, from the disc in orig/ (none there: it says so and passes).
 add_executable(anim_recipe_test EXCLUDE_FROM_ALL
@@ -2242,6 +2443,12 @@ target_include_directories(anim_recipe_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(anim_recipe_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME anim_recipe COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/anim_recipe_check.py
     $<TARGET_FILE:anim_recipe_test>)
+# remake_deferred_test: the remake look's deferred-path formulas (port/include/port/remake_deferred_math.h) against
+# the lighting notes' worked numbers (no remake data).
+add_executable(remake_deferred_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/remake_deferred_test.cpp)
+target_include_directories(remake_deferred_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+set_target_properties(remake_deferred_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+add_test(NAME remake_deferred_test COMMAND remake_deferred_test)
 # pm64_rom_id_test: a Paper Mario 64 ROM's release (every region, every byte order) and a PM64 save, from
 # made-up headers and saves (no ROM).
 add_executable(pm64_rom_id_test EXCLUDE_FROM_ALL
@@ -2283,6 +2490,21 @@ target_compile_definitions(nx_audio_test PRIVATE ${TTYD_DEFINES})
 target_include_directories(nx_audio_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(nx_audio_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME nx_audio_test COMMAND nx_audio_test)
+# ctr_rom_test: the Sticker Star link's readers (3DS containers, compression, MSBT, CGFX, the model maker, its music
+# streams) on the tester's own dump ($PAPERCUT_SS_DISC; its checks skipped without one)
+add_executable(ctr_rom_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/ctr_rom_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/ctr_rom_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/ctr_cgfx_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/ss_model_make_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/anim_check_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/nx_audio_pc.c
+    ${TTYD_FDLIBM_SOURCES}
+    ${CMAKE_SOURCE_DIR}/port/src/common/runtime_pc.c)
+target_compile_definitions(ctr_rom_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(ctr_rom_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(ctr_rom_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME ctr_rom_test COMMAND ctr_rom_test)
 # remake_tier_test: the remake look's quality tiers (port/include/port/remake_tiers.h): every part drawn at every
 # tier, lighter tiers cheaper, Auto's picks, a hot phone's step down and a phone's resolution
 add_executable(remake_tier_test EXCLUDE_FROM_ALL
@@ -2336,6 +2558,14 @@ add_executable(replay_compat_test EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/port/src/common/replay_compat.c)
 target_include_directories(replay_compat_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
 add_test(NAME replay_compat_test COMMAND replay_compat_test)
+# members_test: standalone members id/engine/rank/migration unit tests (port/members.h)
+add_executable(members_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/members_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/members_pc.c)
+target_compile_definitions(members_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(members_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(members_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME members_test COMMAND members_test)
 # art_recipe_test: the art recipe runner on an extracted disc (tests/port/art_recipe_check.py
 # compares it with the authoring tool, port/assets/luigi/art/tools/recipes.py).
 # `rotate` turns by the game's sine and cosine (fdlibm, as the game does).

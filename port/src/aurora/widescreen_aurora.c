@@ -13,8 +13,10 @@
 #include "mario/mariost.h"
 #include "port/flip3d.h"
 #include "port/postgame.h"
+#include "port/remake_roadcam.h"
 #include "port/settings.h"
 #include "port/view.h"
+#include "port/theatre_frame.h"
 #include "port/widescreen.h"
 #include "wide_x.h"
 #include <stdio.h>
@@ -109,6 +111,11 @@ static float sceneLimit(void) {
     }
     if (gp->inBattle) {
         return BATTLE_LIMIT;
+    }
+    if (portRemakeShotActive()) {
+        /* the remake's own camera (its road or a paired shot) frames the remake's set at 16:9: the GameCube set's
+           ends measured below don't apply (eki_01's 4:3 stood the whole room at 4:3 once its road took over) */
+        return 0.0f;
     }
     if (angleView() >= 0) {
         return 0.0f; /* bars per camera angle instead (below) */
@@ -271,10 +278,9 @@ static const struct {
     /* Rogueport's plaza at its street camera: past both ends of the walk the buildings fill 21:9 */
     {"gor_01", -4.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     /* The Thousand-Year Door's room: past the east and the west way the set ends at the 4:3 edge (black down a sixth
-     * of 16:9 at either door); from the camera's x +-377 inwards 21:9 is all room. Star Haven (tik_hv, the PM64 Lab's
-     * room on tik_05's files, pm64_haven_aurora.c) has the same road and walls */
+     * of 16:9 at either door); from the camera's x +-377 inwards 21:9 is all room. (Star Haven, tik_hv, rides the
+     * same road but is a room of its own with sky all round: no bars, pm64_haven_aurora.c) */
     {"tik_05", 22.7f, 7.383f, 0.01229f, 1.19f, 7.383f, -0.01229f, 1.19f},
-    {"tik_hv", 22.7f, 7.383f, 0.01229f, 1.19f, 7.383f, -0.01229f, 1.19f},
 };
 #define ANGLE_MARGIN 0.06f /* a little inside the void's edge */
 
@@ -282,8 +288,8 @@ static const struct {
 static int angleView(void) {
     const CameraEntry* c;
     size_t i;
-    if (gp == NULL || gp->inBattle) {
-        return -1;
+    if (gp == NULL || gp->inBattle || portRemakeShotActive()) {
+        return -1; /* (the remake's camera: its set has no GameCube ends, sceneLimit) */
     }
     c = camGetPtr(CAMERA_3D);
     for (i = 0; i < sizeof(kAngleLimits) / sizeof(kAngleLimits[0]); i++) {
@@ -525,6 +531,27 @@ static void drawMattes(CameraId camId, void* param) {
     (void)param;
     if ((sMatte[0] >= edge - 0.002f && sMatte[1] >= edge - 0.002f) || !mattesWanted()) {
         return;
+    }
+    GXLoadPosMtxImm(cam->view, 0);
+    GXSetCurrentMtx(0);
+    GXSetZCompLoc(GX_TRUE);
+    GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
+    GXSetCullMode(GX_CULL_NONE);
+    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
+    {
+        /* the theatre frame in them instead of black (port/include/port/theatre_frame.h) */
+        float in[2], out[2];
+        int on[2];
+        for (side = 0; side < 2; side++) {
+            const float x = (side == 0) != (portViewMirrored() != 0) ? -1.0f : 1.0f;
+            in[side] = x * 304.0f * sMatte[side];
+            out[side] = x * outer;
+            on[side] = sMatte[side] < edge - 0.002f;
+        }
+        if (portTheatreFrameMattes(in, out, on)) {
+            return;
+        }
     }
     GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
     GXSetZCompLoc(GX_TRUE);

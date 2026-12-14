@@ -218,32 +218,54 @@ bool backend(const std::string& url, const char* accept, Transfer& t, std::strin
   }
   jclass cls = env->GetObjectClass(activity);
   static std::once_flag sRegistered;
+  static bool sRegOk = false;
   std::call_once(sRegistered, [&] {
     // (char*, not const, in some jni.h)
     const JNINativeMethod method{const_cast<char*>("httpData"), const_cast<char*>("(J[BIJ)Z"),
                                  reinterpret_cast<void*>(httpData)};
-    env->RegisterNatives(cls, &method, 1);
+    sRegOk = env->RegisterNatives(cls, &method, 1) == 0 && !env->ExceptionCheck();
+    if (!sRegOk && env->ExceptionCheck()) {
+      env->ExceptionClear();
+    }
   });
+  if (!sRegOk) {
+    error = "this build's Java side has no network bridge";
+    env->DeleteLocalRef(cls);
+    env->DeleteLocalRef(activity);
+    return false;
+  }
   bool ok = false;
   if (post != nullptr) {
     jmethodID send = env->GetStaticMethodID(cls, "httpPost", "(Ljava/lang/String;[BLjava/lang/String;J)I");
     if (send != nullptr && !env->ExceptionCheck()) {
       jstring jurl = env->NewStringUTF(url.c_str());
-      jstring jtype = env->NewStringUTF(post->contentType.c_str());
-      jbyteArray jbody = env->NewByteArray(static_cast<jsize>(post->body.size()));
-      env->SetByteArrayRegion(jbody, 0, static_cast<jsize>(post->body.size()),
-                              reinterpret_cast<const jbyte*>(post->body.data()));
-      const jint status = env->CallStaticIntMethod(cls, send, jurl, jbody, jtype,
-                                                   static_cast<jlong>(reinterpret_cast<intptr_t>(&t)));
-      if (env->ExceptionCheck() || status < 0) {
-        error = "no answer";
+      jstring jtype = !env->ExceptionCheck() ? env->NewStringUTF(post->contentType.c_str()) : nullptr;
+      jbyteArray jbody = !env->ExceptionCheck() ? env->NewByteArray(static_cast<jsize>(post->body.size())) : nullptr;
+      if (jurl != nullptr && jtype != nullptr && jbody != nullptr && !env->ExceptionCheck()) {
+        env->SetByteArrayRegion(jbody, 0, static_cast<jsize>(post->body.size()),
+                                reinterpret_cast<const jbyte*>(post->body.data()));
+        const jint status = !env->ExceptionCheck()
+                                ? env->CallStaticIntMethod(cls, send, jurl, jbody, jtype,
+                                                           static_cast<jlong>(reinterpret_cast<intptr_t>(&t)))
+                                : -1;
+        if (env->ExceptionCheck() || status < 0) {
+          error = "no answer";
+        } else {
+          post->status = int(status);
+          ok = true;
+        }
       } else {
-        post->status = int(status);
-        ok = true;
+        error = "no memory for request";
       }
-      env->DeleteLocalRef(jurl);
-      env->DeleteLocalRef(jtype);
-      env->DeleteLocalRef(jbody);
+      if (jurl != nullptr) {
+        env->DeleteLocalRef(jurl);
+      }
+      if (jtype != nullptr) {
+        env->DeleteLocalRef(jtype);
+      }
+      if (jbody != nullptr) {
+        env->DeleteLocalRef(jbody);
+      }
     } else {
       error = "this build's Java side has no uploads";
     }
@@ -257,20 +279,28 @@ bool backend(const std::string& url, const char* accept, Transfer& t, std::strin
   jmethodID get = env->GetStaticMethodID(cls, "httpGet", "(Ljava/lang/String;Ljava/lang/String;J)Ljava/lang/String;");
   if (get != nullptr && !env->ExceptionCheck()) {
     jstring jurl = env->NewStringUTF(url.c_str());
-    jstring jaccept = accept != nullptr ? env->NewStringUTF(accept) : nullptr;
-    auto result = static_cast<jstring>(
-        env->CallStaticObjectMethod(cls, get, jurl, jaccept, static_cast<jlong>(reinterpret_cast<intptr_t>(&t))));
-    if (env->ExceptionCheck()) {
-      error = "the download failed in Java";
-    } else if (result != nullptr) {
-      const char* why = env->GetStringUTFChars(result, nullptr);
-      error = why != nullptr ? why : "the download failed";
-      env->ReleaseStringUTFChars(result, why);
-      env->DeleteLocalRef(result);
+    jstring jaccept = accept != nullptr && !env->ExceptionCheck() ? env->NewStringUTF(accept) : nullptr;
+    if (jurl != nullptr && (accept == nullptr || jaccept != nullptr) && !env->ExceptionCheck()) {
+      auto result = static_cast<jstring>(
+          env->CallStaticObjectMethod(cls, get, jurl, jaccept, static_cast<jlong>(reinterpret_cast<intptr_t>(&t))));
+      if (env->ExceptionCheck()) {
+        error = "the download failed in Java";
+      } else if (result != nullptr) {
+        const char* why = env->GetStringUTFChars(result, nullptr);
+        error = why != nullptr ? why : "the download failed";
+        if (why != nullptr) {
+          env->ReleaseStringUTFChars(result, why);
+        }
+        env->DeleteLocalRef(result);
+      } else {
+        ok = true;
+      }
     } else {
-      ok = true;
+      error = "no memory for request";
     }
-    env->DeleteLocalRef(jurl);
+    if (jurl != nullptr) {
+      env->DeleteLocalRef(jurl);
+    }
     if (jaccept != nullptr) {
       env->DeleteLocalRef(jaccept);
     }

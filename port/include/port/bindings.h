@@ -65,10 +65,27 @@ enum PortBindAction {
                                 trigger, does it too: port/include/port/item_wheel.h) */
     PORT_BIND_REMAKE_LOOK,   /* none: the remake's look and the GameCube's, live (port/include/port/remake_toggle.h;
                                 a controller's way: the Start menu's Settings front page, or a combo bound here) */
-    PORT_BIND_AC_AUTO,       /* none: automatic action commands on and off (port/include/port/gameplus.h
+    PORT_BIND_AC_AUTO,       /* O: automatic action commands on and off (port/include/port/gameplus.h
                                 portAcAutoToggle; GitHub #89; the Start menu's Settings, Accessibility, too) */
     PORT_BIND_TEX_DUMP,      /* T: the scene's textures saved as PNGs for a texture pack (port/include/port/
                                 texture_packs.h; the Start menu's Mods > Texture pack list too) */
+    PORT_BIND_QUICK_SAVE,    /* none: a save state in the quick slot used last, with Quick states on (port/include/
+                                port/quick_states.h; the Start menu's Settings: Save state) */
+    PORT_BIND_QUICK_LOAD,    /* none: that slot loaded (the Start menu's Settings: Load state) */
+    PORT_BIND_CLIP,          /* K, Back + the left stick pressed in: the last moments saved as a video, with Clip
+                                that on (port/include/port/clip.h; the Start menu's Settings: Clip that) */
+    PORT_BIND_WHERE_AM_I,    /* J: Find your way by sound's reading of the room, with it on (port/include/port/
+                                sound_guide.h; the Start menu's Settings: Where am I?) */
+    PORT_BIND_BATTLE_LOG,    /* U: the Battle log's reader, with it on (port/include/port/battle_notes.h; Tactics:
+                                Battle log) */
+    PORT_BIND_BATTLE_STATUS, /* B: the battle read aloud (port/src/aurora/battle_status_aurora.c; a tap or a click on
+                                Mario's HP and FP in a battle too) */
+    PORT_BIND_ASK_KERSTI,    /* none: ask Kersti, with her out (port/include/port/ss_kersti.h); the game's Y does it
+                                too in the field while nothing else there has Y (a controller's Y, the keyboard's F;
+                                touch: a tap on her) */
+    PORT_BIND_STICK_SPIN,    /* N: that player's stick turned round while held, for Tube Mode, the spin hammer and the
+                                Spring Jump (polled per player, port/src/common/assist_pc.c; no controller button by
+                                default: Hold to spin does it on every device, GitHub #129) */
     PORT_BIND_COUNT
 };
 
@@ -111,6 +128,36 @@ const char* portBindingsPadNameGame(int action);
 int portBindingsWhat(int action, int row, int pad, int* a, int* b);
 /* A game row's key or second key (player 1's keyboard) held now (port/include/port/menu_buttons.h). */
 int portBindingsGameKeyHeld(int row);
+/* The game's rows (portBindingsWhat's row, portBindingsGameKeyHeld's) */
+enum {
+  PORT_GAME_ROW_A = 0,
+  PORT_GAME_ROW_B = 1,
+  PORT_GAME_ROW_X = 2,
+  PORT_GAME_ROW_Y = 3,
+  PORT_GAME_ROW_DPAD_UP = 8,
+  PORT_GAME_ROW_DPAD_DOWN = 9,
+  PORT_GAME_ROW_DPAD_LEFT = 10,
+  PORT_GAME_ROW_DPAD_RIGHT = 11,
+  PORT_GAME_ROW_STICK_UP = 12,
+  PORT_GAME_ROW_STICK_DOWN = 13,
+  PORT_GAME_ROW_STICK_LEFT = 14,
+  PORT_GAME_ROW_STICK_RIGHT = 15,
+  PORT_GAME_ROW_CSTICK_UP = 16,
+  PORT_GAME_ROW_CSTICK_DOWN = 17,
+};
+/* A game row's key or second key, as the player bound them, held now (a test script's held key too): for Paper Cut's
+ * own windows that move by the game's keys (the battle log's and the message log's scrolling, the partner wheel,
+ * photo mode), never WASD and the arrows by name, which a player who moved the stick elsewhere no longer has for it
+ * (and may have given to something else). 0 while typing in a box. */
+int portBindingsGameRowKeyHeld(int row);
+/* scancode is one of a game row's keys (either column) */
+int portBindingsGameRowKeyIs(int row, int scancode);
+/* A key's name as the player's keyboard layout prints it: the character a letter, digit or symbol key types there
+ * (a German keyboard: the key SDL names Z prints Y, ';' prints Ö), upper case, in out (UTF-8, or latin1: one
+ * Latin-1 byte, the glyph labels' and the game font's). 0 for any other key (Space, Enter, F1, the keypad...) or a
+ * character that can't be written so: then SDL's own name, the US layout's. Bindings are kept by scancode (where
+ * the key is), so they work on any layout; only the names shown follow it. */
+int portKeyLayoutName(int scancode, int latin1, char* out, int size);
 /* Tests: an input script's held "key NAME" on one of the game's keys put into controller 1 (pad: that one
  * PADStatus) after the script's step, as the keyboard gives it (input_pc.c's applyScript, Aurora). */
 struct PADStatus;
@@ -191,6 +238,10 @@ void portBindingsProfilesRefresh(void);
  * the buttons printed A, B, X and Y on a Nintendo-lettered one (a Switch Pro Controller, a Joy-Con pair, an
  * NSO SNES pad, an 8BitDo in Switch mode), where Aurora's go by place. */
 void portPadRestoreDefaults(unsigned port);
+
+/* settings.txt read (settings_aurora.c portSettingsLoad): a file from before 0.7.0 (mark bindings_070) gets its new
+ * default keys checked once, at the first event: one the player already uses is left unbound, with a notice */
+void portBindingsCarryOver(void);
 
 #ifdef __cplusplus
 }

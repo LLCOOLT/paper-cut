@@ -101,3 +101,11 @@ int portBatteryUndrawn(void) {
 int portDrawFrames(void) {
     return sDrawFrames;
 }
+
+int portDrawFramesPose(void) {
+    return sDrawFrames; /* (no in-between frames here) */
+}
+
+void portBatteryCommit(int begin) {
+    (void)begin;
+}

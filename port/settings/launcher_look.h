@@ -29,6 +29,9 @@ ImTextureID launcherTexture(int w, int h, const void* rgba);
 // ---- frames and paper ----
 // The Start menu's paper window from a to b (the cards behind every page).
 void launcherPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float scale);
+// (tests: the launcher's frame log) while capture is set, the next launcherPanel's rectangle is kept and capture cleared
+extern bool gLauncherPanelCapture;
+extern ImVec4 gLauncherPanelRect;
 // The same in the paper look whatever the look (launcherPaperCard: the in-game settings page, the second screen).
 void launcherPanelPaper(ImDrawList* dl, ImVec2 a, ImVec2 b, float scale);
 // A torn paper strip from a to b (headings, the selected row, notes), tinted.
@@ -45,6 +48,12 @@ bool launcherButton(const char* label, ImVec2 size, float scale, LauncherButton 
 // hovered or focused one (else the selected). Returns true when clicked or confirmed; draw the
 // row's content after it on the same line (SameLine).
 bool launcherRow(const char* id, bool selected, float h, float scale);
+// Call right after an item drawn with AllowOverlap (a row with controls drawn over it), every frame: true when it was
+// pressed the frame before with the pointer only just there, and nothing drawn over it took that press. Dear ImGui
+// counts such an item hovered only with the pointer over it the frame before, so a click that comes with the pointer's
+// jump (a test's click, a mouse moved and pressed at once) never reached it; a frame late, it does. (A touch's press
+// already waits for its hover in Dear ImGui: imgui.cpp, #2702.)
+bool launcherOverlapPressed();
 // The same look for a row of one's own (a Selectable drawn with its Header colours clear): call right
 // after it. room: the glove's at its left (0: the glove points from outside the row).
 void launcherRowDecorate(bool selected, float scale, float room);
@@ -68,8 +77,11 @@ struct LauncherTab {
   LauncherTabColour colour;
 };
 // The tabs in a row from the cursor, the current one raised; returns the one chosen (clicked,
-// or moved to with the keyboard or a controller), or current.
-int launcherTabs(const LauncherTab* tabs, int count, int current, float scale);
+// or moved to with the keyboard or a controller), or current. reserveRight: room kept at the row's right end (the
+// launcher's Quit beside the tabs).
+// rectsOut (count of them, or nullptr): each tab's rectangle (min x, min y, max x, max y)
+int launcherTabs(const LauncherTab* tabs, int count, int current, float scale, float reserveRight = 0.f,
+                 ImVec4* rectsOut = nullptr);
 // The page shown this frame (any number that names it): when it changes, the page turns (about a
 // third of a second) over the panel a..b. Call after drawing the page.
 void launcherPageTurn(int page, ImVec2 a, ImVec2 b, float scale, float time);

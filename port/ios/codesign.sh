@@ -4,10 +4,16 @@
 # IDENTITY "-" signs ad-hoc (simulator). With a signing identity, PROFILE is
 # the provisioning profile: it is embedded and its entitlements are used, with
 # a wildcard app id ("TEAMID.*") narrowed to this app's bundle identifier.
+# The universal app's frameworks (Frameworks/*.framework: the game versions)
+# are signed first, each on its own, as the app's signature seals them.
 set -e
 app=$1
 identity=$2
 profile=$3
+
+for fw in "$app"/Frameworks/*.framework; do
+    [ -d "$fw" ] && codesign --force --sign "$identity" --timestamp=none "$fw"
+done
 
 if [ -z "$profile" ]; then
     exec codesign --force --sign "$identity" --timestamp=none "$app"

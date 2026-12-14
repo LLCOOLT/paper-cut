@@ -8,6 +8,7 @@
 #include "wide_x.h"
 #include "port/platform.h"
 #include "port/settings.h"
+#include "port/luigi_setting.h"
 #include "port/spm.h" /* portSpmPixlSpreadCarryOver */
 #include "battle/battle_unit.h"
 #include "port/directors_cut.h"
@@ -92,6 +93,15 @@ void portSpeechClosed(const void* window) {
 void portSpeechMenu(const char* text) {
     (void)text;
 }
+void portSpeechMenuAgain(void) {
+}
+int portSpeechBusy(void) {
+    return 0;
+}
+/* Hazard outlines draw on the Aurora build only (port/hazard_view.h) */
+void portHazardSpot(float x, float y, float z, float radius, float height) {
+    (void)x, (void)y, (void)z, (void)radius, (void)height;
+}
 /* captions for sound cues (port/include/port/captions.h): the settings page's, not here */
 void portCaptionSfx(const char* name, const float* pos) {
     (void)name;
@@ -107,6 +117,10 @@ BOOL portInterpInBetween(void) {
 }
 
 BOOL portInterpStepsHere(void) {
+    return TRUE;
+}
+
+BOOL portInterpPlaysHere(void) {
     return TRUE;
 }
 
@@ -262,6 +276,13 @@ const char* portTextLanguageDir(void) {
     return NULL;
 }
 
+const char* portRemakeTextLangMsg(const char* tag, const char* langDir, int lang) {
+    (void)tag;
+    (void)langDir;
+    (void)lang;
+    return NULL;
+}
+
 /* Lua mods (port/include/port/lua_mods.h): none headless */
 int portLuaRule(const char* key, int* value) {
     (void)key;
@@ -365,6 +386,12 @@ int portEvtDirectorsCutOn(struct EventEntry* event, int isFirstCall) {
     return 2; /* EVT_RETURN_DONE */
 }
 int portEvtDirectorsCutBero(struct EventEntry* event, int isFirstCall) {
+    (void)event;
+    (void)isFirstCall;
+    return 2; /* EVT_RETURN_DONE */
+}
+/* Back to your Pit floor (port/pit_return.h): Aurora builds only */
+int portEvtPitKeep(struct EventEntry* event, int isFirstCall) {
     (void)event;
     (void)isFirstCall;
     return 2; /* EVT_RETURN_DONE */
@@ -544,12 +571,30 @@ int portPm64BossLayer(const struct BattleUnit* unit, int row, int n, int* anim) 
     (void)anim;
     return 0;
 }
+void portBossFxPm64Draw(const struct BattleUnit* u, int row, unsigned state, float height, float turn) {
+    (void)u, (void)row, (void)state, (void)height, (void)turn;
+}
+int portPm64BossProp(const struct BattleUnit* unit, int* sprite, int* palette, int* row, float off[3]) {
+    (void)unit;
+    (void)sprite;
+    (void)palette;
+    (void)row;
+    (void)off;
+    return 0;
+}
 int portPm64BossVine(const struct BattleUnit* unit, int* rowA, int* rowB, float* height) {
     (void)unit;
     (void)rowA;
     (void)rowB;
     (void)height;
     return 0;
+}
+int portBossFxProject(const float p[3], float out[2]) {
+    (void)p, (void)out;
+    return 0;
+}
+void portPm64BossNoteDrawn(const struct BattleUnit* unit, float lo, float hi) {
+    (void)unit, (void)lo, (void)hi;
 }
 int portPm64BossFx(const struct BattleUnit* unit, int* glow, float from[3], float to[3], int* age) {
     (void)unit;
@@ -683,6 +728,12 @@ void portSettingsSetForRun(const char* key, const char* value) {
 void portSettingsHoldSaves(int hold) {
     (void)hold;
 }
+void portSettingsHoldSavesFor(int who, int hold) {
+    (void)who;
+    (void)hold;
+}
+void portSettingsSaveSoon(void) {
+}
 
 void portSettingsApply(void) {
     headlessGlobals();
@@ -712,8 +763,11 @@ void portHeadlessSettingsLoad(void) {
         }
         fclose(f);
     }
+    portSettingsCarryBegin(); /* (the presets' migrations judge the file as it was before the steps) */
     portLabsCarryOver(); /* (a graduated feature's one switch: port/include/port/labs.h) */
     portSpmPixlSpreadCarryOver(); /* (the Pixls spread from Koops' place: spm_pixl_party_pc.c) */
+    portLuigiPartnersCarryOver(); /* (Luigi's partners' one switch: luigi_setting_pc.c) */
+    portSettingsCarryEnd();
     for (i = 0; i < HEADLESS_FIELDS; i++) {
         char env[64];
         const char* over;
@@ -865,6 +919,19 @@ int portSplitScreenDrawAllowed(void) {
 int portSplitScreenShown(void) {
     return 0;
 }
+
+void portP2WindowCapture(void) {}
+void portP2WindowPresentFrame(const void* rgba, int w, int h) {
+    (void)rgba;
+    (void)w;
+    (void)h;
+}
+void portP2WindowDraw(void) {}
+int portP2WindowEvent(const void* sdlEvent) {
+    (void)sdlEvent;
+    return 0;
+}
+void portP2WindowShutdown(void) {}
 
 /* Labs' switches before settings.txt is read (port/include/port/labs.h, portLabOnAtStart): headless has no
  * launcher fonts to make, so nothing asks before the start; a setting peeked is its default */

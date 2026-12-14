@@ -101,6 +101,11 @@ BOOL portInterpInBetween(void);
 /* Whether draw code steps such a counter here: the game's own frames, and stereoscopic 3D's first eye (which
  * keeps it with portInterpKeep first, so both eyes show the same step). */
 BOOL portInterpStepsHere(void);
+/* Whether draw code plays its sounds here (a coin tally's tick): the game's own frames, and an in-between frame that
+ * stands in for an undrawn game frame's draw (a frame rate not a multiple of the game's). */
+BOOL portInterpPlaysHere(void);
+/* (vi_aurora.c) the next in-between frame stands in for this undrawn game frame's draw (on: 1) */
+void portInterpCommitNext(int on);
 /* In such a frame: keep n bytes at p as they are now; they are put back when
  * the frame is drawn. For draw code that also steps the game's state (a menu
  * ring, a blur trail, a fade), one call at the top of its draw function. */
@@ -158,6 +163,7 @@ int portInputHomePort(void); /* the keyboard's and the touch controls' port */
 int portInputVirtualAt(int port); /* 1: an input with no device index is there (the keyboard, touch, a script) */
 int portInputHasAny(int port); /* 1: a controller or such an input is there */
 unsigned portInputFrameNow(void); /* the input script's frame counter (its "[input] frame N" lines) */
+int portInputStepNow(const char** text); /* the input script's step now (1 on), its text; 0 none */
 unsigned portInputSwaps(void); /* how many swaps so far (a port's contents changed hands) */
 void portInputApplyPresses(PADStatus* pad); /* the scripted controllers' presses alone (a hold's frames) */
 /* `where punies` (tests): the Great Tree's Puni crowd, reported by mri.rel (mri_puni.c registers its report as it

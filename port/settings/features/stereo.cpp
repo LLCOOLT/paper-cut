@@ -188,7 +188,7 @@ wgpu::ShaderModule makeModule(const wgpu::Device& device, const std::string& cod
 // (main thread: port/worker_pipelines.h) the clear (variant 1) or compose (0) pipeline for a pass's layout
 wgpu::RenderPipeline pipelineBuild(const wgpu::Device& dev, const aurora::gfx::RenderTargetLayout& lay, int variant) {
   const bool clear = variant != 0;
-  std::lock_guard lock{sPipelineMutex};
+  std::unique_lock lock{sPipelineMutex};
   if (!sLayout) {
     const wgpu::BindGroupLayoutEntry entries[] = {
         {.binding = 0,
@@ -247,6 +247,7 @@ wgpu::RenderPipeline pipelineBuild(const wgpu::Device& dev, const aurora::gfx::R
       .multisample = {.count = std::max<uint32_t>(lay.sampleCount, 1), .mask = UINT32_MAX},
       .fragment = &fragment,
   };
+  lock.unlock(); // (the build unlocked: under the lock, the render worker and game thread waited out each compile)
   return dev.CreateRenderPipeline(&desc);
 }
 

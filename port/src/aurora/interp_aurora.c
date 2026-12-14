@@ -20,6 +20,7 @@
  * frames, and the next real frame recomputes every pose from the real clocks:
  * runs, sweeps and audio are the same with the setting on. */
 #include <dolphin/gx.h>
+#include <dolphin/gx/GXAurora.h>
 #include <dolphin/mtx.h>
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
@@ -44,8 +45,10 @@
 #include "port/widescreen.h"
 #include "port/stereo.h"
 #include "port/interp_replay.h"
+#include "port/p2_window.h"
 #include "port/split_screen.h"
 #include "port/ui_kit.h" /* portUiShadePass */
+#include "port/toggles.h" /* portBatteryCommit */
 
 #undef bool
 
@@ -97,6 +100,7 @@ static Snapshot sPrev;
 static BOOL sSceneDrawn;
 static BOOL sInBetween;
 static BOOL sStepsKept; /* stereo's first eye of a game frame: counters step, and are put back (portInterpStepsHere) */
+static BOOL sCommit, sCommitNext; /* this in-between frame stands in for an undrawn game frame's draw (below) */
 static DispEntry* sSorted[1024]; /* dispdrv.c's DISP_MAX_ENTRIES */
 
 static int sRate = 60;       /* frames a second shown; 60 or less: off */
@@ -232,31 +236,80 @@ BOOL portInterpInBetween(void) {
 }
 
 BOOL portInterpStepsHere(void) {
-    return !sInBetween || sStepsKept;
+    return !sInBetween || sStepsKept || sCommit;
+}
+
+BOOL portInterpPlaysHere(void) {
+    return !sInBetween || sCommit;
+}
+
+/* A frame rate not a multiple of the game's (144 Hz: 2.4 frames shown a game frame) runs four game frames in five
+ * undrawn (portInterpOffGrid, #117): their in-between frames are shown in their place. Draw code that steps the
+ * game's state (the battle menus' ring and lists, the arrows' bob, the glyphs' pop, a message window's scroll, the
+ * HUD's blink, an action command's icon slide, the coin windows' count, the blur trails...) ran only in the drawn
+ * game frames then, a fifth of them: at 144 Hz the battle menu's ring turned at a fifth of its speed in steps a
+ * twelfth of a second apart (a Discord report, 0.6.0 on a 144 Hz handheld). So the first in-between frame after an
+ * undrawn game frame stands in for its draw: what its draw code keeps (portInterpKeep) stays as it stepped it, the
+ * counters that step only in the game's frames step there (portInterpStepsHere), its sounds play
+ * (portInterpPlaysHere), and the draw-time steps that take the frames since the last draw count from it
+ * (portBatteryCommit). The poses, the blended positions and what the frame shown holds (portInterpHold) are put
+ * back as in any in-between frame; a held region keeps the words its draw stepped (keptMerge). The step comes after
+ * that game frame's logic, not before it: what the logic reads of it, it reads a game frame late, only on such
+ * frames. $TTYD_INTERP_144_FIX=0 (tests): no such frame, no holdsAhead, and interp_regions_aurora.c blends none of
+ * what it added with them (Mario's spin, the fades, the message windows' pop): 0.6.0's 144 Hz. */
+int portInterp144Fix(void) {
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* v = getenv("TTYD_INTERP_144_FIX");
+        sOn = !(v != NULL && strcmp(v, "0") == 0);
+        if (!sOn) {
+            puts("[interp] the 144 Hz fixes off ($TTYD_INTERP_144_FIX=0)");
+            fflush(stdout);
+        }
+    }
+    return sOn;
+}
+
+static int commitOn(void) {
+    return portInterp144Fix();
+}
+
+void portInterpCommitNext(int on) {
+    sCommitNext = on && commitOn();
 }
 
 /* (address, size, bytes)... kept by portInterpKeep during an in-between draw */
 static u8* sKept;
 static size_t sKeptUsed, sKeptCap;
 
-void portInterpKeep(void* p, unsigned int n) {
+#define KEEP_ALWAYS 0x80000000u /* (a record put back even in a frame that stands in for a game frame's draw) */
+
+static void keepRecord(void* p, unsigned int n) {
     size_t need;
+    const unsigned int flagged = n;
+    n &= ~KEEP_ALWAYS;
     if (!sInBetween || p == NULL || n == 0) {
         return;
     }
     need = sizeof(void*) + sizeof(unsigned int) + n;
     if (sKeptUsed + need > sKeptCap) {
-        sKeptCap = (sKeptUsed + need) * 2;
-        sKept = realloc(sKept, sKeptCap);
-        if (sKept == NULL) { /* (what the in-between draw changes couldn't be put back) */
+        size_t nextCap = (sKeptUsed + need) * 2;
+        unsigned char* next = (unsigned char*)realloc(sKept, nextCap);
+        if (next == NULL) { /* (what the in-between draw changes couldn't be put back) */
             fprintf(stdout, "[interp] out of memory\n");
             abort();
         }
+        sKept = next;
+        sKeptCap = nextCap;
     }
     memcpy(sKept + sKeptUsed, &p, sizeof(void*));
-    memcpy(sKept + sKeptUsed + sizeof(void*), &n, sizeof(unsigned int));
+    memcpy(sKept + sKeptUsed + sizeof(void*), &flagged, sizeof(unsigned int));
     memcpy(sKept + sKeptUsed + sizeof(void*) + sizeof(unsigned int), p, n);
     sKeptUsed += need;
+}
+
+void portInterpKeep(void* p, unsigned int n) {
+    keepRecord(p, n & ~KEEP_ALWAYS);
 }
 
 /* Timed play drawn as the game frame shown (portInterpHold, port/include/port/platform.h). An in-between frame
@@ -274,6 +327,10 @@ static struct {
     unsigned int pass; /* the in-between pass it was last put in (sHoldPass) */
     u8* bytes;
     unsigned int cap;
+    BOOL ahead;        /* copied at the game frame's end for the next one (holdsAhead): the game's draw copies again */
+    BOOL drawn;        /* a draw asked for it in this game frame (its own, or an in-between frame's) */
+    u8* post;          /* (a frame standing in for a game frame's draw: the region as its draw left it, keptMerge) */
+    unsigned int postCap;
 } sHolds[HOLD_MAX];
 static unsigned int sHoldGen = 1;  /* steps at each game frame's end (portInterpFrameDone) */
 static unsigned int sHoldPass = 1; /* steps at each in-between draw's start (and stereo's second eye) */
@@ -290,18 +347,21 @@ void portInterpHold(void* p, unsigned int n) {
             break;
         }
     }
+    if (slot >= 0) {
+        sHolds[slot].drawn = TRUE;
+    }
     if (sHoldApplying) {
         /* an in-between frame: the region as the frame shown had it, once a pass (put back by restoreKept) */
         if (slot < 0 || sHolds[slot].gen != sHoldGen || sHolds[slot].n != n || sHolds[slot].pass == sHoldPass) {
             return; /* (not drawn by the frame shown, or already in) */
         }
         sHolds[slot].pass = sHoldPass;
-        portInterpKeep(p, n);
+        keepRecord(p, n | KEEP_ALWAYS);
         memcpy(p, sHolds[slot].bytes, n);
         return;
     }
     /* the game's own draw (or stereo's first eye, split screen's second view: the same moment): its first look */
-    if (slot >= 0 && sHolds[slot].gen == sHoldGen && sHolds[slot].n == n) {
+    if (slot >= 0 && sHolds[slot].gen == sHoldGen && sHolds[slot].n == n && !sHolds[slot].ahead) {
         return;
     }
     if (slot < 0) {
@@ -327,7 +387,74 @@ void portInterpHold(void* p, unsigned int n) {
     sHolds[slot].n = n;
     sHolds[slot].gen = sHoldGen;
     sHolds[slot].pass = 0;
+    sHolds[slot].ahead = FALSE;
+    sHolds[slot].drawn = TRUE;
     memcpy(sHolds[slot].bytes, p, n);
+}
+
+/* At a game frame's end (portInterpFrameDone), in a battle: each region held in this game frame copied again as it
+ * is now, as the next game frame's draw will find it. A frame rate not a multiple of the game's runs that game frame
+ * undrawn more often than not (four in five at 144 Hz), and with no draw to copy them, its in-between frames drew the
+ * action command's gauge, the Star Specials' cues and the aiming reticle live: up to a frame early, in uneven steps
+ * (the cue a press is timed by). When the next game frame is drawn, its draw copies them again. (In a battle only:
+ * the held regions are the battle's work, there while it lasts; and only those a draw still asked for in this game
+ * frame.) */
+static void holdsAhead(unsigned int prevGen) {
+    int i;
+    if (gp == NULL || !gp->inBattle || !portInterp144Fix()) {
+        for (i = 0; i < HOLD_MAX; i++) {
+            sHolds[i].drawn = FALSE;
+        }
+        return;
+    }
+    for (i = 0; i < HOLD_MAX; i++) {
+        const BOOL drawn = sHolds[i].drawn;
+        sHolds[i].drawn = FALSE;
+        if (sHolds[i].p != NULL && sHolds[i].gen == prevGen && drawn && sHolds[i].cap >= sHolds[i].n) {
+            memcpy(sHolds[i].bytes, sHolds[i].p, sHolds[i].n);
+            sHolds[i].gen = sHoldGen;
+            sHolds[i].pass = 0;
+            sHolds[i].ahead = TRUE;
+        }
+    }
+}
+
+/* A frame standing in for a game frame's draw (sCommit): each held region as its draw left it, before it is put back
+ * (the frame computed next's); after, the words its draw changed from what was held written into it (the draw's
+ * steps: an action command's icon slide). */
+static void keptMergeTake(void) {
+    int i;
+    for (i = 0; i < HOLD_MAX; i++) {
+        if (sHolds[i].p == NULL || sHolds[i].gen != sHoldGen || sHolds[i].pass != sHoldPass) {
+            continue;
+        }
+        if (sHolds[i].postCap < sHolds[i].n) {
+            u8* b = realloc(sHolds[i].post, sHolds[i].n);
+            if (b == NULL) {
+                continue;
+            }
+            sHolds[i].post = b;
+            sHolds[i].postCap = sHolds[i].n;
+        }
+        memcpy(sHolds[i].post, sHolds[i].p, sHolds[i].n);
+        sHolds[i].pass = ~0u; /* (taken: put in below) */
+    }
+}
+
+static void keptMergePut(void) {
+    int i;
+    unsigned int w;
+    for (i = 0; i < HOLD_MAX; i++) {
+        if (sHolds[i].p == NULL || sHolds[i].gen != sHoldGen || sHolds[i].pass != ~0u) {
+            continue;
+        }
+        sHolds[i].pass = sHoldPass;
+        for (w = 0; w + 4 <= sHolds[i].n; w += 4) {
+            if (memcmp(sHolds[i].post + w, sHolds[i].bytes + w, 4) != 0) {
+                memcpy((u8*)sHolds[i].p + w, sHolds[i].post + w, 4);
+            }
+        }
+    }
 }
 
 /* In an in-between frame: the bytes portInterpHold holds for p (the frame shown's), else NULL; for a caller that
@@ -378,19 +505,22 @@ void* portInterpScratchAlloc(u32 size) {
 
 /* Puts back what was kept, the latest first: a place kept twice ends as it
  * was before the first. */
-static void restoreKept(void) {
+static void restoreKept(BOOL commit) {
     while (sKeptUsed > 0) {
         size_t at = 0, last = 0;
         void* p;
-        unsigned int n;
+        unsigned int n, flagged;
         while (at < sKeptUsed) { /* find the last record */
             last = at;
             memcpy(&n, sKept + at + sizeof(void*), sizeof(unsigned int));
-            at += sizeof(void*) + sizeof(unsigned int) + n;
+            at += sizeof(void*) + sizeof(unsigned int) + (n & ~KEEP_ALWAYS);
         }
         memcpy(&p, sKept + last, sizeof(void*));
-        memcpy(&n, sKept + last + sizeof(void*), sizeof(unsigned int));
-        memcpy(p, sKept + last + sizeof(void*) + sizeof(unsigned int), n);
+        memcpy(&flagged, sKept + last + sizeof(void*), sizeof(unsigned int));
+        n = flagged & ~KEEP_ALWAYS;
+        if (!commit || (flagged & KEEP_ALWAYS)) { /* (standing in for a draw: what it stepped stays) */
+            memcpy(p, sKept + last + sizeof(void*) + sizeof(unsigned int), n);
+        }
         sKeptUsed = last;
     }
 }
@@ -519,6 +649,7 @@ static void drawScene(f32 t) {
     portCamLetterBoxInBetween(t);
     dispSort();
     portViewBegin(); /* as camDraw */
+    portP2WindowCapture(); /* as camDraw: Player 2 in their own window */
     portSplitScreenFrameBegin(); /* as camDraw (split_aurora.c) */
     eyes = portStereoEyes(); /* Graphics > Stereoscopic 3D: the cameras once an eye (stereo_aurora.c) */
     for (eye = 0; eye < eyes; eye++) {
@@ -580,11 +711,92 @@ static void pureBegin(void) {
     portInterpAuditBegin();
 }
 
+/* Aurora's FIFO thread behind the game (#118). Aurora processes the GX commands on a thread of its own and reads
+ * what an indexed draw uses (vertex arrays: the posed models' vertices; matrix arrays, textures, display lists) from
+ * game memory when it gets to that draw, not when the draw is sent. The game's own frame waits for it before its
+ * logic writes that memory again (DEMODoneRender's GXDrawDone); a frame drawn outside it (an in-between frame, a
+ * second eye, split screen's second view) puts back what it changed (pureEnd: the poses' vertex buffers, then the
+ * effects', items' and others' blended regions) right after its last draw is sent, so the thread could still be
+ * drawing from them: a draw read the frame shown's vertices instead, or, for a pose made since (the footsteps'
+ * wheat and petal puffs, a new one every few frames, first posed by the in-between frame), the vertex buffers as
+ * allocated, whatever the heap held, the puff's triangles jutting about for that frame. So it waits too.
+ * $TTYD_INTERP_FIFO_SYNC=0 (tests): it doesn't (the bug). $TTYD_INTERP_FIFO_CHECK=1 (tests): each frame put back
+ * checked: whether the thread still drew after the putting back began (AuroraProcessorBusyNs moved on), and how
+ * many pose buffers it changed back and how many poses it posed first (a new puff's); "[interp-fifo] ..." every
+ * 240 such frames and on the first late one. */
+extern BOOL gAnimPoseInterpCount; /* animdrv.c */
+extern u32 gAnimPoseInterpChanged;
+extern u32 gAnimPoseInterpFresh;
+static int sFifoSync = -1, sFifoCheck;
+static u64 sFifoBusy;
+static u32 sFifoFrames, sFifoLate, sFifoLateChanged, sFifoChanged, sFifoFresh, sFifoLateFresh;
+static u64 sFifoLateMaxNs;
+
+static void fifoSettle(void) {
+    if (sFifoSync < 0) {
+        const char* v = getenv("TTYD_INTERP_FIFO_SYNC");
+        const char* c = getenv("TTYD_INTERP_FIFO_CHECK");
+        sFifoSync = !(v != NULL && strcmp(v, "0") == 0);
+        sFifoCheck = c != NULL && c[0] != 0 && c[0] != '0';
+        gAnimPoseInterpCount = sFifoCheck;
+        if (sFifoCheck) {
+            printf("[interp-fifo] check on, %s\n", sFifoSync ? "waiting for Aurora" : "not waiting ($TTYD_INTERP_FIFO_SYNC=0)");
+            fflush(stdout);
+        }
+    }
+    if (sFifoSync) {
+        AuroraGXSync(); /* every draw sent processed: nothing reads what is put back now */
+    }
+    if (sFifoCheck) {
+        sFifoBusy = AuroraProcessorBusyNs();
+    }
+}
+
+/* after everything is put back (the regions too) */
+static void fifoCheck(void) {
+    u64 late;
+    if (!sFifoCheck) {
+        return;
+    }
+    AuroraGXSync();
+    late = AuroraProcessorBusyNs() - sFifoBusy;
+    sFifoFrames++;
+    sFifoChanged += gAnimPoseInterpChanged;
+    sFifoFresh += gAnimPoseInterpFresh;
+    if (late > 0) {
+        sFifoLate++;
+        sFifoLateChanged += gAnimPoseInterpChanged;
+        sFifoLateFresh += gAnimPoseInterpFresh;
+        if (late > sFifoLateMaxNs) {
+            sFifoLateMaxNs = late;
+        }
+    }
+    if (sFifoFrames % 240 == 0 || (late > 0 && sFifoLate == 1)) {
+        printf("[interp-fifo] %u frames put back (%u pose buffers, %u new poses): %u with Aurora still drawing "
+               "(%u pose buffers, %u new poses, longest %.0f us)%s\n",
+               sFifoFrames, sFifoChanged, sFifoFresh, sFifoLate, sFifoLateChanged, sFifoLateFresh,
+               (double)sFifoLateMaxNs / 1000.0, sFifoLate > 0 ? " FAIL" : "");
+        fflush(stdout);
+    }
+}
+
 static void pureEnd(void) {
+    const BOOL commit = sCommit;
     portInterpAuditEnd();
+    fifoSettle(); /* (before anything is put back) */
     animPoseInterpEnd(); /* the poses as the game left them */
-    portRandSetState(sPureSeed);
-    restoreKept(); /* what draw code kept (portInterpKeep) */
+    if (!commit) {
+        portRandSetState(sPureSeed); /* (standing in for a draw: its random numbers taken, as the draw's) */
+    }
+    if (commit) {
+        keptMergeTake();
+    }
+    restoreKept(commit); /* what draw code kept (portInterpKeep) */
+    if (commit) {
+        keptMergePut();
+        sCommit = FALSE; /* (once: stereo's second eye, after a rewind, puts back) */
+        portBatteryCommit(0);
+    }
     portInterpAuditSettle(); /* what is still changed (before the blend is undone: the state the draw found) */
 }
 
@@ -604,6 +816,7 @@ void portInterpPureBegin(void) {
 
 void portInterpPureEnd(void) {
     pureEnd();
+    fifoCheck();
     portFastClockSet(sPureClock);
     sStepsKept = FALSE;
     sInBetween = FALSE;
@@ -622,6 +835,7 @@ void portInterpPureBeginAfter(void) {
 /* Between the two eyes of an in-between frame: what the first changed put back, for the second. */
 void portInterpPureRewind(void) {
     pureEnd();
+    fifoCheck();
     pureBegin();
 }
 
@@ -744,6 +958,11 @@ int portInterpDraw(float t) {
         checkBlend(t);
     }
 
+    sCommit = sCommitNext;
+    sCommitNext = FALSE;
+    if (sCommit) {
+        portBatteryCommit(1);
+    }
     pureBegin();
     sHoldApplying = TRUE; /* (timed play as the frame shown: portInterpHold) */
     sBetweenDrew = TRUE;
@@ -751,6 +970,7 @@ int portInterpDraw(float t) {
     sHoldApplying = FALSE;
     pureEnd();
     portInterpRegionsRestore();
+    fifoCheck();
 
     /* and back */
     for (i = 0; i < 6; i++) {
@@ -798,7 +1018,9 @@ void portInterpInvalidate(void) {
 }
 
 void portInterpFrameDone(void) {
+    sCommitNext = FALSE;
     sHoldGen++; /* (the regions held were the frame shown's: the next game frame's draw copies them anew) */
+    holdsAhead(sHoldGen - 1);
     if (sSceneDrawn) { /* the game is running (its cameras exist) */
         snapshot();
     } else {

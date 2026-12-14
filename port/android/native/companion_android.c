@@ -56,25 +56,43 @@ JNIEXPORT jboolean JNICALL Java_dev_ttyd_port_TtydCompanion_menuReady(JNIEnv* en
     return portCompanionMenuReady() != 0;
 }
 
-/* The picture into out (ARGB, PORT_COMPANION_MENU_WIDTH x _HEIGHT) when newer than
- * seen; returns its serial (0: none yet). */
+/* The picture into out (ARGB, menuPictureSize's width x height: the Start menu's 640 x 480, the dashboard its own
+ * shape, port/companion_dash.h) when newer than seen; returns its serial (0: none yet). */
+static int sPicW = PORT_COMPANION_MENU_WIDTH, sPicH = PORT_COMPANION_MENU_HEIGHT, sPicDash;
+
 JNIEXPORT jint JNICALL Java_dev_ttyd_port_TtydCompanion_menuPicture(JNIEnv* env, jclass cls, jintArray out, jint seen) {
-    static unsigned char sRgba[PORT_COMPANION_MENU_WIDTH * PORT_COMPANION_MENU_HEIGHT * 4];
-    static jint sArgb[PORT_COMPANION_MENU_WIDTH * PORT_COMPANION_MENU_HEIGHT];
+    static unsigned char sRgba[PORT_COMPANION_PICTURE_MAX_BYTES];
+    static jint sArgb[PORT_COMPANION_PICTURE_MAX_BYTES / 4];
     unsigned now = (unsigned)seen;
     unsigned serial;
-    int i;
+    int i, w = 0, h = 0, dash = 0;
     (void)cls;
-    serial = portCompanionMenuPicture(sRgba, &now);
-    if (serial != 0 && now != (unsigned)seen && out != NULL &&
-        (*env)->GetArrayLength(env, out) >= PORT_COMPANION_MENU_WIDTH * PORT_COMPANION_MENU_HEIGHT) {
-        for (i = 0; i < PORT_COMPANION_MENU_WIDTH * PORT_COMPANION_MENU_HEIGHT; i++) {
+    serial = portCompanionMenuPictureEx(sRgba, (int)sizeof(sRgba), &w, &h, &dash, &now);
+    if (serial != 0 && now != (unsigned)seen && out != NULL && w > 0 && h > 0 &&
+        (*env)->GetArrayLength(env, out) >= w * h) {
+        sPicW = w;
+        sPicH = h;
+        sPicDash = dash;
+        for (i = 0; i < w * h; i++) {
             const unsigned char* p = sRgba + i * 4;
             sArgb[i] = (jint)(0xFF000000u | ((unsigned)p[0] << 16) | ((unsigned)p[1] << 8) | p[2]);
         }
-        (*env)->SetIntArrayRegion(env, out, 0, PORT_COMPANION_MENU_WIDTH * PORT_COMPANION_MENU_HEIGHT, sArgb);
+        (*env)->SetIntArrayRegion(env, out, 0, w * h, sArgb);
     }
     return (jint)serial;
+}
+
+/* the last picture menuPicture gave: (width << 16) | height, and the dashboard's (no buttons under it: its own) */
+JNIEXPORT jint JNICALL Java_dev_ttyd_port_TtydCompanion_menuPictureSize(JNIEnv* env, jclass cls) {
+    (void)env;
+    (void)cls;
+    return (jint)((sPicW << 16) | sPicH);
+}
+
+JNIEXPORT jboolean JNICALL Java_dev_ttyd_port_TtydCompanion_menuPictureDash(JNIEnv* env, jclass cls) {
+    (void)env;
+    (void)cls;
+    return sPicDash != 0;
 }
 
 JNIEXPORT void JNICALL Java_dev_ttyd_port_TtydCompanion_menuTap(JNIEnv* env, jclass cls, jfloat x, jfloat y) {
@@ -125,4 +143,11 @@ JNIEXPORT void JNICALL Java_dev_ttyd_port_TtydCompanion_setDualScreen(JNIEnv* en
     (void)env;
     (void)cls;
     portCompanionSetDualScreen(dual ? 1 : 0);
+}
+
+/* Second screen background: black (1) or the purple (0) behind the menu (GitHub #67). */
+JNIEXPORT jboolean JNICALL Java_dev_ttyd_port_TtydCompanion_blackBackground(JNIEnv* env, jclass cls) {
+    (void)env;
+    (void)cls;
+    return portCompanionBlackBackground() != 0;
 }

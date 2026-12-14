@@ -1,5 +1,7 @@
 /* Entry point for the headless backend. */
 #include "port/remake_bridge.h"
+#include "port/dark_boo.h"
+#include "port/sorry.h"
 #include "port/file_pc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +14,10 @@ const char* portSettingsUserPath(void); /* port/settings.h (platform/headless.c)
 #include "port/pm64.h"
 #include "port/story_test.h"
 #include "port/battlex.h"
+#include "port/superluigi.h"
+#include "port/members.h"  /* portMemberFrame */
+#include "port/hook_list.h"
+#include "port/mod_host.h" /* portModHostAddHook */
 
 int ttyd_main(void); /* src/main.c, compiled with -Dmain=ttyd_main */
 void portDvdSetRoot(const char* root);              /* sdk/dvd_pc.c */
@@ -19,6 +25,7 @@ BOOL portDvdOpenIso(const char* path, char id[6]); /* sdk/dvd_pc.c */
 BOOL portDvdHasFile(const char* discPath);         /* sdk/dvd_pc.c */
 void portHeadlessProfileStart(void);                /* platform/profile_pc.c: $TTYD_PROFILE */
 void portHeadlessSettingsLoad(void);               /* platform/headless.c: settings.txt */
+void portHeadlessSoundPacksInit(void);             /* sound_pack_headless.c: the mods' sound packs */
 
 static BOOL exists(const char* dir, const char* name) {
     char path[1024];
@@ -98,6 +105,15 @@ static int cpuHasFma(void) {
 }
 #endif
 
+/* (members.h portMemberFrame, each frame of Mario's main: the hook's signature takes no arguments) */
+static void memberFrame(void) {
+    portMemberFrame();
+}
+#define PORT_HOOK(index, name) static const int kSlot_##name = index;
+PORT_HOOK_LIST
+#undef PORT_HOOK
+static const int kSlotMarioStMain = kSlot_marioStMain;
+
 int main(int argc, char* argv[]) {
     const char* iso;
     portUtf8EnvInit(); /* (the path variables as UTF-8 on Windows too, as portFopen reads them: port/file_pc.h) */
@@ -116,12 +132,20 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     portHeadlessSettingsLoad();
+    portHeadlessSoundPacksInit(); /* the mods' sound packs, as Aurora's mods read them (sound_pack_headless.c) */
     portHeadlessProfileStart(); /* $TTYD_PROFILE (platform/profile_pc.c) */
     portStoryTestInit(); /* tests: the story sweep's hooks, when their variables are set */
     portRelInit(argv[0]);
     portLuigiModelInit(); /* the Play as models with our animations, as on Aurora (luigi_model_pc.c) */
+    portPm64CacheRepair(); /* as on Aurora: an older PM64 cache's new parts, from the linked ROM */
     portPm64ModelsInit(); /* the PM64 partners' own TTYD models, as on Aurora (pm64_models_pc.c) */
     portItemsInit(); /* Paper Cut's items' table entries, as Aurora's portBattlexInit: a new dish's name was NULL */
+    portLuigiPartnerRegister(); /* Luigi's partners, as Aurora's playmodes start (luigi_partners_pc.c; their hooks:
+                                   hooks_headless.c) */
+    portDarkBooRegister(); /* the Atomic Dark Boo, as Aurora's playmodes start (dark_boo_pc.c) */
+    portSorryRegister(); /* the chapter 4 apologies after the story, as Aurora's playmodes start (sorry_pc.c) */
+    /* the members' frame (their save layout's migration, the stand-ins): Aurora runs it from the PM64 field frame */
+    portModHostAddHook(1, kSlotMarioStMain, (void*)memberFrame);
     portApInit(portSettingsUserPath()); /* Archipelago: a seed or a server's, as the mods' start calls it on Aurora */
     return ttyd_main();
 }

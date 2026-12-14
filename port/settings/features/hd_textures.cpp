@@ -3,8 +3,8 @@
 //
 // Setting texture_hd: Off, Smooth 2x/4x (the classic scalers: MMPX for pixel art, the edge-following filter for
 // painted art) or HD 2x/4x (realesr-animevideov3, the network in WGSL on Aurora's WebGPU device: hd/hd_gpu.cpp).
-// texture_hd_pm64: a linked Paper Mario 64's sprites by the classic pixel-art scaler (the default, the owner's
-// pick) or the network.
+// texture_hd_pm64: a linked Paper Mario 64's sprites by the classic pixel-art scaler (the default) or
+// the network.
 //
 // Preparing runs in the launcher, or in the game (Prepare pressed while playing: the game's own open disc read a
 // little between its frames, the network on a smaller share of the GPU, each texture registered as it is made, the
@@ -134,7 +134,10 @@ bool writeFileAtomic(const std::string& path, const std::vector<uint8_t>& bytes)
       return false;
     }
     f.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    f.close(); // (on a full disk only the close fails: never renamed over the good file then)
     if (!f) {
+      std::error_code rm;
+      fs::remove(u8path(tmp), rm);
       return false;
     }
   }
@@ -222,6 +225,18 @@ struct Job {
   int tiles = 0;       // tiles back from the network this run
   bool gentle = false; // after a lost device: one layer a batch, half the wait
   hd::Weights weights;
+  ~Job() {
+    {
+      std::lock_guard<std::mutex> lk(mu);
+      stop = true;
+    }
+    cv.notify_all();
+    for (auto& t : threads) {
+      if (t.joinable()) {
+        t.join();
+      }
+    }
+  }
 };
 Job sJob;
 
@@ -873,9 +888,9 @@ void gpuStep() {
     static const char* sLoseAt = SDL_getenv("TTYD_HD_TEST_LOSE");
     if (sLoseAt != nullptr && sJob.tiles == std::atoi(sLoseAt) && sLostCount != nullptr && *sLostCount == 0) {
       hdLog("test: the graphics device let go after tiles: ", std::to_string(sJob.tiles));
-      if (const wgpu::Device device = aurora::gfx::device()) {
-        device.Destroy();
-      }
+      // (through Aurora: its pipeline threads' builds under way end first and none starts after; a Destroy() from
+      // here raced them and Dawn crashed or hung in one, before this run's loss was ever handled)
+      aurora_device_let_go();
     }
     const int s = 4;
     std::vector<Item*> finished;
@@ -1408,6 +1423,27 @@ extern "C" void portHdLauncherFrame(void) {
   }
 }
 
+extern "C" void portHdDeviceLostFrame(void) {
+  // (12-07 hd_textures_prepare_lost: Aurora's frame can't begin on a lost device, its staging buffer unmapped, so
+  // portAuroraBeginFrame went round for good, the launcher's frame and its takeLost never came: no frame, no
+  // restart, the watchdog's stall)
+  takeLost(); // (the program started again: returns only when it couldn't, or the game's restart waits for the card)
+  static Uint64 sSince = 0;
+  const Uint64 now = SDL_GetTicks();
+  if (sSince == 0) {
+    sSince = now;
+  } else if (now - sSince > 10000) {
+    std::printf("[hd] the graphics device is still lost 10 s on, nothing drawn: the end\n");
+    std::fflush(stdout);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Paper Cut",
+                             portTr("The graphics card stopped while HD textures were being prepared. What was made "
+                                    "is kept. Open Paper Cut again to go on."),
+                             aurora_get_window());
+    portQuitNow("the graphics device was lost while preparing HD textures");
+  }
+  SDL_Delay(16); // (no frame to pace the loop)
+}
+
 extern "C" void portHdDiscYield(void) {
   if (sJob.phase == kCollect && sJob.discOpen) {
     // (the other reader opens its own, read at once; ours isn't closed under it, and is opened again on the next
@@ -1465,7 +1501,7 @@ extern "C" void portHdTexturesRegister(void) {
   // below the player's own packs (0) and mods: theirs win. No previews read: nothing of the set is loaded until a
   // texture is first drawn (the game's own drawn meanwhile, the HD one swapped in when loaded, Aurora 0090)
   for (const std::string& dir : dirs) {
-    sGroups.push_back(aurora::texture::load_replacement_directory(u8path(dir), {.priority = -1, .preview = false}));
+    sGroups.push_back(aurora::texture::load_replacement_directory(u8path(dir), {.priority = -1, .preview = false, .mipsFromBase = true}));
     count += sGroups.back().registrations.size();
   }
   sGroupDirs = dirs;
@@ -1536,7 +1572,7 @@ void gameFrame(int /*pageOpen*/) {
     }
     if (!files.empty() && !sGroups.empty()) {
       for (const std::string& f : files) {
-        const auto r = aurora::texture::register_replacement_file(u8path(f), {.priority = -1, .preview = false});
+        const auto r = aurora::texture::register_replacement_file(u8path(f), {.priority = -1, .preview = false, .mipsFromBase = true});
         if (r.id != 0) {
           sGroups.back().registrations.push_back(r);
         }

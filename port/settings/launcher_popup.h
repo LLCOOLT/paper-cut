@@ -11,6 +11,8 @@
 
 #include <imgui.h>
 
+#include <mutex>
+
 // At the launcher's start: the user folder and the game id of the disc whose
 // art cache holds the cast (art/recipes/launcher_cast.recipe), or nullptr.
 void launcherPopupStart(const char* userPath, const char* gameId);
@@ -30,3 +32,6 @@ void launcherPopupFront(float time, float scale);
 // from the art cache, for the launcher's other pages (the multiplayer help); {} when there is none, and its
 // width over its height in *aspect.
 ImTextureID launcherCastFace(int i, float* aspect);
+// Held while a Paper Mario 64 partner's face is made from the ROM (the faces share one work buffer): the launcher
+// makes them off the main thread.
+std::mutex& launcherPm64FaceLock();

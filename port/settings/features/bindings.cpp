@@ -19,6 +19,7 @@
 // The game's first keys and controller buttons are Aurora's (PADKeyButtonBinding,
 // PADKeyAxisBinding, PADButtonMapping, PADAxisMapping), as before; the second
 // keys, Paper Cut's actions and the digital triggers are Paper Cut's settings.
+#include "port/mem_guard.h"
 #include "port/bindings.h"
 #include "port/pad_keyboard.h"
 #include "port/button_markup.h"
@@ -50,6 +51,8 @@
 #include <cstring>
 #include <string>
 #include <vector>
+
+extern "C" int gPortPartnerWheelOpen; // port/include/port/gameplus.h (tests: <kind>:wheel, the wheel open)
 
 extern "C" void portSettingsToggle(void);  // port/settings/settings_ui.cpp: the page
 extern "C" void portShotRequestUser(void); // shot_aurora.c (port/platform.h, C only)
@@ -257,7 +260,7 @@ const ActionRow kActions[PORT_BIND_COUNT] = {
     {"mute", "Mute", kPress, SDL_SCANCODE_F3, kPadNone},
     // (V: Q is the game's Z, and a key of the game's wins over an action's without modifiers (actionKeyHeld), so
     // Q never swapped. No two default keys share one: tools/port/pad_parity.py, and $TTYD_BINDINGS_PARITY=1)
-    {"quick_swap", "Partner quick-swap", kPolled, SDL_SCANCODE_V, SDL_GAMEPAD_BUTTON_LEFT_STICK},
+    {"quick_swap", "Partner wheel (hold)", kPolled, SDL_SCANCODE_V, SDL_GAMEPAD_BUTTON_LEFT_STICK},
     // (Sprint: Left Shift and the right stick pressed in, the old Boost key's and button's first choices; touch: the
     // Sprint button)
     {"walk_boost", "Sprint", kPolled, -1, kPadLegacy},
@@ -282,12 +285,38 @@ const ActionRow kActions[PORT_BIND_COUNT] = {
     // (no key or button by default: an Experimental showing-off switch, bound by those who want one; its handler,
     // remake_toggle.cpp's, does nothing while no remake look is on)
     {"remake_look", "Remake look (on, off)", kPress, 0, kPadNone},
-    // (none by default, as GitHub #89 asked for a button of the player's choosing: gameplus_pc.c's portAcAutoToggle)
-    {"ac_auto", "Automatic action commands (on, off)", kPress, 0, kPadNone},
+    // (O, a free key, by default; no controller button, as GitHub #89 asked for one of the player's choosing (every
+    // button is the game's in a battle); touch: the AUTO button, with its setting on: gameplus_pc.c's portAcAutoToggle)
+    {"ac_auto", "Automatic action commands (on, off)", kPress, SDL_SCANCODE_O, kPadNone},
     // (T for texture: texture_packs.cpp's handler saves what the scene draws as PNGs, for a pack; a controller's way
     // is Back + LB (input parity: it was keyboard-only), and the Start menu's Games and mods > Texture pack list
     // row by a controller, a click or a tap)
     {"tex_dump", "Dump the scene's textures", kPress, SDL_SCANCODE_T, combo(kBack, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)},
+    // (Quick states' slot used last, quick_states.cpp: no key or button by default, every free key and Back combo
+    // being taken; F5 and F8 stay slot 1's. They do nothing while Quick states is off)
+    {"quick_save", "Quick save (last slot)", kPress, 0, kPadNone},
+    {"quick_load", "Quick load (last slot)", kPress, 0, kPadNone},
+    // (Clip that, clip_that.cpp: K, a free key, and Back + the left stick pressed in (the stick alone is the quick
+    // swap's, which a combo leaves alone); it does nothing while Clip that is off)
+    {"clip", "Clip that", kPress, SDL_SCANCODE_K, combo(kBack, SDL_GAMEPAD_BUTTON_LEFT_STICK)},
+    // (Find your way by sound, sound_guide.cpp: J, a free key; no controller button by default, every Back combo being
+    // taken: the settings row's Where am I? button, the Start menu's Settings key, or one bound here; it does nothing while the guide is off)
+    {"where_am_i", "Where am I?", kPress, SDL_SCANCODE_J, kPadNone},
+    // (Battle log, battle_log.cpp: U, a free key (B is Battle status's); no controller button by default, every Back combo being taken: a
+    // battle's Tactics has it, and the settings row's Open button; it does nothing while the log is off)
+    {"battle_log", "Battle log", kPress, SDL_SCANCODE_U, kPadNone},
+    // (Battle status on one key, battle_status_aurora.c: B, a free key (the game's B is E); no controller button by
+    // default, every button being the game's in a battle (as for automatic action commands, GitHub #89): one of the
+    // player's choosing, or a tap or a click on Mario's HP and FP; it does nothing outside a battle)
+    {"battle_status", "Battle status", kPress, SDL_SCANCODE_B, kPadNone},
+    // (Ask Kersti, ss_kersti.cpp: no key or button of its own by default: its way is the game's Y, free in the field
+    // but on a boat or plane panel (a controller's Y, the keyboard's F; ss_kersti_pc.c), one press on every input,
+    // and a tap or a click on her; a key or a button of the player's choosing here too. The Partner hint asks her too)
+    {"ask_kersti", "Ask Kersti", kPress, 0, kPadNone},
+    // (Stick spin, assist_pc.c (GitHub #129): N, a free key; no controller button by default, every Back combo being
+    // taken and the face buttons the game's: the move's own button held with the stick let go does it on every device
+    // (Hold to spin, on by default), or a button of the player's choosing here, as the issue's player asked)
+    {"stick_spin", "Stick spin (hold)", kPolled, SDL_SCANCODE_N, kPadNone},
 };
 // Where a player without the key finds each action (a controller's or a touch screen's way to it besides a
 // binding): every action has a controller binding by default or one of these (tools/port/pad_parity.py checks
@@ -312,15 +341,26 @@ const char* const kMenuWay[PORT_BIND_COUNT] = {
     "Settings > Helpers > Sprint; touch: the Sprint button",
     "touch: a tap on the picture",
     "Settings > Games and mods > Lua mods: Open the Lua console",
-    "Settings > Adventure > Ask your partner: Where to next?",
+    "Settings > Helpers > Travel and maps > Ask your partner: Where to next?",
     "Settings > General > Back to the launcher; Start menu > Settings > General",
     "the game's L by the note (touch: the L button, or a tap on the note); hold it elsewhere for the quick wheel",
     "the game's L tapped (a controller's left trigger; touch: the L button), where no paper note is near; touch: the "
     "Spin Dash button",
     "the game's R held in the field (a controller's right trigger; touch: the R button held)",
     "Start menu > Settings: the Remake look button (touch: a tap on it), with a remake look on",
-    "Start menu > Settings > Accessibility: Action commands: attacks, and guards (touch: a tap on them)",
+    "Start menu > Settings > Accessibility: Action commands: attacks, and guards (touch: a tap on them; or the AUTO "
+    "button, Settings > Controls > Touch layout > Auto actions button)",
     "Start menu > Settings > Games and mods > Texture pack list: Dump this scene's textures",
+    "Start menu > Settings: the Save state key (touch: a tap on it, then on a slot), with Quick states on",
+    "Start menu > Settings: the Load state key (touch: a tap on it, then on a slot), with Quick states on",
+    "Start menu > Settings: the Clip that key (touch: a tap on it), with Clip that on",
+    "Settings > Accessibility > Sound guide: Where am I? (touch: a tap on it); Start menu > Settings: the Where am I? key",
+    "a battle's Tactics: Battle log (touch: a tap on it); Settings > Accessibility > Battle log: Open the battle log",
+    "a tap or a click on Mario's HP and FP at the top of a battle; Controls > Bindings: a button of the player's "
+    "choosing",
+    "the game's Y in the field, with Kersti out (a controller's Y, the keyboard's F); touch: a tap on her",
+    "Settings > Accessibility > Hold to spin: B (the Super Hammer) or R (Paper Mode, Tube Mode) held a second with the "
+    "stick let go (a controller's, the keyboard's or touch's B and R)",
 };
 
 // the old settings' choices (gameplus2.cpp, rewind.cpp), for -1 and kPadLegacy
@@ -810,6 +850,51 @@ std::string modsName(int m, bool game) {
   return s;
 }
 
+extern "C" int portKeyLayoutName(int sc, int latin1, char* out, int size) {
+  // (only the keys that type a character: letters, digits, the symbols' row and the ISO key beside Shift)
+  const bool typing = (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_0) ||
+                      (sc >= SDL_SCANCODE_MINUS && sc <= SDL_SCANCODE_SLASH) || sc == SDL_SCANCODE_NONUSBACKSLASH;
+  if (!typing || out == nullptr || size < 5) {
+    return 0;
+  }
+  // SDL's key for it on the layout in use: a printable one is its own code point (lower case)
+  Uint32 cp = SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(sc), SDL_KMOD_NONE, false);
+  if (cp <= 0x20 || cp == 0x7F || (cp & SDLK_SCANCODE_MASK) != 0 || cp > 0x10FFFF || (cp >= 0x80 && cp < 0xA0)) {
+    return 0;
+  }
+  if (cp >= 'a' && cp <= 'z') {
+    cp -= 0x20;
+  } else if (cp >= 0xE0 && cp <= 0xFE && cp != 0xF7) { // (Latin-1's small letters: a German ö as Ö)
+    cp -= 0x20;
+  }
+  if (latin1 != 0) {
+    if (cp > 0xFF) {
+      return 0;
+    }
+    out[0] = static_cast<char>(cp);
+    out[1] = '\0';
+    return 1;
+  }
+  int n = 0;
+  if (cp < 0x80) {
+    out[n++] = static_cast<char>(cp);
+  } else if (cp < 0x800) {
+    out[n++] = static_cast<char>(0xC0 | (cp >> 6));
+    out[n++] = static_cast<char>(0x80 | (cp & 0x3F));
+  } else if (cp < 0x10000) {
+    out[n++] = static_cast<char>(0xE0 | (cp >> 12));
+    out[n++] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+    out[n++] = static_cast<char>(0x80 | (cp & 0x3F));
+  } else {
+    out[n++] = static_cast<char>(0xF0 | (cp >> 18));
+    out[n++] = static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+    out[n++] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+    out[n++] = static_cast<char>(0x80 | (cp & 0x3F));
+  }
+  out[n] = '\0';
+  return 1;
+}
+
 // a binding's name in the menu language: for this page (portTr, UTF-8) or the game's font (game: portTrGame, its
 // encoding, Shift JIS on the Japanese disc; a UTF-8 name there drew as the font's replacement glyphs: textfit_ja,
 // the Start menu's "Rewind button" row's "View + B")
@@ -818,7 +903,12 @@ std::string bindName(const Bind& b, GlyphStyle st, bool game = false) {
   switch (b.type) {
   case Bind::Key: {
     // a word key in the menu language ("Space", "Enter": key-names.txt), its name as keyboards print it
-    // ("Enter", not SDL's "Return"); letters and symbols as they are
+    // ("Enter", not SDL's "Return"); letters and symbols as the player's layout prints them (a German keyboard's
+    // Y, Z and Ö where SDL says Z, Y and ;), a non-ASCII one through the menu's text for its encoding
+    char own[8];
+    if (portKeyLayoutName(b.a, 0, own, sizeof(own)) != 0) {
+      return modsName(b.b, game) + (static_cast<unsigned char>(own[0]) < 0x80 ? std::string(own) : tr(own));
+    }
     const char* n = SDL_GetScancodeName(static_cast<SDL_Scancode>(b.a));
     if (n != nullptr && std::strcmp(n, "Return") == 0) {
       n = "Enter";
@@ -2752,8 +2842,56 @@ void rebindTestFrame(); // tests: $TTYD_REBIND_TEST (below)
 // Select, Share, Minus) held together for 3 seconds open the page; on a controller with no Back, Start alone.
 void settingsSafety(int pageOpen);
 
+// Tests: $TTYD_TEST_KEYBIND="a=M,b=Y,stick_up=Keypad 8,key2_stick_up=,..." the keyboard's game keys put as a player's
+// rebinding leaves them (the row's id, key2_ for its second key; SDL's key name, empty for none), once the warp has
+// settled; not saved. "[bindings] test keys: a=M ..." says what each row has after.
+void testKeysFrame() {
+  static const char* spec = SDL_getenv("TTYD_TEST_KEYBIND");
+  if (spec == nullptr || !portWarpSettled()) {
+    return;
+  }
+  std::string s = spec;
+  spec = nullptr; // (once)
+  for (size_t at = 0; at <= s.size();) {
+    const size_t end = std::min(s.find(',', at), s.size());
+    const std::string item = s.substr(at, end - at);
+    at = end + 1;
+    const size_t eq = item.find('=');
+    if (eq == std::string::npos) {
+      continue;
+    }
+    std::string id = item.substr(0, eq);
+    const bool second = id.rfind("key2_", 0) == 0;
+    if (second) {
+      id = id.substr(5);
+    }
+    const std::string name = item.substr(eq + 1);
+    const int sc = name.empty() ? PAD_KEY_INVALID : static_cast<int>(SDL_GetScancodeFromName(name.c_str()));
+    for (int i = 0; i < kGameRowCount; i++) {
+      if (id != rowId(i)) {
+        continue;
+      }
+      if (second) {
+        *sKey2[i] = sc > 0 ? sc : PAD_KEY_INVALID;
+      } else {
+        setGameKey(i, sc > 0 ? sc : PAD_KEY_INVALID, false);
+      }
+    }
+  }
+  std::string said;
+  for (int i = 0; i < kGameRowCount; i++) {
+    const s32 k1 = gameKey(i);
+    const int k2 = *sKey2[i];
+    said += std::string(" ") + rowId(i) + "=" + (k1 > 0 ? SDL_GetScancodeName(SDL_Scancode(k1)) : "") +
+            (k2 > 0 ? std::string("/") + SDL_GetScancodeName(SDL_Scancode(k2)) : "");
+  }
+  std::printf("[bindings] test keys:%s\n", said.c_str());
+  std::fflush(stdout);
+}
+
 // each presented frame: whether the page is open; asking ends with the page
 void tick(int pageOpen) {
+  testKeysFrame();
   settingsSafety(pageOpen);
   if (sPageOpen != (pageOpen != 0)) {
     releaseAll(); // the page took over, or gave the controls back
@@ -2860,12 +2998,96 @@ extern "C" void portBindingsSetHandler(int action, PortBindHandler handler) {
 
 extern "C" int portBindingsAsking(void) { return sCap.cell.group >= 0; }
 
+// --- 0.7.0's new default keys on a settings.txt from before ----------------------------------------------------------
+// O (automatic action commands), K (Clip that), J (Where am I?), U (Battle log), B (Battle status) and Back + the left
+// stick pressed in (Clip that) came in 0.7.0. A 0.6.0 player may have given that key or button to one of their own
+// actions or to one of the game's buttons: then the new action is left unbound (never two things on one press) and a
+// notice says so, once. Due from the settings load (portBindingsCarryOver); done at the first event, the game's
+// keyboard bindings (Aurora's) loaded by then; the notice at the first event in the game (not the launcher).
+namespace {
+constexpr int kNew070[] = {PORT_BIND_AC_AUTO, PORT_BIND_CLIP, PORT_BIND_WHERE_AM_I, PORT_BIND_BATTLE_LOG,
+                           PORT_BIND_BATTLE_STATUS};
+bool sUpgradeDue = false;
+std::string sUpgradeShown, sUpgradeEnglish; // the notice, while one waits
+
+bool keyTaken(int action, int sc) {
+  for (int b = 0; b < PORT_BIND_COUNT; b++) {
+    for (int col = 0; col < 2 && b != action; col++) {
+      if ((actionKey(b, col) & kScMask) == sc) {
+        return true;
+      }
+    }
+  }
+  return gameKeyIs(sc);
+}
+bool padTaken(int action, const Bind& p) {
+  for (int b = 0; b < PORT_BIND_COUNT; b++) {
+    for (int n = 0; n < 2 && b != action; n++) {
+      if (p.type != Bind::None && actionPad(b, n) == p) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+void upgradeKeys() {
+  sUpgradeDue = false;
+  std::string english, shown;
+  for (const int a : kNew070) {
+    char name[64];
+    const ActionRow& r = kActions[a];
+    bool cleared = false;
+    std::snprintf(name, sizeof(name), "bind_%s_key", r.id);
+    if (!portSettingsExtraWasSet(name) && r.key > 0 && *sSet[a].key == r.key && keyTaken(a, r.key)) {
+      *sSet[a].key = 0;
+      cleared = true;
+    }
+    std::snprintf(name, sizeof(name), "bind_%s_pad", r.id);
+    if (!portSettingsExtraWasSet(name) && r.pad >= 0 && *sSet[a].pad == r.pad && padTaken(a, padBind(r.pad))) {
+      *sSet[a].pad = kPadNone;
+      cleared = true;
+    }
+    if (cleared) {
+      english += english.empty() ? "" : ", ";
+      english += r.name;
+      shown += shown.empty() ? "" : ", ";
+      shown += portTr(r.name);
+      std::printf("[bindings] %s: its new default key or button is already the player's, left unbound\n", r.id);
+    }
+  }
+  std::fflush(stdout);
+  if (english.empty()) {
+    return;
+  }
+  portSettingsSave();
+  char buf[512];
+  std::snprintf(buf, sizeof(buf), "New actions left unbound, their keys being yours already: %s. Controls > Bindings.",
+                english.c_str());
+  sUpgradeEnglish = buf;
+  sUpgradeShown =
+      portTrf("New actions left unbound, their keys being yours already: %s. Controls > Bindings.", shown.c_str());
+}
+} // namespace
+
+extern "C" void portBindingsCarryOver(void) {
+  sUpgradeDue = portSettingsUpgradeOnce("bindings_070", portSettingsFileFound()) != 0;
+}
+
 extern "C" int portBindingsCapturing(void) {
   return sCap.cell.group >= 0 || sSettle || sPopupShown;
 }
 
 extern "C" int portBindingsEvent(const void* sdlEvent) {
   const SDL_Event* e = static_cast<const SDL_Event*>(sdlEvent);
+  if (sUpgradeDue) {
+    upgradeKeys(); // (before any key is read: never two actions on one press)
+  }
+  if (!sUpgradeEnglish.empty() && !gPortLauncherShown) {
+    portSaveStateNoticeMade(sUpgradeShown.c_str(), sUpgradeEnglish.c_str());
+    sUpgradeShown.clear();
+    sUpgradeEnglish.clear();
+  }
   switch (e->type) {
   case SDL_EVENT_KEY_DOWN:
     if (sCap.cell.group >= 0) {
@@ -3054,6 +3276,28 @@ bool menuRowOk(int row) { return row >= 0 && row < kGameRowCount + PORT_BIND_COU
 
 extern "C" int portBindingsGameRows(void) { return kGameRowCount; }
 
+extern "C" int portBindingsGameRowKeyIs(int row, int scancode) {
+  if (row < 0 || row >= kGameRowCount || scancode <= 0) {
+    return 0;
+  }
+  return gameKey(row) == scancode || *sKey2[row] == scancode ? 1 : 0;
+}
+
+extern "C" int portBindingsGameRowKeyHeld(int row) {
+  if (row < 0 || row >= kGameRowCount ||
+      (ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().WantTextInput) || portMenuTyping()) {
+    return 0;
+  }
+  int count = 0;
+  const bool* keys = SDL_GetKeyboardState(&count);
+  for (const int k : {static_cast<int>(gameKey(row)), *sKey2[row]}) {
+    if (k > 0 && ((keys != nullptr && k < count && keys[k]) || portStoryTestKeyHeld(k))) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 extern "C" int portBindingsGameKeyHeld(int row) {
   if (row < 0 || row >= kGameRowCount || ImGui::GetCurrentContext() == nullptr || ImGui::GetIO().WantCaptureKeyboard) {
     return 0;
@@ -3069,6 +3313,17 @@ extern "C" int portBindingsGameKeyHeld(int row) {
 // (either column), into controller 1 as the keyboard gives it: the script's own steps write controller 1 whole
 // every frame (input_pc.c's applyScript), which wiped the keyboard's game buttons and stick (Space, E, D...) while
 // the actions' keys (C, Z: read by their features) still came through. Called after the script's step.
+// the key on a stick direction (PAD_AXIS_*), 0 none (tests: a scripted stick by the keyboard, menu_mouse.cpp)
+extern "C" int portBindingsAxisKey(int axis) {
+  for (int i = 0; i < kGameRowCount; i++) {
+    if (kGameRows[i].axis && kGameRows[i].target == axis) {
+      const s32 k = gameKey(i);
+      return k > 0 ? static_cast<int>(k) : 0;
+    }
+  }
+  return 0;
+}
+
 extern "C" void portBindingsApplyTestKeys(PADStatus* pad) {
   int sx = 0, sy = 0, cx = 0, cy = 0;
   for (int i = 0; i < kGameRowCount; i++) {
@@ -4098,6 +4353,7 @@ void padTestFrame() {
       portSettingsSave();
       say("pause: done");
       std::fflush(stdout);
+      portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
       std::_Exit(0);
     }
     const Step& s = kSteps[sOp];
@@ -4184,6 +4440,95 @@ void padTestFrame() {
       sOp++;
       break;
     }
+    }
+    return;
+  }
+  if (step >= 600) {
+    // <kind>:wheel (playtest thread 1579896591102382213: the wheel's binding hard to find): the right shoulder
+    // asked for as Partner wheel (hold)'s first controller binding (the question: the game's Z's, the right shoulder
+    // being Z on a controller's defaults; swapped, Z takes the wheel's left stick), the page closed, the right
+    // shoulder held in play: the partner wheel open; let go: closed. "[padbind] wheel: ..."
+    const Cell wheelPad{kGroupAction, PORT_BIND_QUICK_SWAP, 2}, zPad{kGroupGame, 4, 2};
+    const int rb = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
+    static bool sOk, sAsked;
+    static int sTries;
+    switch (step) {
+    case 600:
+      say(std::string("wheel: the row reads ") + portTr(kActions[PORT_BIND_QUICK_SWAP].name) + "; before: " +
+          name(cellGet(wheelPad)) + ", Z " + name(cellGet(zPad)));
+      sView = 1;
+      after(300);
+      break;
+    case 601:
+      if (!sAsked) {
+        ask(wheelPad);
+        sAsked = true;
+        next = now + 300;
+        break;
+      }
+      if (waitAsking(wheelPad) || (sCap.cell == wheelPad && !sCap.armed)) {
+        break;
+      }
+      say(std::string("wheel: Partner wheel (hold)'s button ") + (sCap.cell == wheelPad ? "asked for" : "NOT asked for"));
+      btn(rb, true);
+      after(200);
+      break;
+    case 602: btn(rb, false); after(400); break;
+    case 603:
+      if (!sPopupShown && ++sTries < 30) {
+        next = now + 100;
+        break;
+      }
+      sTries = 0;
+      say(std::string("wheel: the right shoulder as the wheel's: ") +
+          (sPopupShown ? "the question (" + std::string(cellRowName(sPending.other)) + "'s)" : "no question"));
+      sOk = sPopupShown;
+      if (sOk) {
+        btn(ok, true); // Swap
+      }
+      after(150);
+      break;
+    case 604:
+      if (sOk) {
+        btn(ok, false);
+      }
+      after(400);
+      break;
+    case 605:
+      if (sPopupShown && ++sTries < 30) {
+        next = now + 100;
+        break;
+      }
+      sTries = 0;
+      say("wheel: Partner wheel (hold)'s button " + name(cellGet(wheelPad)) + ", Z's " + name(cellGet(zPad)));
+      btn(back, true); // the page closed: in play
+      after(150);
+      break;
+    case 606: btn(back, false); after(800); break;
+    case 607:
+      say(std::string("wheel: back: the page ") + (sPageOpen ? "STILL open" : "closed"));
+      btn(rb, true); // held: the wheel
+      after(1200);
+      break;
+    case 608:
+      say(std::string("wheel: the right shoulder held: the partner wheel ") +
+          (gPortPartnerWheelOpen ? "open" : "NOT open"));
+      btn(rb, false);
+      after(600);
+      break;
+    case 609:
+      say(std::string("wheel: the right shoulder let go: the partner wheel ") +
+          (gPortPartnerWheelOpen ? "STILL open" : "closed"));
+      after(100);
+      break;
+    default:
+      resetAll();
+      portSettingsSave();
+      say("wheel: after Reset all: " + name(cellGet(wheelPad)));
+      say("wheel: done");
+      std::fflush(stdout);
+      portMemGuardQuit();
+      std::_Exit(0);
     }
     return;
   }
@@ -4352,6 +4697,7 @@ void padTestFrame() {
       say(std::string("trigger: after Reset all: Z ") + name(cellGet(zPad)) + ", the Spin Dash " + name(cellGet(spinPad)));
       say("trigger: done");
       std::fflush(stdout);
+      portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
       std::_Exit(0);
     }
     return;
@@ -4452,6 +4798,11 @@ void padTestFrame() {
     if (std::strstr(kind, ":pause") != nullptr) {
       step = 300; // (<kind>:pause: the Start menu's Bindings page with the controller alone, above)
       next = now + 600;
+      break;
+    }
+    if (std::strstr(kind, ":wheel") != nullptr) {
+      step = 600; // (<kind>:wheel: the partner wheel on the right shoulder, held in play: above)
+      next = now + 300;
       break;
     }
     if (std::strstr(kind, ":trigger") != nullptr) {
@@ -4657,6 +5008,7 @@ void padTestFrame() {
     say("done");
     after(100);
     std::fflush(stdout);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0); // (no exit handlers from inside a frame)
   }
   // xbox:stick: the page's cursor moved with the left stick alone (menu_buttons.cpp's stickAsDpad): a push
@@ -4743,6 +5095,7 @@ void padTestFrame() {
   case 110:
     say("done");
     std::fflush(stdout);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0);
   // xbox:steps: three pushes of the left stick down, then three up, each let go before the next: every push moves
   // the cursor one row (the rows going up are the rows going down, in reverse), on the Bindings page or any other
@@ -4893,6 +5246,7 @@ void padTestFrame() {
     ImGui::GetIO().KeyRepeatDelay = 0.275f; // (Dear ImGui's own)
     say("done");
     std::fflush(stdout);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0);
   // xbox:menu: the menus' confirm put on the left button, used, back put on it too (the two swap), Reset all,
   // then no controller button for the Settings action: Start and Back held bring the page back
@@ -4989,6 +5343,7 @@ void padTestFrame() {
     portSettingsSave();
     say("done");
     std::fflush(stdout);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0);
   default: break;
   }
@@ -5133,6 +5488,7 @@ void rebindTestFrame() {
     break;
   case 6:
     std::fflush(stdout);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0);
   default: break;
   }
@@ -5142,7 +5498,7 @@ const bool sAdded = [] {
   portSettingsAddSection("Controls", "Bindings",
                          "Every key and button: the game's and Paper Cut's own.", 0, section,
                          "bindings keybinds keys keyboard controller buttons remap rebind mapping gamepad shortcuts "
-                         "hotkeys swap sticks invert dead zone triggers combo");
+                         "hotkeys swap sticks invert dead zone triggers combo wheel partner");
   portSettingsAddOverlay(tick, nullptr);
   return true;
 }();

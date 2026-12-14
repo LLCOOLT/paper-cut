@@ -258,10 +258,30 @@ void portTextureUpscaleFrame(float workMs) {
     fflush(stdout);
 }
 
-void portTextureUpscaleSet(int choice) {
+int portRemakeUpscale(int chosen); /* remake_perf.cpp: the texture upscaling a phone's remake rooms allow */
+
+static int sUpscaleChosen = -1, sUpscaleSet = -1;
+
+/* (the one in use: none on a phone with the remake rooms on, remake_perf.cpp portRemakeUpscale) */
+static void upscaleApply(void) {
     static const unsigned kFactor[] = {1, 2, 4};
-    choice = choice < 0 ? 0 : choice > 2 ? 2 : choice;
-    AuroraSetTextureUpscale(kFactor[choice], choice != 0 ? upscale : NULL);
+    int use = portRemakeUpscale(sUpscaleChosen);
+    use = use < 0 ? 0 : use > 2 ? 2 : use;
+    if (use != sUpscaleSet) {
+        sUpscaleSet = use;
+        AuroraSetTextureUpscale(kFactor[use], use != 0 ? upscale : NULL);
+    }
+}
+
+void portTextureUpscaleSet(int choice) {
+    sUpscaleChosen = choice < 0 ? 0 : choice > 2 ? 2 : choice;
+    upscaleApply();
+}
+
+void portTextureUpscaleFollow(void) {
+    if (sUpscaleChosen >= 0) {
+        upscaleApply(); /* (the remake rooms switched on or off: their phone rule follows) */
+    }
 }
 
 void portTextureUpscaleStart(void) {
@@ -269,9 +289,12 @@ void portTextureUpscaleStart(void) {
         const char* v = SDL_getenv("TTYD_UPSCALE_LOG");
         sLog = v != NULL && v[0] != '\0' && v[0] != '0';
     }
-    /* Tests on the virtual clock ($TTYD_FAST) wait for each frame's upscaled textures, so their captures are the
-     * same whatever the machine's speed; $TTYD_UPSCALE_ASYNC=1 plays them as a player's game does */
-    if (SDL_getenv("TTYD_FAST") != NULL && SDL_getenv("TTYD_UPSCALE_ASYNC") == NULL) {
+    /* Every game waits for each frame's upscaled textures: a texture is drawn upscaled from its first frame. Given to
+     * the workers instead, it was drawn as it is until they were done, then swapped for the upscaled one on screen
+     * (the rule: no texture pops, swaps or streams in on screen). Most are made at a room's load,
+     * behind its transition. Tests on the virtual clock ($TTYD_FAST) always waited (their captures the same on any
+     * machine). $TTYD_UPSCALE_ASYNC=1: the workers, drawn as it is meanwhile (the old way) */
+    if (SDL_getenv("TTYD_UPSCALE_ASYNC") == NULL) {
         AuroraSetTextureUpscaleWait(1);
     }
     portTextureUpscaleSet(*portSettingsDeclare("texture_upscale", 0, 0, 2));

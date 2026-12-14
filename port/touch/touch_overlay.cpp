@@ -62,6 +62,7 @@
 #include "port/file_pc.h"
 #include "port/touch_overlay.h"
 #include "port/gameplus.h"
+#include "port/alone.h"
 
 #include <SDL3/SDL.h>
 #include "../settings/file_util.h"
@@ -77,6 +78,7 @@
 #include "port/pm64_spin.h"
 #include "port/ping.h"
 #include "port/spectate.h"
+#include "port/play_together.h"
 #include "port/tr.h"
 #include "port/view.h"
 #include "port/large_text.h"
@@ -115,6 +117,7 @@ static void portAndroidHapticTap() {
 #endif
 extern "C" int portSettingsOwnsPoint(float x, float y); // port/settings/settings_ui.cpp
 extern "C" void portSettingsToggle(void);                 // port/settings/settings_ui.cpp
+extern "C" int portSettingsPageBack(void);                // port/settings/settings_ui.cpp
 extern "C" int portSettingsPageIsOpen(void);              // port/settings/settings_ui.cpp
 extern "C" void portShotRequest(const char* name);        // port/src/aurora/shot_aurora.c (tests)
 extern "C" void portFrameAdvanceHold(int hold);           // port/src/common/practice_pc.c: the game held
@@ -152,6 +155,8 @@ enum Control {
   kEdit,   // the layout editor open (and, while it is, Done): not a controller button
   kSpin,   // Paper Mario 64's Spin Dash (port/include/port/pm64_spin.h), as its binding: not a controller button
   kSprint, // Sprint (walk_boost, gameplus.h): a tap runs, a tap again walks; not a controller button
+  kAuto,   // automatic action commands on and off (gameplus.h portAcAutoToggle, GitHub #89), lit while on; not a
+           // controller button, and there only with its setting on (touch_ac_auto_button, on by default)
   kControlCount,
 };
 // a finger on the picture away from the controls: a camera drag, or a tap
@@ -184,6 +189,7 @@ const ButtonDef kButtons[kControlCount] = {
     {nullptr, 0}, // kEdit: a little layout, drawn (editing: Done)
     {nullptr, 0}, // kSpin: a swirl, drawn
     {nullptr, 0}, // kSprint: a running shoe's speed lines, drawn
+    {"AUTO", 0},  // kAuto
 };
 
 u32 sTouchPort = 0; // the game's controller 1 until a seat swap moves the screen's player (portTouchSetPort)
@@ -195,6 +201,7 @@ int* sColours;     // touch_colours: the GameCube controller's colours
 int* sPhotoButton; // touch_photo_button: the camera button
 int* sEditButton;  // touch_edit_button: the layout editor's button beside START
 int* sEditHint;    // touch_edit_hint: the editor's one-line hint seen (it shows by itself only the first time)
+int* sAutoButton;  // touch_ac_auto_button: the AUTO button (automatic action commands on and off), on by default
 
 bool dpadOff() { return sDpadMode != nullptr && *sDpadMode == 2; }
 
@@ -206,9 +213,13 @@ bool spinOn() { return portSpinDashOn() != 0; }
 // the Sprint button: there while Sprint is on (Settings > Enhancements, walk_boost: on by default)
 bool sprintOn() { return portGameplus("walk_boost") != 0; }
 
+// the AUTO button: there with its setting on (on by default, so the feature can be found)
+bool autoButtonOn() { return sAutoButton != nullptr && *sAutoButton != 0; }
+
 // a control not there at all now, not even in the layout editor (its setting off)
 bool absent(int c) {
-  return (c == kEdit && !editButtonOn()) || (c == kSpin && !spinOn()) || (c == kSprint && !sprintOn());
+  return (c == kEdit && !editButtonOn()) || (c == kSpin && !spinOn()) || (c == kSprint && !sprintOn()) ||
+         (c == kAuto && !autoButtonOn());
 }
 
 struct Circle {
@@ -330,6 +341,10 @@ void readOffsets() {
   // wherever the player put that)
   const bool v6 =
       std::strncmp(text, "v3\nv4\nv5\nv6", 11) == 0 || std::strncmp(text, "v3\r\nv4\r\nv5\r\nv6", 14) == 0;
+  // ("v7" after "v6": written with the AUTO button, which a file without it gains beside the Sprint button's,
+  // wherever the player put that)
+  const bool v7 = std::strncmp(text, "v3\nv4\nv5\nv6\nv7", 14) == 0 ||
+                  std::strncmp(text, "v3\r\nv4\r\nv5\r\nv6\r\nv7", 18) == 0;
   const bool v3 = std::strncmp(text, "v3", 2) == 0;
   const bool v2 = v3 || std::strncmp(text, "v2", 2) == 0;
   bool any = false;
@@ -386,6 +401,12 @@ void readOffsets() {
     std::printf("[touch] touch_layout.txt from before the Sprint button: kept, the button beside the partner swap's\n");
     std::fflush(stdout);
   }
+  if (any && !v7) {
+    for (int o = 0; o < 2; o++) {
+      sOffset[o][kAuto].dx = sOffset[o][kSprint].dx;
+      sOffset[o][kAuto].dy = sOffset[o][kSprint].dy;
+    }
+  }
   if (any && !v5) {
     for (int o = 0; o < 2; o++) {
       for (int c : {kStart, kFast, kMenu, kPhoto, kEdit}) {
@@ -402,7 +423,7 @@ void readOffsets() {
 void writeOffsets() {
   // written whole or not at all (port/settings/file_util.h): a phone's OS killing the app half way leaves
   // the old layout, not a cut-short one
-  std::string text = "v3\nv4\nv5\nv6\n";
+  std::string text = "v3\nv4\nv5\nv6\nv7\n";
   for (int o = 0; o < 2; o++) {
     for (int c = 0; c < kControlCount; c++) {
       const Offset& off = sOffset[o][c];
@@ -501,6 +522,7 @@ void place(Layout& l, float u, const Offset* off, bool legacy = false) {
     // Sprint beside the swap, on the side away from the screen's edge (not in the size unit's fitting, as the Spin
     // Dash isn't: the controls stay as big as they were)
     l.c[kSprint] = at(kSprint, a.x - 0.46f * u, a.y - 0.40f * u, 0.05f * u);
+    l.c[kAuto] = at(kAuto, a.x - 0.58f * u, a.y - 0.40f * u, 0.05f * u); // (AUTO beside Sprint, further in)
     // the row: the camera, fast-forward, START, the settings, the layout editor's button; five a little
     // smaller and closer than four were, so the row is no wider (between the D-pad and the C-stick: a
     // wider one made a 6 in phone's controls smaller)
@@ -518,6 +540,13 @@ void place(Layout& l, float u, const Offset* off, bool legacy = false) {
     l.c[kZ] = at(kZ, right - 0.16f * u, sy + 0.22f * u, 0.065f * u);
     l.c[kSwap] = at(kSwap, right - 0.16f * u, sy + 0.34f * u, 0.05f * u);
     l.c[kSprint] = at(kSprint, right - 0.29f * u, sy + 0.34f * u, 0.05f * u); // (Sprint beside the swap, inward)
+    // (AUTO a little bigger than Sprint: sideways above it, left of Z, so it stays in the bar beside the picture
+    // with the swap and Sprint, never over the picture; upright beside Sprint, inward, all below the picture)
+    if (l.portrait) {
+      l.c[kAuto] = at(kAuto, right - 0.42f * u, sy + 0.34f * u, 0.05f * u);
+    } else {
+      l.c[kAuto] = at(kAuto, right - 0.30f * u, sy + 0.20f * u, 0.06f * u);
+    }
     // the row (the camera, fast-forward, START, the settings, the layout editor's button) at the bottom, between
     // the stick and the buttons, as everywhere else ("The start buttons and that panel should
     // always be on the bottom"): across the picture's top middle on a phone held sideways it pushed the Start
@@ -579,7 +608,7 @@ bool fits(const Layout& l, bool report = false, bool spin = false) {
   int n[kControlCount];
   bool ok = true;
   for (int c = 0; c < kControlCount; c++) {
-    n[c] = (c == kSpin || c == kSprint) && !spin ? 0 : discsOf(l, c, d[c]);
+    n[c] = (c == kSpin || c == kSprint || c == kAuto) && !spin ? 0 : discsOf(l, c, d[c]);
     for (int i = 0; i < n[c]; i++) {
       const Disc& e = d[c][i];
       if (e.x - e.r < l.area.ctrlX + m || e.x + e.r > l.area.ctrlX + l.area.ctrlW - m ||
@@ -923,6 +952,9 @@ bool shown(int c) {
   if (absent(c)) {
     return false; // (touch_edit_button off, the Spin Dash not there: not even in the editor)
   }
+  if (settingsPageUp()) {
+    return c == kB; // (the full settings page over the game: B alone, its way back out, as a controller's B)
+  }
   if (sEditing || held(c)) {
     return true;
   }
@@ -937,7 +969,9 @@ bool shown(int c) {
     }
     int ids[7];
     int current = 0;
-    return portPartnerWheelList(ids, 7, &current) > 1;
+    const int n = portPartnerWheelList(ids, 7, &current);
+    // (one partner, with the wheel: Alone is on its ring too, port/alone.h)
+    return n > 1 || (portGameplus("partner_wheel") && portAloneOffered() && (n > 0 || portAloneOn()));
   }
   case kDpad:
     // its setting alone: Always or Off (it came and went with the menus once; nothing on the screen moves or
@@ -949,6 +983,7 @@ bool shown(int c) {
   case kEdit:
   case kSpin:
   case kSprint:
+  case kAuto:
     return !photoOn(); // (photo mode has the controls)
   default:
     return true;
@@ -1246,6 +1281,13 @@ void label(ImDrawList* dl, float x, float y, float size, const char* text, ImU32
   dl->AddText(ImGui::GetFont(), size, at, col, text);
 }
 
+// A dark backing under a control and a dark rim round its light edge, so it reads on any background (a pale side
+// bar, the theatre frame, a white room) as well as on black. The light fill and edge go over it.
+void backing(ImDrawList* dl, float x, float y, float r) {
+  dl->AddCircleFilled(ImVec2(x, y), r, rgba({0, 0, 0}, 80), 40);
+  dl->AddCircle(ImVec2(x, y), r + 1.5f, rgba({0, 0, 0}, 120), 40, 2.0f);
+}
+
 // The press ring: out from the button, fading, for a moment after a press.
 void pressRing(ImDrawList* dl, int c, float x, float y, float r, Tint t) {
   if (c < 0 || c >= kControlCount || sPressAt[c] == 0) {
@@ -1261,15 +1303,23 @@ void pressRing(ImDrawList* dl, int c, float x, float y, float r, Tint t) {
 
 void drawCircle(ImDrawList* dl, int c, const Circle& b, const char* text, bool down, Tint t = kWhite) {
   const float r = down ? b.r * 0.93f : b.r; // pressed in a little
-  dl->AddCircleFilled(ImVec2(b.x, b.y), r, rgba(t, down ? 150 : 58), 40);
-  dl->AddCircle(ImVec2(b.x, b.y), r, rgba(t, down ? 240 : 170), 40, 2.0f);
-  pressRing(dl, c, b.x, b.y, b.r, t);
+  // the AUTO button lit (automatic action commands on): filled gold, as the C-stick, its word dark on it, so on and
+  // off can't be mistaken for each other
+  const bool gold = c == kAuto && down;
+  const Tint face = gold ? Tint{255, 206, 30} : t;
+  backing(dl, b.x, b.y, r);
+  dl->AddCircleFilled(ImVec2(b.x, b.y), r, rgba(face, gold ? 235 : down ? 150 : 58), 40);
+  dl->AddCircle(ImVec2(b.x, b.y), r, gold ? rgba({150, 104, 0}, 240) : rgba(t, down ? 240 : 170), 40, 2.0f);
+  pressRing(dl, c, b.x, b.y, b.r, face);
   if (text != nullptr) {
-    // (a word's letters grow with Large text as far as the disc holds them: port/include/port/large_text.h)
+    // (a word's letters grow with Large text as far as the disc holds them: port/include/port/large_text.h; AUTO's
+    // as wide as the disc holds, so it reads at a glance)
     const float w = std::fmax(ImGui::GetFont()->CalcTextSizeA(1.f, 1e9f, 0.f, text).x, 0.01f);
-    const float size = std::strlen(text) > 1 ? std::fmin(r * 0.55f * portLargeTextScale(), std::fmax(r * 0.55f, 1.6f * r / w))
-                                             : r * 0.95f;
-    label(dl, b.x, b.y, size, text, white(225));
+    const float size = c == kAuto ? 1.62f * r / w
+                       : std::strlen(text) > 1
+                           ? std::fmin(r * 0.55f * portLargeTextScale(), std::fmax(r * 0.55f, 1.6f * r / w))
+                           : r * 0.95f;
+    label(dl, b.x, b.y, size, text, gold ? rgba({92, 58, 0}, 245) : white(225));
   }
 }
 
@@ -1283,6 +1333,9 @@ void drawPill(ImDrawList* dl, int c, const Circle& b, const char* text, bool dow
   }
   const ImVec2 p0(b.x - hw, b.y - hh);
   const ImVec2 p1(b.x + hw, b.y + hh);
+  dl->AddRectFilled(p0, p1, rgba({0, 0, 0}, 80), hh); // (the backing: readable on any background)
+  dl->AddRect(ImVec2(p0.x - 1.5f, p0.y - 1.5f), ImVec2(p1.x + 1.5f, p1.y + 1.5f), rgba({0, 0, 0}, 120), hh + 1.5f, 0,
+              2.0f);
   dl->AddRectFilled(p0, p1, rgba(t, down ? 150 : 58), hh);
   dl->AddRect(p0, p1, rgba(t, down ? 240 : 170), hh, 0, 2.0f);
   if (c >= 0 && sPressAt[c] != 0) {
@@ -1301,37 +1354,41 @@ void drawBean(ImDrawList* dl, int c, const Bean& n0, const Circle& labelAt, cons
   if (down) {
     n.t *= 0.88f; // pressed in a little
   }
-  const ImU32 fill = rgba(t, down ? 150 : 58);
-  const ImU32 edge = rgba(t, down ? 240 : 170);
   constexpr int kSegs = 24;
   const float ro = n.rm + n.t;
   const float ri = n.rm - n.t;
-  // Fill: the band as convex quads, the ends as discs (the shape is concave,
-  // so it cannot be one convex fill).
-  for (int i = 0; i < kSegs; i++) {
-    const float t0 = n.a0 + (n.a1 - n.a0) * i / kSegs;
-    const float t1 = n.a0 + (n.a1 - n.a0) * (i + 1) / kSegs;
-    const ImVec2 q[4] = {
-        ImVec2(n.cx + ro * std::cos(t0), n.cy + ro * std::sin(t0)),
-        ImVec2(n.cx + ro * std::cos(t1), n.cy + ro * std::sin(t1)),
-        ImVec2(n.cx + ri * std::cos(t1), n.cy + ri * std::sin(t1)),
-        ImVec2(n.cx + ri * std::cos(t0), n.cy + ri * std::sin(t0)),
-    };
-    dl->AddConvexPolyFilled(q, 4, fill);
+  // (the backing first, as every control's: the band dark, then lit over it; readable on any background)
+  for (int pass = 0; pass < 2; pass++) {
+    const ImU32 fill = pass == 0 ? rgba({0, 0, 0}, 80) : rgba(t, down ? 150 : 58);
+    const ImU32 edge = pass == 0 ? rgba({0, 0, 0}, 120) : rgba(t, down ? 240 : 170);
+    const float thick = pass == 0 ? 4.0f : 2.0f;
+    // Fill: the band as convex quads, the ends as discs (the shape is concave,
+    // so it cannot be one convex fill).
+    for (int i = 0; i < kSegs; i++) {
+      const float t0 = n.a0 + (n.a1 - n.a0) * i / kSegs;
+      const float t1 = n.a0 + (n.a1 - n.a0) * (i + 1) / kSegs;
+      const ImVec2 q[4] = {
+          ImVec2(n.cx + ro * std::cos(t0), n.cy + ro * std::sin(t0)),
+          ImVec2(n.cx + ro * std::cos(t1), n.cy + ro * std::sin(t1)),
+          ImVec2(n.cx + ri * std::cos(t1), n.cy + ri * std::sin(t1)),
+          ImVec2(n.cx + ri * std::cos(t0), n.cy + ri * std::sin(t0)),
+      };
+      dl->AddConvexPolyFilled(q, 4, fill);
+    }
+    const ImVec2 e0(n.cx + n.rm * std::cos(n.a0), n.cy + n.rm * std::sin(n.a0));
+    const ImVec2 e1(n.cx + n.rm * std::cos(n.a1), n.cy + n.rm * std::sin(n.a1));
+    // the caps' halves outside the band, so no part of the fill is drawn twice
+    dl->PathArcTo(e1, n.t, n.a1, n.a1 + kPi, 12);
+    dl->PathFillConvex(fill);
+    dl->PathArcTo(e0, n.t, n.a0 + kPi, n.a0 + 2.f * kPi, 12);
+    dl->PathFillConvex(fill);
+    // Outline: outer arc, end cap, inner arc back, start cap.
+    dl->PathArcTo(ImVec2(n.cx, n.cy), ro, n.a0, n.a1, kSegs);
+    dl->PathArcTo(e1, n.t, n.a1, n.a1 + kPi, 12);
+    dl->PathArcTo(ImVec2(n.cx, n.cy), ri, n.a1, n.a0, kSegs);
+    dl->PathArcTo(e0, n.t, n.a0 + kPi, n.a0 + 2.f * kPi, 12);
+    dl->PathStroke(edge, ImDrawFlags_Closed, thick);
   }
-  const ImVec2 e0(n.cx + n.rm * std::cos(n.a0), n.cy + n.rm * std::sin(n.a0));
-  const ImVec2 e1(n.cx + n.rm * std::cos(n.a1), n.cy + n.rm * std::sin(n.a1));
-  // the caps' halves outside the band, so no part of the fill is drawn twice
-  dl->PathArcTo(e1, n.t, n.a1, n.a1 + kPi, 12);
-  dl->PathFillConvex(fill);
-  dl->PathArcTo(e0, n.t, n.a0 + kPi, n.a0 + 2.f * kPi, 12);
-  dl->PathFillConvex(fill);
-  // Outline: outer arc, end cap, inner arc back, start cap.
-  dl->PathArcTo(ImVec2(n.cx, n.cy), ro, n.a0, n.a1, kSegs);
-  dl->PathArcTo(e1, n.t, n.a1, n.a1 + kPi, 12);
-  dl->PathArcTo(ImVec2(n.cx, n.cy), ri, n.a1, n.a0, kSegs);
-  dl->PathArcTo(e0, n.t, n.a0 + kPi, n.a0 + 2.f * kPi, 12);
-  dl->PathStroke(edge, ImDrawFlags_Closed, 2.0f);
   if (c >= 0 && sPressAt[c] != 0 && SDL_GetTicks() - sPressAt[c] < 260) {
     const float age = static_cast<float>(SDL_GetTicks() - sPressAt[c]) / 260.f;
     const float g = n0.t * (1.f + 0.9f * age);
@@ -1360,7 +1417,8 @@ bool gcStyle() { return sColours == nullptr || *sColours != 0; }
 void drawStick(ImDrawList* dl, const Circle& base, float kx, float ky, bool active) {
   const Tint t = tint(kStick);
   if (gcStyle()) {
-    octagon(dl, base.x, base.y, base.r * 1.04f, rgba({0, 0, 0}, 40), rgba(t, 150), 2.f);
+    octagon(dl, base.x, base.y, base.r * 1.04f + 1.5f, rgba({0, 0, 0}, 80), rgba({0, 0, 0}, 120), 2.f); // (backing)
+    octagon(dl, base.x, base.y, base.r * 1.04f, rgba({0, 0, 0}, 0), rgba(t, 150), 2.f);
     dl->AddCircle(ImVec2(base.x, base.y), base.r * 0.62f, rgba(t, 50), 40, 1.5f); // the gate's well
   } else {
     drawCircle(dl, -1, base, nullptr, false);
@@ -1378,6 +1436,7 @@ void drawStick(ImDrawList* dl, const Circle& base, float kx, float ky, bool acti
 void drawCStick(ImDrawList* dl, const Circle& b, float tx, float ty, bool active) {
   const Tint t = tint(kCStick);
   const Tint deep = gcStyle() ? Tint{150, 104, 0} : Tint{90, 90, 90};
+  octagon(dl, b.x, b.y, b.r + 1.5f, rgba({0, 0, 0}, 60), rgba({0, 0, 0}, 120), 2.f); // (the backing)
   octagon(dl, b.x, b.y, b.r, rgba({60, 44, 0}, 70), rgba(t, active ? 245 : 200), 2.5f);
   const ImVec2 k(b.x + tx * b.r * 0.55f, b.y + ty * b.r * 0.55f);
   const float kr = b.r * (active ? 0.58f : 0.62f);
@@ -1397,7 +1456,17 @@ void drawDpad(ImDrawList* dl, const Circle& b, u16 lit, bool editLit) {
   const float y = b.y;
   const ImU32 fill = rgba(t, editLit ? 150 : 62);
   const ImU32 on = rgba(t, 150);
-  // the cross in three pieces (it is concave): across, then above and below
+  // the cross in three pieces (it is concave): across, then above and below; a dark backing under it first, a
+  // little larger, so it reads on any background
+  {
+    const ImU32 dark = rgba({0, 0, 0}, 90);
+    const float e = 2.f;
+    dl->AddRectFilled(ImVec2(x - r - e, y - w - e), ImVec2(x + r + e, y + w + e), dark, k + e);
+    dl->AddRectFilled(ImVec2(x - w - e, y - r - e), ImVec2(x + w + e, y - w - e), dark, k + e,
+                      ImDrawFlags_RoundCornersTop);
+    dl->AddRectFilled(ImVec2(x - w - e, y + w + e), ImVec2(x + w + e, y + r + e), dark, k + e,
+                      ImDrawFlags_RoundCornersBottom);
+  }
   dl->AddRectFilled(ImVec2(x - r, y - w), ImVec2(x + r, y + w), fill, k);
   dl->AddRectFilled(ImVec2(x - w, y - r), ImVec2(x + w, y - w), fill, k, ImDrawFlags_RoundCornersTop);
   dl->AddRectFilled(ImVec2(x - w, y + w), ImVec2(x + w, y + r), fill, k, ImDrawFlags_RoundCornersBottom);
@@ -1817,6 +1886,8 @@ void applyPreset(const Layout& cur, int preset) {
     move(kZ, s.x1 - b[kZ].x1, b[kR].y1 + gap - b[kZ].y0);
     move(kSwap, s.x1 - b[kSwap].x1, b[kZ].y1 + gap - b[kSwap].y0);
     move(kSprint, b[kSwap].x0 - gap - b[kSprint].x1, b[kSwap].cy() - b[kSprint].cy());
+    // (AUTO above Sprint, left of Z: in the bar with them, not further in over the picture)
+    move(kAuto, b[kSprint].cx() - b[kAuto].cx(), b[kSprint].y0 - gap - b[kAuto].y1);
     for (int c : {kStart, kFast, kMenu, kPhoto, kEdit}) {
       const bool top = b[c].cy() < s.cy();
       move(c, 0.f, top ? s.y0 - b[c].y0 : s.y1 - b[c].y1);
@@ -1829,6 +1900,7 @@ void applyPreset(const Layout& cur, int preset) {
     move(kZ, b[kR].x0 - gap - b[kZ].x1, b[kR].cy() - b[kZ].cy());
     move(kSwap, b[kZ].x0 - gap - b[kSwap].x1, b[kZ].cy() - b[kSwap].cy());
     move(kSprint, b[kSwap].x0 - gap - b[kSprint].x1, b[kSwap].cy() - b[kSprint].cy());
+    move(kAuto, b[kSprint].x0 - gap - b[kAuto].x1, b[kSprint].cy() - b[kAuto].cy());
   } else if (preset == kPresetLeft) {
     const Box lg = unite({kStick, kDpad});
     const Box fg = cluster();
@@ -1840,7 +1912,7 @@ void applyPreset(const Layout& cur, int preset) {
     }
     // the Spin Dash to A's other side, mirrored about it: where the left thumb rolls off A, toward the middle
     move(kSpin, 2.f * (t.c[kA].x - t.c[kSpin].x), 0.f);
-    for (int c : {kL, kR, kZ, kSwap, kSprint, kStart, kFast, kMenu, kPhoto, kEdit}) {
+    for (int c : {kL, kR, kZ, kSwap, kSprint, kAuto, kStart, kFast, kMenu, kPhoto, kEdit}) {
       move(c, 2.f * (mid - b[c].cx()), 0.f);
     }
   }
@@ -2413,6 +2485,8 @@ const char* controlName(int c) {
     return "Spin Dash";
   case kSprint:
     return "Sprint";
+  case kAuto:
+    return "Auto actions";
   default:
     return "";
   }
@@ -3257,6 +3331,7 @@ const bool sAdded = [] {
   sMoveHint = portSettingsDeclare("touch_move_hint", 0, 0, 1);
   sEditButton = portSettingsDeclare("touch_edit_button", 1, 0, 1);
   sEditHint = portSettingsDeclare("touch_edit_hint", 0, 0, 1);
+  sAutoButton = portSettingsDeclare("touch_ac_auto_button", 1, 0, 1);
   portSettingsAddChoiceOf("Controls", "On-screen D-pad",
                           "The cross above the stick, for menus and the shortcuts on the D-pad.", 0,
                           "touch_dpad_choice",
@@ -3272,6 +3347,9 @@ const bool sAdded = [] {
                         "A button beside START that moves and resizes the on-screen controls, over the paused "
                         "game; tap it again (it says Done meanwhile) to keep the new layout.",
                         0, "touch_edit_button", "touch on-screen layout edit move resize controls");
+  portSettingsAddToggle("Controls", "Auto actions button",
+                        "An AUTO button by Sprint: automatic action commands on and off, gold while they are on.",
+                        0, "touch_ac_auto_button", "touch on-screen auto automatic action commands toggle");
   return true;
 }();
 
@@ -3447,7 +3525,18 @@ extern "C" void portTouchEvent(const SDL_Event* event) {
     return;
   case SDL_EVENT_FINGER_DOWN:
     if (settingsPageUp()) {
-      return; // (the page's own touch: the controls are hidden under it)
+      // (the page's own touch: the controls are hidden under it, but for B, which backs out of the page as a
+      // controller's B does: a page opened by touch is closed by touch, sp_tag_trophy_extras_touch)
+      Layout l;
+      int ww = 0;
+      int wh = 0;
+      SDL_GetWindowSize(window(), &ww, &wh);
+      if (touchPlays() && sVisible && ww > 0 && wh > 0 && computeLayout(l) &&
+          hitTest(l, event->tfinger.x * static_cast<float>(ww), event->tfinger.y * static_cast<float>(wh)) == kB &&
+          portSettingsPageBack()) {
+        haptic();
+      }
+      return;
     }
     if (!touchPlays()) {
       // the screen was touched: the controls come back and this touch counts
@@ -3517,6 +3606,9 @@ extern "C" void portTouchEvent(const SDL_Event* event) {
     const bool page = portSettingsOwnsPoint(px, py) != 0;
     if (!page && portSpectateTouchAt(px, py)) {
       return; // a name in a watcher's strip: whom it watches (spectate.cpp)
+    }
+    if (!page && portWatchCrowdTouchAt(px, py)) {
+      return; // a key of the watchers' seat in a battle's crowd (watch_crowd.cpp)
     }
     const Control c = page ? kNone : hitTest(l, px, py);
     if (c == kNone) {
@@ -3588,6 +3680,13 @@ extern "C" void portTouchEvent(const SDL_Event* event) {
         gPortSprintTouch = gPortSprintTouch != 0 ? 0 : static_cast<int>(sTouchPort) + 1;
         if (std::getenv("TTYD_TOUCH_DEVICE") != nullptr) {
           std::fprintf(stderr, "[touch] sprint button: %s (port %u)\n", gPortSprintTouch ? "on" : "off", sTouchPort);
+        }
+      } else if (c == kAuto) {
+        // as the binding: both assists on Automatic, or back as they were, with its notice (gameplus_pc.c)
+        f->consumed = true;
+        portAcAutoToggle();
+        if (std::getenv("TTYD_TOUCH_DEVICE") != nullptr) {
+          std::fprintf(stderr, "[touch] auto button: %s\n", portAcAutoOn() ? "on" : "off");
         }
       } else if (c == kSpin) {
         // the Spin Dash as the binding: this player's, read by the game's next frame (pm64_spin_pc.c)
@@ -3696,10 +3795,15 @@ extern "C" void portTouchDraw(void) {
   // controller of player 1's (or the keyboard), for the full settings page over the game, and in the layout
   // editor, which is the player's own.
   // (the full settings page open over the game: hidden while it is, every control let go; back as it closes)
-  const bool visible = (touchPlays() && !settingsPageUp()) || sEditing;
+  // (under the page only B is shown, shown(): its way back out; the rest let go as the page opens)
+  const bool under = settingsPageUp();
+  const bool visible = touchPlays() || sEditing;
   static bool sUnderPage;
-  if (touchPlays() && settingsPageUp() != sUnderPage) {
+  if (touchPlays() && under != sUnderPage) {
     sUnderPage = !sUnderPage;
+    if (sUnderPage) {
+      portTouchReleaseAll();
+    }
     std::fprintf(stderr, sUnderPage ? "[touch] hidden under the settings page\n"
                                     : "[touch] back: the settings page closed\n");
   }
@@ -3777,6 +3881,7 @@ extern "C" void portTouchDraw(void) {
   lit[kPhoto] = lit[kPhoto] || photoOn();
   lit[kSwap] = lit[kSwap] || gPortPartnerWheelOpen;
   lit[kSprint] = lit[kSprint] || (gPortSprintTouch != 0 && sprintOn());
+  lit[kAuto] = lit[kAuto] || (autoButtonOn() && portAcAutoOn());
   {
     // (tests: what this frame draws, every control's place, size, opacity, fade and lit look: portTouchTestStill)
     u64 h = 1469598103934665603ull;
@@ -3877,11 +3982,13 @@ extern "C" void portTouchDraw(void) {
       base.x = sStickOriginX;
       base.y = sStickOriginY;
     }
-    if (sAlpha > 0.f) {
+    if (sAlpha > 0.f && !under) {
       drawStick(dl, base, sStickX01, sStickY01, sStickActive);
     }
     sAlpha = 1.f;
-    drawMoveHint(dl, l, sFrame);
+    if (!under) {
+      drawMoveHint(dl, l, sFrame);
+    }
   }
   shotFrame(sFrame, dl);
 }
@@ -3935,7 +4042,7 @@ extern "C" void portTouchTestStill(int frames) {
 
 extern "C" int portTouchTestEditing(void) { return sEditing ? 1 : 0; }
 
-// a finger on control NAME (a b x y z l r start menu swap fast photo dpad cstick spin, or stick-left, stick-right,
+// a finger on control NAME (a b x y z l r start menu swap fast photo dpad cstick spin auto, or stick-left, stick-right,
 // stick-up, stick-down: on the stick, then pushed that way) through SDL's event queue, as a real touch:
 // down 1 puts it there (the stick's: moved off its middle too), down 0 lifts it. 0 when there's no such control.
 extern "C" int portTouchTestControl(const char* name, int down) {
@@ -3948,6 +4055,7 @@ extern "C" int portTouchTestControl(const char* name, int down) {
                 {"r", kR, 0, 0},          {"start", kStart, 0, 0},  {"menu", kMenu, 0, 0},
                 {"swap", kSwap, 0, 0},    {"fast", kFast, 0, 0},    {"photo", kPhoto, 0, 0},
                 {"dpad", kDpad, 0, 0},    {"cstick", kCStick, 0, 0}, {"spin", kSpin, 0, 0}, {"sprint", kSprint, 0, 0},
+                {"auto", kAuto, 0, 0},
                 {"stick-left", kStick, -1, 0},
                 {"stick-right", kStick, 1, 0}, {"stick-up", kStick, 0, -1}, {"stick-down", kStick, 0, 1}};
   // (a finger of its own per control: a team attack's test holds A and B at once, and one shared finger id
@@ -3979,6 +4087,11 @@ extern "C" int portTouchTestControl(const char* name, int down) {
     return 1;
   }
   return 0;
+}
+
+// the touch stick's x now, -127 .. 127 (tests: input_pc.c lays it over a scripted step, "left+touch")
+extern "C" int portTouchTestStickX(void) {
+  return static_cast<int>(std::lround(sStickX01 * 127.f));
 }
 
 // a finger at window fraction x, y (a tap on a menu's row, on the picture): down 1, up 0, or 2 the finger down

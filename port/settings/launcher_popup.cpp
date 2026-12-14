@@ -5,10 +5,13 @@
 // first start and read back here from the art cache, so nothing of the
 // game's is in the program. Before the game first ran on a disc there is no
 // cast, and the rest plays the same. With a Paper Mario 64 ROM linked (port/include/port/pm64.h), PM64's
-// partners stand with them, their faces made from the player's ROM as the launcher opens.
+// partners stand with them, their faces made from the player's ROM as the launcher opens; Super Paper Mario's Pixls
+// and Sticker Star's Kersti join them when those are linked (launcher_pixls.h, launcher_kersti.h).
 #include "launcher_popup.h"
 #include "launcher_look.h"
+#include "launcher_kersti.h"
 #include "launcher_pixls.h"
+#include "launcher_stage.h"
 #include "launcher_style.h"
 #include "launcher_shot.h"
 
@@ -19,9 +22,15 @@
 #include <aurora/imgui.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <mutex>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace {
 
@@ -48,6 +57,7 @@ bool sCastTried = false;
 struct Face {
   ImTextureID tex{};
   float w = 0.f, h = 0.f;
+  double openedAt = -1.0; // ImGui::GetTime() when a PM64 face came in (it fades in); -1 the game's, up at once
 } sFaces[kCastCount + kPm64Max];
 int sFaceCount = 0;
 int sGameFaces = 0;    // of them the game's own (the rest PM64's, after them)
@@ -105,24 +115,125 @@ void addFace(int w, int h, const void* rgba) {
   f.h = static_cast<float>(h);
 }
 
-// PM64's partners after the game's cast, from the linked ROM (none without one); again after a link or unlink
+// PM64's partners after the game's cast, from the linked ROM (none without one); again after a link or unlink.
+// Their faces are made off the main thread (the sprites come out of the ROM: a stall of a second or more), one
+// partner after another; each is opened on the main thread in a frame of its own. Until a face is ready its place
+// stands empty (a square box), as a Pixl's does until its model is read.
+struct Pm64Raw {
+  std::vector<uint8_t> rgba;
+  int w = 0, h = 0;
+  std::atomic<int> state{0}; // 0 reading, 1 ready, 2 none (the face is not made)
+};
+struct Pm64RawArray {
+  Pm64Raw raw[kPm64Max];
+};
+// Heap-allocated so detached worker threads never touch destroyed statics on exit().
+Pm64Raw (&sPm64Raw)[kPm64Max] = (*new Pm64RawArray).raw;
+bool sPm64Opened[kPm64Max];
+int sPm64N = 0; // the places made for this link
+std::atomic<bool> sPm64Busy{false};
+
+void startPm64Reader() {
+  sPm64Busy = true;
+  std::thread([n = sPm64N] {
+    static uint8_t rgba[PM64_CAST_FACE_MAX * PM64_CAST_FACE_MAX * 4];
+    for (int i = 0; i < n; i++) {
+      int w = 0, h = 0;
+      bool ok;
+      {
+        std::lock_guard<std::mutex> lock(launcherPm64FaceLock());
+        ok = portPm64CastFace(i, rgba, &w, &h) && w > 0 && h > 0;
+      }
+      if (ok) {
+        sPm64Raw[i].rgba.assign(rgba, rgba + static_cast<size_t>(w) * h * 4);
+        sPm64Raw[i].w = w;
+        sPm64Raw[i].h = h;
+      }
+      sPm64Raw[i].state = ok ? 1 : 2;
+    }
+    sPm64Busy = false;
+  }).detach();
+}
+
+// Tests ($TTYD_PM64_UAF_TEST=<rounds>, with $TTYD_PM64_ROM): while the faces are being made, unlink and link the ROM
+// again that many times (the reader thread reads the cache that each one frees); the run lives on to say so
+void pm64UnlinkRace() {
+  static bool sDone;
+  const char* rounds = std::getenv("TTYD_PM64_UAF_TEST");
+  const char* rom = std::getenv("TTYD_PM64_ROM");
+  if (sDone || rounds == nullptr || rom == nullptr) {
+    return;
+  }
+  sDone = true;
+  char err[256];
+  int ok = 0;
+  const int n = std::atoi(rounds);
+  for (int i = 0; i < n; i++) {
+    portPm64Unlink();
+    ok += portPm64LinkFile(rom, err, sizeof(err)) != PM64_NONE ? 1 : 0;
+  }
+  std::printf("[launcher] PM64 unlink race: %d rounds, %d relinked\n", n, ok);
+  std::fflush(stdout);
+}
+
 void loadPm64Cast() {
   if (sGameFaces == 0) {
     return; // (with the game's cast only: they stand after it)
   }
   (void)portPm64Linked(); // (its first look at the cache, which may link one: tests' TTYD_PM64_ROM)
-  if (sPm64Gen == portPm64Generation() + 1) {
+  if (sPm64Gen != portPm64Generation() + 1) {
+    if (sPm64Busy) {
+      return; // (the last link's faces are still being made: the next frame again)
+    }
+    sFaceCount = sGameFaces;
+    sPm64Gen = portPm64Generation() + 1;
+    sPm64N = std::min(portPm64CastCount(), kPm64Max);
+    for (int i = 0; i < sPm64N; i++) {
+      sPm64Raw[i].state = 0;
+      sPm64Raw[i].rgba.clear();
+      sPm64Opened[i] = false;
+      Face& f = sFaces[sFaceCount++];
+      f = Face{};
+      f.w = f.h = 1.f; // (a square place until its face is in)
+    }
+    if (sPm64N > 0) {
+      startPm64Reader();
+      pm64UnlinkRace();
+    }
     return;
   }
-  sFaceCount = sGameFaces;
-  sPm64Gen = portPm64Generation() + 1;
-  static uint8_t rgba[PM64_CAST_FACE_MAX * PM64_CAST_FACE_MAX * 4];
-  const int n = std::min(portPm64CastCount(), kPm64Max);
-  for (int i = 0; i < n; i++) {
-    int w = 0, h = 0;
-    if (portPm64CastFace(i, rgba, &w, &h) && w > 0 && h > 0) {
-      addFace(w, h, rgba);
+  // one face opened a frame, in order
+  int pending = 0, failed = 0;
+  bool opened = false;
+  for (int i = 0; i < sPm64N; i++) {
+    const int st = sPm64Raw[i].state;
+    if (st == 0) {
+      pending++;
+    } else if (st == 2) {
+      failed++;
+    } else if (!sPm64Opened[i] && !opened) {
+      Face& f = sFaces[sGameFaces + i];
+      f.tex = launcherTexture(sPm64Raw[i].w, sPm64Raw[i].h, sPm64Raw[i].rgba.data()); // (made once per picture)
+      f.w = static_cast<float>(sPm64Raw[i].w);
+      f.h = static_cast<float>(sPm64Raw[i].h);
+      f.openedAt = ImGui::GetTime();
+      sPm64Opened[i] = true;
+      sPm64Raw[i].rgba = std::vector<uint8_t>();
+      opened = true;
+    } else if (!sPm64Opened[i]) {
+      pending++;
     }
+  }
+  if (pending == 0 && failed > 0) {
+    // all resolved, some without a face: the places closed up (a face that didn't make leaves the rest earlier)
+    int k = sGameFaces;
+    for (int i = 0; i < sPm64N; i++) {
+      if (sPm64Raw[i].state == 1) {
+        sFaces[k++] = sFaces[sGameFaces + i];
+      }
+    }
+    sFaceCount = k;
+    sPm64N = 0; // (done)
   }
 }
 
@@ -189,9 +300,17 @@ void drawRow(ImDrawList* dl, int first, int count, float h, float bottom, float 
     if (k <= 0.f) {
       continue;
     }
-    // its shadow on the floor, then the face standing on it
-    dl->AddEllipseFilled(ImVec2(x + w * 0.5f, bottom), ImVec2(w * 0.45f, h * 0.08f), IM_COL32(20, 10, 30, 90));
-    dl->AddImage(f.tex, ImVec2(x, bottom - h * k), ImVec2(x + w, bottom));
+    if (f.tex == ImTextureID{}) {
+      sFaceMin[i] = ImVec2(x, bottom - h * k);
+      sFaceMax[i] = ImVec2(x + w, bottom);
+      continue; // (its face is not in yet)
+    }
+    // its shadow on the floor, then the face standing on it (a PM64 face made after the pop-up began fades in)
+    const float fade = f.openedAt < 0.0 ? 1.f : clamp01(static_cast<float>(ImGui::GetTime() - f.openedAt) / 0.3f);
+    dl->AddEllipseFilled(ImVec2(x + w * 0.5f, bottom), ImVec2(w * 0.45f, h * 0.08f),
+                         IM_COL32(20, 10, 30, static_cast<int>(90.f * fade)));
+    dl->AddImage(f.tex, ImVec2(x, bottom - h * k), ImVec2(x + w, bottom), ImVec2(0, 0), ImVec2(1, 1),
+                 IM_COL32(255, 255, 255, static_cast<int>(255.f * fade)));
     sFaceMin[i] = ImVec2(x, bottom - h * k);
     sFaceMax[i] = ImVec2(x + w, bottom);
   }
@@ -240,6 +359,11 @@ void launcherPopupFold(ImDrawList* dl, int mark, float baseline, float time) {
   }
 }
 
+std::mutex& launcherPm64FaceLock() {
+  static std::mutex& m = *new std::mutex;
+  return m;
+}
+
 float launcherPopupRise(float height, float time) {
   if (!on() || time >= kCards1) {
     return 0.f;
@@ -250,6 +374,8 @@ float launcherPopupRise(float height, float time) {
 void launcherPopupFront(float time, float scale) {
   const ImVec2 size = ImGui::GetIO().DisplaySize;
   const bool playing = on();
+  // Sticker Star linked: its stickers stuck on the stage (launcher_kersti.h)
+  launcherSsPeelFrame(time, scale);
   // the cast along the stage's front edge (they stay once up)
   if (sOn == nullptr || *sOn != 0) {
     loadCast();
@@ -258,7 +384,7 @@ void launcherPopupFront(float time, float scale) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const float floorTop = size.y * 0.86f;
     const float side = std::fmax(36.f * scale, size.x * 0.075f);
-    const float h = std::fmin((size.y - floorTop) * 0.62f, 60.f * scale);
+    const float h = launcherStageCastHeight(scale); // (a short stage: a little smaller)
     const float bottom = size.y - 4.f * scale;
     const float l = side + 16.f * scale, r = size.x - side - 16.f * scale;
     const int pm64 = sFaceCount - sGameFaces;
@@ -268,7 +394,7 @@ void launcherPopupFront(float time, float scale) {
       // PM64's partners too: all in one row, shrunk to fit the stage's width, or (a narrow stage) theirs a
       // second row behind the game's, standing higher, between them: whichever shows the faces larger.
       // Neither reaches above the floor's front, where the cards stand (launcherBackdrop's stage).
-      const float cardsBottom = floorTop + (size.y - floorTop) * 0.35f;
+      const float cardsBottom = std::fmax(floorTop + (size.y - floorTop) * 0.35f, size.y - 6.f * scale - h);
       const float span = std::fmax(r - l, 1.f);
       const float lift = 0.55f; // the back row's feet above the front's at least, in face heights
       const float one = std::fmin(h, span / rowUnits(0, sFaceCount));
@@ -286,6 +412,8 @@ void launcherPopupFront(float time, float scale) {
     }
     // Super Paper Mario's Pixls by them, once they're all up (launcher_pixls.h)
     launcherPixlsDraw(dl, sFaceMin, sFaceMax, sFaceCount, sFaceMax[0].y - sFaceMin[0].y, time, !playing || time >= castEnd(), scale);
+    // and Sticker Star's Kersti by them (launcher_kersti.h)
+    launcherKerstiDraw(dl, sFaceMin, sFaceMax, sFaceCount, sFaceMax[0].y - sFaceMin[0].y, time, !playing || time >= castEnd(), scale);
   }
   if (!playing || time >= kCurtain1) {
     return;

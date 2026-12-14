@@ -17,13 +17,16 @@
  *                       in the still before it); not taken in 240 frames: "[input] FAIL: shot NAME"
  *   until COND [MAX]    no input until COND holds, as `dev until` reads it (flows_pc.c: still, map ready, menu,
  *                       nomenu, control, settled, battle start, battle menu [mario|partner], battle over, message
- *                       idle, message waiting, language applied, setting KEY=V, drawn, lan rooms N, pick
+ *                       idle, message waiting, movie over, language applied, setting KEY=V, drawn, lan rooms N, pick
  *                       changed, map=NAME ...), at most MAX frames (default 3600), else "[flows] FAIL: until
  *                       COND not reached" and exit 5: the wait a fixed count of frames stood in for
  *   press_until_holds KEYS COND [MAX]  the same, KEYS pressed every 30 frames meanwhile (a cursor walked to what
  *                       a check names, whatever the count: "press_until_holds right cards playable=0 300")
  *   unless COND; STEP   STEP passed over when COND holds as it comes up ("unless cards over; press a")
- *                       (COND "gw N=V" / "gw N!=V": a room's random pick in GW(N), aji_02's lit route)
+ *                       (COND "gw N=V" / "gw N!=V": a room's random pick in GW(N), aji_02's lit route;
+ *                       "mario y>V" / "mario y<V": Mario's height in the field, a climb a fight undid;
+ *                       "mario x>V" / "mario x<V" across; "gswf N": saved flag N set; "hit NAME y<V" (x, y,
+ *                       z; < or >): a hit object's centre, a moving platform not come yet)
  *   setting KEY VALUE   set a declared setting (portSettingsFind) for the rest of the run, not
  *                       saved: one run captures a look off, then on ("[input] setting KEY = V"); a
  *                       fixed field (msaa) by its key, then the settings applied ("... (by key)")
@@ -48,7 +51,8 @@
  *                       picked up (gone; one not there counts as picked up)
  *   swim_to X Y [MAX] [fire]  Bowser's swim (kpa_03, a side view: X across, Y up): the stick towards X,
  *                       a stroke whenever he is below height Y (he rides from Y to ~45 above it); stuck at
- *                       a wall, strokes and none by turns; fire: his breath at an NPC close ahead; stopped at X
+ *                       a wall, strokes and none by turns; fire: over a foe ahead (a Blooper) and down onto it
+ *                       (a stomp), and his breath at an NPC close ahead; stopped at X
  *   breathe [MAX]       Bowser (a side view) stands still facing where he faces and breathes fire (B held)
  *                       whenever an NPC is in his flame's reach (0..150 ahead, at his own height +-30); done once
  *                       no NPC is within 250 of him for 30 frames (burnt), else MAX frames (default 1800) on
@@ -70,6 +74,8 @@
  *   wait_seq N [MAX]    no input until the game sequence is N (seqdrv.h:
  *                       1 title, 2 field, 4 battle, 6 file select), at most
  *                       MAX frames (default 3600), else exit 5
+ *   wait_seq N MAX fought  the same, or met at once if a battle began since the last walk_to began
+ *                       (the walk ran into the enemy it went to strike)
  *   wait_map NAME [MAX] no input until NAME is the current map, as wait_seq
  *   wait_flag FLAG MAP [MAX]  no input until saved flag FLAG (GSWF, by name or number) is set or MAP is the
  *                       current map, as wait_seq: a random fight's end either way (won: its flag; lost: thrown
@@ -129,7 +135,13 @@
  *                       games' scripts
  *                       meet so, however far apart they started (launches are staggered under load)
  *   wait_hit HIT x|y|z >=|<= V  no input until hit object HIT's centre is there (a
- *                       moving platform come alongside), at most 3600 frames
+ *                       moving platform come alongside), at most 3600 frames; r: how far it has turned in the
+ *                       screen's plane (0..360, its first triangle's corner about its centre: a rotating
+ *                       platform, aji_13's clockwork, whose centre stays put), r2 the same over a half turn (0..180,
+ *                       a platform alike every half turn). "... and HIT2 AXIS OP V2 [and ...]": the first one's
+ *                       moment counts only when the others hold then (a lift taken on the cycle the clockwork
+ *                       beside it is turned right: aji_13's, whatever time the run reached it at); never met
+ *                       otherwise, so its next moment is waited for
  *   wait_npc NAME|N|any x|y|z|d >=|<= V  the same for an NPC's position (N: its index in the NPC table, as
  *                       `where npcs` lists it; any: the first one on the map): an enemy
  *                       come down to where it can be met (kpa_04's Goomba); d: its distance across the floor
@@ -152,6 +164,8 @@
  *                       badges, recipes, tattle, photos, progress, notes; a book that is a part of another from
  *                       0.6.0 stops on the book that holds it: stats, records, recap, scrapbook on Progress,
  *                       tracker and quests on Notes, pm64 and cards on the Tattle Log)
+ *   wait_live [MAX]     no input until the field is on screen 10 frames running (port/screen_live.h: the fades done), as wait_seq
+ *                       (default MAX 1800): a fresh pipeline cache holds a room's fade in closed for seconds
  *   wait_page [MAX]     no input until a page of Paper Cut's is up in the Start menu (over a tab, or a Journal
  *                       book of its own), as wait_seq (default MAX 300)
  *   wait_tab ID [MAX]   no input until the Start menu's tab ID (press_until_tab's, or journal, badges) has its page
@@ -161,18 +175,23 @@
  *   press_until_map KEYS NAME [MAX]  the same, until NAME is the current map
  *                       (screens that ignore input during their intro)
  *   give ID             the item, key item or badge ID (pouchGetItem)
+ *   keep ID             the item ID put in storage (pouchAddKeepItem: the Save Block's and shops' stored items)
  *   loadout_store N     badge loadout N (1-based) made from the badges Mario wears now (portLoadoutStore, as the
  *                       Badges page's Store does): a co-op player's set to pick
  *   join N / party N    partner N joins / joins and comes out (1 Goombella..7)
  *   leave N             partner N leaves the party (the story's partyLeft: Doopliss in jin_04)
  *   yoshi_color N       Yoshi's colour bits in the pouch set to N (0-7: 7 is no colour, a garbled one's)
  *   story N / flag N    the story (GSW 0) set to N / switch GSWF N set
+ *   story_played N      the story set to N as a script of the game's writes it (port/scrapbook.h: a chapter's
+ *                       end it crosses is the player's, its card comes up; story N's jump brings up none)
  *   mail N              letter N received, unread (pouchReceiveMail)
  *   audience N, coins N, sp N, fp N   those set (sp: star power, in 1/100 units)
  *   maxsp N, maxhp N, maxfp N   the maximums set (maxhp and maxfp also fill them)
  *   foe_hp N            in a battle, every enemy's HP and maximum N (a run of moves outlasts their damage)
  *   partner_sleep N     in a battle, the partner asleep for N turns (the stagehand's rule: a helpless partner)
  *   partner_confuse N   in a battle, the partner confused for N turns (a Pixl wearing the place: its own moves)
+ *   extra_sleep N, extra_confuse N   in a battle, player 3's own fighter (else player 4's) asleep or confused N turns
+ *   extra_hp N          in a battle, player 3's own fighter (else player 4's) at N HP (an enemy's hit then fells it)
  *   lottery_day RANK    the save as on the day a held lottery number wins prize RANK (0 the jackpot .. 3): the
  *                       board in Rogueport's west side (gor_03, case A_kuzi) then pays it
  *   gsw N V             saved byte GSW N set to V (story values, area progress)
@@ -197,6 +216,10 @@
  *   companion ask N     the second screen's ask N (port/include/port/companion.h PORT_COMPANION_ASK_*; 2: the
  *                       Ragged Diary read, as Important Items reads it)
  *   travel N            Enhancements fast travel to hub N (0 Rogueport, 1 Petalburg ...)
+ *   map_music AREA|-    Music on the map as the Journal's map plays it (port/niceties.h): from this step on, each
+ *                       frame the glove rests on AREA's place (gor, hei, nok ...; its track after a rest); "-" the
+ *                       map closed (the room's own track back), as the menu closing on a fast travel does. The
+ *                       map's UI is the Aurora backend's: this is its music for a headless run
  *   mobj_event NAME     run map object NAME's event, as hitting it would (a
  *                       switch's, a block's)
  *   map_anim NAME [MODE]  the map's animation NAME played as a script's evt_map_playanim does (MODE 0 once,
@@ -242,6 +265,7 @@
  *                       this frame (Aurora, port/src/aurora/savestate_aurora.c)
  *   resume_continue     quick resume's last snapshot written out and loaded as the launcher's Continue
  *                       loads it (Aurora, port/src/aurora/resume_aurora.c)
+ *   npc_pin NAME|N X Y Z  an NPC put at X Y Z and its regular script (its wander) stopped: a capture's set-up
  *   where [npcs|hits|mobjs]  print the map, Mario's place, the story, the sequence, control;
  *                       npcs: each NPC of the map too (index, name, x y z); hits: each hit
  *                       object (centre, box; exits and cases first, marked *; `where hits NAME`: those
@@ -256,6 +280,8 @@
  *   where windows       the game's windows still open (message, select, item lists): how many, then
  *                       each one's slot, type, state and alpha
  *   where sfx           the sound effects playing now (pmario_sound.c's slots): how many, their names
+ *   where bgm           the BGM channels heard now (a track on them, not fading out or held): how many, their
+ *                       tracks
  *   where effects       the effects alive now (effdrv.c's entries in use): how many, their types
  *   where screen        "live" (the field on screen: the 3D camera and the map drawn, the fades done) or what
  *                       hides it ("black: the 3D camera is off", a fade ended out, ...), the Start menu, Mario
@@ -267,7 +293,9 @@
  *                       or pressed, a keyboard key, a touch control, a wait or an expectation, with
  *                       controller 1 left to those devices (never written by the script) meanwhile
  *   pad N KEYS [FRAMES] controller N (2-4) plugged in (from now on), KEYS held on it FRAMES (default 2;
- *                       KEYS "none": only plugged in); the script goes on at once (co-op players' presses)
+ *                       KEYS "none": only plugged in); the script goes on at once (co-op players' presses).
+ *                       With Co-op on it plays at once; $TTYD_SCRIPT_PADS_JOIN=1: only once its Start joins
+ *                       (as a real controller; second_player_pc.c's localSeated)
  *   unplug N [FRAMES] / plug N   controller N pulled out (for FRAMES, else until plug N) / back in
  *   online leave / online join CODE|ADDRESS   as the Start menu's Leave the room / Join (online tests)
  *   online leave end   the host's End the room for everyone (nobody takes the room on)
@@ -275,6 +303,7 @@
  *   online last_pause   this game's pauses from now on marked its last (a guest's "wait_peer paused_last")
  *   online quit         the app closes on purpose, as its window's close (AURORA_EXIT): the room left first
  *   online stall MS     this game stands still MS milliseconds, nothing read or sent (a loaded machine)
+ *   online enemy_to_seat  the host: $TTYD_SYNC_ENEMY_TO_SEAT's enemy put now (its frame 0: at this step)
  *   online spectate_tap the spectator strip's next $TTYD_SPECTATE_CLICK name now ($TTYD_SPECTATE_CLICK_STEP=1)
  *   online hold_pause on|off  this game reads to the others as paused until off (where Start opens nothing)
  *   together PICK / together seat S W   the Multiplayer page's pick (versus, raid, bossrush, quiz, cards,
@@ -315,8 +344,10 @@
 EffectWork* portEffWork(void); /* src/driver/effdrv.c: "where effects" */
 #include "port/special_places.h"
 #include "port/ac_cue.h"
+#include "port/music.h" /* portMusicBgmHeard */
 #include "port/bindings.h"
 #include "port/brothers.h"
+#include "port/coop_abilities.h" /* drop_by_p2: the character player 2 walks (portCoopHelperEntry) */
 #include "port/companion.h"
 #include "port/view.h" /* mouse_look: the free camera's mouse */
 #include "port/companion_menu.h"
@@ -327,8 +358,11 @@ EffectWork* portEffWork(void); /* src/driver/effdrv.c: "where effects" */
 /* press_until_tab's and wait_tab's "wardrobe" (no tab of its own from 0.6.0): not a tab's id */
 #define INPUT_TAB_WARDROBE 100
 #include "port/crowd.h"
+#include "port/partner_grab.h" /* (portPartnerGrabUnderWay: walk_to's item on the way) */
 #include "port/practice.h"
 #include "port/practice_more.h"
+#include "port/members.h"
+#include "port/look_hp.h"
 #include "port/practice_tools.h"
 #include "port/practice_jump.h"
 #include "port/practice_states.h"
@@ -339,13 +373,16 @@ EffectWork* portEffWork(void); /* src/driver/effdrv.c: "where effects" */
 #include "port/playmodes.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/scrapbook.h" /* story_played: a script's write of the story, counted */
 #include "port/statesync.h"
 #include "port/players.h"
 #include "port/story_test.h"
+#include "port/coop_extras.h" /* extra_sleep, extra_confuse, extra_hp: players 3 and 4's own fighters */
 #include "port/together.h"
 #include "port/ui_click.h"
 #include "port/screen_live.h"
 #include "port/rel_pc.h" /* where punies */
+#include "port/niceties.h"
 #include "port/remake_names.h" /* wait_journal_map: a remake place by its key */
 #ifdef PORT_TOUCH_OVERLAY
 #include "port/touch_overlay.h"
@@ -365,6 +402,9 @@ EffectWork* portEffWork(void); /* src/driver/effdrv.c: "where effects" */
 #include <time.h>
 #endif
 #include <dolphin/os.h>
+
+static float hitTurn(const char* name); /* (wait_hit HIT r, where hits: below) */
+static BOOL walkHitPos(const char* name, Vec* to);
 #include "port/platform.h"
 #include "data/mapdata.h"
 #include "driver/casedrv.h"
@@ -462,6 +502,7 @@ typedef struct Step {
     u32 seed;    /* random: its generator's seed (0: none, plain input) */
     char onMap[16]; /* on_map NAME STEP: the step only while NAME is the map, else passed over ("" always) */
     char unless[24]; /* unless COND; STEP: passed over while COND holds ("" never) */
+    u8 fought;       /* wait_seq N MAX fought: a battle begun since the last walk_to began meets it too */
 } Step;
 
 /* the script's own controllers 2-4 (pad N KEYS, unplug N, plug N): each plugged in from its first "pad" (or
@@ -782,6 +823,8 @@ static s32 sWalkStuck, sWalkDetour, sWalkTries, sWalkScene;
 static BOOL sWalkReload;
 /* walk_to: a battle ran during the walk (walk_to npc after an enemy: it is gone after it) */
 static BOOL sWalkBattle;
+static BOOL sWalkItem; /* a walk_to X Z: an item picked up on the way (its "You got" text), not a scene of its end */
+static u32 sWalkBattleStarts; /* sBattleStarts as the last walk_to began (wait_seq N MAX fought) */
 static s32 sFightNpc = -1; /* fight: the enemy's index in the NPC table */
 static Vec sWalkPrev;
 static char sWalkMap[16];
@@ -790,6 +833,7 @@ static char sWalkMap[16];
 MapObjectWork* portMobjGetWork(void); /* mobjdrv.c */
 EventEntry* mobjRunEvent(MapObjectEntry* entry, EvtWord* eventCode);
 static s32 sSweepKind; /* 0 none, 1 talk, 2 mobj, 3 Goombella's Tattle */
+static char sMapMusicArea[8]; /* map_music's place, "" none */
 extern EvtWord kurio_msg_evt[]; /* party_kuribo.c: her field Tattle */
 /* tattle_all: Goombella in use while her Tattle runs, as her ability has her (evt_party.c's use flag): without it the
  * game took the sweep's Tattle for a cutscene and slid the letterbox in, its top band over the bubble's first line,
@@ -812,6 +856,20 @@ static char sSweepMap[32];
 
 static Step sSteps[MAX_LINES];
 static s32 sCount, sCur = -1, sLeft;
+/* the script's step now (online co-op's follow lines, statesync_follow_pc.inc): its number from 1 and its text; 0
+   and "" with no script running */
+int portInputStepNow(const char** text) {
+    if (sCur >= 0 && sCur < sCount) {
+        if (text != NULL) {
+            *text = sSteps[sCur].text;
+        }
+        return sCur + 1;
+    }
+    if (text != NULL) {
+        *text = "";
+    }
+    return 0;
+}
 /* loop: the frame (sFrame) a looping script ends at ($TTYD_EXIT_FRAMES; 0 no loop yet), and that end come */
 static u32 sLoopUntil;
 static BOOL sLoopEnd;
@@ -1378,6 +1436,7 @@ static void load(const char* path) {
             s->frames = cmd[5] == 's' ? -5 : -6;
             snprintf(s->name, sizeof(s->name), "%s", a1);
             s->waitMax = a2[0] ? atoi(a2) : 3600;
+            s->fought = strcmp(a3, "fought") == 0; /* (wait_seq N MAX fought) */
         } else if (strcmp(cmd, "press_until_seq") == 0 || strcmp(cmd, "press_until_map") == 0) {
             /* a wait_seq / wait_map that also presses KEYS every 30 frames */
             s->frames = strcmp(cmd, "press_until_seq") == 0 ? -5 : -6;
@@ -1426,8 +1485,13 @@ static void load(const char* path) {
         } else if (strcmp(cmd, "wait_hit") == 0) {
             /* wait_hit HIT x|y|z >=|<= V: no input until hit object HIT's centre is
              * there (a moving platform come alongside), at most 3600 frames */
+            const char* rest = strstr(line, "wait_hit") + 8;
+            while (*rest == ' ' || *rest == '\t') {
+                rest++;
+            }
             s->frames = -27;
-            snprintf(s->name, sizeof(s->name), "%s %s %s %s", a1, a2, a3, a4);
+            snprintf(s->name, sizeof(s->name), "%s", rest);
+            s->name[strcspn(s->name, "#\r\n")] = '\0';
             s->waitMax = 3600;
         } else if (strcmp(cmd, "wait_npc") == 0 && a4[0]) {
             /* wait_npc NAME|any x|y|z >=|<= V: wait_hit's step, an NPC's position for the hit's centre */
@@ -1527,6 +1591,8 @@ static void load(const char* path) {
                      : strcmp(a2, "modes") == 0    ? PORT_PAUSE_MODES_TAB
                      : strcmp(a2, "wardrobe") == 0 ? INPUT_TAB_WARDROBE
                      : strcmp(a2, "online") == 0   ? 7
+                     : strcmp(a2, "journal") == 0  ? 4 /* (as wait_tab's: unnamed, atoi gave 0, Mario's tab) */
+                     : strcmp(a2, "badges") == 0   ? 3
                                                    : atoi(a2)); /* (port/pause_settings.h's PORT_PAUSE_*_TAB) */
             s->waitMax = a3[0] ? atoi(a3) : 600;
             if (!parseKeys(s, a1)) goto bad;
@@ -1565,6 +1631,10 @@ static void load(const char* path) {
             snprintf(s->name, sizeof(s->name), "%d", id);
             s->waitMax = a3[0] ? atoi(a3) : 600;
             if (!parseKeys(s, a1)) goto bad;
+        } else if (strcmp(cmd, "wait_live") == 0) {
+            /* wait_live [MAX]: no input until the field is on screen, its fades done (port/screen_live.h) */
+            s->frames = -127;
+            s->waitMax = a1[0] ? atoi(a1) : 1800;
         } else if (strcmp(cmd, "wait_page") == 0) {
             /* wait_page [MAX]: no input until one of Paper Cut's pages is up in the Start menu (a page over a tab,
              * port/pause_forms.h, or one of the Journal's books: Photos, Stats, Tracker, PM64, Quests, Scrapbook,
@@ -1607,6 +1677,9 @@ static void load(const char* path) {
             s->frames = -4;
             s->stickX = 0;
             snprintf(s->name, sizeof(s->name), "%s", a1);
+        } else if (strcmp(cmd, "map_music") == 0 && a1[0]) {
+            s->frames = -98;
+            snprintf(s->name, sizeof(s->name), "%s", a1);
         } else if (strcmp(cmd, "goto") == 0) {
             /* goto HIT: Mario onto a hit object (an exit's zone, a door), as
              * evt_mario_set_pos does; the script then walks or presses into it */
@@ -1616,21 +1689,29 @@ static void load(const char* path) {
             } else {
                 snprintf(s->name, sizeof(s->name), "%s", a1);
             }
+        } else if (strcmp(cmd, "npc_pin") == 0 && a4[0]) {
+            /* npc_pin NAME|N X Y Z: an NPC put at X Y Z (game units) and its regular script (its wander) stopped, so
+             * a capture finds it where a reference frame has it (a capture's set-up, as goto is Mario's) */
+            s->frames = -13;
+            snprintf(s->name, sizeof(s->name), "npcpin:%s %s %s %s", a1, a2, a3, a4);
         } else if (strcmp(cmd, "pause") == 0) {
             s->frames = -7;
             snprintf(s->name, sizeof(s->name), "%s", a1);
-        } else if (strcmp(cmd, "give") == 0 || strcmp(cmd, "loadout_store") == 0 || strcmp(cmd, "join") == 0 ||
+        } else if (strcmp(cmd, "give") == 0 || strcmp(cmd, "keep") == 0 || strcmp(cmd, "loadout_store") == 0 || strcmp(cmd, "join") == 0 ||
                    strcmp(cmd, "leave") == 0 ||
                    strcmp(cmd, "party") == 0 ||
-                   strcmp(cmd, "story") == 0 || strcmp(cmd, "flag") == 0 || strcmp(cmd, "audience") == 0 ||
+                   strcmp(cmd, "story") == 0 || strcmp(cmd, "story_played") == 0 || strcmp(cmd, "flag") == 0 ||
+                   strcmp(cmd, "audience") == 0 ||
                    strcmp(cmd, "coins") == 0 || strcmp(cmd, "sp") == 0 || strcmp(cmd, "fp") == 0 ||
                    strcmp(cmd, "maxsp") == 0 || strcmp(cmd, "maxhp") == 0 || strcmp(cmd, "stars") == 0 ||
                    strcmp(cmd, "swap") == 0 || strcmp(cmd, "travel") == 0 || strcmp(cmd, "special") == 0 || strcmp(cmd, "level") == 0 ||
                    strcmp(cmd, "gsw") == 0 || strcmp(cmd, "lsw") == 0 || strcmp(cmd, "maxfp") == 0 ||
-                   strcmp(cmd, "drop") == 0 || strcmp(cmd, "drop_ahead") == 0 || strcmp(cmd, "bros_hp") == 0 || strcmp(cmd, "bros_fp") == 0 ||
+                   strcmp(cmd, "drop") == 0 || strcmp(cmd, "drop_ahead") == 0 || strcmp(cmd, "drop_by_p2") == 0 || strcmp(cmd, "bros_hp") == 0 || strcmp(cmd, "bros_fp") == 0 ||
                    strcmp(cmd, "maxbp") == 0 || strcmp(cmd, "rank") == 0 || strcmp(cmd, "star_rank") == 0 ||
                    strcmp(cmd, "audience_throw") == 0 || strcmp(cmd, "foe_hp") == 0 || strcmp(cmd, "mail") == 0 ||
                    strcmp(cmd, "partner_sleep") == 0 || strcmp(cmd, "partner_confuse") == 0 || strcmp(cmd, "lottery_day") == 0 ||
+                   strcmp(cmd, "mario_status") == 0 || strcmp(cmd, "foe_status") == 0 ||
+                   strcmp(cmd, "extra_sleep") == 0 || strcmp(cmd, "extra_confuse") == 0 || strcmp(cmd, "extra_hp") == 0 ||
                    strcmp(cmd, "starpoints") == 0 || strcmp(cmd, "yoshi_color") == 0 || strcmp(cmd, "bgm_off") == 0) {
             /* state set-up for a test, at once (audience_throw: in a battle, an audience member winds up a
              * throw, as the crowd's own start) */
@@ -1669,6 +1750,7 @@ static void load(const char* path) {
             snprintf(s->name, sizeof(s->name), "fade:%s %s %s", a1, a2[0] ? a2 : "0", a3[0] ? a3 : "0,0,0");
         } else if (strcmp(cmd, "practice") == 0) {
             /* practice wear BADGE | practice partner P hp|maxhp|rank VALUE | practice stat NAME VALUE |
+             * practice member M hp|rank VALUE | practice member M join|wear|show | practice partytab ttyd|pm64|spm |
              * practice show | practice items | practice warp MAP [ENTRANCE] | practice jump POINT |
              * practice timer start|split|reset | practice state save|load FOLDER NAME | practice noclip on|off |
              * practice warpmap | practice replay list|pick N|play|race|stop|record here|title|delete [yes|no] |
@@ -1850,7 +1932,8 @@ static void load(const char* path) {
                       : strcmp(a1, "items") == 0 ? 7 : strcmp(a1, "words") == 0 ? 8
                       : strcmp(a1, "have") == 0 ? 9 : strcmp(a1, "windows") == 0 ? 10
                       : strcmp(a1, "screen") == 0 ? 11 : strcmp(a1, "punies") == 0 ? 12
-                      : strcmp(a1, "sfx") == 0 ? 13 : strcmp(a1, "effects") == 0 ? 14 : 0;
+                      : strcmp(a1, "sfx") == 0 ? 13 : strcmp(a1, "effects") == 0 ? 14
+                      : strcmp(a1, "bgm") == 0 ? 15 : 0;
             /* where flag|gsw|have: every name or number to the line's end (from the line itself: the
                split above keeps three, and a3 only 15 characters, so a longer list or name was cut) */
             {
@@ -1904,6 +1987,11 @@ static void load(const char* path) {
              * the script's stills and they came out of step with the taps, review grad_spectate_in_touch) */
             s->frames = -36;
             s->stickX = 9;
+        } else if (strcmp(cmd, "online") == 0 && strcmp(a1, "enemy_to_seat") == 0) {
+            /* online enemy_to_seat: $TTYD_SYNC_ENEMY_TO_SEAT's enemy put at this step (its frame 0), not a fixed
+             * frame (a row's last game came in late on a loaded machine) */
+            s->frames = -36;
+            s->stickX = 10;
         } else if (strcmp(cmd, "online") == 0 && strcmp(a1, "stall") == 0 && atoi(a2) > 0) {
             /* online stall MS: this game stands still MS milliseconds there, nothing read or sent (a loaded
              * machine's game held up, at a step of the script: $TTYD_SYNC_STALL_AT is at a fixed frame) */
@@ -2285,14 +2373,22 @@ void portInputStart(void) {
     }
 }
 
-/* An NPC (in the map, not parked below it) within dist of Mario. */
+/* An NPC A could talk to (in the map, not parked below it) within dist of Mario. Enemies never talk
+ * (NPC_FLAG_ENEMY): one hovering by a door kept the stuck walk's A from it, and an A door stayed shut (85d's
+ * Phantom Ember by las_07's e_bero_1, online: Mario pushed at the door 600 frames, os1210b/rel1210f). Not Brothers
+ * mode's story Luigi out of sight (port/brothers.h): he stands where our Luigi does, always beside Mario, and A
+ * talks to him only when the game would (portBrothersStandInTalk): brothers_place_buildings, _inn. */
 static BOOL npcNear(const MarioWork* m, f32 dist) {
     NpcWork* nw = npcGetWorkPtr();
     s32 i;
     for (i = 0; i < nw->total; i++) {
         const NpcEntry* npc = &nw->entries[i];
         const f32 dx = npc->position.x - m->position.x, dz = npc->position.z - m->position.z;
-        if ((npc->flags & NPC_FLAG_USED) && npc->position.y > -500.0f && dx * dx + dz * dz < dist * dist) {
+        if (portBrothersStandIn(npc) && portBrothersStandInTalk() != npc) {
+            continue;
+        }
+        if ((npc->flags & NPC_FLAG_USED) && !(npc->flags & NPC_FLAG_ENEMY) && npc->position.y > -500.0f &&
+            dx * dx + dz * dz < dist * dist) {
             return TRUE;
         }
     }
@@ -2345,8 +2441,8 @@ static void whereHitList(BOOL marked, const char* only) {
             printf("[input] where hit%s '%s' at %.0f %.0f %.0f", marked ? " *" : "", name, centre.x, centre.y,
                    centre.z);
             if (hit->vectorCount > 0) {
-                printf(", box %.0f..%.0f %.0f..%.0f %.0f..%.0f, %d tris", lo.x, hi.x, lo.y, hi.y, lo.z, hi.z,
-                       (int)hit->vectorCount);
+                printf(", box %.0f..%.0f %.0f..%.0f %.0f..%.0f, %d tris, turn %.0f", lo.x, hi.x, lo.y, hi.y, lo.z,
+                       hi.z, (int)hit->vectorCount, hitTurn(name));
             }
             if (bero != NULL) {
                 printf(", exit to %s", bero);
@@ -2521,6 +2617,37 @@ static BOOL waitNpcPos(const char* name, Vec* out) {
         }
     }
     return FALSE;
+}
+
+/* one wait_hit / wait_npc condition, "HIT x|y|z|r|r2|d >=|<= V" ("npc:NAME ..." an NPC's): it holds now */
+static int hitCondHolds(const char* cond) {
+    char hit[64], axis[4], op[4];
+    float v = 0.0f;
+    Vec pos = {0.0f, 0.0f, 0.0f};
+    int met = 0;
+    if (sscanf(cond, "%63s %3s %3s %f", hit, axis, op, &v) == 4 &&
+        (strncmp(hit, "npc:", 4) == 0 ? waitNpcPos(hit + 4, &pos) : walkHitPos(hit, &pos))) {
+        const MarioWork* wm = marioGetPtr();
+        const int npc = strncmp(hit, "npc:", 4) == 0;
+        /* (d: the distance across the floor to Mario: wait_npc NAME d <= R; r, r2: a hit object's turn) */
+        const float c = axis[0] == 'r' && !npc ? (axis[1] == '2' ? fmodf(hitTurn(hit), 180.0f) : hitTurn(hit))
+                        : axis[0] == 'd' && wm != NULL
+                            ? sqrtf((pos.x - wm->position.x) * (pos.x - wm->position.x) +
+                                    (pos.z - wm->position.z) * (pos.z - wm->position.z))
+                        : axis[0] == 'x' ? pos.x
+                        : axis[0] == 'y' ? pos.y
+                                         : pos.z;
+        if (axis[0] == 'r' && !npc && hitTurn(hit) < 0.0f) {
+            return 0; /* (no triangles: no turn) */
+        }
+        met = op[0] == '>' ? c >= v : c <= v;
+        if (npc && (met || sWaitFrames % 60 == 0)) {
+            printf("[input] frame %u: wait_npc %s: at %.0f %.0f %.0f%s\n", (unsigned)sFrame, hit + 4, pos.x, pos.y,
+                   pos.z, met ? " (there)" : "");
+            fflush(stdout);
+        }
+    }
+    return met;
 }
 
 /* wait_punies: how many Punies follow Mario now (0 outside the Great Tree), its line into out */
@@ -3090,6 +3217,20 @@ static BOOL fbRiseSafe(FbWork* const* bars, int nb, float mx, float my, float mz
 
 /* walk_to HIT: where hit object HIT is; else, for an exit whose bero table
  * gives its place, there. FALSE: no such hit object. */
+/* a hit object's turn in the screen's plane (X, Y), 0..360: its first triangle's first corner about its centre
+   (wait_hit HIT r: aji_13's clockwork platforms turn in place, their centre still); -1 none */
+static float hitTurn(const char* name) {
+    const HitEntry* hit = hitNameToPtr(name);
+    Vec c;
+    float a;
+    if (hit == NULL || hit->vectorCount <= 0 || hit->vectors == NULL) {
+        return -1.0f;
+    }
+    hitObjGetPos(name, &c);
+    a = atan2f(hit->vectors[0].v0.y - c.y, hit->vectors[0].v0.x - c.x) * (180.0f / 3.14159265f);
+    return a < 0.0f ? a + 360.0f : a;
+}
+
 static BOOL walkHitPos(const char* name, Vec* to) {
     s32 i;
     if (hitNameToPtr(name) != NULL) {
@@ -3131,6 +3272,9 @@ static void applyScriptSteps(PADStatus* pad) {
     }
     if (sState != 2) {
         return;
+    }
+    if (sMapMusicArea[0] != '\0') {
+        portMapMusicPlace(sMapMusicArea); /* (map_music: the glove on the place, a frame of the map) */
     }
     if (sSweepKind != 0) {
         /* talk_all / mobj_all */
@@ -3376,6 +3520,7 @@ static void applyScriptSteps(PADStatus* pad) {
              * it. Stuck (a wall): 40 frames of strokes, then 40 without (he sinks), by turns. fire: B at an NPC
              * close ahead (the Bloopers, the falling minions); a "swim_to: at" line every 60 frames. At X the stick is pushed back one frame: a swimmer's speed holds without
              * the stick, the opposite one stops him. */
+            static u32 sSwimFiredAt; /* the frame of his last breath (it stops him: not a wall) */
             float tx = 0.0f, ty = 0.0f;
             const BOOL fire = strstr(w->name, "fire") != NULL;
             BOOL stroke;
@@ -3401,9 +3546,65 @@ static void applyScriptSteps(PADStatus* pad) {
             if (!(seqGetSeq() == SEQ_GAME && marioChkKey())) {
                 return;
             }
+            if (fire) {
+                /* A foe ahead (a Blooper): over it, not into it. He strokes until he is 50 above it, swims on
+                   while he is over it (35 above) and back while he isn't, and once it is under him (25 ahead) he
+                   sinks onto it: a sinking Bowser above a foe stomps it (kpaEnemyHitChk 1), any other touch takes
+                   his power down (small Bowser: his breath reaches about 20, and the next touch is the end).
+                   Online 59e (every run 12-09..12-12): the first swim along the bottom ran into the first Blooper
+                   at -1089 61 (small Bowser from there), then the second Blooper got him at about 210 130 as
+                   his little breaths went nowhere. */
+                static s32 sSwimHeld;  /* frames spent on foes this swim */
+                NpcWork* nw = npcGetWorkPtr();
+                const NpcEntry* foe = NULL;
+                const float dir = dx > 0.0f ? 1.0f : -1.0f;
+                float foeAhead = 0.0f;
+                s32 i, foeI = -1;
+                if (sWalkFrames <= 1) {
+                    sSwimHeld = 0;
+                }
+                for (i = 0; i < nw->total; i++) {
+                    const NpcEntry* n = &nw->entries[i];
+                    const float ahead = (n->position.x - m->position.x) * dir;
+                    /* (z 200: burnt, on its way off the screen: enemy_2d_common_dead_event) */
+                    if ((n->flags & NPC_FLAG_USED) && !(n->jumpFlags & NPC_STATUS_DEAD) && n->position.y > -500.0f &&
+                        n->position.z < 100.0f && ahead > 10.0f && ahead < 230.0f &&
+                        fabsf(n->position.y - m->position.y) < 140.0f && (foe == NULL || ahead < foeAhead)) {
+                        foe = n;
+                        foeAhead = ahead;
+                        foeI = i;
+                    }
+                }
+                if (foe != NULL && sSwimHeld < 900) {
+                    const float above = m->position.y - foe->position.y; /* + he is higher */
+                    sSwimHeld++;
+                    if (sSwimHeld == 1 || sWalkFrames % 20 == 0) {
+                        printf("[input] frame %u: swim_to: foe npc %d '%s' (%.0f %.0f), Bowser at %.0f %.0f%s\n",
+                               (unsigned)sFrame, (int)foeI, foe->description, foe->position.x, foe->position.y,
+                               m->position.x, m->position.y, above > 35.0f ? ", over it" : "");
+                        fflush(stdout);
+                    }
+                    if (above < 50.0f && m->position.y < 270.0f && sWalkFrames % 6 < 2 &&
+                        !(above > 0.0f && foeAhead < 25.0f)) {
+                        pad[0].button = PAD_BUTTON_A;
+                    }
+                    if (above > 35.0f || foeAhead > 130.0f) {
+                        walkStick(&pad[0], dir, 0.0f, 100.0f);
+                    } else {
+                        walkStick(&pad[0], -dir, 0.0f, 100.0f);
+                    }
+                    sWalkPrev = m->position;
+                    sWalkStuck = 0;
+                    return;
+                }
+            }
             walkStick(&pad[0], dx > 0.0f ? 1.0f : -1.0f, 0.0f, 100.0f);
             if (sWalkFrames % 20 == 0) {
-                sWalkStuck = fabsf(m->position.x - sWalkPrev.x) < 4.0f ? sWalkStuck + 1 : 0;
+                /* (stopped by his own breath, not a wall: no stuck turns of strokes and sinking for it. Online
+                   59e (fix1210c, both swims): a breath at a Blooper 157 ahead stopped him at 183 144, read as
+                   stuck, he sank to 75 by turns, firing at it from below, and the Blooper reached him there) */
+                const BOOL breath = sSwimFiredAt != 0 && sFrame - sSwimFiredAt <= 40u;
+                sWalkStuck = !breath && fabsf(m->position.x - sWalkPrev.x) < 4.0f ? sWalkStuck + 1 : 0;
                 sWalkPrev = m->position;
                 if (sWalkStuck == 1) {
                     printf("[input] frame %u: swim_to: stuck at %.0f %.0f\n", (unsigned)sFrame, m->position.x,
@@ -3417,16 +3618,21 @@ static void applyScriptSteps(PADStatus* pad) {
                    over from a standstill) */
                 pad[0].button = PAD_BUTTON_A;
             }
-            if (fire && sWalkFrames % 40 == 0) {
-                /* his breath only at an NPC close ahead (it stops him): a Blooper, a falling minion */
+            if (fire && sWalkFrames % 4 == 0 && (sSwimFiredAt == 0 || sFrame - sSwimFiredAt >= 40u)) {
+                /* his breath only at an NPC close ahead (it stops him): a Blooper, a falling minion. Looked for
+                   every 4 frames, a breath at most every 40: looked for only every 40th frame, a Blooper coming at
+                   him closed the 130 of reach between two looks (both swims, rel1210h: about 145 ahead at one
+                   look, 21 at the next, his breath too late and the Blooper on him) */
                 NpcWork* nw = npcGetWorkPtr();
                 s32 i;
                 for (i = 0; i < nw->total; i++) {
                     const NpcEntry* n = &nw->entries[i];
                     const float ahead = (n->position.x - m->position.x) * (dx > 0.0f ? 1.0f : -1.0f);
-                    if ((n->flags & NPC_FLAG_USED) && n->position.y > -500.0f && ahead > -20.0f && ahead < 180.0f &&
+                    /* (within the flame's reach, about 150: a breath at one 157 ahead only stopped him, 59e) */
+                    if ((n->flags & NPC_FLAG_USED) && n->position.y > -500.0f && ahead > -20.0f && ahead < 130.0f &&
                         fabsf(n->position.y - (m->position.y + 37.0f)) < 110.0f) {
                         pad[0].button |= PAD_BUTTON_B;
+                        sSwimFiredAt = sFrame;
                         printf("[input] frame %u: swim_to: fire at npc %d '%s' (%.0f %.0f), Bowser at %.0f %.0f\n",
                                (unsigned)sFrame, (int)i, n->description, n->position.x, n->position.y, m->position.x,
                                m->position.y);
@@ -4121,7 +4327,16 @@ static void applyScriptSteps(PADStatus* pad) {
            89c/84a walks on his back all ended here after 30 frames as "a scene took over") */
         if (point && sWalkFrames > 0 && !(seqGetSeq() == SEQ_GAME && marioChkKey()) &&
             !(seqGetSeq() == SEQ_GAME && (u16)m->currMotionId == MARIO_MOTION_YOSHI)) {
-            if (sWalkBattle && w->stickX != 3 && sWalkScene < 600) {
+            if (w->stickX == 1 && ((u16)m->currMotionId == MARIO_MOTION_GET_ITEM || portPartnerGrabUnderWay())) {
+                /* (an item picked up on the way: a fight's drop lying across the route, its text a moment: the
+                   walk goes on after it. Taken as a scene, the walk ended there and the next one set off from
+                   the wrong place: os1210r 85e's walks over las_09's bridges, into the water. Another player's
+                   character's pickup the same (partners grab items, #128; Mario waits keyed off, never in the
+                   get's motion): online 59c's guest took gra_03's Boo's Sheet, the walks to 149 75 and 149 40
+                   ended at 224 43 and the paper slip went through the wall elsewhere, rel1210f/os1210b) */
+                sWalkItem = TRUE;
+            }
+            if ((sWalkBattle || sWalkItem) && w->stickX != 3 && sWalkScene < 600) {
                 /* the field coming back after a battle on the way (online, the shared battle's end holds the keys
                    until every game is back, 90 frames and more): not a scene; the walk goes on (st51 s51-009's
                    walks in gon_10 all ended there and came up short) */
@@ -4155,6 +4370,7 @@ static void applyScriptSteps(PADStatus* pad) {
             const float tilt = point && len < 60.0f ? 40.0f + len : w->trigR ? 127.0f : 100.0f;
             if (sWalkScene > 0 && w->stickX != 3) {
                 sWalkBattle = FALSE; /* (the battle's end waited out: a later key-off is a scene again) */
+                sWalkItem = FALSE;
             }
             sWalkScene = 0;
             if (len > 1.0f) {
@@ -4201,26 +4417,21 @@ static void applyScriptSteps(PADStatus* pad) {
             sControlFrames = seqGetSeq() == SEQ_GAME && marioChkKey() && marioChkCtrl() ? sControlFrames + 1 : 0;
             met = sControlFrames >= 60;
         } else if (w->frames == -27) {
-            char hit[64], axis[4], op[4];
-            float v = 0.0f;
-            Vec pos = {0.0f, 0.0f, 0.0f};
-            met = FALSE;
-            if (sscanf(w->name, "%63s %3s %3s %f", hit, axis, op, &v) == 4 &&
-                (strncmp(hit, "npc:", 4) == 0 ? waitNpcPos(hit + 4, &pos) : walkHitPos(hit, &pos))) {
-                const MarioWork* wm = marioGetPtr();
-                /* (d: the distance across the floor to Mario: wait_npc NAME d <= R) */
-                const float c = axis[0] == 'd' && wm != NULL
-                                    ? sqrtf((pos.x - wm->position.x) * (pos.x - wm->position.x) +
-                                            (pos.z - wm->position.z) * (pos.z - wm->position.z))
-                                : axis[0] == 'x' ? pos.x
-                                : axis[0] == 'y' ? pos.y
-                                                 : pos.z;
-                met = op[0] == '>' ? c >= v : c <= v;
-                if (strncmp(hit, "npc:", 4) == 0 && (met || sWaitFrames % 60 == 0)) {
-                    printf("[input] frame %u: wait_npc %s: at %.0f %.0f %.0f%s\n", (unsigned)sFrame, hit + 4, pos.x, pos.y,
-                           pos.z, met ? " (there)" : "");
-                    fflush(stdout);
-                }
+            /* wait_hit / wait_npc; "and" gates (wait_hit): checked at the first one's moment only */
+            static int sHitWas;
+            const char* gate = strstr(w->name, " and ");
+            char first[160];
+            int now;
+            snprintf(first, sizeof(first), "%.*s", gate != NULL ? (int)(gate - w->name) : (int)strlen(w->name),
+                     w->name);
+            now = hitCondHolds(first);
+            met = now && (sWaitFrames == 0 || !sHitWas);
+            sHitWas = now;
+            for (; met && gate != NULL; gate = strstr(gate + 5, " and ")) {
+                const char* end = strstr(gate + 5, " and ");
+                snprintf(first, sizeof(first), "%.*s", end != NULL ? (int)(end - gate - 5) : (int)strlen(gate + 5),
+                         gate + 5);
+                met = hitCondHolds(first);
             }
         } else if (w->frames == -29) {
             met = portStateSyncPeerShows(w->name); /* wait_peer */
@@ -4596,6 +4807,14 @@ static void applyScriptSteps(PADStatus* pad) {
                 printf("[s3] runner: journal entry %d is in book %d now\n", atoi(w->name), want);
                 fflush(stdout);
             }
+        } else if (w->frames == -127) {
+            /* wait_live: live 10 frames running (a direct boot is live a frame before the room's own fade in begins,
+               and that fade can be held closed for seconds while the room's pipelines build) */
+            static int sLiveRun;
+            char what[96];
+            sLiveRun = sWaitFrames == 0 ? 0 : sLiveRun;
+            sLiveRun = portScreenLive(what, sizeof(what)) ? sLiveRun + 1 : 0;
+            met = sLiveRun >= 10;
         } else if (w->frames == -121) {
             /* wait_page: a page of Paper Cut's up (port/pause_forms.h), or a Journal book of its own */
             extern int portJournalState(int* cursorId, int* state);
@@ -4667,6 +4886,15 @@ static void applyScriptSteps(PADStatus* pad) {
         } else {
             met = w->frames == -5 ? (s32)seqGetSeq() == atoi(w->name)
                                   : gp != NULL && strcmp(gp->currentMapName, w->name) == 0;
+            if (!met && w->frames == -5 && w->fought && sBattleStarts > sWalkBattleStarts) {
+                /* wait_seq N MAX fought: the battle it waits for came already, the walk_to before it ran into the
+                   enemy on the way (its detours online: a jump onto the foe, Mario struck first; the
+                   battle over, the walk went on and the hammer after it hit nothing) */
+                printf("[input] frame %u: wait_seq %s: a battle came during the walk before it: met\n",
+                       (unsigned)sFrame, w->name);
+                fflush(stdout);
+                met = TRUE;
+            }
         }
         if (!met && w->frames == -9 && seqGetSeq() == SEQ_BATTLE) {
             /* press_until_control: a battle on the way, its frames not counted (an online shared battle of four
@@ -4696,7 +4924,7 @@ static void applyScriptSteps(PADStatus* pad) {
             /* (every wait online, not wait_peer's alone: wait_map / wait_seq on a guest following the host's room,
                wait_battle and press_until_control through a shared battle, wait_crowd's chat all go at the other
                games' pace) */
-            const int wallShort = (w->frames == -29 || portStateSyncOn()) &&
+            const int wallShort = (w->frames == -29 || w->frames == -127 || portStateSyncOn()) &&
                                   ssNetMs() - sWaitStartMs < (unsigned long long)w->waitMax * 1000ull / 60ull;
             if (++sWaitFrames > w->waitMax && !wallShort) {
                 if (w->frames == -94) {
@@ -4915,6 +5143,10 @@ static void applyScriptSteps(PADStatus* pad) {
                 printf("[input] online spectate_tap: no strip here (headless)\n");
 #endif
                 fflush(stdout);
+            } else if (s->stickX == 10) {
+                printf("[input] online enemy_to_seat\n");
+                fflush(stdout);
+                portStateSyncTestEnemyToSeat();
             } else if (s->stickX == 8) {
                 printf("[input] online stall %s\n", s->name);
                 fflush(stdout);
@@ -5016,7 +5248,7 @@ static void applyScriptSteps(PADStatus* pad) {
             s->frames == -46 || s->frames == -47 || s->frames == -73 || s->frames == -76 || s->frames == -77 ||
             s->frames == -78 || s->frames == -79 || s->frames == -80 || s->frames == -90 || s->frames == -91 || s->frames == -92 ||
             s->frames == -93 || s->frames == -94 || s->frames == -96 || s->frames == -97 || s->frames == -120 || s->frames == -121 ||
-            s->frames == -122 || s->frames == -123 || s->frames == -124) {
+            s->frames == -122 || s->frames == -123 || s->frames == -124 || s->frames == -127) {
             if (s->frames == -77) {
                 sDanceCues = 0; /* (this dance's prompts only) */
             }
@@ -5042,6 +5274,8 @@ static void applyScriptSteps(PADStatus* pad) {
             sWalkScene = 0;
             sWalkReload = FALSE;
             sWalkBattle = FALSE;
+            sWalkItem = FALSE;
+            sWalkBattleStarts = sBattleStarts;
             sWalkPrev = marioGetPtr()->position;
             if (s->stickX == 3) {
                 sFightNpc = nearestEnemy();
@@ -5073,6 +5307,15 @@ static void applyScriptSteps(PADStatus* pad) {
             pauseFor(atoi(s->name));
             continue;
         }
+        if (s->frames == -98) {
+            if (strcmp(s->name, "-") == 0) {
+                sMapMusicArea[0] = '\0';
+                portMapMusicLeave();
+            } else {
+                snprintf(sMapMusicArea, sizeof(sMapMusicArea), "%s", s->name);
+            }
+            continue;
+        }
         if (s->frames == -4) {
             pouchSetHP((s16)atoi(s->name)); /* e.g. 1, so the next hit ends in a Game Over */
             portStoryTestHoldHp();          /* (TTYD_GOD's refill leaves it so until a battle is over) */
@@ -5080,7 +5323,38 @@ static void applyScriptSteps(PADStatus* pad) {
         }
         if (s->frames == -13) {
             const s32 v = s->waitMax;
-            if (strncmp(s->name, "ui:", 3) == 0) {
+            if (strncmp(s->name, "npcpin:", 7) == 0) {
+                char who[64] = "";
+                float px = 0, py = 0, pz = 0;
+                NpcWork* nw = npcGetWorkPtr();
+                NpcEntry* hit = NULL;
+                s32 i;
+                if (sscanf(s->name + 7, "%63s %f %f %f", who, &px, &py, &pz) == 4) {
+                    const int index = who[0] >= '0' && who[0] <= '9' ? atoi(who) : -1;
+                    for (i = 0; hit == NULL && i < nw->total; i++) {
+                        NpcEntry* n = &nw->entries[i];
+                        if ((n->flags & NPC_FLAG_USED) && (index >= 0 ? i == index : strcmp(n->description, who) == 0)) {
+                            hit = n;
+                        }
+                    }
+                    if (hit == NULL && index < 0) {
+                        hit = npcByTestName(who);
+                    }
+                }
+                if (hit != NULL) {
+                    if (hit->regularEvtId != 0) {
+                        evtDeleteID(hit->regularEvtId);
+                        hit->regularEvtId = 0;
+                    }
+                    hit->position.x = px;
+                    hit->position.y = py;
+                    hit->position.z = pz;
+                    printf("[input] frame %u: npc_pin %s at %.0f %.0f %.0f (its wander stopped)\n", (unsigned)sFrame, who,
+                           px, py, pz);
+                } else {
+                    printf("[input] frame %u: npc_pin %s: no such NPC\n", (unsigned)sFrame, who);
+                }
+            } else if (strncmp(s->name, "ui:", 3) == 0) {
                 portUiClickQueue(s->name + 3);
             } else if (strncmp(s->name, "fade:", 5) == 0) {
                 char what[16] = "", arg[16] = "";
@@ -5165,14 +5439,22 @@ static void applyScriptSteps(PADStatus* pad) {
                 fflush(stdout);
             } else if (strcmp(s->name, "give") == 0) {
                 pouchGetItem((ItemType)v);
+            } else if (strcmp(s->name, "keep") == 0) {
+                printf("[input] keep 0x%x: %d\n", (unsigned)v, (int)pouchAddKeepItem((s16)v));
+                fflush(stdout);
             } else if (strcmp(s->name, "drop") == 0) {
                 /* drop ITEM: the item lies at Mario's feet and is picked up as one on the field is (an upgrade's
-                 * important item ceremony and all: #32's repro) */
+                 * important item ceremony and all: #32's repro); drop ITEM GSWF: kept by that saved flag, as a
+                 * place's own item is (the open world's "10 Coins" by its place) */
                 MarioWork* mario = marioGetPtr();
                 if (mario != NULL) {
-                    itemEntry(mario->position.x, mario->position.y, mario->position.z, NULL, v, ITEM_ENTRY_STAY, -1,
-                              NULL);
-                    printf("[input] drop 0x%x at Mario\n", (unsigned)v);
+                    itemEntry(mario->position.x, mario->position.y, mario->position.z, NULL, v, ITEM_ENTRY_STAY,
+                              s->seed != 0 ? GSWF((s32)s->seed) : -1, NULL);
+                    if (s->seed != 0) {
+                        printf("[input] drop 0x%x at Mario, flag %u\n", (unsigned)v, (unsigned)s->seed);
+                    } else {
+                        printf("[input] drop 0x%x at Mario\n", (unsigned)v);
+                    }
                     fflush(stdout);
                 }
             } else if (strcmp(s->name, "drop_ahead") == 0) {
@@ -5185,6 +5467,19 @@ static void applyScriptSteps(PADStatus* pad) {
                     printf("[input] drop_ahead 0x%x by Mario\n", (unsigned)v);
                     fflush(stdout);
                 }
+            } else if (strcmp(s->name, "drop_by_p2") == 0) {
+                /* drop_by_p2 ITEM: the same, 40 units to the right of player 2's character (Brothers mode's Luigi,
+                 * else the one player 2 walks), for that character to walk into (partners grab items, #128) */
+                PartyEntry* p2 = portBrothersOn() ? portBrothersFieldLuigi() : portCoopHelperEntry(0);
+                if (p2 != NULL) {
+                    itemEntry(p2->position.x + 40.0f, p2->position.y, p2->position.z, NULL, v, ITEM_ENTRY_STAY, -1,
+                              NULL);
+                    printf("[input] drop_by_p2 0x%x at %.0f %.0f %.0f\n", (unsigned)v, p2->position.x + 40.0f,
+                           p2->position.y, p2->position.z);
+                } else {
+                    printf("[input] drop_by_p2 0x%x: player 2 has no character\n", (unsigned)v);
+                }
+                fflush(stdout);
             } else if (strcmp(s->name, "join") == 0) {
                 portSpmPixlJustJoined(v); /* (as the story's evt_pouch_party_join: itself through its primer) */
                 partyJoin((PartyId)v);
@@ -5200,6 +5495,10 @@ static void applyScriptSteps(PADStatus* pad) {
                 pouchReceiveMail(v); /* (as the post arrives: received, unread) */
             } else if (strcmp(s->name, "story") == 0) {
                 swByteSet(0, v);
+            } else if (strcmp(s->name, "story_played") == 0) {
+                swByteSet(0, v); /* (as evtmgr_cmd.c's evtSetValue counts a script's write of GSW 0) */
+                gPortStoryScriptValue = v;
+                gPortStoryScriptWrites++;
             } else if (strcmp(s->name, "flag") == 0) {
                 swSet(v);
             } else if (strcmp(s->name, "audience") == 0) {
@@ -5215,6 +5514,25 @@ static void applyScriptSteps(PADStatus* pad) {
             } else if (strcmp(s->name, "partner_confuse") == 0) {
                 printf("[input] partner_confuse %d: %s%c", v,
                        gp != NULL && gp->inBattle && portPartnerConfuseTest(v) ? "the partner is confused" : "not set (no battle, no partner)", 10);
+                fflush(stdout);
+            } else if (strcmp(s->name, "extra_sleep") == 0 || strcmp(s->name, "extra_confuse") == 0 ||
+                       strcmp(s->name, "extra_hp") == 0) {
+                const int set = gp != NULL && gp->inBattle &&
+                                (strcmp(s->name, "extra_sleep") == 0     ? portExtraSleepTest(v)
+                                 : strcmp(s->name, "extra_confuse") == 0 ? portExtraConfuseTest(v)
+                                                                          : portExtraHpTest(v));
+                printf("[input] %s %d: %s%c", s->name, v, set ? "set on player 3's (or 4's) own fighter"
+                                                              : "not set (no battle, no extra standing)", 10);
+                fflush(stdout);
+            } else if (strcmp(s->name, "foe_status") == 0) {
+                printf("[input] foe_status 0x%x %d: %d enemies%c", v, (int)s->seed,
+                       gp != NULL && gp->inBattle ? portFoeStatusTest(v, (int)s->seed) : 0, 10);
+                fflush(stdout);
+            } else if (strcmp(s->name, "mario_status") == 0) {
+                printf("[input] mario_status 0x%x %d: %s%c", v, (int)s->seed,
+                       gp != NULL && gp->inBattle && portMarioStatusTest(v, (int)s->seed) ? "set on Mario"
+                                                                                          : "not set (no battle, or Mario down)",
+                       10);
                 fflush(stdout);
             } else if (strcmp(s->name, "partner_sleep") == 0) {
                 printf("[input] partner_sleep %d: %s%c", v,
@@ -5552,6 +5870,9 @@ static void applyScriptSteps(PADStatus* pad) {
             sscanf(s->name, "%15s %31s %31s %15s", what, b1, b2, b3);
             if (strcmp(what, "wear") == 0) {
                 ok = portPracticeGiveBadgeWorn((int)strtol(b1, NULL, 0));
+                /* (Mario's max HP and FP with it on: a code mod's HP Plus, code_knobs.h) */
+                printf("[input] practice wear %s: max HP %d, max FP %d\n", b1, (int)pouchGetPtr()->maximumHP,
+                       (int)pouchGetPtr()->maximumFP);
             } else if (strcmp(what, "partner") == 0) {
                 const int p = atoi(b1);
                 const int field = strcmp(b2, "hp") == 0      ? PORT_PARTY_HP
@@ -5560,6 +5881,36 @@ static void applyScriptSteps(PADStatus* pad) {
                 portPracticeSetParty(p, field, atoi(b3));
                 ok = portPracticeParty(p, field) >= 0;
                 printf("[input] practice partner %d %s: now %d\n", p, b2, portPracticeParty(p, field));
+            } else if (strcmp(what, "member") == 0) {
+                /* practice member M hp|rank V, join, wear, show: the Party section's PM64 and SPM tabs' calls
+                   (member ids port/members.h); show reads the members' own records and the pouch's place (wear:
+                   M put on its place, its HP and rank as the game's pouch holds them) */
+                const int m = atoi(b1);
+                const int engine = portMemberEngine(m);
+                int hp = 0, maxHp = 0;
+                if (strcmp(b2, "join") == 0) {
+                    ok = portPracticeMemberJoin(m);
+                } else if (strcmp(b2, "wear") == 0) {
+                    portMemberWear(m);
+                    ok = engine >= 1 && portMemberWorn(engine) == m;
+                } else if (strcmp(b2, "show") == 0) {
+                    ok = 1;
+                } else {
+                    const int field = strcmp(b2, "hp") == 0 ? PORT_PARTY_HP : PORT_PARTY_RANK;
+                    portPracticeSetMember(m, field, atoi(b3));
+                    ok = portPracticeMember(m, field) >= 0;
+                }
+                portMemberHp(m, &hp, &maxHp);
+                printf("[input] practice member %d %s: joined %d, HP %d/%d, rank %d, worn %d", m, b2,
+                       portMemberJoined(m), hp, maxHp, portMemberRank(m), engine >= 1 ? portMemberWorn(engine) == m : 0);
+                if (engine >= 1 && engine <= 7 && pouchGetPtr() != NULL) {
+                    const PouchPartyData* d = &pouchGetPtr()->partyData[engine];
+                    printf("; place %d pouch HP %d/%d, rank %d", engine, d->currentHP, d->maximumHP, d->attackLevel);
+                }
+                printf("\n");
+            } else if (strcmp(what, "partytab") == 0) {
+                portPracticePartyTabAsk(strcmp(b1, "pm64") == 0 ? 1 : strcmp(b1, "spm") == 0 ? 2 : strcmp(b1, "luigi") == 0 ? 3 : 0);
+                ok = 1;
             } else if (strcmp(what, "stat") == 0) {
                 /* practice stat NAME VALUE: the Practice tab's Stats (practice_tools.h) */
                 const int which = portPracticeStatByName(b1);
@@ -5715,6 +6066,9 @@ static void applyScriptSteps(PADStatus* pad) {
                background 1 is the back strip walked in 2D (BERO_TYPE_FLAG_BG) */
             printf("[input] where mario: background %d, tube %d, flags 0x%x\n", (m->flags & MARIO_FLAG_BG_MODE) ? 1 : 0,
                    (m->flags & MARIO_FLAG_TUBE_MODE) ? 1 : 0, (unsigned)m->flags);
+            /* the pose set drawn (marioAnimeId: 0 the front set, 1 the back-facing one, 2 the event set): a pose the
+               set drawn has not is no pose (he stands) */
+            printf("[input] where pose set: %d, display flags 0x%x\n", (int)marioAnimeId(), (unsigned)m->dispFlags);
             /* the menu layer (port/include/port/menu_buttons.h): on while a menu, or a message reading its
                buttons, is up; a lesson's message stopped for its script leaves it off */
             printf("[input] where menu layer: %d, pictures %d, keeps 0x%x\n", portMenuLayerOn(0),
@@ -5841,6 +6195,11 @@ static void applyScriptSteps(PADStatus* pad) {
                 char names[512];
                 const int n = portSfxPlaying(names, (int)sizeof(names));
                 printf("[input] where sfx: %d playing%s%s\n", n, n > 0 ? ": " : "", names);
+            } else if (s->stickX == 15) {
+                /* where bgm: the BGM channels heard (one room's music laid over the next's after a trip, 12-11) */
+                char names[160];
+                const int n = portMusicBgmHeard(names, (int)sizeof(names));
+                printf("[input] where bgm: %d heard%s%s\n", n, n > 0 ? ": " : "", names);
             } else if (s->stickX == 14) {
                 /* where effects: the effects alive (effdrv's entries in use) by type (one left on: a Pixl's
                    spark ring that repeats till deleted, 11-21) */
@@ -5933,6 +6292,7 @@ unsigned portMenuMouseTeamHeld(void); /* menu_mouse.cpp: the pad buttons a team 
 #endif
 #ifdef PORT_TOUCH_OVERLAY
 static int sDeviceTouch; /* KEYS@cue with touch: the touch controls' A or B held now (devicePress, below) */
+int portTouchTestStickX(void); /* touch_overlay.cpp: the touch stick's x now (-127 .. 127) */
 #endif
 
 static void applyScript(PADStatus* pad) {
@@ -5953,6 +6313,9 @@ static void applyScript(PADStatus* pad) {
     if (sDeviceTouch > 0) {
         /* (the touch controls' held A or B: their virtual status, wiped by the step the same way) */
         pad[0].button |= (u16)(portMenuVirtualHeld(portInputHomePort()) & (PAD_BUTTON_A | PAD_BUTTON_B));
+        if (portTouchTestStickX() != 0) {
+            pad[0].stickX = (s8)portTouchTestStickX(); /* (its stick too: "left+touch") */
+        }
     }
 #endif
 }
@@ -5967,6 +6330,9 @@ static void applyScript(PADStatus* pad) {
  * to its new port (portInputSwapPorts): its presses land there; its log line keeps its own number.
  * KEYS@ac, @acstart, @zone in place of @F: timed to that player's action command, not a frame (below).
  * "mash" among the KEYS: pressed every other frame while held (a mash command's presses: "a+mash@acstart+90").
+ * "mashN" (N 1-9): N frames down, N up (a human pace: mash3 is 10 a second; the timing rows, pm64ac_*).
+ * "shown": the button a buttons-shown command wants next (Tidal Wave's row: "shown+mash4@acstart+300").
+ * "left" with "kbd" or "touch" and no button: the stick's left by that device (the bound key, the touch stick).
  * $TTYD_P1_PRESS: the same on controller 1, this computer's own player's (online tests: a guest's own action
  * commands and guards, timed on its own screen; a shared battle's cues are this game's player's on port 0). */
 static const char* const kPressEnv[PAD_MAX_CONTROLLERS] = {"TTYD_P1_PRESS", "TTYD_P2_PRESS", "TTYD_P3_PRESS",
@@ -5986,11 +6352,15 @@ static int pressIn(int port) {
 
 /* --- KEYS@TRIGGER: a press timed to an action command instead of a frame (tests, media captures) ---
  *
- *   KEYS@ac[~D][+N]       at the ideal moment of the next timed press that controller's player makes (a duo
- *                         move's mark, a stomp's window, a guard's), D frames later (~-2: two early), held N
+ *   KEYS@ac[~D][^R][+N]   at the ideal moment of the next timed press that controller's player makes (a duo
+ *                         move's mark, a stomp's window, a guard's), D frames later (~-2: two early), held N;
+ *                         ^R: never sooner than R frames after its cue showed (a person's reaction: the team
+ *                         attacks' fair pace rows, ta2h_*)
  *   KEYS@acb[~D][+N]      the same, on a timed press that wants B (one player's duo move: the partner's half)
  *   KEYS@acbstart[~D][+N] the same, on a mash that wants B (one player's duo move: the partner's half)
  *   KEYS@acstart[~D][+N]  D frames after a gauge, stick or mash command of that player's starts
+ *   KEYS@pm64[~D][+N]     D frames after a PM64 enemy's drawn body first touches Mario or his partner (D 0: read the
+ *                         frame after the touch is drawn, a player's press on seeing it; the guards' rows)
  *   KEYS@zone[~D][+N]     as that command's gauge or marker reaches where it succeeds
  *   KEYS@A..B             held from trigger A until trigger B (Koops's Shell Toss: r@acstart..zone)
  *
@@ -6016,7 +6386,7 @@ int portPressCueWanted(void) {
         sWanted = 0;
         for (src = 0; src < PAD_MAX_CONTROLLERS; src++) {
             const char* v = getenv(kPressEnv[src]);
-            if (v != NULL && (strstr(v, "@ac") != NULL || strstr(v, "@zone") != NULL)) {
+            if (v != NULL && (strstr(v, "@ac") != NULL || strstr(v, "@zone") != NULL || strstr(v, "@pm64") != NULL)) {
                 sWanted = 1;
             }
         }
@@ -6064,6 +6434,10 @@ static int pressTrigger(const char* s, int* n) {
         *n += 4;
         return PORT_PRESS_CUE_ZONE;
     }
+    if (strncmp(s, "pm64", 4) == 0) {
+        *n += 4;
+        return PORT_PRESS_CUE_CONTACT;
+    }
     return -1;
 }
 
@@ -6073,7 +6447,8 @@ static int cueLive(int to, int kind) {
 }
 
 /* An entry with a trigger, for the scripted controller src in port to: its keys held this read */
-static int pressOnCue(int src, int to, int entry, int trig, int until, int off, unsigned len, const char* keys) {
+static int pressOnCue(int src, int to, int entry, int trig, int until, int off, int react, unsigned len,
+                      const char* keys) {
     int* held = &sHeld[src][entry];
     if (*held > 0) {
         --*held;
@@ -6096,12 +6471,20 @@ static int pressOnCue(int src, int to, int entry, int trig, int until, int off, 
     if (CUE_TIMED(trig) ? sCueIdeal[to][trig] - 1 > -off : sPadReads - 1 - sCueBegan[to][trig] < off) {
         return 0; /* not yet */
     }
+    if (CUE_TIMED(trig) && react > 0 && (int)(sPadReads - 1 - sCueBegan[to][trig]) < react) {
+        return 0; /* (^R: the cue not seen long enough yet) */
+    }
     sFired[src][entry] = sCueSerial[to][trig];
     sHeldFrom[src][entry] = sPadReads;
     *held = until >= 0 ? -1 : (int)len - 1;
     printf("[input] frame %u: controller %d %s on its %s (frames to the ideal press %d)%s\n", (unsigned)sFrame,
-           src + 1, keys, CUE_TIMED(trig) ? "action command" : (trig == PORT_PRESS_CUE_START || trig == PORT_PRESS_CUE_START_B) ? "command's start" : "command's zone",
+           src + 1, keys, CUE_TIMED(trig) ? "action command" : (trig == PORT_PRESS_CUE_START || trig == PORT_PRESS_CUE_START_B) ? "command's start" : trig == PORT_PRESS_CUE_CONTACT ? "PM64 contact" : "command's zone",
            CUE_TIMED(trig) ? sCueIdeal[to][trig] - 1 : 0, until >= 0 ? ", held" : "");
+    if (CUE_TIMED(trig) && react > 0) {
+        printf("[input] frame %u: controller %d pressed %d frames after its cue showed\n", (unsigned)sFrame, src + 1,
+               (int)(sPadReads - 1 - sCueBegan[to][trig]));
+        fflush(stdout);
+    }
     fflush(stdout);
     return 1;
 }
@@ -6115,12 +6498,15 @@ int portTouchTestControl(const char* name, int down); /* touch_overlay.cpp */
 #endif
 static int sDeviceDown[PAD_MAX_CONTROLLERS][PRESS_ENTRIES];
 
+/* (a device's stick left, when the KEYS name no button: "left+kbd", the key on the stick's left; "left+touch", the
+   touch stick pushed left. The PM64 push-left meters' input parity rows: Bow's Smack) */
+#define DEVICE_STICK_LEFT 0x10000u
 static void devicePress(int device, unsigned bits, int down) {
     const char* how = "no such device in this build";
 #ifdef PORT_TOUCH_OVERLAY
     if (device == 2) {
         /* (the control names are lower case: "B" and "A" matched none, every touch row scored nothing) */
-        const int sent = portTouchTestControl((bits & PAD_BUTTON_B) ? "b" : "a", down);
+        const int sent = portTouchTestControl((bits & DEVICE_STICK_LEFT) ? "stick-left" : (bits & PAD_BUTTON_B) ? "b" : "a", down);
         how = sent ? "the touch control" : "no touch control";
         if (sent) {
             sDeviceTouch += down ? 1 : sDeviceTouch > 0 ? -1 : 0; /* (applyScript lays its A or B over the step) */
@@ -6137,7 +6523,7 @@ static void devicePress(int device, unsigned bits, int down) {
     }
 #endif
     printf("[input] %s %s %s: %s\n", device == 1 ? "keyboard" : device == 2 ? "touch" : "mouse",
-           (bits & PAD_BUTTON_B) ? "B" : "A", down ? "down" : "up", how);
+           (bits & DEVICE_STICK_LEFT) ? "stick left" : (bits & PAD_BUTTON_B) ? "B" : "A", down ? "down" : "up", how);
     fflush(stdout);
 }
 
@@ -6183,7 +6569,7 @@ static void applyPress(PADStatus* pad, int port) {
         char keys[64], key[16];
         unsigned at = 0, len = 2;
         u16 bits = 0;
-        int sx = 0, sy = 0, n = 0, trig = -1, until = -1, off = 0, full = 0, mash = 0, device = 0;
+        int sx = 0, sy = 0, n = 0, trig = -1, until = -1, off = 0, react = 0, full = 0, mash = 0, device = 0, shown = 0;
         const char* k;
         if (sscanf(p, "%63[^@]@%n", keys, &n) != 1 || n == 0) {
             break;
@@ -6198,6 +6584,11 @@ static void applyPress(PADStatus* pad, int port) {
             if (p[n] == '~') {
                 char* end;
                 off = (int)strtol(p + n + 1, &end, 10);
+                n = (int)(end - p);
+            }
+            if (p[n] == '^') {
+                char* end;
+                react = (int)strtol(p + n + 1, &end, 10);
                 n = (int)(end - p);
             }
             if (p[n] == '.' && p[n + 1] == '.') {
@@ -6222,8 +6613,9 @@ static void applyPress(PADStatus* pad, int port) {
                     : !strcmp(key, "ddown") ? PAD_BUTTON_DOWN : !strcmp(key, "start") ? PAD_BUTTON_START : 0;
             sx += !strcmp(key, "right") ? 70 : !strcmp(key, "left") ? -70 : 0;
             sy += !strcmp(key, "up") ? 70 : !strcmp(key, "down") ? -70 : 0;
-            mash |= !strcmp(key, "mash");
+            mash = !strcmp(key, "mash") ? 1 : !strncmp(key, "mash", 4) && key[4] >= 0x31 && key[4] <= 0x39 ? atoi(key + 4) : mash; /* (mashN: N frames down, N up) */
             device = !strcmp(key, "kbd") ? 1 : !strcmp(key, "touch") ? 2 : !strcmp(key, "mouse") ? 3 : device;
+            shown = shown || !strcmp(key, "shown"); /* (the button a buttons-shown command wants next) */
             if (!strcmp(key, "full")) {
                 full = 100;
             } else if (!strncmp(key, "tilt", 4)) {
@@ -6244,11 +6636,11 @@ static void applyPress(PADStatus* pad, int port) {
             /* KEYS with kbd, touch or mouse: the same cue's press made by that device instead of the pad (the
                keyboard's key bound to the button, the touch controls' button, a mouse click), down as the cue
                fires and up as it ends, through the device's own path (team attacks' input parity tests) */
-            const int on = entry < PRESS_ENTRIES && pressOnCue(port, to, entry, trig, until, off, len, keys) &&
-                           !(mash && (sPadReads & 1));
+            const int on = entry < PRESS_ENTRIES && pressOnCue(port, to, entry, trig, until, off, react, len, keys) &&
+                           !(mash == 1 ? (sPadReads & 1) : mash > 1 && !((sPadReads / (unsigned)mash) & 1));
             if (entry < PRESS_ENTRIES && on != sDeviceDown[port][entry]) {
                 sDeviceDown[port][entry] = on;
-                devicePress(device, bits, on);
+                devicePress(device, bits != 0 ? bits : sx < 0 ? DEVICE_STICK_LEFT : 0u, on);
             }
         } else if (trig >= 0 && until == PORT_PRESS_CUE_ZONE && (sx != 0 || sy != 0) && entry < PRESS_ENTRIES) {
             /* a held stick to the zone (TTYD_HANDS' left+full@acstart..zone): a command that wants buttons
@@ -6256,7 +6648,7 @@ static void applyPress(PADStatus* pad, int port) {
                at its zone), the stick left alone; they check for their buttons and nothing else, so the held
                stick failed every one of them (the Glitz Pit's Iron Clefts, whom only Gulp hurts: 45_majors) */
             const int was = sHeld[port][entry] < 0;
-            const int on = pressOnCue(port, to, entry, trig, until, off, len, keys);
+            const int on = pressOnCue(port, to, entry, trig, until, off, react, len, keys);
             unsigned hold = 0, tap = 0;
             int aimX = 0, aimY = 0;
             if (portPressCueStick(&aimX, &aimY)) {
@@ -6295,16 +6687,27 @@ static void applyPress(PADStatus* pad, int port) {
                 }
             } else if (on) {
                 pad[to].err = PAD_ERR_NONE;
-                pad[to].button |= mash && !(sPadReads & 1) ? 0 : bits;
-                pad[to].stickX = (s8)sx;
-                pad[to].stickY = (s8)sy;
+                pad[to].button |= mash && !((sPadReads / (unsigned)mash) & 1) ? 0 : bits;
+                pad[to].stickX = mash && !((sPadReads / (unsigned)mash) & 1) ? 0 : (s8)sx; /* (mash: the stick let go between too) */
+                pad[to].stickY = mash && !((sPadReads / (unsigned)mash) & 1) ? 0 : (s8)sy;
             }
         } else if (trig >= 0) {
-            if (entry < PRESS_ENTRIES && pressOnCue(port, to, entry, trig, until, off, len, keys)) {
+            if (shown && entry < PRESS_ENTRIES) {
+                /* ("shown+mash4@acstart+300": Tidal Wave's buttons, 8 frames apart): the button wanted, taken while
+                   let go, so a press held on never turns into the next button's */
+                static u16 sShown[PAD_MAX_CONTROLLERS][PRESS_ENTRIES];
+                if (!mash || !((sPadReads / (unsigned)mash) & 1)) {
+                    sShown[port][entry] = (u16)portPressCueShown();
+                }
+                bits = sShown[port][entry];
+            }
+            if (entry < PRESS_ENTRIES && pressOnCue(port, to, entry, trig, until, off, react, len, keys)) {
                 pad[to].err = PAD_ERR_NONE;
-                pad[to].button |= mash && !(sPadReads & 1) ? 0 : bits; /* (mash: every other frame) */
-                pad[to].stickX = (s8)sx;
-                pad[to].stickY = (s8)sy;
+                pad[to].button |= mash && !((sPadReads / (unsigned)mash) & 1) ? 0 : bits; /* (mash: every other frame) */
+                /* (a mashed stick, "left+full+mash": tilted and let go every other frame, the PM64 push-left
+                   meters' and Shell Slam's input; it was held through, and nothing filled) */
+                pad[to].stickX = mash && !((sPadReads / (unsigned)mash) & 1) ? 0 : (s8)sx;
+                pad[to].stickY = mash && !((sPadReads / (unsigned)mash) & 1) ? 0 : (s8)sy;
             }
         } else if (sClock >= at && sClock < at + len) {
             pad[to].err = PAD_ERR_NONE;

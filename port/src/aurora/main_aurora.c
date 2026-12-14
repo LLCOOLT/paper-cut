@@ -15,6 +15,7 @@
 #include <dolphin/dvd.h>
 #include <dolphin/pad.h>
 #include <dolphin/gx/GXAurora.h>
+#include "port/bg_write.h"
 #include "port/handheld.h"
 #include "port/mem_guard.h"
 #include "port/flight.h"
@@ -31,6 +32,9 @@
 #include "port/mods.h"
 #include "port/luigi.h"
 #include "port/pm64.h"
+#include "port/spm.h"          /* portSpmLinkPath: --link-spm */
+#include "port/sticker_star.h" /* portSsLinkPath: --link-ss */
+#include "port/remake_music.h"  /* portRemakeLinkFolderNow: --link-remake */
 #include "port/costume.h"
 #include "port/update_install.h"
 #include "port/restart.h"
@@ -45,6 +49,7 @@
 void portOnlineInviteArgs(int* argc, char** argv); /* invite.cpp */
 void portControllersInit(const char* userPath); /* port/settings/features/controllers.cpp */
 void portPortableInit(void); /* portable_aurora.c: portable.txt beside the program */
+void portLauncherLogsStart(void); /* portable_aurora.c: RecompLauncher's logs folder */
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #endif
@@ -145,8 +150,195 @@ int portOffscreen(void) {
     return sOffscreen;
 }
 
+/* --game <path> or --game=<path>: the disc image, as the first argument gives it (the spelling launchers and
+ * scripts use: RecompLauncher's recomplauncher.json starts the game so). Taken out and put first, where
+ * portAuroraOpenDisc (disc_aurora.c), a restart and an update's start look for the disc; the last one given wins. */
+static void gameOption(int* argc, char** argv) {
+    char* path = NULL;
+    int i = 1;
+    while (i < *argc) {
+        int taken = 0;
+        if (strcmp(argv[i], "--game") == 0 && i + 1 < *argc) {
+            path = argv[i + 1];
+            taken = 2;
+        } else if (strncmp(argv[i], "--game=", 7) == 0) {
+            path = argv[i] + 7;
+            taken = 1;
+        } else if (strcmp(argv[i], "--game") == 0) {
+            taken = 1; /* (a --game left with no path after it: dropped, never taken for the disc) */
+        }
+        if (taken == 0) {
+            i++;
+            continue;
+        }
+        memmove(&argv[i], &argv[i + taken], (size_t)(*argc - i - taken + 1) * sizeof(char*)); /* (with argv's NULL) */
+        *argc -= taken;
+    }
+    if (path != NULL) {
+        memmove(&argv[2], &argv[1], (size_t)*argc * sizeof(char*)); /* argv[1..argc], its NULL too, one on */
+        argv[1] = path;
+        (*argc)++;
+    }
+}
+
+/* --prepare (with --game <path>): the setup step RecompLauncher runs after the copy is checked ("prepare" in
+ * recomplauncher.json): no window (the hidden offscreen window, the sound to no device) and no launcher; the disc
+ * checked as a start does, the art recipes' images made from it into the user folder's art_cache (what a first start's
+ * "Preparing graphics" makes first), a marker left, and the end: status 0, or 1 with the reason on stderr (a disc that
+ * can't be read, another game's). Taken out of the arguments, so --game still goes first. Nothing is downloaded,
+ * and nothing is written outside the user folder. Returns whether it was given. */
+static int prepareOption(int* argc, char** argv) {
+    int i = 1, given = 0;
+    while (i < *argc) {
+        if (strcmp(argv[i], "--prepare") == 0) {
+            given = 1;
+            memmove(&argv[i], &argv[i + 1], (size_t)(*argc - i) * sizeof(char*)); /* (with argv's NULL) */
+            (*argc)--;
+        } else {
+            i++;
+        }
+    }
+    return given;
+}
+
+/* --link-pm64=<path>, --link-spm=<path>, --link-ss=<path>, --link-remake=<folder>: the player's own Paper Mario 64
+ * ROM, Super Paper Mario (an RVZ or WIA file, or a Dolphin-extracted folder), Sticker Star (a decrypted .3ds/.cci/.cia
+ * or a RomFS folder) and the Switch remake (the folder extracted from it: never a packed NSP/XCI/NCA), linked by the
+ * setup step as Games and mods links them (port/include/port/pm64.h, spm.h, sticker_star.h, remake_music.h).
+ * RecompLauncher's Easy Setup asks for them as optional add-ons (recomplauncher.json's inputs pm64, spm, ss and
+ * remake, passed to --prepare); one not chosen leaves its whole argument out, and the link already made stays.
+ * Taken out of the arguments wherever they are (never read as the disc); acted on with --prepare only. */
+#define LINK_COUNT 4
+static const char* sLinkPath[LINK_COUNT];
+static const char* const kLinkFlags[LINK_COUNT] = {"--link-pm64=", "--link-spm=", "--link-ss=", "--link-remake="};
+static const char* const kLinkInputs[LINK_COUNT] = {"pm64", "spm", "ss", "remake"};
+
+static void linkOptions(int* argc, char** argv) {
+    int i = 1;
+    while (i < *argc) {
+        int k, taken = 0;
+        for (k = 0; k < LINK_COUNT && !taken; k++) {
+            const size_t n = strlen(kLinkFlags[k]);
+            if (strncmp(argv[i], kLinkFlags[k], n) == 0) {
+                sLinkPath[k] = argv[i][n] != '\0' ? argv[i] + n : NULL; /* (an empty one: nothing to link) */
+                taken = 1;
+            }
+        }
+        if (!taken) {
+            i++;
+            continue;
+        }
+        memmove(&argv[i], &argv[i + 1], (size_t)(*argc - i) * sizeof(char*)); /* (with argv's NULL) */
+        (*argc)--;
+    }
+}
+
+/* the setup step's links (above), each said as RecompLauncher reads it: progress lines, and a file that isn't the
+ * game it should be as "wrong-input <input> <reason>" (its Easy Setup row marked, the player asked again). 1 when
+ * every one given linked */
+static int prepareLinks(void) {
+    static const char* const kNames[LINK_COUNT] = {"Paper Mario 64", "Super Paper Mario", "Paper Mario: Sticker Star",
+                                                   "Paper Mario: The Thousand-Year Door for Nintendo Switch"};
+    int k;
+    for (k = 0; k < LINK_COUNT; k++) {
+        char why[512] = "";
+        int ok;
+        if (sLinkPath[k] == NULL) {
+            continue;
+        }
+        printf("progress 0.05 Linking your %s\n", kNames[k]);
+        fflush(stdout);
+        if (k == 0) {
+            ok = portPm64LinkFile(sLinkPath[k], why, sizeof(why)) != PM64_NONE;
+        } else if (k == 1) {
+            ok = portSpmLinkPath(sLinkPath[k], why, sizeof(why)) == PORT_SPM_LINKED;
+        } else if (k == 2) {
+            ok = portSsLinkPath(sLinkPath[k], why, sizeof(why)) == PORT_SS_LINKED;
+        } else {
+            ok = portRemakeLinkFolderNow(sLinkPath[k], why, sizeof(why));
+        }
+        if (!ok) {
+            size_t c;
+            for (c = 0; why[c] != '\0'; c++) {
+                if (why[c] == '\n' || why[c] == '\r' || why[c] == '\t') {
+                    why[c] = ' '; /* (the reason on the one line) */
+                }
+            }
+            fprintf(stderr, "%s: %s\n", kNames[k], why);
+            fflush(stderr);
+            printf("wrong-input %s %s\n", kLinkInputs[k], why[0] != '\0' ? why : "That file couldn't be linked.");
+            fflush(stdout);
+            return 0;
+        }
+        printf("[prepare] %s linked\n", kNames[k]);
+        fflush(stdout);
+    }
+    return 1;
+}
+
+/* the prepare step's marker, <user folder>/art_cache/prepared.txt (recomplauncher.json's prepare "done"): one line
+ * for each game id prepared, "<game id> <Paper Cut version>", the build version RecompLauncher's guide asks for (a
+ * new release prepares again). Its text into text (cap bytes), its path into path; the art_cache folder made */
+static void prepareMarkerRead(const char* userPath, char* path, size_t pathCap, char* text, size_t cap) {
+    FILE* f;
+    size_t n = 0;
+    const size_t u = userPath != NULL ? strlen(userPath) : 0;
+    snprintf(path, pathCap, "%s%sart_cache", userPath != NULL ? userPath : ".",
+             u > 0 && (userPath[u - 1] == '/' || userPath[u - 1] == '\\') ? "" : "/");
+    SDL_CreateDirectory(path);
+    snprintf(path + strlen(path), pathCap - strlen(path), "/prepared.txt");
+    text[0] = '\0';
+    f = portFopen(path, "rb");
+    if (f != NULL) {
+        n = fread(text, 1, cap - 1, f);
+        text[n] = '\0';
+        fclose(f);
+    }
+}
+
+/* 1 when the marker has this game's line for this version: prepared already, nothing to do */
+static int prepareBuilt(const char* userPath) {
+    char path[4096], text[1024], all[1032], line[128];
+    prepareMarkerRead(userPath, path, sizeof(path), text, sizeof(text));
+    snprintf(all, sizeof(all), "\n%s", text); /* (each line after a newline, the first one too) */
+    snprintf(line, sizeof(line), "\n%s %s\n", PORT_GAME_ID, portBuildVersion());
+    return strstr(all, line) != NULL;
+}
+
+/* the marker without this game's line, then (done) with it for this version: taken out before the images are made
+ * and written only once they are, so a run cut short never reads as prepared. 1 if written */
+static int prepareMarkerSet(const char* userPath, int done) {
+    char path[4096], text[1024], kept[1024];
+    const size_t id = strlen(PORT_GAME_ID);
+    size_t k = 0;
+    FILE* f;
+    prepareMarkerRead(userPath, path, sizeof(path), text, sizeof(text));
+    for (char* line = text; *line != '\0';) {
+        char* end = strchr(line, '\n');
+        const size_t len = end != NULL ? (size_t)(end - line) + 1 : strlen(line);
+        const int mine = strncmp(line, PORT_GAME_ID, id) == 0 && (line[id] == ' ' || line[id] == '\n' ||
+                                                                  line[id] == '\r' || line[id] == '\0');
+        if (!mine && k + len < sizeof(kept)) {
+            memcpy(kept + k, line, len);
+            k += len;
+        }
+        line += len;
+    }
+    kept[k] = '\0';
+    f = portFopen(path, "wb");
+    if (f == NULL) {
+        return 0;
+    }
+    fputs(kept, f);
+    if (done) {
+        fprintf(f, "%s %s\n", PORT_GAME_ID, portBuildVersion());
+    }
+    return fclose(f) == 0;
+}
+
 int aurora_main(int argc, char* argv[]) {
     AuroraInfo info;
+    int prepare;
     const char* pos = getenv("TTYD_WINDOW_POS");
     AuroraConfig config = {
         .appName = "ttyd",
@@ -188,10 +380,31 @@ int aurora_main(int argc, char* argv[]) {
                                    i + 2 < argc ? strtoul(argv[i + 2], NULL, 10) : 0, NULL);
         }
     }
+    prepare = prepareOption(&argc, argv); /* --prepare: RecompLauncher's setup step, no window */
+    linkOptions(&argc, argv);             /* --link-pm64= and the rest: the setup step's add-ons */
+    /* under RecompLauncher, the output into its logs folder, the last runs kept (after the options above, whose
+     * answers stay on stdout). Not the setup step's: the launcher reads its progress and wrong-input lines from
+     * stdout, and keeps what it printed itself */
+    if (!prepare) {
+        portLauncherLogsStart();
+    }
+    portLogPipeStart(); /* (a log on disk written by a thread of its own: port/bg_write.h) */
     /* an invite link among the arguments (papercut://join/<CODE>): taken out, for
      * the launcher's Online tab; on Windows, those links pointed at this exe
      * (port/settings/features/invite.cpp) */
     portOnlineInviteArgs(&argc, argv);
+    if (prepare) {
+        /* RecompLauncher's setup step: "progress <0-1> <text>" lines on stdout, shown under the step */
+        printf("progress 0 Checking your disc\n");
+        fflush(stdout);
+        /* the window never shown, no launcher, the disc straight in; a bad one ends on stderr (disc_aurora.c) */
+        static const char* const kNames[] = {"TTYD_OFFSCREEN", "TTYD_NO_LAUNCHER", "TTYD_DISC_DIRECT", "TTYD_PREPARE"};
+        for (size_t k = 0; k < sizeof(kNames) / sizeof(kNames[0]); k++) {
+            portSetEnvUtf8(kNames[k], "1");
+            SDL_SetEnvironmentVariable(SDL_GetEnvironment(), kNames[k], "1", true);
+        }
+    }
+    gameOption(&argc, argv); /* --game <path>: the disc, as argv[1] */
 
     /* an update downloaded last time (port/include/port/update_install.h): in
      * place before anything else, then the new program started instead */
@@ -249,6 +462,9 @@ int aurora_main(int argc, char* argv[]) {
      * backed up). Aurora's default for both is Library/Application Support. */
     if (config.userPath == NULL) {
         config.userPath = portIosSavesDir();
+        /* before anything reads the folder: a change left part way finished, a restore or a move from an older
+         * Paper Cut app done, the first start's backup (port/settings/features/app_move.cpp) */
+        portIosAppDataAtStart();
     }
     if (config.cachePath == NULL) {
         config.cachePath = portIosCacheDir();
@@ -261,6 +477,20 @@ int aurora_main(int argc, char* argv[]) {
     if (pos != NULL && strchr(pos, ',') != NULL) {
         config.windowPosX = atoi(pos);
         config.windowPosY = atoi(strchr(pos, ',') + 1);
+    }
+    /* RecompLauncher's Big Picture ($RECOMPLAUNCHER_MODE=bigpicture, Play pressed there): full screen for this run
+     * ($TTYD_SET_fullscreen, the full-screen kind last chosen), settings.txt keeping the player's display mode;
+     * the launcher's controller look from its first frame (launcher_ui.cpp) */
+    {
+        const char* mode = getenv("RECOMPLAUNCHER_MODE");
+        if (mode != NULL && strcmp(mode, "bigpicture") == 0 && getenv("TTYD_SET_fullscreen") == NULL &&
+            portSettingsPeek(config.userPath, "fullscreen", portSteamDeck()) == 0) {
+            const char* kind = portSettingsPeek(config.userPath, "fullscreen_kind", 1) == 2 ? "2" : "1";
+            portSetEnvUtf8("TTYD_SET_fullscreen", kind);
+            SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_SET_fullscreen", kind, true);
+            printf("[launcher] Big Picture: full screen for this run (fullscreen=%s), the saved display mode kept\n",
+                   kind);
+        }
     }
     {
         int full = 0;
@@ -397,6 +627,30 @@ int aurora_main(int argc, char* argv[]) {
             logCallback(LOG_ERROR, "aurora", kText, (unsigned int)(sizeof(kText) - 1));
         }
     }
+    {
+        /* The pipelines kept built (GXAurora.h AuroraSetPipelineBudget), set before Aurora warms them: a phone keeps
+         * 3000, the ones unused for 30 s let go past it, and warms only the earliest used 750 configurations. Every
+         * configuration the pipeline cache had seen was built at every layout the scene had and kept for the run, a
+         * compiled shader and its GPU state each: 18,276 on an iPhone 17 Pro, its 3.4 GB limit reached at gor_04
+         * (flight record 11-30). $TTYD_PIPELINE_BUDGET=N (0: none) says; $TTYD_REMAKE_PHONE=1 measures a phone's */
+        unsigned budget = 0;
+#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+        budget = 3000;
+#endif
+        {
+            const char* p = getenv("TTYD_REMAKE_PHONE");
+            if (p != NULL && p[0] != '\0') {
+                budget = p[0] != '0' ? 3000 : budget;
+            }
+            const char* b = getenv("TTYD_PIPELINE_BUDGET");
+            if (b != NULL && b[0] != '\0') {
+                budget = (unsigned)strtoul(b, NULL, 10);
+            }
+        }
+        if (budget != 0) {
+            AuroraSetPipelineBudget(budget, 1800);
+        }
+    }
     info = aurora_initialize(argc, argv, &config);
     portGpuStartDeviceUp(); /* (until the first frame, nothing here is the driver's: no disc never marks an API) */
     portGpuDriverAfterInit(); /* (a custom driver that made no Vulkan device: the system driver next start) */
@@ -436,6 +690,10 @@ int aurora_main(int argc, char* argv[]) {
             SDL_DestroySurface(icon);
         }
     }
+    {
+        extern void portWorkerPipelinesInit(const char* cacheDir); /* port/worker_pipelines.h: built ahead */
+        portWorkerPipelinesInit(info.cachePath);
+    }
     portControllersInit(info.userPath); /* every kind of controller: the mappings (controllers.cpp) */
     portTrInit(info.userPath); /* the language packs, for the fonts (port/include/port/tr.h) */
     portUiInit();
@@ -467,14 +725,61 @@ int aurora_main(int argc, char* argv[]) {
      * the system closed the last run (port/include/port/mem_guard.h) */
     portMemGuardStart(info.userPath);
     portWindowRestore(pos != NULL); /* inside a screen, maximized as it was (window.cpp) */
+    {
+        /* an offscreen run's $TTYD_WINDOW_SIZE under Aurora's 640x480 floor (a phone held sideways in points,
+         * 874x402): set again now the window is made, as Aurora made it at least 640x480 */
+        const char* ws = getenv("TTYD_WINDOW_SIZE");
+        int w = 0, h = 0;
+        if (portOffscreen() && aurora_get_window() != NULL && ws != NULL && sscanf(ws, "%dx%d", &w, &h) == 2 &&
+            w >= 320 && h >= 240 && (w < 640 || h < 480)) {
+            SDL_SetWindowSize(aurora_get_window(), w, h);
+        }
+    }
+    /* the setup step's add-ons Easy Setup asked for (above), linked before the disc is looked at: the links are the
+     * user folder's, the same for every version, and a disc of another version hands the step to that version's
+     * build with the disc alone (portLauncherPrepareOtherVersion). A pick that changed is linked again on a rerun */
+    if (prepare && !prepareLinks()) {
+        aurora_shutdown();
+        return 1;
+    }
     /* The user's own disc image (disc_aurora.c): the argument, or the launcher. */
     if (!portAuroraOpenDisc(argc, argv, info.userPath)) {
         aurora_shutdown();
         return 1;
     }
+    if (prepare) {
+        /* this version prepared by this release already (a rerun: RecompLauncher runs the step after each update) */
+        if (prepareBuilt(info.userPath)) {
+            printf("progress 1 Already built\n");
+            fflush(stdout);
+            aurora_shutdown();
+            return 0;
+        }
+        printf("progress 0.1 Making Paper Cut's graphics from your disc\n");
+        fflush(stdout);
+        if (!prepareMarkerSet(info.userPath, 0)) {
+            fprintf(stderr, "Paper Cut couldn't write to its data folder (art_cache/prepared.txt). Check that the "
+                            "drive has room and isn't read-only.\n");
+            aurora_shutdown();
+            return 2;
+        }
+        portArtPrepare(info.userPath); /* the images the recipes make from the disc, kept in art_cache */
+        if (!prepareMarkerSet(info.userPath, 1)) {
+            fprintf(stderr, "Paper Cut couldn't write to its data folder (art_cache/prepared.txt). Check that the "
+                            "drive has room and isn't read-only.\n");
+            aurora_shutdown();
+            return 2;
+        }
+        printf("[prepare] done: the art recipes' images for %s are in the user folder's art_cache\n", PORT_GAME_ID);
+        printf("progress 1 Done\n");
+        fflush(stdout);
+        aurora_shutdown();
+        return 0;
+    }
 
     portFlightMark("phase: disc opened");
     portLuigiModelInit(); /* Luigi's model with our animations, from the disc (docs/LUIGI_ANIMS.md) */
+    portPm64CacheRepair(); /* an older PM64 cache's new parts, from the linked ROM (port/include/port/pm64.h) */
     portPm64ModelsInit(); /* the PM64 partners' own TTYD models, from the disc (pm64_models_pc.c) */
     portSkinsInit(info.userPath); /* partner skins from the user folder's skins/ (docs/COSTUMES.md) */
     portArtPrepare(info.userPath); /* "Preparing graphics": the art recipes run on the disc (art/RECIPES.md) */
@@ -483,6 +788,12 @@ int aurora_main(int argc, char* argv[]) {
     portReplayEarly(); /* a playback's randomizer settings, before the mods apply the randomizer (replay.cpp) */
     portModsInit(info.userPath, info.cachePath); /* the mods folder, loose textures (port/mods/mods.cpp) */
     portFlightMark("phase: preparing graphics");
+    {
+        /* port/worker_pipelines.h: the custom draws' built ahead, counted by the wait below (after the art
+           recipes: their GPU work waited behind these builds, 2.5 s to 21 s) */
+        extern void portWorkerPipelinesAhead(void);
+        portWorkerPipelinesAhead();
+    }
     portPipelineWarmupWait(); /* "Preparing graphics": every known pipeline built first */
     portReplayStartup();   /* a replay's recording or playback, asked for by the restart (replay.cpp) */
     portFlightMark("phase: the game starts");

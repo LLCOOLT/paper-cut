@@ -105,10 +105,19 @@ static void writeState(void) {
         printf("[gpu driver] can't write %s: %s\n", part, strerror(errno));
         return;
     }
-    fwrite(text, 1, n, f);
-    fflush(f);
-    fsync(fileno(f));
-    fclose(f);
+    {
+        /* (each step checked: on a full disk the write or the close fails, and the rename then put an empty file
+           over the pick, the driver forgotten, 12-13) */
+        int ok = fwrite(text, 1, n, f) == n;
+        ok = fflush(f) == 0 && ok;
+        fsync(fileno(f));
+        ok = fclose(f) == 0 && ok;
+        if (!ok) {
+            printf("[gpu driver] can't write %s (the disk full?): the pick stays as it was\n", part);
+            remove(part);
+            return;
+        }
+    }
     rename(part, path);
 }
 

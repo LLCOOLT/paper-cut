@@ -45,6 +45,8 @@ void portTextureUpscaleStart(void);
 /* The factor now (0 off, 1 2x, 2 4x), for the textures loaded from here on (the memory guard's step down,
  * port/include/port/mem_guard.h: the caches flushed after, so they load again at it). */
 void portTextureUpscaleSet(int choice);
+/* each frame: the upscaling in use follows the remake rooms' phone rule (none while they are on) */
+void portTextureUpscaleFollow(void);
 /* An RGBA8 picture (width x height) taken up 2x or 4x (factor) into out (its size times factor squared) with the
  * same filter as the game's textures: the launcher's disc banner where the disc has no larger picture
  * (port/settings/launcher_ui.cpp). */

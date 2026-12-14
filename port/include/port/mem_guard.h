@@ -41,6 +41,28 @@ int portMemGuardClosedOnScreen(void);
  * 4 GB (the guard's lowest tier, SDL_GetSystemRAM or $TTYD_MEM_GUARD_RAM, any device), or the guard has
  * stepped this run down (a memory warning, little room left, or video memory ran out). Sticky for the run. */
 int portMemGuardLow(void);
+/* A shared online battle's entry: this phone has too little memory left to load another battle now (its game then
+ * watches it from the field: statesync_battle_pc.c). 0 on a computer. */
+int portMemGuardBattleShort(void);
+
+/* the memory now, as "<n> MB in use, <m> MB left" (0 where unknown), for a flight mark; a buffer of the thread's */
+const char* portMemGuardNowText(void);
+/* this app's memory in use now (MiB, 0 unknown); the most in use since the last reset (read each frame and at each
+ * ask; reset != 0 starts a new count); this app's limit: iOS in use + left at the start ($TTYD_MEM_GUARD_LIMIT on a
+ * computer measuring a phone), Android in use + the system's available memory, else 0 (none known). The peak over
+ * the run is said at exit ("[memory] peak over the run: ...") */
+unsigned portMemGuardInUseMiB(void);
+unsigned portMemGuardPeakMiB(int reset);
+unsigned portMemGuardLimitMiB(void);
+/* What the limit is measured against (the remake rooms' memory budget, remake_perf.h): on a phone (and any device
+ * whose limit is its own) this app's memory in use, as portMemGuardInUseMiB. A computer measuring a phone
+ * ($TTYD_MEM_GUARD_LIMIT off a phone) counts what the phone would: its growth since portMemGuardBudgetStart (the
+ * first remake room's load: the computer's own start-up, 1.8 GB of drivers, pipelines and caches a phone doesn't
+ * have, left out) plus a phone's own memory in use by then ($TTYD_MEM_GUARD_PHONE_BASE, 1200 MB: an iPhone 17 Pro
+ * entering its first remake room, memory_record 11-30). Until the mark, the phone's figure alone. The peak over the
+ * run is said that way too, with the computer's own beside it. */
+unsigned portMemGuardBudgetInUseMiB(void);
+void portMemGuardBudgetStart(void);
 
 #ifdef __cplusplus
 }

@@ -1,8 +1,11 @@
 // The game as an Android app: the repo's CMake project (TTYD_BACKEND=aurora)
 // builds libmain.so, which SDL's Java activity loads. One flavor per game
-// version (jp: G8MJ01, us: G8ME01, eu: G8MP01), each its own app id, so all can
-// be installed. Build: gradle assembleJpDebug / assembleUsDebug / assembleEuDebug
-// (docs/TECHNICAL.md).
+// version (jp: G8MJ01, us: G8ME01, eu: G8MP01), each its own app id. Since 0.7.0
+// the released app is the universal one (../universal: every version's library
+// in one APK, the app id dev.ttyd.port.us), made from these flavors' release
+// libraries; a flavor's own APK is a single-version build for tests (release.py
+// --per-region). Build: gradle assembleJpDebug / assembleUsDebug / assembleEuDebug,
+// gradle :universal:assembleRelease (docs/TECHNICAL.md).
 plugins {
     id "com.android.application"
 }
@@ -12,30 +15,11 @@ def auroraDir = new File(repoRoot, "extern/aurora")
 def cmakeVersion = "3.31.6"
 def abis = (project.findProperty("ttyd.abis") ?: "arm64-v8a").toString().split(",")*.trim()
 
-// The app's version: -PTTYD_PORT_VERSION=X.Y.Z or a pre-release X.Y.Z-tag
-// (0.5.0-playtest, 0.5.1-rc2; release.py passes the release's), its name in
-// full. versionCode (X*10000 + Y*100 + Z) * 10, plus 9 for the release itself
-// and the tag's number (0 to 8) for a pre-release: each release installs over
-// its own pre-releases and over every earlier release (0.4.x were codes
-// 400-499, before the * 10). Without the property: 0.2.0, code 2 (a local
-// build); with one that doesn't parse, the build stops.
-def portVersion = (project.findProperty("TTYD_PORT_VERSION") ?: "").toString()
-def portVersionMatch = portVersion =~ /^(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?$/
-def appVersionName = "0.2.0"
-def appVersionCode = 2
-if (portVersionMatch.matches()) {
-    def suffix = portVersionMatch.group(4)
-    def pre = 9
-    if (suffix != null) {
-        def number = suffix =~ /(\d+)$/
-        pre = number.find() ? Math.min(number.group(1).toInteger(), 8) : 0
-    }
-    appVersionName = portVersion
-    appVersionCode = (portVersionMatch.group(1).toInteger() * 10000 + portVersionMatch.group(2).toInteger() * 100 +
-            (portVersionMatch.group(3) ?: "0").toInteger()) * 10 + pre
-} else if (portVersion != "") {
-    throw new GradleException("TTYD_PORT_VERSION ${portVersion}: not X.Y.Z or X.Y.Z-tag (0.5.0, 0.5.0-playtest)")
-}
+// The app's version (versionName, versionCode): ../version.gradle, shared with the universal app and the bridges.
+apply from: "../version.gradle"
+def portVersionArg = project.ext.portVersionParsed ? project.ext.portVersion : "dev"
+def appVersionName = project.ext.appVersionName
+def appVersionCode = project.ext.appVersionCode
 
 // SDL: the release Aurora builds (AURORA_SDL3_REF in extern/aurora). Its
 // archive is taken from the shared dependency cache (~/.papercut-deps/archives)
@@ -75,6 +59,18 @@ def sdlDir = new File(thirdParty, sdlName)
 def depCache = new File(System.getProperty("user.home"), ".papercut-deps/papercut-deps.cmake")
 def depCacheArgs = depCache.exists() && !System.getenv("PAPERCUT_NODEPCACHE") ?
         ["-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=" + depCache.path.replace('\\', '/')] : []
+// -Pttyd.compilerLauncher=<ccache and its options> (local builds: the shared compiler cache), for C and C++
+def launcher = (project.findProperty("ttyd.compilerLauncher") ?: "").toString()
+def launcherArgs = launcher ? ["-DCMAKE_C_COMPILER_LAUNCHER=${launcher}", "-DCMAKE_CXX_COMPILER_LAUNCHER=${launcher}"] : []
+// -Pttyd.cmakeArgs="-DA=1 -DB=2" (local builds: more CMake options, as -DTTYD_AURORA_APPLY_PATCHES=OFF over a
+// shared extern/aurora; a ttyd.cmakeArgs line in gradle.properties reaches release.py's builds too)
+launcherArgs += (project.findProperty("ttyd.cmakeArgs") ?: "").toString().split(" ").findAll { it }
+// -Pttyd.jobs=N: at most N compiles at once (and one link), for a machine that is busy with other work
+def jobs = (project.findProperty("ttyd.jobs") ?: "").toString()
+if (jobs) {
+    launcherArgs += ["-DCMAKE_JOB_POOLS=pc_compile=${jobs};pc_link=1", "-DCMAKE_JOB_POOL_COMPILE=pc_compile",
+                     "-DCMAKE_JOB_POOL_LINK=pc_link"]
+}
 // Aurora's pipeline seed (initial_pipeline_cache.db, tools/port/pipeline_cache.py): every GX pipeline the game
 // uses, built at the first start ("Preparing graphics") so no draw waits for one. Made from runs on the user's own
 // disc, so it is never committed: the APK carries it when it is there (data/initial_pipeline_cache.db, or
@@ -88,6 +84,15 @@ def preparePipelineSeed = tasks.register("preparePipelineSeed", Sync) {
     from({ pipelineSeed.exists() ? [pipelineSeed] : [] }) {
         rename { "initial_pipeline_cache.db" }
     }
+    // the start's data screen (PrepareActivity): the launcher's font and the logo, no disc (about 150 KB)
+    from(new File(repoRoot, "port/assets/fonts")) {
+        include "Fredoka-Bold.ttf", "Fredoka-Medium.ttf"
+        into "start_screen"
+    }
+    from(new File(repoRoot, "port/assets/icon/papercut-256.png")) {
+        rename { "logo.png" }
+        into "start_screen"
+    }
     into seedAssets
     doLast {
         logger.lifecycle(pipelineSeed.exists() ? "pipeline seed: ${pipelineSeed} (${pipelineSeed.length()} bytes)"
@@ -97,7 +102,10 @@ def preparePipelineSeed = tasks.register("preparePipelineSeed", Sync) {
 
 def sdlPatches = ["apply-sdl3-android-nintendo-auto-mapping.cmake", "apply-sdl3-android-security-exception.cmake"].collect {
     new File(auroraDir, "cmake/patches/${it}")
-}
+} + [
+    // the port's own (Android only): controller rumble on Android 9 to 11
+    file("sdl_patches/apply-sdl3-android-legacy-pad-rumble.cmake"),
+]
 
 def sha256Of = { File f ->
     def digest = java.security.MessageDigest.getInstance("SHA-256")
@@ -206,8 +214,9 @@ android {
                         "-DTTYD_NO_DISC_ASSETS=${project.hasProperty('noDiscAssets') ? 'ON' : 'OFF'}",
                         // the version the settings page and the update notice show
                         // (in full, a pre-release's tag too: the same as the desktop builds of the release)
-                        "-DTTYD_PORT_VERSION=${portVersionMatch.matches() ? portVersion : 'dev'}"
+                        "-DTTYD_PORT_VERSION=${portVersionArg}"
                 arguments(*depCacheArgs)
+                arguments(*launcherArgs)
                 // libmain.so, and on arm64 libadrenotools' four hook libraries beside it (a GPU driver of the
                 // player's own, port/include/port/gpu_driver.h; TtydActivity.gpuDriverHooks copies them out of the APK)
                 targets(*(["ttyd"] + (abis.every { it == "arm64-v8a" } ?
@@ -286,6 +295,10 @@ android {
         abortOnError = false
     }
 }
+
+// For the universal app (../universal/build.gradle): SDL's tree and the pipeline seed's assets folder, made here.
+ext.sdlDir = sdlDir
+ext.seedAssets = seedAssets
 
 // SDL's sources must be in place before Java compiles and before CMake configures.
 tasks.named("preBuild").configure { dependsOn prepareSdl, preparePipelineSeed }

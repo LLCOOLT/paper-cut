@@ -1,4 +1,8 @@
-/* Bloom (Graphics > Bloom, docs/PAPER_LOOKS.md): a glow around the bright
+/* A remake room's bloom is the room light's (port/settings/features/room_light.cpp): the remake's chain on its HDR
+ * frame before the tone curve (a hard luminance cut x power on the exposed light, four sizes blurred with fixed
+ * 9/13-tap binomials, combined up by MAX, added x the blend factor). Where that frame can't be drawn (no float16
+ * targets, the room light off) this one-pass disc over the 8-bit frame stands in for it.
+ * Bloom (Graphics > Bloom, docs/PAPER_LOOKS.md): a glow around the bright
  * parts of the 3D scene, drawn with the GameCube's own means between the 3D
  * cameras and the 2D one (camdrv.c camDraw, and interp_aurora.c's in-between
  * frames), so the HUD and the text stay sharp. The frame so far is copied at
@@ -126,32 +130,24 @@ static void tap(f32 x0, f32 y0, f32 x1, f32 y1) {
 }
 
 int portRemake3dVignette(float* params); /* remake_3d.cpp: the room set's vignette (0 none) */
+int portRoomLightHdrVignetted(void);       /* room_light.cpp: the HDR frame's tone step drew it (in linear light) */
 
-/* Our own vignette for a remake room whose set shows one (the textbook kind): the frame darkened by a smoothstep of
- * the distance from the middle, d = 2 |uv - 0.5| (the height scaled by params[2]: 1 round, else the screen's shape),
- * from no darkening at d = size - softness to VG_DEPTH at d = size (params[0], [1]). VG_DEPTH is ours, by eye. Drawn
- * as a grid whose corners carry the factor (GX's colour is interpolated across each cell: 32 x 18 cells keep the
- * curve smooth), multiplied into the frame. */
-static float vgDepth(void) {
-    /* ours, by eye; $TTYD_RL_VIG overrides it for tuning */
-    static float d = -1.0f;
-    if (d < 0.0f) {
-        const char* e = getenv("TTYD_RL_VIG");
-        d = e != NULL && e[0] >= '0' && e[0] <= '9' ? (float)atof(e) : 0.1f;
-    }
-    return d;
-}
-#define VG_DEPTH vgDepth()
+/* The vignette of a remake room whose set shows one, as the remake's tone pass makes it: type 0, a smoothstep of
+ * (radius - d) / softness, d the distance of the frame's uv from the middle with the height scaled by params[2] (1, or
+ * 9/16), times 1.414 (the corners about 1); any other type, the natural falloff 1 / (1 + (r falloff)^2)^2, r =
+ * |2 (uv - 0.5)| (params: radius, softness, height scale, type, falloff). Drawn as a grid whose corners carry the
+ * factor (GX's colour is interpolated across each cell: 32 x 18 cells keep the curve smooth), multiplied into the
+ * frame. The dither (off in the sets) is left out. */
 static void vignetteApply(void) {
     enum { VG_NX = 32, VG_NY = 18 };
     GXRenderModeObj* rmode;
     Mtx44 proj;
     Mtx ident;
-    float prm[3];
+    float prm[5];
     int shown, i, j, r;
     u16 w, h;
     shown = portRemake3dVignette(prm);
-    if (!shown) {
+    if (!shown || portRoomLightHdrVignetted()) {
         return;
     }
     rmode = DEMOGetRenderModeObj();
@@ -189,13 +185,19 @@ static void vignetteApply(void) {
         for (i = 0; i <= VG_NX; i++) {
             for (r = 0; r < 2; r++) {
                 const f32 u = (f32)i / VG_NX, v = (f32)(j + r) / VG_NY;
-                const f32 du = 2.0f * (u - 0.5f), dv = 2.0f * (v - 0.5f) * prm[2];
-                const f32 d = sqrtf(du * du + dv * dv);
-                f32 t = (d - (prm[0] - prm[1])) / prm[1];
                 f32 f;
                 u8 c;
-                t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
-                f = 1.0f - VG_DEPTH * t * t * (3.0f - 2.0f * t);
+                if (prm[3] < 0.5f) {
+                    const f32 du = u - 0.5f, dv = (v - 0.5f) * prm[2];
+                    const f32 d = sqrtf(du * du + dv * dv) * 1.414f;
+                    f32 t = (prm[0] - d) / prm[1];
+                    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+                    f = t * t * (3.0f - 2.0f * t);
+                } else {
+                    const f32 du = 2.0f * (u - 0.5f), dv = 2.0f * (v - 0.5f);
+                    const f32 q = sqrtf(du * du + dv * dv) * prm[4];
+                    f = 1.0f / ((1.0f + q * q) * (1.0f + q * q));
+                }
                 c = (u8)(f * 255.0f + 0.5f);
                 GXPosition3f32(u * (f32)w, v * (f32)h, -1.0f);
                 GXColor4u8(c, c, c, 0xFF);

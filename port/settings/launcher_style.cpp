@@ -213,6 +213,9 @@ void launcherPaperStyle(ImGuiStyle& s, float scale) {
   c[ImGuiCol_WindowBg] = rgba(kPaper, 0.f);
   c[ImGuiCol_ChildBg] = rgba(kPaper, 0.f);
   c[ImGuiCol_PopupBg] = rgba(kPaper);
+  // a question or a pop-up over the page (Quit Paper Cut?, What it adds): the page behind it dimmed, plainly (Dear
+  // ImGui's light grey veil all but vanished on the cream)
+  c[ImGuiCol_ModalWindowDimBg] = rgba(IM_COL32(24, 14, 34, 255), 0.55f);
   c[ImGuiCol_Border] = rgba(IM_COL32(190, 156, 116, 255));
   c[ImGuiCol_FrameBg] = rgba(IM_COL32(232, 210, 172, 255));
   c[ImGuiCol_FrameBgHovered] = rgba(IM_COL32(248, 234, 204, 255));

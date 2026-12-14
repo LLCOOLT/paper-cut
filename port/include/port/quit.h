@@ -27,6 +27,11 @@ extern "C" {
 
 /* the records above say this run ended cleanly (why: "the window closed", ...); once */
 void portQuitMark(const char* why);
+/* Windows: Paper Cut.exe's "a clean quit" event ($TTYD_QUIT_EVENT, port/windows/papercut_start.c) set (1: this run
+ * quits on purpose, so Paper Cut.exe ends with status 0 whatever the teardown's own status is: a launcher such as
+ * RecompLauncher reads any other status as a crash) or cleared (0: a handover to another program, whose own end
+ * decides). portQuitMark sets it. Elsewhere nothing. */
+void portQuitEventSet(int on);
 /* everything above, then the end (status 0); vi_aurora.c's AURORA_EXIT */
 void portQuitNow(const char* why);
 /* the Start menu's Quit (pause_quit_aurora.c): as the window's close once the memory card is idle (a save
@@ -36,6 +41,8 @@ int portQuitRequest(const char** why);
 int portQuitBusy(void);
 /* each frame begun (vi_aurora.c's portAuroraBeginFrame): a request whose card is idle, $TTYD_QUIT_AT */
 void portQuitFrame(void);
+/* "Preparing graphics" under way (1) or over (0): its frames are not counted toward $TTYD_QUIT_AT */
+void portQuitFramesPause(int on);
 
 #ifdef __cplusplus
 }

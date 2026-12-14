@@ -4,9 +4,13 @@
 // version (port/include/port/versions.h), and plays the chosen one: in this
 // executable if it is this build's version, else by starting the executable
 // of its version beside this one (ttyd-<short>, which then skips the
-// launcher). iOS apps can't start another program, so there each app plays
-// its own version and shows the others' discs as not playable here. The
-// settings' tabs (settings_ui.cpp) are here too, for what applies at start.
+// launcher). A phone's app (since 0.7.0 one app for every version, the
+// universal APK and IPA) carries every version's game as a library of its own
+// and loads one per process: another version's disc starts the app again on
+// that version's library (Android: at once; iOS: the app closes and the player
+// opens it again). A single-version phone build shows the others' discs as not
+// playable here. The settings' tabs (settings_ui.cpp) are here too, for what
+// applies at start.
 #include "port/achievements.h"
 #include "port/art_recipe.h"
 #include "port/aurora_pc.h"
@@ -14,6 +18,7 @@
 #include "port/gpu_driver.h" // (PORT_GPU_DRIVERS: the About tab's notice)
 #include "port/hd_textures.h"
 #include "port/labs.h"
+#include "port/remake_elf.h"
 #include "port/remake_music.h"
 #include "port/spm.h"
 #include "port/your_games.h"
@@ -24,6 +29,7 @@
 #include "port/pm64.h"
 #include "port/settings.h"
 #include "port/statesync.h"
+#include "port/sticker_star.h"
 #include "port/together.h"
 #include "port/save_convert.h"
 #include "port/save_files.h"
@@ -36,6 +42,7 @@
 #include "port/remake_music.h"
 #include "port/your_games.h"
 #include "settings_ui.h"
+#include "../archipelago/ttyd_ap.h" // portApLauncherFrame
 #include "mod_browse.h"
 #include "mod_manager.h" // modmgr::install (a modded disc made a mod: Make it a mod)
 #include "enhancement_presets.h"
@@ -46,6 +53,7 @@
 #include "port/mem_guard.h"
 #include "port/remake_icons.h" // (portRemakeArtFrame)
 #include "port/flight.h"
+#include "launcher_stage.h"
 #include "launcher_style.h"
 #include "launcher_brand.h"
 #include "launcher_look.h"
@@ -73,6 +81,7 @@ extern "C" int portBindingsAsking(void);        // (the same: a key or button as
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -81,11 +90,11 @@ extern "C" int portBindingsAsking(void);        // (the same: a key or button as
 #include <TargetConditionals.h>
 #endif
 #if defined(__APPLE__) && TARGET_OS_IPHONE
-#define LAUNCHER_ONE_VERSION 1 // an app can't start another program
+#define LAUNCHER_ONE_VERSION 1 // an app can't start another program: one game library per process
 #include "port/ios_pc.h" // the Documents folder, remembered paths
 #endif
 #ifdef __ANDROID__
-#define LAUNCHER_ONE_VERSION 1 // each version is an app of its own (port/android/app/build.gradle)
+#define LAUNCHER_ONE_VERSION 1 // one game library per process (port/android/universal)
 #include "port/android_pc.h"
 #endif
 #include "port/gpu_start.h"
@@ -126,7 +135,7 @@ struct Disc {
   std::vector<Level> picture;
   bool pictureTried = false;
   // its code files (main.dol, rel/*.rel) against its release's (codeCheck): -1 not checked yet, -2 can't tell,
-  // else how many differ (a modded disc: that code doesn't run in Paper Cut)
+  // else how many differ (a modded disc: its code changes don't all run in Paper Cut)
   int codeDiffer = -1;
   int codeFiles = 0;
 };
@@ -162,9 +171,10 @@ struct Launcher {
 enum { kModThenBar, kModThenPlay, kModThenContinue }; // Play anyway: the bar's play button's, Play, Continue
 
 // the Play tab's parts, in the order LT/RT (F6 on a keyboard) step through them
-enum { kSectionBar, kSectionDiscs, kSectionGames, kSectionLanguage, kSectionCount };
+enum { kSectionBar, kSectionDiscs, kSectionOffer, kSectionGames, kSectionLanguage, kSectionCount }; // (kSectionOffer: the co-op offer, only while it is up)
 
 enum { kTabPlay, kTabSettings, kTabMods, kTabAbout, kTabCount }; // (no Multiplayer tab: the game's own page)
+enum PadButton { kConfirm, kBack, kTop, kStart, kShoulders, kTriggers, kLeftFace }; // (a controller's buttons, padGlyph)
 
 // The controller in use, for its buttons' names and the confirm button:
 // Nintendo controllers confirm with A on the right (east), the others with the
@@ -192,17 +202,34 @@ bool playstationPad(SDL_GamepadType type) {
 }
 
 // A controller's button pressed: controller mode; the mouse moved or clicked:
-// pointer mode. Keyboard keys leave it as it is.
+// pointer mode. Keyboard keys leave it as it is. A press (a tap, a click) that ends controller mode does so only
+// the frame after it is let go: pointer mode changes the page's layout (the controller's prompts under it go, every
+// page grows into their room), and changed under the finger the press's release missed what it pressed
 void updateInputMode(Launcher& l) {
   ImGuiIO& io = ImGui::GetIO();
+  static bool sPointerDue = false; // (pointer mode, once the press that asked for it is over)
   for (int k = ImGuiKey_GamepadStart; k <= ImGuiKey_GamepadRStickDown; k++) {
     if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(k), false)) {
       l.pad = true;
+      sPointerDue = false;
       break;
     }
   }
-  if (io.MouseDelta.x != 0.f || io.MouseDelta.y != 0.f || ImGui::IsAnyMouseDown()) {
+  bool released = false;
+  for (int b = 0; b < ImGuiMouseButton_COUNT; b++) {
+    released = released || ImGui::IsMouseReleased(b);
+  }
+  if (l.pad && (io.MouseDelta.x != 0.f || io.MouseDelta.y != 0.f || ImGui::IsAnyMouseDown())) {
+    sPointerDue = true;
+  }
+  if (sPointerDue && !ImGui::IsAnyMouseDown() && !released) {
     l.pad = false;
+    sPointerDue = false;
+    static const bool sTell = SDL_getenv("TTYD_LAUNCHER_INPUT") != nullptr;
+    if (sTell) {
+      std::printf("[launcher] pointer mode\n"); // (tests)
+      std::fflush(stdout);
+    }
   }
   if (l.pad) {
     ImGui::SetNavCursorVisible(true);
@@ -555,8 +582,7 @@ std::string modNote(const Disc& d) {
   if (d.codeDiffer <= 0) {
     return {};
   }
-  return portTr("This disc is modded. Its gameplay changes can't run in Paper Cut; its text, art, music and maps "
-                "can.");
+  return portTr("This disc is modded. Its text, art, music and maps play, but its code changes don't run.");
 }
 
 // Before disc i plays (then: what Play anyway does after): a modded disc's notice not answered yet takes the bar
@@ -649,29 +675,59 @@ void SDLCALL folderPicked(void*, const char* const* files, int) {
     sFolderPicked = files[0];
   }
 }
+#ifdef __ANDROID__
+bool sAddTreePicking = false; // (Android: the folder picker's answer, a content:// tree, taken at the next frames)
+#endif
 void pickAddFolder() {
+#ifdef __ANDROID__
+  sAddTreePicking = portAndroidPickTree() != 0; // (SDL has no folder dialog there: Android's own picker)
+#else
   portShowOpenFolderDialog(folderPicked, nullptr, SDL_GetKeyboardFocus(), nullptr, false);
+#endif
 }
 
-// tests ($TTYD_LAUNCHER_INPUT's click: and tap:): the last item's rectangle, by a name of its own
+} // namespace
+extern "C" int portFlowsPadAttach(int n, const char* kind);    // flows_devices.cpp: a test's virtual controller
+extern "C" int portFlowsPadSet(int n, const char* keys, int down); // (its buttons pushed and let go)
+namespace {
+
+// tests ($TTYD_LAUNCHER_INPUT's click: and tap:): the last item's rectangle (or a place), by a name of its own
 std::vector<std::pair<std::string, ImRect>>& sTestItems = *new std::vector<std::pair<std::string, ImRect>>;
-void testItem(const char* name) {
+void testRect(const char* name, const ImRect& rect) {
   static const bool sOn = SDL_getenv("TTYD_LAUNCHER_INPUT") != nullptr;
   if (!sOn) {
     return;
   }
   for (auto& it : sTestItems) {
     if (it.first == name) {
-      it.second = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+      it.second = rect;
       return;
     }
   }
-  sTestItems.emplace_back(name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+  sTestItems.emplace_back(name, rect);
 }
+void testItem(const char* name) {
+  testRect(name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+}
+} // namespace
+void portLauncherTestItemHere(const char* name) { testItem(name); } // (settings_ui.h: a feature's button in a card)
+namespace {
 
 // Each frame: what was dropped or picked as a folder, added
 void takeDropped(Launcher& l) {
   std::string folder;
+#ifdef __ANDROID__
+  if (sAddTreePicking) {
+    char tree[1024];
+    const int state = portAndroidPickedTree(tree, sizeof(tree));
+    if (state != 0) {
+      sAddTreePicking = false;
+      if (state == 1) {
+        takePicked(l, tree);
+      }
+    }
+  }
+#endif
   {
     std::lock_guard<std::mutex> lock(sFolderLock);
     folder.swap(sFolderPicked);
@@ -860,6 +916,11 @@ void load(Launcher& l, const char* userPath) {
   if (l.selected < 0 && !l.discs.empty()) {
     l.selected = 0;
   }
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+  if (portIosMoveLeftDiscs()) { // (a move from an old app just now: its discs stayed in its own folder)
+    l.status = portTr("Your disc stays with the old app: add it again here.");
+  }
+#endif
 }
 
 // The executable of version v beside this one, or "" if there is none.
@@ -880,8 +941,8 @@ std::string executableOf(const PortVersionInfo* v) {
   return SDL_GetPathInfo(exe.c_str(), &info) && info.type == SDL_PATHTYPE_FILE ? exe : std::string();
 }
 
-// A phone's app, which plays its own version only (LAUNCHER_ONE_VERSION): 'a' Android, 'i' iOS; 0 a desktop,
-// which starts another version's build. $TTYD_LAUNCHER_PHONE=android or ios (tests, screenshots): a desktop
+// A phone's app, which loads one version's game per process (LAUNCHER_ONE_VERSION): 'a' Android, 'i' iOS; 0 a
+// desktop, which starts another version's build. $TTYD_LAUNCHER_PHONE=android or ios (tests, screenshots): a desktop
 // build says what that phone's app would.
 char phoneApp() {
 #if defined(__ANDROID__)
@@ -891,6 +952,34 @@ char phoneApp() {
 #else
   static const char* test = SDL_getenv("TTYD_LAUNCHER_PHONE");
   return test == nullptr ? 0 : (test[0] == 'i' || test[0] == 'I') ? 'i' : 'a';
+#endif
+}
+
+// A phone's app carries version v's game library (the universal app: every version's; a single-version build:
+// its own only), asked once per version (JNI on Android)
+bool phoneHasVersion(const PortVersionInfo* v) {
+  if (v == nullptr) {
+    return false;
+  }
+  if (v == portVersionSelf()) {
+    return true;
+  }
+#if defined(__ANDROID__) || defined(LAUNCHER_ONE_VERSION)
+  static std::vector<std::pair<const PortVersionInfo*, bool>> sKnown;
+  for (const auto& k : sKnown) {
+    if (k.first == v) {
+      return k.second;
+    }
+  }
+#ifdef __ANDROID__
+  const bool has = portAndroidHasVersion(v->shortName) != 0;
+#else
+  const bool has = portIosHasVersion(v->shortName) != 0;
+#endif
+  sKnown.emplace_back(v, has);
+  return has;
+#else
+  return false;
 #endif
 }
 
@@ -915,23 +1004,16 @@ std::string playProblem(const Disc& d) {
   if (!d.version->ported) {
     return portTrf("This is %s, which the port doesn't play.", portTr(d.version->name));
   }
-  if (const char phone = phoneApp()) {
-    // each phone app plays one version (Android: Paper Cut (US) and so on, side by side; iOS: one app a
-    // version too): which one to get for this disc, and where (the release's papercut-<release>-us-android-
-    // arm64.apk, papercut-<release>-us-ios-unsigned.ipa; a catalog such as Recompa may carry one of them only)
-    std::string tag = d.version->shortName;
-    for (char& c : tag) {
-      c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  if (phoneApp()) {
+    // the universal app (every version's library in it) plays it, by starting again on its library; a
+    // single-version build (tests, an older catalog copy) plays its own only: the release's app plays all
+    if (phoneHasVersion(d.version)) {
+      return {};
     }
     std::string why = portTrf("This disc is %s, and this app plays %s only.", portTr(d.version->name),
                               portTr(self->name));
     why += "\n\n";
-    why += phone == 'i' ? portTrf("To play it, install the %s version of Paper Cut as well: the file with -%s-ios in "
-                                  "its name, from github.com/LLCOOLT/paper-cut/releases.",
-                                  tag.c_str(), d.version->shortName)
-                        : portTrf("To play it, install Paper Cut (%s) as well: the file with -%s-android in its name, "
-                                  "from github.com/LLCOOLT/paper-cut/releases. It goes beside this app.",
-                                  tag.c_str(), d.version->shortName);
+    why += portTr("Paper Cut from github.com/LLCOOLT/paper-cut/releases plays every release in one app.");
     return why;
   }
   if (executableOf(d.version).empty()) {
@@ -939,6 +1021,40 @@ std::string playProblem(const Disc& d) {
                    d.version->shortName);
   }
   return {};
+}
+
+// A phone's app: disc d played on its version's game library, loaded by the app started again (one library a
+// process), with the disc and this process's TTYD_* environment (a Continue's save warp, the Multiplayer page),
+// as a desktop build's start of another version's executable gives them. Android starts again at once; iOS can't
+// start itself, so the app closes, its next start on that library, and the player opens it again. False when it
+// couldn't (l.status says why); else it doesn't return.
+bool startOnPhone(Launcher& l, const Disc& d) {
+  portSettingsSave(); // (the library and the last disc are written already)
+  const char* args[] = {d.path.c_str()};
+  std::printf("[launcher] %s: the app starts again on that version's game library (libmain_%s)\n", d.version->id,
+              d.version->shortName);
+  std::fflush(stdout);
+  portMarkHandedOver(); // (first: the next run may start before this one ends)
+#ifdef __ANDROID__
+  if (!portAndroidStartVersion(d.version->shortName, args, 1)) {
+    l.status = portTr("Paper Cut couldn't start again for this disc. Close it and open it again.");
+    return false;
+  }
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+  if (!portIosStartVersion(d.version->shortName, args, 1)) {
+    l.status = portTr("Paper Cut couldn't switch to this disc's release. Close it and open it again.");
+    return false;
+  }
+  portShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Paper Cut",
+                           portTrf("Paper Cut closes now to switch to %s. Open it again to play.",
+                                   portTr(d.version->name)),
+                           aurora_get_window());
+#else
+  (void)args; // (desktop: phoneApp() is false, so this is never reached)
+  return false;
+#endif
+  portEndForStarted(nullptr); // (the relauncher, or the player, starts it again; never returns)
+  return true;
 }
 
 // Plays disc i: here, or by starting its version's executable (which exits this one). False when it
@@ -957,6 +1073,9 @@ bool play(Launcher& l, int i) {
   if (d.version == portVersionSelf()) {
     l.result = d.path;
     return true;
+  }
+  if (phoneApp()) {
+    return startOnPhone(l, d);
   }
   const std::string exe = executableOf(d.version);
   const char* args[] = {exe.c_str(), d.path.c_str(), nullptr};
@@ -1138,13 +1257,14 @@ bool touchScreen() {
 // A page's paper window filling size (0: the rest of the row or column), as a child window with the
 // window drawn behind it (launcherPanel). Pair with ImGui::EndChild().
 // padY: its padding above and below (a strip, the footlights' bar: less)
-void beginCard(const char* id, ImVec2 size, float scale, float padY = 20.f, ImGuiWindowFlags flags = 0) {
+void beginCard(const char* id, ImVec2 size, float scale, float padY = 20.f, ImGuiWindowFlags flags = 0,
+               float shadow = 8.f) {
   const ImVec2 avail = ImGui::GetContentRegionAvail();
   if (size.x <= 0) {
     size.x = avail.x;
   }
   if (size.y <= 0) {
-    size.y = avail.y - 8.f * scale; // room for the window's shadow
+    size.y = avail.y - shadow * scale; // room for the window's shadow
   }
   const ImVec2 at = ImGui::GetCursorScreenPos();
   launcherPanel(ImGui::GetWindowDrawList(), at, ImVec2(at.x + size.x, at.y + size.y), scale);
@@ -1256,14 +1376,51 @@ void drawBanner(ImDrawList* dl, Disc& d, ImVec2 at, float w, float scale) {
 }
 
 // One of Your games' lines (gameLine): its name and state at the left, its buttons at the right (under them where
-// it's narrow): the main one, then What it adds / Hide; which were pressed
+// it's narrow): the main one, then What it adds; which were pressed
 struct LinePress {
   bool main = false, more = false;
+  ImVec2 mainMin, mainMax; // (the main button's place: Link...'s choice opens at it, linkChoice)
 };
+int sLinkChoiceFrame = -10; // the last frame a line's Link... choice was open (the controller's prompts: Choose, Back)
 bool sFocusLineMain = false; // the next line's main button focused (the footlights' games section asked for)
 bool sLineFocused = false;   // a line's button had the focus this frame
 bool sLineCompact = false;   // the lines one row each (the footlights' games part)
 bool sLinePhone = false;     // (and on a phone held sideways: Paper Mario 64's note left to its Settings page)
+
+// What it adds' pop-up (gameInfo) just closed: the (i) (or What it adds) that opened it gets the focus back, the next
+// frame or two (its id after "##": pm64_more); the controller's cursor shown if one opened it
+std::string sFocusInfo;
+int sFocusInfoFrame = -10;
+bool sGameInfoPad = false;
+void infoFocusBack(const char* moreId) {
+  const char* hash = std::strstr(moreId, "##");
+  if (sFocusInfo.empty() || hash == nullptr || sFocusInfo != hash + 2) {
+    return;
+  }
+  if (ImGui::GetFrameCount() - sFocusInfoFrame <= 2) {
+    ImGui::FocusItem();
+    ImGui::SetNavCursorVisible(sGameInfoPad);
+    std::printf("[launcher] your games: focus back on %s\n", hash + 2); // (tests)
+    std::fflush(stdout);
+  }
+  sFocusInfo.clear();
+}
+
+// Your games' lines laid out alike (the state under one name and beside another, the (i) and the main
+// buttons at a different place on each line): what every line of one list wants, gathered as they draw (cur) and
+// used from the list's last drawing (last): the widest main button, the widest buttons, and whether any line's state
+// needs its own row. drawPm64 starts a list (lineListStart); the stage's and the right wing's lists apart
+struct LineList {
+  float mainW = 0.f, buttonsW = 0.f;
+  bool under = false;
+};
+LineList sLineCur[2], sLineLast[2];
+int sLineSet = 0;
+void lineListStart(int set) {
+  sLineSet = set;
+  sLineLast[set] = sLineCur[set];
+  sLineCur[set] = LineList();
+}
 
 // A compact line's state mark: a green disc with a tick (linked) or a grey ring with a dash (not), a line's height
 void stateMark(ImDrawList* dl, ImVec2 c, float r, bool linked, float scale) {
@@ -1288,14 +1445,19 @@ LinePress gameLineCompact(ImDrawList* dl, float scale, float left, float width, 
   const float rowTop = ImGui::GetCursorScreenPos().y;
   const float r = ImGui::GetTextLineHeight() * 0.42f;
   stateMark(dl, ImVec2(left + r, rowTop + frameH * 0.5f), r, linked, scale);
-  const float mainW = ImGui::CalcTextSize(mainId, ImGui::FindRenderedTextEnd(mainId)).x + 34.f * scale;
+  // (every line's main button as wide as the widest of the list's, so the (i)s and the buttons stand in columns)
+  const float ownMainW = ImGui::CalcTextSize(mainId, ImGui::FindRenderedTextEnd(mainId)).x + 34.f * scale;
+  const float mainW = std::max(ownMainW, sLineLast[sLineSet].mainW);
+  sLineCur[sLineSet].mainW = std::max(sLineCur[sLineSet].mainW, ownMainW);
   const float infoW = frameH * 0.8f;
   const float nameX = left + r * 2.f + 8.f * scale;
   const float nameRoom = left + width - mainW - infoW - 14.f * scale - nameX;
-  // its state beside its name where there is room, else under it (the line's two text lines fit its button's
-  // height); a phone held sideways: the mark alone says it (and the name's tooltip)
+  // its state beside its name where every line's fits beside its own, else under it on every line (the line's two
+  // text lines fit its button's height); a phone held sideways: the mark alone says it (and the name's tooltip)
   const float lineH = ImGui::GetTextLineHeight();
-  const bool beside = ImGui::CalcTextSize(name).x + 10.f * scale + ImGui::CalcTextSize(state).x <= nameRoom;
+  const bool ownBeside = ImGui::CalcTextSize(name).x + 10.f * scale + ImGui::CalcTextSize(state).x <= nameRoom;
+  sLineCur[sLineSet].under = sLineCur[sLineSet].under || !ownBeside;
+  const bool beside = ownBeside && !sLineLast[sLineSet].under;
   const bool under = !beside && !sLinePhone && lineH * 2.f <= frameH + 4.f * scale;
   ImGui::SetCursorScreenPos(ImVec2(nameX, under ? rowTop + (frameH - lineH * 2.f) * 0.5f : rowTop + (frameH - lineH) * 0.5f));
   // a name a little too long for its room (Super Paper Mario on a phone): its letters a little narrower before it is
@@ -1333,6 +1495,10 @@ LinePress gameLineCompact(ImDrawList* dl, float scale, float left, float width, 
     p.more = ImGui::InvisibleButton("##info", ImVec2(infoW, infoW), ImGuiButtonFlags_EnableNav);
     launcherClipCheck("info");
     ImGui::PopID();
+    if (const char* hash = std::strstr(moreId, "##")) {
+      testItem(hash + 2);
+    }
+    infoFocusBack(moreId);
     const bool lit = ImGui::IsItemHovered() || ImGui::IsItemFocused();
     if (ImGui::IsItemFocused()) {
       sLineFocused = true;
@@ -1354,6 +1520,7 @@ LinePress gameLineCompact(ImDrawList* dl, float scale, float left, float width, 
   }
   ImGui::SetCursorScreenPos(ImVec2(left + width - mainW, rowTop));
   p.main = launcherOpenButton(mainId, ImVec2(mainW, frameH), scale);
+  p.mainMin = ImGui::GetItemRectMin(), p.mainMax = ImGui::GetItemRectMax();
   if (const char* hash = std::strstr(mainId, "##")) {
     testItem(hash + 2);
   }
@@ -1368,8 +1535,383 @@ LinePress gameLineCompact(ImDrawList* dl, float scale, float left, float width, 
   return p;
 }
 
+// Your games as a grid of cards (the footlights' wing: every game in sight, no scroll): two
+// columns (one where a card would be too narrow for its button), as many rows as the games shown (four at most:
+// Paper Mario 64, Super Paper Mario, Sticker Star, the remake, two rows). Each card what its line showed: the mark, the
+// name, its state, the (i) for What it adds and the main button. drawPm64 lays the grid out (cardGridStart) and each
+// gameLine draws the next card in its cell; what a line had under it (its notes, an Unlink) goes under the grid, in
+// the order of the cards. The cards share the wing's height (at most a little taller than their
+// content); a phone held sideways too short for both rows with the states drops the states (the mark says it, the
+// name's tooltip too)
+struct GamesGrid {
+  bool on = false;
+  int n = 0, cols = 2, rows = 1, i = 0;
+  float left = 0.f, top = 0.f, fullW = 0.f, cardW = 0.f, cardH = 0.f, gap = 0.f, pad = 0.f, mainW = 0.f;
+  float frameH = 0.f, infoW = 0.f; // (the cards' buttons: the main one's height, the (i)'s)
+  float afterTop = 0.f, afterH = 0.f; // what the lines had under them (their notes): a part of its own under the
+                                      // grid, scrolled by itself, so the cards never scroll out of sight
+  bool afterOpen = false;
+  float afterStart = -1.f, afterMeasured = 0.f; // (its cursor when first opened this frame, and how far it went)
+  int nameLines = 1; // the names' lines (every card alike): 2 where a name won't fit one, even a little narrower
+  bool showState = true;
+  // the card's layout, the roomiest whose rows fit: whole (the name, on two lines where it needs them, and its
+  // state; the (i) and the button along the foot); compact (a short wing, a small window: the name on one line, no
+  // state, all a little closer); tight (a phone held sideways: the (i) and one button with the
+  // mark and the game's name on it, which does what the line's main button did)
+  enum Mode { kWhole, kCompact, kTight } mode = kWhole;
+  bool stretch = true; // (a phone held upright: the page scrolls, its cards their own height)
+};
+GamesGrid sGrid;
+// how much narrower a card's name may be drawn to stay on one line (a phone held sideways: a little more, so its
+// cards keep their state line in its short wing)
+float cardNarrow() { return sLinePhone ? 0.78f : 0.85f; }
+// a card's name and state a little smaller on a phone held sideways (its buttons keep a finger's size)
+float cardTextScale() { return sLinePhone ? 0.88f : 1.f; }
+float sGridAfterH = 0.f;   // what was under the grid last frame (the lines' notes)
+float sGridNaturalH = 0.f; // the grid's own height, its cards unstretched (the upright page's room for it)
+bool sGridInView = false;  // the grid all in view last frame (its part then never scrolls: no scrollbar beside it)
+bool sCardLit[8] = {};     // a card's button hovered or focused last frame (its paper lit)
+
+// The grid laid out from the cursor, width wide, for these names (the games shown, in order)
+void cardGridStart(float scale, float width, const std::vector<const char*>& names, bool pickAgain) {
+  GamesGrid& g = sGrid;
+  const bool stretch = g.stretch;
+  g = GamesGrid();
+  g.stretch = stretch;
+  g.on = true;
+  g.n = static_cast<int>(names.size());
+  g.left = ImGui::GetCursorScreenPos().x;
+  g.top = ImGui::GetCursorScreenPos().y;
+  g.fullW = width;
+  width -= 6.f * scale; // (the cards' torn edges and the buttons' shadows clear of the window's frame)
+  const float lineH = ImGui::GetTextLineHeight() * cardTextScale();
+  const float r = lineH * 0.42f;
+  // (a phone held upright: its page scrolls and its part is as tall as the grid wants, so any height fits)
+  const float roomAll = g.stretch ? ImGui::GetContentRegionAvail().y - 2.f * scale : FLT_MAX;
+  // (the narrowest card that still holds its button's words: else one column)
+  float mainNeed = 0.f;
+  for (const char* id : {"Change", "Link", pickAgain ? "Pick again" : "Link"}) {
+    // (an open button's words without their dots, its chevron and its paper round them)
+    mainNeed = std::max(mainNeed, ImGui::CalcTextSize(portTr(id)).x + 34.f * scale);
+  }
+  float need = 0.f;
+  for (const GamesGrid::Mode mode : {GamesGrid::kWhole, GamesGrid::kCompact, GamesGrid::kTight}) {
+    g.mode = mode;
+    const bool whole = mode == GamesGrid::kWhole;
+    g.pad = (whole ? (sLinePhone ? 4.f : 7.f) : 4.f) * scale;
+    g.gap = (whole ? (sLinePhone ? 4.f : 7.f) : 4.f) * scale;
+    g.frameH = ImGui::GetFrameHeight() * (whole ? (sLinePhone ? 0.86f : 0.92f) : mode == GamesGrid::kCompact ? 0.8f : 0.86f);
+    g.infoW = g.frameH * 0.8f;
+    const float minCardW = g.pad * 2.f + g.infoW + 4.f * scale + (whole ? mainNeed : std::max(mainNeed, 60.f * scale));
+    g.cols = g.n >= 2 && (width - g.gap) * 0.5f >= minCardW ? 2 : 1;
+    g.rows = (g.n + g.cols - 1) / g.cols;
+    g.cardW = (width - g.gap * static_cast<float>(g.cols - 1)) / static_cast<float>(g.cols);
+    g.mainW = g.cardW - g.pad * 2.f - g.infoW - 4.f * scale;
+    g.nameLines = 1;
+    if (whole) {
+      const float nameRoom = g.cardW - g.pad * 2.f - r * 2.f - 6.f * scale;
+      for (const char* name : names) {
+        if (ImGui::CalcTextSize(name).x * cardTextScale() * cardNarrow() > nameRoom) {
+          g.nameLines = 2;
+        }
+      }
+    }
+    const float rows = static_cast<float>(g.rows);
+    // (whole cards leave what is under the grid its room, two lines of it at least; smaller ones fit by themselves,
+    // what is under them scrolled in its own part)
+    const float afterNeed = sGridAfterH > 0.f ? g.gap + std::min(sGridAfterH, lineH * 2.f + 4.f * scale) : 0.f;
+    auto fits = [&](float h) { return h * rows + g.gap * (rows - 1.f) + (whole ? afterNeed : 0.f) <= roomAll; };
+    if (whole) {
+      const float under = (sLinePhone ? 2.f : 5.f) * scale; // (the name and state over the foot's buttons)
+      const float withState = g.pad * 2.f + lineH * static_cast<float>(g.nameLines + 1) + under + g.frameH;
+      const float without = g.pad * 2.f + lineH * static_cast<float>(g.nameLines) + under + g.frameH;
+      g.showState = fits(withState) || !fits(without);
+      need = g.showState ? withState : without;
+      if (fits(need) || g.n < 2) {
+        break;
+      }
+    } else {
+      g.showState = false;
+      need = mode == GamesGrid::kCompact ? g.pad * 2.f + lineH + 2.f * scale + g.frameH : g.pad * 2.f + g.frameH;
+      if (fits(need) || mode == GamesGrid::kTight) {
+        break;
+      }
+    }
+  }
+  const float rows = static_cast<float>(g.rows);
+  g.cardH = need;
+  sGridNaturalH = g.cardH * rows + g.gap * (rows - 1.f);
+  if (g.stretch && g.mode != GamesGrid::kTight && sGridAfterH <= 0.f) {
+    // (nothing under the grid: the wing's height shared, the cards a little taller, never lanky)
+    g.cardH = std::max(g.cardH, std::min((roomAll - g.gap * (rows - 1.f)) / rows,
+                                         g.cardH * (g.mode == GamesGrid::kWhole ? 1.4f : 1.3f)));
+  }
+  const float gridH = g.cardH * rows + g.gap * (rows - 1.f);
+  // (nothing under the grid: no gap after it either, so a grid stretched to the wing's height ends inside it)
+  const bool under = sGridAfterH > 0.f;
+  g.afterTop = g.top + gridH + (under ? g.gap : 0.f);
+  // (what is under the grid: the rest of the wing, at least two lines of it when there is something)
+  const float rest = g.top + ImGui::GetContentRegionAvail().y - g.afterTop;
+  g.afterH = under ? std::max(rest, lineH * 2.f + 4.f * scale) : std::max(rest, 1.f);
+  sGridInView = g.stretch && !under && gridH <= ImGui::GetContentRegionAvail().y + 0.5f;
+  if (ImGui::GetFrameCount() > 30) {
+    // (tests: the grid's layout, and whether it is all in sight without a scroll, logged when they change, once the
+    // launcher's first frames have laid it out)
+    static std::string sSaid;
+    char said[200];
+    std::snprintf(said, sizeof(said), "%d cards, %d columns, %d rows, card %.0fx%.0f, %s%s", g.n, g.cols, g.rows,
+                  g.cardW, g.cardH, gridH <= ImGui::GetContentRegionAvail().y + 0.5f ? "all in view" : "scrolls",
+                  g.mode == GamesGrid::kTight     ? ", tight"
+                  : g.mode == GamesGrid::kCompact ? ", compact"
+                  : g.showState                   ? ""
+                                                  : ", states in the marks");
+    if (sSaid != said) {
+      sSaid = said;
+      std::printf("[launcher] your games grid: %s\n", said);
+      std::fflush(stdout);
+    }
+  }
+}
+
+// Under the grid: its own part opened (a card's notes and sheet go there), or closed again
+void cardGridAfter(bool open) {
+  GamesGrid& g = sGrid;
+  if (g.afterOpen) {
+    g.afterMeasured = std::max(g.afterMeasured, ImGui::GetCursorPosY() - g.afterStart); // (what it holds, as it closes)
+    ImGui::EndChild();
+    g.afterOpen = false;
+  }
+  if (open) {
+    ImGui::SetCursorScreenPos(ImVec2(g.left, g.afterTop));
+    ImGui::BeginChild("yg_after", ImVec2(g.fullW, g.afterH), ImGuiChildFlags_None);
+    g.afterOpen = true;
+    if (g.afterStart < 0.f) {
+      g.afterStart = ImGui::GetCursorPosY();
+    }
+  }
+}
+
+// The grid done: what was under it measured for the next frame, the cursor under all of it
+void cardGridEnd() {
+  GamesGrid& g = sGrid;
+  if (!g.on) {
+    return;
+  }
+  cardGridAfter(false);
+  sGridAfterH = g.afterMeasured;
+  ImGui::SetCursorScreenPos(ImVec2(g.left, g.afterTop + g.afterH));
+  ImGui::Dummy(ImVec2(0, 0)); // (the wing's content reaches the foot of what is under the grid)
+  g.on = false;
+}
+
+// One card of the grid, in the next cell: its paper (green-tinted once linked), the mark and the name, its state
+// under the name, and along its foot the (i) (What it adds) and the main button
+LinePress gameCard(ImDrawList* dl, float scale, const char* name, const char* state, bool linked, const char* mainId,
+                   const char* moreId, bool sparkle) {
+  GamesGrid& g = sGrid;
+  LinePress p;
+  cardGridAfter(false); // (the last card's notes and sheet went under the grid)
+  dl = ImGui::GetWindowDrawList();
+  const int i = g.i++;
+  const int col = i % g.cols, row = i / g.cols;
+  const ImVec2 a(g.left + static_cast<float>(col) * (g.cardW + g.gap), g.top + static_cast<float>(row) * (g.cardH + g.gap));
+  const ImVec2 b(a.x + g.cardW, a.y + g.cardH);
+  const bool lit = i < 8 && sCardLit[i];
+  const bool whole = g.mode == GamesGrid::kWhole, tight = g.mode == GamesGrid::kTight;
+  const float frameH = g.frameH;
+  const float infoW = g.infoW;
+  const float textScale = cardTextScale();
+  const float lineH = ImGui::GetTextLineHeight() * textScale;
+  const float r = lineH * 0.42f;
+  // the paper
+  launcherStrip(dl, a, b, scale, linked ? IM_COL32(214, 240, 206, 255) : IM_COL32(255, 250, 238, 255));
+  dl->AddRect(a, b, lit ? IM_COL32(190, 140, 40, 230) : IM_COL32(86, 66, 52, 110), 4.f * scale, 0,
+              lit ? std::max(1.5f, 2.2f * scale) : std::max(1.f, 1.2f * scale));
+  // a name in room wide from x, y: whole, a little narrower, on two lines where the card has them, else cut short
+  auto drawName = [&](float x, float y, float room, int lines, float minNarrow) {
+    const float natW = ImGui::CalcTextSize(name).x;
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kInk));
+    if (natW <= room) {
+      ImGui::TextUnformatted(name);
+    } else if (natW * minNarrow <= room) {
+      const float fs = ImGui::GetFontSize() * (room / natW);
+      dl->AddText(ImGui::GetFont(), fs, ImVec2(x, y + (lineH - fs) * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), name);
+      ImGui::Dummy(ImVec2(room, lineH));
+    } else if (lines == 2) {
+      ImGui::PushTextWrapPos(x + room - ImGui::GetWindowPos().x); // (the wrap is in the window's coordinates)
+      ImGui::TextUnformatted(name);
+      ImGui::PopTextWrapPos();
+    } else {
+      ImGui::TextUnformatted(fit(name, room).c_str());
+    }
+    ImGui::PopStyleColor();
+  };
+  if (!tight) {
+    // the mark and the name (its state in a tooltip), on the card's first line(s); its state under them
+    ImGui::SetWindowFontScale(textScale);
+    const float nameX = a.x + g.pad + r * 2.f + 6.f * scale;
+    const float textRight = b.x - g.pad;
+    const float nameRoom = textRight - nameX - (sparkle ? 16.f * scale : 0.f);
+    const float namesH = lineH * static_cast<float>(g.nameLines);
+    const float headH = whole ? namesH + (g.showState ? lineH : 0.f) : lineH;
+    // (the name and state centred over the foot)
+    const float headTop = a.y + std::max(g.pad, (g.cardH - g.pad - frameH - headH) * 0.5f);
+    const float topY = headTop + (headH - namesH - (g.showState ? lineH : 0.f)) * 0.5f;
+    const float natW = ImGui::CalcTextSize(name).x;
+    const int ownLines =
+        natW * cardNarrow() > nameRoom && g.nameLines >= 2 && ImGui::CalcTextSize(name, nullptr, false, nameRoom).y <= lineH * 2.f + 1.f
+            ? 2
+            : 1;
+    stateMark(dl, ImVec2(a.x + g.pad + r, topY + namesH * 0.5f), r, linked, scale);
+    if (sparkle) {
+      launcherSparkle(dl, ImVec2(textRight - 8.f * scale, topY + lineH * 0.5f), 5.f * scale, kGold);
+    }
+    drawName(nameX, topY + (namesH - lineH * static_cast<float>(ownLines)) * 0.5f, nameRoom, ownLines,
+             whole ? cardNarrow() : 0.75f);
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("%s: %s", name, state);
+    }
+    if (g.showState) {
+      ImGui::SetCursorScreenPos(ImVec2(nameX, topY + namesH));
+      const std::string shown = fit(state, textRight - nameX);
+      if (linked) {
+        ImGui::TextColored(ImVec4(0.22f, 0.50f, 0.25f, 1.f), "%s", shown.c_str());
+      } else {
+        ImGui::TextDisabled("%s", shown.c_str());
+      }
+      if (ImGui::IsItemHovered() && shown != state) {
+        ImGui::SetTooltip("%s: %s", name, state);
+      }
+    }
+    ImGui::SetWindowFontScale(1.f);
+  }
+  // along its foot the i (What it adds, a round paper button) and the main button (tight: the card's one button, its
+  // mark and name on it)
+  const float footY = b.y - g.pad - frameH;
+  bool cardLit = false;
+  auto focusLog = [&](const char* what) {
+    // (tests: the card reached, and by what: a controller's or the keyboard's focus, the pointer's hover)
+    static std::string sLast;
+    char said[160];
+    std::snprintf(said, sizeof(said), "card %d (row %d, column %d) %s %s: %s", i + 1, row + 1, col + 1, what,
+                  ImGui::IsItemFocused() ? "focused" : "hovered", name);
+    if (sLast != said) {
+      sLast = said;
+      std::printf("[launcher] your games %s\n", said);
+      std::fflush(stdout);
+    }
+  };
+  if (moreId != nullptr) {
+    ImGui::SetCursorScreenPos(ImVec2(a.x + g.pad, footY + (frameH - infoW) * 0.5f));
+    ImGui::PushID(moreId);
+    p.more = ImGui::InvisibleButton("##info", ImVec2(infoW, infoW), ImGuiButtonFlags_EnableNav);
+    launcherClipCheck("info");
+    ImGui::PopID();
+    if (const char* hash = std::strstr(moreId, "##")) {
+      testItem(hash + 2);
+    }
+    infoFocusBack(moreId);
+    const bool on = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+    if (ImGui::IsItemFocused()) {
+      sLineFocused = true;
+    }
+    if (on) {
+      cardLit = true;
+      focusLog("What it adds");
+    }
+    const ImVec2 c((ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f,
+                   (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f);
+    dl->AddCircleFilled(c, infoW * 0.5f, on ? IM_COL32(254, 228, 160, 255) : IM_COL32(250, 242, 222, 255));
+    dl->AddCircle(c, infoW * 0.5f, IM_COL32(86, 66, 52, 255), 0, std::max(1.5f, 2.f * scale));
+    ImFont* f = gLauncherFonts.heading;
+    const float fs = infoW * 0.62f;
+    const ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0.f, "i");
+    dl->AddText(f, fs, ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f), kInk, "i");
+    if (on) {
+      launcherPoint(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", portTr("What it adds"));
+      }
+    }
+  }
+  const float mainX = a.x + g.pad + (moreId != nullptr ? infoW + 4.f * scale : 0.f);
+  ImGui::SetCursorScreenPos(ImVec2(mainX, footY));
+  const ImVec2 mainSize(b.x - g.pad - mainX, frameH);
+  if (tight) {
+    // the one button: its words the game's name (its mark at its left), its id the main button's (what it does: in
+    // its tooltip)
+    const char* hash = std::strstr(mainId, "##");
+    p.main = launcherButton(hash != nullptr ? hash : mainId, mainSize, scale);
+    p.mainMin = ImGui::GetItemRectMin(), p.mainMax = ImGui::GetItemRectMax();
+    const ImVec2 bmin = ImGui::GetItemRectMin(), bmax = ImGui::GetItemRectMax();
+    const float cy = (bmin.y + bmax.y) * 0.5f;
+    const float markR = lineH * 0.38f;
+    stateMark(dl, ImVec2(bmin.x + 8.f * scale + markR, cy), markR, linked, scale);
+    const float nx = bmin.x + 14.f * scale + markR * 2.f;
+    const float room = bmax.x - 8.f * scale - nx;
+    const float natW = ImGui::CalcTextSize(name).x;
+    ImFont* font = ImGui::GetFont();
+    const float full = ImGui::GetFontSize();
+    if (natW * 0.75f <= room) {
+      // one line, a little narrower where it must be
+      const float fs = natW > room ? full * (room / natW) : full;
+      dl->AddText(font, fs, ImVec2(nx, cy - fs * 0.5f), kInk, name);
+    } else {
+      // two smaller lines, broken at the last space that lets the first fit (each cut short only if still too long)
+      const float fs = std::min(full * 0.78f, (bmax.y - bmin.y - 4.f * scale) * 0.5f);
+      const std::string all(name);
+      size_t cut = std::string::npos;
+      for (size_t sp = all.find(' '); sp != std::string::npos; sp = all.find(' ', sp + 1)) {
+        if (font->CalcTextSizeA(fs, FLT_MAX, 0.f, all.substr(0, sp).c_str()).x <= room) {
+          cut = sp;
+        }
+      }
+      const float k = full / fs; // (fit() measures at the page's size)
+      const std::string l1 = cut != std::string::npos ? all.substr(0, cut) : fit(all, room * k);
+      const std::string l2 = cut != std::string::npos ? fit(all.substr(cut + 1), room * k) : std::string();
+      if (l2.empty()) {
+        dl->AddText(font, fs, ImVec2(nx, cy - fs * 0.5f), kInk, l1.c_str());
+      } else {
+        dl->AddText(font, fs, ImVec2(nx, cy - fs), kInk, l1.c_str());
+        dl->AddText(font, fs, ImVec2(nx, cy), kInk, l2.c_str());
+      }
+    }
+    if (ImGui::IsItemHovered()) {
+      const char* end = hash != nullptr ? hash : mainId + std::strlen(mainId);
+      ImGui::SetTooltip("%s: %s (%.*s)", name, state, static_cast<int>(end - mainId), mainId);
+    }
+  } else {
+    p.main = launcherOpenButton(mainId, mainSize, scale);
+    p.mainMin = ImGui::GetItemRectMin(), p.mainMax = ImGui::GetItemRectMax();
+  }
+  if (const char* hash = std::strstr(mainId, "##")) {
+    testItem(hash + 2);
+  }
+  if (sFocusLineMain) {
+    ImGui::FocusItem(); // (the footlights' games section asked for: the first card's button)
+    ImGui::SetNavCursorVisible(true);
+    sFocusLineMain = false;
+  }
+  if (ImGui::IsItemFocused()) {
+    sLineFocused = true;
+  }
+  if (ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)) {
+    cardLit = true;
+    focusLog("main button");
+  }
+  if (i < 8) {
+    sCardLit[i] = cardLit || ImGui::IsMouseHoveringRect(a, b);
+  }
+  cardGridAfter(true); // (the line's notes and sheet: under the grid)
+  return p;
+}
+
 LinePress gameLine(ImDrawList* dl, float scale, float left, float width, const char* name, const char* state,
                    bool linked, const char* mainId, const char* moreId, bool sparkle) {
+  if (sGrid.on) {
+    return gameCard(dl, scale, name, state, linked, mainId, moreId, sparkle);
+  }
   if (sLineCompact) {
     return gameLineCompact(dl, scale, left, width, name, state, linked, mainId, moreId);
   }
@@ -1377,10 +1919,20 @@ LinePress gameLine(ImDrawList* dl, float scale, float left, float width, const c
     return ImGui::CalcTextSize(id, ImGui::FindRenderedTextEnd(id)).x + 44.f * scale;
   };
   const float gap = 10.f * scale;
-  const float buttonsW = buttonW(mainId) + (moreId != nullptr ? gap + buttonW(moreId) : 0.f);
+  // (every line's buttons the same widths, the widest of the list's, and every line on one row or every line on
+  // two: one layout for all, the main buttons and What it adds in columns)
+  const float ownMainW = buttonW(mainId);
+  const float mainW = std::max(ownMainW, sLineLast[sLineSet].mainW);
+  sLineCur[sLineSet].mainW = std::max(sLineCur[sLineSet].mainW, ownMainW);
+  const float ownMoreW = moreId != nullptr ? buttonW(moreId) : 0.f;
+  const float moreW = std::max(ownMoreW, sLineLast[sLineSet].buttonsW);
+  sLineCur[sLineSet].buttonsW = std::max(sLineCur[sLineSet].buttonsW, ownMoreW);
+  const float buttonsW = mainW + (moreId != nullptr ? gap + moreW : 0.f);
   const float nameW = ImGui::CalcTextSize(name).x + (state[0] ? 12.f * scale + ImGui::CalcTextSize(state).x : 0.f) +
                       (sparkle ? 20.f * scale : 0.f);
-  const bool oneRow = nameW + 16.f * scale + buttonsW <= width;
+  const bool ownOneRow = nameW + 16.f * scale + buttonsW <= width;
+  sLineCur[sLineSet].under = sLineCur[sLineSet].under || !ownOneRow;
+  const bool oneRow = ownOneRow && !sLineLast[sLineSet].under;
   const float rowTop = ImGui::GetCursorScreenPos().y;
   const float frameH = ImGui::GetFrameHeight();
   const float textY = oneRow ? rowTop + (frameH - ImGui::GetTextLineHeight()) * 0.5f : rowTop;
@@ -1402,7 +1954,8 @@ LinePress gameLine(ImDrawList* dl, float scale, float left, float width, const c
   ImGui::SetCursorScreenPos(oneRow ? ImVec2(left + width - buttonsW, rowTop)
                                    : ImVec2(left, ImGui::GetItemRectMax().y + 6.f * scale));
   LinePress p;
-  p.main = launcherOpenButton(mainId, ImVec2(0, 0), scale);
+  p.main = launcherOpenButton(mainId, ImVec2(mainW, 0), scale);
+  p.mainMin = ImGui::GetItemRectMin(), p.mainMax = ImGui::GetItemRectMax();
   if (const char* hash = std::strstr(mainId, "##")) {
     testItem(hash + 2);
   }
@@ -1416,7 +1969,11 @@ LinePress gameLine(ImDrawList* dl, float scale, float left, float width, const c
   }
   if (moreId != nullptr) {
     ImGui::SameLine(0, gap);
-    p.more = launcherButton(moreId, ImVec2(0, 0), scale);
+    p.more = launcherButton(moreId, ImVec2(moreW, 0), scale);
+    if (const char* hash = std::strstr(moreId, "##")) {
+      testItem(hash + 2);
+    }
+    infoFocusBack(moreId);
     if (ImGui::IsItemFocused()) {
       sLineFocused = true;
     }
@@ -1424,47 +1981,241 @@ LinePress gameLine(ImDrawList* dl, float scale, float left, float width, const c
   return p;
 }
 
-// frames left to scroll to a What it adds just opened ($TTYD_LAUNCHER_YG_MORE's, open from the start: kept in sight
-// while the test adds its disc, which lays the card out again)
-int sSheetOpened = SDL_getenv("TTYD_LAUNCHER_YG_MORE") != nullptr ? 100000 : 0;
-
-// What a game adds, opened under its line: a gold-tinted sheet round what body() draws
-template <typename Body> void moreSheet(ImDrawList* dl, float scale, float left, float width, Body body) {
-  const float pad = 4.f * scale;
-  ImGui::Dummy(ImVec2(0, 4.f * scale));
-  const float cardTop = ImGui::GetCursorScreenPos().y;
-  dl->ChannelsSplit(2);
-  dl->ChannelsSetCurrent(1);
-  ImGui::Indent(10.f * scale);
-  ImGui::Dummy(ImVec2(0, 2.f * scale));
-  body();
-  ImGui::Dummy(ImVec2(0, 4.f * scale));
-  ImGui::Unindent(10.f * scale);
-  // (just opened: the card scrolled to show all of it, under the discs' list; for a few frames, while the
-  // card's height settles)
-  if (sSheetOpened > 0) {
-    ImGui::SetScrollHereY(1.f);
-    sSheetOpened--;
+// $TTYD_LAUNCHER_YG_SHOW (tests, screenshots): Your games scrolled to the top of the view it is in, from here (a
+// phone held upright has it below the fold: its still showed the disc card alone)
+void ygShow() {
+  static const bool sShow = SDL_getenv("TTYD_LAUNCHER_YG_SHOW") != nullptr;
+  if (!sShow) {
+    return;
   }
-  dl->ChannelsSetCurrent(0);
-  dl->AddRectFilled(ImVec2(left - pad, cardTop), ImVec2(left + width + pad, ImGui::GetCursorScreenPos().y),
-                    IM_COL32(246, 196, 69, 46), 8.f * scale);
-  dl->AddRect(ImVec2(left - pad, cardTop), ImVec2(left + width + pad, ImGui::GetCursorScreenPos().y),
-              IM_COL32(190, 140, 40, 140), 8.f * scale, 0, std::max(1.f, 1.5f * scale));
-  dl->ChannelsMerge();
+  ImGui::SetScrollFromPosY(ImGui::GetCursorScreenPos().y - ImGui::GetWindowPos().y, 0.f);
+  static bool sSaid = false;
+  if (!sSaid) {
+    sSaid = true;
+    std::printf("[launcher] your games scrolled into view\n");
+    std::fflush(stdout);
+  }
+}
+
+// What a game adds (a card's (i), a line's What it adds): a pop-up over the page in the launcher's own look (as Quit
+// Paper Cut?), the page behind it dimmed and left where it was, the game's name heading what body() draws, buttons()
+// along its foot beside Close. Its room is the stage inside the screen's safe area, over the controller's prompts
+// (sPopupMin, sPopupMax: the launcher's frame sets them); its words scroll inside it where they are taller than that (a phone). Touch, mouse, keyboard and
+// controller alike: the (i) opens it (a tap, a click, Enter or A; sGameInfoOpen) and the focus goes into it, on
+// Close; Close, B, Escape, the mouse's back or a press outside it closes it, and the focus goes back to the (i)
+// (infoFocusBack). The right stick and Page Up/Down scroll its words. One at a time, by a fixed id (the same from a
+// card, a line or the page under the discs); true once it is closed. (tests: items yg_info_close and yg_info_outside,
+// a place on the dimmed page outside it)
+const ImGuiID kGameInfoId = ImHashStr("yg_info");
+bool sGameInfoOpen = false;  // opened at its next drawing
+int sGameInfoFrame = -10;    // the last frame it was open (the controller's prompts: Choose, Close)
+ImVec2 sPopupMin, sPopupMax; // its room this frame
+template <typename Body, typename Buttons>
+bool gameInfo(const char* title, float scale, bool pad, Body body, Buttons buttons) {
+  static int sFocusFirst = 0; // (frames left to put the focus on Close: its first frames lay the rows out)
+  bool justOpened = false;
+  if (sGameInfoOpen) {
+    sGameInfoOpen = false;
+    ImGui::OpenPopupEx(kGameInfoId);
+    sFocusFirst = 3;
+    justOpened = true;
+    sGameInfoPad = pad;
+  }
+  if (!ImGui::IsPopupOpen(kGameInfoId, ImGuiPopupFlags_None)) {
+    return true;
+  }
+  // its room, a margin inside it; as wide as reads well, never wider than the room
+  const ImVec2 screen = ImGui::GetIO().DisplaySize;
+  const bool roomSet = sPopupMax.x > sPopupMin.x && sPopupMax.y > sPopupMin.y;
+  const float margin = 10.f * scale;
+  const ImVec2 lo((roomSet ? sPopupMin.x : 0.f) + margin, (roomSet ? sPopupMin.y : 0.f) + margin);
+  const ImVec2 hi((roomSet ? sPopupMax.x : screen.x) - margin, (roomSet ? sPopupMax.y : screen.y) - margin);
+  const float w = std::max(160.f * scale, std::min(hi.x - lo.x, 560.f * scale));
+  const float maxH = std::max(120.f * scale, hi.y - lo.y);
+  const ImVec2 padding(std::min(22.f * scale, w * 0.05f), (maxH < 320.f * scale ? 10.f : 16.f) * scale);
+  ImGui::SetNextWindowPos(ImVec2((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSizeConstraints(ImVec2(w, 0.f), ImVec2(w, maxH));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
+  const bool shown = ImGui::BeginPopupEx(kGameInfoId, ImGuiWindowFlags_Modal | ImGuiWindowFlags_NoMove |
+                                                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar |
+                                                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
+                                                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  ImGui::PopStyleVar();
+  if (!shown) {
+    return false;
+  }
+  sGameInfoFrame = ImGui::GetFrameCount();
+  ImGuiWindow* win = ImGui::GetCurrentWindow();
+  launcherHeading(title, scale);
+  // the words: as tall as they are, up to the room left over the Close row (its height as last drawn); past that
+  // they scroll, the pop-up itself never
+  static float sTailH = 0.f;
+  const float tailH = sTailH > 0.f ? sTailH : ImGui::GetTextLineHeight() + 16.f * scale + ImGui::GetStyle().ItemSpacing.y * 3.f;
+  const float used = ImGui::GetCursorScreenPos().y - win->Pos.y;
+  const float bodyMax = std::max(ImGui::GetTextLineHeight() * 2.f, maxH - used - tailH - padding.y - 1.f);
+  ImGui::SetNextWindowSizeConstraints(ImVec2(0.f, 0.f), ImVec2(FLT_MAX, bodyMax));
+  ImGui::BeginChild("##yg_info_body", ImVec2(0.f, 0.f),
+                    ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_NavFlattened);
+  body();
+  if (ImGui::GetScrollMaxY() > 0.f) {
+    // (a controller's right stick, the keyboard's Page Up and Page Down: the words scrolled, as the wheel and a finger)
+    const float stick = ImGui::GetKeyData(ImGuiKey_GamepadRStickDown)->AnalogValue -
+                        ImGui::GetKeyData(ImGuiKey_GamepadRStickUp)->AnalogValue;
+    float dy = std::fabs(stick) > 0.2f ? stick * ImGui::GetTextLineHeight() * 18.f * ImGui::GetIO().DeltaTime : 0.f;
+    if (ImGui::IsKeyPressed(ImGuiKey_PageDown)) {
+      dy += ImGui::GetWindowHeight() * 0.8f;
+    } else if (ImGui::IsKeyPressed(ImGuiKey_PageUp)) {
+      dy -= ImGui::GetWindowHeight() * 0.8f;
+    }
+    if (dy != 0.f) {
+      ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + dy, 0.f, ImGui::GetScrollMaxY()));
+    }
+  }
+  ImGui::EndChild();
+  const float tailTop = ImGui::GetCursorScreenPos().y;
+  ImGui::Spacing();
+  // the bottom row, always in sight: the game's buttons from the left (on more lines where they don't all fit),
+  // Close at the right of their last line, level with it, or under it at the right where that line has no room
+  // (with a controller, the prompts under the stage say B closes it too: drawPrompts)
+  const char* closeLabel = portTrLabel("Close##yg_info_close");
+  static float sCloseW = 0.f, sCloseH = 0.f; // (its size as last drawn)
+  const float closeW =
+      sCloseW > 0.f ? sCloseW : ImGui::CalcTextSize(closeLabel, ImGui::FindRenderedTextEnd(closeLabel)).x + 44.f * scale;
+  const float closeH = sCloseH > 0.f ? sCloseH : ImGui::GetFrameHeight();
+  const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+  buttons();
+  const ImVec2 lastMin = ImGui::GetItemRectMin(), last = ImGui::GetItemRectMax(); // (the last button's)
+  if (last.x + 10.f * scale + closeW <= right) {
+    // (its foot level with the line's; a taller Close never reaching above the line, over the words or the line
+    // before)
+    ImGui::SetCursorScreenPos(ImVec2(right - closeW, std::max(lastMin.y, last.y - closeH)));
+  } else {
+    ImGui::SetCursorScreenPos(ImVec2(right - closeW, ImGui::GetCursorScreenPos().y));
+  }
+  const bool close = launcherButton(closeLabel, ImVec2(0, 0), scale, LauncherButton::Primary);
+  testItem("yg_info_close");
+  ImGui::SetItemDefaultFocus(); // (where the focus goes as it opens: Close)
+  sCloseW = ImGui::GetItemRectSize().x;
+  sCloseH = ImGui::GetItemRectSize().y;
+  ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, std::max(ImGui::GetCursorScreenPos().y, last.y)));
+  ImGui::Dummy(ImVec2(0.f, 4.f * scale)); // (the buttons' torn edges and shadows inside it, never cut off)
+  sTailH = ImGui::GetCursorScreenPos().y - tailTop;
+  if (sFocusFirst > 0) {
+    ImGui::FocusItem(); // (a controller's and the keyboard's focus starts on Close)
+    ImGui::SetNavCursorVisible(pad);
+    sFocusFirst--;
+  }
+  // (not on the frame it opened: that press opened it)
+  const bool inside = ImGui::IsMouseHoveringRect(win->Pos, ImVec2(win->Pos.x + win->Size.x, win->Pos.y + win->Size.y), false);
+  const bool outside = !justOpened && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !inside;
+  const bool back = !justOpened && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(3));
+  testRect("yg_info_outside", ImRect(ImVec2(0.f, 0.f), win->Pos)); // (above and left of it: the dimmed page)
+  if (close || outside || back) {
+    ImGui::CloseCurrentPopup();
+  }
+  ImGui::EndPopup();
+  return !ImGui::IsPopupOpen(kGameInfoId, ImGuiPopupFlags_None);
+}
+
+// Link... (or Change...) of a game that takes a file or a folder (Super Paper Mario, Sticker Star): a small choice
+// right at its button, a pop-up over the page (never under the cards), kept on screen: the file (its kinds named)
+// or the folder. Every platform alike: Android's file picker can't pick a folder, so the button can't open one
+// picker for both. Touch, mouse, keyboard and controller: the focus starts on the file; A, Enter, a click or a tap
+// chooses; B, Escape, the mouse's back or a press outside closes it (drawPrompts: Choose and Back). Logged as the
+// lines' presses are. id: the line's ("spm_link": its pop-up "###spm_link_ask", items spm_link_file, _folder).
+enum class LinkChoice { None, File, Folder };
+LinkChoice linkChoice(const char* id, const char* game, bool linked, const LinePress& p, const char* fileKinds,
+                      const char* folderLabel, bool pad, float scale) {
+  static std::string sOpen; // (the line whose choice is open)
+  static bool sFocusFirst = false;
+  static ImVec2 sSize; // (its size last frame: placed by it)
+  const char* verb = linked ? "Change..." : "Link...";
+  char popup[64];
+  std::snprintf(popup, sizeof(popup), "###%s_ask", id);
+  if (p.main) {
+    ImGui::OpenPopup(popup);
+    sOpen = id;
+    sFocusFirst = true;
+    sSize = ImVec2(0, 0);
+    std::printf("[launcher] %s: %s (a file or a folder)\n", game, verb);
+    std::fflush(stdout);
+    launcherSound(LauncherSound::Turn);
+  }
+  if (!ImGui::IsPopupOpen(popup)) {
+    if (sOpen == id) {
+      sOpen.clear(); // (closed without a choice: B, Escape, a press outside)
+      std::printf("[launcher] %s: %s closed\n", game, verb);
+      std::fflush(stdout);
+      launcherSound(LauncherSound::Back);
+    }
+    return LinkChoice::None;
+  }
+  sLinkChoiceFrame = ImGui::GetFrameCount();
+  char fileId[64], folderId[64];
+  std::snprintf(fileId, sizeof(fileId), "%s_file", id);
+  std::snprintf(folderId, sizeof(folderId), "%s_folder", id);
+  const std::string file = std::string(portTrf("A file (%s)...", fileKinds)) + "###" + fileId;
+  const std::string folder = std::string(portTr(folderLabel)) + "###" + folderId;
+  // its place: under the button where it fits, else over it; inside the screen's edges either way
+  const float inner = 10.f * scale, margin = 8.f * scale, gap = 4.f * scale;
+  const auto labelW = [&](const std::string& s) {
+    return ImGui::CalcTextSize(s.c_str(), ImGui::FindRenderedTextEnd(s.c_str())).x + 44.f * scale;
+  };
+  const float buttonW = std::max({labelW(file), labelW(folder), p.mainMax.x - p.mainMin.x});
+  const ImVec2 want(std::max(sSize.x, buttonW + 2.f * inner),
+                    std::max(sSize.y, 2.f * ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y + 2.f * inner));
+  const ImVec2 screen = ImGui::GetIO().DisplaySize;
+  float x = p.mainMin.x, y = p.mainMax.y + gap;
+  if (y + want.y > screen.y - margin) {
+    y = p.mainMin.y - gap - want.y;
+  }
+  x = std::max(margin, std::min(x, screen.x - margin - want.x));
+  y = std::max(margin, std::min(y, screen.y - margin - want.y));
+  ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(inner, inner));
+  const bool shown = ImGui::BeginPopup(popup, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                                  ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize);
+  ImGui::PopStyleVar();
+  if (!shown) {
+    return LinkChoice::None;
+  }
+  ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow()); // (over the cards and their sheets, always)
+  const bool pickFile = launcherOpenButton(file.c_str(), ImVec2(buttonW, 0), scale);
+  testItem(fileId);
+  if (sFocusFirst) {
+    ImGui::FocusItem(); // (a controller's and the keyboard's focus starts here)
+    ImGui::SetNavCursorVisible(pad);
+    sFocusFirst = false;
+  }
+  const bool pickFolder = launcherOpenButton(folder.c_str(), ImVec2(buttonW, 0), scale);
+  testItem(folderId);
+  const bool back = ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(3);
+  sSize = ImGui::GetWindowSize();
+  if (pickFile || pickFolder || back) {
+    ImGui::CloseCurrentPopup();
+  }
+  ImGui::EndPopup();
+  if (pickFile || pickFolder) {
+    sOpen.clear();
+    std::printf("[launcher] %s: %s (%s picker)\n", game, verb, pickFile ? "file" : "folder");
+    std::fflush(stdout);
+    return pickFile ? LinkChoice::File : LinkChoice::Folder;
+  }
+  return LinkChoice::None;
 }
 
 // Your games, under the discs: the same games, words and links as the Settings page's Your games
 // (port/settings/features/your_games.cpp), through each link's own pickers (nothing is linked here by itself): a
-// line each for Paper Mario 64 (docs/ROM_LINK.md, pm64_link.cpp), Super Paper Mario (spm_link.cpp) and the
-// remake's folder (music.cpp), the last two where the Settings page shows them (their Labs). Each line: its name and
+// line each for Paper Mario 64 (docs/ROM_LINK.md, pm64_link.cpp), Super Paper Mario (spm_link.cpp), Sticker Star
+// (ss_link.cpp; PORT_STICKER_STAR) and the remake's folder (music.cpp), the last three where the Settings page shows
+// them (their switches). Each line: its name and
 // state, Link... (its picker; Paper Mario 64: Link <file> for a ROM found in the user folder or Downloads, so a
-// controller alone does it) or Change... once linked, and What it adds, which opens what linking unlocks under it
-// (Paper Mario 64's with Settings and, while nothing is linked, Don't show again, which takes its sparkle away).
+// controller alone does it) or Change... once linked, and What it adds, which opens what linking unlocks in a pop-up
+// over the page (gameInfo; Paper Mario 64's with Settings and, while nothing is linked, Don't show again, which takes its sparkle away).
 // Turn on all Paper Mario 64 content?, once a ROM is linked, is a card over the stage (launcher_onboard.h). Its
 // height into l.pm64H for the list above. wing: the footlights' right wing (drawGamesWing), its own heading above and
-// the language in the left wing: the lines alone. Super Paper Mario and the remake show once linked too (Add a game
-// links them whatever their Labs).
+// the language in the left wing: the lines alone. Super Paper Mario, Sticker Star and the remake show once linked too
+// (Add a game links them whatever their Labs).
 void drawPm64(Launcher& l, float scale, bool wing = false) {
   const float top = ImGui::GetCursorScreenPos().y;
   const char* said = portPm64LinkPoll(); // (a ROM picked or dropped is linked here)
@@ -1473,17 +2224,27 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
   const float left = ImGui::GetCursorScreenPos().x;
   const float width = ImGui::GetContentRegionAvail().x;
   const bool spmShown = portLabOn("spm_link") || portSpmLinked();
-  const bool remakeShown = portLabOn("remake_music") || portRemakeMusicFolder()[0] != '\0';
-  // the line whose What it adds is open (0 Paper Mario 64, 1 Super Paper Mario, 2 the remake; -1 none);
-  // $TTYD_LAUNCHER_YG_MORE (tests, screenshots): that one open at the start
+#if PORT_STICKER_STAR
+  const bool ssShown = portLabOn("ss_link") || portSsLinked();
+#else
+  const bool ssShown = false; // (stashed, port/include/port/labs.h: no line)
+#endif
+  const bool remakeShown = portLabOn("remake_music") || portRemakeMusicFolder()[0] != '\0' ||
+                           portRemakeFolderNotFound()[0] != '\0';
+  // the game whose What it adds is open, a pop-up over the page (gameInfo; 0 Paper Mario 64, 1 Super Paper Mario, 2
+  // the remake, 3 Sticker Star; -1 none); $TTYD_LAUNCHER_YG_MORE (tests, screenshots): that one open at the start
   static int sMore = [] {
     const char* e = SDL_getenv("TTYD_LAUNCHER_YG_MORE");
-    return e != nullptr ? std::atoi(e) : -1;
+    const int game = e != nullptr ? std::atoi(e) : -1;
+    sGameInfoOpen = game >= 0;
+    return game;
   }();
+  lineListStart(wing ? 1 : 0);
   if (!wing) {
     ImGui::Dummy(ImVec2(0, 4.f * scale));
     const float lineY = ImGui::GetCursorScreenPos().y;
     dl->AddLine(ImVec2(left, lineY), ImVec2(left + width, lineY), IM_COL32(86, 66, 52, 90), std::max(1.f, 1.5f * scale));
+    ygShow(); // (tests: Your games under the discs, scrolled to)
     ImGui::Dummy(ImVec2(0, 6.f * scale));
     ImGui::TextUnformatted(portTr("Your games"));
     ImGui::Dummy(ImVec2(0, 2.f * scale));
@@ -1492,19 +2253,57 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
   auto buttonW = [&](const char* id) {
     return ImGui::CalcTextSize(id, ImGui::FindRenderedTextEnd(id)).x + 44.f * scale;
   };
-  static char sMoreIds[3][128];
+  // a button beside the last where it fits in the part it is in (What it adds' pop-up), else under it
+  auto beside = [&](const char* id) {
+    if (ImGui::GetItemRectMax().x + gap + buttonW(id) <= ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x) {
+      ImGui::SameLine(0, gap);
+    }
+  };
+  static const char* const kMoreIds[4] = {"pm64_more", "spm_more", "remake_more", "ss_more"};
+  static char sMoreIds[4][128];
   auto moreId = [&](int game, const char* id) {
-    std::snprintf(sMoreIds[game], sizeof(sMoreIds[game]), "%s##%s", portTr(sMore == game ? "Hide" : "What it adds"),
-                  id);
+    std::snprintf(sMoreIds[game], sizeof(sMoreIds[game]), "%s##%s", portTr("What it adds"), id);
     return sMoreIds[game];
   };
-  auto toggle = [&](int game) {
-    sMore = sMore == game ? -1 : game;
-    sSheetOpened = sMore == game ? 8 : 0;
-    launcherSound(sMore == game ? LauncherSound::Turn : LauncherSound::Back);
+  auto openInfo = [&](int game) {
+    sMore = game;
+    sGameInfoOpen = true;
+    std::printf("[launcher] your games: What it adds %d opened\n", game); // (tests)
+    std::fflush(stdout);
+    launcherSound(LauncherSound::Turn);
   };
+  // game's What it adds, while it is the one open; once closed (Close, B, a press outside, Settings), the focus back
+  // on its (i)
+  auto info = [&](int game, const char* title, auto body, auto buttons) {
+    if (sMore != game || !gameInfo(title, scale, l.pad, body, buttons)) {
+      return;
+    }
+    sMore = -1;
+    sFocusInfo = kMoreIds[game];
+    sFocusInfoFrame = ImGui::GetFrameCount();
+    std::printf("[launcher] your games: What it adds %d closed\n", game); // (tests)
+    std::fflush(stdout);
+    launcherSound(LauncherSound::Back);
+  };
+  if (wing) {
+    // the wing: Your games as a grid of cards (cardGridStart), every game in sight
+    std::vector<const char*> names = {portTr("Paper Mario 64")};
+    if (spmShown) {
+      names.push_back(portTr("Super Paper Mario"));
+    }
+    if (ssShown) {
+      names.push_back(portTr("Sticker Star"));
+    }
+    if (remakeShown) {
+      names.push_back(portTr("The remake"));
+    }
+    cardGridStart(scale, width, names,
+                  remakeShown && portRemakeMusicFolder()[0] == 0 && portRemakeFolderNotFound()[0] != 0);
+  }
+  // (in What it adds' pop-up: it closes as the Settings tab opens)
   auto settingsButton = [&](const char* id, const char* tab) {
     if (launcherButton(portTrLabel(id), ImVec2(0, 0), scale)) {
+      ImGui::CloseCurrentPopup();
       portSettingsShowTab(tab);
       l.wantTab = kTabSettings;
       launcherSound(LauncherSound::Select);
@@ -1514,11 +2313,15 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
   {
     // (tests: each game's line and its state, logged when they change)
     static std::string sLogged;
-    char lines[160];
-    std::snprintf(lines, sizeof(lines), "Paper Mario 64 %s, Super Paper Mario %s, the remake %s",
+    char lines[200];
+    std::snprintf(lines, sizeof(lines), "Paper Mario 64 %s, Super Paper Mario %s, Sticker Star %s, the remake %s",
                   v != PM64_NONE ? "linked" : "not linked",
                   !spmShown ? "hidden" : portSpmLinked() ? "linked" : "not linked",
-                  !remakeShown ? "hidden" : portRemakeMusicFolder()[0] ? "linked" : "not linked");
+                  !ssShown ? "hidden" : portSsLinked() ? "linked" : "not linked",
+                  !remakeShown                      ? "hidden"
+                  : portRemakeMusicFolder()[0]      ? "linked"
+                  : portRemakeFolderNotFound()[0]   ? "not found"
+                                                    : "not linked");
     if (sLogged != lines) {
       sLogged = lines;
       std::printf("[launcher] your games: %s\n", lines);
@@ -1539,7 +2342,8 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
       // name in the line's state (a label is never cut off mid-word)
       char label[300];
       std::snprintf(label, sizeof(label), portTr("Link %s"), fileName(found).c_str());
-      const bool named = ImGui::CalcTextSize(label).x <= std::max(70.f * scale, width * 0.2f) + ImGui::CalcTextSize(portTr("Link %s")).x;
+      const bool named = sGrid.on ? ImGui::CalcTextSize(label).x + 34.f * scale <= sGrid.mainW // (a card: its button's room)
+                                  : ImGui::CalcTextSize(label).x <= std::max(70.f * scale, width * 0.2f) + ImGui::CalcTextSize(portTr("Link %s")).x;
       foundPlain = !named;
       mainId = std::string(named ? label : portTr("Link")) + "##pm64_found";
     } else {
@@ -1565,26 +2369,23 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
       l.pm64Focus = l.pad;
     }
     if (p.more) {
-      toggle(0);
+      openInfo(0);
     }
     if (l.pm64Focus && v != PM64_NONE) {
       l.pm64Focus = false; // (the Link button it was on is Change... now, in the same place)
     }
-    if (sMore == 0) {
-      moreSheet(dl, scale, left, width, [&] {
+    {
+      info(0, portTr("Paper Mario 64"), [&] {
         launcherPm64CardBody(scale, false, false);
-        ImGui::Dummy(ImVec2(0, 2.f * scale));
-        // Settings > Games and mods > Paper Mario 64: link and partners
-        settingsButton("Settings##pm64_settings", "Games and mods/Paper Mario 64: link and partners");
+      }, [&] { // (the bottom row's buttons, Close at their right)
+        // Settings > Games and mods > Paper Mario 64
+        settingsButton("Settings##pm64_settings", "Games and mods/Paper Mario 64");
         if (card) {
           const char* hide = portTrLabel("Don't show again##pm64_card_hide");
-          if (ImGui::GetItemRectMax().x + gap + buttonW(hide) <= left + width) {
-            ImGui::SameLine(0, gap);
-          }
+          beside(hide);
           if (launcherButton(hide, ImVec2(0, 0), scale)) {
             launcherPm64CardHide();
-            sMore = -1;
-            launcherSound(LauncherSound::Back);
+            ImGui::CloseCurrentPopup();
           }
         }
       });
@@ -1611,7 +2412,9 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
   // ---- Super Paper Mario ----
   if (spmShown) {
     portSpmLinkWork(); // (its pickers' answers taken, as the Settings page does each frame it shows)
-    ImGui::Dummy(ImVec2(0, (sLineCompact ? 0.f : 4.f) * scale));
+    if (!sGrid.on) {
+      ImGui::Dummy(ImVec2(0, (sLineCompact ? 0.f : 4.f) * scale));
+    }
     const bool linked = portSpmLinked() != 0;
     char state[128];
     if (linked) {
@@ -1623,50 +2426,170 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
     const LinePress p =
         gameLine(dl, scale, left, width, portTr("Super Paper Mario"), state, linked,
                  portTrLabel(linked ? "Change...##spm_pick" : "Link...##spm_pick"), moreId(1, "spm_more"), false);
-    if (p.main) {
-      portSpmLinkPickFile(); // (an RVZ or WIA file; a folder Dolphin extracted from What it adds)
+    // Link...: its two forms at the button, linkChoice (an RVZ or WIA file, or the folder Dolphin extracted), on
+    // every platform. It once opened the file picker alone, and Android's can't pick a folder; before that,
+    // Android's opened What it adds, which an already open sheet (under the cards, out of sight on a handheld) left
+    // doing nothing.
+    switch (linkChoice("spm_link", "Super Paper Mario", linked, p, ".rvz, .wia", "An extracted folder...", l.pad,
+                       scale)) {
+    case LinkChoice::File:
+      portSpmLinkPickFile();
+      break;
+    case LinkChoice::Folder:
+      portSpmLinkPickFolder();
+      break;
+    case LinkChoice::None:
+      break;
     }
     if (p.more) {
-      toggle(1);
+      openInfo(1);
     }
     if (const char* outcome = portSpmLinkOutcome(); outcome[0] != '\0' && !linked) {
       note(portTr(outcome));
     }
-    if (sMore == 1) {
-      moreSheet(dl, scale, left, width, [&] {
+    {
+      info(1, portTr("Super Paper Mario"), [&] {
         ImGui::TextWrapped("%s", portTr("Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as"));
         ImGui::TextWrapped("%s", portTr("With the Pixls in the partners' places, each Pixl uses that partner's field "
                                         "abilities and moves."));
         note(portTr("Your own Super Paper Mario: a folder you extracted from your own disc with Dolphin, or an RVZ "
                     "or WIA file of it. It's read on this device only; nothing from it is copied, uploaded or shared. "
                     "A plain .iso or .wbfs file can't be used: its game data is encrypted."));
-        ImGui::Dummy(ImVec2(0, 2.f * scale));
+      }, [&] { // (the bottom row's buttons, Close at their right)
         if (launcherOpenButton(portTrLabel("Choose a folder...##spm_folder"), ImVec2(0, 0), scale)) {
           portSpmLinkPickFolder();
         }
-        const char* yg = portTrLabel("Your games##spm_settings");
-        if (ImGui::GetItemRectMax().x + gap + buttonW(yg) <= left + width) {
-          ImGui::SameLine(0, gap);
+        {
+          // (the file's picker here too, beside the folder's, as Link... on the line)
+          const char* file = portTrLabel("Choose an RVZ or WIA file...##spm_file");
+          beside(file);
+          if (launcherOpenButton(file, ImVec2(0, 0), scale)) {
+            portSpmLinkPickFile();
+          }
         }
-        settingsButton("Your games##spm_settings", "Your games");
+        if (linked) {
+          // (as Sticker Star's line: Unlink here too)
+          const char* un = portTrLabel("Unlink##spm_unlink");
+          beside(un);
+          if (launcherButton(un, ImVec2(0, 0), scale)) {
+            std::printf("[launcher] Super Paper Mario: Unlink\n");
+            std::fflush(stdout);
+            portSpmLinkUnlinkNow();
+            launcherSound(LauncherSound::Back);
+          }
+        }
+        // (as Paper Mario 64's line: Settings, on the game's own page, Games and mods > Super Paper Mario)
+        const char* yg = portTrLabel("Settings##spm_settings");
+        beside(yg);
+        settingsButton("Settings##spm_settings", "Games and mods/Super Paper Mario");
       });
     }
   }
 
+  // ---- Sticker Star (as Super Paper Mario's line: Link...'s choice of a file or a folder on the line, both pickers,
+  // Unlink and Settings in What it adds; a pick that can't be used, an encrypted or damaged file, said under it) ----
+#if PORT_STICKER_STAR
+  if (ssShown) {
+    portSsLinkWork(); // (its pickers' answers taken, as the Settings page does each frame it shows)
+    if (!sGrid.on) {
+      ImGui::Dummy(ImVec2(0, (sLineCompact ? 0.f : 4.f) * scale));
+    }
+    const bool linked = portSsLinked() != 0;
+    char state[128];
+    if (linked) {
+      std::snprintf(state, sizeof(state), portTr("Linked (%s)"),
+                    portTr(portSsRegion()[0] != '\0' ? portSsRegion() : "release unknown"));
+    } else {
+      std::snprintf(state, sizeof(state), "%s", portTr("Not linked"));
+    }
+    const LinePress p =
+        gameLine(dl, scale, left, width, portTr("Sticker Star"), state, linked,
+                 portTrLabel(linked ? "Change...##ss_pick" : "Link...##ss_pick"), moreId(3, "ss_more"), false);
+    // (as Super Paper Mario's: its two forms at the button, a decrypted .3ds, .cci or .cia file or its RomFS folder)
+    switch (linkChoice("ss_link", "Sticker Star", linked, p, ".3ds, .cci, .cia", "A RomFS folder...", l.pad, scale)) {
+    case LinkChoice::File:
+      portSsLinkPickFile();
+      break;
+    case LinkChoice::Folder:
+      portSsLinkPickFolder();
+      break;
+    case LinkChoice::None:
+      break;
+    }
+    if (p.more) {
+      openInfo(3);
+    }
+    if (const char* outcome = portSsLinkOutcome(); outcome[0] != '\0' && !linked) {
+      note(portTr(outcome));
+    }
+    {
+      info(3, portTr("Sticker Star"), [&] {
+        ImGui::TextWrapped("%s", portTr("Kersti beside Mario, its bosses and Things in Star Haven, its foes' looks "
+                                        "and its music"));
+        note(portTr("Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci or .cia file made from your own "
+                    "game, or the RomFS folder you extracted from it. It's read on this device only; nothing from it "
+                    "is copied, uploaded or shared. An encrypted file can't be used, and Paper Cut never asks for "
+                    "keys."));
+      }, [&] { // (the bottom row's buttons, Close at their right)
+        if (launcherOpenButton(portTrLabel("Choose a RomFS folder...##ss_folder"), ImVec2(0, 0), scale)) {
+          portSsLinkPickFolder();
+        }
+        {
+          // (the file's picker here too, beside the folder's, as Link... on the line)
+          const char* file = portTrLabel("Choose a .3ds or .cia file...##ss_file");
+          beside(file);
+          if (launcherOpenButton(file, ImVec2(0, 0), scale)) {
+            portSsLinkPickFile();
+          }
+        }
+        if (linked) {
+          const char* un = portTrLabel("Unlink##ss_unlink");
+          beside(un);
+          if (launcherButton(un, ImVec2(0, 0), scale)) {
+            std::printf("[launcher] Sticker Star: Unlink\n");
+            std::fflush(stdout);
+            portSsLinkUnlinkNow();
+            launcherSound(LauncherSound::Back);
+          }
+        }
+        // (as the others: Settings, on the game's own page, Games and mods > Sticker Star)
+        const char* yg = portTrLabel("Settings##ss_settings");
+        beside(yg);
+        settingsButton("Settings##ss_settings", "Games and mods/Sticker Star");
+      });
+    }
+  }
+#endif
+
   // ---- the remake ----
+  {
+    // tests: $TTYD_REMAKE_PICK with no folder linked: its picker pressed once by itself, as Your games' page does
+    // (your_games.cpp autoPickRemake; music.cpp answers it, taken below)
+    static bool sAutoPicked = false;
+    if (!sAutoPicked && SDL_getenv("TTYD_REMAKE_PICK") != nullptr && portRemakeMusicFolder()[0] == '\0') {
+      sAutoPicked = true;
+      portRemakeLinkPick();
+    }
+  }
   if (remakeShown) {
     portRemakeLinkTake(0); // (its picker's answer taken, as the Settings page does)
-    ImGui::Dummy(ImVec2(0, (sLineCompact ? 0.f : 4.f) * scale));
+    if (!sGrid.on) {
+      ImGui::Dummy(ImVec2(0, (sLineCompact ? 0.f : 4.f) * scale));
+    }
     const bool linked = portRemakeMusicFolder()[0] != '\0';
-    const char* state = portTr(linked ? "Linked" : "Not linked");
+    // (a folder kept from before that can't be used now: never read, shown as not found, Pick again or Unlink)
+    const bool notFound = !linked && portRemakeFolderNotFound()[0] != '\0';
+    const char* state = portTr(linked ? "Linked" : notFound ? "Not found" : "Not linked");
     const LinePress p = gameLine(dl, scale, left, width, portTr("The remake"), state, linked,
-                                 portTrLabel(linked ? "Change...##remake_pick" : "Link...##remake_pick"),
+                                 portTrLabel(linked     ? "Change...##remake_pick"
+                                             : notFound ? "Pick again...##remake_pick"
+                                                        : "Link...##remake_pick"),
                                  moreId(2, "remake_more"), false);
     if (p.main) {
       portRemakeLinkPick();
     }
     if (p.more) {
-      toggle(2);
+      openInfo(2);
     }
     if (const char* error = portRemakeLinkPickError(); error[0] != '\0') {
       note(error);
@@ -1678,22 +2601,44 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
       portRemakeMusicCheck(&c);
       if (c.state == PORT_REMAKE_UNREADABLE || c.state == PORT_REMAKE_UNSUPPORTED ||
           (linked && c.state != PORT_REMAKE_OK && c.state != PORT_REMAKE_NO_FOLDER)) {
-        note(portTr(portRemakeLinkStatus()));
+        const char* status = portRemakeLinkStatus();
+        note(portTr(status));
+        {
+          static std::string sToldStatus; // (tests: the note under the row, logged when it changes)
+          if (sToldStatus != status) {
+            sToldStatus = status;
+            std::printf("[launcher] the remake folder's note: %s\n", status);
+            std::fflush(stdout);
+          }
+        }
+        // a folder that can't be used (not found, nothing of the remake's in it): unlinked here too, so
+        // the player never needs the Settings page (or a working start) to be rid of it
+        const bool useless = notFound || c.state == PORT_REMAKE_UNREADABLE ||
+                             (c.state == PORT_REMAKE_NO_MUSIC && rtRemakeVersion() == RT_REMAKE_NONE);
+        if (useless) {
+          if (launcherButton(portTrLabel("Unlink##remake_unlink"), ImVec2(0, 0), scale)) {
+            std::printf("[launcher] the remake folder: Unlink\n");
+            portRemakeMusicSetFolder(nullptr);
+            launcherSound(LauncherSound::Back);
+          }
+        }
       }
     }
-    if (sMore == 2) {
-      moreSheet(dl, scale, left, width, [&] {
+    {
+      info(2, portTr("The remake"), [&] {
         ImGui::TextWrapped("%s", portTr("The remake's rules need nothing linked. Its look, icons and music need your "
                                         "remake folder."));
         note(portTr("The folder you extracted from your own copy of the remake. It must be your own copy, extracted "
                     "by you."));
         note(portTr("Paper Cut only reads the files there, on this device: nothing is decrypted, copied, shared or "
                     "downloaded, and packed game files are never opened."));
-        ImGui::Dummy(ImVec2(0, 2.f * scale));
-        settingsButton("Your games##remake_settings", "Your games");
+      }, [&] { // (the bottom row's buttons, Close at their right)
+        settingsButton("Settings##remake_settings", "Games and mods/Remake"); // (the game's own page, as the others)
       });
     }
   }
+
+  cardGridEnd();
 
   // the player's translations (docs/TRANSLATIONS.md): the choice, Add a translation patch..., its progress (the
   // footlights: under the discs, drawLanguage)
@@ -1733,7 +2678,8 @@ void drawLibrary(Launcher& l, float scale, bool stacked) {
     const char* label = d.version != nullptr ? portTr(d.version->label) : (d.exists ? portTr("Not the game") : portTr("Missing"));
     ImGui::PushID(static_cast<int>(i));
     // (a phone's app plays its own version only: another's disc greyed, its details say which app plays it)
-    const bool playable = d.version == self || (d.version != nullptr && d.version->ported && !phoneApp());
+    const bool playable = d.version == self ||
+                          (d.version != nullptr && d.version->ported && (!phoneApp() || phoneHasVersion(d.version)));
     const bool chosen = launcherRow("##disc", l.selected == static_cast<int>(i), rowH, scale);
     if (l.focusList && l.selected == static_cast<int>(i)) {
       ImGui::FocusItem(); // not SetKeyboardFocusHere, which would also press it
@@ -1829,7 +2775,33 @@ void drawLibrary(Launcher& l, float scale, bool stacked) {
 // not taken yet, offered before the game (the game's file menu offers it too). A free file takes it at once;
 // a file in use only after a second press (its save stays in Save files). Not now: the next launch asks
 // again; Don't ask again: let go. Without a memory card yet, only the game's file menu offers it.
+bool sCoopFocusWanted = false; // LT/RT stepped to the offer: its first file takes the focus
+bool sCoopFocused = false;    // one of its buttons has the focus this frame
+// tests: the last item as a test item, and (the controller's focus) a line when it takes the focus, with whether it
+// is wholly in sight in its window
+void coopItem(const char* name) {
+  testItem(name);
+  sCoopFocused = sCoopFocused || ImGui::IsItemFocused();
+  static const bool sOn = SDL_getenv("TTYD_LAUNCHER_INPUT") != nullptr;
+  static std::string sLast;
+  if (sOn && ImGui::IsItemFocused() && sLast != name) {
+    sLast = name;
+    const ImRect r(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    const ImGuiWindow* w = ImGui::GetCurrentWindow();
+    const bool inSight = r.Min.y >= w->InnerClipRect.Min.y - 1.f && r.Max.y <= w->InnerClipRect.Max.y + 1.f;
+    std::printf("[launcher] co-op offer focus: %s %s\n", name, inSight ? "in sight" : "OUT OF SIGHT");
+    std::fflush(stdout);
+  }
+}
+bool sSidewaysPhone = false; // a phone held sideways: the desktop's Play page at a smaller scale (draw), its middle centred
+bool sUpright = false; // the stacked page is drawing its disc card: the offer takes the room the picture would
+int sStickTest = 0;
+float sCoopScrollY = 0.f, sCoopScrollMax = 0.f; // (the middle's scroll, for the tests' scroll? line)
+
+float sCoopH = 0.f; // the co-op offer's height as last drawn (0: not offered): the middle makes room for it
+
 void drawCoopCopy(float buttonWidth, float indent, float scale) {
+  sCoopH = 0.f;
   static Uint64 sAt;
   static bool sPending;
   static std::vector<unsigned char> sImage(PORT_CARD_SLOT_SIZE);
@@ -1852,10 +2824,16 @@ void drawCoopCopy(float buttonWidth, float indent, float scale) {
     return;
   }
   char text[256];
+  const float offerTop = ImGui::GetCursorScreenPos().y;
+  struct OfferHeight { // (its height, kept on every way out of the function)
+    float top;
+    ~OfferHeight() { sCoopH = ImGui::GetCursorScreenPos().y - top; }
+  } offerHeight{offerTop};
   ImGui::Spacing();
   ImGui::Spacing();
   std::snprintf(text, sizeof(text), portTr("Keep your co-op save with %s?"), sHost);
   launcherHeading(text, scale);
+  testItem("coop_head");
   note(portTr("Your adventure together, as the host's game last kept it: put it into one of your files to play on "
               "alone."));
   for (int i = 0; i < 4; i++) {
@@ -1871,8 +2849,16 @@ void drawCoopCopy(float buttonWidth, float indent, float scale) {
     }
     label += "##coopcopy" + std::to_string(i);
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + indent);
-    if (launcherButton(label.c_str(), ImVec2(buttonWidth - indent, 0), scale,
-                       !card.info[i].valid ? LauncherButton::Primary : LauncherButton::Normal)) {
+    if (i == 0 && sCoopFocusWanted) {
+      ImGui::SetKeyboardFocusHere(); // (LT/RT came to the offer: its first file)
+      sCoopFocusWanted = false;
+    }
+    const bool picked = launcherButton(label.c_str(), ImVec2(buttonWidth - indent, 0), scale,
+                                       !card.info[i].valid ? LauncherButton::Primary : LauncherButton::Normal);
+    coopItem(("coop_file" + std::to_string(i)).c_str());
+    if (picked) {
+      std::printf("[launcher] co-op offer: File %d chosen\n", i + 1);
+      std::fflush(stdout);
       if (card.info[i].valid && sConfirm != i) {
         sConfirm = i; // (never over a save without asking)
         continue;
@@ -1892,12 +2878,29 @@ void drawCoopCopy(float buttonWidth, float indent, float scale) {
     }
   }
   ImGui::SetCursorPosX(ImGui::GetCursorPosX() + indent);
-  if (launcherButton(portTrLabel("Not now##coopcopy"), ImVec2(0, 0), scale)) {
+  const bool later = launcherButton(portTrLabel("Not now##coopcopy"), ImVec2(0, 0), scale);
+  coopItem("coop_later");
+  if (later) {
+    std::printf("[launcher] co-op offer: Not now chosen\n");
+    std::fflush(stdout);
     portCoopCopyLater();
     sConfirm = -1;
   }
-  ImGui::SameLine();
-  if (launcherButton(portTrLabel("Don't ask again##coopcopy"), ImVec2(0, 0), scale)) {
+  {
+    // (side by side only where both fit the offer's width; else the second under the first)
+    auto w = [&](const char* t) { return ImGui::CalcTextSize(t, ImGui::FindRenderedTextEnd(t)).x + 52.f * scale; };
+    if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + w(portTrLabel("Don't ask again##coopcopy")) <=
+        ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x) {
+      ImGui::SameLine();
+    } else {
+      ImGui::SetCursorPosX(ImGui::GetCursorPosX() + indent);
+    }
+  }
+  const bool never = launcherButton(portTrLabel("Don't ask again##coopcopy"), ImVec2(0, 0), scale);
+  coopItem("coop_never");
+  if (never) {
+    std::printf("[launcher] co-op offer: Don't ask again chosen\n");
+    std::fflush(stdout);
     portCoopCopyDone();
     sPending = false;
     sConfirm = -1;
@@ -2013,8 +3016,9 @@ void drawModAsk(Launcher& l, float scale) {
   testItem("mod_back");
   ImGui::Spacing();
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextWrapped("%s", portTr("Make it a mod: keeps those as a mod for your own disc. Play anyway: plays this disc "
-                                  "as it is. Either way, the gameplay changes stay out."));
+  ImGui::TextWrapped("%s", portTr("Make it a mod: keeps its files and brings in its data changes (enemy stats, items, "
+                                  "shops, scripts) and the code tweaks Paper Cut knows; what can't apply is listed on "
+                                  "the mod's card. Play anyway: plays this disc's files, not its code changes."));
   ImGui::PopStyleColor();
   if (make || anyway || back) {
     ImGui::CloseCurrentPopup();
@@ -2313,12 +3317,16 @@ bool settingCombo(const char* label, const char* id, float width, Launcher* focu
 }
 
 
-// The language, the Play page's row over the bar, always in sight: the menus' language, the game's
-// text language (where this build reads another release's text) and the player's translation side by side (each under
+// The language, the Play page's row over the bar, always in sight: the game's text language (where this build reads
+// another release's text; the menus follow it) and the player's translation side by side (each under
 // the last where they don't fit), then Add a translation patch... (and a patch's progress) beside them, except on a
 // short stage (a phone held sideways: Add a game... takes a patch too)
+void drawSetupLine(float scale);    // (the setup page's, below)
+float setupLineWidth(float scale);
+
 void drawLanguage(Launcher& l, float scale, ImVec2 size, bool shortStage) {
-  beginPart("language", size, scale, 6.f, 4.f);
+  // (sized to the row each frame: nothing to scroll, no scrollbar beside it)
+  beginPart("language", size, scale, 6.f, 4.f, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
   const float top = ImGui::GetCursorScreenPos().y;
   const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
   const float comboW = std::clamp(ImGui::GetContentRegionAvail().x * 0.13f, (shortStage ? 100.f : 110.f) * scale, 190.f * scale);
@@ -2330,38 +3338,83 @@ void drawLanguage(Launcher& l, float scale, ImVec2 size, bool shortStage) {
   };
   auto groupW = [&](const char* label) { return ImGui::CalcTextSize(portTr(label)).x + 8.f * scale + comboW; };
   ImGui::PushID("language");
-  settingCombo("Menu language", "menu_language", comboW, &l);
+  // (the menus' language isn't here since 0.7.0: its Auto follows the text language, and a language picked for the
+  // menus stays theirs, Settings > General > Language)
+  bool textShown = false;
   if (std::strcmp(PORT_GAME_ID, "G8MJ01") != 0) { // (the JP build reads no other release's text)
-    besideFits(groupW("Text language"));
-    settingCombo("Text language", "text_language", comboW);
+    textShown = settingCombo("Text language", "text_language", comboW, &l);
+    besideFits(groupW("Translation") + 2.f * scale);
   }
-  besideFits(groupW("Translation") + 2.f * scale);
+  // the translation's choice (the section's first item where there is no text language: the JP build)
+  const ImGuiID translationId = ImGui::GetID("##translation_choice");
+  if (!textShown && l.wantSection == kSectionLanguage) {
+    ImGui::SetKeyboardFocusHere();
+    ImGui::SetNavCursorVisible(true);
+    l.wantSection = -1;
+  }
   ImGui::BeginGroup();
   ImGui::AlignTextToFramePadding();
-  portTranslationsLauncherDrawParts(scale, 1, comboW); // (the translation's choice)
+  portTranslationsLauncherDrawParts(scale, 1, comboW);
   ImGui::EndGroup();
-  if (!shortStage || portTranslationsLauncherBusy()) { // (a patch being added shows on a phone too)
-    const char* addLabel = portTr("Add a translation patch...");
-    besideFits(ImGui::CalcTextSize(addLabel).x + 52.f * scale);
+  if (ImGui::GetFocusID() == translationId) {
+    l.section = kSectionLanguage;
+  }
+  // Add a translation patch... where it fits beside the rest of the row, the Setup line too (else not here, as on a
+  // phone: Add a game... takes a patch, Settings has its own); a patch being added shows anyway
+  const float addW = ImGui::CalcTextSize(portTr("Add a translation patch...")).x + 52.f * scale;
+  const bool addFits = ImGui::GetItemRectMax().x + gap + addW + gap + setupLineWidth(scale) <= right;
+  if ((!shortStage && addFits) || portTranslationsLauncherBusy()) {
+    besideFits(addW);
     ImGui::BeginGroup();
     portTranslationsLauncherDrawParts(scale, 2, 0.f); // (Add, Delete; what it is, a patch's progress)
     ImGui::EndGroup();
   }
   ImGui::PopID();
-  l.langH = ImGui::GetItemRectMax().y - top;
+  // the setup in place and Change (the setup page): at the row's right where it fits, else under the language
+  {
+    const float w = setupLineWidth(scale);
+    if (ImGui::GetItemRectMax().x + gap + w <= right) {
+      ImGui::SameLine(right - ImGui::GetWindowPos().x - w);
+    }
+    drawSetupLine(scale);
+  }
+  // (its tallest item, not only the last: the row's line ends at the cursor's next line, less the spacing)
+  l.langH = std::max(ImGui::GetItemRectMax().y, ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y) - top;
+  if (ImGui::GetFrameCount() > 30) {
+    // (tests: the row on one line or more, logged as it changes, once the launcher's first frames have laid it out)
+    static int sSaidLines = 0;
+    const int lines = l.langH > ImGui::GetFrameHeight() * 1.5f ? 2 : 1;
+    if (lines != sSaidLines) {
+      sSaidLines = lines;
+      std::printf("[launcher] language row: %s\n", lines == 1 ? "one line" : "two lines");
+      std::fflush(stdout);
+    }
+  }
   ImGui::EndChild();
 }
 
 // A wing's heading: on its strip, or (a phone held sideways) its words alone in the heading's ink, a line's height
 void wingHeading(const char* text, float scale, bool shortStage) {
-  if (!shortStage) {
+  if (!shortStage || launcherStageShort()) {
+    // (a phone held sideways too: the heading on its strip as on a desktop, its letters a little smaller, a little
+    // space over it)
+    const bool phone = shortStage;
+    if (phone) {
+      ImGui::Dummy(ImVec2(0, 1.f * scale));
+      ImGui::SetWindowFontScale(0.82f);
+    }
     launcherHeading(text, scale);
+    if (phone) {
+      ImGui::SetWindowFontScale(1.f);
+    }
     return;
   }
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kInk));
   ImGui::PushFont(gLauncherFonts.heading);
   ImGui::SetWindowFontScale(0.8f);
+  ImGui::PushTextWrapPos(0.f);
   ImGui::TextUnformatted(text);
+  ImGui::PopTextWrapPos();
   ImGui::SetWindowFontScale(1.f);
   ImGui::PopFont();
   ImGui::PopStyleColor();
@@ -2382,12 +3435,10 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
     return ImGui::CalcTextSize(label, ImGui::FindRenderedTextEnd(label)).x + 52.f * scale;
   };
   int buttonRows = l.discs.empty() ? 1 : 2; // (Add a game...; Remove from list)
-#if !defined(__ANDROID__)
   if (buttonW(portTrLabel("Add a game...##add_game")) + 10.f * scale + buttonW(portTrLabel("A folder...##add_folder")) >
       size.x - 12.f * scale) {
     buttonRows++; // (A folder... under Add a game...)
   }
-#endif
   const float buttonsFullH =
       static_cast<float>(buttonRows) * (ImGui::GetTextLineHeight() + 16.f * scale + style.ItemSpacing.y) + style.ItemSpacing.y;
   const bool tight = shortStage || size.y < 8.f * scale + headingH + fullRowH + buttonsFullH;
@@ -2405,7 +3456,9 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
     l.discWingTop = false;
   }
   wingHeading(portTr("Your discs"), scale, tight);
-  ImGui::Spacing();
+  if (!shortStage) { // (a phone held sideways: the list right under its heading, the buttons all in sight)
+    ImGui::Spacing();
+  }
   if (l.discs.empty()) {
     note(portTr("None yet. Add the disc image of your copy of the game."));
   }
@@ -2471,19 +3524,22 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
     }
     ImGui::EndGroup();
     ImGui::SetCursorScreenPos(ImVec2(rowMin.x, rowMax.y));
-    ImGui::Dummy(ImVec2(0, 2.f * scale));
+    ImGui::Dummy(ImVec2(0, (shortStage ? 0.f : 2.f) * scale));
     ImGui::PopID();
   }
   if (listChild) {
     ImGui::EndChild();
   }
   const float buttonsTop = ImGui::GetCursorScreenPos().y;
-  if (!small) {
+  // (a short wing, a phone held sideways too: the buttons a little lower and closer, all of them in sight; never
+  // lower than a frame, a finger's size)
+  const bool low = tight;
+  if (!low) {
     ImGui::Spacing();
   }
-  const ImVec2 buttonSize(0, small ? std::max(ImGui::GetFrameHeight(), ImGui::GetTextLineHeight() + 10.f * scale) : 0.f);
-  if (small) {
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, 5.f * scale)); // (their rows closer)
+  const ImVec2 buttonSize(0, low ? std::max(ImGui::GetFrameHeight(), ImGui::GetTextLineHeight() + 10.f * scale) : 0.f);
+  if (low) {
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, (shortStage ? 3.f : 5.f) * scale)); // (their rows closer)
   }
   // Add a game... (a file of any of the four; a folder beside it where a folder can be picked)
   // (no disc yet: the red button, in the headings' letters, where it fits the wing's width)
@@ -2515,8 +3571,8 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
     pickAdd(l, !addPressed || l.pad); // (a controller's: not the dialog in Steam Deck's game mode)
   }
   const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
-#if !defined(__ANDROID__)
   {
+    // (Android too: its own folder picker, pickAddFolder)
     const char* folderLabel = portTrLabel("A folder...##add_folder");
     const float folderW = ImGui::CalcTextSize(folderLabel, ImGui::FindRenderedTextEnd(folderLabel)).x + 46.f * scale; // (its button: the label and 44 round it)
     if (right - ImGui::GetItemRectMax().x - 10.f * scale >= folderW) {
@@ -2532,7 +3588,6 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
       ImGui::SetTooltip("%s", portTr("Super Paper Mario as Dolphin extracted it, or the remake's files"));
     }
   }
-#endif
   if (l.selected >= 0) {
     const char* removeLabel = portTrLabel("Remove from list");
     const float removeW = ImGui::CalcTextSize(removeLabel, ImGui::FindRenderedTextEnd(removeLabel)).x + 46.f * scale;
@@ -2546,7 +3601,7 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
       launcherSound(LauncherSound::Back);
     }
   }
-  if (small) {
+  if (low) {
     ImGui::PopStyleVar();
   }
   l.discButtonsH = ImGui::GetCursorScreenPos().y - buttonsTop + 4.f * scale;
@@ -2555,13 +3610,20 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
 
 // The right wing: the player's other games, Your games' lines (drawPm64's, wing: the same lines, links and words as
 // the portrait layout's and the Settings page's; each linked by its own link's code)
-void drawGamesWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
+void drawGamesWing(Launcher& l, float scale, ImVec2 size, bool shortStage, bool stretch = true) {
+  ygShow(); // (tests: the stacked page, a phone held upright, scrolled to this part)
   beginPart("games_wing", size, scale, 6.f, 4.f);
   wingHeading(portTr("Your games"), scale, shortStage || l.discWingSmall); // (as Your discs' heading)
   // (a phone held sideways: a thin scrollbar, there only to show there is more; a finger drags the lines)
   ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, shortStage ? 5.f * scale : ImGui::GetStyle().ScrollbarSize);
-  ImGui::BeginChild("games", ImVec2(0, 0), ImGuiChildFlags_None);
+  // (the grid all in view, what is under it in a part of its own: nothing here to scroll, no scrollbar beside it)
+  const bool inView = sGridInView;
+  ImGui::BeginChild("games", ImVec2(0, 0), ImGuiChildFlags_None,
+                    inView ? ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse : 0);
   ImGui::PopStyleVar();
+  if (inView && ImGui::GetScrollY() != 0.f) {
+    ImGui::SetScrollY(0.f);
+  }
   if (l.wantSection == kSectionGames) {
     sFocusLineMain = true;
     l.wantSection = -1;
@@ -2572,6 +3634,7 @@ void drawGamesWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
   {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, (shortStage ? 3.f : 4.f) * scale));
   }
+  sGrid.stretch = stretch;
   drawPm64(l, scale, true);
   {
     ImGui::PopStyleVar();
@@ -2595,22 +3658,35 @@ void spotlight(ImDrawList* dl, ImVec2 top, ImVec2 c, float w, float h) {
   (void)top; // (on the page's paper: the glow alone, no beam from above)
 }
 
-// A paper note on the stage under the picture (what Add a game found, why a disc can't play), centred, w wide
-void stageNote(const char* text, float w, float scale, bool good) {
+// A paper note on the stage under the picture (what Add a game found, why a disc can't play), centred, w wide;
+// working: still at it (a Paper Mario 64 ROM being read), a small spinner before the text
+void stageNote(const char* text, float w, float scale, bool good, bool working = false) {
   if (text == nullptr || text[0] == '\0') {
     return;
   }
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const float pad = 12.f * scale;
+  const float spin = working ? 22.f * scale : 0.f; // (the spinner's room)
   w = std::min(w, ImGui::GetContentRegionAvail().x); // (never past its part's edge)
-  const float inner = w - pad * 2.f;
+  const float inner = w - pad * 2.f - spin;
   const ImVec2 ts = ImGui::CalcTextSize(text, nullptr, false, inner);
-  const float boxW = std::min(w, ts.x + pad * 2.f);
+  const float boxW = std::min(w, ts.x + pad * 2.f + spin);
   const float x = ImGui::GetCursorScreenPos().x + (ImGui::GetContentRegionAvail().x - boxW) * 0.5f;
   const ImVec2 a(x, ImGui::GetCursorScreenPos().y), b(x + boxW, a.y + ts.y + pad * 1.4f);
   launcherStrip(dl, a, b, scale, good ? IM_COL32(214, 240, 206, 255) : IM_COL32(255, 236, 196, 255));
-  ImGui::SetCursorScreenPos(ImVec2(a.x + pad, a.y + pad * 0.7f));
-  ImGui::PushTextWrapPos(a.x + pad + inner - ImGui::GetWindowPos().x); // (the wrap is in the window's own coordinates)
+  if (working) {
+    // a ring of dots, the gold one going round (the link's stage's spinner, small)
+    const ImVec2 c(a.x + pad + 7.f * scale, (a.y + b.y) * 0.5f);
+    const int lit = static_cast<int>(ImGui::GetTime() * 10.0) % 8;
+    for (int i = 0; i < 8; i++) {
+      const float t = 6.2831853f * static_cast<float>(i) / 8.f - 1.5707963f;
+      const int behind = (lit - i + 8) % 8;
+      dl->AddCircleFilled(ImVec2(c.x + std::cos(t) * 7.f * scale, c.y + std::sin(t) * 7.f * scale), 1.8f * scale,
+                          behind == 0 ? kGold : behind < 3 ? IM_COL32(214, 160, 60, 255) : IM_COL32(190, 170, 140, 255));
+    }
+  }
+  ImGui::SetCursorScreenPos(ImVec2(a.x + pad + spin, a.y + pad * 0.7f));
+  ImGui::PushTextWrapPos(a.x + pad + spin + inner - ImGui::GetWindowPos().x); // (the wrap is in the window's own coordinates)
   ImGui::TextUnformatted(text);
   ImGui::PopTextWrapPos();
   ImGui::SetCursorScreenPos(ImVec2(ImGui::GetWindowPos().x + ImGui::GetStyle().WindowPadding.x, b.y + 6.f * scale));
@@ -2619,8 +3695,19 @@ void stageNote(const char* text, float w, float scale, bool good) {
 // The middle of the stage: the chosen disc's picture under the spotlight, its name plate, and what was said
 void drawSpotlight(Launcher& l, float scale, ImVec2 size, float time, bool shortStage) {
   (void)time;
-  const ImVec2 at = ImGui::GetCursorScreenPos();
-  ImGui::BeginChild("spotlight", size, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+  ImVec2 at = ImGui::GetCursorScreenPos();
+  // (the co-op offer under the plate takes room: the picture gives way, and what still doesn't fit scrolls)
+  const bool offered = sCoopH > 0.f;
+  ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, offered ? 5.f * scale : ImGui::GetStyle().ScrollbarSize);
+  ImGui::BeginChild("spotlight", size, offered ? ImGuiChildFlags_NavFlattened : ImGuiChildFlags_None,
+                    ImGuiWindowFlags_NoBackground | (offered ? 0 : ImGuiWindowFlags_NoScrollbar));
+  ImGui::PopStyleVar();
+  at.y -= ImGui::GetScrollY(); // (the places below are absolute: they go with the scroll)
+  // the picture, its plate and the notes under it (the co-op offer too) as one group, centred in the middle's height;
+  // the picture as large as leaves the rest its room. From last frame's: the group's height, and what of it isn't the
+  // picture (the plate's and notes' real heights: their text wraps)
+  static float sSpotUsed = 0.f, sSpotRest = -1.f;
+  const float centre = !sUpright && sSpotUsed > 0.f ? std::max(0.f, (size.y - sSpotUsed) * 0.5f) : 0.f;
   ImDrawList* dl = ImGui::GetWindowDrawList();
   int addState = -1;
   const char* added = portYourGamesAddMessage(&addState);
@@ -2642,18 +3729,29 @@ void drawSpotlight(Launcher& l, float scale, ImVec2 size, float time, bool short
   }
   for (const char* t : {added, problem.c_str(), l.status != problem ? l.status.c_str() : "", modded.c_str()}) {
     if (t[0] != '\0') {
-      notesH += ImGui::CalcTextSize(t, nullptr, false, noteW - 24.f * scale).y + 22.f * scale;
+      const float spin = t == added && addState == 2 ? 22.f * scale : 0.f; // (stageNote's spinner)
+      notesH += ImGui::CalcTextSize(t, nullptr, false, noteW - 24.f * scale - spin).y + 22.f * scale;
     }
+  }
+  if (offered) {
+    notesH += sCoopH + 16.f * scale;
   }
   const float plateH = ImGui::GetTextLineHeight() * (shortStage ? 1.4f : 2.6f) + 22.f * scale;
   // (the picture gives way first: the plate and the notes keep their room)
-  float picW = std::min(size.x * 0.92f, (size.y - plateH - notesH - 30.f * scale) * 3.f);
-  picW = std::max(picW, 90.f * scale);
+  const float rest = sSpotRest >= 0.f ? sSpotRest : plateH + notesH + 30.f * scale;
+  float picW = std::min(size.x * 0.92f, (size.y - rest - 2.f * scale) * 3.f);
+  // (with the offer up and no room for a picture worth the name, neither it nor the plate: the offer first)
+  const bool hidePic = offered && (picW < 150.f * scale || sUpright);
+  picW = hidePic ? 0.f : std::max(picW, 90.f * scale);
   const float picH = picW / 3.f;
-  const float picX = at.x + (size.x - picW) * 0.5f, picY = at.y + 8.f * scale;
-  spotlight(dl, ImVec2(at.x + size.x * 0.5f, at.y - 60.f * scale), ImVec2(at.x + size.x * 0.5f, picY + picH * 0.9f),
-            std::min(size.x * 1.15f, picW * 1.6f), picH * 1.5f);
-  if (have) {
+  const float picX = at.x + (size.x - picW) * 0.5f, picY = at.y + 8.f * scale + centre;
+  if (!hidePic) {
+    spotlight(dl, ImVec2(at.x + size.x * 0.5f, at.y - 60.f * scale), ImVec2(at.x + size.x * 0.5f, picY + picH * 0.9f),
+              std::min(size.x * 1.15f, picW * 1.6f), picH * 1.5f);
+  }
+  if (hidePic) {
+    // (no picture: the notes and the offer from the top)
+  } else if (have) {
     Disc& d = l.discs[l.selected];
     drawBanner(dl, d, ImVec2(picX, picY), picW, scale);
     if (d.version != nullptr) {
@@ -2669,9 +3767,9 @@ void drawSpotlight(Launcher& l, float scale, ImVec2 size, float time, bool short
                   IM_COL32(255, 247, 228, 180), line);
     }
   }
-  ImGui::SetCursorScreenPos(ImVec2(at.x, picY + picH + 14.f * scale));
+  ImGui::SetCursorScreenPos(ImVec2(at.x, hidePic ? picY : picY + picH + 14.f * scale));
   // the plate: the release's name and its disc ID (or a welcome)
-  {
+  if (!hidePic) {
     std::string title, sub;
     if (!have) {
       title = portTr("Welcome!");
@@ -2719,7 +3817,7 @@ void drawSpotlight(Launcher& l, float scale, ImVec2 size, float time, bool short
     ImGui::PopTextWrapPos();
     ImGui::SetCursorScreenPos(ImVec2(at.x, b.y + 12.f * scale));
   }
-  stageNote(added, noteW, scale, addState == 1);
+  stageNote(added, noteW, scale, addState == 1, addState == 2);
   stageNote(problem.c_str(), noteW, scale, false);
   if (l.status != problem) {
     stageNote(l.status.c_str(), noteW, scale, false);
@@ -2729,8 +3827,50 @@ void drawSpotlight(Launcher& l, float scale, ImVec2 size, float time, bool short
     const float bw = std::min(size.x * 0.8f, 420.f * scale);
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (size.x - bw) * 0.5f);
     ImGui::BeginGroup();
+    if (l.wantSection == kSectionOffer && offered) {
+      sCoopFocusWanted = true;
+      l.wantSection = -1;
+    }
+    sCoopFocused = false;
     drawCoopCopy(bw, 0.f, scale); // (a co-op guest's copy of the host's save, offered)
+    if (sCoopFocused) {
+      l.section = kSectionOffer;
+    }
     ImGui::EndGroup();
+    ImGui::Dummy(ImVec2(0, 6.f * scale));
+  }
+  sSpotUsed = ImGui::GetCursorScreenPos().y - at.y - centre;
+  sSpotRest = sSpotUsed - picH;
+  if (offered) {
+    // what doesn't fit scrolls: the wheel, a finger or the mouse dragging it, a controller's right stick, Page Up and
+    // Page Down (a focused button scrolls into view itself)
+    sCoopScrollY = ImGui::GetScrollY();
+    sCoopScrollMax = ImGui::GetScrollMaxY();
+    if (ImGui::GetScrollMaxY() > 0.f) {
+      float stick = ImGui::GetKeyData(ImGuiKey_GamepadRStickDown)->AnalogValue -
+                    ImGui::GetKeyData(ImGuiKey_GamepadRStickUp)->AnalogValue;
+      if (sStickTest != 0) { // (tests: the stick held, in frames)
+        stick += sStickTest > 0 ? 1.f : -1.f;
+        sStickTest += sStickTest > 0 ? -1 : 1;
+      }
+      float dy = std::fabs(stick) > 0.2f ? stick * ImGui::GetTextLineHeight() * 18.f * ImGui::GetIO().DeltaTime : 0.f;
+      // (a finger or the mouse down in the panel drags it, wherever it moves to; the pad's page keys move the focus,
+      // which scrolls it into view)
+      static bool sArmed = false;
+      if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        const ImGuiID activeId = ImGui::GetActiveID();
+        sArmed = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+                 (activeId == 0 || activeId == ImGui::GetCurrentWindow()->MoveId);
+      } else if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        sArmed = false;
+      }
+      if (sArmed && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 8.f * scale)) {
+        dy -= ImGui::GetIO().MouseDelta.y;
+      }
+      if (dy != 0.f) {
+        ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + dy, 0.f, ImGui::GetScrollMaxY()));
+      }
+    }
   }
   if (shortStage) {
     // a phone held sideways: what Add a game found, as a toast over the top of the middle (the picture, not the
@@ -2746,7 +3886,7 @@ void drawSpotlight(Launcher& l, float scale, ImVec2 size, float time, bool short
     if (!sShown.empty() && ImGui::GetFrameCount() - sShownAt < 480) {
       const float h = ImGui::CalcTextSize(sShown.c_str(), nullptr, false, noteW - 24.f * scale).y + 17.f * scale;
       ImGui::SetCursorScreenPos(ImVec2(at.x + ImGui::GetStyle().WindowPadding.x, std::max(at.y + 2.f * scale, picY + picH - h)));
-      stageNote(sShown.c_str(), noteW, scale, addState == 1);
+      stageNote(sShown.c_str(), noteW, scale, addState == 1, addState == 2);
     }
   }
   ImGui::EndChild();
@@ -2894,7 +4034,7 @@ void drawFootlightsUpright(Launcher& l, float scale, float time) {
   const float w = ImGui::GetContentRegionAvail().x;
   const float gap = 16.f * scale;
   const float frameH = ImGui::GetFrameHeight();
-  float spotH = w / 3.f + ImGui::GetTextLineHeight() * 2.6f + 40.f * scale;
+  float spotH = sCoopH > 0.f ? 10.f * scale : w / 3.f + ImGui::GetTextLineHeight() * 2.6f + 40.f * scale; // (an offer up: no picture)
   {
     // (and its notes under it: what Add a game found, why a disc can't play)
     const bool have = l.selected >= 0 && l.selected < static_cast<int>(l.discs.size());
@@ -2907,11 +4047,19 @@ void drawFootlightsUpright(Launcher& l, float scale, float time) {
       }
     }
   }
+  if (sCoopH > 0.f) {
+    spotH += sCoopH + 16.f * scale; // (the co-op offer under them)
+  }
   const float barH = std::max(l.barH, frameH * 1.45f) + 8.f * scale;
   const float rowH = ImGui::GetTextLineHeightWithSpacing() * 2.f + 10.f * scale;
   const float discsH = 52.f * scale + rowH * std::clamp(static_cast<float>(l.discs.size()), 1.f, 3.f) +
                        (l.discButtonsH > 0.f ? l.discButtonsH : frameH * 3.f) + 12.f * scale;
-  const float gamesH = 52.f * scale + (frameH + 8.f * scale) * 3.f + ImGui::GetTextLineHeight() * 2.2f;
+  // (Your games' cards at their own height, two rows of them before they are first drawn)
+  // (and what is under them, a note or an open What it adds, up to a few lines: it scrolls in its own part)
+  const float gamesH = ImGui::GetTextLineHeight() * 2.f + 20.f * scale +
+                       (sGridNaturalH > 0.f ? sGridNaturalH + 10.f * scale
+                                            : (frameH + ImGui::GetTextLineHeight() * 2.f + 30.f * scale) * 2.f) +
+                       (sGridAfterH > 0.f ? std::min(sGridAfterH, ImGui::GetTextLineHeight() * 8.f) + 10.f * scale : 0.f);
   const float langH = std::max(l.langH, frameH) + 8.f * scale;
   float y = ImGui::GetCursorScreenPos().y;
   const float x = ImGui::GetCursorScreenPos().x;
@@ -2920,7 +4068,9 @@ void drawFootlightsUpright(Launcher& l, float scale, float time) {
     y += gap;
   };
   ImGui::SetCursorScreenPos(ImVec2(x, y));
+  sUpright = true;
   drawSpotlight(l, scale, ImVec2(w, spotH), time, false);
+  sUpright = false;
   y += spotH;
   ImGui::SetCursorScreenPos(ImVec2(x, y));
   drawPlayBar(l, scale, ImVec2(w, barH), false);
@@ -2931,7 +4081,7 @@ void drawFootlightsUpright(Launcher& l, float scale, float time) {
   y += discsH;
   rule();
   ImGui::SetCursorScreenPos(ImVec2(x, y));
-  drawGamesWing(l, scale, ImVec2(w, gamesH), false);
+  drawGamesWing(l, scale, ImVec2(w, gamesH), false, false);
   y += gamesH;
   rule();
   ImGui::SetCursorScreenPos(ImVec2(x, y));
@@ -2947,13 +4097,16 @@ void drawFootlights(Launcher& l, float scale, float time, bool shortStage) {
   // One paper page, as the Settings, Mods and About tabs have, the tabs on its top edge: the discs at its left and
   // Your games at its right, the chosen disc in the middle, dotted rules between them; the language and the bar its
   // bottom rows
-  beginCard("play_page", ImVec2(0, 0), scale, shortStage ? 6.f : 16.f);
+  // (its paper the same rectangle as the other tabs': only the padding inside it is the page's own)
+  beginCard("play_page", ImVec2(0, 0), scale, shortStage ? 7.f : 16.f);
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImVec2 avail = ImGui::GetContentRegionAvail();
   const ImVec2 origin = ImGui::GetCursorScreenPos();
-  const float gap = (shortStage ? 12.f : 18.f) * scale; // (a rule in the middle of each)
-  const float barH = std::max(l.barH, ImGui::GetFrameHeight() * (shortStage ? 1.05f : 1.45f)) + 8.f * scale;
-  const float langH = std::max(l.langH, ImGui::GetFrameHeight()) + 8.f * scale;
+  // (a short stage, a phone held sideways: the rows closer, the wings get the height)
+  const float gap = (shortStage ? 8.f : 18.f) * scale; // (a rule in the middle of each)
+  const float rowPad = (shortStage ? 4.f : 8.f) * scale;
+  const float barH = std::max(l.barH, ImGui::GetFrameHeight() * (shortStage ? 1.05f : 1.45f)) + rowPad;
+  const float langH = std::max(l.langH, ImGui::GetFrameHeight()) + rowPad;
   const float stageH = avail.y - barH - langH - gap * 2.f;
   float leftW = std::clamp(avail.x * (shortStage ? 0.2f : 0.25f), (shortStage ? 150.f : 240.f) * scale, 380.f * scale);
   if (!l.discs.empty()) {
@@ -2964,7 +4117,7 @@ void drawFootlights(Launcher& l, float scale, float time, bool shortStage) {
       return ImGui::CalcTextSize(label, ImGui::FindRenderedTextEnd(label)).x + 52.f * scale;
     };
     float need = buttonW(portTrLabel("Remove from list"));
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) // (Android: A folder... goes under Add a game... where the wing has no room for both)
     if (!shortStage) { // (a phone held sideways: the middle keeps its width for the release's name)
       need = std::max(need, buttonW(portTrLabel("Add a game...##add_game")) +
                                 buttonW(portTrLabel("A folder...##add_folder")) + 10.f * scale);
@@ -2973,8 +4126,25 @@ void drawFootlights(Launcher& l, float scale, float time, bool shortStage) {
     need += 2.f * 6.f * scale + 4.f * scale; // (the wing's padding)
     leftW = std::max(leftW, std::min(need, avail.x * (shortStage ? 0.26f : 0.3f)));
   }
-  const float rightW = std::clamp(avail.x * (shortStage ? 0.42f : 0.29f), (shortStage ? 250.f : 270.f) * scale, 420.f * scale);
-  const float midW = avail.x - leftW - rightW - gap * 2.f;
+  // (Your games' two columns of cards: a third of the page, more of a narrow one; the middle gives it)
+  float rightW = std::clamp(avail.x * (shortStage ? 0.42f : avail.x < 1000.f * scale ? 0.4f : 0.36f),
+                                  (shortStage ? 250.f : 270.f) * scale, (shortStage ? 420.f : 540.f) * scale);
+  float midW = avail.x - leftW - rightW - gap * 2.f;
+  {
+    // (the middle never a sliver: the right gives way first, then the left, down to their least)
+    // (a phone held sideways: less, so the discs' buttons keep their whole width; the picture gives way)
+    const float midMin = (shortStage ? 240.f : 300.f) * scale;
+    if (midW < midMin) {
+      const float takeR = std::min(midMin - midW, rightW - (shortStage ? 250.f : 270.f) * scale);
+      rightW -= std::max(0.f, takeR);
+      midW += std::max(0.f, takeR);
+    }
+    if (midW < midMin) {
+      const float takeL = std::min(midMin - midW, leftW - (shortStage ? 150.f : 240.f) * scale);
+      leftW -= std::max(0.f, takeL);
+      midW += std::max(0.f, takeL);
+    }
+  }
   drawDiscWing(l, scale, ImVec2(leftW, stageH), shortStage);
   ImGui::SetCursorScreenPos(ImVec2(origin.x + leftW + gap, origin.y));
   drawSpotlight(l, scale, ImVec2(midW, stageH), time, shortStage);
@@ -3003,7 +4173,7 @@ void drawFootlights(Launcher& l, float scale, float time, bool shortStage) {
   static int sSection = -1;
   if (l.section != sSection) {
     sSection = l.section;
-    static const char* const kNames[kSectionCount] = {"the bar", "the discs", "the games", "the language"};
+    static const char* const kNames[kSectionCount] = {"the bar", "the discs", "the co-op offer", "the games", "the language"};
     std::printf("[launcher] footlights section: %s\n", kNames[l.section]);
     std::fflush(stdout);
   }
@@ -3037,6 +4207,7 @@ void drawAbout(Launcher& l, float scale) {
   if (launcherButton(portTrLabel("What's new##about_news"), ImVec2(0, 0), scale)) {
     launcherNewsOpen(); // the card the first launch after an update shows (launcher_onboard.h)
   }
+  testItem("about_news"); // (tests: tap:about_news)
   {
     // (beside What's new where it fits; under it on a phone held upright)
     const char* help = portTrLabel("How multiplayer works##about_help");
@@ -3048,6 +4219,7 @@ void drawAbout(Launcher& l, float scale) {
   if (launcherButton(portTrLabel("How multiplayer works##about_help"), ImVec2(0, 0), scale)) {
     launcherHelpOpen();
   }
+  testItem("about_help"); // (tests: tap:about_help)
   {
     // the Paper Cut Discord, in the browser (a link it couldn't open: shown, to go there by hand)
     static const char kDiscord[] = "https://discord.gg/qkSQuRPzcQ";
@@ -3097,6 +4269,8 @@ void drawAbout(Launcher& l, float scale) {
   ImGui::TextWrapped("%s", portTr("The Archipelago randomizer's data comes from the TTYD apworld, ArchipelagoTTYD, by "
                                   "jamesbrq (MIT)."));
   ImGui::TextWrapped("%s", portTr("Controller mappings are from SDL_GameControllerDB, by its contributors (zlib)."));
+  ImGui::TextWrapped("%s", portTr("The Paper Mario 64 partners' animations and some of their faces in the TTYD "
+                                  "look are community-made art, used with the artists' permission."));
   ImGui::TextWrapped("%s", portTr("Readable text's typeface is Atkinson Hyperlegible, by the Braille Institute of "
                                   "America (SIL Open Font License 1.1)."));
   ImGui::TextWrapped("%s", portTr("The menus' letters in Russian, Polish, Korean, Chinese and other languages are Noto "
@@ -3109,6 +4283,10 @@ void drawAbout(Launcher& l, float scale) {
     ImGui::TextWrapped("%s", portTr("Online play's direct connection uses libjuice (Mozilla Public License 2.0, "
                                     "unchanged; its source: github.com/paullouisageneau/libjuice)."));
   }
+#if !defined(__EMSCRIPTEN__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
+  ImGui::TextWrapped("%s", portTr("Achievements reach RecompLauncher through the Recomp Achievements library, by "
+                                  "Ripalda (Recomp Achievements License 1.0), with cJSON and rcheevos (MIT)."));
+#endif
 #if PORT_GPU_DRIVERS
   // (BSD 2-Clause: the notice, the conditions and the disclaimer go with the binary; the licence's own words, not
   // translated)
@@ -3141,8 +4319,6 @@ void drawAbout(Launcher& l, float scale) {
   ImGui::PopStyleColor();
   ImGui::EndChild();
 }
-
-enum PadButton { kConfirm, kBack, kTop, kStart, kShoulders, kTriggers, kLeftFace };
 
 // One button's glyph with its top left at `at`, in the controller's own
 // markings; returns its width (dl nullptr: only measured).
@@ -3230,8 +4406,89 @@ float padGlyph(ImDrawList* dl, PadButton b, SDL_GamepadType type, ImVec2 at, flo
   }
 }
 
+// The launcher's Quit on its home screen (the Quit beside the tabs, or B, Escape, Android's back or the mouse's back on
+// the Play tab with nothing open there): "Quit Paper Cut?" Yes / No, No chosen first. Not on iOS (Apple's apps don't
+// close themselves). Yes: the settings saved, then the app ends as its window's close does (Android: the activity
+// finishes, quit_aurora.c). The About page's Quit stays.
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+constexpr bool kHomeQuit = false;
+#else
+constexpr bool kHomeQuit = true;
+#endif
+bool sQuitAsk = false;       // the question asked (opened at the next drawQuitAsk)
+int sQuitAskFrame = -10;     // the last frame it was open (the controller's prompts: Choose, No)
+
+void launcherQuitNow(const char* how) {
+  std::printf("[launcher] Quit (%s)\n", how);
+  std::fflush(stdout);
+  portSettingsSave();
+  SDL_Event quit;
+  SDL_zero(quit);
+  quit.type = SDL_EVENT_QUIT;
+  SDL_PushEvent(&quit); // (Aurora's exit: portAuroraBeginFrame ends the program)
+}
+
+// Drawn each frame inside the launcher's window; nothing while it isn't asked. Touch, mouse, keyboard and controller
+// alike: the focus starts on No; B, Escape, Android's back and the mouse's back are No.
+void drawQuitAsk(float scale, bool pad) {
+  static bool sOpened = false;
+  if (sQuitAsk && !ImGui::IsPopupOpen("###quit_ask")) {
+    ImGui::OpenPopup("###quit_ask");
+    sOpened = true;
+    std::printf("[launcher] Quit Paper Cut? asked\n");
+    std::fflush(stdout);
+  }
+  sQuitAsk = false;
+  if (!ImGui::IsPopupOpen("###quit_ask")) {
+    return;
+  }
+  const ImVec2 screen = ImGui::GetIO().DisplaySize;
+  ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, screen.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(std::min(screen.x - 32.f * scale, 460.f * scale), 0));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.f * scale, 20.f * scale));
+  if (!ImGui::BeginPopupModal("###quit_ask", nullptr,
+                              ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar)) {
+    ImGui::PopStyleVar();
+    return;
+  }
+  sQuitAskFrame = ImGui::GetFrameCount();
+  launcherHeading(portTr("Quit Paper Cut?"), scale);
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  ImGui::TextWrapped("%s", portTr("Paper Cut closes. Your settings are kept."));
+  ImGui::PopStyleColor();
+  ImGui::Spacing();
+  ImGui::Spacing();
+  const bool yes = launcherButton(portTrLabel("Yes##quit_yes"), ImVec2(0, 0), scale);
+  testItem("quit_yes");
+  ImGui::SameLine(0, 12.f * scale);
+  const bool no = launcherButton(portTrLabel("No##quit_no"), ImVec2(0, 0), scale, LauncherButton::Primary);
+  testItem("quit_no");
+  const bool justOpened = sOpened;
+  if (sOpened) {
+    ImGui::FocusItem(); // (a controller's and the keyboard's focus starts on No)
+    ImGui::SetNavCursorVisible(pad);
+    sOpened = false;
+  }
+  // the way back is No (not on the frame it opened: that press asked the question)
+  const bool back = !justOpened && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(3));
+  if (yes || no || back) {
+    ImGui::CloseCurrentPopup();
+  }
+  ImGui::EndPopup();
+  ImGui::PopStyleVar();
+  if (yes) {
+    launcherSound(LauncherSound::Select);
+    launcherQuitNow("home");
+  } else if (no || back) {
+    std::printf("[launcher] Quit Paper Cut? No\n");
+    std::fflush(stdout);
+    launcherSound(LauncherSound::Back);
+  }
+}
+
 // The controller's buttons for this screen, along the bottom of the stage.
 bool sPromptsOnFloor = false; // (this frame's prompts on the floor below the stage: a phone held sideways)
+bool sSetupPageShown = false; // (this frame's page is the setup page: its own prompts)
 void drawPrompts(const Launcher& l, ImVec2 stageMin, ImVec2 stageMax, float scale, bool footlightsShown) {
   struct Prompt {
     PadButton button;
@@ -3241,6 +4498,21 @@ void drawPrompts(const Launcher& l, ImVec2 stageMin, ImVec2 stageMax, float scal
   if (portBindingsAsking()) {
     // a binding being asked for (Settings, Bindings): the answer, and the way out with a controller
     prompts.push_back({kStart, portTr("Hold: leave it as it is")});
+  } else if (sSetupPageShown) {
+    // the setup page: its cards, its quick picks and Start
+    prompts.push_back({kConfirm, portTr("Choose")});
+    prompts.push_back({kBack, portPresetPickerDue() || portFirstRunAgain() ? portTr("Skip") : portTr("Back")});
+    prompts.push_back({kTop, portTr("Quick picks")});
+    prompts.push_back({kStart, portTr("Start")});
+  } else if (sQuitAskFrame >= ImGui::GetFrameCount() - 1) {
+    prompts.push_back({kConfirm, portTr("Choose")}); // (Quit Paper Cut?: its No)
+    prompts.push_back({kBack, portTr("No")});
+  } else if (sGameInfoFrame >= ImGui::GetFrameCount() - 1) {
+    prompts.push_back({kConfirm, portTr("Choose")}); // (a Your games card's What it adds: Close)
+    prompts.push_back({kBack, portTr("Close")});
+  } else if (sLinkChoiceFrame >= ImGui::GetFrameCount() - 1) {
+    prompts.push_back({kConfirm, portTr("Choose")}); // (a Your games line's Link... choice: its way back)
+    prompts.push_back({kBack, portTr("Back")});
   } else if (l.tab == 0 && sNewAsk) {
     prompts.push_back({kConfirm, portTr("Choose")}); // (a question on the Play card: its way back)
     prompts.push_back({kBack, portTr("Back")});
@@ -3249,6 +4521,9 @@ void drawPrompts(const Launcher& l, ImVec2 stageMin, ImVec2 stageMax, float scal
     if (!l.discs.empty()) {
       prompts.push_back({kStart, portTr("Play")});
     }
+    if (kHomeQuit) {
+      prompts.push_back({kBack, portTr("Quit")}); // (B on the home screen: Quit Paper Cut?, drawQuitAsk)
+    }
     prompts.push_back({kTop, portTr("Add a game")});
     prompts.push_back({kLeftFace, portTr("Language")});
     prompts.push_back({kTriggers, portTr("Sections")});
@@ -3256,17 +4531,22 @@ void drawPrompts(const Launcher& l, ImVec2 stageMin, ImVec2 stageMax, float scal
     if (!l.discs.empty()) {
       prompts.push_back({kConfirm, portTr("Play")});
     }
+    if (kHomeQuit) {
+      prompts.push_back({kBack, portTr("Quit")});
+    }
     prompts.push_back({kTop, portTr("Add a disc")});
   } else {
     prompts.push_back({kConfirm, portTr("Choose")});
     prompts.push_back({kBack, portTr("Back")});
   }
-  if (l.tab == kTabSettings && !portBindingsAsking()) { // Settings
+  if (sSetupPageShown) {
+    // (no tabs nor sections under the setup page)
+  } else if (l.tab == kTabSettings && !portBindingsAsking()) { // Settings
     prompts.push_back({kTriggers, portTr("Sections")});
   } else if (l.tab == kTabMods && modbrowse::takesTriggers()) { // Mods > Browse: its list a page at a time
     prompts.push_back({kTriggers, portTr("Page")});
   }
-  if (!portBindingsAsking()) {
+  if (!portBindingsAsking() && !sSetupPageShown) {
     prompts.push_back({kShoulders, portTr("Tabs")});
   }
   const SDL_GamepadType type = padType();
@@ -3371,14 +4651,23 @@ void testAdd(Launcher& l, float time) {
 
 // $TTYD_LAUNCHER_INPUT="SECONDS:WHAT,..." (tests): each press at its time, as a player's: pad_a pad_b pad_x pad_y
 // pad_lt pad_rt pad_lb pad_rb pad_start pad_up pad_down pad_left pad_right (a controller), f6 shift_f6 tab enter ctrl_l ctrl_o
-// (the keyboard), click:NAME (the mouse) or tap:NAME (a touch) on an item testItem named, shot:NAME (a capture)
+// (the keyboard; left right up down the arrows), click:NAME (the mouse) or tap:NAME (a touch) on an item testItem named,
+// hover:NAME (the mouse moved there, not pressed), vpad_BUTTON (a virtual controller's button: vpad_dright...),
+// shot:NAME (a capture)
 void testInput(float time) {
   static const char* sAt = SDL_getenv("TTYD_LAUNCHER_INPUT");
   static int sRelease = -1; // a key pressed last frame, let go this one
   static bool sMouseUp = false;
   static int sPadButton = -1; // pad_a's button, down last frame, let go this one
+  static float sDragLeft = 0.f;
+  static ImVec2 sDragPos;
+  static std::string sVpadRelease; // the virtual controller's button pushed last frame, let go this one
   ImGuiIO& io = ImGui::GetIO();
   sTestKey = ImGuiKey_None; // (a controller's button: pressed for one frame, as pageKey sees it)
+  if (!sVpadRelease.empty()) {
+    portFlowsPadSet(1, sVpadRelease.c_str(), 0);
+    sVpadRelease.clear();
+  }
   if (sRelease >= 0) {
     io.AddKeyEvent(static_cast<ImGuiKey>(sRelease), false);
     io.AddKeyEvent(ImGuiMod_Ctrl, false);
@@ -3388,6 +4677,15 @@ void testInput(float time) {
   if (sMouseUp) {
     io.AddMouseButtonEvent(0, false);
     sMouseUp = false;
+  }
+  if (sDragLeft != 0.f) { // a drag under way: 16 pixels a frame, let go at its end
+    const float step = std::clamp(sDragLeft, -16.f, 16.f);
+    sDragPos.y += step;
+    sDragLeft -= step;
+    io.AddMousePosEvent(sDragPos.x, sDragPos.y);
+    if (sDragLeft == 0.f) {
+      sMouseUp = true;
+    }
   }
   if (sPadButton >= 0) {
     SDL_Event e; // (pad_a's button let go)
@@ -3420,7 +4718,11 @@ void testInput(float time) {
       {"shift_f6", ImGuiKey_F6, false, true},             {"tab", ImGuiKey_Tab, false, false},
       {"enter", ImGuiKey_Enter, false, false},            {"ctrl_l", ImGuiKey_L, true, false},
       {"ctrl_o", ImGuiKey_O, true, false},                {"pad_lb", ImGuiKey_GamepadL1, false, false},
-      {"pad_rb", ImGuiKey_GamepadR1, false, false},
+      {"pad_rb", ImGuiKey_GamepadR1, false, false},       {"up", ImGuiKey_UpArrow, false, false},
+      {"down", ImGuiKey_DownArrow, false, false},         {"left", ImGuiKey_LeftArrow, false, false},
+      {"right", ImGuiKey_RightArrow, false, false},       {"escape", ImGuiKey_Escape, false, false},
+      {"space", ImGuiKey_Space, false, false},            {"pagedown", ImGuiKey_PageDown, false, false},
+      {"pageup", ImGuiKey_PageUp, false, false},
   };
   for (const Key& k : kKeys) {
     if (what == k.name) {
@@ -3430,8 +4732,18 @@ void testInput(float time) {
       if (k.shift) {
         io.AddKeyEvent(ImGuiMod_Shift, true);
       }
-      io.AddKeyEvent(k.key, true);
-      sRelease = k.key;
+      // (no controller attached, as on a test machine: Dear ImGui's controller navigation is off, so the D-pad's moves
+      // come as the arrows it moves the same as)
+      ImGuiKey key = k.key;
+      if ((io.BackendFlags & ImGuiBackendFlags_HasGamepad) == 0) {
+        key = key == ImGuiKey_GamepadDpadUp      ? ImGuiKey_UpArrow
+              : key == ImGuiKey_GamepadDpadDown  ? ImGuiKey_DownArrow
+              : key == ImGuiKey_GamepadDpadLeft  ? ImGuiKey_LeftArrow
+              : key == ImGuiKey_GamepadDpadRight ? ImGuiKey_RightArrow
+                                                 : key;
+      }
+      io.AddKeyEvent(key, true);
+      sRelease = key;
       if (what.rfind("pad_", 0) == 0) {
         sTestKey = k.key; // (the controllers' keys are fed from the pads each frame: menu_buttons.cpp)
       }
@@ -3452,6 +4764,49 @@ void testInput(float time) {
       return;
     }
   }
+  if (what == "scroll?") { // the co-op offer's panel: how far it is scrolled
+    std::printf("[launcher] co-op offer scroll: %s (%.0f of %.0f)\n", sCoopScrollY > 1.f ? "scrolled" : "at top",
+                sCoopScrollY, sCoopScrollMax);
+    std::fflush(stdout);
+    return;
+  }
+  if (what.rfind("rstick:", 0) == 0) { // rstick:N: the right stick held down (N frames; up when less than 0)
+    sStickTest = std::atoi(what.c_str() + 7);
+    std::printf("[launcher] test input: %s\n", what.c_str());
+    std::fflush(stdout);
+    return;
+  }
+  if (what.rfind("drag:", 0) == 0) { // drag:NAME:DY: a finger down on an item, moved DY pixels, then let go
+    const size_t c2 = what.find(':', 5);
+    const std::string name = what.substr(5, c2 == std::string::npos ? std::string::npos : c2 - 5);
+    for (const auto& it : sTestItems) {
+      if (it.first == name && c2 != std::string::npos) {
+        const ImVec2 c = it.second.GetCenter();
+        io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
+        io.AddMousePosEvent(c.x, c.y);
+        io.AddMouseButtonEvent(0, true);
+        sDragPos = c;
+        sDragLeft = static_cast<float>(std::atof(what.c_str() + c2 + 1));
+        std::printf("[launcher] test input: %s\n", what.c_str());
+        std::fflush(stdout);
+        return;
+      }
+    }
+    std::printf("[launcher] test input: %s: no such item\n", what.c_str());
+    std::fflush(stdout);
+    return;
+  }
+  if (what.rfind("wheel:", 0) == 0) { // wheel:N: N notches down (up when less than 0) at the middle of the window;
+                                      // wheel:N@F: at F of its height (0.45: over a phone's setup steps)
+    const float notches = static_cast<float>(std::atof(what.c_str() + 6));
+    const size_t at = what.find('@');
+    const float fy = at != std::string::npos ? static_cast<float>(std::atof(what.c_str() + at + 1)) : 0.6f;
+    io.AddMousePosEvent(io.DisplaySize.x * 0.4f, io.DisplaySize.y * fy);
+    io.AddMouseWheelEvent(0.f, -notches);
+    std::printf("[launcher] test input: wheel %.0f\n", notches);
+    std::fflush(stdout);
+    return;
+  }
   if (what.rfind("click:", 0) == 0 || what.rfind("tap:", 0) == 0) {
     const bool tap = what[0] == 't';
     const std::string name = what.substr(tap ? 4 : 6);
@@ -3463,6 +4818,39 @@ void testInput(float time) {
         io.AddMouseButtonEvent(0, true);
         sMouseUp = true;
         std::printf("[launcher] test input: %s %s at %.0f,%.0f\n", tap ? "tap" : "click", name.c_str(), c.x, c.y);
+        std::fflush(stdout);
+        return;
+      }
+    }
+    std::printf("[launcher] test input: %s: no such item\n", what.c_str());
+    std::fflush(stdout);
+    return;
+  }
+  if (what.rfind("vpad_", 0) == 0) {
+    // a test's virtual controller (flows_devices.cpp; plugged in at the first, or by vpad_attach): its button
+    // (flows' names: dup ddown dleft dright a b ...) pushed, let go the next frame, as a player's D-pad moves the
+    // page's cursor through Dear ImGui's own controller navigation
+    static bool sAttached = false;
+    if (!sAttached) {
+      sAttached = portFlowsPadAttach(1, "xbox") != 0;
+    }
+    const std::string button = what.substr(5);
+    if (button != "attach" && sAttached && portFlowsPadSet(1, button.c_str(), 1) != 0) {
+      sVpadRelease = button;
+    }
+    std::printf("[launcher] test input: %s%s\n", what.c_str(), sAttached ? "" : ": no virtual controller");
+    std::fflush(stdout);
+    return;
+  }
+  if (what.rfind("hover:", 0) == 0) {
+    // the mouse moved over an item, not pressed (its hover: the glove, a card's paper lit)
+    const std::string name = what.substr(6);
+    for (const auto& it : sTestItems) {
+      if (it.first == name) {
+        const ImVec2 c = it.second.GetCenter();
+        io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
+        io.AddMousePosEvent(c.x, c.y);
+        std::printf("[launcher] test input: hover %s at %.0f,%.0f\n", name.c_str(), c.x, c.y);
         std::fflush(stdout);
         return;
       }
@@ -3486,357 +4874,668 @@ extern "C" int portLauncherTestAddPending(void) { return sTestAdd != nullptr; }
 
 namespace {
 
-// The presets' pictures for the launcher (enhancement_presets.h): made from the chosen disc into its art
-// cache once per version (art/recipes/launcher_presets.recipe), then read from there
-void presetIcons(Launcher& l) {
-  static std::string sMadeFor;
-  if (l.selected < 0 || l.selected >= static_cast<int>(l.discs.size()) || l.discs[l.selected].version == nullptr) {
-    return;
-  }
-  const Disc& d = l.discs[l.selected];
-  if (sMadeFor == d.version->id) {
-    return;
-  }
-  sMadeFor = d.version->id;
-  portArtMakeFolder(l.userPath.c_str(), d.path.c_str(), "art/launcher/presets/");
-  const bool slash = !l.userPath.empty() && (l.userPath.back() == '/' || l.userPath.back() == '\\');
-  portPresetIconDir((l.userPath + (slash ? "" : "/") + "art_cache/" + d.version->id + "/art/launcher/presets/").c_str());
-}
+// ---- The setup page: "Set up your adventure" (a new install's first start, General's Set up again, the Play tab's
+// Setup line, Settings' Presets row), in place of the tabs. Three steps on one page:
+// 1. Base (pick one), 2. Rules (pick one), 3. Packs (tick any; Tick all (Paper Cut) first), the quick picks over them
+// (one press fills in all three), and Your setup beside them (under them on a narrow page): the base, the rules, the
+// packs ticked and one plain sentence of what the Start menu will have, with Start and Skip: play Classic+ (Back,
+// when the page was opened again: nothing changed). The steps scroll where they don't fit (a phone); Your setup and its
+// buttons stay in sight.
+//
+// Every card is a button: a controller's stick or D-pad and the keyboard's arrows move between them, A or Enter picks,
+// Y goes to the quick picks, Start (the controller's) starts; the mouse clicks and a finger taps (and drags the steps
+// to scroll). B, Escape or Android's back: Skip on a first start, Back otherwise.
+// Tests: $TTYD_PRESET_PICKER_CHOOSE="SECONDS:NAME" answers then (a quick pick's name, a setup as $TTYD_SETUP_USE
+// takes it, "skip"; "base:N", "rules:N", "pack:N" and "quick:N" press that card instead, the page left up);
+// $TTYD_SETUP_FOCUS=quick|start puts the focus there at the start (stills of the focus). Every card is a test item
+// (quick0..4, base0..1, rules0..3, all, pack0..8; setup_start, setup_skip) for $TTYD_LAUNCHER_INPUT's click: and tap:.
 
-// text in font at size, centred across width w from at.x, wrapped there (each line centred); its height
-float centredWrapped(ImDrawList* dl, ImFont* font, float size, ImVec2 at, float w, ImU32 col, const char* text,
-                     bool draw = true) {
-  const char* end = text + std::strlen(text);
-  float y = at.y;
-  for (const char* s = text; s < end;) {
-    const char* cut = font->CalcWordWrapPositionA(size / font->FontSize, s, end, w);
-    if (cut == s) {
-      cut = s + 1; // (a word wider than the line: at least a letter a line)
-    }
-    const char* lineEnd = cut;
-    while (lineEnd > s && (lineEnd[-1] == ' ' || lineEnd[-1] == '\n')) {
-      lineEnd--;
-    }
-    if (draw) {
-      const float lw = font->CalcTextSizeA(size, FLT_MAX, 0.f, s, lineEnd).x;
-      dl->AddText(font, size, ImVec2(at.x + (w - lw) * 0.5f, y), col, s, lineEnd);
-    }
-    y += size * 1.15f;
-    s = cut;
-    while (s < end && (*s == ' ' || *s == '\n')) {
-      s++;
-    }
-  }
-  return y - at.y;
-}
+namespace setuppage {
 
-// A card's layout: the picture over the text, or (across: a short wide card) beside it, the text at k
-// times its full size. Its picture's size, the text's width and height; true when it fits (the name on
-// one line, the tagline on two at most, all inside the card).
-struct CardText {
-  float icon = 0.f, textW = 0.f, textH = 0.f, hs = 0.f, bs = 0.f;
-};
-bool cardLayout(int p, ImVec2 size, float scale, bool across, float k, CardText* out) {
-  ImGuiIO& io = ImGui::GetIO();
-  ImFont* head = gLauncherFonts.heading;
-  ImFont* body = gLauncherFonts.body;
-  const float pad = 10.f * scale;
-  out->hs = head->FontSize * io.FontGlobalScale * k;
-  out->bs = body->FontSize * io.FontGlobalScale * 0.92f * k;
-  out->icon = across ? std::min({size.y - pad * 2.f, size.x * 0.3f, 72.f * scale})
-                     : std::min({size.x * 0.42f, 72.f * scale, size.y * 0.4f});
-  out->textW = across ? size.x - out->icon - pad * 3.f : size.x - pad * 2.f;
-  const float nameW = head->CalcTextSizeA(out->hs, FLT_MAX, 0.f, portTr(portPresetName(p))).x;
-  const float tagH = centredWrapped(nullptr, body, out->bs, ImVec2(0, 0), out->textW, 0, portTr(portPresetTagline(p)),
-                                    false);
-  out->textH = out->hs * 1.1f + 4.f * scale + tagH;
-  const float room = across ? size.y - pad * 2.f : size.y - pad * 2.f - out->icon - 6.f * scale;
-  return nameW <= out->textW && tagH <= out->bs * 1.15f * 2.f + 0.5f && out->textH <= room;
-}
+PortSetup sPick;          // the page's setup (each pick in place at once, 0.7.0: a quick pick whole, the rest by
+                          // what differs: portSetupPick)
+bool sQuickPicked = false; // this frame's pick was a quick pick (its whole setup in place)
+bool sFilled = false;     // sPick read from the settings (on opening)
+bool sFocus = true;       // the focus put on the chosen base (on opening)
+bool sFocusQuick = false; // Y: the focus to the first quick pick
+bool sFocusStart = false; // ($TTYD_SETUP_FOCUS=start)
+int sCustom = 0;          // how many settings differ from the setup read on opening (0: it was one)
+bool sCardHere = false;   // the last card was submitted (a window's first frames skip items: the last item is then
+                          // the steps' own window, and focusing it left the keyboard nowhere, every card seen focused)
 
-// the largest text size (of 1, 0.96 ... 0.44) at which every one of the cards fits in that layout
-float cardsFit(const std::vector<int>& cards, ImVec2 size, float scale, bool across) {
-  CardText t;
-  for (float k = 1.f; k > 0.42f; k -= 0.04f) {
-    bool all = true;
-    for (int p : cards) {
-      all = all && cardLayout(p, size, scale, across, k, &t);
-    }
-    if (all) {
-      return k;
-    }
-  }
-  return 0.42f;
-}
+constexpr ImU32 kCardInk = IM_COL32(59, 36, 22, 255);
+constexpr ImU32 kCardSoft = IM_COL32(110, 84, 62, 255);
+constexpr ImU32 kCardGrey = IM_COL32(150, 136, 120, 255);
+constexpr ImU32 kCardLine = IM_COL32(86, 40, 30, 255);
 
-// One preset's card in the first-run picker: its picture, its name and its tagline, laid out as the picker
-// chose for all of them (the same size of text on every card). Returns true when chosen; *over set to p
-// while the pointer or the focus is on it.
-bool presetCard(int p, ImVec2 size, float scale, bool across, float k, int* over) {
-  ImGui::PushID(p);
-  const bool can = portPresetAvailable(p);
-  ImGui::BeginDisabled(!can);
+enum class Mark { None, Radio, Check };
+
+// One card: its name (heading font, nameSize) and its line under it (body font, lineSize, wrapped), a radio or a box
+// at its left; on: chosen (warm gold, a thicker line); can: not grey. Returns true when pressed (can or not: the
+// caller says why not).
+bool card(const char* id, const char* name, const char* line, ImVec2 size, bool on, bool can, Mark mark, float scale,
+          float nameSize, float lineSize) {
+  ImGui::PushID(id);
+  const ImGuiID self = ImGui::GetID("##card");
   const bool pressed = ImGui::InvisibleButton("##card", size, ImGuiButtonFlags_EnableNav);
-  ImGui::EndDisabled();
-  const bool lit = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) || ImGui::IsItemFocused();
+  sCardHere = ImGui::GetItemID() == self;
+  const bool lit = sCardHere && (ImGui::IsItemHovered() || ImGui::IsItemFocused());
   ImGui::PopID();
+  if (!sCardHere) {
+    return false;
+  }
+  testItem(id); // (tests: click:<id>, tap:<id>)
+  if (ImGui::IsItemFocused()) {
+    static std::string sSaid;
+    if (sSaid != id) { // (tests: where the focus is)
+      sSaid = id;
+      std::printf("[setup] focus: %s\n", id);
+      std::fflush(stdout);
+    }
+  }
   const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
   if (lit) {
-    *over = p;
-    if (can) {
-      launcherPoint(a, b);
-    }
+    launcherPoint(a, b);
   }
   ImDrawList* dl = ImGui::GetWindowDrawList();
-  const float r = 12.f * scale, line = 2.5f * scale;
-  dl->AddRectFilled(ImVec2(a.x + 3.f * scale, a.y + 5.f * scale), ImVec2(b.x + 3.f * scale, b.y + 5.f * scale),
-                    IM_COL32(20, 10, 30, 70), r);
-  dl->AddRectFilled(ImVec2(a.x - line, a.y - line), ImVec2(b.x + line, b.y + line),
-                    can ? IM_COL32(86, 40, 30, 255) : IM_COL32(150, 136, 120, 255), r + line);
-  dl->AddRectFilled(a, b, !can ? IM_COL32(226, 218, 204, 255) : lit ? IM_COL32(254, 228, 160, 255)
-                                                                     : IM_COL32(250, 242, 222, 255), r);
-  dl->AddLine(ImVec2(a.x + r, a.y + 3.f * scale), ImVec2(b.x - r, a.y + 3.f * scale), IM_COL32(255, 255, 255, 170),
+  const float r = 10.f * scale, w = (on ? 3.2f : 2.f) * scale;
+  dl->AddRectFilled(ImVec2(a.x + 2.f * scale, a.y + 4.f * scale), ImVec2(b.x + 2.f * scale, b.y + 4.f * scale),
+                    IM_COL32(20, 10, 30, on ? 80 : 45), r);
+  dl->AddRectFilled(ImVec2(a.x - w, a.y - w), ImVec2(b.x + w, b.y + w), can ? kCardLine : kCardGrey, r + w);
+  const ImU32 fill = !can ? IM_COL32(226, 218, 204, 255)
+                     : on ? (lit ? IM_COL32(255, 206, 112, 255) : IM_COL32(255, 214, 128, 255))
+                     : lit ? IM_COL32(254, 236, 186, 255)
+                           : IM_COL32(250, 242, 222, 255);
+  dl->AddRectFilled(a, b, fill, r);
+  dl->AddLine(ImVec2(a.x + r, a.y + 2.5f * scale), ImVec2(b.x - r, a.y + 2.5f * scale), IM_COL32(255, 255, 255, 150),
               1.5f * scale);
-
+  const float pad = 10.f * scale;
+  float x = a.x + pad;
+  if (mark != Mark::None) {
+    const float m = std::min(nameSize * 0.95f, 22.f * scale);
+    const ImVec2 c(x + m * 0.5f, a.y + pad + nameSize * 0.55f);
+    if (mark == Mark::Radio) {
+      dl->AddCircleFilled(c, m * 0.5f, can ? kCardLine : kCardGrey);
+      dl->AddCircleFilled(c, m * 0.5f - 2.f * scale, IM_COL32(255, 251, 239, 255));
+      if (on) {
+        dl->AddCircleFilled(c, m * 0.25f, kCardLine);
+      }
+    } else {
+      const ImVec2 bmin(c.x - m * 0.5f, c.y - m * 0.5f), bmax(c.x + m * 0.5f, c.y + m * 0.5f);
+      dl->AddRectFilled(bmin, bmax, can ? kCardLine : kCardGrey, 4.f * scale);
+      dl->AddRectFilled(ImVec2(bmin.x + 2.f * scale, bmin.y + 2.f * scale), ImVec2(bmax.x - 2.f * scale, bmax.y - 2.f * scale),
+                        on ? kCardLine : IM_COL32(255, 251, 239, 255), 3.f * scale);
+      if (on) { // (a tick)
+        const ImVec2 pts[3] = {ImVec2(bmin.x + m * 0.24f, c.y + m * 0.02f), ImVec2(c.x - m * 0.06f, bmax.y - m * 0.26f),
+                               ImVec2(bmax.x - m * 0.2f, bmin.y + m * 0.26f)};
+        dl->AddPolyline(pts, 3, IM_COL32(255, 247, 228, 255), ImDrawFlags_None, std::max(1.5f, 2.6f * scale));
+      }
+    }
+    x += m + 8.f * scale;
+  }
   ImFont* head = gLauncherFonts.heading;
   ImFont* body = gLauncherFonts.body;
-  const char* name = portTr(portPresetName(p));
-  const char* tag = portTr(portPresetTagline(p));
-  const float pad = 10.f * scale;
-  const ImU32 ink = can ? IM_COL32(59, 36, 22, 255) : IM_COL32(140, 126, 112, 255);
-  const ImU32 soft = can ? IM_COL32(110, 84, 62, 255) : IM_COL32(150, 136, 120, 255);
-  CardText t;
-  cardLayout(p, size, scale, across, k, &t);
-  if (across) {
-    portPresetDrawIcon(dl, p, ImVec2(a.x + pad, a.y + (size.y - t.icon) * 0.5f), t.icon, !can);
-    const float x = a.x + pad * 2.f + t.icon, y = a.y + (size.y - t.textH) * 0.5f;
-    centredWrapped(dl, head, t.hs, ImVec2(x, y), t.textW, ink, name);
-    centredWrapped(dl, body, t.bs, ImVec2(x, y + t.hs * 1.1f + 4.f * scale), t.textW, soft, tag);
-  } else {
-    // the picture and the text together, in the card's middle
-    const float total = t.icon + 6.f * scale + t.textH;
-    const float y = a.y + (size.y - total) * 0.5f;
-    portPresetDrawIcon(dl, p, ImVec2(a.x + (size.x - t.icon) * 0.5f, y), t.icon, !can);
-    const float ty = y + t.icon + 6.f * scale;
-    centredWrapped(dl, head, t.hs, ImVec2(a.x + pad, ty), t.textW, ink, name);
-    centredWrapped(dl, body, t.bs, ImVec2(a.x + pad, ty + t.hs * 1.1f + 4.f * scale), t.textW, soft, tag);
+  const float textW = b.x - pad - x;
+  dl->PushClipRect(a, b, true);
+  dl->AddText(head, nameSize, ImVec2(x, a.y + pad), can ? kCardInk : kCardGrey, name, nullptr, textW);
+  if (line != nullptr && line[0] != '\0') {
+    const float nameH = head->CalcTextSizeA(nameSize, FLT_MAX, textW, name).y;
+    dl->AddText(body, lineSize, ImVec2(x, a.y + pad + nameH + 2.f * scale), can ? kCardSoft : kCardGrey, line, nullptr,
+                textW);
   }
-  return pressed && can;
+  dl->PopClipRect();
+  return pressed;
 }
 
-// how many across, and each card's size, for n cards in room: the largest cards of about the shape
-// shape (width over height), the fewest empty places among equals (only: that many across, if it fits)
-struct CardGrid {
-  int cols = 1;
-  ImVec2 card;
-};
-CardGrid fitCards(int n, ImVec2 room, float gap, float shape, float most, int only = 0) {
-  CardGrid best;
-  float bestH = -1.f;
-  int bestEmpty = 1 << 30;
-  for (int c = only > 0 ? only : 1; c <= (only > 0 ? only : n); c++) {
-    const int rows = (n + c - 1) / c;
-    const float w = (room.x - gap * float(c - 1)) / float(c);
-    const float h = (room.y - gap * float(rows - 1)) / float(rows);
-    if (w <= 0.f || h <= 0.f) {
+// a card's height for its text at width w
+float cardH(const char* name, const char* line, float w, bool mark, float scale, float nameSize, float lineSize) {
+  const float pad = 10.f * scale;
+  const float textW = w - pad * 2.f - (mark ? std::min(nameSize * 0.95f, 22.f * scale) + 8.f * scale : 0.f);
+  float h = gLauncherFonts.heading->CalcTextSizeA(nameSize, FLT_MAX, textW, name).y;
+  if (line != nullptr && line[0] != '\0') {
+    h += 2.f * scale + gLauncherFonts.body->CalcTextSizeA(lineSize, FLT_MAX, textW, line).y;
+  }
+  return h + pad * 2.f;
+}
+
+// a step's heading: its name, and "pick one" / "tick any" after it in the soft ink
+void stepHeading(const char* name, const char* how, float scale) {
+  ImFont* head = gLauncherFonts.heading;
+  const float hs = head->FontSize * ImGui::GetIO().FontGlobalScale * 0.82f;
+  const ImVec2 at = ImGui::GetCursorScreenPos();
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  dl->AddText(head, hs, at, kCardInk, name);
+  const float w = head->CalcTextSizeA(hs, FLT_MAX, 0.f, name).x;
+  const float bs = ImGui::GetFontSize() * 0.85f;
+  dl->AddText(gLauncherFonts.body, bs, ImVec2(at.x + w + 10.f * scale, at.y + (hs - bs) * 0.6f), kCardSoft, how);
+  ImGui::Dummy(ImVec2(w, hs + 6.f * scale));
+}
+
+// cards of one step in rows of cols across width w, each row as tall as its tallest
+template <typename Draw>
+void grid(int n, int cols, float w, float gap, float scale, const std::function<float(int, float)>& height, Draw draw) {
+  const float cw = (w - gap * float(cols - 1)) / float(cols);
+  const ImVec2 origin = ImGui::GetCursorScreenPos();
+  float y = origin.y;
+  for (int row = 0; row * cols < n; row++) {
+    float h = 0.f;
+    for (int c = 0; c < cols && row * cols + c < n; c++) {
+      h = std::max(h, height(row * cols + c, cw));
+    }
+    for (int c = 0; c < cols && row * cols + c < n; c++) {
+      ImGui::SetCursorScreenPos(ImVec2(origin.x + c * (cw + gap), y));
+      draw(row * cols + c, ImVec2(cw, h));
+    }
+    y += h + gap;
+  }
+  ImGui::SetCursorScreenPos(ImVec2(origin.x, y - gap + 4.f * scale));
+  ImGui::Dummy(ImVec2(w, 2.f * scale));
+  (void)scale;
+}
+
+// the steps (and the quick picks over them), w wide; true when a quick pick or a card changed sPick
+void steps(float w, float scale, bool narrow) {
+  const float bodySize = ImGui::GetFontSize();
+  const float nameSize = gLauncherFonts.heading->FontSize * ImGui::GetIO().FontGlobalScale * (narrow ? 0.72f : 0.8f);
+  const float lineSize = bodySize * 0.84f;
+  const float gap = (narrow ? 8.f : 12.f) * scale;
+  const unsigned here = [] {
+    unsigned m = 0;
+    for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+      m |= portSetupPackAvailable(p) ? 1u << p : 0u;
+    }
+    return m;
+  }();
+  // the quick picks: small cards in a row (two rows where they don't fit)
+  {
+    stepHeading(portTr("Quick picks"), portTr("one press fills in all three"), scale);
+    const int now = portSetupQuickOf(&sPick);
+    const float pillH = nameSize * 1.25f + 14.f * scale;
+    float widest = 0.f;
+    for (int q = 0; q < PORT_SETUP_QUICK; q++) {
+      widest = std::max(widest, gLauncherFonts.heading->CalcTextSizeA(nameSize * 0.9f, FLT_MAX, 0.f,
+                                                                       portTr(portSetupQuickName(q))).x);
+    }
+    int cols = PORT_SETUP_QUICK;
+    while (cols > 1 && (w - gap * float(cols - 1)) / float(cols) < widest + 24.f * scale) {
+      cols--;
+    }
+    grid(PORT_SETUP_QUICK, cols, w, gap, scale, [&](int, float) { return pillH; }, [&](int q, ImVec2 size) {
+      char id[16];
+      std::snprintf(id, sizeof(id), "quick%d", q);
+      if (card(id, portTr(portSetupQuickName(q)), nullptr, size, now == q, true, Mark::None, scale, nameSize * 0.9f,
+               lineSize)) {
+        sPick = portSetupQuick(q);
+        sQuickPicked = true;
+        launcherSound(LauncherSound::Select);
+        std::printf("[setup] page: quick pick %s\n", portSetupQuickName(q));
+        std::fflush(stdout);
+      }
+      if (q == 0 && sFocusQuick && sCardHere) {
+        ImGui::FocusItem();
+        sFocusQuick = false;
+      }
+    });
+  }
+  ImGui::Dummy(ImVec2(0, 2.f * scale));
+  // 1. Base
+  stepHeading(portTr("1. Base"), portTr("pick one"), scale);
+  grid(PORT_SETUP_BASES, 2, w, gap, scale,
+       [&](int b, float cw) {
+         return cardH(portTr(portSetupBaseName(b)), portTr(portSetupBaseLine(b)), cw, true, scale, nameSize, lineSize);
+       },
+       [&](int b, ImVec2 size) {
+         char id[16];
+         std::snprintf(id, sizeof(id), "base%d", b);
+         std::string name = portTr(portSetupBaseName(b));
+         if (b == PORT_SETUP_CLASSIC_PLUS) {
+           name += std::string("  (") + portTr("Default") + ")";
+         }
+         if (card(id, name.c_str(), portTr(portSetupBaseLine(b)), size, sPick.base == b, true, Mark::Radio, scale,
+                  nameSize, lineSize)) {
+           sPick.base = b;
+           launcherSound(LauncherSound::Select);
+         }
+         if (sFocus && sCardHere && b == sPick.base) {
+           // the base in place, for the keyboard and a controller; without FocusItem's scroll, which would hide the quick
+           // picks over it on a phone held upright
+           ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
+           sFocus = false;
+         }
+       });
+  ImGui::Dummy(ImVec2(0, 2.f * scale));
+  // 2. Rules
+  stepHeading(portTr("2. Rules"), portTr("pick one"), scale);
+  grid(PORT_SETUP_RULES, w >= 640.f * scale ? 4 : 2, w, gap, scale,
+       [&](int r, float cw) {
+         return cardH(portTr(portSetupRulesName(r)), portTr(portSetupRulesLine(r)), cw, true, scale, nameSize, lineSize);
+       },
+       [&](int r, ImVec2 size) {
+         char id[16];
+         std::snprintf(id, sizeof(id), "rules%d", r);
+         if (card(id, portTr(portSetupRulesName(r)), portTr(portSetupRulesLine(r)), size, sPick.rules == r, true,
+                  Mark::Radio, scale, nameSize, lineSize)) {
+           sPick.rules = r;
+           launcherSound(LauncherSound::Select);
+         }
+       });
+  ImGui::Dummy(ImVec2(0, 2.f * scale));
+  // 3. Packs: Tick all first, then a card each
+  stepHeading(portTr("3. Packs"), portTr("tick any"), scale);
+  {
+    const unsigned all = portSetupTickAll();
+    const bool every = all != 0 && (sPick.packs & all) == all;
+    const char* name = portTr("Tick all (Paper Cut)");
+    const char* line = portTr("Every pack of things to play. Accessible and the Speedrun timer are yours to tick.");
+    const ImVec2 size(w, cardH(name, line, w, true, scale, nameSize, lineSize));
+    if (card("all", name, line, size, every, all != 0, Mark::Check, scale, nameSize, lineSize) && all != 0) {
+      sPick.packs = every ? (sPick.packs & ~all) : (sPick.packs | all);
+      launcherSound(LauncherSound::Select);
+      std::printf("[setup] page: tick all %s\n", every ? "off" : "on");
+      std::fflush(stdout);
+    }
+    ImGui::Dummy(ImVec2(0, gap - ImGui::GetStyle().ItemSpacing.y));
+  }
+  const int packCols = w >= 700.f * scale ? 3 : w >= 380.f * scale ? 2 : 1;
+  grid(PORT_SETUP_PACKS, packCols, w, gap, scale,
+       [&](int slot, float cw) {
+         const int p = portSetupPackAt(slot);
+         return cardH(portTr(portSetupPackName(p)), portTr(portSetupPackLine(p)), cw, true, scale, nameSize * 0.9f,
+                      lineSize * 0.95f);
+       },
+       [&](int slot, ImVec2 size) {
+         const int p = portSetupPackAt(slot);
+         char id[16];
+         std::snprintf(id, sizeof(id), "pack%d", p);
+         const bool can = (here & (1u << p)) != 0;
+         if (card(id, portTr(portSetupPackName(p)), portTr(portSetupPackLine(p)), size, can && (sPick.packs & (1u << p)) != 0,
+                  can, Mark::Check, scale, nameSize * 0.9f, lineSize * 0.95f)) {
+           if (can) {
+             sPick.packs ^= 1u << p;
+             launcherSound(LauncherSound::Select);
+             std::printf("[setup] page: %s %s\n", portSetupPackName(p), (sPick.packs & (1u << p)) != 0 ? "on" : "off");
+           } else {
+             launcherSound(LauncherSound::Back);
+             std::printf("[setup] page: %s: %s\n", portSetupPackName(p), portSetupPackLine(p));
+           }
+           std::fflush(stdout);
+         }
+       });
+}
+
+// Your setup: the base, the rules, the packs and the sentence (w wide, from the cursor); its height
+void summary(float w, float scale, bool compact) {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  ImFont* head = gLauncherFonts.heading;
+  ImFont* body = gLauncherFonts.body;
+  const float bs = ImGui::GetFontSize();
+  const float hs = head->FontSize * ImGui::GetIO().FontGlobalScale * 0.82f;
+  ImVec2 at = ImGui::GetCursorScreenPos();
+  const float x0 = at.x;
+  if (!compact) {
+    dl->AddText(head, hs, at, kCardInk, portTr("Your setup"));
+    at.y += hs * 1.25f;
+  }
+  // Base and Rules (one line each; compact: one line for both)
+  auto pair = [&](const char* label, const char* value) {
+    dl->AddText(body, bs, at, kCardSoft, label);
+    const float lw = body->CalcTextSizeA(bs, FLT_MAX, 0.f, label).x + 8.f * scale;
+    dl->AddText(head, bs * 1.05f, ImVec2(at.x + lw, at.y - bs * 0.05f), kCardInk, value);
+    return lw + head->CalcTextSizeA(bs * 1.05f, FLT_MAX, 0.f, value).x;
+  };
+  const float baseW = pair(portTr("Base"), portTr(portSetupBaseName(sPick.base)));
+  if (compact) {
+    at.x += baseW + 18.f * scale;
+  } else {
+    at.y += bs * 1.35f;
+  }
+  pair(portTr("Rules"), portTr(portSetupRulesName(sPick.rules)));
+  at.x = x0;
+  at.y += bs * 1.45f;
+  // the packs ticked, as small chips (none: one line)
+  if (!compact) {
+    dl->AddText(body, bs * 0.9f, at, kCardSoft, portTr("Packs"));
+    at.y += bs * 1.25f;
+  }
+  float cx = at.x;
+  int shown = 0;
+  const float chip = bs * 0.86f, chipH = chip * 1.5f;
+  for (int slot = 0; slot < PORT_SETUP_PACKS; slot++) {
+    const int p = portSetupPackAt(slot);
+    if (!portSetupPackAvailable(p) || (sPick.packs & (1u << p)) == 0) {
       continue;
     }
-    const float ch = std::min({h, w / shape, most});
-    const int empty = rows * c - n;
-    if (ch > bestH + 1.f || (std::fabs(ch - bestH) <= 1.f && empty < bestEmpty)) {
-      bestH = ch;
-      bestEmpty = empty;
-      best.cols = c;
-      best.card = ImVec2(std::min(w, ch * 3.2f), ch); // (wide cards set the picture beside the text)
+    const char* name = portTr(portSetupPackName(p));
+    const float cw = body->CalcTextSizeA(chip, FLT_MAX, 0.f, name).x + 16.f * scale;
+    if (cx + cw > x0 + w && cx > x0) {
+      cx = x0;
+      at.y += chipH + 5.f * scale;
     }
+    dl->AddRectFilled(ImVec2(cx, at.y), ImVec2(cx + cw, at.y + chipH), IM_COL32(240, 214, 160, 255), chipH * 0.5f);
+    dl->AddRect(ImVec2(cx, at.y), ImVec2(cx + cw, at.y + chipH), kCardLine, chipH * 0.5f, 0, 1.2f * scale);
+    dl->AddText(body, chip, ImVec2(cx + 8.f * scale, at.y + (chipH - chip) * 0.5f), kCardInk, name);
+    cx += cw + 6.f * scale;
+    shown++;
   }
-  return best;
+  if (shown == 0) {
+    dl->AddText(body, bs * 0.9f, at, kCardSoft, portTr("None: the game as it was."));
+    at.y += bs * 1.3f;
+  } else {
+    at.y += chipH + 8.f * scale;
+  }
+  // the sentence (and Custom: what was there on opening isn't a setup)
+  std::string sentence = portTr(portSetupTabsLine(&sPick));
+  if (sCustom > 0) {
+    char custom[160];
+    std::snprintf(custom, sizeof(custom), portTr("Your settings now are Custom (%d differ from this)."), sCustom);
+    sentence = std::string(custom) + " " + sentence;
+  }
+  const float ls = bs * 0.88f;
+  dl->AddText(body, ls, at, IM_COL32(86, 66, 52, 255), sentence.c_str(), nullptr, w);
+  at.y += body->CalcTextSizeA(ls, FLT_MAX, w, sentence.c_str()).y + 6.f * scale;
+  ImGui::SetCursorScreenPos(ImVec2(x0, ImGui::GetCursorScreenPos().y));
+  ImGui::Dummy(ImVec2(w, at.y - ImGui::GetCursorScreenPos().y));
 }
 
-// A new install's first start: "How do you want to play?" in place of the tabs. The main presets as cards
-// (Vanilla, Vanilla+, Remake rules, Story, Challenge, and Paper Mario 64 with a ROM linked), each with its
-// picture, name and tagline; the card under the pointer or the focus says its one sentence (or why it can't be
-// chosen) below them. Then More presets (every one as a card) and Choose later. All of it on the one
-// page: the cards shrink to fit. Asked once; the presets are under Settings, Gameplay, Presets after.
-// Tests: $TTYD_PRESET_PICKER_CHOOSE="SECONDS:NAME" picks one then (a preset's English name, or "later");
-// $TTYD_PRESET_PICKER_MORE=1 opens on all of them; $TTYD_PRESET_PICKER_PM64=1 shows Paper Mario 64's card
-// without a ROM (dimmed: the layout with seven).
+} // namespace setuppage
+
+// The setup page itself (headingDone: its heading drawn already, beside the wordmark: a short stage)
 void drawPresetPicker(Launcher& l, float time, float scale, bool headingDone) {
-  static bool sMore = SDL_getenv("TTYD_PRESET_PICKER_MORE") != nullptr;
-  static const bool sPm64Card = SDL_getenv("TTYD_PRESET_PICKER_PM64") != nullptr;
-  static bool sFocus = true; // the first card focused (at the start, and after More)
-  static int sDetail = -2;   // the card last under the pointer or the focus (-1 Choose later, -3 More)
-  beginCard("preset_picker", ImVec2(0, 0), scale);
+  using namespace setuppage;
+  const bool again = !portPresetPickerDue() && !portFirstRunAgain(); // (opened again: Back, not Skip)
+  if (!sFilled) {
+    sCustom = portSetupNow(&sPick);
+    if (!again) { // (a first start: the default chosen, Classic+)
+      sPick = portSetupDefault();
+      sCustom = 0;
+    }
+    sFilled = true;
+    sFocus = true;
+    portSetupMark(PORT_SETUP_PAGE_LAUNCHER); // (Undo: the settings as the page opened)
+    static const char* sFocusAt = SDL_getenv("TTYD_SETUP_FOCUS");
+    if (sFocusAt != nullptr) {
+      sFocusQuick = std::strcmp(sFocusAt, "quick") == 0;
+      sFocusStart = std::strcmp(sFocusAt, "start") == 0;
+      if (sFocusQuick || sFocusStart) {
+        sFocus = false;
+      }
+    }
+    char text[160];
+    portSetupSummary(&sPick, text, sizeof(text), 0);
+    std::printf("[setup] page shown (%s): %s%s\n", again ? "again" : "first start", sCustom > 0 ? "Custom, nearest " : "",
+                text);
+    std::fflush(stdout);
+  }
+  if (again) {
+    PortSetup nearest{};
+    sCustom = portSetupNow(&nearest); // (what is in place now: each pick applies at once)
+  }
+  const PortSetup before = sPick; // (a pick this frame: in place below, from this)
+  sQuickPicked = false;
+  beginCard("preset_picker", ImVec2(0, 0), scale, 14.f);
   ImFont* body = gLauncherFonts.body;
   const float bodySize = body->FontSize * ImGui::GetIO().FontGlobalScale;
-  // a short page (a phone held sideways): the intro beside the heading, the detail beside the buttons
-  const bool compact = ImGui::GetContentRegionAvail().y < bodySize * 16.f;
-  const char* intro = portTr("Pick a starting point. You can change anything later.");
+  const char* intro = portTr("Pick a base, rules and any packs. You can change all of this later in Settings.");
   if (!headingDone) {
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    const char* heading = portTr("How do you want to play?");
-    launcherHeading(heading, scale);
-    if (compact) {
-      ImFont* head = gLauncherFonts.heading;
-      const float headW = head->CalcTextSizeA(head->FontSize * ImGui::GetIO().FontGlobalScale, FLT_MAX, 0.f, heading).x +
-                          32.f * scale + 16.f * scale;
-      const float introW = ImGui::CalcTextSize(intro).x;
-      const float h = ImGui::GetCursorScreenPos().y - at.y;
-      if (headW + introW <= ImGui::GetContentRegionAvail().x) {
-        ImGui::GetWindowDrawList()->AddText(ImVec2(at.x + headW, at.y + (h - bodySize) * 0.5f - 2.f * scale),
-                                            ImGui::GetColorU32(ImGuiCol_TextDisabled), intro);
-      }
-    } else {
-      note(intro);
-    }
+    launcherHeading(portTr("Set up your adventure"), scale);
+    note(intro);
   }
-  // the cards: the picker's own (in the list's order), or all of them as the presets page groups them
-  std::vector<int> cards;
-  if (sMore) {
-    for (int k = 0; portPresetShown(k) >= 0; k++) {
-      cards.push_back(portPresetShown(k));
-    }
-  } else {
-    for (int p = 0; p < portPresetCount(); p++) {
-      if (portPresetInPicker(p) && (portPresetAvailable(p) || sPm64Card)) {
-        cards.push_back(p);
-      }
-    }
-  }
-  // the room: what's left, less the detail's two lines and the buttons' row (compact: one row for both)
-  const float gap = (compact ? 10.f : 16.f) * scale;
-  const float buttonsH = bodySize + 16.f * scale;
-  const float detailH = compact ? buttonsH : bodySize * 1.15f * 2.f;
-  ImGui::Dummy(ImVec2(0, 2.f * scale));
   const ImVec2 avail = ImGui::GetContentRegionAvail();
-  const ImVec2 room(avail.x - 8.f * scale,
-                    avail.y - (compact ? buttonsH + gap : detailH + buttonsH + gap * 2.f) - 10.f * scale);
-  // the main ones in two rows (4 and 3, or 3 and 3), all of them as fits
-  const int n = static_cast<int>(cards.size());
-  const CardGrid grid = fitCards(n, room, gap, sMore ? 1.5f : 1.2f, 200.f * scale, sMore || n <= 3 ? 0 : (n + 1) / 2);
-  const ImVec2 origin = ImGui::GetCursorScreenPos();
-  const int rows = (static_cast<int>(cards.size()) + grid.cols - 1) / grid.cols;
-  const float gridH = rows * grid.card.y + (rows - 1) * gap;
-  // one layout and one size of text for every card: whichever layout lets that size be the larger
-  const float kUp = cardsFit(cards, grid.card, scale, false), kAcross = cardsFit(cards, grid.card, scale, true);
-  const bool across = kAcross > kUp + 0.01f;
-  const float k = across ? kAcross : kUp;
-  int chosen = -2; // -1: later
-  int over = -2;
-  for (size_t i = 0; i < cards.size(); i++) {
-    const int row = static_cast<int>(i) / grid.cols, col = static_cast<int>(i) % grid.cols;
-    // each row centred (the last may be shorter)
-    const int inRow = std::min(grid.cols, static_cast<int>(cards.size()) - row * grid.cols);
-    const float rowW = inRow * grid.card.x + (inRow - 1) * gap;
-    ImGui::SetCursorScreenPos(ImVec2(origin.x + (avail.x - rowW) * 0.5f + col * (grid.card.x + gap),
-                                     origin.y + std::max(0.f, (room.y - gridH) * 0.5f) + row * (grid.card.y + gap)));
-    if (presetCard(cards[i], grid.card, scale, across, k, &over)) {
-      chosen = cards[i];
-    }
-    if (i == 0 && sFocus) {
-      ImGui::FocusItem(); // the first card, for the keyboard and a controller
-      sFocus = false;
-    }
-  }
-  // the detail: the card's one sentence (or the button's), under the cards
-  if (sDetail == -2 && !cards.empty()) {
-    sDetail = cards[0];
-  }
-  // the buttons: More presets (or Fewer) and Choose later, side by side in the middle (compact: at the
-  // right, the detail at their left)
-  // (More presets shows more cards on this page: it acts at once, so no dots and no chevron; the string keeps its dots)
-  static std::string sMoreShown;
-  sMoreShown = sMore ? portTr("Fewer presets") : portTr("More presets...");
-  if (sMoreShown.size() >= 3 && sMoreShown.compare(sMoreShown.size() - 3, 3, "...") == 0) {
-    sMoreShown.resize(sMoreShown.size() - 3);
-  }
-  const char* moreLabel = sMoreShown.c_str();
-  const char* laterLabel = portTr("Choose later");
-  const float padX = 22.f * scale;
-  const float w1 = ImGui::CalcTextSize(moreLabel, nullptr, true).x + padX * 2.f;
-  const float w2 = ImGui::CalcTextSize(laterLabel, nullptr, true).x + padX * 2.f;
-  const float bottom = origin.y + room.y + gap;
-  const ImVec2 detailAt(origin.x, bottom);
-  const float detailW = compact ? avail.x - w1 - w2 - gap * 3.f : avail.x;
-  ImGui::SetCursorScreenPos(compact ? ImVec2(origin.x + avail.x - w1 - w2 - gap, bottom)
-                                    : ImVec2(origin.x + (avail.x - w1 - w2 - gap) * 0.5f, bottom + detailH + gap * 0.5f));
-  if (launcherButton(moreLabel, ImVec2(0, 0), scale)) {
-    sMore = !sMore;
-    sFocus = true;
-    sDetail = -2;
-  }
-  if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) {
-    over = -3;
-  }
-  ImGui::SameLine(0.f, gap);
-  if (launcherButton(laterLabel, ImVec2(0, 0), scale)) {
-    chosen = -1;
-  }
-  if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) {
-    over = -1;
-  }
-  if (over != -2) {
-    sDetail = over;
-  }
-  {
-    const char* detail = "";
-    if (sDetail == -1) {
-      detail = portTr("Keep the game as on the console. The presets stay under Settings, Adventure.");
-    } else if (sDetail == -3) {
-      static char sEvery[160];
-      std::snprintf(sEvery, sizeof(sEvery), portTr("Every preset, %d in all."), portPresetCount());
-      detail = sMore ? portTr("Back to the main presets.") : sEvery;
-    } else if (sDetail >= 0) {
-      const char* why = portPresetWhyNot(sDetail); // (its own: Paper Mario 64's ROM, Super Paper Mario, ...)
-      detail = portTr(why != nullptr ? why : portPresetAbout(sDetail));
-    }
+  const float gap = 14.f * scale;
+  const bool shortPage = avail.y < bodySize * 18.f; // (a phone held sideways)
+  // (4:3 too, and a phone held sideways: the steps beside Your setup, its buttons always in sight)
+  const bool wide = avail.x >= 700.f * scale || (shortPage && avail.x >= 520.f * scale);
+  // the buttons' labels
+  // (opened again: each pick is in place already, so Done just closes; Undo puts back the settings as the page opened)
+  const char* startLabel = again ? portTrLabel("Done##setup_start") : portTrLabel("Start##setup_start");
+  const char* skipLabel = again ? portTrLabel("Back##setup_back") : portTrLabel("Skip: play Classic+##setup_skip");
+  const char* undoLabel = portTrLabel("Undo##setup_undo");
+  const bool canUndo = portSetupChanged(PORT_SETUP_PAGE_LAUNCHER) > 0;
+  bool start = false, skip = false, undo = false;
+  if (wide) {
+    // the steps at the left (they scroll), Your setup at the right with its buttons at its foot
+    const float sideW = std::clamp(avail.x * 0.27f, std::min(250.f * scale, avail.x * 0.36f), 340.f * scale);
+    const float mainW = avail.x - sideW - gap;
+    ImGui::BeginChild("setup_steps", ImVec2(mainW, avail.y), ImGuiChildFlags_NavFlattened,
+                      ImGuiWindowFlags_NoBackground);
+    steps(ImGui::GetContentRegionAvail().x - 6.f * scale, scale, false);
+    ImGui::EndChild();
+    ImGui::SameLine(0.f, gap);
+    const ImVec2 sideAt = ImGui::GetCursorScreenPos();
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    // as large as fits in its room (two lines, or the buttons' height)
-    float size = bodySize;
-    while (size > bodySize * 0.5f &&
-           centredWrapped(dl, body, size, detailAt, detailW, 0, detail, false) > detailH + 0.5f) {
-      size -= bodySize * 0.05f;
+    dl->AddRectFilled(sideAt, ImVec2(sideAt.x + sideW, sideAt.y + avail.y), IM_COL32(244, 230, 200, 255), 14.f * scale);
+    dl->AddRect(sideAt, ImVec2(sideAt.x + sideW, sideAt.y + avail.y), kCardLine, 14.f * scale, 0, 2.f * scale);
+    ImGui::BeginChild("setup_side", ImVec2(sideW, avail.y), ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+    const float innerW = ImGui::GetContentRegionAvail().x;
+    // the buttons at the foot, always in sight; Your setup over them (it scrolls where it is taller than its room)
+    const float buttonH = ImGui::GetFrameHeight() * 1.35f;
+    // Undo and Skip (Back) side by side under Start where both labels fit; else one over the other (Skip: play
+    // Classic+ is long, and longer in other languages)
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float undoText = ImGui::CalcTextSize(undoLabel, ImGui::FindRenderedTextEnd(undoLabel)).x;
+    const float skipText = ImGui::CalcTextSize(skipLabel, ImGui::FindRenderedTextEnd(skipLabel)).x;
+    const float room = innerW - spacing - undoText - skipText - 88.f * scale; // (each button's padding: 22 a side)
+    const bool besideSkip = room >= 0.f;
+    const float buttonsH = buttonH * (besideSkip ? 1.8f : 2.6f) +
+                           ImGui::GetStyle().ItemSpacing.y * (besideSkip ? 2.f : 3.f) + 6.f * scale;
+    const float footY = ImGui::GetWindowPos().y + ImGui::GetWindowHeight() - ImGui::GetStyle().WindowPadding.y - buttonsH;
+    ImGui::BeginChild("setup_summary", ImVec2(innerW, std::max(40.f * scale, footY - ImGui::GetCursorScreenPos().y)),
+                      ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+    summary(ImGui::GetContentRegionAvail().x, scale, false);
+    ImGui::EndChild();
+    ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, footY + 4.f * scale));
+    ImGui::PushFont(gLauncherFonts.heading);
+    start = launcherButton(startLabel, ImVec2(innerW, buttonH), scale, LauncherButton::Primary);
+    ImGui::PopFont();
+    if (sFocusStart) {
+      ImGui::FocusItem();
+      sFocusStart = false;
     }
-    const float h = centredWrapped(dl, body, size, detailAt, detailW, 0, detail, false);
-    centredWrapped(dl, body, size, ImVec2(detailAt.x, detailAt.y + (detailH - h) * 0.5f), detailW,
-                   IM_COL32(86, 66, 52, 255), detail);
-  }
-  // the way back (B, Escape, Android's back): from all of them to the main ones, else Choose later
-  if (chosen == -2 && takeBack()) {
-    if (sMore) {
-      sMore = false;
-      sFocus = true;
-      sDetail = -2;
+    testItem("setup_start");
+    const float undoW = besideSkip ? undoText + 44.f * scale + room * 0.5f : innerW;
+    if (besideSkip) {
+      ImGui::BeginDisabled(!canUndo);
+      undo = launcherButton(undoLabel, ImVec2(undoW, buttonH * 0.8f), scale);
+      ImGui::EndDisabled();
+      testItem("setup_undo");
+      ImGui::SameLine();
+      skip = launcherButton(skipLabel, ImVec2(innerW - undoW - spacing, buttonH * 0.8f), scale);
+      testItem("setup_skip");
     } else {
-      chosen = -1;
+      skip = launcherButton(skipLabel, ImVec2(innerW, buttonH * 0.8f), scale);
+      testItem("setup_skip");
+      ImGui::BeginDisabled(!canUndo);
+      undo = launcherButton(undoLabel, ImVec2(innerW, buttonH * 0.8f), scale);
+      ImGui::EndDisabled();
+      testItem("setup_undo");
     }
+    ImGui::EndChild();
+  } else {
+    // a narrow page (a phone held upright) or a short one: the steps scroll; Your setup (one line on a short page) and
+    // the buttons under them, always in sight
+    const float buttonH = ImGui::GetFrameHeight() * (shortPage ? 1.1f : 1.3f);
+    const float rowW = avail.x - 6.f * scale; // (the buttons' ragged edges inside the page)
+    const float skipW = ImGui::CalcTextSize(skipLabel, ImGui::FindRenderedTextEnd(skipLabel)).x + 52.f * scale;
+    const float undoW = ImGui::CalcTextSize(undoLabel, ImGui::FindRenderedTextEnd(undoLabel)).x + 44.f * scale;
+    // Start, Undo and Skip (Back) in one row where they fit; else Undo in a row of its own under Start and Skip (a
+    // phone held upright: Skip: play Classic+ was cut off)
+    const bool oneRow = rowW - skipW - undoW - gap * 2.f >= rowW * 0.3f;
+    const float undoRowH = oneRow ? 0.f : buttonH * 0.8f + ImGui::GetStyle().ItemSpacing.y;
+    const float summaryH = shortPage ? bodySize * 3.6f : bodySize * 7.5f;
+    const float stepsH = std::max(bodySize * 6.f, avail.y - summaryH - buttonH - undoRowH - gap * 2.f);
+    ImGui::BeginChild("setup_steps", ImVec2(avail.x, stepsH), ImGuiChildFlags_NavFlattened,
+                      ImGuiWindowFlags_NoBackground);
+    steps(ImGui::GetContentRegionAvail().x - 6.f * scale, scale, true);
+    ImGui::EndChild();
+    pageRule(ImGui::GetWindowDrawList(), ImVec2(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + 2.f * scale),
+             ImVec2(ImGui::GetCursorScreenPos().x + avail.x, ImGui::GetCursorScreenPos().y + 2.f * scale), scale);
+    ImGui::Dummy(ImVec2(0, 4.f * scale));
+    ImGui::BeginChild("setup_side", ImVec2(avail.x, ImGui::GetContentRegionAvail().y), ImGuiChildFlags_NavFlattened,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+    summary(avail.x, scale, true);
+    const float startW = oneRow ? std::max(rowW - skipW - undoW - gap * 2.f, rowW * 0.3f)
+                                : std::max(rowW - skipW - gap, rowW * 0.4f);
+    const float footY = ImGui::GetWindowPos().y + ImGui::GetWindowHeight() - buttonH - undoRowH - 2.f * scale;
+    if (ImGui::GetCursorScreenPos().y < footY) {
+      ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, footY));
+    }
+    ImGui::PushFont(gLauncherFonts.heading);
+    start = launcherButton(startLabel, ImVec2(startW, buttonH), scale, LauncherButton::Primary);
+    ImGui::PopFont();
+    if (sFocusStart) {
+      ImGui::FocusItem();
+      sFocusStart = false;
+    }
+    testItem("setup_start");
+    if (oneRow) {
+      ImGui::SameLine(0.f, gap);
+      ImGui::BeginDisabled(!canUndo);
+      undo = launcherButton(undoLabel, ImVec2(undoW, buttonH), scale);
+      ImGui::EndDisabled();
+      testItem("setup_undo");
+      ImGui::SameLine(0.f, gap);
+      skip = launcherButton(skipLabel, ImVec2(std::max(rowW - startW - undoW - gap * 2.f, 40.f * scale), buttonH), scale);
+      testItem("setup_skip");
+    } else {
+      ImGui::SameLine(0.f, gap);
+      skip = launcherButton(skipLabel, ImVec2(rowW - startW - gap, buttonH), scale);
+      testItem("setup_skip");
+      ImGui::BeginDisabled(!canUndo);
+      undo = launcherButton(undoLabel, ImVec2(rowW, buttonH * 0.8f), scale);
+      ImGui::EndDisabled();
+      testItem("setup_undo");
+    }
+    ImGui::EndChild();
+  }
+  // a controller's Y: the quick picks; its Start: Start
+  if (pageKey(ImGuiKey_GamepadFaceUp)) {
+    sFocusQuick = true;
+    launcherSound(LauncherSound::Move);
+  }
+  start = start || pageKey(ImGuiKey_GamepadStart);
+  // the way back (B, Escape, Android's back): Skip on a first start, Back when opened again
+  if (!start && !skip && takeBack()) {
+    skip = true;
     launcherSound(LauncherSound::Back);
   }
-  // tests: a pick at a time
+  // tests: an answer, or a card pressed, at a time
   static const char* sTest = SDL_getenv("TTYD_PRESET_PICKER_CHOOSE");
   if (sTest != nullptr) {
     const char* colon = std::strchr(sTest, ':');
     if (colon != nullptr && time >= static_cast<float>(std::atof(sTest))) {
-      chosen = -1;
-      for (int i = 0; i < portPresetCount(); i++) {
-        if (std::strcmp(colon + 1, portPresetName(i)) == 0) {
-          chosen = i;
-        }
+      const char* what = colon + 1;
+      PortSetup s{};
+      int n = 0;
+      if (std::strcmp(what, "skip") == 0 || std::strcmp(what, "later") == 0) {
+        skip = true;
+      } else if (std::sscanf(what, "base:%d", &n) == 1) {
+        sPick.base = n;
+      } else if (std::sscanf(what, "rules:%d", &n) == 1) {
+        sPick.rules = n;
+      } else if (std::sscanf(what, "pack:%d", &n) == 1) {
+        sPick.packs ^= portSetupPackAvailable(n) ? 1u << n : 0u;
+      } else if (std::sscanf(what, "quick:%d", &n) == 1) {
+        sPick = portSetupQuick(n);
+        sQuickPicked = true;
+      } else if (std::strcmp(what, "undo") == 0) {
+        undo = true;
+      } else if (portSetupFromName(what, &s)) {
+        sPick = s;
+        start = true;
+      } else {
+        std::printf("[setup] $TTYD_PRESET_PICKER_CHOOSE: no such setup: %s\n", what);
       }
       sTest = nullptr;
     }
   }
   ImGui::EndChild();
-  if (chosen >= -1) {
-    if (chosen >= 0) {
-      portPresetApply(chosen);
+  // a pick: in place at once (a quick pick its whole setup; the rest only what differs from the page's setup before)
+  // (a first start's Start puts it in place below; a test's named setup, with Start, whole)
+  if (!(start && !again) &&
+      (sQuickPicked || before.base != sPick.base || before.rules != sPick.rules || before.packs != sPick.packs)) {
+    const char* why = sQuickPicked || start ? portSetupUse(&sPick) : portSetupPick(&before, &sPick);
+    if (why != nullptr) {
+      std::printf("[setup] page: not in place: %s\n", why);
+      std::fflush(stdout);
     }
-    std::printf("[presets] first run: %s\n", chosen >= 0 ? portPresetName(chosen) : "later");
+  }
+  if (undo && canUndo && !start && !skip) {
+    portSetupUndo(PORT_SETUP_PAGE_LAUNCHER);
+    if (again) {
+      (void)portSetupNow(&sPick);
+    } else {
+      sPick = portSetupDefault(); // (a first start's page opened on it)
+    }
+    launcherSound(LauncherSound::Back);
+    std::printf("[setup] page: Undo\n");
     std::fflush(stdout);
-    portPresetPickerDone();
-    portFirstRunAgainDone(); // (General's Set up again: answered)
+  }
+  if (start || skip) {
+    const PortSetup chosen = skip && !again ? portSetupDefault() : sPick;
+    char text[160];
+    portSetupSummary(&chosen, text, sizeof(text), 0);
+    if (again) {
+      // (each pick is in place already: Done and Back both keep it)
+      std::printf("[setup] page %s: %s (%d settings changed here)\n", start ? "done" : "closed", text,
+                  portSetupChanged(PORT_SETUP_PAGE_LAUNCHER));
+    } else {
+      const char* why = portSetupUse(&chosen);
+      const int quick = portSetupQuickOf(&chosen);
+      std::printf("[presets] first run: %s\n", skip ? "skip" : quick >= 0 ? portSetupQuickName(quick) : text);
+      std::printf("[setup] page %s: %s%s%s\n", skip ? "skipped" : "started", text, why != nullptr ? ": " : "",
+                  why != nullptr ? why : "");
+    }
+    std::fflush(stdout);
+    if (!again) {
+      portPresetPickerDone();
+      portFirstRunAgainDone(); // (General's Set up again: answered)
+    }
+    portSetupPageClosed();
+    sFilled = false;
     l.focusList = true;
   }
+}
+
+// The Play tab's Setup line (in the language row): the setup in place, or Custom, and Change (its page)
+void drawSetupLine(float scale) {
+  PortSetup now{};
+  const int differ = portSetupNow(&now);
+  char text[200];
+  if (differ == 0) {
+    portSetupSummary(&now, text, sizeof(text), 1);
+  } else {
+    std::snprintf(text, sizeof(text), "%s", portTr("Custom"));
+  }
+  ImGui::BeginGroup();
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted(portTr("Setup:"));
+  ImGui::SameLine(0.f, 6.f * scale);
+  ImGui::AlignTextToFramePadding();
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(setuppage::kCardInk));
+  ImGui::TextUnformatted(text);
+  ImGui::PopStyleColor();
+  ImGui::SameLine(0.f, 10.f * scale);
+  if (launcherOpenButton(portTrLabel("Change...##setup_change"), ImVec2(0, 0), scale)) {
+    portSetupPageRequest();
+  }
+  testItem("setup_change");
+  ImGui::EndGroup();
+}
+
+// the Setup line's width (to place it in the language row)
+float setupLineWidth(float scale) {
+  PortSetup now{};
+  const int differ = portSetupNow(&now);
+  char text[200];
+  if (differ == 0) {
+    portSetupSummary(&now, text, sizeof(text), 1);
+  } else {
+    std::snprintf(text, sizeof(text), "%s", portTr("Custom"));
+  }
+  const char* change = portTrLabel("Change...##setup_change");
+  return ImGui::CalcTextSize(portTr("Setup:")).x + 6.f * scale + ImGui::CalcTextSize(text).x + 10.f * scale +
+         ImGui::CalcTextSize(change, ImGui::FindRenderedTextEnd(change)).x + 52.f * scale;
 }
 
 void draw(Launcher& l, float time) {
@@ -3850,7 +5549,15 @@ void draw(Launcher& l, float time) {
   // touch sizes (a phone, a tablet); the footlights on a phone held sideways a little smaller, so the stage's three
   // parts and the bar share its height (their targets still a finger's size)
   const bool sideways = io.DisplaySize.x > io.DisplaySize.y * 1.6f; // (by its shape alone: points or pixels alike)
-  const float scale = launcherUiScale(!touchScreen() ? 1.f : l.tab == kTabPlay && sideways ? 1.3f : 1.6f);
+  // one scale for every tab (never by the tab: the wordmark, the tabs and the page's paper stay put as the tabs turn)
+  float scale = launcherUiScale(!touchScreen() ? 1.f : sideways ? 1.3f : 1.6f);
+  // a phone held sideways: the desktop's pages with their own styles, scaled down until the Play page fits the short
+  // stage under the tabs (kSidewaysUnits of the scale in the screen's height); Settings, Mods and About the same
+  constexpr float kSidewaysUnits = 600.f;
+  if (touchScreen() && sideways) {
+    scale = std::min(scale, io.DisplaySize.y / kSidewaysUnits);
+  }
+  sSidewaysPhone = touchScreen() && sideways && l.tab == kTabPlay; // (the Play page's middle centred)
   launcherStyleInit(scale); // this frame's, at the window's size
   ImVec2 stageMin, stageMax;
   launcherPopupStage(time, scale);                     // the pop-up launcher: skipped by any press
@@ -3863,16 +5570,24 @@ void draw(Launcher& l, float time) {
   if (launcherLookGameWanted()) {
     lookArt(l, l.selected); // (the look chosen on the Settings tab just now: once per disc)
   }
-  presetIcons(l); // (the presets' pictures: once per disc's version)
 
   // A short stage (a phone held sideways, a small window): the wordmark goes
   // to the tab row's left, without its ribbon, so the cards keep the height. A narrow one (a phone held upright): the Play tab's cards stack.
   const float stageW = stageMax.x - stageMin.x;
-  const bool stacked = stageW < 640.f * scale;
+  // (also a stage far taller than wide at a desktop's scale: an upright window or tablet, where the wide page would
+  // leave most of its height empty)
+  // (a phone held sideways keeps the wide page: at its scale (its short side / 440) the stage is ~700 to 800 wide, under
+  // a desktop window's 860, so only a stage too narrow even for the phone's narrow wings stacks)
+  const float narrowAt = touchScreen() && sideways ? 640.f : 860.f;
+  const bool stacked = stageW < narrowAt * scale || stageMax.y - stageMin.y > stageW * 1.6f;
   // the Play tab on a wide stage: the footlights (drawFootlights), the wordmark at the tabs' left so the stage keeps
   // the height for the picture, the wings and the bar
-  const bool footlights = l.tab == kTabPlay && !portPresetPickerDue() && !portFirstRunAgain(); // (upright too: stacked)
-  const bool shortStage = stageMax.y - stageMin.y < 560.f * scale; // (a phone held sideways, a small window)
+  // the setup page in place of the tabs: a new install's first start, General's Set up again, or asked for (the Play
+  // tab's Setup line, Settings' Presets row)
+  const bool setupPage = portPresetPickerDue() || portFirstRunAgain() || portSetupPageRequested();
+  sSetupPageShown = setupPage && !portFirstRunStepDue();
+  const bool footlights = l.tab == kTabPlay && !setupPage; // (upright too: stacked)
+  const bool shortStage = stageMax.y - stageMin.y < 560.f * scale || launcherStageShort(); // (a phone held sideways, a small window)
   const bool compact = shortStage;
 
   // Paper Cut's title over the stage (launcher_brand.cpp), unfolding as the pop-up opens
@@ -3892,8 +5607,8 @@ void draw(Launcher& l, float time) {
   // its buttons are named along the bottom
   updateInputMode(l);
   const bool ctrl = io.KeyCtrl;
-  if (launcherOverlayShowing() || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup)) {
-    // (a card over the stage, launcher_onboard.h, or a question: the tabs stay as they are under it)
+  if (launcherOverlayShowing() || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup) || setupPage) {
+    // (a card over the stage, launcher_onboard.h, or a question, or the setup page: the tabs stay as they are under it)
   } else if (pageKey(ImGuiKey_GamepadL1) || (ctrl && ImGui::IsKeyPressed(ImGuiKey_PageUp, false))) {
     l.wantTab = (l.tab + kTabCount - 1) % kTabCount;
   } else if (pageKey(ImGuiKey_GamepadR1) || (ctrl && ImGui::IsKeyPressed(ImGuiKey_PageDown, false))) {
@@ -3908,8 +5623,14 @@ void draw(Launcher& l, float time) {
     const bool f6 = ImGui::IsKeyPressed(ImGuiKey_F6, false);
     if (pageKey(ImGuiKey_GamepadR2) || (f6 && !io.KeyShift)) {
       l.wantSection = (l.section + 1) % kSectionCount;
+      if (l.wantSection == kSectionOffer && sCoopH <= 0.f) {
+        l.wantSection = (l.wantSection + 1) % kSectionCount; // (no offer up: on past it)
+      }
     } else if (pageKey(ImGuiKey_GamepadL2) || (f6 && io.KeyShift)) {
       l.wantSection = (l.section + kSectionCount - 1) % kSectionCount;
+      if (l.wantSection == kSectionOffer && sCoopH <= 0.f) {
+        l.wantSection = (l.wantSection + kSectionCount - 1) % kSectionCount;
+      }
     } else if (pageKey(ImGuiKey_GamepadFaceLeft) || (ctrl && pageKey(ImGuiKey_L))) {
       l.wantSection = kSectionLanguage;
     }
@@ -3929,6 +5650,8 @@ void draw(Launcher& l, float time) {
   const bool onFloor = shortStage && floorH >= 30.f * scale;
   const float promptsHeight = l.pad && !onFloor ? 40.f * scale : 0.f;
   sPromptsOnFloor = onFloor;
+  sPopupMin = stageMin; // (What it adds' pop-up: in the stage, over the prompts)
+  sPopupMax = ImVec2(stageMax.x, stageMax.y - promptsHeight);
   if (l.pad) {
     drawPrompts(l, stageMin,
                 onFloor ? ImVec2(stageMax.x, stageMax.y + std::min(floorH - 4.f * scale, 44.f * scale)) : stageMax, scale,
@@ -3938,14 +5661,19 @@ void draw(Launcher& l, float time) {
   // the tabs and the page below the title
   ImGui::SetNextWindowPos(ImVec2(stageMin.x, y + launcherPopupRise(stageMax.y - y, time)), ImGuiCond_Always);
   ImGui::SetNextWindowSize(ImVec2(stageMax.x - stageMin.x, stageMax.y - y - promptsHeight), ImGuiCond_Always);
+  // (a short stage: the tabs right under the valance, the page right under them: it gets the height)
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                      ImVec2(ImGui::GetStyle().WindowPadding.x, compact ? 3.f * scale : ImGui::GetStyle().WindowPadding.y));
   ImGui::Begin("launcher", nullptr,
                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                    ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoBackground);
+  ImGui::PopStyleVar();
   ImGui::PushFont(gLauncherFonts.body);
-  if (portPresetPickerDue() || portFirstRunAgain()) {
+  if (setupPage) {
     // a new install's first start (or General's Set up again): Before you play (the language, text size,
-    // captions and less flashing: launcher_first_run.h), then the presets, in place of the tabs
-    if (portFirstRunStepDue()) {
+    // captions and less flashing: launcher_first_run.h), then the setup page, in place of the tabs (asked for again:
+    // the setup page alone)
+    if (portFirstRunStepDue() && !portSetupPageRequested()) {
       if (titleBottom > y) {
         ImGui::Dummy(ImVec2(0, titleBottom - y));
       }
@@ -3956,21 +5684,21 @@ void draw(Launcher& l, float time) {
       launcherPopupFront(time, scale);
       return;
     }
-    // the presets (a short stage: below the
-    // wordmark; its heading and intro where the tabs would sit beside it, so the cards keep the height)
+    // the setup page (a short stage: below the wordmark; its heading and intro where the tabs would sit beside it, so
+    // the cards keep the height)
     bool headingDone = false;
     float used = 0.f;
     if (compact && tabIndent > 0.f && titleBottom > y) {
       const float top = ImGui::GetCursorScreenPos().y;
       ImGui::SetCursorPosX(ImGui::GetCursorPosX() + tabIndent);
       const ImVec2 at = ImGui::GetCursorScreenPos();
-      const char* heading = portTr("How do you want to play?");
+      const char* heading = portTr("Set up your adventure");
       launcherHeading(heading, scale);
       used = ImGui::GetCursorScreenPos().y - top;
       // the intro beside it, in the stage's cream, where it fits
       ImFont* head = gLauncherFonts.heading;
       const float headW = head->CalcTextSizeA(head->FontSize * io.FontGlobalScale, FLT_MAX, 0.f, heading).x + 48.f * scale;
-      const char* intro = portTr("Pick a starting point. You can change anything later.");
+      const char* intro = portTr("Pick a base, rules and any packs. You can change all of this later in Settings.");
       const ImVec2 introSize = ImGui::CalcTextSize(intro);
       if (at.x + headW + introSize.x <= stageMax.x - 8.f * scale) {
         ImGui::GetWindowDrawList()->AddText(ImVec2(at.x + headW, at.y + (used - introSize.y) * 0.5f - 2.f * scale),
@@ -4012,22 +5740,69 @@ void draw(Launcher& l, float time) {
       l.focusList = true;
     }
   }
-  l.tab = launcherTabs(tabs, kTabCount, l.tab, scale);
+  // Quit at the tab row's right end (drawQuitAsk asks first), on every tab; on the Play tab with a controller, B's
+  // glyph before it (B there is Quit)
+  const char* quitLabel = portTrLabel("Quit##home_quit");
+  const bool quitGlyph = l.pad && l.tab == kTabPlay;
+  const float quitGlyphH = ImGui::GetTextLineHeight();
+  const float quitW = kHomeQuit ? ImGui::CalcTextSize(quitLabel, ImGui::FindRenderedTextEnd(quitLabel)).x + 44.f * scale +
+                                      (l.pad ? quitGlyphH + 6.f * scale : 0.f) // (its room on every tab alike)
+                                : 0.f;
+  const float rowRight = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+  ImVec4 tabRects[kTabCount];
+  l.tab = launcherTabs(tabs, kTabCount, l.tab, scale, kHomeQuit ? quitW + 12.f * scale : 0.f, tabRects);
+  {
+    static const char* const kTabItems[kTabCount] = {"tab_play", "tab_settings", "tab_mods", "tab_about"};
+    for (int i = 0; i < kTabCount; i++) { // (tests: tap:tab_about...)
+      testRect(kTabItems[i], ImRect(tabRects[i].x, tabRects[i].y, tabRects[i].z, tabRects[i].w));
+    }
+  }
+  const float tabsBottom = ImGui::GetItemRectMax().y; // (the last tab's foot: a short stage's page right under it)
+  if (kHomeQuit) {
+    const ImVec2 tabMin = ImGui::GetItemRectMin(), tabMax = ImGui::GetItemRectMax(); // (the last tab's)
+    const float buttonH = ImGui::GetTextLineHeight() + 16.f * scale;
+    ImGui::SameLine(0, 0);
+    ImVec2 at(rowRight - quitW - 4.f * scale, tabMin.y + std::max(0.f, (tabMax.y - tabMin.y - buttonH) * 0.5f));
+    if (!quitGlyph && l.pad) {
+      at.x += quitGlyphH + 6.f * scale; // (the glyph's room kept: the tab row the same width on every tab)
+    }
+    if (quitGlyph) {
+      padGlyph(ImGui::GetWindowDrawList(), kBack, padType(), ImVec2(at.x, at.y + (buttonH - quitGlyphH) * 0.5f),
+               quitGlyphH);
+      at.x += quitGlyphH + 6.f * scale;
+    }
+    ImGui::SetCursorScreenPos(at);
+    if (launcherButton(quitLabel, ImVec2(0, 0), scale)) {
+      sQuitAsk = true;
+      launcherSound(LauncherSound::Select);
+    }
+    testItem("home_quit");
+  }
   if (sTabTrace && l.tab != tabBefore) {
     std::printf("[padbind] launcher tab now %d (nav %08x, window %s)\n", l.tab, ImGui::GetCurrentContext()->NavId,
                 ImGui::GetCurrentContext()->NavWindow != nullptr ? ImGui::GetCurrentContext()->NavWindow->Name : "-");
     std::fflush(stdout);
   }
-  ImGui::Dummy(ImVec2(0, 2.f * scale));
+  if (compact) {
+    ImGui::SetCursorScreenPos(ImVec2(ImGui::GetWindowPos().x + ImGui::GetStyle().WindowPadding.x, tabsBottom + 4.f * scale));
+  } else {
+    ImGui::Dummy(ImVec2(0, 2.f * scale));
+  }
   const ImVec2 pageMin = ImGui::GetCursorScreenPos();
   const ImVec2 pageMax(pageMin.x + ImGui::GetContentRegionAvail().x, pageMin.y + ImGui::GetContentRegionAvail().y);
+  // (the tab a tap on the tab row turned to just now: this frame's page is already that tab's, all of it)
+  const bool playPage = l.tab == kTabPlay && !setupPage;
+  sSidewaysPhone = touchScreen() && sideways && l.tab == kTabPlay;
+  gLauncherPanelCapture = true; // (the page's first paper window: its rectangle, for the frame log below)
+  gLauncherPanelRect = ImVec4(0, 0, 0, 0);
   switch (l.tab) {
   case 0:
-    if (footlights) {
+    if (playPage) {
       if (stacked) {
         drawFootlightsUpright(l, scale, time); // (a phone held upright: the same page, its parts stacked)
       } else {
-        drawFootlights(l, scale, time, shortStage);
+        // (a phone held sideways: the desktop's page, the same styles, at the smaller scale draw gave it)
+        drawFootlights(l, scale, time, shortStage && !sSidewaysPhone);
       }
     } else if (stacked) {
       // a narrow stage (a phone held upright): Play first, the discs (set up once) under it
@@ -4063,6 +5838,34 @@ void draw(Launcher& l, float time) {
       l.wantTab = kTabPlay;
     }
     launcherSound(LauncherSound::Back);
+  }
+  // the way back on the home screen (the Play tab, nothing open on it): Quit Paper Cut? (not on iOS)
+  if (kHomeQuit && l.tab == kTabPlay && l.wantTab < 0 && takeBack()) {
+    sQuitAsk = true;
+    launcherSound(LauncherSound::Back);
+  }
+  if (kHomeQuit) {
+    drawQuitAsk(scale, l.pad);
+  }
+  gLauncherPanelCapture = false;
+  // $TTYD_LAUNCHER_FRAME_LOG (tests): the shared frame (the scale, the wordmark's foot, the tab row, the page's paper)
+  // as it changes: every tab draws the same one, only the paper's contents differ
+  static const bool sFrameLog = SDL_getenv("TTYD_LAUNCHER_FRAME_LOG") != nullptr;
+  if (sFrameLog) {
+    char line[320];
+    const ImVec4& p = gLauncherPanelRect;
+    std::snprintf(line, sizeof(line),
+                  "scale=%.3f title=%.0f tabs=%.0f,%.0f,%.0f,%.0f tab_h=%.0f panel=%.0f,%.0f,%.0f,%.0f", scale,
+                  titleBottom, tabRects[0].x, tabRects[0].y, tabRects[kTabCount - 1].z, tabRects[kTabCount - 1].w,
+                  tabRects[0].w - tabRects[0].y, p.x, p.y, p.z, p.w);
+    static std::string sLast;
+    static int sLastTab = -1;
+    if (sLast != line || sLastTab != l.tab) {
+      sLast = line;
+      sLastTab = l.tab;
+      std::printf("[launcher] frame: tab=%s %s\n", tabs[l.tab].label, line);
+      std::fflush(stdout);
+    }
   }
   launcherPixlsPageBottom(ImGui::GetCurrentWindow()->DC.CursorMaxPos.y); // (the Pixls keep below the page's cards)
   ImGui::PopFont();
@@ -4186,6 +5989,62 @@ extern "C" int portLauncherModNoticeDue(const char* path, const char* userPath) 
   return l.discs[0].codeDiffer > 0 && !modAnswered(l, 0) ? 1 : 0;
 }
 
+// A disc given at start with "Skip the launcher" on that is another version's (disc_aurora.c, under
+// RecompLauncher, and on a phone: a start's disc of another version): that version's build started with it, as the launcher's Play does, and this one ends; 0 when
+// it isn't another version's, or its build can't be started (the start goes on as before: the box, the launcher)
+extern "C" int portLauncherStartOtherVersion(const char* path) {
+  Disc d;
+  d.path = path != nullptr ? path : "";
+  probe(d);
+  if (d.version == nullptr || d.version == portVersionSelf() || !playProblem(d).empty()) {
+    return 0;
+  }
+  if (phoneApp()) {
+    // a phone's universal app: started again on that version's library, with the disc (or 0: the launcher)
+    Launcher l;
+    return startOnPhone(l, d) ? 1 : 0;
+  }
+  const std::string exe = executableOf(d.version);
+  const char* args[] = {exe.c_str(), d.path.c_str(), nullptr};
+  SDL_Process* process = SDL_CreateProcess(args, false);
+  if (process == nullptr) {
+    std::printf("[launcher] the disc given is %s, and %s didn't start: %s\n", d.version->id, fileName(exe).c_str(),
+                SDL_GetError());
+    std::fflush(stdout);
+    return 0;
+  }
+  std::printf("[launcher] the disc given is %s: %s started with it\n", d.version->id, fileName(exe).c_str());
+  std::fflush(stdout);
+  portEndForStarted(process); // (never returns)
+  return 1;
+}
+
+// --prepare with a disc of another version (disc_aurora.c): that version's build runs its own --prepare on it, no
+// window, and this one ends with its status; 0 when it isn't another version's, or its build can't be started
+extern "C" int portLauncherPrepareOtherVersion(const char* path) {
+  Disc d;
+  d.path = path != nullptr ? path : "";
+  probe(d);
+  if (d.version == nullptr || d.version == portVersionSelf() || !playProblem(d).empty()) {
+    return 0;
+  }
+  const std::string exe = executableOf(d.version);
+  const char* args[] = {exe.c_str(), "--prepare", "--game", d.path.c_str(), nullptr};
+  SDL_Process* process = SDL_CreateProcess(args, false);
+  if (process == nullptr) {
+    std::printf("[prepare] the disc given is %s, and %s didn't start: %s\n", d.version->id, fileName(exe).c_str(),
+                SDL_GetError());
+    std::fflush(stdout);
+    return 0;
+  }
+  int code = 1;
+  SDL_WaitProcess(process, true, &code);
+  SDL_DestroyProcess(process);
+  std::printf("[prepare] the disc given is %s: %s prepared it (%d)\n", d.version->id, fileName(exe).c_str(), code);
+  std::fflush(stdout);
+  std::_Exit(code);
+}
+
 extern "C" int portLauncherRun(const char* userPath, const char* finder, char* path, size_t size) {
   Launcher l;
   l.userPath = userPath != nullptr ? userPath : ".";
@@ -4241,7 +6100,10 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
   }
   gPortLauncherShown = true; // touches drive the launcher (settings_ui.cpp)
   // a controller plugged in: its buttons shown from the start
-  l.pad = SDL_HasGamepad() || SDL_getenv("TTYD_LAUNCHER_PAD") != nullptr;
+  // (and started from RecompLauncher's Big Picture, $RECOMPLAUNCHER_MODE=bigpicture: a controller's look and focus)
+  const char* rlMode = SDL_getenv("RECOMPLAUNCHER_MODE");
+  l.pad = SDL_HasGamepad() || SDL_getenv("TTYD_LAUNCHER_PAD") != nullptr ||
+          (rlMode != nullptr && std::strcmp(rlMode, "bigpicture") == 0);
   const Uint64 start = SDL_GetTicks();
   // tests' captures: a clock of 60 frames a second, so each capture shows the moment asked for
   const bool shots = launcherShotActive();
@@ -4254,6 +6116,17 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
   Uint64 fpsFrom = SDL_GetTicksNS(), fpsLast = 0;
   unsigned fpsFrames = 0, fpsTotal = 0;
   double fpsSum = 0, fpsWorst = 0, fpsWork = 0, fpsWorkWorst = 0;
+  {
+    // the Paper Mario 64 link looked at before the first frame: the index is read here, and a ROM given by
+    // $TTYD_PM64_ROM (tests) is linked here, so the first frame's work is the launcher's own
+    const Uint64 t0 = SDL_GetTicksNS();
+    const int linked = portPm64Linked();
+    std::printf("[launcher] Paper Mario 64 link looked at before the first frame: %s (%.1f ms)\n",
+                linked != PM64_NONE ? "linked" : "not linked", double(SDL_GetTicksNS() - t0) / 1e6);
+    std::fflush(stdout);
+  }
+  double earlyWorst = 0; // the slowest of the first frames' work (a stall on the main thread shows here)
+  int earlyWorstAt = 0;
   for (Uint64 frame = 0; l.result.empty(); frame++) {
     const float time = shots ? static_cast<float>(frame) / 60.f : static_cast<float>(SDL_GetTicks() - start) / 1000.f;
     portAuroraBeginFrame(); // exits the program if the window is closed
@@ -4270,12 +6143,28 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
     portFlightFrame(-1.f, 0.f); // the flight record's seconds (port/include/port/flight.h)
     portMemGuardFrame(); // phones: the memory watched, its notes (port/include/port/mem_guard.h)
     portRemakeArtFrame(); // the remake's 2D art made by itself, here too (remake_art_auto.cpp)
+    portApLauncherFrame(); // an Archipelago Connect from the Archipelago tab: its joining (no game frames here)
     // (the next frame's way back isn't the page's while a pop-up or a text field has it: takeBack)
     sBackBusy = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup) || ImGui::IsAnyItemActive();
     portPadKeyboardDraw(); // a controller's on-screen keyboard over a text field being typed in (pad_keyboard.cpp)
     launcherStyleEnd();
     const Uint64 workTo = SDL_GetTicksNS();
     aurora_end_frame();
+    if (frame < 60) {
+      const double work = double(workTo - workFrom) / 1e6;
+      if (frame == 0) {
+        std::printf("[launcher] first frame: %.1f ms of work\n", work);
+        std::fflush(stdout);
+      }
+      if (work > earlyWorst) {
+        earlyWorst = work;
+        earlyWorstAt = static_cast<int>(frame);
+      }
+      if (frame == 59) {
+        std::printf("[launcher] first 60 frames: slowest %.1f ms of work (frame %d)\n", earlyWorst, earlyWorstAt);
+        std::fflush(stdout);
+      }
+    }
     if (sFpsLog) {
       const Uint64 now = SDL_GetTicksNS();
       const double work = double(workTo - workFrom) / 1e6, interval = fpsLast != 0 ? double(now - fpsLast) / 1e6 : 0;

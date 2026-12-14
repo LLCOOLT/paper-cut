@@ -3,8 +3,9 @@
 //
 // - What's new: on the first launch after an update (launcher_news_seen in settings.txt below this
 //   build's version; not on a first start ever, not in a dev build), a paper card over the stage with
-//   0.5.0's headline features in short lines, each with a button to its page or setting. Closing it marks
-//   it seen (and the game's own first-start window too: one "what's new" is enough). About reopens it.
+//   the release's headline features in short lines (kNews), each with a button to its page or setting.
+//   Closing it marks it seen (and the game's own first-start window too: one "what's new" is enough). About
+//   reopens it.
 // - Have Paper Mario 64? Link it: the Play tab's Paper Mario 64 row, while no ROM is linked, says it, and its
 //   What it adds opens what linking unlocks; "Don't show again" (launcher_pm64_card_hidden) leaves the plain row.
 // - Turn on all Paper Mario 64 content?: a ROM just linked (enhancement_presets.h), a small card over the
@@ -18,11 +19,13 @@
 #include "../launcher_onboard.h"
 #include "../launcher_popup.h"
 #include "../launcher_style.h"
+#include "../settings_ui.h" // portLauncherTestItemHere
 #include "port/button_markup.h"
 #include "port/menu_buttons.h"
 #include "port/pause_forms.h"
 #include "port/pm64.h"
 #include "port/settings.h"
+#include "port/text_fit.h"
 #include "port/tips.h"
 #include "port/tr.h"
 #include "port/whats_new.h"
@@ -128,6 +131,8 @@ void closeOverlay() {
         *game = current;
       }
       portSettingsSave();
+      std::printf("[launcher] news seen: %d\n", current);
+      std::fflush(stdout);
     }
   }
   sUp = Overlay::None;
@@ -152,22 +157,29 @@ struct NewsLine {
 };
 
 const NewsLine kNews[] = {
-    // (0.6.0's: the release notes' top bullets, shortened; each button goes to the page or setting it is about)
-    {"Super Paper Mario's Pixls join your party", "Settings##news_pixls", 1, nullptr, "Link Super Paper Mario",
+    // (0.7.0's: the release notes' Highlights, shortened; each button goes to the page or setting it is about.
+    // What needs a linked game goes where the link is made or where its switch is)
+    // (Star Haven opens with any one of Paper Mario 64, Super Paper Mario or Sticker Star linked)
+    {"Star Haven: a room above the clouds, through Rogueport's gold pipe", "Settings##news_haven", 1, nullptr,
+     "Link your games", false},
+    {"Paper Mario 64 partners and Pixls get party slots, ranks and Stylish moves", "Settings##news_partners", 1,
+     nullptr, "Paper Mario 64 partners", false},
+    {"Luigi's own partners join in Rogueport", "Settings##news_luigi", 1, nullptr, "Luigi's partners", false},
+    // (its first: Super Paper Mario's row; Sticker Star's is on the same tab's next page)
+    {"Super Paper Mario and Sticker Star bosses to beat in Star Haven", "Settings##news_bosses", 1, nullptr,
+     "Super Paper Mario bosses", false},
+    // (Kersti and the Things: Sticker Star's own page, its link at the top)
+    {"Kersti at Mario's side, and Things as battle items", "Settings##news_ss", 1, "Games and mods/Sticker Star",
+     nullptr, false},
+    {"The remake's rooms, lighting and shadows (Experimental)", "Settings##news_rooms", 1, nullptr, "Remake rooms",
      false},
-    {"Paper Mario 64's bosses in their chapters, and its partners in TTYD's style", "Settings##news_pm64", 1,
-     nullptr, "Paper Mario 64 bosses", false},
-    {"Remake characters, menus and soundtrack", "Settings##news_remake", 1, nullptr, "Remake characters", false},
-    // (the modes are the game's Start menu tab and the title screen's button: the launcher's Play)
-    {"New modes: a Roguelike, the Pit of 1000 and more", "Play##news_modes", 0, nullptr, nullptr, false},
-    {"Seven new Bros. Attacks, Luigi as a partner, and better duo moves", "Settings##news_bros", 1, nullptr,
-     "Duo moves", false},
-    {"HD textures made from your own disc", "Settings##news_hd", 1, nullptr, "HD textures", false},
-    {"A new launcher, with mods by drag and drop", "Mods##news_mods", 2, nullptr, nullptr, false},
-    {"Settings regrouped into 13 tabs, with search", "Settings##news_tabs", 1, nullptr, nullptr, false},
-    {"Each save file keeps its own hero, rules and seed", "Settings##news_perfile", 1, nullptr,
-     "Settings per save file", false},
-    {"Menus in 11 languages, or your own language pack", "Settings##news_lang", 1, nullptr, "Language packs",
+    // (an existing install keeps its settings: Set up again runs the first start's setup once more)
+    {"Set up your adventure on the first start", "Settings##news_setup", 1, nullptr, "Set up again", false},
+    {"Players 3 and 4 fight beside you in co-op", "Settings##news_coop", 1, nullptr, "Four fighters", false},
+    {"Archipelago without the mod, and safer online battles", "Settings##news_ap", 1, nullptr, "Archipelago",
+     false},
+    // (About: the launcher's fourth tab, kTabAbout, with Make a report file under Report a problem)
+    {"One app for every region on phones; Make a report file in About", "About##news_about", 3, nullptr, nullptr,
      false},
 };
 
@@ -192,6 +204,25 @@ bool newsLine(const NewsLine& n, float scale, bool first) {
   ImGui::SetCursorScreenPos(stack ? ImVec2(start.x + indent, textBottom + 4.f * scale)
                                   : ImVec2(start.x + avail - bw, start.y));
   const bool pressed = launcherButton(label, ImVec2(0, 0), scale);
+  if (const char* id = std::strstr(n.button, "##"); id != nullptr) {
+    portLauncherTestItemHere(id + 2); // (tests: click:news_haven, tap:news_bosses...)
+  }
+  if (portTextFitOn()) {
+    // (tests, $TTYD_TEXT_FIT: the line's longest word against its column, as wrapped; a word wider than the
+    // column runs past it into the button)
+    const char* text = portButtonsUi(portTr(n.text));
+    float longest = 0.f;
+    for (const char* w = text; *w != '\0';) {
+      const char* e = w;
+      while (*e != '\0' && *e != ' ') {
+        e++;
+      }
+      longest = std::max(longest, ImGui::CalcTextSize(w, e).x);
+      w = *e == ' ' ? e + 1 : e;
+    }
+    portTextFitScreen("Launcher/What's new");
+    portTextFit("launcher news line", text, longest, stack ? avail - indent : textW, 0);
+  }
   if (first) {
     launcherPoint(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), true); // (the glove here while nothing else)
   }
@@ -219,10 +250,23 @@ int drawNews(float scale, ImVec2 a, ImVec2 b) {
   muted(portTr("The full list: Settings > General > What's new. Reopen this card from About."));
   ImGui::Spacing();
   const bool close = launcherButton(portTrLabel("Close##news_close"), ImVec2(0, 0), scale, LauncherButton::Primary);
+  portLauncherTestItemHere("news_close");
+  static bool sSized;
+  if (!sSized && (SDL_getenv("TTYD_LAUNCHER_INPUT") != nullptr || portTextFitOn())) {
+    // (tests: the card's size once; taller than the stage it scrolls, its first line focused)
+    sSized = true;
+    std::printf("[launcher] news card: %d lines, content %.0f of %.0f high, %.0f wide\n",
+                static_cast<int>(sizeof(kNews) / sizeof(kNews[0])), ImGui::GetCursorPosY(), ImGui::GetWindowHeight(),
+                ImGui::GetWindowWidth());
+    std::fflush(stdout);
+  }
   endOverlay();
   sFocus = false;
   if (go >= 0) {
     const NewsLine& n = kNews[go];
+    std::printf("[launcher] news: %s pressed: tab %d, page %s, search %s\n", std::strstr(n.button, "##") + 2, n.tab,
+                n.page != nullptr ? n.page : "-", n.search != nullptr ? n.search : "-");
+    std::fflush(stdout);
     closeOverlay();
     launcherSound(LauncherSound::Select);
     if (n.page != nullptr) {
@@ -501,10 +545,14 @@ bool launcherNewsDue() {
   if (sDue < 0) {
     const char* force = SDL_getenv("TTYD_LAUNCHER_NEWS");
     const int current = versionNumber(portWhatsNewBuild);
-    if (force != nullptr) {
+    // ($TTYD_LAUNCHER_NEWS: 1 shows it, 0 not; "auto" (tests) decides as a player's launch does, without the
+    // test runs' own skip for TTYD_FAST and a shot)
+    const bool natural = force != nullptr && std::strcmp(force, "auto") == 0;
+    if (force != nullptr && !natural) {
       sDue = std::atoi(force) != 0;
-    } else if (current == 0 || SDL_getenv("TTYD_LAUNCHER_SHOT") != nullptr || SDL_getenv("TTYD_FAST") != nullptr) {
-      sDue = 0; // (a dev build, or tests)
+    } else if (current == 0 ||
+               (!natural && (SDL_getenv("TTYD_LAUNCHER_SHOT") != nullptr || SDL_getenv("TTYD_FAST") != nullptr))) {
+      sDue = 0; // (a dev build, or a playtest's "0.7.0-thor2": never due, never marked seen; or tests)
     } else if (*newsSeen() >= current) {
       sDue = 0;
     } else if (!portSettingsFileFound()) {
@@ -514,6 +562,10 @@ bool launcherNewsDue() {
       sDue = 0;
     } else {
       sDue = 1;
+    }
+    if (natural) {
+      std::printf("[launcher] news due: %d (build %s = %d, seen %d)\n", sDue, portWhatsNewBuild, current, *newsSeen());
+      std::fflush(stdout);
     }
   }
   return sDue != 0;

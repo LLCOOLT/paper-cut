@@ -18,7 +18,7 @@ typedef struct OverflowBlock {
 #define ALIGN 32 /* as OSRoundUp32B and the game's heaps */
 
 static OverflowBlock* sBlocks;
-static unsigned sLogged; /* one log line per heap name hash bit */
+static unsigned sLogged PORT_HOST_DATA; /* one log line per heap name hash bit (a log's: not put back with the game) */
 
 static void* payload(OverflowBlock* b) {
     return (void*)(((uintptr_t)(b + 1) + ALIGN - 1) & ~(uintptr_t)(ALIGN - 1));

@@ -8,6 +8,7 @@
 // <name>_ui.png, the game's picture with the settings page, the map editor's panel and the other
 // Dear ImGui windows over it, so they can be checked offscreen.
 #include "launcher_shot.h"
+#include "port/mem_guard.h"
 #include "port/ui_shot.h"
 #include "port/layout.h"
 
@@ -294,6 +295,7 @@ void launcherShotFrame(float time) {
     std::printf("[launcher] the captures made: TTYD_LAUNCHER_SHOT_EXIT ends it\n");
     std::fflush(stdout);
     std::fflush(stderr);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0);
   }
 }

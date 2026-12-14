@@ -556,8 +556,53 @@ BOOL portAuroraOpenDisc(int argc, char* argv[], const char* userPath) {
             given = NULL;
         }
     }
+    if (given != NULL && given[0] != '\0' && getenv("TTYD_PREPARE") != NULL) {
+        portLauncherPrepareOtherVersion(given); /* --prepare of another version's disc: its build prepares it (ends here) */
+    }
+    if (given != NULL && given[0] != '\0' && SDL_strncasecmp(given, "papercut:", 9) != 0) {
+        /* RecompLauncher ($RECOMPLAUNCHER=1) with a disc of another version, Skip the launcher on: that version's
+         * build, as this launcher's Play picks it (RecompLauncher starts one program for every disc), not this
+         * build's box and launcher first. Only with Skip the launcher on, as its settings page says: off, the disc was
+         * handed to the launcher above already, but a start told to go straight in ($TTYD_DISC_DIRECT) still got here */
+#if !defined(__ANDROID__) && !(defined(TARGET_OS_IOS) && TARGET_OS_IOS)
+        /* (a computer's: on a phone, RecompLauncher's start (its RECOMPLAUNCHER intent extra, TtydActivity) is
+         * handled below, as any start with a disc) */
+        const char* launcher = getenv("RECOMPLAUNCHER");
+        if (launcher != NULL && strcmp(launcher, "1") == 0 && !portLauncherSkipTurnedOff()) {
+            portLauncherStartOtherVersion(given); /* (returns only when it isn't another version's) */
+        }
+#else
+        /* a phone's universal app given another version's disc at start (env.txt's TTYD_DISC, a start made for a
+         * Play): started again on that version's game library (one a process; port/settings/launcher_ui.cpp) */
+        portLauncherStartOtherVersion(given);
+#endif
+    }
+    if (getenv("TTYD_PREPARE") != NULL && (given == NULL || given[0] == '\0')) {
+        /* RecompLauncher's setup step (--prepare) with no disc: said in its words, never a remembered disc or a
+         * file dialog (it runs with no window and asks nothing) */
+        printf("wrong-input game No disc image was given. Choose your copy of Paper Mario: The Thousand-Year Door "
+               "for GameCube.\n");
+        fflush(stdout);
+        return FALSE;
+    }
     if (given != NULL && given[0] != '\0') {
         if (!openDisc(given, why, sizeof(why))) {
+            if (getenv("TTYD_PREPARE") != NULL) {
+                /* the setup step: the reason as RecompLauncher's wrong-input line, on one line, said last */
+                char line[sizeof(why)];
+                size_t k;
+                snprintf(line, sizeof(line), "%s", why);
+                for (k = 0; line[k] != '\0'; k++) {
+                    if (line[k] == '\n' || line[k] == '\r' || line[k] == '\t') {
+                        line[k] = ' ';
+                    }
+                }
+                fprintf(stderr, "%s\n", why);
+                fflush(stderr);
+                printf("wrong-input game %s\n", line);
+                fflush(stdout);
+                return FALSE;
+            }
             fprintf(stderr, "%s\nusage: %s <path to your Paper Mario: TTYD (%s) disc image>\n", why, argv[0],
                     PORT_GAME_ID);
             if (getenv("TTYD_NO_LAUNCHER") != NULL) {

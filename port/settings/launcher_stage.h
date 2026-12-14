@@ -16,5 +16,13 @@ enum class LauncherStageLayer { Floor, CloudsBack, CloudsFront, Hanging, Lights 
 // exactly the resting stage's.
 void launcherStageFront(float open, float time, float scale);
 
+// The stage the last launcherBackdrop drew is short (a phone held sideways, a small window): its valance shallower,
+// it reaches down to the cast's heads, and the launcher's pages take their short layout.
+bool launcherStageShort();
+
+// The cast's faces' height along the stage's front edge (smaller on a short stage, a phone held sideways, whose page
+// reaches down to just over their heads).
+float launcherStageCastHeight(float scale);
+
 // The stage keeps still (no sway, no twinkle): the system asks for less motion.
 bool launcherStageStill();

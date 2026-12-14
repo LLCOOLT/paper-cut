@@ -13,6 +13,8 @@
 #include "launcher_popup.h"
 #include "launcher_style.h"
 
+#include "port/remake_music.h" // (the remake's folder linked: remakeStars)
+
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
 #include <imgui_internal.h>
@@ -185,6 +187,14 @@ struct Stage {
   bool compact;     // a short stage (the wordmark beside the tabs)
 };
 
+void openStage(const Stage& st, ImVec2* min, ImVec2* max);
+
+// the cast's faces' height along the stage's front edge (launcher_popup.cpp's): a short stage's a little smaller
+float castHeight(const Stage& st) {
+  const float room = st.H - st.floorTop;
+  return st.compact ? std::fmin(room * 0.5f, 48.f * st.s) : std::fmin(room * 0.62f, 60.f * st.s);
+}
+
 Stage measure(float time, float scale) {
   Stage st;
   const ImVec2 size = ImGui::GetIO().DisplaySize;
@@ -200,6 +210,16 @@ Stage measure(float time, float scale) {
   st.fringe = 10.f * scale;
   st.time = launcherStageStill() ? 0.f : time;
   st.compact = false;
+  // a short stage (a phone held sideways, launcher_ui.cpp's shortStage): the valance a little shallower, so the
+  // page under it gets the height
+  ImVec2 mn, mx;
+  openStage(st, &mn, &mx);
+  if (mx.y - mn.y < 560.f * scale) {
+    st.bandH = std::fmax(14.f * scale, size.y * 0.028f);
+    st.drop = std::fmax(12.f * scale, size.y * 0.026f);
+    st.fringe = 7.f * scale;
+    st.compact = true;
+  }
   return st;
 }
 
@@ -475,9 +495,88 @@ void hanging(ImDrawList* dl, const Stage& st, ImVec2 min, ImVec2 max) {
   }
 }
 
+// ---- the remake's stars: with the remake's folder linked, the sky fuller ----
+
+// How much of them shows (0 none, 1 all): all at once when the launcher opens with the folder linked, else faded in
+// once it is linked (and out when it is unlinked) over most of a second, never popping
+float remakeStarsShown() {
+  static bool sKnown = false;
+  static float sShown = 0.f;
+  const char* folder = portRemakeMusicFolder();
+  const bool linked = folder != nullptr && folder[0] != '\0' && portRemakeFolderNotFound()[0] == '\0';
+  const float want = linked ? 1.f : 0.f;
+  if (!sKnown) {
+    sKnown = true;
+    sShown = want;
+  }
+  const float step = std::clamp(ImGui::GetIO().DeltaTime, 0.f, 0.1f) / 0.8f;
+  sShown = sShown < want ? std::fmin(want, sShown + step) : std::fmax(want, sShown - step);
+  return sShown;
+}
+
+// The same paper stars on their strings as hanging()'s, more of them between those, smaller and gold-white, and more
+// stars painted on the sky with a glint on a few: the stage's night fuller while the remake is linked. shown:
+// remakeStarsShown(). With less motion they hang and shine still (st.time 0).
+void remakeStars(ImDrawList* dl, const Stage& st, ImVec2 min, ImVec2 max, float shown) {
+  if (shown <= 0.f) {
+    return;
+  }
+  const float saved = sFade;
+  sFade *= shown;
+  const float s = st.s, t = st.time;
+  const float W = st.W;
+  // painted on the sky first (behind the hung ones): 45 more, a little brighter and bluer-white than the flat's
+  for (int i = 0; i < 45; i++) {
+    const ImVec2 p(hash(i, 70) * W, st.bandH + hash(i, 71) * (st.floorTop * 0.7f - st.bandH));
+    const float tw = 0.55f + 0.45f * std::sin(t * (0.9f + hash(i, 72) * 1.6f) + hash(i, 73) * 6.283f);
+    const float r = (0.7f + hash(i, 74) * 1.3f) * s;
+    glow(dl, p, r * 3.6f, r * 3.6f, rgb(220, 232, 255, static_cast<int>(46 * tw)), rgb(220, 232, 255, 0), 12);
+    dl->AddCircleFilled(p, r, faded(rgb(246, 250, 255, static_cast<int>(130 + 120 * tw))), 10);
+    if (i % 9 == 0) {
+      // a four-pointed glint on a few, turning slowly
+      const float g = r * (3.5f + 1.5f * tw);
+      const float a = t * 0.3f + hash(i, 75) * 6.283f;
+      for (int k = 0; k < 2; k++) {
+        const float ang = a + static_cast<float>(k) * kPi * 0.5f;
+        const ImVec2 d(std::cos(ang) * g, std::sin(ang) * g);
+        dl->AddLine(ImVec2(p.x - d.x, p.y - d.y), ImVec2(p.x + d.x, p.y + d.y),
+                    faded(rgb(255, 250, 230, static_cast<int>(150 * tw))), std::fmax(1.f, 0.9f * s));
+      }
+    }
+  }
+  // hung on strings between hanging()'s, smaller (of the stage's width, < 0 from the right; down the sky; size)
+  const float stageW = max.x - min.x;
+  const float skyH = st.floorTop - min.y;
+  const float lenK = st.compact ? 0.2f : stageW < 640.f * s ? 0.3f : 1.f;
+  const float m = std::fmin(st.W, st.H);
+  struct Hang {
+    float fx, fy, r;
+  };
+  const Hang items[] = {{0.07f, 0.26f, 0.012f},  {0.15f, 0.1f, 0.016f},   {0.25f, 0.16f, 0.011f},
+                        {-0.075f, 0.22f, 0.013f}, {-0.2f, 0.12f, 0.017f}, {-0.27f, 0.05f, 0.01f}};
+  const ImU32 string = rgb(232, 210, 170, 130);
+  const ImU32 shadow = rgb(8, 2, 24, 80);
+  for (int i = 0; i < 6; i++) {
+    const Hang& h = items[i];
+    const float r = h.r * m * (st.compact ? 0.8f : 1.f);
+    const float x = h.fx >= 0.f ? min.x + r + h.fx * stageW : max.x - r + h.fx * stageW;
+    const float y = min.y + r + h.fy * skyH * lenK;
+    const float a = 0.06f * std::sin(t * (0.9f + 0.3f * hash(i, 80)) + hash(i, 81) * 6.283f);
+    const ImVec2 pivot(x, st.bandH * 0.5f);
+    const int mark = dl->VtxBuffer.Size;
+    dl->AddLine(pivot, ImVec2(x, y - r * 0.98f), faded(string), std::fmax(1.f, 1.f * s));
+    const float spin = 0.15f * std::sin(t * (0.7f + 0.3f * hash(i, 82)) + hash(i, 83) * 6.283f);
+    star(dl, ImVec2(x + 3.f * s, y + 4.f * s), r, spin, shadow, alpha(shadow, 0.f));
+    star(dl, ImVec2(x - 0.8f * s, y - 1.f * s), r, spin, rgb(255, 252, 236), rgb(255, 252, 236, 0));
+    star(dl, ImVec2(x, y), r, spin, rgb(255, 222, 120), rgb(190, 136, 40, 220));
+    turn(dl, mark, pivot, a);
+  }
+  sFade = saved;
+}
+
 // ---- the curtains ----
 
-constexpr int kFolds = 6;       // pleats (strips of paper) in each curtain
+constexpr int kFolds = 6;      // pleats (strips of paper) in each curtain
 constexpr int kRows = 40;       // down each strip
 
 // how far in from its side a curtain reaches at height y, open by `open`
@@ -948,11 +1047,20 @@ void valance(ImDrawList* dl, const Stage& st) {
 void openStage(const Stage& st, ImVec2* min, ImVec2* max) {
   *min = ImVec2(st.side + 12.f * st.s, st.bandH - 2.f * st.s + st.drop + st.fringe + 6.f * st.s);
   *max = ImVec2(st.W - st.side - 12.f * st.s, st.floorTop + (st.H - st.floorTop) * 0.35f); // standing on the stage
+  if (st.compact) {
+    // (a short stage: down to just over the cast's heads, its faces smaller)
+    max->y = std::fmax(max->y, st.H - 4.f * st.s - castHeight(st) - 2.f * st.s);
+  }
 }
 
 bool sStillKnown = false, sStill = false;
+bool sShortStage = false; // the last launcherBackdrop's stage short (launcherStageShort)
 
 } // namespace
+
+bool launcherStageShort() { return sShortStage; }
+
+float launcherStageCastHeight(float scale) { return castHeight(measure(0.f, scale)); }
 
 bool launcherStageStill() {
   if (!sStillKnown) {
@@ -1022,7 +1130,8 @@ void launcherBackdrop(float time, float scale, ImVec2* min, ImVec2* max, bool po
   ImDrawList* dl = ImGui::GetBackgroundDrawList();
   Stage st = measure(time, scale);
   openStage(st, min, max);
-  st.compact = max->y - min->y < 560.f * scale; // launcher_ui.cpp's: the wordmark beside the tabs
+  st.compact = st.compact || max->y - min->y < 560.f * scale; // launcher_ui.cpp's: the wordmark beside the tabs
+  sShortStage = st.compact;
   auto layer = [&](LauncherStageLayer l) { return popup ? launcherPopupLayer(l, time) : 1.f; };
   const float lights = smooth(0.f, 1.f, layer(LauncherStageLayer::Lights));
 
@@ -1038,6 +1147,7 @@ void launcherBackdrop(float time, float scale, ImVec2* min, ImVec2* max, bool po
   boards(dl, st, lights);
   fold(dl, mark, st.H, easeOut(layer(LauncherStageLayer::Floor)));
   mark = dl->VtxBuffer.Size;
+  remakeStars(dl, st, *min, *max, remakeStarsShown()); // (the remake linked: more stars; they drop with the others)
   hanging(dl, st, *min, *max);
   fold(dl, mark, st.bandH * 0.5f, popUp(layer(LauncherStageLayer::Hanging)));
   curtain(dl, st, true, 1.f);

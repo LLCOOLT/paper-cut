@@ -27,6 +27,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dbghelp.h>
+#include <dolphin/gx/GXAurora.h> /* AuroraPipelineCacheWriterState */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -329,15 +330,43 @@ static void setup(void) {
     }
 }
 
+/* Other threads write globals too: worker_pipelines.cpp's builders (shader modules, layouts and mutexes of the remake
+ * rooms' passes, made from the last run's notes for the first 20 s or so) and Aurora's pipeline cache writer (its
+ * queue, a test's once-flag, sqlite's mutexes; Aurora 0124). The section comparison can't tell whose write it saw, so a
+ * frame during which such a thread ran (active at either end, or a batch started or ended) leaves the globals out, its
+ * own and the net check's (the heap traps go on: they see the writing thread's instruction). Said once. */
+unsigned portWorkerPipelinesThreads(int* active); /* worker_pipelines.cpp */
+static unsigned sThreadEpoch;
+static int sThreadsAtBegin;
+static BOOL sCycleTainted;
+static unsigned sTaintedFrames;
+
+static unsigned threadsNow(int* active) {
+    int builders = 0, writer = 0;
+    u32 writerEpoch = 0;
+    const unsigned epoch = portWorkerPipelinesThreads(&builders);
+    AuroraPipelineCacheWriterState(&writer, &writerEpoch);
+    *active = builders + writer;
+    return epoch + (unsigned)writerEpoch * 2654435761u;
+}
+
+static BOOL threadsRan(void) {
+    int active = 0;
+    const unsigned epoch = threadsNow(&active);
+    return sThreadsAtBegin > 0 || active > 0 || epoch != sThreadEpoch;
+}
+
 static void auditBegin(void) {
     DWORD old;
     int i;
+    sThreadEpoch = threadsNow(&sThreadsAtBegin);
     for (i = 0; i < sSectionCount; i++) {
         memcpy(sSections[i].copy, sSections[i].lo, sSections[i].size);
     }
     if (!sCycle) { /* the first frame since the last settle: what the net check compares with */
         int k;
         sCycle = TRUE;
+        sCycleTainted = FALSE; /* (a new net cycle: its globals compared unless a builder thread runs in it) */
         for (i = 0; i < sSectionCount; i++) {
             memcpy(sSections[i].base, sSections[i].lo, sSections[i].size);
         }
@@ -362,7 +391,14 @@ static void auditEnd(void) {
     int i;
     sArmed = 0;
     VirtualProtect(sHeapLo, sHeapHi - sHeapLo, PAGE_READWRITE, &old);
-    for (i = 0; i < sSectionCount; i++) {
+    if (threadsRan()) {
+        sCycleTainted = TRUE;
+        if (sTaintedFrames++ == 0) {
+            printf("[%s] globals not compared while a pipeline builder thread runs (it writes globals of its own)%c",
+                   sTag, 10);
+        }
+    }
+    for (i = 0; i < sSectionCount && !sCycleTainted; i++) {
         size_t k = 0, n = sSections[i].size;
         u8* now = sSections[i].lo;
         const u8* was = sSections[i].copy;
@@ -411,7 +447,10 @@ static void settle(void) {
             }
         }
     }
-    for (i = 0; i < sSectionCount; i++) {
+    if (threadsRan()) {
+        sCycleTainted = TRUE;
+    }
+    for (i = 0; i < sSectionCount && !sCycleTainted; i++) {
         size_t k = 0, n = sSections[i].size;
         u8* now = sSections[i].lo;
         const u8* was = sSections[i].base;

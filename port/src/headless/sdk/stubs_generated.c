@@ -560,12 +560,6 @@ u32 OSGetResetCode(void) {
     return (u32)0;
 }
 
-/* libs/dolsdk2004/include/dolphin/os.h */
-u32 OSGetSoundMode(void) {
-    STUB_BEGIN(OSGetSoundMode);
-    return (u32)0;
-}
-
 /* libs/dolsdk2004/include/dolphin/os/OSFont.h */
 BOOL OSInitFont(OSFontHeader* fontData) {
     STUB_BEGIN(OSInitFont);
@@ -592,11 +586,6 @@ OSErrorHandler OSSetErrorHandler(OSError error, OSErrorHandler handler) {
 /* libs/dolsdk2004/include/dolphin/os/OSRtc.h */
 void OSSetProgressiveMode(u32 on) {
     STUB_BEGIN(OSSetProgressiveMode);
-}
-
-/* libs/dolsdk2004/include/dolphin/os.h */
-void OSSetSoundMode(u32 mode) {
-    STUB_BEGIN(OSSetSoundMode);
 }
 
 /* libs/dolsdk2004/include/dolphin/thp.h */

@@ -12,6 +12,8 @@
 #include "port/quit.h"
 #include "port/replay.h"
 #include "port/restart.h"
+#include "port/flight.h"    // portFlightQuit: a handover is a clean end of this run
+#include "port/mem_guard.h" // portMemGuardQuit: likewise
 #include "port/resume.h"
 #include "port/savestate.h" // portSaveStateNotice: a restart that didn't happen
 #include "port/settings.h"
@@ -36,7 +38,10 @@
 #elif defined(__APPLE__)
 #include <TargetConditionals.h>
 #include <mach-o/dyld.h>
-#elif defined(__linux__) && !defined(__ANDROID__)
+#endif
+// The waiter (portEndForStarted, portWaitForStartedIfAsked): a Linux build's and a Mac's
+#if (defined(__linux__) && !defined(__ANDROID__)) || (defined(__APPLE__) && TARGET_OS_OSX)
+#define PORT_RESTART_WAITER 1
 #include <cerrno>
 #include <csignal>
 #include <dirent.h>
@@ -299,6 +304,7 @@ bool restartNow() {
   if (process == nullptr) {
     std::fprintf(stderr, "restart: could not start %s: %s\n", exe.c_str(), SDL_GetError());
     sWhy = SDL_GetError();
+    portQuitEventSet(0); // (this run goes on: its own end decides Paper Cut.exe's status)
     // (this game runs on: what was set for the new one taken back, as the launcher's Continue does)
     for (const char* name : {"TTYD_LOAD_SAVE", "TTYD_LOAD_SAVE_SLOT", "TTYD_RESTART_HANDOFF",
                              "TTYD_RESTART_HANDOFF_RAISE", "TTYD_LAUNCHER_BACK"}) {
@@ -386,8 +392,21 @@ extern "C" void portRestartHandoffReady(void) {
 // of code, or can't load a map's module) or sandbox (ended with this process). So this process
 // becomes a small waiter (the same executable, $TTYD_WAIT_FOR_PID) that holds them until the new
 // one ends: everything else of this one (the GPU, the window, the memory) goes with the exec.
+// This run handed over to another (a phone's start on another game library, another version's program): its
+// flight and memory records end cleanly, before the next run can read them. Not portQuitMark: Paper Cut.exe's
+// status is the started one's. (Without it the universal app's first start showed "The system closed Paper Cut"
+// after its own planned restart.)
+extern "C" void portMarkHandedOver(void) {
+  portFlightQuit("handed over to the next start");
+  portMemGuardQuit();
+}
+
 extern "C" void portEndForStarted(SDL_Process* process) {
   portCrashQuitStarted(); // (a fault while handing over is no crash)
+  portMarkHandedOver();
+  // a handover, not the end: Paper Cut.exe waits on for the program started (port/windows/papercut_start.c), and
+  // that one's own quit or crash decides its status
+  portQuitEventSet(0);
   std::fflush(stdout);
   std::fflush(stderr);
   if (SDL_Window* w = aurora_get_window()) {
@@ -403,15 +422,30 @@ extern "C" void portEndForStarted(SDL_Process* process) {
     std::fflush(stdout);
     std::_Exit(code);
   }
-#if defined(__linux__) && !defined(__ANDROID__)
-  if (process != nullptr && (SDL_getenv("APPIMAGE") != nullptr || access("/.flatpak-info", F_OK) == 0) &&
-      SDL_getenv("TTYD_NO_WAITER") == nullptr) {
+#ifdef PORT_RESTART_WAITER
+  // also under RecompLauncher ($RECOMPLAUNCHER=1, an unpacked AppImage or the tarball: no mount to hold): it watches
+  // the process it started, so that one stays until the game handed to ends, with that game's status, or the
+  // launcher took a handover for the game's end (its save backup while the game still ran, a quit or a crash of the
+  // new one never seen)
+  // (a Mac's too: RecompLauncher starts the .app's program and watches it the same way; no mount there, so only
+  // under the launcher)
+  const char* launcher = SDL_getenv("RECOMPLAUNCHER");
+  const bool underLauncher = launcher != nullptr && std::strcmp(launcher, "1") == 0;
+#ifdef __APPLE__
+  const bool wait = underLauncher;
+  const std::string self = selfPath(); // (no /proc: the waiter is this program's own file)
+#else
+  const bool wait =
+      SDL_getenv("APPIMAGE") != nullptr || access("/.flatpak-info", F_OK) == 0 || underLauncher;
+  const std::string self = "/proc/self/exe";
+#endif
+  if (process != nullptr && wait && !self.empty() && SDL_getenv("TTYD_NO_WAITER") == nullptr) {
     const Sint64 pid = SDL_GetNumberProperty(SDL_GetProcessProperties(process), SDL_PROP_PROCESS_PID_NUMBER, 0);
     if (pid > 0) {
       char text[32];
       std::snprintf(text, sizeof(text), "%lld", static_cast<long long>(pid));
       setenv("TTYD_WAIT_FOR_PID", text, 1);
-      execl("/proc/self/exe", "papercut-waiter", static_cast<char*>(nullptr));
+      execl(self.c_str(), "papercut-waiter", static_cast<char*>(nullptr));
       unsetenv("TTYD_WAIT_FOR_PID"); // (couldn't: this one ends as everywhere else)
     }
   }
@@ -421,7 +455,7 @@ extern "C" void portEndForStarted(SDL_Process* process) {
   std::_Exit(0);
 }
 
-#if defined(__linux__) && !defined(__ANDROID__)
+#ifdef PORT_RESTART_WAITER
 static volatile pid_t sWaitedFor;
 static void passOn(int sig) {
   const int saved = errno;
@@ -434,14 +468,19 @@ static void passOn(int sig) {
 // ends with its status. Sockets and devices (the display's, the GPU's) the exec left open are
 // closed; pipes and files stay (an AppImage's runtime watches a pipe to know when to unmount).
 extern "C" void portWaitForStartedIfAsked(void) {
-#if defined(__linux__) && !defined(__ANDROID__)
+#ifdef PORT_RESTART_WAITER
   const char* text = getenv("TTYD_WAIT_FOR_PID");
   if (text == nullptr || text[0] == '\0') {
     return;
   }
   const pid_t pid = static_cast<pid_t>(std::atoll(text));
   unsetenv("TTYD_WAIT_FOR_PID");
-  if (DIR* dir = opendir("/proc/self/fd")) {
+#ifdef __APPLE__
+  constexpr const char* kFds = "/dev/fd"; // (a Mac's list of this process's open files)
+#else
+  constexpr const char* kFds = "/proc/self/fd";
+#endif
+  if (DIR* dir = opendir(kFds)) {
     std::vector<int> shut;
     const int own = dirfd(dir);
     while (dirent* e = readdir(dir)) {
@@ -480,7 +519,9 @@ extern "C" void portWaitForStartedIfAsked(void) {
     }
     std::_Exit(0);
   }
-  std::_Exit(WIFEXITED(status) ? WEXITSTATUS(status) : 1);
+  // its status as a shell gives it: a game a signal ended is 128 and the signal's number (139: SIGSEGV), as
+  // RecompLauncher reads a crash, never 1, which recomplauncher.json's exit_codes calls a disc that couldn't be opened
+  std::_Exit(WIFEXITED(status) ? WEXITSTATUS(status) : WIFSIGNALED(status) ? 128 + WTERMSIG(status) : 1);
 #endif
 }
 

@@ -5,8 +5,8 @@
 // tab and the launcher's About tab. No answer, an error or a "dev" build: no
 // notice.
 //
-// Phones (one app per game version, PORT_GAME_ID): Android downloads this
-// app's APK from the release to its cache, checks it the same way, and hands
+// Phones (one app plays every game version, since 0.7.0): Android downloads
+// the app's APK from the release to its cache, checks it the same way, and hands
 // it to Android's own installer, which asks (port/include/port/android_pc.h;
 // never a silent install, and Install updates automatically only downloads
 // and checks it there). iOS can't install an app from itself: the notice
@@ -80,27 +80,48 @@ constexpr uint64_t kMaxZip = 200ull << 20;
 
 int* sOn;
 int* sAuto; // install updates automatically
+struct UpdateCheckShared {
+  std::string version, url;
+  std::string assetUrl, sumsBody;
+  std::vector<std::string> sumsUrls;
+  std::string manifestUrl, deltaUrl;
+  port_http::Progress progress;
+  std::mutex lock;
+  std::string message, detail, hash;
+  std::string apk;
+};
+// Heap-allocated so detached worker threads never touch destroyed statics on exit().
+UpdateCheckShared& sUpdateShared = *new UpdateCheckShared;
+
 std::atomic<bool> sFound;
 std::atomic<bool> sAutoStarted{false}, sPaused{false}; // the automatic download: started; stopped for online or a replay
-std::string sVersion, sUrl;         // set before sFound
-std::string sAssetUrl, sSumsBody;   // the zip's address, the notes (sums in them); set before sFound
-std::vector<std::string> sSumsUrls; // SHA256SUMS*.txt assets
+std::string& sVersion = sUpdateShared.version;
+std::string& sUrl = sUpdateShared.url;         // set before sFound
+std::string& sAssetUrl = sUpdateShared.assetUrl;
+std::string& sSumsBody = sUpdateShared.sumsBody;   // the zip's address, the notes (sums in them); set before sFound
+std::vector<std::string>& sSumsUrls = sUpdateShared.sumsUrls; // SHA256SUMS*.txt assets
 // smaller downloads (update_install.h): the package's manifest and its delta from this version, when the
 // release has them (set before sFound)
-std::string sManifestUrl, sDeltaUrl;
+std::string& sManifestUrl = sUpdateShared.manifestUrl;
+std::string& sDeltaUrl = sUpdateShared.deltaUrl;
 
 // --- the download ---
 enum State { Idle, Downloading, Checking, Ready, Failed };
 std::atomic<int> sState{Idle};
-port_http::Progress sProgress;
-std::mutex sLock;
-std::string sMessage, sDetail, sHash; // (sLock): the message in English (translated when shown), what it was
+port_http::Progress& sProgress = sUpdateShared.progress;
+std::mutex& sLock = sUpdateShared.lock;
+std::string& sMessage = sUpdateShared.message;
+std::string& sDetail = sUpdateShared.detail;
+std::string& sHash = sUpdateShared.hash; // (sLock): the message in English (translated when shown), what it was
 
 // --- phones ---
 // Android: the checked APK (sLock), and whether Android's installer has it
-std::string sApk;
+std::string& sApk = sUpdateShared.apk;
 std::atomic<bool> sInstalling{false};
 uint64_t sPolled; // when installResult was last asked (the drawing thread's)
+
+// started by RecompLauncher (port_update::Mode::Launcher): in place of the check's notice and Download and install
+const char* const kLauncherKeeps = "RecompLauncher keeps Paper Cut up to date.";
 
 // the messages (messageConstant keeps them by address)
 const char* const kNoApkFolder = "Can't save the download: get it from the release page.";
@@ -285,6 +306,17 @@ std::string sumIn(const std::string& text, const std::string& name) {
 std::atomic<bool> sChecking{false};
 std::atomic<int> sAsked{0};
 
+// $RECOMPLAUNCHER=1 (a computer's, or an Android start's intent extra: TtydActivity): port_update::mode()'s
+// Launcher, read without its look at the install's folder (the start's check runs on a thread of its own)
+bool launcherStarted() {
+#if (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__EMSCRIPTEN__)
+  return false;
+#else
+  const char* launcher = SDL_getenv("RECOMPLAUNCHER");
+  return launcher != nullptr && launcher[0] == '1' && launcher[1] == '\0';
+#endif
+}
+
 void checkOnce(bool asked) {
   // the settings are read from settings.txt once Aurora is up: wait for them
   for (int i = 0; i < 300 && portSettingsUserPath()[0] == '\0'; i++) {
@@ -296,6 +328,11 @@ void checkOnce(bool asked) {
   const char* api = SDL_getenv("TTYD_UPDATE_API"); // tests: a release on this computer
   // (the setting is the start's: a player's ask is checked whatever it says; never in test runs)
   if (SDL_getenv("TTYD_FAST") != nullptr && api == nullptr) {
+    return;
+  }
+  if (launcherStarted()) { // (asked or not: RecompLauncher updates it)
+    std::printf("[update] RecompLauncher keeps Paper Cut up to date: nothing asked at start\n");
+    std::fflush(stdout);
     return;
   }
   if (*sOn == 0 && !asked) {
@@ -649,10 +686,14 @@ void systemSection(int) {
     ImGui::TextDisabled(portTr("Updated to Paper Cut %s."), applied);
   }
   portUpdateDrawNotice();
+  const port_update::Mode mode = port_update::mode();
+  if (mode == port_update::Mode::Launcher) {
+    ImGui::TextDisabled("%s", portTr(kLauncherKeeps)); // (in place of Download and install)
+    return;
+  }
   if (!sFound) {
     return;
   }
-  const port_update::Mode mode = port_update::mode();
   if (mode == port_update::Mode::Flatpak) {
     ImGui::TextDisabled("%s", portTr("Download the new .flatpak from the release page and install it the same way."));
     return;
@@ -720,6 +761,11 @@ int autoShown() {
   return autoAllowed() ? 1 : 0;
 }
 
+// Check for updates at start: not under RecompLauncher, which asks for each release itself
+int checkShown() {
+  return port_update::mode() != port_update::Mode::Launcher ? 1 : 0;
+}
+
 void autoTick(int) {
   if (sAuto == nullptr || !*sAuto || !sFound || sAssetUrl.empty() || !autoAllowed()) {
     return;
@@ -772,10 +818,13 @@ int formRows(PortPauseRow* out, int max) {
     std::snprintf(r.value, sizeof(r.value), "%s", applied);
     out[n++] = r;
   }
+  const port_update::Mode mode = port_update::mode();
   if (!sFound) {
     if (n < max) {
-      out[n++] = portPauseRow("No new version found", "Checked at start, when Check for updates at start is on.",
-                              nullptr, kNotice, PORT_PAUSE_ROW_DIM);
+      out[n++] = mode == port_update::Mode::Launcher
+                     ? portPauseRow("Updates", kLauncherKeeps, nullptr, kNotice, PORT_PAUSE_ROW_DIM)
+                     : portPauseRow("No new version found", "Checked at start, when Check for updates at start is on.",
+                                    nullptr, kNotice, PORT_PAUSE_ROW_DIM);
     }
     return n;
   }
@@ -783,7 +832,12 @@ int formRows(PortPauseRow* out, int max) {
                                    nullptr, kRelease);
   std::snprintf(out1.value, sizeof(out1.value), "Paper Cut %s", sVersion.c_str());
   out[n++] = out1;
-  const port_update::Mode mode = port_update::mode();
+  if (mode == port_update::Mode::Launcher) {
+    if (n < max) {
+      out[n++] = portPauseRow("Updates", kLauncherKeeps, nullptr, kNotice, PORT_PAUSE_ROW_DIM);
+    }
+    return n;
+  }
   if (mode == port_update::Mode::Flatpak) {
     out[n++] = portPauseRow("Update the Flatpak", "Download the new .flatpak from the release page.", nullptr, kNotice,
                             PORT_PAUSE_ROW_DIM);
@@ -902,6 +956,7 @@ struct UpdateCheckSettings {
     portSettingsAddToggle("General", "Check for updates at start",
                           "At start, checks online whether a newer Paper Cut is out.", 0, "update_check",
                           "update version release new github");
+    portSettingsSetShown("update_check", checkShown);
     sAuto = portSettingsDeclare("update_auto", 0, 0, 1);
 #ifdef __ANDROID__
     // (Android: downloaded and checked; installing is the player's, in Android's own dialog)
@@ -934,6 +989,13 @@ struct UpdateCheckSettings {
 
 extern "C" void portUpdateCheckNow(void) {
   if (sFound || sAsked == 1) {
+    return;
+  }
+  if (launcherStarted()) {
+    // RecompLauncher installs and updates Paper Cut: no update check while it started it, asked or not
+    sAsked = 2;
+    std::printf("[update] RecompLauncher keeps Paper Cut up to date: nothing asked\n");
+    std::fflush(stdout);
     return;
   }
   sAsked = 1;

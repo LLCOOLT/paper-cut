@@ -20,10 +20,13 @@
 #include "mario/mario_hit.h"
 #include "event.h"
 #include "port/platform.h"
+#include "port/bg_write.h"
 #include "port/prompt_check.h"
 #include "port/gameplus.h"
 #include "port/toggles.h"
 #include "port/legend_rank.h"
+#include "port/members.h"
+#include "port/pm64.h"
 #include "port/practice.h"
 #include "port/practice_more.h"
 #include "port/story_test.h"
@@ -32,6 +35,8 @@
 #include "port/remake_toggle.h"
 #include "port/settings.h"
 #include "port/hud.h"
+#include "port/spm.h"
+#include "port/superluigi.h" /* $TTYD_LUIGI_JOINED, _RANK, _WORN */
 
 /* $TTYD_TRACE=2: every running script, where it is and what it calls. */
 static void traceEvents(u32 frame) {
@@ -260,6 +265,16 @@ static void warpFrame(u32 frame) {
                         PouchPartyData* pd = &pouchGetPtr()->partyData[i];
                         pd->HPLevel = pd->attackLevel = pd->techLevel = (s16)(r[0] == '3' ? 2 : r[0] - '0');
                     }
+                    /* and the Paper Mario 64 partners, whose rank is their own (members.h, not the pouch's): at
+                       Normal their Super and Ultra moves are not in the list */
+                    for (i = 1; i < PM64_PARTNER_COUNT; i++) {
+                        portMemberSetRank(portMemberOfPm64(i), r[0] == '3' ? 2 : r[0] - '0');
+                    }
+                    /* and the Pixls, whose rank is their own too (the story's rank moments raise it later, one
+                       at a time: a battle soon after the start had a worn Pixl at Normal, two of its four moves) */
+                    for (i = 1; i <= PORT_SPM_PIXLS; i++) {
+                        portMemberSetRank(portMemberOfPixl(i), r[0] == '3' ? 2 : r[0] - '0');
+                    }
                 }
                 /* (and with $TTYD_LEGEND_LOG=1, each partner's rank and HP: "[legend] partner ...") */
                 portLegendTraceStart(r != NULL && r[0] == '3');
@@ -272,6 +287,14 @@ static void warpFrame(u32 frame) {
                     PouchData* pouch = pouchGetPtr();
                     pouch->maximumSP = pouch->currentSP = (s16)atoi(sp);
                     pouch->starPowersObtained = 0xFF;
+                }
+            }
+            {
+                /* $TTYD_BP=<n>: Mario's most BP (as levels up would give; what's left recounted from the badges) */
+                const char* bp = getenv("TTYD_BP");
+                if (bp != NULL && bp[0] != '\0') {
+                    pouchGetPtr()->maximumBP = (s16)atoi(bp);
+                    pouchReviseMarioParam();
                 }
             }
             {
@@ -312,6 +335,58 @@ static void warpFrame(u32 frame) {
                     fflush(stdout);
                 }
             }
+            {
+                /* $TTYD_PARTY_HP=<hp>: every partner's HP now (5 or less: their low-HP poses in the field,
+                   party.c's partyIsPinch; the pfollow_*_pinch rows) */
+                const char* hp = getenv("TTYD_PARTY_HP");
+                if (hp != NULL && hp[0] != '\0') {
+                    s32 i;
+                    for (i = 1; i < 8; i++) {
+                        PouchPartyData* pd = &pouchGetPtr()->partyData[i];
+                        pd->currentHP = (s16)(atoi(hp) < pd->maximumHP ? atoi(hp) : pd->maximumHP);
+                    }
+                    printf("[items] TTYD_PARTY_HP: %d HP each partner\n", atoi(hp));
+                    fflush(stdout);
+                }
+            }
+        }
+        {
+            /* Luigi's partners (port/superluigi.h, members 29..34), as a file that has walked to them would have:
+               $TTYD_LUIGI_JOINED=<mask> joined (bit f, PORT_SL_BIT: Blooey 2, Jerry 4, Torque 8, Hayzee 16,
+               Screamy 32, Patty 64; 126 all), $TTYD_LUIGI_RANK=<f:r,...> each one's rank (0-2),
+               $TTYD_LUIGI_WORN=<f,...> each one put on his host's place (his host joined: $TTYD_PARTY or the story
+               row's). After either set-up */
+            const char* j = getenv("TTYD_LUIGI_JOINED");
+            const char* rk = getenv("TTYD_LUIGI_RANK");
+            const char* wn = getenv("TTYD_LUIGI_WORN");
+            const unsigned mask = j != NULL ? (unsigned)strtoul(j, NULL, 0) : 0u;
+            s32 f;
+            if (j != NULL || rk != NULL || wn != NULL) {
+                portMemberMigrate(); /* (the file's own migration first, as its first frame would: then the test's) */
+            }
+            for (f = 1; f < PORT_SL_FRIENDS; f++) {
+                if (mask & (unsigned)PORT_SL_BIT(f)) {
+                    portMemberSetJoined(portMemberOfLuigi(f));
+                    printf("[trace] Luigi's partner %d joined\n", (int)f);
+                }
+            }
+            for (; rk != NULL && *rk; rk = strchr(rk, ',') != NULL ? strchr(rk, ',') + 1 : NULL) {
+                const char* c = strchr(rk, ':');
+                f = atoi(rk);
+                if (c != NULL && f > 0 && f < PORT_SL_FRIENDS) {
+                    portMemberSetRank(portMemberOfLuigi(f), atoi(c + 1));
+                }
+            }
+            for (; wn != NULL && *wn; wn = strchr(wn, ',') != NULL ? strchr(wn, ',') + 1 : NULL) {
+                f = atoi(wn);
+                if (f > 0 && f < PORT_SL_FRIENDS) {
+                    portMemberWear(portMemberOfLuigi(f));
+                    printf("[trace] Luigi's partner %d worn on partner %d: worn member %d\n", (int)f,
+                           portMemberEngine(portMemberOfLuigi(f)),
+                           portMemberWorn(portMemberEngine(portMemberOfLuigi(f))));
+                }
+            }
+            fflush(stdout);
         }
         {
             /* $TTYD_OPEN_SEED: the file is an open-world randomizer file with this seed
@@ -458,6 +533,7 @@ void portTraceFrame(u32 frame) {
             portTestExit(0);
         }
     }
+    portLogFlushFrame(); /* (the frame's log lines out in one write: port/bg_write.h) */
     portWatchdogFrame();
     warpFrame(frame);
     portStoryTestEventFrame(); /* $TTYD_EVENT: from the title, as $TTYD_MAP */

@@ -169,7 +169,17 @@ const bool sAdded = [] {
                         0, "post_filter", kPost, 6,
                         "crt scanlines paper grain sharpen post-processing shader cut paper outline ink fold "
                         "folding light crease");
-  portSettingsAddToggle("Display", "Variable refresh rate (G-Sync, FreeSync)",
+  // Paper grain's strength (display_aurora.c: Aurora's post filter, patch 0104), shown while it is the filter
+  portSettingsDeclare("paper_grain", 100, 10, 250);
+  portSettingsAddSlider("Graphics", "Grain",
+                        "How strong Paper grain is: low, a whisper of fibres; high, a thick page with coarser "
+                        "fibres and a warmer tint. 100% is as it always was.",
+                        0, "paper_grain", 10, 250, "%d%%", "paper grain strength fibres texture page filter amount");
+  portSettingsSetShown("paper_grain", [] {
+    const int* filter = portSettingsFind("post_filter");
+    return filter != nullptr && *filter == 2 ? 1 : 0;
+  });
+  portSettingsAddToggle("Display", "Variable refresh rate",
                         "For G-Sync and FreeSync screens: each frame shows as soon as it's ready, for less delay. "
                         "Other screens may tear. Best with Frame rate on the display's rate.",
                         0, "vrr", "vrr gsync freesync adaptive sync tearing pacing");

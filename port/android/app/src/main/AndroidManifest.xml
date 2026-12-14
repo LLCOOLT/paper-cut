@@ -44,6 +44,22 @@
          allows it once, in Android's "Install unknown apps" screen. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- The move from the old one-version apps (Paper Cut (JP) and (EU), updated to their bridges:
+         port/android/bridge): only apps signed with this app's key may read a bridge's files, start the move
+         screen or ask whether a move finished (MoveImportActivity, MoveStatusProvider). -->
+    <permission
+        android:name="dev.ttyd.port.permission.MOVE_DATA"
+        android:label="Move Paper Cut's saves and settings"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="dev.ttyd.port.permission.MOVE_DATA" />
+    <!-- Android 11+ shows an app only the packages it names: the old apps, for the launcher's notice -->
+    <queries>
+        <package android:name="dev.ttyd.port.jp" />
+        <package android:name="dev.ttyd.port.eu" />
+        <!-- RecompLauncher, whose signing certificate the save door checks (SaveDoorProvider) -->
+        <package android:name="com.recomplauncher.app" />
+    </queries>
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/tv_banner"
@@ -65,9 +81,12 @@
              headset shows it as a 2D panel (an immersive app would take over the view), landscape like a
              tablet's. Chromebooks and other free-form windows (and Quest panels) open at the <layout>'s
              size below and can be resized: the game redraws at any size (configChanges). -->
+        <!-- The game (GameActivity, all of it TtydActivity's). Started by PrepareActivity, which readies the
+             player's data first with a screen of its own; the launcher icon and the intents below reach
+             PrepareActivity through the alias ".TtydActivity" (the component older versions' icons point at). -->
         <activity
-            android:name=".TtydActivity"
-            android:exported="true"
+            android:name=".GameActivity"
+            android:exported="false"
             android:label="@string/app_name"
             android:screenOrientation="sensorLandscape"
             android:resizeableActivity="true"
@@ -81,6 +100,20 @@
                 android:minWidth="640dp"
                 android:minHeight="360dp"
                 android:gravity="center" />
+        </activity>
+        <activity
+            android:name=".PrepareActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode" />
+        <activity-alias
+            android:name=".TtydActivity"
+            android:targetActivity=".PrepareActivity"
+            android:exported="true"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -98,7 +131,51 @@
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <!-- The app started again in a new process: another version's game library, a restore, a finished move
+             (one game library per process: GameLibrary, RelaunchActivity) -->
+        <activity
+            android:name=".RelaunchActivity"
+            android:process=":relaunch"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- The move from Paper Cut (JP) or (EU): its own process, so the game's can be closed for it. It keeps its screen
+             when the phone turns (configChanges: the scrolling page reflows), so a move under way keeps its progress and result -->
+        <activity
+            android:name=".MoveImportActivity"
+            android:process=":move"
+            android:exported="true"
+            android:permission="dev.ttyd.port.permission.MOVE_DATA"
+            android:label="Move to Paper Cut"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@android:style/Theme.DeviceDefault" />
+        <!-- (in the move's process: the bridge asks it each time it opens, and in the main process that start
+             looked like the game running, so every move asked to close a game that wasn't open) -->
+        <provider
+            android:name=".MoveStatusProvider"
+            android:process=":move"
+            android:authorities="${applicationId}.movestatus"
+            android:exported="true"
+            android:permission="dev.ttyd.port.permission.MOVE_DATA" />
+
+        <!-- RecompLauncher's save door (SaveDoorProvider; its docs/DEVELOPERS.md, "Save door"): cloud saves in
+             RecompLauncher on Android, the saves left where they are in the internal files folder. It answers
+             RecompLauncher alone (its package and signing certificate). The folders, in recomplauncher.json's
+             saves order without settings.txt: the memory cards (USA, JAP, EUR) and the save library. The authority
+             must be the app id and ".recompsaves" for the launcher to find it. -->
+        <provider
+            android:name=".SaveDoorProvider"
+            android:authorities="${applicationId}.recompsaves"
+            android:exported="true">
+            <meta-data
+                android:name="recomplauncher.saves"
+                android:value="{files}/USA;{files}/JAP;{files}/EUR;{files}/Save files" />
+        </provider>
 
         <!-- SDL hints (application meta-data, read by SDLActivity). Back is a
              controller key, not "quit". -->

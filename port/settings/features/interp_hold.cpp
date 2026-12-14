@@ -76,7 +76,7 @@ wgpu::Buffer sSizeBuffer; // the target's size, written before each show
 // (main thread: port/worker_pipelines.h) the clear (variant 0) or show (1) pipeline for a pass's layout
 wgpu::RenderPipeline pipelineBuild(const wgpu::Device& dev, const aurora::gfx::RenderTargetLayout& lay, int variant) {
   const bool show = variant != 0;
-  std::lock_guard lock{sMutex};
+  std::unique_lock lock{sMutex};
   if (!sModule) {
     std::string code = kShaders;
     code.replace(code.find("FAR"), 3, aurora::gfx::uses_reversed_z() ? "0.0" : "1.0");
@@ -126,6 +126,7 @@ wgpu::RenderPipeline pipelineBuild(const wgpu::Device& dev, const aurora::gfx::R
       .multisample = {.count = std::max<uint32_t>(lay.sampleCount, 1), .mask = UINT32_MAX},
       .fragment = &fragment,
   };
+  lock.unlock(); // (the build unlocked: under the lock, the render worker and game thread waited out each compile)
   return dev.CreateRenderPipeline(&desc);
 }
 

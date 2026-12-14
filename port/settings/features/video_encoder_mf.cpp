@@ -164,6 +164,44 @@ HRESULT audioTypes(MfEncoder* e) {
 }
 
 // one sample of bytes at time (100 ns units) for duration
+// the H.264 encoder the sink writer chose for the video: its name, and whether it is the graphics card's
+void sayEncoder(MfEncoder* e) {
+  IMFSinkWriterEx* ex = nullptr;
+  if (FAILED(e->writer->QueryInterface(IID_PPV_ARGS(&ex)))) {
+    std::printf("[video] Media Foundation: H.264 encoder not known\n");
+    std::fflush(stdout);
+    return;
+  }
+  bool said = false;
+  for (DWORD i = 0; !said; i++) {
+    GUID category{};
+    IMFTransform* mft = nullptr;
+    if (FAILED(ex->GetTransformForStream(e->videoStream, i, &category, &mft))) {
+      break;
+    }
+    if (category == MFT_CATEGORY_VIDEO_ENCODER) {
+      IMFAttributes* a = nullptr;
+      wchar_t name[128] = L"?";
+      bool hardware = false;
+      if (SUCCEEDED(mft->GetAttributes(&a)) && a != nullptr) {
+        a->GetString(MFT_FRIENDLY_NAME_Attribute, name, 128, nullptr);
+        UINT32 n = 0;
+        hardware = SUCCEEDED(a->GetStringLength(MFT_ENUM_HARDWARE_URL_Attribute, &n));
+      }
+      std::printf("[video] Media Foundation: H.264 encoder %ls (%s)\n", name, hardware ? "hardware" : "software");
+      std::fflush(stdout);
+      said = true;
+      release(a);
+    }
+    release(mft);
+  }
+  if (!said) {
+    std::printf("[video] Media Foundation: H.264 encoder not known\n");
+    std::fflush(stdout);
+  }
+  release(ex);
+}
+
 HRESULT writeSample(MfEncoder* e, DWORD stream, const void* data, size_t bytes, LONGLONG time, LONGLONG duration) {
   IMFMediaBuffer* buffer = nullptr;
   IMFSample* sample = nullptr;
@@ -292,6 +330,9 @@ extern "C" int portVideoEncoderSystem(PortVideoEncoder* out, const char* path, i
     if (FAILED(hr)) {
       say(err, errSize, "the encoder won't start", hr);
     }
+  }
+  if (SUCCEEDED(hr)) {
+    sayEncoder(e);
   }
   if (FAILED(hr)) {
     shutdown(e);

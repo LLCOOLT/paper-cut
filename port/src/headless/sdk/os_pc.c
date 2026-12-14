@@ -11,6 +11,20 @@
 #include <windows.h>
 #endif
 
+/* SRAM's sound mode, as Aurora keeps it (sdk_aurora.c: the game_sound_mode setting, stereo until the game's own
+   option says otherwise). The stub's 0 was a fresh GameCube's mono: every headless run's mix came out mono, left and
+   right the same (tools/port/audio_oracle.py: the remake's stereo files explained to 5 dB only) */
+#include "port/settings.h"
+static int* soundModeSetting(void) {
+    static int* sMode;
+    if (sMode == NULL) {
+        sMode = portSettingsDeclare("game_sound_mode", 1, 0, 1); /* OS_SOUND_MODE_MONO 0, _STEREO 1 */
+    }
+    return sMode;
+}
+u32 OSGetSoundMode(void) { return (u32)*soundModeSetting(); }
+void OSSetSoundMode(u32 mode) { *soundModeSetting() = mode != 0; }
+
 /* Main RAM is 24 MiB on retail; extra headroom costs nothing on PC. */
 #define PC_ARENA_SIZE (128u * 1024 * 1024)
 

@@ -3,7 +3,10 @@
 // the game while it played (iOS and Android end such an app without a crash report: the player saw nothing).
 // Off on computers.
 #include "port/mem_guard.h"
+#include "../file_util.h" // writeAll
+#include "port/bg_write.h"
 #include "port/flight.h"
+#include "port/remake_elf.h"
 #include "port/display.h"
 #include "port/settings.h"
 #include "port/tr.h"
@@ -28,6 +31,8 @@
 #if defined(__APPLE__) && TARGET_OS_IPHONE
 #include <mach/mach.h>
 #include <os/proc.h>
+#elif defined(__APPLE__)
+#include <mach/mach.h>
 #elif defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -36,6 +41,7 @@
 #define NOMINMAX // (std::min and std::max below)
 #endif
 #include <windows.h>
+#include <psapi.h>
 #elif defined(__linux__)
 #include <unistd.h>
 #endif
@@ -47,15 +53,21 @@
 #endif
 
 extern "C" void AuroraFlushStaticTextureCaches(void); // (dolphin/gx/GXAurora.h: at the next frame's start)
+extern "C" void AuroraTrimPipelines(void);            // (dolphin/gx/GXAurora.h: the pipelines unused for 2 s)
+extern "C" void AuroraReduceGpuMemory(void);          // (dolphin/gx/GXAurora.h: the GPU memory pooled, let go)
+extern "C" void portRemakeMemoryTrim(int step);       // (remake_3d.cpp: the remake look's models not drawn here)
 extern "C" unsigned int AuroraOutOfMemoryCount(void);  // (dolphin/gx/GXAurora.h: video memory ran out, never fatal)
 extern "C" int seqGetSeq(void);             // seqdrv.c (2 the field)
+extern "C" int portRemakeUpscale(int chosen);     // remake_perf.cpp: none on a phone with the remake rooms on
+extern "C" int portRemakeSupersample(int chosen); // remake_perf.cpp: likewise
 extern "C" const char* portModGameMap(void); // port/mod_host.h: the room now
 extern "C" int portRemakeMoviePlaying(void); // port/remake_movie.h
 
 namespace {
 
 constexpr int kRing = 16;              // samples kept in the record
-constexpr Uint64 kPollMs = 2000;       // the room left looked at (or the step gap, when shorter)
+constexpr Uint64 kPollMs = 1000;       // the room left looked at (or the step gap, when shorter)
+constexpr unsigned kJumpMiB = 192;     // a climb this big since the last sample: one written at once
 constexpr Uint64 kSampleMs = 10000;    // a sample written
 constexpr Uint64 kStepGapMs = 10000;   // steps (and flushes) at most this often...
 constexpr Uint64 kStepGapMaxMs = 300000; // ...the gap doubling once nothing is left to turn down
@@ -67,6 +79,7 @@ const char* const kPackNames[] = {"Auto", "Low", "Medium", "High", "Maximum"};
 bool sOn;
 std::string sRecord;     // memory_record.txt
 unsigned sRamMiB;
+unsigned sLimitMiB;      // iOS: this app's own limit (in use + left at the start; 0 elsewhere)
 std::string sHeader;     // the record's first lines
 std::atomic<int> sBackground{0};
 std::atomic<int> sWarnings{0};
@@ -79,6 +92,10 @@ unsigned long long sFrames;
 int sWarnAt = -1, sKillAt = -1;
 bool sKillBg;
 bool sClosedOnScreen; // the last run's record: closed by the system while on screen (portMemGuardClosedOnScreen)
+
+// the most in use (MiB): since the last portMemGuardPeakMiB(1), and over the run (read each frame and at each
+// portMemGuardInUseMiB: a room's load climbs between frames)
+std::atomic<unsigned> sPeakMiB{0}, sRunPeakMiB{0};
 
 struct Sample {
   unsigned seconds, inUse, room;
@@ -129,7 +146,7 @@ unsigned ramMiB() {
 
 // this app's memory, in MiB (0: unknown): what the system counts against it
 unsigned inUseMiB() {
-#if defined(__APPLE__) && TARGET_OS_IPHONE
+#if defined(__APPLE__) // (a Mac's too: the same footprint, for measuring a phone's load there)
   task_vm_info_data_t info;
   mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
   if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS) {
@@ -147,6 +164,13 @@ unsigned inUseMiB() {
   std::fclose(f);
   const long page = sysconf(_SC_PAGESIZE);
   return got == 2 && page > 0 ? static_cast<unsigned>((static_cast<unsigned long long>(resident) * page) >> 20) : 0;
+#elif defined(_WIN32)
+  PROCESS_MEMORY_COUNTERS_EX pmc{};
+  pmc.cb = sizeof(pmc);
+  if (K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof(pmc))) {
+    return static_cast<unsigned>(pmc.PrivateUsage >> 20); // (the CPU side only: a discrete GPU's memory is its own)
+  }
+  return 0;
 #else
   return 0;
 #endif
@@ -172,21 +196,43 @@ unsigned roomMiB() {
 // room under this is low: iOS's figure is the app's own, Android's the system's (a twentieth of it, 256 MB at least)
 unsigned lowRoomMiB() {
 #if defined(__APPLE__) && TARGET_OS_IPHONE
-  return 256;
+  return std::max(256u, sLimitMiB / 10);
 #else
   return std::max(256u, sRamMiB / 20);
 #endif
+}
+
+std::string limitText() {
+  char text[48] = "";
+  if (sLimitMiB != 0) {
+    std::snprintf(text, sizeof(text), " (this app's limit %u MB)", sLimitMiB);
+  }
+  return text;
 }
 
 const char* nameOf(const char* const* names, int count, const int* v) {
   return v != nullptr && *v >= 0 && *v < count ? names[*v] : "?";
 }
 
+// "supersampling off (2x chosen)": the one in use where it isn't the one chosen. The header said the chosen ones
+// alone: "texture upscaling 2x, supersampling 2x" on an iPhone whose remake rooms had supersampling off (11-30)
+std::string inUseText(const char* const* names, int count, const int* chosen, int (*rule)(int)) {
+  const char* c = nameOf(names, count, chosen);
+  if (chosen == nullptr) {
+    return c;
+  }
+  const int use = rule(*chosen);
+  if (use == *chosen) {
+    return c;
+  }
+  return std::string(nameOf(names, count, &use)) + " (" + c + " chosen)";
+}
+
 std::string settingsLine() {
-  char text[200];
+  char text[240];
   std::snprintf(text, sizeof(text), "texture upscaling %s, supersampling %s, texture pack memory %s",
-                nameOf(kUpscaleNames, 3, portSettingsFind("texture_upscale")),
-                nameOf(kSuperNames, 4, portSettingsFind("supersample")),
+                inUseText(kUpscaleNames, 3, portSettingsFind("texture_upscale"), portRemakeUpscale).c_str(),
+                inUseText(kSuperNames, 4, portSettingsFind("supersample"), portRemakeSupersample).c_str(),
                 nameOf(kPackNames, 5, portSettingsFind("texture_pack_memory")));
   return text;
 }
@@ -212,10 +258,16 @@ void writeRecord(const char* end) {
     text += std::string("end: ") + end + "\n";
     sEnded = true;
   }
-  const std::string fresh = sRecord + ".new";
-  if (SDL_SaveFile(fresh.c_str(), text.data(), text.size())) {
-    SDL_RenamePath(fresh.c_str(), sRecord.c_str());
+  // (a sample: by the writer thread. A fast climb writes one each poll through a room's load, and the file's create,
+  // write and rename on the game thread held its frames, 12-05. The end: here, after the writes queued before it, as
+  // the run may end right after it)
+  if (end == nullptr) {
+    portBgReplace(sRecord.c_str(), text.data(), text.size());
+    return;
   }
+  portBgFlush();
+  // (through .tmp, the close checked: SDL_SaveFile doesn't check it, and on a full disk only the close fails)
+  portfile::writeAll(sRecord, text.data(), text.size(), portfile::kNoSync);
 }
 
 void sample() {
@@ -325,7 +377,15 @@ void lookAtLastRun() {
 }
 
 // the device's tier by its memory: 0 under 4 GB, 1 under 8 GB, 2 more (or unknown)
-int tier() { return sRamMiB == 0 ? 2 : sRamMiB < 3500 ? 0 : sRamMiB < 7000 ? 1 : 2; }
+// the device's tier. On iOS by this app's own limit, not the device's memory: an iPhone 17 Pro has 12 GB, but the
+// system ends this app at about 3.4 GB (memory_record 11-30: 837 MB in use and 2538 left at the start), and its
+// tier 2 allowed 3x supersampling and 4x texture upscaling
+int tier() {
+  if (sLimitMiB != 0) {
+    return sLimitMiB < 2500 ? 0 : sLimitMiB < 4500 ? 1 : 2;
+  }
+  return sRamMiB == 0 ? 2 : sRamMiB < 3500 ? 0 : sRamMiB < 7000 ? 1 : 2;
+}
 
 // the capped settings: their keys, the highest value each tier allows (texture pack memory: Auto 0, then Low..
 // Maximum), and the note's line for each, "<setting> <capped> on this device (<chosen> chosen)"
@@ -379,16 +439,26 @@ void capForDevice() {
 
 // --- while playing ---
 
-void stepDown(const char* why) {
-  const Uint64 now = SDL_GetTicks();
-  if (sLastStep != 0 && now - sLastStep < sStepGap) {
-    return;
-  }
-  sLastStep = now;
-  sStep++;
+// A step's lighter settings (supersampling, texture upscaling, the pack's memory, the resolution) change the
+// picture: applied mid-room, every texture swapped for a softer one and the picture went soft at once, on screen (the
+// rule: nothing on screen pops or swaps). They wait for the next room change now, behind its
+// transition; what a step lets go of that isn't on screen (caches, pipelines, models not drawn) goes at once. Short
+// of half the low mark, or $TTYD_MEM_GUARD_NOW=1, they apply at once as before (the system ending the game is worse)
+int sPendingSteps = 0;      // bits: the steps whose settings wait (1 << step)
+std::string sPendingMap;    // the room they wait to leave
+std::string sPendingWhy;
+
+bool visibleNow(unsigned room) {
+  static const bool now = envNumber("TTYD_MEM_GUARD_NOW", 0) != 0;
+  const char* map = portModGameMap();
+  return now || map == nullptr || map[0] == 0 || (room != 0 && room < lowRoomMiB() / 2) ||
+         portRemakeMoviePlaying() != 0 || seqGetSeq() != 2;
+}
+
+std::string applyStepSettings(int step) {
   std::string changed;
   PortSettings* ps = portSettings();
-  if (sStep == 1) {
+  if (step == 1) {
     if (setForRun("supersample", 0)) {
       add(changed, "supersampling off");
     }
@@ -412,20 +482,90 @@ void stepDown(const char* why) {
       add(changed, "the picture at 480 lines");
     }
   }
+  return changed;
+}
+
+void applySettingsNow(std::string changed, const char* why) {
+  if (changed.empty()) {
+    return;
+  }
+  std::printf("[memory] %s: for this run: %s\n", why, changed.c_str());
+  std::fflush(stdout);
+  portFlightMark("memory guard: %s: %s", why, changed.c_str());
+  portSettingsApply();
+  card(nullptr, portTr("Memory running low: lighter graphics for this session"));
+}
+
+void stepDown(const char* why) {
+  const Uint64 now = SDL_GetTicks();
+  if (sLastStep != 0 && now - sLastStep < sStepGap) {
+    return;
+  }
+  sLastStep = now;
+  sStep++;
+  std::string changed;
+  const bool atOnce = visibleNow(roomMiB());
+  if (atOnce) {
+    changed = applyStepSettings(sStep);
+  } else if (sStep <= 2) {
+    sPendingSteps |= 1 << sStep;
+    const char* map = portModGameMap();
+    sPendingMap = map != nullptr ? map : "";
+    sPendingWhy = why;
+    changed = "(lighter settings at the next room change)";
+  }
   if (changed.empty() && sStepGap < kStepGapMaxMs) {
     sStepGap = std::min(sStepGap * 2, kStepGapMaxMs); // (only the textures to let go: less often)
   }
+  // every step lets go of what is held and not drawn now, whether or not a setting changed: the static textures'
+  // caches (made again from their bytes as drawn), the pipelines no draw asked for in two seconds (built again when
+  // one does), the remake look's models this room hasn't drawn and its held texture files; from the second, the
+  // remake rooms' textures at their smallest from the next room on. (Before, steps 3 and 4 changed nothing and
+  // flushed only the texture caches: an iPhone at step 4 still gained 200 MB a room, 11-30)
+  const unsigned before = inUseMiB();
   AuroraFlushStaticTextureCaches();
+  AuroraTrimPipelines();
+  AuroraReduceGpuMemory(); // (the staging, upload buffers and heaps the GPU backend pooled: after the next submit)
+  portRemakeMemoryTrim(sStep);
   const unsigned inUse = inUseMiB(), room = roomMiB();
+  if (before > inUse) {
+    std::printf("[memory] step %d let go of %u MB at once\n", sStep, before - inUse);
+  }
   portFlightMark("memory guard: %s (%u MB in use, %u MB left): step %d", why, inUse, room, sStep);
   std::printf("[memory] %s (%u MB in use, %u MB left): step %d, for this run: %s%s\n", why, inUse, room, sStep,
               changed.c_str(), changed.empty() ? "the textures let go" : ", the textures let go");
   std::fflush(stdout);
-  if (!changed.empty()) {
+  if (atOnce && !changed.empty()) {
     portSettingsApply();
     card(nullptr, portTr("Memory running low: lighter graphics for this session"));
   }
   sample();
+}
+
+// (each frame) the steps' waiting settings at the room change (the new room loading behind its transition), or at
+// once once memory runs that short
+void pendingSteps() {
+  if (sPendingSteps == 0) {
+    return;
+  }
+  const char* map = portModGameMap();
+  const bool left = map == nullptr || sPendingMap != map;
+  if (!left && !visibleNow(roomMiB())) {
+    return;
+  }
+  std::string changed;
+  for (int step = 1; step <= 2; step++) {
+    if ((sPendingSteps & (1 << step)) != 0) {
+      const std::string c = applyStepSettings(step);
+      if (!c.empty()) {
+        add(changed, c.c_str());
+      }
+    }
+  }
+  sPendingSteps = 0;
+  // (behind a room change's transition, the map still the old one, is the room change too)
+  const bool changing = left || map == nullptr || map[0] == 0 || seqGetSeq() != 2;
+  applySettingsNow(changed, changing ? "the room changed, a memory step's settings" : "little memory left");
 }
 
 void drawCards() {
@@ -465,7 +605,49 @@ void drawCards() {
   }
 }
 
+// a computer measuring a phone (its limit $TTYD_MEM_GUARD_LIMIT, off a phone): portMemGuardBudgetInUseMiB
+bool emulated() { return !MEM_GUARD_PHONE && sLimitMiB != 0; }
+std::atomic<unsigned> sEmuBase{0}; // this computer's in use at the first remake room's load (0: not yet)
+unsigned phoneBase() {
+  static const unsigned v = envNumber("TTYD_MEM_GUARD_PHONE_BASE", 1200);
+  return v;
+}
+// a figure of this computer's as the phone would count it (see portMemGuardBudgetInUseMiB)
+unsigned asPhone(unsigned use) {
+  const unsigned base = sEmuBase.load();
+  return (base != 0 && use > base ? use - base : 0) + phoneBase();
+}
+
+void sayPeak() {
+  static bool said = false;
+  const unsigned peak = sRunPeakMiB.load();
+  if (said || peak == 0) {
+    return;
+  }
+  said = true;
+  if (emulated()) {
+    const unsigned phone = asPhone(peak);
+    std::printf("[memory] peak over the run: %u MB in use (%u%% of this app's limit, %u MB), as the phone counts it: "
+                "this computer's %u MB less its %u MB at the first remake room, plus the phone's %u MB\n",
+                phone, phone * 100 / sLimitMiB, sLimitMiB, peak, sEmuBase.load(), phoneBase());
+  } else if (sLimitMiB != 0) {
+    std::printf("[memory] peak over the run: %u MB in use (%u%% of this app's limit, %u MB)\n", peak,
+                peak * 100 / sLimitMiB, sLimitMiB);
+  } else {
+    std::printf("[memory] peak over the run: %u MB in use\n", peak);
+  }
+  std::fflush(stdout);
+}
+
+void notePeak(unsigned use) {
+  for (unsigned was = sPeakMiB.load(); use > was && !sPeakMiB.compare_exchange_weak(was, use);) {
+  }
+  for (unsigned was = sRunPeakMiB.load(); use > was && !sRunPeakMiB.compare_exchange_weak(was, use);) {
+  }
+}
+
 void onExit() {
+  sayPeak();
   writeRecord("a clean exit");
 }
 
@@ -513,7 +695,23 @@ const bool sAdded = [] {
 
 } // namespace
 
+// the memory now, for a flight mark: "1189 MB in use, 2186 MB left" (what is known of it)
+extern "C" const char* portMemGuardNowText(void) {
+  static thread_local char text[64];
+  const unsigned use = inUseMiB(), room = roomMiB();
+  std::snprintf(text, sizeof(text), "%u MB in use, %u MB left", use, room);
+  return text;
+}
+
+namespace {
+// the remake readers' marks (port/remake_elf.h rtMark: the tables made from the player's files) in the flight record
+void remakeMark(const char* line) {
+  portFlightMark("%s (%s)", line, portMemGuardNowText());
+}
+} // namespace
+
 extern "C" void portMemGuardStart(const char* userPath) {
+  rtSetMarkHook(remakeMark); // (every device: a computer's flight record says it too)
   const char* env = SDL_getenv("TTYD_MEM_GUARD");
   sOn = env != nullptr && env[0] != '\0' ? env[0] != '0' : MEM_GUARD_PHONE;
   if (!sOn || userPath == nullptr || userPath[0] == '\0') {
@@ -526,6 +724,13 @@ extern "C" void portMemGuardStart(const char* userPath) {
   }
   sRecord += "/memory_record.txt";
   sRamMiB = ramMiB();
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+  if (const unsigned use = inUseMiB(), left = roomMiB(); use != 0 && left != 0) {
+    sLimitMiB = envNumber("TTYD_MEM_GUARD_LIMIT", use + left);
+  }
+#else
+  sLimitMiB = envNumber("TTYD_MEM_GUARD_LIMIT", 0); // (tests: a phone's limit on a computer)
+#endif
   sWarnAt = static_cast<int>(envNumber("TTYD_MEM_GUARD_WARN_AT", 0));
   sWarnAt = sWarnAt > 0 ? sWarnAt : -1;
   sKillAt = static_cast<int>(envNumber("TTYD_MEM_GUARD_KILL_AT", 0));
@@ -538,8 +743,8 @@ extern "C" void portMemGuardStart(const char* userPath) {
   char header[400];
   std::snprintf(header, sizeof(header),
                 "# Paper Cut's memory record: the last minutes of the run, newest last (port/include/port/mem_guard.h)\n"
-                "device %u MB, Paper Cut %s, %s\n",
-                sRamMiB,
+                "device %u MB%s, Paper Cut %s, %s\n",
+                sRamMiB, limitText().c_str(),
 #ifdef PORT_VERSION
                 PORT_VERSION,
 #else
@@ -576,6 +781,7 @@ extern "C" void portMemGuardFrame(void) {
     return; // (a computer: the note above only, drawCards' poster)
   }
   sFrames++;
+  notePeak(inUseMiB());
   const Uint64 now = SDL_GetTicks();
   if (sWarnAt > 0 && sFrames == static_cast<unsigned long long>(sWarnAt)) {
     std::printf("[memory] test: a memory warning at frame %llu\n", sFrames);
@@ -592,6 +798,7 @@ extern "C" void portMemGuardFrame(void) {
     std::fflush(stdout);
     std::_Exit(9); // (no exit handlers: as a phone's system ends it)
   }
+  pendingSteps();
   if (sWarnPending.exchange(0) != 0) {
     stepDown("the system's memory warning");
   } else if (now - sLastPoll >= sPollMs) {
@@ -599,6 +806,16 @@ extern "C" void portMemGuardFrame(void) {
     const unsigned room = roomMiB();
     if (room != 0 && room < lowRoomMiB()) {
       stepDown("little memory left");
+    } else if (sRingCount > 0) {
+      // a fast climb (a remake room's load: 1.2 to 3.1 GB in five seconds on an iPhone, the 10 s samples missing
+      // it) written at once, and said in the flight record, so a run the system ends shows what it was doing
+      const unsigned use = inUseMiB();
+      const Sample& last = sRing[sRingCount - 1];
+      if (use > last.inUse + kJumpMiB) {
+        portFlightMark("memory: %u MB in use (+%u MB in %u s), %u MB left", use, use - last.inUse,
+                       static_cast<unsigned>(SDL_GetTicks() / 1000) - last.seconds, room);
+        sample();
+      }
     }
   }
   if (sWritePending.exchange(0) != 0 || now - sLastSample >= kSampleMs) {
@@ -625,7 +842,51 @@ extern "C" int portSettingChoiceMax(const int* value, const char** why) {
   return -1;
 }
 
+extern "C" unsigned portMemGuardInUseMiB(void) {
+  const unsigned use = inUseMiB();
+  notePeak(use);
+  return use;
+}
+
+extern "C" unsigned portMemGuardBudgetInUseMiB(void) {
+  const unsigned use = portMemGuardInUseMiB();
+  return emulated() && use != 0 ? asPhone(use) : use;
+}
+
+extern "C" void portMemGuardBudgetStart(void) {
+  if (!emulated()) {
+    return;
+  }
+  unsigned zero = 0;
+  const unsigned use = inUseMiB();
+  if (use != 0 && sEmuBase.compare_exchange_strong(zero, use)) {
+    std::printf("[memory] phone emulation: this computer's %u MB in use at the first remake room taken as the phone's "
+                "%u MB (limit %u MB): from here the budget counts the growth\n",
+                use, phoneBase(), sLimitMiB);
+    std::fflush(stdout);
+  }
+}
+
+extern "C" unsigned portMemGuardPeakMiB(int reset) {
+  notePeak(inUseMiB());
+  return reset != 0 ? sPeakMiB.exchange(0) : sPeakMiB.load();
+}
+
+extern "C" unsigned portMemGuardLimitMiB(void) {
+  if (sLimitMiB != 0) {
+    return sLimitMiB; // (iOS: in use + left at the start; a computer measuring a phone: $TTYD_MEM_GUARD_LIMIT)
+  }
+#if defined(__ANDROID__)
+  // (no limit of the app's own: what it uses plus what the whole system still has, the low-memory killer's view)
+  const unsigned use = inUseMiB(), room = roomMiB();
+  return use != 0 && room != 0 ? use + room : 0;
+#else
+  return 0;
+#endif
+}
+
 extern "C" void portMemGuardQuit(void) {
+  sayPeak();
   writeRecord("a clean exit"); // (once: nothing after it; no record when the guard is off)
 }
 
@@ -640,4 +901,21 @@ extern "C" int portMemGuardLow(void) {
     sRam = sRam != 0 ? sRam : ~0u; // (unknown: not low)
   }
   return sRam < 3500 || sStep > 0 ? 1 : 0; // (capForDevice's under-4 GB tier; any step down this run)
+}
+
+// A shared online battle's entry (statesync_battle_pc.c, its fail-safe): a phone with too little room left to load
+// another battle watches it from the field instead (#112: a 3.6 GB phone stalled 12 s a frame loading one). Short:
+// less than the low mark plus 512 MB left, or the run stepped down twice already. A computer never is.
+extern "C" int portMemGuardBattleShort(void) {
+  if (!sOn) {
+    return 0;
+  }
+  const unsigned room = roomMiB();
+  const bool shortOfRoom = room != 0 && room < lowRoomMiB() + 512;
+  if (shortOfRoom || sStep >= 2) {
+    std::printf("[memory] a battle's entry: %u MB left (low under %u), step %d: short\n", room, lowRoomMiB(), sStep);
+    std::fflush(stdout);
+    return 1;
+  }
+  return 0;
 }

@@ -7,6 +7,8 @@
 #include <dolphin/gx.h> // GXTexObj, for aurora/texture.hpp
 #include <aurora/texture.hpp>
 
+#include <cstdlib>
+
 #include "port/handheld.h"
 #include "port/settings.h"
 
@@ -53,7 +55,12 @@ void tick(int /*pageOpen*/) {
     return;
   }
   sApplied = level;
-  const Level& l = kLevelValues[level - 1];
+  Level l = kLevelValues[level - 1];
+  // $TTYD_TEXPACK_BUDGET_MB (tests): the level's budget squeezed to this, so a test pack is let go and loaded again
+  // as a big pack is on a small card
+  if (const char* e = std::getenv("TTYD_TEXPACK_BUDGET_MB"); e != nullptr && std::atoi(e) > 0) {
+    l.budgetMiB = uint64_t(std::atoi(e));
+  }
   std::printf("[texpack] memory level %d: %u MiB, textures up to %u px\n", level, unsigned(l.budgetMiB),
               unsigned(l.maxDimension));
   aurora::texture::set_streaming_options({

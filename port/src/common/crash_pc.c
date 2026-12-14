@@ -10,6 +10,7 @@
 #include "port/soft_crash.h"
 #include "port/gpu_start.h"
 #include "port/build_id.h"
+#include "port/bg_write.h" /* (portLogPipeDrain: the log's last lines before a report) */
 #include "port/boot_fail.h"
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -97,6 +98,11 @@ void portCrashSetContext(const char* text) {
 #define LOG_LINES 24
 static char sLog[LOG_LINES][240];
 static unsigned sLogNext;
+/* and a longer ring of the same lines for a report file (port/settings/features/report_kit.cpp): the last
+   KEEP_LINES, each cut where sLog's is */
+#define KEEP_LINES 2000
+static char sKeep[KEEP_LINES][240];
+static unsigned sKeepNext;
 static char sGpu[160];
 
 void portCrashLogLine(const char* text) {
@@ -109,6 +115,31 @@ void portCrashLogLine(const char* text) {
             line[i] = ' '; /* one line each */
         }
     }
+    /* the longer ring a report file takes (portCrashLogKeep): the same line, a copy */
+    {
+        char* keep = sKeep[__atomic_fetch_add(&sKeepNext, 1, __ATOMIC_RELAXED) % KEEP_LINES];
+        memcpy(keep, line, sizeof(sKeep[0]) - 1);
+        keep[sizeof(sKeep[0]) - 1] = '\0';
+    }
+}
+
+/* the longer ring's lines, oldest first, a line each (soft_crash.h: Make a report file); the length written */
+size_t portCrashLogKeep(char* out, size_t size) {
+    const unsigned next = __atomic_load_n(&sKeepNext, __ATOMIC_RELAXED);
+    unsigned i, first = next > KEEP_LINES ? next - KEEP_LINES : 0;
+    size_t n = 0;
+    if (out == NULL || size == 0) {
+        return 0;
+    }
+    out[0] = '\0';
+    for (i = first; i < next && n + 1 < size; i++) {
+        const int w = snprintf(out + n, size - n, "%s\n", sKeep[i % KEEP_LINES]);
+        if (w < 0) {
+            break;
+        }
+        n = n + (size_t)w >= size ? size - 1 : n + (size_t)w;
+    }
+    return n;
 }
 
 void portCrashSetGpu(const char* text) {
@@ -322,6 +353,7 @@ static void out(const char* fmt, ...) {
 static void reportBegin(const char* what) {
     char buf[1400];
     int n;
+    portLogPipeDrain(500); /* (the log's lines the pipe still holds: in the file before the report's) */
     if (!sVersionLogged && sVersion[0] != '\0') {
         /* the log's header too (headless runs and early crashes have no report file) */
         sVersionLogged = 1;
@@ -645,6 +677,7 @@ static void bootSpawn(const char* kind) {
     si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     si.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
     si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    portLogPipeSettle(500); /* (this start's lines in the log's file before the helper's: port/bg_write.h) */
     if (CreateProcessW(sBootExe, sBootLine, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
         CloseHandle(pi.hThread);
         out("\n[boot-fail] the start failed before the first frame (%s): the message box, process %lu\n", kind,

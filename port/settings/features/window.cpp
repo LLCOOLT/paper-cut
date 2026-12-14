@@ -16,7 +16,8 @@
 //
 // Settings: window_x, window_y, window_w, window_h (the last windowed place
 // and size, in the desktop's points), window_max, window_remember,
-// window_on_top, fullscreen_kind. main_aurora.c passes the saved size and place to Aurora
+// window_on_top, fullscreen_kind, window_display (Start on screen: 0 where it was, n the system's screen n, checked
+// once the window is made: portWindowRestore). main_aurora.c passes the saved size and place to Aurora
 // before the window is made (portWindowConfig), then portWindowRestore checks
 // them against the screens once SDL is up.
 #include "port/settings.h"
@@ -37,6 +38,7 @@
 extern "C" {
 #include "port/widescreen.h"
 }
+#include "port/offscreen.h"
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -49,8 +51,14 @@ namespace {
 
 constexpr int kNoValue = -100000;
 
+// a saved size the window takes: 640x480 or more, or any size in an offscreen run (a test of a phone held
+// upright asks for its own narrow window, as Aurora's offscreen window keeps it)
+bool sizeTaken(int w, int h) {
+  return (w >= 640 && h >= 480) || (portOffscreen() && w > 0 && h > 0);
+}
+
 struct Saved {
-  int *x, *y, *w, *h, *max, *remember, *onTop, *fullKind;
+  int *x, *y, *w, *h, *max, *remember, *onTop, *fullKind, *screen;
 };
 
 Saved& saved() {
@@ -64,6 +72,7 @@ Saved& saved() {
     s.remember = portSettingsDeclare("window_remember", 1, 0, 1);
     s.onTop = portSettingsDeclare("window_on_top", 0, 0, 1);
     s.fullKind = portSettingsDeclare("fullscreen_kind", 1, 1, 2);
+    s.screen = portSettingsDeclare("window_display", 0, 0, 4);
   }
   return s;
 }
@@ -128,6 +137,16 @@ bool onSomeScreen(int x, int y, int w) {
   }
   SDL_free(ids);
   return on;
+}
+
+// Start on screen's screen (0: where it was, or that screen not there now)
+SDL_DisplayID startScreen() {
+  const int n = *saved().screen;
+  int count = 0;
+  SDL_DisplayID* ids = n > 0 ? SDL_GetDisplays(&count) : nullptr;
+  const SDL_DisplayID id = n > 0 && n <= count ? ids[n - 1] : 0;
+  SDL_free(ids);
+  return id;
 }
 
 void centre(SDL_Window* w, int width, int height) {
@@ -369,6 +388,13 @@ struct WindowSettings {
                            "remember position alt enter");
     portSettingsAddOverlay(windowTick, windowEvent);
     portPauseAddForm(&kForm);
+    // (RecompLauncher's settings page has it too: recomplauncher.json)
+    static const char* const kScreens[] = {"Where it was", "Screen 1", "Screen 2", "Screen 3", "Screen 4"};
+    portSettingsAddChoice("Display", "Start on screen",
+                          "The screen the game opens on, full screen or windowed, numbered as the system numbers "
+                          "them. From the next start.",
+                          PORT_SETTING_NEXT_START, "window_display", kScreens, 5,
+                          "monitor display screen second start open multi");
 #endif
 #if defined(__ANDROID__)
     // Android: the game's window is SDL's full screen unless the player wants
@@ -421,7 +447,7 @@ extern "C" void portWindowConfig(const char* userPath, int* x, int* y, unsigned*
     return;
   }
   const int sw = portSettingsPeek(userPath, "window_w", 0), sh = portSettingsPeek(userPath, "window_h", 0);
-  if (sw >= 640 && sh >= 480) {
+  if (sizeTaken(sw, sh)) {
     *w = static_cast<unsigned>(sw);
     *h = static_cast<unsigned>(sh);
   }
@@ -455,19 +481,42 @@ extern "C" void portWindowRestore(int keepPlace) {
     return;
   }
   applyOnTop();
+  // Start on screen: full screen on that screen, or the window placed on it below
+  const SDL_DisplayID screen = keepPlace ? 0 : startScreen();
+  if (screen != 0) {
+    std::printf("[window] start on screen %d (display %u)\n", *s.screen, static_cast<unsigned>(screen));
+  }
+  if (screen != 0 && isFullscreen(w) && SDL_GetDisplayForWindow(w) != screen) {
+    SDL_SetWindowFullscreen(w, false);
+    SDL_SyncWindow(w);
+    SDL_SetWindowPosition(w, SDL_WINDOWPOS_CENTERED_DISPLAY(screen), SDL_WINDOWPOS_CENTERED_DISPLAY(screen));
+    SDL_SyncWindow(w);
+    if (*s.fullKind == 2) {
+      SDL_SetWindowFullscreenMode(w, SDL_GetDesktopDisplayMode(screen));
+    }
+    SDL_SetWindowFullscreen(w, true);
+  }
   if (!keepPlace && !isFullscreen(w)) {
-    const SDL_Rect area = usableBounds(w);
+    SDL_Rect area = usableBounds(w);
+    if (screen != 0 && !SDL_GetDisplayUsableBounds(screen, &area)) {
+      SDL_GetDisplayBounds(screen, &area);
+    }
     const bool remember = *s.remember != 0;
     int width, height;
-    if (remember && *s.w >= 640 && *s.h >= 480) {
+    if (remember && sizeTaken(*s.w, *s.h)) {
       width = std::min(*s.w, std::max(640, area.w));
       height = std::min(*s.h, std::max(480, area.h));
     } else {
       fitted(area, 0.8f, pictureAspect(), &width, &height);
     }
-    if (remember && *s.x != kNoValue && *s.y != kNoValue && onSomeScreen(*s.x, *s.y, width)) {
+    const SDL_Point top{*s.x + width / 2, *s.y + 16};
+    if (remember && *s.x != kNoValue && *s.y != kNoValue && onSomeScreen(*s.x, *s.y, width) &&
+        (screen == 0 || SDL_GetDisplayForPoint(&top) == screen)) {
       SDL_SetWindowSize(w, width, height);
       SDL_SetWindowPosition(w, *s.x, *s.y);
+    } else if (screen != 0) {
+      SDL_SetWindowSize(w, width, height);
+      SDL_SetWindowPosition(w, area.x + (area.w - width) / 2, area.y + (area.h - height) / 2);
     } else {
       centre(w, width, height);
     }

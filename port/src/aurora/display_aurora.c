@@ -20,6 +20,8 @@
 #include "port/settings.h"
 #include "port/widescreen.h"
 
+int portRemakeSupersample(int chosen); /* remake_perf.cpp: the supersampling a phone's remake rooms allow */
+
 static int* sAniso;     /* aniso: 0 the game's, 1-4 2x 4x 8x 16x */
 static int* sLodBias;   /* lod_bias: PORT_LOD_* */
 static int* sSuper;     /* supersample: 0 off, 1-3 2x 3x 4x */
@@ -34,6 +36,8 @@ static int* sDaltonStrength; /* colorblind_strength: 0-100 % of the correction *
 
 /* what Aurora was last given (-1: nothing yet) */
 static int sAnisoSet = -1, sLodSet = -1, sSuperSet = -1, sPostSet = -1, sVrrSet = -1;
+static int* sGrain;      /* paper_grain: Paper grain's strength, percent (display.cpp's slider) */
+static int sGrainSet = -1;
 static int sHdrSet = -1, sHdrWhiteSet = -1, sHdrBoostSet = -1;
 static int sDaltonSet = -1, sDaltonStrengthSet = -1;
 
@@ -85,6 +89,7 @@ static void declare(void) {
     sLodBias = portSettingsDeclare("lod_bias", PORT_LOD_GAME, 0, PORT_LOD_COUNT - 1);
     sSuper = portSettingsDeclare("supersample", 0, 0, 3);
     sPost = portSettingsDeclare("post_filter", 0, 0, 5);
+    sGrain = portSettingsDeclare("paper_grain", 100, 10, 250);
     sVrr = portSettingsDeclare("vrr", 0, 0, 1);
     sPerf = portSettingsDeclare("perf_overlay", 0, 0, 2);
     sHdr = portSettingsDeclare("hdr", 0, 0, 1);
@@ -269,9 +274,14 @@ void portDisplayFrame(void) {
         sLodSet = *sLodBias;
         AuroraSetTextureLodBias(lodBias(sLodSet));
     }
-    if (*sSuper != sSuperSet) {
-        sSuperSet = *sSuper;
-        aurora_set_supersample(sSuperSet + 1);
+    {
+        /* (a phone with the remake rooms on: none, remake_perf.cpp; the deferred path's targets follow the scene) */
+        const int want = portRemakeSupersample(*sSuper);
+        if (want != sSuperSet) {
+            sSuperSet = want;
+            aurora_set_supersample(sSuperSet + 1);
+        }
+        portTextureUpscaleFollow(); /* (and no texture upscaling there: upscale_aurora.c, remake_perf.cpp) */
     }
     {
         /* anti-aliasing (the msaa field): changed while playing, the scene's targets made again at once
@@ -295,6 +305,12 @@ void portDisplayFrame(void) {
         sPostSet = *sPost;
         aurora_set_post_filter(portPictureResampleFilter(sPostSet));
         portPictureSetPaper(sPostSet >= 4 ? sPostSet - 3 : 0); /* the paper filters: the picture pass's */
+    }
+    if (*sGrain != sGrainSet) { /* (the slider follows as it moves: Aurora's uniform, read at the next present) */
+        sGrainSet = *sGrain;
+        aurora_set_post_strength(sGrainSet);
+        printf("[display] paper grain %d%%\n", sGrainSet);
+        fflush(stdout);
     }
     {
         const int vrr = *sVrr != 0 ? 1 : aboveRefresh() ? 2 : 0;

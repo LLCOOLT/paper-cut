@@ -26,6 +26,14 @@
 
 /* The exit code of a crash while a graphics API started (Windows): "GPU" */
 #define PORT_EXIT_GPU_START 0x00475055
+/* The exit code of a start that ended before its first frame with the message box that says so (boot_fail.h: no
+ * graphics device, every graphics API crashed, a start that never drew), once the box is closed: "BOT". Its own
+ * code, so a launcher that reads exit codes (recomplauncher.json's exit_codes) tells it from a disc that
+ * couldn't be opened (1). Under 256, so it stays the same on Linux and macOS, whose exit statuses are a byte
+ * (sysexits.h's EX_OSERR) */
+#define PORT_EXIT_BOOT_FAIL 71
+/* Paper Cut.exe's code when the game's own program (ttyd-us.exe) isn't beside it to start: "MIS" */
+#define PORT_EXIT_GAME_MISSING 0x004D4953
 
 #ifndef PORT_GPU_START_EXIT_ONLY
 #include <stddef.h>

@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Configured by port/ios/ios.cmake (@ONLY). One app per game version. -->
+<!-- Configured by port/ios/ios.cmake (@ONLY). The universal app (every version in one) or a one-version app. -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>@TTYD_EXE_NAME@</string>
+	<string>@TTYD_IOS_APP_EXE@</string>
 	<key>CFBundleIdentifier</key>
 	<string>@TTYD_IOS_BUNDLE_ID@</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>@TTYD_EXE_NAME@</string>
+	<string>@TTYD_IOS_APP_EXE@</string>
 	<key>CFBundleDisplayName</key>
 	<string>@TTYD_IOS_DISPLAY_NAME@</string>
 	<key>CFBundlePackageType</key>

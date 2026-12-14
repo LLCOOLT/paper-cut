@@ -67,6 +67,10 @@ const Token kTokens[] = {
     {"PHOTO", kAction, PORT_BIND_PHOTO, nullptr},
     {"SCREENSHOT", kAction, PORT_BIND_SCREENSHOT, nullptr},
     {"LOG", kAction, PORT_BIND_MESSAGE_LOG, nullptr},
+    {"BATTLELOG", kAction, PORT_BIND_BATTLE_LOG, nullptr},
+    {"FRAMEHOLD", kAction, PORT_BIND_FRAME_HOLD, nullptr},
+    {"FRAMESTEP", kAction, PORT_BIND_FRAME_STEP, nullptr},
+    {"CLIP", kAction, PORT_BIND_CLIP, nullptr},
     {"SWAP", kAction, PORT_BIND_QUICK_SWAP, nullptr},
     {"BOOST", kAction, PORT_BIND_WALK_BOOST, nullptr},
     {"PING", kAction, PORT_BIND_PING, nullptr},
@@ -75,8 +79,12 @@ const Token kTokens[] = {
     {"LUA", kAction, PORT_BIND_LUA_CONSOLE, nullptr},
     {"LAUNCHER", kAction, PORT_BIND_LAUNCHER, nullptr},
     {"HINT", kAction, PORT_BIND_PARTNER_HINT, nullptr},
-    // what opens a paper note: its action's binding where it works, else the game's L (putNote)
-    {"NOTE", kNote, PORT_BIND_NOTE_READ, nullptr},
+    {"SPIN", kAction, PORT_BIND_STICK_SPIN, nullptr}, // (Stick spin, assist_pc.c: GitHub #129)
+    // what opens a paper note: its action's binding where it works, else the game's L (putNote; icon: the game's
+    // button that does it too, by its token's name)
+    {"NOTE", kNote, PORT_BIND_NOTE_READ, "L"},
+    // what asks Kersti: her action's binding where it works, else the game's Y (ss_kersti_pc.c)
+    {"KERSTI", kNote, PORT_BIND_ASK_KERSTI, "Y"},
     // a controller's own buttons by where they are, for what reads them so (photo mode, the
     // page's controls), each with the key that does the same: {SOUTH:Return}
     {"SOUTH", kNative, SDL_GAMEPAD_BUTTON_SOUTH, "A"},
@@ -201,6 +209,11 @@ std::string capLabel(int sc) {
     return "Win";
 #endif
   default: break;
+  }
+  char own[8]; // (a letter or symbol as the player's layout prints it, one Latin-1 byte: the caps' labels are drawn
+               // byte by byte, button_glyphs.cpp; a German keyboard's Y, Z and O-umlaut where SDL says Z, Y and ;)
+  if (portKeyLayoutName(sc, 1, own, sizeof(own)) != 0) {
+    return own;
   }
   std::string n = SDL_GetScancodeName(static_cast<SDL_Scancode>(sc));
   if (n.rfind("Keypad ", 0) == 0) {
@@ -376,6 +389,13 @@ void putKey(Out& o, int sc, int mods) {
   case SDL_SCANCODE_LGUI:
   case SDL_SCANCODE_RGUI: o.raw(capLabel(sc)); return;
   default: break;
+  }
+  // a letter or symbol as the player's layout prints it (a non-ASCII one, a German O-umlaut, in the text's own
+  // encoding: the game's through its text)
+  char own[8];
+  if (portKeyLayoutName(sc, 0, own, sizeof(own)) != 0) {
+    o.raw(static_cast<unsigned char>(own[0]) < 0x80 || !o.game() ? std::string(own) : std::string(portTrGame(own)));
+    return;
   }
   const char* n = SDL_GetScancodeName(static_cast<SDL_Scancode>(sc));
   o.raw(n != nullptr && n[0] != '\0' ? n : "?");
@@ -660,23 +680,25 @@ void putAction(Out& o, const Token& t, const Mode& m) {
 
 // {NOTE}: what opens a paper note (port/include/port/notes.h) for the player whose buttons show: on the keyboard
 // the action's key; on a controller its button where that controller has it free of the game's (an Xbox's LB, a
-// PlayStation's L1); else, and on a GameCube's or the touch controls, the game's L, which does it too
-void putNote(Out& o, const Mode& m) {
+// PlayStation's L1); else, and on a GameCube's or the touch controls, the game's L, which does it too. {KERSTI}
+// the same for Ask Kersti, with the game's Y (t.icon names the game's button)
+void putNote(Out& o, const Token& n, const Mode& m) {
   const Token* l = nullptr;
   for (const Token& t : kTokens) {
-    if (t.kind == kButton && std::strcmp(t.name, "L") == 0) {
+    if (t.kind == kButton && std::strcmp(t.name, n.icon) == 0) {
       l = &t;
     }
   }
+  const int action = n.index;
   int a = 0, b = 0;
   if (m.keys) {
-    if (portBindingsWhat(PORT_BIND_NOTE_READ, -1, 0, &a, &b) == 1) {
+    if (portBindingsWhat(action, -1, 0, &a, &b) == 1) {
       putKey(o, a, b);
       return;
     }
   } else if (!m.gc) {
-    const int pad = portBindingsWhat(PORT_BIND_NOTE_READ, -1, 1, &a, &b);
-    if ((pad == 2 || pad == 3) && portBindingsPadUsableOn(PORT_BIND_NOTE_READ, gPort > 0 ? gPort : 0)) {
+    const int pad = portBindingsWhat(action, -1, 1, &a, &b);
+    if ((pad == 2 || pad == 3) && portBindingsPadUsableOn(action, gPort > 0 ? gPort : 0)) {
       putNative(o, m.style, a, true);
       if (pad == 3) {
         o.raw(" + ");
@@ -685,7 +707,7 @@ void putNote(Out& o, const Mode& m) {
       return;
     }
     if (pad == 4 && (a == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || a == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) &&
-        portBindingsPadUsableOn(PORT_BIND_NOTE_READ, gPort > 0 ? gPort : 0)) {
+        portBindingsPadUsableOn(action, gPort > 0 ? gPort : 0)) {
       putTrigger(o, m.style, a);
       return;
     }
@@ -710,7 +732,7 @@ std::string expand(const char* text, Target target) {
     case kNative: putNativeToken(o, *t, m, key); break;
     case kMenu: putMenu(o, *t, m, key); break;
     case kPad: putPad(o, *t, m); break;
-    case kNote: putNote(o, m); break;
+    case kNote: putNote(o, *t, m); break;
     default: putStick(o, *t, m); break;
     }
     p += n;

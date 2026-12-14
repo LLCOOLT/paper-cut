@@ -55,6 +55,12 @@ int portLauncherSkipTurnedOff(void);
 /* A disc given at start with "Skip the launcher" on: 1 when it is modded and its notice wasn't answered yet, so the
  * launcher shows once, that disc chosen and its notice asked (launcher_ui.cpp) */
 int portLauncherModNoticeDue(const char* path, const char* userPath);
+/* A disc given at start under RecompLauncher, "Skip the launcher" on, of another version: that version's build
+ * started with it, as the launcher's Play does (never returns then); 0 when it isn't one (launcher_ui.cpp) */
+int portLauncherStartOtherVersion(const char* path);
+/* --prepare (main_aurora.c) given a disc of another version: that version's build run with --prepare on it, waited
+ * for, and this one ends with its status (never returns then); 0 when it isn't one (launcher_ui.cpp) */
+int portLauncherPrepareOtherVersion(const char* path);
 /* The launcher's and settings page's fonts (port/settings/launcher_style.cpp), once Aurora is up. */
 void portUiInit(void);
 /* The keyboard's default keys for controller 1, before PADInit, and the

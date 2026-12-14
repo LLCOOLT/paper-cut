@@ -57,6 +57,9 @@ void portIosLoadEnv(void) {
     char path[1200], line[1024];
     const char* docs = portIosDocumentsDir();
     FILE* f;
+    if (docs == NULL) {
+        return;
+    }
     snprintf(path, sizeof(path), "%s/env.txt", docs);
     f = fopen(path, "r");
     if (f == NULL) {
@@ -291,10 +294,16 @@ static NSURL* importIntoDocuments(NSURL* src);
 /* a picked file's copy (the picker's, in tmp/: iOS may purge it once the app isn't running) moved into
  * Documents, where it stays and the Files app shows it; where it is now (src itself when it can't be moved) */
 static NSURL* importIntoDocuments(NSURL* src) {
-    NSURL* docs = [NSURL fileURLWithPath:@(portIosDocumentsDir()) isDirectory:YES];
+    const char* docsPath = portIosDocumentsDir();
+    if (src == nil || docsPath == NULL || src.lastPathComponent == nil) {
+        return src;
+    }
+    NSURL* docs = [NSURL fileURLWithPath:@(docsPath) isDirectory:YES];
     NSURL* dst = [docs URLByAppendingPathComponent:src.lastPathComponent];
     NSFileManager* fm = NSFileManager.defaultManager;
-    if (![src.URLByStandardizingPath.path isEqualToString:dst.URLByStandardizingPath.path]) {
+    NSString* stdSrc = src.URLByStandardizingPath.path;
+    NSString* stdDst = dst.URLByStandardizingPath.path;
+    if (dst != nil && dst.path != nil && (stdSrc == nil || stdDst == nil || ![stdSrc isEqualToString:stdDst])) {
         NSError* error = nil;
         /* Only an earlier disc image of the same name is replaced: a folder
          * (Saves: every memory card) or any other file (env.txt) of that name
@@ -395,7 +404,11 @@ int portIosPickDiscPoll(char* out, size_t size) {
         return -1;
     }
     if (state == 1) {
-        snprintf(out, size, "%s", sPicker.path.fileSystemRepresentation);
+        if (sPicker.path != nil && sPicker.path.fileSystemRepresentation != NULL) {
+            snprintf(out, size, "%s", sPicker.path.fileSystemRepresentation);
+        } else {
+            state = -1;
+        }
     }
     sPicker = nil;
     return state;
@@ -960,3 +973,106 @@ void portIosLifecycleInit(void) {
         NSLog(@"ttyd: SDL_AddEventWatch: %s", SDL_GetError());
     }
 }
+
+/* Before the iPhone install expires (port/include/port/ios_pc.h): the app's embedded.mobileprovision is a CMS
+ * envelope around an XML plist; the plist is taken from between its "<?xml" and "</plist>" (no need to check the
+ * signature: it is the app's own file, read only for a date) and its ExpirationDate read. */
+long long portIosInstallSecondsLeft(void) {
+    @autoreleasepool {
+        NSString* path = [[NSBundle mainBundle] pathForResource:@"embedded" ofType:@"mobileprovision"];
+        NSData* data = path != nil ? [NSData dataWithContentsOfFile:path] : nil;
+        NSData* open = [@"<?xml" dataUsingEncoding:NSASCIIStringEncoding];
+        NSData* close = [@"</plist>" dataUsingEncoding:NSASCIIStringEncoding];
+        NSRange from, to;
+        NSDictionary* plist;
+        id expires;
+        if (data == nil) {
+            return -1;
+        }
+        from = [data rangeOfData:open options:0 range:NSMakeRange(0, data.length)];
+        if (from.location == NSNotFound) {
+            return -1;
+        }
+        to = [data rangeOfData:close options:0 range:NSMakeRange(from.location, data.length - from.location)];
+        if (to.location == NSNotFound) {
+            return -1;
+        }
+        plist = [NSPropertyListSerialization
+            propertyListWithData:[data subdataWithRange:NSMakeRange(from.location,
+                                                                    to.location + to.length - from.location)]
+                         options:NSPropertyListImmutable
+                          format:nil
+                           error:nil];
+        expires = [plist isKindOfClass:[NSDictionary class]] ? plist[@"ExpirationDate"] : nil;
+        if (![expires isKindOfClass:[NSDate class]]) {
+            return -1;
+        }
+        return (long long)[(NSDate*)expires timeIntervalSinceNow];
+    }
+}
+
+/* --- the universal app (ios_stub.m loads one game version's framework per process) --- */
+
+/* The framework's entry, which ios_stub.m finds by name: SDL's own start (UIApplicationMain and SDL's app
+ * delegate), which runs the game's main (Aurora's, renamed SDL_main by SDL_main.h). SDL_RunApp's declaration
+ * only (SDL_MAIN_NOIMPL: no main of SDL's here). */
+#define SDL_MAIN_NOIMPL
+#include <SDL3/SDL_main.h>
+__attribute__((visibility("default"), used)) int ttyd_ios_entry(int argc, char* argv[]) {
+    return SDL_RunApp(argc, argv, SDL_main, NULL);
+}
+
+static NSString* supportDir(void) {
+    NSArray<NSString*>* dirs =
+        NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES);
+    NSString* dir = [dirs.firstObject stringByAppendingPathComponent:@"PaperCut"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    return dir;
+}
+
+const char* portIosRegionFile(void) {
+    static char sPath[1200];
+    snprintf(sPath, sizeof(sPath), "%s/region.txt", supportDir().fileSystemRepresentation);
+    return sPath;
+}
+
+int portIosHasVersion(const char* shortName) {
+    if (shortName == NULL) {
+        return 0;
+    }
+    NSString* name = [@"ttyd_" stringByAppendingString:@(shortName)];
+    NSString* path = [[[NSBundle mainBundle].privateFrameworksPath
+        stringByAppendingPathComponent:[name stringByAppendingString:@".framework"]] stringByAppendingPathComponent:name];
+    return [[NSFileManager defaultManager] isExecutableFileAtPath:path] ? 1 : 0;
+}
+
+int portIosStartVersion(const char* shortName, const char* const* args, int count) {
+    if (!portIosHasVersion(shortName)) {
+        return 0;
+    }
+    NSMutableString* next = [NSMutableString string];
+    for (int i = 0; i < count; i++) {
+        if (strchr(args[i], '\n') == NULL) {
+            [next appendFormat:@"A%s\n", args[i]];
+        }
+    }
+    char** vars = SDL_GetEnvironmentVariables(SDL_GetEnvironment());
+    for (int i = 0; vars != NULL && vars[i] != NULL; i++) {
+        if (strncmp(vars[i], "TTYD_", 5) == 0 && strchr(vars[i], '\n') == NULL &&
+            strncmp(vars[i], "TTYD_IOS_GAME_VERSION=", 22) != 0) {
+            [next appendFormat:@"E%s\n", vars[i]];
+        }
+    }
+    SDL_free(vars);
+    NSString* dir = supportDir();
+    BOOL ok = [next writeToFile:[dir stringByAppendingPathComponent:@"next_start.txt"]
+                     atomically:YES
+                       encoding:NSUTF8StringEncoding
+                          error:nil] &&
+              [@(shortName) writeToFile:[dir stringByAppendingPathComponent:@"region.txt"]
+                             atomically:YES
+                               encoding:NSUTF8StringEncoding
+                                  error:nil];
+    return ok ? 1 : 0;
+}
+

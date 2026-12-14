@@ -36,3 +36,8 @@ void portSpeechAppleStop(void) {
         [sSynth stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     }
 }
+
+// still speaking (Music dips under voices: the music stays down until the voice ends)
+int portSpeechAppleSpeaking(void) {
+    return sSynth != nil && sSynth.speaking ? 1 : 0;
+}

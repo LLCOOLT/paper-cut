@@ -1,7 +1,9 @@
 /* Quitting on purpose (port/include/port/quit.h): the window's close, the launcher's Quit and the Start menu's
  * Quit tab end the game one clean way, its records written first, before a teardown that may fault or hang. */
 #include "port/quit.h"
+#include "port/bg_write.h" /* (portLogPipeSettle) */
 #include "port/companion.h"
+#include "port/p2_window.h"
 #include "port/flight.h"
 #include "port/gpu_start.h"
 #include "port/mem_guard.h"
@@ -23,11 +25,36 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #endif
+#ifdef __ANDROID__
+#include "port/android_pc.h" /* (portAndroidFinish) */
+#endif
 
 int cardIsExec(void); /* src/manager/cardmgr.c (its BOOL): a card operation is under way */
 
 /* how long Aurora's teardown may take before the process ends there (status 0, everything written) */
 #define QUIT_TEARDOWN_MS 5000
+
+void portQuitEventSet(int on) {
+#ifdef _WIN32
+    wchar_t name[128];
+    const DWORD n = GetEnvironmentVariableW(L"TTYD_QUIT_EVENT", name, (DWORD)(sizeof(name) / sizeof(name[0])));
+    HANDLE event;
+    if (n == 0 || n >= sizeof(name) / sizeof(name[0])) {
+        return; /* (not started by Paper Cut.exe) */
+    }
+    event = OpenEventW(EVENT_MODIFY_STATE, FALSE, name);
+    if (event != NULL) {
+        if (on) {
+            SetEvent(event);
+        } else {
+            ResetEvent(event);
+        }
+        CloseHandle(event);
+    }
+#else
+    (void)on;
+#endif
+}
 
 void portQuitMark(const char* why) {
     static int sMarked;
@@ -35,6 +62,7 @@ void portQuitMark(const char* why) {
         return;
     }
     sMarked = 1;
+    portQuitEventSet(1); /* (first: Paper Cut.exe's status 0, whatever the teardown below does) */
     printf("[quit] %s: a clean exit\n", why != NULL ? why : "quit");
     fflush(stdout);
     portGpuStartQuit(); /* (a graphics API still starting: not passed over next time) */
@@ -51,6 +79,7 @@ static int SDLCALL teardownWatch(void* data) {
     printf("[quit] the teardown didn't end within %d ms: the process ends here\n", QUIT_TEARDOWN_MS);
     fflush(stdout);
 #ifdef _WIN32
+    portLogPipeSettle(500); /* (TerminateProcess runs no exit callback: the log's last lines in its file first) */
     TerminateProcess(GetCurrentProcess(), 0); /* (not ExitProcess: its DLL detach could wait on the hung thread) */
 #endif
     _Exit(0);
@@ -64,8 +93,18 @@ void portQuitNow(const char* why) {
     portSettingsSaveIfChanged(); /* settings.txt as the settings are (a value set without a save) */
     portStateSyncAppQuit();      /* online: the room left as by Leave (the others told at once, not after a drop) */
     portCompanionShutdown();
+    portP2WindowShutdown();
     fflush(stdout);
     fflush(stderr);
+#ifdef __ANDROID__
+    /* Android: the activity and its task finished first (SDL's own finish waits for main to return, which the exit
+       below never does), so the app leaves the screen and the recent apps, not a black window or a process left */
+    if (portAndroidFinish()) {
+        printf("[quit] Android: the activity finishing\n");
+        fflush(stdout);
+        SDL_Delay(200); /* (the UI thread's finish under way before the process ends) */
+    }
+#endif
     SDL_DetachThread(SDL_CreateThread(teardownWatch, "quit watchdog", NULL));
     if (getenv("TTYD_QUIT_TEARDOWN_HANG") != NULL) {
         printf("[quit] test: the teardown hangs ($TTYD_QUIT_TEARDOWN_HANG)\n");
@@ -137,6 +176,40 @@ static BOOL WINAPI consoleCtrl(DWORD type) {
     return FALSE;
 }
 
+/* Paper Cut.exe ($TTYD_STARTER_PID, port/windows/papercut_start.c) ended from outside: a launcher's Close game
+ * (RecompLauncher ends the program it started, that one) left the game running on its own, and ending the game with
+ * it gave "closed unexpectedly" at the next start. So the game quits as its window's close does. (Its own waits on
+ * the game, and a handover's end, never end Paper Cut.exe while a game of it runs.) */
+static DWORD WINAPI starterWatch(void* arg) {
+    HANDLE starter = (HANDLE)arg;
+    WaitForSingleObject(starter, INFINITE);
+    CloseHandle(starter);
+    if (!portCrashQuitting()) {
+        printf("[quit] Paper Cut.exe was ended (a launcher's Close game): the game quits too\n");
+        fflush(stdout);
+        pushQuit();
+    }
+    return 0;
+}
+
+static void watchStarter(void) {
+    const char* text = getenv("TTYD_STARTER_PID");
+    HANDLE starter, thread;
+    if (text == NULL || text[0] == '\0') {
+        return;
+    }
+    starter = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)strtoul(text, NULL, 10));
+    if (starter == NULL) {
+        return;
+    }
+    thread = CreateThread(NULL, 64 * 1024, starterWatch, starter, 0, NULL);
+    if (thread != NULL) {
+        CloseHandle(thread);
+    } else {
+        CloseHandle(starter);
+    }
+}
+
 static void watchEndSession(void) {
     static int sDone;
     SDL_Window* window;
@@ -146,6 +219,7 @@ static void watchEndSession(void) {
     }
     sDone = 1;
     SetConsoleCtrlHandler(consoleCtrl, TRUE);
+    watchStarter();
     hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
     if (hwnd != NULL) {
         sWindowProc = (WNDPROC)GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
@@ -156,6 +230,12 @@ static void watchEndSession(void) {
 }
 #endif
 
+static int sFramesPaused; /* "Preparing graphics" (warmup.cpp): its frames are not the game's */
+
+void portQuitFramesPause(int on) {
+    sFramesPaused = on;
+}
+
 void portQuitFrame(void) {
     static long sFrame;
     static const char* sAt = (const char*)1;
@@ -165,8 +245,10 @@ void portQuitFrame(void) {
 #ifdef _WIN32
     watchEndSession();
 #endif
-    sFrame++;
-    if (sAt != NULL && sFrame == atol(sAt)) {
+    if (!sFramesPaused) {
+        sFrame++; /* ($TTYD_QUIT_AT counts the game's frames, as an input script's do: not the warm-up's) */
+    }
+    if (sAt != NULL && !sFramesPaused && sFrame == atol(sAt)) {
         printf("[quit] test: the window's close at frame %ld ($TTYD_QUIT_AT)\n", sFrame);
         fflush(stdout);
         if (sFrame == 1) {

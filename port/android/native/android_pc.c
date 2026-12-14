@@ -78,6 +78,9 @@ static void* logReader(void* arg) {
                 break;
             }
             __android_log_write(ANDROID_LOG_INFO, TAG, line);
+            if (line[0] != '\0') {
+                portCrashLogLine(line);
+            }
             len -= take;
             memmove(line, line + take, len);
         }
@@ -100,8 +103,9 @@ static void redirectOutput(void) {
     }
 }
 
-/* Whatever the reader thread has not logged yet (crash handler). */
-static void drainOutput(void) {
+/* Whatever the reader thread has not logged yet (crash handler). When record is set,
+ * each line is also kept in crash_pc.c's ring before the crash report is written. */
+static void drainOutput(int record) {
     char buf[1024];
     ssize_t n;
     if (sLogPipe[0] < 0) {
@@ -110,7 +114,25 @@ static void drainOutput(void) {
     fflush(stdout);
     while ((n = read(sLogPipe[0], buf, sizeof(buf) - 1)) > 0) {
         buf[n] = '\0';
-        __android_log_write(ANDROID_LOG_INFO, TAG, buf);
+        if (!record) {
+            __android_log_write(ANDROID_LOG_INFO, TAG, buf);
+        } else {
+            char* p = buf;
+            while (*p != '\0') {
+                char* nl = strchr(p, '\n');
+                if (nl != NULL) {
+                    *nl = '\0';
+                }
+                if (p[0] != '\0') {
+                    __android_log_write(ANDROID_LOG_INFO, TAG, p);
+                    portCrashLogLine(p);
+                }
+                if (nl == NULL) {
+                    break;
+                }
+                p = nl + 1;
+            }
+        }
     }
 }
 
@@ -187,10 +209,11 @@ static void onCrash(int sig, siginfo_t* si, void* uc) {
         /* ending on purpose (the system ending the app): part of ending, no report or tombstone */
         _exit(0);
     }
+    drainOutput(1);
     /* crash_report.txt, as on the other systems: the next start's recovery screen and the settings'
      * Crash reports read it (its lines also reach stderr, which goes to logcat below) */
     portCrashWriteReport(sig, si, uc);
-    drainOutput();
+    drainOutput(0);
     __android_log_print(ANDROID_LOG_FATAL, TAG, "crash: signal %d (%s), code %d, address %p", sig, strsignal(sig),
                         si->si_code, si->si_addr);
     _Unwind_Backtrace(backtraceFrame, &state);
@@ -330,6 +353,9 @@ int portAndroidInstallApk(const char* path) {
     jstring jpath;
     int result = -1;
     if (env == NULL || activity == NULL || path == NULL) {
+        if (env != NULL && activity != NULL) {
+            (*env)->DeleteLocalRef(env, activity);
+        }
         return -1;
     }
     cls = (*env)->GetObjectClass(env, activity);
@@ -439,7 +465,9 @@ unsigned portAndroidNetChanges(void) {
 static char* callTree(const char* name, const char* sig, const char* arg, int* num) {
     JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
     jobject activity = (jobject)SDL_GetAndroidActivity();
-    const int wantsInt = sig[strlen(sig) - 1] == 'I' || sig[strlen(sig) - 1] == 'Z';
+    const char ret = sig[strlen(sig) - 1];
+    const int wantsInt = ret == 'I';
+    const int wantsBool = ret == 'Z';
     jclass cls;
     jmethodID method;
     jstring jarg = NULL, result = NULL;
@@ -456,12 +484,18 @@ static char* callTree(const char* name, const char* sig, const char* arg, int* n
         if (arg != NULL) {
             jarg = (*env)->NewStringUTF(env, arg);
         }
-        if (arg == NULL || jarg != NULL) {
+        if (arg == NULL || (jarg != NULL && !(*env)->ExceptionCheck(env))) {
             if (wantsInt) {
                 const jint n = arg != NULL ? (*env)->CallStaticIntMethod(env, cls, method, jarg)
                                            : (*env)->CallStaticIntMethod(env, cls, method);
                 if (num != NULL && !(*env)->ExceptionCheck(env)) {
                     *num = (int)n;
+                }
+            } else if (wantsBool) {
+                const jboolean b = arg != NULL ? (*env)->CallStaticBooleanMethod(env, cls, method, jarg)
+                                               : (*env)->CallStaticBooleanMethod(env, cls, method);
+                if (num != NULL && !(*env)->ExceptionCheck(env)) {
+                    *num = b ? 1 : 0;
                 }
             } else {
                 result = (jstring)(arg != NULL ? (*env)->CallStaticObjectMethod(env, cls, method, jarg)
@@ -489,6 +523,99 @@ static char* callTree(const char* name, const char* sig, const char* arg, int* n
     return copy;
 }
 
+/* --- the universal app: every version's library in one APK (TtydActivity.GameLibrary) --- */
+
+int portAndroidHasVersion(const char* shortName) {
+    int n = 0;
+    callTree("hasVersion", "(Ljava/lang/String;)I", shortName, &n);
+    return n == 1;
+}
+
+int portAndroidStartVersion(const char* shortName, const char* const* args, int count) {
+    /* one string for TtydActivity.startVersion: the version's short name, then "A<arg>" lines, then "E<NAME>=<value>"
+     * lines: this process's TTYD_* environment, as a program started on the desktop takes it */
+    size_t size = strlen(shortName) + 2, used;
+    char** vars = SDL_GetEnvironmentVariables(SDL_GetEnvironment());
+    char* spec;
+    int i, ok = 0;
+    for (i = 0; i < count; i++) {
+        size += strlen(args[i]) + 2;
+    }
+    for (i = 0; vars != NULL && vars[i] != NULL; i++) {
+        size += strlen(vars[i]) + 2;
+    }
+    spec = (char*)malloc(size);
+    if (spec == NULL) {
+        SDL_free(vars);
+        return 0;
+    }
+    used = (size_t)snprintf(spec, size, "%s\n", shortName);
+    for (i = 0; i < count; i++) {
+        if (strchr(args[i], '\n') == NULL) {
+            used += (size_t)snprintf(spec + used, size - used, "A%s\n", args[i]);
+        }
+    }
+    for (i = 0; vars != NULL && vars[i] != NULL; i++) {
+        if (strncmp(vars[i], "TTYD_", 5) == 0 && strchr(vars[i], '\n') == NULL) {
+            used += (size_t)snprintf(spec + used, size - used, "E%s\n", vars[i]);
+        }
+    }
+    SDL_free(vars);
+    callTree("startVersion", "(Ljava/lang/String;)I", spec, &ok);
+    free(spec);
+    return ok == 1;
+}
+
+char* portAndroidDataBackups(void) {
+    char* text = callTree("dataBackups", "()Ljava/lang/String;", NULL, NULL);
+    if (text != NULL && text[0] == '\0') {
+        free(text);
+        return NULL;
+    }
+    return text;
+}
+
+char* portAndroidDataNotice(void) {
+    char* text = callTree("dataNotice", "()Ljava/lang/String;", NULL, NULL);
+    if (text != NULL && text[0] == '\0') {
+        free(text);
+        return NULL;
+    }
+    return text;
+}
+
+int portAndroidRestoreDataBackup(const char* name) {
+    int ok = 0;
+    callTree("restoreDataBackup", "(Ljava/lang/String;)I", name, &ok);
+    return ok == 1;
+}
+
+char* portAndroidMoveNotice(void) { return callTree("moveNotice", "()Ljava/lang/String;", NULL, NULL); }
+
+int portAndroidMoveStart(const char* from) {
+    int ok = 0;
+    callTree("moveStart", "(Ljava/lang/String;)I", from, &ok);
+    return ok == 1;
+}
+
+void portAndroidFrameRate(const char* rate) {
+    static char sLast[16];
+    int ok = 0;
+    if (rate == NULL || strncmp(sLast, rate, sizeof(sLast) - 1) == 0) {
+        return; /* (asked once per change: the settings apply runs often) */
+    }
+    callTree("frameRate", "(Ljava/lang/String;)I", rate, &ok);
+    if (ok == 1) {
+        snprintf(sLast, sizeof(sLast), "%s", rate);
+    }
+}
+
+int portAndroidFinish(void) {
+    int ok = 0;
+    callTree("finishApp", "()I", NULL, &ok);
+    return ok == 1;
+}
+
 int portAndroidPickTree(void) {
     int ok = 0;
     callTree("pickTree", "()I", NULL, &ok);
@@ -514,6 +641,17 @@ int portAndroidPickedTree(char* out, size_t size) {
 char* portAndroidListTree(const char* tree) {
     return PORT_ANDROID_IS_CONTENT_URI(tree) ? callTree("listTree", "(Ljava/lang/String;)Ljava/lang/String;", tree, NULL)
                                              : NULL;
+}
+
+int portAndroidListTreeCount(void) {
+    int n = 0;
+    callTree("listTreeCount", "()I", NULL, &n);
+    return n > 0 ? n : 0;
+}
+
+void portAndroidListTreeCancel(int on) {
+    int ok = 0;
+    callTree("listTreeCancel", "(Ljava/lang/String;)I", on ? "1" : "0", &ok);
 }
 
 int portAndroidOpenFd(const char* uri) {

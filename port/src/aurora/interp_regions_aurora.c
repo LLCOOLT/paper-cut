@@ -14,7 +14,13 @@
  * - the battle's units and each of their parts (position, offsets,
  *   rotations, scales);
  * - the HUD's slide in and out (statuswindow.c), and the windows' fades,
- *   zooms and turns (winmgr.c).
+ *   zooms and turns (winmgr.c);
+ * - Mario's, the partners' and the field NPCs' turn, spin, tilt, scale and draw offsets (their positions are
+ *   interp_aurora.c's): Mario's spin down a pipe, the Spin Jump, a partner's hover, an NPC's turn moved on the
+ *   game's frames only, in steps of 2 and 3 frames shown at 144 Hz;
+ * - the screen fades' progress, spot and turn (fadedrv.c: to and from black, the iris, the spot): a room's
+ *   fade out and in stepped the same way;
+ * - the message windows' fade in and out (windowdrv.c, msgdrv.c: a speech bubble's pop, from its alpha).
  * A value that changed by more than 150 in one frame (a jump, an angle
  * wrapping from 359 to 0) is drawn as it is now. Each region is blended only
  * while it is still the same thing (its identity bytes as they were: the
@@ -35,17 +41,23 @@
 #include "battle/battle.h"
 #include "battle/battle_unit.h"
 #include "driver/effdrv.h"
+#include "driver/fadedrv.h"
+#include "driver/npcdrv.h"
+#include "driver/windowdrv.h"
 #include "driver/itemdrv.h"
 #include "driver/mobjdrv.h"
 #include "manager/winmgr.h"
+#include "mario/mario.h"
+#include "mario/mario_party.h"
 #include "mario/mariost.h"
+#include "party.h"
 #include <stdio.h>
 #include "statuswindow.h"
 #include "port/eff_layout.h"
 
 #undef bool
 
-enum { REGION_FLOATS, REGION_INTS, REGION_EFFECT };
+enum { REGION_FLOATS, REGION_INTS, REGION_EFFECT, REGION_SHORT };
 
 typedef struct {
     u8* p;
@@ -76,6 +88,9 @@ ItemWork* portItemWork(void);               /* itemdrv.c */
 MapObjectWork* portMobjWork(void);          /* mobjdrv.c */
 StatusWindowWork* portStatusWinWork(void);  /* statuswindow.c */
 WinMgrWork* portWinMgrWork(void);           /* winmgr.c */
+FadeWork* portFadeWork(void);               /* fadedrv.c */
+extern WindowEntry* WinObjects;             /* windowdrv.c */
+int portInterp144Fix(void);                 /* interp_aurora.c */
 
 static Region* add(void* p, u32 size, int kind, const void* identAddr, u32 identLen) {
     Region* r;
@@ -201,6 +216,62 @@ void portInterpRegionsSnapshot(void) {
             if (w->flags & WINMGR_ENTRY_IN_USE) {
                 add(&w->alpha, sizeof(s32), REGION_INTS, &w->flags, 2 * sizeof(s32));
                 add(&w->scale, 2 * sizeof(f32), REGION_FLOATS, &w->flags, 2 * sizeof(s32));
+            }
+        }
+    }
+    if (!portInterp144Fix()) {
+        return; /* ($TTYD_INTERP_144_FIX=0: as 0.6.0) */
+    }
+    if (!gp->inBattle) {
+        MarioWork* mp = marioGetPtr();
+        NpcWork* npcs = npcGetWorkPtr();
+        s32 slot;
+        if (mp != NULL) {
+            /* dispOfs, dispOfs2, rotOfs, rot, scale (the fields from dispOfs to scale's end) and the facing */
+            add(&mp->dispOfs, (u32)((u8*)(&mp->scale + 1) - (u8*)&mp->dispOfs), REGION_FLOATS, NULL, 0);
+            add(&mp->displayDirection, sizeof(f32), REGION_FLOATS, NULL, 0);
+        }
+        for (slot = 0; slot < 2; slot++) {
+            const s32 id = slot == 0 ? marioGetPartyId() : marioGetExtraPartyId();
+            PartyEntry* p = id >= 0 ? partyGetPtr(id) : NULL;
+            if (p != NULL) {
+                /* rot, scale, dispOfs, rotOfs; the facing (identity: the entry's place, which is the partner's) */
+                add(&p->rot, (u32)((u8*)(&p->rotOfs + 1) - (u8*)&p->rot), REGION_FLOATS, NULL, 0);
+                add(&p->displayDirection, sizeof(f32), REGION_FLOATS, NULL, 0);
+            }
+        }
+        if (npcs != NULL && npcs->entries != NULL) {
+            for (i = 0; i < npcs->total && i < 128; i++) {
+                NpcEntry* e = &npcs->entries[i];
+                if (e->flags & 1) {
+                    /* scale, rotation, its pivot; the facing (identity: the NPC's name) */
+                    add(&e->scale, (u32)((u8*)(&e->rotationOffset + 1) - (u8*)&e->scale), REGION_FLOATS,
+                        e->description, 16);
+                    add(&e->direction, sizeof(f32), REGION_FLOATS, e->description, 16);
+                }
+            }
+        }
+    }
+    if (WinObjects != NULL) {
+        for (i = 0; i < PORT_WINDOW_SLOTS; i++) {
+            WindowEntry* w = &WinObjects[i];
+            if (w->flags & WINDOW_FLAG_USED) {
+                /* alpha, an s16 (identity: the window owner's data, the message) */
+                add(&w->alpha, sizeof(s16), REGION_SHORT, &w->userdata, sizeof(w->userdata));
+            }
+        }
+    }
+    {
+        FadeWork* fades = portFadeWork();
+        if (fades != NULL) {
+            for (i = 0; i < 5; i++) {
+                FadeEntry* f = &fades->entries[i];
+                if (f->flags & FADE_ENTRY_ACTIVE) {
+                    /* fadeSpotX/Y, progress, rotation; scale (identity: the entry's flags and type) */
+                    add(&f->fadeSpotX, (u32)((u8*)(&f->rotation + 1) - (u8*)&f->fadeSpotX), REGION_FLOATS, &f->flags,
+                        (u32)((u8*)(&f->type + 1) - (u8*)&f->flags));
+                    add(&f->scale, sizeof(f32), REGION_FLOATS, &f->flags, (u32)((u8*)(&f->type + 1) - (u8*)&f->flags));
+                }
             }
         }
     }
@@ -344,6 +415,16 @@ void portInterpRegionsBlend(f32 t) {
             FOR_EACH_F32(r, off, blendFloat(r->p + off, prev + off, t));
             if (sCheck) {
                 checkEffect(r, prev);
+            }
+            continue;
+        }
+        if (r->kind == REGION_SHORT) {
+            s16 x, y;
+            memcpy(&x, prev, 2);
+            memcpy(&y, r->p, 2);
+            if (x != y && x - y <= 255 && y - x <= 255) {
+                const s16 v = (s16)(x + (s32)((f32)(y - x) * t + (y > x ? 0.5f : -0.5f)));
+                memcpy(r->p, &v, 2);
             }
             continue;
         }

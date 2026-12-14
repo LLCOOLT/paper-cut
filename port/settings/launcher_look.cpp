@@ -37,11 +37,6 @@ Art sCursor, sPanel, sStrip, sLabel;
 std::string sArtId;   // the game id whose art is loaded
 std::string sTriedId; // the last one tried (made or read once, not every frame)
 
-int* styleSetting() {
-  static int* s = portSettingsDeclare("launcher_style", 0, 0, 1); // 0 paper, 1 the game's (a trial)
-  return s;
-}
-
 int* soundSetting() {
   static int* s = portSettingsDeclare("launcher_sounds", 1, 0, 1);
   return s;
@@ -135,12 +130,14 @@ void nineSlice(ImDrawList* dl, const Art& art, ImVec2 a, ImVec2 b, float c, floa
 }
 
 // an image cut in three across (ends of c texels drawn d wide), the middle stretched
-void threeSlice(ImDrawList* dl, const Art& art, ImVec2 a, ImVec2 b, float c, float d, ImU32 tint) {
+// (v0, v1: the rows of the picture drawn, top to bottom)
+void threeSlice(ImDrawList* dl, const Art& art, ImVec2 a, ImVec2 b, float c, float d, ImU32 tint, float v0 = 0.f,
+                float v1 = 1.f) {
   const float u = c / art.w;
   d = std::min(d, (b.x - a.x) * 0.5f);
-  dl->AddImage(art.tex, a, ImVec2(a.x + d, b.y), ImVec2(0, 0), ImVec2(u, 1), tint);
-  dl->AddImage(art.tex, ImVec2(a.x + d, a.y), ImVec2(b.x - d, b.y), ImVec2(u, 0), ImVec2(1 - u, 1), tint);
-  dl->AddImage(art.tex, ImVec2(b.x - d, a.y), b, ImVec2(1 - u, 0), ImVec2(1, 1), tint);
+  dl->AddImage(art.tex, a, ImVec2(a.x + d, b.y), ImVec2(0, v0), ImVec2(u, v1), tint);
+  dl->AddImage(art.tex, ImVec2(a.x + d, a.y), ImVec2(b.x - d, b.y), ImVec2(u, v0), ImVec2(1 - u, v1), tint);
+  dl->AddImage(art.tex, ImVec2(b.x - d, a.y), b, ImVec2(1 - u, v0), ImVec2(1, v1), tint);
 }
 
 bool navVisible() {
@@ -200,12 +197,15 @@ const ImU32 kTabFace[] = {IM_COL32(206, 85, 66, 255), IM_COL32(232, 103, 159, 25
 
 // ---------------------------------------------------------------------------------------------
 
+// The game's look is the launcher's one look, on every size (a phone, a desktop): the Start menu's own art from the
+// player's disc (launcher_ui.recipe), Paper Cut's shapes only until a disc has made it. ($TTYD_LAUNCHER_STYLE=paper,
+// tests: the shapes; the old launcher_style setting is no longer read.)
 bool launcherLookGameWanted() {
   static const char* env = SDL_getenv("TTYD_LAUNCHER_STYLE");
   if (env != nullptr) {
-    return std::strcmp(env, "game") == 0;
+    return std::strcmp(env, "paper") != 0;
   }
-  return *styleSetting() == 1;
+  return true;
 }
 
 LauncherLook launcherLook() { return launcherLookGameWanted() && haveArt() ? LauncherLook::Game : LauncherLook::Paper; }
@@ -262,9 +262,15 @@ ImTextureID launcherTexture(int w, int h, const void* rgba) {
 
 // ---- frames and paper ----
 
+bool gLauncherPanelCapture = false;
+ImVec4 gLauncherPanelRect;
 void launcherPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float scale) {
   if (b.x - a.x < 8.f || b.y - a.y < 8.f) {
     return;
+  }
+  if (gLauncherPanelCapture) {
+    gLauncherPanelRect = ImVec4(a.x, a.y, b.x, b.y);
+    gLauncherPanelCapture = false;
   }
   if (launcherLook() == LauncherLook::Game) {
     // the Start menu's window: its texture has 4 clear texels round a dark wavy line; warmed to the
@@ -308,35 +314,30 @@ void launcherPanelPaper(ImDrawList* dl, ImVec2 a, ImVec2 b, float scale) {
 
 void launcherStrip(ImDrawList* dl, ImVec2 a, ImVec2 b, float scale, ImU32 tint) {
   if (launcherLook() == LauncherLook::Game) {
-    threeSlice(dl, sStrip, a, b, 24.f, 24.f * scale, tint);
+    // the game's strip without its torn tan edges along the top and bottom (rows 0 to 7 and 30 to 39 of its 40): its
+    // plain paper between them (the panel's crumpled paper stays as it is)
+    const float h = std::max(sStrip.h, 1.f);
+    threeSlice(dl, sStrip, a, b, 24.f, 24.f * scale, tint, 8.5f / h, 29.5f / h);
     return;
   }
-  // a cream band, torn tan fibres along its top and bottom (as the game's strip)
+  // a cream band (as the game's strip, its plain paper)
   const ImU32 face = mix(IM_COL32(240, 234, 214, 255), tint, (tint & 0x00FFFFFF) == 0x00FFFFFF ? 0.f : 0.55f);
-  const ImU32 fibre = mix(IM_COL32(212, 184, 140, 255), tint, (tint & 0x00FFFFFF) == 0x00FFFFFF ? 0.f : 0.3f);
   dl->AddRectFilled(a, b, fade(face, ((tint >> IM_COL32_A_SHIFT) & 0xFF) / 255.f), 3.f * scale);
-  const unsigned seed = seedOf(b.x - a.x, b.y - a.y, 7);
-  const float step = 5.f * scale;
-  const float alpha = ((tint >> IM_COL32_A_SHIFT) & 0xFF) / 255.f;
-  int i = 0;
-  for (float x = a.x + 6.f * scale; x < b.x - 6.f * scale; x += step, i++) {
-    const float top = (0.6f + hash01(seed, i * 2) * 2.4f) * scale;
-    const float bot = (0.6f + hash01(seed, i * 2 + 1) * 2.4f) * scale;
-    const float w = std::min(step * (0.6f + hash01(seed, i * 3) * 0.8f), b.x - 6.f * scale - x);
-    dl->AddRectFilled(ImVec2(x, a.y + 2.f * scale), ImVec2(x + w, a.y + 2.f * scale + top), fade(fibre, alpha));
-    dl->AddRectFilled(ImVec2(x, b.y - 2.f * scale - bot), ImVec2(x + w, b.y - 2.f * scale), fade(fibre, alpha));
-  }
 }
 
 void launcherHeading(const char* text, float scale) {
   ImGui::PushFont(gLauncherFonts.heading);
-  const ImVec2 sz = ImGui::CalcTextSize(text, nullptr, true);
   const ImVec2 at = ImGui::GetCursorScreenPos();
   const ImVec2 pad(16.f * scale, 5.f * scale);
-  const float w = std::min(sz.x + pad.x * 2.f, ImGui::GetContentRegionAvail().x);
+  // wrap inside the box: a long heading (a long translation, a long host name) takes more lines
+  const float inner = std::max(ImGui::GetContentRegionAvail().x - pad.x * 2.f, 40.f * scale);
+  const ImVec2 sz = ImGui::CalcTextSize(text, nullptr, true, inner);
+  const float w = std::min(sz.x + pad.x * 2.f, std::max(ImGui::GetContentRegionAvail().x, 1.f));
   launcherStrip(ImGui::GetWindowDrawList(), at, ImVec2(at.x + w, at.y + sz.y + pad.y * 2.f), scale);
   ImGui::SetCursorScreenPos(ImVec2(at.x + pad.x, at.y + pad.y));
+  ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + inner);
   ImGui::TextUnformatted(text, ImGui::FindRenderedTextEnd(text));
+  ImGui::PopTextWrapPos();
   ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + sz.y + pad.y * 2.f));
   ImGui::Dummy(ImVec2(0, 2.f * scale));
   ImGui::PopFont();
@@ -531,14 +532,42 @@ bool launcherButton(const char* label, ImVec2 size, float scale, LauncherButton 
   return pressed;
 }
 
+bool launcherOverlapPressed() {
+  ImGuiContext& g = *GImGui;
+  const ImGuiID id = g.LastItemData.ID;
+  static ImGuiID sId = 0; // (the item pressed where the pointer had just come, and that frame)
+  static int sFrame = -10;
+  const int now = ImGui::GetFrameCount();
+  static const bool sLog = SDL_getenv("TTYD_INPUT") != nullptr; // (scripted runs: what became of such a press)
+  if (id != 0 && id == sId && sFrame == now - 1) {
+    sId = 0;
+    // still the item hovered at that frame's end (nothing over it hovered) and nothing took the press
+    const bool pressed = g.HoveredIdPreviousFrame == id && g.ActiveIdPreviousFrame == 0;
+    if (sLog) {
+      std::printf("[ui] press where the pointer had just come: %s (hovered 0x%08X, active 0x%08X)\n",
+                  pressed ? "taken" : "not taken", g.HoveredIdPreviousFrame, g.ActiveIdPreviousFrame);
+      std::fflush(stdout);
+    }
+    return pressed;
+  }
+  // (Dear ImGui's ItemHoverable noted it hovered, but no press for it: not hovered the frame before)
+  if (id != 0 && g.HoveredId == id && g.HoveredIdPreviousFrame != id && g.ActiveId == 0 &&
+      (g.LastItemData.ItemFlags & ImGuiItemFlags_Disabled) == 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+    sId = id;
+    sFrame = now;
+  }
+  return false;
+}
+
 bool launcherRow(const char* id, bool selected, float h, float scale) {
   ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(0, 0, 0, 0));
   ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(0, 0, 0, 0));
   ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32(0, 0, 0, 0));
   const float x0 = ImGui::GetCursorPosX();
-  const bool clicked =
+  bool clicked =
       ImGui::Selectable(id, selected, ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_AllowOverlap,
                         ImVec2(0, h));
+  clicked = launcherOverlapPressed() || clicked; // (a click that came with the pointer's jump: a frame late)
   ImGui::PopStyleColor(3);
   launcherClipCheck(id);
   const float room = 36.f * scale; // the glove's, at the row's left
@@ -644,7 +673,7 @@ void launcherCursorFrame(float time, float scale) {
 
 // ---- tabs and pages ----
 
-int launcherTabs(const LauncherTab* tabs, int count, int current, float scale) {
+int launcherTabs(const LauncherTab* tabs, int count, int current, float scale, float reserveRight, ImVec4* rectsOut) {
   ImFont* font = gLauncherFonts.heading;
   float fs = font->FontSize * ImGui::GetIO().FontGlobalScale;
   float pad = 34.f * scale, gap = 6.f * scale;
@@ -657,7 +686,7 @@ int launcherTabs(const LauncherTab* tabs, int count, int current, float scale) {
       text += font->CalcTextSizeA(fs, FLT_MAX, 0.f, tabs[i].label, ImGui::FindRenderedTextEnd(tabs[i].label)).x;
     }
     const float space = pad * static_cast<float>(count) + gap * static_cast<float>(count - 1);
-    const float avail = ImGui::GetContentRegionAvail().x - 4.f * scale;
+    const float avail = ImGui::GetContentRegionAvail().x - 4.f * scale - reserveRight;
     if (text + space > avail && avail > 0.f) {
       const float k = avail / (text + space);
       const float kText = std::max(0.5f, k);
@@ -691,6 +720,9 @@ int launcherTabs(const LauncherTab* tabs, int count, int current, float scale) {
       }
     }
     rects[i] = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    if (rectsOut != nullptr) {
+      rectsOut[i] = ImVec4(rects[i].Min.x, rects[i].Min.y, rects[i].Max.x, rects[i].Max.y);
+    }
     if (ImGui::IsItemHovered() || focused == i) {
       sNoGlove = true; // the tab itself shows it, raised
     }

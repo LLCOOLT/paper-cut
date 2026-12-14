@@ -71,10 +71,13 @@ int portStatusWinBlinkOff(void); /* port/hud.h (statuswindow.c) */
 #include "port/achievements.h"
 #include "port/photo.h"
 #include "port/platform.h"
+#include "port/scrapbook.h"
+#include "port/side_jobs.h"
 #include "port/ui_shot.h"
 #include "port/widescreen.h"
 #include "port/tr.h"
 #include "port/video_export.h"
+#include "port/clip.h"
 
 #define SHOT_W 640
 #define SHOT_H 480
@@ -703,6 +706,8 @@ static void pictureFrame(void) {
     if (state == 2) {
         SaveJob* job = (SaveJob*)malloc(sizeof(SaveJob));
         SDL_Thread* thread = NULL;
+        portPostcardPhoto(sPicture, sPictureW, sPictureH); /* (kept small for the chapter's postcard: port/scrapbook.h) */
+        portPhotoJobShot(); /* (a photo assignment's subject in it: port/side_jobs.h) */
         if (job != NULL) {
             job->rgba = sPicture;
             job->w = sPictureW;
@@ -1154,12 +1159,26 @@ static void burstFrame(u32 frame) {
         sBurstT0 = t;
     }
     if (SDL_GetAtomicInt(&sBurstQueued) >= BURST_QUEUE) {
+        /* (never for ever: writers that stop draining would hang the game, a "stall" with no frame for the
+           watchdog's 60 s. 20 s with no room: said, with the writers' numbers, and this frame left out) */
+        int left = 200;
         SDL_LockMutex(sBurstLock);
-        while (SDL_GetAtomicInt(&sBurstQueued) >= BURST_QUEUE) {
+        while (SDL_GetAtomicInt(&sBurstQueued) >= BURST_QUEUE && left-- > 0) {
             SDL_WaitConditionTimeout(sBurstRoom, sBurstLock, 100);
         }
         SDL_UnlockMutex(sBurstLock);
         sBurstWaitNs += SDL_GetTicksNS() - t;
+        if (SDL_GetAtomicInt(&sBurstQueued) >= BURST_QUEUE) {
+            printf("[burst] frame %u: the writers made no room in 20 s (%d queued, %d written of %u asked): "
+                   "left out\n",
+                   (unsigned)frame, SDL_GetAtomicInt(&sBurstQueued), SDL_GetAtomicInt(&sBurstWritten),
+                   (unsigned)sBurstAsked);
+            fflush(stdout);
+            SDL_AddAtomicInt(&sBurstFailed, 1);
+            SDL_AddAtomicInt(&sBurstWritten, 1);
+            sBurstAsked++;
+            return;
+        }
     }
     if (!aurora_capture_window(burstRead, (void*)(uintptr_t)sBurstAsked)) {
         printf("[burst] frame %u: a capture was still waiting; not taken\n", (unsigned)frame);
@@ -1284,8 +1303,15 @@ static void listedWait(u32 frame) {
     }
 }
 
+static void shotBeforeCopyDisp(u32 frame);
+
 /* Called just before the game's GXCopyDisp (aurora_overlay/dolphin/gx.h). */
 void portShotBeforeCopyDisp(u32 frame) {
+    shotBeforeCopyDisp(frame);
+    portClipBeforeCopyDisp(); /* Clip that's picture, last: any capture asked above goes first (port/clip.h) */
+}
+
+static void shotBeforeCopyDisp(u32 frame) {
     portVideoExportBeforeCopyDisp(); /* a replay saved as a video: this frame's picture (video_export.cpp) */
     burstFrame(frame); /* $TTYD_USER_SHOT's burst: the window's picture this frame */
     finalFrame(frame); /* $TTYD_SHOT_FINAL: a named capture's presented picture */
@@ -1385,9 +1411,11 @@ static void capture(void) {
     src.key = ++sKey;
     src.src = &sCopyId;
     if (!AuroraReadbackCaptureCopies(sStream, &src, 1)) {
-        printf("[shot] readback unavailable on this GPU\n");
+        /* (with MSAA too since Aurora's 0100: only a graphics API without readback, or a capture Aurora
+         * rejects, gets here) */
+        printf("[shot] readback refused\n");
         if (sUserNext) {
-            status("Screenshots are not available on this GPU");
+            status("Screenshot failed");
         }
         sNext[0] = '\0';
         sUserNext = 0;

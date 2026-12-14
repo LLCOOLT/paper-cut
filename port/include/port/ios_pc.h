@@ -16,6 +16,28 @@ extern "C" {
  * - Documents/Saves: Aurora's user folder (memory card .gci files, settings),
  *   so saves can be copied to and from Dolphin with the Files app.
  * - Library/Caches/ttyd: Aurora's pipeline caches (not backed up). */
+/* The universal app (port/ios/ios_stub.m: every game version's framework in one app). HasVersion: 1 if the app
+ * carries short's ("jp", "us", "eu") game. StartVersion: the next start of the app loads short's game, with args
+ * (the disc first) and this process's TTYD_* environment (Documents/next_start.txt); 1 when written. iOS can't
+ * start an app again: the caller closes this one and the player opens it again. */
+int portIosHasVersion(const char* shortName);
+int portIosStartVersion(const char* shortName, const char* const* args, int count);
+/* The player's data around the universal app (port/settings/features/app_move.cpp, app_data_core.cpp): first
+ * thing at start, before anything reads the Saves folder: a change left part way finished, a restore or a move
+ * asked for done, the first start's backup. */
+/* work(ctx) on a thread of its own while a UIKit screen in the launcher's look (before the game's window) shows
+ * what poll() says (its step: "backup", "restore", "import" or "") and its percentage, in the language of the
+ * settings file at settingsPath (menu_language) or else the system's; returns when work has returned. For the
+ * start's data step (app_move.cpp): never a blank screen. */
+void portIosRunWithScreen(void (*work)(void* ctx), void* ctx, int (*poll)(char* step, int size),
+                          const char* settingsPath);
+void portIosAppDataAtStart(void);
+/* 1 when this start's move from an old app left its disc images behind (iOS's sandbox: the old app's folder can't
+ * be read), so the launcher asks the player to add the disc again (app_move.cpp) */
+int portIosMoveLeftDiscs(void);
+/* the universal app's region.txt (Library/Application Support/PaperCut; ios_stub.m reads it: the release the next
+ * start plays) */
+const char* portIosRegionFile(void);
 const char* portIosDocumentsDir(void);
 const char* portIosSavesDir(void);
 const char* portIosCacheDir(void);
@@ -83,6 +105,11 @@ void portShotPhotosDone(int ok);
  * it enters the background (iOS takes a suspended app's sockets without a word, and
  * may end it: online_resume_pc.c's file brings it back), connected again as it's in front. */
 void portIosLifecycleInit(void);
+/* Before the iPhone install expires (port/src/aurora/ios_expiry_aurora.c): a sideloaded app (AltStore, SideStore,
+ * Sideloadly, a free or paid Apple ID's own signing) stops opening when its provisioning profile runs out. The
+ * whole seconds until that profile's ExpirationDate (the app's own embedded.mobileprovision: a signed plist), or
+ * -1 when there is none to read (an App Store, TestFlight or enterprise build, a simulator) or it can't be read. */
+long long portIosInstallSecondsLeft(void);
 
 #ifdef __cplusplus
 }

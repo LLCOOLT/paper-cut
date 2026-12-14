@@ -15,6 +15,7 @@
 //
 // Tests: $TTYD_VIDEO_ENCODER=png (or ffmpeg) picks that one; with $TTYD_REPLAY_EXIT the program ends once the
 // file is written (0, or 6 when it couldn't be), "[video] done: N frames ..." in the log.
+#include "port/mem_guard.h"
 #include "port/video_export.h"
 #include "port/replay.h"
 #include "port/settings.h"
@@ -73,10 +74,23 @@ constexpr int kMaxPictures = 4; // pictures waiting for the worker before the ga
 
 enum State { Off, Capturing, Draining, Finishing, Cancelling, Over };
 
-std::mutex sLock;
-std::condition_variable sWork; // a job for the worker
-std::condition_variable sRoom; // the worker took a picture
-std::deque<std::unique_ptr<Job>> sQueue;
+struct VideoExportShared {
+  std::mutex lock;
+  std::condition_variable work; // a job for the worker
+  std::condition_variable room; // the worker took a picture
+  std::deque<std::unique_ptr<Job>> queue;
+  std::string error;
+  std::string encoderName;
+  std::string resultPath; // the file, or the PNG sequence's folder
+  std::string path;
+  std::string name;
+};
+// Heap-allocated so detached worker threads never touch destroyed statics on exit().
+VideoExportShared& sVideoShared = *new VideoExportShared;
+std::mutex& sLock = sVideoShared.lock;
+std::condition_variable& sWork = sVideoShared.work;
+std::condition_variable& sRoom = sVideoShared.room;
+std::deque<std::unique_ptr<Job>>& sQueue = sVideoShared.queue;
 int sPictures; // pictures in sQueue (sLock)
 
 std::atomic<int> sState{Off};
@@ -84,12 +98,13 @@ std::atomic<bool> sWorkerDone{false};
 std::atomic<bool> sFailed{false};
 std::atomic<unsigned> sWritten{0}; // video frames given to the encoder
 std::atomic<unsigned> sAsked{0}, sAnswered{0};
-std::string sError;       // (sLock)
-std::string sEncoderName; // (sLock)
-std::string sResultPath;  // the file, or the PNG sequence's folder (sLock)
+std::string& sError = sVideoShared.error;       // (sLock)
+std::string& sEncoderName = sVideoShared.encoderName; // (sLock)
+std::string& sResultPath = sVideoShared.resultPath;  // the file, or the PNG sequence's folder (sLock)
 bool sPng;                // (sLock) the PNG sequence was written
 
-std::string sPath, sName;
+std::string& sPath = sVideoShared.path;
+std::string& sName = sVideoShared.name;
 int sWidth = 1280, sHeight = 720, sFps = 60;
 unsigned sTotal;       // the replay's frames: the video's
 unsigned sLastTag;     // the last frame a picture was asked for
@@ -648,6 +663,7 @@ void finish() {
   }
   std::fflush(stdout);
   if (SDL_getenv("TTYD_REPLAY_EXIT") != nullptr) {
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(cancelled || sFailed ? 6 : 0);
   }
   const std::string value = cancelled ? std::string("cancel")

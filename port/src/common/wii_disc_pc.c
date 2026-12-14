@@ -212,7 +212,8 @@ static int isFile(const char* path) {
 /* every file under host (as rel inside), depth levels down */
 static void walk(WiiDisc* d, const char* host, const char* rel, int depth) {
     char sub[1200], subRel[1200];
-    if (depth > MAX_DEPTH) {
+    /* (full, or a link: a folder linked into itself or the whole drive picked walked on and on at the start) */
+    if (depth > MAX_DEPTH || d->count >= MAX_FILES) {
         return;
     }
 #ifdef _WIN32
@@ -237,11 +238,13 @@ static void walk(WiiDisc* d, const char* host, const char* rel, int depth) {
             snprintf(sub, sizeof(sub), "%s/%s", host, name);
             snprintf(subRel, sizeof(subRel), "%s/%s", rel, name);
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                walk(d, sub, subRel, depth + 1);
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+                    walk(d, sub, subRel, depth + 1);
+                }
             } else {
                 addEntry(d, subRel, sub, ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, 0);
             }
-        } while (FindNextFileW(h, &fd));
+        } while (d->count < MAX_FILES && FindNextFileW(h, &fd));
         FindClose(h);
     }
 #else
@@ -258,8 +261,17 @@ static void walk(WiiDisc* d, const char* host, const char* rel, int depth) {
             }
             snprintf(sub, sizeof(sub), "%s/%s", host, de->d_name);
             snprintf(subRel, sizeof(subRel), "%s/%s", rel, de->d_name);
-            if (stat(sub, &st) != 0) {
+            if (d->count >= MAX_FILES) {
+                break;
+            }
+            if (lstat(sub, &st) != 0) {
                 continue;
+            }
+            if (S_ISLNK(st.st_mode)) {
+                /* (a file linked in is read; a folder linked in is left out) */
+                if (stat(sub, &st) != 0 || S_ISDIR(st.st_mode)) {
+                    continue;
+                }
             }
             if (S_ISDIR(st.st_mode)) {
                 walk(d, sub, subRel, depth + 1);
@@ -476,6 +488,9 @@ static int readTable(WiiDisc* d, uint64_t at, uint32_t stored, unsigned char* ou
     if (d->method == 0 || d->method == 1) {
         return stored >= want && readAt(d->f, at, out, want) == want;
     }
+    if ((uint64_t)stored > (uint64_t)want + want / 8 + 65536) {
+        return 0; /* (stored far bigger than what it holds: a damaged header, never gigabytes asked of a phone) */
+    }
     raw = (unsigned char*)malloc(stored != 0 ? stored : 1);
     if (raw == NULL || readAt(d->f, at, raw, stored) != stored) {
         free(raw);
@@ -520,6 +535,9 @@ static int loadGroup(WiiDisc* d, uint32_t g, size_t len, uint64_t at) {
         d->cacheLen = len;
         d->cacheGroup = g;
         return 1;
+    }
+    if (gr->size > (65u << 20)) {
+        goto done; /* (a group bigger than any chunk, 64 MiB at most: a damaged table) */
     }
     raw = (unsigned char*)malloc(gr->size);
     if (raw == NULL || readAt(d->f, gr->at, raw, gr->size) != gr->size) {
@@ -771,7 +789,9 @@ static WiiDisc* openImage(FILE* f, const unsigned char* first, int* err) {
         d->pd[i].groups = be32(p + 12);
     }
     d->groupCount = be32(disc + 0xC4);
-    if (d->groupCount == 0 || d->groupCount > 0x1000000u) {
+    /* (an 8.5 GB disc in the smallest chunks, 32 KiB, is about 280,000 groups: more is a damaged header, and its
+       tables were hundreds of MB asked of a phone at the start) */
+    if (d->groupCount == 0 || d->groupCount > 0x80000u) {
         goto fail;
     }
     {

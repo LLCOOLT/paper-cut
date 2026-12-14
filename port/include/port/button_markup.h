@@ -5,8 +5,9 @@
  * as {A}, {B}, {X}, {Y}, {Z}, {L}, {R}, {START}, {STICK}, {CSTICK} and {DPAD}
  * (the game's buttons), and Paper Cut's actions by their bindings: {SETTINGS},
  * {FF}, {REWIND}, {PHOTO}, {SCREENSHOT}, {LOG}, {SWAP}, {BOOST}, {PING},
- * {SAVESTATE}, {LOADSTATE}, {LUA}, {LAUNCHER}; {NOTE}, what opens a paper note (its
- * action's binding where that controller has it free, else the game's L). Each shows as what does it now for player
+ * {SAVESTATE}, {LOADSTATE}, {LUA}, {LAUNCHER}, {SPIN}; {NOTE}, what opens a paper note (its
+ * action's binding where that controller has it free, else the game's L); {KERSTI}, what asks Kersti (the same, with
+ * the game's Y). Each shows as what does it now for player
  * 1, as Controls > Button prompts draws the game's own (its style: the
  * GameCube's, an Xbox, PlayStation, Switch or Steam Deck controller's, or the
  * keyboard's keys), and where it is bound now (Controls > Bindings):

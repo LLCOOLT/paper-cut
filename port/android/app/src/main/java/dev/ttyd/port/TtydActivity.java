@@ -13,6 +13,7 @@ import android.os.Build;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.util.Log;
+import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.View;
 import android.view.Window;
@@ -39,7 +40,11 @@ import org.libsdl.app.SDLSurface;
  * outlives the process.
  *
  * libmain.so (the repo's CMake project) has SDL linked in statically and
- * Aurora's SDL_main, which runs the game (port/src/aurora/main_aurora.c).
+ * Aurora's SDL_main, which runs the game (port/src/aurora/main_aurora.c). The
+ * universal app (port/android/universal) carries one per game version and loads
+ * the one this start plays (GameLibrary); before it loads, the player's data is
+ * looked after (AppData: a change left part way finished, a restore asked for,
+ * the backup before the first start of the universal app).
  */
 public class TtydActivity extends SDLActivity {
     private static final String TAG = "ttyd";
@@ -50,28 +55,45 @@ public class TtydActivity extends SDLActivity {
      * made on the UI thread the first time a line comes, in the game's
      * language; the game's text decoded from its own encoding (Shift-JIS on
      * the Japanese release, Windows-1252 on the others). Each new line cuts
-     * off the last.
+     * off the last. Lines that come while the engine is still starting
+     * (its first second or two) aren't dropped: the latest one waits and is
+     * said once it is ready, as it would have cut off the ones before.
      */
     private static TextToSpeech sSpeech;
     private static boolean sSpeechReady;
+    private static String sSpeechWaiting, sSpeechWaitingLanguage; // (UI thread only)
+    private static float sSpeechWaitingRate;
 
     public static void speechSay(byte[] text, boolean japanese, String language, float rate) {
+        if (text == null || text.length == 0 || language == null) {
+            return;
+        }
         final String words = new String(text, Charset.forName(japanese ? "Shift_JIS" : "windows-1252"));
         final Context context = SDLActivity.getContext();
         if (context == null || words.isEmpty() || !(context instanceof TtydActivity)) {
             return;
         }
         ((TtydActivity) context).runOnUiThread(() -> {
+            if (!sSpeechReady) {
+                // (starting: the latest line waits for it, said once it's ready)
+                sSpeechWaiting = words;
+                sSpeechWaitingLanguage = language;
+                sSpeechWaitingRate = rate;
+            }
             if (sSpeech == null) {
                 sSpeech = new TextToSpeech(context, status -> {
                     sSpeechReady = status == TextToSpeech.SUCCESS;
-                    if (sSpeechReady) {
-                        sSpeech.setLanguage(Locale.forLanguageTag(language));
-                        sSpeech.setSpeechRate(rate);
-                        sSpeech.speak(words, TextToSpeech.QUEUE_FLUSH, null, "paper-cut");
+                    final String waiting = sSpeechWaiting;
+                    sSpeechWaiting = null;
+                    if (sSpeech != null && sSpeechReady && waiting != null) {
+                        if (sSpeechWaitingLanguage != null) {
+                            sSpeech.setLanguage(Locale.forLanguageTag(sSpeechWaitingLanguage));
+                        }
+                        sSpeech.setSpeechRate(sSpeechWaitingRate);
+                        sSpeech.speak(waiting, TextToSpeech.QUEUE_FLUSH, null, "paper-cut");
                     }
                 });
-                return; // (the first line once it's ready)
+                return;
             }
             if (sSpeechReady) {
                 sSpeech.setLanguage(Locale.forLanguageTag(language));
@@ -85,6 +107,7 @@ public class TtydActivity extends SDLActivity {
         final Context context = SDLActivity.getContext();
         if (context instanceof TtydActivity) {
             ((TtydActivity) context).runOnUiThread(() -> {
+                sSpeechWaiting = null; // (a stop while it starts: nothing said after it)
                 if (sSpeech != null && sSpeechReady) {
                     sSpeech.stop();
                 }
@@ -96,6 +119,239 @@ public class TtydActivity extends SDLActivity {
     protected String[] getLibraries() {
         // SDL3 is inside libmain.so (AURORA_SDL3_LINKAGE=static).
         return new String[] {"main"};
+    }
+
+    // --- the universal app: one game library per process (GameLibrary) ---
+
+    private static String sGameVersion; // "jp", "us", "eu": the library this process loaded (universal app), or null
+    private static String sGameLibrary; // its path
+    private static String[] sArguments = new String[0]; // the next start's disc (startVersion)
+
+    @Override
+    public void loadLibraries() {
+        if (!GameLibrary.isUniversal(this)) {
+            super.loadLibraries(); // (a one-version build: its libmain.so)
+            SaveDoorProvider.gameLoaded(); // (the save door writes nothing from here on)
+            return;
+        }
+        if (sGameLibrary == null) {
+            String version = GameLibrary.chosen(this);
+            String path = version != null ? GameLibrary.unpack(this, version) : null;
+            if (path == null) {
+                throw new UnsatisfiedLinkError("the game library couldn't be unpacked (is the device full?)");
+            }
+            Log.i(TAG, "game library: libmain_" + version + ".so");
+            System.load(path);
+            sGameVersion = version;
+            sGameLibrary = path;
+        }
+        SaveDoorProvider.gameLoaded();
+    }
+
+    @Override
+    protected String getMainSharedObject() {
+        return sGameLibrary != null ? sGameLibrary : super.getMainSharedObject();
+    }
+
+    @Override
+    protected String[] getArguments() { return sArguments; }
+
+    /** The disc and environment startVersion left for this start (taken once), set before SDL starts the game. */
+    private void takeNextStart() {
+        java.util.List<java.util.List<String>> next = GameLibrary.takeNextStart(this);
+        sArguments = next.get(0).toArray(new String[0]);
+        for (String pair : next.get(1)) {
+            int eq = pair.indexOf('=');
+            try {
+                android.system.Os.setenv(pair.substring(0, eq), pair.substring(eq + 1), true);
+            } catch (android.system.ErrnoException e) {
+                Log.w(TAG, "next start: " + pair.substring(0, eq) + " not set: " + e);
+            }
+        }
+        if (sArguments.length > 0) {
+            Log.i(TAG, "next start: " + sArguments.length + " argument(s), " + next.get(1).size() + " variable(s)");
+        }
+    }
+
+    /** The universal app carries version's game library ("jp", "us", "eu"): 1, else 0. Any thread. */
+    public static int hasVersion(String version) {
+        Context context = SDLActivity.getContext();
+        return context != null && GameLibrary.has(context, version) ? 1 : 0;
+    }
+
+    /**
+     * The launcher's Play of another version's disc (port/settings/launcher_ui.cpp startOnPhone): spec is the
+     * version, then "A<argument>" and "E<NAME>=<value>" lines. The next start's library and its disc and
+     * environment are written, and the relauncher started (its own process, which ends this one and starts the
+     * game's activity again) before this returns; the game's thread then ends this process. 1 when asked.
+     */
+    public static int startVersion(String spec) {
+        final Context context = SDLActivity.getContext();
+        if (!(context instanceof android.app.Activity) || spec == null) {
+            return 0;
+        }
+        String[] lines = spec.split("\n");
+        String version = lines[0];
+        if (!GameLibrary.has(context, version)) {
+            return 0;
+        }
+        java.util.List<String> args = new java.util.ArrayList<>(), env = new java.util.ArrayList<>();
+        for (int i = 1; i < lines.length; i++) {
+            if (lines[i].startsWith("A")) {
+                args.add(lines[i].substring(1));
+            } else if (lines[i].startsWith("E")) {
+                env.add(lines[i].substring(1));
+            }
+        }
+        if (!GameLibrary.writeNextStart(context, args, env)) {
+            return 0;
+        }
+        GameLibrary.choose(context, version);
+        Log.i(TAG, "game library: the next start plays " + version + " (" + args.size() + " argument(s))");
+        return relaunch((android.app.Activity) context) ? 1 : 0;
+    }
+
+    /** The relauncher started (on the UI thread; waited for here, 5 s at most). */
+    static boolean relaunch(final android.app.Activity activity) {
+        final java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        final boolean[] ok = {false};
+        activity.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(activity, RelaunchActivity.class);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                i.putExtra(RelaunchActivity.EXTRA_PID, android.os.Process.myPid());
+                activity.startActivity(i);
+                ok[0] = true;
+            } catch (Exception e) {
+                Log.e(TAG, "relaunch: " + e);
+            }
+            started.countDown();
+        });
+        try {
+            started.await(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            return false;
+        }
+        return ok[0];
+    }
+
+    // --- the player's data (AppData): whole-folder backups, restore, the move from the old apps ---
+
+    /** The whole-folder backups, "name\tlabel" lines, newest first ("" for none). Any thread. */
+    public static String dataBackups() {
+        Context context = SDLActivity.getContext();
+        return context != null ? AppData.list(context) : "";
+    }
+
+    /** What the start's data step did (AppData.noticeFile: a restore's outcome), taken once ("" for none). */
+    public static String dataNotice() {
+        Context context = SDLActivity.getContext();
+        if (context == null) {
+            return "";
+        }
+        File f = AppData.noticeFile(context);
+        String text = GameLibrary.readSmall(f);
+        f.delete();
+        return text;
+    }
+
+    /** A backup put back at the next start (the folders as they are then backed up first); the app started again. */
+    public static int restoreDataBackup(String name) {
+        Context context = SDLActivity.getContext();
+        if (!(context instanceof android.app.Activity) || name == null || name.contains("/")
+                || !new File(AppData.backupDir(context), name).isFile()) {
+            return 0;
+        }
+        if (!GameLibrary.writeSmall(AppData.restoreRequest(context), name)) {
+            return 0;
+        }
+        Log.i(TAG, "data: restore of " + name + " at the next start");
+        return relaunch((android.app.Activity) context) ? 1 : 0;
+    }
+
+    /** An old one-version app still installed: "jp" or "eu", its state (0 none, 1 the old app, 2 its bridge). */
+    static int oldAppState(Context context, String from) {
+        String pkg = MoveImportActivity.packageOf(context, from);
+        try {
+            context.getPackageManager().getPackageInfo(pkg, 0);
+        } catch (Exception e) {
+            return 0;
+        }
+        return context.getPackageManager().resolveContentProvider(pkg + ".move", 0) != null ? 2 : 1;
+    }
+
+    /**
+     * The launcher's move section (port/settings/features/app_move.cpp): "from\tstate\tdone" lines for each old
+     * one-version app installed (state 1: the old app itself, 2: updated to its bridge; done 1 when its move
+     * finished here). Any thread.
+     */
+    public static String moveNotice() {
+        Context context = SDLActivity.getContext();
+        if (context == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (String from : new String[] {"jp", "eu"}) {
+            int state = oldAppState(context, from);
+            if (state != 0) {
+                out.append(from).append('\t').append(state).append('\t')
+                        .append(MoveImportActivity.marker(context, from).isFile() ? 1 : 0).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    /** The move screen for "jp" or "eu" (its own process; it closes the game when it gets that far). */
+    public static int moveStart(String from) {
+        final Context context = SDLActivity.getContext();
+        if (!(context instanceof android.app.Activity) || !("jp".equals(from) || "eu".equals(from))) {
+            return 0;
+        }
+        ((android.app.Activity) context).runOnUiThread(() -> {
+            Intent i = new Intent(context, MoveImportActivity.class);
+            i.putExtra(MoveImportActivity.EXTRA_FROM, from);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(i);
+        });
+        return 1;
+    }
+
+    /**
+     * Once a start, an old one-version app still installed with a move not done: a word about it (the move
+     * itself is in Settings > Saves, or straight from here when the old app is its bridge already).
+     */
+    private static boolean sMoveAsked;
+
+    private void offerMove() {
+        if (sMoveAsked || !GameLibrary.isUniversal(this)) {
+            return;
+        }
+        sMoveAsked = true;
+        for (String from : new String[] {"jp", "eu"}) {
+            int state = oldAppState(this, from);
+            File dismissed = new File(AppData.moveDir(this), "notice-dismissed-" + from + ".txt");
+            if (state == 0 || MoveImportActivity.marker(this, from).isFile() || dismissed.isFile()) {
+                continue;
+            }
+            String name = MoveImportActivity.nameOf(from);
+            android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this,
+                    android.R.style.Theme_DeviceDefault_Dialog_Alert);
+            b.setTitle(name + " is still installed");
+            if (state == 2) {
+                b.setMessage("Its saves and settings can move into this app now. They are copied and checked "
+                        + "first; nothing in " + name + " changes.");
+                b.setPositiveButton("Move now", (d, w) -> moveStart(from));
+            } else {
+                b.setMessage("Paper Cut is one app for every release now. To bring " + name + "'s saves and "
+                        + "settings here, install the release's move-from-" + from + " file over " + name
+                        + " (it keeps its data), open it and tap Move. Settings > Saves has this too.");
+                b.setPositiveButton("OK", null);
+            }
+            b.setNegativeButton("Later", null);
+            b.setNeutralButton("Don't ask again", (d, w) -> GameLibrary.writeSmall(dismissed, "1"));
+            b.show();
+            return; // (one at a time)
+        }
     }
 
     /*
@@ -206,10 +462,36 @@ public class TtydActivity extends SDLActivity {
         }
     }
 
+    /**
+     * Started by RecompLauncher: its Play passes the extra RECOMPLAUNCHER = "1" (its docs/ANDROID.md), set here as
+     * the environment variable a computer's launcher sets, so the game leaves updates to it
+     * (port/settings/features/update_install.cpp mode()). PrepareActivity hands the intent on whole.
+     */
+    private static void launcherStart(Intent intent) {
+        Object extra = intent != null && intent.getExtras() != null ? intent.getExtras().get("RECOMPLAUNCHER") : null;
+        if (extra == null || !"1".equals(String.valueOf(extra))) {
+            return;
+        }
+        try {
+            android.system.Os.setenv("RECOMPLAUNCHER", "1", true);
+            Log.i(TAG, "started by RecompLauncher: updates are its");
+        } catch (android.system.ErrnoException e) {
+            Log.w(TAG, "RECOMPLAUNCHER not set: " + e);
+        }
+    }
+
     @Override
     protected void onCreate(android.os.Bundle savedInstanceState) {
         useCutout(); // before SDL's setContentView
         deviceKind(); // before SDL starts the game
+        if (sGameLibrary == null) { // (the process's first activity: before the game library loads)
+            if (!PrepareActivity.done()) { // (started some other way than through PrepareActivity: done here)
+                AppData.atStart(this);
+                PrepareActivity.markDone();
+            }
+            takeNextStart();
+        }
+        launcherStart(getIntent()); // before SDL starts the game
         super.onCreate(savedInstanceState);
         passInvite(getIntent());
         watchNetwork();
@@ -307,6 +589,7 @@ public class TtydActivity extends SDLActivity {
         }
         companion.start();
         reapplySystemBars();
+        offerMove();
     }
 
     @Override
@@ -365,6 +648,20 @@ public class TtydActivity extends SDLActivity {
             sPickedTree = tree != null ? tree.toString() : "";
             return;
         }
+        if (requestCode == PICK_SYNC) {
+            // the sync folder's picker (pickSyncTree): read and write access kept, its URI for pickedSyncTree
+            Uri tree = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            if (tree != null) {
+                try {
+                    getContentResolver().takePersistableUriPermission(
+                        tree, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                } catch (SecurityException e) {
+                    Log.w(TAG, "no lasting access to the sync folder " + tree, e);
+                }
+            }
+            sPickedSync = tree != null ? tree.toString() : "";
+            return;
+        }
         if (resultCode == RESULT_OK && data != null) {
             if (data.getData() != null) {
                 keepAccess(data.getData());
@@ -401,7 +698,7 @@ public class TtydActivity extends SDLActivity {
                 return null;
             }
             size = fd.getStatSize();
-        } catch (Exception e) {
+        } catch (Throwable e) {
             Log.w(TAG, "can't read " + address + ": " + e);
             return null;
         }
@@ -434,6 +731,86 @@ public class TtydActivity extends SDLActivity {
      */
     private static final int PICK_TREE = 0x7e3a;
     private static volatile String sPickedTree;
+
+    /**
+     * Quit (the launcher's, the Start menu's: quit_aurora.c's portQuitNow): the activity and its task closed on the
+     * UI thread, so Paper Cut leaves the screen and the recent apps, before the game's thread ends the process (no
+     * black screen left behind, nothing kept running). 1 when asked, 0 with no activity.
+     */
+    public static int finishApp() {
+        final Context context = SDLActivity.getContext();
+        if (!(context instanceof android.app.Activity)) {
+            return 0;
+        }
+        final android.app.Activity activity = (android.app.Activity) context;
+        activity.runOnUiThread(() -> {
+            try {
+                activity.finishAndRemoveTask();
+            } catch (Exception e) {
+                activity.finish();
+            }
+        });
+        return 1;
+    }
+
+    /**
+     * Frame rate (Settings > Display): the game's window asks the display for the mode at its size whose refresh
+     * fits the setting ("90", "120"...: the slowest at or above it, else the fastest; "display": the fastest), so a
+     * phone that runs apps at 30 or 60 Hz by default shows the frames drawn (an HONOR X6B stayed at 30 fps on 120).
+     * Called on the game's thread at each settings apply; the window is changed on the UI thread, only when the
+     * mode asked for changes. 1 when asked, 0 with no activity.
+     */
+    private static int sAskedMode = -1;
+
+    public static int frameRate(String rate) {
+        final Context context = SDLActivity.getContext();
+        if (!(context instanceof android.app.Activity)) {
+            return 0;
+        }
+        final android.app.Activity activity = (android.app.Activity) context;
+        activity.runOnUiThread(() -> {
+            try {
+                Display d = activity.getWindowManager().getDefaultDisplay();
+                Display.Mode now = d.getMode();
+                if (now == null) {
+                    return;
+                }
+                float want;
+                try {
+                    want = "display".equals(rate) ? Float.MAX_VALUE : Float.parseFloat(rate);
+                } catch (NumberFormatException e) {
+                    want = 60f;
+                }
+                Display.Mode fit = null, fastest = null;
+                for (Display.Mode m : d.getSupportedModes()) {
+                    if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()) {
+                        continue;
+                    }
+                    if (fastest == null || m.getRefreshRate() > fastest.getRefreshRate()) {
+                        fastest = m;
+                    }
+                    // (119.88 counts as 120)
+                    if (m.getRefreshRate() >= want - 1f && (fit == null || m.getRefreshRate() < fit.getRefreshRate())) {
+                        fit = m;
+                    }
+                }
+                Display.Mode best = fit != null ? fit : fastest;
+                if (best == null || best.getModeId() == sAskedMode) {
+                    return;
+                }
+                sAskedMode = best.getModeId();
+                Window w = activity.getWindow();
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.preferredDisplayModeId = best.getModeId();
+                w.setAttributes(lp);
+                Log.i(TAG, "frame rate " + rate + ": display mode " + best.getRefreshRate() + " Hz (was " +
+                               now.getRefreshRate() + ")");
+            } catch (Throwable e) {
+                Log.w(TAG, "frame rate: no display mode asked", e);
+            }
+        });
+        return 1;
+    }
 
     public static int pickTree() {
         final Context context = SDLActivity.getContext();
@@ -468,14 +845,45 @@ public class TtydActivity extends SDLActivity {
         }
         Uri tree = Uri.parse(address);
         StringBuilder out = new StringBuilder();
+        sListed = 0;
         try {
             listDocuments(context.getContentResolver(), tree,
                           android.provider.DocumentsContract.getTreeDocumentId(tree), "", 0, out);
-        } catch (Exception e) {
+            if (sListCancel) {
+                Log.i(TAG, "listing cancelled after " + sListed + " files: " + address);
+                return null;
+            }
+            if (out.length() >= (32 << 20)) {
+                // (loud: the files past the cap can't be found, and the remake's rooms, sounds or music among
+                // them fall back to the game's with nothing else said)
+                Log.w(TAG, "listing of " + address + " cut at 32 MB of names after " + sListed +
+                               " files: files past it can't be found");
+            }
+            return out.toString();
+        } catch (Throwable e) {
+            // (a tree moved, deleted or its grant lost; or out of memory on a huge one: an Error is no Exception,
+            // and one let through here reached the native side as a pending exception: never the game's end)
             Log.w(TAG, "can't list " + address + ": " + e);
             return null;
         }
-        return out.toString();
+    }
+
+    // A listing's files so far (the link's stage counts them: port/src/common/link_wait_pc.c), and Cancel asked
+    // (a listing under way stops at its next file and gives none; "0": listings run again, the count from none).
+    // Any thread.
+    private static volatile int sListed;
+    private static volatile boolean sListCancel;
+
+    public static int listTreeCount() {
+        return sListed;
+    }
+
+    public static int listTreeCancel(String on) {
+        sListCancel = "1".equals(on);
+        if (!sListCancel) {
+            sListed = 0; // (a new link: its count from none)
+        }
+        return 1;
     }
 
     // Each file a line: its name, a tab, its document URI, a tab, its path under the folder picked
@@ -489,7 +897,7 @@ public class TtydActivity extends SDLActivity {
                                   android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE};
         Uri children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
         try (android.database.Cursor row = resolver.query(children, columns, null, null, null)) {
-            while (row != null && row.moveToNext() && out.length() < (32 << 20)) {
+            while (row != null && !sListCancel && row.moveToNext() && out.length() < (32 << 20)) {
                 String id = row.getString(0);
                 String name = row.getString(1);
                 String mime = row.getString(2);
@@ -505,6 +913,7 @@ public class TtydActivity extends SDLActivity {
                 }
                 Uri document = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id);
                 out.append(clean).append('\t').append(document).append('\t').append(prefix).append(clean).append('\n');
+                sListed++;
             }
         }
     }
@@ -517,8 +926,209 @@ public class TtydActivity extends SDLActivity {
         try {
             android.os.ParcelFileDescriptor fd = context.getContentResolver().openFileDescriptor(Uri.parse(address), "r");
             return fd != null ? fd.detachFd() : -1;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             Log.w(TAG, "can't open " + address + ": " + e);
+            return -1;
+        }
+    }
+
+    /**
+     * Save sync through a folder (port/android/native/folder_sync_android.c): a folder the player picks with
+     * Android's own picker (Google Drive, Dropbox, a Syncthing folder...), read and write access kept across
+     * restarts. The answer waits in sPickedSync (a tree URI, "" cancelled) until pickedSyncTree takes it. The
+     * card's files are under it as on a computer: <region>/Card A/<name>.gci. Called on the game's threads.
+     */
+    private static final int PICK_SYNC = 0x7e3b;
+    private static volatile String sPickedSync;
+
+    public static int pickSyncTree() {
+        final Context context = SDLActivity.getContext();
+        if (!(context instanceof android.app.Activity)) {
+            return 0;
+        }
+        final android.app.Activity activity = (android.app.Activity) context;
+        sPickedSync = null;
+        activity.runOnUiThread(() -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            try {
+                activity.startActivityForResult(intent, PICK_SYNC);
+            } catch (Exception e) {
+                Log.w(TAG, "no folder picker: " + e);
+                sPickedSync = "";
+            }
+        });
+        return 1;
+    }
+
+    public static String pickedSyncTree() {
+        String picked = sPickedSync;
+        sPickedSync = null;
+        return picked;
+    }
+
+    // the document id of the folder at path ("USA/Card A") under the tree, made when make is set; null none
+    private static String syncDir(android.content.ContentResolver resolver, Uri tree, String path, boolean make)
+        throws Exception {
+        String parent = android.provider.DocumentsContract.getTreeDocumentId(tree);
+        for (String part : path.split("/")) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            String found = null;
+            final String[] columns = {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                      android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                      android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE};
+            Uri children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
+            try (android.database.Cursor row = resolver.query(children, columns, null, null, null)) {
+                while (row != null && row.moveToNext()) {
+                    if (part.equals(row.getString(1)) &&
+                        android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(row.getString(2))) {
+                        found = row.getString(0);
+                        break;
+                    }
+                }
+            }
+            if (found == null) {
+                if (!make) {
+                    return null;
+                }
+                Uri made = android.provider.DocumentsContract.createDocument(
+                    resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, parent),
+                    android.provider.DocumentsContract.Document.MIME_TYPE_DIR, part);
+                if (made == null) {
+                    return null;
+                }
+                found = android.provider.DocumentsContract.getDocumentId(made);
+            }
+            parent = found;
+        }
+        return parent;
+    }
+
+    /** The files in the folder dir under the tree (made if missing): "name\turi\tmodified ms\tsize\n" each, or
+     *  null when the tree can't be read (the grant lost, the folder gone). */
+    public static String syncList(String address, String dir) {
+        final Context context = SDLActivity.getContext();
+        if (context == null || address == null || dir == null) {
+            return null;
+        }
+        Uri tree = Uri.parse(address);
+        android.content.ContentResolver resolver = context.getContentResolver();
+        StringBuilder out = new StringBuilder();
+        try {
+            String id = syncDir(resolver, tree, dir, true);
+            if (id == null) {
+                return null;
+            }
+            final String[] columns = {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                      android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                      android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
+                                      android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                                      android.provider.DocumentsContract.Document.COLUMN_SIZE};
+            Uri children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
+            try (android.database.Cursor row = resolver.query(children, columns, null, null, null)) {
+                while (row != null && row.moveToNext()) {
+                    String docId = row.getString(0);
+                    String name = row.getString(1);
+                    if (docId == null || name == null ||
+                        android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(row.getString(2))) {
+                        continue;
+                    }
+                    Uri document = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+                    out.append(name.replace('\t', ' ').replace('\n', ' ')).append('\t').append(document).append('\t')
+                        .append(row.isNull(3) ? 0 : row.getLong(3)).append('\t').append(row.isNull(4) ? 0 : row.getLong(4))
+                        .append('\n');
+                }
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "can't list the sync folder " + address + ": " + e);
+            return null;
+        }
+        return out.toString();
+    }
+
+    /** A document copied whole to a local file (through a temporary one beside it): 1 done, 0 not. */
+    public static int syncRead(String address, String path) {
+        final Context context = SDLActivity.getContext();
+        if (context == null || address == null || path == null) {
+            return 0;
+        }
+        File to = new File(path), temp = new File(path + ".sync");
+        try (InputStream in = context.getContentResolver().openInputStream(Uri.parse(address));
+             OutputStream out = new java.io.FileOutputStream(temp)) {
+            if (in == null) {
+                return 0;
+            }
+            byte[] buffer = new byte[1 << 16];
+            for (int n; (n = in.read(buffer)) > 0;) {
+                out.write(buffer, 0, n);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "can't copy " + address + " here: " + e);
+            temp.delete();
+            return 0;
+        }
+        return temp.renameTo(to) ? 1 : 0;
+    }
+
+    /** A local file written as name in the folder dir under the tree (made, or written over): the document's
+     *  modified time after it (ms; 0 unknown), -1 failed. */
+    public static long syncWrite(String address, String dir, String name, String path) {
+        final Context context = SDLActivity.getContext();
+        if (context == null || address == null || dir == null || name == null || path == null) {
+            return -1;
+        }
+        Uri tree = Uri.parse(address);
+        android.content.ContentResolver resolver = context.getContentResolver();
+        try {
+            String id = syncDir(resolver, tree, dir, true);
+            if (id == null) {
+                return -1;
+            }
+            Uri document = null;
+            final String[] columns = {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                      android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+            Uri children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
+            try (android.database.Cursor row = resolver.query(children, columns, null, null, null)) {
+                while (row != null && row.moveToNext()) {
+                    if (name.equals(row.getString(1))) {
+                        String docId = row.getString(0);
+                        if (docId != null) {
+                            document = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+                            break;
+                        }
+                    }
+                }
+            }
+            if (document == null) {
+                document = android.provider.DocumentsContract.createDocument(
+                    resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id),
+                    "application/octet-stream", name);
+            }
+            if (document == null) {
+                return -1;
+            }
+            try (InputStream in = new FileInputStream(path); OutputStream out = resolver.openOutputStream(document, "wt")) {
+                if (out == null) {
+                    return -1;
+                }
+                byte[] buffer = new byte[1 << 16];
+                for (int n; (n = in.read(buffer)) > 0;) {
+                    out.write(buffer, 0, n);
+                }
+            }
+            long modified = 0;
+            final String[] when = {android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED};
+            try (android.database.Cursor row = resolver.query(document, when, null, null, null)) {
+                if (row != null && row.moveToFirst() && !row.isNull(0)) {
+                    modified = row.getLong(0);
+                }
+            }
+            return modified;
+        } catch (Throwable e) {
+            Log.w(TAG, "can't write " + name + " to the sync folder: " + e);
             return -1;
         }
     }

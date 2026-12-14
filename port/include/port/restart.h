@@ -53,6 +53,9 @@ void portRestartButton(void);
  * runs from outlives this one. Never returns. */
 struct SDL_Process;
 void portEndForStarted(struct SDL_Process* process);
+/* This run's flight and memory records end cleanly: called before another run is started in its place (and
+ * by portEndForStarted), so the next start doesn't take a planned handover for the system closing the game. */
+void portMarkHandedOver(void);
 /* The waiter: first thing at start (main_aurora.c); returns when not one. */
 void portWaitForStartedIfAsked(void);
 

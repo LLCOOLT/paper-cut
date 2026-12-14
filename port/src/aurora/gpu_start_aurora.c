@@ -7,6 +7,7 @@
 #include "port/gpu_driver.h"
 #include "port/linux_start.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/offscreen.h"
 #include "port/settings.h"
 #include "port/tr.h"
@@ -52,6 +53,7 @@ static int sAttempts;
 static int sDone = 1; /* (until portGpuStartConfig) */
 static long long sSince[API_COUNT]; /* when each API on the list was put there (Unix seconds) */
 static int sFrameBegun;             /* the first frame under way (its API marked "starting" again) */
+static int sDeviceUp;               /* an API made its device this start */
 
 /* a mark lasts this long, then that API is tried again (a driver update may have mended it) */
 #define SKIP_DAYS 30
@@ -87,7 +89,7 @@ static void writeRecord(AuroraBackend starting) {
         remove(sPath);
         return;
     }
-    f = portFopen(sPath, "w");
+    f = portFileWriteOpen(sPath, "w"); /* (to .tmp, renamed over it once whole) */
     if (f == NULL) {
         return;
     }
@@ -105,8 +107,7 @@ static void writeRecord(AuroraBackend starting) {
     if (starting != BACKEND_AUTO && apiIndex(starting) >= 0) {
         fprintf(f, "starting=%s\n", kApis[apiIndex(starting)].key);
     }
-    fflush(f);
-    fclose(f);
+    portFileWriteClose(f, sPath); /* (a full disk keeps the old record) */
 }
 
 /* a key, up to a space or the end ("skip=d3d12 1763800000") */
@@ -133,6 +134,15 @@ static void addSkip(AuroraBackend b, long long since) {
  * driver's doing, so nothing is passed over for it */
 static void atExitClean(void) {
     if (!sDone) {
+        if (!sDeviceUp && sAttempts > 0 && sSkip != 0) {
+            /* every API tried failed to make a device (Aurora's "no graphics device" exit; on a phone, OpenGL ES
+             * failing while Vulkan was passed over): the passed-over ones are tried again at the next start, never
+             * leaving the player with none for SKIP_DAYS */
+            printf("[gpu] no graphics API started: the ones passed over are tried again at the next start\n");
+            fflush(stdout);
+            sSkip = 0;
+            sNewSkip = 0;
+        }
         portGpuStartQuit();
     }
 }
@@ -268,6 +278,7 @@ void portGpuStartDeviceUp(void) {
     }
     /* the device made: what runs until the first frame (the disc opened or not, the launcher's set-up, mods,
      * recipes) is the game's own, never the driver's; a crash there is a crash, not this API's */
+    sDeviceUp = 1;
     portCrashSetGpuStarting(NULL);
     writeRecord(BACKEND_AUTO);
     printf("[gpu] %s made its device\n", apiName(used));

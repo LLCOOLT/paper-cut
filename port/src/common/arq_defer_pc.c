@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <dolphin/types.h>
 #include <dolphin/arq.h> /* addresses as uintptr_t: Aurora's arq.h has no ARQAddr */
+#include <dolphin/ar.h>  /* ARGetSize */
 #include <stdio.h>
 #include <stdlib.h>
 #include "port/platform.h"
@@ -38,9 +39,31 @@ static void onComplete(uintptr_t request) {
     }
 }
 
+/* The ARAM side of a transfer kept inside ARAM: both backends copy whatever length they are given, and a copy
+ * running past ARAM's end read or wrote past the host's buffer (#133: aramMgrGarbage's last 32 KB piece, a crash
+ * in bmapLoad). Cut to ARAM's end, said once; the game's callback still runs. */
+static u32 inAram(u32 type, uintptr_t source, uintptr_t dest, u32 length) {
+    static int sSaid;
+    const uintptr_t size = ARGetSize();
+    const uintptr_t at = type == ARQ_TYPE_MRAM_TO_ARAM ? dest : source;
+    u32 fit;
+    if (size == 0) {
+        return length; /* (no ARAM: the backend copies nothing) */
+    }
+    fit = at >= size ? 0 : (size - at < length ? (u32)(size - at) : length);
+    if (fit != length && !sSaid) {
+        sSaid = 1;
+        fprintf(stderr, "portARQPostRequest: %s 0x%x bytes at ARAM 0x%x, past its end 0x%x: cut to 0x%x\n",
+                type == ARQ_TYPE_MRAM_TO_ARAM ? "to" : "from", (unsigned)length, (unsigned)at, (unsigned)size,
+                (unsigned)fit);
+    }
+    return fit;
+}
+
 void portARQPostRequest(ARQRequest* request, u32 owner, u32 type, u32 priority, uintptr_t source, uintptr_t dest,
                         u32 length, ARQCallback callback) {
     Pending* p;
+    length = inAram(type, source, dest, length);
     if (callback == NULL) {
         ARQPostRequest(request, owner, type, priority, source, dest, length, NULL);
         return;
