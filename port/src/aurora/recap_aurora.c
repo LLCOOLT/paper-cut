@@ -278,6 +278,39 @@ static int recapPuzzle(void) {
     return portPuzzleActive(&daily, &turn, &maxTurns) >= 0 || portTitleTempFile();
 }
 
+/* DEMOPad.c, each read (port/stats.h): the card settled over the field, a fresh confirm or back puts it away and
+ * is the card's alone, held back from the game until let go (it made Mario jump, or talk to whoever he faced) */
+void portRecapPad(PADStatus* pads) {
+    static u16 sHeldPad[2], sSwallow;
+    u16 now = 0;
+    int i;
+    for (i = 0; i < 2; i++) {
+        if (pads[i].err == PAD_ERR_NONE) {
+            now |= pads[i].button;
+        }
+    }
+    if (sSwallow != 0) {
+        sSwallow &= now; /* (let go: the game's again) */
+        for (i = 0; i < 2; i++) {
+            pads[i].button &= (u16)~sSwallow;
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        const u16 btn = pads[i].err == PAD_ERR_NONE ? pads[i].button : 0;
+        const u16 fresh = btn & (u16)~sHeldPad[i];
+        sHeldPad[i] = btn;
+        if (fresh != 0 && sAge > SETTLE && sAge < sLife && sLeave < 0 && gp != NULL && seqGetSeq() == SEQ_GAME &&
+            !gp->inBattle && !seqCheckSeq() && !winCheck() &&
+            (portMenuButtons(i, fresh) & (PAD_BUTTON_A | PAD_BUTTON_B))) {
+            const u16 take = fresh & (PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_X | PAD_BUTTON_Y);
+            portUiSfx(PORT_UI_SFX_CLOSE); /* (put away by the player: the game's window closing) */
+            sLeave = 0;
+            sSwallow |= take;
+            pads[i].button &= (u16)~take;
+        }
+    }
+}
+
 static void frameHook(void) {
     PortBattleRecap r;
     const unsigned serial = portBattleRecapLast(&r);
@@ -320,11 +353,7 @@ static void frameHook(void) {
         }
     } else if (sAge >= sLife) {
         sLeave = 0;
-    } else if (sAge > SETTLE && seq != SEQ_BATTLE && ((portMenuButtons(0, keyGetButtonTrg(0)) | portMenuButtons(1, keyGetButtonTrg(1))) &
-                                 (PAD_BUTTON_A | PAD_BUTTON_B))) { /* (the controllers' own confirm and back) */
-        portUiSfx(PORT_UI_SFX_CLOSE); /* (put away by the player: the game's window closing) */
-        sLeave = 0;
-    }
+    } /* (the field's confirm and back put it away: portRecapPad, before the game reads them) */
     /* its Options (port/include/port/pou.h): a click or a tap on the card whenever it shows; the button once it
        has settled on the field (never a battle's button) */
     sOptions = 0;

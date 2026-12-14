@@ -53,6 +53,8 @@ void portWorldEntrancesInit(void);
  * event of its own on hei_07's moved statue once its quiz is won, placed and taken away live. */
 #ifndef __cplusplus
 #include "evt/evt_word.h"
+extern EvtWord portWorldHostStallSeller[]; /* gor_01.c roten2_talk: the plaza's stall seller (the week's bill) */
+extern EvtWord portWorldHostGlitzFan[]; /* tou_01.c talk_kino_1: a Toad fan outside the Glitz Pit (the raid) */
 extern EvtWord portWorldHostMerlon[];
 extern EvtWord portWorldHostFrankly[];
 extern EvtWord portWorldHostClerk[];

@@ -9,6 +9,7 @@
 #include "port/modes.h"
 #include "port/boss_rush2.h"
 #include "port/pit1000.h"
+#include "port/playmodes.h"
 #include "port/rogue.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
@@ -20,11 +21,15 @@
 
 static const char* const kKeys[PORT_BOARD_COUNT] = {"bossrush-mid", "bossrush-late", "pit100", "rogue",
                                                     "pit1000", "bossrush2-normal", "bossrush2-hard",
-                                                    "bossrush2-expert"};
+                                                    "bossrush2-expert", "chapter-1", "chapter-2", "chapter-3",
+                                                    "chapter-4", "chapter-5", "chapter-6", "chapter-7",
+                                                    "chapter-8"};
 static const char* const kTitles[PORT_BOARD_COUNT] = {"Boss rush (mid-game)", "Boss rush (late game)",
                                                       "Pit of 100 Trials", "Roguelike daily run", "Pit of 1000",
                                                       "Boss rush (Remixed, Normal)", "Boss rush (Remixed, Hard)",
-                                                      "Boss rush (Remixed, Expert)"};
+                                                      "Boss rush (Remixed, Expert)", "Chapter 1", "Chapter 2",
+                                                      "Chapter 3", "Chapter 4", "Chapter 5", "Chapter 6",
+                                                      "Chapter 7", "Chapter 8"};
 
 /* a boss rush board's remix tier (0: the story's fights) */
 static int boardRemix(int board) {
@@ -68,6 +73,31 @@ static void pit1000Frame(int seq) {
     }
 }
 
+/* a chapter board's run (port/include/port/side_jobs.h): chapter select's chapter started on the first frame Mario is
+   free in the field (the same frame in the playback), on the Stage kit; its frames run from then to the chapter's
+   end, done when it ends played through, failed when it's left */
+static void chapterFrame(int seq) {
+    const int chapter = portBoardChapter(sBoard);
+    if (sState == PORT_BOARD_RUN_ARMED) {
+        if (portChapterActive() == chapter) {
+            sState = PORT_BOARD_RUN_RUNNING;
+            printf("[boards] chapter %d run started\n", chapter);
+            fflush(stdout);
+        } else if (seq == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkKey()) {
+            const char* why = NULL;
+            portChapterSetKit(PORT_CHAPTER_KIT_STAGE);
+            if (!portChapterStart(chapter, &why)) {
+                printf("[boards] chapter %d can't start: %s\n", chapter, why != NULL ? why : "?");
+                fflush(stdout);
+                end(PORT_BOARD_RUN_FAILED);
+            }
+        }
+    } else if (portChapterActive() != chapter) {
+        const PortChapterResult* r = portChapterResult();
+        end(r != NULL && r->chapter == chapter && r->done ? PORT_BOARD_RUN_DONE : PORT_BOARD_RUN_FAILED);
+    }
+}
+
 /* the rogue board's: "rogue-" and a day's code without its dash */
 static void rogueKey(unsigned day, char* out, size_t size) {
     char code[16];
@@ -103,6 +133,9 @@ void portBoardRunArm(int board) {
     if (board == PORT_BOARD_RUSH_MID || board == PORT_BOARD_RUSH_LATE) {
         /* started on the first frame in the field (modes_aurora.c's frameHook) */
         portModeQueue(PORT_MODE_BOSS_RUSH, board == PORT_BOARD_RUSH_MID ? PORT_LOADOUT_MID : PORT_LOADOUT_LATE);
+    } else if (portBoardChapter(board) > 0) {
+        /* (the chapter's own run: the Stage kit, the same for everyone; started on the first free field frame) */
+        portChapterSetKit(PORT_CHAPTER_KIT_STAGE);
     } else if (boardRemix(board) > 0) {
         /* (Boss Rush 2.0's: Normal with the mid-game loadout, Hard and Expert the late game's) */
         portModeQueueRemix(boardRemix(board), board == PORT_BOARD_RUSH2_NORMAL ? PORT_LOADOUT_MID : PORT_LOADOUT_LATE);
@@ -162,6 +195,10 @@ void portBoardRunFrame(void) {
     }
     if (sBoard == PORT_BOARD_PIT1000) {
         pit1000Frame(seq);
+        return;
+    }
+    if (portBoardChapter(sBoard) > 0) {
+        chapterFrame(seq);
         return;
     }
     if (sBoard == PORT_BOARD_PIT) {

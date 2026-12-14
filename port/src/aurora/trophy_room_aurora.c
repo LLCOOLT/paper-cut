@@ -32,11 +32,13 @@
 #include "port/widescreen.h"
 #include "port/labs.h"
 #include "port/practice.h"
+#include "port/art_gallery.h"
 #include "port/platform.h"
 #include "port/menu_tap.h"
 #include "port/button_markup.h"
 #include "port/ui_kit.h"
 #include "port/playbill.h"
+#include "port/screening.h"
 #include "port/tr.h"
 #include "driver/camdrv.h"
 #include "driver/casedrv.h"
@@ -199,8 +201,8 @@ static void backToSpot(void) {
     PartyEntry* party;
     int i;
     if (!sFromAsked || gp == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle ||
-        strcmp(gp->currentMapName, TROPHY_MAP) == 0) {
-        return;
+        strcmp(gp->currentMapName, TROPHY_MAP) == 0 || portScreeningRoomHere() || portScreeningActive() >= 0) {
+        return; /* (the screening room, off this one, and a screening's trip: not the way back yet) */
     }
     sFromAsked = 0;
     if (strcmp(gp->currentMapName, sFromMap) != 0) {
@@ -256,6 +258,7 @@ static EVT_BEGIN(trophy_map_init)
         CALL(evt_npc_set_scale, LW(0), LW(6), LW(6), LW(6))
     END_LOOP
     CALL(evt_trophy_gallery_setup) /* (the Lab trophy_gallery: the cut-outs and the pedestal looked at) */
+    CALL_CHILD(portScreeningTrophyUsher) /* (the screening room's usher, while it is on: port/screening.h) */
     RETURN
 EVT_END()
 
@@ -479,7 +482,7 @@ static void exhibitText(const Exhibit* e, char* name, size_t nameSize, char* pla
 
 /* --- the views' state ------------------------------------------------------------ */
 
-enum { GV_OFF, GV_EXHIBIT, GV_WALL };
+enum { GV_OFF, GV_EXHIBIT, GV_WALL, GV_ART };
 static int sGv;           /* the view up */
 static int sGvEx;         /* the exhibit (sEx) shown */
 static int sGvPose;       /* its animation (the model's list), 0 its stand */
@@ -488,7 +491,8 @@ static int sGvPage, sGvPages;
 static int sGvAge;        /* frames the view has been up */
 static int sGvFromWall;   /* the exhibit view was opened from the wall's list: B goes back there */
 static int sGvAsk;        /* __atomic: the wall asked for from the Start menu's form */
-static int sWallTab;      /* 0 the plaques, 1 the exhibits */
+static int sWallTab;      /* 0 the plaques, 1 the exhibits, 2 the remake's art (port/art_gallery.h) */
+static int sArtSel;       /* GV_ART: the piece shown */
 static int sWallSel, sWallTop;
 static PortUiOpen sGvUi;
 
@@ -583,6 +587,7 @@ static void viewClose(void) {
     if (sGv == GV_EXHIBIT && sGvEx >= 0 && sGvEx < sExCount) {
         exhibitPose(&sEx[sGvEx], 0); /* (back to its stand) */
     }
+    portArtGalleryRelease(); /* (the remake's art read for the wall: let go) */
     printf("[trophy-gallery] closed\n");
     fflush(stdout);
     sGv = GV_OFF;
@@ -872,12 +877,247 @@ static void exhibitDisp(float a) {
     }
 }
 
+/* --- the remake's art (port/include/port/art_gallery.h): the wall's third page and its full view --- */
+
+/* the Star Pieces found on this file: their flags (every one the world has, as the achievements count them) */
+int portArtGalleryStarPieces(int* total) {
+    int i, n = 0;
+    *total = 0;
+    for (i = 0; i < portGswfNamesCount; i++) {
+        const PortNamedValue* v = &portGswfNames[i];
+        if (strstr(v->name, "STAR_PIECE") == NULL || strncmp(v->name, "GSWF_", 5) != 0) {
+            continue;
+        }
+        (*total)++;
+        n += gp != NULL && swGet(v->value) ? 1 : 0;
+    }
+    /* (the world has 100 Star Pieces; the flags count a panel more: the last piece opens with the 100th) */
+    if (*total > 100) {
+        *total = 100;
+    }
+    return n < *total ? n : *total;
+}
+
+static int sArtAll = -1; /* tests ($TTYD_ART_GALLERY_TEST=<n>:all): every piece open */
+
+/* piece i of count: open once the Star Pieces found reach its share of them (the last with the last one) */
+int portArtGalleryOpen(int i, int count, int* more) {
+    int total, found, need;
+    if (more != NULL) {
+        *more = 0;
+    }
+    if (sArtAll < 0) {
+        const char* t = getenv("TTYD_ART_GALLERY_TEST");
+        sArtAll = t != NULL && strstr(t, ":all") != NULL;
+    }
+    if (i < 0 || i >= count || count <= 0) {
+        return 0;
+    }
+    if (sArtAll) {
+        return 1;
+    }
+    found = portArtGalleryStarPieces(&total);
+    if (total <= 0) {
+        total = 100;
+    }
+    need = ((i + 1) * total + count - 1) / count; /* (rounded up: the last piece needs them all) */
+    if (found >= need) {
+        return 1;
+    }
+    if (more != NULL) {
+        *more = need - found;
+    }
+    return 0;
+}
+
+/* the art page is there: its switch on, the remake linked and pieces found in it */
+static int artTab(void) {
+    return portArtGalleryOn() && portArtGalleryCount() > 0;
+}
+
+static int artCount(void) {
+    const int n = portArtGalleryCount();
+    return n > 0 ? n : 0;
+}
+
+static int artOpened(void) {
+    int i, n = 0;
+    const int count = artCount();
+    for (i = 0; i < count; i++) {
+        n += portArtGalleryOpen(i, count, NULL);
+    }
+    return n;
+}
+
+/* a piece's name: its chapter's (the prologue, the specials) and its number there */
+static const char* artName(int i) {
+    const int g = portArtGalleryGroup(i), k = portArtGalleryNumber(i);
+    if (g == 0) {
+        return portUiGameFormat("Prologue - %d", k);
+    }
+    if (g >= 9) {
+        return portUiGameFormat("Specials - %d", k);
+    }
+    return portUiGameFormat("Chapter %d - %d", g, k);
+}
+
+/* a GX RGBA8 picture over the 2D camera, its middle at (cx, cy), w x h, smooth */
+static void artQuad(const void* tex, int texW, int texH, int picW, int picH, float cx, float cy, float w, float h,
+                    float a) {
+    GXTexObj obj;
+    Mtx m;
+    const float u = (float)picW / (float)texW, v = (float)picH / (float)texH;
+    const GXColor c = {0xFF, 0xFF, 0xFF, (u8)(255.0f * a)};
+    GXInitTexObj(&obj, (void*)tex, (u16)texW, (u16)texH, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
+    GXInitTexObjLOD(&obj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+    GXSetZCompLoc(GX_TRUE);
+    GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
+    GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+    GXSetNumChans(0);
+    GXSetNumIndStages(0);
+    GXSetNumTevStages(1);
+    GXSetTevDirect(GX_TEVSTAGE0);
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
+    GXSetTevColor(GX_TEVREG0, c);
+    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
+    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_A0);
+    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
+    PSMTXTrans(m, cx, cy, 0.0f);
+    PSMTXConcat(camGetPtr(CAMERA_2D)->view, m, m);
+    GXLoadPosMtxImm(m, 0);
+    GXSetCurrentMtx(0);
+    GXSetCullMode(GX_CULL_NONE);
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+    GXLoadTexObj(&obj, GX_TEXMAP0);
+    GXSetNumTexGens(1);
+    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
+    GXBegin(GX_QUADS, GX_VTXFMT0, 4);
+    GXPosition3f32(-w / 2, h / 2, 0.0f);
+    GXTexCoord2f32(0.0f, 0.0f);
+    GXPosition3f32(-w / 2, -h / 2, 0.0f);
+    GXTexCoord2f32(0.0f, v);
+    GXPosition3f32(w / 2, -h / 2, 0.0f);
+    GXTexCoord2f32(u, v);
+    GXPosition3f32(w / 2, h / 2, 0.0f);
+    GXTexCoord2f32(u, 0.0f);
+    GXEnd();
+}
+
+/* a piece fitted into the box (cx, cy, the middle; bw x bh), its shape kept; 0 while it is still being read */
+static int artFit(int i, int thumb, float cx, float cy, float bw, float bh, float a) {
+    int w, h, tw, th;
+    const void* tex = portArtGalleryTexture(i, thumb, &w, &h, &tw, &th);
+    float s;
+    if (tex == NULL || w <= 0 || h <= 0) {
+        return 0;
+    }
+    s = bw / (float)w < bh / (float)h ? bw / (float)w : bh / (float)h;
+    portUiFlat(cx - (float)w * s * 0.5f - 4.0f, cy + (float)h * s * 0.5f + 4.0f, (float)w * s + 8.0f,
+               (float)h * s + 8.0f, portUiFade(0xF8F2E2FFu, a), 4.0f); /* (a paper mount round it) */
+    artQuad(tex, tw, th, w, h, cx, cy, (float)w * s, (float)h * s, a);
+    return 1;
+}
+
+/* the next open piece from i, step +1 or -1 (i itself when none other is) */
+static int artStep(int i, int step) {
+    const int count = artCount();
+    int k = i;
+    if (count <= 0) {
+        return i;
+    }
+    do {
+        k = (k + step + count) % count;
+    } while (!portArtGalleryOpen(k, count, NULL) && k != i);
+    return k;
+}
+
+/* GV_ART: the piece full screen, its name and keys under it */
+static void artDisp(float a0) {
+    const float half = portUiSafeHalfWidth();
+    const float top = portUiSafeTop(), bottom = portUiSafeBottom();
+    const float footH = 44.0f;
+    const float a = a0 * portUiDialogFade(&sGvUi, 1, -half, top, 2.0f * half, top - bottom, 200);
+    const int count = artCount();
+    const float midY = (top + bottom + footH) * 0.5f, boxW = 2.0f * half - 24.0f, boxH = top - bottom - footH - 16.0f;
+    float kw, keyY;
+    if (a <= 0.0f) {
+        return;
+    }
+    /* (still being read: its thumbnail meanwhile, then the word) */
+    if (!artFit(sArtSel, 0, 0.0f, midY, boxW, boxH, a) && !artFit(sArtSel, 1, 0.0f, midY, boxW, boxH, a)) {
+        portUiText(0.0f, midY, 0.7f, portUiFade(PORT_UI_DIM, a), PORT_UI_CENTRE, 0.0f,
+                   portUiGameText("Unfolding..."));
+    }
+    keyY = bottom + footH - 6.0f;
+    kw = 120.0f;
+    portUiText(-half + 20.0f, keyY - 4.0f, 0.62f, portUiFade(PORT_UI_HEAD, a), PORT_UI_LEFT | PORT_UI_SQUEEZE,
+               2.0f * half - 3.0f * kw - 60.0f, portUiGameFormat("%s (%d of %d)", artName(sArtSel), sArtSel + 1, count));
+    keyDraw(half - 20.0f - 3.0f * kw - 12.0f, keyY, kw, 28.0f, KEY_PREV, portUiGameText("{L} Previous"), a);
+    keyDraw(half - 20.0f - 2.0f * kw - 6.0f, keyY, kw, 28.0f, KEY_NEXT, portUiGameText("{R} Next"), a);
+    keyDraw(half - 20.0f - kw, keyY, kw, 28.0f, KEY_BACK, portUiGameText("{B} Back"), a);
+}
+
+/* the art page's row, and the chosen piece beside the list */
+static void artRow(int row, float x, float ry, float listW, float a) {
+    const int open = portArtGalleryOpen(row, artCount(), NULL);
+    portUiText(x + 54.0f, ry - 4.0f, 0.58f, portUiFade(open ? PORT_UI_INK : PORT_UI_GREY, a),
+               PORT_UI_LEFT | PORT_UI_SQUEEZE, listW - 44.0f, open ? artName(row) : "?");
+}
+
+static void artDetail(float detX, float dy, float detW, float bottomY, float a) {
+    const int count = artCount();
+    int more = 0, total = 0, found;
+    const int open = portArtGalleryOpen(sWallSel, count, &more);
+    float box;
+    found = portArtGalleryStarPieces(&total);
+    portUiText(detX, dy, 0.55f, portUiFade(PORT_UI_GOLD, a), PORT_UI_LEFT | PORT_UI_SQUEEZE, detW,
+               portUiGameFormat("Star Pieces found: %d of %d", found, total));
+    dy -= 22.0f;
+    if (!open) {
+        portUiText(detX, dy, 0.8f, portUiFade(PORT_UI_GREY, a), PORT_UI_LEFT, detW, "?");
+        dy -= 30.0f;
+        portUiText(detX, dy, 0.6f, portUiFade(PORT_UI_DIM, a), PORT_UI_LEFT, detW,
+                   more == 1 ? portUiGameText("Find 1 more Star Piece to open it.")
+                             : portUiGameFormat("Find %d more Star Pieces to open it.", more));
+        return;
+    }
+    portUiText(detX, dy, 0.7f, portUiFade(PORT_UI_INK, a), PORT_UI_LEFT | PORT_UI_SQUEEZE, detW, artName(sWallSel));
+    dy -= 28.0f;
+    box = dy - bottomY - 76.0f;
+    box = box < detW ? box : detW;
+    if (box > 40.0f && !artFit(sWallSel, 1, detX + detW * 0.5f, dy - box * 0.5f, box, box, a)) {
+        portUiText(detX + detW * 0.5f, dy - box * 0.5f, 0.6f, portUiFade(PORT_UI_DIM, a), PORT_UI_CENTRE, 0.0f,
+                   portUiGameText("Unfolding..."));
+    }
+    keyDraw(detX, bottomY + 72.0f, detW < 200.0f ? detW : 200.0f, 28.0f, KEY_OPEN, portUiGameText("{A} Look closer"),
+            a);
+}
+
+static void artOpen(int i) {
+    sArtSel = i;
+    sGv = GV_ART;
+    sGvAge = 0;
+    printf("[art] piece %d of %d: %s\n", i + 1, artCount(), artName(i));
+    fflush(stdout);
+}
+
 #define WALL_ROWS 8
 #define WALL_ROW_H 30.0f
 
 /* the wall's rows: the plaques (listed ones, earned first) or the exhibits */
 static int wallCount(void) {
     int i, n = 0;
+    if (sWallTab == 2) {
+        return artCount();
+    }
     if (sWallTab == 1) {
         return sExCount + portPlaybillModeCount(); /* (the Playbill's modes after the exhibits: their ranks) */
     }
@@ -919,16 +1159,22 @@ static void wallDisp(float a0) {
         earned += !portAchievementHidden(i) && portAchievementEarned(i) != NULL ? 1 : 0;
     }
     portUiTitleTab(0.0f, y + 14.0f, 240.0f,
-                   sWallTab == 0 ? portUiGameFormat("Plaques: %d of %d", earned, count)
-                                 : portUiGameFormat("Exhibits: %d of %d", sExEarned, sExCount),
+                   sWallTab == 0   ? portUiGameFormat("Plaques: %d of %d", earned, count)
+                   : sWallTab == 2 ? portUiGameFormat("Art: %d of %d", artOpened(), count)
+                                   : portUiGameFormat("Exhibits: %d of %d", sExEarned, sExCount),
                    (unsigned char)(255.0f * a));
     /* the meter, and the other page's key */
     portUiBar(x + 20.0f, y - 20.0f, w - 200.0f,
-              sWallTab == 0 ? (count > 0 ? (float)earned / (float)count : 0.0f)
-                            : (sExCount > 0 ? (float)sExEarned / (float)sExCount : 0.0f),
+              sWallTab == 0   ? (count > 0 ? (float)earned / (float)count : 0.0f)
+              : sWallTab == 2 ? (count > 0 ? (float)artOpened() / (float)count : 0.0f)
+                              : (sExCount > 0 ? (float)sExEarned / (float)sExCount : 0.0f),
               0xE8C060FFu, 1, a);
+    /* (the next page's key: plaques, exhibits, then the remake's art when it is there) */
     keyDraw(x + w - 168.0f, y - 12.0f, 148.0f, 26.0f, KEY_TAB,
-            sWallTab == 0 ? portUiGameText("{Y} Exhibits") : portUiGameText("{Y} Plaques"), a);
+            sWallTab == 0   ? portUiGameText("{Y} Exhibits")
+            : sWallTab == 1 ? (artTab() ? portUiGameText("{Y} Art") : portUiGameText("{Y} Plaques"))
+                            : portUiGameText("{Y} Plaques"),
+            a);
     /* the list */
     if (sWallSel >= count) {
         sWallSel = count > 0 ? count - 1 : 0;
@@ -944,7 +1190,9 @@ static void wallDisp(float a0) {
         const int chosen = row == sWallSel;
         portUiFlat(x + 20.0f, ry, listW, WALL_ROW_H - 4.0f, portUiFade(chosen ? PORT_UI_CHOSEN : 0xF0F0F0FFu, a), 6.0f);
         keyAdd(x + 20.0f, ry, listW, WALL_ROW_H - 4.0f, KEY_ROW + row);
-        if (sWallTab == 0) {
+        if (sWallTab == 2) {
+            artRow(row, x, ry, listW, a);
+        } else if (sWallTab == 0) {
             const int ach = wallPlaque(row);
             const int got = ach >= 0 && portAchievementEarned(ach) != NULL;
             const int secret = ach >= 0 && portAchievementSecret(ach) && !got;
@@ -987,7 +1235,9 @@ static void wallDisp(float a0) {
     /* the chosen one, at the right */
     {
         float dy = y - 52.0f;
-        if (sWallTab == 0) {
+        if (sWallTab == 2) {
+            artDetail(detX, dy, detW, y - h, a);
+        } else if (sWallTab == 0) {
             const int ach = wallPlaque(sWallSel);
             const char* when = ach >= 0 ? portAchievementEarned(ach) : NULL;
             const int secret = ach >= 0 && portAchievementSecret(ach) && when == NULL;
@@ -1063,6 +1313,8 @@ static void galleryDisp(CameraId cam, void* param) {
         exhibitDisp(1.0f);
     } else if (sGv == GV_WALL) {
         wallDisp(1.0f);
+    } else if (sGv == GV_ART) {
+        artDisp(1.0f);
     } else if (sGvUi.live || sGvUi.closing) {
         (void)portUiDialogFade(&sGvUi, 0, sGvUi.x, sGvUi.y, sGvUi.w, sGvUi.h, 0); /* (its close) */
     }
@@ -1120,10 +1372,36 @@ static void galleryAct(int id) {
         }
         return;
     }
+    if (sGv == GV_ART) {
+        switch (id) {
+        case KEY_PREV:
+        case KEY_NEXT: {
+            const int i = artStep(sArtSel, id == KEY_NEXT ? 1 : -1);
+            if (i != sArtSel) {
+                portUiSfx(PORT_UI_SFX_MOVE);
+                artOpen(i);
+            }
+            break;
+        }
+        case KEY_BACK:
+            portUiSfx(PORT_UI_SFX_BACK);
+            sWallTab = 2;
+            sWallSel = sArtSel;
+            sGv = GV_WALL;
+            printf("[art] back to the list\n");
+            fflush(stdout);
+            break;
+        default:
+            break;
+        }
+        return;
+    }
     if (sGv == GV_WALL) {
         if (id >= KEY_ROW) {
             const int row = id - KEY_ROW;
-            if (row == sWallSel && sWallTab == 1 && row < sExCount && sEx[row].earned) {
+            if (row == sWallSel && sWallTab == 2 && portArtGalleryOpen(row, artCount(), NULL)) {
+                id = KEY_OPEN; /* (a second click on the chosen piece looks closer) */
+            } else if (row == sWallSel && sWallTab == 1 && row < sExCount && sEx[row].earned) {
                 id = KEY_OPEN; /* (a second click on the chosen exhibit looks closer) */
             } else {
                 sWallSel = row;
@@ -1133,14 +1411,21 @@ static void galleryAct(int id) {
         }
         switch (id) {
         case KEY_TAB:
-            sWallTab ^= 1;
+            sWallTab = sWallTab == 0 ? 1 : sWallTab == 1 && artTab() ? 2 : 0;
             sWallSel = sWallTop = 0;
             portUiSfx(PORT_UI_SFX_MOVE);
-            printf("[trophy-gallery] the wall: %s\n", sWallTab == 0 ? "plaques" : "exhibits");
+            printf("[trophy-gallery] the wall: %s\n", sWallTab == 0 ? "plaques" : sWallTab == 1 ? "exhibits" : "art");
             fflush(stdout);
             break;
         case KEY_OPEN:
-            if (sWallTab == 1 && sWallSel < sExCount && sEx[sWallSel].earned) {
+            if (sWallTab == 2) {
+                if (portArtGalleryOpen(sWallSel, artCount(), NULL)) {
+                    portUiSfx(PORT_UI_SFX_OK);
+                    artOpen(sWallSel);
+                } else {
+                    portUiSfx(PORT_UI_SFX_CANT);
+                }
+            } else if (sWallTab == 1 && sWallSel < sExCount && sEx[sWallSel].earned) {
                 portUiSfx(PORT_UI_SFX_OK);
                 sGvFromWall = 1;
                 sGv = GV_EXHIBIT;
@@ -1227,6 +1512,14 @@ static void galleryInput(void) {
         } else if (p & PAD_BUTTON_UP) {
             galleryAct(KEY_PAGE_UP);
         }
+    } else if (sGv == GV_ART) {
+        if (p & (PAD_BUTTON_B | PAD_BUTTON_START)) {
+            galleryAct(KEY_BACK);
+        } else if (p & (PAD_BUTTON_LEFT | PAD_TRIGGER_L | PAD_BUTTON_UP)) {
+            galleryAct(KEY_PREV);
+        } else if (p & (PAD_BUTTON_RIGHT | PAD_TRIGGER_R | PAD_BUTTON_DOWN)) {
+            galleryAct(KEY_NEXT);
+        }
     } else if (sGv == GV_WALL) {
         const int count = wallCount();
         if (p & (PAD_BUTTON_B | PAD_BUTTON_START)) {
@@ -1288,6 +1581,27 @@ static void galleryFrame(void) {
             fflush(stdout);
         }
     }
+    if (sGv == GV_WALL && sWallTab == 2 && !artTab()) {
+        sWallTab = 0; /* (the art switched off or the remake unlinked while the page was up) */
+        sWallSel = sWallTop = 0;
+    }
+    {
+        /* tests: $TTYD_ART_GALLERY_TEST=<piece>[:all] opens that piece once the wall is up and the pieces found */
+        static int sArtTested;
+        const char* test = getenv("TTYD_ART_GALLERY_TEST");
+        if (test != NULL && !sArtTested && sGv == GV_WALL && sGvAge > 30 && artTab()) {
+            const int n = atoi(test);
+            sArtTested = 1;
+            sWallTab = 2;
+            sWallSel = n >= 0 && n < artCount() ? n : 0;
+            sWallTop = 0;
+            printf("[art] test: %d pieces, %d open\n", artCount(), artOpened());
+            fflush(stdout);
+            if (portArtGalleryOpen(sWallSel, artCount(), NULL)) {
+                artOpen(sWallSel);
+            }
+        }
+    }
     if (sGv != GV_OFF) {
         sGvAge++;
         galleryInput();
@@ -1318,6 +1632,9 @@ static void galleryLeft(void) {
     if (sGv != GV_OFF) {
         printf("[trophy-gallery] closed: out of the room\n");
         fflush(stdout);
+    }
+    if (sGv != GV_OFF || sWallTab == 2) {
+        portArtGalleryRelease();
     }
     sGv = GV_OFF;
     sGvCam = 0;

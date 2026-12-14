@@ -69,7 +69,12 @@ int portTravelJournalMain(struct WindowWork* wp); /* 0 stay, -1 back to the map,
  * box as it is picked. Logs "[travel] preview <room>: picture|no picture yet|not visited yet" as it changes. */
 /* a room's tile on the open area's page, in the page's units (the flows' "troom:<map>"); 0 when not shown */
 int portTravelRoomAt(const char* map, float* gx, float* gy);
+/* the ways in list's row N (from 0) on the room's page (the flows' "tway:N"); 0 when not shown */
+int portTravelWayAt(int row, float* gx, float* gy);
 void portTravelJournalDisp(struct WindowWork* wp, float x, float y);
+/* the travel page covers the Journal's map (an area's rooms, its ways in): 1; the special places' list is a window
+   over the map, which stays drawn behind it (0) */
+int portTravelJournalCoversMap(void);
 const char* portTravelJournalMsg(const char* tag); /* the help box's ("pc_menu_travel...") */
 /* The special places (port/include/port/special_places.h) from the Journal's map: {X}, or a click or tap on
  * the "{X} Special places" tab above the map's frame (shown with fast travel on once one is seen, not in
@@ -78,6 +83,13 @@ int portTravelJournalSpecial(struct WindowWork* wp);
 int portTravelJournalSpecialShown(void);
 int portTravelJournalSpecialHit(float gx, float gy); /* the map panel's coordinates (portMenuPoint's) */
 void portTravelJournalSpecialTab(struct WindowWork* wp, float x, float y); /* mapGX, the map panel at (x, y) */
+/* Warp home (port/include/port/niceties.h): with it and fast travel on, {Z} on the Journal's map, or a click or tap
+ * on its "{Z} Rogueport" key at the map's foot, asks for Rogueport's plaza (1: asked, the menu closes; 0: refused,
+ * the buzzer, and why on the keys' line for a moment). */
+int portTravelJournalHomeShown(void);
+int portTravelJournalHomeHit(float gx, float gy); /* the map panel's coordinates (portMenuPoint's) */
+void portTravelJournalHomeKey(struct WindowWork* wp, float x, float y);
+int portTravelJournalHome(struct WindowWork* wp);
 #ifdef TTYD_BACKEND_AURORA
 /* a place's dot on the Journal's map: dark while fast travel is on and Mario has been in none of its rooms */
 GXColor portTravelJournalDot(const char* area, GXColor c);

@@ -124,26 +124,32 @@ typedef struct Entrance {
 
 /* the placed hosts' spots (x, y, z): each passes blocksAt (no way out, door, counter, person, block or item near)
  * and a sign stands flat on a wall */
-#define BILL_XYZ 425, 0, 0       /* the east houses' wall by the wanted posters, out of the walk */
-#define STAGE_XYZ 375, 0, 225    /* against the east fence */
-#define STAGE_RY 270
+/* (beside the plaza's stage, the gallows, west of it, facing it: building its sets; at 375 0 225 against the east
+   fence the stalls' corner and the Star Haven sign hemmed him in, a walk up to him stuck, place_gor_01) */
+#define STAGE_XYZ -110, 0, 300
+#define STAGE_RY 90
 #define PIT_XYZ -175, 0, -150    /* by the back wall, clear of the pipe */
 #define PIT_RY 90
-#define DOOR_XYZ -400, 0, 100    /* flat on the west ledge by the save block, off the way to the pedestal */
-#define CLERK_XYZ 575, 0, -75    /* by the lobby's east wall, clear of the stairs and the carpet */
+/* (the hall's open floor, south-west of the pedestal's walk, facing in: at -400 0 100 he stood in the west ledge's
+   wall behind its block, out of reach, placement rows place_tik_05) */
+#define DOOR_XYZ -200, 0, 300
+#define DOOR_RY 90
+/* (the lobby's east half, before the side stairs, facing the doors in: at 575 0 -75 he stood in the east wall,
+   half off the picture and out of reach, place_tou_02) */
+#define CLERK_XYZ 250, 0, 60
 #define CLERK_RY 270
-#define RAID_XYZ 150, 50, -530   /* on the facade right of the doors: (-100) was 105 from them */
 
 /* (not const: $TTYD_WORLD_AT moves a placed host for a test, portWorldEntrancesInit) */
 static Entrance kEntrances[] = {
-    /* 0: the plaza's playbill, flat on the east houses' wall: clear of the ways out, the houses' doors and the
-       walkway (playtest1 11-23: signs stood on the walk and before a door) */
-    {"pc_we_bill", "gor_01", NULL, NULL, NULL, BILL_XYZ, 0, STORY_PROLOGUE,
-     "THIS WEEK'S BILL\nThree modes are on the bill this week: a run in each pays a bonus. Tickets at the usher "
-     "by the Pianta Parlor, on the west side.",
-     /* (Bingo and the daily seed: modes with no place of their own, on the bill beside the week's; each comes
-        and goes with its own Show switch, the bill with them, G6) */
-     {{"This week", "Every day", "Play the raid", "this_week", 0, S_FORM, "This week"},
+    /* 0: the plaza's second stall seller, at the end of his own talk (gor_01.c's roten2_talk; ballot 2 #29: the
+       playbill sign stood in the walk, playtest 11-23, so its modes are his talk's choices now; he stands on the
+       plaza's ground with no other job: no Trouble, no cards, no port offer) */
+    {"pc_we_bill", "gor_01", GAME, "me", NULL, 0, 0, 0, 0, STORY_PROLOGUE,
+     "Looking for something to do? Folks at my stall talk about every show in town.",
+     /* (Bingo and the daily seed: modes with no place of their own, beside the week's bill; each comes and goes
+        with its own Show switch, his offer with them, G6) */
+     {{"This week", "Every day", "Play the raid", "this_week", 0, S_FORM, "This week", NULL,
+       "This week's bill has three modes: a run in each pays a bonus. Tickets at the usher by the Pianta Parlor."},
       {"Bingo", "Party games", "Bingo", NULL, 0, S_FORM, NULL, NULL,
        "Bingo night: a card of goals to fill in, alone or racing friends for every square."},
       {"Daily seed", "Every day", "Daily seed", NULL, 0, S_FORM, NULL, NULL,
@@ -188,9 +194,10 @@ static Entrance kEntrances[] = {
       /* (the Pit itself with friends: co-op's run from floor 1, G6) */
       {"Pit of 100 Trials in co-op", "Party games", "Pit of 100 Trials in co-op", NULL, 0, S_FORM}},
      PIT_PIPE},
-    /* 7: the stage door, on the west ledge of the Thousand-Year Door's hall (also the story told anew) */
-    {"pc_we_door", "tik_05", NULL, NULL, NULL, DOOR_XYZ, 0, STORY_CLEARED,
-     "STAGE DOOR\nThe Door opened onto every chapter. Play one again, take a bow, or visit your trophies.",
+    /* 7: the stage manager, on the west ledge of the Thousand-Year Door's hall (also the story told anew): a
+       person, no sign (ballot 2 #29; nobody of the game's stands here after the story) */
+    {"pc_we_door", "tik_05", "c_kinopio", TOAD, "KNP_S_1", DOOR_XYZ, DOOR_RY, STORY_CLEARED,
+     "The Door opened onto every chapter, Mario. Play one again, take a bow, or visit your trophies?",
      {{"Chapter select", "After the story", "Chapter select", NULL, 0, S_CHAPTER},
       {"Curtain call", "After the story", "Curtain call and Wrapped", "curtain_call", 0, S_FORM},
       {"Trophy room", "After the story", "Trophy room", NULL, 0, S_TROPHY},
@@ -206,9 +213,10 @@ static Entrance kEntrances[] = {
       {"Versus battle", "Party games", "Versus battle", NULL, 0, S_VERSUS},
       {"Exhibition matches", "After the story", "Exhibition matches", NULL, STORY_CLEARED, S_EXHIB}},
      ARENA_DOOR},
-    /* 9: the raid's poster, on the landing, right of the Glitz Pit's doors */
-    {"pc_we_raid", "tou_01", NULL, NULL, NULL, RAID_XYZ, 0, STORY_CH3,
-     "RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.",
+    /* 9: a Toad fan outside the Glitz Pit, at the end of his own talk (tou_01.c's talk_kino_1; ballot 2 #29: the
+       raid's poster is his talk's choice now) */
+    {"pc_we_raid", "tou_01", GAME, "me", NULL, 0, 0, 0, 0, STORY_CH3,
+     "Did you hear? This week's showdown is everyone against one boss! Bring friends, or go it alone.",
      {{"Raid boss", "Party games", "Raid boss", NULL, 0, S_RAID}}},
     /* 10: quiz night: the quiz Thwomp himself, the statue of Shhwonk Fortress's quiz room, once its own quiz is
        won (hei_07.c registers portWorldHostQuiz on the moved statue) */
@@ -221,15 +229,15 @@ static Entrance kEntrances[] = {
 
 /* who and where each host is, as a mode's own page says it under "Also at" (English; in kEntrances' order) */
 static const char* const kWho[] = {
-    "the playbill in the plaza",
+    "the stall seller in the plaza",
     "Merlon, in his house",
     "the stagehand in the plaza",
     "the Trouble Center's clerk",
     "Professor Frankly, in his house",
     "the Pit's attendant",
-    "the sewers' stage door",
+    "the stage manager by the Thousand-Year Door",
     "the Glitz Pit's clerk",
-    "the poster at the Glitz Pit",
+    "a Toad fan outside the Glitz Pit",
     "the quiz Thwomp, Shhwonk Fortress",
 };
 _Static_assert(sizeof(kWho) / sizeof(kWho[0]) == sizeof(kEntrances) / sizeof(kEntrances[0]), "a line of kWho for each host");
@@ -461,10 +469,25 @@ static const char* hostLine(int e, const int* which, int n) {
         line = n == 1 ? "Down this pipe, the Pit of 100 Trials. Want to take it on together, with your friends?"
                       : "Down this pipe, the Pit of 100 Trials, alone or with friends. Looking for something "
                         "deeper? Or a tour of the old floors?";
+    } else if (strcmp(en->id, "pc_we_clerk") == 0 && (mask & ((1 << 1) | (1 << 5))) != ((1 << 1) | (1 << 5))) {
+        /* (the endless ring, picks[1], and a friend, Versus battle at picks[5], named only while offered: with their
+           mode switches off he asked about modes he no longer had, grad070_modesw_off_clerk) */
+        line = (mask & (1 << 1)) != 0 ? "Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or "
+                                        "the bosses?"
+               : (mask & (1 << 5)) != 0 ? "Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a "
+                                          "friend?"
+                                        : "Welcome to the Glitz Pit! Booking a fight? The career or the bosses?";
     }
     line = tx(line);
-    if (en->model != NULL) {
-        return line;
+    {
+        /* (a person whose picks bring sentences of their own, as a sign's do: the plaza's old Toad) */
+        int says = 0;
+        for (i = 0; i < n; i++) {
+            says |= en->picks[which[i]].says != NULL;
+        }
+        if (en->model != NULL && !says) {
+            return line;
+        }
     }
     if (own) {
         at = snprintf(sLine, sizeof(sLine), "%s", line);
@@ -477,7 +500,7 @@ static const char* hostLine(int e, const int* which, int n) {
         if (says != NULL) {
             /* (after the heading alone, its line break; else the JP release's text, laid out by hand three lines
                a page, gives each sentence a page of its own, and the others' run on, laid out by setLaidOut) */
-            const char* gap = !own ? "\n" : jp() ? "<p>" : " ";
+            const char* gap = !own ? (en->model == NULL ? "\n" : " ") : jp() ? "<p>" : " ";
             own = 1;
             at += snprintf(sLine + at, sizeof(sLine) - (size_t)at, "%s%s", gap, tx(says));
         }
@@ -489,7 +512,11 @@ static void setTexts(int e) {
     const char* rows[PICKS + 2];
     int which[PICKS], tagged[PICKS + 2], i, n, hideable = 0;
     n = picksOn(e, which);
-    setLaidOut("pc_we_line", hostLine(e, which, n), kEntrances[e].model == NULL, "<o>");
+    {
+        const char* line = hostLine(e, which, n);
+        printf("[world] %s says: %s\n", kEntrances[e].id, line); /* (tests: the line for the picks on) */
+        setLaidOut("pc_we_line", line, kEntrances[e].model == NULL, "<o>");
+    }
     for (i = 0; i < n; i++) {
         rows[i] = kEntrances[e].picks[which[i]].label;
         tagged[i] = pickTagged(&kEntrances[e].picks[which[i]]);
@@ -1033,9 +1060,11 @@ USER_FUNC(evt_we_host) {
         END_IF                                \
         RETURN                                \
     EVT_END()
+GAME_HOST(StallSeller, 0)
 GAME_HOST(Merlon, 1)
 GAME_HOST(Clerk, 3)
 GAME_HOST(Frankly, 4)
+GAME_HOST(GlitzFan, 8)
 #define QUIZ 9 /* pc_we_quiz's place in kEntrances */
 
 /* the quiz Thwomp: a case event of its own (A in front of the moved statue), Mario held for it as the game's own
@@ -1084,6 +1113,12 @@ static EVT_BEGIN(npc_spawn)
     CALL(evt_npc_set_anim, LW(0), LW(7))
     RETURN
 EVT_END()
+
+/* the Glitz Pit clerk stands behind a bench: from its south side Mario's talk reach fell short of him, so it gets
+ * CLERK_TALK_EXTRA more reach (port/world_npc_clear.h: the reach a width of 60 gave). Its body stays a Toad's, the
+ * tribe's 30 (playtest 4, "This toad hitbox is too big": the width of 60 that gave the reach was also the cylinder
+ * Mario bumped into, empty air around it); portWorldNpcAuditFrame still narrows any reach that meets the story's A */
+#define CLERK_TALK_EXTRA 15.0f
 
 /* LW(0) the name, LW(1)-LW(3) the place, LW(4) its reading */
 static EVT_BEGIN(sign_spawn)
@@ -1176,6 +1211,7 @@ static void spawn(int e) {
         sSetup[e][0].name = en->id;
         sSetup[e][0].flags = NPC_FLAG_SHADOW_NO_COLLISION | NPC_FLAG_TALK_ANIM;
         sSetup[e][0].talkEvent = kTalk[e];
+        portNpcSetTalkExtra(en->id, strcmp(en->id, "pc_we_clerk") == 0 ? CLERK_TALK_EXTRA : 0.0f);
         ev = evtEntry(npc_spawn, 10, 0);
         if (ev == NULL) {
             return;
@@ -1492,9 +1528,11 @@ static void frameHook(void) {
                              ended with it and Mario's keys stayed off) */
             }
             unspawn(e); /* (the setting turned off, or online began) */
-            sPlaced[e] = 0;
-        } else if (sPlaced[e] == 0 && wanted(e)) {
-            sPlaced[e] = spotOk(e) ? 1 : 2; /* (2: the spot failed, said once) */
+            sPlaced[e] = 3; /* (3: taken away, its spot passed in this visit) */
+        } else if ((sPlaced[e] == 0 || sPlaced[e] == 3) && wanted(e)) {
+            /* (2: the spot failed, said once. Back in the same visit it stands where it passed: tou_02's fans
+               crowd round Mario, so a setting turned on beside the clerk found a fan in his spot, not placed) */
+            sPlaced[e] = sPlaced[e] == 3 || spotOk(e) ? 1 : 2;
             if (sPlaced[e] == 1) {
                 spawn(e);
             }
@@ -1523,7 +1561,9 @@ void portWorldEntrancesInit(void) {
     }
     sDone = 1;
     /* (the game's hosts' scripts name their entrance by its place in kEntrances: GAME_HOST, portWorldHostQuiz) */
-    if (!isGame(1) || strcmp(kEntrances[1].id, "pc_we_merlon") != 0 || !isGame(3) ||
+    if (!isGame(0) || strcmp(kEntrances[0].id, "pc_we_bill") != 0 || !isGame(8) ||
+        strcmp(kEntrances[8].id, "pc_we_raid") != 0 ||
+        !isGame(1) || strcmp(kEntrances[1].id, "pc_we_merlon") != 0 || !isGame(3) ||
         strcmp(kEntrances[3].id, "pc_we_notices") != 0 || !isGame(4) || strcmp(kEntrances[4].id, "pc_we_frankly") != 0 ||
         !isGame(QUIZ) || strcmp(kEntrances[QUIZ].id, "pc_we_quiz") != 0) {
         printf("[world] error: the game's hosts' entrances moved in kEntrances\n");

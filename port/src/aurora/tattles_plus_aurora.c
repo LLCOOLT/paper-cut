@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "port/registry_full.h"
 
 #define PORT_HOOK(index, name) static const int kSlot_##name = index;
 PORT_HOOK_LIST
@@ -298,7 +299,11 @@ static int entryOf(const char* key) {
 
 void portTattlesPlusAddEntry(const char* key, const char* english, const char* tattle, const char* lab) {
     Entry* e;
-    if (key == NULL || entryOf(key) >= 0 || sEntries >= ENTRIES) {
+    if (key == NULL || entryOf(key) >= 0) {
+        return;
+    }
+    if (sEntries >= ENTRIES) {
+        portRegistryFull("Tattle log entries", ENTRIES);
         return;
     }
     e = &sEntry[sEntries++];

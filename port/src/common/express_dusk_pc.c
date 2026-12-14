@@ -31,7 +31,7 @@
 
 int portExpressDuskOn(void) {
     int* v = portSettingsDeclare("pg_express_dusk", 0, 0, 1);
-    return v != NULL && *v != 0 && !portStateSyncLinked() && !portReplayActive();
+    return v != NULL && *v != 0 && !portStateSyncOn() && !portReplayActive();
 }
 
 void portExpressDuskMapChange(char* map, const char* bero) {

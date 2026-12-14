@@ -6,9 +6,12 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include "port/ap_native.h"
 #include "port/area_maps.h"
 #include "port/fast_travel.h"
+#include "port/players.h" /* (portCoopStoryFollowerId: the guest on a visit, guestComes) */
 #include "port/labs.h"
+#include "port/look_hp.h"
 #include "port/mode_lending.h"
 #include "port/open_world.h"
 #include "port/settings.h"
@@ -17,6 +20,7 @@
 #include "port/menu_tap.h"
 #include "port/platform.h"
 #include "port/replay.h"
+#include "port/screening.h"
 #include "port/special_places.h"
 #include "port/statesync.h"
 #include "version.h"
@@ -77,7 +81,7 @@ typedef struct {
 static const Place kPlaces[] = {
     /* 0 */ {"Mario's house", {"aaa_00"}, "aaa_00", "dokan_1", STORY_STG0_02_MARIOS_HOUSE, STAGE_NOW, {0}, {0},
              MODE_ANY, PARTY_KEEP, NULL, 1},
-    /* Bowser's places (GitHub #48, Discussion #74): behind their own Experimental switch, special_bowser */
+    /* Bowser's places (GitHub #48, Discussion #74): behind their own switch, special_bowser (on by default) */
     /* 1 */ {"Bowser's Castle", {"kpa_01"}, "kpa_01", NULL, STORY_STG1_19_02_BOWSER_CASTLE_INTERIOR, STAGE_NOW,
              {0}, {0}, MODE_BOWSER, PARTY_KEEP, LAB_BOWSER, 1},
     /* 2 */ {"Bowser's stage 1", {"kpa_02"}, "kpa_02", NULL, STORY_STG2_25_04_BOWSER_ACTION_STAGE, STAGE_NOW, {0},
@@ -86,7 +90,7 @@ static const Place kPlaces[] = {
              STAGE_NOW, {0}, {0}, MODE_BOWSER, PARTY_KEEP, LAB_BOWSER, 0},
     /* 4 */ {"Bowser's stage 3", {"kpa_05", "kpa_06"}, "kpa_05", NULL, STORY_STG6_55_03_BOWSER_ACTION_STAGE,
              STAGE_NOW, {0}, {0}, MODE_BOWSER, PARTY_KEEP, LAB_BOWSER, 0},
-    /* More places (Experimental: special_more). Riverside Station: off the line after chapter 6; the train's
+    /* More places (their switch: special_more, on by default). Riverside Station: off the line after chapter 6; the train's
        door (hom_00 n_bero_1, the second trip's) leads home like any other way out */
     /* 5 */ {"Riverside Station",
              {"hom_00", "eki_00", "eki_01", "eki_02", "eki_03", "eki_04", "eki_05", "eki_06"}, "hom_00", "n_bero_2",
@@ -140,7 +144,7 @@ static const Place kPlaces[] = {
               STORY_STG6_08_BUB, {0}, {0}, MODE_ANY, PARTY_KEEP, LAB_MORE, 0},
     /* 24 */ {"The Excess Express: night", {"rsh_*"}, "rsh_02_c", NULL, STORY_STG6_56_ROGUEPORT_STATION,
               STORY_STG6_14_GHOST_T, {0}, {0}, MODE_ANY, PARTY_KEEP, LAB_MORE, 0},
-    /* Peach's rooms in the X-Naut Fortress, as Peach (Experimental: special_peach), between her chapter 4 and 5
+    /* Peach's rooms in the X-Naut Fortress, as Peach (their switch: special_peach, on by default), between her chapter 4 and 5
        interludes (230): no scene of hers is on at that value; the doors to the corridor (aji_01) lead home */
     /* 25 */ {"Peach's room", {"aji_16", "aji_15"}, "aji_16", "e_bero", STORY_STG1_19_PEACH_TEC, STORY_STG5_00_LOGBOOK,
               {0}, {0}, MODE_PEACH, PARTY_NONE, LAB_PEACH, 0, NOTE_PEACH},
@@ -277,6 +281,13 @@ static int inRooms(int place, const char* map) {
     return 0;
 }
 
+/* a follower (an escort, a Trouble's client) comes along on a visit where the partner does and Mario plays; to
+   Peach's and Bowser's places and the scenes played without a partner it waits at home, called back on the way
+   home with the partner (spotFrame) */
+static int guestComes(const Place* p) {
+    return p->party == PARTY_KEEP && p->mode != MODE_PEACH && p->mode != MODE_BOWSER;
+}
+
 static int placeOf(const char* map) {
     int i;
     if (sVisit >= 0 && inRooms(sVisit, map)) {
@@ -342,6 +353,7 @@ static void snapPut(int keepPicks) {
         for (i = 0; i < 8; i++) {
             pouch->partyData[i].currentHP = pouch->partyData[i].maximumHP;
         }
+        portLookHpHeal(0); /* (every partner's own HP: the ones put away too, port/look_hp.h) */
         printf("[special] kept: the rest (HP and FP full)\n");
     }
     sRested = 0;
@@ -383,15 +395,15 @@ const char* portSpecialName(int i) {
     return i >= 0 && i < PLACES ? kPlaces[i].name : "";
 }
 
-/* a place's switch (Enhancements, Experimental): "Bowser's places in Special places", "More places in
-   Special places", "Peach's rooms in Special places" */
+/* a place's switch, on by default (Helpers > Travel and maps' More Special places sets all three, places_merge.cpp):
+   "Bowser's places in Special places", "More places in Special places", "Peach's rooms in Special places" */
 static int labOn(const char* lab) {
     static int* sBowser;
     static int* sMore;
     static int* sPeach;
     int** on = strcmp(lab, LAB_BOWSER) == 0 ? &sBowser : strcmp(lab, LAB_PEACH) == 0 ? &sPeach : &sMore;
     if (*on == NULL) {
-        *on = portSettingsDeclare(lab, 0, 0, 1);
+        *on = portSettingsDeclare(lab, 1, 0, 1);
     }
     return **on != 0 && portLabOn(lab);
 }
@@ -403,7 +415,8 @@ static int listed(int i) {
            mapLoad on all three (JP and EU smoke, spv2_jpeu1). The row keeps its number so the others keep theirs) */
         return 0;
     }
-    return kPlaces[i].lab == NULL || labOn(kPlaces[i].lab);
+    /* (a Paper Cut Archipelago slot's file: only a place the slot has found) */
+    return (kPlaces[i].lab == NULL || labOn(kPlaces[i].lab)) && !portPcApLocked(PORT_PCAP_SPECIAL, i);
 }
 
 int portSpecialSeen(int i) {
@@ -415,7 +428,8 @@ int portSpecialVisiting(void) {
 }
 
 int portSpecialLending(void) {
-    return sPhase != PH_NONE ? (PORT_LEND_MAP | PORT_LEND_WORDS | PORT_LEND_POUCH) : 0;
+    /* (and the screening room's: its trip lends the same, port/include/port/screening.h) */
+    return (sPhase != PH_NONE ? (PORT_LEND_MAP | PORT_LEND_WORDS | PORT_LEND_POUCH) : 0) | portScreeningLending();
 }
 
 int portSpecialRoom(const char* map) {
@@ -442,10 +456,14 @@ const char* portSpecialRefusal(int i) {
     if (sPhase == PH_GOING || sPhase == PH_HOME || sPhase == PH_SPOT) {
         return "Mario is on his way.";
     }
+    if (portScreeningActive() >= 0) {
+        return "Not during a screening.";
+    }
     why = portTravelDepartRefusal();
     if (why != NULL) {
         return why;
     }
+    /* (a follower: no refusal, GitHub #123; it comes along where the partner does, else waits at home: guestComes) */
     if (gp != NULL && inRooms(i, gp->currentMapName)) {
         return "Mario is here.";
     }
@@ -499,6 +517,9 @@ static void endNow(const char* why) {
 }
 
 int portSpecialMapChange(const char** map, const char** bero) {
+    if (portScreeningMapChange(map, bero)) {
+        return 1; /* (a screening's trip, its fence and its way home first: port/include/port/screening.h) */
+    }
     if (sPhase == PH_GOING || sPhase == PH_HOME) {
         sExplicit = 0;
         return 1; /* (our own: the trip, the way home) */
@@ -533,6 +554,7 @@ int portSpecialMapChange(const char** map, const char** bero) {
 }
 
 void portSpecialAreaReset(void) {
+    portScreeningAreaReset(); /* (a screening's way home: the file back before the home room's script runs) */
     if (sPhase == PH_GOING) {
         snapPut(0); /* (the file's own words under the stage, also on a trip from one place to another) */
         sPickCount = 0;
@@ -554,6 +576,7 @@ void portSpecialAreaReset(void) {
 }
 
 void portSpecialSeq(int seq) {
+    portScreeningSeq(seq);
     if (seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_GAME_OVER) {
         endNow(seq == SEQ_GAME_OVER ? "Game Over" : "the title");
         sAsk = -1;
@@ -747,6 +770,7 @@ static void sweepFrame(void) {
 }
 
 void portSpecialFrame(void) {
+    portScreeningFrame(); /* (the screening room's trips: port/include/port/screening.h) */
     sweepFrame();
     if (sPhase == PH_IN) {
         inFrame();
@@ -788,6 +812,13 @@ void portSpecialFrame(void) {
         }
         sVisit = i;
         sPhase = PH_GOING;
+        if (!guestComes(&kPlaces[i]) && portCoopStoryFollowerId() >= 0) {
+            /* (forgotten for the visit, partyKill2: no entrance there puts the guest back; home calls it back from
+               the snapshot, spotFrame) */
+            printf("[special] the guest (member %d) waits at home\n", sSnap.party[1]);
+            fflush(stdout);
+            partyKill2(portCoopStoryFollowerId());
+        }
         if (kPlaces[i].party == PARTY_NONE) {
             marioPartyKill(); /* (a scene of the story's, played as it was: no partner along) */
         }
@@ -903,7 +934,7 @@ int portEvtBunkOn(struct EventEntry* event, int isFirstCall) {
     int on;
     (void)isFirstCall;
     if (sOn == NULL) {
-        sOn = portSettingsDeclare("mario_bunk", 0, 0, 1);
+        sOn = portSettingsDeclare("mario_bunk", 1, 0, 1);
     }
     on = *sOn != 0 && portLabOn("mario_bunk") && !portConsoleAccurate() && sPhase == PH_IN && gp != NULL &&
          strcmp(gp->currentMapName, "aaa_00") == 0 && marioGetPtr()->characterId != 2;

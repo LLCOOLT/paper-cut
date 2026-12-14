@@ -12,9 +12,12 @@
  * A normal message: A turns the page, B hurries it, as any other. */
 #include "port/inn_chats.h"
 #include "port/font_ext.h" /* portTextCharLen */
+#include "port/discover.h"
 #include "port/labs.h"
+#include "port/pm64.h"
 #include "port/qol.h"
 #include "port/replay.h"
+#include "port/settings.h"
 #include "port/stats.h"
 #include "port/statesync.h"
 #include "port/tr.h"
@@ -22,6 +25,8 @@
 #include "driver/msgdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_cmd.h"
+#include "icon_ids.h"
+#include "port/members.h" /* portIconOwnFace: a named partner's own face */
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
 #include "mario/mario_party.h"
@@ -38,7 +43,7 @@ extern u16 party_icon[8]; /* statuswindow.c: the status bar's partner faces, by 
 #define CHAT_LINES 6
 
 typedef struct ChatLine {
-    int who; /* party id */
+    int who; /* party id; a Paper Mario 64 partner's: PM64_WHO + his number (port/pm64.h's PM64_PARTNER_*) */
     const char* text;
 } ChatLine;
 
@@ -49,6 +54,7 @@ typedef struct Chat {
 } Chat;
 
 enum { GOOMBELLA = 1, KOOPS, BOBBERY, YOSHI, FLURRIE, VIVIAN, MOWZ };
+#define PM64_WHO 10
 
 /* The script (append only: a chat's place in the list is its "heard" bit in the file beside the save) */
 static const Chat kChats[] = {
@@ -200,7 +206,52 @@ static const Chat kChats[] = {
       {MOWZ, "I'll take it, whether you save it or not."}}},
 };
 #define CHAT_COUNT ((int)(sizeof(kChats) / sizeof(kChats[0])))
-_Static_assert(sizeof(kChats) / sizeof(kChats[0]) <= 64, "a heard bit a chat (portInnChatHeard: 64)");
+_Static_assert(sizeof(kChats) / sizeof(kChats[0]) <= 48, "a heard bit a chat (portInnChatHeard: 64; the reunions' from 48)");
+
+/* Paper Mario 64 partner reunions (the setting "pm64_reunions", on by default; Experimental "pm64_reunions"): with
+ * the Paper Mario 64 partners in play (portPm64PartnersActive: the player's own ROM linked), a PM64 partner who has
+ * joined and the TTYD partner whose place he takes (his host) meet at the first inn Mario sleeps at once both are
+ * there, any chapter: a reunion plays before the chapter's chats, every time one is waiting, once a file. Paper
+ * Cut's own lines; {A}..{H} are the PM64 partners' names, read from the player's ROM on the device (A Goombario,
+ * B Kooper, C Bombette, D Parakarry, E Watt, F Sushie, G Lakilester, H Bow). Their heard bits are REUNION_BIT and
+ * on (append only). */
+#define REUNION_BIT 48
+static const Chat kReunions[] = {
+    /* 0: Goombario and Goombella */
+    {0, PM64_WHO + PM64_PARTNER_GOOMBARIO, GOOMBELLA,
+     {{PM64_WHO + PM64_PARTNER_GOOMBARIO, "{1}! Mario says you know every enemy by heart. So do I!"},
+      {GOOMBELLA, "So you're {A}, the Tattler before me. I've read all about you."},
+      {PM64_WHO + PM64_PARTNER_GOOMBARIO, "Ha! Then let's settle it. Tomorrow, whoever Tattles more enemies wins."},
+      {GOOMBELLA, "You're on. The loser carries the notebooks."},
+      {PM64_WHO + PM64_PARTNER_GOOMBARIO, "Deal. ...Is Mario snoring?"}}},
+    /* 1: Kooper and Koops */
+    {0, PM64_WHO + PM64_PARTNER_KOOPER, KOOPS,
+     {{PM64_WHO + PM64_PARTNER_KOOPER, "So you're {2}. Mario said there was another Koopa with a shell toss."},
+      {KOOPS, "Th-that's me. And you're {B}, the one who went all the way to Bowser's castle?"},
+      {PM64_WHO + PM64_PARTNER_KOOPER, "Sure was. My knees shook the whole way, if you want the truth."},
+      {KOOPS, "Yours too? I thought I was the only one."},
+      {PM64_WHO + PM64_PARTNER_KOOPER, "Every Koopa's knees shake. The brave ones keep walking. Sleep well, partner."}}},
+    /* 2: Bombette and Bobbery */
+    {0, PM64_WHO + PM64_PARTNER_BOMBETTE, BOBBERY,
+     {{PM64_WHO + PM64_PARTNER_BOMBETTE, "Mr. {3}? Is it true you sailed across the whole sea?"},
+      {BOBBERY, "Aye, lass, more than once. And who might you be?"},
+      {PM64_WHO + PM64_PARTNER_BOMBETTE, "{C}! I once blew a hole in a fortress wall to help Mario."},
+      {BOBBERY, "Bwahaha! A Bob-omb after my own fuse. You remind me of someone dear."},
+      {PM64_WHO + PM64_PARTNER_BOMBETTE, "Then tell me about her tomorrow. I'll listen to every word."}}},
+    /* 3: Bow and Vivian */
+    {0, PM64_WHO + PM64_PARTNER_BOW, VIVIAN,
+     {{PM64_WHO + PM64_PARTNER_BOW, "So. You're the shadow who follows Mario around now. {6}, is it?"},
+      {VIVIAN, "Um, yes. And you're {H}, the Boo from the big mansion..."},
+      {PM64_WHO + PM64_PARTNER_BOW, "Lady {H}, if you please. Still, ghosts and shadows should stick together."},
+      {VIVIAN, "Hee hee. Do you hide Mario too, when things get scary?"},
+      {PM64_WHO + PM64_PARTNER_BOW, "Constantly. Our hero would be lost without us. Good night, dear."}}},
+};
+#define REUNION_COUNT ((int)(sizeof(kReunions) / sizeof(kReunions[0])))
+_Static_assert(48 + sizeof(kReunions) / sizeof(kReunions[0]) <= 64, "a heard bit a reunion");
+
+int portInnReunionCount(void) {
+    return REUNION_COUNT;
+}
 
 int portInnChatCount(void) {
     return CHAT_COUNT;
@@ -240,6 +291,10 @@ static const char* partnerName(int who) {
     static const char* const kTags[8] = {"", "name_party0", "name_party1", "name_party2", "",
                                          "name_party4", "name_party5", "name_party6"};
     const char* name;
+    if (who > PM64_WHO) {
+        name = portPm64PartnerGameName(who - PM64_WHO); /* (the player's ROM's name for him, the game's encoding) */
+        return name != NULL ? name : "";
+    }
     if (who == YOSHI) {
         name = pouchGetYoshiName();
         if (name != NULL && name[0] != '\0') {
@@ -252,25 +307,39 @@ static const char* partnerName(int who) {
     return name != NULL ? name : "";
 }
 
-/* the partner's face on the status bar (Yoshi's in his colour) */
+/* the partner's face on the status bar (Yoshi's in his colour): the speaker's own, never the Paper Mario 64
+   partner, Pixl or Luigi's partner worn in her place (PORT_ICON_OWN_FACE, port/members.h) */
 static int partnerIcon(int who) {
     if (who == YOSHI) {
         int color = pouchGetPartyColor(PARTNER_YOSHI);
         if (color < 0 || color > 6) {
             color = 6;
         }
-        return party_icon[YOSHI] + color;
+        return (int)portIconOwnFace(party_icon[YOSHI] + color);
     }
-    return party_icon[who >= 1 && who <= 7 ? who : 1];
+    return (int)portIconOwnFace(party_icon[who >= 1 && who <= 7 ? who : 1]);
 }
 
 /* a page's first line: the face and the name, on every page of the line, so the name stands in one place from
  * page to page (a second page without the face had it a face's width further left). The icon's offset is up from
  * the line's foot (msgdrv.c draws icons with y up): 30 sets it beside the name. The line break is inside the colour:
  * the window drops a "\n" right after a tag. */
+static int sReunion; /* the chat playing is a reunion (its faces: reunionIcon) */
+
+/* a reunion's faces: the party menu's partner icons (ICON_155..., by party id), the PM64 partner's drawn as his face
+ * from the ROM while his line shows (portPm64IconFace, as the battle's partner list draws a PM64 row), so each speaker
+ * has his own face whoever is worn now (a host's status bar face shows the PM64 partner in his place) */
+static int reunionIcon(int who) {
+    static const int kMenu[8] = {ICON_155, ICON_155, ICON_156, ICON_157, ICON_158, ICON_15F, ICON_160, ICON_161};
+    const int host = who > PM64_WHO ? portPm64PartnerHost(who - PM64_WHO) : who;
+    portPm64IconFace(who > PM64_WHO ? who - PM64_WHO : 0);
+    /* (a TTYD speaker: her own, whatever is worn in her place, PORT_ICON_OWN_FACE) */
+    return who > PM64_WHO ? kMenu[host >= 1 && host <= 7 ? host : 1] : (int)portIconOwnFace(kMenu[host >= 1 && host <= 7 ? host : 1]);
+}
+
 static void header(int who) {
     char buf[160];
-    snprintf(buf, sizeof(buf), "<icon %d 0.55 0 30 4>", partnerIcon(who));
+    snprintf(buf, sizeof(buf), "<icon %d 0.55 0 30 4>", sReunion ? reunionIcon(who) : partnerIcon(who));
     puts_(buf);
     snprintf(buf, sizeof(buf), "<col 1c4fa8ff>%s\n</col>", partnerName(who));
     puts_(buf);
@@ -307,13 +376,79 @@ static size_t unit(const char* s, int* cols) {
     return n;
 }
 
-/* a speaker's line, a message of its own: pages of PAGE_LINES lines under the header */
+/* a speaker's line, a message of its own: pages of PAGE_LINES lines under the header. A page ends where a
+ * sentence does when the rest needs another page, and the line's last page is never a word or two (a playtest
+ * still: "clouds. Literally." alone on a page after "...I've slept on softer"): its break moves back a word at a
+ * time until the tail is a fair line (12 columns or more), as battlex_aurora.c's speech pages do */
+#define SPEECH_WORDS 160
+#define TAIL_COLS 12
+
+typedef struct Word {
+    const char* s;
+    size_t n;
+    int cols;
+    int spaced; /* (a space before it: none inside a run of Chinese letters) */
+} Word;
+
+static Word sWords[SPEECH_WORDS];
+
+/* the word ends a sentence: ". ! ?" (a closing quote after one too), or the full-width ones */
+static int sentenceEnd(const Word* w) {
+    const unsigned char* e = (const unsigned char*)w->s + w->n;
+    if (w->n >= 2 && portTextCharLen(w->s + w->n - 2) == 2 && e[-2] == 0x81 &&
+        (e[-1] == 0x42 || e[-1] == 0x48 || e[-1] == 0x49)) {
+        return 1; /* (Shift-JIS) */
+    }
+    if (w->n >= 2 && (e[-1] == '"' || e[-1] == '\'' || e[-1] == ')')) {
+        e--;
+    }
+    return e[-1] == '.' || e[-1] == '!' || e[-1] == '?';
+}
+
+/* words [from, to) laid on one page: its lines, or PAGE_LINES + 1 when they don't fit; *lastCols the last line's */
+static int pageLines(int from, int to, int* lastCols) {
+    int line = 0, lines = 1, i;
+    for (i = from; i < to; i++) {
+        const int gap = line > 0 && sWords[i].spaced ? (jp() ? 2 : 1) : 0;
+        const int room = lines >= PAGE_LINES ? TEXT_COLS - STAR_COLS : TEXT_COLS;
+        if (line > 0 && line + gap + sWords[i].cols > room) {
+            if (++lines > PAGE_LINES) {
+                return PAGE_LINES + 1;
+            }
+            line = sWords[i].cols;
+        } else {
+            line += gap + sWords[i].cols;
+        }
+    }
+    if (lastCols != NULL) {
+        *lastCols = line;
+    }
+    return lines;
+}
+
+/* words [from, to) as one page's text (the window wraps nothing itself: each line's break put here) */
+static void putPage(int from, int to) {
+    int line = 0, lines = 1, i;
+    for (i = from; i < to; i++) {
+        const int gap = line > 0 && sWords[i].spaced ? (jp() ? 2 : 1) : 0;
+        const int room = lines >= PAGE_LINES ? TEXT_COLS - STAR_COLS : TEXT_COLS;
+        if (line > 0 && line + gap + sWords[i].cols > room) {
+            puts_("\n");
+            lines++;
+            line = 0;
+        } else if (gap > 0) {
+            puts_(jp() ? "\x81\x40" : " ");
+            line += gap;
+        }
+        put(sWords[i].s, sWords[i].n);
+        line += sWords[i].cols;
+    }
+}
+
 static void speech(int who, const char* text) {
-    int line = 0, lines = 1, spaced = 0;
+    int count = 0, spaced = 0, from = 0;
     header(who);
-    while (*text != '\0') {
-        int cols;
-        size_t n;
+    while (*text != '\0' && count < SPEECH_WORDS) {
         if (*text == ' ') {
             text++;
             spaced = 1;
@@ -324,27 +459,40 @@ static void speech(int who, const char* text) {
             spaced = 1;
             continue;
         }
-        n = unit(text, &cols);
-        /* (a page's last line leaves the next-page star its room, at the window's bottom right; the next of a
-           run of Chinese letters had no space before it, and gets none) */
-        if (line > 0 && line + spaced + cols > (lines >= PAGE_LINES ? TEXT_COLS - STAR_COLS : TEXT_COLS)) {
-            if (lines >= PAGE_LINES) {
-                puts_("\n<k>\n<p>\n");
-                header(who);
-                lines = 1;
-            } else {
-                puts_("\n");
-                lines++;
-            }
-            line = 0;
-        } else if (line > 0 && spaced) {
-            puts_(jp() ? "\x81\x40" : " ");
-            line += jp() ? 2 : 1;
-        }
-        put(text, n);
-        line += cols;
-        text += n;
+        sWords[count].s = text;
+        sWords[count].n = unit(text, &sWords[count].cols);
+        sWords[count].spaced = spaced;
+        text += sWords[count].n;
         spaced = 0;
+        count++;
+    }
+    while (from < count) {
+        int to = from + 1, i, tail = 0;
+        while (to < count && pageLines(from, to + 1, NULL) <= PAGE_LINES) {
+            to++; /* (the most words this page holds: at least one, however long) */
+        }
+        if (to < count) {
+            /* more pages: the last sentence end on this page, if any */
+            for (i = to; i > from + 1; i--) {
+                if (sentenceEnd(&sWords[i - 1])) {
+                    break;
+                }
+            }
+            if (i > from + 1) {
+                to = i;
+            }
+            /* the rest a word or two on a last page of its own: words carried down until it's a fair line */
+            while (to - from > 1 && pageLines(to, count, &tail) == 1 && tail < TAIL_COLS &&
+                   pageLines(to - 1, count, NULL) <= PAGE_LINES) {
+                to--;
+            }
+        }
+        if (from > 0) {
+            puts_("\n<k>\n<p>\n");
+            header(who);
+        }
+        putPage(from, to);
+        from = to;
     }
 }
 
@@ -352,8 +500,9 @@ static void speech(int who, const char* text) {
 static void fill(const char* text, char* out, size_t size) {
     size_t n = 0;
     while (*text != '\0' && n + 1 < size) {
-        if (text[0] == '{' && text[1] >= '1' && text[1] <= '7' && text[2] == '}') {
-            const char* name = partnerName(text[1] - '0');
+        if (text[0] == '{' && ((text[1] >= '1' && text[1] <= '7') || (text[1] >= 'A' && text[1] <= 'H')) &&
+            text[2] == '}') {
+            const char* name = partnerName(text[1] <= '7' ? text[1] - '0' : PM64_WHO + 1 + (text[1] - 'A'));
             const size_t len = strlen(name);
             if (n + len + 1 < size) {
                 memcpy(out + n, name, len);
@@ -367,15 +516,27 @@ static void fill(const char* text, char* out, size_t size) {
     out[n] = '\0';
 }
 
-static int sChat = -1, sLine; /* the chat playing and its line shown */
+static int sChat = -1, sLine; /* the chat playing (kChats', or REUNION_BIT + a reunion's) and its line shown */
 static char sTag[16];
 
 /* the chat's line i as the message, or 0 past its last; the message's tag ("pc_innchat<i>") */
+static const Chat* playing(void) {
+    if (sChat >= REUNION_BIT && sChat < REUNION_BIT + REUNION_COUNT) {
+        return &kReunions[sChat - REUNION_BIT];
+    }
+    return sChat >= 0 && sChat < CHAT_COUNT ? &kChats[sChat] : NULL;
+}
+
 static const char* compose(int i) {
-    const Chat* c = sChat >= 0 ? &kChats[sChat] : NULL;
+    const Chat* c = playing();
     char text[1024];
+    sReunion = sChat >= REUNION_BIT;
     if (c == NULL || i >= CHAT_LINES || c->lines[i].text == NULL) {
         sLen = 0;
+        if (sReunion) {
+            portPm64IconFace(0);
+        }
+        sReunion = 0;
         return NULL;
     }
     sLen = 0;
@@ -438,21 +599,60 @@ static void logf_(const char* test, const char* fmt, int a, int b, int c) {
     }
 }
 
+int portInnReunionsOn(void) {
+    static int* sKey;
+    if (sKey == NULL) {
+        sKey = portSettingsDeclare("pm64_reunions", 1, 0, 1);
+    }
+    return portLabOn("pm64_reunions") && sKey != NULL && *sKey != 0 && portPm64PartnersActive();
+}
+
+/* the PM64 partner and his host have both joined */
+static int reunionFits(const Chat* c) {
+    const int p = c->a - PM64_WHO;
+    return portPm64PartnerAvailable(p) && partyChkJoin((PartyId)c->b) && portPm64PartnerHost(p) == c->b;
+}
+
+/* the reunion to play now (REUNION_BIT + its number), or -1: the first unheard one that fits, every time */
+static int pickReunion(const char* test) {
+    int i;
+    if (!portInnReunionsOn()) {
+        return -1;
+    }
+    portDiscoverReady("pm64_reunions");
+    if (test != NULL && test[0] == 'r' && test[1] >= '0' && test[1] <= '9') {
+        i = atoi(test + 1); /* (a test's "r<n>": that reunion, whoever has joined) */
+        return i >= 0 && i < REUNION_COUNT ? REUNION_BIT + i : -1;
+    }
+    for (i = 0; i < REUNION_COUNT; i++) {
+        if (reunionFits(&kReunions[i]) && !portInnChatHeard(REUNION_BIT + i, 0)) {
+            return REUNION_BIT + i;
+        }
+    }
+    return -1;
+}
+
 /* the chat to play now, or -1 */
 static int pick(void) {
     const char* test = getenv("TTYD_INN_CHAT");
     const int chapter = portStatsChapter(swStoryPeek());
     int i, fitting = 0, choice = -1;
-    if (!portLabOn("inn_chats")) {
-        logf_(test, "none: the Lab is off", 0, 0, 0);
-        return -1;
-    }
     if (portStateSyncOn() || portReplayActive()) {
         logf_(test, "none: online or a replay", 0, 0, 0);
         return -1;
     }
     if (test != NULL && strcmp(test, "never") == 0) {
         logf_(test, "none: never", 0, 0, 0);
+        return -1;
+    }
+    {
+        const int r = pickReunion(test);
+        if (r >= 0) {
+            return r;
+        }
+    }
+    if (!portLabOn("inn_chats")) {
+        logf_(test, "none: the Lab is off", 0, 0, 0);
         return -1;
     }
     if (test != NULL && test[0] >= '0' && test[0] <= '9') {
@@ -488,12 +688,17 @@ int portEvtInnChat(struct EventEntry* event, int isFirstCall) {
         return EVT_RETURN_DONE;
     }
     portInnChatHeard(i, 1);
+    sChat = i;
     if (getenv("TTYD_INN_CHAT") != NULL) {
-        printf("[inn-chat] played %d: chapter %d, partners %d and %d\n", i, kChats[i].chapter, kChats[i].a,
-               kChats[i].b);
+        if (i >= REUNION_BIT) {
+            printf("[inn-chat] reunion %d: Paper Mario 64 partner %d and partner %d\n", i - REUNION_BIT,
+                   playing()->a - PM64_WHO, playing()->b);
+        } else {
+            printf("[inn-chat] played %d: chapter %d, partners %d and %d\n", i, kChats[i].chapter, kChats[i].a,
+                   kChats[i].b);
+        }
         fflush(stdout);
     }
-    sChat = i;
     sLine = 0;
     evtSetValue(event, event->args[0], (EvtWord)(intptr_t)compose(0));
     return EVT_RETURN_DONE;

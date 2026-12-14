@@ -25,6 +25,14 @@ struct WindowWork;
 void portJournalPinToggle(float px, float py, const char* nearMap);
 /* the map's pins drawn, its place units' origin at (mx, my) on the screen */
 void portJournalPinsDisp(float mx, float my);
+/* Troubles on the map (port/include/port/troubles_more.h): each Trouble held, a paper note with its number at each of
+ * its places (under the pins), the map's units' origin at (mx, my); and win_log.c's place dot (the map's units,
+ * the remake's map's where that is on), 0 while the place isn't shown yet */
+void portJournalTroubleNotesDisp(float mx, float my);
+int portJournalAreaDot(const char* area, float* x, float* y);
+/* the Troubles held with a note at a map place (its 3-letter area): their numbers and clients, a message tag for
+ * the help box while the glove is on the place; NULL none */
+const char* portJournalTroubleHelp(const char* area);
 /* the hint over the map panel at (x, y) the panel's middle; a click or tap on it this frame */
 void portJournalPinHint(float x, float y);
 /* the pin's button on the map: always PAD_BUTTON_Y (X is fast travel's special places) */

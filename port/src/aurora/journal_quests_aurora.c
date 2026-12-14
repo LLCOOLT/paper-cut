@@ -10,11 +10,13 @@
 #include "port/labs.h"
 #include "port/button_markup.h"
 #include "port/cardsave_pc.h"
+#include "port/clue_notebook.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/journal_hint.h"
 #include "port/journal_quests.h"
 #include "port/menu_tap.h"
+#include "port/mod_host.h"
 #include "port/pause_forms.h"
 #include "port/pause_settings.h"
 #include "port/place_names.h"
@@ -25,13 +27,16 @@
 #include "port/text_fit.h"
 #include "port/text_scale.h"
 #include "port/tr.h"
+#include "port/troubles_more.h"
 #include "port/ui_kit.h"
 #include "port/warp_map.h"
+#include "data/item_data.h"
 #include "driver/msgdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "icon_ids.h"
 #include "manager/fontmgr.h"
+#include "mario/mario_pouch.h"
 #include "mario/mariost.h"
 #include "pmario_sound.h"
 #include "version.h"
@@ -118,8 +123,12 @@ static void pinsRead(int slot, int blank) {
         fflush(stdout);
         sPins.count = 0;
         pinsWrite();
-    } else if (stamped && strcmp(stamp, sPins.save) != 0) {
-        pinsWrite(); /* (blank: the file's own, its id now) */
+    } else {
+        if (stamped && strcmp(stamp, sPins.save) != 0) {
+            pinsWrite(); /* (blank: the file's own, its id now) */
+        }
+        printf("[journal] file %d: %d pins read\n", slot + 1, sPins.count);
+        fflush(stdout);
     }
     sNewGameSlot = -1;
 }
@@ -267,6 +276,101 @@ void portJournalPinsDisp(float mx, float my) {
         portPauseBox(x, y + 32.0f, 24.0f, 15.0f, (GXColor){0xE0, 0x30, 0x28, 0xFF});
         snprintf(n, sizeof(n), "%d", i + 1);
         text(x + (i + 1 >= 10 ? 3.0f : 7.0f), y + 33.0f, 18.0f, 0.6f, (GXColor){0xFF, 0xFF, 0xFF, 0xFF}, n);
+    }
+    portRandSetState(seed);
+}
+
+/* the held Troubles with a note at a map's place (its 3-letter area): their numbers and clients for the help box
+ * while the glove is on it, as a message tag, or NULL none */
+const char* portJournalTroubleHelp(const char* area) {
+    static char sText[480], sTag[40];
+    static unsigned sSerial;
+    char text[480] = "";
+    int ids[PORT_TROUBLES_MAX], n, i, k;
+    if (area == NULL || !portTroubleNotesOn() || !playing()) {
+        return NULL;
+    }
+    n = portTroublesHeld(ids);
+    for (i = 0; i < n; i++) {
+        const char* a;
+        for (k = 0; (a = portTroubleNoteArea(ids[i], k)) != NULL; k++) {
+            if (strncmp(a, area, 3) == 0) {
+                char client[96], contents[200];
+                portNotesTroubleText(ids[i], client, sizeof(client), contents, sizeof(contents));
+                snprintf(text + strlen(text), sizeof(text) - strlen(text), "%s#%d %s", text[0] ? "\n" : "", ids[i],
+                         client);
+                break;
+            }
+        }
+    }
+    if (text[0] == '\0') {
+        return NULL;
+    }
+    if (strcmp(text, sText) != 0) {
+        snprintf(sText, sizeof(sText), "%s", text);
+        sSerial++; /* (a new tag for new words: the help box keeps a tag's first text) */
+    }
+    snprintf(sTag, sizeof(sTag), "pc_menu_trouble_here_%u", sSerial);
+    portModsSetMessage(sTag, sText);
+    return sTag;
+}
+
+/* Troubles on the map: each held Trouble a small note, up and left of its place's dot (the pins go up and right,
+ * Mario stands on the dot), side by side where several share a place: the game's own paper (the Routing Slip's
+ * picture), its number on it in the game's edged font; the client's name in the help box with the glove on the
+ * place (portJournalTroubleHelp). They were flat cream boxes with a red square. */
+void portJournalTroubleNotesDisp(float mx, float my) {
+    const u32 seed = portRandState();
+    int ids[PORT_TROUBLES_MAX], n, i, k;
+    struct {
+        char area[8];
+        int count;
+    } at[PORT_TROUBLES_MAX * 6];
+    int areas = 0;
+    static char sNotesSaid[128];
+    char said[128] = "";
+    if (!portTroubleNotesOn() || !playing()) {
+        return;
+    }
+    n = portTroublesHeld(ids);
+    for (i = 0; i < n; i++) {
+        const char* area;
+        for (k = 0; (area = portTroubleNoteArea(ids[i], k)) != NULL; k++) {
+            float dx, dy, x, y;
+            int j, row = 0;
+            char t[8];
+            if (!portJournalAreaDot(area, &dx, &dy)) {
+                continue;
+            }
+            for (j = 0; j < areas && strcmp(at[j].area, area) != 0; j++) {
+            }
+            if (j == areas && areas < (int)(sizeof(at) / sizeof(at[0]))) {
+                snprintf(at[areas].area, sizeof(at[0].area), "%s", area);
+                at[areas++].count = 0;
+            }
+            if (j < areas) {
+                row = at[j].count++;
+            }
+            /* fanned out side by side, leftwards (never stacked), their foot 27 above the dot: clear of the glove
+               when it points at the place (it reaches about 15 above the dot) and of a pin (up and right) */
+            x = mx + dx - 36.0f - (float)row * 36.0f;
+            y = my + dy + 44.0f + (float)row * 4.0f;
+            winIconInit();
+            winIconSet(itemDataTable[ITEM_ROUTING_SLIP].icon_id, (Vec){x + 16.0f, y - 8.0f, 0.0f},
+                       (Vec){0.55f, 0.55f, 0.55f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+            snprintf(t, sizeof(t), "#%d", ids[i]);
+            winFontInit();
+            winFontSetEdge((Vec){x + (ids[i] >= 10 ? 4.0f : 8.0f), y - 4.0f, 0.0f}, (Vec){0.55f, 0.55f, 0.55f},
+                           (GXColor){0xFF, 0xFF, 0xFF, 0xFF}, "%s", t);
+            if (strlen(said) + 16 < sizeof(said)) {
+                snprintf(said + strlen(said), sizeof(said) - strlen(said), " #%d@%s", ids[i], area);
+            }
+        }
+    }
+    if (strcmp(said, sNotesSaid) != 0) { /* (each change once: the tests' signal) */
+        snprintf(sNotesSaid, sizeof(sNotesSaid), "%s", said);
+        printf("[troubles] map notes:%s\n", said[0] != '\0' ? said : " none");
+        fflush(stdout);
     }
     portRandSetState(seed);
 }
@@ -428,7 +532,7 @@ static void build(void) {
     const char* step = NULL;
     const char* head;
     Page* p;
-    int id, taken, any = 0, i;
+    int id, taken, any = 0, i, held[PORT_TROUBLES_MAX], heldCount;
     sPageCount = 0;
     sGrow = portUiPageGrow();
 
@@ -456,19 +560,28 @@ static void build(void) {
         p = rowsOf(p, head, portTrGame("The story is over: go wherever you like."), 1);
     }
 
-    head = portTrGame("Trouble taken");
-    p = row(p, head, "", 0);
-    p = row(p, head, head, 0);
-    if (p != NULL) {
+    head = portTrGame(portTroublesHeld(held) > 1 ? "Troubles taken" : "Trouble taken");
+    if (p != NULL && p->count + 2 <= PAGE_ROWS) {
+        p = row(p, head, "", 0);
+        p = row(p, head, head, 0);
         p->rows[p->count - 1].heading = 1;
-    }
-    taken = portNotesTroubleTaken();
-    if (taken == 0) {
-        p = rowsOf(p, head, portTrGame("None: the Trouble Center in Rogueport has jobs."), 1);
     } else {
+        p = newPage(head); /* (the Story's page full, Large text: the heading once, at the next page's top) */
+    }
+    /* every Trouble held (port/troubles_more.h: up to three), each with its client, its place and its job */
+    heldCount = portTroublesHeld(held);
+    if (heldCount == 0) {
+        p = rowsOf(p, head, portTrGame("None: the Trouble Center in Rogueport has jobs."), 1);
+    }
+    for (i = 0; i < heldCount; i++) {
+        taken = held[i];
         portNotesTroubleText(taken, client, sizeof(client), contents, sizeof(contents));
         snprintf(line, sizeof(line), "#%d %s", taken, client);
         p = row(p, head, line, 0);
+        if (portTroublePlace(taken) != NULL) {
+            snprintf(line, sizeof(line), "%s %s", portTrGame("Where:"), portTrGame(portTroublePlace(taken)));
+            p = row(p, head, line, 1);
+        }
         p = rowsOf(p, head, contents, 1);
     }
 
@@ -476,7 +589,7 @@ static void build(void) {
     head = portTrGame("Open Troubles");
     p = newPage(head);
     for (id = 1; id <= 30; id++) {
-        if (!troublePosted(id) || portNotesTroubleSolved(id) != 0 || id == taken) {
+        if (!troublePosted(id) || portNotesTroubleSolved(id) != 0 || portTroubleHeld(id)) {
             continue;
         }
         portNotesTroubleText(id, client, sizeof(client), contents, sizeof(contents));
@@ -499,6 +612,42 @@ static void build(void) {
         }
     } else {
         p = rowsOf(p, head, portTrGame("None yet: {Y} on the Journal's map puts one where the glove points."), 1);
+    }
+
+    /* the clue notebook (port/clue_notebook.h): each puzzle clue read on this file, in the game's own words, under
+     * its place; pages of their own, only when one is read */
+    if (portClueNotebookOn()) {
+        static char clue[640];
+        static int sTold = -1; /* (once for each count: the tests' signal) */
+        const char* group = NULL;
+        int listed = 0;
+        head = portTrGame("Clues");
+        p = NULL;
+        for (i = 0; i < portClueCount(); i++) {
+            if (!portClueIsRead(i)) {
+                continue;
+            }
+            portClueText(i, clue, sizeof(clue));
+            if (clue[0] == '\0') {
+                continue;
+            }
+            if (p == NULL) {
+                p = newPage(head);
+            }
+            if (group == NULL || strcmp(group, portClueGroup(i)) != 0) {
+                group = portClueGroup(i);
+                if (listed > 0) {
+                    p = row(p, head, "", 0);
+                }
+                p = row(p, head, portTrGame(group), 0);
+            }
+            p = rowsOf(p, head, clue, 1);
+            listed++;
+        }
+        if (sTold != listed) {
+            sTold = listed;
+            printf("[clues] Notes: %d clues listed\n", listed);
+        }
     }
     if (sPageCount % 2 != 0) {
         Page* blank = newPage("");
@@ -597,7 +746,7 @@ void portQuestJournalDisp(struct WindowWork* wp, float x, float y) {
     sBookSeen = 1;
     winBookGX(wp, 1, bx, by);
     winKirinukiGX(wp, 0, bx - 110.0f, by - 160.0f, 106.0f, 50.0f); /* (to the book: room for the hand) */
-    centred(bx - 49.0f, by - 166.0f, 0.75f, 80.0f, black, portTrGame("Quests"));
+    centred(bx - 49.0f, by - 166.0f, 0.75f, 80.0f, black, portTrGame("Notes")); /* (the book's own name, as its tab: it said "Quests") */
     snprintf(buf, sizeof(buf), "%d/%d", sSpread + 1, n);
     centred(bx - 49.0f, by - 186.0f, 0.65f, 80.0f, black, buf);
     for (side = 0; side < 2; side++) {

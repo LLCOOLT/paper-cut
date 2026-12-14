@@ -11,6 +11,7 @@
 #include "driver/seqdrv.h"
 #include "mario/mariost.h"
 #include "port/cardsave_pc.h"
+#include "port/area_maps.h"
 #include "port/brothers.h"
 #include "port/online_end.h"
 #include "port/replay.h"
@@ -180,7 +181,13 @@ static void loadSave(const char* path) {
     fseek(f, 0, SEEK_END);
     size = ftell(f);
     fseek(f, 0, SEEK_SET);
-    data = malloc(size > 0 ? (size_t)size : 1);
+    if (size <= 0 || size > (16L << 20)) {
+        fclose(f);
+        snprintf(sStatus, sizeof(sStatus), portTr("Cannot read %s"), name);
+        failed();
+        return;
+    }
+    data = malloc((size_t)size);
     if (data == NULL || fread(data, 1, (size_t)size, f) != (size_t)size) {
         fclose(f);
         free(data);
@@ -222,6 +229,9 @@ static void loadSave(const char* path) {
         resumeLuigi(path);
     }
     portContinueGame(sSlot);
+    if (sSlot != WARP_SLOT && strncmp(name, "resume_", 7) == 0 && !portReplayActive()) {
+        portAreaMapsLatestNext(); /* (the snapshot is newer than the card's save: area_maps.h) */
+    }
     portPracticeFileLoaded();
     snprintf(sStatus, sizeof(sStatus), portTr("Loaded %s"), name);
 }

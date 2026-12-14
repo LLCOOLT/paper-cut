@@ -17,6 +17,7 @@
  * (and the story not finished) drops what came after it. */
 #include "port/scrapbook.h"
 #include "port/progress_hub.h"
+#include "port/discover.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/hook_list.h"
@@ -29,10 +30,12 @@
 #include "port/platform.h"
 #include "port/practice.h"
 #include "port/replay.h"
+#include "port/settings.h"
 #include "port/statesync.h"
 #include "port/stats.h"
 #include "port/text_fit.h"
 #include "port/text_scale.h"
+#include "port/title_cast.h" /* portCrystalStarDisp: a postcard's stamp */
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include "battle/battle_monosiri.h"
@@ -57,6 +60,7 @@
 #include "system.h"
 #include "win/win_main.h"
 #include <aurora/picture.h>
+#include <dolphin/pad.h>
 #include <SDL3/SDL_atomic.h>
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
@@ -90,10 +94,21 @@ static int labPics(void) {
 static int labNumbers(void) {
     return portLabOn("adventure_numbers");
 }
+/* Postcards (the setting "postcards", on by default; Experimental "postcards"): at each chapter's end a postcard
+ * of it, from a picture the player took in that chapter (photo mode's, a screenshot's: portPostcardPhoto) or, with
+ * none, a still of the chapter's end taken as the Scrapbook's are; kept in the book (post lines), shown in the
+ * Journal's Scrapbook, with a notice as it comes */
+static int postOn(void) {
+    static int* sKey;
+    if (sKey == NULL) {
+        sKey = portSettingsDeclare("postcards", 1, 0, 1);
+    }
+    return portLabOn("postcards") && sKey != NULL && *sKey != 0;
+}
 
 /* --- the moments --- */
 
-enum { K_JOIN, K_STAR, K_BOSS, K_END, K_HOME };
+enum { K_JOIN, K_STAR, K_BOSS, K_END, K_HOME, K_POST /* a postcard's still (arg: the chapter) */ };
 
 typedef struct Moment {
     short story;
@@ -157,6 +172,8 @@ static struct {
     Chap ch[CHAPTERS];
     int pics;
     Pic pic[MAX_PICS];
+    char post[CHAPTERS][32];          /* each chapter's postcard picture ("" none) */
+    unsigned char postMine[CHAPTERS]; /* 1: the player's own picture, 0: a still of the chapter's end */
     int dirty;
 } sBook;
 
@@ -204,6 +221,11 @@ static void bookSave(void) {
         const Pic* p = &sBook.pic[i];
         fprintf(f, "pic %d %d %d %d %s\n", p->story, p->kind, p->arg, p->chapter, p->file);
     }
+    for (c = 0; c < CHAPTERS; c++) {
+        if (sBook.post[c][0] != '\0') {
+            fprintf(f, "post %d %d %s\n", c, sBook.postMine[c], sBook.post[c]);
+        }
+    }
     portFileWriteCloseQuick(f, path);
     sBook.dirty = 0;
 }
@@ -217,9 +239,30 @@ static void dropPic(int i) {
     sBook.dirty = 1;
 }
 
+/* chapter c's postcard and the picture the player took for it gone */
+static void dropPost(int c) {
+    char file[32], path[760];
+    if (sBook.post[c][0] != '\0') {
+        picPath(sBook.post[c], path, sizeof(path));
+        portRemove(path);
+        sBook.post[c][0] = '\0';
+        sBook.postMine[c] = 0;
+        sBook.dirty = 1;
+    }
+    snprintf(file, sizeof(file), "shot_%d.png", c);
+    picPath(file, path, sizeof(path));
+    if (portPathKind(path) != 0) {
+        portRemove(path);
+    }
+}
+
 static void bookClear(void) {
+    int c;
     while (sBook.pics > 0) {
         dropPic(sBook.pics - 1);
+    }
+    for (c = 0; c < CHAPTERS; c++) {
+        dropPost(c);
     }
     memset(sBook.ch, 0, sizeof(sBook.ch));
     sBook.hw = 0;
@@ -270,6 +313,10 @@ static void bookLoad(const char* key, const char* name, int story) {
                 p->arg = (short)a[2];
                 p->chapter = (unsigned char)(a[3] >= 0 && a[3] < CHAPTERS ? a[3] : 0);
                 snprintf(p->file, sizeof(p->file), "%s", file);
+            } else if (sscanf(line, "post %d %d %39s", &a[0], &a[1], file) == 3 && a[0] >= 0 && a[0] < CHAPTERS &&
+                       strchr(file, '/') == NULL && strchr(file, '\\') == NULL) {
+                snprintf(sBook.post[a[0]], sizeof(sBook.post[a[0]]), "%s", file);
+                sBook.postMine[a[0]] = (unsigned char)(a[1] != 0);
             }
         }
         fclose(f);
@@ -288,6 +335,11 @@ static void bookLoad(const char* key, const char* name, int story) {
         }
         for (c = now + 1; c < CHAPTERS; c++) {
             memset(&sBook.ch[c], 0, sizeof(Chap));
+        }
+        for (i = 0; i < STORY_ROWS; i++) {
+            if (kStory[i].kind == K_END && kStory[i].story > story && kStory[i].arg >= 0 && kStory[i].arg < CHAPTERS) {
+                dropPost(kStory[i].arg); /* (its end not reached in this save: its postcard hasn't come yet) */
+            }
         }
         sBook.ch[now].done = 0;
         sBook.hw = story;
@@ -413,6 +465,10 @@ static int sCapWaited, sCapTries;
 /* the card shown */
 static int sCardAge = -1, sCardLeave = -1, sCardOf;
 
+/* a postcard come (its chapter, -1 none): its notice, once the field is steady (after the card) */
+static int sPostNew = -1, sPostAge;
+#define POST_NOTICE 300 /* frames the notice stays (five seconds) */
+
 static int counted(void) {
     return gp != NULL && pouchGetPtr() != NULL && !portReplayActive() &&
            (gPortStatsSkip == NULL || !gPortStatsSkip());
@@ -457,7 +513,42 @@ static void chapterEnd(int c, int played) {
     }
 }
 
+/* chapter c's postcard is file (mine: the player's own picture) */
+static void postSet(int c, const char* file, int mine) {
+    if (c < 0 || c >= CHAPTERS) {
+        return;
+    }
+    snprintf(sBook.post[c], sizeof(sBook.post[c]), "%s", file);
+    sBook.postMine[c] = (unsigned char)(mine != 0);
+    sBook.dirty = 1;
+    bookSave();
+    sPostNew = c;
+    sPostAge = 0;
+    printf("[postcards] chapter %d's postcard: %s/%s (%s)\n", c, sBook.key, file,
+           mine ? "your picture" : "a still of its end");
+    fflush(stdout);
+    portDiscoverReady("postcards");
+}
+
+/* chapter c's end, played: its postcard from the player's picture of it, or a still taken now */
+static void postcardDue(int c, int story) {
+    char file[32], path[760];
+    if (!postOn() || c < 0 || c >= 9) {
+        return;
+    }
+    snprintf(file, sizeof(file), "shot_%d.png", c);
+    picPath(file, path, sizeof(path));
+    if (portPathKind(path) == 1) {
+        postSet(c, file, 1);
+    } else {
+        pend((short)story, K_POST, (short)c);
+    }
+}
+
 static void fired(const Moment* m, int story, int played) {
+    if (m->kind == K_END && played) {
+        postcardDue(m->arg, story);
+    }
     if (m->kind == K_END) {
         chapterEnd(m->arg, played);
     } else if (m->kind == K_HOME) {
@@ -586,17 +677,10 @@ static void count(void) {
 
 /* --- the picture --- */
 
-/* on the GPU's map callback's thread: the picture made small (a box filter), its brightness */
-static void capRead(void* user, const unsigned char* rgba, unsigned int w, unsigned int h) {
+/* a picture (RGBA, w x h) made small into out (RGB, PIC_W across; a box filter): its height, and its brightness */
+static int shrink(const unsigned char* rgba, unsigned int w, unsigned int h, u8* out3, int* mean) {
     int ph, x, y;
     long long sum = 0;
-    if ((int)(intptr_t)user != SDL_GetAtomicInt(&sCapGen) || SDL_GetAtomicInt(&sCapState) != 1) {
-        return;
-    }
-    if (rgba == NULL || w < 16 || h < 16) {
-        SDL_SetAtomicInt(&sCapState, 3);
-        return;
-    }
     ph = (int)((long long)PIC_W * h / w);
     ph = (ph + 2) & ~3;
     ph = ph < 120 ? 120 : ph > PIC_H_MAX ? PIC_H_MAX : ph;
@@ -605,7 +689,7 @@ static void capRead(void* user, const unsigned char* rgba, unsigned int w, unsig
         for (x = 0; x < PIC_W; x++) {
             const unsigned sx0 = (unsigned)((long long)x * w / PIC_W), sx1 = (unsigned)((long long)(x + 1) * w / PIC_W);
             unsigned r = 0, g = 0, b = 0, n = 0, sx, sy;
-            u8* out = &sSmall[((size_t)y * PIC_W + x) * 3];
+            u8* out = &out3[((size_t)y * PIC_W + x) * 3];
             for (sy = sy0; sy < (sy1 > sy0 ? sy1 : sy0 + 1); sy++) {
                 const unsigned char* row = rgba + (size_t)sy * w * 4;
                 for (sx = sx0; sx < (sx1 > sx0 ? sx1 : sx0 + 1); sx++) {
@@ -621,15 +705,72 @@ static void capRead(void* user, const unsigned char* rgba, unsigned int w, unsig
             sum += out[0] + out[1] + out[2];
         }
     }
-    sSmallH = ph;
-    sSmallMean = (int)(sum / ((long long)PIC_W * ph * 3));
+    *mean = (int)(sum / ((long long)PIC_W * ph * 3));
+    return ph;
+}
+
+/* on the GPU's map callback's thread: the picture made small, its brightness */
+static void capRead(void* user, const unsigned char* rgba, unsigned int w, unsigned int h) {
+    if ((int)(intptr_t)user != SDL_GetAtomicInt(&sCapGen) || SDL_GetAtomicInt(&sCapState) != 1) {
+        return;
+    }
+    if (rgba == NULL || w < 16 || h < 16) {
+        SDL_SetAtomicInt(&sCapState, 3);
+        return;
+    }
+    sSmallH = shrink(rgba, w, h, sSmall, &sSmallMean);
     SDL_SetAtomicInt(&sCapState, 2);
+}
+
+/* shot_aurora.c (port/scrapbook.h): a picture the player took, on the game's thread: kept small as the postcard
+ * of the chapter the story is in, until that chapter's end makes it one (the last taken wins) */
+void portPostcardPhoto(const unsigned char* rgba, unsigned int w, unsigned int h) {
+    static u8 sPhoto[PIC_W * PIC_H_MAX * 3];
+    char file[32], path[760];
+    SDL_Surface* s;
+    int c, ph, mean, ok;
+    if (!postOn() || !sKnown || sBook.key[0] == '\0' || gp == NULL || rgba == NULL || w < 16 || h < 16 ||
+        portReplayActive()) {
+        return;
+    }
+    {
+        /* (the chapter whose end comes next: one taken between an end and the next chapter's first scene is the
+           next one's) */
+        const int story = swByteGet(GSW_STORY_PROGRESS);
+        int i;
+        c = 0;
+        for (i = 0; i < STORY_ROWS; i++) {
+            if (kStory[i].kind == K_END && story >= kStory[i].story && kStory[i].arg + 1 > c) {
+                c = kStory[i].arg + 1;
+            }
+        }
+    }
+    if (c < 0 || c >= 9 || sBook.post[c][0] != '\0') {
+        return; /* (after the end, or its postcard already come) */
+    }
+    ph = shrink(rgba, w, h, sPhoto, &mean);
+    snprintf(file, sizeof(file), "shot_%d.png", c);
+    makeDirs();
+    picPath(file, path, sizeof(path));
+    s = SDL_CreateSurfaceFrom(PIC_W, ph, SDL_PIXELFORMAT_RGB24, sPhoto, PIC_W * 3);
+    ok = s != NULL && SDL_SavePNG(s, path);
+    SDL_DestroySurface(s);
+    if (ok) {
+        printf("[postcards] your picture kept for chapter %d's postcard\n", c);
+    } else {
+        printf("[postcards] cannot write %s\n", path);
+    }
+    fflush(stdout);
 }
 
 static void picSaved(const Pend* p, const char* file) {
     Pic* to = NULL;
     char words[160];
     int i;
+    if (p->kind == K_POST) {
+        postSet(p->arg, file, 0); /* (a postcard's still: not one of the book's pictures) */
+        return;
+    }
     for (i = 0; i < sBook.pics; i++) {
         if (strcmp(sBook.pic[i].file, file) == 0) {
             to = &sBook.pic[i]; /* (the same moment again: a chapter played again) */
@@ -658,9 +799,21 @@ static void capFrame(void) {
     if (sPendCount == 0) {
         return;
     }
-    if (!labPics()) {
-        sPendCount = 0;
-        return;
+    {
+        /* (each kind kept while its own feature is on: the Scrapbook's pictures, the postcards' stills) */
+        int i, n = 0;
+        for (i = 0; i < sPendCount; i++) {
+            if (sPend[i].kind == K_POST ? postOn() : labPics()) {
+                sPend[n++] = sPend[i];
+            }
+        }
+        if (n != sPendCount) {
+            sPendCount = n;
+            SDL_AddAtomicInt(&sCapGen, 1); /* (one under way may have been for a moment dropped: asked again) */
+            SDL_SetAtomicInt(&sCapState, 0);
+            sCapTries = 0;
+            return;
+        }
     }
     if (state == 2) {
         const Pend p = sPend[0];
@@ -965,8 +1118,44 @@ static void cardDisp(CameraId camId, void* param) {
     portRandSetState(seed);
 }
 
+static int cardPressInBattle(void) {
+    return gp == NULL || gp->inBattle || seqGetSeq() != SEQ_GAME;
+}
+
+/* DEMOPad.c, each read (port/scrapbook.h): the card settled over the field, a fresh A or B puts it away and is
+ * the card's alone, held back from the game until let go (it made Mario jump, or talk to whoever he faced) */
+void portNumbersCardPad(PADStatus* pads) {
+    static u16 sHeldPad[2], sSwallow;
+    u16 now = 0;
+    int i;
+    for (i = 0; i < 2; i++) {
+        if (pads[i].err == PAD_ERR_NONE) {
+            now |= pads[i].button;
+        }
+    }
+    if (sSwallow != 0) {
+        sSwallow &= now; /* (let go: the game's again) */
+        for (i = 0; i < 2; i++) {
+            pads[i].button &= (u16)~sSwallow;
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        const u16 btn = pads[i].err == PAD_ERR_NONE ? pads[i].button : 0;
+        const u16 fresh = btn & (u16)~sHeldPad[i];
+        sHeldPad[i] = btn;
+        if (fresh != 0 && sCardAge > CARD_SETTLE && sCardAge < CARD_LIFE && sCardLeave < 0 && !cardPressInBattle() &&
+            !winCheck() && (portMenuButtons(i, fresh) & (PAD_BUTTON_A | PAD_BUTTON_B))) {
+            const u16 take = fresh & (PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_X | PAD_BUTTON_Y);
+            sCardLeave = 0;
+            sSwallow |= take;
+            pads[i].button &= (u16)~take;
+        }
+    }
+}
+
 static void cardFrame(void) {
     const SequenceType seq = seqGetSeq();
+    const f32 g = portUiGameScaleK(0.7f, 0.91f); /* (the card's size over the field, as cardDisp draws it) */
     int drawn = 0;
     if (sCardAge < 0 && (sCardUi.live || sCardUi.closing) && gp != NULL && (seq == SEQ_GAME || seq == SEQ_BATTLE) &&
         !winCheck()) {
@@ -974,8 +1163,8 @@ static void cardFrame(void) {
         drawn = 1;
     }
     if (sCardAge < 0) {
-        if (sCardWait < 0 || (sPendCount > 0 && labPics())) {
-            return; /* (its chapter's picture first: the card isn't in it) */
+        if (sCardWait < 0 || sPendCount > 0) {
+            return; /* (its chapter's pictures first, a postcard's still too: the card isn't in them) */
         }
         if (!labNumbers()) {
             sCardWait = -1;
@@ -996,7 +1185,7 @@ static void cardFrame(void) {
         cardLog(sCardOf);
     }
     sCardAge++;
-    portMenuTapZone(-CARD_W / 2.0f, 130.0f - CARD_H, CARD_W / 2.0f, 130.0f);
+    portMenuTapZone(-CARD_W * g / 2.0f, 130.0f - CARD_H * g, CARD_W * g / 2.0f, 130.0f);
     if (sCardLeave >= 0) {
         if (++sCardLeave > CARD_LEAVE) {
             sCardAge = -1;
@@ -1009,14 +1198,16 @@ static void cardFrame(void) {
         sCardLeave = 0;
     } else if (sCardAge > CARD_SETTLE) {
         f32 gx, gy;
-        const unsigned trg = portMenuButtons(0, keyGetButtonTrg(0)) | portMenuButtons(1, keyGetButtonTrg(1));
         int tapped = 0;
-        if (portMenuTapPeek(&gx, &gy) == 1 && gx >= -CARD_W / 2.0f && gx <= CARD_W / 2.0f && gy <= 130.0f &&
-            gy >= 130.0f - CARD_H) {
+        if (portMenuTapPeek(&gx, &gy) == 1 && gx >= -CARD_W * g / 2.0f && gx <= CARD_W * g / 2.0f && gy <= 130.0f &&
+            gy >= 130.0f - CARD_H * g) {
             portMenuTapTake();
             tapped = 1;
         }
-        if (tapped || (trg & (PAD_BUTTON_A | PAD_BUTTON_B))) {
+        /* (the field's A and B: portNumbersCardPad, before the game reads them; a battle's as it reads them) */
+        if (tapped || (cardPressInBattle() &&
+                       ((portMenuButtons(0, keyGetButtonTrg(0)) | portMenuButtons(1, keyGetButtonTrg(1))) &
+                        (PAD_BUTTON_A | PAD_BUTTON_B)))) {
             sCardLeave = 0;
         }
     }
@@ -1025,16 +1216,54 @@ static void cardFrame(void) {
     }
 }
 
+/* --- the postcard's notice --- */
+
+static void postNoticeFrame(void) {
+    if (sPostNew < 0) {
+        return;
+    }
+    if (!postOn()) {
+        sPostNew = -1;
+        return;
+    }
+    if (sCardAge >= 0 || sCardWait >= 0 || sPendCount > 0) {
+        return; /* (after the chapter's card and pictures) */
+    }
+    if (!fieldSteady()) {
+        if (sPostAge > 0) {
+            sPostNew = -1; /* (a menu, a scene or a door over it: it's in the Journal) */
+            sPostAge = 0;
+        }
+        return;
+    }
+    if (++sPostAge > POST_NOTICE) {
+        sPostNew = -1;
+        sPostAge = 0;
+        return;
+    }
+    if (sPostAge == 1) {
+        printf("[postcards] notice: chapter %d's postcard came\n", sPostNew);
+        fflush(stdout);
+    }
+    portUiPostNoticeIcon("postcard", PORT_UI_AT_TOP, PORT_UI_SOUND | PORT_UI_ENGLISH,
+                         itemDataTable[ITEM_MAILBOX_SP].icon_id,
+                         "A postcard came by Mailbox SP: it's in the Journal's Scrapbook.");
+}
+
 /* --- each frame --- */
 
 static void frameHook(void) {
     const SequenceType seq = seqGetSeq();
-    const int pics = labPics(), numbers = labNumbers();
-    if (!pics && !numbers) {
+    const int pics = labPics(), numbers = labNumbers(), post = postOn();
+    if (!pics && !numbers && !post) {
+        if (sKnown) {
+            bookSave(); /* (all turned off: what was counted since the last save kept) */
+        }
         sKnown = 0;
         sPendCount = 0;
         sCardWait = -1;
         sCardAge = -1;
+        sPostNew = -1;
         return;
     }
     if (seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_LOGO || seq == SEQ_GAME_OVER || !counted()) {
@@ -1047,6 +1276,7 @@ static void frameHook(void) {
         sPendCount = 0;
         sCardWait = -1;
         sCardAge = -1;
+        sPostNew = -1;
         return;
     }
     if (seq != SEQ_GAME && seq != SEQ_BATTLE && seq != SEQ_MAP_CHANGE) {
@@ -1058,6 +1288,7 @@ static void frameHook(void) {
     }
     capFrame();
     cardFrame();
+    postNoticeFrame();
     if (sBook.dirty && seq == SEQ_GAME && !gp->inBattle && ++sTick % 600 == 0) {
         bookSave(); /* every ten seconds or so while it changes */
     }
@@ -1087,9 +1318,10 @@ static const float kPageX[2] = {20.0f, 250.0f};
 typedef struct Leaf {
     int pic;  /* a picture's index in the book, or -1 */
     int card; /* a card's chapter (WHOLE), or -1 */
+    int post; /* a postcard's chapter, or -1 */
 } Leaf;
 
-#define MAX_LEAVES (MAX_PICS + CHAPTERS + 1)
+#define MAX_LEAVES (MAX_PICS + CHAPTERS * 2 + 1)
 static Leaf sLeaves[MAX_LEAVES];
 static int sLeafCount, sCursor, sOpen;
 static int sHub; /* in the Progress book (port/include/port/progress_hub.h): pictures only, no label of its own */
@@ -1114,18 +1346,28 @@ static void build(void) {
             if (sBook.pic[i].chapter == c) {
                 sLeaves[sLeafCount].pic = i;
                 sLeaves[sLeafCount].card = -1;
+                sLeaves[sLeafCount].post = -1;
                 sLeafCount++;
             }
+        }
+        /* (its postcard after its pictures, in the Progress book's Scrapbook too: it is a picture) */
+        if (postOn() && c < 9 && sBook.post[c][0] != '\0' && sLeafCount < MAX_LEAVES) {
+            sLeaves[sLeafCount].pic = -1;
+            sLeaves[sLeafCount].card = -1;
+            sLeaves[sLeafCount].post = c;
+            sLeafCount++;
         }
         if (labNumbers() && !sHub && c < 9 && sBook.ch[c].done && sLeafCount < MAX_LEAVES) {
             sLeaves[sLeafCount].pic = -1;
             sLeaves[sLeafCount].card = c;
+            sLeaves[sLeafCount].post = -1;
             sLeafCount++;
         }
     }
     if (labNumbers() && !sHub && sBook.hw >= STORY_DONE && sLeafCount < MAX_LEAVES) {
         sLeaves[sLeafCount].pic = -1;
         sLeaves[sLeafCount].card = WHOLE;
+        sLeaves[sLeafCount].post = -1;
         sLeafCount++;
     }
     /* (the pictures by when they were taken, within each chapter: the book's order is when each was saved) */
@@ -1208,7 +1450,7 @@ static Tex* texOf(const char* file) {
 }
 
 int portScrapbookJournalEntry(void) {
-    return gp != NULL && (labPics() || labNumbers()) && !portReplayActive();
+    return gp != NULL && (labPics() || labNumbers() || postOn()) && !portReplayActive();
 }
 
 void portScrapbookJournalOpen(struct WindowWork* wp) {
@@ -1227,7 +1469,7 @@ void portScrapbookJournalOpen(struct WindowWork* wp) {
 }
 
 /* a copy of the picture in Pictures (portPhotoFolder), as a screenshot's: Paper Cut Scrapbook <date>.png */
-static void exportPic(const Pic* p) {
+static void exportPic(const char* file) {
     char from[760], to[1200], when[32];
     const char* folder = portPhotoFolder();
     time_t now = time(NULL);
@@ -1241,7 +1483,7 @@ static void exportPic(const Pic* p) {
 #endif
     strftime(when, sizeof(when), "%Y-%m-%d at %H.%M.%S", &tm);
     SDL_CreateDirectory(folder);
-    picPath(p->file, from, sizeof(from));
+    picPath(file, from, sizeof(from));
     snprintf(to, sizeof(to), "%s/Paper Cut Scrapbook %s.png", folder, when);
     for (n = 2; n <= 50 && portPathKind(to) != 0; n++) {
         snprintf(to, sizeof(to), "%s/Paper Cut Scrapbook %s (%d).png", folder, when, n);
@@ -1291,7 +1533,9 @@ int portScrapbookJournalMain(struct WindowWork* wp) {
     {
         /* a click or tap: on the arrows, a spread on; on a leaf, it picked (on the picked picture, A) */
         f32 gx, gy;
-        if (portMenuPoint(&gx, &gy) == 1 && sLeafCount > 0) {
+        /* (on the book only: a click or tap beside it, on the Journal's rows or the touch controls, copies nothing) */
+        if (portMenuPoint(&gx, &gy) == 1 && sLeafCount > 0 && gy <= BOOK_DY + 40.0f && gy >= BOOK_DY - 260.0f &&
+            gx >= BOOK_DX + kPageX[0] - 10.0f && gx <= portUiBookArrowsX(BOOK_DX, BOOK_DY) + 30.0f) {
             if (gx > portUiBookArrowsX(BOOK_DX, BOOK_DY) - 15.0f) { /* (moved in off the touch controls) */
                 wp->buttonRep |= gy > BOOK_DY - 120.0f ? PAD_TRIGGER_L : PAD_TRIGGER_R;
             } else {
@@ -1324,7 +1568,19 @@ int portScrapbookJournalMain(struct WindowWork* wp) {
         }
         if ((wp->buttonTrg & PAD_BUTTON_A) && sLeaves[sCursor].pic >= 0) {
             psndSFXOn(SFX_NAME_WORD(0x20012));
-            exportPic(&sBook.pic[sLeaves[sCursor].pic]);
+            exportPic(sBook.pic[sLeaves[sCursor].pic].file);
+        } else if ((wp->buttonTrg & PAD_BUTTON_A) && sLeaves[sCursor].post >= 0) {
+            psndSFXOn(SFX_NAME_WORD(0x20012));
+            exportPic(sBook.post[sLeaves[sCursor].post]);
+        }
+        if (sLeaves[sCursor].post >= 0 && sCursor != was) {
+            static int sLooked;
+            if (!sLooked) {
+                sLooked = 1;
+                portDiscoverUsed("postcards"); /* (a postcard looked at: it leaves Things to try) */
+            }
+            printf("[postcards] journal: chapter %d's postcard\n", sLeaves[sCursor].post);
+            fflush(stdout);
         }
     }
     if (sCursor != was) {
@@ -1341,12 +1597,92 @@ static void centred(f32 cx, f32 y, f32 s, f32 room, GXColor c, const char* t) {
     text(cx - textW(t, s, room) / 2.0f, y, s, room, c, 0xFF, t);
 }
 
+/* a postcard's stamp: the chapter's Crystal Star, the game's own as the Journal draws it, each in its colour (the
+ * items' icons were one green bolt disc for all seven); the prologue's the Magical Map, the last chapter's the Star
+ * Key (their own icons) */
+static void postStamp(int c, f32 x, f32 y) {
+    if (c >= 1 && c <= 7) {
+        portCrystalStarDisp(c - 1, x, y, 1.3f, 0.0f);
+        return;
+    }
+    winIconInit();
+    winIconSet(itemDataTable[c <= 0 ? ITEM_MAGICAL_MAP : ITEM_STAR_KEY].icon_id, (Vec){x, y, 0.0f},
+               (Vec){0.7f, 0.7f, 0.7f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+}
+
+/* "Greetings from <the chapter's place>!": the place in the game's own words (its Tattle log's area names) */
+static void postGreeting(int c, char* out, size_t size) {
+    static const char* const kArea[9] = {"gor", "hei", "win", "tou", "usu", "muj", "rsh", "moo", "las"};
+    char tag[32], place[96];
+    snprintf(tag, sizeof(tag), "menu_monosiri_%s", kArea[c >= 0 && c < 9 ? c : 0]);
+    gameText(tag, place, sizeof(place));
+    if (place[0] == '\0') {
+        chapterLabel(c, place, sizeof(place));
+    }
+    snprintf(out, size, portTrGame("Greetings from %s!"), place);
+}
+
+/* a postcard on a page: the chapter's name over it; the game's white window as its card, the picture on it, the
+ * chapter's item as its stamp in the corner, the greeting under the picture */
+static void postDisp(int c, f32 px, f32 py, int picked) {
+    const GXColor ink = {0x20, 0x18, 0x10, 0xFF}, head = {0x90, 0x28, 0x20, 0xFF};
+    const GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
+    Tex* t = texOf(sBook.post[c]);
+    const f32 cw = PAGE_W - 8.0f, pw = cw - 20.0f;
+    const f32 ph = t != NULL ? pw * (f32)t->h / (f32)t->w : pw * 9.0f / 16.0f;
+    const f32 room = cw - 16.0f;
+    char buf[160], greet[160], line2[160];
+    f32 ch;
+    int split = -1;
+    const f32 cx = px + 4.0f, cy = py - 30.0f;
+    /* the greeting at 0.55, never squeezed: when it is wider than the card, two lines broken at the space
+       nearest its middle (one squeezed line was narrower than the other cards' captions) */
+    postGreeting(c, greet, sizeof(greet));
+    line2[0] = '\0';
+    if ((f32)FontGetMessageWidth(greet) * 0.55f > room) {
+        const int len = (int)strlen(greet);
+        int i;
+        for (i = 0; i < len; i++) {
+            if (greet[i] == ' ' && (split < 0 || abs(i - len / 2) < abs(split - len / 2))) {
+                split = i;
+            }
+        }
+        if (split > 0) {
+            snprintf(line2, sizeof(line2), "%s", greet + split + 1);
+            greet[split] = '\0';
+        }
+    }
+    ch = ph + 46.0f + (line2[0] != '\0' ? 14.0f : 0.0f);
+    chapterLabel(c, buf, sizeof(buf));
+    centred(px + PAGE_W / 2.0f, py - 8.0f, 0.7f, PAGE_W, head, buf);
+    portUiWindow(cx, cy, cw, ch, 0xFFFFFFFFu, 1.0f, 0.0f); /* (the game's white window: port/include/port/ui_kit.h) */
+    if (t != NULL) {
+        picture(&t->obj, cx + 10.0f, cy - 10.0f, pw, ph, white);
+    } else {
+        portUiFlat(cx + 10.0f, cy - 10.0f, pw, ph, 0xD8D0C0FFu, 2.0f); /* (not read yet) */
+    }
+    postStamp(c, cx + cw - 22.0f, cy - 24.0f);
+    if (line2[0] != '\0') {
+        centred(cx + cw / 2.0f, cy - 10.0f - ph - 8.0f, 0.55f, room, ink, greet);
+        centred(cx + cw / 2.0f, cy - 10.0f - ph - 22.0f, 0.55f, room, ink, line2);
+    } else {
+        centred(cx + cw / 2.0f, cy - 10.0f - ph - 10.0f, 0.55f, room, ink, greet);
+    }
+    if (picked) {
+        portUiCursor(cx - 6.0f, cy - ch / 2.0f);
+    }
+}
+
 static void leafDisp(const Leaf* l, f32 px, f32 py, int picked) {
     const GXColor ink = {0x20, 0x18, 0x10, 0xFF}, head = {0x90, 0x28, 0x20, 0xFF};
     const GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
     char buf[160];
     /* the picked leaf: the game's hand pointing at it (the kit's cursor, as the Journal's own lists show theirs),
        a picture's print the kit's chosen tile; nothing hand-drawn */
+    if (l->post >= 0) {
+        postDisp(l->post, px, py, picked);
+        return;
+    }
     if (l->card >= 0) {
         const f32 s = PAGE_W / CARD_W;
         cardDraw(l->card, px, py - 30.0f, s, 0xFF, 1);
@@ -1429,7 +1765,7 @@ const char* portScrapbookJournalMsg(const char* tag) {
                       sizeof(sHelp));
     } else if (strcmp(tag, "pc_menu_scrapbook_said") == 0) {
         portPauseWrap(sSaid, sHelp, sizeof(sHelp));
-    } else if (sLeafCount > 0 && sCursor < sLeafCount && sLeaves[sCursor].pic >= 0) {
+    } else if (sLeafCount > 0 && sCursor < sLeafCount && (sLeaves[sCursor].pic >= 0 || sLeaves[sCursor].post >= 0)) {
         portPauseWrap(portTrGame("{L}{R}: turn the page. {A}: a copy to Pictures."), sHelp, sizeof(sHelp));
     } else {
         portPauseWrap(portTrGame("{L}{R}: turn the page."), sHelp, sizeof(sHelp));

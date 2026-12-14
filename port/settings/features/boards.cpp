@@ -87,9 +87,37 @@ struct Board {
 std::mutex sLock;
 Board sBoards[PORT_BOARD_COUNT];
 
-// the boards offered: the roguelike's daily run (the last) only while its Lab is on (port/include/port/labs.h)
+// the boards offered: the roguelike's daily run and the boards after it only while its Lab is on
+// (port/include/port/labs.h); the chapters' with their setting and the Playbill's Lab (port/include/port/side_jobs.h)
+bool boardShown(int board) {
+  if (portBoardChapter(board) > 0) {
+    const int* v = portSettingsFind("chapter_boards");
+    return (v == nullptr || *v != 0) && portLabOn("chapters2");
+  }
+  return board < PORT_BOARD_ROGUE || portLabOn("rogue");
+}
 int boardCount() {
-  return portLabOn("rogue") ? PORT_BOARD_COUNT : PORT_BOARD_ROGUE;
+  int n = 0;
+  for (int b = 0; b < PORT_BOARD_COUNT; b++) {
+    n += boardShown(b);
+  }
+  return n;
+}
+// the n-th board offered, and a board's place among them (0 for one not offered)
+int boardAt(int n) {
+  for (int b = 0; b < PORT_BOARD_COUNT; b++) {
+    if (boardShown(b) && n-- == 0) {
+      return b;
+    }
+  }
+  return 0;
+}
+int boardPlace(int board) {
+  int n = 0;
+  for (int b = 0; b < board && b < PORT_BOARD_COUNT; b++) {
+    n += boardShown(b);
+  }
+  return boardShown(board) ? n : 0;
 }
 std::string sNews; // the last upload's, download's or check's answer (UTF-8, shown under the board)
 bool sBusy;        // an upload or a download under way
@@ -142,6 +170,11 @@ const char* recordHint(int board) {
     return "The game starts again from where you are, recording, and today's roguelike run starts in the field "
            "(controller or keyboard picks: the pointer isn't recorded). The deepest floor ranks first, then the "
            "fastest. Then check and upload it below.";
+  }
+  if (portBoardChapter(board) > 0) {
+    return "The game starts again from where you are, recording, and this chapter starts on the Stage kit, the same "
+           "for everyone; the clock stops at the chapter's end. Needs the story finished. Then check and upload it "
+           "below.";
   }
   if (board >= PORT_BOARD_RUSH2_NORMAL && board <= PORT_BOARD_RUSH2_EXPERT) {
     return "The game starts again from where you are, recording, and the remixed boss rush starts in the field at this "
@@ -376,7 +409,7 @@ void download(int board, std::string id, bool race) {
   const std::string dir = replayDir() + "/boards";
   SDL_CreateDirectory(dir.c_str());
   const std::string path = dir + "/" + boardKey(board) + "-" + id + ".pcreplay";
-  if (!SDL_SaveFile(path.c_str(), bytes.data(), bytes.size())) {
+  if (!portfile::writeAll(path, bytes.data(), bytes.size())) {
     newsFor(&sWatchSaid, "The replay couldn't be saved.");
     return;
   }
@@ -599,12 +632,13 @@ void section(int inGame) {
   }
   // the board
   const char* names[PORT_BOARD_COUNT];
-  for (int i = 0; i < PORT_BOARD_COUNT; i++) {
-    names[i] = portTr(portBoardTitle(i));
+  for (int i = 0; i < boardCount(); i++) {
+    names[i] = portTr(portBoardTitle(boardAt(i)));
   }
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
-  ImGui::Combo(portTrLabel("Board##boards"), &sPicked, names, boardCount());
-  sPicked = std::clamp(sPicked, 0, boardCount() - 1);
+  int place = boardPlace(sPicked);
+  ImGui::Combo(portTrLabel("Board##boards"), &place, names, boardCount());
+  sPicked = boardAt(std::clamp(place, 0, boardCount() - 1));
   if (!sOpened[sPicked]) {
     sOpened[sPicked] = true;
     refreshBoard(sPicked); // (as it's first shown, and on Refresh: never polled)
@@ -817,7 +851,7 @@ int boardRows(PortPauseRow* out, int max) {
                             kRowBoard, PORT_PAUSE_ROW_DIM);
     return n;
   }
-  sPicked = std::clamp(sPicked, 0, boardCount() - 1);
+  sPicked = boardAt(boardPlace(sPicked));
   if (!sFormOpened[sPicked]) {
     sFormOpened[sPicked] = true;
     refreshBoard(sPicked); // (as it's first shown, and on the board's page: never polled)
@@ -898,7 +932,7 @@ int boardRows(PortPauseRow* out, int max) {
 const char* boardAct(int id, int dir) {
   const int step = dir < 0 ? -1 : 1;
   if (id == kRowBoard && !relayHttps().empty()) {
-    sPicked = (sPicked + step + boardCount()) % boardCount();
+    sPicked = boardAt((boardPlace(sPicked) + step + boardCount()) % boardCount());
     sWatchPick = sRunPick = 0;
     return nullptr;
   }
@@ -977,6 +1011,24 @@ const char* boardAct(int id, int dir) {
 
 const PortPauseForm kBoardForm = {"Modes", "Leaderboards", boardRows, boardAct, PORT_PAUSE_FORM_OWN};
 
+// the Playbill's "Race the best ghost" (port/include/port/boards.h): the board fetched again, its first run's
+// replay downloaded, then raced as the page's Race its ghost does (overlay starts it on the main thread)
+void raceBest(int board) {
+  fetchBoard(board, relayHttps() + "/board?" + query(board));
+  std::string id;
+  {
+    std::lock_guard<std::mutex> lock(sLock);
+    if (!sBoards[board].entries.empty()) {
+      id = sBoards[board].entries[0].id;
+    }
+  }
+  if (id.empty()) {
+    newsFor(&sWatchSaid, "No run is on this chapter's board yet: record one and be the first.");
+    return;
+  }
+  download(board, id, true);
+}
+
 struct Register {
   Register() {
     portPauseAddForm(&kBoardForm);
@@ -988,3 +1040,39 @@ struct Register {
 } sRegister;
 
 } // namespace
+
+extern "C" int portBoardsRaceBest(int board, const char** why) {
+  if (board < 0 || board >= PORT_BOARD_COUNT || !boardShown(board)) {
+    *why = "Chapter boards are off: Settings, Modes, Story.";
+    return 0;
+  }
+  if (relayHttps().empty()) {
+    *why = "Leaderboards need the online relay, which this build has none of.";
+    return 0;
+  }
+  if (!portLabOn("ghost_races")) {
+    *why = "Ghost races are off.";
+    return 0;
+  }
+  if (!portReplayCanRestart()) {
+    *why = "The game can't start again here to race it.";
+    return 0;
+  }
+  {
+    std::lock_guard<std::mutex> lock(sLock);
+    if (sBusy) {
+      *why = "The board is busy: try again in a moment.";
+      return 0;
+    }
+    sBusy = true;
+    sWatchSaid = nullptr;
+  }
+  portDetach(raceBest, board);
+  return 1;
+}
+
+// the last word on a race asked for (English, or NULL): the Playbill's help says it
+extern "C" const char* portBoardsRaceSaid(void) {
+  std::lock_guard<std::mutex> lock(sLock);
+  return sWatchSaid;
+}

@@ -29,8 +29,8 @@
  * a scene only (Bowser's Castle from outside, kpa_00; the Rawk Hawk scene, kpa_07; the opening
  * boat and Rogueport's harbour scene).
  *
- * For now the list has Mario's house only: Bowser's places are kept in the code but off the list (their
- * entry's "listed" in special_places_pc.c), as a visit there left the player without control.
+ * The list is Mario's house always; Bowser's places, Peach's rooms and the story's other rooms each come with their own
+ * setting (special_bowser, special_peach, special_more), on by default (special_places_pc.c's kPlaces).
  *
  * Plain C, every build. */
 
@@ -93,8 +93,8 @@ int portEvtSpecialPipe(struct EventEntry* event, int isFirstCall);
 /* CALL(portEvtSpecialBack): a visit's way back now (Bowser's hall's far door) */
 int portEvtSpecialBack(struct EventEntry* event, int isFirstCall);
 
-/* The cannon to the Moon after the ending (GitHub #77; "The cannon to the Moon after the ending", Enhancements,
- * Field, Experimental: the Lab moon_cannon): once the game is beaten, Fahr Outpost's mayor (bom_01) offers the
+/* The cannon to the Moon after the ending (GitHub #77; the setting moon_cannon, off by default, set by Extras > After
+ * the story's After-the-story touches): once the game is beaten, Fahr Outpost's mayor (bom_01) offers the
  * cannon again, and its flight (moo_03) lands on the Moon's first crater (moo_00, in from the west road) instead
  * of the story's crash. No save word changes: the story value is never touched.
  * CALL(portEvtMoonCannonOn, LW(n)): LW(n) = 1 when it is offered (the setting on, the story after the ending);
@@ -102,8 +102,8 @@ int portEvtSpecialBack(struct EventEntry* event, int isFirstCall);
 int portEvtMoonCannonOn(struct EventEntry* event, int isFirstCall);
 int portEvtMoonCannonText(struct EventEntry* event, int isFirstCall);
 
-/* Mario's top bunk (GitHub #81; "Rest in Mario's top bunk", Enhancements, Field, Experimental: the Lab
- * mario_bunk): on a Special places visit to Mario's house, {A} at the bunk bed asks, and a yes plays an inn's rest
+/* Mario's top bunk (GitHub #81; the setting mario_bunk, on by default, set by Helpers > Travel and maps' More
+ * Special places): on a Special places visit to Mario's house, {A} at the bunk bed asks, and a yes plays an inn's rest
  * on the top bunk (HP, FP and the partners restored). Only on a visit: the story's own scenes there are untouched.
  * CALL(portEvtBunkOn, LW(n)): 1 when the bunk is offered; CALL(portEvtBunkText, 0|1, LW(n)): the question or its
  * answers; CALL(portEvtBunkLie, FLOAT(deg)): Mario flat, facing deg, until the script deletes it (FLOAT(-1): up). */

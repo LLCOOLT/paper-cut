@@ -20,6 +20,7 @@
 #include "port/pause_forms.h"
 #include "port/pause_notes.h"
 #include "port/pause_settings.h"
+#include "port/play_together.h" /* the Relay row: a relay playthrough's record */
 #include "port/platform.h"
 #include "port/pm64_media.h"
 #include "port/cards_journey.h"
@@ -220,9 +221,9 @@ void portJournalSistersDisp(struct WindowWork* wp, float x, float y, int cur, co
 
 /* --- Notes --- */
 
-enum { N_QUESTS, N_NEXT, N_TRACKER, N_SWITCH, N_YOURS, N_LOG, N_JUKEBOX, N_ROWS };
+enum { N_QUESTS, N_NEXT, N_TRACKER, N_SWITCH, N_YOURS, N_LOG, N_JUKEBOX, N_RELAY, N_ROWS };
 static const char* const kRowName[N_ROWS] = {"Quests",        "Where next?", "Tracker", "Paper notes",
-                                             "Your notes...", "Message log", "Jukebox"};
+                                             "Your notes...", "Message log", "Jukebox", "Relay record"};
 /* a row's name as it is drawn: without the dots of one that opens a page (no dots on labels; the
    English name and the 12 languages keep theirs) */
 static const char* rowNameDrawn(int r) {
@@ -241,7 +242,7 @@ static const char* rowNameDrawn(int r) {
 }
 /* (the tests' log's names: no dots, no question mark) */
 static const char* const kRowLog[N_ROWS] = {"Quests",     "Where next",  "Tracker", "Paper notes",
-                                            "Your notes", "Message log", "Jukebox"};
+                                            "Your notes", "Message log", "Jukebox", "Relay"};
 static const char* const kRowNote[N_ROWS] = {
     "Your quests and map pins.",
     "Where the story goes next.",
@@ -250,6 +251,7 @@ static const char* const kRowNote[N_ROWS] = {
     "Leave a note where Mario stands for other players, and rate the ones they left in this room.",
     "The last 200 pages of the message windows, to read again at your own pace: newest at the bottom.",
     "Play the music heard on this file.",
+    "Who played each chapter of this file in a relay, their time and their best fight.",
 };
 
 enum { SUB_LIST, SUB_QUESTS, SUB_TRACKER, SUB_YOURS, SUB_PAGE };
@@ -260,7 +262,7 @@ static int sSide, sLogged = -1;
 static u32 sOpenedAt; /* the frame the book was opened (listMain: that click is the Journal's) */
 
 #define ROW_TOP 38.0f
-#define ROW_H 29.0f
+#define ROW_H 26.0f /* (29 for seven rows; eight since the Relay row) */
 /* the right page's own row (the Paper notes switch) and the hint's line, under the row's description */
 #define RIGHT_ROW_Y 132.0f
 /* the book's pages for the pointer: the left page's span, the right page's, and the book's height */
@@ -342,6 +344,13 @@ static const char* rowWhyNot(int r) {
             return "The Jukebox is off. Turn it on in Settings.";
         }
         return formOf("Tracks") != NULL ? NULL : "Not available now.";
+    case N_RELAY: {
+        char text[8];
+        if (!portRelayOn()) {
+            return "Relay playthrough is off. Turn it on in Settings, Saves.";
+        }
+        return portRelayJournalText(text, (int)sizeof(text)) > 0 ? NULL : "No part of the relay played on this file yet.";
+    }
     default:
         return NULL;
     }
@@ -523,6 +532,11 @@ static int rowAt(f32 gy) {
     return -1;
 }
 
+int portJournalBooksOn(void) {
+    const int* v = portSettingsDeclare("journal_books", 1, 0, 1);
+    return v == NULL || *v != 0;
+}
+
 int portJournalNotesEntry(void) {
     return gp != NULL;
 }
@@ -693,8 +707,10 @@ static void listHelp(WindowWork* wp) {
         help2(wp, rowWhyNot(sRow), "{B}: back.");
     } else {
         help2(wp, kRowNote[sRow],
-              sRow == N_SWITCH ? "Left and right, or {A}: on and off."
-                               : sRow == N_NEXT ? "{A}: ask. {B}: back." : "{A}: open. {B}: back.");
+              sRow == N_SWITCH  ? "Left and right, or {A}: on and off."
+              : sRow == N_NEXT  ? "{A}: ask. {B}: back."
+              : sRow == N_RELAY ? "{B}: back."
+                                : "{A}: open. {B}: back.");
     }
 }
 
@@ -868,8 +884,8 @@ int portJournalNotesMain(struct WindowWork* wp) {
 }
 
 static int rowIcon(int r) {
-    static const int kItem[N_ROWS] = {ITEM_MAILBOX_SP,   ITEM_MAGICAL_MAP, ITEM_STAR_PIECE, ITEM_RAGGED_DIARY,
-                                      ITEM_RAGGED_DIARY, ITEM_MAILBOX_SP,  ITEM_ATTACK_FX_R};
+    static const int kItem[N_ROWS] = {ITEM_MAILBOX_SP,   ITEM_MAGICAL_MAP, ITEM_STAR_PIECE,  ITEM_RAGGED_DIARY,
+                                      ITEM_RAGGED_DIARY, ITEM_MAILBOX_SP,  ITEM_ATTACK_FX_R, ITEM_TRAIN_TICKET};
     return (int)itemDataTable[kItem[r]].icon_id;
 }
 
@@ -901,6 +917,11 @@ static void rightDisp(f32 bx, f32 by) {
         if (sSide) {
             portUiCursor(rx - 4.0f, y - 7.0f);
         }
+    } else if (sRow == N_RELAY) {
+        /* the relay's record: a line a part, the newest last */
+        static char sRelay[1200];
+        portRelayJournalText(sRelay, (int)sizeof(sRelay));
+        portUiText(rx, by - 42.0f - (f32)lines * 13.0f - 10.0f, 0.48f, INK, PORT_UI_LEFT, PAGE_W, sRelay);
     } else if (sRow == N_NEXT && sSide && sHint) {
         /* the hint, asked: its line (wrapped for the help box) wrapped again to the page */
         const char* said = portJournalHintMsg("pc_menu_hint");

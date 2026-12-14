@@ -33,6 +33,10 @@
  *   Riverside Station or the Grotto's wave run). A room he has been in with
  *   no way in on his record (one from before the entrances were kept) has
  *   its first way in, as a seeded hub has.
+ * To or from Poshley Heights (from STORY_STG6_56_ROGUEPORT_STATION on, when the ride works both ways) the trip is the
+ * game's own train ride: the train pulls into Poshley Heights under its title card, or into Rogueport Station with
+ * Mario stepping out, and he goes on to the room asked for once he has his controls (portTravelRide: the Journal's
+ * map names it, "The Excess Express"). The cars and Riverside's platform stay unreachable.
  * The trip waits for a scene or a battle to end (online: a shared one); it is
  * dropped at the title or a Game Over. In a replay (recorded or played) it is
  * off, so a playback stays as it was recorded. Online, fast_travel stays each
@@ -64,12 +68,21 @@ int portTravelStoryLets(const char* map);
 /* Mario has been in the room (or its story says so) / knows the way in (portAreaExits' index). */
 int portTravelRoomKnown(int room);
 int portTravelWayKnown(int exit);
+/* "The Excess Express" (English, for portTrGame) when a trip to the room from where Mario is goes as the game's own
+ * train ride (Poshley Heights, from chapter 6's return on: fast_travel_pc.c, the train), else NULL. */
+const char* portTravelRide(int room);
 /* The room's first way in (portAreaExits' index; the warp list's safe spawn), or -1. */
 int portTravelFirstWay(int room);
 /* Asks for the trip (both refusals checked); NULL when it's on its way, else why not. */
 const char* portTravelRequest(int exit);
+/* A trip asked for and not made yet (or its train ride under way): the Journal's map music leaves the place's track
+ * playing into it (niceties_pc.c), not the room's brought back for a moment. */
+int portTravelPending(void);
 /* gameplus_pc.c, each frame: a trip asked for, made once the field is free. */
 void portTravelFrame(void);
+/* DEMOPadRead, each pad read: the travel sweep's walk probe holds controller 1's stick ($TTYD_TRAVEL_SWEEP_WALK). */
+struct PADStatus;
+void portTravelSweepPad(struct PADStatus* pads);
 
 #ifdef __cplusplus
 }

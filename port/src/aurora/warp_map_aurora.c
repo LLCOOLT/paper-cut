@@ -27,12 +27,15 @@
 #include "port/fast_travel.h"
 #include "port/menu_crawl.h"
 #include "port/menu_tap.h"
+#include "port/niceties.h"
 #include "port/pause_forms.h"
 #include "port/pause_settings.h"
 #include "port/platform.h"
+#include "port/pm64_media.h"
 #include "port/practice_more.h"
 #include "port/practice_tools.h"
 #include "port/replay.h"
+#include "port/screening.h"
 #include "port/room_thumbs.h"
 #include "port/special_places.h"
 #include "port/statesync.h"
@@ -298,6 +301,8 @@ static int sTravel;                    /* fast travel's (the Journal's map): Mar
 #define SPECIAL_MAX 40
 #define SP_SHOWN 8 /* (rows on the screen at once; the list scrolls, its place shown as "1-8/21") */
 static int sSpecial[SPECIAL_MAX], sSpecialCount, sSpecialCur, sSpecialTop;
+#define SP_SCREENING -3 /* a row of sSpecial's: the screening room (-1: the way back) */
+#define SP_HAVEN -4     /* and Star Haven, once Mario has been (pm64_haven_aurora.c) */
 #define SP_W 340.0f
 #define SP_X (-SP_W / 2.0f)
 #define SP_TOP (PANEL_TOP - 24.0f)
@@ -1128,7 +1133,11 @@ static int wmMain(WindowWork* wp) {
     if (sLevel == LEVEL_SPECIAL) {
         if (click || (wp->buttonTrg & PAD_BUTTON_A)) {
             const int place = sSpecialCount > 0 ? sSpecial[sSpecialCur] : -2;
-            sMessage = place == -1 ? portSpecialLeave() : place >= 0 ? portSpecialRequest(place) : "Not seen in the story yet.";
+            const char* why = NULL;
+            sMessage = place == -1 ? portSpecialLeave() : place >= 0 ? portSpecialRequest(place)
+                     : place == SP_SCREENING ? (portScreeningRoomVisit(&why) ? NULL : why)
+                     : place == SP_HAVEN     ? portPm64HavenTravel()
+                                             : "Not seen in the story yet.";
             if (sMessage == NULL) {
                 psndSFXOn((const char*)0x20012);
                 wmFree();
@@ -1222,9 +1231,29 @@ static void saidWhy(const char* why) {
     }
 }
 
+/* "The Excess Express. " ahead of a hint, when a trip to the room goes as the game's own train ride (Poshley Heights,
+   fast_travel_pc.c): the game's name for it, already in every language */
+static const char* rideHint(int room, const char* hint, char* out, size_t size) {
+    const char* ride = portTravelRide(room);
+    if (ride == NULL) {
+        return hint;
+    }
+    snprintf(out, size, "%s. %s", portTrGame(ride), hint);
+    {
+        static char last[96];
+        if (strcmp(last, out) != 0) { /* (tests: said once as it is shown) */
+            snprintf(last, sizeof(last), "%s", out);
+            printf("[warpmap] ride shown: %s\n", out);
+            fflush(stdout);
+        }
+    }
+    return out;
+}
+
 static const char* wmHelp(void) {
     const char* t;
     char line[384];
+    char ride[384];
     saidWhy(NULL);
     if (sMessage != NULL) {
         saidWhy(sMessage);
@@ -1262,7 +1291,8 @@ static const char* wmHelp(void) {
             saidWhy(why);
             snprintf(line, sizeof(line), "%s %s", portTrGame(why), portTrGame("{B}: the map."));
         } else {
-            snprintf(line, sizeof(line), "%s", portTrGame("{A}: this room's ways in. {B}: the map."));
+            snprintf(line, sizeof(line), "%s",
+                     rideHint(room, portTrGame("{A}: this room's ways in. {B}: the map."), ride, sizeof(ride)));
         }
         t = line;
     } else if (sTravel && sLevel == LEVEL_AREA) {
@@ -1273,7 +1303,10 @@ static const char* wmHelp(void) {
         snprintf(line, sizeof(line), "%s %s", portTrGame(portTravelDepartRefusal()), portTrGame("{B}: the map."));
         t = line;
     } else if (sTravel) {
-        t = portTrGame("{A}: travel there. {B}: back.");
+        /* (the ways of the picked room; on the world map, Poshley Heights' pin is its station's) */
+        const int room = sLevel == LEVEL_WORLD ? (sPin >= 0 && sPin < PINS && strcmp(kPins[sPin].area, "pik") == 0 ? portAreaRoomFind("pik_00") : -1)
+                                                : (sRoomCount > 0 ? sRooms[sRoom] : -1);
+        t = rideHint(room, portTrGame("{A}: travel there. {B}: back."), ride, sizeof(ride));
     } else if (sLevel == LEVEL_WAYS && warpWhy() != NULL) {
         /* Practice's warp: why it can't go now, as the way is picked */
         saidWhy(warpWhy());
@@ -1446,10 +1479,14 @@ static void travelSide(WindowWork* wp, f32 x, f32 y) {
         pinName(sPin, name, sizeof(name));
         textMid(sx + SNAP_W / 2.0f, sy - 18.0f, SNAP_W - 14.0f, 0.62f, kHeading, name);
         roomLabel(map, line, sizeof(line));
-        textMid(sx + SNAP_W / 2.0f, sy - 40.0f, SNAP_W - 14.0f, 0.62f, kBlack, line);
+        /* (with the foot's strip below, the lines step up over it: "No picture yet" was drawn under "Mario is
+           here.") */
+        textMid(sx + SNAP_W / 2.0f, sy - ((here || shut != NULL) ? 37.0f : 40.0f), SNAP_W - 14.0f, 0.62f, kBlack,
+                line);
         snprintf(line, sizeof(line), "%s", portTrGame(seen ? "No picture yet" : "Not visited yet"));
         plain(line);
-        textMid(sx + SNAP_W / 2.0f, sy - 66.0f, SNAP_W - 14.0f, 0.55f, kGrey, line);
+        textMid(sx + SNAP_W / 2.0f, sy - ((here || shut != NULL) ? 56.0f : 66.0f), SNAP_W - 14.0f, 0.55f, kGrey,
+                line);
     }
     /* across its foot: Mario is here, or that it can't be gone to now */
     if (here || shut != NULL) {
@@ -1516,7 +1553,9 @@ static void waysDisp(WindowWork* wp, f32 x, f32 y) {
 static const char* specialName(int k, char* out, size_t size) {
     const int place = sSpecial[k];
     snprintf(out, size, "%s",
-             place < 0 ? portTrGame("Back to where you came from")
+             place == SP_SCREENING ? portTrGame("The screening room")
+             : place == SP_HAVEN   ? portTrGame("Star Haven")
+             : place < 0 ? portTrGame("Back to where you came from")
              : place == 0 ? portTrGameNoPlayAs(portSpecialName(place))
                           : portTrGame(portSpecialName(place)));
     plain(out);
@@ -1697,6 +1736,16 @@ int portTravelRoomAt(const char* map, float* gx, float* gy) {
     return 0;
 }
 
+int portTravelWayAt(int row, float* gx, float* gy) {
+    if (!sTravel || sLevel != LEVEL_WAYS || row < sWayTop || row >= sWayCount + SAFE_ROWS ||
+        row >= sWayTop + WAYS_SHOWN) {
+        return 0;
+    }
+    *gx = waysX() + WAYS_W / 2.0f;
+    *gy = WAYS_TOP - 40.0f - (row - sWayTop) * WAY_STEP - WAY_STEP / 2.0f;
+    return 1;
+}
+
 int portTravelJournalMain(WindowWork* wp) {
     static char sTag[32];
     unsigned h = 5381;
@@ -1726,6 +1775,10 @@ void portTravelJournalDisp(WindowWork* wp, float x, float y) {
     }
 }
 
+int portTravelJournalCoversMap(void) {
+    return !(sTravel && sLevel == LEVEL_SPECIAL);
+}
+
 /* --- the special places (port/include/port/special_places.h): {X} on the Journal's map, or its tab --- */
 
 static void specialBuild(void) {
@@ -1740,6 +1793,12 @@ static void specialBuild(void) {
         if (portSpecialSeen(i)) {
             sSpecial[sSpecialCount++] = i;
         }
+    }
+    if (portPm64HavenTravelShown() && sSpecialCount < SPECIAL_MAX) {
+        sSpecial[sSpecialCount++] = SP_HAVEN; /* (Star Haven's second way in, after the plaza's pipe) */
+    }
+    if (portScreeningOn() && sSpecialCount < SPECIAL_MAX) {
+        sSpecial[sSpecialCount++] = SP_SCREENING; /* (the screening room's second way in: port/screening.h) */
     }
 }
 
@@ -1760,7 +1819,7 @@ int portTravelJournalSpecialShown(void) {
             return 1;
         }
     }
-    return portSpecialVisiting() >= 0;
+    return portSpecialVisiting() >= 0 || portScreeningOn() || portPm64HavenTravelShown();
 }
 
 int portTravelJournalSpecialHit(float gx, float gy) {
@@ -1794,6 +1853,69 @@ int portTravelJournalSpecial(WindowWork* wp) {
     printf("[special] list: %d rows\n", sSpecialCount);
     fflush(stdout);
     pointAt(wp);
+    return 1;
+}
+
+/* --- Warp home (port/include/port/niceties.h): {Z} on the Journal's map, or its key, for Rogueport's plaza --- */
+
+/* the key: at the map's foot, between the special places' key and the pin's */
+#define HOME_X (-28.0f)
+#define HOME_W 134.0f
+#define HOME_SAY 150u /* frames a refusal stays on the keys */
+
+static const char* sHomeWhy;
+static unsigned sHomeWhyAt;
+
+int portTravelJournalHomeShown(void) {
+    return portTravelOn() && !portConsoleAccurate() && !gPortCompanionMenu && portTravelHomeOn();
+}
+
+int portTravelJournalHomeHit(float gx, float gy) {
+    return portTravelJournalHomeShown() && gx >= HOME_X && gx <= HOME_X + HOME_W && gy <= TAB_TOP &&
+           gy >= TAB_TOP - TAB_H;
+}
+
+void portTravelJournalHomeKey(WindowWork* wp, float x, float y) {
+    char line[160];
+    (void)wp;
+    if (!portTravelJournalHomeShown()) {
+        return;
+    }
+    if (sHomeWhy != NULL && VIGetRetraceCount() - sHomeWhyAt < HOME_SAY) {
+        /* why not, over the keys' line for a moment */
+        const f32 w = -TAB_X * 2.0f;
+        portUiKey(x + TAB_X, y + TAB_TOP, w, TAB_H, 0, 0xFF);
+        snprintf(line, sizeof(line), "%s", portTrGame(sHomeWhy));
+        plain(line);
+        textMid(x, y + TAB_TOP - 4.0f, w - 16.0f, 0.6f, kBlack, line);
+        return;
+    }
+    sHomeWhy = NULL;
+    portUiKey(x + HOME_X, y + TAB_TOP, HOME_W, TAB_H, 0, 0xFF);
+    snprintf(line, sizeof(line), "{Z} %s", portTrGame("Rogueport"));
+    textMid(x + HOME_X + HOME_W / 2.0f, y + TAB_TOP - 4.0f, HOME_W - 14.0f, 0.6f, kBlack, line);
+}
+
+int portTravelJournalHome(WindowWork* wp) {
+    const int room = portAreaRoomFind("gor_01");
+    const char* why;
+    (void)wp;
+    if (!portTravelJournalHomeShown()) {
+        return 0;
+    }
+    why = room >= 0 ? portTravelRequest(portTravelFirstWay(room)) : "Mario hasn't been here yet.";
+    if (why != NULL) {
+        printf("[travel] home: refused: %s\n", why);
+        fflush(stdout);
+        sHomeWhy = why;
+        sHomeWhyAt = VIGetRetraceCount();
+        psndSFXOn((const char*)0x20014); /* the buzzer */
+        return 0;
+    }
+    printf("[travel] home: asked (gor_01)\n");
+    fflush(stdout);
+    sHomeWhy = NULL;
+    psndSFXOn((const char*)0x20012);
     return 1;
 }
 

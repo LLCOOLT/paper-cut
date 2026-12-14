@@ -56,20 +56,28 @@ typedef struct Requester {
 } Requester;
 
 #define TOAD "\x83\x4C\x83\x6D\x83\x73\x83\x49"     /* キノピオ */
-#define TOADETTE "\x83\x4C\x83\x6D\x83\x73\x83\x52" /* キノピコ */
+/* (キノピオ女, npc_data.c's own tribe for c_kinopiko: キノピコ is none, so evt_npc_set_tribe read NULL and the game
+   crashed as a Toadette's Trouble was taken, placement rows place_req_*_toadette) */
+#define TOADETTE "\x83\x4C\x83\x6D\x83\x73\x83\x49\x8F\x97" /* キノピオ女 */
 #define BOO "\x83\x65\x83\x8C\x83\x54"              /* テレサ */
 #define PIANTA "\x83\x7D\x83\x74\x83\x42\x83\x41"   /* マフィア */
 
-/* beside the spots Paper Cut's other townsfolk stand on (postgame_more_aurora.c, battlex_aurora.c) */
+/* 90 or more from Paper Cut's other townsfolk (postgame_more_aurora.c's readers, battlex_aurora.c's merchant, the
+ * newsletter's editor) and the game's own people: at 45 from them each stood in the other's talk, and the Pianta
+ * stood on Don Pianta himself at his desk (placement rows, tests/port/testpass/place_*.json); the Toadettes out in the
+ * open (Rogueport's by the fence's skulls and the merchant was lost among them, and nearer the steps the Goomba pacing
+ * z 390 walked into her talk; Petalburg's at -60 120 stood in the stream's bed under the bridge, and
+ * at 260 160 behind the front fence's posts) */
 static const Requester kRequesters[] = {
-    {"A Toad in Rogueport", "c_kinopio", TOAD, "KNP_S_1", "gor_01", 245, 0, 160},
-    {"A Toadette in Rogueport", "c_kinopiko", TOADETTE, "KNF_S_1", "gor_01", -190, 0, 160},
-    {"A Toad in Petalburg", "c_kinopio", TOAD, "KNP_S_1", "nok_00", 105, 0, 120},
-    {"A Toadette in Petalburg", "c_kinopiko", TOADETTE, "KNF_S_1", "nok_00", 15, 0, 120},
-    {"A Toad in Glitzville", "c_kinopio", TOAD, "KNP_S_1", "tou_01", -205, 0, 160},
-    {"A Toad in Twilight Town", "c_kinopio", TOAD, "KNP_S_1", "usu_00", 105, 0, 120},
-    {"A Boo in Creepy Steeple", "c_teresa", BOO, "S_1", "jin_00", 105, 20, 40},
-    {"A Pianta in the Pianta Parlor", "c_m_buka", PIANTA, "S_1", "gor_03", -195, 155, -80},
+    {"A Toad in Rogueport", "c_kinopio", TOAD, "KNP_S_1", "gor_01", 300, 0, 330},
+    {"A Toadette in Rogueport", "c_kinopiko", TOADETTE, "KNF_S_1", "gor_01", -430, 0, 250},
+    /* (Petalburg's Toad at 150 0 150 stood in one line with Koopa C toward the camera, the stand check, 12-05) */
+    {"A Toad in Petalburg", "c_kinopio", TOAD, "KNP_S_1", "nok_00", 115, 0, 150},
+    {"A Toadette in Petalburg", "c_kinopiko", TOADETTE, "KNF_S_1", "nok_00", 300, 0, 60},
+    {"A Toad in Glitzville", "c_kinopio", TOAD, "KNP_S_1", "tou_01", 200, 0, 160},
+    {"A Toad in Twilight Town", "c_kinopio", TOAD, "KNP_S_1", "usu_00", 150, 0, 150},
+    {"A Boo in Creepy Steeple", "c_teresa", BOO, "S_1", "jin_00", -140, 20, 40},
+    {"A Pianta in the Pianta Parlor", "c_m_buka", PIANTA, "S_1", "gor_03", -270, 155, -180},
 };
 
 typedef struct Named {
@@ -505,7 +513,7 @@ int portTroubleHere(int* place, int* x, int* y, int* z) {
 
 static int on(void) {
     int* v = portSettingsDeclare("player_troubles", 0, 0, 1);
-    return v != NULL && *v != 0 && portLabOn("troubles") && !portStateSyncLinked() && !portReplayActive();
+    return v != NULL && *v != 0 && portLabOn("troubles") && !portStateSyncOn() && !portReplayActive();
 }
 
 static int gswByte(int i) {
@@ -597,7 +605,7 @@ static int sjis(void) {
 }
 
 static const char* gt(const char* english) {
-    if (portStateSyncLinked() || portReplayActive()) {
+    if (portStateSyncOn() || portReplayActive()) {
         return english;
     }
     if (sjis()) {
@@ -706,7 +714,7 @@ static void setChoice(const char* tag, const char* const* options, int n) {
         }
     }
     at = snprintf(sChoice, sizeof(sChoice), "<select 0 %d %d %d>", n - 1, widest + 110 > 400 ? 400 : widest + 110,
-                  n * 35 > 140 ? 140 : n * 35);
+                  999); /* (the top 999: placed clear of the question, msgdrv.c portSelectPlace) */
     for (i = 0; i < n && at > 0 && at < (int)sizeof(sChoice); i++) {
         at += snprintf(sChoice + at, sizeof(sChoice) - (size_t)at, "\n%s", options[i]);
     }
@@ -790,7 +798,7 @@ static void rate(unsigned hash, int stars) {
     sRatedHash[i] = hash;
     sRatedStars[i] = stars;
     ratedPath(p, sizeof(p));
-    f = portFopen(p, "w");
+    f = portFileWriteOpen(p, "w"); /* (to .tmp, renamed over it once whole) */
     if (f != NULL) {
         fprintf(f, "# Player Troubles finished here and how they were liked: hash, 1-3\n");
         for (i = 0; i < sRatedCount; i++) {
@@ -1527,6 +1535,7 @@ static void roomFrame(const PortTrouble* t) {
         return;
     }
     if (strcmp(kRequesters[t->requester].map, sMap) == 0 && npcNameToPtr_NoAssert(CLIENT) == NULL &&
+        npcGetTribe(kRequesters[t->requester].tribe) != NULL && /* (none: nobody stands, never a crash) */
         (e = evtEntry(client_spawn, 10, 0)) != NULL) {
         const Requester* r = &kRequesters[t->requester];
         e->lwData[0] = (EvtWord)r->model;
@@ -1559,6 +1568,10 @@ void portPlayerTroubleFrame(void) {
     int have;
     if (gp == NULL || seqGetSeq() != SEQ_GAME) {
         sHereValid = 0;
+        /* (a map change, a file loaded, a battle: the room's NPCs and items may be new, even in a room of the same
+           name (a save loaded where the requester stands lost them), so the room is asked again after it; the
+           requester and the hidden item aren't set twice: roomFrame looks for them first) */
+        sMap[0] = '\0';
         return;
     }
     if (!gp->inBattle && marioChkCtrl()) {
@@ -1625,6 +1638,10 @@ static void testFrame(void) {
      * (tests/port/testpass/trouble_*.json) */
     memset(&t, 0, sizeof(t));
     t.requester = 0;
+    if (getenv("TTYD_TROUBLE_REQUESTER") != NULL) { /* (another requester's room and spot: the placement rows) */
+        t.requester = atoi(getenv("TTYD_TROUBLE_REQUESTER"));
+        t.requester = t.requester < 0 || t.requester >= COUNT(kRequesters) ? 0 : t.requester;
+    }
     t.goal = goal;
     t.greet = 1;
     t.reason = 3;

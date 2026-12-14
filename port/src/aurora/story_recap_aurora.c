@@ -41,6 +41,7 @@
 #include "driver/windowdrv.h"
 #include "evt/evt_story.h"
 #include "icon_ids.h"
+#include "port/members.h" /* portIconOwnFace: a named partner's own face */
 #include "manager/fontmgr.h"
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
@@ -395,10 +396,13 @@ static void build(void) {
         partnerName(pid, sPage.memberName[sPage.members], sizeof(sPage.memberName[0]));
         if (pid == PARTNER_YOSHI) {
             const int c = pouchGetPartyColor(PARTNER_YOSHI);
-            sPage.memberFace[sPage.members] = kYoshiFace[c >= 0 && c < 7 ? c : 6];
+            sPage.memberFace[sPage.members] = (u16)portIconOwnFace(kYoshiFace[c >= 0 && c < 7 ? c : 6]);
         } else {
-            sPage.memberFace[sPage.members] = kPartyFace[pid];
+            /* (each partner named here her own face, never one worn in her place: PORT_ICON_OWN_FACE) */
+            sPage.memberFace[sPage.members] = (u16)portIconOwnFace(kPartyFace[pid]);
         }
+        printf("[recap] party face %d: partner %d, icon 0x%x (her own: game icon 0x%x)\n", sPage.members, pid,
+               (unsigned)sPage.memberFace[sPage.members], portIconOwnFaceGame(sPage.memberFace[sPage.members]));
         sPage.members++;
     }
     printf("[recap] built: story %d, chapter %d, map %s, %d in the party, away %d days\n", story, sPage.chapter,
@@ -627,7 +631,7 @@ static int fieldIdle(void) {
 
 /* the recap at all (the Journal's Recap entry reads it whenever asked) */
 static int allowed(void) {
-    return gp != NULL && portLabOn("recap") && !portReplayActive() && !portStateSyncLinked();
+    return gp != NULL && portLabOn("recap") && !portReplayActive() && !portStateSyncOn();
 }
 
 /* the recap by itself after days away (no switch since settings merge 8: Story recap's Off is recap_on 0,

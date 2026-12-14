@@ -1923,7 +1923,7 @@ static int fieldAllowed(const char** why) {
         *why = "Start it in the field, with a file loaded.";
         return 0;
     }
-    if (portStateSyncLinked() || portReplayActive()) {
+    if (portStateSyncOn() || portReplayActive()) {
         *why = "Not online or in a replay.";
         return 0;
     }
@@ -1964,7 +1964,7 @@ USER_FUNC(evt_curtain_after_credits);
 USER_FUNC(evt_curtain_after_credits) {
     (void)isFirstCall;
     evtSetValue(event, event->args[0], 0);
-    if (gp == NULL || pouchGetPtr() == NULL || portReplayActive() || portStateSyncLinked() || sState != CC_OFF ||
+    if (gp == NULL || pouchGetPtr() == NULL || portReplayActive() || portStateSyncOn() || sState != CC_OFF ||
         !portLabOn("curtain_call")) {
         return EVT_RETURN_DONE;
     }

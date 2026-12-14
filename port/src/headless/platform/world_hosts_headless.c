@@ -5,6 +5,14 @@
 #include "evt/evt_cmd.h"
 #include "port/world_entrances.h"
 
+EVT_BEGIN(portWorldHostStallSeller)
+    RETURN
+EVT_END()
+
+EVT_BEGIN(portWorldHostGlitzFan)
+    RETURN
+EVT_END()
+
 EVT_BEGIN(portWorldHostMerlon)
     RETURN
 EVT_END()

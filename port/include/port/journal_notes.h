@@ -27,6 +27,9 @@ extern "C" {
 
 struct WindowWork;
 
+/* 1 while the Journal's own books (Progress, Notes, Photos) are listed: the setting "journal_books" */
+int portJournalBooksOn(void);
+
 /* --- the Notes book (win_log.c: menu id 13, state 23) --- */
 int portJournalNotesEntry(void);
 void portJournalNotesOpen(struct WindowWork* wp);

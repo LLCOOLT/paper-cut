@@ -51,6 +51,15 @@ int portInnChatShowing(const char* msg);
 /* the chats, for tools and tests */
 int portInnChatCount(void);
 
+/* Paper Mario 64 partner reunions (the setting "pm64_reunions", on by default; Experimental "pm64_reunions"): with
+ * the player's own Paper Mario 64 linked and its partners in play, a PM64 partner and the TTYD partner whose place he
+ * takes (Goombario and Goombella, Kooper and Koops, Bombette and Bobbery, Bow and Vivian), both joined, talk at the
+ * next inn Mario sleeps at, once a file, before any of the chapter's chats (which need their own switch; this one
+ * doesn't). Each speaker under his own face: the party menu's icons, a PM64 partner's from the ROM. $TTYD_INN_CHAT
+ * "r<n>" plays reunion n whoever has joined (the ROM still linked); "always" a waiting one every rest. */
+int portInnReunionsOn(void);
+int portInnReunionCount(void);
+
 #ifdef __cplusplus
 }
 #endif

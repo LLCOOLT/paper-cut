@@ -22,7 +22,13 @@
  *                         also mended at once: its width (so its reach) shrunk until clear, else its talk taken
  *                         away in this room, so the story's thing always wins.
  *
- * $TTYD_WORLDNPC_AUDIT=0 turns the audit off (its lines and its mending). */
+ *   (the stand check, the same frame) where each of ours stands as a player sees it: on the floor (not in a counter
+ *                         or wall), no body of the game's people against it or in one line with it toward the camera
+ *                         (watched a while: clerks walk their counters), and ($TTYD_WORLDNPC_REACH=1, the placement
+ *                         rows) one Mario can walk up to from where he came in. Logged "[worldnpc] MISPLACED NAME in
+ *                         MAP at x y z: why" (rows fail on it), else "[worldnpc] stand NAME in MAP ...: clear".
+ *
+ * $TTYD_WORLDNPC_AUDIT=0 turns the audit off (its lines and its mending, the stand check's too). */
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,6 +42,16 @@ int portWorldNpcIsOurs(const char* name);
 int portWorldSpotBlocks(float x, float y, float z, const char* self, char* what, size_t size, float* dist);
 
 void portWorldNpcAuditFrame(void);
+
+/* A talk reach of its own for one of ours, kept apart from its body (playtest 4, "This toad hitbox is too big": the
+ * Glitz Pit clerk's reach was widened by its width, which is also the cylinder Mario bumps into, so he stopped short
+ * of empty air around it). Every person of ours keeps the body the game gives its model (its tribe's width and
+ * height); one that needs a longer reach (a clerk behind a bench) gets extra units here, added to npcdrv.c's talk
+ * check (fbatEncountCheck: half Mario's width and the NPC's, and 10) and to the audit's reach above, which shrinks this
+ * extra first when the reach meets the story's things. Set again at each spawn (0 takes it away). */
+struct NpcEntry;
+void portNpcSetTalkExtra(const char* name, float extra);
+float portNpcTalkExtra(const struct NpcEntry* npc);
 
 #ifdef __cplusplus
 }

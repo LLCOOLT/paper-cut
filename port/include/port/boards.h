@@ -42,8 +42,17 @@ enum {
     PORT_BOARD_RUSH2_NORMAL,
     PORT_BOARD_RUSH2_HARD,
     PORT_BOARD_RUSH2_EXPERT,
+    /* chapter select's chapters 1-8 on the Stage kit (the Playbill, Lab chapters2; the setting "chapter_boards",
+       port/include/port/side_jobs.h), from the title card to the chapter's end: the run starts the chapter at
+       once, its frames are the chapter's */
+    PORT_BOARD_CHAPTER_1,
+    PORT_BOARD_CHAPTER_8 = PORT_BOARD_CHAPTER_1 + 7,
     PORT_BOARD_COUNT
 };
+/* a chapter board's chapter (1-8), or 0 */
+static inline int portBoardChapter(int board) {
+    return board >= PORT_BOARD_CHAPTER_1 && board <= PORT_BOARD_CHAPTER_8 ? board - PORT_BOARD_CHAPTER_1 + 1 : 0;
+}
 #define PORT_BOARD_SCORE_SHIFT 26
 #define PORT_BOARD_PIT1000_SHIFT 21
 /* a rogue board's score: 1 and its floor and frames; 0 for a time (the other boards') */
@@ -78,6 +87,12 @@ static inline unsigned portBoardPit1000Score(int floor, unsigned frames) {
    played back names its recording's day) and its English title */
 const char* portBoardKey(int board);
 const char* portBoardTitle(int board);
+
+/* The Playbill's "Race the best ghost" (boards.cpp): the board's first run fetched with its replay, then raced
+   (a ghost race of it, as the Leaderboards page's); 0 and why (English) when it can't start */
+int portBoardsRaceBest(int board, const char** why);
+/* the last word on a race or a watch that couldn't happen (English), or NULL */
+const char* portBoardsRaceSaid(void);
 
 /* --- the run's clock (board_run_aurora.c) --- */
 

@@ -28,6 +28,18 @@ extern "C" {
 /* the frame hook (portBattlexInit) */
 void portScrapbookInit(void);
 
+/* Postcards (the setting "postcards"; Experimental "postcards"): at each chapter's end, played (not a story jump),
+ * a postcard of it comes by Mailbox SP (a notice says so) and goes into the Journal's Scrapbook after the chapter's
+ * pictures: the last picture the player took in that chapter (photo mode's or a screenshot, kept small here), or
+ * with none a still of the end taken as the Scrapbook's are; on a page, the game's white window as its card, the
+ * chapter's Crystal Star as its stamp, "Greetings from <the chapter's place>!" in the game's own place names. A copies
+ * it to Pictures, as a picture does. Kept in the same book (post lines), dropped with the chapter as its pictures are.
+ * shot_aurora.c, a picture taken (RGBA, on the game's thread): kept for the chapter the story is in. */
+void portPostcardPhoto(const unsigned char* rgba, unsigned int w, unsigned int h);
+struct PADStatus;
+/* DEMOPad.c: the numbers card settled over the field: the A or B that puts it away is its own, not the game's */
+void portNumbersCardPad(struct PADStatus* pads);
+
 /* evtmgr_cmd.c evtSetValue (every build): a script's write of the story (GSW 0), counted, and the value it wrote.
  * A chapter's end is the player's when a script wrote the story it crossed into; one crossed by the port's own
  * jumps (the open world's chapter tracks, warps, a chapter select, a test's setup) brings up no card. */

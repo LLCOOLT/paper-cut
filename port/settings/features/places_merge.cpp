@@ -1,7 +1,9 @@
 // Settings merge 9 (places to visit): More Special places and After-the-story touches, each one switch over the
 // rows it replaces (Hide Toadsworth stays its own). Each key stays as saved: the switch reads on when
-// any of them is on, and sets them all. The keys are declared by their own files (gameplus.cpp, postgame_extra.cpp,
-// express_dusk.cpp), which still read them.
+// any of them is on, and sets them all. The keys are read by their own files (special_places_pc.c, postgame_extra.cpp,
+// express_dusk.cpp); the Special places ones and the Moon cannon's are declared here too, with the defaults
+// special_places_pc.c gives them (the places on, as they act only with fast travel; the Moon cannon off, as its
+// After-the-story siblings), so the rows read and set them before the game first asks.
 #include "port/settings.h"
 
 #include <cstddef> // (size_t: no other header brings it on Linux)
@@ -31,6 +33,12 @@ template <size_t N> void setAll(const char* const (&keys)[N], int value) {
 }
 
 const bool sAdded = [] {
+  // (special_places_pc.c: labOn, portEvtBunkOn, portEvtMoonCannonOn)
+  portSettingsDeclare("special_bowser", 1, 0, 1);
+  portSettingsDeclare("special_more", 1, 0, 1);
+  portSettingsDeclare("special_peach", 1, 0, 1);
+  portSettingsDeclare("mario_bunk", 1, 0, 1);
+  portSettingsDeclare("moon_cannon", 0, 0, 1);
   portSettingsAddChoiceOf("Enhancements", "More Special places",
                           "With fast travel on, the Journal's map's Special places also lists Bowser's places, Peach's "
                           "rooms in the X-Naut Fortress and more (the stations, the ship, the scenes), each once the "
