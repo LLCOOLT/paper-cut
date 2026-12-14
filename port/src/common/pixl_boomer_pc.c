@@ -96,12 +96,14 @@ EVT_END()
 enum { STEP_FLY, STEP_SET, STEP_FUSE, STEP_BLOW, STEP_GONE, STEP_BACK };
 static int sFuseSfx; /* the fuse's sound (pixlSfx), 0 none */
 
-/* a point d in front of Mario (behind for d < 0), on his floor */
-static void boomerFront(const MarioWork* m, float d, float out[3]) {
-    float a = m->displayDirection * 3.14159265f / 180.0f;
-    out[0] = m->position.x + sinf(a) * d;
-    out[1] = m->position.y;
-    out[2] = m->position.z - cosf(a) * d;
+/* a point d in front of Mario (behind for d < 0), on his floor; a co-op companion's: in front of its own spot */
+static void boomerFront(const PixlField* f, float d, float out[3]) {
+    float at[3];
+    float a = pixlFieldDir(f, 0) * 3.14159265f / 180.0f;
+    pixlFieldAnchor(f, at);
+    out[0] = at[0] + sinf(a) * d;
+    out[1] = at[1];
+    out[2] = at[2] - cosf(a) * d;
 }
 
 /* the first field foe in the blast gets Boomer's first strike (one battle can start) */
@@ -131,10 +133,11 @@ static void boomerStrikeFoes(const float c[3]) {
 
 static int boomerStart(PixlField* f) {
     MarioWork* m = f->mario;
-    if (m == NULL || f->party == NULL || (m->flags & (MARIO_FLAG_IS_JUMPING | MARIO_FLAG_IS_FALLING)) != 0) {
+    if (m == NULL || f->party == NULL ||
+        (f->actor == 0 && (m->flags & (MARIO_FLAG_IS_JUMPING | MARIO_FLAG_IS_FALLING)) != 0)) {
         return 0; /* (in the air: the buzzer) */
     }
-    boomerFront(m, 24.0f, f->pos);
+    boomerFront(f, 24.0f, f->pos);
     f->work[0] = f->party->position.x; /* he flies from his follow spot */
     f->work[1] = f->party->position.y;
     f->work[2] = f->party->position.z;
@@ -220,7 +223,10 @@ static int boomerFrame(PixlField* f) {
                 host = pixlEmitBlast(c);
                 gates = pixlGateHit(PIXL_GATE_BLAST, c, BOOMER_RADIUS);
                 pixlLog(PIXL_BOOMER, "blast: %d host reactions, %d gates", host, gates);
-                boomerStrikeFoes(c);
+                if (f->actor == 0) {
+                    boomerStrikeFoes(c); /* (a co-op companion's blast starts no battle: the first act is the
+                                            partner's) */
+                }
                 pixlFieldFx(f, PIXL_FX_NONE);
                 pixlFieldFxSet(f, 0, 0, 0, 0.01f, 0.01f, 0.01f, 0, 0, 0); /* gone in the smoke */
                 f->step = STEP_GONE;
@@ -231,7 +237,7 @@ static int boomerFrame(PixlField* f) {
             boomerHold(f);
             if (t >= BOOMER_GONE) {
                 float side[3];
-                boomerFront(f->mario, -20.0f, side); /* he re-forms just behind Mario */
+                boomerFront(f, -20.0f, side); /* he re-forms just behind Mario (a companion: its own spot) */
                 p->position.x = side[0];
                 p->position.y = side[1] + 20.0f;
                 p->position.z = side[2];
@@ -351,7 +357,8 @@ static EVT_BEGIN(sFlyToTargetEvt)
     ADD(LW(1), LW(5))
     ADD(LW(2), 5)
     CALL(btlevtcmd_SetMoveSoundDataWork, BTL_UNIT_SELF, STRING("SFX_BTL_THUNDERS_ATTACK1"), 0, 0, -1, -1, 0, 0)
-    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 90, -2, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(PIXL_FLY_SPEED))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -2, 1)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_NONE)
     RETURN
 EVT_END()
@@ -441,11 +448,13 @@ static EVT_BEGIN(sBlastEvt)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1A"), 0)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SQUASH)
     CALL(pixlBtlSfx, BTL_UNIT_SELF, 0, PTR("SFX_BTL_THUNDERS_ATTACK2"))
-    CALL(pixlBtlAnimWait, BTL_UNIT_SELF)
+    /* (the fuse caught and burning by the ring's lead-in: the command's prompt soon after he arrives, as a
+       TTYD partner's, not after the whole of A_1A and 40 frames more) */
+    WAIT_FRAMES(12)
     CALL(evt_btl_camera_set_zoom, 0, 300)
     CALL(btlevtcmd_StartAC, 1)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1B"), 0)
-    WAIT_FRAMES(40)
+    WAIT_FRAMES(12)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SHAKE)
     BOOMER_AC_WINDOW
     CALL(btlevtcmd_GetResultAC, LW(0))
@@ -507,7 +516,8 @@ static EVT_BEGIN(sChainEvt)
     END_IF
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("R_1"), 1)
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 120, -2, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(PIXL_FLY_SPEED))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -2, 1)
     BOOMER_END
 EVT_END()
 
@@ -526,7 +536,8 @@ static EVT_BEGIN(sRemoteEvt)
     CALL_CHILD(sFlyToTargetEvt)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_GetPos, LW(3), EVT_NULLPTR, LW(1), EVT_NULLPTR)
-    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 60, -2, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(PIXL_FLY_SPEED))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -2, 1)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1A"), 0)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SQUASH)
     BOOMER_AC_WINDOW
@@ -577,9 +588,11 @@ static EVT_BEGIN(sRemoteBoomEvt)
     RETURN
 EVT_END()
 
-static int boomerEnemyAttack(int unitIndex) {
+/* (his planted self is the move's own unit, sRemoteSelf: the partner's or a player 3/4 fighter's) */
+static int boomerEnemyAttack(BattleUnit* unit, int unitIndex) {
     BattleUnit* self;
     EventEntry* e;
+    (void)unit;
     if (sRemoteTarget < 0 || unitIndex != sRemoteTarget || sRemoteSelf < 0) {
         return 0;
     }
@@ -610,7 +623,8 @@ static EVT_BEGIN(sBurstEvt)
     CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
     SET_VALUE(LW(0), 30) /* over the stage's middle, high */
     SET_VALUE(LW(1), 70)
-    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 120, -2, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(PIXL_FLY_SPEED))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -2, 1)
     BOOMER_AC_MASH
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("M_1A"), 1)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SHAKE)
@@ -784,4 +798,7 @@ const PixlDef gPixl_boomer = {
     .fieldHelpEn = "Set Boomer down. Press again to blow him up, or wait for the fuse.",
     .init = boomerInit,
     .btlEnemyAttack = boomerEnemyAttack,
+    /* players 3 and 4: set down in front of the companion's own spot, its player's second X (or the fuse) blows it,
+       it re-forms where it stood; Mario is never touched */
+    .companionOk = 1,
 };

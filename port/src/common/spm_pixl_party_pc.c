@@ -1,7 +1,7 @@
 /* Super Paper Mario's Pixls in the partners' places (port/include/port/spm.h).
  *
  * Two switches, each a Lab (tagged Experimental):
- * - "spm_pixl_party" (0.6.0, the owner's "a Pixl in every partner's slot"): each TTYD partner's place is worn by one
+ * - "spm_pixl_party" (0.6.0, "a Pixl in every partner's slot"): each TTYD partner's place is worn by one
  *   of its Pixls ("spm_pixl_on_<partner>", the Start menu's Link Super Paper Mario form: 0 the partner itself, k its
  *   k-th Pixl in kPixls' order), in the field AND in battle. The partner's own field code runs unchanged (its
  *   ability, its hit objects, its party id: every map script's gate checks those), only drawn as the Pixl: so every
@@ -47,9 +47,18 @@
  * the menus (the party menu, the partner wheel, the battle's Change Partner list, the game's partner lists) the
  * Pixl's name is the partner's while it wears the place, Yoshi's own given name included. Story dialogue keeps the
  * partner's. */
+#include "port/ap_native.h"
 #include "port/spm.h"
+#include "port/superluigi.h"
+#include "port/spm_bosses.h" /* the bosses that free the Pixls (portSpmPixlJoinByBoss) */
+#include "port/save_words.h"
+#include "driver/seqdrv.h"
+#include "port/anim_pc.h"
 #include "port/pixl.h"
 #include "port/look_hp.h"
+#include "port/log_repeat.h"
+#include "port/members.h"
+#include "evt/evt_story.h"
 #include "port/spm_lines.h" /* the disc's own how-to lines (the Party tab's help) */
 #include "port/font_ext.h" /* portTextCharLen */
 
@@ -88,6 +97,7 @@
 #ifdef PORT_MODS
 #include "port/mod_host.h"
 #include "port/postgame_extra.h"
+#include "port/large_text.h" /* portHelpFirstSentence (the battle Change Partner help) */
 #endif
 
 /* the partner the Pixl stands in for: party ids (party.h) */
@@ -228,7 +238,11 @@ static int hostOfModel(const char* file) {
  * Japanese SPM disc (Shift JIS, as the game's own text: its font has them); any other disc there, or any other game,
  * the disc's names in plain letters only, else ours (English). Read on the device only, never shipped. */
 static int jpNames(void) {
-    static int said = -1;
+    /* (this file's statics are the save states' and the second screen's menu puts them back after each of its
+       frames: what is read from the disc and said once lives outside them, PORT_HOST_DATA, or it is read again
+       and said again every frame: 0.7.0 playtest 3, the Thor's second screen) */
+    static int said PORT_HOST_DATA = -1;
+    static PortLogRepeat sRep PORT_HOST_DATA;
 #if defined(VERSION_G8MP01) || defined(VERSION_G8ME01)
     const int jp = 0;
 #else
@@ -236,8 +250,8 @@ static int jpNames(void) {
 #endif
     if (said != jp) {
         said = jp;
-        printf("[spm] Pixl names: %s\n", jp ? "the Japanese disc's own, in Japanese"
-                                            : "the disc's in plain letters, else English");
+        portLogRepeat(&sRep, jp ? "[spm] Pixl names: the Japanese disc's own, in Japanese"
+                                : "[spm] Pixl names: the disc's in plain letters, else English");
     }
     return jp;
 }
@@ -290,13 +304,35 @@ int portSpmPixlNthOn(int host, int k) {
     return 0;
 }
 
+void portSpmPixlDeclare(void) {
+    static int declared;
+    static char keys[7][24];
+    int host;
+    if (declared) {
+        return;
+    }
+    declared = 1;
+    portSettingsDeclare("spm_pixl", 0, 0, PORT_SPM_PIXLS);         /* (0 none, 1 Tippi ..: spm_pixls_pc.c) */
+    portSettingsDeclare("spm_pixl_partner", 0, 0, PORT_SPM_PIXLS); /* (0 none, 1 Tippi ..) */
+    /* the Pixl party: each partner's place (party.h ids 1..7), 0 the partner itself, k its k-th Pixl (its first by
+       default). Koops' read up to 4: a file from before the spread had Thoreau 1, Thudley 2, Cudge 3, Barry 4 there,
+       which portSpmPixlSpreadCarryOver moves; clamped to his 2 now, Cudge and Barry would read as Barry */
+    for (host = 1; host <= 7; host++) {
+        const int count = portSpmPixlCountOn(host);
+        snprintf(keys[host - 1], sizeof(keys[host - 1]), "spm_pixl_on_%d", host);
+        portSettingsDeclare(keys[host - 1], 1, 0, host == 2 && count < 4 ? 4 : count);
+    }
+}
+
 /* --- the choice */
 
 static int sAnnounced; /* the Pixl last said to be out in battle (+ its host * 100) */
 static int sFieldSaid; /* the Pixl last said to be out in the field (+ its host * 100) */
 
 int portSpmPixlPartner(void) {
-    const int* pick = portSettingsFind("spm_pixl_partner");
+    const int* pick;
+    portSpmPixlDeclare();
+    pick = portSettingsFind("spm_pixl_partner");
     if (pick == NULL || *pick < 1 || *pick > PORT_SPM_PIXLS || kPixls[*pick - 1].host == 0 ||
         !portLabOn("spm_pixl_partners") || !portSpmLinked() || portReplayActive()) {
         return 0;
@@ -311,26 +347,21 @@ int portSpmPixlPartyOn(void) {
 /* the setting "spm_pixl_on_<host>": 0 the partner itself, k its k-th Pixl */
 static const int* hostSetting(int host) {
     char key[24];
+    portSpmPixlDeclare();
     snprintf(key, sizeof(key), "spm_pixl_on_%d", host);
     return portSettingsFind(key);
 }
 
 int portSpmPixlOnHost(int host) {
-    const int* v;
     int which;
-    if (host < 1 || host > 7 || !portSpmPixlPartyOn() || portPm64PartnerOn(host) != 0) {
-        return 0; /* (a Paper Mario 64 partner worn there wins) */
+    if (host < 1 || host > 7 || !portSpmPixlPartyOn() || portPm64PartnerOn(host) != 0 || portMemberOwnLooksOn()) {
+        return 0; /* (a Paper Mario 64 partner worn there wins; the Party tab's Thousand-Year Door page: none) */
     }
     if (portStateSyncCoopHostWorn(host, &which)) {
-        /* (an online co-op guest: the host's party, its places' looks the host's, never this game's own picks: the
-           looks' HP in the save then agree, port/look_hp.h) */
-        which = which > PORT_LOOK_PIXL ? which - PORT_LOOK_PIXL : 0;
+        which = which > 8 && which - 8 <= PORT_SPM_PIXLS ? which - 8 : 0; /* (members.h's worn code 9..21) */
         return portSpmPixlAvailable(which) ? which : 0;
     }
-    v = hostSetting(host);
-    which = v != NULL ? portSpmPixlNthOn(host, *v) : 0;
-    /* (the setting is the game's, not the file's: none whose partner hasn't joined on the file played) */
-    return portSpmPixlAvailable(which) ? which : 0;
+    return portMemberPixl(portMemberWorn(host));
 }
 
 /* the Pixl in host's place now: in the party (field and battle), else in battle the one Pixl picked there */
@@ -350,6 +381,34 @@ int portSpmPixlInBattle(int host) {
     return pixlFor(host, 1);
 }
 
+const char* portSpmPixlMenuNameByIndex(int which) {
+    return which >= 1 && which <= PORT_SPM_PIXLS ? portSpmPixlName(which) : NULL;
+}
+
+int portSpmPixlMemberMoves(int which, int rank, struct BattleWeapon** out, const char** names, int max) {
+    const PixlDef* d = pixlDef(which);
+    int limit = rank >= 2 ? 4 : rank >= 1 ? 3 : 2;
+    int k, count = 0;
+    if (which < 1 || which > PORT_SPM_PIXLS || d == NULL || !pixlHasMoves(which)) {
+        return 0; /* ("Pixl moves" TTYD: the host partner's list, as portSpmPixlMoves; the battle hooks agree) */
+    }
+    if (limit > PIXL_MOVES) {
+        limit = PIXL_MOVES;
+    }
+    for (k = 0; k < limit && count < max; k++) {
+        if (d->moves[k].weapon != NULL) {
+            out[count] = d->moves[k].weapon;
+            if (names != NULL) {
+                /* (none of its own: the menus look the weapon's name tag up, msgSearch, as the Pixl's move is
+                   registered; the tag itself here showed as "pixl_tippi_tattle" in the Party tab and battle) */
+                names[count] = NULL;
+            }
+            count++;
+        }
+    }
+    return count;
+}
+
 const char* portSpmPixlMenuName(int host) {
     const int which = pixlFor(host, gp != NULL && gp->inBattle);
     return which > 0 ? portSpmPixlName(which) : NULL;
@@ -360,7 +419,7 @@ const char* portSpmPixlMenuName(int host) {
 struct BattleWeapon* portSpmPixlMenuWeapon(int host, int k, struct BattleWeapon* hostMove) {
     const int which = pixlFor(host, gp != NULL && gp->inBattle);
     const PixlDef* d = pixlDef(which);
-    if (which <= 0 || d == NULL || k < 0 || k >= PIXL_MOVES || d->moves[k].weapon == NULL) {
+    if (which <= 0 || d == NULL || !pixlHasMoves(which) || k < 0 || k >= PIXL_MOVES || d->moves[k].weapon == NULL) {
         return hostMove;
     }
     return d->moves[k].weapon;
@@ -456,14 +515,191 @@ static int inPrimer(int host) {
 
 int portSpmPixlAvailable(int which) {
     const PouchData* pouch = pouchGetPtr();
-    int host;
+    int host, engineOk;
     if (which < 1 || which > PORT_SPM_PIXLS || (host = kPixls[which - 1].host) == 0 || !portSpmPixlPartyOn() ||
-        pouch == NULL || inPrimer(host)) {
+        pouch == NULL || inPrimer(host) || portPcApLocked(PORT_PCAP_PIXL, which)) {
         return 0;
     }
-    /* (not in Ms. Mowz's slot while Watt stands in it alone: she hasn't joined, so neither has her Pixl, and Watt
-       is always worn there: Slim was offered and never put on, the Party tab's Y stuck on him; playtest1) */
-    return (pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) != 0 && !portPm64SlotStandIn(host);
+    engineOk = (pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) != 0 &&
+               (pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY) == 0;
+    if (which == PIXL_DOTTIE && swStoryPeek() >= STORY_STG4_31_FRANKLYS_HOUSE &&
+        !(pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY)) {
+        engineOk = 1; /* Dottie is reachable in Ms. Mowz's slot after ch4 */
+    }
+    return engineOk &&
+           (!portSpmPixlJoinByBoss() || portSpmPixlMet(which) || portSpmBossBeaten(portSpmPixlBoss(which)));
+}
+
+/* --- how they join (port/include/port/spm.h portSpmPixlJoinByBoss: won from their bosses, the
+ * main way, as the Paper Mario 64 partners are).
+ *
+ * Each Pixl's boss is one of the eight Super Paper Mario bosses in Star Haven (spm_bosses_aurora.c), each of which
+ * stands there after a TTYD chapter (Fracktail after 1, O'Chunks 2, Francis 3, Mimi 4, Mr. L 5, Dimentio 6,
+ * Bonechill 7, Count Bleck after the last). Thirteen Pixls and eight bosses: each boss frees the Pixls whose partner
+ * is with Mario by its chapter, in Super Paper Mario's own order, where its story pairs them:
+ *   Fracktail (its chapter 1's boss): Tippi and Thoreau, the first two Pixls (Goombella's and Koops')
+ *   O'Chunks: Fleep (Flurrie's, chapter 2)
+ *   Francis (its chapter 3's boss): Carrie, chapter 3's Pixl (Yoshi's)
+ *   Mimi (its chapter 2's boss): Slim, chapter 2's Pixl (Vivian's, chapter 4)
+ *   Mr. L and his Brobot: Boomer and Thudley (Bobbery's, chapter 5)
+ *   Dimentio: Cudge and Dottie (Vivian's second, and Ms. Mowz's: she can join late)
+ *   Bonechill (its chapter 7's boss): Barry, chapter 7's Pixl, and Dashell (Koops' and Yoshi's seconds)
+ *   Count Bleck: Piccolo and Tiptron, the hidden ones (after the story)
+ * A boss's first win is GSW SPM_BOSSES's bit (it gives its badge too); each Pixl's joining is its own bit, GSWF
+ * PIXL_JOINED, set when it joins in either mode, so one met stays met whatever the setting says later. A save from
+ * before this (no PIXL_JOIN_SEEN mark) keeps the Pixls it had: those whose partner had joined, marked joined the
+ * first time it is played. A file started otherwise (a new game, a test's story jump) is marked with none. */
+static const signed char kBossOf[PORT_SPM_PIXLS] = {
+    PORT_SPMB_FRACKTAIL, /* Tippi */
+    PORT_SPMB_FRACKTAIL, /* Thoreau */
+    PORT_SPMB_MRL,       /* Boomer */
+    PORT_SPMB_MIMI,      /* Slim */
+    PORT_SPMB_MRL,       /* Thudley */
+    PORT_SPMB_FRANCIS,   /* Carrie */
+    PORT_SPMB_OCHUNKS,   /* Fleep */
+    PORT_SPMB_DIMENTIO,  /* Cudge */
+    PORT_SPMB_DIMENTIO,  /* Dottie */
+    PORT_SPMB_BONECHILL, /* Barry */
+    PORT_SPMB_BONECHILL, /* Dashell */
+    PORT_SPMB_BLECK,     /* Piccolo */
+    PORT_SPMB_BLECK,     /* Tiptron */
+};
+_Static_assert(PORT_GSWF_PIXL_JOINED_LAST - PORT_GSWF_PIXL_JOINED_FIRST + 1 == PORT_SPM_PIXLS,
+               "one PIXL_JOINED flag a Pixl: save_words.h");
+
+static int joinSetting(const int** at, const char* key, int def) {
+    if (*at == NULL) {
+        *at = portSettingsDeclare(key, def, 0, 1); /* (spm_bosses.cpp's; declared here too for headless) */
+    }
+    return *at != NULL ? **at : def;
+}
+
+int portSpmBossBeaten(int boss) {
+    if (gp == NULL || boss < 0 || boss >= PORT_SPMB_COUNT) {
+        return 0;
+    }
+    return (swByteGet(PORT_GSW_SPM_BOSSES_FIRST) >> boss) & 1;
+}
+
+int portSpmPixlJoinByBoss(void) {
+    /* (from the start over it; the bosses off: nothing to beat, so with their partners) */
+    static const int *sJoin, *sAll, *sBosses;
+    return joinSetting(&sJoin, "spm_pixl_join", 1) != 0 && joinSetting(&sAll, "spm_pixl_met_all", 0) == 0 &&
+           joinSetting(&sBosses, "spm_bosses", 1) != 0;
+}
+
+int portSpmPixlBoss(int which) {
+    return which >= 1 && which <= PORT_SPM_PIXLS ? kBossOf[which - 1] : -1;
+}
+
+int portSpmPixlMet(int which) {
+    return gp != NULL && which >= 1 && which <= PORT_SPM_PIXLS && swGet(PORT_GSWF_PIXL_JOINED_FIRST + which - 1);
+}
+
+int portSpmBossPixls(int boss, int out[2]) {
+    int i, n = 0;
+    for (i = 1; i <= PORT_SPM_PIXLS && n < 2; i++) {
+        if (kBossOf[i - 1] == boss) {
+            out[n++] = i;
+        }
+    }
+    return n;
+}
+
+int portSpmBossBrings(int boss, int out[2]) {
+    int all[2], i, n = 0;
+    const int count = portSpmBossPixls(boss, all);
+    if (!portSpmPixlJoinByBoss() || !portSpmPixlPartyOn() || portSpmBossBeaten(boss)) {
+        return 0;
+    }
+    for (i = 0; i < count; i++) {
+        if (!portSpmPixlMet(all[i])) {
+            out[n++] = all[i];
+        }
+    }
+    return n;
+}
+
+static int sFileLoaded; /* a save just loaded: its first look may find Pixls it had before */
+
+void portSpmPixlFileLoaded(void) {
+    sFileLoaded = 1;
+}
+
+/* host's partner with Mario (joined, not away; Ms. Mowz's slot not Watt's alone) */
+static int hostWith(int host) {
+    const PouchData* pouch = pouchGetPtr();
+    return pouch != NULL && host >= 1 && host <= 7 && (pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) &&
+           !(pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY) && !portPm64SlotStandIn(host);
+}
+
+#define JOIN_NOTICES PORT_SPM_PIXLS
+static int sJoinQ[JOIN_NOTICES], sJoinN; /* "<Pixl> joined too!" to tell, in order */
+
+/* each frame: a save's first look, then each Pixl's joining marked (and, won from its boss, queued to tell) */
+static void joinFrame(void) {
+    int i;
+    const int seq = seqGetSeq();
+    if (seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_GAME_OVER || seq == SEQ_LOGO) {
+        sJoinN = 0; /* (a file left: what it queued isn't for the next one) */
+        sFileLoaded = seq == SEQ_LOAD; /* (the file select: a save comes from it, or a new game) */
+        return;
+    }
+    if (gp == NULL || seq != SEQ_GAME || gp->inBattle || pouchGetPtr() == NULL || portReplayActive() ||
+        (portStateSyncOn() && !portStateSyncCoopHost()) || portPm64JoinHeld()) {
+        return; /* (an online guest's world is the host's; a lent loadout's partners aren't joined) */
+    }
+    if (!swGet(PORT_GSWF_PIXL_JOIN_SEEN_FIRST)) {
+        swSet(PORT_GSWF_PIXL_JOIN_SEEN_FIRST);
+        for (i = 1; i <= PORT_SPM_PIXLS && sFileLoaded; i++) {
+            if (hostWith(kPixls[i - 1].host)) {
+                swSet(PORT_GSWF_PIXL_JOINED_FIRST + i - 1);
+            }
+        }
+        printf("[pixl] join: this file's first look%s\n",
+               sFileLoaded ? ": a save from before, its partners' Pixls kept as joined" : " (no save loaded): none kept");
+        fflush(stdout);
+    }
+    sFileLoaded = 0;
+    if (!portSpmPixlPartyOn()) {
+        return;
+    }
+    for (i = 1; i <= PORT_SPM_PIXLS; i++) {
+        const int byBoss = portSpmPixlJoinByBoss();
+        if (portSpmPixlMet(i) || !hostWith(kPixls[i - 1].host) || (byBoss && !portSpmBossBeaten(kBossOf[i - 1])) ||
+            portPcApLocked(PORT_PCAP_PIXL, i)) {
+            continue;
+        }
+        swSet(PORT_GSWF_PIXL_JOINED_FIRST + i - 1);
+        printf("[pixl] join: %s joins with partner %d%s\n", portSpmPixlName(i), kPixls[i - 1].host,
+               byBoss ? ", its boss beaten" : "");
+        fflush(stdout);
+        /* (with its partner or from the start: the partners' own notices as before; won from its boss: told) */
+        if (byBoss && sJoinN < JOIN_NOTICES) {
+            sJoinQ[sJoinN++] = i;
+        }
+    }
+}
+
+/* A Pixl standing in an unrecruited partner's slot (Dottie in Ms. Mowz's: members_pc.c's standInFrame) joins here:
+ * joinFrame passes over that slot (hostWith: her partner hasn't joined), so its joining was never marked nor told.
+ * Marked once, logged, and told ("Dottie joined too!") unless the Pixls are with you from the start: no partner's
+ * own joining tells it, as Watt's in the same slot is told (portPm64JoinFrame). */
+void portSpmPixlStandInJoin(int which) {
+    static const int *sAll;
+    int byBoss;
+    if (gp == NULL || which < 1 || which > PORT_SPM_PIXLS || portSpmPixlMet(which) || portReplayActive() ||
+        (portStateSyncOn() && !portStateSyncCoopHost())) {
+        return;
+    }
+    byBoss = portSpmPixlJoinByBoss();
+    swSet(PORT_GSWF_PIXL_JOINED_FIRST + which - 1);
+    printf("[pixl] join: %s joins into partner %d's slot (not recruited)%s\n", portSpmPixlName(which),
+           kPixls[which - 1].host, byBoss ? ", its boss beaten" : "");
+    fflush(stdout);
+    if ((byBoss || joinSetting(&sAll, "spm_pixl_met_all", 0) == 0) && sJoinN < JOIN_NOTICES) {
+        sJoinQ[sJoinN++] = which;
+    }
 }
 
 /* which's place among its partner's Pixls (1..): spm_pixl_on_<host>'s value for it */
@@ -482,6 +718,7 @@ void portSpmPixlWear(int host, int which) {
     if (host < 1 || host > 7) {
         return;
     }
+    portSpmPixlDeclare();
     snprintf(key, sizeof(key), "spm_pixl_on_%d", host);
     if ((v = portSettingsFind(key)) != NULL && *v != k) {
         *v = k; /* (written to settings.txt by the once-a-second save, as a preset's change is) */
@@ -491,17 +728,29 @@ void portSpmPixlWear(int host, int which) {
 }
 
 int portPartnerLookNow(int host) {
-    int worn;
+    int worn, m;
+    if (portMemberOwnLooksOn()) {
+        return 0; /* (the Party tab's Thousand-Year Door page: each partner as itself, members.h) */
+    }
     if (host >= 1 && host <= 7 && portStateSyncCoopHostWorn(host, &worn)) {
-        /* (an online co-op guest: the host's look in that place, whatever this game has linked: its look's HP in the
-           save is the host's, port/look_hp.h) */
-        return worn > PORT_LOOK_PIXL ? (worn - PORT_LOOK_PIXL <= PORT_SPM_PIXLS ? worn : 0)
+        /* (the host's worn word, members.h's codes: 1..8 a PM64 partner, 9..21 a Pixl, 22..27 Luigi's partner) */
+        return worn >= PORT_SL_WORN_CODE(1) && worn < PORT_SL_WORN_CODE(PORT_SL_FRIENDS)
+                   ? PORT_LOOK_LUIGI + worn - PORT_SL_WORN_CODE(0)
+               : worn > 8 && worn - 8 <= PORT_SPM_PIXLS ? PORT_LOOK_PIXL + worn - 8
                : worn > 0 && worn < PM64_PARTNER_COUNT && portPm64PartnerHost(worn) == host ? worn
                                                                                        : 0;
     }
-    const int pm = portPm64PartnerOn(host);
-    const int px = pm == 0 ? portSpmPixlOnHost(host) : 0;
-    return pm != 0 ? pm : px != 0 ? PORT_LOOK_PIXL + px : 0;
+    m = portMemberWorn(host);
+    if (m >= PORT_MEMBER_PM64_FIRST && m < PORT_MEMBER_PIXL_FIRST) {
+        return portMemberPm64(m);
+    }
+    if (m >= PORT_MEMBER_PIXL_FIRST && m < PORT_MEMBER_LUIGI_FIRST) {
+        return PORT_LOOK_PIXL + portMemberPixl(m);
+    }
+    if (m >= PORT_MEMBER_LUIGI_FIRST && m < PORT_MEMBER_COUNT) {
+        return PORT_LOOK_LUIGI + portMemberLuigi(m); /* (one of Luigi's partners, port/superluigi.h) */
+    }
+    return 0;
 }
 
 int portPartnerLooks(int host, int* looks, int max) {
@@ -510,7 +759,7 @@ int portPartnerLooks(int host, int* looks, int max) {
         return 0;
     }
     if (!portPm64SlotStandIn(host)) {
-        looks[n++] = 0; /* (Watt alone in Ms. Mowz's slot: no her to go back to, his wear of 0 is refused) */
+        looks[n++] = 0; /* (Watt alone in Ms. Mowz's slot: no her to go back to, her wear of 0 is refused) */
     }
     for (i = 1; i < PM64_PARTNER_COUNT && n < max; i++) {
         if (portPm64PartnersActive() && portPm64PartnerHost(i) == host && portPm64PartnerAvailable(i)) {
@@ -544,20 +793,35 @@ int portPartnerLookNext(int host) {
 }
 
 void portPartnerLookWear(int host, int look) {
+    int m;
     if (host < 1 || host > 7 || look < 0) {
         return;
     }
-    if (look > PORT_LOOK_PIXL) {
-        portPm64PartnerWear(host, 0);
-        portSpmPixlWear(host, look - PORT_LOOK_PIXL);
-    } else {
-        portPm64PartnerWear(host, look); /* (0: the partner itself) */
-        portSpmPixlWear(host, 0);
+    if (look != 0 && look <= PORT_LOOK_LUIGI) {
+        portLuigiPartnerWear(host, 0); /* (another look in the place: Luigi's partner there steps out) */
     }
-    portLookHpSync(0); /* its own HP in the pouch now (port/look_hp.h; in battle BattleChangeParty does it) */
+    if (look == 0) {
+        m = host;
+    } else if (look > PORT_LOOK_LUIGI) {
+        /* one of Luigi's partners (port/superluigi.h): his own member, on his place only */
+        m = look - PORT_LOOK_LUIGI < PORT_SL_FRIENDS ? portMemberOfLuigi(look - PORT_LOOK_LUIGI) : 0;
+        if (m > 0 && !portMemberAvailable(m)) {
+            m = 0;
+        }
+    } else if (look > PORT_LOOK_PIXL) {
+        m = portMemberOfPixl(look - PORT_LOOK_PIXL);
+    } else {
+        m = portMemberOfPm64(look);
+    }
+    if (m > 0 && portMemberEngine(m) == host) {
+        portMemberWear(m);
+    }
 }
 
 const char* portPartnerLookName(int host, int look) {
+    if (look > PORT_LOOK_LUIGI && look - PORT_LOOK_LUIGI < PORT_SL_FRIENDS) {
+        return portMemberGameName(portMemberOfLuigi(look - PORT_LOOK_LUIGI)); /* (Luigi's partner's, translated) */
+    }
     if (look > PORT_LOOK_PIXL && look - PORT_LOOK_PIXL <= PORT_SPM_PIXLS) {
         return portSpmPixlName(look - PORT_LOOK_PIXL);
     }
@@ -578,6 +842,7 @@ int portSpmPixlWheelChoice(int arg, int current) {
     if (!(pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) || (pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY)) {
         return -1;
     }
+    portLuigiPartnerWear(host, 0); /* (Luigi's partner in the place steps out for the Pixl) */
     portPartnerLookWear(host, PORT_LOOK_PIXL + which);
     printf("[pixl] wheel: %s in partner %d's place\n", portSpmPixlName(which), host);
     fflush(stdout);
@@ -626,6 +891,35 @@ void portSpmPixlsNoticeFrame(void) {
     if (sTold == NULL) {
         sTold = portSettingsDeclare("pixls_told", 0, 0, 1);
         sHosts = portSettingsDeclare("pixls_told_hosts", 0, 0, 255);
+    }
+    joinFrame();
+    /* a Pixl won from its boss: "<Pixl> joined too!" with the windows' sound, as a Paper Mario 64 partner's, one at
+       a time at a calm moment and before its partner's "A Pixl can take ..." (which follows it, saying how) */
+    {
+        enum { JOIN_SHOWN = 210 }; /* (3.5 s, as the PM64 partners') */
+        static int sJoinLeft, sJoinWho, sJoinQuiet;
+        if (sJoinLeft > 0 || (sJoinN > 0 && sLeft == 0)) {
+            if (sJoinLeft == 0) {
+                if (!ok || ++sJoinQuiet < QUIET) {
+                    sJoinQuiet = ok ? sJoinQuiet : 0;
+                    return;
+                }
+                sJoinQuiet = 0;
+                sJoinWho = sJoinQ[0];
+                memmove(sJoinQ, sJoinQ + 1, sizeof(sJoinQ[0]) * (size_t)(--sJoinN));
+                sJoinLeft = JOIN_SHOWN;
+                printf("[pixl] notice: %s joined too\n", portSpmPixlName(sJoinWho));
+                fflush(stdout);
+            }
+            if (ok) {
+                char id[24], line[160];
+                sJoinLeft--;
+                snprintf(id, sizeof(id), "pixljoin%d", sJoinWho); /* (each its own window: it opens with the sound) */
+                snprintf(line, sizeof(line), portTrGame("%s joined too!"), portSpmPixlName(sJoinWho));
+                portUiPostNotice(id, PORT_UI_AT_TOP, PORT_UI_SOUND, line);
+            }
+            return;
+        }
     }
     if (sLeft > 0) {
         if (ok) {
@@ -721,7 +1015,7 @@ const char* portSpmPixlMenuText(int host, const char* text) {
     }
     out[o] = '\0';
     if (swapped && *p == '\0') {
-        static const char* said;
+        static const char* said PORT_HOST_DATA;
         if (said != text) { /* (once a line: the menus ask each frame) */
             said = text;
             printf("[spm] Pixl %s: named in a menu line about partner %d's place\n", pixl, host);
@@ -809,7 +1103,7 @@ static int install(int which) {
  * beats), 5 walking and nearly 7 running; Piccolo's, Carrie's, Cudge's and Slim's wings 6 to 7.5 standing and walking
  * and 15 running. The game's animation driver plays them at exactly that speed (SPM's files are TTYD's format and
  * clock: its Goomba's loops are frame for frame TTYD's; nothing ticks twice), and on a model the size of Mario's head
- * under TTYD's camera that reads as a blur, Tippi's beat not seen at all (playtest2 owner 11-24: "too fast or don't
+ * under TTYD's camera that reads as a blur, Tippi's beat not seen at all (a playtest: "too fast or don't
  * have enough frames"; as the PM64 partners, 4f9396f53). So their stand and move loops (S_, W_, R_, N_, T_: idle,
  * walk, run, the tattle and talk) play at PORT_SPM_PIXL_LOOP_RATE, and a loop whose beat would still be over in fewer
  * than PORT_SPM_PIXL_BEAT drawn frames (3.3 a second) slower again, to that (portSpmPixlLoopRate; never under a
@@ -1410,13 +1704,17 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
         own = 0;
         *field = 1;
     } else if ((party = fieldParty(poseId, &own)) != NULL) {
-        /* (a co-op player's companion, own 0: its slot's Pixl, drawn only; the field's moves, rides and Tattle are
-           the partner out with Mario's alone) */
+        /* (a co-op player's companion, own 0: its slot's Pixl; the rides and Tattle are the partner out with
+           Mario's alone, its own field ability players 3's and 4's X: pixlCompanionPress) */
         if ((which = entryPixl(party, own, host)) == 0) {
             return -1;
         }
         *field = 1;
     } else if (gp->inBattle && partyPose(poseId)) {
+        /* (its host's own: the move scripts' looks, pixlBtlAnim. fieldParty above cleared own on its way out, so
+           a battle never played a move's animation and every pixlBtlAnimWait ran out its cap: a Pixl's command
+           came seconds after the target, playtest1) */
+        own = 1;
         if ((which = pixlFor(host, 1)) == 0) {
             return -1;
         }
@@ -1448,7 +1746,7 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
     /* following the partner's animation, once a frame */
     t = gp->retraceCount + 1;
     /* (an in-between frame at a high refresh rate: posed at that moment and put back after, never latched; the
-       next real frame, same retrace, steps it: latched there, a 120 Hz screen froze it, owner 11-24 Tippi) */
+       next real frame, same retrace, steps it: latched there, a 120 Hz screen froze it, Tippi) */
     if (portInterpInBetween()) {
         animPoseMain(pose);
     } else if (sStand[s].stepped != t) {
@@ -1458,13 +1756,33 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
         const char* v2 = NULL;
         int v2fx = 0, v2ovr = 0;
         sStand[s].stepped = t;
-        if ((own ? pixlAnimFor(host, !*field, want, &v2, &v2fx, &v2ovr) : pixlAnimOf(which, want, &v2, &v2fx)) &&
+        if ((own ? pixlAnimFor(host, !*field, want, &v2, &v2fx, &v2ovr)
+                 : party != NULL ? pixlCompanionAnimFor(party, which, want, &v2, &v2fx, &v2ovr)
+                                 : pixlAnimOf(which, want, &v2, &v2fx)) &&
             v2 != NULL && portCosmeticFindAnim(dd, v2) != NULL) {
             /* (Pixls v2: a script's override or the Pixl's own map: its key the override, so it restarts) */
             if (v2ovr) {
                 snprintf(want, sizeof(want), "=%s%s", v2, v2ovr == 2 ? "!" : "");
             }
         } else {
+            if (v2ovr == 2 && v2 != NULL) {
+                /* (a once-played look the model lacks: nothing to wait for, so the script that waits on it goes
+                   on at once rather than at pixlBtlAnimWait's cap) */
+                static char sMissing[40];
+                char key[40];
+                snprintf(key, sizeof(key), "%d %s", which, v2);
+                if (strcmp(sMissing, key) != 0) {
+                    snprintf(sMissing, sizeof(sMissing), "%s", key);
+                    printf("[spm] Pixl %s: its model has no %s: the move goes on without it\n",
+                           portSpmPixlName(which), v2);
+                    fflush(stdout);
+                }
+                if (own) {
+                    pixlAnimEnded(host, !*field);
+                } else if (party != NULL) {
+                    pixlCompanionAnimEnded(party);
+                }
+            }
             v2 = NULL;
             v2fx = 0;
             v2ovr = 0;
@@ -1500,7 +1818,11 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
         portSpmPixlRate(pose, src->localTimeRate, !sStand[s].ovr); /* (its stand and move loops slowed) */
         if (sStand[s].once && animPoseGetLoopTimes(pose) >= 1.0f) {
             dst->localTimeRate = 0.0f; /* (held on its last frame; the script waits on it: pixlBtlAnimWait) */
-            pixlAnimEnded(host, !*field);
+            if (own) {
+                pixlAnimEnded(host, !*field);
+            } else {
+                pixlCompanionAnimEnded(party); /* (a co-op companion's ability's) */
+            }
         }
         animPoseMain(pose);
         rateWatch(s, which, *field ? 1 : 0, pose, !sStand[s].ovr);
@@ -1521,7 +1843,8 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
     if (*lift < 0.0f || *lift > 100.0f) {
         *lift = 0.0f;
     }
-    if (flies(which) && !(*field && own && pixlFieldRunning() == which)) {
+    if (flies(which) && !(*field && own && pixlFieldRunning() == which) &&
+        !(*field && !own && pixlCompanionPlaced(party))) {
         /* a flying Pixl at its flight height, its middle by Mario's head as in Super Paper Mario (Flurrie's in
            TTYD), never at a ground partner's middle (Tippi in Goombella's place sat in the grass: playtest1); its
            field ability places it itself (Tippi's Pointer: TP_HIGH) */
@@ -1535,7 +1858,7 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
            below the world's. Mario's position on the ride is the floor he stands on (party_yoshi.c only lifts his
            drawing: dispOfs2). Carrie carries him (Super Paper Mario's board): her bottom on that floor, her field
            code's hover over it, his feet on her board's top (pixl_carrie_pc.c seat: his dispOfs2). (Her top at his
-           position put the whole board under the floor: the owner's "Carrie goes through the floor", 11-21.)
+           position put the whole board under the floor: a tester's "Carrie goes through the floor".)
            Dashell flies over his head: his top at Mario's position, his field code's lift (overHead) on top. */
         const float k = 2.0f * (party->scale.y > 0.0f ? party->scale.y : 1.0f);
         const float originY = party->position.y + party->dispOfs.y;
@@ -1644,11 +1967,20 @@ static int pixlPlace(int poseId) {
 
 int portSpmPixlPartyFx(int poseId, float mtx[3][4]) {
     int field, host, own, s;
+    if (!portAnimGamePool()) {
+        return 0;
+    }
     placePixl(poseId, &host, &field, &own);
-    if (host == 0 || !own) {
-        return 0; /* (a co-op player's companion: no script's or ability's motion, those are the partner's) */
+    if (host == 0) {
+        return 0;
     }
     for (s = 0; s < STANDS && sStand[s].source1 != poseId + 1; s++) {
+    }
+    if (!own) {
+        /* a co-op player's companion: its own field ability's motion only (pixlCompanionPress), no script's */
+        int mine;
+        const PartyEntry* party = field ? fieldParty(poseId, &mine) : NULL;
+        return party != NULL && !mine ? pixlCompanionLookMtx(party, s < STANDS ? sStand[s].fx : 0, mtx) : 0;
     }
     return pixlLookMtx(host, !field, s < STANDS ? sStand[s].fx : 0, mtx);
 }
@@ -1667,7 +1999,8 @@ int portSpmPixlPartyTurn(int poseId, float (*mtx)[4], float rotY, float out[3][4
     const AnimationPose* own;
     int field, host, which, mine, a, b;
     float ang, flip, ca, sa, hm[3], hw[3], B[3][3], det, face, dx, dz, s, c, n, vx, vz;
-    if (poseId < 0 || ((which = placePixl(poseId, &host, &field, &mine)) != PIXL_TIPPI && which != PIXL_TIPTRON) ||
+    if (poseId < 0 || !portAnimGamePool() ||
+        ((which = placePixl(poseId, &host, &field, &mine)) != PIXL_TIPPI && which != PIXL_TIPTRON) ||
         (cam = camGetCurPtr()) == NULL) {
         return 0;
     }
@@ -1729,7 +2062,7 @@ int portSpmPixlPartyTurn(int poseId, float (*mtx)[4], float rotY, float out[3][4
         out[2][2] = -out[2][2];
     }
     {
-        static unsigned sSaid;
+        static unsigned sSaid PORT_HOST_DATA; /* (a log's: not put back with the game) */
         const unsigned key = (unsigned)(which * 4 + field * 2 + (face > 0.0f) + 1);
         if (sSaid != key) {
             sSaid = key;
@@ -1743,7 +2076,8 @@ int portSpmPixlPartyTurn(int poseId, float (*mtx)[4], float rotY, float out[3][4
 
 int portSpmPixlGhostStandIn(int poseId, int which, float* scale, float* lift, float move[3]) {
     int i, slot = -1, field = 0;
-    if (poseId < 0 || gp == NULL || which < 1 || which > PORT_SPM_PIXLS || !portSpmPixlPartyOn()) {
+    if (poseId < 0 || gp == NULL || which < 1 || which > PORT_SPM_PIXLS || !portSpmPixlPartyOn() ||
+        !portAnimGamePool()) {
         return -1;
     }
     for (i = 0; i < GHOSTS; i++) {
@@ -1770,11 +2104,15 @@ int portSpmPixlGhostStandIn(int poseId, int which, float* scale, float* lift, fl
 }
 
 int portSpmPixlPartyStandIn(int poseId, float* scale, float* lift, float move[3], int* field) {
-    int ret = standIn(poseId, scale, lift, move, field);
+    int ret;
+    if (!portAnimGamePool()) {
+        return -1; /* (the places and stand-ins are the game's pool's poses; the Party tab's are sMenu's) */
+    }
+    ret = standIn(poseId, scale, lift, move, field);
     if (ret == -1 && pixlPlace(poseId) != 0) {
         /* the hard rule: in a Pixl's place the partner is never drawn, not for one frame (a
            paper form, a full pool, a model that couldn't be made): nothing rather than the partner */
-        static int sSaid;
+        static int sSaid PORT_HOST_DATA; /* (a log's: not put back with the game) */
         if (!sSaid) {
             sSaid = 1;
             printf("[spm] Pixl %s: nothing drawn for partner pose %d (%s, %s) rather than the partner\n",
@@ -1788,7 +2126,7 @@ int portSpmPixlPartyStandIn(int poseId, float* scale, float* lift, float move[3]
            Pixl wears that partner's place (a piece of a move drawn some other way): the rows fail on it */
         const char* file = animPoseGetAnimBaseDataPtr(poseId)->fileName;
         const int host = hostOfModel(file);
-        static char sSaidFile[32];
+        static char sSaidFile[32] PORT_HOST_DATA; /* (a log's: not put back with the game) */
         if (host != 0 && pixlFor(host, 1) != 0 && strcmp(sSaidFile, file) != 0) {
             snprintf(sSaidFile, sizeof(sSaidFile), "%s", file);
             printf("[spm] Pixl drawn-model change: partner %d's model %s drawn in battle (pose %d, %s) while %s wears "
@@ -1817,12 +2155,19 @@ const char* portSpmPixlModelFile(int which) {
    Tippi's, made grey (its metal). */
 static const short kIcon[PORT_SPM_PIXLS] = {151, 152, 153, 154, 159, 162, 155, 158, 156, 160, 161, 157, 151};
 
-static unsigned char sIconFace[PORT_SPM_PIXLS][2][64 * 64 * 4]; /* [which][hud] */
-static signed char sIconMade[PORT_SPM_PIXLS][2];                  /* 1 made, -1 couldn't be */
-static int sIconForce; /* portSpmPixlIconForce: 0 the one worn, k Pixl k's, -1 the partner's own */
+/* (made once a run from the disc and kept outside the save states' sections, PORT_HOST_DATA: the second screen's menu
+   puts this file's statics back after each of its frames, and a cache in them was made again every frame there, the
+   disc's wicon.tpl read anew each time and the last one never freed: 0.7.0 playtest 3, Android killed the game) */
+static unsigned char (*sIconFace)[2][64 * 64 * 4] PORT_HOST_DATA; /* [which][hud], malloc'd once */
+static signed char sIconMade[PORT_SPM_PIXLS][2] PORT_HOST_DATA;   /* 1 made, -1 couldn't be */
+static int sIconForce; /* portSpmPixlIconForce: k Pixl k's; 0 a list picture's own, the HUD's the one worn; -1 own */
 
 void portSpmPixlIconForce(int which) {
     sIconForce = which < 0 ? -1 : which >= 1 && which <= PORT_SPM_PIXLS ? which : 0;
+}
+
+int portSpmPixlIconForced(void) {
+    return sIconForce;
 }
 
 static uint32_t rd32(const unsigned char* p) {
@@ -1831,12 +2176,13 @@ static uint32_t rd32(const unsigned char* p) {
 
 /* image n of the disc's wicon.tpl as straight RGBA (w x h at most 64 x 64); 1 read */
 static int discIcon(int n, unsigned char* rgba, int* w, int* h) {
-    static unsigned char* tpl;
-    static size_t size;
-    static int tried;
+    static unsigned char* tpl PORT_HOST_DATA;
+    static size_t size PORT_HOST_DATA;
+    static int tried PORT_HOST_DATA;
     uint32_t count, table, img, fmt, data;
     if (!tried) {
         tried = 1;
+        free(tpl); /* (none: read once a run; a read again never keeps the last) */
         tpl = (unsigned char*)portSpmLoad("wicon.tpl", 4u << 20, &size);
     }
     if (tpl == NULL || size < 12 || rd32(tpl) != 0x0020AF30u) {
@@ -1873,9 +2219,11 @@ static void tiptronGrey(unsigned char* rgba, int count) {
     }
 }
 
+static unsigned char sIconRgba[64 * 64 * 4] PORT_HOST_DATA; /* (scratch: filled before each use; host, not put back with the game) */
+static const void* iconFace(int which, int hud, int* w, int* h);
+
 const void* portSpmPixlIcon(unsigned iconId, int* w, int* h) {
-    static unsigned char rgba[64 * 64 * 4];
-    int host = 0, hud = 0, which, iw, ih;
+    int host = 0, hud = 0, which;
     if (iconId >= ICON_1A4 && iconId <= ICON_1B0) {
         static const unsigned char kFace[] = {1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 5, 6, 7}; /* (Yoshi's: one a colour) */
         host = kFace[iconId - ICON_1A4];
@@ -1884,15 +2232,41 @@ const void* portSpmPixlIcon(unsigned iconId, int* w, int* h) {
         static const unsigned char kPicture[] = {1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 5, 6, 7};
         host = kPicture[iconId - ICON_155];
     }
-    if (host == 0 || gp == NULL || (sIconForce < 0 && !hud)) {
-        return NULL; /* (sIconForce -1: the partner's own, whatever is worn: a list's TTYD row) */
+    if (host == 0 || gp == NULL || sIconForce < 0) {
+        return NULL; /* (sIconForce -1: the partner's own, whatever is worn: a list's TTYD row, a named face) */
     }
     if (sIconForce > 0 && !hud) {
         which = sIconForce; /* (a list's row of that Pixl: the wheel's Pixls, the battle's Change Partner) */
+    } else if (!hud) {
+        /* a list picture with no Pixl asked for names its partner: hers (run_rules' notices, the open world's items,
+           a partner list; the Tactics list's Change Partner row asks for the Pixl out, battle_menu_disp.c) */
+        return NULL;
     } else if ((which = pixlFor(host, gp->inBattle)) == 0) {
         return NULL;
     }
+    return iconFace(which, hud, w, h);
+}
+
+const void* portSpmPixlFace(int which, int* size) {
+    int w = 0;
+    const void* face = which >= 1 && which <= PORT_SPM_PIXLS ? iconFace(which, 0, &w, &w) : NULL;
+    *size = w;
+    return face;
+}
+
+/* Pixl which's face made from the disc's icon (hud: the HUD's, else the lists' picture), 64 x 64; NULL none */
+static const void* iconFace(int which, int hud, int* w, int* h) {
+    static PortLogRepeat sRep PORT_HOST_DATA;
+    unsigned char* rgba = sIconRgba;
+    int iw, ih;
+    if (sIconFace == NULL) {
+        sIconFace = (unsigned char(*)[2][64 * 64 * 4])calloc(PORT_SPM_PIXLS, sizeof(*sIconFace));
+        if (sIconFace == NULL) {
+            return NULL;
+        }
+    }
     if (sIconMade[which - 1][hud] == 0) {
+        char line[160];
         sIconMade[which - 1][hud] = -1;
         if (discIcon(kIcon[which - 1], rgba, &iw, &ih)) {
             if (which == PORT_SPM_PIXLS) {
@@ -1902,9 +2276,10 @@ const void* portSpmPixlIcon(unsigned iconId, int* w, int* h) {
                 sIconMade[which - 1][hud] = 1;
             }
         }
-        printf("[spm] Pixl %s: its icon (%s) %s\n", portSpmPixlName(which), hud ? "the HUD's face" : "the lists' picture",
-               sIconMade[which - 1][hud] > 0 ? "from the disc's wicon.tpl" : "not made: the partner's");
-        fflush(stdout);
+        snprintf(line, sizeof(line), "[spm] Pixl %s: its icon (%s) %s", portSpmPixlName(which),
+                 hud ? "the HUD's face" : "the lists' picture",
+                 sIconMade[which - 1][hud] > 0 ? "from the disc's wicon.tpl" : "not made: the partner's");
+        portLogRepeat(&sRep, line);
     }
     if (sIconMade[which - 1][hud] < 0) {
         return NULL;
@@ -2004,6 +2379,11 @@ static int discHelp(int which, char* out, size_t size) {
 #endif
 
 const char* portSpmPixlPartyHelp(int host) {
+    return portSpmPixlPartyHelpFor(pixlFor(host, 0));
+}
+
+/* (the Pixl's own: the Party tab's page of a Pixl browsed, worn or not) */
+const char* portSpmPixlPartyHelpFor(int which) {
 #ifdef PORT_MODS
     /* (one tag each: the help window takes a new text by its tag, and a place can hold more than one Pixl) */
     static const char* const kTag[PORT_SPM_PIXLS] = {
@@ -2011,7 +2391,6 @@ const char* portSpmPixlPartyHelp(int host) {
         "pc_spm_pixl_help6", "pc_spm_pixl_help7", "pc_spm_pixl_help8", "pc_spm_pixl_help9", "pc_spm_pixl_help10",
         "pc_spm_pixl_help11", "pc_spm_pixl_help12", "pc_spm_pixl_help13"};
     static char sDisc[600];
-    const int which = pixlFor(host, 0);
     const char* text;
     if (which < 1 || which > PORT_SPM_PIXLS) {
         return NULL;
@@ -2039,8 +2418,31 @@ const char* portSpmPixlPartyHelp(int host) {
     portModsSetMessage(kTag[which - 1], PORT_GAME_ID[3] == 'J' ? text : portGameLayout(text, 30, 0));
     return kTag[which - 1];
 #else
-    (void)host;
+    (void)which;
     (void)kHelp;
+    return NULL;
+#endif
+}
+
+/* the battle Change Partner list's help for a Pixl (its two-line box): the first sentence of what it is (the Party
+ * tab's whole help, its partner and its field use, ran a third line under the box), a message tag; NULL: none */
+const char* portSpmPixlBattleHelpFor(int which) {
+#ifdef PORT_MODS
+    static const char* const kTag[PORT_SPM_PIXLS] = {
+        "pc_spm_pixl_bhelp1", "pc_spm_pixl_bhelp2", "pc_spm_pixl_bhelp3", "pc_spm_pixl_bhelp4", "pc_spm_pixl_bhelp5",
+        "pc_spm_pixl_bhelp6", "pc_spm_pixl_bhelp7", "pc_spm_pixl_bhelp8", "pc_spm_pixl_bhelp9", "pc_spm_pixl_bhelp10",
+        "pc_spm_pixl_bhelp11", "pc_spm_pixl_bhelp12", "pc_spm_pixl_bhelp13"};
+    static char sDisc[600];
+    char one[400];
+    if (which < 1 || which > PORT_SPM_PIXLS) {
+        return NULL;
+    }
+    portHelpFirstSentence(discHelp(which, sDisc, sizeof(sDisc)) ? sDisc : portTrMessage(kHelp[which - 1]), one,
+                          sizeof(one));
+    portModsSetMessage(kTag[which - 1], PORT_GAME_ID[3] == 'J' ? one : portGameLayout(one, 30, 0));
+    return kTag[which - 1];
+#else
+    (void)which;
     return NULL;
 #endif
 }
@@ -2058,15 +2460,18 @@ static struct {
     int which;
     char anim[32];
     unsigned stepped;
+    char as[80]; /* its model's name, kept when made: the second screen's menu puts this file's state back after
+                    each of its frames, sModels with it, so a Pixl given to the game only there read as never given
+                    and its pose was neither drawn nor freed (its Pixl pages leaked theirs at every reopen) */
 } sMenu[MENU_POSES];
 
 static int menuValid(int s) {
     const int w = sMenu[s].which;
-    if (sMenu[s].pose1 == 0 || w < 1 || w > PORT_SPM_PIXLS || !sModels[w - 1].done) {
+    if (sMenu[s].pose1 == 0 || w < 1 || w > PORT_SPM_PIXLS || sMenu[s].as[0] == '\0') {
         return 0;
     }
     return (animPoseGetAnimPosePtr(sMenu[s].pose1 - 1)->flags & ANIM_POSE_FLAG_USED) &&
-           !strcmp(animPoseGetAnimBaseDataPtr(sMenu[s].pose1 - 1)->fileName, sModels[w - 1].as);
+           !strcmp(animPoseGetAnimBaseDataPtr(sMenu[s].pose1 - 1)->fileName, sMenu[s].as);
 }
 
 void portSpmPixlMenuClose(int poseId) {
@@ -2081,32 +2486,52 @@ void portSpmPixlMenuClose(int poseId) {
     }
 }
 
-void portSpmPixlMenuOpen(int poseId, int host) {
+void portSpmPixlMenuOpenFor(int poseId, int which) {
     int s, pose;
-    int which;
     if (poseId < 0) {
         return;
     }
     portSpmPixlMenuClose(poseId); /* (a pose id the menu had before, never freed: its old Pixl goes) */
-    if ((which = pixlFor(host, 0)) == 0 || !install(which)) {
+    if (which <= 0 || which > PORT_SPM_PIXLS || !install(which)) {
         return; /* (the partner as itself) */
     }
     for (s = 0; s < MENU_POSES && sMenu[s].source1 != 0; s++) {
     }
-    if (s == MENU_POSES || !portCosmeticPoolRoom() || (pose = animPoseEntry(sModels[which - 1].as, 0)) < 0) {
-        printf("[spm] Pixl %s: no room for the Party menu: the partner as itself there\n", portSpmPixlName(which));
+    if (s == MENU_POSES) {
+        /* (all taken: a slot whose partner pose is gone, never closed, is free again) */
+        for (s = 0; s < MENU_POSES; s++) {
+            AnimationPose* src = animPoseGetAnimPosePtr(sMenu[s].source1 - 1);
+            if (src == NULL || !(src->flags & ANIM_POSE_FLAG_USED)) {
+                if (menuValid(s)) {
+                    animPoseRelease(sMenu[s].pose1 - 1);
+                }
+                memset(&sMenu[s], 0, sizeof(sMenu[s]));
+                break;
+            }
+        }
+    }
+    /* (the menu's room, not the field's: the world is stopped under it, and a busy room's crowded pool left the
+       Pixls' page with their TTYD partners in their places, playtest 1) */
+    if (s == MENU_POSES || !portCosmeticMenuRoom() || (pose = animPoseEntry(sModels[which - 1].as, 0)) < 0) {
+        printf("[pixl] Party tab: no model for %s (%s): nothing in its place\n", portSpmPixlName(which),
+               s == MENU_POSES ? "no slot" : "no room");
         fflush(stdout);
         return;
     }
-    animPoseSetMaterialFlagOn(pose, ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2); /* (as the menu's) */
+    animPoseSetMaterialFlagOn(pose, ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
     sMenu[s].source1 = poseId + 1;
     sMenu[s].pose1 = pose + 1;
     sMenu[s].which = which;
     sMenu[s].anim[0] = '\0';
     sMenu[s].stepped = 0;
-    printf("[spm] Pixl %s: in the Party menu in partner %d's place (a/%s)\n", portSpmPixlName(which), host,
-           kPixls[which - 1].file);
+    snprintf(sMenu[s].as, sizeof(sMenu[s].as), "%s", sModels[which - 1].as);
+    printf("[spm] Pixl %s: in the Party menu in partner %d's place (a/%s)\n", portSpmPixlName(which),
+           kPixls[which - 1].host, kPixls[which - 1].file);
     fflush(stdout);
+}
+
+void portSpmPixlMenuOpen(int poseId, int host) {
+    portSpmPixlMenuOpenFor(poseId, pixlFor(host, 0));
 }
 
 int portSpmPixlMenuDraw(int poseId, float (*mtx)[4], int selected) {
@@ -2123,9 +2548,9 @@ int portSpmPixlMenuDraw(int poseId, float (*mtx)[4], int selected) {
     }
     if (s == MENU_POSES || !menuValid(s)) {
         /* (no Pixl pose there, no room or a model that couldn't be made: nothing rather than the partner in a
-           Pixl's place, the hard rule) */
-        const int host = hostOfModel(animPoseGetAnimBaseDataPtr(poseId)->fileName);
-        return host != 0 && pixlFor(host, 0) != 0 ? 1 : 0;
+           Pixl's place, the hard rule. Asked only for a Pixl on its own page: never its TTYD partner, whoever has
+           the Pixl moves; the partner it rides on drawn there was playtest 1's "wrong partners") */
+        return 1;
     }
     pose = sMenu[s].pose1 - 1;
     sd = animPoseGetAnimBaseDataPtr(poseId);
@@ -2140,7 +2565,7 @@ int portSpmPixlMenuDraw(int poseId, float (*mtx)[4], int selected) {
         snprintf(sMenu[s].anim, sizeof(sMenu[s].anim), "%s", anim);
     }
     /* (an in-between frame at a high refresh rate: posed at that moment and put back after, never latched; the
-       next real frame, same retrace, steps it: latched there, a 120 Hz screen froze it, owner 11-24 Tippi) */
+       next real frame, same retrace, steps it: latched there, a 120 Hz screen froze it, Tippi) */
     if (portInterpInBetween()) {
         animPoseMain(pose);
     } else if (sMenu[s].stepped != gp->retraceCount + 1) {
@@ -2174,6 +2599,37 @@ int portSpmPixlMenuDraw(int poseId, float (*mtx)[4], int selected) {
     PSMTXConcat(mtx, t, m);
     animPoseDrawMtx(pose, m, 2, 0.0f, 5.0f * scale);
     return 1;
+}
+
+/* The second screen's menu's own Party tab slots (port/include/port/spm.h): this file's state is in the save states'
+ * section, which that menu puts back after each of its frames, so without slots of its own the Pixls its Party tab
+ * made in its 64-pose pool were forgotten at once (never drawn, never freed: the pool filled a little at each
+ * opening) and its ids were looked up among the game's menu's. Swapped in around its frames, as luigi_pc.c's. */
+unsigned long portSpmPixlMenuSlotsSize(void) {
+    return (unsigned long)sizeof(sMenu);
+}
+
+void portSpmPixlMenuSlots(void* own, int in) {
+    if (own == NULL) {
+        return;
+    }
+    if (in > 0) {
+        memcpy(sMenu, own, sizeof(sMenu));
+    } else if (in == 0) {
+        memcpy(own, sMenu, sizeof(sMenu));
+    } else {
+        memset(own, 0, sizeof(sMenu));
+    }
+}
+
+void portSpmPixlMenuSlotsFree(void) {
+    int s;
+    for (s = 0; s < MENU_POSES; s++) {
+        if (sMenu[s].source1 != 0 && menuValid(s)) {
+            animPoseRelease(sMenu[s].pose1 - 1);
+        }
+        memset(&sMenu[s], 0, sizeof(sMenu[s]));
+    }
 }
 
 /* a stand-in of Pixl which for the partner's pose poseId (made now, at the frame's start); 1 there */
@@ -2221,9 +2677,70 @@ static int standMake(int poseId, int which, int field) {
     return 1;
 }
 
+/* 7.3 Pixl ranks (story moments): Super at end of chapter after join, Ultra 3 chapters after (capped at ch7) */
+static void pixlRankMomentsFrame(void) {
+    static const struct {
+        short superStory;
+        short ultraStory;
+    } kRankStory[PORT_SPM_PIXLS + 1] = {
+        {0, 0},
+        {STORY_STG1_END_TO_STAGE_2, STORY_STG4_END_OFF_TO_THE_KEYS},         /* 1 Tippi */
+        {STORY_STG2_END_TO_GLITZVILLE, STORY_STG5_END_THE_TRAIN_LEAVES},      /* 2 Thoreau */
+        {STORY_STG6_END_ULTRA_HAMMER, STORY_STG7_END_TO_THE_LAST_DUNGEON},    /* 3 Boomer */
+        {STORY_STG5_END_THE_TRAIN_LEAVES, STORY_STG7_END_TO_THE_LAST_DUNGEON},/* 4 Slim */
+        {STORY_STG6_END_ULTRA_HAMMER, STORY_STG7_END_TO_THE_LAST_DUNGEON},    /* 5 Thudley */
+        {STORY_STG4_END_OFF_TO_THE_KEYS, STORY_STG7_END_TO_THE_LAST_DUNGEON}, /* 6 Carrie */
+        {STORY_STG3_END_TO_STAGE_4, STORY_STG6_END_ULTRA_HAMMER},             /* 7 Fleep */
+        {STORY_STG5_END_THE_TRAIN_LEAVES, STORY_STG7_END_TO_THE_LAST_DUNGEON},/* 8 Cudge */
+        {STORY_STG5_END_THE_TRAIN_LEAVES, STORY_STG7_END_TO_THE_LAST_DUNGEON},/* 9 Dottie */
+        {STORY_STG2_END_TO_GLITZVILLE, STORY_STG5_END_THE_TRAIN_LEAVES},      /* 10 Barry */
+        {STORY_STG4_END_OFF_TO_THE_KEYS, STORY_STG7_END_TO_THE_LAST_DUNGEON}, /* 11 Dashell */
+        {STORY_STG3_END_TO_STAGE_4, STORY_STG6_END_ULTRA_HAMMER},             /* 12 Piccolo */
+        {STORY_STG1_END_TO_STAGE_2, STORY_STG4_END_OFF_TO_THE_KEYS},          /* 13 Tiptron */
+    };
+    static int sCalm;
+    int i, story;
+    if (gp == NULL || gp->inBattle || seqGetSeq() != SEQ_GAME || !portSpmPixlPartyOn()) {
+        sCalm = 0;
+        return;
+    }
+    if (portReplayActive() || (portStateSyncOn() && !portStateSyncCoopHost()) || portPm64JoinHeld()) {
+        sCalm = 0; /* (as joinFrame: an online guest's ranks are the host's; a replay or a lent loadout writes none) */
+        return;
+    }
+    if (!marioChkCtrl()) {
+        sCalm = 0;
+        return;
+    }
+    if (++sCalm < 45) {
+        return;
+    }
+    story = swStoryPeek();
+    for (i = 1; i <= PORT_SPM_PIXLS; i++) {
+        const int m = portMemberOfPixl(i);
+        int targetRank = 0;
+        if (!portMemberJoined(m)) {
+            continue;
+        }
+        if (story >= kRankStory[i].ultraStory) {
+            targetRank = 2;
+        } else if (story >= kRankStory[i].superStory) {
+            targetRank = 1;
+        }
+        if (targetRank > portMemberRank(m)) {
+            portMemberSetRank(m, targetRank);
+            printf("[member] %s is now %s rank\n", portMemberName(m), targetRank == 2 ? "Ultra" : "Super");
+            fflush(stdout);
+            sCalm = 0; /* one at a time */
+            return;
+        }
+    }
+}
+
 void portSpmPixlPartyFrame(void) {
     int w, s, field, host, own, slot;
     static int sPreHost; /* the partner whose Pixl is given to the game next, ahead of need (one a frame) */
+    pixlRankMomentsFrame();
     sPoolFull = 0;
     if (gp == NULL || gp->inBattle || yoshiGetStatus() == 0) {
         sRideSaid = 0;

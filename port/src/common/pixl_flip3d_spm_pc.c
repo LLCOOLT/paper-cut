@@ -58,15 +58,16 @@ static int sGroupFront = -1, sGroupBg = -1;
 static char sMap[16];     /* the room it started in */
 
 /* ---------------------------------------------------------------- effdata.dat (the ring) ---- */
-static unsigned char* sEff;  /* eff/effdata.dat */
-static size_t sEffSize;
-static unsigned char* sTpl;  /* eff/effdata.tpl */
-static size_t sTplSize;
-static int sEffFailed;
-static unsigned sSec[16];    /* its sections */
-static int sRingRoot = -1;   /* "3D_switch" B's first node (with the group's base) */
-static int sRingBase;
-static int sRingFrames;
+/* read once a run (kept outside the save states' sections, PORT_HOST_DATA: made from the linked game, not game state; the second screen's menu puts this file's statics back after each of its frames, and a save state or rewind would too, so a cache in them was made again and its last allocation lost) */
+static unsigned char* sEff PORT_HOST_DATA;  /* eff/effdata.dat */
+static size_t sEffSize PORT_HOST_DATA;
+static unsigned char* sTpl PORT_HOST_DATA;  /* eff/effdata.tpl */
+static size_t sTplSize PORT_HOST_DATA;
+static int sEffFailed PORT_HOST_DATA;
+static unsigned sSec[16] PORT_HOST_DATA;    /* its sections */
+static int sRingRoot PORT_HOST_DATA = -1;   /* "3D_switch" B's first node (with the group's base) */
+static int sRingBase PORT_HOST_DATA;
+static int sRingFrames PORT_HOST_DATA;
 
 static unsigned be32(const unsigned char* p) {
     return ((unsigned)p[0] << 24) | ((unsigned)p[1] << 16) | ((unsigned)p[2] << 8) | p[3];
@@ -434,9 +435,10 @@ static int cardAt(float f, float* deg, int* bg) {
 }
 
 /* the picture as drawn so far this frame (the game's 4:3, 608x480), for the card's faces */
-static void* sCopy;
+/* (its buffer: kept, sized again only when the picture's size changes; PORT_HOST_DATA, as sEff) */
+static void* sCopy PORT_HOST_DATA;
 static GXTexObj sCopyObj;
-static u16 sCopyW, sCopyH;
+static u16 sCopyW PORT_HOST_DATA, sCopyH PORT_HOST_DATA;
 
 static int copyPicture(void) {
     const u16 w = gp->fbWidth, h = gp->efbHeight;

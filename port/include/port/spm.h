@@ -70,6 +70,14 @@ int portSpmMusicOn(void);
 int portSpmMusicFor(int id, const char* map, char* path, size_t pathSize, char* name, size_t nameSize);
 /* 1 if path is one of these ("spm:...") */
 int portSpmIsMusicPath(const char* path);
+/* The player's own file names for stream (a stream's name, as portSpmTrackName gives it; docs/SOUND.md): named, the
+ * stream's own name if it has one (a boss's theme, SPM_FRACKTAIL_BATTLE; a place's, SPM_THE_BITLANDS), else "";
+ * plain, SPM_ and the stream's name in capitals (SPM_MAP_STG6_44K_LP). A file of either name in the music folder
+ * plays in place of the stream. Any thread (a fixed table). 0 for no stream. */
+int portSpmMusicFileNames(const char* stream, char* named, size_t namedSize, char* plain, size_t plainSize);
+/* the named ones: how many, and the i-th's file name (*stream: its stream's name, or the start of it for a boss) */
+int portSpmMusicFileNameCount(void);
+const char* portSpmMusicFileNameAt(int i, const char** stream);
 
 /* A file of it read whole, malloc'd (free it), LZ77-compressed ones decompressed; NULL if it isn't there, can't
  * be read or is past max. path as the game names it ("a/e_mario", "/sound/x.brstm"). Any thread. */
@@ -82,21 +90,23 @@ size_t portSpmReadAt(const char* path, unsigned long long off, void* buf, size_t
 const char* portSpmText(const char* key, int language);
 
 /* Its models (port/src/common/spm_models_pc.c): a/<spmName> and its texture handed to the game as a/spm_<spmName>
- * (as gets that name), checked first; 1 done (or done already this run), else 0 and why */
+ * (as gets that name), checked first; 1 done (or done already this run), else 0 and why. "<model>@<map>/<texture>":
+ * a bare rig (OFF_door*) dressed with TTYD's own picture m/<map>/t <texture>, read from the disc at run time, given as
+ * a/spm_<model>_<texture> */
 int portSpmModelInstall(const char* spmName, char* as, size_t asSize, char* why, size_t whySize);
+/* a/<spmName>'s animation names as the file has them (its table at 0x1AC, in order), into names (max of nameSize
+ * bytes each), and its bounding box (min xyz, max xyz; NULL skips it): how many, -1 not there. Reads the disc. */
+int portSpmModelAnims(const char* spmName, char* names, int max, int nameSize, float bbox[6]);
 /* An SPM model's gear (m, size bytes, in place) that its own game shows and hides from code only, visible in the
  * file (the heroes' space helmet "Sp_boushi|all" and sprout "Kinome|all"): hidden by default, as nothing of ours
  * would ever hide it. How many groups were hidden. */
 int portSpmModelHideGear(unsigned char* m, size_t size);
+/* a/<spmName> was handed to the game with animations of ours (spm_models_pc.c's packs: Mr. L's, Play as Luigi's
+ * hammer swings on a/e_dark_luigi); 0 before it is or if its pack didn't fit the player's disc */
+int portSpmModelPacked(const char* spmName);
 /* Each frame (system.c): $TTYD_SPM_MODEL's model beside Mario */
 void portSpmModelsFrame(void);
 
-/* Its heroes in Play as (port/src/common/spm_heroes_pc.c, a Lab "spm_heroes"): Mario, Luigi, Peach, Bowser and
- * Mr. L of the linked disc, each a character pack made in memory (char_pack.h portCharPackAddSource) over the
- * pick it plays as, every one of Mario's animations given one of theirs (an alias table, then the nearest plain
- * move: the runtime fallback). Called by portCharPacksInit, on a link and by the settings rows; adds what isn't
- * yet (the Lab on and linked; atStart: portCharPacksInit, after which the others may add). How many are packs now. */
-int portSpmHeroesAdd(int atStart);
 /* Its Pixls beside Mario (port/src/common/spm_pixls_pc.c, a Lab "spm_pixls"): the one picked ("spm_pixl": 0
  * none, 1 Tippi .. PORT_SPM_PIXLS) follows Mario in the field, drawn from the linked disc's model by the game's
  * own animation driver; hidden in battle, in long scenes and with the Lab off. Each frame (from
@@ -157,6 +167,9 @@ int portSpmPixlGhostStandIn(int poseId, int which, float* scale, float* lift, fl
 int portSpmPixlInBattle(int host);
 int portSpmPixlCountOn(int host);
 int portSpmPixlNthOn(int host, int k);
+/* the Pixls' settings (spm_pixl, spm_pixl_partner, spm_pixl_on_<host>) declared, once: by the Link Super Paper Mario
+   form and on first use, so they are there headless too */
+void portSpmPixlDeclare(void);
 /* settings.txt read: a file from before the Pixls' spread (Thudley to Bobbery, Cudge to Vivian) has its Koops pick
    moved, once (both backends' settings loads) */
 void portSpmPixlSpreadCarryOver(void);
@@ -186,14 +199,16 @@ int portSpmPixlPartyTurn(int poseId, float (*mtx)[4], float rotY, float out[3][4
  * wicon.tpl, a *w x *h GX RGBA8 texture; NULL: the game's own. */
 const void* portSpmPixlIcon(unsigned iconId, int* w, int* h);
 /* A list's row drawn as one Pixl's picture (the wheel's Pixl set, the battle's Change Partner rows): which (1..)
- * while set, -1 the partner's own whatever is worn (a TTYD row), 0 the one worn (the default). The HUD's face
- * always shows the one worn. */
+ * while set; otherwise a list picture (ICON_155 ..) is its partner's own whatever is worn (0.7.0 playtest 3: a plain
+ * list showed the Pixl worn in a place on its partner's row). The HUD's face shows the one worn, except at -1 (a
+ * named partner's own face, PORT_ICON_OWN_FACE). portSpmPixlIconForced: the one set now. */
 void portSpmPixlIconForce(int which);
+int portSpmPixlIconForced(void);
 
 /* The looks a partner's place cycles through, as the Paper Mario 64 partners cycle (the Party tab's Y, the Partner
  * wheel, the battle's Change Partner): 0 the partner itself, 1..8 a PM64 partner on it (port/pm64.h), PORT_LOOK_PIXL
  * + i Pixl i. A Pixl is there (portSpmPixlAvailable) once its partner has joined, with the Pixls switch on and Super
- * Paper Mario linked; no boss to beat. portPartnerLookNext: the look after the one worn now (-1 no other);
+ * Paper Mario linked, and (by default) its boss beaten: below. portPartnerLookNext: the look after the one worn now (-1 no other);
  * portPartnerLookWear puts one on (a PM64 partner's in the save's GSW as before, a Pixl's in spm_pixl_on_<host>).
  * portSpmPixlWear(host, which): Pixl which on host, 0 none. The wheel's Pixls are PORT_PIXL_WHEEL_BASE + i
  * (after the PM64 partners' PM64_WHEEL_BASE + p; under the second screen's 32), portSpmPixlWheelChoice takes one
@@ -201,6 +216,27 @@ void portSpmPixlIconForce(int which);
 #define PORT_LOOK_PIXL 100
 #define PORT_PIXL_WHEEL_BASE 17
 int portSpmPixlAvailable(int which);
+/* How the Pixls join (won from their bosses is the main way), as the Paper Mario 64 partners do
+ * (pm64.h portPm64JoinByBoss): "spm_pixl_join" 1 (the default) each Pixl once its partner has joined AND its Super
+ * Paper Mario boss in Star Haven is beaten (spm_bosses.h: that boss's first win, GSW SPM_BOSSES), 0 with its partner;
+ * "spm_pixl_met_all" 1 over it: with its partner, without the notices. One that has joined (GSWF PIXL_JOINED: in the
+ * other mode, or a save from before this) stays. With the bosses off ("spm_bosses") they join with their partners.
+ * portSpmPixlJoinByBoss: 1 while that rule holds; portSpmPixlBoss: Pixl which's boss (spm_bosses.h's PORT_SPMB_*);
+ * portSpmPixlMet: joined on this file; portSpmBossPixls: the Pixls a boss's win frees (1 or 2, kBossOf's order);
+ * portSpmBossBrings: those of them still waiting on it now (their partner joined or not: the badge over its head);
+ * portSpmPixlFileLoaded: a save loaded (the file select, a save warp), for its first look (portPracticeFileLoaded).
+ * Each joining is told once Mario is free ("<Pixl> joined too!", portSpmPixlsNoticeFrame), unless from the start. */
+int portSpmPixlJoinByBoss(void);
+int portSpmPixlBoss(int which);
+int portSpmPixlMet(int which);
+int portSpmBossPixls(int boss, int out[2]);
+int portSpmBossBrings(int boss, int out[2]);
+void portSpmPixlFileLoaded(void);
+/* a Pixl standing in an unrecruited partner's slot joined (members_pc.c): marked, logged and told once */
+void portSpmPixlStandInJoin(int which);
+/* Pixl which's picture (the partner lists' one, from the disc's wicon.tpl), a *size x *size GX RGBA8 texture; NULL
+ * none */
+const void* portSpmPixlFace(int which, int* size);
 void portSpmPixlWear(int host, int which);
 int portPartnerLookNow(int host);
 int portPartnerLookNext(int host);
@@ -224,8 +260,15 @@ int portSpmPixlWheelChoice(int arg, int current);
  * the Pixl in place of the partner's model (mtx the model's, on the menu's camera; walking while selected); 1 if it
  * was. */
 void portSpmPixlMenuOpen(int poseId, int host);
+void portSpmPixlMenuOpenFor(int poseId, int which);
 void portSpmPixlMenuClose(int poseId);
 int portSpmPixlMenuDraw(int poseId, float (*mtx)[4], int selected);
+/* The second screen's menu (port/companion_menu.h): Party tab slots of its own in own (portSpmPixlMenuSlotsSize
+ * bytes), swapped in around its frames (in 1: in, 0: out, -1: own emptied); portSpmPixlMenuSlotsFree: those slots'
+ * Pixls released (its menu closed or opened again), as luigi.h's portLuigiCompanionSlots. */
+unsigned long portSpmPixlMenuSlotsSize(void);
+void portSpmPixlMenuSlots(void* own, int in);
+void portSpmPixlMenuSlotsFree(void);
 /* Pixl which's own model file (an animPoseEntry name), made from the linked disc as the field's are; NULL when it can't
  * be (the partner wheel's preview, port/include/port/wheel_preview.h) */
 const char* portSpmPixlModelFile(int which);
@@ -253,10 +296,15 @@ void portSpmPixlFollowRateWatch(int pose, int which);
 /* the Party tab's help for host's place with a Pixl in it: what it does there (its partner's field ability), a
  * message tag; NULL: the partner's own */
 const char* portSpmPixlPartyHelp(int host);
+/* the same for a Pixl by its own number (1..PORT_SPM_PIXLS), the one on the Party tab's page whoever is worn */
+const char* portSpmPixlPartyHelpFor(int which);
+/* the battle Change Partner list's help for it: the first sentence of what it is (the list's box has two lines) */
+const char* portSpmPixlBattleHelpFor(int which);
 
-/* hero k (0 Mario .. 4 Mr. L): its character pack's index (char_pack.h), -1 none (not linked, not made) */
-int portSpmHeroPack(int k);
-#define PORT_SPM_HEROES 5
+/* Standalone members (pixl_units_pc.c, members.h) */
+void portPixlUnitsInit(void);
+int portSpmPixlMemberMoves(int which, int rank, struct BattleWeapon** out, const char** names, int max);
+const char* portSpmPixlMenuNameByIndex(int which);
 
 #ifdef __cplusplus
 }

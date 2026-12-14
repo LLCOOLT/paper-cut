@@ -637,4 +637,6 @@ const PixlDef gPixl_dashell = {
     .helpEn = "Dashell: a Pixl that makes you run really fast.",
     .fieldHelpEn = "Dash at full speed; a dash jump clears some wide gaps.",
     .init = dashellInit,
+    /* players 3 and 4: a ride carries Mario (PIXL_FIELD_RIDE): from a companion, the baton's trade of places */
+    .companionOk = 0,
 };

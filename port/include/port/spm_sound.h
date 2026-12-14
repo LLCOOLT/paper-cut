@@ -46,8 +46,9 @@ int portSpmSfxKind(int i);
 /* 1 if label is a sound this plays (a WAVE sound whose wave decodes, a SEQ sound whose bank and waves load) */
 int portSpmSfxPlayable(const char* label);
 
-/* Plays label once (a looping wave loops until portSpmSfxStop). vol 0-127 (scaled by the sound's own volume and the
- * Settings' sound effect volume), pan 0-127 (64 centre), pitch a rate factor (1 as is). A handle (> 0), or 0 if it
+/* Plays label once (a looping wave loops until portSpmSfxStop). vol 0-127 (scaled by the sound's own volume, the
+ * game's own volume for an SFX_ name and the Settings' sound effect volume; asked again within two frames of its
+ * last start, the one playing is all: its handle), pan 0-127 (64 centre), pitch a rate factor (1 as is). A handle (> 0), or 0 if it
  * can't (not linked, no such label, a STRM sound, a bad wave or bank, eight sequences at once): then play the TTYD fallback. Main thread. */
 int portSpmSfxPlay(const char* label, int vol, int pan, float pitch);
 /* Changes a playing sound's volume/pan (e.g. following a position) */
@@ -58,6 +59,8 @@ void portSpmSfxStop(int handle);
 void portSpmSfxFadeOut(int handle, int ms);
 /* 1 while it plays */
 int portSpmSfxPlaying(int handle);
+/* 1 if it plays until stopped: a looping wave, or a sequence still going (they idle in a loop) */
+int portSpmSfxLoops(int handle);
 /* Forgets the archive and its decoded waves (the link changed). Main thread. */
 void portSpmSfxReset(void);
 

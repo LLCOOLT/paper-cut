@@ -179,8 +179,6 @@ PortSpmStageModel* portSpmStageOpen(PortSpmStageRaw* raw, const char* name) {
     if (m == NULL) {
         return NULL;
     }
-    m->blob = raw->model;
-    raw->model = NULL;
     m->d = d;
     m->bufPos = (Vec*)calloc((size_t)d->bufferPosNum + 1, sizeof(Vec));
     m->pos = (Vec*)calloc((size_t)d->bufferPosNum + 1, sizeof(Vec));
@@ -188,6 +186,19 @@ PortSpmStageModel* portSpmStageOpen(PortSpmStageRaw* raw, const char* name) {
     m->bufNode = (float*)calloc((size_t)d->bufferNodeNum + 24, sizeof(float));
     m->node = (float*)calloc((size_t)d->bufferNodeNum + 24, sizeof(float));
     m->texAnim = (AnimTexMtx*)calloc((size_t)d->bufferTexAnimNum + 1, sizeof(AnimTexMtx));
+    if (m->bufPos == NULL || m->pos == NULL || m->vis == NULL ||
+        m->bufNode == NULL || m->node == NULL || m->texAnim == NULL) {
+        free(m->bufPos);
+        free(m->pos);
+        free(m->vis);
+        free(m->bufNode);
+        free(m->node);
+        free(m->texAnim);
+        free(m);
+        return NULL;
+    }
+    m->blob = raw->model;
+    raw->model = NULL;
     m->anim = -1;
     m->lastFrameZero = -1;
     return m;

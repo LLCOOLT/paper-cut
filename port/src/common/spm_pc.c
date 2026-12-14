@@ -12,6 +12,8 @@
 #include "port/labs.h"
 #include "port/practice.h"
 #include "port/settings.h"
+#include "port/place_music.h"
+#include "port/nostalgic.h"
 #include "port/statesync.h"
 #include "port/wii_disc.h"
 
@@ -202,14 +204,21 @@ static int sScopedCount;
    area (or room), plays that area's own theme; the boss and scene music there stays the map's. Written into
    tracks.txt with the line below, so a tracks.txt made before them gets them once and stays the player's after;
    a pin added later (its "since") is added the same way to a tracks.txt marked with an older line. */
-#define PINS_MARK "# (places 1127)"
+#define PINS_MARK "# (places 1207)"
+#define PINS_MARK_1205 "# (places 1205)"
+#define PINS_MARK_1204 "# (places 1204)"
+#define PINS_MARK_1129 "# (places 1129)"
+#define PINS_MARK_1128 "# (places 1128)"
+#define PINS_MARK_1127 "# (places 1127)"
 #define PINS_MARK_1126 "# (places 1126)"
 #define PINS_MARK_1125 "# (places 1125)"
 static const struct {
     const char* bgm;
     const char* where; /* NULL everywhere */
     const char* stream;
-    int since; /* 1126: added to a tracks.txt marked 1125 too; 1127: to one marked 1125 or 1126 */
+    int since; /* 1126: added to a tracks.txt marked 1125 too; 1127, 1128, 1129, 1204: to one marked with an older line */
+    int had;   /* moved to a later since: a tracks.txt marked with this line may hold it already (its line there kept) */
+    const char* old; /* the stream an older pin gave it: a line holding exactly that one (never the player's own) is replaced */
 } kPins[] = {
     /* Petal Meadows and the Shhwonk Fortress: the Bitlands */
     {"BGM_STG1_HEI1", "hei", "map_stg3_1_e6_44k_lp"},
@@ -247,28 +256,42 @@ static const struct {
     {"BGM_BOSS_STG8_KOOPA", NULL, "btl_koopa1_44k_lp", 1126},
     /* a chapter's start, the curtain on its title (rels/sys evt_start): its level-start fanfare */
     {"BGM_FF_STG_START1", NULL, "ff_areastart_44k_lp"},
-    /* Mario's house: Lineland Road (11-27) */
-    {"BGM_EVT_MARIO_HOUSE1", "aaa", "map_stg1_1_44k_e_lp", 1127},
-    {"BGM_EVT_MARIO_HOUSE2", "aaa", "map_stg1_1_44k_e_lp", 1127},
+    /* Mario's house: SPM's own Mario Bros.' house theme (the prologue's; not Lineland Road, 12-04) */
+    {"BGM_EVT_MARIO_HOUSE1", "aaa", "evt_mario_house1_44k_lp", 1204},
+    {"BGM_EVT_MARIO_HOUSE2", "aaa", "evt_mario_house1_44k_lp", 1204},
     /* Bowser's side-scrolling stages (rels/kpa kpa_bgm_change: FIELD1 the first stage, its UP1/UP2 the hurry; FIELD3
        the second, its UP1; FIELD2 while he's invincible): Lineland Road, the Tile Pool, the Mega Star's theme */
-    {"BGM_STGK_FIELD1", "kpa", "map_stg1_1_44k_e_lp", 1127},
-    {"BGM_STGK_FIELD1_UP1", "kpa", "map_stg1_1_44k_e_lp", 1127},
-    {"BGM_STGK_FIELD1_UP2", "kpa", "map_stg1_1_44k_e_lp", 1127},
-    {"BGM_STGK_FIELD3", "kpa", "map_stg3_water1_22k_lp", 1127},
-    {"BGM_STGK_FIELD3_UP1", "kpa", "map_stg3_water1_22k_lp", 1127},
-    {"BGM_STGK_FIELD2", "kpa", "evt_star1_44k_lp", 1127},
+    {"BGM_STGK_FIELD1", "kpa", "map_stg1_1_44k_e_lp", 1128, 1127},
+    {"BGM_STGK_FIELD1_UP1", "kpa", "map_stg1_1_44k_e_lp", 1128, 1127},
+    {"BGM_STGK_FIELD1_UP2", "kpa", "map_stg1_1_44k_e_lp", 1128, 1127},
+    {"BGM_STGK_FIELD3", "kpa", "map_stg3_water1_22k_lp", 1128, 1127},
+    {"BGM_STGK_FIELD3_UP1", "kpa", "map_stg3_water1_22k_lp", 1128, 1127},
+    {"BGM_STGK_FIELD2", "kpa", "evt_star1_44k_lp", 1128, 1127},
     /* a stage cleared (its goal jingle, FF_KUPPA_GOAL1): SPM's chapter clear */
-    {"BGM_FF_KUPPA_GOAL1", "kpa", "sys_stage_clear_E3_lp", 1127},
+    {"BGM_FF_KUPPA_GOAL1", "kpa", "sys_stage_clear_E3_lp", 1128, 1127},
     /* Bowser's Castle (the interlude's pan across it and its rooms: STGK_CASTLE1, kpa_07's EVT_KUPPA1): SPM's Bowser's Castle */
-    {"BGM_STGK_CASTLE1", "kpa", "evt_koopa_catsle_44k_lp", 1127},
-    {"BGM_EVT_KUPPA1", "kpa", "evt_koopa_catsle_44k_lp", 1127},
+    {"BGM_STGK_CASTLE1", "kpa", "evt_koopa_catsle_44k_lp", 1128, 1127},
+    {"BGM_EVT_KUPPA1", "kpa", "evt_koopa_catsle_44k_lp", 1128, 1127},
     /* Bowser downed in a stage (kpa_bgm_change case 8, FF_KUPPA_DOWN1): SPM's game over */
-    {"BGM_FF_KUPPA_DOWN1", "kpa", "sys_gameover1_44k_lp", 1127},
+    {"BGM_FF_KUPPA_DOWN1", "kpa", "sys_gameover1_44k_lp", 1128, 1127},
     /* the Pit of 100 Trials (its floors' one track): the Flipside Pit's */
-    {"BGM_STG0_100DN1", "jon", "map_100f_44k_lp", 1127},
+    {"BGM_STG0_100DN1", "jon", "map_100f_44k_lp", 1128, 1127},
     /* the Pianta Parlor's games: the Flipside Arcade */
-    {"BGM_EVT_MINIGAME1", "yuu", "map_yuugizyou1_e4_32k_lp", 1127},
+    {"BGM_EVT_MINIGAME1", "yuu", "map_yuugizyou1_e4_32k_lp", 1128, 1127},
+    /* the Pianta Parlor's hall in Rogueport (gor_03: its slots, token exchange and lottery; BGM_STG0_CSN1 and its
+       BGM_M_ twin): the Parlor's own theme, SPM's other Flipside Arcade stream, map_yuugizyou_e8 (playtest 12-05: a
+       tester picked it for the Parlor; the arcade games' rooms, yuu, keep map_yuugizyou1_e4) */
+    {"BGM_STG0_CSN1", "gor_03", "map_yuugizyou_e8_lp_32k", 1205, 1128, "map_yuugizyou1_e4_32k_lp"},
+    {"BGM_M_STG0_CSN1", "gor_03", "map_yuugizyou_e8_lp_32k", 1205, 1128, "map_yuugizyou1_e4_32k_lp"},
+    /* Twilight Town (usu): Outer Space's calm, eerie theme, not an opening track */
+    {"BGM_STG4_USU1", "usu", "map_stg4_44k_lp", 1128},
+    {"BGM_M_STG4_USU1", "usu", "map_stg4_44k_lp", 1128},
+    /* Riverside Station (eki; its field music is BGM_STG6_HOM1, eki_03 and the rooms' map data): SPM's one chapter-1
+       field theme, which its Mount Lineland shares with Lineland Road (it has no stream of its own) */
+    {"BGM_STG6_HOM1", "eki", "map_stg1_1_44k_e_lp", 1129},
+    {"BGM_M_STG6_HOM1", "eki", "map_stg1_1_44k_e_lp", 1129},
+    /* inns and beds (evt_kinopio, Mario's house, Excess Express, Glitz Pit locker room): SPM's inn/sleep jingle */
+    {"BGM_FF_GO_SLEEPING1", NULL, "ff_yado1_44k_lp", 1207},
 };
 
 static void addScoped(int bgm, const char* where, int track) {
@@ -287,7 +310,32 @@ static void addScoped(int bgm, const char* where, int track) {
     }
 }
 
-/* the pins above (those since `since` on), over whatever the map says (a stream the disc hasn't: left as it is) */
+/* tracks.txt already has a line for bgm in exactly these places (read before the pins: the player's own, or a pin an
+   older mark already put in) */
+static int hasScoped(int bgm, const char* where) {
+    int i;
+    for (i = 0; i < sScopedCount; i++) {
+        if (sScoped[i].bgm == bgm && strcasecmp(sScoped[i].where, where) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int scopedTrack(int bgm, const char* where) {
+    int i;
+    for (i = 0; i < sScopedCount; i++) {
+        if (sScoped[i].bgm == bgm && strcasecmp(sScoped[i].where, where) == 0) {
+            return sScoped[i].track;
+        }
+    }
+    return 0;
+}
+
+/* the pins above (those since `since` on), over whatever the map says (a stream the disc hasn't: left as it is). A
+   pin moved to a later mark (its `had`: the 1127 ones renumbered 1128) reaching a file marked `had` or later is put
+   in only where that file has no line for its track in those places: one there came from the pin already, or is the
+   player's change since (a file marked 1127 before those pins existed still gets them) */
 static void applyPins(int since) {
     size_t i;
     for (i = 0; i < sizeof(kPins) / sizeof(kPins[0]); i++) {
@@ -298,8 +346,19 @@ static void applyPins(int since) {
         }
         if (kPins[i].where == NULL) {
             sMap[bgm] = (int)(t - sTracks) + 1;
-        } else {
+        } else if (kPins[i].had == 0 || since <= kPins[i].had || !hasScoped(bgm, kPins[i].where)) {
             addScoped(bgm, kPins[i].where, (int)(t - sTracks) + 1);
+        } else if (kPins[i].old != NULL && trackNamed(kPins[i].old) != NULL) {
+            /* the older pin's own line, still its stream (never the player's change): moved on to this one */
+            int cur = 0, k;
+            for (k = 0; k < sScopedCount; k++) {
+                if (sScoped[k].bgm == bgm && strcasecmp(sScoped[k].where, kPins[i].where) == 0) {
+                    cur = sScoped[k].track;
+                }
+            }
+            if (cur == (int)(trackNamed(kPins[i].old) - sTracks) + 1) {
+                addScoped(bgm, kPins[i].where, (int)(t - sTracks) + 1);
+            }
         }
     }
 }
@@ -320,7 +379,7 @@ static int placeFits(const char* where, const char* map) {
     return best;
 }
 
-/* 1 a tracks.txt was read; *pinned: 3 it has the pins' mark, 2 the 1126 one, 1 the 1125 one */
+/* 1 a tracks.txt was read; *pinned: 8 it has the pins' mark, 7 the 1205 one, 6 the 1204 one, 5 the 1129 one, 4 the 1128 one, 3 the 1127 one, 2 the 1126 one, 1 the 1125 one */
 static int readMap(int* pinned) {
     char file[1100], line[512];
     FILE* f;
@@ -336,6 +395,16 @@ static int readMap(int* pinned) {
         Track* t;
         int bgm;
         if (strncmp(line, PINS_MARK, sizeof(PINS_MARK) - 1) == 0) {
+            *pinned = 8;
+        } else if (strncmp(line, PINS_MARK_1205, sizeof(PINS_MARK_1205) - 1) == 0 && *pinned < 7) {
+            *pinned = 7;
+        } else if (strncmp(line, PINS_MARK_1204, sizeof(PINS_MARK_1204) - 1) == 0 && *pinned < 6) {
+            *pinned = 6;
+        } else if (strncmp(line, PINS_MARK_1129, sizeof(PINS_MARK_1129) - 1) == 0 && *pinned < 5) {
+            *pinned = 5;
+        } else if (strncmp(line, PINS_MARK_1128, sizeof(PINS_MARK_1128) - 1) == 0 && *pinned < 4) {
+            *pinned = 4;
+        } else if (strncmp(line, PINS_MARK_1127, sizeof(PINS_MARK_1127) - 1) == 0 && *pinned < 3) {
             *pinned = 3;
         } else if (strncmp(line, PINS_MARK_1126, sizeof(PINS_MARK_1126) - 1) == 0 && *pinned < 2) {
             *pinned = 2;
@@ -494,8 +563,8 @@ static void indexMusic(void) {
         if (sTrackCount > 0) {
             writeMap();
         }
-    } else if (pinned < 3 && sTrackCount > 0) {
-        applyPins(pinned == 2 ? 1127 : pinned == 1 ? 1126 : 0); /* (a tracks.txt from before them: once, then it is the player's again) */
+    } else if (pinned < 8 && sTrackCount > 0) {
+        applyPins(pinned == 7 ? 1207 : pinned == 6 ? 1205 : pinned == 5 ? 1204 : pinned == 4 ? 1129 : pinned == 3 ? 1128 : pinned == 2 ? 1127 : pinned == 1 ? 1126 : 0); /* (a tracks.txt from before them: once, then it is the player's again) */
         writeMap();
         printf("[spm] tracks.txt: the places' own themes added\n");
     }
@@ -833,7 +902,7 @@ int portSpmLinkPath(const char* path, char* why, size_t whySize) {
         whySize = sizeof(tmp);
     }
     ensure();
-    if (portStateSyncLinked()) {
+    if (portStateSyncOn()) {
         snprintf(why, whySize, "Not while playing online: link or unlink once the session is over.");
         return PORT_SPM_ONLINE;
     }
@@ -861,8 +930,6 @@ int portSpmLinkPath(const char* path, char* why, size_t whySize) {
 #ifdef SPM_IOS
         portIosPickedDone(path); /* (the picker's copy of what wasn't Super Paper Mario: gone; any other left) */
 #endif
-    } else {
-        portSpmHeroesAdd(0); /* (its heroes in Play as, with their Lab on: spm_heroes_pc.c) */
     }
     return r;
 }
@@ -966,7 +1033,20 @@ int portSpmMusicFor(int id, const char* map, char* path, size_t pathSize, char* 
     if (!portSpmMusicOn() || id <= 0 || id >= (int)(sizeof(sMap) / sizeof(sMap[0]))) {
         return 0;
     }
-    for (i = 0; i < sScopedCount; i++) {
+    {
+        /* a place's own pick (port/place_music.h: Audio > Soundtrack, Places' music): a track by its name, or the
+           game's own */
+        const char* pick = portPlaceMusicPicked(PORT_PLACE_MUSIC_SPM, portBgmName(id));
+        if (pick != NULL && pick[0] == '\0') {
+            return 0;
+        }
+        for (i = 0; pick != NULL && i < sTrackCount; i++) {
+            if (strcmp(sTracks[i].name, pick) == 0) {
+                track = i + 1;
+            }
+        }
+    }
+    for (i = 0; track == 0 && i < sScopedCount; i++) {
         const int f = sScoped[i].bgm == id ? placeFits(sScoped[i].where, map) : 0;
         if (f > fit) {
             fit = f;
@@ -987,6 +1067,89 @@ int portSpmMusicFor(int id, const char* map, char* path, size_t pathSize, char* 
 
 int portSpmIsMusicPath(const char* path) {
     return path != NULL && strncmp(path, MUSIC_PREFIX, sizeof(MUSIC_PREFIX) - 1) == 0;
+}
+
+/* The player's own files for these streams (music_pc.c, docs/SOUND.md "Paper Mario 64 and Super Paper Mario"): the
+   streams Paper Cut picks itself (the bosses' themes, the places' pins above) by a name of their own, every stream
+   also by SPM_ and its name. A boss's theme by the start of its stream's name (as spm_bosses_aurora.c finds it), the
+   others by the whole name. Kept as they are: renaming one renames the player's file */
+static const struct {
+    const char* stream;
+    int prefix; /* 1: the start of the stream's name, up to an _ or its end */
+    const char* file;
+} kSpmFileNames[] = {
+    {"btl_boss_stg1", 1, "SPM_FRACKTAIL_BATTLE"},
+    {"btl_dodontas", 1, "SPM_OCHUNKS_BATTLE"},
+    {"btl_boss_stg3", 1, "SPM_FRANCIS_BATTLE"},
+    {"btl_manera", 1, "SPM_MIMI_BATTLE"},
+    {"btl_boss_stg4", 1, "SPM_MR_L_BATTLE"},
+    {"btl_demen1", 1, "SPM_DIMENTIO_BATTLE"},
+    {"btl_boss_stg7", 1, "SPM_BONECHILL_BATTLE"},
+    {"btl_mr_zigen1", 1, "SPM_COUNT_BLECK_BATTLE"},
+    {"btl_koopa1", 1, "SPM_BOWSER_BATTLE"},
+    {"map_stg1_1_44k_e_lp", 0, "SPM_LINELAND_ROAD"},
+    {"map_stg3_1_e6_44k_lp", 0, "SPM_THE_BITLANDS"},
+    {"map_stg3_water1_22k_lp", 0, "SPM_TILE_POOL"},
+    {"map_stg4_44k_lp", 0, "SPM_OUTER_SPACE"},
+    {"map_stg4_4d1_44k_lp", 0, "SPM_WHOA_ZONE"},
+    {"map_stg6_44k_lp", 0, "SPM_SAMMERS_KINGDOM"},
+    {"map_stg6_2_44k_lp", 0, "SPM_SAMMER_GUY_DUEL"},
+    {"map_stg8_1_44k_lp", 0, "SPM_CASTLE_BLECK"},
+    {"map_100f_44k_lp", 0, "SPM_FLIPSIDE_PIT"},
+    {"map_yuugizyou1_e4_32k_lp", 0, "SPM_FLIPSIDE_ARCADE"},
+    {"map_yuugizyou_e8_lp_32k", 0, "SPM_FLIPSIDE_ARCADE_HALL"},
+    {"evt_peach_hen1_44k_lp", 0, "SPM_IN_THE_DARKNESS"},
+    {"evt_mario_house1_44k_lp", 0, "SPM_MARIO_BROS_HOUSE"},
+    {"evt_koopa_catsle_44k_lp", 0, "SPM_BOWSERS_CASTLE"},
+    {"evt_star1_44k_lp", 0, "SPM_MEGA_STAR"},
+    {"ff_areastart_44k_lp", 0, "SPM_LEVEL_START"},
+    {"ff_yado1_44k_lp", 0, "SPM_INN"},
+    {"sys_stage_clear_E3_lp", 0, "SPM_CHAPTER_CLEAR"},
+    {"sys_gameover1_44k_lp", 0, "SPM_GAME_OVER"},
+};
+
+int portSpmMusicFileNames(const char* stream, char* named, size_t namedSize, char* plain, size_t plainSize) {
+    size_t i, k;
+    if (named != NULL && namedSize > 0) {
+        named[0] = '\0';
+    }
+    if (plain != NULL && plainSize > 0) {
+        plain[0] = '\0';
+    }
+    if (stream == NULL || stream[0] == '\0') {
+        return 0;
+    }
+    for (i = 0; named != NULL && i < sizeof(kSpmFileNames) / sizeof(kSpmFileNames[0]); i++) {
+        const size_t n = strlen(kSpmFileNames[i].stream);
+        if (kSpmFileNames[i].prefix ? strncasecmp(stream, kSpmFileNames[i].stream, n) == 0 &&
+                                          (stream[n] == '\0' || stream[n] == '_')
+                                    : strcasecmp(stream, kSpmFileNames[i].stream) == 0) {
+            snprintf(named, namedSize, "%s", kSpmFileNames[i].file);
+            break;
+        }
+    }
+    if (plain != NULL && plainSize > 4) {
+        snprintf(plain, plainSize, "SPM_");
+        for (k = 4; *stream != '\0' && k + 1 < plainSize; stream++) {
+            plain[k++] = (char)(*stream >= 'a' && *stream <= 'z' ? *stream - 32 : *stream);
+        }
+        plain[k] = '\0';
+    }
+    return 1;
+}
+
+int portSpmMusicFileNameCount(void) {
+    return (int)(sizeof(kSpmFileNames) / sizeof(kSpmFileNames[0]));
+}
+
+const char* portSpmMusicFileNameAt(int i, const char** stream) {
+    if (i < 0 || i >= portSpmMusicFileNameCount()) {
+        return NULL;
+    }
+    if (stream != NULL) {
+        *stream = kSpmFileNames[i].stream;
+    }
+    return kSpmFileNames[i].file;
 }
 
 void* portSpmLoad(const char* path, size_t max, size_t* size) {

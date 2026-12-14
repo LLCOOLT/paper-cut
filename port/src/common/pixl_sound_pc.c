@@ -24,6 +24,8 @@ static const char* const kLooping[] = {
     "SE3_F_NORIMONO_MOVE2", "SFX_F_NORIMONO_MOVE1", "SFX_F_NORIMONO_MOVE2",
 };
 static int sLoops[LOOPS_MAX];
+static int sLoopActor[LOOPS_MAX]; /* the runner that started it (pixlFieldActorNow: 0 the partner's, 1 / 2 a
+                                     companion's): an ability's end stops its own loops only */
 
 static int looping(const char* label) {
     size_t k;
@@ -37,8 +39,8 @@ static int looping(const char* label) {
 
 /* the SPM sound (at the centre: the TTYD fallback is the one placed in the room); its handle, 0 none */
 static int spmPlay(const char* label, const float xyz[3]) {
-    static const char* sSaid[32];
-    static int sSaidN;
+    static const char* sSaid[32] PORT_HOST_DATA; /* (a log's: not put back with the game) */
+    static int sSaidN PORT_HOST_DATA;
     int i;
     const int h = portSpmSfxPlay(label, 127, 64, 1.0f);
     (void)xyz;
@@ -50,6 +52,7 @@ static int spmPlay(const char* label, const float xyz[3]) {
         }
         if (i < LOOPS_MAX) {
             sLoops[i] = h;
+            sLoopActor[i] = pixlFieldActorNow();
         }
     }
     for (i = 0; i < sSaidN && sSaid[i] != label; i++) {
@@ -63,8 +66,8 @@ static int spmPlay(const char* label, const float xyz[3]) {
 }
 
 static int play(const char* spm, const char* ttyd, const float xyz[3]) {
-    static const char* sSaid[32];
-    static int sSaidN;
+    static const char* sSaid[32] PORT_HOST_DATA; /* (a log's: not put back with the game) */
+    static int sSaidN PORT_HOST_DATA;
     int i, known = 0, h;
     s32 id;
     if (spm != NULL && spm[0] != '\0' && (h = spmPlay(spm, xyz)) > 0) {
@@ -117,11 +120,12 @@ void pixlSfxStop(int handle) {
     }
 }
 
-/* a field ability's end (pixl_core_pc.c): every SPM loop still playing stops */
+/* a field ability's end (pixl_core_pc.c): every SPM loop its runner (pixlFieldActorNow) left playing stops */
 void pixlSfxStopLoops(void) {
+    const int actor = pixlFieldActorNow();
     int i;
     for (i = 0; i < LOOPS_MAX; i++) {
-        if (sLoops[i] != 0) {
+        if (sLoops[i] != 0 && sLoopActor[i] == actor) {
             if (portSpmSfxPlaying(sLoops[i])) {
                 portSpmSfxStop(sLoops[i]);
                 printf("[pixl] spm loop stopped at the ability's end\n");

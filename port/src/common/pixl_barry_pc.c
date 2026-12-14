@@ -46,7 +46,7 @@ void pixlMarioSpeed(float k);
 #define BARRY_SHOT_R 30.0f  /* a field shot this close to Mario shatters */
 #define BARRY_RING_UP 22.0f /* the ring's height on Mario */
 /* guarding he is the barrier: grown round Mario, his middle on Mario's, just in front of him so Mario stands inside the
-   spikes (owner's look: not a ball floating over his head) and Barry's face shows on him. Super Paper Mario's Barry
+   spikes (not a ball floating over his head) and Barry's face shows on him. Super Paper Mario's Barry
    has no body fill (FRY_count: eight spike triangles, eyes and a mouth; his texture's middle is clear): behind Mario
    only the spikes showed, his face hidden by Mario ("Does Barry's face show?"). He is drawn at the party's 2x (14 high = 28): 1.8 = 50,
    Mario (about 40) inside. The look's scale pivots on his feet, so his middle (the partner's, 21 high: 10.5) is held
@@ -407,7 +407,8 @@ EVT_END()
 static EVT_BEGIN(sHomeEvt)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("R_1"), 1)
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 120, -2, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(PIXL_FLY_SPEED))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -2, 1)
     RETURN
 EVT_END()
 
@@ -434,7 +435,8 @@ static EVT_BEGIN(sRushEvt)
     DIVIDE(LW(5), 3)
     ADD(LW(1), LW(5))
     ADD(LW(2), 5)
-    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 150, -2, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(PIXL_FLY_SPEED))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -2, 1)
     BARRY_AC_WINDOW
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1"), 1)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SPIN_FAST)
@@ -471,7 +473,8 @@ static EVT_BEGIN(sBarrierEvt)
     CALL(btlevtcmd_GetHeight, LW(3), LW(5))
     ADD(LW(1), LW(5))
     ADD(LW(2), 5)
-    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 120, -2, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(PIXL_FLY_SPEED))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -2, 1)
     BARRY_AC_WINDOW
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1"), 1)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SPIN_FAST)
@@ -523,7 +526,8 @@ static EVT_BEGIN(sSprayEvt)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     ADD(LW(0), 40)
     ADD(LW(1), 30)
-    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 120, -2, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(PIXL_FLY_SPEED))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -2, 1)
     BARRY_AC_HOLD_A
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1"), 1)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SPIN)
@@ -621,13 +625,14 @@ static USER_FUNC(barryBarrierOn) {
     return EVT_RETURN_DONE;
 }
 
-static int barryEnemyAttack(int unitIndex) {
+/* self: Barry's own unit (the partner's, or a player 3/4 fighter's: pixl_battle_pc.c finds each by its unit) */
+static int barryEnemyAttack(BattleUnit* self, int unitIndex) {
     BattleWork* wp = _battleWorkPointer;
-    BattleUnit* barry = BattleGetPartyPtr(wp);
+    BattleUnit* barry = self;
     BattleUnit* mario = BattleGetMarioPtr(wp);
     const PartsCounterAttribute_Flags spikes = COUNTER_ATTR_TOP_SPIKY | COUNTER_ATTR_FRONT_SPIKY;
     (void)unitIndex;
-    if (pixlInBattle() != PIXL_BARRY) {
+    if (barry == NULL) {
         return 0;
     }
     if (barry != NULL && barry->parts != NULL) {
@@ -770,4 +775,7 @@ const PixlDef gPixl_barry = {
     .init = barryInit,
     .guardWeapon = &sWeaponFirst,
     .btlEnemyAttack = barryEnemyAttack,
+    /* players 3 and 4: his guard is Mario's (PIXL_STATE_GUARD round him, Mario slowed): from a companion, the
+       buzzer */
+    .companionOk = 0,
 };

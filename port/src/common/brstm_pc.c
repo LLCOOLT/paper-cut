@@ -14,6 +14,7 @@ typedef struct Chan {
     short init1, init2; /* the history before the first sample */
     short loop1, loop2; /* the history just before the loop's first sample */
     unsigned char* block;
+    short* blockHist; /* each block's starting history (two per block) as decoded, where known (Brstm.known) */
 } Chan;
 
 struct Brstm {
@@ -22,7 +23,7 @@ struct Brstm {
     BrstmInfo info;
     int used; /* channels decoded: 1 or 2 */
     uint32_t dataAt, blocks, blockSize, blockSamples, lastSize, lastSamples, lastPadded;
-    uint32_t adpcAt, adpcSize;
+    unsigned char* known; /* per block: its starting history is in each Chan's blockHist */
     Chan ch[2];
     uint32_t block;     /* the block loaded, or ~0 */
     uint32_t pos;       /* the next frame */
@@ -87,15 +88,16 @@ Brstm* brstmOpen(BrstmReadFn read, void* user, BrstmInfo* info, char* why, size_
     }
     headAt = be32(h + 0x10);
     headSize = be32(h + 0x14);
-    b->adpcAt = be32(h + 0x18);
-    b->adpcSize = be32(h + 0x1C);
     if (headSize < 0x40 || headSize > sizeof(head) || !readAll(b, headAt, head, headSize) || memcmp(head, "HEAD", 4) != 0) {
         FAIL("no HEAD");
     }
     /* three references (marker, offset from HEAD+8): the stream, its tracks, its channels */
+    if (be32(head + 8 + 4) > headSize - 8 || be32(head + 8 + 20) > headSize - 8) {
+        FAIL("HEAD too short");
+    }
     s1 = 8 + be32(head + 8 + 4);
     s3 = 8 + be32(head + 8 + 20);
-    if (s1 + 0x34 > headSize || s3 + 4 > headSize) {
+    if (s1 > headSize - 0x34 || s3 > headSize - 4) {
         FAIL("HEAD too short");
     }
     {
@@ -117,19 +119,31 @@ Brstm* brstmOpen(BrstmReadFn read, void* user, BrstmInfo* info, char* why, size_
     if (b->info.codec > 2) {
         FAIL("an unknown codec");
     }
-    if (b->info.channels < 1 || b->info.channels > 16 || b->blocks == 0 || b->blockSize == 0 ||
-        b->blockSize > MAX_BLOCK || b->lastPadded > MAX_BLOCK || b->blockSamples == 0 || b->info.rate == 0) {
+    if (b->info.channels < 1 || b->info.channels > 16 || b->blocks == 0 || b->blocks > 0x100000u ||
+        b->blockSize == 0 || b->blockSize > MAX_BLOCK || b->lastPadded > MAX_BLOCK || b->blockSamples == 0 ||
+        b->info.rate == 0) {
         FAIL("a stream with no data");
+    }
+    {
+        const uint32_t maxAlloc = b->blockSize > b->lastPadded ? b->blockSize : b->lastPadded;
+        const uint64_t needBytes = b->info.codec == 2   ? (((uint64_t)b->blockSamples + 13) / 14) * 8
+                                   : b->info.codec == 1 ? (uint64_t)b->blockSamples * 2
+                                                        : (uint64_t)b->blockSamples;
+        if (needBytes > b->blockSize || needBytes > maxAlloc) {
+            FAIL("bad block sample count");
+        }
     }
     if (b->info.loopStart >= b->info.length) {
         b->info.loops = 0;
     }
     b->used = b->info.channels >= 2 ? 2 : 1;
-    if (head[s3] < b->used) {
+    if (head[s3] < b->used || (uint64_t)s3 + 4 + (uint64_t)b->used * 8 > headSize) {
         FAIL("fewer channels than it says");
     }
     for (i = 0; i < (uint32_t)b->used; i++) {
-        const uint32_t ref = 8 + be32(head + s3 + 4 + i * 8 + 4);
+        const uint32_t refOff = be32(head + s3 + 4 + i * 8 + 4);
+        uint32_t ref;
+        uint32_t atOff;
         uint32_t at;
         int k;
         b->ch[i].block = (unsigned char*)malloc(b->blockSize > b->lastPadded ? b->blockSize : b->lastPadded);
@@ -140,13 +154,25 @@ Brstm* brstmOpen(BrstmReadFn read, void* user, BrstmInfo* info, char* why, size_
         if (b->info.codec != 2) {
             continue;
         }
-        if (ref + 8 > headSize) {
+        if (refOff > headSize - 8) {
             free(b->ch[0].block);
             free(b->ch[1].block);
             FAIL("a channel past HEAD");
         }
-        at = 8 + be32(head + ref + 4);
-        if (at + 0x2E > headSize) {
+        ref = 8 + refOff;
+        if (ref > headSize - 8) {
+            free(b->ch[0].block);
+            free(b->ch[1].block);
+            FAIL("a channel past HEAD");
+        }
+        atOff = be32(head + ref + 4);
+        if (atOff > headSize - 8) {
+            free(b->ch[0].block);
+            free(b->ch[1].block);
+            FAIL("a channel past HEAD");
+        }
+        at = 8 + atOff;
+        if (at > headSize - 0x2E) {
             free(b->ch[0].block);
             free(b->ch[1].block);
             FAIL("a channel past HEAD");
@@ -160,6 +186,30 @@ Brstm* brstmOpen(BrstmReadFn read, void* user, BrstmInfo* info, char* why, size_
         b->ch[i].init2 = b->ch[i].hist2;
         b->ch[i].loop1 = (short)be16(head + at + 0x2A);
         b->ch[i].loop2 = (short)be16(head + at + 0x2C);
+    }
+    if (b->info.codec == 2) {
+        /* The seek history. ADPC is no help: its entries are one every 1024 samples (not a block's), and even there
+           they are the encoder's samples, not the decode's (btl_boss_stg1_22k_lp: entry 1 is 15001, 10568 where the
+           decode has 15202, 10857), so a seek from it opened on wrong history: a transient for the first
+           milliseconds. Each block's starting history is kept as decoded instead (block 0's is the header's), and
+           a seek decodes on from the nearest one known (or the loop start's) to its frame. */
+        b->known = (unsigned char*)calloc(b->blocks, 1);
+        for (i = 0; i < (uint32_t)b->used; i++) {
+            b->ch[i].blockHist = (short*)calloc((size_t)b->blocks * 2, sizeof(short));
+        }
+        if (b->known == NULL || b->ch[0].blockHist == NULL || (b->used == 2 && b->ch[1].blockHist == NULL)) {
+            free(b->known);
+            for (i = 0; i < (uint32_t)b->used; i++) {
+                free(b->ch[i].block);
+                free(b->ch[i].blockHist);
+            }
+            FAIL("out of memory");
+        }
+        for (i = 0; i < (uint32_t)b->used; i++) {
+            b->ch[i].blockHist[0] = b->ch[i].init1;
+            b->ch[i].blockHist[1] = b->ch[i].init2;
+        }
+        b->known[0] = 1;
     }
     if (info != NULL) {
         *info = b->info;
@@ -192,6 +242,13 @@ static int decodeOne(Brstm* b, short* out) {
     }
     if (block != b->block && !loadBlock(b, block)) {
         return 0;
+    }
+    if (s == 0 && b->known != NULL && !b->known[block]) {
+        for (c = 0; c < b->used; c++) {
+            b->ch[c].blockHist[block * 2] = b->ch[c].hist1;
+            b->ch[c].blockHist[block * 2 + 1] = b->ch[c].hist2;
+        }
+        b->known[block] = 1;
     }
     for (c = 0; c < b->used; c++) {
         Chan* ch = &b->ch[c];
@@ -226,9 +283,31 @@ int brstmRead(Brstm* b, short* out, int frames) {
     return n;
 }
 
-int brstmSeek(Brstm* b, unsigned frame) {
-    uint32_t block;
+/* on to frame from pos (the history right for pos): whole 14-sample frames where it can, each block's starting
+   history kept on the way (decodeOne) */
+static int skipTo(Brstm* b, uint32_t frame) {
     short drop[2];
+    while (b->pos < frame) {
+        const uint32_t block = b->pos / b->blockSamples;
+        const uint32_t s = b->pos % b->blockSamples;
+        const uint32_t inBlock = block + 1 == b->blocks ? b->lastSamples : b->blockSamples;
+        if (s != 0 && s % 14 == 0 && b->pos + 14 <= frame && s + 14 <= inBlock && block == b->block) {
+            int c;
+            for (c = 0; c < b->used; c++) {
+                short out[14];
+                brstmDspFrame(b->ch[c].block + (s / 14) * 8, b->ch[c].coefs, &b->ch[c].hist1, &b->ch[c].hist2, out,
+                              14);
+            }
+            b->pos += 14;
+        } else if (!decodeOne(b, drop)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int brstmSeek(Brstm* b, unsigned frame) {
+    uint32_t block, from;
     int c;
     if (frame > b->info.length) {
         return 0;
@@ -245,34 +324,41 @@ int brstmSeek(Brstm* b, unsigned frame) {
         b->pos = frame;
         return 1;
     }
-    /* each block's starting history (ADPC: per block, per channel, two samples), else from the start */
+    /* the nearest place before frame whose history is the decode's: a block's start already decoded through, the
+       loop start (its history is the header's, the decode's own there), or where it is now */
     block = frame / b->blockSamples;
-    if (block > 0 && b->adpcAt != 0 && 8 + ((uint64_t)block * b->info.channels + b->used) * 4 <= b->adpcSize) {
-        unsigned char e[8];
+    if (block >= b->blocks) {
+        block = b->blocks - 1;
+    }
+    while (block > 0 && !b->known[block]) {
+        block--;
+    }
+    from = block * b->blockSamples;
+    if (b->pos <= frame && b->pos >= from) {
+        from = b->pos; /* (on from here: its history is right) */
+    } else if (b->info.loops && b->info.loopStart <= frame && b->info.loopStart > from) {
         for (c = 0; c < b->used; c++) {
-            if (!readAll(b, (uint64_t)b->adpcAt + 8 + ((uint64_t)block * b->info.channels + c) * 4, e, 4)) {
-                return 0;
-            }
-            b->ch[c].hist1 = (short)be16(e);
-            b->ch[c].hist2 = (short)be16(e + 2);
+            b->ch[c].hist1 = b->ch[c].loop1;
+            b->ch[c].hist2 = b->ch[c].loop2;
         }
-        b->pos = block * b->blockSamples;
+        b->pos = from = b->info.loopStart;
     } else {
         for (c = 0; c < b->used; c++) {
-            b->ch[c].hist1 = b->ch[c].init1;
-            b->ch[c].hist2 = b->ch[c].init2;
+            b->ch[c].hist1 = b->ch[c].blockHist[block * 2];
+            b->ch[c].hist2 = b->ch[c].blockHist[block * 2 + 1];
         }
-        b->pos = 0;
+        b->pos = from;
     }
-    while (b->pos < frame && decodeOne(b, drop)) {
-    }
-    return b->pos == frame;
+    return skipTo(b, frame) && b->pos == frame;
 }
 
 void brstmClose(Brstm* b) {
     if (b != NULL) {
         free(b->ch[0].block);
         free(b->ch[1].block);
+        free(b->ch[0].blockHist);
+        free(b->ch[1].blockHist);
+        free(b->known);
         free(b);
     }
 }

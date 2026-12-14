@@ -1,5 +1,5 @@
 #pragma once
-/* Pixls v2 (0.6.0, owner's Option D, 2026-11-17): every Super Paper Mario Pixl a full partner of its own.
+/* Pixls v2 (0.6.0): every Super Paper Mario Pixl a full partner of its own.
  *
  * The framework (port/src/common/pixl_core_pc.c, pixl_battle_pc.c, pixl_gates_pc.c, pixl_sound_pc.c; the hooks in
  * port/src/aurora/pixl_aurora.c) and one file per Pixl (port/src/common/pixl_<name>_pc.c), each declaring its
@@ -21,6 +21,7 @@ extern "C" {
 struct PartyEntry;
 struct MarioWork;
 struct BattleWeapon;
+struct BattleUnit;
 struct EventEntry;
 
 /* the Pixls, spm.h's order (1..PORT_SPM_PIXLS) */
@@ -44,7 +45,8 @@ enum {
 
 /* ---------------------------------------------------------------- the field */
 
-/* a Pixl's field ability's state, one at a time (the partner out); work[]/iwork[] are the Pixl's own */
+/* a Pixl's field ability's state: the partner out's, and players 3's and 4's companions' (one runner each, the same
+   Pixl never on two at once: its file's statics are one); work[]/iwork[] are the Pixl's own */
 typedef struct PixlField {
     int which;                 /* PIXL_* */
     int host;                  /* party id it wears (1..7) */
@@ -55,6 +57,8 @@ typedef struct PixlField {
     float pos[3];              /* scratch: a target, a start point... */
     float work[8];
     int iwork[8];
+    int actor;                 /* who runs it: 0 the partner out with Mario, 1 player 3's companion, 2 player 4's
+                                  (pixlCompanionPress); a companion's move is about its own place, never Mario's */
 } PixlField;
 
 enum { PIXL_RUN = 0, PIXL_DONE = 1 };
@@ -127,6 +131,8 @@ typedef struct PixlGate {
     short reward;               /* an item id (ItemType) given where it stood when solved; 0 none; < 0 -n coins */
     short storyMin, storyMax;   /* only while GSW(0) is in [min, max] (-1: no bound) */
     void (*solved)(const struct PixlGate* g, int which); /* optional: the Pixl's own touch when solved */
+    float stretchY;             /* its model's height over its width, times (0: as made): a dressed door rig
+                                   (SPM's OFF_doorL, a 64 x 48 card) made door-shaped */
 } PixlGate;
 
 /* ---------------------------------------------------------------- battle */
@@ -190,13 +196,18 @@ typedef struct PixlDef {
     const char* helpEn;       /* the Party tab's help line for it */
     const char* fieldHelpEn;  /* its field ability in one line (the partner button's help) */
     void (*init)(void);       /* once, at the game's start (register messages beyond the moves', etc.) */
-    /* battle hooks (while this Pixl fights) */
-    int (*btlEnemyAttack)(int unitIndex);                  /* an enemy begins an attack: 1 cancels it */
-    void (*btlContactHit)(int attackerIndex, int targetIndex); /* a contact attack landed on Mario's side */
+    /* battle hooks (while this Pixl fights: self, its own unit, the partner's or a player 3/4 fighter's) */
+    int (*btlEnemyAttack)(struct BattleUnit* self, int unitIndex); /* an enemy begins an attack: 1 cancels it */
+    void (*btlContactHit)(struct BattleUnit* self, int attackerIndex, int targetIndex); /* a contact attack landed on
+                                                                                           Mario's side */
     /* the field's PIXL_STATE_GUARD touch: the first strike with this weapon (NULL: none) */
     const struct BattleWeapon* guardWeapon;
     /* Mario's floor/wall attributes while this Pixl is out (where portPm64MarioAttr filters): the attr it keeps */
     int (*marioAttr)(int attr, const char* hitName);
+    /* 1: its field ability also runs from a co-op player's companion (players 3 and 4: pixlCompanionPress). Only a
+       Pixl whose fieldStart/fieldFrame/fieldEnd work from pixlFieldAnchor and leave Mario alone when f->actor > 0
+       (no marioKeyOff, no pose, no Mario state, scale or speed). 0: the buzzer (PIXL_FIELD_RIDE: the baton) */
+    int companionOk;
 } PixlDef;
 
 /* each Pixl's file defines its own: const PixlDef gPixl_<name> (pixl_registry_pc.c lists them) */
@@ -211,6 +222,13 @@ int pixlInBattle(void);
 int pixlFieldRunning(void);
 /* the host's rank (0 normal, 1 Super, 2 Ultra) for a Pixl */
 int pixlRank(int which);
+
+/* -- the place an ability works from: Mario's (live) for the partner (actor 0); for a companion (actor 1, 2) its own
+   spot and facing as its move started (it stands for its move: the move drives its position, never its walk) */
+void pixlFieldAnchor(const PixlField* f, float xyz[3]);
+/* that facing: the game's display angle (degrees: MarioWork/PartyEntry displayDirectionTarget if target, else
+   displayDirection) */
+float pixlFieldDir(const PixlField* f, int target);
 
 /* -- animation (field: the party out; the override holds until changed or cleared with NULL) */
 void pixlFieldAnim(PixlField* f, const char* anim, int loop);
@@ -284,6 +302,32 @@ int pixlPing(float xyz[3]);
 /* -- logs: "[pixl] <Pixl>: ..." (rows match these) */
 void pixlLog(int which, const char* fmt, ...);
 
+/* ---------------------------------------------------------------- players 3 and 4's companions (co-op)
+ * A companion wearing a Pixl (second_player_pc.c's look) runs that Pixl's field ability from its own place, on its
+ * player's X (coop_abilities_pc.c, the one-move-at-a-time rule's owner). The partner's runner (the partner button,
+ * pixl_aurora.c) is untouched. Its pad is its player's (pixlPadHeld/Pressed read controller h + 1 while it runs);
+ * Mario's states, look and body (pixlStateSet, pixlMario*), a ping and a Pixl first strike (the battle's first act
+ * is the partner's) are never a companion's. */
+/* helper h (1 player 3, 2 player 4)'s X on companion wearing Pixl pixl: 1 started (or its own move already running:
+   the press is that move's), 0 refused (the buzzer: not companionOk, a ride, that Pixl already running anywhere,
+   another Pixl ability running, a battle, a replay) */
+int pixlCompanionPress(int h, struct PartyEntry* companion, int pixl);
+void pixlCompanionFrame(void);                  /* coop_abilities_pc.c's frame: runs helpers 1 and 2's */
+void pixlCompanionStop(int h, const char* why); /* a room change, a battle, a scene, the seat left, the look changed */
+int pixlCompanionRunning(int h);                /* the Pixl helper h's companion runs now (PIXL_*), 0 none */
+/* the runner whose Pixl code runs now: 0 the partner's (or none), 1 / 2 a companion's (pixl_sound_pc.c's loops,
+   pixl_mario_pc.c's guards) */
+int pixlFieldActorNow(void);
+int pixlFieldActorHost(void); /* that companion's partner place (1..7), 0 the partner's runner */
+/* spm_pixl_party_pc.c's draw of a companion (party: its field entry) as Pixl which: its running ability's override
+   and motion on top (else pixlAnimOf's map alone, 0 from the Mtx); the end of a once-played override */
+int pixlCompanionAnimFor(const struct PartyEntry* party, int which, const char* want, const char** anim, int* fx,
+                         int* override);
+int pixlCompanionLookMtx(const struct PartyEntry* party, int mapFx, float mtx[3][4]);
+void pixlCompanionAnimEnded(const struct PartyEntry* party);
+/* the companion entry's field ability places it (a flier's flight height is the ability's then) */
+int pixlCompanionPlaced(const struct PartyEntry* party);
+
 /* ---------------------------------------------------------------- battle scripts' user functions (EVT CALLs)
  * Every one takes the unit as BTL_UNIT_SELF etc. like btlevtcmd_*. Battle anims are the Pixl's own, on its own
  * model drawn in the host unit's place; the host's pose underneath may stay anything (it is never drawn). */
@@ -348,6 +392,9 @@ USER_FUNC(pixlBtlAcPress);
         CASE_DEFAULT                                                                                                   \
         SET_VALUE(LW(1), 6)                                                                                            \
     END_SWITCH
+/* a flying Pixl's speed in battle (units a frame, btlevtcmd_MovePosition with 0 frames: by the distance), as
+   quick as TTYD's partners go to a foe. Fixed 90-150 frame flights held the command back 2-3 s (playtest1) */
+#define PIXL_FLY_SPEED 6.0f
 /* mash A to fill the gauge (ac_repeatedly_lv): Bob-ombast's time LW(0), gain LW(1) and loss LW(2) */
 #define PIXL_AC_MASH_GAUGE                                                                                             \
     CALL(btlevtcmd_AcGetDifficulty, LW(0))                                                                             \
@@ -421,6 +468,7 @@ int pixlAnimFor(int host, int battle, const char* want, const char** anim, int* 
 /* Pixl which's own animation map alone, no script's override (a co-op player's companion drawn as it) */
 int pixlAnimOf(int which, const char* want, const char** anim, int* fx);
 struct BattleCommand;
+int pixlOwnMoves(void); /* "Pixl moves": 1 their own (default), 0 TTYD (the host partner's moves, look only) */
 int pixlHasMoves(int which);
 int pixlMovesV2(int which, struct BattleCommand* cmd, int from, int* num); /* 1: the list is the Pixl's own */
 int pixlFieldButton(int* ok);                /* partyDoWork's pre-hook: 1 handled, *ok its answer */

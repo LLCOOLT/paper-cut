@@ -744,26 +744,25 @@ static void slimEnd(PixlField* f) {
 
 /* ------------------------------------------------------------------------------------------------ gates */
 
-/* A laser curtain (the linked disc's MOBJ_EFF_laser: S_1 on, A_1 switching off) across a nook: only a paper-thin
- * Mario slips between its beams. Coordinates: PLACEHOLDERS (0 0 0) until placement rows
- * (pixlv2_slim_gate_<n>: the room's shot and where); block stays 0 until then, so a wrong spot never stands in
- * Mario's way
- * (solving needs PIXL_STATE_THIN regardless: pixlGateHit is only called sideways). */
+/* A laser curtain (the linked disc's MOBJ_EFF_laser: S_1 on, A_1 switching off) across a narrow gap: only a paper-thin
+ * Mario slips between its beams. Each stands in a nook on the room's GameCube floor, off its paths, exits and puzzles
+ * (pixlv2_slim_gate_<n> walks there and slips through); block 0: a curtain never stands in Mario's way (solving
+ * needs PIXL_STATE_THIN regardless: pixlGateHit is only called sideways). */
 static const PixlGate kGates[] = {
-    /* sewers, the spike-floor trap room: the far alcove past the trap */
-    {"tik_21", 0, PIXL_GATE_THIN, 0, 0, 0.0f, 0.0f, 0.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
+    /* sewers, the spike-floor trap room: the back corner of the chest alcove past the trap */
+    {"tik_21", 0, PIXL_GATE_THIN, 0, 0, 115.0f, 0.0f, -132.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
      ITEM_FIRE_FLOWER, -1, -1, NULL},
-    /* the Great Tree's jail: a nook beside the red cell, against the back wall */
-    {"mri_03", 1, PIXL_GATE_THIN, 0, 0, 0.0f, 0.0f, 0.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
+    /* the Great Tree's jail: the nook between the red cell and the pot, against the back wall */
+    {"mri_03", 1, PIXL_GATE_THIN, 0, 0, 210.0f, 0.0f, -66.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
      ITEM_SUPER_SHROOM, STORY_STG2_00_BOGGLY_WOODS, -1, NULL},
-    /* the Glitz Pit's storage room: between two container stacks at the back */
-    {"tou_06", 2, PIXL_GATE_THIN, 0, 0, 0.0f, 0.0f, 0.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
+    /* the Glitz Pit's storage room: the gap between the back door and the container stack */
+    {"tou_06", 2, PIXL_GATE_THIN, 0, 0, 65.0f, 0.0f, -135.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
      ITEM_DIZZY_DIAL, STORY_STG3_00_WELCOME_TO_GLITZVILLE, -1, NULL},
-    /* the X-Naut Fortress's locker room: the gap behind the last locker row */
-    {"aji_09", 3, PIXL_GATE_THIN, 0, 0, 0.0f, 0.0f, 0.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
+    /* the X-Naut Fortress's locker room: the gap at the end of the locker row, against the back wall */
+    {"aji_09", 3, PIXL_GATE_THIN, 0, 0, -18.0f, 0.0f, -132.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
      ITEM_SHOOTING_STAR, STORY_STG7_00_START, -1, NULL},
-    /* Rogueport's plaza: the back alley behind the badge shop */
-    {"gor_01", 4, PIXL_GATE_THIN, 0, 0, 0.0f, 0.0f, 0.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
+    /* Rogueport's plaza: the pocket between the barrels and the east wall, under the wooden frame */
+    {"gor_01", 4, PIXL_GATE_THIN, 0, 0, 340.0f, 0.0f, -45.0f, 22.0f, 60.0f, 0.0f, 1.0f, "MOBJ_EFF_laser", "S_1", "A_1", 0,
      -30, -1, -1, NULL},
 };
 
@@ -812,4 +811,7 @@ const PixlDef gPixl_slim = {
               "foes and traps pass you by.",
     .fieldHelpEn = "Turn sideways. Stand still to be untouchable; move to slip through thin gaps.",
     .init = slimInit,
+    /* players 3 and 4: he turns Mario himself thin and hidden (his look, his states, Vivian's hide): from a
+       companion, the buzzer */
+    .companionOk = 0,
 };

@@ -20,6 +20,7 @@
 #include "port/costume.h"
 #include "port/practice.h"
 #include "port/replay.h"
+#include "port/record_file.h"
 #include "port/house_light.h"
 #include "port/luigi.h" /* portPlayAsName (every build: luigi_pc.c) */
 #ifdef TTYD_BACKEND_AURORA
@@ -39,6 +40,7 @@
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
 #include "icon_ids.h"
+#include "port/members.h" /* portIconOwnFace: a named partner's own face */
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
@@ -96,7 +98,8 @@ int portStickerKind(int i) {
 static int faceIcon(int party) {
     static const unsigned short kFaces[8] = {ICON_1A3, ICON_1A4, ICON_1A5, ICON_1A6,
                                              ICON_1A7, ICON_1AE, ICON_1AF, ICON_1B0};
-    return party >= 0 && party < 8 ? kFaces[party] : -1;
+    /* (a partner's sticker her own face, never the one worn in her place: PORT_ICON_OWN_FACE; Mario's the pick's) */
+    return party == 0 ? kFaces[0] : party > 0 && party < 8 ? (int)portIconOwnFace(kFaces[party]) : -1;
 }
 
 const char* portStickerName(int i) {
@@ -217,22 +220,25 @@ static void save(void) {
         fprintf(f, "stick %s %d %d %.2f %.2f %.2f %.1f %d\n", s->map, s->kind, s->id, s->x, s->y, s->z, s->yaw,
                 s->inside);
     }
-    portFileWriteClose(f, sPath);
+    portRecordWriteClose(f, sPath, 0); /* (with its backup: port/record_file.h) */
 }
 
 void portStickersFileLoaded(void) {
     char line[160];
     FILE* f;
-    int sameName = 0;
     memset(sSeen, 0, sizeof(sSeen));
     sStuckCount = 0;
     sPath[0] = '\0';
     if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
         return;
     }
+    if (portReplayPlaying()) {
+        return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
+    }
     snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
     filePath(sPath, sizeof(sPath), portPracticeUserDir(), (int)gp->lastSlot + 1);
-    f = portFopen(sPath, "r");
+    /* (whatever the name in it: a file's record is never started over, port/record_file.h) */
+    f = portRecordOpen(sPath, sName, "stickers", NULL, 0);
     if (f == NULL) {
         return;
     }
@@ -241,10 +247,7 @@ void portStickersFileLoaded(void) {
         int id, kind, inside = 0;
         line[strcspn(line, "\r\n")] = '\0';
         if (strncmp(line, "name=", 5) == 0) {
-            /* (another file in the slot since: its own record, from nothing) */
-            sameName = strcmp(line + 5, sName) == 0;
-        } else if (!sameName) {
-            break;
+            continue;
         } else if (sscanf(line, "had %d", &id) == 1 && id >= 0 && id < BADGE_MAX) {
             sSeen[id / 8] |= (unsigned char)(1 << (id % 8));
         } else if (sStuckCount < STUCK_MAX &&

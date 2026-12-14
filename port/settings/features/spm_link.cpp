@@ -1,15 +1,14 @@
 // Link your Super Paper Mario (a Lab, "spm_link": while it's a Lab, its rows are in Labs; once it graduates,
-// Enhancements > Your games; port/include/port/spm.h):
+// Games and mods > Super Paper Mario, and Your games; port/include/port/spm.h):
 // the player's own Dolphin-extracted folder, or an RVZ or WIA file of their own disc, picked with the system's
 // dialogs or found in the user folder and Downloads. A plain .iso or .wbfs is refused (its data is encrypted;
 // Paper Cut never decrypts). The settings page has a section; the Start menu has the same as a form in the game's
 // own menu (the link's state, the pickers, what was found, Unlink, the music), so a controller alone links one.
-#include "port/char_pack.h"
 #include "../settings_ui.h"
 #include "port/font_ext.h" // portTextLead
 #include "port/labs.h"
+#include "port/link_wait.h"
 #include "port/offscreen.h"
-#include "port/play_as_picks.h"
 #include "port/pause_forms.h"
 #include "port/settings.h"
 #include "port/spm.h"
@@ -62,17 +61,36 @@ void SDLCALL picked(void*, const char* const* files, int) {
 int sLastCode = -1; // the last try's outcome (PORT_SPM_LINKED, a WII_DISC_* or PORT_SPM_* code), -1 none yet
 std::string sLastPath; // and what was picked for it
 
-void linkNow(const std::string& path) {
-  char why[512];
-  const int r = portSpmLinkPath(path.c_str(), why, sizeof(why));
+// a link: read behind the link's stage (port/include/port/link_wait.h), the window drawing all along (a
+// folder Android's picker gave is listed whole first); what it did, set back on the frame's thread
+struct LinkJob {
+  std::string path;
+  int code = -1;
+  char why[512] = "";
+};
+
+void linkWork(void* user) {
+  LinkJob& j = *static_cast<LinkJob*>(user);
+  j.code = portSpmLinkPath(j.path.c_str(), j.why, sizeof(j.why));
+}
+
+void linkDone(void* user, int) {
+  LinkJob* j = static_cast<LinkJob*>(user);
+  const int r = j->code;
+  const std::string& path = j->path;
   sLastCode = r;
   sLastPath = path;
-  sOutcome = why;
+  sOutcome = j->why;
   if (r == PORT_SPM_LINKED) {
     sNoticeFrames = 165; // (2.75 s, as long as an achievement's)
     std::printf("[spm] linked from the menu: %s\n", path.c_str());
     std::fflush(stdout);
   }
+  delete j;
+}
+
+void linkNow(const std::string& path) {
+  portLinkLater("Linking Super Paper Mario", linkWork, linkDone, new LinkJob{path}, 0);
 }
 
 // on the page's or the game's thread: what a picker answered
@@ -259,7 +277,7 @@ void setMusic(int on) {
     *k = on;
   }
   if (on != 0) { // (one soundtrack at a time, as music.cpp's Soundtrack row sets them)
-    for (const char* key : {"pm64_music", "remake_music", "music_shuffle", "music_shuffle_custom"}) {
+    for (const char* key : {"pm64_music", "remake_music", "ss_music", "music_shuffle", "music_shuffle_custom"}) {
       if (int* k = portSettingsFind(key)) {
         *k = 0;
       }
@@ -314,50 +332,20 @@ void section(int) {
 
 // --- The Start menu's form (the game's own menu) ---
 
-enum { kRowState = 1, kRowOutcome, kRowFolder, kRowFile, kRowUnlink, kRowMusic, kRowHero, kRowPixl, kRowPixlPartner,
+enum { kRowState = 1, kRowOutcome, kRowFolder, kRowFile, kRowUnlink, kRowMusic, kRowPixl, kRowPixlPartner,
        kRowPartyHeading, kRowPartyHost = 20, kRowFound = 100 }; // (kRowPartyHost + partner - 1: the Pixl party's rows)
-constexpr const char kHeroNote[] = "Play as this hero of your Super Paper Mario. Left and right choose.";
 constexpr const char kPixlNote[] = "This Pixl floats beside Mario in the field. Left and right choose.";
 constexpr const char kPixlPartnerNote[] =
     "This Pixl fights in the place of the partner shown, with that partner's moves. Left and right choose.";
 constexpr const char kPartyHostNote[] =
     "This Pixl takes this partner's place in the field and in battle, with the partner's own abilities and moves. "
     "Left and right choose.";
-constexpr const char* const kHeroNames[PORT_SPM_HEROES] = {"Mario", "Luigi", "Peach", "Bowser", "Mr. L"};
 constexpr const char kStateNote[] = "Your own Super Paper Mario, read on this device only.";
 constexpr const char kFolderNote[] = "Pick the folder Dolphin extracted from your disc.";
 constexpr const char kFileNote[] = "Pick an RVZ or WIA file of your disc.";
 constexpr const char kFoundNote[] = "Your Super Paper Mario, found on this device. Choose it to link it.";
 constexpr const char kUnlinkNote[] = "Paper Cut stops reading it. Nothing in it changes.";
 constexpr const char kMusicNote[] = "Its music plays in the field and in battle (also Audio > Soundtrack).";
-
-// the hero shown now (1 Mario .. 5 Mr. L), 0 none: the character pack chosen, when it's one of theirs
-int heroShown() {
-  const int chosen = portCharPackChosen();
-  for (int k = 0; k < PORT_SPM_HEROES; k++) {
-    if (chosen >= 0 && portSpmHeroPack(k) == chosen) {
-      return k + 1;
-    }
-  }
-  return 0;
-}
-
-// choose hero k (0: none): its pack chosen, and Play as set to the pick it plays as (char_packs.cpp's way)
-void setHero(int k) {
-  const int pack = k > 0 ? portSpmHeroPack(k - 1) : -1;
-  if (pack >= 0) {
-    portCharPackChoose(pack);
-    if (int* playAs = portSettingsFind("playable_luigi")) {
-      *playAs = portPickBase(portCharPackPick(pack));
-    }
-  } else if (portCharPackIsSource(portCharPackChosen())) {
-    portCharPackChoose(-1); // (a pack of the player's own from the mods folder stays chosen)
-  }
-  portSettingsApply();
-  portSettingsSave();
-  std::printf("[spm] Play as: %s of Super Paper Mario (the Start menu)\n", k > 0 && pack >= 0 ? kHeroNames[k - 1] : "none");
-  std::fflush(stdout);
-}
 
 // the rows: the link's state first (and what the last try did), then, once linked, its music, so the link's
 // outcome and what it gives are together at the top; then the pickers, what was found, Unlink
@@ -386,15 +374,6 @@ int formRows(PortPauseRow* out, int max) {
   const int* music = portSettingsFind("spm_music");
   if (linked && music != nullptr) {
     out[n++] = portPauseRow("Super Paper Mario music", kMusicNote, *music != 0 ? "On" : "Off", kRowMusic);
-  }
-  // (its heroes in Play as and its Pixls, each with its own Lab)
-  if (linked && portLabOn("spm_heroes") && portSpmHeroesAdd(0) > 0) {
-    const int k = heroShown();
-    PortPauseRow r = portPauseRow("Super Paper Mario hero", kHeroNote, k > 0 ? nullptr : "Off", kRowHero);
-    if (k > 0) {
-      gameText(kHeroNames[k - 1], r.value, sizeof(r.value));
-    }
-    out[n++] = r;
   }
   // (the Pixl party, a Lab of its own: a row for each partner's place, the partner's name as the game has it, the
   // Pixl in it as the disc has it; with it on, the two rows below are folded into it)
@@ -464,19 +443,10 @@ void linkedNotice() {
 }
 
 const char* formAct(int id, int dir) {
-  if (id == kRowHero || id == kRowPixl) {
-    const int count = id == kRowHero ? PORT_SPM_HEROES : PORT_SPM_PIXLS;
+  if (id == kRowPixl) {
+    const int count = PORT_SPM_PIXLS;
     const int step = dir < 0 ? -1 : 1; // (A goes on to the next, as right does)
-    if (id == kRowHero) {
-      int k = heroShown();
-      for (int tries = 0; tries <= count; tries++) { // (past the heroes the disc has no model of)
-        k = (k + step + count + 1) % (count + 1);
-        if (k == 0 || portSpmHeroPack(k - 1) >= 0) {
-          break;
-        }
-      }
-      setHero(k);
-    } else if (int* pixl = portSettingsFind("spm_pixl")) {
+    if (int* pixl = portSettingsFind("spm_pixl")) {
       *pixl = (*pixl + step + count + 1) % (count + 1);
       portSettingsApply();
       portSettingsSave();
@@ -487,19 +457,31 @@ const char* formAct(int id, int dir) {
   }
   if (id >= kRowPartyHost && id < kRowPartyHost + 7) {
     const int host = id - kRowPartyHost + 1;
-    char key[24];
-    std::snprintf(key, sizeof(key), "spm_pixl_on_%d", host);
-    if (int* on = portSettingsFind(key)) {
-      const int count = portSpmPixlCountOn(host);
-      const int step = dir < 0 ? -1 : 1; // (A goes on to the next, as right does)
-      *on = (*on + step + count + 1) % (count + 1);
-      portSettingsApply();
-      portSettingsSave();
-      const int which = portSpmPixlNthOn(host, *on);
-      std::printf("[spm] Pixl party: %s in partner %d's place (the Start menu)\n",
-                  which > 0 ? portSpmPixlName(which) : "the partner itself", host);
-      std::fflush(stdout);
+    // the place's picks: the partner itself, then its Pixls that are here. The pick is the one worn (the save's,
+    // port/members.h), which the field, the battle and this row read; spm_pixl_on_<host> alone is only read when
+    // an old file's picks are carried over, so stepping it changed nothing
+    int picks[PORT_SPM_PIXLS + 1];
+    int n = 0, at = 0;
+    picks[n++] = 0;
+    for (int k = 1; k <= portSpmPixlCountOn(host) && n <= PORT_SPM_PIXLS; k++) {
+      const int i = portSpmPixlNthOn(host, k);
+      if (i > 0 && portSpmPixlAvailable(i)) {
+        picks[n++] = i;
+      }
     }
+    const int now = portSpmPixlOnHost(host);
+    for (int j = 0; j < n; j++) {
+      if (picks[j] == now) {
+        at = j;
+      }
+    }
+    const int which = picks[(at + (dir < 0 ? n - 1 : 1)) % n]; // (A goes on to the next, as right does)
+    portPartnerLookWear(host, which > 0 ? PORT_LOOK_PIXL + which : 0);
+    portSpmPixlWear(host, which); // (the setting kept in step)
+    portSettingsSave();
+    std::printf("[spm] Pixl party: %s in partner %d's place (the Start menu)\n",
+                which > 0 ? portSpmPixlName(which) : "the partner itself", host);
+    std::fflush(stdout);
     return nullptr;
   }
   if (id == kRowPixlPartner) {
@@ -550,18 +532,8 @@ const PortPauseForm kForm = {"Enhancements", "Link Super Paper Mario", formRows,
 
 const bool kRegistered = [] {
   portSettingsDeclare("spm_music", 0, 0, 1);
-  portSettingsDeclare("spm_pixl", 0, 0, PORT_SPM_PIXLS); // (0 none, 1 Tippi ..: spm_pixls_pc.c)
-  portSettingsDeclare("spm_pixl_partner", 0, 0, PORT_SPM_PIXLS); // (0 none, 1 Tippi ..: spm_pixl_party_pc.c)
-  // the Pixl party: each partner's place (party.h ids 1..7), 0 the partner itself, k its k-th Pixl (its first by
-  // default: Tippi, Thoreau, Boomer, Carrie, Fleep, Slim, Dottie)
-  for (int host = 1; host <= 7; host++) {
-    static char keys[7][24];
-    std::snprintf(keys[host - 1], sizeof(keys[host - 1]), "spm_pixl_on_%d", host);
-    // (Koops' read up to 4: a file from before the spread had Thoreau 1, Thudley 2, Cudge 3, Barry 4 there, which
-    // portSpmPixlSpreadCarryOver, spm_pixl_party_pc.c, moves; clamped to his 2 now, Cudge and Barry would read as Barry)
-    const int count = portSpmPixlCountOn(host);
-    portSettingsDeclare(keys[host - 1], 1, 0, host == 2 && count < 4 ? 4 : count);
-  }
+  // spm_pixl, spm_pixl_partner and the Pixl party's places (spm_pixl_party_pc.c: there for headless too)
+  portSpmPixlDeclare();
   portSettingsAddSection("Enhancements", "Link Super Paper Mario", kAbout, 0, section,
                          "super paper mario spm wii link dolphin rvz wia extracted folder disc pixls tippi music battle partner party");
   portPauseAddForm(&kForm);

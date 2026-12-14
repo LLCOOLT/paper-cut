@@ -799,7 +799,7 @@ static int dottieFrame(PixlField* f) {
             f->step = STEP_TINY;
             f->iwork[0] = 0;
             pixlLog(PIXL_DOTTIE, "Mario is tiny");
-            /* (no Ms. Mowz find in her place: her line and search read as Ms. Mowz, not Dottie, owner 11-24;
+            /* (no Ms. Mowz find in her place: her line and search read as Ms. Mowz, not Dottie;
                nothing in the story needs it) */
         }
         break;
@@ -860,29 +860,35 @@ static void dottieEnd(PixlField* f) {
 
 /* ------------------------------------------------------------------------------------------------ gates */
 
-/* A tiny pipe (the linked disc's n_dokan at 0.35: S_1 idle, A_1a the going-in) or a tiny door (OFF_doorL at 0.3: Z_1
- * shut, A_1 opening): full-size Mario can't get in, tiny Mario walks in and the reward pops out where it stood.
- * Coordinates: PLACEHOLDERS (0 0 0) until placement rows (pixlv2_dottie_gate_<n>: the room's shot and where); block
- * stays 0 until then (solving needs PIXL_STATE_SMALL regardless). Gate 5 (muj_00, out on the water) is reached by
- * running on the water (dottieMarioAttr); its sandbar must be within DOTTIE_DROP of the sea. */
+/* A tiny pipe (TTYD's own small green pipe a/MOBJ_GreenPipe_ks at 2, its file being in tenths: half Mario's height;
+ * it stays once gone into. Super Paper Mario's n_dokan, once used here, is its pipe-worker NPC, not a pipe) or a tiny
+ * door: full-size Mario can't get in (block: the barrier keeps him out), tiny Mario walks in and the reward pops out where it stood. The doors are
+ * Super Paper Mario's paper-door card a/OFF_doorL dressed as its rooms dress it, with a door picture: TTYD's own, from
+ * a room of the disc at run time ("OFF_doorL@<map>/<texture>", spm_models_pc.c tplDress; bare, the card shows a
+ * developer's test picture and is refused), stood up door-shaped (stretchY: the card is 64 x 48). Each spot is on the
+ * room's GameCube floor, clear of its exits, NPCs and puzzles (pixlv2_dottie_gate_<n> walks there and goes in). Gate 5
+ * (muj_00) was to be out on the water, but the beach stands 65 above the sea (DOTTIE_DROP is 30): it is on the sand. */
 static const PixlGate kGates[] = {
-    /* Petal Meadows, the field of pipes: a tiny one among the big, by the west pipe */
-    {"hei_13", 0, PIXL_GATE_SMALL, 0, 0, 0.0f, 0.0f, 0.0f, 14.0f, 30.0f, 0.0f, 0.35f, "n_dokan", "S_1", "A_1a", 1,
+    /* Petal Meadows, the field of pipes: a tiny one at the back, just west of the west pipe */
+    {"hei_13", 0, PIXL_GATE_SMALL, 1, 0, 70.0f, 0.0f, -110.0f, 14.0f, 30.0f, 0.0f, 2.0f, "ttyd:MOBJ_GreenPipe_ks", "S_1", NULL, 1,
      ITEM_MINI_MR_MINI, -1, -1, NULL},
-    /* Rogueport's west side: a tiny door at the foot of a house wall in the back street */
-    {"gor_03", 1, PIXL_GATE_SMALL, 0, 0, 0.0f, 0.0f, 0.0f, 14.0f, 30.0f, 0.0f, 0.3f, "OFF_doorL", "Z_1", "A_1", 1,
-     -20, -1, -1, NULL},
-    /* the Great Tree, the Puni shop: a Puni-sized door in the trunk wall */
-    {"mri_07", 2, PIXL_GATE_SMALL, 0, 0, 0.0f, 0.0f, 0.0f, 14.0f, 30.0f, 0.0f, 0.3f, "OFF_doorL", "Z_1", "A_1", 1,
-     ITEM_HONEY_SYRUP, STORY_STG2_00_BOGGLY_WOODS, -1, NULL},
-    /* the Glitz Pit's storage room: a tiny pipe behind the crates */
-    {"tou_06", 3, PIXL_GATE_SMALL, 0, 0, 0.0f, 0.0f, 0.0f, 14.0f, 30.0f, 0.0f, 0.35f, "n_dokan", "S_1", "A_1a", 1,
+    /* Rogueport's west side: a tiny door at the foot of the timber house on the back street, facing the street
+       (Petalburg's red door picture) */
+    {"gor_03", 1, PIXL_GATE_SMALL, 1, 0, 148.0f, 0.0f, -218.0f, 14.0f, 30.0f, 0.0f, 0.12f, "OFF_doorL@nok_01/nok_doa_02", "Z_1", "A_1", 1,
+     -20, -1, -1, NULL, 2.6f},
+    /* the Great Tree, the Puni shop: a Puni-sized door in the trunk wall right of the counter (Mario's house's
+       leafy door picture) */
+    {"mri_07", 2, PIXL_GATE_SMALL, 1, 0, 255.0f, 0.0f, -29.0f, 14.0f, 30.0f, 0.0f, 0.12f, "OFF_doorL@aaa_00/aaa_door", "Z_1", "A_1", 1,
+     ITEM_HONEY_SYRUP, STORY_STG2_00_BOGGLY_WOODS, -1, NULL, 2.6f},
+    /* the Glitz Pit's storage room: a tiny pipe tucked in the corner of the blue container stack */
+    {"tou_06", 3, PIXL_GATE_SMALL, 1, 0, 124.0f, 0.0f, -74.0f, 14.0f, 30.0f, 0.0f, 2.0f, "ttyd:MOBJ_GreenPipe_ks", "S_1", NULL, 1,
      ITEM_SLOW_SHROOM, STORY_STG3_00_WELCOME_TO_GLITZVILLE, -1, NULL},
-    /* Twilight Town's east side: a tiny door at the base of a villager's house */
-    {"usu_01", 4, PIXL_GATE_SMALL, 0, 0, 0.0f, 0.0f, 0.0f, 14.0f, 30.0f, 0.0f, 0.3f, "OFF_doorL", "Z_1", "A_1", 1,
-     ITEM_JAMMIN_JELLY, STORY_STG4_00_WELCOME_TO_STAGE_4, -1, NULL},
-    /* Keelhaul Key's beach: a tiny pipe on a sandbar, reached by running on the water */
-    {"muj_00", 5, PIXL_GATE_SMALL, 0, 0, 0.0f, 0.0f, 0.0f, 14.0f, 30.0f, 0.0f, 0.35f, "n_dokan", "S_1", "A_1a", 1,
+    /* Twilight Town's east side: a tiny door at the base of a villager's house, right of its fence (Creepy
+       Steeple's iron-strapped door picture) */
+    {"usu_01", 4, PIXL_GATE_SMALL, 1, 0, -62.0f, 0.0f, -172.0f, 14.0f, 30.0f, 0.0f, 0.12f, "OFF_doorL@jin_00/jin_tobira01", "Z_1", "A_1", 1,
+     ITEM_JAMMIN_JELLY, STORY_STG4_00_WELCOME_TO_STAGE_4, -1, NULL, 2.6f},
+    /* Keelhaul Key's beach: a tiny pipe on the sand by the water's edge */
+    {"muj_00", 5, PIXL_GATE_SMALL, 1, 0, 1100.0f, 35.0f, -560.0f, 14.0f, 30.0f, 0.0f, 2.0f, "ttyd:MOBJ_GreenPipe_ks", "S_1", NULL, 1,
      ITEM_LIFE_SHROOM, STORY_STG5_00_LOGBOOK, -1, NULL},
 };
 
@@ -929,4 +935,6 @@ const PixlDef gPixl_dottie = {
     .fieldHelpEn = "Shrink, and press again to grow back. Tiny, foes can't see you and you can run on water.",
     .init = dottieInit,
     .marioAttr = dottieMarioAttr,
+    /* players 3 and 4: she shrinks Mario himself (his scale, his body, his states): from a companion, the buzzer */
+    .companionOk = 0,
 };

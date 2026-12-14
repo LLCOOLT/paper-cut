@@ -14,3 +14,5 @@ void launcherPixlsDraw(ImDrawList* dl, const ImVec2* faceMin, const ImVec2* face
 // The lowest the launcher's page reaches this frame (its cards' bottom, launcher_ui.cpp): the Pixls hover below it,
 // where the page doesn't hide them.
 void launcherPixlsPageBottom(float y);
+// That bottom as last told (0 not told): Kersti keeps below it too (launcher_kersti.h).
+float launcherPixlsPageBottomY();

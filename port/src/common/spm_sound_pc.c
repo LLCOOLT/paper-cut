@@ -4,6 +4,7 @@
 
 #include "port/audio_mix.h"
 #include "port/brstm.h"
+#include "port/music.h"
 #include "port/settings.h"
 #include "port/spm.h"
 
@@ -32,6 +33,7 @@ typedef struct Wave {
     unsigned frames;
     unsigned loopStart; /* loop: from here back at the end */
     int loop;
+    int stereo; /* two channels (else one, copied to both sides) */
     unsigned rate;
     float pitch; /* the note's and the sound's */
     float gain;  /* the sound's and the note's volume */
@@ -45,6 +47,8 @@ typedef struct Voice {
     double pos, step;
     int vol, pan;
     int fade, fadeLen; /* frames of the fade-out left, and its whole length */
+    int cap;           /* tests: its capture (sCap index + 1), 0 none */
+    int game;          /* played by the game's own name: Super Paper Mario's pan curve (panGains) */
 } Voice;
 
 static int sTried;   /* 1 read (sInfo != NULL), -1 failed */
@@ -210,12 +214,15 @@ int portSpmSfxCount(void) {
 }
 
 /* The game's own names (SFX_*: what its code asks for) to the archive's sounds: sound/wiimario_snd.dat, lines of a
- * name and its numbers; for SFX_ ones the 4th number is the sound's index (0 with flags 8: none). */
+ * name and its numbers; for SFX_ ones: flags, volume, pan, the sound's index (0 with flags 8: none). The volume
+ * (0-127) is the game's own level for that name, applied on top of the archive's (as TTYD's sound table's volume is
+ * on its effects): Super Paper Mario plays SFX_BS_ZNB_LR_ATTACK1 at 60, SFX_BS_MONELA_STEP1 at 75, most at 90-127.
+ * *vol gets it (127 when the line has none). */
 static char* sDat;
 static size_t sDatSize;
 static int sDatTried;
 
-static int datFind(const char* name) {
+static int datFind(const char* name, int* vol) {
     size_t at = 0, nl = strlen(name);
     if (!sDatTried) {
         sDatTried = 1;
@@ -238,6 +245,9 @@ static int datFind(const char* name) {
                     e++;
                 }
             }
+            if (vol != NULL) {
+                *vol = v[1] >= 0 && v[1] <= 127 ? (int)v[1] : 127;
+            }
             return v[0] == 8 || v[3] <= 0 ? -1 : (int)v[3];
         }
         at = e + 1;
@@ -251,7 +261,7 @@ int portSpmSfxFind(const char* label) {
         return -1;
     }
     if (strncmp(label, "SFX_", 4) == 0) {
-        const int i = datFind(label);
+        const int i = datFind(label, NULL);
         return i < sSounds ? i : -1;
     }
     hi = sSounds - 1;
@@ -347,7 +357,7 @@ static void decodeChannel(const unsigned char* src, size_t srcSize, const short*
 
 /* a wave's info at wo (RWSD/RBNK WAVE block) decoded to stereo frames; NULL if it can't */
 static short* decodeWave(const unsigned char* f, size_t fs, unsigned wo, unsigned long long waveBase,
-                         unsigned* frames, unsigned* loopStart, int* loop, unsigned* rateOut) {
+                         unsigned* frames, unsigned* loopStart, int* loop, unsigned* rateOut, int* stereo) {
     unsigned cto, ch, c, rate, ls, le, dl, n;
     short* pcm;
     unsigned char* src;
@@ -375,6 +385,7 @@ static short* decodeWave(const unsigned char* f, size_t fs, unsigned wo, unsigne
     }
     *rateOut = rate;
     *frames = n;
+    *stereo = ch == 2;
     pcm = (short*)calloc((size_t)n * 2, sizeof(short));
     bytes = ((size_t)le / 16 + 1) * 8;
     src = (unsigned char*)malloc(bytes);
@@ -457,7 +468,7 @@ static int buildWave(int i, Wave* w) {
     if (!inside(fs, wo, 0x20)) {
         goto done;
     }
-    w->pcm = decodeWave(f, fs, wo, waveBase, &w->frames, &w->loopStart, &w->loop, &w->rate);
+    w->pcm = decodeWave(f, fs, wo, waveBase, &w->frames, &w->loopStart, &w->loop, &w->rate, &w->stereo);
     if (w->pcm == NULL) {
         goto done;
     }
@@ -529,6 +540,163 @@ static int clamp127(int v) {
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
 
+/* The gains of a one-channel sound at pan p (-1 left, 0 centre, 1 right) into the left and right sides. game: the
+ * sound was asked for by the game's own name (SFX_*), so it is levelled as Super Paper Mario levels it: NW4R's
+ * square-root pan curve, under which a centred one-channel sound is sqrt(1/2) (-3 dB) on each side and the power is
+ * the same anywhere across. Sounds asked for by the archive's own names (the Pixls', and Luigi's voice clips, those
+ * matched to TTYD's level by measurement) keep the port's law: full on the near side, the far side falling. */
+static void panGains(float p, int game, float* gl, float* gr) {
+    p = p < -1.0f ? -1.0f : p > 1.0f ? 1.0f : p;
+    if (game) {
+        *gl = sqrtf((1.0f - p) * 0.5f);
+        *gr = sqrtf((1.0f + p) * 0.5f);
+    } else {
+        *gl = p <= 0.0f ? 1.0f : 1.0f - p;
+        *gr = p >= 0.0f ? 1.0f : 1.0f + p;
+    }
+}
+
+/* ---- Tests ($TTYD_SPM_SFX_DUMP=<folder>): each sound's own part of the mix ----
+ * A sound's first CAP_FRAMES as the mixer made them (its volumes, pitch and pan, before the bus's clamp), written
+ * for each play as <folder>/spm_<label>#<n>.wav (n counts that label's plays from 0, as the log's lines do; a
+ * sequence's random notes differ each play): the audio oracle looks for each play's own render in the mix where
+ * the log says it started (a sound at half pitch rising under another's tail leaves no onset an ear-less check can
+ * see). Nothing else keeps it. */
+#define CAPS 8
+#define CAP_FRAMES (RATE * 3 / 4)
+#define DUMPED_MAX 256
+#define DUMPS_EACH 16 /* plays of one label dumped (a sequence's random notes differ each play) */
+
+typedef struct Cap {
+    float* pcm; /* stereo frames; NULL free */
+    unsigned n; /* frames mixed into it so far */
+    int handle; /* the sound's */
+    int play;   /* its label's play number */
+    char name[64];
+} Cap;
+
+static Cap sCap[CAPS];
+static int sDumpOn = -1;
+static char sDumpDir[512];
+static char sDumped[DUMPED_MAX][64];
+static int sDumpedPlays[DUMPED_MAX];
+static int sDumpedN;
+
+/* a capture for label's new sound (main thread, before it's handed to the mixer): its index + 1, 0 none */
+static int capNew(const char* label) {
+    int k, slot = -1, play;
+    float* pcm;
+    if (sDumpOn < 0) {
+        const char* e = getenv("TTYD_SPM_SFX_DUMP");
+        sDumpOn = e != NULL && e[0] != '\0';
+        if (sDumpOn) {
+            snprintf(sDumpDir, sizeof(sDumpDir), "%s", e);
+        }
+    }
+    if (!sDumpOn || label == NULL) {
+        return 0;
+    }
+    for (k = 0; k < sDumpedN && strncmp(sDumped[k], label, sizeof(sDumped[k])) != 0; k++) {
+    }
+    if (k == sDumpedN) {
+        if (sDumpedN >= DUMPED_MAX) {
+            return 0;
+        }
+        snprintf(sDumped[sDumpedN], sizeof(sDumped[0]), "%s", label);
+        sDumpedPlays[sDumpedN++] = 0;
+    }
+    play = sDumpedPlays[k]++; /* (every play counted, dumped or not: the numbers stay the log's) */
+    if (play >= DUMPS_EACH) {
+        return 0;
+    }
+    LOCK();
+    for (k = 0; k < CAPS && slot < 0; k++) {
+        if (sCap[k].pcm == NULL && sCap[k].name[0] == '\0') {
+            slot = k;
+            sCap[k].name[0] = '?'; /* (taken) */
+        }
+    }
+    UNLOCK();
+    if (slot < 0) {
+        return 0;
+    }
+    pcm = (float*)calloc((size_t)CAP_FRAMES * 2, sizeof(float));
+    if (pcm == NULL) {
+        sCap[slot].name[0] = '\0';
+        return 0;
+    }
+    LOCK();
+    sCap[slot].pcm = pcm;
+    sCap[slot].n = 0;
+    sCap[slot].handle = 0;
+    sCap[slot].play = play;
+    snprintf(sCap[slot].name, sizeof(sCap[slot].name), "%s", label);
+    UNLOCK();
+    return slot + 1;
+}
+
+/* adds one frame of a sound's own output at its capture's frame `at` from this mix's start (audio thread) */
+static void capAdd(int c, unsigned at, float l, float r) {
+    Cap* k;
+    if (c <= 0 || c > CAPS || (k = &sCap[c - 1])->pcm == NULL || k->n + at >= CAP_FRAMES) {
+        return;
+    }
+    k->pcm[(size_t)(k->n + at) * 2] += l;
+    k->pcm[(size_t)(k->n + at) * 2 + 1] += r;
+}
+
+static void put32le(unsigned char* p, unsigned v) {
+    p[0] = (unsigned char)v, p[1] = (unsigned char)(v >> 8), p[2] = (unsigned char)(v >> 16);
+    p[3] = (unsigned char)(v >> 24);
+}
+
+/* a finished capture to its file (any thread, outside the lock) */
+static void capWrite(const char* name, int play, const float* pcm, unsigned frames) {
+    char path[700];
+    unsigned char h[44];
+    unsigned k;
+    FILE* f;
+    snprintf(path, sizeof(path), "%s/spm_%s#%d.wav", sDumpDir, name, play);
+    f = fopen(path, "wb");
+    if (f == NULL) {
+        return;
+    }
+    memcpy(h, "RIFF", 4);
+    put32le(h + 4, 36 + frames * 4u);
+    memcpy(h + 8, "WAVEfmt ", 8);
+    put32le(h + 16, 16);
+    h[20] = 1, h[21] = 0, h[22] = 2, h[23] = 0;
+    put32le(h + 24, RATE);
+    put32le(h + 28, RATE * 4u);
+    h[32] = 4, h[33] = 0, h[34] = 16, h[35] = 0;
+    memcpy(h + 36, "data", 4);
+    put32le(h + 40, frames * 4u);
+    fwrite(h, 1, sizeof(h), f);
+    for (k = 0; k < frames * 2; k++) {
+        const float y = pcm[k];
+        const short v = (short)(y > 32767.0f ? 32767 : y < -32768.0f ? -32768 : (int)y);
+        unsigned char b[2];
+        b[0] = (unsigned char)(v & 0xFF), b[1] = (unsigned char)((unsigned short)v >> 8);
+        fwrite(b, 1, 2, f);
+    }
+    fclose(f);
+    if (play == 0) {
+        printf("[spm-sound] %s: its own render dumped (%u frames)\n", name, frames);
+        fflush(stdout);
+    }
+    { /* its balance, left over right (tests: a voice heard on one side only shows as tens of dB) */
+        double el = 1e-9, er = 1e-9;
+        for (k = 0; k < frames; k++) {
+            el += (double)pcm[k * 2] * pcm[k * 2];
+            er += (double)pcm[k * 2 + 1] * pcm[k * 2 + 1];
+        }
+        if (el + er > 1.0) { /* (silent: no line) */
+            printf("[spm-sound] %s#%d: left/right %+.1f dB\n", name, play, 10.0 * log10(el / er));
+            fflush(stdout);
+        }
+    }
+}
+
 /* ---- SEQ sounds: an RSEQ sequence (NW4R's MML commands) on an RBNK bank's instruments ----
  * The sequence runs in the mixer (ticks of 60 / (tempo x timebase) s, envelopes and gains per 1 ms chunk). Every
  * wave the sequence can reach (its programs' instruments, at any key and velocity) is decoded on the main thread at
@@ -550,6 +718,7 @@ typedef struct BankWave {
     short* pcm; /* stereo frames; NULL free */
     unsigned frames, loopStart, rate;
     int loop;
+    int stereo;
     int users; /* sequences holding it (main thread) */
     unsigned lastUse;
 } BankWave;
@@ -584,6 +753,8 @@ typedef struct Seq {
     int vol, pan;
     float pitch, gain; /* the play call's pitch; the sound's volume */
     int fade;
+    int cap;  /* tests: its capture (sCap index + 1), 0 none */
+    int game; /* played by the game's own name: Super Paper Mario's pan curve (panGains) */
 } Seq;
 
 typedef struct SeqVoice {
@@ -622,7 +793,7 @@ static BankWave* bankWave(unsigned fid, const unsigned char* f, size_t fs, unsig
     }
     wo = wb + 8 + rd32(f + wb + 12 + 8 * wi + 4); /* (the WAVE block's references count from its body) */
     memset(&w, 0, sizeof(w));
-    w.pcm = decodeWave(f, fs, wo, waveBase, &w.frames, &w.loopStart, &w.loop, &w.rate);
+    w.pcm = decodeWave(f, fs, wo, waveBase, &w.frames, &w.loopStart, &w.loop, &w.rate, &w.stereo);
     if (w.pcm == NULL) {
         return NULL;
     }
@@ -1251,8 +1422,8 @@ static void seqEnvStep(SeqVoice* v, float ms) {
     }
 }
 
-/* adds the playing sequences to frames (audio thread, under the lock) */
-static void seqMix(short* out, unsigned frames, float gain) {
+/* adds the playing sequences to frames of the sounds' own bus (audio thread, under the lock) */
+static void seqMix(float* out, unsigned frames, float gain) {
     unsigned done = 0;
     int k, any = 0;
     for (k = 0; k < SEQS; k++) {
@@ -1323,9 +1494,9 @@ static void seqMix(short* out, unsigned frames, float gain) {
             g = gain * q->gain * powf(10.0f, v->env / 20.0f) * seqSq(v->vel) * seqSq(t->vol) * seqSq(t->vol2) *
                 seqSq(v->ivol) * seqSq(q->mainVol) * (float)q->vol / 127.0f * fd;
             pan = (float)((t->pan - 64) + (v->ipan - 64) + (q->pan - 64)) / 63.0f;
-            pan = pan < -1.0f ? -1.0f : pan > 1.0f ? 1.0f : pan;
-            gl = g * (pan <= 0.0f ? 1.0f : 1.0f - pan);
-            gr = g * (pan >= 0.0f ? 1.0f : 1.0f + pan);
+            panGains(pan, q->game && !w->stereo, &gl, &gr);
+            gl *= g;
+            gr *= g;
             step = (double)v->base * q->pitch * pow(2.0, (double)t->bend * t->bendRange / (128.0 * 12.0));
             for (m = 0; m < n; m++) {
                 const unsigned p = (unsigned)v->pos;
@@ -1341,12 +1512,9 @@ static void seqMix(short* out, unsigned frames, float gain) {
                 }
                 l = w->pcm[p * 2] + (w->pcm[nx * 2] - w->pcm[p * 2]) * fr;
                 r = w->pcm[p * 2 + 1] + (w->pcm[nx * 2 + 1] - w->pcm[p * 2 + 1]) * fr;
-                {
-                    const unsigned at = (done + m) * 2;
-                    const float yl = out[at] + l * gl, yr = out[at + 1] + r * gr;
-                    out[at] = (short)(yl > 32767.0f ? 32767 : yl < -32768.0f ? -32768 : (int)yl);
-                    out[at + 1] = (short)(yr > 32767.0f ? 32767 : yr < -32768.0f ? -32768 : (int)yr);
-                }
+                capAdd(q->cap, done + m, l * gl, r * gr);
+                out[(done + m) * 2] += l * gl;
+                out[(done + m) * 2 + 1] += r * gr;
                 v->pos += step;
                 if (w->loop && v->pos >= w->frames) {
                     v->pos -= (double)(w->frames - w->loopStart);
@@ -1361,7 +1529,7 @@ static void seqMix(short* out, unsigned frames, float gain) {
 }
 
 /* starts SEQ sound i: a handle, or 0 (main thread) */
-static int seqPlay(int i, int vol, int pan, float pitch) {
+static int seqPlay(int i, int vol, int pan, float pitch, int game) {
     Seq q;
     int k, pick = -1, handle;
     LOCK();
@@ -1389,6 +1557,7 @@ static int seqPlay(int i, int vol, int pan, float pitch) {
     q.vol = clamp127(vol);
     q.pan = clamp127(pan);
     q.pitch = pitch > 0.0f ? pitch : 1.0f;
+    q.game = game;
     LOCK();
     handle = sNextHandle++;
     if (sNextHandle <= 0) {
@@ -1416,20 +1585,101 @@ int portSpmSfxPlayable(const char* label) {
 
 /* ---- Voices ---- */
 
+/* the game's own volume for label (its sound table's: datFind), 127 for the archive's own names */
+static int gameVolume(const char* label) {
+    int v = 127;
+    if (label != NULL && strncmp(label, "SFX_", 4) == 0) {
+        datFind(label, &v);
+    }
+    return v;
+}
+
+/* One sound asked for again within SAME_RETRACES of its last start plays once: two copies a frame apart sum to
+ * twice its level (Count Bleck's and Dimentio's blasts on Mario and his partner, one call each, clipped the mix).
+ * TTYD's own sound driver does the same for its effects (one started again in its first frame waits). */
+#define SAME_RETRACES 2
+#define RECENT 8
+extern unsigned int VIGetRetraceCount(void);
+static struct {
+    int sound, handle;
+    unsigned at;
+} sRecent[RECENT];
+static int sRecentAt;
+
+static int recentHandle(int i) {
+    const unsigned now = VIGetRetraceCount();
+    int k;
+    for (k = 0; k < RECENT; k++) {
+        if (sRecent[k].handle != 0 && sRecent[k].sound == i && now - sRecent[k].at <= SAME_RETRACES &&
+            portSpmSfxPlaying(sRecent[k].handle)) {
+            return sRecent[k].handle;
+        }
+    }
+    return 0;
+}
+
+static void recentAdd(int i, int handle) {
+    sRecent[sRecentAt].sound = i;
+    sRecent[sRecentAt].handle = handle;
+    sRecent[sRecentAt].at = VIGetRetraceCount();
+    sRecentAt = (sRecentAt + 1) % RECENT;
+}
+
+int portSpmSfxLoops(int handle) {
+    int k, loops = 0;
+    if (handle <= 0) {
+        return 0;
+    }
+    LOCK();
+    for (k = 0; k < VOICES; k++) {
+        loops |= sVoice[k].wave != NULL && sVoice[k].handle == handle && sVoice[k].wave->loop;
+    }
+    for (k = 0; k < SEQS; k++) {
+        loops |= sSeq[k].state == 1 && sSeq[k].handle == handle; /* (a sequence still going: it idles in a loop) */
+    }
+    UNLOCK();
+    return loops;
+}
+
 int portSpmSfxPlay(const char* label, int vol, int pan, float pitch) {
     static const char* sSaid[64];
     static int sSaidN;
     const int i = portSpmSfxFind(label);
     Wave* w;
-    int k, pick = -1, handle;
+    int k, pick = -1, handle, cap, game;
+    if (i >= 0 && (handle = recentHandle(i)) != 0) {
+        return handle;
+    }
+    game = label != NULL && strncmp(label, "SFX_", 4) == 0;
+    vol = vol * gameVolume(label) / 127;
     if (i >= 0 && portSpmSfxKind(i) == 1) {
-        handle = seqPlay(i, vol, pan, pitch);
+        handle = seqPlay(i, vol, pan, pitch, game);
+        if (handle != 0) {
+            recentAdd(i, handle);
+            if ((cap = capNew(label)) != 0) {
+                LOCK();
+                for (k = 0; k < SEQS; k++) {
+                    if (sSeq[k].state == 1 && sSeq[k].handle == handle) {
+                        sSeq[k].cap = cap;
+                        sCap[cap - 1].handle = handle;
+                    }
+                }
+                if (sCap[cap - 1].handle == 0) { /* (it ended already) */
+                    free(sCap[cap - 1].pcm);
+                    memset(&sCap[cap - 1], 0, sizeof(Cap));
+                }
+                UNLOCK();
+            }
+        }
         for (k = 0; k < sSaidN && sSaid[k] != label; k++) {
         }
         if (k == sSaidN && sSaidN < 64) {
             sSaid[sSaidN++] = label;
             printf("[spm-sound] %s: sequence%s\n", label, handle != 0 ? "" : " (did not load)");
             fflush(stdout);
+        }
+        if (handle != 0) {
+            portMusicSfxLog(label, 0); /* (tests, $TTYD_SFX_LOG: the audio oracle looks for it in the mix) */
         }
         return handle;
     }
@@ -1446,6 +1696,7 @@ int portSpmSfxPlay(const char* label, int vol, int pan, float pitch) {
     if (pitch <= 0.0f) {
         pitch = 1.0f;
     }
+    cap = capNew(label);
     LOCK();
     for (k = 0; k < VOICES; k++) {
         if (sVoice[k].wave == NULL) {
@@ -1474,8 +1725,15 @@ int portSpmSfxPlay(const char* label, int vol, int pan, float pitch) {
     sVoice[pick].pan = clamp127(pan);
     sVoice[pick].fade = 0;
     sVoice[pick].fadeLen = FADE_FRAMES;
+    sVoice[pick].cap = cap;
+    sVoice[pick].game = game;
+    if (cap != 0) {
+        sCap[cap - 1].handle = handle;
+    }
     w->users++;
     UNLOCK();
+    recentAdd(i, handle);
+    portMusicSfxLog(label, 0); /* (tests, $TTYD_SFX_LOG: the audio oracle looks for it in the mix) */
     return handle;
 }
 
@@ -1543,6 +1801,14 @@ void portSpmSfxReset(void) {
     LOCK();
     for (k = 0; k < VOICES; k++) {
         sVoice[k].wave = NULL;
+        sVoice[k].cap = 0;
+    }
+    for (k = 0; k < CAPS; k++) {
+        free(sCap[k].pcm);
+        memset(&sCap[k], 0, sizeof(Cap));
+    }
+    for (k = 0; k < RECENT; k++) {
+        sRecent[k].handle = 0;
     }
     for (k = 0; k < WAVES; k++) {
         free(sWave[k].pcm);
@@ -1576,24 +1842,119 @@ void portSpmSfxReset(void) {
 
 /* ---- The mix (audio thread) ---- */
 
+/* tests: each capture a mix on; one whose sound ended or that is full is moved to done[] (written off the lock) */
+static void capStep(unsigned frames, Cap* done, int* nDone) {
+    int c, k, alive;
+    for (c = 0; c < CAPS; c++) {
+        Cap* p = &sCap[c];
+        if (p->pcm == NULL || p->handle == 0) {
+            continue;
+        }
+        p->n += frames;
+        alive = 0;
+        for (k = 0; k < VOICES; k++) {
+            alive |= sVoice[k].wave != NULL && sVoice[k].cap == c + 1 && sVoice[k].handle == p->handle;
+        }
+        for (k = 0; k < SEQS; k++) {
+            alive |= sSeq[k].state == 1 && sSeq[k].cap == c + 1 && sSeq[k].handle == p->handle;
+        }
+        if (!alive || p->n >= CAP_FRAMES) {
+            if (p->n > CAP_FRAMES) {
+                p->n = CAP_FRAMES;
+            }
+            for (k = 0; k < VOICES; k++) {
+                if (sVoice[k].cap == c + 1) {
+                    sVoice[k].cap = 0;
+                }
+            }
+            for (k = 0; k < SEQS; k++) {
+                if (sSeq[k].cap == c + 1) {
+                    sSeq[k].cap = 0;
+                }
+            }
+            done[(*nDone)++] = *p;
+            memset(p, 0, sizeof(*p));
+        }
+    }
+}
+
+/* The sounds are mixed on a bus of their own (floats), then added to the game's mix through BUS_CEIL's headroom:
+ * where the sum would pass it, this bus alone is turned down at once for those frames and comes back over about
+ * 30 ms (BUS_RELEASE). The game's own mix is never touched. A boss's blast landing on the game's own guard and
+ * "Nice" (SFX_MARIO_GUARD1 and SFX_SYSTEM_NICE1, twice when the blow hits Mario and his partner) summed past full
+ * scale and was cut flat (the audio oracle's clip check, every aoracle_sfx_spm_* row). */
+#define MIX_CHUNK 1024
+#define BUS_CEIL 32000.0f
+#define BUS_RELEASE (1.0f / (0.03f * RATE))
+static float sBus[MIX_CHUNK * 2];
+static float sBusGain = 1.0f; /* (audio thread) */
+
+/* this bus's frames added to out through the headroom (audio thread) */
+static void busAdd(short* out, const float* bus, unsigned frames) {
+    unsigned n;
+    int c;
+    for (n = 0; n < frames; n++) {
+        float need = 1.0f;
+        for (c = 0; c < 2; c++) {
+            const float o = out[n * 2 + c], b = bus[n * 2 + c];
+            if ((o + b > BUS_CEIL || o + b < -BUS_CEIL) && (b > 0.0f) == (o + b > 0.0f)) {
+                float g = ((b > 0.0f ? BUS_CEIL : -BUS_CEIL) - o) / b;
+                g = g < 0.0f ? 0.0f : g;
+                need = g < need ? g : need;
+            }
+        }
+        if (need < sBusGain) {
+            sBusGain = need;
+        } else {
+            sBusGain += (1.0f - sBusGain) * BUS_RELEASE;
+        }
+        for (c = 0; c < 2; c++) {
+            const float y = out[n * 2 + c] + bus[n * 2 + c] * sBusGain;
+            out[n * 2 + c] = (short)(y > 32767.0f ? 32767 : y < -32768.0f ? -32768 : (int)y);
+        }
+    }
+}
+
+static void mixChunk(float* out, unsigned frames, float gain, Cap* done, int* nDone);
+
 void portSpmSfxMix(short* out, unsigned frames) {
     float gain;
-    int i, any = 0;
-    unsigned n;
+    int i, mono, nDone = 0;
+    Cap done[CAPS];
+    unsigned at, n;
     if (sVol == NULL) {
         return;
     }
     gain = LEVEL * portVolumeGain(*sMute ? 0 : *sVol);
+    mono = salPcMono();
     LOCK();
+    for (at = 0; at < frames; at += n) {
+        n = frames - at < MIX_CHUNK ? frames - at : MIX_CHUNK;
+        memset(sBus, 0, sizeof(float) * 2 * n);
+        mixChunk(sBus, n, gain, done, &nDone);
+        if (mono) { /* (the game's Mono: one channel, as MusyX mixes its own; no pan heard) */
+            for (i = 0; i < (int)n; i++) {
+                sBus[i * 2] = sBus[i * 2 + 1] = (sBus[i * 2] + sBus[i * 2 + 1]) * 0.5f;
+            }
+        }
+        busAdd(out + at * 2, sBus, n);
+    }
+    UNLOCK();
+    for (i = 0; i < nDone; i++) { /* (tests: the finished captures written, off the lock) */
+        capWrite(done[i].name, done[i].play, done[i].pcm, done[i].n);
+        free(done[i].pcm);
+    }
+}
+
+/* the playing sounds' next frames onto the bus (audio thread, under the lock) */
+static void mixChunk(float* out, unsigned frames, float gain, Cap* done, int* nDone) {
+    int i, any = 0;
+    unsigned n;
     seqMix(out, frames, gain);
     for (i = 0; i < VOICES; i++) {
         any |= sVoice[i].wave != NULL;
     }
-    if (!any) {
-        UNLOCK();
-        return;
-    }
-    for (i = 0; i < VOICES; i++) {
+    for (i = 0; i < VOICES && any; i++) {
         Voice* v = &sVoice[i];
         Wave* w = v->wave;
         float g, gl, gr;
@@ -1601,8 +1962,14 @@ void portSpmSfxMix(short* out, unsigned frames) {
             continue;
         }
         g = gain * w->gain * (float)v->vol / 127.0f;
-        gl = g * (v->pan <= 64 ? 1.0f : (float)(127 - v->pan) / 63.0f);
-        gr = g * (v->pan >= 64 ? 1.0f : (float)v->pan / 64.0f);
+        if (v->game && !w->stereo) {
+            panGains((float)(v->pan - 64) / 63.0f, 1, &gl, &gr);
+            gl *= g;
+            gr *= g;
+        } else {
+            gl = g * (v->pan <= 64 ? 1.0f : (float)(127 - v->pan) / 63.0f);
+            gr = g * (v->pan >= 64 ? 1.0f : (float)v->pan / 64.0f);
+        }
         for (n = 0; n < frames; n++) {
             const unsigned p = (unsigned)v->pos;
             const float t = (float)(v->pos - p);
@@ -1623,11 +1990,9 @@ void portSpmSfxMix(short* out, unsigned frames) {
                     v->wave = NULL;
                 }
             }
-            {
-                const float yl = out[n * 2] + l * gl * fd, yr = out[n * 2 + 1] + r * gr * fd;
-                out[n * 2] = (short)(yl > 32767.0f ? 32767 : yl < -32768.0f ? -32768 : (int)yl);
-                out[n * 2 + 1] = (short)(yr > 32767.0f ? 32767 : yr < -32768.0f ? -32768 : (int)yr);
-            }
+            capAdd(v->cap, n, l * gl * fd, r * gr * fd);
+            out[n * 2] += l * gl * fd;
+            out[n * 2 + 1] += r * gr * fd;
             if (v->wave == NULL) {
                 break;
             }
@@ -1640,5 +2005,5 @@ void portSpmSfxMix(short* out, unsigned frames) {
             w->users--;
         }
     }
-    UNLOCK();
+    capStep(frames, done, nDone);
 }

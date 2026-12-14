@@ -438,6 +438,8 @@ void solve(const ImVec2* faceMin, const ImVec2* faceMax, int faces, float h, flo
 
 void launcherPixlsPageBottom(float y) { sPageBottom = y; }
 
+float launcherPixlsPageBottomY() { return sPageBottom; }
+
 void launcherPixlsDraw(ImDrawList* dl, const ImVec2* faceMin, const ImVec2* faceMax, int faces, float h, float time,
                        bool castUp, float scale) {
   (void)scale;

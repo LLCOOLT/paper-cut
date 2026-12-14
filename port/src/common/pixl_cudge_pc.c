@@ -67,16 +67,18 @@
 
 enum { ST_FLY, ST_WIND, ST_SWING, ST_STRUCK, ST_RECOIL, ST_BACK };
 
-static float facing(const MarioWork* m) {
-    return toMovedir2(m->displayDirectionTarget, 0.0f);
+/* Mario's facing (a co-op companion's: its own, pixlFieldAnchor) */
+static float facing(const PixlField* f) {
+    return toMovedir2(pixlFieldDir(f, 1), 0.0f);
 }
 
-static void ahead(const MarioWork* m, float dist, float up, float out[3]) {
-    float x = m->position.x, z = m->position.z;
-    movePos(&x, &z, dist, facing(m));
-    out[0] = x;
-    out[1] = m->position.y + up;
-    out[2] = z;
+static void ahead(const PixlField* f, float dist, float up, float out[3]) {
+    float at[3];
+    pixlFieldAnchor(f, at);
+    movePos(&at[0], &at[2], dist, facing(f));
+    out[0] = at[0];
+    out[1] = at[1] + up;
+    out[2] = at[2];
 }
 
 /* the hammer upgrade one of his blocks needs (Mario's hammer level) */
@@ -103,14 +105,13 @@ static BattleWeapon sCudgeFirstStrike;
 
 /* the head lands: his blocks, a foe */
 static int impact(PixlField* f) {
-    MarioWork* m = f->mario;
     float head[3];
     const float r = HIT_R;
     const PixlGate* g;
     NpcEntry* foe;
-    ahead(m, HEAD_AHEAD, 0.0f, head);
+    ahead(f, HEAD_AHEAD, 0.0f, head);
     pixlLog(PIXL_CUDGE, "Smash at %.0f %.0f %.0f", head[0], head[1], head[2]);
-    pixlFxModel("EFF_block", "S_1", head, 1.0f, facing(m));
+    pixlFxModel("EFF_block", "S_1", head, 1.0f, facing(f));
     pixlSfxAt("SFX_F_HAMMER_HIT1", "SFX_MARIO_HAMMER_HIT_GROUND2", head);
 
     g = pixlGateNear(PIXL_GATE_SMASH, head, r + 26.0f);
@@ -132,7 +133,7 @@ static int impact(PixlField* f) {
             pixlLog(PIXL_CUDGE, "too hard (needs the %s)", need >= 3 ? "Ultra Hammer" : "Super Hammer");
         }
     }
-    foe = foeAt(head, r + 10.0f);
+    foe = f->actor == 0 ? foeAt(head, r + 10.0f) : NULL; /* (a co-op companion's swing starts no battle) */
     if (foe != NULL) {
         pixlLog(PIXL_CUDGE, "smashed foe %s", foe->description);
         pixlFirstStrike(foe, &sCudgeFirstStrike);
@@ -144,14 +145,14 @@ static int impact(PixlField* f) {
 /* where he hangs for the swing, eased; his tilt (rz) and a lift on top */
 static void hang(PixlField* f, float t, float tilt, float lift) {
     float spot[3];
-    ahead(f->mario, SWING_AHEAD, SWING_UP + lift, spot);
+    const float dir = pixlFieldDir(f, 1);
+    ahead(f, SWING_AHEAD, SWING_UP + lift, spot);
     f->party->position.x = f->work[3] + (spot[0] - f->work[3]) * t;
     f->party->position.y = f->work[4] + (spot[1] - f->work[4]) * t;
     f->party->position.z = f->work[5] + (spot[2] - f->work[5]) * t;
-    f->party->displayDirection = f->mario->displayDirection;
+    f->party->displayDirection = pixlFieldDir(f, 0);
     /* the tilt leans away from Mario's facing: back is up and behind */
-    pixlFieldFxSet(f, 0.0f, 0.0f, (f->mario->displayDirectionTarget > 90.0f && f->mario->displayDirectionTarget <= 270.0f) ? -tilt : tilt,
-                   1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f);
+    pixlFieldFxSet(f, 0.0f, 0.0f, (dir > 90.0f && dir <= 270.0f) ? -tilt : tilt, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f);
 }
 
 /* step: ST_*; iwork[0]: frames in the step; work[3..5]: start */
@@ -219,16 +220,18 @@ static int cudgeStart(PixlField* f) {
     if (f->mario == NULL || f->party == NULL) {
         return 0;
     }
-    if (hideHint()) {
-        return 0;
+    if (f->actor == 0 && hideHint()) {
+        return 0; /* (Vivian's hide is Mario's: a companion's swing is only a swing) */
     }
     f->step = ST_FLY;
     f->iwork[0] = 0;
     f->work[3] = f->party->position.x;
     f->work[4] = f->party->position.y;
     f->work[5] = f->party->position.z;
-    marioKeyOff();
-    marioChgPose("M_S_1");
+    if (f->actor == 0) {
+        marioKeyOff();
+        marioChgPose("M_S_1");
+    }
     pixlFieldAnim(f, "R_1", 1);
     pixlLog(PIXL_CUDGE, "swing");
     return 1;
@@ -309,7 +312,9 @@ static void cudgeEnd(PixlField* f) {
     pixlFieldFxSet(f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f);
     pixlFieldAnim(f, NULL, 0);
     pixlFieldFx(f, PIXL_FX_NONE);
-    marioKeyOn();
+    if (f->actor == 0) {
+        marioKeyOn();
+    }
 }
 
 /* a smashed block's shards */
@@ -893,4 +898,7 @@ const PixlDef gPixl_cudge = {
     .animCount = sizeof(kAnims) / sizeof(kAnims[0]),
     .helpEn = "A Pixl who is a hammer, and a heavy one. Smashes blocks Mario's hammer can't.",
     .fieldHelpEn = "Smash with Cudge: one swing each press. With the Ultra Hammer he breaks even the toughest blocks.",
+    /* players 3 and 4: the swing ahead of the companion's own spot (Mario keeps his control, no hide hint); his
+       blocks break for it, a foe isn't smashed into a battle (the first act is the partner's) */
+    .companionOk = 1,
 };

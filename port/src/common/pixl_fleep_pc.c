@@ -51,18 +51,19 @@
 #define LEAD_AHEAD 26.0f /* where Fleep floats while he holds it: ahead of Mario's face */
 #define LEAD_UP 36.0f
 
-/* Mario's facing as a move direction (mot_hammer's) */
-static float facing(const MarioWork* m) {
-    return toMovedir2(m->displayDirectionTarget, 0.0f);
+/* Mario's facing as a move direction (mot_hammer's); a co-op companion's own (pixlFieldAnchor) */
+static float facing(const PixlField* f) {
+    return toMovedir2(pixlFieldDir(f, 1), 0.0f);
 }
 
-/* a point dist ahead of Mario, up from his feet */
-static void ahead(const MarioWork* m, float dist, float up, float out[3]) {
-    float x = m->position.x, z = m->position.z;
-    movePos(&x, &z, dist, facing(m));
-    out[0] = x;
-    out[1] = m->position.y + up;
-    out[2] = z;
+/* a point dist ahead of Mario, up from his feet (a companion: ahead of its own spot) */
+static void ahead(const PixlField* f, float dist, float up, float out[3]) {
+    float at[3];
+    pixlFieldAnchor(f, at);
+    movePos(&at[0], &at[2], dist, facing(f));
+    out[0] = at[0];
+    out[1] = at[1] + up;
+    out[2] = at[2];
 }
 
 /* a foe in the frame that a flip can turn over: an active field enemy, visible, not a scripted one */
@@ -87,7 +88,7 @@ static int fleepStart(PixlField* f) {
     if (m == NULL || f->party == NULL) {
         return 0;
     }
-    ahead(m, FRAME_AHEAD, FRAME_UP, f->pos);
+    ahead(f, FRAME_AHEAD, FRAME_UP, f->pos);
     f->work[0] = f->pos[0];
     f->work[1] = f->pos[1];
     f->work[2] = f->pos[2];
@@ -96,8 +97,10 @@ static int fleepStart(PixlField* f) {
     f->work[5] = f->party->position.z;
     f->iwork[0] = 0;
     f->iwork[1] = -1;
-    marioKeyOff();
-    marioChgPose("M_I_Y"); /* Mario presents (his own pose: the item hold-up) */
+    if (f->actor == 0) {
+        marioKeyOff();
+        marioChgPose("M_I_Y"); /* Mario presents (his own pose: the item hold-up) */
+    }
     pixlFieldAnim(f, "A_1", 0);
     pixlFieldFx(f, PIXL_FX_STRETCH);
     pixlSfx("SFX_F_MEKURI_DRAW1", "SFX_DOOR_OPEN_TURN1");
@@ -106,9 +109,8 @@ static int fleepStart(PixlField* f) {
 }
 
 static int fleepFrame(PixlField* f) {
-    MarioWork* m = f->mario;
     float lead[3];
-    ahead(m, LEAD_AHEAD, LEAD_UP, lead);
+    ahead(f, LEAD_AHEAD, LEAD_UP, lead);
     if (f->frame < DART_FRAMES) {
         /* the dart: eased from where he was to just ahead of Mario's face */
         float t = (float)(f->frame + 1) / (float)DART_FRAMES;
@@ -121,13 +123,13 @@ static int fleepFrame(PixlField* f) {
         f->party->position.y = lead[1];
         f->party->position.z = lead[2];
     }
-    f->party->displayDirection = m->displayDirection;
+    f->party->displayDirection = pixlFieldDir(f, 0);
 
     if (f->frame == DART_FRAMES) {
         /* the frame opens */
         pixlFieldAnim(f, "A_2", 1);
         pixlFieldFx(f, PIXL_FX_TILT_FWD);
-        f->iwork[1] = pixlFxModel("EFF_light", "A_1", f->work, 1.6f, facing(m));
+        f->iwork[1] = pixlFxModel("EFF_light", "A_1", f->work, 1.6f, facing(f));
         pixlFxModelKeep(f->iwork[1]);
         pixlSfxAt(NULL, "SFX_ITEM_KIRAKIRA_FALL1", f->work);
     }
@@ -138,11 +140,11 @@ static int fleepFrame(PixlField* f) {
             pixlLog(PIXL_FLEEP, "flipped a gate");
         }
         /* Flurrie's paper covers: the cover peels as its own capture does; what the player sees is the frame */
-        if (pixlEmitBreath(f->work, facing(m))) {
+        if (pixlEmitBreath(f->work, facing(f))) {
             f->iwork[0] |= 2;
             pixlLog(PIXL_FLEEP, "a cover peeled");
         }
-        foe = (f->iwork[0] == 0) ? foeInFrame(f->work) : NULL;
+        foe = (f->iwork[0] == 0 && f->actor == 0) ? foeInFrame(f->work) : NULL; /* (a companion's: no battle) */
         if (foe != NULL) {
             f->iwork[0] |= 4;
             pixlSfxAt("SFX_F_MEKURI_TURN1", "SFX_ENM_TOGEZO_TURN1", f->work);
@@ -163,7 +165,9 @@ static int fleepFrame(PixlField* f) {
         }
         pixlFieldAnim(f, NULL, 0);
         pixlFieldFx(f, PIXL_FX_NONE);
-        marioChgPose("M_S_1");
+        if (f->actor == 0) {
+            marioChgPose("M_S_1");
+        }
     }
     return f->frame >= END_AT ? PIXL_DONE : PIXL_RUN;
 }
@@ -175,7 +179,9 @@ static void fleepEnd(PixlField* f) {
     }
     pixlFieldAnim(f, NULL, 0);
     pixlFieldFx(f, PIXL_FX_NONE);
-    marioKeyOn();
+    if (f->actor == 0) {
+        marioKeyOn();
+    }
 }
 
 /* His panels: a paper-thin ? block standing edge-on (S_2) that flips face-on (A_2) and drops what it hid; the
@@ -749,4 +755,7 @@ const PixlDef gPixl_fleep = {
     .animCount = sizeof(kAnims) / sizeof(kAnims[0]),
     .helpEn = "A Pixl who flips the very paper of the world. Whatever hides behind a sheet turns right over.",
     .fieldHelpEn = "Make a frame and flip what's inside: paper covers, hidden panels, and foes, who end up dizzy.",
+    /* players 3 and 4: the frame ahead of the companion's own spot (Mario keeps his control, no pose of his); a foe
+       in it isn't flipped into a battle (the first act is the partner's) */
+    .companionOk = 1,
 };

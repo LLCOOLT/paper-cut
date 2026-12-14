@@ -140,21 +140,23 @@ static NpcEntry* npcInRing(const float p[3], float r) {
 }
 
 static int thudleyStart(PixlField* f) {
-    float spot[3];
+    float spot[3], from[3];
     const PixlGate* g;
-    if (marioChkJump()) {
+    if (f->actor == 0 && marioChkJump()) {
         return 0; /* on the ground only: the buzzer */
     }
-    spot[0] = f->mario->position.x;
-    spot[2] = f->mario->position.z;
-    movePos(&spot[0], &spot[2], TD_AHEAD, toMovedir(f->mario->displayDirectionTarget));
-    spot[1] = f->mario->position.y;
+    /* (in front of Mario; a co-op companion's: in front of its own spot) */
+    pixlFieldAnchor(f, from);
+    spot[0] = from[0];
+    spot[2] = from[2];
+    movePos(&spot[0], &spot[2], TD_AHEAD, toMovedir(pixlFieldDir(f, 1)));
+    spot[1] = from[1];
     if ((g = pixlGateNear(PIXL_GATE_POUND, spot, TD_GATE_SNAP)) != NULL) { /* a post or switch right there */
         spot[0] = g->x;
         spot[1] = g->y;
         spot[2] = g->z;
     }
-    spot[1] = floorUnder(spot, f->mario->position.y);
+    spot[1] = floorUnder(spot, from[1]);
     f->pos[0] = spot[0];
     f->pos[1] = spot[1];
     f->pos[2] = spot[2];
@@ -164,8 +166,8 @@ static int thudleyStart(PixlField* f) {
     f->work[3] = 2.0f; /* the drop's speed */
     f->iwork[1] = 0;
     f->step = TD_UP;
-    f->party->displayDirection = f->mario->displayDirectionTarget;
-    if (!sKeyOff) {
+    f->party->displayDirection = pixlFieldDir(f, 1);
+    if (f->actor == 0 && !sKeyOff) {
         marioKeyOff();
         sKeyOff = 1;
     }
@@ -197,7 +199,7 @@ static void impact(PixlField* f) {
         pixlLog(PIXL_THUDLEY, "floor panel (super boots)");
     }
     pixlLog(PIXL_THUDLEY, "thud at %.0f %.0f %.0f", p[0], p[1], p[2]);
-    if ((n = npcInRing(p, TD_RING)) != NULL) {
+    if (f->actor == 0 && (n = npcInRing(p, TD_RING)) != NULL) { /* (a co-op companion's thud starts no battle) */
         pixlLog(PIXL_THUDLEY, "%s in the ring: first strike", n->description);
         pixlFirstStrike(n, &sWeaponFieldThud);
     }
@@ -265,17 +267,20 @@ static int thudleyFrame(PixlField* f) {
             }
             break;
         case TD_BACK: {
-            /* a heavy hop back to his follow spot behind Mario */
-            float to[3], t = (float)f->iwork[1] / 14.0f;
-            to[0] = f->mario->position.x;
-            to[2] = f->mario->position.z;
-            movePos(&to[0], &to[2], -24.0f, toMovedir(f->mario->displayDirectionTarget));
+            /* a heavy hop back to his follow spot behind Mario (a co-op companion: back where it stood) */
+            float to[3], home[3], t = (float)f->iwork[1] / 14.0f;
+            pixlFieldAnchor(f, home);
+            to[0] = home[0];
+            to[2] = home[2];
+            if (f->actor == 0) {
+                movePos(&to[0], &to[2], -24.0f, toMovedir(pixlFieldDir(f, 1)));
+            }
             if (t > 1.0f) {
                 t = 1.0f;
             }
             at[0] = f->work[0] + (to[0] - f->work[0]) * t;
             at[2] = f->work[2] + (to[2] - f->work[2]) * t;
-            at[1] = floorUnder(at, f->mario->position.y) + 12.0f * 4.0f * t * (1.0f - t);
+            at[1] = floorUnder(at, home[1]) + 12.0f * 4.0f * t * (1.0f - t);
             setPartyPos(f, at);
             if (f->iwork[1] >= 14) {
                 return PIXL_DONE;
@@ -319,7 +324,8 @@ static const PixlGate kGates[] = {
     /* muj_02: on the sand by the pool (the pool, x 0..300 z < 20, was where -80 stood) */
     {"muj_02", 5, PIXL_GATE_POUND, 0, 0, 200.0f, 0.0f, 50.0f, 18.0f, 20.0f, 0.0f, 1.0f, TD_SWITCH, ITEM_COCONUT,
      STORY_STG5_18_01_BOBBERY_JOINS, -1, NULL},
-    {"bom_04", 6, PIXL_GATE_POUND, 0, 0, 0.0f, 0.0f, 0.0f, 16.0f, 40.0f, 0.0f, 1.0f, TD_POST, ITEM_LIFE_SHROOM,
+    /* bom_04: on the snow above the path, west of the middle */
+    {"bom_04", 6, PIXL_GATE_POUND, 0, 0, -220.0f, 5.0f, -75.0f, 16.0f, 40.0f, 0.0f, 1.0f, TD_POST, ITEM_LIFE_SHROOM,
      STORY_STG7_00_START, -1, NULL},
 };
 
@@ -910,4 +916,7 @@ const PixlDef gPixl_thudley = {
     .helpEn = "Thudley pounds the ground: posts go in, foes go flat. A champion of girth.",
     .fieldHelpEn = "Thud the ground in front of Mario: pound posts in, strike foes first.",
     .init = thudleyInit,
+    /* players 3 and 4: the thud in front of the companion's own spot (Mario keeps his control), posts, switches,
+       floor panels and (the partner out in Bobbery's place) bomb walls; a foe in the ring starts no battle */
+    .companionOk = 1,
 };

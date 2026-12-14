@@ -615,17 +615,18 @@ static EVT_BEGIN(sLullEvt)
     CALL(pixlBtlLog, BTL_UNIT_SELF, PTR("Lullaby: she starts"))
     CALL(evt_btl_camera_set_mode, 0, 3)
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
+    /* (set up as she rises: those frames are the setup's, not 22 more before the first note, playtest1) */
+    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
+    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
+    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 1, 1, 0)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("W_1"), 1)
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     ADD(LW(1), 40)
     ADD(LW(2), 20)
-    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(3.0f))
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(4.0f))
     CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -1, 0)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1"), 0)
     CALL(pixlBtlAnimWait, BTL_UNIT_SELF)
-    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
-    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
-    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 1, 1, 0)
     CALL(btlevtcmd_StartAC, 1)
     SET_VALUE(LW(10), 0)
     LABEL(10)
@@ -705,16 +706,16 @@ static EVT_BEGIN(sHushEvt)
     CALL(pixlBtlLog, BTL_UNIT_SELF, PTR("Hush: the rest"))
     CALL(evt_btl_camera_set_mode, 0, 3)
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
-    CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1"), 0)
-    CALL(pixlBtlAnimWait, BTL_UNIT_SELF)
-    CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("Z_1"), 1)
-    CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SHAKE)
+    /* (set up while she plays A_1: its frames are the setup's, not 22 more after it, playtest1) */
     CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
     CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
     CALL(btlevtcmd_AcSetParamAll, 4, 30, 0, 0, 0, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR)
     CALL(btlevtcmd_AcSetFlag, 0)
     CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 3, 1, 0)
-    WAIT_FRAMES(22)
+    CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1"), 0)
+    CALL(pixlBtlAnimWait, BTL_UNIT_SELF)
+    CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("Z_1"), 1)
+    CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SHAKE)
     CALL(btlevtcmd_StartAC, 1)
     CALL(btlevtcmd_ResultAC)
     CALL(btlevtcmd_StopAC)
@@ -792,7 +793,7 @@ static EVT_BEGIN(sFightEvt)
             WAIT_FRAMES(24)
         END_LOOP
     END_SIBLING_EVENT
-    WAIT_FRAMES(22)
+    /* (set up before her A_1: its frames were the setup's; never 22 more on top, playtest1) */
     CALL(btlevtcmd_StartAC, 1)
     CALL(btlevtcmd_ResultAC)
     DELETE_EVENT(LW(11))
@@ -911,4 +912,7 @@ const PixlDef gPixl_piccolo = {
     .helpEn = "Piccolo, the musical Pixl. Her songs lull foes and lift curses.",
     .fieldHelpEn = "Piccolo plays: Mario's steps ring, foes nearby fall asleep and curses lift. Again to stop.",
     .init = piccoloInit,
+    /* players 3 and 4: her song goes with Mario's walk (his steps ring, the room's music under hers): from a
+       companion, the buzzer */
+    .companionOk = 0,
 };

@@ -3,6 +3,7 @@
  * alone; nothing here decrypts or fetches anything. */
 #include "port/nx_audio.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -66,7 +67,7 @@ static void say(char* why, size_t whySize, const char* text) {
     }
 }
 
-static int inside(size_t size, unsigned long at, unsigned long len) {
+static int inside(size_t size, uint64_t at, uint64_t len) {
     return at <= size && len <= size - at;
 }
 
@@ -87,7 +88,8 @@ int portNxAudioProbe(const unsigned char* head, size_t size) {
     if (head == NULL || size < 4) {
         return NX_AUDIO_NONE;
     }
-    if (memcmp(head, "FSTM", 4) == 0) {
+    if (memcmp(head, "FSTM", 4) == 0 || memcmp(head, "CSTM", 4) == 0) {
+        /* (CSTM: the 3DS's BCSTM, the layout BFSTM came from: the same blocks and stream info) */
         return NX_AUDIO_BFSTM;
     }
     if (memcmp(head, "BWAV", 4) == 0) {
@@ -128,7 +130,7 @@ static int finishInfo(NxAudio* a, char* why, size_t whySize) {
 }
 
 /* bytes a channel's samples take from frame 0 to frame n, the way the codec packs them */
-static unsigned long codecBytes(int codec, unsigned long n) {
+static uint64_t codecBytes(int codec, uint64_t n) {
     switch (codec) {
     case NX_CODEC_PCM8:
         return n;
@@ -257,8 +259,8 @@ static int parseBfstm(NxAudio* a, const unsigned char* d, size_t size, char* why
         a->lastStride = a->blockSize;
     }
     a->blockStride = a->blockSize * (unsigned)chans;
-    if (!inside(a->size, dataStart, (unsigned long)a->blockStride * (a->blockCount - 1) +
-                                     (unsigned long)a->lastStride * (unsigned)chans)) {
+    if (!inside(a->size, dataStart, (uint64_t)a->blockStride * (a->blockCount - 1) +
+                                     (uint64_t)a->lastStride * (uint64_t)chans)) {
         say(why, whySize, "its samples run past the end of the file");
         return 0;
     }

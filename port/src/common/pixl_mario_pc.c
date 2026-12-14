@@ -3,6 +3,7 @@
  * party->hitobjAction while its party id is the host's (casedrv.c CASE_COND_BOBBERY, mobjdrv.c MOBJ_HIT_PARTY_ACTION /
  * MOBJ_HIT_BOMB), so an emitter finds the hit object at the Pixl's point and holds it there for two frames. */
 #include "port/pixl.h"
+#include "port/host_jobs.h"
 #include "port/spm.h"
 
 #include <math.h>
@@ -37,7 +38,11 @@ int pixlMarioAttr(int attr, struct HitEntry* hit) {
     return d->marioAttr(attr, hit != NULL ? hitGetName(hit) : NULL);
 }
 
+/* (Mario's look, body and states are never a co-op companion's move's: pixlFieldActorNow > 0 changes nothing) */
 void pixlMarioScale(float s) {
+    if (pixlFieldActorNow() > 0) {
+        return;
+    }
     sScale = s > 0.05f ? s : 1.0f;
 }
 
@@ -60,14 +65,23 @@ static int sSmall, sWater, sSpecSmall, sFxRotOn;
 static float sSpeed = 1.0f, sFxRot, sSpecSpeed = 1.0f;
 
 void pixlMarioSmallBody(int on) {
+    if (pixlFieldActorNow() > 0) {
+        return;
+    }
     sSmall = on;
 }
 
 void pixlMarioFx(float rotY) {
+    if (pixlFieldActorNow() > 0) {
+        return;
+    }
     sFxRot = rotY;
 }
 
 void pixlWaterWalk(int on) {
+    if (pixlFieldActorNow() > 0) {
+        return;
+    }
     sWater = on;
     if (on) {
         notYet("pixlWaterWalk (use PixlDef.marioAttr to keep HIT_ATTR_DEEP_WATER off meanwhile)");
@@ -75,6 +89,9 @@ void pixlWaterWalk(int on) {
 }
 
 void pixlMarioSpeed(float k) {
+    if (pixlFieldActorNow() > 0) {
+        return;
+    }
     sSpeed = k > 0.0f ? k : 1.0f;
 }
 
@@ -87,6 +104,14 @@ static const struct BattleWeapon* sBattleW; /* the weapon for the battle it star
 
 int pixlFirstStrike(struct NpcEntry* npc, const struct BattleWeapon* w) {
     if (npc == NULL || w == NULL || w->attackEvtScript == NULL || pixlOut() == 0) {
+        return 0;
+    }
+    if (pixlFieldActorNow() > 0) {
+        /* (a co-op companion's Pixl: the battle's first act runs the partner's unit, never this Pixl's move; the foe
+           is left be, and the companion's own touch starts battles as every companion's does) */
+        pixlLog(pixlCompanionRunning(pixlFieldActorNow()),
+                "player %d's companion: no first strike on the foe at %.0f %.0f %.0f (the partner's first act)",
+                pixlFieldActorNow() + 2, npc->position.x, npc->position.y, npc->position.z);
         return 0;
     }
     sStrikeNpc = npc;
@@ -215,9 +240,15 @@ static int sActionFrames;
 static HitEntry* sBreath[4]; /* a Pixl's gust: cloudGetHitBreathout's rays while sBreathFrames */
 static int sBreathFrames;
 
+/* the partner out when it wears its host's slot (a Pixl, or one of Luigi's partners: port/host_jobs.h), else NULL */
 static PartyEntry* hostParty(void) {
     PartyEntry* party = gp != NULL && !gp->inBattle ? partyGetPtr(marioGetPartyId()) : NULL;
-    return party != NULL && pixlOut() != 0 ? party : NULL;
+    return party != NULL ? portHostWornEntry(party->currentMemberId) : NULL;
+}
+
+/* the partner out with Mario (a Pixl or not), NULL none */
+static PartyEntry* partnerEntry(void) {
+    return gp != NULL && !gp->inBattle ? partyGetPtr(marioGetPartyId()) : NULL;
 }
 
 static void hold(PartyEntry* party, HitEntry* hit) {
@@ -229,7 +260,7 @@ static void hold(PartyEntry* party, HitEntry* hit) {
 void pixlEmitFrame(void) {
     PartyEntry* party;
     if (sActionFrames > 0 && --sActionFrames == 0) {
-        party = hostParty();
+        party = partnerEntry(); /* (a companion's blast held it there too: let go whoever is out now) */
         if (party != NULL && party->hitobjAction == sAction) {
             party->hitobjAction = NULL;
         }
@@ -289,9 +320,18 @@ static HitEntry* probe(const float xyz[3], float r, int (*want)(HitEntry*), int 
 }
 
 int pixlEmitBlast(const float xyz[3]) {
-    PartyEntry* party = hostParty();
+    /* a co-op companion's Pixl in Bobbery's place (player 3's or 4's): its blast, at its own place. The game's bomb
+       walls answer the partner's entry alone (casedrv's CASE_COND_BOBBERY, mobjdrv's party action), so one opens
+       for it only while the partner out is in Bobbery's place too; the blast's foe check (the partner's bomb) isn't
+       its */
+    const int companion = pixlFieldActorNow() > 0;
+    PartyEntry* party = companion ? partnerEntry() : hostParty();
     HitEntry* hit;
-    if (party == NULL || party->currentMemberId != 3 || xyz == NULL) {
+    if (companion) {
+        if (pixlFieldActorHost() != PARTY_MEMBER_BOBBERY || xyz == NULL) {
+            return 0;
+        }
+    } else if (party == NULL || party->currentMemberId != 3 || xyz == NULL) {
         return 0;
     }
     hit = probe(xyz, 50.0f, bombRock, 1);
@@ -324,6 +364,18 @@ int pixlEmitBlast(const float xyz[3]) {
             }
         }
     }
+    if (companion) {
+        const int through = party != NULL && party->currentMemberId == PARTY_MEMBER_BOBBERY;
+        if (through && bombRock(hit)) {
+            hold(party, hit);
+        }
+        pixlLog(pixlCompanionRunning(pixlFieldActorNow()), "player %d's companion's blast at %.0f %.0f %.0f: %s%s",
+                pixlFieldActorNow() + 2, xyz[0], xyz[1], xyz[2], hit != NULL ? hitGetName(hit) : "nothing",
+                !bombRock(hit) ? ""
+                : through      ? " (a bomb wall)"
+                               : " (a bomb wall: the partner out isn't in Bobbery's place)");
+        return through && bombRock(hit);
+    }
     if (hit != NULL) {
         hold(party, hit);
     }
@@ -351,6 +403,9 @@ static int shellFetch(const float xyz[3], float r) {
 int pixlEmitShellHit(const float xyz[3], float r) {
     PartyEntry* party = hostParty();
     HitEntry* hit;
+    if (pixlFieldActorNow() > 0) {
+        return 0; /* (Koops' shell answers the partner's entry: never a co-op companion's Pixl's) */
+    }
     if (party == NULL || party->currentMemberId != 2 || xyz == NULL) {
         return 0;
     }
@@ -380,6 +435,9 @@ int pixlEmitShellReach(void) {
     HitEntry* struck[4] = {NULL, NULL, NULL, NULL};
     int nStruck = 0, answered = 0, i;
     float dx = 0.0f, dz = 0.0f, d;
+    if (pixlFieldActorNow() > 0) {
+        return 0; /* (along Mario's facing: the partner's, never a co-op companion's) */
+    }
     if (m == NULL || party == NULL || party->currentMemberId != 2) {
         return 0;
     }
@@ -451,11 +509,18 @@ static HitEntry* cloudNear(const float xyz[3], float r, float at[3]) {
 }
 
 int pixlEmitBreath(const float xyz[3], float dir) {
+    /* (a co-op companion's Pixl in Flurrie's place: the piece's own blow-away alone, the partner's gust rays aren't
+       its) */
+    const int companion = pixlFieldActorNow() > 0;
     PartyEntry* party = hostParty();
     HitEntry* hit;
     float at[3];
     (void)dir;
-    if (party == NULL || party->currentMemberId != PARTY_MEMBER_FLURRIE || xyz == NULL) {
+    if (companion ? pixlFieldActorHost() != PARTY_MEMBER_FLURRIE
+                  : party == NULL || party->currentMemberId != PARTY_MEMBER_FLURRIE || xyz == NULL) {
+        return 0;
+    }
+    if (xyz == NULL) {
         return 0;
     }
     hit = cloudNear(xyz, PIXL_BREATH_REACH, at);
@@ -466,6 +531,11 @@ int pixlEmitBreath(const float xyz[3], float dir) {
     /* the piece's own state machine (evt_cloud_main) blows it away whole: a 2-frame ray only began the peel, and
        with no Gale Force motion it flapped back (GSWF_GOR02_WALL_COVER_BLOWN stayed 0) */
     if (!portCloudGust(hit)) {
+        if (companion) {
+            pixlLog(pixlCompanionRunning(pixlFieldActorNow()), "player %d's companion's gust: %s didn't start",
+                    pixlFieldActorNow() + 2, hitGetName(hit));
+            return 0;
+        }
         sBreath[0] = hit;
         sBreathFrames = 2;
     }
@@ -475,7 +545,7 @@ int pixlEmitBreath(const float xyz[3], float dir) {
 }
 
 struct HitEntry* pixlBreathRay(int ray, int* set) {
-    *set = sBreathFrames > 0 && ray >= 0 && ray < 4 && pixlOut() != 0;
+    *set = sBreathFrames > 0 && ray >= 0 && ray < 4 && hostParty() != NULL;
     return *set ? sBreath[ray] : NULL;
 }
 
@@ -506,6 +576,9 @@ int pixlHostGateNear(int host, const float xyz[3], float r, float at[3]) {
 static int sHide;
 void pixlEmitHide(int on) {
     PartyEntry* party = hostParty();
+    if (pixlFieldActorNow() > 0) {
+        return; /* (Vivian's hide is Mario's, never a companion's) */
+    }
     on = on && party != NULL && party->currentMemberId == PARTY_MEMBER_VIVIAN;
     if (on != sHide) {
         pixlLog(pixlOut(), "hide %s (Vivian's check)", on ? "on" : "off");
@@ -534,6 +607,9 @@ void portChuchuSniff(void); /* party_chuchu.c */
 
 int pixlEmitSniff(void) {
     PartyEntry* party = hostParty();
+    if (pixlFieldActorNow() > 0) {
+        return 0; /* (Ms. Mowz's find is about Mario's place) */
+    }
     if (party == NULL || party->currentMemberId != PARTY_MEMBER_MS_MOWZ) {
         return 0;
     }
@@ -545,6 +621,8 @@ int pixlEmitSniff(void) {
 }
 
 int pixlEmitTattle(void) {
-    notYet("pixlEmitTattle");
-    return 0;
+    if (pixlFieldActorNow() > 0) {
+        return 0; /* (Goombella's Tattle is of what Mario faces) */
+    }
+    return portHostTattle();
 }

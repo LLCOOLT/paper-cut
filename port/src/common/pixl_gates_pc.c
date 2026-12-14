@@ -2,14 +2,17 @@
  * effect models (pixlFxModel). A gate is drawn from the linked disc's model, saved in its Pixl's GSWF range
  * (save_words.h PIXL_GATES: 32 a Pixl, bit b solved, b + 16 its reward taken), solved by its Pixl's ability
  * (pixlGateHit), and, as a barrier, keeps Mario out of its cylinder until solved or while he lacks its kind's state.
- * Gates are only placed while their Pixl is the one out (the follower of that host's place), so a room without
- * Pixls is the game's own. */
+ * Gates are only placed while their Pixl is the one out (the follower of that host's place), or a co-op player 3's
+ * or 4's companion wears it and can use its ability from there (PixlDef.companionOk), so a room without Pixls is the
+ * game's own. */
 #include "port/pixl.h"
+#include "port/player_menu.h" /* portCoopPixlOf */
 #include "port/save_words.h"
 #include "port/spm.h"
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <dolphin/mtx.h>
@@ -44,11 +47,14 @@ typedef struct {
     char as[80];  /* the name it was given to the game as */
 } Model;
 
+/* file: a linked disc's model (portSpmModelInstall), or "ttyd:<name>", the game's own a/<name> as it is */
 static int modelMake(Model* m, const char* file, const char* anim) {
     char why[160];
     int id;
     m->pose1 = 0;
-    if (file == NULL || !portSpmModelInstall(file, m->as, sizeof(m->as), why, sizeof(why))) {
+    if (file != NULL && strncmp(file, "ttyd:", 5) == 0) {
+        snprintf(m->as, sizeof(m->as), "%s", file + 5);
+    } else if (file == NULL || !portSpmModelInstall(file, m->as, sizeof(m->as), why, sizeof(why))) {
         printf("[pixl] model a/%s: not given to the game: %s\n", file != NULL ? file : "-", file != NULL ? why : "-");
         fflush(stdout);
         return 0;
@@ -80,15 +86,17 @@ static void modelFree(Model* m) {
     m->pose1 = 0;
 }
 
-static void modelDraw(const Model* m, float x, float y, float z, float rotY, float scale) {
+static void modelDraw(const Model* m, float x, float y, float z, float rotY, float scale, float stretchY) {
     Mtx t, r, s, a;
     int xlu;
     if (!modelValid(m)) {
         return;
     }
-    PSMTXTrans(t, x, y, z);
+    /* (a stretched door card stands on its foot: the rig is centred on its middle and drawn twice its file's size,
+       64 x 48 about the origin, so its half height is 48 x its height's scale) */
+    PSMTXTrans(t, x, y + (stretchY > 0.0f ? 48.0f * scale * stretchY : 0.0f), z);
     PSMTXRotRad(r, 'y', rotY * 3.14159265f / 180.0f);
-    PSMTXScale(s, scale, scale, scale);
+    PSMTXScale(s, scale, scale * (stretchY > 0.0f ? stretchY : 1.0f), scale);
     PSMTXConcat(t, r, a);
     PSMTXConcat(a, s, a);
     for (xlu = 1; xlu <= 3; xlu++) { /* (a field model's three passes, npcdrv.c) */
@@ -110,7 +118,7 @@ typedef struct {
 static Placed sPlaced[GATES_MAX];
 static int sCount;
 static char sRoom[16];
-static int sRoomWhich; /* the Pixl whose gates are placed */
+static int sRoomWhich; /* the Pixls whose gates are placed (gatesWanted's three, a byte each) */
 
 static void unplace(void) {
     int i;
@@ -125,14 +133,32 @@ static int storyOk(const PixlGate* g) {
     return (g->storyMin < 0 || s >= g->storyMin) && (g->storyMax < 0 || s <= g->storyMax);
 }
 
+/* A gate whose foot is still the placeholder 0 0 0 (its room's place not surveyed yet: the Pixls' tables keep such
+   rows until a placement row gives them one) is never placed: placed, it stood at the room's origin, whatever is
+   there (an iPhone showed Dottie's gor_03 door, Super Paper Mario's bare paper-door rig with a developer's "front"
+   kanji test picture, floating over Rogueport's drain), and its cylinder was a barrier there. Tests that prove a
+   Pixl's ability on such a gate place it all the same with $TTYD_PIXL_GATE_PLACEHOLDERS=1 */
+static int placeholder(const PixlGate* g) {
+    static int allowed = -1;
+    if (allowed < 0) {
+        const char* e = getenv("TTYD_PIXL_GATE_PLACEHOLDERS");
+        allowed = e != NULL && e[0] == '1';
+    }
+    return !allowed && g->x == 0.0f && g->y == 0.0f && g->z == 0.0f;
+}
+
 static void place(int which) {
     const PixlDef* d = pixlDef(which);
     int i;
-    unplace();
     for (i = 0; d != NULL && i < d->gateCount && sCount < GATES_MAX; i++) {
         const PixlGate* g = &d->gates[i];
         Placed* p;
         if (g->map == NULL || strcmp(g->map, sRoom) != 0 || !storyOk(g)) {
+            continue;
+        }
+        if (placeholder(g)) {
+            pixlLog(which, "gate %d (%s kind %d) not placed: no place in %s yet (0 0 0)", g->bit,
+                    g->model != NULL ? g->model : "-", g->kind, sRoom);
             continue;
         }
         p = &sPlaced[sCount++];
@@ -365,28 +391,42 @@ static void disp(CameraId cam, void* param) {
     for (i = 0; param == NULL && i < sCount; i++) {
         const PixlGate* g = sPlaced[i].g;
         if (!sPlaced[i].hidden && !sPlaced[i].carried) {
-            modelDraw(&sPlaced[i].model, g->x, g->y, g->z, g->rotY, g->scale > 0.0f ? g->scale : 1.0f);
+            modelDraw(&sPlaced[i].model, g->x, g->y, g->z, g->rotY, g->scale > 0.0f ? g->scale : 1.0f, g->stretchY);
         }
     }
     for (i = 0; i < FX_MAX; i++) {
-        modelDraw(&sFx[i].model, sFx[i].xyz[0], sFx[i].xyz[1], sFx[i].xyz[2], sFx[i].rotY, sFx[i].scale);
+        modelDraw(&sFx[i].model, sFx[i].xyz[0], sFx[i].xyz[1], sFx[i].xyz[2], sFx[i].rotY, sFx[i].scale, 0.0f);
+    }
+}
+
+/* the Pixls whose gates the room shows: the one out with Mario's, and players 3's and 4's companions' that can use
+   their ability from there (their gates are theirs to solve); each once, 0 none */
+static void gatesWanted(int battle, int out[3]) {
+    int k;
+    out[0] = battle ? 0 : pixlOut();
+    for (k = 1; k < 3; k++) {
+        const int w = battle ? 0 : portCoopPixlOf(k + 1);
+        const PixlDef* d = pixlDef(w);
+        out[k] = d != NULL && d->companionOk && w != out[0] && (k == 1 || w != out[1]) ? w : 0;
     }
 }
 
 void pixlGatesFrame(void) {
     const int battle = gp != NULL && gp->inBattle;
-    const int which = battle ? 0 : pixlOut();
-    int i, any = 0;
+    int want[3], which, i, any = 0;
     if (gp == NULL) {
         return;
     }
+    gatesWanted(battle, want);
+    which = want[0] | want[1] << 8 | want[2] << 16;
     if (!battle && (strncmp(sRoom, gp->currentMapName, sizeof(sRoom)) != 0 || which != sRoomWhich)) {
         snprintf(sRoom, sizeof(sRoom), "%s", gp->currentMapName);
         sRoomWhich = which;
-        if (which != 0) {
-            place(which);
-        } else {
-            unplace();
+        unplace();
+        for (i = 0; i < 3; i++) {
+            if (want[i] != 0) {
+                place(want[i]);
+            }
         }
     }
     for (i = 0; i < sCount; i++) {

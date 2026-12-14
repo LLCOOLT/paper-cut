@@ -1604,4 +1604,6 @@ const PixlDef gPixl_tippi = {
     .helpEn = "Tippi, the Pixl who guides. Point her at people, foes and hidden things.",
     .fieldHelpEn = "Tippi points: steer her light to find hidden blocks and hear what she knows.",
     .init = tippiInit,
+    /* players 3 and 4: her pointer freezes the room and takes Mario's keys: from a companion, the buzzer */
+    .companionOk = 0,
 };

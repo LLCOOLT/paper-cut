@@ -70,6 +70,9 @@ static struct {
 } sMarks;
 static int sTalkId = -1;
 static int sCool; /* frames till she can scan again */
+/* a co-op companion's next scan: not before this frame (gp->retraceCount; her passive, which counts sCool down, is
+   the partner's only) */
+static unsigned sCompanionReady;
 
 static const char* curMap(void) {
     return gp != NULL ? gp->currentMapName : "";
@@ -174,7 +177,8 @@ EVT_END()
 static int sHum; /* the search hum's sound (pixlSfx), 0 none */
 
 static int tiptronStart(PixlField* f) {
-    if (f->mario == NULL || f->party == NULL || sCool > 0) {
+    const int cooling = f->actor == 0 ? sCool > 0 : (int)(sCompanionReady - (unsigned)gp->retraceCount) > 0;
+    if (f->mario == NULL || f->party == NULL || cooling) {
         return 0;
     }
     f->step = TT_UP;
@@ -188,11 +192,13 @@ static int tiptronStart(PixlField* f) {
     return 1;
 }
 
-/* her body over Mario's head (rising t 0..1) */
+/* her body over Mario's head (rising t 0..1); a co-op companion's: over its own spot */
 static void overMario(PixlField* f, float t) {
-    f->pos[0] += (f->mario->position.x - f->pos[0]) * 0.3f;
-    f->pos[2] += (f->mario->position.z - 2.0f - f->pos[2]) * 0.3f;
-    f->pos[1] = f->mario->position.y + 40.0f + TT_RISE * t;
+    float at[3];
+    pixlFieldAnchor(f, at);
+    f->pos[0] += (at[0] - f->pos[0]) * 0.3f;
+    f->pos[2] += (at[2] - 2.0f - f->pos[2]) * 0.3f;
+    f->pos[1] = at[1] + 40.0f + TT_RISE * t;
     f->party->position.x = f->pos[0];
     f->party->position.y = f->pos[1];
     f->party->position.z = f->pos[2];
@@ -217,8 +223,9 @@ static int tiptronFrame(PixlField* f) {
         case TT_PULSE: {
             const float t = (float)(f->frame - f->iwork[0]) / (float)TT_FRAMES;
             const float r = TT_RING * (t > 1.0f ? 1.0f : t);
-            const float c[3] = {f->mario->position.x, f->mario->position.y, f->mario->position.z};
+            float c[3];
             int a;
+            pixlFieldAnchor(f, c); /* (the ring round Mario; a companion's round its own spot) */
             overMario(f, 1.0f);
             sweep(c, f->work[0], r + 0.01f);
             f->work[0] = r;
@@ -230,7 +237,8 @@ static int tiptronFrame(PixlField* f) {
                 }
             }
             if (t >= 1.0f) {
-                NpcEntry* who = fbatNpcTalkCheck();
+                /* (the readout is of the one Mario faces, in his text box: never a co-op companion's) */
+                NpcEntry* who = f->actor == 0 ? fbatNpcTalkCheck() : NULL;
                 pixlSfxStop(sHum);
                 sHum = 0;
                 pixlSfx("SFX_F_SEARCH_END1", NULL);
@@ -284,7 +292,11 @@ static void tiptronEnd(PixlField* f) {
         marioKeyOn();
     }
     sTalkId = -1;
-    sCool = 60;
+    if (f->actor == 0) {
+        sCool = 60;
+    } else {
+        sCompanionReady = gp->retraceCount + 60u;
+    }
     pixlFieldFx(f, PIXL_FX_NONE);
     pixlFieldAnim(f, NULL, 0);
 }
@@ -766,4 +778,7 @@ const PixlDef gPixl_tiptron = {
     .helpEn = "Tiptron, Francis's robot Tippi. She scans everything around Mario at once.",
     .fieldHelpEn = "Tiptron scans: a pulse that marks hidden blocks and reads out who Mario faces.",
     .init = tiptronInit,
+    /* players 3 and 4: the pulse round the companion's own spot (hidden blocks marked, her gates, foes blip); the
+       readout of the one Mario faces is the partner's alone */
+    .companionOk = 1,
 };

@@ -11,8 +11,10 @@
  * are the game's own Tattle; nothing new is written.
  *
  * Who's who on the disc (US, checked on a real extraction; the files' names, nothing else): FRY_* are the Pixls. */
+#include "port/ap_native.h"
 #include "port/spm.h"
 #include "port/house_light.h"
+#include "port/ss_kersti.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -197,6 +199,7 @@ static void play(const char* a, const char* b) {
 }
 
 void portSpmPixlTattle(const float* xyz) {
+    portSsKerstiTattle(xyz); /* (Kersti floats over too: ss_kersti_pc.c) */
     if (portSpmPixlPartyTattle(xyz)) {
         return; /* (Tippi in Goombella's own place, the Pixl party: spm_pixl_party_pc.c) */
     }
@@ -210,10 +213,14 @@ void portSpmPixlTattle(const float* xyz) {
 }
 
 void portSpmPixlsFrame(void) {
-    const int* pick = portSettingsFind("spm_pixl");
+    const int* pick = (portSpmPixlDeclare(), portSettingsFind("spm_pixl"));
     MarioWork* mario;
     /* (folded into the Pixl party when that is on: every Pixl is then in a partner's place, none beside it twice) */
-    const int want = pick != NULL && portLabOn("spm_pixls") && portSpmLinked() && !portSpmPixlPartyOn() ? *pick : 0;
+    /* (a Paper Cut Archipelago slot's file: only a Pixl the slot has found) */
+    const int want = pick != NULL && portLabOn("spm_pixls") && portSpmLinked() && !portSpmPixlPartyOn() &&
+                             !portPcApLocked(PORT_PCAP_PIXL, *pick)
+                         ? *pick
+                         : 0;
     Vec target, v, step;
     float k;
     if (want != s.which) {
@@ -327,7 +334,7 @@ void portSpmPixlsFrame(void) {
     }
     s.frame++;
     /* (an in-between frame at a high refresh rate: posed at that moment and put back after, never latched; the
-       next real frame, same retrace, steps it: latched there, a 120 Hz screen froze it, owner 11-24 Tippi) */
+       next real frame, same retrace, steps it: latched there, a 120 Hz screen froze it, Tippi) */
     if (portInterpInBetween()) {
         animPoseMain(s.pose - 1);
     } else if (s.shown != gp->retraceCount) {

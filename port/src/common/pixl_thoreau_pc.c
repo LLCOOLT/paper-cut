@@ -1357,4 +1357,6 @@ const PixlDef gPixl_thoreau = {
     .helpEn = "Thoreau grabs foes and things, and throws them. A gentleman of the hand.",
     .fieldHelpEn = "Grab a foe, an item or a block; press again to throw it.",
     .init = thoreauInit,
+    /* players 3 and 4: Mario holds what he grabs (PIXL_STATE_HOLD, his reach): from a companion, the buzzer */
+    .companionOk = 0,
 };

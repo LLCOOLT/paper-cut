@@ -1,5 +1,5 @@
 // Flip to 3D (port/include/port/flip3d.h; Experimental, the TAG "flip_3d"): its switch, flip_3d (on by default;
-// its rows are Your games' own, under Pixls: your_games.cpp), and the Flip button's presses: the mouse's left
+// its row on Games and mods > Super Paper Mario, and in Your games' card under Pixls: your_games.cpp), and the Flip button's presses: the mouse's left
 // click and a finger's tap on it (it stands over the field with no menu up, where a click is the field's and a tap
 // the touch controls'), handed over at the window point as pou_pointer.cpp does.
 #include "port/flip3d.h"
@@ -8,6 +8,7 @@
 #include <imgui.h>
 
 extern "C" int portSettingsOwnsPoint(float x, float y); // settings_ui.cpp
+extern "C" int portPixlsThere(void);                     // pixls.cpp
 
 namespace {
 
@@ -41,6 +42,12 @@ int event(const void* sdlEvent) {
 
 const bool sAdded = [] {
   portSettingsDeclare("flip_3d", 1, 0, 1);
+  // its row: Games and mods > Super Paper Mario, shown while the Pixls are there (pixls.cpp; Tippi is one)
+  portSettingsAddToggle("Games and mods", "Flip to 3D",
+                        "With Tippi out, hold the partner button to see the room from its side, as in Super Paper "
+                        "Mario.",
+                        0, "flip_3d", "super paper mario spm flip 3d tippi side view dimension");
+  portSettingsSetShown("flip_3d", portPixlsThere);
   portSettingsAddOverlay(nullptr, event);
   return true;
 }();

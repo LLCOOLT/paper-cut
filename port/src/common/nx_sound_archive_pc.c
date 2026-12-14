@@ -3,6 +3,7 @@
 #include "port/nx_sound_archive.h"
 #include "port/remake_names.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifndef _WIN32
@@ -71,17 +72,39 @@ static int seekTo(FILE* f, unsigned long off) {
 #endif
 }
 
+/* a wave's bytes that can't be read: said (the first few a run), never a silent "the game's sound plays" (an
+   Android folder picked through its picker reads through the content resolver: a file it won't open, a stream it
+   won't seek, a read cut short) */
+static void partFailed(const char* rel, unsigned long off, unsigned long size, const char* why) {
+    static int said;
+    if (said < 24) {
+        said++;
+        printf("[remake sound] %s: %lu bytes at %lu can't be read whole: %s (left unread: the game's sound plays)\n",
+               rel, size, off, why);
+        fflush(stdout);
+    }
+}
+
 /* size bytes at off of the file rel, into a new buffer; NULL if they can't all be read */
 static unsigned char* readPart(const NxSar* s, const char* rel, unsigned long off, unsigned long size) {
     FILE* f;
     unsigned char* b;
-    if (size == 0 || size > MAX_PART || (f = s->open(rel, s->user)) == NULL) {
+    if (size == 0 || size > MAX_PART) {
+        return NULL;
+    }
+    if ((f = s->open(rel, s->user)) == NULL) {
+        partFailed(rel, off, size, "the file can't be opened");
         return NULL;
     }
     b = malloc(size);
-    if (b != NULL && (seekTo(f, off) != 0 || fread(b, 1, size, f) != size)) {
-        free(b);
-        b = NULL;
+    if (b != NULL) {
+        const int seeked = seekTo(f, off) == 0;
+        const size_t got = seeked ? fread(b, 1, size, f) : 0;
+        if (!seeked || got != size) {
+            partFailed(rel, off, size, !seeked ? "it can't be sought (a stream, not a file?)" : "the read was cut short");
+            free(b);
+            b = NULL;
+        }
     }
     fclose(f);
     return b;

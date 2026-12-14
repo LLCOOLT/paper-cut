@@ -4,6 +4,7 @@
 #include "evt/evt_cmd.h"
 #include "port/pixl.h"
 #include "port/spm.h"
+#include "port/settings.h"
 #include "port/tr.h"
 
 #include <math.h>
@@ -23,6 +24,7 @@
 #include "manager/evtmgr_cmd.h"
 #include "mario/mariost.h"
 #include "port/ac_cue.h"
+#include "icon_ids.h"
 
 s32 battleAcResult_TimingA(BattleWork* work); /* (ac_timing_a.c) */
 
@@ -35,9 +37,23 @@ void pixlLookDescribe(int host, int battle, char* out, size_t size);
 
 static char sDescTag[PIXL_COUNT][PIXL_MOVES][48];
 
+/* "Pixl moves" (pixl_moves, pixls.cpp): 1 their own (the default), 0 TTYD: each Pixl fights with its partner's TTYD
+ * moves (the partner's list, scripts and action commands; the Pixl's look only), its own moves and battle passives
+ * off. Its field ability and first strike stay its own either way. */
+int pixlOwnMoves(void) {
+    static const int* sOn;
+    if (sOn == NULL) {
+        sOn = portSettingsFind("pixl_moves");
+    }
+    return sOn == NULL || *sOn != 0;
+}
+
 int pixlHasMoves(int which) {
     const PixlDef* d = pixlDef(which);
     int k;
+    if (!pixlOwnMoves()) {
+        return 0; /* (TTYD: the partner's own list) */
+    }
     for (k = 0; d != NULL && k < PIXL_MOVES; k++) {
         if (d->moves[k].weapon != NULL) {
             return 1;
@@ -134,6 +150,11 @@ void pixlBattleInit(void) {
                 }
                 if (m->weapon->description == NULL) {
                     m->weapon->description = sDescTag[i][k];
+                }
+                if (m->weapon->icon == 0) {
+                    /* (no icon of its own: the partners' move-slot icon for its slot, as Barry's and Boomer's. An
+                       icon 0 is the coin's: Tippi's moves showed coins in the list) */
+                    m->weapon->icon = (u16)(ICON_150 + k);
                 }
             }
         }
@@ -246,9 +267,10 @@ USER_FUNC(pixlBtlAnimWait) {
     if (host == 0 || pixlLookEnded(host, 1)) {
         return EVT_RETURN_DONE;
     }
-    /* never a battle stuck on a look that does not end (a looping anim, one the model lacks): 4 seconds at most */
-    if (++event->userdata[0] >= 240) {
-        printf("[pixl] battle: an anim wait on host %d never ended: let go after 240 frames\n", host);
+    /* never a battle stuck on a look that does not end (a looping anim, one the model lacks): 2 seconds at most (a move that waits
+       on one never holds its command back long) */
+    if (++event->userdata[0] >= 120) {
+        printf("[pixl] battle: an anim wait on host %d never ended: let go after 120 frames\n", host);
         fflush(stdout);
         return EVT_RETURN_DONE;
     }
@@ -302,8 +324,16 @@ USER_FUNC(pixlBtlFxModel) {
 }
 
 USER_FUNC(pixlBtlRank) {
+    BattleWork* wp = _battleWorkPointer;
+    BattleUnit* self = wp != NULL ? BattleGetUnitPtr(wp, event->unitId) : NULL;
+    int which = 0;
     (void)isFirstCall;
-    evtSetValue(event, event->args[0], pixlRank(pixlInBattle()));
+    if (self != NULL && self->alliance == 0) {
+        /* the script's own unit: the partner's, or a player 3/4 fighter's (another place) */
+        const int host = BattleTransPartyId((BattleUnitType)self->currentKind);
+        which = host >= 1 && host <= 7 ? portSpmPixlInBattle(host) : 0;
+    }
+    evtSetValue(event, event->args[0], pixlRank(which != 0 ? which : pixlInBattle()));
     return EVT_RETURN_DONE;
 }
 
@@ -499,8 +529,8 @@ int pixlBtlAcStartWait(struct BattleWork* wp, int first) {
         return 0;
     }
     host = BattleTransPartyId((BattleUnitType)u->currentKind);
-    if (host < 1 || host > 7 || (which = portSpmPixlInBattle(host)) == 0) {
-        return 0;
+    if (host < 1 || host > 7 || (which = portSpmPixlInBattle(host)) == 0 || !pixlHasMoves(which)) {
+        return 0; /* (TTYD: the partner's own scripts, timed as they are) */
     }
     if (first) {
         sWait = wp->actionCommands.acState == 0 ? 22 : 0;
@@ -541,6 +571,10 @@ USER_FUNC(pixlBtlAcPress) {
         event->userdata[1] = window;
         tw->flags &= ~1u;
         unitHost(event, event->args[0], &which);
+        {
+            extern void portAcFramesMark(BattleWork * wp, const char* what);
+            portAcFramesMark(wp, "ring");
+        }
         if (ac->dispcb != NULL) { /* (a confused unit's: no prompt, as the game's) */
             portAcCueTimedPress(ac->acUnit, PIXL_AC_LEAD + window, window, 1);
         }
@@ -570,20 +604,51 @@ USER_FUNC(pixlBtlReleaseHeld) {
     return EVT_RETURN_DONE;
 }
 
-/* ---------------------------------------------------------------- the battle hooks for the Pixl fighting */
+/* ---------------------------------------------------------------- the battle hooks for the Pixls fighting */
+
+/* the n-th Pixl standing on Mario's side (0 first): its unit, *which the Pixl; NULL past the last. Each by its own
+   unit, never BattleGetPartyPtr: the partner's and players 3 and 4's fighters (a partner unit of another place, the
+   party's own Pixl on it) each hear of the battle as themselves. The partner first (BattleGetPartyPtr: while a
+   player 3/4 fighter acts, it). */
+static BattleUnit* pixlUnitAt(BattleWork* wp, int n, int* which) {
+    BattleUnit* first = BattleGetPartyPtr(wp);
+    int i, k = 0;
+    *which = 0;
+    for (i = -1; i < BATTLE_UNIT_MAX; i++) {
+        BattleUnit* u = i < 0 ? first : BattleGetUnitPtr(wp, i);
+        int host, w;
+        if (u == NULL || (i >= 0 && u == first) || u->alliance != 0) {
+            continue;
+        }
+        host = BattleTransPartyId((BattleUnitType)u->currentKind);
+        if (host < 1 || host > 7 || (w = portSpmPixlInBattle(host)) == 0) {
+            continue;
+        }
+        if (k++ == n) {
+            *which = w;
+            return u;
+        }
+    }
+    return NULL;
+}
 
 int pixlBtlEnemyAttack(int unitIndex) {
     BattleWork* wp = _battleWorkPointer;
-    const int which = pixlInBattle();
-    const PixlDef* d = pixlDef(which);
     BattleUnit* unit;
-    if (d == NULL || d->btlEnemyAttack == NULL || wp == NULL ||
-        (unit = BattleGetUnitPtr(wp, unitIndex)) == NULL || unit->alliance == 0) {
+    BattleUnit* self;
+    int n, which;
+    if (wp == NULL || (unit = BattleGetUnitPtr(wp, unitIndex)) == NULL || unit->alliance == 0) {
         return 0;
     }
-    if (d->btlEnemyAttack(unitIndex)) {
-        pixlLog(which, "an enemy's attack (unit %d) stopped", unitIndex);
-        return 1;
+    for (n = 0; (self = pixlUnitAt(wp, n, &which)) != NULL; n++) {
+        const PixlDef* d = pixlDef(which);
+        if (d == NULL || d->btlEnemyAttack == NULL || !pixlHasMoves(which)) {
+            continue;
+        }
+        if (d->btlEnemyAttack(self, unitIndex)) {
+            pixlLog(which, "an enemy's attack (unit %d) stopped (by unit %d)", unitIndex, (int)self->unitId);
+            return 1;
+        }
     }
     return 0;
 }
@@ -619,11 +684,10 @@ struct BattleWeapon* pixlFirstActWeapon(void) {
 
 void pixlBtlDamage(struct BattleUnit* attacker, struct BattleUnit* target, struct BattleWeapon* weapon) {
     BattleWork* wp = _battleWorkPointer;
-    const int which = pixlInBattle();
-    const PixlDef* d = pixlDef(which);
-    int a, t, i;
-    if (d == NULL || d->btlContactHit == NULL || wp == NULL || attacker == NULL || target == NULL || weapon == NULL ||
-        attacker->alliance == 0 || target->alliance != 0) {
+    BattleUnit* self;
+    int a, t, i, n, which;
+    if (wp == NULL || attacker == NULL || target == NULL || weapon == NULL || attacker->alliance == 0 ||
+        target->alliance != 0) {
         return;
     }
     if (weapon->counterResistFlags & (COUNTER_RESIST_TOP_SPIKY | COUNTER_RESIST_FRONT_SPIKY)) {
@@ -639,7 +703,13 @@ void pixlBtlDamage(struct BattleUnit* attacker, struct BattleUnit* target, struc
             t = i;
         }
     }
-    if (a >= 0 && t >= 0) {
-        d->btlContactHit(a, t);
+    if (a < 0 || t < 0) {
+        return;
+    }
+    for (n = 0; (self = pixlUnitAt(wp, n, &which)) != NULL; n++) {
+        const PixlDef* d = pixlDef(which);
+        if (d != NULL && d->btlContactHit != NULL && pixlHasMoves(which)) {
+            d->btlContactHit(self, a, t);
+        }
     }
 }

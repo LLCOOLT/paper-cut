@@ -363,6 +363,10 @@ static EVT_BEGIN(sCarrieStompEvt)
     CALL(evt_btl_camera_set_homing_unitparts, 0, BTL_UNIT_SELF, 1, LW(3), LW(4))
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
     CALL(evt_btl_camera_set_zoom, 0, 300)
+    /* (the first bounce's command set up while she unfolds: its setup frames are her A_1's, not a wait after) */
+    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
+    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
+    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 1, 1, 0)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1"), 0)
     CALL(pixlBtlAnimWait, BTL_UNIT_SELF)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_2"), 1)
@@ -370,9 +374,11 @@ static EVT_BEGIN(sCarrieStompEvt)
     ADD(LW(11), 2)
     SET_VALUE(LW(10), 0)
     LABEL(10)
-    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
-    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
-    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 1, 1, 0)
+    IF_INT_GREATER_OR_EQUAL(LW(10), 1)
+        CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
+        CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
+        CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 1, 1, 0)
+    END_IF
     CALL(btlevtcmd_StartAC, 1)
     IF_INT_GREATER_OR_EQUAL(LW(10), 1)
         CALL(btlevtcmd_CommandPreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_ALWAYS_HIT, LW(5))
@@ -650,4 +656,6 @@ const PixlDef gPixl_carrie = {
     .fieldHelpEn = "Hop on Carrie to hover over spikes and water.",
     .init = carrieInit,
     .marioAttr = carrieMarioAttr, /* (a new PixlDef field) */
+    /* players 3 and 4: a ride carries Mario (PIXL_FIELD_RIDE): from a companion, the baton's trade of places */
+    .companionOk = 0,
 };

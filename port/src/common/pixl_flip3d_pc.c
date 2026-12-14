@@ -7,6 +7,7 @@
  * into the picture) and in to about half its distance, as Super Paper Mario's 3D view stands closer than its 2D
  * one. Flip back by itself: at once (no turn) on anything that takes the camera or the controls. */
 #include "port/flip3d.h"
+#include "port/flip_secrets.h"
 #include "port/pixl.h"
 #include "port/menu_tap.h"
 #include "port/platform.h"
@@ -133,7 +134,7 @@ static float roomDeg(const char* map) {
 
 /* one camera, one player: never in multiplayer (local or online) or a replay */
 static int alone(void) {
-    return portCoopPlayers() <= 1 && !portStateSyncLinked() && !portReplayActive() && !portReplayRecording();
+    return portCoopPlayers() <= 1 && !portStateSyncOn() && !portReplayActive() && !portReplayRecording();
 }
 
 static int inField(void) {
@@ -423,7 +424,7 @@ static void fadeUpdate(void) {
     memset(sFadeTo, 0xFF, sizeof(sFadeTo));
     {
         /* ($TTYD_FLIP3D_PARTLOG=1, the sweep's: every part once a room, flipped) */
-        static char sLogged[16];
+        static char sLogged[16] PORT_HOST_DATA; /* (a log's: not put back with the game) */
         partLog = getenv("TTYD_FLIP3D_PARTLOG") != NULL && sT >= 1.0f && strcmp(sLogged, curMap()) != 0;
         if (partLog) {
             snprintf(sLogged, sizeof(sLogged), "%s", curMap());
@@ -609,7 +610,7 @@ static void backdropDraw(CameraId camId, void* param) {
 }
 
 void portFlip3dBackdrop(int bgDrawn) {
-    static char sTold[16];
+    static char sTold[16] PORT_HOST_DATA; /* (a log's: not put back with the game) */
     if (sT <= 0.0f || !inField()) {
         return;
     }
@@ -762,7 +763,8 @@ void portFlip3dFrame(void) {
         }
     }
     fadeUpdate();
-    /* no on-screen Flip button (owner, 2026-11-24: it sat on the touch controls); every input flips with Tippi's
+    portFlipSecretsFrame(); /* (what only the flipped view shows: port/include/port/flip_secrets.h) */
+    /* no on-screen Flip button (it sat on the touch controls); every input flips with Tippi's
        partner button: the game's X, the mouse's partner click, the touch X */
     sButtonShown = 0;
     sButtonPressed = 0;
