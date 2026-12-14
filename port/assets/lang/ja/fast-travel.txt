@@ -36,6 +36,9 @@ Not while the timer runs.
 The doors have shut behind Mario.
 マリオの後ろで扉が閉じました。
 
+Not now: the story keeps Mario in this area.
+今はだめ：物語の都合でマリオはこの辺りを離れられません。
+
 No way in known yet: walk through one first.
 知っている入り口がありません：まず一度通ってください。
 

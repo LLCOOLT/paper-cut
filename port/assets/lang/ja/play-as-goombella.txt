@@ -1,7 +1,0 @@
-# Play as Goombella (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md), in 日本語: an English line, then its translation, then a blank line.
-
-Change how Goombella, her partners and the status bar look.
-クリスチーヌと仲間とステータスバーの見た目を変える。
-
-This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.
-この衣装はクリスチーヌに合わないので、着ません。左右で、合うものを。

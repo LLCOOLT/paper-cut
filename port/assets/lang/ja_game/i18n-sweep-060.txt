@@ -480,8 +480,8 @@ Added. Start Steam: Paper Cut is in the library, with its artwork.
 Added: the merchant has it now.
 ついかしました：しょうにんの店に　ならびました
 
-After the ending, Fahr Outpost's cannon flies Mario to the Moon again; once on: Helpers > Travel and maps.
-エンディング後　フォア村のたいほうで　もういちど月へ　オンにすると：おたすけ→いどうと　マップ
+After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
+エンディング後　フォア村のたいほうで　もういちど月へ　オン／オフ：おまけ→クリア後
 
 Air Raid
 空しゅう
@@ -699,8 +699,8 @@ Bounce from one to the next.
 Bouts won, Mario's side and Luigi's:
 勝った試あい（マリオのチーム　ルイージのチーム）：
 
-Bowser's Castle and his three stages on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-にっきのマップの『とくべつな場所』に　クッパ城と3つのステージ　オンにすると：おたすけ→いどうと　マップ
+Bowser's Castle and his three stages on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+にっきのマップの『とくべつな場所』に　クッパ城と3つのステージ　オン／オフ：おたすけ→いどうと　マップ
 
 Bowser's Castle: the first interlude
 クッパ城：さいしょの　まくあい
@@ -2012,8 +2012,8 @@ Its ghost is kept: it can be raced now.
 Its partners, bosses, enemies, badges, recipes and sounds join this game.
 なかま　ボス　てき　バッジ　レシピ　音が　この　ゲームに
 
-Its partners, its enemies in the story, its bosses with their music, Rowf's badges, Tayce T.'s recipes, its sounds and the Star Spirits: the Everything Paper Mario 64 switch (Games and mods > Paper Mario 64: link and partners). Each can be changed on its own after.
-なかま　ストーリーの　てき　ボスと　その　おんがく　ワンローの　バッジ　リンダの　レシピ　こうかおん　ほしのせい：『マリオストーリーを　すべて』スイッチ（ゲームと　MOD → マリオストーリー：リンクと　なかま）です　あとで　こべつに　かえられます
+Its partners, its enemies in the story, its bosses with their music, Rowf's badges, Tayce T.'s recipes, its sounds and the Star Spirits: the Everything Paper Mario 64 switch (Games and mods > Paper Mario 64). Each can be changed on its own after.
+なかま　ストーリーの　てき　ボスと　その　おんがく　ワンローの　バッジ　リンダの　レシピ　こうかおん　ほしのせい：『マリオストーリーを　すべて』スイッチ（ゲームと　MOD → マリオストーリー）です　あとで　こべつに　かえられます
 
 Its settings
 この　MODの　せってい
@@ -2344,9 +2344,6 @@ Mario's HP, FP and Star Power fill up every turn, and the dummy never falls. Run
 
 Mario's side is lent the boss rush's late-game loadout for the fight (level 30, every partner upgraded); your badges stay as they are. Win or lose, Mario is back where he was.
 たたかいの　間　マリオたちに　ボスラッシュの　しゅうばんの　そうびを　かします(レベル30　なかまは　ぜんいん　パワーアップ)　バッジは　そのままです　かっても　まけても　マリオは　元の　場所に　もどります
-
-Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
-マリオ　ルイージ　ピーチ　クッパ　Mr.L：『プレイする　キャラクター』で　えらべます
 
 Master Chef
 りょうりの　たつじん
@@ -2745,8 +2742,8 @@ Old Rivals
 On Linux the picker needs xdg-desktop-portal or zenity (Steam Deck: Desktop Mode).
 Linux では xdg-desktop-portal か zenity がひつようです（Steam Deck：デスクトップモード）
 
-On a Special places visit, Mario can rest on his house's top bunk as at an inn; once on: Helpers > Travel and maps.
-『とくべつな場所』での　ほうもん中　やど屋のように　マリオの家の二だんベッドの上で　休めます　オンにすると：おたすけ→いどうと　マップ
+On a Special places visit, Mario can rest on his house's top bunk as at an inn; on or off: Helpers > Travel and maps.
+『とくべつな場所』での　ほうもん中　やど屋のように　マリオの家の二だんベッドの上で　休めます　オン／オフ：おたすけ→いどうと　マップ
 
 On a visit to Mario's house from Special places, {A} at the bunk bed lets Mario rest on the top bunk, as at an inn: HP, FP and the partners restored, free.
 『とくべつな場所』から　マリオの家をおとずれたとき　二だんベッドの前で{A}をおすと　やど屋のように　上のだんで休めます　HP・FPとなかまが　かいふく　むりょうです
@@ -3018,8 +3015,8 @@ Peach's hair
 Peach's rooms in Special places
 とくべつな場所に　ピーチの部屋
 
-Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; once on: Helpers > Travel and maps.
-ペケダーきちのピーチの部屋を　ジャーナルのマップの　とくべつな場所に　ひょうじ（ピーチであそぶ）　オンにすると：おたすけ→いどうと　マップ
+Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
+ペケダーきちのピーチの部屋を　ジャーナルのマップの　とくべつな場所に　ひょうじ（ピーチであそぶ）　オン／オフ：おたすけ→いどうと　マップ
 
 Peach's rooms: the door to the corridor leads back.
 ピーチの部屋：通ろへのドアで　元の場所にもどります
@@ -3607,8 +3604,8 @@ Right answers
 Right stick press
 右スティック　おしこみ
 
-Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-リバーサイド駅と　ものがたりの　シーンでしか　見られない部屋を　ジャーナルの　マップの　とくべつな場所に　ひょうじ　オンにすると：おたすけ→いどうと　マップ
+Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+リバーサイド駅と　ものがたりの　シーンでしか　見られない部屋を　ジャーナルの　マップの　とくべつな場所に　ひょうじ　オン／オフ：おたすけ→いどうと　マップ
 
 Rock Bottom, Together
 ふたりで　さいしんぶへ
@@ -4839,8 +4836,8 @@ Thwomp's Trial
 Time limit, seconds (0 none)
 せいげん時間・びょう（0で　なし）
 
-To add a mod: put it in the Files app's Paper Cut folder, Saves > mods, then press Reload.
-MODを　ついかするには：『ファイル』アプリの　Paper Cutフォルダ　Saves → mods に　入れて　さいよみこみを　おしてください
+To add a mod: put it in the Files app's Paper Cut folder, Saves/mods, then press Reload.
+MODを　ついかするには：『ファイル』アプリの　Paper Cutフォルダ　Saves/mods に　入れて　さいよみこみを　おしてください
 
 To see this screen again: Settings > General in the game.
 この画面を　もう一ど　見るには：ゲームの中の　せってい → ぜんぱん
@@ -5193,8 +5190,8 @@ With fast travel on, the Journal's map's Special places also lists Riverside Sta
 With no folder picked, Paper Cut uses this one when it's there:
 フォルダを　選んでいない　ときは　これが　あれば　Paper Cutが　使います：
 
-With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
-なかまの　代わりに　フェアリンを　入れると　それぞれの　フェアリンが　その　なかまの　フィールドの力と　わざを　使います
+With the Pixls in the partners' places, each Pixl has abilities of its own. Its moves are set under Pixl moves.
+なかまの　代わりに　フェアリンを　入れると　それぞれの　フェアリンが　じぶんの　力を　使います　わざは　フェアリンのわざで　きめられます
 
 With your Paper Mario ROM linked, on or off together: its partners, its enemies in the story, its bosses with their music, Rowf's badges, Tayce T.'s recipes, its sounds and the Star Spirits. Off puts each back to its default. Each one is also below, to change on its own.
 マリオストーリーの　ROMを　リンクすると　まとめて　オンか　オフに：なかま　ストーリーの　てき　ボスと　そのおんがく　ワンローの　バッジ　リンダの　レシピ　こうか音　星の　せい　オフにすると　それぞれ　しょきちに　もどります　どれも　下で　こべつに　かえられます
@@ -5268,8 +5265,8 @@ Your games has all your linked games on one page, with what each one unlocks.
 Your music is read with stb_vorbis (public domain), dr_mp3 and dr_flac (public domain or MIT No Attribution).
 あなたのおんがくは stb_vorbis（パブリックドメイン）　dr_mp3 と dr_flac（パブリックドメイン　または　MIT No Attribution）で　よみこみます
 
-Your music: the music folder's files play in place of the tracks they are named after. Shuffled: each room's music is another of the game's, field music for field music, battle music for battle music; scenes, jingles and fanfares stay as they are. With yours, the folder's files join in. Paper Mario 64's: with your Paper Mario ROM linked (Games and mods), each place and battle plays a fitting Paper Mario song, everywhere or in about half the areas. The remake's: the music you extracted from your own copy of the remake, from the folder you pick (Link the remake), everywhere or in about half the areas. Super Paper Mario's: with your own disc linked (Games and mods > Your games). Only you hear it.
-じぶんのおんがく：musicフォルダの　ファイルが　おなじ名前の　きょくの　代わりに　ながれます　シャッフル：部屋ごとの　おんがくが　ゲームの　べつの　きょくに　なります（フィールドは　フィールド　バトルは　バトル）　イベント・ジングル・ファンファーレは　そのままです　じぶんのと　いっしょなら　フォルダの　ファイルも　くわわります　マリオストーリーの：マリオストーリーの　ROMを　リンクしていれば（ゲームと　MOD）　場所や　バトルごとに　合った　マリオストーリーの　きょくが　すべての　エリアか　やく　はんぶんの　エリアで　ながれます　リメイクの：あなたじしんの　リメイクから　とり出した　おんがくが　選んだ　フォルダから　ながれます（リメイクを　リンク）　全体　または　やく　はんぶんの　エリアで　スーパーペーパーマリオの：自分の　ディスクを　リンクしていれば（ゲームと　MOD → あなたの　ゲーム）　きこえるのは　あなただけです
+Your music: the music folder's files play in place of the tracks they are named after. Shuffled: each room's music is another of the game's, field music for field music, battle music for battle music; scenes, jingles and fanfares stay as they are. With yours, the folder's files join in. Paper Mario 64's: with your Paper Mario ROM linked (Games and mods), each place and battle plays a fitting Paper Mario song, everywhere or in about half the areas. The remake's: the music you extracted from your own copy of the remake, from the folder you pick (Link the remake), everywhere or in about half the areas. Super Paper Mario's: with your own disc linked (Games and mods > Super Paper Mario). Only you hear it.
+じぶんのおんがく：musicフォルダの　ファイルが　おなじ名前の　きょくの　代わりに　ながれます　シャッフル：部屋ごとの　おんがくが　ゲームの　べつの　きょくに　なります（フィールドは　フィールド　バトルは　バトル）　イベント・ジングル・ファンファーレは　そのままです　じぶんのと　いっしょなら　フォルダの　ファイルも　くわわります　マリオストーリーの：マリオストーリーの　ROMを　リンクしていれば（ゲームと　MOD）　場所や　バトルごとに　合った　マリオストーリーの　きょくが　すべての　エリアか　やく　はんぶんの　エリアで　ながれます　リメイクの：あなたじしんの　リメイクから　とり出した　おんがくが　選んだ　フォルダから　ながれます（リメイクを　リンク）　全体　または　やく　はんぶんの　エリアで　スーパーペーパーマリオの：自分の　ディスクを　リンクしていれば（ゲームと　MOD → スーパーペーパーマリオ）　きこえるのは　あなただけです
 
 Your name in the room: %s (Online, Your name).
 ルームでの　名前：%s（オンライン　あなたの　名前）
@@ -5553,11 +5550,11 @@ two Z-Yuxes
 variant=PCFOE1:...: an enemy variant's code from the Enemy maker, for that enemy (its stats, colour, size, borrowed move, coins, name and Tattle), with the line's other changes.
 variant=PCFOE1:...: てきメーカーで　つくった　てきバリエーションの　コード　その　てきに　ステータス　色　大きさ　かりた　わざ　コイン　名前と　せつめいを　行の　ほかの　へんこうと　いっしょに　あたえます
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok}：おく　{north}：つぎの　しゅるい　LB / RB：選ぶ　じゅうじキー：すこし　動かす　R3：回す　L3：ゆかに　おく　LB+RB：ここへ　動かす　{third}：とりのぞく　LB+{east} / LB+{north}：元に　もどす / やり直す　Back：テストプレイ　Start：パネル　{back}：ほぞんして　とじる
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}：おく　{north}：つぎの　しゅるい　{LB} / {RB}：選ぶ　じゅうじキー：すこし　動かす　R3：回す　L3：ゆかに　おく　{LB}+{RB}：ここへ　動かす　{third}：とりのぞく　{LB}+{east} / {LB}+{north}：元に　もどす / やり直す　{VIEW}：テストプレイ　{MENU}：パネル　{back}：ほぞんして　とじる
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok}：おく　{north}：つぎの　しゅるい　LB / RB：選ぶ　LB+RB：ここへ　動かす　Back：テストプレイ　Start：パネル　{back}：ほぞんして　とじる
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}：おく　{north}：つぎの　しゅるい　{LB} / {RB}：選ぶ　{LB}+{RB}：ここへ　動かす　{VIEW}：テストプレイ　{MENU}：パネル　{back}：ほぞんして　とじる
 
 日本語
 にほんご

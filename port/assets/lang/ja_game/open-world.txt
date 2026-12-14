@@ -3,6 +3,21 @@
 A partner who joins Mario's party.
 マリオの　なかまに　くわわる　なかま
 
+10 Coins
+10コイン
+
+Ten coins for Mario's wallet.
+コイン　10まい
+
+%s Pack
+%sセット
+
+The Courage Shells Plenn T. asked for.
+おみせの　てんちょうに　たのまれた　もの
+
+The Battle Trunks Jolene asked for.
+キノシコワに　たのまれた　もの
+
 Paper Mode
 ペラペラマリオ
 

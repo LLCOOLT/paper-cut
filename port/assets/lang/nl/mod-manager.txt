@@ -106,8 +106,8 @@ Een mod toevoegen...
 Add a folder...
 Een map toevoegen...
 
-To add a mod: put it in the Files app's Paper Cut folder, Saves > mods, then press Reload.
-Een mod toevoegen: zet hem in de Paper Cut-map van de Bestanden-app, Saves > mods, en druk dan op Herladen.
+To add a mod: put it in the Files app's Paper Cut folder, Saves/mods, then press Reload.
+Een mod toevoegen: zet hem in de Paper Cut-map van de Bestanden-app, Saves/mods, en druk dan op Herladen.
 
 Add a mod picks a .ttydmod or .zip file from your phone and installs it.
 Een mod toevoegen kiest een .ttydmod- of .zip-bestand van je telefoon en installeert het.

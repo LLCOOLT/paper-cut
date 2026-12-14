@@ -53,7 +53,7 @@ Needs a few places visited.
 More rooms can join the Journal map's Special places: Settings, Helpers, Travel and maps.
 きろくの　ちずの　とくべつな　ばしょに　もっと　へやが　ふえます　せっていの　おたすけの　いどうと　マップ
 
-%d new things to try: Settings, General, Things to try.
+%d new things to try: Settings > General > Things to try.
 ためせる　ことが　%dこ　あります　せっていの　ぜんぱんの　ためしてみよう
 
 Paper Cut's features you haven't tried yet, each with where it is. A row's A goes there.

@@ -31,6 +31,9 @@ void portSceneSkipFrame(void);
 /* A script (evt_key_get_*) or a minigame's own code read the pad: the scene
  * listens to the player, so it isn't skipped (and a skip under way stops). */
 void portSceneSkipListening(void);
+/* a script or minigame read the pad in the last frames frames (Pages that turn themselves: a page its script
+ * reads the pad around waits for the player, port/src/common/auto_pages_pc.c) */
+int portSceneSkipHeardPad(unsigned frames);
 /* A scene's own "press a button to go on" outside the message windows (the
  * opening's title logo, muj_20; a coin reward's window, evt_sub.c): 1 when a
  * skip under way presses it this frame. */
@@ -53,6 +56,17 @@ float portSceneSkipShade(void);
  * replay; a game-frame count, the same frame every run); B stops
  * it as ever, and that scene then plays out. */
 int portSceneSkipAuto(void);
+
+/* Pause during scenes ("scene_pause", off by default; the row and the card: port/settings/features/scene_pause.cpp):
+ * START pressed and let go in a scene (as Skip any scene sees one; with it on Hold Start, let go before the ring is
+ * full) holds the game after that frame, its music too (frame advance's hold, PORT_FRAME_HOLD_FEATURE), with a
+ * "Paused" card over the held picture. START on any controller or the keyboard, or a click or a tap, goes on.
+ * Never online or in a replay (as the skip). Tests: "[scenepause] held on map '<map>'", "[scenepause] goes on
+ * (<why>, <n> redraws held)"; $TTYD_SCENE_PAUSE_TEST=<n>: the picture "scene_paused" at n / 2, let go at n. */
+int portScenePaused(void);
+void portScenePauseEnd(const char* why);
+/* each redraw of the held frame (the card's overlay): the pads read for the START that goes on */
+void portScenePauseHeldFrame(void);
 
 /* The ring (scene_skip.cpp): 0 none; 1 START held in a scene (fill: 0..1);
  * 2 skipping. */

@@ -111,3 +111,9 @@ Tabs
 
 for Paper Mario: The Thousand-Year Door
 Paper Mario: The Thousand-Year Door용
+
+Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
+마리오, 루이지, 피치, 쿠파, Mr. L: 플레이 캐릭터에서 선택하세요
+
+With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
+Pixl이 동료 자리에 있으면 각 Pixl이 그 동료의 필드 능력과 기술을 사용합니다.

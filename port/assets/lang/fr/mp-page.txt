@@ -23,3 +23,24 @@ Mode Frères activé : Luigi rejoint Mario, dans le jeu de tous les joueurs du s
 
 Brothers mode is on: Luigi joins Mario. Player 2 plays him; alone, he follows Mario.
 Mode Frères activé : Luigi rejoint Mario. Le joueur 2 le contrôle ; seul, il suit Mario.
+
+Beside Mario
+Aux côtés de Mario
+
+Partner's place
+Place du partenaire
+
+Player 2 plays Luigi: beside Mario, or in the partner's place (just Mario and Luigi). Online, the host's.
+Le joueur 2 joue Luigi : aux côtés de Mario ou à la place du partenaire (Mario et Luigi seuls). En ligne, c'est le choix de l'hôte.
+
+Online, the host's world decides: only the host can change Brothers mode (Luigi beside Mario or in the partner's place).
+En ligne, le monde de l'hôte décide : seul l'hôte peut changer le Mode Frères (Luigi aux côtés de Mario ou à la place du partenaire).
+
+Luigi in the partner's place: just Mario and Luigi once the adventure starts.
+Luigi à la place du partenaire : Mario et Luigi seuls dès que l'aventure commence.
+
+Luigi in the partner's place: the partner steps back, in everyone's game in the room. It comes out for its field move; player 2 plays Luigi.
+Luigi à la place du partenaire : le partenaire s'efface, dans le jeu de tous dans le salon. Il sort pour sa capacité de terrain ; le joueur 2 joue Luigi.
+
+Luigi in the partner's place: the partner steps back and comes out for its field move. Player 2 plays Luigi; alone, he follows Mario.
+Luigi à la place du partenaire : le partenaire s'efface et sort pour sa capacité de terrain. Le joueur 2 joue Luigi ; seul, il suit Mario.

@@ -501,3 +501,6 @@ The Paper Tower's scenery flats in gold and crimson. Earned by climbing the whol
 
 Wearing the title %s.
 称号「%s」を身につけています。
+
+A friend's Trouble done
+ともだちのおなやみを解決

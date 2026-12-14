@@ -29,3 +29,4 @@ Joining %s's game...
 
 %s went to another room: close the menu to follow.
 %sが別の部屋に移動しました：メニューを閉じるとついていきます。
+

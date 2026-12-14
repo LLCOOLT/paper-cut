@@ -647,7 +647,11 @@ static void modesOpen(void) {
 static int modeBusy(void) {
     int daily, turn, maxTurns;
     const PortModeStatus* m = portModeStatus();
-    return portStateSyncLinked() || portQuizActive() || portCardsActive() || portVersusBusy() || portRaidActive() ||
+    /* (a session counts while it's on, linked or not: a guest that joined from the title plays on this temporary
+       file, and a network drop of a few seconds (the link down, reconnecting) had it calm in the field, not busy,
+       and back to the title four seconds later: player 2 out of the game for good once the link came back. A
+       session that really ends, the host gone or Leave, turns off and the title comes as before) */
+    return portStateSyncOn() || portStateSyncLinked() || portQuizActive() || portCardsActive() || portVersusBusy() || portRaidActive() ||
            portDojoRunning() || portModeLeaveName() != NULL || /* (and the rest Leave covers: mode_leave.h) */
            portPuzzleActive(&daily, &turn, &maxTurns) >= 0 || (m->mode != PORT_MODE_NONE && !m->finished);
 }

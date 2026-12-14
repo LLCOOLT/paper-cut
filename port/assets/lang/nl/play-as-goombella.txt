@@ -1,8 +1,0 @@
-# DRAFT, review: pending. Machine-assisted Dutch for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, nl/GLOSSARY.md).
-# Play as Goombella (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md), in Deutsch: an English line, then its translation, then a blank line.
-
-Change how Goombella, her partners and the status bar look.
-Verander hoe Goombella, haar partners en de statusbalk eruitzien.
-
-This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.
-Deze outfit past Goombella niet, dus ze draagt hem niet. Links en rechts: de outfits die wel passen.

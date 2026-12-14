@@ -15,6 +15,7 @@
  * setting, as every one that changes play. */
 #include "port/toggles.h"
 #include "port/settings.h"
+#include "port/battle_aids.h"
 #include "driver/fadedrv.h"
 #include <stdio.h>
 
@@ -27,7 +28,8 @@ static int setting(void) {
     if (sStyle == NULL) {
         sStyle = portSettingsDeclare("page_turn", 0, 0, 3);
     }
-    return portConsoleAccurate() ? 0 : *sStyle;
+    /* (Calmer camera: the plain fade, no page swung across the picture: port/include/port/battle_aids.h) */
+    return portConsoleAccurate() || portCalmCamera() ? 0 : *sStyle;
 }
 
 static int isPipe(int type, int second) {

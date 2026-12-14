@@ -11,6 +11,7 @@
 #include "port/settings.h"
 #include "port/tr.h"
 #include "../settings_ui.h"
+#include "../file_util.h"
 #include <SDL3/SDL.h>
 #include <dolphin/dvd.h>
 #include <imgui.h>
@@ -197,8 +198,8 @@ std::string exportModel(const std::string& name) {
   SDL_CreateDirectory(exportsDir().c_str());
   SDL_CreateDirectory(dir.c_str());
   SDL_CreateDirectory((dir + "/disc").c_str());
-  if (!SDL_SaveFile((dir + "/disc/" + name).c_str(), model.data(), model.size()) ||
-      (haveTexture && !SDL_SaveFile((dir + "/disc/" + texture + "-").c_str(), tpl.data(), tpl.size()))) {
+  if (!portfile::writeAll(dir + "/disc/" + name, model.data(), model.size()) ||
+      (haveTexture && !portfile::writeAll(dir + "/disc/" + texture + "-", tpl.data(), tpl.size()))) {
     return name + ": not written (" + SDL_GetError() + ")";
   }
   const std::string modded = replacingMod("/a/" + name);
@@ -227,7 +228,7 @@ std::string exportModel(const std::string& name) {
     m += " \"modded\": " + jsonString(!modded.empty() ? modded : moddedTexture) + ",\n";
   }
   m += " \"help\": \"tools/port/character_tool.py export <this folder> makes it editable; docs/CHARACTERS.md\"\n}\n";
-  if (!SDL_SaveFile((dir + "/manifest.json").c_str(), m.data(), m.size())) {
+  if (!portfile::writeAll(dir + "/manifest.json", m)) {
     return name + ": manifest.json not written (" + SDL_GetError() + ")";
   }
   std::string line = name + ": " + std::to_string(anims.size()) + " animations" +

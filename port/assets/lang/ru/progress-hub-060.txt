@@ -85,11 +85,11 @@ Your most-stomped foe: %s, %d times. Poor things!
 Each chapter's numbers land here as you finish it.
 Статистика каждой главы появляется здесь, когда ты её проходишь.
 
-Chapter cards come with Adventure in numbers, in Labs.
-Карточки глав появятся с «Приключением в цифрах» в Labs.
+Chapter cards come with Adventure in numbers: Settings, Journal, Progress.
+Карточки глав появятся с «Приключением в цифрах»: Настройки, Журнал, Прогресс.
 
-Pictures of our big moments go here. Turn on the Scrapbook in Labs!
-Здесь будут снимки наших главных моментов. Включи Альбом в Labs!
+Pictures of our big moments go here. Turn on the Scrapbook in Settings, Journal, Progress!
+Здесь будут снимки наших главных моментов. Включи Альбом: Настройки, Журнал, Прогресс!
 
 Same challenge for everyone today. Let's show 'em!
 Сегодня у всех одно испытание. Покажем им!
@@ -97,8 +97,8 @@ Same challenge for everyone today. Let's show 'em!
 Ready? It begins once the menu is closed.
 Готов? Начнётся, когда меню закроется.
 
-This week's challenges come with the This week page, in Labs.
-Испытания недели появятся со страницей «Эта неделя» в Labs.
+This week's challenges come with Show This week: Settings, Modes, Shown.
+Испытания недели появятся с «Показывать: На этой неделе» (Настройки, Режимы, Показаны).
 
 {X}{Y}: change the tab.
 {X}{Y}: сменить вкладку.

@@ -24,9 +24,12 @@
 #include "evt/evt_story.h"
 #include "mario/mariost.h"
 #include "pmario_sound.h"
+#include "sound.h"
 #include "port/audio_mix.h"
+#include "port/discover.h"
 #include "port/gameplus.h"
 #include "port/music.h"
+#include "port/sdl_thread_shim.h" /* (headless: no SDL, the folder made and scanned here) */
 #include "port/nx_opus.h"
 #include "port/pm64_music.h"
 #include "port/postgame_extra.h"
@@ -37,11 +40,18 @@
 #include "port/remake_toggle.h"
 #include "driver/seqdrv.h"
 #include "port/remake_music.h"
+#include "remake_sound_tables.h"
+#include "port/more_music.h"
 #include "port/spm.h"
+#include "port/spm_bosses.h"
+#include "port/sticker_star.h"
 #include "port/brstm.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/remake_tracks.h"
 #include "port/settings.h"
+#include "port/nostalgic.h"
+#include "port/place_music.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -55,6 +65,7 @@ static SRWLOCK sLock = SRWLOCK_INIT;
 #else
 #include <dirent.h>
 #include <pthread.h>
+#include <strings.h>
 #include <sys/stat.h>
 static pthread_mutex_t sLock = PTHREAD_MUTEX_INITIALIZER;
 #define LOCK() pthread_mutex_lock(&sLock)
@@ -114,6 +125,9 @@ static void mix48(short* out, unsigned frames, int channels);
 /* ---- Files ---- */
 
 static FILE* openFile(const char* path) {
+    if (strncmp(path, "content://", 10) == 0) {
+        return portRemakeOpenRead(path); /* (an Android document URI: the remake folder's WAV, OGG, FLAC, MP3) */
+    }
 #ifdef _WIN32
     wchar_t w[1024];
     if (MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1024) <= 0) {
@@ -421,22 +435,56 @@ static int mp3Seek(void* d, unsigned frame) {
     return drmp3_seek_to_pcm_frame((drmp3*)d, frame);
 }
 
+/* (an Android document URI's file, read through its FILE: the remake folder's MP3s) */
+typedef struct Mp3 {
+    drmp3 m; /* (first: the decoder's calls take the Mp3 as its drmp3) */
+    FILE* f;
+} Mp3;
+
+static size_t mp3FileRead(void* user, void* out, size_t n) {
+    return fread(out, 1, n, (FILE*)user);
+}
+
+static drmp3_bool32 mp3FileSeek(void* user, int offset, drmp3_seek_origin origin) {
+    return fseek((FILE*)user, offset, origin == DRMP3_SEEK_SET ? SEEK_SET : origin == DRMP3_SEEK_END ? SEEK_END
+                                                                                                    : SEEK_CUR) == 0;
+}
+
+static drmp3_bool32 mp3FileTell(void* user, drmp3_int64* at) {
+    const long p = ftell((FILE*)user);
+    *at = p;
+    return p >= 0;
+}
+
 static void mp3Close(void* d) {
-    drmp3_uninit((drmp3*)d);
+    Mp3* m = (Mp3*)d;
+    drmp3_uninit(&m->m);
+    if (m->f != NULL) {
+        fclose(m->f);
+    }
     free(d);
 }
 
 static int mp3Open(const char* path, Decoder* dec) {
-    drmp3* m = calloc(1, sizeof(drmp3));
+    Mp3* mp = calloc(1, sizeof(Mp3));
+    drmp3* m = mp != NULL ? &mp->m : NULL;
     int ok;
+    if (mp != NULL && strncmp(path, "content://", 10) == 0) {
+        mp->f = openFile(path);
+        ok = mp->f != NULL && drmp3_init(m, mp3FileRead, mp3FileSeek, mp3FileTell, NULL, mp->f, NULL);
+        if (!ok && mp->f != NULL) {
+            fclose(mp->f);
+        }
+    } else {
 #ifdef _WIN32
-    wchar_t w[1024];
-    ok = m != NULL && MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1024) > 0 && drmp3_init_file_w(m, w, NULL);
+        wchar_t w[1024];
+        ok = m != NULL && MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1024) > 0 && drmp3_init_file_w(m, w, NULL);
 #else
-    ok = m != NULL && drmp3_init_file(m, path, NULL);
+        ok = m != NULL && drmp3_init_file(m, path, NULL);
 #endif
+    }
     if (!ok) {
-        free(m);
+        free(mp);
         return 0;
     }
     dec->rate = (int)m->sampleRate;
@@ -452,8 +500,31 @@ static int mp3Open(const char* path, Decoder* dec) {
 #ifdef MUSIC_FLAC
 typedef struct Flac {
     drflac* f;
+    FILE* file; /* (an Android document URI's, read through it; else NULL: dr_flac's own) */
+    Decoder* dec; /* (its tags' loop goes here while it opens) */
     short buf[BLOCK * 8];
 } Flac;
+
+static size_t flacFileRead(void* user, void* out, size_t n) {
+    return fread(out, 1, n, ((Flac*)user)->file);
+}
+
+static drflac_bool32 flacFileSeek(void* user, int offset, drflac_seek_origin origin) {
+    return fseek(((Flac*)user)->file, offset,
+                 origin == DRFLAC_SEEK_SET ? SEEK_SET : origin == DRFLAC_SEEK_END ? SEEK_END : SEEK_CUR) == 0;
+}
+
+static drflac_bool32 flacFileTell(void* user, drflac_int64* at) {
+    const long p = ftell(((Flac*)user)->file);
+    *at = p;
+    return p >= 0;
+}
+
+static void flacMeta(void* user, drflac_metadata* meta);
+
+static void flacFileMeta(void* user, drflac_metadata* meta) {
+    flacMeta(((Flac*)user)->dec, meta);
+}
 
 static void flacMeta(void* user, drflac_metadata* meta) {
     if (meta->type == DRFLAC_METADATA_BLOCK_TYPE_VORBIS_COMMENT) {
@@ -492,6 +563,9 @@ static int flacSeek(void* d, unsigned frame) {
 
 static void flacClose(void* d) {
     drflac_close(((Flac*)d)->f);
+    if (((Flac*)d)->file != NULL) {
+        fclose(((Flac*)d)->file);
+    }
     free(d);
 }
 
@@ -500,6 +574,16 @@ static int flacOpen(const char* path, Decoder* dec) {
     if (fl == NULL) {
         return 0;
     }
+    if (strncmp(path, "content://", 10) == 0) {
+        fl->file = openFile(path);
+        fl->dec = dec;
+        fl->f = fl->file != NULL
+                    ? drflac_open_with_metadata(flacFileRead, flacFileSeek, flacFileTell, flacFileMeta, fl, NULL)
+                    : NULL;
+        if (fl->f == NULL && fl->file != NULL) {
+            fclose(fl->file);
+        }
+    } else
 #ifdef _WIN32
     {
         wchar_t w[1024];
@@ -604,6 +688,43 @@ static int spmOpen(const char* path, Decoder* dec) {
     return 1;
 }
 
+/* Paper Mario: Sticker Star's music (port/include/port/sticker_star.h): a BCSTM stream of the player's linked game,
+   at its own loop (the stream plays through once here: the loop is the decoder's, as every other's) */
+static int ssRead(void* d, short* out, int frames) {
+    return portSsStreamRead((PortSsStream*)d, out, frames);
+}
+
+static int ssSeek(void* d, unsigned frame) {
+    return portSsStreamSeek((PortSsStream*)d, frame);
+}
+
+static void ssClose(void* d) {
+    portSsStreamClose((PortSsStream*)d);
+}
+
+static int ssOpen(const char* path, Decoder* dec) {
+    PortSsStreamInfo info;
+    char why[96];
+    PortSsStream* s = portSsStreamOpen(path, &info, why, sizeof(why));
+    if (s == NULL) {
+        printf("[ss] %s can't be played: %s\n", path, why);
+        fflush(stdout);
+        return 0;
+    }
+    portSsStreamLoop(s, 0);
+    dec->rate = info.rate;
+    dec->length = info.length;
+    if (info.loops) {
+        dec->loopStart = info.loopStart;
+        dec->loopEnd = info.loopEnd;
+    }
+    dec->d = s;
+    dec->read = ssRead;
+    dec->seek = ssSeek;
+    dec->close = ssClose;
+    return 1;
+}
+
 int portMusicFormats(void) {
     int f = 0;
 #ifdef MUSIC_OGG
@@ -618,10 +739,45 @@ int portMusicFormats(void) {
     return f;
 }
 
+static int decoderOpenAs(const char* path, Decoder* dec, int plainOnly);
+
 static int decoderOpen(const char* path, Decoder* dec) {
+    char plain[1200];
+    PortRemakeStreamInfo folderLoop;
+    if (!portSpmIsMusicPath(path) && !portSsIsMusicPath(path) && portRemakeMusicPlainFile(path, plain, sizeof(plain), &folderLoop)) {
+        /* the remake's folder's WAV, OGG, FLAC or MP3 (a converted rip): read as the music folder's files are, at
+           its own loop, else the folder's (remake_tracks.txt, a .txtp, the remake's sound archive: at 48 kHz) */
+        if (!decoderOpenAs(plain, dec, 1)) {
+            printf("[remake] %s can't be played\n", plain);
+            fflush(stdout);
+            return 0;
+        }
+        if (dec->loopEnd == 0 && folderLoop.loopEnd > folderLoop.loopStart) {
+            const double k = (double)dec->rate / 48000.0;
+            dec->loopStart = (unsigned)(folderLoop.loopStart * k + 0.5);
+            dec->loopEnd = (unsigned)(folderLoop.loopEnd * k + 0.5);
+            loopDone(dec);
+        }
+        if (dec->loopEnd == 0 && folderLoop.once) {
+            dec->once = 1;
+        }
+        return 1;
+    }
+    return decoderOpenAs(path, dec, 0);
+}
+
+/* plainOnly: by its extension alone (WAV, OGG, MP3, FLAC) */
+static int decoderOpenAs(const char* path, Decoder* dec, int plainOnly) {
     int ok = 0;
     memset(dec, 0, sizeof(*dec));
-    switch (portSpmIsMusicPath(path) ? 5 : portRemakeMusicIsFile(path) ? 4 : extOf(path)) {
+    switch (plainOnly                   ? extOf(path)
+            : portSsIsMusicPath(path)   ? 6
+            : portSpmIsMusicPath(path)  ? 5
+            : portRemakeMusicIsFile(path) ? 4
+                                        : extOf(path)) {
+    case 6:
+        ok = ssOpen(path, dec);
+        break;
     case 5:
         ok = spmOpen(path, dec);
         break;
@@ -659,6 +815,65 @@ static int decoderOpen(const char* path, Decoder* dec) {
     return ok;
 }
 
+/* The loop finder's loops (port/include/port/music.h gPortMusicLoopOverride): a player's own file (WAV, OGG, MP3,
+ * FLAC in the music folder, not the remake's or Super Paper Mario's) loops where the finder's file says, over its
+ * own tags; one past the file's end is left out. */
+int (*gPortMusicLoopOverride)(const char* path, unsigned* loopStart, unsigned* loopEnd);
+
+static void loopOverride(const char* path, Decoder* dec) {
+    unsigned start = 0, end = 0;
+    if (gPortMusicLoopOverride == NULL || extOf(path) < 0 || portSpmIsMusicPath(path) || portSsIsMusicPath(path) ||
+        portRemakeMusicIsFile(path) ||
+        !gPortMusicLoopOverride(path, &start, &end) || end <= start || (dec->length != 0 && end > dec->length)) {
+        return;
+    }
+    dec->loopStart = start;
+    dec->loopEnd = end;
+    if (portMusicLogOn()) {
+        printf("[music log] %s: the loop finder's loop, %u to %u\n", path, start, end);
+        fflush(stdout);
+    }
+}
+
+int portMusicDecodeAll(const char* path, short** pcm, unsigned* frames, int* rate, unsigned* loopStart,
+                       unsigned* loopEnd, unsigned maxFrames) {
+    Decoder dec;
+    short* out = NULL;
+    unsigned have = 0, room = 0;
+    *pcm = NULL;
+    *frames = 0;
+    if (extOf(path) < 0 || !decoderOpen(path, &dec)) {
+        return 0;
+    }
+    for (;;) {
+        int n;
+        if (have + 4096 > room) {
+            short* more;
+            if (room >= maxFrames) {
+                break; /* (as long as the finder takes: the rest isn't looked at) */
+            }
+            room = room == 0 ? (dec.length != 0 ? dec.length + 4096 : 1u << 20) : room * 2;
+            more = (short*)realloc(out, (size_t)room * 2 * sizeof(short));
+            if (more == NULL) {
+                break;
+            }
+            out = more;
+        }
+        n = dec.read(dec.d, out + (size_t)have * 2, 4096);
+        if (n <= 0) {
+            break;
+        }
+        have += (unsigned)n;
+    }
+    *pcm = out;
+    *frames = have;
+    *rate = dec.rate;
+    *loopStart = dec.loopStart;
+    *loopEnd = dec.loopEnd;
+    dec.close(dec.d);
+    return out != NULL && have > 0;
+}
+
 /* ---- A file playing: decoded a block at a time, looped, resampled to 32 kHz ---- */
 
 typedef struct Source {
@@ -687,6 +902,10 @@ typedef struct Source {
     int outRate;       /* the rate it is mixed at: the mixer's 32 kHz, or 48 kHz past it (portMusicMix48) */
     unsigned long long played; /* the file's frames taken so far, loops and all (the drift log) */
     char name[64];
+    char path[512]; /* what it was bound from (bind: its binding's path; "" a restore's), song: Paper Mario 64's, -1 */
+    int song;
+    int park;       /* stopped, it is kept paused for the Journal map's music back (portMusicPark), not closed */
+    int fromSound;  /* a remake file with no loop (no sound archive): 0 not asked, 1 its loop being found, 2 done */
     /* tests ($TTYD_MUSIC_LOG, $TTYD_REMAKE_MUSIC_DUMP: port/music.h): the loop seams so far, and for a dump the last
        2 s before the seam (a ring) and the 2 s after it */
     int seams;
@@ -707,6 +926,7 @@ static volatile float sThinkFadeMs = 1000.f;
 
 static int sLogOn = -1;
 static unsigned sLogFrame; /* game frames (portMusicSync) */
+static unsigned sOpens;    /* files and songs opened so far (the seam tour: whether a track had one) */
 static const char* sLogWho;
 
 int portMusicLogOn(void) {
@@ -720,6 +940,20 @@ int portMusicLogOn(void) {
 
 void portMusicLogWho(const char* who) {
     sLogWho = who;
+}
+
+void portMusicSfxLog(const char* name, int delayMs) {
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* e = getenv("TTYD_SFX_LOG");
+        sOn = e != NULL && e[0] == '1';
+    }
+    if (sOn && name != NULL) {
+        extern u32 VIGetRetraceCount(void);
+        printf("[sfx log] frame %u: %s, delay %d ms (retrace %u)\n", sLogFrame, name, delayMs,
+               (unsigned)VIGetRetraceCount());
+        fflush(stdout);
+    }
 }
 
 void portMusicLogVol(int chan, int from, int to) {
@@ -927,6 +1161,29 @@ static int sourceFrameRaw(Source* s, short* out) {
                 s->pos += (unsigned)n;
                 s->have = n;
                 seamKeep(s, s->buf, n);
+                {
+                    /* tests: $TTYD_MUSIC_SOURCE_DUMP=<folder>: each file's decoded frames as the mixer takes them
+                       (raw s16 stereo at its own rate, <folder>/<name>.raw), to compare with an offline decode */
+                    static const char* sDump = (const char*)1;
+                    if (sDump == (const char*)1) {
+                        sDump = getenv("TTYD_MUSIC_SOURCE_DUMP");
+                    }
+                    if (sDump != NULL && sDump[0] != '\0') {
+                        char p[700], nm[64];
+                        unsigned i;
+                        FILE* f;
+                        for (i = 0; s->name[i] != '\0' && i + 1 < sizeof(nm); i++) {
+                            const char c = s->name[i];
+                            nm[i] = (char)((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? c : '_');
+                        }
+                        nm[i] = '\0';
+                        snprintf(p, sizeof(p), "%s/%s.raw", sDump, nm);
+                        if ((f = fopen(p, "ab")) != NULL) {
+                            fwrite(s->buf, 4, (size_t)n, f);
+                            fclose(f);
+                        }
+                    }
+                }
                 break;
             }
             if (s->hasAfter) {
@@ -984,6 +1241,7 @@ static Source* sourceOpenParts(const char* path, const char* name, int loop, con
         free(s);
         return NULL;
     }
+    loopOverride(path, &s->dec); /* (the loop finder's, port/music.h: the player's own files only) */
     if (think != NULL && think[0] != '\0' && decoderOpen(think, &part)) {
         if (part.rate == s->dec.rate) {
             s->alt = part;
@@ -1024,6 +1282,29 @@ static Source* sourceOpenParts(const char* path, const char* name, int loop, con
     s->step = (double)s->dec.rate / s->outRate;
     portResamplerInit(&s->rs, s->step);
     snprintf(s->name, sizeof(s->name), "%s", name);
+    {
+        /* tests (tools/port/audio_oracle.py's seam tour): $TTYD_MUSIC_NEAR_LOOP=<seconds>: a looping file opens that
+           long before its loop end, so every track's seam is heard within seconds */
+        static float sNear = -1.f;
+        if (sNear < 0.f) {
+            const char* e = getenv("TTYD_MUSIC_NEAR_LOOP");
+            sNear = e != NULL ? (float)atof(e) : 0.f;
+        }
+        if (sNear > 0.f && loop && !s->hasAfter && s->dec.seek != NULL && s->dec.loopEnd > s->dec.loopStart) {
+            const unsigned back = (unsigned)(sNear * (float)s->dec.rate);
+            const unsigned at = s->dec.loopEnd > back ? s->dec.loopEnd - back : 0;
+            if (at > s->dec.loopStart && s->dec.seek(s->dec.d, at)) {
+                if (s->hasAlt && s->alt.seek != NULL) {
+                    s->alt.seek(s->alt.d, at);
+                }
+                s->pos = at;
+                printf("[music log] near its loop: %s from frame %u (its loop %u to %u)\n", name, at,
+                       s->dec.loopStart, s->dec.loopEnd);
+                fflush(stdout);
+            }
+        }
+    }
+    sOpens++;
     seamOpen(s);
     if (portMusicLogOn()) {
         const Decoder* m = s->hasAfter ? &s->after : &s->dec;
@@ -1035,6 +1316,9 @@ static Source* sourceOpenParts(const char* path, const char* name, int loop, con
         if (loop && m->loopEnd != 0) {
             printf("[music log]   its loop: %u to %u\n", m->loopStart, m->loopEnd);
         }
+        /* (tools/port/audio_oracle.py: the file, to build its reference from; parts too) */
+        printf("[music log]   its file: %s%s%s%s%s\n", path, intro != NULL && intro[0] != '\0' ? " | intro " : "",
+               intro != NULL ? intro : "", s->hasAlt ? " | think " : "", s->hasAlt && think != NULL ? think : "");
         fflush(stdout);
     }
     sourceFrame(s, s->cur);
@@ -1086,6 +1370,12 @@ static Source* pm64SourceOpen(int song) {
             fflush(stdout);
         }
     }
+    if (portMusicLogOn()) {
+        printf("[music log] frame %u: open %s: %d Hz, song 0x%02X, loops by its own sequence\n", sLogFrame, s->name,
+               OUT_RATE, song);
+        fflush(stdout);
+    }
+    sOpens++;
     sourceFrame(s, s->cur);
     sourceFrame(s, s->next);
     return s;
@@ -1117,7 +1407,13 @@ static struct {
     unsigned playing; /* game frames it has played (not paused) since it was bound: the drift log's clock */
     Source* tail;     /* the file before, stopped while heard: faded out over the next block (mixFiles) */
     float tailGain;   /* its gain then; 0 once faded: the game thread closes it (portMusicSync) */
+    /* a file handed over from a stream that was fading out (or just stopped) with it (takeOver): heard at the level
+       it had, until this stream's own volume comes up to it, or for at most HOLD_SECONDS, then down to the stream's
+       own over half a second: the same music goes on, never a second copy of it from its start */
+    float hold;
+    unsigned holdFrames; /* (the mixer's frames held so far) */
 } sChan[CHANNELS];
+#define HOLD_SECONDS 2
 
 static int sNext = -1;       /* portMusicNext's track */
 static unsigned sChanSig[CHANNELS]; /* the soundtrack settings each stream started under (settingsSig) */
@@ -1184,7 +1480,7 @@ static void mixFiles(short* out, unsigned frames, int ch, int rate) {
     if (volume == NULL || mute == NULL) {
         return; /* nothing bound yet (declare runs first) */
     }
-    music = *mute ? 0.f : portVolumeGain(*volume);
+    music = *mute ? 0.f : portVolumeGain(*volume) * portMusicDuckGain(); /* (Music dips under voices) */
     LOCK();
     for (c = 0; c < CHANNELS; c++) {
         Source* s = sChan[c].src;
@@ -1208,18 +1504,37 @@ static void mixFiles(short* out, unsigned frames, int ch, int rate) {
             printf("[audio] music at 48000 Hz past the 32 kHz mixer: %s (%d Hz)\n", s->name, s->dec.rate);
             fflush(stdout);
         }
-        if (sChan[c].volume < 0.f) {
-            /* paused: if still heard, one more block down to nothing first (a click otherwise), then the file
-               waits; it comes back up from nothing over a block too */
-            if (sChan[c].heard > 0.f) {
-                sourceRate(s, rate);
-                mixBlock(s, out, frames, ch, sChan[c].heard, 0.f, mono, &sLfe48[c]);
-                sChan[c].heard = 0.f;
+        {
+            /* a handed-over file (takeOver): at its level until the stream's own volume reaches it (or for
+               HOLD_SECONDS, then down to the stream's own over half a second) */
+            float v = sChan[c].volume;
+            if (sChan[c].hold > 0.f) {
+                const unsigned limit = (unsigned)rate * HOLD_SECONDS;
+                if (v >= sChan[c].hold) {
+                    sChan[c].hold = 0.f;
+                } else {
+                    if (sChan[c].holdFrames >= limit) {
+                        sChan[c].hold -= (float)frames / ((float)rate * 0.5f);
+                    }
+                    sChan[c].holdFrames += frames;
+                    if (sChan[c].hold > 0.f && sChan[c].hold > v) {
+                        v = sChan[c].hold;
+                    }
+                }
             }
-            continue;
+            if (v < 0.f) {
+                /* paused: if still heard, one more block down to nothing first (a click otherwise), then the file
+                   waits; it comes back up from nothing over a block too */
+                if (sChan[c].heard > 0.f) {
+                    sourceRate(s, rate);
+                    mixBlock(s, out, frames, ch, sChan[c].heard, 0.f, mono, &sLfe48[c]);
+                    sChan[c].heard = 0.f;
+                }
+                continue;
+            }
+            sourceRate(s, rate);
+            to = v * music;
         }
-        sourceRate(s, rate);
-        to = sChan[c].volume * music;
         mixBlock(s, out, frames, ch, sChan[c].heard, to, mono, &sLfe48[c]);
         sChan[c].heard = to;
     }
@@ -1233,9 +1548,88 @@ void portMusicMix(short* out, unsigned frames) {
     mixFiles(out, frames, 2, OUT_RATE);
 }
 
-/* hw_pc.c's 48 kHz path (salPcMix48Hook): the files that take it, into the device's frames */
+/* hw_pc.c's 48 kHz path (salPcMix48Hook): the files that take it, into the device's frames (tests with
+   $TTYD_BUS_BALANCE: the music bus's left/right from here, as portAudioMixExtra's 32 kHz buses log theirs) */
 static void mix48(short* out, unsigned frames, int channels) {
+    short before[480 * 8];
+    if (!portBusBalanceOn() || frames * (unsigned)channels > sizeof(before) / sizeof(before[0])) {
+        mixFiles(out, frames, channels, 48000);
+        return;
+    }
+    memcpy(before, out, (size_t)frames * (size_t)channels * sizeof(short));
     mixFiles(out, frames, channels, 48000);
+    portBusBalanceAddAt("music", before, out, frames, channels, 48000);
+}
+
+/* ---- The room's file under the Journal map's music (port/music.h: portMusicPark) ---- */
+static Source* sParked;  /* the room's file, paused where it stopped, NULL none */
+static int sParkTake;    /* the next stream start may take it back (portMusicParkTake) */
+
+/* a file done with: closed, or kept paused when it is the one the map's music stopped */
+static void sourceDone(Source* s) {
+    if (s == NULL) {
+        return;
+    }
+    if (!s->park || s->ended) {
+        sourceClose(s);
+        return;
+    }
+    s->park = 0;
+    if (sParked != NULL && sParked != s) {
+        sourceClose(sParked);
+    }
+    sParked = s;
+    if (portMusicLogOn()) {
+        printf("[music log] frame %u: %s kept at its frame %u under the map's music\n", sLogFrame, s->name, s->pos);
+        fflush(stdout);
+    }
+}
+
+void portMusicPark(void) {
+    int c, best = -1;
+    float h = 0.f;
+    LOCK();
+    for (c = 0; c < CHANNELS; c++) {
+        const Source* o = sChan[c].src;
+        if (o != NULL && !o->ended && o->loop && o->kindLoop && sChan[c].started && sChan[c].volume > 0.f &&
+            !(sound.streams[c].flags & SOUND_SS_FLAG_FADE_OUT) && sChan[c].heard >= h) {
+            best = c;
+            h = sChan[c].heard;
+        }
+    }
+    if (best >= 0) {
+        sChan[best].src->park = 1;
+    }
+    UNLOCK();
+}
+
+void portMusicParkTake(int take) {
+    sParkTake = take;
+    if (!take && sParked != NULL) {
+        sourceClose(sParked);
+        sParked = NULL;
+    }
+}
+
+/* the kept file when the stream starting is the same file (path, or Paper Mario 64 song when path is NULL) and the
+   map's music asked it back; NULL else */
+static Source* unpark(const char* path, int song) {
+    Source* s = sParked;
+    if (!sParkTake || s == NULL) {
+        return NULL;
+    }
+    if (path != NULL ? s->song >= 0 || strcmp(s->path, path) != 0 : s->song != song) {
+        return NULL;
+    }
+    sParked = NULL;
+    sParkTake = 0;
+    printf("[music] %s goes on from its frame %u (back from the map's music: not from its top)\n", s->name, s->pos);
+    if (portMusicLogOn()) {
+        /* (tools/port/audio_oracle.py: its clock's offset starts again here, the time it waited taken out) */
+        printf("[music log] frame %u: %s goes on where it was kept\n", sLogFrame, s->name);
+    }
+    fflush(stdout);
+    return s;
 }
 
 static void bindAs(int chan, Source* s, int serial) {
@@ -1257,6 +1651,8 @@ static void bindAs(int chan, Source* s, int serial) {
     sChan[chan].volume = -1.f;
     sChan[chan].heard = 0.f;
     sChan[chan].started = 0;
+    sChan[chan].hold = 0.f;
+    sChan[chan].holdFrames = 0;
     sChan[chan].playing = 0;
     sChan[chan].serial = s != NULL ? serial : 0;
     UNLOCK();
@@ -1271,9 +1667,9 @@ static void bindAs(int chan, Source* s, int serial) {
         }
         fflush(stdout);
     }
-    sourceClose(gone);
+    sourceDone(gone);
     if (cut <= 0.f) {
-        sourceClose(old);
+        sourceDone(old);
     }
 }
 
@@ -1290,8 +1686,118 @@ static void bind(int chan, Source* s, const char* path, int song, int loop) {
         b->loop = loop;
         snprintf(b->path, sizeof(b->path), "%s", path != NULL ? path : "");
         snprintf(b->name, sizeof(b->name), "%s", s->name);
+        snprintf(s->path, sizeof(s->path), "%s", path != NULL ? path : "");
+        s->song = song;
     }
     bindAs(chan, s, serial);
+}
+
+/* ---- One copy of a file, ever ----
+   The game starts a track on a free stream channel and fades the old one out (psndBGMOn_f_d: 750 ms; 100 ms for a
+   restart). When the track starting is the same file as the one going (the same track asked again while it fades,
+   a restart for a changed soundtrack setting or the jukebox, the Journal map's music back, another of the game's
+   names for the same file), the new channel opened a second copy from its start over the first while it faded: the
+   music heard over itself, then from its top. Instead the file still playing is handed to the new channel (takeOver)
+   and goes on where it is, at the level it was heard (sChan's hold) until the new stream's own fade-in reaches it. */
+static int sStartChan = -1; /* portMusicStreamStart's channel while it opens (else -1: a restore opens anew) */
+static int sTookOver;       /* (portMusicStreamStart: the source it binds was handed over) */
+static int sTookFrom;
+static float sTookLevel;
+
+/* a looping file at path (or Paper Mario 64 song, path NULL) still playing on another channel that is fading out,
+   or stopped while heard (a tail), detached for chan; NULL none */
+/* stream c is going: the sound driver's own fade-out on it, or the game's BGM channel on it fading out by
+   psndBGMOff (PSND_FADE_OUT: its own volume ramp, the stream not flagged until it stops: a room's music laid over
+   another's let go, the Pianta Parlor's on a trip or its door out) */
+static int streamGoing(int c) {
+    int i;
+    if (sound.streams[c].flags & SOUND_SS_FLAG_FADE_OUT) {
+        return 1;
+    }
+    for (i = 0; i < 2; i++) {
+        if (psbgm[i].listId != 0xFFFFFFFFu && psbgm[i].streamId == c && psbgm[i].fade.state == 2) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static Source* takeOver(int chan, const char* path, int song) {
+    Source* s = NULL;
+    int c;
+    if (chan < 0 || chan >= CHANNELS) {
+        return NULL;
+    }
+    LOCK();
+    for (c = 0; c < CHANNELS && s == NULL; c++) {
+        Source* o = sChan[c].src;
+        if (c != chan && o != NULL && !o->ended && o->loop && o->kindLoop &&
+            (path != NULL ? o->song < 0 && o->path[0] != '\0' && strcmp(o->path, path) == 0 : o->song == song) &&
+            streamGoing(c) && sChan[c].started &&
+            (sChan[c].volume >= 0.f || sChan[c].hold > 0.f)) {
+            /* (a file handed over to a stream still paused at its start is heard at its hold: handed on again from
+               there. Skipped, the next track three frames on opened the file a second time beside it, near its
+               loop, and both were heard: aoracle_tour_spm_2's btl_boss_stg7 on streams 0 and 2) */
+            s = o;
+            sTookFrom = c;
+            sTookLevel = sChan[c].volume >= 0.f ? sChan[c].volume : sChan[c].hold;
+            sChan[c].src = NULL;
+            sChan[c].serial = 0;
+            sChan[c].heard = 0.f;
+            gPortMusicBound[c] = 0;
+        }
+    }
+    for (c = 0; c < CHANNELS && s == NULL; c++) {
+        Source* o = sChan[c].tail;
+        if (o != NULL && sChan[c].tailGain > 0.f && !o->ended && o->loop && o->kindLoop &&
+            (path != NULL ? o->song < 0 && o->path[0] != '\0' && strcmp(o->path, path) == 0 : o->song == song)) {
+            s = o;
+            sTookFrom = c;
+            sTookLevel = sChan[c].tailGain; /* (as heard, the music volume in it: close enough for the hold) */
+            sChan[c].tail = NULL;
+            sChan[c].tailGain = 0.f;
+        }
+    }
+    UNLOCK();
+    if (s != NULL) {
+        sTookOver = 1;
+        printf("[music] %s goes on from stream %d to stream %d at its frame %u (the same file: not a second copy)\n",
+               s->name, sTookFrom, chan, s->pos);
+        fflush(stdout);
+    }
+    return s;
+}
+
+/* portMusicStreamStart's opens: the file still playing handed over when it is the same one, else opened */
+static Source* startOpen(const char* path, const char* name, int loop, const char* intro, const char* think,
+                         int before) {
+    Source* s = loop ? takeOver(sStartChan, path, -1) : NULL;
+    if (s == NULL && loop) {
+        s = unpark(path, -1);
+    }
+    return s != NULL ? s : sourceOpenParts(path, name, loop, intro, think, before);
+}
+
+static Source* startPm64(int song) {
+    Source* s = takeOver(sStartChan, NULL, song);
+    if (s == NULL) {
+        s = unpark(NULL, song);
+    }
+    return s != NULL ? s : pm64SourceOpen(song);
+}
+
+/* after bind: a handed-over file plays on at once, held at its level */
+static void startHeld(int chan) {
+    if (!sTookOver) {
+        return;
+    }
+    sTookOver = 0;
+    LOCK();
+    sChan[chan].started = 1;
+    sChan[chan].heard = sTookLevel;
+    sChan[chan].hold = sTookLevel > 0.f ? sTookLevel : 0.001f;
+    sChan[chan].holdFrames = 0;
+    UNLOCK();
 }
 
 static unsigned sMenuAt; /* sLogFrame a battle menu was last up at (portMusicBattleMenuUp), 0 never */
@@ -1302,9 +1808,80 @@ void portMusicBattleMenuUp(int partner) {
     sMenuPartner = partner != 0;
 }
 
+/* Tests ($TTYD_MUSIC_LOG): the files heard this frame, logged when the set changes ("[music log] frame N: heard:
+   ..."), and a file heard twice at once (two channels, or a channel and the tail of its own stop) as "[music log]
+   frame N: TWICE: <file> ..." with the count so far: the one-instance check
+   (tools/port/remake_music_instances.py reads these and the mix itself) */
+static void instancesLog(void) {
+    static char sLast[600];
+    static unsigned sTwice;
+    char now[600], twice[200];
+    const char* who[CHANNELS * 2];
+    int at[CHANNELS * 2], n = 0, c, i, j;
+    now[0] = twice[0] = '\0';
+    LOCK();
+    for (c = 0; c < CHANNELS; c++) {
+        const Source* s = sChan[c].src;
+        if (s != NULL && !s->ended && sChan[c].started && (sChan[c].volume >= 0.f || sChan[c].hold > 0.f) &&
+            (sChan[c].volume > 0.f || sChan[c].heard > 0.f || sChan[c].hold > 0.f)) {
+            snprintf(now + strlen(now), sizeof(now) - strlen(now), "%s%s (stream %d)", n ? ", " : "", s->name, c);
+            who[n] = s->name;
+            at[n++] = c;
+        }
+        if (sChan[c].tail != NULL && sChan[c].tailGain > 0.f) {
+            snprintf(now + strlen(now), sizeof(now) - strlen(now), "%s%s (stream %d's tail)", n ? ", " : "",
+                     sChan[c].tail->name, c);
+            who[n] = sChan[c].tail->name;
+            at[n++] = c;
+        }
+    }
+    for (i = 0; i < n && twice[0] == '\0'; i++) {
+        for (j = i + 1; j < n; j++) {
+            if (strcmp(who[i], who[j]) == 0) {
+                snprintf(twice, sizeof(twice), "%s on streams %d and %d", who[i], at[i], at[j]);
+                break;
+            }
+        }
+    }
+    UNLOCK();
+    if (strcmp(now, sLast) != 0) {
+        snprintf(sLast, sizeof(sLast), "%s", now);
+        printf("[music log] frame %u: heard: %s\n", sLogFrame, n ? now : "none");
+        if (twice[0] != '\0') {
+            printf("[music log] frame %u: TWICE: %s (%u so far)\n", sLogFrame, twice, ++sTwice);
+        }
+        fflush(stdout);
+    }
+}
+
+/* the seam tour's filter: name starts with one of list's comma-separated prefixes (NULL or empty: every name) */
+static int tourMatch(const char* list, const char* name) {
+    const char* p = list;
+    if (list == NULL || list[0] == '\0') {
+        return 1;
+    }
+    while (*p != '\0') {
+        const char* q = strchr(p, ',');
+        const size_t n = q != NULL ? (size_t)(q - p) : strlen(p);
+        if (n > 0 && strncmp(name, p, n) == 0) {
+            return 1;
+        }
+        p += n + (q != NULL);
+    }
+    return 0;
+}
+
 void portMusicSync(void) {
     int c;
     sLogFrame++;
+    portRemakeMusicLateStems();
+    portRemakeMusicAuditFrame();
+    if (portMusicLogOn() && (sLogFrame == 1 || sLogFrame % 600 == 0)) {
+        extern u32 VIGetRetraceCount(void);
+        /* (tools/port/audio_oracle.py: the log's frames against the retraces audio.wav is counted in) */
+        printf("[music log] frame %u is retrace %u\n", sLogFrame, (unsigned)VIGetRetraceCount());
+        fflush(stdout);
+    }
     for (c = 0; c < CHANNELS; c++) {
         /* a stopped file's fade-out done (mixFiles): closed here, off the audio thread */
         Source* t = NULL;
@@ -1315,7 +1892,92 @@ void portMusicSync(void) {
                 sChan[c].tail = NULL;
             }
             UNLOCK();
-            sourceClose(t);
+            sourceDone(t);
+        }
+    }
+    if (portMusicLogOn()) {
+        instancesLog();
+    }
+    /* a remake file looping with no loop of its own (a phone's stream folder without the sound archive): played
+       through, it would end in its encoder's tail and start again from its intro (heard as the music over itself).
+       Its loop is found from its own sound meanwhile (remake_music_pc.c) and set here before it reaches its end;
+       none found: said on screen, with what to add */
+    portRemakeMusicLoopNoteFrame();
+    for (c = 0; c < CHANNELS; c++) {
+        Source* s = sChan[c].src;
+        unsigned ls = 0, le = 0;
+        int r;
+        if (s == NULL || s->ended || !s->loop || !s->kindLoop || s->hasAfter || s->dec.loopEnd != 0 || s->dec.once ||
+            s->song >= 0 || s->path[0] == '\0' || s->fromSound == 2 || (s->fromSound == 1 && sLogFrame % 30 != 0)) {
+            continue;
+        }
+        r = portRemakeMusicLoopFromSound(s->path, s->dec.length, &ls, &le);
+        s->fromSound = r == 0 ? 1 : 2;
+        if (r == 1) {
+            int set = 0;
+            LOCK();
+            if (sChan[c].src == s && s->dec.loopEnd == 0 && le > ls && le <= s->dec.length && s->pos < le) {
+                s->dec.loopStart = ls;
+                s->dec.loopEnd = le;
+                set = 1;
+            }
+            UNLOCK();
+            printf("[music] %s: its loop found from its own sound, %u to %u%s\n", s->name, ls, le,
+                   set ? "" : " (too late for this play: the next has it)");
+            fflush(stdout);
+        }
+    }
+    {
+        /* tests (tools/port/audio_oracle.py's tour): $TTYD_MUSIC_TOUR=<first frame>,<hold frames>[,<from id>[,<to id>]]:
+           from that game frame, each track of the BGM table played in turn through the Jukebox (portJukeboxPlay, the
+           game's own psndBGMOn), each held <hold> frames; a track nothing stands for (no file or song opened within
+           3 frames) is passed at once. With $TTYD_MUSIC_NEAR_LOOP each looping file opens just before its seam. */
+        static int sTour = -1, sFirst, sHold, sId, sTo, sKeep;
+        static unsigned sAt, sOpensAt;
+        static const char* sMatch;
+        if (sTour < 0) {
+            const char* e = getenv("TTYD_MUSIC_TOUR");
+            sTour = 0;
+            sId = 1;
+            sTo = 0;
+            sKeep = 0;
+            sMatch = getenv("TTYD_MUSIC_TOUR_MATCH"); /* (track name prefixes, comma-separated: those only) */
+            if (e != NULL && sscanf(e, "%d,%d,%d,%d,%d", &sFirst, &sHold, &sId, &sTo, &sKeep) >= 2 && sHold > 0) {
+                sTour = 1;
+                sId = sId > 0 ? sId - 1 : 0;
+            }
+        }
+        if (sTour == 1 && sAt == 0 && sLogFrame >= (unsigned)sFirst && sLogFrame < (unsigned)sFirst + 3600u &&
+            rvDataBusy()) {
+            /* (the remake's sound tables still being made, a fresh user folder's first launch: the tour waits for
+               them, up to a minute, so no track's table volume or stems come in partway through it) */
+            static int sToldWait;
+            if (!sToldWait) {
+                sToldWait = 1;
+                printf("[music tour] waits for the remake's sound tables\n");
+                fflush(stdout);
+            }
+        } else if (sTour == 1 && sLogFrame >= (unsigned)sFirst) {
+            const int last = sTo > 0 && sTo < portBgmCount() ? sTo : portBgmCount() - 1;
+            const int none = !sKeep && sAt != 0 && sLogFrame - sAt >= 3 && sOpens == sOpensAt; /* (keep: the game's own) */
+            if (sAt == 0 || none || sLogFrame - sAt >= (unsigned)sHold) {
+                if (sAt != 0 && none) {
+                    printf("[music tour] %s: no file or song opened (none, or the one playing goes on)\n", portBgmName(sId));
+                }
+                do {
+                    sId++;
+                } while (sId <= last && (portBgmName(sId)[0] == '\0' || !tourMatch(sMatch, portBgmName(sId))));
+                if (sId > last) {
+                    printf("[music tour] done\n");
+                    sTour = 2;
+                } else {
+                    printf("[music tour] frame %u: %s\n", sLogFrame, portBgmName(sId));
+                    sOpensAt = sOpens;
+                    sAt = sLogFrame;
+                    portJukeboxPlay(sId);
+                }
+                fflush(stdout);
+            }
         }
     }
     /* the drift log ($TTYD_MUSIC_LOG): each file's place against the game's frames it has played for, every 10 s of
@@ -1391,6 +2053,10 @@ void portMusicSync(void) {
             b->name[sizeof(b->name) - 1] = '\0';
             s = b->song >= 0 ? pm64SourceOpen(b->song)
                 : b->path[0] != '\0' ? sourceOpen(b->path, b->name, b->loop) : NULL;
+            if (s != NULL) {
+                snprintf(s->path, sizeof(s->path), "%s", b->song >= 0 ? "" : b->path);
+                s->song = b->song;
+            }
         }
         sChanSig[c] = settingsSig(); /* (a state's own music: kept as it was, not played again) */
         printf("[music] channel %d restored: %s\n", c, s != NULL ? s->name : "the game's stream");
@@ -1400,7 +2066,26 @@ void portMusicSync(void) {
     }
 }
 
+/* Tests ($TTYD_MUSIC_LOG): a stream that plays the game's own music (no file in its place: a track no soundtrack
+   has, Nostalgic Tunes worn), from its start to its stop, so the audio oracle knows the mix has music no reference
+   of its own explains there ("[music log] frame N: stream C plays the game's own stream" ... "stream C stopped:
+   the game's own stream") */
+static unsigned char sGameOwn[CHANNELS];
+
+static void gameOwnLog(int chan, int on) {
+    if (sGameOwn[chan] != on && portMusicLogOn()) {
+        printf(on ? "[music log] frame %u: stream %d plays the game's own stream\n"
+                  : "[music log] frame %u: stream %d stopped: the game's own stream\n",
+               sLogFrame, chan);
+        fflush(stdout);
+    }
+    sGameOwn[chan] = (unsigned char)on;
+}
+
 void portMusicStreamStop(int chan) {
+    if (chan >= 0 && chan < CHANNELS) {
+        gameOwnLog(chan, 0);
+    }
     if (chan >= 0 && chan < CHANNELS && (sChan[chan].src != NULL || gPortMusicBound[chan] != 0)) {
         bindAs(chan, NULL, 0);
     }
@@ -1420,8 +2105,10 @@ void portMusicStreamVolume(int chan, float volume) {
         }
         LOCK();
         if (!sChan[chan].started && volume >= 0.f) {
+            const float mg = (sMusicMute != NULL && *sMusicMute ? 0.f
+                              : (sMusicVolume != NULL ? portVolumeGain(*sMusicVolume) : 1.f) * portMusicDuckGain());
             sChan[chan].started = 1;
-            sChan[chan].heard = volume; /* the stream's own fade-in is in volume */
+            sChan[chan].heard = volume * mg; /* the stream's own fade-in is in volume */
         }
         sChan[chan].volume = volume;
         UNLOCK();
@@ -1437,11 +2124,15 @@ void portMusicStreamGameLoops(int chan, int loops) {
         was = s->loop;
         if (s != NULL && s->fileOnce && s->kindLoop && !s->ended) {
             s->loop = loops != 0; /* (whole: a file that plays once has no loop of its own) */
-        } else if (s != NULL && !s->fileOnce && !s->kindLoop && !s->ended && loops) {
+        } else if (s != NULL && !s->fileOnce && !s->kindLoop && !s->ended && loops &&
+                   (s->song >= 0 || (s->hasAfter ? s->after.loopEnd > s->after.loopStart
+                                                 : s->dec.loopEnd > s->dec.loopStart))) {
             /* a track of a jingle's kind whose stream loops (the level-up's, BGM_BATTLE_WIN3: it waits for the
                pick) and a file with a loop of its own (the remake's level-up track): it loops there as the game's
                and the remake's do, rather than run off its end into silence (a playtest report: "the level up music
-               from the remake stops abruptly") */
+               from the remake stops abruptly"). A file with no loop of its own plays once, as its own game plays it:
+               Sticker Star's STRM_BGM_BATTLE_WIN, looped whole from its end to its start, restarted the fanfare
+               every 3.5 s (a PM64 song's sequence loops it by itself) */
             s->loop = 1;
         }
         UNLOCK();
@@ -1537,22 +2228,39 @@ static int trackNamed(const char* name) {
     return -1;
 }
 
-static void addFile(const char* dir, const char* file, int battleDir) {
+static int prefixNoCase(const char* s, const char* p) {
+#ifdef _WIN32
+    return _strnicmp(s, p, strlen(p)) == 0;
+#else
+    return strncasecmp(s, p, strlen(p)) == 0;
+#endif
+}
+
+/* a file for the linked games' music (Paper Mario 64's songs, Super Paper Mario's streams: PM64_..., SPM_...), which
+   plays only in place of its own song */
+static int otherGameFile(const char* name) {
+    return prefixNoCase(name, "PM64_") || prefixNoCase(name, "SPM_");
+}
+
+/* (to: the list a scan fills, *count its length: sFiles, or the scan thread's own, scanAhead) */
+static void addFileTo(File* to, int* count, const char* dir, const char* file, int battleDir) {
     File* f;
     const char* dot = strrchr(file, '.');
     size_t len = dot != NULL ? (size_t)(dot - file) : strlen(file);
-    if (extOf(file) < 0 || sFileCount >= MAX_FILES || len == 0 || len >= sizeof(f->name)) {
+    if (extOf(file) < 0 || *count >= MAX_FILES || len == 0 || len >= sizeof(f->name)) {
         return;
     }
     if (extOf(file) > 0 && !(portMusicFormats() & (1 << (extOf(file) - 1)))) {
         return; /* no decoder for it in this build */
     }
-    f = &sFiles[sFileCount];
+    f = &to[*count];
     snprintf(f->path, sizeof(f->path), "%s/%s", dir, file);
     memcpy(f->name, file, len);
     f->name[len] = '\0';
     f->track = battleDir ? -1 : trackNamed(f->name);
-    if (f->track > 0) {
+    if (!battleDir && otherGameFile(f->name)) {
+        f->kind = KIND_NONE; /* (one of Paper Mario 64's or Super Paper Mario's: in their place only, never shuffled) */
+    } else if (f->track > 0) {
         const int k = kindOf(portBgmName(f->track));
         f->kind = k == KIND_FIELD || k == KIND_BATTLE ? k : KIND_NONE;
     } else if (!battleDir && portRemakeTrackTitled(f->name) != NULL) {
@@ -1564,10 +2272,10 @@ static void addFile(const char* dir, const char* file, int battleDir) {
     } else {
         f->kind = battleDir ? KIND_BATTLE : KIND_FIELD;
     }
-    sFileCount++;
+    (*count)++;
 }
 
-static void scanDir(const char* dir, int battleDir) {
+static void scanDirTo(File* to, int* count, const char* dir, int battleDir) {
 #ifdef _WIN32
     wchar_t w[600];
     WIN32_FIND_DATAW fd;
@@ -1585,7 +2293,7 @@ static void scanDir(const char* dir, int battleDir) {
         char name[260];
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
             WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, sizeof(name), NULL, NULL) > 0) {
-            addFile(dir, name, battleDir);
+            addFileTo(to, count, dir, name, battleDir);
         }
     } while (FindNextFileW(h, &fd));
     FindClose(h);
@@ -1597,7 +2305,7 @@ static void scanDir(const char* dir, int battleDir) {
     }
     while ((e = readdir(d)) != NULL) {
         if (e->d_name[0] != '.') {
-            addFile(dir, e->d_name, battleDir);
+            addFileTo(to, count, dir, e->d_name, battleDir);
         }
     }
     closedir(d);
@@ -1615,27 +2323,61 @@ static void makeDir(const char* path) {
 #endif
 }
 
+/* tracks.txt's part for the linked games' music (docs/SOUND.md "Paper Mario 64 and Super Paper Mario"): the names a
+   file takes to play in place of one of their songs */
+static const char kOtherGamesHead[] = "Paper Mario 64 and Super Paper Mario (with the game linked):";
+
+static void writeOtherGames(FILE* f) {
+    char name[64];
+    int i;
+    fprintf(f, "\n%s\n"
+               "A file named after one of their songs plays in place of it, wherever Paper Cut plays it:\n"
+               "a boss's battle, a place's music, Star Haven. PM64_JR_TROOPA_BATTLE.ogg for Jr. Troopa's.\n"
+               "Super Paper Mario's other streams: SPM_ and the stream's name, as spm/tracks.txt lists them\n"
+               "(SPM_MAP_STG6_44K_LP.ogg). Loops and formats as above. These never join the shuffle.\n"
+               "\nPaper Mario 64:\n",
+            kOtherGamesHead);
+    for (i = 0; i < portPm64SongCount(); i++) {
+        if (portPm64SongFileName(portPm64SongAt(i), name, sizeof(name))) {
+            fprintf(f, "%s\n", name);
+        }
+    }
+    fprintf(f, "\nSuper Paper Mario:\n");
+    for (i = 0; i < portSpmMusicFileNameCount(); i++) {
+        fprintf(f, "%s\n", portSpmMusicFileNameAt(i, NULL));
+    }
+}
+
 /* music/tracks.txt: the names a file can take, by kind */
 static void writeTrackList(void) {
     static const char* const kHeads[] = {"Other music (events and scenes)", "Field music (rooms and areas)",
                                          "Battle music", "Jingles and fanfares (play once)"};
-    char path[600];
+    char path[600], line[256];
     FILE* f;
-    int k, i;
+    int k, i, had = 0;
     snprintf(path, sizeof(path), "%s/tracks.txt", sFolder);
     f = openFile(path);
     if (f != NULL) {
+        /* (one written before the linked games' names: they are added at its end, the rest left as it is) */
+        while (!had && fgets(line, sizeof(line), f) != NULL) {
+            had = strncmp(line, kOtherGamesHead, strlen(kOtherGamesHead)) == 0;
+        }
         fclose(f);
+        if (!had) {
+#ifdef _WIN32
+            wchar_t w[600];
+            f = MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 600) > 0 ? _wfopen(w, L"a") : NULL;
+#else
+            f = fopen(path, "a");
+#endif
+            if (f != NULL) {
+                writeOtherGames(f);
+                fclose(f);
+            }
+        }
         return;
     }
-#ifdef _WIN32
-    {
-        wchar_t w[600];
-        f = MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 600) > 0 ? _wfopen(w, L"w") : NULL;
-    }
-#else
-    f = fopen(path, "w");
-#endif
+    f = portFileWriteOpen(path, "w"); /* (to .tmp, renamed over it once whole) */
     if (f == NULL) {
         return;
     }
@@ -1657,10 +2399,27 @@ static void writeTrackList(void) {
             }
         }
     }
-    fclose(f);
+    writeOtherGames(f);
+    portFileWriteClose(f, path);
 }
 
+/* the folder and its track list made by a thread of its own (the first look, from a room's music: the folder's make
+   held a room change's frame for 0.8 to 1.8 s on a PC whose disk was busy, 12-05); a scan asked for in Settings makes
+   them here as before */
+static int SDLCALL folderMake(void* unused) {
+    (void)unused;
+    makeDir(sFolder);
+    writeTrackList();
+    return 0;
+}
+
+static int musicRescan(int ahead);
+
 int portMusicRescan(void) {
+    return musicRescan(0);
+}
+
+static int musicRescan(int ahead) {
     char battle[600];
     if (sFolder[0] == '\0') {
         snprintf(sFolder, sizeof(sFolder), "%s/music", portPracticeUserDir());
@@ -1673,13 +2432,73 @@ int portMusicRescan(void) {
     }
     sFileCount = 0;
     sRoomCount = 0; /* the room's shuffle choices index sFiles: picked again from the new list */
-    makeDir(sFolder);
-    writeTrackList();
-    scanDir(sFolder, 0);
+    {
+        SDL_Thread* t = ahead ? SDL_CreateThread(folderMake, "Music folder", NULL) : NULL;
+        if (t != NULL) {
+            SDL_DetachThread(t);
+        } else {
+            makeDir(sFolder);
+            writeTrackList();
+        }
+    }
+    scanDirTo(sFiles, &sFileCount, sFolder, 0);
     snprintf(battle, sizeof(battle), "%s/battle", sFolder);
-    scanDir(battle, 1);
+    scanDirTo(sFiles, &sFileCount, battle, 1);
     sScanned = 1;
     return sFileCount;
+}
+
+/* The look for files added while playing, at each room change (Your music on), made by a thread of its own: read on
+   the game thread, the folder's listing held a room change's frame on a PC whose disk was busy (12-05). Its list is
+   taken at the next room change (scanTake: the room's choices index sFiles, so never in the middle of a room), so a
+   file added is found a room or two later. The first look, and one asked for in Settings, read here as before */
+static File* sScanFiles;
+static int sScanCount;
+static SDL_AtomicInt sScanState; /* 0 none, 1 scanning, 2 done (its list not taken yet) */
+
+static int SDLCALL scanThread(void* unused) {
+    char battle[600];
+    (void)unused;
+    sScanCount = 0;
+    scanDirTo(sScanFiles, &sScanCount, sFolder, 0);
+    snprintf(battle, sizeof(battle), "%s/battle", sFolder);
+    scanDirTo(sScanFiles, &sScanCount, battle, 1);
+    SDL_SetAtomicInt(&sScanState, 2);
+    return 0;
+}
+
+static void scanTake(void) {
+    File* t;
+    if (SDL_GetAtomicInt(&sScanState) != 2) {
+        return;
+    }
+    t = sFiles;
+    sFiles = sScanFiles;
+    sScanFiles = t;
+    sFileCount = sScanCount;
+    sRoomCount = 0;
+    SDL_SetAtomicInt(&sScanState, 0);
+}
+
+static void scanAhead(void) {
+    SDL_Thread* t;
+    if (SDL_GetAtomicInt(&sScanState) != 0 || sFiles == NULL || sFolder[0] == 0) {
+        return;
+    }
+    if (sScanFiles == NULL) {
+        sScanFiles = calloc(MAX_FILES, sizeof(File));
+        if (sScanFiles == NULL) {
+            return;
+        }
+    }
+    SDL_SetAtomicInt(&sScanState, 1);
+    t = SDL_CreateThread(scanThread, "Music scan", NULL);
+    if (t == NULL) {
+        SDL_SetAtomicInt(&sScanState, 0);
+        portMusicRescan(); /* (no thread: here, as before) */
+        return;
+    }
+    SDL_DetachThread(t);
 }
 
 const char* portMusicFolder(void) {
@@ -1724,6 +2543,70 @@ static const File* fileForIn(int track, const char* map) {
         f = fileForEntry(portRemakeEntryFor(portBgmName(track), map, 0));
     }
     return f;
+}
+
+/* the music folder's file named name (without its extension, any case), or NULL */
+static const File* fileNamed(const char* name) {
+    int i;
+    for (i = 0; name != NULL && name[0] != '\0' && i < sFileCount; i++) {
+#ifdef _WIN32
+        if (_stricmp(sFiles[i].name, name) == 0) {
+#else
+        if (strcasecmp(sFiles[i].name, name) == 0) {
+#endif
+            return &sFiles[i];
+        }
+    }
+    return NULL;
+}
+
+/* The linked games' music in the player's own files (docs/SOUND.md "Paper Mario 64 and Super Paper Mario"), with
+   Your music on: Paper Mario 64's song as PM64_<its name> (pm64_music.h portPm64SongFileName), a Super Paper Mario
+   stream as its own name (a boss's theme, a place's: spm.h portSpmMusicFileNames) or SPM_<the stream's name>. NULL
+   none: the linked game's own plays */
+static const File* pm64File(int song) {
+    char name[64];
+    if (sCustom == NULL || !*sCustom || song < 0 || !portPm64SongFileName(song, name, sizeof(name))) {
+        return NULL;
+    }
+    return fileNamed(name);
+}
+
+static const File* spmFile(const char* stream) {
+    char named[64], plain[96];
+    const File* f;
+    if (sCustom == NULL || !*sCustom || !portSpmMusicFileNames(stream, named, sizeof(named), plain, sizeof(plain))) {
+        return NULL;
+    }
+    f = fileNamed(named);
+    return f != NULL ? f : fileNamed(plain);
+}
+
+/* (the log's: a file's name with its extension) */
+static const char* baseName(const char* path) {
+    const char* slash = strrchr(path, '/');
+    return slash != NULL ? slash + 1 : path;
+}
+
+/* f opened in place of what (Paper Mario 64's "Jr. Troopa Battle", ...) for track, its path into path; logged with
+   its loop ("[music] BGM_CHUBOSS_BATTLE1: your PM64_JR_TROOPA_BATTLE.flac in place of ...") */
+static Source* openOwnFor(const File* f, const char* track, const char* what, int loop, char* path, size_t pathSize) {
+    Source* s = startOpen(f->path, baseName(f->path), loop, NULL, NULL, 0);
+    if (s != NULL) {
+        snprintf(path, pathSize, "%s", f->path);
+        portDiscoverUsed("linked_music_files");
+        if (s->dec.loopEnd != 0) {
+            printf("[music] %s: your %s in place of %s (%u Hz, its loop %u to %u)\n", track, baseName(f->path), what,
+                   (unsigned)s->dec.rate, s->dec.loopStart, s->dec.loopEnd);
+        } else {
+            printf("[music] %s: your %s in place of %s (%u Hz, %s)\n", track, baseName(f->path), what,
+                   (unsigned)s->dec.rate, loop ? "no loop tags: loops as a whole" : "plays once");
+        }
+    } else {
+        printf("[music] %s: your %s can't be read: %s plays\n", track, baseName(f->path), what);
+    }
+    fflush(stdout);
+    return s;
 }
 
 /* ---- The shuffle ---- */
@@ -1781,14 +2664,16 @@ int portMusicPick(int id, int ch) {
     sNext = -1;
     sNextFile[0] = '\0';
     if (!sScanned) {
-        portMusicRescan();
+        musicRescan(1);
     }
     if (strncmp(sRoomMap, gp->currentMapName, sizeof(sRoomMap)) != 0) {
         memcpy(sRoomMap, gp->currentMapName, sizeof(sRoomMap));
         sRoomMap[sizeof(sRoomMap) - 1] = '\0';
         sRoomCount = 0;
         if (*sCustom) {
-            portMusicRescan(); /* files added while playing are found at the next room */
+            /* files added while playing: the last room change's look taken, the next one begun (scanAhead) */
+            scanTake();
+            scanAhead();
         }
     }
     if (!portJukeboxCalling() && id > 0) {
@@ -1851,6 +2736,34 @@ static int bgmAudible(int ch) {
     return b->listId != 0xFFFFFFFFu && b->fade.state != 2 && b->fade.state != 4;
 }
 
+void portMusicPortMapChange(void) {
+    const int held = psbgm[0].listId != 0xFFFFFFFFu && psbgm[0].fade.state == 4;
+    if (!bgmAudible(1)) {
+        return; /* (nothing laid over the room's track: the next room's scripts choose as through a door) */
+    }
+    printf("[music] the port's map change: %s on channel 1 out%s%s\n", portBgmName((int)psbgm[1].listId),
+           held ? ", channel 0's held " : "", held ? portBgmName((int)psbgm[0].listId) : "");
+    fflush(stdout);
+    /* (the Pianta Parlor's door out, gor_03 door_data_02_0_close: channel 1 out, channel 0 resumed) */
+    psndBGMOff(PSND_FADE_OUT | PSND_CH(1));
+    if (held) {
+        psndBGMOn(PSND_FADE_RESUME | PSND_FADE_IN, NULL);
+    }
+}
+
+int portMusicBgmHeard(char* out, int size) {
+    int ch, n = 0;
+    out[0] = '\0';
+    for (ch = 0; ch < 2; ch++) {
+        if (bgmAudible(ch)) {
+            snprintf(out + strlen(out), (size_t)size - strlen(out), "%s%s (channel %d)", n ? ", " : "",
+                     portBgmName((int)psbgm[ch].listId), ch);
+            n++;
+        }
+    }
+    return n;
+}
+
 /* a fight's own music (BGM_ZAKO_BATTLE1, a boss's): the remake's battle music has parts */
 static int isFightMusic(const char* n) {
     return strncmp(n, "BGM_ZAKO_BATTLE", 15) == 0 || strncmp(n, "BGM_BOSS_", 9) == 0 ||
@@ -1889,6 +2802,16 @@ static void remakeBattleParts(const char* path, char* intro, size_t introSize, c
     }
 }
 
+/* (spm_bosses_aurora.c's; none on a build without it: the headless one) */
+__attribute__((weak)) int portSpmBossMusicFor(int id, char* path, size_t pathSize, char* name, size_t nameSize) {
+    (void)id;
+    (void)path;
+    (void)pathSize;
+    (void)name;
+    (void)nameSize;
+    return 0;
+}
+
 void portMusicBattleCheck(const char* bgmName, int battleFlags) {
     const char* const fallback = (battleFlags & NPC_BATTLE_NO_ESCAPE) ? "BGM_CHUBOSS_BATTLE1" : "BGM_ZAKO_BATTLE1";
     const s32 story = swByteGet(0);
@@ -1925,8 +2848,12 @@ int portMusicStreamStart(int chan, int cat) {
     char path[512];
     const char* track;
     const File* f;
+    const File* ownTried = NULL; /* (a linked game's song's own file tried first: not tried again below) */
     Source* s = NULL;
     int next = sNext, song = -1, loop = 1;
+    /* Nostalgic Tunes worn (port/nostalgic.h): the disc's own music, none of the other soundtracks or the folder's
+       files (a jukebox pick, a file named here, still plays; a linked game's boss theme too) */
+    const int disc = portNostalgicWorn();
     declare();
     sNext = -1;
     snprintf(path, sizeof(path), "%s", sNextFile);
@@ -1934,16 +2861,36 @@ int portMusicStreamStart(int chan, int cat) {
     if (chan < 0 || chan >= CHANNELS) {
         return cat;
     }
+    sStartChan = chan;
+    sTookOver = 0;
     sChanSig[chan] = settingsSig();
-    if (next > 0 && next < portBgmCount() && *sCustom) {
+    if (next > 0 && next < portBgmCount() && *sCustom && path[0] == '\0') {
+        /* a linked game's boss theme as the player's own file (spmFile, pm64File): first, over a file for the
+           track itself (BGM_CHUBOSS_BATTLE1.ogg), as the boss's own theme is over the track's */
+        char spm[300], name[64], what[120];
+        const File* own = NULL;
+        int boss;
         track = portBgmName(next);
-        if (path[0] == '\0' && (f = fileForIn(next, gp->currentMapName)) != NULL) {
+        if (portSpmBossMusicFor(next, spm, sizeof(spm), name, sizeof(name)) && (own = spmFile(name)) != NULL) {
+            snprintf(what, sizeof(what), "Super Paper Mario's boss theme %s", name);
+        } else if ((boss = portPm64MusicBossFor(track)) >= 0 && (own = pm64File(boss)) != NULL) {
+            snprintf(what, sizeof(what), "Paper Mario 64's %s", portPm64SongName(boss));
+            (void)portPm64MusicPick(track, gp->currentMapName); /* (its playing noted: let go once the fight is over) */
+        }
+        if (own != NULL) {
+            s = openOwnFor(own, track, what, 1, path, sizeof(path));
+            ownTried = own;
+        }
+    }
+    if (s == NULL && next > 0 && next < portBgmCount() && *sCustom) {
+        track = portBgmName(next);
+        if (path[0] == '\0' && !disc && (f = fileForIn(next, gp->currentMapName)) != NULL) {
             snprintf(path, sizeof(path), "%s", f->path);
         }
         if (path[0] != '\0') {
             const char* base = strrchr(path, '/');
             loop = kindOf(track) != KIND_JINGLE;
-            s = sourceOpen(path, base != NULL ? base + 1 : path, loop);
+            s = startOpen(path, base != NULL ? base + 1 : path, loop, NULL, NULL, 0);
             if (s != NULL) {
                 printf("[music] %s: %s (%d Hz%s)\n", track, s->name, s->dec.rate,
                        s->dec.loopEnd != 0 ? ", its own loop" : "");
@@ -1954,6 +2901,72 @@ int portMusicStreamStart(int chan, int cat) {
         }
     }
     if (s == NULL && next > 0 && next < portBgmCount()) {
+        /* a Super Paper Mario boss's own battle theme from the linked disc, while its fight starts (spm_bosses.h) */
+        char spm[300], name[64];
+        if (portSpmBossMusicFor(next, spm, sizeof(spm), name, sizeof(name))) {
+            s = startOpen(spm, name, 1, NULL, NULL, 0);
+            if (s != NULL) {
+                snprintf(path, sizeof(path), "%s", spm);
+                printf("[music] %s: Super Paper Mario's boss theme %s (%u Hz%s)\n", portBgmName(next), s->name,
+                       (unsigned)s->dec.rate, s->dec.loopEnd != 0 ? ", its loop" : "");
+            } else {
+                printf("[music] %s: %s can't be played\n", portBgmName(next), name);
+            }
+            fflush(stdout);
+        }
+    }
+    if (s == NULL && next > 0 && next < portBgmCount() && portPm64MusicBossFor(portBgmName(next)) >= 0) {
+        /* a Paper Mario 64 boss's own battle theme from the linked ROM (pm64_music.h portPm64MusicBossSong), as a
+           Super Paper Mario boss's above: before the soundtracks below. It once came after them all, so the remake's
+           music (or Sticker Star's, another Paper Mario's, Super Paper Mario's) took the boss track and TTYD's boss
+           theme played; the fight's start then let the unplayed song go, so turning those off mid-fight didn't help */
+        song = portPm64MusicPick(portBgmName(next), gp->currentMapName); /* (its playing noted) */
+        if (song >= 0 && (s = startPm64(song)) != NULL) {
+            path[0] = '\0';
+            s->kindLoop = 1;
+            loop = 1;
+            printf("[music] %s: %s (a Paper Mario 64 boss's own)\n", portBgmName(next), s->name);
+        } else {
+            printf("[music] %s: Paper Mario 64's boss song 0x%02X can't be played (the ROM's music unreadable)\n",
+                   portBgmName(next), song);
+            song = -1;
+        }
+        fflush(stdout);
+    }
+    if (s == NULL && !disc && next > 0 && next < portBgmCount()) {
+        /* Sticker Star's (sticker_star.h): a feature's own track (a Sticker Star boss's fight), the jukebox's pick,
+           or its soundtrack's track for this one, from the player's linked game */
+        char ss[300], name[64];
+        if (portSsMusicFor(next, gp->currentMapName, ss, sizeof(ss), name, sizeof(name))) {
+            loop = kindOf(portBgmName(next)) != KIND_JINGLE;
+            s = startOpen(ss, name, loop, NULL, NULL, 0);
+            if (s != NULL) {
+                snprintf(path, sizeof(path), "%s", ss);
+                printf("[music] %s: Sticker Star: %s (%u Hz%s)\n", portBgmName(next), s->name, (unsigned)s->dec.rate,
+                       s->dec.loopEnd != 0 ? ", its loop" : "");
+            } else {
+                printf("[music] %s: %s can't be played\n", portBgmName(next), name);
+            }
+            fflush(stdout);
+        }
+    }
+    if (s == NULL && !disc && next > 0 && next < portBgmCount()) {
+        /* another Paper Mario's soundtrack (more_music.h): the player's own extracted files for this track */
+        char more[512], name[160];
+        if (portMoreMusicFor(next, gp->currentMapName, more, sizeof(more), name, sizeof(name))) {
+            loop = kindOf(portBgmName(next)) != KIND_JINGLE;
+            s = startOpen(more, name, loop, NULL, NULL, 0);
+            if (s != NULL) {
+                snprintf(path, sizeof(path), "%s", more);
+                printf("[music] %s: %s (%u Hz%s)\n", portBgmName(next), s->name, (unsigned)s->dec.rate,
+                       s->dec.loopEnd != 0 ? ", its loop" : "");
+            } else {
+                printf("[music] %s: %s can't be played\n", portBgmName(next), name);
+            }
+            fflush(stdout);
+        }
+    }
+    if (s == NULL && !disc && next > 0 && next < portBgmCount()) {
         /* the Switch remake's soundtrack (remake_music.h): the player's extracted file for this track */
         char remake[512], name[80];
         if (portRemakeMusicFor(next, gp->currentMapName, remake, sizeof(remake), name, sizeof(name))) {
@@ -1972,7 +2985,7 @@ int portMusicStreamStart(int chan, int cat) {
                     intro[0] = '\0';
                 }
             }
-            s = sourceOpenParts(remake, name, loop, intro, think, before);
+            s = startOpen(remake, name, loop, intro, think, before);
             if (s != NULL) {
                 snprintf(path, sizeof(path), "%s", remake);
                 printf("[music] %s: %s (%u Hz%s)%s%s%s%s\n", portBgmName(next), s->name,
@@ -1987,30 +3000,62 @@ int portMusicStreamStart(int chan, int cat) {
             fflush(stdout);
         }
     }
-    if (s == NULL && next > 0 && next < portBgmCount()) {
+    if (s == NULL && !disc && next > 0 && next < portBgmCount()) {
         /* Super Paper Mario's soundtrack (spm.h): a stream of the player's linked disc for this track */
         char spm[300], name[64];
         if (portSpmMusicFor(next, gp->currentMapName, spm, sizeof(spm), name, sizeof(name))) {
+            const File* own = spmFile(name);
             loop = kindOf(portBgmName(next)) != KIND_JINGLE;
-            s = sourceOpen(spm, name, loop);
-            if (s != NULL) {
-                snprintf(path, sizeof(path), "%s", spm);
-                printf("[music] %s: Super Paper Mario: %s (%u Hz%s)\n", portBgmName(next), s->name,
-                       (unsigned)s->dec.rate, s->dec.loopEnd != 0 ? ", its loop" : "");
-            } else {
-                printf("[music] %s: %s can't be played\n", portBgmName(next), name);
+            if (own != NULL && own != ownTried) {
+                /* the player's own file for the stream (logged there), else the disc's */
+                char what[120];
+                snprintf(what, sizeof(what), "Super Paper Mario's %s", name);
+                s = openOwnFor(own, portBgmName(next), what, loop, path, sizeof(path));
             }
-            fflush(stdout);
+            if (s == NULL) {
+                if ((s = startOpen(spm, name, loop, NULL, NULL, 0)) != NULL) {
+                    snprintf(path, sizeof(path), "%s", spm);
+                    printf("[music] %s: Super Paper Mario: %s (%u Hz%s)\n", portBgmName(next), s->name,
+                           (unsigned)s->dec.rate, s->dec.loopEnd != 0 ? ", its loop" : "");
+                } else {
+                    printf("[music] %s: %s can't be played\n", portBgmName(next), name);
+                }
+                fflush(stdout);
+            }
         }
     }
     if (s == NULL && next > 0 && next < portBgmCount()) {
+        const File* own;
         song = portPm64MusicPick(portBgmName(next), gp->currentMapName);
-        if (song >= 0 && (s = pm64SourceOpen(song)) != NULL) {
+        if (song >= 0 && (own = pm64File(song)) != NULL && own != ownTried) {
+            /* the player's own file for the song: played as the music folder's files are */
+            char what[120];
+            snprintf(what, sizeof(what), "Paper Mario 64's %s", portPm64SongName(song));
+            loop = kindOf(portBgmName(next)) != KIND_JINGLE;
+            s = openOwnFor(own, portBgmName(next), what, loop, path, sizeof(path));
+            if (s != NULL) {
+                song = -1; /* (bound as a file: a restore opens the file) */
+            } else {
+                loop = 1;
+            }
+        }
+        if (s == NULL && song >= 0 && (s = startPm64(song)) != NULL) {
+            s->kindLoop = kindOf(portBgmName(next)) != KIND_JINGLE; /* (a looping track's song: handed over) */
             printf("[music] %s: %s\n", portBgmName(next), s->name);
             fflush(stdout);
         }
     }
+    sStartChan = -1;
+    if (sParkTake) {
+        portMusicParkTake(0); /* (the map's music back was this start, and another file or the game's own) */
+    }
     bind(chan, s, path, s != NULL && song >= 0 ? song : -1, loop);
+    if (s != NULL) {
+        startHeld(chan);
+    }
+    sTookOver = 0;
+    gameOwnLog(chan, 0); /* (the stream before, if it was the game's: stopped by this start) */
+    gameOwnLog(chan, s == NULL);
     return s != NULL ? PORT_MIX_SILENT : cat;
 }
 
@@ -2030,19 +3075,26 @@ static unsigned settingsSig(void) {
                                         "pm64_boss_music", "remake_music", "spm_music", "pg_battle_theme_0",
                                         "pg_battle_theme_1", "pg_battle_theme_2", "pg_battle_theme_3",
                                         "pg_battle_theme_4", "pg_battle_theme_5", "pg_battle_theme_6",
-                                        "pg_battle_theme_7", "pg_battle_theme_8", "pg_battle_theme_9"};
+                                        "pg_battle_theme_7", "pg_battle_theme_8", "pg_battle_theme_9",
+                                        "more_music", "ss_music", "place_music"};
     static const int* sKeys[sizeof(kKeys) / sizeof(kKeys[0])];
-    static int sFound;
     unsigned h = 2166136261u;
     size_t i;
-    if (!sFound) {
-        sFound = 1;
-        for (i = 0; i < sizeof(kKeys) / sizeof(kKeys[0]); i++) {
+    for (i = 0; i < sizeof(kKeys) / sizeof(kKeys[0]); i++) {
+        int v = 0;
+        if (sKeys[i] == NULL) {
+            /* (looked for until found: a key its feature's C file declares on first use, as more_music's in a
+               build without the settings page, isn't there at the first look, and was never seen changing.
+               Until then its value as read (settings.txt, $TTYD_SET_), else its default: the same number before
+               and after it is found, so finding it restarts nothing) */
             sKeys[i] = portSettingsFind(kKeys[i]);
         }
-    }
-    for (i = 0; i < sizeof(kKeys) / sizeof(kKeys[0]); i++) {
-        h = sigMix(h, sKeys[i] != NULL ? *sKeys[i] : -1);
+        if (sKeys[i] != NULL) {
+            v = *sKeys[i];
+        } else if (!portSettingsExtraRaw(kKeys[i], &v)) {
+            v = strcmp(kKeys[i], "custom_music") == 0 || strcmp(kKeys[i], "pm64_boss_music") == 0; /* (on: theirs) */
+        }
+        h = sigMix(h, v);
     }
     h = sigMix(h, portLabOn("remake_music"));
     h = sigMix(h, portLabOn("spm_link"));
@@ -2055,7 +3107,10 @@ static unsigned settingsSig(void) {
         }
     }
     h = sigMix(h, portSpmMusicOn());
+    h = sigMix(h, portSsMusicOn());
     h = sigMix(h, portPm64Linked());
+    h = sigMix(h, portNostalgicWorn());      /* (Nostalgic Tunes put on or taken off: the disc's music, or back) */
+    h = sigMix(h, (int)portPlaceMusicSerial()); /* (a place's pick changed: Audio > Soundtrack, Places' music) */
     h = sigMix(h, sCustom != NULL && *sCustom ? sFileCount : -1);
     return h != 0 ? h : 1;
 }

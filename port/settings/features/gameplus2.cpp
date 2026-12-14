@@ -11,6 +11,7 @@
 #include "port/companion_menu.h"
 #include "port/pause_forms.h"
 #include "port/remake_music.h"
+#include "port/sticker_star.h"
 #include "port/rules.h"
 #include "port/settings.h"
 #include "port/tr.h"
@@ -180,6 +181,27 @@ void remakeTracks() {
   ImGui::EndChild();
 }
 
+// Sticker Star's tracks (port/include/port/sticker_star.h): with a game linked, every one of its music tracks by
+// Paper Cut's title for it; one picked plays as the jukebox's track does
+int sSsTrack; // the Start menu's Sticker Star track row's
+
+void ssTracks() {
+  if (!portSsOn() || portSsTrackCount() == 0) {
+    return;
+  }
+  portui::dottedHeading(portTr("Sticker Star's tracks"));
+  if (ImGui::BeginChild("##ss_tracks", ImVec2(0.f, ImGui::GetFontSize() * 8.f), ImGuiChildFlags_Borders)) {
+    for (int i = 0; i < portSsTrackCount(); i++) {
+      char label[96];
+      std::snprintf(label, sizeof(label), "%s##ss%d", portSsTrackTitle(i), i);
+      if (ImGui::Selectable(label, portSsMusicJukeboxPlaying() == i)) {
+        portSsMusicJukeboxPlay(i);
+      }
+    }
+  }
+  ImGui::EndChild();
+}
+
 // Jukebox: the tracks heard on this file
 void jukebox(int) {
   if (!portGameplus("jukebox")) {
@@ -198,6 +220,7 @@ void jukebox(int) {
   }
   ImGui::EndDisabled();
   remakeTracks();
+  ssTracks();
   if (heard == 0) {
     return;
   }
@@ -391,6 +414,20 @@ int trackRows(PortPauseRow* out, int max) {
     portTextForGame(name, r.value, sizeof(r.value));
     out[n++] = r;
   }
+  const int ss = portSsOn() ? portSsTrackCount() : 0;
+  if (ss > 0 && max - n >= 4) { // Sticker Star's tracks (sticker_star.h): one row through them, as Remake track
+    if (sSsTrack < 0 || sSsTrack >= ss) {
+      sSsTrack = 0;
+    }
+    PortPauseRow r = portPauseRow("Sticker Star track", "Left and right: Sticker Star's tracks. {A} plays one until "
+                                                        "the next room's music.",
+                                  nullptr, 3);
+    char name[96];
+    std::snprintf(name, sizeof(name), "%s%s", portSsMusicJukeboxPlaying() == sSsTrack ? "> " : "",
+                  portSsTrackTitle(sSsTrack));
+    portTextForGame(name, r.value, sizeof(r.value));
+    out[n++] = r;
+  }
   if (sTrack <= 0) {
     out[n++] = portPauseRow("No tracks heard on this file yet.", nullptr, nullptr, -1, PORT_PAUSE_ROW_DIM);
     return n;
@@ -412,6 +449,21 @@ int trackRows(PortPauseRow* out, int max) {
 const char* trackAct(int id, int dir) {
   if (id == 0 && dir != 0) {
     sTrack = heardFrom(sTrack, dir);
+    return nullptr;
+  }
+  if (id == 3) { // Sticker Star's tracks (trackRows)
+    const int count = portSsTrackCount();
+    if (count <= 0) {
+      return nullptr;
+    }
+    if (dir != 0) {
+      sSsTrack = ((sSsTrack + dir) % count + count) % count;
+      return nullptr;
+    }
+    if (gPortCompanionMenu) {
+      return portPauseSecondScreenAct(id, dir);
+    }
+    portSsMusicJukeboxPlay(sSsTrack);
     return nullptr;
   }
   if (id == 2) { // the remake's tracks (trackRows)

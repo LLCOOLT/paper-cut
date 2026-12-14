@@ -117,3 +117,6 @@ Drücke {A} bei Marios Zeichen und {B} bei dem deines Partners!
 
 Each player presses {A} on their own cue!
 Jeder drückt {A} bei seinem eigenen Zeichen!
+
+Only Mario's partner can.
+Nur Marios Partner kann das.

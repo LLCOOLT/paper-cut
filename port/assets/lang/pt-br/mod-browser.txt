@@ -66,8 +66,8 @@ Atualizado em %s
 For %s
 Para %s
 
-Browse (Experimental)
-Navegar (Experimental)
+Browse
+Navegar
 
 a mod
 um mod

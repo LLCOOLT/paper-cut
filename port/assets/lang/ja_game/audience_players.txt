@@ -3,8 +3,8 @@
 Idle players in the crowd
 でばんの　ない　プレイヤーは　かんきゃくせきへ
 
-In co-op battles, a player with no character in the fight sits in the crowd: the buttons cheer, and a few times a battle {L} throws a Mushroom to your side or {R} a rock at an enemy. Online, player 1's setting.
-きょうりょくプレイの　バトルで　出ていない　プレイヤーは　かんきゃくせきに　すわります　{L}で　キノコを　{R}で　石を　なげられます
+In co-op battles, a player with no character in the fight sits in the crowd: the buttons cheer, and a few times a battle {L} throws a Mushroom to your side or {R} a rock at an enemy. Online, player 1's setting. Auto (the default): online battles and battles of three or four players.
+きょうりょくプレイの　バトルで　出ていない　プレイヤーは　かんきゃくせきに　すわります　{L}で　キノコを　{R}で　石を　なげられます　じどう：オンラインの　バトルと　3～4にんの　バトル
 
 In the audience: A, B, X, Y and the D-pad cheer; hold L to throw a gift, R a rock
 かんきゃくせきから：A・B・X・Y・じゅうじボタンで　おうえん　Lを　おしたままで　プレゼント　Rで　いしを　なげる

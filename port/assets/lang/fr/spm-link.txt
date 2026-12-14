@@ -9,8 +9,8 @@ Super Paper Mario
 Link your Super Paper Mario
 Lier votre Super Paper Mario
 
-Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Your games, and Audio > Soundtrack.
-Votre propre Super Paper Mario (un dossier extrait par Dolphin, ou un fichier RVZ ou WIA) pour sa musique ; une fois activé : Jeux et mods > Vos jeux, et Son > Bande-son.
+Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Super Paper Mario, and Audio > Soundtrack.
+Votre propre Super Paper Mario (un dossier extrait par Dolphin, ou un fichier RVZ ou WIA) pour sa musique ; une fois activé : Jeux et mods > Super Paper Mario, et Son > Bande-son.
 
 Super Paper Mario's
 Celle de Super Paper Mario
@@ -94,25 +94,13 @@ Super Paper Mario linked.
 Super Paper Mario lié.
 
 
-# Super Paper Mario's heroes and Pixls (spm_heroes_pc.c, spm_pixls_pc.c; Labs spm_heroes, spm_pixls)
-
-Super Paper Mario's heroes in Play as
-Héros de Super Paper Mario jouables
-
-Play as Mario, Luigi, Peach, Bowser or Mr. L as your own linked Super Paper Mario has them; once on: Games and mods > Your games.
-Jouez Mario, Luigi, Peach, Bowser ou Mr. L tels que votre propre Super Paper Mario lié les a ; ensuite : Jeux et mods > Vos jeux.
+# Super Paper Mario's Pixls (spm_pixls_pc.c; Lab spm_pixls)
 
 Super Paper Mario's Pixls
 Pixies de Super Paper Mario
 
-A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Your games.
-Un Pixie de votre propre Super Paper Mario lié flotte près de Mario, et Tippi se joint aux analyses ; ensuite : Jeux et mods > Vos jeux.
-
-Super Paper Mario hero
-Héros de Super Paper Mario
-
-Play as this hero of your Super Paper Mario. Left and right choose.
-Jouez ce héros de votre Super Paper Mario. Gauche et droite pour choisir.
+A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Super Paper Mario.
+Un Pixie de votre propre Super Paper Mario lié flotte près de Mario, et Tippi se joint aux analyses ; ensuite : Jeux et mods > Super Paper Mario.
 
 Following Pixl
 Pixie qui suit
@@ -126,8 +114,8 @@ Ce Pixie flotte près de Mario hors des combats. Gauche et droite pour choisir.
 Super Paper Mario's Pixls in battle
 Pixies de Super Paper Mario en combat
 
-A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Your games.
-Un Pixie de votre propre Super Paper Mario lié combat à la place d'un partenaire, avec les attaques de ce partenaire ; ensuite : Jeux et mods > Vos jeux.
+A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Super Paper Mario.
+Un Pixie de votre propre Super Paper Mario lié combat à la place d'un partenaire, avec les attaques de ce partenaire ; ensuite : Jeux et mods > Super Paper Mario.
 
 Pixl in battle
 Pixie en combat
@@ -141,8 +129,8 @@ Ce Pixie combat à la place du partenaire indiqué, avec ses attaques. Gauche et
 Super Paper Mario's Pixls as your partners
 Pixies de Super Paper Mario comme partenaires
 
-Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Your games.
-Un Pixie de votre propre Super Paper Mario lié prend la place de chaque partenaire, en exploration et en combat, avec les capacités et les attaques du partenaire ; ensuite : Jeux et mods > Vos jeux.
+Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Super Paper Mario.
+Un Pixie de votre propre Super Paper Mario lié prend la place de chaque partenaire, en exploration et en combat, avec les capacités et les attaques du partenaire ; ensuite : Jeux et mods > Super Paper Mario.
 
 Pixls in the partners' places
 Pixies à la place des partenaires

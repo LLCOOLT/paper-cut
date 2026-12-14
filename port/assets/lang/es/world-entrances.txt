@@ -33,6 +33,15 @@ ENTRADA DE ARTISTAS\nLa Puerta se abría a cada capítulo. Juega uno de nuevo, s
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 ¡Bienvenido al Coliseo! ¿Reservas un combate? ¿La carrera, el ring sin fin, los jefes o un amigo?
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+¡Bienvenido al Coliseo! ¿Reservas un combate? ¿La carrera, el ring sin fin o los jefes?
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+¡Bienvenido al Coliseo! ¿Reservas un combate? ¿La carrera, los jefes o un amigo?
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+¡Bienvenido al Coliseo! ¿Reservas un combate? ¿La carrera o los jefes?
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 JEFE DE INCURSIÓN\nEl gran duelo de la semana: todos contra un jefe. Ven con amigos o en solitario.
 

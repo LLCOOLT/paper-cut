@@ -120,6 +120,131 @@ static int texelAlpha(const PortBoxTex* t, int x, int y) {
     }
 }
 
+static void x565(u32 v, u8* o) {
+    o[0] = (u8)(((v >> 11) & 31) * 255 / 31);
+    o[1] = (u8)(((v >> 5) & 63) * 255 / 63);
+    o[2] = (u8)((v & 31) * 255 / 31);
+    o[3] = 255;
+}
+static void x5a3(u32 v, u8* o) {
+    if (v & 0x8000) {
+        o[0] = (u8)(((v >> 10) & 31) * 255 / 31);
+        o[1] = (u8)(((v >> 5) & 31) * 255 / 31);
+        o[2] = (u8)((v & 31) * 255 / 31);
+        o[3] = 255;
+    } else {
+        o[0] = (u8)(((v >> 8) & 15) * 17);
+        o[1] = (u8)(((v >> 4) & 15) * 17);
+        o[2] = (u8)((v & 15) * 17);
+        o[3] = (u8)a3(v);
+    }
+}
+static void tlutRgba(const PortBoxTex* t, u32 index, u8* o) {
+    u32 v;
+    if (t->tlut == NULL || (int)index >= t->tlutCount) {
+        o[0] = o[1] = o[2] = o[3] = 255;
+        return;
+    }
+    v = be16(t->tlut + 2 * index);
+    switch (t->tlutFormat) {
+    case GX_TL_IA8:
+        o[0] = o[1] = o[2] = (u8)(v & 0xFF);
+        o[3] = (u8)(v >> 8);
+        break;
+    case GX_TL_RGB565:
+        x565(v, o);
+        break;
+    default:
+        x5a3(v, o);
+        break;
+    }
+}
+
+void portBoxTexelRgba(const PortBoxTex* t, int x, int y, u8 out[4]) {
+    int bw, bh, bytes, p;
+    const u8* tile;
+    out[0] = out[1] = out[2] = out[3] = 0;
+    if (t == NULL || t->data == NULL || x < 0 || y < 0 || x >= t->width || y >= t->height) {
+        return;
+    }
+    switch (t->format) {
+    case GX_TF_I4: case GX_TF_C4: case GX_TF_CMPR: bw = 8; bh = 8; bytes = 32; break;
+    case GX_TF_I8: case GX_TF_IA4: case GX_TF_C8: bw = 8; bh = 4; bytes = 32; break;
+    case GX_TF_RGBA8: bw = 4; bh = 4; bytes = 64; break;
+    default: bw = 4; bh = 4; bytes = 32; break;
+    }
+    tile = t->data + (size_t)((y / bh) * ((t->width + bw - 1) / bw) + x / bw) * bytes;
+    p = (y % bh) * bw + x % bw;
+    switch (t->format) {
+    case GX_TF_I4: {
+        const u8 i = (u8)(((p & 1) ? tile[p >> 1] & 15 : tile[p >> 1] >> 4) * 17);
+        out[0] = out[1] = out[2] = out[3] = i;
+        break;
+    }
+    case GX_TF_I8:
+        out[0] = out[1] = out[2] = out[3] = tile[p];
+        break;
+    case GX_TF_IA4:
+        out[0] = out[1] = out[2] = (u8)((tile[p] & 15) * 17);
+        out[3] = (u8)((tile[p] >> 4) * 17);
+        break;
+    case GX_TF_IA8:
+        out[0] = out[1] = out[2] = tile[2 * p + 1];
+        out[3] = tile[2 * p];
+        break;
+    case GX_TF_RGB565:
+        x565(be16(tile + 2 * p), out);
+        break;
+    case GX_TF_RGB5A3:
+        x5a3(be16(tile + 2 * p), out);
+        break;
+    case GX_TF_RGBA8:
+        out[3] = tile[2 * p];
+        out[0] = tile[2 * p + 1];
+        out[1] = tile[32 + 2 * p];
+        out[2] = tile[32 + 2 * p + 1];
+        break;
+    case GX_TF_C4:
+        tlutRgba(t, (p & 1) ? tile[p >> 1] & 15 : tile[p >> 1] >> 4, out);
+        break;
+    case GX_TF_C8:
+        tlutRgba(t, tile[p], out);
+        break;
+    case GX_TF_C14X2:
+        tlutRgba(t, be16(tile + 2 * p) & 0x3FFF, out);
+        break;
+    case GX_TF_CMPR: {
+        const u8* blk = tile + 8 * (((y & 7) >> 2) * 2 + ((x & 7) >> 2));
+        const u32 c0 = be16(blk), c1 = be16(blk + 2);
+        const u32 bits = ((u32)blk[4] << 24) | ((u32)blk[5] << 16) | ((u32)blk[6] << 8) | blk[7];
+        const int j = (y & 3) * 4 + (x & 3);
+        const int k = (int)((bits >> (30 - 2 * j)) & 3);
+        u8 a[4], b[4];
+        int i;
+        x565(c0, a);
+        x565(c1, b);
+        if (k == 0) {
+            out[0] = a[0], out[1] = a[1], out[2] = a[2];
+        } else if (k == 1) {
+            out[0] = b[0], out[1] = b[1], out[2] = b[2];
+        } else if (c0 > c1) {
+            for (i = 0; i < 3; i++) {
+                out[i] = (u8)(k == 2 ? (2 * a[i] + b[i]) / 3 : (a[i] + 2 * b[i]) / 3);
+            }
+        } else if (k == 2) {
+            for (i = 0; i < 3; i++) {
+                out[i] = (u8)((a[i] + b[i]) / 2);
+            }
+        }
+        out[3] = (u8)(c0 <= c1 && k == 3 ? 0 : 255);
+        break;
+    }
+    default:
+        out[0] = out[1] = out[2] = out[3] = 255;
+        break;
+    }
+}
+
 int portBoxTexelAlpha(const PortBoxTex* t, int x, int y) {
     if (t == NULL || t->data == NULL || x < 0 || y < 0 || x >= t->width || y >= t->height) {
         return 0;

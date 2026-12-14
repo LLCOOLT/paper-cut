@@ -5,6 +5,7 @@
 #include "driver/seqdrv.h"
 #include "manager/fontmgr.h"
 #include "mario/mariost.h"
+#include "port/brothers.h"
 #include "port/discover.h"
 #include "port/notes.h"
 #include "port/story_recap.h"
@@ -45,6 +46,9 @@ static const struct {
     {"tip_rogueport", NULL, 2},
     {"tip_scene_skip", NULL, 0},
     {"tip_notes", "Notes from other players: face one and press {A} to read it. Turn them off in Settings: Multiplayer.", 0},
+    {"tip_four_fighters", "Players 3 and 4 fight too: each plays their own partner's turn. Turn it off in Settings: Multiplayer.",
+     1},
+    {"tip_moves_for_all", "3P and 4P: {X} uses your partner's own move. Turn it off in Settings: Multiplayer.", 0},
 };
 
 /* the tip's English text: the paper notes' as they open now (by default the notes' button, 0.5.1's way; with "Read
@@ -52,6 +56,10 @@ static const struct {
 static const char* tipText(int tip) {
     if (tip == PORT_TIP_NOTES && !portNotesReadByA()) {
         return "Notes from other players: {NOTE} reads one. Turn them off in Settings: Multiplayer.";
+    }
+    if (tip == PORT_TIP_FOUR_FIGHTERS && portBrothersOn()) {
+        /* (Brothers mode: player 2 is Luigi, player 3 plays Mario's partner, only player 4 brings their own) */
+        return "4P fights too, with their own partner; 3P plays Mario's partner. Turn it off in Settings: Multiplayer.";
     }
     return kTips[tip].text;
 }
@@ -125,10 +133,14 @@ static int placeUp(int where) {
     if (where == 2) {
         return seq == SEQ_LOAD;
     }
+    if (where == 1) {
+        /* (a battle runs in its own sequence: SEQ_GAME alone never let the battle's tip show, Four fighters') */
+        return gp != NULL && gp->inBattle && (seq == SEQ_BATTLE || seq == SEQ_GAME);
+    }
     if (gp == NULL || seq != SEQ_GAME) {
         return 0;
     }
-    return where == 1 ? gp->inBattle : !gp->inBattle && marioStGetSystemLevel() == 0;
+    return !gp->inBattle && marioStGetSystemLevel() == 0;
 }
 
 void portTipsFrame(void) {

@@ -21,6 +21,21 @@ Dieser Spielstand: Paper Cuts offene Welt, Seed %s
 A partner who joins Mario's party.
 Ein Partner, der sich Marios Team anschließt.
 
+10 Coins
+10 Münzen
+
+Ten coins for Mario's wallet.
+Zehn Münzen für Marios Geldbeutel.
+
+%s Pack
+%s-Paket
+
+The Courage Shells Plenn T. asked for.
+Was der Ladenbesitzer für seinen Auftrag wollte.
+
+The Battle Trunks Jolene asked for.
+Was Jolene für ihren Auftrag wollte.
+
 Paper Mode
 Papier-Modus
 

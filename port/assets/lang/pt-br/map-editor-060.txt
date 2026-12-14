@@ -12,14 +12,14 @@ Clique: colocar ou escolher. Espaço: colocar. N: próximo tipo. [ / ]: escolher
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 Clique: colocar ou escolher. Arrastar: mover. Arrastar com o direito: olhar. WASD: voar. N: próximo tipo. Tab: testar. Esc: salvar e fechar. F1: todos os controles.
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok}: colocar. {north}: próximo tipo. LB / RB: escolher. LB+RB: mover para cá. Back: testar. Start: o painel. {back}: salvar e fechar.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: colocar. {north}: próximo tipo. {LB} / {RB}: escolher. {LB}+{RB}: mover para cá. {VIEW}: testar. {MENU}: o painel. {back}: salvar e fechar.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.
 Toque: colocar ou escolher. Arraste uma coisa: mover. Arraste a sala: olhar. Dois dedos: voar. Ajuda: todos os controles.
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok}: colocar. {north}: próximo tipo. LB / RB: escolher. Direcional: ajustar. R3: girar. L3: no chão. LB+RB: mover para cá. {third}: remover. LB+{east} / LB+{north}: desfazer / refazer. Back: testar. Start: o painel. {back}: salvar e fechar.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: colocar. {north}: próximo tipo. {LB} / {RB}: escolher. Direcional: ajustar. R3: girar. L3: no chão. {LB}+{RB}: mover para cá. {third}: remover. {LB}+{east} / {LB}+{north}: desfazer / refazer. {VIEW}: testar. {MENU}: o painel. {back}: salvar e fechar.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). The panel's buttons do the rest.
 Toque: colocar ou escolher. Arraste uma coisa: mover. Arraste a sala: olhar. Dois dedos: voar (pinça: para frente e para trás). Os botões do painel fazem o resto.

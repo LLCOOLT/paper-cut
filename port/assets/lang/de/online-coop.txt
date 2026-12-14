@@ -29,3 +29,4 @@ Beitritt zum Spiel von %s...
 
 %s went to another room: close the menu to follow.
 %s ist in einen anderen Raum gegangen: Schließe das Menü, um zu folgen.
+

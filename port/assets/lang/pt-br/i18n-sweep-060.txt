@@ -69,8 +69,8 @@ O quarto da Peach
 Peach's rooms in Special places
 As salas da Peach em Lugares especiais
 
-Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; once on: Helpers > Travel and maps.
-As salas da Peach na X-Naut Fortress na lista Lugares especiais do mapa do Diário, jogadas como Peach; depois de ligado: Ajudas > Viagens e mapas.
+Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
+As salas da Peach na X-Naut Fortress na lista Lugares especiais do mapa do Diário, jogadas como Peach; ligar ou desligar: Ajudas > Viagens e mapas.
 
 Peach's rooms: the door to the corridor leads back.
 Salas da Peach: a porta para o corredor leva de volta.
@@ -78,8 +78,8 @@ Salas da Peach: a porta para o corredor leva de volta.
 Remix %d/%d: %s
 Remix %d de %d: %s
 
-Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-A Riverside Station e as salas que só as cenas da história mostram na lista Lugares especiais do mapa do Diário; depois de ligado: Ajudas > Viagens e mapas.
+Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+A Riverside Station e as salas que só as cenas da história mostram na lista Lugares especiais do mapa do Diário; ligar ou desligar: Ajudas > Viagens e mapas.
 
 Saving the scene's textures...
 Salvando as texturas da cena...

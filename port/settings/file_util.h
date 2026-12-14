@@ -159,4 +159,30 @@ inline bool writeAll(const std::string& path, const void* data, size_t size, Syn
   return false;
 }
 
+inline bool writeAll(const std::string& path, const std::string& text, Sync sync = kSync) {
+  return writeAll(path, text.data(), text.size(), sync);
+}
+
+#ifndef PORT_HEADLESS_AP_SDL_H // (the headless Archipelago library's SDL stand-in has no copy: it needs none)
+// from copied over to whole or not at all: to to.tmp (SDL_CopyFile; its size checked against from's), then
+// renamed over to. SDL_CopyFile alone writes to in place: a full disk left it cut short, the old file gone. On
+// false to is as it was and no .tmp is left.
+inline bool copyWhole(const std::string& from, const std::string& to) {
+  const std::string tmp = to + ".tmp";
+  SDL_PathInfo a, b;
+  bool ok = SDL_GetPathInfo(from.c_str(), &a) && SDL_CopyFile(from.c_str(), tmp.c_str());
+  if (ok && (!SDL_GetPathInfo(tmp.c_str(), &b) || b.size != a.size)) {
+    SDL_SetError("the copy of %s came out short", from.c_str());
+    ok = false;
+  }
+  if (ok && SDL_RenamePath(tmp.c_str(), to.c_str())) {
+    return true;
+  }
+  const std::string why = SDL_GetError();
+  SDL_RemovePath(tmp.c_str());
+  SDL_SetError("%s", why.c_str());
+  return false;
+}
+#endif
+
 } // namespace portfile

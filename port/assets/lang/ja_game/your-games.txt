@@ -62,3 +62,14 @@ Dolphinで　ゲームを　みぎクリックして\nConvert File...を　え�
 
 Pick the folder Dolphin extracted (it has files and sys in it), or an RVZ or WIA file.
 Dolphinで　とりだした　フォルダか\nRVZか　WIAの　ファイルを　えらんで　ください
+
+# Games and mods' second Paper Mario 64 page (settings_layout.cpp)
+PM64: foes and more
+PM64：てきと　ほか
+
+# the Games and mods strip's short names (pause_settings_aurora.c kStripAs)
+Games
+ゲーム
+
+PM64 foes
+PM64　てき

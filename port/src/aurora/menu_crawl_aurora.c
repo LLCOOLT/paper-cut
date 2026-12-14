@@ -1,4 +1,5 @@
 /* Tests: the port's menus walked through by themselves (port/include/port/menu_crawl.h). */
+#include "port/mem_guard.h"
 #include "port/menu_crawl.h"
 #include "port/platform.h"
 #include "port/text_fit.h"
@@ -79,6 +80,7 @@ void portMenuCrawlDone(void) {
         sEnding = 30; /* (the last picture written first) */
     } else if (--sEnding <= 0) {
         fflush(stdout);
+        portMemGuardQuit(); /* (the memory guard's record and the run's peak: a clean end) */
         _Exit(0); /* (no clean-up: the renderer's threads still run) */
     }
 }

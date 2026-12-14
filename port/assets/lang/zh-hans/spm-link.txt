@@ -1,6 +1,6 @@
 # DRAFT, review: pending. Machine-assisted Simplified Chinese for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, zh-hans/GLOSSARY.md).
 # Link your Super Paper Mario (port/settings/features/spm_link.cpp, port/src/common/spm_pc.c, wii_disc_pc.c, music.cpp; a Lab, spm_link)
-# Super Paper Mario's heroes and Pixls (spm_heroes_pc.c, spm_pixls_pc.c; Labs spm_heroes, spm_pixls)
+# Super Paper Mario's Pixls (spm_pixls_pc.c; Lab spm_pixls)
 # Super Paper Mario's Pixls in battle (spm_pixl_party_pc.c; Lab spm_pixl_partners)
 # Super Paper Mario's Pixls as your partners (spm_pixl_party_pc.c; Lab spm_pixl_party)
 
@@ -13,8 +13,8 @@ Super Paper Mario
 Link your Super Paper Mario
 连接你的Super Paper Mario
 
-Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Your games, and Audio > Soundtrack.
-你自己的Super Paper Mario（Dolphin提取的文件夹，或RVZ、WIA文件），用于它的音乐；开启后：游戏与模组 > 你的游戏，以及声音 > 配乐。
+Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Super Paper Mario, and Audio > Soundtrack.
+你自己的Super Paper Mario（Dolphin提取的文件夹，或RVZ、WIA文件），用于它的音乐；开启后：游戏与模组 > Super Paper Mario，以及声音 > 配乐。
 
 Super Paper Mario's
 Super Paper Mario的
@@ -97,23 +97,11 @@ Its music plays in the field and in battle (also Audio > Soundtrack).
 Super Paper Mario linked.
 已连接Super Paper Mario。
 
-Super Paper Mario's heroes in Play as
-扮演中的Super Paper Mario英雄
-
-Play as Mario, Luigi, Peach, Bowser or Mr. L as your own linked Super Paper Mario has them; once on: Games and mods > Your games.
-扮演你连接的Super Paper Mario中的马力欧、路易吉、碧姬、酷霸王或Mr. L；开启后：游戏与模组 > 你的游戏。
-
 Super Paper Mario's Pixls
 Super Paper Mario的Pixl
 
-A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Your games.
-你连接的Super Paper Mario中的一个Pixl飘在马力欧身边，Tippi也会参与 Tattle ；开启后：游戏与模组 > 你的游戏。
-
-Super Paper Mario hero
-Super Paper Mario英雄
-
-Play as this hero of your Super Paper Mario. Left and right choose.
-扮演你的Super Paper Mario中的这位英雄。左右键选择。
+A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Super Paper Mario.
+你连接的Super Paper Mario中的一个Pixl飘在马力欧身边，Tippi也会参与 Tattle ；开启后：游戏与模组 > Super Paper Mario。
 
 Following Pixl
 跟随的Pixl
@@ -124,8 +112,8 @@ This Pixl floats beside Mario in the field. Left and right choose.
 Super Paper Mario's Pixls in battle
 战斗中的Super Paper Mario Pixl
 
-A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Your games.
-你连接的Super Paper Mario中的一个Pixl代替同伴战斗，使用该同伴的招式；开启后：游戏与模组 > 你的游戏。
+A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Super Paper Mario.
+你连接的Super Paper Mario中的一个Pixl代替同伴战斗，使用该同伴的招式；开启后：游戏与模组 > Super Paper Mario。
 
 Pixl in battle
 战斗中的Pixl
@@ -136,8 +124,8 @@ This Pixl fights in the place of the partner shown, with that partner's moves. L
 Super Paper Mario's Pixls as your partners
 Super Paper Mario的Pixl作为同伴
 
-Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Your games.
-每位同伴的位置由你连接的Super Paper Mario中的一个Pixl取代，在场上和战斗中都是，使用同伴自己的能力和招式；开启后：游戏与模组 > 你的游戏。
+Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Super Paper Mario.
+每位同伴的位置由你连接的Super Paper Mario中的一个Pixl取代，在场上和战斗中都是，使用同伴自己的能力和招式；开启后：游戏与模组 > Super Paper Mario。
 
 Pixls in the partners' places
 Pixl取代同伴

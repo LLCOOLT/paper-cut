@@ -31,6 +31,7 @@
  * story beats, and the chapter's Star Pieces and Shine Sprites to find again
  * (found ones ink the card; the pouch's counts and the file's flags are put
  * back). Records: <user>/chapter_records.txt, this computer's. */
+#include "port/boards.h"
 #include "port/companion_menu.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
@@ -59,6 +60,7 @@
 #include <demo/DEMOPad.h>
 #include <dolphin/pad.h>
 
+#include "port/run_clock.h"
 #include <SDL3/SDL_timer.h>
 #include <limits.h>
 #include <stdio.h>
@@ -524,6 +526,17 @@ static void stageKit(int chapter) {
     }
 }
 
+int portChapterStageKitFor(int chapter) {
+    if (chapter < 1) {
+        chapter = 1;
+    }
+    if (chapter > PORT_CHAPTERS) {
+        chapter = PORT_CHAPTERS;
+    }
+    stageKit(chapter);
+    return kKit[chapter].level;
+}
+
 /* --- v1's state kept and put back --- */
 
 static void snapPath(char* out, size_t size, int slot) {
@@ -563,7 +576,7 @@ unsigned long long portChapterElapsed(void) {
     if (sActive && sV2) {
         return (unsigned long long)sFrames * 1000ull / 60ull; /* (v2: game frames, as the records count) */
     }
-    return sActive ? SDL_GetTicks() - sStartedAt : 0;
+    return sActive ? portRunClockMs() - sStartedAt : 0;
 }
 
 int portChapterLastResult(int* chapter, unsigned long long* ms) {
@@ -704,7 +717,7 @@ static void startNow(int chapter, int kit) {
         portRunStatsBegin(); /* (the results screen's Battles page: this replay's fights) */
     }
     sActive = chapter;
-    sStartedAt = SDL_GetTicks();
+    sStartedAt = portRunClockMs();
     writeSnap();
     snprintf(bero, sizeof(bero), "stg_%d", chapter);
     printf("[chapters] chapter %d again from %s (story %d)%s\n", chapter, sSnap.returnMap, (int)kEnd[chapter - 1],
@@ -850,7 +863,7 @@ static void endNow(int done) {
     removeSnap(slotNow());
     if (done) {
         sResultChapter = chapter;
-        sResultMs = SDL_GetTicks() - sStartedAt;
+        sResultMs = portRunClockMs() - sStartedAt;
     } else {
         sResultChapter = 0;
         sResultMs = 0;
@@ -907,7 +920,7 @@ static void fileLoaded(void) {
     sFrames = 0;
     sSplitN = 0;
     sSplitDelta = INT_MIN;
-    sStartedAt = SDL_GetTicks();
+    sStartedAt = portRunClockMs();
     printf("[chapters] a save made during chapter %d's replay: it goes on\n", s.chapter);
     fflush(stdout);
 }
@@ -1006,7 +1019,9 @@ void portChaptersFrame(void) {
 
 /* --- the Playbill: a page of the Start menu per chapter (the game's own window, font and icons) ----------- */
 
-enum { ROW_KIT, ROW_START, ROWS };
+/* (Race shows only with Chapter boards on; the Clock row, its own setting: it hides the clock over a replay, which
+   keeps counting: the records and the results are the same. Rows are by position; rowId() says which is which.) */
+enum { ROW_KIT, ROW_START, ROW_RACE, ROW_CLOCK, ROWS };
 static int sPage = 1;  /* the chapter shown */
 static int sRow = ROW_START;
 static char sHelp[512];
@@ -1038,11 +1053,36 @@ static const char* const kStampName[PORT_CHAPTER_STAMPS] = {
     "Curtain call", "Star Pieces", "Shine Sprites", "No Game Over", "Stage kit", "Encore",
 };
 
-/* the page's layout, from its origin (the panel's middle top is y + 144, its foot y - 126) */
+/* the Playbill's third row, Race the best ghost: with Chapter boards on and ghost races
+   (port/include/port/side_jobs.h) */
+static int raceRow(void) {
+    const int* v = portSettingsFind("chapter_boards");
+    return (v == NULL || *v != 0) && portLabOn("ghost_races");
+}
+static int rowsNow(void) {
+    return raceRow() ? ROWS : ROWS - 1;
+}
+/* the row at a position: without the race row the clock's takes its place */
+static int rowId(int r) {
+    return r >= ROW_RACE && !raceRow() ? ROW_CLOCK : r;
+}
+/* the Replay clock setting (settings_layout / side_jobs.cpp): shown unless it is 0 */
+static int clockShown(void) {
+    const int* v = portSettingsFind("chapter_clock");
+    return v == NULL || *v != 0;
+}
+
+/* the replay clock shown over play (the Replay clock setting; it counts either way) */
+int portChapterClockShown(void) {
+    return clockShown();
+}
+
+/* the page's layout, from its origin (the panel's middle top is y + 144, its foot y - 126); three rows sit closer,
+   inside the same foot */
 #define PB_ROW_X (-250.0f)
 #define PB_ROW_W 500.0f
-#define PB_ROW_H 24.0f
-#define PB_ROW_Y(r) (-70.0f - (r) * 28.0f) /* a row's top */
+#define PB_ROW_H (rowsNow() > ROW_RACE ? 16.0f : 20.0f)
+#define PB_ROW_Y(r) (rowsNow() > ROW_RACE ? -58.0f - (r) * 17.0f : -62.0f - (r) * 22.0f) /* a row's top */
 #define PB_ARROW_W 34.0f
 #define PB_ARROW_Y 140.0f
 
@@ -1075,6 +1115,37 @@ static void playbillOpen(int chapter) {
 
 /* A on a row (or a click on the row chosen): the kit turns, the curtain rises (-2: the whole menu closes) */
 static int act(int row, int dir) {
+    row = rowId(row);
+    if (row == ROW_CLOCK) {
+        const int now = clockShown() ? 0 : 1;
+        char value[4];
+        snprintf(value, sizeof(value), "%d", now);
+        portSettingsSetKey("chapter_clock", value);
+        psndSFXOn((const char*)PORT_UI_SFX_MOVE);
+        printf("[chapters] Playbill: replay clock %s\n", now ? "shown" : "hidden");
+        fflush(stdout);
+        (void)dir;
+        return 0;
+    }
+    if (row == ROW_RACE) {
+        const char* why = NULL;
+        if (gPortCompanionMenu) {
+            sSaid = "Race from the game's own Start menu.";
+            psndSFXOn((const char*)PORT_UI_SFX_CANT);
+            return 0;
+        }
+        if (!portBoardsRaceBest(PORT_BOARD_CHAPTER_1 + sPage - 1, &why)) {
+            sSaid = why;
+            psndSFXOn((const char*)PORT_UI_SFX_CANT);
+            return 0;
+        }
+        sSaid = "Fetching the board's best run... The race starts as it arrives.";
+        psndSFXOn((const char*)PORT_UI_SFX_OK);
+        printf("[chapters] Playbill: chapter %d, racing the board's best ghost\n", sPage);
+        fflush(stdout);
+        (void)dir;
+        return 0;
+    }
     if (row == ROW_KIT) {
         portChapterSetKit(sKit == PORT_CHAPTER_KIT_FILE ? PORT_CHAPTER_KIT_STAGE : PORT_CHAPTER_KIT_FILE);
         psndSFXOn((const char*)PORT_UI_SFX_MOVE);
@@ -1116,7 +1187,7 @@ static int pointer(void) {
             return 0;
         }
     }
-    for (r = 0; r < ROWS; r++) {
+    for (r = 0; r < rowsNow(); r++) {
         rowBox(r, &x, &y, &w, &h);
         if (gx >= x && gx < x + w && gy <= y && gy > y - h) {
             if (r == sRow) {
@@ -1142,13 +1213,13 @@ static int playbillMain(WindowWork* wp) {
     if (wp->buttonTrg & (PAD_TRIGGER_L | PAD_TRIGGER_R)) {
         turn((wp->buttonTrg & PAD_TRIGGER_L) ? -1 : 1);
     } else if (wp->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)) {
-        if (sRow == ROW_KIT) {
-            act(ROW_KIT, (wp->dirRep & DEMO_STICK_LEFT) ? -1 : 1);
+        if (sRow == ROW_KIT || rowId(sRow) == ROW_CLOCK) {
+            act(sRow, (wp->dirRep & DEMO_STICK_LEFT) ? -1 : 1);
         } else {
             turn((wp->dirRep & DEMO_STICK_LEFT) ? -1 : 1);
         }
     } else if (wp->dirRep & (DEMO_STICK_UP | DEMO_STICK_DOWN)) {
-        sRow = (sRow + 1) % ROWS;
+        sRow = (sRow + ((wp->dirRep & DEMO_STICK_UP) ? rowsNow() - 1 : 1)) % rowsNow();
         psndSFXOn((const char*)PORT_UI_SFX_MOVE);
     } else if (wp->buttonTrg & PAD_BUTTON_A) {
         if ((ret = act(sRow, 0)) != 0) {
@@ -1164,6 +1235,14 @@ static int playbillMain(WindowWork* wp) {
 
 static void say(float x, float y, float scale, unsigned rgba, int flags, float width, const char* text) {
     portUiText(x, y, scale, rgba, flags | PORT_UI_SQUEEZE, width, text);
+}
+
+#define PB_TEXT 0.6f /* the bill's smallest text: the game's smallest menu text */
+
+/* the game's own left or right arrow (the Journal map's), its middle at (x, y) */
+static void sideArrow(WindowWork* wp, int right, float x, float y) {
+    winTexInit(*wp->res->data);
+    winTexSet(right ? 0xBC : 0xBB, (Vec){x, y, 0.0f}, (Vec){0.7f, 0.7f, 1.0f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
 }
 
 /* a record line in the bill's left column (x-250 to x-90): its value at the right, whole up to 100 wide, its name
@@ -1199,8 +1278,7 @@ static void playbillDisp(WindowWork* wp, float x, float y) {
     for (i = 0; i < 2; i++) {
         arrowBox(i, &bx, &by, &bw, &bh);
         portUiKey(bx, by, bw, bh, 0, 0xFF);
-        say(bx + bw / 2.0f, by - 4.0f, 0.7f, PORT_UI_INK, PORT_UI_CENTRE, bw, portTrGame(i ? ">" : "<")); /* (the
-                                                                     font's look-alike: the fonts have no < >) */
+        sideArrow(wp, i, bx + bw / 2.0f, by - bh / 2.0f);
     }
     /* (short of the Crystal Star at x+196: long names ran under it, it/fr) */
     say(x, y + 136.0f, 0.72f, PORT_UI_HEAD, PORT_UI_CENTRE, 344.0f, portTrGame(kNames[c]));
@@ -1226,52 +1304,71 @@ static void playbillDisp(WindowWork* wp, float x, float y) {
             } else {
                 snprintf(line, sizeof(line), "-");
             }
-            say(sx, sy - 54.0f, 0.5f, on ? PORT_UI_GOOD : PORT_UI_DIM, PORT_UI_CENTRE, 84.0f, line);
+            say(sx, sy - 54.0f, PB_TEXT, on ? PORT_UI_GOOD : PORT_UI_DIM, PORT_UI_CENTRE, 84.0f, line);
         } else {
-            say(sx, sy - 54.0f, 0.5f, on ? PORT_UI_GOOD : PORT_UI_DIM, PORT_UI_CENTRE, 76.0f,
+            say(sx, sy - 54.0f, PB_TEXT, on ? PORT_UI_GOOD : PORT_UI_DIM, PORT_UI_CENTRE, 76.0f,
                 portTrGame(kStampName[i])); /* (76 of the 90 apart: neighbours' names touched, de/fr) */
         }
     }
-    /* the records: best times on each kit, the kit chosen's best splits */
+    /* the records: best times on each kit (the left side), the kit chosen's best splits (the right), every line at
+       the game's smallest menu text (at 0.5 they were ~8 px on a phone) */
     {
-        const float ly = y + 4.0f;
+        const float ly = y + 12.0f;
         char none[48];
         snprintf(none, sizeof(none), "%s", portTrGame("none yet"));
         portChapterClock(rf->best, clock, sizeof(clock));
         snprintf(line, sizeof(line), "%s", portTrGame("This file's Mario"));
-        recordPair(x, ly, 0.52f, PORT_UI_HEAD, line, PORT_UI_INK, rf->best ? clock : none);
+        recordPair(x, ly, PB_TEXT, PORT_UI_HEAD, line, PORT_UI_INK, rf->best ? clock : none);
         portChapterClock(rs->best, clock, sizeof(clock));
-        recordPair(x, ly - 18.0f, 0.52f, PORT_UI_HEAD, portTrGame("Stage kit"), PORT_UI_INK, rs->best ? clock : none);
+        recordPair(x, ly - 17.0f, PB_TEXT, PORT_UI_HEAD, portTrGame("Stage kit"), PORT_UI_INK,
+                   rs->best ? clock : none);
         snprintf(line, sizeof(line), "%s",
                  portUiGameFormat("Par %d:%02d:00", kKit[c].parMinutes / 60, kKit[c].parMinutes % 60));
         {
             char played[64];
             snprintf(played, sizeof(played), "%s", portUiGameFormat("Played %d", rf->clears + rs->clears));
-            recordPair(x, ly - 36.0f, 0.5f, PORT_UI_DIM, line, PORT_UI_DIM, played);
+            recordPair(x, ly - 34.0f, PB_TEXT, PORT_UI_DIM, line, PORT_UI_DIM, played);
         }
         for (i = 0; i < SPLITS && kSplits[c][i].name != NULL; i++) {
-            const float sy2 = ly + 2.0f - i * 13.0f;
-            say(x - 60.0f, sy2, 0.5f, PORT_UI_INK, PORT_UI_LEFT, 200.0f, portTrGame(kSplits[c][i].name));
+            const float sy2 = ly - i * 15.0f;
+            say(x - 60.0f, sy2, PB_TEXT, PORT_UI_INK, PORT_UI_LEFT, 205.0f, portTrGame(kSplits[c][i].name));
             if (rk->best && rk->splits[i]) {
                 portChapterClock(rk->splits[i], clock, sizeof(clock));
             } else {
                 snprintf(clock, sizeof(clock), "-");
             }
-            say(x + 250.0f, sy2, 0.5f, PORT_UI_DIM, PORT_UI_RIGHT, 100.0f, clock);
+            say(x + 250.0f, sy2, PB_TEXT, PORT_UI_DIM, PORT_UI_RIGHT, 100.0f, clock);
         }
     }
-    /* the rows: the kit and the start */
-    for (i = 0; i < ROWS; i++) {
+    /* the rows: the kit, the start and the race */
+    if (sRow >= rowsNow()) {
+        sRow = ROW_START;
+    }
+    for (i = 0; i < rowsNow(); i++) {
         rowBox(i, &bx, &by, &bw, &bh);
         portUiKey(bx, by, bw, bh, i == sRow, 0xFF);
         if (i == ROW_KIT) {
-            char left[8], right[8], name[96], head[48];
-            snprintf(left, sizeof(left), "%s", portTrGame("<"));
-            snprintf(right, sizeof(right), "%s", portTrGame(">"));
-            snprintf(head, sizeof(head), "%s", portTrGame("Kit"));
+            /* "Kit:", then the kit between the game's own left and right arrows (they were typed "<<  >>") */
+            char name[96], head[48];
+            float hx, nw;
+            snprintf(head, sizeof(head), "%s:", portTrGame("Kit"));
             snprintf(name, sizeof(name), "%s",
                      portTrGame(kit == PORT_CHAPTER_KIT_STAGE ? "Stage kit" : "This file's Mario"));
-            snprintf(line, sizeof(line), "%s:  %s %s %s", head, left, name, right);
+            say(bx + 12.0f, by - 4.0f, 0.6f, PORT_UI_INK, PORT_UI_LEFT, 120.0f, head);
+            hx = bx + 12.0f + portUiTextWidth(head, 0.6f) + 12.0f;
+            nw = portUiTextWidth(name, 0.6f);
+            if (nw > bw - (hx - bx) - 48.0f) {
+                nw = bw - (hx - bx) - 48.0f;
+            }
+            sideArrow(wp, 0, hx + 6.0f, by - bh / 2.0f);
+            say(hx + 18.0f, by - 4.0f, 0.6f, PORT_UI_INK, PORT_UI_LEFT, nw, name);
+            sideArrow(wp, 1, hx + 18.0f + nw + 12.0f, by - bh / 2.0f);
+            continue;
+        } else if (rowId(i) == ROW_CLOCK) {
+            snprintf(line, sizeof(line), "%s: %s", portTrGame("Replay clock"),
+                     portTrGame(clockShown() ? "Shown" : "Hidden"));
+        } else if (i == ROW_RACE) {
+            snprintf(line, sizeof(line), "%s", portTrGame("Race the best ghost"));
         } else {
             snprintf(line, sizeof(line), "%s", portTrGame("Raise the curtain"));
         }
@@ -1282,6 +1379,13 @@ static void playbillDisp(WindowWork* wp, float x, float y) {
 static const char* playbillHelp(void) {
     const char* text =
         sSaid != NULL ? sSaid
+        : rowId(sRow) == ROW_CLOCK
+            ? "The clock and the split times over a replay, shown or hidden. It keeps counting: records and the results "
+              "are the same."
+        : sRow == ROW_RACE
+            ? (portBoardsRaceSaid() != NULL ? portBoardsRaceSaid()
+                                            : "Race the ghost of the best run on this chapter's leaderboard, on the "
+                                              "Stage kit. The game starts again from that run's start.")
         : sRow == ROW_KIT
             ? (sKit == PORT_CHAPTER_KIT_STAGE
                    ? "The Stage kit: the level, boots, hammer, items and badges of a first playthrough at this "
@@ -1306,8 +1410,10 @@ int portChapterPlaybillRowAt(const char* name, float* gx, float* gy) {
     }
     if (strcmp(name, "Next") == 0 || strcmp(name, "Previous") == 0) {
         arrowBox(name[0] == 'N', &x, &y, &w, &h);
-    } else if (strcmp(name, "Kit") == 0 || strcmp(name, "Start") == 0) {
-        rowBox(name[0] == 'K' ? ROW_KIT : ROW_START, &x, &y, &w, &h);
+    } else if (strcmp(name, "Kit") == 0 || strcmp(name, "Start") == 0 || strcmp(name, "Race") == 0 ||
+               strcmp(name, "Clock") == 0) {
+        rowBox(name[0] == 'K' ? ROW_KIT : name[0] == 'R' ? ROW_RACE : name[0] == 'C' ? (raceRow() ? ROW_CLOCK : ROW_RACE) : ROW_START,
+               &x, &y, &w, &h);
     } else {
         return 0;
     }

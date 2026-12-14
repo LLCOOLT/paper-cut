@@ -54,11 +54,8 @@ Scegli la cartella estratta da Dolphin (contiene files e sys) o un file RVZ o WI
 Found %s: a plain disc image, which can't be used as it is.
 Trovato %s: un'immagine disco semplice, che non si può usare così com'è.
 
-Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
-Mario, Luigi, Peach, Bowser e Mr. L: scegline uno in Gioca come
-
-With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
-Con i Pixl al posto dei compagni, ogni Pixl usa le abilità sul campo e le mosse di quel compagno.
+With the Pixls in the partners' places, each Pixl has abilities of its own. Its moves are set under Pixl moves.
+Con i Pixl al posto dei compagni, ogni Pixl ha abilità proprie. Le sue mosse si scelgono in Mosse dei Pixl.
 
 An RVZ or WIA file, or a folder named spm_disc, in one of these is listed above to link:
 Un file RVZ o WIA, o una cartella chiamata spm_disc, in una di queste cartelle compare qui sopra da collegare:
@@ -158,3 +155,14 @@ Stanze del remake
 
 This is a folder inside the remake's files. Pick the folder above it: the one with sound, ui, character and map in it.
 Questa è una cartella dentro i file del remake. Scegli la cartella sopra: quella che contiene sound, ui, character e map.
+
+# Games and mods' second Paper Mario 64 page (settings_layout.cpp)
+PM64: foes and more
+PM64: nemici e altro
+
+# the Games and mods strip's short names (pause_settings_aurora.c kStripAs)
+Games
+Giochi
+
+PM64 foes
+PM64 nemici

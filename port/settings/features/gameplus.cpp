@@ -4,12 +4,14 @@
 #include "port/bindings.h"
 #include "port/labs.h"
 #include "port/brothers.h"
+#include "port/superluigi.h"
 #include "port/gameplus.h"
 #include "port/mem_guard.h"
 #include "port/fast_travel.h"
 #include "port/companion_menu.h"
 #include "port/pause_forms.h"
 #include "port/settings.h"
+#include "port/statesync.h"
 #include "port/tr.h"
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -27,12 +29,10 @@ constexpr unsigned kPlay = PORT_SETTING_CHANGES_PLAY;
 constexpr unsigned kSaves = PORT_SETTING_CHANGES_PLAY | PORT_SETTING_CHANGES_SAVES;
 constexpr const char* kTab = "Enhancements";
 
-// Play as's picks (the setting playable_luigi: 0 Mario .. 6 Vivian) and the Labs the partner picks are behind
-// (port/include/port/labs.h): the list offers Mario, Luigi, Peach, Bowser and each partner whose Lab is on, and
-// nothing else (a saved pick whose Lab is off plays as Mario, luigi_pc.c, and shows as Mario here)
-const char* const kPlayAs[] = {"Mario", "Luigi", "Peach", "Bowser", "Goombella", "Yoshi", "Vivian"};
-const char* const kPlayAsLab[] = {nullptr, nullptr, nullptr, nullptr, "goombella", "yoshi_pick", "vivian_pick"};
-constexpr int kPlayAsCount = 7;
+// Play as's picks (the setting playable_luigi: 0 Mario .. 3 Bowser; a value past them plays as Mario, luigi_pc.c,
+// and shows as Mario here)
+const char* const kPlayAs[] = {"Mario", "Luigi", "Peach", "Bowser"};
+constexpr int kPlayAsCount = 4;
 int sOffered[kPlayAsCount];
 const char* sOfferedNames[kPlayAsCount];
 int sOfferedCount = 0;
@@ -40,10 +40,8 @@ int sOfferedCount = 0;
 int playAsOffer() {
   int n = 0;
   for (int i = 0; i < kPlayAsCount; i++) {
-    if (kPlayAsLab[i] == nullptr || portLabOn(kPlayAsLab[i])) {
-      sOffered[n] = i;
-      sOfferedNames[n++] = kPlayAs[i];
-    }
+    sOffered[n] = i;
+    sOfferedNames[n++] = kPlayAs[i];
   }
   if (n != sOfferedCount) {
     sOfferedCount = n;
@@ -263,7 +261,7 @@ struct Register {
                           "Long repeated scenes go fast or straight to their end: Crystal Star fanfares, cooking, "
                           "Glitz Pit matches, tickets, inn rests, upgrades, ship and train trips and more. Seen "
                           "only: once you've seen them on this file. Always: the first time too. You still get "
-                          "everything they give. To skip any scene by hand: Helpers, Skip any scene.",
+                          "everything they give.",
                           0, "skip_scenes", kSkip, 3,
                           "skip cutscene scene crystal star cooking zess inn charm ship train boss prologue always");
     static const char* const kRogueport[] = {"Off", "Offer", "Always"};
@@ -304,8 +302,8 @@ struct Register {
                           "A lost match costs no rank, and a match's bonus condition stays at the top of the screen.",
                           kPlay, "glitz_pit_kind", "glitz pit rank lose condition rule");
     /* (the key is still playable_luigi: 1 was Luigi when this was a toggle). Its own row stays declared but is
-     * never shown: the row people see is "play_as", the picks offered (kPlayAs above: those whose Lab is off
-     * aren't in the list, so it has no gaps), written into playable_luigi */
+     * never shown: the row people see is "play_as", the picks offered (kPlayAs above), written into
+     * playable_luigi */
     portSettingsAddChoice(kTab, "Play as",
                           "Who takes Mario's place, with Mario's moves, in the field, battles, menus and scenes; "
                           "the text calls them by their name. Bowser breathes fire for the hammer and has Fire Breath in "
@@ -316,14 +314,13 @@ struct Register {
                             "the text calls them by their name. Bowser breathes fire for the hammer and has Fire Breath in "
                             "battle. Saves are not changed.",
                             0, "play_as", playAsGet, playAsSet, kPlayAs, 4,
-                            "play as character luigi peach bowser koopa princess mario green brother goombella partner "
-                            "yoshi vivian");
+                            "play as character luigi peach bowser koopa princess mario green brother");
     portSettingsAddToggle(kTab, "Luigi's higher jump",
                           "While Luigi is picked, his jump goes a little higher and hangs a little longer at the "
                           "top, as in his own games. Battles are unchanged.",
                           kPlay, "luigi_high_jump", "luigi jump higher float hang air");
     portSettingsSetShown("luigi_high_jump", [] { return portGameplus("playable_luigi") == 1 ? 1 : 0; });
-    // the picks offered follow the Labs (asked as the row shows)
+    // (the picks offered, set as the row shows)
     portSettingsSetShown("playable_luigi", [] { return 0; });
     portSettingsSetShown("play_as", [] {
       playAsOffer();
@@ -342,8 +339,8 @@ struct Register {
     static const char* const kStatCaps[] = {"Original: 200 HP, 200 FP, 99 BP", "Doubled: 400 HP, 400 FP, 198 BP",
                                             "Up to 999"};
     portSettingsAddChoice(kTab, "Stat caps",
-                          "How high level-ups can raise Mario's HP, FP and BP; with Level sync "
-                          "on, enemies grow to match. Changes saves; a copy for Dolphin or a "
+                          "How high level-ups can raise Mario's HP, FP and BP; with Enemies match "
+                          "your level on, enemies grow to match. Changes saves; a copy for Dolphin or a "
                           "GameCube keeps the original caps.",
                           kSaves, "stat_caps", kStatCaps, 3,
                           "stat caps max hp fp bp level up limit 200 99 999 new game plus ng+");
@@ -375,12 +372,20 @@ struct Register {
                           "Wider Guard and Superguard windows, or every attack guarded for you (a Superguard is "
                           "still up to you).",
                           kPlay, "ac_guard_assist", kAssist, 4, "action command assist guard superguard auto");
+    // (one switch for every team-attack style command: bros_attacks_pc.c's beats, the PM64 partners' moves)
+    portSettingsAddToggle("Accessibility", "Faster action commands",
+                          "Bros. Attacks, team attacks and the PM64 partners' moves at a quicker pace: less time to "
+                          "see each press coming and tighter windows. Off, they keep a pace made for people.",
+                          kPlay, "ac_fast_timing", "action command fast faster quick tight team bros attack timing");
+    portSettingsSetInside("Faster action commands", "Action commands: attacks"); // (inside its panel: 8 rows a page)
   }
 } sRegister;
 
 } // namespace
 
 extern "C" const char* portRemakeVivianWhyLocked(const int* value); // (remake_vivian.cpp)
+extern "C" const char* portRemakeTextLangWhyLocked(const int* value); // (remake_text_lang.cpp)
+extern "C" const char* portEuTextWhyLocked(const int* value);         // (eu_text.cpp)
 extern "C" const char* portRemakeLookWhyLocked(const int* value);   // (remake_look.cpp)
 extern "C" const char* portPixlsWhyLocked(const int* value);        // (pixls.cpp)
 
@@ -391,8 +396,29 @@ extern "C" const char* portSettingWhyLocked(const int* value) {
       portBrothersSetting()) {
     return "Not while Brothers mode is on.";
   }
+  // (Play as is free whatever Luigi's partners is: 0.7.0's own set dropped the "Luigi & his partners" lock)
+  // Luigi's partners on a release whose models differ from the ones their animations fit (luigi_model_pc.c)
+  if (value != nullptr && (value == portSettingsFind("luigi_partners") || value == portSettingsChoiceOfValue("luigi_partners")) &&
+      !portLuigiFriendsFit()) {
+    return "Unavailable: this release's models for them differ from the ones their animations were made for.";
+  }
+  // Brothers mode (and Luigi beside Mario or in the partner's place) while a guest playing together: the host's
+  // world's, the same in every game of the room (online_local.h's session rules); said, never a change ignored
+  if (value != nullptr && portStateSyncCoopGuest() &&
+      (value == portSettingsFind("brothers_mode") || value == portSettingsFind("brothers_luigi_partner") ||
+       value == portSettingsChoiceOfValue("brothers_mode_choice"))) {
+    return "Online, the host's world decides: only the host can change Brothers mode.";
+  }
   // Vivian's lines as in the remake: greyed until a remake is linked (remake_vivian.cpp)
   if (const char* why = portRemakeVivianWhyLocked(value)) {
+    return why;
+  }
+  // Text from the remake: greyed until a remake is linked (remake_text_lang.cpp)
+  if (const char* why = portRemakeTextLangWhyLocked(value)) {
+    return why;
+  }
+  // European text fixes: greyed until a European disc is in the library (eu_text.cpp)
+  if (const char* why = portEuTextWhyLocked(value)) {
     return why;
   }
   // the Remake look: greyed until a remake is linked too (remake_look.cpp)

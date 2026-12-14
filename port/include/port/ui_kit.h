@@ -47,6 +47,14 @@ void portUiSfx(int id);
 #define PORT_UI_HEAD 0x505050FFu   /* a box's heading */
 /* a partner's face (the battle menu's icon; partner 1 Goombella .. 7 Ms. Mowz), -1 for another */
 int portUiPartnerIcon(int partner);
+/* the field HUD's own pictures (statuswindow.c): PORT_UI_HUD_MARIO Mario's face, _HP the HP banner's red, _FP_ICON
+ * the FP flower, _FP the FP banner's orange; a partner's HUD face by the party's ids (1 Goombella .. 7 Ms. Mowz) */
+#define PORT_UI_HUD_MARIO 0
+#define PORT_UI_HUD_HP 1
+#define PORT_UI_HUD_FP_ICON 2
+#define PORT_UI_HUD_FP 3
+int portUiHudIcon(int which);
+int portUiHudPartnerIcon(int partner);
 /* the battle prompts' picture of a button (PAD_BUTTON_A...; the stick: 0x10000 up, 0x20000 down, 0x40000 left, 0x80000 right), pressed (a stick: tilted) or not */
 int portUiPadIcon(int button, int pressed);
 /* a colour's alpha multiplied by a (0..1): a fading window or text */
@@ -293,6 +301,8 @@ int portUiNoticeRect(const char* id, float out[4]);
 int portUiDialogCovers(float x0, float y0, float x1, float y1);
 /* A notice with an icon (the game's icon id) left of its text, as the game's "got" windows. */
 void portUiPostNoticeIcon(const char* id, int at, int flags, int icon, const char* text);
+/* A notice whose window is tinted rgba instead of the paper's white (the randomizer's finds, port/rando_seeds.h) */
+void portUiPostNoticeTint(const char* id, int at, int flags, unsigned rgba, const char* text);
 /* A window of the group id, opening as a whole; and text, drawn when it stands still (2D units). Its kind is
  * the kit's choice (a menu's when the group has a title tab, else PORT_UI_WIN_AUTO's), or said with ...Kind. */
 void portUiPostWindow(const char* id, float x, float y, float w, float h, unsigned rgba);
@@ -352,6 +362,10 @@ void portUiKitFrame(void);
 /* fn runs once a game frame, just before the swap, to post what it shows (a C++ overlay's drawing moved onto
  * the game's: posted in the game's frame it is drawn in that frame, also when frames aren't shown) */
 void portUiAddPoster(void (*fn)(void));
+/* A full window posted this frame (one that dims the picture and takes the input: the Battle log's reader) asks for
+ * the kit's drawing to go over the game's own HUD this frame and the next, the status bar, a battle's menus and its
+ * units' status icons (otherwise the kit draws under them: notices stay out of their way) */
+void portUiKitOverHud(void);
 /* What shows while the game is held (frame advance, photo mode, a lost controller), when no game frame runs and
  * a poster's posts would never be drawn: fn runs in each of the hold's redraws (portUiHeldPass) and what it posts
  * is drawn over the held picture, standing open (no window animation: the picture itself stands still). Only

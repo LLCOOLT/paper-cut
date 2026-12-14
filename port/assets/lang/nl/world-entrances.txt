@@ -34,6 +34,15 @@ TONEELDEUR\nDe Poort ging open naar elk hoofdstuk. Speel er een opnieuw, neem ee
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 Welkom in de Glitz Pit! Een gevecht boeken? De carrière, de eindeloze ring, de bazen, of een vriend?
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+Welkom in de Glitz Pit! Een gevecht boeken? De carrière, de eindeloze ring, of de bazen?
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+Welkom in de Glitz Pit! Een gevecht boeken? De carrière, de bazen, of een vriend?
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+Welkom in de Glitz Pit! Een gevecht boeken? De carrière of de bazen?
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 RAIDBAAS\nDe showdown van deze week: iedereen tegen één baas. Neem vrienden mee, of ga alleen.
 

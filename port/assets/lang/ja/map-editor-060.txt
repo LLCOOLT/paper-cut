@@ -12,14 +12,14 @@ Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M:
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 クリック：置く・選ぶ　ドラッグ：動かす　右ドラッグ：見回す　WASD：移動　N：次の種類　Tab：テストプレイ　Esc：保存して閉じる　F1：すべてのそうさ
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok}：置く　{north}：次の種類　LB / RB：選ぶ　LB+RB：ここへ動かす　Back：テストプレイ　Start：パネル　{back}：保存して閉じる
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}：置く　{north}：次の種類　{LB} / {RB}：選ぶ　{LB}+{RB}：ここへ動かす　{VIEW}：テストプレイ　{MENU}：パネル　{back}：保存して閉じる
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.
 タップ：置く・選ぶ　ものをドラッグ：動かす　部屋をドラッグ：見回す　2本指：移動　ヘルプ：すべてのそうさ
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok}：置く　{north}：次の種類　LB / RB：選ぶ　十字キー：少し動かす　R3：回す　L3：床に置く　LB+RB：ここへ動かす　{third}：取り除く　LB+{east} / LB+{north}：元に戻す / やり直す　Back：テストプレイ　Start：パネル　{back}：保存して閉じる
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}：置く　{north}：次の種類　{LB} / {RB}：選ぶ　十字キー：少し動かす　R3：回す　L3：床に置く　{LB}+{RB}：ここへ動かす　{third}：取り除く　{LB}+{east} / {LB}+{north}：元に戻す / やり直す　{VIEW}：テストプレイ　{MENU}：パネル　{back}：保存して閉じる
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). The panel's buttons do the rest.
 タップ：置く・選ぶ　ものをドラッグ：動かす　部屋をドラッグ：見回す　2本指：移動（ピンチで前後）　ほかはパネルのボタンで

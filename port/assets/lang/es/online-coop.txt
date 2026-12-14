@@ -29,3 +29,4 @@ Uniéndote a la partida de %s...
 
 %s went to another room: close the menu to follow.
 %s se fue a otra sala: cierra el menú para seguirle.
+

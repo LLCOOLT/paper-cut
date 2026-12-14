@@ -43,6 +43,12 @@ void portTextFitHelp(const char* tag, const char* text);
 void portTextFitEnglish(const char* english, int translated);
 /* (port/settings/tr.cpp) shown is english's translation, for the log's key */
 void portTextFitKey(const char* english, const char* shown);
+/* (msgdrv.c) a button's <icon name scale x y advance> in a message window (a bubble, a system box): where it is
+ * drawn against where the game's own bubbles draw their X ("<icon PAD_X_ON 0.5 -20 35 -10>"), each its own
+ * picture's size taken in. Logged once a tag ("[fit] msg icon ...: inline" or "... OFF ITS LINE"); off by more
+ * than a third of a line either way, a line of kind "icon" (the menus' "0.45 0 3 2" in a bubble drew it a line
+ * low, over the next line's words: the PM64 partners' Tattles, 0.7.0 playtest 3) */
+void portTextFitMsgIcon(const char* name, float scale, int ofsX, int ofsY, int advance);
 
 #ifdef __cplusplus
 }

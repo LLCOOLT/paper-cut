@@ -3,6 +3,9 @@
 Partner wheel
 Rueda de compañeros
 
+Partner wheel (hold)
+Rueda de compañeros (mantener)
+
 Hold Partner quick-swap ({SWAP}, or the on-screen swap button) for a ring of your partners; point at one with a stick, the movement keys, the mouse or your finger, and let go. A quick tap still swaps to the next one (with Partner quick-swap on).
 Mantén Cambio rápido de compañero ({SWAP} o el botón en pantalla) para un círculo con tus compañeros; apunta a uno con un stick, las teclas de movimiento, el ratón o el dedo, y suelta. Una pulsación breve sigue cambiando al siguiente (con el cambio rápido activado).
 

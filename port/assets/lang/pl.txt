@@ -1040,6 +1040,9 @@ Stany zapisu nie są jeszcze dostępne w tej kompilacji.
 Slot %d
 Slot %d
 
+label
+nazwa
+
 Save
 Zapisz
 

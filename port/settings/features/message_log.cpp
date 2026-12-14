@@ -13,7 +13,8 @@
 //
 //   wheel, a finger's drag, Up/Down, PageUp/PageDown, Home/End   scroll
 //   stick / d-pad (while held)                                    scroll
-//   L, Esc / B, Close (a click or a tap)                          back to the game
+//   L, the game's B (its key, the controller's back), Esc, the foot's {B} Back key (a click or a tap),
+//   a right click                                                 back to the game
 #include "port/menu_buttons.h"
 #include "port/bindings.h"
 #include "port/pause_forms.h"
@@ -199,23 +200,24 @@ void post() {
                  0.f);
   portUiPostWindowKind("msglog", PORT_UI_WIN_MENU, x, top, w, h, PORT_UI_WHITE);
   portUiPostTitle("msglog", 0.f, top + 14.f, std::min(240.f, w - 40.f), portUiGameText("Message log"));
-  // Close: a key of its own at the top right, for a mouse or a finger
-  const char* closeText = portUiGameText("Close");
-  const float keyW = portUiMeasure(closeText, kKeyScale) + 24.f, keyH = 28.f;
-  const float keyX = x + w - 16.f - keyW, keyY = top - 16.f;
+  // the way back: the game's B as its button picture on the kit's key plate at the foot, as the Badges window's and
+  // the Battle log's (a click or a tap on it too); no desktop Close key, no words for a key
+  const char* backText = portUiGameText("{B} Back");
+  const float keyW = std::max(120.f, portUiMeasure(backText, kKeyScale) + 32.f), keyH = 28.f;
+  const float keyX = -keyW * 0.5f, keyY = foot + 14.f + keyH;
   portUiPostWindowKind("msglog-close", PORT_UI_WIN_MENU, keyX, keyY, keyW, keyH, PORT_UI_KEY);
-  portUiPostText("msglog-close", keyX + keyW * 0.5f, keyY - (keyH - 24.f * kKeyScale) * 0.5f, kKeyScale, PORT_UI_INK,
-                 PORT_UI_CENTRE, 0.f, closeText);
+  portUiPostText("msglog-close", 0.f, keyY - (keyH - 24.f * kKeyScale) * 0.5f, kKeyScale, PORT_UI_INK,
+                 PORT_UI_CENTRE | PORT_UI_SQUEEZE, keyW - 12.f, backText);
   portUiHitRect(keyX, keyY, keyW, keyH, sCloseRect);
-  // what closes it, as the controller in use has it
-  const char* hint = portUiGameText(sView.held ? "The game waits while this is open. {LOG} or {BACK}: back to the game."
-                                               : "Online, the game goes on under it. {LOG} or Esc: back to the game.");
-  const float hintW = keyX - x - 32.f;
-  const int hintLines = std::max(1, std::min(2, portUiTextLines(kHintScale, hintW, hint)));
-  portUiPostText("msglog", x + 20.f, top - 18.f, kHintScale, PORT_UI_DIM, PORT_UI_LEFT, hintW, hint);
   // the lines: newest at the bottom; the view where it was scrolled to
-  const float linesTop = top - 22.f - std::max(keyH, hintLines * 24.f * kHintScale) - 6.f;
-  const int visible = std::max(1, int((linesTop - foot - 24.f) / kLineStep));
+  float linesTop = top - 26.f;
+  if (!sView.held) { // (online the game goes on under it: said once, under the title)
+    portUiPostText("msglog", 0.f, linesTop, kHintScale, PORT_UI_DIM, PORT_UI_CENTRE | PORT_UI_SQUEEZE, w - 48.f,
+                   portUiGameText("Online, the game goes on under it."));
+    linesTop -= 24.f * kHintScale + 6.f;
+  }
+  const float listFoot = keyY + 8.f; // (the list stops over the key)
+  const int visible = std::max(1, int((linesTop - listFoot - 4.f) / kLineStep));
   const int last = std::max(0, n - visible);
   if (sView.toBottom) {
     sView.first = last;
@@ -227,7 +229,6 @@ void post() {
     sView.scroll -= float(step);
   }
   sView.first = std::clamp(sView.first, 0, last);
-  portUiPostFlat("msglog", x + 16.f, linesTop + 4.f, w - 32.f, 1.5f, 0x00000030u, 0.f);
   for (int i = sView.first; i < n && i < sView.first + visible; i++) {
     portUiPostText("msglog", x + 24.f, linesTop - float(i - sView.first) * kLineStep, kLineScale, PORT_UI_INK,
                    PORT_UI_LEFT | PORT_UI_SQUEEZE, w - 48.f, lines[i]);
@@ -235,7 +236,7 @@ void post() {
   if (n > visible) {
     char pos[32];
     std::snprintf(pos, sizeof(pos), "%d-%d/%d", sView.first + 1, std::min(n, sView.first + visible), n);
-    portUiPostText("msglog", x + w - 20.f, foot + 8.f + 24.f * 0.55f, 0.55f, PORT_UI_DIM, PORT_UI_RIGHT, 0.f, pos);
+    portUiPostText("msglog", x + w - 20.f, keyY - 2.f, 0.55f, PORT_UI_DIM, PORT_UI_RIGHT, 0.f, pos);
   }
 }
 
@@ -319,6 +320,22 @@ void frame(int pageOpen) {
   }
 }
 
+// the keyboard's key for the game's B (Controls > Bindings), the one the foot's {B} shows
+// (either column: a player who put B on a second key closes it with that one too)
+bool gameBKey(SDL_Scancode k) { return portBindingsGameRowKeyIs(PORT_GAME_ROW_B, k) != 0; }
+
+// a key that scrolls: the game's stick or D-pad up or down as the player bound them (either column; the arrows and W
+// and S by default), never those keys by name: -1 up, 1 down, 0 neither
+int scrollKey(SDL_Scancode k) {
+  if (portBindingsGameRowKeyIs(PORT_GAME_ROW_STICK_UP, k) || portBindingsGameRowKeyIs(PORT_GAME_ROW_DPAD_UP, k)) {
+    return -1;
+  }
+  if (portBindingsGameRowKeyIs(PORT_GAME_ROW_STICK_DOWN, k) || portBindingsGameRowKeyIs(PORT_GAME_ROW_DPAD_DOWN, k)) {
+    return 1;
+  }
+  return 0;
+}
+
 bool onClose(float x, float y) {
   return sCloseRect[2] > sCloseRect[0] && x >= sCloseRect[0] && x <= sCloseRect[2] && y >= sCloseRect[1] &&
          y <= sCloseRect[3];
@@ -338,13 +355,23 @@ int event(const void* e) {
         close();
       }
       return 1;
-    case SDL_SCANCODE_UP:
-    case SDL_SCANCODE_DOWN:
-      if (!sView.held) {
-        return 0; // online, the arrows are the game's
+    default:
+      break;
+    }
+    if (gameBKey(k)) { // the game's B on the keyboard (the foot's {B} picture names it; online too: it closes)
+      if (!ev->key.repeat) {
+        close();
       }
-      sView.scroll += k == SDL_SCANCODE_UP ? -1.f : 1.f;
       return 1;
+    }
+    if (const int dir = scrollKey(k)) {
+      if (!sView.held) {
+        return 0; // online, these are the game's
+      }
+      sView.scroll += static_cast<float>(dir);
+      return 1;
+    }
+    switch (k) {
     case SDL_SCANCODE_PAGEUP:
     case SDL_SCANCODE_PAGEDOWN:
       sView.scroll += k == SDL_SCANCODE_PAGEUP ? -10.f : 10.f;
@@ -396,7 +423,7 @@ int event(const void* e) {
     return sView.held ? 1 : 0;
   }
   case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-    if (sView.held && portMenuEventRole(ev) == PORT_MENU_BACK) {
+    if (portMenuEventRole(ev) == PORT_MENU_BACK) { // (online too: the foot promises {B})
       close();
       return 1;
     }
@@ -444,7 +471,7 @@ const PortPauseForm kForm = {"Accessibility", "Message log", formRows, formAct};
 const bool sAdded = [] {
   portSettingsAddSection("Accessibility", "Message log",
                          "The last 200 pages of the message windows, to read again at your own pace: newest at the "
-                         "bottom. L on the keyboard opens it too. The game waits while it is open (online it goes on).",
+                         "bottom. {LOG} opens it too. The game waits while it is open (online it goes on).",
                          PORT_SETTING_IN_GAME, section,
                          "message log history backlog transcript conversation dialogue text read again scroll back");
   portSettingsAddOverlay(frame, event);

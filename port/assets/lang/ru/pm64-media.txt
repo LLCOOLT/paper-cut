@@ -40,8 +40,8 @@ Every fight
 Tattle Log: Paper Mario 64
 Журнал Tattle: Paper Mario 64
 
-Link your Paper Mario ROM (Games and mods > Paper Mario 64: link and partners) to see these.
-Привяжи свой ROM Paper Mario («Игры и моды» > Paper Mario 64: привязка и напарники), чтобы увидеть их.
+Link your Paper Mario ROM (Games and mods > Paper Mario 64) to see these.
+Привяжи свой ROM Paper Mario («Игры и моды» > Paper Mario 64), чтобы увидеть их.
 
 %d of %d met in battle
 Встречено в бою: %d из %d

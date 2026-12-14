@@ -53,8 +53,8 @@ Je moet een paar plekken hebben bezocht.
 More rooms can join the Journal map's Special places: Settings, Helpers, Travel and maps.
 Meer ruimtes kunnen bij de Bijzondere plekken op de kaart in het Logboek komen: Instellingen, Hulpjes, Reizen en kaarten.
 
-%d new things to try: Settings, General, Things to try.
-%d nieuwe dingen om te proberen: Instellingen, Algemeen, Om te proberen.
+%d new things to try: Settings > General > Things to try.
+%d nieuwe dingen om te proberen: Instellingen > Algemeen > Om te proberen.
 
 Paper Cut's features you haven't tried yet, each with where it is. A row's A goes there.
 De functies van Paper Cut die je nog niet hebt geprobeerd, elk met waar je ze vindt. A op een rij brengt je erheen.

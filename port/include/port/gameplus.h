@@ -52,7 +52,7 @@ void portPartnerWheelPointer(float x, float y);
  * Super Paper Mario's Pixls; the game's X while it is open goes to the next set shown (portPartnerWheelPad counts
  * the presses in gPortPartnerWheelSetPresses, and keeps X from the game until it is let go: never a partner's
  * field move then). One pad path for every device: the controller's X, the key bound to it, the touch X button. */
-enum { PORT_WHEEL_SET_TTYD, PORT_WHEEL_SET_PM64, PORT_WHEEL_SET_PIXLS, PORT_WHEEL_SETS };
+enum { PORT_WHEEL_SET_TTYD, PORT_WHEEL_SET_PM64, PORT_WHEEL_SET_PIXLS, PORT_WHEEL_SET_LUIGI, PORT_WHEEL_SETS };
 extern volatile int gPortPartnerWheelSetPresses;
 /* port/src/common/partner_wheel_pc.c: the partners of set who can be chosen now (joined, not away; the partner
  * menu's order; a PM64 partner as PM64_WHEEL_BASE + p, a Pixl as PORT_PIXL_WHEEL_BASE + i) and the one out
@@ -89,6 +89,9 @@ void portPartyReviveAfterBattle(void);
 /* win_main.c / win_item.c, after a field item healed partner target by hp:
  * the other partners who have joined get it too. */
 void portHealOtherPartners(int target, int hp);
+/* the same after a field item healed member target (port/members.h: any partner, its own HP, port/look_hp.h):
+ * every other partner, its place's worn one in the pouch and the looks put away, gets it too. */
+void portHealOtherMembers(int target, int hp);
 
 /* --- Challenge rules (port/src/common/challenge_pc.c; the Challenges tab) --- */
 void portChallengeDeclare(void);
@@ -277,10 +280,10 @@ int portJournal(PortJournal* out);
 /* Mario's side may read a tattle now: the setting is on, Goombella has joined
  * and an enemy on the field was tattled before (Tattle Log or this battle). */
 int portTattleFreeAvailable(void);
-/* The entry was picked: the list of tattles to read starts over. */
+/* The entry was picked: one tattle to read, the enemy kind after the last one read. */
 void portTattleFreeBegin(void);
 /* Event commands of the menu's message event: LW = 1 when it is the free
- * Tattle; then each enemy kind's tattle message in turn, 0 at the end. */
+ * Tattle; then that pick's one tattle message, 0 after it. */
 int portEvtTattleFree(struct EventEntry* event, int isFirstCall);
 int portEvtTattleNext(struct EventEntry* event, int isFirstCall);
 
@@ -313,13 +316,15 @@ void portDifficultyOverride(int hpPercent, int attackPercent);
  * "ac_guard_assist": 0 off, 1 wider windows, 2 automatic, 3 by command type:
  * port/include/port/dojo.h): battle_ac.c --- */
 
-/* The "Automatic action commands (on, off)" binding (Controls > Bindings, no key or button by default; GitHub
- * #89's follow-up): one press sets both assists to Automatic, the next puts back what they were (kept in the
+/* The "Automatic action commands (on, off)" binding (Controls > Bindings: O by default, no controller button;
+ * on a touch screen the AUTO button, with touch_ac_auto_button on; GitHub #89's follow-up): one press sets both assists to Automatic, the next puts back what they were (kept in the
  * hidden setting "ac_auto_toggle_prev"), at once, mid-battle too (a Power Bounce on auto ends with the next
  * press). A notice says which. Refused (with a notice saying why) online, in a replay, under Console-accurate
  * mode and while story mode or one-switch play make them automatic anyway. Returns nonzero when it did
  * something visible (the press is then the binding's). The notice is posted by portGameplusFrame. */
 int portAcAutoToggle(void);
+/* Both assists on Automatic now (the toggle's "on"; the touch controls' AUTO button lit). */
+int portAcAutoOn(void);
 /* The dojo's battles have no action-command assist (portGameplus returns 0 for both while portDojoRunning; the
  * settings themselves untouched). Its fight's start calls this: the notice "Automatic action commands are off in
  * the Dojo." when an assist would have been on. The toggle above is refused with it meanwhile. */
@@ -344,6 +349,11 @@ int portLoadoutGet(int i, char* name, int nameSize);
 void portLoadoutRename(int i, const char* name);
 /* Loadout i becomes the badges worn now (returns how many). */
 int portLoadoutStore(int i);
+/* Loadout i's badges (item ids, at most max) into out: how many, -1 when no game runs. And loadout i made from
+ * ids (0s skipped), renamed to name when it isn't empty (loadout codes: port/include/port/loadout_codes.h): its
+ * count, -1 when no game runs. */
+int portLoadoutBadges(int i, short* out, int max);
+int portLoadoutPut(int i, const char* name, const short* ids, int count);
 /* Wears loadout i in place of the badges worn now, in the field only and only
  * when Mario's BP covers it: TRUE when it was put on; msg says what happened.
  * Asked with the Start menu open: TRUE, and it is worn once the menu is closed
@@ -409,6 +419,10 @@ float portWalkBoost(void);
 /* The same for the player on that port (co-op's partners and companions,
  * Brothers mode's Luigi: their own player's control, their own speed). */
 float portWalkBoostFor(int port);
+/* evt_mobj.c: a timer switch pair counting down (one pressed, the other not yet). Its two switches are a
+ * puzzle for Mario and his partner (Petal Meadows' pair, Koops's shell on one): while one counts, Sprint, the run
+ * speed setting and the Spin Dash give no extra speed, so Mario alone can't reach the other in time. */
+int portPairTimerCounting(void);
 
 /* --- Coin and EXP multipliers ("coin_multiplier", "exp_multiplier": 0-4 for
  * x1, x1.5, x2, x2.5, x3) --- */

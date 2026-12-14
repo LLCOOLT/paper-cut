@@ -203,3 +203,12 @@ Dojo: elige Defender y el muñeco ataca. Huye para salir.
 
 Dojo: the dummy never attacks. Run Away to leave.
 Dojo: el muñeco nunca ataca. Huye para salir.
+
+Practise
+Práctica
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+Aún no has visto ningún ataque de jefe: los ataques de un jefe al que te has enfrentado, en sus Notas de defensa, se pueden practicar aquí.
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+Su propio combate en su propio escenario: nunca cae y solo hace ese ataque. El ataque de una forma posterior espera hasta que esa forma aparece.

@@ -69,6 +69,9 @@ void section(int inGame) {
       ImGui::TreePop();
     }
   }
+  // a tester's report file's settings put in place, to see what they see (report_kit.cpp)
+  ImGui::Spacing();
+  portReportKitLoadSection();
 }
 
 const bool kRegistered = [] {

@@ -1,10 +1,10 @@
-# A modded disc on the launcher's Play tab (port/settings/launcher_ui.cpp: its gameplay changes don't run), in Deutsch: an English line, then its translation, then a blank line.
+# A modded disc on the launcher's Play tab (port/settings/launcher_ui.cpp: its code changes don't run), in Deutsch: an English line, then its translation, then a blank line.
 
-This disc is modded. Its gameplay changes can't run in Paper Cut; its text, art, music and maps can.
-Diese Disc ist gemoddet. Ihre Gameplay-Änderungen laufen in Paper Cut nicht; ihre Texte, Grafiken, Musik und Karten schon.
+This disc is modded. Its text, art, music and maps play, but its code changes don't run.
+Diese Disc ist gemoddet. Ihre Texte, Grafiken, Musik und Karten laufen, ihre Code-Änderungen aber nicht.
 
-Make it a mod: keeps those as a mod for your own disc. Play anyway: plays this disc as it is. Either way, the gameplay changes stay out.
-Als Mod nutzen: behält diese als Mod für deine eigene Disc. Trotzdem spielen: spielt diese Disc, wie sie ist. So oder so bleiben die Gameplay-Änderungen draußen.
+Make it a mod: keeps its files and brings in its data changes (enemy stats, items, shops, scripts) and the code tweaks Paper Cut knows; what can't apply is listed on the mod's card. Play anyway: plays this disc's files, not its code changes.
+Als Mod nutzen: behält ihre Dateien und übernimmt ihre Daten-Änderungen (Gegnerwerte, Items, Shops, Skripte) und die Code-Tweaks, die Paper Cut kennt; was nicht geht, steht auf der Karte des Mods. Trotzdem spielen: spielt die Dateien dieser Disc, nicht ihre Code-Änderungen.
 
 Make it a mod
 Als Mod nutzen

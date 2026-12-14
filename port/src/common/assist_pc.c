@@ -18,7 +18,19 @@
 #include "mario/mario_party.h"
 #include "mario/mariost.h"
 #include "party.h"
+#include "driver/seqdrv.h"
+#include "mario/mario_pouch.h"
+#include "port/discover.h"
+#include "port/fire_breath.h"
+#include "port/menu_buttons.h"
+#include "port/ui_kit.h"
+#ifdef TTYD_BACKEND_AURORA
+#include "port/bindings.h"
+#endif
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define MASH_PERIOD 5 /* frames */
 #define MASH_DOWN 2   /* of them held */
@@ -37,11 +49,13 @@ void portMashWanted(unsigned int buttons) {
 }
 
 static void holdToggle(PADStatus* pads);
+static void stickSpin(PADStatus* pads);
 
 void portAssistPad(PADStatus* pads) {
     static int* sOn;
     int i, b;
     holdToggle(pads); /* (first: a button held for the player is held for what follows too) */
+    stickSpin(pads);  /* (after it: a B latched by Tap instead of holding winds the spin hammer up too) */
     if (sOn == NULL) {
         sOn = portSettingsDeclare("hold_to_mash", 0, 0, 1);
     }
@@ -240,5 +254,155 @@ static void holdToggle(PADStatus* pads) {
             }
             sWas[i][b] = (u8)down;
         }
+    }
+}
+
+/* --- Stick spin (GitHub #129; port/include/port/assist.h) ---
+ * The moves the game starts from the stick turned round and round (mario_sbr.c marioGetRub: Tube Mode from Paper
+ * Mode with R held, the spin hammer with B held, the Ultra Boots' Spring Jump with A held), without turning it:
+ * while a spin runs, that player's stick is turned at full tilt a sixteenth of a turn a frame (a turn in 16
+ * frames, as a steady hand turns it), on their own controller's input before online's exchange and a replay's
+ * recording, as the rest of this file. Two ways in, the same on every device:
+ *   - the binding "Stick spin (hold)" (Controls > Bindings: N on the keyboard, no controller button by default):
+ *     while it is held, in the field, that player's stick turns;
+ *   - Hold to spin (Accessibility, "spin_hold", on): player 1 holds the move's own button with the stick let go
+ *     for SPIN_WAIT frames (B with the Super Hammer, standing; R in Paper Mode with Tube Mode), and the stick turns
+ *     until the move starts, the button is let go, the stick is pushed or SPIN_MAX frames pass: a controller's,
+ *     a key's, a mouse button's or a touch control's B or R alike.
+ * Tests: $TTYD_STICK_SPIN_HELD=<players> ("1", "12") holds the binding for them; "[stick spin] player N: ..." in the
+ * log as a spin starts and stops. */
+#define SPIN_STEP 22.5f /* degrees a frame */
+#define SPIN_REST 24    /* a raw stick no further out than this is let go (Aurora's own dead zone is about 31) */
+#define SPIN_WAIT 60    /* frames the move's button is held with the stick let go before it turns */
+#define SPIN_MAX 240    /* frames one Hold to spin turns at most */
+#define SPIN_HINT 20    /* frames of that wait before its hint shows (a hold that is a hammer's swing shows none) */
+
+/* the field, Mario under the player's control, no menu up */
+static int spinFieldFree(void) {
+    return gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioGetPtr() != NULL &&
+           pouchGetPtr() != NULL && !portMenuUpAny();
+}
+
+/* player port's Stick spin binding held */
+static int spinBound(int port) {
+    static const char* sTest;
+    static int sTestRead;
+    if (!sTestRead) {
+        sTest = getenv("TTYD_STICK_SPIN_HELD");
+        sTestRead = 1;
+    }
+    if (sTest != NULL && strchr(sTest, '1' + port) != NULL) {
+        return 1;
+    }
+#ifdef TTYD_BACKEND_AURORA
+    return portBindingsHeldOn(PORT_BIND_STICK_SPIN, port) != 0;
+#else
+    return 0;
+#endif
+}
+
+/* the button of a move that waits on the stick turned, held on pad (player 1's) where it would start one now: B
+ * (the spin hammer: the Super Hammer or better, Mario standing or walking), R (the tube: Paper Mode, the Tube
+ * curse); else 0. moving: Mario may be walking (a spin under way turns him round) */
+static unsigned int spinMoveButton(const PADStatus* pad, int moving) {
+    MarioWork* mario = marioGetPtr();
+    const PouchData* pouch = pouchGetPtr();
+    if (mario == NULL || pouch == NULL || !marioChkCtrl() || (mario->flags & MARIO_FLAG_IS_8_BIT) ||
+        portFireBreathOn()) { /* (Play as Bowser: B held is his breath, his hammer's spin none) */
+        return 0;
+    }
+    if ((pad->button & PAD_BUTTON_B) && pouch->hammerLevel >= 2 &&
+        (mario->currMotionId == MARIO_MOTION_STAY || (moving && mario->currMotionId == MARIO_MOTION_WALK))) {
+        return PAD_BUTTON_B;
+    }
+    if ((pad->button & PAD_TRIGGER_R) && mario->currMotionId == MARIO_MOTION_SLIT &&
+        pouchCheckItem(ITEM_TUBE_CURSE)) {
+        return PAD_TRIGGER_R;
+    }
+    return 0;
+}
+
+static void stickSpin(PADStatus* pads) {
+    static int* sOn;
+    static int sWait;                         /* player 1: frames a move's button has waited, the stick let go */
+    static int sAuto;                         /* player 1: frames Hold to spin has turned (0 none; -1 done until
+                                                 its button is let go: a tube left with R still held isn't rolled
+                                                 up again) */
+    static unsigned int sAutoButton;          /* the button it turns (turned) for */
+    static float sAngle[PAD_MAX_CONTROLLERS]; /* where each player's turned stick points, degrees */
+    static u8 sWas[PAD_MAX_CONTROLLERS];      /* turned last frame (1 binding, 2 Hold to spin) */
+    static int sHinted;                       /* its hint up (logged once each time) */
+    int i;
+    if (sOn == NULL) {
+        sOn = portSettingsDeclare("spin_hold", 1, 0, 1);
+    }
+    for (i = 0; i < PAD_MAX_CONTROLLERS; i++) {
+        PADStatus* pad = &pads[i];
+        const int field = pad->err == PAD_ERR_NONE && spinFieldFree();
+        const int rest = abs(pad->stickX) <= SPIN_REST && abs(pad->stickY) <= SPIN_REST;
+        int how = 0;
+        if (field && spinBound(i)) {
+            how = 1;
+        }
+        if (i == 0) {
+            /* Hold to spin: waits with the stick let go, turns until the move is under way */
+            if (sAuto != 0) {
+                if (!(pad->button & sAutoButton)) {
+                    sAuto = 0; /* (its button let go: ready again) */
+                } else if (sAuto > 0 && (!field || !*sOn || !rest || spinMoveButton(pad, 1) != sAutoButton ||
+                                         ++sAuto > SPIN_MAX)) {
+                    sAuto = -1; /* (the move under way, the stick pushed: the player's own, or too long) */
+                }
+                sWait = 0;
+            } else {
+                const unsigned int want = field && *sOn && rest ? spinMoveButton(pad, 0) : 0;
+                if (want == 0 || (sWait > 0 && want != sAutoButton)) {
+                    sWait = 0;
+                } else if (++sWait >= SPIN_WAIT) {
+                    sAuto = 1;
+                    sWait = 0;
+                }
+                if (want != 0) {
+                    sAutoButton = want;
+                }
+            }
+            if (sAuto > 0 && how == 0) {
+                how = 2;
+            }
+            /* the hint, low on the picture: from a third of a second of waiting until the move is under way */
+            if ((sAuto == 0 && sWait >= SPIN_HINT) || sAuto > 0) {
+                portUiPostNotice("stick-spin", PORT_UI_AT_BOTTOM, PORT_UI_ENGLISH | PORT_UI_FIXED,
+                                 sAutoButton == PAD_BUTTON_B ? "Keep holding {B}: the stick spins for you"
+                                                             : "Keep holding {R}: the stick spins for you");
+                if (!sHinted) {
+                    sHinted = 1;
+                    printf("[stick spin] hint up: %s\n", sAutoButton == PAD_BUTTON_B ? "B" : "R");
+                    fflush(stdout);
+                }
+            } else {
+                sHinted = 0;
+            }
+        }
+        if (how != 0) {
+            const float rad = sAngle[i] * 0.017453292f;
+            if (sWas[i] == 0) {
+                printf("[stick spin] player %d: turning (%s)\n", i + 1,
+                       how == 1 ? "the binding"
+                       : sAutoButton == PAD_BUTTON_B ? "Hold to spin: B, the spin hammer"
+                                                     : "Hold to spin: R, the tube");
+                fflush(stdout);
+                portDiscoverUsed("stick_spin");
+            }
+            pad->stickX = (s8)lroundf(cosf(rad) * 127.0f);
+            pad->stickY = (s8)lroundf(sinf(rad) * 127.0f);
+            sAngle[i] += SPIN_STEP;
+            if (sAngle[i] >= 360.0f) {
+                sAngle[i] -= 360.0f;
+            }
+        } else if (sWas[i] != 0) {
+            printf("[stick spin] player %d: stopped\n", i + 1);
+            fflush(stdout);
+        }
+        sWas[i] = (u8)how;
     }
 }

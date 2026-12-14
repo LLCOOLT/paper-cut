@@ -1,8 +1,8 @@
 # DRAFT, review: pending. Machine-assisted Russian for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ru/GLOSSARY.md).
 # More after the story (port/settings/features/postgame_extra.cpp, port/src/aurora/*_aurora.c)
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-Когда Bonetail повержен, Whacka ждёт на дне Pit of 100 Trials ради собственного боя. Каждая победа даёт Whacka Bump, а после первой Whacka на Keelhaul Key никогда не остаётся без шишек.
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+Когда Bonetail повержен, а Whacka на Keelhaul Key отдал последнюю шишку, Whacka ждёт на дне Pit of 100 Trials ради собственного боя. Каждая победа даёт Whacka Bump.
 
 Whacka has been beaten in the Pit on this file.
 Whacka побеждён в Pit в этом файле.
@@ -97,8 +97,8 @@ This file has the Gold Medal.
 Whacka in the Pit
 Whacka в Pit
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-Когда Bonetail повержен, Whacka ждёт на 100-м этаже Pit of 100 Trials ради собственного боя; Whacka Bump за каждую победу. Не онлайн.
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+Когда Bonetail повержен, а Whacka с Keelhaul Key ушёл, Whacka ждёт на 100-м этаже Pit of 100 Trials; Whacka Bump за каждую победу. Не онлайн.
 
 Gold Medal
 Gold Medal
@@ -163,8 +163,8 @@ The music of the usual battles here, from the disc's own battle tracks. A pick h
 Whacka
 Whacka
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-Это Whacka! Он спустился аж сюда?<p>Макс. HP — 150, атака — 5, защита — 1.<p>Он бодается, трясёт весь этаж, а когда ранен, перекусывает своими шишками!<p>Бей его сильно, пока он снова не поел, Марио!<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+Это Whacka! Он спустился аж сюда?<p>Макс. HP — 108, атака — 10, защита — 1.<p>Он бодается, трясёт весь этаж, а раз за бой перекусывает одной из своих шишек!<p>Бей его сильно и заканчивай быстро, Марио!<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 Whacka! Ты дошёл до самого низа? Whacka шёл по шишкам в скале.<p>Здесь внизу Whacka сильный. Хочешь посмотреть? Хочешь сразиться с Whacka?<o>

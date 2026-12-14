@@ -64,6 +64,33 @@ int portLargeTextMsgFits(const char* text);
  * repository the same way. */
 int portMsgPagesOverflow(const char* text);
 
+/* The first sentence of a help text for a two-line help box (the battle Change Partner list's: a partner's whole
+ * Party tab help ran a third line under it), into out: up to its first '.', '!' or '?' before a space, line break
+ * or the end, or its first Japanese full stop; line breaks as spaces (laid out again after). The whole text when
+ * it has no such stop past its first 12 bytes. UTF-8 or Shift-JIS in; the bytes kept as they are. */
+static inline void portHelpFirstSentence(const char* in, char* out, unsigned long size) {
+    unsigned long o = 0;
+    const unsigned char* p = (const unsigned char*)(in != 0 ? in : "");
+    if (size == 0) {
+        return;
+    }
+    for (; *p != 0 && o + 1 < size; p++) {
+        out[o++] = *p == '\n' ? ' ' : (char)*p;
+        if (o > 12 && (*p == '.' || *p == '!' || *p == '?') && (p[1] == ' ' || p[1] == '\n' || p[1] == 0)) {
+            break;
+        }
+        if (o > 12 && o + 2 < size && p[0] == 0xE3 && p[1] == 0x80 && p[2] == 0x82) { /* (UTF-8's full stop) */
+            out[o++] = (char)p[1];
+            out[o++] = (char)p[2];
+            break;
+        }
+    }
+    while (o > 0 && out[o - 1] == ' ') {
+        o--;
+    }
+    out[o] = 0;
+}
+
 #ifdef __cplusplus
 }
 #endif

@@ -91,7 +91,7 @@ static int testCount(void) {
 /* counted now: this file's, and not online */
 static int counting(void) {
     return gp != NULL && (portStatsCountsFile() || (testCount() && pouchGetPtr() != NULL)) &&
-           !portStateSyncLinked() && !portReplayActive();
+           !portStateSyncOn() && !portReplayActive();
 }
 
 /* a story battle of the file's own (no mode's lent loadout, map or words) */

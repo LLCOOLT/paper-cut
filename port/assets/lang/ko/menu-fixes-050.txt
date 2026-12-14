@@ -39,6 +39,9 @@ This is %s, which the port doesn't play.
 This isn't a disc image of Paper Mario: The Thousand-Year Door that can be read.
 읽을 수 있는 Paper Mario: The Thousand-Year Door(Paper Mario: Thousand-Year Door) 디스크 이미지가 아닙니다.
 
+90 Hz
+90 Hz
+
 120 Hz
 120 Hz
 

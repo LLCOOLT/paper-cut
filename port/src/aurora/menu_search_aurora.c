@@ -8,6 +8,7 @@
 #include "port/companion_section.h"
 #include "port/text_scale.h"
 #include "port/labs.h"
+#include "port/badge_favs.h"
 #include "port/button_markup.h"
 #include "port/companion.h"
 #include "port/companion_menu.h"
@@ -43,6 +44,9 @@
 
 enum { ROW_FIND, ROW_SHOW, ROW_FIRST_MATCH };
 enum { SHOW_ALL, SHOW_A, SHOW_B, SHOW_C, SHOW_COUNT };
+/* Badge favourites and filters (port/include/port/badge_favs.h): the badges' Show past SHOW_C, while it is on */
+enum { SHOW_FAV = SHOW_COUNT, SHOW_JUMP, SHOW_HAMMER, SHOW_PARTNER, SHOW_DEFENCE, SHOW_FP, SHOW_BADGE_COUNT };
+#define STAR_W 26.0f /* the star's place at a match row's left: a click or tap there stars the badge */
 
 static int sKind;                  /* PORT_SEARCH_* */
 static char sFind[MAX_FIND + 1];   /* the letters (ASCII) */
@@ -234,6 +238,12 @@ static int shown(int place) {
             case SHOW_A: return pouchEquipCheckBadgeIndex(place) != 0;
             case SHOW_B: return pouchEquipCheckBadgeIndex(place) == 0;
             case SHOW_C: return pouchEquipCheckBadgeIndex(place) || item->bp_cost <= pouchGetPtr()->availableBP;
+            case SHOW_FAV: return portBadgeFav(id);
+            case SHOW_JUMP: return (portBadgeKinds(id) & PORT_BADGE_KIND_JUMP) != 0;
+            case SHOW_HAMMER: return (portBadgeKinds(id) & PORT_BADGE_KIND_HAMMER) != 0;
+            case SHOW_PARTNER: return (portBadgeKinds(id) & PORT_BADGE_KIND_PARTNER) != 0;
+            case SHOW_DEFENCE: return (portBadgeKinds(id) & PORT_BADGE_KIND_DEFENCE) != 0;
+            case SHOW_FP: return (portBadgeKinds(id) & PORT_BADGE_KIND_FP) != 0;
             default: return 1;
         }
     }
@@ -263,13 +273,14 @@ static void build(void) {
 }
 
 static int showCount(void) {
-    return sKind == PORT_SEARCH_KEY_ITEMS ? 1 : SHOW_COUNT;
+    return sKind == PORT_SEARCH_KEY_ITEMS ? 1 : sKind == PORT_SEARCH_BADGES && portBadgeFavsOn() ? SHOW_BADGE_COUNT : SHOW_COUNT;
 }
 
 static const char* showName(int show) {
-    static const char* const kBadge[SHOW_COUNT] = {"All", "Worn", "Not worn", "Fits your BP"};
+    static const char* const kBadge[SHOW_BADGE_COUNT] = {"All",     "Worn",       "Not worn", "Fits your BP",
+                                                         "Favourites", "Jump", "Hammer", "Partner", "Defence", "FP"};
     static const char* const kItem[SHOW_COUNT] = {"All", "Heals HP", "Heals FP", "Usable here"};
-    return sKind == PORT_SEARCH_BADGES ? kBadge[show] : kItem[show];
+    return sKind == PORT_SEARCH_BADGES ? kBadge[show] : kItem[show < SHOW_COUNT ? show : SHOW_ALL];
 }
 
 /* --- the page --- */
@@ -352,6 +363,19 @@ static void wear(int place) {
     build();
 }
 
+/* {X}, or a click or tap on its star place: the badge of the match row a favourite, or not */
+static void star(void) {
+    const int m = sRow - ROW_FIRST_MATCH;
+    if (sKind != PORT_SEARCH_BADGES || !portBadgeFavsOn() || m < 0 || m >= sMatches) {
+        return;
+    }
+    psndSFXOn((const char*)(portBadgeFavToggle(itemAt(sMatch[m])) ? 0x20038 : 0x20039));
+    sSaid = portBadgeFav(itemAt(sMatch[m])) ? "Starred as a favourite." : "Star taken off.";
+    if (sShow == SHOW_FAV) {
+        build(); /* (taken off: gone from Favourites) */
+    }
+}
+
 /* A (dir 0), left or right (-1, +1) on the row */
 static int act(int dir) {
     if (sRow == ROW_FIND) {
@@ -423,6 +447,12 @@ static int pointer(void) {
             continue;
         }
         if (gy <= y + ROW_STEP / 2 && gy > y - ROW_STEP / 2) {
+            if (kind == 1 && i >= ROW_FIRST_MATCH && sKind == PORT_SEARCH_BADGES && portBadgeFavsOn() &&
+                gx < PANEL_X + STAR_W) {
+                sRow = i; /* (the star's place: a click or tap stars it, as {X}) */
+                star();
+                return 0;
+            }
             if (i == sRow) {
                 return kind == 1;
             }
@@ -452,6 +482,9 @@ static int pageMain(struct WindowWork* wp) {
     }
     if (pointer() || (wp->buttonTrg & PAD_BUTTON_A)) {
         return act(0);
+    }
+    if (wp->buttonTrg & PAD_BUTTON_X) {
+        star();
     }
     if (wp->dirRep & (DEMO_STICK_UP | DEMO_STICK_DOWN)) {
         const int n = rows();
@@ -504,6 +537,14 @@ static void pageDisp(struct WindowWork* wp, float x, float y) {
         const int id = itemAt(place);
         const int row = ROW_FIRST_MATCH + i;
         const GXColor c = kInk; /* (every available row in ink, as the game's lists: grey is for rows that can't be chosen) */
+        /* the star at the row's left (port/include/port/badge_favs.h): a favourite's bright, the others' faint, so the
+         * place a click or tap stars is there to see */
+        if (sKind == PORT_SEARCH_BADGES && portBadgeFavsOn()) {
+            const u8 a = portBadgeFav(id) ? 0xFF : 0x40;
+            winIconInit();
+            winIconSet(itemDataTable[ITEM_STAR_PIECE].icon_id, (Vec){x + PANEL_X + 16.0f, y + rowY(row) - 12.0f, 0.0f},
+                       (Vec){0.4f, 0.4f, 0.4f}, (GXColor){0xFF, 0xFF, 0xFF, a});
+        }
         /* the item's icon before its name, as the game's own lists (0.5) */
         winIconInit();
         winIconSet(itemDataTable[id].icon_id, (Vec){x + PANEL_X + 42.0f, y + rowY(row) - 12.0f, 0.0f},
@@ -530,6 +571,8 @@ static const char* pageHelp(void) {
     if (t == NULL) {
         t = sRow == ROW_FIND   ? "{A} types letters. Left and right: a first letter."
             : sRow == ROW_SHOW ? "Left and right: which ones to show."
+            : sKind == PORT_SEARCH_BADGES && portBadgeFavsOn()
+                ? "{A} wears the badge or takes it off. {X} stars it. {B}: back to the list, on it."
             : sKind == PORT_SEARCH_BADGES ? "{A} wears the badge or takes it off. {B}: back to the list, on it."
                                           : "{A} goes to this item in the list.";
     }
@@ -590,13 +633,15 @@ int portMenuSearchHintAt(float* gx, float* gy) {
 }
 
 int portMenuSearchRowAt(const char* want, float* gx, float* gy) {
+    /* ("star1": the first match in view's star place, port/include/port/badge_favs.h) */
+    const int starPlace = strncmp(want, "star", 4) == 0;
     const int row = strcmp(want, "Find") == 0   ? ROW_FIND
                     : strcmp(want, "Show") == 0 ? ROW_SHOW
-                                                : ROW_FIRST_MATCH + sFirst + atoi(want) - 1;
+                                                : ROW_FIRST_MATCH + sFirst + atoi(want + (starPlace ? 4 : 0)) - 1;
     if (row < 0 || row >= rows() || (row >= ROW_FIRST_MATCH && row - ROW_FIRST_MATCH >= sFirst + LIST_ROWS)) {
         return 0;
     }
-    *gx = PANEL_X + 100.0f;
+    *gx = starPlace ? PANEL_X + STAR_W / 2 : PANEL_X + 100.0f;
     *gy = rowY(row) - 9.0f; /* (as pointer() reads a row) */
     return 1;
 }

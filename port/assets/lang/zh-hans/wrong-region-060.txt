@@ -3,8 +3,5 @@
 This disc is %s, and this app plays %s only.
 这张光盘是%s，而这个应用只能运行%s。
 
-To play it, install Paper Cut (%s) as well: the file with -%s-android in its name, from github.com/LLCOOLT/paper-cut/releases. It goes beside this app.
-要玩它，请另外安装 Paper Cut (%s)：在 github.com/LLCOOLT/paper-cut/releases 上，文件名带 -%s-android 的那个文件。它可以和这个应用并存。
-
-To play it, install the %s version of Paper Cut as well: the file with -%s-ios in its name, from github.com/LLCOOLT/paper-cut/releases.
-要玩它，请另外安装 %s 版的 Paper Cut：在 github.com/LLCOOLT/paper-cut/releases 上，文件名带 -%s-ios 的那个文件。
+Paper Cut from github.com/LLCOOLT/paper-cut/releases plays every release in one app.
+github.com/LLCOOLT/paper-cut/releases 上的 Paper Cut 在一个应用里就能玩所有版本。

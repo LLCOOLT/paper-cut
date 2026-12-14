@@ -40,8 +40,8 @@ Every fight
 Tattle Log: Paper Mario 64
 Tattle Log: Paper Mario 64
 
-Link your Paper Mario ROM (Games and mods > Paper Mario 64: link and partners) to see these.
-보려면 Paper Mario ROM을 연결하세요(게임과 모드 > Paper Mario 64: 연결과 동료).
+Link your Paper Mario ROM (Games and mods > Paper Mario 64) to see these.
+보려면 Paper Mario ROM을 연결하세요(게임과 모드 > Paper Mario 64).
 
 %d of %d met in battle
 전투에서 만남: %d / %d

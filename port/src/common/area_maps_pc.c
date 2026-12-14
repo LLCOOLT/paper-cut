@@ -16,6 +16,8 @@
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
 #include "port/file_write.h"
+#include "port/record_file.h"
+#include "port/replay.h"
 #include "port/area_maps.h"
 #include "port/companion.h"
 #include "port/gameplus.h"
@@ -90,7 +92,7 @@ static void writeRecord(const char* path) {
             fprintf(f, "w %s %s\n", portAreaRooms[portAreaExits[i].room].map, portAreaExits[i].hit);
         }
     }
-    portFileWriteClose(f, path);
+    portRecordWriteClose(f, path, 0); /* (with its backup: port/record_file.h) */
 }
 
 static void save(void) {
@@ -116,6 +118,11 @@ void portAreaMapsCardCopy(int from, int to) {
     savedPath(a, sizeof(a), from);
     savedPath(b, sizeof(b), to);
     portRemove(b);
+    {
+        char prev[1100];
+        portRecordBackupPath(b, prev, sizeof(prev));
+        portRemove(prev); /* (the copy's own, never the old file's read back for it) */
+    }
     if ((in = portFopen(a, "rb")) == NULL) {
         return;
     }
@@ -131,23 +138,34 @@ void portAreaMapsCardCopy(int from, int to) {
 void portAreaMapsCardErase(int slot) {
     char path[1024];
     if (slot >= 0 && slot <= 3) {
+        char prev[1100];
         savedPath(path, sizeof(path), slot);
         portRemove(path);
+        portRecordBackupPath(path, prev, sizeof(prev));
+        portRemove(prev);
     }
 }
 
 static void readRecord(FILE* f, int anyName);
 
+static int sLatestNext;
+
+void portAreaMapsLatestNext(void) {
+    sLatestNext = 1;
+}
+
 void portAreaMapsFileLoaded(void) {
     char saved[1024];
     FILE* f;
+    const int latest = sLatestNext;
+    sLatestNext = 0;
     memset(sVisited, 0, sizeof(sVisited));
     memset(sTaken, 0, sizeof(sTaken));
     memset(sMine, 0, sizeof(sMine));
     memset(sMineWay, 0, sizeof(sMineWay));
     sLast = -1;
-    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
-        sPath[0] = '\0';
+    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3 || portReplayPlaying()) {
+        sPath[0] = '\0'; /* (a replay's start, maybe another player's: no file's record meanwhile) */
         return;
     }
     snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
@@ -156,14 +174,20 @@ void portAreaMapsFileLoaded(void) {
     snprintf(sFile, sizeof(sFile), portTr("File %d (%s)"), (int)gp->lastSlot + 1, sName);
     if (swByteGet(GSW_STORY_PROGRESS) == 0) {
         /* a new game in the file (story 0: the file select's new game, as the speedrun timer's):
-           its map starts again, whatever the file's last game had seen under the same name */
+           its map starts again, whatever the file's last game had seen under the same name; that one set aside */
+        portRecordSetAside(sPath, "area maps");
         sDirty = 1;
         return;
     }
     savedPath(saved, sizeof(saved), (int)gp->lastSlot);
-    f = portFopen(saved, "r");
+    /* (quick resume's Continue: its snapshot newer than the card's save, the whole record; the copy as of the
+       card's save dropped every room seen since, and the next write put that over the whole record: Fast
+       travel forgot places, a player's report, 0.6.0 Android) */
+    /* (either one whatever the name in it, and read from its backup if damaged: port/record_file.h) */
+    f = latest ? NULL : portRecordOpen(saved, sName, "area maps", NULL, 0);
     if (f == NULL) {
-        f = portFopen(sPath, "r"); /* (a record from before the saved copies: the file's whole record) */
+        /* (a record from before the saved copies: the file's whole record) */
+        f = portRecordOpen(sPath, sName, "area maps", NULL, 0);
     }
     if (f != NULL) {
         readRecord(f, 0);
@@ -173,16 +197,13 @@ void portAreaMapsFileLoaded(void) {
 /* the record in f into the tables (cleared before); anyName: whatever its name (tests) */
 static void readRecord(FILE* f, int anyName) {
     char line[128];
-    int sameName = anyName, mine = 0, i;
+    int mine = 0, i;
+    (void)anyName;
     while (fgets(line, sizeof(line), f) != NULL) {
         char a[32], b[32];
         line[strcspn(line, "\r\n")] = '\0';
         if (strncmp(line, "name=", 5) == 0) {
-            sameName = anyName || strcmp(line + 5, sName) == 0;
-            continue;
-        }
-        if (!sameName) {
-            continue; /* another game begun in the file: its map starts again */
+            continue; /* (a file's record under another name is kept as the file's: port/record_file.h) */
         }
         if ((line[0] == 'v' || line[0] == 'm') && sscanf(line + 1, " %31s", a) == 1) {
             const int r = roomIndex(a);

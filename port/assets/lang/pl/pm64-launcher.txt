@@ -27,3 +27,6 @@ Co dodaje
 
 Hide
 Ukryj
+
+Found %s
+Znaleziono: %s

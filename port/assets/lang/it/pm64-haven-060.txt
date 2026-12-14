@@ -6,9 +6,6 @@ RIFUGIO STELLARE\nUna stanza tranquilla dove ti aspettano i tuoi vecchi amici. A
 Go there
 Andiamo
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-Una luce di stelle cade piano su un vecchio pavimento di pietra, molto sotto la piazza.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 Mario! Ci hai trovati! Questo è il nostro Rifugio stellare, dove ti aspettiamo.<k>
 

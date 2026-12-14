@@ -36,6 +36,9 @@ Pas pendant le compte à rebours.
 The doors have shut behind Mario.
 Les portes se sont refermées derrière Mario.
 
+Not now: the story keeps Mario in this area.
+Pas maintenant : l'histoire retient Mario dans cette zone.
+
 No way in known yet: walk through one first.
 Aucune entrée connue : passez d'abord par l'une d'elles.
 

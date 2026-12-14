@@ -108,3 +108,21 @@ Ostrzejsze tekstury tworzone raz na tym urządzeniu z Twojej własnej płyty, si
 
 HD textures use the weights of Real-ESRGAN's realesr-animevideov3 network, by Xintao Wang (BSD 3-Clause), and a scaler written from MMPX by Morgan McGuire and Mara Gagiu (MIT).
 Tekstury HD używają wag sieci realesr-animevideov3 z Real-ESRGAN autorstwa Xintao Wanga (BSD 3-Clause) oraz skalera napisanego na podstawie MMPX autorstwa Morgana McGuire'a i Mary Gagiu (MIT).
+
+HD textures stopped
+Tekstury HD zatrzymane
+
+It stopped again: Try again makes the rest with the classic scaler, which doesn't need the graphics card.
+Znowu się zatrzymało: Spróbuj ponownie robi resztę klasycznym skalerem, który nie potrzebuje karty graficznej.
+
+The graphics card stopped while HD textures were being prepared, so Paper Cut started again. What was made is kept.
+Karta graficzna zatrzymała się podczas przygotowywania tekstur HD, więc Paper Cut uruchomił się ponownie. To, co powstało, zostaje.
+
+The graphics card stopped while HD textures were being prepared. What was made is kept. Open Paper Cut again to go on.
+Karta graficzna zatrzymała się podczas przygotowywania tekstur HD. To, co powstało, zostaje. Otwórz Paper Cut ponownie, aby kontynuować.
+
+Try again goes on where it stopped, in smaller steps.
+Spróbuj ponownie kontynuuje od miejsca zatrzymania, mniejszymi krokami.
+
+While you play: each texture shows as soon as it is made, the area you are in first.
+Podczas gry: każda tekstura pojawia się, gdy tylko powstanie, najpierw w obszarze, w którym jesteś.

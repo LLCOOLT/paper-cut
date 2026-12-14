@@ -113,8 +113,8 @@ The music you extracted from your own copy of the remake, read from the folder y
 The remake's soundtrack
 重制版原声
 
-Link the music you extracted from your own copy of the remake; once on: Games and mods > Your games, and Audio > Soundtrack.
-关联你从自己的 重制版中提取的音乐；开启后：游戏与模组 > 你的游戏，以及声音 > 配乐。
+Link the music you extracted from your own copy of the remake; once on: Games and mods > Remake, and Audio > Soundtrack.
+关联你从自己的 重制版中提取的音乐；开启后：游戏与模组 > 重制版，以及声音 > 配乐。
 
 The remake's music isn't playing, so the game's own plays.
 重制版的音乐无法播放，因此播放游戏原本的音乐。
@@ -129,3 +129,14 @@ Some of the remake's sound files are missing.
 
 Extract the remake again.
 请重新提取重制版。
+
+# The remake's music with no sound archive and no loop found from its own sound (port/src/common/remake_music_pc.c)
+
+The remake's music has no loop points here, so it starts over from the top.
+这里的重制版音乐没有循环点，所以会从头重新播放。
+
+Put the remake's sound.bfsar (in its sound folder) beside the music.
+请把重制版 sound 文件夹中的 sound.bfsar 放到音乐旁边。
+
+That folder has only the remake's update. Extract the full game with the update merged in, and pick that folder.
+该文件夹里只有重制版的更新。请提取已合并更新的完整游戏，然后选择那个文件夹。

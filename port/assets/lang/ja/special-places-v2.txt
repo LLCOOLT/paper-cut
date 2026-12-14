@@ -6,8 +6,8 @@ More places in Special places
 With fast travel on, the Journal's map's Special places also lists Riverside Station and the rooms only the story's scenes show (the voyages, the blimp, the train from outside, the flights, the ending), each once the story has shown it. A visit changes nothing: the file comes back as it was, and nothing is saved there.
 ファストトラベルがオンのとき、ジャーナルのマップの特別な場所に、リバーサイド駅と、物語のシーンでしか見られない部屋（船旅、飛行船、外から見た列車、飛行、エンディング）も、物語で見たものから並びます。訪問しても何も変わりません。データは元のままに戻り、そこではセーブされません。
 
-Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-リバーサイド駅と、物語のシーンでしか見られない部屋を、ジャーナルのマップの特別な場所に表示。オンにすると：おたすけ > 移動とマップ。
+Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+リバーサイド駅と、物語のシーンでしか見られない部屋を、ジャーナルのマップの特別な場所に表示。オン／オフ：おたすけ > 移動とマップ。
 
 Bowser's Castle: the first interlude
 クッパ城：最初の幕間
@@ -66,8 +66,8 @@ Peach's rooms in Special places
 With fast travel on, the Journal's map's Special places also lists Peach's rooms in the X-Naut Fortress, each once the story has shown it: played as Peach, between her interludes. The file comes back as it was.
 ファストトラベルがオンのとき、ジャーナルのマップの特別な場所に、ペケダー基地のピーチの部屋も、物語で見たものから並びます。ピーチで、幕間と幕間のあいだを遊べます。データは元のままに戻ります。
 
-Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; once on: Helpers > Travel and maps.
-ペケダー基地のピーチの部屋を、ジャーナルのマップの特別な場所に表示（ピーチで遊ぶ）。オンにすると：おたすけ > 移動とマップ。
+Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
+ペケダー基地のピーチの部屋を、ジャーナルのマップの特別な場所に表示（ピーチで遊ぶ）。オン／オフ：おたすけ > 移動とマップ。
 
 The Pirate's Grotto's wave run
 海賊のどうくつの波

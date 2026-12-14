@@ -106,8 +106,8 @@ Add a mod...
 Add a folder...
 添加文件夹...
 
-To add a mod: put it in the Files app's Paper Cut folder, Saves > mods, then press Reload.
-添加模组：放入文件应用的 Paper Cut 文件夹中的 Saves > mods，然后按「重新读取」。
+To add a mod: put it in the Files app's Paper Cut folder, Saves/mods, then press Reload.
+添加模组：放入文件应用的 Paper Cut 文件夹中的 Saves/mods，然后按「重新读取」。
 
 Add a mod picks a .ttydmod or .zip file from your phone and installs it.
 「添加模组」从你的手机中选择 .ttydmod 或 .zip 文件并安装。

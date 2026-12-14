@@ -5,3 +5,6 @@ On: the mode is in the Modes list and has its place in the world. Off: it leaves
 
 That mode is switched off: Enhancements, Field, Modes.
 そのモードはオフです：拡張 ＞ フィールド ＞ モード
+
+Off: this mode leaves the Modes list and its place in the world. What you've done in it is kept.
+オフ：このモードはモード一覧とゲームの世界から消えます。これまでの記録は残ります。

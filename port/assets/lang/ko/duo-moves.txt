@@ -118,3 +118,6 @@ Press {A} on Mario's cue and {B} on your partner's!
 
 Each player presses {A} on their own cue!
 각자 자기 신호에 {A}!
+
+Only Mario's partner can.
+마리오의 파트너만 할 수 있습니다.

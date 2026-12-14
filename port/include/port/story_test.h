@@ -162,6 +162,12 @@ void portStoryTestHoldHp(void);
 int portFoeHpTest(int hp);
 /* src/battle/battle.c (an input script's "partner_sleep N"): the partner asleep for N turns; 1 if set */
 int portPartnerSleepTest(int turns);
+/* src/battle/battle.c (an input script's "mario_status TYPE STRENGTH"): Mario under that status for 3 turns; 1 if
+ * set */
+int portMarioStatusTest(int type, int strength);
+/* src/battle/battle.c (an input script's "foe_status TYPE STRENGTH"): every enemy under that status for 3 turns; how
+ * many took it */
+int portFoeStatusTest(int type, int strength);
 /* src/battle/battle.c (an input script's "partner_confuse N"): the partner confused for N turns; 1 if set */
 int portPartnerConfuseTest(int turns);
 /* src/battle/battle_seq_command.c (an input script's "wait_command"): the battle command menu took input this

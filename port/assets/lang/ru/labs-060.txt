@@ -313,8 +313,8 @@ Party games online are in Labs: switch them on there first.
 Passing the room is in Labs: switch it on there first.
 Передача комнаты находится в Labs: сначала включи её там.
 
-An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Battles.
-Бесконечный Pit до 1000-го этажа, с отдыхом и боссами по пути; когда включено: Режимы > Бои.
+An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Runs.
+Бесконечный Pit до 1000-го этажа, с отдыхом и боссами по пути; когда включено: Режимы > Забеги.
 
 Every story boss remixed with new phases, in a rush of its own; once on: Modes > Battles.
 Все сюжетные боссы в обновлённом виде с новыми фазами, в собственном босс-раше; когда включено: Режимы > Бои.
@@ -342,24 +342,6 @@ Remaster graphics
 
 Sharper shadows, ambient occlusion, depth of field in scenes, each area's colours and a rim light.
 Более чёткие тени, ambient occlusion, глубина резкости в сценах, свои цвета для каждой области и контурный свет.
-
-Goombella as a Play as pick
-Goombella в «Играть за»
-
-Goombella can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Goombella может занять место Марио, как Луиджи, Пич и Боузер; когда включено: Играть за.
-
-Yoshi as a Play as pick
-Йоши в «Играть за»
-
-Yoshi can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Йоши может занять место Марио, как Луиджи, Пич и Боузер; когда включено: Играть за.
-
-Vivian as a Play as pick
-Vivian в «Играть за»
-
-Vivian can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Vivian может занять место Марио, как Луиджи, Пич и Боузер; когда включено: Играть за.
 
 Tattle cards on the stage
 Карты Tattle на сцене

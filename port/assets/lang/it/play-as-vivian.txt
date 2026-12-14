@@ -1,7 +1,0 @@
-# Play as Vivian (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md), in Italiano: an English line, then its translation, then a blank line.
-
-Change how Vivian, her partners and the status bar look.
-Cambia l'aspetto di Ombretta, dei suoi compagni e della barra di stato.
-
-This outfit doesn't fit Vivian, so she doesn't wear it. Left and right: the ones that do.
-Questo costume non sta a Ombretta, quindi non lo indossa. Sinistra e destra: quelli che le stanno.

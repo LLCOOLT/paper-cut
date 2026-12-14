@@ -60,14 +60,14 @@ De kamer van Peach
 Peach's rooms in Special places
 Peachs kamers bij Speciale plekken
 
-Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; once on: Helpers > Travel and maps.
-De kamers van Peach in de X-Naut Fortress in de lijst Speciale plekken op de kaart van het Logboek, gespeeld als Peach; zodra aan: Hulpjes > Reizen en kaarten.
+Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
+De kamers van Peach in de X-Naut Fortress in de lijst Speciale plekken op de kaart van het Logboek, gespeeld als Peach; aan of uit: Hulpjes > Reizen en kaarten.
 
 Peach's rooms: the door to the corridor leads back.
 Peachs kamers: de deur naar de gang leidt terug.
 
-Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-Riverside Station en de kamers die alleen de scènes van het verhaal laten zien, in de lijst Speciale plekken op de kaart van het Logboek; zodra aan: Hulpjes > Reizen en kaarten.
+Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+Riverside Station en de kamers die alleen de scènes van het verhaal laten zien, in de lijst Speciale plekken op de kaart van het Logboek; aan of uit: Hulpjes > Reizen en kaarten.
 
 Saving the scene's textures...
 Texturen van de scène opslaan...

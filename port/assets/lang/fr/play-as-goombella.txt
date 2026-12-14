@@ -1,7 +1,0 @@
-# Play as Goombella (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md), in Français: an English line, then its translation, then a blank line.
-
-Change how Goombella, her partners and the status bar look.
-Change l'apparence de Goomélie, de ses partenaires et de la barre d'état.
-
-This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.
-Cette tenue ne va pas à Goomélie : elle ne la porte pas. Gauche et droite : celles qui lui vont.

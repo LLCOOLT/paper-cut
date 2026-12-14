@@ -219,3 +219,12 @@ The randomizer's places: found, reachable now, or not yet.
 No enabled code mod looks like the TTYD AP mod.
 有効なコードModに、TTYD APのModらしきものがありません。
 
+PM64 partners
+PM64のパートナー
+
+Eight filler items' places each hold a Paper Mario 64 partner, who joins once it is found.
+フィラーアイテム8つの場所に、それぞれペーパーマリオ64のパートナーがいて、見つけると仲間になります。
+
+PM64 partners: eight places whose item is filler each hold one of the Paper Mario 64 partners, who joins once that place is found (the place still gives its item). Not in Paper Cut's open world.
+PM64のパートナー: フィラーアイテムのある8つの場所に、それぞれペーパーマリオ64のパートナーがいて、その場所を見つけると仲間になります（その場所のアイテムも手に入ります）。Paper Cutのオープンワールドでは使えません。
+

@@ -1,33 +1,39 @@
-// Gameplay presets (Gameplay > Presets; the Start menu's Presets row, which opens a page of them,
-// port/src/aurora/pause_presets_aurora.c; the launcher's first-run picker, port/settings/
-// enhancement_presets.h). Each is shown as a tile: its item's icon, its name and a tagline of a few
-// words; one sentence says what it is, and the page lists what it changes in full. A preset is made of parts (lists of
-// key = value) over one set: every setting that changes play (kGameplay below, and every key a part
-// names). Applying one puts each of those at the preset's value, or its default where the preset
-// names none, so any preset can follow any other, both ways, and Vanilla is the way back from all.
-// Controls, looks, sound, video and accessibility are outside that set: no preset touches them,
-// except a preset's extras (Accessible's accessibility settings, Paper Mario 64's sounds, who plays in
-// Brothers, Super Paper Mario's Pixls and music), which only it sets and the others leave as they are. The
-// list marks the preset the settings match now, or Custom with how many settings differ from the nearest one.
-// (0.6.0: Enhanced and Story are one, Story; settings that were Enhanced's become Story's at start: migrate.)
+// Setups (0.7.0; port/include/port/presets.h): Settings > Adventure > Style and hero > Presets, the Start menu's
+// Presets row (which opens the setup page, port/src/aurora/pause_presets_aurora.c) and the launcher's setup page (first
+// start, the Play tab's Setup line: launcher_ui.cpp). A setup is a base (Classic or Classic+), rules (Original, Remake,
+// Story, Challenge) and packs (Paper Mario 64, Super Paper Mario, Sticker Star, Party and online, Brothers, Explorer,
+// Randomizer, Accessible, Speedrun timer). Each layer is made of parts (lists of key = value); putting a setup in
+// place sets every key any layer names, and the gameplay set (kGameplay), to the setup's value: Classic's is off (0)
+// for every named key and the default for the rest, and each layer over it in order. So any setup can follow any
+// other, both ways, and Classic is the way back from all. Controls, looks, sound and video are outside: no setup
+// touches them, except a pack's extras (Accessible's accessibility settings, who plays in Brothers). The setup the
+// settings match is read, never stored; one that matches none is Custom (the nearest, and how many differ).
+//
+// The old presets (Vanilla ... Speedrun, 0.5.0 to 0.6.0) stay below as the building blocks and for the migrations of
+// settings from older releases; no page lists them any more.
 //
 // Remake rules is remake_rules.inc: one REMAKE_RULE("key", value) line per remake change, appended
 // to by each feature that adds one. The Remake page opens with the same list as one switch: Play it
 // like the Switch remake. The Paper Mario 64 page has one too: Everything Paper Mario 64.
 //
-// Tests: $TTYD_PRESETS_TEST=1 applies each preset and then Vanilla once the game draws, logs what
-// differs from the defaults after, the gameplay settings no preset resets, and the Paper Mario 64
-// switch on and off ("[presets] ..."), then puts the settings back as they were.
-#include "port/cosmetics.h"
+// Tests: $TTYD_PRESETS_TEST=1 puts each setup in place once the game draws and reads it back ("[setup] test ..."),
+// then puts the settings back as they were; =show logs the setup shown and every setting away from its default.
+// $TTYD_SETUP_USE puts one in place at the start (setupNamed); $TTYD_SETUP_BASELINE=1 (the test harness's) keeps a
+// new install at the defaults, as before setups.
 #include "../settings_ui.h"
+#include "port/labs.h"
 #include "port/pause_forms.h"
+#include "port/replay.h"
+#include "port/restart.h"
 #include "port/settings.h"
+#include "port/statesync.h"
+#include "port/sticker_star.h"
 #include "port/tr.h"
 #include "../enhancement_presets.h"
-#include "../launcher_look.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#include <imgui_internal.h> // ImGuiItemFlags_MixedValue (a pack partly on)
 
 #include <algorithm>
 #include <cfloat>
@@ -47,8 +53,6 @@ extern "C" {
 #include "port/toggles.h"
 }
 #include "port/spm.h"
-
-bool portCosmeticsDecode(const PortTexInfo& t, std::vector<uint8_t>& out); // cosmetics.cpp
 
 namespace {
 
@@ -89,9 +93,19 @@ const char* const kGameplay[] = {
     "skip_interludes", "pace_trims", "new_game_plus", "stat_caps",
     // Restorations: the one that changes play (the others are looks and text)
     "pg_jp_recipes",
+    // Small comforts that change play (niceties.cpp)
+    "see_enemy_hp", "countdown_more_time", "travel_home",
+    // Skip the tutorials (tutorials.cpp)
+    "skip_tutorials",
+    // Battle aids that change play (battle_aids.cpp)
+    "battle_retry", "calm_camera", "audience_requests",
+    // Rogueport's guide, the album's hints, field studies and partners at home (their own files)
+    "pc_guide", "album", "field_study", "partners_home",
     // Paper Mario 64 (with a ROM linked)
     "pm64_partners", "pm64_met_all", "pm64_join", "pm64_field", "pm64_enemies", "pm64_story_enemies",
     "pm64_badges", "pm64_recipes", "pm64_bosses", "pm64_boss_scale",
+    // Super Paper Mario's Pixls, how they join (spm_bosses.cpp: won from their bosses by default)
+    "spm_pixl_join", "spm_pixl_met_all",
     // (Spin Dash, 0.5.1: off in every preset but the Paper Mario 64 one, as its default; Console-accurate and
     // Original put it back off)
     "pm64_spin",
@@ -104,6 +118,7 @@ const char* const kGameplay[] = {
     // Modes: the switches that change the story's play
     "mirror_mode", "master_quest", "directors_cut", "remix_enemies", "remix_badge_draft", "chaos_mode",
     "fun_moon_gravity", "daily_specials", "pg_pit_whacka", "pg_second_tattles", "pg_boo_quiz", "pg_newsletter",
+    "pg_dark_boo", // (off by default: dark_boo.cpp)
     "pg_crane_prizes", "pg_buy_tokens", "remix2_fights", "remix2_traits", "remix2_bosses", // (remix2.cpp)
     // Challenges
     "challenge_ohko", "challenge_guard", "challenge_commands", "challenge_no_battle_items", "enemy_variants",
@@ -113,6 +128,7 @@ const char* const kGameplay[] = {
 
 // changes play, but the player's own: never reset by a preset (the test's check names any other)
 const char* const kOwn[] = {
+    "luigi_met_all", // (0.7.0: Luigi's partners' "from the start": the pack turns on luigi_partners itself)
     "playable_luigi", "luigi_high_jump", "second_player", "brothers_mode", "brothers_luigi_partner", "dungeon_master",
     "difficulty_enemy_hp", "difficulty_enemy_attack", "walk_boost_speed", "new_game_plus_from", "remix_seed",
     "paper_tower_seed", "ac_attack_assist", "ac_guard_assist", "slow_speed", "slow_speed_battle", "hold_to_mash",
@@ -486,244 +502,939 @@ void muted(const char* text) {
   ImGui::PopStyleColor();
 }
 
-// --- The presets' pictures (enhancement_presets.h's portPresetDrawIcon)
+// --- Setups (0.7.0): a base, a set of rules and packs (port/include/port/presets.h). The old presets above stay
+// as the building blocks (their parts) and for the migrations below; no page shows them as a list any more.
+//
+// A setup's value for each key: the base's first (Classic: every key any layer names off, the console's values; the
+// rest of the gameplay set at its default), then Classic+'s comforts, the rules' part, then each ticked pack's, a
+// later one's value winning. Every key a layer names is in the set every setup puts in place, so a pack unticked
+// turns its content off. A pack for a game that isn't linked (Paper Mario 64, Super Paper Mario, Sticker Star)
+// leaves its keys as they are. Accessible's accessibility settings and Brothers' who plays are extras: set when
+// ticked (Brothers mode off again when Brothers is unticked; Accessible's text size and captions stay as they are).
 
-struct Icon {
-  ImTextureID tex{};
-  float w = 0.f, h = 0.f;
-  int from = 0; // 0 none yet, 1 the game's icon.tpl, 2 the launcher's art cache, 3 the linked ROM's
+// Classic+: only comforts that make the game faster or smoother and leave how it plays alone (0.7.0).
+// Vanilla+'s UI comforts without its Start in Rogueport (that skips the opening's story: Story rules, Randomizer)
+const Value kPlusUi[] = {
+    {"quick_swap", 1},        {"save_no_prompt", 1},    {"levelup_dpad", 1},      {"skip_scenes", 1},
+    {"skip_any_scene", 1},    {"text_hold_skip", 1},    {"fast_battle_menus", 1}, {"battle_popups", 1},
+    {"fast_field_text", 1},   {"partner_hint", 1},      {"talk_prompts", 1},      {"mail_no_stop", 1},
+    {"list_lr_scroll", 1},    {"shop_plus", 1},         {"save_file_details", 1}, {"battle_fp_preview", 1},
+    {"battle_sp_grey", 1},
+    // the wheels (Controls' Partner wheel and Item wheel, their abilities): quick ways to what the menus do, as
+    // quick-swap; off in Classic, so the Gear tab has no Item wheel key
+    {"partner_wheel", 1},     {"item_wheel", 1},        {"wheel_abilities", 1},
 };
-Icon sIcons[kCount];
-std::string sIconDir;          // the launcher's art cache folder for them, "" for none
-std::string sIconTried[kCount]; // the folder each was last looked for in
-unsigned sPm64Gen = 0;          // portPm64Generation() + 1 when Paper Mario 64's was made
+// the speed comforts on by default before 0.7.0
+const Value kComforts[] = {
+    {"walk_boost", 1},      {"quick_moments", 1}, {"quick_itemget", 1}, {"quick_chest", 1},
+    {"quick_saveblock", 1}, {"quick_pipe", 1},    {"menu_speed", 1},
+};
+// Paper Cut's own screens and notices, on by default, that change nothing of the game's: off in Classic (the title
+// straight to the files, black bars, no notices), back on in Classic+
+const Value kPlusScreens[] = {
+    {"title_menu", 1}, {"side_bar_info", 1}, {"discover_notices", 1}, {"settings_moment", 1},
+};
+// the helpers on by default before 0.7.0 that change play or add to the game's screens: out of Classic+ (Classic turns
+// them off), each in the layer it fits (kStoryHelp, Accessible's kAccessHelpers and kAccessMore), and all of them in
+// Explorer too, so Everything (Classic+, Original, Tick all) keeps every one as the full game had it
+const Value kStoryHelp[] = {
+    {"rogueport_start", 1}, {"stay_beaten", 1},      {"easy_first_strike", 1}, {"pit_return", 1},
+    {"missable_headsup", 1}, {"puzzle_help", 1},     {"checkin", 1},
+};
+const Value kAccessHelpers[] = {
+    {"exact_numbers", 1}, {"audience_notes", 1}, {"landing_marker", 1}, {"signposts", 1},
+    {"partner_aids", 1},  {"puzzle_help", 1},    {"stylish_cue", 1},    {"status_odds", 1},
+    {"danger_lines", 1},  {"fight_preview", 1},  {"battle_log", 1},     {"spin_hold", 1},
+};
+const Value kAccessMore[] = {
+    {"easy_first_strike", 1}, {"tactics_extras", 1}, {"badge_totals", 1}, {"rankup_preview", 1},
+};
+// (Explorer's share of them: the ones above that were on by default, and the extras' own: battle recaps, loadout codes)
+const Value kExplorerHelp[] = {
+    {"stay_beaten", 1},   {"easy_first_strike", 1}, {"pit_return", 1},    {"missable_headsup", 1},
+    {"checkin", 1},       {"tactics_extras", 1},    {"badge_totals", 1},  {"rankup_preview", 1},
+    {"loadout_codes", 1}, {"battle_recap", 1},
+};
 
-void setIcon(Icon& ic, int w, int h, const void* rgba, int from) {
-  ic.tex = launcherTexture(w, h, rgba); // (kept for the launcher's captures too)
-  ic.w = float(w);
-  ic.h = float(h);
-  ic.from = from;
+// Classic's audit: each setting on by default that changes play, the game's text,
+// sound or screens, at the original game's value once Classic is in place (the tests' check: classicAudit)
+const Value kClassicOriginal[] = {
+    {"lab_scrapbook", 0}, {"achievements", 0}, {"album", 0}, {"remake_gallery", 0}, {"badge_stall_on", 0},
+    {"badge_try", 0}, {"status_odds", 0}, {"tactics_extras", 0}, {"easy_first_strike", 0}, {"danger_lines", 0},
+    {"battle_log", 0}, {"stylish_cue", 0}, {"audience_notes", 0}, {"fight_preview", 0}, {"battle_recap", 0},
+    {"bros_attacks", 0}, {"walk_boost", 0}, {"challenge_seals", 0}, {"checkin", 0}, {"four_fighters", 0},
+    {"coop_moves", 0}, {"discover_notices", 0}, {"exact_numbers", 0}, {"badge_totals", 0}, {"landing_marker", 0},
+    {"signposts", 0}, {"partner_aids", 0}, {"stay_beaten", 0}, {"quick_itemget", 0}, {"quick_chest", 0},
+    {"quick_saveblock", 0}, {"quick_pipe", 0}, {"field_study", 0}, {"field_trials", 0}, {"guard_notes", 0},
+    {"missable_headsup", 0}, {"loadout_codes", 0}, {"menu_speed", 0}, {"mode_on_versus", 0}, {"mode_on_raid", 0},
+    {"mode_on_quiz", 0}, {"mode_on_bingo", 0}, {"mode_on_cards", 0}, {"mode_on_pit_coop", 0},
+    {"mode_on_dungeon_master", 0}, {"mode_on_boss_rush", 0}, {"mode_on_refights", 0}, {"mode_on_endless_pit", 0},
+    {"mode_on_career", 0}, {"mode_on_puzzles", 0}, {"mode_on_dojo", 0}, {"mode_on_leaderboards", 0},
+    {"mode_on_ghost_races", 0}, {"mode_on_time_trials", 0}, {"mode_on_rogue", 0}, {"mode_on_pit1000", 0},
+    {"mode_on_chapters", 0}, {"mode_on_paper_tower", 0}, {"mode_on_trophy_room", 0}, {"mode_on_screening", 0},
+    {"mode_on_exhibitions", 0}, {"mode_on_troubles", 0}, {"mode_on_box_office", 0}, {"mode_on_this_week", 0},
+    {"mode_on_daily_seed", 0}, {"mode_on_map_editor", 0}, {"mode_on_levels", 0}, {"remake_sfx_on", 0},
+    {"partners_home", 0}, {"pc_guide", 0}, {"coop_pings", 0}, {"pit_return", 0}, {"special_bowser", 0},
+    {"special_more", 0}, {"special_peach", 0}, {"mario_bunk", 0}, {"moon_cannon", 0}, {"watch_crowd", 0},
+    {"postcards", 0}, {"puzzle_help", 0}, {"rando_importance", 0}, {"rankup_preview", 0}, {"recipe_cook", 0},
+    {"skip_any_scene", 0}, {"second_player", 0}, {"settings_moment", 0}, {"side_bar_info", 0}, {"parlor_league", 0},
+    {"zess_orders", 0}, {"photo_jobs", 0}, {"rando_readings", 0}, {"wanted_posters", 0}, {"treasure_maps", 0},
+    {"prince_mush", 0}, {"title_follows", 0}, {"dress_up", 0}, {"journal_books", 0}, {"title_menu", 0},
+    {"troubles_more", 0}, {"trouble_notes", 0}, {"clue_notebook", 0}, {"world_entrances", 0}, {"pg_dark_boo", 0},
+    {"lab_adventure_numbers", 0}, {"spin_hold", 0}, {"item_wheel", 0}, {"partner_wheel", 0}, {"wheel_abilities", 0},
+};
+
+// the remake's own additions (Prince Mush, its sounds, its art gallery: each acts only with the remake linked)
+const Value kRemakeAdded[] = {{"prince_mush", 1}, {"remake_sfx_on", 1}, {"remake_gallery", 1}};
+
+// the modes (settings_layout.cpp's kModes: each one's Show switch), and Modes in the world with them: its hosts
+// offer only the modes that are on (world_entrances_aurora.c)
+const Value kModesBattle[] = {
+    {"mode_on_boss_rush", 1}, {"mode_on_refights", 1}, {"mode_on_endless_pit", 1}, {"mode_on_career", 1},
+    {"mode_on_puzzles", 1},   {"mode_on_dojo", 1},     {"mode_on_rogue", 1},       {"mode_on_pit1000", 1},
+    {"mode_on_paper_tower", 1}, {"mode_on_exhibitions", 1}, {"world_entrances", 1},
+};
+const Value kModesParty[] = {
+    {"mode_on_versus", 1}, {"mode_on_raid", 1},     {"mode_on_quiz", 1},           {"mode_on_bingo", 1},
+    {"mode_on_cards", 1},  {"mode_on_pit_coop", 1}, {"mode_on_dungeon_master", 1}, {"world_entrances", 1},
+};
+const Value kModesRaces[] = {
+    {"mode_on_leaderboards", 1}, {"mode_on_ghost_races", 1}, {"mode_on_time_trials", 1}, {"world_entrances", 1},
+};
+// after the story, and the ones no other pack names (the editors, This week)
+const Value kModesStory[] = {
+    {"mode_on_chapters", 1},  {"mode_on_trophy_room", 1}, {"mode_on_screening", 1}, {"lab_curtain_call", 1},
+    {"mode_on_troubles", 1},  {"mode_on_box_office", 1},  {"mode_on_this_week", 1}, {"mode_on_map_editor", 1},
+    {"mode_on_levels", 1},    {"world_entrances", 1},
+};
+const Value kModesRemix[] = {{"lab_remix_v2", 1}, {"mode_on_daily_seed", 1}, {"world_entrances", 1}};
+
+// Story rules: the remake's, and easier battles with every helper (kStory)
+// Challenge rules: harder, no helpers, the challenge seals and the battle runs
+const Value kChallengeMore[] = {{"challenge_seals", 1}};
+
+// Explorer: the side jobs, the story's and after-the-story's extras, restored content, the new badges and dishes,
+// the Journal's additions, fast travel and the trackers, Rogueport's guide
+const Value kExplorerPack[] = {
+    {"parlor_league", 1},     {"zess_orders", 1},       {"photo_jobs", 1},          {"field_trials", 1},
+    {"troubles_more", 1},     {"trouble_notes", 1},     {"wanted_posters", 1},      {"treasure_maps", 1},
+    {"express_mysteries", 1}, {"pg_pit_whacka", 1},     {"pg_second_tattles", 1},   {"pg_newsletter", 1},
+    {"pg_boo_quiz", 1},       {"pg_dark_boo", 1},       {"pg_crane_prizes", 1},   {"field_study", 1},         {"partners_home", 1},
+    {"rs_chalk_outline", 1},  {"rs_bunny_boo", 1},      {"rs_xnaut_crowd", 1},      {"pg_jp_bad_ending", 1},
+    {"pg_jp_hooktail_frogs", 1}, {"pg_jp_recipes", 1},  {"pc_badges", 1},           {"badge_builder", 1},
+    {"badge_stall_on", 1},    {"pc_recipes", 1},        {"recipe_cook", 1},         {"badge_try", 1},
+    {"achievements", 1},      {"postcards", 1},         {"album", 1},               {"lab_scrapbook", 1},
+    {"lab_adventure_numbers", 1}, {"clue_notebook", 1}, {"guard_notes", 1},         {"challenge_seals", 1},
+    {"fast_travel", 1},       {"travel_home", 1},       {"collectible_tracker", 2}, {"pc_guide", 1},
+    // dress-up (the Start menu's Play as, Wardrobe and Looks keys), the title that follows the file, the Moon cannon
+    // after the ending, and the Journal map's more Special places (with fast travel)
+    {"dress_up", 1},          {"journal_books", 1},     {"title_follows", 1},       {"moon_cannon", 1},
+    {"special_bowser", 1},    {"special_more", 1},      {"special_peach", 1},       {"mario_bunk", 1},
+};
+// Party and online: players 2 to 4 here or online, the crowd and the moves for all, the party games
+const Value kPartyPack[] = {
+    {"second_player", 1}, {"four_fighters", 1}, {"watch_crowd", 1}, {"coop_moves", 1},
+    {"coop_pings", 1},    {"team_bonus", 1},
+};
+const Value kBrothersOff[] = {{"brothers_mode", 0}};
+// Paper Mario 64 (linked): kPm64, its music, sounds, Star Spirits and the rest of its content on by default
+const Value kPm64Pack[] = {
+    {"pm64_boss_music", 1}, {"pm64_sfx", 1},     {"pm64_sfx_general", 1}, {"pm64_star_spirits", 1},
+    {"pm64_stylish", 1},    {"pm64_spirit_moves", 1}, {"pm64_reunions", 1}, {"pm64_dojo", 1},
+    {"pm64_star_beam", 1},
+};
+const Value kSpmPack[] = {
+    {"pixls", 1}, {"flip_3d", 1}, {"flip_secrets", 1}, {"spm_bosses", 1}, {"spm_foes", 1}, {"spm_music", 1},
+};
+const Value kLuigiPack[] = {{"luigi_partners", 1}};
+const Value kSsPack[] = {{"ss_kersti", 1}, {"ss_bosses", 1}, {"ss_things", 1}};
+const Value kRandoPack[] = {{"rando_readings", 1}, {"rando_importance", 1}};
+const Value kSpeedPack[] = {{"speedrun_timer", 2}};
+const Value kRandoStart[] = {{"rogueport_start", 1}}; // (a shuffled world: straight to Rogueport)
+
+struct Layer {
+  const char* name;
+  const char* line;
+  Part parts[6];
+  Part extras;    // set when ticked (outside the set every setup puts in place)
+  Part extrasOff; // set when not ticked
+};
+
+const Layer kBases[PORT_SETUP_BASES] = {
+    {"Classic", "The original game, as on the GameCube. Every extra off.", {}, {}, {}},
+    {"Classic+", "The original, faster: quick-swap, quicker text, menus and moves, skippable scenes.",
+     {PART(kPlusUi), PART(kComforts), PART(kPlusScreens)}, {}, {}},
+};
+const Layer kRules[PORT_SETUP_RULES] = {
+    {"Original", "The game's own balance.", {}, {}, {}},
+    {"Remake", "Every rule the remake changed, and its additions when it is linked.",
+     {PART(kRemake), PART(kRemakeAdded)}, {}, {}},
+    {"Story", "Easier fights and every helper, over the remake's rules.",
+     {PART(kRemake), PART(kRemakeAdded), PART(kStory), PART(kStoryHelp)}, {}, {}},
+    {"Challenge", "Harder fights, no helpers, and the battle runs.",
+     {PART(kChallenge), PART(kChallengeMore), PART(kModesBattle)}, {}, {}},
+};
+const Layer kPacks[PORT_SETUP_PACKS] = {
+    {"Paper Mario 64", "Its partners, foes, bosses, badges, Star Spirits and music.",
+     {PART(kPm64), PART(kPm64Pack)}, {}, {}},
+    {"Super Paper Mario", "The Pixls, its bosses, foes and music.", {PART(kSpmPack)}, {}, {}},
+    {"Sticker Star", "Kersti, its bosses and its Things.", {PART(kSsPack)}, {}, {}},
+    {"Party and online", "Players 2 to 4, here or online, and the party games.",
+     {PART(kPartyPack), PART(kModesParty)}, {}, {}},
+    {"Brothers", "Luigi beside Mario, with the Bros. Attacks.", {PART(kBrothers)}, PART(kBrothersExtras),
+     PART(kBrothersOff)},
+    {"Explorer", "Side jobs, mysteries, new badges, dress-up, trackers, helpers and the modes after the story.",
+     {PART(kExplorerPack), PART(kExplorerHelp), PART(kAccessHelpers), PART(kModesStory), PART(kModesBattle),
+      PART(kModesRaces)}, {}, {}},
+    {"Randomizer", "Archipelago and Remix, with helpers for a shuffled world.",
+     {PART(kRandoPack), PART(kRandomizer), PART(kRandoStart), PART(kModesRemix)}, {}, {}},
+    {"Accessible", "Bigger text, captions, wider timing, less flashing, and every helper.",
+     {PART(kAccessHelpers), PART(kAccessMore)}, PART(kAccessibleExtras), {}},
+    {"Speedrun timer", "A timer with load removal, and the races. Best on Classic.", {PART(kSpeedPack),
+     PART(kModesRaces)}, {}, {}},
+    {"Luigi's partners", "Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.", {PART(kLuigiPack)}, {},
+     {}},
+};
+constexpr unsigned kNotInTickAll = (1u << PORT_PACK_ACCESSIBLE) | (1u << PORT_PACK_SPEEDRUN);
+
+const char* const kQuickNames[PORT_SETUP_QUICK] = {"Story", "Party", "Randomizer", "Speedrun", "Everything"};
+
+constexpr const char kNeedLink[] = "Link it on the launcher first.";
+
+bool packHere(int p) {
+  switch (p) {
+  case PORT_PACK_PM64:
+    return portPm64Linked() != PM64_NONE;
+  case PORT_PACK_SPM:
+    return portSpmLinked() != 0;
+  case PORT_PACK_SS:
+    return portSsLinked() != 0;
+  default:
+    return true;
+  }
 }
 
-const Icon& iconOf(int p) {
-  Icon& ic = sIcons[p];
-  // Paper Mario 64's: Goombario, from the linked ROM
-  if ((kPresets[p].flags & kNeedsRom) != 0 && portPm64Linked() != PM64_NONE) {
-    if (ic.from != 3 || sPm64Gen != portPm64Generation() + 1) {
-      static uint8_t rgba[PM64_CAST_FACE_MAX * PM64_CAST_FACE_MAX * 4];
-      int w = 0, h = 0;
-      if (portPm64CastFace(0, rgba, &w, &h) && w > 0 && h > 0) {
-        setIcon(ic, w, h, rgba, 3);
-        sPm64Gen = portPm64Generation() + 1;
+unsigned packsHere() {
+  unsigned m = 0;
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    m |= packHere(p) ? 1u << p : 0u;
+  }
+  return m;
+}
+
+// every key a setup puts in place: the gameplay set, then each layer's keys (in the order first named)
+struct SKey {
+  const char* key;
+  int* at = nullptr;  // declared: its value (else read and written by key)
+  bool named = false; // a layer names it: Classic's value is off (0), else its default
+  unsigned packs = 0; // the packs that name it
+  bool common = false; // the gameplay set, a base or the rules name it (put in place whatever is linked)
+};
+struct SetupTable {
+  std::vector<SKey> keys;
+  std::map<std::string, int> index;
+  // each layer's values as (key, value), in order
+  std::vector<std::pair<int, int>> bases[PORT_SETUP_BASES], rules[PORT_SETUP_RULES], packs[PORT_SETUP_PACKS];
+};
+
+SetupTable& setupTable() {
+  static SetupTable t;
+  if (!t.keys.empty()) {
+    for (SKey& k : t.keys) {
+      if (k.at == nullptr) {
+        k.at = find(k.key); // (a feature declares its keys on first use)
       }
     }
-    if (ic.from == 3) {
-      return ic;
+    return t;
+  }
+  // (the modes' Show switches are declared when first asked: asked here, so each is a declared setting)
+  for (int i = 0; i < portModeCount(); i++) {
+    if (const PortModeInfo* m = portModeAt(i)) {
+      (void)portModeOn(m->id);
     }
   }
-  // the game's own, once icon.tpl is in (in the game)
-  if (ic.from == 0 || ic.from == 2) {
-    PortTexInfo t{};
-    std::vector<uint8_t> px;
-    if (portIconTexture(portPresetItemIcon(kPresets[p].item), &t) && portCosmeticsDecode(t, px)) {
-      setIcon(ic, t.width, t.height, px.data(), 1);
-      return ic;
+  auto add = [&](const char* key) {
+    const auto it = t.index.find(key);
+    if (it != t.index.end()) {
+      return it->second;
     }
+    t.index[key] = int(t.keys.size());
+    SKey k;
+    k.key = key;
+    t.keys.push_back(k);
+    return int(t.keys.size()) - 1;
+  };
+  for (const char* key : kGameplay) {
+    t.keys[add(key)].common = true;
   }
-  // the launcher's, from the art cache (art/recipes/launcher_presets.recipe), looked for once per folder
-  if (ic.from == 0 && !sIconDir.empty() && sIconTried[p] != sIconDir) {
-    sIconTried[p] = sIconDir;
-    const std::string path = sIconDir + kPresets[p].icon + ".png";
-    if (SDL_Surface* s = SDL_LoadPNG(path.c_str())) {
-      if (SDL_Surface* rgba = SDL_ConvertSurface(s, SDL_PIXELFORMAT_RGBA32)) {
-        if (rgba->pitch == rgba->w * 4) {
-          setIcon(ic, rgba->w, rgba->h, rgba->pixels, 2);
+  auto layer = [&](const Layer& l, std::vector<std::pair<int, int>>& out, int pack) {
+    for (const Part& part : l.parts) {
+      for (int i = 0; i < part.count; i++) {
+        const int k = add(part.values[i].key);
+        t.keys[k].named = true;
+        if (pack >= 0) {
+          t.keys[k].packs |= 1u << pack;
+        } else {
+          t.keys[k].common = true;
         }
-        SDL_DestroySurface(rgba);
+        bool seen = false; // (named twice in a layer: the later value wins)
+        for (auto& kv : out) {
+          if (kv.first == k) {
+            kv.second = part.values[i].value;
+            seen = true;
+          }
+        }
+        if (!seen) {
+          out.push_back({k, part.values[i].value});
+        }
       }
-      SDL_DestroySurface(s);
-    }
-  }
-  return ic;
-}
-
-// a name's first letter (UTF-8 kept whole)
-std::string initialOf(const char* text) {
-  size_t n = 1;
-  const unsigned char c = static_cast<unsigned char>(text[0]);
-  if (c >= 0xF0) {
-    n = 4;
-  } else if (c >= 0xE0) {
-    n = 3;
-  } else if (c >= 0xC0) {
-    n = 2;
-  }
-  return std::string(text, std::min(n, std::strlen(text)));
-}
-
-// --- What a preset changes: each setting it puts away from its default, as the page names it
-
-std::string changesOf(int p) {
-  static std::vector<PortSettingsControl> controls(1024);
-  const int n = portSettingsControls(controls.data(), int(controls.size()));
-  auto describe = [&](const int* at, int v) {
-    for (int c = 0; c < n; c++) {
-      const PortSettingsControl& s = controls[c];
-      if (s.value != at || s.label == nullptr) {
-        continue;
-      }
-      std::string out = portTr(s.label);
-      if (s.kind == 1 && s.choices != nullptr && v >= 0 && v < s.count) {
-        out += std::string(": ") + portTr(s.choices[v]);
-      } else if (s.kind == 2) {
-        out += ": " + std::to_string(v);
-      } else if (v == 0) {
-        out += std::string(": ") + portTr("Off");
-      }
-      return out;
-    }
-    return std::string();
-  };
-  std::string out;
-  std::set<std::string> seen;
-  auto add = [&](const std::string& s) {
-    if (!s.empty() && seen.insert(s).second) {
-      out += (out.empty() ? "" : ", ") + s;
     }
   };
-  Table& t = table();
+  for (int b = 0; b < PORT_SETUP_BASES; b++) {
+    layer(kBases[b], t.bases[b], -1);
+  }
+  for (int r = 0; r < PORT_SETUP_RULES; r++) {
+    layer(kRules[r], t.rules[r], -1);
+  }
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    layer(kPacks[p], t.packs[p], p);
+  }
+  for (SKey& k : t.keys) {
+    k.at = find(k.key);
+  }
+  return t;
+}
+
+// a key's value now: declared, or as settings.txt gave it; false: neither (not compared, written by key)
+bool valueNow(SKey& k, int* v) {
+  if (k.at != nullptr) {
+    *v = *k.at;
+    return true;
+  }
+  return portSettingsExtraRaw(k.key, v) != 0;
+}
+
+// a key is put in place by setups now: the gameplay set, a base or the rules name it, or an available pack does
+bool inPlay(const SKey& k, unsigned here) {
+  return k.common || (k.packs & here) != 0;
+}
+
+// the setup's value for every key (-1 where it is the default of a key not declared: left alone)
+std::vector<int> target(const PortSetup& s, unsigned here) {
+  SetupTable& t = setupTable();
+  std::vector<int> v(t.keys.size());
   for (size_t k = 0; k < t.keys.size(); k++) {
-    if (t.keys[k].at != nullptr && t.wanted[p][k] != t.keys[k].def) {
-      add(describe(t.keys[k].at, t.wanted[p][k]));
+    int def = 0;
+    v[k] = t.keys[k].named ? 0 : portSettingsDefault(t.keys[k].key, &def) ? def : -1;
+  }
+  auto put = [&](const std::vector<std::pair<int, int>>& values) {
+    for (const auto& kv : values) {
+      v[kv.first] = kv.second;
+    }
+  };
+  if (s.base == PORT_SETUP_CLASSIC_PLUS) {
+    put(t.bases[PORT_SETUP_CLASSIC_PLUS]);
+  }
+  if (s.rules > PORT_SETUP_ORIGINAL && s.rules < PORT_SETUP_RULES) {
+    put(t.rules[s.rules]);
+  }
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    if ((s.packs & here & (1u << p)) != 0) {
+      put(t.packs[p]);
     }
   }
-  const Part& x = kPresets[p].extras;
+  // a pack's extras (or its unticked values) over the layers, for the keys the table holds
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    if ((here & (1u << p)) == 0) {
+      continue;
+    }
+    const Part& x = (s.packs & (1u << p)) != 0 ? kPacks[p].extras : kPacks[p].extrasOff;
+    for (int i = 0; i < x.count; i++) {
+      const auto it = t.index.find(x.values[i].key);
+      if (it != t.index.end()) {
+        v[it->second] = x.values[i].value;
+      }
+    }
+  }
+  return v;
+}
+
+// every value of the list is in place now
+bool allHold(const std::vector<std::pair<int, int>>& values) {
+  SetupTable& t = setupTable();
+  for (const auto& kv : values) {
+    int v = 0;
+    if (valueNow(t.keys[kv.first], &v) && v != kv.second) {
+      return false;
+    }
+  }
+  return true;
+}
+
+int extrasDiffer(const Part& x) {
+  int n = 0;
   for (int i = 0; i < x.count; i++) {
-    if (const int* at = find(x.values[i].key)) {
-      add(describe(at, x.values[i].value));
+    const int* at = find(x.values[i].key);
+    n += at != nullptr && *at != x.values[i].value;
+  }
+  return n;
+}
+
+// the setup nearest the settings now, and how many differ from it (0: it is that setup)
+int setupNow(PortSetup* out) {
+  SetupTable& t = setupTable();
+  const unsigned here = packsHere();
+  PortSetup s{PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL, 0};
+  s.base = allHold(t.bases[PORT_SETUP_CLASSIC_PLUS]) ? PORT_SETUP_CLASSIC_PLUS : PORT_SETUP_CLASSIC;
+  for (const int r : {PORT_SETUP_STORY, PORT_SETUP_REMAKE, PORT_SETUP_CHALLENGE}) {
+    if (allHold(t.rules[r])) {
+      s.rules = r;
+      break;
+    }
+  }
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    // (a pack with extras is ticked only when they hold too: Accessible's helpers are also Classic+'s)
+    if ((here & (1u << p)) != 0 && allHold(t.packs[p]) && (kPacks[p].extras.count == 0 || extrasDiffer(kPacks[p].extras) == 0)) {
+      s.packs |= 1u << p;
+    }
+  }
+  const std::vector<int> want = target(s, here);
+  int n = 0;
+  for (size_t k = 0; k < t.keys.size(); k++) {
+    int v = 0;
+    if (want[k] >= 0 && inPlay(t.keys[k], here) && valueNow(t.keys[k], &v) && v != want[k]) {
+      n++;
+    }
+  }
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    n += extrasDiffer((s.packs & (1u << p)) != 0 ? kPacks[p].extras : kPacks[p].extrasOff);
+  }
+  if (out != nullptr) {
+    *out = s;
+  }
+  return n;
+}
+
+const char* setupWhyNot() {
+  return portConsoleAccurate() != 0 ? kLocked : nullptr;
+}
+
+void putExtras(const Part& x) {
+  for (int i = 0; i < x.count; i++) {
+    if (int* at = find(x.values[i].key)) {
+      *at = x.values[i].value;
+    } else {
+      portSettingsSetKey(x.values[i].key, std::to_string(x.values[i].value).c_str());
+    }
+  }
+}
+
+void setupApply(const PortSetup& s) {
+  SetupTable& t = setupTable();
+  const unsigned here = packsHere();
+  const std::vector<int> want = target(s, here);
+  int changed = 0;
+  std::string which; // (the log: the first few changed, key=value)
+  for (size_t k = 0; k < t.keys.size(); k++) {
+    SKey& key = t.keys[k];
+    int v = 0;
+    if (want[k] < 0 || !inPlay(key, here) || (valueNow(key, &v) && v == want[k])) {
+      continue;
+    }
+    if (key.at != nullptr) {
+      *key.at = want[k];
+    } else {
+      portSettingsSetKey(key.key, std::to_string(want[k]).c_str());
+    }
+    if (++changed <= 8) {
+      which += std::string(" ") + key.key + "=" + std::to_string(want[k]);
+    }
+  }
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    if ((here & (1u << p)) != 0) {
+      putExtras((s.packs & (1u << p)) != 0 ? kPacks[p].extras : kPacks[p].extrasOff);
+    }
+  }
+  char summary[160];
+  portSetupSummary(&s, summary, sizeof(summary), 0);
+  std::printf("[setup] put in place: %s (packs %03x, %d settings changed)\n", summary, s.packs & here, changed);
+  std::printf("[setup] changed:%s%s\n", which.c_str(), changed > 8 ? " ..." : "");
+  std::fflush(stdout);
+  portSettingsApply();
+  portSettingsSave();
+}
+
+// A pick on a setup page (0.7.0: every pick applies at once): from the page's setup before it to the one after, only
+// the settings the two setups differ on, so the rest (a setting changed on its own: Custom) stays as it is. A quick
+// pick puts its whole setup in place (setupApply).
+void setupPick(const PortSetup& from, const PortSetup& to) {
+  SetupTable& t = setupTable();
+  const unsigned here = packsHere();
+  const std::vector<int> was = target(from, here), want = target(to, here);
+  int changed = 0;
+  std::string which;
+  for (size_t k = 0; k < t.keys.size(); k++) {
+    SKey& key = t.keys[k];
+    int v = 0;
+    if (want[k] < 0 || want[k] == was[k] || !inPlay(key, here) || (valueNow(key, &v) && v == want[k])) {
+      continue;
+    }
+    if (key.at != nullptr) {
+      *key.at = want[k];
+    } else {
+      portSettingsSetKey(key.key, std::to_string(want[k]).c_str());
+    }
+    if (++changed <= 8) {
+      which += std::string(" ") + key.key + "=" + std::to_string(want[k]);
+    }
+  }
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    const unsigned bit = 1u << p;
+    if ((here & bit) != 0 && (from.packs & bit) != (to.packs & bit)) {
+      putExtras((to.packs & bit) != 0 ? kPacks[p].extras : kPacks[p].extrasOff);
+    }
+  }
+  char summary[160];
+  portSetupSummary(&to, summary, sizeof(summary), 0);
+  std::printf("[setup] put in place: %s (packs %03x, %d settings changed)\n", summary, to.packs & here, changed);
+  std::printf("[setup] changed:%s%s\n", which.c_str(), changed > 8 ? " ..." : "");
+  std::fflush(stdout);
+  portSettingsApply();
+  portSettingsSave();
+}
+
+// Undo on the setup pages: every setting a page can touch as it was when the page opened (one copy per page:
+// PORT_SETUP_PAGE_...), put back by Undo
+struct Kept {
+  std::string key;
+  int* at;  // declared then (else read and written by key)
+  bool had; // a value then (else at its default, not set by key)
+  int value;
+};
+std::vector<Kept> sKept[PORT_SETUP_PAGES];
+bool sKeptSet[PORT_SETUP_PAGES];
+
+// a kept setting's value now: false when it has none (at its default, not set by key)
+bool keptNow(Kept& k, int* v) {
+  if (k.at == nullptr) {
+    k.at = find(k.key.c_str()); // (declared since)
+  }
+  if (k.at != nullptr) {
+    *v = *k.at;
+    return true;
+  }
+  return portSettingsExtraRaw(k.key.c_str(), v) != 0;
+}
+
+void setupMark(int page) {
+  SetupTable& t = setupTable();
+  std::vector<Kept>& out = sKept[page];
+  out.clear();
+  std::set<std::string> seen;
+  auto keep = [&](const char* key) {
+    if (!seen.insert(key).second) {
+      return;
+    }
+    Kept k{key, find(key), false, 0};
+    k.had = keptNow(k, &k.value);
+    out.push_back(k);
+  };
+  for (const SKey& k : t.keys) {
+    keep(k.key);
+  }
+  for (const Layer& l : kPacks) {
+    for (const Part* x : {&l.extras, &l.extrasOff}) {
+      for (int i = 0; i < x->count; i++) {
+        keep(x->values[i].key);
+      }
+    }
+  }
+  sKeptSet[page] = true;
+  std::printf("[setup] kept for Undo: %d settings (page %d)\n", int(out.size()), page);
+  std::fflush(stdout);
+}
+
+int setupChanged(int page) {
+  if (!sKeptSet[page]) {
+    return 0;
+  }
+  int n = 0;
+  for (Kept& k : sKept[page]) {
+    int v = 0;
+    const bool has = keptNow(k, &v);
+    n += has != k.had || (has && v != k.value);
+  }
+  return n;
+}
+
+void setupUndo(int page) {
+  if (!sKeptSet[page]) {
+    return;
+  }
+  int n = 0;
+  for (Kept& k : sKept[page]) {
+    int v = 0;
+    const bool has = keptNow(k, &v);
+    if (has == k.had && (!has || v == k.value)) {
+      continue;
+    }
+    if (!k.had) {
+      portSettingsExtraToDefault(k.key.c_str());
+    } else if (k.at != nullptr) {
+      *k.at = k.value;
+    } else {
+      portSettingsSetKey(k.key.c_str(), std::to_string(k.value).c_str());
+    }
+    n++;
+  }
+  portSettingsApply();
+  portSettingsSave();
+  PortSetup now{};
+  const int differ = setupNow(&now);
+  char summary[160];
+  portSetupSummary(&now, summary, sizeof(summary), 0);
+  std::printf("[setup] undo: %d settings put back (page %d): now %s%s\n", n, page, differ > 0 ? "Custom, nearest " : "",
+              summary);
+  std::fflush(stdout);
+}
+
+// a setting a setup puts in place applies from the next start, and was changed this run (restart.h)
+bool setupRestartWanted() {
+  for (const SKey& k : setupTable().keys) {
+    if (k.at != nullptr && portRestartPendingFor(k.at) != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool sameSetup(const PortSetup& a, const PortSetup& b) {
+  const unsigned here = packsHere();
+  return a.base == b.base && a.rules == b.rules && (a.packs & here) == (b.packs & here);
+}
+
+// --- What the pages say about the settings now: a layer that is partly on, and the settings away from the setup
+
+// of a layer's values the setup now doesn't already give (*total), how many hold now
+int layerOn(const std::vector<std::pair<int, int>>& values, const PortSetup& now, int* total) {
+  SetupTable& t = setupTable();
+  const std::vector<int> want = target(now, packsHere());
+  int on = 0, n = 0;
+  for (const auto& kv : values) {
+    int v = 0;
+    if (want[kv.first] == kv.second || !valueNow(t.keys[kv.first], &v)) {
+      continue;
+    }
+    n++;
+    on += v == kv.second;
+  }
+  *total = n;
+  return on;
+}
+
+// a layer (kind 0 base, 1 rules, 2 pack) the setup now leaves out but some of whose settings are on: how many of
+// *total; 0 when it is in the setup, off or all on
+int partly(int kind, int index, int* total) {
+  *total = 0;
+  PortSetup now{};
+  (void)setupNow(&now);
+  SetupTable& t = setupTable();
+  const std::vector<std::pair<int, int>>* values = nullptr;
+  if (kind == 0 && index == PORT_SETUP_CLASSIC_PLUS && now.base != index) {
+    values = &t.bases[index];
+  } else if (kind == 1 && index > PORT_SETUP_ORIGINAL && index < PORT_SETUP_RULES && now.rules != index) {
+    values = &t.rules[index];
+  } else if (kind == 2 && index >= 0 && index < PORT_SETUP_PACKS && packHere(index) && (now.packs & (1u << index)) == 0) {
+    values = &t.packs[index];
+  }
+  if (values == nullptr) {
+    return 0;
+  }
+  const int on = layerOn(*values, now, total);
+  return on > 0 && on < *total ? on : 0;
+}
+
+// the settings away from the setup now (setupNow's count): key, value now, the setup's
+struct Away {
+  const char* key;
+  int now, want;
+};
+std::vector<Away> away() {
+  SetupTable& t = setupTable();
+  const unsigned here = packsHere();
+  PortSetup s{};
+  (void)setupNow(&s);
+  const std::vector<int> want = target(s, here);
+  std::vector<Away> out;
+  for (size_t k = 0; k < t.keys.size(); k++) {
+    int v = 0;
+    if (want[k] >= 0 && inPlay(t.keys[k], here) && valueNow(t.keys[k], &v) && v != want[k]) {
+      out.push_back({t.keys[k].key, v, want[k]});
+    }
+  }
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    const Part& x = (s.packs & (1u << p)) != 0 ? kPacks[p].extras : kPacks[p].extrasOff;
+    for (int i = 0; i < x.count; i++) {
+      const int* at = find(x.values[i].key);
+      if (at != nullptr && *at != x.values[i].value) {
+        out.push_back({x.values[i].key, *at, x.values[i].value});
+      }
     }
   }
   return out;
 }
 
-// --- The settings page's Presets: a tile each (its picture, name and tagline), by group, the one in place
-// marked; under them the one sentence of the tile the pointer or the focus is on (else the one in place),
-// with what it changes in full behind an expander.
-
-int sDetail = -1; // the tile last under the pointer or the focus
-
-void section(int) {
-  int nearest = 0, differ = 0;
-  const int now = current(&nearest, &differ);
-  if (now >= 0) {
-    ImGui::Text(portTr("Now: %s"), portTr(kPresets[now].name));
-  } else if (differ == 1) {
-    ImGui::Text(portTr("Custom: 1 differs from %s"), portTr(kPresets[nearest].name));
-  } else {
-    ImGui::Text(portTr("Custom: %d differ from %s"), differ, portTr(kPresets[nearest].name));
-  }
-
-  const ImGuiStyle& style = ImGui::GetStyle();
-  ImFont* font = ImGui::GetFont();
-  const float fs = ImGui::GetFontSize(), tagSize = fs * 0.86f, capSize = fs * 0.8f;
-  const float pad = fs * 0.22f, icon = fs * 1.8f, gap = style.ItemSpacing.x * 0.6f, rowGap = 3.f;
-  const float avail = ImGui::GetContentRegionAvail().x;
-  // as many across as fit (four at most): every name on one line, every tagline on two at most
-  const std::vector<int>& order = shownOrder();
-  int cols = 4;
-  float cellW = 0.f, textW = 0.f, tagH = 0.f;
-  for (; cols >= 1; cols--) {
-    cellW = (avail - gap * float(cols - 1)) / float(cols);
-    textW = cellW - pad * 3.f - icon;
-    bool fits = textW > fs * 3.f;
-    tagH = 0.f;
-    for (int p = 0; p < kCount && fits; p++) {
-      const float h = font->CalcTextSizeA(tagSize, FLT_MAX, textW, portTr(kPresets[p].tagline)).y;
-      fits = ImGui::CalcTextSize(portTr(kPresets[p].name)).x <= textW && h <= tagSize * 2.05f;
-      tagH = std::max(tagH, h);
+// a setting's name as its row says it, and a value as the row shows it (English); a key no row shows by itself is
+// named from its key (pm64_ = Paper Mario 64, spm_ = Super Paper Mario, mode_on_ = the mode)
+std::string awayName(const char* key, int value, std::string* valueText) {
+  const int* at = find(key);
+  std::vector<PortSettingsControl> controls(1024);
+  const int n = at != nullptr ? portSettingsControls(controls.data(), int(controls.size())) : 0;
+  for (int c = 0; c < n; c++) {
+    const PortSettingsControl& ctl = controls[c];
+    if (ctl.value != at || ctl.label == nullptr) {
+      continue;
     }
-    if (fits || cols == 1) {
+    if (ctl.kind == 1 && ctl.choices != nullptr && value >= 0 && value < ctl.count) {
+      *valueText = ctl.choices[value];
+    } else if (ctl.kind == 0) {
+      *valueText = value != 0 ? "On" : "Off";
+    } else {
+      *valueText = std::to_string(value);
+    }
+    std::string label = ctl.label;
+    const size_t hash = label.find("##");
+    return hash == std::string::npos ? label : label.substr(0, hash);
+  }
+  static const std::pair<const char*, const char*> kPrefix[] = {
+      {"pm64_", "Paper Mario 64 "}, {"spm_", "Super Paper Mario "}, {"ss_", "Sticker Star "},
+      {"mode_on_", "Mode: "},       {"lab_", ""},                   {"pg_", ""},
+      {"rs_", ""},
+  };
+  std::string name = key;
+  for (const auto& pre : kPrefix) {
+    if (name.compare(0, std::strlen(pre.first), pre.first) == 0) {
+      name = pre.second + name.substr(std::strlen(pre.first));
       break;
     }
   }
-  const float cellH = std::max(icon, fs + tagH) + pad * 2.f;
+  std::replace(name.begin(), name.end(), '_', ' ');
+  if (!name.empty() && name[0] >= 'a' && name[0] <= 'z') {
+    name[0] = char(name[0] - 'a' + 'A');
+  }
+  *valueText = value == 0 ? "Off" : value == 1 ? "On" : std::to_string(value);
+  return name;
+}
 
-  // the tiles in their groups' order, one after another; over each row a group's name above the tile
-  // where that group starts
-  int hovered = -1;
-  ImDrawList* dl = ImGui::GetWindowDrawList();
-  const ImVec2 origin = ImGui::GetCursorScreenPos();
-  float y = origin.y;
-  const int n = int(order.size());
-  for (int row = 0; row * cols < n; row++) {
-    bool caption = false;
-    for (int c = 0; c < cols && row * cols + c < n; c++) {
-      const int k = row * cols + c;
-      if (k == 0 || kPresets[order[k - 1]].group != kPresets[order[k]].group) {
-        dl->AddText(font, capSize, ImVec2(origin.x + c * (cellW + gap) + pad, y),
-                    ImGui::GetColorU32(ImGuiCol_TextDisabled), portTr(kGroupNames[kPresets[order[k]].group]));
-        caption = true;
-      }
-    }
-    if (caption) {
-      y += capSize * 1.15f;
-    }
-    for (int c = 0; c < cols && row * cols + c < n; c++) {
-      const int p = order[row * cols + c];
-      ImGui::SetCursorScreenPos(ImVec2(origin.x + c * (cellW + gap), y));
-      ImGui::PushID(p);
-      const bool can = available(p);
-      ImGui::BeginDisabled(!can);
-      if (ImGui::Selectable("##preset", p == now, ImGuiSelectableFlags_None, ImVec2(cellW, cellH)) && p != now) {
-        apply(p);
-      }
-      ImGui::EndDisabled();
-      if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) || ImGui::IsItemFocused()) {
-        hovered = p;
-      }
-      const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-      dl->AddRect(a, b, ImGui::GetColorU32(p == now ? ImGuiCol_CheckMark : ImGuiCol_Border), fs * 0.3f, 0,
-                  p == now ? 2.5f : 1.f);
-      portPresetDrawIcon(dl, p, ImVec2(a.x + pad, (a.y + b.y - icon) * 0.5f), icon, !can);
-      const ImVec2 at(a.x + pad * 2.f + icon, a.y + pad);
-      dl->AddText(font, fs, at, ImGui::GetColorU32(can ? ImGuiCol_Text : ImGuiCol_TextDisabled),
-                  portTr(kPresets[p].name));
-      dl->AddText(font, tagSize, ImVec2(at.x, at.y + fs), ImGui::GetColorU32(ImGuiCol_TextDisabled),
-                  portTr(kPresets[p].tagline), nullptr, textW);
-      ImGui::PopID();
-    }
-    y += cellH + rowGap;
+// --- The settings page's Presets (Settings' first tab, 0.7.0): the setup in place (or Custom), then the three steps to
+// change it (each in place at once), the quick picks and Undo, in the launcher's Settings and on the full page alike.
+
+bool sSetupAsked = false;    // the launcher's page asked for (portSetupPageRequest)
+PortSetup sEditing{};        // the settings page's choices, not yet in place
+bool sEditingSet = false;
+unsigned sTouched = 0; // the packs ticked or unticked on the page since it read the settings (a partly-on pack's box
+                       // shows the mixed mark until then)
+
+// the setup in place; or Now: Custom, how many settings differ from the nearest setup, and which (each with its value
+// now and the setup's)
+void setupLine(const PortSetup& now, int differ) {
+  char summary[200];
+  portSetupSummary(&now, summary, sizeof(summary), 1);
+  if (differ == 0) {
+    ImGui::Text(portTr("Now: %s"), summary);
+    return;
   }
-  ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
-  ImGui::Dummy(ImVec2(avail, 0.f));
-  if (hovered >= 0) {
-    sDetail = hovered;
+  char custom[200];
+  portSetupCustomSummary(custom, sizeof(custom), 1);
+  ImGui::Text(portTr("Custom: %s"), custom);
+  char line[300];
+  if (differ == 1) {
+    std::snprintf(line, sizeof(line), portTr("Your settings differ from %s in 1 place."), summary);
+  } else {
+    std::snprintf(line, sizeof(line), portTr("Your settings differ from %s in %d places."), summary, differ);
   }
-  // the detail: its name and one sentence, why it can't be used now, and what it changes in full
-  const int d = sDetail >= 0 ? sDetail : now >= 0 ? now : nearest;
-  ImGui::TextWrapped("%s: %s", portTr(kPresets[d].name), portTr(kPresets[d].about));
-  if (const char* why = whyNot(d)) {
-    muted(portTr(why));
-  }
-  if (ImGui::TreeNode(portTrLabel("What it changes##preset_changes"))) {
-    const std::string changes = changesOf(d);
-    muted(changes.empty() ? portTr("Nothing: every setting that changes play at its default.") : changes.c_str());
-    muted(portTr("Controls, looks, sound and video stay as they are. Change anything after: it shows as Custom."));
+  muted(line);
+  const std::vector<Away> list = away();
+  // (a few: open from the start, so the page says at once which they are)
+  if (ImGui::TreeNodeEx(portTrLabel("Which ones##setup_away"), list.size() <= 3 ? ImGuiTreeNodeFlags_DefaultOpen : 0)) {
+    for (const Away& a : list) {
+      std::string nowText, wantText;
+      const std::string name = awayName(a.key, a.now, &nowText);
+      (void)awayName(a.key, a.want, &wantText);
+      ImGui::BulletText(portTr("%s: %s (this setup: %s)"), portTr(name.c_str()), portTr(nowText.c_str()),
+                        portTr(wantText.c_str()));
+    }
     ImGui::TreePop();
   }
 }
 
-// --- The Start menu's Presets: one row, the preset in place (or Custom); A opens the presets' page
-// (port/src/aurora/pause_presets_aurora.c), a tile each
+// a partly-on layer's help line, under its choice
+void partlyLine(int kind, int index, const char* name, bool planned) {
+  int total = 0;
+  const int on = partly(kind, index, &total);
+  if (on == 0) {
+    return;
+  }
+  char line[200];
+  if (kind == 2) {
+    std::snprintf(line, sizeof(line), portTr("Some of this pack is on: %d of %d."), on, total);
+  } else {
+    std::snprintf(line, sizeof(line), portTr("%s is partly on: %d of %d."), portTr(name), on, total);
+  }
+  std::string text = line;
+  if (!planned) {
+    text += std::string(" ") + portTr(kind == 2 ? "Tick it to turn all of it on." : "Pick it to turn all of it on.");
+  }
+  ImGui::Indent();
+  muted(text.c_str());
+  ImGui::Unindent();
+}
 
-constexpr const char kPresetNote[] = "One choice sets every setting that changes play. {A}: see the presets.";
+int sSectionFrame = -10; // the frame the section was last drawn (a gap: the page opened again, its Undo kept anew)
+
+// a pick: in place at once (only what differs between the page's setup and the new one), the page's setup the new one
+void pickNow(PortSetup& e, const PortSetup& to, bool quick) {
+  if (quick) {
+    setupApply(to);
+  } else {
+    setupPick(e, to);
+  }
+  e = to;
+}
+
+void section(int) {
+  PortSetup now{};
+  const int differ = setupNow(&now);
+  setupLine(now, differ);
+  if (const char* why = setupWhyNot()) {
+    muted(portTr(why));
+    return;
+  }
+  const int frame = ImGui::GetFrameCount();
+  if (!sEditingSet || frame > sSectionFrame + 1) {
+    sEditing = now;
+    sEditingSet = true;
+    sTouched = 0;
+    setupMark(PORT_SETUP_PAGE_SETTINGS);
+  }
+  sSectionFrame = frame;
+  PortSetup& e = sEditing;
+  muted(portTr("Each choice applies at once. Undo puts back what you had when you opened this page."));
+  ImGui::TextDisabled("%s", portTr("Quick picks"));
+  for (int q = 0; q < PORT_SETUP_QUICK; q++) {
+    if (q > 0) {
+      portui::sameLineOrButton(portTr(kQuickNames[q]));
+    }
+    ImGui::PushID(q);
+    if (ImGui::Button(portTr(kQuickNames[q]))) {
+      pickNow(e, portSetupQuick(q), true);
+      sTouched = 0;
+    }
+    ImGui::PopID();
+  }
+  ImGui::TextDisabled("%s (%s)", portTr("1. Base"), portTr("pick one"));
+  for (int b = 0; b < PORT_SETUP_BASES; b++) {
+    ImGui::PushID(100 + b);
+    if (ImGui::RadioButton(portTr(kBases[b].name), e.base == b) && e.base != b) {
+      PortSetup to = e;
+      to.base = b;
+      pickNow(e, to, false);
+    }
+    ImGui::SetItemTooltip("%s", portTr(kBases[b].line));
+    ImGui::PopID();
+    if (b + 1 < PORT_SETUP_BASES) {
+      ImGui::SameLine();
+    }
+  }
+  partlyLine(0, PORT_SETUP_CLASSIC_PLUS, kBases[PORT_SETUP_CLASSIC_PLUS].name, e.base == PORT_SETUP_CLASSIC_PLUS);
+  ImGui::TextDisabled("%s (%s)", portTr("2. Rules"), portTr("pick one"));
+  for (int r = 0; r < PORT_SETUP_RULES; r++) {
+    ImGui::PushID(200 + r);
+    if (r > 0) {
+      portui::sameLineOrButton(portTr(kRules[r].name));
+    }
+    if (ImGui::RadioButton(portTr(kRules[r].name), e.rules == r) && e.rules != r) {
+      PortSetup to = e;
+      to.rules = r;
+      pickNow(e, to, false);
+    }
+    ImGui::SetItemTooltip("%s", portTr(kRules[r].line));
+    ImGui::PopID();
+  }
+  for (int r = PORT_SETUP_REMAKE; r < PORT_SETUP_RULES; r++) {
+    partlyLine(1, r, kRules[r].name, e.rules == r);
+  }
+  ImGui::TextDisabled("%s (%s)", portTr("3. Packs"), portTr("tick any"));
+  {
+    const unsigned all = portSetupTickAll();
+    bool every = all != 0 && (e.packs & all) == all;
+    if (ImGui::Checkbox(portTrLabel("Tick all (Paper Cut)##setup_all"), &every)) {
+      PortSetup to = e;
+      to.packs = every ? (e.packs | all) : (e.packs & ~all);
+      pickNow(e, to, false);
+    }
+  }
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    ImGui::PushID(300 + p);
+    const bool can = packHere(p);
+    bool on = can && (e.packs & (1u << p)) != 0;
+    int total = 0;
+    // (partly on and not ticked or unticked here yet: the mixed mark, a filled square)
+    const bool mixed = can && !on && (sTouched & (1u << p)) == 0 && partly(2, p, &total) > 0;
+    ImGui::BeginDisabled(!can);
+    ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, mixed);
+    if (ImGui::Checkbox(portTr(kPacks[p].name), &on)) {
+      PortSetup to = e;
+      to.packs = on ? (e.packs | (1u << p)) : (e.packs & ~(1u << p));
+      pickNow(e, to, false);
+      sTouched |= 1u << p;
+    }
+    ImGui::PopItemFlag();
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("%s", portTr(can ? kPacks[p].line : kNeedLink));
+    ImGui::PopID();
+    if (can) {
+      partlyLine(2, p, kPacks[p].name, on);
+    }
+  }
+  muted(portTr(portSetupTabsLine(&e)));
+  if (setupRestartWanted()) {
+    portRestartButton(); // (a setting that applies from the next start: as on its own row)
+  }
+  const bool changed = setupChanged(PORT_SETUP_PAGE_SETTINGS) > 0;
+  ImGui::BeginDisabled(!changed);
+  if (ImGui::Button(portTrLabel("Undo##setup_undo")) || (changed && portui::testPress("setup_undo"))) {
+    setupUndo(PORT_SETUP_PAGE_SETTINGS);
+    (void)setupNow(&e);
+    sTouched = 0;
+  }
+  ImGui::EndDisabled();
+  muted(portTr(changed ? "Puts back the settings you had when you opened this page."
+                       : "Nothing to undo yet."));
+  muted(portTr("Controls, looks, sound and video stay as they are. Change anything after: it shows as Custom."));
+}
+
+// --- The Start menu's Presets: one row, the setup in place (or Custom); A opens the setup page
+// (port/src/aurora/pause_presets_aurora.c)
+
+constexpr const char kPresetNote[] = "A base, rules and packs: one choice sets every setting that changes play and "
+                                     "every extra. {A}: change the setup.";
 
 int presetRows(PortPauseRow* out, int max) {
   if (max < 1) {
     return 0;
   }
-  const int now = current();
-  out[0] = portPauseRow("Presets", kPresetNote, now >= 0 ? kPresets[now].name : "Custom", 0);
+  PortSetup now{};
+  const int differ = setupNow(&now);
+  out[0] = portPauseRow("Presets", kPresetNote, nullptr, 0);
+  if (differ == 0) {
+    portSetupSummary(&now, out[0].value, sizeof(out[0].value), 2); // (as it is: made in the game's language)
+  } else {
+    // Custom, and what it is near: "Custom: Classic+, Original, Paper Mario 64 (partly)"
+    char custom[160];
+    portSetupCustomSummary(custom, sizeof(custom), 2);
+    std::snprintf(out[0].value, sizeof(out[0].value), portTrGame("Custom: %s"), custom);
+  }
   return 1;
 }
 
@@ -773,7 +1484,7 @@ constexpr const char* kRemakeTab = "Remake";
 constexpr const char* kRemakeLabel = "Play it like the remake";
 constexpr const char kRemakeNote[] =
     "Every change the remake made that Paper Cut has, on or off together: the remake's field moves, "
-    "battle rules, maps, items and comforts. Each one is also below, to change on its own.";
+    "battle rules, maps, items and comforts. Custom on Remake rules picks them by category.";
 const Switch kRemakeSwitch = {kRemake, int(sizeof(kRemake) / sizeof(kRemake[0]))};
 
 void remakeSection(int) {
@@ -1034,6 +1745,57 @@ const char* const kNewSince041[] = {
     "text_hold_skip",
 };
 
+// a setting as the settings file had it, before the load's upgrade steps changed it (portSettingsCarriedFrom: 0.7.0's
+// carry-over writes Idle players in the crowd's Off, 2, and the old values of the defaults it changed, into an older
+// file that never set them): what the migrations below judge, so a value no player chose doesn't read as Custom
+int onDisk(const char* key, const int* at) {
+  int before = 0;
+  switch (portSettingsCarriedFrom(key, &before)) {
+  case 1:
+    return before;
+  case 2:
+    return defaultOf(key);
+  default:
+    return *at;
+  }
+}
+
+// a preset put in place by a migration, keeping what the load's upgrade steps set: a key they changed that the preset
+// leaves as the file had it gets their value back (Story from Enhanced keeps the crowd Off, not 0.7.0's 0, Online)
+void applyMigrating(int p) {
+  struct Kept {
+    int* at;
+    int value, disk;
+  };
+  std::vector<Kept> kept;
+  auto keep = [&kept](const char* key, int* at) {
+    int before = 0;
+    if (at != nullptr && portSettingsCarriedFrom(key, &before) != 0) {
+      kept.push_back({at, *at, onDisk(key, at)});
+    }
+  };
+  for (const Entry& e : table().keys) {
+    keep(e.key, e.at);
+  }
+  const Part& x = kPresets[p].extras;
+  for (int i = 0; i < x.count; i++) {
+    keep(x.values[i].key, find(x.values[i].key));
+  }
+  apply(p);
+  int n = 0;
+  for (const Kept& k : kept) {
+    if (*k.at == k.disk && *k.at != k.value) {
+      *k.at = k.value;
+      n++;
+    }
+  }
+  if (n > 0) {
+    std::printf("[presets] %d kept as the upgrade's steps set them\n", n);
+    std::fflush(stdout);
+    portSettingsSave();
+  }
+}
+
 bool newSince041(const char* key) {
   for (const char* k : kNewSince041) {
     if (std::strcmp(k, key) == 0) {
@@ -1061,7 +1823,7 @@ void migrate041() {
   }
   for (const char* key : kNewSince041) {
     const int* at = find(key);
-    if (at != nullptr && *at != defaultOf(key)) {
+    if (at != nullptr && onDisk(key, at) != defaultOf(key)) {
       std::printf("[presets] settings from 0.5.0 (%s set): left as they are\n", key);
       portSettingsSave();
       return;
@@ -1076,14 +1838,14 @@ void migrate041() {
       if (e.at == nullptr || newSince041(e.key)) {
         continue;
       }
-      same = *e.at == t.wanted[p][k];
+      same = onDisk(e.key, e.at) == t.wanted[p][k];
       named += t.wanted[p][k] != e.def;
     }
     const Part& x = kPresets[p].extras;
     for (int i = 0; i < x.count && same; i++) {
       const int* at = find(x.values[i].key);
       if (at != nullptr && !newSince041(x.values[i].key)) {
-        same = *at == x.values[i].value;
+        same = onDisk(x.values[i].key, at) == x.values[i].value;
         named++;
       }
     }
@@ -1095,7 +1857,7 @@ void migrate041() {
   if (best > 0) {
     std::printf("[presets] settings from an older release matched %s: its 0.5.0 version put in place\n",
                 kPresets[best].name);
-    apply(best);
+    applyMigrating(best);
   } else {
     std::printf("[presets] settings from an older release: %s, left as they are\n",
                 best == 0 ? "Vanilla" : "Custom");
@@ -1125,18 +1887,110 @@ void mergeEnhanced() {
         }
       }
     }
-    if (*e.at != want) {
+    if (onDisk(e.key, e.at) != want) {
       return;
     }
   }
   for (int p = 0; p < kCount; p++) {
     if (std::strcmp(kPresets[p].name, "Story") == 0) {
       std::printf("[presets] Enhanced's settings: Story put in place (Enhanced is in Story now)\n");
-      apply(p);
+      applyMigrating(p);
       std::fflush(stdout);
       return;
     }
   }
+}
+
+// A setup by its test name: a quick pick's ("Story", "Everything"), or "base,rules,packs" with base classic or plus,
+// rules original, remake, story or challenge, and packs joined by + (pm64 spm ss party bros explorer rando access speed,
+// or all: Tick all), e.g. "plus,story,explorer+access"
+bool setupNamed(const char* text, PortSetup* out) {
+  for (int q = 0; q < PORT_SETUP_QUICK; q++) {
+    if (SDL_strcasecmp(text, kQuickNames[q]) == 0) {
+      *out = portSetupQuick(q);
+      return true;
+    }
+  }
+  static const char* const kBaseIds[PORT_SETUP_BASES] = {"classic", "plus"};
+  static const char* const kRulesIds[PORT_SETUP_RULES] = {"original", "remake", "story", "challenge"};
+  static const char* const kPackIds[PORT_SETUP_PACKS] = {"pm64", "spm", "ss", "party", "bros", "explorer", "rando",
+                                                         "access", "speed", "luigi"};
+  std::vector<std::string> parts;
+  std::string cur;
+  for (const char* c = text;; c++) {
+    if (*c == ',' || *c == '\0') {
+      parts.push_back(cur);
+      cur.clear();
+      if (*c == '\0') {
+        break;
+      }
+    } else {
+      cur += *c;
+    }
+  }
+  if (parts.size() < 2) {
+    return false;
+  }
+  PortSetup s{-1, -1, 0};
+  for (int b = 0; b < PORT_SETUP_BASES; b++) {
+    s.base = parts[0] == kBaseIds[b] ? b : s.base;
+  }
+  for (int r = 0; r < PORT_SETUP_RULES; r++) {
+    s.rules = parts[1] == kRulesIds[r] ? r : s.rules;
+  }
+  if (parts.size() > 2) {
+    std::string pack;
+    for (const char* c = parts[2].c_str();; c++) {
+      if (*c == '+' || *c == '\0') {
+        if (pack == "all") {
+          s.packs |= portSetupTickAll();
+        }
+        for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+          s.packs |= pack == kPackIds[p] ? 1u << p : 0u;
+        }
+        pack.clear();
+        if (*c == '\0') {
+          break;
+        }
+      } else {
+        pack += *c;
+      }
+    }
+  }
+  if (s.base < 0 || s.rules < 0) {
+    return false;
+  }
+  *out = s;
+  return true;
+}
+
+// A new install (no settings.txt found): the default setup, Classic+ with the original rules and no packs, put in
+// place once at the first start (the setup page then starts from it, and Skip keeps it). No setting's default
+// changed: a settings file from before setups keeps every value, and a setup is only put in place when the player
+// picks one. ($TTYD_SETUP_BASELINE=1, the test harness's own: a new install as before setups, every setting at its
+// default, so its rows keep meaning what they did.)
+void newInstall() {
+  if (portSettingsFileFound()) {
+    PortSetup now{};
+    const int differ = setupNow(&now);
+    char summary[160];
+    portSetupSummary(&now, summary, sizeof(summary), 0);
+    std::printf("[setup] settings file found: every value left as it is (shown as %s%s)\n",
+                differ == 0 ? "" : "Custom, nearest ", summary);
+    std::fflush(stdout);
+    return;
+  }
+  const char* baseline = SDL_getenv("TTYD_SETUP_BASELINE");
+  if (baseline != nullptr && baseline[0] == '1') {
+    std::printf("[setup] new install: the test baseline, every setting at its default\n");
+    std::fflush(stdout);
+    return;
+  }
+  if (portConsoleAccurate() != 0) {
+    return;
+  }
+  std::printf("[setup] new install: the default setup\n");
+  setupApply(portSetupDefault());
 }
 
 void migrate() {
@@ -1147,10 +2001,48 @@ void migrate() {
   done = true;
   migrate041();
   mergeEnhanced();
+  newInstall();
+  // tests: a setup put in place at the start ($TTYD_SETUP_USE: setupNamed's)
+  if (const char* use = SDL_getenv("TTYD_SETUP_USE")) {
+    PortSetup s{};
+    if (setupNamed(use, &s)) {
+      const char* why = portSetupUse(&s);
+      if (why != nullptr) {
+        std::printf("[setup] %s: %s\n", use, why);
+      }
+    } else {
+      std::printf("[setup] $TTYD_SETUP_USE: no such setup: %s\n", use);
+    }
+    std::fflush(stdout);
+  }
+  // tests: settings changed after it, as a player's own ($TTYD_SETUP_THEN="key=value,key=value": a setup partly on)
+  if (const char* then = SDL_getenv("TTYD_SETUP_THEN")) {
+    std::string all = then;
+    size_t at = 0;
+    while (at < all.size()) {
+      size_t end = all.find(',', at);
+      end = end == std::string::npos ? all.size() : end;
+      const std::string one = all.substr(at, end - at);
+      const size_t eq = one.find('=');
+      if (eq != std::string::npos) {
+        const std::string key = one.substr(0, eq);
+        const int v = std::atoi(one.c_str() + eq + 1);
+        if (int* p = find(key.c_str())) {
+          *p = v;
+        } else {
+          portSettingsSetKey(key.c_str(), std::to_string(v).c_str());
+        }
+        std::printf("[setup] then: %s=%d\n", key.c_str(), v);
+      }
+      at = end + 1;
+    }
+    std::fflush(stdout);
+    portSettingsApply();
+  }
 }
 
-// --- Tests ($TTYD_PRESETS_TEST=1): once the game draws; =show: the preset shown and every setting of the
-// gameplay set (and the extras) away from its default, for the migration's checks
+// --- Tests ($TTYD_PRESETS_TEST=1): once the game draws, each setup put in place and read back; =show: the setup
+// shown and every setting away from its default
 
 struct Saved {
   std::string key;
@@ -1176,30 +2068,40 @@ void restore(const std::vector<Saved>& s) {
       *at = e.value;
     }
   }
+  portSettingsApply();
   portSettingsSave();
 }
 
-// what differs from the snapshot now, as "key=value (was w)"
-std::string diff(const std::vector<Saved>& before, int* count) {
-  std::string out;
-  *count = 0;
-  for (const Saved& e : before) {
-    const int* at = find(e.key.c_str());
-    if (at != nullptr && *at != e.value) {
-      (*count)++;
-      char line[160];
-      std::snprintf(line, sizeof(line), " %s=%d (was %d)", e.key.c_str(), *at, e.value);
-      out += line;
+void showNow() {
+  PortSetup now{};
+  const int differ = setupNow(&now);
+  char summary[160];
+  portSetupSummary(&now, summary, sizeof(summary), 0);
+  std::printf("[setup] shown: %s%s (%d differ, packs %03x, quick pick %d)\n", differ == 0 ? "" : "Custom, nearest ",
+              summary, differ, now.packs, portSetupQuickOf(&now));
+  std::printf("[setup] tabs: modes %d, multiplayer %d\n", portSetupModesTabShown(), portSetupMultiplayerTabShown());
+  // what the page and the Start menu's row say of Custom: the choices partly on, and each setting away from the setup
+  {
+    char custom[160];
+    portSetupCustomSummary(custom, sizeof(custom), 0);
+    std::printf("[setup] custom summary: %s\n", custom);
+    int total = 0;
+    for (int kind = 0; kind < 3; kind++) {
+      const int count = kind == 0 ? PORT_SETUP_BASES : kind == 1 ? PORT_SETUP_RULES : PORT_SETUP_PACKS;
+      for (int i = 0; i < count; i++) {
+        if (const int on = partly(kind, i, &total)) {
+          std::printf("[setup] partly: %s %d of %d\n",
+                      kind == 0 ? kBases[i].name : kind == 1 ? kRules[i].name : kPacks[i].name, on, total);
+        }
+      }
+    }
+    for (const Away& a : away()) {
+      std::string nowText, wantText;
+      const std::string name = awayName(a.key, a.now, &nowText);
+      (void)awayName(a.key, a.want, &wantText);
+      std::printf("[setup] away: %s (%s): %s, this setup %s\n", a.key, name.c_str(), nowText.c_str(), wantText.c_str());
     }
   }
-  return out;
-}
-
-void showNow() {
-  int nearest = 0, differ = 0;
-  const int now = current(&nearest, &differ);
-  std::printf("[presets] shown: %s (nearest %s, %d differ)\n", now >= 0 ? kPresets[now].name : "Custom",
-              kPresets[nearest].name, differ);
   std::string line;
   for (const Saved& e : snapshot()) {
     int def = 0;
@@ -1207,8 +2109,83 @@ void showNow() {
       line += " " + e.key + "=" + std::to_string(e.value);
     }
   }
-  std::printf("[presets] away from default:%s\n", line.c_str());
+  std::printf("[setup] away from default:%s\n", line.c_str());
   std::fflush(stdout);
+}
+
+// Classic's audit: Classic put in place, then each key of kClassicOriginal checked at
+// the original game's value; dump: every declared setting as Classic leaves it ("[audit] key default value play")
+int classicAudit(bool dump) {
+  setupApply(PortSetup{PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL, 0});
+  int wrong = 0, checked = 0;
+  for (const Value& v : kClassicOriginal) {
+    int now = 0;
+    const int* at = find(v.key);
+    if (at != nullptr) {
+      now = *at;
+    } else if (!portSettingsExtraRaw(v.key, &now)) {
+      std::printf("[setup] classic audit: %s not declared in this build\n", v.key);
+      continue;
+    }
+    checked++;
+    if (now != v.value) {
+      std::printf("[setup] classic audit: %s=%d, the original's %d\n", v.key, now, v.value);
+      wrong++;
+    }
+  }
+  std::printf("[setup] classic audit: %d keys, %d away from the original\n", checked, wrong);
+  if (dump) {
+    std::map<const int*, unsigned> flagsOf;
+    std::vector<PortSettingsControl> controls(1024);
+    const int n = portSettingsControls(controls.data(), int(controls.size()));
+    for (int c = 0; c < n; c++) {
+      if (controls[c].value != nullptr) {
+        flagsOf[controls[c].value] |= controls[c].flags;
+      }
+    }
+    for (const Saved& e : snapshot()) {
+      int def = 0;
+      const bool hasDef = portSettingsDefault(e.key.c_str(), &def);
+      const int* at = find(e.key.c_str());
+      const auto it = at != nullptr ? flagsOf.find(at) : flagsOf.end();
+      const bool play = it != flagsOf.end() && (it->second & PORT_SETTING_CHANGES_PLAY) != 0;
+      std::printf("[audit] %s %s %d %d\n", e.key.c_str(), hasDef ? std::to_string(def).c_str() : "-", e.value,
+                  play ? 1 : 0);
+    }
+    std::printf("[audit] text_speed - %d 0\n", portSettings()->textSpeed);
+  }
+  std::fflush(stdout);
+  return wrong;
+}
+
+// one setup put in place and read back: true when it shows as itself
+bool tryOne(const char* name, const PortSetup& s) {
+  // (a pack's extras with no unticked values stay as a player left them, as the test before left them: back to their
+  // defaults first, so each try starts as a player new to them)
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    if (kPacks[p].extrasOff.count == 0) {
+      for (int i = 0; i < kPacks[p].extras.count; i++) {
+        int def = 0;
+        if (int* at = find(kPacks[p].extras.values[i].key)) {
+          if (portSettingsDefault(kPacks[p].extras.values[i].key, &def)) {
+            *at = def;
+          }
+        }
+      }
+    }
+  }
+  setupApply(s);
+  PortSetup now{};
+  const int differ = setupNow(&now);
+  const bool same = differ == 0 && sameSetup(now, s);
+  char want[160], got[160];
+  portSetupSummary(&s, want, sizeof(want), 0);
+  portSetupSummary(&now, got, sizeof(got), 0);
+  std::printf("[setup] test %s (%s, packs %03x): shown as %s (packs %03x), %d differ, tabs modes %d multiplayer %d: %s\n",
+              name, want, s.packs & packsHere(), got, now.packs, differ, portSetupModesTabShown(),
+              portSetupMultiplayerTabShown(), same ? "ok" : "WRONG");
+  std::fflush(stdout);
+  return same;
 }
 
 void selfTest(int) {
@@ -1223,106 +2200,61 @@ void selfTest(int) {
     showNow();
     return;
   }
+  if (std::strcmp(mode, "audit") == 0) {
+    classicAudit(true);
+    return;
+  }
   if (mode[0] != '1') {
     return;
   }
-  // the gameplay set's keys at their defaults first, so "Vanilla" is where every run comes back to
   const std::vector<Saved> before = snapshot();
-  Table& t = table();
+  SetupTable& t = setupTable();
+  for (const SKey& k : t.keys) {
+    int v = 0;
+    if (k.at == nullptr && !portSettingsExtraRaw(k.key, &v)) {
+      std::printf("[setup] not declared in this build: %s\n", k.key);
+    }
+  }
+  std::printf("[setup] %d keys, packs here %03x, tick all %03x\n", int(t.keys.size()), packsHere(), portSetupTickAll());
   int bad = 0;
-  for (const Entry& e : t.keys) {
-    if (e.at == nullptr) {
-      std::printf("[presets] not in this build: %s\n", e.key);
+  char name[64];
+  for (int b = 0; b < PORT_SETUP_BASES; b++) {
+    for (int r = 0; r < PORT_SETUP_RULES; r++) {
+      std::snprintf(name, sizeof(name), "%s/%s", kBases[b].name, kRules[r].name);
+      bad += !tryOne(name, PortSetup{b, r, 0});
     }
   }
-  apply(0);
-  const std::vector<Saved> vanilla = snapshot();
-  int count = 0;
-  const std::string start = diff(before, &count);
-  std::printf("[presets] Vanilla from the start: %d changed:%s\n", count, start.c_str());
-  // the action-command assists and Hold to mash: fresh, then as each preset leaves them from fresh (only
-  // Accessible's extras set them, to 1)
-  static const char* const kAssistKeys[] = {"ac_attack_assist", "ac_guard_assist", "hold_to_mash"};
-  int fresh[3];
-  for (int k = 0; k < 3; k++) {
-    const int* at = portSettingsFind(kAssistKeys[k]);
-    fresh[k] = at != nullptr ? *at : -1;
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    if (packHere(p)) {
+      bad += !tryOne(kPacks[p].name, PortSetup{PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL, 1u << p});
+    }
   }
-  std::printf("[presets] assists fresh: attack %d, guard %d, hold to mash %d\n", fresh[0], fresh[1], fresh[2]);
-  for (int p = 0; p < kCount; p++) {
-    for (int k = 0; k < 3; k++) {
-      if (int* at = portSettingsFind(kAssistKeys[k])) {
-        *at = fresh[k];
-      }
-    }
-    apply(p);
-    {
-      int v[3];
-      for (int k = 0; k < 3; k++) {
-        const int* at = portSettingsFind(kAssistKeys[k]);
-        v[k] = at != nullptr ? *at : -1;
-      }
-      std::printf("[presets] assists after %s: attack %d, guard %d, hold to mash %d\n", kPresets[p].name, v[0],
-                  v[1], v[2]);
-    }
-    {
-      // what it set (each setting away from its default, and its extras), and whether a player can choose it now
-      std::string line;
-      for (size_t k = 0; k < t.keys.size(); k++) {
-        if (t.keys[k].at != nullptr && *t.keys[k].at != t.keys[k].def) {
-          line += std::string(" ") + t.keys[k].key + "=" + std::to_string(*t.keys[k].at);
-        }
-      }
-      const Part& x = kPresets[p].extras;
-      for (int i = 0; i < x.count; i++) {
-        if (const int* at = find(x.values[i].key)) {
-          line += std::string(" +") + x.values[i].key + "=" + std::to_string(*at);
-        }
-      }
-      std::printf("[presets] %s sets:%s\n", kPresets[p].name, line.c_str());
-      const char* why = whyNot(p);
-      std::printf("[presets] %s can be chosen: %s\n", kPresets[p].name, why == nullptr ? "yes" : why);
-    }
-    const int now = current();
-    std::printf("[presets] %s: shown as %s, %d differ from it\n", kPresets[p].name,
-                now >= 0 ? kPresets[now].name : "Custom", differences(p));
-    if (now != p) {
-      bad++;
-    }
-    // and back
-    apply(0);
-    const std::string d = diff(vanilla, &count);
-    std::printf("[presets] %s then Vanilla: %d settings differ from Vanilla's:%s\n", kPresets[p].name, count,
-                d.c_str());
-    // (only the preset's extras may stay: they are outside the gameplay set. Counted over what a preset writes, the
-    // gameplay set and the extras: a setting held by another (Remake look's parts, remake_look.cpp) may move by itself)
-    int written = 0;
-    for (const Saved& e : vanilla) {
-      const int* at = find(e.key.c_str());
-      if (at == nullptr || *at == e.value) {
-        continue;
-      }
-      bool ours = false;
-      for (const Entry& k : t.keys) {
-        ours = ours || e.key == k.key;
-      }
-      for (int q = 0; q < kCount && !ours; q++) {
-        for (int i = 0; i < kPresets[q].extras.count; i++) {
-          ours = ours || e.key == kPresets[q].extras.values[i].key;
-        }
-      }
-      written += ours;
-    }
-    if (written > kPresets[p].extras.count) {
-      bad++;
-    }
-    restore(vanilla);
+  for (int q = 0; q < PORT_SETUP_QUICK; q++) {
+    bad += !tryOne(kQuickNames[q], portSetupQuick(q));
   }
-  // every setting that changes play is in the gameplay set or the player's own
+  // every pack's keys back off with Classic after Everything (each one away from Classic's value names it)
+  {
+    setupApply(portSetupQuick(PORT_QUICK_EVERYTHING));
+    setupApply(PortSetup{PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL, 0});
+    const std::vector<int> want = target(PortSetup{PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL, 0}, packsHere());
+    int left = 0;
+    for (size_t k = 0; k < t.keys.size(); k++) {
+      int v = 0;
+      if (want[k] >= 0 && inPlay(t.keys[k], packsHere()) && valueNow(t.keys[k], &v) && v != want[k]) {
+        std::printf("[setup] still on after Classic: %s=%d\n", t.keys[k].key, v);
+        left++;
+      }
+    }
+    std::printf("[setup] Everything then Classic: %d left on\n", left);
+    bad += left != 0;
+  }
+  // Classic: every key of the audit at the original game's value
+  bad += classicAudit(false) != 0;
+  // every setting that changes play is in the set a setup puts in place, or the player's own
   {
     std::set<std::string> known;
-    for (const Entry& e : t.keys) {
-      known.insert(e.key);
+    for (const SKey& k : t.keys) {
+      known.insert(k.key);
     }
     for (const char* key : kOwn) {
       known.insert(key);
@@ -1330,7 +2262,7 @@ void selfTest(int) {
     for (const Value& v : kAccessibleExtras) {
       known.insert(v.key);
     }
-    std::map<const int*, const char*> keyOf; // a declared setting's value -> its key
+    std::map<const int*, const char*> keyOf;
     const int e = portSettingsExtraCount();
     for (int i = 0; i < e; i++) {
       int v = 0;
@@ -1346,7 +2278,7 @@ void selfTest(int) {
       }
       const auto it = keyOf.find(controls[c].value);
       if (it != keyOf.end() && known.count(it->second) == 0) {
-        std::printf("[presets] changes play but in no preset's set: %s (%s)\n", it->second, controls[c].label);
+        std::printf("[setup] changes play but in no setup: %s (%s)\n", it->second, controls[c].label);
       }
     }
   }
@@ -1367,7 +2299,7 @@ void selfTest(int) {
                 total);
   }
   restore(before);
-  std::printf("[presets] test done: %d problems\n", bad);
+  std::printf("[setup] test done: %d problems\n", bad);
   std::fflush(stdout);
 }
 
@@ -1376,9 +2308,9 @@ struct Register {
     portSettingsDeclare("preset_picker_seen", 0, 0, 1);
     portSettingsDeclare("preset_migrated", 0, 0, 1);
     portSettingsAddSection(kTab, "Presets", nullptr, 0, section,
-                           "preset vanilla remake rules enhanced story relaxed easy challenge hard explorer "
-                           "completionist couch party brothers luigi bros accessible paper mario 64 super paper "
-                           "mario spm pixls randomizer speedrun one click");
+                           "preset setup classic original base rules packs remake story relaxed easy challenge "
+                           "hard explorer party online brothers luigi bros accessible paper mario 64 super paper "
+                           "mario spm sticker star randomizer archipelago speedrun everything tick all one click");
     portSettingsAddSection(kRemakeTab, kRemakeLabel, nullptr, 0, remakeSection,
                            "remake switch 2024 nintendo switch all rules preset one");
     portSettingsAddSection(kTab, kPm64Label, nullptr, 0, pm64Section,
@@ -1402,8 +2334,8 @@ struct Register {
 const char* const kPresetPm64Ask = "Turn on all Paper Mario 64 content?";
 const char* const kPresetPm64AskNote =
     "Its partners, its enemies in the story, its bosses with their music, Rowf's badges, Tayce T.'s recipes, its "
-    "sounds and the Star Spirits: the Everything Paper Mario 64 switch (Games and mods > Paper Mario 64: link and "
-    "partners). Each can be changed on its own after.";
+    "sounds and the Star Spirits: the Everything Paper Mario 64 switch (Games and mods > Paper Mario 64). Each can "
+    "be changed on its own after.";
 
 void portPresetPm64Linked() {
   int total = 0;
@@ -1413,66 +2345,320 @@ void portPresetPm64Linked() {
 bool portPresetPm64AskPending() { return sPm64Ask && portPm64Linked() != PM64_NONE && portConsoleAccurate() == 0; }
 void portPresetPm64Answer(bool yes) { pm64Answer(yes); }
 
-int portPresetCount() { return kCount; }
-const char* portPresetName(int i) { return i >= 0 && i < kCount ? kPresets[i].name : ""; }
-const char* portPresetTagline(int i) { return i >= 0 && i < kCount ? kPresets[i].tagline : ""; }
-const char* portPresetAbout(int i) { return i >= 0 && i < kCount ? kPresets[i].about : ""; }
-int portPresetItem(int i) { return i >= 0 && i < kCount ? kPresets[i].item : 0; }
-int portPresetGroup(int i) { return i >= 0 && i < kCount ? int(kPresets[i].group) : 0; }
-const char* portPresetGroupName(int group) { return group >= 0 && group < kGroups ? kGroupNames[group] : ""; }
-int portPresetShown(int k) { return k >= 0 && k < int(shownOrder().size()) ? shownOrder()[k] : -1; }
-int portPresetInPicker(int i) { return i >= 0 && i < kCount && (kPresets[i].flags & kPicker) != 0; }
-int portPresetAvailable(int i) { return i >= 0 && i < kCount && available(i); }
-int portPresetNow(int* nearest, int* differ) { return current(nearest, differ); }
+// --- Setups (port/include/port/presets.h)
 
-void portPresetApply(int i) {
-  if (portPresetAvailable(i)) {
-    apply(i);
+const char* portSetupBaseName(int b) { return b >= 0 && b < PORT_SETUP_BASES ? kBases[b].name : ""; }
+const char* portSetupBaseLine(int b) { return b >= 0 && b < PORT_SETUP_BASES ? kBases[b].line : ""; }
+const char* portSetupRulesName(int r) { return r >= 0 && r < PORT_SETUP_RULES ? kRules[r].name : ""; }
+const char* portSetupRulesLine(int r) { return r >= 0 && r < PORT_SETUP_RULES ? kRules[r].line : ""; }
+int portSetupPackAt(int slot) {
+  // Brothers' neighbour: Luigi's partners right after it, the rest as the bits go
+  static const int kShown[PORT_SETUP_PACKS] = {PORT_PACK_PM64,      PORT_PACK_SPM,        PORT_PACK_SS,
+                                               PORT_PACK_PARTY,     PORT_PACK_BROTHERS,   PORT_PACK_LUIGI,
+                                               PORT_PACK_EXPLORER,  PORT_PACK_RANDOMIZER, PORT_PACK_ACCESSIBLE,
+                                               PORT_PACK_SPEEDRUN};
+  return slot >= 0 && slot < PORT_SETUP_PACKS ? kShown[slot] : 0;
+}
+const char* portSetupPackName(int p) { return p >= 0 && p < PORT_SETUP_PACKS ? kPacks[p].name : ""; }
+const char* portSetupPackLine(int p) {
+  return p < 0 || p >= PORT_SETUP_PACKS ? "" : packHere(p) ? kPacks[p].line : kNeedLink;
+}
+int portSetupPackAvailable(int p) { return p >= 0 && p < PORT_SETUP_PACKS && packHere(p) ? 1 : 0; }
+unsigned portSetupTickAll(void) { return packsHere() & ~kNotInTickAll; }
+const char* portSetupQuickName(int q) { return q >= 0 && q < PORT_SETUP_QUICK ? kQuickNames[q] : ""; }
+
+PortSetup portSetupDefault(void) { return PortSetup{PORT_SETUP_CLASSIC_PLUS, PORT_SETUP_ORIGINAL, 0}; }
+
+PortSetup portSetupQuick(int q) {
+  constexpr unsigned kExplorer = 1u << PORT_PACK_EXPLORER;
+  switch (q) {
+  case PORT_QUICK_STORY:
+    return {PORT_SETUP_CLASSIC_PLUS, PORT_SETUP_STORY, kExplorer | (1u << PORT_PACK_ACCESSIBLE)};
+  case PORT_QUICK_PARTY:
+    return {PORT_SETUP_CLASSIC_PLUS, PORT_SETUP_ORIGINAL, 1u << PORT_PACK_PARTY};
+  case PORT_QUICK_RANDOMIZER:
+    return {PORT_SETUP_CLASSIC_PLUS, PORT_SETUP_ORIGINAL, kExplorer | (1u << PORT_PACK_RANDOMIZER)};
+  case PORT_QUICK_SPEEDRUN:
+    return {PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL, 1u << PORT_PACK_SPEEDRUN};
+  case PORT_QUICK_EVERYTHING:
+    return {PORT_SETUP_CLASSIC_PLUS, PORT_SETUP_ORIGINAL, portSetupTickAll()};
+  default:
+    return portSetupDefault();
   }
 }
 
-const char* portPresetWhyNot(int i) { return i >= 0 && i < kCount ? whyNot(i) : nullptr; }
+int portSetupQuickOf(const PortSetup* s) {
+  for (int q = 0; s != nullptr && q < PORT_SETUP_QUICK; q++) {
+    if (sameSetup(*s, portSetupQuick(q))) {
+      return q;
+    }
+  }
+  return -1;
+}
 
-const char* portPresetUse(int i) {
-  if (i < 0 || i >= kCount) {
+int portSetupNow(PortSetup* out) { return setupNow(out); }
+
+int portSetupClassicValues(const char** keys, int* values, int max) {
+  SetupTable& t = setupTable();
+  const std::vector<int> want = target(PortSetup{PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL, 0}, packsHere());
+  int n = 0;
+  for (size_t k = 0; k < t.keys.size() && n < max; k++) {
+    if (want[k] >= 0) {
+      keys[n] = t.keys[k].key;
+      values[n] = want[k];
+      n++;
+    }
+  }
+  return n;
+}
+const char* portSetupWhyNot(void) { return setupWhyNot(); }
+
+const char* portSetupUse(const PortSetup* s) {
+  if (s == nullptr) {
     return nullptr;
   }
-  if (const char* why = whyNot(i)) {
+  if (const char* why = setupWhyNot()) {
     return why;
   }
-  apply(i);
-  portSettingsApply();
+  setupApply(*s);
+  sEditingSet = false; // (the settings page's choices read again)
   return nullptr;
 }
 
-void portPresetIconDir(const char* dir) { sIconDir = dir != nullptr ? dir : ""; }
+const char* portSetupPick(const PortSetup* from, const PortSetup* to) {
+  if (from == nullptr || to == nullptr) {
+    return nullptr;
+  }
+  if (const char* why = setupWhyNot()) {
+    return why;
+  }
+  setupPick(*from, *to);
+  return nullptr;
+}
 
-void portPresetDrawIcon(ImDrawList* dl, int i, ImVec2 at, float size, bool dim) {
-  if (i < 0 || i >= kCount) {
+void portSetupMark(int page) {
+  if (page >= 0 && page < PORT_SETUP_PAGES) {
+    setupMark(page);
+  }
+}
+int portSetupChanged(int page) { return page >= 0 && page < PORT_SETUP_PAGES ? setupChanged(page) : 0; }
+void portSetupUndo(int page) {
+  if (page >= 0 && page < PORT_SETUP_PAGES) {
+    setupUndo(page);
+  }
+}
+int portSetupRestartWanted(void) { return setupRestartWanted() ? 1 : 0; }
+
+void portSetupSummary(const PortSetup* s, char* out, int size, int tr) {
+  if (out == nullptr || size <= 0) {
     return;
   }
-  const ImU32 tint = dim ? IM_COL32(255, 255, 255, 110) : IM_COL32(255, 255, 255, 255);
-  const Icon& ic = iconOf(i);
-  if (ic.tex != ImTextureID{} && ic.w > 0.f && ic.h > 0.f) {
-    // (as large as fits, its shape kept)
-    const float k = size / std::max(ic.w, ic.h);
-    const ImVec2 sz(ic.w * k, ic.h * k);
-    const ImVec2 a(at.x + (size - sz.x) * 0.5f, at.y + (size - sz.y) * 0.5f);
-    dl->AddImage(ic.tex, a, ImVec2(a.x + sz.x, a.y + sz.y), ImVec2(0, 0), ImVec2(1, 1), tint);
+  auto t = [tr](const char* en) { return tr == 1 ? portTr(en) : tr == 2 ? portTrGame(en) : en; };
+  if (s == nullptr) {
+    out[0] = '\0';
     return;
   }
-  // none yet (no disc in the launcher): the name's initial on a paper token
-  const ImVec2 c(at.x + size * 0.5f, at.y + size * 0.5f);
-  const float r = size * 0.42f;
-  dl->AddCircleFilled(ImVec2(c.x + size * 0.03f, c.y + size * 0.05f), r, IM_COL32(20, 10, 30, dim ? 30 : 60));
-  dl->AddCircleFilled(c, r, dim ? IM_COL32(236, 226, 206, 255) : IM_COL32(248, 226, 170, 255));
-  dl->AddCircle(c, r, dim ? IM_COL32(150, 136, 120, 255) : IM_COL32(86, 40, 30, 255), 0, std::max(1.f, size * 0.05f));
-  const std::string letter = initialOf(portTr(kPresets[i].name));
-  ImFont* font = ImGui::GetFont();
-  const float fs = size * 0.5f;
-  const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.f, letter.c_str());
-  dl->AddText(font, fs, ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f),
-              dim ? IM_COL32(150, 136, 120, 255) : IM_COL32(86, 40, 30, 255), letter.c_str());
+  const unsigned packs = s->packs & packsHere();
+  int n = 0, last = -1;
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    if ((packs & (1u << p)) != 0) {
+      n++;
+      last = p;
+    }
+  }
+  std::string text = std::string(t(portSetupBaseName(s->base))) + ", " + t(portSetupRulesName(s->rules));
+  if (n == 1) {
+    text += std::string(", ") + t(kPacks[last].name);
+  } else if (n > 1) {
+    char packsText[64];
+    std::snprintf(packsText, sizeof(packsText), t("%d packs"), n);
+    text += std::string(", ") + packsText;
+  }
+  std::snprintf(out, size_t(size), "%s", text.c_str());
+}
+
+int portSetupPartly(int kind, int index, int* total) {
+  int n = 0;
+  const int on = partly(kind, index, &n);
+  if (total != nullptr) {
+    *total = n;
+  }
+  return on;
+}
+
+int portSetupAway(int i, char* name, int nameSize, char* now, int nowSize, char* want, int wantSize, int tr) {
+  const std::vector<Away> list = away();
+  if (i < 0 || i >= int(list.size())) {
+    return 0;
+  }
+  auto t = [tr](const char* en) { return tr == 1 ? portTr(en) : tr == 2 ? portTrGame(en) : en; };
+  std::string nowText, wantText;
+  const std::string n = awayName(list[size_t(i)].key, list[size_t(i)].now, &nowText);
+  (void)awayName(list[size_t(i)].key, list[size_t(i)].want, &wantText);
+  std::snprintf(name, size_t(nameSize), "%s", t(n.c_str()));
+  std::snprintf(now, size_t(nowSize), "%s", t(nowText.c_str()));
+  std::snprintf(want, size_t(wantSize), "%s", t(wantText.c_str()));
+  return 1;
+}
+
+void portSetupCustomSummary(char* out, int size, int tr) {
+  if (out == nullptr || size <= 0) {
+    return;
+  }
+  auto t = [tr](const char* en) { return tr == 1 ? portTr(en) : tr == 2 ? portTrGame(en) : en; };
+  PortSetup now{};
+  (void)setupNow(&now);
+  int total = 0;
+  std::string text = partly(0, PORT_SETUP_CLASSIC_PLUS, &total) > 0
+                         ? std::string(t(kBases[PORT_SETUP_CLASSIC_PLUS].name)) + " " + t("(partly)")
+                         : std::string(t(portSetupBaseName(now.base)));
+  bool rulesPartly = false;
+  for (int r = PORT_SETUP_REMAKE; r < PORT_SETUP_RULES && !rulesPartly; r++) {
+    if (partly(1, r, &total) > 0) {
+      text += std::string(", ") + t(kRules[r].name) + " " + t("(partly)");
+      rulesPartly = true;
+    }
+  }
+  if (!rulesPartly) {
+    text += std::string(", ") + t(portSetupRulesName(now.rules));
+  }
+  const unsigned here = packsHere();
+  int ticked = 0, some = 0, lastTicked = -1, lastSome = -1;
+  for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+    if ((now.packs & here & (1u << p)) != 0) {
+      ticked++;
+      lastTicked = p;
+    } else if (partly(2, p, &total) > 0) {
+      some++;
+      lastSome = p;
+    }
+  }
+  char n[64];
+  if (ticked == 1) {
+    text += std::string(", ") + t(kPacks[lastTicked].name);
+  } else if (ticked > 1) {
+    std::snprintf(n, sizeof(n), t("%d packs"), ticked);
+    text += std::string(", ") + n;
+  }
+  if (some == 1) {
+    text += std::string(", ") + t(kPacks[lastSome].name) + " " + t("(partly)");
+  } else if (some > 1) {
+    std::snprintf(n, sizeof(n), t("%d packs (partly)"), some);
+    text += std::string(", ") + n;
+  }
+  std::snprintf(out, size_t(size), "%s", text.c_str());
+}
+
+const char* portSetupTabsLine(const PortSetup* s) {
+  if (s == nullptr) {
+    return "";
+  }
+  SetupTable& t = setupTable();
+  const unsigned here = packsHere();
+  const std::vector<int> want = target(*s, here);
+  bool modes = false;
+  for (size_t k = 0; k < t.keys.size(); k++) {
+    const char* key = t.keys[k].key;
+    const bool modeKey = std::strncmp(key, "mode_on_", 8) == 0 || std::strcmp(key, "lab_curtain_call") == 0 ||
+                         std::strcmp(key, "lab_remix_v2") == 0;
+    modes = modes || (modeKey && want[k] > 0);
+  }
+  const bool together = (s->packs & here & ((1u << PORT_PACK_PARTY) | (1u << PORT_PACK_BROTHERS))) != 0;
+  const bool added = (s->packs & here) != 0 || s->rules != PORT_SETUP_ORIGINAL;
+  if (modes && together) {
+    return "The Start menu adds the Modes and Multiplayer tabs. Only what you ticked is added to the world.";
+  }
+  if (modes) {
+    return "The Start menu adds the Modes tab. Only what you ticked is added to the world.";
+  }
+  if (together) {
+    return "The Start menu adds the Multiplayer tab. Only what you ticked is added.";
+  }
+  if (added) {
+    return "The Start menu keeps the original five tabs. Only what you ticked is added.";
+  }
+  return "Nothing is added: the Start menu has the original five tabs, and Rogueport is as it was.";
+}
+
+// the Start menu's tabs: Modes while a mode is on (a mode running is on), Multiplayer while a second player, Brothers,
+// a party game, split screen or buddy mode is on, or an online game or a replay is running
+int portSetupModesTabShown(void) {
+  for (int i = 0; i < portModeCount(); i++) {
+    const PortModeInfo* m = portModeAt(i);
+    if (m != nullptr && portModeOn(m->id)) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+int portSetupMultiplayerTabShown(void) {
+  static const char* const kKeys[] = {"second_player", "brothers_mode", "split_screen", "buddy_mode", "p2_window"};
+  for (const char* key : kKeys) {
+    int v = 0;
+    if (const int* at = portSettingsFind(key)) {
+      v = *at;
+    } else if (!portSettingsExtraRaw(key, &v)) {
+      v = 0;
+    }
+    if (v != 0) {
+      return 1;
+    }
+  }
+  static const char* const kParty[] = {"versus", "raid", "quiz", "bingo", "cards", "pit_coop", "dungeon_master"};
+  for (const char* id : kParty) {
+    if (portModeOn(id)) {
+      return 1;
+    }
+  }
+  return portStateSyncOn() || portReplayActive() ? 1 : 0;
+}
+
+// --- Adventure setup's Style tiles: Classic, Classic+ and Remake rules (each a base and rules; packs kept)
+
+namespace {
+struct Style {
+  const char* name;
+  int base, rules;
+};
+const Style kStyles[] = {
+    {"Classic", PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL},
+    {"Classic+", PORT_SETUP_CLASSIC_PLUS, PORT_SETUP_ORIGINAL},
+    {"Remake rules", PORT_SETUP_CLASSIC_PLUS, PORT_SETUP_REMAKE},
+};
+constexpr int kStyleCount = int(sizeof(kStyles) / sizeof(kStyles[0]));
+} // namespace
+
+int portPresetCount(void) { return kStyleCount; }
+const char* portPresetName(int i) { return i >= 0 && i < kStyleCount ? kStyles[i].name : ""; }
+
+int portPresetNow(int* nearest, int* differ) {
+  PortSetup now{};
+  const int n = setupNow(&now);
+  int match = -1;
+  for (int i = 0; i < kStyleCount; i++) {
+    if (kStyles[i].base == now.base && kStyles[i].rules == now.rules) {
+      match = i;
+    }
+  }
+  if (nearest != nullptr) {
+    *nearest = match >= 0 ? match : 0;
+  }
+  if (differ != nullptr) {
+    *differ = n;
+  }
+  return n == 0 ? match : -1;
+}
+
+const char* portPresetUse(int i) {
+  if (i < 0 || i >= kStyleCount) {
+    return nullptr;
+  }
+  PortSetup s{};
+  (void)setupNow(&s);
+  s.base = kStyles[i].base;
+  s.rules = kStyles[i].rules;
+  return portSetupUse(&s);
 }
 
 namespace {
@@ -1502,6 +2688,15 @@ void portPresetPickerDone() {
   }
   portSettingsSave();
 }
+
+void portSetupPageRequest() {
+  sSetupAsked = true;
+  std::printf("[setup] the setup page asked for\n");
+  std::fflush(stdout);
+}
+bool portSetupPageRequested() { return sSetupAsked; }
+bool portSetupFromName(const char* name, PortSetup* out) { return name != nullptr && setupNamed(name, out); }
+void portSetupPageClosed() { sSetupAsked = false; }
 
 // Your games' checklist (Settings Plan 2, G5): how many of the remake's rule changes are on, of total
 int portRemakeRulesOn(int* total) { return switchOn(kRemakeSwitch, total); }

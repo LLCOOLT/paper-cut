@@ -159,3 +159,6 @@ Type a room code or the host's address: your game follows the host's and watches
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 ルームコードを入力します。ホストのゲームについていき、バトルを観戦します。あなたはプレイせず、ファイルも共有されません。
+
+Direct
+直接

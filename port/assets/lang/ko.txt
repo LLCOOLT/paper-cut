@@ -1040,6 +1040,9 @@ Save states are not available in this build yet.
 Slot %d
 슬롯 %d
 
+label
+이름
+
 Save
 저장
 

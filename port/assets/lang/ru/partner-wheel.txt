@@ -4,6 +4,9 @@
 Partner wheel
 Колесо напарников
 
+Partner wheel (hold)
+Колесо напарников (удерживать)
+
 Hold Partner quick-swap ({SWAP}, or the on-screen swap button) for a ring of your partners; point at one with a stick, the movement keys, the mouse or your finger, and let go. A quick tap still swaps to the next one (with Partner quick-swap on).
 Держи быструю смену напарника ({SWAP} или экранную кнопку смены) — появится кольцо напарников; укажи на одного стиком, клавишами движения, мышью или пальцем и отпусти. Короткое нажатие по-прежнему меняет на следующего (при включённой быстрой смене).
 

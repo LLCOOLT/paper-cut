@@ -39,6 +39,9 @@ Dit is %s, die de port niet speelt.
 This isn't a disc image of Paper Mario: The Thousand-Year Door that can be read.
 Dit is geen leesbare disc-image van Paper Mario: The Thousand-Year Door.
 
+90 Hz
+90 Hz
+
 120 Hz
 120 Hz
 

@@ -4,8 +4,8 @@
 Second language: not with a translation in use.
 第二语言：使用翻译时不可用。
 
-Your music: the music folder's files play in place of the tracks they are named after. Shuffled: each room's music is another of the game's, field music for field music, battle music for battle music; scenes, jingles and fanfares stay as they are. With yours, the folder's files join in. Paper Mario 64's: with your Paper Mario ROM linked (Games and mods), each place and battle plays a fitting Paper Mario song, everywhere or in about half the areas. The remake's: the music you extracted from your own copy of the remake, from the folder you pick (Link the remake), everywhere or in about half the areas. Super Paper Mario's: with your own disc linked (Games and mods > Your games). Only you hear it.
-你的音乐：音乐文件夹中的文件会替换同名的曲目。打乱：每个房间的音乐换成游戏中的另一首，场景音乐换场景音乐，战斗音乐换战斗音乐；过场、短曲和号角保持不变。选你的音乐时，文件夹中的文件也会加入。Paper Mario64的：关联 Paper Mario ROM 后（游戏与模组），每个地点和战斗都会播放一首合适的 Paper Mario 曲目，可以是所有区域，也可以是约一半区域。重制版的：你从自己的重制版中提取的音乐，来自你选择的文件夹（关联 重制版），可以是所有区域，也可以是约一半区域。Super Paper Mario的：关联你自己的光盘后（游戏与模组 > 你的游戏）。只有你能听到。
+Your music: the music folder's files play in place of the tracks they are named after. Shuffled: each room's music is another of the game's, field music for field music, battle music for battle music; scenes, jingles and fanfares stay as they are. With yours, the folder's files join in. Paper Mario 64's: with your Paper Mario ROM linked (Games and mods), each place and battle plays a fitting Paper Mario song, everywhere or in about half the areas. The remake's: the music you extracted from your own copy of the remake, from the folder you pick (Link the remake), everywhere or in about half the areas. Super Paper Mario's: with your own disc linked (Games and mods > Super Paper Mario). Only you hear it.
+你的音乐：音乐文件夹中的文件会替换同名的曲目。打乱：每个房间的音乐换成游戏中的另一首，场景音乐换场景音乐，战斗音乐换战斗音乐；过场、短曲和号角保持不变。选你的音乐时，文件夹中的文件也会加入。Paper Mario64的：关联 Paper Mario ROM 后（游戏与模组），每个地点和战斗都会播放一首合适的 Paper Mario 曲目，可以是所有区域，也可以是约一半区域。重制版的：你从自己的重制版中提取的音乐，来自你选择的文件夹（关联 重制版），可以是所有区域，也可以是约一半区域。Super Paper Mario的：关联你自己的光盘后（游戏与模组 > Super Paper Mario）。只有你能听到。
 
 Remake sound effects
 重制版音效

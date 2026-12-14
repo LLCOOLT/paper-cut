@@ -66,8 +66,8 @@ Updated %s
 For %s
 适用于 %s
 
-Browse (Experimental)
-浏览（实验性）
+Browse
+浏览
 
 a mod
 模组

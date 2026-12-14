@@ -6,8 +6,8 @@ Plus de lieux dans Lieux spéciaux
 With fast travel on, the Journal's map's Special places also lists Riverside Station and the rooms only the story's scenes show (the voyages, the blimp, the train from outside, the flights, the ending), each once the story has shown it. A visit changes nothing: the file comes back as it was, and nothing is saved there.
 Avec le voyage rapide, Lieux spéciaux sur la carte du journal propose aussi la gare de Fleuvia et les salles que seules les scènes de l'histoire montrent (les traversées, le dirigeable, le train vu de dehors, les vols, la fin), chacune une fois que l'histoire l'a montrée. Une visite ne change rien : la partie revient telle qu'elle était, et rien n'y est sauvegardé.
 
-Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-La gare de Fleuvia et les salles que seules les scènes de l'histoire montrent dans Lieux spéciaux sur la carte du journal ; une fois activé : Aides > Voyages et cartes.
+Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+La gare de Fleuvia et les salles que seules les scènes de l'histoire montrent dans Lieux spéciaux sur la carte du journal ; activer ou non : Aides > Voyages et cartes.
 
 Bowser's Castle: the first interlude
 Château de Bowser : le premier interlude
@@ -66,8 +66,8 @@ Les salles de Peach dans Lieux spéciaux
 With fast travel on, the Journal's map's Special places also lists Peach's rooms in the X-Naut Fortress, each once the story has shown it: played as Peach, between her interludes. The file comes back as it was.
 Avec le voyage rapide, Lieux spéciaux sur la carte du journal propose aussi les salles de Peach dans la Forteresse X-Naut, chacune une fois que l'histoire l'a montrée : on y joue Peach, entre ses interludes. La partie revient telle qu'elle était.
 
-Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; once on: Helpers > Travel and maps.
-Les salles de Peach dans la Forteresse X-Naut dans Lieux spéciaux sur la carte du journal, jouées en Peach ; une fois activé : Aides > Voyages et cartes.
+Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
+Les salles de Peach dans la Forteresse X-Naut dans Lieux spéciaux sur la carte du journal, jouées en Peach ; activer ou non : Aides > Voyages et cartes.
 
 The Pirate's Grotto's wave run
 Les vagues de la Grotte des Pirates

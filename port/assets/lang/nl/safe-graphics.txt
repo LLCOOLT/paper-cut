@@ -66,3 +66,12 @@ Direct3D 12
 
 Direct3D 11
 Direct3D 11
+
+Every graphics API is tried again from the next start.
+Elke grafische API wordt opnieuw geprobeerd vanaf de volgende start.
+
+Passed over: %s. It closed the game while it started, so another one is used (for 30 days, or until a new version).
+Overgeslagen: %s. Het sloot het spel tijdens het starten, dus er wordt een andere gebruikt (30 dagen, of tot een nieuwe versie).
+
+Try it again
+Probeer het opnieuw

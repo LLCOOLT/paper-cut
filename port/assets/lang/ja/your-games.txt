@@ -54,11 +54,8 @@ Dolphinで取り出したフォルダ（中にfilesとsysがある）か、RVZ�
 Found %s: a plain disc image, which can't be used as it is.
 %sが見つかりました：通常のディスクイメージなので、そのままでは使えません。
 
-Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
-マリオ、ルイージ、ピーチ、クッパ、Mr.L：「プレイするキャラクター」で選べます
-
-With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
-仲間の代わりにフェアリンを入れると、それぞれのフェアリンがその仲間のフィールドの力とわざを使います。
+With the Pixls in the partners' places, each Pixl has abilities of its own. Its moves are set under Pixl moves.
+仲間の代わりにフェアリンを入れると、それぞれのフェアリンが自分の力を使います。わざは「フェアリンのわざ」で決められます。
 
 An RVZ or WIA file, or a folder named spm_disc, in one of these is listed above to link:
 RVZかWIAのファイル、またはspm_discという名前のフォルダをこのどこかに置くと、上に並んでリンクできます：
@@ -158,3 +155,14 @@ Remake maps
 
 This is a folder inside the remake's files. Pick the folder above it: the one with sound, ui, character and map in it.
 これはリメイクのファイルの中のフォルダです。ひとつ上のフォルダを選んでください：sound、ui、character、mapが入っているフォルダです。
+
+# Games and mods' second Paper Mario 64 page (settings_layout.cpp)
+PM64: foes and more
+PM64：敵とその他
+
+# the Games and mods strip's short names (pause_settings_aurora.c kStripAs)
+Games
+ゲーム
+
+PM64 foes
+PM64 敵

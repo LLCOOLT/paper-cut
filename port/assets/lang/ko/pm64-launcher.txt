@@ -27,3 +27,6 @@ What it adds
 
 Hide
 숨기기
+
+Found %s
+찾음: %s

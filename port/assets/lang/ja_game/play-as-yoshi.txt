@@ -1,7 +1,0 @@
-# Play as Yoshi (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md) in Japanese for the JP release's own font: an English line, then its translation, then a blank line.
-
-Change how Yoshi, his partners and the status bar look.
-チビヨッシーと　なかまと　ステータスバーの　みためを　かえる
-
-This outfit doesn't fit Yoshi, so he doesn't wear it. Left and right: the ones that do.
-このいしょうは　チビヨッシーには　あわない　左右で　あうものを

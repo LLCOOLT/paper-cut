@@ -33,6 +33,9 @@ Not while the timer runs.
 The doors have shut behind Mario.
 うしろの　とびらが　しまっています
 
+Not now: the story keeps Mario in this area.
+いまは　このあたりから　はなれられない
+
 No way in known yet: walk through one first.
 しっている　入り口が　ありません
 

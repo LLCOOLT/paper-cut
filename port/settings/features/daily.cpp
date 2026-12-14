@@ -10,6 +10,7 @@
 // logic makes that many reachable); the clock is the file's frames (daily_aurora.c). A finished time can be
 // sent to the day's board, the best per name kept.
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/detach.h"
 #include "port/companion_menu.h"
 #include "port/gameplus.h"
@@ -159,7 +160,7 @@ void playDay(const Day& d) {
   declareRules();
   PortRandoSettings* s = portRandoSettings(portSettingsUserPath());
   if (!haveBefore()) {
-    if (FILE* f = portFopen(beforePath().c_str(), "w")) {
+    if (FILE* f = portFileWriteOpen(beforePath().c_str(), "w")) { // (to .tmp, renamed over it once whole)
       std::fprintf(f, "rando %d %d %d %d %d %d %d %d\nseed %s\n", s->enabled, s->badges, s->items, s->starPieces,
                    s->shineSprites, s->keyItems, s->spoiler, s->openWorld, s->seed[0] != '\0' ? s->seed : "-");
       std::fprintf(f, "goal %d\n", s->openGoal);
@@ -169,7 +170,7 @@ void playDay(const Day& d) {
           std::fprintf(f, "set %s %d\n", key.c_str(), v);
         }
       }
-      std::fclose(f);
+      portFileWriteClose(f, beforePath().c_str()); // (a full disk keeps no cut-short copy of the settings)
     }
   }
   s->enabled = 1;
@@ -295,9 +296,9 @@ void readName() {
 }
 
 void saveName() {
-  if (FILE* f = portFopen(namePath().c_str(), "w")) {
+  if (FILE* f = portFileWriteOpen(namePath().c_str(), "w")) {
     std::fprintf(f, "%s\n", sName);
-    std::fclose(f);
+    portFileWriteClose(f, namePath().c_str()); // (whole or not at all: a full disk keeps the old file)
   }
 }
 

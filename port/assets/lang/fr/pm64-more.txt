@@ -20,3 +20,9 @@ Style TTYD
 
 Draws the Paper Mario 64 partners as Thousand-Year Door paper models. Off: their own sprites.
 Dessine les partenaires de Paper Mario 64 en modèles de papier de La Porte Millénaire. Désactivé : leurs propres sprites.
+
+Paper Mario 64 bosses: where they wait
+Boss de Paper Mario 64 : où ils attendent
+
+Paper Mario 64 partners in a paper look
+Partenaires de Paper Mario 64 en version papier

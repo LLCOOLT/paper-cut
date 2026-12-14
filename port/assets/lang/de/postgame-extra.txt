@@ -3,8 +3,8 @@
 Not on the second screen: use the game's Start menu.
 Nicht vom zweiten Bildschirm: nutze das Startmenü im Spiel.
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-Sobald Lohviata besiegt ist, wartet Whacka am Grund des Duellkerkers auf einen eigenen Kampf. Jeder Sieg bringt einen Whackas Kick, und nach dem ersten gehen dem Whacka auf der Isla Corsaria die Beulen nie mehr aus.
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+Sobald Lohviata besiegt ist und der Whacka auf der Isla Corsaria seine letzte Beule hergegeben hat, wartet Whacka am Grund des Duellkerkers auf einen eigenen Kampf. Jeder Sieg bringt einen Whackas Kick.
 
 Whacka has been beaten in the Pit on this file.
 Whacka wurde in diesem Spielstand im Duellkerker besiegt.
@@ -108,8 +108,8 @@ Dieser Spielstand hat die Goldmedaille.
 Whacka in the Pit
 Whacka im Duellkerker
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-Sobald Lohviata besiegt ist, wartet Whacka auf Ebene 100 des Duellkerkers auf einen eigenen Kampf; für jeden Sieg ein Whackas Kick. Nicht online.
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+Sobald Lohviata besiegt ist und der Whacka auf der Isla Corsaria fort ist, wartet Whacka auf Ebene 100 des Duellkerkers; für jeden Sieg ein Whackas Kick. Nicht online.
 
 Gold Medal
 Goldmedaille
@@ -174,8 +174,8 @@ Die Musik der normalen Kämpfe hier, aus den Kampfstücken der Disc selbst. Eine
 Whacka
 Whacka
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-Das ist Whacka! Er ist den ganzen Weg hier runtergekommen?<p>Max. KP: 150, Angriff: 5, Abwehr: 1.<p>Er rammt, er lässt den ganzen Boden beben, und wenn er verletzt ist, nascht er an seinen eigenen Beulen!<p>Hau kräftig zu, bevor er wieder isst, Mario!<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+Das ist Whacka! Er ist den ganzen Weg hier runtergekommen?<p>Max. KP: 108, Angriff: 10, Abwehr: 1.<p>Er rammt, er lässt den ganzen Boden beben, und einmal pro Kampf nascht er an einer seiner eigenen Beulen!<p>Hau kräftig zu und mach es kurz, Mario!<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 Whacka! Du hast es ganz nach unten geschafft? Whacka ist den Beulen im Fels gefolgt.<p>Whacka ist hier unten stark. Willst du sehen? Willst du gegen Whacka kämpfen?<o>

@@ -34,6 +34,15 @@ ENTRADA DOS ARTISTAS\nA Porta se abriu para cada capítulo. Jogue um de novo, ag
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 Bem-vindo ao Glitz Pit! Vai marcar uma luta? A carreira, o ringue sem fim, os chefes ou um amigo?
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+Bem-vindo ao Glitz Pit! Vai marcar uma luta? A carreira, o ringue sem fim ou os chefes?
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+Bem-vindo ao Glitz Pit! Vai marcar uma luta? A carreira, os chefes ou um amigo?
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+Bem-vindo ao Glitz Pit! Vai marcar uma luta? A carreira ou os chefes?
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 CHEFE DE RAID\nO grande duelo da semana: todos contra um chefe. Traga amigos, ou vá sozinho.
 

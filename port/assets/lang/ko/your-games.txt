@@ -55,11 +55,8 @@ Dolphin이 추출한 폴더(files와 sys가 들어 있음), 또는 RVZ나 WIA �
 Found %s: a plain disc image, which can't be used as it is.
 %s 발견: 일반 디스크 이미지라 그대로는 쓸 수 없습니다.
 
-Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
-마리오, 루이지, 피치, 쿠파, Mr. L: 플레이 캐릭터에서 하나를 고르세요
-
-With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
-동료 자리에 Pixl이 들어가, 각 Pixl이 그 동료의 필드 능력과 기술을 씁니다.
+With the Pixls in the partners' places, each Pixl has abilities of its own. Its moves are set under Pixl moves.
+동료 자리에 Pixl이 들어가면, 각 Pixl은 자신의 능력을 씁니다. 기술은 'Pixl 기술'에서 정합니다.
 
 An RVZ or WIA file, or a folder named spm_disc, in one of these is listed above to link:
 아래 중 한 곳에 있는 RVZ나 WIA 파일, 또는 spm_disc라는 폴더가 위 목록에 나타나 연결할 수 있습니다:
@@ -159,3 +156,14 @@ Remake maps
 
 This is a folder inside the remake's files. Pick the folder above it: the one with sound, ui, character and map in it.
 리메이크 파일 안의 폴더입니다. 그 위의 폴더를 고르세요: sound, ui, character, map이 들어 있는 폴더.
+
+# Games and mods' second Paper Mario 64 page (settings_layout.cpp)
+PM64: foes and more
+PM64: 적과 기타
+
+# the Games and mods strip's short names (pause_settings_aurora.c kStripAs)
+Games
+게임
+
+PM64 foes
+PM64 적

@@ -203,3 +203,12 @@ Dojo: choose Defend and the dummy attacks. Run Away to leave.
 
 Dojo: the dummy never attacks. Run Away to leave.
 道場：練習相手はこうげきしません。にげると終わります。
+
+Practise
+練習
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+まだボスのこうげきを見ていません：たたかったボスのこうげきは、ガードのメモにのり、ここで練習できます。
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+ボス専用のバトルを専用ステージで：たおれることはなく、そのこうげきだけをしてきます。あとの形態のこうげきは、その形態が出るまで待ちます。

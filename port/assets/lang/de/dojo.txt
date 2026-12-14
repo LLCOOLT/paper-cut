@@ -203,3 +203,12 @@ Dojo: Wähle Verteidigen, dann greift die Übungspuppe an. Flieh, um zu gehen.
 
 Dojo: the dummy never attacks. Run Away to leave.
 Dojo: Die Übungspuppe greift nie an. Flieh, um zu gehen.
+
+Practise
+Training
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+Noch kein Boss-Angriff gesehen: Die Angriffe eines Bosses, dem du begegnet bist, stehen in seinen Konter-Notizen und lassen sich hier üben.
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+Ein eigener Kampf auf eigener Bühne: Der Boss fällt nie und macht nur diesen Angriff. Ein Angriff einer späteren Form wartet, bis diese Form da ist.

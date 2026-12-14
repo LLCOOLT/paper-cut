@@ -66,8 +66,8 @@ Updated %s
 For %s
 対象：%s
 
-Browse (Experimental)
-さがす（実験的）
+Browse
+さがす
 
 a mod
 MOD

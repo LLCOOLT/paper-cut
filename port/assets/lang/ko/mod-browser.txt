@@ -66,8 +66,8 @@ Updated %s
 For %s
 대상: %s
 
-Browse (Experimental)
-둘러보기(실험적)
+Browse
+둘러보기
 
 a mod
 모드

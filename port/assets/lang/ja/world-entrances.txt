@@ -33,6 +33,15 @@ STAGE DOOR\nThe Door opened onto every chapter. Play one again, take a bow, or v
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 闘技場へようこそ！試合の予約？キャリア、エンドレス、ボス、それとも友だちと？
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+闘技場へようこそ！試合の予約？キャリア、エンドレス、それともボス？
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+闘技場へようこそ！試合の予約？キャリア、ボス、それとも友だちと？
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+闘技場へようこそ！試合の予約？キャリア、それともボス？
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 レイドボス\n今週の大勝負：みんなでボス1体に挑む。友だちとでも、ひとりでも。
 

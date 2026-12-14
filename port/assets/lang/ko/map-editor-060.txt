@@ -13,14 +13,14 @@ Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M:
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 클릭: 놓기 또는 고르기. 드래그: 옮기기. 오른쪽 드래그: 둘러보기. WASD: 비행. N: 다음 종류. Tab: 테스트 플레이. Esc: 저장하고 닫기. F1: 모든 조작.
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok}: 놓기. {north}: 다음 종류. LB / RB: 고르기. LB+RB: 여기로 옮기기. Back: 테스트 플레이. Start: 패널. {back}: 저장하고 닫기.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: 놓기. {north}: 다음 종류. {LB} / {RB}: 고르기. {LB}+{RB}: 여기로 옮기기. {VIEW}: 테스트 플레이. {MENU}: 패널. {back}: 저장하고 닫기.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.
 탭: 놓기 또는 고르기. 물건 드래그: 옮기기. 방 드래그: 둘러보기. 두 손가락: 비행. 도움말: 모든 조작.
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok}: 놓기. {north}: 다음 종류. LB / RB: 고르기. 십자 버튼: 조금씩 옮기기. R3: 회전. L3: 바닥에 놓기. LB+RB: 여기로 옮기기. {third}: 없애기. LB+{east} / LB+{north}: 실행 취소 / 다시 실행. Back: 테스트 플레이. Start: 패널. {back}: 저장하고 닫기.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: 놓기. {north}: 다음 종류. {LB} / {RB}: 고르기. 십자 버튼: 조금씩 옮기기. R3: 회전. L3: 바닥에 놓기. {LB}+{RB}: 여기로 옮기기. {third}: 없애기. {LB}+{east} / {LB}+{north}: 실행 취소 / 다시 실행. {VIEW}: 테스트 플레이. {MENU}: 패널. {back}: 저장하고 닫기.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). The panel's buttons do the rest.
 탭: 놓기 또는 고르기. 물건 드래그: 옮기기. 방 드래그: 둘러보기. 두 손가락: 비행(핀치: 앞뒤로). 나머지는 패널의 버튼으로 합니다.

@@ -110,7 +110,7 @@ static int sPasteSaidAt = -1;
 
 #define GRID_COLS 12
 #define CELL_W 40.0f
-#define CELL_H 26.0f
+#define GRID_ROWS 7 /* (the panel's room at full height: GRID_TOP down to its bottom; the bottom row's Done one of them) */
 #define GRID_X (-238.0f)
 #define GRID_TOP 70.0f
 #define MAX_TEXT 300
@@ -125,6 +125,12 @@ typedef struct Key {
 
 static Key sKeys[128];
 static int sKeyCount, sKeyAt;
+/* the grid's row height: 26, less for a charset with more rows than the panel holds at that (Archipelago's Slot and
+ * Password: every printable letter, 8 rows and Done below the panel, where a tap never reached it). The columns stay
+ * 12, so every key stays where it was: 16 narrower columns put keys under a phone's on-screen buttons
+ * (grad_archipelago_size_phone_land: M under the sprint button) */
+static f32 sCellH = 26.0f;
+#define CELL_H sCellH
 static const char* sTitle;
 static char sText[MAX_TEXT + 1];
 static int sMax;
@@ -205,6 +211,19 @@ static int kanaRelease(void) {
 static void layoutKeys(void) {
     int i, n = 0, space = 0, row = 0, col = 0;
     sKeyCount = 0;
+    sCellH = 26.0f;
+    if (sPage >= 2 || sPages <= 1) {
+        int letters = 0;
+        for (i = 0; sCharset[i] != '\0'; i++) {
+            letters += sCharset[i] != ' ' && sCharset[i] != '\x01';
+        }
+        {
+            const int rows = (letters + GRID_COLS - 1) / GRID_COLS + 1; /* (and the bottom row) */
+            if (rows > GRID_ROWS) {
+                sCellH = 26.0f * (f32)GRID_ROWS / (f32)rows;
+            }
+        }
+    }
     if (sPage < 2 && sPages > 1) {
         for (i = 0; kHiragana[i] != -100; i++) {
             if (kHiragana[i] == 0) {

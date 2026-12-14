@@ -8,6 +8,7 @@
 #include "manager/dvdmgr.h"
 #include "system.h"
 #include "port/qol.h"
+#include "port/puzzle_help.h"
 #include "port/look_hp.h"
 #include "port/prompt_check.h"
 #include "port/rules.h"
@@ -42,6 +43,7 @@
 #include "win/win_main.h"
 #include "port/font_ext.h"
 #include "port/place_names.h"
+#include "port/ss_kersti.h"
 #include <dolphin/pad.h>
 #include <dolphin/os.h>
 
@@ -315,10 +317,22 @@ static EVT_BEGIN(partner_hint_evt)
 EVT_END()
 
 void portPartnerHintPress(void) {
+    if (portPuzzleHelpAsk()) {
+        return; /* (a puzzle's room, Puzzle help on: the partner's hint for it, port/include/port/puzzle_help.h) */
+    }
+    if (portSsKerstiAsk(PORT_KERSTI_BY_BUTTON)) {
+        return; /* (Kersti out: she answers it, ss_kersti_pc.c) */
+    }
     portRuleTrace("partner_hint", portQol("partner_hint"), "the Partner hint key: %s",
                   portQol("partner_hint") ? "the partner says where next" : "nothing");
     if (portQol("partner_hint")) {
         sHintAsked = 1;
+    }
+}
+
+void portPartnerHintQueue(void) {
+    if (portQol("partner_hint")) {
+        sHintAsked = 180; /* (Kersti's talk is still closing: the hint waits up to 3 s for Mario to be free) */
     }
 }
 
@@ -362,16 +376,17 @@ void portQolFrame(void) {
     if (sHintEvt != NULL && !evtCheckID(sHintEvt->eventId)) {
         sHintEvt = NULL;
     }
-    if (!sHintAsked) {
+    if (sHintAsked <= 0) {
+        return;
+    }
+    /* in the field and Mario free (with no partner out, Mario says it: #88); online and in replays every game
+       would have to ask at once. The key's ask is dropped when he isn't free (1 frame); Kersti's menu waits. */
+    if (sHintEvt != NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || marioStGetSystemLevel() != 0 ||
+        !marioChkKey() || portStateSyncOn() || portReplayActive()) {
+        sHintAsked--;
         return;
     }
     sHintAsked = 0;
-    /* in the field and Mario free (with no partner out, Mario says it: #88); online and in replays every game
-       would have to ask at once */
-    if (sHintEvt != NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || marioStGetSystemLevel() != 0 ||
-        !marioChkKey() || portStateSyncLinked() || portReplayActive()) {
-        return;
-    }
     printf("[qol] partner hint\n");
     fflush(stdout);
     sHintEvt = evtEntry(partner_hint_evt, 0, 0);
@@ -528,6 +543,55 @@ static int mapMsg(const char* file, const char* tag, char* out, int size) {
     return 0;
 }
 
+int portMapMessagePages(const char* file, const char* tag, int first, int last, char* out, int size) {
+    const char* text;
+    const char* p;
+    int length, o = 0;
+    if (size <= 0) {
+        return 0;
+    }
+    out[0] = 0;
+    if (gp == NULL || file == NULL || tag == NULL || (text = mapText(file, &length)) == NULL) {
+        return 0;
+    }
+    for (p = text; p < text + length && *p != 0;) {
+        const char* msg = p + strlen(p) + 1;
+        if (msg >= text + length) {
+            break;
+        }
+        if (!strcmp(p, tag)) {
+            int page = 0;
+            while (*msg != 0 && o + 1 < size) {
+                if (*msg == '<') {
+                    if (!strncmp(msg, "<p>", 3)) {
+                        page++;
+                    }
+                    if ((!strncmp(msg, "<k>", 3) || !strncmp(msg, "<p>", 3)) && o > 0 && out[o - 1] != '\n' &&
+                        page >= first && (last < 0 || page <= last)) {
+                        out[o++] = '\n';
+                    }
+                    while (*msg != 0 && *msg != '>') {
+                        msg++;
+                    }
+                    msg += *msg == '>';
+                    continue;
+                }
+                if (page >= first && (last < 0 || page <= last) && !(*msg == '\n' && (o == 0 || out[o - 1] == '\n'))) {
+                    out[o++] = *msg;
+                }
+                msg++;
+            }
+            while (o > 0 && out[o - 1] == '\n') {
+                o--;
+            }
+            out[o] = 0;
+            return o;
+        }
+        p = msg + strlen(msg) + 1;
+    }
+    return 0;
+}
+
 int portMapMessage(const char* file, const char* tag, char* out, int size) {
     if (gp == NULL || file == NULL || tag == NULL) {
         if (size > 0) {
@@ -647,7 +711,8 @@ int portJukeboxUnlocked(int id) {
 
 int portBowserRetryRoom(void) {
     MarioWork* mario = marioGetPtr();
-    return portQol("bowser_retry") && mario != NULL && mario->characterId == 2;
+    /* (not in an Archipelago session: the server keeps what was sent and received, so the game never goes back) */
+    return portQol("bowser_retry") && mario != NULL && mario->characterId == 2 && !portApSessionOn();
 }
 
 int portBowserRetry(int buttons) {
@@ -665,6 +730,7 @@ int portBowserRetry(int buttons) {
     printf("[qol] Bowser's stage again\n");
     fflush(stdout);
     portSaveStateRequest(PORT_SAVE_STATE_RETRY, 1);
+    portSaveStateNotice(portTr("This stage again from its start.")); /* (the retry slot loads quietly) */
     return 1;
 }
 

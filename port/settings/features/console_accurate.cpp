@@ -13,6 +13,7 @@
 // and in replays the once-a-second check doesn't run (it goes by the clock, so
 // each game would put a setting back on another frame), and a save file's own
 // settings (save_files.cpp) leave the locked ones alone, on every side alike.
+#include "port/presets.h"
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/statesync.h"
@@ -21,9 +22,11 @@
 #include <SDL3/SDL.h>
 #include "../file_util.h"
 #include <imgui.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -46,7 +49,11 @@ constexpr Forced kForced[] = {
     {"text_hold_skip", 0},
     {"menu_speed", 0}, // (its default is Fast)
     {"luigi_high_jump", 0}, // (on by default: it acts only while Luigi is the pick)
+    {"easy_first_strike", 0},
+    {"field_trials", 0},
     {"rewind", 0},
+    {"text_fixes", 0}, // (on by default: the original English text as it shipped; text_fixes.cpp)
+    {"grodus_reply_fix", 0}, // (on by default: the original's swapped replies take each other's time; grodus_reply.cpp)
     // the fun toggles that only change the picture or the sound (moon gravity is marked)
     {"fun_big_heads", 0},
     {"fun_spin", 0},
@@ -88,6 +95,16 @@ std::vector<std::string> lockedKeys() {
   for (const Forced& f : kForced) {
     out.push_back(f.key);
   }
+  // and every key a setup puts in place (0.7.0): Console-accurate mode is Classic, locked (the original game's values:
+  // Classic's, never a helper's default)
+  static const char* cKeys[1024];
+  static int cValues[1024];
+  const int c = portSetupClassicValues(cKeys, cValues, 1024);
+  for (int i = 0; i < c; i++) {
+    if (std::find(out.begin(), out.end(), cKeys[i]) == out.end()) {
+      out.push_back(cKeys[i]);
+    }
+  }
   return out;
 }
 
@@ -108,11 +125,16 @@ bool valueOf(const std::string& key, int* v) {
   return true;
 }
 
-int originalOf(const std::string& key) {
+int originalOf(const std::string& key, const std::map<std::string, int>& classic) {
   for (const Forced& f : kForced) {
     if (key == f.key && f.original >= 0) {
       return f.original;
     }
+  }
+  // Classic's value where a setup names the key (a helper on by default, quick moves, side jobs: off on the console)
+  const auto it = classic.find(key);
+  if (it != classic.end()) {
+    return it->second;
   }
   int v = 0;
   if (!portSettingsDefault(key.c_str(), &v)) {
@@ -124,17 +146,31 @@ int originalOf(const std::string& key) {
 // the locked settings at the original's values; returns how many were changed
 int putBack() {
   int changed = 0;
+  std::map<std::string, int> classic;
+  {
+    static const char* keys[1024];
+    static int values[1024];
+    const int c = portSetupClassicValues(keys, values, 1024);
+    for (int i = 0; i < c; i++) {
+      classic[keys[i]] = values[i];
+    }
+  }
   for (const std::string& key : lockedKeys()) {
     int now = 0;
-    const int want = originalOf(key);
+    const int want = originalOf(key, classic);
     if (valueOf(key, &now) && now != want) {
       portSettingsSetKey(key.c_str(), std::to_string(want).c_str());
       changed++;
-      // which one, the first few times a run (GitHub #86: a value something keeps changing back would apply
-      // the settings each second; the log then names it)
-      static int sTold;
-      if (sTold < 20) {
-        sTold++;
+      // which one (GitHub #86: a value something keeps changing back would apply the settings each second; the
+      // log then names it): each key the first time a run, however many the mode holds, and 20 more after that
+      static std::map<std::string, int> sTold;
+      static int sAgain;
+      int& told = sTold[key];
+      if (told == 0 || sAgain < 20) {
+        if (told != 0) {
+          sAgain++;
+        }
+        told = 1;
         std::printf("[console] put back %s=%d (was %d)\n", key.c_str(), want, now);
         std::fflush(stdout);
       }
@@ -254,7 +290,20 @@ bool forcedKey(const char* key) {
       return true;
     }
   }
-  return std::strcmp(key, "run_speed") == 0;
+  // (and Classic's keys: a setup's content switches not marked "changes play", locked too. Read again now and then)
+  static std::map<std::string, int> sClassic;
+  static Uint64 sAt;
+  if (sClassic.empty() || SDL_GetTicks() - sAt > 2000) {
+    static const char* keys[1024];
+    static int values[1024];
+    const int c = portSetupClassicValues(keys, values, 1024);
+    sClassic.clear();
+    for (int i = 0; i < c; i++) {
+      sClassic[keys[i]] = values[i];
+    }
+    sAt = SDL_GetTicks();
+  }
+  return sClassic.count(key) != 0 || std::strcmp(key, "run_speed") == 0;
 }
 
 } // namespace

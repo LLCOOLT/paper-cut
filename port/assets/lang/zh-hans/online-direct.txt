@@ -13,3 +13,10 @@ Online play's direct connection uses libjuice (Mozilla Public License 2.0, uncha
 
 relay
 中继
+
+# The Players page's link line: how a player's messages go (both when some go direct, some by the relay)
+Relay
+中继
+
+Direct + Relay
+直连 + 中继

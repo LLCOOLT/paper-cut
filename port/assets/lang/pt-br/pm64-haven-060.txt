@@ -6,9 +6,6 @@ STAR HAVEN\nUma sala tranquila onde seus velhos amigos esperam. Ir para lá agor
 Go there
 Ir para lá
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-A luz das estrelas cai suave sobre um velho chão de pedra, bem abaixo da praça.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 Mario! Você nos achou! Este é o nosso Star Haven, onde esperamos por você.<k>
 

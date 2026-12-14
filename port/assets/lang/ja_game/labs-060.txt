@@ -321,8 +321,8 @@ Posts your own Troubles, and the ones shared with you, on Rogueport's Trouble Ce
 In co-op on one screen, players 2 to 4 each pick a badge loadout on their card, worn by the partner they play. Not online.
 1がめんの　きょうりょくプレイで　2～4Pが　カードで　バッジの　セットを　えらび　あやつる　なかまが　つけます　オンラインでは　つかえません
 
-An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Battles.
-1000階まで　つづく　ダンジョン　とちゅうに　きゅうけいと　ボス　オンにすると：モード→バトル
+An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Runs.
+1000階まで　つづく　ダンジョン　とちゅうに　きゅうけいと　ボス　オンにすると：モード→ラン
 
 Every story boss remixed with new phases, in a rush of its own; once on: Modes > Battles.
 ものがたりの　ボスが　あたらしい　ながれで　リミックス　ボスラッシュで　つぎつぎ　オンにすると：モード→バトル
@@ -350,24 +350,6 @@ Remaster graphics
 
 Sharper shadows, ambient occlusion, depth of field in scenes, each area's colours and a rim light.
 こまかい　かげ　くらがり　シーンの　ぼかし　エリアの　いろ　ふちの　ひかり
-
-Goombella as a Play as pick
-あそぶ　キャラクターに　クリスチーヌ
-
-Goombella can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-ルイージや　ピーチや　クッパのように　クリスチーヌが　マリオの　かわりに　なります　オンで　あそぶ　キャラクター
-
-Yoshi as a Play as pick
-あそぶ　キャラクターに　チビヨッシー
-
-Yoshi can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-ルイージや　ピーチや　クッパのように　チビヨッシーが　マリオの　かわりに　なります　オンで　あそぶ　キャラクター
-
-Vivian as a Play as pick
-あそぶ　キャラクターに　ビビアン
-
-Vivian can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-ルイージや　ピーチや　クッパのように　ビビアンが　マリオの　かわりに　なります　オンで　あそぶ　キャラクター
 
 Tattle cards on the stage
 ものしりカードを　ステージで

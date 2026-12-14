@@ -4,6 +4,7 @@
 #include "port/letters.h"
 #include "port/labs.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/notes.h"
 #include "port/online.h"
 #include "port/online_social.h"
@@ -113,14 +114,17 @@ static int makeBox(void) {
         snprintf(L.key + i * 2, 3, "%02x", b[i]);
     }
     path("letters_box.txt", file, sizeof(file));
-    f = portFopen(file, "w");
+    f = portFileWriteOpen(file, "w"); /* (to .tmp, renamed over it once whole: a key cut short is a box lost) */
     if (f == NULL) {
         L.address[0] = L.key[0] = '\0';
         return 0;
     }
     fprintf(f, "# Paper Cut: this device's letters address (friends write to it) and its key (keep it private)\n%s %s\n",
             L.address, L.key);
-    fclose(f);
+    if (!portFileWriteClose(f, file)) {
+        L.address[0] = L.key[0] = '\0';
+        return 0;
+    }
     printf("[letters] a letters address made: %.2s******\n", L.address);
     fflush(stdout);
     return 1;
@@ -141,7 +145,10 @@ static void saveLetters(void) {
         const Letter* l = &L.letters[i];
         fprintf(f, "%s %s %d %d %lld %d\n", l->id, l->from, l->phrase, l->word, l->sent, l->unread);
     }
-    fclose(f);
+    if (!portCloseWritten(f)) {
+        portRemove(tmp); /* (a full disk: letters.txt stays as it was) */
+        return;
+    }
     portRename(tmp, file);
 }
 

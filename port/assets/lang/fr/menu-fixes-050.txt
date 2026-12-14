@@ -36,6 +36,9 @@ C'est %s, que le portage ne lit pas.
 This isn't a disc image of Paper Mario: The Thousand-Year Door that can be read.
 Ce n'est pas une image disque lisible de Paper Mario : La Porte Millénaire.
 
+90 Hz
+90 Hz
+
 120 Hz
 120 Hz
 

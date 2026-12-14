@@ -13,14 +13,14 @@ Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M:
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 点击：放置或选取。拖动：移动。右键拖动：环视。WASD：飞行。N：下一种。Tab：试玩。Esc：保存并关闭。F1：全部操作。
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok}：放置。{north}：下一种。LB / RB：选取。LB+RB：移到这里。Back：试玩。Start：面板。{back}：保存并关闭。
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}：放置。{north}：下一种。{LB} / {RB}：选取。{LB}+{RB}：移到这里。Back：试玩。Start：面板。{back}：保存并关闭。
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.
 轻触：放置或选取。拖动物体：移动。拖动房间：环视。双指：飞行。帮助：全部操作。
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok}：放置。{north}：下一种。LB / RB：选取。十字键：微调。R3：旋转。L3：贴地。LB+RB：移到这里。{third}：移除。LB+{east} / LB+{north}：撤销 / 重做。Back：试玩。Start：面板。{back}：保存并关闭。
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}：放置。{north}：下一种。{LB} / {RB}：选取。十字键：微调。R3：旋转。L3：贴地。{LB}+{RB}：移到这里。{third}：移除。{LB}+{east} / {LB}+{north}：撤销 / 重做。Back：试玩。Start：面板。{back}：保存并关闭。
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). The panel's buttons do the rest.
 轻触：放置或选取。拖动物体：移动。拖动房间：环视。双指：飞行（捏合：前进和后退）。其余操作用面板上的按钮。

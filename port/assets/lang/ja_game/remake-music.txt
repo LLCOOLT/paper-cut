@@ -113,7 +113,7 @@ The music you extracted from your own copy of the remake, read from the folder y
 The remake's soundtrack
 リメイクの　サウンドトラック
 
-Link the music you extracted from your own copy of the remake; once on: Games and mods > Your games, and Audio > Soundtrack.
+Link the music you extracted from your own copy of the remake; once on: Games and mods > Remake, and Audio > Soundtrack.
 じぶんの　リメイクの　音がくを　リンク　できます
 
 The remake's music isn't playing, so the game's own plays.
@@ -129,3 +129,14 @@ Some of the remake's sound files are missing.
 
 Extract the remake again.
 リメイクを　もういちど　とりだして　ください
+
+# The remake's music with no sound archive and no loop found from its own sound (port/src/common/remake_music_pc.c)
+
+The remake's music has no loop points here, so it starts over from the top.
+リメイクの　おんがくに　ループの　いちが　ないので　さいしょから　ながれます
+
+Put the remake's sound.bfsar (in its sound folder) beside the music.
+リメイクの　soundフォルダの　sound.bfsarを　おんがくと　おなじ　ばしょに　おいて　ください
+
+That folder has only the remake's update. Extract the full game with the update merged in, and pick that folder.
+リメイクの　こうしんデータ　しか　ありません　こうしんを　いれた　ゲームを　まるごと　とりだして　その　フォルダを　えらんで　ください

@@ -110,3 +110,9 @@ Tabs
 
 for Paper Mario: The Thousand-Year Door
 für Paper Mario: Die Legende vom Äonentor
+
+Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
+Mario, Luigi, Peach, Bowser und Mr. L: Wähle eine Figur unter „Spielen als“
+
+With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
+Wenn Pixls die Plätze der Partner einnehmen, nutzt jeder Pixl die Fähigkeiten im Feld und die Attacken dieses Partners.

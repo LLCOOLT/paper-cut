@@ -24,3 +24,24 @@ Brothers mode is on: Luigi joins Mario, in everyone's game in the room.
 
 Brothers mode is on: Luigi joins Mario. Player 2 plays him; alone, he follows Mario.
 Режим братьев включён: Луиджи присоединяется к Марио. Им играет игрок 2; без него Луиджи следует за Марио.
+
+Beside Mario
+Рядом с Марио
+
+Partner's place
+Место партнёра
+
+Player 2 plays Luigi: beside Mario, or in the partner's place (just Mario and Luigi). Online, the host's.
+Игрок 2 играет за Луиджи: рядом с Марио или на месте партнёра (только Марио и Луиджи). Онлайн решает хост.
+
+Online, the host's world decides: only the host can change Brothers mode (Luigi beside Mario or in the partner's place).
+Онлайн решает мир хоста: менять режим братьев может только хост (Луиджи рядом с Марио или на месте партнёра).
+
+Luigi in the partner's place: just Mario and Luigi once the adventure starts.
+Луиджи на месте партнёра: только Марио и Луиджи, когда начнётся приключение.
+
+Luigi in the partner's place: the partner steps back, in everyone's game in the room. It comes out for its field move; player 2 plays Luigi.
+Луиджи на месте партнёра: партнёр отходит в сторону, в игре каждого в комнате. Он выходит для своего навыка на карте; Луиджи играет игрок 2.
+
+Luigi in the partner's place: the partner steps back and comes out for its field move. Player 2 plays Luigi; alone, he follows Mario.
+Луиджи на месте партнёра: партнёр отходит в сторону и выходит для своего навыка на карте. Луиджи играет игрок 2; без него он следует за Марио.

@@ -66,8 +66,8 @@ Aggiornata il %s
 For %s
 Per %s
 
-Browse (Experimental)
-Esplora (Sperimentale)
+Browse
+Esplora
 
 a mod
 una mod

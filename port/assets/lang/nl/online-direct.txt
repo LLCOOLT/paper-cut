@@ -13,3 +13,10 @@ De directe verbinding van online spelen gebruikt libjuice (Mozilla Public Licens
 
 relay
 relay
+
+# The Players page's link line: how a player's messages go (both when some go direct, some by the relay)
+Relay
+Relay
+
+Direct + Relay
+Direct + relay

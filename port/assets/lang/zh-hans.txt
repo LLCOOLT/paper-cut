@@ -1040,6 +1040,9 @@ Save states are not available in this build yet.
 Slot %d
 栏位 %d
 
+label
+名称
+
 Save
 保存
 

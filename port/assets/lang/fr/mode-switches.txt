@@ -5,3 +5,6 @@ Activé : le mode figure dans la liste des modes et a sa place dans le monde. D�
 
 That mode is switched off: Enhancements, Field, Modes.
 Ce mode est désactivé : Améliorations, Exploration, Modes.
+
+Off: this mode leaves the Modes list and its place in the world. What you've done in it is kept.
+Désactivé : le mode quitte la liste des modes et sa place dans le monde. Ce que vous y avez accompli est conservé.

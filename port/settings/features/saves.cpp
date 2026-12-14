@@ -101,7 +101,8 @@ bool backUp(char release, const std::string& name, const std::string& spare = {}
   const std::string dir = backupDir(release);
   const std::string to = dir + "/" + stem(name) + " " + date + ".gci";
   SDL_CreateDirectory(dir.c_str());
-  if (!isFile(to) && !SDL_CopyFile((cardDir(release) + "/" + name).c_str(), to.c_str())) {
+  // (whole or not at all: a short copy left as the backup would never be made again, isFile(to) then true)
+  if (!isFile(to) && !portfile::copyWhole(cardDir(release) + "/" + name, to)) {
     std::fprintf(stderr, "saves: no backup of %s: %s\n", name.c_str(), SDL_GetError());
     return false;
   }

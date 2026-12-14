@@ -13,7 +13,7 @@
  * its pages goes back to them. After the settings come the features' Start menu forms
  * (port/include/port/pause_forms.h: the window, presets, the saves' tools,
  * the controllers) and, for a section of the full page with no form, a row
- * that opens the full page on its tab. The buttons end with Photo mode and
+ * that opens the full page on its tab. The buttons end with
  * "Full settings page", which opens the full page over the menu (closing it
  * comes back here). A setting that applies from the next start, once changed,
  * brings a "Restart now" row (port/include/port/restart.h), which restarts
@@ -49,6 +49,8 @@
 #include "port/pm64.h"
 #include "port/pm64_media.h"
 #include "port/spm.h"
+#include "port/sticker_star.h"
+#include "port/remake_music.h"
 #include "port/replay.h"
 #include "port/pause_bindings.h"
 #include "port/menu_speed.h"
@@ -62,10 +64,17 @@
 #include "port/companion.h"
 #include "port/companion_menu.h"
 #include "port/pause_forms.h"
+#include "port/presets.h"
+#include "port/quick_states.h"
+#include "port/clip.h"
+#include "port/sound_guide.h"
 #include "port/restart.h"
 #include "port/remake_toggle.h"
 #include "port/settings.h"
+#include "port/changed_settings.h"
 #include "port/settings_search.h"
+#include "port/settings_moment.h"
+#include "port/discover.h"
 #include "port/labs.h"
 #include "port/remake_icons.h"
 #include "port/title_menu.h"
@@ -102,6 +111,7 @@
 
 void portSettingsToggle(void); /* port/settings/settings_ui.cpp: the full page */
 void portSettingsOpenAt(const char* tab); /* the full page on one of its tabs */
+void portSettingsOpenFold(const char* label); /* a section's fold there opened (settings_ui.cpp) */
 int portPauseSubtabKeyTake(void);         /* port/settings/features/pause_subtabs.cpp: the keyboard's turns */
 int portPauseSubtabShiftHeld(void);
 int portPauseSubtabsUp(void);
@@ -127,7 +137,13 @@ enum { KIND_HEADING = -1, KIND_RATE = 3, KIND_ALL = 4, KIND_RESTART = 5, KIND_PH
                           (port/include/port/menu3.h) */,
        KIND_PAGEKEY = 22 /* the Settings home's quick row: a page of a tab by its own name ("Language", General's
                             first page; "Mods", a page of Games and mods): A opens that page on its rows. They were
-                            tabs of their own until 0.6.0, one choice from the front page, and stay so */ };
+                            tabs of their own until 0.6.0, one choice from the front page, and stay so */,
+       KIND_QSTATE = 23 /* the Settings home's quick row, with Quick states on: Save state (cat 0) and Load state
+                           (cat 1), each opening the quick slots' page (port/include/port/quick_states.h) */,
+       KIND_CLIP = 41 /* the Settings home's quick row, with Clip that on: the moments before the menu saved as a
+                         video (port/include/port/clip.h) */,
+       KIND_WHEREAMI = 46 /* the Settings home's quick row, with Find your way by sound on: the room read aloud once the
+                             menu closes (port/include/port/sound_guide.h) */ };
 /* The Settings home (the gear tab's front page; the 0.6.0 settings plan 4.2): where a row stands on it.
  * A quick row of small keys along the top (the remake look's two switches, Photo mode, the search, Leave <mode>
  * while one runs), two columns of the tabs under small headings ("The game", "This device"), and a foot row of
@@ -249,7 +265,12 @@ typedef struct Row {
     int held;         /* the title menu's (no file in play): one that works on a file, greyed (kNoFileNote) */
     int cat;          /* KIND_CATEGORY: the category it opens (sCats) */
     int home;         /* the Settings home: where it stands (HOME_QUICK, HOME_GAME, HOME_DEVICE, HOME_FOOT) */
+    const char* desc; /* KIND_SECTION: what the section is (its own note, English), shown on the right page */
+    int vform;        /* KIND_PANEL: 1 + a one-row form named as the panel (Badge presets) whose row's value the panel's
+                       * row shows and left and right change, as the form's own row would (f: that row); 0 none */
 } Row;
+
+static void sectionPreviewDisp(const Row* r, f32 x, f32 y);
 
 /* The title menu's scopes (port/include/port/title_menu.h): over the title with no file, the rows
  * that work on the file in play are greyed (PORT_SETTING_IN_GAME) and the Modes page is the title
@@ -273,6 +294,11 @@ static int titleModeShown(const char* label, const char* group) {
         "Roguelike seed",       "The Paper Tower",      "Paper Tower seed",
         "Remix",                "Remix: fights",        "Remix: area traits",   "Remix: bosses",
         "Remix seed",           "Master Quest set",
+        /* (the checklist of the modes shown: a setup with no mode pack, Classic+ or the Remake style tile, has every
+           mode off, and without it the title's hub had no button at all, an empty page under "Modes" with the help
+           box left on the home's first row. With it the hub always has Shown, and a mode ticked there is on the
+           hub at once) */
+        "Modes shown",
     };
     size_t i;
     if (portTitleScope() != PORT_TITLE_TEMP_FILE) {
@@ -346,8 +372,52 @@ static const struct {
     {"Frame rate", "Rate"},       /* Display > Frame rate */
     {"Soundtrack", "Source"},     /* Audio > Soundtrack */
     {"Controllers", "Connected"}, /* Controls > Controllers: the ones plugged in */
+    /* Games and mods: each game's page (its sub-tab) names the game, so its rows drop it: every row one line at one
+       size ("Paper Mario 64 bosses" shrank, "Super Paper / Mario bosses" wrapped, "Everything Paper
+       Mario 64" wrapped when chosen). The panels' headings on the right page keep the full names */
+    {"Link the remake", "Link"},
+    {"Remake sound effects", "Sound effects"},
+    {"Link Paper Mario 64", "Link"},
+    {"Everything Paper Mario 64", "Everything"},
+    {"Paper Mario 64 partners", "Partners"},
+    {"Paper Mario 64 Star Spirits", "Star Spirits"},
+    {"PM64 reunions", "Reunions"},
+    {"Paper Mario 64 bosses", "Bosses"},
+    {"PM64 dojo", "Dojo"},
+    {"Paper Mario 64 enemies", "Enemies"},
+    {"Tattle Log: Paper Mario 64", "Tattle Log"},
+    {"Paper Mario 64 badges", "Badges"},
+    {"PM64 sounds", "Sounds"},
+    {"Link Super Paper Mario", "Link"},
+    {"Super Paper Mario bosses", "Bosses"},
+    {"Super Paper Mario foes", "Foes"},
+    {"Link Sticker Star", "Link"},
+    {"Sticker Star bosses", "Bosses"},
+    {"Sticker Star Things", "Things"},
+    {"Sticker Star looks", "Looks"},
     /* (Games and mods > Mods and Journal > Notes keep their names) */
 };
+
+/* a sub-tab's name on the strip: short, the page's heading and the search keep the group's full name
+   (Games and mods' seven names squeezed to 40% and "Mods" clipped). Never longer than the group's name */
+static const struct {
+    const char* group;
+    const char* shown;
+} kStripAs[] = {
+    {"Your games", "Games"},
+    {"Paper Mario 64", "PM64"},
+    {"PM64: foes and more", "PM64 foes"},
+    {"Super Paper Mario", "SPM"},
+};
+static const char* stripName(const char* name) {
+    int i;
+    for (i = 0; name != NULL && i < (int)(sizeof(kStripAs) / sizeof(kStripAs[0])); i++) {
+        if (strcmp(name, kStripAs[i].group) == 0) {
+            return kStripAs[i].shown;
+        }
+    }
+    return name;
+}
 static int searchShown(void);
 static const char* shownAs(const Row* r) {
     int i;
@@ -427,11 +497,47 @@ static int opensDots(const char* t) {
     return -1;
 }
 
+static int panelValued(const Row* r);
+static int panelFormValued(const Row* r);
+static int splitList(void);
+
+/* a game's link row (Games and mods): "Linked" or "Not linked" as its value, NULL for any other row (the
+   link rows said nothing of their state though all three games were linked) */
+static const char* linkState(const Row* r) {
+    int on;
+    if (r->kind != KIND_PANEL || r->label == NULL || panelValued(r)) {
+        return NULL;
+    }
+    if (strcmp(r->label, "Link Paper Mario 64") == 0) {
+        on = portPm64Linked();
+    } else if (strcmp(r->label, "Link Super Paper Mario") == 0) {
+        on = portSpmLinked();
+    } else if (strcmp(r->label, "Link Sticker Star") == 0) {
+        on = portSsLinked();
+    } else if (strcmp(r->label, "Link the remake") == 0) {
+        on = portRemakeMusicFolder()[0] != '\0';
+    } else {
+        return NULL;
+    }
+    return on ? "Linked" : "Not linked";
+}
+
 /* a row that opens a page or a panel (never one that starts something at once: Photo mode, a mode's Start): no
  * "..." after its name, a small arrow at its right edge, where a value would be (rowOpensDisp) */
 static int rowOpens(const Row* r) {
     if (r->kind == KIND_BINDINGS || (r->kind == KIND_PANEL && linkedAs(r) != NULL)) {
         return 1; /* (a panel named as another place's row: its arrow, as the links' rows read) */
+    }
+    if (r->kind == KIND_PANEL && !panelValued(r) && !panelFormValued(r)) {
+        return 1; /* (a panel's row with no setting of its own: the arrow says A opens it, its rows on the right page;
+                     Mods and the link rows read as dead rows) */
+    }
+    if (r->kind == KIND_PANEL && !splitList()) {
+        /* (a setting with options of its own, on a page that isn't the two-page view: its value, then the arrow.
+           Without it the row read as a plain On/Off and its panel was never found: playtest 3 looked for Luigi's
+           partners from the start, inside Luigi's partners; Spin Dash look, Difficulty's custom numbers, New Game+
+           from file and Challenge seals were as hidden) */
+        return 1;
     }
     if (r->kind == KIND_HEADING || r->kind == KIND_SUBHEAD || r->kind == KIND_PHOTO || r->kind == KIND_MAPEDIT ||
         r->kind == KIND_PANEL) { /* (a panel's rows show on the right page: no arrow, the two-page view) */
@@ -490,8 +596,10 @@ static int sPrevCount;
 /* One page of the book (sBookSide), the rule: a row is one line, its name and its value side by
  * side, the letters of every row of the page narrowed alike (never under PAGE_NARROW_LEAST of their width: modest,
  * not squashed) so the widest row fits; only a row that could not fit even so has its value under its name.
- * Measured once a frame and list: the page's narrowing and each row's "value under". */
-#define PAGE_NARROW_LEAST 0.8f
+ * Measured once a frame and list: the page's narrowing and each row's "value under". (0.75, not 0.8: an
+ * Experimental row's "E" and its gap left "Daily shop specials E" just short of it, its "Off" alone on a line under
+ * it on the Daily page's left page) */
+#define PAGE_NARROW_LEAST 0.75f
 static struct PageFit {
     u32 at;
     int count, side, lang;
@@ -550,6 +658,10 @@ static const struct PageFit* pageFit(const Row* r, int* index) {
             fit = need > 0.0f ? (VALUE_X - ROW_X - VALUE_GAP - tagW) / need : 1.0f;
         }
         if (fit < PAGE_NARROW_LEAST) {
+            /* (past the page's least narrowing: the value goes under its name, the name whole on its own line.
+               A name is never made smaller than its page's other names for its value: "Remake rooms E" beside
+               "Auto (On)" shrank to two-thirds of "Remake menus" over it, RC 0.7.0 grad_remake_maps_key labs_on.
+               The other rows keep their one line and their size) */
             m->under[i] = 1;
         } else if (fit < m->k) {
             m->k = fit;
@@ -669,6 +781,14 @@ static int rowSlotsFor(const Row* r, int v) {
         const f32 half = ROW_HALF;
         const f32 tagW = rowTaggedAt(r) ? PORT_UI_TAG_GAP + portUiTagWidth(0.8f * LARGE) : 0.0f;
         valueText(r, t, sizeof(t));
+        if (r->kind == KIND_FORM && (r->f.flags & PORT_PAUSE_ROW_WRAP) && t[0] != '\0' && sBookSide != 0) {
+            /* (a name the form doesn't choose, a mod's setting: two lines at full size when it and its value don't
+               share one, never smaller letters; the draw's wrapName) */
+            return ((f32)FontGetMessageWidth(rowLabel(r)) + (f32)FontGetMessageWidth(t)) * 0.8f * LARGE + VALUE_GAP >
+                           VALUE_X - ROW_X
+                       ? 2
+                       : 1;
+        }
         return t[0] != '\0' && (f32)FontGetMessageWidth(t) * 0.8f * LARGE <= half &&
                        (f32)FontGetMessageWidth(rowLabel(r)) * 0.8f * LARGE * FORM_NAME_GIVE + tagW > half &&
                        strchr(rowLabel(r), ' ') != NULL
@@ -759,6 +879,9 @@ static int searchShown(void) { /* (shownAs: the search's results page is up) */
     return sCat >= 0 && sCat == sSearchCat;
 }
 static int sSearchGo;  /* Done on the search's keyboard: its results' page next frame */
+/* the results page shows the moment's rows, not the words' (port/include/port/settings_moment.h): the home's
+ * moment key (a KIND_SEARCH row, cat 1) sets it, the search's Done clears it */
+static int sMoment;
 static int sSearchCalm; /* frames the results take no A (the A that chose Done still held) */
 static s32 sPageRow[MAX_CATS + 1], sPageTop[MAX_CATS + 1]; /* each page's cursor and view (the list's at 0) */
 /* the front page's buttons as last built (drawn while they slide away), and
@@ -898,8 +1021,18 @@ static int stripShown(void) {
 }
 
 static int splitOpen(void);
+/* the title menu's Modes hub, a button's page in the two-page view: no strip of sub-tabs there, so the button's
+ * name and picture head the left page (pageDisp) and its rows start under them, as a whole-book page's do. They
+ * started at the strip's height, and the first mode's row ("Boss rush") was drawn over the "Battles" heading */
+static int leftPageHeaded(void) {
+    return sBookSide == 1 && sSubTabs == NULL && isModes(sCat) && sGroup >= 0;
+}
+
 static f32 rowTop(void) {
-    return (stripShown() || splitOpen() || sBookSide != 0 ? ROW_TOP_STRIP : ROW_TOP_PLAIN) - (f32)sRowDrop * ROW_STEP;
+    return (leftPageHeaded()                                    ? ROW_TOP_PLAIN
+            : stripShown() || splitOpen() || sBookSide != 0 ? ROW_TOP_STRIP
+                                                              : ROW_TOP_PLAIN) -
+           (f32)sRowDrop * ROW_STEP;
 }
 
 /* the strip's tabs: each one's middle and width (the game's 2D units, from the page's middle), as wide as its name
@@ -914,13 +1047,13 @@ static void stripLayout(f32* mid, f32* width, f32* sx) {
     f32 want[MAX_SUBS], sum = 0.0f, k = 1.0f, at;
     int i;
     for (i = 0; i < sSubShownCount; i++) {
-        want[i] = (f32)FontGetMessageWidth(portTrGame(sSubTabs->subs[sSubShown[i]].name)) * STRIP_LETTERS;
+        want[i] = (f32)FontGetMessageWidth(portTrGame(stripName(sSubTabs->subs[sSubShown[i]].name))) * STRIP_LETTERS;
         sum += want[i];
     }
     if (sum + (STRIP_PAD + gap) * sSubShownCount > room) {
         /* (narrower letters for all, to half: a long name never squeezes its neighbours alone) */
         k = (room - (STRIP_PAD + gap) * sSubShownCount) / sum;
-        k = k < 0.4f ? 0.4f : k; /* (never past the book: narrower letters first) */
+        k = k < 0.4f ? 0.4f : k; /* (never past the book: narrower letters first; the short names, stripName, keep it near 1) */
     }
     *sx = STRIP_LETTERS * k;
     for (i = 0, sum = 0.0f; i < sSubShownCount; i++) {
@@ -971,8 +1104,8 @@ int portPauseSubtabsUp(void) {
     return VIGetRetraceCount() - sStripAt < 3u;
 }
 
-static const char* const kRates[] = {"60", "120", "144", "165", "240", "display"};
-static const char* const kRateNames[] = {"60 Hz", "120 Hz", "144 Hz", "165 Hz", "240 Hz", "The display's rate"};
+static const char* const kRates[] = {"60", "90", "120", "144", "165", "240", "display"};
+static const char* const kRateNames[] = {"60 Hz", "90 Hz", "120 Hz", "144 Hz", "165 Hz", "240 Hz", "The display's rate"};
 #define RATE_COUNT ((int)(sizeof(kRates) / sizeof(kRates[0])))
 
 /* (eight tabs: a little smaller and spread wider, a gap between them for the tab hand; at 0.7 and 70 apart
@@ -1091,17 +1224,10 @@ static int homeHides(const char* tab) {
     return strcmp(tab, "Modes") == 0 || strcmp(tab, "Journal") == 0 || strcmp(tab, "Wardrobe") == 0;
 }
 
-/* the home's right column, "This device" (every other tab listed: the left one, "The game") */
+/* the home's right column, "This device" (every other tab listed: the left one, "The game"), as the layout has it
+ * (portSettingsTabKind), so a tab moved in the layout lands in the same column here */
 static int homeDevice(const char* tab) {
-    static const char* const kDevice[] = {"Display", "Graphics", "Audio", "Controls", "Accessibility", "Saves",
-                                          "General"};
-    size_t i;
-    for (i = 0; i < sizeof(kDevice) / sizeof(kDevice[0]); i++) {
-        if (strcmp(tab, kDevice[i]) == 0) {
-            return 1;
-        }
-    }
-    return 0;
+    return tab != NULL && portSettingsTabKind(tab) == 2;
 }
 
 /* the category named tab (English), a tab of its own; -1 none */
@@ -1482,8 +1608,8 @@ static void homeRows(const PortSettingsControl* controls, int n, int pending) {
     int added[MAX_CATS] = {0};
     const int tabs = portSettingsTabOrder(order, MAX_CATS);
     int zone, j;
-    /* (the remake look's two switches are not here: on their own page, Graphics > Remake look and HD; the owner,
-       11-22: "way too prominent" on this row) */
+    /* (the remake look's two switches are not here: on their own page, Graphics > Remake look and HD; they were
+       too prominent on this row) */
     (void)controls;
     (void)n;
     if (portRemakeLookAvailable() && !titleNoFile()) { /* (port/settings/features/remake_toggle.cpp) */
@@ -1493,12 +1619,50 @@ static void homeRows(const PortSettingsControl* controls, int n, int pending) {
                 HOME_QUICK)
             ->c.experimental = 1;
     }
-    /* (Photo mode is a row of Tools > Editors now, not a key here, a home of fewer keys) */
+    /* (Photo mode is a row of Tools > Streaming now, not a key here, a home of fewer keys) */
+    /* Settings for this moment (port/include/port/settings_moment.h): first, while a moment applies and one of its
+       rows shows; its rows on the search's results page */
+    if (!titleNoFile() && !sAsModes && portSettingsMomentKey() != NULL) {
+        static PortSettingsPageRow moment[4];
+        const int m = portSettingsMomentRows(moment, 4);
+        int k, shown = 0;
+        for (k = 0; k < m; k++) {
+            shown += !pageRowHidden(&moment[k]);
+        }
+        if (shown > 0) {
+            homeAdd(KIND_SEARCH, portSettingsMomentKey(),
+                    "The few settings that fit what you're doing now, to change right here.", HOME_QUICK)
+                ->cat = 1; /* (the moment's key, not the search's) */
+        }
+    }
     /* the search (Settings Plan 2, G1): the game's keyboard, then what it found, changed right there */
     homeAdd(KIND_SEARCH, "Search settings...",
             "Find any setting by its name, or by where it used to be: type, then change it right "
             "here or go to its page.",
             HOME_QUICK);
+    if (portQuickStatesShown()) { /* Quick states on (Tools > Practice states): its two keys, each the slots' page */
+        homeAdd(KIND_QSTATE, "Save state",
+                "Saves the whole game in one of three quick slots, for this run. Your save file stays as it is.",
+                HOME_QUICK)
+            ->cat = 0;
+        homeAdd(KIND_QSTATE, "Load state",
+                "Puts the game back as a quick slot kept it: what you played since is lost. Counts as practice: "
+                "no achievements until a file is loaded.",
+                HOME_QUICK)
+            ->cat = 1;
+    }
+    if (portClipShown() && !titleNoFile()) { /* Clip that on (Tools > Streaming): the moments before the menu, saved */
+        homeAdd(KIND_CLIP, "Clip that",
+                "Saves the moments before this menu opened as a video in the Videos folder. The menu closes while "
+                "it is made.",
+                HOME_QUICK);
+    }
+    if (portSoundGuideOn() && !titleNoFile()) { /* Find your way by sound on (Accessibility): the room read aloud */
+        homeAdd(KIND_WHEREAMI, "Where am I?",
+                "Closes the menu and says where you are: the place, the ways out, who and what is near, and the way "
+                "on.",
+                HOME_QUICK);
+    }
     if (!titleNoFile() && portModeLeaveLabel() != NULL) { /* a mode runs: leaving it (A twice) */
         homeAdd(KIND_LEAVE, portModeLeaveLabel(),
                 "Ends it as its own Stop does: the lent loadout given back and Mario back where it "
@@ -1606,8 +1770,11 @@ static void buildRows(void) {
         static PortSettingsPageRow page[MAX_ROWS];
         const char* tab = sCats[sCat];
         const int search = sCat == sSearchCat; /* (its rows: what the words found, each under its page's name) */
-        int m = search ? portSettingsSearchRows(sQuery, page, MAX_ROWS - 24)
-                       : portSettingsPageRows(tab, page, MAX_ROWS - 24);
+        /* (the moment's: its two or three rows, port/include/port/settings_moment.h) */
+        const char* momentKey = search && sMoment ? portSettingsMomentKey() : NULL;
+        int m = momentKey != NULL ? portSettingsMomentRows(page, MAX_ROWS - 24)
+                : search          ? portSettingsSearchRows(sQuery, page, MAX_ROWS - 24)
+                                  : portSettingsPageRows(tab, page, MAX_ROWS - 24);
         const char* group = NULL;
         int done[PORT_PAUSE_FORMS_MAX] = {0};
         int k, f;
@@ -1729,6 +1896,11 @@ static void buildRows(void) {
             sRows[sCount++].c.note = m > 0 ? "Change a setting right here, or {X} Go there for its own page. {A} here: "
                                              "search again."
                                            : "Nothing found for these words. {A}: search again.";
+            if (momentKey != NULL) { /* the moment's name heading its rows; A on it: the search, as on the home */
+                sRows[sCount - 1].label = momentKey;
+                sRows[sCount - 1].c.note = "Settings that fit what you're doing now: change them right here, or {X} Go "
+                                           "there for their page. {A} here: search every setting.";
+            }
         }
         int gFrom = sCount;
         for (k = 0; k < m && sCount < MAX_ROWS - 6; rowGroupFill(gFrom, page[k].group), gFrom = sCount, k++) {
@@ -1749,9 +1921,11 @@ static void buildRows(void) {
             if (sSubTabs != NULL) {
                 group = p->group; /* (no group's heading on a sub-tab's page: its tab names it) */
             }
-            if (subTabsOn() && !search && !modes && label != NULL) {
+            if (subTabsOn() && !search && (!modes || sGroup >= 0) && label != NULL) {
                 /* layout B's panels: a row drawn inside another's (mode_panels.cpp) is in that one's panel; a row
-                   with rows of its own beside it is one row opening its panel; in a panel, only its rows */
+                   with rows of its own beside it is one row opening its panel; in a panel, only its rows. The title
+                   menu's Modes hub too, on a button's page: each mode one row on the left page, its rows on the
+                   right (its forms were one list across both pages, the highlight over the spine) */
                 const char* in = portSettingsInsideOf(p->c.tab, label);
                 const int gp = groupPanel(p->group);
                 if (sPanel != NULL) {
@@ -1939,6 +2113,8 @@ static void buildRows(void) {
                     r->form = -1;
                     r->c.experimental = p->c.experimental;
                     r->c.note = "Opens Paper Cut's full settings page on this category: this one isn't in the Start menu.";
+                    r->desc = p->c.note; /* (the two-page view's right page says what it is, not left blank) */
+                    r->c.label = label;  /* (its own name, "More" or not: the full page opens its fold) */
                 }
                 if (titleNoFile() && (p->c.flags & PORT_SETTING_IN_GAME) && strcmp(label, "Mods") != 0) {
                     /* (the title menu: no file to work on; the mod manager's needs none) */
@@ -2002,8 +2178,12 @@ static void buildRows(void) {
                 }
                 continue;
             }
+            if (modes && subTabsOn() && sForms[f]->section != NULL && origHas(sForms[f]->section)) {
+                continue; /* (a mode's form whose row is on the hub's pages: its panel's, never loose in the list) */
+            }
             if (!done[f] && !formHidden(f) && strcmp(formTab(f), tab) == 0 && (!modes || formHubPage(f) == sGroup) &&
-                (!modes || titleModeShown(sForms[f]->section, NULL))) {
+                (!modes || titleModeShown(sForms[f]->section, NULL)) &&
+                (!modes || sPanel == NULL || (sForms[f]->section != NULL && strcmp(sForms[f]->section, sPanel) == 0))) {
                 addForm(f, 1);
             }
         }
@@ -2027,6 +2207,31 @@ static void buildRows(void) {
                 cutShort(r->f.text, sizeof(r->f.text));
                 cutShort(r->f.value, sizeof(r->f.value));
             }
+        }
+    }
+    /* a panel named as a form with one row of a value (Badge presets: Original, New badges, New and balanced): that
+       value on the panel's row, and left or right changes it there, by any input, as the form's comment promises;
+       A still opens the panel. Before, the preset could only be changed inside the panel, and right on the row did
+       nothing (sp_tag_badge_presets_look_*, _mouse, _touch) */
+    for (i = 0; i < sCount; i++) {
+        Row* r = &sRows[i];
+        int f;
+        if (r->kind != KIND_PANEL || r->label == NULL || panelValued(r)) {
+            continue;
+        }
+        for (f = 0; f < sFormCount; f++) {
+            static PortPauseRow one[2];
+            if (sForms[f]->section == NULL || strcmp(sForms[f]->section, r->label) != 0 || formHidden(f) ||
+                formOwnHeld(f) || sForms[f]->act == NULL) {
+                continue;
+            }
+            if (sForms[f]->rows(one, 2) == 1 && (one[0].value[0] != '\0' || one[0].valueTr != NULL) &&
+                !(one[0].flags & (PORT_PAUSE_ROW_HEADING | PORT_PAUSE_ROW_DIM | PORT_PAUSE_ROW_CONFIRM))) {
+                r->vform = f + 1;
+                r->f = one[0];
+                cutShort(r->f.value, sizeof(r->f.value));
+            }
+            break;
         }
     }
     if (pending && sCat >= 0 && nextStart) { /* (the home has its own, on its foot: homeRows) */
@@ -2143,9 +2348,35 @@ static int splitOpen(void) {
     return sPanel != NULL && sLeftCount > 0 && sCat >= 0 && sCat != sSearchCat && !buttonsShown();
 }
 
-/* the page shown lists panels alone, none open: the chosen one's rows on the right page */
+/* the page shown lists panels alone, none open: the chosen one's rows on the right page (a page of sub-tabs, or a
+ * button's page of the title menu's Modes hub) */
 static int splitList(void) {
-    return sSplitList && sPanel == NULL && sCat >= 0 && sCat != sSearchCat && !buttonsShown() && stripShown();
+    return sSplitList && sPanel == NULL && sCat >= 0 && sCat != sSearchCat && !buttonsShown() &&
+           (stripShown() || (isModes(sCat) && sGroup >= 0 && subTabsOn()));
+}
+
+/* a row other than a panel's fits the left page of the two-page view: its name, its value (and its Experimental tag)
+ * side by side in the page's room (bookSide(1): sValueX - sRowX), the page's letters narrowed a little at most
+ * (pageNarrow: 0.85 of their width here, well above PAGE_NARROW_LEAST) */
+static int fitsLeftPage(const Row* r) {
+    const f32 S = 0.8f * LARGE, room = 210.0f;
+    char text[64];
+    f32 w;
+    if (r->kind == KIND_FORM && rowSlots(r) > 1) {
+        return 0;
+    }
+    valueText(r, text, sizeof(text));
+    w = (f32)FontGetMessageWidth(rowLabel(r)) * S;
+    if (text[0] != '\0') {
+        w += VALUE_GAP + (f32)FontGetMessageWidth(text) * S;
+    }
+    if (r->c.experimental) {
+        w += PORT_UI_TAG_GAP + portUiTagWidth(S);
+    }
+    if (rowOpens(r)) {
+        w += OPENS_W;
+    }
+    return w * 0.85f <= room;
 }
 
 /* the extents for the rows that have the hand: the right page under an open panel, the left over a list of
@@ -2157,7 +2388,7 @@ static void bookSideNow(void) {
 static void build(void) {
     buildRows();
     {
-        int i, panels = 0, others = 0;
+        int i, panels = 0, others = 0, othersFit = 1;
         for (i = 0; i < sCount; i++) {
             if (sRows[i].kind == KIND_PANEL) {
                 panels++;
@@ -2165,11 +2396,18 @@ static void build(void) {
                 others++;
             }
         }
+        for (i = 0; panels > 0 && others > 1 && others <= 3 && sPanel == NULL && subTabsOn() && i < sCount; i++) {
+            if (sRows[i].kind != KIND_PANEL && selectable(sRows[i].kind)) {
+                othersFit &= fitsLeftPage(&sRows[i]);
+            }
+        }
         /* (a page of panels with one row of its own is one too, that row's value on the left page: Games and mods >
            Your games, its links and PM64 sounds, left the right page blank under each link's "Its rows are on the
-           right page", and a phone showed them only on a second tap. Two or more such rows keep the whole book:
-           at half width Controls' "Auto (the controller used last)" and "Controllers in the background" shrank) */
-        sSplitList = sPanel == NULL && panels > 0 && others <= 1 && subTabsOn();
+           right page", and a phone showed them only on a second tap. Up to three such rows too while each fits the
+           left page, narrowed a little at most (Challenges: Smarter enemies, Partner permadeath and More rules were one list
+           across the book, the highlight over the spine). Rows that don't fit keep the whole book: at half width
+           Controls' "Auto (the controller used last)" and "Controllers in the background" shrank) */
+        sSplitList = sPanel == NULL && panels > 0 && (others <= 1 || (others <= 3 && othersFit)) && subTabsOn();
     }
     bookSideNow();
     if (hubShown()) {
@@ -2427,7 +2665,7 @@ static void homeLayout(const Row* rows, int count, HomeLayout* l) {
     top = HOME_TOP - l->lines * (HOME_KEY_H + HOME_KEY_GAP);
     l->headY = top - 1.0f;
     firstMid = top - HOME_HEAD_H - 2.0f - 17.0f; /* (the headings clear of the first buttons at their full size) */
-    lo = backTop() + 6.0f + 13.0f;
+    lo = backTop() + 6.0f + 18.0f; /* (the last button's 32 high: its bottom 8 clear of the foot's keys, the cursor's shadow too) */
     l->rows = game > device ? game : device;
     l->shown = l->rows;
     l->step = HOME_STEP;
@@ -2743,6 +2981,11 @@ static void buttonNoteMake(const Row* r, char* out, size_t size) {
                             portTrGame(page[i].c.label));
             shown++;
         }
+    } else if (r->kind == KIND_CATEGORY && strcmp(r->label, "Presets") == 0) {
+        /* (the setup: what its page does, as the Presets row's note said) */
+        snprintf(out, size, "%s",
+                 portTrGame("A base, rules and packs: one choice sets every setting that changes play and every "
+                            "extra. {A}: change the setup."));
     } else {
         categoryNote(r->label, out, size);
     }
@@ -2785,16 +3028,26 @@ static int panelValued(const Row* r) {
     return r->kind == KIND_PANEL && r->c.value != NULL && (r->c.kind == 0 || r->c.kind == 1);
 }
 
+/* a panel's row that shows a one-row form's value (Row.vform), changed by left and right as that form's row */
+static int panelFormValued(const Row* r) {
+    return r->kind == KIND_PANEL && r->vform > 0;
+}
+
+/* left (-1) or right (+1) on a panel's row that has a value: its setting's or its form's */
+static int panelStep(const Row* r, int dir);
+
 static void valueText(const Row* r, char* out, size_t size) {
     const PortSettingsControl* c = &r->c;
     out[0] = '\0';
     if (sNamesOnly) {
         return; /* (the left page under an open panel: the rows' names alone) */
     }
-    if (r->kind == KIND_FORM) {
+    if (r->kind == KIND_FORM || panelFormValued(r)) {
         snprintf(out, size, "%s", r->f.valueTr != NULL ? portTrGame(r->f.valueTr) : r->f.value);
     } else if (r->kind == KIND_SECTION) {
         snprintf(out, size, "%s", portTrGame("On the full page"));
+    } else if (linkState(r) != NULL) {
+        snprintf(out, size, "%s", portTrGame(linkState(r)));
     } else if (r->kind == KIND_RATE) {
         snprintf(out, size, "%s", portTrGame(kRateNames[rateIndex()]));
     } else if (r->kind == 0 || r->kind == 1 || panelValued(r)) {
@@ -2829,6 +3082,17 @@ static const char* caLockedWhy(const Row* r) {
     }
     why = portConsoleAccurateWhy(NULL, r->c.value);
     return why != NULL ? why : "Console-accurate mode is on: rules that change play stay as the original's.";
+}
+
+static int change(const Row* r, int dir);
+
+static int panelStep(const Row* r, int dir) {
+    if (panelFormValued(r)) {
+        sMessage = formAct(r->vform - 1, r->f.id, dir);
+        sMessageN++;
+        return 1;
+    }
+    return change(r, dir);
 }
 
 static int change(const Row* r, int dir) {
@@ -3100,13 +3364,21 @@ static int sentencePages(const char* text, char* out, size_t size, int cols) {
             snprintf(page, sizeof(page), "%s", trial);
             pageLen = strlen(page);
         } else if (pageLen > 0) {
-            if (!pageWhole && n > 0 && n < size) {
+            /* (the page as lines: raw, a second line in it made the repeat a page of three, and the box, finding
+               a line wider than itself, joined every break and wrapped again, the repeated line in mid-sentence:
+               "Screamy and Hayzee, Screamy" for "Screamy and Patty") */
+            portPauseWrapCols(page, wrapped, sizeof(wrapped), cols);
+            if (!pageWhole && n > 0 && n < size && wrappedLines(wrapped) == 1) {
                 /* the last line of a sentence longer than a page, and the next sentence doesn't fit beside it:
                    that line shown with the one before it again, as a page's whole end, never alone on a page
                    (de "Raum." by itself under the hub's help, r60) */
                 static char two[512];
                 const char* nl = strrchr(out, '\n');
-                snprintf(two, sizeof(two), "%s\n%s", nl != NULL ? nl + 1 : out, page);
+                size_t k = strlen(wrapped);
+                while (k > 0 && wrapped[k - 1] == '\n') {
+                    wrapped[--k] = '\0';
+                }
+                snprintf(two, sizeof(two), "%s\n%s", nl != NULL ? nl + 1 : out, wrapped);
                 if (n + strlen(two) + 2 < size) {
                     n += (size_t)snprintf(out + n, size - n, "\n%s", two);
                 } else {
@@ -3606,16 +3878,18 @@ static void pointAt(WindowWork* wp) {
         const size_t at = strlen(text);
         snprintf(text + at, sizeof(text) - at, "%s\n", portTrGame(caLockedWhy(r)));
     }
+    if (panelValued(r) || panelFormValued(r)) {
+        /* (what A does on its row first, on the box's first page: after a long note, Luigi's partners', it waited
+           on a later page and the panel went unfound, playtest 3) */
+        const size_t at = strlen(text);
+        snprintf(text + at, sizeof(text) - at, "%s\n", portTrGame("{A}: more options."));
+    }
     {
         const size_t at = strlen(text);
         /* (a form's note made in the menu language already, a count or a name in it: as it is, not looked up) */
         const int made = r->kind == KIND_FORM && (r->f.flags & PORT_PAUSE_ROW_NOTE_MADE) && r->c.note != NULL;
         snprintf(text + at, sizeof(text) - at, "%s",
                  made ? portUiGameTextMade(r->c.note) : portTrGame(r->c.note != NULL ? r->c.note : r->label));
-    }
-    if (panelValued(r)) { /* (the setting's own help, then what A does on its row) */
-        const size_t at = strlen(text);
-        snprintf(text + at, sizeof(text) - at, "\n%s", portTrGame("{A}: more options."));
     }
     if (r->kind >= 0 && r->kind <= 2 && (r->c.flags & PORT_SETTING_NEXT_START)) {
         /* applies from the next start: why it can't apply while playing (restart.h), and how to get there now */
@@ -3850,11 +4124,11 @@ static int pointer(void) {
                 sliderPoint(&sRows[i], gx, kind); /* (on its - , + or bar: never A, which only goes up) */
                 return 0;
             }
-            if (!buttonsShown() && sCat >= 0 && kind == 1 && panelValued(&sRows[i]) &&
+            if (!buttonsShown() && sCat >= 0 && kind == 1 && (panelValued(&sRows[i]) || panelFormValued(&sRows[i])) &&
                 gx >= (ROW_X + VALUE_X) / 2.0f + 24.0f) {
                 /* a panel's row that is a setting: a click or tap on its value (the right page) changes it, as A
                    does a plain row's; on its name: A, its options */
-                if (change(&sRows[i], 1)) {
+                if (panelStep(&sRows[i], 1)) {
                     psndSFXOn((const char*)0x20005);
                 }
                 return 0;
@@ -4056,6 +4330,41 @@ static void subDumpRows(const char* page) {
     }
 }
 
+/* (and each panel's rows on that page, as its A opens them: "[subtabs-dump] panel <page>/<panel>: | row | ... |",
+   so a row drawn inside another's panel (portSettingsSetInside) is seen to be reachable, or "(none)") */
+static void subDumpPanels(const char* page) {
+    const char* panels[32];
+    int n = 0, i, k;
+    const s32 row = sRow, top = sTop;
+    for (i = 1; i < sCount && n < 32; i++) {
+        if (sRows[i].kind == KIND_PANEL && sRows[i].label != NULL) {
+            panels[n++] = sRows[i].label;
+        }
+    }
+    for (k = 0; k < n; k++) {
+        char list[1024];
+        int len = 0;
+        sPanel = panels[k];
+        sCount = 0;
+        sRow = 1;
+        sTop = 1;
+        build();
+        list[0] = '\0';
+        for (i = 1; i < sCount && len < (int)sizeof(list) - 8; i++) {
+            const char* label = sRows[i].kind == KIND_FORM && sRows[i].label != NULL && sRows[i].label[0] == '\0'
+                                    ? sRows[i].f.text
+                                    : sRows[i].label;
+            len += snprintf(list + len, sizeof(list) - (size_t)len, " | %s", label != NULL ? label : "");
+        }
+        printf("[subtabs-dump] panel %s/%s:%s |\n", page, panels[k], len > 0 ? list : " (none)");
+        sPanel = NULL;
+        sCount = 0;
+        build();
+    }
+    sRow = row;
+    sTop = top;
+}
+
 static void subDump(void) {
     int i, g;
     char page[96];
@@ -4079,11 +4388,13 @@ static void subDump(void) {
                 subGo(g, "dump");
                 snprintf(page, sizeof(page), "%s/%s", sCats[i], sSubTabs->subs[sSub[i]].name);
                 subDumpRows(page);
+                subDumpPanels(page);
                 printf("[subtabs-dump] room %s: %d of %d%s\n", page, slotsBetween(sRows, 1, sCount), VISIBLE,
                        slotsBetween(sRows, 1, sCount) > VISIBLE ? " OVER" : "");
             }
         } else {
             subDumpRows(sCats[i]);
+            subDumpPanels(sCats[i]);
             printf("[subtabs-dump] room %s: %d of %d%s\n", sCats[i], slotsBetween(sRows, 1, sCount), VISIBLE,
                    slotsBetween(sRows, 1, sCount) > VISIBLE ? " OVER" : "");
         }
@@ -4094,7 +4405,7 @@ static void subDump(void) {
 }
 
 /* a step along the strip (-1 left, 1 right), round from either end */
-/* layout B (the owner on a phone, 11-21: "The sub tabs are not the ones selected at first"): a page of sub-tabs
+/* layout B (on a phone the sub-tab shown first was not the one selected): a page of sub-tabs
  * opens with the cursor on its strip, its sub-tab chosen; left and right pick another, down or A go into its rows.
  * A one-tab page opens on its first row. (A path to a row, tests' and the world's entrances': on that row.) */
 static void stripFocusFirst(void) {
@@ -4769,6 +5080,11 @@ int portPauseRowAt(const char* want, float* gx, float* gy) {
                 return 1;
             }
             *gx = (ROW_X + VALUE_X) / 2.0f;
+            if (panelFormValued(&sRows[i])) {
+                /* (a panel's row showing its form's value, Badge presets: on that value, where a click or tap
+                   changes it as a plain choice row's does; its name opens the panel) */
+                *gx += 48.0f;
+            }
             *gy = pageRowY(i) - 8.0f;
             return 1;
         }
@@ -4796,6 +5112,18 @@ int portPauseRowAt(const char* want, float* gx, float* gy) {
         (void)wasCount;
     }
     return 0;
+}
+
+/* tests ("dev click vrow:NAME", "dev finger vrow:NAME"): the row NAME's value side, where a click or tap changes a
+ * panel's row that is a setting too (its name's side opens its rows, as A) */
+int portPauseRowValueAt(const char* want, float* gx, float* gy) {
+    if (!portPauseRowAt(want, gx, gy)) {
+        return 0;
+    }
+    if (sCat >= 0 && !buttonsShown()) {
+        *gx = ((ROW_X + VALUE_X) / 2.0f + 24.0f + VALUE_X + 8.0f) / 2.0f;
+    }
+    return 1;
 }
 
 /* flows_pc.c's "row=NAME": the Settings tab's page up (no page of a form over it) with its cursor on the row
@@ -5487,6 +5815,9 @@ static int goTapped(void) {
 static void searchTyped(const char* text) {
     snprintf(sQuery, sizeof(sQuery), "%s", text != NULL ? text : "");
     sSearchGo = sQuery[0] != '\0';
+    if (sSearchGo) {
+        sMoment = 0; /* (the words' results now, not the moment's) */
+    }
 }
 
 /* the search's keyboard (the game's own keys on screen; a keyboard's keys type straight into it, menu_typing.h) */
@@ -5623,7 +5954,7 @@ s32 portPauseSettingsMain(WindowWork* wp) {
     if (!gPortCompanionMenu) {
         /* its Back button, a finger's or a click's extra way out (opened from the Multiplayer page too: Multiplayer
            settings...). The touch controls stay over it as everywhere (they never hide for a page): A/B/X/Y,
-           the stick and Start, as in 0.5.1 (owner, on an iPhone: they had gone from it) */
+           the stick and Start, as in 0.5.1 (on a phone they had gone from it) */
         sMainAt = VIGetRetraceCount();
         if (backTapped()) {
             printf("[settings] the tab's Back button\n");
@@ -5666,7 +5997,12 @@ s32 portPauseSettingsMain(WindowWork* wp) {
                 break;
             }
         }
-        printf("[pause] search \"%s\": %d rows\n", sQuery, sCount);
+        if (sMoment && portSettingsMomentId() != NULL) {
+            printf("[pause] moment %s: %d rows\n", portSettingsMomentId(), sCount);
+            portDiscoverUsed("settings_moment");
+        } else {
+            printf("[pause] search \"%s\": %d rows\n", sQuery, sCount);
+        }
         fflush(stdout);
         follow();
         pointAt(wp);
@@ -5815,6 +6151,13 @@ s32 portPauseSettingsMain(WindowWork* wp) {
             psndSFXOn((const char*)0x20014);
             sMessage = kNoFileNote;
             sMessageN++;
+        } else if (sRows[sRow].kind == KIND_CATEGORY && sCat < 0 && strcmp(sRows[sRow].label, "Presets") == 0) {
+            /* the setup (Presets, the home's first choice): its page straight away (pause_presets_aurora.c) */
+            psndSFXOn((const char*)0x20012);
+            printf("[s3] home: Presets opened, the setup page (by %s)\n",
+                   !tapped ? "pad" : portMenuPointMouse() ? "click" : "tap");
+            fflush(stdout);
+            portPresetsPageOpen();
         } else if (sRows[sRow].kind == KIND_CATEGORY) {
             psndSFXOn((const char*)0x20012);
             if (sCat < 0) {
@@ -5877,6 +6220,11 @@ s32 portPauseSettingsMain(WindowWork* wp) {
         } else if (sRows[sRow].kind == KIND_ALL) {
             psndSFXOn((const char*)0x20012);
             portSettingsToggle();
+        } else if (sRows[sRow].kind == KIND_SEARCH && sRows[sRow].cat == 1) {
+            /* the moment's key (port/include/port/settings_moment.h): its rows on the results page, next frame */
+            psndSFXOn((const char*)0x20012);
+            sMoment = 1;
+            sSearchGo = 1;
         } else if (sRows[sRow].kind == KIND_SEARCH) {
             /* the search: the game's keyboard (a keyboard's keys type straight in), then its results here */
             psndSFXOn((const char*)0x20012);
@@ -5885,6 +6233,31 @@ s32 portPauseSettingsMain(WindowWork* wp) {
             psndSFXOn((const char*)0x20012);
             portPauseOpenPage(&gPortVersusSetupPage, 0);
             return 0;
+        } else if (sRows[sRow].kind == KIND_QSTATE) {
+            /* Save state or Load state: the quick slots' page over the tab */
+            psndSFXOn((const char*)0x20012);
+            printf("[s3] home: %s (by %s)\n", sRows[sRow].label, !tapped ? "pad" : portMenuPointMouse() ? "click" : "tap");
+            fflush(stdout);
+            portQuickStatesPageOpen(sRows[sRow].cat);
+            return 0;
+        } else if (sRows[sRow].kind == KIND_CLIP) {
+            /* Clip that: the clip made (a notice says where it went, or why not), the whole menu closed meanwhile */
+            printf("[s3] home: Clip that (by %s)\n", !tapped ? "pad" : portMenuPointMouse() ? "click" : "tap");
+            fflush(stdout);
+            if (portClipNow()) {
+                psndSFXOn((const char*)0x20012);
+                return -2;
+            }
+            psndSFXOn((const char*)0x20014); /* (not now, the game's buzzer: the notice says why) */
+        } else if (sRows[sRow].kind == KIND_WHEREAMI) {
+            /* Where am I?: the whole menu closed, the reading on the field's next frame */
+            printf("[s3] home: Where am I? (by %s)\n", !tapped ? "pad" : portMenuPointMouse() ? "click" : "tap");
+            fflush(stdout);
+            if (portSoundGuideAskWhere()) {
+                psndSFXOn((const char*)0x20012);
+                return -2;
+            }
+            psndSFXOn((const char*)0x20014);
 #ifdef PORT_TOUCH_OVERLAY
         } else if (sRows[sRow].kind == KIND_TOUCHEDIT) {
             psndSFXOn((const char*)0x20012);
@@ -5942,6 +6315,8 @@ s32 portPauseSettingsMain(WindowWork* wp) {
             snprintf(sAt, sizeof(sAt), "%s%s%s", sRows[sRow].tab != NULL ? sRows[sRow].tab : "",
                      group != NULL && sCat != sSearchCat ? "/" : "", group != NULL && sCat != sSearchCat ? group : "");
             psndSFXOn((const char*)0x20012);
+            portSettingsOpenFold(sRows[sRow].c.label); /* (its section unfolded there: a folded Modes panel showed none
+                                                          of what the row promised) */
             portSettingsOpenAt(sAt);
         } else if (sRows[sRow].kind == KIND_FORM) {
             const Row* r = &sRows[sRow];
@@ -6045,6 +6420,10 @@ s32 portPauseSettingsMain(WindowWork* wp) {
             sMessage = formAct(sRows[sRow].form, sRows[sRow].f.id, dir);
             sMessageN++;
             psndSFXOn((const char*)0x20005);
+        } else if (sCat >= 0 && panelFormValued(&sRows[sRow]) && !buttonsShown()) {
+            if (panelStep(&sRows[sRow], dir)) {
+                psndSFXOn((const char*)0x20005);
+            }
         } else if (buttonsShown() ? across(dir) : change(&sRows[sRow], dir)) {
             psndSFXOn((const char*)0x20005);
         }
@@ -6924,6 +7303,7 @@ static Picture picture(const Row* r) {
         const char* tab;
         int item, second; /* second: the game's icon beside it, or -1 */
     } kItemPictures[] = {
+        {"Presets", ITEM_SUPER_SHROOM, -1}, /* (Classic+'s picture: the setup) */
         {"Remake", ITEM_DIAMOND_STAR, -1},
         {"Field", ITEM_MAGICAL_MAP, -1},
         {"Battle", ITEM_POW_BLOCK, -1},
@@ -7665,45 +8045,57 @@ static void modeTagDisp(f32 right, f32 y, f32 s, const char* words) {
  * makeTab and tabDisp make them), stretched to each name. The others behind the book's edge, grey as the game's
  * tabs not chosen (front 0); the shown one in front, joined to its page (front 1). */
 static void stripDisp(WindowWork* wp, f32 x, f32 y, int front) {
-    const GXColor dark = {0x3A, 0x1C, 0x66, 0xFF}, pale = {0xF6, 0xEA, 0xF4, 0xFF};
-    const GXColor plain = {0x6E, 0x5A, 0xB4, 0xFF};
     f32 mid[MAX_SUBS], width[MAX_SUBS], sx;
     const int cur = stripCur();
     int i;
     stripLayout(mid, width, &sx);
     for (i = 0; i < sSubShownCount; i++) {
         const int on = i == cur;
-        const u8 k = on ? 0xFF : 0x80; /* (as the game's tabs not chosen) */
-        const GXColor c = {k, k, k, 0xFF};
-        const GXColor shadow = {(u8)(dark.r * k / 0xFF), (u8)(dark.g * k / 0xFF), (u8)(dark.b * k / 0xFF), 0xFF};
-        const GXColor fill = {(u8)(pale.r * k / 0xFF), (u8)(pale.g * k / 0xFF), (u8)(pale.b * k / 0xFF), 0xFF};
-        const char* word = portTrGame(sSubTabs->subs[sSubShown[i]].name);
-        const f32 cx = x + mid[i], cy = y + STRIP_MID + (on ? 2.0f : 0.0f), h = STRIP_H + (on ? 4.0f : 0.0f);
         if (on != front) {
             continue;
         }
-        if (paintedTab(wp, &sSettingsTab, -10000.0f, -10000.0f, 0.01f, c)) { /* (made, drawn nowhere) */
-            tintedQuad(&sSettingsTab.obj, cx, cy, width[i], h, c);
-            if (sSettingsTab.remake) {
-                portRemakeLabelWord(word, ((unsigned)dark.r << 16) | ((unsigned)dark.g << 8) | dark.b, cx, cy,
-                                    width[i], h, ((unsigned)c.r << 24) | ((unsigned)c.g << 16) | ((unsigned)c.b << 8) | 0xFF);
-                continue;
-            }
-        } else {
-            portUiFlat(cx - width[i] / 2.0f, cy + h / 2.0f, width[i], h,
-                       ((u32)(plain.r * k / 0xFF) << 24) | ((u32)(plain.g * k / 0xFF) << 16) |
-                           ((u32)(plain.b * k / 0xFF) << 8) | 0xFFu,
-                       8.0f);
-        }
-        {
-            /* the word as the game's tabs carry theirs: pale on a dark outline, as tall as the strip lets it */
-            const f32 full = (f32)FontGetMessageWidth(word);
-            const f32 room = width[i] - 8.0f;
-            const f32 sy = STRIP_LETTERS + (on ? 0.04f : 0.0f);
-            const f32 wx = full * sx > room ? room / full : sx;
-            outlinedText(cx - full * wx / 2.0f, cy + sy * 13.0f, wx, sy, shadow, fill, word);
-        }
+        portPauseStripTab(wp, x + mid[i], y + STRIP_MID + (on ? 2.0f : 0.0f), width[i], STRIP_H + (on ? 4.0f : 0.0f),
+                          on, 0, sx, STRIP_LETTERS + (on ? 0.04f : 0.0f),
+                          portTrGame(stripName(sSubTabs->subs[sSubShown[i]].name)));
     }
+}
+
+/* One tab of the strip (stripDisp's, port/include/port/menu3.h): w x h about (cx, cy), its word at sx across and sy
+ * tall (narrowed to the tab). The one shown full bright; the others grey as the game's tabs not chosen; dim: greyer
+ * still (a page with nobody on it: the Party tab's games). */
+void portPauseStripTab(WindowWork* wp, f32 cx, f32 cy, f32 w, f32 h, int on, int dim, f32 sx, f32 sy,
+                       const char* word) {
+    const GXColor dark = {0x3A, 0x1C, 0x66, 0xFF}, pale = {0xF6, 0xEA, 0xF4, 0xFF};
+    const GXColor plain = {0x6E, 0x5A, 0xB4, 0xFF};
+    const u8 k = on ? 0xFF : dim ? 0x58 : 0x80; /* (as the game's tabs not chosen) */
+    const GXColor c = {k, k, k, 0xFF};
+    const GXColor shadow = {(u8)(dark.r * k / 0xFF), (u8)(dark.g * k / 0xFF), (u8)(dark.b * k / 0xFF), 0xFF};
+    const GXColor fill = {(u8)(pale.r * k / 0xFF), (u8)(pale.g * k / 0xFF), (u8)(pale.b * k / 0xFF), 0xFF};
+    if (paintedTab(wp, &sSettingsTab, -10000.0f, -10000.0f, 0.01f, c)) { /* (made, drawn nowhere) */
+        tintedQuad(&sSettingsTab.obj, cx, cy, w, h, c);
+        if (sSettingsTab.remake) {
+            portRemakeLabelWord(word, ((unsigned)dark.r << 16) | ((unsigned)dark.g << 8) | dark.b, cx, cy, w, h,
+                                ((unsigned)c.r << 24) | ((unsigned)c.g << 16) | ((unsigned)c.b << 8) | 0xFF);
+            return;
+        }
+    } else {
+        portUiFlat(cx - w / 2.0f, cy + h / 2.0f, w, h,
+                   ((u32)(plain.r * k / 0xFF) << 24) | ((u32)(plain.g * k / 0xFF) << 16) |
+                       ((u32)(plain.b * k / 0xFF) << 8) | 0xFFu,
+                   8.0f);
+    }
+    {
+        /* the word as the game's tabs carry theirs: pale on a dark outline, as tall as the strip lets it */
+        const f32 full = (f32)FontGetMessageWidth(word);
+        const f32 room = w - 8.0f;
+        const f32 wx = full * sx > room && full > 0.0f ? room / full : sx;
+        outlinedText(cx - full * wx / 2.0f, cy + sy * 13.0f, wx, sy, shadow, fill, word);
+    }
+}
+
+/* another page's strip up and taking input this frame (menu3.h): the keyboard's Page Up and Page Down are its */
+void portPauseStripHold(void) {
+    sStripAt = VIGetRetraceCount();
 }
 
 /* row i's one line (pageDisp): the name's room *lwOut and the value's *vwOut (with the bar's barW), as drawn. The
@@ -7791,8 +8183,18 @@ static void lineFit(const Row* rows, int count, int top, int i, const char* text
             vw = (f32)FontGetMessageWidth(text) * S * k + barW;
             lw = nameW + tagW + vw <= room ? nameW : room - tagW - vw;
             lw = lw > 8.0f ? lw : 8.0f;
-        } else if (lw > nameW) {
-            lw = nameW;
+        } else {
+            /* (a name with no value beside it, the left page's under an open panel: its "E" on the page too, the
+               name narrowed for it, never onto the spine or under the hand there: "Merluvlee's readings E") */
+            const f32 tagW = rowTagged(rows, count, i) || headTagHidden(rows, count, top, i)
+                                 ? PORT_UI_TAG_GAP + portUiTagWidth(S)
+                                 : 0.0f;
+            if (lw > nameW) {
+                lw = nameW;
+            }
+            if (lw + tagW > room - barW) { /* (and clear of an opening row's arrow, barW) */
+                lw = room - barW - tagW > 8.0f ? room - barW - tagW : 8.0f;
+            }
         }
     }
     if (text[0] != '\0' && rowTagged(rows, count, i)) {
@@ -7961,7 +8363,6 @@ static void pageDisp(WindowWork* wp, const Row* rows, int count, s32 row, s32 to
     const GXColor ink = {0x1E, 0x16, 0x10, 0xFF};
     const GXColor value = {0x2A, 0x2E, 0x6E, 0xFF}; /* the values: a blue ink, apart from the names */
     const GXColor dim = {0x74, 0x6A, 0x60, 0xFF}; /* (lighter, still readable) */
-    const GXColor grey = {0x60, 0x60, 0x60, 0xFF};
     const GXColor heading = {0x3A, 0x1C, 0x66, 0xFF};
     const GXColor subhead = {0x5A, 0x46, 0x9C, 0xFF}; /* (the headings' purple, lighter: brown read as another page's; the Bindings page's) */
     const GXColor rule = {0x3A, 0x1C, 0x66, 0x50};
@@ -8008,7 +8409,8 @@ static void pageDisp(WindowWork* wp, const Row* rows, int count, s32 row, s32 to
                 portTrGame(linkedAs(&rows[0]) != NULL ? linkedAs(&rows[0]) : rows[0].label), 0);
         portPauseBox(x + ROW_X - 8.0f, y + ROW_TOP + 3.0f, VALUE_X - ROW_X + 14.0f, 1.5f, rule);
     }
-    if (count > 0 && rows[0].kind == KIND_HEADING && !strip && sBookSide == 0) {
+    if (count > 0 && rows[0].kind == KIND_HEADING && !strip && (sBookSide == 0 || (sBookSide == 1 && isModes(sCat)))) {
+        /* (the title menu's Modes hub's button page in the two-page view: its heading over the left page too) */
         /* (a Modes hub button's page: its sticker, wider than an icon, a little smaller) */
         const f32 shift = rows[0].group ? 10.0f : 0.0f;
         pictureDisp(&rows[0], x + BOOK_X + 40.0f, y + BOOK_TOP - 28.0f, rows[0].group ? 0.85f : 1.0f, white);
@@ -8037,6 +8439,11 @@ static void pageDisp(WindowWork* wp, const Row* rows, int count, s32 row, s32 to
                 pills = 1;
             }
             continue;
+        }
+        if (r->kind >= 0 && r->kind <= 2 && r->c.value != NULL && portSettingChanged(r->c.value)) {
+            /* off its default (port/include/port/changed_settings.h): a small dot in the row's margin, left of its
+               name, the layout as it is */
+            portUiFlat(x + ROW_X - 11.0f, ry - ROW_STEP / 2.0f + 5.0f, 6.0f, 6.0f, 0x5440A0FFu, 3.0f);
         }
         winFontInit();
         if (r->kind == KIND_SUBHEAD) {
@@ -8091,6 +8498,35 @@ static void pageDisp(WindowWork* wp, const Row* rows, int count, s32 row, s32 to
                 for (ln = 0; ln < nl; ln++) {
                     fitText(x + ROW_X, ry - ln * ROW_STEP, VALUE_X - ROW_X + 0.5f, S, off ? dim : ink, lines[ln], 0);
                 }
+                continue;
+            }
+        }
+        if (rowSlots(r) > 1 && r->kind == KIND_FORM && (r->f.flags & PORT_PAUSE_ROW_WRAP) && sBookSide != 0) {
+            /* wrapName: a name the form doesn't choose (a mod's setting) in two lines at the rows' full size, the
+               second hung in and ending short of the value at its right (nameOnLeftPage's split, the page's room);
+               a name that won't split (one long word) runs across the first line in smaller letters as before */
+            /* (its leading spaces, the indent under the row it belongs to (a mod's name), kept as an indent) */
+            const char* name = rowLabel(r);
+            char lead[8];
+            size_t nl = 0;
+            while (name[nl] == ' ' && nl + 1 < sizeof(lead)) {
+                lead[nl] = ' ';
+                nl++;
+            }
+            lead[nl] = '\0';
+            const f32 in = nl > 0 ? (f32)FontGetMessageWidth(lead) * S : 0.0f;
+            const f32 room = VALUE_X - ROW_X - in, vw = (f32)FontGetMessageWidth(text) * S;
+            char l1[160], l2[160];
+            f32 ss;
+            if (nameOnLeftPage(name + nl, room, vw + VALUE_GAP + barW, S, 0.9f * S, l1, l2, sizeof(l1), &ss)) {
+                const f32 pull = ROW_STEP * 0.12f, y2 = ry - ROW_STEP + pull;
+                if (bar) {
+                    barDisp(&r->c, x, y2, S, value);
+                }
+                fitText(x + ROW_X + in, ry - pull - (S - ss) * 10.0f, room + 0.5f, ss, off ? dim : ink, l1, 0);
+                fitText(x + ROW_X + in + NAME_HANG, y2 - (S - ss) * 10.0f, room - NAME_HANG + 0.5f, ss,
+                        off ? dim : ink, l2, 0);
+                fitText(x + VALUE_X - barW, y2, vw + 0.5f, S, off ? dim : value, text, 1);
                 continue;
             }
         }
@@ -8248,19 +8684,22 @@ static void pageDisp(WindowWork* wp, const Row* rows, int count, s32 row, s32 to
         fitText(x + GO_X + 8.0f, y + GO_TOP - 2.0f, GO_W - 16.0f, 0.6f, ink, portTrGame("{X} Go there"), 0);
         portButtonsGameIconScale(iconWas);
     }
-    /* where the view is in the page, as the Journal's logs count theirs (not on the search's: its Go there key) */
-    if ((strip || sBookSide == 2) && row >= 0 && count > 1 && slotsBetween(rows, 1, count) > VISIBLE) {
-        /* (a sub-tab's page past the book, Large text's taller rows: where the view is, on the book's lower edge
-           under the right page, the strip being where the count stood) */
-        char pos[16];
-        snprintf(pos, sizeof(pos), "%d/%d", (int)row, count - 1);
-        fitText(x + VALUE_X + 8.0f, y + BOOK_TOP - 8.0f - BOOK_PAGE_H - 1.0f, 80.0f, 0.5f, white, pos, 1);
-    }
-    if (sBookSide != 2 && row >= 0 && count > 1 && slotsBetween(rows, 1, count) > VISIBLE && !(rows == sRows && sCat >= 0 && sCat == sSearchCat) &&
-        !strip) {
-        char pos[16];
-        snprintf(pos, sizeof(pos), "%d/%d", (int)row, count - 1);
-        fitText(x + VALUE_X, y + BOOK_TOP - 20.0f, 80.0f, 0.7f, grey, pos, 1);
+    /* rows past the book's view: the game's own list arrows (the item and badge lists' red ones, win_item.c), up at
+       the page's top while rows are hidden above, down at its foot while rows are hidden below (a page
+       of 10 rows in 8's room said so only by a small white "1/8" on the book's edge, read as a page count). Not on
+       the search's results (their Go there key) */
+    if (count > 1 && top >= 0 && slotsBetween(rows, 0, count) > VISIBLE &&
+        !(rows == sRows && sCat >= 0 && sCat == sSearchCat && sBookSide != 2 && !strip)) {
+        const f32 ax = x + VALUE_X + 12.0f;
+        winTexInit(*wp->res->data);
+        if (top > 0) {
+            winTexSet(0x17, (Vec){ax, y + ROW_TOP + 6.0f, 0.0f}, (Vec){-0.8f, -0.8f, -0.8f}, white);
+        }
+        if (slotsBetween(rows, top, count) > VISIBLE) {
+            winTexSet(0x17, (Vec){ax, y + BOOK_TOP - 8.0f - BOOK_PAGE_H + 12.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f},
+                      white);
+        }
+        winFontInit();
     }
 }
 
@@ -8572,6 +9011,10 @@ void portPauseSettingsDisp(s32 camId, WindowWork* wp, s32 idx) {
                     sSecondPass = 1;
                     pageDisp(wp, sPrev, sPrevCount, -1, 1, x, by, 0);
                     sSecondPass = 0;
+                } else if (sRow < sCount && sRows[sRow].kind == KIND_SECTION && sRows[sRow].desc != NULL) {
+                    /* a section on the full page only (Modes > Battles' Battle maker): its name and what it is on the
+                       right page, as a panel's rows stand there, {A} taking it to the full page */
+                    sectionPreviewDisp(&sRows[sRow], x, by);
                 }
                 bookSide(1);
             } else {
@@ -8585,6 +9028,21 @@ void portPauseSettingsDisp(s32 camId, WindowWork* wp, s32 idx) {
         }
     }
     backDisp(wp, x, y); /* (the way out, on the front page, the hubs and every category's page) */
+}
+
+/* the two-page view's right page for a KIND_SECTION row (a section only on Paper Cut's full page): its name as a
+ * panel's title, a rule under it, and what it is, in the game's font */
+static void sectionPreviewDisp(const Row* r, f32 x, f32 y) {
+    static const GXColor kHeading = {0x3A, 0x1C, 0x66, 0xFF}; /* (pageDisp's heading and rule) */
+    static const GXColor kRule = {0x3A, 0x1C, 0x66, 0x50};
+    const f32 left = 26.0f, right = 244.0f; /* (bookSide(2)'s ROW_X and VALUE_X) */
+    bookSide(2);
+    winFontInit();
+    fitText(x + left - 6.0f, y + ROW_TOP + ROW_STEP - 2.0f, right - left + 10.0f, 0.74f * LARGE, kHeading,
+            portTrGame(r->c.label != NULL ? r->c.label : r->label), 0);
+    portPauseBox(x + left - 8.0f, y + ROW_TOP + 3.0f, right - left + 14.0f, 1.5f, kRule);
+    portUiText(x + left, y + ROW_TOP - 6.0f, 0.62f * LARGE, PORT_UI_INK, PORT_UI_LEFT, right - left,
+               portUiGameText(r->desc));
 }
 
 /* --- A form's page of its own (port/include/port/pause_forms.h), over the

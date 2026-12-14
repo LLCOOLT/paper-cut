@@ -159,3 +159,6 @@ Escribe un código de sala o la dirección del anfitrión: tu juego sigue al del
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 Escribe un código de sala: tu juego sigue al del anfitrión y ve sus combates. No juegas y tu archivo no se comparte.
+
+Direct
+Directa

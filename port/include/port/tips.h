@@ -9,6 +9,9 @@
  * up. It isn't shown online (each player's screen would differ; nothing here is the game's state
  * either way: the font's random numbers are put back), in a replay, or in tests that warp to a map
  * ($TTYD_MAP) unless $TTYD_TIPS=1 ($TTYD_TIPS=0: never). The headless build has none. */
+#include "port/settings.h"
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -19,6 +22,8 @@ enum {
     PORT_TIP_ROGUEPORT,  /* the file menu offers Start in Rogueport (its window says what it gives) */
     PORT_TIP_SCENE_SKIP, /* Skip any scene's first skippable scene (its ring: scene_skip.cpp draws it) */
     PORT_TIP_NOTES,      /* the first paper note drawn in a room (notes_aurora.c): whose they are, where they go off */
+    PORT_TIP_FOUR_FIGHTERS, /* the first battle where player 3's or 4's own fighter stands (coop_extras_pc.c asks): they fight too */
+    PORT_TIP_MOVES_FOR_ALL, /* the first frame a player 3 or 4 companion with a move is walked (coop_abilities_pc.c asks): X is its move */
     PORT_TIP_COUNT
 };
 
@@ -35,6 +40,26 @@ void portTipsReset(void);
 void portTipsFrame(void);
 /* a tip is on the screen now */
 int portTipShowing(void);
+
+/* Players 3 and 4's two switches (port/settings/features/coop_more.cpp, Multiplayer > Brothers and teams, both on by
+ * default; online the host's session rules, so each game reads the host's value). The notices for them are the two
+ * tips above, asked for with portTipOffer(PORT_TIP_FOUR_FIGHTERS) and portTipOffer(PORT_TIP_MOVES_FOR_ALL) by the code
+ * that first shows the feature; portTipOffer shows each once per install and only while the switch is worth a line
+ * (the caller asks only when it is on). */
+static inline int portFourFightersSetting(void) {
+    static int* sKey;
+    if (sKey == NULL) {
+        sKey = portSettingsDeclare("four_fighters", 1, 0, 1);
+    }
+    return *sKey != 0;
+}
+static inline int portMovesForAllSetting(void) {
+    static int* sKey;
+    if (sKey == NULL) {
+        sKey = portSettingsDeclare("coop_moves", 1, 0, 1);
+    }
+    return *sKey != 0;
+}
 
 #ifdef __cplusplus
 }

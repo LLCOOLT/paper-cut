@@ -3,8 +3,8 @@
 Not on the second screen: use the game's Start menu.
 Pas sur le second écran : utilise le menu Start du jeu.
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-Une fois Occicroc vaincu, Whacka attend au fond du Donjon aux 100 étages pour un combat bien à lui. Chaque victoire donne une Bosse Whacka, et après la première, le Whacka de l'Ile Tropatroce n'est plus jamais à court de bosses.
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+Une fois Occicroc vaincu et le Whacka de l'Ile Tropatroce parti après sa dernière bosse, Whacka attend au fond du Donjon aux 100 étages pour un combat bien à lui. Chaque victoire donne une Bosse Whacka.
 
 Whacka has been beaten in the Pit on this file.
 Whacka a été battu dans le Donjon sur cette sauvegarde.
@@ -108,8 +108,8 @@ Cette sauvegarde a la Médaille d'or.
 Whacka in the Pit
 Whacka dans le Donjon
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-Une fois Occicroc vaincu, Whacka attend au 100e étage du Donjon aux 100 étages pour un combat bien à lui ; une Bosse Whacka par victoire. Pas en ligne.
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+Une fois Occicroc vaincu et le Whacka de l'Ile Tropatroce parti, Whacka attend au 100e étage du Donjon aux 100 étages ; une Bosse Whacka par victoire. Pas en ligne.
 
 Gold Medal
 Médaille d'or
@@ -174,8 +174,8 @@ La musique des combats ordinaires ici, tirée des morceaux de combat du disque l
 Whacka
 Whacka
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-C'est Whacka! Il est descendu jusqu'ici?<p>PC max: 150, Attaque: 5, Défense: 1.<p>Il charge, il fait trembler tout l'étage, et quand il est blessé, il grignote ses propres bosses!<p>Frappe fort avant qu'il ne mange encore, Mario!<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+C'est Whacka! Il est descendu jusqu'ici?<p>PC max: 108, Attaque: 10, Défense: 1.<p>Il charge, il fait trembler tout l'étage, et une fois par combat, il grignote une de ses propres bosses!<p>Frappe fort et finis vite, Mario!<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 Whacka! Tu es descendu jusqu'en bas? Whacka a suivi les bosses dans la roche.<p>Whacka est fort, ici en bas. Tu veux voir? Tu veux combattre Whacka?<o>

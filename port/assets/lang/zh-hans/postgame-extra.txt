@@ -1,8 +1,8 @@
 # DRAFT, review: pending. Machine-assisted Simplified Chinese for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, zh-hans/GLOSSARY.md).
 # More after the story (port/settings/features/postgame_extra.cpp, port/src/aurora/*_aurora.c)
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-Bonetail 倒下后，Whacka 会在 Pit of 100 Trials 的底层等着和你单独一战。每次获胜都会得到一个 Whacka Bump，第一次之后，Keelhaul Key 上的 Whacka 的包就永远不会用完。
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+Bonetail 倒下、Keelhaul Key 上的 Whacka 给出最后一个包之后，Whacka 会在 Pit of 100 Trials 的底层等着和你单独一战。每次获胜都会得到一个 Whacka Bump。
 
 Whacka has been beaten in the Pit on this file.
 此存档已在 Pit 中击败 Whacka。
@@ -97,8 +97,8 @@ This file has the Gold Medal.
 Whacka in the Pit
 Pit 中的 Whacka
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-Bonetail 倒下后，Whacka 会在 Pit of 100 Trials 的第100层等着和你单独一战；每次获胜得到一个 Whacka Bump。联机时不可用。
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+Bonetail 倒下、Keelhaul Key 上的 Whacka 离开之后，Whacka 会在 Pit of 100 Trials 的第100层等着你；每次获胜得到一个 Whacka Bump。联机时不可用。
 
 Gold Medal
 Gold Medal
@@ -163,8 +163,8 @@ The music of the usual battles here, from the disc's own battle tracks. A pick h
 Whacka
 Whacka
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-那是 Whacka！它居然一路下到这里来了？<p>最大ＨＰ是150，攻击力5，防御力1。<p>它会冲撞，会震动整个地面，受伤时还会吃自己的包！<p>趁它再吃之前狠狠地打，马力欧！<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+那是 Whacka！它居然一路下到这里来了？<p>最大ＨＰ是108，攻击力10，防御力1。<p>它会冲撞，会震动整个地面，每场战斗还会吃一次自己的包！<p>狠狠地打，速战速决，马力欧！<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 Whacka！你一路下到这里了？Whacka 是顺着岩石里的包找来的。<p>Whacka 在这下面很强哦。想看看吗？想和 Whacka 打一场吗？<o>

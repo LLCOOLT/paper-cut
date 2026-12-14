@@ -38,6 +38,11 @@ int portFileWriteAll(const char* path, const void* data, size_t size);
    Aurora backend's (port/src/aurora/file_write_aurora.c) */
 int portFileWriteAllSdl(const char* path, const void* data, size_t size);
 
+/* from copied over to whole or not at all, through SDL's file calls: to <to>.tmp (SDL_CopyFile, its size checked
+   against from's), then renamed over to. 1 done; 0 and to as it was (SDL_CopyFile alone writes to in place: a full
+   disk left it cut short). The Aurora backend's (port/src/aurora/file_write_aurora.c) */
+int portFileCopyWholeSdl(const char* from, const char* to);
+
 #ifdef __cplusplus
 }
 #endif

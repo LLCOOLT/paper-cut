@@ -4,6 +4,8 @@
 #include "port/boot_fail.h"
 #include "port/build_id.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
+#include "port/gpu_start.h" /* PORT_EXIT_BOOT_FAIL */
 #include "port/offscreen.h"
 #include "port/platform.h"
 #include "port/restart.h"
@@ -271,7 +273,7 @@ static int turnOnSafeGraphics(void) {
     const char* line;
     userFile(path, sizeof(path), "settings.txt");
     text = (char*)SDL_LoadFile(path, &size);
-    f = portFopen(path, "wb");
+    f = portFileWriteOpen(path, "wb"); /* (to settings.txt.tmp, renamed over it once whole: a full disk keeps it) */
     if (f == NULL) {
         SDL_free(text);
         return 0;
@@ -286,9 +288,8 @@ static int turnOnSafeGraphics(void) {
         line += len + (size_t)nl;
     }
     fputs("safe_graphics=1\n", f);
-    fclose(f);
     SDL_free(text);
-    return 1;
+    return portFileWriteClose(f, path);
 }
 
 /* this program (an AppImage: the AppImage itself, a mount of its own) */
@@ -384,7 +385,7 @@ static int restartSafe(const Failure* f, unsigned long pid) {
     if (!selfPath(exe, sizeof(exe))) {
         printf("[boot-fail] this program's path is unknown: not started again\n");
         fflush(stdout);
-        return 1;
+        return PORT_EXIT_BOOT_FAIL;
     }
     args[0] = exe;
     args[1] = NULL;
@@ -392,7 +393,7 @@ static int restartSafe(const Failure* f, unsigned long pid) {
     if (process == NULL) {
         printf("[boot-fail] could not start %s: %s\n", exe, SDL_GetError());
         fflush(stdout);
-        return 1;
+        return PORT_EXIT_BOOT_FAIL;
     }
     printf("[boot-fail] started again with Safe graphics: %s\n", exe);
     portEndForStarted(process); /* (an AppImage's or a Flatpak's: a waiter holds its mount; never returns) */
@@ -466,7 +467,7 @@ int portBootFailRun(const char* kind, unsigned long pid, const char* detail) {
                 /* (offscreen, or no way to show one: a handheld with no desktop) the log is all */
                 printf("[boot-fail] no message box here: the text is in the log and boot_fail.txt\n");
                 fflush(stdout);
-                return 1;
+                return PORT_EXIT_BOOT_FAIL;
             }
         }
         if (button == 1) {
@@ -483,7 +484,7 @@ int portBootFailRun(const char* kind, unsigned long pid, const char* detail) {
         }
         printf("[boot-fail] closed\n");
         fflush(stdout);
-        return 1;
+        return PORT_EXIT_BOOT_FAIL; /* (its own status: what a launcher reading exit codes says, not a disc's) */
     }
 }
 

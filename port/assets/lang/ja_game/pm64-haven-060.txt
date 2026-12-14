@@ -6,9 +6,6 @@ STAR HAVEN\nA quiet room where your old friends wait. Go there now?<o>
 Go there
 いく
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-ひろばの　ずっと　したの\nふるい　いしの　ゆかに　ほしの\nひかりが　やさしく　ふりそそぐ<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 マリオ！　みつけて　くれたね！\nここが　ぼくたちの　スター　ヘイブン\nきみを　まって　いたんだ<k>
 

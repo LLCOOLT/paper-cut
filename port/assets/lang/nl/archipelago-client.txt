@@ -42,3 +42,7 @@ Found %s for %s.
 
 DeathLink: another player fell, and so do you.
 DeathLink: een andere speler viel, en jij dus ook.
+
+Found %s (Paper Mario 64).
+%s gevonden (Paper Mario 64).
+

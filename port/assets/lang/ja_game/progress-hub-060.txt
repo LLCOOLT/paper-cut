@@ -87,11 +87,11 @@ Your most-stomped foe: %s, %d times. Poor things!
 Each chapter's numbers land here as you finish it.
 しょうを　クリアすると　その　かずが　ここに　はいるよ
 
-Chapter cards come with Adventure in numbers, in Labs.
-しょうの　カードは　Labsの　"すうじで　みる　ぼうけん"で
+Chapter cards come with Adventure in numbers: Settings, Journal, Progress.
+しょうの　カードは　"すうじで　見る　ぼうけん"で　せっていの　きろくの　しんこう
 
-Pictures of our big moments go here. Turn on the Scrapbook in Labs!
-だいじな　ばめんの　しゃしんは　ここに　Labsで　スクラップブックを　オンにしてね！
+Pictures of our big moments go here. Turn on the Scrapbook in Settings, Journal, Progress!
+だいじな　ばめんの　しゃしんは　ここに　せっていの　きろくの　しんこうで　スクラップブックを　オンにしてね！
 
 Same challenge for everyone today. Let's show 'em!
 きょうは　みんな　おなじ　チャレンジ　みせつけちゃお！
@@ -99,8 +99,8 @@ Same challenge for everyone today. Let's show 'em!
 Ready? It begins once the menu is closed.
 じゅんびは　いい？　メニューを　とじたら　はじまるよ
 
-This week's challenges come with the This week page, in Labs.
-こんしゅうの　チャレンジは　Labsの　"こんしゅうの　ページ"で
+This week's challenges come with Show This week: Settings, Modes, Shown.
+こんしゅうの　チャレンジは　"こんしゅうを　ひょうじ"で　せっていの　モードの　ひょうじ
 
 {X}{Y}: change the tab.
 {X}{Y}　タブ　きりかえ

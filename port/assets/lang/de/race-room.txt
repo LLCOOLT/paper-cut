@@ -158,3 +158,6 @@ Nur der Host des Raums startet das Rennen.
 
 This device's randomness couldn't be read for the room's code: try again.
 Der Zufall dieses Geräts ließ sich für den Code des Raums nicht lesen: Versuch es noch einmal.
+
+Leave the race room first: you can't be in a race room and a hub at once.
+Verlass zuerst den Rennraum: du kannst nicht gleichzeitig in einem Rennraum und einem Hub sein.

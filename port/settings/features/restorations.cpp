@@ -231,7 +231,7 @@ extern "C" int portRestorationsDiscOpened(const char* path) {
     }
     const std::string cache = cachePath();
     SDL_CreateDirectory(cache.substr(0, cache.rfind('/')).c_str());
-    if (!SDL_SaveFile(cache.c_str(), room.data(), room.size())) {
+    if (!portfile::writeAll(cache, room.data(), room.size())) {
       std::fprintf(stderr, "restorations: could not keep %s\n", cache.c_str());
     }
   }

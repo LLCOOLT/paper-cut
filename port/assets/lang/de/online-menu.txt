@@ -159,3 +159,6 @@ Raumcode oder Adresse des Hosts eingeben: Dein Spiel folgt dem des Hosts und sch
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 Raumcode eingeben: Dein Spiel folgt dem des Hosts und schaut seine Kämpfe an. Du spielst nicht mit, und dein Spielstand wird nicht geteilt.
+
+Direct
+Direkt

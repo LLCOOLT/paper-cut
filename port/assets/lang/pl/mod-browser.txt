@@ -66,8 +66,8 @@ Zaktualizowano %s
 For %s
 Dla %s
 
-Browse (Experimental)
-Przeglądaj (eksperymentalne)
+Browse
+Przeglądaj
 
 a mod
 mod

@@ -12,10 +12,12 @@
 #include <string.h>
 #include <dolphin/ai.h>
 #include "port/ai_pc.h"
+#include "port/audio_mix.h"
 #include "port/dtk_pc.h"
 #include "port/music.h"
 #include "port/pm64_sfx.h"
 #include "port/remake_sfx.h"
+#include "port/sound_pack.h"
 #include "port/spm_sound.h"
 #include "port/remake_movie.h"
 
@@ -55,13 +57,20 @@ BOOL portDTKPrepareFile(const char* path, u32 length, u32 offset) {
 /* Called by the MusyX PC mixer (hw_pc) after it has produced `frames`
  * interleaved stereo frames at 32 kHz: add the disc stream on top, and the
  * player's own music (port/include/port/music.h). */
-void portAudioMixExtra(s16* out, u32 frames) {
+static void dtkMix(short* out, unsigned frames) {
     portDTKMix(out, frames, PORT_AUDIO_RATE);
-    portMusicMix(out, frames);
-    portPm64SfxMix(out, frames); /* Paper Mario 64's sound effects (port/include/port/pm64_sfx.h) */
-    portRemakeSfxMix(out, frames); /* the Switch remake's (port/include/port/remake_sfx.h) */
-    portSpmSfxMix(out, frames); /* Super Paper Mario's (port/include/port/spm_sound.h) */
-    portRemakeMovieMix(out, frames); /* a remake movie's sound (port/include/port/remake_movie.h) */
+}
+
+/* (each through portBusBalanceRun: tests with $TTYD_BUS_BALANCE log each one's left/right, port/audio_mix.h; the
+ * game's Mono is made over all of them after, hw_pc.c) */
+void portAudioMixExtra(s16* out, u32 frames) {
+    portBusBalanceRun("dtk", dtkMix, out, frames);
+    portBusBalanceRun("music", portMusicMix, out, frames);
+    portBusBalanceRun("pm64", portPm64SfxMix, out, frames); /* Paper Mario 64's sound effects (port/include/port/pm64_sfx.h) */
+    portBusBalanceRun("remake", portRemakeSfxMix, out, frames); /* the Switch remake's (port/include/port/remake_sfx.h) */
+    portBusBalanceRun("pack", portSoundPackMix, out, frames); /* the mods' sound packs (port/include/port/sound_pack.h) */
+    portBusBalanceRun("spm", portSpmSfxMix, out, frames); /* Super Paper Mario's (port/include/port/spm_sound.h) */
+    portBusBalanceRun("movie", portRemakeMovieMix, out, frames); /* a remake movie's sound (port/include/port/remake_movie.h) */
 }
 
 /* ---- AI DMA registers ----

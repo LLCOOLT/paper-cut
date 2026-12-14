@@ -27,3 +27,6 @@ Wat het toevoegt
 
 Hide
 Verbergen
+
+Found %s
+Gevonden: %s

@@ -154,3 +154,6 @@ Type a room code or the host's address: your game follows the host's and watches
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 방 코드를 입력하세요: 내 게임이 호스트를 따라가며 전투를 관전합니다. 플레이하지 않으며 내 파일은 공유되지 않습니다.
+
+Direct
+직접

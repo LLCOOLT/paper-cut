@@ -3,7 +3,8 @@
 #include "port/text_fit.h"
 #include "port/tr.h"
 #include "manager/fontmgr.h"
-#include "driver/msgdrv.h" /* _ismbblead */
+#include "driver/msgdrv.h" /* _ismbblead, msgIconStr2ID */
+#include "driver/icondrv.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -150,6 +151,43 @@ void portTextFit(const char* where, const char* text, float width, float room, i
         return; /* a little narrower: as meant */
     }
     line(shrunk ? "squeeze" : "over", where, text, width, room);
+}
+
+void portTextFitMsgIcon(const char* name, float scale, int ofsX, int ofsY, int advance) {
+    static unsigned sDone[64];
+    char tag[96];
+    unsigned h, i;
+    u16 w = 0, hgt = 0, rw = 0, rh = 0;
+    float up, right;
+    int ok;
+    if (!portTextFitOn() || name == NULL ||
+        (strncmp(name, "PAD_", 4) != 0 && strncmp(name, "BUTTON_", 7) != 0 && strncmp(name, "STICK", 5) != 0 &&
+         strncmp(name, "ANM_PAD", 7) != 0 && strcmp(name, "AC_ON") != 0)) {
+        return; /* (the buttons: a picture of anything else is placed as its text wants) */
+    }
+    snprintf(tag, sizeof(tag), "<icon %s %.2f %d %d %d>", name, scale, ofsX, ofsY, advance);
+    h = hash(2166136261u, tag) | 1u;
+    for (i = 0; i < 64 && sDone[i] != 0 && sDone[i] != h; i++) {
+    }
+    if (i >= 64 || sDone[i] == h) {
+        return;
+    }
+    sDone[i] = h;
+    iconGetWidthHight(&w, &hgt, msgIconStr2ID(name));
+    iconGetWidthHight(&rw, &rh, msgIconStr2ID("PAD_X_ON"));
+    if (rh == 0 || hgt == 0) {
+        return;
+    }
+    /* (msgdrv.c: the picture's corner at the pen + half its width + x, its line's top - its height + y, y up) */
+    up = ((float)ofsY - hgt * scale) - (35.0f - rh * 0.5f);
+    right = (0.5f * w * scale + (float)ofsX) - (0.5f * rw * 0.5f - 20.0f);
+    ok = up >= -12.0f && up <= 12.0f && right >= -12.0f && right <= 12.0f;
+    printf("[fit] msg icon %s: %.0f up and %.0f right of the game's own bubble X: %s\n", tag, up, right,
+           ok ? "inline" : "OFF ITS LINE");
+    fflush(stdout);
+    if (!ok) {
+        line("icon", "msgdrv", tag, up < 0.0f ? -up : up, 12.0f);
+    }
 }
 
 void portTextFitLines(const char* where, const char* text, int lines, int most) {

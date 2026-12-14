@@ -1040,6 +1040,9 @@ Save states are not available in this build yet.
 Slot %d
 Слот %d
 
+label
+название
+
 Save
 Сохранить
 

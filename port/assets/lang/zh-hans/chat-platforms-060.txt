@@ -99,3 +99,12 @@ Connecting to your Social Stream Ninja session...
 
 Reading your Social Stream Ninja session's chat.
 正在读取你的Social Stream Ninja会话聊天。
+
+Kick's chat server didn't answer (%s)
+Kick 的聊天服务器没有回应（%s）
+
+Kick's chat server turned the connection away (Kick may have changed its chat)
+Kick 的聊天服务器拒绝了连接（Kick 可能更改了聊天）
+
+Connected to Social Stream Ninja; waiting for chat (Send chat messages to API server must be on)
+已连接到 Social Stream Ninja，正在等待聊天（需要打开 Send chat messages to API server）

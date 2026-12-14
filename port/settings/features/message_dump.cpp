@@ -13,6 +13,7 @@
 #include "port/text_language.h"
 #include "port/tr.h"
 #include "../settings_ui.h"
+#include "../file_util.h"
 #include <SDL3/SDL.h>
 #include <dolphin/dvd.h>
 #include <imgui.h>
@@ -94,7 +95,7 @@ std::string packFile(const std::vector<uint8_t>& file, const std::string& name, 
 
 bool writeFile(const std::string& path, const std::string& text) {
   SDL_CreateDirectory(path.substr(0, path.rfind('/')).c_str());
-  return SDL_SaveFile(path.c_str(), text.data(), text.size());
+  return portfile::writeAll(path, text);
 }
 
 // the dump; what it did, for the page

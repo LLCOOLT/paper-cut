@@ -107,3 +107,21 @@ Texturas mais nítidas feitas uma vez neste aparelho a partir do seu próprio di
 
 HD textures use the weights of Real-ESRGAN's realesr-animevideov3 network, by Xintao Wang (BSD 3-Clause), and a scaler written from MMPX by Morgan McGuire and Mara Gagiu (MIT).
 As texturas HD usam os pesos da rede realesr-animevideov3 do Real-ESRGAN, de Xintao Wang (BSD 3-Clause), e um escalador escrito a partir do MMPX de Morgan McGuire e Mara Gagiu (MIT).
+
+HD textures stopped
+Texturas HD interrompidas
+
+It stopped again: Try again makes the rest with the classic scaler, which doesn't need the graphics card.
+Parou de novo: Tentar de novo faz o resto com o ampliador clássico, que não precisa da placa de vídeo.
+
+The graphics card stopped while HD textures were being prepared, so Paper Cut started again. What was made is kept.
+A placa de vídeo parou enquanto as texturas HD eram preparadas, então o Paper Cut foi reiniciado. O que foi feito é mantido.
+
+The graphics card stopped while HD textures were being prepared. What was made is kept. Open Paper Cut again to go on.
+A placa de vídeo parou enquanto as texturas HD eram preparadas. O que foi feito é mantido. Abra o Paper Cut de novo para continuar.
+
+Try again goes on where it stopped, in smaller steps.
+Tentar de novo continua de onde parou, em etapas menores.
+
+While you play: each texture shows as soon as it is made, the area you are in first.
+Enquanto você joga: cada textura aparece assim que fica pronta, a área em que você está primeiro.

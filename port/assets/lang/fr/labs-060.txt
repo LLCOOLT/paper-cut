@@ -312,8 +312,8 @@ Les jeux de groupe en ligne sont dans Labs : activez-les d'abord là-bas.
 Passing the room is in Labs: switch it on there first.
 Passer le salon est dans Labs : activez-le d'abord là-bas.
 
-An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Battles.
-Un donjon sans fin jusqu'à l'étage 1000, avec des repos et des boss en chemin ; une fois activé : Modes > Combats.
+An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Runs.
+Un donjon sans fin jusqu'à l'étage 1000, avec des repos et des boss en chemin ; une fois activé : Modes > Parties.
 
 Every story boss remixed with new phases, in a rush of its own; once on: Modes > Battles.
 Chaque boss de l'histoire remixé avec de nouvelles phases, dans un Boss Rush à part ; une fois activé : Modes > Combats.
@@ -341,24 +341,6 @@ Graphismes remasterisés
 
 Sharper shadows, ambient occlusion, depth of field in scenes, each area's colours and a rim light.
 Des ombres plus fines, l'occlusion ambiante, la profondeur de champ dans les scènes, les couleurs de chaque région et une lumière de contour.
-
-Goombella as a Play as pick
-Goomélie dans Jouer avec
-
-Goombella can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Goomélie peut prendre la place de Mario, comme Luigi, Peach et Bowser ; une fois activé : Jouer avec.
-
-Yoshi as a Play as pick
-PtiYoshi dans Jouer avec
-
-Yoshi can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-PtiYoshi peut prendre la place de Mario, comme Luigi, Peach et Bowser ; une fois activé : Jouer avec.
-
-Vivian as a Play as pick
-Viviane dans Jouer avec
-
-Vivian can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Viviane peut prendre la place de Mario, comme Luigi, Peach et Bowser ; une fois activé : Jouer avec.
 
 Tattle cards on the stage
 Cartes Tattle sur scène

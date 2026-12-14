@@ -12,8 +12,8 @@ namespace {
 
 const bool sAdded = [] {
   portSettingsDeclare("large_text", 0, 0, 4);
-  // Message size (display.cpp's text_scale, 100-150 %: the message windows) and Large text one choice (the owner's
-  // merge 13): Text size drives large_text, which grows the message windows too as far as they fit; picking one
+  // Message size (display.cpp's text_scale, 100-150 %: the message windows) and Large text one choice
+  // (merged): Text size drives large_text, which grows the message windows too as far as they fit; picking one
   // puts Message size back at 100 % so the two never stack. It reads the larger of the two, as an older file had it
   portSettingsDeclare("text_scale", 100, 100, 150);
   static const char* const kSize[] = {"100%", "125%", "150%", "175%", "200%"};

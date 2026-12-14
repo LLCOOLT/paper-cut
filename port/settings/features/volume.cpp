@@ -146,7 +146,6 @@ void channelRow(const Channel& c) {
 }
 
 void mixerSection(int) {
-  PortSettings* s = portSettings();
   if (ImGui::BeginTable("mixer", 3, ImGuiTableFlags_SizingFixedFit)) {
     ImGui::TableSetupColumn("mute", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
     ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize(portTrf("%s (muted)", portTr("Sound effects"))).x);
@@ -175,15 +174,7 @@ void mixerSection(int) {
                      "F3 mute."));
 #endif
   ImGui::PopStyleColor();
-#if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
-  bool bg = s->muteUnfocused != 0;
-  if (ImGui::Checkbox(portTrLabel("Mute while in the background"), &bg)) {
-    s->muteUnfocused = bg ? 1 : 0;
-    changed(true);
-  }
-#else
-  (void)s;
-#endif
+  // (Mute in the background is a row of its own on Audio > Output, as in the Start menu: settings_ui.cpp)
 }
 
 // The Start menu's form (port/include/port/pause_forms.h): each part's mute (the volumes are the tab's own

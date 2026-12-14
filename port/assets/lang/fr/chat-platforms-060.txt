@@ -95,3 +95,12 @@ Connexion à ta session Social Stream Ninja…
 
 Reading your Social Stream Ninja session's chat.
 Lecture du chat de ta session Social Stream Ninja.
+
+Kick's chat server didn't answer (%s)
+Le serveur de chat de Kick ne répond pas (%s)
+
+Kick's chat server turned the connection away (Kick may have changed its chat)
+Le serveur de chat de Kick a refusé la connexion (Kick a peut-être changé son chat)
+
+Connected to Social Stream Ninja; waiting for chat (Send chat messages to API server must be on)
+Connecté à Social Stream Ninja ; en attente du chat (Send chat messages to API server doit être activé)

@@ -118,3 +118,6 @@ Press {A} on Mario's cue and {B} on your partner's!
 
 Each player presses {A} on their own cue!
 每位玩家在自己的提示时按{A}！
+
+Only Mario's partner can.
+只有马力欧的伙伴可以。

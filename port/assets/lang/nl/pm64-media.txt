@@ -40,8 +40,8 @@ Elk gevecht
 Tattle Log: Paper Mario 64
 Tattle Log: Paper Mario 64
 
-Link your Paper Mario ROM (Games and mods > Paper Mario 64: link and partners) to see these.
-Koppel je Paper Mario-ROM (Spellen en mods > Paper Mario 64: link en partners) om deze te zien.
+Link your Paper Mario ROM (Games and mods > Paper Mario 64) to see these.
+Koppel je Paper Mario-ROM (Spellen en mods > Paper Mario 64) om deze te zien.
 
 %d of %d met in battle
 %d van %d ontmoet in gevechten

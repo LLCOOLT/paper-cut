@@ -159,3 +159,6 @@ Only the room's host starts the race.
 
 This device's randomness couldn't be read for the room's code: try again.
 无法读取本设备的随机数来生成房间代码：请重试。
+
+Leave the race room first: you can't be in a race room and a hub at once.
+请先离开竞速房间：不能同时在竞速房间和聚集地里。

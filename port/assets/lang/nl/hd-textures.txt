@@ -108,3 +108,21 @@ Scherpere textures, één keer op dit apparaat gemaakt uit je eigen disc, door e
 
 HD textures use the weights of Real-ESRGAN's realesr-animevideov3 network, by Xintao Wang (BSD 3-Clause), and a scaler written from MMPX by Morgan McGuire and Mara Gagiu (MIT).
 HD-textures gebruiken de gewichten van het netwerk realesr-animevideov3 van Real-ESRGAN, door Xintao Wang (BSD 3-Clause), en een schaler geschreven op basis van MMPX door Morgan McGuire en Mara Gagiu (MIT).
+
+HD textures stopped
+HD-textures gestopt
+
+It stopped again: Try again makes the rest with the classic scaler, which doesn't need the graphics card.
+Het stopte weer: Opnieuw proberen maakt de rest met de klassieke schaler, die de videokaart niet nodig heeft.
+
+The graphics card stopped while HD textures were being prepared, so Paper Cut started again. What was made is kept.
+De videokaart stopte terwijl HD-textures werden voorbereid, dus Paper Cut is opnieuw gestart. Wat klaar is, blijft bewaard.
+
+The graphics card stopped while HD textures were being prepared. What was made is kept. Open Paper Cut again to go on.
+De videokaart stopte terwijl HD-textures werden voorbereid. Wat klaar is, blijft bewaard. Open Paper Cut opnieuw om verder te gaan.
+
+Try again goes on where it stopped, in smaller steps.
+Opnieuw proberen gaat verder waar het stopte, in kleinere stappen.
+
+While you play: each texture shows as soon as it is made, the area you are in first.
+Terwijl je speelt: elke texture verschijnt zodra die klaar is, eerst het gebied waar je bent.

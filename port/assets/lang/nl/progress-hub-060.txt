@@ -85,11 +85,11 @@ Je meest geplette vijand: %s, %d keer. Arme dingen!
 Each chapter's numbers land here as you finish it.
 De cijfers van elk hoofdstuk komen hier als je het uitspeelt.
 
-Chapter cards come with Adventure in numbers, in Labs.
-Hoofdstukkaarten komen met Avontuur in cijfers, in Labs.
+Chapter cards come with Adventure in numbers: Settings, Journal, Progress.
+Hoofdstukkaarten komen met Avontuur in cijfers: Instellingen, Logboek, Voortgang.
 
-Pictures of our big moments go here. Turn on the Scrapbook in Labs!
-Foto's van onze grote momenten komen hier. Zet het Plakboek aan in Labs!
+Pictures of our big moments go here. Turn on the Scrapbook in Settings, Journal, Progress!
+Foto's van onze grote momenten komen hier. Zet het Plakboek aan in Instellingen, Logboek, Voortgang!
 
 Same challenge for everyone today. Let's show 'em!
 Vandaag dezelfde uitdaging voor iedereen. Laat zien wat je kunt!
@@ -97,8 +97,8 @@ Vandaag dezelfde uitdaging voor iedereen. Laat zien wat je kunt!
 Ready? It begins once the menu is closed.
 Klaar? Het begint zodra het menu dicht is.
 
-This week's challenges come with the This week page, in Labs.
-De uitdagingen van deze week komen met de pagina Deze week, in Labs.
+This week's challenges come with Show This week: Settings, Modes, Shown.
+De uitdagingen van deze week komen met Deze week tonen: Instellingen, Modi, Getoond.
 
 {X}{Y}: change the tab.
 {X}{Y}: ander tabblad.

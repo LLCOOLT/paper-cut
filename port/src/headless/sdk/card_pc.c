@@ -887,7 +887,7 @@ s32 CARDMountAsync(s32 chan, void* workArea, CARDCallback detachCallback, CARDCa
 
 s32 CARDUnmount(s32 chan) {
     CHECK_CHAN(chan);
-    return CARD_RESULT_READY; /* as Aurora (ttyd-port-storage): the folder stays loaded */
+    return CARD_RESULT_READY; /* as Aurora: the folder stays loaded */
 }
 
 s32 CARDGetResultCode(s32 chan) {

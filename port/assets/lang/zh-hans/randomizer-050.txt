@@ -219,3 +219,13 @@ The randomizer's places: found, reachable now, or not yet.
 
 No enabled code mod looks like the TTYD AP mod.
 已启用的代码模组中没有类似 TTYD AP 模组的。
+
+PM64 partners
+PM64伙伴
+
+Eight filler items' places each hold a Paper Mario 64 partner, who joins once it is found.
+八个填充道具的位置各藏着一名纸片马力欧64的伙伴，找到后加入队伍。
+
+PM64 partners: eight places whose item is filler each hold one of the Paper Mario 64 partners, who joins once that place is found (the place still gives its item). Not in Paper Cut's open world.
+PM64伙伴：八个放有填充道具的位置各藏着一名纸片马力欧64的伙伴，找到该位置后加入队伍（该位置仍会给出原来的道具）。不适用于 Paper Cut 的开放世界。
+

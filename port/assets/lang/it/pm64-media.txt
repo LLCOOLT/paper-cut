@@ -39,8 +39,8 @@ Ogni battaglia
 Tattle Log: Paper Mario 64
 Registro dei commenti: Paper Mario 64
 
-Link your Paper Mario ROM (Games and mods > Paper Mario 64: link and partners) to see these.
-Collega la tua ROM di Paper Mario (Giochi e mod > Paper Mario 64: link e compagni) per vederli.
+Link your Paper Mario ROM (Games and mods > Paper Mario 64) to see these.
+Collega la tua ROM di Paper Mario (Giochi e mod > Paper Mario 64) per vederli.
 
 %d of %d met in battle
 %d su %d incontrati in battaglia

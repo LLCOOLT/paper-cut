@@ -113,8 +113,8 @@ The music you extracted from your own copy of the remake, read from the folder y
 The remake's soundtrack
 Саундтрек ремейка
 
-Link the music you extracted from your own copy of the remake; once on: Games and mods > Your games, and Audio > Soundtrack.
-Подключи музыку, извлечённую из твоей копии ремейка; после включения: Игры и моды > Твои игры, и Звук > Саундтрек.
+Link the music you extracted from your own copy of the remake; once on: Games and mods > Remake, and Audio > Soundtrack.
+Подключи музыку, извлечённую из твоей копии ремейка; после включения: Игры и моды > Ремейк, и Звук > Саундтрек.
 
 The remake's music isn't playing, so the game's own plays.
 Музыка ремейка не играет, поэтому играет музыка игры.
@@ -129,3 +129,14 @@ Some of the remake's sound files are missing.
 
 Extract the remake again.
 Извлеки ремейк заново.
+
+# The remake's music with no sound archive and no loop found from its own sound (port/src/common/remake_music_pc.c)
+
+The remake's music has no loop points here, so it starts over from the top.
+Здесь у музыки ремейка нет точек зацикливания, поэтому она начинается сначала.
+
+Put the remake's sound.bfsar (in its sound folder) beside the music.
+Положите файл sound.bfsar ремейка (из его папки sound) рядом с музыкой.
+
+That folder has only the remake's update. Extract the full game with the update merged in, and pick that folder.
+В этой папке только обновление ремейка. Извлеките всю игру с встроенным обновлением и выберите эту папку.

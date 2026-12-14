@@ -113,8 +113,8 @@ The music you extracted from your own copy of the remake, read from the folder y
 The remake's soundtrack
 리메이크 사운드트랙
 
-Link the music you extracted from your own copy of the remake; once on: Games and mods > Your games, and Audio > Soundtrack.
-내 리메이크에서 추출한 음악을 연결합니다. 켜면: 게임과 모드 > 내 게임, 그리고 사운드 > 사운드트랙.
+Link the music you extracted from your own copy of the remake; once on: Games and mods > Remake, and Audio > Soundtrack.
+내 리메이크에서 추출한 음악을 연결합니다. 켜면: 게임과 모드 > 리메이크, 그리고 사운드 > 사운드트랙.
 
 The remake's music isn't playing, so the game's own plays.
 리메이크 음악이 재생되지 않아 게임 자체 음악이 재생됩니다.
@@ -129,3 +129,14 @@ Some of the remake's sound files are missing.
 
 Extract the remake again.
 리메이크를 다시 추출하세요.
+
+# The remake's music with no sound archive and no loop found from its own sound (port/src/common/remake_music_pc.c)
+
+The remake's music has no loop points here, so it starts over from the top.
+여기서는 리메이크 음악에 루프 지점이 없어서 처음부터 다시 시작됩니다.
+
+Put the remake's sound.bfsar (in its sound folder) beside the music.
+리메이크의 sound 폴더에 있는 sound.bfsar 파일을 음악 옆에 두세요.
+
+That folder has only the remake's update. Extract the full game with the update merged in, and pick that folder.
+그 폴더에는 리메이크의 업데이트만 있습니다. 업데이트가 합쳐진 게임 전체를 추출한 뒤 그 폴더를 고르세요.

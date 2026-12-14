@@ -85,11 +85,11 @@ Your most-stomped foe: %s, %d times. Poor things!
 Each chapter's numbers land here as you finish it.
 每完成一个章节，它的数据就会记在这里。
 
-Chapter cards come with Adventure in numbers, in Labs.
-章节卡片随实验室中的「冒险数据」功能提供。
+Chapter cards come with Adventure in numbers: Settings, Journal, Progress.
+章节卡片随「冒险数据」功能提供：设置，旅行记录，进度。
 
-Pictures of our big moments go here. Turn on the Scrapbook in Labs!
-我们的精彩瞬间的图片放在这里。去实验室开启剪贴簿吧！
+Pictures of our big moments go here. Turn on the Scrapbook in Settings, Journal, Progress!
+我们的精彩瞬间的图片放在这里。去设置，旅行记录，进度开启剪贴簿吧！
 
 Same challenge for everyone today. Let's show 'em!
 今天大家的挑战都一样。让他们见识一下！
@@ -97,8 +97,8 @@ Same challenge for everyone today. Let's show 'em!
 Ready? It begins once the menu is closed.
 准备好了吗？关闭菜单后开始。
 
-This week's challenges come with the This week page, in Labs.
-本周挑战随实验室中的「本周」页面提供。
+This week's challenges come with Show This week: Settings, Modes, Shown.
+本周挑战随「显示本周」提供：设置，模式，显示。
 
 {X}{Y}: change the tab.
 {X}{Y}：切换标签页。

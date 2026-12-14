@@ -20,6 +20,17 @@
 // running game's card is written once the game isn't writing it, the game
 // then starting again to read it (port/include/port/restart.h).
 //
+// Where you stopped (Saves > Move to another device > Send where you stopped, on by default; Experimental): the
+// sender also serves its quick resume save of this release, written out first (port/include/port/resume.h):
+//   /<token>/resume.txt  its sidecar's lines (the file it came from, where and when), then game=, build= and mods=
+//                        (the release, this build's version and the mods on that change the game)
+//   /<token>/resume      the save itself
+// (never in /list: a receiver from before would ask /f/ for it and stop). The receiver takes it only with the file
+// it came from: that game file replaced in the same transfer, the same file (its id), the same release, build and
+// mods; else it says why not, plainly. Taking it is a choice of its own, asked: it replaces this device's own place
+// to continue from, so with one here it starts unticked. Written after the card files, it is the launcher's
+// Continue: the player picks up where they stopped on the other device.
+//
 // Tests: $TTYD_SAVE_SEND=1 sends at start and prints the address
 // ($TTYD_SAVE_SEND_BIND: an address to listen on instead of every one, e.g.
 // 127.0.0.1; $TTYD_SAVE_SEND_QR: the QR code as a .bmp there);
@@ -28,7 +39,12 @@
 #ifdef _WIN32
 #define NOMINMAX
 #endif
+#include "port/build_id.h"
+#include "port/cardsave_pc.h"
 #include "port/detach.h"
+#include "port/file_write.h"
+#include "port/mods.h"
+#include "port/resume.h"
 #include "../settings_ui.h"
 #include "port/online_sock.h"
 #include "port/lan_http.h"
@@ -76,6 +92,52 @@ struct File {
 
 using portfile::readAll;
 
+// --- where you stopped (quick resume's save) ---
+
+int* sSendResume; // the setting send_resume
+
+constexpr size_t kResumeSize = size_t(kGciHeader) + size_t(kMeta) + size_t(kSlot); // resume_aurora.c's file
+
+// the mods on now that change the game, "id@version" in order, comma between (mod_notes.cpp's, game-changing)
+std::string modsLine() {
+  std::vector<std::string> on;
+  if (!portModsSafeMode() && SDL_getenv("TTYD_NO_MODS") == nullptr) {
+    for (int i = 0; i < portModsCount(); i++) {
+      const PortModInfo* m = portModsGet(i);
+      if (m == nullptr || !m->enabled || m->error != nullptr || m->folder == nullptr || m->folder[0] == '\0' ||
+          m->online == PORT_MOD_ONLINE_OWN || m->id == nullptr) {
+        continue;
+      }
+      on.push_back(std::string(m->id) + "@" + (m->version != nullptr ? m->version : ""));
+    }
+  }
+  std::sort(on.begin(), on.end());
+  std::string line;
+  for (const std::string& s : on) {
+    line += (line.empty() ? "" : ",") + s;
+  }
+  return line;
+}
+
+// a "key=" line's value in text ("" none)
+std::string valueOf(const std::string& text, const char* key) {
+  const std::string k = std::string("\n") + key + "=";
+  const std::string all = "\n" + text;
+  const size_t at = all.find(k);
+  if (at == std::string::npos) {
+    return {};
+  }
+  const size_t from = at + k.size();
+  const size_t end = all.find('\n', from);
+  return all.substr(from, end == std::string::npos ? std::string::npos : end - from);
+}
+
+// a slot image's save file id (its Paper Cut block's "id="), "" none
+std::string slotId(const uint8_t* image) {
+  const char* block = portCardImageExtra(image);
+  return block != nullptr ? valueOf(block, "id") : std::string();
+}
+
 // The release whose save file this is by name and contents ("01-G8ME-mariost_save_file.gci"), 0 if none
 char saveOf(const std::string& name, const std::vector<uint8_t>& bytes) {
   const char release = portSaveRelease(bytes.data(), bytes.size());
@@ -121,6 +183,8 @@ struct Sender {
   int qrSize = 0;
   Uint64 endsAt = 0;
   std::atomic<int> printed{0};
+  std::vector<uint8_t> resume; // quick resume's save of this release, to continue there (empty: none, or not sent)
+  std::string resumeInfo;      // its sidecar's lines, then game=, build= and mods=
 };
 // (left allocated at exit: the sending thread, detached, may still be serving as the program quits)
 Sender& sSend = *new Sender;
@@ -203,6 +267,10 @@ void serveOne(Socket c, const std::string& token, std::vector<bool>& served) {
       }
     }
     respond(c, 404, "text/plain", "");
+  } else if (path == base + "/resume.txt" && !sSend.resume.empty()) {
+    respond(c, 200, "text/plain; charset=utf-8", sSend.resumeInfo); // (where you stopped: not in /list)
+  } else if (path == base + "/resume" && !sSend.resume.empty()) {
+    respond(c, 200, "application/octet-stream", std::string(sSend.resume.begin(), sSend.resume.end()));
   } else {
     respond(c, 404, "text/plain", ""); // (a wrong token: nothing about the files)
   }
@@ -272,6 +340,28 @@ void startSending() {
       }
     }
     SDL_free(found);
+  }
+  // where you stopped: quick resume's save of this release, written out first (the newest), with what it needs
+  sSend.resume.clear();
+  sSend.resumeInfo.clear();
+  if (sSendResume != nullptr && *sSendResume != 0) {
+    char gci[1024], side[1024];
+    portResumeFlush();
+    portResumePath(gci, sizeof(gci), PORT_GAME_ID, 0);
+    portResumePath(side, sizeof(side), PORT_GAME_ID, 1);
+    std::vector<uint8_t> bytes = readAll(gci);
+    const std::vector<uint8_t> sidecar = readAll(side);
+    if (!sSend.files.empty() && bytes.size() == kResumeSize && !sidecar.empty() &&
+        std::memcmp(bytes.data(), PORT_GAME_ID, 6) == 0) {
+      sSend.resume = std::move(bytes);
+      sSend.resumeInfo.assign(sidecar.begin(), sidecar.end());
+      if (sSend.resumeInfo.back() != '\n') {
+        sSend.resumeInfo += '\n';
+      }
+      sSend.resumeInfo += "game=" + std::string(PORT_GAME_ID) + "\nbuild=" + portBuildVersion() + "\nmods=" +
+                          modsLine() + "\n";
+    }
+    std::printf("[save_transfer] sender: where you stopped %s\n", sSend.resume.empty() ? "none" : "sent along");
   }
   if (sSend.files.empty()) {
     setSendStatus("This device has no saves of the game yet.");
@@ -423,7 +513,115 @@ struct Receiver {
   std::string error, done;   // (set before state changes)
   std::vector<Incoming> files;
   char url[300] = "";
-} sReceive;
+  // where you stopped on the other device (its quick resume save), if it sent one
+  std::vector<uint8_t> resume;
+  std::string resumeInfo;
+  int resumeWhy = 0;   // RESUME_*: why it can't be taken (RESUME_OK: it can, with its file replaced)
+  int resumeSlot = -1; // the game file it is of (0-3)
+  bool takeResume = false;
+};
+// Heap-allocated so detached receiver threads never touch a destroyed static on exit().
+Receiver& sReceive = *new Receiver;
+
+// why where you stopped can't be taken
+enum { RESUME_OK, RESUME_UNREADABLE, RESUME_RELEASE, RESUME_BUILD, RESUME_MODS, RESUME_NEVER_SAVED, RESUME_NO_SAVE };
+const char* const kResumeWhy[] = {
+    nullptr,
+    "Where you stopped can't be read.",
+    "Where you stopped is from another release of the game.",
+    "Where you stopped was made by another version of Paper Cut: update both devices to the same one.",
+    "Where you stopped was played with other mods: turn on the same mods that change the game on both devices.",
+    "Where you stopped is of a file never saved: save it once on the other device, then send again.",
+    "Where you stopped comes with its save file: send that file from the other device too.",
+};
+
+// the card file sent for this release, nullptr none
+const Incoming* thisRelease(const std::vector<Incoming>& files) {
+  for (const Incoming& in : files) {
+    if (in.release == PORT_GAME_ID[3]) {
+      return &in;
+    }
+  }
+  return nullptr;
+}
+
+// where you stopped against what came with it and this device: RESUME_*
+int resumeCheck(const std::vector<uint8_t>& snap, const std::string& info, const std::vector<Incoming>& files,
+                int* slot) {
+  *slot = info.empty() ? -1 : info[0] - '0';
+  if (snap.size() != kResumeSize || *slot < 0 || *slot > 3 || info.find("\nv2") == std::string::npos) {
+    return RESUME_UNREADABLE;
+  }
+  if (valueOf(info, "game") != PORT_GAME_ID || std::memcmp(snap.data(), PORT_GAME_ID, 6) != 0) {
+    return RESUME_RELEASE;
+  }
+  if (valueOf(info, "build") != portBuildVersion()) {
+    return RESUME_BUILD;
+  }
+  if (valueOf(info, "mods") != modsLine()) {
+    return RESUME_MODS;
+  }
+  const std::string id = slotId(snap.data() + kGciHeader + kMeta);
+  if (id.empty()) {
+    return RESUME_NEVER_SAVED;
+  }
+  const Incoming* in = thisRelease(files);
+  if (in == nullptr) {
+    return RESUME_NO_SAVE;
+  }
+  for (const int s : {*slot, *slot + 4}) { // (the file's copy or its backup: the same file, by its id)
+    const size_t at = kGciHeader + kMeta + size_t(s) * kSlot;
+    if (in->file.bytes.size() >= at + kSlot && slotId(in->file.bytes.data() + at) == id) {
+      return RESUME_OK;
+    }
+  }
+  return RESUME_NO_SAVE;
+}
+
+// this device has a place of its own to continue from (Continue's quick resume save)
+bool resumeHere() {
+  char gci[1024];
+  portResumePath(gci, sizeof(gci), PORT_GAME_ID, 0);
+  SDL_PathInfo info;
+  return SDL_GetPathInfo(gci, &info) && info.type == SDL_PATHTYPE_FILE;
+}
+
+// where you stopped can be taken now: no reason against it, and the file it is of chosen to be replaced
+bool resumeUsable() {
+  const Incoming* in = thisRelease(sReceive.files);
+  return !sReceive.resume.empty() && sReceive.resumeWhy == RESUME_OK && in != nullptr && sReceive.resumeSlot >= 0 &&
+         in->replace[sReceive.resumeSlot];
+}
+
+bool resumeTaken() { return resumeUsable() && sReceive.takeResume; }
+
+// where it was made, as the sender's sidecar says (UTF-8; "" none)
+std::string resumeArea() { return valueOf(sReceive.resumeInfo, "area"); }
+
+// written after the card files: the sidecar first (the file it is of), then the save (resume_aurora.c's order)
+bool writeResume() {
+  char gci[1024], side[1024];
+  portResumePath(gci, sizeof(gci), PORT_GAME_ID, 0);
+  portResumePath(side, sizeof(side), PORT_GAME_ID, 1);
+  std::string sidecar;
+  size_t at = 0;
+  const std::string& info = sReceive.resumeInfo;
+  while (at < info.size()) {
+    const size_t eol = info.find('\n', at);
+    const std::string line = info.substr(at, eol == std::string::npos ? std::string::npos : eol - at);
+    at = eol == std::string::npos ? info.size() : eol + 1;
+    if (line.rfind("game=", 0) != 0 && line.rfind("build=", 0) != 0 && line.rfind("mods=", 0) != 0) {
+      sidecar += line + "\n"; // (the sender's own lines: the file, v2, where and when)
+    }
+  }
+  SDL_RemovePath(gci);
+  const bool ok = portFileWriteAllSdl(side, sidecar.data(), sidecar.size()) &&
+                  portFileWriteAllSdl(gci, sReceive.resume.data(), sReceive.resume.size());
+  std::printf("[save_transfer] receiver: where you stopped %s (file %d, %s)\n", ok ? "taken" : "NOT written",
+              sReceive.resumeSlot + 1, resumeArea().c_str());
+  std::fflush(stdout);
+  return ok;
+}
 
 // The address as typed: http:// added, a trailing "/" or page name dropped
 std::string baseUrl(std::string url) {
@@ -442,13 +640,23 @@ std::string baseUrl(std::string url) {
 }
 
 void fetchAll(std::string base) {
-  std::vector<uint8_t> list;
-  std::string why;
+  std::vector<uint8_t> list, resume;
+  std::string why, resumeInfo;
   std::vector<Incoming> files;
   if (base.rfind("https://", 0) == 0) {
     why = "use the http:// address the other device shows";
   } else if (port_lan::fetch(base + "/list", list, 65536, why)) {
     const std::string text(list.begin(), list.end());
+    // where you stopped first (the sender stops once every file was taken; a sender from before has none)
+    std::vector<uint8_t> info;
+    std::string none;
+    resume.clear();
+    if (port_lan::fetch(base + "/resume.txt", info, 4096, none) && !info.empty() &&
+        port_lan::fetch(base + "/resume", resume, kMaxFile, none)) {
+      resumeInfo.assign(info.begin(), info.end());
+    } else {
+      resume.clear();
+    }
     size_t at = 0;
     while (at < text.size()) {
       const size_t eol = text.find('\n', at);
@@ -478,6 +686,15 @@ void fetchAll(std::string base) {
     if (files.empty() && why.empty()) {
       why = "the other device sent no saves of this game";
     }
+  }
+  sReceive.resumeWhy = resume.empty() ? RESUME_OK : resumeCheck(resume, resumeInfo, files, &sReceive.resumeSlot);
+  sReceive.resume = std::move(resume);
+  sReceive.resumeInfo = resumeInfo;
+  // (asked: with a place of this device's own to continue from, taking the other's starts unticked)
+  sReceive.takeResume = !sReceive.resume.empty() && sReceive.resumeWhy == RESUME_OK && !resumeHere();
+  if (!sReceive.resume.empty()) {
+    std::printf("[save_transfer] receiver: where you stopped came along: %s\n",
+                sReceive.resumeWhy == RESUME_OK ? "it can be taken" : kResumeWhy[sReceive.resumeWhy]);
   }
   sReceive.files = std::move(files);
   sReceive.error = sReceive.files.empty() ? why : std::string();
@@ -535,8 +752,11 @@ bool writeChosen() {
     }
     written++;
   }
-  sReceive.done = "Received: the saves as they were are kept as backups.";
+  const bool resumed = resumeTaken() && writeResume();
+  sReceive.done = resumed ? "Received: the saves as they were are kept as backups. Continue picks up where you stopped."
+                          : "Received: the saves as they were are kept as backups.";
   sReceive.files.clear();
+  sReceive.resume.clear();
   sReceive.state = 0;
   std::printf("[save_transfer] receiver: wrote %d file(s)\n", written);
   std::fflush(stdout);
@@ -558,7 +778,8 @@ void applyChosen(int inGame) {
   sReceive.state = 3;
   SDL_Environment* env = SDL_GetEnvironment(); // (a test's receive was for this run)
   SDL_UnsetEnvironmentVariable(env, "TTYD_SAVE_RECEIVE");
-  portRestartRequestWith(0, [] { return writeChosen() ? 1 : 0; });
+  // (where you stopped taken: the restart leaves quick resume's save as written, for Continue)
+  portRestartRequestWith(resumeTaken() ? PORT_RESTART_KEEP : 0, [] { return writeChosen() ? 1 : 0; });
 }
 
 void receiveSection(int inGame) {
@@ -601,6 +822,24 @@ void receiveSection(int inGame) {
       }
       ImGui::PopID();
     }
+    if (!sReceive.resume.empty()) {
+      ImGui::Separator();
+      if (sReceive.resumeWhy != RESUME_OK) {
+        ImGui::TextDisabled("%s", portTr(kResumeWhy[sReceive.resumeWhy]));
+      } else if (!resumeUsable()) {
+        ImGui::TextDisabled(portTr("Where you stopped comes with file %d: replace file %d too."),
+                            sReceive.resumeSlot + 1, sReceive.resumeSlot + 1);
+      } else {
+        const std::string area = resumeArea();
+        char label[200];
+        std::snprintf(label, sizeof(label), "%s##resume",
+                      area.empty() ? portTr("Continue where you stopped there")
+                                   : portTrf("Continue where you stopped there (%s)", area.c_str()));
+        ImGui::Checkbox(label, &sReceive.takeResume);
+        ImGui::TextDisabled("%s", portTr(resumeHere() ? "Replaces where this device would continue."
+                                                      : "Continue in the launcher picks up there."));
+      }
+    }
     const bool locked = running && !portRestartSupported();
     ImGui::BeginDisabled(!any || locked);
     if (ImGui::Button(portTrLabel(running ? "Replace them and restart" : "Replace them"))) {
@@ -610,6 +849,7 @@ void receiveSection(int inGame) {
     portui::sameLineOrButton(portTrLabel("Cancel##receive"));
     if (ImGui::Button(portTrLabel("Cancel##receive"))) {
       sReceive.files.clear();
+      sReceive.resume.clear();
       sReceive.state = 0;
     }
     if (locked) {
@@ -738,7 +978,7 @@ const char* sendAct(int, int dir) {
 }
 
 // Receiving: the address typed on the text page or pasted, then which game files to replace
-enum { kAddress = 1000, kPaste, kReceive, kReplace, kCancel, kStatus };
+enum { kAddress = 1000, kPaste, kReceive, kReplace, kCancel, kStatus, kResume };
 
 void addressTyped(const char* text) { std::snprintf(sReceive.url, sizeof(sReceive.url), "%s", text); }
 
@@ -762,10 +1002,10 @@ int receiveRows(PortPauseRow* out, int max) {
     out[n++] = portPauseRow("Receiving...", nullptr, nullptr, kStatus, PORT_PAUSE_ROW_DIM);
   } else if (state == 2) {
     bool any = false, running = false;
-    for (size_t i = 0; i < sReceive.files.size() && n < max - 4; i++) {
+    for (size_t i = 0; i < sReceive.files.size() && n < max - 5; i++) {
       Incoming& in = sReceive.files[i];
       out[n++] = portPauseRow(releaseName(in.release), nullptr, nullptr, -1, PORT_PAUSE_ROW_HEADING);
-      for (int k = 0; k < 4 && n < max - 3; k++) {
+      for (int k = 0; k < 4 && n < max - 4; k++) {
         PortPauseRow r = portPauseRow(nullptr,
                                       "Replace: the other device's file here (backed up first).",
                                       in.replace[k] ? "Replace" : "Keep", int(i) * 4 + k);
@@ -776,6 +1016,17 @@ int receiveRows(PortPauseRow* out, int max) {
         any |= in.replace[k];
         running |= in.replace[k] && in.release == PORT_GAME_ID[3];
       }
+    }
+    if (!sReceive.resume.empty()) {
+      // where you stopped on the other device: a choice of its own, or why not
+      const bool usable = resumeUsable();
+      out[n++] = portPauseRow("Continue where you stopped",
+                              sReceive.resumeWhy != RESUME_OK ? kResumeWhy[sReceive.resumeWhy]
+                              : !usable                       ? "Where you stopped comes with its save file: replace that file too."
+                              : resumeHere()                  ? "Replaces where this device would continue."
+                                                              : "Continue in the launcher picks up there.",
+                              usable ? (sReceive.takeResume ? "Yes" : "No") : nullptr, kResume,
+                              usable ? 0 : PORT_PAUSE_ROW_DIM);
     }
     const bool locked = running && !portRestartSupported();
     out[n++] = portPauseRow(running ? "Replace them and restart" : "Replace them",
@@ -847,7 +1098,17 @@ const char* receiveAct(int id, int dir) {
   }
   case kCancel:
     sReceive.files.clear();
+    sReceive.resume.clear();
     sReceive.state = 0;
+    return nullptr;
+  case kResume:
+    if (sReceive.resumeWhy != RESUME_OK) {
+      return kResumeWhy[sReceive.resumeWhy];
+    }
+    if (!resumeUsable()) {
+      return "Where you stopped comes with its save file: replace that file too.";
+    }
+    sReceive.takeResume = !sReceive.takeResume;
     return nullptr;
   default:
     return nullptr;
@@ -889,12 +1150,16 @@ void testOverlay(int) {
         in.replace[k] = std::strchr(which != nullptr ? which : "1234", '1' + k) != nullptr;
       }
     }
+    if (const char* take = SDL_getenv("TTYD_SAVE_RECEIVE_RESUME")) { // (1: take where you stopped, 0: don't)
+      sReceive.takeResume = take[0] == '1';
+    }
     applyChosen(1);
   }
 }
 
 struct SaveTransferSettings {
   SaveTransferSettings() {
+    sSendResume = portSettingsDeclare("send_resume", 1, 0, 1); // (its row: play_together.cpp)
     portSettingsAddSection("Saves", "Send saves to another device", nullptr, 0, sendSection,
                            "transfer move phone qr code network wifi share send gci memory card");
     portSettingsAddSection("Saves", "Receive saves", nullptr, 0, receiveSection,

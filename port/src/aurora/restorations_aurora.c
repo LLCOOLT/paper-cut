@@ -54,7 +54,7 @@ static void frogs(void) {
     static int sWas = -1, sLang = -1;
     int* v = portSettingsDeclare("pg_jp_hooktail_frogs", 0, 0, 1);
     const int now = v != NULL && *v != 0 && PORT_GAME_ID[3] != 'J';
-    const int lang = portTrLanguage() * 2 + (portStateSyncLinked() || portReplayActive());
+    const int lang = portTrLanguage() * 2 + (portStateSyncOn() || portReplayActive());
     size_t i;
     if (now == sWas && (!now || lang == sLang)) {
         return;

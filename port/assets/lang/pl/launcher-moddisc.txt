@@ -1,10 +1,10 @@
-# A modded disc on the launcher's Play tab (port/settings/launcher_ui.cpp: its gameplay changes don't run), in Polski: an English line, then its translation, then a blank line.
+# A modded disc on the launcher's Play tab (port/settings/launcher_ui.cpp: its code changes don't run), in Polski: an English line, then its translation, then a blank line.
 
-This disc is modded. Its gameplay changes can't run in Paper Cut; its text, art, music and maps can.
-Ta płyta jest zmodyfikowana. Zmiany w rozgrywce nie działają w Paper Cut; teksty, grafika, muzyka i mapy tak.
+This disc is modded. Its text, art, music and maps play, but its code changes don't run.
+Ta płyta jest zmodyfikowana. Teksty, grafika, muzyka i mapy działają, ale zmiany w kodzie nie.
 
-Make it a mod: keeps those as a mod for your own disc. Play anyway: plays this disc as it is. Either way, the gameplay changes stay out.
-Zrób z niej moda: zachowuje je jako mod do twojej płyty. Graj mimo to: uruchamia tę płytę bez zmian. Tak czy inaczej, zmiany w rozgrywce zostają poza grą.
+Make it a mod: keeps its files and brings in its data changes (enemy stats, items, shops, scripts) and the code tweaks Paper Cut knows; what can't apply is listed on the mod's card. Play anyway: plays this disc's files, not its code changes.
+Zrób z niej moda: zachowuje jej pliki i przenosi zmiany w danych (statystyki wrogów, przedmioty, sklepy, skrypty) oraz poprawki kodu, które zna Paper Cut; to, czego nie da się zastosować, jest na karcie moda. Graj mimo to: uruchamia pliki tej płyty, bez zmian w kodzie.
 
 Make it a mod
 Zrób z niej moda

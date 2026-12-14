@@ -47,6 +47,7 @@
 #include "mario/mario.h"
 #include "mario/mariost.h"
 #include "port/cardsave_pc.h"
+#include "port/area_maps.h"
 #include "port/statesync.h"
 #include "port/special_places.h"
 #include "port/practice.h"
@@ -110,7 +111,41 @@ static int safe(void) {
 #ifdef TTYD_BACKEND_AURORA
            !portExhibitionRoom() &&
 #endif
+           !portGlitzMatchPending() && /* (a match booked, its guard on his way: port/resume.h) */
            gp->saveSlot >= 0 && gp->saveSlot < 4;
+}
+
+int portGlitzMatchPending(void) {
+    return gp != NULL && swGet(GSWF_TOU_MATCH_RESERVED);
+}
+
+/* The booking is one whose guard walks in to fetch Mario (evt_gardman, through the door): a locker room's, minor
+   league tou_10, major league tou_08, the champion's tou_07. Not the title match's once its guard came: from tou_11
+   through the restroom and tou_04's toilet to tou_08's stall (story 157, STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK)
+   the flag waits for tou_03's ring, whose evt_match needs it (0 runs the spectators' evt_watch_match: no Rawk
+   Hawk, the story stuck; the 48d_rawk_hawk row) */
+static int glitzGuardRoom(void) {
+    const char* map = gp->currentMapName;
+    if (strcmp(map, "tou_10") != 0 && strcmp(map, "tou_08") != 0 && strcmp(map, "tou_07") != 0) {
+        return 0;
+    }
+    return swStoryPeek() != STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK;
+}
+
+void portGlitzMatchPendingDrop(void) {
+    if (!portGlitzMatchPending()) {
+        return;
+    }
+    if (!glitzGuardRoom()) {
+        printf("[autosave] a file loaded with a Glitz Pit match booked in %s, story %d: its guard came already, the "
+               "booking kept\n",
+               gp->currentMapName, (int)swStoryPeek());
+        fflush(stdout);
+        return;
+    }
+    swClear(GSWF_TOU_MATCH_RESERVED);
+    printf("[autosave] a file loaded with a Glitz Pit match booked and no guard coming: the booking dropped\n");
+    fflush(stdout);
 }
 
 /* the modes' own progress, kept as it is made (Aurora: their files; each writes only a new deepest floor, by
@@ -129,8 +164,19 @@ static void modesFrame(void) {
 /* once a retrace (vi_aurora.c, the headless vi_pc.c), after quick resume's */
 void portAutosaveFrame(void) {
     static const unsigned long long kGap[] = {0, 0, 2 * 60000, 5 * 60000, 10 * 60000};
+    static int sLoading = 1;
     const unsigned long long now = nowMs();
     const int on = portAutosaveOn();
+    /* a file's first frame in the field after the title, the file select or a Game Over: a save made with a Glitz
+       Pit match booked (by 0.6.0's autosave or quick resume) loads with no guard coming; the booking dropped */
+    if (gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq()) {
+        if (sLoading) {
+            sLoading = 0;
+            portGlitzMatchPendingDrop();
+        }
+    } else if (gp == NULL || (seqGetSeq() != SEQ_MAP_CHANGE && seqGetSeq() != SEQ_BATTLE && seqGetSeq() != SEQ_GAME)) {
+        sLoading = 1;
+    }
     if (sWriting) {
         /* the game's card manager writes it over the next frames */
         if (!cardIsExec()) {
@@ -163,7 +209,7 @@ void portAutosaveFrame(void) {
         sRoom[sizeof(sRoom) - 1] = '\0';
     }
     if (!sPending || !safe() || cardIsExec() ||
-        portCardSnapshotHeld() != NULL) { /* (in the background, a boat ...: saved once he's back, cardmgr.c) */
+        portCardSnapshotHeld() != NULL) { /* (a plane, a pipe, a jump ...: saved once he lands, cardmgr.c) */
         return;
     }
     if (
@@ -178,13 +224,17 @@ void portAutosaveFrame(void) {
         sPending = 0;
         return;
     }
-    if (sLastSave != 0 && now - sLastSave < kGap[*sMode]) {
+    if (strncmp(sRoom, "jon_", 4) != 0 && sLastSave != 0 && now - sLastSave < kGap[*sMode]) {
         sPending = 0; /* too soon: the next room change tries again */
         return;
     }
     sPending = 0;
     if (portCardSnapshot(sImage) && portCardLoadSlotImage(gp->saveSlot, sImage)) {
         cardCopy(gp->saveSlot, gp->saveSlot);
+        /* the file's area maps as of this save (the file select's load reads them: a Save Block's save writes
+           them, a copy onto itself didn't, so a load after autosaves forgot the rooms seen since the last Save
+           Block, Fast travel's places with them; a player's report, 0.6.0 Android) */
+        portAreaMapsCardWrite(gp->saveSlot);
         sWriting = 1;
         sLastSave = now != 0 ? now : 1;
         if (strncmp(sRoom, "jon_", 4) == 0) {

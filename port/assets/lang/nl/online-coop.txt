@@ -30,3 +30,4 @@ Meedoen met het spel van %s...
 
 %s went to another room: close the menu to follow.
 %s ging naar een andere kamer: sluit het menu om te volgen.
+

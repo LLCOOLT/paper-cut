@@ -81,8 +81,8 @@ Updated %s
 For %s
 たいしょう：%s
 
-Browse (Experimental)
-さがす（じっけんてき）
+Browse
+さがす
 
 a language pack
 げんごパック

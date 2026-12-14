@@ -1,7 +1,7 @@
 # postgame-extra: Paper Cut's own menus in Português do Brasil (see ../pt-br.txt)
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-Depois que Bonetail cair, Whacka espera no fundo do Pit of 100 Trials para uma luta só dele. Cada vitória dá um Whacka Bump, e depois da primeira o Whacka de Keelhaul Key nunca fica sem bumps.
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+Depois que Bonetail cair e o Whacka de Keelhaul Key tiver dado seu último bump, Whacka espera no fundo do Pit of 100 Trials para uma luta só dele. Cada vitória dá um Whacka Bump.
 
 Whacka has been beaten in the Pit on this file.
 Whacka foi derrotado no Pit neste save.
@@ -96,8 +96,8 @@ Este save tem a Medalha de Ouro.
 Whacka in the Pit
 Whacka no Pit
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-Depois que Bonetail cair, Whacka espera no 100º andar do Pit of 100 Trials para uma luta só dele; um Whacka Bump a cada vitória. Não online.
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+Depois que Bonetail cair e o Whacka de Keelhaul Key tiver ido embora, Whacka espera no 100º andar do Pit of 100 Trials; um Whacka Bump a cada vitória. Não online.
 
 Gold Medal
 Medalha de Ouro
@@ -162,8 +162,8 @@ A música das batalhas comuns daqui, das próprias faixas de batalha do disco. U
 Whacka
 Whacka
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-É o Whacka! Ele veio lá de cima até aqui?<p>Max HP: 150, Ataque: 5 e Defesa: 1.<p>Ele dá cabeçadas, faz o andar inteiro tremer e, quando está ferido, belisca os próprios bumps!<p>Bata forte antes que ele coma de novo, Mario!<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+É o Whacka! Ele veio lá de cima até aqui?<p>Max HP: 108, Ataque: 10 e Defesa: 1.<p>Ele dá cabeçadas, faz o andar inteiro tremer e, uma vez por luta, belisca um dos próprios bumps!<p>Bata forte e acabe logo com isso, Mario!<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 Whacka! Você veio até lá embaixo? Whacka seguiu os bumps na rocha.<p>Whacka é forte aqui embaixo. Quer ver? Quer lutar com Whacka?<o>

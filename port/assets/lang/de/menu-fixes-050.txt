@@ -36,6 +36,9 @@ Das ist %s, die der Port nicht spielt.
 This isn't a disc image of Paper Mario: The Thousand-Year Door that can be read.
 Das ist kein lesbares Disc-Abbild von Paper Mario: Die Legende vom Äonentor.
 
+90 Hz
+90 Hz
+
 120 Hz
 120 Hz
 

@@ -41,3 +41,7 @@ Found %s for %s.
 
 DeathLink: another player fell, and so do you.
 デスリンク：他のプレイヤーが倒れたので、あなたも倒れます。
+
+Found %s (Paper Mario 64).
+%sを見つけた（ペーパーマリオ64）。
+

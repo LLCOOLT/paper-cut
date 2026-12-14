@@ -4,6 +4,9 @@
 Partner wheel
 Partnerwiel
 
+Partner wheel (hold)
+Partnerwiel (vasthouden)
+
 Hold Partner quick-swap ({SWAP}, or the on-screen swap button) for a ring of your partners; point at one with a stick, the movement keys, the mouse or your finger, and let go. A quick tap still swaps to the next one (with Partner quick-swap on).
 Houd Snel partner wisselen ({SWAP}, of de wisselknop op het scherm) vast voor een ring met je partners; wijs er een aan met een stick, de bewegingstoetsen, de muis of je vinger, en laat los. Een korte tik wisselt nog steeds naar de volgende (met Snel partner wisselen aan).
 

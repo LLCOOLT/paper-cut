@@ -65,3 +65,12 @@ Direct3D 12
 
 Direct3D 11
 Direct3D 11
+
+Every graphics API is tried again from the next start.
+次回の起動から、すべてのグラフィックAPIをもう一度ためします。
+
+Passed over: %s. It closed the game while it started, so another one is used (for 30 days, or until a new version).
+見送り：%s。起動中にゲームが閉じたため、別のものを使います（30日間、または新しいバージョンまで）。
+
+Try it again
+もう一度ためす

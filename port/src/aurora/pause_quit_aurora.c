@@ -11,8 +11,8 @@
  * close does (port/include/port/quit.h), once the memory card is idle. The cursor starts on Stay when there is
  * unsaved progress, else on Back to the launcher ("That's where it should be").
  *
- * On iOS and Android (apps there don't close themselves) the page has no Quit row, and asks "Back to the
- * launcher?" (toLauncher below). Not on the web, nor on the second screen's copy of the menu. In a replay's
+ * On iOS (Apple's apps don't close themselves) the page has no Quit row, and asks "Back to the launcher?"
+ * (toLauncher below); Android has Quit, as the handhelds (AYN Thor, Odin) have no other way out with a controller. Not on the web, nor on the second screen's copy of the menu. In a replay's
  * playback the rows are there (the menu as recorded) but each says "Not during a replay."
  *
  * Tests: $TTYD_PAUSE_QUIT=1 presses Quit once the page is up (a row: the menu opened on the tab, its page shown,
@@ -58,10 +58,11 @@ static const char* sWhy; /* why a row was refused (English), shown in the help b
 static int sHelpN;
 static char sHelp[512];
 
-/* iOS and Android: an app doesn't close itself, so the page has Back to the launcher and Stay only.
-   $TTYD_QUIT_TO_LAUNCHER=1 does so on a desktop (tests: the phone's page in a touch build) */
+/* iOS: an app doesn't close itself, so the page has Back to the launcher and Stay only (Android has Quit: the
+   activity finishes, android_pc.c's portAndroidFinish). $TTYD_QUIT_TO_LAUNCHER=1 does so on a desktop (tests:
+   the phone's page in a touch build) */
 static int toLauncher(void) {
-#if defined(__ANDROID__) || (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
+#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
     return 1;
 #else
     static int sEnv = -1;

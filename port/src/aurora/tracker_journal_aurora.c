@@ -2,14 +2,17 @@
  * after the game's own entries. The first pages count the places per area (found of all, and how many can be
  * reached now); then each area's places, one row each: found (grey), reachable now (green) or not yet (red).
  * A switches what is listed (every place, the ones reachable now, the ones not found yet), L and R (or the
- * stick) turn the pages, B goes back. The second screen's menu is the game's own pause menu, so it has the
- * same entry.
+ * stick left and right) turn the pages, B goes back. Up and down (or the pointer: a hover, a click or a tap) move
+ * the hand over the places: the help box then says why one is reachable, what the seed's logic counted on
+ * ("Reachable with: Yoshi, Super Hammer.", a trick as a trick; port/include/port/rando_tracker.h's
+ * portTrackerPlaceWhy). The second screen's menu is the game's own pause menu, so it has the same entry.
  *
  * Draw-only: it reads the game's flags and pouch through the tracker, never changes them, and keeps the game's
  * random numbers as they were (the font takes two a letter). Only there while a seed is tracked. */
 #include "port/ui_kit.h"
 #include "port/text_fit.h"
 #include "port/text_scale.h"
+#include "port/menu_tap.h"
 #include "port/pause_settings.h"
 #include "port/platform.h"
 #include "port/rando_tracker.h"
@@ -31,6 +34,8 @@
 #define BOOK_DY 130.0f
 static const float kPageX[2] = {20.0f, 250.0f};
 #define PAGE_W 186.0f
+/* the air between a place's name and its status ("Shine Sprite 1Can reach": 8 left them touching) */
+#define NAME_AIR (14.0f * sGrow)
 #define ROW_TOP 22.0f
 /* (Large text and a phone's floor, port/include/port/text_scale.h: bigger letters, taller rows, fewer a page;
    taken when the book is built) */
@@ -49,6 +54,7 @@ typedef struct Row {
     char value[24];
     int heading;
     int state; /* PORT_TRACKER_*, or -1: plain ink */
+    int area, place; /* a place's row: its area and index (portTrackerPlace*), else -1 */
 } Row;
 
 typedef struct Page {
@@ -70,6 +76,7 @@ static Page* newPage(const char* heading) {
     snprintf(p->rows[0].label, sizeof(p->rows[0].label), "%s", heading);
     p->rows[0].heading = 1;
     p->rows[0].state = -1;
+    p->rows[0].area = p->rows[0].place = -1;
     p->count = 1;
     return p;
 }
@@ -95,6 +102,17 @@ static Page* row(Page* p, const char* heading, const char* label, const char* va
     snprintf(r->label, sizeof(r->label), "%s", label);
     snprintf(r->value, sizeof(r->value), "%s", value);
     r->state = state;
+    r->area = r->place = -1;
+    return p;
+}
+
+/* a place's row: as row(), knowing its place */
+static Page* placeRow(Page* p, const char* heading, int area, int i, const char* value, int state) {
+    p = row(p, heading, portTrackerPlaceName(area, i), value, state);
+    if (p != NULL) {
+        p->rows[p->count - 1].area = area;
+        p->rows[p->count - 1].place = i;
+    }
     return p;
 }
 
@@ -173,7 +191,7 @@ static void build(void) {
                 p = newPage(shownName(ar->name));
                 any = 1;
             }
-            p = row(p, shownName(ar->name), portTrackerPlaceName(a, i), value, state);
+            p = placeRow(p, shownName(ar->name), a, i, value, state);
         }
     }
     if (sPageCount % 2 != 0) {
@@ -183,6 +201,85 @@ static void build(void) {
 
 static int spreads(void) {
     return (sPageCount + 1) / 2;
+}
+
+/* --- the hand: the spread's place rows, left page then right, numbered from 0 --- */
+static int sCursor = -1; /* -1: no place row on this spread */
+static f32 sBookX, sBookY;
+static int sBookSeen;
+
+static int placeRows(int spread, const Row** rows, int* side, int* at, int max) {
+    int n = 0, s, i;
+    for (s = 0; s < 2; s++) {
+        const int pg = spread * 2 + s;
+        if (pg >= sPageCount) {
+            break;
+        }
+        for (i = 0; i < sPages[pg].count; i++) {
+            const Row* r = &sPages[pg].rows[i];
+            if (r->area < 0 || n >= max) {
+                continue;
+            }
+            if (rows != NULL) {
+                rows[n] = r;
+            }
+            if (side != NULL) {
+                side[n] = s;
+            }
+            if (at != NULL) {
+                at[n] = i;
+            }
+            n++;
+        }
+    }
+    return n;
+}
+
+/* the hand on the spread shown: its first place row (last: come back from the next spread), or none */
+static void cursorReset(int last) {
+    const int n = placeRows(sSpread, NULL, NULL, NULL, ROWS * 2);
+    sCursor = n == 0 ? -1 : last ? n - 1 : 0;
+}
+
+/* the place under the hand, or NULL */
+static const Row* cursorRow(void) {
+    const Row* rows[ROWS * 2];
+    const int n = placeRows(sSpread, rows, NULL, NULL, ROWS * 2);
+    return sCursor >= 0 && sCursor < n ? rows[sCursor] : NULL;
+}
+
+/* the pointer over a page's place rows: the row under it gets the hand */
+static void pointer(void) {
+    const Row* rows[ROWS * 2];
+    int side[ROWS * 2], at[ROWS * 2];
+    const int n = placeRows(sSpread, rows, side, at, ROWS * 2);
+    int s;
+    if (!sBookSeen || n == 0) {
+        return;
+    }
+    for (s = 0; s < 2; s++) {
+        f32 rowY[ROWS];
+        int index[ROWS], count = 0, k, cur = -1, confirm = 0, picked;
+        for (k = 0; k < n && count < ROWS; k++) {
+            if (side[k] != s) {
+                continue;
+            }
+            if (k == sCursor) {
+                cur = count;
+            }
+            rowY[count] = sBookY - ROW_TOP - ROW_H * (f32)at[k] - 7.0f;
+            index[count++] = k;
+        }
+        if (count == 0) {
+            continue;
+        }
+        picked = portMenuPickRow(count, rowY, sBookX + kPageX[s] - 10.0f, sBookX + kPageX[s] + PAGE_W + 6.0f,
+                                 rowY[count - 1] - ROW_H / 2.0f, rowY[0] + ROW_H / 2.0f, cur, &confirm, "tracker");
+        if (picked >= 0 && picked < count && index[picked] != sCursor) {
+            sCursor = index[picked];
+            psndSFXOn(SFX_NAME_WORD(0x20005));
+        }
+    }
 }
 
 /* --- the entry --- */
@@ -198,11 +295,19 @@ void portTrackerJournalOpen(struct WindowWork* wp) {
     if (sSpread >= spreads()) {
         sSpread = 0;
     }
+    cursorReset(0);
 }
 
 static void help(WindowWork* wp) {
     static char sTag[64];
-    snprintf(sTag, sizeof(sTag), "pc_menu_tracker_page_%d_%d", sShow, sSpread);
+    const Row* r = cursorRow();
+    if (r != NULL && portTrackerHasLogic()) {
+        /* (why: its text once worked out; the tag changes as it lands, so the box takes it) */
+        snprintf(sTag, sizeof(sTag), "pc_menu_tracker_why_%d_%d_%d", r->area, r->place,
+                 portTrackerPlaceWhy(r->area, r->place, 1) != NULL);
+    } else {
+        snprintf(sTag, sizeof(sTag), "pc_menu_tracker_page_%d_%d", sShow, sSpread);
+    }
     winMsgEntry(wp, 0, sTag, NULL);
 }
 
@@ -220,21 +325,37 @@ int portTrackerJournalMain(struct WindowWork* wp) {
         sOpen = 0;
         return -1;
     }
+    pointer();
     if (wp->buttonTrg & PAD_BUTTON_A) {
         sShow = (sShow + 1) % SHOW_COUNT;
         build();
         if (sSpread >= spreads()) {
             sSpread = spreads() - 1;
         }
+        cursorReset(0);
         psndSFXOn(SFX_NAME_WORD(0x20012));
-    } else if ((wp->buttonRep & PAD_TRIGGER_R) || (wp->dirRep & DEMO_STICK_RIGHT)) {
+    } else if (((wp->buttonTrg | wp->buttonRep) & PAD_TRIGGER_R) || (wp->dirRep & DEMO_STICK_RIGHT)) {
         if (sSpread + 1 < n) {
             sSpread++;
+            cursorReset(0);
             psndSFXOn(SFX_NAME_WORD(0x20035));
         }
-    } else if ((wp->buttonRep & PAD_TRIGGER_L) || (wp->dirRep & DEMO_STICK_LEFT)) {
+    } else if (((wp->buttonTrg | wp->buttonRep) & PAD_TRIGGER_L) || (wp->dirRep & DEMO_STICK_LEFT)) {
         if (sSpread > 0) {
             sSpread--;
+            cursorReset(0);
+            psndSFXOn(SFX_NAME_WORD(0x20035));
+        }
+    } else if (wp->dirRep & (DEMO_STICK_UP | DEMO_STICK_DOWN)) {
+        /* the hand down the spread's places, on to the next spread's (up: back to the one before) */
+        const int rows = placeRows(sSpread, NULL, NULL, NULL, ROWS * 2);
+        const int down = (wp->dirRep & DEMO_STICK_DOWN) != 0;
+        if (rows > 0 && (down ? sCursor + 1 < rows : sCursor > 0)) {
+            sCursor += down ? 1 : -1;
+            psndSFXOn(SFX_NAME_WORD(0x20005));
+        } else if (down ? sSpread + 1 < n : sSpread > 0) {
+            sSpread += down ? 1 : -1;
+            cursorReset(!down);
             psndSFXOn(SFX_NAME_WORD(0x20035));
         }
     }
@@ -277,8 +398,8 @@ static f32 labelScale(const Page* p, f32 s) {
         const Row* r = &p->rows[i];
         const f32 vw = r->value[0] != '\0' ? (f32)FontGetMessageWidth(r->value) * 0.62f * sGrow : 0.0f;
         const f32 full = (f32)FontGetMessageWidth(r->label);
-        if (!r->heading && full > 0.0f && full * s > PAGE_W - vw - 8.0f) {
-            s = (PAGE_W - vw - 8.0f) / full;
+        if (!r->heading && full > 0.0f && full * s > PAGE_W - vw - NAME_AIR) {
+            s = (PAGE_W - vw - NAME_AIR) / full;
         }
     }
     return s < 0.48f ? 0.48f : s;
@@ -298,7 +419,7 @@ static void pageDisp(const Page* p, f32 x, f32 y, f32 ls) {
         {
             const f32 vs = 0.62f * sGrow;
             const f32 vw = r->value[0] != '\0' ? (f32)FontGetMessageWidth(r->value) * vs : 0.0f;
-            textAt(x, ry, ls, PAGE_W - vw - 8.0f, ink, r->label);
+            textAt(x, ry, ls, PAGE_W - vw - NAME_AIR, ink, r->label);
             if (r->value[0] != '\0') {
                 textAt(x + PAGE_W - vw, ry, vs, PAGE_W, ink, r->value);
             }
@@ -315,6 +436,9 @@ void portTrackerJournalDisp(struct WindowWork* wp, float x, float y) {
     const u32 seed = portRandState(); /* (the font's random numbers: as they were) */
     char buf[32];
     int side;
+    sBookX = bx;
+    sBookY = by;
+    sBookSeen = 1;
     winBookGX(wp, 1, bx, by);
     winKirinukiGX(wp, 0, bx - 110.0f, by - 160.0f, 100.0f, 70.0f);
     centredText(bx - 60.0f, by - 166.0f, 0.75f, 88.0f, black, portTrGame("Tracker"));
@@ -333,6 +457,14 @@ void portTrackerJournalDisp(struct WindowWork* wp, float x, float y) {
             if (at < sPageCount) {
                 pageDisp(&sPages[at], bx + kPageX[side], by, ls);
             }
+        }
+    }
+    {
+        /* the hand at the place row it is on */
+        int sides[ROWS * 2], rowAt[ROWS * 2];
+        const int rows = placeRows(sSpread, NULL, sides, rowAt, ROWS * 2);
+        if (sCursor >= 0 && sCursor < rows) {
+            portUiCursor(bx + kPageX[sides[sCursor]] - 10.0f, by - ROW_TOP - ROW_H * (f32)rowAt[sCursor] - 7.0f - ROW_H);
         }
     }
     if (sSpread > 0) {
@@ -357,12 +489,23 @@ const char* portTrackerJournalMsg(const char* tag) {
     if (strncmp(tag, "pc_menu_tracker", 15) != 0) {
         return NULL;
     }
+    if (strncmp(tag, "pc_menu_tracker_why_", 20) == 0) {
+        /* the place under the hand: why it can be reached (a moment while that is worked out) */
+        int area = -1, place = -1;
+        const char* why = NULL;
+        if (sscanf(tag + 20, "%d_%d", &area, &place) == 2) {
+            why = portTrackerPlaceWhy(area, place, 1);
+        }
+        portPauseWrap(why != NULL ? why : portTrGame("Working out why..."), sHelp, sizeof(sHelp));
+        return sHelp;
+    }
     if (strcmp(tag, "pc_menu_tracker") == 0) {
         portPauseWrap(portTrGame("The randomizer's places: found, reachable now, or not yet."), sHelp,
                       sizeof(sHelp));
         return sHelp;
     }
-    portPauseWrap(portTrGame("{L}{R}: turn the page. {A}: every place, the ones reachable now, the ones not found yet."),
+    portPauseWrap(portTrGame("{L}{R}: turn the page. {A}: every place, the ones reachable now, the ones not found yet. "
+                             "Up and down: why a place can be reached."),
                   sHelp, sizeof(sHelp));
     return sHelp;
 }

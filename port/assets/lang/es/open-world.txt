@@ -21,6 +21,21 @@ Esta partida: mundo abierto de Paper Cut, semilla %s
 A partner who joins Mario's party.
 Un compañero que se une al equipo de Mario.
 
+10 Coins
+10 monedas
+
+Ten coins for Mario's wallet.
+Diez monedas para Mario.
+
+%s Pack
+Lote de %s
+
+The Courage Shells Plenn T. asked for.
+Lo que el tendero pidió en su encargo.
+
+The Battle Trunks Jolene asked for.
+Lo que Jolene pidió en su encargo.
+
 Paper Mode
 Modo Papel
 

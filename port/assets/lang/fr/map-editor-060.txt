@@ -12,14 +12,14 @@ Clic : placer ou choisir. Espace : placer. N : type suivant. [ / ] : choisir. Gl
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 Clic : placer ou choisir. Glisser : déplacer. Glisser du bouton droit : regarder. WASD : voler. N : type suivant. Tab : tester. Échap : enregistrer et fermer. F1 : toutes les commandes.
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok} : placer. {north} : type suivant. LB / RB : choisir. LB+RB : déplacer ici. Back : tester. Start : le panneau. {back} : enregistrer et fermer.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok} : placer. {north} : type suivant. {LB} / {RB} : choisir. {LB}+{RB} : déplacer ici. {VIEW} : tester. {MENU} : le panneau. {back} : enregistrer et fermer.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.
 Touchez : placer ou choisir. Glissez un élément : le déplacer. Glissez la salle : regarder. Deux doigts : voler. Aide : toutes les commandes.
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok} : placer. {north} : type suivant. LB / RB : choisir. Croix : décaler. R3 : tourner. L3 : au sol. LB+RB : déplacer ici. {third} : retirer. LB+{east} / LB+{north} : annuler / rétablir. Back : tester. Start : le panneau. {back} : enregistrer et fermer.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok} : placer. {north} : type suivant. {LB} / {RB} : choisir. Croix : décaler. R3 : tourner. L3 : au sol. {LB}+{RB} : déplacer ici. {third} : retirer. {LB}+{east} / {LB}+{north} : annuler / rétablir. {VIEW} : tester. {MENU} : le panneau. {back} : enregistrer et fermer.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). The panel's buttons do the rest.
 Touchez : placer ou choisir. Glissez un élément : le déplacer. Glissez la salle : regarder. Deux doigts : voler (pincer : avancer et reculer). Les boutons du panneau font le reste.

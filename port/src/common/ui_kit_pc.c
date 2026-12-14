@@ -1,6 +1,7 @@
 /* Paper Cut's UI in the game's own look: windows, notices and text (port/include/port/ui_kit.h).
  * Built from winmgr.c (its windows' frame, title tab, open/close and sounds) and win_main.c's font calls. */
 #include "port/ui_kit.h"
+#include "port/members.h" /* portMemberEngine: the wheel's Luigi's partners' hosts */
 #include "port/font_ext.h" /* portTextLead: the game's text a letter at a time */
 #include "port/button_markup.h"
 #include "port/hud.h"
@@ -8,7 +9,9 @@
 #include "port/platform.h"
 #include "port/pm64.h"
 #include "port/spm.h" /* a Pixl's picture (portSpmPixlIconForce) */
+#include "port/superluigi.h"
 #include "port/port_text.h"
+#include "port/player_menu.h" /* the Start menu up: no notice over its tabs */
 #include "port/scene_skip.h" /* the skip's shade (portUiShadePass) */
 #include "port/text_fit.h"
 #include "port/wheel_preview.h" /* a partner's model (portUiPostModel) */
@@ -36,6 +39,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "port/registry_full.h"
 
 extern float gPortWidescreenEdgeScale; /* include/wide_x.h */
 
@@ -45,6 +49,7 @@ extern float gPortWidescreenEdgeScale; /* include/wide_x.h */
    + i Pixl i's) */
 #define UI_ICON_OWN_TAG 31
 #define UI_ICON_PIXL_TAG 32
+#define UI_ICON_LUIGI_TAG 64
 
 #ifndef TTYD_BACKEND_AURORA
 /* (the headless build has no button pictures or translations: its text as it is) */
@@ -500,6 +505,28 @@ int portUiPadIcon(int button, int pressed) {
     return (int)BattleACGetButtonIcon(button, pressed); /* (the battle prompts' pictures) */
 }
 
+int portUiHudIcon(int which) {
+    /* (statuswindow.c's alwaysDt: Mario's face, the red HP banner, the FP flower, the orange FP banner) */
+    switch (which) {
+        case PORT_UI_HUD_MARIO:
+            return ICON_1A3;
+        case PORT_UI_HUD_HP:
+            return ICON_1D0;
+        case PORT_UI_HUD_FP_ICON:
+            return ICON_1B1;
+        case PORT_UI_HUD_FP:
+            return ICON_1D1;
+        default:
+            return -1;
+    }
+}
+
+int portUiHudPartnerIcon(int partner) {
+    /* (statuswindow.c's party_icon, by the party's ids) */
+    static const int kFaces[8] = {-1, ICON_1A4, ICON_1A5, ICON_1A6, ICON_1A7, ICON_1AE, ICON_1AF, ICON_1B0};
+    return partner >= 1 && partner <= 7 ? kFaces[partner] : -1;
+}
+
 int portUiPartnerIcon(int partner) {
     /* the battle menu's partner faces (battle_seq_command.c), by the party's ids (1 Goombella .. 7 Ms. Mowz) */
     static const int kFaces[8] = {-1, ICON_155, ICON_156, ICON_157, ICON_158, ICON_15F, ICON_160, ICON_161};
@@ -512,6 +539,10 @@ int portUiPartnerIcon(int partner) {
             return -1;
         }
         return kFaces[host] | (p << UI_ICON_PM64_SHIFT);
+    }
+    if (partner > LUIGI_WHEEL_BASE && partner < LUIGI_WHEEL_BASE + PORT_SL_FRIENDS) {
+        const int id = partner - LUIGI_WHEEL_BASE, host = portMemberEngine(portMemberOfLuigi(id)); /* (his engine) */
+        return host >= 1 && host <= 7 ? kFaces[host] | ((UI_ICON_LUIGI_TAG + id) << UI_ICON_PM64_SHIFT) : -1;
     }
     if (partner > PORT_PIXL_WHEEL_BASE && partner <= PORT_PIXL_WHEEL_BASE + PORT_SPM_PIXLS) {
         /* a Super Paper Mario Pixl (the wheel's ids): its host's picture drawn as the Pixl's own from the linked
@@ -1182,6 +1213,9 @@ typedef struct UiGroup {
     float noticeTop, noticeX;
     int noticeTopSet;
     unsigned noticeTopFrame;
+    /* opened while player 1's Start menu was up: the player's own doing there (a state saved or loaded, a
+       screenshot, "Where am I?"), shown over the menu; one from before it opened (the field's ambient notes) waits */
+    int menuBorn;
 } UiGroup;
 
 static unsigned sKitFrames; /* portUiKitFrame's count */
@@ -1295,6 +1329,18 @@ void portUiPostNoticeIcon(const char* id, int at, int flags, int icon, const cha
         it->flags = (unsigned short)flags;
         it->icon = icon;
         it->scale = 0.8f;
+        setText(it, flags, text);
+    }
+}
+
+void portUiPostNoticeTint(const char* id, int at, int flags, unsigned rgba, const char* text) {
+    UiItem* it = post(id, KIND_NOTICE);
+    if (it != NULL) {
+        it->at = (unsigned char)at;
+        it->flags = (unsigned short)flags;
+        it->icon = -1;
+        it->scale = 0.8f;
+        it->rgba = rgba; /* (the window's tint: drawNotice) */
         setText(it, flags, text);
     }
 }
@@ -1769,10 +1815,15 @@ static void autosFrame(void) {
 static void iconAt(float x, float y, int icon, float scale, u8 alpha) {
     const int tag = icon >> UI_ICON_PM64_SHIFT;
     const int pm64 = tag < UI_ICON_OWN_TAG ? tag : 0; /* (portUiPartnerIcon's Paper Mario 64 partner: his face) */
-    const int pixl = tag == UI_ICON_OWN_TAG ? -1 : tag > UI_ICON_PIXL_TAG ? tag - UI_ICON_PIXL_TAG : 0; /* (a Pixl's) */
+    const int pixl = tag == UI_ICON_OWN_TAG ? -1 : (tag > UI_ICON_PIXL_TAG && tag < UI_ICON_LUIGI_TAG) ? tag - UI_ICON_PIXL_TAG : 0; /* (a Pixl's) */
+    /* (a partner herself, a Pixl or a Paper Mario 64 partner: -1, never Luigi's partner worn in that place) */
+    const int luigiFriend = (tag > UI_ICON_LUIGI_TAG && tag < UI_ICON_LUIGI_TAG + PORT_SL_FRIENDS) ? tag - UI_ICON_LUIGI_TAG
+                            : tag != 0                                                            ? -1
+                                                                                                  : 0;
     u16 w = 0, h = 0;
     icon &= 0xFFFF;
     portSpmPixlIconForce(pixl);
+    portSlFriendIconForce(luigiFriend);
     iconGetWidthHight(&w, &h, icon);
     if (pm64 > 0) {
         /* (his face's quad is its own square texture's size, standing on its foot: its middle at y) */
@@ -1786,6 +1837,7 @@ static void iconAt(float x, float y, int icon, float scale, u8 alpha) {
     if (pm64 > 0) {
         portPm64IconFace(0);
     }
+    portSlFriendIconForce(0);
     portSpmPixlIconForce(0);
 }
 
@@ -1810,7 +1862,7 @@ static void noticeTitle(const UiItem* it, char* out, size_t size) {
 
 /* the most a notice's words (and icon) may take across: about half the picture, as the game's own notices and
    help boxes (the window 448 at most), so a long one breaks into lines. It was 520 at any size: on a phone (read
-   scale up to 1.6) or at 4:3 an achievement's toast and the longer notices ran across the whole picture (owner) */
+   scale up to 1.6) or at 4:3 an achievement's toast and the longer notices ran across the whole picture */
 static float noticeRoomMost(void) {
     const float half = portUiSafeHalfWidth(), most = half * 1.1f - 48.0f;
     return most > 400.0f ? 400.0f : most < 220.0f ? 220.0f : most;
@@ -1895,7 +1947,8 @@ static void drawNotice(const UiItem* it, float cx, float top, NoticeBox b, int a
     /* (a titled one: the game's list window everywhere, its tab on it) */
     const int titled = (it->flags & PORT_UI_TITLED) != 0;
     const int battle = seqGetSeq() == SEQ_BATTLE && !titled;
-    windowOpenKind(battle ? PORT_UI_WIN_ANNOUNCE : PORT_UI_WIN_MENU, x, top, b.w, b.h, PORT_UI_WHITE, age, closing);
+    windowOpenKind(battle ? PORT_UI_WIN_ANNOUNCE : PORT_UI_WIN_MENU, x, top, b.w, b.h,
+                   it->rgba != 0 ? it->rgba : PORT_UI_WHITE, age, closing); /* (a tint: portUiPostNoticeTint) */
     /* its text fades in and out with its window, both kinds (a menu's turning in empty showed a blank tilted
        card for a frame, and went as a thin tilted stroke) */
     {
@@ -2001,10 +2054,18 @@ float portUiLetterboxFoot(void) {
     return -1000.0f;
 }
 
+#define TOP_STACK_FLOOR 90.0f /* the notices stacked at the top end over this (2D units, y up): Mario's middle clear */
+/* the Start menu's tabs' row foot (win_root.c: the page starts at 160, the tabs 185 +- 20), less a gap */
+#define PORT_UI_START_MENU_TABS_FOOT 156.0f
+
 static void drawList(const UiList* l, int gone) {
     float topY = portUiTopClear(12.0f), bottomY = PORT_UI_BOTTOM;
-    int order[MAX_ITEMS], i;
+    int order[MAX_ITEMS], i, topShown = 0;
+    const int startMenu = portPlayerMenuStartMenuUp();
     noticeRoom(&topY, &bottomY);
+    if (startMenu && topY > PORT_UI_START_MENU_TABS_FOOT) {
+        topY = PORT_UI_START_MENU_TABS_FOOT; /* (under the menu's tabs, never across them) */
+    }
     drawOrder(l, order);
     for (i = 0; i < l->count; i++) {
         const UiItem* it = &l->items[order[i]];
@@ -2022,6 +2083,12 @@ static void drawList(const UiList* l, int gone) {
                     break;
                 }
 #endif
+                if (it->at == PORT_UI_AT_TOP && startMenu && (g == NULL || !g->menuBorn)) {
+                    /* (an ambient note from before player 1's Start menu opened waits while it is up: the field's
+                       "Paper Mario 64 isn't linked" lay across its tabs over the Party tab. One opened in the menu,
+                       the player's own doing, shows under the tabs: topY above) */
+                    break;
+                }
                 big.scale *= portUiReadScale();
                 it = &big;
                 b = noticeBox(it, noticeRoomMost());
@@ -2102,6 +2169,13 @@ static void drawList(const UiList* l, int gone) {
                         cx = right ? edge - b.w * 0.5f - (room > b.w ? (room - b.w) * 0.5f : 0.0f)
                                    : -edge + b.w * 0.5f + (room > b.w ? (room - b.w) * 0.5f : 0.0f);
                     }
+                    /* the top's stack keeps to the top band: a notice past it waits (not drawn this frame; its
+                       feature still posts it) till the ones over it close, the first always shown (two stacked
+                       lay mid-screen over Mario and the secret they told of) */
+                    if (topShown > 0 && top - b.h < TOP_STACK_FLOOR) {
+                        break;
+                    }
+                    topShown++;
                     topY -= b.h + 8.0f + ((it->flags & PORT_UI_TITLED) ? 16.0f : 0.0f) - dy;
                 } else if (it->at == PORT_UI_AT_BOTTOM) {
                     /* the battle's own pictures drawn after the kit, low on the stage: the partner-swap button at
@@ -2259,6 +2333,14 @@ static void drawList(const UiList* l, int gone) {
     }
 }
 
+static unsigned sOverHudFrame; /* the kit frame a full window last asked to be over the HUD (portUiKitOverHud) */
+static int sOverHudSet;
+
+void portUiKitOverHud(void) {
+    sOverHudFrame = sKitFrames;
+    sOverHudSet = 1;
+}
+
 static void kitDisp(CameraId camId, void* param) {
     const u32 seed = portRandState();
     (void)camId;
@@ -2277,6 +2359,8 @@ static void kitDisp(CameraId camId, void* param) {
 void portUiAddPoster(void (*fn)(void)) {
     if (fn != NULL && sPosterCount < MAX_POSTERS) {
         sPosters[sPosterCount++] = fn;
+    } else if (fn != NULL) {
+        portRegistryFull("the UI's posters", MAX_POSTERS);
     }
 }
 
@@ -2289,6 +2373,8 @@ static int sHeldPosterCount;
 void portUiAddHeldPoster(void (*fn)(void)) {
     if (fn != NULL && sHeldPosterCount < MAX_HELD_POSTERS) {
         sHeldPosters[sHeldPosterCount++] = fn;
+    } else if (fn != NULL) {
+        portRegistryFull("the UI's held-frame posters", MAX_HELD_POSTERS);
     }
 }
 
@@ -2448,6 +2534,7 @@ void portUiKitFrame(void) {
                 g->age = 0;
                 g->closing = 0;
                 g->noticeTopSet = 0;
+                g->menuBorn = portPlayerMenuStartMenuUp();
                 g->sound = (sCur.items[i].flags & PORT_UI_SOUND) != 0;
                 if (g->sound) {
                     portUiSfx(PORT_UI_SFX_OPEN);
@@ -2455,6 +2542,7 @@ void portUiKitFrame(void) {
             } else if (g != NULL && g->closing) {
                 g->closing = 0; /* back before it finished closing: open again */
                 g->age = 0;
+                g->menuBorn = portPlayerMenuStartMenuUp();
             } else if (g != NULL && g->age == 0 && !g->sound && (sCur.items[i].flags & PORT_UI_SOUND)) {
                 g->sound = 1; /* (a later piece of a group opening now asks for the sounds) */
                 portUiSfx(PORT_UI_SFX_OPEN);
@@ -2485,6 +2573,10 @@ void portUiKitFrame(void) {
     sKitLate = (sCur.count > 0 || sGone.count > 0) && portSceneSkipShade() > 0.0f;
 #endif
     if ((sCur.count > 0 || sGone.count > 0) && !sKitLate) {
-        dispEntry(CAMERA_2D, 905.0f, 1, kitDisp, NULL);
+        /* (over the game's HUD while a full window asks for it, portUiKitOverHud: in the 2D camera's opaque modes
+           a lower order draws later, and the battle's status icons (901), its menus and the status bar (500) stood
+           over the Battle log's window at 905) */
+        const int over = sOverHudSet && sKitFrames - sOverHudFrame <= 1u;
+        dispEntry(CAMERA_2D, over ? 40.0f : 905.0f, 1, kitDisp, NULL);
     }
 }

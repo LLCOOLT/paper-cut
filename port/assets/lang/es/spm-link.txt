@@ -9,8 +9,8 @@ Super Paper Mario
 Link your Super Paper Mario
 Vincula tu Super Paper Mario
 
-Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Your games, and Audio > Soundtrack.
-Tu propio Super Paper Mario (una carpeta extraída con Dolphin, o un archivo RVZ o WIA) para su música; una vez activado: Juegos y mods > Tus juegos, y Sonido > Banda sonora.
+Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Super Paper Mario, and Audio > Soundtrack.
+Tu propio Super Paper Mario (una carpeta extraída con Dolphin, o un archivo RVZ o WIA) para su música; una vez activado: Juegos y mods > Super Paper Mario, y Sonido > Banda sonora.
 
 Super Paper Mario's
 La de Super Paper Mario
@@ -94,25 +94,13 @@ Super Paper Mario linked.
 Super Paper Mario vinculado.
 
 
-# Super Paper Mario's heroes and Pixls (spm_heroes_pc.c, spm_pixls_pc.c; Labs spm_heroes, spm_pixls)
-
-Super Paper Mario's heroes in Play as
-Héroes de Super Paper Mario jugables
-
-Play as Mario, Luigi, Peach, Bowser or Mr. L as your own linked Super Paper Mario has them; once on: Games and mods > Your games.
-Juega como Mario, Luigi, Peach, Bowser o Mr. L tal como los tiene tu propio Super Paper Mario vinculado; después: Juegos y mods > Tus juegos.
+# Super Paper Mario's Pixls (spm_pixls_pc.c; Lab spm_pixls)
 
 Super Paper Mario's Pixls
 Píxeles de Super Paper Mario
 
-A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Your games.
-Un Píxel de tu propio Super Paper Mario vinculado flota junto a Mario, y Tippi se une a las descripciones; después: Juegos y mods > Tus juegos.
-
-Super Paper Mario hero
-Héroe de Super Paper Mario
-
-Play as this hero of your Super Paper Mario. Left and right choose.
-Juega como este héroe de tu Super Paper Mario. Izquierda y derecha para elegir.
+A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Super Paper Mario.
+Un Píxel de tu propio Super Paper Mario vinculado flota junto a Mario, y Tippi se une a las descripciones; después: Juegos y mods > Super Paper Mario.
 
 Following Pixl
 Píxel que te sigue
@@ -126,8 +114,8 @@ Este Píxel flota junto a Mario fuera de los combates. Izquierda y derecha para 
 Super Paper Mario's Pixls in battle
 Píxeles de Super Paper Mario en combate
 
-A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Your games.
-Un Píxel de tu propio Super Paper Mario vinculado lucha en lugar de un compañero, con los ataques de ese compañero; después: Juegos y mods > Tus juegos.
+A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Super Paper Mario.
+Un Píxel de tu propio Super Paper Mario vinculado lucha en lugar de un compañero, con los ataques de ese compañero; después: Juegos y mods > Super Paper Mario.
 
 Pixl in battle
 Píxel en combate
@@ -141,8 +129,8 @@ Este Píxel lucha en lugar del compañero indicado, con sus ataques. Izquierda y
 Super Paper Mario's Pixls as your partners
 Píxeles de Super Paper Mario como compañeros
 
-Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Your games.
-Un Píxel de tu propio Super Paper Mario vinculado ocupa el lugar de cada compañero, fuera y en combate, con las habilidades y los ataques del propio compañero; después: Juegos y mods > Tus juegos.
+Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Super Paper Mario.
+Un Píxel de tu propio Super Paper Mario vinculado ocupa el lugar de cada compañero, fuera y en combate, con las habilidades y los ataques del propio compañero; después: Juegos y mods > Super Paper Mario.
 
 Pixls in the partners' places
 Píxeles en lugar de los compañeros

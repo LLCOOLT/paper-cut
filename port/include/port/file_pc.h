@@ -23,8 +23,21 @@ int portRenameQuick(const char* from, const char* to);
 int portMkdir(const char* path);                  /* 0 made or already there */
 int portPathKind(const char* path);               /* 0 missing, 1 a file, 2 a folder */
 long long portFileSize(const char* path);         /* -1 when it can't be read */
+/* f closed (always): 1 when all written to it is in the file, the flush, its error flag and the close all good.
+ * A temp file is renamed over the real one only on 1: on a full disk an fwrite or fprintf "succeeds" into the
+ * buffer and only the flush or the close fails, and the rename then put an empty or cut-short file over a good
+ * one (12-13). On 0 the temp file is removed and the old file stays. Inline: no link needed. */
+static inline int portCloseWritten(FILE* f) {
+    int ok;
+    if (f == NULL) {
+        return 0;
+    }
+    ok = fflush(f) == 0 && ferror(f) == 0;
+    return fclose(f) == 0 && ok;
+}
 /* Windows: the variables that carry a path ($TTYD_USER_DIR, $TTYD_CACHE_DIR, $TTYD_LOAD_SAVE, $TTYD_DISC,
- * $TTYD_SHOT_DIR, $TTYD_DATA_DIR, $TTYD_ISO) read as UTF-8 by getenv from here on; the OS environment (what a
+ * $TTYD_SHOT_DIR, $TTYD_DATA_DIR, $TTYD_ISO, RecompLauncher's $RECOMPLAUNCHER_DATA) read as UTF-8 by getenv from
+ * here on; the OS environment (what a
  * restarted or updated Paper Cut inherits) keeps the right wide value */
 void portUtf8EnvInit(void);
 /* name=utf8 for getenv (UTF-8 on Windows too) and in the OS environment child processes inherit (the wide

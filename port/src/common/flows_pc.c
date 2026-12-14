@@ -5,8 +5,12 @@
  *                               write controller 1 every frame; a dev step never does)
  *   dev pad N attach [KIND]     a virtual SDL controller N (1-4) plugged in: xbox (default), ps, switch, deck
  *   dev pad N detach            ... switched off
+ *   dev spin N DEG F [EVERY]    test pad N's stick at full tilt turned round DEG degrees a frame for F frames,
+ *                               written to the pad every EVERY-th frame (default 1; 4: a pad that reports at 15 Hz,
+ *                               GitHub #129's handheld), then let go; a dev hold's button stays held meanwhile
  *   dev pad N KEYS F            KEYS held on it for F frames, then let go (a b x y z l r start back share,
- *                               rstick lstick the sticks pressed in,
+ *                               rstick lstick the sticks pressed in, paddle1 the right back paddle (a button of
+ *                               the player's own choosing on the Bindings page),
  *                               dup ddown dleft dright, left right up down the stick, cleft cright cup cdown
  *                               the C-stick, joined with '+'; the
  *                               GameCube's buttons as the port maps them, or south east west north: the
@@ -40,7 +44,7 @@
  *                               1 FP, 2 BP), name:K the name entry's letter K, back, end, or its question's yes, no,
  *                               srow:N|last the game's open list's row N (a shop's wares, an item, a partner:
  *                               winMgrSelect), punctuation in TEXT optional (choice:no_thanks)
- *                               troom:MAP a room's tile on fast travel's map
+ *                               troom:MAP a room's tile on fast travel's map, tway:N its ways in's row N (from 0)
  *                               nrow:NAME the Progress book's Numbers page entry by name (nrow:Records, nrow:last)
  *                               ptab:NAME the Progress book's tab (Plaques, Scrapbook, Numbers, This_week, Recap)
  *                               srow:NAME the full settings page's row (srow:Label/Choice a choice's entry,
@@ -56,8 +60,9 @@
  *                               aimed at gone: none, or the next one), map=NAME (default at most 3600
  *                               frames; not reached: "[flows] FAIL"), and the waits that stand in for a fixed
  *                               count of frames (0.6.0, docs/TESTING.md): still (Mario on the floor, at rest and
- *                               not moved for 4 frames: a warp's fall over), hub walkers=N (the hub joined holds
- *                               N walkers, this player too), map ready (map ready=NAME: the room
+ *                               not moved for 4 frames: a warp's fall over), hammer over (no hammer swing or spin
+ *                               going on, or not in the field: a battle, a room change), hub walkers=N (the hub
+ *                               joined holds N walkers, this player too), map ready (map ready=NAME: the room
  *                               in and on screen, no change pending, Mario posed), battle start, battle menu
  *                               (battle menu mario|partner: a command menu taking input), battle cursor=jump|hammer|
  *                               item|special|tactics|partner|bros (the ring at rest on it), battle pick=KEY (a move
@@ -67,6 +72,7 @@
  *                               for, two frames drawn in it), setting KEY=V (a declared setting at V), drawn (a
  *                               frame drawn since the step began), remake scripts (the remake's
  *                               scripts read: the title's characters, the credits), message none (the same as message idle),
+ *                               message up (a message window up, waiting for A or not),
  *                               list (the game's list window taking keys: a shop's wares), message typed (a message
  *                               window's page all typed: waiting for A, or its choice up), message typing (a
  *                               page still typing: the next page begun), cards turn=S (the Tattle cards duel:
@@ -90,6 +96,7 @@
  *   dev back                    a right click with a menu up (the mouse's back in the game's menus)
  *   dev expect COND             "[flows] ok: COND" or "[flows] FAIL: COND (...)": pad N port P (P 1-4 or
  *                               none), keyboard port P, players N, touch shown|hidden, menu open|closed,
+ *                               card open|closed (a player's own card: a co-op guest's Start),
  *                               row=NAME / orow=NAME / wrow=NAME (the page's cursor on that row: by keys,
  *                               "dev ifnot row=NAME then key down" until it holds),
  *                               page open|closed (the settings page), editor open|closed (the touch layout
@@ -115,6 +122,7 @@
 #include "battle/battle_unit.h"
 #include "driver/seqdrv.h"
 #include "driver/hitdrv.h"
+#include "driver/swdrv.h" /* (swGet: "gswf N") */
 #include "evt/evt_msg.h"
 #include "evt/evt_window.h"
 #include "manager/evtmgr.h"
@@ -125,6 +133,7 @@
 #include "port/platform.h"
 #include "port/menu_tap.h"
 #include "port/players.h"
+#include "port/player_menu.h" /* (portPlayerMenuAny: "until card") */
 #ifdef TTYD_BACKEND_AURORA
 #include "port/rogue.h"
 #include "port/title_menu.h" /* (portTitleMenuShown: "until menu" on the title) */
@@ -139,9 +148,13 @@
 #include "port/screen_live.h" /* ("until map ready") */
 #include "port/settings.h"    /* ("until setting KEY=V", "until language applied") */
 #include "port/story_test.h"  /* (portBattleCommandMenuUp: "until battle menu") */
+#include "port/remake_movie.h" /* (portRemakeMoviePlaying: "movie over"; both backends) */
 #include "port/tr.h"          /* (portTrLanguage: "until language applied") */
 #include "port/spm.h"         /* (portPartyLookAt: "hint:look:N") */
+int portPartySwapAt(float* gx, float* gy); /* win_party.c: "hint:swap" */
+#include "driver/hitdrv.h" /* (hitObjGetPos: "hit NAME y<V") */
 #include "win/win_main.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -149,6 +162,7 @@
 int portMenuListRowAt(int k, float* gx, float* gy); /* menu_tap_pc.c ("srow:", "until list"; every backend) */
 
 #include "port/hub.h"            /* (portHubWalkers: "hub walkers=N"; every backend) */
+#include "port/remake_movie.h"   /* (portRemakeMoviePlaying: "movie over"; every backend, headless's the stubs) */
 
 #ifdef TTYD_BACKEND_AURORA
 #include "port/pause_settings.h" /* (the tabs' ids: targetAt) */
@@ -168,6 +182,7 @@ int portFlowsTouchCovered(float x, float y);
 int portFlowsMouse(float x, float y, int button, int down);
 int portFlowsMouseMove(float x, float y);
 int portTravelRoomAt(const char* map, float* gx, float* gy); /* warp_map_aurora.c: fast travel's room tile */
+int portTravelWayAt(int row, float* gx, float* gy);        /* and a row of its ways in */
 int portFlowsPageOpen(void);
 int portFlowsEditor(int open);
 int portFlowsText(const char* text);
@@ -175,14 +190,19 @@ int portFlowsGameToWindow(float gx, float gy, float* fx, float* fy);
 void portStartMenuFitOut(float* gx, float* gy); /* src/window/win_root.c */
 int portSettingsRowAt(const char* name, float* fx, float* fy); /* settings_ui.cpp: "srow:" */
 int portPauseRowAt(const char* want, float* gx, float* gy); /* pause_settings_aurora.c */
+int portPauseRowValueAt(const char* want, float* gx, float* gy); /* pause_settings_aurora.c ("vrow:") */
 int portPauseSettingsConfirming(void);                       /* pause_settings_aurora.c */
+int portPauseOnlineTakesStart(void); /* pause_online_aurora.c: its keyboard up, or a row asking (Leave the room) */
 int portPauseCursorRowIs(const char* want);                  /* pause_settings_aurora.c ("row=NAME") */
 int portOnlineRowAt(const char* want, float* gx, float* gy); /* pause_online_aurora.c */
+int portPlayerMenuButtonAt(const char* name, float* gx, float* gy); /* player_menu_pc.c ("pcard:") */
+int portOnlinePictureAt(int i, float* gx, float* gy);         /* pause_online_aurora.c ("tile:") */
 int portWardrobeRowAt(const char* want, float* gx, float* gy); /* wardrobe_aurora.c */
 #include "port/badge_builder.h"  /* (portBadgeBuilderRowAt: targetAt's "prow:") */
 #include "port/badge_loadouts.h" /* (portBadgeLoadoutsRowAt, portBadgeLoadoutsButtonAt) */
 #include "port/pause_forms.h"    /* (portPausePage: which page "prow:" aims in) */
 #include "port/playmodes.h"      /* (portChapterPlaybillRowAt: the Playbill's "prow:") */
+#include "port/quick_states.h"   /* (portQuickStatesRowAt: the quick slots' page's "prow:Slot_1") */
 int portPauseTextKeyAt(const char* name, float* gx, float* gy); /* pause_pages_aurora.c */
 int portPauseTabAt(int id, float* gx, float* gy); /* src/window/win_root.c */
 int portWinRowAt(int k, float* gx, float* gy);     /* src/window/win_root.c (the game's lists: portWinMouse) */
@@ -191,11 +211,13 @@ int portWinRowAt(int k, float* gx, float* gy);     /* src/window/win_root.c (the
 #include "port/cards_journey.h"   /* (portCardsJournalPageAt: "book:" in the Card players book) */
 #include "port/journal_notes.h"   /* (portJournalNotesPageAt: "book:" in the Notes book's list) */
 #include "port/progress_hub.h"    /* (portProgressNumRowAt: "nrow:" on the Progress book's Numbers page) */
+#include "port/album.h"           /* (portAlbumCellAt: "acell:" on the Progress book's Album tab) */
 #include "port/item_wheel.h"     /* (portItemWheelSlotAt: "slot:") */
 #include "port/hub.h"            /* (portHubWalkers: "hub walkers=N") */
 #include "port/file_backups.h"   /* (portFileBackupsHintAt: "hint:backups") */
 #include "port/pm64_enemy.h"     /* (portPm64EnemyDrawnLately: "pm64 drawn") */
 #include "port/remake_script_prep.h" /* (portRemakeScriptReady: "remake scripts") */
+#include "port/ss_kersti.h"         /* (portSsKerstiScreen: "kersti:") */
 int portPauseTabState(int* cursor, int* open);    /* src/window/win_root.c */
 int portWrappedKeyAt(const char* name, float* gx, float* gy); /* curtain_call_aurora.c: "wrapped:Close|Save" */
 int portMsgChoiceRowAt(int k, const char* name, float* gx, float* gy); /* msgdrv.c ("choice:") */
@@ -204,7 +226,8 @@ int portLvupConfirmRowAt(int k, float* gx, float* gy);                /* battle_
 int portNameEntPlace(const char* what, float* gx, float* gy);         /* nameent.c ("name:") */
 
 /* "row:NAME" (a Start menu Settings row or front-page button; '_' for a space), "orow:NAME" (a Multiplayer page
- * row, pause_online_aurora.c), "key:K" (the text page's key: a
+ * row, pause_online_aurora.c), "pcard:NAME" (the open player card's home button: Multiplayer..., Leave_the_room),
+ * "key:K" (the text page's key: a
  * letter, Space, Delete, Paste, Done) or "tab:settings|online|N" (a Start menu tab, while the tabs have the
  * cursor), "lrow:K" (row K of the game's list the mouse reads now: the Journal's entries, a tab's list),
  * "hint:find" / "hint:pin" / "hint:backups" (the item and badge lists' Find hint, the Journal map's Pin hint, the
@@ -234,12 +257,26 @@ static int targetAt(const char* what, float* fx, float* fy) {
             name[i] = name[i] == '_' ? ' ' : name[i];
         }
         ok = portPauseRowAt(name, &gx, &gy);
+    } else if (strncmp(what, "vrow:", 5) == 0) { /* (a Settings row's value side: a panel's row that is a setting) */
+        snprintf(name, sizeof(name), "%s", what + 5);
+        for (i = 0; name[i] != '\0'; i++) {
+            name[i] = name[i] == '_' ? ' ' : name[i];
+        }
+        ok = portPauseRowValueAt(name, &gx, &gy);
     } else if (strncmp(what, "orow:", 5) == 0) { /* (the Multiplayer page's row: pause_online_aurora.c) */
         snprintf(name, sizeof(name), "%s", what + 5);
         for (i = 0; name[i] != '\0'; i++) {
             name[i] = name[i] == '_' ? ' ' : name[i];
         }
         ok = portOnlineRowAt(name, &gx, &gy);
+    } else if (strncmp(what, "pcard:", 6) == 0) { /* (the open player card's home button: player_menu_pc.c) */
+        snprintf(name, sizeof(name), "%s", what + 6);
+        for (i = 0; name[i] != 0; i++) {
+            name[i] = name[i] == '_' ? ' ' : name[i];
+        }
+        ok = portPlayerMenuButtonAt(name, &gx, &gy);
+    } else if (strncmp(what, "tile:", 5) == 0) { /* (the party games' picture N: pause_online_aurora.c) */
+        ok = portOnlinePictureAt(atoi(what + 5), &gx, &gy);
     } else if (strncmp(what, "arow:", 5) == 0) { /* (the Adventure setup page's tile: adventure_setup_aurora.c) */
         snprintf(name, sizeof(name), "%s", what + 5);
         for (i = 0; name[i] != '\0'; i++) {
@@ -260,6 +297,8 @@ static int targetAt(const char* what, float* fx, float* fy) {
             ok = portBadgeBuilderRowAt(name, &gx, &gy);
         } else if (portPausePage() == &gPortMenuSearch) {
             ok = portMenuSearchRowAt(name, &gx, &gy); /* (Find, Show, or a match by its number from 1) */
+        } else if (portPausePage() == &gPortQuickStatesPage) {
+            ok = portQuickStatesRowAt(name, &gx, &gy); /* (Slot 1, Slot 2, Slot 3) */
         } else {
             ok = portChapterPlaybillRowAt(name, &gx, &gy); /* (the Playbill: Kit, Start, Next, Previous) */
         }
@@ -295,6 +334,8 @@ static int targetAt(const char* what, float* fx, float* fy) {
         ok = portJournalPinHintAt(&gx, &gy);
     } else if (strcmp(what, "hint:backups") == 0) { /* (the file select's "{Y} Backups") */
         ok = portFileBackupsHintAt(&gx, &gy);
+    } else if (strcmp(what, "hint:swap") == 0) { /* (the Party tab's swap plate: Swap Partners, or Go Alone) */
+        ok = portPartySwapAt(&gx, &gy);
     } else if (strncmp(what, "hint:look:", 10) == 0) { /* (the Party tab's looks row: a name N from 0, "label",
                                                           "next": its next page's arrow) */
         ok = portPartyLookAt(strcmp(what + 10, "label") == 0  ? -1
@@ -338,16 +379,22 @@ static int targetAt(const char* what, float* fx, float* fy) {
         ok = portNameEntPlace(what + 5, &gx, &gy);
     } else if (strncmp(what, "troom:", 6) == 0) { /* (fast travel's map: a room's tile, "troom:gor_02") */
         ok = portTravelRoomAt(what + 6, &gx, &gy);
+    } else if (strncmp(what, "tway:", 5) == 0) { /* (and a row of the room's ways in: "tway:0") */
+        ok = portTravelWayAt(atoi(what + 5), &gx, &gy);
 #ifdef TTYD_BACKEND_AURORA
     } else if (strncmp(what, "nrow:", 5) == 0) { /* (the Progress book's Numbers entry by name: "nrow:Records") */
         ok = portProgressNumRowAt(what + 5, &gx, &gy);
     } else if (strncmp(what, "ptab:", 5) == 0) { /* (the Progress book's tab by its name: "ptab:Scrapbook") */
         ok = portProgressTabAt(what + 5, &gx, &gy);
+    } else if (strncmp(what, "acell:", 6) == 0) { /* (the Album tab's icon K of the page, or "acell:key") */
+        ok = portAlbumCellAt(strcmp(what + 6, "key") == 0 ? -1 : atoi(what + 6), &gx, &gy);
 #endif
     } else if (strncmp(what, "key:", 4) == 0) {
         ok = portPauseTextKeyAt(name, &gx, &gy);
     } else if (strncmp(what, "partner:", 8) == 0) { /* (the field partner out with Mario: menu_tap_pc.c) */
         ok = portFieldPartnerScreen(&gx, &gy);
+    } else if (strncmp(what, "kersti:", 7) == 0) { /* (Kersti beside Mario: ss_kersti_pc.c) */
+        ok = portSsKerstiScreen(&gx, &gy);
     } else if (strncmp(what, "tab:", 4) == 0) {
         /* (wardrobe: the Mario tab, and the Wardrobe asked for as its page next opens: port/include/port/menu3.h) */
         const int wardrobe = strcmp(name, "wardrobe") == 0;
@@ -408,6 +455,12 @@ static struct {
     int pad;
     char what[32];
 } sBg;
+
+/* "dev spin N DEG F [EVERY]": test pad N's stick turned round at full tilt (Tube Mode, the spin hammer: GitHub #129) */
+static struct {
+    int pad, left, every, clock;
+    float deg, angle;
+} sSpin;
 
 /* an "until" step's condition (0 none) and its frames */
 static char sUntil[64]; /* (setting KEY=V, map ready=NAME: room for a long key) */
@@ -794,14 +847,15 @@ static void stateLine(char* out, size_t size) {
         const MarioWork* m = marioGetPtr();
         snprintf(out + len, size - (size_t)len,
                  " touch %s, menu %d, %s (seq %d), settled %d, Mario at %.0f %.0f %.0f, keys off %d, ctrl off %d, "
-                 "field mode %d.%d (event %d %s)",
+                 "field mode %d.%d (event %d %s), Mario's motion %d",
                  t < 0 ? "none" : t ? "shown" : "hidden", w != NULL ? (int)w->menuState : -1, seqName(), seqGetSeq(),
                  allSettled(), m != NULL ? m->position.x : 0.f, m != NULL ? m->position.y : 0.f,
                  m != NULL ? m->position.z : 0.f, m != NULL ? (int)m->keyOffCount : -1, marioCtrlOffChk(),
                  gp != NULL && gp->fbatData != NULL ? (int)gp->fbatData->mode : -1,
                  gp != NULL && gp->fbatData != NULL ? (int)gp->fbatData->subState : -1,
                  gp != NULL && gp->fbatData != NULL ? (int)gp->fbatData->evtId : -1,
-                 gp != NULL && gp->fbatData != NULL && evtCheckID(gp->fbatData->evtId) ? talkWaits() : "over");
+                 gp != NULL && gp->fbatData != NULL && evtCheckID(gp->fbatData->evtId) ? talkWaits() : "over",
+                 m != NULL ? (int)m->currMotionId : -1); /* (mario.h's MARIO_MOTION_*: 19 the spin hammer, 22 the tube) */
     }
 }
 
@@ -840,6 +894,14 @@ static int holdsEvent(const char* cond) {
     int v = 0;
     if (strcmp(cond, "still") == 0 || strcmp(cond, "grounded") == 0) {
         return sStillFrames >= 4; /* (a warp's fall, a landing, a walk's last step over) */
+    }
+    if (strcmp(cond, "hammer over") == 0) {
+        /* (53's spin rounds: the next round's charge only from standing. A fixed 45 or 90 frames after B let go
+           began it while the spin (48-72 frames turning, then its finish) still ran, and it turned nothing: the
+           host spun every second round online, rel1210h, and 20 Boos clung between. Holds in a battle or a room
+           change too, so a fight the spins bring on or a carry out never fails it) */
+        const MarioWork* m = gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle ? marioGetPtr() : NULL;
+        return m == NULL || (m->currMotionId != MARIO_MOTION_HAMMER && m->currMotionId != MARIO_MOTION_HAMMER_2);
     }
     if (sscanf(cond, "hub walkers=%d", &v) == 1) {
         /* (the hub joined holds N walkers, this player too: two games of a hub row wait for each other, as
@@ -893,6 +955,9 @@ static int holdsEvent(const char* cond) {
         int sel = 0, num = 0;
         const char* tag = NULL;
         return portMsgWaiting(&sel, &num, &tag) == 1; /* (printed, waiting for A) */
+    }
+    if (strcmp(cond, "movie over") == 0) {
+        return !portRemakeMoviePlaying(); /* (a remake movie done: an A while it plays skips it) */
     }
     if (strcmp(cond, "language applied") == 0) {
         /* the menu language the setting asks for (0 Auto: whichever), two frames drawn in it: a still of a page
@@ -1009,6 +1074,10 @@ static int holds(const char* cond) {
     if (strcmp(cond, "menu closed") == 0 || strcmp(cond, "nomenu") == 0) {
         return !menuOpen();
     }
+    if (strcmp(cond, "card open") == 0 || strcmp(cond, "card") == 0 || strcmp(cond, "card closed") == 0) {
+        /* (a player's own card, player_menu_pc.c: a co-op guest's Start, which isn't the Start menu, "menu") */
+        return (portPlayerMenuAny() != 0) == (strcmp(cond, "card closed") != 0);
+    }
     if (strcmp(cond, "remake art") == 0) {
         /* (the remake's 2D sets made by themselves and registered, or nothing to make: remake_art_auto.cpp) */
 #ifdef TTYD_BACKEND_AURORA
@@ -1073,6 +1142,11 @@ static int holds(const char* cond) {
         /* no message or choice window of the game up at all (a talk's or the file select's text gone by); the same
            as testwait's "message idle" above ("message waiting": a page printed out, waiting for A) */
         return !portMsgWindowUp();
+    }
+    if (strcmp(cond, "message up") == 0) {
+        /* a message window of the game up (opening, typing, waiting or turning its pages itself: a scene's timed
+           lines, as the opening's Peach scene's, which never wait for A) */
+        return portMsgWindowUp();
     }
     if (strcmp(cond, "list") == 0 || strcmp(cond, "list open") == 0) {
         /* the game's own list window up, taking keys (a shop's wares, an item list: winMgrSelect) */
@@ -1218,6 +1292,38 @@ static int holds(const char* cond) {
             return op[0] == '!' ? !eq : eq;
         }
     }
+    {
+        /* "mario y>V" / "mario y<V": Mario's height in the field (a climb that a fight on the way undid: 27's side
+           pipe in win_02, its top at y 300, taken again only when he is still below); "mario x>V" / "mario x<V":
+           how far across (59e's swim begun again when Bowser was sent back to the start; 84a's slit strip) */
+        int v;
+        char axis[2] = "", op[2] = "";
+        if (sscanf(cond, "mario %1[xy]%1[<>]%d", axis, op, &v) == 3) {
+            const MarioWork* m = gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle ? marioGetPtr() : NULL;
+            const float c = m == NULL ? 0.0f : axis[0] == 'x' ? m->position.x : m->position.y;
+            return m != NULL && (op[0] == '>' ? c > (float)v : c < (float)v);
+        }
+    }
+    {
+        /* "hit NAME y<V" (x, y, z; < or >): a hit object's centre, a moving platform's (84a's: Mario held on a
+           clockwork that carries him off until h_5 has come down, however long that takes) */
+        int v;
+        char hit[32] = "", axis[2] = "", op[2] = "";
+        if (sscanf(cond, "hit %31s %1[xyz]%1[<>]%d", hit, axis, op, &v) == 4) {
+            Vec pos = {0.0f, 0.0f, 0.0f};
+            float c;
+            if (gp == NULL || seqGetSeq() != SEQ_GAME || hitNameToPtr(hit) == NULL) {
+                return 0;
+            }
+            hitObjGetPos(hit, &pos);
+            c = axis[0] == 'x' ? pos.x : axis[0] == 'y' ? pos.y : pos.z;
+            return op[0] == '>' ? c > (float)v : c < (float)v;
+        }
+    }
+    if (sscanf(cond, "gswf %d", &n) == 1 && n >= 0) {
+        /* "gswf N": saved flag N set (53's 1000 Boos begun again unless GSWF_JIN00_ATOMIC_BOO_DEFEATED, 2226) */
+        return swGet(n) != 0;
+    }
     if (sscanf(cond, "seq=%d", &n) == 1) {
         return seqGetSeq() == n;
     }
@@ -1315,6 +1421,38 @@ static void mashFrame(void) {
     sMash.clock++;
 }
 
+/* dev spin: the stick where it points now written to its test pad (lx= ly=, percent), or let go */
+static void spinWrite(int down) {
+#ifdef TTYD_BACKEND_AURORA
+    char keys[48];
+    const float rad = sSpin.angle * 0.017453292f;
+    snprintf(keys, sizeof(keys), "lx=%d+ly=%d", down ? (int)lroundf(cosf(rad) * 100.0f) : 0,
+             down ? (int)lroundf(sinf(rad) * 100.0f) : 0);
+    portFlowsPadSet(sSpin.pad, keys, down);
+#else
+    (void)down;
+#endif
+}
+
+/* each frame of a dev spin: turned on, written every EVERY-th frame (a pad reporting slower than the game reads
+   holds its stick still between reports), let go at its end */
+static void spinFrame(void) {
+    if (sSpin.left <= 0) {
+        return;
+    }
+    sSpin.angle += sSpin.deg;
+    if (sSpin.angle >= 360.0f) {
+        sSpin.angle -= 360.0f;
+    } else if (sSpin.angle < 0.0f) {
+        sSpin.angle += 360.0f;
+    }
+    if (--sSpin.left == 0) {
+        spinWrite(0);
+    } else if (++sSpin.clock % sSpin.every == 0) {
+        spinWrite(1);
+    }
+}
+
 /* each game frame (portInputApply): a held press let go when its time is up, an "until" checked, the watch */
 void portFlowsFrame(void) {
     sClock++;
@@ -1326,6 +1464,7 @@ void portFlowsFrame(void) {
         devPress(sBg.kind, sBg.pad, sBg.what, 0);
         sBg.kind = 0;
     }
+    spinFrame();
     mashFrame();
 #ifdef TTYD_BACKEND_AURORA
     if (sSeek.on) {
@@ -1526,6 +1665,10 @@ int portFlowsStep(const char* args) {
     if (sHeld.left > 0) {
         release(); /* (a step cut short: nothing stays held into the next) */
     }
+    if (sSpin.left > 0) {
+        sSpin.left = 0;
+        spinWrite(0);
+    }
     if (sMash.kind != 0) {
         devPress(sMash.kind, sMash.pad, sMash.what, 0);
         sMash.kind = 0;
@@ -1678,6 +1821,20 @@ int portFlowsStep(const char* args) {
         return frames;
     }
 #ifdef TTYD_BACKEND_AURORA
+    if (strcmp(cmd, "spin") == 0) {
+        /* spin N DEG F [EVERY]: test pad N's stick at full tilt, turned DEG degrees a frame (minus: the other way)
+           for F frames, written every EVERY-th frame (default 1; 4: a pad that reports at 15 Hz), then let go;
+           a dev hold's button stays held meanwhile */
+        sSpin.pad = atoi(a1);
+        sSpin.deg = (float)atof(a2);
+        sSpin.left = atoi(a3) > 0 ? atoi(a3) : 60;
+        sSpin.every = atoi(a4) > 0 ? atoi(a4) : 1;
+        sSpin.clock = 0;
+        sSpin.angle = 0.0f;
+        say("[flows] spin: pad %s, %s degrees a frame\n", a1, a2);
+        spinWrite(1);
+        return sSpin.left + RELEASE_GAP;
+    }
     if (strcmp(cmd, "pad") == 0) {
         n = atoi(a1);
         if (strcmp(a2, "attach") == 0) {
@@ -1746,15 +1903,18 @@ int portFlowsStep(const char* args) {
     }
     if ((strcmp(cmd, "finger") == 0 || strcmp(cmd, "click") == 0 || strcmp(cmd, "hover") == 0) &&
         strchr(a1, ':') != NULL &&
-        (strncmp(a1, "row:", 4) == 0 || strncmp(a1, "orow:", 5) == 0 || strncmp(a1, "arow:", 5) == 0 || strncmp(a1, "key:", 4) == 0 ||
+        (strncmp(a1, "row:", 4) == 0 || strncmp(a1, "vrow:", 5) == 0 || strncmp(a1, "orow:", 5) == 0 ||
+         strncmp(a1, "tile:", 5) == 0 ||
+         strncmp(a1, "arow:", 5) == 0 || strncmp(a1, "key:", 4) == 0 ||
          strncmp(a1, "tab:", 4) == 0 || strncmp(a1, "wrow:", 5) == 0 || strncmp(a1, "prow:", 5) == 0 ||
          strncmp(a1, "hint:", 5) == 0 || strncmp(a1, "btn:", 4) == 0 || strncmp(a1, "pick:", 5) == 0 ||
          strncmp(a1, "card:", 5) == 0 || strncmp(a1, "wrapped:", 8) == 0 || strncmp(a1, "results:", 8) == 0 ||
          strncmp(a1, "choice:", 7) == 0 || strncmp(a1, "lvup:", 5) == 0 || strncmp(a1, "lvbox:", 6) == 0 ||
          strncmp(a1, "name:", 5) == 0 || strncmp(a1, "srow:", 5) == 0 ||
-         strncmp(a1, "troom:", 6) == 0 || strncmp(a1, "nrow:", 5) == 0 || strncmp(a1, "ptab:", 5) == 0 || strncmp(a1, "partner:", 8) == 0 ||
+         strncmp(a1, "troom:", 6) == 0 || strncmp(a1, "tway:", 5) == 0 || strncmp(a1, "nrow:", 5) == 0 || strncmp(a1, "ptab:", 5) == 0 || strncmp(a1, "acell:", 6) == 0 || strncmp(a1, "partner:", 8) == 0 || strncmp(a1, "kersti:", 7) == 0 ||
          strncmp(a1, "lrow:", 5) == 0 || strncmp(a1, "book:", 5) == 0 || strncmp(a1, "slot:", 5) == 0 ||
-         strncmp(a1, "bact:", 5) == 0 || strncmp(a1, "brow:", 5) == 0 || strncmp(a1, "btgt:", 5) == 0)) {
+         strncmp(a1, "bact:", 5) == 0 || strncmp(a1, "brow:", 5) == 0 || strncmp(a1, "btgt:", 5) == 0 ||
+         strncmp(a1, "pcard:", 6) == 0)) {
         /* a place by what is there (a row, an on-screen key, a Start menu tab), the rest as after NX NY */
         float fx, fy;
         char target[96];
@@ -1797,14 +1957,14 @@ int portFlowsStep(const char* args) {
         if (strcmp(cmd, "hover") != 0 && sRowCursor == 1 && sLastPress.acted &&
             strcmp(sLastPress.what, target) == 0 && sClock - (unsigned)sLastPress.clock < 240
 #ifdef TTYD_BACKEND_AURORA
-            && !portPauseSettingsConfirming()
+            && !portPauseSettingsConfirming() && !portPauseOnlineTakesStart()
 #endif
         ) {
             /* A row tapped (or clicked) twice in a row: the first selects it, the second is A. When the cursor
                was already on it, the first was the A, so the second would do it again (grad_handoff_in_touch:
                a second "Pass the room" ask, "already under way"). Let be, as a player who saw it act. Not when
                that A asked "Tap again to confirm.": the second is the confirming one (J1 g1a lab_rogue_mouse
-               'Start a run', r71_adfix2 gc2_play_mouse 'New career' sat at the ask) */
+               'Start a run', r71_adfix2 gc2_play_mouse 'New career' sat at the ask; the Multiplayer page's Leave the room, online_core_leave_mouse) */
             char what[112];
             snprintf(what, sizeof(what), "%s %s", cmd, target);
             say("[flows] %s: chosen by the press before (the cursor was on it, so that press was A)%s\n", what, "");
@@ -1837,7 +1997,21 @@ int portFlowsStep(const char* args) {
         snprintf(a2, sizeof(a2), "%.4f", fy);
     }
     if (strcmp(cmd, "hover") == 0) {
-        /* hover NX NY | hover TARGET: the mouse moved there, no button (a pointer over a thing picks it) */
+        /* hover NX NY | hover TARGET: the mouse moved there, no button (a pointer over a thing picks it);
+           hover here [DX]: a motion where the last hover left it, DX of the window's width to the right (a
+           resting mouse's jitter: keybind_battle_mouse_rest) */
+        static float sHoverX = -1.0f, sHoverY = -1.0f;
+        if (strcmp(a1, "here") == 0) {
+            if (sHoverX < 0.0f) {
+                say("[flows] FAIL: hover here: no hover before it%s%s\n", "", "");
+                return 0;
+            }
+            snprintf(a1, sizeof(a1), "%.5f", sHoverX + (float)atof(a2));
+            snprintf(a2, sizeof(a2), "%.5f", sHoverY);
+        } else {
+            sHoverX = (float)atof(a1);
+            sHoverY = (float)atof(a2);
+        }
         if (!portFlowsMouseMove((float)atof(a1), (float)atof(a2))) {
             say("[flows] FAIL: hover: no window%s%s\n", "", "");
             return 0;

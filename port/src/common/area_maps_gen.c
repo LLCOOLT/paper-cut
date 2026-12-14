@@ -864,3 +864,13 @@ const PortAreaExit portAreaExits[] = {
     {225, "ana", "jin_09", 109, 0},
 };
 const int portAreaExitCount = 630;
+
+/* the exits that are one end of a pipe pair inside their own room (never a way in from elsewhere) */
+const int portAreaInnerExits[] = {
+    12, 13, 23, 24, 25, 26, 31, 32, 58, 60, 100, 101, 105, 106, 130, 131,
+    178, 179, 183, 184, 186, 187, 207, 208, 216, 217, 223, 224, 230, 231, 239, 241,
+    242, 243, 246, 247, 250, 251, 254, 255, 258, 259, 345, 346, 389, 390, 391, 392,
+    393, 394, 395, 396, 442, 443, 462, 463, 505, 506, 507, 508, 509, 510, 511, 512,
+    513, 514, 515, 516, 551, 552, 553, 554, 613, 614,
+};
+const int portAreaInnerExitCount = 74;

@@ -29,3 +29,4 @@ Entrando no jogo de %s...
 
 %s went to another room: close the menu to follow.
 %s foi para outra sala: feche o menu para seguir.
+

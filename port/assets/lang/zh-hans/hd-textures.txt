@@ -108,3 +108,21 @@ Sharper textures made once on this device from your own disc, by an upscaling ne
 
 HD textures use the weights of Real-ESRGAN's realesr-animevideov3 network, by Xintao Wang (BSD 3-Clause), and a scaler written from MMPX by Morgan McGuire and Mara Gagiu (MIT).
 HD 纹理使用 Xintao Wang 的 Real-ESRGAN realesr-animevideov3 网络权重（BSD 3-Clause），以及根据 Morgan McGuire 和 Mara Gagiu 的 MMPX 编写的缩放算法（MIT）。
+
+HD textures stopped
+HD 纹理已停止
+
+It stopped again: Try again makes the rest with the classic scaler, which doesn't need the graphics card.
+又停止了：重试会用不需要显卡的经典缩放器完成剩下的部分。
+
+The graphics card stopped while HD textures were being prepared, so Paper Cut started again. What was made is kept.
+准备 HD 纹理时显卡停止了工作，所以 Paper Cut 重新启动了。已完成的部分会保留。
+
+The graphics card stopped while HD textures were being prepared. What was made is kept. Open Paper Cut again to go on.
+准备 HD 纹理时显卡停止了工作。已完成的部分会保留。重新打开 Paper Cut 以继续。
+
+Try again goes on where it stopped, in smaller steps.
+重试会从停下的地方继续，每次处理得更少。
+
+While you play: each texture shows as soon as it is made, the area you are in first.
+游玩时：每张纹理一做好就会显示，先处理你所在的区域。

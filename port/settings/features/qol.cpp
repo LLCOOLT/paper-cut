@@ -23,6 +23,8 @@
 
 extern "C" {
 #include "port/qol.h"
+#include "port/troubles_more.h"
+#include "port/clue_notebook.h"
 }
 
 extern "C" int portSettingsPageIsOpen(void); // settings_ui.cpp
@@ -83,17 +85,27 @@ int notesRows(PortPauseRow* out, int max) {
     return n;
   }
   char client[96], contents[512];
-  out[n++] = portPauseRow("Trouble taken", nullptr, nullptr, -1, PORT_PAUSE_ROW_HEADING);
-  const int taken = portNotesTroubleTaken();
-  if (taken == 0) {
+  // Several Troubles at once (port/troubles_more.h): every one held, each with its client and place
+  int held[PORT_TROUBLES_MAX];
+  const int count = portTroublesHeld(held);
+  out[n++] = portPauseRow(count > 1 ? "Troubles taken" : "Trouble taken", nullptr, nullptr, -1, PORT_PAUSE_ROW_HEADING);
+  if (count == 0) {
     out[n++] = portPauseRow("None: the Trouble Center in Rogueport has jobs.", nullptr, nullptr, -1,
                             PORT_PAUSE_ROW_DIM);
-  } else {
+  }
+  for (int k = 0; k < count && n + 2 < max; k++) {
+    const int taken = held[k];
     portNotesTroubleText(taken, client, sizeof(client), contents, sizeof(contents));
     PortPauseRow r = portPauseRow(nullptr, "The job you took at the Trouble Center.", nullptr, 100 + taken);
     std::snprintf(r.text, sizeof(r.text), "#%d %s", taken, client);
     fit(r.text);
     out[n++] = r;
+    if (portTroublePlace(taken) != nullptr) {
+      PortPauseRow w = portPauseRow(nullptr, "Where the one who asked is.", nullptr, -1, PORT_PAUSE_ROW_DIM);
+      std::snprintf(w.text, sizeof(w.text), "  %s %s", portTrGame("Where:"), portTrGame(portTroublePlace(taken)));
+      fit(w.text);
+      out[n++] = w;
+    }
     n = addLines(out, n, max, contents, "The job you took at the Trouble Center.");
   }
   // Merluvlee's readings, in her words (the disc's text), newest first
@@ -109,11 +121,43 @@ int notesRows(PortPauseRow* out, int max) {
     }
     n = addLines(out, n, max, fortune, "What Merluvlee foretold, newest first.");
   }
+  // The clue notebook (port/clue_notebook.h): each puzzle clue read on this file, in the game's own words, by place
+  if (portClueNotebookOn()) {
+    char clue[640];
+    const char* group = nullptr;
+    bool any = false;
+    int listed = 0;
+    for (int i = 0; i < portClueCount() && n + 2 < max; i++) {
+      if (!portClueIsRead(i)) {
+        continue;
+      }
+      portClueText(i, clue, sizeof(clue));
+      if (clue[0] == '\0') {
+        continue;
+      }
+      listed++;
+      if (!any) {
+        out[n++] = portPauseRow("Clues", nullptr, nullptr, -1, PORT_PAUSE_ROW_HEADING);
+        any = true;
+      }
+      if (group == nullptr || std::strcmp(group, portClueGroup(i)) != 0) {
+        group = portClueGroup(i);
+        out[n++] = portPauseRow(group, "A clue you've read, kept in its own words.", nullptr, -1);
+      }
+      n = addLines(out, n, max, clue, "A clue you've read, kept in its own words.");
+    }
+    static int sTold = -1; // once for each count (the tests' signal)
+    if (sTold != listed) {
+      sTold = listed;
+      std::printf("[clues] Notes: %d clues listed\n", listed);
+      std::fflush(stdout);
+    }
+  }
   if (n < max) {
     out[n++] = portPauseRow("Open Troubles", nullptr, nullptr, -1, PORT_PAUSE_ROW_HEADING);
   }
   for (int id = 1; id <= 30 && n < max; id++) {
-    if (portNotesTroubleSolved(id) != 0 || id == taken) {
+    if (portNotesTroubleSolved(id) != 0 || portTroubleHeld(id)) {
       continue;
     }
     portNotesTroubleText(id, client, sizeof(client), contents, sizeof(contents));
@@ -301,7 +345,7 @@ struct Register {
                           "A level-up fills every partner's HP, not only the one in battle (HP Plus P counted).",
                           kPlay, "levelup_heal_party", "level up heal partner hp remake");
     portSettingsAddToggle(kTab, "Partner hint",
-                          "The Partner hint key or button (H; Controls > Bindings) has the partner say where the "
+                          "The Partner hint key or button ({HINT}; Controls > Controllers > Bindings) has the partner say where the "
                           "story goes next.",
                           0, "partner_hint", "partner hint where next help goombella remake");
     portSettingsAddToggle(kTab, "Mail without stopping",
@@ -352,7 +396,7 @@ struct Register {
     portBindingsSetHandler(PORT_BIND_PARTNER_HINT, hintPressed);
     portSettingsAddSection(kTab, "Ask your partner", "The partner says where the story goes next, as {HINT} does.",
                            PORT_SETTING_IN_GAME, hintSection, "partner hint ask where next help goombella touch");
-    portSettingsAddSection(kTab, "Notes", "The Trouble you took, Merluvlee's predictions and the open Troubles.", PORT_SETTING_IN_GAME,
+    portSettingsAddSection(kTab, "Notes", "The Troubles you took, Merluvlee's predictions, the clues you've read and the open Troubles.", PORT_SETTING_IN_GAME,
                            notesSection, "notes trouble center job request open remake");
     portSettingsAddSection("Controls", "Controls at a glance", "What each key and button does now.", 0,
                            controlsSection, "controls keys buttons list glance help");

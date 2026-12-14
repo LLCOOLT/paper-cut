@@ -42,12 +42,53 @@ void portRelInit(const char* exePath) {
     int i;
     (void)exePath;
     sSnapshots = (char**)calloc((size_t)portRelStaticCount, sizeof(char*));
+    if (sSnapshots == NULL) {
+        return;
+    }
     for (i = 0; i < portRelStaticCount; i++) {
         const PortRelStatic* r = &portRelStaticTable[i];
         size_t n = (size_t)(r->dataEnd - r->dataStart);
         sSnapshots[i] = (char*)malloc(n ? n : 1);
-        PORT_SECTION_COPY(sSnapshots[i], r->dataStart, n); /* (port/asan_heap.h) */
+        if (sSnapshots[i] != NULL) {
+            PORT_SECTION_COPY(sSnapshots[i], r->dataStart, n); /* (port/asan_heap.h) */
+        }
     }
+}
+
+uint32_t portRelDataOffset(const void* address, size_t size, uint32_t* dataSize) {
+    const char* a = (const char*)address;
+    *dataSize = 0;
+    if (sCurrent == NULL || a < sCurrent->dataStart || a + size > sCurrent->dataEnd) {
+        return 0;
+    }
+    *dataSize = (uint32_t)(sCurrent->dataEnd - sCurrent->dataStart);
+    return (uint32_t)(a - sCurrent->dataStart) + 1;
+}
+
+void* portRelDataAt(uint32_t offset, size_t size, uint32_t dataSize) {
+    char* at;
+    if (sCurrent == NULL || offset == 0 || dataSize != (uint32_t)(sCurrent->dataEnd - sCurrent->dataStart) ||
+        offset - 1 + size > dataSize) {
+        return NULL;
+    }
+    at = sCurrent->dataStart + (offset - 1);
+    /* (where a pointer may be: the data's start itself need not be, its first object a byte) */
+    return (uintptr_t)at % sizeof(void*) == 0 ? at : NULL;
+}
+
+void* portRelSnapshotAt(const void* address, size_t size) {
+    int i;
+    const char* a = (const char*)address;
+    if (sSnapshots == NULL) {
+        return NULL;
+    }
+    for (i = 0; i < portRelStaticCount; i++) {
+        const PortRelStatic* r = &portRelStaticTable[i];
+        if (a >= r->dataStart && a + size <= r->dataEnd) {
+            return sSnapshots[i] + (a - r->dataStart);
+        }
+    }
+    return NULL;
 }
 
 BOOL portRelLink(const char* areaName) {
@@ -159,6 +200,26 @@ static const char* moduleError(void) {
 #else
     return dlerror();
 #endif
+}
+
+void* portRelSnapshotAt(const void* address, size_t size) {
+    (void)address;
+    (void)size;
+    return NULL; /* (modules load fresh from their files) */
+}
+
+uint32_t portRelDataOffset(const void* address, size_t size, uint32_t* dataSize) {
+    (void)address;
+    (void)size;
+    *dataSize = 0;
+    return 0; /* (a module's data: where the system put it) */
+}
+
+void* portRelDataAt(uint32_t offset, size_t size, uint32_t dataSize) {
+    (void)offset;
+    (void)size;
+    (void)dataSize;
+    return NULL;
 }
 
 void portRelInit(const char* exePath) {

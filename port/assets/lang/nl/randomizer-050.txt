@@ -219,3 +219,13 @@ De plaatsen van de randomizer: gevonden, nu bereikbaar, of nog niet.
 
 No enabled code mod looks like the TTYD AP mod.
 Geen ingeschakelde codemod lijkt op de TTYD AP-mod.
+
+PM64 partners
+PM64-partners
+
+Eight filler items' places each hold a Paper Mario 64 partner, who joins once it is found.
+De plekken van acht opvulitems bergen elk een Paper Mario 64-partner, die zich aansluit zodra hij gevonden is.
+
+PM64 partners: eight places whose item is filler each hold one of the Paper Mario 64 partners, who joins once that place is found (the place still gives its item). Not in Paper Cut's open world.
+PM64-partners: acht plekken met een opvulitem bergen elk een Paper Mario 64-partner, die zich aansluit zodra de plek gevonden is (de plek geeft nog steeds zijn item). Niet in de open wereld van Paper Cut.
+

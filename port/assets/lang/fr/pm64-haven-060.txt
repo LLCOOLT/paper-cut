@@ -6,9 +6,6 @@ HAVRE ÉTOILÉ\nUne salle paisible où tes vieux amis t'attendent. Y aller maint
 Go there
 Y aller
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-Une douce lumière d'étoiles tombe sur un vieux sol de pierre, loin sous la place.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 Mario ! Tu nous as trouvés ! Voici notre Havre étoilé, où nous t'attendons.<k>
 

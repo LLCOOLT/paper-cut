@@ -6,6 +6,7 @@
 // such; the relay keeps the count of each address's. This device's code (<user>/notes_code.txt) makes its
 // notes its own on the relay, whatever its address (deviceCode).
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/detach.h"
 #include "port/http.h"
 #include "port/lan_http.h"
@@ -188,7 +189,7 @@ void readOwn() {
 }
 
 void writeOwn() {
-  if (FILE* f = portFopen(ownFile().c_str(), "w")) {
+  if (FILE* f = portFileWriteOpen(ownFile().c_str(), "w")) { // (to .tmp, renamed over it once whole)
     // (the newest 400 of each: old notes are long gone from the relay)
     const size_t from = sMine.size() > 400 ? sMine.size() - 400 : 0;
     for (size_t i = from; i < sMine.size(); i++) {
@@ -197,7 +198,7 @@ void writeOwn() {
     for (const auto& [id, d] : sRated) {
       std::fprintf(f, "rated %s %d\n", id.c_str(), d);
     }
-    std::fclose(f);
+    portFileWriteClose(f, ownFile().c_str()); // (a full disk keeps the old file)
   }
 }
 
@@ -257,9 +258,9 @@ const std::string& deviceCode() {
     std::snprintf(text + 2 * i, 3, "%02x", bytes[i]);
   }
   bool written = false;
-  if (FILE* f = portFopen(codeFile().c_str(), "w")) {
+  if (FILE* f = portFileWriteOpen(codeFile().c_str(), "w")) {
     written = std::fprintf(f, "%s\n", text) > 0;
-    written = std::fclose(f) == 0 && written;
+    written = portFileWriteClose(f, codeFile().c_str()) && written; // (whole or not at all)
   }
   // (kept only once it's in the file: a code lost with the run would leave notes no one can take back)
   sCode = written && readCode() == text ? text : "";
@@ -635,7 +636,7 @@ struct Register {
     static const char* const kNotes[] = {"Off", "On, read with L", "On, read with A"};
     portSettingsAddChoiceOf("Multiplayer", "Paper notes",
                             "Notes other players left on the ground, from set phrases, and yours for them: stand by one "
-                            "and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or "
+                            "and press {NOTE} to read and rate it, hold {NOTE} elsewhere for a quick wheel of notes to leave, or "
                             "use the Start menu's Online tab. Off, none are fetched or shown.",
                             0, "paper_notes_choice",
                             [] {

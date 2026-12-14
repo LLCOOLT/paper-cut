@@ -60,6 +60,19 @@ int portPauseSettingsOnModes(void);
 void portPauseSettingsTakeAsModes(void);
 int portPauseSettingsModesAt(const char* page, const char* row);
 
+/* The Settings tab's sub-tab strip lent to the Start menu's other pages (src/window/win_party.c's games: Thousand-Year
+ * Door, Paper Mario 64, Super Paper Mario), so every strip looks and turns alike. portPauseStripTab: one tab, w x h
+ * about (cx, cy) in the 2D units, its word at sx across (narrowed to the tab) and sy tall; on: the page shown; dim: a
+ * page with nobody on it, greyer than the others. portPauseStripHold: called each frame such a strip takes input, so
+ * the keyboard's Page Up and Page Down or Shift with Left and Right (port/settings/features/pause_subtabs.cpp) come to
+ * it through portPauseSubtabKeyTake (-1 the page before, 1 the next; Shift held: portPauseSubtabShiftHeld) */
+struct WindowWork;
+void portPauseStripTab(struct WindowWork* wp, float cx, float cy, float w, float h, int on, int dim, float sx, float sy,
+                       const char* word);
+void portPauseStripHold(void);
+int portPauseSubtabKeyTake(void);
+int portPauseSubtabShiftHeld(void);
+
 #ifdef __cplusplus
 }
 #endif

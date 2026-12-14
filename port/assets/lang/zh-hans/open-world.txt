@@ -22,6 +22,21 @@ This file: Paper Cut's open world, seed %s
 A partner who joins Mario's party.
 加入马力欧队伍的同伴。
 
+10 Coins
+10枚金币
+
+Ten coins for Mario's wallet.
+十枚金币。
+
+%s Pack
+%s包
+
+The Courage Shells Plenn T. asked for.
+店长委托的东西。
+
+The Battle Trunks Jolene asked for.
+Jolene 委托的东西。
+
 Paper Mode
 Paper Mode
 

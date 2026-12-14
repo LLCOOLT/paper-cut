@@ -20,3 +20,9 @@ TTYD look
 
 Draws the Paper Mario 64 partners as Thousand-Year Door paper models. Off: their own sprites.
 マリオストーリーのなかまを、ペーパーマリオRPGの紙のモデルで描きます。オフ：もとのスプライトのままです。
+
+Paper Mario 64 bosses: where they wait
+マリオストーリーのボス：まっている場所
+
+Paper Mario 64 partners in a paper look
+紙の見た目のマリオストーリーのなかま

@@ -7,9 +7,6 @@ STAR HAVEN\nТихая комната, где ждут твои старые д�
 Go there
 Отправиться
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-Звёздный свет мягко падает на старый каменный пол глубоко под площадью.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 Марио! Ты нас нашёл! Это наш Star Haven, где мы тебя ждём.<k>
 

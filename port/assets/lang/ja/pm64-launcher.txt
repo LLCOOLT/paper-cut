@@ -23,3 +23,6 @@ Link...
 
 What it adds
 できること
+
+Found %s
+見つかりました：%s

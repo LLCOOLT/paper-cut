@@ -154,3 +154,6 @@ Type a room code or the host's address: your game follows the host's and watches
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 Введи код комнаты: твоя игра следует за игрой хоста и показывает его бои. Ты не играешь, и твой файл не передаётся.
+
+Direct
+Напрямую

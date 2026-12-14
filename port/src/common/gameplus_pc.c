@@ -1,11 +1,18 @@
 /* Enhancements and accessibility options (port/include/port/gameplus.h): every
  * one off by default, so the game plays as the original until a setting says
  * otherwise; any build takes $TTYD_SET_<key> for a run. */
+#include "port/alone.h"
 #include "port/shared_storage.h"
+#include "port/ap_native.h" /* (an Archipelago session: no retry) */
+#include "port/play_together.h" /* Relay playthrough */
+#include "port/coop_partners.h"
 #include "port/labs.h"
+#include "port/explore_aids.h" /* Wheel abilities */
+#include "port/battle_notes.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include "port/achievements.h"
+#include "port/battle_aids.h"
 #include "port/gameplus.h"
 #include "port/look_hp.h" /* each partner's own HP */
 #include "port/brothers.h"
@@ -22,6 +29,8 @@
 #include "port/rogue.h"
 #include "port/companion.h"
 #include "port/pm64.h"
+#include "port/superluigi.h"
+#include "port/members.h"
 #include "port/spm.h" /* the wheel's Pixls (portSpmPixlWheelChoice) */
 #include "port/settings.h"
 #include "port/toggles.h"
@@ -75,6 +84,7 @@ static const struct {
     {"difficulty_enemy_attack", 100, 25, 300},
     {"ac_attack_assist", 0, 0, 3}, /* 3: by command type (port/include/port/dojo.h) */
     {"ac_guard_assist", 0, 0, 3},
+    {"ac_fast_timing", 0, 0, 1}, /* the team attacks' (and PM64 partners') quicker pace: off, a fair human pace */
     {"remake_balance", 0, 0, 1},
     {"fast_battle_menus", 0, 0, 1},
     {"gameover_retry", 0, 0, 1},
@@ -85,13 +95,17 @@ static const struct {
     {"glitz_pit_kind", 0, 0, 1},
     {"battle_popups", 0, 0, 1},
     {"free_tattle", 0, 0, 1},
-    {"playable_luigi", 0, 0, 6}, /* Play as: 0 Mario, 1 Luigi, 2 Peach, 3 Bowser, 4 Goombella, 5 Yoshi, 6 Vivian */
+    {"playable_luigi", 0, 0, 6}, /* Play as: 0 Mario, 1 Luigi, 2 Peach, 3 Bowser (4..6, an older build's: Mario, settings_layout.cpp) */
     {"luigi_high_jump", 1, 0, 1}, /* (on: it only acts while Luigi is the pick; luigi_jump_pc.c) */
     {"new_game_plus_from", 1, 1, 4},
     {"start_in_rogueport", 0, 0, 1}, /* (0.5.0's earlier switch: 1 now means rogueport_start Always) */
     {"rogueport_start", 0, 0, 2},    /* Start in Rogueport: 0 off (the original file menu), 1 offered, 2 always */
     {"stat_caps", 0, 0, 2},          /* Stat caps: 0 original (200/200/99), 1 doubled, 2 up to 999 */
+    {"luigi_partners", 0, 0, 2},     /* Luigi's partners: 0 off, 1 on (2: an older build's Luigi & his partners: aliased at load, luigi_setting_pc.c) */
 };
+
+/* Luigi's partners run in both builds (luigi_partners_pc.c); their face icons are Aurora's (luigi_faces_aurora.c) */
+__attribute__((weak)) void portSlFriendIconForce(int friendId) { (void)friendId; }
 
 static int sDeclared;
 
@@ -140,6 +154,11 @@ void portPartnerWheelPad(PADStatus* pads) {
      * before online's exchange: what goes out is what this game plays); only that
      * player's: player 2 holding it no longer stops Mario */
     static int sXPort = -1; /* the port whose X the wheel took, kept from the game until it is let go */
+    unsigned short raw[4]; /* each player's buttons as read (Wheel abilities: the X still held) */
+    int p;
+    for (p = 0; p < 4; p++) {
+        raw[p] = pads[p].button;
+    }
     if (gPortPartnerWheelOpen && gPortPartnerWheelPort >= 0 && gPortPartnerWheelPort < 4) {
         pads[gPortPartnerWheelPort].stickX = 0;
         pads[gPortPartnerWheelPort].stickY = 0;
@@ -159,6 +178,8 @@ void portPartnerWheelPad(PADStatus* pads) {
             sXPort = -1;
         }
     }
+    /* Wheel abilities (port/include/port/explore_aids.h): the partner picked with X out, their ability pressed */
+    portWheelAbilityPad(pads, raw);
 }
 
 void portQuickSwapPress(void) {
@@ -182,7 +203,41 @@ void portQuickSwapPickWheel(int wheelId) {
  * Flurrie, Yoshi, Vivian, Bobbery, Ms. Mowz */
 const int gPortPartnerMenuOrder[PORT_PARTNER_MENU_COUNT] = {1, 2, 5, 4, 6, 3, 7};
 
+static int quickSwapPoll(int current);
+
+/* Mario alone (port/alone.h): the wheel's Alone (or player 1's card's): 0, the switch to nobody, when the partner out
+   can rest now; -1 when not (already alone, someone else playing, nobody out) */
+static int aloneChoice(int current) {
+    if (current > 0 && !portAloneOn() && portAloneOffered()) {
+        printf("[alone] partner %d to rest (the wheel)\n", current);
+        fflush(stdout);
+        return 0;
+    }
+    if (!portAloneOn()) {
+        portCoopNotice("Not now.");
+    }
+    return -1;
+}
+
 int portQuickSwapPoll(int current) {
+    const int back = portAloneRecall(); /* (alone where it can't be: the last partner back) */
+    if (back > 0) {
+        printf("[alone] partner %d back (alone can't be now)\n", back);
+        fflush(stdout);
+        return back;
+    }
+    const int to = quickSwapPoll(current);
+    if (to < 0 && current > 0 && portMemberRelookWanted(current)) {
+        /* a new look on the partner out (the wheel, the Party tab: port/members.h): the switch to itself, so it goes
+           in the old look and comes back in the new one (win_main.c 100-102) */
+        printf("[pswap] partner %d out and in again\n", current);
+        fflush(stdout);
+        return current;
+    }
+    return to;
+}
+
+static int quickSwapPoll(int current) {
     /* (with the partner wheel on, the control is the wheel's: a tap there is a press here) */
     const int held = !gPortPartnerWheelOwns && ((gPortQuickSwapHeld != NULL && gPortQuickSwapHeld()) || gPortQuickSwapTouch);
     PouchData* pouch;
@@ -214,6 +269,12 @@ int portQuickSwapPoll(int current) {
         }
     }
 #endif
+    if (at == PORT_ALONE_WHEEL_ID) { /* Mario alone (port/alone.h): the wheel's Alone */
+        return aloneChoice(current);
+    }
+    if (at > LUIGI_WHEEL_BASE) { /* one of Luigi's partners (superluigi.h; 33..38, past the Pixls' ids) */
+        return portLuigiPartnerWheelChoice(at, current);
+    }
     if (at > PORT_PIXL_WHEEL_BASE) { /* a Super Paper Mario Pixl from the wheel: on its partner (spm.h) */
         return portSpmPixlWheelChoice(at, current);
     }
@@ -237,17 +298,31 @@ int portQuickSwapPoll(int current) {
     }
     at = sSwapPick; /* the player menu's Character strip (player 2's pick, second_player_pc.c) */
     sSwapPick = 0;
+    if (at == PORT_ALONE_WHEEL_ID) { /* (Mario alone: player 1's card's Alone) */
+        return aloneChoice(current);
+    }
+    if (at > LUIGI_WHEEL_BASE) { /* Luigi's partners (superluigi.h) */
+        return portLuigiPartnerWheelChoice(at, current);
+    }
     if (at > PORT_PIXL_WHEEL_BASE) { /* (a Pixl's id: on its partner, never read as a PM64 partner's) */
         return portSpmPixlWheelChoice(at, current);
     }
     if (at >= PM64_WHEEL_BASE) { /* a PM64 partner's "come along" (portQuickSwapPickWheel) */
         return portPm64WheelChoice(at, current);
     }
-    if (at > 0 && at <= 7 && at != current && (pouch->partyData[at].flags & POUCH_PARTY_FLAG_JOINED) &&
+    if (at > 0 && at <= 7 && (pouch->partyData[at].flags & POUCH_PARTY_FLAG_JOINED) &&
         !(pouch->partyData[at].flags & POUCH_PARTY_FLAG_AWAY)) {
-        printf("[gameplus] player 2's pick: partner %d to %d\n", current, at);
-        fflush(stdout);
-        return at;
+        if (portLuigiPartnersSetting() > 0 && portLuigiPartnerWorn(at)) {
+            portLuigiPartnerWear(at, 0);
+            if (at == current) {
+                return -1;
+            }
+        }
+        if (at != current) {
+            printf("[gameplus] player 2's pick: partner %d to %d\n", current, at);
+            fflush(stdout);
+            return at;
+        }
     }
     at = -1;
     if (!sSwapPressed) {
@@ -331,6 +406,21 @@ void portHealOtherPartners(int target, int hp) {
         }
     }
     portLookHpAddAll(hp); /* (the looks put away too: port/look_hp.h) */
+}
+
+void portHealOtherMembers(int target, int hp) {
+    PouchData* pouch = pouchGetPtr();
+    int i;
+    if (!portGameplus("heal_all_partners") || hp <= 0 || pouch == NULL) {
+        return;
+    }
+    for (i = 1; i < 8; i++) {
+        /* (each place's pouch record but the target's own: it had its HP already) */
+        if (joined(&pouch->partyData[i]) && !(portMemberEngine(target) == i && portLookHpInPouch(target))) {
+            pouchSetPartyHP(i, pouchGetPartyHP(i) + hp);
+        }
+    }
+    portLookHpAddAllBut(target, hp); /* (the looks put away, but the target's own) */
 }
 
 /* --- Difficulty --- */
@@ -532,11 +622,18 @@ int portAcAutoToggle(void) {
     return 1;
 }
 
+int portAcAutoOn(void) {
+    const int* a = portSettingsFind("ac_attack_assist");
+    const int* g = portSettingsFind("ac_guard_assist");
+    return a != NULL && g != NULL && *a == 2 && *g == 2;
+}
+
 static void acAutoFrame(void) {
     if (sAcAutoNoticeLeft > 0) {
         sAcAutoNoticeLeft--;
-        /* (not over a menu: its own rows show the assists) */
-        if (sAcAutoNotice != NULL && !portMenuOpen()) {
+        /* (not over the Start menu or Settings: their own rows show the assists; in battle the command menu counts
+           as a menu, and the key is pressed at it, so the notice shows there, at the top) */
+        if (sAcAutoNotice != NULL && (!portMenuOpen() || seqGetSeq() == SEQ_BATTLE)) {
             portUiPostNotice("ac-auto", PORT_UI_AT_TOP, PORT_UI_ENGLISH, sAcAutoNotice);
         }
     }
@@ -546,6 +643,10 @@ void portGameplusFrame(void) {
     acAutoFrame(); /* the automatic action commands binding's notice */
     remakeData(portGameplus("remake_balance"));
     portRulesFrame(); /* rules_pc.c: the remake's data and rules, each its own setting */
+    portBattleAidsFrame(); /* the damage preview, the crowd's requests (port/include/port/battle_aids.h) */
+    portBattleNotesFrame(); /* the crowd's card; Fight preview's field card (port/include/port/battle_notes.h) */
+    portFightPreviewFrame();
+    portOpenFranklyFrame(); /* (before the trips: a follower left over from a skipped scene goes home first) */
     fastTravelFrame();
     sceneSpeedFrame(); /* (Skip repeated scenes: a boss's intro after a Game Over) */
     portQolFrame(); /* the partner hint (port/include/port/qol.h) */
@@ -555,6 +656,7 @@ void portGameplusFrame(void) {
     portPlayerTroubleFrame(); /* Player Troubles: their requesters, hidden items and goals (port/player_trouble.h) */
     portLookHpSync(0); /* a look changed in a place: its own HP into the pouch (port/look_hp.h) */
     portWorldNpcAuditFrame(); /* our people in the story's rooms: never on its ways out or people (world_npc_clear.h) */
+    portRelayFrame(); /* Relay playthrough: who plays which chapter (port/include/port/play_together.h) */
 }
 
 /* --- Faster battle menus --- */
@@ -592,8 +694,9 @@ __attribute__((weak)) int portPit1000NoRetry(void) {
     return 0;
 }
 
+/* (an Archipelago session too: the server keeps what was sent and received, so the game never goes back) */
 static int modeNoRetry(void) {
-    return portRogueNoRetry() || portPit1000NoRetry();
+    return portRogueNoRetry() || portPit1000NoRetry() || portApSessionOn();
 }
 
 static int sRetryLoading; /* frames left for the requested load to happen */
@@ -638,10 +741,13 @@ int portRetryOffer(void) {
         sRetryLoading--; /* loads at the end of the frame; if it is refused, the screen goes on */
         return 1;
     }
-    portSaveStateNotice("{Y}: try again from the last room or battle");
+    /* (posted each frame the Game Over offers it, so it closes with the screen: a save state's timed notice stayed
+       up over the title after it) */
+    portUiPostNotice("retry-offer", PORT_UI_AT_TOP, PORT_UI_ENGLISH, "{Y}: try again from the last room or battle");
     if (keyGetButtonTrg(0) & PAD_BUTTON_Y) {
         sRetryLoading = 30;
         portSaveStateRequest(PORT_SAVE_STATE_RETRY, 1);
+        portSaveStateNotice("Trying again."); /* (the retry slot loads quietly: this replaces the {Y} ask) */
         return 1;
     }
     {
@@ -765,7 +871,7 @@ static void sceneSpeedFrame(void) {
 }
 
 int portSceneSpeedPct(void) {
-    if (sGameOverStory < 0 || !portGameplus("skip_scenes") || portStateSyncLinked() || seqGetSeq() != SEQ_GAME ||
+    if (sGameOverStory < 0 || !portGameplus("skip_scenes") || portStateSyncOn() || seqGetSeq() != SEQ_GAME ||
         pouchGetPtr() == NULL || swStoryPeek() != sGameOverStory || strcmp(gp->currentMapName, sGameOverMap) ||
         marioChkKey()) {
         return 100;
@@ -816,7 +922,7 @@ static int quickStartMode(void) {
 /* online, the host's game is the world (port/statesync.h): its new file starts in Rogueport as alone, the
    opening's state going to every guest with the rest of the host's; a guest's game never makes its own */
 static int quickStartOnlineOk(void) {
-    return !portStateSyncLinked() || ssNetIsHost();
+    return !portStateSyncOn() || ssNetIsHost();
 }
 
 /* (Offer and Always both show the new file's two ways in: Always only swaps which is {A}'s) */
@@ -1029,6 +1135,7 @@ void portNewGamePlus(void) {
     PouchData* pouch = pouchGetPtr();
     int i;
     portGameplus2NewFile();
+    portCoopPartnersNewFile(); /* (co-op's own partners: everyone at level 1 again, port/coop_partners.h) */
     if (mode == 0 || card == NULL || pouch == NULL) {
         return;
     }
@@ -1101,15 +1208,18 @@ int portEvtPitMover(struct EventEntry* event, int isFirstCall) {
 
 /* --- Tattle without a turn --- */
 
-static s32 sTattleShown[BATTLE_UNIT_MAX]; /* the kinds read so far this time */
-static s32 sTattleShownCount;
+/* One enemy kind's tattle per pick, like the game's own Tattle: each pick reads the kind after the one read last
+   (in the field's order, wrapping), so twin kinds (the Armored Harriers' two Iron Clefts open their tattles with the
+   same line) don't read back to back as if the tattle played twice. */
+static s32 sTattleLastKind = -1; /* the kind read by the last pick */
+static s32 sTattlePending;       /* a pick waiting for its one tattle */
 
-/* the next living enemy already tattled whose kind wasn't read yet, or NULL */
-static BattleUnit* tattleNext(void) {
+/* the living enemies already tattled, one entry per kind in the field's order; returns how many */
+static s32 tattleKinds(BattleUnit** out) {
     BattleWork* wp = _battleWorkPointer;
-    s32 i, j;
+    s32 i, j, n = 0;
     if (wp == NULL) {
-        return NULL;
+        return 0;
     }
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
         BattleUnit* unit = wp->units[i];
@@ -1117,19 +1227,20 @@ static BattleUnit* tattleNext(void) {
             !battleGetUnitMonosiriPtr(unit->currentKind)->tattleBtlTag || !battleCheckUnitMonosiriFlag(unit)) {
             continue;
         }
-        for (j = 0; j < sTattleShownCount; j++) {
-            if (sTattleShown[j] == unit->currentKind) {
+        for (j = 0; j < n; j++) {
+            if (out[j]->currentKind == unit->currentKind) {
                 break;
             }
         }
-        if (j == sTattleShownCount) {
-            return unit;
+        if (j == n) {
+            out[n++] = unit;
         }
     }
-    return NULL;
+    return n;
 }
 
 int portTattleFreeAvailable(void) {
+    BattleUnit* kinds[BATTLE_UNIT_MAX];
     if (pouchGetPtr()->partyData[1].flags & POUCH_PARTY_FLAG_JOINED) {
         portRuleTrace("free_tattle", portGameplus("free_tattle"), "Mario's menu: %s",
                       portGameplus("free_tattle") ? "a free Tattle offered" : "no free Tattle");
@@ -1137,12 +1248,12 @@ int portTattleFreeAvailable(void) {
     if (!portGameplus("free_tattle") || !(pouchGetPtr()->partyData[1].flags & POUCH_PARTY_FLAG_JOINED)) {
         return 0;
     }
-    sTattleShownCount = 0;
-    return tattleNext() != NULL;
+    return tattleKinds(kinds) > 0;
 }
 
 void portTattleFreeBegin(void) {
-    sTattleShownCount = 0;
+    sTattlePending = 1;
+    printf("[gameplus] free tattle: picked\n");
 }
 
 int portEvtTattleFree(struct EventEntry* event, int isFirstCall) {
@@ -1153,10 +1264,25 @@ int portEvtTattleFree(struct EventEntry* event, int isFirstCall) {
 }
 
 int portEvtTattleNext(struct EventEntry* event, int isFirstCall) {
-    BattleUnit* unit = tattleNext();
+    BattleUnit* kinds[BATTLE_UNIT_MAX];
+    BattleUnit* unit = NULL;
+    s32 n, i;
     (void)isFirstCall;
-    if (unit != NULL && sTattleShownCount < BATTLE_UNIT_MAX) {
-        sTattleShown[sTattleShownCount++] = unit->currentKind;
+    if (sTattlePending) {
+        sTattlePending = 0;
+        n = tattleKinds(kinds);
+        if (n > 0) {
+            for (i = 0; i < n; i++) {
+                if (kinds[i]->currentKind == sTattleLastKind) {
+                    break;
+                }
+            }
+            i = i < n ? (i + 1) % n : 0; /* the kind after the last one read; the first if it's gone */
+            unit = kinds[i];
+            sTattleLastKind = unit->currentKind;
+            printf("[gameplus] free tattle: kind %d ('%s') read, %d of %d kinds\n", (int)unit->currentKind,
+                   battleGetUnitMonosiriPtr(unit->currentKind)->tattleBtlTag, (int)i + 1, (int)n);
+        }
     }
     evtSetValue(event, event->args[0],
                 unit != NULL ? (EvtWord)battleGetUnitMonosiriPtr(unit->currentKind)->tattleBtlTag : 0);

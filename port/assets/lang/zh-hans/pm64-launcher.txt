@@ -27,3 +27,6 @@ What it adds
 
 Hide
 隐藏
+
+Found %s
+找到：%s

@@ -1,7 +1,0 @@
-# Play as Goombella (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md) in Japanese for the JP release's own font: an English line, then its translation, then a blank line.
-
-Change how Goombella, her partners and the status bar look.
-クリスチーヌと　なかまと　ステータスバーの　みためを　かえる
-
-This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.
-このいしょうは　クリスチーヌには　あわない　左右で　あうものを

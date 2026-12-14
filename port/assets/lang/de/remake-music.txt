@@ -113,8 +113,8 @@ Die Musik, die du aus deiner eigenen Kopie des Remakes extrahiert hast, gelesen 
 The remake's soundtrack
 Soundtrack des Remakes
 
-Link the music you extracted from your own copy of the remake; once on: Games and mods > Your games, and Audio > Soundtrack.
-Verknüpfe die Musik, die du aus deiner eigenen Kopie des Remakes extrahiert hast; einmal an: Spiele und Mods > Deine Spiele, und Audio > Soundtrack.
+Link the music you extracted from your own copy of the remake; once on: Games and mods > Remake, and Audio > Soundtrack.
+Verknüpfe die Musik, die du aus deiner eigenen Kopie des Remakes extrahiert hast; einmal an: Spiele und Mods > Remake, und Audio > Soundtrack.
 
 The remake's music isn't playing, so the game's own plays.
 Die Musik des Remakes spielt nicht, darum spielt die des Spiels.
@@ -129,3 +129,14 @@ Einige Sounddateien des Remakes fehlen.
 
 Extract the remake again.
 Extrahiere das Remake erneut.
+
+# The remake's music with no sound archive and no loop found from its own sound (port/src/common/remake_music_pc.c)
+
+The remake's music has no loop points here, so it starts over from the top.
+Die Musik des Remakes hat hier keine Schleifenpunkte, darum beginnt sie wieder von vorn.
+
+Put the remake's sound.bfsar (in its sound folder) beside the music.
+Lege die sound.bfsar des Remakes (aus seinem Ordner sound) neben die Musik.
+
+That folder has only the remake's update. Extract the full game with the update merged in, and pick that folder.
+In diesem Ordner ist nur das Update des Remakes. Entpacke das ganze Spiel mit eingespieltem Update und wähle diesen Ordner.

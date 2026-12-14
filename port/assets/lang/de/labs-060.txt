@@ -312,8 +312,8 @@ Partyspiele online sind in Labs: Schalte sie dort zuerst ein.
 Passing the room is in Labs: switch it on there first.
 Raum übergeben ist in Labs: Schalte es dort zuerst ein.
 
-An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Battles.
-Ein endloser Duellkerker bis Etage 1000, mit Rasten und Bossen unterwegs; eingeschaltet unter Modi > Kämpfe.
+An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Runs.
+Ein endloser Duellkerker bis Etage 1000, mit Rasten und Bossen unterwegs; eingeschaltet unter Modi > Läufe.
 
 Every story boss remixed with new phases, in a rush of its own; once on: Modes > Battles.
 Jeder Boss der Geschichte als Remix mit neuen Phasen, in einem eigenen Marathon; eingeschaltet unter Modi > Kämpfe.
@@ -341,24 +341,6 @@ Remaster-Grafik
 
 Sharper shadows, ambient occlusion, depth of field in scenes, each area's colours and a rim light.
 Feinere Schatten, Umgebungsverdeckung, Tiefenschärfe in Szenen, die Farben jedes Gebiets und ein Randlicht.
-
-Goombella as a Play as pick
-Gumbrina bei „Spielen als“
-
-Goombella can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Gumbrina kann Marios Platz einnehmen, wie Luigi, Peach und Bowser; eingeschaltet unter Spielen als.
-
-Yoshi as a Play as pick
-Mini-Yoshi bei „Spielen als“
-
-Yoshi can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Mini-Yoshi kann Marios Platz einnehmen, wie Luigi, Peach und Bowser; eingeschaltet unter Spielen als.
-
-Vivian as a Play as pick
-Barbara bei „Spielen als“
-
-Vivian can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Barbara kann Marios Platz einnehmen, wie Luigi, Peach und Bowser; eingeschaltet unter Spielen als.
 
 Tattle cards on the stage
 Lexikon-Karten auf der Bühne

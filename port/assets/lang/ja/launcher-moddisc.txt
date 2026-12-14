@@ -1,10 +1,10 @@
-# A modded disc on the launcher's Play tab (port/settings/launcher_ui.cpp: its gameplay changes don't run), in 日本語: an English line, then its translation, then a blank line.
+# A modded disc on the launcher's Play tab (port/settings/launcher_ui.cpp: its code changes don't run), in 日本語: an English line, then its translation, then a blank line.
 
-This disc is modded. Its gameplay changes can't run in Paper Cut; its text, art, music and maps can.
-このディスクは改造されています。ゲームプレイの変更は Paper Cut では動きませんが、テキスト、画像、音楽、マップは使えます。
+This disc is modded. Its text, art, music and maps play, but its code changes don't run.
+このディスクは改造されています。テキスト、画像、音楽、マップは使えますが、コードの変更は動きません。
 
-Make it a mod: keeps those as a mod for your own disc. Play anyway: plays this disc as it is. Either way, the gameplay changes stay out.
-MODにする：それらを自分のディスク用のMODとして残します。このまま遊ぶ：このディスクをそのまま遊びます。どちらでも、ゲームプレイの変更は入りません。
+Make it a mod: keeps its files and brings in its data changes (enemy stats, items, shops, scripts) and the code tweaks Paper Cut knows; what can't apply is listed on the mod's card. Play anyway: plays this disc's files, not its code changes.
+MODにする：ファイルを残し、データの変更（敵のステータス、アイテム、ショップ、スクリプト）と Paper Cut が知っているコードの調整も取り込みます。適用できないものはMODのカードに一覧されます。このまま遊ぶ：このディスクのファイルだけで遊び、コードの変更は入りません。
 
 Make it a mod
 MODにする

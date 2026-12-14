@@ -159,3 +159,6 @@ Alleen de host van de kamer start de race.
 
 This device's randomness couldn't be read for the room's code: try again.
 De willekeur van dit apparaat kon niet worden gelezen voor de kamercode: probeer opnieuw.
+
+Leave the race room first: you can't be in a race room and a hub at once.
+Verlaat eerst de racekamer: je kunt niet tegelijk in een racekamer en een hub zijn.

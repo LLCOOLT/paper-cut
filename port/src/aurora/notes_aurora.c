@@ -10,7 +10,7 @@
  * a bigger pick: Bowser's), its text comes up over it in the game's speech
  * balloon (windowdrv.c's), its tail at the note.
  *
- * By default (0.5.1's way, the owner's choice) "{NOTE}: Read" is under it:
+ * By default (0.5.1's way) "{NOTE}: Read" is under it:
  * the notes' own button (Controls > Bindings' "Paper notes": C on the
  * keyboard, a controller's left shoulder, LB or L1, and the game's L, which
  * Mario doesn't use in the field), drawn as the controller in hand shows it,
@@ -897,9 +897,17 @@ static Vec slideAt(int i, const MarioWork* mario) {
     return at;
 }
 
-/* Mario and the NPCs held while a note is open; given back where they were held, else left */
+static int sLetterOwn; /* the cutscene bars held out by this hold (never another's) */
+
+/* Mario and the NPCs held while a note is open; given back where they were held, else left. Mario's keys off would
+   bring the cutscene's black bars in over the picture (a note is no scene): they are held out meanwhile */
 static void hold(int on) {
+    CameraEntry* cam = camGetPtr(CAMERA_2D);
     if (on && !sView.held) {
+        if (cam != NULL && !(cam->flags & CAM_FLAG_LETTER_BOX_DISABLE)) {
+            cam->flags |= CAM_FLAG_LETTER_BOX_DISABLE;
+            sLetterOwn = 1;
+        }
         marioKeyOff();
         npcStopForEvent();
         snprintf(sView.heldMap, sizeof(sView.heldMap), "%s", gp->currentMapName);
@@ -907,6 +915,12 @@ static void hold(int on) {
     } else if (!on && sView.held) {
         MarioWork* mario = marioGetPtr();
         sView.held = 0;
+        if (sLetterOwn) {
+            sLetterOwn = 0;
+            if (cam != NULL) {
+                cam->flags &= ~CAM_FLAG_LETTER_BOX_DISABLE;
+            }
+        }
         if (gp != NULL && !gp->inBattle && strcmp(sView.heldMap, gp->currentMapName) == 0) {
             if (mario != NULL && mario->keyOffCount > 0) {
                 marioKeyOn();

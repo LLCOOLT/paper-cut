@@ -91,3 +91,9 @@ Spin Dash
 
 Mario dashes forward spinning, with Z on the keyboard or a tap of L (Spin Dash in Bindings). With your Paper Mario ROM linked and its sounds on, it's Paper Mario's spin; with Paper Mario 64 badges on, Rowf sells badges that improve it.
 马力欧旋转着向前冲刺，用键盘 Z 或轻按 L（按键绑定中的「旋转冲刺」）。关联 Paper Mario ROM 并开启其音效后，就是 Paper Mario 的旋转；开启 Paper Mario64徽章后，Rowf 会出售强化它的徽章。
+
+Pixls are on in one game only: every player needs their own Super Paper Mario disc linked and Pixls on, or every player off.
+仅一方游戏启用了像素精灵：所有玩家都需要关联自己的《超级纸片马力欧》光盘并开启像素精灵，或全部关闭。
+
+Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
+玩家之间的《纸片马力欧64》伙伴或像素精灵设置不一致：所有玩家必须开启或关闭相同的关联游戏。

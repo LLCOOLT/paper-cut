@@ -152,3 +152,6 @@ Digite um código de sala ou o endereço do anfitrião: seu jogo segue o do anfi
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 Digite um código de sala: seu jogo segue o do anfitrião e assiste às batalhas dele. Você não joga, e seu save não é compartilhado.
+
+Direct
+Direta

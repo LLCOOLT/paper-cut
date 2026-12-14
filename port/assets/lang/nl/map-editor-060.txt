@@ -13,14 +13,14 @@ Klik: plaatsen of kiezen. Spatie: plaatsen. N: volgende soort. [ / ]: kiezen. Sl
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 Klik: plaatsen of kiezen. Slepen: verplaatsen. Rechts slepen: kijken. WASD: vliegen. N: volgende soort. Tab: testspelen. Esc: opslaan en sluiten. F1: alle bediening.
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok}: plaatsen. {north}: volgende soort. LB / RB: kiezen. LB+RB: hierheen verplaatsen. Back: testspelen. Start: het paneel. {back}: opslaan en sluiten.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: plaatsen. {north}: volgende soort. {LB} / {RB}: kiezen. {LB}+{RB}: hierheen verplaatsen. {VIEW}: testspelen. {MENU}: het paneel. {back}: opslaan en sluiten.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.
 Tik: plaatsen of kiezen. Sleep iets: verplaatsen. Sleep de kamer: kijken. Twee vingers: vliegen. Hulp: alle bediening.
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok}: plaatsen. {north}: volgende soort. LB / RB: kiezen. D-pad: verschuiven. R3: draaien. L3: op de vloer. LB+RB: hierheen verplaatsen. {third}: weghalen. LB+{east} / LB+{north}: ongedaan maken / opnieuw. Back: testspelen. Start: het paneel. {back}: opslaan en sluiten.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: plaatsen. {north}: volgende soort. {LB} / {RB}: kiezen. D-pad: verschuiven. R3: draaien. L3: op de vloer. {LB}+{RB}: hierheen verplaatsen. {third}: weghalen. {LB}+{east} / {LB}+{north}: ongedaan maken / opnieuw. {VIEW}: testspelen. {MENU}: het paneel. {back}: opslaan en sluiten.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). The panel's buttons do the rest.
 Tik: plaatsen of kiezen. Sleep iets: verplaatsen. Sleep de kamer: kijken. Twee vingers: vliegen (knijpen: vooruit en achteruit). De knoppen van het paneel doen de rest.

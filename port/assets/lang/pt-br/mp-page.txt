@@ -23,3 +23,24 @@ Modo Irmãos ligado: Luigi se junta a Mario, no jogo de todos da sala.
 
 Brothers mode is on: Luigi joins Mario. Player 2 plays him; alone, he follows Mario.
 Modo Irmãos ligado: Luigi se junta a Mario. O jogador 2 o controla; sozinho, ele segue Mario.
+
+Beside Mario
+Ao lado de Mario
+
+Partner's place
+Lugar do parceiro
+
+Player 2 plays Luigi: beside Mario, or in the partner's place (just Mario and Luigi). Online, the host's.
+O jogador 2 joga com Luigi: ao lado de Mario ou no lugar do parceiro (só Mario e Luigi). Online, vale o do anfitrião.
+
+Online, the host's world decides: only the host can change Brothers mode (Luigi beside Mario or in the partner's place).
+Online, o mundo do anfitrião decide: só o anfitrião pode mudar o Modo Irmãos (Luigi ao lado de Mario ou no lugar do parceiro).
+
+Luigi in the partner's place: just Mario and Luigi once the adventure starts.
+Luigi no lugar do parceiro: só Mario e Luigi quando a aventura começar.
+
+Luigi in the partner's place: the partner steps back, in everyone's game in the room. It comes out for its field move; player 2 plays Luigi.
+Luigi no lugar do parceiro: o parceiro sai de cena, no jogo de todos na sala. Ele aparece para sua habilidade de campo; o jogador 2 joga com Luigi.
+
+Luigi in the partner's place: the partner steps back and comes out for its field move. Player 2 plays Luigi; alone, he follows Mario.
+Luigi no lugar do parceiro: o parceiro sai de cena e aparece para sua habilidade de campo. O jogador 2 joga com Luigi; sozinho, ele segue Mario.

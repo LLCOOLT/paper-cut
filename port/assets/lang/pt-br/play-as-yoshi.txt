@@ -1,7 +1,0 @@
-# play-as-yoshi: Paper Cut's own menus in Português do Brasil (see ../pt-br.txt)
-
-Change how Yoshi, his partners and the status bar look.
-Muda o visual do Yoshi, dos parceiros dele e da barra de status.
-
-This outfit doesn't fit Yoshi, so he doesn't wear it. Left and right: the ones that do.
-Esta roupa não serve no Yoshi, então ele não a usa. Esquerda e direita: as que servem.

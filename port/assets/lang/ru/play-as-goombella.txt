@@ -1,8 +1,0 @@
-# DRAFT, review: pending. Machine-assisted Russian for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ru/GLOSSARY.md).
-# Play as Goombella (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md), in Deutsch: an English line, then its translation, then a blank line.
-
-Change how Goombella, her partners and the status bar look.
-Измени вид Goombella, её напарников и строки состояния.
-
-This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.
-Этот наряд не подходит Goombella, поэтому она его не носит. Влево и вправо: подходящие.

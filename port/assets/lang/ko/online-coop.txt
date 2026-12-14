@@ -30,3 +30,4 @@ Joining %s's game...
 
 %s went to another room: close the menu to follow.
 %s 님이 다른 방으로 갔습니다: 메뉴를 닫으면 따라갑니다.
+

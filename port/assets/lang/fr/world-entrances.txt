@@ -33,6 +33,15 @@ ENTRÉE DES ARTISTES\nLa Porte s'ouvrait sur chaque chapitre. Rejouez-en un, sal
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 Bienvenue aux Arènes ! Un combat à réserver ? La carrière, le ring sans fin, les boss, ou un ami ?
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+Bienvenue aux Arènes ! Un combat à réserver ? La carrière, le ring sans fin, ou les boss ?
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+Bienvenue aux Arènes ! Un combat à réserver ? La carrière, les boss, ou un ami ?
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+Bienvenue aux Arènes ! Un combat à réserver ? La carrière ou les boss ?
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 BOSS DE RAID\nLe grand duel de la semaine : tous contre un boss. Venez entre amis, ou seul.
 

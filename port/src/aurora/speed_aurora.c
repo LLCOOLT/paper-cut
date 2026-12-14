@@ -42,7 +42,9 @@
 #include "port/rules.h" /* $TTYD_RULE_TRACE: the control's decisions */
 #include "port/gameplus.h"
 #include "port/scene_skip.h"
+#include "port/minigame_assist.h"
 #include "port/video_export.h"
+#include "port/explore_aids.h" /* Quicker moments */
 
 #define INTRO_SPEED 16
 
@@ -68,13 +70,19 @@ static int slowWanted(void) {
         sChoice = portSettingsFind("slow_speed"); /* 0 off, 1-5: 90 % down to 50 % */
         sBattleOnly = portSettingsFind("slow_speed_battle");
     }
+    /* Minigame assists (port/include/port/minigame_assist.h): the minigame running now, slower; the slower of it and
+     * Game speed wins */
+    const int minigame = portMinigameSpeedPct();
     if (sChoice == NULL || *sChoice <= 0 || portStateSyncSharedBattle() || portStateSyncOn()) {
-        return 100; /* (online: as its text says, both games keep the same pace) */
+        return minigame; /* (online: as its text says, both games keep the same pace; the minigames' too) */
     }
     if (sBattleOnly != NULL && *sBattleOnly && seqGetSeq() != SEQ_BATTLE) {
-        return 100;
+        return minigame;
     }
-    return 100 - 10 * (*sChoice < 5 ? *sChoice : 5);
+    {
+        const int slow = 100 - 10 * (*sChoice < 5 ? *sChoice : 5);
+        return slow < minigame ? slow : minigame;
+    }
 }
 
 int portSpeedPercent(void) {
@@ -173,6 +181,9 @@ void portSpeedFrame(void) {
     }
     if (speed < portSceneSkipSpeedPct()) {
         speed = portSceneSkipSpeedPct(); /* a scene skipped (Skip any scene, port/scene_skip.h) */
+    }
+    if (speed < portQuickMomentsSpeedPct()) {
+        speed = portQuickMomentsSpeedPct(); /* a chest, a Save Block, a pipe (Quicker moments, port/explore_aids.h) */
     }
     if (portSceneSkipMuted() != sSkipMuted) {
         sSkipMuted = portSceneSkipMuted();

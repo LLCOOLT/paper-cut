@@ -1,8 +1,0 @@
-# DRAFT, review: pending. Machine-assisted Simplified Chinese for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, zh-hans/GLOSSARY.md).
-# Play as Yoshi (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md), in Deutsch: an English line, then its translation, then a blank line.
-
-Change how Yoshi, his partners and the status bar look.
-更改耀西、他的同伴和状态栏的外观。
-
-This outfit doesn't fit Yoshi, so he doesn't wear it. Left and right: the ones that do.
-这套服装不适合耀西，所以他不会穿。左右键：选择适合的服装。

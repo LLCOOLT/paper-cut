@@ -327,7 +327,24 @@ static void lookAtLastRun(void) {
         sHaveLast = SDL_GetPathInfo(sLast, NULL);
         return; /* (a first start, or the recorder was off: an older record kept as it was) */
     }
-    sHaveLast = SDL_SaveFile(sLast, best, bestSize);
+    {
+        /* a record an earlier build left (the run before an update): it says so on top, so its version line
+         * is not read as this build's */
+        char mine[200], note[300];
+        int noteLen = 0;
+        snprintf(mine, sizeof(mine), "\nversion: Paper Cut %s,", portBuildVersion());
+        if (strstr(best, mine) == NULL) {
+            noteLen = snprintf(note, sizeof(note), "# (left by an earlier build; this build is Paper Cut %s)\n",
+                               portBuildVersion());
+            noteLen = noteLen > 0 && noteLen < (int)sizeof(note) ? noteLen : 0;
+        }
+        SDL_IOStream* io = SDL_IOFromFile(sLast, "wb");
+        sHaveLast = io != NULL && SDL_WriteIO(io, note, (size_t)noteLen) == (size_t)noteLen &&
+                    SDL_WriteIO(io, best, bestSize) == bestSize;
+        if (io != NULL && !SDL_CloseIO(io)) {
+            sHaveLast = 0;
+        }
+    }
     if (strstr(best, "\nend: ") != NULL) {
         printf("[flight] the last run ended cleanly\n");
     } else if (strstr(best, "\nstate: on screen") == NULL) {
@@ -585,12 +602,12 @@ static void second(Uint64 now) {
     snprintf(line, sizeof(line),
              "%7.1f s  %s | frames %u, %.1f ms (worst %.0f), work %.1f | draws %u passes %u copies %u readbacks %u "
              "uploads %u (%u KB, %u own) | textures %u (%llu MB), content %llu MB, copies %u (%llu MB) | bind groups "
-             "%u samplers %u | pipelines %u (+%u, %u queued)",
+             "%u samplers %u | pipelines %u live (+%u made, %u queued)",
              (double)now / 1000.0, sRoom[0] ? sRoom : "-", sCount, sCount ? sSum / sCount : 0.0, sWorst,
              sCount ? sWork / sCount : 0.0, a != NULL ? a->drawCallCount : 0, r.renderPasses, r.textureCopies,
              r.readbacks, r.textureUploads, a != NULL ? a->lastTextureUploadSize >> 10 : 0, r.overflowUploads,
              r.textures, (unsigned long long)(r.textureBytes >> 20), (unsigned long long)(r.contentBytes >> 20),
-             r.copyEntries, (unsigned long long)(r.copyBytes >> 20), r.bindGroups, r.samplers, pipelines,
+             r.copyEntries, (unsigned long long)(r.copyBytes >> 20), r.bindGroups, r.samplers, AuroraLivePipelines(),
              pipelines >= sPipelinesWas ? pipelines - sPipelinesWas : 0, a != NULL ? a->queuedPipelines : 0);
     sPipelinesWas = pipelines;
     sCount = 0;

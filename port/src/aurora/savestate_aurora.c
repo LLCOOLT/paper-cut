@@ -19,6 +19,8 @@
  * States hold host addresses (the image, the heaps), so they are good only
  * for the run that made them. */
 #include "port/savestate.h"
+#include "port/ap_native.h"
+#include "port/battle_aids.h"
 #include "port/lua_mods.h"
 #include "port/playmodes.h"
 #include "port/replay.h"
@@ -31,6 +33,7 @@
 #include "port/ac_cue.h"
 #include "port/toggles.h"
 #include "port/practice_states.h"
+#include "port/quick_states.h"
 #include "port/turn_replay.h"
 #include "port/tr.h"
 #include <stdarg.h>
@@ -479,7 +482,21 @@ void portSnapResume(int pause) {
     }
 }
 
+/* Any state put back in an Archipelago session (port/include/port/ap_native.h portApSessionOn): the server keeps the
+ * checks sent and the items received since, so the game going back would give items twice or lose them. Every load
+ * and rewind asks here, whatever asked for it (quick states, a retry, the practice library, a time trial) */
+static int apRefused(const char** why) {
+    if (portApSessionOn()) {
+        *why = "not in an Archipelago game: items sent and received can't go back";
+        return 1;
+    }
+    return 0;
+}
+
 int portSnapAllowed(int restore, const char** why) {
+    if (restore && apRefused(why)) {
+        return 0;
+    }
     return allowed(why, restore);
 }
 
@@ -525,9 +542,9 @@ static void save(Slot* s) {
         }
     }
     free(s->blob);
-    s->blob = (uint8_t*)realloc(blob, used); /* the unused tail back */
-    if (s->blob == NULL) {
-        s->blob = blob;
+    {
+        uint8_t* shrunk = used != 0 ? (uint8_t*)realloc(blob, used) : NULL; /* the unused tail back */
+        s->blob = shrunk != NULL ? shrunk : blob;
     }
     s->blobSize = used;
     s->rawSize = raw;
@@ -590,7 +607,11 @@ static void load(Slot* s) {
     portSnapMetaPut(&s->meta);
     portLuaSnapPut(s->meta.lua, PORT_LUA_STATE_SLOT);
     sDone = 1;
-    if (s - sSlots >= PORT_SAVE_STATE_LIBRARY) {
+    if (s - sSlots == PORT_SAVE_STATE_RETRY) {
+        /* the retry slot's load says nothing of its own: its caller's notice (a battle starting over, a Game Over
+           retry, Bowser's stage again) stays, with no slot number (its time in the log only) */
+        fprintf(stdout, "[savestate] retry state loaded (%llu ms)\n", (unsigned long long)(SDL_GetTicks() - t0));
+    } else if (s - sSlots >= PORT_SAVE_STATE_LIBRARY) {
         status("Practice state loaded (%llu ms)", (unsigned long long)(SDL_GetTicks() - t0));
     } else {
         status("Loaded state %d (%llu ms)", (int)(s - sSlots) + 1, (unsigned long long)(SDL_GetTicks() - t0));
@@ -638,6 +659,7 @@ void portSaveStateFrame(void) {
     const char* why = "";
     int slot;
     portPracticeStatesFrame(); /* the practice library's saves and loads asked for (they ask here) */
+    portQuickStatesFrame();    /* the Start menu's quick states, once it has closed (port/include/port/quick_states.h) */
     portTurnReplayFrame();     /* a stylish turn's instant replay: its start kept, its end, its playback */
     {
         /* $TTYD_STATE_TEST=<save frame>:<load frame> (tests): slot 1 saved,
@@ -676,12 +698,13 @@ void portSaveStateFrame(void) {
     /* (the time trials' own slots are quiet too: their start and Try again say nothing over the course) */
     sQuiet = (slot == PORT_SAVE_STATE_RETRY && !sRequestLoad) || slot >= PORT_SAVE_STATE_COURSE;
     sDone = 0;
-    if (!allowed(&why, slot == PORT_SAVE_STATE_RETRY && sRequestLoad)) {
+    if ((sRequestLoad && apRefused(&why)) || !allowed(&why, slot == PORT_SAVE_STATE_RETRY && sRequestLoad)) {
         status("Save states: %s", portTr(why));
         sQuiet = 0;
         if (slot >= PORT_SAVE_STATE_LIBRARY && slot < PORT_SAVE_STATE_COURSE) {
             portPracticeStateDone(slot - PORT_SAVE_STATE_LIBRARY, sRequestLoad, 0);
         }
+        portQuickStateDone(slot, sRequestLoad, 0);
         return;
     }
     portSnapQuiesce(1);
@@ -693,6 +716,10 @@ void portSaveStateFrame(void) {
     if (slot >= PORT_SAVE_STATE_LIBRARY && slot < PORT_SAVE_STATE_COURSE) {
         /* the library's file written with it (its portable part read now, the game still held) */
         portPracticeStateDone(slot - PORT_SAVE_STATE_LIBRARY, sRequestLoad, sDone);
+    }
+    portQuickStateDone(slot, sRequestLoad, sDone); /* (a quick state's load counts as practice) */
+    if (sRequestLoad && sDone && slot == PORT_SAVE_STATE_RETRY) {
+        portBattleRetryLoaded(); /* (what each battle keeps outside the state starts over with the retry) */
     }
     portSnapResume(1);
     sQuiet = 0;
@@ -734,7 +761,11 @@ const char* portSaveStateInfo(int slot) {
 }
 
 const char* portSaveStateStatus(void) {
-    return sStatus[0] != '\0' && SDL_GetTicks() - sStatusTime < 3000 ? sStatus : NULL;
+    /* (3 s for a save's word; a sentence or two, the install's expiry, as long as reading it takes: about 15
+       letters a second) */
+    const size_t len = strlen(sStatus);
+    const Uint64 life = len * 70u + 2000u > 3000u ? (Uint64)(len * 70u + 2000u) : 3000u;
+    return sStatus[0] != '\0' && SDL_GetTicks() - sStatusTime < life ? sStatus : NULL;
 }
 
 const char* portSaveStateStatusEnglish(void) {

@@ -159,3 +159,6 @@ Scrivi un codice stanza o l'indirizzo dell'host: il tuo gioco segue quello dell'
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 Scrivi un codice stanza: il tuo gioco segue quello dell'host e ne guarda le battaglie. Non giochi, e il tuo file non viene condiviso.
+
+Direct
+Diretta

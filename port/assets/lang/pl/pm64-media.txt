@@ -40,8 +40,8 @@ Każda walka
 Tattle Log: Paper Mario 64
 Dziennik Tattle: Paper Mario 64
 
-Link your Paper Mario ROM (Games and mods > Paper Mario 64: link and partners) to see these.
-Połącz swój ROM Paper Mario (Gry i mody > Paper Mario 64: link i partnerzy), by je zobaczyć.
+Link your Paper Mario ROM (Games and mods > Paper Mario 64) to see these.
+Połącz swój ROM Paper Mario (Gry i mody > Paper Mario 64), by je zobaczyć.
 
 %d of %d met in battle
 Spotkani w walce: %d z %d

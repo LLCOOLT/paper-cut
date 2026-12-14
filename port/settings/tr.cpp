@@ -967,6 +967,18 @@ int detect(const Packs* p) {
       return text - 1;
     }
   }
+  if (std::strcmp(PORT_GAME_ID, "G8ME01") == 0) {
+    // the US release's text language (text_language.cpp: 0 the disc's English, 1-4 German .. Italian from the
+    // European disc, the menus' 1-4 too): the menus follow a European one; the disc's English leaves them the
+    // computer's, as before (the launcher's home shows the text language only, 0.7.0)
+    static const int* sText = nullptr;
+    if (sText == nullptr) {
+      sText = portSettingsFind("text_language");
+    }
+    if (sText != nullptr && *sText >= 1 && *sText <= 4) {
+      return *sText;
+    }
+  }
   if (sLocale < 0) {
     int found = 0;
     int count = 0;
@@ -1130,7 +1142,7 @@ struct Register {
     // translation patch's, docs/TRANSLATIONS.md)
     portSettingsAddChoice("Language", "Menu language",
                           "Paper Cut's menus and settings. The game's own story and dialogue stay in your disc's "
-                          "language; a fan translation patch can be added on the Play page.",
+                          "language; a fan translation patch can be added on the launcher's Play page or below (Translation).",
                           0, "menu_language", kChoices, 1 + kLangCount,
                           "language translate english deutsch french spanish italian japanese portuguese russian "
                           "polish dutch chinese korean");
@@ -1426,8 +1438,8 @@ const char* playAs(const char* shown, const char* english, int enc) {
     return shown;
   }
   static std::mutex sSwapMutex;
-  // one cache per pick and encoding, keyed: the picks are the built-in seven and any character packs (a fixed
-  // [4][4] read past its end for Goombella, Yoshi, Vivian and every pack)
+  // one cache per pick and encoding, keyed: the picks are the built-in four and any character packs (a fixed
+  // [4][4] read past its end for every pack)
   static std::unordered_map<int, std::unordered_map<std::string, std::string>> sSwapped;
   std::lock_guard<std::mutex> lock(sSwapMutex);
   auto& cache = sSwapped[chr * (kEncUtf8 + 1) + enc];
@@ -1665,7 +1677,10 @@ extern "C" const char* portTrLabel(const char* label) {
     return label; // no translation: as it is
   }
   std::string& out = sRing[sAt++ % 16];
-  out = std::string(t) + "###" + (id != nullptr ? std::string(id + 2) : shown);
+  // (the whole English label after the "###" as the id: its id part alone made "Watch##turnreplay" and
+  // "Delete##turnreplay" one button in every other language, and a test's click by its English text found neither;
+  // ImGui hashes from the last "###", so a label's own "###id" stays its id)
+  out = std::string(t) + "###" + label;
   return out.c_str();
 }
 
@@ -1847,6 +1862,16 @@ static std::string jaFormatFill(const std::string& line) {
     if (convs.size() != args.size()) {
       continue;
     }
+    // (a format that is only "%s" ("at %s" in ja is "%s") matches every line with the whole line as its
+    // argument: jpLine of it came back here without end, GH #120's stack overflow. An argument must be
+    // strictly shorter than the line)
+    bool shorter = true;
+    for (const std::string& a : args) {
+      shorter = shorter && a.size() < line.size();
+    }
+    if (!shorter) {
+      continue;
+    }
     std::string out = f.entry->game != nullptr ? lits[0] : asciiFold(lits[0].c_str());
     for (size_t k = 0; k < args.size(); k++) {
       out += jpLine(args[k]);
@@ -1864,6 +1889,16 @@ static std::string jpLine(const std::string& line) {
   if (!form.empty() || line.empty()) {
     return form;
   }
+  // (depth guard: its own parts and arguments are shorter lines, so a few levels at most; past that, the font's
+  // letters as they are rather than a stack overflow)
+  static thread_local int sDepth = 0;
+  if (sDepth > 8) {
+    return jaFontLoose(line.c_str());
+  }
+  struct Depth {
+    Depth() { sDepth++; }
+    ~Depth() { sDepth--; }
+  } depth;
   if (const auto it = jaBack().find(line); it != jaBack().end()) {
     portTextFitEnglish(it->second->en, 1);
     return it->second->game != nullptr ? std::string(it->second->game) : asciiFold(it->second->en);
@@ -2459,7 +2494,7 @@ extern "C" const char* portTrWriteTemplate(int* added) {
   }
   const std::string head = dir + "/pack.txt";
   if (!SDL_GetPathInfo(head.c_str(), nullptr)) {
-    if (SDL_IOStream* h = SDL_IOFromFile(head.c_str(), "wb")) {
+    {
       const char* text = "# A language pack (docs/LANGUAGE_PACKS.md)\n"
                          "# name: the language in its own words, as the Menu language list shows it\n"
                          "name=My language\n"
@@ -2471,8 +2506,7 @@ extern "C" const char* portTrWriteTemplate(int* added) {
                          "# fallback=es: a text this pack lacks shown in that built-in language, not English\n"
                          "# font=myfont.ttf: a font in this folder for letters Paper Cut's fonts lack (they have Latin,\n"
                          "# Cyrillic, Greek, Korean and Chinese)\n";
-      SDL_WriteIO(h, text, std::strlen(text));
-      SDL_CloseIO(h);
+      portfile::writeAll(head, text, std::strlen(text)); // (whole or not at all)
     }
   }
   sPath = path;

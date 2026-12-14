@@ -22,6 +22,21 @@ This file: Paper Cut's open world, seed %s
 A partner who joins Mario's party.
 마리오의 동료가 되는 캐릭터.
 
+10 Coins
+10코인
+
+Ten coins for Mario's wallet.
+코인 10개.
+
+%s Pack
+%s 꾸러미
+
+The Courage Shells Plenn T. asked for.
+가게 점장이 부탁한 물건.
+
+The Battle Trunks Jolene asked for.
+Jolene이 부탁한 물건.
+
 Paper Mode
 Paper Mode
 

@@ -41,6 +41,10 @@ extern const PortAreaRoom portAreaRooms[];
 extern const int portAreaRoomCount;
 extern const PortAreaExit portAreaExits[];
 extern const int portAreaExitCount;
+/* The exits that are one end of a pipe pair inside their own room (a BeroEntry with no next map whose next bero is
+ * another hit of the same room): never a way in from another room, so never fast travel's (fast_travel_pc.c). */
+extern const int portAreaInnerExits[];
+extern const int portAreaInnerExitCount;
 
 /* One area's map as drawn (fixed sizes: the second screen's snapshot holds one). */
 #define PORT_AREA_VIEW_ROOMS 48
@@ -77,6 +81,9 @@ typedef struct PortAreaView {
 void portAreaMapsFrame(void);
 /* A save file was loaded (practice_pc.c, as the achievements'). */
 void portAreaMapsFileLoaded(void);
+/* the next portAreaMapsFileLoaded reads the file's whole record, not its copy as of the card's last save: quick
+ * resume's Continue (its snapshot is newer than the card's save; the copy dropped the rooms seen since) */
+void portAreaMapsLatestNext(void);
 /* The card (src/manager/cardmgr.c): slot (0-3) saved, copied or erased. A save keeps the record
  * as it is then (<user>/AreaMaps/<game id>/file<N>.saved.txt), and a load reads that one, so
  * rooms seen after the last save (then a Game Over or a reset) don't count for the file; a new

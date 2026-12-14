@@ -79,8 +79,8 @@ USER_FUNC(baWaitJudged);   /* (unit, out result): until his beat is judged and i
 USER_FUNC(baWaitMash);     /* (out result) */
 USER_FUNC(baWaitTogether); /* (out result): the lower of the two */
 USER_FUNC(baWhose);        /* (beat, out unit): the picker first, then in turn */
-USER_FUNC(baLead);         /* (beat, out frames): each beat sooner than the last: 20, 16, 14 */
-USER_FUNC(baLeadFault);    /* (n, out frames): 30, 24, 18, 14 */
+USER_FUNC(baLead);         /* (beat, out frames): each beat sooner than the last: 24, 21, 18 (fast: 20, 16, 14) */
+USER_FUNC(baLeadFault);    /* (n, out frames): 32, 27, 22, 18 (fast: 30, 24, 18, 14) */
 USER_FUNC(baGoOn);         /* (count, most, target, out): the chain goes on: the last good, the foe up, beats left */
 USER_FUNC(baAlive);        /* (unit, out) */
 USER_FUNC(baDuo);          /* (out): a duo move runs */

@@ -14,6 +14,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 namespace {
 
@@ -23,15 +24,17 @@ constexpr const char* kNoticeNote =
 
 constexpr int kAgain = 1000; // the "Show these again" row's id
 
-// the order shown: ready and new, ready and looked at, then not ready yet
+// the order shown: ready and new, ready and looked at, then not ready yet (every entry not used: as many as the
+// registry has, 90 and more, so no fixed array; a fixed 64 overran the stack once more were left unused)
 // the row's name as shown: a "Panel/Row" label's Row
 const char* shownLabel(const PortDiscoverInfo* f) {
   const char* slash = std::strchr(f->label, '/');
   return slash != nullptr ? slash + 1 : f->label;
 }
 
-int order(int* out) {
-  int n = 0;
+std::vector<int> order() {
+  std::vector<int> out;
+  out.reserve(static_cast<size_t>(portDiscoverCount()));
   for (int pass = 0; pass < 3; pass++) {
     for (int i = 0; i < portDiscoverCount(); i++) {
       if (portDiscoverIsUsed(i)) {
@@ -39,16 +42,25 @@ int order(int* out) {
       }
       const int ready = portDiscoverIsReady(i), looked = portDiscoverIsLooked(i);
       if ((pass == 0 && ready && !looked) || (pass == 1 && ready && looked) || (pass == 2 && !ready)) {
-        out[n++] = i;
+        // one row a place: two features shown by the same row's name (a linked Paper Mario 64 and its Super Blocks,
+        // both "Everything Paper Mario 64") listed it twice; the later one shows once the first is tried
+        const char* name = shownLabel(portDiscoverAt(i));
+        bool dup = false;
+        for (const int j : out) {
+          dup = dup || std::strcmp(shownLabel(portDiscoverAt(j)), name) == 0;
+        }
+        if (!dup) {
+          out.push_back(i);
+        }
       }
     }
   }
-  return n;
+  return out;
 }
 
 int formRows(PortPauseRow* out, int max) {
-  int idx[64];
-  const int n = order(idx);
+  const std::vector<int> idx = order();
+  const int n = static_cast<int>(idx.size());
   int count = 0;
   for (int k = 0; k < n && count < max - 1; k++) {
     const PortDiscoverInfo* f = portDiscoverAt(idx[k]);
@@ -92,8 +104,8 @@ const PortPauseForm kForm = {"General", "Things to try", formRows, formAct, PORT
 // the full page's and the launcher's copy: the same rows, Show me finding the row by its label
 void section(int inGame) {
   (void)inGame;
-  int idx[64];
-  const int n = order(idx);
+  const std::vector<int> idx = order();
+  const int n = static_cast<int>(idx.size());
   for (int k = 0; k < n; k++) {
     const PortDiscoverInfo* f = portDiscoverAt(idx[k]);
     const int ready = portDiscoverIsReady(idx[k]);

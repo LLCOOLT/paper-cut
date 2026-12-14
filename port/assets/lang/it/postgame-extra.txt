@@ -3,8 +3,8 @@
 Not on the second screen: use the game's Start menu.
 Non dal secondo schermo: fallo nel menu Start del gioco.
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-Dopo la caduta di Ossandra, Whacka aspetta in fondo al Labirinto dei 100 livelli per una sfida tutta sua. Ogni vittoria dà una Pagnottella, e dopo la prima il Whacka dell'Isola Tropico non resta mai senza pagnottelle.
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+Dopo la caduta di Ossandra, e quando il Whacka dell'Isola Tropico ha dato la sua ultima pagnottella, Whacka aspetta in fondo al Labirinto dei 100 livelli per una sfida tutta sua. Ogni vittoria dà una Pagnottella.
 
 Whacka has been beaten in the Pit on this file.
 Whacka è stato battuto nel Labirinto in questo salvataggio.
@@ -108,8 +108,8 @@ Questo salvataggio ha la Medaglia d'oro.
 Whacka in the Pit
 Whacka nel Labirinto
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-Dopo la caduta di Ossandra, Whacka aspetta al livello 100 del Labirinto dei 100 livelli per una sfida tutta sua; una Pagnottella per ogni vittoria. Non online.
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+Dopo la caduta di Ossandra, e quando il Whacka dell'Isola Tropico se n'è andato, Whacka aspetta al livello 100 del Labirinto dei 100 livelli; una Pagnottella per ogni vittoria. Non online.
 
 Gold Medal
 Medaglia d'oro
@@ -174,8 +174,8 @@ La musica delle battaglie normali qui, dai brani di battaglia del disco stesso. 
 Whacka
 Whacka
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-È Whacka! È sceso fin quaggiù?<p>PV max: 150, Attacco: 5, Difesa: 1.<p>Dà testate, fa tremare tutto il piano, e quando è ferito si sgranocchia le sue pagnottelle!<p>Colpiscilo forte prima che mangi di nuovo, Mario!<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+È Whacka! È sceso fin quaggiù?<p>PV max: 108, Attacco: 10, Difesa: 1.<p>Dà testate, fa tremare tutto il piano, e una volta per battaglia si sgranocchia una delle sue pagnottelle!<p>Colpiscilo forte e chiudi in fretta, Mario!<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 Whacka! Sei arrivato fin quaggiù? Whacka ha seguito le pagnottelle nella roccia.<p>Whacka è forte quaggiù. Vuoi vedere? Vuoi sfidare Whacka?<o>

@@ -21,6 +21,21 @@ Este save: mundo aberto do Paper Cut, semente %s
 A partner who joins Mario's party.
 Um parceiro que entra no grupo do Mario.
 
+10 Coins
+10 moedas
+
+Ten coins for Mario's wallet.
+Dez moedas para o Mario.
+
+%s Pack
+Pacote de %s
+
+The Courage Shells Plenn T. asked for.
+O que o lojista pediu.
+
+The Battle Trunks Jolene asked for.
+O que a Jolene pediu.
+
 Paper Mode
 Paper Mode
 

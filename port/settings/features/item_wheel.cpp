@@ -107,7 +107,7 @@ void draw(int pageOpen) {
   // ring opening as the game's windows do
   const float toX = 2.f * portUiHalfWidth() / l.picW, toY = 480.f / l.picH;
   const float ring = sRing.radius * toY, slot = sRing.slotR * toY * 1.5f;
-  // behind the slots a ring of the game's window, so they read as one wheel (owner); its middle open, Mario in it
+  // behind the slots a ring of the game's window, so they read as one wheel; its middle open, Mario in it
   {
     const float half = slot * 1.18f * 0.5f + 12.f;
     portUiPostRing("itemwheel", 0.f, 0.f, ring + half, std::max(ring - half, 0.f), toX / toY, PORT_UI_WHEEL_RING,

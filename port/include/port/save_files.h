@@ -53,6 +53,9 @@ int portSaveFilesRandoAnswer(int file);
  * highest GSW 0, the partners any file has had join (bit n: PartyId n) and whether any has begun Luigi's stories.
  * 0 when no file is saved (all set to 0). (save_files.cpp) */
 int portSaveFilesFurthest(int* story, unsigned* partners, int* luigiTalk);
+/* The card's file saved last (the newest save time), from the card file itself: its slot 0-3 and its info, or -1
+ * (out zeroed) when no file is saved. (save_files.cpp; the title's cast, port/src/aurora/title_cast_aurora.c) */
+int portSaveFilesLatest(PortSaveInfo* out);
 
 /* Reads a slot's GameCube image (PORT_CARD_SLOT_SIZE bytes); returns info->valid. */
 int portSaveImageInfo(const uint8_t* image, PortSaveInfo* info);

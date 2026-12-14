@@ -41,3 +41,7 @@ Encontrado: %s para %s.
 
 DeathLink: another player fell, and so do you.
 DeathLink: otro jugador ha caído, y tú también.
+
+Found %s (Paper Mario 64).
+Encontrado: %s (Paper Mario 64).
+

@@ -51,6 +51,9 @@ bool testPress(const char* id);
 void heading(const char* label);
 // ImGui::SeparatorText's look with the Play page's dotted rules (one rule style on every page), not noted
 void dottedHeading(const char* label);
+// Tests: the last item drawn noted as the page's row `name` (flows_pc.c's "srow:NAME", the mouse's click on it), for a
+// panel's own controls ("Panel/Button"); nothing outside scripted runs
+void notePlaceHere(const char* name);
 } // namespace portui
 
 // The last crash report sent with a click (port/settings/features/crash_report.cpp):
@@ -146,6 +149,18 @@ bool portFlightOfferShows();
 // in the user folder, GitHub's new-issue page and the zip's folder (a phone: Save a copy...). where: an ID of
 // the place it is drawn ("settings", "about", "recovery").
 void portReportProblemSection(const char* where);
+// Make a report file (report_kit.cpp): one press, one zip in the user folder's reports/ (settings, the config files
+// the game reads, version, system, disc, linked games, mods, the last crash and log; no saves, names taken out),
+// then its folder opened (a phone: the system's sheet) and a short summary copied. Drawn first in
+// portReportProblemSection, so it is everywhere that is.
+void portReportKitSection(const char* where);
+// The developer tools' "Load a report's settings": a report's settings.txt in place of this player's, theirs backed
+// up in reports/ first (report_kit.cpp)
+void portReportKitLoadSection();
+// report_problem.cpp's system.txt: the version, build, system, graphics card and API (not scrubbed)
+std::string portReportSystemText();
+// a launcher test item ($TTYD_LAUNCHER_INPUT's click:/tap:) from the last item drawn (launcher_ui.cpp)
+void portLauncherTestItemHere(const char* name);
 // the text with the player's names, room codes' secret halves, IP addresses and the account's name taken out
 std::string portReportScrub(std::string text);
 // the paper notes' device code (notes.cpp) taken out of text wherever it stands, as "<notes-code>"

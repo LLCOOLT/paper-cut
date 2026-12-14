@@ -87,11 +87,11 @@ L'ennemi le plus écrasé : %s, %d fois. Les pauvres !
 Each chapter's numbers land here as you finish it.
 Les chiffres de chaque chapitre arrivent ici quand tu le termines.
 
-Chapter cards come with Adventure in numbers, in Labs.
-Les cartes de chapitre viennent avec « L'aventure en chiffres », dans Labs.
+Chapter cards come with Adventure in numbers: Settings, Journal, Progress.
+Les cartes de chapitre viennent avec « L'aventure en chiffres » : Réglages, Journal, Progression.
 
-Pictures of our big moments go here. Turn on the Scrapbook in Labs!
-Les photos de nos grands moments vont ici. Active l'album dans Labs !
+Pictures of our big moments go here. Turn on the Scrapbook in Settings, Journal, Progress!
+Les photos de nos grands moments vont ici. Active l'album dans Réglages, Journal, Progression !
 
 Same challenge for everyone today. Let's show 'em!
 Le même défi pour tout le monde aujourd'hui. Montrons-leur !
@@ -99,8 +99,8 @@ Le même défi pour tout le monde aujourd'hui. Montrons-leur !
 Ready? It begins once the menu is closed.
 Prêt ? Ça commence quand le menu est fermé.
 
-This week's challenges come with the This week page, in Labs.
-Les défis de la semaine viennent avec la page « Cette semaine », dans Labs.
+This week's challenges come with Show This week: Settings, Modes, Shown.
+Les défis de la semaine viennent avec « Afficher Cette semaine » : Réglages, Modes, Affichés.
 
 {X}{Y}: change the tab.
 {X}{Y} : changer d'onglet.

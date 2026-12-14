@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "port/settings.h"
+#include "port/registry_full.h"
 
 /* pointers to the values are handed out, so the table never moves: room for
  * every feature's settings and many more */
@@ -30,6 +31,10 @@ typedef struct Extra {
                              player changing it from that makes theirs again, saved (as the fixed fields' are) */
     int runOnly; /* only an online host's so far: the player has no value of their own, nothing saved */
     int set; /* given a value by key (settings.txt's line, a preset, a host's): portSettingsExtraWasSet */
+    /* a session's hold (portSettingsExtraSaveAs on: an online host's rule, a mode's run) over what was there:
+       the run's hold underneath (the memory guard's lighter settings, a device cap) kept, its file value the
+       player's, and put back as it was when the session's hold ends */
+    int sesOn, sesSavedAs, sesSavedValue, sesRunSet, sesRunValue;
 } Extra;
 
 static Extra sExtra[EXTRA_MAX];
@@ -124,6 +129,7 @@ static Extra* add(const char* key) {
         e = &sExtra[sCount++];
     } else if (sSpareCount < SPARE_MAX) {
         fprintf(stderr, "settings: no room for %s (kept for this run, not saved)\n", key);
+        portRegistryFull("settings", EXTRA_MAX);
         e = &sSpare[sSpareCount++];
     } else {
         fprintf(stderr, "settings: no room for %s (not kept)\n", key);
@@ -300,6 +306,68 @@ int portSettingsExtraWasSet(const char* key) {
     return e != NULL && e->set;
 }
 
+/* The load's upgrade steps (the carry-overs, between portSettingsCarryBegin and portSettingsCarryEnd): each key they
+   changed, with the value it had before them (settings.txt's), so the presets' migrations judge a file as it was on
+   disk (an older file's untouched Idle players in the crowd is 0.7.0's Off, 2, after them: not a choice of its own) */
+static struct {
+    int value, toDefault;
+} sCarrySnap[EXTRA_MAX];
+static int sCarrySnapCount = -1;
+static struct {
+    const Extra* e;
+    int had, before, after;
+} sCarried[256];
+static int sCarriedCount;
+
+void portSettingsCarryBegin(void) {
+    int i;
+    for (i = 0; i < sCount; i++) {
+        sCarrySnap[i].value = sExtra[i].value;
+        sCarrySnap[i].toDefault = sExtra[i].toDefault;
+    }
+    sCarrySnapCount = sCount;
+}
+
+void portSettingsCarryEnd(void) {
+    int i;
+    if (sCarrySnapCount < 0) {
+        return;
+    }
+    for (i = 0; i < sCount && sCarriedCount < (int)(sizeof(sCarried) / sizeof(sCarried[0])); i++) {
+        const Extra* e = &sExtra[i];
+        const int old = i < sCarrySnapCount;
+        if (e->runSet || e->runOnly) {
+            continue; /* (the run's value: not the file's, nor the steps') */
+        }
+        if (old ? e->value != sCarrySnap[i].value || e->toDefault != sCarrySnap[i].toDefault : e->set) {
+            sCarried[sCarriedCount].e = e;
+            sCarried[sCarriedCount].had = old && !sCarrySnap[i].toDefault;
+            sCarried[sCarriedCount].before = old ? sCarrySnap[i].value : 0;
+            sCarried[sCarriedCount].after = e->value;
+            sCarriedCount++;
+        }
+    }
+    sCarrySnapCount = -1;
+}
+
+int portSettingsCarriedFrom(const char* key, int* before) {
+    const Extra* e = find(key);
+    int i;
+    for (i = 0; e != NULL && i < sCarriedCount; i++) {
+        if (sCarried[i].e == e) {
+            if (e->value != sCarried[i].after) {
+                return 0; /* (changed since: a preset's, the player's) */
+            }
+            if (!sCarried[i].had) {
+                return 2;
+            }
+            *before = sCarried[i].before;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* a declared setting's default (settings presets); 0 when it isn't declared */
 int portSettingsExtraDefault(const char* key, int* value) {
     const Extra* e = find(key);
@@ -353,6 +421,11 @@ void portSettingsExtraForce(const char* key, const char* value) {
     if (e->declared) {
         e->value = clamp(e, e->value);
     }
+    if (e->runSet) {
+        /* (a value for the run over a run's hold: still the run's, not the player's own change, which heldCheck
+           would have made the saved one: an online host's value went to the guest's settings.txt that way) */
+        e->runValue = e->value;
+    }
 }
 
 int portSettingsExtraToDefault(const char* key) {
@@ -372,11 +445,42 @@ int portSettingsExtraToDefault(const char* key) {
 
 void portSettingsExtraSaveAs(const char* key, int on, int value) {
     Extra* e = find(key);
-    if (e != NULL) {
-        e->savedAs = on;
-        e->savedValue = value;
-        e->runSet = 0;
+    if (e == NULL) {
+        return;
     }
+    heldCheck(e);
+    if (on) {
+        if (!e->sesOn) {
+            e->sesOn = 1;
+            e->sesSavedAs = e->savedAs;
+            e->sesSavedValue = e->savedValue;
+            e->sesRunSet = e->runSet;
+            e->sesRunValue = e->runValue;
+        }
+        if (e->sesSavedAs == 1) {
+            /* held for the run already: settings.txt keeps that hold's, the player's own (value is the run's, what
+               memory had: the guest's phone's lighter remake_quality went to its file as its own that way) */
+            e->savedAs = 1;
+            e->savedValue = e->sesSavedValue;
+        } else {
+            e->savedAs = on;
+            e->savedValue = value;
+        }
+        e->runSet = 0;
+        return;
+    }
+    if (e->sesOn) {
+        /* (the session over: the run's hold underneath as it was; the caller puts the value back) */
+        e->sesOn = 0;
+        e->savedAs = e->sesSavedAs;
+        e->savedValue = e->sesSavedValue;
+        e->runSet = e->sesRunSet;
+        e->runValue = e->sesRunValue;
+        return;
+    }
+    e->savedAs = 0;
+    e->savedValue = value;
+    e->runSet = 0;
 }
 
 void portSettingsExtraHoldRun(const char* key, int value) {

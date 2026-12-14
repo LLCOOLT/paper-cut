@@ -17,7 +17,7 @@ void portResumeFrame(void);
  * retrace, after portResumeFrame. gPortAutosaveAt: when the last one finished
  * writing (SDL ms, 0 none), gPortAutosaveFailed: it didn't. */
 void portAutosaveFrame(void);
-/* Gameplay > Autosave's default: "At a room change, every 5 minutes" since 0.6.0 (owner, Settings Plan 1 T8; Off
+/* Gameplay > Autosave's default: "At a room change, every 5 minutes" since 0.6.0 (Off
  * before). A settings.txt from before keeps Off when it never set the row (portDefaultsCarryOver) */
 #define PORT_AUTOSAVE_DEFAULT 3
 /* Gameplay > Autosave is on (any choice but Off) */
@@ -25,6 +25,13 @@ int portAutosaveOn(void);
 /* the "Saved" mark, now (ok 0: "Autosave failed"): a mode's own progress kept (its floor, its round) */
 void portAutosaveMark(int ok);
 extern unsigned long long gPortAutosaveAt;
+/* A Glitz Pit match booked and its guard not come yet (GSWF_TOU_MATCH_RESERVED): no save then, autosave's nor
+ * quick resume's. The guard's walk isn't saved, and a file loaded there had the match booked with no guard ever
+ * coming: the console said it was booked, the story stuck (a player's report, 0.6.0 EU, Android). */
+int portGlitzMatchPending(void);
+/* A file just loaded with such a match in a locker room (its guard never coming): the booking dropped, so the
+ * console books it again. Elsewhere (the title match's way to the ring, its guard come) it's kept */
+void portGlitzMatchPendingDrop(void);
 extern int gPortAutosaveFailed;
 /* Writes the latest resume save out now (the app going to the background or
  * quitting); nothing when there's none or it's written already. */

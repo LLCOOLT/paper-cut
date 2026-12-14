@@ -501,3 +501,6 @@ Les décors de la Tour de papier en or et cramoisi. Gagnés en gravissant toute 
 
 Wearing the title %s.
 Porte le titre %s.
+
+A friend's Trouble done
+Souci d'un ami réglé

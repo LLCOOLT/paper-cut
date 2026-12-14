@@ -4,8 +4,8 @@
 Idle players in the crowd
 Свободные игроки садятся в зал
 
-In co-op battles, a player with no character in the fight sits in the crowd: the buttons cheer, and a few times a battle {L} throws a Mushroom to your side or {R} a rock at an enemy. Online, player 1's setting.
-В кооперативных боях игрок без персонажа в бою сидит в зале: кнопки — аплодисменты, а несколько раз за бой {L} бросает Mushroom твоей стороне или {R} — камень во врага. Онлайн — настройка игрока 1.
+In co-op battles, a player with no character in the fight sits in the crowd: the buttons cheer, and a few times a battle {L} throws a Mushroom to your side or {R} a rock at an enemy. Online, player 1's setting. Auto (the default): online battles and battles of three or four players.
+В кооперативных боях игрок без персонажа в бою сидит в зале: кнопки — аплодисменты, а несколько раз за бой {L} бросает Mushroom твоей стороне или {R} — камень во врага. Онлайн — настройка игрока 1. Авто (по умолчанию): онлайн-бои и бои на троих или четверых.
 
 In the audience: A, B, X, Y and the D-pad cheer; hold L to throw a gift, R a rock
 В зале: A, B, X, Y и крестовина — аплодисменты; держи L, чтобы бросить подарок, R — камень

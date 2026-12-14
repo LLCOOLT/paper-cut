@@ -3,6 +3,7 @@
  * turned on. */
 #include <stdio.h>
 #include "port/field_remake.h"
+#include "port/explore_aids.h"
 #include "port/prompt_check.h"
 #include "port/rules.h"
 #include "port/settings.h"
@@ -379,7 +380,6 @@ void portFieldHammerImpact(void) {
 
 /* --- Koops' aim --- */
 
-#define KOOPS_REACH 120.0f /* party_nokonoko.c: the shell slows to a stop 120 out */
 
 static EffectEntry* sAim;
 static void* sAimWork;   /* its work, to know the effect is still ours */
@@ -451,7 +451,9 @@ static void koopsAimFrame(void) {
 void portKoopsAim(struct PartyEntry* party) {
     const int m = party->useMotionId;
     EffNokotarouWork* work;
-    float x, z, left;
+    /* (worked out once a throw, as the shell leaves: explore_aids_pc.c portKoopsShellPath, the shell's own
+       ccwall rules; the shell then plays it out frame for frame, so the mark holds still) */
+    static float sStop[3], sRingY;
     /* out (10-12) or held spinning (13, 20, 21), the player's own throw */
     if (!(party->flags & PARTY_FLAG_IS_EVT_USE) && ((m >= 10 && m <= 13) || m == 20 || m == 21)) {
         portRuleTrace("remake_koops_aim", setting("remake_koops_aim"), "Koops' shell out: %s",
@@ -462,14 +464,16 @@ void portKoopsAim(struct PartyEntry* party) {
         aimOff();
         return;
     }
-    x = party->position.x;
-    z = party->position.z;
-    left = m <= 12 ? KOOPS_REACH - party->moveDistance : 0.0f;
-    if (left > 0.0f) {
-        movePos(&x, &z, left, party->targetDir);
-    }
     if (sAim == NULL || sAim->userdata != sAimWork) {
-        sAim = effNokotarouEntry(0, 0, x, party->position.y, z, 1.5f);
+        PortAimPoint path[PORT_AIM_POINTS];
+        const int n = portKoopsShellPath(party, path, PORT_AIM_POINTS, sStop);
+        if (n <= 0) {
+            return;
+        }
+        /* the ring on the floor under the stop: the shell's own height where it rides that floor, its shadow on
+           the floor below where it stops out over a drop (the shell keeps its height over one: ccwall) */
+        sRingY = path[n - 1].air == 2 ? sStop[1] : path[n - 1].y;
+        sAim = effNokotarouEntry(0, 0, sStop[0], sStop[1], sStop[2], 1.5f);
         sAimWork = sAim != NULL ? sAim->userdata : NULL;
         if (sAim == NULL) {
             return;
@@ -477,17 +481,19 @@ void portKoopsAim(struct PartyEntry* party) {
         /* (the streak grows in over 32 frames, longer than the shell takes to get there: from part way) */
         ((EffNokotarouWork*)sAimWork)->scale = 0.6f;
         sRingNext = sFrame;
-        printf("[koops-aim] marker at %.0f %.0f\n", x, z);
+        printf("[koops-aim] marker at %.0f %.0f\n", sStop[0], sStop[2]);
+        printf("[koops-aim] stop at %.0f %.0f %.0f, its ring on the floor at %.0f\n", sStop[0], sStop[1], sStop[2],
+               sRingY);
         fflush(stdout);
     }
-    ringAt(x, party->position.y + 1.5f, z); /* (1.5 up, as Vivian's: over the floor) */
+    ringAt(sStop[0], sRingY + 1.5f, sStop[2]); /* (1.5 up, as Vivian's: over the floor) */
     sAimSeen = sFrame;
     work = (EffNokotarouWork*)sAimWork;
-    /* the ring where the shell stops, stretched back to it */
+    /* the streak at the shell's height, from it to where it stops */
     work->start = party->position;
-    work->position.x = x;
-    work->position.y = party->position.y;
-    work->position.z = z;
+    work->position.x = sStop[0];
+    work->position.y = sStop[1];
+    work->position.z = sStop[2];
     work->size = 1.5f;
 }
 

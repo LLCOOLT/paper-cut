@@ -239,3 +239,9 @@ Paper Mario 64の　なかまが　かたほうだけ　オンです：みんな
 
 The host removed you from the room.
 ホストが　あなたを　ルームから　はずしました
+
+Pixls are on in one game only: every player needs their own Super Paper Mario disc linked and Pixls on, or every player off.
+フェアリンが　かたほうの　ゲームだけで　オンに　なっています　みんなが　自分の　スーパーペーパーマリオを　リンクして　オンにするか　みんな　オフに　してください
+
+Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
+マリオストーリーの　なかまや　フェアリンの　オン・オフが　ちがいます　みんな　おなじに　してください

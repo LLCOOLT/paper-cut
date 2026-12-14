@@ -1,6 +1,7 @@
 /* The port's settings (port/include/port/settings.h): settings.txt in
  * Aurora's user folder, read at start, written by the settings page. */
 #include <SDL3/SDL.h>
+#include "port/bindings.h" /* portBindingsCarryOver */
 #include "port/labs.h"
 #include <aurora/aurora.h>
 #include <aurora/gfx.h>
@@ -11,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "port/settings.h"
+#include "port/luigi_setting.h"
 #include "port/spm.h" /* portSpmPixlSpreadCarryOver */
 #include "port/tr.h"
 #include "port/widescreen.h"
@@ -25,14 +27,19 @@
 #include "port/audio_mix.h"
 #include "port/scene_skip.h"
 #include "port/handheld.h"
+#include "port/handheld_pc.h"
 #include "port/soft_crash.h"
 #include "port/badge_builder.h"
 #include "port/party.h"
+#if defined(__ANDROID__)
+#include "port/android_pc.h" /* portAndroidFrameRate */
+#endif
 #include "port/story_recap.h"
 void portRemakeRulesCarryOver(void); /* port/settings/features/remake_rules_merge.cpp */
 #include "port/pm64.h"
 #include "port/remake_look.h"
 #include "port/save_files.h"
+#include "port/worker_pipelines.h" /* portWorkerPipelinesWaiting */
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
@@ -451,6 +458,7 @@ int portSettingsFileFound(void) {
 }
 
 static bool SDLCALL lifecycleWatch(void* userdata, SDL_Event* event); /* (below: the app leaving) */
+static char sHandheldProfile[256]; /* (a handheld PC's first-start settings: readLines writes into its text) */
 
 void portSettingsLoad(const char* userPath) {
     char* text;
@@ -477,8 +485,22 @@ void portSettingsLoad(const char* userPath) {
     text = SDL_LoadFile(sPath, NULL);
     sFileFound = text != NULL;
     if (text != NULL) {
+        /* a settings.txt RecompLauncher's settings page made before the game's first start: its keys only, none
+         * of the marks every write of the game has had since 0.5.0. A first start, not a file from an earlier
+         * release: no upgrade step below changes what the page chose (and it's written whole at once, below) */
+        const char* rl = getenv("RECOMPLAUNCHER");
+        if (rl != NULL && strcmp(rl, "1") == 0 && strstr((const char*)text, "wide_hud_050=") == NULL) {
+            sFileFound = 0;
+            printf("[settings] settings.txt from RecompLauncher's page before the first start: read as a first "
+                   "start\n");
+        }
         readLines(text);
         SDL_free(text);
+    } else if (portHandheldPcProfile(sHandheldProfile, (int)sizeof(sHandheldProfile))) {
+        /* the first start on another handheld PC (an Ally, a Legion Go, a Claw...): its own, as the Deck's below
+         * (port/include/port/handheld_pc.h); before the Deck's, as SteamOS-like systems on them say SteamDeck=1 */
+        readLines(sHandheldProfile);
+        SDL_Log("settings: the %s's first-start settings", portHandheldPcName());
     } else if (portSteamDeck()) {
         /* the first start on a Steam Deck (no settings.txt yet): its screen's
          * settings, which the page changes like any other. Fullscreen, the
@@ -512,6 +534,7 @@ void portSettingsLoad(const char* userPath) {
             fflush(stdout);
         }
     }
+    portSettingsCarryBegin(); /* (the presets' migrations judge the file as it was before the steps below) */
     portLabsCarryOver(); /* (a graduated feature's one switch: port/include/port/labs.h) */
     portRemakeLookCarryOver(); /* (the remake look's one switch and its parts: port/include/port/remake_look.h) */
     portPm64PartnersCarryOver(); /* (Paper Mario 64 partners' one choice: port/include/port/pm64.h) */
@@ -520,6 +543,23 @@ void portSettingsLoad(const char* userPath) {
     portStoryRecapCarryOver(); /* (Story recap's one choice: port/include/port/story_recap.h) */
     portRemakeRulesCarryOver(); /* (Remake rules' categories: port/settings/features/remake_rules_merge.cpp) */
     portSpmPixlSpreadCarryOver(); /* (the Pixls spread from Koops' place: port/src/common/spm_pixl_party_pc.c) */
+    portLuigiPartnersCarryOver(); /* (Luigi's partners' one switch: port/include/port/luigi_setting.h) */
+    portBindingsCarryOver(); /* (0.7.0's new default keys: port/include/port/bindings.h) */
+    portSettingsCarryEnd();
+    /* files nothing reads any more, left by earlier builds in the user folder: the remake sounds' first levels (now
+     * remake_sfx_levels3.txt, learned again) and the removed link guard's two */
+    {
+        static const char* const kStale[] = {"remake_sfx_levels.txt", "remake_sfx_levels2.txt", "link_guard_held.txt",
+                                             "link_guard_start.txt"};
+        size_t i;
+        char stale[1200];
+        for (i = 0; i < sizeof(kStale) / sizeof(kStale[0]); i++) {
+            snprintf(stale, sizeof(stale), "%s/%s", sUserPath, kStale[i]);
+            if (SDL_GetPathInfo(stale, NULL) && SDL_RemovePath(stale)) {
+                printf("[settings] %s: removed (an earlier build's, read no more)\n", kStale[i]);
+            }
+        }
+    }
     /* this run's overrides: $TTYD_SET_<key> for any setting (tests, as the
      * features' own take it, settings_extra.c), kept out of settings.txt */
     {
@@ -554,6 +594,13 @@ void portSettingsLoad(const char* userPath) {
        this (port/include/port/soft_crash.h) */
     SDL_free(sWritten);
     sWritten = composeText();
+    /* RecompLauncher's first start (no settings.txt yet): written at once, so its settings page shows what this
+     * start chose instead of recomplauncher.json's defaults, which can't differ by system (a Steam Deck's first
+     * start is full screen, the page said Windowed) */
+    if (!sFileFound && getenv("RECOMPLAUNCHER") != NULL && strcmp(getenv("RECOMPLAUNCHER"), "1") == 0) {
+        printf("[settings] RecompLauncher's first start: settings.txt written now, for its settings page\n");
+        portSettingsSave();
+    }
     /* the per-file settings as loaded: what a change in the launcher, before any write, is told against
        (save_files.cpp) */
     portSaveFilesSettingsWritten();
@@ -681,8 +728,19 @@ int portSettingsPeek(const char* userPath, const char* key, int def) {
 static int sHoldSaves;
 static Uint64 sSaveFailedAt; /* the last write's failure (SDL_GetTicks), 0 when it was written */
 
+/* each holder its own bit (port/settings.h's PORT_HOLD_SAVES_*): one holder's release never lets another's held
+   values be written (a shared battle's end released a replay's or the device check's hold, whose for-the-run values
+   then went to settings.txt as the player's) */
+void portSettingsHoldSavesFor(int who, int hold) {
+    if (hold) {
+        sHoldSaves |= who;
+    } else {
+        sHoldSaves &= ~who;
+    }
+}
+
 void portSettingsHoldSaves(int hold) {
-    sHoldSaves = hold;
+    portSettingsHoldSavesFor(PORT_HOLD_SAVES_ANY, hold);
 }
 
 /* the fixed fields one by one ("sync what matters" online's battle settings, statesync_battle_pc.c):
@@ -725,28 +783,109 @@ void portSettingsSetForRun(const char* key, const char* value) {
     }
 }
 
-void portSettingsSave(void) {
+/* the file's text to io in one write (text: composeText's), else line by line: each line was a write of its own,
+ * hundreds of them, and on a PC whose scanner looks at each write a save held the game thread up to a second (Star
+ * Haven 12-08: the Pixls' ranks and the discoveries there changed settings while Mario walked) */
+static int writeAll(SDL_IOStream* io, const char* text) {
+    if (text == NULL) {
+        return writeLines(io);
+    }
+    return SDL_WriteIO(io, text, strlen(text)) == strlen(text);
+}
+
+/* one write at a time: the game's thread, and the system's last word on another thread (lifecycleWatch) */
+static SDL_Mutex* writeLock(void) {
+    static SDL_Mutex* sLock;
+    if (sLock == NULL) {
+        sLock = SDL_CreateMutex();
+    }
+    return sLock;
+}
+
+/* text to settings.txt whole or not at all: to settings.txt.tmp, then renamed over it (a process killed half way,
+   on a phone in the background or a flat battery, leaves the old file, not a cut-short one). 1 written */
+static int writeText(const char* text) {
     SDL_IOStream* io;
     char tmp[sizeof(sPath) + 8];
     int ok = 1;
+    snprintf(tmp, sizeof(tmp), "%s.tmp", sPath);
+    io = SDL_IOFromFile(tmp, "w");
+    if (io != NULL) {
+        ok = writeAll(io, text);
+        ok = SDL_CloseIO(io) && ok;
+        if (ok && !SDL_RenamePath(tmp, sPath)) {
+            SDL_Log("settings: could not rename %s over %s (%s): written in place", tmp, sPath, SDL_GetError());
+            SDL_RemovePath(tmp);
+            ok = (io = SDL_IOFromFile(sPath, "w")) != NULL && writeAll(io, text);
+            ok = io != NULL && SDL_CloseIO(io) && ok;
+        }
+    } else {
+        ok = 0;
+    }
+    if (!ok) {
+        SDL_RemovePath(tmp);
+    }
+    return ok;
+}
+
+/* the system ending or suspending the app, said on a thread of its own (Android: low memory, the process ending;
+   the game's thread may never run again): settings.txt as it should be, written from here. The bookkeeping
+   (sWritten, the undo notes) stays the game thread's: its next look writes the same text again */
+static void saveFromOtherThread(const char* why) {
+    char* now;
+    SDL_Mutex* lock = writeLock();
+    if (sHoldSaves || sPath[0] == 0 || sWritten == NULL) {
+        return;
+    }
+    if (lock != NULL) {
+        SDL_LockMutex(lock);
+    }
+    now = composeText();
+    if (now != NULL && strcmp(now, sWritten) != 0) {
+        const int ok = writeText(now);
+        printf("[settings] settings.txt %s (%s, off the game's thread)\n", ok ? "written" : "NOT written", why);
+        fflush(stdout);
+    }
+    SDL_free(now);
+    if (lock != NULL) {
+        SDL_UnlockMutex(lock);
+    }
+}
+
+void portSettingsSave(void) {
+    SDL_IOStream* io;
+    char tmp[sizeof(sPath) + 8];
+    char* text;
+    int ok = 1;
+    SDL_Mutex* lock;
     portSettingsApply();
     portTrSettingsSync(); /* the menu language's pack, by its code */
     if (sHoldSaves || sPath[0] == 0) {
         return; /* (held: a replay's, an online guest's; or before the load: no file named yet) */
     }
+    lock = writeLock();
+    if (lock != NULL) {
+        SDL_LockMutex(lock);
+    }
     /* written whole or not at all: to settings.txt.tmp, then renamed over it (a process killed half way,
        on a phone in the background or a flat battery, leaves the old file, not a cut-short one) */
     snprintf(tmp, sizeof(tmp), "%s.tmp", sPath);
+    text = composeText(); /* (what writeLines writes, made in memory) */
+    if (text != NULL && sWritten != NULL && strcmp(text, sWritten) != 0) {
+        /* (said, so a log shows every write that changed the file: a row's own save was silent before) */
+        printf("[settings] settings.txt written\n");
+        fflush(stdout);
+    }
     io = SDL_IOFromFile(tmp, "w");
     if (io != NULL) {
-        ok = writeLines(io);
+        ok = writeAll(io, text);
         ok = SDL_CloseIO(io) && ok;
         if (ok && !SDL_RenamePath(tmp, sPath)) {
             /* a rename refused (a file system without it over an existing file, the old file held open by
                another program): written in place instead, rather than not at all */
             SDL_Log("settings: could not rename %s over %s (%s): written in place", tmp, sPath, SDL_GetError());
             SDL_RemovePath(tmp);
-            ok = (io = SDL_IOFromFile(sPath, "w")) != NULL && writeLines(io);
+            ok = (io = SDL_IOFromFile(sPath, "w")) != NULL && writeAll(io, text);
             ok = io != NULL && SDL_CloseIO(io) && ok;
         }
     } else {
@@ -760,16 +899,21 @@ void portSettingsSave(void) {
         fflush(stdout);
         SDL_Log("settings: FAILED to write %s: %s", sPath, SDL_GetError());
         sSaveFailedAt = SDL_GetTicks();
+        SDL_free(text);
     } else {
         sSaveFailedAt = 0;
-        /* what this write changed, for the undo offer after a crash (port/include/port/soft_crash.h) */
-        char* now = composeText();
+        /* what this write changed, for the undo offer after a crash (port/include/port/soft_crash.h): the text
+           written (nothing changes the settings between) */
+        char* now = text != NULL ? text : composeText();
         if (now != NULL) {
             portSettingsChangesNote(sWritten, now);
             SDL_free(sWritten);
             sWritten = now;
         }
         portSaveFilesSettingsWritten(); /* (a per-file setting changed while a file is played: kept for it) */
+    }
+    if (lock != NULL) {
+        SDL_UnlockMutex(lock);
     }
 #ifdef SETTINGS_APP_PREFS
     writePreferences();
@@ -803,13 +947,19 @@ int portSettingsSaveIfChanged(void) {
 
 /* once a frame (portAuroraBeginFrame: the launcher's and the game's): the check above once a second, a failed
  * write tried again every ten */
+static Uint64 sNextSaveLook;
+
+/* a page or menu closed (or another moment worth it): the look at the next frame, not up to a second later */
+void portSettingsSaveSoon(void) {
+    sNextSaveLook = 0;
+}
+
 void portSettingsAutoSaveTick(void) {
-    static Uint64 sNext;
     const Uint64 now = SDL_GetTicks();
-    if (now < sNext) {
+    if (now < sNextSaveLook) {
         return;
     }
-    sNext = now + (sSaveFailedAt != 0 ? 10000 : 1000);
+    sNextSaveLook = now + (sSaveFailedAt != 0 ? 10000 : 1000);
     portSettingsSaveIfChanged();
 }
 
@@ -827,6 +977,14 @@ static bool SDLCALL lifecycleWatch(void* userdata, SDL_Event* event) {
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         if (SDL_IsMainThread()) {
             portSettingsSaveIfChanged();
+        } else if (event->type == SDL_EVENT_TERMINATING || event->type == SDL_EVENT_LOW_MEMORY ||
+                   event->type == SDL_EVENT_WILL_ENTER_BACKGROUND || event->type == SDL_EVENT_DID_ENTER_BACKGROUND) {
+            /* (Android sends low memory and the end from the activity's thread: the game's may never run again,
+               a low-memory kill comes next. Skipped before, so a change made just then was lost) */
+            saveFromOtherThread(event->type == SDL_EVENT_TERMINATING   ? "the app ending"
+                                : event->type == SDL_EVENT_LOW_MEMORY ? "low memory"
+                                                                      : "to the background");
+            portSettingsSaveSoon();
         }
         break;
     default:
@@ -870,6 +1028,40 @@ static int virtualPadAttached(void) {
 
 float portRemakeResolution(int resolution); /* remake_perf.cpp */
 
+/* Whether draws wait for their pipelines: $TTYD_FAST (tests) always, so every frame is complete; $TTYD_DRAWS_NOWAIT=1
+ * (the flicker sweep) never, as a phone with no_pop_in off: a draw whose pipeline is still building is skipped. A
+ * remake room's cover (remake_3d.cpp) holds them off while the room loads behind the black, so its new pipelines
+ * build side by side on the compile threads instead of one at a time on the GX worker, and waits for them */
+static int sDrawsHeld = 0;
+static void drawsBlockingApply(void) {
+    AuroraSetDrawsBlocking(!sDrawsHeld && getenv("TTYD_DRAWS_NOWAIT") == NULL &&
+                           (sSettings.noPopIn != 0 || getenv("TTYD_FAST") != NULL));
+}
+void portDrawsBlockingHold(int hold) {
+    if (sDrawsHeld != (hold != 0)) {
+        sDrawsHeld = hold != 0;
+        drawsBlockingApply();
+    }
+}
+/* (an Aurora FIFO command, in order with the draws: only the capture's own draws wait) */
+void portDrawsWaitBegin(void) {
+    AuroraSetDrawsBlocking(true);
+}
+/* Whether the last picture's draws all had their pipelines: its draws processed, nothing still queued or building
+ * (Aurora's draws', the custom draws'). Aurora's waits share a budget a frame ($AURORA_BLOCKING_BUDGET_MS: a phone's
+ * 100 ms, safe_graphics_aurora.c), and the frame Earth Tremor starts spends it on its own new pipelines: past it a
+ * waiting draw is skipped all the same, and the kept floor was black on phones (draws waiting or not). One queued by
+ * another draw this frame counts too: the picture is only taken again */
+static int sDrawsWaitWhole = 1;
+void portDrawsWaitEnd(void) {
+    drawsBlockingApply();
+    AuroraGXSync();
+    sDrawsWaitWhole = AuroraPipelinesWaiting() == 0 && portWorkerPipelinesWaiting() == 0;
+}
+int portDrawsWaitWhole(void) {
+    return sDrawsWaitWhole;
+}
+
 void portSettingsApply(void) {
     static int sFullscreen = -1;
     static float sResolution = -1.0f;
@@ -892,6 +1084,8 @@ void portSettingsApply(void) {
         }
         sLastBars = *sBars;
         sFullscreen = sSettings.fullscreen; /* (the desktop's display mode: not on Android) */
+        /* the display's refresh asked to fit Frame rate (a phone left at 30 or 60 Hz shows fewer frames) */
+        portAndroidFrameRate(portBatteryFramerate(sSettings.framerate));
     }
 #endif
     if (sFullscreen != sSettings.fullscreen) {
@@ -913,9 +1107,13 @@ void portSettingsApply(void) {
     }
     portWidescreenSet(sSettings.widescreen);
     portLayoutOrientation(sSettings.orientation);
-    /* $TTYD_FAST (tests) always waits, so every frame is complete; $TTYD_DRAWS_NOWAIT=1 (the flicker sweep) never,
-     * as a phone with no_pop_in off: a draw whose pipeline is still building is skipped */
-    AuroraSetDrawsBlocking(getenv("TTYD_DRAWS_NOWAIT") == NULL && (sSettings.noPopIn != 0 || getenv("TTYD_FAST") != NULL));
+    drawsBlockingApply(); /* (draws wait for their pipelines: no_pop_in, $TTYD_FAST) */
+    /* A texture pack's picture (the HD packs, the remake's own icons and windows) drawn whole from its first draw: its
+     * small mip tail first with the full picture streamed in after was a blurry texture sharpening on screen, and
+     * again whenever the pack's memory let it go (the rule: nothing on screen pops or swaps). With
+     * no_pop_in, as the pipelines; $TTYD_PACK_STREAM=1: streamed */
+    AuroraSetTextureReplacementsAtOnce(getenv("TTYD_PACK_STREAM") == NULL &&
+                                       (sSettings.noPopIn != 0 || getenv("TTYD_FAST") != NULL));
     AuroraSetSharpTextures(sSettings.texFilter != 0);
     AuroraSetPresentBackdrop(sSettings.sideBars != 0);
     gPortWideHud = sSettings.wideHud;
@@ -945,9 +1143,10 @@ void portSettingsApply(void) {
  * the built-in controls of an Android handheld (AYN Thor and Odin, Retroid,
  * Anbernic) are an InputDevice with no vibrator of their own, and SDL marks
  * only a controller that has one (SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN: on
- * Android 12+ from its VibratorManager, on Apple from its handle haptics), so
- * any other is given the device's vibrator (PADSetForceDeviceRumble, offered
- * only where there is one: never on desktop, nor for a GameCube adapter). */
+ * Android from its vibrators or SDL's HIDAPI driver, on Apple from its handle
+ * haptics), so any other is given the device's vibrator (padHasMotors below;
+ * PADSetForceDeviceRumble, offered only where there is one: never on desktop,
+ * nor for a GameCube adapter). */
 enum { RUMBLE_NONE, RUMBLE_PAD, RUMBLE_DEVICE, RUMBLE_STALLS };
 static const char* const kRumbleRoutes[] = {
     "no motor", "the controller's motors", "the device's vibrator",
@@ -995,22 +1194,65 @@ static int stallsOnRumble(unsigned int chan, SDL_Gamepad* pad) {
     return (pid == 0x2066 || pid == 0x2067 || pid == 0x2069 || pid == 0x2073) && !rumbleSwitch2();
 }
 
+/* Whether a controller's own motors take rumble: SDL says so
+ * (SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN), or, where it says nothing, a rumble
+ * too faint to feel (one 65535th, 1 ms) is accepted (SDL_RumbleGamepad fails
+ * on a controller its driver can't rumble). Asked once per connected controller.
+ * On Android a USB Xbox, PlayStation or Switch controller is opened by SDL's
+ * HIDAPI drivers once the player allows the app the USB device (Android's
+ * prompt at the first connection), and those mark their motors; any other
+ * controller, and every Bluetooth one, is the system's InputDevice, which SDL
+ * marks from its vibrators (Android 12+: VibratorManager; Android 9 to 11:
+ * getVibrator, port/android/app/sdl_patches). Only one with no motor at all
+ * gets the device's vibrator instead, so touch play keeps its rumble too. */
+static SDL_JoystickID sMotorPadId[4];
+static int sMotorPad[4];
+
+static int padHasMotors(unsigned int chan, SDL_Gamepad* pad) {
+    const SDL_JoystickID id = SDL_GetGamepadID(pad);
+    if (id != sMotorPadId[chan]) {
+        sMotorPadId[chan] = id;
+        if (SDL_GetBooleanProperty(SDL_GetGamepadProperties(pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false)) {
+            sMotorPad[chan] = 1;
+        } else {
+            sMotorPad[chan] = SDL_RumbleGamepad(pad, 0, 1, 1) ? 1 : 0;
+            if (sMotorPad[chan]) {
+                SDL_RumbleGamepad(pad, 0, 0, 0);
+            }
+        }
+    }
+    return sMotorPad[chan];
+}
+
+/* Which of SDL's drivers has a controller, for the route line: HIDAPI (its own
+ * USB/Bluetooth drivers) or the system's (Android InputDevice, XInput, ...). */
+static const char* padDriver(SDL_Gamepad* pad) {
+    const SDL_GUID guid = SDL_GetJoystickGUID(SDL_GetGamepadJoystick(pad));
+    return guid.data[14] == 'h' ? "SDL HIDAPI" : "system input";
+}
+
 static int rumbleRoute(unsigned int chan) {
     const s32 index = PADGetIndexForPort(chan);
     SDL_Gamepad* pad = index >= 0 ? PADGetSDLGamepadForIndex((u32)index) : NULL;
+    const int stalls = stallsOnRumble(chan, pad);
+    const int motors = pad != NULL && !stalls ? padHasMotors(chan, pad) : 0;
     int route;
-    if (pad != NULL && !SDL_GetBooleanProperty(SDL_GetGamepadProperties(pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false) &&
-        PADCanForceDeviceRumble(chan) && !PADGetForceDeviceRumble(chan)) {
-        PADSetForceDeviceRumble(chan, TRUE);
+    /* the device's vibrator for a controller with no motor, its own motors for
+     * one that has them (set both ways: Aurora keeps the choice with the
+     * controller's bindings, and an older build gave it to a controller whose
+     * motors it could not yet see) */
+    if (pad != NULL && !stalls && PADCanForceDeviceRumble(chan) &&
+        (PADGetForceDeviceRumble(chan) ? 1 : 0) == motors) {
+        PADSetForceDeviceRumble(chan, motors ? FALSE : TRUE);
     }
-    if (stallsOnRumble(chan, pad)) {
+    if (stalls) {
         route = RUMBLE_STALLS;
     } else if (pad == NULL) {
         route = PADSupportsRumbleIntensity(chan) ? RUMBLE_DEVICE : RUMBLE_NONE;
     } else if (PADGetForceDeviceRumble(chan)) {
         route = RUMBLE_DEVICE;
     } else {
-        route = PADSupportsRumbleIntensity(chan) ? RUMBLE_PAD : RUMBLE_NONE;
+        route = motors && PADSupportsRumbleIntensity(chan) ? RUMBLE_PAD : RUMBLE_NONE;
     }
     if (pad != sRumblePad[chan] || route != sRumbleRoute[chan]) {
         /* a controller connected since the settings were applied gets Rumble strength too */
@@ -1019,8 +1261,12 @@ static int rumbleRoute(unsigned int chan) {
         PADSetRumbleIntensity(chan, level, level);
         sRumblePad[chan] = pad;
         sRumbleRoute[chan] = route;
-        printf("[rumble] port %u: %s (%s)\n", chan, kRumbleRoutes[route],
-               pad == NULL ? "no controller" : name != NULL ? name : "a controller");
+        if (pad == NULL) {
+            printf("[rumble] port %u: %s (no controller)\n", chan, kRumbleRoutes[route]);
+        } else {
+            printf("[rumble] port %u: %s (%s, %s, %s)\n", chan, kRumbleRoutes[route], name != NULL ? name : "a controller",
+                   padDriver(pad), stalls ? "motors not asked" : motors ? "has motors" : "no motors of its own");
+        }
         fflush(stdout);
     }
     return route;

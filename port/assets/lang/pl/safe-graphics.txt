@@ -66,3 +66,12 @@ Direct3D 12
 
 Direct3D 11
 Direct3D 11
+
+Every graphics API is tried again from the next start.
+Wszystkie interfejsy graficzne zostaną ponownie wypróbowane od następnego uruchomienia.
+
+Passed over: %s. It closed the game while it started, so another one is used (for 30 days, or until a new version).
+Pominięto: %s. Zamknęło grę przy uruchamianiu, więc używane jest inne (przez 30 dni lub do nowej wersji).
+
+Try it again
+Spróbuj jeszcze raz

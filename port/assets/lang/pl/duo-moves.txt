@@ -118,3 +118,6 @@ Naciśnij {A} na znak Mario, a {B} na znak partnera!
 
 Each player presses {A} on their own cue!
 Każdy gracz naciska {A} na swój znak!
+
+Only Mario's partner can.
+Tylko partner Mario może.

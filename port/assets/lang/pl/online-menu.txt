@@ -154,3 +154,6 @@ Wpisz kod pokoju lub adres hosta: twoja gra podąża za grą hosta i ogląda jeg
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 Wpisz kod pokoju: twoja gra podąża za grą hosta i ogląda jego walki. Nie grasz, a twój plik nie jest udostępniany.
+
+Direct
+Bezpośrednie

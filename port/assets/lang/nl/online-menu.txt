@@ -154,3 +154,6 @@ Typ een kamercode of het adres van de host: je spel volgt dat van de host en kij
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 Typ een kamercode: je spel volgt dat van de host en kijkt naar zijn gevechten. Je speelt niet mee, en je bestand wordt niet gedeeld.
+
+Direct
+Direct

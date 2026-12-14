@@ -53,8 +53,8 @@ Needs a few places visited.
 More rooms can join the Journal map's Special places: Settings, Helpers, Travel and maps.
 Больше комнат может попасть в Особые места на карте журнала: Настройки, Помощники, Путешествия и карты.
 
-%d new things to try: Settings, General, Things to try.
-Попробовать новое: %d. Настройки, Общее, Попробуй.
+%d new things to try: Settings > General > Things to try.
+Попробовать новое: %d. Настройки > Общее > Попробуй.
 
 Paper Cut's features you haven't tried yet, each with where it is. A row's A goes there.
 Функции Paper Cut, которые ты ещё не пробовал, и где они находятся. A на строке ведёт туда.

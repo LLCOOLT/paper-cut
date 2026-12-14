@@ -9,8 +9,8 @@ Super Paper Mario
 Link your Super Paper Mario
 Vincule seu Super Paper Mario
 
-Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Your games, and Audio > Soundtrack.
-Seu próprio Super Paper Mario (uma pasta extraída pelo Dolphin, ou um arquivo RVZ ou WIA) pela música dele; depois de ligar: Jogos e mods > Seus jogos, e Áudio > Trilha sonora.
+Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Super Paper Mario, and Audio > Soundtrack.
+Seu próprio Super Paper Mario (uma pasta extraída pelo Dolphin, ou um arquivo RVZ ou WIA) pela música dele; depois de ligar: Jogos e mods > Super Paper Mario, e Áudio > Trilha sonora.
 
 Super Paper Mario's
 A do Super Paper Mario
@@ -93,23 +93,11 @@ A música dele toca no mapa e na batalha (também em Áudio > Trilha sonora).
 Super Paper Mario linked.
 Super Paper Mario vinculado.
 
-Super Paper Mario's heroes in Play as
-Heróis do Super Paper Mario no Jogar como
-
-Play as Mario, Luigi, Peach, Bowser or Mr. L as your own linked Super Paper Mario has them; once on: Games and mods > Your games.
-Jogue como Mario, Luigi, Peach, Bowser ou Mr. L do jeito que o seu Super Paper Mario vinculado os tem; depois de ligar: Jogos e mods > Seus jogos.
-
 Super Paper Mario's Pixls
 Pixls do Super Paper Mario
 
-A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Your games.
-Um Pixl do seu Super Paper Mario vinculado flutua ao lado de Mario, e Tippi participa dos Tattles; depois de ligar: Jogos e mods > Seus jogos.
-
-Super Paper Mario hero
-Herói do Super Paper Mario
-
-Play as this hero of your Super Paper Mario. Left and right choose.
-Jogue como este herói do seu Super Paper Mario. Esquerda e direita escolhem.
+A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Super Paper Mario.
+Um Pixl do seu Super Paper Mario vinculado flutua ao lado de Mario, e Tippi participa dos Tattles; depois de ligar: Jogos e mods > Super Paper Mario.
 
 Following Pixl
 Pixl que segue
@@ -120,8 +108,8 @@ Este Pixl flutua ao lado de Mario no mapa. Esquerda e direita escolhem.
 Super Paper Mario's Pixls in battle
 Pixls do Super Paper Mario na batalha
 
-A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Your games.
-Um Pixl do seu Super Paper Mario vinculado luta no lugar de um parceiro, com os golpes desse parceiro; depois de ligar: Jogos e mods > Seus jogos.
+A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Super Paper Mario.
+Um Pixl do seu Super Paper Mario vinculado luta no lugar de um parceiro, com os golpes desse parceiro; depois de ligar: Jogos e mods > Super Paper Mario.
 
 Pixl in battle
 Pixl na batalha
@@ -135,8 +123,8 @@ Este Pixl luta no lugar do parceiro mostrado, com os golpes desse parceiro. Esqu
 Super Paper Mario's Pixls as your partners
 Pixls de Super Paper Mario como parceiros
 
-Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Your games.
-Um Pixl do seu Super Paper Mario vinculado toma o lugar de cada parceiro, na exploração e na batalha, com as habilidades e os golpes do próprio parceiro; depois de ligar: Jogos e mods > Seus jogos.
+Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Super Paper Mario.
+Um Pixl do seu Super Paper Mario vinculado toma o lugar de cada parceiro, na exploração e na batalha, com as habilidades e os golpes do próprio parceiro; depois de ligar: Jogos e mods > Super Paper Mario.
 
 Pixls in the partners' places
 Pixls no lugar dos parceiros

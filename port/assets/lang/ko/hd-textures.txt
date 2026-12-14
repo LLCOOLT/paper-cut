@@ -108,3 +108,21 @@ Sharper textures made once on this device from your own disc, by an upscaling ne
 
 HD textures use the weights of Real-ESRGAN's realesr-animevideov3 network, by Xintao Wang (BSD 3-Clause), and a scaler written from MMPX by Morgan McGuire and Mara Gagiu (MIT).
 HD 텍스처는 Xintao Wang의 Real-ESRGAN realesr-animevideov3 네트워크 가중치(BSD 3-Clause)와 Morgan McGuire, Mara Gagiu의 MMPX를 바탕으로 작성한 스케일러(MIT)를 사용합니다.
+
+HD textures stopped
+HD 텍스처 중단됨
+
+It stopped again: Try again makes the rest with the classic scaler, which doesn't need the graphics card.
+다시 멈췄습니다: 다시 시도는 그래픽 카드가 필요 없는 기본 스케일러로 나머지를 만듭니다.
+
+The graphics card stopped while HD textures were being prepared, so Paper Cut started again. What was made is kept.
+HD 텍스처를 준비하는 중 그래픽 카드가 멈춰 Paper Cut을 다시 시작했습니다. 만든 것은 유지됩니다.
+
+The graphics card stopped while HD textures were being prepared. What was made is kept. Open Paper Cut again to go on.
+HD 텍스처를 준비하는 중 그래픽 카드가 멈췄습니다. 만든 것은 유지됩니다. 계속하려면 Paper Cut을 다시 여세요.
+
+Try again goes on where it stopped, in smaller steps.
+다시 시도는 멈춘 곳에서 더 작은 단위로 이어서 합니다.
+
+While you play: each texture shows as soon as it is made, the area you are in first.
+플레이하는 동안: 텍스처는 만들어지는 대로 표시되며, 지금 있는 지역이 먼저입니다.

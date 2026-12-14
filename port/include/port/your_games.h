@@ -1,7 +1,7 @@
 #ifndef PORT_YOUR_GAMES_H
 #define PORT_YOUR_GAMES_H
 
-/* Your games (Enhancements > Your games; port/settings/features/your_games.cpp, docs/YOUR_GAMES.md): one page for
+/* Your games (Games and mods > Your games; port/settings/features/your_games.cpp, docs/YOUR_GAMES.md): one page for
  * linking the player's own other games (their Paper Mario ROM, their Super Paper Mario, the folder they extracted
  * from their own copy of the Switch remake), a card each: what is linked, what it unlocks with each feature's state,
  * the pickers, and help when a pick can't be used. Each link keeps its own pickers and logic (pm64_link.cpp,
@@ -41,6 +41,17 @@ void portSpmLinkNow(const char* path);
 void portSpmLinkUnlinkNow(void);
 void portSpmLinkSetMusic(int on);
 
+/* Paper Mario: Sticker Star (ss_link.cpp): the same doors, its code a PORT_SS_* outcome (sticker_star.h) */
+void portSsLinkPickFolder(void);
+void portSsLinkPickFile(void);
+void portSsLinkWork(void);
+const char* portSsLinkOutcome(void);
+int portSsLinkLastCode(const char** path);
+const char* portSsLinkFound(int i);
+void portSsLinkNow(const char* path);
+void portSsLinkUnlinkNow(void);
+void portSsLinkSetMusic(int on);
+
 /* The Switch remake (music.cpp): its folder picker and the answer taken (gameFrame: in the game's frame, where the
  * link's notice is posted; else the page says it itself), why the picker couldn't show ("" none), the folder
  * check's words (English, for portTr), and the remake soundtrack (0 off, 1 everywhere, 2 in about half the areas) */
@@ -67,6 +78,8 @@ enum {
     PORT_GAME_SPM,
     PORT_GAME_PM64,
     PORT_GAME_REMAKE,
+    PORT_GAME_PENDING, /* a folder, looked at and linked behind the link's stage at the next frame (link_wait.h):
+                          portYourGamesAddMessage says what it was once it's done */
 };
 struct PortVersionInfo;
 typedef struct PortGameFound {
@@ -81,7 +94,9 @@ typedef struct PortGameFound {
 /* What path is (opened and read a little: not every frame); the kind */
 int portYourGamesIdentify(const char* path, PortGameFound* out);
 /* path identified, then linked by its own link (a disc of the game only identified: the caller lists it); the kind.
- * Logs "[add a game] ..." and leaves a plain sentence for portYourGamesAddMessage. */
+ * Logs "[add a game] ..." and leaves a plain sentence for portYourGamesAddMessage. A folder (Android's picker gives a
+ * whole tree to list) and a link that reads a while (Super Paper Mario, the remake's files) are done behind the
+ * link's stage at the next frame (PORT_GAME_PENDING for a folder; its sentence, state 2, until then). */
 int portYourGamesAdd(const char* path);
 /* Each frame the launcher shows (a Paper Mario 64 ROM is read on a thread): the last Add's sentence, translated (""
  * none yet), and its state: 1 linked or added, 0 not (the sentence says why), 2 still working */

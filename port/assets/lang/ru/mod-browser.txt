@@ -66,8 +66,8 @@ Updated %s
 For %s
 Для %s
 
-Browse (Experimental)
-Каталог (экспериментально)
+Browse
+Каталог
 
 a mod
 мод

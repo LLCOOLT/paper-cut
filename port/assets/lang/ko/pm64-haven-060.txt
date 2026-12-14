@@ -7,9 +7,6 @@ STAR HAVEN\nA quiet room where your old friends wait. Go there now?<o>
 Go there
 가기
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-광장 아래 깊은 곳, 오래된 돌바닥에 별빛이 부드럽게 내려앉는다.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 마리오! 우리를 찾았구나! 여기는 우리가 너를 기다리는 스타 헤이븐이야.<k>
 

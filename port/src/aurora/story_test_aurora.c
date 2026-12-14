@@ -20,6 +20,7 @@
 #include "port/postgame.h" /* portTrophyGalleryUp */
 #include "battle/battle.h"
 #include "battle/battle_unit.h"
+#include "battle/battle_seq_command.h"
 #include "battle/battle_audience.h"
 #include "battle/battle_break_slot.h"
 #include "driver/casedrv.h"
@@ -122,7 +123,7 @@ static int lecture(const BattleWork* wp) {
     return (wp->flags & (BATTLE_FLAG_LECTURE_LOCK_ALL | BATTLE_FLAG_LECTURE_JUMP | BATTLE_FLAG_LECTURE_HAMMER |
                          BATTLE_FLAG_LECTURE_SPECIAL | BATTLE_FLAG_LECTURE_MENU | BATTLE_FLAG_LECTURE_STEP2)) != 0;
 }
-static int sAutoBattle, sGod, sGodPower = 1, sAutoText, sReadFrames, sWatch, sControlWatch, sUntil = -1, sSettle = 300, sKickAfter = 240;
+static int sAutoBattle, sGod, sGodPower = 1, sAutoText, sTextLog, sReadFrames, sWatch, sControlWatch, sUntil = -1, sSettle = 300, sKickAfter = 240;
 static int sEventRow = -1;
 static int sHoldFrames; /* $TTYD_AUTO_BATTLE_HOLD (commandInputPre) */
 static u32 sHoldFrom, sHoldLast;
@@ -179,7 +180,9 @@ static void dumpEvents(void) {
         if (e->opcode == OPCODE_USER_FUNC && e->args != NULL) {
             printf(" -> %s (its message window %d)", portSymbolName((void*)e->args[0], b, sizeof(b)), (int)e->printWindowId);
         }
-        printf("%s\n", e->waitingOnEvent ? " (waiting on a child)" : "");
+        /* (why it stands: stopped (flags 0x2), its speed, the command's own wait count) */
+        printf(" [flags 0x%x, opcode %d, speed %.2f, wait %d]%s\n", (unsigned)e->flags, (int)e->opcode,
+               (double)e->timescale, (int)e->userdata[0], e->waitingOnEvent ? " (waiting on a child)" : "");
     }
     portMsgDump(); /* the windows a script there may wait on */
     fflush(stdout);
@@ -322,6 +325,7 @@ void portStoryTestEventFrame(void) {
 /* --- TTYD_STORY_KICK: a script started as the game would start it --- */
 
 static int sKickEvt = -1, sKickNext, sKickRounds;
+static u32 sKickWaitSaid; /* (the last "kick waits" line: one each 10 s) */
 static NpcEntry* sKickNpc;
 static char sKickMap[16]; /* the map the kicked talk began on */
 
@@ -450,7 +454,7 @@ static void storyFrame(void) {
     const u32 f = VIGetRetraceCount();
     const int story = swByteGet(GSW_STORY_PROGRESS);
     int sel, num;
-    const char* tag;
+    const char* tag = NULL;
     if (exiting) {
         if (!portShotPending()) {
             portTestExit(exiting - 1);
@@ -542,7 +546,9 @@ static void storyFrame(void) {
         return;
     }
     /* the kicks: once Mario has had control a while and the story hasn't moved */
-    if (sKickEvt >= 0 && !evtCheckID(sKickEvt)) {
+    /* (not while a battle the script started is up: the field's scripts are out of sight then, and a talk that
+       fights and goes on after (a badge's try, b2_badge_try_on) read as ended, its keys never given back) */
+    if (sKickEvt >= 0 && seqGetSeq() != SEQ_BATTLE && !evtCheckID(sKickEvt)) {
         if (sKickNpc != NULL && (seqGetSeq() != SEQ_GAME || strcmp(gp->currentMapName, sKickMap) != 0)) {
             sKickNpc = NULL; /* the talk ended in a map change: fbatTalkMode never sees its end (the next map's
                                 Mario starts afresh, marioReInit), so no keys given back here either */
@@ -558,13 +564,43 @@ static void storyFrame(void) {
         }
         sKickEvt = -1;
     }
-    if (seqGetSeq() == SEQ_GAME && marioChkKey() && portMsgWaiting(&sel, &num, &tag) == 0 && sKickEvt < 0 &&
-        sWalkFrames < 0) {
-        sControl++;
-    } else {
-        sControl = 0;
+    {
+        const int key = marioChkKey();
+        const int waiting = portMsgWaiting(&sel, &num, &tag);
+        if (seqGetSeq() == SEQ_GAME && key && waiting == 0 && sKickEvt < 0 && sWalkFrames < 0) {
+            sControl++;
+        } else {
+            if (sKickCount > 0 && sControl >= 60) {
+                /* (a count toward the kick cut short: what cut it) */
+                printf("[story] kick count %d cut: seq %d, keys %s, a message %d%s%s, kick event %d, walk %d (map "
+                       "'%s', frame %u)\n",
+                       sControl, (int)seqGetSeq(), key ? "on" : "off", waiting, tag != NULL ? " " : "",
+                       tag != NULL ? tag : "", sKickEvt, sWalkFrames, gp->currentMapName, (unsigned)f);
+                fflush(stdout);
+            }
+            sControl = 0;
+            if (sKickCount > 0 && (u32)(f - sKickWaitSaid) >= 600) {
+                /* (what holds a kick back, said every 10 s: kicks that never came failed six rows at once, the
+                   field idle with control. Not on f % 600: a fast run's frames go by several retraces at a time,
+                   and that frame never came) */
+                sKickWaitSaid = f;
+                printf("[story] kick waits: seq %d, keys %s, a message %s%s%s, kick event %d, walk %d (map '%s', "
+                       "frame %u)\n",
+                       (int)seqGetSeq(), key ? "on" : "off",
+                       waiting == 0 ? "none" : waiting == 2 ? "choice" : waiting == 1 ? "waiting" : "window up",
+                       waiting != 0 && tag != NULL ? " " : "", waiting != 0 && tag != NULL ? tag : "", sKickEvt,
+                       sWalkFrames, gp->currentMapName, (unsigned)f);
+                fflush(stdout);
+            }
+        }
     }
-    if (sKickCount > 0 && sControl >= sKickAfter && settle < 0 && sKickRounds < 3) {
+    static int sKickMax = -1;
+    if (sKickMax < 0) {
+        /* $TTYD_STORY_KICK_ROUNDS: the kicks' rounds (default 3; 1: the scene once, its aftermath left on screen) */
+        const char* r = getenv("TTYD_STORY_KICK_ROUNDS");
+        sKickMax = r != NULL && atoi(r) > 0 ? atoi(r) : 3;
+    }
+    if (sKickCount > 0 && sControl >= sKickAfter && settle < 0 && sKickRounds < sKickMax) {
         sControl = 0;
         kick(sKickNext);
         if (++sKickNext >= sKickCount) {
@@ -664,6 +700,7 @@ static void forceAssist(void) {
 static int sSweep, sSweepPhase; /* (the move sweep, below) */
 static void sweepMoveOver(const char* how);
 static void sweepSoundWatch(void);
+static void sweepMoveLength(void);
 
 /* $TTYD_BATTLE_SHOTS=<n> (Aurora runs: a story run's fights in pictures): each battle numbered from 1,
  * "battle_NN_start" as it is up, "battle_NN_tKK" every n frames while it lasts, "battle_NN_end" 180 frames into
@@ -712,7 +749,7 @@ static void battleShots(void) {
         sShotTick = 0;
         sShotEnd = 0;
         sShotTurn = 0;
-        sShotBoss =wp->fbatInfo != NULL && wp->fbatInfo->setup != NULL &&
+        sShotBoss = wp->fbatInfo != NULL && wp->fbatInfo->setup != NULL &&
                     (wp->fbatInfo->setup->battleFlags & NPC_BATTLE_NO_ESCAPE);
         snprintf(name, sizeof(name), "battle_%02d_start", sShotBattle);
         portShotRequest(name);
@@ -779,6 +816,7 @@ static void frameHook(void) {
     }
     if (sSweep) {
         sweepSoundWatch();
+        sweepMoveLength();
     }
     if (seqGetSeq() != SEQ_BATTLE) {
         if (sSweep && sSweepPhase != 0) {
@@ -805,10 +843,13 @@ static void frameHook(void) {
         }
         /* the battle's own progress (a new turn, phase, actor or step of an act) counts as much as our
          * commands: with the whole party asleep (Sleepy Sheep) no command comes for minutes, yet the enemies
-         * act; only a battle where nothing at all moves is a hang */
+         * act; only a battle where nothing at all moves is a hang. Its start and its end count too: a won
+         * fight's Star Points, level-up and rank-up are steps of the end sequence with no command at all, and
+         * under a short $TTYD_AUTO_BATTLE_FRAMES they were called a hang before the field came back */
         const BattleWork* w = _battleWorkPointer;
         const u32 sig = (u32)w->seqTurnValue * 31u + (u32)w->seqPhaseValue * 17u + (u32)w->seqMoveValue * 13u +
-                        (u32)w->seqActValue * 7u + (u32)w->activeUnitId;
+                        (u32)w->seqActValue * 7u + (u32)w->activeUnitId + (u32)w->seqUnknownValue * 41u +
+                        (u32)w->seqInitValue * 43u + (u32)w->seqFirstActValue * 47u + (u32)w->seqEndValue * 53u;
         if (sig != sQuietSig) {
             sQuietSig = sig;
             sQuiet = 0;
@@ -891,6 +932,10 @@ void BattleCommandDisplay_WeaponSelectMenuEnd(BattleWork* wp);
 
 static int sSweep, sSweepImmune;
 static const char* sSweepOnly; /* $TTYD_MOVE_SWEEP_ONLY */
+static int sSweepWin; /* $TTYD_MOVE_SWEEP_WIN: the foes keep their damage and the rows go round until the fight is won */
+/* $TTYD_MOVE_SWEEP_PARTNER_FIRST: on Mario's first command the act menu's Y swaps the two, so the partner acts first
+ * each turn (a showcase: Mario is lit through the partner's move, not dimmed as one who has acted) */
+static int sSweepPartnerFirst;
 static int sSweepKey = -1;      /* the party member and rank the rows are of (party * 4 + rank) */
 static int sSweepIndex;         /* the partner's next row */
 static int sSweepCount;         /* the rows its list had */
@@ -984,9 +1029,36 @@ static void sweepSoundWatch(void) {
 }
 
 /* the move under way is over (the menu back, or the battle): the next row */
+static unsigned sSweepUsedAt; /* gp->retraceCount as the move was used: its length in game frames */
+static int sSweepEvt, sSweepTook; /* the acting unit's attack event (the move's script) once it runs; logged */
+static unsigned sSweepEvtAt;
+/* each frame of a move: its own length, the acting unit's attack event from its start to its end ("[movesweep]
+ * <move>: the move took N frames"; the timing rows, pm64ac_*: the enemies' turn after it is not counted) */
+static void sweepMoveLength(void) {
+    BattleWork* wp = _battleWorkPointer;
+    BattleUnit* u;
+    if (sSweepPhase != 3 || sSweepTook || wp == NULL || seqGetSeq() != SEQ_BATTLE) {
+        return;
+    }
+    if (sSweepEvt == 0) {
+        u = BattleGetUnitPtr(wp, wp->activeUnitId);
+        if (u != NULL && u->attackEventId != 0 && evtCheckID(u->attackEventId)) {
+            sSweepEvt = u->attackEventId;
+            sSweepEvtAt = gp->retraceCount;
+            /* (the move's span in the clip's frames: the burst's "from frame N" counts the same way) */
+            printf("[movesweep] %s: acts from vi %u\n", sSweepName, (unsigned)VIGetRetraceCount());
+            fflush(stdout);
+        }
+    } else if (!evtCheckID(sSweepEvt)) {
+        printf("[movesweep] %s: the move took %u frames (to vi %u)\n", sSweepName,
+               (unsigned)(gp->retraceCount - sSweepEvtAt), (unsigned)VIGetRetraceCount());
+        fflush(stdout);
+        sSweepTook = 1;
+    }
+}
 static void sweepMoveOver(const char* how) {
     if (sSweepPhase == 3) {
-        printf("[movesweep] %s: %s\n", sSweepName, how);
+        printf("[movesweep] %s: %s (%u frames)\n", sSweepName, how, (unsigned)(gp->retraceCount - sSweepUsedAt));
         fflush(stdout);
         sweepSoundsAfter();
         sSweepIndex++;
@@ -1017,7 +1089,7 @@ static void sweepCommandInit(BattleWork* wp) {
     pouchSetFP(pouch->maximumFP);
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
         BattleUnit* u = wp->units[i];
-        if (u == NULL || u->alliance == 2 || u->maxHp <= 0) {
+        if (u == NULL || u->alliance == 2 || u->maxHp <= 0 || (sSweepWin && u->alliance == 1)) {
             continue;
         }
         u->currentHp = u->maxHp;
@@ -1035,6 +1107,11 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
     if (unit->currentKind == UNIT_MARIO || sSweepDone) {
         if (cmd->state == 2 && ++sSweepWait >= 20) {
             sSweepWait = 0;
+            if (sSweepPartnerFirst && !sSweepDone && unit->currentKind == UNIT_MARIO &&
+                BattleCommandCheckChangePositionEnable(wp)) {
+                sSweepPad = PAD_BUTTON_Y; /* (the partner to the front: it acts first from now on) */
+                return;
+            }
             if (sSweepDone) {
                 portVersusCpuEscape(wp, unit);
             } else {
@@ -1061,6 +1138,10 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
                     }
                     sSweepIndex++;
                 }
+            }
+            if (sSweepIndex >= sSweepCount && sSweepWin) {
+                sSweepIndex = 0; /* (round again: the fight goes on until it is won) */
+                return;
             }
             if (sSweepIndex >= sSweepCount) {
                 printf("[movesweep] rank %d: all %d moves used\n", sSweepKey % 4, sSweepCount);
@@ -1121,6 +1202,9 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
             if ((cmd->state == 10 || cmd->state == 11) && sSweepWait >= 40 && sSweepWait % 4 == 0) {
                 printf("[movesweep] %s: used\n", sSweepName);
                 fflush(stdout);
+                sSweepUsedAt = gp->retraceCount;
+                sSweepEvt = 0;
+                sSweepTook = 0;
                 sweepSoundsBefore();
                 sSweepPad = PAD_BUTTON_A;
                 sSweepPhase = 3;
@@ -1617,7 +1701,8 @@ static int commandInputPre(s32* r, void** work) {
         }
     }
     unit = BattleGetUnitPtr(wp, wp->activeUnitId);
-    if (sSweep && unit != NULL && unit->alliance == 0 && !lecture(wp)) {
+    /* (with $TTYD_MOVE_SWEEP_WIN, Mario is the auto-battle's: the partner's move alone may not win, as Headbonk on Spania) */
+    if (sSweep && unit != NULL && unit->alliance == 0 && !lecture(wp) && !(sSweepWin && unit->currentKind == UNIT_MARIO)) {
         sweepCommandInput(wp, unit);
         return 0;
     }
@@ -1727,6 +1812,23 @@ static int damagePre(s32* unitId, BattleUnit** target, BattleUnitPart** part, s3
     }
     return 0;
 }
+
+#ifdef PORT_MODS /* (a hook of the mods' host: Aurora's; headless calls only the hooks above) */
+/* god mode: no status from a foe's weapon on Mario's side either (sleep, dizzy, stop, ...), as it takes no damage.
+ * A foe's held item (a roll of the game's random numbers, so any change before the fight moves it) put Mario and
+ * Goombella to sleep in hei_00's first fight: 4 turns of the foes alone, 7 where it took 3, and the rows' waits
+ * ran out (grad_quests_*, grad_e_turn_replay_watch_de) */
+static int godStatusPre(s32* result, BattleUnit** attacker, BattleUnit** target, BattleUnitPart** part,
+                        BattleWeapon** weapon, u32* flags) {
+    (void)part, (void)weapon, (void)flags;
+    if (blocked() || portVersusOn() || *target == NULL || (*target)->alliance != 0 || *attacker == NULL ||
+        (*attacker)->alliance != 1) {
+        return 0;
+    }
+    *result = 0; /* (no status taken) */
+    return 1;
+}
+#endif
 
 /* --- the pads: the text advance, A now and then in battle --- */
 
@@ -1922,6 +2024,11 @@ void portStoryTestPad(PADStatus* pads) {
     }
     if (kind == 1 || kind == 3) {
         if (tag != NULL) {
+            if (sTextLog && strncmp(before, tag, sizeof(before) - 1) != 0) {
+                /* (TTYD_AUTO_TEXT_LOG: each message's tag as it shows, for a row that checks which line came) */
+                printf("[story] frame %u: text '%s'\n", (unsigned)VIGetRetraceCount(), tag);
+                fflush(stdout);
+            }
             snprintf(before, sizeof(before), "%s", tag);
         }
         /* a slow reader (TTYD_AUTO_TEXT_DELAY): each message held that many frames first, so a
@@ -2176,6 +2283,8 @@ void portStoryTestInit(void) {
     sSweep = sAutoBattle && envInt("TTYD_MOVE_SWEEP", 0);
     sSweepImmune = envInt("TTYD_MOVE_SWEEP_IMMUNE", 0);
     sSweepOnly = getenv("TTYD_MOVE_SWEEP_ONLY");
+    sSweepWin = getenv("TTYD_MOVE_SWEEP_WIN") != NULL;
+    sSweepPartnerFirst = envInt("TTYD_MOVE_SWEEP_PARTNER_FIRST", 0);
     if (sHands) {
         sAutoBattle = 1; /* (the auto-battle's watch: its turn cap, lessons, the battle's end; the choice is entered
                             by the hands: handsCommand) */
@@ -2193,6 +2302,7 @@ void portStoryTestInit(void) {
     sGodPower = envInt("TTYD_GOD_POWER", 1);
     sBingoPartner = envInt("TTYD_TEST_BINGO_PARTNER", 0) ? 1 : 0;
     sAutoText = envInt("TTYD_AUTO_TEXT", 0);
+    sTextLog = envInt("TTYD_AUTO_TEXT_LOG", 0);
     sReadFrames = envInt("TTYD_AUTO_TEXT_DELAY", 0);
     sWatch = envInt("TTYD_STORY_WATCH", 0);
     sControlWatch = envInt("TTYD_CONTROL_WATCH", 0);
@@ -2245,6 +2355,9 @@ void portStoryTestInit(void) {
     }
     if (sGod) {
         portModHostAddHook(0, kSlot_BattleDamageDirect, (void*)damagePre);
+#ifdef PORT_MODS
+        portModHostAddHook(0, kSlot_BattleSetStatusDamageFromWeapon, (void*)godStatusPre);
+#endif
     }
     portModHostAddHook(1, kSlot_marioStMain, (void*)frameHook);
     printf("[story] test hooks:%s%s%s%s%s%s%s%s\n", sHands ? " hands" : sAutoBattle ? " auto-battle" : "",

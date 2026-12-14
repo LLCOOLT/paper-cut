@@ -203,3 +203,12 @@ Dojo: escolha Defender e o boneco ataca. Fuja para sair.
 
 Dojo: the dummy never attacks. Run Away to leave.
 Dojo: o boneco nunca ataca. Fuja para sair.
+
+Practise
+Treino
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+Nenhum ataque de chefe visto ainda: os ataques de um chefe que você enfrentou, nas Notas de guard dele, podem ser treinados aqui.
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+A luta só dele, no palco só dele: ele nunca cai e faz apenas esse ataque. O ataque de uma forma posterior espera até essa forma aparecer.

@@ -3,8 +3,8 @@
 Not on the second screen: use the game's Start menu.
 2つめの　画面には　ありません　スタートメニューで　どうぞ
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-ゾンババを　たおすと　コブロンが　１００階ダンジョンの　いちばん下で　まっています　かつたびに　タンコブが　もらえて　はじめて　かったあとは　トロピコアイランドの　コブロンの　タンコブが　なくならなくなります
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+ゾンババを　たおして　トロピコアイランドの　コブロンが　さいごの　タンコブを　くれて　いなくなると　コブロンが　１００階ダンジョンの　いちばん下で　まっています　かつたびに　タンコブが　もらえます
 
 Whacka has been beaten in the Pit on this file.
 この　セーブデータでは　ダンジョンの　コブロンに　かちました
@@ -108,8 +108,8 @@ This file has the Gold Medal.
 Whacka in the Pit
 ダンジョンの　コブロン
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-ゾンババを　たおすと　コブロンが　１００階ダンジョンの　１００階で　まっています　かつたびに　タンコブを　１こ　オンラインでは　できません
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+ゾンババを　たおして　トロピコアイランドの　コブロンが　いなくなると　コブロンが　１００階ダンジョンの　１００階で　まっています　かつたびに　タンコブを　１こ　オンラインでは　できません
 
 Gold Medal
 きんメダル
@@ -174,8 +174,8 @@ The music of the usual battles here, from the disc's own battle tracks. A pick h
 Whacka
 コブロン
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-コブロンよ！　こんな　ところまで　きたの？<p>さいだいＨＰは　150　こうげき力は　5　ぼうぎょ力は　1よ<p>ずつきを　したり　フロアを　ゆらしたり　ダメージを　うけると　じぶんの　タンコブを　たべちゃうの！<p>また　たべる　前に　どんどん　こうげきよ　マリオ！<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+コブロンよ！　こんな　ところまで　きたの？<p>さいだいＨＰは　108　こうげき力は　10　ぼうぎょ力は　1よ<p>ずつきを　したり　フロアを　ゆらしたり　たたかいの　なかで　1回だけ　じぶんの　タンコブを　たべちゃうの！<p>どんどん　こうげきして　はやく　きめちゃって　マリオ！<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 コブロン！　こんな　下まで　きた？　コブロンは　いわの　タンコブを　たどってきた<p>ここの　コブロンは　つよい　見たい？　コブロンと　たたかう？<o>

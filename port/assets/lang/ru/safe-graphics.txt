@@ -66,3 +66,12 @@ Direct3D 12
 
 Direct3D 11
 Direct3D 11
+
+Every graphics API is tried again from the next start.
+Все графические API будут снова проверены со следующего запуска.
+
+Passed over: %s. It closed the game while it started, so another one is used (for 30 days, or until a new version).
+Пропущено: %s. Игра закрывалась при запуске, поэтому используется другой вариант (30 дней или до новой версии).
+
+Try it again
+Попробовать ещё раз

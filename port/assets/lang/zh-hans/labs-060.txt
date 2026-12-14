@@ -313,8 +313,8 @@ Party games online are in Labs: switch them on there first.
 Passing the room is in Labs: switch it on there first.
 转让房间在实验室中：请先在那里开启。
 
-An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Battles.
-一直到第1000层的无尽 Pit，途中有休息处和头目；开启后：模式 > 战斗。
+An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Runs.
+一直到第1000层的无尽 Pit，途中有休息处和头目；开启后：模式 > 挑战次数。
 
 Every story boss remixed with new phases, in a rush of its own; once on: Modes > Battles.
 每个剧情头目都经过改编并加入新阶段，各自组成连战；开启后：模式 > 战斗。
@@ -342,24 +342,6 @@ Remaster graphics
 
 Sharper shadows, ambient occlusion, depth of field in scenes, each area's colours and a rim light.
 更锐利的阴影、环境光遮蔽、场景中的景深、各区域的色彩和轮廓光。
-
-Goombella as a Play as pick
-Goombella 作为扮演角色
-
-Goombella can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Goombella 可以像路易吉、碧姬和酷霸王一样代替马力欧；开启后：扮演。
-
-Yoshi as a Play as pick
-耀西作为扮演角色
-
-Yoshi can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-耀西可以像路易吉、碧姬和酷霸王一样代替马力欧；开启后：扮演。
-
-Vivian as a Play as pick
-Vivian 作为扮演角色
-
-Vivian can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Vivian 可以像路易吉、碧姬和酷霸王一样代替马力欧；开启后：扮演。
 
 Tattle cards on the stage
 舞台上的 Tattle 卡牌

@@ -95,3 +95,12 @@ Social Stream Ninjaのセッションに接続中…
 
 Reading your Social Stream Ninja session's chat.
 Social Stream Ninjaのセッションのチャットを読んでいます。
+
+Kick's chat server didn't answer (%s)
+Kickのチャットサーバーが応答しません（%s）
+
+Kick's chat server turned the connection away (Kick may have changed its chat)
+Kickのチャットサーバーが接続を拒否しました（Kickがチャットを変更した可能性があります）
+
+Connected to Social Stream Ninja; waiting for chat (Send chat messages to API server must be on)
+Social Stream Ninjaに接続しました。チャットを待っています（Send chat messages to API serverをオンにしてください）

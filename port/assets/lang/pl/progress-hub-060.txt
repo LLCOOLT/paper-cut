@@ -85,11 +85,11 @@ Stylowe ruchy: %d, Superbloki: %d. Publiczność cię kocha!
 Each chapter's numbers land here as you finish it.
 Liczby każdego rozdziału trafiają tu, gdy go ukończysz.
 
-Chapter cards come with Adventure in numbers, in Labs.
-Karty rozdziałów przychodzą z Przygodą w liczbach, w Labs.
+Chapter cards come with Adventure in numbers: Settings, Journal, Progress.
+Karty rozdziałów przychodzą z Przygodą w liczbach: Ustawienia, Dziennik, Postępy.
 
-Pictures of our big moments go here. Turn on the Scrapbook in Labs!
-Tu trafiają zdjęcia naszych wielkich chwil. Włącz Album w Labs!
+Pictures of our big moments go here. Turn on the Scrapbook in Settings, Journal, Progress!
+Tu trafiają zdjęcia naszych wielkich chwil. Włącz Album: Ustawienia, Dziennik, Postępy!
 
 Same challenge for everyone today. Let's show 'em!
 Dziś to samo wyzwanie dla wszystkich. Pokażmy im!
@@ -97,8 +97,8 @@ Dziś to samo wyzwanie dla wszystkich. Pokażmy im!
 Ready? It begins once the menu is closed.
 Gotowy? Zaczyna się po zamknięciu menu.
 
-This week's challenges come with the This week page, in Labs.
-Wyzwania tygodnia przychodzą ze stroną Ten tydzień, w Labs.
+This week's challenges come with Show This week: Settings, Modes, Shown.
+Wyzwania tygodnia przychodzą z opcją Pokaż: Ten tydzień (Ustawienia, Tryby, Widoczne).
 
 {X}{Y}: change the tab.
 {X}{Y}: zmień kartę.

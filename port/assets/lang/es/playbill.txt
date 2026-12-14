@@ -501,3 +501,6 @@ Los bastidores de la Torre de Papel en oro y carmesí. Se ganan subiendo la torr
 
 Wearing the title %s.
 Lleva el título %s.
+
+A friend's Trouble done
+Problema de un amigo resuelto

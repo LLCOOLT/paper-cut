@@ -103,3 +103,9 @@ Spin Dash
 
 Mario dashes forward spinning, with Z on the keyboard or a tap of L (Spin Dash in Bindings). With your Paper Mario ROM linked and its sounds on, it's Paper Mario's spin; with Paper Mario 64 badges on, Rowf sells badges that improve it.
 Mario scatta in avanti girando, con Z sulla tastiera o un tocco di L (Spin Dash in Assegnazioni). Con la ROM di Paper Mario collegata e i suoi suoni attivi, è la trottola di Paper Mario; con le tessere di Paper Mario 64 attive, Rowf vende tessere che lo migliorano.
+
+Pixls are on in one game only: every player needs their own Super Paper Mario disc linked and Pixls on, or every player off.
+I Pixl sono attivi in un solo gioco: ogni giocatore deve avere il proprio disco di Super Paper Mario collegato e i Pixl attivi, oppure tutti disattivati.
+
+Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
+I compagni di Paper Mario 64 o i Pixl differiscono tra i giocatori: ogni giocatore deve avere gli stessi giochi collegati attivi o disattivi.

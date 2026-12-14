@@ -34,6 +34,15 @@ STAGE DOOR\nThe Door opened onto every chapter. Play one again, take a bow, or v
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 Добро пожаловать в Glitz Pit! Записаться на бой? Карьера, бесконечный ринг, боссы или друг?
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+Добро пожаловать в Glitz Pit! Записаться на бой? Карьера, бесконечный ринг или боссы?
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+Добро пожаловать в Glitz Pit! Записаться на бой? Карьера, боссы или друг?
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+Добро пожаловать в Glitz Pit! Записаться на бой? Карьера или боссы?
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 РЕЙД-БОСС\nСхватка недели: все против одного босса. Зови друзей или иди в одиночку.
 

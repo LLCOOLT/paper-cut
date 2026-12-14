@@ -53,8 +53,8 @@ Necesita haber visitado unos cuantos lugares.
 More rooms can join the Journal map's Special places: Settings, Helpers, Travel and maps.
 Más salas pueden unirse a los Lugares especiales del mapa del diario: Ajustes, Ayudas, Viajes y mapas.
 
-%d new things to try: Settings, General, Things to try.
-%d cosas nuevas por probar: Ajustes, General, Cosas por probar.
+%d new things to try: Settings > General > Things to try.
+%d cosas nuevas por probar: Ajustes > General > Cosas por probar.
 
 Paper Cut's features you haven't tried yet, each with where it is. A row's A goes there.
 Funciones de Paper Cut que aún no has probado, cada una con su ubicación. La A de una fila te lleva allí.

@@ -6,9 +6,6 @@ STERNENHORT\nEin stiller Raum, in dem deine alten Freunde warten. Jetzt hingehen
 Go there
 Hingehen
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-Sanftes Sternenlicht fällt auf einen alten Steinboden, tief unter dem Platz.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 Mario! Du hast uns gefunden! Das ist unser Sternenhort, hier warten wir auf dich.<k>
 

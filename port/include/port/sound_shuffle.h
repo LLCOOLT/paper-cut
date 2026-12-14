@@ -21,6 +21,8 @@ int portPsndBgmCount(void);
 const char* portPsndBgmName(int i);
 int portPsndSfxCount(void);
 const char* portPsndSfxName(int i);
+/* entry i's MusyX id (with its flags), volume (0-127) and pitch; 0 for an empty entry */
+int portPsndSfxInfo(int i, unsigned* fxId, int* volume, int* pitch);
 
 /* what plays instead: a psbgmlist index; a pssfxlist id (its index in the low 13 bits, kept flags above) */
 int portSoundRemapBgm(int index);

@@ -158,3 +158,6 @@ Só o anfitrião da sala começa a corrida.
 
 This device's randomness couldn't be read for the room's code: try again.
 Não foi possível ler a aleatoriedade deste dispositivo para o código da sala: tente de novo.
+
+Leave the race room first: you can't be in a race room and a hub at once.
+Saia da sala de corrida primeiro: não dá para estar numa sala de corrida e num ponto de encontro ao mesmo tempo.

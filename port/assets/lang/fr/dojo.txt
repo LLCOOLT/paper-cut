@@ -203,3 +203,12 @@ Dojo : choisissez Défense et le mannequin attaque. Fuyez pour partir.
 
 Dojo: the dummy never attacks. Run Away to leave.
 Dojo : le mannequin n'attaque jamais. Fuyez pour partir.
+
+Practise
+Entraînement
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+Aucune attaque de boss vue pour l'instant : celles d'un boss affronté, dans ses Notes de contre, peuvent être travaillées ici.
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+Son propre combat sur sa propre scène : il ne tombe jamais et ne fait que cette attaque. L'attaque d'une forme ultérieure attend que cette forme soit sortie.

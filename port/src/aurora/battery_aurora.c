@@ -51,6 +51,11 @@ static int sSaving;
 static int sUndrawn;      /* this game frame isn't drawn */
 static int sGridUndrawn;  /* (for a frame rate not a multiple of the game's: portInterpOffGrid) */
 static int sSinceDrawn = 1, sDrawFrames = 1;
+/* the poses' count (portDrawFramesPose): game frames since the last one whose draw ran in the game's own frame; an
+ * in-between frame standing in for an undrawn one's draw (portBatteryCommit) puts its poses back, so they don't
+ * count it */
+static int sSinceDrawnPose = 1, sDrawFramesPose = 1;
+static int sCommitKept = -1; /* (portBatteryCommit: sDrawFrames while it lasts) */
 static unsigned sFrame;
 
 static int* mode(void) {
@@ -185,12 +190,30 @@ int portBatterySkipDraw(void) {
     }
     if (skip) {
         sSinceDrawn++;
+        sSinceDrawnPose++;
     } else {
         sDrawFrames = sSinceDrawn;
         sSinceDrawn = 1;
+        sDrawFramesPose = sSinceDrawnPose;
+        sSinceDrawnPose = 1;
     }
     sUndrawn = skip;
     return skip;
+}
+
+/* A frame rate not a multiple of the game's (144 Hz: four game frames in five run undrawn, interp_aurora.c #117):
+ * the first in-between frame after an undrawn game frame stands in for its draw, and what its draw code steps
+ * stays stepped (portInterpCommitNext). Its draw-time steps are that frame's and those of any undrawn frame before it
+ * no in-between frame stood in for; from then on the frames count from it. begin 0: the frame done. */
+void portBatteryCommit(int begin) {
+    if (begin) {
+        sCommitKept = sDrawFrames;
+        sDrawFrames = sSinceDrawn > 1 ? sSinceDrawn - 1 : 1;
+        sSinceDrawn = 1;
+    } else if (sCommitKept >= 0) {
+        sDrawFrames = sCommitKept;
+        sCommitKept = -1;
+    }
 }
 
 int portBatteryUndrawn(void) {
@@ -203,6 +226,10 @@ int portBatteryGridUndrawn(void) {
 
 int portDrawFrames(void) {
     return sDrawFrames;
+}
+
+int portDrawFramesPose(void) {
+    return sDrawFramesPose;
 }
 
 const char* portBatteryFramerate(const char* framerate) {

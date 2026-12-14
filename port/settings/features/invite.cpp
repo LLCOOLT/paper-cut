@@ -60,6 +60,12 @@ void registerScheme() {
   if (SDL_getenv("TTYD_FAST") != nullptr && !test) {
     return;
   }
+  // nor under RecompLauncher ($RECOMPLAUNCHER=1): the game writes only in its folder and its data folder there, and
+  // the launcher moves and uninstalls the game, which would leave links pointing at an exe that's gone
+  if (const char* launcher = SDL_getenv("RECOMPLAUNCHER"); launcher != nullptr && std::strcmp(launcher, "1") == 0 &&
+                                                            !test) {
+    return;
+  }
   wchar_t exe[32768];
   const DWORD n = GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(sizeof(exe) / sizeof(exe[0])));
   if (n == 0 || n >= sizeof(exe) / sizeof(exe[0])) {

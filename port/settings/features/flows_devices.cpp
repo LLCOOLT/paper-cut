@@ -6,6 +6,7 @@
 #include "port/layout.h"
 #include "port/menu_buttons.h"
 #include "port/settings.h"
+#include "port/story_test.h"
 #ifdef PORT_TOUCH_OVERLAY
 #include "port/touch_overlay.h"
 #endif
@@ -81,6 +82,9 @@ int nativeOf(int n, const char* key) {
   }
   if (named(key, "share")) {
     return SDL_GAMEPAD_BUTTON_MISC1; // (Share / Capture: the Ping binding's own by default)
+  }
+  if (named(key, "paddle1")) {
+    return SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1; // (no game button: one a test binds an action to, Stick spin's)
   }
   if (named(key, "rstick") || named(key, "lstick")) {
     // the sticks pressed in (not GameCube buttons: Sprint's, the right one, by default)
@@ -309,6 +313,21 @@ extern "C" int portFlowsKey(const char* key, int down) {
       pushKey(r.sc, down != 0);
       return 1;
     }
+  }
+  // any key by SDL's name (sc:Space, sc:Keypad_8: '_' for a space), whatever the game's buttons are bound to (a
+  // rebinding's old default key, keybind_battle_rebound), held for the bindings too as kb_ is
+  if (std::strncmp(key, "sc:", 3) == 0 && key[3] != '\0') {
+    return portStoryTestKey(key + 3, down) ? 1 : 0;
+  }
+  // a letter key itself, whatever the game's buttons are bound to (kb_b: B, Battle status's default key)
+  // (through the scripts' own key, story_test_aurora.c: SDL_PushEvent leaves SDL_GetKeyboardState alone, so a polled
+  // action's key held, Stick spin's N, was never seen held by the bindings; that one marks it held for them too)
+  if (std::strncmp(key, "kb_", 3) == 0 && key[3] >= 'a' && key[3] <= 'z' && key[4] == '\0') {
+    const SDL_Scancode sc = static_cast<SDL_Scancode>(SDL_SCANCODE_A + (key[3] - 'a'));
+    if (!portStoryTestKey(SDL_GetScancodeName(sc), down)) {
+      pushKey(sc, down != 0);
+    }
+    return 1;
   }
   static const struct {
     const char* name;

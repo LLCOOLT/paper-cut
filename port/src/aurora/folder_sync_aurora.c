@@ -116,11 +116,12 @@ static Sint64 modified(const char* file) {
     return info.modify_time / 1000000000;
 }
 
-/* src over dst, dst taking src's modification time */
+/* src over dst, dst taking src's modification time: whole or not at all (to dst.tmp, renamed over it), so a full
+   disk leaves dst as it was, never cut short */
 static int copyFile(const char* src, const char* dst) {
     struct utimbuf t;
     const Sint64 when = modified(src);
-    if (!SDL_CopyFile(src, dst)) {
+    if (!portFileCopyWholeSdl(src, dst)) {
         snprintf(sStatus, sizeof(sStatus), portTr("Could not copy %s: %s"), dst, SDL_GetError());
         return 0;
     }
@@ -130,8 +131,9 @@ static int copyFile(const char* src, const char* dst) {
     return 1;
 }
 
-/* a local save about to be replaced, kept as <user>/Backups/<region>/<name minus .gci> <date>.gci */
-static void backup(const char* local, const char* name, const char* userPath, const char* region) {
+/* a local save about to be replaced, kept as <user>/Backups/<region>/<name minus .gci> <date>.gci: 1 kept whole
+   (a failed or short copy: 0, and the save isn't replaced) */
+static int backup(const char* local, const char* name, const char* userPath, const char* region) {
     char dir[1200], file[1500], stem[256], date[32];
     const time_t now = time(NULL);
     const size_t n = strlen(name);
@@ -140,7 +142,11 @@ static void backup(const char* local, const char* name, const char* userPath, co
     snprintf(dir, sizeof(dir), "%s/Backups/%s", userPath, region);
     SDL_CreateDirectory(dir);
     snprintf(file, sizeof(file), "%s/%s %s.gci", dir, stem, date);
-    SDL_CopyFile(local, file);
+    if (!portFileCopyWholeSdl(local, file)) {
+        snprintf(sStatus, sizeof(sStatus), portTr("Could not copy %s: %s"), file, SDL_GetError());
+        return 0;
+    }
+    return 1;
 }
 
 int portCloudSync(const char* userPath, const char* region, int pull) {
@@ -165,8 +171,8 @@ int portCloudSync(const char* userPath, const char* region, int pull) {
         if (tf == 0 || (tt != 0 && tf - tt < 1)) {
             continue; /* the other copy is as new or newer */
         }
-        if (pull && tt != 0) {
-            backup(to, names[i], userPath, region);
+        if (pull && tt != 0 && !backup(to, names[i], userPath, region)) {
+            continue; /* (no whole backup: the save here is never replaced without one) */
         }
         copied += copyFile(from, to);
     }

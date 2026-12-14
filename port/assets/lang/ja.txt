@@ -1074,6 +1074,9 @@ Save states are not available in this build yet.
 Slot %d
 スロット%d
 
+label
+名前
+
 Save
 セーブ
 
@@ -1875,3 +1878,24 @@ Shared partner HP
 
 A partner, its Paper Mario 64 partner and its Pixls share one HP. Off: each has its own.
 なかまと、その「マリオストーリー」のなかま、フェアリンはＨＰを共有します。オフ：それぞれ自分のＨＰ。
+
+# Luigi's own partner set (the setting and its notice): English until the translation pass fills them
+
+Luigi's partners
+ルイージの仲間
+
+Luigi's partners from the start
+Luigi's partners from the start
+
+Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+
+All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+
+Turn on Luigi's partners and his friends in Rogueport can join you: Settings, Adventure, or the Luigi's partners pack in Presets.
+Turn on Luigi's partners and his friends in Rogueport can join you: Settings, Adventure, or the Luigi's partners pack in Presets.
+
+Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
+Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
+

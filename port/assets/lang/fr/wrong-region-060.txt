@@ -3,8 +3,5 @@
 This disc is %s, and this app plays %s only.
 Ce disque est %s, et cette appli ne lit que %s.
 
-To play it, install Paper Cut (%s) as well: the file with -%s-android in its name, from github.com/LLCOOLT/paper-cut/releases. It goes beside this app.
-Pour y jouer, installez aussi Paper Cut (%s) : le fichier avec -%s-android dans son nom, sur github.com/LLCOOLT/paper-cut/releases. Il s'installe à côté de cette appli.
-
-To play it, install the %s version of Paper Cut as well: the file with -%s-ios in its name, from github.com/LLCOOLT/paper-cut/releases.
-Pour y jouer, installez aussi la version %s de Paper Cut : le fichier avec -%s-ios dans son nom, sur github.com/LLCOOLT/paper-cut/releases.
+Paper Cut from github.com/LLCOOLT/paper-cut/releases plays every release in one app.
+Paper Cut depuis github.com/LLCOOLT/paper-cut/releases joue toutes les versions dans une seule app.

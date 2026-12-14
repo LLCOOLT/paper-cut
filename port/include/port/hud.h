@@ -80,6 +80,13 @@ void portStatusWinSnap(void);
  * with his HP: the game's own blink, 2 seconds after HP, FP or coins change, as after a battle's damage is healed);
  * a test's named shot waits it out (shot_aurora.c), so a capture never reads as a missing face or HP. */
 int portStatusWinBlinkOff(void);
+/* a battle's FP cost preview, each frame the cursor is on a move that costs FP: the FP number alone blinks
+   (src/statuswindow.c) */
+void portStatusWinFpPreview(void);
+/* The partner row's HP counted up without the change blink after it for the next frames (a Super Block's rank
+ * raise, rank_blocks_aurora.c: max and current HP both rise, the new numbers shown steady; the blink's hidden half
+ * left the row reading " / 20" with no face for two seconds) */
+void portStatusWinPartyQuiet(int frames);
 /* The D-pad's menu hints low on the left (Party, Gear, Badges, Journal) drawn just now: 1, with their right end and
  * top in 2D units (y up); 0 when not shown (statuswindow.c). A box low in the middle stands clear of them. */
 int portHudMenuHints(float* right, float* top);

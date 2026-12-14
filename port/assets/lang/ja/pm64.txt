@@ -103,3 +103,9 @@ Spin Dash
 
 Mario dashes forward spinning, with Z on the keyboard or a tap of L (Spin Dash in Bindings). With your Paper Mario ROM linked and its sounds on, it's Paper Mario's spin; with Paper Mario 64 badges on, Rowf sells badges that improve it.
 キーボードのZかLを軽く押して、マリオが回りながら前へダッシュします（キー割り当てのスピンダッシュ）。マリオストーリーのROMをリンクして効果音をオンにすると、マリオストーリーのスピンになります。マリオストーリーのバッジがオンなら、ワンローがこれを強くするバッジを売ります。
+
+Pixls are on in one game only: every player needs their own Super Paper Mario disc linked and Pixls on, or every player off.
+ピクセルが片方のゲームだけで有効です。全員が自分のスーパーペーパーマリオのディスクをリンクしてピクセルをオンにするか、全員オフにしてください。
+
+Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
+ペーパーマリオ64の仲間またはピクセルの設定がプレイヤー間で異なります。全員が同じリンクゲームをオンまたはオフにしてください。

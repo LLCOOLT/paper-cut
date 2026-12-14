@@ -11,6 +11,7 @@
  * the game's own where it has none. An image not made yet (Preparing skipped:
  * $TTYD_ART=lazy) is made at its first use. */
 #include "port/art_recipe.h"
+#include "port/file_write.h"
 #include "port/hd_textures.h"
 
 #include <dolphin/dvd.h>
@@ -132,13 +133,13 @@ static void toCache(Image* im) {
     if (slash != NULL) {
         *slash = 0;
     }
-    if (!SDL_CreateDirectory(dir) || !SDL_SaveFile(path, im->data, im->size)) {
+    if (!SDL_CreateDirectory(dir) || !portFileWriteAllSdl(path, im->data, im->size)) {
         SDL_Log("art: can't keep %s in %s (%s)", im->path, sCacheDir, SDL_GetError());
         return;
     }
     cachePath(im, ".key", path, sizeof(path));
     snprintf(key, sizeof(key), "%016llx\n", (unsigned long long)imageKey(im));
-    im->saved = SDL_SaveFile(path, key, strlen(key));
+    im->saved = portFileWriteAllSdl(path, key, strlen(key));
 }
 
 /* ---- making ---- */
@@ -262,7 +263,8 @@ static void collect(void) {
 void portArtPrepare(const char* userPath) {
     const char* mode = SDL_getenv("TTYD_ART");
     const Uint64 start = SDL_GetTicks();
-    int i, made = 0, kept = 0, failed = 0, other = 0;
+    int i, made = 0, kept = 0, failed = 0, other = 0, reported = -1;
+    const int report = SDL_getenv("TTYD_PREPARE") != NULL;
     gameId();
     if (userPath != NULL && userPath[0]) {
         const size_t n = strlen(userPath);
@@ -284,6 +286,13 @@ void portArtPrepare(const char* userPath) {
     }
     for (i = 0; i < sCount; i++) {
         const int cached = sImages[i].state == 0 && fromCache(&sImages[i]);
+        if (report && i * 20 / sCount != reported) {
+            /* RecompLauncher's setup step (--prepare, main_aurora.c): a progress line each 5% */
+            reported = i * 20 / sCount;
+            printf("progress %.2f Making Paper Cut's graphics from your disc (%d of %d)\n",
+                   0.1 + 0.85 * (double)i / (double)sCount, i, sCount);
+            fflush(stdout);
+        }
         make(&sImages[i]);
         /* (made before this, at a first use: kept now that the cache's folder is known) */
         if (sImages[i].state == 1 && !sImages[i].saved) {

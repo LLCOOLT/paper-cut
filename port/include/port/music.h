@@ -39,6 +39,12 @@ void portMusicNext(int id);
  * in mix category cat (port/audio_mix.h); returns the category for its voices:
  * PORT_MIX_SILENT when the player's file plays in its place. */
 int portMusicStreamStart(int chan, int cat);
+/* The Journal map's music (niceties_pc.c). portMusicPark, as a place's track replaces the room's: the room's file
+ * (the one heard) is kept paused where it stops, not closed. portMusicParkTake(1), as the room's track is asked
+ * back: the next stream start takes it back where it was when it is the same file (as Music carries on does the
+ * game's own streams), and drops it otherwise; portMusicParkTake(0) drops it (a trip leaving with the map). */
+void portMusicPark(void);
+void portMusicParkTake(int take);
 /* sound.c: stream channel chan stopped. */
 void portMusicStreamStop(int chan);
 /* sound.c, each frame: stream channel chan's volume (0-1) while it plays,
@@ -108,6 +114,14 @@ const char* portMusicPlaying(void);
 int portMusicPlaceMs(const char* named, float* ms, int* intro);
 /* Which of OGG, MP3, FLAC this build reads (bits 1, 2, 4; WAV always). */
 int portMusicFormats(void);
+/* The loop finder (port/settings/features/loop_finder.cpp; Experimental: lab "loop_finder"): a whole file decoded
+ * (stereo, interleaved, malloc'd: the caller frees *pcm), at most maxFrames, with its own loop tags (0, 0: none):
+ * 1, or 0 when it can't be read. Any thread. */
+int portMusicDecodeAll(const char* path, short** pcm, unsigned* frames, int* rate, unsigned* loopStart,
+                       unsigned* loopEnd, unsigned maxFrames);
+/* The loop finder's loop for a file it was kept for (1, in the file's frames), over the file's own tags; NULL:
+ * none (set once by the finder). Called as a file opens, on the audio thread. */
+extern int (*gPortMusicLoopOverride)(const char* path, unsigned* loopStart, unsigned* loopEnd);
 
 /* Tests: $TTYD_MUSIC_LOG=1 logs ("[music log] ...") every stream channel's bind, stop and volume step (with who set
  * it: pmario_sound.c's BGM mix, an SFX stream) and every file's loop seam with its sample positions;
@@ -119,6 +133,18 @@ int portMusicLogOn(void);
  * NULL: the last one portMusicLogWho gave) */
 void portMusicLogVol(int chan, int from, int to);
 void portMusicLogWho(const char* who);
+/* Tests: $TTYD_SFX_LOG=1 logs each sound effect the game starts ("[sfx log] frame N: NAME, delay D ms"; the frame is
+ * the music log's game frame), for tools/port/audio_oracle.py's onsets */
+void portMusicSfxLog(const char* name, int delayMs);
+
+/* A map change the port makes from the field (fast travel, a practice warp, a mode's, a special place's or online's
+ * warp: seqdrv.c seqSetSeq, every SEQ_MAP_CHANGE but the game's own doors and falls): a room's music laid over its
+ * held track on channel 1 (the Pianta Parlor's, a quiz's) goes out and the held track comes back, as the room's own
+ * way out does; else it played on over every room after, the next room's music beside it */
+void portMusicPortMapChange(void);
+/* Tests ("where bgm"): the BGM channels heard now (a track on them, not fading out or held), their names joined
+   into out; returns how many */
+int portMusicBgmHeard(char* out, int size);
 
 #ifdef __cplusplus
 }

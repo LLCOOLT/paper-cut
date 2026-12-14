@@ -1047,6 +1047,9 @@ Les sauvegardes d'état ne sont pas encore disponibles dans cette version.
 Slot %d
 Emplacement %d
 
+label
+nom
+
 Save
 Sauvegarder
 
@@ -1845,3 +1848,24 @@ PC partagés
 
 A partner, its Paper Mario 64 partner and its Pixls share one HP. Off: each has its own.
 Un partenaire, son partenaire de Paper Mario 64 et ses Pixies partagent leurs PC. Non : chacun a les siens.
+
+# Luigi's own partner set (the setting and its notice): English until the translation pass fills them
+
+Luigi's partners
+Partenaires de Luigi
+
+Luigi's partners from the start
+Luigi's partners from the start
+
+Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+
+All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+
+Turn on Luigi's partners and his friends in Rogueport can join you: Settings, Adventure, or the Luigi's partners pack in Presets.
+Turn on Luigi's partners and his friends in Rogueport can join you: Settings, Adventure, or the Luigi's partners pack in Presets.
+
+Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
+Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
+

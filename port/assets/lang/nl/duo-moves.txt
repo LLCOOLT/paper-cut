@@ -118,3 +118,6 @@ Druk {A} op Mario's teken en {B} op dat van je partner!
 
 Each player presses {A} on their own cue!
 Elke speler drukt {A} op zijn eigen teken!
+
+Only Mario's partner can.
+Alleen Mario's partner kan dat.

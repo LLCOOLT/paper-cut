@@ -11,12 +11,15 @@
 // instead of walking (portPartnerWheelPad, before online's exchange). The
 // ring is drawn by the game in its own look (port/ui_kit.h: windows with the
 // partners' faces, the game's font; the kit keeps the random numbers).
+#include "port/alone.h"
 #include "port/bindings.h"
 #include "port/text_scale.h"
 #include "port/companion.h"
+#include "port/explore_aids.h"
 #include "port/gameplus.h"
 #include "port/layout.h"
 #include "port/luigi.h"
+#include "port/members.h"
 #include "port/pm64.h"
 #include "port/pou.h"
 #include "port/remake_partywheel.h"
@@ -25,8 +28,12 @@
 #include "port/savestate.h"
 #include "port/settings.h"
 #include "port/spm.h"
+#include "port/superluigi.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
+extern "C" {
+#include "port/screen_live.h"
+}
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
 #include <dolphin/os.h>
@@ -39,6 +46,7 @@
 #include <iterator>
 
 extern "C" int portPlayerMenuWheelPick(int id); // port/include/port/player_menu.h (C, no C++ guard)
+extern "C" int portPlayerMenuWheelField(void);
 extern "C" int psndSFXOn(const char* name);     // pmario_sound.h (C, no C++ guard)
 extern "C" long long portLockstepClock(void);  // os_time_aurora.c (port/platform.h, C only)
 
@@ -67,6 +75,15 @@ struct Wheel {
   bool options = false;    // the prompt is drawn: its box in window points (left, top, right, bottom)
   float optionsBox[4] = {0.f, 0.f, 0.f, 0.f};
   bool spent = false; // this hold opened Options: the ring stays shut until the control is let go
+  // Wheel abilities (port/include/port/explore_aids.h): the "{X} Use" prompt drawn (its box in window points), a
+  // click or a tap on it asked
+  bool ability = false;
+  float abilityBox[4] = {0.f, 0.f, 0.f, 0.f};
+  bool abilityAsk = false;
+  // the games' pills (the game shown, and X with the next game's): drawn, their box in window points, clicked or tapped
+  bool setPills = false;
+  float setBox[4] = {0.f, 0.f, 0.f, 0.f};
+  bool setAsk = false;
   int openFrames = 0; // drawn frames since it opened (the remake ring's opening)
   int lastChoice = 0; // the one pointed at last frame (the cursor sound as it moves)
   // the GameCube ring's motion (drawRing)
@@ -77,19 +94,33 @@ struct Wheel {
   bool closing = false; // let go: easing shut over kCloseMs from closeAt, the one picked (pick) popping
   Uint64 closeAt = 0;
   int pick = 0;
-  int closeIds[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS] = {};
+  int closeIds[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS + PORT_SL_FRIENDS] = {};
   int closeN = 0, closeCurrent = 0;
   // the preview beside Mario: the one shown (since shownAt), the one fading out, the last that had none (logged)
   int shown = 0, faded = 0, noPreview = 0;
   Uint64 shownAt = 0;
 } sWheel;
 
-// the wheel's games in turn: TTYD, Paper Mario 64, the Pixls; only the ones with someone in them now
+// the wheel's games in turn, in the Start menu Party tab's order and names (src/window/win_party.c's strip):
+// Thousand-Year Door, Paper Mario 64, Super Paper Mario (the Pixls); only the ones with someone in them now
 const char* kSetHint[PORT_WHEEL_SETS] = {"{X} Thousand-Year Door", "{X} Paper Mario 64",
-                                         "{X} Super Paper Mario"};
+                                         "{X} Super Paper Mario", "{X} Luigi's partners"};
+const char* kSetName[PORT_WHEEL_SETS] = {"Thousand-Year Door", "Paper Mario 64", "Super Paper Mario", "Luigi's partners"};
+// a set's ring: its partners (partner_wheel_pc.c), and on the Thousand-Year Door's, last, Alone (port/alone.h: the
+// partner out rests, Mario goes on alone; the one "out" while he is)
+int wheelSetList(int set, int* ids, int max, int* current) {
+  int n = portPartnerWheelSetList(set, ids, max, current);
+  if (set == PORT_WHEEL_SET_TTYD && n < max && portAloneOffered()) {
+    ids[n++] = PORT_ALONE_WHEEL_ID;
+    if (portAloneOn()) {
+      *current = PORT_ALONE_WHEEL_ID;
+    }
+  }
+  return n;
+}
 int setCount(int set) {
-  int ids[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS], current = 0;
-  return portPartnerWheelSetList(set, ids, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &current);
+  int ids[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS + PORT_SL_FRIENDS], current = 0;
+  return wheelSetList(set, ids, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS + PORT_SL_FRIENDS, &current);
 }
 // the next set after set with someone in it (set itself when it's the only one; -1 none)
 int nextSet(int set) {
@@ -105,13 +136,16 @@ int nextSet(int set) {
 // a partner's name in the game's encoding, for the ring's tiles (drawn in the game's font). (A UTF-8 name put in
 // as it is drew the JP release's font's replacement glyph for every byte: tre_t1_ja ac_auto_pm64_*, Sushie's.)
 const char* partnerGameName(int id) {
+  if (id == PORT_ALONE_WHEEL_ID) {
+    return portUiGameText("Alone"); // (Mario alone: port/alone.h)
+  }
   static const char* const kNames[8] = {"", "Goombella", "Koops", "Bobbery", "Yoshi", "Flurrie", "Vivian", "Ms. Mowz"};
   if (id > PM64_WHEEL_BASE && id < PM64_WHEEL_BASE + PM64_PARTNER_COUNT) {
     // a Paper Mario 64 partner (port/include/port/pm64.h): Shift-JIS on the JP release, else Latin-1
     return portPm64PartnerGameName(id - PM64_WHEEL_BASE);
   }
-  if (id >= 1 && id <= 7 && id == portPlayAsPartnerSlot()) {
-    return portUiGameText("Mario"); // a partner as the pick: Mario in her partner slot (port/include/port/luigi.h)
+  if (id > LUIGI_WHEEL_BASE && id < LUIGI_WHEEL_BASE + PORT_SL_FRIENDS) {
+    return portUiGameFormat("%s", portMemberGameName(portMemberOfLuigi(id - LUIGI_WHEEL_BASE)));
   }
   if (id > PORT_PIXL_WHEEL_BASE && id <= PORT_PIXL_WHEEL_BASE + PORT_SPM_PIXLS) {
     // a Super Paper Mario Pixl (port/include/port/spm.h): the linked disc's own text
@@ -156,15 +190,12 @@ int heldPort() {
   return portBindingsHeld(PORT_BIND_QUICK_SWAP) ? 0 : -1;
 }
 
-// the movement keys (WASD, the arrows)
+// the movement keys: the stick's as the player bound them (WASD and the arrows by default; a player who moved the
+// stick to other keys points the wheel with those, not with keys that may be something else of theirs now)
 bool keyDirection(float* dx, float* dy) {
-  int count = 0;
-  const bool* k = SDL_GetKeyboardState(&count);
-  if (k == nullptr) {
-    return false;
-  }
-  const float x = (k[SDL_SCANCODE_D] || k[SDL_SCANCODE_RIGHT] ? 1.f : 0.f) - (k[SDL_SCANCODE_A] || k[SDL_SCANCODE_LEFT] ? 1.f : 0.f);
-  const float y = (k[SDL_SCANCODE_S] || k[SDL_SCANCODE_DOWN] ? 1.f : 0.f) - (k[SDL_SCANCODE_W] || k[SDL_SCANCODE_UP] ? 1.f : 0.f);
+  auto held = [](int row) { return portBindingsGameRowKeyHeld(row) != 0 ? 1.f : 0.f; };
+  const float x = held(PORT_GAME_ROW_STICK_RIGHT) - held(PORT_GAME_ROW_STICK_LEFT);
+  const float y = held(PORT_GAME_ROW_STICK_DOWN) - held(PORT_GAME_ROW_STICK_UP);
   *dx = x;
   *dy = y;
   return x != 0.f || y != 0.f;
@@ -223,7 +254,8 @@ void close() {
 void preview(int choice, int current, bool live, float fade, float inner, Uint64 now) {
   portWheelPreviewArm();
   if (live) {
-    const int target = choice > 0 && choice != current && portWheelPreviewCan(choice) ? choice : 0;
+    const int target =
+        choice > 0 && choice != current && choice != PORT_ALONE_WHEEL_ID && portWheelPreviewCan(choice) ? choice : 0;
     if (target != sWheel.shown) {
       sWheel.faded = sWheel.shown;
       sWheel.shown = target;
@@ -233,7 +265,7 @@ void preview(int choice, int current, bool live, float fade, float inner, Uint64
         std::fflush(stdout);
       }
     }
-    if (choice > 0 && choice != current && target == 0 && sWheel.noPreview != choice) {
+    if (choice > 0 && choice != current && choice != PORT_ALONE_WHEEL_ID && target == 0 && sWheel.noPreview != choice) {
       sWheel.noPreview = choice;
       std::printf("[wheel] preview: %d none (no model of it in its set)\n", choice);
       std::fflush(stdout);
@@ -300,7 +332,12 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
   }
   const float toX = 2.f * portUiHalfWidth() / l.picW, toY = 480.f / l.picH;
   const bool wide = n > 8; // (the Paper Mario 64 partners too: up to 14, a wider ring)
-  const float ring = (wide ? std::min(l.picW, l.picH) * 0.38f : radius) * toY;
+  float ring = (wide ? std::min(l.picW, l.picH) * 0.38f : radius) * toY;
+  if (wide) {
+    // (its top tile under the HUD's rows, never over them: 14 Pixls' ring put the top one under the HP and FP bar;
+    // a tile's half with its grow is about 32, and never so small a ring its tiles don't fit)
+    ring = std::min(ring, std::max(120.f, portUiTopClear(8.f) - 32.f));
+  }
   // the remake's ring: its layout's ellipse at the wheel's width (k: 2D units a remake unit), so it is pointed at
   // as the wheel's own; up and down its ellipse's height
   const float rk = remake ? ring / rg.rx : 0.f, ringY = remake ? rg.ry * rk : ring;
@@ -331,13 +368,8 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
     *x = std::cos(a) * ring * (toX / toY) * ringK;
     *y = -std::sin(a) * ringY * ringK;
   };
-  // the remake's face of slot i (-1: none, the wheel's own tile: Mario in a Play as pick's slot, or one the remake
-  // and the player's files have no face of)
-  auto faceOf = [&](int i, bool smile) {
-    return remake && !(ids[i] >= 1 && ids[i] <= 7 && ids[i] == portPlayAsPartnerSlot())
-               ? portRemakePartyWheelFace(ids[i], smile ? 1 : 0)
-               : -1;
-  };
+  // the remake's face of slot i (-1: none, the wheel's own tile: one the remake and the player's files have no face of)
+  auto faceOf = [&](int i, bool smile) { return remake ? portRemakePartyWheelFace(ids[i], smile ? 1 : 0) : -1; };
   // a slot's size for the layout of the words about the ring (the pointed one's full grow: they don't move as it grows)
   auto sizeOf = [&](int i) {
     const bool chosen = ids[i] == choice;
@@ -387,7 +419,7 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
                   (rg.box[1] + rg.box[3]) * 0.5f * rk * open, (rg.box[2] - rg.box[0]) * rk * kx,
                   (rg.box[3] - rg.box[1]) * rk * open, 1.f);
   } else {
-    // behind the tiles a ring of the game's window, so they read as one wheel (owner); its middle open, Mario in it
+    // behind the tiles a ring of the game's window, so they read as one wheel; its middle open, Mario in it
     portUiPostRing("partnerwheel", 0.f, 0.f, (ring + half) * ringK, std::max(ring - half, 0.f) * ringK, toX / toY,
                    portUiFade(PORT_UI_WHEEL_RING, fade), static_cast<unsigned char>(PORT_UI_WHEEL_DIM * fade));
     // the one pointed at beside Mario in the ring's middle (over the dimming, under the tiles)
@@ -442,6 +474,19 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
     } else {
       portUiPostText("partnerwheel", x, y + 12.f * nameScale, nameScale, portUiFade(PORT_UI_INK, a),
                      PORT_UI_CENTRE | PORT_UI_SQUEEZE, s - 8.f, partnerGameName(ids[i]));
+    }
+    {
+      const int m = ids[i] == PORT_ALONE_WHEEL_ID ? 0 // (Alone: no rank)
+                    : ids[i] <= 7 ? ids[i]
+                    : ids[i] < PORT_PIXL_WHEEL_BASE ? portMemberOfPm64(ids[i] - PM64_WHEEL_BASE)
+                    : ids[i] > LUIGI_WHEEL_BASE ? portMemberOfLuigi(ids[i] - LUIGI_WHEEL_BASE)
+                                                    : portMemberOfPixl(ids[i] - PORT_PIXL_WHEEL_BASE);
+      const int r = portMemberRank(m);
+      for (int p = 0; p < r && p < 2; p++) {
+        const float px = x + (p - (r - 1) * 0.5f) * 10.f;
+        portUiPostText("partnerwheel", px, y - s * 0.5f + 6.f, 0.45f, portUiFade(0xFFE030FFu, a),
+                       PORT_UI_CENTRE, 12.f, "*");
+      }
     }
   }
   // the game's hand at the one pointed at, as on every list of the game's; not on the wide ring (the Paper
@@ -503,21 +548,85 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
   if (!live) {
     return; // (shutting: the hint and the Options prompt are gone with the let-go)
   }
-  // X and the next game's partners, under it (only when another game's set has someone in it)
+  // the game shown (in the chosen cream, as a tab) and under it X and the next game's partners: only when another
+  // game's set has someone in it; a click or a tap on either is X
   const int next = nextSet(sWheel.set);
-  if (next >= 0 && next != sWheel.set) {
-    constexpr float kHint = 0.5f;
-    const char* hint = portUiGameText(kSetHint[next]);
+  const bool sets = next >= 0 && next != sWheel.set;
+  constexpr float kHint = 0.5f;
+  const float hh = 24.f * kHint + 12.f;
+  sWheel.setPills = false;
+  // (with "{X} Use" up, X uses: the next game's pill then carries no X, only its name, still clicked or tapped)
+  const bool useUp =
+      choice > 0 && sWheel.port == 0 && portWheelAbilitiesOn() && portPlayerMenuWheelField() < 0;
+  if (sets) {
+    const char* hint = portUiGameText(useUp ? kSetName[next] : kSetHint[next]);
+    const char* shown = portUiGameText(kSetName[sWheel.set]);
     // (in the picture's lower right corner, clear of the ring at any width: under the middle line it lay on the
     // ring's lowest slot, pixl_cycle_wheel_pad)
-    const float hh = 24.f * kHint + 12.f, hw = std::min(portUiMeasure(hint, kHint), 220.f) + 24.f;
+    const float hw = std::min(portUiMeasure(hint, kHint), 220.f) + 24.f;
     const float x = portUiHalfWidth() - 20.f - hw, y = -240.f + 20.f + hh;
+    const float sw = std::min(portUiMeasure(shown, kHint), 220.f) + 24.f;
+    const float sx = portUiHalfWidth() - 20.f - sw, sy = y + hh + 6.f;
+    portUiPostWindow("partnerwheel", sx, sy, sw, hh, PORT_UI_CHOSEN);
+    portUiPostText("partnerwheel", sx + sw * 0.5f, sy - 5.f, kHint, PORT_UI_INK, PORT_UI_CENTRE | PORT_UI_SQUEEZE,
+                   sw - 24.f, shown);
     portUiPostWindow("partnerwheel", x, y, hw, hh, PORT_UI_WHITE);
     portUiPostText("partnerwheel", x + hw * 0.5f, y - 5.f, kHint, PORT_UI_INK, PORT_UI_CENTRE | PORT_UI_SQUEEZE, hw - 24.f,
                    hint);
+    float a[4], b[4];
+    if (portUiHitRect(x, y, hw, hh, a) != 0 && portUiHitRect(sx, sy, sw, hh, b) != 0) {
+      sWheel.setBox[0] = std::min(a[0], b[0]);
+      sWheel.setBox[1] = std::min(a[1], b[1]);
+      sWheel.setBox[2] = std::max(a[2], b[2]);
+      sWheel.setBox[3] = std::max(a[3], b[3]);
+      sWheel.setPills = true;
+    }
+  }
+  // Wheel abilities (port/include/port/explore_aids.h): with a partner pointed at, "{X} Use" in the lower right corner
+  // (over the next game's hint when there is one); X, or a click or a tap on it, picks them and uses their ability
+  sWheel.ability = false;
+  if (useUp) {
+    const char* use = portUiGameText("{X} Use");
+    const float hw = std::min(portUiMeasure(use, kHint), 220.f) + 24.f;
+    const float x = portUiHalfWidth() - 20.f - hw;
+    const float y = -240.f + 20.f + hh + (sets ? 2.f * hh + 14.f : 0.f); // (over the games' two pills)
+    portUiPostWindow("partnerwheel", x, y, hw, hh, PORT_UI_WHITE);
+    portUiPostText("partnerwheel", x + hw * 0.5f, y - 5.f, kHint, PORT_UI_INK, PORT_UI_CENTRE | PORT_UI_SQUEEZE,
+                   hw - 24.f, use);
+    sWheel.ability = portUiHitRect(x, y, hw, hh, sWheel.abilityBox) != 0;
   }
   // Options, where the wheel is met (port/include/port/wheel_options.h): the prompt in the lower left corner
   sWheel.options = portWheelOptionsPrompt("partnerwheel", sWheel.optionsBox) != 0;
+}
+
+// Wheel abilities (port/include/port/explore_aids.h): the one pointed at picked, as letting go picks, and their
+// ability asked for once they are out; the ring shut until the control is let go. false: not here (the setting off,
+// nobody pointed at, another player's wheel, an online guest's): X shows the next game's partners as before
+bool abilityPick(bool button) {
+  if (!portWheelAbilitiesOn() || sWheel.choice <= 0 || sWheel.choice == PORT_ALONE_WHEEL_ID || sWheel.port != 0 ||
+      portPlayerMenuWheelField() >= 0) {
+    return false;
+  }
+  int ids[kMaxIds], current = 0;
+  wheelSetList(sWheel.set, ids, kMaxIds, &current);
+  if (!portWheelAbilityAsk(sWheel.choice, 0, button ? 1 : 0)) {
+    return false;
+  }
+  portUiSfx(PORT_UI_SFX_OK);
+  if (sWheel.choice != current) {
+    portCompanionTap(PORT_COMPANION_TAP_PARTNER, sWheel.choice, 0);
+  }
+  std::printf("[wheel] partner %d chosen for their ability (%s)\n", sWheel.choice, button ? "X" : "prompt");
+  std::fflush(stdout);
+  if (!portRemakePartyWheelOn()) {
+    sWheel.closing = true; // (the GameCube ring eases shut, the one picked popping, as a let-go's)
+    sWheel.closeAt = uiMs();
+    sWheel.pick = sWheel.choice;
+    sWheel.closeN = wheelSetList(sWheel.set, sWheel.closeIds, kMaxIds, &sWheel.closeCurrent);
+  }
+  sWheel.spent = true;
+  close();
+  return true;
 }
 
 void draw(int pageOpen) {
@@ -546,7 +655,13 @@ void draw(int pageOpen) {
   }
   // (a scene that closes it while it's held: it opens again once the field is free, below)
   bool testHeld = false;
-  if (sTestId != 0 && sTestHeld >= 0 && (sTestHeld > 0 || portPartnerWheelFieldFree())) {
+  // (and the field on screen, its fades done: a fresh pipeline cache holds a room's fade in closed for seconds, and a
+  // pick let go behind it was refused, the battle after fought with the host partner: pm64ac_auto_*)
+  // (10 drawn frames running: a direct boot is live a frame before the room's own fade in begins)
+  static int sTestLive = 0;
+  char live[96];
+  sTestLive = portPartnerWheelFieldFree() && portScreenLive(live, sizeof(live)) ? sTestLive + 1 : 0;
+  if (sTestId != 0 && sTestHeld >= 0 && (sTestHeld > 0 || sTestLive >= 10)) {
     testHeld = ++sTestHeld <= sTestFrames;
     if (sTestHeld == 1) {
       sWheel.since = SDL_GetTicks() - kHoldMs; // (opens at once)
@@ -598,7 +713,7 @@ void draw(int pageOpen) {
       sWheel.closing = true;
       sWheel.closeAt = uiMs();
       sWheel.pick = sWheel.choice;
-      sWheel.closeN = portPartnerWheelSetList(sWheel.set, sWheel.closeIds, kMaxIds, &sWheel.closeCurrent);
+      sWheel.closeN = wheelSetList(sWheel.set, sWheel.closeIds, kMaxIds, &sWheel.closeCurrent);
       if (sWheel.choice > 0) {
         portUiSfx(PORT_UI_SFX_OK);
         std::printf("[wheel] pick: %d pops as the ring eases shut\n", sWheel.choice);
@@ -641,7 +756,7 @@ void draw(int pageOpen) {
     int ids2[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS];
     for (int s = 0; s < PORT_WHEEL_SETS; s++) {
       int cur = 0;
-      portPartnerWheelSetList(s, ids2, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &cur);
+      wheelSetList(s, ids2, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &cur);
       if (cur != 0) {
         sWheel.set = s;
       }
@@ -661,7 +776,7 @@ void draw(int pageOpen) {
     // pick is only ever of the set shown, an id of another set was dropped: every PM64 row's "9,90" chose nobody)
     for (int s = 0; s < PORT_WHEEL_SETS; s++) {
       int idsT[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS], curT = 0;
-      const int nT = portPartnerWheelSetList(s, idsT, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &curT);
+      const int nT = wheelSetList(s, idsT, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &curT);
       for (int i = 0; i < nT; i++) {
         if (idsT[i] == sTestId) {
           sWheel.set = s;
@@ -671,18 +786,29 @@ void draw(int pageOpen) {
       }
     }
   }
-  if (sWheel.open && gPortPartnerWheelSetPresses != sWheel.presses) {
+  if (sWheel.open && sWheel.abilityAsk) {
+    sWheel.abilityAsk = false; // ("{X} Use" clicked or tapped)
+    if (abilityPick(false)) {
+      return;
+    }
+  }
+  const bool pillAsk = sWheel.open && sWheel.setAsk;
+  sWheel.setAsk = false;
+  if ((sWheel.open && gPortPartnerWheelSetPresses != sWheel.presses) || pillAsk) {
     sWheel.presses = gPortPartnerWheelSetPresses;
+    if (!pillAsk && abilityPick(true)) {
+      return; // (X with a partner pointed at: Wheel abilities)
+    }
     const int s = nextSet(sWheel.set);
     if (s >= 0 && s != sWheel.set) {
       sWheel.set = s;
       sWheel.choice = 0;
-      std::printf("[wheel] set %d shown (%s)\n", s, kSetHint[s] + 4);
+      std::printf("[wheel] set %d shown (%s)%s\n", s, kSetName[s], pillAsk ? " (the pills)" : "");
       std::fflush(stdout);
     }
   }
   int ids[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS], current = 0;
-  const int n = portPartnerWheelSetList(sWheel.set, ids, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &current);
+  const int n = wheelSetList(sWheel.set, ids, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &current);
   if (sWheel.down && !sWheel.open && !sWheel.spent && now - sWheel.since >= kHoldMs && n > 0 &&
       portPartnerWheelFieldFree()) {
     sWheel.open = true;
@@ -771,7 +897,13 @@ void draw(int pageOpen) {
   if (!pointing && p1) {
     float mx = 0.f, my = 0.f;
     SDL_GetMouseState(&mx, &my);
-    if (std::fabs(mx - sWheel.mouseX) + std::fabs(my - sWheel.mouseY) > 20.f) {
+    const bool onUse = sWheel.ability && mx >= sWheel.abilityBox[0] && mx <= sWheel.abilityBox[2] &&
+                       my >= sWheel.abilityBox[1] && my <= sWheel.abilityBox[3];
+    const bool onSets = sWheel.setPills && mx >= sWheel.setBox[0] && mx <= sWheel.setBox[2] &&
+                        my >= sWheel.setBox[1] && my <= sWheel.setBox[3];
+    if (onUse || onSets) {
+      pointing = false; // (the mouse on its way to "{X} Use" or the games' pills: the one pointed at stays)
+    } else if (std::fabs(mx - sWheel.mouseX) + std::fabs(my - sWheel.mouseY) > 20.f) {
       dx = mx - c.x;
       dy = my - c.y;
       pointing = dx * dx + dy * dy > radius * radius * 0.09f;
@@ -810,7 +942,7 @@ void draw(int pageOpen) {
 // a click or a tap on the Options prompt (the event taken); anything else goes on as it would
 int event(const void* sdlEvent) {
   const SDL_Event* ev = static_cast<const SDL_Event*>(sdlEvent);
-  if (!sWheel.open || !sWheel.options) {
+  if (!sWheel.open || (!sWheel.options && !sWheel.ability && !sWheel.setPills)) {
     return 0;
   }
   float x = 0.f, y = 0.f;
@@ -829,7 +961,18 @@ int event(const void* sdlEvent) {
   } else {
     return 0;
   }
-  if (x < sWheel.optionsBox[0] || x > sWheel.optionsBox[2] || y < sWheel.optionsBox[1] || y > sWheel.optionsBox[3]) {
+  if (sWheel.ability && x >= sWheel.abilityBox[0] && x <= sWheel.abilityBox[2] && y >= sWheel.abilityBox[1] &&
+      y <= sWheel.abilityBox[3]) {
+    sWheel.abilityAsk = true; // (Wheel abilities' "{X} Use")
+    return 1;
+  }
+  if (sWheel.setPills && x >= sWheel.setBox[0] && x <= sWheel.setBox[2] && y >= sWheel.setBox[1] &&
+      y <= sWheel.setBox[3]) {
+    sWheel.setAsk = true; // (the games' pills: the next game's partners, as X)
+    return 1;
+  }
+  if (!sWheel.options || x < sWheel.optionsBox[0] || x > sWheel.optionsBox[2] || y < sWheel.optionsBox[1] ||
+      y > sWheel.optionsBox[3]) {
     return 0;
   }
   sWheel.optionsAsk = true;

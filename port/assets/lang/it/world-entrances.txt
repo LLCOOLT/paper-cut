@@ -33,6 +33,15 @@ INGRESSO ARTISTI\nIl Portale si apriva su ogni capitolo. Rigiocane uno, fai un i
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 Benvenuto allo Stadio! Prenoti un incontro? La carriera, il ring infinito, i boss o un amico?
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+Benvenuto allo Stadio! Prenoti un incontro? La carriera, il ring infinito o i boss?
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+Benvenuto allo Stadio! Prenoti un incontro? La carriera, i boss o un amico?
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+Benvenuto allo Stadio! Prenoti un incontro? La carriera o i boss?
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 BOSS DEL RAID\nLa sfida della settimana: tutti contro un boss. Porta gli amici, o vai da solo.
 

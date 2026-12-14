@@ -95,6 +95,7 @@ static int safe(void) {
            !portModeLending() &&       /* (a mode's: see above) */
            !portTitleTempFile() && /* (the title menu's file for the modes: never saved, title_menu.h) */
            !portExhibitionRoom() && /* (an exhibition's room: no way out but its fight, postgame_extra.h) */
+           !portGlitzMatchPending() && /* (a Glitz Pit match booked, its guard on his way: port/resume.h) */
            !portSpecialRoom(gp->currentMapName); /* (a special place: a visit, put back as it ends, special_places.h) */
 }
 
@@ -549,6 +550,15 @@ void portResumeFrame(void) {
         if (practice) {
             goto write;
         }
+    }
+    {
+        static int sGlitzSaid; /* (a Glitz Pit match booked, its guard on his way: port/resume.h) */
+        const int glitz = portGlitzMatchPending();
+        if (glitz && !sGlitzSaid) {
+            printf("[resume] a Glitz Pit match booked: no snapshot until its guard comes; the last one stays\n");
+            fflush(stdout);
+        }
+        sGlitzSaid = glitz;
     }
     if (safe() && portCardSnapshot(sImage)) {
         /* (its own name: once this was a second sSnapMap, which hid the file's, so every sidecar said "map="

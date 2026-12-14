@@ -5,3 +5,6 @@ Activado: el modo está en la lista de modos y tiene su lugar en el mundo. Desac
 
 That mode is switched off: Enhancements, Field, Modes.
 Ese modo está desactivado: Mejoras, Exploración, Modos.
+
+Off: this mode leaves the Modes list and its place in the world. What you've done in it is kept.
+Desactivado: el modo sale de la lista de modos y de su lugar en el mundo. Lo que hayas hecho en él se conserva.

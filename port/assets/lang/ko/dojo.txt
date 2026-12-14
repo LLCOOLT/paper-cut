@@ -204,3 +204,12 @@ Dojo: choose Defend and the dummy attacks. Run Away to leave.
 
 Dojo: the dummy never attacks. Run Away to leave.
 도장: 더미는 공격하지 않습니다. 도망가기로 나갑니다.
+
+Practise
+연습
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+아직 본 보스 공격이 없습니다: 맞서 본 보스의 공격은 가드 메모에 있으며 여기서 연습할 수 있습니다.
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+전용 무대에서 벌이는 전용 전투: 쓰러지지 않고 그 공격만 합니다. 이후 형태의 공격은 그 형태가 나올 때까지 기다립니다.

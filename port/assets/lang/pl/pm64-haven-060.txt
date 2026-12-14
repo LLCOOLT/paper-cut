@@ -7,9 +7,6 @@ STAR HAVEN\nCichy pokój, w którym czekają twoi starzy przyjaciele. Idziesz ta
 Go there
 Idź tam
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-Światło gwiazd delikatnie pada na starą kamienną posadzkę, głęboko pod placem.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 Mario! Znalazłeś nas! To nasz Star Haven, gdzie na ciebie czekamy.<k>
 

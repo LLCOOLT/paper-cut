@@ -20,3 +20,9 @@ TTYD-Look
 
 Draws the Paper Mario 64 partners as Thousand-Year Door paper models. Off: their own sprites.
 Zeichnet die Partner aus Paper Mario 64 als Papiermodelle aus The Thousand-Year Door. Aus: ihre eigenen Sprites.
+
+Paper Mario 64 bosses: where they wait
+Paper-Mario-64-Bosse: Wo sie warten
+
+Paper Mario 64 partners in a paper look
+Paper-Mario-64-Partner im Papier-Look

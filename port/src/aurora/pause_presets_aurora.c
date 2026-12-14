@@ -1,9 +1,32 @@
-/* The Start menu's presets page (port/include/port/presets.h): the Presets row (Settings, Gameplay) opens
- * it over the tab. Every preset a tile in a grid of three across, in its group's order (Classic, Helpful,
- * Challenge, Special), each with its item's icon, its name and its tagline; the one the settings match
- * now framed in gold, and the title line saying which (or Custom, how many differ from the nearest). The
- * help box has the tile's one sentence. The stick or the D-pad move, A twice puts the preset in place (the
- * first says what the second does), B goes back. A tap or a click on a tile is its A. */
+/* The Start menu's setup page (port/include/port/presets.h): the Presets row (Settings, Adventure, Style and hero)
+ * opens it over the tab. The same three steps as the launcher's setup page, in the game's own tiles:
+ *
+ *     Presets                                         Now: Classic+, Original
+ *     Quick picks  [Story] [Party] [Randomizer] [Speedrun] [Everything]
+ *     1. Base      [Classic]              [Classic+]
+ *     2. Rules     [Original] [Remake] [Story] [Challenge]
+ *     3. Packs     [x Tick all (Paper Cut)]
+ *                  [x Paper Mario 64] [ Super Paper Mario] [ Sticker Star]
+ *                  ...three across...
+ *                  [Undo]                     [What differs]
+ *
+ * Every pick applies at once, like any other setting (0.7.0): a quick pick puts its whole setup in place; a base,
+ * rules or pack changes only the settings that differ between the page's setup and the new one, so a setting changed
+ * on its own stays (Custom). Undo puts back every setting the page can touch as it was when the page opened; it is
+ * grey until something changed. {B} goes back, keeping what was picked.
+ *
+ * A pack partly on (some of its settings, not all: PM64's partners carried over from 0.6.0) shows the mixed mark, a
+ * filled square, until ticked or unticked here; its help says how much is on. Classic+ and the rules say the same in
+ * their help. While Custom, the title says what the settings are near and what is partly on, and What differs lists
+ * the settings away from it.
+ *
+ * It opens filled in from the settings now (the setup they match, or the nearest one: Custom). A pack for a game that
+ * isn't linked is grey and says to link it first. The title line says the setup in place (or Custom); the help box
+ * has the tile's one line. A setting that applies from the next start (Explorer's chalk outline) says so in the help,
+ * as on its own row.
+ *
+ * The stick or the D-pad move (up and down to the next row's nearest tile), {A} picks, {B} goes back. A tap or a
+ * click on a tile is its {A}. Large text: the rows that don't fit the panel scroll with the cursor. */
 #define PORT_SECTION_MENU
 #include "port/companion_section.h"
 #include "port/button_markup.h"
@@ -13,13 +36,9 @@
 #include "port/pause_forms.h"
 #include "port/pause_settings.h"
 #include "port/presets.h"
+#include "port/restart.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
-#include "data/item_data.h"
-#include "mario/mario_pouch.h"
-#include "driver/camdrv.h"
-#include "driver/icondrv.h"
-#include "icon_ids.h"
 #include "manager/fontmgr.h"
 #include "pmario_sound.h"
 #include "win/win_main.h"
@@ -28,105 +47,295 @@
 #include <dolphin/pad.h>
 #include <stdio.h>
 #include <string.h>
+#include "port/settings.h" /* portSettingsSaveSoon */
 
 #define PANEL_X (-270.0f)
 #define PANEL_TOP 144.0f
 #define PANEL_W 540.0f
 #define PANEL_H 270.0f
-/* (Large text and a phone's floor, port/include/port/text_scale.h: past a little growth the tiles go two across,
-   wider, and taller with their letters; the rows that don't fit the panel scroll with the cursor. At 100 % three
-   across, five rows, none scrolled: the page as it was) */
 #define GROW portUiPageGrow()
-#define WIDE_TILES (GROW > 1.12f)
-#define COLS (WIDE_TILES ? 2 : 3)
-#define CELL_W (WIDE_TILES ? 259.5f : 173.0f)
-#define CELL_H (47.0f * GROW) /* (five rows of tiles in the panel; a caption's two lines under the name) */
-#define GRID_X (PANEL_X + 10.5f)
-#define GRID_TOP (PANEL_TOP - 34.0f)
-#define ROWS_SHOWN ((int)((PANEL_H - 40.0f) / CELL_H + 0.001f))
-#define ICON_W (20.0f * GROW) /* the tile's icon's room: the name and caption right of it */
+#define LABEL_W 92.0f                      /* the step's name at the row's left */
+#define GRID_X (PANEL_X + 12.0f + LABEL_W) /* the tiles' left */
+#define GRID_W (PANEL_W - 24.0f - LABEL_W)
+#define GRID_TOP (PANEL_TOP - 30.0f)
+#define ROW_H (28.0f * GROW)
+#define ROWS_SHOWN ((int)((PANEL_H - 36.0f) / ROW_H + 0.001f))
 
 static const GXColor kBlack = {0x00, 0x00, 0x00, 0xFF};
 static const GXColor kGrey = {0x60, 0x60, 0x60, 0xFF};
 static const GXColor kHeading = {0x5A, 0x46, 0x9C, 0xFF};
 
-static int sAt;        /* the tile the cursor is on */
-static int sArmed = -1; /* the tile A was pressed on once (the next A puts it in place) */
+/* the page's tiles, in reading order */
+enum { T_QUICK, T_BASE, T_RULES, T_ALL, T_PACK, T_UNDO, T_AWAY };
+typedef struct Tile {
+    int kind, index; /* its kind, and which (quick pick, base, rules, pack) */
+    int row, col, cols;
+} Tile;
+#define MAX_TILES (PORT_SETUP_QUICK + PORT_SETUP_BASES + PORT_SETUP_RULES + 1 + PORT_SETUP_PACKS + 2)
+static Tile sTiles[MAX_TILES];
+static int sCount, sRows;
+
+static int sAt;           /* the tile the cursor is on */
+static PortSetup sChosen; /* the page's setup: what is ticked and picked (in place: each pick applies at once) */
 static const char* sSaid; /* an answer for the help box (English), until the cursor moves */
 static char sHelp[512];
+static int sTopRow; /* the first row in view (Large text) */
+static unsigned sTouched; /* the packs ticked or unticked since the page opened (one partly on shows the mixed mark
+                           * until then) */
 
-int portPresetItemIcon(int item) {
-    return item > 0 && item < ITEM_MAX ? (int)itemDataTable[item].icon_id : ICON_19E; /* (none: Mario's head) */
-}
-
-static int tileCount(void) {
-    int n = 0;
-    while (portPresetShown(n) >= 0) {
-        n++;
+static void addRow(int kind, int n, int cols, int* row) {
+    int i;
+    for (i = 0; i < n && sCount < MAX_TILES; i++) {
+        Tile* t = &sTiles[sCount++];
+        t->kind = kind;
+        t->index = kind == T_PACK ? portSetupPackAt(i) : i;
+        t->row = *row + i / cols;
+        t->col = i % cols;
+        t->cols = cols;
     }
-    return n;
+    *row += (n + cols - 1) / cols;
 }
 
-static int sTopRow; /* the first row of tiles in view (Large text: more rows than the panel holds) */
-
-static void tileAt(int k, f32* x, f32* top) {
-    *x = GRID_X + (k % COLS) * CELL_W;
-    *top = GRID_TOP - (k / COLS - sTopRow) * CELL_H;
+static void layout(void) {
+    int row = 0;
+    sCount = 0;
+    addRow(T_QUICK, PORT_SETUP_QUICK, PORT_SETUP_QUICK, &row);
+    addRow(T_BASE, PORT_SETUP_BASES, PORT_SETUP_BASES, &row);
+    addRow(T_RULES, PORT_SETUP_RULES, PORT_SETUP_RULES, &row);
+    /* Tick all the packs' first tile, the packs after it three across: with the tenth pack (Luigi's partners) a row
+       of its own for Tick all made the page nine rows, one more than the panel shows at 100 %, and Use this setup
+       was out of sight below the packs (playtest 3: the pack ticked, then B, and nothing was put in place) */
+    {
+        int i;
+        for (i = 0; i <= PORT_SETUP_PACKS && sCount < MAX_TILES; i++) {
+            Tile* t = &sTiles[sCount++];
+            t->kind = i == 0 ? T_ALL : T_PACK;
+            t->index = i == 0 ? 0 : portSetupPackAt(i - 1);
+            t->row = row + i / 3;
+            t->col = i % 3;
+            t->cols = 3;
+        }
+        row += (PORT_SETUP_PACKS + 1 + 2) / 3;
+    }
+    addRow(T_UNDO, 2, 2, &row);
+    sTiles[sCount - 1].kind = T_AWAY; /* (beside Undo: what differs, while Custom) */
+    sRows = row;
 }
 
-static int tileShown(int k) {
-    return k / COLS >= sTopRow && k / COLS < sTopRow + ROWS_SHOWN;
+static void tileRect(const Tile* t, f32* x, f32* top, f32* w) {
+    const f32 cw = GRID_W / (f32)t->cols;
+    *x = GRID_X + cw * (f32)t->col;
+    *w = cw;
+    *top = GRID_TOP - (f32)(t->row - sTopRow) * ROW_H;
 }
 
-/* the view moved to the cursor's row, and no further down than the last row needs */
-static void rowInView(int n) {
-    const int rows = (n + COLS - 1) / COLS, row = sAt / COLS;
+static int tileShown(const Tile* t) {
+    return t->row >= sTopRow && t->row < sTopRow + ROWS_SHOWN;
+}
+
+static void rowInView(void) {
+    const int row = sTiles[sAt].row;
     if (row < sTopRow) {
         sTopRow = row;
     } else if (row >= sTopRow + ROWS_SHOWN) {
         sTopRow = row - ROWS_SHOWN + 1;
     }
-    if (sTopRow > rows - ROWS_SHOWN) {
-        sTopRow = rows - ROWS_SHOWN;
+    if (sTopRow > sRows - ROWS_SHOWN) {
+        sTopRow = sRows - ROWS_SHOWN;
     }
     if (sTopRow < 0) {
         sTopRow = 0;
     }
 }
 
-/* text at (x, y) no wider than w: scaled down from s to fit */
-#define SUB_SCALE 0.5f /* a tile's caption (0.54: its second line sat on the tile's bottom edge) */
+static int packOn(int p) {
+    return portSetupPackAvailable(p) && (sChosen.packs & (1u << p)) != 0;
+}
 
+static int allOn(void) {
+    const unsigned all = portSetupTickAll();
+    return all != 0 && (sChosen.packs & all) == all;
+}
+
+/* a tile is chosen now (framed in gold; a pack's box ticked) */
+static int tileOn(const Tile* t) {
+    switch (t->kind) {
+        case T_QUICK:
+            return portSetupQuickOf(&sChosen) == t->index;
+        case T_BASE:
+            return sChosen.base == t->index;
+        case T_RULES:
+            return sChosen.rules == t->index;
+        case T_ALL:
+            return allOn();
+        case T_PACK:
+            return packOn(t->index);
+        default:
+            return 0;
+    }
+}
+
+static int tileCan(const Tile* t) {
+    if (portSetupWhyNot() != NULL) {
+        return 0;
+    }
+    if (t->kind == T_PACK) {
+        return portSetupPackAvailable(t->index);
+    }
+    if (t->kind == T_UNDO) {
+        return portSetupChanged(PORT_SETUP_PAGE_START_MENU) > 0;
+    }
+    if (t->kind == T_AWAY) {
+        PortSetup now;
+        return portSetupNow(&now) != 0;
+    }
+    return 1;
+}
+
+/* a pack partly on and not ticked or unticked on the page yet: its box has the mixed mark */
+static int packMixed(int p) {
+    int total = 0;
+    return !packOn(p) && (sTouched & (1u << p)) == 0 && portSetupPartly(2, p, &total) > 0;
+}
+
+static const char* tileName(const Tile* t) {
+    switch (t->kind) {
+        case T_QUICK:
+            return portSetupQuickName(t->index);
+        case T_BASE:
+            return portSetupBaseName(t->index);
+        case T_RULES:
+            return portSetupRulesName(t->index);
+        case T_ALL:
+            return "Tick all (Paper Cut)";
+        case T_PACK:
+            return portSetupPackName(t->index);
+        case T_AWAY:
+            return "What differs";
+        default:
+            return "Undo";
+    }
+}
+
+static const char* tileLine(const Tile* t) {
+    switch (t->kind) {
+        case T_QUICK:
+            return "Fills in all three steps. Change any after.";
+        case T_BASE:
+            return portSetupBaseLine(t->index);
+        case T_RULES:
+            return portSetupRulesLine(t->index);
+        case T_ALL:
+            return "Every pack of things to play that you can tick now. Accessible and the Speedrun timer are yours "
+                   "to tick.";
+        case T_PACK:
+            return portSetupPackLine(t->index);
+        case T_AWAY:
+            return "Your settings match this setup.";
+        default:
+            return tileCan(t) ? "Puts back the settings you had when you opened this page." : "Nothing to undo yet.";
+    }
+}
+
+/* text at (x, y) no wider than w: scaled down from s to fit */
 static void text(f32 x, f32 y, f32 w, f32 s, GXColor c, const char* t, int right) {
-    const f32 textWas = portButtonsGameTextScale(s); /* (a {A} in it: centred on the letters at s, button_markup.h) */
+    const f32 textWas = portButtonsGameTextScale(s);
     const f32 full = (f32)FontGetMessageWidth(t);
     const f32 k = full > 0.0f && full * s > w ? w / full : s;
-    portTextFit("presets-page", t, full * s, w, 1);
+    portTextFit("setup-page", t, full * s, w, 1);
     winFontInit();
-    winFontSet((Vec){right ? x - full * k : x, y, 0.0f}, (Vec){k, portTextFitHeight(k, s), portTextFitHeight(k, s)}, c, "%s", t);
+    winFontSet((Vec){right ? x - full * k : x, y, 0.0f}, (Vec){k, portTextFitHeight(k, s), portTextFitHeight(k, s)}, c,
+               "%s", t);
     portButtonsGameTextScale(textWas);
 }
 
-/* the mouse and touch: the tile under the pointer selected; a click on the selected one is its A */
+/* a tile's {A}: the pick in place at once */
+static void press(const Tile* t) {
+    const char* why = portSetupWhyNot();
+    PortSetup to = sChosen;
+    if (why != NULL) {
+        psndSFXOn((const char*)0x20013);
+        sSaid = why;
+        return;
+    }
+    switch (t->kind) {
+        case T_QUICK:
+            to = portSetupQuick(t->index);
+            break;
+        case T_BASE:
+            to.base = t->index;
+            break;
+        case T_RULES:
+            to.rules = t->index;
+            break;
+        case T_ALL: {
+            const unsigned all = portSetupTickAll();
+            to.packs = allOn() ? (to.packs & ~all) : (to.packs | all);
+            break;
+        }
+        case T_PACK:
+            if (!portSetupPackAvailable(t->index)) {
+                psndSFXOn((const char*)0x20013);
+                sSaid = portSetupPackLine(t->index);
+                return;
+            }
+            to.packs ^= 1u << t->index;
+            sTouched |= 1u << t->index;
+            break;
+        case T_AWAY: /* (the help box lists them already) */
+            if (!tileCan(t)) {
+                psndSFXOn((const char*)0x20013);
+            }
+            return;
+        default: /* Undo */
+            if (!tileCan(t)) {
+                psndSFXOn((const char*)0x20013);
+                sSaid = "Nothing to undo yet.";
+                printf("[setup] page: Undo is grey: nothing changed\n");
+                fflush(stdout);
+                return;
+            }
+            portSetupUndo(PORT_SETUP_PAGE_START_MENU);
+            (void)portSetupNow(&sChosen);
+            sTouched = 0;
+            sSaid = "Done: your settings are as they were.";
+            psndSFXOn((const char*)0x20012);
+            printf("[setup] page: Undo\n");
+            fflush(stdout);
+            return;
+    }
+    if (t->kind == T_QUICK) {
+        sSaid = portSetupUse(&to);
+        sTouched = 0;
+    } else {
+        sSaid = portSetupPick(&sChosen, &to);
+    }
+    sChosen = to;
+    psndSFXOn((const char*)0x20012);
+    printf("[setup] page: %s %s\n", tileName(t), tileOn(t) ? "on" : "off");
+    fflush(stdout);
+}
+
+/* the mouse and touch: the tile under the pointer selected; a click on the selected one is its {A} */
 static int pointer(void) {
     f32 gx, gy;
     const int kind = portMenuPoint(&gx, &gy);
-    const int n = tileCount();
     int k;
     if (kind == 0) {
         return 0;
     }
-    for (k = 0; k < n; k++) {
-        f32 x, top;
-        if (!tileShown(k)) {
+    for (k = 0; k < sCount; k++) {
+        f32 x, top, w;
+        if (!tileShown(&sTiles[k])) {
             continue;
         }
-        tileAt(k, &x, &top);
-        if (gx >= x && gx < x + CELL_W - 4.0f && gy <= top && gy > top - CELL_H + 4.0f) {
+        tileRect(&sTiles[k], &x, &top, &w);
+        if (gx >= x && gx < x + w - 4.0f && gy <= top && gy > top - ROW_H + 3.0f) {
             if (k == sAt) {
                 return kind == 1;
             }
             sAt = k;
+            sSaid = NULL;
             psndSFXOn((const char*)0x20005);
             return 0;
         }
@@ -135,167 +344,230 @@ static int pointer(void) {
 }
 
 static void pageOpen(int arg) {
-    int now, nearest = 0, k;
+    int k;
     (void)arg;
-    now = portPresetNow(&nearest, NULL);
+    layout();
+    (void)portSetupNow(&sChosen);
     sAt = 0;
-    for (k = 0; portPresetShown(k) >= 0; k++) {
-        if (portPresetShown(k) == (now >= 0 ? now : nearest)) {
-            sAt = k; /* (on the one in place, or the nearest) */
+    for (k = 0; k < sCount; k++) {
+        if (sTiles[k].kind == T_BASE && sTiles[k].index == sChosen.base) {
+            sAt = k; /* (on the base in place) */
         }
     }
-    sArmed = -1;
     sSaid = NULL;
     sTopRow = 0;
-    rowInView(tileCount());
+    sTouched = 0;
+    portSetupMark(PORT_SETUP_PAGE_START_MENU);
+    rowInView();
+    printf("[setup] page opened\n");
+    fflush(stdout);
+}
+
+/* up or down: the next row's tile nearest across */
+static int nextRow(int dir) {
+    const Tile* t = &sTiles[sAt];
+    const f32 mid = ((f32)t->col + 0.5f) / (f32)t->cols;
+    const int row = (t->row + dir + sRows) % sRows;
+    int best = sAt, k;
+    f32 bestD = 2.0f;
+    for (k = 0; k < sCount; k++) {
+        if (sTiles[k].row == row) {
+            const f32 m = ((f32)sTiles[k].col + 0.5f) / (f32)sTiles[k].cols;
+            const f32 d = m > mid ? m - mid : mid - m;
+            if (d < bestD) {
+                bestD = d;
+                best = k;
+            }
+        }
+    }
+    return best;
 }
 
 static int pageMain(WindowWork* wp) {
-    const int n = tileCount();
     const int was = sAt;
     const int click = pointer();
-    if (wp->buttonTrg & PAD_BUTTON_B) {
+    if (wp->buttonTrg & PAD_BUTTON_B) { /* (back, keeping what was picked: it is in place already) */
         psndSFXOn((const char*)0x20013);
+        printf("[setup] page closed: %d settings changed here\n", portSetupChanged(PORT_SETUP_PAGE_START_MENU));
+        fflush(stdout);
+        portSettingsSaveSoon(); /* (settings.txt looked at the next frame: a phone may close the app any moment) */
         return -1;
     }
-    if (n <= 0) {
-        return 0; /* (no presets to show: nothing to move between) */
-    }
-    if (sAt >= n) {
-        sAt = n - 1;
-    }
     if (click || (wp->buttonTrg & PAD_BUTTON_A)) {
-        const int p = portPresetShown(sAt);
-        if (!portPresetAvailable(p)) {
-            psndSFXOn((const char*)0x20013);
-            sSaid = portPresetUse(p); /* (why not) */
-        } else if (sArmed != sAt) {
-            psndSFXOn((const char*)0x20012);
-            sArmed = sAt;
-            sSaid = NULL;
-        } else {
-            psndSFXOn((const char*)0x20012);
-            sSaid = portPresetUse(p);
-            if (sSaid == NULL) {
-                sSaid = "Done: this preset is in place.";
-            }
-            sArmed = -1;
+        press(&sTiles[sAt]);
+    } else if (wp->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)) {
+        const Tile* t = &sTiles[sAt];
+        const int right = (wp->dirRep & DEMO_STICK_RIGHT) != 0;
+        int cols = 0, j;
+        for (j = 0; j < sCount; j++) { /* (the tiles in its row: the packs' last row is short) */
+            cols += sTiles[j].row == t->row;
         }
-    } else if (wp->dirRep & DEMO_STICK_LEFT) {
-        sAt = (sAt + n - 1) % n;
-    } else if (wp->dirRep & DEMO_STICK_RIGHT) {
-        sAt = (sAt + 1) % n;
+        const int col = (t->col + (right ? 1 : cols - 1)) % cols;
+        int k;
+        for (k = 0; k < sCount; k++) {
+            if (sTiles[k].row == t->row && sTiles[k].col == col) {
+                sAt = k;
+                break;
+            }
+        }
     } else if (wp->dirRep & (DEMO_STICK_UP | DEMO_STICK_DOWN)) {
-        const int rows = (n + COLS - 1) / COLS;
-        int r = sAt / COLS;
-        const int c = sAt % COLS;
-        do {
-            r = (r + ((wp->dirRep & DEMO_STICK_UP) ? rows - 1 : 1)) % rows;
-        } while (r * COLS + c >= n);
-        sAt = r * COLS + c;
+        sAt = nextRow((wp->dirRep & DEMO_STICK_UP) ? -1 : 1);
     }
     if (sAt != was) {
         psndSFXOn((const char*)0x20005);
-        sArmed = -1;
         sSaid = NULL;
+        printf("[setup] page cursor: %s\n", tileName(&sTiles[sAt])); /* (tests: the steps to a tile, checked) */
+        fflush(stdout);
     }
-    rowInView(n);
+    rowInView();
     {
-        f32 x, top;
-        tileAt(sAt, &x, &top);
+        f32 x, top, w;
+        tileRect(&sTiles[sAt], &x, &top, &w);
         wp->helpTgtX = x - 4.0f;
-        wp->helpTgtY = top - CELL_H / 2.0f + 10.0f;
+        wp->helpTgtY = top - ROW_H / 2.0f + 10.0f;
     }
     return 0;
 }
 
+/* a setting the page put in place that applies from the next start: as its own row says (pause_settings_aurora.c) */
+static const char* restartLine(void) {
+    if (!portSetupRestartWanted()) {
+        return "";
+    }
+    return portTrGame(portRestartSupported() ? "Applies after Restart now." : "Applies when the app reopens.");
+}
+
 static const char* pageHelp(void) {
-    char both[512];
-    const int p = portPresetShown(sAt);
+    char both[640];
+    const Tile* t = &sTiles[sAt];
+    const char* restart = restartLine();
     if (sSaid != NULL) {
-        portPauseWrap(portTrGame(sSaid), sHelp, sizeof(sHelp));
+        snprintf(both, sizeof(both), "%s%s%s", portTrGame(sSaid), restart[0] != '\0' ? " " : "", restart);
+        portPauseWrap(both, sHelp, sizeof(sHelp));
         return sHelp;
     }
-    snprintf(both, sizeof(both), "%s %s", portTrGame(portPresetAbout(p)),
-             portTrGame(sArmed == sAt ? "{A} again: put it in place." : "{A}: use this preset. {B}: back."));
+    if (t->kind == T_AWAY && tileCan(t)) {
+        /* Custom: how many settings differ from the setup nearest, and which (each now, and the setup's) */
+        PortSetup now;
+        const int differ = portSetupNow(&now);
+        char name[96], is[48], want[48], one[240];
+        int i, len;
+        /* (short, so the list starts on the help box's first page; the title names the setup) */
+        if (differ == 1) {
+            len = snprintf(both, sizeof(both), "%s", portTrGame("1 setting differs:"));
+        } else {
+            len = snprintf(both, sizeof(both), portTrGame("%d settings differ:"), differ);
+        }
+        for (i = 0; i < 4 && portSetupAway(i, name, sizeof(name), is, sizeof(is), want, sizeof(want), 2); i++) {
+            snprintf(one, sizeof(one), portTrGame("%s: %s (this setup: %s)"), name, is, want);
+            len += snprintf(both + len, len < (int)sizeof(both) ? sizeof(both) - (size_t)len : 0, " %s.", one);
+            if (len >= (int)sizeof(both)) {
+                break;
+            }
+        }
+        if (i == 4 && differ > 4 && len < (int)sizeof(both)) {
+            snprintf(both + len, sizeof(both) - (size_t)len, " %s", portTrGame("And more: the full list is in Settings > Presets."));
+        }
+        portPauseWrap(both, sHelp, sizeof(sHelp));
+        return sHelp;
+    }
+    {
+        /* a choice partly on: how much, and that picking it turns all of it on */
+        char part[200] = "";
+        const int kind = t->kind == T_BASE ? 0 : t->kind == T_RULES ? 1 : t->kind == T_PACK ? 2 : -1;
+        int total = 0;
+        const int on = kind >= 0 ? portSetupPartly(kind, t->index, &total) : 0;
+        if (on > 0) {
+            char how[120];
+            if (kind == 2) {
+                snprintf(how, sizeof(how), portTrGame("Some of this pack is on: %d of %d."), on, total);
+            } else {
+                snprintf(how, sizeof(how), portTrGame("%s is partly on: %d of %d."), portTrGame(tileName(t)), on, total);
+            }
+            if (tileOn(t)) {
+                snprintf(part, sizeof(part), "%s ", how);
+            } else {
+                snprintf(part, sizeof(part), "%s %s ", how,
+                         portTrGame(kind == 2 ? "Tick it to turn all of it on." : "Pick it to turn all of it on."));
+            }
+        }
+        snprintf(both, sizeof(both), "%s%s %s%s%s", part, portTrGame(tileLine(t)), restart, restart[0] != '\0' ? " " : "",
+                 portTrGame(t->kind == T_UNDO ? (tileCan(t) ? "{A}: undo. {B}: back." : "{B}: back.")
+                                              : "{A}: choose. {B}: back."));
+    }
     portPauseWrap(both, sHelp, sizeof(sHelp));
     return sHelp;
 }
 
+/* a pack's box: ticked, not, or partly on (mixed: a filled square in the empty box) */
+static void box(f32 x, f32 top, f32 size, int on, int can, int mixed) {
+    portUiFlat(x, top, size, size, can ? 0x3B2A6BFFu : 0x909090FFu, 3.0f);
+    portUiFlat(x + 2.0f, top - 2.0f, size - 4.0f, size - 4.0f, on ? 0x6A55B8FFu : 0xFFFBEFFFu, 2.0f);
+    if (on) {
+        portUiFlat(x + 5.0f, top - 5.0f, size - 10.0f, size - 10.0f, 0xFFF6DCFFu, 1.0f);
+    } else if (mixed) {
+        portUiFlat(x + 4.0f, top - 4.0f, size - 8.0f, size - 8.0f, 0x6A55B8FFu, 1.0f);
+    }
+}
+
 static void pageDisp(WindowWork* wp, float x, float y) {
-    const int n = tileCount();
-    int nearest = 0, differ = 0, k;
-    const int now = portPresetNow(&nearest, &differ);
-    char line[128];
-    f32 subX = SUB_SCALE * GROW, subY;
-    static const GXColor kSub = {0x48, 0x40, 0x38, 0xFF}; /* a caption: dark, not the grey of what can't be chosen */
+    PortSetup now;
+    const int differ = portSetupNow(&now);
+    char line[200], summary[160];
+    static const char* const kSteps[] = {"Quick picks", "1. Base", "2. Rules", "3. Packs"};
+    int k;
     winKirinukiGX(wp, 0, x + PANEL_X, y + PANEL_TOP, PANEL_W, PANEL_H);
-    text(x + PANEL_X + 20.0f, y + PANEL_TOP - 10.0f, 200.0f, portUiGameScale(0.75f, 0.95f), kHeading, portTrGame("Presets"), 0); /* (Large text: text_scale.h) */
-    if (now >= 0) {
-        snprintf(line, sizeof(line), portTrGame("Now: %s"), portTrGame(portPresetName(now)));
-    } else if (differ == 1) {
-        snprintf(line, sizeof(line), portTrGame("Custom: 1 differs from %s"), portTrGame(portPresetName(nearest)));
-    } else {
-        snprintf(line, sizeof(line), portTrGame("Custom: %d differ from %s"), differ,
-                 portTrGame(portPresetName(nearest)));
+    text(x + PANEL_X + 20.0f, y + PANEL_TOP - 8.0f, 150.0f, portUiGameScale(0.72f, 0.92f), kHeading,
+         portTrGame("Presets"), 0);
+    /* the title line: what is in place (Custom: what it is near, and what is only partly on, "Custom: Classic+,
+     * Original, Paper Mario 64 (partly)") */
+    {
+        if (differ == 0) {
+            portSetupSummary(&now, summary, sizeof(summary), 2);
+            snprintf(line, sizeof(line), portTrGame("Now: %s"), summary);
+        } else {
+            portSetupCustomSummary(summary, sizeof(summary), 2);
+            snprintf(line, sizeof(line), portTrGame("Custom: %s"), summary);
+        }
     }
-    text(x + PANEL_X + PANEL_W - 20.0f, y + PANEL_TOP - 13.0f, 300.0f, portUiGameScale(0.62f, 0.8f), kHeading, line, 1);
-    /* the tiles' captions: one scale for all of them, on two lines at most (each fitted alone on one, they
-       stood in three sizes down to 5 pixels): smaller to the kit's smallest text (PORT_UI_TEXT_MIN) for the
-       longest one to fit its two lines, then narrowed across, never smaller */
-    subY = SUB_SCALE * GROW;
-    for (;;) {
-        f32 widest = 0.0f;
-        for (k = 0; k < n; k++) {
-            char lines[2][PORT_PAUSE_WRAP_LINE];
-            const int m = portPauseWrapLines(portTrGame(portPresetTagline(portPresetShown(k))), CELL_W - 40.0f - ICON_W, subY,
-                                             lines, 2);
-            int i;
-            for (i = 0; i < m; i++) {
-                const f32 w = (f32)FontGetMessageWidth(lines[i]) * subY;
-                widest = w > widest ? w : widest;
-            }
+    text(x + PANEL_X + PANEL_W - 18.0f, y + PANEL_TOP - 11.0f, 340.0f, portUiGameScale(0.58f, 0.76f), kHeading, line,
+         1);
+    for (k = 0; k < sCount; k++) {
+        const Tile* t = &sTiles[k];
+        const int here = k == sAt, on = tileOn(t), can = tileCan(t);
+        const int step = t->col != 0 ? -1
+                         : t->kind == T_QUICK ? 0
+                         : t->kind == T_BASE  ? 1
+                         : t->kind == T_RULES ? 2
+                         : t->kind == T_ALL   ? 3
+                                              : -1;
+        f32 tx, top, w;
+        if (!tileShown(t)) {
+            continue;
         }
-        if (widest <= CELL_W - 40.0f - ICON_W || subY <= PORT_UI_TEXT_MIN) {
-            subX = widest > CELL_W - 40.0f - ICON_W ? subY * (CELL_W - 40.0f - ICON_W) / widest : subY;
-            break;
-        }
-        subY -= 0.02f;
-        subY = subY < PORT_UI_TEXT_MIN ? PORT_UI_TEXT_MIN : subY;
-    }
-    for (k = 0; k < n; k++) {
-        const int p = portPresetShown(k);
-        const int here = k == sAt, on = p == now, can = portPresetAvailable(p);
-        f32 tx, top;
-        if (!tileShown(k)) {
-            continue; /* (scrolled out: Large text) */
-        }
-        tileAt(k, &tx, &top);
+        tileRect(t, &tx, &top, &w);
         tx += x;
         top += y;
-        if (on) { /* in place: a gold frame */
-            portUiFlat(tx + 1.0f, top + 1.0f, CELL_W - 6.0f, CELL_H - 2.0f, 0xD8A020FFu, 9.0f);
+        if (step >= 0) { /* the step's name at the row's left */
+            text(x + PANEL_X + 16.0f, top - 4.0f * GROW, LABEL_W - 10.0f, 0.52f * GROW, kHeading, portTrGame(kSteps[step]),
+                 0);
         }
-        /* the kit's tile (port/ui_kit.h: one palette with the other pages'); asked once (A again puts it in
-           place): a warmer orange */
-        if (here && sArmed == sAt) {
-            portUiWindow(tx + 3.0f, top - 1.0f, CELL_W - 10.0f, CELL_H - 6.0f, 0xF8B070FFu, 1.0f, 0.0f);
+        if (on && t->kind != T_PACK && t->kind != T_ALL) { /* chosen: a gold frame */
+            portUiFlat(tx + 1.0f, top + 1.0f, w - 4.0f, ROW_H - 1.0f, 0xD8A020FFu, 8.0f);
+        }
+        portUiKey(tx + 3.0f, top - 1.0f, w - 8.0f, ROW_H - 5.0f, here, 0xFF);
+        if (t->kind == T_PACK || t->kind == T_ALL) {
+            const f32 bs = 14.0f * GROW;
+            box(tx + 9.0f, top - (ROW_H - 5.0f - bs) / 2.0f - 1.0f, bs, on, can,
+                t->kind == T_PACK && can && packMixed(t->index));
+            text(tx + 15.0f + bs, top - 3.0f * GROW, w - 26.0f - bs, 0.54f * GROW, can ? kBlack : kGrey,
+                 portTrGame(tileName(t)), 0);
         } else {
-            portUiKey(tx + 3.0f, top - 1.0f, CELL_W - 10.0f, CELL_H - 6.0f, here, 0xFF);
-        }
-        iconDispGxAlpha(&(Vec){tx + 2.0f + ICON_W, top - CELL_H / 2.0f - 13.0f * GROW, 0.0f}, ICON_DISP_2D,
-                        (u16)portPresetItemIcon(portPresetItem(p)), can ? 0xFF : 0x70, 0.8f * GROW);
-        text(tx + 22.0f + ICON_W, top - 2.0f, CELL_W - 40.0f - ICON_W, 0.62f * GROW, can ? kBlack : kGrey, portTrGame(portPresetName(p)), 0);
-        {
-            char lines[2][PORT_PAUSE_WRAP_LINE];
-            const int m = portPauseWrapLines(portTrGame(portPresetTagline(p)), (CELL_W - 40.0f - ICON_W) * subY / subX, subY,
-                                             lines, 2);
-            int i;
-            for (i = 0; i < m; i++) { /* (both lines inside: the second clear of the tile's bottom edge and frame) */
-                winFontInit();
-                winFontSet((Vec){tx + 22.0f + ICON_W, top - 2.0f - 14.0f * GROW - (f32)i * 20.0f * subY, 0.0f}, (Vec){subX, subY, subY},
-                           can ? kSub : kGrey, "%s", lines[i]);
-            }
+            /* the name in the tile's middle */
+            const char* name = portTrGame(tileName(t));
+            const f32 s = 0.56f * GROW, fw = (f32)FontGetMessageWidth(name) * s, room = w - 20.0f;
+            text(tx + 4.0f + (w - 8.0f - (fw < room ? fw : room)) / 2.0f, top - 3.0f * GROW, room, s,
+                 can ? kBlack : kGrey, name, 0);
         }
     }
 }

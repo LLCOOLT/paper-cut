@@ -117,3 +117,6 @@ Aperte {A} no sinal do Mario e {B} no do parceiro!
 
 Each player presses {A} on their own cue!
 Cada jogador aperta {A} no próprio sinal!
+
+Only Mario's partner can.
+Só o parceiro do Mario pode.

@@ -105,8 +105,8 @@ MODを追加...
 Add a folder...
 フォルダを追加...
 
-To add a mod: put it in the Files app's Paper Cut folder, Saves > mods, then press Reload.
-MODを追加するには：「ファイル」アプリのPaper Cutフォルダ、Saves > mods に入れて、再読み込みを押してください。
+To add a mod: put it in the Files app's Paper Cut folder, Saves/mods, then press Reload.
+MODを追加するには：「ファイル」アプリのPaper Cutフォルダ、Saves/mods に入れて、再読み込みを押してください。
 
 Add a mod picks a .ttydmod or .zip file from your phone and installs it.
 「MODを追加」で端末の .ttydmod または .zip ファイルを選んでインストールします。

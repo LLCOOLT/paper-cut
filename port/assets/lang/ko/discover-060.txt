@@ -53,8 +53,8 @@ Needs a few places visited.
 More rooms can join the Journal map's Special places: Settings, Helpers, Travel and maps.
 여행 기록 지도의 특별한 장소에 더 많은 방이 추가될 수 있습니다: 설정, 도우미, 이동과 지도.
 
-%d new things to try: Settings, General, Things to try.
-새로 해 볼 것 %d개: 설정, 일반, 해 볼 것.
+%d new things to try: Settings > General > Things to try.
+새로 해 볼 것 %d개: 설정 > 일반 > 해 볼 것.
 
 Paper Cut's features you haven't tried yet, each with where it is. A row's A goes there.
 아직 써 보지 않은 Paper Cut 기능과 그 위치입니다. 줄에서 A를 누르면 그곳으로 이동합니다.

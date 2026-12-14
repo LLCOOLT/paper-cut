@@ -3,8 +3,5 @@
 This disc is %s, and this app plays %s only.
 이 디스크는 %s이고, 이 앱은 %s만 플레이합니다.
 
-To play it, install Paper Cut (%s) as well: the file with -%s-android in its name, from github.com/LLCOOLT/paper-cut/releases. It goes beside this app.
-플레이하려면 Paper Cut (%s)도 설치하세요. github.com/LLCOOLT/paper-cut/releases에서 이름에 -%s-android가 들어간 파일입니다. 이 앱과 함께 설치할 수 있습니다.
-
-To play it, install the %s version of Paper Cut as well: the file with -%s-ios in its name, from github.com/LLCOOLT/paper-cut/releases.
-플레이하려면 Paper Cut %s 버전도 설치하세요. github.com/LLCOOLT/paper-cut/releases에서 이름에 -%s-ios가 들어간 파일입니다.
+Paper Cut from github.com/LLCOOLT/paper-cut/releases plays every release in one app.
+github.com/LLCOOLT/paper-cut/releases의 Paper Cut은 앱 하나로 모든 버전을 플레이합니다.

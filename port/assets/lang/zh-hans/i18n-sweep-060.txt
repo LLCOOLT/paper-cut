@@ -60,14 +60,14 @@ Peach's room
 Peach's rooms in Special places
 「特别地点」中的碧姬房间
 
-Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; once on: Helpers > Travel and maps.
-在旅行记录地图的「特别地点」中加入 X-Naut Fortress 里碧姬的房间，以碧姬身份游玩；开启后：辅助 > 旅行与地图。
+Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
+在旅行记录地图的「特别地点」中加入 X-Naut Fortress 里碧姬的房间，以碧姬身份游玩；开关：辅助 > 旅行与地图。
 
 Peach's rooms: the door to the corridor leads back.
 碧姬的房间：通往走廊的门可以返回。
 
-Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-在旅行记录地图的「特别地点」中加入 Riverside Station 和只在剧情场景中出现的房间；开启后：辅助 > 旅行与地图。
+Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+在旅行记录地图的「特别地点」中加入 Riverside Station 和只在剧情场景中出现的房间；开关：辅助 > 旅行与地图。
 
 Saving the scene's textures...
 正在保存场景的纹理...

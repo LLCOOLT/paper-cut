@@ -1,7 +1,0 @@
-# Play as Yoshi (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md), in Deutsch: an English line, then its translation, then a blank line.
-
-Change how Yoshi, his partners and the status bar look.
-Ändere, wie Mini-Yoshi, seine Partner und die Statusleiste aussehen.
-
-This outfit doesn't fit Yoshi, so he doesn't wear it. Left and right: the ones that do.
-Dieses Kostüm passt Mini-Yoshi nicht, also trägt er es nicht. Links und rechts: die, die passen.

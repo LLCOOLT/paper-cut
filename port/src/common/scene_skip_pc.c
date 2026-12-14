@@ -39,12 +39,15 @@
  * B held in a conversation (text_hold_skip): after a moment, B pressed for the
  * player every other frame while a message is up, up to a choice. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "port/achievements.h"
+#include "port/menu_tap.h" /* (portWinLectureOn: the badge lesson is no scene) */
 #include "port/scene_skip.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/replay.h"
+#include "port/practice.h"
 #include "port/tips.h"
 #include "driver/seqdrv.h"
 #include "mario/mario.h"
@@ -52,6 +55,9 @@
 #include "mario/mariost.h"
 #include "win/win_main.h"
 #include <dolphin/pad.h>
+#ifdef TTYD_BACKEND_AURORA
+#include "port/platform.h" /* (portInputApplyPresses, portInputVirtualAt: the held pause's pads) */
+#endif
 
 #define HOLD_FRAMES 45      /* START held this long fills the ring (3/4 s) */
 #define SKIP_SPEED 6400     /* the game's clock while skipping, % (Aurora) */
@@ -134,18 +140,32 @@ static int partyRoom(void) {
     return strncmp(gp->currentMapName, "yuu_", 4) == 0; /* the Pianta Parlor's games */
 }
 
-/* nothing on the screen waits for the player's say */
+/* nothing on the screen waits for the player's say. Frankly's badge lesson is no scene either: its Start menu
+ * (winCheck says no menu while it runs) waits for A, Right and Start (port/include/port/menu_tap.h); taken for a
+ * scene, its last step's Start went to the skip's ring and was held back from the game, so the lesson never
+ * closed (the badges menu's softlock, 0.6.0: Skip any scene on Hold Start by default; Automatic skipped it, the
+ * player's keys held back) */
 static int nothingAsked(u32 listenFrames) {
-    return !portMsgChoiceOpen() && !portNameEntryOpen() && !winCheck() && !listening(listenFrames);
+    return !portMsgChoiceOpen() && !portNameEntryOpen() && !winCheck() && !portWinLectureOn() &&
+           !listening(listenFrames);
+}
+
+/* a scene, whatever the settings (Pause during scenes holds one as Skip any scene skips one) */
+static int sceneHere(void) {
+    return allowed() && seqGetSeq() == SEQ_GAME && pouchGetPtr() != NULL && !marioChkKey() && !partyRoom() &&
+           nothingAsked(LISTEN_FRAMES);
 }
 
 static int sceneNow(void) {
-    return skipOn() && allowed() && seqGetSeq() == SEQ_GAME && pouchGetPtr() != NULL && !marioChkKey() &&
-           !partyRoom() && nothingAsked(LISTEN_FRAMES);
+    return skipOn() && sceneHere();
 }
 
 void portSceneSkipListening(void) {
     sListenFrame = sFrame != 0 ? sFrame : 1;
+}
+
+int portSceneSkipHeardPad(unsigned frames) {
+    return listening(frames);
 }
 
 int portSceneSkipAdvance(void) {
@@ -231,7 +251,7 @@ static const char* stopReason(void) {
     if (portNameEntryOpen()) {
         return "stopped: a name entry";
     }
-    if (winCheck()) {
+    if (winCheck() || portWinLectureOn()) {
         return "stopped: a menu";
     }
     if (listening(1) || partyRoom()) {
@@ -413,6 +433,113 @@ static void bLatchStep(u32 down) {
     }
 }
 
+/* --- Pause during scenes ("scene_pause") ---
+ *
+ * START pressed and let go in a scene (sceneHere: never online, in a replay, at a choice, a list or a script
+ * reading the pad) holds the game after this frame, as the message log does (frame advance's hold: the game
+ * clock and the sound stopped with it, so the scene's music waits too). With Skip any scene on Hold Start, a
+ * START let go before the ring is full pauses and one held on skips; with it on Automatic the scene skips
+ * itself, so there is little to hold. While held, START on any controller or the keyboard (its key for the
+ * game's START, the on-screen START), or a click or a tap (scene_pause.cpp), lets it go on, the START held
+ * back from the game until it is let go. */
+
+static int sPauseHold;  /* frames START has been down in a scene, for the pause (0: not down) */
+static int sPaused;     /* the scene held */
+static int sPauseWas;   /* portFrameAdvanceHeld() before the hold (given back) */
+static int sPauseFrames; /* the hold's redraws */
+
+static int pauseOn(void) {
+    static int* sOn;
+    return setting("scene_pause", &sOn);
+}
+
+int portScenePaused(void) {
+    return sPaused;
+}
+
+static void pauseStart(void) {
+    sPaused = 1;
+    sPauseFrames = 0;
+    sPauseWas = portFrameAdvanceHeld();
+    portFrameAdvanceHold(PORT_FRAME_HOLD_FEATURE);
+    printf("[scenepause] held on map '%s'\n", gp->currentMapName);
+    fflush(stdout);
+}
+
+void portScenePauseEnd(const char* why) {
+    if (!sPaused) {
+        return;
+    }
+    sPaused = 0;
+    portFrameAdvanceHold(sPauseWas);
+    sStartLatch = 1; /* (a START still down: the game doesn't see it, nor opens its menu, until it is let go) */
+    printf("[scenepause] goes on (%s, %d redraws held)\n", why, sPauseFrames);
+    fflush(stdout);
+}
+
+static void pauseStep(u32 held, u32 trg) {
+    if (!pauseOn() || sSkipping || sPaused || !sceneHere()) {
+        sPauseHold = 0;
+        return;
+    }
+    if (sPauseHold == 0) {
+        if (trg & PAD_BUTTON_START) {
+            sPauseHold = 1; /* (a fresh press: START already down as a scene began doesn't count) */
+            sStartLatch = 1;
+        }
+        return;
+    }
+    if (held & PAD_BUTTON_START) {
+        sPauseHold++;
+        return;
+    }
+    sPauseHold = 0;
+    pauseStart(); /* (let go before a skip began: a skip under way never gets here) */
+}
+
+/* each redraw while held (scene_pause.cpp's overlay): a START pressed and let go on any controller there (or
+ * the keyboard's, the on-screen one, a test's scripted one) lets the scene go on; $TTYD_SCENE_PAUSE_TEST=<n>
+ * (tests): the picture "scene_paused" at n / 2 redraws and the scene let go at n */
+void portScenePauseHeldFrame(void) {
+#ifdef TTYD_BACKEND_AURORA
+    static u16 sLast[PAD_MAX_CONTROLLERS];
+    static int sDown = -1;
+    PADStatus st[PAD_MAX_CONTROLLERS];
+    const char* test;
+    int p;
+    if (!sPaused) {
+        return;
+    }
+    if (sPauseFrames++ == 0) {
+        memset(sLast, 0xFF, sizeof(sLast)); /* (a START down as it began: let go first) */
+        sDown = -1;
+        return; /* (the frame it began on is still the game's own: its pads are read from the next, held) */
+    }
+    test = getenv("TTYD_SCENE_PAUSE_TEST");
+    if (test != NULL && atoi(test) > 0) {
+        if (sPauseFrames == atoi(test) / 2) {
+            portShotRequest("scene_paused");
+        } else if (sPauseFrames >= atoi(test)) {
+            portScenePauseEnd("test");
+            return;
+        }
+    }
+    PADRead(st);
+    portInputApplyPresses(st);
+    for (p = 0; p < PAD_MAX_CONTROLLERS; p++) {
+        const u16 now = st[p].err == PAD_ERR_NONE || p == 0 || portInputVirtualAt(p) ? st[p].button : 0;
+        if (sDown < 0 && (now & PAD_BUTTON_START) && !(sLast[p] & PAD_BUTTON_START)) {
+            sDown = p;
+        }
+        sLast[p] = now;
+    }
+    if (sDown >= 0 && !(sLast[sDown] & PAD_BUTTON_START)) {
+        sDown = -1;
+        portScenePauseEnd("START");
+    }
+#endif
+}
+
 void portSceneSkipFrame(void) {
     u32 held, trg, bDown, bFresh;
     sFrame++;
@@ -434,6 +561,7 @@ void portSceneSkipFrame(void) {
     } else {
         holdStep(held, trg);
     }
+    pauseStep(held, trg);
     bLatchStep(bDown);
     if (sStartLatch) {
         if (!(held & PAD_BUTTON_START)) {

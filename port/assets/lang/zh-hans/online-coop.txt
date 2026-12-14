@@ -30,3 +30,4 @@ Joining %s's game...
 
 %s went to another room: close the menu to follow.
 %s 去了另一个房间：关闭菜单即可跟上。
+

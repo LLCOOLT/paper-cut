@@ -74,6 +74,7 @@ struct SceneSkipSettings {
     portSettingsDeclare("text_hold_skip", 0, 0, 1);
     static constexpr const char* kSkipChoices[] = {"Off", "Hold Start", "Automatic"};
     portSettingsAddChoice("Gameplay", "Skip any scene",
+                          "For every scene; Skip scenes below does the long repeated ones (fanfares, cooking, trips). "
                           "Hold Start: during a scene, hold {START} until the ring fills to jump to its end. "
                           "Automatic: skips every scene that can be skipped, as soon as it starts. Whatever a scene "
                           "gives or changes still happens; it stops at choices and battles, and {B} stops it. Not "

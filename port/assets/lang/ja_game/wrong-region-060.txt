@@ -3,8 +3,5 @@
 This disc is %s, and this app plays %s only.
 この　ディスクは%sです　この　アプリで　あそべるのは%sだけです
 
-To play it, install Paper Cut (%s) as well: the file with -%s-android in its name, from github.com/LLCOOLT/paper-cut/releases. It goes beside this app.
-あそぶには　Paper Cut (%s) も　いれてください　github.com/LLCOOLT/paper-cut/releases に　ある　なまえに -%s-android が　はいった　ファイルです　この　アプリと　ならべて　いれられます
-
-To play it, install the %s version of Paper Cut as well: the file with -%s-ios in its name, from github.com/LLCOOLT/paper-cut/releases.
-あそぶには　%sばんの　Paper Cut も　いれてください　github.com/LLCOOLT/paper-cut/releases に　ある　なまえに -%s-ios が　はいった　ファイルです
+Paper Cut from github.com/LLCOOLT/paper-cut/releases plays every release in one app.
+github.com/LLCOOLT/paper-cut/releases の　Paper Cutなら　ひとつの　アプリで　すべての　バージョンを　あそべます

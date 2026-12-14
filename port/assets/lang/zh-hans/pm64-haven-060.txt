@@ -7,9 +7,6 @@ STAR HAVEN\n老朋友们在这个安静的房间里等你。现在过去吗？<o
 Go there
 过去
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-星光轻轻洒落在古老的石板地上，就在广场的深处。<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 马力欧！你找到我们了！这里是我们的 Star Haven，我们在这里等你。<k>
 

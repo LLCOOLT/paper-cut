@@ -27,6 +27,10 @@
 #include "port/adventure_setup.h"
 #include "port/area_maps.h"
 #include "port/cardsave_pc.h"
+#include "port/coop_partners.h"
+#include "port/mod_notes.h"
+#include "port/play_together.h" // (Relay playthrough: its lines in the block)
+#include "../mod_sets.h"
 #include "port/pause_forms.h"
 #include "port/restart.h"
 #include "port/resume.h"
@@ -44,7 +48,7 @@ extern "C" {
 #include "port/gameplus.h"
 #include "port/party.h"
 #include "port/replay.h"
-int portPlayAs(void); // port/include/port/luigi.h
+#include "port/luigi.h"
 int seqGetSeq(void);  // seqdrv.c (0 the logos, 1 the title, 2 the field, 3 a map change, 4 a battle, 5 a game over)
 void portSaveStateNotice(const char* text); // port/include/port/savestate.h
 const char* portApRunSeed(void);            // port/archipelago/ttyd_ap.h
@@ -87,6 +91,7 @@ const char* const kPerFile[] = {
     // (Adventure setup's step 2, 0.6.0: the hero, the world turned round, the cut content put back. Play as's key
     // is still playable_luigi: gameplus.cpp)
     "playable_luigi", "mirror_mode", "directors_cut",
+    "luigi_partners", // (luigi_partners.cpp, 0.7.0: on the Adventure tab, so the file's)
 };
 
 // the remake's rules (remake_rules.inc, Settings > Remake rules), per file since 0.6.0: too many for a line each in
@@ -374,8 +379,10 @@ void extraForSave(int slot, const char* oldText, int copy, char* out, int cap) {
       const size_t end = old.find('\n', at + 1);
       const std::string line = old.substr(at + 1, end == std::string::npos ? std::string::npos : end - at - 1);
       if (line.rfind("s.", 0) == 0 || line.rfind("char=", 0) == 0 || line.rfind("adv_", 0) == 0 ||
-          line.rfind("run.", 0) == 0) {
-        text += line + "\n"; // (and what it was started with: Adventure setup's record, and the run it plays in)
+          line.rfind("run.", 0) == 0 || line.rfind("coop.", 0) == 0 || line.rfind("relay.", 0) == 0) {
+        // (and what it was started with: Adventure setup's record, the run it plays in, co-op players' own levels,
+        // a relay's record)
+        text += line + "\n";
       }
       at = end;
     }
@@ -386,10 +393,10 @@ void extraForSave(int slot, const char* oldText, int copy, char* out, int cap) {
       since()[id] = changed;
       sinceWrite();
     }
+    portModNotesCopied(lineOf(old, "id").c_str(), id.c_str()); // (the mods it was played with: mod_notes.h)
   } else {
     // who was played (Play as)
-    // (every built-in pick: the Lab picks were saved as "mario")
-    static const char* const kChar[] = {"mario", "luigi", "peach", "bowser", "goombella", "yoshi", "vivian"};
+    static const char* const kChar[] = {"mario", "luigi", "peach", "bowser"};
     const int pick = portPlayAs(); // (luigi_pc.c: none while Brothers mode is on)
     const int count = static_cast<int>(sizeof(kChar) / sizeof(kChar[0]));
     text += std::string("char=") + kChar[pick > 0 && pick < count ? pick : 0] + "\n";
@@ -443,8 +450,24 @@ void extraForSave(int slot, const char* oldText, int copy, char* out, int cap) {
         text += adv;
       }
     }
+    {
+      // co-op players' own levels and stats (port/coop_partners.h): last, whole lines (a build before them ignores them)
+      char coop[256];
+      if (portCoopPartnersSaveLines(coop, static_cast<int>(sizeof(coop))) > 0) {
+        appendWhole(text, coop, cap);
+      }
+    }
+    {
+      // a relay's record (port/play_together.h): who played each part of each chapter; whole lines, last
+      char relay[1024];
+      if (portRelaySaveLines(old.c_str(), id.c_str(), relay, static_cast<int>(sizeof(relay))) > 0) {
+        appendWhole(text, relay, cap);
+      }
+    }
     std::printf("[savefiles] file %s saved %s\n", id.c_str(),
                 *sPerFile ? "with its own settings" : "without settings (settings per file off)");
+    portModNotesSaved(id.c_str()); // (the mods on now: mod_notes.h)
+    portModSetsSaved(id.c_str());  // (the mod set in use: mod_sets.h)
     if (*sPerFile && (since().erase(id) + since().erase(kMenuId)) != 0) {
       sinceWrite(); // (its block has them now; and a new file's first save has the ones made with no file played)
     }
@@ -680,6 +703,8 @@ void runCheck(int slot, const std::string& text) {
 void extraApply(int slot, const char* textC); // (below)
 void extraPlaying(int slot, const char* textC) {
   static bool sRunFileLoaded = false;
+  portCoopPartnersLoadBlock(textC); // (co-op players' own levels: the slot's, level 1 when it has none)
+  portRelayFileLoaded(slot, textC);  // (a relay's record: the file's)
   if (!sRunFileLoaded && !sRunForId.empty() && lineOf(textC != nullptr ? textC : "", "id") == sRunForId) {
     // the file this start was made for, loaded by its warp: its own settings set, as the file select's load does
     sRunFileLoaded = true;
@@ -688,6 +713,8 @@ void extraPlaying(int slot, const char* textC) {
   }
   sLoadedId = lineOf(textC != nullptr ? textC : "", "id");
   sLoadedSlot = slot;
+  portModNotesLoaded(sLoadedId.c_str()); // (a mod it was played with missing or changed: said once)
+  portModSetsLoaded(sLoadedId.c_str());  // (made with another mod set: said once, mod_sets.h)
   menuChangesTaken(); // (in effect already: the settings are kept as they are)
   seeNow();
   runCheck(slot, textC != nullptr ? textC : "");
@@ -712,8 +739,12 @@ void loadedSay(int slot) {
 // gPortCardExtraApply: a file loaded; its own settings set again
 void extraApply(int slot, const char* textC) {
   const std::string text = textC != nullptr ? textC : "";
+  portCoopPartnersLoadBlock(text.c_str()); // (co-op players' own levels: the file's, level 1 when it has none)
+  portRelayFileLoaded(slot, text.c_str());  // (a relay's record: the file's)
   sLoadedId = lineOf(text, "id");
   sLoadedSlot = slot;
+  portModNotesLoaded(sLoadedId.c_str()); // (a mod it was played with missing or changed: said once)
+  portModSetsLoaded(sLoadedId.c_str());  // (made with another mod set: said once, mod_sets.h)
   if (!*sPerFile || text.find("\ns.") == std::string::npos) {
     menuChangesTaken(); // (in effect already)
     seeNow();
@@ -731,6 +762,9 @@ void extraApply(int slot, const char* textC) {
   bool changed = false;
   for (const char* key : allKeys()) {
     std::string v = fileValue(text, key);
+    if (std::strcmp(key, "playable_luigi") == 0 && std::atoi(v.c_str()) >= PORT_PLAY_AS_COUNT) {
+      v = "0"; // (a pick an older build saved that no build offers now: Mario)
+    }
     int* now = portSettingsFind(key);
     const auto mine = changedSince.find(key);
     if (mine != changedSince.end()) {
@@ -776,9 +810,100 @@ void extraApply(int slot, const char* textC) {
 // a settings write (settings_aurora.c's portSettingsSave): the per-file settings changed while a loaded file is
 // played are kept for it until its next save. Not a load's own, not a session's rules (the host's, online), not
 // a replay's or the daily's or the dojo's settings for their run, not console-accurate mode's originals.
+// The per-file settings as settings.txt had them when the game last wrote it (<user>/settings_per_file_seen.txt,
+// "key=value" lines): a start that finds settings.txt saying otherwise was changed outside the game, by
+// RecompLauncher's settings page (recomplauncher.json: Difficulty), and under it that change is taken as one made in
+// the launcher with no file played (kMenuId below), so the next file loaded plays with it rather than its block's.
+std::string seenPath() { return std::string(portSettingsUserPath()) + "/settings_per_file_seen.txt"; }
+
+// "key=value" lines of a file, the per-file settings' only
+std::map<std::string, int> perFileLines(const std::string& path) {
+  std::map<std::string, int> out;
+  const std::vector<uint8_t> bytes = readAll(path);
+  const std::string text(bytes.begin(), bytes.end());
+  size_t at = 0;
+  while (at < text.size()) {
+    const size_t end = std::min(text.find('\n', at), text.size());
+    std::string line = text.substr(at, end - at);
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
+    const size_t eq = line.find('=');
+    if (!line.empty() && line[0] != '#' && eq != std::string::npos) {
+      const std::string key = line.substr(0, eq);
+      for (const char* k : allKeys()) {
+        if (key == k) {
+          out[key] = std::atoi(line.c_str() + eq + 1);
+          break;
+        }
+      }
+    }
+    at = end + 1;
+  }
+  return out;
+}
+
+std::map<std::string, int> settingsFileLines() {
+  return perFileLines(std::string(portSettingsUserPath()) + "/settings.txt");
+}
+
+void seenWrite(const std::map<std::string, int>& seen) {
+  std::string text = "# Paper Cut: the per-file settings as settings.txt had them at the game's last write\n";
+  for (const auto& kv : seen) {
+    text += kv.first + "=" + std::to_string(kv.second) + "\n";
+  }
+  writeAll(seenPath(), text.data(), text.size(), portfile::kNoSync);
+}
+
+// at the load (settings.txt just read, nothing written yet): changes made outside the game since its last write,
+// under RecompLauncher, kept for the next file loaded
+void outsideChanges(const std::map<std::string, int>& file) {
+  const char* launcher = SDL_getenv("RECOMPLAUNCHER");
+  if (launcher == nullptr || std::strcmp(launcher, "1") != 0 || !*sPerFile || portReplayActive()) {
+    return;
+  }
+  const std::map<std::string, int> written = perFileLines(seenPath());
+  if (written.empty()) {
+    return; // (no write seen yet: nothing to tell a change against)
+  }
+  bool any = false;
+  for (const auto& kv : file) {
+    const auto before = written.find(kv.first);
+    if (before != written.end() && before->second == kv.second) {
+      continue;
+    }
+    since()[kMenuId][kv.first] = kv.second;
+    std::printf("[savefiles] settings.txt changed outside the game (RecompLauncher): %s=%d kept for the next file "
+                "loaded\n",
+                kv.first.c_str(), kv.second);
+    any = true;
+  }
+  if (any) {
+    std::fflush(stdout);
+    sinceWrite();
+  }
+}
+
+// settings.txt as the game has it now, against what it had at the game's last write
+void fileSeen() {
+  static bool sLooked = false;
+  static std::map<std::string, int> sFile;
+  const std::map<std::string, int> file = settingsFileLines();
+  if (!sLooked) {
+    sLooked = true;
+    outsideChanges(file);
+    sFile = perFileLines(seenPath());
+  }
+  if (file != sFile) {
+    sFile = file;
+    seenWrite(file);
+  }
+}
+
 void settingsWritten() {
   std::map<std::string, int> was = sSeen;
   seeNow();
+  fileSeen(); // (RecompLauncher's changes to settings.txt: outsideChanges)
   if (sApplying || !*sPerFile || portReplayActive() || portDojoActive() || portDailyRulesInPlace()) {
     return;
   }
@@ -1022,8 +1147,8 @@ struct Placing {
   int file = 0;
 } sPlacing;
 
-// The records kept beside the card by its file's number (achievements, stats, area maps,
-// stickers, the Enhancements' loadouts and tracks heard, a chapter replay's kept state): they
+// The records kept beside the card by its file's number (achievements, stats, area maps and
+// their copy as of the card's save, stickers, Paper Mario dishes cooked, the Enhancements' loadouts and tracks heard, a chapter replay's kept state): they
 // leave the card with the save that goes to the library, in its entry's slot/ folder, and come
 // back with it, so a file put in place never takes over (or resets) the records of the one it
 // replaces. In the user folder, then their names in the entry.
@@ -1038,7 +1163,9 @@ std::vector<SlotRecord> slotRecords(int file) {
       {user + "/Achievements/" + game + "/file" + n + ".txt", "achievements.txt"},       // achievements_pc.c
       {user + "/Stats/" + game + "/file" + n + ".txt", "stats.txt"},                     // stats_pc.c
       {user + "/AreaMaps/" + game + "/file" + n + ".txt", "area_maps.txt"},              // area_maps_pc.c
+      {user + "/AreaMaps/" + game + "/file" + n + ".saved.txt", "area_maps.saved.txt"},  // (as of the card's save)
       {user + "/Stickers/" + game + "/file" + n + ".txt", "stickers.txt"},               // sticker_pc.c
+      {user + "/Recipes/" + game + "/file" + n + ".txt", "recipes.txt"},                 // pm64_food_pc.c
       {user + "/gameplus_" + v + "_file" + n + ".txt", "gameplus.txt"},                  // gameplus2_pc.c
       {user + "/journal_" + v + "_file" + n + ".txt", "journal.txt"},                    // journal_quests_aurora.c
       {user + "/chapter_replay_" + std::to_string(file) + ".bin", "chapter_replay.bin"}, // chapters_aurora.c
@@ -1057,11 +1184,17 @@ void swapSlotRecords(const std::string& out, const std::string& in, int file) {
     return;
   }
   for (const SlotRecord& r : slotRecords(file)) {
-    const bool here = isFile(r.path);
+    // (a record's backup, "<record>.prev" (achievements_pc.c): read in its place when the record itself is gone,
+    // so it goes with the save leaving too, and never stays to be read back into the save put there)
+    const std::string backup = r.path + ".prev";
+    const bool here = isFile(r.path), backedUp = !here && isFile(backup);
     if (!out.empty()) {
       const std::string dir = entryDir(out) + "/slot", kept = dir + "/" + r.kept;
-      if (here) {
-        const std::vector<uint8_t> bytes = readAll(r.path);
+      if (here || backedUp) {
+        std::vector<uint8_t> bytes = readAll(here ? r.path : backup);
+        if (bytes.empty() && here && isFile(backup)) {
+          bytes = readAll(backup); // (an emptied record: its backup is the one kept)
+        }
         SDL_CreateDirectory(dir.c_str());
         if (!writeAll(kept, bytes.data(), bytes.size())) {
           std::fprintf(stderr, "save files: can't keep %s: %s\n", r.path.c_str(), SDL_GetError());
@@ -1070,11 +1203,12 @@ void swapSlotRecords(const std::string& out, const std::string& in, int file) {
       } else {
         SDL_RemovePath(kept.c_str()); // none now: none kept from before either
       }
-    } else if (here) {
+    } else if (here || backedUp) {
       // no entry to keep them in (the slot's save couldn't be read): kept beside, not lost
       SDL_RemovePath((r.path + ".bak").c_str());
-      SDL_RenamePath(r.path.c_str(), (r.path + ".bak").c_str());
+      SDL_RenamePath((here ? r.path : backup).c_str(), (r.path + ".bak").c_str());
     }
+    SDL_RemovePath(backup.c_str()); // (the save put there writes its own with its next change)
     const std::string from = entryDir(in) + "/slot/" + r.kept;
     if (isFile(from)) {
       const std::vector<uint8_t> bytes = readAll(from);
@@ -1356,10 +1490,7 @@ void librarySection(int inGame) {
                         portTr(e.character == "luigi"    ? "Luigi"
                                : e.character == "peach"  ? "Peach"
                                : e.character == "bowser" ? "Bowser"
-                               : e.character == "goombella" ? "Goombella"
-                               : e.character == "yoshi"     ? "Yoshi"
-                               : e.character == "vivian"    ? "Vivian"
-                                                            : "Mario"));
+                                                         : "Mario"));
     const std::string date = savedDate(e.info.saveTime);
     if (e.cardFile >= 0) {
       ImGui::TextDisabled(portTr("Saved %s on %s · in File %d"), date.c_str(), e.info.map, e.cardFile + 1);
@@ -1730,7 +1861,9 @@ extern "C" int portAdventureChipParts(int slot, const char** shown, const char**
     return 0;
   }
   const std::string block = advBlock(slot);
-  if (block.empty() || block.find("\nadv_") == std::string::npos) {
+  // (a mod the file was played with missing or changed: its warning first, before the file is loaded; mod_notes.h)
+  const char* modChip = block.empty() ? nullptr : portModNotesChip(lineOf(block, "id").c_str());
+  if (block.empty() || (block.find("\nadv_") == std::string::npos && modChip == nullptr)) {
     return 0; // (a file not started through the page: no chips)
   }
   AdvChips& c = sAdvChips[slot];
@@ -1746,6 +1879,9 @@ extern "C" int portAdventureChipParts(int slot, const char** shown, const char**
     c.shown[n] = std::string(portTrNoPlayAs(name.c_str())) + (rest.empty() ? std::string() : " " + rest);
     n++;
   };
+  if (modChip != nullptr) {
+    add(modChip, std::string());
+  }
   const std::string hero = lineOf(block, "adv_hero");
   if (hero != "Mario") {
     add(hero, std::string());
@@ -1793,6 +1929,52 @@ extern "C" int portSaveFilesFurthest(int* story, unsigned* partners, int* luigiT
     *luigiTalk |= info.luigiTalk;
   }
   return found;
+}
+
+extern "C" int portSaveFilesLatest(PortSaveInfo* out) {
+  std::memset(out, 0, sizeof(*out));
+  const std::vector<uint8_t> gci = readAll(cardPath());
+  int found = -1;
+  for (int slot = 0; slot < 4; slot++) {
+    const size_t at = kGciHeader + kMeta + static_cast<size_t>(slot) * kSlot;
+    PortSaveInfo info;
+    if (gci.size() < at + kSlot || !portSaveImageInfo(gci.data() + at, &info)) {
+      continue;
+    }
+    if (found < 0 || info.saveTime > out->saveTime) {
+      *out = info;
+      found = slot;
+    }
+  }
+  return found;
+}
+
+extern "C" const char* portSaveFilesSlotId(int slot) {
+  static std::string sIds[4];
+  if (slot < 0 || slot > 3) {
+    return "";
+  }
+  sIds[slot] = lineOf(advBlock(slot), "id");
+  if (sIds[slot].empty()) {
+    // (in play with no file loaded yet, a warp's start: the card file itself, read every two seconds at most)
+    static std::string sDisk[4];
+    static Uint64 sRead[4];
+    const Uint64 now = SDL_GetTicks();
+    if (sRead[slot] == 0 || now - sRead[slot] > 2000) {
+      sRead[slot] = now;
+      sDisk[slot].clear();
+      const std::vector<uint8_t> gci = readAll(cardPath());
+      const size_t at = kGciHeader + kMeta + static_cast<size_t>(slot) * kSlot;
+      PortSaveInfo info;
+      if (gci.size() >= at + kSlot && portSaveImageInfo(gci.data() + at, &info)) {
+        if (const char* extra = portCardImageExtra(gci.data() + at)) {
+          sDisk[slot] = lineOf(extra, "id");
+        }
+      }
+    }
+    sIds[slot] = sDisk[slot];
+  }
+  return sIds[slot].c_str();
 }
 
 extern "C" int portAdventureChips(int slot, const char** out, int max) {

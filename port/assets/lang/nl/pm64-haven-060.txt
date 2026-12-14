@@ -7,9 +7,6 @@ STAR HAVEN\nEen stille kamer waar je oude vrienden wachten. Nu daarheen gaan?<o>
 Go there
 Daarheen gaan
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-Sterrenlicht valt zacht op een oude stenen vloer, diep onder het plein.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 Mario! Je hebt ons gevonden! Dit is onze Star Haven, waar we op je wachten.<k>
 

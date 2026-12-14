@@ -1,26 +1,24 @@
-// The gameplay presets (port/settings/features/enhancement_presets.cpp), for the launcher's first-run
-// picker (launcher_ui.cpp): "How do you want to play?" on a new install's first start. The list itself
-// (names, taglines, groups, what is in place now) is port/include/port/presets.h.
+// Setups (port/settings/features/enhancement_presets.cpp), for the launcher's setup page (launcher_ui.cpp): "Set up
+// your adventure" on a new install's first start, and again from the Play tab's Setup line and Settings' Setup row.
+// The setups themselves (bases, rules, packs, what is in place now) are port/include/port/presets.h.
 #pragma once
 
 #include "port/presets.h"
 
-#include <imgui.h>
-
-// The picker is due: a new install's first start (no settings.txt found), not shown before
+// The page is due: a new install's first start (no settings.txt found), not shown before
 // ($TTYD_PRESET_PICKER=1 shows it anyway: tests).
 bool portPresetPickerDue();
-// It was answered (a preset or "Choose later"): never shown again.
+// It was answered (a setup put in place, or Skip): never shown again.
 void portPresetPickerDone();
 
-// A preset's picture, size wide and high from at: its item's icon (the game's own: from icon.tpl in the
-// game, from the art cache in the launcher, art/recipes/launcher_presets.recipe; Paper Mario 64's
-// Goombario from the linked ROM), or, before there is one, its initial on a paper token. dim: not
-// available now.
-void portPresetDrawIcon(ImDrawList* dl, int i, ImVec2 at, float size, bool dim = false);
-// The launcher's: the folder its art cache keeps the presets' icons in (<user>/art_cache/<game id>/
-// art/launcher/presets/), "" for none (no disc yet).
-void portPresetIconDir(const char* dir);
+// The setup page asked for again (the Play tab's Change, Settings' Setup row in the launcher): the launcher shows it
+// over the tabs, filled in from the settings now, until it is closed (portSetupPageClosed).
+void portSetupPageRequest();
+bool portSetupPageRequested();
+void portSetupPageClosed();
+// A setup by a test's name: a quick pick's ("Story", "Everything"), or "base,rules,packs" (classic or plus; original,
+// remake, story or challenge; packs joined by +: pm64 spm ss party bros explorer rando access speed, or all)
+bool portSetupFromName(const char* name, PortSetup* out);
 
 // A Paper Mario ROM was just linked (pm64_link.cpp): "Turn on all Paper Mario 64 content?" is asked
 // (where the link was made: the launcher, the settings page, the Start menu's form) until answered.

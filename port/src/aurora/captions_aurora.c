@@ -10,6 +10,7 @@
 #include "driver/camdrv.h"
 #include "port/captions.h"
 #include "port/companion_menu.h"
+#include "port/low_address.h"
 #include "port/view.h"
 #include "wide_x.h"
 
@@ -70,6 +71,9 @@ void (*gPortSfxHeard)(const char* name);
 
 void portCaptionSfx(const char* name, const float* pos) {
     int offScreenOnly = 0, at, entry;
+    if (name != NULL && !portWordIsHostText((uintptr_t)name, 0x7FFFFFFFu)) {
+        return; /* a sound's id, not its name (include/sfx_name_word.h): never read as text (#134) */
+    }
     if (gPortSfxHeard != NULL && name != NULL) {
         gPortSfxHeard(name);
     }

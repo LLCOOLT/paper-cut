@@ -13,14 +13,14 @@ Klik: postaw lub wybierz. Spacja: postaw. N: następny rodzaj. [ / ]: wybierz. P
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 Klik: postaw lub wybierz. Przeciąganie: przesuń. Przeciąganie prawym: rozglądanie. WASD: lot. N: następny rodzaj. Tab: test. Esc: zapisz i zamknij. F1: całe sterowanie.
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok}: postaw. {north}: następny rodzaj. LB / RB: wybierz. LB+RB: przesuń tutaj. Back: test. Start: panel. {back}: zapisz i zamknij.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: postaw. {north}: następny rodzaj. {LB} / {RB}: wybierz. {LB}+{RB}: przesuń tutaj. {VIEW}: test. {MENU}: panel. {back}: zapisz i zamknij.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.
 Dotknij: postaw lub wybierz. Przeciągnij rzecz: przesuń. Przeciągnij pokój: rozglądanie. Dwa palce: lot. Pomoc: całe sterowanie.
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok}: postaw. {north}: następny rodzaj. LB / RB: wybierz. D-pad: przesuń lekko. R3: obrót. L3: na podłogę. LB+RB: przesuń tutaj. {third}: usuń. LB+{east} / LB+{north}: cofnij / ponów. Back: test. Start: panel. {back}: zapisz i zamknij.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: postaw. {north}: następny rodzaj. {LB} / {RB}: wybierz. D-pad: przesuń lekko. R3: obrót. L3: na podłogę. {LB}+{RB}: przesuń tutaj. {third}: usuń. {LB}+{east} / {LB}+{north}: cofnij / ponów. {VIEW}: test. {MENU}: panel. {back}: zapisz i zamknij.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). The panel's buttons do the rest.
 Dotknij: postaw lub wybierz. Przeciągnij rzecz: przesuń. Przeciągnij pokój: rozglądanie. Dwa palce: lot (szczypanie: przód i tył). Resztę robią przyciski panelu.

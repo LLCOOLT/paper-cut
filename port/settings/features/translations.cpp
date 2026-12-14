@@ -1181,7 +1181,7 @@ void portTranslationsLauncherDraw(float scale) {
   drawPanel(scale, true);
 }
 
-// The same in parts (the launcher's footlights: the choice beside the menu language, the rest under it): 1 the
+// The same in parts (the launcher's footlights: the choice beside the text language, the rest under it): 1 the
 // choice (choiceW wide, 0 as it fits), 2 the rest
 void portTranslationsLauncherDrawParts(float scale, int parts, float choiceW) {
   if (sChoice == nullptr) {

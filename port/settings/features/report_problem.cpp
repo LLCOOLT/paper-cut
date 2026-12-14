@@ -418,6 +418,8 @@ void saveCopy() {
 
 } // namespace
 
+std::string portReportSystemText() { return systemPart(); }
+
 void portReportProblemSection(const char* where) {
   State& s = sState;
   if (s.testAt < 0) {
@@ -429,6 +431,8 @@ void portReportProblemSection(const char* where) {
       portNotesCodeTestLine(); // (and the paper notes' device code, when there is one)
     }
   }
+  // Make a report file first: the one press a tester needs (report_kit.cpp)
+  portReportKitSection(where);
   ImGui::PushID("report_problem");
   ImGui::PushID(where);
   const bool here = s.open && s.where == where;

@@ -22,6 +22,21 @@ Ten plik: otwarty świat Paper Cut, ziarno %s
 A partner who joins Mario's party.
 Partner, który dołącza do drużyny Mario.
 
+10 Coins
+10 monet
+
+Ten coins for Mario's wallet.
+Dziesięć monet dla Mario.
+
+%s Pack
+Paczka: %s
+
+The Courage Shells Plenn T. asked for.
+To, o co prosił sklepikarz.
+
+The Battle Trunks Jolene asked for.
+To, o co prosiła Jolene.
+
 Paper Mode
 Tryb papieru
 

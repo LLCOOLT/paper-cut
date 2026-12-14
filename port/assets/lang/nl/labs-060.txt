@@ -313,8 +313,8 @@ Partygames online zitten in Labs: zet ze daar eerst aan.
 Passing the room is in Labs: switch it on there first.
 Kamer doorgeven zit in Labs: zet het daar eerst aan.
 
-An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Battles.
-Een eindeloze Pit tot verdieping 1000, met rustplekken en bazen onderweg; zodra aan: Modi > Gevechten.
+An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Runs.
+Een eindeloze Pit tot verdieping 1000, met rustplekken en bazen onderweg; zodra aan: Modi > Runs.
 
 Every story boss remixed with new phases, in a rush of its own; once on: Modes > Battles.
 Elke baas uit het verhaal geremixt met nieuwe fases, in een eigen race; zodra aan: Modi > Gevechten.
@@ -342,24 +342,6 @@ Remaster-graphics
 
 Sharper shadows, ambient occlusion, depth of field in scenes, each area's colours and a rim light.
 Scherpere schaduwen, ambient occlusion, scherptediepte in scènes, de kleuren van elk gebied en een randlicht.
-
-Goombella as a Play as pick
-Goombella als Spelen als-keuze
-
-Goombella can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Goombella kan Mario's plaats innemen, net als Luigi, Peach en Bowser; zodra aan: Spelen als.
-
-Yoshi as a Play as pick
-Yoshi als Spelen als-keuze
-
-Yoshi can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Yoshi kan Mario's plaats innemen, net als Luigi, Peach en Bowser; zodra aan: Spelen als.
-
-Vivian as a Play as pick
-Vivian als Spelen als-keuze
-
-Vivian can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Vivian kan Mario's plaats innemen, net als Luigi, Peach en Bowser; zodra aan: Spelen als.
 
 Tattle cards on the stage
 Tattle-kaarten op het podium

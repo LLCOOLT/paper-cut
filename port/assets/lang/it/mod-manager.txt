@@ -105,8 +105,8 @@ Aggiungi una mod...
 Add a folder...
 Aggiungi una cartella...
 
-To add a mod: put it in the Files app's Paper Cut folder, Saves > mods, then press Reload.
-Per aggiungere una mod: mettila nella cartella di Paper Cut dell'app File, Saves > mods, poi tocca Ricarica.
+To add a mod: put it in the Files app's Paper Cut folder, Saves/mods, then press Reload.
+Per aggiungere una mod: mettila nella cartella di Paper Cut dell'app File, Saves/mods, poi tocca Ricarica.
 
 Add a mod picks a .ttydmod or .zip file from your phone and installs it.
 «Aggiungi una mod» sceglie un file .ttydmod o .zip dal tuo dispositivo e lo installa.

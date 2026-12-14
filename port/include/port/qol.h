@@ -68,6 +68,9 @@ void portShopLine(int itemId, int points, char* out, int size);
 /* The hint control was pressed: the partner says where to go next, in a
  * speech window, once Mario is free in the field. */
 void portPartnerHintPress(void);
+/* Kersti's menu's "Ask my partner" row (ss_kersti_pc.c: with her out the key asks her): the partner's hint,
+ * once her talk has closed and Mario is free. */
+void portPartnerHintQueue(void);
 /* Every field frame (portGameplusFrame): starts the hint's event when asked
  * and Mario is free. */
 void portQolFrame(void);
@@ -147,6 +150,8 @@ extern const char* (*gPortTattleMapHook)(const char* tag);
  * game's encoding, control tags out (a page break a line break); its length, 0 when it isn't there. The game's
  * thread only (the Glitz Pit career reads tou_03's fighter names and match conditions in its locker rooms). */
 int portMapMessage(const char* file, const char* tag, char* out, int size);
+/* the same, only its pages first..last (0 the first; last -1: to its end), blank lines dropped */
+int portMapMessagePages(const char* file, const char* tag, int first, int last, char* out, int size);
 typedef int (*PortTouRosterFn)(int i, const char** name, const char** title, int* isPlayer);
 void portTouRosterRegister(PortTouRosterFn fn);
 int portTouRoster(int i, const char** name, const char** title, int* isPlayer);

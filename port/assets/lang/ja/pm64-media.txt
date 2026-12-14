@@ -39,8 +39,8 @@ Every fight
 Tattle Log: Paper Mario 64
 せつめいログ：マリオストーリー
 
-Link your Paper Mario ROM (Games and mods > Paper Mario 64: link and partners) to see these.
-見るには、マリオストーリーのROMをリンクしてください（ゲームとMOD > マリオストーリー：リンクとなかま）。
+Link your Paper Mario ROM (Games and mods > Paper Mario 64) to see these.
+見るには、マリオストーリーのROMをリンクしてください（ゲームとMOD > マリオストーリー）。
 
 %d of %d met in battle
 %d / %d バトルで会った

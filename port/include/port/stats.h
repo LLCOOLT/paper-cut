@@ -128,6 +128,10 @@ const char* portStatsJournalMsg(const char* tag);
 
 /* --- Aurora: the recap card (recap_aurora.c) --- */
 
+struct PADStatus;
+/* DEMOPad.c: the card settled over the field: the confirm or back that puts it away is its own, not the game's */
+void portRecapPad(struct PADStatus* pads);
+
 /* the frame hook and the setting (portBattlexInit) */
 void portRecapInit(void);
 /* while the card is up: 1 and its window where it rests (the game's 2D units, top-left x, top, its w and h), for

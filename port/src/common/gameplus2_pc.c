@@ -4,7 +4,10 @@
  * battle, the jukebox and the shops' junk-item helper. Every one off by
  * default. What a file keeps of them (loadouts, tracks heard) is in a text
  * file beside the save, never in it. */
+#include "port/run_rules.h"
+#include "port/ap_native.h"
 #include "port/file_pc.h"
+#include "port/coop_partners.h"
 #include "port/discover.h"
 #include "port/labs.h"
 #include <stdio.h>
@@ -479,6 +482,42 @@ int portLoadoutStore(int i) {
     return l->count;
 }
 
+int portLoadoutBadges(int i, short* out, int max) {
+    int k;
+    if (i < 0 || i >= PORT_LOADOUT_COUNT || !fileLoad()) {
+        return -1;
+    }
+    for (k = 0; k < sFile.loadouts[i].count && k < max; k++) {
+        out[k] = sFile.loadouts[i].badges[k];
+    }
+    return k;
+}
+
+int portLoadoutPut(int i, const char* name, const short* ids, int count) {
+    Loadout* l;
+    int k;
+    if (i < 0 || i >= PORT_LOADOUT_COUNT || !fileLoad()) {
+        return -1;
+    }
+    l = &sFile.loadouts[i];
+    l->count = 0;
+    for (k = 0; k < count && l->count < LOADOUT_MAX; k++) {
+        if (ids[k] != 0) {
+            l->badges[l->count++] = ids[k];
+        }
+    }
+    if (name != NULL && name[0] != '\0') {
+        snprintf(l->name, PORT_LOADOUT_NAME, "%s", name);
+        l->name[strcspn(l->name, "\r\n")] = '\0';
+    } else if (l->name[0] == '\0') {
+        snprintf(l->name, PORT_LOADOUT_NAME, "Loadout %d", i + 1);
+    }
+    fileWrite();
+    printf("[gameplus] loadout %d put from a code: %d badges\n", i + 1, l->count);
+    fflush(stdout);
+    return l->count;
+}
+
 static int sWearPending = -1; /* a loadout asked for in the Start menu, worn once it is closed */
 
 void portSaveStateNotice(const char* text); /* a notice over the picture (savestate_aurora.c) */
@@ -650,8 +689,9 @@ int portCoopBadgeSetState(int player, int* cost, int* freeBp) {
     PouchData* pouch = pouchGetPtr();
     s16 worn[MAX_BADGES];
     const int set = portCoopBadgeSetOf(player);
+    const int ownBp = portCoopPartnersBp(player); /* (co-op's own partners: the player's own BP, port/coop_partners.h) */
     *cost = 0;
-    *freeBp = pouch != NULL ? pouch->availableBP : 0;
+    *freeBp = ownBp >= 0 ? ownBp : pouch != NULL ? pouch->availableBP : 0;
     if (set < 0) {
         return PORT_COOP_BADGES_MARIOS;
     }
@@ -672,8 +712,8 @@ int portCoopPartnerBadges(int member, s16* out, int max) {
         return -1;
     }
     coopCopies(set, worn, &cost);
-    if (cost > pouch->availableBP) {
-        return -1; /* (more than Mario leaves free: Mario's, as the card says) */
+    if (cost > (portCoopPartnersBp(player) >= 0 ? portCoopPartnersBp(player) : pouch->availableBP)) {
+        return -1; /* (more than Mario leaves free, or than the player's own BP: Mario's, as the card says) */
     }
     for (k = 0; k < MAX_BADGES && n < max; k++) {
         if (worn[k] != 0) {
@@ -719,23 +759,36 @@ int portEvtStorageText(struct EventEntry* event, int isFirstCall) {
     const int which = (int)evtGetValue(event, args[0]);
     size_t n;
     (void)isFirstCall;
+#define APPEND_SEL(buf, n, fmt, ...)                                                                                   \
+    do {                                                                                                               \
+        if ((n) < sizeof(buf)) {                                                                                       \
+            int w_ = snprintf((buf) + (n), sizeof(buf) - (n), fmt, __VA_ARGS__);                                       \
+            if (w_ > 0) {                                                                                              \
+                (n) = (size_t)w_ >= sizeof(buf) - (n) ? sizeof(buf) - 1 : (n) + (size_t)w_;                            \
+            }                                                                                                          \
+        }                                                                                                              \
+    } while (0)
     if (which == PORT_STORAGE_TEXT_SELECT) {
-        n = (size_t)snprintf(sSelect, sizeof(sSelect), "<select 0 3 260 999>\n%s", portTrGame("Save"));
-        n += (size_t)snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("Store items"));
-        n += (size_t)snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("Take out items"));
-        snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("Leave"));
+        n = 0;
+        APPEND_SEL(sSelect, n, "<select 0 3 260 999>\n%s", portTrGame("Save"));
+        APPEND_SEL(sSelect, n, "\n%s", portTrGame("Store items"));
+        APPEND_SEL(sSelect, n, "\n%s", portTrGame("Take out items"));
+        APPEND_SEL(sSelect, n, "\n%s", portTrGame("Leave"));
         evtSetValue(event, args[1], (EvtWord)sSelect);
     } else if (which == PORT_STORAGE_TEXT_SELECT_SHOP) { /* the Howz of Badges' box (gor_01.c) */
-        n = (size_t)snprintf(sSelect, sizeof(sSelect), "<select 0 3 260 999>\n%s", portTrGame("Shop"));
-        n += (size_t)snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("Store items"));
-        n += (size_t)snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("Take out items"));
-        snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("Leave"));
+        n = 0;
+        APPEND_SEL(sSelect, n, "<select 0 3 260 999>\n%s", portTrGame("Shop"));
+        APPEND_SEL(sSelect, n, "\n%s", portTrGame("Store items"));
+        APPEND_SEL(sSelect, n, "\n%s", portTrGame("Take out items"));
+        APPEND_SEL(sSelect, n, "\n%s", portTrGame("Leave"));
         evtSetValue(event, args[1], (EvtWord)sSelect);
     } else if (which == PORT_STORAGE_TEXT_SELL_FROM) { /* a shop's selling (evt_shop.c) */
-        n = (size_t)snprintf(sSelect, sizeof(sSelect), "<select 0 2 260 999>\n%s", portTrGame("From the bag"));
-        n += (size_t)snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("From storage"));
-        snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("Leave"));
+        n = 0;
+        APPEND_SEL(sSelect, n, "<select 0 2 260 999>\n%s", portTrGame("From the bag"));
+        APPEND_SEL(sSelect, n, "\n%s", portTrGame("From storage"));
+        APPEND_SEL(sSelect, n, "\n%s", portTrGame("Leave"));
         evtSetValue(event, args[1], (EvtWord)sSelect);
+#undef APPEND_SEL
     } else if (which >= 0 && which < (int)(sizeof(kText) / sizeof(kText[0]))) {
         snprintf(sLine[which], sizeof(sLine[which]), "%s%s", portTrGame(kText[which][0]), kText[which][1]);
         evtSetValue(event, args[1], (EvtWord)sLine[which]);
@@ -747,10 +800,36 @@ int portEvtStorageText(struct EventEntry* event, int isFirstCall) {
 
 int (*gPortWalkBoostHeld)(int port);
 
+/* the boost's control held by player PORT: the settings' binding (gPortWalkBoostHeld, Aurora builds); a build
+   without it (headless) takes only the tests' $TTYD_WALK_BOOST_HELD (players held all the time, as "1" or "12") */
+static int walkBoostHeld(int port) {
+    static const char* sTest;
+    static int sRead;
+    if (gPortWalkBoostHeld != NULL) {
+        return gPortWalkBoostHeld(port);
+    }
+    if (!sRead) {
+        sRead = 1;
+        sTest = getenv("TTYD_WALK_BOOST_HELD");
+    }
+    return sTest != NULL && port >= 0 && port < 4 && strchr(sTest, '1' + port) != NULL;
+}
+
 /* each player's own boost: before, anyone's control sped Mario and nobody's sped their own partner */
 float portWalkBoostFor(int port) {
-    if (!portGameplus("walk_boost") || gPortWalkBoostHeld == NULL || !gPortWalkBoostHeld(port)) {
-        if (portRuleTracing() && gPortWalkBoostHeld != NULL && gPortWalkBoostHeld(port)) {
+    static int sPairTold; /* the hold refused while this countdown runs: logged */
+    if (portPairTimerCounting()) {
+        /* a timer switch pair counting: its other switch is the partner's to hit, not a sprinting Mario's */
+        if (!sPairTold && portGameplus("walk_boost") && walkBoostHeld(port)) {
+            sPairTold = 1;
+            printf("[gameplus] walk boost: off while a timer switch pair counts (player %d)\n", port + 1);
+            fflush(stdout);
+        }
+        return 1.0f;
+    }
+    sPairTold = 0;
+    if (!portGameplus("walk_boost") || !walkBoostHeld(port)) {
+        if (portRuleTracing() && walkBoostHeld(port)) {
             portRuleTrace("walk_boost", 0, "the boost held: 100%% speed (player %d)", port + 1);
         }
         return 1.0f;
@@ -790,7 +869,16 @@ int portBattleCoins(int coins) {
 }
 
 int portBattleExp(int exp) {
-    const int r = multiplied(exp, "exp_multiplier");
+    int r = multiplied(exp, "exp_multiplier");
+    /* an Archipelago seed's Experience Multiplier (the apworld's experience_multiplier, a percent: 0 to 1000) */
+    const int percent = portApNativeOption(PORT_AP_OPT_EXP_PERCENT);
+    if (percent != 100 && percent >= 0) {
+        r = r * percent / 100;
+    }
+    if (portRunRulesNoLevels() && r > 0) {
+        r = 0; /* the run rule No level-ups (port/run_rules.h): Star Points don't count */
+        printf("[runrules] no level-ups: a battle's %d Star Points not given\n", exp);
+    }
     portRuleTrace("exp_multiplier", portGameplus("exp_multiplier") != 0, "a battle's Star Points %d -> %d", exp, r);
     if (r != exp) {
         printf("[gameplus] star points: %d -> %d\n", exp, r);

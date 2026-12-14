@@ -113,8 +113,8 @@ De muziek die je uit je eigen kopie van de remake hebt gehaald, gelezen uit de m
 The remake's soundtrack
 De soundtrack van de remake
 
-Link the music you extracted from your own copy of the remake; once on: Games and mods > Your games, and Audio > Soundtrack.
-Koppel de muziek die je uit je eigen kopie van de remake hebt gehaald; eenmaal aan: Spellen en mods > Jouw spellen, en Geluid > Soundtrack.
+Link the music you extracted from your own copy of the remake; once on: Games and mods > Remake, and Audio > Soundtrack.
+Koppel de muziek die je uit je eigen kopie van de remake hebt gehaald; eenmaal aan: Spellen en mods > Remake, en Geluid > Soundtrack.
 
 The remake's music isn't playing, so the game's own plays.
 De muziek van de remake speelt niet, dus speelt die van het spel.
@@ -129,3 +129,14 @@ Er ontbreken geluidsbestanden van de remake.
 
 Extract the remake again.
 Pak de remake opnieuw uit.
+
+# The remake's music with no sound archive and no loop found from its own sound (port/src/common/remake_music_pc.c)
+
+The remake's music has no loop points here, so it starts over from the top.
+De muziek van de remake heeft hier geen luspunten, dus begint ze steeds opnieuw vanaf het begin.
+
+Put the remake's sound.bfsar (in its sound folder) beside the music.
+Zet sound.bfsar van de remake (uit de map sound) naast de muziek.
+
+That folder has only the remake's update. Extract the full game with the update merged in, and pick that folder.
+In die map staat alleen de update van de remake. Pak het hele spel uit met de update erin verwerkt en kies die map.

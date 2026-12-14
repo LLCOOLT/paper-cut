@@ -12,3 +12,10 @@ La connexion directe du jeu en ligne utilise libjuice (Mozilla Public License 2.
 # The Players page: a player's messages go by the relay ("direct" when the direct connection is up)
 relay
 relais
+
+# The Players page's link line: how a player's messages go (both when some go direct, some by the relay)
+Relay
+Relais
+
+Direct + Relay
+Direct + relais

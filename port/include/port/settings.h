@@ -13,7 +13,7 @@ extern "C" {
 
 typedef struct PortSettings {
     /* Video */
-    char framerate[16]; /* "60" (off), "120", "144", "240" or "display":
+    char framerate[16]; /* "60" (off), "90", "120", "144", "240" or "display":
                            frames drawn between the game's ($TTYD_FRAMERATE) */
     int vsync;          /* present at the display's refresh */
     int fullscreen;
@@ -92,6 +92,18 @@ int portSettingsPeek(const char* userPath, const char* key, int def);
 /* Applies the settings as they are now, then writes settings.txt. */
 void portSettingsSave(void);
 void portSettingsApply(void);
+/* a remake room's cover: draws don't wait for their pipelines while held (1), as the settings say again after (0) */
+void portDrawsBlockingHold(int hold);
+/* A picture drawn once and kept (an EFB copy of a special view: test_kururing_mapdisp's floor, Earth Tremor's and a
+ * flip panel's): its draws wait for their pipelines whatever no_pop_in says, from Begin to End (then as the settings
+ * say again). A draw skipped while its pipeline built was missing from the kept picture for good (Aurora only). */
+void portDrawsWaitBegin(void);
+void portDrawsWaitEnd(void);
+/* After portDrawsWaitEnd: 1 when every pipeline the picture's draws asked for was built (the picture is whole), 0
+ * when some were still building. A draw that waits does so within the frame's budget for waits (a phone's is a
+ * tenth of a second, spent at once on a cold cache), past it it is skipped as one that doesn't: a picture kept for
+ * good is taken again the next frame until it is whole. 1 off Aurora. */
+int portDrawsWaitWhole(void);
 /* iCloud Drive save sync: once a frame (pushes the card's changes), and when
  * the app goes to the background or quits (wait: until done). */
 void portSettingsCloudTick(void);
@@ -171,6 +183,12 @@ int portSettingsExtraDefault(const char* key, int* value);
 int portSettingsExtraRaw(const char* key, int* value);
 /* the key was given a value by key since start (settings.txt's line, a preset): 1 */
 int portSettingsExtraWasSet(const char* key);
+/* the load's upgrade steps (the carry-overs) run between these two; a key they changed, still as they left it: 1 with its value before them
+   in *before, 2 when it had none then (its default), 0 when they left it alone (the presets' migrations judge a
+   settings file as it was on disk: port/settings/features/enhancement_presets.cpp) */
+void portSettingsCarryBegin(void);
+void portSettingsCarryEnd(void);
+int portSettingsCarriedFrom(const char* key, int* before);
 int portSettingsDefault(const char* key, int* value);
 int portSettingsSetKey(const char* key, const char* value);
 /* A setting's value for this run (a field or a declared one): online co-op's
@@ -180,6 +198,12 @@ int portSettingsSetKey(const char* key, const char* value);
  * alone altogether while hold is set. */
 void portSettingsSetForRun(const char* key, const char* value);
 void portSettingsHoldSaves(int hold);
+/* The same, by holder: settings.txt is left alone while any holder holds it (a shared battle's end no longer
+ * lets a replay's or the device check's for-the-run values be written as the player's) */
+enum { PORT_HOLD_SAVES_ANY = 1, PORT_HOLD_SAVES_REPLAY = 2, PORT_HOLD_SAVES_BATTLE = 4, PORT_HOLD_SAVES_DEVICE = 8 };
+void portSettingsHoldSavesFor(int who, int hold);
+/* settings.txt's look for changes at the next frame instead of up to a second later (a page or menu closed) */
+void portSettingsSaveSoon(void);
 /* The backend's fixed fields one by one ("sync what matters" online's shared
  * battles): key i and its value now, "" for one with no number, NULL past the
  * last. The declared ones: portSettingsExtraAt. */

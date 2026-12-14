@@ -66,6 +66,9 @@ int portPaperBoxEnd(u16* left, u16* top, u16* right, u16* bottom);
 /* One texel's alpha (0..255) of a GX image, as the box reads it (0 outside it): the field items' remake models
  * size themselves by an icon picture's drawn texels (port/src/common/remake_items_pc.c). */
 int portBoxTexelAlpha(const PortBoxTex* t, int x, int y);
+/* One texel's RGBA (0..255 each, as GX expands it; 0 outside it): a field item's icon on the remake card, for the
+ * deferred path's G-buffer (port/settings/hd/remake_3d_deferred.inc). */
+void portBoxTexelRgba(const PortBoxTex* t, int x, int y, u8 out[4]);
 
 #ifdef __cplusplus
 }

@@ -87,11 +87,11 @@ Am häufigsten zertrampelt: %s, %d-mal. Die Armen!
 Each chapter's numbers land here as you finish it.
 Die Zahlen jedes Kapitels landen hier, sobald du es beendest.
 
-Chapter cards come with Adventure in numbers, in Labs.
-Kapitelkarten gibt es mit "Das Abenteuer in Zahlen" in den Labs.
+Chapter cards come with Adventure in numbers: Settings, Journal, Progress.
+Kapitelkarten gibt es mit "Das Abenteuer in Zahlen": Einstellungen, Tagebuch, Fortschritt.
 
-Pictures of our big moments go here. Turn on the Scrapbook in Labs!
-Hier kommen Bilder unserer großen Momente hin. Schalte das Sammelalbum in den Labs ein!
+Pictures of our big moments go here. Turn on the Scrapbook in Settings, Journal, Progress!
+Hier kommen Bilder unserer großen Momente hin. Schalte das Sammelalbum ein: Einstellungen, Tagebuch, Fortschritt!
 
 Same challenge for everyone today. Let's show 'em!
 Heute haben alle dieselbe Herausforderung. Zeigen wir's ihnen!
@@ -99,8 +99,8 @@ Heute haben alle dieselbe Herausforderung. Zeigen wir's ihnen!
 Ready? It begins once the menu is closed.
 Bereit? Es geht los, sobald das Menü zu ist.
 
-This week's challenges come with the This week page, in Labs.
-Die Herausforderungen der Woche gibt es mit der Seite "Diese Woche" in den Labs.
+This week's challenges come with Show This week: Settings, Modes, Shown.
+Die Herausforderungen der Woche gibt es mit "Diese Woche zeigen": Einstellungen, Modi, Angezeigt.
 
 {X}{Y}: change the tab.
 {X}{Y}: Reiter wechseln.

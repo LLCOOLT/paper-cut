@@ -3,8 +3,8 @@
 Not on the second screen: use the game's Start menu.
 No desde la segunda pantalla: usa el menú Start del juego.
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-Cuando Zombaba haya caído, Guaka espera en el fondo de las Cien Mazmorras para un combate propio. Cada victoria da un Chichón, y tras la primera, el Guaka de Isla Trópico nunca se queda sin chichones.
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+Cuando Zombaba haya caído y el Guaka de Isla Trópico haya dado su último chichón, Guaka espera en el fondo de las Cien Mazmorras para un combate propio. Cada victoria da un Chichón.
 
 Whacka has been beaten in the Pit on this file.
 Guaka ha sido derrotado en las Mazmorras en esta partida.
@@ -108,8 +108,8 @@ Esta partida tiene la Medalla de Oro.
 Whacka in the Pit
 Guaka en las Mazmorras
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-Cuando Zombaba haya caído, Guaka espera en el piso 100 de las Cien Mazmorras para un combate propio; un Chichón por cada victoria. No en línea.
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+Cuando Zombaba haya caído y el Guaka de Isla Trópico se haya ido, Guaka espera en el piso 100 de las Cien Mazmorras; un Chichón por cada victoria. No en línea.
 
 Gold Medal
 Medalla de Oro
@@ -174,8 +174,8 @@ La música de los combates normales de aquí, con las pistas de combate del prop
 Whacka
 Guaka
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-¡Es Guaka! ¿Ha bajado hasta aquí?<p>PC máx.: 150, Ataque: 5, Defensa: 1.<p>Embiste, hace temblar todo el piso, ¡y cuando está herido se come sus propios chichones!<p>¡Dale fuerte antes de que vuelva a comer, Mario!<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+¡Es Guaka! ¿Ha bajado hasta aquí?<p>PC máx.: 108, Ataque: 10, Defensa: 1.<p>Embiste, hace temblar todo el piso, ¡y una vez por combate se come uno de sus propios chichones!<p>¡Dale fuerte y acaba rápido, Mario!<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 ¡Guaka! ¿Has llegado hasta el fondo? Guaka siguió los chichones de la roca.<p>Guaka es fuerte aquí abajo. ¿Quieres ver? ¿Quieres luchar contra Guaka?<o>

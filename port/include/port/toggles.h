@@ -124,9 +124,17 @@ void portBatteryFrameUndrawn(void);
 int portBatteryUndrawn(void);
 /* (Aurora builds) and it is undrawn for an uneven frame rate: its in-between frames shown in its place */
 int portBatteryGridUndrawn(void);
-/* Game frames since the last drawn one (1, or 2 while skipping): draw-time
- * steps that assume one a frame (a paper character's turn) take that many. */
+/* Game frames since the last drawn one (1, or more while skipping): draw-time
+ * steps that assume one a frame (a paper character's turn, the Tec fade's soft
+ * edge, the file select's option mask, a coin window's count, the level-up
+ * blink) take that many. */
 int portDrawFrames(void);
+/* The same for what an in-between frame puts back (the poses: a paper character's turn): game frames since the last
+ * one drawn in the game's own frame. portDrawFrames counts an in-between frame that stood in for an undrawn game
+ * frame's draw (portBatteryCommit, a frame rate not a multiple of the game's) as its draw. */
+int portDrawFramesPose(void);
+/* (Aurora) interp_aurora.c: such an in-between frame begins (1) and ends (0) */
+void portBatteryCommit(int begin);
 /* settings_aurora.c portSettingsApply: the frame rate and internal resolution to apply. */
 const char* portBatteryFramerate(const char* framerate);
 int portBatteryResolution(int resolution);
@@ -137,7 +145,7 @@ int portBatterySaving(void);
  * "keep_game_speed" (Graphics, on by default; a device setting): when drawing
  * can't keep up (ray-traced lighting at 120, a slow GPU), the game still runs
  * its 60 steps a second of real time: late in-between frames are left out and
- * late game frames run undrawn (at most 2 in a row), so only the smoothness
+ * late game frames run undrawn (at most 3 in a row), so only the smoothness
  * drops. Off with $TTYD_FAST, in lockstep (replays, shared online battles), a
  * ghost race, console-accurate mode, fast-forward and frame advance
  * (vi_aurora.c). battery_aurora.c, at a frame's start: 1 when this one may go

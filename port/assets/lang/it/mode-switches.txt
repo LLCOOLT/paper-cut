@@ -5,3 +5,6 @@ Attivata: la modalità è nell'elenco delle modalità e ha il suo posto nel mond
 
 That mode is switched off: Enhancements, Field, Modes.
 Questa modalità è disattivata: Miglioramenti, Esplorazione, Modalità.
+
+Off: this mode leaves the Modes list and its place in the world. What you've done in it is kept.
+Disattivata: la modalità lascia l'elenco delle modalità e il suo posto nel mondo. Ciò che hai fatto al suo interno resta salvato.

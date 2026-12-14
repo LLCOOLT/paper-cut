@@ -14,7 +14,7 @@ The shadows the game draws from its lamps (some rooms', and the characters' in s
 Тени, которые игра рисует от своих ламп (в некоторых комнатах и у персонажей в некоторых местах), в несколько раз чётче, с мягкими краями.
 
 Ambient occlusion
-Ambient occlusion
+Затенение окружения
 
 A soft shade, in an ink colour, where things meet: the floor at a wall, under a ledge, behind a character. Costs graphics card time.
 Мягкое затенение цвета чернил там, где предметы соприкасаются: пол у стены, под уступом, за персонажем. Нагружает видеокарту.

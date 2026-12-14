@@ -19,8 +19,12 @@ extern "C" void portBindingsPageEvent(const void* sdlEvent); // features/binding
 #include "port/restart.h"
 #include "port/soft_crash.h"
 #include "port/save_files.h"
+#include "port/changed_settings.h"
+#include "port/try_changes.h"
 #include "settings_ui.h"
+extern "C" void portSettingsToggle(void); // (below: the page opened or closed; a row's Try it closes it)
 #include "mod_browse.h"
+#include "launcher_look.h"
 #include "launcher_style.h"
 #include "button_glyphs.h"
 #include "port/speed.h"
@@ -42,6 +46,7 @@ extern "C" void portBindingsPageEvent(const void* sdlEvent); // features/binding
 #include "port/pou.h"
 #include "port/text_scale.h"
 #include "../archipelago/ttyd_ap.h"
+#include "../archipelago/ap_yaml.h"
 
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
@@ -450,8 +455,8 @@ void notePlace(const std::string& name) {
   rowPlaces().push_back({name, mid, ImGui::GetFrameCount(), away});
 }
 
-constexpr const char* kRates[] = {"60", "120", "144", "165", "240", "display"};
-constexpr const char* kRateNames[] = {"60 Hz (original)", "120 Hz", "144 Hz", "165 Hz", "240 Hz", "The display's rate"};
+constexpr const char* kRates[] = {"60", "90", "120", "144", "165", "240", "display"};
+constexpr const char* kRateNames[] = {"60 Hz (original)", "90 Hz", "120 Hz", "144 Hz", "165 Hz", "240 Hz", "The display's rate"};
 constexpr int kRateCount = static_cast<int>(sizeof(kRates) / sizeof(kRates[0]));
 constexpr const char* kCorners[] = {"Off", "Top left", "Top right", "Bottom left", "Bottom right"};
 
@@ -683,6 +688,9 @@ void drawSoftCrashWindow(float scale) {
 #if defined(__APPLE__)
 #define CLOUD_LABEL "Sync saves with iCloud Drive"
 #define CLOUD_RESTART "Saves are brought from iCloud Drive when the game starts: restart it to get another device's progress."
+#elif defined(__ANDROID__)
+#define CLOUD_LABEL "Sync saves through a folder"
+#define CLOUD_RESTART "Saves are brought from the folder when the game starts: close and open it again to get another device's progress."
 #else
 #define CLOUD_LABEL "Sync saves through a folder"
 #define CLOUD_RESTART "Saves are brought from the folder when the game starts: restart it to get another computer's progress."
@@ -707,6 +715,24 @@ void cloudSection(PortSettings* s) {
 #elif defined(__APPLE__)
   note("Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad "
        "to share them). The newer copy of each save wins; replaced saves are kept in Backups.");
+#elif defined(__ANDROID__)
+  // Android: a folder picked with Android's own picker (port/android/native/folder_sync_android.c)
+  note("Your saves are kept the same as in a folder a sync app keeps across your devices: Google Drive, Dropbox, "
+       "OneDrive or Syncthing (pick the folder your computer syncs to share them with it). When both copies "
+       "changed, you're asked which to keep; the other is kept in Backups.");
+  if (ImGui::Button(trl(portCloudAvailable() ? "Choose another folder" : "Choose a folder"))) {
+    portCloudPickFolder();
+  }
+  if (portCloudFolderName()[0] != '\0') {
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", portCloudFolderName());
+    ImGui::SameLine();
+    if (ImGui::SmallButton(trl("Stop using it"))) {
+      portCloudForget();
+      s->cloudSync = 0;
+      changed();
+    }
+  }
 #else
   // Windows and Linux: any folder a sync service keeps (port/src/aurora/folder_sync_aurora.c)
   note("Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, "
@@ -773,7 +799,7 @@ void statesTab() {
     char label[32];
     std::snprintf(label, sizeof(label), "%s", portSaveStateLabel(i));
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.f);
-    if (ImGui::InputTextWithHint("##label", "label", label, sizeof(label))) {
+    if (ImGui::InputTextWithHint("##label", portTr("label"), label, sizeof(label))) {
       portSaveStateSetLabel(i, label);
     }
     portui::sameLineOrButton(portTrLabel("Save"));
@@ -789,7 +815,7 @@ void statesTab() {
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::TextDisabled("%s", info != nullptr ? info : "empty");
+    ImGui::TextDisabled("%s", info != nullptr ? info : portTr("empty"));
     ImGui::PopID();
   }
   { // slot 1's key and controller binding as they are now (Controls > Bindings)
@@ -1258,6 +1284,48 @@ void archipelagoTab() {
   if (ImGui::Button(portTrLabel("Disconnect"))) {
     portApDisconnect();
   }
+  // Your YAML (port/archipelago/ap_yaml.h): the file the room's host needs, from a few choices
+  ImGui::Separator();
+  ImGui::TextUnformatted(portTr("Your YAML"));
+  note("The file the room's host needs to make the multiworld: choose here, save, and give it to the host (or put "
+       "it in your Archipelago's Players folder and generate). Every other option is the apworld's default.");
+  {
+    static char name[64];
+    static bool nameFilled;
+    if (!nameFilled) {
+      nameFilled = true;
+      snprintf(name, sizeof(name), "%s", port_ap_yaml::name().c_str());
+    }
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.0f);
+    if (ImGui::InputText(portTrLabel("Name"), name, 17)) port_ap_yaml::setName(name);
+    for (const port_ap_yaml::Pick& p : port_ap_yaml::picks()) {
+      if (!port_ap_yaml::shown(p.key)) continue;
+      ImGui::PushID(p.key);
+      if (ImGui::ArrowButton("##less", ImGuiDir_Left)) port_ap_yaml::step(p.key, -1);
+      ImGui::SameLine();
+      if (ImGui::ArrowButton("##more", ImGuiDir_Right)) port_ap_yaml::step(p.key, 1);
+      ImGui::SameLine();
+      ImGui::Text("%s: %s", portTr(p.label), portTr(port_ap_yaml::valueText(p.key).c_str()));
+      ImGui::PopID();
+    }
+    static std::string said;
+    ImGui::BeginDisabled(port_ap_yaml::name().empty());
+    if (ImGui::Button(portTrLabel("Save the YAML"))) {
+      std::string path, why;
+      said = port_ap_yaml::save(path, why)
+                 ? portTrf("Saved to %s. Next: give it to the room's host, or put it in Archipelago's Players folder "
+                           "and generate; then connect here.", path.c_str())
+                 : std::string(portTr(why.c_str()));
+    }
+    portui::sameLineOrButton(portTrLabel("Copy the YAML"));
+    if (ImGui::Button(portTrLabel("Copy the YAML"))) {
+      said = SDL_SetClipboardText(port_ap_yaml::text().c_str()) ? portTr("The YAML is on the clipboard.")
+                                                                : portTr("The clipboard didn't take it.");
+    }
+    ImGui::EndDisabled();
+    if (port_ap_yaml::name().empty()) note("Type your name first.");
+    if (!said.empty()) ImGui::TextWrapped("%s", said.c_str());
+  }
 }
 
 // --- The settings (v2): each one an item with its tab, label, explanation
@@ -1396,7 +1464,7 @@ Item kItems[] = {
     // Display
     {"Display", "Frame rate",
      "Smoother motion on high-refresh screens: extra frames drawn between the game's 60. Uses more power.", 0,
-     videoRate, "fps hz 120 144 165 240 smooth interpolation", nullptr},
+     videoRate, "fps hz 90 120 144 165 240 smooth interpolation", nullptr},
     {"Display", "VSync", "Waits for the screen before showing each frame: no tearing, slightly more input delay.", 0,
      TOGGLE(vsync), "tearing", nullptr},
 #if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
@@ -1417,7 +1485,7 @@ Item kItems[] = {
      "How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.", 0,
      resolution, "resolution scale sharp 4k", nullptr},
     {"Graphics", "Texture filtering", "The game's textures up close: smooth, as the game draws them, or sharp pixels.", 0, CHOICE(texFilter, kFilters, 2), "pixels smooth sharp", nullptr},
-    {"Graphics", "Anti-aliasing (4x MSAA)", "Smooths jagged edges; costs a little graphics card time.", 0,
+    {"Graphics", "Anti-aliasing", "Smooths jagged edges (4x MSAA); costs a little graphics card time.", 0,
      TOGGLE(msaa), "msaa jaggies edges", nullptr, nullptr, &PortSettings::msaa},
     {"Interface", "Overlay corner", "Shows the frame rate, clock and battery level in the corner you pick.", 0,
      overlay,
@@ -1472,7 +1540,7 @@ Item kItems[] = {
     // the keys and controller buttons: port/settings/features/bindings.cpp
 
     // Gameplay
-    {"Accessibility", "Action Command cue",
+    {"Accessibility", "Action command cue",
      "In battle, a ring closes on an {A} button when to press {A} for a Jump (and partners' stomps) and to guard an "
      "enemy jumping at you. Other commands show their own timing.",
      0,
@@ -1536,9 +1604,9 @@ Item kItems[] = {
 #if defined(__APPLE__) && TARGET_OS_IPHONE
      "Saved to Photos.",
 #elif defined(__APPLE__)
-     "Saved to Pictures/Paper Cut. Keyboard: F12.",
+     "Saved to Pictures/Paper Cut. {SCREENSHOT} takes one from anywhere.",
 #else
-     "Saved to Pictures/Paper Cut (a portable copy: Photos beside the saves). Keyboard: F12.",
+     "Saved to Pictures/Paper Cut (a portable copy: Photos beside the saves). {SCREENSHOT} takes one from anywhere.",
 #endif
      kInGame,
      [](PortSettings*, const Item& it) {
@@ -1551,7 +1619,10 @@ Item kItems[] = {
 #if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
     {"General", "Pause in the background", "The game waits while another window has the focus.", 0, TOGGLE(pauseUnfocused), "focus", nullptr},
     {"Controls", "Controllers in the background", "Controllers still work while another window has the focus.", 0, TOGGLE(backgroundInput), "focus gamepad", nullptr},
-    {"Saves", "Open the save folder", "Opens the folder with your saves: the memory cards (one per region) and settings.txt.", 0,
+    // (one name on both pages: it was a checkbox in the Volume mixer here and a row in the Start menu)
+    {"Audio", "Mute in the background", "Silent while another window has the focus.", 0, TOGGLE(muteUnfocused), "focus mute sound", nullptr},
+    // (the save folder: opened from here on a computer; where it is on a phone, one row under one name)
+    {"Saves", "Save folder", "Opens the folder with your saves: the memory cards (one per region) and settings.txt.", 0,
      [](PortSettings*, const Item& it) {
        if (portui::button(it.label)) {
          openFolder(portSettingsUserPath(), "saves");
@@ -1560,7 +1631,7 @@ Item kItems[] = {
      },
      "saves memory card gci folder", nullptr},
 #else
-    {"Saves", "Saves", "Saves are in the app's folder (Files app / storage).", 0, nullptr, "memory card gci",
+    {"Saves", "Save folder", "Saves are in the app's folder (Files app / storage).", 0, nullptr, "memory card gci",
      nullptr},
 #endif
 #if defined(PORT_CLOUD_SYNC)
@@ -1570,7 +1641,7 @@ Item kItems[] = {
     {"General", "Crash reports", "The last crash's report: copy it, or send it on GitHub or as a zip, to whoever is helping you.", 0, [](PortSettings*, const Item&) { crashSection(); }, "crash report bug",
      nullptr},
     {"General", "Report a problem", "Makes one zip of what helps a bug report (shown to you first), then opens GitHub's page for a new issue to attach it to.", 0, [](PortSettings*, const Item&) { reportSection(); },
-     "report problem bug issue github zip diagnostics logs", nullptr},
+     "report problem bug issue github zip diagnostics logs make a report file share send settings tester", nullptr},
 };
 
 // --- Features' own controls (portSettingsAdd*), for settings they declared
@@ -1767,7 +1838,9 @@ void groupHeading(const char* name, bool first) {
     ImGui::PushFont(gLauncherFonts.heading);
   }
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kCurtain));
+  ImGui::PushTextWrapPos(0.f);
   ImGui::TextUnformatted(portTr(name));
+  ImGui::PopTextWrapPos();
   ImGui::PopStyleColor();
   if (gLauncherFonts.heading != nullptr) {
     ImGui::PopFont();
@@ -1929,7 +2002,10 @@ bool foldRow(const char* id, const char* label, const char* shown, bool framed) 
   if (framed) {
     flags |= ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_SpanAvailWidth;
   }
-  const bool open = ImGui::TreeNodeEx(id, flags, "%s", shown);
+  bool open = ImGui::TreeNodeEx(id, flags, "%s", shown);
+  if (launcherOverlapPressed() && open == was) {
+    open = !was; // (a click that came with the pointer's jump: a frame late, launcher_look.h)
+  }
   if (open != was) {
     std::vector<std::string>& l = foldOpenList();
     if (open) {
@@ -1993,6 +2069,23 @@ bool covered(const Item& it) {
     }
   }
   return false;
+}
+
+// a plain row's setting's value (port/include/port/changed_settings.h: its "changed" marker and Reset), or nullptr: a
+// section, a choice of other settings (no default of its own), a built-in row not known by its key
+int* itemValue(PortSettings* s, const Item& it) {
+  if (it.section) {
+    return nullptr;
+  }
+  if (it.draw == drawExtra && it.data != nullptr) {
+    const Extra& e = *static_cast<const Extra*>(it.data);
+    return e.get == nullptr ? extraValue(e) : nullptr;
+  }
+  if (it.field != nullptr) {
+    return &(s->*it.field);
+  }
+  const char* key = itemKey(it);
+  return key != nullptr ? portSettingsFieldValue(key) : nullptr;
 }
 
 void drawItem(PortSettings* s, const Item& it) {
@@ -2083,6 +2176,26 @@ void drawItem(PortSettings* s, const Item& it) {
   if (it.experimental) {
     marker(portTr(PORT_EXPERIMENTAL_WORD), IM_COL32(176, 90, 0, 255));
   }
+  // off its default (port/include/port/changed_settings.h): marked, with Reset; changed since the page opened over
+  // a game, Try it (port/include/port/try_changes.h: the page closes to show it, then Keep or Undo)
+  if (int* v = itemValue(s, it); v != nullptr && !locked && portSettingChanged(v)) {
+    marker(portTr("changed"), IM_COL32(84, 64, 150, 255));
+    portui::sameLineOrButton(portTrLabel("Reset##changed_reset"));
+    if (ImGui::SmallButton(portTrLabel("Reset##changed_reset"))) {
+      portSettingReset(v);
+    }
+    if (portTryChangesOffered(v)) {
+      portui::sameLineOrButton(portTrLabel("Try it##try_changes"));
+      if (ImGui::SmallButton(portTrLabel("Try it##try_changes"))) {
+        portSettingsToggle(); // (closed: the change shows in play, then its card)
+      }
+    }
+  } else if (v != nullptr && !locked && portTryChangesOffered(v)) {
+    portui::sameLineOrButton(portTrLabel("Try it##try_changes"));
+    if (ImGui::SmallButton(portTrLabel("Try it##try_changes"))) {
+      portSettingsToggle();
+    }
+  }
   // what a mode needs before it plays (port/include/port/mode_tags.h, Plan 2 G3): "2+ players", "new file"...
   if (modesRow(it)) {
     char tags[160];
@@ -2120,12 +2233,26 @@ void drawItem(PortSettings* s, const Item& it) {
   ImGui::PopID();
 }
 
-// The Multiplayer tab is the game's alone: the launcher's Settings tab (inGame false) has none of it, not
-// its rows and not in its search (co-op, Players, the controllers and online need a game running; Players
-// before one crashed). The title menu's Multiplayer, the Start menu's tab and this page in the game keep it.
+// The Multiplayer rows that need a game running are the game's alone: the launcher's Settings tab (inGame false)
+// has none of them, not as rows and not in its search (the players' seats and controllers, the room, its
+// diagnostics; Players before one crashed). Every other Multiplayer row, the privacy ones among them (Paper notes,
+// Paper echoes, Direct connection, About online), is set from the launcher too, as on the full page. The
+// title menu's Multiplayer, the Start menu's tab and this page in the game keep them all.
 bool launcherHides(const Item& it, bool inGame) {
+  if (inGame) {
+    return false;
+  }
   const auto multi = [](const char* tab) { return tab != nullptr && std::strcmp(tab, "Multiplayer") == 0; };
-  return !inGame && (multi(it.tab) || multi(it.declTab));
+  if (!multi(it.tab) && !multi(it.declTab)) {
+    return false;
+  }
+  static const char* const kNeedsGame[] = {"Players", "Online room", "Online diagnostics"};
+  for (const char* label : kNeedsGame) {
+    if (it.label != nullptr && std::strcmp(it.label, label) == 0) {
+      return true;
+    }
+  }
+  return (it.flags & kInGame) != 0;
 }
 
 // a row hidden now: its Lab is off, or its mode's own switch (portSettingsPlaceHidden: never while the mode runs)
@@ -2255,6 +2382,20 @@ const std::string& haystack(const Item& it) {
 bool matches(const Item& it, const char* query) {
   static std::string sRaw, sFolded;
   static unsigned sQueryGen = 1;
+  {
+    // "changed" (or the menu language's word): the settings off their defaults (port/include/port/changed_settings.h),
+    // asked every time (a value, not the words, decides)
+    static std::string sAsked;
+    static bool sChanged;
+    if (sAsked != query) {
+      sAsked = query;
+      sChanged = portSettingsChangedQuery(query) != 0;
+    }
+    if (sChanged) {
+      const int* v = itemValue(portSettings(), it);
+      return v != nullptr && portSettingChanged(v);
+    }
+  }
   if (sRaw != query) {
     sRaw = query;
     sFolded = searchFold(sRaw);
@@ -2410,6 +2551,12 @@ void showNamed(const std::string& want) {
 
 } // namespace
 
+void portui::notePlaceHere(const char* name) {
+  if (name != nullptr) {
+    notePlace(std::string(name));
+  }
+}
+
 void portSettingsTabs(bool inGame) {
   PortSettings* s = portSettings();
   sTabsInGame = inGame;
@@ -2444,6 +2591,12 @@ void portSettingsTabs(bool inGame) {
       ImGui::SameLine();
       if (ImGui::Button(trl("Clear"))) {
         sSearch[0] = '\0';
+      }
+    } else {
+      // the settings off their defaults, as the search's "changed" (port/include/port/changed_settings.h)
+      portui::sameLineOrButton(portTrLabel("Changed##search_changed"));
+      if (ImGui::Button(portTrLabel("Changed##search_changed"))) {
+        std::snprintf(sSearch, sizeof(sSearch), "%s", portTr("changed"));
       }
     }
     ImGui::Spacing();
@@ -2909,6 +3062,29 @@ void portSettingsTabs(bool inGame) {
   if (SDL_getenv("TTYD_SETTINGS_TABS_LOG") != nullptr && !sTabsLogged[inGame]) { // tests: the page's tabs
     sTabsLogged[inGame] = true;
     const char* page = inGame ? "game's" : "launcher's";
+    // every row shown inside another's panel (portSettingsSetInside), and whether its holder is there to show it:
+    // "[settings] inside: <row> in <holder> (<tab>): shown", "hidden with its holder", or "HIDDEN" with why (a row
+    // with no way to it)
+    for (const Item* in : items) {
+      const char* holder = visible(s, *in, inGame) ? insideOf(*in) : nullptr;
+      if (holder == nullptr) {
+        continue;
+      }
+      const Item* h = nullptr;
+      for (const Item* c : items) {
+        if (c != in && c->label != nullptr && std::strcmp(c->label, holder) == 0 && sameTab(*c, *in)) {
+          h = c;
+          break;
+        }
+      }
+      const char* why = h == nullptr                       ? "HIDDEN (no holder)"
+                        : !visible(s, *h, inGame)          ? "hidden with its holder" // (by design: a mode's seed,
+                                                                                      // Remake rules' own under Custom)
+                        : !onPage(s, *h, inGame) && insideOf(*h) == nullptr ? "HIDDEN (holder not a row)"
+                                                                            : "shown";
+      std::fprintf(stdout, "[settings] inside: %s in %s (%s): %s\n", in->label, holder, in->tab != nullptr ? in->tab : "-",
+                   why);
+    }
     std::string list;
     for (const std::string& tab : tabs) {
       list += (list.empty() ? "" : ", ") + tab;
@@ -2997,13 +3173,13 @@ void portSettingsTabs(bool inGame) {
 }
 
 // --settings-layout-check (the build runs it after linking, CMakeLists.txt): every control, the page's own and
-// the features', has its place in settings_layout.cpp; no Settings tab has more than 6 pages; no page of a
+// the features', has its place in settings_layout.cpp; no Settings tab has more than 6 pages (Games and mods 7: a page a game); no page of a
 // Settings tab or of the Modes tab has more than 8 rows that are not inside another row's panel (counted as
 // declared: every row at once, whatever is hidden now; the two rows the Start menu's Settings home shows itself
 // are not counted). Each offender is named on stderr. Returns how many. (tools/port/gen_settings_layout3.py
 // does the same sums from the sources, without a build.)
 extern "C" int portSettingsLayoutCheck(void) {
-  constexpr int kMaxPages = 6, kMaxRows = 8;
+  constexpr int kMaxPages = 6, kMaxPagesGames = 7, kMaxRows = 8;
   int bad = 0;
   struct Page {
     std::string tab, page;
@@ -3044,8 +3220,10 @@ extern "C" int portSettingsLayoutCheck(void) {
   for (int i = 0; i < n; i++) {
     const char* names[32];
     const int count = portSettingsTabPages(tabs[i], names, 32);
-    if (portSettingsTabKind(tabs[i]) != 0 && count > kMaxPages) {
-      std::fprintf(stderr, "settings: the %s tab has %d pages (at most %d)\n", tabs[i], count, kMaxPages);
+    // (Games and mods: a page per game, Paper Mario 64's two, so 7; its names short enough for one strip)
+    const int most = std::strcmp(tabs[i], "Games and mods") == 0 ? kMaxPagesGames : kMaxPages;
+    if (portSettingsTabKind(tabs[i]) != 0 && count > most) {
+      std::fprintf(stderr, "settings: the %s tab has %d pages (at most %d)\n", tabs[i], count, most);
       bad++;
     }
   }
@@ -3306,6 +3484,7 @@ extern "C" void portSettingsAddSection(const char* tab, const char* label, const
                 portTr(portSettingsShownAs(self.label) != nullptr ? portSettingsShownAs(self.label) : self.label);
             if (foldTab(self)) { // (a mode: one row that opens its panel, the markers beside its name)
               const bool open = foldRow("##panel", self.label, name, true);
+              notePlace(self.label); // (tests: "srow:NAME", the fold's own row)
               const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
               float x = min.x + ImGui::GetTreeNodeToLabelSpacing() + ImGui::GetStyle().FramePadding.x +
                         ImGui::CalcTextSize(name).x + gap;
@@ -3422,6 +3601,21 @@ extern "C" void portSettingsToggle(void) {
   setOpen(!sOpen);
 }
 
+extern "C" int portLuaConsoleFocused(void); // lua_console.cpp
+
+// the touch controls' B over the page (port/touch/touch_overlay.cpp): back out of the page as a controller's B does
+// (an open list or question, a binding being caught, the Lua console: theirs, nothing closed); 1 when it closed
+extern "C" int portSettingsPageBack(void) {
+  if (!sOpen || portBindingsCapturing() || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup) ||
+      portLuaConsoleFocused()) {
+    return 0;
+  }
+  setOpen(false);
+  std::printf("[settings] page closed by the touch controls' B\n");
+  std::fflush(stdout);
+  return 1;
+}
+
 // the settings page is up (posters that hide under it: port/ui_kit.h posters have no pageOpen argument)
 extern "C" int portSettingsIsOpen(void) { return sOpen ? 1 : 0; }
 
@@ -3436,6 +3630,20 @@ extern "C" int portSettingsPageIsOpen(void) {
 extern "C" void portSettingsOpenAt(const char* tab) {
   sOpenAt = tab != nullptr ? tab : "";
   setOpen(true);
+}
+
+// a section's fold (a Modes panel) open on the page from now on: the Start menu's "On the full page" row opens the
+// page on what it named, not on its folded heading
+extern "C" void portSettingsOpenFold(const char* label) {
+  if (label == nullptr || label[0] == '\0') {
+    return;
+  }
+  std::vector<std::string>& l = foldOpenList();
+  if (std::find(l.begin(), l.end(), std::string(label)) == l.end()) {
+    l.push_back(label);
+    std::fprintf(stdout, "[settings] panel opened: %s (from the Start menu)\n", label);
+    std::fflush(stdout);
+  }
 }
 
 // the launcher's Settings tab: the page shows that tab when it next draws (not opened over the game); the
@@ -3799,6 +4007,9 @@ extern "C" void portSettingsDraw(void) {
 #endif
   }
   if (!sOpen) {
+    if (sWasOpen) {
+      portSettingsSaveSoon(); // (the page closed: settings.txt looked at the next frame, not up to a second later)
+    }
     sWasOpen = false;
     return;
   }
@@ -3909,13 +4120,20 @@ const PauseField kPauseFields[] = {
      &PortSettings::fps, nullptr, kCorners, 5},
     {"Graphics", "Wait for graphics to load", "New things wait for their graphics instead of popping in.", 0, 0,
      &PortSettings::noPopIn},
-    {"Graphics", "Anti-aliasing (4x MSAA)", "Smooths jagged edges; costs a little graphics card time.", 0, 0,
+    {"Graphics", "Anti-aliasing", "Smooths jagged edges (4x MSAA); costs a little graphics card time.", 0, 0,
      &PortSettings::msaa},
 #if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
     {"Display", "Keep clear of the notch",
      "Keeps the picture and buttons away from the notch, camera cutout and rounded corners.", 0, 0,
      &PortSettings::safeArea},
+    // (a phone's Orientation in the game's own menu too, as on the full page)
+    {"Display", "Orientation", "Held upright, the picture is at the top and the controls below it.", 0, 1,
+     &PortSettings::orientation, nullptr, kOrientations, 3},
 #endif
+    {"Gameplay", "Skip the intro",
+     "The logos go by quickly and the story opening is skipped (it still plays from the title screen if left "
+     "alone).",
+     0, 0, &PortSettings::skipIntro},
     {"Audio", "Volume", "Everything's volume.", 0, 2, &PortSettings::volume, nullptr, nullptr, 0, 0, 100, 5, "%d%%"},
     {"Audio", "Music", "The music's volume.", 0, 2, nullptr, "music_volume", nullptr, 0, 0, 100, 5, "%d%%"},
     {"Audio", "Sound effects", "Everything that isn't music or ambience.", 0, 2, nullptr, "sfx_volume", nullptr, 0, 0,
@@ -3943,7 +4161,7 @@ const PauseField kPauseFields[] = {
 #endif
     {"Gameplay", "Text speed", "How fast the game's text appears.", 0, 1, &PortSettings::textSpeed, nullptr,
      kTextSpeeds, 4},
-    {"Accessibility", "Action Command cue", "A ring shows when to press {A} in battle.", 0, 1, &PortSettings::acCue, nullptr,
+    {"Accessibility", "Action command cue", "A ring shows when to press {A} in battle.", 0, 1, &PortSettings::acCue, nullptr,
      kCues, kCueCount},
     {"Gameplay", "Fast-forward speed", "How fast the game runs while fast-forwarding ({FF}, or >> on screen).", 0, 2,
      &PortSettings::ffSpeed, nullptr, nullptr, 0, 2, 8, 1, "%dx"},
@@ -4124,7 +4342,7 @@ const bool sLabsAdded = [] {
       modeSwitch |= std::strcmp(portModeAt(m)->key, l->key) == 0;
     }
     if (l->optIn && !modeSwitch && !portLabStashed(l->id)) { // (a stashed one has no switch: labs.h)
-      portSettingsDeclare(l->key, 0, 0, 1);
+      portSettingsDeclare(l->key, l->on, 0, 1);
       portSettingsAddToggle(PORT_EXPERIMENTAL_TAB, l->name, l->note, l->flags, l->key, l->keywords);
     }
   }

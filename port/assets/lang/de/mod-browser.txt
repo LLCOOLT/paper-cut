@@ -66,8 +66,8 @@ Aktualisiert am %s
 For %s
 Für %s
 
-Browse (Experimental)
-Durchsuchen (Experimentell)
+Browse
+Durchsuchen
 
 a mod
 ein Mod

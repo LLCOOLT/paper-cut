@@ -22,6 +22,21 @@ This file: Paper Cut's open world, seed %s
 A partner who joins Mario's party.
 Напарник, который присоединяется к отряду Марио.
 
+10 Coins
+10 монет
+
+Ten coins for Mario's wallet.
+Десять монет для Марио.
+
+%s Pack
+Набор: %s
+
+The Courage Shells Plenn T. asked for.
+То, что просил хозяин лавки.
+
+The Battle Trunks Jolene asked for.
+То, что просила Jolene.
+
 Paper Mode
 Режим бумаги
 

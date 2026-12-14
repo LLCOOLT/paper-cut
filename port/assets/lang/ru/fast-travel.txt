@@ -37,6 +37,9 @@ Not while the timer runs.
 The doors have shut behind Mario.
 Двери за Марио закрылись.
 
+Not now: the story keeps Mario in this area.
+Не сейчас: по сюжету Марио не может покинуть эти места.
+
 No way in known yet: walk through one first.
 Вход пока неизвестен: сначала пройди через него.
 

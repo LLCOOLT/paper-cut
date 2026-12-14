@@ -71,6 +71,30 @@ int portUiWheelTake(void) {
 
 const char* portUiClickValue(void) { return sValue; }
 
+/* a label's part after its "###" names the queued click: as a whole, its English text (up to its "##") or its id
+   (after its last "##") */
+static int sameName(const char* ids, const char* head, size_t nameLen) {
+    const char* at = strstr(ids, "##");
+    const char* last = ids;
+    const char* p;
+    if (strlen(ids) == nameLen && strncmp(ids, head, nameLen) == 0) {
+        return 1;
+    }
+    if (at == NULL) {
+        return 0;
+    }
+    if ((size_t)(at - ids) == nameLen && strncmp(ids, head, nameLen) == 0) {
+        return 1;
+    }
+    for (p = at; p != NULL; p = strstr(p + 2, "##")) {
+        last = p + 2;
+    }
+    while (*last == '#') {
+        last++;
+    }
+    return strlen(last) == nameLen && strncmp(last, head, nameLen) == 0;
+}
+
 int portUiClickTake(const char* label) {
     const char *head, *eq, *ids;
     size_t nameLen, shownLen;
@@ -84,10 +108,9 @@ int portUiClickTake(const char* label) {
     ids = strstr(label, "##");
     shownLen = ids != NULL ? (size_t)(ids - label) : strlen(label);
     while (ids != NULL && *ids == '#') {
-        ids++; /* (portTrLabel's "###": the id, or the English text of a label that had none) */
+        ids++; /* (portTrLabel's "###": the English label, "Watch##turnreplay" or "Watch"; or a label's own id) */
     }
-    if (!((ids != NULL && strlen(ids) == nameLen && strncmp(ids, head, nameLen) == 0) ||
-          (shownLen == nameLen && strncmp(label, head, nameLen) == 0))) {
+    if (!((ids != NULL && sameName(ids, head, nameLen)) || (shownLen == nameLen && strncmp(label, head, nameLen) == 0))) {
         return 0;
     }
     snprintf(sValue, sizeof(sValue), "%s", eq != NULL ? eq + 1 : "");

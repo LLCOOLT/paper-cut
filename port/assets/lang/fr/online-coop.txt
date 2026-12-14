@@ -29,3 +29,4 @@ Connexion à la partie de %s...
 
 %s went to another room: close the menu to follow.
 %s est allé dans une autre pièce : ferme le menu pour suivre.
+

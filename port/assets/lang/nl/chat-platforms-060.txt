@@ -99,3 +99,12 @@ Verbinden met je Social Stream Ninja-sessie...
 
 Reading your Social Stream Ninja session's chat.
 De chat van je Social Stream Ninja-sessie wordt gelezen.
+
+Kick's chat server didn't answer (%s)
+De chatserver van Kick antwoordt niet (%s)
+
+Kick's chat server turned the connection away (Kick may have changed its chat)
+De chatserver van Kick weigerde de verbinding (Kick heeft zijn chat misschien veranderd)
+
+Connected to Social Stream Ninja; waiting for chat (Send chat messages to API server must be on)
+Verbonden met Social Stream Ninja; wachten op chat (Send chat messages to API server moet aan staan)

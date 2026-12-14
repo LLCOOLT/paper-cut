@@ -66,8 +66,8 @@ Bijgewerkt op %s
 For %s
 Voor %s
 
-Browse (Experimental)
-Bladeren (Experimenteel)
+Browse
+Bladeren
 
 a mod
 een mod

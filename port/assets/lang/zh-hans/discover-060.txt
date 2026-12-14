@@ -53,8 +53,8 @@ Needs a few places visited.
 More rooms can join the Journal map's Special places: Settings, Helpers, Travel and maps.
 更多房间可加入旅行记录地图的特殊地点：设置，辅助，旅行与地图。
 
-%d new things to try: Settings, General, Things to try.
-%d 项新内容可尝试：设置，常规，可尝试。
+%d new things to try: Settings > General > Things to try.
+%d 项新内容可尝试：设置 > 常规 > 可尝试。
 
 Paper Cut's features you haven't tried yet, each with where it is. A row's A goes there.
 你还没试过的 Paper Cut 功能，并标明所在位置。在某一行按 A 即可前往。

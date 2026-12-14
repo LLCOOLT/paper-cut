@@ -204,3 +204,12 @@ Dojo: choose Defend and the dummy attacks. Run Away to leave.
 
 Dojo: the dummy never attacks. Run Away to leave.
 道场：假人从不攻击。选择逃跑即可离开。
+
+Practise
+练习
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+还没见过任何头目的招式：交手过的头目的招式会记在其防御笔记里，可在此练习。
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+在专属舞台上的专属战斗：头目不会倒下，只会使出这一招。后续形态的招式要等该形态出现后才会出现。

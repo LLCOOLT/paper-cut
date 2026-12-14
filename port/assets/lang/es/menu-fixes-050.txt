@@ -36,6 +36,9 @@ Es %s, que el port no ejecuta.
 This isn't a disc image of Paper Mario: The Thousand-Year Door that can be read.
 Esto no es una imagen de disco legible de Paper Mario: La Puerta Milenaria.
 
+90 Hz
+90 Hz
+
 120 Hz
 120 Hz
 

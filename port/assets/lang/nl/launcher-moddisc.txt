@@ -1,10 +1,10 @@
-# A modded disc on the launcher's Play tab (port/settings/launcher_ui.cpp: its gameplay changes don't run), in Nederlands: an English line, then its translation, then a blank line.
+# A modded disc on the launcher's Play tab (port/settings/launcher_ui.cpp: its code changes don't run), in Nederlands: an English line, then its translation, then a blank line.
 
-This disc is modded. Its gameplay changes can't run in Paper Cut; its text, art, music and maps can.
-Deze disc is gemod. De gameplaywijzigingen werken niet in Paper Cut; de tekst, graphics, muziek en kaarten wel.
+This disc is modded. Its text, art, music and maps play, but its code changes don't run.
+Deze disc is gemod. De tekst, graphics, muziek en kaarten werken, maar de codewijzigingen niet.
 
-Make it a mod: keeps those as a mod for your own disc. Play anyway: plays this disc as it is. Either way, the gameplay changes stay out.
-Maak er een mod van: houdt die als mod voor je eigen disc. Toch spelen: speelt deze disc zoals hij is. Hoe dan ook blijven de gameplaywijzigingen buiten.
+Make it a mod: keeps its files and brings in its data changes (enemy stats, items, shops, scripts) and the code tweaks Paper Cut knows; what can't apply is listed on the mod's card. Play anyway: plays this disc's files, not its code changes.
+Maak er een mod van: houdt de bestanden en neemt de datawijzigingen over (vijandwaarden, items, winkels, scripts) en de codeaanpassingen die Paper Cut kent; wat niet kan staat op de kaart van de mod. Toch spelen: speelt de bestanden van deze disc, niet de codewijzigingen.
 
 Make it a mod
 Maak er een mod van

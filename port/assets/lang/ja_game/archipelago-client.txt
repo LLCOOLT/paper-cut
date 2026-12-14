@@ -41,3 +41,7 @@ Disconnected.
 
 Type the server and your slot first.
 さきに　サーバーと　スロットを　いれてね
+
+Found %s (Paper Mario 64).
+%sを　みつけた（ペーパーマリオ６４）
+

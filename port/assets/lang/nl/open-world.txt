@@ -22,6 +22,21 @@ Dit bestand: de open wereld van Paper Cut, seed %s
 A partner who joins Mario's party.
 Een partner die zich bij Mario's team aansluit.
 
+10 Coins
+10 munten
+
+Ten coins for Mario's wallet.
+Tien munten voor Mario.
+
+%s Pack
+%s-pakket
+
+The Courage Shells Plenn T. asked for.
+Wat de winkelier voor zijn klus vroeg.
+
+The Battle Trunks Jolene asked for.
+Wat Jolene voor haar klus vroeg.
+
 Paper Mode
 Paper Mode
 

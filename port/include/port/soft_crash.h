@@ -51,6 +51,8 @@ long long portFlightEndedAt(void);
 
 /* crash_pc.c: this run's last log lines, oldest first, a line each; the length written */
 size_t portCrashLogTail(char* out, size_t size);
+/* crash_pc.c: the same lines' longer ring (the last 2000), for a report file (report_kit.cpp); the length written */
+size_t portCrashLogKeep(char* out, size_t size);
 
 #ifdef __cplusplus
 }

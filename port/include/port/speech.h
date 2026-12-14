@@ -31,6 +31,15 @@ extern int gPortMsgWindowsHidden;
 /* win_root.c, pause_settings_aurora.c: a menu's help line (the game's text,
  * or the port's English), read when it changes */
 void portSpeechMenu(const char* text);
+/* the next portSpeechMenu line is said even when it is the one said last (battle_seq_command.c: a target select
+ * opened again on the target it left, which a player coming back to it must hear again) */
+void portSpeechMenuAgain(void);
+/* text (the game's encoding) said now, cutting off what was being said, whether Read text aloud is on or not: a
+ * reading the player asked for (Find your way by sound's "Where am I?", port/include/port/sound_guide.h). Aurora
+ * builds only (port/settings/features/speech.cpp). */
+void portSpeechSay(const char* text);
+/* the voice is still saying what it was given (Pages that turn themselves wait for it; 0 on headless) */
+int portSpeechBusy(void);
 
 #ifdef __cplusplus
 }

@@ -36,6 +36,9 @@ Non mentre il tempo scorre.
 The doors have shut behind Mario.
 Le porte si sono chiuse dietro Mario.
 
+Not now: the story keeps Mario in this area.
+Non ora: la storia trattiene Mario in questa zona.
+
 No way in known yet: walk through one first.
 Nessun ingresso noto: prima passane uno a piedi.
 

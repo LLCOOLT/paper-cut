@@ -12,14 +12,14 @@ Klick: setzen oder wählen. Leertaste: setzen. N: nächste Art. [ / ]: wählen. 
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 Klick: setzen oder wählen. Ziehen: verschieben. Rechts ziehen: umsehen. WASD: fliegen. N: nächste Art. Tab: Probespielen. Esc: speichern und schließen. F1: alle Tasten.
 
-{ok}: place. {north}: next kind. LB / RB: pick. LB+RB: move it here. Back: test play. Start: the panel. {back}: save and close.
-{ok}: setzen. {north}: nächste Art. LB / RB: wählen. LB+RB: hierher verschieben. Back: Probespielen. Start: das Panel. {back}: speichern und schließen.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. {LB}+{RB}: move it here. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: setzen. {north}: nächste Art. {LB} / {RB}: wählen. {LB}+{RB}: hierher verschieben. {VIEW}: Probespielen. {MENU}: das Panel. {back}: speichern und schließen.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly. Help: every control.
 Tippen: setzen oder wählen. Ein Ding ziehen: verschieben. Den Raum ziehen: umsehen. Zwei Finger: fliegen. Hilfe: alle Bedienungen.
 
-{ok}: place. {north}: next kind. LB / RB: pick. D-pad: nudge. R3: turn. L3: on the floor. LB+RB: move it here. {third}: take away. LB+{east} / LB+{north}: undo / redo. Back: test play. Start: the panel. {back}: save and close.
-{ok}: setzen. {north}: nächste Art. LB / RB: wählen. Steuerkreuz: schieben. R3: drehen. L3: auf den Boden. LB+RB: hierher verschieben. {third}: entfernen. LB+{east} / LB+{north}: rückgängig / wiederholen. Back: Probespielen. Start: das Panel. {back}: speichern und schließen.
+{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. {third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.
+{ok}: setzen. {north}: nächste Art. {LB} / {RB}: wählen. Steuerkreuz: schieben. R3: drehen. L3: auf den Boden. {LB}+{RB}: hierher verschieben. {third}: entfernen. {LB}+{east} / {LB}+{north}: rückgängig / wiederholen. {VIEW}: Probespielen. {MENU}: das Panel. {back}: speichern und schließen.
 
 Tap: place or pick. Drag a thing: move it. Drag the room: look. Two fingers: fly (pinch: forward and back). The panel's buttons do the rest.
 Tippen: setzen oder wählen. Ein Ding ziehen: verschieben. Den Raum ziehen: umsehen. Zwei Finger: fliegen (spreizen: vor und zurück). Den Rest machen die Tasten des Panels.

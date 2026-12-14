@@ -204,3 +204,12 @@ Dojo: wybierz Defend, a manekin zaatakuje. Użyj Run Away, by wyjść.
 
 Dojo: the dummy never attacks. Run Away to leave.
 Dojo: manekin nigdy nie atakuje. Użyj Run Away, by wyjść.
+
+Practise
+Trening
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+Nie widziano jeszcze ataku bossa: ataki bossa, z którym walczyłeś, z jego Notatek o blokach, można tu ćwiczyć.
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+Osobna walka na osobnej scenie: boss nigdy nie pada i wykonuje tylko ten atak. Atak późniejszej formy czeka, aż ta forma się pojawi.

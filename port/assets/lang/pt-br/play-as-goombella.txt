@@ -1,7 +1,0 @@
-# play-as-goombella: Paper Cut's own menus in Português do Brasil (see ../pt-br.txt)
-
-Change how Goombella, her partners and the status bar look.
-Muda o visual da Goombella, dos parceiros dela e da barra de status.
-
-This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.
-Esta roupa não serve na Goombella, então ela não a usa. Esquerda e direita: as que servem.

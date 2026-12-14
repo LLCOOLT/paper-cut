@@ -6,8 +6,8 @@
 // the Pictures folder's Paper Cut; the Journal's Photos show them). Only in the
 // field or a battle, and not online (port/include/port/view.h).
 //
-//   left stick / WASD, arrows   turn round Mario, up and down
-//   right stick / R, F          in and out
+//   left stick / its keys       turn round Mario, up and down (WASD, arrows by default)
+//   right stick / its keys, X Y in and out (R, F by default)
 //   A / Enter                   a picture
 //   X / 1                       the next filter
 //   LB / 2                      depth of field: off, soft, strong (sharp round Mario)
@@ -263,12 +263,15 @@ void tick(int pageOpen) {
   sPhoto.last = now;
   if (!pageOpen) {
     SDL_Gamepad* p = pad();
-    const bool* keys = SDL_GetKeyboardState(nullptr);
     float x = stick(p, SDL_GAMEPAD_AXIS_LEFTX), y = -stick(p, SDL_GAMEPAD_AXIS_LEFTY),
           z = -stick(p, SDL_GAMEPAD_AXIS_RIGHTY);
-    x += float(keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT]) - float(keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT]);
-    y += float(keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP]) - float(keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN]);
-    z += float(keys[SDL_SCANCODE_R]) - float(keys[SDL_SCANCODE_F]);
+    // the keys as the player bound them: the stick's turn and tilt (WASD and the arrows by default); in and out the
+    // C-stick's keys (the help's {CSTICK}) and the game's X and Y (R and F by default); never those keys by name
+    auto held = [](int row) { return portBindingsGameRowKeyHeld(row) != 0 ? 1.f : 0.f; };
+    x += held(PORT_GAME_ROW_STICK_RIGHT) - held(PORT_GAME_ROW_STICK_LEFT);
+    y += held(PORT_GAME_ROW_STICK_UP) - held(PORT_GAME_ROW_STICK_DOWN);
+    z += std::clamp(held(PORT_GAME_ROW_CSTICK_UP) + held(PORT_GAME_ROW_X), 0.f, 1.f) -
+         std::clamp(held(PORT_GAME_ROW_CSTICK_DOWN) + held(PORT_GAME_ROW_Y), 0.f, 1.f);
     x += sTouch.x;
     y += sTouch.y;
     z += sTouch.z;

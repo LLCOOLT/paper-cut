@@ -5,3 +5,6 @@ The Archipelago randomizer's data comes from the TTYD apworld, ArchipelagoTTYD, 
 
 Controller mappings are from SDL_GameControllerDB, by its contributors (zlib).
 Раскладки контроллеров взяты из SDL_GameControllerDB, авторы — её участники (zlib).
+
+The Paper Mario 64 partners' animations and some of their faces in the TTYD look are community-made art, used with the artists' permission.
+Анимации напарников Paper Mario 64 и некоторые их лица в стиле TTYD — работы сообщества, использованные с разрешения авторов.

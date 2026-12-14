@@ -313,8 +313,8 @@ Party games online are in Labs: switch them on there first.
 Passing the room is in Labs: switch it on there first.
 방 넘기기는 실험실에 있습니다: 먼저 거기서 켜세요.
 
-An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Battles.
-휴식과 보스가 있는 1000층까지의 끝없는 Pit. 켜려면: 모드 > 배틀.
+An endless Pit down to floor 1000, with rests and bosses on the way; once on: Modes > Runs.
+휴식과 보스가 있는 1000층까지의 끝없는 Pit. 켜려면: 모드 > 런.
 
 Every story boss remixed with new phases, in a rush of its own; once on: Modes > Battles.
 모든 스토리 보스를 새 페이즈로 리믹스해 연속으로. 켜려면: 모드 > 배틀.
@@ -342,24 +342,6 @@ Remaster graphics
 
 Sharper shadows, ambient occlusion, depth of field in scenes, each area's colours and a rim light.
 더 선명한 그림자, 앰비언트 오클루전, 장면의 피사계 심도, 지역별 색감과 림 라이트.
-
-Goombella as a Play as pick
-플레이 캐릭터로 Goombella
-
-Goombella can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Goombella이(가) 루이지, 피치, 쿠파처럼 마리오 대신 나설 수 있습니다. 켜려면: 플레이 캐릭터.
-
-Yoshi as a Play as pick
-플레이 캐릭터로 요시
-
-Yoshi can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-요시가 루이지, 피치, 쿠파처럼 마리오 대신 나설 수 있습니다. 켜려면: 플레이 캐릭터.
-
-Vivian as a Play as pick
-플레이 캐릭터로 Vivian
-
-Vivian can take Mario's place, as Luigi, Peach and Bowser do; once on: Play as.
-Vivian이(가) 루이지, 피치, 쿠파처럼 마리오 대신 나설 수 있습니다. 켜려면: 플레이 캐릭터.
 
 Tattle cards on the stage
 무대 위의 Tattle 카드

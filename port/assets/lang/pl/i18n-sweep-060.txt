@@ -60,14 +60,14 @@ Pokój Peach
 Peach's rooms in Special places
 Pokoje Peach w Miejscach specjalnych
 
-Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; once on: Helpers > Travel and maps.
-Pokoje Peach w X-Naut Fortress na liście Miejsc specjalnych mapy w Dzienniku, grasz jako Peach; po włączeniu: Ułatwienia > Podróże i mapy.
+Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
+Pokoje Peach w X-Naut Fortress na liście Miejsc specjalnych mapy w Dzienniku, grasz jako Peach; włączanie: Ułatwienia > Podróże i mapy.
 
 Peach's rooms: the door to the corridor leads back.
 Pokoje Peach: drzwi na korytarz prowadzą z powrotem.
 
-Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-Riverside Station i pomieszczenia, które pokazują tylko sceny fabuły, na liście Miejsc specjalnych mapy w Dzienniku; po włączeniu: Ułatwienia > Podróże i mapy.
+Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+Riverside Station i pomieszczenia, które pokazują tylko sceny fabuły, na liście Miejsc specjalnych mapy w Dzienniku; włączanie: Ułatwienia > Podróże i mapy.
 
 Saving the scene's textures...
 Zapisywanie tekstur sceny...

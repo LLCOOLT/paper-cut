@@ -1,6 +1,10 @@
 #ifndef PORT_AUDIO_MIX_H
 #define PORT_AUDIO_MIX_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* The settings page's music, sound effect and ambience volumes: the game
  * names the category of each sound as it starts it (pmario_sound.c, and
  * sound.c for streams, which start later); each of the sound's voices is
@@ -20,6 +24,20 @@ int salPcTagPeakTake(int tag);
 /* the same slot's loudness: an RMS level (0..32767) over the first 250 ms after it is first heard */
 int salPcTagRmsTake(int tag);
 int salPcTagRmsPeek(int tag); /* (the same so far, kept) */
+int salPcTagPeakPeek(int tag); /* (the loudest so far, kept) */
+/* The level scan (sfx_levels_pc.c): the mix held (salPcScanBegin/End, the game thread), one MusyX quantum made and
+ * heard by no one (salPcScanQuantum), the scan's tag's voices' sums of squares per 32-frame sub-frame of it (5;
+ * salPcScanTake), salPcScanTag(tag) on, (0) off */
+/* MusyX's volume curve (v 0..1: a voice's volume over 127) and its stereo pan's gains each side (pan 0..127, 64 the
+ * middle, about 0.71 each there) (hw_volconv.c): a sound playing in the game's place follows the game's */
+float salPcVolCurve(float v);
+void salPcPanGains(int pan, float* left, float* right);
+void salPcClearDepop(void); /* (hw_dspctrl.c: the de-pop sums cleared, the scan's voices' DC gone) */
+void salPcScanBegin(void);
+void salPcScanQuantum(void);
+void salPcScanEnd(void);
+void salPcScanTag(int tag);
+void salPcScanTake(double* sub);
 /* gain: 0-1 */
 void salPcSetCategoryGain(int cat, float gain);
 /* Music past the 32 kHz mixer (libs/musyx/src/musyx/runtime/hw_pc.c): with a 48 kHz output, each quantum's frames
@@ -29,6 +47,24 @@ void salPcSetCategoryGain(int cat, float gain);
 extern void (*salPcMix48Hook)(short* out, unsigned frames, int channels);
 int salPcAt48(void);
 int salPcMono(void);
+/* Tests ($TTYD_BUS_BALANCE=1, audio_mix_pc.c): each extra bus's own part of the mix (what it added to out, the
+ * frames before against after) and the whole mix's (hw_pc.c, "mix", after the game's Mono) logged as heard, a line
+ * a sound (or each second of one that goes on): "[bus-balance] NAME#n: left/right +0.0 dB (N ms)". The audio oracle
+ * rows read them; nothing changes in the mix. portBusBalanceRun: mix(out, frames), measured when on. */
+void portBusBalanceRun(const char* bus, void (*mix)(short* out, unsigned frames), short* out, unsigned frames);
+void portBusBalanceAdd(const char* bus, const short* before, const short* after, unsigned frames);
+/* the same for frames of channels (the front pair first) at rate (the music files' 48 kHz path, music_pc.c);
+ * portBusBalanceOn: the tests asked for the lines */
+void portBusBalanceAddAt(const char* bus, const short* before, const short* after, unsigned frames, int channels,
+                         int rate);
+int portBusBalanceOn(void);
+/* Music dips under voices (Audio > Volume, "Music dips", music_duck, on by default): while Read text aloud speaks
+ * or a partner voice plays, the music (the game's, the player's own files) eases down to about a third and comes
+ * back when the voice stops. portMusicDuckHold: the game thread asks for the dip for at least ms from now (asked
+ * again each frame while a voice speaks); portMusicDuckGain: the dip now, 1 none (the audio thread's, read by the
+ * mixers of music that isn't the game's: music_pc.c). Sound only: nothing the game reads changes. */
+void portMusicDuckHold(int ms);
+float portMusicDuckGain(void);
 /* A volume slider's 0-100 as a gain, on an audio taper (squared): 50% sounds
  * about half as loud, where a straight line barely changes until the bottom
  * of the slider (audio_mix_pc.c). 100% is 1, the game's own level. */
@@ -56,5 +92,9 @@ void portResamplerOut(const PortResampler* r, double frac, short* out);
  * *linearDb (may be NULL): how far the straight line would have been from it, dB below the sound, for the logs. */
 short* portResampleWave(const short* pcm, unsigned frames, unsigned loopStart, unsigned loopEnd, double speed,
                         unsigned* outFrames, unsigned* outLoopStart, unsigned* outLoopEnd, float* linearDb);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

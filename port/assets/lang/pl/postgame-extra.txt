@@ -1,8 +1,8 @@
 # DRAFT, review: pending. Machine-assisted Polish for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, pl/GLOSSARY.md).
 # More after the story (port/settings/features/postgame_extra.cpp, port/src/aurora/*_aurora.c)
 
-Once Bonetail has fallen, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump, and after the first the Whacka on Keelhaul Key never runs out of bumps.
-Gdy Bonetail padnie, Whacka czeka na dnie Pit of 100 Trials na własną walkę. Każda wygrana daje Whacka Bump, a po pierwszej Whacka na Keelhaul Key nigdy nie kończą się guzy.
+Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
+Gdy Bonetail padnie, a Whacka na Keelhaul Key odda swojego ostatniego guza, Whacka czeka na dnie Pit of 100 Trials na własną walkę. Każda wygrana daje Whacka Bump.
 
 Whacka has been beaten in the Pit on this file.
 Whacka został pokonany w Pit w tym pliku.
@@ -97,8 +97,8 @@ Ten plik ma Złoty Medal.
 Whacka in the Pit
 Whacka w Pit
 
-Once Bonetail has fallen, Whacka waits on the Pit of 100 Trials' 100th floor for a fight of his own; a Whacka Bump for each win. Not online.
-Gdy Bonetail padnie, Whacka czeka na 100. piętrze Pit of 100 Trials na własną walkę; Whacka Bump za każdą wygraną. Nie online.
+Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
+Gdy Bonetail padnie, a Whacka z Keelhaul Key odejdzie, Whacka czeka na 100. piętrze Pit of 100 Trials; Whacka Bump za każdą wygraną. Nie online.
 
 Gold Medal
 Złoty Medal
@@ -163,8 +163,8 @@ Muzyka zwykłych walk w tym miejscu, z własnych utworów walk z płyty. Wybór 
 Whacka
 Whacka
 
-That's Whacka! He came all the way down here?<p>Max HP is 150, Attack is 5, and Defence is 1.<p>He butts, he shakes the whole floor, and when he's hurt he snacks on his own bumps!<p>Hit him hard before he eats again, Mario!<k>
-To Whacka! Zszedł aż tutaj?<p>Maks. HP 150, Atak 5, Obrona 1.<p>Bodzie, trzęsie całym piętrem, a gdy jest ranny, podjada własne guzy!<p>Uderz go mocno, zanim znowu zje, Mario!<k>
+That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
+To Whacka! Zszedł aż tutaj?<p>Maks. HP 108, Atak 10, Obrona 1.<p>Bodzie, trzęsie całym piętrem, a raz na walkę podjada jeden z własnych guzów!<p>Uderz go mocno i skończ szybko, Mario!<k>
 
 Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
 Whacka! Zszedłeś aż na sam dół? Whacka szedł za guzami w skale.<p>Whacka jest tu na dole silny. Chcesz zobaczyć? Chcesz walczyć z Whacka?<o>

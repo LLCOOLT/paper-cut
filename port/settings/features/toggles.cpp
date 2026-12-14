@@ -1,5 +1,5 @@
-// Small options' controls (port/include/port/toggles.h): level sync on the
-// Gameplay tab, the fun toggles and chaos mode on the Modes tab, page-turn
+// Small options' controls (port/include/port/toggles.h): level sync and Smarter enemies (port/smart_foes.h) on
+// the Gameplay tab, the fun toggles and chaos mode on the Modes tab, page-turn
 // transitions on Display, battery saver on Graphics; and chaos mode's notice
 // over the picture (the game's window and font, port/ui_kit.h).
 #include "port/overlay_place.h"
@@ -37,6 +37,14 @@ const bool sAdded = [] {
                         kPlay, "level_sync", kLevelSync, 3,
                         "level sync scaling enemies scale post-game new game plus ng+ difficulty");
 
+  // Smarter enemies (port/smart_foes.h): a difficulty option, off by default; found through Things to try
+  portSettingsDeclare("smart_foes", 0, 0, 1);
+  portSettingsAddToggle("Gameplay", "Smarter enemies",
+                        "Enemies choose better: they go for the weaker of Mario and his partner, heal when they're "
+                        "low and save their best move for when it counts. Their HP and attack stay the same. Off in "
+                        "Console-accurate mode.",
+                        kPlay, "smart_foes", "smarter enemies ai foes target heal tactics difficulty hard");
+
   // the fun toggles
   portFunDeclare();
   portSettingsAddToggle("Modes", "Big heads", "Everyone's head drawn nearly twice as big.", 0, "fun_big_heads",
@@ -62,7 +70,7 @@ const bool sAdded = [] {
   static const char* const kPages[] = {"Fade (original)", "Pop-up book page", "Page turned over", "Folded paper"};
   portSettingsAddChoice("Display", "Room transitions",
                         "Doors, pipes and room changes turn the old room away like a page, with the game's own "
-                        "page animations, instead of fading to black.",
+                        "page animations, instead of fading to black. Accessibility > Calmer camera makes them fades.",
                         kPlay, "page_turn", kPages, 4, "page turn transition fade door pipe book fold paper wipe");
 
   // battery saver

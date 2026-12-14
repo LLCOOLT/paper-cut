@@ -9,9 +9,11 @@
 //   PCSET1:<base64url of "key=value;key=value...">
 #include "port/settings.h"
 #include "../settings_ui.h"
+#include "port/labs.h"
 #include "port/offscreen.h"
 #include "port/pause_forms.h"
 #include "port/tr.h"
+#include "../code_cards.h"
 #include "../device_keys.h"
 #include "../file_util.h"
 #include "../file_export.h"
@@ -265,6 +267,8 @@ void section(int inGame) {
     SDL_SetClipboardText(makeCode().c_str());
     sMessage = portTr("Code copied: paste it wherever you share it.");
   }
+  portui::sameLineOrButton(portTrLabel("Show as a picture"));
+  codecard::button("preset", makeCode); // (the code on a card with a QR code: code_cards.h)
 #if !defined(__ANDROID__) // (iOS: the system's export and document pickers, file_export.h and ios_app.m)
   portui::sameLineOrButton(portTrLabel("Save as a file..."));
   if (portui::button(portTrLabel("Save as a file..."))) {
@@ -308,7 +312,7 @@ void section(int inGame) {
 
 // The Start menu's form (port/include/port/pause_forms.h): the code copied, a copied one put in place
 int formRows(PortPauseRow* out, int max) {
-  if (max < 2) {
+  if (max < 3) {
     return 0;
   }
   out[0] = PortPauseRow{"Copy this setup's code", "Your settings as a code, copied to paste wherever you share it.",
@@ -316,7 +320,13 @@ int formRows(PortPauseRow* out, int max) {
   out[1] = PortPauseRow{"Put the copied code in place",
                         "Someone's preset code, copied: the settings that change the game put in place.", {}, {},
                         nullptr, 1, PORT_PAUSE_ROW_CONFIRM};
-  return 2;
+  if (portLabOn("code_pictures") == 0) {
+    return 2;
+  }
+  out[2] = portPauseRow("Show the code as a picture",
+                        "Your settings' code on a card with a QR code: scan it with a phone, or save the picture.",
+                        nullptr, 2, portExperimental("code_pictures") ? PORT_PAUSE_ROW_EXPERIMENTAL : 0u);
+  return 3;
 }
 
 const char* formAct(int id, int dir) {
@@ -326,6 +336,10 @@ const char* formAct(int id, int dir) {
   if (id == 0) {
     SDL_SetClipboardText(makeCode().c_str());
     return "Code copied: paste it wherever you share it.";
+  }
+  if (id == 2) {
+    codecard::openPage("Show the code as a picture", makeCode());
+    return nullptr;
   }
   std::string clip;
   if (char* text = SDL_GetClipboardText()) {

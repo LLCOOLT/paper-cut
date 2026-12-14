@@ -1,8 +1,0 @@
-# DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
-# Play as Goombella (port/src/aurora/wardrobe_aurora.c, docs/PLAY_AS.md), in Deutsch: an English line, then its translation, then a blank line.
-
-Change how Goombella, her partners and the status bar look.
-Goombella, 그 동료들, 상태 표시줄의 모습을 바꿉니다.
-
-This outfit doesn't fit Goombella, so she doesn't wear it. Left and right: the ones that do.
-이 옷은 Goombella에게 맞지 않아 입지 않습니다. 좌우: 맞는 옷.

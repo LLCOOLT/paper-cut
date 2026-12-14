@@ -55,11 +55,8 @@ Pick the folder Dolphin extracted (it has files and sys in it), or an RVZ or WIA
 Found %s: a plain disc image, which can't be used as it is.
 找到了 %s：普通的光盘镜像，无法直接使用。
 
-Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
-马力欧、路易吉、碧姬、酷霸王和 Mr. L：在“扮演”中选择一个
-
-With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
-Pixl 取代同伴的位置，每个 Pixl 使用该同伴的场景能力和招式。
+With the Pixls in the partners' places, each Pixl has abilities of its own. Its moves are set under Pixl moves.
+Pixl 取代同伴的位置，每个 Pixl 拥有自己的能力。招式在“Pixl招式”中设置。
 
 An RVZ or WIA file, or a folder named spm_disc, in one of these is listed above to link:
 以下任一位置中的 RVZ 或 WIA 文件，或名为 spm_disc 的文件夹，会出现在上方以供关联：
@@ -159,3 +156,14 @@ Remake maps
 
 This is a folder inside the remake's files. Pick the folder above it: the one with sound, ui, character and map in it.
 这是重制版文件中的一个子文件夹。请选择它的上一级文件夹：里面有 sound、ui、character 和 map 的那个。
+
+# Games and mods' second Paper Mario 64 page (settings_layout.cpp)
+PM64: foes and more
+PM64：敌人及更多
+
+# the Games and mods strip's short names (pause_settings_aurora.c kStripAs)
+Games
+游戏
+
+PM64 foes
+PM64 敌人

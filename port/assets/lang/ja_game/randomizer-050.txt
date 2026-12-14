@@ -97,3 +97,12 @@ Left and right choose a preset; {A} uses it (the seed stays).
 The seed and every choice in one text. {A}: type one in.
 シードと　すべての　せんたくを　一つの　もじれつに　{A}：入力する
 
+PM64 partners
+ＰＭ６４の　パートナー
+
+Eight filler items' places each hold a Paper Mario 64 partner, who joins once it is found.
+フィラーアイテム８つの　ばしょに　ペーパーマリオ６４の　パートナーが　いて　みつけると　なかまに　なります
+
+PM64 partners: eight places whose item is filler each hold one of the Paper Mario 64 partners, who joins once that place is found (the place still gives its item). Not in Paper Cut's open world.
+ＰＭ６４の　パートナー： フィラーアイテムの　ある　８つの　ばしょに　ペーパーマリオ６４の　パートナーが　いて　その　ばしょを　みつけると　なかまに　なります
+

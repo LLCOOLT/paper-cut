@@ -11,6 +11,7 @@
  * shown from 34 below its top to 16 above its bottom (its scissor box). */
 #include "manager/winmgr.h"
 #include "driver/camdrv.h"
+#include "driver/npcdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_party.h"
 #include "mario/mariost.h"
@@ -22,6 +23,7 @@
 #include "port/statesync.h"
 #include "port/replay.h"
 #include "port/companion_menu.h"
+#include "port/ss_kersti.h"
 #include "wide_x.h"
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
@@ -296,17 +298,29 @@ int portScriptKeysHeld(void) {
 }
 
 void portMenuScriptKeys(unsigned keys) {
-    static unsigned sLast;
+    /* (several scripts read the pad in a frame, each its own buttons: a held button's value comes back between
+       the others' every frame. So a line per value and layer state not said among the last few, not per change.) */
+    enum { SAID = 8 };
+    static unsigned sSaid[SAID];
+    static int sSaidNext;
     static int sLog = -1;
     const unsigned faces = keys & (PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_X | PAD_BUTTON_Y);
     if (sLog < 0) {
         sLog = getenv("TTYD_INPUT") != NULL;
     }
-    if (sLog && faces != 0 && faces != sLast) {
-        printf("[menuback] a script read the buttons 0x%x, the menu layer %s\n", faces, sLayerOn[0] ? "on" : "off");
-        fflush(stdout);
+    if (sLog && faces != 0) {
+        const unsigned key = faces | (sLayerOn[0] ? 0x80000000u : 0u);
+        int i, said = 0;
+        for (i = 0; i < SAID; i++) {
+            said |= sSaid[i] == key;
+        }
+        if (!said) {
+            sSaid[sSaidNext] = key;
+            sSaidNext = (sSaidNext + 1) % SAID;
+            printf("[menuback] a script read the buttons 0x%x, the menu layer %s\n", faces, sLayerOn[0] ? "on" : "off");
+            fflush(stdout);
+        }
     }
-    sLast = faces;
 }
 
 /* a click or tap carried into the Start menu tab it entered (portMenuCarry) */
@@ -337,6 +351,7 @@ void portMenuCarryStop(void) {
 static u32 sPointFrame = ~0u;
 static int sKind;
 static float sX, sY;
+static int sLectureClick; /* this frame: a click or tap while the badge lesson has the menu (portMenuLectureClick) */
 
 void portStartMenuFitIn(float* gx, float* gy); /* src/window/win_root.c */
 
@@ -356,6 +371,20 @@ int portMenuPoint(float* gx, float* gy) {
         sPointCarried = 0;
         if ((sCarry.frames > 0 || sCarry.click) && now - sCarry.at > sCarry.len) {
             portMenuCarryStop(); /* (a carry no menu read in time: never a click in a menu up later) */
+        }
+        sLectureClick = 0;
+        if (portWinLectureOn()) {
+            /* the badge lesson has the Start menu (port/include/port/menu_tap.h): its steps take their presses
+               alone; a click or a tap went where no press got out of (a page over the Badges list). The click
+               stands for the step's press instead (portMenuLectureClick: win_main.c, msgdrv.c) */
+            sLectureClick = sKind == 1;
+            if (sKind == 1 && getenv("TTYD_INPUT") != NULL) { /* scripted runs (tests) */
+                printf("[menu] a tap or click left alone: the badge lesson has the menu\n");
+                fflush(stdout);
+            }
+            sKind = 0;
+            sPointMouse = 0;
+            portMenuCarryStop();
         }
         if (sKind == 2 && sCarry.click) {
             /* (the mouse moved on a little while its click is carried in: the click where the mouse is now) */
@@ -407,8 +436,18 @@ int portMenuCarryingTap(void) {
     return !gPortCompanionMenu && sPointCarried && !sCarry.click && !sPointMouse;
 }
 
+int portMenuLectureClick(void) {
+    float gx, gy;
+    (void)portMenuPoint(&gx, &gy); /* (this frame's pointer read: sLectureClick) */
+    return sLectureClick && sPointFrame == VIGetRetraceCount(); /* (the companion menu's frames: none) */
+}
+
 int portMenuClicked(void) {
     float gx, gy;
+    if (portWinLectureOn()) {
+        /* the badge lesson: a click is its text's A while A is what it asks for (as a pad's A reaches both) */
+        return portMenuLectureClick() && portWinLectureClickIsA();
+    }
     return portMenuPoint(&gx, &gy) == 1;
 }
 
@@ -444,7 +483,7 @@ int portMenuPickRow(int n, const float* rowY, float x0, float x1, float y0, floa
 }
 
 int portMenuTapPeek(float* gx, float* gy) {
-    if (gPortCompanionMenu) {
+    if (gPortCompanionMenu || portWinLectureOn()) { /* (the badge lesson: portMenuPoint) */
         return 0;
     }
     if (__atomic_load_n(&sTapPending, __ATOMIC_ACQUIRE) != 1 || VIGetRetraceCount() - sTapFrame > 10) {
@@ -545,7 +584,7 @@ int portMenuTapInZone(float nx, float ny) {
 
 /* the presses asked for, applied over the pad's read: B held 2 frames, or
  * the stick tilted 2 frames, then 2 frames of nothing, so each is a new press */
-static volatile int sBackPending, sWheelPending, sStartPending, sAbilityPending, sFieldClickPending;
+static volatile int sBackPending, sWheelPending, sStartPending, sAbilityPending, sTalkPending, sFieldClickPending;
 static volatile int sSwipePending, sDragTaken; /* (a panel's sideways swipe: portMenuSwipe) */
 static volatile float sFieldClickX, sFieldClickY; /* (the click on the picture, 0-1: portMenuFieldClick) */
 static int sHold, sStick, sStickX;
@@ -642,16 +681,48 @@ int portFieldPartnerScreen(float* gx, float* gy) {
     return 1;
 }
 
-int portFieldPartnerAt(float nx, float ny) {
-    float x, feet, top, half;
+static int inFieldBox(float nx, float ny, float x, float feet, float top) {
     const float gx = (nx - 0.5f) * 608.0f * portWidescreenEdgeScale();
     const float gy = (0.5f - ny) * 480.0f;
+    float half = (top - feet) * 0.5f;
+    if (half < 22.0f) {
+        half = 22.0f;
+    }
+    return fabsf(gx - x) <= half && gy >= feet - 10.0f && gy <= top + 10.0f;
+}
+
+int portFieldPartnerAt(float nx, float ny) {
+    float x, feet, top;
     if (!fieldPartnerBox(&x, &feet, &top)) {
         return 0;
     }
-    half = (top - feet) * 0.5f;
-    half = half < 22.0f ? 22.0f : half;
-    return fabsf(gx - x) <= half && gy >= feet - 10.0f && gy <= top + 10.0f;
+    return inFieldBox(nx, ny, x, feet, top);
+}
+
+/* the friendly NPC Mario can talk to now on the picture: its middle's x, its feet's and top's y (the game's 2D units) */
+static int fieldTalkNpcBox(float* x, float* feet, float* top) {
+    const NpcEntry* npc;
+    Vec at;
+    float tx;
+    if (gp == NULL || gp->inBattle || gp->currentMapName[0] == '\0' || marioGetPtr() == NULL ||
+        portMenuOpen() || portMenuBackOpen() || (npc = fbatNpcTalkCheck()) == NULL ||
+        (npc->flags & (NPC_FLAG_HIDDEN | NPC_FLAG_NO_DISPLAY))) {
+        return 0;
+    }
+    at = npc->position;
+    if (!fieldProject(&at, x, feet)) {
+        return 0;
+    }
+    at.y += (npc->height > 20.0f ? npc->height : 20.0f) * 1.2f;
+    return fieldProject(&at, &tx, top);
+}
+
+int portFieldTalkNpcAt(float nx, float ny) {
+    float x, feet, top;
+    if (!fieldTalkNpcBox(&x, &feet, &top)) {
+        return 0;
+    }
+    return inFieldBox(nx, ny, x, feet, top);
 }
 
 void portMenuFieldClick(float nx, float ny) {
@@ -769,7 +840,7 @@ void portMenuApplyPad(PADStatus* pad) {
         }
     }
     if (sFieldClickPending) {
-        /* (here, on the game's thread: where the partner is drawn now) */
+        /* (here, on the game's thread: where the partner and talkable NPC are drawn now) */
         sFieldClickPending = 0;
         if (portFieldPartnerAt(sFieldClickX, sFieldClickY)) {
             sAbilityPending = 1;
@@ -777,6 +848,14 @@ void portMenuApplyPad(PADStatus* pad) {
                 printf("[menu] a click on the partner in the field: its ability (X)\n");
                 fflush(stdout);
             }
+        } else if (portFieldTalkNpcAt(sFieldClickX, sFieldClickY)) {
+            sTalkPending = 1;
+            if (getenv("TTYD_INPUT") != NULL) { /* scripted runs (tests) */
+                printf("[menu] a click on a talkable NPC in the field: talk (A)\n");
+                fflush(stdout);
+            }
+        } else if (portSsKerstiAt(sFieldClickX, sFieldClickY)) {
+            portSsKerstiAsk(PORT_KERSTI_BY_MOUSE); /* (a click on Kersti: her question, ss_kersti_pc.c) */
         }
     }
     if (sHold == 0) {
@@ -786,6 +865,11 @@ void portMenuApplyPad(PADStatus* pad) {
             sStick = 0;
             sHold = 8; /* (X held 6 reads: a press every partner's ability takes, Yoshi's mount too) */
             sHoldButton = PAD_BUTTON_X;
+        } else if (sTalkPending) {
+            sTalkPending = 0;
+            sStick = 0;
+            sHold = 4; /* (A held 2 reads: a single press, as a controller's A) */
+            sHoldButton = PAD_BUTTON_A;
         } else if (sBackPending) {
             sBackPending = 0;
             sWheelPending = 0;
@@ -829,6 +913,10 @@ void portMenuApplyPad(PADStatus* pad) {
         } else if (sHoldButton == PAD_BUTTON_X) {
             pad[0].button |= PAD_BUTTON_X; /* (the mouse's partner ability: the game's X) */
             sInjected = PAD_BUTTON_X;
+        } else if (sHoldButton == PAD_BUTTON_A) {
+            pad[0].button |= PAD_BUTTON_A; /* (the mouse's NPC talk: the game's A) */
+            pad[0].analogA = 255;
+            sInjected = PAD_BUTTON_A;
         } else {
             pad[0].button |= PAD_BUTTON_B;
             pad[0].analogB = 255;

@@ -30,3 +30,4 @@ Dołączanie do gry %s...
 
 %s went to another room: close the menu to follow.
 %s przeszedł do innego pokoju: zamknij menu, aby podążyć.
+

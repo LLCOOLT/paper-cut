@@ -13,6 +13,7 @@
 #include <aurora/texture.hpp>
 #include <dolphin/pad.h>
 
+#include "port/bindings.h"
 #include "port/button_markup.h"
 #include "port/menu_buttons.h"
 #include "port/settings.h"
@@ -136,6 +137,20 @@ int testType(unsigned port, GlyphStyle* out) {
 }
 
 // the style to draw now, or false: the game's own pictures
+// RecompLauncher's word for the player's controller ($RECOMPLAUNCHER_PAD: xbox or playstation, its {pad})
+bool launcherPad(GlyphStyle* out) {
+  const char* pad = SDL_getenv("RECOMPLAUNCHER_PAD");
+  if (pad != nullptr && std::strcmp(pad, "xbox") == 0) {
+    *out = GlyphStyle::Xbox;
+    return true;
+  }
+  if (pad != nullptr && std::strcmp(pad, "playstation") == 0) {
+    *out = GlyphStyle::PlayStation;
+    return true;
+  }
+  return false;
+}
+
 bool wantedStyle(GlyphStyle* out) {
   int c = *sChoice;
   if (c == kAuto) {
@@ -147,7 +162,18 @@ bool wantedStyle(GlyphStyle* out) {
     }
     if (sLastInput == 2 || (sLastInput == 0 && havePad())) {
       *out = sPadSeen ? sPadStyle : glyphStyleOfPort(0);
+      if (*out == GlyphStyle::Generic) {
+        launcherPad(out); // (a controller SDL can't name: RecompLauncher's word for it, when it gave one)
+      }
       return true;
+    }
+    if (sLastInput == 0) {
+      // nothing pressed yet and no controller seen: started from RecompLauncher's Big Picture, its controller's
+      // buttons from the first frame (RecompLauncher's $RECOMPLAUNCHER_PAD)
+      const char* mode = SDL_getenv("RECOMPLAUNCHER_MODE");
+      if (mode != nullptr && std::strcmp(mode, "bigpicture") == 0 && launcherPad(out)) {
+        return true;
+      }
     }
 #if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
     if (sLastInput != 1) {
@@ -176,6 +202,12 @@ bool wantedStyle(GlyphStyle* out) {
 std::string keyLabel(s32 scancode) {
   if (scancode < 0) {
     return "?";
+  }
+  // a letter or symbol as the player's layout prints it (a German keyboard's Y, Z and O-umlaut where SDL says Z, Y
+  // and ;), one Latin-1 byte: the labels are drawn byte by byte (button_glyphs.cpp)
+  char own[8];
+  if (portKeyLayoutName(scancode, 1, own, sizeof(own)) != 0) {
+    return own;
   }
   std::string n = SDL_GetScancodeName(static_cast<SDL_Scancode>(scancode));
   static const struct {

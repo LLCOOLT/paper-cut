@@ -13,3 +13,10 @@ Połączenie bezpośrednie w grze online używa libjuice (Mozilla Public License
 
 relay
 przekaźnik
+
+# The Players page's link line: how a player's messages go (both when some go direct, some by the relay)
+Relay
+Przekaźnik
+
+Direct + Relay
+Bezpośrednie + przekaźnik

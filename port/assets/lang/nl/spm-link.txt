@@ -1,6 +1,6 @@
 # DRAFT, review: pending. Machine-assisted Dutch for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, nl/GLOSSARY.md).
 # Link your Super Paper Mario (port/settings/features/spm_link.cpp, port/src/common/spm_pc.c, wii_disc_pc.c, music.cpp; a Lab, spm_link)
-# Super Paper Mario's heroes and Pixls (spm_heroes_pc.c, spm_pixls_pc.c; Labs spm_heroes, spm_pixls)
+# Super Paper Mario's Pixls (spm_pixls_pc.c; Lab spm_pixls)
 # Super Paper Mario's Pixls in battle (spm_pixl_party_pc.c; Lab spm_pixl_partners)
 # Super Paper Mario's Pixls as your partners (spm_pixl_party_pc.c; Lab spm_pixl_party)
 
@@ -13,8 +13,8 @@ Super Paper Mario
 Link your Super Paper Mario
 Je Super Paper Mario koppelen
 
-Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Your games, and Audio > Soundtrack.
-Je eigen Super Paper Mario (een map die Dolphin uitpakte, of een RVZ- of WIA-bestand) voor de muziek; eenmaal aan: Spellen en mods > Jouw spellen, en Geluid > Soundtrack.
+Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Super Paper Mario, and Audio > Soundtrack.
+Je eigen Super Paper Mario (een map die Dolphin uitpakte, of een RVZ- of WIA-bestand) voor de muziek; eenmaal aan: Spellen en mods > Super Paper Mario, en Geluid > Soundtrack.
 
 Super Paper Mario's
 Van Super Paper Mario
@@ -97,23 +97,11 @@ De muziek speelt in het veld en in gevechten (ook Geluid > Soundtrack).
 Super Paper Mario linked.
 Super Paper Mario gekoppeld.
 
-Super Paper Mario's heroes in Play as
-Helden uit Super Paper Mario bij Spelen als
-
-Play as Mario, Luigi, Peach, Bowser or Mr. L as your own linked Super Paper Mario has them; once on: Games and mods > Your games.
-Speel als Mario, Luigi, Peach, Bowser of Mr. L zoals je eigen gekoppelde Super Paper Mario ze heeft; eenmaal aan: Spellen en mods > Jouw spellen.
-
 Super Paper Mario's Pixls
 Pixls uit Super Paper Mario
 
-A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Your games.
-Een Pixl uit je eigen gekoppelde Super Paper Mario zweeft naast Mario, en Tippi doet mee met Tattles; eenmaal aan: Spellen en mods > Jouw spellen.
-
-Super Paper Mario hero
-Held uit Super Paper Mario
-
-Play as this hero of your Super Paper Mario. Left and right choose.
-Speel als deze held uit je Super Paper Mario. Links en rechts kiezen.
+A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Super Paper Mario.
+Een Pixl uit je eigen gekoppelde Super Paper Mario zweeft naast Mario, en Tippi doet mee met Tattles; eenmaal aan: Spellen en mods > Super Paper Mario.
 
 Following Pixl
 Volgende Pixl
@@ -124,8 +112,8 @@ Deze Pixl zweeft in het veld naast Mario. Links en rechts kiezen.
 Super Paper Mario's Pixls in battle
 Pixls uit Super Paper Mario in gevechten
 
-A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Your games.
-Een Pixl uit je eigen gekoppelde Super Paper Mario vecht op de plek van een partner, met de acties van die partner; eenmaal aan: Spellen en mods > Jouw spellen.
+A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Super Paper Mario.
+Een Pixl uit je eigen gekoppelde Super Paper Mario vecht op de plek van een partner, met de acties van die partner; eenmaal aan: Spellen en mods > Super Paper Mario.
 
 Pixl in battle
 Pixl in gevechten
@@ -136,8 +124,8 @@ Deze Pixl vecht op de plek van de getoonde partner, met de acties van die partne
 Super Paper Mario's Pixls as your partners
 Pixls uit Super Paper Mario als je partners
 
-Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Your games.
-De plek van elke partner wordt ingenomen door een Pixl uit je eigen gekoppelde Super Paper Mario, in het veld en in gevechten, met de eigen vaardigheden en acties van de partner; eenmaal aan: Spellen en mods > Jouw spellen.
+Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Super Paper Mario.
+De plek van elke partner wordt ingenomen door een Pixl uit je eigen gekoppelde Super Paper Mario, in het veld en in gevechten, met de eigen vaardigheden en acties van de partner; eenmaal aan: Spellen en mods > Super Paper Mario.
 
 Pixls in the partners' places
 Pixls op de plek van partners

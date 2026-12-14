@@ -10,7 +10,14 @@
  * Hold or toggle (Accessibility, "hold_toggle"; the same file): a tap of the
  * button that starts a held action (Koops's shell, Flurrie's gust, Bobbery's
  * bomb, Yoshi's flutter, the spin hammer, a hold-and-release action command)
- * keeps it held until a tap again; held longer, the button works as ever. */
+ * keeps it held until a tap again; held longer, the button works as ever.
+ *
+ * Stick spin (GitHub #129; the same file): the moves started by turning the
+ * stick round (Tube Mode, the spin hammer, the Spring Jump) without turning
+ * it: the "Stick spin (hold)" binding turns that player's stick while held,
+ * and Hold to spin (Accessibility, "spin_hold", on) turns player 1's when the
+ * move's own button (B with the Super Hammer, R in Paper Mode with Tube Mode)
+ * is held a second with the stick let go. */
 
 #include <dolphin/pad.h>
 

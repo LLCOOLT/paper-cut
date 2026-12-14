@@ -33,6 +33,15 @@ BÜHNENEINGANG\nDas Tor führte in jedes Kapitel. Spiel eins noch mal, verbeuge 
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 Willkommen in der Arena! Einen Kampf buchen? Die Karriere, der endlose Ring, die Bosse oder ein Freund?
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+Willkommen in der Arena! Einen Kampf buchen? Die Karriere, der endlose Ring oder die Bosse?
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+Willkommen in der Arena! Einen Kampf buchen? Die Karriere, die Bosse oder ein Freund?
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+Willkommen in der Arena! Einen Kampf buchen? Die Karriere oder die Bosse?
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 RAID-BOSS\nDer Showdown der Woche: alle gegen einen Boss. Bring Freunde mit oder geh allein.
 

@@ -106,6 +106,7 @@ void portMenuFieldClick(float nx, float ny);
 void portMenuPartnerAbility(void);
 int portFieldPartnerAt(float nx, float ny);
 int portFieldPartnerScreen(float* gx, float* gy);
+int portFieldTalkNpcAt(float nx, float ny);
 /* A right click: B with a menu or a message up (portMenuBack), else Start (portMenuStart). */
 void portMenuRightClick(void);
 /* the right clicks so far (a count; a battle has no mouse Start, so a mode's battle takes one, with its B, as
@@ -135,8 +136,18 @@ extern int portMenuConfirm; /* this frame: the selected row was tapped (A) */
  * pause menu), each frame they take input: the pointer this frame in the 2D
  * units (608 x 480 from the centre, y up), 1 if it clicked, 2 if it moved, 3
  * if it moved held down (a drag: a move to a menu that only points), 0 if none. Asking marks a menu as up; every caller of a frame sees the
- * same answer. */
+ * same answer. While the badge lesson has the Start menu (portWinLectureOn) it is 0: the pointer goes nowhere. */
 int portMenuPoint(float* gx, float* gy);
+/* Frankly's badge lesson has the Start menu (src/window/win_main.c: from winLectureOn until the menu closes). Its
+ * key mask lets through only the press each step asks for (A, Right, Start; never B), so the pointer stays out of
+ * the menu meanwhile: a click or a tap took the menu where no step's press led and no press got out (the Loadouts
+ * button or Find over the Badges list, whose way out is B: the badges menu's softlock in 0.6.0) */
+int portWinLectureOn(void);
+/* Meanwhile a click or a tap this frame (the pointer's, kept out of the menu) stands for the step's press: 1 when
+ * there was one (win_main.c winLectureKeyMask: A, Right or Start, as the step asks; msgdrv.c, through
+ * portMenuClicked, the text's A while portWinLectureClickIsA). Every caller of a frame sees the same answer. */
+int portMenuLectureClick(void);
+int portWinLectureClickIsA(void);
 /* A window that takes a click anywhere as A (a talk's message waiting or printing, msgdrv.c): asks
  * portMenuPoint (so the mouse's and the touch controls' clicks come to it), nonzero when it clicked this frame. */
 int portMenuClicked(void);

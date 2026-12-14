@@ -34,6 +34,15 @@ STAGE DOOR\nThe Door opened onto every chapter. Play one again, take a bow, or v
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
 Glitz Pit에 어서 오세요! 시합 예약인가요? 커리어, 끝없는 링, 보스, 아니면 친구?
 
+Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
+Glitz Pit에 어서 오세요! 시합 예약인가요? 커리어, 끝없는 링, 아니면 보스?
+
+Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
+Glitz Pit에 어서 오세요! 시합 예약인가요? 커리어, 보스, 아니면 친구?
+
+Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
+Glitz Pit에 어서 오세요! 시합 예약인가요? 커리어, 아니면 보스?
+
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 레이드 보스\n이번 주 결전: 모두 함께 보스 하나에 맞섭니다. 친구와 함께, 또는 혼자서.
 

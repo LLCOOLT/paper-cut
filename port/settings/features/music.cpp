@@ -6,10 +6,13 @@
 #include "port/labs.h"
 #include "port/offscreen.h"
 #include "port/pause_forms.h"
+#include "port/pm64.h"
 #include "port/remake_elf.h"
 #include "port/remake_music.h"
 #include "port/remake_tracks.h"
 #include "port/settings.h"
+#include "port/spm.h"
+#include "port/sticker_star.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include "port/your_games.h"
@@ -56,6 +59,11 @@ std::string shownPath(const char* path) {
   return s;
 }
 
+// the linked games' songs as the player's own files too (music_pc.c, docs/SOUND.md)
+constexpr const char* kLinkedNote = "With Paper Mario 64 or Super Paper Mario linked, their songs too, boss battles "
+                                    "included: PM64_JR_TROOPA_BATTLE.wav, SPM_FRACKTAIL_BATTLE.wav (tracks.txt lists "
+                                    "every name).";
+
 int sFound = -1; // files in the music folder at the last look, -1 not looked yet
 std::string sOpenError; // the folder couldn't be opened (its path, to go there by hand)
 
@@ -90,11 +98,12 @@ void folderSection(int inGame) {
   ImGui::TextWrapped("%s", portTr("Name a file after the game's track, as tracks.txt in the folder lists them: "
                                   "BGM_STG1_NOK1.wav, for example. A file loops at its LOOPSTART and "
                                   "LOOPLENGTH tags, or as a whole."));
+  ImGui::TextWrapped("%s", portTr(kLinkedNote));
   ImGui::PopStyleColor();
 }
 
 // The Start menu's form (port/include/port/pause_forms.h): where the folder is, what's in it, what plays
-enum { kWhere, kLook, kOpen, kPlaying };
+enum { kWhere, kLook, kOpen, kPlaying, kLinked };
 
 const char* formatsNote() {
   const int formats = portMusicFormats();
@@ -124,6 +133,12 @@ int formRows(PortPauseRow* out, int max) {
   PortPauseRow look = portPauseRow("Look for files again", formatsNote(), nullptr, kLook);
   std::snprintf(look.value, sizeof(look.value), portTrGame(sFound == 1 ? "%d file found" : "%d files found"), sFound);
   out[n++] = look;
+  if (portPm64Linked() != PM64_NONE || portSpmLinked()) {
+    // (the linked games' file names: as they are, file names; its note says what they're for)
+    PortPauseRow linked = portPauseRow(nullptr, kLinkedNote, nullptr, kLinked);
+    std::snprintf(linked.text, sizeof(linked.text), "%s", "PM64_... SPM_...");
+    out[n++] = linked;
+  }
 #if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
   out[n++] = portPauseRow("Open the music folder", "Shows the music folder on the desktop.", nullptr, kOpen);
 #endif
@@ -207,16 +222,14 @@ void takePicked() {
     if (state != 0) {
       sAndroidPicking = false;
       if (state == 1) {
-        portRemakeMusicSetFolder(tree);
-        linked();
+        portRemakeMusicSetFolderLater(tree, [](void*, int) { linked(); }); // (its stage while a large tree is read)
       }
     }
   }
 #endif
   const int ready = sPickedReady.load();
   if (ready == 1) {
-    portRemakeMusicSetFolder(sPicked);
-    linked();
+    portRemakeMusicSetFolderLater(sPicked, [](void*, int) { linked(); }); // (its stage while a large folder is read)
   } else if (ready == 2) {
     sPickError = sPicked;
   }
@@ -231,8 +244,20 @@ const char* remakeStatus(const PortRemakeCheck& c) {
   case PORT_REMAKE_NO_FOLDER:
     return "No folder picked.";
   case PORT_REMAKE_UNREADABLE:
+    if (portRemakeFolderNotFound()[0] != '\0') {
+      return "Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or "
+             "unlink it.";
+    }
     return "That folder can't be read. Pick it again.";
   case PORT_REMAKE_NO_MUSIC:
+    if (rtRemakeUpdateOnly()) {
+      // (the 1.0.1 update dumped on its own: its few changed files, none of the base game's music)
+      return "That folder has only the remake's update. Extract the full game with the update merged in, and pick that folder.";
+    }
+    if (rtRemakeVersion() == RT_REMAKE_NONE) {
+      // (none of the remake's game files either: an empty folder, or one of other files)
+      return "None of the remake's files are in that folder. Pick the folder you extracted, or unlink it.";
+    }
     return "No remake music in that folder. Pick the folder with the extracted music.";
   case PORT_REMAKE_PACKED:
     return "That folder has packed game files, which Paper Cut never opens. Pick the folder with the music "
@@ -286,13 +311,17 @@ constexpr const char* kRemakeAbout = "Pick the folder with the music you extract
 // The next two: the remake's (port/include/port/remake_music.h, "remake_music" 1, or 2 by area), from the
 // folder the player picked; your files still play in place of their tracks there too.
 // The last: Super Paper Mario's (port/include/port/spm.h, "spm_music" 1), from the player's linked disc (a Lab,
-// "spm_link"). The two Labs' choices are offered only while their Labs are on: the list shown is made of the
-// ones offered, in this order.
-enum { kGames, kYours, kGamesShuffled, kBothShuffled, kPm64, kPm64Mixed, kRemake, kRemakeMixed, kSpm, kChoiceCount };
+// "spm_link"). Then Sticker Star's (port/include/port/sticker_star.h, "ss_music" 1), from the player's linked game
+// (Experimental, "ss_link"), offered only while one is linked. The Labs' choices are offered only while their Labs
+// are on: the list shown is made of the ones offered, in this order.
+enum {
+  kGames, kYours, kGamesShuffled, kBothShuffled, kPm64, kPm64Mixed, kRemake, kRemakeMixed, kSpm, kSs, kChoiceCount
+};
 constexpr const char* kSoundtrack[] = {"The game's", "Your music", "The game's, shuffled",
                                        "Yours and the game's, shuffled", "Paper Mario 64's",
                                        "Paper Mario 64's and the game's, by area", "The remake's",
-                                       "The remake's and the game's, by area", "Super Paper Mario's"};
+                                       "The remake's and the game's, by area", "Super Paper Mario's",
+                                       "Sticker Star's"};
 
 int* sShuffle;
 int* sCustom;
@@ -300,6 +329,7 @@ int* sShuffleCustom;
 int* sPm64Music;
 int* sRemakeMusic;
 int* sSpmMusic;
+int* sSsMusic;
 
 // the choices offered now (their kSoundtrack index, in the order shown), and how many
 int sOffered[kChoiceCount];
@@ -310,7 +340,7 @@ void offer() {
   int n = 0;
   for (int c = 0; c < kChoiceCount; c++) {
     if (((c == kRemake || c == kRemakeMixed) && portLabOn("remake_music") == 0) ||
-        (c == kSpm && portLabOn("spm_link") == 0)) {
+        (c == kSpm && portLabOn("spm_link") == 0) || (c == kSs && portSsOn() == 0)) {
       continue;
     }
     list[n++] = c;
@@ -326,21 +356,27 @@ void offer() {
   // the stack (it was: gone once this returned, read as NULL by the second screen's Start menu measuring the row,
   // a crash in FontGetMessageWidthLine) nor one in this file's statics (a frame of the second screen's menu puts
   // them back as they were after it, while the settings' copy of the count stays)
-  static constexpr const char* kAll[] = {kSoundtrack[0], kSoundtrack[1], kSoundtrack[2], kSoundtrack[3], kSoundtrack[4],
-                                         kSoundtrack[5], kSoundtrack[6], kSoundtrack[7], kSoundtrack[8]};
-  static constexpr const char* kNoSpm[] = {kSoundtrack[0], kSoundtrack[1], kSoundtrack[2], kSoundtrack[3],
-                                           kSoundtrack[4], kSoundtrack[5], kSoundtrack[6], kSoundtrack[7]};
-  static constexpr const char* kNoRemake[] = {kSoundtrack[0], kSoundtrack[1], kSoundtrack[2], kSoundtrack[3],
-                                              kSoundtrack[4], kSoundtrack[5], kSoundtrack[8]};
-  static constexpr const char* kNeither[] = {kSoundtrack[0], kSoundtrack[1], kSoundtrack[2], kSoundtrack[3],
-                                             kSoundtrack[4], kSoundtrack[5]};
-  static_assert(kChoiceCount == 9 && kRemake == 6 && kRemakeMixed == 7 && kSpm == 8, "the lists above");
-  bool remake = false, spm = false; // (which were offered: the list above)
+  // (by which of the remake's, Super Paper Mario's and Sticker Star's are offered: R, P, S)
+#define SOUNDTRACK_BASE kSoundtrack[0], kSoundtrack[1], kSoundtrack[2], kSoundtrack[3], kSoundtrack[4], kSoundtrack[5]
+  static constexpr const char* kRPS[] = {SOUNDTRACK_BASE, kSoundtrack[6], kSoundtrack[7], kSoundtrack[8], kSoundtrack[9]};
+  static constexpr const char* kRP[] = {SOUNDTRACK_BASE, kSoundtrack[6], kSoundtrack[7], kSoundtrack[8]};
+  static constexpr const char* kRS[] = {SOUNDTRACK_BASE, kSoundtrack[6], kSoundtrack[7], kSoundtrack[9]};
+  static constexpr const char* kR[] = {SOUNDTRACK_BASE, kSoundtrack[6], kSoundtrack[7]};
+  static constexpr const char* kPS[] = {SOUNDTRACK_BASE, kSoundtrack[8], kSoundtrack[9]};
+  static constexpr const char* kP[] = {SOUNDTRACK_BASE, kSoundtrack[8]};
+  static constexpr const char* kS[] = {SOUNDTRACK_BASE, kSoundtrack[9]};
+  static constexpr const char* kNone[] = {SOUNDTRACK_BASE};
+#undef SOUNDTRACK_BASE
+  static_assert(kChoiceCount == 10 && kRemake == 6 && kRemakeMixed == 7 && kSpm == 8 && kSs == 9, "the lists above");
+  bool remake = false, spm = false, ss = false; // (which were offered: the lists above)
   for (int i = 0; i < n; i++) {
     remake = remake || list[i] == kRemake;
     spm = spm || list[i] == kSpm;
+    ss = ss || list[i] == kSs;
   }
-  portSettingsSetChoices("soundtrack", remake ? (spm ? kAll : kNoSpm) : (spm ? kNoRemake : kNeither), n);
+  const char* const* chosen = remake ? (spm ? (ss ? kRPS : kRP) : (ss ? kRS : kR))
+                                     : (spm ? (ss ? kPS : kP) : (ss ? kS : kNone));
+  portSettingsSetChoices("soundtrack", chosen, n);
 }
 
 int shownAs(int choice) {
@@ -354,6 +390,9 @@ int shownAs(int choice) {
 
 int soundtrackGet() {
   offer();
+  if (*sSsMusic != 0 && portSsOn() != 0) {
+    return shownAs(kSs);
+  }
   if (*sSpmMusic != 0 && portLabOn("spm_link") != 0) {
     return shownAs(kSpm);
   }
@@ -371,7 +410,8 @@ void soundtrackChoose(int choice) {
   *sPm64Music = choice == kPm64 ? 1 : choice == kPm64Mixed ? 2 : 0;
   *sRemakeMusic = choice == kRemake ? 1 : choice == kRemakeMixed ? 2 : 0;
   *sSpmMusic = choice == kSpm ? 1 : 0;
-  if (*sPm64Music != 0 || *sRemakeMusic != 0 || *sSpmMusic != 0) {
+  *sSsMusic = choice == kSs ? 1 : 0;
+  if (*sPm64Music != 0 || *sRemakeMusic != 0 || *sSpmMusic != 0 || *sSsMusic != 0) {
     *sShuffle = 0;
     *sCustom = 1;
     *sShuffleCustom = 0;
@@ -409,7 +449,7 @@ void remakeSection(int) {
   }
   portui::sameLineOrButton(portTrLabel("Look again##remake_look"));
   if (ImGui::Button(portTrLabel("Look again##remake_look"))) {
-    portRemakeMusicRescan();
+    portRemakeMusicLookAgainLater(nullptr);
   }
   if (folder[0] != '\0') {
     portui::sameLineOrButton(portTrLabel("Forget the folder##remake_forget"));
@@ -481,7 +521,7 @@ void linkSection(int inGame) {
   if (folder[0] != '\0') {
     portui::sameLineOrButton(portTrLabel("Look again##remake_link_look"));
     if (ImGui::Button(portTrLabel("Look again##remake_link_look"))) {
-      portRemakeMusicRescan();
+      portRemakeMusicLookAgainLater(nullptr);
     }
     portui::sameLineOrButton(portTrLabel("Forget the folder##remake_link_forget"));
     if (ImGui::Button(portTrLabel("Forget the folder##remake_link_forget"))) {
@@ -607,8 +647,7 @@ const char* remakeAct(int id, int dir) {
     return sPickError.empty() ? nullptr : "Couldn't open the folder picker.";
   }
   if (id == kRemakeLook) {
-    portRemakeMusicRescan();
-    linked(); // (what it found now, in the notice)
+    portRemakeMusicLookAgainLater([](void*, int) { linked(); }); // (what it found now, in the notice)
   } else if (id == kRemakeForget) {
     portRemakeMusicSetFolder(nullptr);
   } else if (id == kRemakeFound) {
@@ -629,6 +668,7 @@ const bool kRegistered = [] {
   sPm64Music = portSettingsDeclare("pm64_music", 0, 0, 2);
   sRemakeMusic = portSettingsDeclare("remake_music", 0, 0, 2);
   sSpmMusic = portSettingsDeclare("spm_music", 0, 0, 1);
+  sSsMusic = portSettingsDeclare("ss_music", 0, 0, 1);
   portSettingsAddChoiceOf("Audio", "Soundtrack",
                           "Your music: the music folder's files play in place of the tracks they are named after. "
                           "Shuffled: each room's music is another of the game's, field music for field music, "
@@ -638,16 +678,23 @@ const bool kRegistered = [] {
                           "everywhere or in about half the areas. The remake's: the music you extracted from "
                           "your own copy of the remake, from the folder you pick (Link the remake), "
                           "everywhere or in about half the areas. Super Paper Mario's: with your own disc linked "
-                          "(Games and mods > Your games). Only you hear it.",
+                          "(Games and mods > Super Paper Mario). Only you hear it. Color Splash's, The Origami King's or "
+                          "Sticker Star's: Other soundtracks, below.",
                           0, "soundtrack", soundtrackGet, soundtrackSet, kSoundtrack, kChoiceCount,
-                          "music shuffle random custom own files replace ogg mp3 flac wav songs bgm tracks paper "
-                          "mario 64 n64 pm64 soundtrack switch remake opus lopus bfstm bwav bars super paper mario spm wii "
-                          "brstm");
+                          // (Sticker Star stashed, labs.h PORT_STICKER_STAR: a search for it finds nothing)
+                          portLabStashed("ss_link")
+                              ? "music shuffle random custom own files replace ogg mp3 flac wav songs bgm tracks paper "
+                                "mario 64 n64 pm64 soundtrack switch remake opus lopus bfstm bwav bars super paper "
+                                "mario spm wii brstm"
+                              : "music shuffle random custom own files replace ogg mp3 flac wav songs bgm tracks paper "
+                                "mario 64 n64 pm64 soundtrack switch remake opus lopus bfstm bwav bars super paper "
+                                "mario spm wii brstm sticker star 3ds bcstm");
   portSettingsAddSection("Audio", "Music folder", nullptr, 0, folderSection,
-                         "music folder custom files tracks names ogg mp3 flac wav");
+                         "music folder custom files tracks names ogg mp3 flac wav loop tags paper mario 64 pm64 super "
+                         "spm boss battle themes");
   portSettingsAddSection("Audio", "Remake music", nullptr, 0, remakeSection,
                          "switch remake music folder soundtrack opus lopus bfstm bwav bars extracted");
-  // (not a setting of its own: the remake's link, so named as Games and mods > Your games' row, with an arrow)
+  // (not a setting of its own: the remake's link, so named as Games and mods > Remake's row, with an arrow)
   portSettingsSetShownAs("Remake music", "Link the remake");
   // the remake's sound effects, from the same folder's sound archive (port/include/port/remake_sfx.h)
   portSettingsDeclare("remake_sfx_on", 1, 0, 1);
@@ -683,6 +730,21 @@ extern "C" void portRemakeLinkTake(int gameFrame) {
   } else {
     sLinkNotice = false; // (the page says it itself)
   }
+}
+
+extern "C" int portRemakeLinkFolderNow(const char* path, char* why, size_t whySize) {
+  const std::string before = portRemakeMusicFolder();
+  portRemakeMusicSetFolder(path);
+  PortRemakeCheck c;
+  portRemakeMusicCheck(&c);
+  if (c.state == PORT_REMAKE_OK || c.state == PORT_REMAKE_NO_MATCH) {
+    return 1;
+  }
+  if (why != nullptr && whySize > 0) {
+    std::snprintf(why, whySize, "%s", remakeStatus(c));
+  }
+  portRemakeMusicSetFolder(before.empty() ? nullptr : before.c_str()); // (a bad pick changes nothing)
+  return 0;
 }
 
 extern "C" const char* portRemakeLinkPickError(void) {

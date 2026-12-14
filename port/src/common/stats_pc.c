@@ -22,6 +22,7 @@
 #include "port/battlex.h"
 #include "port/practice.h"
 #include "port/replay.h"
+#include "port/record_file.h"
 #include "port/stats.h"
 #include "port/wrapped.h"
 #define makeDir(p) portMkdir(p) /* (UTF-8 paths: port/file_pc.h) */
@@ -56,7 +57,7 @@ static void totalsPath(char* out, size_t size) {
 
 static void readInto(PortStats* s, FILE* f, const char* name) {
     char line[160];
-    int sameName = name == NULL;
+    (void)name;
     while (fgets(line, sizeof(line), f) != NULL) {
         char key[40];
         long long value;
@@ -66,12 +67,7 @@ static void readInto(PortStats* s, FILE* f, const char* name) {
             continue;
         }
         if (strncmp(line, "name=", 5) == 0) {
-            /* (another game begun in the slot since: its own record, from nothing) */
-            sameName = name == NULL || strcmp(line + 5, name) == 0;
-            continue;
-        }
-        if (!sameName) {
-            break;
+            continue; /* (a file's record under another name is kept as the file's: port/record_file.h) */
         }
         if (sscanf(line, "chapter %d %lld", &k, &value) == 2) {
             if (k >= 0 && k < PORT_STATS_CHAPTERS && value >= 0) {
@@ -114,7 +110,11 @@ static void writeOut(const PortStats* s, const char* path, const char* name) {
             fprintf(f, "enemy %d %u\n", k, s->enemies[k]);
         }
     }
-    portFileWriteCloseQuick(f, path); /* (every ten seconds of play: not synced, the rename keeps it whole) */
+    if (name != NULL) {
+        portRecordWriteClose(f, path, 1); /* (a file's, with its backup: port/record_file.h) */
+    } else {
+        portFileWriteCloseQuick(f, path); /* (every ten seconds of play: not synced, the rename keeps it whole) */
+    }
 }
 
 static void readTotals(void) {
@@ -166,16 +166,21 @@ void portStatsFileLoaded(void) {
     if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
         return;
     }
+    if (portReplayPlaying()) {
+        return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
+    }
     snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
     snprintf(sPath, sizeof(sPath), "%s/Stats/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
              (int)gp->lastSlot + 1);
     portWrappedFileLoaded(); /* the Wrapped counters in the save (port/include/port/wrapped.h) */
-    /* a new game (the story not begun) starts its own record; a file continued, its own again */
+    /* a new game (the story not begun) starts its own record, the old one set aside; a file continued, its own
+       again, whatever the name in it */
     if (swByteGet(GSW_STORY_PROGRESS) == 0) {
+        portRecordSetAside(sPath, "stats");
         sFileDirty = 1;
         return;
     }
-    if ((f = portFopen(sPath, "r")) != NULL) {
+    if ((f = portRecordOpen(sPath, sName, "stats", NULL, 0)) != NULL) {
         readInto(&sFile, f, sName);
         fclose(f);
     }

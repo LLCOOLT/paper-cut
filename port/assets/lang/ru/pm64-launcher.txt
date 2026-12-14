@@ -27,3 +27,6 @@ What it adds
 
 Hide
 Скрыть
+
+Found %s
+Найдено: %s

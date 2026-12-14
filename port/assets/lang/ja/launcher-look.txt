@@ -110,3 +110,9 @@ Tabs
 
 for Paper Mario: The Thousand-Year Door
 ペーパーマリオRPG のために
+
+Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
+マリオ、ルイージ、ピーチ、クッパ、ミスターL：「プレイするキャラクター」で選べます
+
+With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
+フェアリンが仲間のかわりになると、各フェアリンはその仲間のフィールドのわざと攻撃を使います。

@@ -159,3 +159,6 @@ Tapez un code de salon ou l'adresse de l'hôte : votre jeu suit celui de l'hôte
 
 Type a room code: your game follows the host's and watches their battles. You don't play, and your file isn't shared.
 Tapez un code de salon : votre jeu suit celui de l'hôte et regarde ses combats. Vous ne jouez pas, et votre fichier n'est pas partagé.
+
+Direct
+Direct

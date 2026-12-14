@@ -8,7 +8,8 @@
  * menus draw it with the UI kit's portUiTag, the full settings page as a marker).
  *
  * The gate, portLabOn(id): one that changes play (flagged so, or listed in kOptIn) has a switch of its own,
- * the setting lab_<id> (0..1, 0 by default: the old Labs switch's key, so a player's saved choice carries on),
+ * the setting lab_<id> (0..1, 0 by default, 1 for the few graduated ones in settings_layout.cpp's kSwitchOn: the
+ * old Labs switch's key, so a player's saved choice carries on),
  * placed just before its first row; while it is off, its rows and every other way in are hidden or do nothing,
  * and the game plays as before. A switch that changes play is a rule change as any other (Console-accurate mode
  * turns it off; online, the host's own goes). One that adds a mode or a page, or has its own setting off by
@@ -35,26 +36,24 @@ void portLabsCarryOver(void);
 /* 1: still tagged "Experimental" (a LAB line, not yet a FEATURE) */
 int portExperimental(const char* id);
 
-/* Stashed (0.6.0 ships no new Play as characters): Goombella, Yoshi and Vivian as Play as picks and
- * Super Paper Mario's heroes (the Labs goombella, yoshi_pick, vivian_pick, spm_heroes). Their code stays and builds;
- * while this is 0 the four are off for everyone, whatever settings.txt, $TTYD_LABS or $TTYD_SET_lab_<id> say: no
- * switch, no pick in Play as, the Wardrobe, the menus, the world, online or the launcher, and a saved pick of one
- * plays as Mario (written back as Mario once settings.txt is read). 1 (here, or -DPORT_NEW_PLAY_AS_PICKS=1) brings
- * them all back as they were. */
-#ifndef PORT_NEW_PLAY_AS_PICKS
-#define PORT_NEW_PLAY_AS_PICKS 0
-#endif
-/* Stashed the same way (owner 2026-11-27: out of 0.6.0, to revisit after): Remake rooms (the Lab remake_maps; key
- * remake_rooms, its Maps, Objects, Lighting, Shadows and Cameras). Its code stays and builds; while this is 0 the rooms
- * are off for everyone, whatever settings.txt, $TTYD_SET_remake_rooms, _remake_maps or $TTYD_REMAKE_MAPS say: no row
- * in Settings, the Start menu, Your games or the notices, and remake_rooms written back Off once settings.txt is read
- * (remake_look.cpp). Remake characters, menus, music and Remake rules are not part of it. 1 (here, or
- * -DPORT_REMAKE_ROOMS=1) brings them back as they were. */
+/* Remake rooms (the Lab remake_maps; key remake_rooms, its Maps, Objects, Lighting, Shadows and Cameras): in the build
+ * in 0.7.0, so 1 here. -DPORT_REMAKE_ROOMS=0 stashes them again: the rooms are off for everyone, whatever settings.txt,
+ * $TTYD_SET_remake_rooms, _remake_maps or $TTYD_REMAKE_MAPS say: no row in Settings, the Start menu, Your games or the
+ * notices, and remake_rooms written back Off once settings.txt is read (remake_look.cpp). Remake characters, menus,
+ * music and Remake rules are not part of it. */
 #ifndef PORT_REMAKE_ROOMS
-#define PORT_REMAKE_ROOMS 0
+#define PORT_REMAKE_ROOMS 1
 #endif
-/* 1: id is one of the stashed four and PORT_NEW_PLAY_AS_PICKS is 0, or remake_maps and PORT_REMAKE_ROOMS is 0
- * (portLabOn is 0 for it, its switch isn't made) */
+/* Paper Mario: Sticker Star, every part of it (the Labs ss_link, ss_kersti, ss_looks, ss_things and ss_bosses). It was
+ * stashed and put back for 0.7.0 (at least until the first playtest): 1 shows it, still only
+ * with a linked dump. 0 (here, or -DPORT_STICKER_STAR=0) stashes it again: the Labs are off for everyone, no link is
+ * read, and $TTYD_STICKER_STAR_DEV=1 brings it back for a developer's test run. */
+#ifndef PORT_STICKER_STAR
+#define PORT_STICKER_STAR 1
+#endif
+/* 1: id is stashed (portLabOn is 0 for it, its switch isn't made): remake_maps while PORT_REMAKE_ROOMS is 0 (unless
+ * $TTYD_REMAKE_ROOMS_DEV=1), one of Sticker Star's while PORT_STICKER_STAR is 0 (unless $TTYD_STICKER_STAR_DEV=1).
+ * Read once: cheap to ask every frame. */
 int portLabStashed(const char* id);
 /* the full page's tab a feature's own switch is added to; settings_layout.cpp places it with the feature's rows */
 #define PORT_EXPERIMENTAL_TAB "Experimental"
@@ -71,11 +70,12 @@ typedef struct PortLabInfo {
     const char* key;      /* lab_<id> */
     const char* keywords; /* its rows' labels: search finds the switch by them */
     int optIn;            /* 1: it has a switch of its own (key) */
+    int on;               /* its switch's default: 1 for a graduated one that starts on (kSwitchOn) */
 } PortLabInfo;
 int portLabCount(void);
 const PortLabInfo* portLabAt(int i);
 
-/* Every mode's own on/off (owner, 0.6.0): one row each, "Show <mode>", in Modes > Show or hide modes, on by default
+/* Every mode's own on/off (0.6.0): one row each, "Show <mode>", in Modes > Show or hide modes, on by default
  * (settings_layout.cpp's kModes). Off: the mode's rows leave the Modes tab and the Start menu's Modes hub
  * (portSettingsPlaceHidden), so its host, sign or poster in the world offers it no more and a host with nothing
  * left isn't placed (world_entrances_aurora.c); the Box Office's usher and the card players' duels go with theirs.
@@ -96,6 +96,10 @@ int portModeOn(const char* id);
 /* The mode running now, by its Modes row's name (mode_leave_aurora.c's portModeLeaveName), so its rows stay while it
  * runs with its switch off: set once at start by the game (the settings' library has no modes of its own). */
 void portModeSetRunning(const char* (*running)(void));
+/* A mode the file in play doesn't have yet (a Paper Cut Archipelago slot's, port/include/port/ap_native.h
+ * portPcApModeLocked): locked(its row in portModeAt's order) not 0 hides it as its switch off does, set once by the
+ * game. */
+void portModeSetLocked(int (*locked)(int row));
 
 #ifdef __cplusplus
 }

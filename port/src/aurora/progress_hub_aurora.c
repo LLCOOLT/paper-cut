@@ -7,6 +7,7 @@
  * Draw and read only (but This week's Play rows, the Modes form's own starts), and the game's random numbers kept
  * as they were (the font takes two a letter). */
 #include "port/progress_hub.h"
+#include "port/album.h" /* the Album tab (album_aurora.c) */
 #include "port/journal_notes.h" /* the Recap page's switch, and the Notes book's help (portProgressHubMsg) */
 #include "port/story_recap.h"
 #include "port/labs.h"
@@ -51,8 +52,11 @@ static void joinBand(float lx, float by, float y, float h, int entered) {
 /* the tabs down the book's left edge, over its label */
 #define TAB_X (-112.0f) /* from the book's left */
 #define TAB_W 106.0f
-#define TAB_H 34.0f
-#define TAB_STEP 38.0f
+#define TAB_H_FULL 34.0f
+#define TAB_STEP_FULL 38.0f /* four tabs or fewer; more step closer (tabStep), so the label stays over the help */
+#define TAB_STEP tabStep()
+#define TAB_H (TAB_STEP - 4.0f < TAB_H_FULL ? TAB_STEP - 4.0f : TAB_H_FULL)
+static f32 tabStep(void);
 #define TAB_TOP (-2.0f)
 
 #define INK 0x201810FFu
@@ -60,8 +64,9 @@ static void joinBand(float lx, float by, float y, float h, int entered) {
 #define BAR 0xE8A000FFu  /* a plaque's way there: the Star Points' gold */
 
 /* (the Recap last: "Previously on...", once a Journal entry of its own, and its switch) */
-enum { TAB_PLAQUES, TAB_SCRAP, TAB_NUMBERS, TAB_WEEK, TAB_RECAP, TABS };
-static const char* const kTabName[TABS] = {"Plaques", "Scrapbook", "Numbers", "This week", "Recap"};
+/* (the Album before it: every badge, item and key item, port/include/port/album.h) */
+enum { TAB_PLAQUES, TAB_SCRAP, TAB_NUMBERS, TAB_WEEK, TAB_ALBUM, TAB_RECAP, TABS };
+static const char* const kTabName[TABS] = {"Plaques", "Scrapbook", "Numbers", "This week", "Album", "Recap"};
 
 static int sOpen, sTab, sDeep; /* sDeep: the Records book open from Numbers */
 static char sSaid[200];
@@ -75,6 +80,9 @@ static int tabShown(int t) {
     if (t == TAB_PLAQUES || t == TAB_WEEK) {
         return portProgressHubOn() && (t != TAB_WEEK || portLabOn("this_week"));
     }
+    if (t == TAB_ALBUM) {
+        return portAlbumOn();
+    }
     return 1;
 }
 
@@ -85,13 +93,25 @@ static int firstTab(void) {
     return t < TABS ? t : TAB_SCRAP;
 }
 
-/* the label under the tabs stands lower when all five show (the fifth tab has its place) */
-static f32 labelDrop(void) {
+static int tabsShown(void) {
     int t, n = 0;
     for (t = 0; t < TABS; t++) {
         n += tabShown(t);
     }
-    return n > 4 ? (f32)(n - 4) * TAB_STEP - 4.0f : 0.0f;
+    return n;
+}
+
+/* the tabs' step down the edge: five step a little closer and six closer still, so the label under them stays
+   clear of the help window (with six at the full step it sank under it, its hand half off the pause paper) */
+static f32 tabStep(void) {
+    const int n = tabsShown();
+    return n >= 6 ? 33.0f : n == 5 ? 35.0f : TAB_STEP_FULL;
+}
+
+/* the label under the tabs stands lower when more than four show (under the last one) */
+static f32 labelDrop(void) {
+    const f32 below = (f32)tabsShown() * TAB_STEP - 4.0f * TAB_STEP_FULL - 4.0f;
+    return below > 0.0f ? below : 0.0f;
 }
 
 int portProgressHubOn(void) {
@@ -110,7 +130,8 @@ static void help(WindowWork* wp, const char* gameText) {
         sHelpSerial++;
     }
     snprintf(sTag, sizeof(sTag), "pc_menu_progress_%u", sHelpSerial);
-    wp->helpTgtX = BOOK_DX - 114.0f; /* (as the Scrapbook's: whole in a 4:3 picture) */
+    /* the hand on the label (its left end on the pause paper: at -114 it hung half off it, and whole in a 4:3 picture) */
+    wp->helpTgtX = BOOK_DX - 100.0f;
     wp->helpTgtY = BOOK_DY - 172.0f - labelDrop();
     winMsgEntry(wp, 0, sTag, NULL);
 }
@@ -855,7 +876,7 @@ static void numbersListDisp(f32 lx, f32 by) {
     if (sCardCount == 0) {
         portUiText(lx, by - NUM_TOP - 2.0f * NUM_ROW_H - 16.0f, 0.5f, PORT_UI_DIM, PORT_UI_LEFT, PAGE_W,
                    portLabOn("adventure_numbers") ? portTrGame("Each chapter's numbers land here as you finish it.")
-                                                  : portTrGame("Chapter cards come with Adventure in numbers, in Labs."));
+                                                  : portTrGame("Chapter cards come with Adventure in numbers: Settings, Journal, Progress."));
     }
 }
 
@@ -1009,7 +1030,7 @@ static int weekMain(WindowWork* wp) {
     } else if (sArmed >= 0) {
         help2(wp, portTrGame("Ready? It begins once the menu is closed."), "{A}: yes, let's go! {B}: back.");
     } else if (sWeekCount == 0) {
-        help(wp, portTrGame("This week's challenges come with the This week page, in Labs."));
+        help(wp, portTrGame("This week's challenges come with Show This week: Settings, Modes, Shown."));
     } else {
         const char *why = NULL, *goal = NULL;
         const int next = portLabOn("playbill") ? portPlaybillNext(&why, &goal) : -1;
@@ -1055,7 +1076,7 @@ static void weekDisp(f32 bx, f32 by) {
     }
     if (sWeekCount == 0) {
         portUiText(lx + PAGE_W / 2.0f, by - 100.0f, 0.55f, INK, PORT_UI_CENTRE, PAGE_W,
-                   portTrGame("This week's challenges come with the This week page, in Labs."));
+                   portTrGame("This week's challenges come with Show This week: Settings, Modes, Shown."));
     }
     /* the right page: the streak, then the chosen one */
     {
@@ -1205,7 +1226,8 @@ static void recapDisp(f32 bx, f32 by) {
 /* --- the tabs --- */
 
 static int tabIcon(int t) {
-    static const int kItem[TABS] = {ITEM_GOLD_STAR, ITEM_RAGGED_DIARY, ITEM_CHAMPS_BELT, ITEM_SHINE_SPRITE, -1};
+    static const int kItem[TABS] = {ITEM_GOLD_STAR, ITEM_RAGGED_DIARY, ITEM_CHAMPS_BELT, ITEM_SHINE_SPRITE, ITEM_STRANGE_SACK,
+                                    -1};
     return kItem[t] >= 0 ? (int)itemDataTable[kItem[t]].icon_id : (int)ICON_1A3; /* (the Recap: the hero's face) */
 }
 
@@ -1220,6 +1242,11 @@ static int tabSlot(int t) {
 
 static f32 tabTop(int t) {
     return BOOK_DY + TAB_TOP - (f32)tabSlot(t) * TAB_STEP;
+}
+
+/* the Album tab on screen (album_aurora.c's click target) */
+int portProgressAlbumShown(void) {
+    return sOpen && !sDeep && sTab == TAB_ALBUM;
 }
 
 int portProgressTabAt(const char* name, float* gx, float* gy) {
@@ -1274,6 +1301,8 @@ static void tabEnter(WindowWork* wp, int t) {
     } else if (t == TAB_WEEK) {
         portThisWeekFetch();
         weekBuild();
+    } else if (t == TAB_ALBUM) {
+        portAlbumOpen();
     } else if (t == TAB_RECAP) {
         sRecapRow = 0;
         printf("[s3] journal: progress: Recap page\n");
@@ -1319,6 +1348,9 @@ static void labelDisp(WindowWork* wp, f32 bx, f32 by) {
     case TAB_NUMBERS:
         at = sNumPick + 1;
         of = numCount();
+        break;
+    case TAB_ALBUM:
+        portAlbumPage(&at, &of);
         break;
     default:
         break;
@@ -1425,7 +1457,7 @@ int portProgressHubMain(WindowWork* wp) {
             psndSFXOn(SFX_NAME_WORD(PORT_UI_SFX_BACK));
             return closed(-1);
         }
-        help2(wp, portTrGame("Pictures of our big moments go here. Turn on the Scrapbook in Labs!"),
+        help2(wp, portTrGame("Pictures of our big moments go here. Turn on the Scrapbook in Settings, Journal, Progress!"),
               "{X}{Y}: change the tab.");
         return 0;
     case TAB_PLAQUES:
@@ -1440,6 +1472,17 @@ int portProgressHubMain(WindowWork* wp) {
             return closed(-1);
         }
         return numbersMain(wp);
+    case TAB_ALBUM: {
+        const char* said = "";
+        const char* keys = "";
+        if (wp->buttonTrg & PAD_BUTTON_B) {
+            psndSFXOn(SFX_NAME_WORD(PORT_UI_SFX_BACK));
+            return closed(-1);
+        }
+        portAlbumMain(wp, BOOK_DX, BOOK_DY, &said, &keys);
+        help2(wp, said, keys);
+        return 0;
+    }
     case TAB_RECAP:
         if (wp->buttonTrg & PAD_BUTTON_B) {
             psndSFXOn(SFX_NAME_WORD(PORT_UI_SFX_BACK));
@@ -1487,6 +1530,13 @@ void portProgressHubDisp(WindowWork* wp, float x, float y) {
         case TAB_WEEK:
             weekDisp(bx, by);
             break;
+        case TAB_ALBUM: {
+            int at = 0, of = 0;
+            portAlbumDisp(wp, bx, by);
+            portAlbumPage(&at, &of);
+            arrowsDisp(wp, bx, by, of > 1, of > 1); /* (L and R go round) */
+            break;
+        }
         case TAB_RECAP:
             recapDisp(bx, by);
             break;

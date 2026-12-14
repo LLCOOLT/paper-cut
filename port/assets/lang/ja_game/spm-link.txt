@@ -9,7 +9,7 @@ Super Paper Mario
 Link your Super Paper Mario
 スーパーペーパーマリオを　リンク
 
-Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Your games, and Audio > Soundtrack.
+Your own Super Paper Mario (a folder Dolphin extracted, or an RVZ or WIA file) for its music; once on: Games and mods > Super Paper Mario, and Audio > Soundtrack.
 じぶんの　スーパーペーパーマリオの　おんがくを　つかいます
 
 Super Paper Mario's
@@ -94,25 +94,13 @@ Super Paper Mario linked.
 スーパーペーパーマリオを　リンクしました
 
 
-# Super Paper Mario's heroes and Pixls (spm_heroes_pc.c, spm_pixls_pc.c; Labs spm_heroes, spm_pixls)
-
-Super Paper Mario's heroes in Play as
-スーパーペーパーマリオの　ヒーローで　プレイ
-
-Play as Mario, Luigi, Peach, Bowser or Mr. L as your own linked Super Paper Mario has them; once on: Games and mods > Your games.
-リンクした　スーパーペーパーマリオの　マリオ　ルイージ　ピーチ　クッパ　ミスターLで　プレイします
+# Super Paper Mario's Pixls (spm_pixls_pc.c; Lab spm_pixls)
 
 Super Paper Mario's Pixls
 スーパーペーパーマリオの　フェアリン
 
-A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Your games.
+A Pixl of your own linked Super Paper Mario floats beside Mario, and Tippi joins in on Tattles; once on: Games and mods > Super Paper Mario.
 リンクした　スーパーペーパーマリオの　フェアリンが　マリオの　そばを　とびます
-
-Super Paper Mario hero
-スーパーペーパーマリオの　ヒーロー
-
-Play as this hero of your Super Paper Mario. Left and right choose.
-この　ヒーローで　プレイします　ひだりと　みぎで　えらびます
 
 Following Pixl
 ついてくる　フェアリン
@@ -126,7 +114,7 @@ This Pixl floats beside Mario in the field. Left and right choose.
 Super Paper Mario's Pixls in battle
 スーパーペーパーマリオの　フェアリンが　バトルに
 
-A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Your games.
+A Pixl of your own linked Super Paper Mario fights in a partner's place, with that partner's moves; once on: Games and mods > Super Paper Mario.
 リンクした　スーパーペーパーマリオの　フェアリンが　なかまの　かわりに　その　なかまの　わざで　たたかいます
 
 Pixl in battle
@@ -141,7 +129,7 @@ This Pixl fights in the place of the partner shown, with that partner's moves. L
 Super Paper Mario's Pixls as your partners
 スーパーペーパーマリオの　フェアリンを　なかまに
 
-Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Your games.
+Each partner's place is taken by a Pixl of your own linked Super Paper Mario, in the field and in battle, with the partner's own abilities and moves; once on: Games and mods > Super Paper Mario.
 リンクした　スーパーペーパーマリオの　フェアリンが　フィールドでも　バトルでも　なかまの　かわりに　なります
 
 Pixls in the partners' places

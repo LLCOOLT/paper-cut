@@ -6,9 +6,6 @@ REFUGIO ESTELAR\nUna sala tranquila donde te esperan tus viejos amigos. ¿Ir aho
 Go there
 Ir
 
-Starlight falls softly on an old stone floor, far beneath the plaza.<k>
-La luz de las estrellas cae suave sobre un viejo suelo de piedra, muy por debajo de la plaza.<k>
-
 Mario! You found us! This is our Star Haven, where we wait for you.<k>
 ¡Mario! ¡Nos encontraste! Este es nuestro Refugio Estelar, donde te esperamos.<k>
 

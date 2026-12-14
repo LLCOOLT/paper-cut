@@ -53,7 +53,12 @@ typedef struct Feature {
 
 static const Feature kFeatures[] = {
     {"item_wheel", "Item wheel", {{"Controls", "Item wheel"}}, 1},
-    {"partner_wheel", "Partner wheel", {{"Controls", "Partner wheel"}, {"Enhancements", "Partner quick-swap"}}, 2},
+    {"partner_wheel",
+     "Partner wheel",
+     {{"Controls", "Partner wheel"}, {"Enhancements", "Partner quick-swap"}, {"Controls", "Wheel abilities"}},
+     3},
+    /* (the corner map: a click or a tap on it, port/include/port/explore_aids.h) */
+    {"corner_map", "Corner map", {{"Accessibility", "Corner map"}, {"Accessibility", "Signposts"}}, 2},
     /* (met on the battle's end card: the card's own switch first) */
     {"battle_popups",
      "Battle pop-ups",
@@ -368,7 +373,7 @@ void portPouOpen(const char* title, const PortPouRow* rows, int count) {
     refresh();
     sWin.showing = 1;
     sDrawing = 1;
-    if (seqGetSeq() == SEQ_GAME && !gp->inBattle && marioStGetSystemLevel() == 0 && !portStateSyncLinked()) {
+    if (seqGetSeq() == SEQ_GAME && !gp->inBattle && marioStGetSystemLevel() == 0 && !portStateSyncOn()) {
         marioStSystemLevel(1); /* (the field waits under it) */
         sWin.ownLevel = 1;
     }

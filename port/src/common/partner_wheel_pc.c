@@ -4,11 +4,13 @@
  * the field takes it where the Start menu could open (win_main.c,
  * portQuickSwapPoll), as it takes any partner switch. */
 #include "port/gameplus.h"
+#include "port/members.h"
 #include "port/pm64.h"
 #include "port/spm.h"
+#include "port/superluigi.h"
 #include "port/player_menu.h"
+#include "port/save_words.h"
 #include "port/wheel_options.h"
-#include "port/settings.h" /* the stress test's Pixl places (portSettingsDeclare) */
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "mario/mario.h"
@@ -65,14 +67,16 @@ int portPartnerWheelSetList(int set, int* ids, int max, int* current) {
     look = out >= 1 && out <= 7 ? portPartnerLookNow(out) : 0;
     switch (set) {
         case PORT_WHEEL_SET_TTYD:
-            /* the partners themselves (a pick takes off a PM64 partner or Pixl worn in the place) */
+            /* the partners themselves (a pick takes off a PM64 partner, Pixl, or Luigi's partner worn in the place); each
+               host is always on its own set, whoever of Luigi's partners is out */
             for (i = 0; i < PORT_PARTNER_MENU_COUNT && n < max; i++) {
-                /* (Ms. Mowz's slot held by Watt alone: he is in the Paper Mario 64 set) */
-                if (here(pouch, gPortPartnerMenuOrder[i]) && !portPm64SlotStandIn(gPortPartnerMenuOrder[i])) {
-                    ids[n++] = gPortPartnerMenuOrder[i];
+                const int pid = gPortPartnerMenuOrder[i];
+                /* (Ms. Mowz's slot held by Watt alone: she is in the Paper Mario 64 set) */
+                if (here(pouch, pid) && !portPm64SlotStandIn(pid)) {
+                    ids[n++] = pid;
                 }
             }
-            *current = look == 0 ? out : 0;
+            *current = look == 0 && !(out >= 1 && out <= 7 && portMemberWorn(out) >= PORT_MEMBER_LUIGI_FIRST) ? out : 0;
             break;
         case PORT_WHEEL_SET_PM64:
             /* the Paper Mario 64 partners met (port/include/port/pm64.h) */
@@ -84,16 +88,28 @@ int portPartnerWheelSetList(int set, int* ids, int max, int* current) {
             *current = look > 0 && look < PM64_PARTNER_COUNT ? PM64_WHEEL_BASE + look : 0;
             break;
         case PORT_WHEEL_SET_PIXLS:
-            /* the Pixls whose partners are here, in the partner menu's order (port/include/port/spm.h) */
+            /* the Pixls available, in the partner menu's order (port/include/port/spm.h) */
             for (i = 0; i < PORT_PARTNER_MENU_COUNT; i++) {
                 for (k = 1; k <= PORT_SPM_PIXLS && n < max; k++) {
-                    if (portSpmPixlHost(k) == gPortPartnerMenuOrder[i] && portSpmPixlAvailable(k) &&
-                        here(pouch, gPortPartnerMenuOrder[i])) {
+                    if (portSpmPixlHost(k) == gPortPartnerMenuOrder[i] && portSpmPixlAvailable(k)) {
                         ids[n++] = PORT_PIXL_WHEEL_BASE + k;
                     }
                 }
             }
-            *current = look > PORT_LOOK_PIXL ? PORT_PIXL_WHEEL_BASE + (look - PORT_LOOK_PIXL) : 0;
+            *current = look > PORT_LOOK_PIXL && look < PORT_LOOK_LUIGI ? PORT_PIXL_WHEEL_BASE + (look - PORT_LOOK_PIXL) : 0;
+            break;
+        case PORT_WHEEL_SET_LUIGI:
+            /* Luigi's partners (Blooey, Jerry, Torque, Hayzee, Screamy, Patty) who have joined (members 29..34: joined,
+               his host needn't have, the setting on, not AP-locked, not in a replay: portMemberAvailable) */
+            for (i = 1; i < PORT_SL_FRIENDS && n < max; i++) {
+                if (portMemberAvailable(portMemberOfLuigi(i))) {
+                    ids[n++] = LUIGI_WHEEL_BASE + i;
+                }
+            }
+            if (out >= 1 && out <= 7) {
+                const int worn = portMemberWorn(out);
+                *current = worn >= PORT_MEMBER_LUIGI_FIRST ? LUIGI_WHEEL_BASE + portMemberLuigi(worn) : 0;
+            }
             break;
     }
     return n;
@@ -147,6 +163,7 @@ const char* portPartnerWheelWhyNot(void) {
 static unsigned sStressRng;
 static int sStressLeft = -1, sStressDone, sStressFails, sStressPolls, sStressJoined = -1;
 static int sStressOut, sStressHost, sStressLook; /* the last swap's: partner to be out (-1 any), host and look (-1 none) */
+static int sStressMember; /* the member a wheel pick of Luigi's partners should have worn on its host (0 none) */
 static const char* sStressWay = "";
 
 static unsigned stressRand(unsigned n) {
@@ -178,7 +195,8 @@ static void stressCheck(const PouchData* pouch, int current) {
         stressFail("joined partners changed", sStressJoined, stressJoinedMask(pouch));
         sStressJoined = stressJoinedMask(pouch);
     }
-    if (current != 0 && !stressHere(pouch, current)) {
+    if (current != 0 && !stressHere(pouch, current) && !portLuigiEngineCarried(current)) {
+        /* (one of Luigi's partners may be out on a host who hasn't joined: superluigi.h, sec. 1.3a) */
         stressFail("partner out hasn't joined (or is away)", current, pouch->partyData[current].flags);
     }
     if (sStressOut > 0 && current != sStressOut) {
@@ -187,6 +205,9 @@ static void stressCheck(const PouchData* pouch, int current) {
     if (sStressHost > 0 && sStressLook >= 0 && portPartnerLookNow(sStressHost) != sStressLook) {
         stressFail("look picked isn't worn", sStressLook, portPartnerLookNow(sStressHost));
     }
+    if (sStressHost > 0 && sStressMember > 0 && portMemberWorn(sStressHost) != sStressMember) {
+        stressFail("Luigi's partner picked isn't worn", sStressMember, portMemberWorn(sStressHost));
+    }
     for (i = 1; i <= 7; i++) {
         int looks[PORT_LOOKS_MAX];
         const int m = portPartnerLooks(i, looks, PORT_LOOKS_MAX);
@@ -194,7 +215,10 @@ static void stressCheck(const PouchData* pouch, int current) {
             if (looks[k] == 0 && portPm64SlotStandIn(i)) {
                 stressFail("an unjoined partner's own look offered", i, 0);
             }
-            if (looks[k] > PORT_LOOK_PIXL && portSpmPixlHost(looks[k] - PORT_LOOK_PIXL) != i) {
+            if (looks[k] > PORT_LOOK_LUIGI) {
+                /* (each game's partners on their own page and set: never among a TTYD partner's looks) */
+                stressFail("a Luigi's partner offered among a partner's looks", i, looks[k]);
+            } else if (looks[k] > PORT_LOOK_PIXL && portSpmPixlHost(looks[k] - PORT_LOOK_PIXL) != i) {
                 stressFail("a Pixl offered on another's place", i, looks[k]);
             }
         }
@@ -205,7 +229,13 @@ static void stressCheck(const PouchData* pouch, int current) {
         for (i = 0; i < n; i++) {
             const int id = ids[i];
             int host = id;
-            if (id > PORT_PIXL_WHEEL_BASE) {
+            if (id > LUIGI_WHEEL_BASE) {
+                const int m = portMemberOfLuigi(id - LUIGI_WHEEL_BASE);
+                host = portMemberEngine(m);
+                if (!portMemberJoined(m) || !portMemberAvailable(m)) {
+                    stressFail("wheel shows a Luigi's partner who hasn't joined", id, m);
+                }
+            } else if (id > PORT_PIXL_WHEEL_BASE) {
                 host = portSpmPixlHost(id - PORT_PIXL_WHEEL_BASE);
                 if (!portSpmPixlAvailable(id - PORT_PIXL_WHEEL_BASE) || portPm64SlotStandIn(host)) {
                     stressFail("wheel shows a Pixl whose partner hasn't joined", id, host);
@@ -237,6 +267,11 @@ static void stressCheck(const PouchData* pouch, int current) {
                 stressFail("Pixl missing from the wheel", k, set);
             }
         }
+        for (k = 1; k < PORT_SL_FRIENDS && set == PORT_WHEEL_SET_LUIGI; k++) {
+            if (portMemberAvailable(portMemberOfLuigi(k)) && !seen[LUIGI_WHEEL_BASE + k]) {
+                stressFail("joined Luigi's partner missing from the wheel", k, set);
+            }
+        }
     }
 }
 
@@ -260,13 +295,7 @@ int portPartnerStressPoll(int current) {
         sStressLeft = v != NULL && c != NULL ? atoi(c + 1) : 0;
         sStressRng = v != NULL ? (unsigned)strtoul(v, NULL, 10) : 0;
         if (sStressLeft > 0) {
-            /* (the Pixls' places, declared as the Aurora build's settings page does: spm_link.cpp isn't headless) */
-            static const char* const kOn[7] = {"spm_pixl_on_1", "spm_pixl_on_2", "spm_pixl_on_3", "spm_pixl_on_4",
-                                               "spm_pixl_on_5", "spm_pixl_on_6", "spm_pixl_on_7"};
-            int h;
-            for (h = 1; h <= 7; h++) {
-                portSettingsDeclare(kOn[h - 1], 1, 0, portSpmPixlCountOn(h));
-            }
+            portSpmPixlDeclare(); /* (the Pixls' places, as on Aurora) */
         }
     }
     if (sStressLeft <= 0 || pouch == NULL || marioGetPtr() == NULL || marioGetPtr()->characterId != 0 ||
@@ -280,8 +309,8 @@ int portPartnerStressPoll(int current) {
             /* <seed>,<swaps>,watt: Watt alone in Ms. Mowz's slot, as the Aurora build's stand-in leaves a save after
                chapter 4 without her (pm64_partner_pc.c standInFrame: GSW 2019 bit 7, her slot's joined flag, Watt
                worn on it; the headless build has no PM64 field frame to do it) */
-            swByteSet(2019, swByteGet(2019) | 0x80);
-            swByteSet(2018, 5);
+            swByteSet(PORT_GSW_PM64_LAST, swByteGet(PORT_GSW_PM64_LAST) | 0x80);
+            swByteSet(PORT_GSW_PM64_LAST - 1, 5);
             pouch->partyData[7].flags |= POUCH_PARTY_FLAG_JOINED;
             printf("[stress] Watt alone in Ms. Mowz's slot\n");
         }
@@ -302,6 +331,7 @@ int portPartnerStressPoll(int current) {
     sStressOut = -1;
     sStressHost = 0;
     sStressLook = -1;
+    sStressMember = 0;
     switch (stressRand(4)) {
         case 0: /* the wheel: a set, one of its rows */
             set = (int)stressRand(PORT_WHEEL_SETS);
@@ -310,12 +340,19 @@ int portPartnerStressPoll(int current) {
                 set = PORT_WHEEL_SET_TTYD;
                 n = portPartnerWheelSetList(set, ids, 64, &cur);
             }
-            sStressWay = set == PORT_WHEEL_SET_TTYD ? "wheel TTYD" : set == PORT_WHEEL_SET_PM64 ? "wheel PM64" : "wheel Pixl";
+            sStressWay = set == PORT_WHEEL_SET_TTYD  ? "wheel TTYD"
+                         : set == PORT_WHEEL_SET_PM64 ? "wheel PM64"
+                         : set == PORT_WHEEL_SET_PIXLS ? "wheel Pixl"
+                                                       : "wheel Luigi";
             if (n == 0) {
                 return 0;
             }
             look = ids[stressRand((unsigned)n)];
-            if (look > PORT_PIXL_WHEEL_BASE) {
+            if (look > LUIGI_WHEEL_BASE) {
+                sStressMember = portMemberOfLuigi(look - LUIGI_WHEEL_BASE);
+                sStressHost = portMemberEngine(sStressMember);
+                sStressLook = -1; /* (the member worn is checked: sStressMember) */
+            } else if (look > PORT_PIXL_WHEEL_BASE) {
                 sStressHost = portSpmPixlHost(look - PORT_PIXL_WHEEL_BASE);
                 sStressLook = PORT_LOOK_PIXL + look - PORT_PIXL_WHEEL_BASE;
             } else if (look >= PM64_WHEEL_BASE) {

@@ -66,8 +66,8 @@ Mis à jour le %s
 For %s
 Pour %s
 
-Browse (Experimental)
-Parcourir (Expérimental)
+Browse
+Parcourir
 
 a mod
 un mod

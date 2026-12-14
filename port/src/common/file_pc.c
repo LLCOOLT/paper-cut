@@ -175,9 +175,9 @@ void portUtf8EnvInit(void) {
        narrow one in the ANSI code page, and a folder named "José" was another folder. A restart or the
        launcher hands TTYD_LOAD_SAVE (a save in the user folder) and TTYD_DISC to the next one. */
     static const wchar_t* const kWide[] = {L"TTYD_USER_DIR", L"TTYD_CACHE_DIR", L"TTYD_LOAD_SAVE", L"TTYD_DISC",
-                                           L"TTYD_SHOT_DIR", L"TTYD_DATA_DIR",  L"TTYD_ISO"};
+                                           L"TTYD_SHOT_DIR", L"TTYD_DATA_DIR",  L"TTYD_ISO", L"RECOMPLAUNCHER_DATA"};
     static const char* const kNarrow[] = {"TTYD_USER_DIR", "TTYD_CACHE_DIR", "TTYD_LOAD_SAVE", "TTYD_DISC",
-                                          "TTYD_SHOT_DIR", "TTYD_DATA_DIR",  "TTYD_ISO"};
+                                          "TTYD_SHOT_DIR", "TTYD_DATA_DIR",  "TTYD_ISO", "RECOMPLAUNCHER_DATA"};
     size_t i;
     for (i = 0; i < sizeof(kWide) / sizeof(kWide[0]); i++) {
         /* (copied first: the C library's tables change under the _putenv_s) */

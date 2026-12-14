@@ -3,7 +3,7 @@
  * The page a new file opens with, over the file select, in the game's own windows (port/include/port/ui_kit.h):
  *
  *     New adventure - File 3
- *     Style        [Original] [With comforts] [Remake rules] [Custom...]
+ *     Style        [Classic] [Classic+] [Remake rules] [Custom...]
  *     Hero         [Mario] [Luigi] [Peach] [Bowser] [Brothers]
  *     Twists       [Randomizer...] [Archipelago...] [Hardcore] ...
  *     Difficulty   [Normal]
@@ -18,7 +18,7 @@
  *     with its rows() and changed with its act();
  *   - a page tile ("...": Randomizer, Archipelago, Challenge rules, Custom) opens the full Settings page on its
  *     page of the Adventure tab (portSettingsOpenAt) and waits for it to close;
- *   - a Style tile is a gameplay preset (port/include/port/presets.h: portPresetUse).
+ *   - a Style tile is a setup's base and rules, the packs kept (port/include/port/presets.h: portPresetUse).
  * The tiles are read again every few frames and before every press, so a Style pick that rewrites many rules, or a
  * rule changed in Settings, shows at once. A tile whose row is not there now (its feature off) is left out; a
  * locked one is grey and says the Settings page's reason.
@@ -40,6 +40,7 @@
 #include "port/presets.h"
 #include "port/replay.h"
 #include "port/restart.h"
+#include "port/seals.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/tr.h"
@@ -80,8 +81,8 @@ typedef struct Spec {
 } Spec;
 
 static const Spec kSpecs[] = {
-    {K_PRESET, SEC_STYLE, "Original", NULL, "Vanilla", NULL, NULL, NULL},
-    {K_PRESET, SEC_STYLE, "With comforts", NULL, "Vanilla+", NULL, NULL, NULL},
+    {K_PRESET, SEC_STYLE, "Classic", NULL, "Classic", NULL, NULL, NULL},
+    {K_PRESET, SEC_STYLE, "Classic+", NULL, "Classic+", NULL, NULL, NULL},
     {K_PRESET, SEC_STYLE, "Remake rules", NULL, "Remake rules", NULL, NULL, NULL},
     {K_CUSTOM, SEC_STYLE, "Custom...", NULL, NULL, NULL, "Adventure", NULL},
     {K_HERO, SEC_HERO, NULL, "Enhancements", "Play as", NULL, NULL, NULL}, /* (a tile for each pick offered now) */
@@ -345,10 +346,10 @@ static void refresh(void) {
                 }
                 t->pick = p;
                 t->on = presetNow == p;
-                t->note = portPresetAbout(p);
-                if (!portPresetAvailable(p)) {
-                    t->why = "Console-accurate mode is on: these stay as on the console until it is off.";
-                }
+                t->note = p == 0   ? portSetupBaseLine(PORT_SETUP_CLASSIC)
+                          : p == 1 ? portSetupBaseLine(PORT_SETUP_CLASSIC_PLUS)
+                                   : portSetupRulesLine(PORT_SETUP_REMAKE);
+                t->why = portSetupWhyNot();
                 break;
             }
             case K_CUSTOM:
@@ -1216,7 +1217,7 @@ static const char* skipped(void) {
     if (getenv("TTYD_INPUT") != NULL || portInputActive()) {
         return "an input script runs"; /* (tests that start a file know no page: as the title's menu) */
     }
-    if (portStateSyncLinked()) {
+    if (portStateSyncOn()) {
         return "an online session"; /* (its rules are the session's) */
     }
     return NULL;
@@ -1400,15 +1401,28 @@ int portAdventureChipsDraw(int slot, float cx, float top, float w, int dim) {
     const char* rests[4];
     char text[4][96];
     float width[4], total = 0.0f, k, x;
-    int i, n;
+    int i, n, seals;
     n = portAdventureChipParts(slot, NULL, names, rests, 4);
+    n = n < 0 ? 0 : n;
+    /* the file's challenge seals (port/include/port/seals.h): a chip after the others */
+    seals = n < 4 ? portSealsCount(slot) : 0;
+    if (seals > 0) {
+        names[n] = "Seals";
+        rests[n] = "";
+        n++;
+    }
     if (n <= 0) {
         portRandSetState(seed);
         return 0;
     }
     for (i = 0; i < n; i++) {
-        /* (a hero's name as it is, whoever is played now: never the Play as swap) */
-        snprintf(text[i], sizeof(text[i]), "%s%s%s", portTrGameNoPlayAs(names[i]), rests[i][0] != '\0' ? " " : "", rests[i]);
+        if (seals > 0 && i == n - 1) {
+            snprintf(text[i], sizeof(text[i]), "%s", portUiGameFormat("Seals: %d", seals));
+        } else {
+            /* (a hero's name as it is, whoever is played now: never the Play as swap) */
+            snprintf(text[i], sizeof(text[i]), "%s%s%s", portTrGameNoPlayAs(names[i]), rests[i][0] != '\0' ? " " : "",
+                     rests[i]);
+        }
         width[i] = portUiTextWidth(text[i], CHIP_SCALE) + 2.0f * CHIP_PAD;
         total += width[i] + (i > 0 ? CHIP_GAP : 0.0f);
     }

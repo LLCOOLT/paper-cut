@@ -41,6 +41,9 @@ enum {
                                      name in it), shown as it is, never looked up */
     PORT_PAUSE_ROW_EXPERIMENTAL = 16, /* tagged Experimental itself (port/labs.h): a row of a form whose own feature
                                          isn't (Your games' Flip to 3D) */
+    PORT_PAUSE_ROW_WRAP = 32, /* a name too long for its line beside the value goes on two lines at the rows' full
+                                 size (split at a space), the value on the second, never made smaller to fit one:
+                                 names the form doesn't choose (a mod's own settings, mods_manager.cpp) */
 };
 
 typedef struct PortPauseRow {

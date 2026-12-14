@@ -519,7 +519,7 @@ bool copyTree(const std::string& from, const std::string& to) {
     return true; // nothing there
   }
   if (info.type == SDL_PATHTYPE_FILE) {
-    return SDL_CopyFile(from.c_str(), to.c_str());
+    return portfile::copyWhole(from, to); // (a restore's copy over a save: the old one stays if the copy fails)
   }
   SDL_CreateDirectory(to.c_str());
   int count = 0;
@@ -621,7 +621,7 @@ void pruneRestoreBackups(const std::string& made) {
   SDL_GetCurrentTime(&now);
   const std::string note = std::string("Paper Cut backed these saves up before restoring another backup over them.\n") +
                            kMadeAt + std::to_string(static_cast<long long>(now)) + "\n";
-  SDL_SaveFile((allDir() + "/" + made + "/" + kBeforeRestore).c_str(), note.data(), note.size());
+  portfile::writeAll(allDir() + "/" + made + "/" + kBeforeRestore, note); // (whole or not at all)
   int count = 0;
   char** names = SDL_GlobDirectory(allDir().c_str(), "All *", 0, &count);
   std::vector<std::pair<SDL_Time, std::string>> marked;

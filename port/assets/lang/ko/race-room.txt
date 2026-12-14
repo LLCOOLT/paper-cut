@@ -159,3 +159,6 @@ Only the room's host starts the race.
 
 This device's randomness couldn't be read for the room's code: try again.
 방 코드에 쓸 이 기기의 난수를 읽을 수 없었습니다: 다시 시도하세요.
+
+Leave the race room first: you can't be in a race room and a hub at once.
+먼저 레이스 룸을 나가세요: 레이스 룸과 허브에 동시에 있을 수 없습니다.

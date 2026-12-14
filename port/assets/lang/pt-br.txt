@@ -1039,6 +1039,9 @@ Save states ainda não estão disponíveis nesta build.
 Slot %d
 Slot %d
 
+label
+nome
+
 Save
 Salvar
 

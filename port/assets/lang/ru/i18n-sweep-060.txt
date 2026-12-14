@@ -60,14 +60,14 @@ Peach's room
 Peach's rooms in Special places
 Комнаты Пич в особых местах
 
-Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; once on: Helpers > Travel and maps.
-Комнаты Пич в X-Naut Fortress в списке особых мест на карте журнала, игра за Пич; включено: Помощники > Путешествия и карты.
+Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
+Комнаты Пич в X-Naut Fortress в списке особых мест на карте журнала, игра за Пич; вкл./выкл.: Помощники > Путешествия и карты.
 
 Peach's rooms: the door to the corridor leads back.
 Комнаты Пич: дверь в коридор ведёт назад.
 
-Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; once on: Helpers > Travel and maps.
-Riverside Station и комнаты, которые показывают только сцены сюжета, в списке особых мест на карте журнала; включено: Помощники > Путешествия и карты.
+Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
+Riverside Station и комнаты, которые показывают только сцены сюжета, в списке особых мест на карте журнала; вкл./выкл.: Помощники > Путешествия и карты.
 
 Saving the scene's textures...
 Сохранение текстур сцены...

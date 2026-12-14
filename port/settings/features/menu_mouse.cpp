@@ -8,6 +8,7 @@
 // alone reaches every menu); nothing else happens then, so play is never
 // touched (a left click is the co-op ping's, a middle click the camera's). The
 // click that brings the window back to the front is ignored.
+#include "port/bindings.h"
 #include "port/layout.h"
 #include "port/menu_tap.h"
 #include "port/settings.h"
@@ -39,10 +40,8 @@ extern "C" int portMenuEscape(void) {
     }
     return 0;
   }
-  u32 count = 0;
-  const PADKeyButtonBinding* keys = PADGetKeyButtonBindings(static_cast<u32>(portInputHomePort()), &count);
-  for (u32 i = 0; keys != nullptr && i < count; i++) {
-    if (keys[i].scancode == SDL_SCANCODE_ESCAPE) {
+  for (int i = 0; i < portBindingsGameRows(); i++) { // (either column: Esc a second key of one of them too)
+    if (portBindingsGameRowKeyIs(i, SDL_SCANCODE_ESCAPE)) {
       if (scripted) {
         std::printf("[menu] Esc: not a back (a button of the game's is on it)\n");
         std::fflush(stdout);
@@ -62,6 +61,54 @@ namespace {
 
 int* sOn;
 Uint64 sFocusedAt;
+
+// The keys and the controller over a resting mouse: a menu's cursor moved by a key, a button or a stick is the
+// player's until the pointer really moves. A mouse left on the picture reports small motions of its own (a bumped
+// desk, a sensor's jitter, a key pressed hard beside it), and each one put the cursor back on the row or the ring's
+// entry under the pointer: a keyboard player's choice in a battle snapped back, over and over, to where the mouse
+// sat (RecompLauncher report 2026-12-12, "Die Auswahl im Kampf haengt"). From a key's or button's press the
+// pointer picks nothing until it has gone kSlop pixels from where it was; a click is the mouse's again at once.
+constexpr float kSlop = 16.f;
+bool sKeysHave;           // a key, button or stick moved the menus last: the pointer waits (sAnchor)
+float sMouseX, sMouseY;   // the pointer, as its last motion put it
+float sAnchorX, sAnchorY; // where it was when the keys took over
+bool sMouseSeen;
+
+void keysTakeOver() {
+  if (!sKeysHave && std::getenv("TTYD_INPUT") != nullptr) { // scripted runs (tests)
+    std::printf("[menu] the keys have the menus: the pointer waits until it moves\n");
+    std::fflush(stdout);
+  }
+  sKeysHave = true;
+  sAnchorX = sMouseX;
+  sAnchorY = sMouseY;
+}
+
+// a motion: the pointer's own again once it has really moved since the keys took over (true: it picks)
+bool pointerMoved(float x, float y) {
+  const bool first = !sMouseSeen;
+  sMouseSeen = true;
+  sMouseX = x;
+  sMouseY = y;
+  if (!sKeysHave) {
+    return true;
+  }
+  if (first) { // (the keys took over before any motion was seen: from here)
+    sAnchorX = x;
+    sAnchorY = y;
+    return false;
+  }
+  const float dx = x - sAnchorX, dy = y - sAnchorY;
+  if (dx * dx + dy * dy < kSlop * kSlop) {
+    return false;
+  }
+  sKeysHave = false;
+  if (std::getenv("TTYD_INPUT") != nullptr) { // scripted runs (tests)
+    std::printf("[menu] the pointer moved: the mouse has the menus again\n");
+    std::fflush(stdout);
+  }
+  return true;
+}
 
 // Team attacks (Bros. Attacks' beats, duo moves' commands): while one takes presses, a left click is A and a
 // right click B (one player playing both halves; two players: the right click is A too), held as long as the
@@ -163,9 +210,25 @@ extern "C" void portMenuMouseEvent(const void* sdlEvent) {
   case SDL_EVENT_WINDOW_FOCUS_GAINED:
     sFocusedAt = SDL_GetTicks();
     break;
+  case SDL_EVENT_KEY_DOWN:
+  case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    if (portMenuOpen()) {
+      keysTakeOver();
+    }
+    break;
+  case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+    if (portMenuOpen() && (e->gaxis.value > 16000 || e->gaxis.value < -16000)) {
+      keysTakeOver();
+    }
+    break;
   case SDL_EVENT_MOUSE_MOTION:
-    if (e->motion.which != SDL_TOUCH_MOUSEID && pointerFree(e->motion.x, e->motion.y) &&
-        onPicture(e->motion.x, e->motion.y, &nx, &ny)) {
+    if (e->motion.which == SDL_TOUCH_MOUSEID) {
+      break;
+    }
+    if (!pointerMoved(e->motion.x, e->motion.y) && !(e->motion.state & SDL_BUTTON_LMASK)) {
+      break; // (a resting mouse's small motion after the keys moved the cursor: theirs, not the pointer's)
+    }
+    if (pointerFree(e->motion.x, e->motion.y) && onPicture(e->motion.x, e->motion.y, &nx, &ny)) {
       if (e->motion.state & SDL_BUTTON_LMASK) {
         portMenuDrag(nx, ny); // held: a drag (a number's bar in the Start menu's Settings tab follows it)
       } else {
@@ -178,6 +241,7 @@ extern "C" void portMenuMouseEvent(const void* sdlEvent) {
         !onPicture(e->button.x, e->button.y, &nx, &ny)) {
       break;
     }
+    sKeysHave = false; // (a click: the mouse's again at once)
     if (!pointerFree(e->button.x, e->button.y)) {
       // no menu: a right click is still B on a talk's message or choice (portMenuBackOpen), as Esc; with
       // neither up, a right click is Start: the Start menu (portMenuStart; the back button stays only B)
@@ -232,8 +296,14 @@ extern "C" unsigned portMenuMouseTeamHeld(void) { return sTeamButtons; }
 // Tests (input_pc.c's KEYS@cue with kbd or mouse): a team attack's press made by the keyboard's key bound to the
 // button on player 1's port (as the window's own key event) or by a mouse click in the picture's middle (this
 // file's own handling, as the window's own click). 1 when it was sent.
+extern "C" int portBindingsAxisKey(int axis); // bindings.cpp: the key on a stick direction
 extern "C" int portTeamTestDevice(int device, unsigned buttons, int down) {
   const unsigned want = (buttons & PAD_BUTTON_B) ? PAD_BUTTON_B : PAD_BUTTON_A;
+  if (device == 1 && (buttons & 0x10000u)) { // (input_pc.c's DEVICE_STICK_LEFT: the key on the stick's left)
+    const int sc = portBindingsAxisKey(PAD_AXIS_LEFT_X_NEG);
+    const char* name = sc > 0 ? SDL_GetScancodeName(static_cast<SDL_Scancode>(sc)) : nullptr;
+    return name != nullptr && name[0] != '\0' && portStoryTestKey(name, down);
+  }
   if (device == 1) {
     u32 count = 0;
     const PADKeyButtonBinding* keys = PADGetKeyButtonBindings(static_cast<u32>(portInputHomePort()), &count);
