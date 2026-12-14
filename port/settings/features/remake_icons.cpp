@@ -23,6 +23,7 @@
 #include <aurora/gfx.hpp>
 #include <aurora/texture.hpp>
 
+#include "port/mem_guard.h"
 #include "port/hd_textures.h"
 #include "port/labs.h"
 #include "port/remake_elf.h"
@@ -45,6 +46,7 @@
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -198,6 +200,12 @@ struct Job {
   std::string noteArg;
   std::string failedFor; // the folder (and disc) a failed run had: not tried again by itself for the same
   std::vector<std::vector<uint8_t>> tpls; // kCollect: the disc's files read so far (rtex::kDiscFiles' order)
+  ~Job() {
+    stop = true;
+    if (worker.joinable()) {
+      worker.join();
+    }
+  }
 };
 Job sJob;
 
@@ -253,7 +261,8 @@ void dropOldVersions() {
   std::error_code ec;
   const fs::path root = u8path(userPath() + "/textures/" PORT_REMAKE_FOLDER);
   const std::string keep = "-t" + std::to_string(rtex::kIconTableVersion);
-  for (const auto& e : fs::directory_iterator(root, ec)) {
+  for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+    const auto& e = *it;
     const std::string name = e.path().filename().string();
     if ((name.rfind("icons-t", 0) == 0 || name.rfind("tattle-t", 0) == 0) &&
         name.substr(name.find("-t")) != keep && e.is_directory(ec)) {
@@ -275,7 +284,13 @@ void fail(const char* note, const std::string& arg = {}) {
   sJob.failedFor = failKey();
   sJob.phase = kFailed;
   sJob.finished++;
-  std::printf("[remake icons] %s %s\n", note, arg.c_str());
+  char text[512];
+  if (std::strstr(note, "%s")) {
+    std::snprintf(text, sizeof(text), note, arg.c_str()); // (the note's %s is its argument, as the page shows it)
+  } else {
+    std::snprintf(text, sizeof(text), "%s %s", note, arg.c_str());
+  }
+  std::printf("[remake icons] %s\n", text);
   std::fflush(stdout);
 }
 
@@ -374,20 +389,26 @@ void launchJob() {
       const auto p = paths.find(rtex::uiName(rel));
       return p != paths.end() && readRemakeFile(p->second, out);
     };
-    sJob.result = rtex::makeIconSet(tpls, read, dir, dds, [](int done, int) {
-      sJob.done = done;
-      rmauto::workerBreath();
-      return !sJob.stop.load();
-    });
-    if (!sJob.stop) {
-      // the Tattle pictures (ASTC: the slow part on a phone, about a second each)
-      const rtex::IconSetResult t = rtex::makeTattleSet(read, tattleDir(), [rows](int done, int) {
-        sJob.done = rows + done;
+    try {
+      sJob.result = rtex::makeIconSet(tpls, read, dir, dds, [](int done, int) {
+        sJob.done = done;
         rmauto::workerBreath();
         return !sJob.stop.load();
       });
-      std::printf("[remake icons] Tattle pictures: %d made, %d missing, %d failed%s%s\n", t.made, t.missing,
-                  t.failed, t.error.empty() ? "" : ": ", t.error.c_str());
+      if (!sJob.stop) {
+        // the Tattle pictures (ASTC: the slow part on a phone, about a second each)
+        const rtex::IconSetResult t = rtex::makeTattleSet(read, tattleDir(), [rows](int done, int) {
+          sJob.done = rows + done;
+          rmauto::workerBreath();
+          return !sJob.stop.load();
+        });
+        std::printf("[remake icons] Tattle pictures: %d made, %d missing, %d failed%s%s\n", t.made, t.missing,
+                    t.failed, t.error.empty() ? "" : ": ", t.error.c_str());
+      }
+    } catch (const std::exception& e) {
+      // (a damaged or unexpected file of the player's folder: this set fails, said so; never the game's end)
+      sJob.result = rtex::IconSetResult{};
+      sJob.result.error = std::string("a file couldn't be read: ") + e.what();
     }
     const std::string readme =
         "These icons were made on this device from your own copy of the remake, for your own use only.\n"
@@ -659,6 +680,7 @@ extern "C" void portRemakePrepareEnded(void) {
     std::printf("[remake] both sets prepared: TTYD_REMAKE_PREPARE=exit ends the launcher\n");
     std::fflush(stdout);
     std::fflush(stderr);
+    portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
     std::_Exit(0);
   }
 }
@@ -695,7 +717,7 @@ static void registerSets() {
   for (int c = 0; c < rtex::kCatCount; c++) {
     if (on(parts[c])) {
       const std::string dir = setDir() + "/" + rtex::catFolder(c);
-      sGroups.push_back(aurora::texture::load_replacement_directory(u8path(dir), {.priority = -1}));
+      sGroups.push_back(aurora::texture::load_replacement_directory(u8path(dir), {.priority = -1, .mipsFromBase = true}));
       std::printf("[remake icons] set registered: %s\n", dir.c_str());
     }
   }

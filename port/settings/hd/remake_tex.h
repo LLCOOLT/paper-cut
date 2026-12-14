@@ -18,6 +18,29 @@ namespace rtex {
 bool unzstd(const uint8_t* data, size_t size, std::vector<uint8_t>& out);
 // a file read whole, unpacked if it is Zstandard (.zst); false if unreadable
 bool readFile(const std::string& path, std::vector<uint8_t>& out);
+// A file read ahead (12-05): read whole and unpacked by a thread of its own, readFile then takes its bytes (waits for
+// the read if it is under way; reads it itself if it hasn't begun). A room's files asked for behind its cover, so the
+// game thread's reads of them aren't its disk's waits. At most 160 MB read and not taken. $TTYD_REMAKE_READAHEAD=0: off
+void readAhead(const std::string& path);
+// every file read ahead and not taken let go (a room change: the last room's left over)
+void readAheadDrop();
+
+// The remake's folder as its readers see it: a plain folder, or on Android a folder picked with the system's picker
+// (port/remake_music.h's PORT_REMAKE_TREE_ROOT: its paths answered from the picked tree, nothing copied). Every
+// reader of the remake's files asks these, never std::filesystem, for paths under the remake's root.
+bool exists(const std::string& path);
+bool isDir(const std::string& path);
+bool isFile(const std::string& path);
+// a folder's entries: name, and whether it is a folder; empty when there are none or it can't be read
+struct Entry {
+  std::string name;
+  bool folder = false;
+};
+std::vector<Entry> listDir(const std::string& dir);
+// the folders the remake's readers try as their root, the linked folder's first: $TTYD_REMAKE_ROOT when set, then
+// the linked folder, its romfs folder, and the folders above (each with its romfs); a picked tree on Android: its
+// root and romfs folder (PORT_REMAKE_TREE_ROOT)
+std::vector<std::string> rootTries();
 
 // BNTX texture formats (the high byte of the format word)
 enum Fmt {

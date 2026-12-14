@@ -1,9 +1,11 @@
 /* The rooms' small pictures (port/include/port/room_thumbs.h): taken on a quiet frame of each visit, saved as
  * <user>/thumbs/<room>.png, drawn on fast travel's map (warp_map_aurora.c). The capture and the textures as the
- * Scrapbook's (scrapbook_aurora.c): the picture made small on the capture's thread, the PNG written here, a few
+ * Scrapbook's (scrapbook_aurora.c): the picture made small on the capture's thread, the PNG made here (and written
+ * by the writer thread), a few
  * textures kept, one replaced only when no draw of the last frames can still read it. */
 #include "port/room_thumbs.h"
 #include "port/area_maps.h"
+#include "port/bg_write.h"
 #include "port/file_pc.h"
 #include "port/hook_list.h"
 #include "port/mod_host.h"
@@ -19,6 +21,8 @@
 #include "win/win_main.h"
 #include <aurora/picture.h>
 #include <SDL3/SDL_atomic.h>
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_surface.h>
 #include <dolphin/gx.h>
@@ -101,11 +105,27 @@ static void saveSmall(void) {
     for (i = 0; i < THUMB_W * THUMB_H * 3; i++) {
         sSmall[i] = (u8)((sSmall[i] & 0xFC) | (sSmall[i] >> 6));
     }
-    snprintf(path, sizeof(path), "%s/thumbs", portPracticeUserDir());
-    portMkdir(path);
+    /* (its folder made by the writer thread, as it writes: port/bg_write.h) */
     thumbPath(sCapRoom, path, sizeof(path));
     s = SDL_CreateSurfaceFrom(THUMB_W, THUMB_H, SDL_PIXELFORMAT_RGB24, sSmall, THUMB_W * 3);
-    ok = s != NULL && SDL_SavePNG(s, path);
+    ok = 0;
+    if (s != NULL) {
+        /* the PNG made in memory here and written by the writer thread (port/bg_write.h): written here, the file's
+           create and close held a frame in the room's first seconds shown, up to 4 s on a PC, 12-05 */
+        SDL_IOStream* io = SDL_IOFromDynamicMem();
+        if (io != NULL) {
+            if (SDL_SavePNG_IO(s, io, false)) {
+                const void* mem =
+                    SDL_GetPointerProperty(SDL_GetIOProperties(io), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, NULL);
+                const Sint64 n = SDL_GetIOSize(io);
+                if (mem != NULL && n > 0) {
+                    portBgReplace(path, (const char*)mem, (size_t)n);
+                    ok = 1;
+                }
+            }
+            SDL_CloseIO(io);
+        }
+    }
     SDL_DestroySurface(s);
     if (ok) {
         forget(sCapRoom); /* (a picture of it drawn before: read again) */

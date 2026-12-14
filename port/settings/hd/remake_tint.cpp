@@ -2,6 +2,7 @@
 // from the player's own remake textures. The part rules are remake_tint_table.inc; the colour moves as cosmetics.cpp
 // moves the GameCube's (the hue turned, the saturation scaled, the lightness offset with the dark edges kept), so a
 // part keeps the remake's shading and highlights in its new colour. Nothing is written to disk.
+#include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "remake_tint.h"
 
 #include "remake_tex.h"
@@ -24,7 +25,7 @@
 namespace rtint {
 namespace {
 
-#define TLOG(...) (std::printf("[remake3d] tint: " __VA_ARGS__), std::putchar('\n'), std::fflush(stdout))
+#define TLOG(...) (std::printf("[remake3d] tint: " __VA_ARGS__), std::putchar('\n'), portLogFlushSoon())
 
 struct Hsl {
   float h, s, l; // h in degrees

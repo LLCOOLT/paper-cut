@@ -330,6 +330,11 @@ static int shotMap(float pos[3], float at[3]) {
         } else if (!keyMap(k, place, p, a)) {
             return 0;
         }
+        if (k->kind == SK_SHOT || k->kind == SK_ROAD) {
+            /* the remake's 16:9 framing kept on a narrower frame (the road's view is fitted already); a held or
+               zoomed shot is the view's own, fitted as it was, and keeps the fog eye it had */
+            portRemakeShotFit(p, a, k->kind == SK_ROAD);
+        }
         memcpy(pos, p, sizeof(p));
         memcpy(at, a, sizeof(a));
         return 1;

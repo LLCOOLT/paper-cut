@@ -2,6 +2,7 @@
  * read once into one buffer; rows point into it. Two hash indexes: (cat, scope, key) -> best row and
  * (cat, value) -> best row for the reverse lookups. */
 #include "port/remake_bridge.h"
+#include "port/bg_write.h"
 #include "port/remake_names.h"
 #include "port/file_pc.h"
 #include "port/remake_elf.h"
@@ -157,9 +158,11 @@ static void* buildThread(void* unused) {
  * here: built in place, as before) */
 static int buildAsync(const char* userDir, const char* path) {
     int started = 0;
+    if (__atomic_exchange_n(&sBusy, 1, __ATOMIC_SEQ_CST)) {
+        return 1;
+    }
     snprintf(sAsyncDir, sizeof(sAsyncDir), "%s", userDir);
     snprintf(sAsyncPath, sizeof(sAsyncPath), "%s", path);
-    __atomic_store_n(&sBusy, 1, __ATOMIC_SEQ_CST);
 #ifdef _WIN32
     {
         HANDLE t = CreateThread(NULL, 0, buildThread, NULL, 0, NULL);
@@ -255,6 +258,11 @@ int portRemakeBridgeLoad(const char* given) {
     fseek(f, 0, SEEK_END);
     size = ftell(f);
     fseek(f, 0, SEEK_SET);
+    if (size <= 0 || size > (64L << 20)) {
+        fclose(f);
+        freeAll();
+        return 0;
+    }
     sBuf = (char*)malloc((size_t)size + 1);
     if (sBuf == NULL || fread(sBuf, 1, (size_t)size, f) != (size_t)size) {
         fclose(f);
@@ -267,6 +275,10 @@ int portRemakeBridgeLoad(const char* given) {
         lines += *p == '\n';
     }
     sRows = (Row*)calloc((size_t)lines + 1, sizeof(Row));
+    if (sRows == NULL) {
+        freeAll();
+        return 0;
+    }
     for (p = sBuf; p != NULL && *p != '\0';) {
         char* line = p;
         char* nl = strchr(p, '\n');
@@ -328,6 +340,10 @@ int portRemakeBridgeLoad(const char* given) {
     }
     sKeyIdx = (int*)calloc((size_t)sHashSize, sizeof(int));
     sValIdx = (int*)calloc((size_t)sHashSize, sizeof(int));
+    if (sKeyIdx == NULL || sValIdx == NULL) {
+        freeAll();
+        return 0;
+    }
     for (int i = 0; i < n; i++) {
         const Row* r = &sRows[i];
         indexRow(sKeyIdx, keyHash(r->cat, r->f[1], r->f[2]), i, 0);
@@ -428,6 +444,7 @@ typedef struct Part {
 static Part** sParts;
 static int sPartN, sPartCap;
 static int sPartsReading; /* (loading the file: no appends) */
+static int sPartsStamped; /* (the file has its #stamp line: read with it, or written) */
 
 static void partsPath(char* out, size_t size) {
     const char* u = portPracticeUserDir();
@@ -533,17 +550,23 @@ static void partSet(const char* room, const char* part, const char* value, int c
             }
         }
     }
-    if (!sPartsReading) { /* kept for the next load */
+    if (!sPartsReading) { /* kept for the next load (by the writer thread, port/bg_write.h: a room's load asks for
+                           * hundreds of these, and an open and close each held its frames, 12-05) */
         char path[1100];
-        FILE* f;
+        char* text;
+        size_t cap;
+        int len = 0;
         partsPath(path, sizeof(path));
-        f = portFopen(path, "ab");
-        if (f != NULL) {
-            if (ftell(f) == 0) {
-                fprintf(f, "#stamp\t%s\n", sStamp);
+        cap = strlen(sStamp) + strlen(room) + strlen(part) + strlen(value) + 32;
+        text = (char*)malloc(cap);
+        if (text != NULL) {
+            if (!sPartsStamped) { /* (a new file: its stamp first) */
+                len = snprintf(text, cap, "#stamp\t%s\n", sStamp);
+                sPartsStamped = 1;
             }
-            fprintf(f, "%s\t%s\t%s\t%s\n", room, part, value, cs);
-            fclose(f);
+            len += snprintf(text + len, cap - (size_t)len, "%s\t%s\t%s\t%s\n", room, part, value, cs);
+            portBgAppend(path, text, (size_t)len);
+            free(text);
         }
     }
 }
@@ -552,6 +575,8 @@ static void partsLoad(void) {
     char path[1100], line[1024];
     FILE* f;
     int n = 0;
+    portBgFlush(); /* (the last table's rows written before the file is read or started again) */
+    sPartsStamped = 0;
     partsPath(path, sizeof(path));
     if ((f = portFopen(path, "rb")) == NULL) {
         return;
@@ -562,6 +587,7 @@ static void partsLoad(void) {
         remove(path);
         return;
     }
+    sPartsStamped = 1;
     sPartsReading = 1;
     while (fgets(line, sizeof(line), f) != NULL) {
         char* fld[4];

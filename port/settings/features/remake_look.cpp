@@ -1,6 +1,8 @@
 // Remake look (Graphics > Remake look and HD; port/include/port/remake_look.h): the remake's look in three rows
 // Remake characters (key remake_look: Off / Auto / On /
-// On, lighter / Custom) draws the remake's characters, enemies, items and effects; Remake menus (remake_menus:
+// On, lighter / Custom) draws the remake's characters and enemies, their models and their own animations, and nothing
+// else: items and effects (projectiles, attack effects, Paper Mario 64's and Super Paper Mario's bosses' effects
+// too) stay the GameCube's unless picked in Custom (Remake characters swaps the character models only); Remake menus (remake_menus:
 // Off / On / Custom) its menus, windows, icons, HUD, title screen and place names; Remake rooms (remake_rooms, the
 // same levels as the characters, Experimental) its rooms: maps, battle stages, placed objects, lighting, shadows
 // and cameras. Custom opens a switch for each piece, inside the row's panel. Auto picks On or On, lighter for this
@@ -18,6 +20,7 @@
 #include "port/mods.h"
 #include "port/remake_music.h"
 #include "port/settings.h"
+#include "port/soft_crash.h"
 
 #include <SDL3/SDL.h>
 
@@ -56,8 +59,9 @@ constexpr const char* kCharsLabel = "Remake characters";
 constexpr const char* kMenusLabel = "Remake menus";
 constexpr const char* kRoomsLabel = "Remake rooms";
 
-// the levels of Remake characters and Remake rooms (kBasic: Auto's own last step for the rooms, lighting off)
-enum { kOff = 0, kAuto = 1, kOn = 2, kLighter = 3, kCustom = 4, kBasic = 5 };
+// the levels of Remake characters and Remake rooms (kBasic: Auto's own step for the rooms, lighting off; kAutoOff:
+// remake_auto_rooms only, Auto's last step, the rooms off on this machine)
+enum { kOff = 0, kAuto = 1, kOn = 2, kLighter = 3, kCustom = 4, kBasic = 5, kAutoOff = 6 };
 constexpr int kMenusCustom = 2;
 
 struct Piece {
@@ -66,6 +70,7 @@ struct Piece {
   const char* note;
   const char* words;
   int* value;
+  bool customOnly = false; // never part of a level's preset (Off by default): on only when picked in Custom
 };
 
 // Remake characters' Custom (PORT_RM_PEOPLE..PORT_RM_EFFECTS, in order)
@@ -74,10 +79,11 @@ Piece kCharPieces[] = {
      "remake characters mario partners npcs people models"},
     {"remake_c_enemies", "Enemies", "Enemies as the remake's models, in the field and in battle.",
      "remake enemies foes models battle"},
-    {"remake_c_items", "Items", "Items as the remake's models: on the ground, in shops and in battle.",
-     "remake items models coins shops"},
-    {"remake_c_effects", "Effects", "The remake's effects: dust, sparkles, hits, fire and more.",
-     "remake effects particles sparkles"},
+    // (items and effects: never swapped by a level, Custom only; projectiles and attack effects are effects)
+    {"remake_c_items", "Items", "Items as the remake's models. Off unless picked here.",
+     "remake items models coins shops", nullptr, true},
+    {"remake_c_effects", "Effects", "The remake's effects: hits, fire, projectiles. Off unless picked here.",
+     "remake effects particles sparkles", nullptr, true},
 };
 // Remake menus' Custom
 enum { kMWindows, kMIcons, kMHud, kMBattle, kMTattle, kMTitle, kMPlaces, kMenuPieceCount };
@@ -110,7 +116,7 @@ int* sRooms;
 int* sDetail;  // remake_c_detail: 0 Full, 1 Lighter (Custom's quality)
 int* sLight;   // remake_r_light: 0 Full, 1 Lighter, 2 Off (Custom's lighting)
 // Auto's choice for this machine: the GPU it was for (a hash of its name), and the levels (0 not yet; kOn,
-// kLighter; the rooms also kBasic)
+// kLighter; the rooms also kBasic and kAutoOff)
 int* sAutoGpu;
 int* sAutoChars;
 int* sAutoRooms;
@@ -128,7 +134,7 @@ int valueOf(const char* key, int def) {
 
 int at(const int* v, int def = 0) { return v != nullptr ? *v : def; }
 
-// Remake rooms stashed (port/include/port/labs.h, PORT_REMAKE_ROOMS 0: out of 0.6.0): no row, Off whatever is set
+// Remake rooms stashed (port/include/port/labs.h, PORT_REMAKE_ROOMS 0): no row, Off whatever is set
 bool roomsStashed() {
   static const bool v = portLabStashed("remake_maps") != 0;
   return v;
@@ -153,7 +159,7 @@ void hold(const char* key, int v) {
 int autoChars() { return at(sAutoChars) == kLighter ? kLighter : kOn; }
 int autoRooms() {
   const int v = at(sAutoRooms);
-  return v == kLighter || v == kBasic ? v : kOn;
+  return v == kLighter || v == kBasic ? v : v == kAutoOff ? kOff : kOn;
 }
 // the rows' levels with Auto resolved (Off, On, On lighter, Custom; the rooms also kBasic)
 int charsLevel() {
@@ -280,7 +286,7 @@ void pickFromHardware(const std::string& gpu, int* chars, int* rooms, std::strin
 }
 
 const char* levelName(int v) {
-  return v == kOff ? "off" : v == kOn ? "on" : v == kLighter ? "on, lighter" : v == kBasic ? "lighting off"
+  return v == kOff || v == kAutoOff ? "off" : v == kOn ? "on" : v == kLighter ? "on, lighter" : v == kBasic ? "lighting off"
          : v == kCustom ? "custom" : "auto";
 }
 
@@ -291,13 +297,15 @@ const char* const kCharsNames[] = {"Off", "Auto", "On", "On, lighter", "Custom"}
 const char* const kCharsAutoOn[] = {"Off", "Auto (On)", "On", "On, lighter", "Custom"};
 const char* const kCharsAutoLight[] = {"Off", "Auto (lighter)", "On", "On, lighter", "Custom"};
 const char* const kRoomsAutoBasic[] = {"Off", "Auto (no lighting)", "On", "On, lighter", "Custom"};
+const char* const kRoomsAutoOff[] = {"Off", "Auto (off)", "On", "On, lighter", "Custom"};
 void showAuto() {
   if (!sAutoDone) {
     return;
   }
   portSettingsSetChoices(kKey, autoChars() == kLighter ? kCharsAutoLight : kCharsAutoOn, 5);
   const int r = autoRooms();
-  portSettingsSetChoices(kRooms, r == kBasic ? kRoomsAutoBasic : r == kLighter ? kCharsAutoLight : kCharsAutoOn, 5);
+  portSettingsSetChoices(kRooms, r == kOff ? kRoomsAutoOff : r == kBasic ? kRoomsAutoBasic
+                                 : r == kLighter ? kCharsAutoLight : kCharsAutoOn, 5);
 }
 
 void autoPick() {
@@ -354,14 +362,17 @@ struct Measure {
 } sMeasure;
 
 void stepDown(double ms) {
-  // the rooms first (they cost the most), On -> lighter -> lighting off; then the characters On -> lighter
+  // the rooms first (they cost the most), On -> lighter -> lighting off -> off, a step each remake room measured slow
+  // until one holds the pace; then the characters On -> lighter. (Lighting off was the last step: a Thor's gor_01 at
+  // 20 a second with the rooms lighter had only one step left, and a slower phone none that keeps it smooth)
   const bool roomsAuto = roomsSet() == kAuto && portRemake3dRoomActive() != 0;
   const char* what = nullptr;
-  if (roomsAuto && autoRooms() != kBasic) {
-    const int next = autoRooms() == kOn ? kLighter : kBasic;
+  if (roomsAuto && autoRooms() != kOff) {
+    const int next = autoRooms() == kOn ? kLighter : autoRooms() == kLighter ? kBasic : kAutoOff;
     portSettingsSetKey("remake_auto_rooms", std::to_string(next).c_str());
-    what = next == kLighter ? "rooms lighter" : "rooms lighting off";
-    portDiscoverReady(next == kLighter ? "remake_auto_rooms" : "remake_auto_rooms_off");
+    what = next == kLighter ? "rooms lighter" : next == kBasic ? "rooms lighting off" : "rooms off";
+    portDiscoverReady(next == kLighter ? "remake_auto_rooms"
+                      : next == kBasic ? "remake_auto_rooms_off" : "remake_auto_rooms_gone");
   } else if (at(sChars) == kAuto && autoChars() == kOn) {
     portSettingsSetKey("remake_auto_chars", std::to_string(kLighter).c_str());
     what = "characters lighter";
@@ -378,7 +389,7 @@ void measure(bool pageOpen) {
   const auto now = std::chrono::steady_clock::now();
   const double ms = std::chrono::duration<double, std::milli>(now - sMeasure.last).count();
   sMeasure.last = now;
-  const bool roomsCan = roomsSet() == kAuto && autoRooms() != kBasic && portRemake3dRoomActive() != 0;
+  const bool roomsCan = roomsSet() == kAuto && autoRooms() != kOff && portRemake3dRoomActive() != 0;
   const bool charsCan = at(sChars) == kAuto && autoChars() == kOn && portRemakeModelsOn() != 0;
   const char* map = portModGameMap();
   if (!sAutoDone || !stepOn() || (!roomsCan && !charsCan) || seqGetSeq() != 2 || map == nullptr ||
@@ -425,7 +436,7 @@ void holdParts(bool again) {
   const int chars = charsLevel(), rooms = roomsLevel(), menus = at(sMenus, 1);
   int parts[PORT_RM_PART_COUNT] = {};
   for (int i = 0; i < kCharPieceCount; i++) {
-    parts[i] = chars == kOff ? 0 : chars == kCustom ? on(kCharPieces[i]) : 1;
+    parts[i] = chars == kOff ? 0 : chars == kCustom ? on(kCharPieces[i]) : kCharPieces[i].customOnly ? 0 : 1;
   }
   bool m[kMenuPieceCount];
   for (int i = 0; i < kMenuPieceCount; i++) {
@@ -529,7 +540,7 @@ unsigned rowsHash() {
 }
 unsigned sHash = 0;
 
-// The rows' pieces are always shown (owner 11-27); the row's level is their preset: Off, Auto, On and On, lighter
+// The rows' pieces are always shown; the row's level is their preset: Off, Auto, On and On, lighter
 // (the menus' On) set every piece to match, and a piece changed by hand turns its row to Custom. Per row: the level
 // and the pieces as last seen, to tell which of the two moved.
 struct PresetSync {
@@ -540,7 +551,12 @@ PresetSync sCharSync, sMenuSync;
 
 void setPiece(int* value, const char* key, int v) {
   if (value != nullptr && *value != v) {
+    // (the preset's own doing, not a change of the player's: saved now and not noted, so a later crash never offers
+    // "Undo remake_c_*" for what the level made of them; the level's own change is the player's, and is noted)
+    portSettingsChangesQuiet(1);
     portSettingsSetKey(key, v != 0 ? "1" : "0");
+    portSettingsSave();
+    portSettingsChangesQuiet(0);
     *value = v; // (the run's own line, if any, too: the preset's say for this run)
   }
 }
@@ -563,8 +579,8 @@ void syncPreset(PresetSync& s, int* level, const char* levelKey, int custom, Pie
     portSettingsSetKey(levelKey, std::to_string(custom).c_str()); // (a piece by hand: Custom)
     *level = custom;
   } else if (*level != custom) {
-    const int want = *level == kOff ? 0 : 1;
     for (int i = 0; i < n; i++) {
+      const int want = *level == kOff || pieces[i].customOnly ? 0 : 1;
       setPiece(pieces[i].value, pieces[i].key, want);
       now[i] = want;
     }
@@ -623,7 +639,7 @@ int roomsCustom() { return sRooms != nullptr && *sRooms == kCustom && !roomsStas
 void addPieces(Piece* pieces, int n, const char* parent, int (*shown)(), bool rows = true) {
   for (int i = 0; i < n; i++) {
     Piece& p = pieces[i];
-    p.value = portSettingsDeclare(p.key, 1, 0, 1);
+    p.value = portSettingsDeclare(p.key, p.customOnly ? 0 : 1, 0, 1);
     if (!rows) {
       continue;
     }
@@ -637,8 +653,8 @@ const bool sAdded = [] {
   // (Auto by default: it does nothing until a remake is linked)
   sChars = portSettingsDeclare(kKey, kAuto, 0, 4);
   portSettingsAddChoice("Graphics", kCharsLabel,
-                        "The remake's characters, enemies, items and effects, from your own linked remake. Auto "
-                        "picks On or On, lighter for this device; Custom picks them one by one.",
+                        "The remake's characters and enemies, from your own linked remake; items and effects stay "
+                        "the GameCube's unless Custom picks them. Auto picks On or On, lighter for this device; Custom picks them one by one.",
                         0, kKey, kCharsNames, 5,
                         "remake look characters models mario partners npcs enemies items effects quality performance "
                         "light auto custom phone");
@@ -663,7 +679,7 @@ const bool sAdded = [] {
 
   sRooms = portSettingsDeclare(kRooms, kOff, 0, 4);
   sLight = portSettingsDeclare("remake_r_light", 0, 0, 2);
-  // (stashed in 0.6.0, labs.h: the keys only, no rows)
+  // (while stashed, labs.h PORT_REMAKE_ROOMS 0: the keys only, no rows)
   if (!roomsStashed()) {
   portSettingsAddChoice("Graphics", kRoomsLabel,
                         "The remake's rooms too: its maps, battle stages, objects, lighting and cameras. On, lighter "
@@ -686,7 +702,7 @@ const bool sAdded = [] {
   portSettingsDeclare("texture_remake_icon_set", 1, 0, 1);
   sAutoGpu = portSettingsDeclare("remake_auto_gpu", 0, 0, 0x7fffffff);
   sAutoChars = portSettingsDeclare("remake_auto_chars", 0, 0, kBasic);
-  sAutoRooms = portSettingsDeclare("remake_auto_rooms", 0, 0, kBasic);
+  sAutoRooms = portSettingsDeclare("remake_auto_rooms", 0, 0, kAutoOff);
   portSettingsAddOverlay(watch, nullptr);
   return true;
 }();

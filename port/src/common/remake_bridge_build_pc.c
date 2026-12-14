@@ -34,6 +34,8 @@
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include "port/file_pc.h"
+#include "port/file_write.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -1533,13 +1535,13 @@ static void namesWrite(const char* tablePath) {
     FILE* f;
     int i;
     snprintf(p, sizeof(p), "%s.names", tablePath);
-    if ((f = fopen(p, "wb")) == NULL) {
+    if ((f = portFileWriteOpen(p, "wb")) == NULL) { /* (to .tmp, renamed over it once whole) */
         return;
     }
     for (i = 0; i < sExactN; i++) {
         fprintf(f, "%s\n", sExact[i]);
     }
-    fclose(f);
+    portFileWriteClose(f, p);
 }
 
 static void alignName(void* user, const char* name) {
@@ -2237,13 +2239,16 @@ static int cmpMiss(const void* x, const void* y) {
 }
 
 static int writeTable(const char* path, const char* stamp) {
-    FILE* f = fopen(path, "wb");
+    FILE* f = portFileWriteOpen(path, "wb"); /* (to .tmp, renamed over it once whole: a full disk keeps the old) */
     Map best = {0}, any = {0};
     Miss* miss = (Miss*)malloc((size_t)(sNeedN + 1) * sizeof(Miss));
     int cov[C_COUNT][6], used[C_COUNT], nm = 0, c, i;
     if (f == NULL || miss == NULL) {
         if (f != NULL) {
+            char tmp[1300];
             fclose(f);
+            snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+            portRemove(tmp); /* (never put in place) */
         }
         free(miss);
         return 0;
@@ -2308,11 +2313,10 @@ static int writeTable(const char* path, const char* stamp) {
     for (i = 0; i < nm; i++) {
         fprintf(f, "%s\t%s\t%s\t\t\tnone\t%d\tmiss\n", kCats[miss[i].cat], miss[i].scope, miss[i].key, miss[i].uses);
     }
-    fclose(f);
     free(miss);
     mapFree(&best);
     mapFree(&any);
-    return 1;
+    return portFileWriteClose(f, path);
 }
 
 /* the stamp: the builder and committed layer versions + the remake's main tables' sizes + its release (1.0.1
@@ -2381,6 +2385,7 @@ int portRemakeBridgeBuild(const char* remakeRoot, const char* userDir, const cha
     resetAll();
     sAlignPartial = 0;
     sBuildRoot = remakeRoot;
+    rtMark("remake tables: the bridge table being made");
     rtModelsLoad(remakeRoot, userDir);
     if (remakeRoot != NULL && remakeRoot[0] != '\0') {
         rtRemakeSetRoot(remakeRoot); /* (rtModelsLoad puts the root back) */
@@ -2389,6 +2394,7 @@ int portRemakeBridgeBuild(const char* remakeRoot, const char* userDir, const cha
     portRemakeBridgeStamp(stamp, sizeof(stamp)); /* (after the names: some of its files are named by keys) */
     readMapId();
     alignRun(); /* the remake's room scripts, read once: the flag alignment and the flag rules' facts */
+    rtMark("remake tables: the bridge table's room scripts read");
     playerNames(); /* the player's own names, for the rules' one-way keys */
     rowNames();    /* and the other hand rows' */
     genRooms();      /* room rows first: the universe's room-dependent keys need them */
@@ -2428,6 +2434,7 @@ int portRemakeBridgeBuild(const char* remakeRoot, const char* userDir, const cha
     }
     printf("[remake-bridge] built %d rows (%d keys) -> %s%s\n", rows, sNeedN, path, ok ? "" : " (could not write)");
     resetAll();
+    rtMark("remake tables: the bridge table made (%d rows)", rows);
     if (remakeRoot != NULL && remakeRoot[0] != '\0') {
         rtRemakeSetRoot(NULL);
     }

@@ -23,6 +23,14 @@ void portRemake3dFeetWorld(int on) {
     (void)on;
 }
 
+int portRemake3dFootRule(float* probe, float* step, float* half, float* reach) {
+    *probe = 0.0f;
+    *step = 0.0f;
+    *half = 0.0f;
+    *reach = 0.0f;
+    return 0;
+}
+
 float portRemake3dFeetOffset(float x, float y, float z) {
     (void)x;
     (void)y;

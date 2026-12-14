@@ -107,19 +107,9 @@ std::string rootDir() {
   if (rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) {
     return {};
   }
-  std::vector<fs::path> tries;
-  if (const char* e = std::getenv("TTYD_REMAKE_ROOT"); e != nullptr && e[0] != '\0') {
-    tries.emplace_back(e);
-  }
-  if (const char* m = portRemakeMusicFolder(); m != nullptr && m[0] != '\0') {
-    for (fs::path p = fs::path(m); !p.empty() && p != p.parent_path(); p = p.parent_path()) {
-      tries.push_back(p);
-      tries.push_back(p / "romfs");
-    }
-  }
-  std::error_code ec;
-  for (const fs::path& p : tries) {
-    if (fs::is_regular_file(p / rtex::uiName(kSnapFile), ec)) {
+  for (const std::string& t : rtex::rootTries()) { // (a folder picked on Android too: remake_tex.h)
+    const fs::path p(t);
+    if (rtex::isFile((p / rtex::uiName(kSnapFile)).string())) {
       return p.string();
     }
   }

@@ -1,7 +1,7 @@
 /* Remake maps: more drawn-floor fits, one bone at a time, read after remake_floorfit.inc (kFloorFit) and taken the same
  * way by moveSetup (same rows: {GameCube map, remake bone, dy in GameCube units}; the bone's subtree moves with it).
  * Drawn only: the GameCube's collision is never touched (players keep it; the remake look sits on it). From the
- * collision owner's drawn-floor pass (11-19), by kFloorFit's rule: the room's drawn bfres floor per bone, placed by
+ * a drawn-floor pass of the collision, by kFloorFit's rule: the room's drawn bfres floor per bone, placed by
  * its row, kBoneMove and kFloorFit, against the GameCube's walkable hit floor at 6-unit samples (floorbones.py); a
  * bone that sits off by one amount (|median| > 1, >= 60% of its samples within 1 of it, >= 50 samples). Left out:
  * moves of 9 or more (not checked from the remake's side), bones kFloorBend already bends or fits by plates (in

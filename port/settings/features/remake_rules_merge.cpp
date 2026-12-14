@@ -160,7 +160,7 @@ const char* const kIds[] = {"remake_cat_field", "remake_cat_battle", "remake_cat
 const bool sAdded = [] {
   portSettingsAddChoiceOf("Remake", "Remake rules",
                           "The remake's gameplay changes: On plays it as the remake does, Custom picks them by "
-                          "category. How it looks is Graphics' Remake look.",
+                          "category. How it looks: Graphics > Remake look and HD.",
                           0, "remake_rules", rulesGet, rulesSet, kRules, 3,
                           "remake rules switch gameplay balance changes play it like the remake custom");
   for (int c = 0; c < kCatCount; c++) {
@@ -172,11 +172,9 @@ const bool sAdded = [] {
   portSettingsSetInsideOnly("Remake balance", "Battle");
   portSettingsSetInsideOnly("Bag size", "Items and coins");
   portSettingsSetInsideOnly("Jukebox tracks", "Quality of life");
-  portSettingsSetInsideOnly("Skip scenes", "Scenes and text");
-  portSettingsSetInsideOnly("Start in Rogueport", "Scenes and text");
-  portSettingsSetInsideOnly("Partner hint", "Scenes and text");
-  portSettingsSetInsideOnly("Ask your partner", "Scenes and text");
   portSettingsSetInsideOnly("Place name on every area entry", "Scenes and text");
+  // (Skip scenes, Start in Rogueport, Partner hint and Ask your partner are every player's helpers, on Helpers'
+  // pages: inside a category's panel they showed only under Custom. Remake rules' On still sets Skip scenes and Partner hint: kOwn)
   return true;
 }();
 

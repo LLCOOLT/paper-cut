@@ -111,6 +111,11 @@ struct RoomFx {
   float rot[3]; // the record's turn (degrees, x y z) in the room model
   float yaw;    // the room's turn about y (degrees, its fit): the record turns by this, then by rot
   std::string group; // the record's +0x48: the house it is inside, a layer, or ""
+  // on a placed object's joint (the record's +0x40 object, +0x38 joint): pos is that joint's place in the world and
+  // turn its turn there (row-major, scale taken out); the record's own rot turns it further. The object drawn
+  // somewhere else carries pos along (remake_3d.cpp fxAttachPlace)
+  bool onJoint = false;
+  float turn[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 };
 const std::vector<RoomFx>& roomFx();
 // whether roomFx()[i] shows now: a house's inside effect (its group a house of the room) only while Mario is in
@@ -120,6 +125,13 @@ bool roomFxShown(size_t i);
 unsigned roomFxGen();
 // the effect models fxModel found missing are looked for again (the names arrived: remake_3d.cpp namesRetry)
 void fxModelsForgetMissing();
+// the effect models fxModel holds (kept for the run, every room's): how many and their bytes (the memory tally)
+void fxModelsBytes(size_t& count, size_t& bytes);
+
+// (tests: the parity dump) the live particle sets' emitters as read and drawn: one JSON object per emitter, comma
+// separated (file, set, emitter, its draw path, whether drawn, blended, the render state bytes as taken, the colour
+// scale, where each texture's alpha comes from, the quad pivot)
+std::string dumpEmitters();
 
 } // namespace rfx3d
 #endif

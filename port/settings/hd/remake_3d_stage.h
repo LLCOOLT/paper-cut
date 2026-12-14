@@ -21,6 +21,9 @@ void portRemakeStageAnchorsUpdate(void);
 /* the C half: the level-up's spotlight (room_lamps.cpp): 1 while the battle's first spotlight cone shows,
  * with Mario's place in the world and the cone's alpha (0..1) */
 int portRemakeLvUpSpot(float mario[3], float* alpha);
+/* src/battle/battle_seq_end.c: the level-up's select lamps (room_lamps.cpp): 1 while the HP, FP and BP blocks are
+ * shown, *sel the block picked (0 HP, 1 FP, 2 BP) once the choice is up, else -1 */
+int portLvupLampState(int* sel);
 /* the C half: the player's place in the world (1), or 0 when there is none */
 int portRemakePlayerPos(float out[3]);
 

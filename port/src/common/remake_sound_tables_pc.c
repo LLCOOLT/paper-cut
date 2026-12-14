@@ -13,7 +13,9 @@
  * A word that reads as a reasonable float (1e-4 < |f| < 1e7) is one, any other an int; values are kept to six
  * significant digits. */
 #include "remake_sound_tables.h"
+#include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 
+#include "port/file_pc.h" /* (portCloseWritten) */
 #include "port/nx_sound_archive.h"
 #include "port/practice.h"
 #include "port/remake_elf.h"
@@ -27,12 +29,19 @@
 #include <string.h>
 
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #define strcasecmp _stricmp
 #else
+#include <pthread.h>
 #include <strings.h>
 #endif
 
-#define CACHE_VERSION 8 /* (8: presets by name only, no sends) */
+#define CACHE_VERSION 10 /* (8: presets by name only, no sends; 9: never cached without the music's stems;
+                             10: Fahr Outpost's pair the right way round (A given B). 0.6.0
+                            wrote tables before the remake's names were made: rooms and presets, but the music's
+                            voice file (named by a key) unread, so no stems; 0.7.0 read that cache back and
+                            Rogueport's street played its lead line alone, "instruments missing") */
 #define CACHE_NAME "remake_sound_tables.txt"
 
 typedef struct Preset {
@@ -72,11 +81,18 @@ static char* dupStr(const char* s) {
 }
 
 static void* grow(void* p, int* cap, int need, size_t size) {
+    void* next;
+    int nextCap;
     if (need <= *cap) {
         return p;
     }
-    *cap = need < 64 ? 64 : need * 2;
-    return realloc(p, (size_t)*cap * size);
+    nextCap = need < 64 ? 64 : need * 2;
+    next = realloc(p, (size_t)nextCap * size);
+    if (next == NULL) {
+        return NULL;
+    }
+    *cap = nextCap;
+    return next;
 }
 
 /* (to six significant digits: "%g") */
@@ -158,10 +174,11 @@ static int defined(const RtSym* y) {
 static int ascii(const char* s);
 
 static int addPreset(const char* name) {
-    sPresets = (Preset*)grow(sPresets, &sPresetCap, sPresetCount + 1, sizeof(Preset));
-    if (sPresets == NULL) {
+    Preset* next = (Preset*)grow(sPresets, &sPresetCap, sPresetCount + 1, sizeof(Preset));
+    if (next == NULL) {
         return -1;
     }
+    sPresets = next;
     sPresets[sPresetCount].name = dupStr(name);
     return sPresetCount++;
 }
@@ -450,8 +467,9 @@ static float roundTo(float v, const char* fmt) {
 }
 
 static void addStem(const char* file, const char* member, float volume) {
-    sStems = (Stem*)grow(sStems, &sStemCap, sStemCount + 1, sizeof(Stem));
-    if (sStems != NULL) {
+    Stem* next = (Stem*)grow(sStems, &sStemCap, sStemCount + 1, sizeof(Stem));
+    if (next != NULL) {
+        sStems = next;
         sStems[sStemCount].file = dupStr(file);
         sStems[sStemCount].member = dupStr(member);
         sStems[sStemCount++].volume = volume;
@@ -459,16 +477,18 @@ static void addStem(const char* file, const char* member, float volume) {
 }
 
 static void addVolume(const char* file, float volume) {
-    sVolumes = (Volume*)grow(sVolumes, &sVolumeCap, sVolumeCount + 1, sizeof(Volume));
-    if (sVolumes != NULL) {
+    Volume* next = (Volume*)grow(sVolumes, &sVolumeCap, sVolumeCount + 1, sizeof(Volume));
+    if (next != NULL) {
+        sVolumes = next;
         sVolumes[sVolumeCount].file = dupStr(file);
         sVolumes[sVolumeCount++].volume = volume;
     }
 }
 
 static void addDuckMusic(const char* file, int kind, float volume, float fadeMs, float backMs) {
-    sDuckMusic = (DuckMusic*)grow(sDuckMusic, &sDuckMusicCap, sDuckMusicCount + 1, sizeof(DuckMusic));
-    if (sDuckMusic != NULL) {
+    DuckMusic* next = (DuckMusic*)grow(sDuckMusic, &sDuckMusicCap, sDuckMusicCount + 1, sizeof(DuckMusic));
+    if (next != NULL) {
+        sDuckMusic = next;
         sDuckMusic[sDuckMusicCount].file = dupStr(file);
         sDuckMusic[sDuckMusicCount].kind = kind;
         sDuckMusic[sDuckMusicCount].volume = volume;
@@ -479,14 +499,16 @@ static void addDuckMusic(const char* file, int kind, float volume, float fadeMs,
 
 static void addDuckSound(const char* sound, unsigned kinds) {
     int i;
+    DuckSound* next;
     for (i = 0; i < sDuckSoundCount; i++) {
         if (strcmp(sDuckSounds[i].sound, sound) == 0) {
             sDuckSounds[i].kinds |= kinds;
             return;
         }
     }
-    sDuckSounds = (DuckSound*)grow(sDuckSounds, &sDuckSoundCap, sDuckSoundCount + 1, sizeof(DuckSound));
-    if (sDuckSounds != NULL) {
+    next = (DuckSound*)grow(sDuckSounds, &sDuckSoundCap, sDuckSoundCount + 1, sizeof(DuckSound));
+    if (next != NULL) {
+        sDuckSounds = next;
         sDuckSounds[sDuckSoundCount].sound = dupStr(sound);
         sDuckSounds[sDuckSoundCount++].kinds = kinds;
     }
@@ -715,8 +737,9 @@ static void readDucking(const RtElf* bgm, NxSar* sar) {
 
 /* the port's partners where the remake has no group for the file: groups named after none of their members
    (SG_..._A2) are voices the game's tracks never name, and these files are silent for bars or have no bass without
-   the partner the remake gives them (heard and measured offline); the Waltz's parts are synced by the remake's
-   ctrl_bgm, not a group */
+   the partner the remake gives them (heard and measured offline). Each pair runs the way its gallery group does: the
+   file the game's track plays gets the group's other file. The Waltz's parts are synced by the remake's ctrl_bgm,
+   not a group */
 static const struct {
     const char* file;
     const char* member;
@@ -729,10 +752,15 @@ static const struct {
     {"#h359ec9e709c162b3", "#h359ecbe709c16619"},
     {"#ha55c41c7734df06b", "#ha55c42c7734df21e"},
     {"#h1c884575bb707220", "#h1c884875bb707739"},
-    {"#h852cc1e35702bfa7", "#h852cc2e35702c15a"},
+    /* (Fahr Outpost: the track plays the village's A, and its gallery group plays A with B. This row had them the other
+       way round (B given A), so A, the file the game plays, played alone; tools/port/remake_music_audit.py now fails
+       a pair that runs against its group) */
+    {"#h852cc2e35702c15a", "#h852cc1e35702bfa7"},
 };
 
-static void readMusic(void) {
+/* the music's tables: 1 read, 0 its voice file (in sound/data/voice, named by a key) couldn't be
+   opened (the names not made, or the file not there): no stems, no piece volumes, no ducking */
+static int readMusic(void) {
     RtElf* e = rtElfLoad("sound/data/voice/#h638a2baca91c3f24.elf.zst");
     NxSar* sar;
     char why[128], file[128];
@@ -740,7 +768,7 @@ static void readMusic(void) {
     uint64_t r;
     const RtSym* t;
     if (e == NULL) {
-        return;
+        return 0;
     }
     sar = portNxSarOpen(openRel, NULL, why, sizeof(why));
     /* the groups (SG_), in the file's order */
@@ -841,14 +869,15 @@ static void readMusic(void) {
     readDucking(e, sar);
     portNxSarClose(sar);
     rtElfFree(e);
+    return 1;
 }
 
 int rsStemCount(void) {
-    return sStemCount;
+    return __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == 1 ? sStemCount : 0;
 }
 
 const char* rsStem(int i, const char** member, float* volume) {
-    if (i < 0 || i >= sStemCount) {
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1 || i < 0 || i >= sStemCount) {
         return NULL;
     }
     *member = sStems[i].member;
@@ -858,6 +887,9 @@ const char* rsStem(int i, const char** member, float* volume) {
 
 float rsFileVolume(const char* file) {
     int i;
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return 1.f;
+    }
     for (i = 0; file != NULL && i < sVolumeCount; i++) {
         if (strcasecmp(sVolumes[i].file, file) == 0) {
             return sVolumes[i].volume;
@@ -868,6 +900,9 @@ float rsFileVolume(const char* file) {
 
 int rsDuckMusic(const char* file, int* kind, float* volume, float* fadeMs, float* backMs) {
     int i;
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return 0;
+    }
     for (i = 0; file != NULL && i < sDuckMusicCount; i++) {
         if (strcasecmp(sDuckMusic[i].file, file) == 0) {
             *kind = sDuckMusic[i].kind;
@@ -882,6 +917,9 @@ int rsDuckMusic(const char* file, int* kind, float* volume, float* fadeMs, float
 
 unsigned rsDuckKindsFor(const char* sound) {
     int i;
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return 0;
+    }
     for (i = 0; sound != NULL && i < sDuckSoundCount; i++) {
         if (strcmp(sDuckSounds[i].sound, sound) == 0) {
             return sDuckSounds[i].kinds;
@@ -891,7 +929,7 @@ unsigned rsDuckKindsFor(const char* sound) {
 }
 
 int rsDuckKinds(void) {
-    return sDuckKinds;
+    return __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == 1 ? sDuckKinds : 0;
 }
 
 /* ---- The cache (the user folder's remake_sound_tables.txt) ---- */
@@ -1016,9 +1054,11 @@ static void writeCache(const char* key) {
         }
     }
     fputs("end\n", f);
-    if (fclose(f) == 0) {
+    if (portCloseWritten(f)) {
         remove(path);
         rename(tmp, path);
+    } else {
+        remove(tmp); /* (a full disk: the tables written before stay) */
     }
 }
 
@@ -1069,28 +1109,47 @@ static void clearAll(void) {
     memset(sDefineHave, 0, sizeof(sDefineHave));
 }
 
-static int loadTables(void) {
-    char key[64];
-    int i;
-    if (rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) {
+static char sBuildKey[64]; /* (the files' key the tables are made for: the cache is written under it) */
+
+/* the tables from the cache when it is current: 1 read, 0 they must be made (sBuildKey their key), -1 none */
+static int cachedTables(void) {
+    int cached;
+    if (!rtRemakeSoundReadable()) {
         printf("[remake sound] no tables: %s\n", rtRemakeVersionMessage());
-        fflush(stdout);
+        portLogFlushSoon();
+        return -1;
+    }
+    sourceKey(sBuildKey, sizeof(sBuildKey));
+    cached = readCache(sBuildKey);
+    if (cached && sStemCount == 0) {
+        /* (a cache with no stems: written before the music's file could be read (as 0.6.0's could be, under the
+           version this one had). Made again from the files) */
+        clearAll();
+        printf("[remake sound] tables cache has no music stems: made again from the remake's files\n");
+        portLogFlushSoon();
         return 0;
     }
-    sourceKey(key, sizeof(key));
-    if (readCache(key)) {
+    if (cached) {
         printf("[remake sound] tables from the cache: %d presets, %d rooms; %d stems, %d volumes, %d ducks; "
                "%d voice names\n",
                sPresetCount, sRoomCount, sStemCount, sVolumeCount, sDuckMusicCount, sAliasCount);
-        fflush(stdout);
+        portLogFlushSoon();
         return 1;
     }
+    return 0;
+}
+
+/* the tables made from the remake's files (cachedTables found none) */
+static int loadTables(void) {
+    const char* key = sBuildKey;
+    int i;
     clearAll();
+    rtMark("remake tables: the sound tables being made");
     if (!readEffects()) {
         clearAll();
         printf("[remake sound] no tables (the remake's sound/data/data_sndSystem.elf can't be read: no such file, "
                "or a build without Zstandard)\n");
-        fflush(stdout);
+        portLogFlushSoon();
         return 0;
     }
     readRooms();
@@ -1098,32 +1157,112 @@ static int loadTables(void) {
         readVoices(kVoiceFiles[i]);
     }
     settleAliases();
-    readMusic();
-    writeCache(key);
+    if (readMusic() && sStemCount > 0) {
+        writeCache(key);
+    } else {
+        /* (tables without the music's: kept for this run, never cached, so the next launch reads them again once
+           the file can be read; the music's stems that need no table (Rogueport's street) still play) */
+        printf("[remake sound] music tables: the remake's music voice file can't be read yet (no stems, piece "
+               "volumes or ducking this run); not cached\n");
+    }
+    rtMark("remake tables: the sound tables made");
     printf("[remake sound] tables from the remake's files: %d presets, %d rooms; %d stems, %d volumes, %d ducks "
            "(%d kinds) for %d sounds; %d voice names\n",
            sPresetCount, sRoomCount, sStemCount, sVolumeCount, sDuckMusicCount, sDuckKinds, sDuckSoundCount,
            sAliasCount);
-    fflush(stdout);
+    portLogFlushSoon();
     return 1;
+}
+
+#ifdef _WIN32
+static DWORD WINAPI tablesMain(LPVOID arg) {
+    (void)arg;
+    __atomic_store_n(&sLoaded, loadTables() ? 1 : -1, __ATOMIC_RELEASE);
+    return 0;
+}
+#else
+static void* tablesMain(void* arg) {
+    (void)arg;
+    __atomic_store_n(&sLoaded, loadTables() ? 1 : -1, __ATOMIC_RELEASE);
+    return NULL;
+}
+#endif
+
+/* loadTables on a thread of its own; 0 when none could be started */
+static int loadTablesAsync(void) {
+#ifdef _WIN32
+    HANDLE h = CreateThread(NULL, 0, tablesMain, NULL, 0, NULL);
+    if (h == NULL) {
+        return 0;
+    }
+    CloseHandle(h);
+    return 1;
+#else
+    pthread_t t;
+    if (pthread_create(&t, NULL, tablesMain, NULL) != 0) {
+        return 0;
+    }
+    pthread_detach(t);
+    return 1;
+#endif
+}
+
+int rvDataBusy(void) {
+    const int st = __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE);
+    return st == 2 || (st == 0 && rtNamesBusy());
 }
 
 /* (once, by whichever thread asks first; the others go on without tables until it's done) */
 int rvDataLoad(void) {
     int st = __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE), zero = 0;
+    static int sNamesAsked;
     if (st != 0) {
         return st == 1;
     }
+    /* the tables' files are named by keys (sound/data/#h...: port/remake_names.h), known only once the player's
+       names are: made before that, every keyed file was "not there", so the music had no stems, no volumes, no
+       ducks and no rooms (0 of each, with only the remake's soundtrack on nothing ever made the names) and the
+       empty tables stayed for the run. They wait for the names: asked for once, made on their own thread; until
+       then nothing is read (the music plays as before, the next track has them). Without the files to make them
+       from (the scan finds no remake: it ends, no names) the tables are made as far as they go. */
+    if (!rtNamesReady()) {
+        if (__atomic_exchange_n(&sNamesAsked, 1, __ATOMIC_ACQ_REL) == 0) {
+            if (!rtNamesLoad(portPracticeUserDir())) {
+                rtNamesBuildAsync(portPracticeUserDir());
+            }
+        }
+        if (!rtNamesReady() && rtNamesBusy()) {
+            return 0;
+        }
+    }
     if (!__atomic_compare_exchange_n(&sLoaded, &zero, 2, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
         return __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == 1;
+    }
+    st = cachedTables();
+    if (st != 0) {
+        __atomic_store_n(&sLoaded, st, __ATOMIC_RELEASE);
+        return st == 1;
+    }
+    /* (no cache: the first launch with the remake linked. They are made from the remake's files on a thread of
+       their own, off the game's frame (the asker was the game thread's music each frame); the others go on without
+       them until they are, as while the names were made) */
+    if (loadTablesAsync()) {
+        return 0;
     }
     st = loadTables() ? 1 : -1;
     __atomic_store_n(&sLoaded, st, __ATOMIC_RELEASE);
     return st == 1;
 }
 
+int rvDataFailed(void) {
+    return __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == -1;
+}
+
 int rvDataRoomPreset(const char* room) {
     int i;
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return -1;
+    }
     for (i = 0; room != NULL && i < sRoomCount; i++) {
         if (strcmp(sRooms[i].room, room) == 0) {
             return sRooms[i].preset;
@@ -1133,6 +1272,9 @@ int rvDataRoomPreset(const char* room) {
 }
 
 const char* rvDataPresetName(int preset) {
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return "";
+    }
     return preset >= 0 && preset < sPresetCount ? sPresets[preset].name : "";
 }
 

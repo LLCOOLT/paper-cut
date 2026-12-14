@@ -63,24 +63,25 @@ void portRemakeTierPlan(int tier, int phone, PortRemakeTierPlan* out) {
         out->sunMap = phone ? 512 : 1024; /* one cascade reaching as far as the remake's two */
         out->sunCascades = 1;
         out->sunTaps = 4;
-        out->phoneResCap = 1.5f; /* 720 lines */
+        out->phoneResCap = 1.0f; /* 480 lines: a phone at 20 a second with the rooms lighter at 720 (Thor, 12-12) */
         break;
     }
 }
 
-float portRemakePhoneResolution(int resolution, int tier, int thermalStep, float windowLines) {
+float portRemakePhoneResolution(int resolution, int tier, int thermalStep, float windowLines, int roomLight) {
     PortRemakeTierPlan plan;
     float cap;
     if (resolution > 0) {
         return (float)resolution; /* picked by hand */
     }
+    if (roomLight > 0 && tier < PORT_REMAKE_LIGHT) {
+        tier = PORT_REMAKE_LIGHT; /* the rooms on lighter (or lighting off): Light's 480 lines, characters on or not */
+    }
     portRemakeTierPlan(tier, 1, &plan);
     cap = plan.phoneResCap;
     if (thermalStep >= PORT_THERMAL_STEP_LIGHTER) {
-        /* hot: the next tier's, and below Light's a little lower still */
-        PortRemakeTierPlan lighter;
-        portRemakeTierPlan(tier + 1, 1, &lighter);
-        cap = tier >= PORT_REMAKE_LIGHT ? 1.25f : lighter.phoneResCap;
+        /* hot: High takes Balanced's, Balanced 720 lines; Light stays at its 480, the least drawn */
+        cap = tier >= PORT_REMAKE_LIGHT ? plan.phoneResCap : tier == PORT_REMAKE_BALANCED ? 1.5f : 2.0f;
     }
     if (cap <= 0.0f || windowLines <= 0.0f || cap * 480.0f >= windowLines) {
         return 0.0f; /* the screen's own */

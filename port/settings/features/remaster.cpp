@@ -514,7 +514,7 @@ bool invert4(const float* m, float* out) {
 // the pipeline for the pass it draws in (its attachments), made once per layout
 // (main thread: port/worker_pipelines.h; its error scopes turn a refused pipeline's draw off)
 wgpu::RenderPipeline pipelineBuild(const wgpu::Device& dev, const aurora::gfx::RenderTargetLayout& lay, int) {
-  std::lock_guard lock{sPipelineMutex};
+  std::unique_lock lock{sPipelineMutex};
   if (!sLayout) {
     const wgpu::BindGroupLayoutEntry entries[] = {
         {.binding = 0,
@@ -571,6 +571,7 @@ wgpu::RenderPipeline pipelineBuild(const wgpu::Device& dev, const aurora::gfx::R
       .multisample = {.count = std::max<uint32_t>(lay.sampleCount, 1), .mask = UINT32_MAX},
       .fragment = &fragment,
   };
+  lock.unlock(); // (the build unlocked: under the lock, the render worker and game thread waited out each compile)
   return dev.CreateRenderPipeline(&desc);
 }
 wpipe::Cache sPipelineCache{"remaster", pipelineBuild};

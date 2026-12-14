@@ -812,6 +812,8 @@ static long long clockNs(Movie* m) {
     return (long long)(now - m->startNs);
 }
 
+static int sCovers; /* this frame's picture, queued, covers the whole frame (portRemakeMovieCoversFrame) */
+
 static void disp(CameraId cameraId, void* param) {
     Movie* m = sMovie;
     CameraEntry* cam = camGetPtr(CAMERA_2D);
@@ -981,4 +983,15 @@ void portRemakeMovieFrame(void) {
     }
     /* over the scene and its HUD, under the message windows (msgdrv.c: 400 - priority) */
     dispEntry(CAMERA_2D, 450.0f, 0, disp, NULL);
+    /* opaque over the whole frame: black around the picture, nothing keyed out, not in its fade (disp's alpha 1) */
+    sCovers = !(m->flags & (PORT_MOVIE_KEY_BLUE | PORT_MOVIE_NO_BLACK)) &&
+              (!(m->flags & PORT_MOVIE_FADE_OUT) || m->durationNs <= FADE_NS ||
+               m->durationNs - (long long)SDL_GetAtomicInt(&m->clockMs) * 1000000LL >= FADE_NS);
+}
+
+int portRemakeMovieCoversFrame(void) {
+    /* (taken once: a frame whose movie draw wasn't queued, its end or stop included, draws the room) */
+    const int covers = sCovers;
+    sCovers = 0;
+    return covers;
 }

@@ -6,6 +6,7 @@
 #include "port/remake_names.h"
 #include "port/remake_music.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -259,6 +260,25 @@ RtElf* rtElfFromBytes(const void* data, size_t size) {
 #define RT_THREAD_LOCAL _Thread_local
 #endif
 static char sRoot[1024];
+
+static void (*volatile sMarkHook)(const char* line);
+
+void rtSetMarkHook(void (*hook)(const char* line)) {
+    sMarkHook = hook;
+}
+
+void rtMark(const char* format, ...) {
+    void (*hook)(const char*) = sMarkHook;
+    char line[256];
+    va_list ap;
+    if (hook == NULL || format == NULL) {
+        return;
+    }
+    va_start(ap, format);
+    vsnprintf(line, sizeof(line), format, ap);
+    va_end(ap);
+    hook(line);
+}
 /* the root a thread set for itself: a reader on its own thread (the bridge table's first-launch build) keeps it
  * while the game thread sets and clears the shared one around its own reads (a room's models, the battle poses).
  * The build read its story steps from no folder now and then, wrote no table, and every bridge lookup missed for
@@ -302,8 +322,18 @@ static FILE* openRemake(const char* rel) {
         return NULL; /* (a name not known yet) */
     }
     if (root[0] != '\0') {
+        FILE* f;
         snprintf(path, sizeof(path), "%s/%s", root, rel);
-        return fopen(path, "rb");
+        /* (a folder picked on Android: its tree, port/remake_music.h's PORT_REMAKE_TREE_ROOT) */
+        f = portRemakeIsTreePath(path) ? portRemakeTreeOpen(path) : fopen(path, "rb");
+        if (f == NULL && strncmp(rel, "sound/", 6) == 0 && rel[6] != '\0') {
+            /* (the RomFS's sound folder itself linked, the setup's advice for a phone: "sound/data/..." is "data/..."
+               in it, as portRemakeFolderFile reads it; else the sound tables, the loops' archive and the release
+               check found nothing there, and the music's stems were missing) */
+            snprintf(path, sizeof(path), "%s/%s", root, rel + 6);
+            f = portRemakeIsTreePath(path) ? portRemakeTreeOpen(path) : fopen(path, "rb");
+        }
+        return f;
     }
     return portRemakeFolderFile(rel, path, sizeof(path)) ? portRemakeOpenRead(path) : NULL;
 }
@@ -365,9 +395,21 @@ static const struct {
     {"msg/US_English_Final/peach.msbt", 89952, 89968},
 };
 #define MARK_FILES ((int)(sizeof(kReleaseMark) / sizeof(kReleaseMark[0])))
-static char sVersionFor[1100]; /* the folder the answer is for */
+/* the answers by folder: several roots are asked in turn within a frame (the models' folder, the shared reader's
+   default, the music folder), and one cached answer for the last asked re-read the files and logged each time */
+#define VERSION_CACHE 6
+static struct {
+    char forWhere[1100];
+    int version, release, sound, updateOnly;
+} sVerCache[VERSION_CACHE];
+static int sVerNext;
 static int sVersion, sRelease;
-static int sVersionDone;
+/* the folder's sound (sound/: the music, the sound archive, the sound tables) is the known release's, whatever the
+   rest is: read even when another file says the release isn't one this reads (a newer update that changed text or
+   scripts only: its music still plays; its scripts and models stay unread) */
+static int sSoundKnown;
+/* only the 1.0.1 update's own files: none of the base game's (an update dumped on its own) */
+static int sUpdateOnly;
 
 const char* rtRemakeVersionMessage(void) {
     return "This remake version isn't supported yet (needs 1.0.0 or 1.0.1, US)";
@@ -375,16 +417,26 @@ const char* rtRemakeVersionMessage(void) {
 
 int rtRemakeVersion(void) {
     char where[1100];
-    int i, found = 0, differ = -1, release = 0;
+    int i, found = 0, differ = -1, release = 0, soundDiffer = 0, soundFound = 0, baseFound;
     long got = 0, want = 0;
     const char* root = curRoot();
-    snprintf(where, sizeof(where), "%s|%s", root, root[0] != '\0' ? "" : portRemakeMusicFolder());
-    if (sVersionDone && strcmp(where, sVersionFor) == 0) {
-        return sVersion;
+    snprintf(where, sizeof(where), "%s|%s", root,
+             root[0] != '\0' && !portRemakeIsTreePath(root) ? "" : portRemakeMusicFolder()); /* (a tree: which one) */
+    for (i = 0; i < VERSION_CACHE; i++) {
+        if (sVerCache[i].forWhere[0] != '\0' && strcmp(where, sVerCache[i].forWhere) == 0) {
+            sRelease = sVerCache[i].release;
+            sVersion = sVerCache[i].version;
+            sSoundKnown = sVerCache[i].sound;
+            sUpdateOnly = sVerCache[i].updateOnly;
+            return sVersion;
+        }
     }
     for (i = 0; i < RELEASE_FILES; i++) {
         const long s = fileSize(kReleaseUS[i].rel);
+        const int sound = strncmp(kReleaseUS[i].rel, "sound/", 6) == 0;
         found += s >= 0;
+        soundFound += sound && s >= 0;
+        soundDiffer |= sound && s >= 0 && s != kReleaseUS[i].size;
         /* only a file there with another size says another release: one left out of a copy (a phone's trimmed
            folder: no msg, no data) is just missing, and the rest of the folder still reads */
         if (s >= 0 && s != kReleaseUS[i].size && differ < 0) {
@@ -393,6 +445,7 @@ int rtRemakeVersion(void) {
             want = kReleaseUS[i].size;
         }
     }
+    baseFound = found;
     for (i = 0; i < MARK_FILES && differ < 0; i++) {
         const long s = fileSize(kReleaseMark[i].rel);
         const int r = s == kReleaseMark[i].size100 ? 100 : s == kReleaseMark[i].size101 ? 101 : -1;
@@ -410,15 +463,24 @@ int rtRemakeVersion(void) {
     }
     sVersion = found == 0 ? RT_REMAKE_NONE : differ < 0 ? RT_REMAKE_SUPPORTED : RT_REMAKE_UNSUPPORTED;
     sRelease = sVersion == RT_REMAKE_SUPPORTED ? (release != 0 ? release : 100) : 0;
+    sSoundKnown = sVersion == RT_REMAKE_SUPPORTED || (sVersion == RT_REMAKE_UNSUPPORTED && soundFound > 0 && !soundDiffer);
+    sUpdateOnly = baseFound == 0 && release == 101;
     if (sVersion == RT_REMAKE_UNSUPPORTED) {
-        printf("[remake] unsupported remake version: %s is %ld bytes (US: %ld): %s; the remake's files stay unread\n",
+        printf("[remake] unsupported remake version: %s is %ld bytes (US: %ld): %s; the remake's files stay unread%s\n",
                differ < RELEASE_FILES ? kReleaseUS[differ].rel : kReleaseMark[differ - RELEASE_FILES].rel, got, want,
-               rtRemakeVersionMessage());
+               rtRemakeVersionMessage(),
+               sSoundKnown ? " but its sound (the same as 1.0.0's and 1.0.1's: its music, sounds and sound tables)" : "");
     } else if (sVersion == RT_REMAKE_SUPPORTED) {
-        printf("[remake] remake release: %s US\n", sRelease == 101 ? "1.0.1" : "1.0.0");
+        printf("[remake] remake release: %s US%s\n", sRelease == 101 ? "1.0.1" : "1.0.0",
+               sUpdateOnly ? ", the update's own files alone (none of the base game's: no music, models or maps; "
+                             "extract the full game with the update merged in)" : "");
     }
-    snprintf(sVersionFor, sizeof(sVersionFor), "%s", where);
-    sVersionDone = 1;
+    snprintf(sVerCache[sVerNext].forWhere, sizeof(sVerCache[0].forWhere), "%s", where);
+    sVerCache[sVerNext].version = sVersion;
+    sVerCache[sVerNext].release = sRelease;
+    sVerCache[sVerNext].sound = sSoundKnown;
+    sVerCache[sVerNext].updateOnly = sUpdateOnly;
+    sVerNext = (sVerNext + 1) % VERSION_CACHE;
     return sVersion;
 }
 
@@ -427,12 +489,26 @@ int rtRemakeRelease(void) {
     return sRelease;
 }
 
+int rtRemakeSoundReadable(void) {
+    return rtRemakeVersion() != RT_REMAKE_UNSUPPORTED || sSoundKnown;
+}
+
+int rtRemakeUpdateOnly(void) {
+    rtRemakeVersion();
+    return sUpdateOnly;
+}
+
+/* rel may be read: the release is one this reads, or rel is the folder's sound and that is the known one's */
+static int releaseLets(const char* rel) {
+    return rtRemakeVersion() != RT_REMAKE_UNSUPPORTED || (strncmp(rel, "sound/", 6) == 0 && sSoundKnown);
+}
+
 void* rtRemakeReadFile(const char* rel, size_t* size) {
     FILE* f;
     uint8_t* raw;
     long n;
     *size = 0;
-    if (rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) {
+    if (!releaseLets(rel)) {
         return NULL;
     }
     f = openRemake(rel);
@@ -526,7 +602,7 @@ RtElf* rtElfLoad(const char* rel) {
     long n;
     unsigned long long want;
     size_t outSize = 0;
-    if (rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) {
+    if (!releaseLets(rel)) {
         return NULL;
     }
     f = openRemake(rel);

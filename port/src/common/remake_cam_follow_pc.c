@@ -9,7 +9,10 @@
  * against the remake_cam test rows.
  *
  * The road file's curve record (0x10C bytes, port/remake_cam.h) is read here by these meanings, worked out from
- * the files themselves (the values seen across the 251 rooms and how the rooms look with them):
+ * the files themselves (the values seen across the 251 rooms and how the rooms look with them). How a change of
+ * curve blends (when it follows at once, how long it runs, how a quicker one joins a running one), the player-volume
+ * shapes that hold a curve and the reset's floor search follow our behaviour notes on the remake's road camera:
+ * those numbers are the remake's, the rest ours.
  *   0x00  name (up to 0x40 bytes; the parser's copy stops at 0x20)
  *   0x40  four flag bytes: pivot height from the curve (0: the target's), that height on the floor (0: fixed),
  *         starts switched off, the target's height plus the value when the first is 0
@@ -21,6 +24,7 @@
  *         then the same pair for side limit A (0x5C) and side limit B (0x60)
  *   0xE8/0xEC  height ceiling and floor */
 #include "port/remake_roadcam.h"
+#include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 #include "port/remake_cam.h"
 #include "port/remake_3d.h"
 #include "port/remake_bridge.h"
@@ -33,6 +37,7 @@
 #include "port/widescreen.h"
 #include "../../settings/hd/remake_3d_internal.h"
 #include "cam_road.h"
+#include "driver/camdrv.h"
 #include "driver/swdrv.h"
 #include "mario/mariost.h"
 #include "system.h"
@@ -50,14 +55,35 @@
 #define MAX_LAYERS 16
 #define MAX_CURVES 96
 #define STEP_FRAMES_MAX 3.5f   /* a hitch advances blends by at most this many 60 fps frames */
-#define FLOOR_STEP 0.35f        /* a floor-relative pivot whose floor moves more than this blends (a stair) */
+#define FLOOR_STEP 0.2f         /* a floor-relative pivot whose floor moves more than this blends (a stair) */
 #define PROBE_RETRY 2.0f       /* no curve under the probe: tried again this much higher */
 #define PROBE_HAIR 0.15f       /* a floor this little above the one found wins (an upstairs floor fitted high) */
 #define PROBE_HOUSE 1.0f       /* inside a house: its curve's floor may be this much above the probe */
-#define BLEND_SCALE 14.0f      /* frames per square root of the swing (remake units) */
-#define BLEND_CAP 88.0f        /* at most a second and a half, before the curve's speed factor */
-#define BLEND_SNAP 0.02f       /* a swing under this snaps */
-#define BLEND_CHAIN 0.75f      /* a quicker blend over a running one takes this share of the running one's rest */
+/* a blend's length in frames: the largest of 2 x the eye's arc for the heading change, 10 x for the elevation and the
+ * look-at turn (the arc: the new distance x the angle in radians), 3 x the distance change and 7 x the pivot's move
+ * across and up; at most 90 frames, then over the curve's speed factor */
+#define BLEND_HEAD 2.0f
+#define BLEND_ELEV 10.0f
+#define BLEND_TURN 10.0f
+#define BLEND_DIST 3.0f
+#define BLEND_PIVOT 7.0f
+#define BLEND_CAP 90.0f
+/* it follows at once (no blend) when the swing is under 0.01, the pivot moves under 0.8 across and under 0.3 up */
+#define SNAP_SWING 0.01f
+#define SNAP_ACROSS 0.8f
+#define SNAP_UP 0.3f
+/* a blend that would end before the running one: its rate is 0.1 its own plus 0.9 the running one's rest's */
+#define CHAIN_OWN 0.1f
+#define CHAIN_RUN 0.9f
+/* a reset searches nothing, a script's camera reset too (they all reset the camera's target): it keeps the bottom
+ * layer's curve and floor */
+#define DIAGONAL 0.7072f
+/* a blend over the bottom layer leaving a play model flagged "hold blend" (stairs, slopes, a spiral) runs only while
+ * Mario walks farther from where it started than he has been: each such frame its step times his move that frame
+ * (remake units, across) times this, at most 1. Stepping back stalls it; back on a flagged model it starts counting
+ * from there again, keeping how far it got */
+#define HOLD_PER_UNIT 2.3f
+#define PLAY_HOLD 0x68         /* the play-model record's hold-blend flag byte */
 #define REST_TOO_HIGH 14.0f    /* a placeholder room's resting shot looking this far above Mario: the GameCube's */
 #define FIT_MAX 1.45f          /* the 4:3 fit moves the eye back at most to this times its distance */
 #define CLAMP_ROUNDS 10
@@ -146,6 +172,8 @@ typedef struct Layer {
     float p, frames;   /* progress 0..1 over frames */
     Pose pose;
     int posed;
+    int hold;          /* left a hold-blend play model: advances only as Mario walks away from `from` */
+    float from[2], away, last[2]; /* where it counts from, the farthest he has been, where he was last frame */
 } Layer;
 
 static struct {
@@ -167,16 +195,23 @@ static struct {
     float restOff[3], restRise;
     Layer layer[MAX_LAYERS];
     int layers;
+    int lastPlay;        /* the play model under the probe last frame, plus 1 (0 none) */
     OSTime time;
     int haveTime;
 } R;
 
+static void composite(Pose* out); /* (below) */
 static int sSnap = 1;
+static int sFresh = 1;   /* the room's road set up anew: nothing kept */
 static int sActive;
 static int sHaveLast;
 static float sLastEye[3], sLastAt[3];
 static int sHaveFog;
 static float sFogEye[3];
+/* a cutscene shot fitted to a frame narrower than 16:9 (portRemakeShotFit): its remake eye's offset from the eye
+   shown (GameCube units), the fog's while the shot is on */
+static int sShotFit;
+static float sShotFogOff[3];
 static float sRate;
 static int sMapsWere = -1;
 
@@ -223,6 +258,23 @@ void portRemakeRoadReset(void) {
     sSnap = 1;
 }
 
+void portRemakeRoadSetup(void) {
+    sSnap = 1;
+    sFresh = 1;
+}
+
+/* the per-frame search's probe radius: 0 (one probe) unless $TTYD_REMAKE_CAM_PROBE_R sets one. REMAKE_GAP(9.2):
+ * nothing in the game is known to set it, so 0 is most likely; the nine-probe search is kept behind it */
+static float probeRadius(void) {
+    static float r = -1.0f;
+    if (r < 0.0f) {
+        const char* v = getenv("TTYD_REMAKE_CAM_PROBE_R");
+        r = v != NULL ? (float)atof(v) : 0.0f;
+        r = r > 0.0f && isfinite(r) ? r : 0.0f;
+    }
+    return r;
+}
+
 int portRemakeRoadShiftXRate(float* rate) {
     if (!sActive) {
         return 0;
@@ -240,7 +292,39 @@ int portRemakeRoadLast(float pos[3], float at[3]) {
     return 1;
 }
 
+/* (tests: the parity dump) the road's pose now: the top layer's curve name and the blended distance, elevation
+ * and look-at turn (remake units, degrees) with the file's field of view, near and far. 0 when the road isn't in
+ * charge */
+int portRemakeRoadPose(char* curve, int n, float* dist, float* elev, float* turn, float* fov, float* nearZ,
+                       float* farZ) {
+    Pose now;
+    if (!sActive || R.cam == NULL || R.layers <= 0) {
+        return 0;
+    }
+    composite(&now);
+    if (curve != NULL && n > 0) {
+        snprintf(curve, (size_t)n, "%s", R.name[R.layer[R.layers - 1].curve]);
+    }
+    *dist = now.dist, *elev = now.elev, *turn = now.turn;
+    *fov = R.cam->fovY, *nearZ = R.cam->nearZ, *farZ = R.cam->farZ;
+    return 1;
+}
+
 int portRemakeRoadFogEye(float eye[3]) {
+    const CameraEntry* cam = camGetPtr(CAMERA_3D);
+    if (cam != NULL && cam->stateA == 3 && portRemakeShotActive()) {
+        /* a script's shot: the fitted one's remake eye, carried with the eye shown (its blend from the last view
+           included); an unfitted one's is the eye shown */
+        int j;
+        if (!sShotFit) {
+            return 0;
+        }
+        eye[0] = cam->cameraPos.x, eye[1] = cam->cameraPos.y, eye[2] = cam->cameraPos.z;
+        for (j = 0; j < 3; j++) {
+            eye[j] += sShotFogOff[j];
+        }
+        return 1;
+    }
     if (!sActive || !sHaveFog) {
         return 0;
     }
@@ -258,6 +342,7 @@ static void dropRoom(void) {
     sHaveLast = 0;
     sHaveFog = 0;
     sSnap = 1;
+    sFresh = 1;
 }
 
 static const PortRemakeCamCurve* curveAt(int i) {
@@ -307,17 +392,25 @@ static int isBackSet(int i) {
     return 1;
 }
 
-/* the load states before the room script is read: each curve's own flag; the event curves off but the street set
- * of the alley rooms (front); the paper-airplane curves always off (the GameCube's own plane camera stands in). The
- * room script's switches decide over this as soon as the reader has the rows */
+/* the load states before the room script is read: the event curves off but the street set of the alley rooms
+ * (front); the paper-airplane curves always off (the GameCube's own plane camera stands in. REMAKE_GAP(9.3): the
+ * shared plane-camera helper's switches are not read). As the remake's, every curve starts on (event curves too)
+ * and only the room script's curve on / off calls change that: as soon as the reader has the rows, the event curves
+ * go on and the script's switches decide. The alley rooms' back set stays with the alley flip.
+ * $TTYD_REMAKE_CAM_SCRIPTED=0: the old list (each curve's own 0x42 flag, the event curves off) until the script */
 static int isPlane(int i) {
     return strstr(R.name[i], "AirPlane") != NULL || strstr(R.name[i], "PlacePlane") != NULL;
+}
+
+static int scriptedStates(void) {
+    return !envOff("TTYD_REMAKE_CAM_SCRIPTED");
 }
 
 static void startStates(void) {
     int i;
     for (i = 0; i < curveCount(); i++) {
-        R.on[i] = !startsOff(curveAt(i)) && !isPlane(i) && (R.flipRoom ? !isBackSet(i) : !isEvent(i) || isFrontSet(i));
+        R.on[i] = (scriptedStates() || !startsOff(curveAt(i))) && !isPlane(i) &&
+                  (R.flipRoom ? !isBackSet(i) : !isEvent(i) || isFrontSet(i));
     }
 }
 
@@ -408,11 +501,16 @@ static void scriptSwitches(void) {
         return;
     }
     if (portRemakeScriptReady() < 0) {
-        R.scriptsDone = 1; /* (no readable scripts: the list stands) */
+        R.scriptsDone = 1; /* (no readable scripts: the list stands. REMAKE_GAP(9.3): the remake has them on) */
         return;
     }
     if (!portRemakeBridgeReady() || !portRemakeCamScriptTake()) {
         return;
+    }
+    if (scriptedStates() && !R.flipRoom) {
+        for (i = 0; i < curveCount(); i++) {
+            R.on[i] = !isPlane(i);
+        }
     }
     n = rtScriptRoom(R.room, &st);
     seq = swStoryPeek();
@@ -450,7 +548,7 @@ static void scriptSwitches(void) {
     portRemakeScriptUnlock();
     R.scriptsDone = 1;
     printf("[remake-cam] %s: %d curve switches from the room script (%d undecided)\n", R.room, taken, unsure);
-    fflush(stdout);
+    portLogFlushSoon();
 }
 
 /* ---- the front/back alley flip ---- */
@@ -522,10 +620,12 @@ static void alleyFlip(void) {
     }
     R.back = side;
     printf("[remake-cam] %s: %s set (the GameCube road on %s)\n", R.room, side ? "back" : "front", gc);
-    fflush(stdout);
+    portLogFlushSoon();
 }
 
 /* ---- loading ---- */
+
+static int outline(const PortRemakeCamShape* a, float (*xz)[2], int max); /* (below) */
 
 static void loadRoom(const char* map, const char* room) {
     int i, off = 0, front = 0, back = 0;
@@ -541,7 +641,7 @@ static void loadRoom(const char* map, const char* room) {
     R.shotsLate = portRemakeScriptReady() != 1;
     if (R.cam == NULL || R.cam->curveNum <= 0) {
         printf("[remake-cam] %s (%s): no remake camera road; the GameCube's\n", map, room);
-        fflush(stdout);
+        portLogFlushSoon();
         return;
     }
     for (i = 0; i < curveCount(); i++) {
@@ -556,7 +656,44 @@ static void loadRoom(const char* map, const char* room) {
         off += !R.on[i];
     }
     printf("[remake-cam] %s (%s): %d curves (%d off), fov %g\n", map, room, R.cam->curveNum, off, R.cam->fovY);
-    fflush(stdout);
+    if (frameLog()) {
+        /* each curve as read: its key, state, pivot flags, eye placement, box and road points (remake units) */
+        printf("[rcamcurve] %s place %.4f %.3f %.3f %.3f %.2f\n", room, R.place[0], R.place[1], R.place[2], R.place[3],
+               R.place[4]);
+        for (i = 0; i < curveCount(); i++) {
+            const PortRemakeCamCurve* c = curveAt(i);
+            char key[20];
+            int k;
+            printf("[rcamcurve] %d %s on %d flagsA %d%d%d%d height %.2f dist %.2f elev %.2f turn %.2f heads %.2f/%.2f "
+                   "flagsB %d%d%d%d box %.1f %.1f %.1f .. %.1f %.1f %.1f shapes %d points %d:",
+                   i, rtNameKey(R.name[i], key), R.on[i], c->raw[R_FLAGS_A], c->raw[R_FLAGS_A + 1], c->raw[R_FLAGS_A + 2],
+                   c->raw[R_FLAGS_A + 3], recF(c, R_HEIGHT), recF(c, R_DIST), recF(c, R_ANGLE), recF(c, R_TURN),
+                   recF(c, R_BASE_HEADING), recF(c, R_HEADING), c->raw[R_FLAGS_B], c->raw[R_FLAGS_B + 1],
+                   c->raw[R_FLAGS_B + 2], c->raw[R_FLAGS_B + 3], c->boxMin[0], c->boxMin[1], c->boxMin[2], c->boxMax[0],
+                   c->boxMax[1], c->boxMax[2], c->shapeNum, c->vtxNum / 2);
+            for (k = 0; k < c->vtxNum / 2 && k < 24; k++) {
+                float pos[3], dir[3];
+                if (portRemakeCamCurvePoint(R.cam, c, k, pos, dir)) {
+                    printf(" (%.1f %.1f %.1f t%.3f n%.2f,%.2f)", pos[0], pos[1], pos[2], dir[1], dir[0], dir[2]);
+                }
+            }
+            printf("\n[rcamcurve] %d ends %d %d limits %.2f %.2f fracs %.3f %.3f speed %.2f areas %d", i,
+                   recI(c, R_END_A), recI(c, R_END_B), recF(c, R_LIM_A), recF(c, R_LIM_B), c->fracA, c->fracB,
+                   recF(c, R_SPEED), c->areaNum);
+            for (k = c->areaOfs; k < c->areaOfs + c->areaNum && k >= 0 && k < R.cam->areaNum; k++) {
+                float xz[32][2];
+                const int n = outline(&R.cam->areas[k], xz, 32);
+                int v;
+                printf(" [");
+                for (v = 0; v < n; v++) {
+                    printf(" (%.1f %.1f)", xz[v][0], xz[v][1]);
+                }
+                printf(" ]");
+            }
+            printf("\n");
+        }
+    }
+    portLogFlushSoon();
 }
 
 /* ---- the floor under the probe ---- */
@@ -642,12 +779,65 @@ static int pickAt(const float* p, const char* only, float* floorY) {
     return best;
 }
 
+/* the player-volume shape (a play model) the probe stands in: its index, or -1 (by its box) */
+static int playAt(const float* p) {
+    const PortRemakeCam* m = R.cam;
+    int i;
+    if (envOff("TTYD_REMAKE_CAM_PLAY")) {
+        return -1;
+    }
+    for (i = 0; i < m->playNum; i++) {
+        const PortRemakeCamShape* sh = &m->plays[i];
+        if (p[0] >= sh->boxMin[0] && p[0] <= sh->boxMax[0] && p[2] >= sh->boxMin[2] && p[2] <= sh->boxMax[2] &&
+            p[1] >= sh->boxMin[1] - 0.25f && p[1] <= sh->boxMax[1]) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* play model i holds the blends that leave it ($TTYD_REMAKE_CAM_HOLD=0: none does) */
+static int playHolds(int i) {
+    return i >= 0 && i < R.cam->playNum && R.cam->plays[i].raw[PLAY_HOLD] != 0 && !envOff("TTYD_REMAKE_CAM_HOLD");
+}
+
+static const float kRound[9][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1},
+                                   {DIAGONAL, DIAGONAL}, {DIAGONAL, -DIAGONAL}, {-DIAGONAL, DIAGONAL}, {-DIAGONAL, -DIAGONAL}};
+
+/* the per-frame search with a probe radius r: the probe and the eight points r round it, the highest floor */
+static int pickNine(const float* probe, float r, float* floorY) {
+    int i, best = -1;
+    float top = -FLT_MAX;
+    for (i = 0; i < 9; i++) {
+        const float p[3] = {probe[0] + kRound[i][0] * r, probe[1], probe[2] + kRound[i][1] * r};
+        float y;
+        const int c = pickAt(p, NULL, &y);
+        if (c >= 0 && y > top) {
+            top = y;
+            best = c;
+        }
+    }
+    *floorY = top;
+    return best;
+}
+
 static int pick(const float* probe, int current, float* floorY) {
     float p[3], y2;
-    int c, c2;
+    int c, c2, play;
     const char* house;
     memcpy(p, probe, sizeof(p));
-    c = pickAt(p, NULL, floorY);
+    /* inside a play model the layer keeps its curve (stairs, ladders: the floor under the probe changes without the
+     * camera searching); a search from inside one starts from the model's height. A model flagged to hold its blends
+     * is handled where the blends run */
+    play = playAt(probe);
+    if (play >= 0 && current >= 0 && R.layers > 0) {
+        *floorY = R.layer[R.layers - 1].floorY;
+        return current;
+    }
+    if (play >= 0) {
+        p[1] = R.cam->plays[play].boxMax[1];
+    }
+    c = probeRadius() > 0.0f ? pickNine(p, probeRadius(), floorY) : pickAt(p, NULL, floorY);
     if (c < 0) {
         p[1] = probe[1] + PROBE_RETRY;
         c = pickAt(p, NULL, floorY);
@@ -1007,27 +1197,29 @@ static void mix(Pose* a, const Pose* b, float w) {
     a->stiff = a->stiff || b->stiff;
 }
 
-/* how long a blend from a to b runs (60 fps frames); 0 snaps */
+/* how long a blend from a to b runs (60 fps frames); 0 follows at once */
 static float blendFrames(const Pose* a, const Pose* b, int curve) {
-    const float d = 0.5f * (a->dist + b->dist);
-    const float ce = cosf(DEG(0.5f * (a->elev + b->elev)));
-    float swing = 0.0f, f, speed;
+    const float d = b->dist; /* (the eye's arc is along the new distance) */
+    const float arcHead = d * fabsf(wrapAngle(b->head - a->head));
+    const float arcElev = d * fabsf(DEG(b->elev - a->elev));
+    const float arcTurn = d * fabsf(DEG(b->turn - a->turn));
+    const float across = len2(b->piv[0] - a->piv[0], b->piv[2] - a->piv[2]);
+    const float up = fabsf(b->piv[1] - a->piv[1]);
+    float swing = arcHead, f = 0.0f, speed;
     const float parts[6] = {
-        d * ce * fabsf(wrapAngle(b->head - a->head)),
-        d * fabsf(DEG(b->elev - a->elev)),
-        d * fabsf(DEG(b->turn - a->turn)),
-        (a->stiff || b->stiff) ? 0.7f * len2(b->piv[0] - a->piv[0], b->piv[2] - a->piv[2]) : 0.0f,
-        0.7f * fabsf(b->piv[1] - a->piv[1]),
-        0.45f * fabsf(b->dist - a->dist),
+        BLEND_HEAD * arcHead, BLEND_ELEV * arcElev, BLEND_TURN * arcTurn,
+        BLEND_DIST * fabsf(b->dist - a->dist), BLEND_PIVOT * across, BLEND_PIVOT * up,
     };
     int k;
-    for (k = 0; k < 6; k++) {
-        swing = parts[k] > swing ? parts[k] : swing;
-    }
-    if (swing < BLEND_SNAP) {
+    swing = arcElev > swing ? arcElev : swing;
+    swing = arcTurn > swing ? arcTurn : swing;
+    swing = fabsf(b->dist - a->dist) > swing ? fabsf(b->dist - a->dist) : swing;
+    if (swing < SNAP_SWING && across < SNAP_ACROSS && up < SNAP_UP) {
         return 0.0f;
     }
-    f = BLEND_SCALE * sqrtf(swing);
+    for (k = 0; k < 6; k++) {
+        f = parts[k] > f ? parts[k] : f;
+    }
     f = f > BLEND_CAP ? BLEND_CAP : f;
     speed = recF(curveAt(curve), R_SPEED);
     return f / (speed > 0.0f ? speed : 1.0f);
@@ -1102,6 +1294,37 @@ static int fitAspect(float* eye, float* at, float fovY) {
     return 1;
 }
 
+int portRemakeShotFit(float pos[3], float at[3], int road) {
+    float eye[3], look[3], orig[3], g[3];
+    int j;
+    if (road) {
+        /* (the road's last view: fitted already, its fog eye the road's) */
+        sShotFit = sHaveFog;
+        for (j = 0; j < 3; j++) {
+            sShotFogOff[j] = sHaveFog ? sFogEye[j] - sLastEye[j] : 0.0f;
+        }
+        return 0;
+    }
+    sShotFit = 0;
+    if (R.cam == NULL || R.place[0] == 0.0f) {
+        return 0;
+    }
+    toRemake(pos, eye);
+    toRemake(at, look);
+    memcpy(orig, eye, sizeof(orig));
+    if (!fitAspect(eye, look, R.cam->fovY)) {
+        return 0;
+    }
+    toGc(eye, pos);
+    toGc(look, at);
+    toGc(orig, g);
+    for (j = 0; j < 3; j++) {
+        sShotFogOff[j] = g[j] - pos[j];
+    }
+    sShotFit = 1;
+    return 1;
+}
+
 static void setOut(struct CameraParams* out, const float* eye, const float* at, const float* fogEye, float fov) {
     float g[3];
     toGc(eye, g);
@@ -1125,7 +1348,8 @@ static void setOut(struct CameraParams* out, const float* eye, const float* at, 
     sActive = 1;
 }
 
-/* a room whose road is only the placeholder curve: the room's resting shot carried with Mario. 1 written */
+/* a room whose road is only the placeholder curve, with $TTYD_REMAKE_CAM_RSERVE=0: the room's resting shot carried
+ * with Mario (the old stand-in). 1 written */
 static int restShot(struct CameraParams* out, const float* tgt, const float* probe) {
     float eye[3], at[3], orig[3];
     int r, fit;
@@ -1145,7 +1369,7 @@ static int restShot(struct CameraParams* out, const float* tgt, const float* pro
         }
         printf("[remake-cam] %s: placeholder road; %s\n", R.room,
                R.rest == 1 ? "the room's resting shot carried with Mario" : "no resting shot, the GameCube's");
-        fflush(stdout);
+        portLogFlushSoon();
     }
     if (R.rest != 1) {
         return 0;
@@ -1174,7 +1398,7 @@ int portRemakeRoadMain(struct CameraParams* out, float a, float b, float c, floa
     float tgt[3], probe[3], floorY = 0.0f, frames, eye[3], at[3], fogEye[3], shiftBy = 0.0f;
     float place[5];
     const int chosen = portRemakeMapsChosen();
-    int curve, i, top, fit;
+    int curve, i, top, fit, play, playWas;
     Pose now, fresh;
     sActive = 0;
     if (sMapsWere == 1 && !chosen) {
@@ -1214,22 +1438,45 @@ int portRemakeRoadMain(struct CameraParams* out, float a, float b, float c, floa
         portRemakeShotsRoom("");
         portRemakeShotsRoom(R.map);
     }
-    if (placeholderOnly()) {
+    /* a room whose road is only the placeholder curve (13 rooms share one stock record: a line along world x at y 0,
+     * z 0 from -100 to 100, distance 60, elevation 16, look-at turn -6, no floor shapes) rests on that curve like any
+     * road: it follows Mario, no script places a resting shot. It is picked whenever the probe is at or above y 0;
+     * below, the room's resting shot carried with Mario, else the GameCube's camera (the remake's fixed default shot,
+     * the eye at (0, 100, 100) on the origin, let Mario walk out of the picture) */
+    if (placeholderOnly() && (envOff("TTYD_REMAKE_CAM_RSERVE") || probe[1] < 0.0f)) {
         return restShot(out, tgt, probe);
     }
     scriptSwitches();
     alleyFlip();
     if (sSnap) {
+        /* a reset: the layers and their blends go; the bottom layer's curve (found again by name) and floor stay,
+         * unless the room's road was set up anew ($TTYD_REMAKE_CAM_KEEP=0: nothing stays, the probe picks afresh) */
+        const int keep = !sFresh && R.layers > 0 && !envOff("TTYD_REMAKE_CAM_KEEP");
+        const int kept = keep ? findCurve(R.name[R.layer[0].curve]) : -1;
+        const float keptFloor = keep ? R.layer[0].floorY : 0.0f;
         R.layers = 0;
+        if (kept >= 0 && poseOn(kept, tgt, keptFloor, 0.0f, 0.0f, &fresh)) {
+            memset(&R.layer[0], 0, sizeof(R.layer[0]));
+            R.layer[0].curve = kept;
+            R.layer[0].floorY = keptFloor;
+            R.layer[0].p = 1.0f;
+            R.layer[0].pose = fresh;
+            R.layer[0].posed = 1;
+            R.layers = 1;
+        }
         sSnap = 0;
+        sFresh = 0;
     }
     top = R.layers > 0 ? R.layer[R.layers - 1].curve : -1;
+    play = playAt(probe);
+    playWas = R.lastPlay - 1;
+    R.lastPlay = play + 1;
     curve = pick(probe, top, &floorY);
     if (curve < 0) {
         if (R.layers == 0) {
             if (!R.waitLogged) {
                 printf("[remake-cam] %s: no remake curve under Mario yet; the GameCube's\n", R.map);
-                fflush(stdout);
+                portLogFlushSoon();
                 R.waitLogged = 1;
             }
             return 0;
@@ -1241,7 +1488,7 @@ int portRemakeRoadMain(struct CameraParams* out, float a, float b, float c, floa
         R.named[curve] = 1;
         char key[20];
         printf("[remake-cam] %s: on curve %s\n", R.map, rtNameKey(R.name[curve], key)); /* (logs name it by its key) */
-        fflush(stdout);
+        portLogFlushSoon();
     }
     R.picked = 1;
     /* the sideways shift: the visible half-width at the curve's distance (4:3), times the shift's share */
@@ -1283,10 +1530,10 @@ int portRemakeRoadMain(struct CameraParams* out, float a, float b, float c, floa
                 const Layer* run = &R.layer[R.layers - 1];
                 composite(&now);
                 n = blendFrames(&now, &nl.pose, curve);
-                if (run->p < 1.0f) {
+                if (run->p < 1.0f && n > 0.0f) {
                     const float rest = (1.0f - run->p) * run->frames;
-                    if (n < rest) {
-                        n += BLEND_CHAIN * (rest - n);
+                    if (n < rest && rest > 0.0f) {
+                        n = 1.0f / (CHAIN_OWN / n + CHAIN_RUN / rest);
                     }
                 }
                 if (n < 1.0f) {
@@ -1300,6 +1547,12 @@ int portRemakeRoadMain(struct CameraParams* out, float a, float b, float c, floa
                     }
                     nl.p = 0.0f;
                     nl.frames = n;
+                    /* stepping off a hold-blend model onto ground that doesn't hold, the blend over the bottom layer */
+                    if (playHolds(playWas) && !playHolds(play) && R.layers == 1) {
+                        nl.hold = 1;
+                        nl.from[0] = nl.last[0] = tgt[0];
+                        nl.from[1] = nl.last[1] = tgt[2];
+                    }
                     R.layer[R.layers++] = nl;
                 }
             }
@@ -1308,7 +1561,24 @@ int portRemakeRoadMain(struct CameraParams* out, float a, float b, float c, floa
     /* the blends run; a finished one replaces everything under it */
     for (i = R.layers - 1; i >= 1; i--) {
         Layer* l = &R.layer[i];
-        if (l->p < 1.0f) {
+        if (l->hold && playHolds(play)) {
+            /* back on a hold-blend model: it counts from here again, keeping how far it got */
+            l->from[0] = l->last[0] = tgt[0];
+            l->from[1] = l->last[1] = tgt[2];
+            l->away = 0.0f;
+        } else if (l->hold && l->p < 1.0f) {
+            /* his move this frame (x 2.3, at most 1), only while he is farther from the start than he has been */
+            const float away = len2(tgt[0] - l->from[0], tgt[2] - l->from[1]);
+            float k = fminf(len2(tgt[0] - l->last[0], tgt[2] - l->last[1]) * HOLD_PER_UNIT, 1.0f);
+            if (away <= l->away) {
+                k = 0.0f;
+            } else {
+                l->away = away;
+            }
+            l->last[0] = tgt[0];
+            l->last[1] = tgt[2];
+            l->p += l->frames > 0.0f ? k * frames / l->frames : k;
+        } else if (l->p < 1.0f) {
             l->p += l->frames > 0.0f ? frames / l->frames : 1.0f;
         }
         if (l->p >= 1.0f) {
@@ -1330,6 +1600,10 @@ int portRemakeRoadMain(struct CameraParams* out, float a, float b, float c, floa
                rtNameKey(R.name[R.layer[R.layers - 1].curve], key), heightFromCurve(tc), heightOnFloor(tc), targetPlus(tc),
                R.layer[R.layers - 1].floorY, now.piv[1], tgt[1], probe[1], R.layers, R.layer[R.layers - 1].p, shiftBy,
                now.stiff);
+        printf("[rcampose] eye %.2f %.2f %.2f at %.2f %.2f %.2f fov %.2f (remake) pivot %.2f %.2f %.2f head %.2f "
+               "dist %.2f elev %.2f turn %.2f target %.2f %.2f %.2f fit %d\n",
+               eye[0], eye[1], eye[2], at[0], at[1], at[2], R.cam->fovY, now.piv[0], now.piv[1], now.piv[2],
+               now.head * (180.0f / FOLLOW_PI), now.dist, now.elev, now.turn, tgt[0], tgt[1], tgt[2], fit);
     }
     setOut(out, eye, at, fit ? fogEye : NULL, R.cam->fovY);
     return 1;

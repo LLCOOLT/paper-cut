@@ -5,10 +5,26 @@
 #include "port/remake_names.h"
 
 #include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <memory>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <new>
+#include <string>
+#include <system_error>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
+
+#ifdef __ANDROID__
+#include "port/remake_music.h" // (a picked tree as the remake's folder: PORT_REMAKE_TREE_ROOT)
+#endif
 
 #ifdef PORT_HAVE_ZSTD
 #include <zstd.h>
@@ -34,7 +50,14 @@ bool unzstd(const uint8_t* data, size_t size, std::vector<uint8_t>& out) {
     if (known > (1ull << 31)) {
       return false;
     }
-    out.resize(size_t(known));
+    try {
+      out.resize(size_t(known));
+    } catch (const std::bad_alloc&) {
+      // (a size from the file's own header, more than the device has: a damaged or junk file, never the end of
+      // the reader's thread and the game with it)
+      out.clear();
+      return false;
+    }
     const size_t got = ZSTD_decompress(out.data(), out.size(), data, size);
     if (ZSTD_isError(got) || got != known) {
       return false;
@@ -58,7 +81,16 @@ bool unzstd(const uint8_t* data, size_t size, std::vector<uint8_t>& out) {
       ok = false;
       break;
     }
-    out.insert(out.end(), buf.data(), buf.data() + o.pos);
+    if (out.size() + o.pos > (size_t(1) << 31)) {
+      ok = false; // (more than any of the remake's files: a damaged or junk stream)
+      break;
+    }
+    try {
+      out.insert(out.end(), buf.data(), buf.data() + o.pos);
+    } catch (const std::bad_alloc&) {
+      ok = false;
+      break;
+    }
     if (r == 0 && in.pos >= in.size) {
       break;
     }
@@ -75,29 +107,248 @@ bool unzstd(const uint8_t* data, size_t size, std::vector<uint8_t>& out) {
 
 // One allocation of the file's own size (no byte-at-a-time growth); a failed allocation or a short read is an
 // unreadable file, never a crash (a remake run once died in std::bad_alloc here loading Luigi's model)
-bool readFile(const std::string& path, std::vector<uint8_t>& out) {
-  std::ifstream f(path, std::ios::binary | std::ios::ate);
-  if (!f) {
+namespace {
+
+// a picked tree's file read whole (Android: remake_music.h's PORT_REMAKE_TREE_ROOT); false if it can't be
+bool readTreeFile(const std::string& path, std::vector<uint8_t>& raw, long long& size) {
+#ifdef __ANDROID__
+  std::FILE* f = portRemakeTreeOpen(path.c_str());
+  if (f == nullptr) {
     return false;
   }
-  const std::streamoff end = f.tellg();
-  if (end < 0 || (unsigned long long)end > (1ull << 31)) {
-    return false;
-  }
-  f.seekg(0);
-  try {
-    std::vector<uint8_t> raw(static_cast<size_t>(end));
-    if (!raw.empty() && !f.read(reinterpret_cast<char*>(raw.data()), std::streamsize(raw.size()))) {
-      return false;
+  // (each way it can't be read whole is said: a room's mesh or texture set left unread fell back to the GameCube's
+  // with no line saying why. Android's stdout is line-buffered: each line is out at once)
+  bool ok = false;
+  const char* why = nullptr;
+  if (std::fseek(f, 0, SEEK_END) == 0) {
+    const long end = std::ftell(f);
+    size = end;
+    if (end < 0 || (unsigned long long)end > (1ull << 31)) {
+      why = "its size can't be told or is over 2 GB";
+    } else if (std::fseek(f, 0, SEEK_SET) != 0) {
+      why = "it can't be read from its start";
+    } else {
+      raw.resize(size_t(end)); // (bad_alloc: the caller's catch)
+      const size_t got = raw.empty() ? 0 : std::fread(raw.data(), 1, raw.size(), f);
+      ok = got == raw.size();
+      if (!ok) {
+        std::printf("[remake3d] %s: read %zu of its %ld bytes through the picked folder (cut short: left unread)\n",
+                    path.c_str(), got, end);
+      }
     }
+  } else {
+    // a provider that hands a stream rather than a file (no seeking: some cloud or USB folders): read to its end
+    std::clearerr(f);
+    uint8_t buf[1 << 16];
+    size_t n = 0;
+    raw.clear();
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0 && raw.size() + n <= (size_t(1) << 31)) {
+      raw.insert(raw.end(), buf, buf + n); // (bad_alloc: the caller's catch)
+    }
+    size = (long long)raw.size();
+    ok = n == 0 && !std::ferror(f);
+    if (!ok) {
+      why = "its stream broke off or is over 2 GB";
+    } else {
+      static bool said = false;
+      if (!said) {
+        said = true;
+        std::printf("[remake3d] the picked folder hands streams, not files (no seeking): read whole from the start "
+                    "(%s, %lld bytes)\n",
+                    path.c_str(), size);
+      }
+    }
+  }
+  if (why != nullptr) {
+    std::printf("[remake3d] %s: can't be read whole through the picked folder: %s (left unread)\n", path.c_str(), why);
+  }
+  std::fclose(f);
+  return ok;
+#else
+  (void)path;
+  (void)raw;
+  (void)size;
+  return false;
+#endif
+}
+
+bool treePath(const std::string& path) {
+#ifdef __ANDROID__
+  return portRemakeIsTreePath(path.c_str()) != 0;
+#else
+  (void)path;
+  return false;
+#endif
+}
+
+} // namespace
+
+bool exists(const std::string& path) {
+  if (treePath(path)) {
+#ifdef __ANDROID__
+    return portRemakeTreeStat(path.c_str()) != 0;
+#endif
+  }
+  std::error_code ec;
+  return std::filesystem::exists(std::filesystem::path(path), ec);
+}
+
+bool isDir(const std::string& path) {
+  if (treePath(path)) {
+#ifdef __ANDROID__
+    return portRemakeTreeStat(path.c_str()) == 2;
+#endif
+  }
+  std::error_code ec;
+  return std::filesystem::is_directory(std::filesystem::path(path), ec);
+}
+
+bool isFile(const std::string& path) {
+  if (treePath(path)) {
+#ifdef __ANDROID__
+    return portRemakeTreeStat(path.c_str()) == 1;
+#endif
+  }
+  std::error_code ec;
+  return std::filesystem::is_regular_file(std::filesystem::path(path), ec);
+}
+
+std::vector<Entry> listDir(const std::string& dir) {
+  std::vector<Entry> out;
+  if (treePath(dir)) {
+#ifdef __ANDROID__
+    if (char* list = portRemakeTreeList(dir.c_str())) {
+      for (char* line = list; *line != '\0';) {
+        char* nl = std::strchr(line, '\n');
+        if (nl != nullptr) {
+          *nl = '\0';
+        }
+        if (char* tab = std::strchr(line, '\t')) {
+          *tab = '\0';
+          out.push_back(Entry{line, tab[1] == '1'});
+        }
+        if (nl == nullptr) {
+          break;
+        }
+        line = nl + 1;
+      }
+      std::free(list);
+    }
+#endif
+    return out;
+  }
+  std::error_code ec;
+  for (std::filesystem::directory_iterator it(std::filesystem::path(dir), ec), end; !ec && it != end; it.increment(ec)) {
+    const auto& e = *it;
+    std::error_code ec2;
+    out.push_back(Entry{e.path().filename().string(), e.is_directory(ec2)});
+  }
+  return out;
+}
+
+namespace {
+bool firstRead(const std::string& path, size_t size) {
+  static std::mutex m;
+  static std::unordered_set<std::string> seen;
+  std::string key = path; // (one spelling for the same file: "a\b" and "a/b")
+  std::replace(key.begin(), key.end(), '\\', '/');
+  std::lock_guard<std::mutex> lock(m);
+  return seen.insert(key + "|" + std::to_string(size)).second;
+}
+
+// the names in a file's bytes (rtNameSeen), its textures' pixels left out: a BNTX's (or one inside a model's) image
+// data is most of its bytes and holds no name, and scanning it was up to 0.8 s of the game thread for one texture
+// set at a room's load (MAR.M.bntx, 42 MB unpacked, 12-05). Everything else is scanned as before: the headers, the
+// texture infos, the string tables.
+void namesSeen(const uint8_t* d, size_t n) {
+  std::vector<std::pair<size_t, size_t>> skip;
+  for (const size_t off : findBntx(d, n)) {
+    const size_t len = std::min<size_t>(n - off, std::max<size_t>(le32(d + off + 0x1C), 0x58));
+    Bntx b;
+    std::string err;
+    if (!parseBntx(d + off, len, b, err)) {
+      continue;
+    }
+    for (const Texture& t : b.textures) {
+      if (t.dataSize >= 4096 && t.dataOffset < len && t.dataSize <= len - t.dataOffset) {
+        skip.emplace_back(off + t.dataOffset, off + t.dataOffset + t.dataSize);
+      }
+    }
+  }
+  std::sort(skip.begin(), skip.end());
+  size_t at = 0;
+  for (const auto& [a, b] : skip) {
+    if (a > at) {
+      rtNameSeen(reinterpret_cast<const char*>(d + at), a - at);
+    }
+    at = std::max(at, b);
+  }
+  if (at < n) {
+    rtNameSeen(reinterpret_cast<const char*>(d + at), n - at);
+  }
+}
+} // namespace
+
+namespace {
+bool readFileNow(const std::string& path, std::vector<uint8_t>& out) {
+  long long end = 0;
+  // ($TTYD_REMAKE_PERF=1) a read slower than 50 ms is said with its parts: the file's read, its unpacking, the names
+  static const bool perf = [] {
+    const char* e = std::getenv("TTYD_REMAKE_PERF");
+    return e != nullptr && e[0] == '1';
+  }();
+  const auto t0 = std::chrono::steady_clock::now();
+  try {
+    std::vector<uint8_t> raw;
+    if (treePath(path)) {
+      if (!readTreeFile(path, raw, end)) {
+        return false;
+      }
+    } else {
+      std::ifstream f(path, std::ios::binary | std::ios::ate);
+      if (!f) {
+        return false;
+      }
+      end = f.tellg();
+      if (end < 0 || (unsigned long long)end > (1ull << 31)) {
+        return false;
+      }
+      f.seekg(0);
+      raw.resize(static_cast<size_t>(end));
+      if (!raw.empty() && !f.read(reinterpret_cast<char*>(raw.data()), std::streamsize(raw.size()))) {
+        return false;
+      }
+    }
+    const auto t1 = std::chrono::steady_clock::now();
     bool ok = true;
     if (raw.size() >= 4 && le32(raw.data()) == 0xFD2FB528u) {
       ok = unzstd(raw.data(), raw.size(), out);
+#ifdef PORT_HAVE_ZSTD
+      if (!ok) {
+        // (a copy cut short, or an incomplete transfer to a phone: said, not a silent GameCube fallback)
+        std::printf("[remake3d] %s: %lld bytes read but they don't unpack (the file cut short or damaged?)\n",
+                    path.c_str(), end);
+      }
+#endif
+      std::vector<uint8_t>().swap(raw); // (the packed bytes go before the scan below: not both at once)
     } else {
       out = std::move(raw);
     }
-    if (ok) { // (the names in it answer the committed tables' keys: port/remake_names.h)
-      rtNameSeen(reinterpret_cast<const char*>(out.data()), out.size());
+    const auto t2 = std::chrono::steady_clock::now();
+    // (the names in it answer the committed tables' keys: port/remake_names.h). Once a file a run: the same bytes
+    // read again (a model let go and loaded again, an area's set, the light cubes each light state reads) have no
+    // name the first read didn't add, and the scan of every byte was a tenth of a room change's load (12-05)
+    if (ok && !out.empty() && firstRead(path, out.size())) {
+      namesSeen(out.data(), out.size());
+    }
+    if (perf) {
+      const auto t3 = std::chrono::steady_clock::now();
+      const auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+      if (ms(t0, t3) >= 50.0) {
+        std::printf("[remakeperf] slow read %s: %.1f ms (%lld bytes read %.1f ms, %zu unpacked %.1f ms, names "
+                    "%.1f ms)\n",
+                    path.c_str(), ms(t0, t3), end, ms(t0, t1), out.size(), ms(t1, t2), ms(t2, t3));
+      }
     }
     return ok;
   } catch (const std::bad_alloc&) {
@@ -105,6 +356,139 @@ bool readFile(const std::string& path, std::vector<uint8_t>& out) {
     out.clear();
     return false;
   }
+}
+
+// ---- Files read ahead (readAhead): a queue two threads of their own read from, whole and unpacked, names scanned
+struct Ahead {
+  std::string path;
+  int state = 0; // 0 queued, 1 being read, 2 read, 3 taken or let go
+  bool dropped = false;
+  bool claimed = false;
+  bool ok = false;
+  std::vector<uint8_t> bytes;
+};
+std::mutex sAheadM;
+std::condition_variable sAheadCv;
+std::deque<std::shared_ptr<Ahead>> sAheadQ;
+std::unordered_map<std::string, std::shared_ptr<Ahead>> sAhead; // (by aheadKey: the queued, being read and read)
+size_t sAheadBytes = 0;                                          // (the read ones' bytes, not taken yet)
+int sAheadThreads = 0;
+constexpr int kAheadThreads = 2;
+// (at most this much read and not taken: past it the rest are left to their readers, as before)
+constexpr size_t kAheadCap = size_t(160) << 20;
+
+std::string aheadKey(const std::string& path) {
+  std::string key = path;
+  std::replace(key.begin(), key.end(), '\\', '/');
+  return key;
+}
+
+void aheadWorker() {
+  std::unique_lock<std::mutex> lk(sAheadM);
+  for (;;) {
+    if (sAheadQ.empty()) {
+      if (!sAheadCv.wait_for(lk, std::chrono::seconds(2), [] { return !sAheadQ.empty(); })) {
+        sAheadThreads--; // (idle: the thread ends; the next readAhead starts one)
+        return;
+      }
+      continue;
+    }
+    const std::shared_ptr<Ahead> a = sAheadQ.front();
+    sAheadQ.pop_front();
+    if (a->state != 0) {
+      continue; // (taken by its reader before its turn, or let go)
+    }
+    if (sAheadBytes >= kAheadCap) {
+      a->state = 3;
+      sAhead.erase(aheadKey(a->path));
+      continue;
+    }
+    a->state = 1;
+    lk.unlock();
+    std::vector<uint8_t> b;
+    const bool ok = readFileNow(a->path, b);
+    lk.lock();
+    a->ok = ok;
+    if (!a->dropped) {
+      a->bytes = std::move(b);
+      if (!a->claimed) {
+        sAheadBytes += a->bytes.size();
+      }
+    }
+    a->state = 2;
+    sAheadCv.notify_all();
+  }
+}
+
+bool aheadOff() {
+  static const bool off = [] {
+    const char* e = std::getenv("TTYD_REMAKE_READAHEAD");
+    return e != nullptr && e[0] == '0';
+  }();
+  return off;
+}
+} // namespace
+
+void readAhead(const std::string& path) {
+  if (path.empty() || aheadOff()) {
+    return;
+  }
+  std::lock_guard<std::mutex> lk(sAheadM);
+  const std::string key = aheadKey(path);
+  if (sAhead.count(key) != 0 || sAheadBytes >= kAheadCap) {
+    return;
+  }
+  auto a = std::make_shared<Ahead>();
+  a->path = path;
+  sAhead[key] = a;
+  sAheadQ.push_back(a);
+  if (sAheadThreads < kAheadThreads) {
+    sAheadThreads++;
+    std::thread(aheadWorker).detach();
+  }
+  sAheadCv.notify_one();
+}
+
+void readAheadDrop() {
+  std::lock_guard<std::mutex> lk(sAheadM);
+  for (auto& [key, a] : sAhead) {
+    a->dropped = true;
+    if (a->state == 0 || a->state == 2) {
+      a->state = 3;
+    }
+    std::vector<uint8_t>().swap(a->bytes);
+  }
+  sAhead.clear();
+  sAheadQ.clear();
+  sAheadBytes = 0;
+}
+
+bool readFile(const std::string& path, std::vector<uint8_t>& out) {
+  if (!aheadOff()) {
+    std::unique_lock<std::mutex> lk(sAheadM);
+    if (!sAhead.empty()) {
+      const std::string key = aheadKey(path);
+      if (const auto it = sAhead.find(key); it != sAhead.end()) {
+        const std::shared_ptr<Ahead> a = it->second;
+        sAhead.erase(it);
+        if (a->state == 0) {
+          a->dropped = true;
+          a->state = 3; // (not begun: read here, not after the queue ahead of it)
+        } else {
+          const bool wasDone = (a->state >= 2);
+          a->claimed = true;
+          sAheadCv.wait(lk, [&] { return a->state >= 2; }); // (being read: its thread's read waited for)
+          if (wasDone) {
+            sAheadBytes -= std::min(sAheadBytes, a->bytes.size());
+          }
+          out = std::move(a->bytes);
+          a->state = 3;
+          return a->ok;
+        }
+      }
+    }
+  }
+  return readFileNow(path, out);
 }
 
 bool fmtBlock(uint32_t fmt, int& bw, int& bh, int& bytes) {

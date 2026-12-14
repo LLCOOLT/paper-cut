@@ -257,6 +257,7 @@ typedef struct PortRemakeHud {
     /* out */
     float faceX[2], faceY[2], faceSize; /* 0 Mario's, 1 the partner's */
     float rowY, k;                      /* the row's middle; 2D units a remake unit */
+    float low;                          /* the lowest edge drawn (the plates, the band, the orbs; 2D units) */
 } PortRemakeHud;
 int portRemakeHudOn(void);
 int portRemakeHudDisp(PortRemakeHud* hud, float dy);
@@ -368,6 +369,9 @@ float portRemakeCmdRowX(int what, float gcX);
  * is drawn by portRemakeCmdHelpDisp instead of the game's window */
 int portRemakeCmdHelpPlace(float* x, float* y);
 int portRemakeCmdHelpDisp(void);
+/* the balloon this much taller (game units, down) at its next portRemakeCmdHelpDisp: Exact numbers' line under a
+ * help of two lines (port/include/port/badge_numbers.h); 0 its own size */
+void portRemakeCmdHelpGrow(float h);
 /* the list's scroll arrow (up or down) at the remake's place, bobbing */
 int portRemakeCmdScrollDisp(int up);
 int portRemakeGetItemOn(void);

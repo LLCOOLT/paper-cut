@@ -11,6 +11,7 @@
 // here; the names this file looks for are all in kName, as keys.
 #include "port/remake_subparams.h"
 #include "port/practice.h"
+#include "port/file_pc.h" // (portCloseWritten)
 #include "port/remake_elf.h"
 #include "port/remake_names.h"
 #include "port/remake_script.h"
@@ -287,7 +288,10 @@ void cacheWrite(const std::string& key, const Table& t) {
         std::fprintf(f, "%s\t%s\t%s\t%.9g\t%.9g\t%.9g\t%s\n", r.module.c_str(), r.func.c_str(), r.slot.c_str(),
                      double(r.ms), double(r.at), double(r.callAt), r.record.c_str());
     }
-    std::fclose(f);
+    if (!portCloseWritten(f)) {
+        std::remove(tmp.c_str()); // (a full disk: the cache written before stays)
+        return;
+    }
     std::remove(path.c_str());
     std::rename(tmp.c_str(), path.c_str());
 }

@@ -8,6 +8,11 @@
    files, then writes the cache). 1 when there are tables, 0 none (no remake files, or no Zstandard in this build).
    Game thread. */
 int rvDataLoad(void);
+/* 1 while they are being made (the names first, then the tables, on their own threads): tests wait for them
+   (music_pc.c's tour), so a file's table volume and stems don't come in partway through a judged track */
+int rvDataBusy(void);
+/* 1 once they were tried and can't be made (the folder has no sound data: a stream folder alone) */
+int rvDataFailed(void);
 
 /* (after rvDataLoad) the preset playing in a room, by its map name, or the preset named name; -1 none */
 int rvDataRoomPreset(const char* room);

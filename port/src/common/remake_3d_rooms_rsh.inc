@@ -23,7 +23,7 @@ static const char* const kHideNoonRsh04[] = {"#h9eaf41e4057a4805", "#h64d80497d8
     "#hbd5245dbc8982ab4", "#h6df3b87211c91bbe", nullptr};
 static const char* const kHideNoonRsh05[] = {"#h64d80497d80e9ea1", "#h602906f66099c94f", nullptr};
 static const char* const kHideNoonRsh07[] = {"#h602906f66099c94f", nullptr};
-/* _b is evening (story 289-294): the remake's evening group stays, noon/night/Smorg go (pipeline owner #7; the
+/* _b is evening (story 289-294): the remake's evening group stays, noon/night/Smorg go ( the
    *_stop groups stay hidden as in the noon/night lists: a guess, to check on the stills) */
 static const char* const kHideEveningRsh00[] = {"#had2220d7697503f5", "#h602906f66099c94f", nullptr};
 static const char* const kHideEveningRsh01[] = {"#had2220d7697503f5", "#h6137bf27a6df95b6", "#h09510ba35d37ace6", "#h64d80497d80e9ea1",

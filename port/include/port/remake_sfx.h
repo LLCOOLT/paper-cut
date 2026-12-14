@@ -43,6 +43,8 @@ void portRemakeSfxSpeaker(const char* npcName);
 
 /* "remake_sfx_on" on (or $TTYD_REMAKE_SFX), the look not held, and the folder's sound archive read */
 int portRemakeSfxActive(void);
+/* the remake's sounds chosen and its folder linked (the archive not opened: sfx_levels_pc.c's start asks) */
+int portRemakeSfxWanted(void);
 /* the remake's sound name for the game's sound name, or NULL (the table, then the remake's own name) */
 const char* portRemakeSfxPair(const char* gcName, char* buf, unsigned bufSize);
 

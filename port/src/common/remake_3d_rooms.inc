@@ -4,7 +4,7 @@
  *
  *   #if REMAKE_PASS == 1
  *   static const char* const kKeepHei00[] = {"isi_0", ..., nullptr};
- *   static const Swap kSwapHei00[] = {{"dokan", "mobj/common/<record key>", "", 1.0f, 0.0f, 0.0f}, {}};
+ *   static const Swap kSwapHei00[] = {{"dokan", "mobj/common/<record key>", "", 0.1f, 0.0f, 0.0f}, {}};
  *   #else
  *       {"hei_00", "hei_00", 9.9f, -306.0f, 74.0f, 0.0f, 0.0f, kKeepHei00, kSwapHei00},
  *   #endif
@@ -13,7 +13,8 @@
  * GameCube room's (scale, then a move and a turn about y; fitted with TTYD_REMAKE_MAP_BOTH=1, TTYD_REMAKE_MAP_FIT and
  * TTYD_REMAKE_MAP_LOG), the GameCube objects the room's scripts move, turn, hide or recolour (rels/<area>/src/
  * <room>.c's evt_mapobj_* calls; they stay the GameCube's), and the GameCube objects drawn as the remake's own
- * object models at their place (nullptr: none). The remake's names are kept as keys (port/remake_names.h). */
+ * object models at their place (nullptr: none; a swap's scale is 0.1 at the room's size, as the part's own matrix
+ * carries the map's 10x draw). The remake's names are kept as keys (port/remake_names.h). */
 #define REMAKE_PASS 1
 #if __has_include("remake_3d_rooms_aaa.inc")
 #include "remake_3d_rooms_aaa.inc"

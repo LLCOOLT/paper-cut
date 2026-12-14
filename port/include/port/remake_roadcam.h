@@ -19,8 +19,10 @@ struct CameraParams;
 /* src/cam_road.c camRoadMain, after the GameCube road ran for target (a, b, c), floor probe (d, e, f) (world units)
  * and sideways shift g: 1 when *out was replaced by the remake road's camera (world units, as camRoadMain's) */
 int portRemakeRoadMain(struct CameraParams* out, float a, float b, float c, float d, float e, float f, float g);
-/* camRoadReset / camRoadSetup: the next portRemakeRoadMain snaps (no blend from the last state) */
+/* camRoadReset: the next portRemakeRoadMain clears the blends, keeping the curve it was on (and its floor) */
 void portRemakeRoadReset(void);
+/* camRoadSetup: the next portRemakeRoadMain starts afresh (nothing kept; the curve picked from the probe) */
+void portRemakeRoadSetup(void);
 /* camRoadGetCurrentShiftXRate: 1 and *rate when the remake road is in charge */
 int portRemakeRoadShiftXRate(float* rate);
 /* the remake road's last eye and look-at in this room (GameCube units): 1, or 0 none yet */
@@ -39,11 +41,17 @@ int portRemakeRoadOn(void);
  * units) replaced by the remake's shot for the same moment, 1 when replaced */
 void portRemakeShotsRoom(const char* map);
 int portRemakeShotMap(float pos[3], float at[3]);
+/* remake_cam_follow_pc.c: a cutscene shot (GameCube units) framed for the remake's 16:9, on a frame narrower than
+ * 16:9, moved back as the road's eye is (the 4:3 fit: the frame as wide at the look-at; a tester saw the remake rooms'
+ * edges cut off at 4:3), its remake eye kept for the fog (portRemakeRoadFogEye). road: the road's last view, fitted
+ * already (its fog eye noted). 1 when moved */
+int portRemakeShotFit(float pos[3], float at[3], int road);
 /* evt_msg.c: a script printed message key (evt_msg_print, _add, _insert, _add_insert, _party's own key, _select; not
  * MSG_PRINT_DIRECT text), the last one before a shot: a key row with an afterMsg answers only after that line (the
  * same literal shot used in several moments the remake films differently) */
 void portRemakeShotMsg(const char* key);
-/* a room whose remake road is only its placeholder curve: the remake's room scripts place its camera, so the
+/* a room whose remake road is only its placeholder curve, with $TTYD_REMAKE_CAM_RSERVE=0 (else it follows that
+ * curve like any road): the old stand-in, the
  * resting view is the room's own fixed event shot (an event camera with points the reader folds, not relative to a
  * character) whose look-at lies nearest tgt (remake units); eye/at in remake units. 1 found, 0 none readable (the
  * GameCube road stays), -1 not now (the reader busy or still reading: ask again next frame) */
@@ -59,6 +67,10 @@ int portRemakeCamScriptTake(void);
 int portRemakeShotActive(void);
 /* the remake road was in charge in camRoadMain's last frame */
 int portRemakeRoadActive(void);
+/* (tests: the parity dump) the road's pose now: the top layer's curve, the blended distance (remake units),
+ * elevation and look-at turn (degrees), the road file's field of view, near and far. 0 when not in charge */
+int portRemakeRoadPose(char* curve, int n, float* dist, float* elev, float* turn, float* fov, float* nearZ,
+                       float* farZ);
 
 #ifdef __cplusplus
 }

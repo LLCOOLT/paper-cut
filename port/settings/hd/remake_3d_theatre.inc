@@ -51,6 +51,8 @@ Model* theatreModel(const std::string& path0) {
                                        {r / (path + ".M.bntx.zst"), tex / "default.bntx.zst"}, !character);
   if (!m) {
     RLOG("theatre: missing %s.bfres.zst (the GameCube piece is drawn instead)", path.c_str());
+  } else {
+    prewarm(*m); // (its textures to the decoders now, as modelFor's: not on the main thread as each shape first shows)
   }
   Model* p = m.get();
   sTheatreModels[path].m = std::move(m);
@@ -76,8 +78,29 @@ extern "C" {
 
 int portRemake3dTheatreOn(void) { return theatreOn() ? 1 : 0; }
 
+namespace {
+float sTheatreBake = -1.0f; // the next draw's bake blend mix (portRemake3dTheatreNextBake), below 0 none
+}
+
+// (the level-up plates' fade: only over a remake battle stage, the remake rooms on; with them off the plates draw as
+// the remake look always drew them. The log tells each quarter of a fade)
+void portRemake3dTheatreNextBake(float mix) {
+  if (!portRemake3dRoomActive()) {
+    return;
+  }
+  sTheatreBake = mix;
+  static int told = -1;
+  const int q = int(std::clamp(mix, 0.0f, 1.0f) * 4.0f);
+  if (q != told) {
+    told = q;
+    RLOG("plate bake fade: mix %.2f", double(mix));
+  }
+}
+
 int portRemake3dTheatreDraw(const char* model, const char* anim, float frame, float (*matrix)[4], float (*view)[4],
                             float scale, const unsigned char* tint, int flags) {
+  const float bakeMix = sTheatreBake;
+  sTheatreBake = -1.0f;
   if (model == nullptr || matrix == nullptr || !theatreOn()) {
     return 0;
   }
@@ -119,6 +142,12 @@ int portRemake3dTheatreDraw(const char* model, const char* anim, float frame, fl
   o.character = o.paper; // (its own ground-shadow decal left out, as the characters')
   if (tint != nullptr) {
     o.tint = GXColor{tint[0], tint[1], tint[2], tint[3]};
+  }
+  if (bakeMix >= 0.0f) {
+    o.bakeBlend = bakeMix;
+    // (an unlit plate keeps its painted colour: read through the bake its rest went near black, the bake's sun
+    // visibility about 0.2. REMAKE_GAP(12.4): the remake lights the plates in its own pass, the fade's look with it)
+    o.bakeUnlit = false;
   }
   drawModel(*m, p, world, place, o, view);
   sModelAcc += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();

@@ -1994,6 +1994,16 @@ int portRemakeHudDisp(PortRemakeHud* h, float dy) {
     coinX = halfW - (960.0f - sHud.coin) * k;
     h->k = k;
     h->rowY = y;
+    /* the lowest edge drawn, for what goes under the bar (statuswindow.c portRowsNote): the plates (128 tall, centred
+       on the row), the band behind them and the Star Power's orbs. A guessed 44 under the row's middle stopped 20
+       short of the plates: the Star Piece tracker sat over the Star Points and coin plates (Thor playtest 3) */
+    h->low = y - 64.0f * k;
+    if (top - (sHud.band + 0.5f * sHud.bandH) * k < h->low) {
+        h->low = top - (sHud.band + 0.5f * sHud.bandH) * k;
+    }
+    if (h->stars > 0 && y + (sHud.orbY - 0.5f * sHud.orbSize) * k < h->low) {
+        h->low = y + (sHud.orbY - 0.5f * sHud.orbSize) * k;
+    }
     h->faceSize = sHud.faceSize * k;
     h->faceX[0] = hpX + sHud.faceX * k;
     h->faceY[0] = y + sHud.faceY * k;

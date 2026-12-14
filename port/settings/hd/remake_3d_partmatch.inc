@@ -13,9 +13,19 @@
 //   keep    the game needs it: the scripts move it (remake_3d_partmoves.inc), a map animation moves it, it is hidden
 //           at load (a script shows it later), or Mario stands on its GameCube collision: kept, and logged
 // A part the game needs stays kept even when a record or the mesh stands there: nothing would show it move.
+//   follow  first, before the rest: a part the game needs under a scripted joint (itself, or a joint up to its
+//           keep-list joint) that a reviewed "rec:" rule names, or one the pair step finds a record for: the record
+//           follows that joint as a group follow (remake_3d.cpp's kGroupFollows: moves, shows and hides with it) and
+//           every drawing part under the joint is left out. Before, both drew: the part kept for its motion, the
+//           record where it stands. gor_04's blimp (hikousen under the keep-list S_hai, rule rec: the remake's
+//           airship) drew twice side by side, the GameCube's per-leaf parts too small to pair with the whole airship
+//          . One record per joint; a record several unrelated joints name (las_19's staircase steps,
+//           las_20's gears) stays as before. A joint under it the scripts move on their own (gor_04's gondora_1,
+//           lowered for the ride) takes the record's Sync piece alike it along with it (nested); with none alike it
+//           goes with the group, logged.
 // Then the support check: a placed object (map object or field item) whose GameCube support part the sweep left out
 // with nothing of the remake's under its base gets that part back (a chest floating in gor_01).
-// $TTYD_REMAKE_PARTMATCH=0: all off; "-pair,-folded,-gone,-hand,-support": the named steps off.
+// $TTYD_REMAKE_PARTMATCH=0: all off; "-pair,-folded,-gone,-hand,-support,-follow": the named steps off.
 
 #include "port/remake_partmatch.h"
 
@@ -94,21 +104,24 @@ const PartMove kPartToggles[] = {
     {nullptr, nullptr}};
 #undef RB_PART_TOGGLES
 
-// the scripts show or hide the part or a joint above it
-bool partToggled(const char* room, const std::string& part) {
+// the part or the joint above it that the scripts show or hide (the nearest), or nullptr
+const char* partToggledJoint(const char* room, const std::string& part) {
   for (int up = 0; up < 32; up++) {
     const char* n = up == 0 ? part.c_str() : portRemake3dMapPartUp(part.c_str(), up);
     if (n == nullptr) {
-      return false;
+      return nullptr;
     }
     for (const PartMove* m = kPartToggles; m->room != nullptr; m++) {
       if (std::strcmp(n, m->part) == 0 && std::strcmp(room, m->room) == 0) {
-        return true;
+        return m->part;
       }
     }
   }
-  return false;
+  return nullptr;
 }
+
+// the scripts show or hide the part or a joint above it
+bool partToggled(const char* room, const std::string& part) { return partToggledJoint(room, part) != nullptr; }
 
 // the remake room's triangles (shown at rest, world, GameCube units) as heights per 10-unit x/z cell, sampled every
 // 5 units: what stands over a part's footprint (folded) or under an object's base (support)
@@ -161,6 +174,10 @@ void partGridBuild(PartGrid& g, Mtx room0) {
     if (s.skin >= 2 || !s.bi.empty() || size_t(s.bone) >= sRoomWorld.size() || s.idx.empty() || !shown(s.bone)) {
       continue;
     }
+    // (a backdrop cover, a sky or a never-drawn shape stands over nothing: as the keep sweep's cover, roomTris)
+    if (const Material& sm = m.mats[size_t(s.mat)]; (sm.noDraw || sm.sky || sm.cover) && !envOn("TTYD_REMAKE_SWEEPCOVERS")) {
+      continue;
+    }
     Mtx w, pw;
     std::memcpy(w, sRoomWorld[size_t(s.bone)].data(), sizeof(Mtx));
     PSMTXConcat(room0, w, pw);
@@ -173,6 +190,9 @@ void partGridBuild(PartGrid& g, Mtx room0) {
       }
     }
     for (size_t t = 0; t + 2 < s.idx.size(); t += 3) {
+      if (size_t(s.idx[t]) >= nv || size_t(s.idx[t + 1]) >= nv || size_t(s.idx[t + 2]) >= nv) {
+        continue;
+      }
       const float* A = &q[size_t(s.idx[t]) * 3];
       const float* B = &q[size_t(s.idx[t + 1]) * 3];
       const float* C = &q[size_t(s.idx[t + 2]) * 3];
@@ -250,6 +270,288 @@ void partMatch(std::vector<K>& kept, std::vector<bool>& taken, Mtx room0, const 
     sSweepHide.insert(kept[k].name);
     nCover++;
   };
+  // follow (above): a record that already follows something, or stands hidden, is no candidate
+  const bool followOn = partMatchOn("follow");
+  std::set<size_t> followRecs;
+  auto ledAlready = [&](size_t i) {
+    if (sDispos[i].gcLed || sDispos[i].stateHidden || followRecs.count(i) != 0 ||
+        groupFollowOf(sRoomName, sDispos[i].record) != nullptr) {
+      return true;
+    }
+    for (const DoorLeaf& l : sDoorLeaves) {
+      if (l.rec == i) {
+        return true;
+      }
+    }
+    return false;
+  };
+  auto under = [](const std::string& part, const std::string& joint) {
+    if (part == joint) {
+      return true;
+    }
+    for (int up = 1; up < 32; up++) {
+      const char* n = portRemake3dMapPartUp(part.c_str(), up);
+      if (n == nullptr) {
+        return false;
+      }
+      if (joint == n) {
+        return true;
+      }
+    }
+    return false;
+  };
+  auto needed = [&](const K& kp) {
+    return partMoved(room, kp.name) || portRemakePartAnimated(kp.name.c_str()) || kp.shown == 0;
+  };
+  int nFollow = 0;
+  // the record follows the joint as a group follow (remake_3d.cpp's: its root bones on the joint's motion from rest,
+  // hidden while all under it is); every drawing part under the joint is left out, the kept ones taken
+  auto follow = [&](size_t rec, const std::string& joint, const char* how) {
+    Model* m = modelFor(sDispos[rec].model, tex, true);
+    Mtx w, rest;
+    const char* part = nullptr;
+    if (m == nullptr || portRemake3dMapGroupRest(joint.c_str(), -1, &part, w, rest) < 0) {
+      return false;
+    }
+    int parts = 0, boxed = 0;
+    float glo[3] = {}, ghi[3] = {}; // the joint's drawing parts' box at rest
+    for (int i = 0;; i++) {
+      portRemake3dMapGroupRest(joint.c_str(), i, &part, w, rest);
+      if (part == nullptr) {
+        break;
+      }
+      sDoorHide.insert(part);
+      parts++;
+      Mtx pw, pr;
+      float plo[3], phi[3];
+      int see = 0;
+      if (quietPartRest(part, pw, pr, plo, phi, &see) >= 0) {
+        for (int c = 0; c < 3; c++) {
+          glo[c] = boxed == 0 ? plo[c] : std::fmin(glo[c], plo[c]);
+          ghi[c] = boxed == 0 ? phi[c] : std::fmax(ghi[c], phi[c]);
+        }
+        boxed++;
+      }
+    }
+    // the record at rest (posed, placed) and how far the remake placed it from the joint: its box middle less the
+    // joint's parts' (gor_04's airship stands 55 right of hikousen and 50 farther back). A turn of the joint turns the
+    // record about the joint's pivot moved as far (DoorLeaf::shift), not about the GameCube's: the return scene turns
+    // hikousen 180 about y, which swung the airship round the GameCube's middle
+    std::vector<std::array<float, 12>> rw;
+    Mtx place;
+    {
+      Pose pose;
+      poseEval(*m, nullptr, 0, pose, rw);
+      const Dispos& d = sDispos[rec];
+      const float one[3] = {1.0f, 1.0f, 1.0f};
+      const float rad[3] = {d.rot[0] * 3.14159265f / 180.0f, d.rot[1] * 3.14159265f / 180.0f,
+                            d.rot[2] * 3.14159265f / 180.0f};
+      Mtx local;
+      eulerMtx(one, rad, d.pos, local);
+      PSMTXConcat(room0, local, place);
+    }
+    float rlo[3], rhi[3], dlt[3] = {0.0f, 0.0f, 0.0f};
+    worldBox(place, m->bbMin, m->bbMax, rlo, rhi);
+    for (int c = 0; c < 3 && boxed > 0; c++) {
+      dlt[c] = 0.5f * (rlo[c] + rhi[c] - glo[c] - ghi[c]);
+    }
+    for (size_t b = 0; b < m->bones.size(); b++) {
+      if (m->bones[b].parent < 0) {
+        DoorLeaf l{rec, int(b), joint, 0, true};
+        std::memcpy(l.shift, dlt, sizeof(dlt));
+        sDoorLeaves.push_back(l);
+      }
+    }
+    // a joint under it the scripts move on their own (gor_04's gondora_1, lowered on its ropes from hikousen for the
+    // ride): the record's Sync piece alike it, the joint's box taken by the same offset (longest sides within 2x,
+    // middles within half the longer, 60% of the boxes' union shared), follows that joint, nested (doorApply: a leaf
+    // under another takes its own part's motion, which holds the outer one's), about its pivot moved as far. With none
+    // alike it goes with the group, logged. $TTYD_REMAKE_FOLLOWSUB=0: none follow on their own
+    static const bool subOff = envOff("TTYD_REMAKE_FOLLOWSUB");
+    for (const PartMove* pm = kPartMoves; !subOff && pm->room != nullptr; pm++) {
+      if (std::strcmp(pm->room, room) != 0 || joint == pm->part || !under(pm->part, joint)) {
+        continue;
+      }
+      float jlo[3] = {}, jhi[3] = {};
+      int n = 0;
+      for (int i = 0;; i++) {
+        portRemake3dMapGroupRest(pm->part, i, &part, w, rest);
+        if (part == nullptr) {
+          break;
+        }
+        Mtx pw, pr;
+        float plo[3], phi[3];
+        int see = 0;
+        if (quietPartRest(part, pw, pr, plo, phi, &see) >= 0) {
+          for (int c = 0; c < 3; c++) {
+            jlo[c] = n == 0 ? plo[c] : std::fmin(jlo[c], plo[c]);
+            jhi[c] = n == 0 ? phi[c] : std::fmax(jhi[c], phi[c]);
+          }
+          n++;
+        }
+      }
+      if (n == 0) {
+        continue;
+      }
+      for (int k = 0; k < 3; k++) {
+        jlo[k] += dlt[k];
+        jhi[k] += dlt[k];
+      }
+      const float jl = longest(jlo, jhi);
+      int bestBone = -1;
+      float bestShare = 0.0f;
+      std::map<size_t, float> alike; // the pieces alike it, by bone
+      for (size_t sb = 0; sb < m->bones.size(); sb++) {
+        if (m->bones[sb].name.rfind("Sync_", 0) != 0) {
+          continue;
+        }
+        float lo[3] = {}, hi[3] = {};
+        bool any = false;
+        for (const Shape& s : m->shapes) {
+          if (s.skin >= 2 || size_t(s.bone) >= rw.size() || !boneUnder(*m, s.bone, int(sb))) {
+            continue;
+          }
+          Mtx bw, pw;
+          std::memcpy(bw, rw[size_t(s.bone)].data(), sizeof(Mtx));
+          PSMTXConcat(place, bw, pw);
+          float slo[3], shi[3];
+          worldBox(pw, s.lo, s.hi, slo, shi);
+          for (int c = 0; c < 3; c++) {
+            lo[c] = any ? std::fmin(lo[c], slo[c]) : slo[c];
+            hi[c] = any ? std::fmax(hi[c], shi[c]) : shi[c];
+          }
+          any = true;
+        }
+        const float bl = any ? longest(lo, hi) : 0.0f;
+        if (any) { // (each piece against the joint, for the run's log: the pair's numbers)
+          RLOG("partmatch %s: %s (%.0f %.0f %.0f .. %.0f %.0f %.0f) vs %s piece %s (%.0f %.0f %.0f .. %.0f %.0f %.0f)",
+               room, pm->part, jlo[0], jlo[1], jlo[2], jhi[0], jhi[1], jhi[2], RK(sDispos[rec].record),
+               RK(m->bones[sb].name), lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        }
+        if (bl <= 0.0f || jl <= 0.0f || bl > 2.0f * jl || jl > 2.0f * bl) {
+          continue;
+        }
+        float d2 = 0.0f;
+        for (int c = 0; c < 3; c++) {
+          const float dc = 0.5f * (lo[c] + hi[c] - jlo[c] - jhi[c]);
+          d2 += dc * dc;
+        }
+        // (overlap over the union: the share of the smaller box took the whole airship for its gondola, the gondola
+        // inside it. An axis where either box is flat, under 4 thick, only has to touch within 4: the GameCube's
+        // gondola is a flat card)
+        float in = 1.0f, va = 1.0f, vb = 1.0f;
+        for (int c = 0; c < 3; c++) {
+          const float ea = hi[c] - lo[c], eb = jhi[c] - jlo[c];
+          const float ov = std::fmin(hi[c], jhi[c]) - std::fmax(lo[c], jlo[c]);
+          if (std::fmin(ea, eb) < 4.0f) {
+            in = ov < -4.0f ? 0.0f : in;
+            continue;
+          }
+          in *= std::fmax(ov, 0.0f);
+          va *= ea;
+          vb *= eb;
+        }
+        const float sh = in / (va + vb - in);
+        if (std::sqrt(d2) < 0.5f * std::fmax(bl, jl) && sh >= 0.6f) {
+          alike[sb] = sh;
+          if (sh > bestShare) {
+            bestShare = sh;
+            bestBone = int(sb);
+          }
+        }
+      }
+      // (a piece alike it inside another alike one: the outer, which carries it: gor_04's rope matched the gondola a
+      // little better than the gondola with its rope, and alone the car would have stayed up)
+      for (int up = bestBone >= 0 ? m->bones[size_t(bestBone)].parent : -1; up >= 0; up = m->bones[size_t(up)].parent) {
+        if (const auto a = alike.find(size_t(up)); a != alike.end()) {
+          bestBone = up;
+          bestShare = a->second;
+        }
+      }
+      if (bestBone >= 0) {
+        DoorLeaf l{rec, bestBone, pm->part, 0, true};
+        std::memcpy(l.shift, dlt, sizeof(dlt));
+        sDoorLeaves.push_back(l);
+        RLOG("partmatch %s: the remake's %s piece %s follows %s on its own (boxes %.0f%% of their union shared)", room,
+             RK(sDispos[rec].record), RK(m->bones[size_t(bestBone)].name), pm->part, 100.0f * bestShare);
+      } else {
+        RLOG("partmatch %s: %s moves on its own under %s; no piece of the remake's %s like it: left out with it",
+             room, pm->part, joint.c_str(), RK(sDispos[rec].record));
+      }
+    }
+    int nk = 0;
+    for (size_t k = 0; k < kept.size(); k++) {
+      if (!taken[k] && under(kept[k].name, joint)) {
+        taken[k] = true;
+        nk++;
+      }
+    }
+    followRecs.insert(rec);
+    nFollow++;
+    RLOG("partmatch %s: the remake's %s follows %s (%s): its %d drawing parts left out (%d kept)", room,
+         RK(sDispos[rec].record), joint.c_str(), how, parts, nk);
+    bridgePart(joint, "rec:" + sDispos[rec].record, PORT_RB_POSITION);
+    return true;
+  };
+  // by the reviewed rules: for each part the game needs, the highest joint from it up to its keep-list joint (not the
+  // map's top two levels: whole-map root groups) that a "rec:" rule names a free record for
+  if (followOn && partMatchOn("hand")) {
+    std::map<std::string, size_t> want; // joint -> record
+    for (size_t k = 0; k < kept.size(); k++) {
+      const K& kp = kept[k];
+      if (taken[k] || !kp.listed || !needed(kp)) {
+        continue;
+      }
+      std::string best;
+      size_t bestRec = 0;
+      for (int up = 0; up < 32; up++) {
+        const char* j = up == 0 ? kp.name.c_str() : portRemake3dMapPartUp(kp.name.c_str(), up);
+        if (j == nullptr || portRemake3dMapPartUp(j, 2) == nullptr) {
+          break;
+        }
+        const PartRule* r = partRule(room, j);
+        if (r != nullptr && std::strncmp(r->value, "rec:", 4) == 0) {
+          const char* name = rtNameOf(r->value + 4);
+          for (size_t i = 0; i < sDispos.size(); i++) {
+            if (rtNameEq(name, sDispos[i].record.c_str()) && !ledAlready(i)) {
+              best = j;
+              bestRec = i;
+              break;
+            }
+          }
+        }
+        if (kp.by == j) {
+          break;
+        }
+      }
+      if (!best.empty()) {
+        want.emplace(best, bestRec);
+      }
+    }
+    // a record several joints want: the one above all the others, else none (one record, several unrelated parts)
+    std::map<size_t, std::vector<std::string>> byRec;
+    for (const auto& [j, r] : want) {
+      byRec[r].push_back(j);
+    }
+    for (const auto& [r, js] : byRec) {
+      std::string top;
+      for (const std::string& j : js) {
+        bool above = true;
+        for (const std::string& o : js) {
+          above = above && under(o, j);
+        }
+        if (above) {
+          top = j;
+        }
+      }
+      if (top.empty()) {
+        RLOG("partmatch %s: the remake's %s stands for %zu joints, none above the others (%s, ...): no follow", room,
+             RK(sDispos[r].record), js.size(), js[0].c_str());
+        continue;
+      }
+      follow(r, top, "hand");
+    }
+  }
   for (size_t k = 0; k < kept.size(); k++) {
     K& kp = kept[k];
     if (taken[k] || !kp.listed) {
@@ -325,6 +627,21 @@ void partMatch(std::vector<K>& kept, std::vector<bool>& taken, Mtx room0, const 
         bridgePart(kp.name, "rec:" + rec, PORT_RB_POSITION);
         continue;
       }
+      // (not a house: a whole house following one small part of it hid with that part. gor_01's HouseBRDN followed
+      // polySurface926_q00577, a prop inside the GameCube's house hidden at load, so the house never drew and the black
+      // cover under it showed behind the Toad (Thor playtest 3). A house shows and hides by its own door and inside
+      // rules. $TTYD_REMAKE_HOUSEFOLLOW=1: it follows, as before)
+      static const bool houseFollow = envOn("TTYD_REMAKE_HOUSEFOLLOW");
+      const bool houseRec = best != nullptr && !houseFollow && houseRecord(sDispos[best->i].record);
+      if (houseRec) {
+        RLOG("partmatch %s: %s kept (%s; the remake's house %s stands there and keeps its own rules)", room,
+             kp.name.c_str(), need.c_str(), sDispos[best->i].record.c_str());
+        nKeep++;
+        continue;
+      }
+      if (best != nullptr && followOn && !ledAlready(best->i) && follow(best->i, kp.name, need.c_str())) {
+        continue; // (follow: the record moves, shows and hides as the part; the part left out)
+      }
       if (best != nullptr) {
         RLOG("partmatch %s: %s kept (%s; the remake's %s stands there)", room, kp.name.c_str(), need.c_str(),
              sDispos[best->i].record.c_str());
@@ -375,7 +692,8 @@ void partMatch(std::vector<K>& kept, std::vector<bool>& taken, Mtx room0, const 
     RLOG("partmatch %s: %s kept (%s; nothing of the remake's there)", room, kp.name.c_str(),
          need.empty() ? "gone step off" : need.c_str());
   }
-  RLOG("partmatch %s: %d hand, %d pair, %d folded, %d gone, %d kept", room, nHand, nPair, nFold, nGone, nKeep);
+  RLOG("partmatch %s: %d hand, %d pair, %d folded, %d gone, %d kept, %d follow", room, nHand, nPair, nFold, nGone,
+       nKeep, nFollow);
 
   // support: an object on a part the sweep left out, with nothing of the remake's under its base
   if (!partMatchOn("support")) {

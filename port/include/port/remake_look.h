@@ -9,7 +9,7 @@
  *    Light (smaller textures, less bloom). Its switch for each of the four and Detail (Full, Lighter) are always shown: the level sets them all, and one changed by hand makes it Custom.
  *  - Remake menus ("remake_menus": Off / On / Custom; On by default): its menus and windows, icons, HUD, battle
  *    icons, Tattle pictures, the title screen and place names. Its switch for each is always shown, set by the level (one changed by hand: Custom).
- *  - Remake rooms ("remake_rooms": Off / Auto / On / On, lighter / Custom; Experimental, off by default; stashed in 0.6.0, labs.h PORT_REMAKE_ROOMS): its maps
+ *  - Remake rooms ("remake_rooms": Off / Auto / On / On, lighter / Custom; Experimental, off by default; labs.h PORT_REMAKE_ROOMS 0 stashes them): its maps
  *    and battle stages, placed objects (blocks, switches, pipes, chests: the mobj rows), lighting and cameras. On,
  *    lighter takes Light's costs for older PCs. Custom shows Maps, Objects, Lighting (Full, Lighter, Off: the room's
  *    base light), Shadows (no sun shadow pass is drawn now) and Cameras. Rooms on with the characters Off turns the characters on (Auto); the
@@ -65,6 +65,11 @@ void portRemakeLookPartsSet(const int* parts, int roomLight);
  * side), 0 after */
 void portRemakeDrawAsEnemy(int enemy);
 int portRemakeDrawingEnemy(void);
+/* battle_disp.c around a part's draw: a part thrown apart from its unit (no main part, untargetable, placed in the
+ * world: a projectile), 0 after. Remake characters swaps characters only: such a draw stays the GameCube's
+ * (remake_3d.cpp portRemake3dCharDraw) */
+void portRemakeDrawAsThrown(int thrown);
+int portRemakeDrawingThrown(void);
 
 #ifdef __cplusplus
 }

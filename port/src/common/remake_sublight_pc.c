@@ -7,6 +7,7 @@
 #include "port/remake_bridge.h"
 #include "port/remake_script.h"
 #include "port/remake_script_prep.h"
+#include "port/remake_theatre.h" /* portRemake3dStageLevelUp */
 
 #include "driver/fadedrv.h"
 #include "driver/swdrv.h"
@@ -241,6 +242,27 @@ static int slotArg(const RtStmt* s, char* out, size_t size) {
     return 1;
 }
 
+/* the rooms whose resting slot is known from the remake's own room scripts as they run at entry (their shared
+ * event scripts set it, which the load-time rows don't hold): 1 and the slot ("" the set itself), 0 not one of them.
+ * The Pit's last floor: C1 at once until Bonetail is beaten, then its after set (lightState) on its own; the
+ * Excess Express's front car rests on its time zone's set and the Palace's last room on its set, no slot either.
+ * $TTYD_REMAKE_SUBREST=0: the rows decide, as before */
+static int restSlot(const char* room, char* slot, size_t size) {
+    const char* e = getenv("TTYD_REMAKE_SUBREST");
+    if (e != NULL && e[0] == '0') {
+        return 0;
+    }
+    if (strcmp(room, "jon_06") == 0) {
+        snprintf(slot, size, "%s", swGet(GSWF_JON_BONETAIL_DEFEATED) ? "" : "C1");
+        return 1;
+    }
+    if (strcmp(room, "rsh_04") == 0 || strcmp(room, "las_29") == 0) {
+        slot[0] = '\0';
+        return 1;
+    }
+    return 0;
+}
+
 const char* portRemakeSubSlot(const char* room) {
     static char slot[16];
     const RtStmt* st = NULL;
@@ -251,8 +273,14 @@ const char* portRemakeSubSlot(const char* room) {
     if (room == NULL || (e != NULL && e[0] == '0')) {
         return slot;
     }
+    /* (the switch table's reader joins the prep before anything returns: read before an event asks, also in a room
+       whose resting slot is known (the Pit's last floor): its uses were never read there, so a later event's
+       switch found no table) */
     portRemakeScriptPrepStart();
-    (void)portRemakeSubSwitchReady(); /* (the switch table's reader joins the prep: read before an event asks) */
+    (void)portRemakeSubSwitchReady();
+    if (restSlot(room, slot, sizeof(slot))) {
+        return slot;
+    }
     if (!rowsTake(room, &st, &n)) {
         sPending = portRemakeScriptReady() >= 0;
         return slot;
@@ -351,6 +379,23 @@ void portRemakeSubParamsFrom(const char* id) {
     portRemake3dSubParams(sw.slot, sw.ms);
 }
 
+/* the level-up's light: C1 with the curtain's close, C2 with its opening, default again at its end, 0.5 s each
+ * ($TTYD_REMAKE_LVUP_STAGE=0: no return at the end, the old way). REMAKE_GAP(12.4): the end's moment is ours, once
+ * the level-up's cheer and any rank-up are over, before the battle fades out; the remake's own moment isn't read */
+#define PORT_SUBPARAMS_LEVELUP_MS 500.0f
+void portRemakeSubParamsLevelUp(int phase) {
+    const char* e = getenv("TTYD_REMAKE_LVUP_STAGE");
+    const int end = phase == 3 && !(e != NULL && e[0] == '0');
+    const char* slot = phase == 1 ? "C1" : phase == 2 ? "C2" : end ? "default" : NULL;
+    if (slot == NULL) {
+        return;
+    }
+    portRemake3dStageLevelUp(phase); /* (the stage's back curtain and select lamps: remake_3d_stage.inc) */
+    logSwitch(phase == 1 ? "levelup_curtain_down" : phase == 2 ? "levelup_curtain_up" : "levelup_end", slot,
+              PORT_SUBPARAMS_LEVELUP_MS, 0.0f, 1);
+    portRemake3dSubParams(slot, PORT_SUBPARAMS_LEVELUP_MS);
+}
+
 void portRemakeSubParamsFade(int fadeType) {
     /* Cortez's curtain between his forms: his defeat event's switches, the first with the close, the second with
      * the opening */
@@ -403,12 +448,26 @@ int portEvtRemakeSubSwitch(EventEntry* event, int isFirstCall) {
     return EVT_RETURN_DONE;
 }
 
+/* house03_f1f2_fade calls it every frame: the floor's switch is worked out and logged once per floor per run of
+ * that loop (its event id: a new visit to the house, a new run), not again until Mario changes floors; while the
+ * switch table is still being read, asked again next frame, quietly */
+static s32 sHotelEvt = -1;
+static int sHotelFloor = 0;
+
 int portEvtRemakeSubHotel(EventEntry* event, int isFirstCall) {
     const int floor = (int)evtGetValue(event, event->args[0]);
     (void)isFirstCall;
     if (floor == 1 || floor == 2) {
         const char* id = floor == 1 ? "hotel_bar" : "hotel_inn";
         PortSubSwitch sw;
+        if (event->eventId == sHotelEvt && floor == sHotelFloor) {
+            return EVT_RETURN_DONE;
+        }
+        if (!portRemakeSubSwitchReady()) {
+            return EVT_RETURN_DONE;
+        }
+        sHotelEvt = event->eventId;
+        sHotelFloor = floor;
         if (portRemakeSubSwitchUse(id, &sw) && strcmp(sw.slot, "?") != 0) {
             printf("[subparams] %s: %s over %s (the player's scripts)\n", id, sw.slot,
                    sw.record[0] != '\0' ? "its record's clip" : "our default");
@@ -418,6 +477,8 @@ int portEvtRemakeSubHotel(EventEntry* event, int isFirstCall) {
             printf("[subparams] %s: no switch in the player's scripts\n", id);
         }
     } else {
+        sHotelEvt = -1;
+        sHotelFloor = 0;
         portRemakeSubParamsField("default", PORT_SUBPARAMS_DEFAULT_MS, NULL);
     }
     return EVT_RETURN_DONE;

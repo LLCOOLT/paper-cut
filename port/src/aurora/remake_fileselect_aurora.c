@@ -361,20 +361,11 @@ float portRemakeFileSelectCard(float cx, float cy, float k, const void* saveData
     pouch = &save->data.pouch;
     partnerId = save->data.global.savePartyId[0];
     partner = partnerPic(pouch, partnerId);
-    /* the player: Mario by his emblems; the Play as pick's own face where the remake has one (Goombella, Yoshi,
-     * Vivian: Mario then takes their place beside); none for the others (no remake face of theirs here) */
+    /* the player: Mario by his emblems; none for a Play as pick (no remake face of theirs here) */
     pick = portPlayAs();
     if (pick == 0) {
         const int l = hasBadge(pouch, ITEM_L_EMBLEM), w = hasBadge(pouch, ITEM_W_EMBLEM);
         player = P_MAR1 + (l && w ? 3 : w ? 2 : l ? 1 : 0);
-    } else if (pick == PORT_PLAY_AS_GOOMBELLA || pick == PORT_PLAY_AS_YOSHI || pick == PORT_PLAY_AS_VIVIAN) {
-        const int as = pick == PORT_PLAY_AS_GOOMBELLA ? PARTNER_GOOMBELLA
-                       : pick == PORT_PLAY_AS_YOSHI   ? PARTNER_YOSHI
-                                                      : PARTNER_VIVIAN;
-        player = partnerPic(pouch, as);
-        if (partnerId == as) {
-            partner = P_MAR1;
-        }
     }
     /* partner behind, player in front (the layout's order: Icon_Party under Icon_MAR) */
     if (partner >= 0 && picReady(partner) && cardBox("Icon_Party", cx, cy, k, b)) {

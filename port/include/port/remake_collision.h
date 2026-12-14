@@ -29,6 +29,9 @@ int portRemakeColActive(void);
 /* port/settings/hd/remake_3d.cpp (Aurora; 0 on headless): the room just set's GameCube map, its place (scale, tx,
  * ty, tz, rotY) and the remake's .csb read whole (malloc'd); bit 1: the row hides bones */
 int portRemake3dRoomCollision(const char** gcMap, float fit[5], unsigned char** data, size_t* size);
+/* remake_collision_pc.c, for the stair check (remake_autofit.inc): the floors of a room's .csb (faces whose normal
+ * points up) placed by fit as above, 9 floats a face (its corners); returns the count, *out malloc'd */
+int portRemakeColFloors(const unsigned char* data, size_t size, const float fit[5], float** out);
 /* the same file: the room's placed object number index (the remake's data_Mobj records as drawn), its own
  * collision (<model>.csb, malloc'd) and its place in the GameCube room (3x4); -1 past the last, 0 none for it.
  * *movingSync: bit N set, the model's moves take bone Sync_N off its rest pose, so the "Sync_N_*" sub-scenes go

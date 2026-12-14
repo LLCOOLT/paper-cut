@@ -106,7 +106,10 @@ bool writeFileAtomic(const std::string& path, const std::vector<uint8_t>& bytes)
       return false;
     }
     f.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    f.close(); // (on a full disk only the close fails: never renamed over the good file then)
     if (!f) {
+      std::error_code rm;
+      fs::remove(u8path(tmp), rm);
       return false;
     }
   }

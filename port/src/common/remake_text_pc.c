@@ -429,10 +429,18 @@ static PortRemakeMsbt* sCache[PORT_REMAKE_LANG_COUNT][FILE_COUNT];
 static signed char sTried[PORT_REMAKE_LANG_COUNT][FILE_COUNT]; /* 1 tried and failed */
 static int sLastFile = -1;
 
+static int sPickedUnnamed; /* a folder picked past one whose name wasn't known yet (the names still being made) */
+
 const char* portRemakeTextLangFolder(int lang) {
     int k;
     if (lang < 0 || lang >= PORT_REMAKE_LANG_COUNT) {
         return NULL;
+    }
+    if (sPickedUnnamed && rtNamesReady()) {
+        /* the names made since (a first launch with the remake linked): the folders looked for again, so
+           English is the folder its key names, not EU_English for the rest of the session */
+        sPickedUnnamed = 0;
+        portRemakeTextReset();
     }
     if (sFolderPick[lang] == 0) {
         int unknown = 0;
@@ -444,6 +452,7 @@ const char* portRemakeTextLangFolder(int lang) {
             snprintf(rel, sizeof(rel), "msg/%s/global.msbt", name);
             if (portRemakeFolderFile(rel, path, sizeof(path))) {
                 sFolderPick[lang] = (signed char)(k + 1);
+                sPickedUnnamed |= unknown && !rtNamesReady();
                 break;
             }
         }
@@ -476,7 +485,8 @@ static const PortRemakeMsbt* cached(int lang, int f) {
     return sCache[lang][f];
 }
 
-int portRemakeTextGet(int lang, const char* file, const char* label, int mode, char* out, size_t outSize) {
+int portRemakeTextGetEx(int lang, const char* file, const char* label, int mode, PortRemakeTagFn fn, void* user,
+                        char* out, size_t outSize) {
     int f, i;
     if (lang < 0 || lang >= PORT_REMAKE_LANG_COUNT || label == NULL || portRemakeTextLangFolder(lang) == NULL) {
         return -1;
@@ -485,7 +495,7 @@ int portRemakeTextGet(int lang, const char* file, const char* label, int mode, c
         for (f = 0; f < FILE_COUNT; f++) {
             if (strcmp(kFiles[f], file) == 0 || rtNameEq(kFiles[f], file)) { /* (the table's key or the name) */
                 i = portRemakeMsbtFind(cached(lang, f), label);
-                return i >= 0 ? portRemakeMsbtText(sCache[lang][f], i, mode, out, outSize) : -1;
+                return i >= 0 ? portRemakeMsbtTextEx(sCache[lang][f], i, mode, fn, user, out, outSize) : -1;
             }
         }
         return -1; /* not one of the remake's files */
@@ -493,15 +503,19 @@ int portRemakeTextGet(int lang, const char* file, const char* label, int mode, c
     if (sLastFile >= 0) { /* labels near each other are mostly in one file */
         i = portRemakeMsbtFind(cached(lang, sLastFile), label);
         if (i >= 0) {
-            return portRemakeMsbtText(sCache[lang][sLastFile], i, mode, out, outSize);
+            return portRemakeMsbtTextEx(sCache[lang][sLastFile], i, mode, fn, user, out, outSize);
         }
     }
     for (f = 0; f < FILE_COUNT; f++) {
         i = portRemakeMsbtFind(cached(lang, f), label);
         if (i >= 0) {
             sLastFile = f;
-            return portRemakeMsbtText(sCache[lang][f], i, mode, out, outSize);
+            return portRemakeMsbtTextEx(sCache[lang][f], i, mode, fn, user, out, outSize);
         }
     }
     return -1;
+}
+
+int portRemakeTextGet(int lang, const char* file, const char* label, int mode, char* out, size_t outSize) {
+    return portRemakeTextGetEx(lang, file, label, mode, NULL, NULL, out, outSize);
 }

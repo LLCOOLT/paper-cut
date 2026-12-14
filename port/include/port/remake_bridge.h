@@ -1,7 +1,7 @@
 #ifndef PORT_REMAKE_BRIDGE_H
 #define PORT_REMAKE_BRIDGE_H
 /* Remake bridge: the one place that answers "what is the remake's equivalent of this GameCube thing?" for every
- * remake owner (rooms and their transform, map parts, MOBJ kinds, actors, anims, items, icons, effects, BGM, SE,
+ * remake area (rooms and their transform, map parts, MOBJ kinds, actors, anims, items, icons, effects, BGM, SE,
  * story flags, cameras, collision, text), with a confidence per answer and a coverage count per category.
  *
  * The table is remake_bridge.tsv, built on the player's machine (portRemakeBridgeBuild) from the committed layer

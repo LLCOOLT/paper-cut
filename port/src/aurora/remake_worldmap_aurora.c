@@ -285,9 +285,15 @@ int portRemakeWorldMapOn(void) {
     if (!wmLayout()) {
         return 0;
     }
-    return !sLoaded || sPic[WM_BASE].ok;
+    /* (read now, not guessed: "on" before the pictures were read gave the Journal the remake's width with the
+       GameCube map in it, the map drawn past its frame at 16:9; only the Journal's map asks) */
+    if (!sLoaded) {
+        loadAll();
+    }
+    return sPic[WM_BASE].ok;
 }
 
+/* the map's width: the remake's only while its picture is the one drawn */
 float portRemakeWorldMapWidth(void) {
     return portRemakeWorldMapOn() ? MAP_W : 608.0f;
 }

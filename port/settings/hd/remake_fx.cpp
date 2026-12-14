@@ -5,9 +5,13 @@
 // key-framed colour, alpha and scale, UV atlases, blend and depth. Written from the layouts in the player's files
 // (the remake's own effect files) and the field names of the MIT-licensed EffectLibrary; no code
 // copied. Names and numbers only in the repository.
+#include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "remake_fx.h"
 
 #include "remake_tex.h"
+#include "room_params.h" // (the room's light: an effect on the HDR path takes its exposure and tone curve)
+#include "room_set.h"
+#include "room_lamps.h" // (the effects' own lamps join the room's: effectLampsFeed)
 #if __has_include("remake_perf.h")
 #include "remake_perf.h" // (the remake look's quality tier: Light thins the room's ambient effects)
 #define REMAKE_FX_HAS_TIER 1
@@ -33,15 +37,17 @@
 
 #include "port/remake_music.h"
 #include "port/remake_look.h" // portRemakeRoomLight: the room light's tier (its soft fades at Full)
+#include "port/room_light.h"  // portRoomLightGlowLevelAlpha: a glowing deferred particle's mark
 extern "C" int portRemake3dLightWanted(void); // remake_3d_api/room_light.inc: a remake room lit this frame
 #include "port/remake_elf.h"
 #include "port/remake_names.h"
+#include "port/remake_theatre.h" // portRemake3dRoomActive: the upright quads' pivot rule over a remake room
 
 namespace fs = std::filesystem;
 
 namespace {
 
-#define FLOG(...) (std::printf("[remakefx] " __VA_ARGS__), std::putchar('\n'), std::fflush(stdout))
+#define FLOG(...) (std::printf("[remakefx] " __VA_ARGS__), std::putchar('\n'), portLogFlushSoon())
 
 bool envOn(const char* k) {
   const char* v = std::getenv(k);
@@ -227,21 +233,41 @@ bool stageSet(const std::string& set) {
   return false;
 }
 
-// our gain on a set whose light the remake carries above 1 (its HDR buffer) and our display range clamps: the battle
-// stage's dry ice (its left and right sets), a white bank across the stage in the remake and in the GameCube's own
-// fog, came out a few levels of mist. Its colour and alpha both go up by the gain (the colour clamped at white, the
-// alpha at full). Ours, by eye on hei_03 against the GameCube fog in the same shot. $TTYD_REMAKE_FX_DRYICE_GAIN: the
-// dry ice's (1: as the data has it)
-float setGain(const std::string& set) {
+// the battle stage's dry ice: the remake's left and right fogs (the stage script plays these two for the GameCube's
+// one fog over the whole stage, remake_fx_nozle_pc.c)
+bool dryIceSet(const std::string& set) {
   static const char* const kDryIce[] = {"#h4f89552abaeb0f71", "#h4f895f2abaeb206f"};
-  static const float dryIce = std::max(0.0f, envF("TTYD_REMAKE_FX_DRYICE_GAIN", 3.0f));
   for (const char* k : kDryIce) {
     if (rtNameEq(k, set.c_str())) {
-      return dryIce;
+      return true;
     }
   }
-  return 1.0f;
+  return false;
 }
+// our gain on a set: 3 on the dry ice (ours, by eye on hei_03). $TTYD_REMAKE_FX_DRYICE_GAIN: every dry-ice set's gain
+float setGain(const std::string& set) {
+  static const float forced = envF("TTYD_REMAKE_FX_DRYICE_GAIN", -1.0f);
+  if (!dryIceSet(set)) {
+    return 1.0f;
+  }
+  return forced >= 0.0f ? forced : 3.0f;
+}
+
+// the stage dry ice's own timings (its sets, dryIceSet): each emitter a point at the set's origin sending out one
+// particle at a time over the whole sphere, every 100 frames (the side fogs' puffs every 80 to 120), living 100 frames
+// (the puffs 350, give or take 20); an emitter whose particles are infinite (each fog's two wide, low cards) keeps its
+// one card for the fog's whole life. The set runs until the game stops it, its emitters' one-time flag aside (it was
+// freed once the first cards died: the bank showed for 100 frames, then only the puffs); its alpha in over its
+// first 50 frames and out over 50 once it stops. REMAKE_GAP(11.3): the particles' size, speed and spread are not
+// settled: ours as the emitters' own fields read (velocity, scale, their random parts).
+// $TTYD_REMAKE_FX_DRYICE_TIMES=0: the emitters' own fields as read, as before
+constexpr float kDryFade = 50.0f;
+bool dryIceTimed(const std::string& set) {
+  static const bool on = envF("TTYD_REMAKE_FX_DRYICE_TIMES", 1.0f) != 0.0f;
+  return on && dryIceSet(set);
+}
+struct Emitter;
+bool dryIceLong(const Emitter& e); // (with the emitter, below)
 
 // a PROP row's fit: the GameCube model's height and middle (its own units, at the effect's scale 1) that the
 // remake model is sized and placed to. remakeUnit: sized by the remake's own unit instead (unitScale, the stage's
@@ -395,19 +421,9 @@ const std::string& root() {
   if (rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) { // (another remake release: nothing loaded, as remake_3d's root)
     return r;
   }
-  std::vector<fs::path> tries;
-  if (const char* e = std::getenv("TTYD_REMAKE_ROOT"); e != nullptr && e[0] != '\0') {
-    tries.emplace_back(e);
-  }
-  if (const char* m = portRemakeMusicFolder(); m != nullptr && m[0] != '\0') {
-    for (fs::path p = fs::path(m); !p.empty() && p != p.parent_path(); p = p.parent_path()) {
-      tries.push_back(p);
-      tries.push_back(p / "romfs");
-    }
-  }
-  std::error_code ec;
-  for (const auto& p : tries) {
-    if (fs::is_directory(p / "effect" / "particle", ec)) {
+  for (const std::string& t : rtex::rootTries()) { // (a folder picked on Android too: remake_tex.h)
+    const fs::path p(t);
+    if (rtex::isDir((p / "effect" / "particle").string())) {
       r = p.string();
       FLOG("folder %s", r.c_str());
       return r;
@@ -573,6 +589,7 @@ struct Emitter {
   std::string name;
   bool draw = true; // the emitter's own particles drawn (parents of a balloon only carry their children)
   uint32_t callback = 0; // the game's callback id (@0x960): 4/1/5 point lights, 2 spotlights (readEmitter)
+  uint32_t path = 0;     // its draw path id (@0x764; pathClass)
   bool distort = false; // its shader bends the picture behind it (the distortion kind, the refraction pass):
                         // drawn as the screen copy shifted by its texture (gxDistort)
   bool warp = false; // a custom shader whose texture 0 is a distortion map bending texture 1, the look itself (the
@@ -612,6 +629,10 @@ struct Emitter {
   // the camera-facing shapes (drawInst: only polygon XY quads stand on their edge)
   // $TTYD_REMAKE_FX_PIVOT=N tests another value as the bottom pivot (-1: none)
   int pivot = 0;
+  // over a remake room (11.2, the notes' F10): byte 0x8AC is the particle's camera-offset mode (0 its depth only, 1
+  // the place toward the eye, 2 none, 3 toward the eye at the same screen size) by the distance at 0xD8, and the
+  // quad's pivot is 0xD0 / 0xD4 (half of it added to the -0.5..0.5 corners before scale, turn and billboard)
+  float camOffset = 0.0f, pivotXY[2] = {0.0f, 0.0f};
   // the emitter's place in its set
   float trans[3] = {}, transRnd[3] = {}, rot[3] = {}, rotRnd[3] = {}, emScale[3] = {1, 1, 1};
   float ec0[4] = {1, 1, 1, 1}, ec1[4] = {1, 1, 1, 1};
@@ -631,6 +652,7 @@ struct Emitter {
   float pScale[3] = {1, 1, 1}, pScaleRnd[3] = {};
   // render state
   bool blend = true, depthTest = true, depthWrite = false, alphaTest = false;
+  bool target1 = true; // byte 0x898: the second colour target blended too (readEmitter)
   int depthFunc = 3, alphaFunc = 4, blendType = 0;
   float alphaRef = 0;
   int colorMode = 1, alphaMode = 0;
@@ -652,11 +674,31 @@ struct Emitter {
   int alpha0In = 0, alpha1In = 0, alphaPrimIn = 0;
   int wrap1U = 1, wrap1V = 1;
   bool nearest1 = false;
+  // sampler 2 (@0xA30): a warp emitter's mask (win_00's Mirage: efft_win_env_miragemask, BC7 sRGB), its red the
+  // haze's alpha on the mesh's own UV (its scale kept at 1, its scroll from slot 2's UV block: Q36c 1.2)
+  uint64_t tex2Id = ~0ull;
+  int wrap2U = 1, wrap2V = 1;
+  bool mask = false; // (the warp draws with it: fileFor)
+  float maskScroll[2] = {};
   bool plainTex = false; // a plain white square texture, the colour is the whole look (fileFor)
   // a lit emitter (readEmitters, the CSDP section): its solid meshes on the plain texture are shaded and brightened by
   // litGain per channel (drawInst's mesh path). Off and 1 on every emitter the census found unlit
   bool litMesh = false;
   float litGain[3] = {1, 1, 1};
+  // the custom-shader parameters' first floats as read (CSDP; 0 when the emitter has none): a deferred particle's F0
+  // is float 0, its roughness from float 1, its emission (and bloom strength) float 3 x 0.1 in the G-buffer's emission
+  // channel, which the lighting takes x 10 (deferredEmission)
+  float csdp[4] = {};
+  // the emitter's lamp (its custom action, picked by the callback number @0x960: 1 a point at the emitter, 2 a spot
+  // at it, 4 a point on each particle, 5 a spot on each): flags (bit 0 the radii and cones follow the scale, bit 1
+  // the colour the particle's, bit 2 the brightness its alpha or fade, bit 3 a point's shadow), intensity, colour,
+  // inner and outer radius (remake units), a spot's inner and outer cone (full angles, degrees) and its aim (degrees
+  // about x, then y, then z). ok: read (readLampAction)
+  struct LampAct {
+    bool ok = false;
+    uint32_t flags = 0;
+    float intensity = 1, rgb[3] = {1, 1, 1}, inner = 1, outer = 5, coneIn = 20, coneOut = 40, aim[3] = {};
+  } lamp;
   int wrapU = 1, wrapV = 1;
   bool nearest = false;
   int patType = 0;
@@ -677,6 +719,21 @@ struct Emitter {
   bool inhVel = false, inhScale = false, inhAlpha0 = false, inhColor0 = false;
   float inhVelRate = 1, inhScaleRate = 1;
 };
+
+// a dry-ice emitter of each fog's two drifting puffs: their own life, 350, against the cards' 100 (by the data)
+bool dryIceLong(const Emitter& e) { return e.life > 150; }
+
+// target 0's blend enable (F11): byte 0x898 over a remake room (TTYD_REMAKE_FX_BLEND_OWN=0: always blended there
+// too), always blended over the GameCube's rooms (Emitter::blend, as 0.6.0)
+bool blended(const Emitter& e) {
+  static const bool own = std::getenv("TTYD_REMAKE_FX_BLEND_OWN") == nullptr ||
+                          std::getenv("TTYD_REMAKE_FX_BLEND_OWN")[0] != '0';
+  return own && portRemake3dRoomActive() != 0 ? e.target1 : e.blend;
+}
+// the second target's alpha blend (F11): byte 0x898 on paths 3, 8, 11, 12 and 16 only (not drawn by ours)
+bool blendsTarget1(const Emitter& e) {
+  return e.target1 && (e.path == 3 || e.path == 8 || e.path == 11 || e.path == 12 || e.path == 16);
+}
 
 constexpr size_t kEmtrSize = 0xAC0;
 
@@ -791,6 +848,10 @@ void readEmitter(const uint8_t* b, Emitter& e) {
   e.draw = b[0x750] != 0;
   e.follow = b[0x753] <= 2 ? b[0x753] : kFollowAll;
   // the shader kind (0 normal, 1 distortion, 2 the custom one: drawn as normal)
+  // REMAKE_GAP(11.2): the custom shader's id (0 none, else its callback set: 1 the shadow emitters, 2 and 3 most
+  // others, 7 the camera-driven texture scroll) is not read. Only id 7 scrolls its texture by the camera eye's travel
+  // (six rates and a follow factor, each offset wrapped to 0..1), and only 13 sunlight and lens-flare shafts carry it;
+  // ours scroll nothing by the camera, so no other emitter may take that scroll when it is added
   e.shaderKind = b[0x910];
   if (b[0x910] == 1) {
     e.distort = true;
@@ -801,6 +862,7 @@ void readEmitter(const uint8_t* b, Emitter& e) {
   {
     uint32_t path;
     std::memcpy(&path, b + 0x764, sizeof path);
+    e.path = path;
     if (path == 1) {
       e.draw = false;
     } else if (path == 12) {
@@ -863,8 +925,13 @@ void readEmitter(const uint8_t* b, Emitter& e) {
   e.divCircleRnd = rdi(b + 0x884);
   e.divLine = rdi(b + 0x888);
   e.divLineRnd = rdi(b + 0x88C);
-  // render state
-  e.blend = b[0x898] != 0;
+  // render state. Byte 0x898 is the emitter's blend enable (F11): target 0 blends with the 0x89e preset while it is
+  // set, else draws unblended (the preset ignored); with it set, paths 3, 8, 11, 12 and 16 also alpha-blend the second
+  // target (the bloom mask's, which ours has not). Over the GameCube's rooms target 0 still always blends, as in
+  // 0.6.0 (blended(): the byte over remake rooms). $TTYD_REMAKE_FX_BLEND_ALWAYS=0: the byte everywhere
+  e.target1 = b[0x898] != 0;
+  static const bool blendAlways = envF("TTYD_REMAKE_FX_BLEND_ALWAYS", 1.0f) != 0.0f;
+  e.blend = blendAlways || e.target1;
   e.depthTest = b[0x899] != 0;
   e.depthFunc = b[0x89A] & 7;
   e.depthWrite = b[0x89B] != 0;
@@ -877,6 +944,9 @@ void readEmitter(const uint8_t* b, Emitter& e) {
   e.shape = b[0x8AA];
   e.rotType = b[0x8AB];
   e.pivot = b[0x8AC];
+  e.camOffset = rdf(b + 0xD8);
+  e.pivotXY[0] = rdf(b + 0xD0);
+  e.pivotXY[1] = rdf(b + 0xD4);
   e.rotRev[0] = b[0x8AD] != 0;
   e.rotRev[1] = b[0x8AE] != 0;
   e.rotRev[2] = b[0x8AF] != 0;
@@ -904,7 +974,13 @@ void readEmitter(const uint8_t* b, Emitter& e) {
   e.velDirScale = rdf(b + 0x968);
   rdf3(b + 0x96C, e.velDir);
   e.velDiffusion = rdf(b + 0x978);
-  e.velRnd = rdf(b + 0x98C);
+  // the random parts of the speed and the size are percentages (our census of the player's files: 0 on most
+  // emitters, else 10, 20, 30, 50, 60 ... up to 100; the life's random is too, emit). Taken as fractions, every one
+  // of them ran 0 to 100%: a dry-ice puff of 8 came out anywhere from nothing to full size, a spark at any speed
+  // down to none. $TTYD_REMAKE_FX_RNDPCT=0: as fractions, as before
+  static const bool pct = envF("TTYD_REMAKE_FX_RNDPCT", 1.0f) != 0.0f;
+  const float rndUnit = pct ? 0.01f : 1.0f;
+  e.velRnd = std::clamp(rdf(b + 0x98C) * rndUnit, 0.0f, 1.0f);
   // colour
   std::memcpy(e.colType, b + 0x99C, 4);
   for (int i = 0; i < 4; i++) {
@@ -913,6 +989,9 @@ void readEmitter(const uint8_t* b, Emitter& e) {
   }
   rdf3(b + 0x9C0, e.pScale);
   rdf3(b + 0x9CC, e.pScaleRnd);
+  for (float& r : e.pScaleRnd) {
+    r = std::isfinite(r) ? std::clamp(r * rndUnit, 0.0f, 1.0f) : 0.0f;
+  }
   // spin
   rdf3(b + 0x700, e.rotInit);
   rdf3(b + 0x710, e.rotInitRnd);
@@ -932,6 +1011,14 @@ void readEmitter(const uint8_t* b, Emitter& e) {
   e.wrap1U = b[0xA18];
   e.wrap1V = b[0xA19];
   e.nearest1 = b[0xA1A] == 1;
+  e.tex2Id = rd64(b + 0xA30);
+  e.wrap2U = b[0xA38];
+  e.wrap2V = b[0xA39];
+  {
+    const UvAnim m2 = readUvAnim(b, 2);
+    e.maskScroll[0] = m2.scrollAdd[0];
+    e.maskScroll[1] = m2.scrollAdd[1];
+  }
   e.uvA[0] = readUvAnim(b, 0);
   e.uvA[1] = readUvAnim(b, 1);
   applyUvAnim(e, e.uvA[0]);
@@ -1004,6 +1091,48 @@ bool secAt(const std::vector<uint8_t>& d, size_t o, Sec& s) {
   return true;
 }
 
+// an emitter's custom-action block (the CADP section at `at`, `n` bytes) as its lamp (Emitter::lamp): the action type
+// 100 (a lamp, point or spot alike), the flags, then intensity, colour rgb, inner and outer radius, a spot's inner and
+// outer cone and its aim x, y, z. REMAKE_GAP(3.1): the fields' order is known, not their places or their types;
+// ours: one after another from the block's start, the type and flags as integers or as floats (both are tried), and
+// anything else (another type, a value out of reach) leaves the emitter without a lamp. $TTYD_REMAKE_FX_LOG_EMITTERS=1
+// logs what was read (#he25c68833ea5587a's should read flags 4, intensity 8, colour 1 / 0.7 / 0.4, radii 2 / 8)
+void readLampAction(const std::vector<uint8_t>& d, size_t at, size_t n, Emitter& e) {
+  constexpr size_t kFields = 13; // type, flags, intensity, rgb, inner, outer, cone in, cone out, aim xyz
+  if (n < 9 * 4 || at + std::min(n, kFields * 4) > d.size()) {
+    return;
+  }
+  const uint32_t t = rd32(&d[at]);
+  const bool ints = t == 100u, floats = !ints && rdf(&d[at]) == 100.0f;
+  if (!ints && !floats) {
+    return;
+  }
+  const uint32_t flags = ints ? rd32(&d[at + 4]) : uint32_t(std::max(0.0f, rdf(&d[at + 4])));
+  float v[kFields - 2] = {0, 0, 0, 0, 0, 0, 20, 40, 0, 0, 0};
+  const size_t have = std::min(kFields, n / 4);
+  for (size_t i = 2; i < have; i++) {
+    v[i - 2] = rdf(&d[at + i * 4]);
+    if (!std::isfinite(v[i - 2])) {
+      return;
+    }
+  }
+  if (flags > 0xFF || v[0] < 0.0f || v[0] > 1000.0f || v[4] < 0.0f || v[5] <= 0.0f || v[5] > 10000.0f) {
+    return;
+  }
+  Emitter::LampAct& l = e.lamp;
+  l.ok = true;
+  l.flags = flags;
+  l.intensity = v[0];
+  for (int c = 0; c < 3; c++) {
+    l.rgb[c] = std::max(0.0f, v[1 + c]);
+    l.aim[c] = v[8 + c];
+  }
+  l.inner = v[4];
+  l.outer = v[5];
+  l.coneIn = std::clamp(v[6], 0.0f, 179.0f);
+  l.coneOut = std::clamp(v[7], 0.0f, 179.0f);
+}
+
 // an EMTR chain from offset t: each emitter, its attribute kinds (stripes skipped) and its child emitters
 void readEmitters(const std::vector<uint8_t>& d, size_t t, std::vector<Emitter>& out, int depth) {
   for (int guard = 0; guard < 256; guard++) {
@@ -1054,6 +1183,12 @@ void readEmitters(const std::vector<uint8_t>& d, size_t t, std::vector<Emitter>&
           constexpr size_t kFloats = 25;
           constexpr float kLitGainMin = 0.5f, kLitGainMax = 2.5f;
           const size_t at = a + as.bin;
+          if (as.bin != ~0u && as.size >= as.bin + 16 && at + 16 <= d.size()) {
+            for (int i = 0; i < 4; i++) {
+              const float v = rdf(&d[at + size_t(i) * 4]);
+              e.csdp[i] = std::isfinite(v) ? v : 0.0f;
+            }
+          }
           if (as.bin != ~0u && as.size >= as.bin + kFloats * 4 && at + kFloats * 4 <= d.size()) {
             float f[kFloats];
             bool finite = true;
@@ -1070,6 +1205,8 @@ void readEmitters(const std::vector<uint8_t>& d, size_t t, std::vector<Emitter>&
               }
             }
           }
+        } else if (std::memcmp(as.magic, "CADP", 4) == 0 && as.bin != ~0u) {
+          readLampAction(d, a + as.bin, as.size > as.bin ? as.size - as.bin : 0, e);
         } else if (std::memcmp(as.magic, "EP0", 3) == 0 && e.skip.empty() && e.draw) {
           e.skip = std::string(as.magic, 4); // (the section's name: the census and the not-drawn notes say which)
         }
@@ -1200,6 +1337,11 @@ PtclFile* fileFor(const std::string& name) {
           if (e.shaderKind == 2 && nm != f->texNames.end() && isWarpMap(nm->second)) {
             if (f->texNames.count(e.tex1Id) != 0 && warpTexels() >= 0.0f) {
               e.warp = true; // (the icons' backgrounds: a distortion map bending efft_cmn_btl_condition_*)
+              // (a third texture named a mask: alpha x its red on the mesh's own UV, Q36c 1.3 step 3-4;
+              // $TTYD_REMAKE_FX_WARPMASK=0: none, as before)
+              static const bool maskOn = envF("TTYD_REMAKE_FX_WARPMASK", 1.0f) != 0.0f;
+              const auto m2 = f->texNames.find(e.tex2Id);
+              e.mask = maskOn && m2 != f->texNames.end() && m2->second.find("mask") != std::string::npos;
               applyUvAnim(e, e.uvA[1]); // the picture is texture 1, on its own animation (still, on the candles)
             } else if (nm->second.find("distortion") != std::string::npos) {
               e.draw = false; // (no texture 1: drawn as is it was a dark striped box)
@@ -1410,14 +1552,15 @@ GXTexWrapMode gxWrap(int w) {
 // red to alpha, and to blue the second channel (alpha where the texture has one, as the one- and two-channel maps
 // decode R,R,R,R and R,R,R,G; else green)
 FxTex* texFor(PtclFile& f, const Emitter& e, bool alphaFromRed, char mode = 0, int slot = 0) {
-  auto nm = f.texNames.find(slot == 1 ? e.tex1Id : e.texId);
+  auto nm = f.texNames.find(slot == 2 ? e.tex2Id : slot == 1 ? e.tex1Id : e.texId);
   if (nm == f.texNames.end()) {
     return nullptr;
   }
-  const int wrapU = slot == 1 ? e.wrap1U : e.wrapU, wrapV = slot == 1 ? e.wrap1V : e.wrapV;
-  const bool nearest = slot == 1 ? e.nearest1 : e.nearest;
+  const int wrapU = slot == 2 ? e.wrap2U : slot == 1 ? e.wrap1U : e.wrapU;
+  const int wrapV = slot == 2 ? e.wrap2V : slot == 1 ? e.wrap1V : e.wrapV;
+  const bool nearest = slot == 1 ? e.nearest1 : slot == 2 ? false : e.nearest;
   const std::string key = nm->second + "|" + char('0' + wrapU) + char('0' + wrapV) +
-                          (mode == 'd' ? "d" : alphaFromRed ? "r" : "a") + (nearest ? "n" : "l");
+                          (mode == 'd' ? "d" : mode == 'm' ? "m" : alphaFromRed ? "r" : "a") + (nearest ? "n" : "l");
   auto it = f.tex.find(key);
   if (it != f.tex.end()) {
     return it->second->ok ? it->second.get() : nullptr;
@@ -1439,6 +1582,15 @@ FxTex* texFor(PtclFile& f, const Emitter& e, bool alphaFromRed, char mode = 0, i
           im.px[i + 1] = 0x80;
           im.px[i + 2] = tOff;
           im.px[i + 3] = sOff;
+        }
+      } else if (mode == 'm') {
+        // (a mask: its red, decoded to linear as its sRGB view gives it, into alpha; the colour white)
+        const bool srgb = (f.bntx.textures[bi->second].format & 0xFF) == 6;
+        for (size_t i = 0; i + 3 < im.px.size(); i += 4) {
+          const float v = float(im.px[i]) / 255.0f;
+          const float l = !srgb ? v : v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
+          im.px[i] = im.px[i + 1] = im.px[i + 2] = 0xFF;
+          im.px[i + 3] = uint8_t(std::clamp(int(l * 255.0f + 0.5f), 0, 255));
         }
       } else if (alphaFromRed) {
         for (size_t i = 0; i + 3 < im.px.size(); i += 4) {
@@ -1550,6 +1702,7 @@ struct Inst {
   float at[3] = {};       // emitter place (world; a child's offset from its parent particle)
   float time = 0;         // remake frames since the set started
   float rateAcc = 0;
+  float nextEmit = -1; // a timed emitter's next emission (the dry ice's, dryIceTimed; -1 not yet)
   uint32_t emitted = 0; // particles made so far (their seq)
   std::vector<Particle> ps;
 };
@@ -1660,7 +1813,7 @@ int sphereDivCount(const Emitter& e) {
 // how many particles one emission makes
 // A line in equal steps makes one particle per emission at the next step (at the emitter's rate) instead of one at
 // every step. The every-step reading made Shooting Star's Kirakira 5 stars a row every 3 frames (300 for the
-// GameCube's 60), a solid khaki wall over the stage; one per emission (r60_fx9ab variant C, owner #22's pick) gives
+// GameCube's 60), a solid khaki wall over the stage; one per emission (r60_fx9ab variant C) gives
 // separate falling stars. On by default; $TTYD_REMAKE_FX_LINE_ONE=0 brings back the old reading for an A/B
 bool lineOne(const Emitter& e) {
   static const bool on = envF("TTYD_REMAKE_FX_LINE_ONE", 1.0f) != 0.0f;
@@ -1792,10 +1945,14 @@ void colourOf(const Emitter& e, const Particle& p, int which, float t, float out
 void emit(FxSet& s, Inst& in, int n, const Particle* par, const Emitter* parEm) {
   const Emitter& e = *in.em;
   const float S = s.scale * (par != nullptr && e.inhScale ? par->inhScale * e.inhScaleRate : 1.0f);
+  const bool dry = par == nullptr && dryIceTimed(s.name);
   for (int i = 0; i < n && in.ps.size() < kMaxParticles; i++) {
     Particle p;
     float lp[3], dir[3];
-    if (lineOne(e)) {
+    if (dry) { // (a point at the origin, sent out anywhere over the sphere: dryIceTimed)
+      lp[0] = lp[1] = lp[2] = 0.0f;
+      randDir(dir);
+    } else if (lineOne(e)) {
       volumePoint(e, int(in.emitted % unsigned(e.divLine)), e.divLine, lp, dir);
     } else {
       volumePoint(e, i, n, lp, dir);
@@ -1818,7 +1975,7 @@ void emit(FxSet& s, Inst& in, int n, const Particle* par, const Emitter* parEm) 
         dd[c] += r[c] * k;
       }
     }
-    const float keep = 1.0f - rnd01() * std::clamp(e.velRnd, 0.0f, 1.0f);
+    const float keep = 1.0f - rnd01() * e.velRnd; // (0..1: readEmitter)
     for (int c = 0; c < 3; c++) {
       v[c] = (dir[c] * e.velAll + dd[c] * e.velDirScale) * keep;
       lp[c] *= e.emScale[c];
@@ -1839,6 +1996,11 @@ void emit(FxSet& s, Inst& in, int n, const Particle* par, const Emitter* parEm) 
       }
     }
     p.life = e.infinite ? 1e9f : std::max(1.0f, float(e.life) * (1.0f - rnd01() * float(e.lifeRnd) / 100.0f));
+    if (dry && !e.infinite) { // (an infinite card stays for the fog's life: dryIceTimed)
+      p.life = dryIceLong(e) ? 350.0f + 20.0f * rndPm() : 100.0f;
+    }
+    // (one size draw a particle for all three axes: a puff keeps its shape, smaller or larger, not squashed)
+    const float sizeRnd = rnd01();
     for (int c = 0; c < 3; c++) {
       float r0 = e.rotInit[c] + rnd01() * e.rotInitRnd[c];
       float ra = e.rotAdd[c] + rnd01() * e.rotAddRnd[c];
@@ -1848,7 +2010,7 @@ void emit(FxSet& s, Inst& in, int n, const Particle* par, const Emitter* parEm) 
       }
       p.rot[c] = r0;
       p.rotAdd[c] = ra;
-      p.scale[c] = e.pScale[c] * (1.0f - rnd01() * std::clamp(e.pScaleRnd[c], 0.0f, 1.0f));
+      p.scale[c] = e.pScale[c] * (1.0f - sizeRnd * e.pScaleRnd[c]);
     }
     p.inhScale = S / s.scale;
     if (par != nullptr && parEm != nullptr) {
@@ -1948,11 +2110,24 @@ int addInst(FxSet& s, const Emitter& e, int parent, const M3& parentRot) {
 
 void stepSet(FxSet& s, float dt) {
   s.time += dt;
+  const bool dry = dryIceTimed(s.name);
   for (size_t ii = 0; ii < s.insts.size(); ii++) {
     Inst& in = s.insts[ii];
     const Emitter& e = *in.em;
-    // the top emitters emit on the set's clock
-    if (in.parent < 0) {
+    // the top emitters emit on the set's clock (the dry ice's on its own timings, one particle each time)
+    if (in.parent < 0 && dry) {
+      if (in.nextEmit < 0.0f) {
+        in.nextEmit = float(std::max(0, e.start));
+      }
+      for (int k = 0; !s.stopped && in.nextEmit < in.time + dt && k < 8; k++) {
+        if (e.infinite && !in.ps.empty()) { // (its one card still standing: no second over it)
+          in.nextEmit = in.time + dt;
+          break;
+        }
+        emit(s, in, 1, nullptr, nullptr);
+        in.nextEmit += dryIceLong(e) ? 80.0f + 40.0f * rnd01() : 100.0f;
+      }
+    } else if (in.parent < 0) {
       const int ev = events(e, in.time, in.time + dt, s.stopped);
       for (int k = 0; k < ev; k++) {
         emit(s, in, emitCount(e, in), nullptr, nullptr);
@@ -1974,7 +2149,8 @@ void stepSet(FxSet& s, float dt) {
       Particle& p = in.ps[pi];
       const float t0 = p.age;
       p.age += dt;
-      if (p.age >= p.life || (s.stopped && e.infinite)) {
+      // (a dry-ice card stays through the set's fade-out once stopped: setDone ends it)
+      if (p.age >= p.life || (s.stopped && e.infinite && !dry)) {
         in.ps[pi] = in.ps.back();
         in.ps.pop_back();
         continue;
@@ -2028,8 +2204,12 @@ bool setDone(const FxSet& s) {
     // (its animation once through, whenever its effect ended)
     return s.time - s.animStart >= std::max(0.0f, rfx3d::fxAnimFrames(s.model, s.stem.c_str()));
   }
-  if (s.stopped && stopFade() > 0.0f && s.time - s.stopTime >= stopFade()) {
+  const float sf = dryIceTimed(s.name) ? kDryFade : stopFade(); // (the dry ice fades out over its own 50 frames)
+  if (s.stopped && sf > 0.0f && s.time - s.stopTime >= sf) {
     return true;
+  }
+  if (dryIceTimed(s.name) && !s.stopped) {
+    return false; // (it emits on its own clock until the fog ends, whatever its emitters' one-time flag says)
   }
   if (s.model != nullptr && !s.stopped && (s.prop || !modelDone(s))) {
     return false;
@@ -2094,6 +2274,154 @@ void toDisplay(float c[3]) {
   }
 }
 
+// the draw path's pass: into the G-buffer (deferred, lit like geometry), the HDR frame before bloom and
+// the tone curve (forward), the LDR image after it (after-post, pre-HUD: drawn as is), the fake-shadow pass, or the
+// distortion (refraction) pass. By the path id (u32 @0x764, one bit per path in each effect pass's mask):
+//   2, 6 deferred; 7 deferred, only on the effect-mask meshes; 9 the fake shadow (it overwrites the baked shadow of
+//   effect-mask surfaces in the G-buffer, draws nothing of its own); 1 an extra caster of the sun's shadow map
+//   (nothing seen); 15 forward before the reflections; 11 the silhouette (only behind geometry); 16 forward, only on
+//   the effect-mask meshes; 8 forward before the translucent models; 0, 3, 10 forward after them; 12 the same, its
+//   second pass (heat haze, refraction: our distortion pass); 4 after the tone curve; 14 the 2D layer before the
+//   HUD; 13 and 5 the 2D layers. Forward and deferred go through the frame's exposure and tone curve; 4, 14, 13 and
+//   5 are drawn as they are. Lower priority draws first (pathPriority).
+// REMAKE_GAP(11.2): ours draw every path forward in one pass: deferred ones unlit (deferredEmission), the masked
+// paths 7 and 16 everywhere (the remake does that too where a room has no mask meshes), the silhouette path as
+// forward, the after-post and 2D ones into the HDR frame without the exposure (still under the tone curve where the
+// pixel is marked lit). Path 10 moves to path 8 while the room's fix-pre-model switch is on, to 3 on a distribute
+// request: ours keep 10. Passes holding paths 3, 8, 11 or 12 hand the room's tiled lamp list to their particles
+// (forward effects lit by the room's point and spot lamps): our room light has no tiled lamp list and the particles
+// draw unlit. $TTYD_REMAKE_FX_PATHS=0: every id but 1 and 12 forward, as before.
+// $TTYD_REMAKE_FX_PATH_LDR / $TTYD_REMAKE_FX_PATH_DEFERRED=<id>,<id>..: those ids taken as after-post / deferred, for
+// checks. $TTYD_REMAKE_FX_PATH_LOG=1: each id's first emitter logged
+extern "C" int portRemake3dRoomActive(void); // (remake_3d.cpp: a remake room or stage drawn, the rooms on)
+enum PathClass { kPathForward, kPathDeferred, kPathAfterPost, kPathShadow, kPathDistort, kPathFakeShadow };
+bool idIn(const char* list, uint32_t id) {
+  for (const char* q = list; q != nullptr && *q != '\0';) {
+    char* end = nullptr;
+    const unsigned long v = std::strtoul(q, &end, 10);
+    if (end == q) {
+      break;
+    }
+    if (v == id) {
+      return true;
+    }
+    q = *end == ',' ? end + 1 : end;
+  }
+  return false;
+}
+PathClass pathClass(uint32_t id) {
+  static const char* const ldr = std::getenv("TTYD_REMAKE_FX_PATH_LDR");
+  static const char* const deferred = std::getenv("TTYD_REMAKE_FX_PATH_DEFERRED");
+  if (id == 1) {
+    return kPathShadow;
+  }
+  if (id == 12) {
+    return kPathDistort;
+  }
+  if (idIn(ldr, id)) {
+    return kPathAfterPost;
+  }
+  if (idIn(deferred, id)) {
+    return kPathDeferred;
+  }
+  static const bool table = envF("TTYD_REMAKE_FX_PATHS", 1.0f) != 0.0f;
+  if (table) {
+    switch (id) {
+    case 2:
+    case 6:
+    case 7:
+      return kPathDeferred;
+    case 9:
+      return kPathFakeShadow;
+    case 4:
+    case 5:
+    case 13:
+    case 14:
+      return kPathAfterPost;
+    default:
+      break;
+    }
+  }
+  return kPathForward;
+}
+// a path's priority in the frame (lower first): deferred 0x2f, the sun shadow's caster 0x30, forward before the
+// reflections 0x5f, the silhouette, masked forward and before the translucent models 0x80, forward 0x8f, after the
+// tone curve and the 2D layer before the HUD 0xcf, the 2D layers 0xdf / 0xe8. Unknown ids: forward's
+int pathPriority(uint32_t id) {
+  switch (id) {
+  case 2:
+  case 6:
+  case 7:
+  case 9:
+    return 0x2f;
+  case 1:
+    return 0x30;
+  case 15:
+    return 0x5f;
+  case 8:
+  case 11:
+  case 16:
+    return 0x80;
+  case 4:
+  case 14:
+    return 0xcf;
+  case 13:
+    return 0xdf;
+  case 5:
+    return 0xe8;
+  default:
+    return 0x8f;
+  }
+}
+// the room's light is on (a remake room or stage drawn with its own parameters): an emitter on a deferred or forward
+// path takes the frame's exposure (rset::exposure), as the remake's HDR frame gives it; an after-post one is drawn as
+// is. The GT curve isn't laid on its colours: they are a vertex's ends of a ramp the texture mixes per pixel, and the
+// curve on each end (both near 1 for an HDR flame) made the mix white: las_29's candle Fire came out as white eggs,
+// the cream egg hdrScale had fixed. Outside the remake rooms nothing changes (toDisplay, hdrScale).
+// The exposure is laid on once, here, as the remake's tone map gives it to the frame: no particle program of the
+// remake exposes its own colour, and our HDR frame's tone step exposes only the bloom again, never the drawn pixels.
+// So an emitter's HDR colour (tou_02's chandelier glare, (2.0, 1.803, 1.0)) is its colour times the exposure, no more
+bool toneRouted(const Emitter& e) {
+  static const bool log = envF("TTYD_REMAKE_FX_PATH_LOG", 0.0f) != 0.0f;
+  if (log) {
+    static std::set<uint32_t> seen;
+    if (seen.insert(e.path).second) {
+      FLOG("draw path %u: first on %s (%s)", e.path, e.name.c_str(),
+           pathClass(e.path) == kPathAfterPost   ? "after-post"
+           : pathClass(e.path) == kPathDeferred  ? "deferred"
+           : pathClass(e.path) == kPathFakeShadow ? "fake shadow"
+                                                  : "forward");
+    }
+  }
+  if (!rprm::room().ok || !rset::now().ok || e.distort || portRemake3dRoomActive() == 0) {
+    return false;
+  }
+  const PathClass c = pathClass(e.path);
+  return c == kPathForward || c == kPathDeferred;
+}
+
+// a deferred particle's (paths 2, 6, 7: written into the G-buffer and lit like a surface) light, ours drawn forward:
+// its colour stands for the lit albedo, and its emission (custom-shader float 3 x 0.1 in the emission channel, x 10 in
+// the lighting: float 3 x albedo) is added over it, so the colour goes up by 1 + float 3, past white where it glows
+// (the TEV scale carries it, hdrScale; the glow mark, deferredGlowLevel, gives the frame's bloom the rest). 1: not a
+// deferred particle in a lit remake room. REMAKE_GAP(11.2): the room's lighting of the particle (ours: unlit), its F0
+// (float 0) and roughness (float 1), and its extra-material id (18 effect non-metal, 19 metal, 20 other, by the
+// emitter's shader-variation selector, which is not read; rows 18-20 then take the room's effect intensity and
+// exposure). $TTYD_REMAKE_FX_DEFERRED_EMIT=0: no emission, as before
+float deferredEmission(const Emitter& e) {
+  static const bool on = envF("TTYD_REMAKE_FX_DEFERRED_EMIT", 1.0f) != 0.0f;
+  if (!on || pathClass(e.path) != kPathDeferred || !toneRouted(e)) {
+    return 1.0f;
+  }
+  return 1.0f + std::clamp(e.csdp[3], 0.0f, 10.0f); // (the emission channel's cap: 10)
+}
+// the deferred particle's glow level for the frame's glow mark (portRoomLightGlowLevelAlpha), as a glowing surface's
+// (lightMark in remake_3d.cpp: emission over 0.25, levels at 1, 2, 4 and past); 0 none
+int deferredGlowLevel(const Emitter& e) {
+  const float em = deferredEmission(e) - 1.0f;
+  return em <= 0.25f ? 0 : em <= 1.0f ? 1 : em <= 2.0f ? 2 : em <= 4.0f ? 3 : 4;
+}
+
 // an HDR emitter: one whose colours, times its colour scale, pass 1 (las_FLD_Candle's Fire: (1, 0.444, 0.246) and
 // (1, 0.111, 0) x 4; the Core x 2). Its two colours were clamped to 1 per vertex before the texture mixed them, so
 // both ends of the Fire's ramp came out near white and the flame was a cream egg: the remake mixes per pixel and
@@ -2117,23 +2445,48 @@ int hdrScale(const Emitter& e) {
       }
     }
   }
-  m *= e.colorScale;
+  m *= e.colorScale * (toneRouted(e) ? rset::exposure() * deferredEmission(e) : 1.0f); // (the exposure: toneRouted)
   return m <= 1.001f ? 1 : m <= 2.0f ? 2 : 4;
 }
 
-// a warp emitter's (the custom fire shader's: las candles, Fire Flower head/fireball/sparks, Hit_Fire's disk) alpha
-// scale: its colour scale. Its texture is a one-channel BC4 (alpha = red, a soft egg peaking at 0.87), so at alpha x 1
-// the candle's Fire stood as a translucent cream egg over the wall (r66_fx17 las02, all variants). Scaled by its 4,
-// the body is solid and only the low-red rim, where C1 (deep orange) wins the mix, fades: the gallery's white-yellow
-// flame with an orange edge (the gallery picture). A guess at the shader from the picture; the scale is the data's.
-// The TEV's alpha scale carries 4 or 2, the vertex alpha the rest. $TTYD_REMAKE_FX_WARPALPHA=0: alpha x 1, as before
+// a warp emitter's (the custom fire shader's: las candles, Fire Flower head/fireball/sparks, Hit_Fire's disk) alpha:
+// the texture's alpha x its constant alpha 0 x the particle's own, clamped. The colour scale never touches the alpha
+// (it lifts only the colours; the warp's alpha used to take it too, x 4 on the candles' Fire, so the egg stood solid
+// and its pale heart (C0 x 4 clamped: (1, 1, 0.86)) filled it, las_29's flames pale yellow-white, not orange). An
+// alpha 0 over 1 sharpens the edge (the candles' blue ring flame's 2.0: texels at 0.5 already opaque): the TEV's
+// alpha scale (2 or 4) carries it, and the vertex alpha, which holds alpha 0 already, goes down by that scale
+// (warpAlphaRest). $TTYD_REMAKE_FX_WARPALPHA=0: no sharpening
 float warpAlpha(const Emitter& e) {
   static const bool on = envF("TTYD_REMAKE_FX_WARPALPHA", 1.0f) != 0.0f;
-  return on && e.warp && e.colorScale > 1.0f ? e.colorScale : 1.0f;
+  const float a0 = e.colType[2] == 0 ? e.col0[3] : 1.0f; // (a constant alpha 0; keyed alphas stay as they are)
+  return on && e.warp && a0 >= 2.0f ? (a0 >= 4.0f ? 4.0f : 2.0f) : 1.0f;
 }
-float warpAlphaRest(const Emitter& e) {
-  const float wa = warpAlpha(e);
-  return wa / (wa >= 4.0f ? 4.0f : wa >= 2.0f ? 2.0f : 1.0f);
+float warpAlphaRest(const Emitter& e) { return 1.0f / warpAlpha(e); }
+
+// an HDR emitter (hdrScale > 1) blended by its alpha (preset 0): the remake blends its colour, past white, into its
+// HDR frame and tone-maps after, so a half see-through part of it still reads saturated where its colour is past 1:
+// las_29's candle Fire is lerp(C1, C0, texture) x 4 with the texture's alpha, at its heart (4, 1.6, 0.86) x 0.87, at
+// its rim (4, 0.84, 0.3) x 0.3, an orange flame with a yellow-white heart. Clamped first and then blended, ours was a
+// cream heart and a dim brown rim. So such an emitter is drawn premultiplied: the mixed colour times its alpha, then up
+// by hdrScale and clamped (gxPremul, the last stage), blended one / one minus alpha. $TTYD_REMAKE_FX_PREMUL=0: clamped
+// first, as before
+bool hdrPremul(const Emitter& e) {
+  static const bool on = envF("TTYD_REMAKE_FX_PREMUL", 1.0f) != 0.0f;
+  return on && !e.distort && blended(e) && (e.blendType == 0 || e.blendType > 4) && hdrScale(e) > 1;
+}
+// the premultiplying stage (hdrPremul), after every other one: stage `at` (the stages before it counted by the caller)
+void gxPremul(const Emitter& e, int at) {
+  const GXTevStageID st = GXTevStageID(GX_TEVSTAGE0 + at);
+  const int hs = hdrScale(e);
+  GXSetNumTevStages(u8(at + 1));
+  GXSetTevOrder(st, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
+  GXSetTevColorIn(st, GX_CC_ZERO, GX_CC_CPREV, GX_CC_APREV, GX_CC_ZERO);
+  GXSetTevAlphaIn(st, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+  GXSetTevColorOp(st, GX_TEV_ADD, GX_TB_ZERO, hs == 4 ? GX_CS_SCALE_4 : hs == 2 ? GX_CS_SCALE_2 : GX_CS_SCALE_1,
+                  GX_TRUE, GX_TEVPREV);
+  GXSetTevAlphaOp(st, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+  GXSetTevDirect(st);
+  GXSetTevSwapMode(st, GX_TEV_SWAP0, GX_TEV_SWAP0);
 }
 
 // a colour or alpha of particle p at life t: fixed, one random key, or the keys
@@ -2272,8 +2625,10 @@ void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr) {
   } else {
     GXSetTevColorIn(st1, GX_CC_ZERO, GX_CC_RASC, tc, GX_CC_CPREV);
   }
-  // an HDR emitter's mixed colour back up by its scale, then clamped (hdrScale)
-  const int hs = hdrScale(e);
+  // an HDR emitter's mixed colour back up by its scale, then clamped (hdrScale); premultiplied, the last stage does
+  // that after the alpha (hdrPremul)
+  const bool premul = hdrPremul(e);
+  const int hs = premul ? 1 : hdrScale(e);
   GXSetTevColorOp(st1, GX_TEV_ADD, GX_TB_ZERO, hs == 4 ? GX_CS_SCALE_4 : hs == 2 ? GX_CS_SCALE_2 : GX_CS_SCALE_1,
                   GX_TRUE, GX_TEVPREV);
   if (am == 1 || am == 3) {
@@ -2292,7 +2647,7 @@ void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr) {
 
   // blend (0 alpha, 1 add, 2 subtract, 3 multiply, 4 screen), depth (tested; written only when not blended)
   const GXCompare depthFn = GXCompare(e.depthFunc);
-  if (!e.blend) {
+  if (!blended(e)) {
     GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
     GXSetAlphaCompare(e.alphaTest ? GXCompare(e.alphaFunc) : GX_ALWAYS,
                       u8(std::clamp(e.alphaRef, 0.0f, 1.0f) * 255.0f), GX_AOP_AND, GX_ALWAYS, 0);
@@ -2312,7 +2667,7 @@ void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr) {
       GXSetBlendMode(GX_BM_BLEND, GX_BL_INVDSTCLR, GX_BL_ONE, GX_LO_CLEAR);
       break;
     default:
-      GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+      GXSetBlendMode(GX_BM_BLEND, premul ? GX_BL_ONE : GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
       break;
     }
     if (e.alphaTest) {
@@ -2321,7 +2676,8 @@ void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr) {
     } else {
       GXSetAlphaCompare(GX_GREATER, 0, GX_AOP_AND, GX_ALWAYS, 0);
     }
-    GXSetZMode(e.depthTest ? GX_TRUE : GX_FALSE, depthFn, GX_FALSE);
+    // (written only by an emitter without byte 0x898 that asks for it, as when those drew opaque)
+    GXSetZMode(e.depthTest ? GX_TRUE : GX_FALSE, depthFn, !e.target1 && e.depthWrite ? GX_TRUE : GX_FALSE);
   }
   GXSetZCompLoc(GX_FALSE);
   GXSetCullMode(GX_CULL_NONE);
@@ -2552,6 +2908,14 @@ FxTex* haloTex() {
   return &t;
 }
 
+// the pivot value that stands an upright Y quad on its bottom edge: 3 over a remake room (its flames by their own
+// pivots), 2 over the GameCube's rooms, as the remake look has always drawn them there (its candles over their GameCube
+// sconces). $TTYD_REMAKE_FX_PIVOT_BILLY_VAL=<n>: that value in every room
+int billyBottomPivot() {
+  static const int forced = int(envF("TTYD_REMAKE_FX_PIVOT_BILLY_VAL", -1.0f));
+  return forced >= 0 ? forced : portRemake3dRoomActive() ? 3 : 2;
+}
+
 void drawHalo(const FxSet& s, const Inst& in, float (*view)[4]) {
   const Emitter& e = *in.em;
   static const bool haloOn = envF("TTYD_REMAKE_FX_HALO", 1.0f) != 0.0f;
@@ -2583,7 +2947,9 @@ void drawHalo(const FxSet& s, const Inst& in, float (*view)[4]) {
   GXSetZMode(GX_TRUE, GX_LEQUAL, GX_FALSE);
   GXSetCullMode(GX_CULL_NONE);
   const float right[3] = {view[0][0], view[0][1], view[0][2]}, up[3] = {view[1][0], view[1][1], view[1][2]};
-  const bool lifted = e.pivot == 2 && e.shape == kBillY; // (a flame standing on its bottom edge: drawInst's lift)
+  // (a flame standing on its bottom edge: drawInst's lift)
+  static const bool liftBillY = envF("TTYD_REMAKE_FX_PIVOT_BILLY", 1.0f) != 0.0f;
+  const bool lifted = liftBillY && e.pivot == billyBottomPivot() && e.shape == kBillY;
   const size_t n = std::min<size_t>(in.ps.size(), 4000);
   GXBegin(GX_QUADS, GX_VTXFMT7, u16(n * 4));
   for (size_t i = 0; i < n; i++) {
@@ -2620,6 +2986,19 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
   if (!e.draw || in.ps.empty()) {
     return;
   }
+  // the eye in the particles' space (the camera offset's: -R^T t of the positions' view)
+  float eye[3] = {0.0f, 0.0f, 0.0f};
+  const bool eyeOk = posView != nullptr;
+  if (eyeOk) {
+    for (int c = 0; c < 3; c++) {
+      eye[c] = -(posView[0][c] * posView[0][3] + posView[1][c] * posView[1][3] + posView[2][c] * posView[2][3]);
+    }
+  }
+  // (the fake-shadow path writes only the baked shadow of the G-buffer under it, which ours has not: nothing drawn.
+  // REMAKE_GAP(11.2): that darkening of effect-mask surfaces; no shipped emitter uses the path)
+  if (pathClass(e.path) == kPathFakeShadow) {
+    return;
+  }
   const rfx3d::Mesh* mesh = e.meshId != 0 ? meshFor(*s.file, e.meshId) : nullptr;
   if (e.meshId != 0 && mesh == nullptr) {
     return;
@@ -2636,6 +3015,24 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
   gxSetup(e, tex, tex1);
   const bool tex2On = tex1 != nullptr;
   const int hs = e.distort ? 1 : hdrScale(e); // (a distortion draws the screen copy, not its colours)
+  const bool toned = toneRouted(e);
+  const float emit = toned ? deferredEmission(e) : 1.0f;
+  // a glowing deferred particle marks the frame as a glowing surface does (its glow level in the frame's alpha),
+  // then the camera's alpha writes go back (the 3D cameras 4, 5 and 7 draw with them off)
+  struct GlowMark {
+    int cam = -1;
+    ~GlowMark() {
+      if (cam >= 0) {
+        GXSetDstAlpha(GX_DISABLE, 0);
+        GXSetAlphaUpdate(cam == 4 || cam == 5 || cam == 7 ? GX_FALSE : GX_TRUE);
+      }
+    }
+  } glowMark;
+  if (const int lv = toned ? deferredGlowLevel(e) : 0; lv > 0) {
+    GXSetAlphaUpdate(GX_TRUE);
+    GXSetDstAlpha(GX_ENABLE, portRoomLightGlowLevelAlpha(lv));
+    glowMark.cam = s.cam;
+  }
   // the rest of a warp emitter's alpha scale (warpAlpha; not on the subtract alpha modes 1 and 3, which gxSetup
   // leaves at x 1)
   const float waRest = e.alphaMode == 1 || e.alphaMode == 3 ? 1.0f : warpAlphaRest(e);
@@ -2658,6 +3055,27 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
     return;
   }
   const bool warpOn = e.warp && gxWarp(*s.file, e, tex);
+  // a warp's mask (Emitter::mask): a third coordinate (the mesh's own UV, scrolled by slot 2's rate), the mask on
+  // map 3, one more stage: alpha x the mask's (linear) red, the colour as it is
+  FxTex* maskTex = warpOn && e.mask && mesh != nullptr ? texFor(*s.file, e, false, 'm', 2) : nullptr;
+  if (maskTex != nullptr) {
+    GXSetVtxDesc(GX_VA_TEX2, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT7, GX_VA_TEX2, GX_TEX_ST, GX_F32, 0);
+    GXSetNumTexGens(3);
+    GXSetTexCoordGen(GX_TEXCOORD2, GX_TG_MTX2x4, GX_TG_TEX2, GX_IDENTITY);
+    GXLoadTexObj(&maskTex->obj, GX_TEXMAP3);
+    GXSetNumTevStages(3);
+    GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD2, GX_TEXMAP3, GX_COLOR_NULL);
+    GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_CPREV);
+    GXSetTevAlphaIn(GX_TEVSTAGE2, GX_CA_ZERO, GX_CA_APREV, GX_CA_TEXA, GX_CA_ZERO);
+    GXSetTevColorOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+    GXSetTevAlphaOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+    GXSetTevDirect(GX_TEVSTAGE2);
+    GXSetTevSwapMode(GX_TEVSTAGE2, GX_TEV_SWAP0, GX_TEV_SWAP0);
+  }
+  if (hdrPremul(e)) { // (after the texture stages and the warp's mask)
+    gxPremul(e, (tex2On ? 4 : 2) + (maskTex != nullptr ? 1 : 0));
+  }
   struct DistortEnd {
     bool on;
     ~DistortEnd() {
@@ -2669,14 +3087,62 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
   // the camera's axes in the world (rows of the view's rotation)
   const float right[3] = {view[0][0], view[0][1], view[0][2]}, up[3] = {view[1][0], view[1][1], view[1][2]},
               back[3] = {view[2][0], view[2][1], view[2][2]};
-  const float fade = s.stopped && stopFade() > 0.0f ? std::clamp(1.0f - (s.time - s.stopTime) / stopFade(), 0.0f, 1.0f)
-                                                    : 1.0f;
+  float fade = s.stopped && stopFade() > 0.0f ? std::clamp(1.0f - (s.time - s.stopTime) / stopFade(), 0.0f, 1.0f)
+                                              : 1.0f;
+  if (dryIceTimed(s.name)) { // (in over its first 50 frames, out over 50 once stopped: dryIceTimed)
+    fade = std::clamp(s.time / kDryFade, 0.0f, 1.0f) *
+           (s.stopped ? std::clamp(1.0f - (s.time - s.stopTime) / kDryFade, 0.0f, 1.0f) : 1.0f);
+  }
   const size_t n = std::min<size_t>(in.ps.size(), mesh != nullptr ? 2000 : 16000);
   const bool batched = mesh == nullptr && e.stripe == 0; // all quads in one begin; meshes and stripes each their own
   const float gain = setGain(s.name); // (our HDR stand-in, setGain)
+  // the room light pass multiplies every pixel of the 3D scene by the light's headroom (rset::headroom: the lit draws
+  // went to GX at 1/h of their light), the effects drawn into it before the pass too: an effect took x h on top of its
+  // own colour (tou_02's added floor beams at 1.5 x). So its colours go in at 1/h, as the unlit shapes' do. Not a
+  // multiply (blend 3: the frame times it, already at 1/h). $TTYD_REMAKE_FX_HEADROOM=0: x 1, as before
+  static const bool headroomOn = envF("TTYD_REMAKE_FX_HEADROOM", 1.0f) != 0.0f;
+  const float hrDiv = headroomOn && s.cam == 4 && !e.distort && !(blended(e) && e.blendType == 3) &&
+                              rset::headroom() > 1.0f
+                          ? 1.0f / rset::headroom()
+                          : 1.0f;
   if (batched) {
     GXBegin(GX_QUADS, GX_VTXFMT7, u16(n * 4));
   }
+  // meshes and stripes: their particles' primitives in as few begins as fit a draw's 16-bit count, not one begin
+  // (one draw) a particle. The level-up's confetti (a new set every 20 frames while the stat is picked, about nine
+  // standing, each a paper mesh a particle) made thousands of draws a frame and the frame rate fell to almost
+  // nothing. Same vertices in the same order: the picture is unchanged
+  auto vertsOf = [&](const Particle& p) -> size_t {
+    if (e.stripe != 0) {
+      const size_t np = p.hist.size() / 3;
+      return np < 2 ? 0 : (np - 1) * 4;
+    }
+    return mesh != nullptr ? mesh->idx.size() : 0;
+  };
+  size_t partLeft = 0; // vertices the open begin still takes
+  bool partOpen = false;
+  auto partBegin = [&](size_t i) {
+    const size_t v = vertsOf(in.ps[i]);
+    if (v == 0 || partLeft >= v) {
+      partLeft -= v;
+      return;
+    }
+    if (partOpen) {
+      GXEnd();
+    }
+    size_t total = 0;
+    for (size_t j = i; j < n; j++) {
+      const size_t vj = vertsOf(in.ps[j]);
+      if (total + vj > 0xFFFF) {
+        break;
+      }
+      total += vj;
+    }
+    total = std::max(total, v);
+    GXBegin(e.stripe != 0 ? GX_QUADS : GX_TRIANGLES, GX_VTXFMT7, u16(total));
+    partOpen = true;
+    partLeft = total - v;
+  };
   // EP04: the ribbon's points (each live particle's place, half width and colours), joined after the loop
   struct ConnPoint {
     uint32_t seq;
@@ -2708,10 +3174,17 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
     }
     keysAt(e.scale, ts, sk);
     for (int c = 0; c < 3; c++) {
-      c0[c] *= e.colorScale * e.ec0[c] * p.inhColor[c] * gain;
-      c1[c] *= e.colorScale * e.ec1[c];
+      c0[c] *= e.colorScale * e.ec0[c] * p.inhColor[c] * gain * hrDiv;
+      c1[c] *= e.colorScale * e.ec1[c] * hrDiv;
     }
     const float lin0[3] = {c0[0], c0[1], c0[2]}; // (a lit mesh lights it before the display curve)
+    if (toned) { // the HDR frame's exposure (toneRouted), then as any emitter: the ramp mixed per pixel
+      const float ex = rset::exposure() * emit; // (a deferred particle's emission over its colour: deferredEmission)
+      for (int c = 0; c < 3; c++) {
+        c0[c] *= ex;
+        c1[c] *= ex;
+      }
+    }
     if (hs > 1) { // HDR: linear, down by the combiner's scale (hdrScale)
       for (int c = 0; c < 3; c++) {
         c0[c] /= float(hs);
@@ -2736,6 +3209,43 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
       FLOG("draw %s t%.0f #%zu/%zu age %.0f at %.0f %.0f %.0f half %.1f %.1f rgba %d %d %d %d atest %d f%d ref %.2f",
            e.name.c_str(), in.time, i, n, p.age, p.pos[0], p.pos[1], p.pos[2], sx, sy, k0.r, k0.g, k0.b, k0.a,
            e.alphaTest ? 1 : 0, e.alphaFunc, e.alphaRef);
+    }
+    // once a room, each added emitter as first drawn (its preset byte at 0x89e, the blend taken, its alpha and colour
+    // as read and as sent, the exposure, headroom and TEV scale on it, a mesh's alpha source and vertex colour range).
+    // $TTYD_REMAKE_FX_BLEND_LOG=0: none; =2: every emitter, not only the added ones
+    if (static const int blendLog = int(envF("TTYD_REMAKE_FX_BLEND_LOG", 1.0f));
+        i == 0 && blendLog > 0 && (blendLog >= 2 || e.blendType == 1) && rprm::room().ok) {
+      static std::string logRoom;
+      static std::set<std::string> logged;
+      if (logRoom != rprm::room().name) {
+        logRoom = rprm::room().name;
+        logged.clear();
+      }
+      if (logged.insert(s.name + "|" + e.name).second) {
+        static const char* const kBlendName[] = {"alpha", "add", "subtract", "multiply", "screen"};
+        const char* bn = !blended(e)                                ? "none"
+                         : e.blendType >= 1 && e.blendType <= 4      ? kBlendName[e.blendType]
+                         : hdrPremul(e)                              ? "alpha, premultiplied"
+                                                                     : "alpha";
+        int lo[4] = {255, 255, 255, 255}, hi[4] = {};
+        if (mesh != nullptr) {
+          for (size_t q = 0; q + 3 < mesh->clr.size(); q += 4) {
+            for (int c = 0; c < 4; c++) {
+              lo[c] = std::min<int>(lo[c], mesh->clr[q + c]);
+              hi[c] = std::max<int>(hi[c], mesh->clr[q + c]);
+            }
+          }
+        }
+        FLOG("blend %s: %s/%s path %u preset %d (on %d, target1 %d) as %s; alpha %.3f (key %.3f x %.3f), colour %.3f "
+             "%.3f %.3f (scale %.2f), exposure %.3f, headroom 1/%.2f, tev x%d, sent %d %d %d %d; mesh %d alpha src "
+             "tex %d prim %d, vertex rgba %d..%d %d..%d %d..%d %d..%d; slices %d",
+             logRoom.c_str(), s.name.c_str(), e.name.c_str(), e.path, e.blendType, blended(e) ? 1 : 0, e.target1 ? 1 : 0,
+             bn, a0[0] * e.ec0[3], a0[0], e.ec0[3], lin0[0] / std::max(hrDiv * gain, 1e-6f),
+             lin0[1] / std::max(hrDiv * gain, 1e-6f), lin0[2] / std::max(hrDiv * gain, 1e-6f), e.colorScale,
+             toned ? rset::exposure() * emit : 1.0f, 1.0f / hrDiv, hs, k0.r, k0.g, k0.b, k0.a, mesh != nullptr ? 1 : 0,
+             e.alpha0In, e.alphaPrimIn, mesh != nullptr && !mesh->clr.empty() ? lo[0] : -1, hi[0], lo[1], hi[1], lo[2],
+             hi[2], lo[3], hi[3], sSlices);
+      }
     }
     // the texture cell and its animation
     const int cell = std::max(0, cellOf(e, p, t));
@@ -2816,6 +3326,9 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
         uv1Of(s01, t01, uu, vv);
         GXTexCoord2f32(uu, vv);
       }
+      if (maskTex != nullptr) {
+        GXTexCoord2f32(s01 - e.maskScroll[0] * p.age, t01 - e.maskScroll[1] * p.age);
+      }
     };
     if (e.stripe == 4) {
       conn.push_back({p.seq, {p.pos[0], p.pos[1], p.pos[2]}, sx, k0, k1});
@@ -2834,7 +3347,7 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
       // ribbon and the solid middle filled it: hard-edged translucent rectangles (r60_fx9ab). A guess from the
       // texture's shape until a capture agrees; $TTYD_REMAKE_FX_STRIPE_V=0: u along the ribbon, as before
       static const bool stripeV = envF("TTYD_REMAKE_FX_STRIPE_V", 1.0f) != 0.0f;
-      GXBegin(GX_QUADS, GX_VTXFMT7, u16((np - 1) * 4));
+      partBegin(i);
       auto edge = [&](size_t k, float side[3]) {
         const float* a = &p.hist[(k > 0 ? k - 1 : k) * 3];
         const float* b = &p.hist[(k + 1 < np ? k + 1 : k) * 3];
@@ -2870,7 +3383,6 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
           }
         }
       }
-      GXEnd();
       continue;
     }
     if (mesh != nullptr) {
@@ -2908,7 +3420,12 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
       // a normal goes through the mesh's scale inverted (a shaft stretched along one axis keeps its walls' normals
       // square to the walls): drawn with the scale itself, a tall thin shaft's side walls turned toward the eye
       const float isx = sx != 0.0f ? 1.0f / sx : 0.0f, isy = sy != 0.0f ? 1.0f / sy : 0.0f, isz = sz != 0.0f ? 1.0f / sz : 0.0f;
-      GXBegin(GX_TRIANGLES, GX_VTXFMT7, u16(ni));
+      // the primitive's alpha from its red (Emitter::alphaPrimIn 2, as a texture slot's source 2 reads its red): its
+      // own alpha channel was taken, so the shafts' fade along the primitive never reached the draw.
+      // $TTYD_REMAKE_FX_PRIM_RED=0: its alpha channel, as before
+      static const bool primRedOn = envF("TTYD_REMAKE_FX_PRIM_RED", 1.0f) != 0.0f;
+      const int primA = primRedOn && e.alphaPrimIn == kAlphaFromRed ? 0 : 3;
+      partBegin(i);
       for (size_t k = 0; k < ni; k++) {
         const size_t v = mesh->idx[k];
         const float* q = &mesh->pos[v * 3];
@@ -2939,7 +3456,11 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
           const float f = std::min(1.0f, std::fabs(wn[0] * toEye[0] + wn[1] * toEye[1] + wn[2] * toEye[2]) / kEdgeWidth);
           // the faces the fade dims gave a share of the shaft's light: the faces seen through it carry that share
           // back (kInnerGlow, ours: jin_00's shafts as bright as before the fade), clamped at full alpha below
-          edge = f * f * (3.0f - 2.0f * f) * kInnerGlow;
+          // (in a lit remake room the emitter's own alpha is the most it shows, as the remake draws it: tou_02's
+          // floor beams at 0.64, lifted to full by the glow they stood near opaque. $TTYD_REMAKE_FX_OWN_ALPHA=0: the
+          // glow there too)
+          static const bool ownAlpha = envF("TTYD_REMAKE_FX_OWN_ALPHA", 1.0f) != 0.0f;
+          edge = f * f * (3.0f - 2.0f * f) * (ownAlpha && toned ? 1.0f : kInnerGlow);
         }
         if (litPath) {
           float lc[3];
@@ -2949,20 +3470,19 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
           toDisplay(lc);
           const uint8_t* m = vc ? &mesh->clr[v * 4] : nullptr;
           const float mr = m ? m[0] / 255.0f : 1.0f, mg = m ? m[1] / 255.0f : 1.0f, mb = m ? m[2] / 255.0f : 1.0f;
-          const float ma = m ? m[3] / 255.0f : 1.0f;
+          const float ma = m ? m[primA] / 255.0f : 1.0f;
           GXColor4u8(u8(std::min(1.0f, lc[0] * mr) * 255.0f), u8(std::min(1.0f, lc[1] * mg) * 255.0f),
                      u8(std::min(1.0f, lc[2] * mb) * 255.0f), u8(float(k0.a) * ma));
         } else if (vc) {
           const uint8_t* m = &mesh->clr[v * 4];
           GXColor4u8(u8(k0.r * m[0] / 255 * lit), u8(k0.g * m[1] / 255 * lit), u8(k0.b * m[2] / 255 * lit),
-                     u8(std::min(255.0f, k0.a * m[3] / 255 * edge)));
+                     u8(std::min(255.0f, k0.a * m[primA] / 255 * edge)));
         } else {
           GXColor4u8(u8(k0.r * lit), u8(k0.g * lit), u8(k0.b * lit), u8(std::min(255.0f, k0.a * edge)));
         }
         GXColor4u8(k1.r, k1.g, k1.b, k1.a);
         texOut(mesh->uv[v * 2], mesh->uv[v * 2 + 1]);
       }
-      GXEnd();
       continue;
     }
     static const float kCorner[4][2] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}};
@@ -2973,22 +3493,72 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
     // child) must overlap, and lifted, the copy rose half its size off the icon and every status's 146-unit Light
     // glare sat 73 units above its unit (fx #7's pivot census, fx7/piv.py). $TTYD_REMAKE_FX_PIVOT_ALL=1: every shape
     static const bool pivotAll = envOn("TTYD_REMAKE_FX_PIVOT_ALL");
-    // the upright Y billboards too (shape 2 with pivot 2: the las candles' Fire/Core/Glow, Sweet Treat's heart and flower
-    // tops, the sparkles): centred, the candle's flame stood half its height down over its sconce, where the
-    // GameCube flame stands above it (r66_fx17 las02). The status icons (shape 0) stay centred.
-    // $TTYD_REMAKE_FX_PIVOT_BILLY=0: centred, as before
+    // the upright Y billboards too, but by their own pivot value: for these 3 is the bottom (the torches' and the
+    // bubble fires' Fire, Core and Glow, whose own offset lifts the flame's base off the locator, and the Fire_Under /
+    // Fire_Top pairs) and 2 the middle (the las candles' Fire/Core/Glow sit at 0 or -0.2 on the prop's flame locator
+    // so the flame's middle is the wick, the heart and flower stacks 2 and 4 apart, the dust, the sparkles). Raised on
+    // 2 like the polygons, every candle's flame floated a flame's height over its wick (las_29), and jin_04's dust
+    // rose as far again. The status icons (shape 0) stay centred.
+    // REMAKE_GAP(11.2): the pivot byte's values are read off these emitters (3 only on flames with a base offset),
+    // not from the particle shader's own pivot table.
+    // $TTYD_REMAKE_FX_PIVOT_BILLY=0: centred; $TTYD_REMAKE_FX_PIVOT_BILLY_VAL=<n>: the pivot value that lifts them
+    // (2: the first try, which lifted the candles)
     static const bool liftBillY = envF("TTYD_REMAKE_FX_PIVOT_BILLY", 1.0f) != 0.0f;
-    const float lift =
-        e.pivot == pivotBottom && (pivotAll || e.shape == kPolyXY || (liftBillY && e.shape == kBillY)) ? 1.0f : 0.0f;
+    const int billyBottom = billyBottomPivot();
+    float lift = ((e.pivot == pivotBottom && (pivotAll || e.shape == kPolyXY)) ||
+                  (liftBillY && e.shape == kBillY && e.pivot == billyBottom))
+                     ? 1.0f
+                     : 0.0f;
+    // over a remake room the pivot is the emitter's own (0xD0 / 0xD4: the candles' Fire 0.4 stands it 0.2 of its
+    // height up), and the camera offset moves it toward the eye; the GameCube's rooms keep the byte's lift as before.
+    // $TTYD_REMAKE_FX_PIVOT_OWN=0: the byte's lift in remake rooms too
+    static const bool ownPivot = envF("TTYD_REMAKE_FX_PIVOT_OWN", 1.0f) != 0.0f;
+    const bool own = ownPivot && portRemake3dRoomActive() != 0;
+    float pivX = 0.0f, at[3] = {p.pos[0], p.pos[1], p.pos[2]}, ksz = 1.0f;
+    if (own) {
+      lift = e.pivotXY[1];
+      pivX = e.pivotXY[0];
+      if (e.pivot != 2 && e.camOffset != 0.0f && eyeOk) {
+        float to[3] = {eye[0] - at[0], eye[1] - at[1], eye[2] - at[2]};
+        const float dist = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+        if (dist > 1e-3f) {
+          const float nd = std::max(dist - e.camOffset * s.scale, 1e-3f);
+          for (int c = 0; c < 3; c++) {
+            at[c] += to[c] / dist * (dist - nd);
+          }
+          // (modes 0 and 3 keep the screen size: 0 moves only the depth, which a quad scaled by the distances matches
+          // on screen; 1 really comes nearer)
+          ksz = e.pivot == 1 ? 1.0f : nd / dist;
+        }
+      }
+    }
+    // (diagnosis: once an emitter, an upright flame's quad against its set's place: the particle's rise off the set
+    // (the emitter's offset and its motion so far), its half height, and so where its foot and middle stand over the
+    // set's place: a flame over a candle's wick should stand on it. $TTYD_REMAKE_FX_LIFT_LOG=0: none)
+    if (e.shape == kBillY) {
+      static const bool liftLogOff = envF("TTYD_REMAKE_FX_LIFT_LOG", 1.0f) == 0.0f;
+      static std::set<std::string> liftLogged;
+      if (!liftLogOff && liftLogged.size() < 256 && liftLogged.insert(e.name).second) {
+        const float rise = p.pos[1] - s.origin[1];
+        FLOG("upright quad %s: %s, %.2f over its set's place (x %.2f z %.2f off), half height %.2f: foot %+.2f, middle "
+             "%+.2f",
+             e.name.c_str(), lift > 0.0f ? "lifted onto its foot" : "centred", rise, p.pos[0] - s.origin[0],
+             p.pos[2] - s.origin[2], std::fabs(ay[1] * sy), rise + std::fabs(ay[1] * sy) * (lift - 1.0f),
+             rise + std::fabs(ay[1] * sy) * lift);
+      }
+    }
     for (int k = 0; k < 4; k++) {
       const float cx = kCorner[k][0], cy = kCorner[k][1];
-      const float ly = cy + lift;
-      GXPosition3f32(p.pos[0] + ax[0] * sx * cx + ay[0] * sy * ly, p.pos[1] + ax[1] * sx * cx + ay[1] * sy * ly,
-                     p.pos[2] + ax[2] * sx * cx + ay[2] * sy * ly);
+      const float lx = (cx + pivX) * ksz, ly = (cy + lift) * ksz;
+      GXPosition3f32(at[0] + ax[0] * sx * lx + ay[0] * sy * ly, at[1] + ax[1] * sx * lx + ay[1] * sy * ly,
+                     at[2] + ax[2] * sx * lx + ay[2] * sy * ly);
       GXColor4u8(k0.r, k0.g, k0.b, k0.a);
       GXColor4u8(k1.r, k1.g, k1.b, k1.a);
       texOut(cx * 0.5f + 0.5f, 0.5f - cy * 0.5f);
     }
+  }
+  if (partOpen) {
+    GXEnd();
   }
   if (e.stripe == 4 && !conn.empty()) {
     // the connection stripe: oldest particle to newest, facing the camera, each point as wide as its particle; a
@@ -3097,10 +3667,18 @@ int qualityTier() {
 }
 
 // the record's turn: the room's yaw (its fit), then the record's own x, y, z (the emitters' order)
+// (on a placed object's joint: the joint's turn in the world, which holds the room's and the object's, then the
+// record's own; $TTYD_REMAKE_FX_JOINTTURN=0: the room's yaw alone, as before)
 M3 recRot(const rfx3d::RoomFx& f) {
   const float k = 3.14159265f / 180.0f;
   const float yaw[3] = {0.0f, f.yaw * k, 0.0f};
   const float own[3] = {f.rot[0] * k, f.rot[1] * k, f.rot[2] * k};
+  static const bool jointTurnOff = envF("TTYD_REMAKE_FX_JOINTTURN", 1.0f) == 0.0f;
+  if (f.onJoint && !jointTurnOff) {
+    M3 j;
+    std::copy(f.turn, f.turn + 9, j.begin());
+    return m3Mul(j, m3Euler(own));
+  }
   return m3Mul(m3Euler(yaw), m3Euler(own));
 }
 
@@ -3278,10 +3856,23 @@ bool ambientStart(int i) {
   return true;
 }
 
+void moveSet(FxSet& s, float x, float y, float z); // (below)
+
 // once a field frame: the records start and stop by their gates (every half second), and a set that both a GameCube
 // effect and the room draw is logged
 void ambientStep() {
   ambientSync();
+  {
+    // (a record on a placed object's joint: its set, ambient or a GameCube effect's, stays on the joint as the object
+    // is drawn now, rfx3d::RoomFx::onJoint)
+    const std::vector<rfx3d::RoomFx>& fx = rfx3d::roomFx();
+    for (auto& s : sSets) {
+      if (!s->stopped && !s->battle && s->rec >= 0 && size_t(s->rec) < fx.size() && fx[size_t(s->rec)].onJoint) {
+        const float* p = fx[size_t(s->rec)].pos;
+        moveSet(*s, p[0], p[1] + s->drop, p[2]);
+      }
+    }
+  }
   const bool on = sAmbOn && ambientMode() != 0;
   if (!on) {
     for (auto& s : sSets) {
@@ -3749,6 +4340,12 @@ int portRemakeFxSpawn(const char* func, int type, int inBattle, const char* area
                e.col0[0], e.col0[1], e.col0[2], e.col0[3], e.colType[2], e.colType[3], e.skip.c_str(), e.rot[0],
                e.rot[1], e.rot[2], e.rotInit[0], e.rotInit[1], e.rotInit[2], e.rotInitRnd[0], e.rotInitRnd[1],
                e.rotInitRnd[2], e.rotType);
+          if (e.lamp.ok) {
+            FLOG("    lamp: kind %u flags %u intensity %.2f colour %.2f %.2f %.2f radii %.2f %.2f cones %.1f %.1f "
+                 "aim %.1f %.1f %.1f path %u",
+                 e.callback, e.lamp.flags, e.lamp.intensity, e.lamp.rgb[0], e.lamp.rgb[1], e.lamp.rgb[2], e.lamp.inner,
+                 e.lamp.outer, e.lamp.coneIn, e.lamp.coneOut, e.lamp.aim[0], e.lamp.aim[1], e.lamp.aim[2], e.path);
+          }
         }
       }
     }
@@ -4049,6 +4646,119 @@ int portRemakeFxCamOf(unsigned id) {
 namespace {
 float sProjX = 0.0f, sProjY = 0.0f; // the drawing camera's projection scale (portRemakeFxProj)
 bool sTickBattle = false;           // the last tick's scene (the lights give that scene's sets)
+
+// the effects' lamps (Emitter::lamp) this frame, into the room's lamp list (rlamp::effectLamps): an emitter whose
+// callback is 1 or 2 makes one point or spot at the emitter's place, 4 or 5 one on each live particle, named
+// "emt.<set>.<n>" (n from 1 for the emitter's own, the particle's emission number + 1 for a particle's). Only sets of
+// the scene running (a battle's or the field's: the topmost), drawn in the world and shown, and only while the
+// emitter still has particles or will emit. Flag bit 0: the radii (and a spot's cones) follow the scale (the set's,
+// times the particle's at its age), each at least 1 remake unit; bit 1: the colour times the particle's; bit 2: the
+// brightness times the particle's alpha (a particle's) or the set's fade (an emitter's). A spot's beam: local -z
+// after its aim (x, then y, then z) through the emitter's turn, or the particle's own.
+// REMAKE_GAP(3.1): the aim's order of turns is the likely one, not a settled one; a point's shadow (bit 3, no shipped
+// emitter sets it) is not drawn; a set's scale stands for the emitter matrix's axis lengths; at most kMaxFxLamps
+// (ours) a frame, the first found. $TTYD_REMAKE_FX_LAMPS=0: no effect lamps
+constexpr size_t kMaxFxLamps = 64;
+void effectLampsFeed(bool battle) {
+  static const bool on = envF("TTYD_REMAKE_FX_LAMPS", 1.0f) != 0.0f;
+  std::vector<rlamp::FxLamp> out;
+  if (!on) {
+    rlamp::effectLamps(out);
+    return;
+  }
+  constexpr float kDeg = 3.14159265f / 180.0f;
+  auto beam = [&](const M3& basis, const Emitter::LampAct& l, float dir[3]) {
+    const float r[3] = {l.aim[0] * kDeg, l.aim[1] * kDeg, l.aim[2] * kDeg};
+    const float z[3] = {0, 0, 1};
+    float d[3];
+    m3Apply(m3Mul(basis, m3Euler(r)), z, d);
+    for (int c = 0; c < 3; c++) {
+      dir[c] = -d[c];
+    }
+  };
+  for (const auto& sp : sSets) {
+    const FxSet& s = *sp;
+    if (s.battle != battle || s.offWorld || (s.rec >= 0 && !rfx3d::roomFxShown(size_t(s.rec)))) {
+      continue;
+    }
+    const float fade = s.stopped && stopFade() > 0.0f ? std::clamp(1.0f - (s.time - s.stopTime) / stopFade(), 0.0f, 1.0f)
+                                                      : 1.0f;
+    for (size_t ii = 0; ii < s.insts.size() && out.size() < kMaxFxLamps; ii++) {
+      const Inst& in = s.insts[ii];
+      const Emitter& e = *in.em;
+      const uint32_t kind = e.callback;
+      if (!e.lamp.ok || (kind != 1 && kind != 2 && kind != 4 && kind != 5)) {
+        continue;
+      }
+      const Emitter::LampAct& l = e.lamp;
+      const bool spot = kind == 2 || kind == 5;
+      const bool emitting = in.parent < 0 && !s.stopped &&
+                            (!e.oneTime || in.time < float(std::max(0, e.start) + std::max(1, e.duration)));
+      char nm[160];
+      if (kind == 1 || kind == 2) {
+        if (in.ps.empty() && !emitting) {
+          continue; // (the emitter is done)
+        }
+        rlamp::FxLamp f;
+        std::snprintf(nm, sizeof nm, "emt.%s.1@%u/%zu", s.name.c_str(), s.id, ii);
+        f.name = nm;
+        f.spot = spot;
+        const float* base = s.origin;
+        for (int c = 0; c < 3; c++) {
+          f.pos[c] = base[c] + in.at[c] * s.scale;
+          f.rgb[c] = l.rgb[c];
+        }
+        const float k = l.flags & 1u ? s.scale : unitScale(); // (bit 0: with the set's scale)
+        f.inner = std::max(l.inner * k, unitScale());
+        f.outer = std::max(l.outer * k, unitScale());
+        f.coneIn = l.coneIn;
+        f.coneOut = l.coneOut;
+        f.intensity = l.intensity * (l.flags & 4u ? fade * std::clamp(s.alpha, 0.0f, 1.0f) : 1.0f);
+        if (spot) {
+          beam(in.rot, l, f.dir);
+        }
+        out.push_back(std::move(f));
+        continue;
+      }
+      for (const Particle& p : in.ps) {
+        if (out.size() >= kMaxFxLamps) {
+          break;
+        }
+        const float t = e.infinite ? 0.5f : std::clamp(p.age / p.life, 0.0f, 1.0f);
+        rlamp::FxLamp f;
+        std::snprintf(nm, sizeof nm, "emt.%s.%u@%u/%zu", s.name.c_str(), p.seq + 1, s.id, ii);
+        f.name = nm;
+        f.spot = spot;
+        std::copy(p.pos, p.pos + 3, f.pos);
+        float sk[3];
+        keysAt(e.scale, t, sk);
+        const float ps = std::fabs(p.scale[0] * sk[0] * p.inhScale); // (the particle's scale, x)
+        const float k = l.flags & 1u ? s.scale : unitScale();
+        const float g = l.flags & 1u ? ps : 1.0f;
+        f.inner = std::max(l.inner * g, 1.0f) * k;
+        f.outer = std::max(l.outer * g, 1.0f) * k;
+        f.coneIn = l.flags & 1u ? std::min(std::max(l.coneIn * ps, 1.0f), 179.0f) : l.coneIn;
+        f.coneOut = l.flags & 1u ? std::min(std::max(l.coneOut * ps, 1.0f), 179.0f) : l.coneOut;
+        float c0[3] = {1, 1, 1}, a0[3] = {1, 1, 1};
+        if (l.flags & 2u) {
+          colourOf(e, p, 0, t, c0);
+        }
+        for (int c = 0; c < 3; c++) {
+          f.rgb[c] = l.rgb[c] * (l.flags & 2u ? c0[c] * e.ec0[c] * e.colorScale : 1.0f);
+        }
+        if (l.flags & 4u) {
+          colourOf(e, p, 2, t, a0);
+        }
+        f.intensity = l.intensity * (l.flags & 4u ? std::clamp(a0[0] * e.ec0[3] * p.inhAlpha * fade, 0.0f, 1.0f) : 1.0f);
+        if (spot) {
+          beam(m3Mul(in.rot, m3Euler(p.rot)), l, f.dir);
+        }
+        out.push_back(std::move(f));
+      }
+    }
+  }
+  rlamp::effectLamps(out);
+}
 }
 
 void portRemakeFxProj(float sx, float sy) {
@@ -4075,6 +4785,10 @@ int portRemakeFxTick(const char* area, int inBattle, unsigned* ids, float* centr
   if (inBattle == 0) {
     ambientStep(); // (the room's own effects: they wait in a battle, as the field's do)
   }
+  struct LampsOut { // (the effect lamps of what is left after the step, however the tick ends)
+    bool battle;
+    ~LampsOut() { effectLampsFeed(battle); }
+  } lampsOut{inBattle != 0};
   if (sSets.empty()) {
     return 0;
   }
@@ -4187,7 +4901,7 @@ void portRemakeFxDraw(unsigned id, float (*view)[4]) {
       }
       if (n > 1) {
         // (once a number: its digits' animations found, or the star draws its blank face: the digits' names are
-        // part keys, "_Num", which the names only answer from remake_names_pc.c's addParts)
+        // part keys, "#hc94a8c42c0479d46", which the names only answer from remake_names_pc.c's addParts)
         static std::vector<int> sLogged;
         if (std::find(sLogged.begin(), sLogged.end(), s->number) == sLogged.end() && sLogged.size() < 64) {
           sLogged.push_back(s->number);
@@ -4197,7 +4911,7 @@ void portRemakeFxDraw(unsigned id, float (*view)[4]) {
           }
           std::printf("[remake fx] number %d: %d of %d digit animations found%s\n", s->number, found, n - 1,
                       found == n - 1 ? "" : " (MISSING: the digits draw blank)");
-          std::fflush(stdout);
+          portLogFlushSoon();
         }
       }
       float place[3][4];
@@ -4223,11 +4937,26 @@ void portRemakeFxDraw(unsigned id, float (*view)[4]) {
     const bool soft = !softOff && portRemakeRoomLight() == 0 && portRemake3dLightWanted() != 0;
     const float setDepth = -(view[2][0] * s->origin[0] + view[2][1] * s->origin[1] + view[2][2] * s->origin[2] +
                              view[2][3]);
+    // the emitters by their paths' priority (pathPriority: the deferred ones, then forward before the translucent
+    // models, then forward, then after the tone curve), the set's own order within one priority.
+    // $TTYD_REMAKE_FX_PATHORDER=0: the set's order alone, as before
+    static const bool pathOrder = envF("TTYD_REMAKE_FX_PATHORDER", 1.0f) != 0.0f;
+    std::vector<const Inst*> order;
+    order.reserve(s->insts.size());
     for (const Inst& in : s->insts) {
+      order.push_back(&in);
+    }
+    if (pathOrder) {
+      std::stable_sort(order.begin(), order.end(), [](const Inst* a, const Inst* b) {
+        return pathPriority(a->em->path) < pathPriority(b->em->path);
+      });
+    }
+    for (const Inst* inp : order) {
+      const Inst& in = *inp;
       const Emitter& e = *in.em;
       static const bool meshSoftOn = envF("TTYD_REMAKE_FX_MESH_SOFT", 1.0f) != 0.0f;
       const bool meshSoft = meshSoftOn && seeThroughMesh(e);
-      const bool sliced = soft && setDepth > 60.0f && e.blend && e.depthTest && !e.distort && !e.warp &&
+      const bool sliced = soft && setDepth > 60.0f && blended(e) && e.depthTest && !e.distort && !e.warp &&
                           (e.meshId == 0 || meshSoft) && (e.blendType == 0 || e.blendType == 1) &&
                           e.alphaMode != 1 && e.alphaMode != 3;
       if (!sliced) {
@@ -4261,3 +4990,32 @@ void portRemakeFxDraw(unsigned id, float (*view)[4]) {
 }
 
 } // extern "C"
+
+namespace rfx3d {
+std::string dumpEmitters() {
+  std::string o;
+  std::set<std::string> seen;
+  char b[512];
+  for (const auto& sp : sSets) {
+    const FxSet& s = *sp;
+    if (s.file == nullptr) {
+      continue;
+    }
+    const auto it = s.file->sets.find(s.name);
+    if (it == s.file->sets.end() || !seen.insert(s.file->name + "/" + s.name).second) {
+      continue;
+    }
+    for (const Emitter& e : it->second) {
+      std::snprintf(b, sizeof b,
+                    "%s{\"file\": \"%s\", \"set\": \"%s\", \"emitter\": \"%s\", \"path\": %u, \"drawn\": %d, "
+                    "\"blend_on\": %d, \"blend_target1\": %d, \"blend_preset\": %d, \"depth_test\": %d, \"depth_write\": %d, "
+                    "\"color_scale\": %.6g, \"alpha_src0\": %d, \"alpha_src1\": %d, \"offset_mode\": %d, \"offset\": %.6g, \"pivot\": [%.6g, %.6g]}",
+                    o.empty() ? "" : ", ", s.file->name.c_str(), s.name.c_str(), e.name.c_str(), e.path,
+                    e.draw ? 1 : 0, blended(e) ? 1 : 0, blendsTarget1(e) ? 1 : 0, e.blendType, e.depthTest ? 1 : 0,
+                    e.depthWrite ? 1 : 0, e.colorScale, e.alpha0In, e.alpha1In, e.pivot, e.camOffset, e.pivotXY[0], e.pivotXY[1]);
+      o += b;
+    }
+  }
+  return o;
+}
+} // namespace rfx3d

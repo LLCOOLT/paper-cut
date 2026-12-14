@@ -37,6 +37,15 @@ bool keep() {
   return true;
 }
 
+// a face one stands on: |normal.y| >= 0.559, the remake's foot rule (with its minimum slope)
+constexpr float kFloorNy = 0.559f;
+inline bool floorFace(const float* a, const float* b, const float* c) {
+  const float e0[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e1[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+  const float n[3] = {e0[1] * e1[2] - e0[2] * e1[1], e0[2] * e1[0] - e0[0] * e1[2], e0[0] * e1[1] - e0[1] * e1[0]};
+  const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+  return len > 1e-9f && std::fabs(n[1]) >= kFloorNy * len;
+}
+
 bool on() {
   static const bool v = [] {
     const char* e = std::getenv("TTYD_REMAKE_FEETLOG");
@@ -172,6 +181,26 @@ void feetForget() {
 }
 } // namespace
 
+// every triangle of the room model as drawn now (posed, skinned shapes through the bind pose, the bones shown this
+// frame), in GameCube world space, as the probe reads the room: the stairs fit's feet faces (remake_autofit.inc
+// faceAt reads the same surfaces the probe measures). The number of triangles; 0 when the room isn't placed yet.
+extern "C" size_t portRemake3dFeetRoomFaces(void (*cb)(const float* a, const float* b, const float* c, void* u), void* u) {
+  if (!portRemake3dFeetRoomReady()) {
+    return 0;
+  }
+  Mtx place;
+  if (!PSMTXInverse(sToRemake, place)) {
+    return 0;
+  }
+  size_t n = 0;
+  feetprobe::modelTris(*sRoomModel, sRoomWorld, sRoomPose.vis, place,
+                       [&](const float* a, const float* b, const float* c, const char*, bool, bool, const char*) {
+                         cb(a, b, c, u);
+                         n++;
+                       });
+  return n;
+}
+
 extern "C" {
 
 int portRemake3dFeetRoomReady(void) {
@@ -200,6 +229,11 @@ int portRemake3dFeetFloor(float x, float y, float z, float range, float band, Po
     const float d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
     if (std::fabs(d) < 1e-6f) {
       return; // edge-on (a wall)
+    }
+    // floors only: a face at or over the minimum slope angle is left out of the floor set
+    // (the foot rule's floors have normal.y >= 0.559): jin_04's steep stair side covers read as the floor
+    if (!feetprobe::floorFace(a, b, c)) {
+      return;
     }
     const float l1 = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d;
     const float l2 = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;

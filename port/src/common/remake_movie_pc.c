@@ -27,6 +27,9 @@ void portRemakeMovieStop(void) {
 }
 void portRemakeMovieFrame(void) {
 }
+int portRemakeMovieCoversFrame(void) {
+    return 0;
+}
 void portRemakeMovieMix(short* out, unsigned frames) {
     (void)out;
     (void)frames;

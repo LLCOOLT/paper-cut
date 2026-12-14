@@ -42,6 +42,8 @@ void rtNamesBuildAsync(const char* userDir);
 int rtNamesLoad(const char* userDir);
 /* 1 once the names are known (read from the user folder, or made by the first launch's scan) */
 int rtNamesReady(void);
+/* 1 while a scan for them runs (rtNamesBuildAsync's thread, or rtNamesBuild): a caller that needs them waits */
+int rtNamesBusy(void);
 /* how many keys the tables hold, and how many of them the player's files answered */
 void rtNamesCount(int* keys, int* found);
 

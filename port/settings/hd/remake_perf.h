@@ -46,6 +46,16 @@ bool on(); // $TTYD_REMAKE_PERF=1
 uint64_t memoryLeft();
 bool memoryShort();
 void setMemoryTight();
+// The memory budget (a phone: iOS's own limit for this app, in use + os_proc_available_memory at the start;
+// Android in use + the system's available memory; a computer measuring a phone: $TTYD_MEM_GUARD_LIMIT): the remake
+// rooms keep this app's peak under 60% of the limit. budgetSpare: MB under that line now (INT64_MAX: no limit
+// known). budgetShort: a remake room's load (its mesh, objects, textures and G-buffer maps, about 640 MB on an iPhone
+// at 256) would cross it, so its textures are read at 128 from then on (setMemoryTight); said each remake room in
+// the log and the flight record (budgetSay). Auto's tier is Light when under 1 GB is spare at its first read.
+// $TTYD_REMAKE_BUDGET=0: no budget (as before)
+int64_t budgetSpare();
+bool budgetShort();
+void budgetSay(const char* room);
 
 enum Counter {
   kDraws,       // remake shapes drawn
@@ -65,7 +75,18 @@ void texTime(double us, const char* name);
 void modelTime(double us, const char* name);
 void roomTime(double us, const char* name);
 void setRoom(const char* name);
+// a room light state's load (remake_3d.cpp roomLight: the probes, the set, the lamps), microseconds, and the probe and
+// lamp files it read (0 when they were read ahead)
+void lightTime(double us, unsigned fileReads);
+// a building entry began (the house's door opened: the town blends black): the next frames, 240 frames (2 s at 120 fps), are
+// summed in one "[remakeperf] entry" line: frames, the worst, the frames slower than twice the frames before it, and the
+// new pipelines, texture decodes and model loads in them (each holds a visible frame: on a phone a pipeline is tens of
+// ms; the test pass gates on none). what: "<room> <house>"
+void entryStart(const char* what);
 // once a frame (portRemake3dFrame): the last frame's remake draw time (microseconds)
 void frame(double modelUs, double mapUs);
+// the loads the frame frame() just closed made (textures decoded, models and texture files read), whether or not
+// $TTYD_REMAKE_PERF is on: the room's cover holds while they go on (remake_3d.cpp coverFrame)
+uint64_t lastFrameLoads();
 
 } // namespace rperf

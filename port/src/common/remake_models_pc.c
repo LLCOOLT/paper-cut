@@ -4,6 +4,8 @@
 #include "port/remake_elf.h"
 
 #include <stdio.h>
+#include "port/file_pc.h"
+#include "port/file_write.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -246,7 +248,7 @@ static int readCache(const char* dir, const char* key) {
     FILE* f;
     RtModelEntry* en = NULL;
     snprintf(path, sizeof(path), "%s/%s", dir, CACHE_NAME);
-    if ((f = fopen(path, "rb")) == NULL) {
+    if ((f = portFopen(path, "rb")) == NULL) {
         return 0;
     }
     snprintf(ver, sizeof(ver), "rtmodels %d ", CACHE_VERSION);
@@ -312,7 +314,7 @@ static void writeCache(const char* dir, const char* key) {
     FILE* f;
     int i, k;
     snprintf(path, sizeof(path), "%s/%s", dir, CACHE_NAME);
-    if ((f = fopen(path, "wb")) == NULL) {
+    if ((f = portFileWriteOpen(path, "wb")) == NULL) { /* (to .tmp, renamed over it once whole) */
         return;
     }
     fprintf(f, "rtmodels %d %s\n", CACHE_VERSION, key);
@@ -325,7 +327,7 @@ static void writeCache(const char* dir, const char* key) {
             fprintf(f, "A\t%s\t%d\t%s\t%s\t%s\n", al->state, al->face, al->file, al->from, al->to);
         }
     }
-    fclose(f);
+    portFileWriteClose(f, path); /* (a full disk keeps the old cache) */
 }
 
 int rtModelsLoad(const char* remakeRoot, const char* userDir) {

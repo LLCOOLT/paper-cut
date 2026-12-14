@@ -55,6 +55,10 @@ void portRemakeMovieStop(void);
 /* marioStMain, each game frame: the frame shown chosen, the draw queued; the end, a room change and a scene
  * skip noticed. */
 void portRemakeMovieFrame(void);
+/* camDraw, once a drawn frame: 1 when this frame's movie picture covers the whole frame opaquely (black around
+ * it, no blue keyed out, not fading out), so the cameras under the 2D one can be left undrawn (the opening's
+ * storybook over gor_01); 0 from the frame it no longer does (ended, stopped, fading), the room drawn again. */
+int portRemakeMovieCoversFrame(void);
 /* The mixer (portAudioMixExtra, the audio thread): the movie's sound on top of frames stereo frames at 32 kHz. */
 void portRemakeMovieMix(short* out, unsigned frames);
 

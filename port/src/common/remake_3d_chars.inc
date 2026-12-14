@@ -136,19 +136,6 @@ static const CharRow kRemakeChars[] = {
     REMAKE_CHAR_AS("c_koopa_r_pc", "KPA", nullptr, kAnims_c_koopa, 0.73f, "a_mario"),
     REMAKE_CHAR("c_luigi", "LUG", kAnims_c_luigi, 0.92f),
     REMAKE_CHAR_AS("c_luigi_pc", "LUG", nullptr, kAnims_c_luigi, 1.05f, "a_mario"),
-    // Play as Goombella, Yoshi (his seven colours), Vivian: never from behind (no back model); a name of their own
-    // (the stand-in map's PKR_S_1 ...) through the partner's row. remake_3d.cpp rowCovered: remake only when all of
-    // Mario's animations resolve. No table of their own: remake_3d.cpp pickAnimFor plays, for each of Mario's names,
-    // the partner row's clip for its recipe's "from" (play_as_recipes.inc), read at run time
-    {"c_pkr_pc", REMAKE_PC("#h783f58df611585da"), nullptr, nullptr, 0.0f, 1.3f, kPaper, REMAKE_NO_ANIMS, "c_pkr"},
-    {"c_babyyoshi_pc", REMAKE_PC("YOSB"), nullptr, nullptr, 0.0f, 1.02f, kPaper, REMAKE_NO_ANIMS, "c_babyyoshi"},
-    {"c_babyyoshi2_pc", REMAKE_PC("#h4f708a9b30b8dc2a"), nullptr, nullptr, 0.0f, 1.02f, kPaper, REMAKE_NO_ANIMS, "c_babyyoshi2"},
-    {"c_babyyoshi3_pc", REMAKE_PC("#h4f709a9b30b8f75a"), nullptr, nullptr, 0.0f, 1.02f, kPaper, REMAKE_NO_ANIMS, "c_babyyoshi3"},
-    {"c_babyyoshi4_pc", REMAKE_PC("#h4f708f9b30b8e4a9"), nullptr, nullptr, 0.0f, 1.02f, kPaper, REMAKE_NO_ANIMS, "c_babyyoshi4"},
-    {"c_babyyoshi5_pc", REMAKE_PC("#h4f70889b30b8d8c4"), nullptr, nullptr, 0.0f, 1.02f, kPaper, REMAKE_NO_ANIMS, "c_babyyoshi5"},
-    {"c_babyyoshi6_pc", REMAKE_PC("#hb54dcbb3ca4bda62"), nullptr, nullptr, 0.0f, 1.02f, kPaper, REMAKE_NO_ANIMS, "c_babyyoshi6"},
-    {"c_babyyoshi7_pc", REMAKE_PC("#h4f70879b30b8d711"), nullptr, nullptr, 0.0f, 1.02f, kPaper, REMAKE_NO_ANIMS, "c_babyyoshi7"},
-    {"c_vivian_pc", REMAKE_PC("VVA"), nullptr, nullptr, 0.0f, 1.04f, kPaper, REMAKE_NO_ANIMS, "c_vivian"},
     // map objects (mobjdrv's MOBJ_* poses) as the remake's mobj/common models: remake_3d_objs.inc
 #define REMAKE_OBJ_PASS 2
 #include "remake_3d_objs.inc"

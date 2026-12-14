@@ -3,7 +3,7 @@
  * device with the sounds). Made by meaning: the game's name and the remake's, the categories, and where both games
  * play them (the same room or battle unit, named for the same action). A sound not here plays as the remake's own
  * name for it (SFX_X as SE_X), else the game's. A remake name may be a voice name that plays a sound filed under
- * another name (remake_sound_tables.h rsVoiceSound). 2265 pairs. */
+ * another name (remake_sound_tables.h rsVoiceSound). 2245 pairs. */
 #include "port/remake_sfx.h"
 
 #include <stddef.h>
@@ -186,7 +186,6 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_MARIO_HAMMER_NAGERU1", "#h5ed30d8d78ad9879"},
     {"SFX_MARIO_HAMMER_EARTHQUAKE1", "#hdc1683f9f4c0f9f9"},
     {"SFX_MARIO_ATTACK_EARTHQUAKE1", "#hdc1683f9f4c0f9f9"},
-    {"SFX_MARIO_HAMMER_KAITEN1", "#h5ee5c603ba66ef88"},
     {"SFX_MARIO_GUARD1", "#h38adc8892fd7c2f0"},
     {"SFX_MARIO_APPEAL1", "#h5b99311c669a0bf5"},
     {"SFX_MARIO_DAMAGE1", "#hfb4a9df659a1cb20"},
@@ -211,14 +210,14 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_MARIO_CHANGE_ROLL1", "#h66e17e2ac30203b3"},
     {"SFX_MARIO_CHANGE_ROLL2", "#h5efe0d0b6982c7bb"},
     {"SFX_MARIO_ROLL_JUMP1", "#hf8280725d09a054d"},
-    {"SFX_MARIO_ROLL_MOVE1", "#h5877ce75481f2d88"},
+    /* (SFX_MARIO_ROLL_MOVE1, the tube's roll, is the game's held loop while it rolls: the remake's rolls are one-shots
+       per turn, so it plays as the game's. As SFX_MARIO_SHIP1, the boat's sailing loop: the remake has none) */
     {"SFX_MARIO_CHANGE_SLIT1", "#h2453dcf99acc14a6"},
     {"SFX_MARIO_CHANGE_SLIT2", "#hbd7af420cea19ff3"},
     {"SFX_MARIO_AIRPLANE1", "#hea3ada213b96c064"},
     {"SFX_MARIO_AIRPLANE2", "#he07dff60f54bc124"},
     {"SFX_MARIO_AIRPLANE3", "#he41b0e106222254e"},
     {"SFX_MARIO_AIRPLANE_JUMP1", "#h887b00c1400ecaf8"},
-    {"SFX_MARIO_SHIP1", "#ha2bbeda75c0bf3d6"},
     {"SFX_MARIO_SHIP2", "#h0436c17c8f1dec05"},
     {"SFX_MARIO_SHIP3", "#hdf122aaac465a800"},
     {"SFX_MARIO_SHIP_JUMP1", "#ha5edc6ed72d645ce"},
@@ -465,8 +464,10 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_BTL_YOSHI_ATTACK1", "#h3dbb6f1415f0195a"},
     {"SFX_BTL_YOSHI_TAIGUN1", "#hab465bcb36d96592"},
     {"SFX_PARTY_YOSH_RIDE1", "#h950c518922b1a62c"},
-    {"SFX_PARTY_YOSH_JUMP1", "#h950c518922b1a62c"},
-    {"SFX_PARTY_YOSH_MOVE1", "#h2975ea995f54e53e"},
+    /* (the flutter is the game's held loop, SFX_PARTY_YOSH_JUMP1, stopped as it ends: the remake's flutter loop.
+       MOVE1 is a step while Yoshi runs ridden, every 10 frames: a mid-sized foot, as his NPC's steps) */
+    {"SFX_PARTY_YOSH_JUMP1", "#h2975ea995f54e53e"},
+    {"SFX_PARTY_YOSH_MOVE1", "#h8c8f1157b8d93508"},
     {"SFX_PARTY_YOSH_EGG1", "#h7f105ae1c4d4686e"},
     {"SFX_BTL_VIVIAN_SHADOW1_1", "#h5da72d1f7ae29ad5"},
     {"SFX_BTL_VIVIAN_SHADOW1_2", "#h80b6ac3a7768250b"},
@@ -616,7 +617,6 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_FLD_NPC_THIEF_MOVE1R", "#h8c8f1457b8d93a21"},
     {"SFX_FLD_NPC_YOSHI_MOVE1L", "#h8c8f1157b8d93508"},
     {"SFX_FLD_NPC_YOSHI_MOVE1R", "#h8c8f1457b8d93a21"},
-    {"SFX_PARTY_BATTLE_JUMP1", "#hfc96eb8fa2bc9624"},
     {"SFX_PARTY_BATTLE_LANDING1", "#h777b995a2e0cfe21"},
     {"SFX_PARTY_BATTLE_MOVE1L", "#h777b975a2e0cfabb"},
     {"SFX_PARTY_BATTLE_MOVE1R", "#h777b985a2e0cfc6e"},
@@ -846,7 +846,8 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_STG8_STAR_SET1", "#hbb339aaeaeaa1193"},
     {"SFX_STG8_SWITCH_BIKKURI_APPEAR1", "#hd748139fd6fc9176"},
     {"SFX_VOICE_KOOPA_ANGRY2_1", "#hce80fadb0b381cf7"},
-    {"SFX_VOICE_MARIO_BATTLE_JUMP1", "#h321b41d3e85610e2"},
+    /* (not SFX_VOICE_MARIO_BATTLE_JUMP1: Mario's voice as he leaps at a foe, the remake's under its own name; it
+       was paired with his battle jump) */
     /* enemies and bosses: each one's own sounds, by the same action; voice names resolve through the voice tables to the archive's */
     {"SFX_ENM_HONENOKO_SEND_GROUP1", "#h1a86aefc4c7e5e4d"},
     {"SFX_ENM_HONENOKO_SEND_GROUP2", "#h1a86abfc4c7e5934"},
@@ -1496,7 +1497,6 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_ENM_BORODO_INCLINE1", "#h3774d52832b65760"},
     {"SFX_ENM_BORODO_SUCCESS1", "#hc10884040af0ff00"},
     {"SFX_ENM_BORODO_WAIT1", "#he99ca3f3a246f548"},
-    {"SFX_ENM_BORODO_LAUGH1", "#h1440665455ce8898"},
     {"SFX_ENM_MAHO_MAGIC1", "#h6d543077a15e70c0"},
     {"SFX_ENM_MAHO_MAGIC2", "#h4259d32fd905bf30"},
     {"SFX_ENM_MAHO_MAGIC3", "#hbb83a3da2cb95a04"},
@@ -1671,22 +1671,14 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_BTL_DAMAGE_PRESS1", "#hfb4a9df659a1cb20"},
     {"SFX_BTL_MARIO_FALL_CRUSH1", "#ha53f79563668cce2"},
     {"SFX_BTL_ACROBAT_SHAKE1", "#hd853e7f15b139d9f"},
-    {"SFX_BTL_JUMP_TUGITUGI1", "#h321b41d3e85610e2"},
     {"SFX_BTL_JUMP_JABARA1", "#h2f85bbc437ff92e8"},
     {"SFX_BTL_JUMP_JABARA2", "#h2f85bec437ff9801"},
     {"SFX_BTL_JUMP_JABARA3", "#h2f85bdc437ff964e"},
     {"SFX_BTL_JUMP_JABARA4", "#h2f85c0c437ff9b67"},
     {"SFX_BTL_JUMP_JABARA5", "#hdd534e036803be1f"},
-    {"SFX_BTL_JUMP_CONTINUE1", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE2", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE3", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE4", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE5", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE6", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE7", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE8", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE9", "#h321b41d3e85610e2"},
-    {"SFX_BTL_JUMP_CONTINUE10", "#h321b41d3e85610e2"},
+    /* (not SFX_BTL_JUMP_CONTINUE1-10 or SFX_BTL_JUMP_TUGITUGI1: each bounce of a jump attack, one step higher a
+       bounce; paired with Mario's battle jump, every stomp played his take-off. The remake has no bounce of its
+       own for them, so they stay the game's) */
     {"SFX_BTL_MARIO_HAMMER_KAITEN2", "#hfb33bff133750090"},
     {"SFX_BTL_MARIO_HAMMER_FIRE4", "#haa6e7f77a23fb940"},
     {"SFX_BTL_FUNYA1", "#h6377bfaf59259ff5"},
@@ -2260,7 +2252,6 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
        crowd clip piled up into a roar, so it stays the game's own little hop) */
     {"SFX_MARIO_HAMMER_ULTRAQUAKE1", "#hdc1683f9f4c0f9f9"},
     {"SFX_MARIO_ATTACK_ULTRAQUAKE1", "#he85f7c555b9b9fba"},
-    {"SFX_MARIO_BATTLE_STAMP1", "#hc1bc4561d6f51aba"},
     {"SFX_PARTY_BATTLE_DIE1", "#hfffdca0165886c75"},
     {"SFX_PARTY_DAMAGE1", "#hfb4a9df659a1cb20"},
     {"SFX_BOSS_VOICE_NM_AC1_1", "#h4e8fb79303c309c3"},

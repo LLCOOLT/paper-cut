@@ -27,6 +27,7 @@
 #include <dolphin/gx.h>
 #include <dolphin/os.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -183,6 +184,47 @@ static void picState(int i, Mtx mtx, GXColor k, int additive) {
 }
 
 /* picture i over the box x0..x1, y0..y1 (y up) in mtx's units */
+static void picBox(int i, Mtx mtx, f32 x0, f32 y0, f32 x1, f32 y1, GXColor k, int additive);
+
+/* One quad of picture i showing only its rows v0..v1 (0 its top) */
+static void picQuadV(f32 x0, f32 y0, f32 x1, f32 y1, f32 v0, f32 v1) {
+    GXBegin(GX_QUADS, GX_VTXFMT0, 4);
+    GXPosition3f32(x0, y1, 0.0f);
+    GXTexCoord2f32(0.0f, v0);
+    GXPosition3f32(x0, y0, 0.0f);
+    GXTexCoord2f32(0.0f, v1);
+    GXPosition3f32(x1, y0, 0.0f);
+    GXTexCoord2f32(1.0f, v1);
+    GXPosition3f32(x1, y1, 0.0f);
+    GXTexCoord2f32(1.0f, v0);
+}
+
+/* Picture i drawn at its own height (y1 - y0) and grown upward by grow (its bottom stays): the top and bottom halves keep their
+ * scale and the body's middle rows extend across the added height, so the border and corners never stretch */
+static void picBoxGrow(int i, Mtx mtx, f32 x0, f32 y0, f32 x1, f32 y1, f32 grow, GXColor k) {
+    f32 h = y1 - y0;
+    f32 mid;
+    if (!picReady(i) || x1 <= x0 || h <= 0.0f || k.a == 0) {
+        return;
+    }
+    if (grow <= 0.0f) {
+        picBox(i, mtx, x0, y0, x1, y1, k, 0);
+        return;
+    }
+    picState(i, mtx, k, 0);
+    {
+        static f32 sLogged;
+        if (grow != sLogged) {
+            sLogged = grow;
+            printf("[remake help] balloon %.0f taller: top and bottom at scale, body extended\n", grow);
+        }
+    }
+    mid = y0 + h * 0.5f;
+    picQuadV(x0, mid + grow, x1, y1 + grow, 0.0f, 0.49f);
+    picQuadV(x0, mid, x1, mid + grow, 0.49f, 0.51f);
+    picQuadV(x0, y0, x1, mid, 0.51f, 1.0f);
+}
+
 static void picBox(int i, Mtx mtx, f32 x0, f32 y0, f32 x1, f32 y1, GXColor k, int additive) {
     if (!picReady(i) || x1 <= x0 || y1 <= y0 || k.a == 0) {
         return;
@@ -613,12 +655,20 @@ int portRemakeCmdHelpPlace(float* x, float* y) {
     return 1;
 }
 
+/* Exact numbers' line: the balloon's top this much higher (portRemakeCmdHelpGrow) */
+static f32 sHelpGrow;
+
+void portRemakeCmdHelpGrow(float h) {
+    sHelpGrow = h > 0.0f ? h : 0.0f;
+}
+
 int portRemakeCmdHelpDisp(void) {
     if (!cmdOn() || !helpRead()) {
         return 0;
     }
-    picBox(P_EXPLAIN, camGetPtr(CAMERA_2D)->view, sHelp.box[0], sHelp.box[1], sHelp.box[2], sHelp.box[3],
-           (GXColor){0xFF, 0xFF, 0xFF, 0xFF}, 0);
+    /* (box[1] its bottom: y0 under y1); a longer help extends the body, never scales the whole balloon */
+    picBoxGrow(P_EXPLAIN, camGetPtr(CAMERA_2D)->view, sHelp.box[0], sHelp.box[1], sHelp.box[2], sHelp.box[3], sHelpGrow,
+               (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
     return picReady(P_EXPLAIN);
 }
 

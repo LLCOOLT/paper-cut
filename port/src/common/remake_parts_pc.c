@@ -32,3 +32,13 @@ void portRemakeDrawAsEnemy(int enemy) {
 int portRemakeDrawingEnemy(void) {
     return sDrawEnemy;
 }
+
+static int sDrawThrown; /* the battle draw under way is a part thrown apart from its unit (a projectile) */
+
+void portRemakeDrawAsThrown(int thrown) {
+    sDrawThrown = thrown != 0;
+}
+
+int portRemakeDrawingThrown(void) {
+    return sDrawThrown;
+}

@@ -18,6 +18,7 @@
  *
  * Each icon's pick is logged once with TTYD_REMAKE_MODEL_LOG=1: "[remake3d] item <name> icon 0x.. -> <model>". */
 #include "port/remake_3d.h"
+#include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 #include "port/remake_look.h"
 #include "port/remake_names.h" /* rtNameKey: the log names the remake model by its key */
 #include "port/cosmetics.h" /* PortTexInfo */
@@ -161,7 +162,7 @@ int portRemakeItemDraw(unsigned iconId, const float* pos, float scale, float fra
                    model == NULL                 ? "no row"
                    : common && texObj == NULL ? "no picture for the card"
                                               : "the remake model isn't in the folder");
-            fflush(stdout);
+            portLogFlushSoon();
         }
         return 0;
     }
@@ -180,14 +181,18 @@ int portRemakeItemDraw(unsigned iconId, const float* pos, float scale, float fra
                common ? "its icon on the remake's card" : "its own model",
                (double)artH, (double)artLo, common ? "the whole frame" : measured ? "its drawn texels" : "the frame",
                (double)lo, (double)hi, (double)full);
-        fflush(stdout);
+        portLogFlushSoon();
     }
     /* portRemake3dCharDraw sizes the model by gcH / full: its lo..hi to artH, lo standing at artLo */
     k = artH / (hi - lo);
     tint[3] = alpha;
     PSMTXTrans(m, pos[0], pos[1] + (artLo - lo * k) * scale, pos[2]);
     portRemake3dItemAlbedo(common ? texObj : NULL);
+    portRemake3dItemPicture(common ? tex : NULL);
+    portRemake3dItemDrawing(1); /* (the deferred path: its stencil-shadow records are an item's) */
     drawn = portRemake3dCharDraw(row, "C1", (float)VIGetRetraceCount(), m, view, k * full, yawDeg, scale, tint);
+    portRemake3dItemDrawing(0);
     portRemake3dItemAlbedo(NULL);
+    portRemake3dItemPicture(NULL);
     return drawn;
 }

@@ -14,8 +14,14 @@
  * spring's three jumps, their loops and its falls. GUESS (no length to pair): PM_J_1C/1D (held, 0) and PM_J_1E (the
  * battle wind-up, 16).
  * Not here (the overlay wearing the remake's Mario): p_slit (side-step / lying in bed), p_dokan_x/y (pipes: the
- * remake's pipe clips run several times the GameCube's 18-20, and the GameCube's timing is kept), p_bibi (shiver),
- * p_b_st. The remake's second tube and its transform model are unused.
+ * remake's pipe clips run several times the GameCube's 18-20, and the GameCube's timing is kept), p_b_st, and
+ * Mario's p_bibi.
+ * p_bibi (sinking into a shadow and rising out of it: Vivian's Shade Fist, Veil and field move, Marilyn's and Beldam's
+ * comings and goings) -> the remake's shadow strip, a model of its own whose clips hold each character's picture
+ * (remake_3d_pc.c shadowPaperAnim names the overlay's animation by the character: "c_vivian:PM_B_1" the sink,
+ * PM_B_2 the rise). It is drawn at the characters' shared size. Left as the overlay, Vivian rose as a flat card
+ * instead of stretching up out of her shadow as in the remake.
+ * The remake's second tube and its transform model are unused.
  * The tube and the spring have one GameCube file for every Emblem: they wear MAR.M's (the plain colours) then; a
  * row per colour would need the Emblem known here (GUESS that the remake's tube/bellows sheets differ by Emblem).
  *
@@ -37,6 +43,11 @@ static const AnimAlias kAnims_p_kaiten_h[] = {
     {"kaiten_L3C1_1", "#h49c3c21e5caa373c"}, {"kaiten_L3C1_2", "#h49c3c51e5caa3c55"}, {"kaiten_L3C1_3", "#h49c3c41e5caa3aa2"},
     {"kaiten_L3C2_1", "#h49d8461e5cbbc092"}, {"kaiten_L3C2_2", "#h49d8451e5cbbbedf"}, {"kaiten_L3C2_3", "#h49d8441e5cbbbd2c"},
     {"kaiten_L3C3_1", "#h49dbce1e5cbedd81"}, {"kaiten_L3C3_2", "#h49dbcb1e5cbed868"}, {"kaiten_L3C3_3", "#h49dbcc1e5cbeda1b"},
+};
+static const AnimAlias kAnims_p_bibi[] = {
+    {"c_vivian:PM_B_1", "#h51a35fc1199f7ceb"},   {"c_vivian:PM_B_2", "#hdee7122751cb4660"},
+    {"c_maririn:PM_B_1", "#hb3039d2038a9de6b"},  {"c_maririn:PM_B_2", "#h5fd0dac9106ef2e0"},
+    {"c_majyorin:PM_B_1", "#h2a6f824b6b9eea53"}, {"c_majyorin:PM_B_2", "#hc3748bb25da05508"},
 };
 static const AnimAlias kAnims_p_hikohki[] = {
     {"PM_P_1A", "#h95746f3e6411df12"},
@@ -82,4 +93,5 @@ static const AnimAlias kAnims_p_jyabara[] = {
     REMAKE_PAPER_ROW("p_hune_v", "#hf7e7bd9e24986086", kAnims_p_hune, "MAR.WL"), \
     REMAKE_PAPER_ROW("p_roll", "#hf1e91c922e5966df", kAnims_p_roll, "MAR.M"), \
     REMAKE_PAPER_ROW("p_jyabara", "#hdf21bb0cd5e5b090", kAnims_p_jyabara, "MAR.M"), \
-    REMAKE_PAPER_ROW("p_kaiten_h", "#h67ebc5b7cd478f30", kAnims_p_kaiten_h, nullptr),
+    REMAKE_PAPER_ROW("p_kaiten_h", "#h67ebc5b7cd478f30", kAnims_p_kaiten_h, nullptr), \
+    {"p_bibi", REMAKE_PC("#h9033b0ad42be6f19"), nullptr, nullptr, 0.0f, 1.0f, kPaper, REMAKE_ANIMS(kAnims_p_bibi), nullptr},

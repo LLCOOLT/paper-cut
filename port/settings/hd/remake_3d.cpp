@@ -2,6 +2,9 @@
 // animations read from the folder the player extracted from their own copy, and drawn through GX in place of the
 // GameCube's. Written from public format descriptions (nintendo-formats.com's BFRES/BNTX pages) and from looking at
 // the layouts in the player's files; no code copied. Names and numbers only in the repository.
+#include "port/bg_write.h"
+#include "port/flight.h"
+#include "port/mem_guard.h"
 #include "port/remake_3d.h"
 #include "port/remake_bridge.h" // portRemakeBridgeRoomPart: the pairs below answer the bridge's part lookups
 #include "port/remake_elf.h" // rtRemakeVersion: the player's remake files are the supported release
@@ -11,13 +14,27 @@
 #include "port/remake_flowers.h"    // the GameCube flowers' colours, read from the disc
 #include "port/remake_roadcam.h"    // portRemakeRoadFogEye: the eye the set's fog is measured from
 #include "remake_3d_internal.h"
+#include "port/remake_termdump.h" // (tests: the term dump's isolation modes and constants)
 #include "remake_fx.h"
 
 #include "remake_material.h"
 #include "remake_matclass.h"
 #include "remake_tex.h"
+#include "port/hook_list.h" // (remake_autofit.inc: whether a mod hooks the floor casts)
+#include "port/hook_slot.h"
 #include "room_lamps.h"
+#include "room_params.h"
+#include "port/remake_chars_math.h" // (the deferred path's character passes)
+#include "port/remake_deferred_math.h"
+#include "port/remake_leaf_math.h" // (the deferred path's tracing-paper leaves)
+#include "port/remake_nmap_math.h" // (the deferred path's normal maps)
+#include "port/remake_post_math.h"
+#include "port/remake_decal_math.h" // (the decals' projection: the exclusion states)
+#include "port/room_deferred.h"
+#include "port/room_curtain.h"    // the stage curtain's planar shadow (remake_3d_curtain.inc)
+#include "port/remake_offs_math.h"
 #include "room_set.h"
+#include "remake_ahead.h"
 #include "remake_retarget.h"
 #include "remake_tint.h"
 #include "remake_perf.h"
@@ -40,13 +57,17 @@ extern "C" {
 #include <deque>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <map>
 #include <set>
 #include <memory>
+#include <fstream>
+#include <future>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <thread>
 
@@ -54,9 +75,11 @@ extern "C" {
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 #include <dolphin/gx/GXAurora.h>
+#include <aurora/aurora.h> // (aurora_get_backend: the memory tally's Aurora figures)
+#include <aurora/gfx.h>    // (aurora_get_stats: the room's cover counts pipelines built on demand)
 
-#include "port/anim_recipe.h"
 #include "port/cosmetics.h"
+#include "port/paper_box.h" // portBoxTexelRgba: a field item's icon for the G-buffer
 #include "port/labs.h"
 #include "port/practice.h"
 #include "port/remake_elf.h"
@@ -71,8 +94,10 @@ extern "C" {
 #include "port/settings.h"
 #include "port/remake_tiers.h"
 #include "port/room_light.h"
+#include "port/room_refl.h"
 
 extern "C" int camGetCurNo(void); // driver/camdrv.h: the camera drawing now (a CameraId)
+extern "C" int portInterpInBetween(void); // port/platform.h: 1 while an in-between frame (120 fps and up) redraws
 extern "C" int swStoryPeek(void); // driver/swdrv.h: the story (GSW 0), read with no side effects
 extern "C" void* mapGetMapObj(const char* name); // driver/mapdrv.h: the room's MapObject by joint name, or null
 extern "C" int portRemake3dRoomActive(void);      // (defined below)
@@ -82,19 +107,54 @@ namespace subp {
 std::string fieldSlot(const std::string& room); // (remake_3d_api/sublight.inc: the slot the room holds)
 }
 // story steps the room's light state reads (include/evt/evt_story.h; the game's headers aren't on this file's path)
+constexpr int kStoryEngineer = 329;         // STORY_STG6_46_ENGINEER
 constexpr int kStoryBaggageCarSmorgs = 330; // STORY_STG6_47_00_BAGGAGE_CAR_SMORGS
+constexpr int kGswfBonetailBeaten = 5085;   // GSWF_JON_BONETAIL_DEFEATED (evt_story.h)
 constexpr int kStorySmorgMiasma = 332;      // STORY_STG6_48_SMORG_MIASMA
+constexpr int kStoryQuizCleared = 366;      // STORY_STG7_13_QUIZ_CLEARED
 constexpr int kStoryTheLastMail = 376;      // STORY_STG7_25_THE_LAST_MAIL
 constexpr int kStoryMovingPlanets = 390;    // STORY_STG8_06_MOVING_PLANETS
 constexpr int kStoryOffToTheKeys = 229;     // STORY_STG4_END_OFF_TO_THE_KEYS
+constexpr int kStoryShadowQueen = 401;      // STORY_STG8_16_SHADOW_QUEEN
 constexpr int kStoryAfterTheBattle = 402;   // STORY_STG8_END_AFTER_THE_BATTLE (gor_00's epilogue on the dock)
 constexpr int kStoryGrubbasPlans = 163;     // STORY_STG3_31_GRUBBAS_PLANS (tou_03's Grubba finale)
 
 namespace fs = std::filesystem;
 
+// (remake_tex.h; here rather than in remake_tex.cpp, which the test tools build without the linked folder's code)
+std::vector<std::string> rtex::rootTries() {
+  std::vector<std::string> tries;
+  if (const char* e = std::getenv("TTYD_REMAKE_ROOT"); e != nullptr && e[0] != '\0') {
+    tries.emplace_back(e);
+  }
+  const char* m = portRemakeMusicFolder();
+  if (m == nullptr || m[0] == '\0') {
+    return tries;
+  }
+  if (std::strncmp(m, "content://", 10) == 0) {
+    // a folder picked with Android's picker: no path, nothing above it readable; it and its romfs folder as the tree
+    // (remake_music.h's PORT_REMAKE_TREE_ROOT)
+    tries.emplace_back(PORT_REMAKE_TREE_ROOT);
+    tries.emplace_back(PORT_REMAKE_TREE_ROOT "/romfs");
+    // (and the RomFS root deeper in it: a folder two or more above romfs picked. The menus, music and tables found
+    // their files by their paths' ends through the listing, but every 3D reader found no folder, so a Thor's rooms
+    // stayed GameCube)
+    char deep[1200];
+    if (portRemakeTreeRomfs(deep, sizeof(deep), nullptr) && tries.back() != deep && tries[tries.size() - 2] != deep) {
+      tries.emplace_back(deep);
+    }
+    return tries;
+  }
+  for (fs::path p = fs::path(m); !p.empty() && p != p.parent_path(); p = p.parent_path()) {
+    tries.push_back(p.string());
+    tries.push_back((p / "romfs").string());
+  }
+  return tries;
+}
+
 namespace {
 
-#define RLOG(...) (std::printf("[remake3d] " __VA_ARGS__), std::putchar('\n'), std::fflush(stdout))
+#define RLOG(...) (std::printf("[remake3d] " __VA_ARGS__), std::putchar('\n'), portLogFlushSoon())
 // a remake name as the log lines give it: its key (rows match keys, port/remake_names.h). "dir/<name>.ext" ->
 // "dir/#h....ext" (the last part up to its first '.'); a key already stays
 std::string logKey(const std::string& s) {
@@ -136,47 +196,89 @@ bool envOn(const char* k) {
 }
 bool envOff(const char* k); // (below: "0" set)
 
+// Found once, then kept for the run. Not found is not kept: looked for again when the linked folder changes, else at
+// most every 5 s (an answer kept from a first look made before a picked tree could be listed, or before a folder was
+// linked in this run, left every remake room and model GameCube for the whole run, with nothing said after the
+// start). Why it isn't found is said each time the reason changes.
+std::string sRootWhy; // (the last look's reason, "" found or not looked yet; game thread's root() look)
 const std::string& root() {
-  static std::string r;
+  static const std::string kNone;
+  static std::atomic<const std::string*> sFound{nullptr}; // (set once, never freed: callers keep the reference)
+  if (const std::string* f = sFound.load(std::memory_order_acquire)) {
+    return *f;
+  }
+  static std::mutex sMu;
+  static std::string lookedFor;
+  static std::chrono::steady_clock::time_point next{};
   static bool looked = false;
-  if (looked) {
-    return r;
+  std::unique_lock lock(sMu, std::try_to_lock);
+  if (!lock.owns_lock()) {
+    return kNone; // (another thread is looking: not found yet for this one)
+  }
+  if (const std::string* f = sFound.load(std::memory_order_acquire)) {
+    return *f;
+  }
+  const char* m = portRemakeMusicFolder();
+  const std::string folder = m != nullptr ? m : "";
+  const auto now = std::chrono::steady_clock::now();
+  if (looked && folder == lookedFor && now < next) {
+    return kNone;
   }
   looked = true;
+  lookedFor = folder;
+  next = now + std::chrono::seconds(5);
+  const auto say = [](const std::string& why) {
+    if (why != sRootWhy) {
+      sRootWhy = why;
+      RLOG("%s", why.c_str());
+    }
+  };
   // another remake release than 1.0.0 or 1.0.1 US: nothing of the remake's is loaded (every reader here goes through this
   // folder); settings shows rtRemakeVersionMessage()
   if (rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) {
-    RLOG("folder: %s", rtRemakeVersionMessage());
-    return r;
+    say(std::string("folder: ") + rtRemakeVersionMessage());
+    return kNone;
   }
-  std::vector<fs::path> tries;
-  if (const char* e = envGet("TTYD_REMAKE_ROOT"); e != nullptr && e[0] != '\0') {
-    tries.emplace_back(e);
-  }
-  if (const char* m = portRemakeMusicFolder(); m != nullptr && m[0] != '\0') {
-    for (fs::path p = fs::path(m); !p.empty() && p != p.parent_path(); p = p.parent_path()) {
-      tries.push_back(p);
-      tries.push_back(p / "romfs");
-    }
-  }
-  std::error_code ec;
-  for (const auto& p : tries) {
-    if (fs::is_directory(p / "character" / "pera", ec) || fs::is_directory(p / "map" / "field", ec)) {
+  // ($TTYD_REMAKE_ROOT, the linked folder and those above it; a folder picked on Android as its tree: rtex::rootTries)
+  const std::vector<std::string> tries = rtex::rootTries();
+  for (const std::string& t : tries) {
+    const fs::path p(t);
+    if (rtex::isDir((p / "character" / "pera").string()) || rtex::isDir((p / "map" / "field").string())) {
       // only the release the port reads (port/remake_elf.h): another one's models, animations and maps stay unread
       rtRemakeSetRoot(p.string().c_str());
       const int version = rtRemakeVersion();
       rtRemakeSetRoot(nullptr);
       if (version == RT_REMAKE_UNSUPPORTED) {
-        RLOG("%s: %s", p.string().c_str(), rtRemakeVersionMessage());
-        return r;
+        say(p.string() + ": " + rtRemakeVersionMessage());
+        return kNone;
       }
-      r = p.string();
-      RLOG("folder %s", r.c_str());
-      return r;
+      sRootWhy.clear();
+      const std::string* r = new std::string(p.string());
+      sFound.store(r, std::memory_order_release);
+      RLOG("folder %s", r->c_str());
+      return *r;
     }
   }
-  RLOG("no remake folder (character/pera) found");
-  return r;
+  // (loud: without it every remake room is the GameCube's and every remake model the GameCube's, while the menus,
+  // music and tables, which find their files another way, still read; the tries and, for a picked tree, how many
+  // files its listing holds say which)
+  std::string why = "no remake folder found: no character/pera or map/field in ";
+  if (folder.empty()) {
+    why += "(no folder linked)";
+  }
+  for (size_t i = 0; i < tries.size(); i++) {
+    why += (i != 0 ? ", " : "") + tries[i];
+  }
+  if (std::strncmp(folder.c_str(), "content://", 10) == 0) {
+    size_t files = 0;
+    char deep[1200];
+    (void)portRemakeTreeRomfs(deep, sizeof(deep), &files);
+    why += " (a picked folder: its listing holds " + std::to_string(files) +
+           " files; 0 = it couldn't be listed or its access was lost)";
+  }
+  why += "; the remake rooms and models stay GameCube, looked for again every 5 s";
+  say(why);
+  return kNone;
 }
 
 // ------------------------------------------------------------------------------------------------- reading ---
@@ -299,18 +401,42 @@ struct Bone {
   // its user data's mask list holds the no-sun-shadow word (449 bones in the dump: bti_01's front floor and walls,
   // the eki battle fences): the remake's sun shadow doesn't fall on it
   bool noSunShadow = false;
+  bool afterRefl = false; // (its mask words hold the after-reflection word: its own shapes are AR, Q30-4)
   // its user data has the decal-shield key (tou_03's shield planes, the arena doors' and stairs' planes): a
   // decal shield (the bone's user data looked up for that key, beside the reflection and decal keys), never a
   // drawn surface.
   // Drawn, its black planes covered tou_03's stage. $TTYD_REMAKE_SHIELDS=1: drawn (the old way)
   bool decalShield = false;
+  // its user data's #h17a29a073214b72a says Type=Plane: a reflection coating's plane (its material's _a0 the picture, the
+  // bone's matrix its volume), never drawn as geometry; the light pass's resolve projects it (remake_3d_deferred.inc)
+  bool reflPlane = false;
   // ... the custom-bloom word (element flag 0x20 at +0x50): drawn into the bloom's mesh
   // mask, which takes the set's custom_threshold and custom_power instead
   bool customBloom = false;
   // its user data's mesh fog key (two floats: the mesh fog's thickness scale k1, in the remake's units, and its
   // exponent k2; gfx::MeshFogRenderer's per-shape pair)
   bool fogParams = false;
+  // its mask words hold the mesh fog's word (meshFogMask); a shape is a mesh fog card when its own bone or any
+  // ancestor holds it (meshFogCard, the chain walked once the bones are read; the custom-bloom word the same way)
+  bool meshFogMask = false, meshFogCard = false;
+  // a decal's values in its bone's user data (#h0e31ec3668d93a34, floats): its intensity ([9]) and shadow reception ([10])
+  bool decalParams = false;
+  float decalI = 1.0f, decalShadow = 0.0f;
+  // ---- the decals' projection (room_decal.inc): every #h0e31ec3668d93a34 float (up to 15: 1..3 the box's size, 4..7 the
+  // rect, 8 the paste type, 11 the kind) and their count; its Decal_Exclude_Map / _Obj / _Chara (bits 1, 2, 4: read
+  // for kind 5), Decal_DrawPass; the decal-receiver word in its mask list
+  float decalP[15]{};
+  int decalN = 0;
+  int decalExcl = 0, decalDrawPass = 0;
+  bool decalReceiver = false;
+  // ---- (the decals' projection)
   float fogK[2] = {1.0f, 1.0f};
+  // (the deferred path's character passes, room_chars.inc) its StencilShadowParams (length, darkness, blur, radius;
+  // the remake's defaults when the array is absent), and the effect-mask word in its mask list (an #h692e6c1367649064
+  // surface: never drawn itself, it only clips the mask effects)
+  float ssParams[4] = {6.0f, 0.5f, 0.5f, 0.0f};
+  bool effectMask = false;
+  int altShadow = -1; // (the older "shadow" key's type: the stencil shadow reads it when there's no #h9b7aa806d546a3e9)
 };
 struct Shape {
   std::string name;
@@ -321,6 +447,9 @@ struct Shape {
   std::vector<float> uv1;          // the second UV set (_u1: the baked shadow map's), when its material has one
   std::vector<float> uv3;          // the fourth UV set (_u3: the paper pattern's), when its material draws one
   std::vector<float> uv2;          // the third UV set (_u2: the paper edge's), when its material draws one
+  // the tangent (_t0: xyz, w the handedness +-1) for a normal-mapped or coated material (the deferred path's normal
+  // maps and coating); empty: none. Code that adds vertices keeps it the same length or leaves it out of use
+  std::vector<float> tan;
   std::vector<uint8_t> clr;       // rgba (maps; empty: white)
   std::vector<uint32_t> idx;
   // a shadow model's triangles (its bone's shadow type 9): never drawn (idx stays empty), cast into the sun shadow
@@ -360,14 +489,54 @@ struct Shape {
   std::vector<uint8_t> castBuf;
   size_t castOff = 0;
   uint32_t castSize = 0;
+  // the room light's baked light boost target draws it with positions and its first two UVs (bakeMapDraw)
+  std::vector<uint8_t> bakeBuf;
+  size_t bakeOff = 0;
+  uint32_t bakeSize = 0;
+  // the reflectance target draws it with the layout reflDraw asks (its map's UVs, the third UVs for the edge)
+  int reflDesc = -1;
+  std::vector<uint8_t> reflBuf;
+  size_t reflOff = 0;
+  uint32_t reflSize = 0;
+  // ---- the model level of detail (remake_3d_lod.inc) ----
+  // every level's triangles, when the shape has more than one (the bfres meshes after the first share its vertex
+  // buffers): lods[k] holds level k's index list and display lists while another level is in use; the level in use
+  // (lodCur) lives in idx and the caches above, its own slot left empty. Empty: one level (nothing changes)
+  struct Lod {
+    std::vector<uint32_t> idx;
+    int dlDesc = -1;
+    std::vector<uint8_t> dlBuf;
+    size_t dlOff = 0;
+    uint32_t dlSize = 0;
+    std::vector<uint8_t> castBuf;
+    size_t castOff = 0;
+    uint32_t castSize = 0;
+    std::vector<uint8_t> bakeBuf;
+    size_t bakeOff = 0;
+    uint32_t bakeSize = 0;
+    int reflDesc = -1;
+    std::vector<uint8_t> reflBuf;
+    size_t reflOff = 0;
+    uint32_t reflSize = 0;
+  };
+  std::vector<Lod> lods;
+  int lodCur = 0;
+  // ---- (end of the level of detail's block) ----
 };
-enum Blend { kOpaque, kTrans, kAdd, kMul };
+enum Blend { kOpaque, kTrans, kAdd, kMul, kAddMul };
 struct Material {
   std::string name;
+  // a paper card's hard cut (Q30-1): #hf0542e314070be61 0.5, 0 in seven materials; one of the ten eye materials (#hf5b8b1e1aeb390c7
+  // coverage, albedo only, after the opaque cards)
+  float paperRef = 0.5f;
+  bool paperEye = false;
   std::vector<std::string> tex; // texture references in order (the first, the colour)
   int texA0 = 0;                // which one is the colour sampler's (_a0)
   Blend blend = kOpaque;        // render info "blend": opaque (alpha-tested), trans, transadd
   bool cullBack = false;        // render info "culling": back
+  // a base/base material with a translucent blend that the deferred path draws opaque, after the opaques (Q29): not
+  // one of the shadow passes' shapes, so it casts no sun shadow
+  bool deferredTrans = false;
   bool sky = false;             // a sky dome (drawn unlit, behind)
   bool skyGrad = false;         // ...drawn as our gradient (its own picture is a stand-in or an overlay), not its albedo
   bool unlit = false;           // the sky and clouds: no light on them
@@ -378,7 +547,8 @@ struct Material {
                                 // as a white plate over a pale box (r62_remakelook: the Paragoomba in battle)
   rmc::Class cls;               // its class (remake_matclass.cpp): decal kind, vertex colours, baked map, alpha test
   int bakeTex = -1;             // the baked shadow map's texture (an index into tex), or -1
-  int patternTex = -1;          // the pattern seen through the albedo's alpha (las_10's stars), or -1
+  int bakeBlendTex = -1;        // the bake blend's second map (_l0; an index into tex), or -1: rmc::Class::bakeBlend
+  int patternTex = -1;         // the pattern seen through the albedo's alpha (las_10's stars), or -1
   int mulPatternTex = -1;       // the paper pattern multiplied on _u3 (its pattern switch; $TTYD_REMAKE_PATTERN=1), or -1
   // light states (stateHidden()): the one its name carries (_Noon, _Evening, _Night, _Moamoa, _Morning; any case),
   // or -1; for a plain material, the states one of its named variants stands in for (bits); and whether it is a
@@ -400,6 +570,7 @@ struct Material {
                                 // whose picture is a mask in a later slot; drawn, a parameter map stood in: hei_07's
                                 // green quad, aji's flat quads), or a decal (no render infos, below).
                                 // $TTYD_REMAKE_DECALS=1 draws the decals and the colourless ones as before.
+  rcoat::Params coat;           // its coating (port/include/port/room_coating.h): the aniso one over its lit pixels
 };
 struct BoneAnim {
   int bone = -1;
@@ -425,13 +596,15 @@ struct Anim {
   std::vector<std::pair<int, Curve>> visCurves;
 };
 
-struct Tex {
+// (shared: the deferred path's upload reads gx and bc5s in place, keeping the texture alive until it has them; both
+// are never changed once the texture is made)
+struct Tex : std::enable_shared_from_this<Tex> {
   std::vector<uint8_t> gx; // GX RGBA8 tiles
-  GXTexObj obj;
+  GXTexObj obj{};
   bool ok = false;
-  GXTexObj clampObj; // the same picture, level 0 only and clamped (baked maps: no mips bleeding their black
-                     // background across UV-island edges as dark seams)
-  GXTexObj skyObj;   // the same picture repeating across, clamped top and bottom (grown sky cards)
+  GXTexObj clampObj{}; // the same picture, level 0 only and clamped (baked maps: no mips bleeding their black
+                       // background across UV-island edges as dark seams)
+  GXTexObj skyObj{};   // the same picture repeating across, clamped top and bottom (grown sky cards)
   bool flat = false; // one colour throughout (a decal's stand-in footprint: the remake's projection shapes it)
   bool blackRamp = false; // black throughout, one texel wide, alpha varying: a 1-D darkness ramp, no picture
   bool blackMask = false; // grey, opaque, black at every edge texel, white somewhere: a mask on black (the save
@@ -440,19 +613,83 @@ struct Tex {
   bool packed = false; // gx is the remake's own compressed blocks (pcFmt: BC or ASTC, packInto), its stored mips
   GXTexFmt pcFmt = GX_TF_RGBA8_PC;
   bool srcBc1 = false; // stored as BC1 in the remake's file (its alpha on or off), whether packed or decoded here
+  bool srgb = false;   // gx holds sRGB-encoded colour: the file's sRGB variant, or our display encode of a UNORM
+                       // colour (decodeInto); the deferred G-buffer decodes it once on read (room_deferred.h)
   bool mip = false;    // gx holds a full mip chain
   int w = 0, h = 0, levels = 0;
+  // ---- the deferred path's normal maps: a BC5 SNORM picture's own blocks (its levels from the tier's size down, in
+  // linear rows), sampled -1..1 as stored (the decode above maps it to 0..255 for GX)
+  std::vector<uint8_t> bc5s;
+  int bc5W = 0, bc5H = 0, bc5Levels = 0;
+  // ---- (the normal maps)
+  Tex() = default;
+  Tex(const Tex&) = default;
+  Tex& operator=(const Tex&) = default;
+  ~Tex(); // (its GX objects let go in Aurora: texObjsDrain)
 };
+
+// A texture freed: Aurora's texture-object cache still held its GPU copy for 600 frames past its last draw (gx/texture
+// ObjectCacheIdleFrames), so the last room's textures stood under the next room's load and play (Aurora's live
+// textures 161 -> 724 -> 1207 -> 1365 over tik_07, gor_03, gor_01, gor_04 on a PC at 128, 12-04; on a phone the GPU's
+// memory is the app's). Its GX objects are queued here, on whichever thread let the texture go (the G-buffer's
+// worker drops the last hold of an uploaded one), and destroyed on the game thread (texObjsDrain: GXDestroyTexObj
+// writes to the GX FIFO), each frame and at a room change. The content cache (budgeted) may keep the picture a while.
+// $TTYD_REMAKE_TEXOBJ_KEEP=1: as before (tests)
+std::mutex& texObjsMu() {
+  static std::mutex* mu = new std::mutex; // (never destroyed: a static Tex goes at exit, after other statics)
+  return *mu;
+}
+std::vector<GXTexObj>& texObjsDead() {
+  static std::vector<GXTexObj>* v = new std::vector<GXTexObj>;
+  return *v;
+}
+bool texObjsKeep() {
+  static const bool v = [] {
+    const char* e = std::getenv("TTYD_REMAKE_TEXOBJ_KEEP");
+    return e != nullptr && e[0] == '1';
+  }();
+  return v;
+}
+
+Tex::~Tex() {
+  if (texObjsKeep()) {
+    return;
+  }
+  static const GXTexObj kNone{};
+  std::lock_guard lk(texObjsMu());
+  for (const GXTexObj* o : {&obj, &clampObj, &skyObj}) {
+    if (std::memcmp(o, &kNone, sizeof kNone) != 0) {
+      texObjsDead().push_back(*o);
+    }
+  }
+}
+
+// (game thread, outside any display list) the freed textures' GX objects destroyed: Aurora lets their GPU copies go
+size_t texObjsDrain() {
+  std::vector<GXTexObj> dead;
+  {
+    std::lock_guard lk(texObjsMu());
+    dead.swap(texObjsDead());
+  }
+  for (GXTexObj& o : dead) {
+    GXDestroyTexObj(&o);
+  }
+  return dead.size();
+}
 
 // one texture prewarm hands to the decoders (prewarm, texture()): its own copy of the texture's bytes (a model freed
 // mid-decode takes nothing from under it), decoded by whichever claims it first, a worker or the main thread
 struct PrewarmJob {
   std::string want, name, key;
   std::vector<uint8_t> bytes; // the texture's stored bytes (all its levels); freed once decoded
+  // (or, for a texture file's own, that file's bytes held, read in place: a copy of each texture's every level, a
+  // room's whole stored set at once, was a phone's memory again on top of the file, 11-30)
+  std::shared_ptr<const std::vector<uint8_t>> file;
   rtex::Bntx b;               // over `bytes`
   rtex::Texture bt;           // its offsets into `bytes`
   bool keyed = false;
   bool lin = false; // a surface's colour in a UNORM block format (decodeInto)
+  bool data = false; // an sRGB data map (srgbData): its numbers decoded to linear (decodeInto)
   uint8_t keyc[3]{};
   int cap = 0; // the tier's texture size when queued (workers never read the tier themselves)
   std::shared_ptr<Tex> t = std::make_shared<Tex>();
@@ -464,15 +701,18 @@ struct PrewarmJob {
 // the next draw's field item picture (portRemake3dItemDraw): the item's icon on the common item model's paper card, whose
 // own picture slot is the stand-in the remake fills with the item's icon at run time; nullptr otherwise
 const GXTexObj* sItemAlbedo = nullptr;
+const PortTexInfo* sItemPicture = nullptr; // (its GX data: the deferred path's copy of the card's picture)
 
 struct Model {
   std::string file;
+  int8_t stencilRecs = -1; // (the deferred path's character passes: any stencil-shadow record bone; -1 not looked yet)
   std::vector<std::string> pattern; // the colour-pattern material's colour variants ("Main_Albedo_<colour>")
   std::vector<uint8_t> raw;
   std::vector<Bone> bones;
   std::vector<int> mtxBone;                    // a skinning matrix index to its bone (smooth, then rigid)
   std::vector<std::array<float, 12>> invBind; // per bone: the inverse of its rest pose (model space)
   std::vector<Shape> shapes;
+  int lodLevels = 1; // the most levels of detail any shape has (remake_3d_lod.inc)
   std::vector<Material> mats;
   std::vector<Anim> anims;
   std::unordered_map<std::string, int> animByName;
@@ -482,7 +722,16 @@ struct Model {
   std::unordered_map<std::string, std::shared_ptr<Tex>> tex; // (shared between models: sTexShared)
   std::unordered_map<std::string, std::shared_ptr<PrewarmJob>> pending; // prewarm's, not yet drawn (texture())
   float minY = 0, maxY = 0, bbMin[3]{}, bbMax[3]{};
+  // a grass blade model's GobjRotationFlag third int / 100 (1 when none): its BEND STRENGTH (Q37b), not a size
+  float gobjScale = 1.0f;
+  int gobjBehavior = 0;   // its GobjBehavior (bit 2: the bend weighted by vertex red, A3..A7)
+  float gobjRed = 1.0f;   // (with that bit: its shapes' mean vertex red, read before the colours are dropped)
+  // a grass blade model's albedo array layer (the record's variant, Q36d: its Mt_* textures are 2D arrays, the layer
+  // the variant clamped to the last); 0 for every other model. findTex hands out that layer's texture
+  int texLayer = 0;
+  mutable std::map<std::string, rtex::Texture> layerTex; // (findTex: each texture's chosen layer, its offsets moved)
   bool wrap = false;    // map textures repeat
+  bool meshFog = false; // a bone of it carries the mesh fog's key (Bone::fogParams): it has fog cards
   // a grass tuft's colour key (modelFor's "path#RRGGBB"): the remake's Gobj_Grass* atlas holds a flat cyan square
   // (145,251,255) that the remake's pictures show recoloured; its texels are painted `key` here (keyTexel)
   bool keyed = false;
@@ -499,6 +748,15 @@ struct Model {
   };
   std::map<std::string, Tinted> tinted;
 };
+// ---- the model level of detail (remake_3d_lod.inc) ----
+struct DrawOpts;
+bool deferredLive(); // (the deferred path draws this frame: below, with the menu's character)
+bool lodWanted();                // the coarser levels loaded and picked ($TTYD_REMAKE_LOD=0: the finest alone)
+void lodLoaded(const Model& m);  // (the log's: a model's levels, once)
+void lodUse(Shape& s, int level); // the level a shape's idx and display lists hold (clamped to its own levels)
+// the level this draw of a model takes: by its distance from the eye (0 for one level, the room, a capture)
+int lodPick(const Model& m, const float (*place)[4], const DrawOpts& o, const float (*view)[4]);
+// ---- (end of the level of detail's block) ----
 
 void attrRead(const Rd& r, uint64_t at, uint32_t fmt, float* out, int want) {
   const int type = int(fmt >> 8), kind = int(fmt & 0xFF);
@@ -584,7 +842,7 @@ int matStateOf(const std::string& name, std::string* base) {
 }
 
 // after a model's materials are read: each one's state, the plain materials its variants stand in for, and a
-// background object's sky and mountains (it has no night copies; owner #8's call: hidden at night)
+// background object's sky and mountains (it has no night copies; hidden at night)
 void matStatesTag(Model& m) {
   const bool bg = m.file.rfind("Mobj_Bg", 0) == 0;
   for (Material& mt : m.mats) {
@@ -645,12 +903,29 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
       }
     }
     // its user data (0x40 each: name, data, count u32 @0x10, type u8 @0x14: 0 int): the shadow type
+    int altShadow = -1;
     if (const uint64_t ud = r.u64(b + 0x10), ua = r.u64(b + 8); ud != 0 && ua != 0) {
       const auto keys = r.dict(ud);
       for (size_t k = 0; k < keys.size() && k < 64; k++) {
         const uint64_t e = ua + uint64_t(k) * 0x40;
         const std::string key = r.str(r.u64(e));
-        if (rtNameEq("#hc4d9f900a89729c3", key.c_str())) {
+        if (rtNameEq("#h7361e9b8a689be6f", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 3) {
+          // (GobjRotationFlag: two switches for the vertex stage, then the bend strength in percent, Q37b)
+          m.gobjScale = float(int32_t(r.u32(r.u64(e + 8) + 8))) / 100.0f;
+        } else if (rtNameEq("#h04bbacd72165b375", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1) {
+          m.gobjBehavior = int32_t(r.u32(r.u64(e + 8))); // (GobjBehavior)
+        } else if (rtNameEq("#h17a29a073214b72a", key.c_str()) && (r.u8(e + 0x14) == 2 || r.u8(e + 0x14) == 3)) {
+          // (#h17a29a073214b72a: its strings, "Type=Plane" the plane; any other word logged, not read)
+          const uint64_t dp = r.u64(e + 8);
+          for (uint32_t j = 0; j < r.u32(e + 0x10) && j < 8; j++) {
+            const std::string w = r.str(r.u64(dp + 8 * uint64_t(j)));
+            if (rtNameEq("#h7e898f7692a01892", w.c_str())) {
+              bn.reflPlane = true;
+            } else {
+              RLOG("reflection map: bone %s word %s not read", RK(bn.name), RK(w));
+            }
+          }
+        } else if (rtNameEq("#hc4d9f900a89729c3", key.c_str())) {
           static const bool shields = envOn("TTYD_REMAKE_SHIELDS");
           bn.decalShield = !shields;
         } else if (rtNameEq("#h9b7aa806d546a3e9", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1) {
@@ -662,6 +937,12 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
             const std::string sm = r.str(r.u64(dp + 8 * uint64_t(j)));
             if (rtNameEq("#h05ce3b969791d6b3", sm.c_str())) {
               bn.noSunShadow = true;
+            } else if (rtNameEq("#h61a1214729656b40", sm.c_str())) {
+              bn.afterRefl = true; // (Q30-4: its shapes after-reflection ones)
+            } else if (rtNameEq("#h9ab2d6407d4cfeeb", sm.c_str())) {
+              bn.decalReceiver = true; // (the decals' projection: a receiver for the receiver-only decals)
+            } else if (rtNameEq("#h7a19439ab1278b3c", sm.c_str())) {
+              bn.meshFogMask = true;
             } else if (rtNameEq("#h36e8f3109f60ba39", sm.c_str())) {
               bn.customBloom = true;
               static int cbTold = 0;
@@ -671,17 +952,78 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
               }
             }
           }
+        } else if (rtNameEq("#h0e31ec3668d93a34", key.c_str()) && r.u8(e + 0x14) == 1 && r.u32(e + 0x10) >= 1) {
+          const uint64_t dp = r.u64(e + 8);
+          // (the decals' projection: every float, for the box, its rect, paste type and kind)
+          bn.decalN = int(std::min<uint32_t>(r.u32(e + 0x10), 15));
+          for (int q = 0; q < bn.decalN; q++) {
+            bn.decalP[q] = r.f32(dp + 4 * uint64_t(q));
+          }
+          if (r.u32(e + 0x10) >= 11) {
+            bn.decalParams = true;
+            bn.decalI = std::max(0.0f, r.f32(dp + 9 * 4));
+            bn.decalShadow = r.f32(dp + 10 * 4);
+          }
+        } else if (r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1 &&
+                   (rtNameEq("#he83d7354a08cc4de", key.c_str()) || rtNameEq("#hf99ab554aa6597dd", key.c_str()) ||
+                    rtNameEq("#hba7cc57be2d970af", key.c_str()))) {
+          // (the decals' projection: Decal_Exclude_Map / _Obj / _Chara, ints, read for kind 5)
+          const int bit = rtNameEq("#he83d7354a08cc4de", key.c_str())   ? 1
+                          : rtNameEq("#hf99ab554aa6597dd", key.c_str()) ? 2
+                                                                        : 4;
+          bn.decalExcl = r.u32(r.u64(e + 8)) != 0 ? (bn.decalExcl | bit) : (bn.decalExcl & ~bit);
+        } else if (rtNameEq("#hd5985c70e38399c4", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1) {
+          bn.decalDrawPass = int(r.u32(r.u64(e + 8))); // (Decal_DrawPass: 1 after the grass)
         } else if (rtNameEq("#hbbc6e17f9c60388a", key.c_str()) && r.u8(e + 0x14) == 1 && r.u32(e + 0x10) >= 2) {
           const uint64_t dp = r.u64(e + 8);
           bn.fogParams = true;
           bn.fogK[0] = r.f32(dp);
           bn.fogK[1] = r.f32(dp + 4);
+        } else if (rtNameEq("#hee79778c4b76bb29", key.c_str()) && r.u8(e + 0x14) == 1 && r.u32(e + 0x10) >= 4) {
+          // (the deferred path's stencil shadow: StencilShadowParams, length, darkness, blur, radius)
+          const uint64_t dp = r.u64(e + 8);
+          for (int q = 0; q < 4; q++) {
+            bn.ssParams[q] = r.f32(dp + 4 * uint64_t(q));
+          }
+        } else if (rtNameEq("#h48996f6e7b2a8a21", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1) {
+          altShadow = int(r.u32(r.u64(e + 8))); // (the older key, read when there's no #h9b7aa806d546a3e9)
+        }
+        if (rtNameEq("#he51fe6d9667cc708", key.c_str()) && (r.u8(e + 0x14) == 2 || r.u8(e + 0x14) == 3)) {
+          const uint64_t dp = r.u64(e + 8);
+          for (uint32_t j = 0; j < r.u32(e + 0x10) && j < 8; j++) {
+            if (rtNameEq("#h692e6c1367649064", r.str(r.u64(dp + 8 * uint64_t(j))).c_str())) {
+              bn.effectMask = true; // (the deferred path: an #h692e6c1367649064 surface)
+            }
+          }
         }
       }
     }
+    bn.altShadow = altShadow;
+    m.meshFog = m.meshFog || bn.fogParams;
     m.bones.push_back(bn);
   }
   (void)nBones;
+  // (the mask words up the bone chain: a shape is a mesh fog card, or in the bloom's mesh mask, when its own bone or
+  // any ancestor carries the word; the card's two values stay its own bone's. $TTYD_REMAKE_MASKCHAIN=0: own bone only)
+  {
+    static const bool chainOff = envOff("TTYD_REMAKE_MASKCHAIN");
+    std::vector<uint8_t> custom(m.bones.size(), 0);
+    for (size_t i = 0; i < m.bones.size(); i++) {
+      bool fog = false, cb = false;
+      int b = int(i);
+      for (int depth = 0; b >= 0 && size_t(b) < m.bones.size() && depth < 64; depth++) {
+        fog = fog || m.bones[size_t(b)].meshFogMask;
+        cb = cb || m.bones[size_t(b)].customBloom;
+        b = chainOff ? -1 : m.bones[size_t(b)].parent;
+      }
+      m.bones[i].meshFogCard = fog || m.bones[i].fogParams;
+      custom[i] = cb ? 1 : 0;
+      m.meshFog = m.meshFog || m.bones[i].meshFogCard;
+    }
+    for (size_t i = 0; i < m.bones.size(); i++) {
+      m.bones[i].customBloom = custom[i] != 0;
+    }
+  }
   // a model with its words in every language (the save block's letter: a "LANG" bone with one group per language,
   // "de__", "en_US__", "ja__" ...; all are visible at rest, so the 13 letters and shells drew over each other and the
   // block came out black with a white S): only the game's language shows, else US English, else the first. Each
@@ -778,15 +1120,52 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     // covers, the grass boxes, the baked shadow map
     mt.cls = rmc::read(data, size, o, false);
     const rmc::Class& cl = mt.cls;
+    {
+      // ---- the coating (room_coating.cpp): its user data, its tangent map among its textures
+      std::vector<const char*> tn;
+      for (const std::string& s : mt.tex) {
+        tn.push_back(s.c_str());
+      }
+      mt.coat = rcoat::readMaterial(data, size, o, tn.data(), int(tn.size()));
+      // ---- (the coating)
+    }
+    {
+      // (Q30-1: the model by its file's name, the material by its own)
+      const size_t sl = m.file.find_last_of("/\\");
+      std::string leaf = m.file.substr(sl == std::string::npos ? 0 : sl + 1);
+      leaf = leaf.substr(0, leaf.find('.'));
+      auto modelIs = [&](const char* key) { return rtNameEq(key, leaf.c_str()) != 0; };
+      auto matIs = [&](const char* key) { return rtNameEq(key, mt.name.c_str()) != 0; };
+      if ((modelIs("#h17a6d4194f03aa18") && matIs("#h8539d259579d3745")) ||
+          (modelIs("#h8d4baf19f3bc704f") && matIs("#ha49681770f4c15bb")) ||
+          (modelIs("#h012be40216305a75") &&
+           (matIs("#h42b4b098640f5b54") || matIs("#h42b4b398640f606d") || matIs("#h42b4b298640f5eba") ||
+            matIs("#h42b4ad98640f563b") || matIs("#h42b4ac98640f5488")))) {
+        mt.paperRef = 0.0f;
+      }
+      mt.paperEye = (modelIs("#h50fe4619d1aca53d") && matIs("#hd3d33136b7b0bcb6")) ||
+                    (modelIs("#h783f58df611585da") && (matIs("#h33b1f7fa749657be") || matIs("#hfe7fedfa561be380"))) ||
+                    (modelIs("#h25b89319b92c7f47") && (matIs("#h12f0e5e3e0a4b616") || matIs("#h12f0dfe3e0a4abe4"))) ||
+                    (modelIs("#h50f4bdc63574d615") && (matIs("#h33b1f6fa7496560b") || matIs("#hfe7ff0fa561be899"))) ||
+                    (modelIs("#h8d5f9819f3ccf244") && (matIs("#h12f0e5e3e0a4b616") || matIs("#h12f0dfe3e0a4abe4"))) ||
+                    (modelIs("#h1e855719b582d20b") && matIs("#h34db4e76d0424ade"));
+    }
     mt.blend = cl.blend == rmc::Blend::Trans ? kTrans
                : cl.blend == rmc::Blend::Add ? kAdd
                : cl.blend == rmc::Blend::Mul ? kMul
+               : cl.blend == rmc::Blend::AddMul ? kAddMul
                                              : kOpaque;
-    // a screen model's shadow (ui/basic, a material named for a shadow: the stage curtain's Mt_Shadow and
+    // a screen model's shadow (ui/basic, a material named for a shadow: the stage curtain's #h3e251e8d4271f185 and
     // Mt_CurtainUpperShadow, white where nothing is shaded) multiplies what is under it; drawn opaque it was white
     // cards behind the valance's panels and a white band under them
     if (cl.program == "ui/basic" && mt.blend == kOpaque && mt.name.find("Shadow") != std::string::npos) {
       mt.blend = kMul;
+    }
+    // (Q29: the base/base translucents stay deferred, drawn opaque with their depth written after the opaques: GX
+    // draws them so too, its depth the G-buffer's)
+    if (rdef::on() && cl.program == "base/base" && cl.kind == rmc::Kind::Surface && mt.blend != kOpaque) {
+      mt.blend = kOpaque;
+      mt.deferredTrans = true;
     }
     mt.cullBack = cl.cullBack;
     const bool decal = cl.kind == rmc::Kind::DecalAdd || cl.kind == rmc::Kind::DecalMul ||
@@ -797,7 +1176,17 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
         (decal || mt.tex[size_t(cl.colourSlot)].find("Dummy_AM") != std::string::npos)) {
       mt.texA0 = cl.colourSlot;
     }
+    // (nor is the colour ever a baked map: a material whose bakes come before its picture in the list (the level-up
+    // plates, the bake blend's _m0 and _l0) drew its bake as the albedo, a dark square times the bake again; its
+    // own colour sampler instead. $TTYD_REMAKE_A0NOTBAKE=0: the first texture, as before)
+    static const bool a0NotBake = !envOff("TTYD_REMAKE_A0NOTBAKE");
+    if (a0NotBake && cl.colourSlot >= 0 && cl.colourSlot < nTex && mt.texA0 != cl.colourSlot &&
+        (mt.texA0 == cl.bakeSlot || mt.texA0 == cl.bakeBlendSlot) &&
+        mt.tex[size_t(cl.colourSlot)].find("Dummy") == std::string::npos) {
+      mt.texA0 = cl.colourSlot;
+    }
     mt.bakeTex = cl.bakeSlot >= 0 && cl.bakeSlot < nTex ? cl.bakeSlot : -1;
+    mt.bakeBlendTex = mt.bakeTex >= 0 && cl.bakeBlendSlot >= 0 && cl.bakeBlendSlot < nTex ? cl.bakeBlendSlot : -1;
     mt.patternTex = cl.patternSlot >= 0 && cl.patternSlot < nTex ? cl.patternSlot : -1;
     mt.mulPatternTex = cl.mulPatternSlot >= 0 && cl.mulPatternSlot < nTex ? cl.mulPatternSlot : -1;
     // objects: their shadow casters and stand-in shapes stay out (decals are drawn now, as on rooms)
@@ -883,6 +1272,19 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
       }
     }
     mt.sky = mt.name.find("Sky") != std::string::npos;
+    // a base/base sky (usu_00's #hac669877137b79ba) is a G-buffer surface like any other, lit on row 0: no code treats it as a
+    // sky (Q21(8), confirmed against win_00's forward/base one: the archive decides). With the deferred path on it
+    // goes in as a lit surface. $TTYD_REMAKE_SKYGBUF=0: drawn as an unlit GX sky, as before
+    static const bool skyGbufOff = envOff("TTYD_REMAKE_SKYGBUF");
+    const bool skyGbuf = mt.sky && !skyGbufOff && !envOn("TTYD_REMAKE_SKYONLY") && rdef::on() &&
+                         mt.cls.program == "base/base" && mt.cls.kind == rmc::Kind::Surface && mt.blend == kOpaque;
+    if (skyGbuf) {
+      mt.sky = false;
+    }
+    // (diagnosis: $TTYD_REMAKE_SKYONLY=1: every material but the skies left out, to read the sky's own pixels)
+    if (!mt.sky && envOn("TTYD_REMAKE_SKYONLY")) {
+      mt.noDraw = true;
+    }
     // the sky's colour: forward/base and base/base skies paint it in their albedo (no gradient parameter in their
     // shader: muj_00's sky picture is a 1x64 blue ramp on the dome's v, aaa_00's a teal picture, pik_02's one pale blue,
     // gon_01's dark navy), drawn as painted like the clouds. Our gradient stays where the albedo is a stand-in (gon_00)
@@ -892,7 +1294,8 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     mt.skyGrad = mt.sky && (skyGradAll || mt.tex.empty() ||
                             mt.tex[size_t(mt.texA0)].find("Dummy") != std::string::npos ||
                             mt.cls.program.rfind("ext/", 0) == 0);
-    mt.unlit = mt.sky || mt.name.find("Cloud") != std::string::npos || mt.cls.unlit; // (as painted; decals that add or darken)
+    mt.unlit = mt.sky || (mt.name.find("Cloud") != std::string::npos && !skyGbuf) ||
+               mt.cls.unlit; // (as painted; decals that add or darken)
     m.mats.push_back(mt);
   }
   matStatesTag(m);
@@ -931,9 +1334,16 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     if (pa == attrs.end()) {
       continue;
     }
-    const auto u1a = attrs.find("_u1");
+    // (the baked map's own UV set: the one the material's shader takes as its bake UVs, _u1 unless it names another)
+    auto u1a = attrs.find("_u1");
+    if (s.mat < int(m.mats.size()) && m.mats[size_t(s.mat)].cls.bakeUv[0] != '\0' &&
+        attrs.count(m.mats[size_t(s.mat)].cls.bakeUv) != 0) {
+      u1a = attrs.find(m.mats[size_t(s.mat)].cls.bakeUv);
+    }
+    // (and, on the deferred path, a normal map on the second UVs: use_normal_uv 0)
     if (u1a != attrs.end() && s.mat < int(m.mats.size()) &&
-        (m.mats[size_t(s.mat)].bakeTex >= 0 || m.mats[size_t(s.mat)].cls.bakeWant)) {
+        (m.mats[size_t(s.mat)].bakeTex >= 0 || m.mats[size_t(s.mat)].cls.bakeWant ||
+         (rdef::on() && m.mats[size_t(s.mat)].cls.normalMap && !m.mats[size_t(s.mat)].cls.normalUv0))) {
       s.uv1.resize(size_t(nVtx) * 2);
       for (uint32_t v = 0; v < nVtx; v++) {
         attrRead(r, bufAt[size_t(u1a->second.buf)] + uint64_t(v) * stride(u1a->second.buf) + u1a->second.off,
@@ -941,7 +1351,10 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
       }
     }
     const auto u3a = attrs.find("_u3");
-    if (u3a != attrs.end() && s.mat < int(m.mats.size()) && m.mats[size_t(s.mat)].mulPatternTex >= 0) {
+    // (and a coated material's data map on the fourth UVs: room_coating.cpp)
+    if (u3a != attrs.end() && s.mat < int(m.mats.size()) &&
+        (m.mats[size_t(s.mat)].mulPatternTex >= 0 ||
+         (m.mats[size_t(s.mat)].coat.on && m.mats[size_t(s.mat)].cls.detailUv == 3))) {
       s.uv3.resize(size_t(nVtx) * 2);
       for (uint32_t v = 0; v < nVtx; v++) {
         attrRead(r, bufAt[size_t(u3a->second.buf)] + uint64_t(v) * stride(u3a->second.buf) + u3a->second.off,
@@ -949,13 +1362,29 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
       }
     }
     const auto u2a = attrs.find("_u2");
-    if (u2a != attrs.end() && s.mat < int(m.mats.size()) && m.mats[size_t(s.mat)].cls.edge) {
+    // (and a coated material's edge area: room_coating.cpp)
+    if (u2a != attrs.end() && s.mat < int(m.mats.size()) &&
+        (m.mats[size_t(s.mat)].cls.edge || (m.mats[size_t(s.mat)].coat.on && m.mats[size_t(s.mat)].coat.edgeArea))) {
       s.uv2.resize(size_t(nVtx) * 2);
       for (uint32_t v = 0; v < nVtx; v++) {
         attrRead(r, bufAt[size_t(u2a->second.buf)] + uint64_t(v) * stride(u2a->second.buf) + u2a->second.off,
                  u2a->second.fmt, &s.uv2[size_t(v) * 2], 2);
       }
     }
+    // ---- the normal maps: the tangent (_t0, R8G8B8A8 SNORM) of a normal-mapped material with its map, or a coated one
+    // (the deferred path's)
+    const auto ta = attrs.find("_t0");
+    if (rdef::on() && ta != attrs.end() && s.mat < int(m.mats.size()) &&
+        ((m.mats[size_t(s.mat)].cls.normalMap && m.mats[size_t(s.mat)].cls.normalSlot >= 0) ||
+         m.mats[size_t(s.mat)].coat.on)) {
+      s.tan.resize(size_t(nVtx) * 4);
+      for (uint32_t v = 0; v < nVtx; v++) {
+        attrRead(r, bufAt[size_t(ta->second.buf)] + uint64_t(v) * stride(ta->second.buf) + ta->second.off,
+                 ta->second.fmt, &s.tan[size_t(v) * 4], 4);
+        s.tan[size_t(v) * 4 + 3] = rnmm::handedness(s.tan[size_t(v) * 4 + 3]);
+      }
+    }
+    // ---- (the normal maps)
     const auto ia = attrs.find("_i0"), wa = attrs.find("_w0");
     if (s.skin >= 2 && ia != attrs.end()) {
       s.bi.resize(size_t(nVtx) * 4, 0);
@@ -1076,6 +1505,35 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
       s.idx.push_back(ix < nVtx ? ix : 0);
     }
     s.idx.resize(s.idx.size() / 3 * 3);
+    // ---- the model level of detail (remake_3d_lod.inc): the meshes after the first, the coarser levels; each its
+    // own primitive, index format, count, first vertex and index buffer, over the shape's vertex buffers ----
+    if (const int nMesh = r.u8(so + 0x5B); nMesh > 1 && lodWanted()) {
+      s.lods.resize(size_t(nMesh));
+      for (int l = 1; l < nMesh; l++) {
+        const uint64_t ml = me + uint64_t(l) * 0x38;
+        const uint32_t lp = r.u32(ml + 0x24), lf = r.u32(ml + 0x28), ln = r.u32(ml + 0x2C), l0 = r.u32(ml + 0x30);
+        const uint64_t lb = pool + r.u32(ml + 0x20);
+        std::vector<uint32_t>& li = s.lods[size_t(l)].idx;
+        if (lp == 3) {
+          li.reserve(ln);
+          for (uint32_t k = 0; k < ln; k++) {
+            const uint32_t ix = l0 + (lf == 2 ? r.u32(lb + 4 * k) : lf == 1 ? r.u16(lb + 2 * k) : r.u8(lb + k));
+            li.push_back(ix < nVtx ? ix : 0);
+          }
+          li.resize(li.size() / 3 * 3);
+        }
+        if (li.empty()) {
+          RLOG("lod %s %s: level %d (primitive %u, %u indices) not drawn; the levels from it on left out",
+               m.file.c_str(), s.name.c_str(), l, lp, ln);
+          s.lods.resize(size_t(l));
+          break;
+        }
+      }
+      if (s.lods.size() <= 1) {
+        s.lods.clear();
+      }
+    }
+    // ---- (end of the level of detail's block) ----
     // a shadow model: its bone's user data says shadow type 9 (the visible parts say 1, 0, 8 or nothing). The remake
     // casts its real-time sun shadow from it and never draws it in the colour pass: 338 of the dump's 357 are on
     // the shadow material / lambert1 (helpers, never drawn here either) and all are named so ("<part>_SM", "SM1" and
@@ -1095,11 +1553,17 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
       if ((st == 9 && !drawShadowMesh) || st == 5 || st == 2) {
         RLOG("%s: shadow model (shadow type %d), not drawn; casts the sun shadow", s.name.c_str(), st);
         s.castIdx.swap(s.idx);
+        s.lods.clear(); // (the level of detail: a shadow model casts its finest level)
       }
     }
     if (nVtx <= 0xFFFF) {
+      m.lodLevels = std::max(m.lodLevels, int(s.lods.size()));
       m.shapes.push_back(std::move(s));
       continue;
+    }
+    if (!s.lods.empty()) {
+      RLOG("lod %s %s: %u vertices, split into parts: its finest level alone", m.file.c_str(), s.name.c_str(), nVtx);
+      s.lods.clear();
     }
     // more vertices than 16-bit indices reach: split into parts that each use fewer
     std::vector<int32_t> remap(nVtx, -1);
@@ -1141,6 +1605,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
           if (!s.nrm.empty()) {
             part.nrm.insert(part.nrm.end(), &s.nrm[size_t(v) * 3], &s.nrm[size_t(v) * 3] + 3);
           }
+          if (!s.tan.empty()) {
+            part.tan.insert(part.tan.end(), &s.tan[size_t(v) * 4], &s.tan[size_t(v) * 4] + 4);
+          }
           if (!s.clr.empty()) {
             part.clr.insert(part.clr.end(), &s.clr[size_t(v) * 4], &s.clr[size_t(v) * 4] + 4);
           }
@@ -1154,6 +1621,7 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     }
     flush();
   }
+  lodLoaded(m); // (the level of detail: told once a model)
   // skeletal animations, texture patterns, visibility
   const uint16_t nSka = r.u16(0xE2), nMaa = r.u16(0xE4), nBva = r.u16(0xE6);
   auto boneIndex = [&](const std::string& n) {
@@ -1340,6 +1808,27 @@ struct Pose {
 // before a hidden bone hides what hangs from it
 // blendFrom/blendW: a cross-fade (the remake's chr anime change with a fade, charBlend below): each bone's local
 // scale, rotation and place moved from blendFrom's toward the new clip's by blendW (0 = all blendFrom, 1 = new)
+// A shape draws while its own bone's visibility bit is set, whatever the bones above it say; the remake's hide and
+// show calls write the bit of the node and everything under it instead (roomVisSet). Before, a hidden bone hid what
+// hangs from it at draw time, so a bone shown under a hidden group never drew, and a group shown by its room script
+// left its default-hidden children hidden. $TTYD_REMAKE_BONEOWNVIS=0: the old inheritance
+bool boneOwnVis() {
+  static const bool on = !envOff("TTYD_REMAKE_BONEOWNVIS");
+  return on;
+}
+
+// Characters and effects keep the inheritance whatever boneOwnVis says: nothing of the room's hide and show reaches
+// them, and their clips hide a group (an optional part, a held item, a pose's alternate) by its top bone alone, so
+// without it those parts would all draw. Parents come before their children in the remake's skeletons.
+void visInherit(const Model& m, Pose& p) {
+  for (size_t i = 0; i < m.bones.size() && i < p.vis.size(); i++) {
+    const int par = m.bones[i].parent;
+    if (par >= 0 && size_t(par) < i && !p.vis[size_t(par)]) {
+      p.vis[i] = false;
+    }
+  }
+}
+
 void poseEval(const Model& m, const Anim* a, float f, Pose& p, std::vector<std::array<float, 12>>& world,
               const Anim* const* overlays = nullptr, int nOverlays = 0,
               const std::vector<std::array<float, 10>>* blendFrom = nullptr, float blendW = 1.0f) {
@@ -1449,7 +1938,7 @@ void poseEval(const Model& m, const Anim* a, float f, Pose& p, std::vector<std::
       Mtx pm;
       std::memcpy(pm, world[size_t(par)].data(), sizeof(Mtx));
       PSMTXConcat(pm, lm, w);
-      if (!p.vis[size_t(par)]) {
+      if (!p.vis[size_t(par)] && !boneOwnVis()) {
         p.vis[i] = false; // a hidden bone hides what hangs from it
       }
     } else {
@@ -1730,9 +2219,48 @@ bool packInto(const rtex::Bntx& b, const rtex::Texture& bt, Tex& t) {
   t.linear = true;
   t.packed = true;
   t.pcFmt = fmt;
+  t.srgb = var == 6;
   t.ok = true;
   return true;
 }
+
+// ---- the deferred path's normal maps: a BC5 SNORM picture (the _NM maps) kept as its own blocks beside the decode,
+// from the tier's size down (as packInto picks its first level), a plain 2D picture with its channels as stored; the
+// G-buffer samples it -1..1 (room_deferred.h kTexBc5Snorm). (Pure as decodeInto: worker threads)
+void bc5Keep(const rtex::Bntx& b, const rtex::Texture& bt, Tex& t) {
+  if (!rdef::on() || (bt.format >> 8) != rtex::kBC5 || (bt.format & 0xFF) != 2 || bt.depth > 1 || bt.dim > 2 ||
+      (bt.compSel != 0 && bt.compSel != 0x05040302u)) {
+    return;
+  }
+  const int cap = decodeCap();
+  const int stored = std::max<int>(1, int(bt.mipOffsets.size()));
+  int level = 0;
+  while (level + 1 < stored && ((bt.w >> level) > cap || (bt.h >> level) > cap)) {
+    level++;
+  }
+  const int lw = std::max(1, bt.w >> level), lh = std::max(1, bt.h >> level);
+  if (lw % 4 != 0 || lh % 4 != 0) {
+    return;
+  }
+  std::vector<uint8_t> lin;
+  std::string err;
+  int n = 0;
+  for (int l = level; l < stored; l++) {
+    int w = 0, h = 0;
+    if (!rtex::levelBlocks(b, bt, l, lin, w, h, err)) {
+      break;
+    }
+    t.bc5s.insert(t.bc5s.end(), lin.begin(), lin.end());
+    n++;
+  }
+  t.bc5W = lw;
+  t.bc5H = lh;
+  t.bc5Levels = n;
+  if (n == 0) {
+    t.bc5s.clear();
+  }
+}
+// ---- (the normal maps)
 
 // a surface's colour stored in linear numbers: a UNORM block format (BC1-BC5, BC7; R8G8B8A8 UNORM is encoded for
 // every use, below). A shader sampling a UNORM texel gets it as it is, a linear albedo, where an _SRGB one is
@@ -1764,13 +2292,36 @@ bool surfaceColour(const Model& m, const std::string& want) {
   return surface;
 }
 
+// whether model m reads texture `want` as data (a reflectance map _d0, a baked map _m0 or its blend _l0) stored in an
+// sRGB format: the remake's hardware decodes those to linear before its shader reads them (Q16, Q18, Q19c; audit
+// L1/R2; integration spec 7.5), where we upload the stored bytes as they are. Decoded here instead (to linear, 8 bits:
+// the remake's own G-buffer keeps them at 8 bits). $TTYD_REMAKE_SRGBDATA=0: read raw, as before
+bool srgbData(const Model& m, const std::string& want, const rtex::Texture& bt) {
+  static const bool off = envOff("TTYD_REMAKE_SRGBDATA");
+  if (off || (bt.format & 0xFF) != 6) {
+    return false;
+  }
+  for (const Material& mt : m.mats) {
+    for (const int slot : {mt.cls.detailSlot, mt.bakeTex, mt.bakeBlendTex}) {
+      if (slot >= 0 && size_t(slot) < mt.tex.size() && mt.tex[size_t(slot)] == want) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // the file's texture `bt` decoded as texture() keeps it (pure: no GX, no shared state; prewarm runs it on worker
 // threads); kept compressed instead where it can be (packInto), unless rgba (the Wardrobe's recolouring). lin: a
 // surface's colour in a UNORM block format (unormColour), encoded as the RGBA8 colours are
 void decodeInto(bool keyed, const uint8_t* key, const rtex::Bntx& b, const rtex::Texture& bt, const std::string& name,
-                const std::string& want, Tex& t, bool lin, bool rgba = false) {
+                const std::string& want, Tex& t, bool lin, bool rgba = false, bool data = false) {
   t.srcBc1 = (bt.format >> 8) == rtex::kBC1; // (packed or decoded: the stored picture's own format)
-  if (!rgba && !keyed && !lin && packInto(b, bt, t)) {
+  bc5Keep(b, bt, t); // (the deferred path's normal maps: a BC5 SNORM picture's own blocks too)
+  if (envOn("TTYD_REMAKE_TEXFMTLOG")) {
+    RLOG("texfmt %s fmt %04x lin %d", name.c_str(), unsigned(bt.format), lin ? 1 : 0);
+  }
+  if (!rgba && !keyed && !lin && !data && packInto(b, bt, t)) {
     return;
   }
   hd::Image im;
@@ -1826,6 +2377,24 @@ void decodeInto(bool keyed, const uint8_t* key, const rtex::Bntx& b, const rtex:
   if (!skyRaw && bt.format == 0x0B01 && !dataMap(name)) {
     encodeRgb(im);
   }
+  if (data) {
+    // (an sRGB data map: its colour channels decoded to linear, as the remake's sampler gives them; alpha as stored)
+    static const std::array<uint8_t, 256> dec = [] {
+      std::array<uint8_t, 256> d{};
+      for (int i = 0; i < 256; i++) {
+        const float v = float(i) / 255.0f;
+        const float l = v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
+        d[size_t(i)] = uint8_t(std::clamp(int(l * 255.0f + 0.5f), 0, 255));
+      }
+      return d;
+    }();
+    for (size_t k = 0; k + 3 < im.px.size(); k += 4) {
+      for (int c = 0; c < 3; c++) {
+        im.px[k + size_t(c)] = dec[im.px[k + size_t(c)]];
+      }
+    }
+    lin = false;
+  }
   // (a UNORM block colour: encoded after the checks below, which keep reading the stored numbers)
   lin = lin && !keyed && !skyRaw && bt.format != 0x0B01 && !dataMap(name);
   {
@@ -1876,6 +2445,7 @@ void decodeInto(bool keyed, const uint8_t* key, const rtex::Bntx& b, const rtex:
   if (lin) {
     encodeRgb(im);
   }
+  t.srgb = (bt.format & 0xFF) == 6 || lin || (!skyRaw && bt.format == 0x0B01 && !dataMap(name));
   // linear RGBA8 (GX_TF_RGBA8_PC): Aurora uploads it as it is, with no GameCube tile conversion on either side and
   // no texture upscaler (the remake's pictures are their own size); $TTYD_REMAKE_TEXTILED=1 keeps GameCube tiles
   static const bool tiled = envOn("TTYD_REMAKE_TEXTILED");
@@ -1977,6 +2547,23 @@ bool findTex(const Model& m, const std::string& want, const rtex::Bntx*& fb, con
           fb = &b;
           ft = &bt;
           name = n;
+          if (m.texLayer > 0 && bt.arrays > 1) {
+            // (an array texture's layer: its bytes the layer's share of the data, every mip with them, Q36d 2.4)
+            static std::mutex layerMx; // (prewarm's workers look textures up too)
+            const std::lock_guard<std::mutex> lk(layerMx);
+            const int layer = std::min(m.texLayer, bt.arrays - 1);
+            auto [it, fresh] = m.layerTex.try_emplace(n, bt);
+            if (fresh) {
+              const size_t stride = bt.dataSize / size_t(bt.arrays);
+              it->second.dataOffset += size_t(layer) * stride;
+              for (size_t& o : it->second.mipOffsets) {
+                o += size_t(layer) * stride;
+              }
+              it->second.dataSize = stride;
+              it->second.arrays = 1;
+            }
+            ft = &it->second;
+          }
           return true;
         }
       }
@@ -1985,17 +2572,72 @@ bool findTex(const Model& m, const std::string& want, const rtex::Bntx*& fb, con
   return false;
 }
 
+// the paper pattern as the lerp reads it (Q20d): S of its RED (decoded to linear when stored sRGB), p < 0.5: c, else
+// 1 - c, c = 0.5 (2 f)^k with f = min(p, 1 - p), k its contrast_param.x; grey, repeating, one per texture and k
+Tex* curvedPattern(Model& m, const std::string& want, float k) {
+  char tag[32];
+  std::snprintf(tag, sizeof(tag), "#curve%.4f", double(k));
+  const std::string key = want + tag;
+  if (auto it = m.tex.find(key); it != m.tex.end()) {
+    return it->second->ok ? it->second.get() : nullptr;
+  }
+  auto t = std::make_shared<Tex>();
+  const rtex::Bntx* b = nullptr;
+  const rtex::Texture* bt = nullptr;
+  std::string name;
+  hd::Image im;
+  std::string err;
+  if (findTex(m, want, b, bt, name) && rtex::decodeTexture(*b, *bt, im, err) && im.w > 0 && im.h > 0) {
+    const bool srgb = (bt->format & 0xFF) == 6;
+    std::array<uint8_t, 256> lut{};
+    for (int i = 0; i < 256; i++) {
+      float p = float(i) / 255.0f;
+      if (srgb) {
+        p = p <= 0.04045f ? p / 12.92f : std::pow((p + 0.055f) / 1.055f, 2.4f);
+      }
+      const float f = p < 0.5f ? p : 1.0f - p;
+      const float cc = 0.5f * std::pow(2.0f * f, k);
+      const float S = p < 0.5f ? cc : 1.0f - cc;
+      lut[size_t(i)] = uint8_t(std::clamp(int(S * 255.0f + 0.5f), 0, 255));
+    }
+    // (GX tiles: the sides padded to multiples of 4)
+    const int w = (im.w + 3) & ~3, h = (im.h + 3) & ~3;
+    hd::Image o;
+    o.resize(w, h);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        const uint8_t v = lut[im.at(x % im.w, y % im.h)[0]];
+        uint8_t* q = o.at(x, y);
+        q[0] = q[1] = q[2] = v;
+        q[3] = 255;
+      }
+    }
+    tileRgba8(o, w, h, t->gx);
+    GXInitTexObj(&t->obj, t->gx.data(), u16(w), u16(h), GX_TF_RGBA8, GX_REPEAT, GX_REPEAT, GX_FALSE);
+    GXInitTexObjLOD(&t->obj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+    t->clampObj = t->skyObj = t->obj;
+    t->ok = true;
+  }
+  Tex* out = t->ok ? t.get() : nullptr;
+  m.tex.emplace(key, std::move(t));
+  return out;
+}
+
 // the shared texture's key: the file's bytes (alive while any model holding the texture holds the file), the
 // texture, and what makes one model's copy differ (wrap, colour key, the tier's size)
 std::string sharedKey(const Model& m, const rtex::Bntx& b, const rtex::Texture& bt, bool lin) {
   char k[128];
-  std::snprintf(k, sizeof(k), "%p|%s|%d|%d%02X%02X%02X|%d%s", static_cast<const void*>(b.base), bt.name.c_str(),
-                m.wrap ? 1 : 0, m.keyed ? 1 : 0, m.key[0], m.key[1], m.key[2], rperf::texCap(), lin ? "|lin" : "");
+  std::snprintf(k, sizeof(k), "%p|%s|%d|%d%02X%02X%02X|%d%s|L%zu", static_cast<const void*>(b.base), bt.name.c_str(),
+                m.wrap ? 1 : 0, m.keyed ? 1 : 0, m.key[0], m.key[1], m.key[2], rperf::texCap(), lin ? "|lin" : "",
+                bt.dataOffset); // (L: the bytes it starts at, so an array's layers are not one texture)
   return k;
 }
 
+void warmTexNote(const std::string& file, const std::string& want); // (roomWarm's textures: below)
+
 // a decoded texture made drawable (main thread): its GX objects, the counters, shared from now on
 void texReady(Model& m, const std::string& want, const std::string& key, const std::shared_ptr<Tex>& t, double us) {
+  warmTexNote(m.file, want);
   finishTex(*t, m.wrap);
   rperf::add(rperf::kTexDecoded, 1);
   rperf::add(rperf::kTexBytes, t->gx.size());
@@ -2019,15 +2661,92 @@ bool runJob(PrewarmJob& j) {
   }
   const auto t0 = std::chrono::steady_clock::now();
   tJobCap = j.cap;
-  decodeInto(j.keyed, j.keyc, j.b, j.bt, j.name, j.want, *j.t, j.lin);
+  decodeInto(j.keyed, j.keyc, j.b, j.bt, j.name, j.want, *j.t, j.lin, false, j.data);
   tJobCap = 0;
   j.us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
   std::vector<uint8_t>().swap(j.bytes);
+  j.file.reset();
   j.state.store(2, std::memory_order_release);
   return true;
 }
 
+Tex* textureFind(Model& m, const std::string& want);
+// ---- the texture check: each remake texture a room draws, as it was the first time this room drew it (its picture's
+// size and levels, drawable or not). The rule: every remake texture a room uses is there before its
+// first visible frame and stays put. A texture that changes within the room (a model let go by the memory guard and
+// read again at another size, a texture decoded again) swaps on screen: said ("[remake3d] texcheck ...": the
+// flicker sweep's rows fail on it). A texture first wanted several pictures after its model ("[remake3d] texlate
+// ...") is no swap: a material's picture animation (a blink, a sign's frames) picks it then, and texture() makes it
+// drawable, whole, before that draw; said for the hitch it may cost, never failed. $TTYD_REMAKE_TEXCHECK=1 (on in
+// TTYD_FAST runs; =0 off)
+bool texCheckOn() {
+  static const bool on = [] {
+    const char* e = std::getenv("TTYD_REMAKE_TEXCHECK");
+    return e != nullptr ? e[0] == '1' : std::getenv("TTYD_FAST") != nullptr;
+  }();
+  return on;
+}
+unsigned drawFrame(); // (below: the pictures drawn)
+extern unsigned sRoomGen;
+extern std::string sRoomName; // (the remake room's name, for the logs: defined with the rooms)
+struct TexSeen {
+  int w = 0, h = 0, levels = 0;
+  bool ok = false;
+  unsigned gen = 0, frame = 0;
+};
+std::unordered_map<std::string, TexSeen> sTexSeen;      // "<model file>|<texture>"
+std::unordered_map<std::string, unsigned> sModelSeen;   // "<model file>": the drawn frame it first drew a texture this room
+unsigned sTexSeenGen = ~0u, sTexCheckSaid = 0;
+void texCheck(const Model& m, const std::string& want, const Tex* t) {
+  if (sTexSeenGen != sRoomGen) {
+    sTexSeenGen = sRoomGen;
+    sTexSeen.clear();
+    sModelSeen.clear();
+    sTexCheckSaid = 0;
+  }
+  const unsigned now = drawFrame();
+  const auto [mi, mNew] = sModelSeen.try_emplace(m.file, now);
+  TexSeen cur;
+  cur.ok = t != nullptr;
+  if (t != nullptr) {
+    cur.w = t->w, cur.h = t->h, cur.levels = t->levels;
+  }
+  cur.gen = sRoomGen;
+  cur.frame = now;
+  const auto [it, made] = sTexSeen.try_emplace(m.file + "|" + want, cur);
+  if (sTexCheckSaid >= 24) {
+    return; // (a room's first few said)
+  }
+  if (made) {
+    // (a model's texture first wanted 3 or more pictures after the model's first: a picture animation's frame)
+    if (!mNew && now > mi->second + 2) {
+      sTexCheckSaid++;
+      std::printf("[remake3d] texlate %s: %s of %s first wanted %u pictures after its model (drawable then)\n",
+                  sRoomName.c_str(), RK(want), RK(m.file), now - mi->second);
+      portLogFlushSoon();
+    }
+    return;
+  }
+  const TexSeen& was = it->second;
+  if (was.ok != cur.ok || was.w != cur.w || was.h != cur.h || was.levels != cur.levels) {
+    sTexCheckSaid++;
+    std::printf("[remake3d] texcheck %s: %s of %s changed mid-room (%dx%d %d levels%s, now %dx%d %d levels%s, %u "
+                "pictures in)\n",
+                sRoomName.c_str(), RK(want), RK(m.file), was.w, was.h, was.levels, was.ok ? "" : " not drawable", cur.w,
+                cur.h, cur.levels, cur.ok ? "" : " not drawable", now - was.frame);
+    portLogFlushSoon();
+    it->second = cur;
+  }
+}
 Tex* texture(Model& m, const std::string& want) {
+  Tex* t = textureFind(m, want);
+  if (texCheckOn()) {
+    texCheck(m, want, t);
+  }
+  return t;
+}
+
+Tex* textureFind(Model& m, const std::string& want) {
   auto it = m.tex.find(want);
   if (it != m.tex.end()) {
     return it->second->ok ? it->second.get() : nullptr;
@@ -2054,7 +2773,8 @@ Tex* texture(Model& m, const std::string& want) {
     return nullptr;
   }
   const bool lin = unormColour(*bt) && surfaceColour(m, want);
-  const std::string key = sharedKey(m, *b, *bt, lin);
+  const bool data = srgbData(m, want, *bt);
+  const std::string key = sharedKey(m, *b, *bt, lin) + (data ? "|data" : "");
   if (auto sh = sTexShared.find(key); sh != sTexShared.end()) {
     if (std::shared_ptr<Tex> t = sh->second.lock()) {
       rperf::add(rperf::kTexShared, 1);
@@ -2064,7 +2784,7 @@ Tex* texture(Model& m, const std::string& want) {
   }
   const auto t0 = std::chrono::steady_clock::now();
   auto t = std::make_shared<Tex>();
-  decodeInto(m.keyed, m.key, *b, *bt, name, want, *t, lin);
+  decodeInto(m.keyed, m.key, *b, *bt, name, want, *t, lin, false, data);
   texReady(m, want, key, t,
            std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count());
   m.tex[want] = t;
@@ -2138,14 +2858,24 @@ bool prewarmJob(const Model& m, const rtex::Bntx& b, const rtex::Texture& bt, Pr
       return false;
     }
   }
-  j.bytes.assign(b.base + start, b.base + end);
+  // a texture file shared between models (addBntx: sBntxFiles, a file that owns its bytes) is held, not copied; the
+  // model's own embedded set is copied as before (its bytes go with the model)
+  for (const auto& raw : m.bntxRaw) {
+    if (raw.use_count() > 0 && !raw->empty() && b.base >= raw->data() && b.base + b.size <= raw->data() + raw->size()) {
+      j.file = raw;
+      break;
+    }
+  }
+  if (!j.file) {
+    j.bytes.assign(b.base + start, b.base + end);
+  }
   j.bt = bt;
   j.bt.dataOffset = 0;
   for (size_t& o : j.bt.mipOffsets) {
     o -= start;
   }
-  j.b.base = j.bytes.data();
-  j.b.size = j.bytes.size();
+  j.b.base = j.file ? b.base + start : j.bytes.data();
+  j.b.size = end - start;
   j.keyed = m.keyed;
   std::memcpy(j.keyc, m.key, sizeof j.keyc);
   j.cap = rperf::texCap();
@@ -2180,7 +2910,8 @@ void prewarm(Model& m) {
       return;
     }
     const bool lin = unormColour(*bt) && surfaceColour(m, w);
-    std::string key = sharedKey(m, *b, *bt, lin);
+    const bool data = srgbData(m, w, *bt);
+    std::string key = sharedKey(m, *b, *bt, lin) + (data ? "|data" : "");
     if (auto sh = sTexShared.find(key); sh != sTexShared.end()) {
       if (std::shared_ptr<Tex> t = sh->second.lock()) {
         rperf::add(rperf::kTexShared, 1);
@@ -2201,9 +2932,10 @@ void prewarm(Model& m) {
     }
     j->want = w;
     j->lin = lin;
+    j->data = data;
     j->name = std::move(name);
     j->key = std::move(key);
-    bytes += j->bytes.size();
+    bytes += j->b.size;
     sPendingByKey[j->key] = j;
     m.pending[w] = j;
     jobs.push_back(std::move(j));
@@ -2213,6 +2945,16 @@ void prewarm(Model& m) {
       continue; // (a light state's own material, _Noon/_Night...: only one shows, decoded when it does)
     }
     want(mt.tex[size_t(mt.texA0)]);
+    // (the bake blend's second map and the detail map too: a house door's fade took its _l0 maps on the frames it
+    // opened, decoded there, and the G-buffer its _d0 as each shape first showed. $TTYD_REMAKE_PREWARM_L0=0: not)
+    static const bool l0Off = envOff("TTYD_REMAKE_PREWARM_L0");
+    if (!l0Off) {
+      for (const int k : {mt.bakeBlendTex, mt.cls.detailDummy ? -1 : mt.cls.detailSlot}) {
+        if (k >= 0 && size_t(k) < mt.tex.size()) {
+          want(mt.tex[size_t(k)]);
+        }
+      }
+    }
     for (const int k : {mt.bakeTex, mt.patternTex, mt.mulPatternTex}) {
       if (k >= 0 && size_t(k) < mt.tex.size()) {
         want(mt.tex[size_t(k)]);
@@ -2396,6 +3138,10 @@ int giSubdivide(Shape& s, const Mtx w, float len) {
       } else {
         std::memcpy(n, &s.nrm[size_t(a) * 3], sizeof(float) * 3);
       }
+      if (s.tan.size() == size_t(at) * 4) { // (the normal maps: the tangent's mean, a's handedness)
+        lerp2(s.tan, a, b, 4);
+        s.tan.back() = s.tan[size_t(a) * 4 + 3];
+      }
       lerp2(s.uv, a, b, 2);
       lerp2(s.uv1, a, b, 2);
       lerp2(s.uv2, a, b, 2);
@@ -2469,10 +3215,12 @@ void addBntx(Model& m, const fs::path& p) {
   m.bntxRaw.push_back(raw);
 }
 
+int sPendingLayer = 0; // (modelFor: the albedo array layer of the model being loaded, Model::texLayer)
 std::unique_ptr<Model> loadModel(const fs::path& bfres, const std::vector<fs::path>& texFiles, bool wrap,
                                  int modelIndex = 0) {
   const auto t0 = std::chrono::steady_clock::now();
   auto m = std::make_unique<Model>();
+  m->texLayer = sPendingLayer;
   m->file = bfres.filename().string();
   m->wrap = wrap;
   if (!rtex::readFile(bfres.string(), m->raw) || !parseBfres(*m, modelIndex)) {
@@ -2482,7 +3230,7 @@ std::unique_ptr<Model> loadModel(const fs::path& bfres, const std::vector<fs::pa
   m->matAnim = rmat::load(m->raw.data(), m->raw.size(), m->file);
   for (const auto& tf : texFiles) {
     std::error_code ec;
-    if (fs::exists(tf, ec)) {
+    if (rtex::exists((tf).string())) {
       addBntx(*m, tf);
     }
   }
@@ -2573,6 +3321,13 @@ std::unique_ptr<Model> loadModel(const fs::path& bfres, const std::vector<fs::pa
         s.nrm[v * 3 + 1] = no.y;
         s.nrm[v * 3 + 2] = no.z;
       }
+      if (s.tan.size() >= v * 4 + 4) { // (the normal maps: the tangent by the same 3x3)
+        Vec ta = {s.tan[v * 4], s.tan[v * 4 + 1], s.tan[v * 4 + 2]}, to;
+        PSMTXMultVecSR(w, &ta, &to);
+        s.tan[v * 4] = to.x;
+        s.tan[v * 4 + 1] = to.y;
+        s.tan[v * 4 + 2] = to.z;
+      }
     }
     for (size_t v = 0; v < n; v++) { // (its bounds in model space, as a smooth skinned shape's)
       for (int k = 0; k < 3; k++) {
@@ -2619,6 +3374,17 @@ std::unique_ptr<Model> loadModel(const fs::path& bfres, const std::vector<fs::pa
   static const bool charClr = envOn("TTYD_REMAKE_CHARCLR");
   const bool character = bfres.generic_string().find("/character/") != std::string::npos || !wrap;
   int charDropped = 0;
+  if ((m->gobjBehavior & 2) != 0) {
+    double sum = 0.0;
+    size_t cnt = 0;
+    for (const auto& s : m->shapes) {
+      for (size_t v = 0; v + 3 < s.clr.size(); v += 4) {
+        sum += s.clr[v] / 255.0;
+        cnt++;
+      }
+    }
+    m->gobjRed = cnt > 0 ? float(sum / double(cnt)) : 1.0f;
+  }
   for (auto& s : m->shapes) {
     const Material& smt = m->mats[size_t(s.mat)];
     if (keepMask || s.clr.empty() || smt.cls.vtxColour ||
@@ -2727,9 +3493,43 @@ std::unique_ptr<Model> loadModel(const fs::path& bfres, const std::vector<fs::pa
   m->maxY = m->bbMax[1];
   const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   RLOG("%s: %zu bones, %zu shapes, %zu materials, %zu animations, %zu texture sets; bounds %.2f..%.2f x "
-       "%.2f..%.2f y %.2f..%.2f z; %.1f ms",
+       "%.2f..%.2f y %.2f..%.2f z; %.1f ms; held %zu KB file, %zu KB texture files",
        m->file.c_str(), m->bones.size(), m->shapes.size(), m->mats.size(), m->anims.size(), m->bntx.size(),
-       m->bbMin[0], m->bbMax[0], m->bbMin[1], m->bbMax[1], m->bbMin[2], m->bbMax[2], ms);
+       m->bbMin[0], m->bbMax[0], m->bbMin[1], m->bbMax[1], m->bbMin[2], m->bbMax[2], ms, m->raw.capacity() >> 10,
+       [&] {
+         size_t n = 0;
+         for (const auto& b : m->bntxRaw) {
+           n += b && b.get() != &m->raw ? b->capacity() : 0;
+         }
+         return n >> 10;
+       }());
+  // (diagnosis: $TTYD_REMAKE_ANIMDUMP=<file name part>: the model's bones, shapes and each clip's rest keys)
+  if (const char* want = envGet("TTYD_REMAKE_ANIMDUMP"); want != nullptr && m->file.find(want) != std::string::npos) {
+    auto bn = [&](int b) { return b >= 0 && size_t(b) < m->bones.size() ? m->bones[size_t(b)].name.c_str() : "?"; };
+    for (size_t b = 0; b < m->bones.size(); b++) {
+      const Bone& bo = m->bones[b];
+      RLOG("animdump %s bone %zu %s parent %d vis %d t %.2f %.2f %.2f r %.3f %.3f %.3f %.3f", m->file.c_str(), b,
+           bo.name.c_str(), bo.parent, bo.visible ? 1 : 0, bo.t[0], bo.t[1], bo.t[2], bo.r[0], bo.r[1], bo.r[2], bo.r[3]);
+    }
+    for (const Shape& s : m->shapes) {
+      RLOG("animdump %s shape %s bone %s mat %s", m->file.c_str(), s.name.c_str(), bn(s.bone),
+           size_t(s.mat) < m->mats.size() ? m->mats[size_t(s.mat)].name.c_str() : "?");
+    }
+    for (const Anim& a : m->anims) {
+      std::string vis;
+      for (const auto& vb : a.visBase) {
+        vis += std::string(" ") + bn(vb.first) + (vb.second ? "+" : "-");
+      }
+      RLOG("animdump %s anim %s: %.0f frames%s, %zu bone tracks, %zu tex patterns, %zu vis curves; vis%s",
+           m->file.c_str(), a.name.c_str(), a.frames, a.loop ? " loop" : "", a.bones.size(), a.pats.size(),
+           a.visCurves.size(), vis.c_str());
+      for (const BoneAnim& ba : a.bones) {
+        RLOG("animdump %s anim %s bone %s flags %x curves %zu base s %.2f %.2f %.2f r %.3f %.3f %.3f %.3f t %.2f %.2f %.2f",
+             m->file.c_str(), a.name.c_str(), bn(ba.bone), ba.flags, ba.curves.size(), ba.base[0], ba.base[1],
+             ba.base[2], ba.base[3], ba.base[4], ba.base[5], ba.base[6], ba.base[7], ba.base[8], ba.base[9]);
+      }
+    }
+  }
   return m;
 }
 
@@ -2737,6 +3537,31 @@ std::unique_ptr<Model> loadModel(const fs::path& bfres, const std::vector<fs::pa
 
 double sModelUs = 0, sMapUs = 0, sModelAcc = 0, sMapAcc = 0;
 unsigned sStatFrame = 0;
+// the game frames drawn: steps at the first draw-time call of a new game frame (sStatFrame), not at a frame that runs
+// undrawn. A GPU behind at 120 fps (an iPhone's with the remake rooms) keeps the game's speed by running game frames
+// undrawn (vi_aurora.c portPacingBehind; battery saver's and an off-grid frame rate's too), so sStatFrame went up by 2
+// to 4 between two pictures, and a window of "drawn in the frame before" (the room light's baked boost: the draws then
+// put it in too and the pass doubled it; a house's inside drawn alone; the bones following a GameCube part) lapsed for
+// that picture: a flash every few frames (11-30). Those windows count drawFrame(), only ever read from draw code.
+// $TTYD_REMAKE_DRAWFRAME=0: sStatFrame, as before (with the pass's lists kept a game frame: passListFresh)
+static unsigned sDrawFrameN = 0, sDrawFrameAt = ~0u;
+bool drawFrameOff() {
+  static const bool off = [] {
+    const char* e = std::getenv("TTYD_REMAKE_DRAWFRAME");
+    return e != nullptr && e[0] == '0';
+  }();
+  return off;
+}
+unsigned drawFrame() {
+  if (drawFrameOff()) {
+    return sStatFrame;
+  }
+  if (sDrawFrameAt != sStatFrame) {
+    sDrawFrameAt = sStatFrame;
+    sDrawFrameN++;
+  }
+  return sDrawFrameN;
+}
 unsigned sLightFrame0 = 0; // sStatFrame when the room's light (its lamp scene) was last loaded
 unsigned sShapesDrawn = 0, sShapesCulled = 0, sStatDrawn = 0, sStatCulled = 0;
 // the display lists' bytes called this frame (each is copied into the frame's vertex buffer): the room's and objects'
@@ -2779,6 +3604,15 @@ struct DrawOpts {
   // into the room light's shadow map (remake_3d_api/room_light.inc): depth alone, opaque surfaces only, cut at the
   // texture's alpha where the material cuts
   bool caster = false;
+  // 1: the mesh fog's cards alone (the bones with the mesh fog's key), into the room light's card target
+  // (meshFogCards): their texture's colour and alpha, unlit. 0: every shape, the cards left out while the room light
+  // takes them
+  int meshFog = 0;
+  // the bake blend's mix (param_0f) for every material with the bake blend option, as a fade sets it (the level-up's
+  // picked plate, a house's door): 0 _m0, 1 _l0; below 0 each material's own. bakeUnlit: on an unlit draw too (the
+  // plates: rmc::bakeBlendNext's unlit reading)
+  float bakeBlend = -1.0f;
+  bool bakeUnlit = false;
 };
 
 // ------------------------------------------------------------------------------- see-through regions ---
@@ -2787,7 +3621,7 @@ struct DrawOpts {
 // (aji_00 S_yokokabe -> a shape of the room's export), so it can't be faded as a bone. Its box, reported each frame the game draws it
 // (mapdrv.c, with its script's colour alpha), fades that region of the room's opaque shapes instead.
 // $TTYD_REMAKE_REGIONFADE=0 leaves them opaque.
-// Only see-through WALLS and DOORS fade the room (owner #25's ruling): scenery the GameCube always draws at a low
+// Only see-through WALLS and DOORS fade the room: scenery the GameCube always draws at a low
 // alpha is not a wall (hei_01's distant cut-out pillars pPlane480/487 at a76 turned the remake's solid candy-bar
 // pillars see-through; 652 such parts in about 100 rooms). A part fades the room when it is
 //  - a judged wall or door: kRegionWalls names the room and a group on the part's path (the census of see-through
@@ -2862,6 +3696,9 @@ struct Light {
   float noProbe[3] = {0.3f, 0.3f, 0.3f}; // the HDR path's light where no probes reach (a battle's stage)
   float sky[3] = {0, 0, 0};              // the HDR path's sky light, added to the probes' (AmbientColor x IBL)
   float skyScale = 1.0f;                 // what roomLightFit scaled sky by (SKYVIS), for skyAt's too
+  // the sky before SKYVIS's room-wide share: a surface whose baked sun visibility shades its diffuse IBL pixel by
+  // pixel (bakeIbl) takes it whole
+  float skyFull[3] = {0, 0, 0};
 };
 Light sLight;     // the room's (lookLoad); the fixed one until a set is read
 bool sLightEnv = false; // $TTYD_REMAKE_LIGHT given: it wins over the room's set
@@ -2903,6 +3740,7 @@ bool sPaperDirSet = false;
 bool sSunTurned = false; // roomLightFit turned the set's sun round to match the bake (the shadow's sun turns with it)
 void lookLight(float rotYDeg);
 bool sSubSlotPending = false; // lookLoad's sub-params slot couldn't be read yet: asked again each frame
+std::string lampScene(const std::string& room); // (the lamps' scene the room's script switches to; defined below)
 void lookLoad(const std::string& room, float rotYDeg, const std::string& lamps = std::string(),
               const std::string& state = std::string()) {
   light();
@@ -2911,10 +3749,25 @@ void lookLoad(const std::string& room, float rotYDeg, const std::string& lamps =
     sLight = Light{};
     lightNormalize(sLight);
   }
-  rlamp::load(root(), lamps, state);
+  const auto lk0 = std::chrono::steady_clock::now();
+  rlamp::load(root(), lamps, state, lampScene(lamps));
+  const auto lk1 = std::chrono::steady_clock::now();
   if (!rset::read(root(), room)) {
     return;
   }
+  const auto lk2 = std::chrono::steady_clock::now();
+  struct LookTimes {
+    std::chrono::steady_clock::time_point t0, t1, t2;
+    const std::string& room;
+    ~LookTimes() {
+      auto ms = [](std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
+        return std::chrono::duration<double, std::milli>(b - a).count();
+      };
+      const auto t3 = std::chrono::steady_clock::now();
+      RLOG("look %s: lamps %.1f ms, set %.1f ms, slots and light %.1f ms", room.c_str(), ms(t0, t1), ms(t1, t2),
+           ms(t2, t3));
+    }
+  } lookTimes{lk0, lk1, lk2, room};
   sSubSlotPending = false;
   if (!lamps.empty()) {
     // the slot of its sub render params the room's script switches to as it loads (port/remake_subparams.h;
@@ -2933,11 +3786,25 @@ void lookLoad(const std::string& room, float rotYDeg, const std::string& lamps =
       }
     }
     // then the switch an event made in this room and the room holds (gor_01's bar and inn: portRemakeSubParamsField)
+    // (a slot by name: one of C1..C12; "default", "default<id>" or a name no slot has falls back to the set itself)
     if (const std::string held = subp::fieldSlot(lamps); held == "default" && rset::read(root(), room)) {
       RLOG("light %s: held sub params: the set itself (%s)", lamps.c_str(), room.c_str()); // (an event's "default")
     } else if (!held.empty() && rset::slot(root(), held)) {
       RLOG("light %s: held sub params %s (set %s)", lamps.c_str(), held.c_str(), room.c_str());
+    } else if (!held.empty() && rset::read(root(), room)) {
+      RLOG("light %s: held sub params %s: no such slot, the set itself (%s)", lamps.c_str(), held.c_str(),
+           room.c_str());
     }
+    // (for the look checks: the category the room's light rests on and what it gives, as the render params hold it
+    // and as the set took it: a dark room's walls come from these)
+    const rprm::Block& b = rprm::live();
+    const rprm::Room& rr = rprm::room();
+    RLOG("light %s: at rest %s (set %s): indirect %.2f (bounce %.2f), fog %s %.1f..%.1f ^%.1f (%.3f %.3f %.3f x %.2f), "
+         "exposure %+.2f, sun %.2f %.2f %.2f at %.0f/%.0f",
+         lamps.c_str(), rprm::target().c_str(), room.c_str(), b.indirect, sLook.bounce,
+         rr.fogVisible && b.fogVisible && rr.fogDistOn ? "on" : "off", b.fogDistStart, b.fogDistEnd, b.fogDistExp,
+         b.fogRgb[0], b.fogRgb[1], b.fogRgb[2], b.fogIntensity, b.exposure, b.sunRgb[0], b.sunRgb[1], b.sunRgb[2],
+         b.sunAz, b.sunAlt);
   }
   lookLight(rotYDeg);
 }
@@ -2952,8 +3819,10 @@ void dirFrom(float upDeg, float turnDeg, float rotYDeg, float out[3]) {
 }
 
 // the room's light (sLight) from the set as it is now: lookLoad's last step, and every frame of a sub-params blend
-// (remake_3d_api/sublight.inc). Ours: the sun at its colour, the sky as its tint over the diffuse cube's mean plus
-// the constant ambient; where no probes reach (a battle stage without its own), the sky alone, else a neutral grey
+// (remake_3d_api/sublight.inc). Ours: the sun at its colour, the sky as its tint (the diffuse IBL multiplier) over
+// the diffuse cube's mean plus the constant ambient, with no gain of its own on it; a lit shape's vertices take the
+// cube at their own normal instead of its mean (skyAtNormal); where no probes reach (a battle stage without its own),
+// the sky alone, else a neutral grey
 void lookLight(float rotYDeg) {
   const rset::Set& k = sLook;
   if (sLightEnv) {
@@ -2977,7 +3846,8 @@ void lookLight(float rotYDeg) {
   const bool sky = k.cube || k.flat[0] + k.flat[1] + k.flat[2] > 0.0f;
   for (int i = 0; i < 3; i++) {
     sLight.sunHdr[i] = std::max(0.0f, k.sunRgb[i]);
-    sLight.sky[i] = ((k.cube ? std::max(0.0f, k.skyRgb[i] * k.cubeRgb[i]) : 0.0f) + std::max(0.0f, k.flat[i])) * rset::skyGain(k);
+    sLight.sky[i] = (k.cube ? std::max(0.0f, k.skyRgb[i] * k.cubeRgb[i]) : 0.0f) + std::max(0.0f, k.flat[i]);
+    sLight.skyFull[i] = sLight.sky[i];
   }
   // (a set with a cube but a black sky (the battle stages' bti_01_hei_stg0: sky 0, flat 0) is no sky: the shapes no
   // probe reaches, a lit object on the stage (the level-up plates), took a 0 ambient and drew black off the sun)
@@ -3004,14 +3874,37 @@ struct GiVolume {
   // as the remake's gallery render shows the sun only in window patches. One float a probe (empty: the
   // file has none). Read always; shapes use it only with SUNVIS, characters by default (CHARVIS)
   std::vector<float> sunVis;
+  std::vector<float> sunVisRaw; // (its values as stored, the deferred path's: Q30-2 clamps after the sample)
   float visMean = -1.0f; // sunVis's mean over the probes in the open (-1: no shadowLight): how open the room is (SKYVIS)
+  // the four lobes as the file has them (4 x rgb a probe, axis0..3; empty past kLobeMax probes): the light on a
+  // surface by its normal (giSample's nrm, the 4.2 basis)
+  std::vector<float> lobes;
+  // the grid's floor heights (the probe file's 2-D height map over x and z, nx x nz, z * nx + x; empty: none): a
+  // column's probes sit that much higher, so a lookup's height is measured from its column's floor (giYOff)
+  std::vector<float> yoff;
+  // the floor heights' shader option (Q22: the probe header's float at +0x50 below FLT_EPSILON; tik_05 alone): the
+  // deferred path takes yoff only then
+  bool yoffOn = false;
 };
+constexpr size_t kLobeMax = 400000;
 GiVolume sGi;
+std::string sGiSet; // the probe set giLoad read last (the parity dump's; "" none)
 extern std::string sRoomName; // (the remake room's name, for the logs: defined with the rooms)
 unsigned sGiGen = 0; // (giLoad: a new probe set; the shapes' per-vertex light is made again)
 Mtx sToRemake; // GameCube world to the remake room's units (the room transform's inverse)
 bool sToRemakeOk = false;
 bool sStageGi = false; // sGi holds a battle stage's probes (stageLook), in the theatre's units (the world / 10)
+// a battle stage was drawn since it was set: sToRemake holds the theatre's units (the world / 10) whether or not the
+// stage has probes, so the deferred path's view-to-room, its cascades' battle box and the level-up lamps line up
+// (roomAxesOk). sToRemakeOk stays the probes' own switch for the GX path
+bool sStageAxes = false;
+// the battle stage through the deferred pass (lightPass, stageDraw): off by default, battles keep the GX light they
+// had; $TTYD_REMAKE_BATTLELIGHT=1 turns the deferred stage on. Off, sStageAxes stays false, so every roomAxesOk() /
+// roomScale() / model fade / probe choice falls back to its pre-pass rule
+bool battleLightOn() {
+  static const bool on = envOn("TTYD_REMAKE_BATTLELIGHT");
+  return on;
+}
 // the theatre's own set (bti_0N) in a battle whose stage has a set of its own: the hall, its drapes and floor take the
 // theatre's light (its even ambient), the stage's scenery the stage's (stageDraw). ok false: the stage's for all
 rset::Set sTheatreLook;
@@ -3039,6 +3932,10 @@ const float* giGains() {
 // ours: the probes' colour 0.75 of the way from its own grey ($TTYD_RL_PSAT: 1 as baked, 0 grey), for the warm bounce that the
 // remake's tone takes out where our per-channel curve keeps it
 void probeSat(float p[3]) {
+  if (rprm::room().ok) {
+    rprm::giSaturate(p); // (the room's indirect saturation, 4.2; 0 leaves the light as it is)
+    return;
+  }
   static const float sat = [] {
     const char* e = std::getenv("TTYD_RL_PSAT");
     return e != nullptr && e[0] != '\0' ? std::strtof(e, nullptr) : 0.75f;
@@ -3096,20 +3993,46 @@ uint64_t texel3d(int x, int y, int z, int w, int h, int bpp, int bhl, int bdl) {
          gob;
 }
 
-void giLoad(const std::string& room, const char* folder = "field") {
-  sGi = GiVolume{};
-  sGiGen++;
-  if (giGains()[0] <= 0.0f && giGains()[1] <= 0.0f) {
-    return;
-  }
-  const fs::path dir = fs::path(root()) / "map" / folder; // (map/field/<room>, map/battle/<stage set>)
+// the probe sets giLoad read in this room, kept as read (a house's: giLoad on the frame Mario walks in read and decoded
+// its files there; giPrefetch fills them while the room loads). Cleared with the room. $TTYD_REMAKE_GICACHE=0: none
+struct GiKept {
+  GiVolume g;
+  rprm::Probes ph;
+  bool phOk = false;
+  std::string set;
+};
+std::string sGiKeptRoom;
+std::map<std::string, std::shared_ptr<const GiKept>> sGiKept; // by folder/name
+bool giCacheOn() {
+  static const bool on = !envOff("TTYD_REMAKE_GICACHE");
+  return on;
+}
+unsigned sGiReads = 0; // (probe sets read from their files: the perf log's light state reads)
+
+// a probe set's files read and decoded (map/<folder>/<room>.probe.*): nothing of the room's state touched, so any
+// thread may (giAhead); giLoad puts it in place
+std::shared_ptr<GiKept> giRead(const std::string& room, const char* folder, const std::string& rt) {
+  auto k = std::make_shared<GiKept>();
+  const fs::path dir = fs::path(rt) / "map" / folder; // (map/field/<room>, map/battle/<stage set>)
   std::vector<uint8_t> h, d;
   if (!rtex::readFile((dir / (room + ".probe.header.zst")).string(), h) || h.size() < 48 ||
       !rtex::readFile((dir / (room + ".probe.bntx.zst")).string(), d) || d.size() < 0x30) {
-    return;
+    return k;
   }
   const Rd hr{h.data(), h.size()}, r{d.data(), d.size()};
+  {
+    // the header as the remake reads it (room_params.h): the baked sun and the lamps' scale over reference
+    rprm::Probes ph;
+    if (rprm::parseProbes(h.data(), h.size(), ph)) {
+      k->ph = ph;
+      k->phOk = true;
+      k->set = room;
+      RLOG("probe header %s: lamps x %.2f / %.0f, baked sun %s (%.2f %.2f %.2f)", room.c_str(), ph.scale,
+           ph.reference, ph.sunFlag != 0.0f ? "on" : "off", ph.sunRgb[0], ph.sunRgb[1], ph.sunRgb[2]);
+    }
+  }
   GiVolume g;
+  g.yoffOn = h.size() >= 0x54 && hr.f32(0x50) < 1.1920929e-7f; // (FLT_EPSILON)
   g.nx = int(hr.u32(12));
   g.ny = int(hr.u32(16));
   g.nz = int(hr.u32(20));
@@ -3119,9 +4042,12 @@ void giLoad(const std::string& room, const char* folder = "field") {
   }
   const size_t n = size_t(g.nx) * size_t(g.ny) * size_t(g.nz);
   if (n == 0 || n > 4000000 || g.step[0] <= 0 || g.step[1] <= 0 || g.step[2] <= 0) {
-    return;
+    return k;
   }
   g.rgb.assign(n * 3, 0.0f);
+  if (n <= kLobeMax) {
+    g.lobes.assign(n * 12, 0.0f);
+  }
   int lobes = 0;
   const uint32_t cnt = r.u32(0x24);
   const uint64_t arr = r.u64(0x28);
@@ -3135,21 +4061,50 @@ void giLoad(const std::string& room, const char* folder = "field") {
     if (name == "shadowLight" && fmt == 0x0A05 && w == g.nx && hh == g.nz && dep == g.ny) {
       const uint64_t off = r.u64(r.u64(ti + 0x70));
       g.sunVis.assign(n, 1.0f);
+      g.sunVisRaw.assign(n, 1.0f);
       for (int y = 0; y < g.ny; y++) {
         for (int z = 0; z < g.nz; z++) {
           for (int x = 0; x < g.nx; x++) {
             const uint16_t v = r.u16(off + texel3d(x, z, y, w, hh, 2, int(lay & 7), int((lay >> 4) & 7)));
             const float f = (v & 0x7C00) == 0x7C00 ? 1.0f : f11(v & 0x7FFF, 10) * ((v & 0x8000) != 0 ? -1.0f : 1.0f);
             g.sunVis[(size_t(y) * size_t(g.nz) + size_t(z)) * size_t(g.nx) + size_t(x)] = std::clamp(f, 0.0f, 1.0f);
+            g.sunVisRaw[(size_t(y) * size_t(g.nz) + size_t(z)) * size_t(g.nx) + size_t(x)] = f;
           }
         }
       }
       continue;
     }
+    // the floor heights (one float a column, half or full size). REMAKE_GAP(4.2): the remake takes them only with its
+    // floor-height option, whose switch is not read: here wherever the file carries them. $TTYD_REMAKE_GIYOFF=0: none
+    if (name == "yoffsets" && (fmt == 0x0A05 || fmt == 0x1405) && w == g.nx && hh == g.nz && !envOff("TTYD_REMAKE_GIYOFF")) {
+      const uint64_t off = r.u64(r.u64(ti + 0x70));
+      const int bpp = fmt == 0x0A05 ? 2 : 4;
+      g.yoff.assign(size_t(g.nx) * size_t(g.nz), 0.0f);
+      for (int z = 0; z < g.nz; z++) {
+        for (int x = 0; x < g.nx; x++) {
+          const uint64_t at = off + texel3d(x, z, 0, w, hh, bpp, int(lay & 7), 0);
+          float f;
+          if (bpp == 2) {
+            const uint16_t v = r.u16(at);
+            f = (v & 0x7C00) == 0x7C00 ? 0.0f : f11(v & 0x7FFF, 10) * ((v & 0x8000) != 0 ? -1.0f : 1.0f);
+          } else {
+            const uint32_t v = r.u32(at);
+            std::memcpy(&f, &v, 4);
+            f = std::isfinite(f) ? f : 0.0f;
+          }
+          g.yoff[size_t(z) * size_t(g.nx) + size_t(x)] = f;
+        }
+      }
+      continue;
+    }
+    if (name == "yoffsets") {
+      RLOG("probes %s: floor heights %dx%dx%d format %04x not read", room.c_str(), w, hh, dep, fmt);
+    }
     if (name.rfind("axis", 0) != 0 || (fmt >> 8) != 0x0F || w != g.nx || hh != g.nz || dep != g.ny) {
       continue;
     }
     const uint64_t off = r.u64(r.u64(ti + 0x70));
+    const int li = name.size() == 5 && name[4] >= '0' && name[4] <= '3' ? name[4] - '0' : -1;
     for (int y = 0; y < g.ny; y++) {
       for (int z = 0; z < g.nz; z++) {
         for (int x = 0; x < g.nx; x++) {
@@ -3159,6 +4114,9 @@ void giLoad(const std::string& room, const char* folder = "field") {
           const float c[3] = {f11(v & 0x7FF, 6), f11((v >> 11) & 0x7FF, 6), f11((v >> 22) & 0x3FF, 5)};
           for (int k = 0; k < 3; k++) {
             o[k] += c[k];
+            if (li >= 0 && !g.lobes.empty()) {
+              g.lobes[at * 12 + size_t(li) * 3 + size_t(k)] = c[k];
+            }
           }
         }
       }
@@ -3166,7 +4124,7 @@ void giLoad(const std::string& room, const char* folder = "field") {
     lobes++;
   }
   if (lobes == 0) {
-    return;
+    return k;
   }
   std::vector<float> luma;
   for (size_t i = 0; i < n; i++) {
@@ -3182,7 +4140,7 @@ void giLoad(const std::string& room, const char* folder = "field") {
     }
   }
   if (luma.empty()) {
-    return;
+    return k;
   }
   for (float& m : g.mean) {
     m /= float(luma.size());
@@ -3205,6 +4163,18 @@ void giLoad(const std::string& room, const char* folder = "field") {
   if (envOn("TTYD_REMAKE_GILOG")) {
     RLOG("probes %s: org %.2f %.2f %.2f step %.2f %.2f %.2f", room.c_str(), g.org[0], g.org[1], g.org[2], g.step[0],
          g.step[1], g.step[2]);
+    // (texels to check the decode by: (x, y, z) texel indices, each lobe's linear RGB)
+    if (!g.lobes.empty()) {
+      const int pts[3][3] = {{10, 4, 13}, {9, 5, 13}, {9, 4, 13}};
+      for (const auto& q : pts) {
+        if (q[0] < g.nx && q[1] < g.ny && q[2] < g.nz) {
+          const float* c = &g.lobes[((size_t(q[1]) * size_t(g.nz) + size_t(q[2])) * size_t(g.nx) + size_t(q[0])) * 12];
+          RLOG("probes %s texel (%d, %d, %d): a0 %.4f %.4f %.4f a1 %.4f %.4f %.4f a2 %.4f %.4f %.4f a3 "
+               "%.4f %.4f %.4f", room.c_str(), q[0], q[1], q[2], c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8],
+               c[9], c[10], c[11]);
+        }
+      }
+    }
     for (int y = 0; y < g.ny; y++) {
       double sum = 0;
       float mx = 0;
@@ -3222,10 +4192,115 @@ void giLoad(const std::string& room, const char* folder = "field") {
       RLOG("probes %s y%d: mean %.3f max %.3f black %d/%d", room.c_str(), y, sum / std::max(cnt, 1), mx, black, cnt);
     }
   }
-  sGi = std::move(g);
-  RLOG("probes: %s, %dx%dx%d, %d lobes%s%s, full light %.3f, mean %.3f %.3f %.3f", room.c_str(), sGi.nx, sGi.ny,
-       sGi.nz, lobes, "", sGi.sunVis.empty() ? "" : " (sun by shadowLight)", sGi.ref,
-       sGi.mean[0], sGi.mean[1], sGi.mean[2]);
+  RLOG("probes: %s, %dx%dx%d, %d lobes%s%s, full light %.3f, mean %.3f %.3f %.3f", room.c_str(), g.nx, g.ny, g.nz,
+       lobes, g.yoff.empty() ? "" : " (floor heights)", g.sunVis.empty() ? "" : " (sun by shadowLight)", g.ref,
+       g.mean[0], g.mean[1], g.mean[2]);
+  k->g = std::move(g);
+  return k;
+}
+
+// a probe set read ahead on the worker (giAhead: a room's houses' light states, read while the room is up instead of
+// lengthening its load), by folder/name; giLoad takes it from here, waiting if the worker is still on it
+std::mutex sGiAheadMu;
+std::string sGiAheadRoom;
+std::map<std::string, std::shared_future<std::shared_ptr<const GiKept>>> sGiAhead;
+
+void giAhead(const std::string& room, const char* folder = "field") {
+  if (!giCacheOn() || (giGains()[0] <= 0.0f && giGains()[1] <= 0.0f)) {
+    return;
+  }
+  const std::string keptKey = std::string(folder) + "/" + room;
+  if (sGiKeptRoom == sRoomName && sGiKept.count(keptKey) != 0) {
+    return;
+  }
+  auto pr = std::make_shared<std::promise<std::shared_ptr<const GiKept>>>();
+  {
+    std::lock_guard<std::mutex> lk(sGiAheadMu);
+    if (sGiAheadRoom != sRoomName) {
+      sGiAheadRoom = sRoomName;
+      sGiAhead.clear(); // (the last room's: a job still running keeps its own promise)
+    }
+    if (sGiAhead.count(keptKey) != 0) {
+      return;
+    }
+    sGiAhead[keptKey] = pr->get_future().share();
+  }
+  sGiReads++;
+  rahead::run([pr, room, f = std::string(folder), rt = root()] { pr->set_value(giRead(room, f.c_str(), rt)); });
+}
+
+void giLoad(const std::string& room, const char* folder = "field") {
+  sGi = GiVolume{};
+  sGiGen++;
+  rprm::setProbes(rprm::Probes{}); // (none until this set's header reads)
+  if (giGains()[0] <= 0.0f && giGains()[1] <= 0.0f) {
+    return;
+  }
+  const std::string keptKey = std::string(folder) + "/" + room;
+  std::shared_ptr<const GiKept> k;
+  if (giCacheOn()) {
+    if (sGiKeptRoom != sRoomName) {
+      sGiKeptRoom = sRoomName;
+      sGiKept.clear();
+    }
+    if (const auto it = sGiKept.find(keptKey); it != sGiKept.end()) {
+      k = it->second;
+    } else {
+      std::shared_future<std::shared_ptr<const GiKept>> f;
+      {
+        std::lock_guard<std::mutex> lk(sGiAheadMu);
+        if (sGiAheadRoom == sRoomName) {
+          if (const auto a = sGiAhead.find(keptKey); a != sGiAhead.end()) {
+            f = a->second;
+            sGiAhead.erase(a);
+          }
+        }
+      }
+      if (f.valid()) {
+        k = f.get(); // (read ahead: taken, waited for if the worker is still on it)
+        sGiKept[keptKey] = k;
+      }
+    }
+  }
+  if (!k) {
+    sGiReads++;
+    k = giRead(room, folder, root());
+    if (giCacheOn()) {
+      sGiKept[keptKey] = k;
+    }
+  }
+  if (k->phOk) {
+    rprm::setProbes(k->ph);
+    sGiSet = k->set;
+  }
+  sGi = k->g;
+}
+
+// a room change: the last room's kept and read-ahead probe sets go now (giLoad cleared them only at the next room's
+// first read, after its mesh and objects had loaded over them). sGi, the set drawn, stays until giLoad replaces it
+void giForget() {
+  sGiKept.clear();
+  sGiKeptRoom.clear();
+  std::lock_guard<std::mutex> lk(sGiAheadMu);
+  sGiAhead.clear(); // (a job still running keeps its own promise)
+  sGiAheadRoom.clear();
+}
+
+// the probe sets kept (the memory tally): how many and their bytes, the one drawn (sGi) apart
+size_t giVolumeBytes(const GiVolume& g) {
+  return (g.rgb.capacity() + g.sunVis.capacity() + g.sunVisRaw.capacity() + g.lobes.capacity() + g.yoff.capacity()) *
+         sizeof(float);
+}
+size_t giKeptBytes(size_t& count) {
+  size_t n = 0;
+  count = 0;
+  for (const auto& [key, k] : sGiKept) {
+    if (k) {
+      count++;
+      n += giVolumeBytes(k->g);
+    }
+  }
+  return n;
 }
 
 // a GameCube world direction (a shape's mean normal, length <= 1) into the remake room's axes, its length kept
@@ -3265,36 +4340,89 @@ bool giBuried(const float* v) {
   return v[0] + v[1] + v[2] <= 1e-4f || 0.3f * v[0] + 0.59f * v[1] + 0.11f * v[2] < giBuriedShare() * sGi.ref;
 }
 
-bool giSample(const Vec& gc, float out[3], float* vis = nullptr) {
+// the floor height under grid place (fx, fz) (in probes; linear between columns, the edge columns held), 0 without
+// the probe file's height map
+float giYOff(float fx, float fz) {
+  // (a place not finite, a NaN position: std::clamp passes NaN and int(NaN) indexed past the map)
+  if (sGi.yoff.empty() || sGi.nx <= 0 || sGi.nz <= 0 || !std::isfinite(fx) || !std::isfinite(fz) ||
+      sGi.yoff.size() < size_t(sGi.nx) * size_t(sGi.nz)) {
+    return 0.0f;
+  }
+  const float cx = std::clamp(fx, 0.0f, float(sGi.nx - 1)), cz = std::clamp(fz, 0.0f, float(sGi.nz - 1));
+  const int x0 = int(cx), z0 = int(cz), x1 = std::min(x0 + 1, sGi.nx - 1), z1 = std::min(z0 + 1, sGi.nz - 1);
+  const float tx = cx - float(x0), tz = cz - float(z0);
+  auto at = [](int x, int z) { return sGi.yoff[size_t(z) * size_t(sGi.nx) + size_t(x)]; };
+  const float a = at(x0, z0) + (at(x1, z0) - at(x0, z0)) * tx, b = at(x0, z1) + (at(x1, z1) - at(x0, z1)) * tx;
+  return a + (b - a) * tz;
+}
+
+// nrm (a unit normal in the remake room's axes; the lobes kept): the probes' light on a surface facing that way, the
+// four lobes by the 4.2 basis (three tilted up, the Half-Life 2 basis, weight d max(d, 0); the fourth from below,
+// 0.5 - 0.5 n.y); else the lobes' mean
+bool giSample(const Vec& gc, float out[3], float* vis = nullptr, const float* nrm = nullptr) {
   if (sGi.rgb.empty() || !sToRemakeOk) {
     return false;
+  }
+  float lw[4] = {0, 0, 0, 0};
+  const bool byNormal = nrm != nullptr && !sGi.lobes.empty();
+  if (byNormal) {
+    constexpr float kA = 0.40824829f, kB = 0.57735027f, kC = 0.70710678f, kD = 0.81649658f;
+    const float d[3] = {-kA * nrm[0] + kB * nrm[1] - kC * nrm[2], -kA * nrm[0] + kB * nrm[1] + kC * nrm[2],
+                        kD * nrm[0] + kB * nrm[1]};
+    for (int i = 0; i < 3; i++) {
+      lw[i] = d[i] * std::clamp(d[i], 0.0f, 1.0f);
+    }
+    lw[3] = 0.5f - 0.5f * nrm[1];
   }
   Vec p;
   Vec in = gc;
   PSMTXMultVec(sToRemake, &in, &p);
-  const float f[3] = {(p.x - sGi.org[0]) / sGi.step[0], (p.y - sGi.org[1]) / sGi.step[1],
-                      (p.z - sGi.org[2]) / sGi.step[2]};
+  // (the grid's axes: x across, z along, y up from its column's floor height)
+  const float fx = (p.x - sGi.org[0]) / sGi.step[0], fz = (p.z - sGi.org[2]) / sGi.step[2];
+  const float f[3] = {fx, (p.y - giYOff(fx, fz) - sGi.org[1]) / sGi.step[1], fz};
+  if (!std::isfinite(f[0]) || !std::isfinite(f[1]) || !std::isfinite(f[2])) {
+    return false; // (a NaN place: the range checks below pass it, and int(NaN) indexes anywhere)
+  }
   const int n[3] = {sGi.nx, sGi.ny, sGi.nz};
   int i0[3];
   float t[3];
-  for (int k = 0; k < 3; k++) {
-    const float c = std::clamp(f[k], 0.0f, float(n[k] - 1));
-    i0[k] = std::min(int(c), std::max(n[k] - 2, 0));
-    t[k] = n[k] > 1 ? c - float(i0[k]) : 0.0f;
-  }
-  float acc[3] = {0, 0, 0}, wsum = 0, vacc = 0;
+  // the remake's probe lookup: linear, a transparent black border across (x, z), the edge kept up and down (y). A
+  // place past the grid's last probe across fades to black within a cell and gets none farther out
   const bool wantVis = vis != nullptr && !sGi.sunVis.empty();
+  for (int k = 0; k < 3; k += 2) {
+    if (f[k] <= -1.0f || f[k] >= float(n[k])) {
+      out[0] = out[1] = out[2] = 0.0f;
+      if (wantVis) {
+        *vis = 1.0f;
+      }
+      return true;
+    }
+  }
+  for (int k = 0; k < 3; k++) {
+    if (k == 1) {
+      const float c = std::clamp(f[k], 0.0f, float(n[k] - 1));
+      i0[k] = std::min(int(c), std::max(n[k] - 2, 0));
+      t[k] = n[k] > 1 ? c - float(i0[k]) : 0.0f;
+    } else {
+      i0[k] = int(std::floor(f[k]));
+      t[k] = f[k] - float(i0[k]);
+    }
+  }
+  float acc[3] = {0, 0, 0}, wsum = 0, vacc = 0, border = 0;
   // (a place among near-black probes only, a dark passage: those, as before, not the room's mean)
   int buried = 0, pass = 0;
   for (; pass < 2 && wsum <= 1e-4f; pass++) {
     acc[0] = acc[1] = acc[2] = 0;
-    wsum = vacc = 0;
+    wsum = vacc = border = 0;
     buried = 0;
     for (int c = 0; c < 8; c++) {
-      const int ix = std::min(i0[0] + (c & 1), n[0] - 1), iy = std::min(i0[1] + ((c >> 1) & 1), n[1] - 1),
-                iz = std::min(i0[2] + ((c >> 2) & 1), n[2] - 1);
+      const int ix = i0[0] + (c & 1), iy = std::min(i0[1] + ((c >> 1) & 1), n[1] - 1), iz = i0[2] + ((c >> 2) & 1);
       const float w =
           ((c & 1) ? t[0] : 1 - t[0]) * (((c >> 1) & 1) ? t[1] : 1 - t[1]) * (((c >> 2) & 1) ? t[2] : 1 - t[2]);
+      if (ix < 0 || ix >= n[0] || iz < 0 || iz >= n[2]) {
+        border += w; // (the border: black, its weight kept)
+        continue;
+      }
       const size_t at = (size_t(iy) * size_t(sGi.nz) + size_t(iz)) * size_t(sGi.nx) + size_t(ix);
       const float* v = &sGi.rgb[at * 3];
       if (pass == 0 && w > 0 && giBuried(v) && v[0] + v[1] + v[2] > 1e-4f) {
@@ -3303,8 +4431,15 @@ bool giSample(const Vec& gc, float out[3], float* vis = nullptr) {
       if ((pass == 0 ? giBuried(v) : v[0] + v[1] + v[2] <= 1e-4f) || w <= 0) {
         continue; // inside a wall
       }
-      for (int k = 0; k < 3; k++) {
-        acc[k] += v[k] * w;
+      if (byNormal) {
+        const float* lb = &sGi.lobes[at * 12];
+        for (int k = 0; k < 3; k++) {
+          acc[k] += (lw[0] * lb[k] + lw[1] * lb[3 + k] + lw[2] * lb[6 + k] + lw[3] * lb[9 + k]) * w;
+        }
+      } else {
+        for (int k = 0; k < 3; k++) {
+          acc[k] += v[k] * w;
+        }
       }
       if (wantVis) {
         vacc += sGi.sunVis[at] * w;
@@ -3323,10 +4458,17 @@ bool giSample(const Vec& gc, float out[3], float* vis = nullptr) {
     }
   }
   if (wsum <= 1e-4f) {
+    if (border > 0.0f) {
+      out[0] = out[1] = out[2] = 0.0f;
+      if (wantVis) {
+        *vis = 1.0f;
+      }
+      return true;
+    }
     return false;
   }
   for (int k = 0; k < 3; k++) {
-    out[k] = acc[k] / wsum / sGi.ref;
+    out[k] = acc[k] / (wsum + border) / sGi.ref;
   }
   if (wantVis) {
     *vis = vacc / wsum;
@@ -3357,22 +4499,35 @@ bool giSurf(const Vec& gc, const float nr[3], float out[3]) {
   const int n[3] = {sGi.nx, sGi.ny, sGi.nz};
   int i0[3];
   float t[3];
+  // (the lookup's border as giSample's: black across (x, z), the edge up and down; up from the column's floor height)
+  const float yq = giYOff((q[0] - sGi.org[0]) / sGi.step[0], (q[2] - sGi.org[2]) / sGi.step[2]);
   for (int k = 0; k < 3; k++) {
-    const float c = std::clamp((q[k] - sGi.org[k]) / sGi.step[k], 0.0f, float(n[k] - 1));
-    i0[k] = std::min(int(c), std::max(n[k] - 2, 0));
-    t[k] = n[k] > 1 ? c - float(i0[k]) : 0.0f;
+    const float f = (q[k] - (k == 1 ? yq : 0.0f) - sGi.org[k]) / sGi.step[k];
+    if (!std::isfinite(f)) {
+      return false; // (a NaN place: as giSample)
+    }
+    if (k != 1 && (f <= -1.0f || f >= float(n[k]))) {
+      out[0] = out[1] = out[2] = 0.0f;
+      return true;
+    }
+    const float c = k == 1 ? std::clamp(f, 0.0f, float(n[k] - 1)) : f;
+    i0[k] = k == 1 ? std::min(int(c), std::max(n[k] - 2, 0)) : int(std::floor(c));
+    t[k] = n[k] > 1 || k != 1 ? c - float(i0[k]) : 0.0f;
   }
   const float slack = -0.05f * st; // (a probe on the surface's own plane counts)
-  float acc[3] = {0, 0, 0}, wsum = 0;
+  float acc[3] = {0, 0, 0}, wsum = 0, border = 0;
   for (int pass = 0; pass < 2 && wsum <= 1e-4f; pass++) { // (near-black probes only: those, as before)
     acc[0] = acc[1] = acc[2] = 0;
-    wsum = 0;
+    wsum = border = 0;
     for (int c = 0; c < 8; c++) {
-      const int ix = std::min(i0[0] + (c & 1), n[0] - 1), iy = std::min(i0[1] + ((c >> 1) & 1), n[1] - 1),
-                iz = std::min(i0[2] + ((c >> 2) & 1), n[2] - 1);
+      const int ix = i0[0] + (c & 1), iy = std::min(i0[1] + ((c >> 1) & 1), n[1] - 1), iz = i0[2] + ((c >> 2) & 1);
       const float w =
           ((c & 1) ? t[0] : 1 - t[0]) * (((c >> 1) & 1) ? t[1] : 1 - t[1]) * (((c >> 2) & 1) ? t[2] : 1 - t[2]);
       if (w <= 0) {
+        continue;
+      }
+      if (ix < 0 || ix >= n[0] || iz < 0 || iz >= n[2]) {
+        border += w;
         continue;
       }
       const size_t at = (size_t(iy) * size_t(sGi.nz) + size_t(iz)) * size_t(sGi.nx) + size_t(ix);
@@ -3381,7 +4536,7 @@ bool giSurf(const Vec& gc, const float nr[3], float out[3]) {
         continue; // inside a wall
       }
       const float d = (sGi.org[0] + float(ix) * sGi.step[0] - p.x) * nr[0] +
-                      (sGi.org[1] + float(iy) * sGi.step[1] - p.y) * nr[1] +
+                      (sGi.org[1] + giYOff(float(ix), float(iz)) + float(iy) * sGi.step[1] - p.y) * nr[1] +
                       (sGi.org[2] + float(iz) * sGi.step[2] - p.z) * nr[2];
       if (d < slack) {
         continue; // behind the surface
@@ -3393,10 +4548,14 @@ bool giSurf(const Vec& gc, const float nr[3], float out[3]) {
     }
   }
   if (wsum <= 1e-4f) {
+    if (border > 0.0f) {
+      out[0] = out[1] = out[2] = 0.0f;
+      return true;
+    }
     return false;
   }
   for (int k = 0; k < 3; k++) {
-    out[k] = acc[k] / wsum / sGi.ref;
+    out[k] = acc[k] / (wsum + border) / sGi.ref;
   }
   return true;
 }
@@ -3409,6 +4568,27 @@ float metalEnvGain() {
     return e != nullptr && e[0] != '\0' ? std::clamp(std::strtof(e, nullptr), 0.0f, 4.0f) : 1.0f;
   }();
   return g;
+}
+
+// the sky term sky (the diffuse cube's mean x the multiplier, plus the constant ambient, maybe scaled) at a surface of
+// normal n (the remake room's axes; nullptr: none): the diffuse IBL is a fetch of the cube at the turned normal, so
+// the cube's share of the term takes the cube's colour there in place of its mean (rset::cubeAt, the room's IBL
+// turns). $TTYD_REMAKE_IBLNORMAL=0: the mean everywhere, as before
+void skyAtNormal(const float sky[3], const float* n, float out[3]) {
+  static const bool off = envOff("TTYD_REMAKE_IBLNORMAL");
+  std::copy(sky, sky + 3, out);
+  float c[3];
+  const rprm::Block& b = rprm::live();
+  if (off || n == nullptr || sLightEnv || !rset::cubeAt(sLook, b.rotH, b.rotV, n, c)) {
+    return;
+  }
+  for (int k = 0; k < 3; k++) {
+    const float flat = std::max(0.0f, sLook.flat[k]);
+    const float mean = std::max(0.0f, sLook.skyRgb[k] * sLook.cubeRgb[k]) + flat;
+    if (mean > 1e-5f) {
+      out[k] = sky[k] * (std::max(0.0f, sLook.skyRgb[k] * c[k]) + flat) / mean;
+    }
+  }
 }
 
 // $TTYD_REMAKE_GIVTX=0: one probe light a shape again (its middle's, the old way). On by default
@@ -3425,7 +4605,7 @@ bool giVtxOn() {
 // times the probe gain, plus the sky term and add (a metal's environment), through the tone as the shape's one
 // ambient was. HDR mean -> meanA (the sun's step is taken from it). Made again when the place, the probes or the set
 // change; a shape that moves every frame (a lift, a door swing) is made again at most every 8 frames. false: none
-bool giVtxBuild(Shape& s, const Mtx mw, const float add[3], float meanA[3]) {
+bool giVtxBuild(Shape& s, const Mtx mw, const float add[3], const float sky[3], float meanA[3]) {
   const size_t nv = s.pos.size() / 3;
   if (nv == 0 || s.nrm.size() != s.pos.size() || nv > 0xFFFF) {
     return false;
@@ -3440,9 +4620,9 @@ bool giVtxBuild(Shape& s, const Mtx mw, const float add[3], float meanA[3]) {
   };
   mix(mw, sizeof(Mtx));
   mix(&sGiGen, sizeof(sGiGen));
-  mix(light().sky, sizeof(float) * 3);
+  mix(sky, sizeof(float) * 3);
   mix(add, sizeof(float) * 3);
-  const float tk[3] = {sLook.stops, rset::probeGain(sLook), rset::headroom()};
+  const float tk[5] = {sLook.stops, rset::probeGain(sLook), rset::headroom(), rprm::live().rotH, rprm::live().rotV};
   mix(tk, sizeof(tk));
   if (key == 0) {
     key = 1;
@@ -3469,7 +4649,8 @@ bool giVtxBuild(Shape& s, const Mtx mw, const float add[3], float meanA[3]) {
       nw[2] = nb.z / nl;
     }
     float g[3];
-    bool have = toRemakeDir(nw, nr) && giSurf(b, nr, g);
+    const bool dirOk = toRemakeDir(nw, nr);
+    bool have = dirOk && giSurf(b, nr, g);
     surf += have ? 1 : 0;
     if (!have) {
       have = giSample(b, g);
@@ -3481,8 +4662,12 @@ bool giVtxBuild(Shape& s, const Mtx mw, const float add[3], float meanA[3]) {
     }
     probeSat(pr);
     probeFill(pr, light().sky);
+    float skyV[3];
+    skyAtNormal(sky, dirOk ? nr : nullptr, skyV); // (the diffuse IBL at the vertex's normal)
+    float addV[3] = {add[0], add[1], add[2]};
+    rtd::isoVertex(pr, skyV, addV); // (tests: the term dump's isolation modes)
     for (int k = 0; k < 3; k++) {
-      hdr[k] = pr[k] * rset::probeGain(sLook) + light().sky[k] + add[k];
+      hdr[k] = pr[k] * rset::probeGain(sLook) + skyV[k] + addV[k];
       sumA[k] += hdr[k];
     }
     uint8_t* c = &s.giClr[v * 4];
@@ -3502,9 +4687,11 @@ bool giVtxBuild(Shape& s, const Mtx mw, const float add[3], float meanA[3]) {
   // (diagnosis: $TTYD_REMAKE_GISHAPELOG=1: each shape's mean ambient and how its vertices found probes)
   static const bool shapeLog = envOn("TTYD_REMAKE_GISHAPELOG");
   if (shapeLog) {
-    RLOG("gishape %s %s: %zu vertices, %zu on their side, %zu by place, %zu the room's mean; mean %u %u %u (light %.3f %.3f %.3f)",
+    RLOG("gishape %s %s: %zu vertices, %zu on their side, %zu by place, %zu the room's mean; mean %u %u %u (light %.3f %.3f %.3f)"
+         ", probe gain %.2f (category %s)",
          sRoomName.c_str(), s.name.c_str(), nv, surf, mid, nv - surf - mid, unsigned(s.giMean.r), unsigned(s.giMean.g),
-         unsigned(s.giMean.b), double(meanA[0]), double(meanA[1]), double(meanA[2]));
+         unsigned(s.giMean.b), double(meanA[0]), double(meanA[1]), double(meanA[2]), double(rset::probeGain(sLook)),
+         rprm::target().c_str());
   }
   return true;
 }
@@ -3515,7 +4702,51 @@ bool giVtxBuild(Shape& s, const Mtx mw, const float add[3], float meanA[3]) {
 // and the sun (x its share reaching there, x the characters' direct share) through a half-Lambert wrap, so a paper
 // sheet seen at any angle to the sun keeps a lit side (the wrap's mean over the sheet: (1 + w) / 2 of the sun);
 // the self-light floor as a minimum, the add colour on top, and the lit share mixing toward the plain drawn colour
-bool charColorAt(const Vec& at, GXColor& c, float* ext = nullptr) {
+// eyeN (GameCube world, level, unit): the way the character's card faces, toward the eye
+// the room's baked light boost (2.4): the material's own baked map (_m0) holds the sun visibility in green and, with
+// the luminance option, extra baked light in blue; Vbake = min(G + B, 1) and b = max(0, G + B - 1) as they are (no
+// scale on the read: the 8-bit packing the remake decodes is its own G-buffer's), and where b > 0 the sun's and the
+// diffuse IBL's share is lifted by B = 1 + b min(I, 1) + max(0, I - 1) (b min(I, 1))^2, I the high-luminance intensity,
+// only in a room whose BufferLevel and I are not 0. Our light reaches GX as display values, so the lift is given as
+// the display step at b = 1 (B^(1 / 2.2) - 1), the TEV taking it linearly in b (rmc::bakeStageRgb).
+// REMAKE_GAP(2.4): linear in b where the remake's is quadratic, and through the display curve. 0: no boost
+// ($TTYD_REMAKE_HLBOOST=0: never). This lift is the stand-in where the room light can't take the boost per pixel
+// (hlPassTakes: Lighting Off, a battle's stage, split screen, its target refused; and the shapes drawn blended), and
+// so never with it: toPass, the shape's boost is the room light's (bakeMapDraw), one boost.
+// $TTYD_REMAKE_HLBOOST_TEV=1: this lift always (the room light's boost off); =0: never (no boost where the room light
+// doesn't take it)
+bool hlPassTakes();
+bool bakeVisTakes();
+int hlTevMode() {
+  static const int v = [] {
+    const char* e = envGet("TTYD_REMAKE_HLBOOST_TEV");
+    return e == nullptr || e[0] == '\0' ? -1 : e[0] == '0' ? 0 : 1;
+  }();
+  return v;
+}
+float bakeBoostK(bool toPass) {
+  static const bool off = envOff("TTYD_REMAKE_HLBOOST");
+  if (off || toPass || !rprm::room().ok || hlTevMode() == 0) {
+    return 0.0f;
+  }
+  const rprm::Block& b = rprm::live();
+  const float i = b.glowGain;
+  if (i <= 0.0f || b.hlLevel <= 0.0f) {
+    return 0.0f;
+  }
+  const float m = std::min(i, 1.0f), c = std::max(0.0f, i - 1.0f);
+  const float boost = 1.0f + m + c * m * m;
+  return std::pow(boost, 1.0f / 2.2f) - 1.0f;
+}
+
+// addOut (6.2, with the sum): the add colour kept out of c and given here instead, as the display value it adds to
+// the light there (shown(light + add) - shown(light), x the lit share), for the caller to add after the picture's
+// multiply; nullptr: it stays in c (the PM64 sprites, one colour)
+bool charColorAt(const Vec& at, GXColor& c, float* ext = nullptr, const float* eyeN = nullptr,
+                 float* addOut = nullptr) {
+  if (addOut != nullptr) {
+    addOut[0] = addOut[1] = addOut[2] = 0.0f;
+  }
   // only over a remake room or battle stage: with the maps off the GameCube's room lights the scene
   if (!portRemake3dRoomActive() || sLightEnv) {
     return false;
@@ -3524,10 +4755,24 @@ bool charColorAt(const Vec& at, GXColor& c, float* ext = nullptr) {
   // has no baked shadow to take the sun away. $TTYD_REMAKE_CHARVIS=0: the whole sun)
   static const bool charVis = !envOff("TTYD_REMAKE_CHARVIS");
   float g[3] = {0, 0, 0}, vis = 1.0f;
-  const bool have = giSample(at, g, charVis ? &vis : nullptr);
   const rset::Set& lk = sLook;
   static const bool chara = !envOff("TTYD_REMAKE_CHARA"); // ($TTYD_REMAKE_CHARA=0: the room's light as is)
   const bool useCh = chara && lk.ok && lk.chars;
+  // the 6.2 sum where the room's parameters are read ($TTYD_REMAKE_CHARA62=0: the earlier sum)
+  static const bool sum62On = !envOff("TTYD_REMAKE_CHARA62");
+  const bool sum62 = sum62On && useCh && rprm::room().ok;
+  float nrm[3] = {0, 0, 0};
+  bool haveNrm = false;
+  if (sum62 && eyeN != nullptr && sToRemakeOk) {
+    Vec n0 = {eyeN[0], eyeN[1], eyeN[2]}, n1;
+    PSMTXMultVecSR(sToRemake, &n0, &n1);
+    const float l = std::sqrt(n1.x * n1.x + n1.y * n1.y + n1.z * n1.z);
+    if (l > 1e-5f) {
+      nrm[0] = n1.x / l, nrm[1] = n1.y / l, nrm[2] = n1.z / l;
+      haveNrm = true;
+    }
+  }
+  const bool have = giSample(at, g, (charVis || sum62) ? &vis : nullptr, haveNrm ? nrm : nullptr);
   const float ind = useCh ? lk.chIndirect : 1.0f, dir = useCh ? lk.chDirect : 1.0f;
   const float wrap = useCh ? std::min(1.0f, 0.63f + 0.5f * lk.chWrap) : 1.0f; // (ours, by eye: 0.88 at the sets' 0.5)
   float a[3], sun[3], pr[3];
@@ -3550,24 +4795,69 @@ bool charColorAt(const Vec& at, GXColor& c, float* ext = nullptr) {
     return e != nullptr && e[0] != '\0' ? std::strtof(e, nullptr) : 1.0f;
   }();
   float lamp[3] = {0, 0, 0};
+  // the lamps' back (transmission) light on a character (3.6): its back colour (its light: the back entry's default)
+  // x the falloff x g x 0.2 (the characters' direction), g = 2^(2t - 2), t how straight behind the card the lamp is
+  // as the eye sees it: 5% from the eye's side, 20% from behind. No n.l, no shadow, not x the direct intensity
+  float back[3] = {0, 0, 0};
   if (chLamp > 0.0f && rlamp::any()) {
     const float p0[3] = {at.x, at.y, at.z};
     rlamp::Pool pl[8];
-    const int n = rlamp::pools(p0, p0, pl, 8);
+    const int n = rlamp::pools(p0, p0, pl, 8, true);
     for (int i = 0; i < n; i++) {
       const float d2 = (pl[i].p[0] - at.x) * (pl[i].p[0] - at.x) + (pl[i].p[1] - at.y) * (pl[i].p[1] - at.y) +
                        (pl[i].p[2] - at.z) * (pl[i].p[2] - at.z);
       const float f = 1.0f / (1.0f + 9.0f * d2 / std::max(pl[i].end * pl[i].end, 1e-3f));
       for (int k = 0; k < 3; k++) {
-        lamp[k] += pl[i].rgb[k] * f * chLamp;
+        lamp[k] += pl[i].rgb[k] * f * chLamp * pl[i].front; // (diffuse off: the back term alone)
+      }
+      if (eyeN != nullptr) {
+        const float dl = std::sqrt(std::max(d2, 1e-6f));
+        const float t = std::clamp(-((pl[i].p[0] - at.x) * eyeN[0] + (pl[i].p[1] - at.y) * eyeN[1] +
+                                     (pl[i].p[2] - at.z) * eyeN[2]) / dl, 0.0f, 1.0f);
+        const float g = std::exp2(2.0f * t - 2.0f);
+        for (int k = 0; k < 3; k++) {
+          back[k] += pl[i].rgb[k] * f * g * 0.2f * chLamp;
+        }
       }
     }
   }
-  for (int k = 0; k < 3; k++) {
-    a[k] = anyProbe ? (pr[k] * pg + light().sky[k]) * ind : light().noProbe[k] * ind;
-    sun[k] = (light().sunHdr[k] * vis + lamp[k]) * dir * wrap;
-    if (useCh) {
-      a[k] = std::max(a[k], lk.chFloor) + lk.chAdd[k];
+  if (sum62) {
+    // 6.2: the card's n.l to the sun wrapped by the shading type t, the diffuse constant (x pi, the sun's) 1 - t / 4;
+    // the baked shade b (the probe shadow's curve, then the character set's share; never above 1) on the sun and the
+    // diffuse IBL, not on the probes or the ambient; the probes x the room's and the characters' indirect; the
+    // direct intensity over sun, indirect and lamps; the self-light (the set's emission) and the add colour after
+    // it: raw, after the picture's multiply where the caller takes it (addOut: the paper draw's stage 0 adds it).
+    // REMAKE_GAP(6.2): the remake probes each pixel; here the card's corners (the paper draw's CHARVTX) or its
+    // middle, and the add's display value is ours (the tone's step at the light there, not at albedo x light)
+    const float t = std::clamp(lk.chWrap, 0.0f, 1.0f);
+    const float nl = eyeN != nullptr ? std::max(0.0f, eyeN[0] * light().dir[0] + eyeN[1] * light().dir[1] +
+                                                          eyeN[2] * light().dir[2])
+                                     : 0.5f; // (no card given: side-on to the sun)
+    const float wrapped = nl + ((0.5f * nl + 0.5f) * (0.5f * nl + 0.5f) - nl) * t;
+    const float dcPi = 1.0f - 0.25f * t;
+    const float b = rprm::charaVis(rprm::shadeCurve(vis, have && !sGi.sunVis.empty()));
+    float skyN[3];
+    skyAtNormal(light().sky, haveNrm ? nrm : nullptr, skyN); // (the diffuse IBL at the card's normal)
+    for (int k = 0; k < 3; k++) {
+      const float flat = std::max(0.0f, lk.flat[k]);
+      const float ibl = std::max(0.0f, skyN[k] - flat);
+      const float indirect = anyProbe ? pr[k] * pg * ind + flat + ibl * b : light().noProbe[k];
+      a[k] = (indirect + lamp[k]) * dir + back[k] + lk.chFloor + (addOut != nullptr ? 0.0f : lk.chAdd[k]);
+      sun[k] = light().sunHdr[k] * dcPi * wrapped * b * dir;
+    }
+    if (addOut != nullptr) {
+      for (int k = 0; k < 3; k++) {
+        const float base = a[k] + sun[k];
+        addOut[k] = std::max(0.0f, rset::shown(base + std::max(0.0f, lk.chAdd[k])) - rset::shown(base)) * lk.chLit;
+      }
+    }
+  } else {
+    for (int k = 0; k < 3; k++) {
+      a[k] = anyProbe ? (pr[k] * pg + light().sky[k]) * ind : light().noProbe[k] * ind;
+      sun[k] = (light().sunHdr[k] * vis + lamp[k]) * dir * wrap;
+      if (useCh) {
+        a[k] = std::max(a[k], lk.chFloor) + lk.chAdd[k];
+      }
     }
   }
   float shownC[3];
@@ -3696,9 +4986,11 @@ void roomLightFit(float rotYDeg) {
   // bakes, the shadow decals) was made with the bake's sun, so the live sun is turned to match it when the turned
   // pair's score beats the pair's by 0.05. $TTYD_REMAKE_BAKESUN=0: the pair as read. $TTYD_REMAKE_SUNFLIP (either
   // value) decides on its own
+  // (off: the sun's azimuth is now read as the remake's own formula puts it (room_params.h sunDir), which the turned
+  // and unturned pairs both missed by a mirror; $TTYD_REMAKE_BAKESUN=1: the old test again)
   static const bool bakeSun = [] {
     const char* e = envGet("TTYD_REMAKE_BAKESUN");
-    return (e == nullptr || e[0] != '0') && envGet("TTYD_REMAKE_SUNFLIP") == nullptr;
+    return e != nullptr && e[0] == '1' && envGet("TTYD_REMAKE_SUNFLIP") == nullptr;
   }();
   if (bakeSun && k.sunSet && !sGi.sunVis.empty()) {
     const float s0 = bakeSunScore(k.sunUp, k.sunTurn), s1 = bakeSunScore(k.sunUp, k.sunTurn + 180.0f);
@@ -3721,7 +5013,9 @@ void roomLightFit(float rotYDeg) {
   // probes' (0.21, 0.05, 0.03), and draws clipped red walls where the gallery shows brown wood (share 0.32).
   // mri_04 adds (0.90, 1.28, 1.34) to green-blue probes and draws a lime floor (share 0.19). mri_17 adds
   // (0.48, 0.74, 0.82), 3 to 5 times its probes, and draws a yellow floor (0.64). mri_13's floor is yellow where
-  // the render shows it dark (0.38). $TTYD_REMAKE_SKYVIS=0: the whole sky (the old way)
+  // the render shows it dark (0.38). $TTYD_REMAKE_SKYVIS=0: the whole sky (the old way). A surface with a baked sun
+  // visibility takes the whole sky instead, shaded by its bake pixel by pixel (bakeIbl, the remake's F_ibl): the
+  // share stays for what has no bake (placed objects without one, decals)
   static const bool skyVis = [] {
     const char* e = envGet("TTYD_REMAKE_SKYVIS");
     return e == nullptr || e[0] != '0';
@@ -3855,6 +5149,28 @@ bool culled(const Shape& s, const Mtx mv, const float proj[7]) {
 GXLightObj sSunObj; // the sun as gxCommon last loaded it (GX_LIGHT0)
 // the ambient and the sun colours the shape being drawn is lit with (the baked map splits its light between them)
 GXColor sLitAmb{0xB4, 0xB4, 0xB4, 0xFF}, sLitSun{0x5A, 0x5A, 0x5A, 0xFF};
+// the share of that ambient (per channel, as the channel shows it) that is the sky's diffuse IBL, where the baked map
+// shades it with the sun (bakeIbl); 0 elsewhere
+float sLitSkyShare[3] = {0, 0, 0};
+
+// (2.2 / 5.3) a surface with a baked sun visibility shades its diffuse IBL by it pixel by pixel (F_ibl), as the sun:
+// the baked map's sun share takes the sky's part of the ambient too, and the sky is the whole one, not SKYVIS's
+// room-wide share. Ours where the remake has its G-buffer: the sky's share of the ambient is the shape's (its mean
+// light), not each pixel's. $TTYD_REMAKE_IBLBAKE=0: the room-wide share, unshaded (the old way)
+bool iblBakeOn() {
+  static const bool on = !envOff("TTYD_REMAKE_IBLBAKE");
+  return on;
+}
+
+// the post stage (the result times the room's scripted darkness or tint, o.post) is drawn always, white when nothing
+// darkens: whether a draw has it is part of its pipeline, so as a house's door opened and the town began its blend to
+// black every shape in view took a new pipeline at once (a phone at 120 fps: entering
+// buildings dropped the frame rate a lot; the flight record: 100 pipelines built over the door's 3 seconds, one
+// frame held a second). Times white is exact. $TTYD_REMAKE_POSTHELD=0: only when not white (as before)
+bool postStageOn(const DrawOpts& o) {
+  static const bool held = !envOff("TTYD_REMAKE_POSTHELD");
+  return held || o.post.r != 0xFF || o.post.g != 0xFF || o.post.b != 0xFF || o.post.a != 0xFF;
+}
 
 void gxCommon(const DrawOpts& o, Mtx view) {
   GXSetNumChans(1);
@@ -3877,7 +5193,7 @@ void gxCommon(const DrawOpts& o, Mtx view) {
   GXSetNumTexGens(1);
   GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
   GXSetNumIndStages(0);
-  const bool post = o.post.r != 0xFF || o.post.g != 0xFF || o.post.b != 0xFF || o.post.a != 0xFF;
+  const bool post = postStageOn(o);
   GXSetNumTevStages(post ? 2 : 1);
   GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
   GXSetTevOp(GX_TEVSTAGE0, GX_MODULATE);
@@ -3902,19 +5218,20 @@ void gxCommon(const DrawOpts& o, Mtx view) {
 
 // the channel for a shape: lit or not, its vertex colours or the tint
 // (gi: the ambient from the vertices' colour, the per-vertex probe light Shape::giClr; lit only, never with clr)
-void gxChannel(const DrawOpts& o, bool lit, bool clr, bool gi = false) {
+// (full: an unlit shape drawn at its whole colour whatever the headroom, a room's sky the pass gives nothing back)
+void gxChannel(const DrawOpts& o, bool lit, bool clr, bool gi = false, bool full = false) {
   const GXColorSrc mat = clr ? GX_SRC_VTX : GX_SRC_REG;
   if (lit) {
     const Light& l = light();
-    GXSetChanAmbColor(GX_COLOR0A0, l.ambC);
+    GXSetChanAmbColor(GX_COLOR0A0, rtd::isoAmbient(l.ambC)); // (rtd: the term dump's isolation modes)
     sLitAmb = l.ambC;
     const uint32_t lamps = rlamp::mask(); // (spot attenuation: the sun's is 1 by its own a0 and k0)
     // (held: spot attenuation whenever the room has lamps, even with none in this frame's set: the channel's attenuation
     // is part of the pipeline, and one built mid-room is skipped while it builds when draws don't wait)
-    const bool spot = rlamp::held() ? rlamp::any() || lamps != 0 : lamps != 0;
-    GXSetChanCtrl(GX_COLOR0, GX_TRUE, gi && !clr ? GX_SRC_VTX : GX_SRC_REG, mat, GXLightID(GX_LIGHT0 | lamps),
+    const bool spot = rlamp::held() ? rlamp::anyHeld() || lamps != 0 : lamps != 0;
+    GXSetChanCtrl(GX_COLOR0, GX_TRUE, gi && !clr ? GX_SRC_VTX : GX_SRC_REG, mat, GXLightID(rtd::isoLights(GX_LIGHT0 | lamps)),
                   GX_DF_CLAMP, spot ? GX_AF_SPOT : GX_AF_NONE);
-  } else if (rset::headroom() > 1.0f && !o.paper) {
+  } else if (rset::headroom() > 1.0f && !o.paper && !full) {
     // (the light's headroom: an unlit shape at 1/h as the lit ones are (lighting on with no lights: the ambient's
     // 1/h x the material); the pass gives it back. Not a paper form: the pass leaves paper pixels as drawn (their
     // light is the characters' own, charColorAt), and Mario and the partner drew at 1/h, 2/3 as bright, in every room)
@@ -3930,12 +5247,33 @@ void gxChannel(const DrawOpts& o, bool lit, bool clr, bool gi = false) {
 
 // how a material blends: paper (soft edges blended over), opaque (alpha-tested at half: leaves, grass cut
 // out), trans (blended, not writing depth), transadd (added)
+// a light decal (decal/light, and the fake reflection drawn as one) adds light: its texture x alpha x opacity x its
+// intensity (its bone's #h0e31ec3668d93a34) x the surface's diffuse albedo x its shadow and AO, into the lit frame. GX has
+// no albedo of its own here: the lit frame stands in for albedo x shadow x AO (frame + frame x its colour, the
+// drawer's (DSTCLR, ONE) blend), never darkening. REMAKE_GAP(12.6): the frame carries the light too, and its colour
+// stops at 1 (at most twice the frame). $TTYD_REMAKE_DECALMUL=1: the multiply tried before
+bool decalMultiplies(const Material& mt) {
+  return mt.cls.kind == rmc::Kind::DecalAdd && rmc::decalMulOn();
+}
+
+bool deferredPaper();
 void gxBlend(const DrawOpts& o, const Material& mt) {
   if (o.paper && o.capture) {
     // a paper form's capture: cut where the GameCube's capture cuts (alpha 0x80, port/paper_box.h), so the copied
     // texture's edge is as hard as the GameCube's; layered parts still blend
     GXSetAlphaCompare(GX_GEQUAL, 0x80, GX_AOP_AND, GX_ALWAYS, 0);
     GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+  } else if (o.paper && deferredLive() && deferredPaper()) {
+    // the deferred path's paper (Q30-1): a card cut hard at #hf0542e314070be61 (no blend band: its depth the G-buffer's); an
+    // eye blended over, its depth not written (the G-buffer takes its coverage)
+    if (mt.paperEye) {
+      GXSetAlphaCompare(GX_GREATER, 0, GX_AOP_AND, GX_ALWAYS, 0);
+      GXSetZMode(GX_TRUE, GX_LEQUAL, GX_FALSE);
+    } else {
+      GXSetAlphaCompare(GX_GREATER, u8(std::clamp(mt.paperRef, 0.0f, 1.0f) * 255.0f), GX_AOP_AND, GX_ALWAYS, 0);
+      GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+    }
     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
   } else if (o.paper) {
     GXSetAlphaCompare(GX_GREATER, 8, GX_AOP_AND, GX_ALWAYS, 0);
@@ -3973,14 +5311,23 @@ void gxBlend(const DrawOpts& o, const Material& mt) {
       const char* e = envGet("TTYD_REMAKE_DECALADD");
       return e != nullptr && std::strcmp(e, "plain") == 0;
     }();
-    if (mt.cls.kind == rmc::Kind::DecalAdd && !addPlain) {
+    if (decalMultiplies(mt)) {
+      // (src x dst + dst x src: twice the half colour its stages give, times the frame)
+      GXSetBlendMode(GX_BM_BLEND, GX_BL_DSTCLR, GX_BL_SRCCLR, GX_LO_CLEAR);
+    } else if (mt.cls.kind == rmc::Kind::DecalAdd && !addPlain) {
       GXSetBlendMode(GX_BM_BLEND, GX_BL_DSTCLR, GX_BL_ONE, GX_LO_CLEAR);
+    } else if (mt.blend == kAddMul) {
+      // (added and multiplied: src x a + dst x src, the one translucent class that writes depth)
+      GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+      GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_SRCCLR, GX_LO_CLEAR);
     } else {
       GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, mt.blend == kAdd ? GX_BL_ONE : GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     }
   }
   static const bool noCull = envOn("TTYD_REMAKE_NOCULL");
-  // the remake's front faces wind counter-clockwise, GX's clockwise: its "back" is GX's front
+  // the remake's front faces wind counter-clockwise, GX's clockwise: its "back" is GX's front. A paper character is
+  // drawn from both sides with its one picture: the remake's back side shows the front picture too unless the
+  // picture's user data asks for both (6.2). REMAKE_GAP(6.2): that key and its `#ha3f8b6ccb37afa4d` picture are not read here
   GXSetCullMode(!o.paper && mt.cullBack && !noCull ? GX_CULL_FRONT : GX_CULL_NONE);
 }
 
@@ -3991,8 +5338,44 @@ extern std::string sMatState; // (the state the room's game state asks for, befo
 // current state's (the variant draws instead); a background's sky or mountains at night. The state is the one the
 // game asks for (rsh_04_b's "evening" though rsh has no evening light set); with none, noon.
 // $TTYD_REMAKE_ALLSTATES=1 draws them all (the old way).
+// what a room's own script does to its materials as it loads (by their keys: no remake names here). gon_11 from
+// Hooktail's fight on (story 55): its start() sets 11 materials' bake fade to 1 (the second bake map alone) and
+// plays the map animation C3 (constant opacities: 4 materials off, 2 on; the 2 are drawn already).
+// $TTYD_REMAKE_SCRIPTMATS=0: none
+struct ScriptMat {
+  float bake = -1.0f; // the bake fade (param_0f) it sets, or -1
+  bool hidden = false;
+};
+ScriptMat scriptMat(const Material& mt) {
+  static const bool off = envOff("TTYD_REMAKE_SCRIPTMATS");
+  ScriptMat r;
+  if (off || sRoomName != "gon_11" || swStoryPeek() < 55) {
+    return r;
+  }
+  static const char* const kBake[] = {"#h836c64ae0b685dea", "#h836253ae0b5fec82", "#h836556ae0b622772",
+                                      "#h63e515e3a9b94b6d", "#h8abcc8457636d09f", "#h8ab25445762db6fe",
+                                      "#h0d337e0df61694cc", "#h2f2525a7589764bb", "#h2f3621a758a5d122",
+                                      "#h2f39a9a758a8ee11", "#h2f0a15a7588081d3"};
+  static const char* const kOff[] = {"#h3c5265bd29b3d970", "#h32d5211916c9c055", "#he051e2354d90c386",
+                                     "#hac45261cea2a08b7"};
+  for (const char* k : kBake) {
+    if (rtNameEq(k, mt.name.c_str())) {
+      r.bake = 1.0f;
+    }
+  }
+  for (const char* k : kOff) {
+    if (rtNameEq(k, mt.name.c_str())) {
+      r.hidden = true;
+    }
+  }
+  return r;
+}
+
 bool stateHidden(const Material& mt) {
   static const bool all = envOn("TTYD_REMAKE_ALLSTATES");
+  if (scriptMat(mt).hidden) {
+    return true;
+  }
   if (all || (mt.state < 0 && mt.variants == 0 && !mt.nightOff)) {
     return false;
   }
@@ -4016,6 +5399,50 @@ std::string sDrawVariant;
 // rooms): a placed object whose material reads a baked map (its own _m0 the stand-in, as aji_01's doors and consoles,
 // or its own) takes the one baked where it stands. $TTYD_REMAKE_NODISPOSBAKE=1: its own map or none (the old way)
 std::string sDrawRecord;
+
+// (diagnosis: once a room, each placed record's shapes as first offered: whether the view culled them, where their
+// box lands on the frame (x and y in -1..1, the frame's widening as culled() takes it) and how far in front of the
+// eye (view depth, near and far ends), so a record whose effects show and whose body does not is told apart:
+// culled, behind the eye, off the frame's edge, or drawn. $TTYD_REMAKE_RECSCREEN_LOG=<room> (unset: las_29, whose
+// front candlesticks showed flames only; 0: none)
+void recScreenLog(const Shape& s, const float (*mv)[4], const float proj[7], bool cut) {
+  static const std::string room = [] {
+    const char* e = envGet("TTYD_REMAKE_RECSCREEN_LOG");
+    return std::string(e == nullptr ? "las_29" : e);
+  }();
+  if (room == "0" || sDrawRecord.empty() || sRoomName != room) {
+    return;
+  }
+  static std::string loggedRoom;
+  static std::set<std::string> logged;
+  if (loggedRoom != sRoomName) {
+    loggedRoom = sRoomName;
+    logged.clear();
+  }
+  if (logged.size() > 2048 || !logged.insert(sDrawRecord + "/" + s.name).second) {
+    return;
+  }
+  const bool persp = proj[0] == 0.0f;
+  float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, d0 = 1e30f, d1 = -1e30f;
+  for (int c = 0; c < 8; c++) {
+    Vec a = {(c & 1) ? s.hi[0] : s.lo[0], (c & 2) ? s.hi[1] : s.lo[1], (c & 4) ? s.hi[2] : s.lo[2]}, b;
+    PSMTXMultVec(mv, &a, &b);
+    d0 = std::min(d0, -b.z);
+    d1 = std::max(d1, -b.z);
+    const float w = persp ? -b.z : 1.0f;
+    if (w <= 1e-4f) {
+      continue; // (a corner behind the eye: depth says so)
+    }
+    const float x = (persp ? proj[1] * b.x + proj[2] * b.z : proj[1] * b.x + proj[2]) / w;
+    const float y = (persp ? proj[3] * b.y + proj[4] * b.z : proj[3] * b.y + proj[4]) / w;
+    x0 = std::min(x0, x);
+    x1 = std::max(x1, x);
+    y0 = std::min(y0, y);
+    y1 = std::max(y1, y);
+  }
+  RLOG("record screen %s %s/%s: %s, frame x %.2f..%.2f y %.2f..%.2f (-1 the bottom), view depth %.1f..%.1f",
+       sRoomName.c_str(), sDrawRecord.c_str(), s.name.c_str(), cut ? "CULLED" : "kept", x0, x1, y0, y1, d0, d1);
+}
 std::unique_ptr<Model> sDisposBake;
 extern std::vector<rlamp::Host> sHosts;
 // Each placed map was baked with the record posed as the remake shows it: the pieces its state hides there have no
@@ -4218,7 +5645,8 @@ GXTexObj* edgeMask() {
     }
     tileRgba8(im, 8, 8, gx);
     GXInitTexObj(&obj, gx.data(), 8, 8, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
-    GXInitTexObjLOD(&obj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+    // (point sampled: the edge is a test, u >= 0.5 (Q20c), not a blend across it)
+    GXInitTexObjLOD(&obj, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
   }
   return &obj;
 }
@@ -4506,8 +5934,17 @@ Tex* tinted(Model& m, const std::string& name, Tex* base) {
 // the circle mirrored in place: the circle is round, so only the letter turns; drawn mirrored, it reads L again.
 // The circle: the largest blob of near-white texels (the letter's own texels inside it are taken with it, row by
 // row between its left and right edges). Made once per picture.
+// static pointer-keyed caches cleared whenever models are freed in modelsRoomChanged() / portRemakeMemoryTrim()
+static std::unordered_map<const void*, std::unique_ptr<Tex>> sEmblemMirrored;
+static std::unordered_map<const Anim*, Anim> sShowAll;
+// the deferred path's per-picture caches (remake_3d_deferred.inc): a coated material's row value, by its Material
+// (freed with its model), and a field item's decoded icon, by its GameCube texture data (freed with the room's data);
+// both go with the room and the memory guard, so a new one at a freed address never inherits the old one's
+static std::unordered_map<const void*, float> sCoatRowHeld;
+static std::unordered_map<const void*, std::vector<uint8_t>> sItemPics;
+
 Tex* emblemMirrored(Model& m, const std::string& name, Tex* base) {
-  static std::unordered_map<const void*, std::unique_ptr<Tex>> made; // by the picture's texels
+  auto& made = sEmblemMirrored; // by the picture's texels
   if (base == nullptr || base->gx.empty()) {
     return base;
   }
@@ -4733,18 +6170,357 @@ float objfeetDrawn(float x, float y, float z);
 void castRecord(Model& m, const Pose& p, const std::vector<std::array<float, 12>>& world, Mtx place,
                 const DrawOpts& o);
 bool castShape(const Model& m, const Material& mt);
+bool castRoomModel(const Model& m); // (the room model of the casting draws: sCastRoom)
+// the mesh fog's cards (meshFogCards): a draw of this frame holding cards kept for the room light, whether the room
+// light takes the cards (the plain draws leave them out), and the first drawn card's two values (#hbbc6e17f9c60388a)
+void meshFogRecord(Model& m, const Pose& p, const std::vector<std::array<float, 12>>& world, Mtx place,
+                   const DrawOpts& o);
+bool meshFogTaken();
+void meshFogKeep(const float k[2]);
+// whether a card of values k is drawn in this card pass (one card target a pair)
+bool meshFogPicked(const float k[2]);
+// the card pass's gates, in its draw's order (meshFogGate), and a card shape a gate left out or let through, counted
+// on the pass's first card target and told once a room (meshFogDrop)
+enum FogGate { kFogTris, kFogHidden, kFogShield, kFogHelper, kFogGroundShadow, kFogOnly, kFogMatName, kFogState,
+               kFogView, kFogNoTex, kFogNoUv, kFogPassed, kFogGates };
+void meshFogDrop(int gate, const Model& m, const Shape& s);
+// the card pass (o.meshFog 1): the first gate that leaves a shape out, kFogPassed when none does, -1 for no card
+// (mesh fog 8.3: a card follows its bone's and its material's visibility like any shape).
+// $TTYD_REMAKE_FOGCARD_HIDDEN=1: a card drawn though its bone is hidden (an A/B; the default leaves it out)
+int meshFogGate(const Model& m, const Pose& p, size_t bones, const DrawOpts& o, const Shape& s, int i) {
+  static const bool hiddenToo = envOn("TTYD_REMAKE_FOGCARD_HIDDEN");
+  const size_t b = size_t(s.bone);
+  if (b >= bones || b >= m.bones.size() || !m.bones[b].meshFogCard || size_t(s.mat) >= m.mats.size()) {
+    return -1;
+  }
+  const Material& mt = m.mats[size_t(s.mat)];
+  return s.idx.empty()                                         ? kFogTris
+         : (b >= p.vis.size() || !p.vis[b]) && !hiddenToo     ? kFogHidden
+         : m.bones[b].decalShield                             ? kFogShield
+         : o.object && mt.helper                              ? kFogHelper
+         : o.character && mt.groundShadow                     ? kFogGroundShadow
+         : o.only >= 0 && i != o.only                         ? kFogOnly
+         : o.matPrefix != nullptr &&
+                 (mt.name.find(o.matPrefix) != std::string::npos) != (o.matPass == 2)
+             ? kFogMatName
+         : stateHidden(mt) || variantHidden(mt) ? kFogState
+                                                : kFogPassed;
+}
+// the baked light boost (bakeMapDraw): a boosting shape just drawn, kept for the room light's boost target (mv its
+// model view, pos the positions it was drawn from, cut its albedo when its material cuts at the alpha)
+void bakeMapRecord(Shape& s, const float (*mv)[4], const float* pos, GXTexObj* bake, GXTexObj* l0, float w,
+                   bool shadow, GXTexObj* cut, u8 cutRef, bool cullFront, bool lum, bool occ);
+// the reflection stage (remake_3d_refl.inc): a lit opaque surface just drawn, kept for its reflectance target
+void reflOffer(Model& m, const Material& mt, Shape& s, const float (*mv)[4], const DrawOpts& o, bool lit,
+               const float* pos, Tex* t);
+// the deferred path (remake_3d_deferred.inc): the same surface for the G-buffer, and the frame's task
+bool deferredOffer(Model& m, const Material& mt, Shape& s, const float (*mv)[4], const DrawOpts& o, bool lit,
+                   const float* pos, const float* nrm, const float* tan, bool posed, Tex* t, Tex* bake, const float (*boneMv)[4]);
+// ...and a shadow model's shape (#h9b7aa806d546a3e9 9) as a sun caster alone
+void deferredCastOnly(const Model& m, const Shape& s, const float (*mv)[4], const DrawOpts& o, const float* pos,
+                      const float* nrm, bool posed);
+void deferredFrame(const PortRoomLight& in, Mtx camView);
+// the deferred path draws this frame: on, the room light pass allowed and the Lighting setting not Off. Only then
+// does the light pass run (lightPass: deferredFrame), so only then may a draw go into the G-buffer instead of GX's
+// frame: with Lighting Off the shapes it took were never lit and the room drew black (rmlight_gor_01_lightoff)
+bool lightPassAllowed();
+bool deferredLive() {
+  return rdef::on() && lightPassAllowed() && rperf::roomLight() <= 1 && portRoomLightAvailable() != 0;
+}
+// a character drawn in a menu's camera (portRemake3dCharMenu, remake_3d_deferred.inc): the Start menu's Mario, the
+// journal's. It takes no remake room light (the room behind the menu tinted and dimmed him: usu_00's dusk drew him
+// pink) and never goes into the room's G-buffer; drawn at its own colour, as the GameCube's menu draws it.
+// $TTYD_REMAKE_MENULIGHT=1: the room's light on it, as before
+bool sCharMenu = false;
+bool charMenuUnlit() {
+  static const bool lit = envOn("TTYD_REMAKE_MENULIGHT");
+  return sCharMenu && !lit;
+}
+// ...and a reflection coating's plane (never drawn): this frame's for the resolve
+void coatPlaneSeen(Model& m, const Material& mt, const Shape& s, const float (*boneMv)[4], const DrawOpts& o);
+// (the deferred path's character passes, remake_3d_deferred.inc) this draw's stencil-shadow caster records
+void stencilRecord(const Model& m, const Pose& p, const std::vector<std::array<float, 12>>& world, Mtx place,
+                   const DrawOpts& o, Mtx view);
+// the stage curtain's planar shadow (remake_3d_curtain.inc): its shapes as they reach their draw (true: a shadow shape,
+// not GX's), then the curtain's casters and cloth once the model is drawn
+bool curtainTake(Model& m, const Material& mt, Shape& s, const float (*mv)[4], const DrawOpts& o, const float* pos,
+                 Tex* t);
+void curtainFlush();
 // the room light's marks in the scene's alpha (gloss levels, paper without an edge of its own): set for this shape,
 // or left off
-void lightMark(const Material& mt, const DrawOpts& o, float emission);
+void lightMark(const Material& mt, const DrawOpts& o, float emission, bool customBloom);
 void lightMarkEnd();
+
+// (tests: the parity dump, $TTYD_REMAKE_PARITY_DUMP) the decals this room drew, by shape: their bone, our kind, the
+// program and the values as drawn (the intensity it took, its shadow reception, whether its bone carried values, the
+// material's opacity). Cleared with the room
+struct ParityDecal {
+  std::string model, shape, bone, kind, program;
+  float intensity = 1.0f, shadow = 0.0f, opacity = 1.0f;
+  bool params = false;
+};
+std::map<std::string, ParityDecal> sParityDecals;
+std::string sParityDecalRoom;
+bool parityOn() {
+  static const bool on = [] {
+    const char* e = std::getenv("TTYD_REMAKE_PARITY_DUMP");
+    return e != nullptr && e[0] != '\0';
+  }();
+  return on;
+}
+void parityDecal(const std::string& model, const std::string& shape, const std::string& bone, const char* kind,
+                 const std::string& program, float intensity, float shadow, bool params, float opacity) {
+  if (!parityOn()) {
+    return;
+  }
+  if (sParityDecalRoom != sRoomName) {
+    sParityDecalRoom = sRoomName;
+    sParityDecals.clear();
+  }
+  // (by model and shape: a room's objects can carry decal bones of the room model's names, aji_11's DecalLight01)
+  const std::string base = model.substr(model.find_last_of("/\\") + 1);
+  ParityDecal& d = sParityDecals[base + "|" + shape];
+  d.model = base.substr(0, base.find('.')), d.shape = shape, d.bone = bone, d.kind = kind, d.program = program;
+  d.intensity = intensity, d.shadow = shadow, d.params = params, d.opacity = opacity;
+}
+
+// the tracing-paper leaves' own light (the set's layerLighting; room_params.h), per pixel: a forward card lit by the
+// layer lights on the leaf group's box (front at zmax - absorption shining down -z, back at zmin + absorptionPower
+// shining up +z, the added ones on its top face shining down and on its bottom face shining up), each colour x
+// intensity / (f1 + f2 |d| + f3 d^2), d the signed distance from its plane along its way; the back one x the layer's
+// thickness (at least 1 - maxLayerAlpha). Then clamp(albedo x lights, 0, 1), plus, with the sun shading option, the
+// probes' light (no normal), the diffuse IBL along -z and a half-Lambert-squared sun (the card's normal +z), all x the
+// albedo; without it the albedo itself. No occlusion, shadow or bake. The light depends on the remake room's y and z
+// alone, so it is a picture over (y, z), read through a texgen from the positions: the light over the albedo as shown
+// (shownGx), the texture's red the albedo.
+// Each layer group (its records' option, Dispos::layerGroup) has its own box and so its own picture: the box of the
+// leaves its records have drawn; the ungrouped ones (-1) share one.
+// REMAKE_GAP(Q9): the thickness taken as one card's (the layer pass's stacking is not drawn, so overlapped cards keep
+// the whole back light); the emission param not read (0 in the rooms checked); the probes the group's first leaf's.
+// Where a room's groups skip a number (mri_08, win_06) the remake reads its light boxes by the group's number while
+// they are kept in sorted order (one group lit through the next one's box, the last through none): not copied here,
+// each group lit by its own box (logged)
+// false: the set has no layer block (the room's light as before). $TTYD_REMAKE_LEAFLIGHT=0: never
+struct LeafRamp {
+  std::string room;
+  float ylo = 1e30f, yhi = -1e30f, zlo = 1e30f, zhi = -1e30f; // (the leaves seen, remake room)
+  float key[2] = {};                                          // (the headroom and exposure it was made with)
+  float gi[3] = {};
+  bool giSet = false;
+  bool sun = false;
+  std::deque<std::vector<uint8_t>> px; // (the last few pictures kept alive: the draws may still read them)
+  GXTexObj obj;
+  bool ok = false;
+  // ---- the deferred path's leaves (remake_leaf_math.h): the group's layer lights and the picture of their light
+  // (linear, the exposure not in it) that the deferred forward pass draws the cards with after the light (the
+  // remake's tracing paper at 0x88); dkey a key of its own for each new picture (the deferred path caches its
+  // textures by key and bytes)
+  rlf::Layer layer;
+  std::vector<uint8_t> dpx, bpx; // (the front part's picture and the back light's: rlf::pictures, the layer pass)
+  const void* dkey = nullptr;
+  const void* bkey = nullptr;
+  // ---- (the deferred path's leaves)
+};
+std::map<int, LeafRamp> sLeafs; // (by layer group)
+std::string sLeafsRoom;
+GXTexObj* sLeafObj = nullptr;    // (the picture the shape being drawn reads)
+const LeafRamp* sLeafCur = nullptr; // (the deferred path: the shape being drawn's leaf group, leafRamp; else null)
+int sLeafCurGroup = -1;
+constexpr int kLeafN = 64;
+int leafGroupNow(); // (the layer group of the record being drawn: below, with the records)
+void leafGroupGapLog();
+bool leafRamp(const Model& m, const Shape& s, const std::function<void(const Shape&, Mtx)>& toGc,
+              const float pr[3], bool sunShading, Mtx texOut) {
+  static const bool off = envOff("TTYD_REMAKE_LEAFLIGHT");
+  const rprm::Room& r = rprm::room();
+  if (off || !r.ok || !r.layerSet || !r.layerVisible || !sToRemakeOk) {
+    return false;
+  }
+  if (sLeafsRoom != sRoomName) {
+    sLeafsRoom = sRoomName;
+    sLeafs.clear();
+    // (a room whose groups skip a number: the remake's own lookup differs there, see above)
+    leafGroupGapLog();
+  }
+  const int group = leafGroupNow();
+  LeafRamp& sLeaf = sLeafs[group];
+  sLeaf.room = sRoomName;
+  // (a shape's own positions to the remake room: as the draw places them, then sToRemake)
+  auto toRoom = [&](const Shape& sh, Mtx out) {
+    Mtx mw;
+    toGc(sh, mw);
+    PSMTXConcat(sToRemake, mw, out);
+  };
+  // the leaves' box (remake room): grown by every leaf shape drawn
+  bool grew = false;
+  for (const Shape& o : m.shapes) {
+    if (o.mat < 0 || size_t(o.mat) >= m.mats.size() || !m.mats[size_t(o.mat)].cls.greenGrey) {
+      continue;
+    }
+    Mtx rm;
+    toRoom(o, rm);
+    for (int c = 0; c < 8; c++) {
+      Vec a = {(c & 1) ? o.hi[0] : o.lo[0], (c & 2) ? o.hi[1] : o.lo[1], (c & 4) ? o.hi[2] : o.lo[2]}, b;
+      PSMTXMultVec(rm, &a, &b);
+      if (b.y < sLeaf.ylo - 1e-3f || b.y > sLeaf.yhi + 1e-3f || b.z < sLeaf.zlo - 1e-3f || b.z > sLeaf.zhi + 1e-3f) {
+        grew = true;
+      }
+      sLeaf.ylo = std::min(sLeaf.ylo, b.y), sLeaf.yhi = std::max(sLeaf.yhi, b.y);
+      sLeaf.zlo = std::min(sLeaf.zlo, b.z), sLeaf.zhi = std::max(sLeaf.zhi, b.z);
+    }
+  }
+  if (sLeaf.ylo > sLeaf.yhi) {
+    return false;
+  }
+  if (!sLeaf.giSet) {
+    const float gain = rset::probeGain(sLook);
+    for (int k = 0; k < 3; k++) {
+      sLeaf.gi[k] = pr[k] * gain;
+    }
+    sLeaf.giSet = true;
+  }
+  const float key[2] = {rset::headroom(), rset::exposure()};
+  if (!sLeaf.ok || grew || sLeaf.sun != sunShading || key[0] != sLeaf.key[0] || key[1] != sLeaf.key[1]) {
+    sLeaf.key[0] = key[0], sLeaf.key[1] = key[1];
+    sLeaf.sun = sunShading;
+    const float yb0 = sLeaf.ylo, yb1 = sLeaf.yhi, zb0 = sLeaf.zlo, zb1 = sLeaf.zhi;
+    constexpr float kAlbedo = 0.617f; // (_a0's red, 206 sRGB, linear: the paper's own albedo, the same in every leaf)
+    float sunT[3] = {0, 0, 0}, sunRgb[3] = {0, 0, 0}, ibl[3] = {0, 0, 0};
+    float hl = 0.0f;
+    if (sunShading) {
+      if (rprm::sunNow(sunT, sunRgb)) {
+        // (Q21-5: 0.75 x sun x (0.5 max(0, -S.z) + 0.5)^2, S the travel way, the card's normal world +Z: a sun
+        // behind it leaves 0.25 of that; the row's e24 pending Q22)
+        hl = 0.75f * std::pow(0.5f * std::max(sunT[2], 0.0f) + 0.5f, 2.0f);
+      }
+      const float nz[3] = {0, 0, -1};
+      if (sLook.cube && rset::cubeAt(sLook, rprm::live().rotH, rprm::live().rotV, nz, ibl)) {
+        for (int k = 0; k < 3; k++) {
+          ibl[k] *= sLook.skyRgb[k];
+        }
+      }
+    }
+    // (the group's layer lights, remake_leaf_math.h: the GX picture and the deferred path's from the same numbers)
+    rlf::Layer& L = sLeaf.layer;
+    L.zlo = zb0, L.zhi = zb1, L.ylo = yb0, L.yhi = yb1;
+    for (int k = 0; k < 3; k++) {
+      L.front[k] = r.layerFront[k] * r.layerFrontI;
+      L.back[k] = r.layerBack[k] * r.layerBackI;
+      L.frontAtt[k] = r.layerFrontAtt[k];
+      L.backAtt[k] = r.layerBackAtt[k];
+      L.albedo[k] = kAlbedo * r.layerAlbedoMul[k];
+      L.rest[k] = sunShading ? sLeaf.gi[k] + ibl[k] + sunRgb[k] * hl : 0.0f;
+      for (int i = 0; i < 2; i++) {
+        L.add[i][k] = r.layerAdd[i][k] * r.layerAddI[i];
+        L.addAtt[i][k] = r.layerAddAtt[i][k];
+      }
+    }
+    L.absorb = r.layerAbsorb;
+    L.absorbPow = r.layerAbsorbPow;
+    for (int i = 0; i < 2; i++) {
+      L.addOn[i] = r.layerAddOn[i];
+      L.addOff[i] = r.layerAddOff[i];
+    }
+    L.maxLayerAlpha = r.layerMaxAlpha; // (one card's thickness, g 1: REMAKE_GAP above)
+    L.sun = sunShading;
+    L.emission = 0.0f; // (REMAKE_GAP above: the emission param not read)
+    std::vector<uint8_t> img(size_t(kLeafN) * kLeafN * 4);
+    for (int iy = 0; iy < kLeafN; iy++) {
+      const float y = yb0 + (yb1 - yb0) * (float(iy) + 0.5f) / float(kLeafN);
+      for (int iz = 0; iz < kLeafN; iz++) {
+        const float z = zb0 + (zb1 - zb0) * (float(iz) + 0.5f) / float(kLeafN);
+        uint8_t* q = &img[(size_t(iy) * kLeafN + size_t(iz)) * 4];
+        const rdm::V3 lit = rlf::out(L, y, z);
+        const float ch[3] = {lit.x, lit.y, lit.z};
+        for (int k = 0; k < 3; k++) {
+          // (GX multiplies the texture's red, the 0.617 itself: the picture carries the rest, albedoMulColor too)
+          q[k] = uint8_t(std::clamp(rset::shownGx(ch[k] / kAlbedo), 0.0f, 1.0f) * 255.0f + 0.5f);
+        }
+        q[3] = 0xFF;
+      }
+    }
+    // ---- the deferred path's picture (remake_leaf_math.h picture): a new key only when it changed (the GX one
+    // follows the exposure; this one holds linear light)
+    if (rdef::on()) {
+      std::vector<uint8_t> dimg(size_t(rlf::kN) * rlf::kN * 4), bimg(dimg.size());
+      rlf::pictures(L, dimg.data(), bimg.data());
+      if (sLeaf.dkey == nullptr || dimg != sLeaf.dpx || bimg != sLeaf.bpx) {
+        static std::deque<char> keys; // (one byte per picture, never freed: each picture's key unique for good)
+        keys.emplace_back();
+        sLeaf.dkey = &keys.back();
+        keys.emplace_back();
+        sLeaf.bkey = &keys.back();
+        sLeaf.dpx = std::move(dimg);
+        sLeaf.bpx = std::move(bimg);
+        rdef::leafCheckLayer(group, L);
+      }
+    }
+    // ---- (the deferred path's picture)
+    sLeaf.px.push_back(std::move(img));
+    while (sLeaf.px.size() > 4) {
+      sLeaf.px.pop_front();
+    }
+    GXInitTexObj(&sLeaf.obj, sLeaf.px.back().data(), kLeafN, kLeafN, GX_TF_RGBA8_PC, GX_CLAMP, GX_CLAMP, GX_FALSE);
+    GXInitTexObjLOD(&sLeaf.obj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+    sLeaf.ok = true;
+    if (envOn("TTYD_REMAKE_LEAFLOG")) {
+      RLOG("leaf light %s group %d (%s): y %.1f..%.1f z %.1f..%.1f, sun shading %d, added lights %d %d",
+           sRoomName.c_str(), group, sDrawRecord.c_str(), double(yb0), double(yb1), double(zb0), double(zb1),
+           sunShading ? 1 : 0, r.layerAddOn[0] ? 1 : 0, r.layerAddOn[1] ? 1 : 0);
+    }
+  }
+  sLeafObj = &sLeaf.obj;
+  if (deferredLive() && sLeaf.dkey != nullptr) {
+    sLeafCur = &sLeaf; // (the deferred path draws this shape: deferredOffer)
+    sLeafCurGroup = group;
+  }
+  // the texgen: the shape's own positions to (z, y) in the picture's 0..1 (s across z, t down y)
+  Mtx rm;
+  toRoom(s, rm);
+  const float ky = 1.0f / std::max(sLeaf.yhi - sLeaf.ylo, 1e-3f);
+  const float kz = 1.0f / std::max(sLeaf.zhi - sLeaf.zlo, 1e-3f);
+  for (int c = 0; c < 4; c++) {
+    texOut[0][c] = rm[2][c] * kz;
+    texOut[1][c] = rm[1][c] * ky;
+    texOut[2][c] = 0.0f;
+  }
+  texOut[0][3] -= sLeaf.zlo * kz;
+  texOut[1][3] -= sLeaf.ylo * ky;
+  return true;
+}
 
 void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>& world, Mtx place,
                const DrawOpts& o, Mtx view) {
-  if (!o.caster) {
+  // ---- the model level of detail (remake_3d_lod.inc): this draw's level into every shape that has levels, for
+  // every pass of the draw (GX, the deferred offers, the casters, the reflection offers); the finest back after ----
+  struct LodBack {
+    Model& m;
+    bool set;
+    ~LodBack() {
+      if (set) {
+        for (Shape& s : m.shapes) {
+          lodUse(s, 0);
+        }
+      }
+    }
+  } lodBack{m, false};
+  if (m.lodLevels > 1) {
+    if (const int lod = lodPick(m, place, o, view); lod > 0) {
+      for (Shape& s : m.shapes) {
+        lodUse(s, lod);
+      }
+      lodBack.set = true;
+    }
+  }
+  // ---- (end of the level of detail's block) ----
+  if (!o.caster && o.meshFog == 0) {
     castRecord(m, p, world, place, o);
     feetCapture(m, p, world, place, o);
     objfeetCapture(m, p, world, place, o);
+    meshFogRecord(m, p, world, place, o);
+    stencilRecord(m, p, world, place, o, view); // (the deferred path's stencil shadows)
   }
+  const bool fogTaken = o.meshFog == 0 && !o.caster && m.meshFog && meshFogTaken();
   struct Item {
     int shape, group;
     float z;
@@ -4754,7 +6530,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
   GXGetProjectionv(proj);
   // (the view's culling with the frame as it shows: the game's projection is 4:3, and widescreen (Aurora's
   // GXSetProjectionScaleX, every phone) shows more each side, so shapes there were culled while on screen and
-  // came and went at the edges as the camera turned; owner, iPhone. Mirror mode's negative scale: its size)
+  // came and went at the edges as the camera turned, seen on an iPhone. Mirror mode's negative scale: its size)
   if (const float ws = std::fabs(portWidescreenScaleX()); ws > 0.0f && ws < 1.0f) {
     proj[1] *= ws;
     proj[2] *= ws;
@@ -4807,12 +6583,18 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     arenaFrame = sStatFrame;
     arena[sStatFrame & 1].clear();
   }
+  const float* skTanLast = nullptr; // (the last skin's posed tangents, xyzw; nullptr none: the normal maps)
   auto skin = [&](Shape& s, const float*& outPos, const float*& outNrm) {
     auto& slot = arena[sStatFrame & 1];
+    const bool tanOk = !s.tan.empty() && s.tan.size() == s.pos.size() / 3 * 4;
     slot.emplace_back();
     slot.emplace_back();
-    std::vector<float>& skPos = slot[slot.size() - 2];
-    std::vector<float>& skNrm = slot[slot.size() - 1];
+    if (tanOk) {
+      slot.emplace_back();
+    }
+    std::vector<float>& skPos = slot[slot.size() - (tanOk ? 3 : 2)];
+    std::vector<float>& skNrm = slot[slot.size() - (tanOk ? 2 : 1)];
+    std::vector<float>* skTan = tanOk ? &slot.back() : nullptr;
     if (skinMtx.empty()) {
       skinMtx.resize(world.size());
       for (size_t i = 0; i < world.size() && i < m.invBind.size(); i++) {
@@ -4826,17 +6608,39 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     const size_t n = s.pos.size() / 3;
     skPos.resize(n * 3);
     skNrm.resize(s.nrm.size());
+    if (skTan != nullptr) {
+      skTan->resize(n * 4);
+    }
+    // a vertex with an influence on a matrix no bone holds: its other influences weighted back up to 1, none left
+    // its rest place. Left short, it was drawn toward the model's origin by the share it lost (a whole vertex at the
+    // origin: on the stage floor's middle for a battle piece). $TTYD_REMAKE_SKINRENORM=0: the old way (logged either
+    // way, once a shape)
+    static const bool renormOff = envOff("TTYD_REMAKE_SKINRENORM");
+    unsigned short_ = 0;
     for (size_t v = 0; v < n; v++) {
       float k[12] = {};
+      float kept = 0.0f, lost = 0.0f;
       for (int j = 0; j < 4; j++) {
         const float wt = s.bw[v * 4 + size_t(j)];
         const uint16_t mi = s.bi[v * 4 + size_t(j)];
         if (wt <= 0.0f || mi >= m.mtxBone.size() || m.mtxBone[mi] < 0 || size_t(m.mtxBone[mi]) >= skinMtx.size()) {
+          lost += std::max(wt, 0.0f);
           continue;
         }
         const float* bm = skinMtx[size_t(m.mtxBone[mi])].data();
         for (int e = 0; e < 12; e++) {
           k[e] += bm[e] * wt;
+        }
+        kept += wt;
+      }
+      if (lost > 1e-4f) {
+        short_++;
+        if (!renormOff && kept > 1e-4f) {
+          for (float& e : k) {
+            e /= kept;
+          }
+        } else if (!renormOff) {
+          k[0] = k[5] = k[10] = 1.0f; // (its rest: the vertices are stored there, in model space)
         }
       }
       const float* q = &s.pos[v * 3];
@@ -4854,20 +6658,55 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
           skNrm[v * 3 + size_t(r)] = l > 0 ? o[r] / l : o[r];
         }
       }
+      if (skTan != nullptr) {
+        // (the normal maps: the tangent by the same blended 3x3, no inverse transpose; normalised per pixel; w kept)
+        const float* tt = &s.tan[v * 4];
+        for (int r = 0; r < 3; r++) {
+          (*skTan)[v * 4 + size_t(r)] = k[r * 4] * tt[0] + k[r * 4 + 1] * tt[1] + k[r * 4 + 2] * tt[2];
+        }
+        (*skTan)[v * 4 + 3] = tt[3];
+      }
+    }
+    if (short_ > 0) {
+      static std::set<std::string> told;
+      if (told.insert(m.file + "/" + s.name).second) {
+        RLOG("skin %s %s: %u of %zu vertices with influences on no bone (%s)", m.file.c_str(), s.name.c_str(), short_, n,
+             renormOff ? "drawn short" : "weighted back up");
+      }
     }
     outPos = skPos.data();
     outNrm = skNrm.data();
+    skTanLast = skTan != nullptr ? skTan->data() : nullptr;
   };
   for (size_t i = 0; i < m.shapes.size(); i++) {
     const Shape& s = m.shapes[i];
-    if (s.idx.empty() || (size_t)s.bone >= world.size() || !p.vis[size_t(s.bone)] || m.bones[size_t(s.bone)].decalShield ||
+    // (a reflection coating's plane: never drawn as geometry; its matrix and picture the frame's coating plane)
+    if (size_t(s.bone) < world.size() && size_t(s.bone) < m.bones.size() && m.bones[size_t(s.bone)].reflPlane) {
+      if (size_t(s.bone) < p.vis.size() && p.vis[size_t(s.bone)] && size_t(s.mat) < m.mats.size()) {
+        coatPlaneSeen(m, m.mats[size_t(s.mat)], s, mvOf(s.bone), o);
+      }
+      continue;
+    }
+    if (o.meshFog == 1) {
+      // (the card pass: its own gates, each card left out counted)
+      const int g = meshFogGate(m, p, world.size(), o, s, int(i));
+      if (g != kFogPassed) {
+        if (g >= 0) {
+          meshFogDrop(g, m, s);
+        }
+        continue;
+      }
+    } else if (s.idx.empty() || (size_t)s.bone >= world.size() || !p.vis[size_t(s.bone)] || m.bones[size_t(s.bone)].decalShield ||
         (o.object && m.mats[size_t(s.mat)].helper) || (o.character && m.mats[size_t(s.mat)].groundShadow) ||
-        m.mats[size_t(s.mat)].noDraw || (o.only >= 0 && int(i) != o.only) ||
+        (m.mats[size_t(s.mat)].noDraw &&
+         !(o.meshFog == 1 && (m.mats[size_t(s.mat)].cls.kind == rmc::Kind::Fog || m.bones[size_t(s.bone)].meshFogCard))) ||
+        (o.only >= 0 && int(i) != o.only) ||
         (o.matPrefix != nullptr &&
          (m.mats[size_t(s.mat)].name.find(o.matPrefix) != std::string::npos) != (o.matPass == 2)) ||
         stateHidden(m.mats[size_t(s.mat)]) || variantHidden(m.mats[size_t(s.mat)]) ||
         (o.blendPass != 0 &&
-         (m.mats[size_t(s.mat)].blend == kOpaque) != (o.blendPass == 1))) {
+         (m.mats[size_t(s.mat)].blend == kOpaque) != (o.blendPass == 1)) ||
+        (o.meshFog == 1 && !m.bones[size_t(s.bone)].meshFogCard) || (fogTaken && m.bones[size_t(s.bone)].meshFogCard)) {
       continue;
     }
     const bool faded = o.fade != nullptr && size_t(s.bone) < o.fade->size() && (*o.fade)[size_t(s.bone)] < 0xFF;
@@ -4906,11 +6745,70 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       z = b.z;
     } else {
       static const bool noFrustum = envOn("TTYD_REMAKE_NOFRUSTUM");
-      if (o.cull && !noFrustum && culled(s, shapeMv(s), proj)) {
+      const bool cut = o.cull && !noFrustum && culled(s, shapeMv(s), proj);
+      if (o.object) {
+        recScreenLog(s, shapeMv(s), proj, cut);
+      }
+      if (cut) {
         sShapesCulled++;
+        if (o.meshFog == 1) {
+          meshFogDrop(kFogView, m, s);
+        }
         continue;
       }
       const Material& mt = m.mats[size_t(s.mat)];
+      if (mt.sky && envOn("TTYD_REMAKE_SKYPRINT") && s.idx.size() >= 3 && s.uv.size() >= s.pos.size() / 3 * 2) {
+        // (diagnosis: the sky's u and v under screen points (row of 450, u across), the drawn projection's)
+        static unsigned told = ~0u;
+        if (told != sStatFrame && (sStatFrame % 120) == 0) {
+          told = sStatFrame;
+          Mtx mv;
+          PSMTXCopy(shapeMv(s), mv);
+          const float a1 = proj[1] * portWidescreenScaleX();
+          for (const std::array<float, 2>& rowu : {std::array<float, 2>{0, 0.5f}, std::array<float, 2>{45, 0.5f},
+                                                   std::array<float, 2>{90, 0.5f}, std::array<float, 2>{90, 0.1f},
+                                                   std::array<float, 2>{135, 0.5f}, std::array<float, 2>{180, 0.5f}}) {
+            if (proj[0] != 0.0f) {
+              break;
+            }
+            const float xn = 2.0f * rowu[1] - 1.0f, yn = 1.0f - 2.0f * rowu[0] / 450.0f;
+            const float d[3] = {(xn + proj[2]) / a1, (yn + proj[4]) / proj[3], -1.0f};
+            for (size_t i = 0; i + 2 < s.idx.size(); i += 3) {
+              Vec P[3];
+              for (int k = 0; k < 3; k++) {
+                const size_t vi = size_t(s.idx[i + size_t(k)]);
+                Vec q = {s.pos[vi * 3], s.pos[vi * 3 + 1], s.pos[vi * 3 + 2]};
+                PSMTXMultVec(mv, &q, &P[k]);
+              }
+              // ray o = 0, dir d; Moller-Trumbore
+              const float e1[3] = {P[1].x - P[0].x, P[1].y - P[0].y, P[1].z - P[0].z};
+              const float e2[3] = {P[2].x - P[0].x, P[2].y - P[0].y, P[2].z - P[0].z};
+              const float h[3] = {d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]};
+              const float det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+              if (std::fabs(det) < 1e-9f) {
+                continue;
+              }
+              const float sv[3] = {-P[0].x, -P[0].y, -P[0].z};
+              const float bu = (sv[0] * h[0] + sv[1] * h[1] + sv[2] * h[2]) / det;
+              const float qv[3] = {sv[1] * e1[2] - sv[2] * e1[1], sv[2] * e1[0] - sv[0] * e1[2], sv[0] * e1[1] - sv[1] * e1[0]};
+              const float bv = (d[0] * qv[0] + d[1] * qv[1] + d[2] * qv[2]) / det;
+              if (bu < 0 || bv < 0 || bu + bv > 1) {
+                continue;
+              }
+              float uv[2], my = 0;
+              for (int c = 0; c < 2; c++) {
+                const size_t i0 = size_t(s.idx[i]), i1 = size_t(s.idx[i + 1]), i2 = size_t(s.idx[i + 2]);
+                uv[c] = s.uv[i0 * 2 + size_t(c)] * (1 - bu - bv) + s.uv[i1 * 2 + size_t(c)] * bu + s.uv[i2 * 2 + size_t(c)] * bv;
+                my = s.pos[i0 * 3 + 1] * (1 - bu - bv) + s.pos[i1 * 3 + 1] * bu + s.pos[i2 * 3 + 1] * bv;
+              }
+              RLOG("skyprint %s %s: row %.0f u %.2f -> texture u %.3f v %.3f (model y %.2f), proj %.3f %.3f %.3f %.3f ws %.3f",
+                   sRoomName.c_str(), s.name.c_str(), rowu[0], rowu[1], uv[0], uv[1], my, proj[1], proj[2], proj[3],
+                   proj[4], portWidescreenScaleX());
+              break;
+            }
+          }
+        }
+      }
       if (mt.sky) {
         group = -1; // first, under everything
       } else if (mt.blend != kOpaque || o.fadePass == 1 || o.regionPass == 1) {
@@ -4924,8 +6822,78 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     }
     order.push_back(Item{int(i), group, z});
   }
+  // (the deferred path's sun casters: a visible shadow model's shapes, cast only: remake_3d_deferred.inc)
+  if (deferredLive() && o.meshFog == 0 && !o.capture && !o.caster) {
+    for (Shape& s : m.shapes) {
+      if (s.castIdx.empty() || size_t(s.bone) >= world.size() || size_t(s.bone) >= p.vis.size() ||
+          !p.vis[size_t(s.bone)]) {
+        continue;
+      }
+      const float* cPos = s.pos.data();
+      const float* cNrm = s.nrm.empty() ? nullptr : s.nrm.data();
+      if (skinned(s)) {
+        skin(s, cPos, cNrm);
+      }
+      deferredCastOnly(m, s, shapeMv(s), o, cPos, cNrm, skinned(s));
+    }
+  }
   std::stable_sort(order.begin(), order.end(),
                    [](const Item& a, const Item& b) { return a.group != b.group ? a.group < b.group : a.z < b.z; });
+  if (o.meshFog == 1) {
+    // the mesh fog's cards into the room light's card target (portRoomLightFogBegin): the texture's colour and alpha
+    // as they are, unlit and unblended, the nearest card kept (depth tested and written among the cards alone); the
+    // pass fades each pixel by the scene's depth behind it
+    GXSetNumChans(0);
+    GXSetNumTexGens(1);
+    GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
+    GXSetNumIndStages(0);
+    GXSetNumTevStages(1);
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
+    GXSetTevOp(GX_TEVSTAGE0, GX_REPLACE);
+    GXSetTevDirect(GX_TEVSTAGE0);
+    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
+    GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+    GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+    GXSetZCompLoc(GX_TRUE);
+    GXSetCullMode(GX_CULL_NONE);
+    GXSetColorUpdate(GX_TRUE);
+    GXSetAlphaUpdate(GX_TRUE);
+    GXSetDstAlpha(GX_DISABLE, 0);
+    GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, GXColor{0, 0, 0, 0});
+    GXSetCurrentMtx(GX_PNMTX0);
+    for (const Item& it : order) {
+      Shape& s = m.shapes[size_t(it.shape)];
+      const std::string& tn = shapeTexName(m, p, s);
+      Tex* t = tn.empty() ? nullptr : texture(m, tn);
+      if (t == nullptr || s.uv.empty()) {
+        meshFogDrop(t == nullptr ? kFogNoTex : kFogNoUv, m, s);
+        continue;
+      }
+      meshFogDrop(kFogPassed, m, s);
+      if (!meshFogPicked(m.bones[size_t(s.bone)].fogK)) {
+        continue; // (another card target's values)
+      }
+      meshFogKeep(m.bones[size_t(s.bone)].fogK);
+      GXLoadTexObj(&t->obj, GX_TEXMAP0);
+      GXLoadPosMtxImm(const_cast<float(*)[4]>(shapeMv(s)), GX_PNMTX0);
+      if (skinned(s)) {
+        const float *sp = nullptr, *sn = nullptr;
+        skin(s, sp, sn);
+        GXSetArray(GX_VA_POS, sp, u32(s.pos.size() * 4), 12, true);
+      } else {
+        GXSetArray(GX_VA_POS, s.pos.data(), u32(s.pos.size() * 4), 12, true);
+      }
+      GXSetArray(GX_VA_TEX0, s.uv.data(), u32(s.uv.size() * 4), 8, true);
+      if (s.castSize == 0) {
+        buildDl(s, 0, s.castBuf, s.castOff, s.castSize);
+      }
+      setDesc(0);
+      GXCallDisplayList(s.castBuf.data() + s.castOff, s.castSize);
+      rperf::add(rperf::kTris, s.idx.size() / 3);
+    }
+    return;
+  }
   if (o.caster) {
     // the shadow map's draw: positions and the first UVs, the texture's alpha cutting where the material cuts
     GXSetNumChans(0);
@@ -4954,7 +6922,38 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       if (t == nullptr) {
         continue;
       }
+      // $TTYD_REMAKE_CASTER_LOG=1: once a room, each of the room model's shapes the sun's map takes, its bone and
+      // its box in the light's view (x, y across the map, z toward the light): which piece throws a shade the view
+      // can't account for (rsh_04's dark smears beside the corridor lamps, 11-30)
+      if (static const bool casterLog = envOn("TTYD_REMAKE_CASTER_LOG"); casterLog && castRoomModel(m)) {
+        static std::string room;
+        static std::set<std::string> said;
+        if (room != sRoomName) {
+          room = sRoomName;
+          said.clear();
+        }
+        if (said.size() < 400 && said.insert(s.name).second) {
+          const float(*mv)[4] = shapeMv(s);
+          float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+          for (size_t q = 0; q + 2 < s.pos.size(); q += 3) {
+            for (int r = 0; r < 3; r++) {
+              const float v = mv[r][0] * s.pos[q] + mv[r][1] * s.pos[q + 1] + mv[r][2] * s.pos[q + 2] + mv[r][3];
+              lo[r] = std::min(lo[r], v);
+              hi[r] = std::max(hi[r], v);
+            }
+          }
+          RLOG("caster %s: %s (bone %s, %s) light-view box %.0f %.0f %.0f .. %.0f %.0f %.0f", sRoomName.c_str(),
+               s.name.c_str(), s.bone >= 0 && size_t(s.bone) < m.bones.size() ? m.bones[size_t(s.bone)].name.c_str() : "-",
+               mt.name.c_str(), lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        }
+      }
       const bool cut = o.paper || mt.cls.alphaTest || mt.cls.program.rfind("chara", 0) == 0;
+      {
+        // (each material's own cull, as its lit draw's: a double-sided one casts from both faces.
+        // $TTYD_REMAKE_CASTCULL=0: every caster both faces, as before)
+        static const bool castCull = !envOff("TTYD_REMAKE_CASTCULL") && !envOn("TTYD_REMAKE_NOCULL");
+        GXSetCullMode(castCull && !o.paper && mt.cullBack ? GX_CULL_FRONT : GX_CULL_NONE);
+      }
       GXSetAlphaCompare(cut ? GX_GEQUAL : GX_ALWAYS, cut ? (mt.cls.alphaTest ? mt.cls.alphaRef : u8(128)) : u8(0),
                         GX_AOP_AND, GX_ALWAYS, 0);
       GXLoadTexObj(&t->obj, GX_TEXMAP0);
@@ -4975,12 +6974,13 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       rperf::add(rperf::kTris, s.idx.size() / 3);
     }
     GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    GXSetCullMode(GX_CULL_NONE);
     return;
   }
   gxCommon(o, view);
   {
     // the material animations (remake_material.cpp): after the drawer's stages (its own, the post colour's)
-    const bool post = o.post.r != 0xFF || o.post.g != 0xFF || o.post.b != 0xFF || o.post.a != 0xFF;
+    const bool post = postStageOn(o);
     Vec ld = {light().dir[0], light().dir[1], light().dir[2]}, lv;
     PSMTXMultVecSR(view, &ld, &lv);
     const float lightView[3] = {lv.x, lv.y, lv.z};
@@ -4988,33 +6988,107 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
                 float(sStatFrame) * 0.5f, sRoomName.c_str(), post ? 2 : 1, o.post, lightView);
   }
   // the material system's per-shape stages (remake_matclass.cpp): a baked map after the drawer's, decals over them
-  const int baseStages = (o.post.r != 0xFF || o.post.g != 0xFF || o.post.b != 0xFF || o.post.a != 0xFF) ? 2 : 1;
+  const int baseStages = postStageOn(o) ? 2 : 1;
   bool clsDirty = false;
   bool paperX2 = false; // (a paper character's light past 1: its mat colour halved, stage 0 x2)
-  if (o.paper && !o.capture && giGains()[1] > 0.0f) {
+  // the characters' add colour (6.2): raw, after the picture's multiply: stage 0 adds it from K1 (no paper draw has
+  // the edge, K1's other user). $TTYD_REMAKE_CHARADD=0: in the light colour, times the picture (as before)
+  bool paperAdd = false;
+  GXColor paperAddK{0, 0, 0, 0xFF};
+  // the light at the card's four corners (CHARVTX), each vertex the mix of them by where it lies on the card (the
+  // vertex colours, GX interpolating between): bottom low, bottom high, top low, top high, as mat colours (0..255).
+  // $TTYD_REMAKE_CHARVTX=0: one light at the middle (as before)
+  bool paperCorners = false;
+  float paperCol[4][3] = {};
+  int paperAx = 0;
+  float paperLo = 0.0f, paperHi = 1.0f, paperY0 = 0.0f, paperY1 = 1.0f;
+  if (o.paper && !o.capture && !charMenuUnlit() && giGains()[1] > 0.0f) {
     // a paper character takes the room's light where it stands (the probes at its middle), over its own tint (not
-    // in a paper form's capture: drawn offscreen, white; the overlay takes the room's look as the GameCube's does)
+    // in a paper form's capture: drawn offscreen, white; the overlay takes the room's look as the GameCube's does;
+    // nor in a menu's camera: charMenuUnlit)
     Vec at = {place[0][3], place[1][3] + (m.maxY - m.minY) * 0.5f * place[1][1], place[2][3]};
     GXColor c;
     float ext[3];
     static const bool hdrOff = envOff("TTYD_REMAKE_CHARHDR");
-    if (charColorAt(at, c, hdrOff ? nullptr : ext)) {
-      if (!hdrOff) {
-        // (the light up to 2: the mat colour at half, stage 0 doubled below)
-        paperX2 = true;
-        GXSetChanMatColor(GX_COLOR0A0,
-                          GXColor{u8(std::clamp(o.tint.r * ext[0] * 0.5f, 0.0f, 255.0f)),
-                                  u8(std::clamp(o.tint.g * ext[1] * 0.5f, 0.0f, 255.0f)),
-                                  u8(std::clamp(o.tint.b * ext[2] * 0.5f, 0.0f, 255.0f)), o.tint.a});
-      } else {
-        GXSetChanMatColor(GX_COLOR0A0, GXColor{u8(o.tint.r * c.r / 255), u8(o.tint.g * c.g / 255),
-                                               u8(o.tint.b * c.b / 255), o.tint.a});
+    static const bool addOn = !envOff("TTYD_REMAKE_CHARADD");
+    static const bool vtxOn = !envOff("TTYD_REMAKE_CHARVTX");
+    float eyeN[3] = {view[2][0], 0.0f, view[2][2]}; // (the camera's back axis, level: the card's face)
+    const float el = std::sqrt(eyeN[0] * eyeN[0] + eyeN[2] * eyeN[2]);
+    if (el > 1e-5f) {
+      eyeN[0] /= el, eyeN[2] /= el;
+    }
+    const float tint[3] = {float(o.tint.r), float(o.tint.g), float(o.tint.b)};
+    auto matOf = [&](const GXColor& cc, const float* ex, float out[3]) {
+      const float l[3] = {float(cc.r), float(cc.g), float(cc.b)};
+      for (int k = 0; k < 3; k++) {
+        out[k] = hdrOff ? tint[k] * l[k] / 255.0f : std::clamp(tint[k] * ex[k] * 0.5f, 0.0f, 255.0f);
+      }
+    };
+    float add[3] = {0, 0, 0};
+    if (charColorAt(at, c, hdrOff ? nullptr : ext, el > 1e-5f ? eyeN : nullptr, addOn ? add : nullptr)) {
+      // (HDR: the light up to 2: the mat colour at half, stage 0 doubled below)
+      paperX2 = !hdrOff;
+      float mc[3];
+      matOf(c, ext, mc);
+      GXSetChanMatColor(GX_COLOR0A0, GXColor{u8(mc[0]), u8(mc[1]), u8(mc[2]), o.tint.a});
+      if (vtxOn) {
+        // (the card spans its model's wider level axis and its height; the corners a tenth in from its edges, so a
+        // foot's probe point is not in the floor)
+        paperAx = m.bbMax[2] - m.bbMin[2] > m.bbMax[0] - m.bbMin[0] ? 2 : 0;
+        const float w = m.bbMax[paperAx] - m.bbMin[paperAx], h = m.maxY - m.minY;
+        paperLo = m.bbMin[paperAx] + 0.1f * w, paperHi = m.bbMax[paperAx] - 0.1f * w;
+        paperY0 = m.minY + 0.1f * h, paperY1 = m.maxY - 0.1f * h;
+        const int other = 2 - paperAx;
+        const float mid = 0.5f * (m.bbMin[other] + m.bbMax[other]);
+        paperCorners = w > 1e-3f && h > 1e-3f;
+        float addC[3];
+        for (int i = 0; i < 4 && paperCorners; i++) {
+          float mp[3];
+          mp[paperAx] = (i & 1) != 0 ? paperHi : paperLo;
+          mp[1] = (i & 2) != 0 ? paperY1 : paperY0;
+          mp[other] = mid;
+          Vec lc = {mp[0], mp[1], mp[2]}, wc;
+          PSMTXMultVec(place, &lc, &wc);
+          GXColor cc;
+          float ex[3];
+          paperCorners = charColorAt(wc, cc, hdrOff ? nullptr : ex, el > 1e-5f ? eyeN : nullptr,
+                                     addOn ? addC : nullptr);
+          if (paperCorners) {
+            matOf(cc, ex, paperCol[i]);
+          }
+        }
+      }
+      if (addOn && std::max({add[0], add[1], add[2]}) > 1.0f / 512.0f) {
+        // (times the tint, as the light is; halved where stage 0 doubles)
+        const float s = paperX2 ? 0.5f : 1.0f;
+        paperAdd = true;
+        paperAddK = GXColor{u8(std::clamp(add[0] * tint[0] * s, 0.0f, 255.0f) + 0.5f),
+                            u8(std::clamp(add[1] * tint[1] * s, 0.0f, 255.0f) + 0.5f),
+                            u8(std::clamp(add[2] * tint[2] * s, 0.0f, 255.0f) + 0.5f), 0xFF};
       }
     }
   }
+  // a paper character's stage 0: the picture x the light (x2 for the light past 1), + the add colour (K1)
+  auto paperStage0 = [&](const Material& mt) {
+    if (mt.skyGrad || (!paperX2 && !paperAdd)) {
+      return;
+    }
+    if (paperAdd) {
+      GXSetTevKColor(GX_KCOLOR1, paperAddK);
+      GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K1);
+      GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_TEXC, GX_CC_RASC, GX_CC_KONST);
+    }
+    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, paperX2 ? GX_CS_SCALE_2 : GX_CS_SCALE_1, GX_TRUE,
+                    GX_TEVPREV);
+  };
   int lastDesc = -1, lastMat = -1;
-  bool lastLit = false;
+  bool leafChan = false; // (this shape took the leaves' own light: the next sets its channel again)
+  Mtx leafTex;           // (and its picture's texgen, leafRamp)
+  bool leafNow = false;  // (this shape draws through the leaves' picture)
+  bool lastLit = false, lastSkyFull = false;
   for (const Item& it : order) {
+    leafNow = false;
+    sLeafCur = nullptr; // (the deferred path's leaf group: leafRamp sets it for this shape)
     Shape& s = m.shapes[size_t(it.shape)];
     const Material& mt = m.mats[size_t(s.mat)];
     const std::string& tn = shapeTexName(m, p, s);
@@ -5087,9 +7161,12 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     }
     const bool lit = o.lit && !mt.unlit && !s.nrm.empty();
     const bool chanLit = lit;
-    // its baked occlusion and sun shadow (the second UVs; lit surfaces only)
+    // its baked occlusion and sun shadow (the second UVs; lit surfaces only, and the unlit level-up plates' bake blend)
     Tex* bake = nullptr;
-    if (!s.uv1.empty() && !o.paper && lit && rmc::bakeOn()) {
+    Tex* bakeL0 = nullptr; // (the bake blend's second map, mixed in at bakeW: rmc::bakeBlendNext)
+    float bakeW = 0.0f;
+    const bool bakeUnlit = !lit && o.bakeUnlit && mt.bakeBlendTex >= 0;
+    if (!s.uv1.empty() && !o.paper && (lit || bakeUnlit) && rmc::bakeOn()) {
       static const bool noPlaced = envOn("TTYD_REMAKE_NODISPOSBAKE");
       if (o.object && mt.cls.bakeWant && !noPlaced && sDisposBake != nullptr && !sDrawRecord.empty()) {
         bake = disposBakeFor(m, mt, s);
@@ -5103,12 +7180,31 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         }
         if (bake == nullptr) {
           bake = texture(m, mt.tex[size_t(mt.bakeTex)]);
+          // the bake blend (its own two maps; a pattern's map above is drawn alone): _m0 + w x (_l0 - _m0), w the
+          // fade's (DrawOpts::bakeBlend) or the material's param_0f; at 1 the second map alone
+          if (bake != nullptr && mt.bakeBlendTex >= 0) {
+            const float scriptBake = scriptMat(mt).bake;
+            bakeW = std::clamp(o.bakeBlend >= 0.0f ? o.bakeBlend : scriptBake >= 0.0f ? scriptBake : mt.cls.bakeBlend,
+                               0.0f, 1.0f);
+            if (Tex* l0 = bakeW > 0.0f ? texture(m, mt.tex[size_t(mt.bakeBlendTex)]) : nullptr; l0 != nullptr) {
+              (bakeW >= 1.0f ? bake : bakeL0) = l0;
+            }
+          }
         }
       }
     }
+    // a lit opaque surface whose baked map holds extra light (the luminance option): its boost goes to the room
+    // light's target when the room light takes it (hlPassTakes; bakeBoostK leaves it out of the stages then). The
+    // shapes drawn blended (see-through, faded, a region's) keep the draws' lift
+    static const bool lumOffB = envOff("TTYD_REMAKE_LUMMAP");
+    const bool hlToPass = bake != nullptr && lit && mt.cls.bakeLum && !lumOffB && !o.paper && !o.capture &&
+                          o.fadePass == 0 && o.regionPass != 1 && mt.blend == kOpaque &&
+                          mt.cls.kind == rmc::Kind::Surface && !mt.sky && hlPassTakes();
     static const bool noClr = envOn("TTYD_REMAKE_NOCLR");
     // the paper pattern (its pattern switch, $TTYD_REMAKE_PATTERN=1): on the shape's _u3
-    Tex* mulPattern = mt.mulPatternTex >= 0 && !s.uv3.empty() ? texture(m, mt.tex[size_t(mt.mulPatternTex)]) : nullptr;
+    Tex* mulPattern = mt.mulPatternTex >= 0 && !s.uv3.empty()
+                          ? curvedPattern(m, mt.tex[size_t(mt.mulPatternTex)], mt.cls.patternK)
+                          : nullptr;
     // the paper edge ($TTYD_REMAKE_EDGE): on the shape's _u2
     const bool edge = mt.cls.edge && !s.uv2.empty() && !o.paper;
     // the probes' light per vertex (giVtxBuild): each vertex lit from the probes on its own side, as the remake lights
@@ -5117,6 +7213,10 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     // corners often inside walls), skinned and vertex-coloured shapes keep one light too)
     bool giVtx = false;
     float giA[3] = {0, 0, 0};
+    // (bakeIbl: its diffuse IBL shaded by the baked map, the whole sky)
+    const bool bakeIbl = bake != nullptr && mt.cls.bakeShadow && !sLightEnv && iblBakeOn();
+    const float* skyT = bakeIbl ? light().skyFull : light().sky;
+    sLitSkyShare[0] = sLitSkyShare[1] = sLitSkyShare[2] = 0.0f;
     if (chanLit && giVtxOn() && !sLightEnv && giGains()[0] > 0.0f && !sGi.rgb.empty() && sToRemakeOk && !o.paper &&
         !o.object && mt.cls.kind == rmc::Kind::Surface &&
         (s.clr.empty() || noClr) && !skinned(s)) {
@@ -5129,23 +7229,60 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
           add[k] = mt.metal * metalEnvGain() * sLook.skyRgb[k] * sLook.cubeRgb[k];
         }
       }
-      giVtx = giVtxBuild(s, mw0, add, giA);
+      giVtx = giVtxBuild(s, mw0, add, skyT, giA);
+    }
+    // a paper character's vertices lit from the card's corners (CHARVTX): in GX_VA_CLR0 from a buffer of this draw's
+    // own (as the posed vertices: Aurora reads it by its address), the channel's colour from them; where its
+    // place lies in the model (a skinned shape's rest positions are the model's already)
+    const uint8_t* paperClr = nullptr;
+    if (paperCorners && !chanLit && !giVtx && (s.clr.empty() || noClr)) {
+      const size_t nv = s.pos.size() / 3;
+      auto& slot = arena[sStatFrame & 1];
+      slot.emplace_back((nv * 4 + 3) / 4);
+      uint8_t* out = reinterpret_cast<uint8_t*>(slot.back().data());
+      const float* bw = skinned(s) ? nullptr : world[size_t(s.bone)].data();
+      for (size_t v = 0; v < nv; v++) {
+        const float* q = &s.pos[v * 3];
+        float mp[3] = {q[0], q[1], q[2]};
+        if (bw != nullptr) {
+          for (int r = 0; r < 3; r++) {
+            mp[r] = bw[r * 4] * q[0] + bw[r * 4 + 1] * q[1] + bw[r * 4 + 2] * q[2] + bw[r * 4 + 3];
+          }
+        }
+        const float u = std::clamp((mp[paperAx] - paperLo) / (paperHi - paperLo), 0.0f, 1.0f);
+        const float t = std::clamp((mp[1] - paperY0) / (paperY1 - paperY0), 0.0f, 1.0f);
+        for (int k = 0; k < 3; k++) {
+          const float lo = paperCol[0][k] + (paperCol[1][k] - paperCol[0][k]) * u;
+          const float hi = paperCol[2][k] + (paperCol[3][k] - paperCol[2][k]) * u;
+          out[v * 4 + size_t(k)] = u8(std::clamp(lo + (hi - lo) * t, 0.0f, 255.0f) + 0.5f);
+        }
+        out[v * 4 + 3] = o.tint.a;
+      }
+      paperClr = out;
     }
     const int desc = (lit ? kDescNrm : 0) | (s.clr.empty() || noClr ? 0 : kDescClr) | (bake != nullptr ? kDescUv1 : 0) |
-                     (mulPattern != nullptr ? kDescUv3 : 0) | (edge ? kDescUv2 : 0) | (giVtx ? kDescGi : 0);
+                     (mulPattern != nullptr ? kDescUv3 : 0) | (edge ? kDescUv2 : 0) |
+                     (giVtx || paperClr != nullptr ? kDescGi : 0);
     shapeDl(s, desc);
     if (desc != lastDesc) {
       setDesc(desc);
     }
-    if (desc != lastDesc || chanLit != lastLit) {
-      gxChannel(o, chanLit, (desc & kDescClr) != 0, (desc & kDescGi) != 0);
+    // a room's opaque sky (drawn first, writing no depth: below): at the headroom's 1/h as every other draw; the pass
+    // gives the gain back where no depth is too (room_light.cpp), so what blends over the sky with no depth of its own
+    // (win_00's tracing-paper canopy) takes it back as well. $TTYD_REMAKE_SKYHEAD=1: the sky at its whole colour (the
+    // pass then left those blends at 2/3)
+    static const bool skyHeadOff = !envOn("TTYD_REMAKE_SKYHEAD");
+    static const bool skyZw = envOn("TTYD_REMAKE_SKYZ");
+    const bool skyFull = !skyHeadOff && !skyZw && !chanLit && mt.sky && mt.blend == kOpaque && !o.paper &&
+                         m.file.rfind("Mobj_", 0) != 0 && m.file.rfind("Gobj_", 0) != 0;
+    if (desc != lastDesc || chanLit != lastLit || skyFull != lastSkyFull) {
+      // (a paper character's corner light: the material colour from the vertices)
+      gxChannel(o, chanLit, (desc & kDescClr) != 0 || paperClr != nullptr, (desc & kDescGi) != 0, skyFull);
     }
     if (s.mat != lastMat) {
       gxBlend(o, mt);
       GXSetTevOp(GX_TEVSTAGE0, mt.skyGrad ? GX_PASSCLR : GX_MODULATE); // (our sky gradient alone)
-      if (paperX2 && !mt.skyGrad) {
-        GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, GX_TRUE, GX_TEVPREV);
-      }
+      paperStage0(mt);
       // a room's opaque sky (drawn first, under everything) writes no depth: the remake's sky is the backdrop, and
       // its painted cards (tou_00/tou_20's sky, grown x4 by SKYEXT) stood in front of the cloud models behind
       // them, which failed the depth test there: see-through squares over the clouds. Placed objects' window skies
@@ -5194,7 +7331,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         }
         probeSat(pr);
         for (int k = 0; k < 3; k++) {
-          a3[k] = have || sToRemakeOk ? pr[k] * rset::probeGain(sLook) + light().sky[k] : light().noProbe[k];
+          a3[k] = have || sToRemakeOk ? pr[k] * rset::probeGain(sLook) + skyT[k] : light().noProbe[k];
         }
         // a metal surface's look is its reflection, which GX has none of: a rough metal takes about the room's sky
         // colour (the diffuse cube's mean x its tint), x its metalness, on its ambient. $TTYD_REMAKE_METALENV=<gain>
@@ -5207,6 +7344,16 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         if (giVtx) {
           std::memcpy(a3, giA, sizeof(a3)); // (the vertices' mean: the sun's step over it; the ambient is theirs)
         }
+        if (bakeIbl && (have || sToRemakeOk || giVtx)) {
+          // (as the channel shows it: the share the ambient loses without the sky, through the tone. The share of
+          // the HDR light, taken off a display value, darkened twice as much where the tone's curve bends: gor_01's
+          // walls in their bake's shade went grey-brown)
+          for (int k = 0; k < 3; k++) {
+            const float full = rset::shownGx(std::max(a3[k], 0.0f));
+            const float rest = rset::shownGx(std::max(a3[k] - std::max(skyT[k], 0.0f), 0.0f));
+            sLitSkyShare[k] = full > 1e-4f ? std::clamp(1.0f - rest / full, 0.0f, 1.0f) : 0.0f;
+          }
+        }
         GXColor amb, diff;
         rset::channel(a3, light().sunHdr, amb, diff);
         GXSetChanAmbColor(GX_COLOR0A0, amb);
@@ -5214,13 +7361,32 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         sLitAmb = giVtx ? s.giMean : amb;
         sLitSun = diff;
         GXLoadLightObjImm(&sSunObj, GX_LIGHT0);
+        if (mt.cls.greenGrey && leafRamp(m, s,
+                                         [&](const Shape& sh, Mtx out) {
+                                           // (the draw's own model view, the view taken back off)
+                                           Mtx iv, mvs;
+                                           PSMTXInverse(view, iv);
+                                           std::memcpy(mvs, shapeMv(sh), sizeof(Mtx));
+                                           PSMTXConcat(iv, mvs, out);
+                                         },
+                                         pr, mt.cls.leafSun, leafTex)) {
+          // (the tracing-paper leaves' own light, per pixel from its picture (leafRamp): the channel white, the next
+          // shape sets its channel again)
+          GXSetChanAmbColor(GX_COLOR0A0, GXColor{0xFF, 0xFF, 0xFF, 0xFF});
+          GXSetChanCtrl(GX_COLOR0, GX_TRUE, GX_SRC_REG, GX_SRC_REG, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+          sLitAmb = GXColor{0xFF, 0xFF, 0xFF, 0xFF};
+          leafChan = true;
+          leafNow = true;
+        }
       } else {
         sLitAmb = light().ambC; // ($TTYD_REMAKE_LIGHT: the fixed test light)
         GXSetChanAmbColor(GX_COLOR0A0, sLitAmb);
       }
     }
-    lastDesc = desc;
+    lastDesc = leafChan ? -1 : desc;
+    leafChan = false;
     lastLit = chanLit;
+    lastSkyFull = skyFull;
     lastMat = s.mat;
     Mtx mv;
     std::memcpy(mv, shapeMv(s), sizeof(Mtx));
@@ -5246,6 +7412,26 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       const char* e = envGet("TTYD_REMAKE_DECALBOX");
       return e == nullptr ? 0 : std::strcmp(e, "plane") == 0 ? 1 : std::strcmp(e, "far") == 0 ? 2 : 0;
     }();
+    // a room's light decal standing upright (its box projects sideways, onto a wall): drawn as its quad it stood in
+    // the room as a lit sheet and brightened whatever lay behind it on screen, the floor beyond it too, so the floor
+    // between it and the eye stayed dark (las_29: a dark floor band behind the carpet, the floor past it lit, the
+    // remake's wall light band never on the floor). As "far" (the box's far face, GEQUAL) it lights only what lies
+    // inside the box's reach, and the floor below the box stays out of it: seen from above, the floor's line of
+    // sight meets the far face below the box. $TTYD_REMAKE_LIGHTDECALFAR=0: as before; =1: in every room (unset:
+    // las_29 only, until captures of other rooms judge it)
+    static const int lightFar = [] {
+      const char* e = envGet("TTYD_REMAKE_LIGHTDECALFAR");
+      return e == nullptr ? 1 : e[0] == '0' ? 0 : 2;
+    }();
+    int box = decalBox;
+    if (box == 0 && lightFar != 0 && decal && mt.cls.kind == rmc::Kind::DecalAdd && !o.object && !skinned(s) &&
+        (lightFar == 2 || sRoomName == "las_29") && size_t(s.bone) < world.size()) {
+      const auto& w = world[size_t(s.bone)];
+      const float len = std::sqrt(w[1] * w[1] + w[5] * w[5] + w[9] * w[9]); // (the bone's y axis, model space)
+      if (len > 1e-6f && std::abs(w[5]) < 0.5f * len) {
+        box = 2;
+      }
+    }
     // a decal on a surface a story step hides: tik_01's gold scroll frieze (a decal outside the bomb wall's
     // groups) lies on the whole wall (its before group); once the wall is bombed (its after group: rubble, holes),
     // its quads hung over the holes as a pale sheet with the scroll on it, the bricks and sky seen through. The remake
@@ -5361,8 +7547,9 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
           if (goneLogged < 40 && !s.decalGoneLogged) {
             goneLogged++;
             s.decalGoneLogged = true;
-            RLOG("decal over a hidden surface: %s %s (under it: %s) drawn only on what is there", RK(m.file),
-                 RK(s.name), RK(t.name));
+            RLOG("decal over a hidden surface: %s %s (under it: %s, bone %s: %s) drawn only on what is there",
+                 RK(m.file), RK(s.name), RK(t.name), RK(m.bones[size_t(t.bone)].name.c_str()),
+                 !p.vis[size_t(t.bone)] ? "bone hidden" : stateHidden(m.mats[size_t(t.mat)]) ? "state" : "variant");
           }
           break;
         }
@@ -5379,8 +7566,8 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         overGone = false;
       }
     }
-    if (decal && mt.blend != kOpaque && (decalBox != 0 || overGone)) {
-      if (decalBox == 2) {
+    if (decal && mt.blend != kOpaque && (box != 0 || overGone)) {
+      if (box == 2) {
         const float ny[3] = {mv[0][1], mv[1][1], mv[2][1]};
         const float side = ny[0] * mv[0][3] + ny[1] * mv[1][3] + ny[2] * mv[2][3] >= 0 ? 0.5f : -0.5f;
         for (int r = 0; r < 3; r++) {
@@ -5479,8 +7666,40 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     if (clsDirty) {
       rmc::restore(baseStages);
       clsDirty = false;
+      paperStage0(mt); // (the restore set stage 0 back to the plain multiply)
     }
     Tex* pattern = mt.patternTex >= 0 ? texture(m, mt.tex[size_t(mt.patternTex)]) : nullptr;
+    if (mt.sky && envOn("TTYD_REMAKE_SKYPRINT") && (sStatFrame % 120) == 0) {
+      RLOG("skyprint %s stages: base %d, bake %d, pattern %d, mulPattern %d, edge %d, lit %d, desc %x, tex %s %dx%d "
+           "packed %d fmt %x srgb %d, program %s, post %d %d %d %d, headroom %.3f",
+           s.name.c_str(), baseStages, bake != nullptr, pattern != nullptr, mulPattern != nullptr, edge ? 1 : 0,
+           chanLit ? 1 : 0, desc, tn.c_str(), t->w, t->h, t->packed ? 1 : 0, unsigned(t->pcFmt), t->srgb ? 1 : 0,
+           mt.cls.program.c_str(), o.post.r, o.post.g, o.post.b, o.post.a, rset::headroom());
+    }
+    // the leaves' light picture over the colour (leafRamp): a texgen from the positions (the next free one), PREV x its
+    // colour, as the last stage at `at`
+    auto leafStage = [&](int at, int gen) {
+      static int leafStageLogs = 0;
+      if (envOn("TTYD_REMAKE_LEAFLOG") && leafStageLogs++ < 4) {
+        RLOG("leaf stage %s %s: stage %d, texgen %d", sDrawRecord.c_str(), s.name.c_str(), at, gen);
+      }
+      GXLoadTexObj(sLeafObj, GX_TEXMAP5);
+      GXLoadTexMtxImm(leafTex, GX_TEXMTX9, GX_MTX2x4);
+      GXSetTexCoordGen(GXTexCoordID(gen), GX_TG_MTX2x4, GX_TG_POS, GX_TEXMTX9);
+      const GXTevStageID ls = GXTevStageID(at);
+      GXSetTevDirect(ls);
+      GXSetTevOrder(ls, GXTexCoordID(gen), GX_TEXMAP5, GX_COLOR_NULL);
+      GXSetTevSwapMode(ls, GX_TEV_SWAP0, GX_TEV_SWAP0);
+      static const bool leafDbg = envOn("TTYD_REMAKE_LEAFDEBUG"); // (=1: the light picture alone)
+      if (leafDbg) {
+        GXSetTevColorIn(ls, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
+      } else {
+        GXSetTevColorIn(ls, GX_CC_ZERO, GX_CC_CPREV, GX_CC_TEXC, GX_CC_ZERO);
+      }
+      GXSetTevColorOp(ls, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+      GXSetTevAlphaIn(ls, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+      GXSetTevAlphaOp(ls, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+    };
     if (bake != nullptr || pattern != nullptr || mulPattern != nullptr || edge) {
       int n = 0;
       if (mulPattern != nullptr) {
@@ -5511,16 +7730,27 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         // the sun's share of the light at full face (luma): the baked shadow darkens that share, the occlusion
         // the rest (the ambient and the probes' bounce light)
         auto luma = [](GXColor c) { return 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b; };
-        const float la = luma(sLitAmb), ls = luma(sLitSun);
-        const int sunEighths = la + ls > 0.0f ? int(8.0f * ls / (la + ls) + 0.5f) : 0;
+        // (with bakeIbl the sky's share of the ambient joins the sun's: the baked visibility shades the diffuse IBL)
+        const float skyL = 0.2126f * sLitSkyShare[0] + 0.7152f * sLitSkyShare[1] + 0.0722f * sLitSkyShare[2];
+        const float la = luma(sLitAmb), ls = luma(sLitSun) + luma(sLitAmb) * skyL;
+        const int sunEighths = la + luma(sLitSun) > 0.0f ? int(8.0f * ls / (la + luma(sLitSun)) + 0.5f) : 0;
         // (per colour channel by default: the shade keeps the ambient's hue, rmc::bakeStageRgb)
-        auto share = [](uint8_t am, uint8_t su) {
-          return am + su > 0 ? u8((255 * su + (am + su) / 2) / (am + su)) : u8(0);
+        auto share = [](uint8_t am, uint8_t su, float sky) {
+          if (am + su <= 0) {
+            return u8(0);
+          }
+          if (sky <= 0.0f) {
+            return u8((255 * su + (am + su) / 2) / (am + su));
+          }
+          return u8(std::clamp((255.0f * (float(su) + float(am) * sky)) / float(am + su) + 0.5f, 0.0f, 255.0f));
         };
+        rmc::bakeBlendNext(bakeL0 != nullptr ? &bakeL0->clampObj : nullptr, bakeW, bakeUnlit, mt.cls.bakeLum);
         const int nb = rmc::bakeRgbOn()
                            ? rmc::bakeStageRgb(baseStages + n, mt.cls.bakeOcc, mt.cls.bakeShadow,
-                                               GXColor{share(sLitAmb.r, sLitSun.r), share(sLitAmb.g, sLitSun.g),
-                                                       share(sLitAmb.b, sLitSun.b), 0xFF})
+                                               GXColor{share(sLitAmb.r, sLitSun.r, sLitSkyShare[0]),
+                                                       share(sLitAmb.g, sLitSun.g, sLitSkyShare[1]),
+                                                       share(sLitAmb.b, sLitSun.b, sLitSkyShare[2]), 0xFF},
+                                               1.0f, mt.cls.bakeLum, bakeBoostK(hlToPass))
                            : rmc::bakeStage(baseStages + n, mt.cls.bakeOcc, mt.cls.bakeShadow, sunEighths);
         n += nb;
       }
@@ -5530,16 +7760,31 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       }
       int gens = mulPattern != nullptr || (pattern != nullptr && mt.cls.aurora) ? 6 : bake != nullptr ? 4 : 1;
       gens = edge ? std::max(gens, 2) : gens;
+      if (leafNow) {
+        leafStage(baseStages + n, gens);
+        n++;
+        gens++;
+      }
       GXSetNumTexGens(u8(gens));
       GXSetNumTevStages(u8(baseStages + n));
       rmat::baseStages(baseStages + n, gens);
+      clsDirty = true;
+    } else if (leafNow) {
+      leafStage(baseStages, 1);
+      GXSetNumTexGens(2);
+      GXSetNumTevStages(u8(baseStages + 1));
+      rmat::baseStages(baseStages + 1, 2);
       clsDirty = true;
     } else {
       rmat::baseStages(baseStages, 1);
     }
     if (mt.cls.greenGrey) {
-      // tracing-paper leaves: a packed map; white paper shaded by its green, cut by its alpha
-      GXSetTevSwapModeTable(GX_TEV_SWAP2, GX_CH_GREEN, GX_CH_GREEN, GX_CH_GREEN, GX_CH_ALPHA);
+      // tracing-paper leaves: a packed map; red the paper's albedo (206), alpha its coverage. Green is the layer's
+      // thickness, which only weakens the back layer light where cards overlap: it never multiplies the light (taken
+      // as the shading, the leaves drew grey). $TTYD_REMAKE_LEAFGREEN=1: green, the old way
+      static const bool leafGreen = envOn("TTYD_REMAKE_LEAFGREEN");
+      const GXTevColorChan lc = leafGreen ? GX_CH_GREEN : GX_CH_RED;
+      GXSetTevSwapModeTable(GX_TEV_SWAP2, lc, lc, lc, GX_CH_ALPHA);
       GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP2);
       clsDirty = true;
     }
@@ -5549,11 +7794,48 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       if (mt.cls.kind == rmc::Kind::DecalMM && decay == nullptr && mt.cls.decay) {
         continue; // (its footprint ramp isn't in the model's texture sets: not drawn as a hard-edged sheet)
       }
+      // (a shadow decal takes the smaller of its grey and the shadow input there, before the lighting: ours darkens
+      // the room's sun share with it, as before. $TTYD_REMAKE_SHADOWDECAL=0: none drawn)
+      static const bool shadowDecalOff = envOff("TTYD_REMAKE_SHADOWDECAL");
+      if (mt.cls.kind == rmc::Kind::DecalMul && mt.cls.program == "decal/shadow" && shadowDecalOff) {
+        continue;
+      }
       if (decay != nullptr) {
         GXLoadTexObj(&decay->obj, GX_TEXMAP5);
       }
       // (its own stages over the drawer's: added, darkening, the baked-shadow map; a shadow darkens the room's sun
       // share only)
+      {
+        const Bone& db = m.bones[size_t(s.bone)];
+        static const bool noI = envOff("TTYD_REMAKE_DECALINTENSITY"); // (=0: its intensity left at 1)
+        rmc::decalIntensityNext(db.decalParams && !noI ? db.decalI : 1.0f);
+        // (once a room, each decal as first drawn: its kind, program, intensity and shadow reception, its picture,
+        // opacity and the post colour on it, and the sun's share it takes. $TTYD_REMAKE_DECAL_LOG=0: none)
+        parityDecal(m.file, s.name, db.name,
+                    mt.cls.kind == rmc::Kind::DecalAdd   ? "light"
+                    : mt.cls.kind == rmc::Kind::DecalMul ? "darkens"
+                                                         : "multimap",
+                    mt.cls.program, db.decalParams && !noI ? db.decalI : 1.0f, db.decalShadow, db.decalParams,
+                    mt.cls.opacity);
+        static const bool decalLogOff = envOff("TTYD_REMAKE_DECAL_LOG");
+        static std::string decalLogRoom;
+        static std::set<std::string> decalLogged;
+        if (!decalLogOff) {
+          if (decalLogRoom != sRoomName) {
+            decalLogRoom = sRoomName;
+            decalLogged.clear();
+          }
+          if (decalLogged.insert(s.name).second) {
+            const rmc::Kind k = mt.cls.kind;
+            RLOG("decal %s: %s (bone %s, material %s) %s %s, intensity %.2f, shadow reception %.2f%s, picture %s, "
+                 "opacity %.2f, post %d %d %d, sun %d/8",
+                 sRoomName.c_str(), s.name.c_str(), db.name.c_str(), mt.name.c_str(),
+                 k == rmc::Kind::DecalAdd ? "light" : k == rmc::Kind::DecalMul ? "darkens" : "multimap",
+                 mt.cls.program.c_str(), db.decalI, db.decalShadow, db.decalParams ? "" : " (no params)", tn.c_str(),
+                 mt.cls.opacity, o.post.r, o.post.g, o.post.b, roomSunEighths());
+          }
+        }
+      }
       rmc::decalStages(mt.cls, o.post, mt.cls.kind == rmc::Kind::DecalAdd ? 8 : roomSunEighths());
       clsDirty = true;
     }
@@ -5578,6 +7860,8 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         clsDirty = true;
       }
     }
+    int logPools = 0; // (the surface light log below: the pools laid and their colour)
+    GXColor logPool{0, 0, 0, 0};
     // the lamps' pools on the room's lit surfaces (poolStages; $TTYD_REMAKE_POOL=0 none, POOLGAIN their strength)
     static const bool poolOn = [] {
       const char* e = envGet("TTYD_REMAKE_POOL");
@@ -5585,7 +7869,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     }();
     if (poolOn && chanLit && !o.paper && mt.cls.kind == rmc::Kind::Surface && !mt.sky && !mt.cover && !mt.cls.greenGrey &&
         mt.cls.program.rfind("chara", 0) != 0 && (mt.blend == kOpaque || mt.cls.alphaTest) &&
-        (rlamp::held() ? rlamp::any() : rlamp::mask() != 0)) {
+        (rlamp::held() ? rlamp::anyHeld() : rlamp::mask() != 0) && !rlamp::inPass()) {
       Mtx pw;
       if (skinned(s)) {
         PSMTXCopy(place, pw);
@@ -5646,6 +7930,8 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         for (int k = 0; k < 3; k++) {
           *cp[k] = u8(std::clamp(c[k] * gain * dark * float(post[k]) / 255.0f, 0.0f, 1.0f) * 255.0f + 0.5f);
         }
+        logPools = np;
+        logPool = col;
         int st = 1, gens = 1;
         rmat::current(st, gens);
         if (regionsLaid > 0) {
@@ -5659,13 +7945,41 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         }
       }
     }
+    // (diagnosis: once a room, each lit surface material as first drawn: the ambient and sun colours the channel
+    // lights it with, the sky's share of that ambient, the lamp pools laid on it and their colour, and the post colour
+    // over it, so a surface's cast (las_29's floor) is read off its terms. $TTYD_REMAKE_SURFLIGHT_LOG=<room> (unset:
+    // las_29; 0: none)
+    if (chanLit && mt.cls.kind == rmc::Kind::Surface && !o.paper && !mt.sky && !mt.cover) {
+      static const std::string surfRoom = [] {
+        const char* e = envGet("TTYD_REMAKE_SURFLIGHT_LOG");
+        return std::string(e == nullptr ? "las_29" : e);
+      }();
+      static std::string surfLoggedRoom;
+      static std::set<std::string> surfLogged;
+      if (surfRoom != "0" && sRoomName == surfRoom) {
+        if (surfLoggedRoom != sRoomName) {
+          surfLoggedRoom = sRoomName;
+          surfLogged.clear();
+        }
+        const std::string who = (o.object ? sDrawRecord + "/" : std::string()) + mt.name;
+        if (surfLogged.size() < 512 && surfLogged.insert(who).second) {
+          RLOG("surface light %s %s: ambient %d %d %d, sun %d %d %d, sky share %.2f %.2f %.2f, pools %d (%d %d %d), "
+               "post %d %d %d",
+               sRoomName.c_str(), who.c_str(), sLitAmb.r, sLitAmb.g, sLitAmb.b, sLitSun.r, sLitSun.g, sLitSun.b,
+               sLitSkyShare[0], sLitSkyShare[1], sLitSkyShare[2], logPools, logPool.r, logPool.g, logPool.b, o.post.r,
+               o.post.g, o.post.b);
+        }
+      }
+    }
     const float* drawPos = s.pos.data();
     const float* drawNrm = s.nrm.data();
+    const float* drawTan = !s.tan.empty() && s.tan.size() == s.pos.size() / 3 * 4 ? s.tan.data() : nullptr;
     if (skinned(s)) {
       const float *sp = nullptr, *sn = nullptr;
       skin(s, sp, sn);
       drawPos = sp;
       drawNrm = sn;
+      drawTan = skTanLast;
       GXSetArray(GX_VA_POS, sp, u32(s.pos.size() * 4), 12, true);
       if (desc & kDescNrm) {
         GXSetArray(GX_VA_NRM, sn, u32(s.nrm.size() * 4), 12, true);
@@ -5679,7 +7993,11 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     if (desc & kDescClr) {
       GXSetArray(GX_VA_CLR0, s.clr.data(), u32(s.clr.size()), 4, false); // (bytes: no swap)
     } else if (desc & kDescGi) {
-      GXSetArray(GX_VA_CLR0, s.giClr.data(), u32(s.giClr.size()), 4, false);
+      if (paperClr != nullptr) {
+        GXSetArray(GX_VA_CLR0, paperClr, u32(s.pos.size() / 3 * 4), 4, false);
+      } else {
+        GXSetArray(GX_VA_CLR0, s.giClr.data(), u32(s.giClr.size()), 4, false);
+      }
     }
     GXSetArray(GX_VA_TEX0, s.uv.data(), u32(s.uv.size() * 4), 8, true);
     if (desc & kDescUv1) {
@@ -5736,8 +8054,57 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         sDlBytes[0] += s.dlSize;
       }
     };
-    lightMark(mt, o, rmat::lastEmission());
-    drawShape();
+    lightMark(mt, o, rmat::lastEmission(), m.bones[size_t(s.bone)].customBloom);
+    clsDirty = (rtd::iso() != 0 && rtd::isoStages(lit, bake != nullptr, giVtx)) || clsDirty; // (tests: term dump)
+    // (tests: $TTYD_REMAKE_MATID=1, the material-id frame for the G-buffer diff, tools/port/remake_gbufdiff.py: every
+    // shape the remake's G-buffer holds (opaque or cut out) in one flat colour per model x material x program, on an
+    // 8-level grid per channel, logged once as "matid N rgb R G B: model material program ..."; the blended and
+    // added ones (forward in the remake) not drawn. Run with $TTYD_RMLIGHT=0)
+    static const bool matId = envOn("TTYD_REMAKE_MATID");
+    if (matId) {
+      if (mt.blend != kOpaque && !mt.cls.alphaTest) {
+        lightMarkEnd();
+        continue;
+      }
+      static std::map<std::string, int> ids;
+      const std::string key = m.file + "|" + mt.name + "|" + mt.cls.program;
+      auto [itId, fresh] = ids.emplace(key, int(ids.size()) + 1);
+      const int id = itId->second % 512;
+      const GXColor ic{u8((id % 8) * 32 + 16), u8(((id / 8) % 8) * 32 + 16), u8(((id / 64) % 8) * 32 + 16), 0xFF};
+      if (fresh) {
+        const int d0 = mt.cls.detailSlot;
+        RLOG("matid %d rgb %d %d %d: %s %s %s rough %.2f metal %.2f bake %d unlit %d d0 %s", id, ic.r, ic.g, ic.b,
+             m.file.c_str(), mt.name.c_str(), mt.cls.program.c_str(), double(mt.rough), double(mt.metal),
+             mt.bakeTex >= 0 ? 1 : 0, mt.unlit ? 1 : 0,
+             d0 >= 0 && size_t(d0) < mt.tex.size() ? mt.tex[size_t(d0)].c_str() : "-");
+      }
+      GXSetTevKColor(GX_KCOLOR3, ic);
+      GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K3);
+      GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_KONST);
+      GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+      GXSetNumTevStages(1);
+      GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, GXColor{0, 0, 0, 0});
+      clsDirty = true;
+      lastMat = -1;
+    }
+    // (a forward translucent the deferred path took is its own, after the light: not GX's, Q29)
+    if (!curtainTake(m, mt, s, mv, o, drawPos, t) &&
+        !deferredOffer(m, mt, s, mv, o, lit, drawPos, drawNrm, drawTan, skinned(s), t, bake, mvOf(s.bone))) {
+      drawShape();
+    }
+    // (a remake room: every baked-shadow shape's sun visibility for the pass, which takes min(Vb, Vrt), bakeVisTakes)
+    const bool visToPass = !hlToPass && bake != nullptr && lit && mt.cls.bakeShadow && !o.paper && !o.capture &&
+                           o.fadePass == 0 && o.regionPass != 1 && mt.blend == kOpaque &&
+                           mt.cls.kind == rmc::Kind::Surface && !mt.sky && bakeVisTakes();
+    if (hlToPass || visToPass) {
+      // (its baked light boost: kept for the room light's boost target)
+      static const bool noCullB = envOn("TTYD_REMAKE_NOCULL");
+      // (the matrix as loaded for the draw, the cover's and the decals' eye scales included: integration spec D2/D5)
+      bakeMapRecord(s, mv, drawPos, &bake->clampObj, bakeL0 != nullptr ? &bakeL0->clampObj : nullptr, bakeW,
+                    mt.cls.bakeShadow, mt.cls.alphaTest ? &t->obj : nullptr, mt.cls.alphaRef,
+                    mt.cullBack && !noCullB, mt.cls.bakeLum && !lumOffB, mt.cls.bakeOcc);
+    }
+    reflOffer(m, mt, s, mv, o, lit, drawPos, t); // (the loaded matrix: integration spec D2/D5)
     sShapesDrawn++;
     rperf::add(rperf::kDraws, 1);
     rperf::add(rperf::kTris, s.idx.size() / 3);
@@ -5748,6 +8115,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
   rmat::baseStages(baseStages, 1);
   rmat::end();
   GXSetCullMode(GX_CULL_NONE);
+  curtainFlush(); // (the stage curtain's shadow, after its shapes: nothing for any other model)
   lightMarkEnd();
 }
 
@@ -5890,10 +8258,17 @@ bool modelsChosen() {
   return !off && (on || settingOn("remake_models", "remake_models_on"));
 }
 bool mapsChosen() {
-  // (Remake rooms stashed in 0.6.0, labs.h PORT_REMAKE_ROOMS: never, $TTYD_REMAKE_MAPS=1 too)
+  // (Remake rooms stashed, labs.h PORT_REMAKE_ROOMS 0: never, $TTYD_REMAKE_MAPS=1 too)
   static const bool off = envOff("TTYD_REMAKE_MAPS") || portLabStashed("remake_maps") != 0,
                     on = envOn("TTYD_REMAKE_MAPS");
-  return !off && (on || settingOn("remake_maps", "remake_maps_on"));
+  // (a device that can't run the rooms' light pass, rdef::deviceOk: the GameCube room, never an unlit remake one)
+  return !off && (on || settingOn("remake_maps", "remake_maps_on")) && rdef::deviceOk();
+}
+// the rooms chosen by the player but this device can't run their light pass (portRemake3dRoomSet says so per room)
+bool mapsDeviceRefused() {
+  static const bool off = envOff("TTYD_REMAKE_MAPS") || portLabStashed("remake_maps") != 0,
+                    on = envOn("TTYD_REMAKE_MAPS");
+  return !off && (on || settingOn("remake_maps", "remake_maps_on")) && !rdef::deviceOk();
 }
 // (on = chosen, a remake folder linked and not held: the settings are on by default, and with no folder there is
 // nothing of the remake's to draw, so no GameCube-look behaviour may change for them: the file select's curtain,
@@ -5903,7 +8278,225 @@ bool mapsOn() { return mapsChosen() && !portRemakeLookHeld() && !root().empty();
 
 // a remake model by its path under the folder ("character/pera/MAR"), its texture sets ';'-separated (missing
 // ones skipped)
+// ---- a room's models warmed behind its load (roomWarm). Every model a room asked for (modelFor: its characters, its
+// effects, its objects) is noted under the room and the tier, this run and in the user folder's remake_room_warm.txt
+// (the player's own file paths, never shipped); the next time the room loads, behind the transition's black, those
+// models are read and every texture their materials draw with made drawable, so the room's first frames of play
+// don't stall on them (every room change with the remake rooms on lagged, its first 240 frames
+// decoding 340-670 textures, mostly characters and effects). $TTYD_REMAKE_ROOMWARM=0: none (as before)
+extern bool sInBattleStage; // (remake_3d_stage.inc)
+struct WarmModel {
+  std::string path, tex;
+  bool wrap = false;
+};
+std::map<std::string, std::vector<WarmModel>> sWarm; // by room|tier
+// the textures each model's draws made drawable in the room (by room|tier, then the model's file), beyond its
+// materials' own: a face's expressions and a blink's frames (texture pattern animations), wanted only as they play
+std::map<std::string, std::map<std::string, std::vector<std::string>>> sWarmTex;
+std::set<std::string> sWarmTexSeen; // ("room|tier\tfile\twant")
+std::set<std::string> sWarmSeen;                     // ("room|tier\tpath\ttex\twrap")
+std::string sWarmRoom;                               // (the room noting now: "" none)
+bool sWarmRead = false;
+constexpr size_t kWarmMax = 600; // (a room's models at most: a town's crowd and its effects are 100-200)
+
+bool sPipeSetOn = false; // (a pipeline set recording this room's: AuroraPipelineSetBegin)
+
+// a room with no remake mesh: nothing noted, no pipeline set
+void warmStop() {
+  sWarmRoom.clear();
+  if (sPipeSetOn) {
+    AuroraPipelineSetBegin(nullptr);
+    sPipeSetOn = false;
+  }
+}
+
+bool warmOn() {
+  static const bool on = !envOff("TTYD_REMAKE_ROOMWARM");
+  return on;
+}
+
+std::string warmFile() {
+  const char* u = portPracticeUserDir();
+  return u != nullptr && u[0] != '\0' ? (fs::path(u) / "remake_room_warm.txt").string() : std::string();
+}
+
+void warmTexRead();
+
+void warmRead() {
+  if (sWarmRead) {
+    return;
+  }
+  sWarmRead = true;
+  warmTexRead();
+  const std::string f = warmFile();
+  if (f.empty()) {
+    return;
+  }
+  std::ifstream in(f);
+  std::string line;
+  while (std::getline(in, line)) {
+    // room|tier \t wrap \t path \t tex
+    const size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1),
+                 c = b == std::string::npos ? b : line.find('\t', b + 1);
+    if (c == std::string::npos) {
+      continue;
+    }
+    const std::string key = line.substr(0, a), path = line.substr(b + 1, c - b - 1), tex = line.substr(c + 1);
+    const bool wrap = line.compare(a + 1, b - a - 1, "1") == 0;
+    std::vector<WarmModel>& v = sWarm[key];
+    if (v.size() < kWarmMax && sWarmSeen.insert(key + "\t" + path + "\t" + tex + (wrap ? "\t1" : "\t0")).second) {
+      v.push_back(WarmModel{path, tex, wrap});
+    }
+  }
+}
+
+std::string warmTexFile() {
+  const char* u = portPracticeUserDir();
+  return u != nullptr && u[0] != '\0' ? (fs::path(u) / "remake_room_warm_tex.txt").string() : std::string();
+}
+
+void warmTexRead() {
+  const std::string f = warmTexFile();
+  if (f.empty()) {
+    return;
+  }
+  std::ifstream in(f);
+  std::string line;
+  while (std::getline(in, line)) {
+    const size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1);
+    if (b == std::string::npos) {
+      continue;
+    }
+    std::vector<std::string>& v = sWarmTex[line.substr(0, a)][line.substr(a + 1, b - a - 1)];
+    if (v.size() < 256 && sWarmTexSeen.insert(line).second) {
+      v.push_back(line.substr(b + 1));
+    }
+  }
+}
+
+void warmTexNote(const std::string& file, const std::string& want) {
+  if (sWarmRoom.empty() || sInBattleStage || !warmOn() || want.empty() ||
+      file.find_first_of("\t\n") != std::string::npos || want.find_first_of("\t\n") != std::string::npos) {
+    return;
+  }
+  const std::string line = sWarmRoom + "\t" + file + "\t" + want;
+  if (sWarmTexSeen.size() >= 200000 || !sWarmTexSeen.insert(line).second) {
+    return;
+  }
+  sWarmTex[sWarmRoom][file].push_back(want);
+  // (appended by the writer thread: an open and close of a growing file per texture first drawn held the game thread
+  // for whole frames at a room change, up to seconds a file on a PC whose scanner reads each file as it closes)
+  if (const char* u = portPracticeUserDir(); u != nullptr && u[0] != '\0') {
+    const std::string text = line + "\n";
+    portBgAppend((std::string(u) + "/remake_room_warm_tex.txt").c_str(), text.data(), text.size());
+  }
+}
+
+// modelFor's ask, noted under the room loading or shown now (not a battle's: its stage is its own)
+void warmNote(const std::string& path, const char* tex, bool wrap) {
+  if (sWarmRoom.empty() || sInBattleStage || !warmOn()) {
+    return;
+  }
+  const std::string t = tex != nullptr ? tex : "";
+  if (path.find('\t') != std::string::npos || t.find('\t') != std::string::npos ||
+      path.find('\n') != std::string::npos || t.find('\n') != std::string::npos) {
+    return;
+  }
+  std::vector<WarmModel>& v = sWarm[sWarmRoom];
+  if (v.size() >= kWarmMax || !sWarmSeen.insert(sWarmRoom + "\t" + path + "\t" + t + (wrap ? "\t1" : "\t0")).second) {
+    return;
+  }
+  v.push_back(WarmModel{path, t, wrap});
+  if (const char* u = portPracticeUserDir(); u != nullptr && u[0] != '\0') { // (the writer thread: warmTexNote)
+    const std::string text = sWarmRoom + "\t" + (wrap ? "1" : "0") + "\t" + path + "\t" + t + "\n";
+    portBgAppend((std::string(u) + "/remake_room_warm.txt").c_str(), text.data(), text.size());
+  }
+}
+
+// every texture model m's materials draw with made drawable now (decoded by the prewarm threads or here), as each
+// would be on its first draw: the set prewarm queues
+size_t warmTextures(Model& m) {
+  size_t n = 0;
+  auto want = [&](const std::string& w) {
+    if (!w.empty() && m.tex.count(w) == 0) {
+      textureFind(m, w);
+      n++;
+    }
+  };
+  for (const Material& mt : m.mats) {
+    if (mt.noDraw || mt.cover || mt.tex.empty() || mt.state >= 0) {
+      continue;
+    }
+    want(mt.tex[size_t(mt.texA0)]);
+    for (const int k : {mt.bakeBlendTex, mt.cls.detailDummy ? -1 : mt.cls.detailSlot, mt.bakeTex, mt.patternTex,
+                        mt.mulPatternTex}) {
+      if (k >= 0 && size_t(k) < mt.tex.size()) {
+        want(mt.tex[size_t(k)]);
+      }
+    }
+  }
+  return n;
+}
+
+Model* modelFor(const std::string& path0, const char* tex, bool wrap);
+
+// the model file modelFor(path0) would read, read ahead on the reader threads (rtex::readAhead): none when it is
+// loaded already or known missing
+void modelAhead(const std::string& path0) {
+  const std::string path = rtNameOf(path0.c_str());
+  if (sModels.count(path) != 0 || sModelMissing.count(path) != 0 || root().empty()) {
+    return;
+  }
+  const std::string file = path.substr(0, std::min({path.find('#'), path.find('@'), path.find("%L")}));
+  rtex::readAhead((fs::path(root()) / (file + ".bfres.zst")).string());
+}
+
+// the room's noted models read and their textures made drawable (portRemake3dRoomSet, behind the transition), and
+// from now on what it asks for noted under it
+void roomWarm(const std::string& key) {
+  if (!warmOn()) {
+    sWarmRoom.clear();
+    return;
+  }
+  warmRead();
+  sWarmRoom = key;
+  const auto it = sWarm.find(key);
+  if (it == sWarm.end() || it->second.empty()) {
+    return;
+  }
+  const auto t0 = std::chrono::steady_clock::now();
+  const std::vector<WarmModel> list = it->second; // (modelFor notes into the same map)
+  for (const WarmModel& w : list) {
+    modelAhead(w.path); // (read on the reader threads while the ones before them load here)
+  }
+  std::vector<Model*> models;
+  for (const WarmModel& w : list) {
+    if (Model* m = modelFor(w.path, w.tex.c_str(), w.wrap)) {
+      models.push_back(m); // (first all read: their textures queued for the decoder threads together)
+    }
+  }
+  size_t tex = 0;
+  const auto wt = sWarmTex.find(key);
+  for (Model* m : models) {
+    tex += warmTextures(*m);
+    if (wt != sWarmTex.end()) {
+      if (const auto f = wt->second.find(m->file); f != wt->second.end()) {
+        for (const std::string& w : f->second) {
+          if (m->tex.count(w) == 0) {
+            textureFind(*m, w); // (an expression or a blink's frame this room's draws made drawable before)
+            tex++;
+          }
+        }
+      }
+    }
+  }
+  RLOG("room warm %s: %zu of %zu models, %zu textures made drawable (%.1f ms)", key.c_str(), models.size(),
+       list.size(), tex,
+       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+}
+
 Model* modelFor(const std::string& path0, const char* tex, bool wrap) {
+  warmNote(path0, tex, wrap);
   const char* const named = rtNameOf(path0.c_str()); // (the rows' keys made names: a copy only when one changed)
   const std::string resolved = named != path0.c_str() ? std::string(named) : std::string();
   const std::string& path = named != path0.c_str() ? resolved : path0;
@@ -5918,8 +8511,7 @@ Model* modelFor(const std::string& path0, const char* tex, bool wrap) {
   }
   const std::string& r = root();
   if (r.empty()) {
-    sModelMissing[path] = true;
-    return nullptr;
+    return nullptr; // (not noted missing: the folder may be found later in the run, root)
   }
   // "path#RRGGBB": a grass tuft with its colour key painted (a model of its own, as its texture differs); "#" then
   // "F" = the keyed triangles drawn last (a flower's petals, over the green layer they lie on), else first (plain
@@ -5927,7 +8519,9 @@ Model* modelFor(const std::string& path0, const char* tex, bool wrap) {
   const size_t hash = path.find('#');
   // "path@SET": the same model with another texture set (rowModel: an Emblem Mario), cached under its own key
   const size_t at = path.find('@');
-  const std::string file = path.substr(0, std::min(hash, at));
+  // "path%L<n>": a grass blade model drawn with its albedo arrays' layer n (Model::texLayer)
+  const size_t pct = path.find("%L");
+  const std::string file = path.substr(0, std::min({hash, at, pct}));
   if (const char* e = envGet("TTYD_REMAKE_GRASSKEY"); e != nullptr && e[0] == '0' && hash != std::string::npos) {
     return modelFor(file, tex, wrap); // tests: the atlas as it is (cyan)
   }
@@ -5939,7 +8533,13 @@ Model* modelFor(const std::string& path0, const char* tex, bool wrap) {
     t = e != nullptr ? e + 1 : "";
   }
   const auto loadT0 = std::chrono::steady_clock::now();
-  auto m = loadModel(fs::path(r) / (file + ".bfres.zst"), sets, wrap);
+  std::unique_ptr<Model> m;
+  if (pct != std::string::npos) {
+    // (the layer must be set before the textures are read: loaded bare, then its textures through the layer)
+    sPendingLayer = std::atoi(path.c_str() + pct + 2);
+  }
+  m = loadModel(fs::path(r) / (file + ".bfres.zst"), sets, wrap);
+  sPendingLayer = 0;
   if (!m) {
     sModelMissing[path] = true;
     RLOG("missing: %s.bfres.zst (the GameCube model is drawn instead)", RK(file));
@@ -5969,6 +8569,7 @@ Model* modelFor(const std::string& path0, const char* tex, bool wrap) {
       }
       s.idx = last ? rest : keyTris;
       s.idx.insert(s.idx.end(), last ? keyTris.begin() : rest.begin(), last ? keyTris.end() : rest.end());
+      s.lods.clear(); // (the level of detail: a tuft keeps its one ordered level)
     }
   }
   m->lastUse = sRoomGen;
@@ -5981,8 +8582,18 @@ Model* modelFor(const std::string& path0, const char* tex, bool wrap) {
   return p;
 }
 
+// $TTYD_REMAKE_KEEPSETS=all (tests: the old way, to measure against): every common and gobj set kept across a room
+// change, the next area's or not, and the last room's placed objects' baked maps held until the next room's are read
+bool keepAllSets() {
+  static const bool v = [] {
+    const char* e = envGet("TTYD_REMAKE_KEEPSETS");
+    return e != nullptr && std::strcmp(e, "all") == 0;
+  }();
+  return v;
+}
+
 // a room changed: models no room drew since the last change are freed
-void modelsRoomChanged() {
+void modelsRoomChanged(const std::string& nextArea) {
   // the old room's objects (map models: wrap) go now, before the next room's load, as do characters no room drew
   // since the last change: the old set and the new one never stand together (an iPhone was killed at every room
   // change, the next set loading over the last). The shared area sets stay a little (sBntxKeep), as the next room
@@ -5991,9 +8602,18 @@ void modelsRoomChanged() {
   // (none freed while the live toggle holds the GameCube look: they weren't drawn, and a flip back shows them at
   // once; the first room change after it frees the ones still unused)
   static const bool keepObjects = envOn("TTYD_REMAKE_KEEPOBJECTS"); // (tests: the old way)
+  // Only the sets the next room reads again are kept: its area's common set, the shared gobj set and default.bntx.
+  // Every common set was kept before, the last area's too, so leaving the sewers' tik_07 for the town's gor_03 held
+  // tik's whole set (with the rest, 80 MB of texture files) under gor_03's load, and an iPhone was ended there
+  // (12-04). keepAllSets: as before (tests)
   sBntxKeep.clear();
   for (auto& [path, w] : sBntxFiles) {
-    if (path.find("common") != std::string::npos || path.find("gobj") != std::string::npos) {
+    const fs::path fp(path);
+    const std::string name = fp.filename().string(), dir = fp.parent_path().filename().string();
+    const bool shared = name == "default.bntx.zst" || name == "gobj.bntx.zst";
+    const bool areaSet = dir == "common" && !nextArea.empty() && name == nextArea + ".bntx.zst";
+    const bool old = path.find("common") != std::string::npos || path.find("gobj") != std::string::npos;
+    if (keepAllSets() ? old : (shared || areaSet)) {
       if (auto raw = w.lock()) {
         sBntxKeep.push_back(raw);
       }
@@ -6014,6 +8634,12 @@ void modelsRoomChanged() {
       ++it;
     }
   }
+  if (synced) {
+    sEmblemMirrored.clear();
+    sShowAll.clear();
+    sCoatRowHeld.clear();
+    sItemPics.clear();
+  }
   for (auto it = sTexShared.begin(); it != sTexShared.end();) {
     it = it->second.expired() ? sTexShared.erase(it) : std::next(it);
   }
@@ -6021,6 +8647,109 @@ void modelsRoomChanged() {
     it = it->second.expired() ? sBntxFiles.erase(it) : std::next(it);
   }
   sRoomGen++;
+}
+
+// ---- what the remake look holds in memory (memTally): the flight record and the log say it at each room's load, so a
+// phone's climb can be read by part (an iPhone 17 Pro gained ~200 MB a room change and was ended at gor_04, 11-30)
+template <typename T>
+size_t vecBytes(const std::vector<T>& v) {
+  return v.capacity() * sizeof(T);
+}
+// a model's own bytes: its file, its shapes' arrays and display lists (textures apart: shared between models)
+size_t modelBytes(const Model& m, size_t* lists) {
+  size_t n = vecBytes(m.raw), dl = 0;
+  for (const Shape& s : m.shapes) {
+    n += vecBytes(s.pos) + vecBytes(s.uv) + vecBytes(s.nrm) + vecBytes(s.uv1) + vecBytes(s.uv2) + vecBytes(s.uv3) +
+         vecBytes(s.tan) + vecBytes(s.clr) + vecBytes(s.idx) + vecBytes(s.castIdx) + vecBytes(s.bi) + vecBytes(s.bw) +
+         vecBytes(s.giClr);
+    dl += vecBytes(s.dlBuf) + vecBytes(s.castBuf) + vecBytes(s.bakeBuf) + vecBytes(s.reflBuf);
+    for (const Shape::Lod& l : s.lods) {
+      n += vecBytes(l.idx);
+      dl += vecBytes(l.dlBuf) + vecBytes(l.castBuf) + vecBytes(l.bakeBuf) + vecBytes(l.reflBuf);
+    }
+  }
+  if (lists != nullptr) {
+    *lists += dl;
+  }
+  return n + dl;
+}
+extern std::unique_ptr<Model> sRoomModel;
+int sTallyAt = 0; // (frames to the room's second tally)
+
+// the GPU memory the backend pooled and no longer uses let go (AuroraReduceGpuMemory: staging and upload buffers,
+// pooled heaps), once, after the next submit: at a room change, the old room freed, behind its transition. Never while
+// the room is shown (once a room was up, 12-05: the next uploads make their heaps again, a held frame).
+// $TTYD_REMAKE_GPU_LETGO=0: kept for the run, as before (tests)
+void gpuMemoryLetGo() {
+  static const bool off = envOff("TTYD_REMAKE_GPU_LETGO");
+  if (!off) {
+    AuroraReduceGpuMemory();
+  }
+}
+void memTally(const char* when) {
+  std::set<const Tex*> seen;
+  size_t texBytes = 0, roomBytes = 0, roomLists = 0, objBytes = 0, objLists = 0, files = 0, filesN = 0;
+  auto texOf = [&](const Model& m) {
+    for (const auto& [name, t] : m.tex) {
+      if (t && seen.insert(t.get()).second) {
+        texBytes += vecBytes(t->gx) + vecBytes(t->bc5s);
+      }
+    }
+  };
+  if (sRoomModel) {
+    roomBytes = modelBytes(*sRoomModel, &roomLists);
+    texOf(*sRoomModel);
+  }
+  for (const auto& [path, m] : sModels) {
+    objBytes += modelBytes(*m, &objLists);
+    texOf(*m);
+  }
+  if (sDisposBake) {
+    texOf(*sDisposBake);
+  }
+  for (const auto& [path, w] : sBntxFiles) {
+    if (auto raw = w.lock()) {
+      files += vecBytes(*raw);
+      filesN++;
+    }
+  }
+  size_t defMesh = 0, defTex = 0, defMeshN = 0, defTexN = 0;
+  rdef::memStats(defMesh, defTex, defMeshN, defTexN);
+  // (and what the counters above left out, 12-04: the remake's own count was a tenth of what a room change left in
+  // use) the probe sets kept and the one drawn, the effect models (kept for the run), the textures freed whose GX
+  // objects wait for texObjsDrain; Aurora's live GPU textures and its caches; the backend's GPU memory: Dawn's
+  // estimate of the textures and buffers alive, and what its allocators use against what they hold (pooled: what
+  // gpuMemoryLetGo lets go). On a phone all of it counts against the app's limit; on a computer the GPU's own memory
+  // doesn't, its upload heaps do
+  size_t giN = 0, fxN = 0, fxBytes = 0, deadObjs = 0;
+  const size_t giBytes = giKeptBytes(giN), giNow = giVolumeBytes(sGi);
+  rfx3d::fxModelsBytes(fxN, fxBytes);
+  {
+    std::lock_guard lk(texObjsMu());
+    deadObjs = texObjsDead().size();
+  }
+  AuroraResourceStats ar{};
+  AuroraGpuMemoryStats gm{};
+  if (aurora_get_backend() != BACKEND_AUTO) {
+    AuroraGetResourceStats(&ar);
+    AuroraGetGpuMemoryStats(&gm);
+  }
+  char line[900];
+  std::snprintf(line, sizeof(line),
+                "remake memory %s: room %zu MB (lists %zu), %zu models %zu MB (lists %zu), %zu textures %zu MB, %zu "
+                "texture files %zu MB, deferred %zu meshes %zu MB + %zu maps %zu MB, light probes %zu kept %zu MB + "
+                "drawn %zu MB, %zu effect models %zu MB, %zu texture objects to let go | aurora %u textures %llu MB "
+                "(content %llu MB, copies %llu MB) | GPU textures %llu MB, buffers %llu MB, allocators %llu MB used of "
+                "%llu MB held, %u let-gos (%s)",
+                when, roomBytes >> 20, roomLists >> 20, sModels.size(), objBytes >> 20, objLists >> 20, seen.size(),
+                texBytes >> 20, filesN, files >> 20, defMeshN, defMesh >> 20, defTexN, defTex >> 20, giN,
+                giBytes >> 20, giNow >> 20, fxN, fxBytes >> 20, deadObjs, ar.textures,
+                (unsigned long long)(ar.textureBytes >> 20), (unsigned long long)(ar.contentBytes >> 20),
+                (unsigned long long)(ar.copyBytes >> 20), (unsigned long long)(gm.textureBytes >> 20),
+                (unsigned long long)(gm.bufferBytes >> 20), (unsigned long long)(gm.allocatorUsed >> 20),
+                (unsigned long long)(gm.allocatorHeld >> 20), gm.reduces, portMemGuardNowText());
+  RLOG("%s", line);
+  portFlightMark("%s", line);
 }
 
 // the row for a GameCube file (and the animation playing: a row with its prefix first, then the file's own)
@@ -6383,8 +9112,6 @@ bool tableHasName(const CharRow& t, const std::string& k) {
   return false;
 }
 
-const PortRecipe* pickRecipeOf(const char* gc);
-
 // the remake animation for the GameCube one, in battle or not (and how it was found, for the log)
 const Anim* pickAnimFor(Model& m, const CharRow& c, const char* gc, bool battle, const char** how) {
   gc = rtNameOf(gc); // (a remake battle pose table's own names: "*" + an alias, or a clip)
@@ -6424,38 +9151,8 @@ const Anim* pickAnimFor(Model& m, const CharRow& c, const char* gc, bool battle,
     }
     return nullptr;
   };
-  // a recipe-made Play-as pick (Goombella, Yoshi, Vivian on their remake models): Mario's name -> the recipe's
-  // "from" (the partner's own disc animation) -> the partner row's (c.also) clip for it: its battle row first for a
-  // battle-only "M_X@b", then plain, then a back "PKR_W_1R" as "PKR_W_1" (tools/port/gen_remake_pick_anims.py's
-  // rule, now at run time: the partner's remake rows are read from the player's files)
-  const PortRecipe* recipe = also != nullptr ? pickRecipeOf(c.gc) : nullptr;
-  auto byRecipe = [&](const std::string& k) -> const Anim* {
-    for (int i = 0; i < recipe->nAnims; i++) {
-      const PortRecipeAnim& s = recipe->anims[i];
-      if (k != s.name || s.from == nullptr) {
-        continue;
-      }
-      const std::string src = s.from;
-      const size_t n = k.size();
-      std::vector<std::string> keys;
-      if (n > 2 && k.compare(n - 2, 2, "@b") == 0) {
-        keys.push_back(src + "@b");
-      }
-      keys.push_back(src);
-      if (src.size() > 1 && src.back() == 'R' && src[src.size() - 2] != '_') {
-        keys.push_back(src.substr(0, src.size() - 1));
-      }
-      for (const std::string& key : keys) {
-        if (const Anim* f = byRow(*also, key)) {
-          return f;
-        }
-      }
-      return nullptr; // the first step of that name only, as the generated table had one row per name
-    }
-    return nullptr;
-  };
   auto byTable = [&](const std::string& k) -> const Anim* {
-    if (const Anim* f = recipe != nullptr ? byRecipe(k) : byRow(c, k)) {
+    if (const Anim* f = byRow(c, k)) {
       return f;
     }
     return also != nullptr ? byRow(*also, k) : nullptr;
@@ -6510,7 +9207,7 @@ const struct {
 };
 
 /* Whether a Play-as row (one with "also": Luigi, Peach, Bowser, Brothers Luigi and the Bros. Attacks on
- * c_luigi_pc, the recipe picks) draws its remake model at all: only when every one of Mario's animations has a real
+ * c_luigi_pc) draws its remake model at all: only when every one of Mario's animations has a real
  * or mapped remake clip on it. Otherwise the GameCube model plays every move for the whole session, so a pick never
  * flips models mid-move (REMAKE_MODES_AUDIT.md gap 5). Decided once per row and logged once, tagged "rowcover".
  * M_H_12 (Hammer Throw's flight) is never drawn as the pick (luigi_pc.c thrownDraw), so it doesn't count. */
@@ -6585,226 +9282,6 @@ void marioPickDump() {
   RLOG("mariopick done: %d of Mario's animations flip to the GameCube model", flips);
 }
 
-/* The recipe picks (Goombella, Yoshi, Vivian) on their remake models with our timing (REMAKE_CUSTOM_ANIMS.md path
- * (a)): each of Mario's names plays its recipe's source clip (pickAnimFor: the partner row's clip for the recipe's "from") on the recipe's own
- * clock: its range of the source, its length, loop and turns, as anim_recipe_pc.c makes the GameCube one. Our
- * numbers only (the recipes' tables, play_as_recipes.inc); the remake's curves are read on the player's device and
- * never stored. The recipes' "add" offsets (tilts, squashes, hops on GameCube groups) move the whole remake model as
- * the GameCube's body group moves its card (recipeBodyMtx). $TTYD_REMAKE_RECIPE_TIME=0 plays the source clips
- * untimed, as before. */
-#include "../../src/common/play_as_recipes.inc"
-const struct {
-  const char* gc;
-  const PortRecipe* recipe;
-} kPickRecipes[] = {
-    {"c_pkr_pc", &kGoombellaRecipe},       {"c_babyyoshi_pc", &kYoshiRecipe},  {"c_babyyoshi2_pc", &kYoshiRecipe},
-    {"c_babyyoshi3_pc", &kYoshiRecipe},    {"c_babyyoshi4_pc", &kYoshiRecipe}, {"c_babyyoshi5_pc", &kYoshiRecipe},
-    {"c_babyyoshi6_pc", &kYoshiRecipe},    {"c_babyyoshi7_pc", &kYoshiRecipe}, {"c_vivian_pc", &kVivianRecipe},
-};
-
-// the recipe a Play-as pick's row is made by (its remake animations: pickAnimFor), or nullptr
-const PortRecipe* pickRecipeOf(const char* gc) {
-  for (const auto& p : kPickRecipes) {
-    if (std::strcmp(p.gc, gc) == 0) {
-      return p.recipe;
-    }
-  }
-  return nullptr;
-}
-
-// the recipe step a pick's row plays for a GameCube name (battle: "M_X@b" first; a back "M_W_1R" as "M_W_1")
-const PortRecipeAnim* recipeStep(const CharRow& c, const char* gc, bool battle, const PortRecipe** outRecipe = nullptr) {
-  static const bool on = [] {
-    const char* e = envGet("TTYD_REMAKE_RECIPE_TIME");
-    return e == nullptr || e[0] != '0';
-  }();
-  if (!on || c.also == nullptr) {
-    return nullptr;
-  }
-  const PortRecipe* r = nullptr;
-  for (const auto& p : kPickRecipes) {
-    if (std::strcmp(p.gc, c.gc) == 0) {
-      r = p.recipe;
-      break;
-    }
-  }
-  if (r == nullptr) {
-    return nullptr;
-  }
-  const std::string plain = gc;
-  std::vector<std::string> keys;
-  if (battle) {
-    keys.push_back(plain + "@b");
-  }
-  keys.push_back(plain);
-  if (plain.size() > 1 && plain.back() == 'R' && plain[plain.size() - 2] != '_') {
-    keys.push_back(plain.substr(0, plain.size() - 1));
-  }
-  for (const std::string& k : keys) {
-    for (int i = 0; i < r->nAnims; i++) {
-      if (k == r->anims[i].name) {
-        if (outRecipe != nullptr) {
-          *outRecipe = r;
-        }
-        return &r->anims[i];
-      }
-    }
-  }
-  return nullptr;
-}
-
-/* frame `frame` of our animation (the GameCube pose's clock, 0 .. our length) as a frame of the remake clip it plays
- * `a`: anim_recipe_pc.c's mapping (the range played `turns` times over our length; a one-frame range holds that
- * pose). With no range, the clip's whole length (the GameCube's loop range: the remake keeps the partners' timing) */
-float recipeFrame(const PortRecipeAnim& s, const Anim& a, float frame) {
-  const double ra = s.hasRange ? s.a : 0.0;
-  const double rb = s.hasRange ? s.b : double(a.frames);
-  const double span = rb - ra;
-  const double end = s.hasEnd ? s.end : span;
-  const bool loop = s.hasLoop ? s.loop != 0 : a.loop;
-  int turns = 1;
-  if (span > 0 && end > 0 && (loop || s.turns > 0)) {
-    const double t = std::nearbyint(end / span); // (Python's round: halves to even, the default rounding mode)
-    turns = s.turns > 0 ? s.turns : (t > 1 ? int(t) : 1);
-  }
-  const double scale = span > 0 ? end / (span * turns) : 0.0;
-  if (span <= 0 || scale <= 0 || end <= 0) {
-    return float(std::fmin(std::fmax(ra, 0.0), double(a.frames)));
-  }
-  double t = frame;
-  if (loop) {
-    t = std::fmod(t, end);
-    if (t < 0) {
-      t += end;
-    }
-  } else {
-    t = std::fmin(std::fmax(t, 0.0), end);
-  }
-  int p = int(t / (span * scale));
-  p = p < turns - 1 ? p : turns - 1;
-  const double sigma = ra + (t - p * span * scale) / scale;
-  return float(std::fmin(std::fmax(sigma, 0.0), double(a.frames)));
-}
-
-/* A recipe's offset track at our time t (anim_recipe.py _track, anim_recipe_pc.c trackEval: Hermite with
- * Catmull-Rom slopes at smooth inner points, linear, or step). */
-double recipeTrackAt(const PortRecipe& r, const PortRecipeTrack& tr, double t) {
-  const PortRecipePoint* p = r.points + tr.first;
-  const int n = tr.count;
-  if (n <= 0) {
-    return 0.0;
-  }
-  if (t <= p[0].t) {
-    return p[0].v;
-  }
-  if (t >= p[n - 1].t) {
-    return p[n - 1].v;
-  }
-  int j = 0;
-  while (j + 2 < n && p[j + 1].t <= t) {
-    j++;
-  }
-  const double t0 = p[j].t, v0 = p[j].v, t1 = p[j + 1].t, v1 = p[j + 1].v, dt = t1 - t0;
-  if (dt <= 0.0) {
-    return v1;
-  }
-  const double u = (t - t0) / dt;
-  if (p[j].ease == 2) {
-    return v0;
-  }
-  if (p[j].ease == 1) {
-    return v0 + u * (v1 - v0);
-  }
-  auto slope = [&](int i) {
-    return i > 0 && i < n - 1 && p[i].ease == 0 ? (p[i + 1].v - p[i - 1].v) / (p[i + 1].t - p[i - 1].t) : 0.0;
-  };
-  const double m0 = slope(j) * dt, m1 = slope(j + 1) * dt, u2 = u * u, u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * v0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * v1 + (u3 - u2) * m1;
-}
-
-/* The GameCube groups whose recipe offsets move the whole remake model: each pick's body group (the tilt of
- * Goombella's headbutt, Yoshi's lean, a hop) about its own rotation and scale centres in the card's units (the disc's
- * node values: c_pkr locator5 sits at (0, 3.79, 0.4) on its feet group; c_babyyoshi locator1 turns about
- * (2.03, 4.06) and scales about the origin), and its root group (the squash, about the feet). Not taken: the groups
- * that only follow those on the GameCube (Goombella's |locator6 = |group1's numbers, Yoshi's |pPlane2/13, Vivian's
- * |pPlane20) and the small ones (locator2: Goombella's and Yoshi's eyes). */
-struct RecipeBody {
-  const PortRecipe* recipe;
-  const char* group;
-  float rc[3]; // rotation centre
-  float sc[3]; // scale centre
-};
-const RecipeBody kRecipeBodies[] = {
-    {&kGoombellaRecipe, "|group1", {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
-    {&kGoombellaRecipe, "locator5", {0.0f, 3.79f, 0.4f}, {0.0f, 3.79f, 0.4f}},
-    {&kYoshiRecipe, "|locator4", {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
-    {&kYoshiRecipe, "locator1", {2.03f, 4.06f, 0.0f}, {0.0f, 0.0f, 0.0f}},
-    {&kVivianRecipe, "|locator5", {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
-};
-
-/* the recipe step's body offsets at our frame as one matrix in the GameCube card's units (identity: none; false
- * then). Root first, then the body inside it, as the GameCube's tree: T(t) . [rc] Rz Ry Rx [-rc] . [sc] S [-sc]
- * (anim_recipe_pc.c transformMatrix; the recipe's r* are degrees). $TTYD_REMAKE_RECIPE_ADD=0: none, as before. */
-bool recipeBodyMtx(const PortRecipe& r, const PortRecipeAnim& s, bool srcLoop, float frame, Mtx out) {
-  static const bool on = [] {
-    const char* e = envGet("TTYD_REMAKE_RECIPE_ADD");
-    return e == nullptr || e[0] != '0';
-  }();
-  PSMTXIdentity(out);
-  if (!on || s.nTracks <= 0 || r.tracks == nullptr) {
-    return false;
-  }
-  // our clock as the track's: inside the step's length (looped or held at the ends)
-  const double span = s.hasRange ? s.b - s.a : 0.0;
-  const double end = s.hasEnd ? s.end : span;
-  double t = frame;
-  if (end > 0.0) {
-    const bool loop = s.hasLoop ? s.loop != 0 : srcLoop;
-    t = loop ? std::fmod(t, end) : std::fmin(std::fmax(t, 0.0), end);
-    if (t < 0.0) {
-      t += end;
-    }
-  }
-  bool any = false;
-  for (const RecipeBody& b : kRecipeBodies) {
-    if (b.recipe != &r) {
-      continue;
-    }
-    double v[9] = {0, 0, 0, 1, 1, 1, 0, 0, 0};
-    bool has = false;
-    for (int i = 0; i < s.nTracks; i++) {
-      const PortRecipeTrack& tr = r.tracks[s.firstTrack + i];
-      if (std::strcmp(tr.group, b.group) != 0 || tr.channel < 0 || tr.channel > 8) {
-        continue;
-      }
-      const double x = recipeTrackAt(r, tr, t);
-      v[tr.channel] = tr.channel >= 3 && tr.channel <= 5 ? v[tr.channel] * x : v[tr.channel] + x;
-      has = true;
-    }
-    if (!has) {
-      continue;
-    }
-    any = true;
-    Mtx m, q;
-    constexpr float kRad = 3.14159265f / 180.0f;
-    PSMTXTrans(m, float(v[0]) + b.rc[0], float(v[1]) + b.rc[1], float(v[2]) + b.rc[2]);
-    PSMTXRotRad(q, 'z', float(v[8]) * kRad);
-    PSMTXConcat(m, q, m);
-    PSMTXRotRad(q, 'y', float(v[7]) * kRad);
-    PSMTXConcat(m, q, m);
-    PSMTXRotRad(q, 'x', float(v[6]) * kRad);
-    PSMTXConcat(m, q, m);
-    PSMTXTrans(q, b.sc[0] - b.rc[0], b.sc[1] - b.rc[1], b.sc[2] - b.rc[2]);
-    PSMTXConcat(m, q, m);
-    PSMTXScale(q, float(v[3]), float(v[4]), float(v[5]));
-    PSMTXConcat(m, q, m);
-    PSMTXTrans(q, -b.sc[0], -b.sc[1], -b.sc[2]);
-    PSMTXConcat(m, q, m);
-    PSMTXConcat(out, m, out);
-  }
-  return any;
-}
-
 /* How far a character that floats is lifted off the floor, as a share of its model's height (bounds, as rowScale
  * takes them). None by default: the remake's VVA clips already hang Vivian's tail down to the place the game hands
  * over, which is how the remake draws her; the GameCube's hover (a third of her height) added on top left her
@@ -6822,19 +9299,19 @@ float rowLift(const CharRow& c, const Model& m) {
 
 /* Whether a character row is drawn at the one size every character shares, 5.00 GameCube units per remake unit (Mario
  * 1.3 x 23.5 over his 6.11, the partners' measured fits): the remake's own characters stand to each other as they do
- * in the remake, so lookalike NPCs match whatever their GameCube models' heights. Not: the recipe Play-as picks, rows sized by another's model or a set height (Mario's files, the paper forms), the sub-parts of a
+ * in the remake, so lookalike NPCs match whatever their GameCube models' heights. Not: rows sized by another's model or a set height (Mario's files, the paper forms), the sub-parts of a
  * model other tables share (Cortez's, Kammy's ...: the GameCube part's height is no measure of the whole), the 8-bit
  * models, and the rows below whose GameCube model holds something else than the remake one at the same scale (a
  * shadow card, a crowd, a model of two: by their measured k far from 5, kept as fitted).
  * $TTYD_REMAKE_UNIFORM=0: every row by its fit (as before) */
 /* A sub-part row whose remake model is the whole rig with every piece on its own bones, shown by the clip: drawn at
- * the whole's size (the shared 5.00), so every piece stands where the whole has it. Cortez's CRTZ holds his forms,
+ * the whole's size (the shared 5.00), so every piece stands where the whole has it. Cortez's #h269f609bf01632d2 holds his forms,
  * the bone pile, his four weapons and the falling sword; each row fitted to its own GameCube piece drew the whole rig
  * 242-925 units tall, once per piece (11-27 audit A2). Measured against its piece's GameCube bounds such a row is
  * meaningless, so the size log says "part" */
 bool wholeScalePart(const CharRow& c) {
   // (his third form is his skull and hands alone: 58 units on the GameCube, the whole rig's size on the remake).
-  // The Shadow Queen's true form alike: KAG_Whirl holds her body, tiara, faces and hair, which the GameCube splits
+  // The Shadow Queen's true form alike: #hb092a152977b88ad holds her body, tiara, faces and hair, which the GameCube splits
   // into c_q_kage_b / _f / _h; each fitted to its own piece drew three tiaras at three sizes
   static const char* const kParts[] = {"c_korutesu3", "c_honezuka", "c_buki1",   "c_buki2",   "c_buki3",
                                        "c_buki4",     "c_otitabuki", "c_q_kage_b", "c_q_kage_f", "c_q_kage_h"};
@@ -6858,13 +9335,13 @@ bool uniformSize(const CharRow& c) {
       "c_bomhey",    // the Bob-omb enemy (BOM: k 7.7 as fitted)
       // the three dragons: at the shared 5.00 Hooktail stood 1.6x the GameCube's on the battle stage, her head over
       // the battle menu and through the proscenium (11-27 audit A1); fitted to the GameCube model's bounds by eye
-      // (GBB, GBBBK, GBBZ: 41 remake units, k 3.8 against the GameCube's 174: her head as wide as the GameCube's)
+      // (GBB, #he5a23fff269e24c9, #h85ccd07d598ab770: 41 remake units, k 3.8 against the GameCube's 174: her head as wide as the GameCube's)
       "c_gonbaba",   // Hooktail
       "c_gonbaba_b", // Gloomtail
       "c_gonbaba_z", // Bonetail
   };
   // Play as Luigi, Peach and Bowser too ("shared scale": each the same size as the remake's own model
-  // beside Mario, front and back, never a second size of the same character); the recipe picks keep their partner's
+  // beside Mario, front and back, never a second size of the same character)
   static const char* const kPlayAsShared[] = {"c_peach_pc", "c_peach_r_pc", "c_koopa_pc", "c_koopa_r_pc", "c_luigi_pc"};
   if (!off && (c.flags & kPaper) != 0) {
     for (const char* pa : kPlayAsShared) {
@@ -6895,7 +9372,7 @@ bool uniformSize(const CharRow& c) {
       "c_b_hand",     "c_s_hand",                      // her hands
       "c_n_moa_a",    "c_n_moa_b",  "c_moa_a",   "c_moa_b",     // Smorg's Moamoas (MOA, MOAB)
       "c_bteresa",    "c_bteresa2",                    // the Boo clerk, JP and US models (TRSC)
-      // Cortez's first two forms (CRTZ, 42 remake units: 210 at 5.00 against form 1's 215 on the GameCube)
+      // Cortez's first two forms (#h269f609bf01632d2, 42 remake units: 210 at 5.00 against form 1's 215 on the GameCube)
       "c_korutesu1",  "c_korutesu2",
   };
   bool shared = sharedModel(tableHome(c));
@@ -7267,6 +9744,7 @@ const char* portRemake3dRowModel(const char* row) {
 }
 
 void portRemake3dItemAlbedo(const void* texObj) { sItemAlbedo = static_cast<const GXTexObj*>(texObj); }
+void portRemake3dItemPicture(const PortTexInfo* tex) { sItemPicture = tex; }
 
 int portRemake3dItemBox(const char* row, float* full, float* lo, float* hi) {
   struct Box {
@@ -7292,6 +9770,7 @@ int portRemake3dItemBox(const char* row, float* full, float* lo, float* hi) {
     Pose p;
     std::vector<std::array<float, 12>> world;
     poseEval(*m, a, 0.0f, p, world);
+    visInherit(*m, p); // (as portRemake3dCharDraw draws the row)
     // a paper card's picture: the first and last rows (0..1 from the top) with a texel at the alpha test
     auto opaqueRows = [&](const std::string& name, int ref, float& top, float& bottom) {
       for (const auto& bx : m->bntx) {
@@ -7417,7 +9896,7 @@ bool lookPartOn(const CharRow& c) {
  * and one "[remake3d] rowsize" line each: its k at a GameCube height of 1 (a fitted row's k grows with the GameCube
  * height; a shared or set-height one's is final) and the remake model's height, so the check can put each row's
  * drawn height beside its GameCube model's bounds (read from the disc). $TTYD_REMAKE_SIZE_BONES=<file>,<file> (the
- * remake model files, "CRTZ"): those models' bones and shapes too, "[remake3d] rowbone" / "rowshape" lines */
+ * remake model files, "#h269f609bf01632d2"): those models' bones and shapes too, "[remake3d] rowbone" / "rowshape" lines */
 void rowSizeDump() {
   static bool done = false;
   if (done || !envOn("TTYD_REMAKE_SIZE_DUMP")) {
@@ -7495,7 +9974,7 @@ int portRemake3dCharDraw(const char* file, const char* gcName, float frame, floa
   static const char* const kCarried[][2] = {{"c_mb_robo_1a", "L_1"}, {"c_mb_robo_1b", "MGN_L_1"},
                                             {"c_mb_robo_2a", "L_1"}, {"c_mb_robo_2b", "MGN_L_1"},
                                             {"c_mb_robo_c", "*"},
-                                            // the Shadow Queen's true form: KAG_Whirl (drawn by her body, c_q_kage_b)
+                                            // the Shadow Queen's true form: #hb092a152977b88ad (drawn by her body, c_q_kage_b)
                                             // holds her face and hair pieces, which the GameCube draws apart at their
                                             // own places: drawn again there, two tiaras stood side by side
                                             {"c_q_kage_f", "*"}, {"c_q_kage_h", "*"}};
@@ -7504,8 +9983,42 @@ int portRemake3dCharDraw(const char* file, const char* gcName, float frame, floa
       return 1;
     }
   }
+  // Remake characters swaps characters alone, never a projectile or a prop (only the character
+  // models are swapped, not projectiles and effects): the GameCube's draws. Two kinds: a part thrown apart from its unit
+  // (battle_disp.c: no main part, untargetable, placed in the world; it plays its thrower's file, so the remake drew
+  // the thrower's whole model where its hammer, magic or bone flew: Hammer, Fire and Boomerang Bros, Magikoopas, Dry
+  // Bones, Piders, Yux rings, X-Naut PhDs' potions, Dark Craws, a Pokey's thrown segment, Mario's thrown hammer, the
+  // PM64 enemies' hosts' thrown parts), but a Chain Chomp's chain links (its body); and the files that only ever hold
+  // a projectile or a prop: Yoshi's eggs, Bobbery's bombs, Koops's Shell Shield shell, the thrown bones, Cortez's
+  // weapons and falling bones. $TTYD_REMAKE_PROPS=1: drawn as before (A/B)
+  static const bool propsOn = envOn("TTYD_REMAKE_PROPS");
+  if (!propsOn) {
+    static const char* const kPropFiles[] = {"c_tamago",     "c_bakudan",    "c_koura",      "c_nagehone",
+                                             "c_nagehone_b", "c_nagehone_g", "c_nagehone_r", "c_buki1",
+                                             "c_buki2",      "c_buki3",      "c_buki4",      "c_otitabuki"};
+    const char* why = nullptr;
+    for (const char* p : kPropFiles) {
+      if (std::strcmp(c->gc, p) == 0) {
+        why = "a projectile's or prop's file";
+      }
+    }
+    if (why == nullptr && portRemakeDrawingThrown() && std::strcmp(c->gc, "c_wanwan") != 0 &&
+        std::strcmp(c->gc, "c_wanwan_a") != 0) {
+      why = "a part thrown apart from its unit";
+    }
+    if (why != nullptr) {
+      static std::set<std::string> said;
+      if (said.size() < 512 && said.insert(std::string(file) + "|" + gcName).second) {
+        RLOG("not a character: %s %s (%s): the GameCube's", file, gcName, why);
+      }
+      if (view != nullptr) {
+        gcDrawLog("char", std::string(file) + " " + gcName, std::string("not a character (") + why + ")");
+      }
+      return 0;
+    }
+  }
   // a remake model that is only a skeleton the remake hangs other models on, drawn here as nothing: the GameCube's.
-  // Smorg (c_g_moamoa, _b: MOA_Bone, 66 bones and one 0.1-unit helper shape; the remake places a Moamoa on each bone)
+  // Smorg (c_g_moamoa, _b: #hfd34289554cbbe0b, 66 bones and one 0.1-unit helper shape; the remake places a Moamoa on each bone)
   // stood invisible on the battle stage (11-27). $TTYD_REMAKE_RIGONLY=1: drawn anyway (tests)
   static const bool rigOnly = envOn("TTYD_REMAKE_RIGONLY");
   if (!rigOnly && (std::strcmp(c->gc, "c_g_moamoa") == 0 || std::strcmp(c->gc, "c_g_moamoa_b") == 0)) {
@@ -7653,18 +10166,14 @@ int portRemake3dCharDraw(const char* file, const char* gcName, float frame, floa
     gcH = 32.0f;
   }
   float f = frame;
-  const PortRecipe* stepRecipe = nullptr;
-  const PortRecipeAnim* step = a != nullptr && std::strcmp(how, "table") == 0
-                                   ? recipeStep(*c, gcName, (c->flags & kBattle) != 0 || sInBattle, &stepRecipe)
-                                   : nullptr;
-  if (step != nullptr && a->frames > 0) {
-    f = recipeFrame(*step, *a, frame); // a recipe pick: our clock on the remake clip
-  } else if (a != nullptr && a->frames > 0) {
+  if (a != nullptr && a->frames > 0) {
     f = a->loop ? std::fmod(f, a->frames) : std::fmin(f, a->frames);
   }
-  static std::string lastLogged;
-  if (envOn("TTYD_REMAKE_MODEL_LOG") && lastLogged != std::string(file) + gcName) {
-    lastLogged = std::string(file) + gcName;
+  // once per mapping (a model's animation and the clip it came to), not on every change between the last one and this
+  // one: several models alternate in a frame, and a line per frame is a log growing with the play
+  static std::unordered_set<std::string> sLoggedMaps;
+  if (envOn("TTYD_REMAKE_MODEL_LOG") &&
+      sLoggedMaps.insert(std::string(file) + "|" + gcName + "|" + m->file + "|" + (a ? a->name : "-") + "|" + how).second) {
     RLOG("%s %s -> %s %s (%s)", file, gcName, m->file.c_str(), a ? a->name.c_str() : "-", how);
   }
   Pose p;
@@ -7727,6 +10236,7 @@ int portRemake3dCharDraw(const char* file, const char* gcName, float frame, floa
     const bool fading = st != nullptr && st->left > 0;
     const float w = fading ? float(st->n - st->left + 1) / float(st->n + 1) : 1.0f;
     poseEval(*m, a, f, p, world, nullptr, 0, fading ? &st->from : nullptr, w);
+    visInherit(*m, p); // (a character: a hidden group hides its parts)
     if (st != nullptr) {
       if (fading) {
         st->left--;
@@ -7778,23 +10288,8 @@ int portRemake3dCharDraw(const char* file, const char* gcName, float frame, floa
   place[1][3] += objfeetDrawn(place[0][3], place[1][3], place[2][3]);
   PSMTXRotRad(t, 'y', rotY * 3.14159265f / 180.0f);
   PSMTXConcat(place, t, place);
-  // a recipe pick's body offsets (Goombella's headbutt tilt, Yoshi's lean, squashes), in the card's units
-  if (Mtx body; step != nullptr && stepRecipe != nullptr &&
-                recipeBodyMtx(*stepRecipe, *step, a != nullptr && a->loop, frame, body)) {
-    PSMTXScale(t, scale, scale, scale);
-    PSMTXConcat(place, t, place);
-    PSMTXConcat(place, body, place);
-    PSMTXScale(t, k, k, k);
-    PSMTXConcat(place, t, place);
-    static std::string said;
-    if (envOn("TTYD_REMAKE_MODEL_LOG") && said != std::string(file) + gcName) {
-      said = std::string(file) + gcName;
-      RLOG("[animaudit] recipe add %s %s: body offsets on the whole model", file, gcName);
-    }
-  } else {
-    PSMTXScale(t, scale * k, scale * k, scale * k);
-    PSMTXConcat(place, t, place);
-  }
+  PSMTXScale(t, scale * k, scale * k, scale * k);
+  PSMTXConcat(place, t, place);
   if (const float lift = rowLift(*c, *m); lift != 0.0f) {
     PSMTXTrans(t, 0.0f, lift, 0.0f);
     PSMTXConcat(place, t, place);
@@ -7882,7 +10377,9 @@ struct Swap {
   const char* part;  // the GameCube object (its joint's name)
   const char* model; // the remake model under the folder, without ".bfres.zst"
   const char* tex;   // texture sets, ';'-separated ("" none)
-  float scale;       // times the room's scale (0: 1)
+  float scale;       // times the room's scale: 0.1 for the room's size, as the part's matrix (its world)
+                     // carries the map's 10x draw (0: 0.1; at 1 a model stood ten times too big:
+                     // the gor cockroaches, Thor playtest 3)
   float rotY;        // degrees, turned on its place
   float dy;          // moved up (GameCube units)
   float dx, dz;      // moved along the part's own x and z (its units): where the remake places it differs (aaa_00's
@@ -8084,7 +10581,7 @@ int boneIndex(const Model& m, const char* name) {
 
 // see-through bones: the remake's copy of a GameCube part the GameCube draws see-through (las_10's near doors: blend
 // mode 2 and vertex alpha 153), drawn blended at that alpha with what hangs from it. The table names them per room
-// (filled from the remake owner's bisect); $TTYD_REMAKE_FADE="Bone:alpha,Bone2:alpha" adds some for tests.
+// (filled from a bisect of the remake's data); $TTYD_REMAKE_FADE="Bone:alpha,Bone2:alpha" adds some for tests.
 struct BoneFade {
   const char* map;
   const char* bone;
@@ -8158,7 +10655,7 @@ const BoneMove kBoneMove[] = {
     {"tik_02", "#hd2027a13cc712f9a", 21.4f},         {nullptr, nullptr, 0.0f},
 };
 #include "remake_floorfit.inc" // kFloorFit: the measured per-bone floor fits (drawn only)
-#include "remake_floorfit_col.inc" // kFloorFitCol: more of them, from the collision owner's drawn-floor pass
+#include "remake_floorfit_col.inc" // kFloorFitCol: more of them, from a drawn-floor pass of the collision
 bool sBonesMoved = false; // the room's pose holds moves (evaluated again before the next room's)
 
 // stairs at the GameCube's heights by bending them, not lifting them whole: each vertex of a bone's subtree gets a
@@ -8168,9 +10665,14 @@ bool sBonesMoved = false; // the room's pose holds moves (evaluated again before
 // the treads) through the holes between the raised treads and the unmoved wall sides; pik_01's stairs and entrance
 // -19 dropped the treads below the unmoved riser layers (dark grey faces over every step) and left the
 // shrine's walls and pillars standing 19 above the carpet (a strip open behind the landing).
-// The maps come from the GameCube's hit floors under the remake's (align/prof.py): eki_02's treads 6.7, 25.4 ... 101.8, 120.3 stand on a_kaidan's 20, 40 ... 120, 140 (a 20/19 slope);
-// pik_01's 14.4, 24.1, 34 (landing, carpet) on polySurface502's 5, 10, 15 (ground -6 kept, the roof from 184 up kept,
-// the walls and pillars between stretched 1.13 to meet both). Moves are in GameCube units, as kBoneMove's.
+// The maps come from the GameCube's hit floors under the remake's (align/prof.py). eki_02's stairs: the remake's flight
+// (floor -13, treads 6.7, 25.4 ... 101.8, its top landing 120.3) stands one tread further up the room than a_kaidan
+// (floor -20, treads 0.1, 20 ... 120 from the wall at x -669.6, the gears beyond its top); bent tread for tread at the
+// same x it left the GameCube's first tread with no drawn tread on it (the feet 20 over the floor, a 40-high first
+// riser) and the landing 20 over the last. So it is moved 33 down the room (dx) and bent tread for tread: 6.7 -> 0.1,
+// 120.3 -> 120 (a 20/19 slope); its treads' edges then within 6 of a_kaidan's (the feet's edge ring takes those).
+// pik_01's 14.4, 24.1, 34 (landing, carpet) stand on polySurface502's 5, 10, 15 (ground -6 kept, the roof from 184 up
+// kept, the walls and pillars between stretched 1.13 to meet both). Moves are in GameCube units, as kBoneMove's.
 // The deepest row naming a bone above (or at) a shape's bone wins; a row with no points leaves its subtree alone (the
 // shrine's ground pillars: their bases stay unsquashed). $TTYD_REMAKE_BEND=0: none (the old whole-bone moves).
 struct VertBend {
@@ -8180,17 +10682,27 @@ struct VertBend {
   int n;             // points (0: this subtree left alone)
   float pts[4][2];   // GameCube y -> y, rising
   int story = 0;     // only from this story step on (read when the room loads; 0: always)
+  float dx = 0.0f;   // a GameCube x move with the bend (drawn only: the flight moved onto the GameCube's treads)
+  float ramp[2] = {0.0f, 0.0f}; // GameCube x0, x1: the move eased in from none at x0 to all of it at x1 (0 0: all)
 };
 const VertBend kVertBend[] = {
-    {"eki_02", "Stairs", {}, 3, {{-13.0f, -20.0f}, {6.7f, 20.0f}, {120.3f, 139.6f}}},
-    {"eki_02", "#h1b8f6ddbc356b76c", {}, 3, {{-13.0f, -20.0f}, {6.7f, 20.0f}, {120.3f, 139.6f}}},
-    {"eki_02", "#h2b5f28824b1590a8", {}, 3, {{-13.0f, -20.0f}, {6.7f, 20.0f}, {120.3f, 139.6f}}},
+    {"eki_02", "Stairs", {}, 3, {{-13.0f, -20.0f}, {6.7f, 0.1f}, {120.3f, 120.0f}}, 0, -33.0f},
+    {"eki_02", "#h1b8f6ddbc356b76c", {}, 3, {{-13.0f, -20.0f}, {6.7f, 0.1f}, {120.3f, 120.0f}}, 0, -33.0f},
+    {"eki_02", "#h2b5f28824b1590a8", {}, 3, {{-13.0f, -20.0f}, {6.7f, 0.1f}, {120.3f, 120.0f}}, 0, -33.0f},
     {"eki_02", "Black", {-637.0f, -423.0f, -16.0f, 125.0f, -33.0f, 30.0f}, 3,
-     {{-13.0f, -20.0f}, {6.7f, 20.0f}, {120.3f, 139.6f}}},
+     {{-13.0f, -20.0f}, {6.7f, 0.1f}, {120.3f, 120.0f}}, 0, -33.0f},
     // the brick skirting (Tile) along the lower floor, which the floors lower 7.5 (kBoneMove): with it, so it stands
     // on the floor again (the walls behind reach down to -13, below the skirting's lowered top, so no gap opens);
     // the upper floor's skirting (y 140..152) stays
     {"eki_02", "Tile", {-680.0f, -170.0f, -16.0f, 0.0f, -110.0f, 200.0f}, 2, {{-13.0f, -20.5f}, {-3.0f, -10.5f}}},
+    // the Excess Express from outside (rsh_06_a), the iron steps up the last car: the remake's flight is a tread
+    // short (165, 190, then its top platform at the roof's 215), the GameCube's three treads (157.4, 174.9) reach a
+    // landing at 192.4 (x -1835..-1770, z -135..-63) a step under the roof (215.3, from z -63). The platform over
+    // that landing goes down onto it with everything drawn in its box (its railing is a shape of another bone), and
+    // the flight's rail over 200 eases down to meet it from x -1880 (no kink where it reached the platform's rail),
+    // drawn only: before, Mario on the landing was drawn 23 into the platform, his head over it
+    {"rsh_06_a", "*", {-1885.0f, -1762.0f, 200.0f, 262.0f, -142.0f, -64.0f}, 2, {{200.0f, 177.1f}, {262.0f, 239.1f}},
+     0, 0.0f, {-1880.0f, -1836.0f}},
     {"pik_01", "#h16de86e6a349b0ba", {-300.0f, 533.0f, -200.0f, 400.0f, -700.0f, 300.0f}, 3,
      {{-6.0f, -6.0f}, {34.0f, 15.0f}, {184.0f, 184.0f}}},
     {"pik_01", "#hed8de813e1ec5a40", {}, 0, {}},
@@ -8220,7 +10732,10 @@ struct BentShape {
 };
 std::vector<BentShape> sBent;
 
+void exitcutPutBack(); // (remake_roaddoor.inc: the exits' cut shapes as they were, before the bends put theirs back)
+void exitcutForget();
 void bendForget() {
+  exitcutForget();
   sBent.clear();
 }
 
@@ -8252,6 +10767,7 @@ float bendSlope(const VertBend& vb, float y) {
 
 // (sRoomWorld holds the rest pose here: before this room's moves)
 void bendSetup() {
+  exitcutPutBack(); // (first: the cut shapes back to the vertex count the bends saved)
   for (BentShape& b : sBent) {
     if (!b.nrm.empty()) {
       b.s->nrm = std::move(b.nrm);
@@ -8268,8 +10784,8 @@ void bendSetup() {
   std::vector<std::pair<const VertBend*, int>> rows; // (the row, its bone)
   for (const VertBend* vb = kVertBend; vb->map != nullptr; vb++) {
     if (std::strcmp(vb->map, sRoom->map) == 0 && (vb->story == 0 || swStoryPeek() >= vb->story)) {
-      const int b = boneIndex(m, vb->bone);
-      if (b < 0) {
+      const int b = std::strcmp(vb->bone, "*") == 0 ? -2 : boneIndex(m, vb->bone); // ("*": every shape, in its box)
+      if (b == -1) {
         RLOG("%s: no bone %s to bend", sRoom->map, vb->bone);
       } else {
         rows.emplace_back(vb, b);
@@ -8289,6 +10805,12 @@ void bendSetup() {
     const VertBend* vb = nullptr;
     int best = 1 << 30;
     for (const auto& [row, rb] : rows) {
+      if (rb == -2) {
+        if (vb == nullptr) {
+          vb = row; // (any shape, below every named bone's row)
+        }
+        continue;
+      }
       int d = 0;
       for (int up = s.bone; up >= 0; up = m.bones[size_t(up)].parent, d++) {
         if (up == rb) {
@@ -8316,6 +10838,9 @@ void bendSetup() {
                           (a12 * a20 - a10 * a22) / det, (a00 * a22 - a02 * a20) / det, (a02 * a10 - a00 * a12) / det,
                           (a10 * a21 - a11 * a20) / det, (a01 * a20 - a00 * a21) / det, (a00 * a11 - a01 * a10) / det};
     const float up[3] = {inv[1], inv[4], inv[7]};
+    // (the GameCube x move in model space, (c dx, 0, sn dx) / k, in the bone's own space)
+    const float mdx = c * vb->dx / k, mdz = sn * vb->dx / k;
+    const float side[3] = {inv[0] * mdx + inv[2] * mdz, inv[3] * mdx + inv[5] * mdz, inv[6] * mdx + inv[8] * mdz};
     const bool boxed = vb->box[0] != 0.0f || vb->box[1] != 0.0f || vb->box[4] != 0.0f || vb->box[5] != 0.0f;
     // normals too, unless $TTYD_REMAKE_BENDNRM=0: a stretch a along y turns a normal (nx, ny, nz) to (nx, ny / a, nz)
     // (the inverse transpose), so the slanted faces the bend tilts (pik_01's squashed stair mask and step bevels) light
@@ -8339,12 +10864,15 @@ void bendSetup() {
                     gz > vb->box[5])) {
         continue;
       }
-      const float d = (bendMap(*vb, gy) - gy) / k;
-      if (d == 0.0f) {
+      const float f = vb->ramp[0] == vb->ramp[1]
+                          ? 1.0f
+                          : std::fmin(1.0f, std::fmax(0.0f, (gx - vb->ramp[0]) / (vb->ramp[1] - vb->ramp[0])));
+      const float d = f * (bendMap(*vb, gy) - gy) / k;
+      if (d == 0.0f && (vb->dx == 0.0f || f == 0.0f)) {
         continue;
       }
       for (int i = 0; i < 3; i++) {
-        s.pos[v + size_t(i)] += up[i] * d;
+        s.pos[v + size_t(i)] += up[i] * d + f * side[i];
       }
       const float a = bendSlope(*vb, gy);
       if (doNrm && a > 1e-4f && a != 1.0f) {
@@ -8388,6 +10916,8 @@ void bendSetup() {
   RLOG("%s: %d shapes bent (%d vertices) to the GameCube's stair heights", sRoom->map, bentShapes, bentVerts);
 }
 #include "remake_floorbend.inc" // kFloorBend: drawn bones bent onto the GameCube's floor (floorBendArm/Tick)
+extern "C" int portRemake3dRoomCollision(const char** gcMap, float fit[5], unsigned char** data, size_t* size);
+extern "C" int portRemakeColFloors(const unsigned char* data, size_t size, const float fit[5], float** out);
 #include "remake_autofit.inc"   // the automatic floor fit, every room ($TTYD_REMAKE_AUTOFIT=1, prototype)
 #include "remake_wallfit.inc"  // the automatic wall fit, every room ($TTYD_REMAKE_WALLFIT=1, prototype)
 
@@ -8554,6 +11084,27 @@ void linksLead() {
   }
 }
 
+// the room model's children per bone (hideSetup), for roomVisSet
+std::vector<std::vector<int>> sRoomKids;
+// a hide or show of room bone b, as the remake's room scripts make them: the bone and everything under it (with
+// boneOwnVis; else the bone alone, its subtree following it at draw time)
+void roomVisSet(std::vector<bool>& v, int b, bool on) {
+  if (b < 0 || size_t(b) >= v.size()) {
+    return;
+  }
+  if (!boneOwnVis() || sRoomKids.size() != v.size()) {
+    v[size_t(b)] = on;
+    return;
+  }
+  std::vector<int> todo{b};
+  while (!todo.empty()) {
+    const int c = todo.back();
+    todo.pop_back();
+    v[size_t(c)] = on;
+    todo.insert(todo.end(), sRoomKids[size_t(c)].begin(), sRoomKids[size_t(c)].end());
+  }
+}
+
 void hideSetup() {
   moveSetup();
   fadeSetup();
@@ -8562,6 +11113,13 @@ void hideSetup() {
   sHideLinksAfter.clear();
   sPartSeen.clear();
   sRoomVisBase = sRoomPose.vis;
+  sRoomKids.assign(sRoomVisBase.size(), {});
+  for (size_t i = 0; i < sRoomKids.size() && i < sRoomModel->bones.size(); i++) {
+    const int par = sRoomModel->bones[i].parent;
+    if (par >= 0 && size_t(par) < sRoomKids.size() && par != int(i)) {
+      sRoomKids[size_t(par)].push_back(int(i));
+    }
+  }
   for (const char* const* h = sRoom->hide; h != nullptr && *h != nullptr; h++) {
     const int b = boneIndex(*sRoomModel, *h);
     if (b < 0) {
@@ -8665,9 +11223,9 @@ void hideSetup() {
 // blends its town black there, but the remake's room and the other houses drew over the inside, black (usu_00 d1
 // the town over the hotel, gor_03 d3/d4, gor_01 d3 the Shop's walls in front of the badge shop).
 // $TTYD_REMAKE_HOUSEONLY=0: only the no-unfold houses (the old way)
-unsigned sNoUnfoldIn = 0;     // the frame disposDraw last drew, from inside, a house whose inside is drawn alone
+unsigned sNoUnfoldIn = 0;     // the drawFrame() disposDraw last drew, from inside, a house whose inside is drawn alone
 std::string sNoUnfoldHouse;   // its house id (the record's name past "Mobj_")
-bool noUnfoldInside() { return sNoUnfoldIn != 0 && sNoUnfoldIn + 1 >= sStatFrame; }
+bool noUnfoldInside() { return sNoUnfoldIn != 0 && sNoUnfoldIn + 1 >= drawFrame(); }
 bool houseOnlyAll() {
   static const bool on = !envOff("TTYD_REMAKE_HOUSEONLY");
   return on;
@@ -8708,19 +11266,19 @@ void hideApply(const float (*view)[4], const float (*place)[4]) {
   std::vector<bool>& v = sRoomPose.vis;
   v = sRoomVisBase;
   for (int b : sHideAlways) {
-    v[size_t(b)] = false;
+    roomVisSet(v, b, false);
   }
   for (const auto& [part, b] : sHideLinksAfter) {
     const void* obj = mapGetMapObj(part.c_str()); // (a short list; null when the room lacks it: never shown)
     if (obj == nullptr || (*static_cast<const uint32_t*>(obj) & 0x1u) == 0) {
-      v[size_t(b)] = false; // the part still stands (MAPOBJ_FLAG_HIDE clear): its after-state stays hidden
+      roomVisSet(v, b, false); // the part still stands (MAPOBJ_FLAG_HIDE clear): its after-state stays hidden
     }
   }
   if (!sStoryGates.empty()) {
     const int story = swStoryPeek();
     for (const StoryGate& g : sStoryGates) {
       const bool in = story >= g.lo && story <= g.hi;
-      v[size_t(g.bone)] = in != g.outside;
+      roomVisSet(v, g.bone, in != g.outside);
     }
   }
   for (const auto& [part, b] : sHideLinks) {
@@ -8728,7 +11286,7 @@ void hideApply(const float (*view)[4], const float (*place)[4]) {
     const bool inverse = !part.empty() && part[0] == '!';
     const std::string pn = inverse ? part.substr(1) : part;
     const auto it = sPartSeen.find(pn);
-    bool seen = it != sPartSeen.end() && it->second + 1 >= sStatFrame;
+    bool seen = it != sPartSeen.end() && it->second + 1 >= drawFrame();
     static const bool linkUpOff = envOff("TTYD_REMAKE_LINKUP");
     if (!seen && !linkUpOff) {
       // ... or up in the room though the game culled it: mapDisp's box test (corners only) drops a big floor whose
@@ -8739,7 +11297,7 @@ void hideApply(const float (*view)[4], const float (*place)[4]) {
       seen = obj != nullptr && (*static_cast<const uint32_t*>(obj) & (0x1u | 0x4000u)) == 0;
     }
     if (seen == inverse) {
-      v[size_t(b)] = false;
+      roomVisSet(v, b, false);
     }
   }
   if (!sCamSide.empty() && sCamSideRing > 0) {
@@ -8780,7 +11338,7 @@ void hideApply(const float (*view)[4], const float (*place)[4]) {
         for (const CamSideBone& g : sCamSide) {
           const float gx = g.mid[0] - cx, gz = g.mid[2] - cz, gn = std::sqrt(gx * gx + gz * gz);
           if (gn > 1e-4f && (gx * ax + gz * az) / (gn * an) < cosMax) {
-            v[size_t(g.bone)] = false;
+            roomVisSet(v, g.bone, false);
             hid += " " + sRoomModel->bones[size_t(g.bone)].name;
           }
         }
@@ -8795,10 +11353,10 @@ void hideApply(const float (*view)[4], const float (*place)[4]) {
   }
   for (int k = 0; k < cuts; k++) {
     if (size_t(cutBones[k]) < v.size()) {
-      v[size_t(cutBones[k])] = cutShown[k] != 0;
+      roomVisSet(v, cutBones[k], cutShown[k] != 0);
     }
   }
-  for (size_t i = 0; i < v.size(); i++) {
+  for (size_t i = 0; i < v.size() && !boneOwnVis(); i++) {
     const int par = sRoomModel->bones[i].parent;
     if (par >= 0 && size_t(par) < i && !v[size_t(par)]) {
       v[i] = false;
@@ -8811,6 +11369,33 @@ void hideApply(const float (*view)[4], const float (*place)[4]) {
 // one record each: the room, a name, the model (a variant name: a green pipe's is the pipe's), its place
 // and turn (degrees) in the room model's own units, and the scripts that make it interactive. Drawn with the room's
 // transform; the scripted ones stand for GameCube parts the room keeps, so they're left out.
+// a placed record's options (comma-separated tokens, trimmed, "key=value" or a bare flag): its tracing-paper layer
+// group (its layer group key, "=N" base 10), -1 none
+int layerGroupOf(const std::string& opts) {
+  size_t at = 0;
+  while (at <= opts.size()) {
+    size_t end = opts.find(',', at);
+    if (end == std::string::npos) {
+      end = opts.size();
+    }
+    std::string tok = opts.substr(at, end - at);
+    const size_t a = tok.find_first_not_of(" \t"), z = tok.find_last_not_of(" \t");
+    tok = a == std::string::npos ? std::string() : tok.substr(a, z - a + 1);
+    const size_t eq = tok.find('=');
+    if (eq != std::string::npos) {
+      std::string k = tok.substr(0, eq), v = tok.substr(eq + 1);
+      const size_t kz = k.find_last_not_of(" \t"), va = v.find_first_not_of(" \t");
+      k = kz == std::string::npos ? std::string() : k.substr(0, kz + 1);
+      v = va == std::string::npos ? std::string() : v.substr(va);
+      if (rtNameEq("#h2f15865ddc9b384f", k.c_str())) { // (the layer group key)
+        return std::atoi(v.c_str());
+      }
+    }
+    at = end + 1;
+  }
+  return -1;
+}
+
 struct Dispos {
   std::string model;   // under the folder, without ".bfres.zst"
   std::string variant; // the record's name past the model's ("_nosheet_green"), lower case
@@ -8831,8 +11416,33 @@ struct Dispos {
   bool gcLed = false;       // a GameCube part or group leads it (door leaves, the sweep's follow), so shows/hides it
   bool swept = false;
   bool followed = false;
+  // its options (+0xF8, a comma-separated list): the layer group of its tracing-paper leaves (the layer group key),
+  // -1 none
+  int layerGroup = -1;
 };
 std::vector<Dispos> sDispos;
+// the layer group of the record being drawn (sDrawRecord), -1 none
+int leafGroupNow() {
+  for (const Dispos& d : sDispos) {
+    if (d.record == sDrawRecord) {
+      return d.layerGroup;
+    }
+  }
+  return -1;
+}
+// (once a room: a room whose layer groups skip a number, where the remake's own lookup differs: leafRamp)
+void leafGroupGapLog() {
+  std::set<int> gs;
+  for (const Dispos& d : sDispos) {
+    if (d.layerGroup >= 0) {
+      gs.insert(d.layerGroup);
+    }
+  }
+  if (!gs.empty() && *gs.rbegin() + 1 != int(gs.size())) {
+    RLOG("leaf light %s: layer groups skip a number (%zu groups, the last %d): each lit by its own box",
+         sRoomName.c_str(), gs.size(), *gs.rbegin());
+  }
+}
 // attachments ("record@locator"): the parents' locator worlds as last drawn, and which ones children ask for
 std::unordered_map<std::string, std::array<float, 12>> sAttachAt;
 std::set<std::string> sAttachWant;
@@ -9292,6 +11902,7 @@ void sweepRelink() {
 std::vector<DoorLeaf> sDoorLeaves;
 // the room's door links (the link table, kind ドア): {GameCube entrance name, the remake's door record (+0x38)}
 std::vector<std::pair<std::string, std::string>> sLinkDoors;
+unsigned sExitGen = 0; // the placement loads so far (remake_roaddoor.inc starts over on each: a room entered again)
 std::set<std::string> sDoorHide; // the paired GameCube parts (not drawn)
 int sDoorState = 0;              // 0: none, 1: to pair on the next draw, 2: paired
 unsigned sDoorDrawn = ~0u;
@@ -9320,7 +11931,9 @@ struct ElfSym {
   uint64_t off = 0, size = 0;
   std::map<uint64_t, std::string> strs;
 };
-bool elfSyms(const std::vector<uint8_t>& raw, std::map<std::string, ElfSym>& out) {
+// (relocs: every pointer slot's file offset -> the file offset it points at, when asked)
+bool elfSyms(const std::vector<uint8_t>& raw, std::map<std::string, ElfSym>& out,
+             std::map<uint64_t, uint64_t>* relocs = nullptr) {
   const Rd r{raw.data(), raw.size()};
   if (raw.size() < 64 || r.u32(0) != 0x464C457F) {
     return false;
@@ -9379,6 +11992,9 @@ bool elfSyms(const std::vector<uint8_t>& raw, std::map<std::string, ElfSym>& out
         continue;
       }
       const uint64_t target = secs[syms[si].shn].off + syms[si].val + r.u64(e + 16);
+      if (relocs != nullptr) {
+        (*relocs)[at] = target;
+      }
       for (auto& [name, es] : out) {
         if (at >= es.off && at < es.off + es.size) {
           es.strs[at - es.off] = cstr(target);
@@ -9401,7 +12017,7 @@ std::string disposModel(const std::string& rt, const std::string& area, std::str
   auto find = [&](const std::string& n) {
     for (const std::string dir : {"mobj/" + area + "/", std::string("mobj/common/"), "gobj/" + area + "/"}) {
       std::error_code ec;
-      if (fs::exists(fs::path(rt) / (dir + n + ".bfres.zst"), ec)) {
+      if (rtex::exists((fs::path(rt) / (dir + n + ".bfres.zst")).string())) {
         return dir + n;
       }
     }
@@ -9449,7 +12065,7 @@ std::string disposModel(const std::string& rt, const std::string& area, std::str
     // Without it the sea in front of the town was a void. Only the families listed: the dump's other such names
     // (las_20/22/24's palace steps beside the moving stairs the scripts move, las_29/30's 78
     // candlesticks where the scripts show and hide S_rou) would draw for the first time over kept or
-    // toggled GameCube parts, so their rooms' owner judges them first. No room places a base model of a listed
+    // toggled GameCube parts, so their rooms are checked first. No room places a base model of a listed
     // family as well (checked over every data_Mobj), so nothing draws twice
     // las_29/30's candlesticks (78 records): the candle stands the remake places; their
     // flames (an effect on each) are claimed by las_29's GameCube flames (remake_3d_fx.inc), so the
@@ -9496,15 +12112,18 @@ void roomFxLoad(const std::string& room) {
 }
 // a room effect hung on a placed record's locator (the effect table's +0x40 record, +0x38 its bone; 344 of the 383 attached
 // ones at 0,0,0 relative to it: las_* chandelier flames on Mobj_ChandelierB*, tou_03's spotlights, bom_02's stove
-// sparks and cup steam): held back until its parent is drawn, then placed at the parent's bone (once) and the room's
-// list renewed. They burned at the room's origin. $TTYD_REMAKE_TABLES=0: as before
+// sparks and cup steam): placed at the parent's bone when the room loads (fxAttachAtLoad), else held back until its
+// parent is drawn, then placed there and the room's list renewed. They burned at the room's origin.
+// $TTYD_REMAKE_TABLES=0: as before
 struct FxPending {
   rfx3d::RoomFx f;
   std::string key; // "record@locator"
   float rel[3];    // in the parent bone's space (remake units)
   bool done = false;
+  int idx = -1; // placed when the room loaded: its index in the room's list (fxAttachAtLoad)
 };
 std::vector<FxPending> sFxPending;
+void fxAttachAtLoad(const std::string& room, std::vector<rfx3d::RoomFx>& out);
 void roomFxRead(const std::string& room, std::vector<rfx3d::RoomFx>& out) {
   sFxPending.clear();
   static const bool tablesOff = envOff("TTYD_REMAKE_TABLES");
@@ -9563,12 +12182,147 @@ void roomFxRead(const std::string& room, std::vector<rfx3d::RoomFx>& out) {
     }
     out.push_back(f);
   }
+  fxAttachAtLoad(room, out);
 }
 
-// a parent's locator now drawn at `at` (its model space to the world): its pending effects placed there
-void fxAttachPlace(const std::string& key, Mtx at) {
+std::string mapDataRoom(const std::string& room); // (below)
+
+// a joint's turn in the world: at's rotation with its scale taken out, row-major
+void fxJointTurn(Mtx at, float turn[9]) {
+  for (int j = 0; j < 3; j++) {
+    const float l = std::sqrt(at[0][j] * at[0][j] + at[1][j] * at[1][j] + at[2][j] * at[2][j]);
+    for (int i = 0; i < 3; i++) {
+      turn[i * 3 + j] = l > 1e-6f ? at[i][j] / l : (i == j ? 1.0f : 0.0f);
+    }
+  }
+}
+
+// A room effect on a placed object's joint (las_29's 66 candle flames and 66 glow circles on the Lct_EffFire1/2
+// locators of its 66 candlesticks) is made when the room loads, as the remake makes it: at that joint of the object
+// as the object table places it, its joint at rest, whether or not the port draws the object (a scripted, claimed or
+// hidden candlestick keeps its flame; the room's scripts show and hide the effects by their group). Waiting for the
+// object's first draw left the GameCube's candle effects nothing to stand on in the first frames (they drew at their
+// own places), and each late placement renewed the room's list under them, so a flame could burn twice. Nothing
+// here hides or moves the object. An object or joint not found waits for the object's draw as before (fxAttachPlace),
+// said once. $TTYD_REMAKE_FX_JOINTLOAD=0: all of them wait for the draw (the old way)
+void fxAttachAtLoad(const std::string& room, std::vector<rfx3d::RoomFx>& out) {
+  static const bool off = envOff("TTYD_REMAKE_FX_JOINTLOAD");
+  if (off || sFxPending.empty() || sRoom == nullptr) {
+    return;
+  }
+  // the object table's records by name (every record, drawn or not, as disposLoad reads them)
+  struct Rec {
+    std::string model, attach, loc;
+    float pos[3], rot[3];
+  };
+  std::map<std::string, Rec> recs;
+  const std::string& rt = root();
+  {
+    std::vector<uint8_t> raw;
+    std::map<std::string, ElfSym> syms;
+    if (rtex::readFile((fs::path(rt) / "data" / "map" / mapDataRoom(room) / "data_Mobj.elf.zst").string(), raw) &&
+        elfSyms(raw, syms)) {
+      const auto tab = syms.find(rtNameOf("#hbe96215f418922db"));
+      const auto num = syms.find(rtNameOf("#h84fdc904ae58eaa6"));
+      const Rd r{raw.data(), raw.size()};
+      const uint32_t n = tab != syms.end() && num != syms.end() ? r.u32(num->second.off) : 0;
+      if (n != 0 && tab->second.size % n == 0) {
+        const uint64_t stride = tab->second.size / n;
+        const auto& s = tab->second.strs;
+        for (uint32_t i = 0; i < n; i++) {
+          const uint64_t b = uint64_t(i) * stride;
+          const auto rn = s.find(b + 8), mn = s.find(b + 16);
+          if (rn == s.end() || mn == s.end()) {
+            continue;
+          }
+          Rec& e = recs[rn->second];
+          e.model = mn->second;
+          if (const auto an = s.find(b + 0x90); an != s.end()) {
+            e.attach = an->second;
+            if (const auto al = s.find(b + 0x98); al != s.end()) {
+              e.loc = al->second;
+            }
+          }
+          for (int k = 0; k < 3; k++) {
+            e.pos[k] = r.f32(tab->second.off + b + 24 + 4 * k);
+            e.rot[k] = r.f32(tab->second.off + b + 36 + 4 * k);
+          }
+        }
+      }
+    }
+  }
+  // the room's fit, as the room is drawn
+  Mtx roomM, t;
+  PSMTXTrans(roomM, sRoom->tx, sRoom->ty, sRoom->tz);
+  PSMTXRotRad(t, 'y', sRoom->rotY * 3.14159265f / 180.0f);
+  PSMTXConcat(roomM, t, roomM);
+  PSMTXScale(t, sRoom->scale, sRoom->scale, sRoom->scale);
+  PSMTXConcat(roomM, t, roomM);
+  const std::string area = room.substr(0, room.find('_'));
+  const std::string drawArea = sRoomName.substr(0, sRoomName.find('_')); // (the textures disposDraw asks the model for)
+  const std::string tex =
+      "graphics/textures/common/" + drawArea + ";graphics/textures/gobj;graphics/textures/common/default";
+  // record `rec`'s joint `loc` ("" the record's own place) in the world; a record at 0,0,0 hung on another one's
+  // locator (or a bone of the room) sits there, as disposDraw places it
+  std::function<bool(const std::string&, const std::string&, int, float (*)[4])> jointAt =
+      [&](const std::string& rec, const std::string& loc, int depth, float (*out)[4]) {
+        const auto it = recs.find(rec);
+        if (it == recs.end() || depth > 4) {
+          return false;
+        }
+        const Rec& e = it->second;
+        const float one[3] = {1.0f, 1.0f, 1.0f};
+        const float rad[3] = {e.rot[0] * 3.14159265f / 180.0f, e.rot[1] * 3.14159265f / 180.0f,
+                              e.rot[2] * 3.14159265f / 180.0f};
+        Mtx local, place;
+        eulerMtx(one, rad, e.pos, local);
+        if (!e.attach.empty() && e.pos[0] == 0.0f && e.pos[1] == 0.0f && e.pos[2] == 0.0f) {
+          Mtx pat;
+          if (jointAt(e.attach, e.loc, depth + 1, pat)) {
+            PSMTXConcat(pat, local, place);
+          } else if (const int rb = sRoomModel ? boneIndex(*sRoomModel, e.attach.c_str()) : -1;
+                     rb >= 0 && size_t(rb) < sRoomWorld.size()) {
+            Mtx bw, at;
+            std::memcpy(bw, sRoomWorld[size_t(rb)].data(), sizeof(Mtx));
+            PSMTXConcat(roomM, bw, at);
+            PSMTXConcat(at, local, place);
+          } else {
+            return false;
+          }
+        } else {
+          PSMTXConcat(roomM, local, place);
+        }
+        if (loc.empty()) {
+          PSMTXCopy(place, out);
+          return true;
+        }
+        Model* m = modelFor(disposModel(rt, area, e.model), tex.c_str(), true);
+        const int bi = m != nullptr ? boneIndex(*m, loc.c_str()) : -1;
+        if (bi < 0) {
+          return false;
+        }
+        static Pose pose;
+        static std::vector<std::array<float, 12>> world;
+        poseEval(*m, nullptr, 0, pose, world);
+        if (size_t(bi) >= world.size()) {
+          return false;
+        }
+        Mtx bw;
+        std::memcpy(bw, world[size_t(bi)].data(), sizeof(Mtx));
+        PSMTXConcat(place, bw, out);
+        return true;
+      };
+  int placed = 0, waiting = 0;
   for (FxPending& pf : sFxPending) {
-    if (pf.done || pf.key != key) {
+    const size_t sep = pf.key.find('@');
+    Mtx at;
+    if (pf.done || sep == std::string::npos || !jointAt(pf.key.substr(0, sep), pf.key.substr(sep + 1), 0, at)) {
+      static std::set<std::string> said;
+      if (!pf.done && said.insert(sRoomName + "/" + pf.key).second) {
+        RLOG("room fx %s %s: no object or joint %s at load, placed when the object draws", sRoomName.c_str(),
+             pf.f.name.c_str(), pf.key.c_str());
+      }
+      waiting++;
       continue;
     }
     Vec p{pf.rel[0], pf.rel[1], pf.rel[2]}, q;
@@ -9576,7 +12330,49 @@ void fxAttachPlace(const std::string& key, Mtx at) {
     pf.f.pos[0] = q.x;
     pf.f.pos[1] = q.y;
     pf.f.pos[2] = q.z;
+    pf.f.onJoint = true;
+    fxJointTurn(at, pf.f.turn);
     pf.done = true;
+    pf.idx = int(out.size());
+    out.push_back(pf.f);
+    placed++;
+  }
+  static std::set<std::string> said;
+  if (said.insert(sRoomName + "/" + room).second) {
+    RLOG("room fx %s: %d effects on their objects' joints at load, %d left for the objects' draw", room.c_str(),
+         placed, waiting);
+  }
+}
+
+// a parent's locator now drawn at `at` (its model space to the world): its pending effects placed there; one placed
+// at load follows the joint as drawn now (the object moved, or posed off its rest), more than half a unit off
+void fxAttachPlace(const std::string& key, Mtx at) {
+  for (FxPending& pf : sFxPending) {
+    if (pf.key != key) {
+      continue;
+    }
+    Vec p{pf.rel[0], pf.rel[1], pf.rel[2]}, q;
+    PSMTXMultVec(at, &p, &q);
+    if (pf.done) {
+      if (pf.idx >= 0 && size_t(pf.idx) < sRoomFx.size() && sRoomFx[size_t(pf.idx)].name == pf.f.name) {
+        rfx3d::RoomFx& f = sRoomFx[size_t(pf.idx)];
+        const float dx = q.x - f.pos[0], dy = q.y - f.pos[1], dz = q.z - f.pos[2];
+        if (dx * dx + dy * dy + dz * dz > 0.25f) {
+          f.pos[0] = q.x;
+          f.pos[1] = q.y;
+          f.pos[2] = q.z;
+          fxJointTurn(at, f.turn); // (remake_fx moves the running set along; the list stays the same list)
+        }
+      }
+      continue;
+    }
+    pf.f.pos[0] = q.x;
+    pf.f.pos[1] = q.y;
+    pf.f.pos[2] = q.z;
+    pf.f.onJoint = true;
+    fxJointTurn(at, pf.f.turn);
+    pf.done = true;
+    pf.idx = int(sRoomFx.size());
     sRoomFx.push_back(pf.f);
     sRoomFxGen++;
     static std::set<std::string> said;
@@ -9689,7 +12485,7 @@ RecStateOut recStateFor(const std::string& room, const std::string& record, bool
     }
   }
   if (o.any && sRoom != nullptr && record.rfind("Evt_", 0) == 0) {
-    // the time-of-day groups (Evt_noon, Evt_evening, Evt_night, Evt_moamoa) follow the time the room's light set is
+    // the time-of-day groups (#had2220d7697503f5, #h9eaf41e4057a4805, #h602906f66099c94f, #h64d80497d80e9ea1) follow the time the room's light set is
     // chosen by (lightState: rsh's cars by the GameCube map's variant, rsh_04_c the night car), not the story
     // window alone: at story 290 the rows left rsh_04_c's noon group up under its night set, and the car drew warm
     // brown, or blue when the tables came a frame late (the old path)
@@ -9726,7 +12522,12 @@ void nodeStatesApply() {
   }
   const std::string room = std::string(sRoom->map).substr(0, 6);
   {
-    const RecStateOut c = recStateFor(room, "@map", false, true);
+    RecStateOut c = recStateFor(room, "@map", false, true);
+    // (aji_04's init always runs the fortress's evt_emergency, a shared call the room rows don't hold: the map's
+    // material clip C1, C2 at exactly The Last Mail. $TTYD_REMAKE_AJICLIP=0: none)
+    if (c.clip.empty() && room == "aji_04" && !envOff("TTYD_REMAKE_AJICLIP")) {
+      c.clip = swStoryPeek() == kStoryTheLastMail ? "C2" : "C1";
+    }
     const Anim* a = nullptr;
     for (const Anim& an : sRoomModel->anims) {
       a = a == nullptr && !c.clip.empty() && an.name == c.clip ? &an : a;
@@ -9767,8 +12568,45 @@ void nodeStatesApply() {
     if (!o.shown) {
       sHideAlways.push_back(b);
     } else if (!sRoomVisBase[size_t(b)]) {
-      sRoomVisBase[size_t(b)] = true;
-      sRoomPose.vis[size_t(b)] = true;
+      roomVisSet(sRoomVisBase, b, true); // (its script's show: also what hangs from it)
+      roomVisSet(sRoomPose.vis, b, true);
+    }
+  }
+  // the groups the rooms' shared entry scripts hide at rest (not in the rows): the Pit's last floor its battle
+  // group, before and after Bonetail alike; the Excess Express's front car every time-of-day group but its zone's.
+  // $TTYD_REMAKE_RESTNODES=0: the rows alone
+  static const bool restOff = envOff("TTYD_REMAKE_RESTNODES");
+  if (restOff) {
+    return;
+  }
+  auto hide = [&](auto&& match) {
+    for (size_t b = 0; b < sRoomModel->bones.size() && b < sRoomVisBase.size(); b++) {
+      if (match(sRoomModel->bones[b].name)) {
+        sHideAlways.push_back(int(b));
+      }
+    }
+  };
+  if (room == "jon_06") {
+    hide([](const std::string& n) { return rtNameEq("#hedb7eb60afb6dbad", n.c_str()) != 0; });
+  } else if (room == "rsh_04") {
+    const std::string now = lightState(*sRoom, swStoryPeek(), 0);
+    static const char* const kTimes[] = {"noon", "evening", "night", "moamoa"};
+    if (std::find(std::begin(kTimes), std::end(kTimes), now) != std::end(kTimes)) {
+      hide([&](const std::string& n) {
+        return n.rfind("Evt_", 0) == 0 && n.substr(4) != now &&
+               std::find(std::begin(kTimes), std::end(kTimes), n.substr(4)) != std::end(kTimes);
+      });
+    }
+  } else if (room == "las_29" && !rtNameEq("#hac895c732f350ac5", sRoomClip.c_str()) &&
+             !rtNameEq("#hc92bb86bc6f5da96", sRoomClip.c_str())) {
+    // the candle room's dark-mode darkening decals (the room-wide one and the arch-shaped ones standing just in front
+    // of each back-wall arch): the candle puzzle's script turns them off at entry and shows them only as the room goes
+    // dark. Drawn at rest, each arch-shaped one darkened its arch and the wall round it (the arches lost into the
+    // wall). Its own rows have only the room-wide one, so the whole family by its name, outside the dark and gloomy
+    // states. $TTYD_REMAKE_GLOOMYREST=0: drawn at rest (as before)
+    static const bool gloomyOff = envOff("TTYD_REMAKE_GLOOMYREST");
+    if (!gloomyOff) {
+      hide([](const std::string& n) { return rtNamePrefixIs(n.c_str(), "#p5a31a07cb8074ce9", 11) != 0; });
     }
   }
 }
@@ -9780,7 +12618,7 @@ void nodeStatesApply() {
 std::string mapDataRoom(const std::string& room) {
   static const bool off = envOff("TTYD_REMAKE_MAPDATA");
   std::error_code ec;
-  if (off || fs::exists(fs::path(root()) / "data" / "map" / room / "data_Mobj.elf.zst", ec)) {
+  if (off || rtex::exists((fs::path(root()) / "data" / "map" / room / "data_Mobj.elf.zst").string())) {
     return room;
   }
   static std::map<std::string, std::string> table;
@@ -9806,7 +12644,7 @@ std::string mapDataRoom(const std::string& room) {
     }
   }
   const auto it = table.find(room);
-  if (it != table.end() && fs::exists(fs::path(root()) / "data" / "map" / it->second / "data_Mobj.elf.zst", ec)) {
+  if (it != table.end() && rtex::exists((fs::path(root()) / "data" / "map" / it->second / "data_Mobj.elf.zst").string())) {
     static std::set<std::string> said;
     if (said.insert(room).second) {
       RLOG("placed objects %s: the remake's MapId takes %s's tables", room.c_str(), it->second.c_str());
@@ -9834,6 +12672,7 @@ void disposLoad(const std::string& room) {
   sDoorLeaves.clear();
   sDoorHide.clear();
   sDoorState = 0;
+  sExitGen++;
   // the sweep's pieces (the same mesh, another GameCube room: its moved pieces back at rest first)
   if (!sSweepBase.empty() && sSweepBase.size() == sRoomWorld.size()) {
     sRoomWorld = sSweepBase;
@@ -9887,7 +12726,7 @@ void disposLoad(const std::string& room) {
     std::error_code ec;
     const std::string dr = mapDataRoom(room);
     const fs::path p = fs::path(rt) / "graphics" / "textures" / "dispos" / (dr + ".bntx.zst");
-    if (fs::exists(p, ec)) {
+    if (rtex::exists((p).string())) {
       sDisposBake = std::make_unique<Model>();
       sDisposBake->file = "dispos/" + dr;
       addBntx(*sDisposBake, p);
@@ -10098,6 +12937,9 @@ void disposLoad(const std::string& room) {
     if (const auto is = s.find(b + 0x108); is != s.end() && !evtTablesOff) {
       d.initState = is->second;
     }
+    if (const auto on = s.find(b + 0xF8); on != s.end()) {
+      d.layerGroup = layerGroupOf(on->second);
+    }
     if (!st.clip.empty()) {
       d.initState = st.clip; // (the init script's ChangeAnime over the table's initial clip)
     }
@@ -10128,7 +12970,7 @@ void disposLoad(const std::string& room) {
   // a claimed house's contents: a record whose house string (+64, "<room>_<house>") names a record the room
   // claims ("Mobj_<room>_<house>") belongs to that house, and the GameCube's house drawn in its place has its own
   // (S_ie_01_naka: shelves, pots, barrels). Drawn as well they doubled inside and poked out through the GameCube's
-  // walls and roofs (the owner's gor_01: cans and sacks on a roof and a ledge). $TTYD_REMAKE_CLAIMGROUP=0 keeps them.
+  // walls and roofs (gor_01: cans and sacks on a roof and a ledge). $TTYD_REMAKE_CLAIMGROUP=0 keeps them.
   static const bool claimGroupOff = [] {
     const char* e = envGet("TTYD_REMAKE_CLAIMGROUP");
     return e != nullptr && e[0] == '0';
@@ -10190,6 +13032,11 @@ void disposLoad(const std::string& room) {
   }
   RLOG("placement: %s, %zu objects (%d scripted ones left to the GameCube, %d without a model)", room.c_str(),
        sDispos.size(), skipped, missing);
+  // their models read ahead on the reader threads (rtex::readAhead): read where first drawn (doorPair pairs them on
+  // the room's first draw), they were the game thread's disk waits behind the cover, up to 5.6 s on a busy PC (12-05)
+  for (const Dispos& d : sDispos) {
+    modelAhead(d.model);
+  }
 }
 
 // remake_3d_pc.c's part query, without marking the part drawn (it asks portRemake3dRoomSkip whether it is kept)
@@ -10485,6 +13332,7 @@ void sweepPair(Mtx room0, const char* tex) {
     int shown = 1;  // drawn when the room was paired (0: hidden or disabled then)
     bool toggled = false; // the room's scripts show or hide it (or a joint above it): remake_3d_parttoggles.inc
     bool alone = false;   // stays the GameCube's and pairs with nothing (the toggled-part rule below)
+    std::string tog;      // the joint the scripts show and hide it by (itself or a group above it), when toggled
   };
   // (las_29's S_kuro keeps pPlane2_q00767/768, flat dark sheets on the floor: as keep-list parts the cover takes them;
   // left drawn they fought the remake's floor for depth as the camera moved, a jagged dark wedge flipping every frame
@@ -10576,7 +13424,9 @@ void sweepPair(Mtx room0, const char* tex) {
     if (k.shown < 0) {
       continue;
     }
-    k.toggled = !toggleOff && (forced || partToggled(sRoomName.c_str(), name));
+    const char* togJoint = toggleOff ? nullptr : partToggledJoint(sRoomName.c_str(), name);
+    k.toggled = !toggleOff && (forced || togJoint != nullptr);
+    k.tog = togJoint != nullptr ? togJoint : (forced ? by : std::string());
     if (k.toggled && (forced || k.see != 0)) {
       k.alone = true;
       RLOG("keepsweep %s: %s stays the GameCube's (see-through, the scripts show and hide it: pairs with nothing)",
@@ -10666,7 +13516,28 @@ void sweepPair(Mtx room0, const char* tex) {
     }
   }
   // the toggled-part rule for a placed record: a part the scripts show and hide, under a quarter of the record's box
-  // by volume, is a lamp or a needle on it, not the thing itself; the record never takes it (see the rule above)
+  // by volume, is a lamp or a needle on it, not the thing itself; the record never takes it (see the rule above).
+  // What is measured is what the scripts toggle: the union of the kept parts under the same toggled joint, not the
+  // one piece. gor_01's gallows is S_dai (one toggled group of 23 small boards, gor_01.c dai_disp): every board was
+  // under a quarter of the gallows, so each stayed alone, the gallows followed nothing and drew where placed beside
+  // the GameCube's boards. Asked only of a record the part stands in or alike (the callers): asked first of every
+  // record, gor_01's kitchen lamp (#h6701e0de556e0a2e, far off in a house) made the gallows boards and the
+  // stall's ropes alone for the whole room. $TTYD_REMAKE_TOGGLEGROUP=0: the piece alone, as before
+  static const bool togGroupOff = envOff("TTYD_REMAKE_TOGGLEGROUP");
+  std::map<std::string, std::array<float, 6>> togBox; // (the toggled joint's kept parts: lo, hi)
+  if (!togGroupOff) {
+    for (const Kept& kp : kept) {
+      if (kp.tog.empty()) {
+        continue;
+      }
+      auto [it, fresh] = togBox.try_emplace(kp.tog, std::array<float, 6>{kp.lo[0], kp.lo[1], kp.lo[2], kp.hi[0],
+                                                                          kp.hi[1], kp.hi[2]});
+      for (int c = 0; c < 3 && !fresh; c++) {
+        it->second[size_t(c)] = std::fmin(it->second[size_t(c)], kp.lo[c]);
+        it->second[size_t(c) + 3] = std::fmax(it->second[size_t(c) + 3], kp.hi[c]);
+      }
+    }
+  }
   auto toggledAlone = [&](size_t k, const ClaimBox& cb, const Dispos& d) {
     Kept& kp = kept[k];
     if (kp.alone) {
@@ -10678,7 +13549,13 @@ void sweepPair(Mtx room0, const char* tex) {
     auto vol = [](const float* lo, const float* hi) {
       return double(hi[0] - lo[0] + 1.0f) * double(hi[1] - lo[1] + 1.0f) * double(hi[2] - lo[2] + 1.0f);
     };
-    if (vol(kp.lo, kp.hi) >= 0.25 * vol(cb.lo, cb.hi)) {
+    const float* glo = kp.lo;
+    const float* ghi = kp.hi;
+    if (const auto tb = togBox.find(kp.tog); tb != togBox.end()) {
+      glo = tb->second.data();
+      ghi = tb->second.data() + 3;
+    }
+    if (vol(glo, ghi) >= 0.25 * vol(cb.lo, cb.hi)) {
       return false;
     }
     kp.alone = true;
@@ -10973,7 +13850,7 @@ void sweepPair(Mtx room0, const char* tex) {
           }
           continue;
         }
-        if (kp.see != 0 || longest(kp.lo, kp.hi) > 400.0f || toggledAlone(k, cb, d)) {
+        if (kp.see != 0 || longest(kp.lo, kp.hi) > 400.0f || (togGroupOff && toggledAlone(k, cb, d))) {
           continue;
         }
         // a plain record (always shown in the remake) never takes a part hidden or disabled when the room loads:
@@ -10985,7 +13862,7 @@ void sweepPair(Mtx room0, const char* tex) {
         }
         const float dist = d.scripted ? alike(cb.lo, cb.hi, kp.lo, kp.hi, 0.5f, 2.0f)
                                       : alike(cb.lo, cb.hi, kp.lo, kp.hi, 0.25f, 1.5f);
-        if (dist >= 0.0f) {
+        if (dist >= 0.0f && (togGroupOff || !toggledAlone(k, cb, d))) {
           cands.push_back({dist, i, k});
         }
       }
@@ -11095,9 +13972,35 @@ void sweepPair(Mtx room0, const char* tex) {
       }
       if (parts[i].empty()) {
         if (d.swept || d.scripted) {
-          RLOG("keepsweep %s: %s %s follows no kept part (%s)", sRoomName.c_str(),
+          // (with where it stands and the kept part most inside its box, taken or not: what it might have followed)
+          std::string near = "none";
+          if (boxOk[i]) {
+            const ClaimBox& cb = boxes[i];
+            double bestIn = 0.0;
+            for (size_t k = 0; k < kept.size(); k++) {
+              const Kept& kp = kept[k];
+              double in = 1.0, all = 1.0;
+              for (int c = 0; c < 3; c++) {
+                in *= std::fmax(0.0f, std::fmin(kp.hi[c], cb.hi[c]) - std::fmax(kp.lo[c], cb.lo[c])) + 1.0f;
+                all *= kp.hi[c] - kp.lo[c] + 1.0f;
+              }
+              if (in / all > bestIn) {
+                bestIn = in / all;
+                char t[160];
+                std::snprintf(t, sizeof(t), "%s %.0f%% inside%s%s", kp.name.c_str(), 100.0 * bestIn,
+                              kp.alone ? ", alone" : "", taken[k] && !kp.alone ? ", taken" : "");
+                near = t;
+              }
+            }
+            char t[96];
+            std::snprintf(t, sizeof(t), "; at %.0f %.0f %.0f; nearest kept: ", 0.5f * (cb.lo[0] + cb.hi[0]),
+                          0.5f * (cb.lo[1] + cb.hi[1]), 0.5f * (cb.lo[2] + cb.hi[2]));
+            near = t + near;
+          }
+          RLOG("keepsweep %s: %s %s follows no kept part (%s%s)", sRoomName.c_str(),
                d.swept ? "claimed" : (d.evtOnly ? "hit-scripted" : "scripted"), d.record.c_str(),
-               d.swept || d.evtOnly ? "drawn where placed" : "left out, as the remake's own scripts show it");
+               d.swept || d.evtOnly ? "drawn where placed" : "left out, as the remake's own scripts show it",
+               near.c_str());
         }
         if (d.swept || d.evtOnly) {
           d.followed = true; // (drawn where placed: the claim stood for a GameCube part the room no longer keeps)
@@ -11143,6 +14046,7 @@ void sweepPair(Mtx room0, const char* tex) {
   struct RoomShape {
     int bone;
     float lo[3], hi[3];
+    bool drawn = true; // (false: a backdrop cover, a sky or a never-drawn shape: it covers nothing)
   };
   std::vector<RoomShape> shapes;
   const size_t nb = sRoomModel ? sRoomModel->bones.size() : 0;
@@ -11151,10 +14055,16 @@ void sweepPair(Mtx room0, const char* tex) {
       if (s.skin >= 2 || !s.bi.empty() || size_t(s.bone) >= sRoomWorld.size()) {
         continue;
       }
+      // (only what draws as the room covers a part: a backdrop cover (drawn far behind, black), a sky or a
+      // never-drawn shape covers nothing, as roomTris. gor_01's Cover4, the black under the remake's houses, took
+      // GameCube parts by box alone (the Thor playtest 3 sweep: gor_01 and gor_03 parts kept now, logged below).
+      // $TTYD_REMAKE_SWEEPCOVERS=1: counted, as before)
+      static const bool sweepCovers = envOn("TTYD_REMAKE_SWEEPCOVERS");
+      const Material& sm = sRoomModel->mats[size_t(s.mat)];
       Mtx w, pw;
       std::memcpy(w, sRoomWorld[size_t(s.bone)].data(), sizeof(Mtx));
       PSMTXConcat(room0, w, pw);
-      RoomShape rs{s.bone, {}, {}};
+      RoomShape rs{s.bone, {}, {}, sweepCovers || !(sm.noDraw || sm.sky || sm.cover)};
       worldBox(pw, s.lo, s.hi, rs.lo, rs.hi);
       shapes.push_back(rs);
     }
@@ -11459,14 +14369,21 @@ void sweepPair(Mtx room0, const char* tex) {
         continue;
       }
       const float pl = longest(kp.lo, kp.hi);
-      ClaimBox cb;
+      ClaimBox cb, cbAll; // (cbAll: with the undrawn shapes too, for the log of what they alone would have covered)
       for (const RoomShape& rs : shapes) {
         bool hidden = !shownAtRest(rs.bone);
         for (int h : sHideAlways) {
           hidden = hidden || boneUnder(*sRoomModel, rs.bone, h);
         }
         if (!hidden && longest(rs.lo, rs.hi) <= 3.0f * pl) {
-          cb.shapes.push_back({rs.lo[0], rs.lo[1], rs.lo[2], rs.hi[0], rs.hi[1], rs.hi[2]});
+          (rs.drawn ? cb : cbAll).shapes.push_back({rs.lo[0], rs.lo[1], rs.lo[2], rs.hi[0], rs.hi[1], rs.hi[2]});
+        }
+      }
+      if (!cbAll.shapes.empty() && (cb.shapes.empty() || shapeCover(cb, kp.lo, kp.hi, 0.6) < 0.6)) {
+        cbAll.shapes.insert(cbAll.shapes.end(), cb.shapes.begin(), cb.shapes.end());
+        if (shapeCover(cbAll, kp.lo, kp.hi, 0.6) >= 0.6) {
+          RLOG("keepsweep %s: %s kept (only a backdrop cover, sky or undrawn shape of the remake room lies over it)",
+               sRoomName.c_str(), kp.name.c_str());
         }
       }
       if (!cb.shapes.empty() && shapeCover(cb, kp.lo, kp.hi, 0.6) >= 0.6) {
@@ -12611,6 +15528,45 @@ bool doorGcHidden(size_t rec) {
   return any;
 }
 
+// a placed door whose every leaf follows a see-through GameCube door (DoorLeaf::see) standing shown at its rest: the
+// GameCube's near door, drawn faded for the camera. The remake lays such a door out of the camera's way (its
+// record's variant: tou_02's front door rests laid down, the end of its variant's move), so the record rests in that
+// end state while the GameCube's door stands still; once the scripts slide it (tou_02.c s_door_open/close, the
+// automatic doors as Mario comes and goes) the leaves stand and follow it again, faded. It stood in C1 at the
+// part's alpha: a pink see-through slab over the lobby's front half (its red and mirror leaves at 40%, lit past
+// white by the light pass; 11-30 tou_02). REMAKE_GAP(12.3): the remake's own stand and lay-down clips around the
+// slide are not played; ours switch at once. $TTYD_REMAKE_SEEDOOR_REST=0: C1, as before
+bool doorSeeRest(size_t rec) {
+  static const bool off = envOff("TTYD_REMAKE_SEEDOOR_REST");
+  if (off) {
+    return false;
+  }
+  bool any = false;
+  for (const DoorLeaf& l : sDoorLeaves) {
+    if (l.rec != rec) {
+      continue;
+    }
+    if (l.see == 0 || l.group || l.hinge) {
+      return false;
+    }
+    Mtx w, rest;
+    float lo[3], hi[3];
+    int see = 0;
+    if (quietPartRest(l.part.c_str(), w, rest, lo, hi, &see) <= 0) {
+      return false; // (hidden: doorGcHidden's case)
+    }
+    for (int r = 0; r < 3; r++) {
+      for (int c = 0; c < 4; c++) {
+        if (std::fabs(w[r][c] - rest[r][c]) > (c == 3 ? 0.5f : 0.02f)) {
+          return false; // (the scripts moved it)
+        }
+      }
+    }
+    any = true;
+  }
+  return any;
+}
+
 // A placed model's other-state bones, hidden at rest where it has no "C1" for restOverlays to rest in: {model's
 // file name, bone}; the bone and what hangs from it. gon_10's backdrop (light, dark, fade and side clips)
 // holds its night sheet on the same plane as its day sheet: both drew at rest
@@ -13181,7 +16137,7 @@ int restOverlaysBase(Model& m, const Anim*& idle, const std::string& record, con
     // showing every bone C1 hides (the bind pose's look); standing still, the bind pose
     const bool moving = idle == c1 && groupMoving();
     if (moving) {
-      static std::unordered_map<const Anim*, Anim> showAll;
+      auto& showAll = sShowAll;
       auto [it, made] = showAll.try_emplace(c1);
       if (made) {
         for (const auto& vb : c1->visBase) {
@@ -13501,13 +16457,192 @@ bool sRoomFadeLate = false;
 DrawOpts sRoomFadeOpts;
 Mtx sRoomFadePlace;
 
+// A house door's timings (the remake's house-door parameter table: one Default record and one per house, 0x60 bytes
+// each, frames unless noted), read once from the player's files; a house without a record of its own takes Default,
+// and without the file every house takes the Default values written here.
+// REMAKE_GAP(12.5): the table's file and symbol names and its name field (+0x00, the record's name, "<room>_<house>")
+// are our reading: the fields from +0x08 on are as known
+struct HouseDoorTimes {
+  int fastBg = 0, darken = 48, reveal = 8;  // +0x08 fast background fade, +0x0c darken, +0x10 reveal
+  int subWait = 0, subLen = 6;              // +0x14 / +0x18 open: sub-category switch
+  int lampWait = 0, lampLen = 6;            // +0x1c / +0x20 open: lamp fade
+  int bake1Wait = 0, bake1Len = 48;         // +0x24 / +0x28 open: bake step 1 (amount +0x2c)
+  float bake1Amount = 0.75f;
+  int bake2Wait = 0, bake2Len = 6;          // +0x30 / +0x34 open: bake step 2 (amount +0x38)
+  float bake2Amount = 0.0f;
+  int iblWait = 0;                          // +0x3c open: IBL switch
+  int closeSubWait = 14, closeSubLen = 8;   // +0x40 / +0x44
+  int closeLampWait = 14, closeLampLen = 8; // +0x48 / +0x4c
+  int closeBakeWait = 18, closeBakeLen = 12; // +0x50 / +0x54
+  int closeIblWait = 14;                    // +0x58
+};
+std::map<std::string, HouseDoorTimes> sHouseDoorTable;
+bool sHouseDoorRead = false;
+// (game thread) the table read once, at a remake room's load (portRemake3dRoomSet, behind its transition): read at
+// the first house door's fade, its file's decompression held that fade's frame
+void houseDoorTableRead() {
+  auto& table = sHouseDoorTable;
+  static const bool off = envOff("TTYD_REMAKE_HOUSEDOORTABLE"); // $TTYD_REMAKE_HOUSEDOORTABLE=0: Default for all
+  if (!sHouseDoorRead && !off && !root().empty()) {
+    sHouseDoorRead = true;
+    static const char* const kFile = "data/param/data_param_housedoor.elf.zst";
+    rtRemakeSetRoot(root().c_str());
+    RtElf* e = rtElfLoad(kFile);
+    rtRemakeSetRoot(nullptr);
+    const RtSym* s = nullptr;
+    for (int i = 0; e != nullptr && i < rtElfSymCount(e); i++) {
+      const RtSym* c = rtElfSymAt(e, i);
+      const char* first = c != nullptr && c->size >= 0x60 && c->size % 0x60 == 0 ? rtElfStr(e, c, 0) : nullptr;
+      if (first != nullptr && (s == nullptr || c->size > s->size)) {
+        s = c; // (the largest table of whole 0x60-byte records led by a name)
+      }
+    }
+    if (e != nullptr && rtElfCheckTable(kFile, s, 0x60, -1)) {
+      for (uint64_t r = 0; r + 0x60 <= s->size; r += 0x60) {
+        const char* name = rtElfStr(e, s, r);
+        if (name == nullptr) {
+          continue;
+        }
+        auto i32 = [&](uint64_t at) { return int(int32_t(rtElfU32(e, s, r + at))); };
+        HouseDoorTimes t;
+        t.fastBg = i32(0x08), t.darken = i32(0x0c), t.reveal = i32(0x10);
+        t.subWait = i32(0x14), t.subLen = i32(0x18), t.lampWait = i32(0x1c), t.lampLen = i32(0x20);
+        t.bake1Wait = i32(0x24), t.bake1Len = i32(0x28), t.bake1Amount = rtElfF32(e, s, r + 0x2c);
+        t.bake2Wait = i32(0x30), t.bake2Len = i32(0x34), t.bake2Amount = rtElfF32(e, s, r + 0x38);
+        t.iblWait = i32(0x3c), t.closeSubWait = i32(0x40), t.closeSubLen = i32(0x44);
+        t.closeLampWait = i32(0x48), t.closeLampLen = i32(0x4c), t.closeBakeWait = i32(0x50);
+        t.closeBakeLen = i32(0x54), t.closeIblWait = i32(0x58);
+        table[name] = t;
+      }
+      RLOG("house doors: %zu records (%s)", table.size(), table.count("Default") ? "Default among them" : "no Default");
+    } else {
+      RLOG("house doors: no table (%s): the Default timings for every house", kFile);
+    }
+    if (e != nullptr) {
+      rtElfFree(e);
+    }
+  }
+}
+const HouseDoorTimes& houseDoorTimes(const std::string& room, const std::string& house) {
+  static const HouseDoorTimes kDefault;
+  houseDoorTableRead(); // (read already at the room's load; here only if that found no folder yet)
+  const auto& table = sHouseDoorTable;
+  auto it = table.find(room + "_" + house);
+  if (it == table.end()) {
+    it = table.find("Default");
+  }
+  return it != table.end() ? it->second : kDefault;
+}
+
+// A building entry built its pipelines on the frames the door opened (a phone at 120 fps:
+// entering buildings dropped the frame rate a lot; one frame held a second): the house's inside shapes and
+// its furniture records, hidden until then, drew for the first time, and its front took the door's bake fade (the
+// blend stages of rmc::bakeBlendNext between 0 and 1). So the first time a house record (houseRecord) or one of its
+// own records is met in a room, it is drawn once more, unseen, in each of those states: every bone shown, at rest and
+// mid-fade, squeezed to a speck in front of the eye (nothing covers a pixel), which builds those pipelines, its
+// G-buffer meshes and maps and its fade maps there, while the room comes in behind its transition, as every other
+// first draw of the room does. $TTYD_REMAKE_HOUSEWARM=0: not
+// any: every record (the room's first frame, roomWarm below), not only the houses and theirs
+void houseWarm(Model& m, const Dispos& d, Mtx view, bool any = false) {
+  static const bool off = envOff("TTYD_REMAKE_HOUSEWARM");
+  if (off) {
+    return;
+  }
+  const bool house = !houseClaimOld() && houseRecord(d.record);
+  if (!any && (houseClaimOld() || (!house && (d.group.empty() || !houseRecord("Mobj_" + d.group))))) {
+    return;
+  }
+  static std::string warmRoom;
+  static std::set<std::string> warmed;
+  if (warmRoom != sRoomName) {
+    warmRoom = sRoomName;
+    warmed.clear();
+  }
+  if (!warmed.insert(d.record).second) {
+    return;
+  }
+  // the speck: a millionth of the model's size, 100 units in front of the eye (eye = -R^T t; ahead: -R's third row)
+  const float eye[3] = {-(view[0][0] * view[0][3] + view[1][0] * view[1][3] + view[2][0] * view[2][3]),
+                        -(view[0][1] * view[0][3] + view[1][1] * view[1][3] + view[2][1] * view[2][3]),
+                        -(view[0][2] * view[0][3] + view[1][2] * view[1][3] + view[2][2] * view[2][3])};
+  Mtx place;
+  PSMTXScale(place, 1e-6f, 1e-6f, 1e-6f);
+  place[0][3] = eye[0] - view[2][0] * 100.0f;
+  place[1][3] = eye[1] - view[2][1] * 100.0f;
+  place[2][3] = eye[2] - view[2][2] * 100.0f;
+  static Pose pose;
+  static std::vector<std::array<float, 12>> world;
+  poseEval(m, nullptr, 0.0f, pose, world);
+  pose.vis.assign(pose.vis.size(), true);
+  DrawOpts o;
+  o.lit = !envOn("TTYD_REMAKE_UNLIT");
+  o.cull = true;
+  o.object = true;
+  o.post = GXColor{0xFF, 0xFF, 0xFF, 0xFF};
+  sDrawVariant = d.variant;
+  sDrawRecord = d.record;
+  drawModel(m, pose, world, place, o, view);
+  bool blend = false;
+  for (const Material& mt : m.mats) {
+    blend = blend || mt.bakeBlendTex >= 0;
+  }
+  if (house && blend) {
+    o.bakeBlend = 0.5f; // (the door's fade, mid-way: the blend stages and the second maps)
+    drawModel(m, pose, world, place, o, view);
+  }
+  static int said = 0;
+  if (said < 40 && !any) {
+    said++;
+    RLOG("house warm %s %s: drawn unseen%s", sRoomName.c_str(), RK(d.record), house && blend ? ", and mid-fade" : "");
+  }
+}
+
+// A room change with the remake rooms on lagged for seconds after the room came in (on a desktop GPU and a phone;
+// the entry log: about 900 pipelines built, 200-650 textures decoded and 40-80 models read in a room's first 240
+// frames, each as its record first showed, through the fade-in and after): on the room's first drawn frame, still
+// behind the transition's black, every placed record that can show is read, and drawn once unseen as houseWarm does
+// (its models, textures, G-buffer meshes and maps and pipelines made then). The frame is long, the black holds that
+// much longer. Measured 11-30 it made no difference (room entries still built ~900 pipelines and read 40-80 models,
+// mostly characters and effects it cannot reach) and cost 1.6-8 s, so it is off: $TTYD_REMAKE_ROOMWARM=1 turns it on
+void roomWarm(const std::string& tex, Mtx view) {
+  static const bool off = !envOn("TTYD_REMAKE_ROOMWARM");
+  static std::string warmed;
+  if (off || warmed == sRoomName) {
+    return;
+  }
+  warmed = sRoomName;
+  const auto t0 = std::chrono::steady_clock::now();
+  int n = 0;
+  for (const Dispos& d : sDispos) {
+    if (d.stateHidden && !d.gcLed && groupFollowOf(sRoomName, d.record) == nullptr) {
+      continue; // (hidden by its room script's init and led by no GameCube part: never shows)
+    }
+    if (Model* m = modelFor(d.model, tex.c_str(), true); m != nullptr) {
+      houseWarm(*m, d, view, true);
+      n++;
+    }
+  }
+  RLOG("room warm %s: %d records read and drawn unseen (%.1f ms)", sRoomName.c_str(), n,
+       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+}
+#include "remake_roaddoor.inc" // the remake doors on the GameCube's roads, and the exits' test gate
+
 void disposDraw(Mtx room, Mtx room0, Mtx view) {
   if (sDoorState == 1 && doorPair(room0)) {
     sDoorState = 2;
   }
+  {
+    const std::string ar = sRoomName.substr(0, sRoomName.find('_'));
+    const std::string tx = "graphics/textures/common/" + ar + ";graphics/textures/gobj;graphics/textures/common/default";
+    roaddoor::tick(room0, tx.c_str());
+    exitclear::tick(room0, tx.c_str());
+    exitcut::tick(room0);
+    doorcheck::tick(room0, tx.c_str());
+  }
+  exitcut::draw(room, room0, view); // (the dark recesses where a GameCube road's way was cut out of the room)
   if (!sPlacedGate.empty()) {
     const auto it = sPartSeen.find(sPlacedGate);
-    if (it == sPartSeen.end() || it->second + 1 < sStatFrame) {
+    if (it == sPartSeen.end() || it->second + 1 < drawFrame()) {
       return; // the part that stands for the outside is hidden (a house's inside shows)
     }
   }
@@ -13548,6 +16683,7 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
       PSMTXMultVec(inv, &e, &eyeRoom);
     }
   }
+  roomWarm(tex, view);
   for (size_t di = 0; di < sDispos.size(); di++) {
     const Dispos& d = sDispos[di];
     if ((d.scripted || d.swept) && (sDoorState != 2 || !d.followed)) {
@@ -13555,6 +16691,9 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     }
     if (d.stateHidden && !d.gcLed && groupFollowOf(sRoomName, d.record) == nullptr) {
       continue; // (its room script's init hides it and no GameCube part leads it: recStateFor)
+    }
+    if (exitclear::hidden(di)) {
+      continue; // (across a GameCube road the GameCube has open: remake_roaddoor.inc)
     }
     // a record standing in a wall that gives way to the camera (kCamSide) hides with it: las_10's door arches and
     // their lamps (Mobj_ArchG_n, Mobj_LightPalaceTowerA_n) sit at each event wall's middle, and drew solid where the
@@ -13584,6 +16723,7 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     if (m == nullptr) {
       continue;
     }
+    houseWarm(*m, d, view);
     static Pose pose;
     static std::vector<std::array<float, 12>> world;
     float fr = 0;
@@ -13604,10 +16744,29 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
       }
     }
     bool gcOpened = false; // (variantState's end state: the game opened the door, its GameCube parts are hidden)
+    bool seeRest = false;  // (or its see-through GameCube door stands still: doorSeeRest)
     if (sRecPlay.find(d.record) == sRecPlay.end()) {
       if (const Anim* vs = variantState(*m, d.variant, d.record); vs != nullptr && sDoorState == 2 &&
                                                                    doorGcHidden(di)) {
         idle = vs, fr = 0, gcOpened = true; // (a still state: its pose, its pieces)
+      } else if (vs != nullptr && sDoorState == 2 && doorSeeRest(di)) {
+        idle = vs, fr = 0, gcOpened = seeRest = true; // (laid out of the camera's way, drawn as itself)
+        sDoorDrawn = sStatFrame;                      // (its GameCube door stays left out: the record stands for it)
+        // (held at the end of its move into that state, C1_<word>_C<n>: a still state may carry no keys of its own,
+        // as the houses' C2)
+        const std::string tail = "_" + vs->name;
+        for (const Anim& a : m->anims) {
+          if (a.frames > 0.0f && a.name.rfind("C1_", 0) == 0 && a.name.size() > tail.size() + 3 &&
+              a.name.compare(a.name.size() - tail.size(), std::string::npos, tail) == 0) {
+            idle = &a, fr = a.frames - 1.0f;
+            break;
+          }
+        }
+        static std::set<std::string> said;
+        if (said.insert(sRoomName + "/" + d.record).second) {
+          RLOG("seedoor rest %s %s: %s (its see-through GameCube door stands still)", sRoomName.c_str(),
+               RK(d.record), idle->name.c_str());
+        }
       }
     }
     // the house Mario is inside (houseInside): its front unfolds (its unfold clip from when he
@@ -13637,7 +16796,7 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     if (insideRule && !d.group.empty() && !rtNameEq("#hea1f25ff4bf99338", d.group.c_str()) && d.record != "Mobj_" + d.group &&
         houseRecord("Mobj_" + d.group)) {
       // (a house not drawn here at all leaves its records as they were)
-      if (const auto hs = houseShown.find(d.group); hs != houseShown.end() && hs->second + 1 < sStatFrame) {
+      if (const auto hs = houseShown.find(d.group); hs != houseShown.end() && hs->second + 1 < drawFrame()) {
         continue;
       }
     }
@@ -13683,7 +16842,7 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
       const bool shown = inHouse || folding || nearIt;
       unsigned& seen = houseShown.try_emplace(id, 0u).first->second;
       if (shown) {
-        seen = sStatFrame;
+        seen = drawFrame();
       }
       if (const Anim* vis = animNamed(*m, shown ? "#h414e0d6ac95b1988" : "#hafc8bcf4cc5ff0a5"); vis != nullptr) {
         for (const auto& vb : vis->visBase) {
@@ -13706,10 +16865,10 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     // inside an unfolding house, once the unfold has played out: the house and its records alone (houseOnlyAll)
     if (inHouse && unfoldDone && houseOnlyAll() && houseUnfoldMode() != 0 &&
         animNamed(*m, "#h952db32bd102b76e") != nullptr) {
-      if (sNoUnfoldIn == 0 || sNoUnfoldIn + 1 < sStatFrame) {
+      if (sNoUnfoldIn == 0 || sNoUnfoldIn + 1 < drawFrame()) {
         RLOG("house %s %s: unfolded, the room and the other objects left out", sRoomName.c_str(), RK(d.record));
       }
-      sNoUnfoldIn = sStatFrame;
+      sNoUnfoldIn = drawFrame();
       sNoUnfoldHouse = d.record.substr(5);
     }
     // a house that opens without unfolding (muj_01's shop and hotel): inside it, only its "Remain" group is drawn
@@ -13718,11 +16877,11 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     if (inHouse && houseUnfoldMode() != 0 && animNamed(*m, "#h952db32bd102b76e") == nullptr) {
       const int remain = boneIndex(*m, "Remain");
       if (remain >= 0) {
-        if (sNoUnfoldIn == 0 || sNoUnfoldIn + 1 < sStatFrame) {
+        if (sNoUnfoldIn == 0 || sNoUnfoldIn + 1 < drawFrame()) {
           RLOG("house %s %s: opened without unfolding, only Remain drawn; the room and other objects left out",
                sRoomName.c_str(), RK(d.record));
         }
-        sNoUnfoldIn = sStatFrame;
+        sNoUnfoldIn = drawFrame();
         sNoUnfoldHouse = d.record.rfind("Mobj_", 0) == 0 ? d.record.substr(5) : d.record;
         for (size_t b = 0; b < m->bones.size() && b < pose.vis.size(); b++) {
           if (!boneUnder(*m, int(b), remain) && !boneUnder(*m, remain, int(b))) {
@@ -13762,7 +16921,7 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     if (!sRecPlace.empty()) {
       if (const auto rp = sRecPlace.find(d.record); rp != sRecPlace.end()) {
         std::memcpy(rp->second.place.data(), place, sizeof(Mtx));
-        rp->second.frame = sStatFrame;
+        rp->second.frame = drawFrame();
         rp->second.drawn = true;
       }
     }
@@ -13810,7 +16969,39 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     sDrawVariant = d.variant;
     sDrawRecord = d.record;
     static std::vector<uint8_t> fade;
-    bool faded = sDoorState == 2 && doorFade(di, *m, fade);
+    bool faded = sDoorState == 2 && !seeRest && doorFade(di, *m, fade);
+    // a see-through door whose model has its own see-through state (a material clip that takes its boards to half
+    // opacity and leaves its frame solid: las_10's entrance, #h4e3c9e9cb61e80ae, which the remake's room script
+    // fades with the wall that gives way to the camera; no laid-out variant, so doorSeeRest has no state to rest it
+    // in) is drawn in that state instead of every leaf bone at the GameCube part's alpha: each faded bone takes the
+    // least opacity of the materials the clip moves on its shapes, solid where it moves none. It stood as a whole
+    // see-through slab over the entrance's foreground (11-30 las_10). REMAKE_GAP(12.3): the script's switch between
+    // that state and the solid one as the camera turns is not read; the GameCube part shown see-through stands for it
+    // ($TTYD_REMAKE_SEEDOOR_OWN=0: every leaf bone at the part's alpha, as before)
+    static const bool seeOwnOff = envOff("TTYD_REMAKE_SEEDOOR_OWN");
+    if (faded && !seeOwnOff && m->matAnim &&
+        rmat::matOpacityAt(m->matAnim.get(), "#h0b33eb6512ba0a7d", 0) >= 0.0f) {
+      std::vector<float> least(m->bones.size(), 1.0f);
+      for (const Shape& s : m->shapes) {
+        if (size_t(s.bone) < least.size()) {
+          least[size_t(s.bone)] = std::min(least[size_t(s.bone)],
+                                           std::max(0.0f, rmat::matOpacityAt(m->matAnim.get(), "#h0b33eb6512ba0a7d",
+                                                                             s.mat)));
+        }
+      }
+      faded = false;
+      for (size_t b = 0; b < fade.size() && b < least.size(); b++) {
+        if (fade[b] < 0xFF) {
+          fade[b] = least[b] < 0.999f ? uint8_t(std::clamp(least[b], 1.0f / 255.0f, 1.0f) * 255.0f + 0.5f) : 0xFF;
+          faded = faded || fade[b] < 0xFF;
+        }
+      }
+      static std::set<std::string> said;
+      if (said.insert(sRoomName + "/" + d.record).second) {
+        RLOG("seedoor own %s %s: its own see-through state (%s)", sRoomName.c_str(), RK(d.record),
+             faded ? "boards faded, frame solid" : "nothing it moves: solid");
+      }
+    }
     if (!faded) {
       fade.clear();
       // (a see-through arch while its clip has it under 1: translucentAlpha, DrawOpts::seeAlpha, taken in the post
@@ -13854,6 +17045,77 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
                                             d.record.compare(d.record.size() - std::strlen(nearSt) - 1,
                                                              std::string::npos, "_" + std::string(nearSt)) == 0) {
         o.post = GXColor{0xFF, 0xFF, 0xFF, sRoomTint.a};
+      }
+    }
+    // the house door's bake fade: as Mario goes into a house (the GameCube's door opened, the town blending to black:
+    // the house near him, or he inside it), the materials with the bake blend option on that house's model
+    // alone (not the town's) take the door table's fades (houseDoorTimes): each step, after its wait, moves the fade
+    // value a straight (no ease) from where it stands to its amount over its length, and param_0f = 1 - a. a starts
+    // at 1 (param_0f 0, the first map, as at rest); Default: step 1 to 0.75 over 48 frames, then step 2 to 0 over 6
+    // (the second map). Going out, after the close wait a returns to 1 over the close length, and the materials rest
+    // at 0 again. Before, a 60-frame stand-in from the second map down to the first.
+    // REMAKE_GAP(12.5): the steps count from the inside (the darken plus the reveal after the door opens; with fast
+    // fade off the door's own open animation is not waited for), step 2's wait from step 1's end, and the close from
+    // when Mario leaves the house; which of the house's models is "the door model" (its own model here).
+    // $TTYD_REMAKE_HOUSEBAKEFADE=0: no fade (each material's own mix)
+    static const bool houseBakeFade = !envOff("TTYD_REMAKE_HOUSEBAKEFADE");
+    if (houseBakeFade && houseRecord(d.record)) {
+      struct BakeFade {
+        bool atDoor = false;
+        unsigned open = 0, close = 0; // the frames the open and the close started (0 none)
+        float closeFrom = 1.0f;       // a when the close started
+      };
+      static std::string fadeRoom;
+      static std::unordered_map<std::string, BakeFade> fades; // by record
+      if (fadeRoom != sRoomName) {
+        fadeRoom = sRoomName;
+        fades.clear();
+      }
+      const char* nearSt = inHouse ? nullptr : houseNear();
+      const bool atDoor = inHouse || (nearSt != nullptr && d.record.size() > std::strlen(nearSt) + 1 &&
+                                      d.record.compare(d.record.size() - std::strlen(nearSt) - 1, std::string::npos,
+                                                       "_" + std::string(nearSt)) == 0);
+      const HouseDoorTimes& ht = houseDoorTimes(d.record.substr(5, 6), d.record.substr(12));
+      // a step: from `from` to `to` over len frames, `at` frames after it began (len <= 0 jumps)
+      auto step = [](float from, float to, float len, float at) {
+        return at <= 0.0f ? from : len <= 0.0f || at >= len ? to : from + (to - from) * (at / len);
+      };
+      auto openAt = [&](float at) { // a, `at` frames after the door opened
+        const float s1 = float(ht.darken + ht.reveal + ht.bake1Wait), s2 = s1 + float(ht.bake1Len + ht.bake2Wait);
+        const float a1 = step(1.0f, ht.bake1Amount, float(ht.bake1Len), at - s1);
+        return at < s2 ? a1 : step(a1, ht.bake2Amount, float(ht.bake2Len), at - s2);
+      };
+      auto [f, made] = fades.try_emplace(d.record);
+      BakeFade& bf = f->second;
+      if (made) {
+        bf.atDoor = atDoor;
+      } else if (atDoor != bf.atDoor) {
+        bf.atDoor = atDoor;
+        if (atDoor) {
+          bf.open = sStatFrame; // (going in: the open fades start)
+          bf.close = 0;
+          rperf::entryStart((sRoomName + " " + RK(d.record)).c_str()); // (the entry's frames: remake_perf.h)
+          RLOG("house bake fade %s %s: opens (to %.2f over %d frames, then %.2f over %d)", sRoomName.c_str(),
+               RK(d.record), ht.bake1Amount, ht.bake1Len, ht.bake2Amount, ht.bake2Len);
+        } else if (bf.open != 0u) {
+          bf.closeFrom = openAt(float(sStatFrame - bf.open));
+          bf.open = 0;
+          bf.close = sStatFrame; // (going out: back to the rest)
+          RLOG("house bake fade %s %s: closes (to 1 over %d frames after %d)", sRoomName.c_str(), RK(d.record),
+               ht.closeBakeLen, ht.closeBakeWait);
+        }
+      }
+      if (bf.open != 0u) {
+        o.bakeBlend = std::clamp(1.0f - openAt(float(sStatFrame - bf.open)), 0.0f, 1.0f);
+      } else if (bf.close != 0u) {
+        const float at = float(sStatFrame - bf.close) - float(ht.closeBakeWait);
+        if (ht.closeBakeLen > 0 && at < float(ht.closeBakeLen)) {
+          o.bakeBlend = std::clamp(1.0f - step(bf.closeFrom, 1.0f, float(ht.closeBakeLen), at), 0.0f, 1.0f);
+        } else {
+          bf.close = 0;
+          o.bakeBlend = 0.0f; // (the end of the effect: back to the first map)
+          RLOG("house bake fade %s %s: done", sRoomName.c_str(), RK(d.record));
+        }
       }
     }
     // the records of the house Mario is inside (its group, drawn with it: noUnfoldInside) take its light too: at the
@@ -13944,6 +17206,35 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     } else {
       drawModel(*m, pose, world, place, o, view);
     }
+    // the object's own lamps (Q32 2.1: its model's lamp file, on its Lct_ bones), where its bones stand this frame
+    {
+      const char* const named = rtNameOf(d.model.c_str());
+      std::string file = named;
+      file = file.substr(0, std::min(file.find('#'), file.find('@')));
+      rlamp::objectLamps(
+          d.record, (fs::path(root()) / file).string(),
+          [&](const std::string& name) {
+            for (size_t i = 0; i < m->bones.size() && i < world.size(); i++) {
+              if (m->bones[i].name == name) {
+                return int(i);
+              }
+            }
+            return -1;
+          },
+          [&](int i, float out[12]) {
+            if (i < 0 || size_t(i) >= world.size()) {
+              return false;
+            }
+            Mtx bw, w;
+            std::memcpy(bw, world[size_t(i)].data(), sizeof(bw));
+            PSMTXConcat(place, bw, w);
+            std::memcpy(out, w, sizeof(w));
+            return true;
+          },
+          // (a house's own lamps off while Mario is outside it: the house door's init plays "<door>_C2", a scene its
+          // lamp file lacks, so each lamp's sub-multiplier is the passed 0. $TTYD_REMAKE_HOUSELAMPSON=1: on)
+          houseRecord(d.record) && !inHouse && !envOn("TTYD_REMAKE_HOUSELAMPSON"));
+    }
     if (taudit::on()) {
       std::string vis;
       for (bool b : pose.vis) {
@@ -14005,14 +17296,116 @@ struct Tuft {
   int kind = 0; // into sTuftModels
   float pos[3]{};
   float yaw = 0, scale = 1;
+  float bend = 1.0f, bendW = 1.0f; // (a placed blade: its bend strength and the bent position's weight, Q37b)
+  int bank = -1; // a placed blade's sway bank, (its index & 3) | (phase % 4) x 4; -1 a box-fill tuft
+  bool hasRot = false; // a placed blade: its record's 3x3 (rows) in place of the turn about y
+  float rot[9]{};
 };
 std::vector<Tuft> sTufts;
 std::vector<std::pair<std::string, std::string>> sTuftModels; // model path, texture sets (modelFor each frame:
                                                              // a model is freed when no room asks for it)
 
+std::string sGrassRoom; // (the room the tufts were filled for: its influence map's own values, grassStep)
+
+// The room's placed blades (the batched grass): the room archive (map/field/<room>.bfres) embeds an ELF module,
+// <room>.grs, whose grass header starts with its version (3), then each table's count before its pointer:
+// points +0x04/+0x08, dispos +0x10/+0x18, emitter +0x20/+0x28, groups +0x30/+0x38. Group g (0x18 bytes: its id at
+// +0x00, #he58f0f636d269d6e's group number) points at +0x08 to its shape runs (count +0x10; a group may hold several);
+// each run (0x20 bytes) holds at +0x14 its number of points and at +0x18 a pointer to them, a point 0x50 bytes (0x40 in version 2): a 3x3 at +0x00
+// (the identity, or usu_00's ferns' half turn about y), the position at +0x24, then the variant, the sway phase and a size offset in
+// percent (+0x30, +0x34, +0x38, words). Group g draws the blade model Gobj_GrassA<g+1>. The room's own GrassDispos_*
+// boxes are the groups' authoring areas only, never drawn. Returns false when the room has no such module
+struct GrsPoint {
+  int group = 0; // the group entry's own id (+0x00): #he58f0f636d269d6e's group number
+  float rot[9]{1, 0, 0, 0, 1, 0, 0, 0, 1}; // the record's 3x3 (rows)
+  float pos[3]{};
+  uint32_t variant = 0, phase = 0, percent = 0;
+};
+bool grsLoad(const std::string& room, std::vector<GrsPoint>& out) {
+  out.clear();
+  // the room's archive as its mesh's load just read it (sRoomModel->raw, kept with the model), else read here: read
+  // again it was a second copy of the room's whole archive (46 to 59 MB unpacked: gor_03, gor_04) on top of the
+  // first, and up to 1.2 s of the game thread, at every room load (12-05)
+  std::vector<uint8_t> own;
+  const bool loaded = sRoomModel && sRoomModel->file == room + ".bfres.zst" && !sRoomModel->raw.empty();
+  if (!loaded && !rtex::readFile((fs::path(root()) / "map" / "field" / (room + ".bfres.zst")).string(), own)) {
+    return false;
+  }
+  const std::vector<uint8_t>& raw = loaded ? sRoomModel->raw : own;
+  for (size_t at = 0; at + 64 <= raw.size(); at++) {
+    if (raw[at] != 0x7F || raw[at + 1] != 'E' || raw[at + 2] != 'L' || raw[at + 3] != 'F' || raw[at + 4] != 2) {
+      continue;
+    }
+    const Rd h{raw.data() + at, raw.size() - at};
+    const uint64_t end = h.u64(0x28) + uint64_t(h.u16(0x3A)) * h.u16(0x3C);
+    if (end <= 64 || end > raw.size() - at) {
+      continue;
+    }
+    const std::vector<uint8_t> elf(raw.begin() + std::ptrdiff_t(at), raw.begin() + std::ptrdiff_t(at + end));
+    std::map<std::string, ElfSym> syms;
+    std::map<uint64_t, uint64_t> rel;
+    if (!elfSyms(elf, syms, &rel)) {
+      continue;
+    }
+    const ElfSym* data = nullptr;
+    for (const auto& [name, s] : syms) {
+      const std::string tail = "3fld4data4dataE";
+      if (name.size() >= tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0) {
+        data = &s;
+      }
+    }
+    if (data == nullptr) {
+      continue;
+    }
+    const Rd r{elf.data(), elf.size()};
+    auto ptr = [&](uint64_t slot) {
+      const auto it = rel.find(slot);
+      return it != rel.end() ? it->second : uint64_t(0);
+    };
+    const uint32_t version = r.u32(data->off);
+    const uint64_t groups = ptr(data->off + 0x38);
+    const uint32_t ngroups = r.u32(data->off + 0x30); // (the count before the group pointer)
+    const uint64_t stride = version == 2 ? 0x40 : 0x50;
+    if (groups == 0 || ngroups > 15) {
+      RLOG("grass: %s.grs version %u, %u groups: not read", room.c_str(), version, ngroups);
+      return false;
+    }
+    for (uint32_t g = 0; g < ngroups; g++) {
+      const uint64_t ge = groups + uint64_t(g) * 0x18, shapes = ptr(ge + 0x08);
+      const uint32_t nshapes = r.u32(ge + 0x10);
+      for (uint32_t k = 0; shapes != 0 && k < nshapes && k < 64; k++) {
+        const uint64_t se = shapes + uint64_t(k) * 0x20, pts = ptr(se + 0x18);
+        const uint32_t npts = r.u32(se + 0x14);
+        for (uint32_t i = 0; pts != 0 && i < npts && i < 4096; i++) {
+          const uint64_t p = pts + uint64_t(i) * stride;
+          if (!r.ok(p, size_t(stride))) {
+            break;
+          }
+          GrsPoint gp;
+          gp.group = int(r.u32(ge));
+          for (int c = 0; c < 9; c++) {
+            gp.rot[c] = r.f32(p + uint64_t(c) * 4);
+          }
+          for (int c = 0; c < 3; c++) {
+            gp.pos[c] = r.f32(p + 0x24 + uint64_t(c) * 4);
+          }
+          gp.variant = r.u32(p + 0x30);
+          gp.phase = r.u32(p + 0x34);
+          gp.percent = r.u32(p + 0x38);
+          out.push_back(gp);
+        }
+      }
+    }
+    RLOG("grass: %s.grs version %u, %u groups, %zu blades", room.c_str(), version, ngroups, out.size());
+    return true;
+  }
+  return false;
+}
+
 void grassLoad(const std::string& room) {
   sTufts.clear();
   sTuftModels.clear();
+  sGrassRoom = room;
   if (!sRoomModel) {
     return;
   }
@@ -14022,6 +17415,96 @@ void grassLoad(const std::string& room) {
     std::sscanf(e, "%f %f", &spacing, &cap);
   }
   if (!(spacing > 0.5f) || cap < 1.0f) {
+    return;
+  }
+  // the room's placed blades (grsLoad), when it has them: every record drawn as it stands, no fill. Group g's model:
+  // the room's #he58f0f636d269d6e lists the group models in group order (nok_00: #h6f9f01783e723114..A7, group 0..6), else
+  // Gobj_GrassA<g+1>. Drawn at its bind-pose size times the record's 3x3 (Q37b: no scale; A3..A6 stand 2.33). The
+  // model's GobjRotationFlag (100% A1 and A2, 150% A3 to A7) less the record's percent, clamped at 0, is the bend
+  // strength: it multiplies the influence-map bend angle only. $TTYD_REMAKE_GRS=0: the box fill below, as before;
+  // $TTYD_REMAKE_GRASSSCALE=1: drawn at that value as a scale, as before Q37b
+  static const bool grsOff = envOff("TTYD_REMAKE_GRS");
+  if (std::vector<GrsPoint> pts; !grsOff && grsLoad(room, pts) && !pts.empty()) {
+    const std::string& rt = root();
+    const std::string area = room.substr(0, room.find('_'));
+    std::map<int, std::string> res; // group number -> model name, from #he58f0f636d269d6e's records {map, model, group}
+    {
+      std::vector<uint8_t> raw;
+      std::map<std::string, ElfSym> syms;
+      if (rtex::readFile((fs::path(rt) / "data" / "map" / room / "data_GobjRes.elf.zst").string(), raw) &&
+          elfSyms(raw, syms)) {
+        const Rd rr{raw.data(), raw.size()};
+        for (const auto& [name, s] : syms) {
+          for (const auto& [o, str] : s.strs) {
+            if (str.rfind("Gobj_", 0) == 0) {
+              res[int(rr.u32(s.off + o + 8))] = str; // (0x18 a record: map +0x00, model +0x08, group +0x10)
+            }
+          }
+        }
+      }
+    }
+    // (each group and variant its own model: the variant picks the albedo arrays' layer, Q36d; "%L<n>", modelFor.
+    // $TTYD_REMAKE_GRASSLAYER=0: layer 0 for every variant, as before)
+    static const bool layerOff = envOff("TTYD_REMAKE_GRASSLAYER");
+    std::map<int, int> groupKind; // group number x 256 + variant -> into sTuftModels (-1: no model)
+    std::map<int, float> groupScale, groupW;
+    static const bool asScale = envOn("TTYD_REMAKE_GRASSSCALE");
+    for (const GrsPoint& p : pts) {
+      const int variant = layerOff ? 0 : int(std::min<uint32_t>(p.variant, 255));
+      const int gk = p.group * 256 + variant;
+      if (groupKind.count(gk) == 0) {
+        const int g = p.group;
+        const auto rit = res.find(g);
+        const std::string model = rit != res.end() ? rit->second : "Gobj_GrassA" + std::to_string(g + 1);
+        std::string path;
+        for (const std::string dir : {"gobj/" + area + "/", std::string("gobj/Common/"), std::string("gobj/common/")}) {
+          std::error_code ec;
+          if (path.empty() && rtex::exists((fs::path(rt) / (dir + model + ".bfres.zst")).string())) {
+            path = dir + model;
+          }
+        }
+        int kind = -1;
+        float scale = 1.0f, w = 1.0f;
+        int bmBehavior = -1;
+        if (!path.empty()) {
+          const std::string tex = path + ";" + path + ";graphics/textures/common/" + area +
+                                  ";graphics/textures/common/default";
+          const std::string mp = variant > 0 ? path + "%L" + std::to_string(variant) : path;
+          if (Model* bm = modelFor(mp, tex.c_str(), true); bm != nullptr) {
+            kind = int(sTuftModels.size());
+            sTuftModels.emplace_back(mp, tex);
+            scale = bm->gobjScale;
+            bmBehavior = bm->gobjBehavior;
+            if ((bm->gobjBehavior & 2) != 0) {
+              w = bm->gobjRed; // (the bend weighted by vertex red, Q37b 4: A3..A7 0.702, A6 1.0)
+            }
+            // REMAKE_GAP(Q37b 4): A1 / A2 blend by y / 0.2 clamped per vertex; ours bends the whole blade (w 1)
+          }
+        }
+        RLOG("grass: group %d %s variant %d: %s, bend %.2f, weight %.3f (behavior %d)", g, model.c_str(), variant,
+             kind < 0 ? "no model" : "drawn", scale, w, bmBehavior);
+        groupKind[gk] = kind;
+        groupScale[g] = scale;
+        groupW[g] = w;
+      }
+      const int kind = groupKind[gk];
+      if (kind < 0) {
+        continue;
+      }
+      Tuft t;
+      t.kind = kind;
+      std::copy(p.pos, p.pos + 3, t.pos);
+      t.hasRot = true;
+      std::copy(p.rot, p.rot + 9, t.rot);
+      const float strength = std::max(0.0f, groupScale[p.group] - float(p.percent) / 100.0f);
+      t.scale = asScale ? strength : 1.0f;
+      t.bend = asScale ? 1.0f : strength;
+      t.bendW = asScale ? 1.0f : groupW[p.group];
+      t.bank = int(sTufts.size() & 3) | int(p.phase % 4) * 4;
+      sTufts.push_back(t);
+    }
+    RLOG("grass: %s, %zu placed blades in %zu groups (%zu named by table)", room.c_str(), sTufts.size(),
+         groupKind.size(), res.size());
     return;
   }
   Model& rm = *sRoomModel;
@@ -14123,6 +17606,12 @@ void grassLoad(const std::string& room) {
     return float(seed & 0xFFFFFF) / float(0x1000000);
   };
   int boxes = 0;
+  struct GrassBox {
+    int firstKind = 0, kinds = 1;
+    bool tall = false;
+    float lo[3]{}, hi[3]{};
+  };
+  std::vector<GrassBox> gboxes; // (each kind's box in the room's units, filled below)
   for (const Shape& s : rm.shapes) {
     if (!rtNameEq("#h14d1815f3662d05b", rm.mats[size_t(s.mat)].name.c_str()) || s.name.rfind("GrassDispos_", 0) != 0) {
       continue;
@@ -14134,7 +17623,7 @@ void grassLoad(const std::string& room) {
     for (std::string k = kind; path.empty() && !k.empty();) {
       for (const std::string dir : {"gobj/" + area + "/", std::string("gobj/Common/"), std::string("gobj/common/")}) {
         std::error_code ec;
-        if (path.empty() && fs::exists(fs::path(rt) / (dir + "Gobj_" + k + ".bfres.zst"), ec)) {
+        if (path.empty() && rtex::exists((fs::path(rt) / (dir + "Gobj_" + k + ".bfres.zst")).string())) {
           path = dir + "Gobj_" + k;
           kind = k;
         }
@@ -14214,21 +17703,65 @@ void grassLoad(const std::string& room) {
     // the tall kinds (A3-A7, wheat: 2.3 units, Mario's height) as sparse accents among the short ones, and
     // smaller: every kind's box covers the same meadow, so an even fill drew a field of tall clumps (a guess until
     // the remake's own placement is found)
-    const bool tall = m->bbMax[1] - m->bbMin[1] > 1.5f;
-    const float sp = tall ? spacing * 2.0f : spacing;
-    for (float x = lo[0] + sp * 0.5f; x < hi[0]; x += sp) {
-      for (float z = lo[2] + sp * 0.5f; z < hi[2]; z += sp) {
-        Tuft t;
-        t.kind = firstKind + int(rnd() * float(paths.size())) % int(paths.size());
-        t.pos[0] = x + (rnd() - 0.5f) * sp;
-        t.pos[2] = z + (rnd() - 0.5f) * sp;
-        bool grass = false;
-        if (!floorAt(t.pos[0], t.pos[2], lo[1] - 1.0f, hi[1] + 1.0f, t.pos[1], grass) || !grass) {
+    GrassBox gb;
+    gb.firstKind = firstKind;
+    gb.kinds = int(paths.size());
+    gb.tall = m->bbMax[1] - m->bbMin[1] > 1.5f;
+    std::copy(lo, lo + 3, gb.lo);
+    std::copy(hi, hi + 3, gb.hi);
+    gboxes.push_back(gb);
+  }
+  // the fill: the kinds' boxes overlap (usu_00's five kinds share one meadow, gor_01's six, win_00's four), and a
+  // grid in each box stacked one meadow per kind (five times usu_00's tufts). One jittered grid over them all
+  // instead, each point taking one of the boxes that hold it (a tall kind kept one time in four: its sparser grid
+  // as before). $TTYD_REMAKE_GRASSSTACK=1: a grid in every box, the old way
+  static const bool stack = envOn("TTYD_REMAKE_GRASSSTACK");
+  auto plant = [&](const GrassBox& b, float x, float z, float sp) {
+    Tuft t;
+    t.kind = b.firstKind + int(rnd() * float(b.kinds)) % b.kinds;
+    t.pos[0] = x + (rnd() - 0.5f) * sp;
+    t.pos[2] = z + (rnd() - 0.5f) * sp;
+    bool grass = false;
+    if (!floorAt(t.pos[0], t.pos[2], b.lo[1] - 1.0f, b.hi[1] + 1.0f, t.pos[1], grass) || !grass) {
+      return;
+    }
+    t.yaw = rnd() * 6.2831853f;
+    t.scale = b.tall ? 0.5f + rnd() * 0.3f : 0.8f + rnd() * 0.4f;
+    sTufts.push_back(t);
+  };
+  if (stack) {
+    for (const GrassBox& b : gboxes) {
+      const float sp = b.tall ? spacing * 2.0f : spacing;
+      for (float x = b.lo[0] + sp * 0.5f; x < b.hi[0]; x += sp) {
+        for (float z = b.lo[2] + sp * 0.5f; z < b.hi[2]; z += sp) {
+          plant(b, x, z, sp);
+        }
+      }
+    }
+  } else if (!gboxes.empty()) {
+    float ulo[2] = {1e30f, 1e30f}, uhi[2] = {-1e30f, -1e30f};
+    for (const GrassBox& b : gboxes) {
+      ulo[0] = std::min(ulo[0], b.lo[0]), ulo[1] = std::min(ulo[1], b.lo[2]);
+      uhi[0] = std::max(uhi[0], b.hi[0]), uhi[1] = std::max(uhi[1], b.hi[2]);
+    }
+    std::vector<size_t> in;
+    for (float x = ulo[0] + spacing * 0.5f; x < uhi[0]; x += spacing) {
+      for (float z = ulo[1] + spacing * 0.5f; z < uhi[1]; z += spacing) {
+        in.clear();
+        for (size_t i = 0; i < gboxes.size(); i++) {
+          const GrassBox& b = gboxes[i];
+          if (x >= b.lo[0] && x < b.hi[0] && z >= b.lo[2] && z < b.hi[2]) {
+            in.push_back(i);
+          }
+        }
+        if (in.empty()) {
           continue;
         }
-        t.yaw = rnd() * 6.2831853f;
-        t.scale = tall ? 0.5f + rnd() * 0.3f : 0.8f + rnd() * 0.4f;
-        sTufts.push_back(t);
+        const GrassBox& b = gboxes[in[size_t(rnd() * float(in.size())) % in.size()]];
+        if (b.tall && rnd() >= 0.25f) {
+          continue;
+        }
+        plant(b, x, z, spacing);
       }
     }
   }
@@ -14246,20 +17779,200 @@ void grassLoad(const std::string& room) {
   }
 }
 
-void grassDraw(Mtx room, Mtx view) {
-  if (sTufts.empty()) {
+// The grass's influence map (12.7): 256 x 256 texels, 2 a remake unit (a 128-unit window centred on the player, moved
+// with him a texel at a time and its content shifted by his move), each frame first multiplied by the fill (red and
+// green 0.9, blue 0.7; alpha kept), then each influencer stamped in: a disc where f = clamp(1 - distance / radius),
+// red and green f x the unit way out from its centre, blue f x sqrt 2 (the stamps add), alpha its height. A tuft
+// reads red and green at its foot, halves each and keeps it within +-0.5, and leans by 1.0053 rad x that length
+// about the level axis across the push, its tips away from the centre (a lone stamp: about 0.5 rad at the middle,
+// nothing at the rim), only while its height is within the window (1.25) of the stamped height. win_05 fills by
+// 0.7 / 0.7, tou_07 by 0.7 / 0.7 with a window of 0.3. REMAKE_GAP(12.7): the influencers are Mario alone (the
+// remake's are its characters' bones with their own radius; ours 1 unit); a whole tuft leans (the remake bends each
+// blade in its shader); blue's shape term, the crush (the 480-frame wait and its clips) and the clear at an event's
+// start are not drawn; the two rooms' fills are written here, not read. $TTYD_REMAKE_GRASSBEND=0: no lean
+struct GrassMap {
+  static constexpr int kN = 256; // (a power of two: the ring's wrap is a mask)
+  // kN x kN x 4 (red, green, blue, alpha), a ring over the room's texels (2 a unit): world texel (gx, gz) at slot
+  // (gx & (kN - 1), gz & (kN - 1)) while it is inside the window. The fill is never run over the whole map: each
+  // texel keeps the clock it was last brought to (at), and its red, green and blue are the fill's powers of the
+  // clocks since (texelNow), so a frame touches only the stamp's few texels and the rows the window moved over
+  std::vector<float> px;
+  std::vector<uint32_t> at; // kN x kN: the clock each texel's values are at
+  int cx = 0, cz = 0;       // the window's centre, in texels
+  std::string room;
+  unsigned frame = 0;
+  uint32_t clock = 0; // (the fill's frames so far: at most 8 a step, as before)
+  float fillRg = 0.9f, fillB = 0.7f, window = 1.25f;
+};
+GrassMap sGrassMap;
+
+// slot of world texel (gx, gz) in the ring
+size_t grassSlot(int gx, int gz) {
+  constexpr int m = GrassMap::kN - 1;
+  return size_t(gz & m) * size_t(GrassMap::kN) + size_t(gx & m);
+}
+// a texel's values brought to the clock now (the fill for the frames since it was last touched)
+void grassTexelNow(GrassMap& g, size_t slot) {
+  const uint32_t age = g.clock - g.at[slot];
+  if (age != 0) {
+    float* q = &g.px[slot * 4];
+    const float frg = std::pow(g.fillRg, float(age)), fb = std::pow(g.fillB, float(age));
+    q[0] *= frg, q[1] *= frg, q[2] *= fb;
+    g.at[slot] = g.clock;
+  }
+}
+void grassTexelClear(GrassMap& g, size_t slot) {
+  std::fill_n(&g.px[slot * 4], 4, 0.0f);
+  g.at[slot] = g.clock;
+}
+
+void grassStep() {
+  static const bool off = envOff("TTYD_REMAKE_GRASSBEND");
+  GrassMap& g = sGrassMap;
+  if (off || !sToRemakeOk) {
+    g.px.clear();
+    g.at.clear();
     return;
   }
+  constexpr int n = GrassMap::kN;
+  Vec at{sMarioAt[0], sMarioAt[1], sMarioAt[2]}, p;
+  PSMTXMultVec(sToRemake, &at, &p);
+  const int cx = int(std::lround(p.x * 2.0f)), cz = int(std::lround(p.z * 2.0f));
+  if (g.room != sGrassRoom || g.px.empty()) {
+    g = GrassMap{};
+    g.room = sGrassRoom;
+    g.px.assign(size_t(n) * n * 4, 0.0f); // (once a room)
+    g.at.assign(size_t(n) * n, 0u);
+    g.cx = cx, g.cz = cz;
+    g.frame = sStatFrame;
+    if (g.room == "win_05") {
+      g.fillRg = g.fillB = 0.7f;
+    } else if (g.room == "tou_07") {
+      g.fillRg = g.fillB = 0.7f, g.window = 0.3f;
+    }
+  }
+  const int frames = int(std::min<unsigned>(sStatFrame - g.frame, 8u));
+  if (frames <= 0) {
+    return;
+  }
+  g.frame = sStatFrame;
+  g.clock += uint32_t(frames); // (the fill, once a frame: taken by each texel when next touched)
+  // the window follows the player: the ring's texels the window moved onto start empty (no copy, no allocation)
+  const int dx = cx - g.cx, dz = cz - g.cz;
+  if (dx != 0 || dz != 0) {
+    if (std::abs(dx) >= n || std::abs(dz) >= n) {
+      std::fill(g.px.begin(), g.px.end(), 0.0f);
+      std::fill(g.at.begin(), g.at.end(), g.clock);
+    } else {
+      // the columns entering (on the new window's rows: every ring row), then the rows entering
+      const int c0 = dx > 0 ? g.cx + n / 2 : cx - n / 2, c1 = dx > 0 ? cx + n / 2 : g.cx - n / 2;
+      for (int gx = c0; gx < c1; gx++) {
+        for (int r = 0; r < n; r++) {
+          grassTexelClear(g, grassSlot(gx, r));
+        }
+      }
+      const int r0 = dz > 0 ? g.cz + n / 2 : cz - n / 2, r1 = dz > 0 ? cz + n / 2 : g.cz - n / 2;
+      for (int gz = r0; gz < r1; gz++) {
+        for (int c = 0; c < n; c++) {
+          grassTexelClear(g, grassSlot(c, gz));
+        }
+      }
+    }
+    g.cx = cx, g.cz = cz;
+  }
+  // the stamp (Mario's disc at his feet)
+  const float radius = 1.0f, h = p.y;
+  const float ox = p.x * 2.0f - float(cx) + float(n / 2), oz = p.z * 2.0f - float(cz) + float(n / 2);
+  const int rt = int(std::ceil(radius * 2.0f));
+  for (int z = int(oz) - rt; z <= int(oz) + rt + 1; z++) {
+    for (int x = int(ox) - rt; x <= int(ox) + rt + 1; x++) {
+      if (x < 0 || z < 0 || x >= n || z >= n) {
+        continue;
+      }
+      const float ux = (float(x) + 0.5f - ox) * 0.5f, uz = (float(z) + 0.5f - oz) * 0.5f; // (units from the centre)
+      const float d = std::sqrt(ux * ux + uz * uz);
+      const float f = std::clamp(1.0f - d / radius, 0.0f, 1.0f);
+      if (f <= 0.0f) {
+        continue;
+      }
+      const size_t slot = grassSlot(cx - n / 2 + x, cz - n / 2 + z);
+      grassTexelNow(g, slot);
+      float* q = &g.px[slot * 4];
+      if (d > 1e-4f) {
+        q[0] += f * ux / d, q[1] += f * uz / d;
+      }
+      q[2] += f * 1.41421356f;
+      q[3] = h;
+    }
+  }
+}
+
+// a tuft's lean at its foot (room units): the axis and angle (false: none)
+bool grassLean(const float pos[3], Vec& axis, float& angle) {
+  const GrassMap& g = sGrassMap;
+  if (g.px.empty()) {
+    return false;
+  }
+  constexpr int n = GrassMap::kN;
+  const int x = int(std::floor(pos[0] * 2.0f - float(g.cx) + float(n / 2)));
+  const int z = int(std::floor(pos[2] * 2.0f - float(g.cz) + float(n / 2)));
+  if (x < 0 || z < 0 || x >= n || z >= n) {
+    return false;
+  }
+  const size_t slot = grassSlot(g.cx - n / 2 + x, g.cz - n / 2 + z);
+  const float* q = &g.px[slot * 4];
+  if (std::fabs(pos[1] - q[3]) > g.window) {
+    return false;
+  }
+  // (the fill since the texel was last touched: grassTexelNow without the write)
+  const float frg = std::pow(g.fillRg, float(g.clock - g.at[slot]));
+  const float vx = std::clamp(q[0] * frg * 0.5f, -0.5f, 0.5f), vz = std::clamp(q[1] * frg * 0.5f, -0.5f, 0.5f);
+  const float l = std::sqrt(vx * vx + vz * vz);
+  if (l < 1e-4f) {
+    return false;
+  }
+  angle = 1.0053f * l;
+  axis = Vec{vz / l, 0.0f, -vx / l}; // (up x the push: the tips go along the push)
+  return true;
+}
+
+void grassDraw(Mtx room, Mtx view) {
+  // (all grass hidden while Mario is inside a house: the house-door interior mode turns the grass's draw off and back
+  // on as he comes out)
+  if (sTufts.empty() || houseInside() != nullptr) {
+    return;
+  }
+  grassStep();
   // one pose a model a frame (their idle sway together)
   static std::vector<std::pair<Pose, std::vector<std::array<float, 12>>>> poses;
   std::vector<Model*> models(sTuftModels.size());
   poses.resize(sTuftModels.size());
+  // a placed blade's C1 sway: 4 sets 16 frames apart, each blade on set (phase % 4) and (its index & 3) frames
+  // behind it (bank (index & 3) | (phase % 4) x 4: 16 poses a model)
+  static std::vector<std::pair<Pose, std::vector<std::array<float, 12>>>> bankPoses;
+  bankPoses.resize(sTuftModels.size() * 16);
+  std::vector<uint8_t> bankUsed(sTuftModels.size() * 16, 0);
+  for (const Tuft& t : sTufts) {
+    if (t.bank >= 0) {
+      bankUsed[size_t(t.kind) * 16 + size_t(t.bank & 15)] = 1;
+    }
+  }
   for (size_t k = 0; k < sTuftModels.size(); k++) {
     models[k] = modelFor(sTuftModels[k].first, sTuftModels[k].second.c_str(), true);
     if (models[k] != nullptr) {
       float fr = 0;
       const Anim* idle = idleAnim(*models[k], fr);
       poseEval(*models[k], idle, fr, poses[k].first, poses[k].second);
+      for (int b = 0; b < 16; b++) {
+        if (bankUsed[k * 16 + size_t(b)] == 0) {
+          continue;
+        }
+        float bf = fr;
+        if (idle != nullptr) {
+          bf = std::fmod(fr - 16.0f * float(b >> 2) - float(b & 3) + 4.0f * idle->frames, idle->frames);
+        }
+        poseEval(*models[k], idle, bf, bankPoses[k * 16 + size_t(b)].first, bankPoses[k * 16 + size_t(b)].second);
+      }
     }
   }
   DrawOpts o;
@@ -14276,17 +17989,64 @@ void grassDraw(Mtx room, Mtx view) {
     const float s3[3] = {t.scale, t.scale, t.scale}, r3[3] = {0, t.yaw, 0};
     Mtx local, place;
     eulerMtx(s3, r3, t.pos, local);
+    if (t.hasRot) {
+      // (a placed blade: its record's 3x3 (the identity, or a half turn about y: usu_00's R180 ferns), the scale,
+      // its position)
+      for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+          local[i][j] = t.rot[i * 3 + j] * t.scale;
+        }
+        local[i][3] = t.pos[i];
+      }
+    }
+    Vec axis;
+    float angle = 0.0f;
+    if (grassLean(t.pos, axis, angle) && t.bend > 0.0f) {
+      // (leaned about its foot: the angle x the bend strength; the bent and unbent positions mixed by the weight)
+      Mtx lean, leaned;
+      PSMTXRotAxisRad(lean, &axis, angle * t.bend);
+      for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+          lean[i][j] = t.bendW * lean[i][j] + (1.0f - t.bendW) * (i == j ? 1.0f : 0.0f);
+        }
+      }
+      for (int i = 0; i < 3; i++) {
+        lean[i][3] = t.pos[i] - (lean[i][0] * t.pos[0] + lean[i][1] * t.pos[1] + lean[i][2] * t.pos[2]);
+      }
+      PSMTXConcat(lean, local, leaned);
+      PSMTXCopy(leaned, local);
+    }
     PSMTXConcat(room, local, place);
-    drawModel(*m, poses[size_t(t.kind)].first, poses[size_t(t.kind)].second, place, o, view);
+    const auto& ps = t.bank >= 0 ? bankPoses[size_t(t.kind) * 16 + size_t(t.bank & 15)] : poses[size_t(t.kind)];
+    drawModel(*m, ps.first, ps.second, place, o, view);
   }
 }
 
 float roomScale() {
+  // (a battle stage's: the theatre's units, the world / 10 (stageDraw); the room pass's distances there are the
+  // stage's, and the field room may be gone: none to read)
+  if (sInBattleStage && sStageAxes) {
+    return 10.0f;
+  }
+  if (sRoom == nullptr) {
+    return 1.0f;
+  }
   float s = sRoom->scale;
   if (const char* e = envGet("TTYD_REMAKE_MAP_FIT"); e != nullptr) {
     std::sscanf(e, "%f", &s);
   }
   return s;
+}
+
+// the remake's own distances to the view's (GameCube) units. The set's fog and depth of field keys are remake world
+// units measured straight from the eye, unscaled: the units the room's model and its road camera's distance are in
+// (jon_06: camera 55, fog 45..75). The room and the road camera's eye are both placed at the room's scale, so the
+// pixel's distance from the eye in the view is the remake's distance x that scale, and the keys take it once to
+// compare alike. $TTYD_REMAKE_FOGSCALE=0 (the fog) / $TTYD_REMAKE_DOFSCALE=0 (the depth of field): the keys taken
+// straight as view units (a test of the units: the room then lies far past them)
+float fogScale() {
+  static const bool off = envOff("TTYD_REMAKE_FOGSCALE");
+  return off ? 1.0f : roomScale();
 }
 
 // the remake set's fog (FogOn), laid over the fog the caller set (remake_3d_pc.c remakeGcFog): its start and end in
@@ -14320,8 +18080,9 @@ bool fogEyeView(const float* view, float out[3]) {
   return true;
 }
 float sFogEyeAhead = 0.0f; // GX's fog: how far the remake's eye stands ahead of the view's (GameCube units), or 0
+bool passFog(); // (with the light pass, below: the pass draws the fog this frame)
 void lookFog() {
-  if (!sLook.fog || sRoom == nullptr || envOn("TTYD_REMAKE_NOFOG") || (!sLook.fogLaid && fogReal())) {
+  if (passFog() || !sLook.fog || sRoom == nullptr || envOn("TTYD_REMAKE_NOFOG") || (!sLook.fogLaid && fogReal())) {
     return;
   }
   float pr[7] = {};
@@ -14329,7 +18090,7 @@ void lookFog() {
   const float a = pr[5], b = pr[6]; // -n/(f-n), -fn/(f-n)
   if (pr[0] == 0.0f && a != 0.0f && a != -1.0f) {
     const float far = b / a, near = a * far / (a - 1.0f);
-    const float k = roomScale();
+    const float k = fogScale();
     auto ch = [](float x) { return uint8_t(std::clamp(int(x * 255.0f + 0.5f), 0, 255)); };
     // (GX's fog runs on the view's depth: the remake's eye's lead along the view added to both ends)
     GXSetFog(GX_FOG_PERSP_LIN, sLook.fogNear * k + sFogEyeAhead, sLook.fogFar * k + sFogEyeAhead, near, far,
@@ -14341,7 +18102,7 @@ bool partNoBlend(const char* part); // (below: a GameCube part the map's blend l
 
 void swapsDraw(Mtx view) {
   for (const Placed& pl : sPlaced) {
-    if (pl.frame + 1 < sStatFrame) {
+    if (pl.frame + 1 < drawFrame()) {
       continue; // not drawn by the game lately (hidden by a script)
     }
     const Swap& sw = *pl.swap;
@@ -14373,7 +18134,7 @@ void swapsDraw(Mtx view) {
     std::memcpy(place, pl.at.data(), sizeof(Mtx));
     PSMTXRotRad(t, 'y', sw.rotY * 3.14159265f / 180.0f);
     PSMTXConcat(place, t, place);
-    const float k = roomScale() * (sw.scale > 0.0f ? sw.scale : 1.0f);
+    const float k = roomScale() * (sw.scale > 0.0f ? sw.scale : 0.1f); // (Swap::scale: the map's 10x is in place)
     PSMTXScale(t, k, k, k);
     PSMTXConcat(place, t, place);
     DrawOpts o;
@@ -14400,7 +18161,7 @@ void decoDraw(Mtx view) {
     return;
   }
   for (const auto& [part, d] : sDecos) {
-    if (d.frame + 1 < sStatFrame) {
+    if (d.frame + 1 < drawFrame()) {
       continue; // (not drawn by the game lately)
     }
     const uint32_t h = rset::crc(part.c_str());
@@ -14632,8 +18393,14 @@ void roomDraw(Mtx view) {
   }
   lookFog(); // (the caller set the map's and turns it off after)
   sToRemakeOk = PSMTXInverse(place, sToRemake) != 0;
+  if (sToRemakeOk) {
+    // the automatic floor fit in this frame, the room's first drawn (behind the room change's black), as the room is
+    // placed now: hideApply's (above) waits for the placement, so it ran on the next frame, the fade in's, and held
+    // it 1.9-2.3 s (gor_01, gor_03, every visit)
+    autofit::tick();
+  }
   // (the lamp scene from when it was loaded, at the remake's 30 frames a second: one-shots play on entering)
-  rlamp::place(place, roomScale(), float(sStatFrame - sLightFrame0) * 0.5f);
+  rlamp::place(place, roomScale(), float(sStatFrame - sLightFrame0) * 0.5f, place0);
   const bool fades = !sBoneFade.empty();
   if (fades) {
     o.fade = &sBoneFade;
@@ -14854,8 +18621,10 @@ int segmentHit(const float* p, const float* q, float* tHit, const char** mat) {
 //   rsh_00_b, between day and night), _c night. A state the room lacks falls back to "noon", then the plain room.
 // - aji_* (X-Naut Fortress): "red" at STORY_STG7_25_THE_LAST_MAIL, when every fortress map's evt_emergency
 //   (aji_17.c) turns the map's blend red; before and after it the blend stays white.
+//   The front car rsh_04 reads its zone once as it loads; its moamoa window starts at STORY_STG6_46.
 // - las_19/21/23/25 (Palace of Shadow, the riddle-tower passages): "after" from STORY_STG8_06_MOVING_PLANETS, when
 //   their scripts show the moved lower floor (only these four have an "after" set: it isn't the Shadow Queen).
+// - jon_06 (the Pit's floor 100): "after" once Bonetail is beaten (GSWF_JON_BONETAIL_DEFEATED, set after the battle).
 // - gor_00 (Rogueport harbour): "ED" at STORY_STG8_END_AFTER_THE_BATTLE (the epilogue on the dock, where the GameCube
 //   blends the map (216, 208, 255)); "afterSTG4" from STORY_STG4_END_OFF_TO_THE_KEYS on (the name: after
 //   stage 4; a guess on stills unseen). gor_00.c: Flavio's ship S_fune_c lies at the pier 172..229, and from
@@ -14952,7 +18721,7 @@ const std::vector<std::string>& houseStates(const std::string& room) {
   std::string list;
   for (const std::string& s : ids) {
     std::error_code ec;
-    if (fs::exists(fs::path(root()) / "map" / "field" / (room + "_" + s + ".probe.header.zst"), ec)) {
+    if (rtex::exists((fs::path(root()) / "map" / "field" / (room + "_" + s + ".probe.header.zst")).string())) {
       out.push_back(s);
       list += " " + s;
     }
@@ -15129,6 +18898,24 @@ const char* houseNear() {
   return best;
 }
 
+// the lamps' scene a room's script switches to as it loads, by its exact name ("" the light state's, else the file's
+// first): las_29's black-candle state (STG8_16 and the end) plays its C2, the candles' white dark-flame lamps.
+// REMAKE_GAP(3.9): the candle puzzle's own Normal / Dark switches and their transition scenes follow its script's
+// steps, not read here. $TTYD_REMAKE_LAMPSCRIPT=0: none
+std::string lampScene(const std::string& room) {
+  if (envOff("TTYD_REMAKE_LAMPSCRIPT")) {
+    return std::string();
+  }
+  const int story = swStoryPeek();
+  if (room == "las_29" && story >= kStoryShadowQueen && story <= kStoryAfterTheBattle) {
+    return "C2";
+  }
+  if (room == "gon_11" && story >= 55) {
+    return "#hf32009c680c9db76"; // (its start(): light animation 3, the six C2 spots held lit; a key)
+  }
+  return std::string();
+}
+
 std::string lightState(const Room& r, int story, int sig) {
   if (const char* e = envGet("TTYD_REMAKE_LIGHTSTATE"); e != nullptr && e[0] != '\0') {
     return std::strcmp(e, "-") == 0 ? std::string() : std::string(e);
@@ -15152,16 +18939,29 @@ std::string lightState(const Room& r, int story, int sig) {
     if (v == 'b') {
       return "evening";
     }
-    return story >= kStoryBaggageCarSmorgs && story <= kStorySmorgMiasma ? "moamoa" : "noon";
+    // (the front car's script: its moamoa window inside the day starts a step earlier, with the engineer;
+    // $TTYD_REMAKE_RSHMOAMOA=0: the other cars' window there too)
+    static const bool frontOff = envOff("TTYD_REMAKE_RSHMOAMOA");
+    const int from = room == "rsh_04" && !frontOff ? kStoryEngineer : kStoryBaggageCarSmorgs;
+    return story >= from && story <= kStorySmorgMiasma ? "moamoa" : "noon";
+  }
+  if (room == "jon_06" && !envOff("TTYD_REMAKE_JONAFTER")) {
+    // the Pit's last floor once Bonetail is beaten: its after set (the floor's probes kept: it has none of its own)
+    return portRemake3dFlag(kGswfBonetailBeaten) != 0 ? "after" : "";
   }
   if (room.rfind("aji_", 0) == 0) {
-    if (story == kStoryTheLastMail) {
+    // (the fortress's load_draw_pram: the red set from The Last Mail through the end of the last battle, plain
+    // before and after; $TTYD_REMAKE_AJIRED=0: The Last Mail alone, as before)
+    static const bool redOne = envOff("TTYD_REMAKE_AJIRED");
+    if (redOne ? story == kStoryTheLastMail : story >= kStoryTheLastMail && story <= kStoryAfterTheBattle) {
       return "red";
     }
-    if (room == "aji_17" && tint == 2) {
+    // (aji_17 the step before The Last Mail, 375, loads its dark set and C1: load_draw_pram)
+    if (room == "aji_17" && (tint == 2 || (!redOne && story == kStoryTheLastMail - 1))) {
       return "dark";
     }
-    return room == "aji_04" && watched != 0 ? "quiz" : "";
+    // (aji_04's quiz set only while the quiz runs, offscreen_to_kuizu to offscreen_to_normal: before it is cleared)
+    return room == "aji_04" && watched != 0 && (redOne || story < kStoryQuizCleared) ? "quiz" : "";
   }
   if (room == "tou_03" && story == kStoryGrubbasPlans) {
     // the Grubba finale's set at STG3_31 (its sub params C1..C4 are that set's: remake_3d_api/sublight.inc)
@@ -15179,22 +18979,31 @@ void lampsAttach() {
   if (!sRoomModel) {
     return;
   }
-  rlamp::bindBones([](const std::string& name, float out[12]) {
-    const std::vector<Bone>& bones = sRoomModel->bones;
-    for (size_t i = 0; i < bones.size() && i < sRoomWorld.size(); i++) {
-      if (bones[i].name == name) {
-        std::memcpy(out, sRoomWorld[i].data(), sizeof(float) * 12);
+  rlamp::bindBones(
+      [](const std::string& name) {
+        const std::vector<Bone>& bones = sRoomModel->bones;
+        for (size_t i = 0; i < bones.size() && i < sRoomWorld.size(); i++) {
+          if (bones[i].name == name) {
+            return int(i);
+          }
+        }
+        return -1;
+      },
+      [](int i, float out[12]) {
+        // (the bone as the room stands now: the lamps follow their bones each frame)
+        if (i < 0 || size_t(i) >= sRoomWorld.size()) {
+          return false;
+        }
+        std::memcpy(out, sRoomWorld[size_t(i)].data(), sizeof(float) * 12);
         return true;
-      }
-    }
-    return false;
-  });
+      });
   rlamp::bindHosts(sHosts);
 }
 
 // the room's set, probes and lamps for its light state; force: the room's model was just loaded. Cheap when nothing
 // changed (it runs every room draw: the alarm starts while Mario stands in aji_18).
 void roomLight(bool force) {
+  const rset::IblHold iblHold; // (the IBL files read once for the state's cubes and its houses': rset::iblBytes)
   if (sRoom == nullptr || !sRoomModel) {
     return;
   }
@@ -15236,6 +19045,9 @@ void roomLight(bool force) {
     sSigLines = 0;
   }
   const bool sameRoom = sLightRoom == sRoom;
+  if (!sameRoom) {
+    rperf::entryStart(("room " + std::string(sRoom->remake)).c_str()); // (a room's first frames: remake_perf.h)
+  }
   sLightRoom = sRoom;
   sLightStory = story;
   sLightSig = sig;
@@ -15249,7 +19061,7 @@ void roomLight(bool force) {
     }
     const std::string n = room + "_" + s;
     std::error_code ec;
-    return rset::has(root(), n) || fs::exists(fs::path(root()) / "map" / "field" / (n + ".probe.header.zst"), ec);
+    return rset::has(root(), n) || rtex::exists((fs::path(root()) / "map" / "field" / (n + ".probe.header.zst")).string());
   };
   // the engine cab rsh_07 has no evening set (its noon and night only), so rsh_07_b's car drew at noon light under
   // the evening's windows and sky: it takes its one neighbour's (rsh_04, the front car it opens into): that car's
@@ -15262,8 +19074,8 @@ void roomLight(bool force) {
     for (const auto& p : kNearSet) {
       std::error_code ec;
       if (room == p[0] && has("noon") &&
-          fs::exists(fs::path(root()) / "map" / "field" / (std::string(p[1]) + "_" + st + ".probe.header.zst"), ec) &&
-          fs::exists(fs::path(root()) / "map" / "field" / (std::string(p[1]) + rtNameOf("#h9cb7a873b4467a68.probe.header.zst")), ec)) {
+          rtex::exists((fs::path(root()) / "map" / "field" / (std::string(p[1]) + "_" + st + ".probe.header.zst")).string()) &&
+          rtex::exists((fs::path(root()) / "map" / "field" / (std::string(p[1]) + rtNameOf("#h9cb7a873b4467a68.probe.header.zst"))).string())) {
         near = p[1];
       }
     }
@@ -15289,6 +19101,8 @@ void roomLight(bool force) {
   }
   sLightState = st;
   sLightFrame0 = sStatFrame;
+  const auto lightT0 = std::chrono::steady_clock::now(); // (the state's load time, logged below)
+  const unsigned reads0 = sGiReads + rlamp::fileReads();
   const std::string named = st.empty() ? room : room + "_" + st;
   if (!near.empty()) {
     // (the neighbour's evening over noon, per channel, from the probes' means: rsh_04's warm, dimmer evening)
@@ -15318,13 +19132,88 @@ void roomLight(bool force) {
   if (sGi.rgb.empty() && named != room) {
     giLoad(room);
   }
+  // a new room: its houses' light states read now, behind the room's load (their probes and lamps kept), so walking
+  // into one switches the light without reading files on that frame (on a phone, a building entry held
+  // frames for the light state's files). $TTYD_REMAKE_HOUSEPREFETCH=0: read as each is entered
+  // The probe sets and the reflection cubes, most of it (each house's files read, unpacked and decoded: 3-8 s for a
+  // room's houses on a loaded PC, every room change lengthened by it), go to the worker (rahead: giAhead,
+  // cubeLevelsAhead) and are read while the room is up; the set and lamp files, a few ms, are read here. Entering a
+  // house before its read is done waits for that one. $TTYD_REMAKE_HOUSEAHEAD=0: all read here, as before
+  static const bool housePrefetch = !envOff("TTYD_REMAKE_HOUSEPREFETCH");
+  static const bool houseAhead = !envOff("TTYD_REMAKE_HOUSEAHEAD");
+  if ((force || !sameRoom) && near.empty() && !sHouses.empty() && housePrefetch) {
+    using clk = std::chrono::steady_clock;
+    const auto p0 = clk::now();
+    double giMs = 0, lampMs = 0, lookMs = 0, cubeMs = 0;
+    auto since = [](clk::time_point t) { return std::chrono::duration<double, std::milli>(clk::now() - t).count(); };
+    int n = 0;
+    for (const HouseBox& h : sHouses) {
+      if (h.state != st && has(h.state)) {
+        auto t = clk::now();
+        if (houseAhead) {
+          giAhead(room + "_" + h.state);
+        } else {
+          giLoad(room + "_" + h.state);
+        }
+        giMs += since(t);
+        t = clk::now();
+        rlamp::prefetch(root(), room, h.state, lampScene(room));
+        lampMs += since(t);
+        // (its set, sub params and their cube means, and the cubes the deferred path and the reflections take for it:
+        // read once and kept; the real state's look loads again below)
+        t = clk::now();
+        const std::string hs = rset::has(root(), room + "_" + h.state) ? room + "_" + h.state : room;
+        lookLoad(hs, sRoom->rotY, room, h.state);
+        lookMs += since(t);
+        t = clk::now();
+        const rprm::Block& b = rprm::live();
+        if (rprm::room().ok) {
+          for (int slot = 0; slot < 3; slot++) {
+            const std::string cube = rset::iblName(b.iblSpec, b.iblDiff, b.iblMetal, slot);
+            if (houseAhead) {
+              rset::cubeLevelsAhead(root(), rprm::room().name, cube);
+            } else {
+              int cs = 0, cm = 0;
+              std::vector<uint32_t> tx;
+              rset::cubeLevels(root(), rprm::room().name, cube, cs, cm, tx);
+            }
+          }
+        }
+        cubeMs += since(t);
+        n++;
+      }
+    }
+    if (!st.empty() || n > 0) {
+      rlamp::prefetch(root(), room, std::string(), lampScene(room)); // (and the room's own, for coming out)
+    }
+    if (!houseAhead) {
+      giLoad(named); // (the kept copy: back to this state's)
+      if (sGi.rgb.empty() && named != room) {
+        giLoad(room);
+      }
+    }
+    RLOG("light %s: %d house light states read ahead (%.1f ms in the load: probes %.1f, lamps %.1f, sets %.1f, cubes "
+         "%.1f%s)",
+         room.c_str(), n, since(p0), giMs, lampMs, lookMs, cubeMs,
+         houseAhead ? "; probes and cubes read on the worker" : "");
+  }
+  const auto lightT1 = std::chrono::steady_clock::now();
   sLightSet = !near.empty() && rset::has(root(), near + "_" + st) ? near + "_" + st
               : !st.empty() && rset::has(root(), named)           ? named
                                                                          : room;
   lookLoad(sLightSet, sRoom->rotY, room, st);
+  const auto lightT2 = std::chrono::steady_clock::now();
   roomLightFit(sRoom->rotY);
+  const auto lightT3 = std::chrono::steady_clock::now();
   lampsAttach();
-  RLOG("light %s: state %s, set %s", room.c_str(), st.empty() ? "-" : st.c_str(), sLightSet.c_str());
+  const auto lightT4 = std::chrono::steady_clock::now();
+  auto msOf = [](std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
+    return std::chrono::duration<double, std::milli>(b - a).count();
+  };
+  rperf::lightTime(msOf(lightT0, lightT4) * 1000.0, sGiReads + rlamp::fileReads() - reads0);
+  RLOG("light %s: state %s, set %s (%.1f ms: probes %.1f, set and lamps %.1f, fit %.1f, attach %.1f)", room.c_str(),
+       st.empty() ? "-" : st.c_str(), sLightSet.c_str(), msOf(lightT0, lightT4), msOf(lightT0, lightT1),
+       msOf(lightT1, lightT2), msOf(lightT2, lightT3), msOf(lightT3, lightT4));
 }
 
 // a battle's light: the stage's own set in its theatre, bti_0N_<remake stage> (render_params names all 276 that
@@ -15351,9 +19240,22 @@ void stageLook(bool battle, int rank, const char* rArea = nullptr, const char* r
     sSubStage.clear();
   }
   if (battle) {
+    // the set is named for the stage record's id, <area>_<stage>, but a few records take another stage's id (their
+    // sets are that stage's): las stg6_2 is #hf4474141cc1ff31a, tou stg0_3 tou_stg0_1, tik stg1_E and stg1_EP tik_stg1.
+    // Before, those fell back to the plain theatre set. $TTYD_REMAKE_STAGEID=0: the record's own name always
+    // REMAKE_GAP(12.4): the shared "common-AC" stages reuse ids too; which, isn't known (they take their own name)
+    std::string stageId = std::string(rArea != nullptr ? rArea : "") + "_" + (rStage != nullptr ? rStage : "");
+    static const bool stageIdOff = envOff("TTYD_REMAKE_STAGEID");
+    static const char* const kStageIdReuse[][2] = {
+        {"las_stg6_2", "las_stg6"}, {"tou_stg0_3", "tou_stg0_1"},
+        {"tik_stg1_E", "tik_stg1"}, {"tik_stg1_EP", "tik_stg1"}};
+    for (const auto& r : kStageIdReuse) {
+      if (!stageIdOff && stageId == r[0]) {
+        stageId = r[1];
+      }
+    }
     char name[64];
-    std::snprintf(name, sizeof(name), "bti_%02d_%s_%s", std::clamp(rank, 0, 3) + 1, rArea != nullptr ? rArea : "",
-                  rStage != nullptr ? rStage : "");
+    std::snprintf(name, sizeof(name), "bti_%02d_%s", std::clamp(rank, 0, 3) + 1, stageId.c_str());
     if (rStage == nullptr || !rset::has(root(), name)) {
       std::snprintf(name, sizeof(name), "bti_%02d", std::clamp(rank, 0, 3) + 1);
     }
@@ -15369,6 +19271,8 @@ void stageLook(bool battle, int rank, const char* rArea = nullptr, const char* r
           sTheatreLook = rset::now();
         }
         rset::put(stage);
+        rprm::load(root(), name); // (the stage's own parameters again: the theatre's read replaced them)
+        rprm::loadChara(root(), name);
       }
       // the stage's own probes (map/battle/<set>.probe.*: bti_01_hei_stg0 has them, baked with the stage's lights),
       // else the theatre's (bti_0N): the battle's indirect light, as a room's. Before, the field room's stayed
@@ -15383,12 +19287,17 @@ void stageLook(bool battle, int rank, const char* rArea = nullptr, const char* r
         sStageGiBorrowed = std::strcmp(theatre, name) != 0;
       }
       sStageGi = !sGi.rgb.empty();
+      if (rprm::room().ok && !rprm::room().manualSun) {
+        // (a stage lit by its probes' baked sun: the probes are in now)
+        rset::adoptNow(root());
+        lookLight(0.0f);
+      }
       // the sun to the side the stage's bake puts it (BAKESUN, as a room's: roomLightFit). hei's stages read their
       // pair (55/180) with the sun behind the stage, so the faces turned to the camera (the front grass, the fence,
       // the bulbs, the audience) drew black with the set's ambient 0; turned, the stage lights as the remake's does
       roomLightFit(0.0f);
       if (!sSunTurned && !sLightEnv && sLook.ok && sLook.sunSet && light().dir[2] < 0.0f &&
-          !envOn("TTYD_REMAKE_SUNFLIP") && !envOff("TTYD_REMAKE_STAGESUN")) {
+          !envOn("TTYD_REMAKE_SUNFLIP") && envOn("TTYD_REMAKE_STAGESUN")) {
         // (the theatre's probes can't tell: their bake scores 0 both ways. A stage is seen from the audience (+z):
         // a sun the pair puts behind the backdrop lights nothing the camera sees, so it is turned to the house's
         // side, as the remake's stages show lit fronts. $TTYD_REMAKE_STAGESUN=0: the pair as read)
@@ -15473,6 +19382,21 @@ struct CastItem {
 };
 std::vector<CastItem> sCast;      // this frame's draws that cast (castRecord)
 unsigned sCastFrame = ~0u;        // sStatFrame they were kept in
+// the pictures' passes so far: lightPass steps it, once a picture. The lists the room's draws fill for the pass (the
+// casters, the fog cards, the bake items, the reflection items) start again at a new one as well as at a new game
+// frame: at 120 fps and up an in-between frame redraws the scene with the same sStatFrame, and its draws were added
+// to the game frame's, so every other picture had each caster, bake and reflection twice, the second at the other
+// moment's place (the remake rooms flickered at 120 on an iPhone, 11-30). passListFresh: start the list again
+unsigned sPassGen = 0;
+bool passListFresh(unsigned& frame, unsigned& gen) {
+  if (frame == sStatFrame && (gen == sPassGen || drawFrameOff())) {
+    return false;
+  }
+  frame = sStatFrame;
+  gen = sPassGen;
+  return true;
+}
+unsigned sCastGen = 0;
 bool sCastWanted = false;         // the pass ran last frame: keep the draws
 int sCastKinds = 0;               // 2 every draw, 1 the characters' only (Shadows: characters)
 unsigned sRoomDrawFrame = ~0u;    // sStatFrame a remake room or stage was last drawn in
@@ -15500,9 +19424,8 @@ void castRecord(Model& m, const Pose& p, const std::vector<std::array<float, 12>
     sCastWhy[3]++;
     return;
   }
-  if (sCastFrame != sStatFrame) {
+  if (passListFresh(sCastFrame, sCastGen)) {
     sCast.clear();
-    sCastFrame = sStatFrame;
   }
   if (sCast.size() >= 768) {
     return;
@@ -15519,20 +19442,114 @@ void castRecord(Model& m, const Pose& p, const std::vector<std::array<float, 12>
 
 // the room's surfaces with a baked sun shadow cast too (the bake alone left the buildings' shadows faint next to the
 // characters' live ones); $TTYD_RMLIGHT_BAKECAST=0 leaves them to their bake
+bool castRoomModel(const Model& m) { return &m == sCastRoom; }
 bool castShape(const Model& m, const Material& mt) {
   static const bool bakeCast = !envOff("TTYD_RMLIGHT_BAKECAST");
   return bakeCast || &m != sCastRoom || !(mt.cls.bakeShadow && mt.bakeTex >= 0);
 }
 
+// the mesh fog's cards (8.3): the draws of this frame whose model holds them, drawn again by the room light into its
+// card target (meshFogCards) while the room light takes them; the plain draws leave the cards out then.
+// $TTYD_REMAKE_MESHFOG=0: the cards drawn as plain see-through shapes (the old way)
+std::vector<CastItem> sFogCards;
+unsigned sFogCardFrame = ~0u, sFogCardGen = 0; // (passListFresh)
+bool sFogWanted = false; // the pass ran last frame and takes the cards
+float sMeshFogK[2] = {1.0f, 1.0f};
+bool sMeshFogKept = false; // (meshFogKeep: a card drawn this pass)
+// the frame's card values, one card target each (meshFogCards): the cards of pair sMeshFogPick are drawn this pass
+float sMeshFogPair[PORT_ROOM_FOG_GROUPS][2];
+int sMeshFogPairs = 0, sMeshFogPick = -1;
+// the card target a card of values k goes to (the last takes every pair past the targets there are)
+int meshFogGroup(const float k[2]) {
+  for (int g = 0; g < sMeshFogPairs; g++) {
+    if (std::fabs(sMeshFogPair[g][0] - k[0]) < 1e-4f && std::fabs(sMeshFogPair[g][1] - k[1]) < 1e-4f) {
+      return g;
+    }
+  }
+  return std::max(sMeshFogPairs - 1, 0);
+}
+bool meshFogPicked(const float k[2]) { return sMeshFogPick < 0 || meshFogGroup(k) == sMeshFogPick; }
+unsigned sMeshFogShapes = 0; // (the log's: cards drawn this pass)
+// (the log's: the card shapes each gate left out this frame, and kFogPassed the ones through them all; told: each
+// card's gate logged, once a room)
+unsigned sMeshFogGateN[kFogGates] = {};
+bool sMeshFogTell = false;
+const char* const kFogGateName[kFogGates] = {"no triangles", "its bone hidden", "its bone a decal shield",
+                                             "an object's helper material", "a ground shadow", "not the shape drawn",
+                                             "left out by its material's name", "its material left out in this state",
+                                             "off view", "no texture", "no UVs", "through every gate"};
+void meshFogDrop(int gate, const Model& m, const Shape& s) {
+  if (sMeshFogPick != 0 || gate < 0 || gate >= kFogGates) {
+    return; // (every card target's pass meets the same gates: the first one's counted)
+  }
+  sMeshFogGateN[gate]++;
+  if (sMeshFogTell) {
+    const Bone& bn = m.bones[size_t(s.bone)];
+    const Material& mt = m.mats[size_t(s.mat)];
+    RLOG("mesh fog %s %s: card %s (bone %s, material %s, P0 %.2f P1 %.2f): %s%s%s%s", sRoomName.c_str(),
+         m.file.c_str(), s.name.c_str(), bn.name.c_str(), mt.name.c_str(), double(bn.fogK[0]), double(bn.fogK[1]),
+         kFogGateName[gate], gate == kFogPassed && bn.fogK[0] <= 0.0f ? " (P0 is 0: drawn, no fog)" : "",
+         !bn.meshFogMask ? "; the mask word an ancestor's" : "",
+         !bn.fogParams ? "; no values on its own bone (defaults 1, 1)" : "");
+  }
+}
+void meshFogRecord(Model& m, const Pose& p, const std::vector<std::array<float, 12>>& world, Mtx place,
+                   const DrawOpts& o) {
+  if (!sFogWanted || !m.meshFog || o.capture || o.fadePass != 0 || o.regionPass == 1 || o.blendPass == 1) {
+    return;
+  }
+  if (passListFresh(sFogCardFrame, sFogCardGen)) {
+    sFogCards.clear();
+  }
+  if (sFogCards.size() >= 16) {
+    return;
+  }
+  sFogCards.emplace_back();
+  CastItem& c = sFogCards.back();
+  c.m = &m;
+  c.p = p;
+  c.world = world;
+  PSMTXCopy(place, c.place);
+  c.o = o;
+}
+unsigned sMeshFogFails = 0; // (meshFogCards: its target refused; after a few the cards are drawn plainly again)
+bool meshFogTaken() { return sFogWanted && sMeshFogFails < 8; }
+// (one pair a frame: the remake hands each card its own; ours the first drawn card's for them all)
+void meshFogKeep(const float k[2]) {
+  sMeshFogShapes++;
+  if (!sMeshFogKept) {
+    sMeshFogK[0] = k[0];
+    sMeshFogK[1] = k[1];
+    sMeshFogKept = true;
+  }
+}
+
 bool sMarking = false; // (lightMark: alpha writes turned on for a mark)
 
-void lightMark(const Material& mt, const DrawOpts& o, float emission) {
+void lightMark(const Material& mt, const DrawOpts& o, float emission, bool customBloom) {
   static const bool noMark = envOn("TTYD_RMLIGHT_NOMARK");
+  // (the per-mesh bloom mask: $TTYD_REMAKE_CUSTOMBLOOM=0 leaves the shapes out of it)
+  static const bool customOff = envOff("TTYD_REMAKE_CUSTOMBLOOM");
   int code = 0;
-  if (sCastWanted && !noMark && !o.capture && o.fadePass == 0 && o.regionPass != 1 && mt.blend == kOpaque) {
-    if (emission > 0.25f && !o.paper) {
-      // glowing (its emission from the player's material files): the pass's glow gathers around it
-      code = portRoomLightGlowAlpha();
+  // the tracing-paper leaves (blended over the scene): forward-lit by their own layer lights, so the pass leaves their
+  // pixels as drawn (no realtime shadow, occlusion, bake boost or lamps: the surface under a leaf isn't its light).
+  // $TTYD_REMAKE_LEAFMARK=0: unmarked, relit with the surface under them as before
+  static const bool leafMarkOff = envOff("TTYD_REMAKE_LEAFMARK");
+  if (sCastWanted && !noMark && !leafMarkOff && !o.capture && o.fadePass == 0 && o.regionPass != 1 && mt.cls.greenGrey &&
+      rprm::room().ok) {
+    code = portRoomLightLeafAlpha();
+  } else if (sCastWanted && !noMark && !o.capture && o.fadePass == 0 && o.regionPass != 1 && mt.blend == kOpaque) {
+    if (customBloom && !customOff && !o.paper) {
+      // a shape in the room's per-mesh bloom mask (its bone carries the custom-bloom word): the HDR frame's bright
+      // pass takes the custom threshold and power there. REMAKE_GAP(7.4): which shapes carry the word and where the
+      // flag is set from is not read; ours: every bone with it, tou_02's six light shapes (LightA1-4, LightUnder,
+      // ChandelierGrow) taken as masked
+      code = portRoomLightCustomBloomAlpha();
+    } else if (emission > 0.25f && !o.paper) {
+      // glowing (its emission from the player's material files): the pass's glow gathers around it; its strength's
+      // level gives the HDR frame its light past the display's white (up to 1, 2, 4, past 4)
+      // (the last level 4..10: emission's cap)
+      code = portRoomLightGlowLevelAlpha(emission <= 1.0f ? 1 : emission <= 2.0f ? 2 : emission <= 4.0f ? 3 : 4);
     } else if (o.paper) {
       // a paper part with no paper edge of its own (the player's files draw that edge where the material has one)
       code = mt.cls.edge ? 0 : portRoomLightPaperAlpha();
@@ -15569,6 +19586,238 @@ bool lightPassAllowed() {
   return !off;
 }
 
+} // namespace
+extern "C" int portRemake3dLightWanted(void); // (remake_3d_api/room_light.inc)
+namespace {
+// the room's screen fog goes to the light pass when it runs (the remake's: per pixel, from the distance to the eye
+// and the height, added or laid over; room_params.h), else GX's per draw ($TTYD_REMAKE_PASSFOG=0: GX's always)
+bool passFog() {
+  static const bool off = envOff("TTYD_REMAKE_PASSFOG");
+  return !off && lightPassAllowed() && !sInBattleStage && rperf::roomLight() <= 1 && portRoomLightAvailable() &&
+         portRemake3dLightWanted();
+}
+
+// the fog's values for the pass (view units: the remake room's x its scale)
+// (the mesh fog's cards ride the same pass: meshFogCards)
+void passFogFill(Mtx camView, PortRoomLight& in) {
+  const rprm::Room& r = rprm::room();
+  const rprm::Block& b = rprm::live();
+  in.fog = 0;
+  // the depth of field and the sharpen ride the same pass. The depth of field is the room's own: drawn where the
+  // room's set shows it (a few rooms' data do), always the low-quality four taps a pass at the frame's full size.
+  // REMAKE_GAP(7.6): the event depth of field two rooms' scripts turn on (its ranges, blur and moments) is not read,
+  // so those scenes draw without it. $TTYD_REMAKE_DOF=0: none; $TTYD_REMAKE_SHARPEN=0: no sharpen
+  static const bool dofOff = envOff("TTYD_REMAKE_DOF"), sharpOff = envOff("TTYD_REMAKE_SHARPEN");
+  const bool roomOn = passFog() && r.ok;
+  // the fog's eye (view space): the remake's where the road moved the eye back, else the view's own (0). The depth
+  // of field measures from it too, as the fog (it was the view's: on a frame narrower than 16:9 the moved eye, up to
+  // 1.45 x further, pushed the room into the far blur). $TTYD_REMAKE_DOFEYE=0: the depth of field from the view's eye
+  float eye[3];
+  if (!fogEyeView(&camView[0][0], eye)) {
+    eye[0] = eye[1] = eye[2] = 0.0f;
+  }
+  std::copy(eye, eye + 3, in.fogEye);
+  static const bool dofEyeOff = envOff("TTYD_REMAKE_DOFEYE"), dofScaleOff = envOff("TTYD_REMAKE_DOFSCALE");
+  // (the keys in remake units, radial, as the fog's: fogScale)
+  const float kd = dofScaleOff ? 1.0f : roomScale();
+  in.dof = roomOn && !dofOff && r.dofVisible && r.dofSet && r.dofBlur > 0.0f ? 1 : 0;
+  in.dofNear[0] = r.dofNear[0] * kd, in.dofNear[1] = r.dofNear[1] * kd;
+  in.dofFar[0] = r.dofFar[0] * kd, in.dofFar[1] = r.dofFar[1] * kd;
+  in.dofBlur = r.dofBlur;
+  in.dofOnlyFar = r.dofOnlyFar ? 1 : 0;
+  in.dofEye = dofEyeOff ? 0 : 1;
+  {
+    // (for the look checks, once a room and set: what the depth of field is given and, when off, why)
+    static std::string told;
+    const std::string key = sRoomName + "|" + r.name;
+    if (r.ok && told != key) {
+      told = key;
+      const char* why = in.dof        ? "on"
+                        : !passFog()  ? "off: no light pass"
+                        : dofOff      ? "off: switched off"
+                        : !r.dofSet   ? "off: the set has none"
+                        : !r.dofVisible ? "off: hidden by the set"
+                                        : "off: no blur size";
+      RLOG("depth of field %s (set %s): %s; near %.1f..%.1f far %.1f..%.1f remake units (x %.2f: %.0f..%.0f view), "
+           "from the %s eye, radial, blur %.2f%s",
+           sRoomName.c_str(), r.name.c_str(), why, r.dofNear[0], r.dofNear[1], r.dofFar[0], r.dofFar[1], kd,
+           in.dofFar[0], in.dofFar[1], in.dofEye != 0 && (eye[0] != 0.0f || eye[1] != 0.0f || eye[2] != 0.0f)
+                                           ? "remake's" : "view's",
+           r.dofBlur, r.dofOnlyFar ? ", far only" : "");
+    }
+  }
+  in.sharpen = roomOn && !sharpOff ? 1 : 0;
+  in.sharpenLimit = r.sharpenLimit;
+  if (!passFog() || !r.ok || !r.fogVisible || !b.fogVisible || (!r.fogDistOn && !r.fogHeightOn) ||
+      envOn("TTYD_REMAKE_NOFOG")) {
+    return;
+  }
+  const float k = fogScale();
+  in.fog = 1;
+  in.fogAdd = r.fogMode == 0.0f ? 1 : 0;
+  for (int c = 0; c < 3; c++) {
+    in.fogRgb[c] = rset::shownGx(std::max(b.fogRgb[c] * b.fogIntensity, 0.0f));
+    // (the HDR frame lays it on its linear, exposed light: the colour x intensity x the exposure)
+    in.fogLinear[c] = std::max(b.fogRgb[c] * b.fogIntensity, 0.0f) * rset::exposure();
+  }
+  in.fogDist[0] = b.fogDistStart * k;
+  in.fogDist[1] = b.fogDistEnd * k;
+  in.fogDist[2] = b.fogDistExp;
+  in.fogDist[3] = r.fogDistOn ? 1.0f : 0.0f;
+  in.fogHeight[0] = b.fogHStart * k;
+  in.fogHeight[1] = b.fogHEnd * k;
+  in.fogHeight[2] = b.fogHExp;
+  in.fogHeight[3] = r.fogHeightOn ? 1.0f : 0.0f;
+  {
+    // (for the look checks, once a room, set and fog: the remake's distances, what the pass compares after the units'
+    // change, and the road camera's eye to its look-at in remake units, the distance the keys are set against)
+    static std::string told;
+    char key[192];
+    std::snprintf(key, sizeof(key), "%s|%s|%.3f|%.3f|%.3f", sRoomName.c_str(), r.name.c_str(), b.fogDistStart,
+                  b.fogDistEnd, k);
+    if (told != key) {
+      told = key;
+      float pos[3], at[3], fe[3];
+      float cam = -1.0f;
+      if (portRemakeRoadLast(pos, at) != 0 && roomScale() > 0.0f) {
+        if (portRemakeRoadFogEye(fe) != 0) {
+          std::copy(fe, fe + 3, pos);
+        }
+        const float d[3] = {at[0] - pos[0], at[1] - pos[1], at[2] - pos[2]};
+        cam = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / roomScale();
+      }
+      RLOG("fog %s (set %s): %s %.1f..%.1f ^%.1f remake units from the %s eye, radial; the pass x %.2f: %.0f..%.0f "
+           "view, colour %.3f %.3f %.3f; camera %.1f remake units to its look-at%s",
+           sRoomName.c_str(), r.name.c_str(), r.fogDistOn ? "distance" : "height only", b.fogDistStart,
+           b.fogDistEnd, b.fogDistExp, eye[0] != 0.0f || eye[1] != 0.0f || eye[2] != 0.0f ? "remake's" : "view's", k,
+           in.fogDist[0], in.fogDist[1], in.fogRgb[0], in.fogRgb[1], in.fogRgb[2], cam,
+           cam < 0.0f ? " (no road camera)" : "");
+    }
+  }
+  // the fog's axis: world +Y turned to the direction its azimuth and altitude give with the light-direction helper
+  // (the sun's formula: y = -sin(altitude), so the default 0 / -90 is +Y, plain world up), from the remake room into
+  // the world and the view. (It was taken against that direction: every height fog ran upside down, denser up high
+  // where the room asks for it low)
+  float axis[3], up[3] = {0, 1, 0};
+  rprm::sunDir(r.fogHeightAz, r.fogHeightAlt, axis);
+  Mtx toWorld;
+  if (sToRemakeOk && PSMTXInverse(sToRemake, toWorld) != 0) {
+    Vec a = {axis[0], axis[1], axis[2]}, w;
+    PSMTXMultVecSR(toWorld, &a, &w);
+    up[0] = w.x, up[1] = w.y, up[2] = w.z;
+  }
+  Vec uw = {up[0], up[1], up[2]}, uv;
+  PSMTXMultVecSR(camView, &uw, &uv);
+  const float ul = std::sqrt(uv.x * uv.x + uv.y * uv.y + uv.z * uv.z);
+  in.fogUp[0] = ul > 0.0f ? uv.x / ul : 0.0f;
+  in.fogUp[1] = ul > 0.0f ? uv.y / ul : 1.0f;
+  in.fogUp[2] = ul > 0.0f ? uv.z / ul : 0.0f;
+  in.fogUp[3] = 0.0f;
+  // the height part only where the point's place along the fog axis (the room's own, not from the eye) is at or past
+  // the room's far clip: the clip less the eye's own place, from the eye's. $TTYD_REMAKE_FOGCLIP=0: no clip
+  static const bool clipOff = envOff("TTYD_REMAKE_FOGCLIP");
+  float eyeOnAxis = 0.0f;
+  if (sToRemakeOk) {
+    Mtx inv;
+    if (PSMTXInverse(camView, inv) != 0) {
+      Vec e = {eye[0], eye[1], eye[2]}, ew, er;
+      PSMTXMultVec(inv, &e, &ew);
+      PSMTXMultVec(sToRemake, &ew, &er);
+      eyeOnAxis = (axis[0] * er.x + axis[1] * er.y + axis[2] * er.z) * k;
+    }
+  }
+  in.fogClip = clipOff ? -1e30f : r.fogHeightFarZ * k - eyeOnAxis;
+  if (r.fogHeightType != 0 && sToRemakeOk) {
+    // (world heights: the eye's own height along the axis added back)
+    in.fogUp[3] = eyeOnAxis;
+  }
+}
+
+#include "remake_3d_post.inc" // the remake look's post chain's values (postFill)
+
+// caustics (3.7, port/include/port/room_light.h): where the room's set turns them on, the room position and the
+// rotated one from the view's, the light's way from the caustics' own azimuth and altitude (the sun's convention), the
+// clock. REMAKE_GAP(3.7): the env clock's timer rate is not read (1: the game's frames / 60, wrapping at 86400 s);
+// with the light straight down (no axis to turn about) q is P. $TTYD_REMAKE_CAUSTICS=0: none
+void causticsFill(Mtx camView, PortRoomLight& in) {
+  static const bool off = envOff("TTYD_REMAKE_CAUSTICS");
+  const rprm::Room& r = rprm::room();
+  in.caustics = 0;
+  Mtx inv, toRoom;
+  if (off || !sLook.ok || !r.ok || !r.caustics || !sToRemakeOk || PSMTXInverse(camView, inv) == 0) {
+    return;
+  }
+  PSMTXConcat(sToRemake, inv, toRoom);
+  float d[3];
+  rprm::sunDir(r.causticsAz, r.causticsAlt, d);
+  // the turn about normalize(-d.z, 0, d.x) by acos(d.y) that makes d vertical (Rodrigues' formula)
+  Mtx rot = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+  const float ang = std::acos(std::clamp(d[1], -1.0f, 1.0f));
+  const float al = std::sqrt(d[0] * d[0] + d[2] * d[2]);
+  if (ang >= 0.001f && al > 1e-6f) {
+    const float a[3] = {-d[2] / al, 0.0f, d[0] / al};
+    const float cs = std::cos(ang), sn = std::sin(ang), t = 1.0f - cs;
+    const float cr[3][3] = {{0, -a[2], a[1]}, {a[2], 0, -a[0]}, {-a[1], a[0], 0}};
+    for (int i = 0; i < 3; i++) {
+      for (int j = 0; j < 3; j++) {
+        rot[i][j] = (i == j ? cs : 0.0f) + sn * cr[i][j] + t * a[i] * a[j];
+      }
+    }
+  }
+  Mtx q;
+  PSMTXConcat(rot, toRoom, q);
+  for (int i = 0; i < 3; i++) {
+    for (int j = 0; j < 4; j++) {
+      in.causticsRoom[i * 4 + j] = toRoom[i][j];
+      in.causticsQ[i * 4 + j] = q[i][j];
+    }
+    in.causticsDir[i] = d[i];
+  }
+  const double clock = std::fmod(double(sStatFrame) / 60.0, 86400.0);
+  in.caustics = 1;
+  in.causticsSeaY = r.causticsSeaY;
+  in.causticsIntensity = r.causticsIntensity;
+  in.causticsTime = float(clock * double(r.causticsTimeScale));
+  in.causticsLightDist = r.causticsLightDist;
+  in.causticsTenthDist = r.causticsTenthDist;
+  in.causticsLodMaxDist = r.causticsLodMaxDist;
+}
+
+// the screen-space reflection (12.7, port/include/port/room_light.h) by the live block's reflection values, as the set
+// and its categories give them: traced where on and not image-light only; the colour strengths as they are (a begin
+// past 1 brightens the reflection: the room's own look). REMAKE_GAP(12.7): the trace's own lengths, thickness and
+// fades are not read (ours: 32 remake units, 1 unit thick, the model reflection's fade share); no material forces or
+// skips the trace and forward shapes trace alike; the miss's image-based reflection and the side-face term are not
+// drawn. $TTYD_REMAKE_SSR=0: none
+void ssrFill(PortRoomLight& in) {
+  static const bool off = envOff("TTYD_REMAKE_SSR");
+  const rprm::Room& r = rprm::room();
+  const rprm::Block& b = rprm::live();
+  in.ssr = 0;
+  // (none at the lighter room light, rperf::roomLight 1: the trace's passes over the frame, the phones' tier)
+  if (off || !r.ok || !passFog() || !b.ssrOn || b.ssrOnlyIbl || rperf::roomLight() != 0) {
+    return;
+  }
+  const float k = roomScale();
+  in.ssr = 1;
+  in.ssrNormalY = b.ssrNy;
+  in.ssrNormalYAbs = std::clamp(b.ssrNyAbs, 0.0f, 1.0f);
+  in.ssrRayZ = b.ssrRayZ;
+  in.ssrLength = std::max(32.0f, b.mrLength) * k;
+  in.ssrThick = 1.0f * k;
+  in.ssrFade = std::clamp(b.mrFade, 0.0f, 1.0f);
+  in.ssrDirect = b.ssrDirect > 0.0f ? b.ssrDirect : -1.0f; // (off: -1, as the remake sends it, 12.7)
+  in.ssrRange = std::max(b.ssrRange, 0.0f);
+  in.ssrStrength[0] = std::max(b.ssrCi[0], 0.0f);
+  in.ssrStrength[1] = std::max(b.ssrCi[1], 0.0f);
+  in.ssrStrength[2] = std::max(b.ssrCi[2], 0.0f) * k;
+  in.ssrModel = b.ssrModel ? 1 : 0;
+  in.ssrModelStrength[0] = std::max(b.mrCi[0], 0.0f);
+  in.ssrModelStrength[1] = std::max(b.mrCi[1], 0.0f);
+  in.ssrModelStrength[2] = std::max(b.mrCi[2], 0.0f) * k;
+  in.ssrModelAlpha = std::clamp(b.mrAlpha, 0.0f, 1.0f);
+}
+
 void mul44(const float* a, const float* b, float* out) {
   float r[16];
   for (int i = 0; i < 4; i++) {
@@ -15598,23 +19847,1383 @@ void headroomNext(bool composed) {
     const char* e = std::getenv("TTYD_RL_HEADROOM");
     return e != nullptr && e[0] != '\0' ? std::clamp(std::strtof(e, nullptr), 1.0f, 4.0f) : 1.5f;
   }();
-  const float want = composed ? h : 1.0f;
+  // (a remake room: wider, its light carried unshouldered (rset::shownGx), so a sunlit face's light reaches the pass;
+  // $TTYD_RL_HEADROOM_REMAKE, default 2: up to 5.3x linear)
+  static const float hr = [] {
+    const char* e = std::getenv("TTYD_RL_HEADROOM_REMAKE");
+    return e != nullptr && e[0] != '\0' ? std::clamp(std::strtof(e, nullptr), 1.0f, 4.0f) : 2.0f;
+  }();
+  const float want = composed ? (rprm::room().ok ? hr : h) : 1.0f;
   if (want != rset::headroom()) {
     rset::setHeadroom(want);
     rset::channel(sLight.noProbe, sLight.sunHdr, sLight.ambC, sLight.diffC);
   }
 }
 
-int lightPass(Mtx camView) {
-  // (the casters are kept while the pass is on at all: a second call in a frame, or an in-between frame's replay,
-  // with no remake room drawn since, mustn't turn the next frame's keeping off)
-  // (a battle's stage is left as it was: the set's sun and its shadow belong to the room around it, and from the
-  // stage's own camera its whole floor fell in that shade)
-  sCastWanted = lightPassAllowed() && !sInBattleStage && rperf::roomLight() <= 1 && portRoomLightAvailable();
-  if (!sCastWanted || sRoomDrawFrame != sStatFrame || !portRoomLightSceneBegin()) {
-    headroomNext(false);
+extern "C" int portRemake3dVignette(float* params); // (below: the room set's vignette)
+
+// the HDR frame (port/include/port/room_light.h) where a set is read: the room's GT tone keys (the live block's), its
+// bloom (shown, the live block's threshold and power, the set's blend factor) and the exposure the draws took
+void hdrFill(PortRoomLight& in) {
+  const rprm::Block& b = rprm::live();
+  const rprm::Tone& t = b.tone;
+  in.hdr = sLook.ok ? 1 : 0;
+  const float tone[7] = {t.maxBright, t.contrast, t.linStart, t.linLength, t.blackTight, t.pedestal, t.exponent};
+  std::copy(tone, tone + 7, in.tone);
+  // ($TTYD_REMAKE_NOBLOOM=1: the bloom left out, to measure what it adds)
+  in.bloom = sLook.ok && sLook.bloom && !envOn("TTYD_REMAKE_NOLOOK") && !envOn("TTYD_REMAKE_NOBLOOM") ? 1 : 0;
+  in.bloomCut = sLook.bloomCut;
+  in.bloomPower = b.bloom[1];
+  in.bloomBlend = sLook.bloomGain;
+  in.exposure = rset::exposure();
+  // the per-mesh bloom mask: the room's mesh mask switch (or a category's custom bloom), its custom threshold and
+  // power (the room's keys, a category's over them)
+  in.bloomMask = rprm::room().ok && b.customBloom ? 1 : 0; // (the room's mesh mask seeds it; a category's own over it)
+  in.bloomCustomCut = b.cBloomCut;
+  in.bloomCustomPower = b.cBloomPow;
+  // the chain's sizes (7.4 step 2): from 1/2 with highQualityOpt, else from 1/4; enableFastMode the bright pass
+  // straight into that size; smoothFilterOn a 3x3 box down
+  const rprm::Room& rm = rprm::room();
+  in.bloomFirst = rm.ok && rm.bloomHighQuality ? 0 : 1;
+  in.bloomSoft = rm.ok && rm.bloomSoft ? 1 : 0;
+  in.bloomFast = rm.ok && rm.bloomFast ? 1 : 0;
+  // the vignette on the tone curve's light (7.3); the 8-bit frame's own (bloom_aurora.c) steps aside while it does
+  in.vignette = portRemake3dVignette(in.vignetteP) != 0 && !envOn("TTYD_REMAKE_NOLOOK") ? 1 : 0;
+  in.vignetteDither = rprm::room().ok ? rprm::room().vigDither : 0.0f;
+}
+
+// the mesh fog (8.3): this frame's draws holding fog cards (meshFogRecord) drawn again, their cards alone, into the
+// room light's card target (portRoomLightFogBegin), for the pass to lay over the lit frame after the screen fog; the
+// cards' two values (#hbbc6e17f9c60388a: the soft contact distance in the remake room's units, the exponent) with it.
+// With the 3D camera's projection current
+void meshFogCards(Mtx camView, PortRoomLight& in) {
+  in.meshFogOn = 0;
+  if (sFogCardFrame != sStatFrame || sFogCards.empty() || !meshFogTaken()) {
+    return;
+  }
+  // the cards' values (each card's bone holds its own pair): one card target a pair, each laid over the frame on its
+  // own. REMAKE_GAP(8.3): every card blends on its own in the remake; ours keeps the nearest card of a pair at a
+  // pixel (the cards of one pair depth tested among themselves), and a fifth pair and on share the last target.
+  // The pairs of the bones that hold a card shape only (a card bone with no shape of its own, the chain's ancestor
+  // carrying the mask word, took a target of its own that nothing drew into, and could push real pairs past the
+  // targets). $TTYD_REMAKE_FOGPAIRSHAPES=0: every card bone's pair, the old way
+  static const bool pairBones = envOff("TTYD_REMAKE_FOGPAIRSHAPES");
+  sMeshFogPairs = 0;
+  for (const CastItem& it : sFogCards) {
+    for (size_t bi = 0; bi < it.m->bones.size(); bi++) {
+      const Bone& bn = it.m->bones[bi];
+      if (!bn.meshFogCard || (!pairBones && std::none_of(it.m->shapes.begin(), it.m->shapes.end(), [&](const Shape& s) {
+                                return size_t(s.bone) == bi && !s.idx.empty();
+                              }))) {
+        continue;
+      }
+      bool seen = false;
+      for (int g = 0; g < sMeshFogPairs && !seen; g++) {
+        seen = std::fabs(sMeshFogPair[g][0] - bn.fogK[0]) < 1e-4f && std::fabs(sMeshFogPair[g][1] - bn.fogK[1]) < 1e-4f;
+      }
+      if (!seen && sMeshFogPairs < PORT_ROOM_FOG_GROUPS) {
+        sMeshFogPair[sMeshFogPairs][0] = bn.fogK[0];
+        sMeshFogPair[sMeshFogPairs][1] = bn.fogK[1];
+        sMeshFogPairs++;
+      }
+    }
+  }
+  if (sMeshFogPairs == 0) {
+    return;
+  }
+  // (diagnosis, once a room: each card shape and the gate of the draw that left it out, or that it went through
+  // them all, logged by the draw itself on the first card target's pass (meshFogDrop); every frame's count a gate)
+  static std::string toldRoom;
+  sMeshFogTell = toldRoom != sRoomName;
+  std::fill(std::begin(sMeshFogGateN), std::end(sMeshFogGateN), 0u);
+  unsigned shapes = 0;
+  int kept = 0;
+  bool refused = false;
+  for (int g = 0; g < sMeshFogPairs; g++) {
+    if (!portRoomLightFogBegin()) {
+      refused = g == 0;
+      break;
+    }
+    sMeshFogKept = false;
+    sMeshFogShapes = 0;
+    sMeshFogPick = g;
+    if (g == 0) {
+      toldRoom = sRoomName; // (told once its first card target's pass runs)
+    }
+    for (CastItem& it : sFogCards) {
+      DrawOpts o = it.o;
+      o.meshFog = 1;
+      o.fade = nullptr;
+      o.region = false;
+      o.blendPass = 0;
+      o.matPrefix = nullptr;
+      Mtx place;
+      PSMTXCopy(it.place, place);
+      drawModel(*it.m, it.p, it.world, place, o, camView);
+    }
+    sMeshFogPick = -1;
+    sMeshFogTell = false;
+    shapes += sMeshFogShapes;
+    if (portRoomLightFogEnd() == 0) {
+      break;
+    }
+    // (a target with no card drawn still takes its place: the pass lays them in order, an empty one adds nothing)
+    in.meshFog[kept][0] = sMeshFogPair[g][0] * roomScale();
+    in.meshFog[kept][1] = sMeshFogPair[g][1];
+    kept++;
+  }
+  if (refused) {
+    if (++sMeshFogFails == 8) {
+      RLOG("mesh fog: no card target here, the cards drawn plainly");
+    }
+    return;
+  }
+  sMeshFogFails = kept > 0 ? 0 : sMeshFogFails + 1;
+  in.meshFogOn = kept;
+  static unsigned told = ~0u;
+  if (told != sLightFrame0) {
+    told = sLightFrame0;
+    RLOG("mesh fog %s: %zu draws, %u cards drawn, %d of %d card targets kept, first contact %.2f exponent %.2f",
+         sRoomName.c_str(), sFogCards.size(), shapes, kept, sMeshFogPairs, double(sMeshFogPair[0][0]),
+         double(sMeshFogPair[0][1]));
+    // (the cards each gate left out, in the draw's order; those through every gate but not drawn had no target)
+    std::string gates;
+    for (int k = 0; k < kFogGates; k++) {
+      if (sMeshFogGateN[k] > 0) {
+        gates += std::string(gates.empty() ? "" : ", ") + kFogGateName[k] + " " + std::to_string(sMeshFogGateN[k]);
+      }
+    }
+    RLOG("mesh fog %s: card shapes by gate: %s; %u through, %u drawn", sRoomName.c_str(),
+         gates.empty() ? "none met" : gates.c_str(), sMeshFogGateN[kFogPassed], shapes);
+  }
+}
+
+// the baked light boost per pixel (2.4): in a room whose high luminance (its intensity I and its buffer level) is
+// on, the lit opaque surfaces whose baked map holds extra light (the luminance option) are drawn again by the room
+// light into its boost target, their b = max(0, G + B - 1) in red (G the sun visibility, 1 without the bake shadow
+// option; B the extra light; with the bake blend both mixed toward the second map first), depth tested among
+// themselves; the pass takes b only where that depth is the scene's, and lifts the sun's and the diffuse IBL's share
+// of the light there by B = 1 + b min(I, 1) + max(0, I - 1) (b min(I, 1))^2, in linear light before the bloom, the
+// exposure and the tone curve. Where the room light doesn't run the draws' own lift stands in (bakeBoostK).
+// REMAKE_GAP(2.4): the sun's and the IBL's shares are the pass's own split of the light (its sun part, the IBL's
+// share of its ambient), not the remake's separate terms; the material's "bake applies" row (2.2) is not read, every
+// luminance material boosts. A cut material's alpha is its albedo's on the first UVs, without its UV animation.
+// $TTYD_REMAKE_HLBOOST=0: no boost at all; $TTYD_REMAKE_HLBOOST_TEV=1: the draws' lift instead (bakeBoostK)
+struct BakeItem {
+  Shape* s = nullptr;
+  Mtx mv;
+  const float* pos = nullptr;
+  GXTexObj* bake = nullptr;
+  GXTexObj* l0 = nullptr;
+  float w = 0.0f;
+  bool shadow = true;
+  GXTexObj* cut = nullptr;
+  u8 cutRef = 0;
+  bool cullFront = false;
+  bool lum = false; // (its blue is the baked extra light: Vb = min(G + B, 1))
+  bool occ = false; // (its red is the baked occlusion O)
+};
+std::vector<BakeItem> sBakeItems;
+unsigned sBakeItemFrame = ~0u, sBakeItemGen = 0; // (passListFresh)
+unsigned sHlPassFrame = ~0u; // drawFrame() the room light last reached its targets (lightPass)
+unsigned sBakeFails = 0;     // (its target refused: after a few the draws' lift again)
+
+bool hlPassTakes() {
+  static const bool off = envOff("TTYD_REMAKE_HLBOOST");
+  if (off || hlTevMode() == 1 || !sCastWanted || sBakeFails >= 8 || sHlPassFrame == ~0u ||
+      sHlPassFrame + 2 <= drawFrame() || !rprm::room().ok) {
+    return false;
+  }
+  const rprm::Block& b = rprm::live();
+  return b.glowGain > 0.0f && b.hlLevel > 0.0f;
+}
+
+// a remake room's bake visibility for the pass (the boost target's green: Vb = min(G + B, 1) of the baked map), so
+// the realtime shadow takes min(Vb, Vrt) as the remake's at a multiply ratio of 0, not the draws' Vb x Vrt.
+// $TTYD_REMAKE_BAKEMIN=0: none (Vb x Vrt, as before); $TTYD_RL_CHAIN=0 too
+bool bakeVisTakes() {
+  static const bool off = envOff("TTYD_REMAKE_BAKEMIN") || envOff("TTYD_RL_CHAIN");
+  return !off && sCastWanted && sBakeFails < 8 && sHlPassFrame != ~0u && sHlPassFrame + 2 > drawFrame() &&
+         rprm::room().ok;
+}
+
+void bakeMapRecord(Shape& s, const float (*mv)[4], const float* pos, GXTexObj* bake, GXTexObj* l0, float w,
+                   bool shadow, GXTexObj* cut, u8 cutRef, bool cullFront, bool lum, bool occ) {
+  if (passListFresh(sBakeItemFrame, sBakeItemGen)) {
+    sBakeItems.clear();
+  }
+  if (sBakeItems.size() >= 4096 || s.uv1.empty() || s.uv.empty()) {
+    return;
+  }
+  sBakeItems.emplace_back();
+  BakeItem& it = sBakeItems.back();
+  it.s = &s;
+  PSMTXCopy(mv, it.mv);
+  it.pos = pos;
+  it.bake = bake;
+  it.l0 = l0 != nullptr && w > 0.0f && w < 1.0f ? l0 : nullptr;
+  it.w = w;
+  it.shadow = shadow;
+  it.cut = cut;
+  it.cutRef = cutRef;
+  it.cullFront = cullFront;
+  it.lum = lum;
+  it.occ = occ;
+}
+
+// the boost target (portRoomLightBakeBegin): this frame's boosting shapes, their b in red, and (a remake room's chain)
+// every baked-shadow shape's Vb in green. The stages, the bake's UVs (TEXCOORD1) read through swap table 3 (G in the
+// colour, B in the alpha):
+//   PREV = (G, B); with the bake blend PREV = lerp(PREV, _l0's (G, B), w); REG1 = G + B, clamped (Vb);
+//   REG1's blue = _m0's red (O; 1 without the occlusion option); PREV = G - (1 - B), clamped (b); PREV = (b, Vb, O)
+void bakeMapDraw(PortRoomLight& in) {
+  in.hlBoost = 0;
+  in.bakeVis = 0;
+  const rprm::Block& lb = rprm::live();
+  in.hlLift = rprm::room().ok ? std::max(lb.glowGain, 0.0f) : 0.0f;
+  in.bakeMulRatio = rprm::room().ok ? std::clamp(lb.dynMulBake, 0.0f, 1.0f) : 0.0f;
+  const bool boostWanted = hlPassTakes();
+  const bool visWanted = in.chain && bakeVisTakes();
+  const bool wanted = boostWanted || visWanted;
+  int drawn = -1; // (the log's: -1 not wanted, else the shapes drawn)
+  bool refused = false;
+  if (wanted && sBakeItemFrame == sStatFrame && !sBakeItems.empty()) {
+    if (!portRoomLightBakeBegin()) {
+      refused = true;
+      if (++sBakeFails == 8) {
+        RLOG("baked light boost: no target here, the draws' lift again");
+      }
+    } else {
+      GXSetNumChans(0);
+      GXSetNumTexGens(2);
+      GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
+      GXSetTexCoordGen(GX_TEXCOORD1, GX_TG_MTX2x4, GX_TG_TEX1, GX_IDENTITY);
+      GXSetNumIndStages(0);
+      GXSetTevSwapModeTable(GX_TEV_SWAP3, GX_CH_GREEN, GX_CH_GREEN, GX_CH_GREEN, GX_CH_BLUE);
+      GXSetTevSwapModeTable(GX_TEV_SWAP1, GX_CH_RED, GX_CH_RED, GX_CH_RED, GX_CH_ALPHA);
+      GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+      GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+      GXSetZCompLoc(GX_FALSE);
+      GXSetColorUpdate(GX_TRUE);
+      GXSetAlphaUpdate(GX_TRUE);
+      GXSetDstAlpha(GX_DISABLE, 0);
+      GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, GXColor{0, 0, 0, 0});
+      GXSetCurrentMtx(GX_PNMTX0);
+      setDesc(kDescUv1);
+      drawn = 0;
+      for (BakeItem& it : sBakeItems) {
+        Shape& s = *it.s;
+        const bool mix = it.l0 != nullptr;
+        int st = 0;
+        auto stage = [&](GXTexCoordID tc, GXTexMapID map, GXTevSwapSel texSwap) {
+          const GXTevStageID g = GXTevStageID(st++);
+          GXSetTevDirect(g);
+          GXSetTevOrder(g, tc, map, GX_COLOR_NULL);
+          GXSetTevSwapMode(g, GX_TEV_SWAP0, texSwap);
+          return g;
+        };
+        // PREV = (G, B) of _m0 (no bake shadow option: G 1)
+        GXLoadTexObj(it.bake, GX_TEXMAP1);
+        GXTevStageID g = stage(GX_TEXCOORD1, GX_TEXMAP1, GX_TEV_SWAP3);
+        GXSetTevColorIn(g, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, it.shadow ? GX_CC_TEXC : GX_CC_ONE);
+        GXSetTevColorOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        GXSetTevAlphaIn(g, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, it.lum ? GX_CA_TEXA : GX_CA_ZERO);
+        GXSetTevAlphaOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        if (mix) {
+          // PREV = lerp(PREV, _l0's (G, B), w) (w: K0)
+          const u8 w = u8(std::clamp(it.w, 0.0f, 1.0f) * 255.0f + 0.5f);
+          GXSetTevKColor(GX_KCOLOR0, GXColor{w, w, w, w});
+          GXLoadTexObj(it.l0, GX_TEXMAP2);
+          g = stage(GX_TEXCOORD1, GX_TEXMAP2, GX_TEV_SWAP3);
+          GXSetTevKColorSel(g, GX_TEV_KCSEL_K0);
+          GXSetTevKAlphaSel(g, GX_TEV_KASEL_K0_A);
+          GXSetTevColorIn(g, GX_CC_CPREV, it.shadow ? GX_CC_TEXC : GX_CC_ONE, GX_CC_KONST, GX_CC_ZERO);
+          GXSetTevColorOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+          GXSetTevAlphaIn(g, GX_CA_APREV, it.lum ? GX_CA_TEXA : GX_CA_ZERO, GX_CA_KONST, GX_CA_ZERO);
+          GXSetTevAlphaOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        }
+        // REG1 = G + B, clamped (Vb)
+        g = stage(GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_TEV_SWAP0);
+        GXSetTevColorIn(g, GX_CC_APREV, GX_CC_ZERO, GX_CC_ZERO, GX_CC_CPREV);
+        GXSetTevColorOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVREG1);
+        GXSetTevAlphaIn(g, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+        GXSetTevAlphaOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        // REG1's blue = O, read through swap table 1 (red in all; K2 = (0, 0, 255))
+        g = stage(GX_TEXCOORD1, GX_TEXMAP1, GX_TEV_SWAP1);
+        GXSetTevKColor(GX_KCOLOR2, GXColor{0, 0, 255, 255});
+        GXSetTevKColorSel(g, GX_TEV_KCSEL_K2);
+        GXSetTevColorIn(g, GX_CC_C1, it.occ ? GX_CC_TEXC : GX_CC_ONE, GX_CC_KONST, GX_CC_ZERO);
+        GXSetTevColorOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVREG1);
+        GXSetTevAlphaIn(g, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+        GXSetTevAlphaOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        // PREV = G - (1 - B), clamped (b); its alpha the albedo's where the material cuts there, else 1
+        if (it.cut != nullptr) {
+          GXLoadTexObj(it.cut, GX_TEXMAP0);
+        }
+        g = stage(it.cut != nullptr ? GX_TEXCOORD0 : GX_TEXCOORD_NULL, it.cut != nullptr ? GX_TEXMAP0 : GX_TEXMAP_NULL,
+                  GX_TEV_SWAP0);
+        GXSetTevColorIn(g, GX_CC_ONE, GX_CC_ZERO, GX_CC_APREV, GX_CC_CPREV);
+        GXSetTevColorOp(g, GX_TEV_SUB, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        GXSetTevKAlphaSel(g, GX_TEV_KASEL_1);
+        GXSetTevAlphaIn(g, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, it.cut != nullptr ? GX_CA_TEXA : GX_CA_KONST);
+        GXSetTevAlphaOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        // PREV = (b, Vb, O): green and blue from REG1 (K1 = (0, 255, 255))
+        g = stage(GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_TEV_SWAP0);
+        GXSetTevKColor(GX_KCOLOR1, GXColor{0, 255, 255, 255});
+        GXSetTevKColorSel(g, GX_TEV_KCSEL_K1);
+        GXSetTevColorIn(g, GX_CC_CPREV, GX_CC_C1, GX_CC_KONST, GX_CC_ZERO);
+        GXSetTevColorOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        GXSetTevAlphaIn(g, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+        GXSetTevAlphaOp(g, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        GXSetNumTevStages(u8(st));
+        GXSetAlphaCompare(it.cut != nullptr ? GX_GEQUAL : GX_ALWAYS, it.cut != nullptr ? it.cutRef : u8(0), GX_AOP_AND,
+                          GX_ALWAYS, 0);
+        GXSetCullMode(it.cullFront ? GX_CULL_FRONT : GX_CULL_NONE);
+        GXLoadPosMtxImm(it.mv, GX_PNMTX0);
+        GXSetArray(GX_VA_POS, const_cast<float*>(it.pos), u32(s.pos.size() * 4), 12, true);
+        GXSetArray(GX_VA_TEX0, s.uv.data(), u32(s.uv.size() * 4), 8, true);
+        GXSetArray(GX_VA_TEX1, s.uv1.data(), u32(s.uv1.size() * 4), 8, true);
+        if (s.bakeSize == 0) {
+          buildDl(s, kDescUv1, s.bakeBuf, s.bakeOff, s.bakeSize);
+          setDesc(kDescUv1);
+        }
+        GXCallDisplayList(s.bakeBuf.data() + s.bakeOff, s.bakeSize);
+        rperf::add(rperf::kTris, s.idx.size() / 3);
+        drawn++;
+      }
+      GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+      GXSetCullMode(GX_CULL_NONE);
+      GXSetTevSwapModeTable(GX_TEV_SWAP3, GX_CH_BLUE, GX_CH_BLUE, GX_CH_BLUE, GX_CH_ALPHA);
+      if (portRoomLightBakeEnd() != 0) {
+        sBakeFails = 0;
+        in.hlBoost = boostWanted ? 1 : 0;
+        in.bakeVis = visWanted ? 1 : 0;
+      } else {
+        refused = true;
+        if (++sBakeFails == 8) {
+          RLOG("baked light boost: its target not kept here, the draws' lift again");
+        }
+      }
+    }
+  } else if (wanted) {
+    drawn = 0;
+  }
+  // (once a room, a few seconds in: whether the boost target is in use, and the room's high luminance)
+  static unsigned told = ~0u;
+  if (told != sLightFrame0 && sStatFrame - sLightFrame0 > 120) {
+    told = sLightFrame0;
+    static const bool off = envOff("TTYD_REMAKE_HLBOOST");
+    const char* how = off                       ? "off ($TTYD_REMAKE_HLBOOST=0)"
+                      : hlTevMode() == 1        ? "the draws' lift ($TTYD_REMAKE_HLBOOST_TEV=1)"
+                      : !rprm::room().ok || lb.glowGain <= 0.0f || lb.hlLevel <= 0.0f ? "none (no high luminance)"
+                      : refused                 ? "target refused"
+                      : drawn > 0               ? "the boost target"
+                      : drawn == 0              ? "the boost target, no luminance shapes in view"
+                                                : "the draws' lift (the room light doesn't take it)";
+    RLOG("baked light boost %s: %s (%d shapes), I %.2f, BufferLevel %.0f", sRoomName.c_str(), how,
+         std::max(drawn, 0), double(lb.glowGain), double(lb.hlLevel));
+  }
+}
+
+// the paper characters' shadow values of the room's set (5.4): the contact shadows' darkness (the paper shadow's own
+// when the set says so, else the sun shadow's receive darkness: the light kept is 1 - darkness / 100) and their fades
+// with the distance from the feet (hard near them, blurred and lighter farther out), in view units (the remake's
+// distances over the room's scale): the set's /paper_shadow/ fade keys, a category's peraShadow_* over them, each fade
+// behind its switch (off: none). $TTYD_REMAKE_PERASHADOW=0: ours by eye (0.6, the soft oval)
+void peraShadowFill(PortRoomLight& in) {
+  static const bool off = envOff("TTYD_REMAKE_PERASHADOW");
+  in.blobDark = 0.6f; // (ours, by eye: about the old stills' near-black under the feet)
+  if (off || !rprm::room().ok) {
+    return;
+  }
+  const rprm::Block& b = rprm::live();
+  in.blobDark = std::clamp((b.psOwnDark ? b.psDark : b.sunShadowDark) / 100.0f, 0.0f, 1.0f);
+  // darkness fade start, end; blur fade start, end (remake units)
+  constexpr float kNone = 1e6f; // (a fade switched off: never reached)
+  // (F14: world units, the blocker-to-receiver distance, uploaded as they are but for the darkness fade's start, kept
+  // at 0 or more and below its end)
+  float fade[4] = {b.psDarkFadeOn ? b.psDarkFade[0] : kNone, b.psDarkFadeOn ? b.psDarkFade[1] : 2.0f * kNone,
+                         b.psBlurFadeOn ? b.psBlurFade[0] : kNone, b.psBlurFadeOn ? b.psBlurFade[1] : 2.0f * kNone};
+  fade[0] = std::max(fade[0], 0.0f);
+  if (!(fade[0] < fade[1])) {
+    fade[0] = std::max(0.0f, std::nextafter(fade[1], 0.0f));
+  }
+  const float s = sToRemakeOk ? std::sqrt(sToRemake[0][0] * sToRemake[0][0] + sToRemake[1][0] * sToRemake[1][0] +
+                                          sToRemake[2][0] * sToRemake[2][0])
+                              : 0.0f;
+  if (s > 1e-6f) {
+    for (int k = 0; k < 4; k++) {
+      in.blobFade[k] = fade[k] / s;
+    }
+  }
+}
+
+// the reversed paper normal offset (5.3): in the sets that turn it on, a paper character's pixel takes its sun shadow
+// with the normal offset x -0.5 (half as far, into the surface); every other pixel and set as before.
+// REMAKE_GAP(5.3): only the paper characters without self-light take it in the remake (ours: every paper pixel, the
+// light pass has one paper mark), and the set key is not read: the named sets are written in (7 more are unnamed).
+// $TTYD_REMAKE_PAPEROFFSET=0: never
+float paperOffsetOf() {
+  static const bool off = envOff("TTYD_REMAKE_PAPEROFFSET");
+  if (off || !rprm::room().ok) {
+    return 0.0f;
+  }
+  static const char* const kSets[] = {"eki_05",           "bti_01_las_stg6",   "bti_03_las_stg6",
+                                      "bti_04_las_stg6",  "bti_01_las_stg2_2", "bti_02_las_stg2_2",
+                                      "bti_03_las_stg2_2", "bti_04_las_stg2_2"};
+  for (const char* n : kSets) {
+    if (rprm::room().name == n) {
+      return -0.5f;
+    }
+  }
+  return 0.0f;
+}
+
+// the paper characters' light (toward it, world): the set's paper light, turned about y to within its threshold
+// of the camera's axis where the set asks; else the sun shadow's way L
+void paperLightOf(const float L[3], Mtx camView, float Lp[3]) {
+  std::copy(L, L + 3, Lp);
+  const bool own = sPaperDirSet && sPaperDir[1] > 0.2f;
+  if (own) {
+    std::memcpy(Lp, sPaperDir, 3 * sizeof(float));
+  }
+  // then the offset turn (F12, F15): the light kept within the threshold of the view line whatever it came from, so
+  // a camera-facing card is never lit edge-on (before: only the set's own or manual light was turned, and a room on
+  // its baked sun cast slivers). $TTYD_REMAKE_PERACLAMPALL=0: so again
+  static const bool clampOwnOnly = envOff("TTYD_REMAKE_PERACLAMPALL");
+  if (sLook.ok && sLook.paperFace && (own || (!clampOwnOnly && portRemake3dRoomActive() != 0))) {
+    const float cam = std::atan2(camView[2][0], camView[2][2]);
+    const float hl = std::sqrt(Lp[0] * Lp[0] + Lp[2] * Lp[2]);
+    if (hl > 1e-4f) {
+      float az = std::atan2(Lp[0], Lp[2]);
+      float d = std::remainder(az - cam, 6.2831853f);
+      const float lim = std::clamp(sLook.paperLimit, 0.0f, 180.0f) * 3.14159265f / 180.0f;
+      d = std::clamp(d, -lim, lim);
+      az = cam + d;
+      Lp[0] = hl * std::sin(az);
+      Lp[2] = hl * std::cos(az);
+    }
+  }
+}
+
+  // the paper characters' contact shadows: an oval of shade on the ground under each one's feet, half its
+  // width across (the textbook blob shadow, worked out in the pass from its place: no map texels, so no
+  // streaks), the nearest PORT_ROOM_BLOBS on the player's level (within 40 up or down: characters on a
+  // house's upper floor shaded the street through floors that don't cast)
+size_t contactShadows(PortRoomLight& in, Mtx camView, const float Lp[3], bool full) {
+  if (sCastFrame != sStatFrame || (rprm::room().ok && !rprm::room().psVisible)) {
     return 0;
   }
+  float player[3] = {};
+  const bool hasPlayer = portRemakePlayerPos(player) != 0;
+  struct B {
+    float v[3], r, d;
+  };
+  std::vector<B> list;
+  // each oval thrown along the paper light Lp as the remake's paper shadow falls (5.4): its middle moved
+  // from the feet half the shadow's length along the ground away from the light, its radius grown by half
+  // that length, so it still holds the old oval and reaches out beside the card. Centred on the feet it lay
+  // almost wholly under the card, a thin rim at the boots (hei_00 by day). The length is the character's
+  // height over the light's slope (at most 1.5 heights). REMAKE_GAP(5.4): the remake projects the card's own
+  // outline through a map per caster; one oval stands in. $TTYD_REMAKE_BLOBTHROW=0: on the feet, as before
+  static const bool throwOff = envOff("TTYD_REMAKE_BLOBTHROW");
+  Vec gd = {0.0f, 0.0f, 0.0f};
+  float slope = 0.0f;
+  if (const float lh = std::sqrt(Lp[0] * Lp[0] + Lp[2] * Lp[2]); !throwOff && lh > 1e-3f && Lp[1] > 0.0f) {
+    const Vec gw = {-Lp[0] / lh, 0.0f, -Lp[2] / lh};
+    PSMTXMultVecSR(camView, &gw, &gd);
+    slope = std::min(lh / Lp[1], 1.5f);
+  }
+  for (const CastItem& it : sCast) {
+    if (!it.o.character || !it.o.paper) {
+      continue;
+    }
+    const Model& m = *it.m;
+    const float sx = std::sqrt(it.place[0][0] * it.place[0][0] + it.place[1][0] * it.place[1][0] +
+                               it.place[2][0] * it.place[2][0]);
+    const float w = (m.bbMax[0] - m.bbMin[0]) * sx;
+    const Vec f = {it.place[0][3], it.place[1][3], it.place[2][3]};
+    if (!(w > 1.0f) || (hasPlayer && std::fabs(f.y - player[1]) > 40.0f)) {
+      continue;
+    }
+    Vec fv;
+    PSMTXMultVec(camView, &f, &fv);
+    if (fv.z > 0.0f) {
+      continue; // (behind the eye)
+    }
+    const float sy = std::sqrt(it.place[0][1] * it.place[0][1] + it.place[1][1] * it.place[1][1] +
+                               it.place[2][1] * it.place[2][1]);
+    const float len = slope * std::max(m.bbMax[1] - m.bbMin[1], 0.0f) * sy;
+    list.push_back(B{{fv.x + gd.x * 0.5f * len, fv.y + gd.y * 0.5f * len, fv.z + gd.z * 0.5f * len},
+                     0.5f * w + 0.5f * len, -fv.z});
+  }
+  std::sort(list.begin(), list.end(), [](const B& a, const B& b) { return a.d < b.d; });
+  in.blobs = int(std::min(list.size(), size_t(full ? PORT_ROOM_BLOBS : PORT_ROOM_BLOBS / 2)));
+  for (int k = 0; k < in.blobs; k++) {
+    std::memcpy(in.blob[k], list[size_t(k)].v, sizeof(float) * 3);
+    in.blob[k][3] = list[size_t(k)].r;
+  }
+  const size_t blobs = size_t(in.blobs);
+  peraShadowFill(in);
+  return blobs;
+}
+
+// the paper characters' own shadows (5.4: each caster its own map along the paper light, not the sun's cascades,
+// whatever the sun shadow): the nearest PORT_ROOM_PERA paper characters on the player's level, each drawn into its
+// tile of the depth buffer (an orthographic camera along the light, fitted to its box), its card as drawn (facing
+// the camera; the paper light is turned to within the set's threshold of the camera's line). They stand in for the
+// contact ovals. REMAKE_GAP(5.4): a depth test with taps widening by the blur fade stands in for the moments and
+// the Gaussian; the fades are peraShadowFill's. $TTYD_REMAKE_PERAMAPS=0: the contact ovals, as before
+float sPeraHalf[PORT_ROOM_PERA] = {}; // (peraMaps: each map's half width, our units)
+int peraMaps(PortRoomLight& in, Mtx camView, const float vp[6], const float pr[7], const u32 sc[4], bool full) {
+  static const bool off = envOff("TTYD_REMAKE_PERAMAPS");
+  in.pera = 0;
+  if (off || !rprm::room().ok || !rprm::room().psVisible || sCastKinds <= 0 || sCastFrame != sStatFrame ||
+      envOn("TTYD_RMLIGHT_NOSHADOW")) {
+    return 0;
+  }
+  // the scene light (the event shadow light, else the sun in use), then the set's own paper light and its turn
+  const Light& l = light();
+  float Ls[3] = {l.dir[0], l.dir[1], l.dir[2]};
+  if (rprm::room().evShadow && sShadowDirSet) {
+    std::copy(sShadowDir, sShadowDir + 3, Ls);
+  }
+  float Lp[3];
+  paperLightOf(Ls, camView, Lp);
+  if (!(Lp[1] > 0.05f)) {
+    return 0;
+  }
+  float player[3] = {};
+  const bool hasPlayer = portRemakePlayerPos(player) != 0;
+  struct C {
+    const CastItem* it;
+    float c[3], r, d;
+  };
+  std::vector<C> list;
+  for (const CastItem& it : sCast) {
+    if (!it.o.character || !it.o.paper) {
+      continue;
+    }
+    const Model& m = *it.m;
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    for (int k = 0; k < 8; k++) {
+      const float b[3] = {(k & 1) ? m.bbMax[0] : m.bbMin[0], (k & 2) ? m.bbMax[1] : m.bbMin[1],
+                          (k & 4) ? m.bbMax[2] : m.bbMin[2]};
+      for (int a = 0; a < 3; a++) {
+        const float w = it.place[a][0] * b[0] + it.place[a][1] * b[1] + it.place[a][2] * b[2] + it.place[a][3];
+        lo[a] = std::min(lo[a], w), hi[a] = std::max(hi[a], w);
+      }
+    }
+    C c{&it, {0.5f * (lo[0] + hi[0]), 0.5f * (lo[1] + hi[1]), 0.5f * (lo[2] + hi[2])}, 0.0f, 0.0f};
+    c.r = 0.5f * std::sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[1] - lo[1]) * (hi[1] - lo[1]) +
+                           (hi[2] - lo[2]) * (hi[2] - lo[2]));
+    if (!(c.r > 0.5f) || (hasPlayer && std::fabs(it.place[1][3] - player[1]) > 40.0f)) {
+      continue;
+    }
+    Vec f = {c.c[0], c.c[1], c.c[2]}, fv;
+    PSMTXMultVec(camView, &f, &fv);
+    if (fv.z > c.r) {
+      continue; // (behind the eye)
+    }
+    // the caster test: its world bounding sphere against the view's frustum (its four side planes), not its pixels:
+    // a caster just off the frame's edge, its sphere still inside, casts into the view unseen. (The projection as
+    // drawn: Aurora's widescreen squeeze on x.) $TTYD_REMAKE_PERAFRUSTUM=0: behind the eye alone, as before
+    static const bool frustumOff = envOff("TTYD_REMAKE_PERAFRUSTUM");
+    if (!frustumOff && pr != nullptr && pr[0] == 0.0f) {
+      const float a = pr[1] * portWidescreenScaleX(), b = pr[2], cy = pr[3], dy = pr[4];
+      // planes w +- x_clip >= 0 with w = -z: (+-a, 0, +-b - 1) . v >= 0, and alike for y
+      const float planes[4][3] = {{a, 0, b - 1.0f}, {-a, 0, -b - 1.0f}, {0, cy, dy - 1.0f}, {0, -cy, -dy - 1.0f}};
+      bool out = false;
+      float dist[4];
+      for (int k = 0; k < 4; k++) {
+        const auto& pl = planes[k];
+        const float len = std::sqrt(pl[0] * pl[0] + pl[1] * pl[1] + pl[2] * pl[2]);
+        dist[k] = (pl[0] * fv.x + pl[1] * fv.y + pl[2] * fv.z) / len;
+        out = out || dist[k] < -c.r;
+      }
+      if (envOn("TTYD_REMAKE_PERALOG") && (sStatFrame % 120) == 0) {
+        RLOG("pera frustum %s: centre %.1f %.1f %.1f r %.1f, planes (left right bottom top) %.1f %.1f %.1f %.1f%s",
+             it.m->file.c_str(), c.c[0], c.c[1], c.c[2], c.r, dist[0], dist[1], dist[2], dist[3], out ? " out" : "");
+      }
+      if (out) {
+        continue;
+      }
+    }
+    c.d = -fv.z;
+    list.push_back(c);
+  }
+  if (envOn("TTYD_REMAKE_PERALOG") && (sStatFrame % 120) == 0) {
+    // (diagnosis: the paper casters this frame that passed the tests: model, centre (view units), radius, depth)
+    for (const C& c : list) {
+      RLOG("pera caster %s: centre %.1f %.1f %.1f r %.1f d %.1f", c.it->m->file.c_str(), c.c[0], c.c[1], c.c[2], c.r,
+           c.d);
+    }
+  }
+  if (list.empty()) {
+    return 0;
+  }
+  std::sort(list.begin(), list.end(), [](const C& a, const C& b) { return a.d < b.d; });
+  if (envOn("TTYD_REMAKE_PERAREV")) {
+    std::reverse(list.begin(), list.end()); // (tests: the tiles in the other order)
+  }
+  // the tiles: squares of T (GX units), row by row from the view's top-left
+  const float T = full ? 256.0f : 128.0f;
+  const int cols = int(vp[2] / T), rows = int(vp[3] / T);
+  const int n = std::min({int(list.size()), PORT_ROOM_PERA, cols * rows});
+  if (n <= 0) {
+    return 0;
+  }
+  // the light's axes: z toward it, x and y across
+  float up[3] = {0, 1, 0};
+  if (std::fabs(Lp[1]) > 0.99f) {
+    up[0] = 1, up[1] = 0;
+  }
+  float x[3] = {up[1] * Lp[2] - up[2] * Lp[1], up[2] * Lp[0] - up[0] * Lp[2], up[0] * Lp[1] - up[1] * Lp[0]};
+  const float xn = std::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
+  for (float& v : x) {
+    v /= xn;
+  }
+  const float y[3] = {Lp[1] * x[2] - Lp[2] * x[1], Lp[2] * x[0] - Lp[0] * x[2], Lp[0] * x[1] - Lp[1] * x[0]};
+  Mtx lv = {{x[0], x[1], x[2], 0}, {y[0], y[1], y[2], 0}, {Lp[0], Lp[1], Lp[2], 0}};
+  // each card drawn as it stands (F15): its own camera-facing model, seen by the light's ortho camera along the
+  // clamped light with world +Y up; no turn toward the light
+  Mtx inv;
+  if (!PSMTXInverse(camView, inv) || !portRoomLightPeraBegin()) {
+    return 0;
+  }
+  // (drawn into the frame's own depth, where Aurora squeezes every projection by the widescreen scale: the tiles'
+  // ortho unsqueezed, as peraTo assumes; integration spec 4.5 / audit I2)
+  const float peraWs = portWidescreenScaleX();
+  GXSetProjectionScaleX(1.0f);
+  GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, GXColor{0, 0, 0, 0});
+  GXSetColorUpdate(GX_FALSE);
+  GXSetAlphaUpdate(GX_FALSE);
+  GXSetDstAlpha(GX_DISABLE, 0);
+  Mtx44 ops[PORT_ROOM_PERA];
+  for (int i = 0; i < n; i++) {
+    const C& c = list[size_t(i)];
+    const float tx = float(i % cols) * T, ty = float(i / cols) * T;
+    GXSetViewport(vp[0] + tx, vp[1] + ty, T, T, 0.0f, 1.0f);
+    GXSetScissor(u32(vp[0] + tx), u32(vp[1] + ty), u32(T), u32(T));
+    float cx = x[0] * c.c[0] + x[1] * c.c[1] + x[2] * c.c[2];
+    float cy = y[0] * c.c[0] + y[1] * c.c[1] + y[2] * c.c[2];
+    const float cz = Lp[0] * c.c[0] + Lp[1] * c.c[1] + Lp[2] * c.c[2];
+    float R = c.r * 1.1f;
+    float zn = -(cz + R), zf = -(cz - R);
+    // the remake's box (Q36e 1.3-1.4): the world box's 8 corners in the light's axes; a square of 0.8 x the largest
+    // light-plane corner distance from the box centre; near half a remake unit toward the light from the box, far at
+    // its far face. $TTYD_REMAKE_PERABOX=0: the bounding sphere x 1.1, as before
+    static const bool boxOld = envOff("TTYD_REMAKE_PERABOX");
+    if (!boxOld) {
+      const Model& m = *c.it->m;
+      float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f}, pts[8][3];
+      for (int k = 0; k < 8; k++) {
+        const float b[3] = {(k & 1) ? m.bbMax[0] : m.bbMin[0], (k & 2) ? m.bbMax[1] : m.bbMin[1],
+                            (k & 4) ? m.bbMax[2] : m.bbMin[2]};
+        float w[3];
+        for (int a = 0; a < 3; a++) {
+          w[a] = c.it->place[a][0] * b[0] + c.it->place[a][1] * b[1] + c.it->place[a][2] * b[2] + c.it->place[a][3];
+        }
+        pts[k][0] = x[0] * w[0] + x[1] * w[1] + x[2] * w[2];
+        pts[k][1] = y[0] * w[0] + y[1] * w[1] + y[2] * w[2];
+        pts[k][2] = Lp[0] * w[0] + Lp[1] * w[1] + Lp[2] * w[2];
+        for (int a = 0; a < 3; a++) {
+          lo[a] = std::min(lo[a], pts[k][a]), hi[a] = std::max(hi[a], pts[k][a]);
+        }
+      }
+      cx = 0.5f * (lo[0] + hi[0]), cy = 0.5f * (lo[1] + hi[1]);
+      float r2 = 0.0f;
+      for (const auto& p : pts) {
+        r2 = std::max(r2, (p[0] - cx) * (p[0] - cx) + (p[1] - cy) * (p[1] - cy));
+      }
+      R = std::max(0.8f * std::sqrt(r2), 1e-3f);
+      const float sr = sToRemakeOk ? std::sqrt(sToRemake[0][0] * sToRemake[0][0] + sToRemake[1][0] * sToRemake[1][0] +
+                                               sToRemake[2][0] * sToRemake[2][0])
+                                   : 1.0f;
+      const float off = 0.5f / std::max(sr, 1e-6f);
+      // (z grows toward the light: the near plane past the box's light-side face, the far plane its other face)
+      zn = -(hi[2] + off), zf = -lo[2];
+    }
+    sPeraHalf[i] = R;
+    C_MTXOrtho(ops[i], cy + R, cy - R, cx - R, cx + R, zn, zf);
+    GXSetProjection(ops[i], GX_ORTHOGRAPHIC);
+    {
+      // the tile's depth cleared to its far plane
+      Mtx id;
+      PSMTXIdentity(id);
+      GXLoadPosMtxImm(id, GX_PNMTX0);
+      GXSetCurrentMtx(GX_PNMTX0);
+      GXClearVtxDesc();
+      GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+      GXSetVtxAttrFmt(GX_VTXFMT7, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+      GXSetNumChans(0);
+      GXSetNumTexGens(0);
+      GXSetNumIndStages(0);
+      GXSetNumTevStages(1);
+      GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
+      GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO);
+      GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO);
+      GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+      GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+      GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+      GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+      GXSetZMode(GX_TRUE, GX_ALWAYS, GX_TRUE);
+      GXSetCullMode(GX_CULL_NONE);
+      const float z = -zf + 0.0005f * (zf - zn);
+      const float m = 1.05f * R;
+      GXBegin(GX_QUADS, GX_VTXFMT7, 4);
+      GXPosition3f32(cx - m, cy - m, z);
+      GXPosition3f32(cx + m, cy - m, z);
+      GXPosition3f32(cx + m, cy + m, z);
+      GXPosition3f32(cx - m, cy + m, z);
+      GXEnd();
+    }
+    DrawOpts o = c.it->o;
+    o.caster = true;
+    o.cull = false;
+    o.lit = false;
+    o.fade = nullptr;
+    o.region = false;
+    o.blendPass = 0;
+    Mtx place;
+    PSMTXCopy(c.it->place, place);
+    drawModel(*c.it->m, c.it->p, c.it->world, place, o, lv);
+    // view space to the tile: its ortho x the light's axes x the camera's inverse, the depth as the pass reads it
+    float o4[16] = {}, l4[16], i4[16], s4[16];
+    for (int a = 0; a < 4; a++) {
+      for (int b = 0; b < 4; b++) {
+        o4[a * 4 + b] = ops[i][a][b];
+      }
+    }
+    to44(lv, l4);
+    to44(inv, i4);
+    mul44(o4, l4, s4);
+    mul44(s4, i4, s4);
+    for (int j = 0; j < 4; j++) {
+      s4[8 + j] = portRoomLightReversedZ() ? -s4[8 + j] : s4[8 + j] + s4[12 + j];
+    }
+    std::memcpy(in.peraTo[i], s4, sizeof(s4));
+    in.peraTile[i][0] = tx / vp[2];
+    in.peraTile[i][1] = ty / vp[3];
+    in.peraTile[i][2] = T / vp[2];
+    in.peraTile[i][3] = T / vp[3];
+    in.peraDepth[i] = zf - zn;
+  }
+  GXSetColorUpdate(GX_TRUE);
+  GXSetAlphaUpdate(GX_TRUE);
+  GXSetViewport(vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
+  GXSetScissor(sc[0], sc[1], sc[2], sc[3]);
+  GXSetProjectionScaleX(peraWs);
+  if (!portRoomLightPeraEnd()) {
+    return 0;
+  }
+  // darkness and fades: the set's (peraShadowFill: view units); the depth bias half a unit
+  peraShadowFill(in);
+  in.pera = n;
+  {
+    Vec lw = {Lp[0], Lp[1], Lp[2]}, lvw;
+    PSMTXMultVecSR(camView, &lw, &lvw);
+    in.peraLight[0] = lvw.x, in.peraLight[1] = lvw.y, in.peraLight[2] = lvw.z;
+  }
+  in.peraP[0] = in.blobDark;
+  in.peraP[1] = 0.5f / std::max(2.0f * list[0].r, 1.0f);
+  in.peraP[2] = in.blobFade[0];
+  in.peraP[3] = in.blobFade[1] > in.blobFade[0] ? in.blobFade[1] : in.blobFade[0] + 1e3f;
+  // the blur's widest radius (texels of a tile): the remake's Gaussian, taps one map texel x (map size / 128) x
+  // sqrt(12 / (shadow width x height)) apart, weight e^(-i^2 / (2 x bias)): the same world width at any map size,
+  // sigma = sqrt(bias) x sqrt(12 / (w x h)) x box width / 128 remake units; ours reaches two sigmas.
+  // $TTYD_REMAKE_PERABLURW=0: 3 texels, as before
+  static const bool blurOld = envOff("TTYD_REMAKE_PERABLURW");
+  in.peraB[0] = 3.0f * T / 256.0f;
+  if (!blurOld && sToRemakeOk) {
+    const float sr = std::sqrt(sToRemake[0][0] * sToRemake[0][0] + sToRemake[1][0] * sToRemake[1][0] +
+                               sToRemake[2][0] * sToRemake[2][0]);
+    const CastItem& it = *list[0].it;
+    const float sx = std::sqrt(it.place[0][0] * it.place[0][0] + it.place[1][0] * it.place[1][0] +
+                               it.place[2][0] * it.place[2][0]);
+    const float sy = std::sqrt(it.place[0][1] * it.place[0][1] + it.place[1][1] * it.place[1][1] +
+                               it.place[2][1] * it.place[2][1]);
+    const float w = (it.m->bbMax[0] - it.m->bbMin[0]) * sx * sr, h = (it.m->bbMax[1] - it.m->bbMin[1]) * sy * sr;
+    if (w > 1e-4f && h > 1e-4f && sr > 1e-6f) {
+      // (Q36e 4: the box is square, so its size cancels: taps intensity / (taps - 1) x sqrt(12) / 128 remake units
+      // apart, sigma sqrt(bias) taps. $TTYD_REMAKE_PERABOX=0: the model's own aspect and no intensity, as before)
+      static const bool boxOld = envOff("TTYD_REMAKE_PERABOX");
+      const auto& lv2 = rprm::live();
+      const float step = std::max(lv2.psBlurIntensity, 0.0f) / std::max(lv2.psBlurTaps - 1.0f, 1.0f);
+      const float sigma = boxOld ? std::sqrt(std::max(lv2.psBlurBias, 0.0f)) * std::sqrt(12.0f / (w * h)) *
+                                       std::max(w, h) / 128.0f / sr
+                                 : std::sqrt(std::max(lv2.psBlurBias, 0.0f)) * step * std::sqrt(12.0f) / 128.0f / sr;
+      const float texel = boxOld ? 2.0f * list[0].r * 1.1f / T : 2.0f * sPeraHalf[0] / T; // (a tile texel, ours)
+      in.peraB[0] = std::clamp(2.0f * sigma / texel, 0.5f, 0.25f * T);
+    }
+  }
+  in.peraB[1] = in.blobFade[2];
+  in.peraB[2] = in.blobFade[3];
+  in.blobs = 0; // (the maps stand in for the ovals)
+  // (tests) $TTYD_REMAKE_PERALOG=1: each map once a room: its caster, box, tile, the light and the fades
+  static const bool plog = envOn("TTYD_REMAKE_PERALOG");
+  static std::string plogged;
+  if (plog && plogged != sRoomName) {
+    plogged = sRoomName;
+    RLOG("pera %s: %d of %zu casters, light %.3f %.3f %.3f, T %.0f, cols %d rows %d, vp %.0f %.0f, dark %.2f, fades "
+         "%.2f..%.2f blur %.2f..%.2f (view units), blur r %.2f texels", sRoomName.c_str(), n, list.size(), Lp[0],
+         Lp[1], Lp[2], T, cols, rows, vp[2], vp[3], in.peraP[0], in.peraP[2], in.peraP[3], in.peraB[1], in.peraB[2],
+         in.peraB[0]);
+    for (int i = 0; i < n; i++) {
+      const C& c = list[size_t(i)];
+      RLOG("pera %s: %d %s at %.1f %.1f %.1f r %.1f d %.1f, feet %.1f %.1f %.1f, depth %.1f", sRoomName.c_str(), i,
+           c.it->m->file.c_str(), c.c[0], c.c[1], c.c[2], c.r, c.d, c.it->place[0][3], c.it->place[1][3],
+           c.it->place[2][3], in.peraDepth[i]);
+    }
+  }
+  return n;
+}
+
+// ---- (tests) the parity dump: $TTYD_REMAKE_PARITY_DUMP=<folder> writes one JSON a room-state (the remake room, its
+// render set and the category it rests on) of the values the renderer resolved and drew with this frame, once the
+// state has held for a second and a half with no blend running: what tools/port/remake_parity.py compares with the
+// remake's own data. Distances in remake units, directions toward the light in the remake room's axes, colours
+// linear. Nothing is drawn differently with it on
+float sParityLp[3] = {0, 1, 0}; // the paper characters' shadow light the map was drawn with (toward it, world)
+bool sParityLpSet = false;
+std::string sParityNext; // (the next category the parity dump steps to, $TTYD_REMAKE_PARITY_CATS)
+extern "C" void portRemake3dSubParams(const char* slot, float ms); // (remake_3d_api/sublight.inc)
+float sParityL[3] = {0, 1, 0}; // the sun shadow map's light (toward it, world)
+bool sParityShadow = false;    // a sun shadow map was wanted this frame
+
+extern "C" int portRemake3dVignette(float* params); // (below: the room set's vignette as bloom_aurora.c draws it)
+// a world direction into the remake room's axes, unit
+void parityDirToRoom(const float w[3], float out[3]) {
+  out[0] = w[0], out[1] = w[1], out[2] = w[2];
+  if (sToRemakeOk) {
+    Vec a = {w[0], w[1], w[2]}, r;
+    PSMTXMultVecSR(sToRemake, &a, &r);
+    out[0] = r.x, out[1] = r.y, out[2] = r.z;
+  }
+  const float n = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+  for (int k = 0; k < 3 && n > 0.0f; k++) {
+    out[k] /= n;
+  }
+}
+
+#include "remake_3d_refl.inc" // the reflection stage's room side (port/include/port/room_refl.h)
+#include "remake_3d_deferred.inc" // the deferred path's room side (port/include/port/room_deferred.h)
+#include "remake_3d_curtain.inc"  // the stage curtain's planar shadow (port/include/port/room_curtain.h)
+
+void parityDump(const PortRoomLight& in, Mtx camView) {
+  if (!parityOn() || sRoom == nullptr || !sLook.ok || !rprm::room().ok) {
+    return;
+  }
+  const rprm::Room& r = rprm::room();
+  const rprm::Block& b = rprm::live();
+  static std::string held;
+  static unsigned since = 0;
+  static std::set<std::string> written;
+  const std::string key = sRoomName + "__" + r.name + "__" + rprm::target();
+  if (key != held || rprm::blending()) {
+    held = rprm::blending() ? std::string() : key;
+    since = sStatFrame;
+    return;
+  }
+  if (sStatFrame - since < 90 || written.count(key) != 0) {
+    return;
+  }
+  written.insert(key);
+  const char* dir = std::getenv("TTYD_REMAKE_PARITY_DUMP");
+  std::string o;
+  char buf[640];
+  auto num = [&](const char* k, double v) {
+    std::snprintf(buf, sizeof buf, "%s\"%s\": %.7g", o.empty() || o.back() == '{' ? "" : ", ", k,
+                  std::isfinite(v) ? v : 0.0);
+    o += buf;
+  };
+  auto vec = [&](const char* k, const float* v, int n) {
+    std::snprintf(buf, sizeof buf, "%s\"%s\": [", o.empty() || o.back() == '{' ? "" : ", ", k);
+    o += buf;
+    for (int i = 0; i < n; i++) {
+      std::snprintf(buf, sizeof buf, "%s%.7g", i ? ", " : "", std::isfinite(v[i]) ? v[i] : 0.0f);
+      o += buf;
+    }
+    o += "]";
+  };
+  auto str = [&](const char* k, const std::string& v) {
+    std::string e;
+    for (char c : v) {
+      if (c == '"' || c == '\\') {
+        e += '\\';
+      }
+      e += c;
+    }
+    std::snprintf(buf, sizeof buf, "%s\"%s\": \"", o.empty() || o.back() == '{' ? "" : ", ", k);
+    o += buf;
+    o += e;
+    o += "\"";
+  };
+  auto flag = [&](const char* k, bool v) { num(k, v ? 1.0 : 0.0); };
+  const float k = roomScale() > 0.0f ? roomScale() : 1.0f;
+  o += "{";
+  str("room", sRoomName);
+  str("map", sRoom->map);
+  str("set", r.name);
+  str("category", rprm::target());
+  if (envOn("TTYD_REMAKE_PARITY_CATS") && rprm::target() != "default") {
+    o += ", \"at_rest\": false"; // (a category the dump stepped to, not the one the room rests on)
+  }
+  str("look_slot", sLook.slot);
+  num("story", swStoryPeek());
+  num("frame", sStatFrame);
+  num("room_scale", k);
+  o += ", \"fields\": {";
+  // exposure and the tone curve (the HDR frame's)
+  num("exposure.mul", in.exposure);
+  num("exposure.ev", std::log2(std::max(in.exposure, 1e-6f)));
+  num("_hdr", in.hdr);
+  num("tone.max_brightness", in.tone[0]);
+  num("tone.contrast", in.tone[1]);
+  num("tone.linear_start", in.tone[2]);
+  num("tone.linear_length", in.tone[3]);
+  num("tone.black_tightness", in.tone[4]);
+  num("tone.black_pedestal", in.tone[5]);
+  num("tone.exponent", in.tone[6]);
+  // bloom
+  flag("bloom.on", in.bloom != 0);
+  if (in.bloom != 0) {
+    num("bloom.threshold", in.bloomCut);
+    num("bloom.power", in.bloomPower);
+    num("bloom.blend", in.bloomBlend);
+    flag("bloom.mesh_mask", in.bloomMask != 0);
+    num("bloom.first", in.bloomFirst);
+    flag("bloom.smooth", in.bloomSoft != 0);
+    flag("bloom.fast", in.bloomFast != 0);
+    if (in.bloomMask != 0) {
+      num("bloom.custom_threshold", in.bloomCustomCut);
+      num("bloom.custom_power", in.bloomCustomPower);
+    }
+  }
+  // the vignette (bloom_aurora.c draws it)
+  {
+    float v[5];
+    const bool on = portRemake3dVignette(v) != 0;
+    flag("vignette.on", on);
+    if (on) {
+      num("vignette.radius", v[0]);
+      num("vignette.softness", v[1]);
+      flag("vignette.ellipse", v[2] == 1.0f);
+      num("vignette.type", v[3]);
+      num("vignette.falloff", v[4]);
+    }
+  }
+  // the screen fog (the pass's: view units back to remake units)
+  flag("fog.on", in.fog != 0);
+  if (in.fog != 0) {
+    const float kf = fogScale() > 0.0f ? fogScale() : 1.0f;
+    flag("fog.dist_on", in.fogDist[3] != 0.0f);
+    flag("fog.height_on", in.fogHeight[3] != 0.0f);
+    if (in.fogDist[3] != 0.0f) {
+      num("fog.start", in.fogDist[0] / kf);
+      num("fog.end", in.fogDist[1] / kf);
+      num("fog.exp", in.fogDist[2]);
+    }
+    if (in.fogHeight[3] != 0.0f) {
+      num("fog.height_start", in.fogHeight[0] / kf);
+      num("fog.height_end", in.fogHeight[1] / kf);
+      num("fog.height_exp", in.fogHeight[2]);
+      num("fog.height_type", r.fogHeightType);
+      num("fog.height_farzclip", r.fogHeightFarZ);
+    }
+    const float e = std::max(in.exposure, 1e-6f);
+    const float rgb[3] = {in.fogLinear[0] / e, in.fogLinear[1] / e, in.fogLinear[2] / e};
+    vec("fog.rgb", rgb, 3);
+    flag("fog.additive", in.fogAdd != 0);
+  }
+  // depth of field, sharpen
+  flag("dof.on", in.dof != 0);
+  if (in.dof != 0) {
+    static const bool dofScaleOff = envOff("TTYD_REMAKE_DOFSCALE");
+    const float kd = dofScaleOff ? 1.0f : k;
+    num("dof.near_start", in.dofNear[0] / kd);
+    num("dof.near_end", in.dofNear[1] / kd);
+    num("dof.far_start", in.dofFar[0] / kd);
+    num("dof.far_end", in.dofFar[1] / kd);
+    num("dof.blur", in.dofBlur);
+    flag("dof.only_far", in.dofOnlyFar != 0);
+  }
+  if (in.sharpen != 0) {
+    num("sharpen.limit", in.sharpenLimit);
+  }
+  // the sun: the set's in use (manual, or the probes' baked one), the way the pass lights from (its key light
+  // indoors) and the shadow map's light
+  flag("sun.manual", r.manualSun);
+  vec("sun.rgb", light().sunHdr, 3);
+  flag("sun.on", light().sunHdr[0] + light().sunHdr[1] + light().sunHdr[2] > 0.0f);
+  {
+    Mtx inv;
+    if (PSMTXInverse(camView, inv) != 0) {
+      Vec sv = {in.sunView[0], in.sunView[1], in.sunView[2]}, sw;
+      PSMTXMultVecSR(inv, &sv, &sw);
+      const float w[3] = {sw.x, sw.y, sw.z};
+      float t[3];
+      parityDirToRoom(w, t);
+      vec("sun.toward", t, 3);
+    }
+  }
+  if (sParityShadow) {
+    float t[3];
+    parityDirToRoom(sParityL, t);
+    vec("shadow.toward", t, 3);
+  }
+  if (sParityLpSet) {
+    float t[3];
+    parityDirToRoom(sParityLp, t);
+    vec("paper.toward", t, 3);
+  }
+  // ambient, the image-based light (the sky's: the diffuse IBL multiplier and its cube), the probes' light
+  vec("ambient.rgb", sLook.flat, 3);
+  vec("ibl.diffuse", sLook.skyRgb, 3);
+  if (sLook.cube) {
+    str("ibl.name_diff", sLook.cubeName);
+  }
+  num("gi.indirect", rset::probeGain(sLook));
+  num("gi.saturation", b.indirectSat);
+  num("probe_shadow.intensity", b.bakedShade);
+  flag("probe_shadow.as_bright", b.probeShadowBright);
+  num("probe_shadow.enhance_low", b.probeEnhLo);
+  num("probe_shadow.enhance_high", b.probeEnhHi);
+  num("hl.intensity", b.glowGain); // (the set's high luminance; the baked light boost takes it, 2.4)
+  num("hl.level", b.hlLevel);
+  num("ibl.rot_h", b.rotH); // (the diffuse cube's turn, as cubeAt reads it)
+  num("ibl.rot_v", b.rotV);
+  if (sReflLast.on) {
+    // (the reflection stage's: the specular and metal cubes' multipliers, the metal's turns, the cubes it drew with)
+    vec("ibl.specular", sReflLast.spec, 3);
+    vec("ibl.metal", sReflLast.metal, 3);
+    num("ibl.rot_h_metal", sReflLast.rotHMetal);
+    num("ibl.rot_v_metal", sReflLast.rotVMetal);
+    str("ibl.name_spec", sReflLast.specCubeName);
+    str("ibl.name_metal", sReflLast.metalName);
+  }
+  // shadows
+  flag("shadow.sun_on", sLook.shadow);
+  flag("shadow.dynamic_on", r.dynShadow);
+  if (sParityShadow) {
+    num("shadow.darkness", in.darkness * 100.0f);
+    num("shadow.normal_offset", in.shadowNormalDist / k);
+    num("shadow.paper_offset_scale", in.shadowPaperScale);
+    num("shadow.diff_ibl_k", in.iblShadowK);
+    num("shadow.diff_ibl_exp", in.iblShadowPow);
+    num("shadow.depth_bias", in.depthBias);
+  }
+  flag("shadow.on_base", r.rsOnBase);
+  str("map.clip", sRoomClip); // (the room model's resting material/visibility clip)
+  num("shadow.to_occlusion", in.toOcclusion * 100.0f);
+  num("shadow.mul_bake_ratio", rprm::live().dynMulBake); // (the chain's mix of min(Vb, Vrt) and Vb x Vrt, bakeMapDraw)
+  num("ao.mix_albedo", in.aoAlbedoMix);
+  flag("ssao.on", in.ssaoMode != 0);
+  if (in.ssaoMode != 0) {
+    num("ssao.radius", in.ssao[0]);
+    num("ssao.bias", in.ssao[1]);
+    num("ssao.power", in.ssao[2]);
+    flag("ssao.only_chara", in.ssaoMode == 1);
+  }
+  flag("shadow.cards_in_sun", !envOff("TTYD_REMAKE_PERAINSUN") && !r.psVisible); // (F18)
+  // the paper characters' shadow
+  flag("paper.on", in.blobs > 0 || in.pera > 0);
+  if (in.blobs > 0 || in.pera > 0) {
+    num("paper.darkness", in.blobDark * 100.0f);
+  }
+  flag("paper.own_dir", b.psOwnDir);
+  num("paper.az", b.psAz);
+  num("paper.alt", b.psAlt);
+  flag("paper.offset_dir", b.psTowardEye);
+  num("paper.threshold", b.psLimit);
+  flag("paper.dark_fade_on", b.psDarkFadeOn);
+  vec("paper.dark_fade", b.psDarkFade, 2);
+  flag("paper.blur_fade_on", b.psBlurFadeOn);
+  vec("paper.blur_fade", b.psBlurFade, 2);
+  num("paper.blur_taps", b.psBlurTaps);
+  num("paper.blur_intensity", b.psBlurIntensity);
+  num("paper.blur_bias", b.psBlurBias);
+  flag("paper2.own_dark", r.ps2OwnDark);
+  num("paper2.darkness", r.ps2Dark);
+  flag("paper2.dark_fade_on", r.ps2DarkFadeOn);
+  vec("paper2.dark_fade", r.ps2DarkFade, 2);
+  flag("paper2.blur_fade_on", r.ps2BlurFadeOn);
+  vec("paper2.blur_fade", r.ps2BlurFade, 2);
+  // the characters' light in force
+  {
+    const rprm::Chara c = rprm::charaNow();
+    num("chara.indirect", c.indirect);
+    num("chara.probe_shadow", c.bakedShade);
+    num("chara.emission", c.emission);
+    num("chara.shading", c.shading);
+    num("chara.ratio", c.ratio);
+    num("chara.direct", c.direct);
+    flag("chara.add_on", c.addOn);
+    if (c.addOn) {
+      vec("chara.add", c.add, 3);
+    }
+    flag("chara.use_sub", rprm::chara().useSub);
+    str("chara.set", rprm::charaName());
+  }
+  // reflections, caustics, the dark flame
+  flag("ssr.on", in.ssr != 0);
+  if (in.ssr != 0) {
+    num("ssr.normal_y", in.ssrNormalY);
+    num("ssr.direct", in.ssrDirect);
+    num("ssr.color_range", in.ssrRange);
+    num("ssr.ci_begin", in.ssrStrength[0]);
+    num("ssr.ci_end", in.ssrStrength[1]);
+    num("ssr.ci_distance", in.ssrStrength[2] / k);
+    num("ssr.model_ci_begin", in.ssrModelStrength[0]);
+    num("ssr.model_ci_end", in.ssrModelStrength[1]);
+    num("ssr.model_ci_distance", in.ssrModelStrength[2] / k);
+  }
+  flag("caustics.on", in.caustics != 0);
+  flag("dark_frame.on", r.darkFlame);
+  // the probes read
+  str("probes.set", rprm::probes().ok ? sGiSet : std::string());
+  if (rprm::probes().ok) {
+    const rprm::Probes& p = rprm::probes();
+    const float n[3] = {float(p.n[0]), float(p.n[1]), float(p.n[2])};
+    vec("probes.grid", n, 3);
+    vec("probes.origin", p.origin, 3);
+    vec("probes.cell", p.cell, 3);
+  }
+  num("probes.lamp_scale", rprm::lampScale());
+  if (sMarioOk) {
+    // (diagnosis, not judged: the light terms at Mario's feet on an up-facing floor, HDR before the exposure, and the
+    // light the GX channel gives it, linear: _terms.*)
+    const Vec at = {sMarioAt[0], sMarioAt[1] + 0.5f, sMarioAt[2]};
+    const float up[3] = {0, 1, 0};
+    float nr[3] = {0, 1, 0}, g[3] = {0, 0, 0}, gs[3] = {0, 0, 0}, gi[3], sky[3], sun[3], ch[3];
+    const bool dirOk = toRemakeDir(up, nr);
+    const bool surf = dirOk && giSurf(at, nr, g);
+    const bool plain = giSample(at, gs);
+    float pr[3];
+    for (int k = 0; k < 3; k++) {
+      g[k] *= sGi.ref;
+      gs[k] *= sGi.ref;
+      pr[k] = surf ? g[k] : plain ? gs[k] : sGi.mean[k];
+    }
+    probeSat(pr);
+    probeFill(pr, light().sky);
+    skyAtNormal(light().sky, dirOk ? nr : nullptr, sky);
+    const float ndl = std::max(0.0f, sLight.dir[1]);
+    for (int k = 0; k < 3; k++) {
+      gi[k] = pr[k] * rset::probeGain(sLook);
+      sun[k] = sLight.sunHdr[k] * ndl;
+    }
+    float a3[3];
+    for (int k = 0; k < 3; k++) {
+      a3[k] = gi[k] + sky[k];
+    }
+    GXColor ca, cd;
+    rset::channel(a3, sLight.sunHdr, ca, cd);
+    const float hd = rset::headroom(), e = rset::exposure();
+    const uint8_t ac[3] = {ca.r, ca.g, ca.b}, dc[3] = {cd.r, cd.g, cd.b};
+    for (int k = 0; k < 3; k++) {
+      float v = std::min(1.0f, (float(ac[k]) + float(dc[k]) * ndl) / 255.0f) * hd;
+      v = v <= 0.04045f ? v / 12.92f : v > 1.0f ? std::pow(v, 2.4f) : std::pow((v + 0.055f) / 1.055f, 2.4f);
+      ch[k] = v / e;
+    }
+    vec("_terms.at", sMarioAt, 3);
+    num("_terms.probe_surf", surf ? 1 : 0);
+    vec("_terms.probe_raw", surf ? g : gs, 3);
+    vec("_terms.probe_plain", gs, 3);
+    vec("_terms.gi", gi, 3);
+    vec("_terms.ibl", sky, 3);
+    vec("_terms.sun", sun, 3);
+    num("_terms.ndl", ndl);
+    num("_terms.headroom", hd);
+    vec("_terms.channel_lin", ch, 3);
+  }
+  o += "}";
+  // the lamps
+  {
+    std::vector<rlamp::DumpLamp> lamps;
+    rlamp::dumpLamps(lamps);
+    o += ", \"lamps\": [";
+    bool first = true;
+    for (const rlamp::DumpLamp& l : lamps) {
+      if (l.fx) {
+        continue;
+      }
+      o += first ? "{" : ", {";
+      first = false;
+      str("name", l.name);
+      flag("spot", l.spot);
+      str("from", l.bone ? "bone" : l.table ? "table" : l.host ? "object" : "none");
+      Vec pw = {l.pos[0], l.pos[1], l.pos[2]}, pr;
+      if (sToRemakeOk) {
+        PSMTXMultVec(sToRemake, &pw, &pr);
+      } else {
+        pr = pw;
+      }
+      const float pos[3] = {pr.x, pr.y, pr.z};
+      vec("pos", pos, 3);
+      vec("rgb", l.rgb, 3);
+      num("intensity", l.intensity);
+      num("anim", l.anim);
+      num("scale", l.scale);
+      num("linear", l.linear);
+      num("inner", l.inner);
+      num("outer", l.outer);
+      if (l.spot) {
+        float d[3];
+        parityDirToRoom(l.dir, d);
+        vec("beam", d, 3);
+        num("cone_in", l.coneIn);
+        num("cone_out", l.coneOut);
+      }
+      num("wrap", l.wrap);
+      num("spec", l.spec);
+      flag("shadow", l.shadow);
+      flag("diffuse_off", l.noDiffuse);
+      flag("channel", l.channel);
+      flag("back", l.back);
+      flag("dark_frame", l.darkFlame);
+      flag("lit", l.lit);
+      o += "}";
+    }
+    o += "]";
+  }
+  // the camera (the road's, when in charge)
+  {
+    char curve[0x41] = {};
+    float d = 0, e = 0, t = 0, fov = 0, nz = 0, fz = 0;
+    if (portRemakeRoadPose(curve, int(sizeof curve), &d, &e, &t, &fov, &nz, &fz) != 0) {
+      o += ", \"camera\": {";
+      str("curve", curve);
+      num("distance", d);
+      num("elevation", e);
+      num("turn", t);
+      num("fov", fov);
+      num("near", nz);
+      num("far", fz);
+      float pos[3], at[3];
+      if (portRemakeRoadLast(pos, at) != 0) {
+        const float dd[3] = {at[0] - pos[0], at[1] - pos[1], at[2] - pos[2]};
+        num("eye_to_lookat", std::sqrt(dd[0] * dd[0] + dd[1] * dd[1] + dd[2] * dd[2]) / k);
+      }
+      o += "}";
+    }
+  }
+  // the effects' emitters and the decals drawn
+  o += ", \"emitters\": [" + rfx3d::dumpEmitters() + "]";
+  o += ", \"decals\": [";
+  if (sParityDecalRoom == sRoomName) {
+    bool first = true;
+    for (const auto& [key, d] : sParityDecals) {
+      o += first ? "{" : ", {";
+      first = false;
+      str("model", d.model);
+      str("shape", d.shape);
+      str("bone", d.bone);
+      str("kind", d.kind);
+      str("program", d.program);
+      num("intensity", d.intensity);
+      num("shadow", d.shadow);
+      flag("params", d.params);
+      num("opacity", d.opacity);
+      o += "}";
+    }
+  }
+  o += "]}\n";
+  std::error_code ec;
+  fs::create_directories(dir, ec);
+  std::string name = key;
+  for (char& c : name) {
+    if (c == '/' || c == '\\' || c == ':' || c == '"' || c == '<' || c == '>' || c == '|' || c == '?' || c == '*') {
+      c = '_';
+    }
+  }
+  const fs::path file = fs::path(dir) / (name + ".json");
+  if (FILE* f = std::fopen(file.string().c_str(), "wb"); f != nullptr) {
+    std::fwrite(o.data(), 1, o.size(), f);
+    std::fclose(f);
+    RLOG("parity dump %s", file.string().c_str());
+  }
+  // ($TTYD_REMAKE_PARITY_CATS=1: then each of the set's categories in turn, at once, as a script's call would: the
+  // next frame's pass asks for it)
+  static const bool cats = envOn("TTYD_REMAKE_PARITY_CATS");
+  if (cats) {
+    const int at = rprm::categoryIndex(rprm::target());
+    for (int i = at + 1; i < 12; i++) {
+      if (rprm::category(i) != nullptr) {
+        sParityNext = "C" + std::to_string(i + 1);
+        break;
+      }
+    }
+  }
+}
+
+// a category's place (1.1, 4.4: gor_01's houses): its probe set loaded whole at once or at the blend's middle, and
+// the set's own again on a category with no place. Before, the blend's probe events were never read, so a house's
+// category lit with the room's probes. $TTYD_REMAKE_PLACEPROBES=0: as before
+void placeProbes() {
+  static const bool off = envOff("TTYD_REMAKE_PLACEPROBES");
+  static bool hooked = false;
+  if (!hooked) {
+    hooked = true;
+    rprm::setHasProbes([](const std::string& p) {
+      std::error_code ec;
+      return !p.empty() && !off && rtex::exists((fs::path(root()) / "map" / "field" / (p + ".probe.header.zst")).string());
+    });
+  }
+  const rprm::Events ev = rprm::takeEvents();
+  if (!ev.probes || off) {
+    return;
+  }
+  static std::string base, placed;
+  if (sGiSet != placed) {
+    base = sGiSet; // (the set's own: what was loaded before the first place)
+  }
+  const std::string want = ev.probeSet.empty() ? base : ev.probeSet;
+  if (!want.empty() && want != sGiSet) {
+    giLoad(want);
+    RLOG("place probes: %s", want.c_str());
+  }
+  placed = ev.probeSet.empty() ? std::string() : sGiSet;
+}
+
+#include "remake_termdump.inc" // (tests: the term dump's frame constants)
+int lightPass(Mtx camView) {
+  sPassGen++; // (the next picture's draws start the pass's lists again: passListFresh)
+  placeProbes();
+  if (!sParityNext.empty()) {
+    const std::string next = std::move(sParityNext);
+    sParityNext.clear();
+    portRemake3dSubParams(next.c_str(), 0.0f);
+  }
+  sParityLpSet = false;
+  sParityShadow = false;
+  // (the casters are kept while the pass is on at all: a second call in a frame, or an in-between frame's replay,
+  // with no remake room drawn since, mustn't turn the next frame's keeping off)
+  // a battle's stage takes the pass as a room does (rooms spec 12.1: field and battle draw through the same G-buffer
+  // scene), lit by the stage's own set bti_0N_<stage> (stageLook) and its sub categories. It was left out while the
+  // pass lit it with the field room's set: that sun and its shadow belonged to the room around it, and from the
+  // stage's camera its whole floor fell in the shade. Now the stage's set gives the sun, its cascades take the battle
+  // preset's fixed box, and the drapes cast none (stagePieceDraw). Off by default (battleLightOn): the stage is left
+  // out, as before
+  sCastWanted = lightPassAllowed() && (!sInBattleStage || (battleLightOn() && sStageAxes)) && rperf::roomLight() <= 1 &&
+                portRoomLightAvailable();
+  static const bool meshFogOff = envOff("TTYD_REMAKE_MESHFOG");
+  sFogWanted = sCastWanted && !meshFogOff;
+  if (!sCastWanted || sRoomDrawFrame != sStatFrame || !portRoomLightSceneBegin()) {
+    headroomNext(false);
+    rlamp::passNext(false);
+    return 0;
+  }
+  if (sInBattleStage) {
+    static std::string told;
+    const std::string now = (sSubStage.empty() ? std::string("stage") : sSubStage) + "|" + sLook.name;
+    if (told != now) {
+      told = now;
+      RLOG("room light battle %s: the deferred pass, set %s (probes %s)", sSubStage.empty() ? "-" : sSubStage.c_str(),
+           sLook.name.c_str(), sStageGi ? (sStageGiBorrowed ? "the theatre's" : "the stage's") : "none");
+    }
+  }
+  sHlPassFrame = drawFrame(); // (the next frame's draws leave the baked light boost to the pass: hlPassTakes)
   sCastKinds = rperf::roomShadows();
   sCastRoom = sRoomModel ? sRoomModel.get() : nullptr;
   PortRemakeTierPlan plan;
@@ -15624,7 +21233,30 @@ int lightPass(Mtx camView) {
   const float L[3] = {sShadowDirSet ? sShadowDir[0] : l.dir[0], sShadowDirSet ? sShadowDir[1] : l.dir[1],
                       sShadowDirSet ? sShadowDir[2] : l.dir[2]};
   const bool setShadow = !sLook.ok || sLook.shadow;
-  const bool wantShadow = sCastKinds > 0 && setShadow && L[1] > 0.08f && !envOn("TTYD_RMLIGHT_NOSHADOW");
+  // a set whose sun cascades aren't received on the room's base mesh (eki_05, hei_07, pik_03 and some rsh sets):
+  // no sun shadow. REMAKE_GAP(5.3): there the remake still shadows what isn't the base mesh (objects, characters);
+  // the pass can't tell the base mesh's pixels from theirs. $TTYD_REMAKE_SHADOWBASE=0: shadowed as before
+  const bool onBase = !rprm::room().ok || rprm::room().rsOnBase || envOff("TTYD_REMAKE_SHADOWBASE");
+  const bool wantShadow =
+      sCastKinds > 0 && setShadow && onBase && L[1] > 0.08f && !envOn("TTYD_RMLIGHT_NOSHADOW");
+  sParityShadow = wantShadow;
+  std::copy(L, L + 3, sParityL);
+  static const bool wayLog = envOn("TTYD_REMAKE_SHADOWWAYLOG");
+  if (wayLog && sToRemakeOk) {
+    // (diagnosis, once a room: the map's and the sun's ways (toward them) back in the remake room's axes;
+    // $TTYD_REMAKE_SHADOWWAYLOG=1)
+    static std::string dirLogged;
+    if (dirLogged != sRoomName) {
+      dirLogged = sRoomName;
+      Vec a = {L[0], L[1], L[2]}, b, c = {l.dir[0], l.dir[1], l.dir[2]}, d;
+      PSMTXMultVecSR(sToRemake, &a, &b);
+      PSMTXMultVecSR(sToRemake, &c, &d);
+      VECNormalize(&b, &b);
+      VECNormalize(&d, &d);
+      RLOG("shadow way %s: map toward (%.3f %.3f %.3f), sun toward (%.3f %.3f %.3f) in the remake room", sRoomName.c_str(),
+           b.x, b.y, b.z, d.x, d.y, d.z);
+    }
+  }
 
   float vp[6], pr[7];
   GXGetViewportv(vp);
@@ -15663,9 +21295,15 @@ int lightPass(Mtx camView) {
     // indoors (a set whose sun is dim or none: its light the lamps' and windows'), our own key
     // instead: from high and behind, toward the back wall where a room's windows mostly are, so the tops and
     // front edges of steps and blocks catch it and their sides fall off (ours: 60 degrees up, straight back from
-    // the camera's heading). Outdoors the set's sun as it is
+    // the camera's heading). Outdoors the set's sun as it is. A remake set's room lights from its sun whatever its
+    // colour (2.1, 2.2: the set's own or the baked sun's way), as the parity check found las_29's 125/30 drawn from
+    // our key instead; and from the sun's own way, not the shadow map's (las_10's and gor_01's cascades take their own
+    // direction, 5.2; the light stays the sun's, 2.1)
     float Lk[3] = {L[0], L[1], L[2]};
-    if (sLook.ok) {
+    if (rprm::room().ok) {
+      std::copy(l.dir, l.dir + 3, Lk);
+    }
+    if (sLook.ok && !rprm::room().ok) {
       const float lum =
           0.3f * sLook.sunRgb[0] + 0.59f * sLook.sunRgb[1] + 0.11f * sLook.sunRgb[2];
       const float bx = camView[2][0], bz = camView[2][2], bn = std::sqrt(bx * bx + bz * bz);
@@ -15692,6 +21330,55 @@ int lightPass(Mtx camView) {
   }
   in.darkness = sLook.ok ? std::clamp(sLook.shadowDark, 0.0f, 1.0f) : 0.8f;
   {
+    // the sun's shadow on the diffuse IBL (the sky's share of the room's mean ambient light, HDR): its wrap k the
+    // set's env/dynShadowDiffIbl (gor_01's 2), its exponent env/dynShadowDiffExp
+    // $TTYD_REMAKE_IBLSHADOW=0: the shadow takes the sun alone, as before
+    static const bool iblShadowOff = envOff("TTYD_REMAKE_IBLSHADOW");
+    float all = 0.0f, sky = 0.0f;
+    for (int k = 0; k < 3; k++) {
+      const float a = sToRemakeOk && !sGi.rgb.empty() ? sGi.mean[k] * rset::probeGain(sLook) + light().sky[k]
+                                                      : light().noProbe[k];
+      all += a;
+      sky += std::max(0.0f, light().sky[k] - std::max(0.0f, sLook.flat[k]));
+      in.ambLight[k] = a;
+    }
+    // the sun shadow's own share: the shadow darkens the sun's own share of a pixel's light (the set's sun x N.L
+    // against it, the room's mean ambient and the pass's lamps there), never the lamps' light the drawn colour holds
+    // near a lamp (rsh_04's chandeliers: the pass's fixed sun share took it too). REMAKE_GAP(5.3): the probes' light
+    // there and the bake's own sun visibility are not known per pixel (the room's mean and the lamps stand in), and
+    // the lamps through GX (the lamp pass off) are not counted. $TTYD_REMAKE_SUNSHARE=0: the pass's whole sun term
+    static const bool sunShareOff = envOff("TTYD_REMAKE_SUNSHARE");
+    in.sunShare = sLook.ok && !sunShareOff ? 1 : 0;
+    // the remake's chain in a remake room (each term lit once: the pass only shadows). $TTYD_RL_CHAIN=0: the pass's
+    // own relight (the light given back, the sun counted again), as before
+    static const bool chainOff = envOff("TTYD_RL_CHAIN");
+    in.chain = rprm::room().ok && in.sunShare && !chainOff ? 1 : 0;
+    for (int k = 0; k < 3; k++) {
+      in.sunLight[k] = light().sunHdr[k];
+    }
+    in.iblShare = sLook.ok && !iblShadowOff && all > 1e-4f ? std::clamp(sky / all, 0.0f, 1.0f) : 0.0f;
+    // (the same share, whatever the shadow's switch, is the diffuse IBL's part the baked light boost lifts)
+    in.hlIblShare = sLook.ok && all > 1e-4f ? std::clamp(sky / all, 0.0f, 1.0f) : 0.0f;
+    in.iblShadowK = rprm::room().ok ? rprm::room().diffIblWrap : 0.0f;
+    in.iblShadowPow = rprm::room().ok ? rprm::room().diffIblExp : 1.0f;
+    // (F17: the shadows' share into the occlusion; $TTYD_REMAKE_TOOCC=0: none, as before)
+    static const bool toOccOff = envOff("TTYD_REMAKE_TOOCC");
+    in.toOcclusion = rprm::room().ok && !toOccOff ? std::clamp(rprm::room().rsToOcclusion / 100.0f, 0.0f, 1.0f) : 0.0f;
+    // (2.2: that occlusion resisted by a bright albedo, aoT = mix(w, 1, albedo x the live set's aoAlbedoMix);
+    // $TTYD_REMAKE_AOMIX=0: w as is)
+    static const bool aoMixOff = envOff("TTYD_REMAKE_AOMIX");
+    in.aoAlbedoMix = rprm::room().ok && !aoMixOff ? std::clamp(rprm::live().ao, 0.0f, 1.0f) : 0.0f;
+    // (12.7: the screen-space occlusion, the set's /ssao/ block: on the paper characters only where the set says so,
+    // which is every room but one; $TTYD_REMAKE_SSAO=0: none)
+    static const bool ssaoOff = envOff("TTYD_REMAKE_SSAO");
+    const rprm::Room& rs = rprm::room();
+    // (none at the lighter room light, rperf::roomLight 1: 20 taps a pixel, the phones' tier, as its halved contact
+    // shadows and paper maps)
+    in.ssaoMode = rs.ok && !ssaoOff && rs.ssaoVisible && rperf::roomLight() == 0 ? (rs.ssaoOnlyChara ? 1 : 2) : 0;
+    in.ssao[0] = rs.ssaoRadius, in.ssao[1] = rs.ssaoBias, in.ssao[2] = rs.ssaoPower;
+    in.ssaoUnits = sRoom != nullptr && roomScale() > 0.0f ? roomScale() : 1.0f;
+  }
+  {
     static const float darkGain = [] { // ($TTYD_RL_DARK: tuning, the shadow's depth times this)
       const char* e = envGet("TTYD_RL_DARK");
       return e != nullptr && e[0] != 0 ? std::strtof(e, nullptr) : 1.0f;
@@ -15712,6 +21399,16 @@ int lightPass(Mtx camView) {
   in.rimColour[0] = 0.97f, in.rimColour[1] = 0.95f, in.rimColour[2] = 0.89f;
   in.taps = plan.sunTaps;
   in.softness = rperf::roomTier() == 0 ? 1.6f : 1.2f;
+  {
+    // the sun shadow's normal offset: 0.2 room units (in the sets that have it on), none on faces turned to the
+    // sun; the paper characters' turned back into them at half (the sets with the reversed paper offset).
+    // $TTYD_REMAKE_NORMALOFFSET=0: ours (a texel, more where the light grazes)
+    static const bool off = envOff("TTYD_REMAKE_NORMALOFFSET");
+    const rprm::Room& rr = rprm::room();
+    in.shadowNormal = off ? 0 : 1;
+    in.shadowNormalDist = !rr.ok || rr.rsNormalOffset ? 0.2f * (sRoom != nullptr ? roomScale() : 1.0f) : 0.0f;
+    in.shadowPaperScale = rr.ok && rr.rsReversePaper ? -0.5f : 1.0f;
+  }
 
   static unsigned logged = ~0u;
   if (wantShadow && pr[0] == 0.0f && pr[5] != 0.0f && pr[5] != -1.0f) {
@@ -15775,6 +21472,10 @@ int lightPass(Mtx camView) {
       Mtx44 op;
       C_MTXOrtho(op, cy + R, cy - R, cx - R, cx + R, zn, zf);
       if (portRoomLightShadowBegin()) {
+        // (the map is drawn into the frame's own depth, where Aurora squeezes every projection by the widescreen
+        // scale: unsqueezed here, as toShadow assumes; integration spec 4.5 / audit I2)
+        const float shadowWs = portWidescreenScaleX();
+        GXSetProjectionScaleX(1.0f);
         GXSetViewport(vp[0], vp[1], vp[2] * mapScale, vp[3] * mapScale, 0.0f, 1.0f);
         GXSetScissor(sc[0], sc[1], sc[2], sc[3]);
         GXSetProjection(op, GX_ORTHOGRAPHIC);
@@ -15819,22 +21520,11 @@ int lightPass(Mtx camView) {
         // sheared over its feet's height by L / L.y - Lp / Lp.y, so drawn along the sun L its shadow lands where Lp
         // casts it (a planar-projection shear). Lp: the set's paper light, turned about y to within its threshold of
         // the camera's axis where the set asks; else the sun. Drawn only into the map
-        float Lp[3] = {L[0], L[1], L[2]};
-        if (sPaperDirSet && sPaperDir[1] > 0.2f) {
-          std::memcpy(Lp, sPaperDir, sizeof(Lp));
-          if (sLook.ok && sLook.paperFace) {
-            const float cam = std::atan2(camView[2][0], camView[2][2]);
-            const float hl = std::sqrt(Lp[0] * Lp[0] + Lp[2] * Lp[2]);
-            float az = std::atan2(Lp[0], Lp[2]);
-            float d = std::remainder(az - cam, 6.2831853f);
-            const float lim = std::clamp(sLook.paperLimit, 0.0f, 180.0f) * 3.14159265f / 180.0f;
-            d = std::clamp(d, -lim, lim);
-            az = cam + d;
-            Lp[0] = hl * std::sin(az);
-            Lp[2] = hl * std::cos(az);
-          }
-        }
+        float Lp[3];
+        paperLightOf(L, camView, Lp);
         const float shear[2] = {L[0] / L[1] - Lp[0] / Lp[1], L[2] / L[1] - Lp[2] / Lp[1]};
+        std::copy(Lp, Lp + 3, sParityLp);
+        sParityLpSet = true;
         Mtx paperTurn;
         bool paperTurned = false;
         {
@@ -15869,10 +21559,20 @@ int lightPass(Mtx camView) {
         size_t n = 0, blobs = 0;
         if (sCastFrame == sStatFrame) {
           for (CastItem& it : sCast) {
-            if (it.o.character && it.o.paper) {
-              // (a paper character casts its contact shadow instead, the pass's own oval under its feet: its card
-              // turned to the light threw streaks beside it)
+            // (a paper character casts its own paper shadow instead, kept out of the sun's map and its fit while the
+            // set shows paper shadows (F18); a set that hides them, gor_10's and tou_20's, has the cards in the sun's
+            // map. $TTYD_REMAKE_PERAINSUN=0: always out, as before)
+            static const bool inSunOff = envOff("TTYD_REMAKE_PERAINSUN");
+            if (it.o.character && it.o.paper && (inSunOff || !rprm::room().ok || rprm::room().psVisible)) {
               continue;
+            }
+            static const bool clog = envOn("TTYD_REMAKE_PERALOG");
+            static std::string clogged;
+            if (clog && clogged != sRoomName + std::to_string(n)) {
+              clogged = sRoomName + std::to_string(n);
+              RLOG("sun caster %s %zu: %s (character %d, paper %d) at %.1f %.1f %.1f", sRoomName.c_str(), n,
+                   it.m->file.c_str(), it.o.character ? 1 : 0, it.o.paper ? 1 : 0, it.place[0][3], it.place[1][3],
+                   it.place[2][3]);
             }
             DrawOpts o = it.o;
             o.caster = true;
@@ -15900,6 +21600,7 @@ int lightPass(Mtx camView) {
         }
         GXSetColorUpdate(GX_TRUE);
         GXSetAlphaUpdate(GX_TRUE);
+        GXSetProjectionScaleX(shadowWs);
         const bool drew = portRoomLightShadowEnd() != 0;
         // view space to the map: its ortho x the light's axes x the camera's inverse, then the depth as the
         // draws' depth buffer holds it (Aurora's: z + w, or -z reversed)
@@ -15918,46 +21619,28 @@ int lightPass(Mtx camView) {
         }
         std::memcpy(in.toShadow, s4, sizeof(s4));
         in.texel = texel;
-        in.depthBias = 1.5f * texel / (zf - zn);
-        // the paper characters' contact shadows: an oval of shade on the ground under each one's feet, half its
-        // width across (the textbook blob shadow, worked out in the pass from its place: no map texels, so no
-        // streaks), the nearest PORT_ROOM_BLOBS on the player's level (within 40 up or down: characters on a
-        // house's upper floor shaded the street through floors that don't cast)
-        if (sCastFrame == sStatFrame) {
-          float player[3] = {};
-          const bool hasPlayer = portRemakePlayerPos(player) != 0;
-          struct B {
-            float v[3], r, d;
-          };
-          std::vector<B> list;
-          for (const CastItem& it : sCast) {
-            if (!it.o.character || !it.o.paper) {
-              continue;
-            }
-            const Model& m = *it.m;
-            const float sx = std::sqrt(it.place[0][0] * it.place[0][0] + it.place[1][0] * it.place[1][0] +
-                                       it.place[2][0] * it.place[2][0]);
-            const float w = (m.bbMax[0] - m.bbMin[0]) * sx;
-            const Vec f = {it.place[0][3], it.place[1][3], it.place[2][3]};
-            if (!(w > 1.0f) || (hasPlayer && std::fabs(f.y - player[1]) > 40.0f)) {
-              continue;
-            }
-            Vec fv;
-            PSMTXMultVec(camView, &f, &fv);
-            if (fv.z > 0.0f) {
-              continue; // (behind the eye)
-            }
-            list.push_back(B{{fv.x, fv.y, fv.z}, 0.5f * w, -fv.z});
+        {
+          // the set's distance fade (depthDiffDarkness): a shadow lifts with its occluder's distance along the light.
+          // $TTYD_RL_DDFADE="start,end" (remake units) sets it for tests; "0" turns it off
+          const rprm::Room& rr = rprm::room();
+          bool on = rr.ok && rr.ddOn;
+          float t0 = rr.ddStart, t1 = rr.ddEnd;
+          if (const char* e = envGet("TTYD_RL_DDFADE"); e != nullptr && e[0] != '\0') {
+            on = std::sscanf(e, "%f,%f", &t0, &t1) == 2;
           }
-          std::sort(list.begin(), list.end(), [](const B& a, const B& b) { return a.d < b.d; });
-          in.blobs = int(std::min(list.size(), size_t(full ? PORT_ROOM_BLOBS : PORT_ROOM_BLOBS / 2)));
-          for (int k = 0; k < in.blobs; k++) {
-            std::memcpy(in.blob[k], list[size_t(k)].v, sizeof(float) * 3);
-            in.blob[k][3] = list[size_t(k)].r;
-          }
-          blobs = size_t(in.blobs);
-          in.blobDark = 0.6f; // (ours, by eye: about the old stills' near-black under the feet)
+          t0 = std::max(0.0f, std::min(t0, t1 - 0.001f)); // (the remake's own clamp)
+          const float k = sRoom != nullptr ? roomScale() : 1.0f;
+          in.shadowFade[0] = t0 * k;
+          in.shadowFade[1] = t1 * k;
+          in.shadowFade[2] = zf - zn;
+          in.shadowFade[3] = on && t1 > t0 ? 1.0f : 0.0f;
         }
+        in.paperOffset = paperOffsetOf();
+        // the map's depth bias: the remake's sun writes its depth 0.001 deeper (of the map's depth range) and has
+        // no other (no hardware or slope bias). $TTYD_REMAKE_SUNBIAS=0: ours, a texel and a half
+        static const bool sunBias = !envOff("TTYD_REMAKE_SUNBIAS");
+        in.depthBias = sunBias ? 0.001f : 1.5f * texel / (zf - zn);
+        blobs = contactShadows(in, camView, Lp, full);
         in.shadow = drew ? 1 : 0;
         // (logged once a room, once casters were kept: the first frame has none yet)
         if (logged != sLightFrame0 && (n > 0 || sStatFrame - sLightFrame0 > 60)) {
@@ -15974,29 +21657,492 @@ int lightPass(Mtx camView) {
         }
       }
     }
-  } else if (logged != sLightFrame0) {
-    logged = sLightFrame0;
-    RLOG("room light %s: no shadow (shadows %d, set %d, sun up %.2f)", sRoomName.c_str(), sCastKinds,
-         setShadow ? 1 : 0, L[1]);
+  } else {
+    // (no sun shadow map: a remake room's paper characters keep their contact shadows, as the remake's paper
+    // shadows are their own and every caster's, sun shadow or not (5.4: las_29, jin_04 and tou_02 drew none).
+    // $TTYD_REMAKE_PAPERALONE=0: none, as before)
+    static const bool alone = !envOff("TTYD_REMAKE_PAPERALONE");
+    size_t blobs = 0;
+    if (alone && rprm::room().ok && rprm::room().psVisible && sCastKinds > 0 && !envOn("TTYD_RMLIGHT_NOSHADOW")) {
+      float Lp[3];
+      paperLightOf(L, camView, Lp);
+      blobs = contactShadows(in, camView, Lp, rperf::roomLight() == 0);
+    }
+    if (logged != sLightFrame0) {
+      logged = sLightFrame0;
+      RLOG("room light %s: no shadow (shadows %d, set %d, sun up %.2f), contact shadows %zu", sRoomName.c_str(),
+           sCastKinds, setShadow ? 1 : 0, L[1], blobs);
+    }
   }
   GXSetViewport(vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
   GXSetScissor(sc[0], sc[1], sc[2], sc[3]);
+  if (const int maps = peraMaps(in, camView, vp, pr, sc, rperf::roomLight() == 0); maps > 0) {
+    static unsigned peraTold = ~0u;
+    if (peraTold != sLightFrame0) {
+      peraTold = sLightFrame0;
+      RLOG("room light %s: %d paper shadow maps, darkness %.2f", sRoomName.c_str(), maps, double(in.peraP[0]));
+    }
+  }
+  // the side targets (fog cards, bake, reflectance) are offscreen passes, which Aurora draws without the frame's
+  // widescreen x scale: the scale folded into the projection they load, so each lines up with the scene pixel for
+  // pixel (integration spec D2/D3; audit I1). $TTYD_REMAKE_SIDEALIGN=0: as before
+  float prSide[7];
+  std::copy(pr, pr + 7, prSide);
+  static const bool sideAlignOff = envOff("TTYD_REMAKE_SIDEALIGN");
+  if (const float ws = portWidescreenScaleX(); !sideAlignOff && ws != 1.0f && ws != 0.0f) {
+    prSide[1] *= ws;
+    prSide[2] *= ws;
+  }
+  // (the G-buffer first, with the scene's own projection and viewport: the reflection's trace reads its stencil bits)
   GXSetProjectionv(pr);
+  // (the frame's exposure and the trace's values before the deferred frame, which reads them: the coatings' and the
+  // light decals' exposure, the trace's switch and gates)
+  hdrFill(in);
+  ssrFill(in);
+  deferredFrame(in, camView);
+  GXSetProjectionv(prSide);
+  meshFogCards(camView, in);
+  GXSetViewport(vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
+  GXSetScissor(sc[0], sc[1], sc[2], sc[3]);
+  GXSetProjectionv(prSide);
+  bakeMapDraw(in);
+  reflDraw();
+  GXSetProjectionv(pr);
+  GXSetViewport(vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
+  GXSetScissor(sc[0], sc[1], sc[2], sc[3]);
   in.gain = rset::headroom(); // (this frame's draws took it)
+  {
+    // the room's lamps per pixel: the nearest PORT_ROOM_LAMPS at Full, half at the lighter tiers. The albedo
+    // under them: the drawn colour over the light the draws took (ours: the room's GX ambient and half its sun, at
+    // least a quarter, so a dark room's colours aren't lifted past 4x; the probes' per-vertex light isn't known here)
+    Mtx v3;
+    PSMTXCopy(camView, v3);
+    in.lamps = rlamp::passLamps(v3, in.lamp, full ? PORT_ROOM_LAMPS : PORT_ROOM_LAMPS / 2);
+    const GXColor a = light().ambC, d = light().diffC;
+    const float lit[3] = {(a.r + 0.5f * d.r) / 255.0f, (a.g + 0.5f * d.g) / 255.0f, (a.b + 0.5f * d.b) / 255.0f};
+    for (int k = 0; k < 3; k++) {
+      in.lampAlbedo[k] = 1.0f / std::max(lit[k], 0.25f);
+    }
+    in.lampShine = full && !envOn("TTYD_RMLIGHT_NOSPEC") ? 1.0f : 0.0f;
+  }
+  passFogFill(camView, in); // (hdrFill and ssrFill: before the deferred frame, above)
+  postFill(camView, in);    // (after hdrFill and passFogFill: the post chain's own values)
+  causticsFill(camView, in);
+  reflFill(in, camView);
+  parityDump(in, camView);
+  termDumpFrame(in, camView); // (tests: the term dump)
   const int composed = portRoomLightCompose(&in);
   headroomNext(composed != 0);
+  rlamp::passNext(composed != 0); // (the next frame's draws leave the lamps to the pass)
+  {
+    // (the HDR frame's state once a room, a few seconds in: its pipelines are built by then)
+    static unsigned told = ~0u;
+    if (told != sLightFrame0 && sStatFrame - sLightFrame0 > 180) {
+      told = sLightFrame0;
+      RLOG("room light %s: HDR frame %s", sRoomName.c_str(), portRoomLightHdrState());
+    }
+  }
   return composed;
 }
 
 } // namespace
 
 #include "remake_3d_stage.inc" // battle stages: in a battle, the room's entry points below hand over to these
+#include "remake_3d_lod.inc"   // the model level of detail by distance (lodPick, lodUse)
+
+extern "C" int seqGetSeq(void);    // seqdrv.c (SEQ_GAME 2)
+extern "C" int fadeIsFinish(void); // fadedrv.c (a BOOL)
+extern "C" void portSampleProfPhase(const char* phase); // port/settings/features/sample_prof.cpp
+extern "C" void portSampleProfDump(void);
+extern "C" void portSampleProfFrame(double ms, const char* note);
+extern "C" double portThreadCpuMs(void);                          // cpu_time_pc.c
+extern "C" void portFrameMachineNote(char* buf, unsigned long n); // cpu_time_pc.c
+extern "C" void portWorkerPipelinesAsync(int on);                 // worker_pipelines.cpp
+extern "C" unsigned portWorkerPipelinesWaiting(void);
+extern "C" void portDrawsBlockingHold(int hold); // port/src/aurora/settings_aurora.c
+
+namespace {
+// The room's collision file read ahead on a thread from the room's set (12-05): its first reader (the hybrid
+// collision at the map's load, or the stair fit in the room's first frames) read it whole on the game thread, a
+// 0.8 MB file 2.8 s of one of gor_04's frames on a PC whose disk was busy. Taken once by its path; a wait only if
+// the read isn't done
+struct CsbAhead {
+  std::string path;
+  std::future<std::vector<uint8_t>> bytes;
+};
+CsbAhead sCsbAhead;
+
+void csbAheadStart(const std::string& path) {
+  if (sCsbAhead.path == path || envOff("TTYD_REMAKE_CSBAHEAD")) {
+    return;
+  }
+  if (sCsbAhead.bytes.valid()) {
+    sCsbAhead.bytes.wait(); // (the last room's, never taken: let go)
+  }
+  sCsbAhead.path = path;
+  sCsbAhead.bytes = std::async(std::launch::async, [path] {
+    std::vector<uint8_t> d;
+    if (!rtex::readFile(path, d)) {
+      d.clear();
+    }
+    return d;
+  });
+}
+
+// the bytes read ahead for path (false: none were asked for it)
+bool csbAheadTake(const std::string& path, std::vector<uint8_t>& out) {
+  if (sCsbAhead.path != path || !sCsbAhead.bytes.valid()) {
+    return false;
+  }
+  out = sCsbAhead.bytes.get();
+  sCsbAhead.path.clear();
+  return true;
+}
+
+// The room's cover (12-04): an iPhone's room change uncovered the room while it still loaded (its G-buffer maps in
+// batches, the models and textures first drawn, pipelines built on demand), and the game lagged and took no input for
+// a while after the fade ("very jarring"; a PC's log: the fade in shown with frames of 0.3 to 3.9 s, 44 to 79
+// pipelines built on demand in it). The fade into a remake room (portRemakeRoomLitHold) now stays closed, past the
+// light's own wait (rdef::litHold), until every G-buffer map is sent and the room's first draws have loaded: kCoverQuiet
+// frames in a row with no texture decoded, model or texture file read or pipeline built on demand, or kCoverLoadFrames
+// frames past the load, whichever comes first (a trickle of small loads, a character's texture as it turns, never holds
+// the black longer: counted in frames, as a slow frame is the load's own). The maps are a room's set in batches
+// (rdef holdUploadBudget), a few frames; kCoverMapFrames past the load at most (said in the log). Each room logs how
+// long it stayed covered and its longest frame in its first 5 s shown, for the test pass to gate.
+// $TTYD_REMAKE_COVER=0: the light's wait alone
+constexpr unsigned kCoverQuiet = 2, kCoverLoadFrames = 20, kCoverMapFrames = 240;
+constexpr double kCoverWatchMs = 5000.0, kCoverSlowMs = 50.0;
+struct Cover {
+  bool armed = false, watching = false, released = false;
+  std::string room, how;
+  std::chrono::steady_clock::time_point t0, out;
+  unsigned frames = 0, quiet = 0, busyFrames = 0;
+  uint32_t onDemandWas = 0;
+  // (the first 5 s shown; cpu: the game thread's own CPU time, which waits and a busy machine don't add to)
+  double worst = 0.0, worstCpu = 0.0, cpuMax = 0.0, coverCpu = 0.0;
+  unsigned shown = 0, slow = 0, pipes = 0;
+  uint64_t loads = 0;
+  bool heldLast = false;
+  // the room's pipeline set still building (coverWaitsPipelines): held until built or its limit
+  bool pipesWait = false;
+  unsigned pipesAsked = 0, pipesLimitMs = 0;
+  std::chrono::steady_clock::time_point pipesT0;
+  // draws not waiting for their pipelines while it holds (coverAsync): the new ones queued side by side
+  bool async = false;
+  unsigned asyncMax = 0; // (the most queued at once, for the log)
+  uint32_t growsWas = 0;  // (AuroraFrameBuffersGrowing's count at the last frame)
+};
+Cover sCover;
+
+bool coverOn();
+
+// (portRemake3dRoomSet) the room's pipeline set asked for ahead: the cover waits for it (at most limitMs from now)
+// instead of the game thread. False when there's no cover to wait (the caller waits as before)
+bool coverWaitsPipelines(const std::string& room, unsigned asked, unsigned limitMs) {
+  if (!sCover.armed || sCover.room != room || !coverOn() || envOff("TTYD_REMAKE_PIPECOVER")) {
+    return false;
+  }
+  sCover.pipesWait = true;
+  sCover.pipesAsked = asked;
+  sCover.pipesLimitMs = limitMs;
+  sCover.pipesT0 = std::chrono::steady_clock::now();
+  return true;
+}
+
+// whether the room's pipeline set still holds the cover (said once when it stops)
+bool coverPipesWaiting() {
+  Cover& c = sCover;
+  if (!c.pipesWait) {
+    return false;
+  }
+  const u32 left = AuroraPipelineSetWait(0);
+  const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c.pipesT0).count();
+  if (left != 0 && ms < double(c.pipesLimitMs)) {
+    return true;
+  }
+  c.pipesWait = false;
+  RLOG("pipelines %s: %u asked for ahead, %u not built after %.0f ms (behind the cover)", c.room.c_str(),
+       c.pipesAsked, left, ms);
+  return false;
+}
+
+uint32_t onDemandNow() {
+  const AuroraStats* a = aurora_get_stats();
+  return a != nullptr ? a->onDemandPipelines : 0;
+}
+
+bool coverOn() {
+  static const bool v = !envOff("TTYD_REMAKE_COVER");
+  return v;
+}
+
+// While the cover holds, draws don't wait for their pipelines (12-05): a room's first frames behind the black asked
+// for 50 to 180 pipelines none had built (a first visit: no pipeline set yet), and each blocking draw waited for its
+// own on the GX worker, one at a time, while the game thread waited for the worker (a PC: frames of 4 to 13 s in the
+// cover, the most of its time). Not waited for, the draws are left out of the black frames and every new pipeline is
+// queued at once for the compile threads, side by side; the cover holds until none is left waiting (at most its
+// limit), then draws wait again as the settings say. $TTYD_REMAKE_COVERASYNC=0: draws wait in the cover too
+bool coverAsync() {
+  static const bool v = !envOff("TTYD_REMAKE_COVERASYNC");
+  return v;
+}
+
+// the pipelines draws asked for that aren't built yet, while the cover's draws don't wait for them
+bool coverPipesQueued() {
+  Cover& c = sCover;
+  if (!c.async) {
+    return false;
+  }
+  const u32 n = AuroraPipelinesWaiting() + portWorkerPipelinesWaiting() + (autofit::busy() ? 1u : 0u);
+  c.asyncMax = std::max(c.asyncMax, unsigned(n));
+  return n > 0;
+}
+
+// (portRemake3dRoomSet) a remake room's load begins: the cover is held from here
+void coverArm(const std::string& room, std::chrono::steady_clock::time_point t0) {
+  sCover = Cover{};
+  sCover.armed = true;
+  sCover.room = room;
+  sCover.t0 = t0;
+  sCover.onDemandWas = onDemandNow();
+  if (coverOn() && coverAsync()) {
+    sCover.async = true;
+    portDrawsBlockingHold(1);
+    portWorkerPipelinesAsync(1); // (the custom draws' pipelines built on a thread of their own, the cover held for them)
+  }
+  portSampleProfPhase((room + " covered").c_str()); // ($TTYD_SAMPLE_PROF=1: where the load's time goes)
+}
+
+void coverRelease(const char* how) {
+  Cover& c = sCover;
+  c.armed = false;
+  c.released = true;
+  c.watching = true;
+  c.how = how;
+  c.out = std::chrono::steady_clock::now();
+  rdef::coverHeld(false);
+  if (c.pipesWait) { // (the pipelines' wait ends with the cover: said now)
+    c.pipesLimitMs = 0;
+    coverPipesWaiting();
+  }
+  if (c.async) {
+    c.async = false;
+    portDrawsBlockingHold(0);
+    portWorkerPipelinesAsync(0);
+    RLOG("pipelines %s: draws waited for none behind the cover, %u queued at most, %u left", c.room.c_str(),
+         c.asyncMax, unsigned(AuroraPipelinesWaiting()));
+  }
+  portSampleProfPhase((c.room + " shown").c_str());
+}
+
+// whether the cover holds now (portRemakeRoomLitHold; litHeld: the light's own wait holds)
+bool coverHold(bool litHeld) {
+  Cover& c = sCover;
+  if (!c.armed) {
+    return false;
+  }
+  if (litHeld) {
+    c.heldLast = true;
+    return true;
+  }
+  if (!coverOn()) {
+    coverRelease("the light's wait alone ($TTYD_REMAKE_COVER=0)");
+    return false;
+  }
+  // (and the room's pipelines, at most their limit; and the ones its draws queued)
+  const bool maps = rdef::mapsWaiting() || coverPipesWaiting() || coverPipesQueued();
+  if (!maps && c.quiet >= kCoverQuiet) {
+    coverRelease("its loads done");
+    return false;
+  }
+  if (!maps && c.frames >= kCoverLoadFrames) {
+    coverRelease("its maps sent, its first frames' loads done");
+    return false;
+  }
+  if (c.frames >= kCoverMapFrames) {
+    coverRelease("G-buffer maps still waiting at the cover's limit");
+    return false;
+  }
+  c.heldLast = true;
+  return true;
+}
+
+// (each frame, portRemake3dFrame: the loads of the frame rperf::frame just closed)
+void coverFrame() {
+  static std::chrono::steady_clock::time_point last;
+  const auto now = std::chrono::steady_clock::now();
+  const double ms = last.time_since_epoch().count() != 0
+                        ? std::chrono::duration<double, std::milli>(now - last).count()
+                        : 0.0;
+  last = now;
+  // (the game thread's CPU time in the frame: a frame's wall time less it is waits, the GPU's, a lock's, a file's or
+  // the machine's; 12-05: a PC's frames of 3 to 5 s held under 50 ms of the process's CPU time)
+  static double cpuLast = 0.0;
+  const double cpuNow = portThreadCpuMs(), cpu = cpuLast > 0.0 ? cpuNow - cpuLast : 0.0;
+  cpuLast = cpuNow;
+  Cover& c = sCover;
+  const uint32_t od = onDemandNow();
+  const uint32_t newOd = od >= c.onDemandWas ? od - c.onDemandWas : 0;
+  c.onDemandWas = od;
+  const uint64_t loads = rperf::lastFrameLoads();
+  if ((c.armed || c.watching) && rperf::on()) {
+    // ($TTYD_REMAKE_PERF=1) each frame of the room's load and its first 5 s: its time and this app's memory as a
+    // phone counts it (the load's transient peak, frame by frame)
+    AuroraGpuMemoryStats gm{};
+    AuroraResourceStats ar{};
+    if (aurora_get_backend() != BACKEND_AUTO) {
+      AuroraGetGpuMemoryStats(&gm); // (as last taken: a frame behind)
+      AuroraGetResourceStats(&ar);
+    }
+    char machine[240];
+    portFrameMachineNote(machine, sizeof machine);
+    if (ms >= 250.0) { // (a slow frame: what else it held; its samples on their own with $TTYD_SAMPLE_PROF=1)
+      char note[320];
+      std::snprintf(note, sizeof note, "%s frame %u: game thread cpu %.1f ms, %s", c.armed ? "held" : "shown",
+                    c.armed ? c.frames + 1 : c.shown + 1, cpu, machine);
+      portSampleProfFrame(ms, note);
+      std::printf("[remakeperf] slow frame %s %s: %.1f ms, game thread cpu %.1f ms, %s\n", c.room.c_str(),
+                  c.armed ? "held" : "shown", ms, cpu, machine);
+    } else {
+      portSampleProfFrame(ms, nullptr);
+    }
+    std::printf("[remakeperf] cover %s %s frame %u: %.1f ms (game thread cpu %.1f), %u MB in use (phone), loads "
+                "%llu, maps waiting %d | GPU "
+                "textures %llu MB, buffers %llu MB, allocators %llu of %llu MB | uploads %u (%u on their own), "
+                "aurora textures %u (%llu MB)\n",
+                c.room.c_str(), c.armed ? "held" : "shown", c.armed ? c.frames + 1 : c.shown + 1, ms, cpu,
+                portMemGuardBudgetInUseMiB(), (unsigned long long)loads, rdef::mapsWaiting() ? 1 : 0,
+                (unsigned long long)(gm.textureBytes >> 20), (unsigned long long)(gm.bufferBytes >> 20),
+                (unsigned long long)(gm.allocatorUsed >> 20), (unsigned long long)(gm.allocatorHeld >> 20),
+                ar.textureUploads, ar.overflowUploads, ar.textures, (unsigned long long)(ar.textureBytes >> 20));
+  }
+  // the frame buffers growing (the room's first full frames sent more than they hold: the next frame's start waits
+  // for the GPU and makes the staging buffers again) or just grown: a load, held behind the cover. A grow landed on
+  // gor_04's first frame shown, about 1 s (12-05)
+  bool growing = false;
+  if (aurora_get_backend() != BACKEND_AUTO) {
+    const uint32_t g = AuroraFrameBuffersGrowing();
+    growing = (g & 1u) != 0 || (g >> 1) != c.growsWas;
+    c.growsWas = g >> 1;
+  }
+  if (c.armed) {
+    c.frames++;
+    c.coverCpu += cpu;
+    const bool busy = loads > 0 || newOd > 0 || growing || rdef::mapsWaiting() || coverPipesWaiting() ||
+                      coverPipesQueued();
+    c.quiet = busy ? 0 : c.quiet + 1;
+    c.busyFrames += busy ? 1u : 0u;
+    rdef::coverHeld(c.heldLast); // (the maps go on in batches while it holds)
+    // (a transition the fade never asked about, or not since the last frame: the room is shown; the cover ends)
+    if (!c.heldLast && c.frames > 2 && seqGetSeq() == 2 && fadeIsFinish() != 0) {
+      coverRelease("shown without the fade's hold");
+    }
+    c.heldLast = false;
+    return;
+  }
+  if (!c.watching) {
+    return;
+  }
+  c.shown++;
+  if (ms > c.worst) {
+    c.worst = ms;
+    c.worstCpu = cpu;
+  }
+  c.cpuMax = std::max(c.cpuMax, cpu);
+  c.slow += ms > kCoverSlowMs ? 1u : 0u;
+  c.pipes += newOd;
+  c.loads += loads;
+  if (std::chrono::duration<double, std::milli>(now - c.out).count() >= kCoverWatchMs) {
+    c.watching = false;
+    const double covered = std::chrono::duration<double, std::milli>(c.out - c.t0).count();
+    RLOG("room %s: covered %.0f ms (%u frames, %u of them loading; %s; game thread cpu %.0f ms); its first 5 s "
+         "shown: longest frame %.1f ms (game thread cpu %.1f ms in it), longest game thread cpu %.1f ms, %u frames "
+         "over %.0f ms of %u, %u pipelines built on demand, %llu loads",
+         c.room.c_str(), covered, c.frames, c.busyFrames, c.how.c_str(), c.coverCpu, c.worst, c.worstCpu, c.cpuMax,
+         c.slow, kCoverSlowMs, c.shown, c.pipes, (unsigned long long)c.loads);
+    portFlightMark("remake room %s: covered %.0f ms, longest frame shown %.1f ms", c.room.c_str(), covered, c.worst);
+    portSampleProfPhase(nullptr);
+    portSampleProfDump();
+  }
+}
+} // namespace
 
 extern "C" {
 
+// the memory guard stepped down (mem_guard.cpp stepDown): what the remake look holds and isn't drawing goes now, and
+// from the second step its rooms' textures are read at the smallest size from the next room on. Nothing on screen
+// changes: the models freed are the ones this room hasn't drawn (each loads again as it first draws, as in any new
+// room), the area's texture files held across the last room change are let go, and a texture already shown keeps its
+// size (the rule: no texture changes on screen)
+void portRemakeMemoryTrim(int step) {
+  size_t freed = 0;
+  if (!portRemakeLookHeld()) {
+    bool synced = false;
+    for (auto it = sModels.begin(); it != sModels.end();) {
+      if (it->second->lastUse < sRoomGen) {
+        if (!synced) {
+          AuroraGXSync(); // (Aurora's thread reads texture bytes from these models as it goes)
+          synced = true;
+        }
+        feetForget();
+        it = sModels.erase(it);
+        freed++;
+      } else {
+        ++it;
+      }
+    }
+    if (synced) {
+      sEmblemMirrored.clear();
+      sShowAll.clear();
+      sCoatRowHeld.clear();
+      sItemPics.clear();
+    }
+  }
+  sBntxKeep.clear();
+  sBntxKeepFrames = 0;
+  for (auto it = sTexShared.begin(); it != sTexShared.end();) {
+    it = it->second.expired() ? sTexShared.erase(it) : std::next(it);
+  }
+  for (auto it = sBntxFiles.begin(); it != sBntxFiles.end();) {
+    it = it->second.expired() ? sBntxFiles.erase(it) : std::next(it);
+  }
+  for (auto it = sPendingByKey.begin(); it != sPendingByKey.end();) {
+    it = it->second.expired() ? sPendingByKey.erase(it) : std::next(it);
+  }
+  texObjsDrain(); // (the freed textures' GPU copies in Aurora; the step's own AuroraReduceGpuMemory lets go the pools)
+  if (step >= 2) {
+    rperf::setMemoryTight();
+  }
+  RLOG("memory guard step %d: %zu models not drawn in this room freed, the area's texture files let go%s", step, freed,
+       step >= 2 ? ", textures at 128 from the next room on" : "");
+  memTally("after the memory guard's step");
+}
+
+namespace {
+bool hasRemakeRoom(const char* map) {
+  for (const Room& r : kRemakeRooms) {
+    if (map != nullptr && std::strcmp(r.map, map) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// a room the remake has, chosen, drawn as the GameCube's after all: said once a room and reason (an Android tester's
+// Rogueport stayed GameCube with the rooms on and nothing in the log said why)
+void roomFallback(const char* map, const std::string& why) {
+  static std::set<std::string> said;
+  if (map != nullptr && said.size() < 4096 && said.insert(std::string(map) + "|" + why).second) {
+    RLOG("room %s: the GameCube room is drawn: %s", map, why.c_str());
+    portFlightMark("remake room %s: GameCube room drawn: %s", map, why.c_str());
+  }
+}
+} // namespace
+
 int portRemake3dRoomSet(const char* map) {
+  const bool unsupported = map != nullptr && mapsChosen() && rtRemakeVersion() == RT_REMAKE_UNSUPPORTED;
   const auto roomT0 = std::chrono::steady_clock::now();
-  {
+  if (map != nullptr && mapsChosen() && !unsupported) {
     // the room scripts' state tables before the room's records are placed: read on the prep thread, they came a
     // frame early or late, so one visit to rsh_04_c had its tables (and its records' story states) and the next the
     // old path, and the car drew brown or blue by the race. A room load waits for them (up to 4 s, on the first
@@ -16026,6 +22172,10 @@ int portRemake3dRoomSet(const char* map) {
     AuroraGXSync();
     feetForget();
     sModels.clear();
+    sEmblemMirrored.clear();
+    sShowAll.clear();
+    sCoatRowHeld.clear();
+    sItemPics.clear();
     bendForget();
     sRoomModel.reset();
     sRoomName.clear();
@@ -16039,11 +22189,23 @@ int portRemake3dRoomSet(const char* map) {
   sPlaced.clear();
   sDecos.clear();
   sLeafName.clear();
+  sCoatRowHeld.clear(); // (the last room's Materials and GameCube icon data may be freed from here on)
+  sItemPics.clear();
   sRecPlay.clear(); // (the last room's played records)
   sRecPlace.clear();
-  modelsRoomChanged();
+  {
+    // the next room's area (its common set is the one kept across the change: modelsRoomChanged)
+    std::string nextArea;
+    for (const Room& r : kRemakeRooms) {
+      if (map != nullptr && std::strcmp(r.map, map) == 0) {
+        nextArea = std::string(r.remake).substr(0, std::string(r.remake).find('_'));
+      }
+    }
+    modelsRoomChanged(nextArea);
+  }
+  rdef::roomChanged();
+  rcur::roomChanged(); // (the curtain shadow's pictures: keyed by Tex addresses the next room can reuse)
   // the player's remake files of another release (or incomplete: port/remake_elf.h): no remake rooms, said once
-  const bool unsupported = map != nullptr && mapsChosen() && rtRemakeVersion() == RT_REMAKE_UNSUPPORTED;
   if (unsupported) {
     static bool said = false;
     if (!said) {
@@ -16051,11 +22213,22 @@ int portRemake3dRoomSet(const char* map) {
       RLOG("remake rooms off: %s", rtRemakeVersionMessage());
     }
   }
+  if (map != nullptr && (unsupported || mapsDeviceRefused()) && hasRemakeRoom(map)) {
+    roomFallback(map, unsupported ? rtRemakeVersionMessage()
+                                  : "this device can't run the remake rooms' light pass (the [rmdeferred] line says why)");
+  }
   if (map == nullptr || !mapsChosen() || unsupported) { // (chosen: loaded while the live toggle holds the GameCube look)
+    warmStop();
     bendForget();
+    feetForget();
     sRoomModel.reset();
+    if (sDisposBake && !keepAllSets()) {
+      AuroraGXSync(); // (Aurora's thread reads texture bytes as it goes)
+      sDisposBake.reset(); // (its placed objects' baked maps with it: read again with the next remake room)
+    }
     sRoomName.clear();
     roomFxClear();
+    rdef::roomChanged(); // (a room with no remake mesh: the last one's G-buffer copies go)
     return 0;
   }
   for (const Room& r : kRemakeRooms) {
@@ -16064,31 +22237,94 @@ int portRemake3dRoomSet(const char* map) {
     }
   }
   if (sRoom == nullptr) {
+    warmStop();
     bendForget();
+    feetForget();
     sRoomModel.reset();
+    if (sDisposBake && !keepAllSets()) {
+      AuroraGXSync(); // (Aurora's thread reads texture bytes as it goes)
+      sDisposBake.reset(); // (its placed objects' baked maps with it: read again with the next remake room)
+    }
     sRoomName.clear();
     roomFxClear();
+    rdef::roomChanged(); // (a room with no remake mesh: the last one's G-buffer copies go)
     return 0;
   }
   statesWaitForRoom(); // (the records' and bones' states below come from the room scripts' tables)
+  houseDoorTableRead(); // (the house doors' timings: once a run, here behind the transition, not at a door's fade)
+  if (sRoomName == sRoom->remake) {
+    sDisposRoom.clear(); // (same-room reload: re-run disposLoad, sExitGen, and door/sweep reset)
+  }
   if (sRoomName != sRoom->remake) {
-    sRoomName = sRoom->remake;
     const std::string& rt = root();
     if (rt.empty()) {
+      // (said: a Thor's rooms stayed GameCube with no line saying why. Before the cover and the room's name, so the
+      // fade isn't held for nothing and the room is read when the folder is found: remake_3d_pc.c's mid-room read)
+      roomFallback(map, "no remake folder found" + (sRootWhy.empty() ? std::string() : " (" + sRootWhy + ")"));
       sRoom = nullptr;
+      sRoomName.clear();
+      roomFxClear();
       return 0;
     }
+    sRoomName = sRoom->remake;
+    coverArm(sRoomName, roomT0); // (the fade stays closed until this room's loads are done: coverHold)
     const fs::path field = fs::path(rt) / "map" / "field";
+    csbAheadStart((field / (std::string(sRoom->remake) + ".csb.zst")).string()); // (its collision, read on a thread)
     // the room's textures: its own (in the model), its area's shared set ("Cmn_hei_*"), the shared stand-ins
     const std::string room = sRoom->remake, area = room.substr(0, room.find('_'));
     const fs::path tex = fs::path(rt) / "graphics" / "textures";
     // the last room's mesh and its textures go before this one loads (never both at once: memory_record, an
     // iPhone killed at gor_01 -> gor_02); GX catches up first, as the game's own teardown does
-    if (sRoomModel) {
+    if (sRoomModel || (sDisposBake && !keepAllSets())) {
       AuroraGXSync();
       bendForget();
+      feetForget();
       sRoomModel.reset();
+      // the last room's placed objects' baked maps too (its dispos file, read by the mesh as well): held until
+      // disposLoad below replaced them, after this room's mesh and textures had loaded over them
+      if (!keepAllSets()) {
+        sDisposBake.reset();
+      }
     }
+    // the G-buffer's GPU copies of the last room's meshes and maps go now too (they were held 600 frames past their
+    // last draw, under the next room's), and with them every key made of a freed model's arrays
+    rdef::roomChanged();
+    // the last room's probe sets (giLoad's, kept for its houses) go now, not at this room's first giLoad after its
+    // mesh and objects have read over them
+    giForget();
+    // the freed textures' GPU copies in Aurora (texObjsDrain), and the GPU memory the backend pooled for the last
+    // room's uploads (staging, upload heaps: AuroraReduceGpuMemory, after the next frames' submits; kept for the run
+    // before, so what a phone and a computer counted in use climbed room after room: 2377, 2932, 3011 MB settled
+    // before gor_03, gor_01 and gor_04 on a PC at 128, the remake's own counters a tenth of that, 12-04)
+    texObjsDrain();
+    gpuMemoryLetGo();
+    // the room's other files read ahead on the reader threads (rtex::readAhead) while its mesh reads here: its
+    // textures (its own set beside the mesh, its area's set when not kept), its placed objects' table, links and baked
+    // maps (a busy PC's disk and their unpacking were the game thread's: gor_04's set 0.4 s after its mesh's 0.7 s,
+    // 12-05). After the last room's let go above: never both rooms' files at once
+    rtex::readAheadDrop(); // (the last room's not taken)
+    {
+      const auto ahead = [](const fs::path& p) {
+        const auto it = sBntxFiles.find(p.string());
+        if (it == sBntxFiles.end() || it->second.expired()) {
+          rtex::readAhead(p.string());
+        }
+      };
+      ahead(tex / "dispos" / (room + ".bntx.zst"));
+      ahead(tex / "common" / (area + ".bntx.zst"));
+      ahead(tex / "dispos" / (mapDataRoom(room) + ".bntx.zst"));
+      const fs::path data = fs::path(rt) / "data" / "map";
+      rtex::readAhead((data / mapDataRoom(room) / "data_Mobj.elf.zst").string());
+      rtex::readAhead((data / room / rtNameOf("#hf9257d58a9f19698.elf.zst")).string());
+    }
+    // (the most this app held since the last remake room's first ten seconds: its play and this change. Its load's
+    // own peak is said with its tally, memTallyFrame)
+    if (const unsigned peak = portMemGuardPeakMiB(1); peak != 0) {
+      RLOG("memory peak before %s: %u MB in use since the last remake room's first ten seconds (its play and the "
+           "change)",
+           room.c_str(), peak);
+    }
+    memTally(("before " + room).c_str());
     // too little memory left (phones: what the system still gives this app): the remake look is all or nothing,
     // so the room stays the remake's, its textures from here on at the smallest size
     // (rperf::memoryTight, 128) rather than a kill. $TTYD_REMAKE_MEMGC=1: the GameCube room this time, as before
@@ -16105,12 +22341,58 @@ int portRemake3dRoomSet(const char* map) {
       RLOG("%s: little memory left (%llu MB): the remake room's textures at %d from here on", room.c_str(),
            (unsigned long long)(rperf::memoryLeft() >> 20), rperf::texCap());
     }
+    portMemGuardBudgetStart(); // (a computer measuring a phone: its growth from the first remake room's load on)
+    // the memory budget (rperf::budgetShort: a phone's peak kept under 60% of this app's limit): a room whose load
+    // would cross it reads its textures at 128, from this room on (chosen here, behind the transition: no texture
+    // already shown changes)
+    if (rperf::budgetShort()) {
+      rperf::setMemoryTight();
+    }
+    rperf::budgetSay(room.c_str());
+    // (the flight record says each remake room's load and what memory it left: a phone's system ends an app past its
+    // memory limit with no crash report, and the record was all there was, 11-30)
+    portFlightMark("remake room %s: loading, textures at %d (%s)", room.c_str(), rperf::texCap(), portMemGuardNowText());
+    // the pipelines this room's draws asked for before (AuroraPipelineSetBegin: this run's visits, an earlier run's or
+    // a seed's), queued for the compile threads now, while the room reads; waited for below, behind the black
+    static const bool pipeSets = !envOff("TTYD_REMAKE_PIPESETS");
+    const std::string warmKey = room + "|" + rperf::tierName(rperf::roomTier());
+    const u32 pipesAsked = pipeSets ? AuroraPipelineSetBegin(("remake/" + warmKey).c_str()) : 0;
+    sPipeSetOn = pipeSets;
     sRoomModel = loadModel(field / (room + ".bfres.zst"),
                            {tex / "common" / (area + ".bntx.zst"), tex / "dispos" / (room + ".bntx.zst"),
                             tex / "common" / "default.bntx.zst"},
                            true);
+    if (!sRoomModel) {
+      roomFallback(map, "its mesh " + (field / (room + ".bfres.zst")).string() +
+                            " couldn't be read whole or isn't a model (the lines above say which)");
+    }
     if (sRoomModel) {
       prewarm(*sRoomModel);
+      {
+        // the frame's vertex buffer grown before the room's first frame, not after it left a draw out (gor_04 on an
+        // iPhone and a PC, 11-30), here behind the cover with the GPU idle (a grow waits for it and makes every
+        // staging buffer again: about 1 s of gor_04's first frame shown, 12-05). The vertex buffer holds what the
+        // frame's display lists send, not the arrays (they go to the storage buffer): each vertex an index per
+        // attribute, 2 bytes each (buildDl), each shape drawn twice into the G-buffer and its casters into the shadow
+        // maps (positions and UVs: 4 bytes a vertex). Counted before (the arrays' half: 309 KB for tik_07), the
+        // buffer grew when the room's first full frame had already sent 21 MB (gor_04)
+        size_t arrays = 0, lists = 0, casts = 0;
+        for (const Shape& sh : sRoomModel->shapes) {
+          arrays += vecBytes(sh.pos) + vecBytes(sh.nrm) + vecBytes(sh.uv) + vecBytes(sh.uv1) + vecBytes(sh.uv2) +
+                    vecBytes(sh.uv3) + vecBytes(sh.clr) + vecBytes(sh.tan);
+          const size_t per = 2 * (2 + (sh.nrm.empty() ? 0 : 1) + (sh.clr.empty() && sh.giClr.empty() ? 0 : 1) +
+                                  (sh.uv1.empty() ? 0 : 1) + (sh.uv3.empty() ? 0 : 1) + (sh.uv2.empty() ? 0 : 1));
+          lists += sh.idx.size() * per;
+          casts += sh.idx.size() * 4;
+        }
+        // (asked with room past a three-quarter fill: a frame that fills three quarters grows it again, and gor_04's
+        // first full frame sent 21-26 MB against this count's 18.7, the buffer grown twice to 39 or 49 MB; asked for
+        // 1.6 x, once to 38 MB, whose three quarters hold 26)
+        const size_t want = (lists * 2 + casts) / 5 * 8;
+        AuroraReserveFrameBuffers(u32(std::min<size_t>(want, 0x7FFFFFFF)), 0);
+        RLOG("frame buffers %s: %zu KB reserved (its display lists %zu KB, as casters %zu KB; its arrays %zu KB)",
+             room.c_str(), want >> 10, lists >> 10, casts >> 10, arrays >> 10);
+      }
       poseEval(*sRoomModel, nullptr, 0, sRoomPose, sRoomWorld);
       sSweepBase.clear(); // (the last mesh's: nothing to put back)
       disposLoad(room);
@@ -16118,6 +22400,26 @@ int portRemake3dRoomSet(const char* map) {
       grassLoad(room);
       roomLight(true);
     }
+    if (sRoomModel) {
+      roomWarm(warmKey);
+    }
+    if (pipesAsked > 0) {
+      // (the pipelines not built yet: waited for in the black, at most 2 s (a phone 3 s); the rest build on as the
+      // fade comes in. Behind the room's cover the wait is the cover's (coverHold), so the compile threads build
+      // while this room's first frames read their models, textures and maps: waited for here, the game thread sat
+      // idle 1 to 2.4 s a room on a PC with every pipeline in the cache, 12-05)
+      const unsigned limitMs = rperf::phoneRows() ? 3000u : 2000u;
+      if (coverWaitsPipelines(room, pipesAsked, limitMs)) {
+        // (said when built or at the limit: coverFrame)
+      } else {
+        const auto w0 = std::chrono::steady_clock::now();
+        const u32 left = AuroraPipelineSetWait(limitMs);
+        RLOG("pipelines %s: %u asked for ahead, %u not built after %.0f ms", room.c_str(), pipesAsked, left,
+             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - w0).count());
+      }
+    }
+    portFlightMark("remake room %s: %s (%s)", room.c_str(), sRoomModel ? "read" : "not read", portMemGuardNowText());
+    sTallyAt = sRoomModel ? 600 : 0; // (and again once its first frames have drawn: memTallyFrame)
   }
   if (sRoomModel) {
     // the placed objects: the GameCube room's own table when the remake has one for it and it isn't the mesh's (the
@@ -16125,7 +22427,10 @@ int portRemake3dRoomSet(const char* map) {
     // Loaded again when the GameCube room changes, as its claims leave different records out.
     std::string disp = sRoom->remake;
     if (const std::string m = std::string(sRoom->map).substr(0, 6);
-        m != disp && fs::exists(fs::path(root()) / "data" / "map" / m / "data_Mobj.elf.zst")) {
+        m != disp && [&] {
+          std::error_code ec; // (a folder that can't be read is no table: never the exception that ends the game)
+          return rtex::exists((fs::path(root()) / "data" / "map" / m / "data_Mobj.elf.zst").string());
+        }()) {
       disp = m;
     }
     if (disp + "/" + sRoom->map != sDisposRoom) {
@@ -16138,6 +22443,7 @@ int portRemake3dRoomSet(const char* map) {
   }
   if (!sRoomModel) {
     sRoom = nullptr;
+    sRoomName.clear();
     roomFxClear();
   }
   rperf::setRoom(sRoomName.c_str());
@@ -16157,7 +22463,7 @@ int portRemake3dRoomSkip(const char* name) {
     return 0; // (the sweep asks a part's box whether kept or not: sweepPair)
   }
   if ((!sHideLinks.empty() || !sPlacedGate.empty()) && !sSkipQuiet) {
-    sPartSeen[name] = sStatFrame; // drawn by the game this frame (the remake's bones that follow it show)
+    sPartSeen[name] = drawFrame(); // drawn by the game this frame (the remake's bones that follow it show)
   }
   if (const char* e = envGet("TTYD_REMAKE_MAP_BOTH"); e != nullptr && e[0] == '1') {
     return 0; // tests: both drawn, to line them up
@@ -16800,7 +23106,7 @@ int portRemake3dRoomSwap(const char* name, float (*world)[4], const float* bbMin
         d.kind = roomKind;
         d.colour = f;
         std::memcpy(d.pos, sLeafPos, sizeof(sLeafPos));
-        d.frame = sStatFrame;
+        d.frame = drawFrame();
       }
     }
   }
@@ -16831,11 +23137,11 @@ int portRemake3dRoomSwap(const char* name, float (*world)[4], const float* bbMin
     for (Placed& pl : sPlaced) {
       if (pl.swap == sw) {
         std::memcpy(pl.at.data(), w, sizeof(Mtx));
-        pl.frame = sStatFrame;
+        pl.frame = drawFrame();
         return 1;
       }
     }
-    Placed pl{sw, {}, sStatFrame};
+    Placed pl{sw, {}, drawFrame()};
     std::memcpy(pl.at.data(), w, sizeof(Mtx));
     sPlaced.push_back(pl);
     return 1;
@@ -16849,8 +23155,21 @@ int portRemake3dFrame(void) {
   sMapUs = sMapAcc;
   sModelAcc = sMapAcc = 0;
   rperf::frame(sModelUs, sMapUs); // ($TTYD_REMAKE_PERF=1: the second's line and the spikes)
+  texObjsDrain(); // (the textures freed since the last frame: their GPU copies let go in Aurora)
+  coverFrame();   // (the room's cover: held while its loads go on; its first seconds shown timed)
   if (sBntxKeepFrames > 0 && --sBntxKeepFrames == 0) {
     sBntxKeep.clear(); // (the new room's objects hold what they read)
+  }
+  // the scene's normal buffer asked for ahead with the remake rooms on (the room's light reads it): turned on by the
+  // room's first draw, it changed the scene's layout there, so the boot warmup and the first room's pipeline set
+  // were built at the layout before it and the first room built 670-770 pipelines in its fade in. Asked for here,
+  // the layout changes at the title, the warmup runs again then. $TTYD_REMAKE_NORMALAHEAD=0: as before
+  if (static bool asked = false; !asked && mapsOn()) {
+    asked = true;
+    static const bool off = envOff("TTYD_REMAKE_NORMALAHEAD");
+    if (!off) {
+      AuroraRequestNormalBuffer();
+    }
   }
   sStatDrawn = sShapesDrawn;
   sStatCulled = sShapesCulled;
@@ -16864,6 +23183,18 @@ int portRemake3dFrame(void) {
   // thread while the game drew): every miss looked up by a key no name answered yet is forgotten once, so the rows
   // drawn as the GameCube's (Goombella, NPCs, enemies) and the animations picked without their names (Mario's
   // hammer swings) are looked up again. One flag read a frame; $TTYD_REMAKE_NAMES_RETRY=0: as before
+  // The characters ask for the names themselves, once: two in three character rows name their model by key (the
+  // Hammer Bro's BRSH, the Fire Bro's BRSF), and only the bridge (Remake rooms), the music, the sounds and the 2D
+  // sets asked for them, so with those off every such row stood the GameCube's all session (the Bros' rows in
+  // their tests drew the GameCube's Bros, so a thrown weapon was never seen beside the remake's Bro)
+  if (static bool namesAsked = false; !namesAsked && rtNamesReady() == 0 && rtNamesBusy() == 0 && modelsOn() &&
+                                      !root().empty()) {
+    namesAsked = true;
+    const char* u = portPracticeUserDir();
+    if (rtNamesLoad(u) == 0) {
+      rtNamesBuildAsync(u);
+    }
+  }
   static bool namesSeen = false;
   if (!namesSeen && rtNamesReady() != 0) {
     namesSeen = true;
@@ -16883,6 +23214,14 @@ int portRemake3dFrame(void) {
       sRowCovered.clear();
       rfx3d::fxModelsForgetMissing();
     }
+  }
+  if (sTallyAt > 0 && --sTallyAt == 0 && sRoomModel) {
+    // (the most in use from this room's load to here: the load's own peak, with its maps sent behind the transition
+    // and the first frames; the one said before the next room is its play and the change)
+    if (const unsigned peak = portMemGuardPeakMiB(1); peak != 0) {
+      RLOG("memory peak loading %s: %u MB in use from its load to its first ten seconds", sRoomName.c_str(), peak);
+    }
+    memTally(sRoomName.c_str()); // (the room's own, its first ten seconds drawn)
   }
   if (++sStatFrame % 600 == 0 && (sModelUs > 0 || sMapUs > 0)) {
     RLOG("frame cost: model %.0f us, room %.0f us; shapes %u drawn, %u culled", sModelUs, sMapUs, sStatDrawn,
@@ -16939,11 +23278,24 @@ int portRemake3dRoomCollision(const char** gcMap, float fit[5], unsigned char** 
   if (const char* e = envGet("TTYD_REMAKE_MAP_FIT"); e != nullptr) {
     std::sscanf(e, "%f %f %f %f %f", &a[0], &a[1], &a[2], &a[3], &a[4]);
   }
-  std::vector<uint8_t> d;
-  if (!rtex::readFile((fs::path(root()) / "map" / "field" / (std::string(sRoom->remake) + ".csb.zst")).string(), d) ||
-      d.empty()) {
-    return 0;
+  // (the room's last file kept: the hybrid collision reads it at the room's load and the stair fit again in its first
+  // frames, each read a whole file's open, read and unpacking on the game thread, 12-05)
+  static std::string sCsbPath;
+  static std::vector<uint8_t> sCsb;
+  const std::string path = (fs::path(root()) / "map" / "field" / (std::string(sRoom->remake) + ".csb.zst")).string();
+  if (path != sCsbPath) {
+    sCsbPath.clear();
+    std::vector<uint8_t>().swap(sCsb); // (the last room's goes first)
+    if (!csbAheadTake(path, sCsb) && !rtex::readFile(path, sCsb)) {
+      std::vector<uint8_t>().swap(sCsb);
+    }
+    if (sCsb.empty()) {
+      std::vector<uint8_t>().swap(sCsb);
+      return 0;
+    }
+    sCsbPath = path;
   }
+  const std::vector<uint8_t>& d = sCsb;
   *data = static_cast<unsigned char*>(std::malloc(d.size()));
   if (*data == nullptr) {
     return 0;
@@ -16967,8 +23319,8 @@ int portRemake3dPlacedCollision(int index, float mtx[3][4], unsigned char** data
     return -1;
   }
   const Dispos& d = sDispos[size_t(index)];
-  if (d.scripted || d.swept || !d.group.empty() || houseRecord(d.record) || sRecPlay.count(d.record) != 0 ||
-      sRecPlace.count(d.record) != 0) {
+  if (d.scripted || d.swept || d.stateHidden || !d.attach.empty() || !d.group.empty() || houseRecord(d.record) ||
+      sRecPlay.count(d.record) != 0 || sRecPlace.count(d.record) != 0) {
     return 0;
   }
   // what moves is left out (the GameCube's own collision stays there): state moves (aji_10's sliding door's open clip; a
@@ -17144,6 +23496,24 @@ int portRemake3dBgSkip(void) {
   return mapsOn() && !sInBattleStage && sRoom != nullptr && sRoomModel && sSweepSky && keepSweep("bg") ? 1 : 0;
 }
 
+// the GameCube's backdrop where it still draws in a remake room (no sky of the room's own: the train's outside,
+// rsh_06): drawn at 1/h of its colour as every unmarked draw (integration 7.6, the sky too), since the light pass
+// multiplies the unmarked pixels by h. Before, drawn at full, it took x h (x 5.3 linear): rsh_06's blue sky and hills
+// came out white. 1 outside a remake room or with no headroom. $TTYD_REMAKE_BG_GAIN=0: at full, as before (A/B)
+float portRemake3dBgGain(void) {
+  static const bool off = envOff("TTYD_REMAKE_BG_GAIN");
+  const float hd = rset::headroom();
+  if (off || !mapsOn() || sInBattleStage || sRoom == nullptr || !sRoomModel || hd <= 1.0f) {
+    return 1.0f;
+  }
+  static const void* told = nullptr;
+  if (told != sRoom) {
+    told = sRoom;
+    RLOG("%s: the GameCube backdrop drawn at 1/%.2f (no sky of the room's own)", sRoom->map, hd);
+  }
+  return 1.0f / hd;
+}
+
 int portRemake3dRecordPlace(const char* record, float (*world)[4]) {
   if (record == nullptr || sInBattleStage) {
     return 0;
@@ -17151,7 +23521,7 @@ int portRemake3dRecordPlace(const char* record, float (*world)[4]) {
   record = rtNameOf(record);
   RecPlace& rp = sRecPlace[record]; // (asked once: from now on disposDraw keeps it)
   // drawn this frame or the last (the caller may draw before or after the room in a frame)
-  if (!rp.drawn || rp.frame + 1 < sStatFrame) {
+  if (!rp.drawn || rp.frame + 1 < drawFrame()) {
     return 0;
   }
   std::memcpy(world, rp.place.data(), sizeof(Mtx));
@@ -17174,22 +23544,26 @@ int portRemake3dLook(float* bloomT, float* bloomI, float* grade) {
     return 0;
   }
   *bloomT = rset::bloomShown();
-  *bloomI = sLook.bloom && *bloomT < 0.99f ? sLook.bloomGain : 0.0f;
+  // (none here while the room light draws the room's bloom on its HDR frame, before the tone curve)
+  *bloomI = sLook.bloom && *bloomT < 0.99f && !portRoomLightHdrBloomed() ? sLook.bloomGain : 0.0f;
   grade[0] = grade[1] = grade[2] = 1.0f;
   return 1;
 }
 
 int portRemake3dHasSet(void) { return portRemake3dRoomActive() && sLook.ok ? 1 : 0; }
 
-// the room set's vignette for bloom_aurora.c: 1 shown, with (where it starts, how soft, the height's share against
-// the width: 1 round, else the screen's shape); 0 none
+// the room set's vignette for bloom_aurora.c: 1 shown, with (its radius, softness, the height's scale: 1 with the
+// ellipse on, else 9/16, its type: 0 smoothstep, else the natural falloff, and that falloff); 0 none
 int portRemake3dVignette(float* params) {
   if (!portRemake3dRoomActive() || !sLook.ok || !sLook.vignette || envOn("TTYD_REMAKE_NOLOOK")) {
     return 0;
   }
+  const rprm::Room& r = rprm::room();
   params[0] = sLook.vigSize;
-  params[1] = std::max(sLook.vigSoft, 0.05f);
+  params[1] = std::max(sLook.vigSoft, 1e-3f);
   params[2] = sLook.vigRound ? 1.0f : 0.5625f;
+  params[3] = r.ok ? float(r.vigKind) : 1.0f;
+  params[4] = r.ok ? r.vigFalloff : 0.35f;
   return 1;
 }
 
@@ -17406,6 +23780,16 @@ void fxModelsForgetMissing() {
   }
 }
 
+void fxModelsBytes(size_t& count, size_t& bytes) {
+  count = bytes = 0;
+  for (const auto& [key, m] : sFxModels) {
+    if (m) {
+      count++;
+      bytes += modelBytes(*m, nullptr);
+    }
+  }
+}
+
 bool fxModelYRange(void* model, float* lo, float* hi) {
   const Model* m = static_cast<const Model*>(model);
   if (m == nullptr || !(m->bbMax[1] > m->bbMin[1])) {
@@ -17464,12 +23848,7 @@ void fxModelDraw(void* model, const char* const* anims, const float* frames, int
       }
     }
   }
-  for (size_t i = 0; i < m->bones.size(); i++) {
-    const int par = m->bones[i].parent;
-    if (par >= 0 && size_t(par) < i && !p.vis[size_t(par)]) {
-      p.vis[i] = false;
-    }
-  }
+  visInherit(*m, p);
   DrawOpts o;
   if (rgba != nullptr) {
     o.tint = GXColor{rgba[0], rgba[1], rgba[2], rgba[3]};
@@ -17503,12 +23882,7 @@ void charDraw(void* model, const char* anim, float frame, float (*place)[4], flo
   Pose p;
   std::vector<std::array<float, 12>> world;
   poseEval(*m, a, frame, p, world);
-  for (size_t i = 0; i < m->bones.size(); i++) {
-    const int par = m->bones[i].parent;
-    if (par >= 0 && size_t(par) < i && !p.vis[size_t(par)]) {
-      p.vis[i] = false;
-    }
-  }
+  visInherit(*m, p);
   DrawOpts o;
   o.paper = true;
   o.character = true;

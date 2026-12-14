@@ -79,6 +79,11 @@ const char* portRemake3dBattleStage(void);
  * Game thread */
 void portRemakeSubParamsFrom(const char* id);
 
+/* the level-up (src/battle/battle_seq_end.c): phase 1 the curtain comes down (the stage's light to C1), 2 it goes
+ * up with the blocks (C2), 3 the level-up is over (back to default), each over 0.5 s, as the remake's level-up
+ * switches them; the stage's own pieces follow each step (portRemake3dStageLevelUp). Game thread */
+void portRemakeSubParamsLevelUp(int phase);
+
 /* evt_fade_entry's hook (src/event/evt_fade.c): the fades the remake pairs with a light switch (Cortez's curtain
  * between his forms: the curtain's close takes his defeat event's first switch, its opening the second) */
 void portRemakeSubParamsFade(int fadeType);

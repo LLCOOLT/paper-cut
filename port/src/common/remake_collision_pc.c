@@ -205,11 +205,12 @@ static s32 rcolParsePlaced(const u8* d, size_t size, const f32 m[3][4], unsigned
         rec = d + p + 24;
         vcount = rd32(rec + 0x44);
         fcount = rd32(rec + 0x48);
-        verts = rec + 0x88;
-        faces = verts + (size_t)vcount * 12;
-        if ((size_t)(faces - d) + (size_t)fcount * 24 > size) {
+        if ((uint64_t)vcount * 12ULL > size - (p + 24 + 0x88) ||
+            (uint64_t)fcount * 24ULL > size - (p + 24 + 0x88) - (uint64_t)vcount * 12ULL) {
             break;
         }
+        verts = rec + 0x88;
+        faces = verts + (size_t)vcount * 12;
         p = (size_t)(faces - d) + (size_t)fcount * 24;
         memcpy(name, rec, 64);
         name[64] = '\0';
@@ -270,10 +271,13 @@ static s32 rcolParse(const u8* d, size_t size, const float fit[5], RcolTri** out
         return 0;
     }
     ssz = rd32(d + at);
+    if ((uint64_t)ssz > size - (at + 4)) {
+        return 0;
+    }
     names = d + at + 4;
     {
         static const char kMark[] = "DEADBEEF";
-        size_t m = at + 4 + ssz;
+        size_t m = at + 4 + (size_t)ssz;
         while (m + 8 <= size && memcmp(d + m, kMark, 8) != 0) {
             m++;
         }
@@ -282,11 +286,12 @@ static s32 rcolParse(const u8* d, size_t size, const float fit[5], RcolTri** out
         }
         vcount = rd32(d + m + 0x44);
         fcount = rd32(d + m + 0x48);
-        verts = d + m + 0x88;
-        faces = verts + (size_t)vcount * 12;
-        if ((size_t)(faces - d) + (size_t)fcount * 24 > size) {
+        if ((uint64_t)vcount * 12ULL > size - (m + 0x88) ||
+            (uint64_t)fcount * 24ULL > size - (m + 0x88) - (uint64_t)vcount * 12ULL) {
             return 0;
         }
+        verts = d + m + 0x88;
+        faces = verts + (size_t)vcount * 12;
     }
     keepNode = calloc(n, 1);
     nodeOf = calloc(fcount ? fcount : 1, sizeof(u32));
@@ -302,7 +307,9 @@ static s32 rcolParse(const u8* d, size_t size, const float fit[5], RcolTri** out
         const u32 f0 = rd32(d + h + 8 + 4 * (n + i));
         const u32 kind = rd32(d + h + 8 + 4 * (5 * n + i));
         const u32 f1 = i + 1 < n ? rd32(d + h + 8 + 4 * (n + i + 1)) : fcount;
-        const char* nm = nameOff < ssz ? (const char*)names + nameOff : "";
+        const char* nm = (nameOff < ssz && memchr(names + nameOff, '\0', ssz - nameOff) != NULL)
+                             ? (const char*)names + nameOff
+                             : "";
         u32 f;
         keepNode[i] = !rcolSkipNode(nm, 0) && kind != 10 && kind != 99 && kind != 84;
         for (f = f0; f < f1 && f < fcount; f++) {
@@ -324,6 +331,38 @@ static s32 rcolParse(const u8* d, size_t size, const float fit[5], RcolTri** out
     free(nodeOf);
     *out = t;
     return count;
+}
+
+int portRemakeColFloors(const unsigned char* data, size_t size, const float fit[5], float** out) {
+    RcolTri* t = NULL;
+    const s32 n = rcolParse(data, size, fit, &t);
+    s32 i, k = 0;
+    float* f;
+    *out = NULL;
+    if (n <= 0 || t == NULL) {
+        free(t);
+        return 0;
+    }
+    f = malloc(sizeof(float) * 9 * (size_t)n);
+    if (f == NULL) {
+        free(t);
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        s32 c;
+        if (t[i].n.y < 0.5f) {
+            continue;
+        }
+        for (c = 0; c < 3; c++) {
+            f[k * 9 + c * 3] = t[i].v[c].x;
+            f[k * 9 + c * 3 + 1] = t[i].v[c].y;
+            f[k * 9 + c * 3 + 2] = t[i].v[c].z;
+        }
+        k++;
+    }
+    free(t);
+    *out = f;
+    return k;
 }
 
 /* -------------------------------------------------------------------------------------------- voxel sets --- */
@@ -356,6 +395,12 @@ static void rcolSetGrow(RcolSet* s) {
     s->cap = o.cap ? o.cap * 2 : 4096;
     s->keys = calloc(s->cap, sizeof(u64));
     s->vals = calloc(s->cap, sizeof(s32));
+    if (s->keys == NULL || s->vals == NULL) {
+        free(s->keys);
+        free(s->vals);
+        *s = o;
+        return;
+    }
     s->used = 0;
     for (i = 0; i < o.cap; i++) {
         if (o.keys[i]) {
@@ -728,6 +773,10 @@ void portRemakeColMapLoaded(MapWork* wp, const char* map, s32 group) {
     }
     nGc = me->hitNumJoints;
     auth = calloc(nGc > 0 ? nGc : 1, 1);
+    if (auth == NULL) {
+        free(t);
+        return;
+    }
     anims = me->pcMap != NULL ? (const MapAnimTable*)portMapChunk(me->pcMap, "animation_table") : NULL;
 
     /* 2. the GameCube objects the game needs: named (or under a named or moving one), or with an attribute */
@@ -738,6 +787,9 @@ void portRemakeColMapLoaded(MapWork* wp, const char* map, s32 group) {
             continue;
         }
         for (up = hit; up != NULL; up = up->parent) {
+            if (up->joint == NULL) {
+                continue;
+            }
             const int k = rcolNamed(room, anims, up->joint->name);
             if (k) {
                 auth[i] = (u8)k; /* 2: moved by an animation */

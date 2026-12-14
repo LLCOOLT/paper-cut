@@ -7,6 +7,7 @@
 #include "port/remake_names.h"
 #include "port/remake_elf.h"
 #include "port/practice.h"
+#include "port/file_pc.h" /* (portCloseWritten) */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +43,7 @@ static void lockGive(void) {
 }
 #endif
 
-/* 2: a run's parts too (addParts: keys for part of a name, "_Num"); a cache made before them is made again */
+/* 2: a run's parts too (addParts: keys for part of a name, "#hc94a8c42c0479d46"); a cache made before them is made again */
 #define RN_BUILDER_VERSION 2
 
 static const uint64_t kKeys[] = {
@@ -170,7 +171,7 @@ static int identChar(unsigned char c) {
 
 /* the pieces of a run [i, e) the code keys on its own (lock held): a key can stand for a part of a name that is
  * never a whole identifier in the files (the damage star's digit animations are Star_Num01..06; remake_fx.cpp keys
- * "_Num" and adds the stem and the place; the 3D code finds parts of model, bone and placement names). Each part
+ * "#hc94a8c42c0479d46" and adds the stem and the place; the 3D code finds parts of model, bone and placement names). Each part
  * between two of the run's breaks (its ends, each '_', and where its trailing digits start), a part that starts at a
  * '_' with that '_' too, is added. Runs with no '_' have none */
 static void addParts(const unsigned char* d, size_t i, size_t e) {
@@ -507,7 +508,10 @@ static void writeCache(const char* path) {
             fprintf(f, "%016llx\t%s\n", (unsigned long long)sSlots[i].key, sSlots[i].name);
         }
     }
-    fclose(f);
+    if (!portCloseWritten(f)) {
+        remove(tmp); /* (a full disk: the cache written before stays) */
+        return;
+    }
     remove(path);
     rename(tmp, path);
 }
@@ -615,6 +619,10 @@ static void* asyncMain(void* arg) {
     return NULL;
 }
 #endif
+
+int rtNamesBusy(void) {
+    return __atomic_load_n(&sAsyncStarted, __ATOMIC_ACQUIRE) || __atomic_load_n(&sBuilding, __ATOMIC_ACQUIRE);
+}
 
 void rtNamesBuildAsync(const char* userDir) {
     if (rtNamesReady() || __atomic_exchange_n(&sAsyncStarted, 1, __ATOMIC_ACQ_REL)) {

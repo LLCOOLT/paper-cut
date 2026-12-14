@@ -5,6 +5,7 @@
 #include "port/remake_script.h"
 #include "port/remake_elf.h"
 #include "port/remake_names.h"
+#include "port/file_pc.h" // (portCloseWritten)
 
 #include <algorithm>
 #include <cmath>
@@ -2923,6 +2924,9 @@ bool loadSeq() {
     gSeq.max = (int)gSeq.names.size() - 1;
     return !gSeq.names.empty();
 }
+/* the remake's story index to the GameCube's GSW 0: the remake numbers its 406 steps from 0 with no gaps, the same
+ * as ours through STG4_04 (185); ours has a value 186 with no step of its own (STG4_04_01 is 187), so from there the
+ * GameCube's is one more */
 int seqGc(int i) { return i + (i >= 186 ? 1 : 0); }
 
 /* ---- conditions folded to story windows (roomcond.py seq_terms) ---- */
@@ -3741,9 +3745,12 @@ void writeCache(const std::string& key, const std::map<std::string, std::vector<
             fwrite(line.data(), 1, line.size(), f);
         }
     }
-    const bool ok = fclose(f) == 0;
+    if (!portCloseWritten(f)) { // (the error flag too: a write the close didn't see failing)
+        remove(tmp.c_str()); // (a full disk: the cache written before stays)
+        return;
+    }
     remove(path.c_str());
-    if (!ok || rename(tmp.c_str(), path.c_str()) != 0) {
+    if (rename(tmp.c_str(), path.c_str()) != 0) {
         remove(tmp.c_str());
     }
 }
@@ -3889,6 +3896,7 @@ int rtScriptLoadAll(void) {
             }
         }
     } else {
+        rtMark("remake tables: every room's script rows being made (%zu rooms)", gRooms.size());
         for (const RoomRec& rec : gRooms) {
             RoomOut& o = gOut[rec.map];
             if (!o.built) {
@@ -3922,6 +3930,7 @@ int rtScriptLoadAll(void) {
             writeCache(key, all);
         }
         /* the modules read into statements are not needed once every room's rows are made */
+        rtMark("remake tables: every room's script rows made (%zu modules read)", gModules.size());
         for (auto& kv : gModules) {
             delete kv.second;
         }

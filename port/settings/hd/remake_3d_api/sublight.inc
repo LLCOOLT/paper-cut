@@ -1,8 +1,9 @@
 // The remake look's light moving to a sub-params slot during play (port/include/port/remake_subparams.h): the blend
 // from the light as it is to the slot's, the slot a room holds through its reloads, the switches due later, a battle
 // stage's timed switches and the camera-height blend. What to switch to and when comes from the callers and the
-// switch table (the player's own remake scripts); this file only blends. Our own choices: a blend is a smoothstep
-// over its time, counted in game frames at 60 a second, and on/off keys turn over at its middle.
+// switch table (the player's own remake scripts); this file only blends, as the remake blends its categories
+// (room_params.h): straight over its time in game frames at 60 a second, an on/off value on from the first frame
+// and off only at the end, names at the middle.
 
 } // extern "C" (C++ helpers below; reopened before the entry points)
 
@@ -26,12 +27,19 @@ void mix3(float* o, const float* a, const float* b, float t) {
   }
 }
 
-// b's set, its numbers taken t of the way from a's (on/off values, names and files: b's past halfway)
+// an on/off value t of the way: on wherever the blend of 0 and 1 is not exactly 0
+bool mixOn(bool a, bool b, float t) { return mixf(a ? 1.0f : 0.0f, b ? 1.0f : 0.0f, t) != 0.0f; }
+
+// b's set, its numbers taken t of the way from a's (on/off values by mixOn; names and files: b's past halfway)
 rset::Set mixLook(const rset::Set& a, const rset::Set& b, float t) {
   if (t >= 1.0f) {
     return b;
   }
   rset::Set o = t < 0.5f ? a : b;
+  o.shadow = mixOn(a.shadow, b.shadow, t);
+  o.bloom = mixOn(a.bloom, b.bloom, t);
+  o.vignette = mixOn(a.vignette, b.vignette, t);
+  o.paper = mixOn(a.paper, b.paper, t);
   o.sunUp = mixAngle(a.sunUp, b.sunUp, t);
   o.sunTurn = mixAngle(a.sunTurn, b.sunTurn, t);
   mix3(o.sunRgb, a.sunRgb, b.sunRgb, t);
@@ -100,6 +108,13 @@ std::string sEyeSlot;
 float sEyeBase = 0, sEyeSpan = 1, sEyeT = -1;
 rset::Set sEyeLo, sEyeHi;
 float sEyeSet[2] = {0, 0}; // (what the last apply left: a reload of the room's light puts the set back)
+// the camera-height blend takes the render params' live block along with the set (the light pass's fog, exposure
+// and the probes' strength read it): reading the slot left them on the slot's whole while the set showed the rest.
+// $TTYD_REMAKE_EYEPARAMS=0: the set alone, as before
+bool eyeParamsOn() {
+  static const bool on = !envOff("TTYD_REMAKE_EYEPARAMS");
+  return on;
+}
 
 // sLight again from look(), as the room's light keeps it (the bake's turned sun, the sky's share)
 void relight(bool battle) {
@@ -177,7 +192,7 @@ void blendTick() {
     return;
   }
   const float u = std::clamp((nowMs() - sBlend.t0) / sBlend.ms, 0.0f, 1.0f);
-  const float t = u * u * (3.0f - 2.0f * u);
+  const float t = u; // (the remake's ease 0: straight)
   rset::put(mixLook(sBlend.from, sBlend.to, t));
   relight(sBlend.battle);
   if (u >= 1.0f) {
@@ -323,12 +338,16 @@ void portRemake3dSubParamsEye(const float* eye) {
       return;
     }
     sEyeLo = rset::now();
+    const std::string rest = rprm::target();
     if (!rset::slot(root(), sEyeSlot)) {
       sEyeRule = 0;
       return;
     }
     sEyeHi = rset::now();
     rset::put(sEyeLo);
+    if (eyeParamsOn()) {
+      rprm::toCategory(rest, 0.0f, 0); // (the render params back on the rest category too: the slot's read moved them)
+    }
     RLOG("sub params: %s by the camera's height (%.2f + %.2f) from the player's scripts", sEyeSlot.c_str(), sEyeBase,
          sEyeSpan);
   }
@@ -344,6 +363,9 @@ void portRemake3dSubParamsEye(const float* eye) {
   }
   sEyeT = t;
   rset::put(mixLook(sEyeLo, sEyeHi, t));
+  if (eyeParamsOn()) {
+    rprm::direct(sEyeSlot, t, false); // (the render params' live block the same share of the way)
+  }
   relight(false);
   sEyeSet[0] = rset::now().fogNear;
   sEyeSet[1] = rset::now().sunUp;

@@ -2,6 +2,7 @@
  * set, their release, and the sets queued in CAMERA_3D once a frame; the particles themselves are
  * port/settings/hd/remake_fx.cpp's. */
 #include "port/remake_fx.h"
+#include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 #include "port/remake_3d.h"
 #include "port/remake_look.h"
 #include "port/remake_names.h"
@@ -57,6 +58,17 @@ static int fxOn(void) {
     if (env < 0) {
         const char* e = getenv("TTYD_REMAKE_FX");
         env = !(e != NULL && e[0] == '0');
+    }
+    if (env && portRemakeModelsOn() && !portRemakeLookPart(PORT_RM_EFFECTS)) {
+        /* Remake characters swaps characters only: every effect (projectiles, attack effects, the PM64 and SPM
+           bosses' too) the GameCube's unless Effects is picked in Custom. Said once a start (the tests' proof) */
+        static int said;
+        if (!said) {
+            said = 1;
+            printf("[remakefx] off: Remake characters swaps characters only (Effects not picked)\n");
+            portLogFlushSoon();
+        }
+        return 0;
     }
     return env && portRemakeModelsOn() && portRemakeLookPart(PORT_RM_EFFECTS); /* (Remake characters: Effects) */
 }
@@ -122,7 +134,7 @@ static void fxFindPos(FxBound* b, int last) {
             if (log && b->posOff == -2 && last) {
                 printf("[remakefx] %s follows its work's place (+0x%X), found a frame late\n",
                        b->effect->type != NULL ? b->effect->type : "?", o);
-                fflush(stdout);
+                portLogFlushSoon();
             }
             b->posOff = o;
             return;

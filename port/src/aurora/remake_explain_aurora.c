@@ -220,6 +220,23 @@ int portRemakeExplainPlace(int phase, float t, float* box, float* text) {
     to2d(w[2] + dx, w[3] + dy, &box[2], &box[3]);
     to2d(tx[0] + dx, tx[1] + dy, &text[0], &text[1]);
     to2d(tx[2] + dx, tx[3] + dy, &text[2], &text[3]);
+    /* as wide as the game's help box (500 units: the remake's window was much smaller beside it), its words with
+       it; grown about its foot's middle, so it rises toward the page as the box did */
+    {
+        const f32 k = 500.0f / (box[2] - box[0]);
+        if (k > 1.0f) {
+            const f32 cx = 0.5f * (box[0] + box[2]), by = box[1];
+            int i;
+            for (i = 0; i < 4; i += 2) {
+                box[i] = cx + (box[i] - cx) * k;
+                text[i] = cx + (text[i] - cx) * k;
+            }
+            for (i = 1; i < 4; i += 2) {
+                box[i] = by + (box[i] - by) * k;
+                text[i] = by + (text[i] - by) * k;
+            }
+        }
+    }
     /* The remake's own sheets end above its place and the window covers only their empty foot. The game's and
        Paper Cut's pages (Journal pages, Settings, Wardrobe, Multiplayer) reach lower, and their rows went under the
        window: there it hangs just over the page's bottom edge instead (as the game's box sits under its page),

@@ -759,12 +759,16 @@ static void makePairs(void) {
                         continue;
                     }
                     if (sPairN == cap) {
-                        cap = cap != 0 ? cap * 2 : 1024;
-                        sPairs = (Pair*)realloc(sPairs, (size_t)cap * sizeof(Pair));
-                        if (sPairs == NULL) {
+                        int nextCap = cap != 0 ? cap * 2 : 1024;
+                        Pair* next = (Pair*)realloc(sPairs, (size_t)nextCap * sizeof(Pair));
+                        if (next == NULL) {
+                            free(sPairs);
+                            sPairs = NULL;
                             sPairN = 0;
                             break;
                         }
+                        sPairs = next;
+                        cap = nextCap;
                     }
                     sPairs[sPairN].rm = i, sPairs[sPairN].gc = g2, sPairs[sPairN].w = 1;
                     sPairN++;
@@ -775,12 +779,16 @@ static void makePairs(void) {
                 continue;
             }
             if (sPairN == cap) {
-                cap = cap != 0 ? cap * 2 : 1024;
-                sPairs = (Pair*)realloc(sPairs, (size_t)cap * sizeof(Pair));
-                if (sPairs == NULL) {
+                int nextCap = cap != 0 ? cap * 2 : 1024;
+                Pair* next = (Pair*)realloc(sPairs, (size_t)nextCap * sizeof(Pair));
+                if (next == NULL) {
+                    free(sPairs);
+                    sPairs = NULL;
                     sPairN = 0;
                     break;
                 }
+                sPairs = next;
+                cap = nextCap;
             }
             sPairs[sPairN].rm = i, sPairs[sPairN].gc = g, sPairs[sPairN].w = 2;
             sPairN++;
@@ -963,11 +971,13 @@ static void solve(int key) {
                     continue;
                 }
                 if (nv == cv) {
-                    cv = cv != 0 ? cv * 2 : 4096;
-                    v = (Vote*)realloc(v, (size_t)cv * sizeof(Vote));
-                    if (v == NULL) {
+                    int nextCv = cv != 0 ? cv * 2 : 4096;
+                    Vote* next = (Vote*)realloc(v, (size_t)nextCv * sizeof(Vote));
+                    if (next == NULL) {
                         goto done;
                     }
+                    v = next;
+                    cv = nextCv;
                 }
                 v[nv].x = x, v[nv].y = y, v[nv].w = w, v[nv].next = -1;
                 if (head[x] < 0) {

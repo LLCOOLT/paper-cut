@@ -22,6 +22,7 @@
  * placed is game state (mobjs, NPCs, case events), placed again as the room
  * loads. */
 #include <stdio.h>
+#include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 #include <string.h>
 #include "port/remake_maps.h"
 #include "port/fast_travel.h"
@@ -179,9 +180,9 @@ static const Thing kThings[] = {
     {"gra_03", PORT_RM_BLOCKS, KIND_HEART, 40, 60, -100, 0, -1, NULL, NULL, 10, 0, 0},
     /* the Creepy Steeple: a Heart Block by the basement's Save Block */
     {"jin_11", PORT_RM_BLOCKS, KIND_HEART, -5, 60, -40, 0, -1, NULL, NULL, 10, 0, 0},
-    /* the Pirate's Grotto: a Heart Block by the entrance's Save Block (to its left, on the lower floor: clear
-     * of the stalactites) */
-    {"dou_00", PORT_RM_BLOCKS, KIND_HEART, -45, 60, -75, 0, -1, NULL, NULL, 12, 0, 0},
+    /* the Pirate's Grotto: a Heart Block by the entrance's Save Block (in front of the cave pillar over the
+     * shallow water floor so the heart and coin bubble stay clear) */
+    {"dou_00", PORT_RM_BLOCKS, KIND_HEART, -45, 60, -15, 0, -1, NULL, NULL, 12, 0, 0},
     /* the Excess Express: a Heart Block by the engineer's cab's Save Block (each trip's copy of the car) */
     {"rsh_07_a", PORT_RM_BLOCKS, KIND_HEART, 140, 60, -145, 0, -1, NULL, NULL, 15, 0, 0},
     {"rsh_07_b", PORT_RM_BLOCKS, KIND_HEART, 140, 60, -145, 0, -1, NULL, NULL, 15, 0, 0},
@@ -299,7 +300,7 @@ static USER_FUNC(evt_rm_warp_pick) {
     event->lwData[14] = (EvtWord)kHubs[lit[pick]].bero;
     event->lwData[0] = 0;
     printf("[remake] warp pipe: %s\n", kHubs[lit[pick]].map);
-    fflush(stdout);
+    portLogFlushSoon();
     return EVT_RETURN_DONE;
 }
 
@@ -473,7 +474,7 @@ static void merchant(const char* name, const char* model, const char* tribe, int
     e->lwData[6] = ry;
     e->lwData[7] = (EvtWord)setup;
     printf("[remake] %s: %s\n", gp->currentMapName, name);
-    fflush(stdout);
+    portLogFlushSoon();
 }
 
 static void merchants(const char* map) {
@@ -732,7 +733,7 @@ static void merchantGone(const char* name) {
     }
     npcDeleteGroup(npc);
     printf("[remake] %s: %s taken away\n", gp->currentMapName, name);
-    fflush(stdout);
+    portLogFlushSoon();
 }
 
 void portRemakeMapsLive(struct BeroEntry* table) {
@@ -742,14 +743,14 @@ void portRemakeMapsLive(struct BeroEntry* table) {
         warpPipe(table);
         caseRefresh(table);
         printf("[remake] tik_14: the warp pipe %s\n", warp ? "on" : "off");
-        fflush(stdout);
+        portLogFlushSoon();
     }
     sRoomWarp = warp;
     if (table != NULL && tik06Wanted() != sRoomTik06 && strcmp(gp->currentMapName, "tik_06") == 0) {
         portDirectorsCutTik06(table);
         caseRefresh(table);
         printf("[remake] tik_06: the pipe down %s\n", tik06Wanted() ? "on" : "off");
-        fflush(stdout);
+        portLogFlushSoon();
     }
     sRoomTik06 = tik06Wanted();
     if (merchantsOn != sRoomMerchants) {

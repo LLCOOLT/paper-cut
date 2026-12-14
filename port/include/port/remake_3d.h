@@ -31,6 +31,10 @@ int portRemakeLookParts(void);
 
 /* animdrv.c's animPoseDrawMtx: pose poseId drawn as the remake's model here (1: skip the GameCube draw) */
 int portRemakeModelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, float scale);
+/* the stage curtain (OFF_d_maku_center) as it was last drawn: 1 the remake's model, 0 the GameCube's, -1 not drawn
+ * since the last reset (reset != 0: asked, then forgotten). Their A_2 differ: the remake's lifts the raised
+ * curtain's border away, the GameCube's brings the whole curtain down (seq_load.c) */
+int portRemakeCenterCurtainDrawn(int reset);
 /* animdrv.c's animPaperPoseDispSub: pose poseId drawn offscreen as the remake's model into its paper form's texture
  * (the plane, boat, tube... wear the remake's Mario); 1: skip the GameCube draw. The capture's box, size and timing
  * stay the game's */
@@ -42,6 +46,8 @@ int portRemakePaperCapture(int poseId, float (*matrix)[4], float scale);
  * remake's model for that item, the size of the picture's drawn part, turned yawDeg (remake_items_pc.c; 1: skip the
  * GameCube picture); anything else, or no remake model, 0 */
 struct PortTexInfo;
+/* the next draw's field item icon as GX data (the card's picture for the deferred path's G-buffer; NULL: none) */
+void portRemake3dItemPicture(const struct PortTexInfo* tex);
 int portRemakeItemDraw(unsigned iconId, const float* pos, float scale, float frameH, const struct PortTexInfo* tex,
                        const void* texObj, float yawDeg, unsigned char alpha, float (*view)[4]);
 
@@ -55,6 +61,21 @@ void portRemakeMapGcDrawn(const char* name, const char* kept);
    ends it with portRemakeMapSeeUnmarkEnd), so the deferred light doesn't light its already lit colour again */
 int portRemakeMapSeeUnmark(const char* name, int alpha);
 void portRemakeMapSeeUnmarkEnd(int cam);
+/* a kept opaque part's draws in the remake room (mapdrv.c): its texture alone (portRemakeDeferredGcPart after each
+   material), the scene's alpha marked, so the deferred path lights it on row 0; Begin returns 0: as before */
+int portRemakeDeferredGcBegin(void);
+void portRemakeDeferredGcPart(void);
+void portRemakeDeferredGcEnd(void);
+/* animdrv.c's animPoseDrawMtx: a character drawn by the GameCube's path in a remake room (one with no remake model:
+   the port's own characters, PM64, SPM and SS ones, or the game's own with none) while the deferred light runs:
+   Begin marks the scene's alpha (112) for its draw, so the light pass lights its pixels as the remake's characters
+   (rows 14 / 15: the after-reflection chain, the paper bit's occlusion and baked shade) from their drawn colour,
+   and the HDR frame never takes them at the remake draws' headroom; Light (after each material's GameCube light)
+   turns that light off, its colour source kept; End puts the alpha back. Begin 0: drawn as before (the GameCube
+   look, a battle, a 2D camera, the light pass off) */
+int portRemakeDeferredCharBegin(void);
+void portRemakeDeferredCharLight(int materialLightFlag);
+void portRemakeDeferredCharEnd(void);
 /* mapdrv.c's _mapDispMapObj: the object drawn as the remake's own object model instead (1: skip the GameCube's) */
 int portRemakeMapSwap(const char* name, float (*world)[4], const float* bbMin, const float* bbMax);
 /* mapdrv.c's _mapDispMapObj: a see-through object the remake room stands for, drawn this frame at alpha (0..255);
@@ -64,6 +85,9 @@ void portRemakeMapFade(const char* name, const char* path, float (*world)[4], co
                        int alpha, int scripted);
 /* bgdrv.c's bgDisp: the GameCube's backdrop isn't drawn (1: the remake room has a sky of its own) */
 int portRemakeBgSkip(void);
+/* bgdrv.c's bgDisp: the backdrop's colour scale where it draws in a remake room (1/h: the light pass gives the
+   headroom back to every unmarked pixel), else 1 */
+float portRemakeBgGain(void);
 /* Flip to 3D (pixl_flip3d_pc.c), the remake room: the first of its opaque walls on the segment from -> to (1, its
    fraction t along it), and a box of the room faded to alpha (0..255) this frame, as a see-through region */
 int portRemakeSegmentHit(const float* from, const float* to, float* t, const char** mat);

@@ -79,6 +79,8 @@ const char* const* portRemakeTextFiles(int* count);
  * looks in every file (the label's file kept for the next look); loaded files stay cached until
  * portRemakeTextReset. */
 int portRemakeTextGet(int lang, const char* file, const char* label, int mode, char* out, size_t outSize);
+int portRemakeTextGetEx(int lang, const char* file, const char* label, int mode, PortRemakeTagFn fn, void* user,
+                        char* out, size_t outSize);
 /* Forgets the cached files and folders (a new folder picked) */
 void portRemakeTextReset(void);
 

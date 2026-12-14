@@ -16,6 +16,7 @@
  * Threads: the room and the fight are set on the game thread (a class index, atomically); the mixer thread runs
  * portRemakeReverbProcess and eases its numbers toward the new space over about 1/4 s so room changes never click. */
 #include "port/remake_reverb.h"
+#include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 
 #include "remake_sound_tables.h"
 
@@ -201,7 +202,7 @@ void portRemakeReverbRoom(const char* room) {
         snprintf(last, sizeof(last), "%s", room);
         printf("[remake reverb] %s: %s (%s)\n", room, kSpaces[space].name,
                preset >= 0 ? rvDataPresetName(preset) : "no preset");
-        fflush(stdout);
+        portLogFlushSoon();
     } else if (room == NULL) {
         last[0] = '\0';
     }
@@ -220,7 +221,7 @@ void portRemakeReverbBattle(int rank) {
     if (rank != lastRank) {
         lastRank = rank;
         printf("[remake reverb] battle: stage, rank %d\n", rank);
-        fflush(stdout);
+        portLogFlushSoon();
     }
 }
 

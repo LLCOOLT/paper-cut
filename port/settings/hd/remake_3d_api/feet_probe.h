@@ -23,6 +23,10 @@ int portRemake3dFeetRoomReady(void);
 float portRemake3dFeetOffset(float x, float y, float z);
 /* 1 around character draws in the world's camera, 0 after (menus and the journal are never shifted) */
 void portRemake3dFeetWorld(int on);
+/* the remake's foot rule's sizes in GameCube units for this room (remake_autofit.inc footRule, footSurface): its
+ * four probes' distance across the feet, the highest step up they take, the edge ring's half step and its reach;
+ * 0 (and all 0) with no remake room */
+int portRemake3dFootRule(float* probe, float* step, float* half, float* reach);
 #ifdef __cplusplus
 }
 #endif

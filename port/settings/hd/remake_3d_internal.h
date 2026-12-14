@@ -22,6 +22,13 @@ int portRemake3dFlag(int gswf);
 int portRemake3dWord(int gsw);
 int portRemake3dItem(int item); /* 1 while the player carries the item (pouchCheckItem) */
 int portRemake3dPlayerChar(void); /* the player now: 0 Mario, 1 Peach, 2 Bowser (MarioWork.characterId) */
+/* the room's exits as the GameCube's entrance table has them (evt_bero.c's BeroINFOARR; remake_doorcheck.inc):
+ * entry i (0..; 0 past the last): its hit name, kind (BeroEntry.type & 0xFFF: 0 road, 1 door, 2 pipe, 3 gate), walk
+ * direction (0..7 the octants as bero_get_kind gives them, 8 up, 9 down, else none), the hit's middle (as
+ * bero_get_position_normal starts from) and radius, whether its hit stands (not deleted or switched off), the next
+ * map's name */
+int portRemake3dExit(int i, const char** name, int* kind, int* dir, float pos[3], float* radius, int* live,
+                     const char** next);
 
 /* a character pose of model file `file` playing GameCube animation `anim` at `frame`, on matrix (model to world),
  * seen by view (NULL: a pass it isn't drawn in, only the answer); gcHeight the GameCube model's height; tint
@@ -65,8 +72,19 @@ void portRemake3dCharTint(const int* rgb, int n);
 /* the next char draws' pose (animPose id; -1 none): keys a character's cross-fade apart from others of its file.
  * Set by remake_3d_pc.c around a pose's draws, cleared after. */
 void portRemake3dCharInstance(int id);
+/* the next char draws' role for the remake look's deferred character passes (remake_3d_deferred.inc): 1 the field
+ * player, 2 his partner, 0 anyone else; stop: the field player is in an event (his silhouette hidden). Set by
+ * remake_3d_pc.c around a pose's draws, cleared after. */
+void portRemake3dCharRole(int role, int stop);
+/* a field item's own model is drawn next (1) or not (0): its stencil-shadow records are the items' (2 long, end
+ * faded). Set by remake_items_pc.c around the draw. */
+void portRemake3dItemDrawing(int on);
 /* the game is in a battle (a pick's "@b" aliases first, for every model) */
 void portRemake3dSetBattle(int battle);
+/* the next char draws are in a menu's camera (1: the Start menu's Mario, the journal's) or not (0). Set by
+ * remake_3d_pc.c around a pose's draw, cleared after: a menu's character takes no room light and stays out of the
+ * room's G-buffer (the GameCube's menu draws it at its own colour) */
+void portRemake3dCharMenu(int menu);
 /* a Bros. Attack or a duo move is under way (1) or not (0): while it is, each model file keeps the model (remake or
  * GameCube) it was first drawn with in it, so no one flips models mid-attack */
 void portRemake3dHoldModels(int on);
@@ -134,6 +152,8 @@ int portRemake3dRecordPlace(const char* record, float (*world)[4]);
 void portRemake3dRoomDraw(float (*view)[4]);
 /* bgdrv.c's backdrop is left out (1): the remake room has a sky of its own (the kept-GameCube sweep) */
 int portRemake3dBgSkip(void);
+/* bgdrv.c's backdrop colour scale where it draws in a remake room: 1/h (the light pass's headroom), else 1 */
+float portRemake3dBgGain(void);
 /* the room's late see-through pass (door leaves at their parts' alpha), after the characters */
 void portRemake3dRoomLate(float (*view)[4]);
 // the map's blend colours multiplied (white: none), applied to the next room draws

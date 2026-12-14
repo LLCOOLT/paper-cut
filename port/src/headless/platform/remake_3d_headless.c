@@ -45,11 +45,15 @@ void portRemake3dHoldModels(int on) { (void)on; }
 void portRemake3dSetRetargetCovers(int (*covers)(const char* file, const char* anim)) { (void)covers; }
 void portRemake3dCharTint(const int* rgb, int n) { (void)rgb; (void)n; }
 void portRemake3dCharInstance(int id) { (void)id; }
+void portRemake3dCharRole(int role, int stop) { (void)role; (void)stop; }
+void portRemake3dCharMenu(int menu) { (void)menu; }
+void portRemake3dItemDrawing(int on) { (void)on; }
 int portRemake3dRoomSet(const char* map) { (void)map; return 0; }
 int portRemake3dRoomSkip(const char* name) { (void)name; return 0; }
 void portRemake3dGcDrawn(const char* name, const char* kept) { (void)name; (void)kept; }
 int portRemake3dSeeUnmark(const char* name, int alpha) { (void)name; (void)alpha; return 0; }
 int portRemake3dBgSkip(void) { return 0; }
+float portRemake3dBgGain(void) { return 1.0f; }
 int portRemake3dRoomSwap(const char* name, float (*world)[4], const float* bbMin, const float* bbMax) {
     (void)name; (void)world; (void)bbMin; (void)bbMax;
     return 0;
@@ -104,6 +108,8 @@ void portRemake3dStageAnchor(int i, float (*mtx)[4], int shown, int alpha) {
 /* (declared in port/remake_theatre.h, included below) */
 void portRemake3dStagePieceClip(const char* gc, const char* clip, float frame) { (void)gc; (void)clip; (void)frame; }
 void portRemake3dStageStep(void) {}
+void portRemake3dStageLevelUp(int phase) { (void)phase; }
+int portRemake3dStageLvupCurtain(void) { return 0; }
 void portRemake3dStageSeatPop(float x, float z) { (void)x; (void)z; }
 
 /* the remake's theatre extras and audience (port/remake_theatre.h): none on the headless build */
@@ -114,6 +120,7 @@ int portRemake3dTheatreDraw(const char* model, const char* anim, float frame, fl
     (void)model; (void)anim; (void)frame; (void)matrix; (void)view; (void)scale; (void)tint; (void)flags;
     return 0;
 }
+void portRemake3dTheatreNextBake(float mix) { (void)mix; }
 float portRemake3dTheatreHeight(const char* model) { (void)model; return 0.0f; }
 int portRemake3dTheatreHasAnim(const char* model, const char* anim) { (void)model; (void)anim; return 0; }
 
@@ -222,3 +229,4 @@ void portRemakeCreditsLogoDraw(int which, int alpha) { (void)which; (void)alpha;
 int portRemakeCreditsEndDraw(int alpha) { (void)alpha; return 0; }
 void portRemakeCreditsFree(void) {}
 const char* portRemake3dHouseInside(void) { return 0; } /* (no remake maps headless) */
+/* (portRemake3dItemPicture and the deferred pass's: remake_3d_stubs/deferred_gc.c) */

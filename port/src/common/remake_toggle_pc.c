@@ -3,6 +3,7 @@
  * remake_ui.cpp, remake_music_pc.c); the settings side (port/settings/features/remake_toggle.cpp) says which parts
  * are chosen and registers the 2D sets again after a flip. */
 #include "port/remake_toggle.h"
+#include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -122,7 +123,7 @@ int portRemakeLookRequest(void) {
                portConsoleAccurate()        ? "console-accurate mode is on"
                : !portRemakeLookAvailable() ? "no remake look part is on"
                                             : "not in a game");
-        fflush(stdout);
+        portLogFlushSoon();
         if (portConsoleAccurate() && (seq == SEQ_GAME || seq == SEQ_BATTLE)) {
             /* (on screen too, as a flip's notice: the key did nothing visible before, review) */
             sNotice = NOTICE_FRAMES;
@@ -134,7 +135,7 @@ int portRemakeLookRequest(void) {
         /* (one press seen twice: a Start menu button's tap and its A in the same moment, a key's event and the
            menu's) */
         printf("[remake look] asked again at frame %u: the same press, ignored\n", sFrame);
-        fflush(stdout);
+        portLogFlushSoon();
         return 1;
     }
     sAskedAt = sFrame != 0 ? sFrame : 1;
@@ -142,7 +143,7 @@ int portRemakeLookRequest(void) {
     sWaitSaid = 0;
     printf("[remake look] asked at frame %u (seq %d): %s\n", sFrame, (int)seq,
            sPending ? "a flip waits" : "the flip asked before is called off");
-    fflush(stdout);
+    portLogFlushSoon();
     return 1;
 }
 
@@ -176,7 +177,7 @@ void portRemakeLookFrame(void) {
                 if (gp != NULL) {
                     stateLog();
                 }
-                fflush(stdout);
+                portLogFlushSoon();
             }
         }
     }
@@ -185,7 +186,7 @@ void portRemakeLookFrame(void) {
         sHeld = 0;
         sPending = 0;
         printf("[remake look] released: no remake look part is on\n");
-        fflush(stdout);
+        portLogFlushSoon();
     }
     if (sPending) {
         const char* why = waitReason();
@@ -193,7 +194,7 @@ void portRemakeLookFrame(void) {
             if (!sWaitSaid) {
                 sWaitSaid = 1;
                 printf("[remake look] waiting: %s\n", why);
-                fflush(stdout);
+                portLogFlushSoon();
             }
         } else {
             sPending = 0;
@@ -207,7 +208,7 @@ void portRemakeLookFrame(void) {
             printf("[remake look] %s (frame %u, seq %d, map %s)\n", sHeld ? "gamecube" : "remake", sFrame,
                    (int)seqGetSeq(), gp != NULL ? gp->currentMapName : "-");
             stateLog();
-            fflush(stdout);
+            portLogFlushSoon();
         }
     }
     if (sNotice > 0) {

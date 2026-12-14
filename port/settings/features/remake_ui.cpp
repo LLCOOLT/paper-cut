@@ -42,6 +42,7 @@
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -192,6 +193,12 @@ struct Job {
   std::string failedFor; // the folder (and disc) a failed run had: not tried again by itself for the same
   std::map<std::string, std::vector<uint8_t>> disc; // kCollect: the disc's files read so far
   std::vector<std::string> discTodo;                // kCollect: the files still to read
+  ~Job() {
+    stop = true;
+    if (worker.joinable()) {
+      worker.join();
+    }
+  }
 };
 Job sJob;
 
@@ -244,7 +251,8 @@ void dropOldVersions() {
   std::error_code ec;
   const fs::path root = u8path(userPath() + "/textures/" PORT_REMAKE_FOLDER);
   const std::string keep = "ui-t" + std::to_string(rtex::kUiTableVersion);
-  for (const auto& e : fs::directory_iterator(root, ec)) {
+  for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+    const auto& e = *it;
     const std::string name = e.path().filename().string();
     if (name.rfind("ui-t", 0) == 0 && name != keep && e.is_directory(ec)) {
       fs::remove_all(e.path(), ec);
@@ -309,21 +317,27 @@ void launchJob() {
   std::fflush(stdout);
   sJob.worker = std::thread([disc = std::move(disc), dir, dds, folder, key] {
     rmauto::workerStart();
-    sJob.result = rtex::makeUiSet(
-        [&disc](const std::string& path, std::vector<uint8_t>& out) {
-          const auto it = disc.find(path);
-          if (it == disc.end()) {
-            return false;
-          }
-          out = it->second;
-          return true;
-        },
-        readRemake, dir, dds,
-        [](int done, int) {
-          sJob.done = done;
-          rmauto::workerBreath();
-          return !sJob.stop.load();
-        });
+    try {
+      sJob.result = rtex::makeUiSet(
+          [&disc](const std::string& path, std::vector<uint8_t>& out) {
+            const auto it = disc.find(path);
+            if (it == disc.end()) {
+              return false;
+            }
+            out = it->second;
+            return true;
+          },
+          readRemake, dir, dds,
+          [](int done, int) {
+            sJob.done = done;
+            rmauto::workerBreath();
+            return !sJob.stop.load();
+          });
+    } catch (const std::exception& e) {
+      // (a damaged or unexpected file of the player's folder: this set fails, said so; never the game's end)
+      sJob.result = rtex::UiSetResult{};
+      sJob.result.error = std::string("a file couldn't be read: ") + e.what();
+    }
     const std::string readme =
         "These pictures were made on this device from your own copy of the remake, for your own use only.\n"
         "Please don't share them: they are Nintendo's art. Delete this folder to remove them.\n";
@@ -552,7 +566,7 @@ static void registerSet() {
   if (!sChosen || portRemakeLookHeld()) {
     return;
   }
-  sGroup = aurora::texture::load_replacement_directory(u8path(setDir()), {.priority = -1});
+  sGroup = aurora::texture::load_replacement_directory(u8path(setDir()), {.priority = -1, .mipsFromBase = true});
   sRegistered = true;
   sMadeKeys.clear();
   sLabelOf.clear();

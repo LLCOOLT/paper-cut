@@ -114,14 +114,17 @@ static int remakeTag(void* user, int close, int group, int type, const unsigned 
 /* the remake's text made the game's: its line breaks as spaces (none in Chinese or Japanese), runs of spaces as
  * one, its X button's glyph (U+E0E2, EE 83 A2) as the game's X icon, its other private glyphs (U+E000..U+F8FF)
  * left out */
-static void tidy(const char* in, char* out, size_t size, int cjk) {
-    static const char kIcon[] = "<icon PAD_X_ON 0.45 0 3 2>";
+static void tidy(const char* in, char* out, size_t size, int cjk, int speech) {
+    /* (the X as the game writes it where it is drawn: a bubble's (msgdrv.c) "0.5 -20 35 -10", the menus' and the
+       Tattle Log's (fontmgr.c) "0.45 0 3 2"; the menus' in a bubble drew a line low, over the next line's words) */
+    const char* icon = speech ? "<icon PAD_X_ON 0.5 -20 35 -10>" : "<icon PAD_X_ON 0.45 0 3 2>";
+    const size_t iconLen = strlen(icon);
     size_t n = 0;
     const unsigned char* p;
-    for (p = (const unsigned char*)in; *p != '\0' && n + sizeof(kIcon) < size;) {
+    for (p = (const unsigned char*)in; *p != '\0' && n + iconLen + 1 < size;) {
         if (p[0] == 0xEE && p[1] == 0x83 && p[2] == 0xA2) {
-            memcpy(out + n, kIcon, sizeof(kIcon) - 1);
-            n += sizeof(kIcon) - 1;
+            memcpy(out + n, icon, iconLen);
+            n += iconLen;
             p += 3;
             continue;
         }
@@ -174,7 +177,8 @@ static int remakeTexts(int lang, char out[][TEXT_SIZE]) {
         }
         snprintf(out[i], TEXT_SIZE, "%s", kTexts[i].lead);
         tidy(raw, out[i] + strlen(out[i]), TEXT_SIZE - strlen(out[i]),
-             lang == PORT_REMAKE_LANG_JA || lang == PORT_REMAKE_LANG_ZH_CN || lang == PORT_REMAKE_LANG_ZH_TW);
+             lang == PORT_REMAKE_LANG_JA || lang == PORT_REMAKE_LANG_ZH_CN || lang == PORT_REMAKE_LANG_ZH_TW,
+             kTexts[i].kind == kSpeech);
     }
     return 1;
 }
@@ -314,7 +318,8 @@ void portRemakeVivianFrame(void) {
 #endif
     const int on = v != NULL && *v != 0;
     const int linked = on && portRemakeVivianLinked();
-    const int key = on ? 1 + linked * 2 + lang * 4 : 0;
+    /* (the names made since: the language's folder looked for again, remake_text_pc.c, and the texts with it) */
+    const int key = on ? 1 + linked * 2 + rtNamesReady() * 4 + lang * 8 : 0;
     char header[256];
     int i;
     if (key == sKey) {
@@ -324,6 +329,14 @@ void portRemakeVivianFrame(void) {
         sKey = key;
         clearAll();
         sSource = on ? 2 : 0;
+        return;
+    }
+    if (!rtNamesReady()) {
+        /* (a first launch with the remake linked: its names still being made, the language's folder not known
+           yet. The disc's lines meanwhile, nothing concluded; the key changes once they are ready) */
+        sKey = key;
+        clearAll();
+        sSource = 0;
         return;
     }
     clearAll(); /* (the disc's own first: the Tattle Log's numbers are read from it) */

@@ -45,9 +45,10 @@ int portRemakeTierPick(int setting, int phone, int lowMemGfx, int memLight, int 
 /* the tier's table (tier 0-2) */
 void portRemakeTierPlan(int tier, int phone, PortRemakeTierPlan* out);
 /* a phone's internal resolution (480-line multiples) for the Resolution setting `resolution` (0 Auto: the screen's
- * own, windowLines lines tall), the tier and the thermal step: 0 keeps the screen's own. A resolution picked by
- * hand (> 0) always stays. */
-float portRemakePhoneResolution(int resolution, int tier, int thermalStep, float windowLines);
+ * own, windowLines lines tall), the tier, the thermal step and the remake rooms' light (0 full, 1 lighter, 2 off:
+ * lighter or off draws as Light, 480 lines): 0 keeps the screen's own. A resolution picked by hand (> 0) always
+ * stays. */
+float portRemakePhoneResolution(int resolution, int tier, int thermalStep, float windowLines, int roomLight);
 const char* portRemakeTierName(int tier);
 
 #ifdef __cplusplus

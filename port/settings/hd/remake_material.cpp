@@ -30,7 +30,9 @@
 // - Emission's y (yuu's electric tiles pulse it) multiplies x; animated emission past 1 (las_10's star tiles, to 4)
 //   adds the texture again on top. The loops that play on their own: ambientName(); a still "C1" set is the
 //   resting state.
+#include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "remake_material.h"
+#include "room_params.h"
 #include "room_set.h"
 #include "port/remake_names.h"
 
@@ -45,10 +47,12 @@
 
 #include <dolphin/mtx.h>
 
+extern "C" int portRemake3dRoomActive(void); // (remake_3d.cpp: a remake room or stage drawn)
+
 namespace rmat {
 namespace {
 
-#define MLOG(...) (std::printf("[remake3d] " __VA_ARGS__), std::putchar('\n'), std::fflush(stdout))
+#define MLOG(...) (std::printf("[remake3d] " __VA_ARGS__), std::putchar('\n'), portLogFlushSoon())
 
 bool envOn(const char* k) {
   const char* v = std::getenv(k);
@@ -174,6 +178,7 @@ enum Kind { kPlain, kWater, kLava };
 struct Values {
   float srt[5] = {1, 1, 0, 0, 0};
   float emission = 0, emissionY = 0, opacity = 1; // (emission unclamped: animated ones run past 1, las_10's to 4)
+  bool emissionSet = false; // (the material has the parameter)
 };
 
 struct Track {
@@ -198,6 +203,10 @@ struct MatInfo {
   bool emitY = false;      // an animation moves emission's y: the glow is x times y
   bool emitAnim = false;   // an animation moves its emission (a curve): past 1 it glows over its texture
   bool ssr = false;        // the SSR option: the screen-space reflection (its fallback: the specular cube)
+  bool starPlane = false;  // the twinkling star floor's program (las_10..18's tiles)
+  float starMean = -1.0f;  // its loop's glow as that program shows it, the mean over the loop (-1: none)
+  float starSq = 0.0f;     // the mean of that glow squared: the stars' own self-light (the glow x the glow's mix)
+  mutable bool starLogged = false; // (its line in the log, once a room)
 };
 
 void put(Values& v, Param p, int target, float x) {
@@ -300,6 +309,7 @@ std::shared_ptr<Mats> load(const uint8_t* raw, size_t size, const std::string& f
     mi.name = r.str(r.u64(o + 8));
     const uint64_t sa = r.u64(o + 0x20);
     mi.kind = kindOf(mi.name, sa != 0 ? r.str(r.u64(sa)) : std::string());
+    mi.starPlane = sa != 0 && rtNameEq("#hcfae8bfd45cf2e55", r.str(r.u64(sa + 8)).c_str());
     // the look of water is the remake's own only where its shader reflects (forward programs with
     // the IBL option or the SSR option: 69 of the 354 water-named materials); the rest (base/base: rivers,
     // waves, cave water, the sea town's swell) are painted paper drawn as plain surfaces, with only their own
@@ -335,6 +345,7 @@ std::shared_ptr<Mats> load(const uint8_t* raw, size_t size, const std::string& f
         }
       } else if (pn == "emission" && (sa == 0 || r.str(r.u64(sa)) != "chara")) { // (characters: paper, unlit)
         mi.base.emission = std::max(r.f32(at), 0.0f);
+        mi.base.emissionSet = true;
         mi.base.emissionY = r.u8(e + 0x11) >= 8 ? r.f32(at + 4) : 0.0f;
       } else if (pn == "opacity") {
         mi.base.opacity = std::clamp(r.f32(at), 0.0f, 1.0f);
@@ -458,6 +469,29 @@ std::shared_ptr<Mats> load(const uint8_t* raw, size_t size, const std::string& f
           for (const Curve& c : t.curves) {
             mi.emitY = mi.emitY || c.target == 4;
             mi.emitAnim = true;
+            // the star floor's program (12.7): its loop's glow taken at every frame (up to 256), each frame's
+            // remapped between the loop's least and most and eased (smoothstep): 0..1, the self-light the stars
+            // get. REMAKE_GAP(12.7): the program starts each tile at its own random frame and brightness step; one
+            // draw here has one value for all, so the mean over the loop stands in (the floor as a whole glows as
+            // the remake's average does, never pulsing as one)
+            if (mi.starPlane && c.target == 0) {
+              const int n = std::clamp(int(a.frames), 1, 256);
+              std::vector<float> e(size_t(n), 0.0f);
+              for (int f = 0; f < n; f++) {
+                e[size_t(f)] = c.eval(float(f) * a.frames / float(n));
+              }
+              const auto [lo, hi] = std::minmax_element(e.begin(), e.end());
+              const float span = *hi - *lo;
+              double sum = 0.0, sq = 0.0;
+              for (const float x : e) {
+                const float u = span > 1e-6f ? std::clamp((x - *lo) / span, 0.0f, 1.0f) : 0.0f;
+                const float g = u * u * (3.0f - 2.0f * u);
+                sum += double(g);
+                sq += double(g * g);
+              }
+              mi.starMean = float(sum / double(n));
+              mi.starSq = float(sq / double(n));
+            }
           }
         }
       }
@@ -716,10 +750,16 @@ void begin(const Mats* m, const char* anim, float frame, float idleFrame, const 
 }
 
 float sLastEmission = 0.0f; // (lastEmission)
+bool sLastEmissionSet = false;
+float sLastEmitX = 0.0f, sLastEmitY = 0.0f; // (lastEmissionXY: the two values raw, as animated)
+float sLastSrt[2][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}}; // (lastSrt)
+bool sLastSrtOn = false;
 
 void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const float* nrm, size_t nrmCount,
            bool trans) {
   sLastEmission = 0.0f;
+  sLastEmitX = sLastEmitY = 0.0f;
+  sLastSrtOn = false;
   if (m == nullptr || m != sCur.m || mat < 0 || size_t(mat) >= m->mats.size()) {
     if (sCur.dirty) {
       plain();
@@ -753,7 +793,39 @@ void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const f
   if (lava) {
     emission = std::max(emission, 0.45f + 0.15f * std::sin(t * 1.7f)); // its own glow, breathing
   }
-  sLastEmission = emission;
+  // the star floor (12.7): its loop's raw glow (las_10's runs to 4: x 4 its colour over its light, the floor white)
+  // is not the self-light; the program's eased 0..1 is (its mean over the loop, starMean), a tenth kept and x 10 at
+  // the light. REMAKE_GAP(12.7): the program's per-tile frame and brightness step (its _FM map) are not drawn; its mix
+  // of the albedo toward that map below ($TTYD_REMAKE_STARPLANE=0: the raw glow, the earlier way)
+  static const bool starOff = std::getenv("TTYD_REMAKE_STARPLANE") != nullptr &&
+                              std::getenv("TTYD_REMAKE_STARPLANE")[0] == '0';
+  const bool star = mi.starPlane && mi.starMean >= 0.0f && !starOff;
+  if (star) {
+    emission = mi.starMean;
+  }
+  // (12.7) where the program's mix is: the albedo goes toward the star map by the glow, so the self-light is the glow
+  // x that mix: on the mean, the tiles' own colour x (1 - the mean glow) and the stars' x the glow squared (starSq),
+  // through the stars alone (the texture's bright parts, (tex - 0.5) x 2, the star map's stand-in). The floor's own
+  // whole-tile self-light (the glow x its rest, about a tenth) is left out: added after the display step it showed
+  // as about a third of white over the whole floor. Lit as a normal surface (12.7), so no glow mark: the pass no
+  // longer gathers a glow off every floor pixel nor drops its sun shadow. REMAKE_GAP(12.7): the star map itself
+  // (Cmn_las_StarTileA1_FM) and the per-tile frame and step are not drawn. $TTYD_REMAKE_STARMASK=0: the mean glow
+  // over the whole tile as the round before; $TTYD_REMAKE_STARLIT=0: the floor marked as glowing again
+  static const bool maskOff = std::getenv("TTYD_REMAKE_STARMASK") != nullptr &&
+                              std::getenv("TTYD_REMAKE_STARMASK")[0] == '0';
+  static const bool starLitOff = std::getenv("TTYD_REMAKE_STARLIT") != nullptr &&
+                                 std::getenv("TTYD_REMAKE_STARLIT")[0] == '0';
+  const bool starRoom = star && rprm::room().ok && rset::now().ok && portRemake3dRoomActive() != 0;
+  static const bool sumOff = std::getenv("TTYD_REMAKE_EMIT10") != nullptr && std::getenv("TTYD_REMAKE_EMIT10")[0] == '0';
+  const bool starMask = starRoom && !maskOff && !sumOff; // (the room's sum only: emitAdd below)
+  const int starKeep = starMask ? std::clamp(int(mi.starMean * 8.0f + 0.5f), 0, 7) : 0; // (eighths taken off)
+  if (starMask) {
+    emission = mi.starSq;
+  }
+  sLastEmission = starRoom && !starLitOff ? 0.0f : emission;
+  sLastEmissionSet = v.emissionSet;
+  sLastEmitX = std::clamp(v.emission, 0.0f, 10.0f);
+  sLastEmitY = std::clamp(v.emissionY, 0.0f, 1.0f);
   const bool emitOn = emission > 0.004f || v.opacity < 0.999f;
   if (!srtOn && !emitOn && !water) {
     if (sCur.dirty) {
@@ -771,12 +843,21 @@ void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const f
               {0.0f, 0.0f, 1.0f, 0.0f}};
     GXLoadTexMtxImm(tm, GX_TEXMTX0, GX_MTX2x4);
     GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX0);
+    std::memcpy(sLastSrt, tm, sizeof sLastSrt);
+    sLastSrtOn = true;
   } else {
     GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
   }
-  // emission: towards the unlit texture; opacity: times the alpha
+  // emission: towards the unlit texture; opacity: times the alpha. In a remake room with its parameters read, the
+  // remake's own sum instead: the lit colour + the emission x the albedo (the material's emission is the self-light:
+  // its first value, the remake's channel keeping a tenth of it and its light multiplying by 10, so 10 at most; not
+  // boosted by the bake's headroom), shown as the room's light shows it (rset::shownGx), up to 4 on the drawn colour
+  // (the HDR frame gives the light past it back by the glow mark's level) ($TTYD_REMAKE_EMIT10=0: the blend)
+  static const bool addOff = std::getenv("TTYD_REMAKE_EMIT10") != nullptr && std::getenv("TTYD_REMAKE_EMIT10")[0] == '0';
+  const bool emitAdd = !addOff && rprm::room().ok && rset::now().ok && portRemake3dRoomActive() != 0;
   if (emitOn) {
-    const float e = std::clamp(emission, 0.0f, 1.0f);
+    const float e = emitAdd ? std::clamp(rset::shownGx(std::clamp(emission, 0.0f, 10.0f)), 0.0f, 4.0f) * 0.25f
+                            : std::clamp(emission, 0.0f, 1.0f);
     const uint8_t ek = uint8_t(e * 255.0f + 0.5f);
     GXSetTevColor(GX_TEVREG1, GXColor{ek, ek, ek, uint8_t(std::clamp(v.opacity, 0.0f, 1.0f) * 255.0f + 0.5f)});
     // the texture again, times the post colour (the room's scripted darkness) through the konst
@@ -787,22 +868,59 @@ void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const f
     GXSetTevColorIn(GXTevStageID(st), GX_CC_ZERO, GX_CC_TEXC, GX_CC_KONST, GX_CC_ZERO);
     GXSetTevAlphaIn(GXTevStageID(st), GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
     GXSetTevColorOp(GXTevStageID(st), GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVREG2);
+    if (emitAdd) {
+      stageCommon(st);
+      st++;
+      if (starMask) {
+        // (the star floor) REG2 = (REG2 - 0.5) x 2: the stars alone
+        GXSetTevOrder(GXTevStageID(st), GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
+        GXSetTevColorIn(GXTevStageID(st), GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_C2);
+        GXSetTevAlphaIn(GXTevStageID(st), GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+        GXSetTevColorOp(GXTevStageID(st), GX_TEV_ADD, GX_TB_SUBHALF, GX_CS_SCALE_2, GX_TRUE, GX_TEVREG2);
+        GXSetTevAlphaOp(GXTevStageID(st), GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        stageCommon(st);
+        st++;
+      }
+      // (the room's sum) REG2 = REG2 x the emission (REG1, a quarter of it, x 4)
+      GXSetTevOrder(GXTevStageID(st), GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
+      GXSetTevColorIn(GXTevStageID(st), GX_CC_ZERO, GX_CC_C2, GX_CC_C1, GX_CC_ZERO);
+      GXSetTevAlphaIn(GXTevStageID(st), GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+      GXSetTevColorOp(GXTevStageID(st), GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_4, GX_TRUE, GX_TEVREG2);
+      GXSetTevAlphaOp(GXTevStageID(st), GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+    }
     GXSetTevAlphaOp(GXTevStageID(st), GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     stageCommon(st);
     st++;
-    // stage B: lerp(lit, unlit, emission); alpha times opacity
+    // stage B: lerp(lit, unlit, emission) (the room's sum: lit + REG2); alpha times opacity
     GXSetTevOrder(GXTevStageID(st), GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
-    GXSetTevColorIn(GXTevStageID(st), GX_CC_CPREV, GX_CC_C2, GX_CC_C1, GX_CC_ZERO);
+    GXSetTevColorIn(GXTevStageID(st), emitAdd ? GX_CC_C2 : GX_CC_CPREV, emitAdd ? GX_CC_ZERO : GX_CC_C2,
+                    emitAdd ? GX_CC_ZERO : GX_CC_C1, emitAdd ? GX_CC_CPREV : GX_CC_ZERO);
+    if (emitAdd && starMask && starKeep > 0) {
+      // (the star floor) lit x (1 - the mean glow, in eighths: the konst's fixed fractions) + REG2
+      static const GXTevKColorSel kOff[8] = {GX_TEV_KCSEL_1_8, GX_TEV_KCSEL_1_8, GX_TEV_KCSEL_1_4, GX_TEV_KCSEL_3_8,
+                                             GX_TEV_KCSEL_1_2, GX_TEV_KCSEL_5_8, GX_TEV_KCSEL_3_4, GX_TEV_KCSEL_7_8};
+      GXSetTevKColorSel(GXTevStageID(st), kOff[starKeep]);
+      GXSetTevColorIn(GXTevStageID(st), GX_CC_CPREV, GX_CC_ZERO, GX_CC_KONST, GX_CC_C2);
+    }
     GXSetTevAlphaIn(GXTevStageID(st), GX_CA_ZERO, GX_CA_APREV, GX_CA_A1, GX_CA_ZERO);
     GXSetTevColorOp(GXTevStageID(st), GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXSetTevAlphaOp(GXTevStageID(st), GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     stageCommon(st);
     st++;
+    if (starMask && !mi.starLogged) {
+      // (a line a room: the floor's glow and what multiplies it on its way to the frame)
+      mi.starLogged = true;
+      MLOG("star floor %s: loop glow mean %.3f (eased 0..1), squared %.3f; self-light %.3f on the stars (x 0.1 kept, "
+           "x 10 at the light: x 1), shown %.3f of the headroom's white (exposure x %.2f, headroom %.2f; the pass x "
+           "the headroom back), lit colour x %.3f, glow mark %s",
+           mi.name.c_str(), mi.starMean, mi.starSq, emission, rset::shownGx(emission), rset::exposure(),
+           rset::headroom(), 1.0f - float(starKeep) / 8.0f, sLastEmission > 0.25f ? "yes" : "no");
+    }
     // stage C (animated emission past 1, as las_10's star tiles run to 4): the texture's bright parts again on top,
     // a quarter per unit over 1, in eighths (the TEV's fixed konst fractions; no register left). Only the bright
     // parts: the remake lights just the stars through a mask (Cmn_las_StarTileA1_FM), not the whole tile, so the
     // mask here is the texture itself, (tex - 0.5) x 2 (the stars white, the tiles' blue-grey ~0)
-    const int eighths = mi.emitAnim ? std::clamp(int((emission - 1.0f) * 0.25f * 8.0f + 0.5f), 0, 8) : 0;
+    const int eighths = mi.emitAnim && !emitAdd ? std::clamp(int((emission - 1.0f) * 0.25f * 8.0f + 0.5f), 0, 8) : 0;
     if (eighths > 0) {
       static const GXTevKColorSel kFrac[9] = {GX_TEV_KCSEL_1_8, GX_TEV_KCSEL_1_8, GX_TEV_KCSEL_1_4,
                                               GX_TEV_KCSEL_3_8, GX_TEV_KCSEL_1_2, GX_TEV_KCSEL_5_8,
@@ -1019,12 +1137,44 @@ float opacityAt(const Mats* m, const char* anim, float frame, float* frames) {
   return least;
 }
 
+float matOpacityAt(const Mats* m, const char* anim, int mat) {
+  if (m == nullptr || anim == nullptr || mat < 0 || size_t(mat) >= m->mats.size()) {
+    return -1.0f;
+  }
+  for (const MatAnim& a : m->anims) {
+    if (!rtNameEq(anim, a.name.c_str())) {
+      continue;
+    }
+    std::vector<Values> v(m->mats.size());
+    for (size_t i = 0; i < m->mats.size(); i++) {
+      v[i] = m->mats[i].base;
+    }
+    applyAnim(*m, a, a.frames, v);
+    for (const Track& t : a.tracks) {
+      if (t.param == kOpacity && t.mat == mat) {
+        return std::clamp(v[size_t(mat)].opacity, 0.0f, 1.0f);
+      }
+    }
+    return 1.0f;
+  }
+  return -1.0f;
+}
+
 void current(int& stages, int& texGens) {
   stages = sCur.nowStages;
   texGens = sCur.nowGens;
 }
 
 float lastEmission() { return sLastEmission; }
+bool lastEmissionSet() { return sLastEmissionSet; }
+void lastEmissionXY(float& x, float& y) {
+  x = sLastEmitX;
+  y = sLastEmitY;
+}
+bool lastSrt(float out[2][4]) {
+  std::memcpy(out, sLastSrt, sizeof sLastSrt);
+  return sLastSrtOn;
+}
 
 void end() {
   if (sCur.dirty) {
@@ -1073,12 +1223,12 @@ struct WaterPick {
   bool remake; // the remake's water placements, the GameCube's water parts left out
 };
 const WaterPick kWaterPicks[] = {
-    // the remake's sea and wave strips, the GameCube's sea left out (the bar is the remake's own look, owner
-    // 2026-11-16; with both drawn, the strips stood as pale quads on the GameCube's sea)
+    // the remake's sea and wave strips, the GameCube's sea left out (the bar is the remake's own look;
+    // with both drawn, the strips stood as pale quads on the GameCube's sea)
     {"muj_00", true},
     // the Pirate's Grotto: every room with a room-wide remake water sheet (the cave water sheets, A..K, plus the L/M strips
     // and WaveCave rows). The kept GameCube water (s0x_sui*, S_nami*) drew over the remake's rock: dou_12's arches
-    // and back walls came out the GameCube water's blue and bubble picture (r3dscore_b2, owner #22), where the
+    // and back walls came out the GameCube water's blue and bubble picture (r3dscore_b2), where the
     // remake (and the offline reference render, which draws only the remake's water) shows its grey-brown stone.
     // $TTYD_REMAKE_WATER=gc puts the GameCube's back for A/B
     {"dou_00", true},

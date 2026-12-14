@@ -46,16 +46,17 @@ static const char* const kKeepGor01[] = {
     "polySurface935_q00072",
     nullptr};
 // gor_01's two cockroaches (S_goki_01/02, scuttled around by the scripts' trans/rotate): the remake has the bug as
-// a model of its own with no placed record; drawn on each GameCube part. Size and
-// facing at the room's scale, GUESS for the judge
+// a model of its own with no placed record; drawn on each GameCube part at the room's scale (0.1: the part's own
+// matrix carries the map's 10x draw, as every other swap row's; at 0 they stood ten times too big, a giant red
+// cut-out over the fence, Thor playtest 3). Facing GUESS for the judge
 static const Swap kSwapGor01[] = {
-    {"S_goki_01", "mobj/gor/#h9b3d1bd2dbc1845b", "", 0.0f, 0.0f, 0.0f},
-    {"S_goki_02", "mobj/gor/#h9b3d1bd2dbc1845b", "", 0.0f, 0.0f, 0.0f},
+    {"S_goki_01", "mobj/gor/#h9b3d1bd2dbc1845b", "", 0.1f, 0.0f, 0.0f},
+    {"S_goki_02", "mobj/gor/#h9b3d1bd2dbc1845b", "", 0.1f, 0.0f, 0.0f},
     {}};
 // gor_02's two (the same S_goki_01/02 under S_goki, ms01 audit #7: drawn GameCube): the same bug model
 static const Swap kSwapGor02[] = {
-    {"S_goki_01", "mobj/gor/#h9b3d1bd2dbc1845b", "", 0.0f, 0.0f, 0.0f},
-    {"S_goki_02", "mobj/gor/#h9b3d1bd2dbc1845b", "", 0.0f, 0.0f, 0.0f},
+    {"S_goki_01", "mobj/gor/#h9b3d1bd2dbc1845b", "", 0.1f, 0.0f, 0.0f},
+    {"S_goki_02", "mobj/gor/#h9b3d1bd2dbc1845b", "", 0.1f, 0.0f, 0.0f},
     {}};
 static const HideLink kLinksGor01[] = {
     {"S_gai_kabe_k", "#h1b8bf1dbc353aee1"}, {"S_gai_kabe_k_01", "#h61a2cfb369341140"}, {}};

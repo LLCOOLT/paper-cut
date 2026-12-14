@@ -73,8 +73,22 @@ int rtRemakeVersion(void);
 /* which supported release: 100 (1.0.0), 101 (1.0.1); 0 none or not supported. A trimmed copy without the text
  * files reads as 100 (the readers read both releases the same) */
 int rtRemakeRelease(void);
+/* 1 when the folder's sound (sound/: music, sound archive, sound tables) may be read: the release is supported, or
+ * it isn't but its sound files are the known release's sizes (another update that changed only text or scripts:
+ * the music and sounds still play, everything else stays unread). The music, sound effect and sound table readers
+ * check this, not rtRemakeVersion */
+int rtRemakeSoundReadable(void);
+/* 1 when the folder holds the 1.0.1 update's own files alone (its changed text, none of the base game's files): an
+ * update dumped on its own, with no music, models or maps in it */
+int rtRemakeUpdateOnly(void);
 /* "This remake version isn't supported yet (needs 1.0.0 or 1.0.1, US)" */
 const char* rtRemakeVersionMessage(void);
+
+/* what the remake's readers are doing, for the flight record (port/flight.h): a run the system ends (a phone's memory
+ * limit gives no crash report) then says what was being made. rtMark formats a line and hands it to the hook the game
+ * set (mem_guard.cpp: the flight record, with the memory in use); no hook (tools, tests): nothing */
+void rtSetMarkHook(void (*hook)(const char* line));
+void rtMark(const char* format, ...);
 
 /* the whole of <remake folder>/<rel> (decompressed when it is Zstandard), malloc'd (free it), NULL none */
 void* rtRemakeReadFile(const char* rel, size_t* size);

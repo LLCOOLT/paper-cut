@@ -7,6 +7,8 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <dolphin/gx.h>
 
@@ -26,10 +28,10 @@ struct Set {
   float skyRgb[3] = {1, 1, 1};
   bool cube = false;
   float cubeRgb[3] = {0, 0, 0};
+  std::string cubeName; // the diffuse cube's name (its faces kept for cubeAt)
   float flat[3] = {0, 0, 0};
   float bounce = 1.0f; // the probes' (indirect light's) strength
   float shade = 0.0f;  // a lift of the probes' light some sets give (0 none; gor_01 and the battle stages 2)
-  float k1384 = 0.5f;  // a value whose role we only guess (0.5 in most rooms, 2 in las_29): ours, ambient x (k / 0.5)^0.5
   float stops = 0.0f;  // the exposure offset, in stops
   // the sun shadow: on, its own sun (else the lit one's), how dark (0..1)
   bool shadow = true, shadowOwn = false;
@@ -57,15 +59,43 @@ struct Set {
 
 // the probes' light gain of the set: its bounce, lifted by its shade (ours: x (1 + shade x the tuning share))
 float probeGain(const Set& s);
-float skyGain(const Set& s);
+// the set's diffuse cube fetched at normal n (the remake room's axes, unit), turned by the room's IBL turns (degrees):
+// the cube's own HDR colour there. false: no cube read for it
+bool cubeAt(const Set& s, float rotH, float rotV, const float n[3], float out[3]);
+// (the reflection stage) the cube `name`'s every level as stored: size x size faces, mips levels, R11G11B10 texels
+// face by face (+X -X +Y -Y +Z -Z), each face's levels from the largest; false: not found in the player's files
+// the IBL group's files in the game's search order: Common, the course's, the room's
+std::vector<std::string> iblFiles(const std::string& set);
+// an IBL slot's cube name (0 specular, 1 diffuse, 2 metal) by the environment's empty-name rules, and the name a slot
+// falls back to when its name isn't found
+std::string iblName(const std::string& spec, const std::string& diff, const std::string& metal, int slot);
+const char* iblFallback(int slot);
+bool cubeLevels(const std::string& root, const std::string& set, const std::string& name, int& size, int& mips,
+                std::vector<uint32_t>& texels);
+// the cube read on the worker now (rahead), kept for cubeLevels (which waits for it if still being read)
+void cubeLevelsAhead(const std::string& root, const std::string& set, const std::string& name);
+// while one is alive, the IBL texture files cubes are read from are kept unpacked (each cube looked up read its
+// group's files again); the last one gone lets them go
+struct IblHold {
+  IblHold();
+  ~IblHold();
+  IblHold(const IblHold&) = delete;
+  IblHold& operator=(const IblHold&) = delete;
+};
 
 // the set the light is on now
 const Set& now();
-// set `name` from the player's settings (parsed once) into now(); false: none (now() unchanged)
+// set `name` from the player's settings (parsed once) into now(): a name the settings hold no set for takes the
+// default set's values under its own name (fallbackOn); false: none (now() unchanged)
 bool read(const std::string& root, const std::string& name);
+// a set load without a set of its own falls back to the default set ($TTYD_REMAKE_SETFALLBACK=0: no, as before)
+bool fallbackOn();
 // whether the settings hold a set `name`
 bool has(const std::string& root, const std::string& name);
 void clear();
+// now() made again from the remake's own view of its set (room_params.h: the live block, the room's switches and
+// blocks, the probes' baked sun); the read and slot calls do it themselves
+void adoptNow(const std::string& root);
 // now() replaced whole (a sub-params blend)
 void put(const Set& s);
 // the sub-params slot `slot` ("C1".."C12") of now()'s set laid over it: a value the slot has replaces the set's, one
@@ -74,13 +104,27 @@ bool slot(const std::string& root, const std::string& slot);
 // the first slot of now()'s set whose place is `place` ("" none)
 std::string slotAt(const std::string& root, const std::string& place);
 
-// CRC-32 (IEEE 802.3, reflected; the set files name their sets this way)
+// CRC-32 (IEEE 802.3, reflected; the set files name their sets this way, and their keys: a key is the CRC-32 of its
+// path in the set, so the reader in room_params.cpp names each by its role and keeps the file's number)
 uint32_t crc(const char* s);
+
+// ---- the files as they are, for room_params.cpp's reader ----
+using Entries = std::vector<std::pair<uint32_t, std::string>>;
+enum class Src { Room, Sub, Chara, Item };
+// set `setCrc` (the CRC-32 of its name) of one of the settings files; nullptr none
+const Entries* raw(const std::string& root, Src file, uint32_t setCrc);
+// a sub-params key's role (the key of its first slot) and its slot (0..11); false: not a slot key
+bool slotKey(const std::string& root, uint32_t key, uint32_t& first, int& slotIndex);
+// a value as the files write it: a number (decimal, or a float's bits as 0x...), a list of decimals
+float value(const std::string& v);
+int values(const std::string& v, float* out, int max);
 
 // ---- the channel light (ours) ----
 // a light value of the scene (linear, HDR) as the channel shows it: the set's exposure offset, our tone curve (linear
 // to a knee, then an exponential shoulder toward white), then the display gamma; 0..1
 float shown(float hdr);
+// the exposure shown() multiplies the light by first (2^(the set's stops + ours))
+float exposure();
 // the light's headroom (ours): with the room light pass composing the frame, the lit values go to GX at 1/h of
 // their shown size (up to h, soft-shouldered) and the pass multiplies the lit pixels back by h, so a dark remake
 // texture under a bright set's light reads past its own colour as the remake's HDR light does; 1: none

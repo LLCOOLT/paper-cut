@@ -1,8 +1,10 @@
 /* Remake models and Remake maps (port/include/port/remake_3d.h): the game's side. The pose, its animation and the
  * camera are read here and handed to the C++ half (port/settings/hd/remake_3d.cpp) as plain values. */
 #include "port/remake_3d.h"
+#include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 #include "port/remake_end.h" /* portRemakeCreditsFree */
 #include "port/remake_icons.h" /* the icons' per-item picks */
+#include "port/remake_npc_swap.h"
 #include "port/remake_subparams.h"
 #include "../../settings/hd/remake_3d_internal.h"
 #include "../../settings/hd/remake_3d_api/feet_probe.h"
@@ -20,8 +22,10 @@
 #include "port/costume.h"
 #include "port/duo.h"
 #include "port/luigi.h"
+#include "port/menu_tap.h" /* portMenuOpen: the mod notice waits under a menu */
 #include "port/mods.h"
-#include "port/platform.h" /* (portInputFrameNow: the animation audit's frame numbers) */
+#include "port/platform.h"
+#include "port/ui_kit.h" /* (portInputFrameNow: the animation audit's frame numbers) */
 #include "port/split_screen.h"
 #include "port/text_language.h" /* portTextLanguageDir: portRemake3dLang on the US build */
 
@@ -34,7 +38,9 @@
 #include "driver/seqdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_hit.h"
+#include "mario/mario_party.h" /* (the deferred path's silhouette: the partner's pose) */
 #include "mario/mario_pouch.h"
+#include "party.h"
 #include "mario/mario.h" /* (Mario's place: remake_3d.cpp's house lights) */
 #include "mario/mariost.h"
 #include "version.h"
@@ -45,6 +51,56 @@
 #include <stdint.h>
 
 const char* portRemake3dEntryBero(void) { return gp != NULL ? gp->beroEnterName : ""; }
+
+/* the room's exits (remake_3d_internal.h): the entrance table's walk direction is bero_get_kind's (a road's or door's
+   BERO_DIR_AUTO from its hit name's prefix, other kinds none), its start the hit's middle unless the entry places it */
+int portRemake3dExit(int i, const char** name, int* kind, int* dir, float pos[3], float* radius, int* live,
+                     const char** next) {
+    extern char portBeroInfoMap[0x10]; /* (evt_bero.c: the room the table was filled for; never a gone room's) */
+    static const char* const kDirs[8] = {"n_", "ne_", "e_", "se_", "s_", "sw_", "w_", "nw_"};
+    BeroEntry** table = bero_get_ptr();
+    BeroEntry* e;
+    HitEntry* hit;
+    int k, d, j;
+    if (gp == NULL || strncmp(portBeroInfoMap, gp->currentMapName, sizeof(portBeroInfoMap) - 1) != 0) {
+        return 0;
+    }
+    if (table == NULL || i < 0 || i >= 16 || (e = table[i]) == NULL || e->hitName == NULL) {
+        return 0;
+    }
+    k = e->type & BERO_TYPE_MASK;
+    d = e->directionId;
+    if (d == BERO_DIR_AUTO) {
+        d = BERO_DIR_NONE;
+        if (k == BERO_TYPE_ROAD || k == BERO_TYPE_DOOR) {
+            for (j = 0; j < 8; j++) {
+                if (strncmp(kDirs[j], e->hitName, strlen(kDirs[j])) == 0) {
+                    break;
+                }
+            }
+            d = j;
+        }
+    }
+    hit = hitNameToPtr(e->hitName);
+    if (e->centerPosition != BERO_POS_AUTO) {
+        pos[0] = (float)e->centerPosition;
+        pos[1] = (float)e->centerPositionY;
+        pos[2] = (float)e->centerPositionZ;
+    } else {
+        Vec v;
+        hitObjGetPos(e->hitName, &v);
+        pos[0] = v.x;
+        pos[1] = v.y;
+        pos[2] = v.z;
+    }
+    *name = e->hitName;
+    *kind = k;
+    *dir = d;
+    *radius = hit != NULL ? hit->radius : 0.0f;
+    *live = hit != NULL && !(hit->flags & (HIT_FLAG_OFF | HIT_FLAG_DELETED));
+    *next = e->nextMapName != NULL ? e->nextMapName : "";
+    return 1;
+}
 int portRemake3dFlag(int gswf) { return swGet(gswf) ? 1 : 0; }
 int portRemake3dWord(int gsw) { return swByteGet(gsw); }
 int portRemake3dItem(int item) { return pouchCheckItem((u32)item) > 0 ? 1 : 0; }
@@ -204,8 +260,13 @@ int portRemakePaperCapture(int poseId, float (*matrix)[4], float scale) {
        Wardrobe colours as the remake's tint, as modelDraw hands them) */
     portRemake3dCharTint(coloured == 1 ? rgb : NULL, REMAKE_TINT_SLOTS);
     GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, (GXColor){0xFF, 0xFF, 0xFF, 0xFF}); /* (offscreen: no map fog) */
-    drawn = portRemake3dCharCapture(rowFile(pd), cur != NULL ? cur->name : "M_S_1", pose->localFrame, matrix,
-                                    cam->view, pd->bboxMax.y - pd->bboxMin.y, scale);
+    {
+        const char* file = rowFile(pd);
+        const char* anim = cur != NULL ? cur->name : "M_S_1";
+        portRemakeNpcSwap(poseId, &file, &anim); /* (the remake's character for a room NPC, as modelDraw) */
+        drawn = portRemake3dCharCapture(file, anim, pose->localFrame, matrix, cam->view, pd->bboxMax.y - pd->bboxMin.y,
+                                        scale);
+    }
     portRemake3dCharTint(NULL, 0);
     return drawn;
 }
@@ -435,14 +496,28 @@ static void animAudit(int poseId, float (*matrix)[4], float scale, int drawn) {
 }
 
 static int portRemakeModelDrawAudited(int poseId, float (*matrix)[4], int xluMode, float rotY, float scale);
+static int sCenterCurtain = -1; /* portRemakeCenterCurtainDrawn */
+
+int portRemakeCenterCurtainDrawn(int reset) {
+    const int was = sCenterCurtain;
+    if (reset) {
+        sCenterCurtain = -1;
+    }
+    return was;
+}
 
 int portRemakeModelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, float scale) {
     int drawn;
+    const AnimationPoseData* pd;
     if (sKeepDrawing) {
         return 0; /* (keepPartDraw's own GameCube draw of the kept part) */
     }
     drawn = portRemakeModelDrawAudited(poseId, matrix, xluMode, rotY, scale);
     animAudit(poseId, matrix, scale, drawn);
+    pd = animPoseGetAnimBaseDataPtr(poseId);
+    if (pd != NULL && pd->fileName != NULL && strcmp(pd->fileName, "OFF_d_maku_center") == 0) {
+        sCenterCurtain = drawn ? 1 : 0; /* (the stage curtain: which model, for seq_load.c) */
+    }
     return drawn;
 }
 
@@ -459,6 +534,21 @@ static int portRemakeModelDrawAudited(int poseId, float (*matrix)[4], int xluMod
            decides each row once) */
         coversSet = 1;
         portRemake3dSetRetargetCovers(portRemakeRetargetCovers);
+    }
+    /* a pose the map's TEV callback colours (chapter 4's Shadow Mario while Doopliss has his name and body: the
+       field's callback 10, rels' evt_kagemario.c; the battle's 11, on Mario and on Doopliss as Mario, unit_mario.c):
+       GX the remake's renderer doesn't run, so the remake's model drew him in his own colours (playtest 4, 12-12):
+       the GameCube's draws him, a flat silhouette either way */
+    if ((pose = animPoseGetAnimPosePtr(poseId)) != NULL && (pose->materialFlag & ANIM_MATERIAL_FLAG_TEV_CALLBACK_MASK)) {
+        static int sTold;
+        if (portRemakeModelsOn() && !sTold) {
+            sTold = 1;
+            pd = animPoseGetAnimBaseDataPtr(poseId);
+            printf("[remake3d] %s: coloured by a map TEV callback (Shadow Mario): the GameCube's draw\n",
+                   pd != NULL && pd->fileName != NULL ? pd->fileName : "?");
+            fflush(stdout);
+        }
+        return 0;
     }
     if (portRemakeModelsOn() && (pose = animPoseGetAnimPosePtr(poseId)) != NULL && pose->typeFlags == 0 &&
         (pd = animPoseGetAnimBaseDataPtr(poseId)) != NULL && pd->fileName != NULL) {
@@ -542,6 +632,79 @@ static const char* spinPaperAnim(const char* anim, float* frame) {
     return name;
 }
 
+/* The shadow sink and rise (p_bibi: battle_evt_majo_disp_off/on, evt_npc_majo_disp_*, the field's Veil) as the
+   remake's own shadow strip (remake_3d_paper.inc): the overlay's PM_B_1 / PM_B_2 named by the character sinking,
+   "<GameCube file>:PM_B_<n>" (Vivian, friend or foe; Marilyn; Beldam), on the GameCube's clock (the remake's
+   strip ends a little sooner and holds). NULL for anyone else (Mario: the remake draws him in Veil together with
+   Vivian, one strip for both): the overlay, wearing the remake's character. $TTYD_REMAKE_SHADOWFORM=0: the overlay
+   for everyone, the old way */
+static const char* shadowPaperAnim(const AnimationPoseData* pd, const char* anim) {
+    static int on = -1;
+    static char name[32];
+    const char* file = pd->fileName;
+    if (!envDefaultOn("TTYD_REMAKE_SHADOWFORM", &on) || file == NULL ||
+        (strcmp(file, "c_vivian") != 0 && strcmp(file, "c_maririn") != 0 && strcmp(file, "c_majyorin") != 0) ||
+        (strcmp(anim, "PM_B_1") != 0 && strcmp(anim, "PM_B_2") != 0)) {
+        return NULL;
+    }
+    snprintf(name, sizeof(name), "%s:%s", file, anim);
+    return name;
+}
+
+/* A character a mod changes (its a/ model or textures: a skin over Mario, a partner's) that Remake characters draws
+   its own model over, so the mod doesn't show: said once a start, a notice at the top for a few seconds (not under a
+   menu) and the log ("[remake3d] FILE: the mod ID's ..."). Switching Remake characters off shows the mod's. */
+#define MOD_HIDDEN_FRAMES 420 /* (seven seconds) */
+static void modHiddenSay(const AnimationPoseData* pd) {
+    static int state;      /* 0 none seen yet, 1 the notice up, 2 said */
+    static int left;       /* its frames left */
+    static unsigned frame; /* the frame it last counted */
+    if (state == 0) {
+        const char* owner = portModsCharacterOwner(pd->fileName);
+        if (owner == NULL && pd->textureName[0] != '\0') {
+            owner = portModsCharacterOwner(pd->textureName); /* (b_mario and e_mario wear a_mario's) */
+        }
+        if (owner == NULL) {
+            /* his back (a_mario_r, c_peach_r...: the remake draws both sides as one model): the front's files too. A
+               skin that changes only a_mario- went unsaid while Mario walked away from the camera (nx_s12) */
+            const size_t n = strlen(pd->fileName);
+            char front[64];
+            if (n > 2 && n < sizeof(front) && strcmp(pd->fileName + n - 2, "_r") == 0) {
+                memcpy(front, pd->fileName, n - 2);
+                front[n - 2] = '\0';
+                owner = portModsCharacterOwner(front);
+            }
+        }
+        if (owner == NULL) {
+            return;
+        }
+        printf("[remake3d] %s: the mod %s's character, drawn over by Remake characters (notice)\n", pd->fileName,
+               owner);
+        portLogFlushSoon();
+        state = 1;
+        left = MOD_HIDDEN_FRAMES;
+        frame = gp != NULL ? gp->retraceCount : 0;
+    }
+    if (state != 1) {
+        return;
+    }
+    if (portMenuOpen()) {
+        /* (hidden by a menu: its time waits, so a player who opens one at once still sees it after) */
+        frame = gp != NULL ? gp->retraceCount : frame;
+        return;
+    }
+    if (gp != NULL && gp->retraceCount != frame) {
+        frame = gp->retraceCount;
+        if (--left <= 0) {
+            state = 2;
+            return;
+        }
+    }
+    portUiPostNotice("remake-mod-hidden", PORT_UI_AT_TOP, PORT_UI_ENGLISH,
+                     "Remake characters is covering a mod's character. Turn it off in Settings > Graphics > Remake "
+                     "look and HD.");
+}
+
 static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, float scale) {
     static int paperForms = -1;
     AnimationPose* pose;
@@ -620,9 +783,13 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
         const char* anim = cur != NULL ? cur->name : "M_S_1";
         const float gcH = pd->bboxMax.y - pd->bboxMin.y;
         float frame = pose->localFrame;
+        /* a room NPC the remake gives another character (nok_00's ノコノコB: a Toad on the GameCube, a Koopa in the
+           remake): that character's GameCube file and animation (remake_npc_swap_pc.c); its tribe's remake-only
+           state clips were the GameCube tribe's, so they don't apply */
+        const int swapped = portRemakeNpcSwap(poseId, &file, &anim);
         /* a remake-only animation (Flurrie's, Vivian's battle jump: animdrv.c animPoseSetAnim) over the GameCube's
            stand: its own name, timed from its start (the stand's frame wraps at the stand's length) */
-        const char* rmOnly = portAnimPoseRemakeClip(poseId);
+        const char* rmOnly = swapped ? NULL : portAnimPoseRemakeClip(poseId);
         if (rmOnly != NULL) {
             anim = rmOnly;
             frame = pose->rawFrame;
@@ -644,6 +811,7 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
                 !portRemake3dCharDraw(file, anim, frame, matrix, NULL, gcH, rotY, scale, tint) ||
                 !portAnimPaperState(poseId, &pfile, &panim, &pframe) || pfile == NULL || panim == NULL ||
                 (strcmp(pfile, "p_kaiten_h") == 0 && (panim = spinPaperAnim(panim, &pframe)) == NULL) ||
+                (strcmp(pfile, "p_bibi") == 0 && (panim = shadowPaperAnim(pd, panim)) == NULL) ||
                 !portRemake3dCharDraw(pfile, panim, pframe, matrix, NULL, gcH, rotY, scale, tint)) {
                 return 0;
             }
@@ -665,6 +833,21 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
         /* this pose's Wardrobe colours, for both asks below (the remake's model tinted, or the GameCube's) */
         portRemake3dCharTint(coloured == 1 ? rgb : NULL, REMAKE_TINT_SLOTS);
         portRemake3dCharInstance(poseId); /* (its cross-fade apart from others of its file) */
+        if (world && seqGetSeq() != SEQ_BATTLE) {
+            /* the remake look's deferred character passes: the field player's pose (his silhouette's source, hidden
+               while an event has him) and his partner's */
+            MarioWork* who = marioGetPtr();
+            int role = 0;
+            int stop = 0;
+            if (who != NULL && who->paperAnimGroupId[marioAnimeId()] == poseId) {
+                role = 1;
+                stop = marioCtrlOffChk() != 0;
+            } else if (marioGetPartyId() >= 0) {
+                PartyEntry* pe = partyGetPtr(marioGetPartyId());
+                role = pe != NULL && pe->paperAnimGroup == poseId ? 2 : 0;
+            }
+            portRemake3dCharRole(role, stop);
+        }
         if (pera && drawHere &&
             portRemake3dCharDraw(file, anim, frame, matrix, NULL, gcH, rotY, scale, tint)) {
             float flip = 1.0f;
@@ -689,10 +872,17 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
             }
         }
         portRemake3dFeetWorld(world); /* (the feet on the drawn floor: the world's camera only, never a menu's) */
+        portRemake3dCharMenu(!world); /* (a menu's character: no remake room light) */
         drawn = portRemake3dCharDraw(file, anim, frame, m, drawHere ? cam->view : NULL, gcH, turn, scale, tint);
+        portRemake3dCharMenu(0);
+        if (drawn) {
+            modHiddenSay(pd); /* (a mod's character under the remake's model: said once a start; any pass that
+                                 answers, the notice counted by frames) */
+        }
         portRemake3dFeetWorld(0);
         portRemake3dCharTint(NULL, 0);
         portRemake3dCharInstance(-1);
+        portRemake3dCharRole(0, 0);
         return drawn;
     }
 }
@@ -858,6 +1048,10 @@ void portRemakeMapSeeUnmarkEnd(int cam) {
 
 int portRemakeBgSkip(void) {
     return portRemakeMapsOn() ? portRemake3dBgSkip() : 0;
+}
+
+float portRemakeBgGain(void) {
+    return portRemakeMapsOn() ? portRemake3dBgGain() : 1.0f;
 }
 
 /* remake_3d.cpp's door follow: the room's GameCube parts that draw (a joint with parts), by index (NULL past the
@@ -1261,12 +1455,15 @@ static void feetLog(void) {
     CameraEntry* cam;
     HitEntry* under;
     PortFeetFloor ff;
-    float gcY = 0.0f, t = 0.0f, from[3], to[3];
+    float gcY = 0.0f, t = 0.0f, from[3], to[3], feetOff, seen, tread, probe = 0.0f, step = 0.0f, half = 0.0f;
+    float reach = 0.0f;
     const char* hitMat = "-";
     const char* gcPart = NULL;
     const char* hitName = "-";
-    int gc, rm, hit = 0;
-    static int every = 0;
+    int gc, rm, hit = 0, k, ringed;
+    static int every = 0, census = 0;
+    static char sLast[640];
+    char line[640];
     if (!feetOn()) {
         return;
     }
@@ -1274,6 +1471,7 @@ static void feetLog(void) {
         /* $TTYD_REMAKE_FEETLOG_EVERY=N: a line every N frames (the floor census, tools/port/floor_census.py) */
         const char* e = getenv("TTYD_REMAKE_FEETLOG_EVERY");
         every = e != NULL && atoi(e) > 0 ? atoi(e) : 30;
+        census = e != NULL && atoi(e) > 0; /* (the census reads every line it asked for: none left out) */
     }
     if (++sFeetFrame % (unsigned)every != 0 || (mario = marioGetPtr()) == NULL) {
         return;
@@ -1297,15 +1495,61 @@ static void feetLog(void) {
         to[2] = mario->position.z;
         hit = portRemake3dSegmentHit(from, to, &t, &hitMat);
     }
-    printf("[remake3d] feet at %.1f %.1f %.1f: gc floor %s%.1f, remake floor %s%.1f (%s), dy %.1f; sight %s%s %.2f; "
-           "on %s%s%s; gc hit %s; gc part %s%s; feetoff %.1f%s\n",
+    /* the feet as drawn over the tread the remake stands him on (> 0 floating, < 0 sunk); " over" past the stairs fit's
+       limits (remake_autofit.inc kStairFloat 6, kStairSink 1: the stairs_walk rows read it on the stairs' parts); never
+       "over" on a GameCube part still drawn there (the keep list, integration spec 2.7): he stands on what is drawn */
+    feetOff = gc ? portRemake3dFeetOffset(mario->position.x, gcY, mario->position.z) : 0.0f;
+    /* the tread the remake stands him on, over the drawn mesh as the probe reads it (remake_autofit.inc footSurface,
+       rooms spec 10.1/10.2): the surface under him; where that is over half a step off the GameCube floor, the one
+       nearest it on a ring around him (the GameCube's step edge and the remake's apart: the edge ring), as it is;
+       else raised to the highest surface its four probes across the feet find within a step over it */
+    tread = ff.y;
+    ringed = 0;
+    if (gc && rm && !ff.above && portRemake3dFootRule(&probe, &step, &half, &reach) &&
+        fabsf(ff.y - gcY) > half) {
+        float best = fabsf(ff.y - gcY);
+        for (k = 0; k < 16 && !(ringed && k == 8); k++) {
+            PortFeetFloor f2;
+            const float ang = (float)(k % 8) * 0.78539816f, r = reach * (float)(k / 8 + 1);
+            if (portRemake3dFeetFloor(mario->position.x + cosf(ang) * r, gcY, mario->position.z + sinf(ang) * r,
+                                      200.0f, 20.0f, &f2) &&
+                !f2.above && fabsf(f2.y - gcY) <= half && fabsf(f2.y - gcY) < best - 0.5f) {
+                tread = f2.y;
+                best = fabsf(f2.y - gcY);
+                ringed = 1;
+            }
+        }
+    }
+    if (gc && rm && !ff.above && !ringed && portRemake3dFootRule(&probe, &step, &half, &reach)) {
+        for (k = 0; k < 4; k++) {
+            PortFeetFloor f2;
+            const float px = mario->position.x + (k == 0 ? probe : k == 1 ? -probe : 0.0f);
+            const float pz = mario->position.z + (k == 2 ? probe : k == 3 ? -probe : 0.0f);
+            if (portRemake3dFeetFloor(px, gcY, pz, 200.0f, 20.0f, &f2) && !f2.above && f2.y > tread &&
+                f2.y - ff.y <= step) {
+                tread = f2.y;
+            }
+        }
+    }
+    /* (a GameCube floor over his feet is none he stands on: inside a step at the map's origin before the room
+       places him) */
+    seen = gc && rm && !ff.above && gcY <= mario->position.y + 1.0f ? feetOff - (tread - gcY) : 0.0f;
+    /* (logged when it changes, not every frame: Mario standing still filled the log with the same line, the
+       rf_*.reach__rm rows' repeat check) */
+    snprintf(line, sizeof(line), "[remake3d] feet at %.1f %.1f %.1f: gc floor %s%.1f, remake floor %s%.1f (%s), dy %.1f; sight %s%s %.2f; "
+           "on %s%s%s; gc hit %s; gc part %s%s; feetoff %.1f; seen %.1f%s%s\n",
            mario->position.x, mario->position.y, mario->position.z, gc ? "" : "none ", gcY, rm ? "" : "none ", ff.y,
            rm ? ff.mat : "-", gc && rm ? ff.y - gcY : 0.0f, hit ? "hit " : "clear", hit ? hitMat : "", hit ? t : 1.0f,
            rm ? ff.what : "-", rm && ff.above ? " above" : "", rm && ff.seeThrough ? " see-through" : "", hitName,
            gcPart != NULL ? gcPart : "-", gcPart != NULL ? " box" : "",
-           gc ? portRemake3dFeetOffset(mario->position.x, gcY, mario->position.z) : 0.0f,
+           feetOff, seen, gcPart != NULL ? " (on the GameCube part)" : seen > 6.05f || seen < -1.05f ? " over" : "",
            seqGetSeq() == SEQ_BATTLE ? "; battle" : portRemake3dFeetRoomReady() ? "" : "; no room");
-    fflush(stdout);
+    if (!census && strcmp(line, sLast) == 0) {
+        return;
+    }
+    snprintf(sLast, sizeof(sLast), "%s", line);
+    printf("%s", line);
+    portLogFlushSoon();
 }
 
 int portRemakeSegmentHit(const float* from, const float* to, float* t, const char** mat) {
@@ -1345,6 +1589,8 @@ static int sLoadedChosen;
 
 void portRemakeMapUnLoad(void) {
     sFieldMapIn = 0;
+    sFeetGcN = 0;
+    sLoadedMap[0] = 0;
     /* the remake credits' pictures (61 MB) go with end_00 whichever way it is left: the title after the roll, Skip
        any scene, a reset (port/remake_end.h; nothing when they were never read) */
     portRemakeCreditsFree();
@@ -1391,6 +1637,7 @@ void portRemakeMapLoad(const char* map) {
         hostRooms = e == NULL || e[0] != '0';
     }
     sFieldMapIn = 1;
+    sFeetGcN = 0;
     sNewRoomHeld = seqGetSeq() == SEQ_MAP_CHANGE;
     portRemakeSubParamsRoomLoad(); /* (a room's held light switches stay with that visit: remake_subparams.h) */
     map = hostRooms && files != NULL && files[0] != '\0' ? files : map;
