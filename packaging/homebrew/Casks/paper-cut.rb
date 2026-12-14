@@ -1,8 +1,8 @@
 cask "paper-cut" do
-  version "0.5.0"
-  sha256 "ae1bab39d6a47fdf7f9a10a16df60641216c1b11ec8e15a379607ec3ff64907c"
+  version "0.7.0"
+  sha256 "b8752297407d2e37cbe27da57f3dd4f2d8f96241e1b0fe3f7532c727a331ce1a"
 
-  url "https://github.com/LLCOOLT/paper-cut/releases/download/v#{version}/papercut-#{version}-macos-arm64.zip"
+  url "https://github.com/LLCOOLT/paper-cut/releases/download/v#{version}/papercut-#{version}-macos-universal.zip"
   name "Paper Cut"
   desc "Native port of Paper Mario: The Thousand-Year Door, played from your own disc"
   homepage "https://github.com/LLCOOLT/paper-cut"
@@ -13,10 +13,9 @@ cask "paper-cut" do
   end
 
   auto_updates true
-  depends_on arch: :arm64
   depends_on macos: ">= :monterey"
 
-  app "papercut-#{version}-macos-arm64/Paper Cut.app"
+  app "papercut-#{version}-macos-universal/Paper Cut.app"
 
   caveats <<~EOS
     Paper Cut needs your own disc image of the GameCube game: nothing from the game comes with it.
