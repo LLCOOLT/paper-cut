@@ -11,6 +11,8 @@
  * or "Mixed by area" (pm64_music 1 / 2); nothing changes without a linked ROM.
  * Formats as the PM64 decomp documents them; the code is Paper Cut's own. */
 
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -30,6 +32,13 @@ void portPm64SongClose(Pm64Song* s);
 void portPm64LoudnessReport(int seconds);
 /* "Toad Town" for a mapped song id, or "" */
 const char* portPm64SongName(int songId);
+/* The player's own file for a song (docs/SOUND.md, music_pc.c): "PM64_" and its name in capitals, a space or dash
+ * as _, apostrophes and full stops left out ("Koopa Bros. Battle": PM64_KOOPA_BROS_BATTLE), into out; 0 (out "")
+ * for a song with no name. A file of that name in the music folder plays in place of the song. */
+int portPm64SongFileName(int songId, char* out, size_t size);
+/* the songs with a name (Places' music's list, port/place_music.h): how many, and the i-th's id */
+int portPm64SongCount(void);
+int portPm64SongAt(int i);
 
 /* The PM64 song for TTYD track name (BGM_STG1_NOK1, ...), or -1: the area
  * mapping listed in docs/ROM_EXTRAS.md. */
@@ -46,9 +55,21 @@ int portPm64MusicPick(const char* track, const char* mapName);
  * "pm64_boss_music" on (the default), its battle track (PM64_BOSS_TRACK) plays PM64's song songId (its own boss
  * theme, whatever "pm64_music" says) until another track follows it; -1: none. */
 void portPm64MusicBossSong(int songId);
+/* The boss song portPm64MusicPick would give track now, or -1, without its playing being noted (music_pc.c: a
+ * player's own file for the boss's song, looked for before any other soundtrack's file for the track). */
+int portPm64MusicBossFor(const char* track);
 /* A battle's music has been asked for (portMusicBattleCheck): a boss song armed for a fight that never started (one
  * refused, or left) is let go, so a later fight on the same track doesn't play it. */
 void portPm64MusicBattleStarted(void);
+/* Star Haven's partner talks (pm64_haven_aurora.c): with Paper Mario 64's music on and a ROM linked
+ * (portPm64MusicTitleReady), "BGM_TITLE1" plays PM64's title theme in any area while the hold is on. */
+int portPm64MusicTitleReady(void);
+void portPm64MusicTitleHold(int on);
+/* A Super Block's upgrade (port/src/aurora/rank_blocks_aurora.c): with a ROM linked, the fanfare track
+ * PM64_JINGLE_TRACK plays Paper Mario 64's song songId (its Item Upgrade jingle, whatever "pm64_music" says) while
+ * held; -1 lets go. */
+#define PM64_JINGLE_TRACK "BGM_FF_POWERUP1"
+void portPm64MusicJingleHold(int songId);
 /* A mode's own Paper Mario 64 music, whatever "pm64_music" says (a roguelike run's Paper Mario 64 floors:
  * port/src/aurora/rogue_pm64_aurora.c): the song for track, or -1 none (weak here: -1 off Aurora). */
 int portPm64MusicForced(const char* track);

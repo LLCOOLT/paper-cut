@@ -21,7 +21,7 @@ typedef struct {
     unsigned char battle, row;
     const char* anim;
     short frames;
-    unsigned char loop, exact, sprite; /* (exact: the partner's own mark; sprite: a sprite in play, the owner's list or
+    unsigned char loop, exact, sprite; /* (exact: the partner's own mark; sprite: a sprite in play, the list or
                                           not exact and not approved) */
     int firstEvent, nEvents;
     int firstExtra, nExtras;

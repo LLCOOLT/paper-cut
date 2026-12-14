@@ -4,7 +4,8 @@
 /* Paper Mario 64's sound effects (docs/ROM_LINK.md; port/src/common/pm64_sfx_pc.c): with the player's own
  * PM64 ROM linked and the setting "pm64_sfx" on (the default), the PM64 partners, the PM64 enemies, the Star
  * Spirits and the Star Haven corner sound as they do in Paper Mario; with "pm64_sfx_general" on (off by
- * default), Mario's jump and hammer, the pick-ups and the menus too. A player of our own for the N64 game's
+ * default), the pick-ups and the menus too, and Mario's jump and hammer ("pm64_sfx_jump": on with it until
+ * the player sets it on its own). A player of our own for the N64 game's
  * sound effect scripts (the SEF file in the ROM's SBN audio archive, its BK instrument banks) renders them at
  * 32 kHz on top of the game's mix.
  *
@@ -40,8 +41,11 @@ int portPm64SfxPlayName(const char* name, int volume);
 
 /* "pm64_sfx" is on and a ROM is linked. */
 int portPm64SfxActive(void);
-/* "pm64_sfx_general" (general actions: jump, hammer, pick-ups, menus) is on and a ROM is linked. */
+/* "pm64_sfx_general" (general actions: pick-ups, menus) is on and a ROM is linked. */
 int portPm64SfxGeneralActive(void);
+/* Mario's jump and hammer are PM64's: "pm64_sfx_jump" on (1), or at 2 (its default: never set) with
+ * "pm64_sfx_general" on; and a ROM is linked. */
+int portPm64SfxJumpActive(void);
 /* pmario_sound.c's searchPSSFXList: name "SOUND_X|SFX_Y" gives back "SFX_Y" (the stand-in to look up) and X's id in
  * *pm64 (0 for any other name); then portPm64SfxNamed with the list index found, which the next armed slot of
  * that index plays as X. */

@@ -8,6 +8,7 @@
 // (any component's raster, palette, place, turn or size differing from the frame before; e0 the first frame), "eN+K"
 // K frames after it, "end" the row's frames; a row's "frames" "rom" the animation's own loop (looked for from tick
 // 90 of 420), or "eN" / "eN+K"; a sprite key's "raster" "cN" the raster component N shows at the key's frame.
+#include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "port/pm64_poses.h"
 
 #include "port/file_pc.h"
@@ -56,14 +57,14 @@ extern const unsigned int portPm64PosesJsonGoombario_size, portPm64PosesJsonKoop
     portPm64PosesJsonSushie_size, portPm64PosesJsonLakilester_size, portPm64PosesJsonBow_size;
 }
 
-#define LOG(...) (printf(__VA_ARGS__), putchar('\n'), fflush(stdout))
+#define LOG(...) (printf(__VA_ARGS__), putchar('\n'), portLogFlushSoon())
 
 using port_json::Json;
 
 namespace {
 
 // this maker's version: a change to what it makes from the same files and ROM makes the kept tables again
-constexpr uint32_t kMakerVersion = 1;
+constexpr uint32_t kMakerVersion = 2;
 constexpr int kFormat = 2;          // (the poses files' "version")
 constexpr int kPeriodTicks = 420;   // (pm64_sprite.period: 420 ticks played, the loop looked for from tick 90)
 constexpr int kPeriodFrom = 90;
@@ -520,10 +521,10 @@ const double kJitter = 3.5;
 const double kStrideDeadT = 0.3, kStrideDeadR = 2.0, kStrideDeadS = 0.03;
 const int kStrideKeys = 6;
 const double kFlick = 0.6;
-const double kTurn = 60.0;
+const double kTurn = 120.0;
 const double kHold = 8;
 const double kTurnFrames = 4;
-const double kSnap = 90.0;
+const double kSnap = 150.0;
 
 double deadOf(char ch, bool stride) {
     if (ch == 't') {
@@ -827,7 +828,22 @@ bool snapRow(const Json& a) {
     if (mn < kHold) {
         return false;
     }
+    std::vector<std::string> hidden;
+    if (const Json* sp = get(a, "sprite_parts")) {
+        for (const auto& kv : sp->fields) {
+            if (const Json* h = get(kv.second, "hides")) {
+                for (const auto& j : items(h)) {
+                    if (j.type == Json::String) {
+                        hidden.push_back(j.s);
+                    }
+                }
+            }
+        }
+    }
     for (const auto& kv : keys->fields) {
+        if (std::find(hidden.begin(), hidden.end(), kv.first) != hidden.end()) {
+            continue;
+        }
         const std::vector<const Json*> ks = sortedByF(kv.second.items);
         std::vector<Pt3> pts;
         double held[3] = {0.0, 0.0, 0.0};

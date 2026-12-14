@@ -95,7 +95,7 @@ void star(bool beaten) {
 
 void bossListSection(int inGame) {
   if (portPm64Linked() == PM64_NONE) {
-    ImGui::TextWrapped("%s", portTr("Link your Paper Mario ROM (Games and mods > Paper Mario 64: link and partners) to see these."));
+    ImGui::TextWrapped("%s", portTr("Link your Paper Mario ROM (Games and mods > Paper Mario 64) to see these."));
     return;
   }
   ImGui::TextWrapped("%s", portTr(kListNote));
@@ -201,7 +201,7 @@ const PortPauseForm kListForm = {"Enhancements", "Paper Mario 64 bosses: list", 
 
 void tattleSection(int) {
   if (portPm64Linked() == PM64_NONE) {
-    ImGui::TextWrapped("%s", portTr("Link your Paper Mario ROM (Games and mods > Paper Mario 64: link and partners) to see these."));
+    ImGui::TextWrapped("%s", portTr("Link your Paper Mario ROM (Games and mods > Paper Mario 64) to see these."));
     return;
   }
   int seen = 0;
@@ -304,13 +304,23 @@ void foesSet(int v) {
   }
 }
 
-// PM64 sounds: pm64_sfx (its characters'), pm64_sfx_general (everyday actions')
+// PM64 sounds: pm64_sfx (its characters'), pm64_sfx_general (everyday actions'); PM64 jump and hammer:
+// pm64_sfx_jump (Mario's jump and hammer, pm64_sfx_pc.c: 2, its default, as Everywhere; 0 and 1 the player's own)
 const char* const kSounds[] = {"Off", "Its characters", "Everywhere"};
+const char* const kOnOff[] = {"Off", "On"};
 int soundsGet() { return key("pm64_sfx_general") != 0 ? 2 : key("pm64_sfx") != 0 ? 1 : 0; }
 void soundsSet(int v) {
+  if (v == 2 && soundsGet() != 2) {
+    setKey("pm64_sfx_jump", 2); // (Everywhere picked: the jump and hammer with it, as before)
+  }
   setKey("pm64_sfx", v > 0 ? 1 : 0);
   setKey("pm64_sfx_general", v == 2 ? 1 : 0);
 }
+int jumpGet() {
+  const int v = key("pm64_sfx_jump");
+  return v == 2 ? (key("pm64_sfx_general") != 0 ? 1 : 0) : v != 0 ? 1 : 0;
+}
+void jumpSet(int v) { setKey("pm64_sfx_jump", v != 0 ? 1 : 0); }
 
 struct Pm64MediaSettings {
   Pm64MediaSettings() {
@@ -362,13 +372,43 @@ struct Pm64MediaSettings {
                           "With your Paper Mario ROM linked: while Mario does a Special move, one of the seven Star "
                           "Spirits looks on from the top of the screen, drawn from your ROM.",
                           0, "pm64_star_spirits", "paper mario 64 pm64 star spirits eldstar special move cameo");
+    // the Star Spirits' powers as Specials (port/include/port/pm64_spirits.h, pm64_spirits_pc.c's declaration too)
+    portSettingsDeclare("pm64_spirit_moves", 1, 0, 1);
+    portSettingsAddToggle("Enhancements", "Star Spirit moves",
+                          "With your Paper Mario ROM linked: each Crystal Star also brings a Star Spirit's power as a "
+                          "Special move, paid with Star Power: Refresh, Lullaby, Star Storm, Chill Out, Smooch, Time "
+                          "Out and Up & Away. Not online or in versus fights.",
+                          PORT_SETTING_CHANGES_PLAY, "pm64_spirit_moves",
+                          "paper mario 64 pm64 star spirits special moves powers refresh lullaby star storm chill out "
+                          "smooch time out up and away eldstar mamar skolar muskular misstar klevar kalmar");
+    // the Star Beam (port/include/port/pm64_spirits.h, pm64_spirits_pc.c's declaration too)
+    portSettingsDeclare("pm64_star_beam", 1, 0, 1);
+    portSettingsAddToggle("Enhancements", "Star Beam",
+                          "With your Paper Mario ROM linked: once Mario has all seven Crystal Stars, the Star Spirits "
+                          "give him Paper Mario's Star Beam, the last of his Specials. It costs no Star Power and does "
+                          "no damage: it ends every enemy's boosts (Attack and Defense Up, Charge, Dodgy and the "
+                          "rest) and breaks Sir Grodus's barrier. Against Paper Mario's Bowser it becomes the Peach "
+                          "Beam. Works online; not in versus fights.",
+                          PORT_SETTING_CHANGES_PLAY, "pm64_star_beam",
+                          "paper mario 64 pm64 star beam peach beam star spirits special buffs barrier bowser twink");
+    portSettingsSetInside("Star Beam", "Star Spirit moves"); // (the Spirits' Specials' panel)
     portSettingsDeclare("pm64_paper_look", 0, 0, 1); // pm64_partner_pc.c's drawSpriteTint, pm64_pc.c's paper texture
     portSettingsAddToggle("Cosmetics", "TTYD look",
                           "Draws the Paper Mario 64 partners as Thousand-Year Door paper models. Off: their own "
                           "sprites.",
                           0, "pm64_paper_look", "paper mario 64 pm64 partners paper look cut-out outline style 58");
+    // (ballot #76: pm64_pc.c's portPm64RasterDrawTex; the partners' sprites with the TTYD look off, the enemies' and
+    // bosses' always)
+    static constexpr const char* kSprites[] = {"Sharp pixels", "Smooth"};
+    portSettingsDeclare("pm64_sprite_smooth", 0, 0, 1);
+    portSettingsAddChoice("Cosmetics", "Sprites",
+                          "How the Paper Mario 64 partners (with the TTYD look off), enemies and bosses are drawn: "
+                          "Sharp pixels, as the N64 game's art; or Smooth, each pixel step rounded off.",
+                          0, "pm64_sprite_smooth", kSprites, 2,
+                          "paper mario 64 pm64 sprites pixel art smooth sharp nearest filtering blurry crisp");
     portSettingsDeclare("pm64_sfx", 1, 0, 1); // port/include/port/pm64_sfx.h
     portSettingsDeclare("pm64_sfx_general", 0, 0, 1); // port/include/port/pm64_sfx.h
+    portSettingsDeclare("pm64_sfx_jump", 2, 0, 2);    // port/include/port/pm64_sfx.h
     portSettingsAddSection("Enhancements", "Tattle Log: Paper Mario 64", nullptr, 0, tattleSection,
                            "paper mario 64 pm64 tattle log enemies goombario");
     portSettingsAddSection("Enhancements", "Paper Mario 64 bosses: list", nullptr, PORT_SETTING_CHANGES_PLAY,
@@ -401,10 +441,17 @@ struct Pm64MediaSettings {
                             "With your Paper Mario ROM linked, its sounds read from your ROM. Its characters: the "
                             "Paper Mario partners and enemies, the Star Spirits and the Star Haven corner. "
                             "Everywhere: Mario's jump and hammer, coins, hearts, items and the menus' cursor too. "
-                            "Only you hear it.",
+                            "PM64 jump and hammer, in its panel, picks Mario's jump and hammer on their own. Only "
+                            "you hear it.",
                             0, "pm64_sounds", soundsGet, soundsSet, kSounds, 3,
                             "paper mario 64 pm64 n64 sound effects sfx partners goombario kooper jump hammer coin "
                             "menu");
+    portSettingsAddChoiceOf("Audio", "PM64 jump and hammer",
+                            "With your Paper Mario ROM linked: Mario's jumps and hammer swings sound as in Paper "
+                            "Mario, whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.",
+                            0, "pm64_jump_hammer", jumpGet, jumpSet, kOnOff, 2,
+                            "paper mario 64 pm64 n64 sound effects sfx mario jump hammer swing only");
+    portSettingsSetInside("PM64 jump and hammer", "PM64 sounds"); // (its panel: one row on the Audio page)
     portSettingsSetInside("Tattle Log: Paper Cut", "Tattle Log: Paper Mario 64"); // (one panel, two pages)
   }
 } sPm64Media;

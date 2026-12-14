@@ -26,6 +26,8 @@ typedef struct Pm64EnemyInfo {
     int hp;              /* PM64's */
     int attack;          /* added to each hit of the host's */
     int defense;         /* taken off each hit on it */
+    int fly;             /* PM64 flies it (ACTOR_FLAG_FLYING): out of the hammer's and the shell's reach */
+    int touch;           /* PM64_TOUCH_* (port/include/port/pm64_foes.h): what hurts who touches it, as PM64's */
 } Pm64EnemyInfo;
 
 int portPm64EnemyCount(void);

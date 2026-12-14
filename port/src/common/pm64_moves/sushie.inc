@@ -118,6 +118,12 @@ static EVT_BEGIN(sBellyFlopEvt)
     CALL_CHILD(sHitCheckedEvt)
     PM64_ONE_DONE
     CALL(pm64SetAnim, BTL_UNIT_SELF, 6, -1)
+    /* (the Stylish: a press at the bounces' end) */
+    IF_BITS_SET(LW(7), 2)
+        PM64_STYLISH_ARM(64, 12)
+    ELSE
+        PM64_STYLISH_ARM(12, 12)
+    END_IF
     IF_BITS_SET(LW(7), 2)
         CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, PM64_ACCEL(1.4f))
         PM64_BOUNCE(6, 60, 20)
@@ -130,6 +136,7 @@ static EVT_BEGIN(sBellyFlopEvt)
     END_IF
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
     WAIT_FRAMES(PM64_FRAMES(15))
+    PM64_STYLISH_GET
     LABEL(95)
     PM64_HOME(3, 6.0f)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
@@ -284,6 +291,89 @@ static USER_FUNC(sushieWaterFx) {
     return EVT_RETURN_DONE;
 }
 
+/* PM64's Squirt command (action_cmd/squirt.c, 87 frames): A held fills the meter, let go it drains, and full it
+ * runs dry by itself, so A is held and tapped to keep it high without reaching the end; its tip "Hold then tap A
+ * to power up, but don't let it reach the edge." TTYD's: Tease's gauge (Ms. Mowz: kind 6 held, a full gauge
+ * drains again; its help "Hold and release A to fill the gauge. Don't let it overflow!"), in PM64's 87 frames,
+ * its gain and drain by difficulty as Tease's, the mark at the top band (SUSHIE_SQUIRT_TOP, by rank): at the end,
+ * at or over it is the success, PM64's best damage. AcGetOutputParam 1 (after ResultAC): the fill (0-100) */
+#define SUSHIE_AC_FILL                                                                                        \
+    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))                                                           \
+    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))                                                     \
+    CALL(btlevtcmd_AcSetFlag, 43)                                                                             \
+    CALL(btlevtcmd_AcGetDifficulty, LW(0))                                                                    \
+    SUBTRACT(LW(0), 3)                                                                                        \
+    SWITCH(LW(0))                                                                                             \
+        CASE_LESS_OR_EQUAL(-3)                                                                                \
+        SET_VALUE(LW(0), 3)                                                                                   \
+        SET_VALUE(LW(1), 50)                                                                                  \
+        CASE_EQUAL(-2)                                                                                        \
+        SET_VALUE(LW(0), 4)                                                                                   \
+        SET_VALUE(LW(1), 80)                                                                                  \
+        CASE_EQUAL(-1)                                                                                        \
+        SET_VALUE(LW(0), 5)                                                                                   \
+        SET_VALUE(LW(1), 100)                                                                                 \
+        CASE_EQUAL(0)                                                                                         \
+        SET_VALUE(LW(0), 7)                                                                                   \
+        SET_VALUE(LW(1), 100)                                                                                 \
+        CASE_EQUAL(1)                                                                                         \
+        SET_VALUE(LW(0), 8)                                                                                   \
+        SET_VALUE(LW(1), 110)                                                                                 \
+        CASE_EQUAL(2)                                                                                         \
+        SET_VALUE(LW(0), 10)                                                                                  \
+        SET_VALUE(LW(1), 120)                                                                                 \
+        CASE_DEFAULT                                                                                          \
+        SET_VALUE(LW(0), 12)                                                                                  \
+        SET_VALUE(LW(1), 130)                                                                                 \
+    END_SWITCH                                                                                                \
+    CALL(sushieSquirtTop, LW(12), LW(2))                                                                      \
+    CALL(btlevtcmd_AcSetParamAll, 1, PM64_FRAMES(87), 178, LW(0), LW(1), 100, LW(2), EVT_NULLPTR)             \
+    CALL(btlevtcmd_AcSetGaugeParam, LW(2), 100, 100, 100)                                                     \
+    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 6, 1, 0)
+
+/* PM64's Squirt damage by the meter at the end and Sushie's rank (sushie.c N(GetSquirtDamage)): the band tops
+ * (the fill at or under each) and the damage in each band, the last band the success */
+static const signed char kSquirtTop[3][5] = {{40, 75, 100, 100, 100}, {35, 60, 80, 100, 100}, {20, 30, 60, 80, 100}};
+static const signed char kSquirtDamage[3][5] = {{3, 4, 5, 5, 5}, {3, 4, 5, 6, 6}, {3, 4, 5, 6, 7}};
+static const signed char kSquirtBands[3] = {3, 4, 5};
+
+/* sushieSquirtTop(weapon, out): out := where PM64's top band (its best damage, "Nice") starts at the weapon's rank */
+static USER_FUNC(sushieSquirtTop) {
+    int rank = weaponRank((const BattleWeapon*)evtGetValue(event, event->args[0]));
+    rank = rank < 0 ? 0 : rank > 2 ? 2 : rank;
+    evtSetValue(event, event->args[1], kSquirtTop[rank][kSquirtBands[rank] - 2] + 1);
+    return EVT_RETURN_DONE;
+}
+
+/* sushieSquirtDamage(weapon, fill): weapon := a copy dealing PM64's damage for the meter's fill at the weapon's
+ * rank (3 up to 5 / 6 / 7: N(GetSquirtDamage)). (A copy: the worn weapon is made again every frame.) */
+static USER_FUNC(sushieSquirtDamage) {
+    static BattleWeapon sCopy;
+    const BattleWeapon* src = (const BattleWeapon*)evtGetValue(event, event->args[0]);
+    const int fill = evtGetValue(event, event->args[1]);
+    int rank, band, i;
+    if (src == NULL) {
+        return EVT_RETURN_DONE;
+    }
+    rank = weaponRank(src);
+    rank = rank < 0 ? 0 : rank > 2 ? 2 : rank;
+    for (band = 0; band < kSquirtBands[rank] - 1 && fill > kSquirtTop[rank][band]; band++) {
+    }
+    if (src != &sCopy) {
+        memcpy(&sCopy, src, sizeof(sCopy));
+    }
+    sCopy.hpDamageFn = weaponGetPowerFromPartyAttackLv;
+    for (i = 0; i < 6; i++) {
+        sCopy.hpDamageWork[i] = (u32)kSquirtDamage[rank][band];
+    }
+    if (pm64Log()) {
+        printf("[pm64] Squirt: meter %d, damage %d\n", fill, kSquirtDamage[rank][band]);
+        fflush(stdout);
+    }
+    evtSetValue(event, event->args[0], (EvtWord)&sCopy);
+    return EVT_RETURN_DONE;
+}
+
 /* sushieWaterBlockWeapon(weapon, turns): weapon := a copy with Mario's defense up for that many turns (PM64:
  * N(ApplyWaterBlock), the command's result the turns) */
 static USER_FUNC(sushieWaterBlockWeapon) {
@@ -317,8 +407,18 @@ static USER_FUNC(sushieTidalSwell) {
     if (self == NULL || buttons <= 0) {
         return EVT_RETURN_DONE;
     }
+    if (isFirstCall) {
+        event->userdata[0] = 0;
+    }
     if (!isFirstCall && !(wp->actionCommands.result & 1)) {
+        BtlUnit_SetDispOffset(self, 0.0f, 0.0f, 0.0f);
         return EVT_RETURN_DONE;
+    }
+    event->userdata[0]++;
+    if (event->userdata[0] >= PM64_FRAMES(54)) {
+        const int f = (int)event->userdata[0] - PM64_FRAMES(54);
+        const int phase = (f / PM64_FRAMES(1)) % 2;
+        BtlUnit_SetDispOffset(self, phase ? -1.0f : 1.0f, 0.0f, 0.0f);
     }
     /* (the live count: the look only; sushieTidalSize sets her from the synced one after) */
     target = 1.0f + 3.0f * (float)(s32)wp->actionCommands.outputParams[0] / (float)buttons;
@@ -503,7 +603,8 @@ static USER_FUNC(sushieTidalWave) {
  * N(GetSquirtTargetPos), N(EVS_ReturnHome_Squirt_Success/_Miss). The camera close on her; she hops in place (10
  * frames, gravity 1.0: Jump, Fall after 5), tilts back toward the enemy (a quarter of its angle above her
  * mouth), and draws in water (Inhale) while the meter runs: she swells with it to twice her size (x, y). The
- * meter is TTYD's: Bobbery's hold A and let go when it's full, standing for PM64's hold-A meter (90 frames).
+ * meter: SUSHIE_AC_FILL, PM64's hold-and-tap meter (87 frames) on Tease's gauge; the damage PM64's by the fill
+ * (sushieSquirtDamage). (Once Bobbery's hold A and let go when the light comes on: not PM64's command.)
  * Then the camera on the enemies; she shoots (Squirt): the jet from 10 forward, 11 up to the enemy in 10 frames,
  * as big as she swelled, while she shrinks back a third of the way a frame; 10 frames, the hit (water, no
  * contact; damage the meter's: the row). Dodged: the jet runs on 300 past it, she is her size at once, 20
@@ -524,12 +625,15 @@ static EVT_BEGIN(sSquirtEvt)
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(10), -1)
     CALL(sushieSquirtAim, LW(3), LW(4))
     CALL(pm64SetAnim, BTL_UNIT_SELF, 9, -1)
-    PM64_AC_HOLD_A
+    SUSHIE_AC_FILL
     CALL(btlevtcmd_CommandPreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_LAST_HIT, LW(5))
     WAIT_FRAMES(1) /* (a frame after SetupAC: the command reads its parameters then; started the same frame it never does) */
     CALL(btlevtcmd_StartAC, 1)
     CALL(sushieSquirtSwell)
     CALL(btlevtcmd_ResultAC)
+    CALL(btlevtcmd_AcGetOutputParam, 1, LW(0))
+    CALL(btlevtcmd_StopAC)
+    CALL(sushieSquirtDamage, LW(12), LW(0))
     /* her size as she shoots: the command's outcome (synced online), full on a good one, her own on a failed
        one (the gauge's live fill above is the look only) */
     CALL(btlevtcmd_GetResultAC, LW(7))
@@ -545,7 +649,6 @@ static EVT_BEGIN(sSquirtEvt)
         CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, FLOAT(1.0f), FLOAT(1.0f), FLOAT(1.0f))
         CALL(sushieSquirtJet, LW(3), LW(4), 1)
         PM64_AVOID
-        CALL(btlevtcmd_StopAC)
         CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
         WAIT_FRAMES(PM64_FRAMES(20))
         GOTO(90)
@@ -558,6 +661,8 @@ static EVT_BEGIN(sSquirtEvt)
     SET_VALUE(LW(15), 0)
     CALL_CHILD(sHitCheckedEvt)
     PM64_ONE_DONE
+    /* (the Stylish, after a hit: a press as she is back in place) */
+    PM64_STYLISH_ARM(48, 12)
     LABEL(90)
     CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, 0, 0)
     PM64_CAM_STAGE
@@ -566,18 +671,20 @@ static EVT_BEGIN(sSquirtEvt)
     CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(30), 0, 11, 0, -1)
     CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, FLOAT(1.0f), FLOAT(1.0f), FLOAT(1.0f))
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
+    PM64_STYLISH_GET
     PM64_END
 EVT_END()
 
 /* Sushie's Water Block. PM64: battle/partner/sushie.c N(EVS_Move_WaterBlock), N(PlaySquirtFX),
  * N(PlayWaterBlockFX), N(ApplyWaterBlock). The camera on Mario's place (30 frames); 10 frames; she hops 30 toward
  * him (Inhale, 10 frames, gravity 1.0) and turns round (yaw 45 a frame, 4 frames), 4 frames, and holds the water
- * (HoldWater) for the three-chances command (PM64's 100 frames, then 110 in all). Ours: TTYD's timed A (Mario's
- * jump's A, lit as the light) three times, 66 TTYD frames apart (PM64's 100 over three): each chance the A
- * lights for 24 TTYD frames; a press while it's lit wins, a press before it (or twice) loses that chance. The
- * chance's outcome is read after each ResultAC (GetResultAC, AcGetOutputParam: synced online). The chance won is the turns: 3, 2, 1
- * (Ultra rank: 4, 3, 2; PM64's three-chances quality, not in the decomp here). None won: she hops home.
- * Won: she spits (SpitArc; camera a little wider; the fountain's sound) an arc of water onto Mario (30 frames; she
+ * (HoldWater) for the three-chances command (PM64's 100 frames, then 110 in all; action_cmd/three_chances.c:
+ * three lights come on one after another, A as each does, a press just before one loses it; its tip "Press A as
+ * (light) lights up!"). Ours: Mini-Egg's three lights along a bar in PM64's 100 frames (PM64_AC_THREE_LIGHTS), A
+ * as each comes on, with Mini-Egg's help text ("Press A when (light) lights up!"; it was once TTYD's timed A on
+ * Hold Fast's text, which named a light the command never showed: playtest). The lights caught are read after
+ * ResultAC (AcGetOutputParam: synced online); the turns are PM64's result, 1 plus one for each light caught (1-4),
+ * so the block always forms, as PM64's does. Then she spits (SpitArc; camera a little wider; the fountain's sound) an arc of water onto Mario (30 frames; she
  * celebrates 65 later); 45 frames on a waterfall pours over him (83 up, 50 frames; the block's sound, as PM64: each
  * once, never the looping stage water) and, 20 later, five sparkles fall down him
  * (100 to 20 up, 5 frames apart); 40 frames on the block of water forms round him (1.5); 30 frames on his
@@ -602,9 +709,7 @@ static EVT_BEGIN(sWaterBlockEvt)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_FaceDirectionAdd, BTL_UNIT_SELF, LW(0), 30)
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(10), -1)
-    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
-    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
-    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 1, 1, 0)
+    PM64_AC_THREE_LIGHTS(100)
     SET_VALUE(LW(0), 0)
     /* (PM64's 45 a frame for 4: 22 and 23 a TTYD frame for 8) */
     LOOP(4)
@@ -618,58 +723,14 @@ static EVT_BEGIN(sWaterBlockEvt)
     WAIT_FRAMES(PM64_FRAMES(4))
     CALL(btlevtcmd_StartAC, 1)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 11, -1)
-    /* (the A slides in) */
-    WAIT_FRAMES(14)
-    /* the three chances: LW(9) the turns this chance gives, LW(10) the turns won */
-    CALL(pm64WeaponRank, LW(12), LW(0))
-    SET_VALUE(LW(9), 3)
-    IF_INT_GREATER_OR_EQUAL(LW(0), 2)
-        SET_VALUE(LW(9), 4)
-    END_IF
-    SET_VALUE(LW(10), 0)
-    SET_VALUE(LW(11), 2)
-    LOOP(3)
-        WAIT_FRAMES(42)
-        CALL(btlevtcmd_ac_timing_flag_onoff, 1, 1)
-        CALL(btlevtcmd_ac_timing_get_success_frame, LW(1))
-        WAIT_FRAMES(LW(1))
-        SET_VALUE(LW(8), 0)
-        LOOP(0)
-            CALL(btlevtcmd_ResultAC)
-            CALL(btlevtcmd_GetResultAC, LW(2))
-            IF_BITS_SET(LW(2), 2)
-                SET_VALUE(LW(8), 1)
-                BREAK_LOOP
-            END_IF
-            CALL(btlevtcmd_AcGetOutputParam, 0, LW(2))
-            IF_INT_EQUAL(LW(2), 1)
-                BREAK_LOOP
-            END_IF
-            IF_INT_GREATER_OR_EQUAL(LW(1), 24)
-                BREAK_LOOP
-            END_IF
-            WAIT_FRAMES(4)
-            ADD(LW(1), 4)
-        END_LOOP
-        CALL(btlevtcmd_ac_timing_flag_onoff, 0, 1)
-        IF_INT_EQUAL(LW(8), 1)
-            SET_VALUE(LW(10), LW(9))
-            BREAK_LOOP
-        END_IF
-        SUBTRACT(LW(9), 1)
-        SUBTRACT(LW(11), 1)
-        /* (what's left of the 24 lit frames) */
-        SET_VALUE(LW(0), 24)
-        SUBTRACT(LW(0), LW(1))
-        IF_INT_GREATER(LW(0), 0)
-            WAIT_FRAMES(LW(0))
-        END_IF
-    END_LOOP
+    /* the three lights: LW(8) caught, LW(10) the turns (PM64's: 1 more) */
+    CALL(btlevtcmd_ResultAC)
+    CALL(btlevtcmd_AcGetOutputParam, 0, LW(8))
     CALL(btlevtcmd_StopAC)
-    IF_INT_EQUAL(LW(10), 0)
-        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
-        GOTO(90)
-    END_IF
+    SET_VALUE(LW(10), LW(8))
+    ADD(LW(10), 1)
+    SET_VALUE(LW(11), LW(8))
+    SUBTRACT(LW(11), 1)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 12, -1)
     CALL(evt_btl_camera_set_zoom, 0, 220)
     BEGIN_SIBLING_EVENT
@@ -695,12 +756,16 @@ static EVT_BEGIN(sWaterBlockEvt)
     WAIT_FRAMES(PM64_FRAMES(30))
     CALL(sushieWaterBlockWeapon, LW(12), LW(10))
     CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
-    CALL(btlevtcmd_GetResultPrizeLv, LW(3), LW(11), LW(6))
-    IF_INT_GREATER_OR_EQUAL(LW(6), 0)
-        CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
-        ADD(LW(1), 35)
-        CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))
-        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
+    IF_INT_GREATER(LW(8), 0)
+        CALL(btlevtcmd_GetResultPrizeLv, LW(3), LW(11), LW(6))
+        IF_INT_GREATER_OR_EQUAL(LW(6), 0)
+            CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+            ADD(LW(1), 35)
+            CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))
+            CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
+        END_IF
+    ELSE
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
     END_IF
     WAIT_FRAMES(PM64_FRAMES(4))
     LABEL(90)
@@ -720,7 +785,7 @@ EVT_END()
  * N(ProcessTidalWave). The camera on her side (20 frames); a little hop in place (Run, gravity 0.5, 5 frames),
  * then 30 toward the enemies and 40 up (gravity 1.0, 15 frames); she holds the water (HoldWater), turning about
  * 12 up, for the command (PM64's random A / B / C-down presses, 100 frames; ours TTYD's own press-the-buttons-
- * shown, Fiery Jinx's kind: up to 13 random A / B / X / Y one after another, about 100 frames at the normal
+ * shown, Fiery Jinx's kind: up to 13 random A / B / X / Y one after another, PM64's 100 frames at the normal
  * difficulty, a wrong button ends it with what was pressed). She swells toward 1 + 3 x the share pressed, a
  * third of the way a frame; 54 frames in she shudders (1 frame each: 8 x 0/-1, 7 x 1/-1, 8 x 1/-2). The camera
  * back (5 frames), 10 frames, and she is the wave (sushieTidalWave: N(ProcessTidalWave), above); then off the
@@ -740,24 +805,28 @@ static EVT_BEGIN(sTidalWaveEvt)
     CALL(btlevtcmd_AcGetDifficulty, LW(0))
     SUBTRACT(LW(0), 3)
     SWITCH(LW(0))
+        /* (PM64's 100 frames at 30 fps at every difficulty, its harder levels only filling its meter slower; ours
+           shortens a little at the harder levels, never under 12 frames a button: TTYD's 100 to 70 frames here had
+           left 6 to 8, too quick for human hands) */
         CASE_LESS_OR_EQUAL(-3)
-        SET_VALUE(LW(0), 160)
+        SET_VALUE(LW(0), 290)
         CASE_EQUAL(-2)
-        SET_VALUE(LW(0), 130)
+        SET_VALUE(LW(0), 260)
         CASE_EQUAL(-1)
-        SET_VALUE(LW(0), 115)
+        SET_VALUE(LW(0), 230)
         CASE_EQUAL(0)
-        SET_VALUE(LW(0), 100)
+        SET_VALUE(LW(0), PM64_FRAMES(100))
         CASE_EQUAL(1)
-        SET_VALUE(LW(0), 90)
+        SET_VALUE(LW(0), 185)
         CASE_EQUAL(2)
-        SET_VALUE(LW(0), 80)
+        SET_VALUE(LW(0), 170)
         CASE_DEFAULT
-        SET_VALUE(LW(0), 70)
+        SET_VALUE(LW(0), 155)
     END_SWITCH
     CALL(btlevtcmd_AcSetParamAll, LW(0), 1, 13, -3, 1, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR)
     CALL(btlevtcmd_AcSetFlag, 7)
     CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 10, 1, 0)
+    CALL(pm64AcTime, 0)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 3, -1)
     CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, PM64_ACCEL(0.5f))
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
@@ -769,28 +838,6 @@ static EVT_BEGIN(sTidalWaveEvt)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 11, -1)
     CALL(btlevtcmd_StartAC, 1)
     CALL(btlevtcmd_SetRotateOffset, BTL_UNIT_SELF, 0, 12, 0)
-    BEGIN_SIBLING_EVENT
-        WAIT_FRAMES(PM64_FRAMES(54))
-        LOOP(8)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
-            WAIT_FRAMES(PM64_FRAMES(1))
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, -1, 0, 0)
-            WAIT_FRAMES(PM64_FRAMES(1))
-        END_LOOP
-        LOOP(7)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 1, 0, 0)
-            WAIT_FRAMES(PM64_FRAMES(1))
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, -1, 0, 0)
-            WAIT_FRAMES(PM64_FRAMES(1))
-        END_LOOP
-        LOOP(8)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 1, 0, 0)
-            WAIT_FRAMES(PM64_FRAMES(1))
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, -2, 0, 0)
-            WAIT_FRAMES(PM64_FRAMES(1))
-        END_LOOP
-        CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
-    END_SIBLING_EVENT
     CALL(sushieTidalSwell, 13)
     CALL(btlevtcmd_ResultAC)
     CALL(btlevtcmd_AcGetOutputParam, 0, LW(7))
@@ -804,8 +851,12 @@ static EVT_BEGIN(sTidalWaveEvt)
     CALL(btlevtcmd_SetPos, BTL_UNIT_SELF, -260, 0, LW(2))
     CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, FLOAT(1.0f), FLOAT(1.0f), FLOAT(1.0f))
     WAIT_FRAMES(PM64_FRAMES(15))
-    /* damage: the buttons pressed (LW(7)), on every rank */
-    CALL(pm64GaugeDamage, LW(12), LW(7), 0, 1)
+    /* damage: at least 1, else the buttons pressed (LW(7)), on every rank */
+    SET_VALUE(LW(8), LW(7))
+    IF_INT_LESS(LW(8), 1)
+        SET_VALUE(LW(8), 1)
+    END_IF
+    CALL(pm64GaugeDamage, LW(12), LW(8), 0, 1)
     SET_VALUE(LW(15), 0)
     LABEL(10)
     CALL(btlevtcmd_CommandPreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_LAST_HIT, LW(5))
@@ -850,10 +901,13 @@ static EVT_BEGIN(sTidalWaveEvt)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
     CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, PM64_ACCEL(1.0f))
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    /* (the Stylish: a press as she lands) */
+    PM64_STYLISH_ARM(70, 12)
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(40), -1)
     CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, PM64_ACCEL(0.7f))
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(20), -1)
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(10), -1)
+    PM64_STYLISH_GET
     CALL(evt_audience_ap_recovery)
     CALL(btlevtcmd_InviteApInfoReport)
     PM64_END

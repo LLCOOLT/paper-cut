@@ -19,10 +19,10 @@
  * partner's row changing a host weapon's text never changes Watt's) */
 static BattleWeapon sWattHelpHoldA = {.acHelpMsg = "msg_ac_bakuhatsu"};        /* Bobbery's Bomb: hold A, let go */
 static BattleWeapon sWattHelpMash = {.acHelpMsg = "msg_ac_super_bakuhatsu"};   /* Bob-ombast: mash A */
-static BattleWeapon sWattHelpThreeLights = {.acHelpMsg = "msg_ac_wonder_egg"}; /* Mini-Egg: A at each light */
 
-/* hold A, let go when the gauge is full (Bobbery's Bomb's command), the gauge filling in PM64 Electro Dash's 102
- * frames (its body-slam command's length when A goes down at once) */
+/* hold A, let go when the gauge is full (Bobbery's Bomb's command) in PM64's body_slam timing (as PM64_AC_HOLD_A:
+ * it fills in 65 PM64 frames, then the light for the table's frames + 2; Electro Dash's 102 is only the time the
+ * command waits) */
 #define WATT_AC_HOLD_A                                                                                        \
     CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))                                                           \
     CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))                                                     \
@@ -30,28 +30,32 @@ static BattleWeapon sWattHelpThreeLights = {.acHelpMsg = "msg_ac_wonder_egg"}; /
     SUBTRACT(LW(0), 3)                                                                                        \
     SWITCH(LW(0))                                                                                             \
         CASE_LESS_OR_EQUAL(-3)                                                                                \
-        SET_VALUE(LW(1), 60)                                                                                  \
+        SET_VALUE(LW(1), 22)                                                                                  \
         CASE_EQUAL(-2)                                                                                        \
-        SET_VALUE(LW(1), 45)                                                                                  \
-        CASE_EQUAL(-1)                                                                                        \
-        SET_VALUE(LW(1), 30)                                                                                  \
-        CASE_EQUAL(0)                                                                                         \
-        SET_VALUE(LW(1), 25)                                                                                  \
-        CASE_EQUAL(1)                                                                                         \
         SET_VALUE(LW(1), 20)                                                                                  \
+        CASE_EQUAL(-1)                                                                                        \
+        SET_VALUE(LW(1), 18)                                                                                  \
+        CASE_EQUAL(0)                                                                                         \
+        SET_VALUE(LW(1), 16)                                                                                  \
+        CASE_EQUAL(1)                                                                                         \
+        SET_VALUE(LW(1), 14)                                                                                  \
         CASE_EQUAL(2)                                                                                         \
         SET_VALUE(LW(1), 12)                                                                                  \
         CASE_DEFAULT                                                                                          \
-        SET_VALUE(LW(1), 6)                                                                                   \
+        SET_VALUE(LW(1), 10)                                                                                  \
     END_SWITCH                                                                                                \
-    CALL(btlevtcmd_AcSetParamAll, 2, PM64_FRAMES(102), LW(1), 0, 100, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR)  \
+    CALL(btlevtcmd_AcSetParamAll, 2, PM64_FRAMES(65), LW(1), 0, 100, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR)   \
     CALL(btlevtcmd_AcSetFlag, 15)                                                                             \
-    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 15, 1, 0)
+    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 15, 1, 0)                                                          \
+    CALL(pm64AcTime, 1)
 
-/* mash A to fill the gauge in frames (TTYD frames: give it PM64_FRAMES(PM64's length)); TTYD's mash gauge,
+/* mash to fill the gauge in frames (TTYD frames: give it PM64_FRAMES(PM64's length)); TTYD's mash gauge,
  * Bob-ombast's presses and drain by difficulty; a full gauge stays full and is the Nice: PM64's Power Shock and
- * Mega Shock mash meters. AcGetOutputParam 1 (after ResultAC): the fill */
-#define WATT_AC_MASH(frames)                                                                                  \
+ * Mega Shock mash meters. input: 1 A (Power Shock: PM64's action_cmd/power_shock.c mashes A), 11 A and B by turns
+ * (Mega Shock: PM64's action_cmd/mega_shock.c wants A and B pressed together again and again, which TTYD's gauge
+ * can't ask; Smooch's A-and-B is the nearest, and its help text says so). AcGetOutputParam 1 (after ResultAC):
+ * the fill */
+#define WATT_AC_MASH(input, frames)                                                                           \
     CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))                                                           \
     CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))                                                     \
     CALL(btlevtcmd_AcGetDifficulty, LW(0))                                                                    \
@@ -79,20 +83,10 @@ static BattleWeapon sWattHelpThreeLights = {.acHelpMsg = "msg_ac_wonder_egg"}; /
         SET_VALUE(LW(1), 13)                                                                                  \
         SET_VALUE(LW(2), 28)                                                                                  \
     END_SWITCH                                                                                                \
-    CALL(btlevtcmd_AcSetParamAll, 1, frames, 178, LW(1), LW(2), 100, 100, EVT_NULLPTR)                        \
+    CALL(btlevtcmd_AcSetParamAll, input, frames, 178, LW(1), LW(2), 100, 100, EVT_NULLPTR)                    \
     CALL(btlevtcmd_AcSetGaugeParam, 45, 75, 100, 100)                                                         \
     CALL(btlevtcmd_AcSetFlag, 8)                                                                              \
     CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 6, 1, 0)
-
-/* three lights along a bar filling in PM64's 100 frames, A as each comes on (Mini-Egg's command): PM64's
- * three-chances command. AcGetOutputParam 0 (after ResultAC): how many were caught (0-3) */
-#define WATT_AC_THREE_LIGHTS                                                                                  \
-    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))                                                           \
-    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))                                                     \
-    CALL(btlevtcmd_AcSetParamAll, 0, PM64_FRAMES(100), 3, 0, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR) \
-    CALL(btlevtcmd_AcSetFlag, 0)                                                                              \
-    CALL(btlevtcmd_AcSetOutputParam, 1, 0)                                                                    \
-    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 20, 1, 60)
 
 /* wattMarioFree(out): out := 1 when Mario can move (not asleep, stopped or frozen: PM64's immobilized test that
  * picks Turbo Charge's healthy or immobile version) */
@@ -166,8 +160,8 @@ static USER_FUNC(wattOrbit) {
     return EVT_RETURN_BLOCK;
 }
 
-/* wattTurboWeapon(weapon, turns): weapon := a copy of it giving Mario attack +1 for turns (1-3) turns (PM64's
- * N(ApplyTurboCharge): the turns are the command's result) */
+/* wattTurboWeapon(weapon, turns): weapon := a copy of it giving Mario attack +1 for turns (1-4) turns (PM64's
+ * N(ApplyTurboCharge): the turns are the command's result, the lights caught plus one) */
 static USER_FUNC(wattTurboWeapon) {
     static BattleWeapon sCopy;
     const BattleWeapon* src = (const BattleWeapon*)evtGetValue(event, event->args[0]);
@@ -178,7 +172,7 @@ static USER_FUNC(wattTurboWeapon) {
     if (src != &sCopy) {
         memcpy(&sCopy, src, sizeof(sCopy));
     }
-    turns = turns < 1 ? 1 : turns > 3 ? 3 : turns;
+    turns = turns < 1 ? 1 : turns > 4 ? 4 : turns;
     sCopy.atkChangeChance = 100;
     sCopy.atkChangeTime = (s8)turns;
     sCopy.atkChangeStrength = 1;
@@ -199,10 +193,11 @@ static USER_FUNC(wattTurboWeapon) {
  * in 10 frames (a 10 dip, cubic out), Idle, 10 more. Meanwhile: 30 frames in, the charge sound and the thunderbolt
  * ring over Mario (42 up, 60 frames); 59 later the camera pulls back and Mario hops on the spot (20 frames, gravity
  * 1.0, Jump/Fall/Land, Idle 4 later; not when he can't move); 30 later the camera home, the turns = the command's
- * result (0-3: none, nothing happens), the stat-change mark over Mario and "Turbo Charge for N turns".
- * Ours: the same steps and timings; Mini-Egg's three-lights command for PM64's three chances (each light caught a
- * turn, read from the command after it ends; Mario's hop then); the facing flips instead of PM64's 3D turn; TTYD's
- * electricity on Mario for the thunderbolt ring; TTYD's attack-up (+1, the turns caught) and its status display
+ * result (three_chances.c: 1, plus one for each light caught: 1-4), the stat-change mark over Mario and "Turbo
+ * Charge for N turns".
+ * Ours: the same steps and timings; Mini-Egg's three-lights command for PM64's three chances (PM64_AC_THREE_LIGHTS:
+ * the turns 1 plus the lights caught, read from the command after it ends; Mario's hop then); the facing flips instead of PM64's 3D turn; TTYD's
+ * electricity on Mario for the thunderbolt ring; TTYD's attack-up (+1, for those turns) and its status display
  * for the mark and message. No blur (TTYD has none for the sprite); Mario's UsePower pose left out. */
 static EVT_BEGIN(sTurboChargeEvt)
     CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
@@ -222,7 +217,7 @@ static EVT_BEGIN(sTurboChargeEvt)
     CALL(btlevtcmd_CalculateFaceDirection, BTL_UNIT_SELF, -1, LW(3), LW(4), 16, LW(15))
     CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
     WAIT_FRAMES(PM64_FRAMES(15))
-    WATT_AC_THREE_LIGHTS
+    PM64_AC_THREE_LIGHTS(100)
     WAIT_FRAMES(1) /* (a frame after SetupAC: the command reads its parameters then; started the same frame it never does) */
     CALL(btlevtcmd_StartAC, 1)
     CALL(evt_btl_camera_set_zoom, 0, 175)
@@ -257,9 +252,12 @@ static EVT_BEGIN(sTurboChargeEvt)
     WAIT_FRAMES(PM64_FRAMES(30))
     CALL(evt_btl_camera_set_mode, 0, 0)
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
+    /* (PM64's turns: 1, plus one a light caught) */
+    SET_VALUE(LW(7), LW(8))
+    ADD(LW(7), 1)
+    CALL(wattTurboWeapon, LW(12), LW(7))
+    CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
     IF_INT_GREATER(LW(8), 0)
-        CALL(wattTurboWeapon, LW(12), LW(8))
-        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
         SET_VALUE(LW(0), LW(8))
         SUBTRACT(LW(0), 1)
         CALL(btlevtcmd_GetResultPrizeLv, BTL_UNIT_SYSTEM, LW(0), LW(6))
@@ -351,12 +349,15 @@ static EVT_BEGIN(sElectroDashEvt)
     CALL(pm64Fx, 6, LW(3), 12)
     CALL_CHILD(sHitCheckedEvt)
     PM64_ONE_DONE
+    /* (the Stylish, after a hit: a press as she is back in place) */
+    PM64_STYLISH_ARM(48, 12)
     LABEL(95)
     PM64_CAM_STAGE
     CALL(pm64SetAnim, BTL_UNIT_SELF, 3, -1)
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(30), 0, 11, 0, -1)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
+    PM64_STYLISH_GET
     PM64_END
 EVT_END()
 
@@ -399,7 +400,8 @@ static EVT_BEGIN(sPowerShockEvt)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
     CALL(btlevtcmd_CommandPreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_LAST_HIT, LW(5))
     CALL(evt_btl_camera_set_zoom, 0, 220)
-    WATT_AC_MASH(PM64_FRAMES(72))
+    WATT_AC_MASH(1, PM64_FRAMES(72))
+    CALL(pm64AcMeter, 72, 850) /* (PM64's power_shock meter) */
     WAIT_FRAMES(1) /* (a frame after SetupAC: the command reads its parameters then; started the same frame it never does) */
     CALL(btlevtcmd_StartAC, 1)
     CALL(pm64Fx, 2, BTL_UNIT_SELF, 15)
@@ -463,7 +465,10 @@ static EVT_BEGIN(sPowerShockEvt)
     CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 40)
     CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(15), -10, 11, 0, -1)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
+    /* (the Stylish: a press as she settles after backing off) */
+    PM64_STYLISH_ARM(10, 12)
     WAIT_FRAMES(PM64_FRAMES(30))
+    PM64_STYLISH_GET
     LABEL(95)
     WATT_HOME
     PM64_END
@@ -494,7 +499,8 @@ static EVT_BEGIN(sMegaShockEvt)
     CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(20), 0, 11, 0, -1)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
     CALL(pm64Backdrop, 225, PM64_FRAMES(75)) /* (PM64: 3 a frame, 75 frames) */
-    WATT_AC_MASH(PM64_FRAMES(87))
+    WATT_AC_MASH(11, PM64_FRAMES(87))
+    CALL(pm64AcMeter, 87, 780) /* (PM64's mega_shock meter) */
     WAIT_FRAMES(1) /* (a frame after SetupAC: the command reads its parameters then; started the same frame it never does) */
     CALL(btlevtcmd_StartAC, 1)
     CALL(pm64Fx, 2, BTL_UNIT_SELF, 15)
@@ -538,7 +544,10 @@ static EVT_BEGIN(sMegaShockEvt)
     CALL(btlevtcmd_StopAC)
     CALL(evt_audience_ap_recovery)
     CALL(btlevtcmd_InviteApInfoReport)
+    /* (the Stylish: a press as the discharge fades) */
+    PM64_STYLISH_ARM(20, 12)
     WAIT_FRAMES(PM64_FRAMES(30))
+    PM64_STYLISH_GET
     WATT_HOME
     PM64_END
 EVT_END()

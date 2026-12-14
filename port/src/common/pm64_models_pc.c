@@ -7,14 +7,19 @@
  * a partner skin is, skin_pc.c), posed part by part as the sprite row playing (pm64_partner_pc.c picks it); off, or
  * a model that couldn't be made, the ROM's sprite as before (in the paper look while the setting is on). The stand-ins' table is in the
  * save-state section (CMakeLists.txt); each use checks the pose is still the model's. */
+#include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/anim_check.h"
+#include "port/anim_pc.h"
 #include "port/anim_recipe.h"
+#include "port/art_recipe.h"
 #include "port/costume.h"
 #include "port/labs.h"
 #include "port/mods.h"
 #include "port/pm64.h"
 #include "port/pm64_media.h"
+#include "port/png_read.h"
 #include "port/replay.h"
 #include "port/settings.h"
 
@@ -33,7 +38,7 @@
 #include "port/paper_box.h"
 #include "mario/mariost.h"
 
-#define LOG(...) (printf(__VA_ARGS__), putchar('\n'), fflush(stdout))
+#define LOG(...) (printf(__VA_ARGS__), putchar('\n'), portLogFlushSoon())
 
 #include "pm64_goombario_recipe.inc"
 #include "pm64_kooper_recipe.inc"
@@ -62,11 +67,92 @@ static const struct {
     {"c_pokopi", "c_pokopi_pc", &kPm64LakilesterRecipe},
     {"c_resaresa", "c_resaresa_pc", &kPm64BowRecipe},
 };
-static unsigned char sMade[PM64_PARTNER_COUNT];
-static unsigned char sPosed[PM64_PARTNER_COUNT]; /* its poses baked on */
+/* Community-made animations for these models (tools/port/pm64_community_anims.py;
+ * port/assets/luigi/pm64_<name>_anims.json): their numbers only, each animation's records as the format stores them
+ * (its loop, keyframes, node values, visibility, texture switches) and a change of the group tree by names, written
+ * onto the model made from the disc in place of ours of the same name (commApply: byte for byte the tool's apply).
+ * Their texture switches show new faces past the disc's images: the model's texture binds and the few card corners
+ * moved to fit them are theirs too (commTables, the tool's apply_tables), and the images are made here on the player's
+ * device (facesTpl): from the disc by port/assets/luigi/art/recipes/pm64_faces.recipe, with community-made lines laid
+ * over some, or community-made drawings where the disc has no source (port/assets/luigi/art/pm64/community/). */
+typedef struct {
+    int loop;
+    float start, end;
+} CommLoop;
+typedef struct {
+    float t;
+    int firstNode, nNode, firstVis, nVis, firstTex, nTex;
+} CommKey;
+typedef struct {
+    int step, add, pad;
+    float s, t;
+} CommTex;
+typedef struct {
+    float t;
+    int v;
+} CommValue;
+typedef struct {
+    const char* name;
+    int firstLoop, nLoop, firstKey, nKeys, firstValue, nValues;
+    int visPad; /* (the two bytes after an odd count of visibility records, as theirs holds them; -1 zeros) */
+    float bbox[6];
+    int ptrs[8]; /* (an empty section's pointer as theirs holds it; -1 where it falls) */
+} CommAnim;
+typedef struct {
+    const char* group;
+    int hasBrother;
+    const char* brother;
+    int hasChild;
+    const char* child;
+} CommGroup;
+typedef struct {
+    int i;
+    float x, y, z;
+} CommPos;
+typedef struct {
+    const char* name;
+    int hasShape;
+    int texData;
+    int vis;
+    float pos[4][3];
+    float uv[4][2];
+    float node[24];
+} CommPart;
+typedef struct {
+    int i;
+    float v;
+} CommNodeEdit;
+typedef struct {
+    int i;
+    int v;
+} CommVisEdit;
+typedef struct {
+    const CommAnim* anims;
+    int nAnims;
+    const CommGroup* groups;
+    int nGroups;
+    int images; /* (the model's images, the disc's and the new faces; 0: the disc's alone) */
+    const int* texData; /* (each texture slot's first bind) */
+    int nTexData;
+    const int (*texBinds)[2]; /* (each bind's image, and the disc's bind it is named as) */
+    int nTexBinds;
+    const CommPos* pos; /* (card corners moved) */
+    int nPos;
+    const CommPart* parts;
+    int nParts;
+    const CommNodeEdit* nodeEdits;
+    int nNodeEdits;
+    const CommVisEdit* visEdits;
+    int nVisEdits;
+} CommModel;
+#include "pm64_community_anims.inc"
+
+/* what modelsMake made from the linked ROM and the disc, and the textures recoloured from them (kept outside the save states' sections, PORT_HOST_DATA: made from the linked game, not game state; the second screen's menu puts this file's statics back after each of its frames, and a save state or rewind would too, so a cache in them was made again and its last allocation lost) */
+static unsigned char sMade[PM64_PARTNER_COUNT] PORT_HOST_DATA;
+static unsigned char sPosed[PM64_PARTNER_COUNT] PORT_HOST_DATA; /* its poses baked on */
 /* each partner's poses: made with the linked ROM in modelsMake (pm64_poses_pc.cpp), else none */
 static const Pm64Poses kNoPoses = {NULL, NULL, 0, NULL, NULL, NULL, NULL};
-static const Pm64Poses* sPoses[PM64_PARTNER_COUNT];
+static const Pm64Poses* sPoses[PM64_PARTNER_COUNT] PORT_HOST_DATA;
 static const Pm64Poses* posesOf(int p) {
     return p > 0 && p < PM64_PARTNER_COUNT && sPoses[p] != NULL ? sPoses[p] : &kNoPoses;
 }
@@ -83,7 +169,7 @@ static const Pm64Poses* posesOf(int p) {
 #define SHELL_NAME "c_pnk_kooper_pc"
 #define SHELL_ANIM "PNK_A_1"
 #define SHELL_SCALE 1.1f
-static unsigned char sShellMade;
+static unsigned char sShellMade PORT_HOST_DATA;
 
 static uint8_t* readDisc(const char* path, uint32_t* size) {
     DVDFileInfo info;
@@ -110,9 +196,691 @@ static uint8_t* loadModel(const char* model, uint32_t* size) {
     return readDisc(path, size);
 }
 
+/* --- the others' animations (CommModel) */
+
+static const CommAnim* commAnim(int p, const char* name) {
+    int i;
+    if (p <= 0 || p >= PM64_PARTNER_COUNT || name == NULL) {
+        return NULL;
+    }
+    for (i = 0; i < kCommModels[p - 1].nAnims; i++) {
+        if (!strcmp(kCommModels[p - 1].anims[i].name, name)) {
+            return &kCommModels[p - 1].anims[i];
+        }
+    }
+    return NULL;
+}
+
+static uint32_t rd32(const uint8_t* q) {
+    return (uint32_t)q[0] << 24 | (uint32_t)q[1] << 16 | (uint32_t)q[2] << 8 | q[3];
+}
+
+static void wr32(uint8_t* q, uint32_t v) {
+    q[0] = (uint8_t)(v >> 24), q[1] = (uint8_t)(v >> 16), q[2] = (uint8_t)(v >> 8), q[3] = (uint8_t)v;
+}
+
+static void wrf(uint8_t* q, float f) {
+    uint32_t u;
+    memcpy(&u, &f, 4);
+    wr32(q, u);
+}
+
+#define ALIGN4(n) (((n) + 3u) & ~3u)
+
+/* an animation's AnimData (pm64_community_anims.py write_anim): its size, written to out when not NULL */
+static uint32_t commWrite(const CommAnim* a, uint8_t* out) {
+    const CommKey* keys = kCommKeys + a->firstKey;
+    uint32_t offs[8], at = 0x5C, counts[8], i;
+    int k, j, nt = 0, nv = 0, nn = 0, nTex = 0, nVis = 0, nNode = 0;
+    for (k = 0; k < a->nKeys; k++) {
+        nTex += keys[k].nTex;
+        nVis += keys[k].nVis;
+        nNode += keys[k].nNode;
+    }
+    offs[0] = at;
+    at += 12u * (uint32_t)a->nLoop;
+    offs[1] = at;
+    at = ALIGN4(at + 0x2Cu * (uint32_t)a->nKeys);
+    offs[2] = offs[3] = offs[4] = at;
+    at = ALIGN4(at + 12u * (uint32_t)nTex);
+    offs[5] = at;
+    at = ALIGN4(at + 2u * (uint32_t)nVis + ((nVis & 1) && a->visPad >= 0 ? 2u : 0u));
+    offs[6] = at;
+    at = ALIGN4(at + 4u * (uint32_t)nNode);
+    offs[7] = at;
+    at += 8u * (uint32_t)a->nValues;
+    if (out == NULL) {
+        return at;
+    }
+    memset(out, 0, at);
+    counts[0] = (uint32_t)a->nLoop, counts[1] = (uint32_t)a->nKeys, counts[2] = counts[3] = 0;
+    counts[4] = (uint32_t)nTex, counts[5] = (uint32_t)nVis, counts[6] = (uint32_t)nNode;
+    counts[7] = (uint32_t)a->nValues;
+    wr32(out, at);
+    for (i = 0; i < 8; i++) {
+        wr32(out + 4 + 4 * i, counts[i]);
+        wr32(out + 0x24 + 4 * i, a->ptrs[i] >= 0 ? (uint32_t)a->ptrs[i] : offs[i]);
+    }
+    for (i = 0; i < 6; i++) {
+        wrf(out + 0x44 + 4 * i, a->bbox[i]);
+    }
+    for (j = 0; j < a->nLoop; j++) {
+        const CommLoop* l = &kCommLoops[a->firstLoop + j];
+        wr32(out + offs[0] + 12 * j, (uint32_t)l->loop);
+        wrf(out + offs[0] + 12 * j + 4, l->start);
+        wrf(out + offs[0] + 12 * j + 8, l->end);
+    }
+    for (k = 0; k < a->nKeys; k++) {
+        uint8_t* r = out + offs[1] + 0x2C * k;
+        wrf(r, keys[k].t);
+        /* (no vertex morphs: their starts and counts 0) */
+        wr32(r + 20, (uint32_t)nt), wr32(r + 24, (uint32_t)keys[k].nTex);
+        wr32(r + 28, (uint32_t)nv), wr32(r + 32, (uint32_t)keys[k].nVis);
+        wr32(r + 36, (uint32_t)nn), wr32(r + 40, (uint32_t)keys[k].nNode);
+        for (j = 0; j < keys[k].nTex; j++, nt++) {
+            const CommTex* t = &kCommTex[keys[k].firstTex + j];
+            uint8_t* q = out + offs[4] + 12 * nt;
+            q[0] = (uint8_t)t->step, q[1] = (uint8_t)t->add, q[2] = (uint8_t)(t->pad >> 8), q[3] = (uint8_t)t->pad;
+            wrf(q + 4, t->s);
+            wrf(q + 8, t->t);
+        }
+        for (j = 0; j < keys[k].nVis; j++, nv++) {
+            out[offs[5] + 2 * nv] = (uint8_t)kCommVis[keys[k].firstVis + j][0];
+            out[offs[5] + 2 * nv + 1] = (uint8_t)kCommVis[keys[k].firstVis + j][1];
+        }
+        for (j = 0; j < keys[k].nNode; j++, nn++) {
+            for (i = 0; i < 4; i++) {
+                out[offs[6] + 4 * nn + i] = (uint8_t)kCommNodes[keys[k].firstNode + j][i];
+            }
+        }
+    }
+    if ((nv & 1) && a->visPad >= 0) {
+        out[offs[5] + 2 * nv] = (uint8_t)(a->visPad >> 8);
+        out[offs[5] + 2 * nv + 1] = (uint8_t)a->visPad;
+    }
+    for (j = 0; j < a->nValues; j++) {
+        wrf(out + offs[7] + 8 * j, kCommValues[a->firstValue + j].t);
+        wr32(out + offs[7] + 8 * j + 4, (uint32_t)kCommValues[a->firstValue + j].v);
+    }
+    return at;
+}
+
+/* the made model with partner p's others' animations and group tree (pm64_community_anims.py apply, step for
+ * step): its animations of those names replaced, new ones after, the rest as they were; 1, or 0 (*out as it was) */
+static int commApply(int p, uint8_t** out, uint32_t* outSize) {
+    const CommModel* cm = &kCommModels[p - 1];
+    const uint8_t* m = *out;
+    uint32_t tabAt, na, nGroups, groupsAt, tableEnd, size, at, i;
+    int g, j, n, extra = 0;
+    uint8_t* o;
+    uint32_t* oldAt; /* (kept AnimData written once: an old offset -> its new one) */
+    uint32_t* newAt;
+    if (cm->nAnims == 0 && cm->nGroups == 0) {
+        return 0;
+    }
+    if (*outSize < 0x1B0) {
+        return 0;
+    }
+    tabAt = rd32(m + 0x14C + 4 * 24);
+    na = rd32(m + 0xE8 + 4 * 24);
+    groupsAt = rd32(m + 0x14C + 4 * 23);
+    nGroups = rd32(m + 0xE8 + 4 * 23);
+    tableEnd = tabAt + 0x40 * na;
+    if (tableEnd > *outSize) {
+        return 0;
+    }
+    for (j = 0; j < cm->nAnims; j++) {
+        for (i = 0; i < na && strncmp((const char*)m + tabAt + 0x40 * i, cm->anims[j].name, 0x3C) != 0; i++) {
+        }
+        extra += i == na;
+    }
+    n = (int)na + extra;
+    /* the size: the model, the table, every AnimData (kept ones at most once each) */
+    size = ALIGN4(tabAt + 0x40u * (uint32_t)n);
+    for (i = 0; i < na; i++) {
+        const char* name = (const char*)m + tabAt + 0x40 * i;
+        const uint32_t off = rd32(m + tabAt + 0x40 * i + 0x3C);
+        const CommAnim* a = commAnim(p, name);
+        size = ALIGN4(size);
+        if (a != NULL) {
+            size += commWrite(a, NULL);
+        } else if (off >= tableEnd && off + 4 <= *outSize) {
+            size += rd32(m + off);
+        }
+    }
+    for (j = 0; j < cm->nAnims; j++) {
+        size = ALIGN4(size) + commWrite(&cm->anims[j], NULL);
+    }
+    size = (size + 31u) & ~31u;
+    o = (uint8_t*)calloc(1, size);
+    oldAt = (uint32_t*)calloc(na + 1, sizeof(uint32_t));
+    newAt = (uint32_t*)calloc(na + 1, sizeof(uint32_t));
+    if (o == NULL || oldAt == NULL || newAt == NULL) {
+        free(o), free(oldAt), free(newAt);
+        return 0;
+    }
+    memcpy(o, m, tabAt);
+    /* the group tree, by names */
+    for (g = 0; g < cm->nGroups; g++) {
+        const CommGroup* e = &cm->groups[g];
+        int gi = -1, bi = -1, ci = -1;
+        for (i = 0; i < nGroups; i++) {
+            const char* gn = (const char*)o + groupsAt + 0x58 * i;
+            gi = !strncmp(gn, e->group, 64) ? (int)i : gi;
+            bi = e->brother != NULL && !strncmp(gn, e->brother, 64) ? (int)i : bi;
+            ci = e->child != NULL && !strncmp(gn, e->child, 64) ? (int)i : ci;
+        }
+        if (gi < 0 || (e->brother != NULL && bi < 0) || (e->child != NULL && ci < 0)) {
+            LOG("[pm64] models: %s hasn't the groups its animations' tree names (%s)", kModels[p].name, e->group);
+            free(o), free(oldAt), free(newAt);
+            return 0;
+        }
+        if (e->hasBrother) {
+            wr32(o + groupsAt + 0x58 * gi + 0x40, (uint32_t)bi);
+        }
+        if (e->hasChild) {
+            wr32(o + groupsAt + 0x58 * gi + 0x44, (uint32_t)ci);
+        }
+    }
+    at = ALIGN4(tabAt + 0x40u * (uint32_t)n);
+    wr32(o, at);
+    wr32(o + 0xE8 + 4 * 24, (uint32_t)n);
+    for (j = 0; j < n; j++) {
+        uint8_t* rec = o + tabAt + 0x40 * j;
+        const CommAnim* a;
+        uint32_t ptr;
+        if ((uint32_t)j < na) {
+            const uint32_t off = rd32(m + tabAt + 0x40 * j + 0x3C);
+            memcpy(rec, m + tabAt + 0x40 * j, 0x3C);
+            a = commAnim(p, (const char*)rec);
+            if (a == NULL && off < tableEnd) {
+                ptr = off; /* (an entry into the model's own tables: kept) */
+            } else if (a == NULL) {
+                uint32_t q;
+                for (q = 0; q < (uint32_t)j && !(oldAt[q] == off && newAt[q] != 0); q++) {
+                }
+                if (q < (uint32_t)j) {
+                    ptr = newAt[q];
+                } else {
+                    at = ALIGN4(at);
+                    ptr = at;
+                    memcpy(o + at, m + off, rd32(m + off));
+                    at += rd32(m + off);
+                    oldAt[j] = off;
+                    newAt[j] = ptr;
+                }
+            } else {
+                at = ALIGN4(at);
+                ptr = at;
+                at += commWrite(a, o + at);
+            }
+        } else {
+            /* (theirs the model hasn't: after, in the file's order) */
+            int c, seen = -1;
+            for (c = 0; c < cm->nAnims; c++) {
+                for (i = 0; i < na && strncmp((const char*)m + tabAt + 0x40 * i, cm->anims[c].name, 0x3C) != 0; i++) {
+                }
+                if (i == na && ++seen == j - (int)na) {
+                    break;
+                }
+            }
+            a = &cm->anims[c];
+            snprintf((char*)rec, 0x3C, "%s", a->name);
+            at = ALIGN4(at);
+            ptr = at;
+            at += commWrite(a, o + at);
+        }
+        wr32(rec + 0x3C, ptr);
+    }
+    free(oldAt);
+    free(newAt);
+    free(*out);
+    *out = o;
+    *outSize = (at + 31u) & ~31u; /* (within size: shared AnimData was counted there once a use) */
+    LOG("[pm64] models: %s: %d community-made animations", kModels[p].name, cm->nAnims);
+    return 1;
+}
+
+/* --- the new faces (CommModel's images past the disc's) */
+
+/* the recipe and the community-made drawings and lines, built in (CMakeLists.txt: generated/pm64_faces_art.c) */
+extern const struct {
+    const char* path;
+    const unsigned char* data;
+    unsigned int size;
+} portPm64FacesArt[];
+
+static const unsigned char* facesAsset(const char* path, unsigned int* size) {
+    int i;
+    for (i = 0; portPm64FacesArt[i].path != NULL; i++) {
+        if (!strcmp(portPm64FacesArt[i].path, path)) {
+            *size = portPm64FacesArt[i].size;
+            return portPm64FacesArt[i].data;
+        }
+    }
+    return NULL;
+}
+
+static uint8_t* readArt(void* user, const char* path, uint32_t* size) {
+    (void)user;
+    return readDisc(path, size);
+}
+
+static uint32_t texBytes(uint32_t w, uint32_t h, uint32_t fmt) {
+    uint32_t bw, bh, bpp;
+    switch (fmt) {
+        case 0:
+        case 14: bw = 8, bh = 8, bpp = 4; break;
+        case 1:
+        case 2: bw = 8, bh = 4, bpp = 8; break;
+        case 3:
+        case 4:
+        case 5: bw = 4, bh = 4, bpp = 16; break;
+        case 6: bw = 4, bh = 4, bpp = 32; break;
+        default: return 0;
+    }
+    return ((w + bw - 1) / bw) * ((h + bh - 1) / bh) * bw * bh * bpp / 8;
+}
+
+/* face i of partner p: a community-made drawing, or the recipe's image from the disc with any community-made lines
+ * laid over (a line texel of alpha 255 is theirs; of alpha 1 to 254, the texel cleared); 1 and im set, or 0 */
+static int faceMake(int p, int i, PortArtDisc* disc, const char* recipe, PortArtImage* im) {
+    char path[96], err[200];
+    const unsigned char* png;
+    unsigned int size = 0;
+    int w, h, k;
+    uint8_t* px = NULL;
+    im->px = NULL;
+    snprintf(path, sizeof(path), "art/pm64/community/drawn/%s_%d.png", kModels[p].base, i);
+    if ((png = facesAsset(path, &size)) != NULL) {
+        return portPngRead(png, size, &im->w, &im->h, &im->px);
+    }
+    snprintf(path, sizeof(path), "art/pm64/%s/%d.png", kModels[p].base, i);
+    if (recipe == NULL || disc == NULL || portArtMake(recipe, path, disc, im, err, sizeof(err)) != 1) {
+        LOG("[pm64] faces: %s can't be made from this disc (%s); its slot keeps the disc's image", path,
+            recipe == NULL || disc == NULL ? "no recipe" : err);
+        im->px = NULL;
+        return 0;
+    }
+    snprintf(path, sizeof(path), "art/pm64/community/lines/%s_%d.png", kModels[p].base, i);
+    if ((png = facesAsset(path, &size)) == NULL) {
+        return 1;
+    }
+    if (!portPngRead(png, size, &w, &h, &px) || w != im->w || h != im->h) {
+        LOG("[pm64] faces: %s isn't a %dx%d PNG; its slot keeps the disc's image", path, im->w, im->h);
+        free(px);
+        free(im->px);
+        im->px = NULL;
+        return 0;
+    }
+    for (k = 0; k < w * h; k++) {
+        const uint8_t a = px[4 * k + 3];
+        if (a == 255) {
+            memcpy(im->px + 4 * k, px + 4 * k, 4);
+        } else if (a != 0) {
+            memset(im->px + 4 * k, 0, 4);
+        }
+    }
+    free(px);
+    return 1;
+}
+
+/* partner p's textures: the disc's a/<base>- and its new faces after them (RGBA8, the disc's sampler settings),
+ * made[i] 1 for each image the model can show (a face that couldn't be made holds a clear 4x4); NULL if the disc's
+ * file is missing or odd */
+static uint8_t* facesTpl(int p, uint32_t* outSize, unsigned char* made, uint32_t* nDisc) {
+    const CommModel* cm = &kCommModels[p - 1];
+    const uint32_t n = (uint32_t)cm->images;
+    PortArtImage* ims;
+    PortArtDisc* disc = NULL;
+    char* recipe = NULL;
+    const unsigned char* rt;
+    unsigned int rtSize = 0;
+    uint8_t *src, *o = NULL;
+    uint32_t srcSize = 0, nd, i, size, at;
+    char path[64];
+    snprintf(path, sizeof(path), "a/%s-", kModels[p].base);
+    if ((src = readDisc(path, &srcSize)) == NULL) {
+        return NULL;
+    }
+    nd = srcSize >= 12 && rd32(src) == 0x0020AF30u ? rd32(src + 4) : 0;
+    if (nd == 0 || nd > n || 12 + 8 * nd > srcSize) {
+        free(src);
+        return NULL;
+    }
+    for (i = 0; i < nd; i++) {
+        const uint32_t th = rd32(src + 12 + 8 * i);
+        if (rd32(src + 16 + 8 * i) != 0 || th + 0x24 > srcSize ||
+            texBytes((uint32_t)(src[th + 2] << 8 | src[th + 3]), (uint32_t)(src[th] << 8 | src[th + 1]),
+                     rd32(src + th + 4)) == 0 ||
+            rd32(src + th + 8) + texBytes((uint32_t)(src[th + 2] << 8 | src[th + 3]),
+                                          (uint32_t)(src[th] << 8 | src[th + 1]), rd32(src + th + 4)) > srcSize) {
+            free(src);
+            return NULL; /* (no palettes in these) */
+        }
+    }
+    ims = (PortArtImage*)calloc(n, sizeof(PortArtImage));
+    if ((rt = facesAsset("art/recipes/pm64_faces.recipe", &rtSize)) != NULL && (recipe = malloc(rtSize + 1)) != NULL) {
+        memcpy(recipe, rt, rtSize);
+        recipe[rtSize] = 0;
+        disc = portArtDiscOpen(readArt, NULL, NULL);
+    }
+    size = (12 + 0x2C * n + 31u) & ~31u;
+    for (i = 0; ims != NULL && i < n; i++) {
+        uint32_t w, h, f;
+        char lpath[96];
+        unsigned int lsz = 0;
+        const int hasLine = i < nd &&
+            (snprintf(lpath, sizeof(lpath), "art/pm64/community/lines/%s_%u.png", kModels[p].base, i) > 0 &&
+             facesAsset(lpath, &lsz) != NULL);
+        if (i < nd && !hasLine) {
+            const uint32_t th = rd32(src + 12 + 8 * i);
+            w = (uint32_t)(src[th + 2] << 8 | src[th + 3]), h = (uint32_t)(src[th] << 8 | src[th + 1]);
+            f = rd32(src + th + 4);
+            made[i] = 1;
+        } else {
+            int j, used = (int)i < (int)nd;
+            for (j = 0; !used && j < cm->nTexBinds; j++) {
+                if (cm->texBinds[j][0] == (int)i) {
+                    used = 1;
+                }
+            }
+            made[i] = used ? (unsigned char)faceMake(p, (int)i, disc, recipe, &ims[i]) : 0;
+            if (!made[i]) {
+                ims[i].w = ims[i].h = 4;
+                ims[i].px = (uint8_t*)calloc(4 * 4, 4);
+            }
+            w = (uint32_t)ims[i].w, h = (uint32_t)ims[i].h, f = 6;
+            if (ims[i].px == NULL) {
+                break;
+            }
+        }
+        size = ((size + 31u) & ~31u) + texBytes(w, h, f);
+    }
+    free(recipe);
+    portArtDiscClose(disc);
+    if (ims != NULL && i == n) {
+        o = (uint8_t*)calloc(1, (size + 31u) & ~31u);
+    }
+    if (o != NULL) {
+        wr32(o, 0x0020AF30u);
+        wr32(o + 4, n);
+        wr32(o + 8, 12);
+        at = (12 + 0x2C * n + 31u) & ~31u;
+        for (i = 0; i < n; i++) {
+            uint8_t* hdr = o + 12 + 8 * n + 0x24 * i;
+            wr32(o + 12 + 8 * i, 12 + 8 * n + 0x24 * i);
+            at = (at + 31u) & ~31u;
+            if (ims[i].px == NULL) {
+                const uint32_t th = rd32(src + 12 + 8 * i);
+                const uint32_t len = texBytes((uint32_t)(src[th + 2] << 8 | src[th + 3]),
+                                              (uint32_t)(src[th] << 8 | src[th + 1]), rd32(src + th + 4));
+                memcpy(hdr, src + th, 0x24);
+                memcpy(o + at, src + rd32(src + th + 8), len);
+                wr32(hdr + 8, at);
+                at += len;
+            } else {
+                /* RGBA8 (GX_TF_RGBA8): 4x4 blocks, each its 16 texels' alpha and red, then their green and blue */
+                const PortArtImage* im = &ims[i];
+                int bx, by, k;
+                hdr[0] = (uint8_t)(im->h >> 8), hdr[1] = (uint8_t)im->h;
+                hdr[2] = (uint8_t)(im->w >> 8), hdr[3] = (uint8_t)im->w;
+                wr32(hdr + 4, 6);
+                wr32(hdr + 8, at);
+                wr32(hdr + 0x14, 1); /* (min and mag filter linear, clamped: as the disc's) */
+                wr32(hdr + 0x18, 1);
+                for (by = 0; by < im->h; by += 4) {
+                    for (bx = 0; bx < im->w; bx += 4) {
+                        for (k = 0; k < 16; k++) {
+                            const int x = bx + k % 4, y = by + k / 4;
+                            const uint8_t* t = x < im->w && y < im->h ? im->px + ((size_t)y * im->w + x) * 4 : NULL;
+                            o[at + 2 * k] = t ? t[3] : 0;
+                            o[at + 2 * k + 1] = t ? t[0] : 0;
+                            o[at + 32 + 2 * k] = t ? t[1] : 0;
+                            o[at + 33 + 2 * k] = t ? t[2] : 0;
+                        }
+                        at += 64;
+                    }
+                }
+            }
+        }
+        *outSize = (at + 31u) & ~31u;
+        *nDisc = nd;
+    }
+    for (i = 0; ims != NULL && i < n; i++) {
+        free(ims[i].px);
+    }
+    free(ims);
+    free(src);
+    return o;
+}
+
+/* the made model with partner p's added parts, node/vis rest edits, community-made texture binds, slots' first
+ * binds and moved corners (pm64_community_anims.py apply_tables, step for step). 1, or 0 (*out as it was) */
+static int commTables(int p, uint8_t** out, uint32_t* outSize, const unsigned char* made, int tpl) {
+    static const uint32_t kRecSize[24] = {
+        0xA8, 8, 12, 4, 12, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 8, 0x18, 8, 0x40, 0x6C, 1, 4, 0x58};
+    const CommModel* cm = &kCommModels[p - 1];
+    const uint8_t* m = *out;
+    uint32_t ptrs[25], oldCounts[25], newCounts[25], newPtrs[25];
+    uint32_t nShapeParts = 0, oldEnd, newEnd, delta, tailSize, size, i, at;
+    uint8_t* o;
+    int j;
+    if ((cm->images == 0 || cm->nTexBinds == 0) && cm->nParts == 0 && cm->nNodeEdits == 0 && cm->nVisEdits == 0) {
+        return 0;
+    }
+    if (*outSize < 0x1B0) {
+        return 0;
+    }
+    for (i = 0; i < 25; i++) {
+        oldCounts[i] = rd32(m + 0xE8 + 4 * i);
+        ptrs[i] = rd32(m + 0x14C + 4 * i);
+        newCounts[i] = oldCounts[i];
+    }
+    if (ptrs[19] + 0x40 * oldCounts[19] > *outSize) {
+        return 0;
+    }
+    for (j = 0; j < cm->nParts; j++) {
+        if (cm->parts[j].hasShape) {
+            nShapeParts++;
+        }
+    }
+    if (cm->nTexData != (int)(oldCounts[18] + nShapeParts)) {
+        LOG("[pm64] models: %s's texture slots aren't the ones the new faces fit", kModels[p].name);
+        return 0;
+    }
+    for (j = 0; j < cm->nTexBinds; j++) {
+        if (cm->texBinds[j][1] < 0 || (uint32_t)cm->texBinds[j][1] >= oldCounts[19] || cm->texBinds[j][0] < 0 ||
+            cm->texBinds[j][0] >= cm->images) {
+            return 0;
+        }
+    }
+    for (j = 0; j < cm->nPos; j++) {
+        if (cm->pos[j].i < 0 || (uint32_t)cm->pos[j].i >= oldCounts[2]) {
+            return 0;
+        }
+    }
+    if (nShapeParts > 0) {
+        newCounts[0] += nShapeParts;
+        newCounts[1] += nShapeParts;
+        newCounts[2] += 4 * nShapeParts;
+        newCounts[3] += 4 * nShapeParts;
+        newCounts[4] += 1;
+        newCounts[5] += 4 * nShapeParts;
+        newCounts[6] += 1;
+        newCounts[7] += 4 * nShapeParts;
+        newCounts[8] += 4 * nShapeParts;
+        newCounts[16] += 4 * nShapeParts;
+        newCounts[17] += nShapeParts;
+        newCounts[18] += nShapeParts;
+        newCounts[20] += nShapeParts;
+    }
+    if (cm->nTexBinds > 0) {
+        newCounts[19] = (uint32_t)cm->nTexBinds;
+    }
+    newCounts[21] += (uint32_t)cm->nParts;
+    newCounts[22] += 24u * (uint32_t)cm->nParts;
+    newCounts[23] += (uint32_t)cm->nParts;
+
+    at = 0x1B0;
+    for (i = 0; i < 24; i++) {
+        at = (at + 3u) & ~3u;
+        newPtrs[i] = at;
+        at += newCounts[i] * kRecSize[i];
+    }
+    newEnd = (at + 3u) & ~3u;
+    newPtrs[24] = newEnd;
+    oldEnd = ptrs[24];
+    delta = newEnd - oldEnd;
+    tailSize = *outSize - oldEnd;
+    size = newEnd + tailSize;
+    o = (uint8_t*)calloc(1, (size + 31u) & ~31u);
+    if (o == NULL) {
+        return 0;
+    }
+    memcpy(o, m, 0x1B0);
+    for (i = 0; i < 24; i++) {
+        wr32(o + 0xE8 + 4 * i, newCounts[i]);
+        wr32(o + 0x14C + 4 * i, newPtrs[i]);
+        if (i != 19 && i != 23 && oldCounts[i] > 0) {
+            memcpy(o + newPtrs[i], m + ptrs[i], oldCounts[i] * kRecSize[i]);
+        }
+    }
+    wr32(o + 0x14C + 4 * 24, newEnd);
+    /* groups: old[0..nOld-2], newParts, |locator1 */
+    if (oldCounts[23] > 0) {
+        if (oldCounts[23] > 1) {
+            memcpy(o + newPtrs[23], m + ptrs[23], (oldCounts[23] - 1) * 0x58);
+        }
+        memcpy(o + newPtrs[23] + (oldCounts[23] - 1 + (uint32_t)cm->nParts) * 0x58,
+               m + ptrs[23] + (oldCounts[23] - 1) * 0x58, 0x58);
+    }
+    /* append parts' quad geometry, vis, node, and group records */
+    if (cm->nParts > 0) {
+        uint32_t shIdx = oldCounts[0], dcIdx = oldCounts[1], p0 = oldCounts[2];
+        uint32_t taIdx = oldCounts[17], tdIdx = oldCounts[18], drIdx = oldCounts[20];
+        uint32_t nrmIdx = oldCounts[4], clrIdx = oldCounts[6];
+        if (nShapeParts > 0) {
+            wrf(o + newPtrs[4] + 12 * nrmIdx, 0.0f);
+            wrf(o + newPtrs[4] + 12 * nrmIdx + 4, 0.0f);
+            wrf(o + newPtrs[4] + 12 * nrmIdx + 8, 1.0f);
+            memset(o + newPtrs[6] + 4 * clrIdx, 0xFF, 4);
+        }
+        for (j = 0; j < cm->nParts; j++) {
+            const CommPart* pt = &cm->parts[j];
+            const uint32_t gVis = oldCounts[23] + (uint32_t)j;
+            const uint32_t gNode = gVis * 24u;
+            int32_t gShape = -1;
+            uint8_t* gr = o + newPtrs[23] + (oldCounts[23] - 1 + (uint32_t)j) * 0x58;
+            if (pt->hasShape) {
+                int k;
+                uint8_t* sh = o + newPtrs[0] + 0xA8 * shIdx;
+                uint8_t* dc = o + newPtrs[1] + 8 * dcIdx;
+                uint8_t* ta = o + newPtrs[17] + 0x18 * taIdx;
+                uint8_t* td = o + newPtrs[18] + 8 * tdIdx;
+                uint8_t* dr = o + newPtrs[20] + 0x6C * drIdx;
+                for (k = 0; k < 4; k++) {
+                    const uint32_t vi = p0 + (uint32_t)k;
+                    wrf(o + newPtrs[2] + 12 * vi, pt->pos[k][0]);
+                    wrf(o + newPtrs[2] + 12 * vi + 4, pt->pos[k][1]);
+                    wrf(o + newPtrs[2] + 12 * vi + 8, pt->pos[k][2]);
+                    /* (indices relative to the shape's bases, as the engine adds them: written absolute, every added part
+                       read past its arrays; a fan: corners 0,1,3,2, as theirs) */
+                    const uint32_t kk = k < 2 ? (uint32_t)k : (uint32_t)(5 - k);
+                    wr32(o + newPtrs[3] + 4 * vi, kk);
+                    wr32(o + newPtrs[5] + 4 * vi, 0);
+                    wr32(o + newPtrs[7] + 4 * vi, 0);
+                    wr32(o + newPtrs[8] + 4 * vi, kk);
+                    wrf(o + newPtrs[16] + 8 * vi, pt->uv[k][0]);
+                    wrf(o + newPtrs[16] + 8 * vi + 4, pt->uv[k][1]);
+                }
+                wr32(dc, 0);
+                wr32(dc + 4, 4);
+                wrf(ta + 12, 1.0f);
+                wrf(ta + 16, 1.0f);
+                wr32(td, (uint32_t)pt->texData);
+                wr32(dr, 1);
+                wr32(dr + 4, 1);
+                wr32(dr + 16, taIdx);
+                for (k = 5; k <= 11; k++) wr32(dr + 4 * k, 0xFFFFFFFFu);
+                wr32(dr + 48, 0x00FFFFFFu);
+                wr32(dr + 52, 0xFFFFFFFFu);
+                wr32(dr + 56, dcIdx);
+                wr32(dr + 60, 1);
+                for (k = 0; k < 4; k++) wr32(dr + 64 + 4 * k, p0);
+                snprintf((char*)sh, 64, "Shape_%s", pt->name);
+                wr32(sh + 64, p0);
+                wr32(sh + 68, 4);
+                wr32(sh + 72, nrmIdx);
+                wr32(sh + 80, clrIdx);
+                wr32(sh + 88, p0);
+                wr32(sh + 92, 4);
+                wr32(sh + 152, dcIdx);
+                wr32(sh + 156, 1);
+                wr32(sh + 164, 3);
+                gShape = (int32_t)shIdx;
+                shIdx++, dcIdx++, taIdx++, tdIdx++, drIdx++, p0 += 4;
+            }
+            o[newPtrs[21] + gVis] = (uint8_t)pt->vis;
+            for (i = 0; i < 24; i++) {
+                wrf(o + newPtrs[22] + 4 * (gNode + i), pt->node[i]);
+            }
+            snprintf((char*)gr, 64, "%s", pt->name);
+            wr32(gr + 0x40, 0xFFFFFFFFu);
+            wr32(gr + 0x44, 0xFFFFFFFFu);
+            wr32(gr + 0x48, (uint32_t)gShape);
+            wr32(gr + 0x4C, gVis);
+            wr32(gr + 0x50, gNode);
+        }
+    }
+    for (j = 0; j < cm->nNodeEdits; j++) {
+        wrf(o + newPtrs[22] + 4 * cm->nodeEdits[j].i, cm->nodeEdits[j].v);
+    }
+    for (j = 0; j < cm->nVisEdits; j++) {
+        o[newPtrs[21] + cm->visEdits[j].i] = (uint8_t)cm->visEdits[j].v;
+    }
+    /* texBinds */
+    if (cm->nTexBinds > 0) {
+        for (j = 0; j < cm->nTexBinds; j++) {
+            const int like = cm->texBinds[j][1], img = cm->texBinds[j][0];
+            uint8_t* rec = o + newPtrs[19] + 0x40 * j;
+            memcpy(rec, m + ptrs[19] + 0x40 * like, 0x40);
+            wr32(rec + 4, made[img] ? (uint32_t)img : rd32(m + ptrs[19] + 0x40 * like + 4));
+        }
+    } else if (oldCounts[19] > 0) {
+        memcpy(o + newPtrs[19], m + ptrs[19], oldCounts[19] * 0x40);
+    }
+    for (j = 0; j < cm->nTexData; j++) {
+        wr32(o + newPtrs[18] + 8 * j, (uint32_t)cm->texData[j]);
+    }
+    for (j = 0; j < cm->nPos; j++) {
+        uint8_t* v = o + newPtrs[2] + 12 * cm->pos[j].i;
+        wrf(v, cm->pos[j].x);
+        wrf(v + 4, cm->pos[j].y);
+        wrf(v + 8, cm->pos[j].z);
+    }
+    /* tail: anim table + anim blobs */
+    memcpy(o + newEnd, m + oldEnd, tailSize);
+    for (i = 0; i < oldCounts[24] && newEnd + 0x40 * (i + 1) <= size; i++) {
+        uint32_t q = rd32(o + newEnd + 0x40 * i + 0x3C);
+        if (q >= oldEnd) {
+            wr32(o + newEnd + 0x40 * i + 0x3C, q + delta);
+        }
+    }
+    wr32(o, size);
+    if (tpl) {
+        memset(o + 0x44, 0, 64);
+        memcpy(o + 0x44, kModels[p].name, strlen(kModels[p].name));
+    }
+    free(*out);
+    *out = o;
+    *outSize = size;
+    return 1;
+}
+
 static int recipeAnim(const char* name, void* user) {
     const int p = (int)(intptr_t)user;
-    return portAnimRecipeHas(kModels[p].recipe, name) ||
+    return commAnim(p, name) != NULL || portAnimRecipeHas(kModels[p].recipe, name) ||
            (posesOf(p)->recipe != NULL && portAnimRecipeHas(posesOf(p)->recipe, name));
 }
 
@@ -141,15 +909,16 @@ static int posesBake(int p, uint8_t** out, uint32_t* outSize) {
 
 /* made once a Paper Mario ROM is linked (at the start, or later from the Paper Mario 64 page: portPm64ModelsFrame);
  * with none, nothing of Paper Mario 64 is made or logged (modes_master_quest) */
-static int sModelsWait;
+static int sModelsWait PORT_HOST_DATA;
 
 static void modelsMake(void) {
     int p, made = 0;
     portAnimRecipeSetLoader(loadModel); /* (a recipe's or a pose's "from_model": Sushie from c_puku) */
     for (p = 1; p < PM64_PARTNER_COUNT; p++) {
-        uint32_t size = 0, outSize = 0;
+        uint32_t size = 0, outSize = 0, tplSize = 0, nDisc = 0;
         uint8_t* disc;
         uint8_t* out = NULL;
+        uint8_t* tpl = NULL;
         char path[64], why[200];
         sMade[p] = 0;
         snprintf(path, sizeof(path), "a/%s", kModels[p].base);
@@ -164,14 +933,44 @@ static void modelsMake(void) {
         } else if (posesOf(p)->recipe != NULL && posesOf(p)->nRows > 0) {
             posesBake(p, &out, &outSize); /* (if it can't: the model without them, its rows the sprite's) */
         }
+        if (out != NULL && kCommModels[p - 1].images > 0 && kCommModels[p - 1].images <= 256) {
+            /* (the new faces their animations switch to; with none made, those binds show the disc's images) */
+            unsigned char made[256];
+            memset(made, 0, sizeof(made));
+            tpl = facesTpl(p, &tplSize, made, &nDisc);
+            if (!commTables(p, &out, &outSize, made, tpl != NULL)) {
+                free(tpl);
+                tpl = NULL;
+            }
+        }
+        if (out != NULL) {
+            commApply(p, &out, &outSize); /* (community-made animations in place of ours of their names) */
+        }
+        if (out != NULL && getenv("TTYD_PM64_MODELS_DUMP") != NULL) {
+            /* (the made model, for pm64_community_anims.py check --out / exact to compare) */
+            char dump[1024];
+            snprintf(dump, sizeof(dump), "%s/%s", getenv("TTYD_PM64_MODELS_DUMP"), kModels[p].name);
+            portFileWriteAll(dump, out, outSize);
+            if (tpl != NULL) {
+                snprintf(dump, sizeof(dump), "%s/%s-", getenv("TTYD_PM64_MODELS_DUMP"), kModels[p].name);
+                portFileWriteAll(dump, tpl, tplSize);
+            }
+        }
         if (out != NULL && !portAnimCheckModel(out, outSize, recipeAnim, (void*)(intptr_t)p, why, sizeof(why))) {
             LOG("[pm64] models: %s fails its check (%s)", kModels[p].name, why);
         } else if (out != NULL) {
             snprintf(path, sizeof(path), "/a/%s", kModels[p].name);
             portModsSetHostFile(path, out, outSize);
+            if (tpl != NULL) {
+                snprintf(path, sizeof(path), "/a/%s-", kModels[p].name);
+                portModsSetHostFile(path, tpl, tplSize);
+                LOG("[pm64] models: %s: %d new faces after the disc's %u images", kModels[p].name,
+                    kCommModels[p - 1].images - (int)nDisc, nDisc);
+            }
             sMade[p] = 1;
             made++;
         }
+        free(tpl);
         free(out);
         free(disc);
     }
@@ -204,8 +1003,8 @@ void portPm64ModelsInit(void) {
  * in the paper look, only where a model or a row's pose is missing); off, the Paper Mario 64 sprites.
  * $TTYD_PM64_POSES (tests) overrides it: 1 the models, 0 the sprites. */
 static int modelsLook(void) {
-    static int sEnv = -2;
-    static int* sSet;
+    static int sEnv PORT_HOST_DATA = -2; /* (host: not put back with the game) */
+    static int* sSet PORT_HOST_DATA;
     if (sEnv == -2) {
         const char* e = getenv("TTYD_PM64_POSES");
         sEnv = e != NULL && e[0] != 0 ? atoi(e) > 0 : -1;
@@ -233,13 +1032,17 @@ const char* portPm64PartnerModel(int p) {
 
 /* --- the stand-ins */
 
-#define STANDS 8
+/* (the Party tab's Paper Mario 64 page holds all eight at once, beside Mario's partner and co-op companions in the
+   field: at 8 the last one asked for, Bow, never got hers and stayed the ROM's sprite) */
+#define STANDS 16
 static struct {
     int source1; /* the host's pose + 1 (0: none) */
     int pose1;   /* the model's + 1 */
+    int sparkPose1; /* Watt's A_2 sparks copy + 1 (0: none) */
     int p;
     char anim[16];
     unsigned stepped;
+    unsigned sparkStepped;
 } sStand[STANDS];
 /* Kooper's shell's stand-in beside stand-in s (SHELL_NAME): its pose + 1 (0 none), asked for by a draw (loaded at
  * the next frame's start), its last step */
@@ -289,8 +1092,8 @@ static struct {
     unsigned key;
     uint8_t* tex;
     unsigned sum;
-} sRecolored[RECOLORED_MAX];
-static int sRecoloredN;
+} sRecolored[RECOLORED_MAX] PORT_HOST_DATA;
+static int sRecoloredN PORT_HOST_DATA;
 
 static int lumaOf(const uint8_t* c) {
     return (int)(0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2] + 0.5f);
@@ -602,12 +1405,37 @@ static void shellFree(int s) {
     sShell[s].ptr = NULL;
 }
 
+/* Watt's sparks copy of stand-in s (sparkPose1) still ours: marked when made (its pad, SPARK_MAGIC + s) and still
+ * Watt's model. A room change frees the pool's poses and another may take the slot: only the mark tells them apart,
+ * so neither standFree nor the draw touches someone else's pose. */
+#define SPARK_MAGIC 0x5753504Bu /* (WSPK) */
+static int sparkOurs(int s) {
+    const AnimationPose* d;
+    unsigned magic;
+    if (sStand[s].sparkPose1 <= 0 || !portAnimGamePool()) {
+        return 0;
+    }
+    d = animPoseGetAnimPosePtr(sStand[s].sparkPose1 - 1);
+    if (d == NULL || !(d->flags & ANIM_POSE_FLAG_USED) || d->typeFlags != 0) {
+        return 0;
+    }
+    memcpy(&magic, d->pad_16C, sizeof(magic));
+    return magic == SPARK_MAGIC + (unsigned)s &&
+           !strcmp(animPoseGetAnimBaseDataPtr(sStand[s].sparkPose1 - 1)->fileName, kModels[PM64_PARTNER_WATT].name);
+}
+
 static void standFree(int s) {
     shellFree(s);
     if (standValid(s)) {
         animPoseRelease(sStand[s].pose1 - 1);
     }
+    if (sparkOurs(s)) {
+        memset(animPoseGetAnimPosePtr(sStand[s].sparkPose1 - 1)->pad_16C, 0,
+               sizeof(animPoseGetAnimPosePtr(sStand[s].sparkPose1 - 1)->pad_16C));
+        animPoseRelease(sStand[s].sparkPose1 - 1);
+    }
     sStand[s].pose1 = 0;
+    sStand[s].sparkPose1 = 0;
     sStand[s].source1 = 0;
     sStand[s].anim[0] = '\0';
     sLook[s].n = 0;
@@ -628,6 +1456,10 @@ void portPm64ModelsFrame(void) {
     if (sModelsWait && portPm64Linked()) {
         sModelsWait = 0;
         modelsMake();
+    }
+    if (!portAnimGamePool()) {
+        sWants = 0;
+        return; /* (the stand-ins are the game's pool's: none made in the second screen's menu's) */
     }
     for (w = 0; w < sWants; w++) {
         const int poseId = sWant[w].source1 - 1;
@@ -666,6 +1498,16 @@ void portPm64ModelsFrame(void) {
         }
         sStand[s].source1 = poseId + 1;
         sStand[s].pose1 = pose + 1;
+        sStand[s].sparkPose1 = 0;
+        if (p == PM64_PARTNER_WATT && commAnim(PM64_PARTNER_WATT, "A_2") != NULL) {
+            const int sp = animPoseEntry(kModels[p].name, src->type);
+            if (sp >= 0) {
+                const unsigned magic = SPARK_MAGIC + (unsigned)s;
+                memcpy(animPoseGetAnimPosePtr(sp)->pad_16C, &magic, sizeof(magic)); /* (sparkOurs) */
+                sStand[s].sparkPose1 = sp + 1;
+                sStand[s].sparkStepped = 0;
+            }
+        }
         sStand[s].p = p;
         sStand[s].anim[0] = '\0';
         sStand[s].stepped = 0;
@@ -722,7 +1564,8 @@ static const Pm64PoseRow* poseRowByAnim(int p, const char* anim) {
 /* the row's extras and parts at this frame, after the animation's own (animPoseMain): texture frames and groups on
  * the pose's buffers, the tint and the sprite-pixel parts kept for this frame's draws */
 static void lookStep(int s, int p, int pose, const char* anim, float frame, const Pm64Anim* sprite) {
-    const Pm64PoseRow* r = frame >= 0.0f ? poseRowByAnim(p, anim) : NULL;
+    /* (a community-made animation plays as theirs: none of our row's rules over it) */
+    const Pm64PoseRow* r = frame >= 0.0f && commAnim(p, anim) == NULL ? poseRowByAnim(p, anim) : NULL;
     AnimationPose* dst = animPoseGetAnimPosePtr(pose);
     AnimationPoseData* dd = animPoseGetAnimBaseDataPtr(pose);
     int i, j, k;
@@ -1077,8 +1920,8 @@ static struct {
     int fmt, w, h;
     uint8_t blue[3];
     uint8_t* tex; /* NULL: no green in it (drawn as it is) */
-} sShellTex[SHELL_TEX_MAX];
-static int sShellTexN;
+} sShellTex[SHELL_TEX_MAX] PORT_HOST_DATA;
+static int sShellTexN PORT_HOST_DATA;
 
 /* the shell's texture t, its green Kooper's blue: a texel greener than its red and blue (the TTYD shell's green, up
  * to (0, 170, 24), and its near-black green edge) becomes the blue times its green over 170, so its shading stays
@@ -1290,7 +2133,7 @@ static int shellDraw(int s, AnimationPose* src, const Pm64Anim* sprite, int phas
     dst->scaleZFlip = 1.0f;
     animPoseDrawMtx(pose, mtx, xluMode, 45.0f * (float)phase, scale * SHELL_SCALE);
     if (xluMode == 1 && !portPaperShadowPass()) {
-        static int sTold;
+        static int sTold PORT_HOST_DATA; /* (a log's: not put back with the game) */
         const char* log = getenv("TTYD_PM64_LOG");
         if (!sTold && log != NULL && atoi(log) > 0) {
             sTold = 1;
@@ -1309,8 +2152,8 @@ static int modelDraw(int poseId, int p, const char* anim, float (*mtx)[4], int x
     AnimationPoseData* dd;
     unsigned t;
     int s, pose, phase;
-    if (poseId < 0 || portPm64PartnerModel(p) == NULL) {
-        return 0;
+    if (poseId < 0 || portPm64PartnerModel(p) == NULL || !portAnimGamePool()) {
+        return 0; /* (the second screen's menu: the sprite; the stand-ins are the game's pool's) */
     }
     src = animPoseGetAnimPosePtr(poseId);
     for (s = 0; s < STANDS && sStand[s].source1 != poseId + 1; s++) {
@@ -1331,7 +2174,7 @@ static int modelDraw(int poseId, int p, const char* anim, float (*mtx)[4], int x
         return 0;
     }
     pose = sStand[s].pose1 - 1;
-    if ((flags & PM64_MODEL_FIXED) && (phase = shellPhase(p, sprite)) >= 0 &&
+    if ((flags & PM64_MODEL_FIXED) && commAnim(p, anim) == NULL && (phase = shellPhase(p, sprite)) >= 0 &&
         shellDraw(s, src, sprite, phase, mtx, xluMode, scale, alpha)) {
         return 1; /* (Kooper in his shell: the TTYD Koopa shell in Kooper's blue) */
     }
@@ -1340,9 +2183,15 @@ static int modelDraw(int poseId, int p, const char* anim, float (*mtx)[4], int x
     /* the animation, once a frame (a name the model hasn't got: its stand) */
     t = gp != NULL ? gp->retraceCount + 1 : 1;
     /* (an in-between frame at a high refresh rate: posed at that moment and put back after, never latched; the
-       next real frame, same retrace, steps it: latched there, a 120 Hz screen froze it, owner 11-24 Tippi) */
+       next real frame, same retrace, steps it: latched there, a 120 Hz screen froze it, Tippi) */
     if (portInterpInBetween()) {
+        const OSTime saved = dst->localTime;
+        const OSTime now = animTimeGetTime(dst->type);
+        if (now < saved) {
+            dst->localTime = now; /* (prevent unsigned underflow on loop wraps during 120fps interpolation) */
+        }
         animPoseMain(pose);
+        dst->localTime = saved;
     } else if (sStand[s].stepped != t) {
         sStand[s].stepped = t;
         if (anim == NULL || portCosmeticFindAnim(dd, anim) == NULL) {
@@ -1357,8 +2206,9 @@ static int modelDraw(int poseId, int p, const char* anim, float (*mtx)[4], int x
            over it: the clock is whole milliseconds, and a frame's step key must be reached, not missed) */
         dst->localTimeRate = src->localTimeRate;
         if (frame >= 0.0f) {
-            const OSTime ms = (OSTime)ceilf(frame * (1000.0f / 60.0f)) + (frame > 0.0f ? 1 : 0);
-            dst->localTimeRate = 1.0f;
+            const float rate = period > 0.0f ? period : 1.0f;
+            const OSTime ms = (OSTime)ceilf((frame / rate) * (1000.0f / 60.0f)) + (frame > 0.0f ? 1 : 0);
+            dst->localTimeRate = rate;
             dst->localTime = animTimeGetTime(dst->type) - ms;
         } else if (period > 0.0f && dst->animId >= 0 && dst->animId < dd->animCount && dd->anims[dst->animId].data != NULL &&
             dd->anims[dst->animId].data->loopInfoCount > 0) {
@@ -1412,7 +2262,7 @@ static int modelDraw(int poseId, int p, const char* anim, float (*mtx)[4], int x
         if (portPm64LookStage(poseId, xluMode) && !portPaperShadowPass()) { /* (a menu's stage 2 too) */
             /* (the joints' matrices for this very draw, made here: the pose's world matrices are those of whichever
                of its passes evaluated them last, a frame behind when the opaque pass comes after: Watt's features
-               trailed him round Mario in Turbo Charge) */
+               trailed her round Mario in Turbo Charge) */
             static Mtx sGroups[64];
             Mtx q, t;
             int ng;
@@ -1466,6 +2316,73 @@ int portPm64PosesOn(void) {
     return modelsLook();
 }
 
+int portPm64ModelHasAnim(int p, const char* anim) {
+    return commAnim(p, anim) != NULL;
+}
+
+int portPm64CommAnimInfo(int p, const char* anim, int* frames, int* loop) {
+    const CommAnim* a = commAnim(p, anim);
+    if (a == NULL || a->nLoop <= 0 || kCommLoops[a->firstLoop].end < 1.0f) {
+        return 0;
+    }
+    if (frames != NULL) {
+        *frames = (int)(kCommLoops[a->firstLoop].end + 0.5f);
+    }
+    if (loop != NULL) {
+        *loop = kCommLoops[a->firstLoop].loop != 0;
+    }
+    return 1;
+}
+
+void portPm64ModelDrawWattSparks(int poseId, float (*mtx)[4], int xluMode, float scale, float alpha) {
+    int s, sp;
+    AnimationPose* src;
+    AnimationPose* dst;
+    unsigned t;
+    if (poseId < 0 || !portAnimGamePool()) {
+        return;
+    }
+    for (s = 0; s < STANDS && sStand[s].source1 != poseId + 1; s++) {
+    }
+    if (s == STANDS || sStand[s].p != PM64_PARTNER_WATT || !sparkOurs(s)) {
+        return; /* (none, or its pose freed with the room and maybe another's now) */
+    }
+    sp = sStand[s].sparkPose1 - 1;
+    src = animPoseGetAnimPosePtr(poseId);
+    dst = animPoseGetAnimPosePtr(sp);
+    if (src == NULL || dst == NULL || !(dst->flags & ANIM_POSE_FLAG_USED)) {
+        return;
+    }
+    t = (gp != NULL ? gp->retraceCount : 0) + 1u;
+    if (portInterpInBetween()) {
+        animPoseMain(sp);
+    } else if (sStand[s].sparkStepped != t) {
+        if (sStand[s].sparkStepped == 0) {
+            animPoseSetAnim(sp, "A_2", 1);
+            LOG("[pm64] TTYD look: Watt's sparks (A_2) drawn as a second model on their own clock");
+        }
+        sStand[s].sparkStepped = t;
+        animPoseMain(sp);
+    }
+    dst->materialFlag = src->materialFlag;
+    dst->materialColor = src->materialColor;
+    if (alpha < 1.0f) {
+        if (!(dst->materialFlag & ANIM_MATERIAL_FLAG_EVT_COLOR)) {
+            dst->materialColor = (GXColor){0xFF, 0xFF, 0xFF, 0xFF};
+        }
+        dst->materialFlag |= ANIM_MATERIAL_FLAG_EVT_COLOR;
+        dst->materialColor.a = (u8)((float)dst->materialColor.a * (alpha < 0.0f ? 0.0f : alpha));
+    }
+    dst->gxCallback = src->gxCallback;
+    dst->disableDraw = src->disableDraw;
+    dst->flags &= ~(ANIM_POSE_FLAG_PERA | ANIM_POSE_FLAG_INSTANT_TURN);
+    dst->peraRotY = 0.0f;
+    dst->rotationY = 0.0f;
+    dst->peraTargetRotY = 0.0f;
+    dst->scaleZFlip = 1.0f;
+    drawKeepJoints(sp, dst, mtx, xluMode, 0.0f, scale);
+}
+
 static const Pm64PoseRow* poseRow(int p, int battle, int row) {
     int i;
     if (p <= 0 || p >= PM64_PARTNER_COUNT || !sPosed[p]) {
@@ -1499,6 +2416,18 @@ const char* portPm64PoseAnim(int p, int battle, int row, int* frames, int* loop,
     }
     if (loop != NULL) {
         *loop = r->loop;
+    }
+    {
+        /* (a row others animated: its clock on their animation's own length and loop, so every frame of it plays) */
+        const CommAnim* a = commAnim(p, r->anim);
+        if (a != NULL && a->nLoop > 0 && kCommLoops[a->firstLoop].end >= 1.0f) {
+            if (frames != NULL) {
+                *frames = (int)(kCommLoops[a->firstLoop].end + 0.5f);
+            }
+            if (loop != NULL) {
+                *loop = kCommLoops[a->firstLoop].loop != 0;
+            }
+        }
     }
     if (sprite != NULL) {
         *sprite = r->sprite;
@@ -1535,7 +2464,7 @@ void portPm64PoseEvents(int p, int battle, int row, float from, float to) {
 
 void portPm64ModelRelease(int poseId) {
     int s;
-    for (s = 0; s < STANDS; s++) {
+    for (s = 0; s < STANDS && portAnimGamePool(); s++) {
         if (poseId >= 0 && sStand[s].source1 == poseId + 1) {
             standFree(s);
         }

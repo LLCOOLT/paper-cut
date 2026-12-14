@@ -13,6 +13,15 @@
 #include "port/settings.h"
 #include "port/versions.h"
 #include <math.h>
+#ifndef _WIN32
+#include <dirent.h>
+#include <sched.h>
+#else
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#undef near /* (windows.h's old near/far: names here) */
+#undef far
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -94,6 +103,11 @@ static void cachePath(char* out, size_t size, int dir) {
     snprintf(out, size, dir ? "%s/pm64" : "%s/pm64/rom_cache.bin", portSettingsUserPath());
 }
 
+/* a prepared cache, waiting for portPm64LinkCommit */
+static void stagePath(char* out, size_t size) {
+    snprintf(out, size, "%s/pm64/rom_cache.new", portSettingsUserPath());
+}
+
 static void put32(uint8_t* p, uint32_t v) {
     p[0] = (uint8_t)v;
     p[1] = (uint8_t)(v >> 8);
@@ -106,6 +120,7 @@ static uint32_t get32(const uint8_t* p) {
 }
 
 static void forget(void);
+static void stripForTest(const char* tag);
 
 /* Tests (docs/TECHNICAL.md): TTYD_PM64_ROM=<file> links that ROM into the user
  * folder at the first look at the cache, as the settings page's picker would;
@@ -127,6 +142,9 @@ static void envLink(void) {
         printf("[pm64] TTYD_PM64_ROM: unlinked\n");
     } else if ((v = portPm64LinkFile(rom, err, sizeof(err))) != PM64_NONE) {
         printf("[pm64] TTYD_PM64_ROM: linked %s\n", portPm64VersionName(v));
+        if (getenv("TTYD_PM64_CACHE_STRIP") != NULL) {
+            stripForTest(getenv("TTYD_PM64_CACHE_STRIP"));
+        }
         if (getenv("TTYD_PM64_LOUDNESS") != NULL) { /* (tests: each mapped song's level) */
             portPm64LoudnessReport(atoi(getenv("TTYD_PM64_LOUDNESS")));
         }
@@ -369,11 +387,86 @@ static long findItems(const uint8_t* rom, size_t size) {
     return -1;
 }
 
-int portPm64LinkRom(void* romData, size_t size, char* err, size_t errSize) {
+/* The Star Beam's effect graphics (port/pm64_spirits.h): gEffectTable (0x18-byte entries: entry point, the code's
+ * ROM range, its address, the graphics' ROM range), found by its run of entries (each one empty, or an 0xE0......
+ * overlay with its ROM ranges in the ROM); entry 120 is EFFECT_PEACH_STAR_BEAM (the decomp's effects.yaml), whose
+ * graphics hold the beam's texture, Twink and the seven Star Spirits. Checked by its size and its texture loads at
+ * their places (a ROM where they aren't gets no part: the Star Beam then draws its Spirits from their sprites) */
+#define FX_PEACH_STAR_BEAM 120
+#define FX_STAR_BEAM_GFX_SIZE 0x55B0u
+static int findStarBeamGfx(const uint8_t* rom, size_t size, uint32_t* from) {
+    size_t at;
+    for (at = 0x1000; at + 0x18 * 140 <= size && at < 0x400000; at += 4) {
+        int k, real = 0;
+        for (k = 0; k < 140; k++) {
+            const uint8_t* e = rom + at + (size_t)k * 0x18;
+            const uint32_t a = be32(e), b = be32(e + 4), c = be32(e + 8), d = be32(e + 12), g0 = be32(e + 16),
+                           g1 = be32(e + 20);
+            if ((a | b | c | d | g0 | g1) == 0) {
+                continue;
+            }
+            if ((a >> 24) != 0xE0 || (d >> 24) != 0xE0 || b == 0 || b >= c || c > size ||
+                !((g0 == 0 && g1 == 0) || (g0 != 0 && g0 < g1 && g1 <= size))) {
+                break;
+            }
+            real++;
+        }
+        if (real >= 100 && k > FX_PEACH_STAR_BEAM) {
+            const uint8_t* e = rom + at + (size_t)FX_PEACH_STAR_BEAM * 0x18;
+            const uint32_t g0 = be32(e + 16), g1 = be32(e + 20);
+            if (g1 <= g0 || g1 - g0 != FX_STAR_BEAM_GFX_SIZE || rom[g0 + 0x5040] != 0xFD ||
+                rom[g0 + 0x51A0] != 0xFD || be32(rom + g0 + 0x5044) != 0x090003E8u ||
+                be32(rom + g0 + 0x51A4) != 0x090009E8u) {
+                continue; /* (empty entries before the table's first: not lined up yet) */
+            }
+            *from = g0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the parts' contents where the layout says they are, before any is cached: a part where the table is wrong for
+ * a ROM (a version's offsets never checked against its image) refuses the link with a reason instead of handing
+ * the readers garbage. 1 sane; 0 and the part's name in *what */
+static int partsSane(const uint8_t* rom, const RomLayout* L, uint32_t spriteSize, const char** what) {
+    int i;
+    /* the sprite section: its header's offsets (player sprites, NPC sprites, the end, ...) inside it, rising */
+    {
+        uint32_t last = 0;
+        for (i = 0; i < 4; i++) {
+            const uint32_t o = be32(rom + L->sprites + 0x10 + i * 4);
+            if (o < 0x10 || o < last || o > spriteSize) {
+                *what = "sprite section";
+                return 0;
+            }
+            last = o;
+        }
+    }
+    /* the audio archive: "SBN " */
+    if (memcmp(rom + L->audio[0], "SBN ", 4) != 0) {
+        *what = "sound archive";
+        return 0;
+    }
+    /* each message archive: its first section's offset inside it, past the section table */
+    for (i = 0; i < 4; i++) {
+        if (L->msg[i][1] > L->msg[i][0]) {
+            const uint32_t first = be32(rom + L->msg[i][0]), span = L->msg[i][1] - L->msg[i][0];
+            if (first < 8 || first >= span || (first & 3) != 0) {
+                *what = "text";
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+int portPm64LinkPrepare(void* romData, size_t size, char* err, size_t errSize) {
     uint8_t* rom = (uint8_t*)romData;
     const RomLayout* L = NULL;
     char hex[41];
-    char path[1024], tmp[1100];
+    char path[1024];
+    const char* what = "";
     struct {
         uint32_t tag, from, size;
     } segs[MAX_SEGS];
@@ -408,8 +501,10 @@ int portPm64LinkRom(void* romData, size_t size, char* err, size_t errSize) {
                  hex, claims != PM64_NONE ? "; its header: Paper Mario, " : "", portPm64VersionName(claims));
         return PM64_NONE;
     }
-    /* the sprite section: its header's last offset is its size */
-    if ((size_t)L->sprites + 0x20 > size) {
+    /* the sprite section: its header's last offset is its size (every part's end in 64 bits: a 32-bit phone's
+       size_t would wrap on a bad one) */
+    if ((uint64_t)L->sprites + 0x20 > size || (uint64_t)L->audio[0] + 4 > size ||
+        (uint64_t)L->msg[0][0] + 4 > size) {
         snprintf(err, errSize, "The ROM is too short.");
         return PM64_NONE;
     }
@@ -447,18 +542,35 @@ int portPm64LinkRom(void* romData, size_t size, char* err, size_t errSize) {
         segs[n].size = ICON_ARCHIVE_SIZE;
         n++;
     }
+    {
+        /* (no format bump: a cache linked before has no such part, and the Star Beam draws without it) */
+        uint32_t fx;
+        if (findStarBeamGfx(rom, size, &fx)) {
+            segs[n].tag = PM64_SEG_FX_STAR_BEAM;
+            segs[n].from = fx;
+            segs[n].size = FX_STAR_BEAM_GFX_SIZE;
+            n++;
+        }
+    }
     for (i = 0; i < n; i++) {
-        if ((size_t)segs[i].from + segs[i].size > size) {
+        if ((uint64_t)segs[i].from + segs[i].size > size || segs[i].size > 32u * 1024 * 1024) {
             snprintf(err, errSize, "The ROM is too short.");
             return PM64_NONE;
         }
     }
+    if (!partsSane(rom, L, segs[0].size, &what)) {
+        snprintf(err, errSize,
+                 "Paper Mario (%s) is known, but its %s isn't where Paper Cut looks: it can't be linked yet. "
+                 "A US or Japanese ROM links.",
+                 portPm64VersionName(L->version), what);
+        return PM64_NONE;
+    }
 
-    /* written beside, then put in place */
+    /* written beside the cache in use (rom_cache.new, itself through .tmp and synced), put in place by
+       portPm64LinkCommit */
     cachePath(path, sizeof(path), 1);
     pm64Mkdir(path);
-    cachePath(path, sizeof(path), 0);
-    snprintf(tmp, sizeof(tmp), "%s.tmp", path); /* (portFileWriteOpen's) */
+    stagePath(path, sizeof(path));
     if ((f = portFileWriteOpen(path, "wb")) == NULL) {
         snprintf(err, errSize, "The cache couldn't be written in the user folder.");
         return PM64_NONE;
@@ -480,17 +592,50 @@ int portPm64LinkRom(void* romData, size_t size, char* err, size_t errSize) {
     for (i = 0; i < n; i++) {
         fwrite(rom + segs[i].from, 1, segs[i].size, f);
     }
-    forget();
-    /* (flushed, synced, the close checked, then renamed over the last one: a crash never leaves the link
-       half gone) */
+    /* (flushed, synced, the close checked: a crash never leaves a half cache to be committed) */
     if (!portFileWriteClose(f, path)) {
-        portRemove(tmp);
         snprintf(err, errSize, "The cache couldn't be written in the user folder (is it full?).");
-        sCache.read = 0;
+        return PM64_NONE;
+    }
+    return L->version;
+}
+
+int portPm64LinkCommit(int version, char* err, size_t errSize) {
+    char path[1024], stage[1024];
+    if (err != NULL && errSize > 0) {
+        err[0] = '\0';
+    }
+    cachePath(path, sizeof(path), 0);
+    stagePath(stage, sizeof(stage));
+    forget();
+    if (portRename(stage, path) != 0) {
+        portRemove(stage);
+        snprintf(err, errSize, "The cache couldn't be written in the user folder (is it full?).");
+        sCache.read = 0; /* (the last link's cache, if any, stays: looked at again) */
         return PM64_NONE;
     }
     sCache.read = 0;
-    return portPm64Linked();
+    {
+        char checked[1024];
+        snprintf(checked, sizeof(checked), "%s/pm64/rom_cache.checked", portSettingsUserPath());
+        portRemove(checked); /* (a new cache: what it lacks is looked at again) */
+    }
+    if (portPm64Linked() != version) {
+        snprintf(err, errSize, "The cache couldn't be read back from the user folder.");
+        return PM64_NONE;
+    }
+    return version;
+}
+
+void portPm64LinkDiscard(void) {
+    char stage[1024];
+    stagePath(stage, sizeof(stage));
+    portRemove(stage);
+}
+
+int portPm64LinkRom(void* romData, size_t size, char* err, size_t errSize) {
+    const int v = portPm64LinkPrepare(romData, size, err, errSize);
+    return v != PM64_NONE ? portPm64LinkCommit(v, err, errSize) : PM64_NONE;
 }
 
 int portPm64LinkFile(const char* path, char* err, size_t errSize) {
@@ -505,7 +650,7 @@ int portPm64LinkFile(const char* path, char* err, size_t errSize) {
     fseek(f, 0, SEEK_END);
     size = ftell(f);
     fseek(f, 0, SEEK_SET);
-    if (size <= 0 || size > 64L * 1024 * 1024 || /* (the largest Paper Mario ROM: 40 MB) */ (rom = (uint8_t*)malloc((size_t)size)) == NULL) {
+    if (size <= 0 || size > 64L * 1024 * 1024 || /* (the largest Paper Mario ROM, the European one: 64 MB) */ (rom = (uint8_t*)malloc((size_t)size)) == NULL) {
         fclose(f);
         snprintf(err, errSize, "That file isn't an N64 ROM.");
         return PM64_NONE;
@@ -517,7 +662,314 @@ int portPm64LinkFile(const char* path, char* err, size_t errSize) {
     }
     fclose(f);
     free(rom);
+    if (v != PM64_NONE) {
+        portPm64LinkSource(path);
+    }
     return v;
+}
+
+/* --- An older cache brought up to date (port/include/port/pm64.h, portPm64CacheRepair)
+ *
+ * A part added after a player linked (the Star Beam's art, FXSB) is optional: no format bump, so their cache
+ * still reads. At the next start, behind "Preparing graphics", the linked ROM is looked for (where the last link
+ * read it, then the user folder, its pm64 folder and Downloads, as the link page looks) and, the same release,
+ * the cache is made again from it: the whole of it, as a link would. Nothing drawn from the cache has been shown
+ * yet, so no art changes on screen. No ROM found: the cache stays and so do the fallbacks (asked again next
+ * start). A ROM that hasn't the part either: rom_cache.checked says so, and it isn't read again until a link. */
+
+static const uint32_t kOptionalTags[] = {PM64_SEG_FX_STAR_BEAM};
+static int sStrippedForTest; /* (stripForTest ran this start) */
+
+static void sourcePath(char* out, size_t size) {
+    snprintf(out, size, "%s/pm64/rom_source.txt", portSettingsUserPath());
+}
+
+static void checkedPath(char* out, size_t size) {
+    snprintf(out, size, "%s/pm64/rom_cache.checked", portSettingsUserPath());
+}
+
+static int cacheHas(uint32_t tag) {
+    int i;
+    for (i = 0; i < sCache.count; i++) {
+        if (sCache.seg[i].tag == tag) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the optional parts this cache lacks, as their tags' letters ("FXSB "), "" none */
+static void missingTags(char* out, size_t size) {
+    size_t i, n = 0;
+    out[0] = '\0';
+    for (i = 0; i < sizeof(kOptionalTags) / sizeof(kOptionalTags[0]) && n + 6 < size; i++) {
+        if (!cacheHas(kOptionalTags[i])) {
+            const uint32_t t = kOptionalTags[i];
+            out[n++] = (char)(t >> 24); /* (PM64_TAG's order: the first letter highest) */
+            out[n++] = (char)(t >> 16);
+            out[n++] = (char)(t >> 8);
+            out[n++] = (char)t;
+            out[n++] = ' ';
+            out[n] = '\0';
+        }
+    }
+}
+
+void portPm64LinkSource(const char* path) {
+    char at[1024];
+    FILE* f;
+    if (path == NULL || path[0] == '\0') {
+        return;
+    }
+    sourcePath(at, sizeof(at));
+    if ((f = portFileWriteOpen(at, "wb")) != NULL) {
+        fputs(path, f);
+        portFileWriteClose(f, at);
+    }
+}
+
+/* a ROM file of the linked release made into the cache again; 1 done */
+static int repairFrom(const char* path, int want) {
+    char err[256];
+    const long long size = portFileSize(path);
+    uint8_t head[0x1000];
+    uint8_t* rom;
+    FILE* f;
+    int v;
+    if (size < (long long)sizeof(head) || size > 64LL * 1024 * 1024 || (f = portFopen(path, "rb")) == NULL) {
+        return 0;
+    }
+    /* (a ROM of another release, or another game, left unread past its header) */
+    if (fread(head, 1, sizeof(head), f) != sizeof(head) || portPm64RomToBigEndian(head, sizeof(head)) != 1 ||
+        portPm64RomHeaderVersion(head, sizeof(head)) != want || (rom = (uint8_t*)malloc((size_t)size)) == NULL) {
+        fclose(f);
+        return 0;
+    }
+    fseek(f, 0, SEEK_SET);
+    v = fread(rom, 1, (size_t)size, f) == (size_t)size ? portPm64LinkPrepare(rom, (size_t)size, err, sizeof(err))
+                                                       : PM64_NONE;
+    fclose(f);
+    free(rom);
+    if (v != want) {
+        if (v != PM64_NONE) {
+            portPm64LinkDiscard();
+        }
+        return 0;
+    }
+    if (portPm64LinkCommit(v, err, sizeof(err)) != want) {
+        printf("[pm64] cache: couldn't be brought up to date: %s\n", err);
+        return 0;
+    }
+    portPm64LinkSource(path);
+    return 1;
+}
+
+static int romNamed(const char* name) {
+    const size_t n = strlen(name);
+    const char* ext = n > 4 ? name + n - 4 : "";
+    return ext[0] == '.' && (ext[1] == 'z' || ext[1] == 'Z' || ext[1] == 'n' || ext[1] == 'N' || ext[1] == 'v' ||
+                             ext[1] == 'V') && ext[2] == '6' && ext[3] == '4';
+}
+
+/* the ROM files in a folder (the link page's: .z64 .n64 .v64), each tried; 1 one made the cache */
+static int repairIn(const char* dir, int want, char* used, size_t usedSize) {
+    int done = 0;
+#ifdef _WIN32
+    wchar_t w[1100];
+    WIN32_FIND_DATAW fd;
+    HANDLE h;
+    char pattern[1100];
+    snprintf(pattern, sizeof(pattern), "%s/*.*64", dir);
+    if (MultiByteToWideChar(CP_UTF8, 0, pattern, -1, w, 1100) <= 0 ||
+        (h = FindFirstFileW(w, &fd)) == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    do {
+        char name[600], path[1700];
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+            WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, sizeof(name), NULL, NULL) <= 0 ||
+            !romNamed(name)) {
+            continue;
+        }
+        snprintf(path, sizeof(path), "%s/%s", dir, name);
+        if (repairFrom(path, want)) {
+            snprintf(used, usedSize, "%s", path);
+            done = 1;
+        }
+    } while (!done && FindNextFileW(h, &fd));
+    FindClose(h);
+#else
+    DIR* d;
+    struct dirent* e;
+    if ((d = opendir(dir)) == NULL) {
+        return 0;
+    }
+    while (!done && (e = readdir(d)) != NULL) {
+        char path[1700];
+        if (!romNamed(e->d_name)) {
+            continue;
+        }
+        snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+        if (portPathKind(path) == 1 && repairFrom(path, want)) {
+            snprintf(used, usedSize, "%s", path);
+            done = 1;
+        }
+    }
+    closedir(d);
+#endif
+    return done;
+}
+
+void portPm64CacheRepair(void) {
+    char missing[64], path[1024], used[1700] = "", checked[512] = "";
+    const int want = portPm64Linked();
+    const char* home;
+    FILE* f;
+    int done = 0;
+    if (want == PM64_NONE || sStrippedForTest) {
+        return; /* (a test's cache made older this start: brought up to date at the next) */
+    }
+    missingTags(missing, sizeof(missing));
+    if (missing[0] == '\0') {
+        return;
+    }
+    checkedPath(path, sizeof(path));
+    if ((f = portFopen(path, "rb")) != NULL) {
+        const size_t n = fread(checked, 1, sizeof(checked) - 1, f);
+        checked[n] = '\0';
+        fclose(f);
+        if (!strcmp(checked, missing)) {
+            return; /* (made from the ROM already, which hasn't these parts) */
+        }
+    }
+    /* where the last link read it */
+    sourcePath(path, sizeof(path));
+    if ((f = portFopen(path, "rb")) != NULL) {
+        const size_t n = fread(used, 1, sizeof(used) - 1, f);
+        used[n] = '\0';
+        fclose(f);
+        done = used[0] != '\0' && repairFrom(used, want);
+    }
+    /* the places the link page offers ROMs from */
+    if (!done) {
+        snprintf(path, sizeof(path), "%s", portSettingsUserPath());
+        done = repairIn(path, want, used, sizeof(used));
+    }
+    if (!done) {
+        snprintf(path, sizeof(path), "%s/pm64", portSettingsUserPath());
+        done = repairIn(path, want, used, sizeof(used));
+    }
+#ifdef _WIN32
+    home = getenv("USERPROFILE");
+#else
+    home = getenv("HOME");
+#endif
+    if (!done && home != NULL && home[0] != '\0') {
+        snprintf(path, sizeof(path), "%s/Downloads", home);
+        if (getenv("TTYD_PM64_DOWNLOADS") != NULL) { /* (tests: a Downloads folder of their own, "" none) */
+            snprintf(path, sizeof(path), "%s", getenv("TTYD_PM64_DOWNLOADS"));
+        }
+        done = path[0] != '\0' && repairIn(path, want, used, sizeof(used));
+    }
+    if (!done) {
+        printf("[pm64] cache: lacks %sbut the linked ROM wasn't found: link it again for them\n", missing);
+        fflush(stdout);
+        return;
+    }
+    {
+        char still[64];
+        const char* slash = strrchr(used, '/');
+        const char* back = strrchr(used, '\\');
+        missingTags(still, sizeof(still));
+        if (back != NULL && (slash == NULL || back > slash)) {
+            slash = back;
+        }
+        printf("[pm64] cache: brought up to date from %s: %s%s\n", slash != NULL ? slash + 1 : used,
+               still[0] == '\0' ? "every part" : "still lacks ", still);
+        if (still[0] != '\0') {
+            checkedPath(path, sizeof(path));
+            if ((f = portFileWriteOpen(path, "wb")) != NULL) {
+                fputs(still, f);
+                portFileWriteClose(f, path);
+            }
+        }
+        fflush(stdout);
+    }
+}
+
+/* Tests: TTYD_PM64_CACHE_STRIP=<tag> (e.g. FXSB) right after TTYD_PM64_ROM's link: that part taken out of the
+ * cache and where the ROM was forgotten, as a cache linked before the part was added ("FXSB keep": that kept) */
+static void stripForTest(const char* tag) {
+    char path[1024], tmp[1100];
+    const uint32_t t = PM64_TAG(tag[0], tag[1], tag[2], tag[3]);
+    long long size;
+    uint8_t* d;
+    FILE* f;
+    int i, n = 0, k = -1;
+    cachePath(path, sizeof(path), 0);
+    size = portFileSize(path);
+    if (strlen(tag) < 4 || size < 20 || (d = (uint8_t*)malloc((size_t)size)) == NULL) {
+        return;
+    }
+    if ((f = portFopen(path, "rb")) == NULL || fread(d, 1, (size_t)size, f) != (size_t)size) {
+        if (f != NULL) {
+            fclose(f);
+        }
+        free(d);
+        return;
+    }
+    fclose(f);
+    n = (int)get32(d + 16);
+    for (i = 0; i < n && 20 + 12 * (i + 1) <= size; i++) {
+        if (get32(d + 20 + 12 * i) == t) {
+            k = i;
+        }
+    }
+    if (k >= 0) {
+        /* (the index one entry shorter, every part 12 bytes earlier; the stripped part's bytes left out) */
+        const uint32_t off = get32(d + 20 + 12 * k + 4), len = get32(d + 20 + 12 * k + 8);
+        snprintf(tmp, sizeof(tmp), "%s.strip", path);
+        if ((f = portFileWriteOpen(tmp, "wb")) != NULL) {
+            uint8_t head[20];
+            memcpy(head, d, 20);
+            put32(head + 16, (uint32_t)(n - 1));
+            fwrite(head, 1, 20, f);
+            for (i = 0; i < n; i++) {
+                uint8_t e[12];
+                uint32_t o = get32(d + 20 + 12 * i + 4);
+                if (i == k) {
+                    continue;
+                }
+                o -= 12;
+                if (o + 12 > off) {
+                    o -= len;
+                }
+                memcpy(e, d + 20 + 12 * i, 12);
+                put32(e + 4, o);
+                fwrite(e, 1, 12, f);
+            }
+            for (i = 0; i < n; i++) {
+                if (i != k) {
+                    fwrite(d + get32(d + 20 + 12 * i + 4), 1, get32(d + 20 + 12 * i + 8), f);
+                }
+            }
+            if (portFileWriteClose(f, tmp)) {
+                forget();
+                portRename(tmp, path);
+            }
+        }
+    }
+    free(d);
+    if (strstr(tag, " keep") == NULL) { /* ("FXSB keep": where the ROM was kept, as a link from now on leaves) */
+        sourcePath(path, sizeof(path));
+        portRemove(path);
+    }
+    checkedPath(path, sizeof(path));
+    portRemove(path);
+    sStrippedForTest = 1;
+    printf("[pm64] cache: test: %.4s taken out, as a cache linked before it%s\n", tag,
+           strstr(tag, " keep") != NULL ? " (where the ROM was, kept)" : "");
+    fflush(stdout);
 }
 
 static void spritesForget(void);
@@ -597,8 +1049,39 @@ int portPm64AudioHold(const void* segment, int delta) {
     return 1;
 }
 
+/* The launcher's face thread (portPm64CastFace) reads the cache off the main thread: forget() must never free
+ * under it. A reader enters through portPm64FaceEnter (refused while a forget runs), and forget() cancels
+ * (a new generation: a reader in flight drops its result at its end) and waits for the readers to leave, at
+ * most one face's work. */
+static int sFaceReaders;
+static int sForgetting;
+
+int portPm64FaceEnter(void) {
+    __atomic_fetch_add(&sFaceReaders, 1, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&sForgetting, __ATOMIC_SEQ_CST) != 0) {
+        __atomic_fetch_sub(&sFaceReaders, 1, __ATOMIC_SEQ_CST);
+        return 0;
+    }
+    return 1;
+}
+
+void portPm64FaceLeave(void) {
+    __atomic_fetch_sub(&sFaceReaders, 1, __ATOMIC_SEQ_CST);
+}
+
+static void faceReadersWait(void) {
+    while (__atomic_load_n(&sFaceReaders, __ATOMIC_SEQ_CST) > 0) {
+#ifndef _WIN32
+        sched_yield();
+#endif
+    }
+}
+
 static void forget(void) {
     int i;
+    __atomic_add_fetch(&sForgetting, 1, __ATOMIC_SEQ_CST);
+    __atomic_add_fetch(&sCache.generation, 1, __ATOMIC_SEQ_CST); /* (cancels the face in flight) */
+    faceReadersWait();
     spritesForget();
     for (i = 0; i < sCache.count; i++) {
         if (sCache.seg[i].tag == PM64_SEG_AUDIO) {
@@ -611,13 +1094,17 @@ static void forget(void) {
     sCache.count = 0;
     sCache.version = PM64_NONE;
     sCache.read = 0;
-    sCache.generation++;
+    __atomic_sub_fetch(&sForgetting, 1, __ATOMIC_SEQ_CST);
 }
 
 void portPm64Unlink(void) {
     char path[1024];
     forget();
     cachePath(path, sizeof(path), 0);
+    portRemove(path);
+    snprintf(path, sizeof(path), "%s/pm64/rom_source.txt", portSettingsUserPath());
+    portRemove(path); /* (where the ROM was: forgotten with it) */
+    snprintf(path, sizeof(path), "%s/pm64/rom_cache.checked", portSettingsUserPath());
     portRemove(path);
     portPm64PosesForget(); /* (the poses' tables made with it: pm64_poses_pc.cpp) */
     sCache.read = 1; /* (nothing to read now) */
@@ -716,7 +1203,7 @@ struct Pm64Sprite {
     uint32_t raster[MAX_RASTERS];
     uint32_t palette[MAX_PALETTES];
     uint32_t anim[256];
-    void** tex; /* rasterCount x (paletteCount + 1): made textures */
+    void** tex; /* rasterCount x (paletteCount + 1): made textures (three sets: plain, paper look, smoothed) */
 };
 
 static Pm64Sprite* sSprites[MAX_SPRITES];
@@ -1120,8 +1607,9 @@ static int parseSprite(Pm64Sprite* s) {
                 ok = 0;
             }
         }
-        /* (each raster's textures by palette, then the same again in the paper look: portPm64RasterPaperTexture) */
-        s->tex = (void**)calloc(2 * (size_t)s->rasterCount * (size_t)(s->paletteCount + 1) + 1, sizeof(void*));
+        /* (each raster's textures by palette, then the same again in the paper look (portPm64RasterPaperTexture),
+           then smoothed (portPm64RasterDrawTex's)) */
+        s->tex = (void**)calloc(3 * (size_t)s->rasterCount * (size_t)(s->paletteCount + 1) + 1, sizeof(void*));
         ok = ok && s->tex != NULL;
     }
     return ok;
@@ -1447,6 +1935,7 @@ static struct {
     uint8_t* tex;
 } sSmooth[SMOOTH_MAX];
 static int sSmoothN;
+static int sSmoothWhole; /* portPm64RasterDrawTex's whole raster: made, not kept in sSmooth (the sprite keeps it) */
 
 /* Scale2x (EPX) on colour labels (w x h into 2w x 2h): each pixel four, a corner taking its two neighbours' label
    where they agree and the other two differ (tools/port/pm64_sprite.py _scale2x) */
@@ -1528,7 +2017,7 @@ const void* portPm64RasterTextureSmooth(const Pm64Sprite* s, int i, int pal, uns
     if (texH != NULL) {
         *texH = (H + 3) / 4 * 4;
     }
-    for (k = 0; k < sSmoothN; k++) {
+    for (k = 0; !sSmoothWhole && k < sSmoothN; k++) {
         if (sSmooth[k].s == s && sSmooth[k].gen == portPm64Generation() && sSmooth[k].i == i &&
             sSmooth[k].pal == pal && sSmooth[k].mask == mask && sSmooth[k].edge == edge &&
             sSmooth[k].notNear == notNear && sSmooth[k].rect[0] == rx && sSmooth[k].rect[1] == ry &&
@@ -1537,7 +2026,7 @@ const void* portPm64RasterTextureSmooth(const Pm64Sprite* s, int i, int pal, uns
             return sSmooth[k].tex;
         }
     }
-    if (sSmoothN >= SMOOTH_MAX) {
+    if (!sSmoothWhole && sSmoothN >= SMOOTH_MAX) {
         return NULL;
     }
     r = s->data + s->raster[i];
@@ -1613,6 +2102,9 @@ const void* portPm64RasterTextureSmooth(const Pm64Sprite* s, int i, int pal, uns
     free(lab2);
     free(lab4);
     free(big);
+    if (sSmoothWhole) {
+        return out;
+    }
     sSmooth[sSmoothN].s = s;
     sSmooth[sSmoothN].gen = portPm64Generation();
     sSmooth[sSmoothN].i = i;
@@ -1629,6 +2121,63 @@ const void* portPm64RasterTextureSmooth(const Pm64Sprite* s, int i, int pal, uns
     sSmooth[sSmoothN].tex = out;
     sSmoothN++;
     return out;
+}
+
+/* Ballot #76: the sprites drawn as sharp pixels or smooth ("pm64_sprite_smooth", Games and mods > Paper Mario 64:
+   Sprites; with the TTYD look off) */
+int portPm64SpritesSmooth(void) {
+    static int* sOn;
+    static int sSaid = -1;
+    if (sOn == NULL) {
+        sOn = portSettingsDeclare("pm64_sprite_smooth", 0, 0, 1);
+    }
+    if (sOn != NULL && *sOn != sSaid) {
+        sSaid = *sOn;
+        printf("[pm64] sprites: %s\n", sSaid ? "smooth" : "sharp pixels");
+        fflush(stdout);
+    }
+    return sOn != NULL && *sOn != 0;
+}
+
+int portPm64RasterDrawTex(const Pm64Sprite* cs, int i, int pal, Pm64DrawTex* out) {
+    Pm64Sprite* s = (Pm64Sprite*)cs;
+    int w, h, tw, th;
+    memset(out, 0, sizeof(*out));
+    if (s == NULL || !portPm64SpriteRaster(s, i, &w, &h, NULL) || w == 0 || h == 0) {
+        return 0;
+    }
+    if (portPm64SpritesSmooth()) {
+        static const short kAll[4] = {0, 0, 0, 0};
+        int p = pal < 0 || pal >= s->paletteCount ? -1 : pal;
+        const int slot = 2 * s->rasterCount * (s->paletteCount + 1) + i * (s->paletteCount + 1) + (p + 1);
+        /* (the drawing PM64_SMOOTH_UP texels a pixel, a clear pixel round it: its texture's size) */
+        tw = ((w + 2) * PM64_SMOOTH_UP + 3) / 4 * 4;
+        th = ((h + 2) * PM64_SMOOTH_UP + 3) / 4 * 4;
+        if (s->tex[slot] == NULL) {
+            sSmoothWhole = 1;
+            s->tex[slot] = (void*)portPm64RasterTextureSmooth(s, i, p, 0xFFFF, 0, 0, kAll, NULL, NULL, NULL, NULL);
+            sSmoothWhole = 0;
+        }
+        if (s->tex[slot] != NULL) {
+            out->data = s->tex[slot];
+            out->texW = tw;
+            out->texH = th;
+            out->u0 = (float)PM64_SMOOTH_UP / (float)tw;
+            out->v0 = (float)PM64_SMOOTH_UP / (float)th;
+            out->u1 = (float)((w + 1) * PM64_SMOOTH_UP) / (float)tw;
+            out->v1 = (float)((h + 1) * PM64_SMOOTH_UP) / (float)th;
+            out->linear = 1;
+            return 1;
+        }
+    }
+    if ((out->data = portPm64RasterTexture(s, i, pal, &tw, &th)) == NULL) {
+        return 0;
+    }
+    out->texW = tw;
+    out->texH = th;
+    out->u1 = (float)w / (float)tw;
+    out->v1 = (float)h / (float)th;
+    return 1;
 }
 
 /* GX RGBA8 tiles of rgba (w x h) into out ((w+3)/4 x (h+3)/4 tiles, zeroed) */
@@ -2115,6 +2664,9 @@ static int decodeJp(const uint8_t* m, size_t len, int sjis, char* out, size_t ou
     return 0;
 }
 
+/* portPm64MessageTextButton's: what C-Down's glyph (0x9E, the field ability's button) is written as; NULL left out */
+static const char* sCDown;
+
 /* the message id of language lang as text: UTF-8, or (sjis: a Japanese ROM's only) Shift-JIS; -1 none */
 static int decode(uint32_t id, int lang, int sjis, char* out, size_t outSize) {
     /* the standard font's 0x5F..0x8F, then 0xA2..0xA5 */
@@ -2153,6 +2705,10 @@ static int decode(uint32_t id, int lang, int sjis, char* out, size_t outSize) {
                 cp = kQuotes[c - 0xA2];
             } else if (c == 0xF7 || c == 0xF8) {
                 cp = ' ';
+            } else if (c == 0x9E && sCDown != NULL && v != PM64_IQUE) {
+                if (!putStr(out, outSize, &n, sCDown)) {
+                    break;
+                }
             } else if (c == 0xF0 || c == 0xFB) {
                 cp = '\n';
             } else if (c == 0xF2) {
@@ -2202,6 +2758,14 @@ int portPm64MessageText(uint32_t id, int lang, char* out, size_t outSize) {
         return -1;
     }
     return decode(id, lang, v == PM64_JP, out, outSize);
+}
+
+int portPm64MessageTextButton(uint32_t id, int lang, char* out, size_t outSize, const char* cDown) {
+    int n;
+    sCDown = cDown;
+    n = portPm64MessageText(id, lang, out, outSize);
+    sCDown = NULL;
+    return n;
 }
 
 int portPm64MessageUtf8(uint32_t id, int lang, char* out, size_t outSize) {
@@ -2275,19 +2839,63 @@ int portPm64Move(int index, Pm64Move* out) {
     return 1;
 }
 
+/* The answers so far, by description, for the moves table and link they were found in: every PM64 partner move's
+ * weapon is worn again each frame (pm64_partner_pc.c's initOwnWeapons), each asking this, and each answer walked
+ * the whole table (portPm64Move: three message ids made, the cache's index looked up, every row): 3% of the game
+ * thread's time in Star Haven (12-08). A changed table or link (a new generation) asks the table again. */
+#define MOVE_BY_DESC_MEMO 64
+static struct {
+    const uint8_t* table;
+    size_t size;
+    unsigned generation;
+    int version;
+    uint32_t desc[MOVE_BY_DESC_MEMO];
+    int index[MOVE_BY_DESC_MEMO];
+    int count;
+} sMoveByDesc;
+
 int portPm64MoveByDesc(uint32_t fullDescMsg, Pm64Move* out) {
     const int n = portPm64MoveCount();
+    size_t size = 0;
+    const uint8_t* table = portPm64Segment(PM64_SEG_MOVES, &size);
+    const int version = portPm64Linked();
+    const unsigned generation = portPm64Generation();
     int i;
     Pm64Move m;
+    if (sMoveByDesc.table != table || sMoveByDesc.size != size || sMoveByDesc.generation != generation ||
+        sMoveByDesc.version != version) {
+        sMoveByDesc.table = table;
+        sMoveByDesc.size = size;
+        sMoveByDesc.generation = generation;
+        sMoveByDesc.version = version;
+        sMoveByDesc.count = 0;
+    }
+    for (i = 0; i < sMoveByDesc.count; i++) {
+        if (sMoveByDesc.desc[i] == fullDescMsg) {
+            const int at = sMoveByDesc.index[i];
+            if (at < 0 || out == NULL || portPm64Move(at, out)) {
+                return at;
+            }
+            break; /* (the row unreadable now: the table asked again below) */
+        }
+    }
     for (i = 0; i < n; i++) {
         if (portPm64Move(i, &m) && m.fullDescMsg == fullDescMsg) {
             if (out != NULL) {
                 *out = m;
             }
-            return i;
+            break;
         }
     }
-    return -1;
+    if (i >= n) {
+        i = -1;
+    }
+    if (sMoveByDesc.count < MOVE_BY_DESC_MEMO) {
+        sMoveByDesc.desc[sMoveByDesc.count] = fullDescMsg;
+        sMoveByDesc.index[sMoveByDesc.count] = i;
+        sMoveByDesc.count++;
+    }
+    return i;
 }
 
 /* --- items */
@@ -2306,6 +2914,7 @@ int portPm64Item(int index, Pm64Item* out) {
         out->fullDescMsg = msgToUs(be32(e + 0x10), portPm64Linked());
         out->shortDescMsg = msgToUs(be32(e + 0x14), portPm64Linked());
         out->typeFlags = (int16_t)be16(e + 0x18);
+        out->moveId = e[0x1A];
         out->potencyA = (int8_t)e[0x1B];
         out->potencyB = (int8_t)e[0x1C];
     }

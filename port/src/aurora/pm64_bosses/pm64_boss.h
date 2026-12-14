@@ -20,9 +20,13 @@
  * is hit); MV_SWALLOW draws its companions in and heals `power` HP for each; MV_REST does nothing (a turn it
  * waits). Kinds below MV_HEAL are attacks. */
 /* MV_BARRIER raises its barrier (Bowser's Star Rod): its attacks hurt nothing until a Star Power special hits it */
+/* MV_COPY (Lee, PM64 mac/actor/lee.c EVS_Move_CopyPartner): it takes the shape of Mario's partner, the unit `unit1`
+ * + the PM64 partner's index - 1 (Goombario first, port/pm64.h's order). The copy plays as that unit (its look, moves
+ * and defence) on the same HP for its copyTurns turns, then falls back to itself, whose phase-3 move (the Flying
+ * Tackle) follows in the same turn (lee.c EVS_Lee_LoseDisguise, AVAL_State_ReadyToTackle) */
 enum {
     MV_JUMP, MV_RUSH, MV_SHOT, MV_SLAM, MV_POUND, MV_SWARM, MV_ALL, MV_QUAKE,
-    MV_HEAL, MV_CHARGE, MV_WARN, MV_SUMMON, MV_CLONES, MV_SWALLOW, MV_REST, MV_BARRIER
+    MV_HEAL, MV_CHARGE, MV_WARN, MV_SUMMON, MV_CLONES, MV_SWALLOW, MV_REST, MV_BARRIER, MV_COPY
 };
 
 /* a move's element (TTYD's: what it is, what puts a fiery unit out, what an immune unit shrugs off) */
@@ -41,8 +45,10 @@ enum {
     C_UNIT,     /* unit1 is standing (General Guy's Light Bulb) */
     C_NO_UNIT,
     C_NOT_FROZEN, /* Mario isn't frozen (Crystal King's Ice Bolt; frozen, its else1 the Icy Breath) */
-    C_UNIT_PARTNER /* unit1 is standing and the partner isn't KO'd (General Guy's Lightning: general_guy.c
+    C_UNIT_PARTNER, /* unit1 is standing and the partner isn't KO'd (General Guy's Lightning: general_guy.c
                       EVS_TakeTurn, ActorExists ACTOR_BULB and the partner not STATUS_FLAG_KO) */
+    C_MARIO_HIGH  /* Mario's HP above 40% of his max (The Master's Strike Thrice: master3.c EVS_TakeTurn, Mario's HP over
+                     20, of a late PM64 Mario's 50) */
 };
 /* a move's look (BossMove.fx): PM64's own effect for it, played from the game's PM64 effect library (src/effect/n64:
  * the effects TTYD carries over from PM64; the engine's bossFx), timed by the move: its wind-up (`windup`), the
@@ -124,6 +130,12 @@ typedef struct {
     signed char fx;           /* FX_*: its look (PM64's effect for it; FX_NONE: the engine's own puffs alone) */
     signed char lead;         /* only while Mario's HP share beats its own by this many points, then by `chance`
                                  (PM64 final_bowser_1.c EVS_Recover: 25; 0: whatever Mario's HP) */
+    /* --- the dojo (pm64_bosses/dojo.c) --- */
+    signed char rise;         /* each hit after the first this much stronger (The Master's Strike Twice: 5, then 6) */
+    const signed char* ranks; /* a copy's power by the copied partner's rank {Normal, Super, Ultra} (lee_*.inc.c's
+                                 PARTNER_RANK_* cases); NULL: power */
+    signed char rankHits;     /* with ranks: hits = this + the rank (Lee's Bow: 4, 5, 6 slaps); 0: hits */
+    signed char pierce;       /* it ignores the target's defence (PM64 DAMAGE_TYPE_IGNORE_DEFENSE: Lee's Watt) */
 } BossMove;
 
 /* a unit's own Paper Mario sounds (the decomp's SOUND_ names, port/include/port/pm64_sound_ids.h; cited per sound
@@ -233,6 +245,11 @@ typedef struct {
                                  for the scaling: the story meeting's, and a refight's "first fight" (Jr. Troopa's
                                  prologue fight); 0: the one version (every other boss: PM64 fights it once, or its
                                  story meeting comes when the last version fits) */
+    /* --- the dojo (pm64_bosses/dojo.c) --- */
+    signed char flips;        /* a jump on it flips it onto its back for this many of its turns at defence 0, downRow
+                                 its row (Chan, a Buzzy Beetle: chan.c EVENT_FLIP_TRIGGER, AVAR_ToppleTurns 1) */
+    signed char copyTurns;    /* a copy's turns before it falls back to the one it copies (lee_*.inc.c
+                                 AVAR_FormDuration 1) */
 } Pm64Boss;
 
 /* one file's units: the first `fights` are fights (the boss rush's and refights' list, in registry order), the

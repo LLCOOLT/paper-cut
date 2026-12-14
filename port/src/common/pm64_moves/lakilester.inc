@@ -125,24 +125,37 @@ static USER_FUNC(lakilesterSpinyFly) {
 /* lakilesterSpinyToss(unit): Spiny Surge's throw (looks only). PM64: lakilester.c N(ThrowSpinyFX) (fx_throw_spiny
  * from over him, 10-149 and 10-89 at random, 20 frames). The effect itself isn't decompiled: here the spiny
  * (SpinySpin) flies from his hands 1.5 times the first number ahead, down to the floor, along an arc the second number high,
- * in 20 frames, and is gone. Blocks. */
+ * in 20 frames, and is gone. Each one flies on its own (lakiSpinyLaunch, pm64_partner_pc.c): the ones thrown before
+ * fly on, so quick throws are a stream, as PM64's effect is. The spiny in his hands goes. Doesn't wait. */
 static USER_FUNC(lakilesterSpinyToss) {
     const BattleUnit* unit = evtUnit(event, event->args[0]);
+    const float face = unit != NULL && unit->faceDirection < 0 ? -1.0f : 1.0f;
+    const float ahead = (float)(10 + irand(140)) * 1.5f;
+    const float high = (float)(10 + irand(80));
     int i;
-    if (unit == NULL || (i = lakiSlot(unit)) < 0) {
+    (void)isFirstCall;
+    if (unit == NULL) {
         return EVT_RETURN_DONE;
     }
-    if (isFirstCall) {
-        const float face = unit->faceDirection < 0 ? -1.0f : 1.0f;
-        const float ahead = (float)(10 + irand(140)) * 1.5f;
-        const float high = (float)(10 + irand(80));
-        /* (from his hands: 3 ahead, 34 up, 5 in front) */
-        sForced[i].ox = face * 3.0f;
-        sForced[i].oy = 34.0f;
-        sForced[i].oz = 5.0f;
-        lakiFlyStart(event, unit, i, 21, unit->position.x + face * ahead, 0.0f, unit->position.z + 5.0f, 20, high, 1);
+    if ((i = lakiSlot(unit)) >= 0) {
+        sLakiGen++; /* (a flight of the held one stops) */
+        sForced[i].overlay = -1;
     }
-    return lakiFlyStep(event, unit);
+    /* (from his hands: 3 ahead, 34 up, 5 in front) */
+    lakiSpinyLaunch(unit->position.x + face * 3.0f, unit->position.y + 34.0f, unit->position.z + 5.0f,
+                    unit->position.x + face * ahead, 0.0f, unit->position.z + 5.0f, PM64_FRAMES(20), high);
+    return EVT_RETURN_DONE;
+}
+
+/* lakilesterStickLeft(out): out := 1 while the stick is pushed left (Spiny Surge's lift: PM64's SPINY_SURGE_HOLD,
+ * a spiny in his hands as the stick goes over, thrown as it comes back), or the command is done for the player */
+static USER_FUNC(lakilesterStickLeft) {
+    BattleWork* wp = _battleWorkPointer;
+    (void)isFirstCall;
+    evtSetValue(event, event->args[0],
+                BattlePadCheckNow(0x40000) || (wp != NULL && wp->actionCommands.acUnit != NULL &&
+                                               portAcAttackAuto(wp->actionCommands.acUnit)));
+    return EVT_RETURN_DONE;
 }
 
 /* lakilesterMissPos(x, y): a missed throw's place, about the aim point (x 20 either way, y 10) */
@@ -217,6 +230,10 @@ static USER_FUNC(lakilesterCloudNine) {
     }
     sCopy.dodgyChance = 100;
     sCopy.dodgyTime = (s8)(turns < 1 ? 1 : turns > 9 ? 9 : turns);
+    if (pm64Log()) {
+        printf("[pm64] Cloud Nine: %d turns\n", (int)sCopy.dodgyTime);
+        fflush(stdout);
+    }
     evtSetValue(event, event->args[0], (EvtWord)&sCopy);
     return EVT_RETURN_DONE;
 }
@@ -590,7 +607,10 @@ static EVT_BEGIN(sSpinyFlipEvt)
     END_IF
     CALL(evt_audience_ap_recovery)
     CALL(btlevtcmd_InviteApInfoReport)
+    /* (the Stylish: a press as the spiny lands) */
+    PM64_STYLISH_ARM(10, 12)
     WAIT_FRAMES(PM64_FRAMES(15))
+    PM64_STYLISH_GET
     LAKI_HOME
     PM64_END
 EVT_END()
@@ -618,6 +638,7 @@ static EVT_BEGIN(sSpinySurgeEvt)
         CALL(btlevtcmd_AcSetGaugeParam, 40, 70, 100, 100)
     END_SWITCH
     CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 6, 1, 0)
+    CALL(pm64AcMeter, 57, 1250) /* (PM64's spiny_surge meter) */
     PM64_CAM_STAGE
     PM64_FACE_TARGET
     CALL(pm64SetAnim, BTL_UNIT_SELF, 3, -1)
@@ -632,25 +653,43 @@ static EVT_BEGIN(sSpinySurgeEvt)
     CALL(btlevtcmd_FaceDirectionAdd, BTL_UNIT_SELF, LW(5), 3)
     ADD(LW(6), 34)
     ADD(LW(7), 5)
-    CALL(lakilesterAnim, BTL_UNIT_SELF, 15)
-    CALL(lakilesterSpinyAt, BTL_UNIT_SELF, 20, LW(5), LW(6), LW(7))
     CALL(btlevtcmd_StartAC, 1)
-    /* LW(9): the gauge last frame; LW(11): frames since the last throw (looks only: the command's gauge) */
+    /* PM64's loop (60 frames): the stick over lifts a spiny (LiftSpiny, the spiny in his hands: SPINY_SURGE_HOLD),
+       back again throws it (ThrowSpinyAlt, THROW_SPINY_A and _B by turns: SPINY_SURGE_THROW), each one flying on
+       its own: a quick hand throws a stream. LW(9): the gauge last frame; LW(10): the stick; LW(11): one held;
+       LW(13): the sound's turn. Looks only: the command's gauge decides the damage. */
     SET_VALUE(LW(9), 0)
     SET_VALUE(LW(11), 0)
+    SET_VALUE(LW(13), 0)
     LOOP(PM64_FRAMES(60))
         CALL(btlevtcmd_AcGetOutputParam, 1, LW(0))
-        IF_INT_GREATER(LW(0), LW(9))
-            CALL(evt_snd_sfxon, STRING("SOUND_LAKILESTER_THROW_SPINY_B|SFX_AUDIENCE_THROW_OBJECT1"), 0)
+        CALL(lakilesterStickLeft, LW(10))
+        IF_INT_EQUAL(LW(11), 1)
+            IF_INT_EQUAL(LW(10), 0)
+                SET_VALUE(LW(11), 2)
+            END_IF
+            IF_INT_GREATER(LW(0), LW(9))
+                SET_VALUE(LW(11), 2)
+            END_IF
+        END_IF
+        IF_INT_EQUAL(LW(11), 2)
+            IF_INT_EQUAL(LW(13), 0)
+                CALL(evt_snd_sfxon, STRING("SOUND_LAKILESTER_THROW_SPINY_A|SFX_AUDIENCE_THROW_OBJECT1"), 0)
+                SET_VALUE(LW(13), 1)
+            ELSE
+                CALL(evt_snd_sfxon, STRING("SOUND_LAKILESTER_THROW_SPINY_B|SFX_AUDIENCE_THROW_OBJECT1"), 0)
+                SET_VALUE(LW(13), 0)
+            END_IF
             CALL(lakilesterAnim, BTL_UNIT_SELF, 19)
-            BEGIN_SIBLING_EVENT
-                CALL(lakilesterSpinyToss, BTL_UNIT_SELF)
-            END_SIBLING_EVENT
+            CALL(lakilesterSpinyToss, BTL_UNIT_SELF)
             SET_VALUE(LW(11), 0)
         ELSE
-            ADD(LW(11), 1)
-            IF_INT_EQUAL(LW(11), PM64_FRAMES(8))
-                CALL(lakilesterAnim, BTL_UNIT_SELF, 15)
+            IF_INT_EQUAL(LW(11), 0)
+                IF_INT_EQUAL(LW(10), 1)
+                    CALL(lakilesterAnim, BTL_UNIT_SELF, 15)
+                    CALL(lakilesterSpinyAt, BTL_UNIT_SELF, 20, LW(5), LW(6), LW(7))
+                    SET_VALUE(LW(11), 1)
+                END_IF
             END_IF
         END_IF
         SET_VALUE(LW(9), LW(0))
@@ -674,7 +713,10 @@ static EVT_BEGIN(sSpinySurgeEvt)
     SET_VALUE(LW(13), -1)
     SET_VALUE(LW(14), 0)
     CALL_CHILD(sHitAllEvt)
+    /* (the Stylish: a press once the spinies have landed) */
+    PM64_STYLISH_ARM(16, 12)
     WAIT_FRAMES(PM64_FRAMES(30))
+    PM64_STYLISH_GET
     LABEL(90)
     CALL(evt_audience_ap_recovery)
     CALL(btlevtcmd_InviteApInfoReport)
@@ -695,6 +737,7 @@ static EVT_BEGIN(sHurricaneEvt)
     LAKI_AC_MASH(11, PM64_FRAMES(147), 14, 13, 12, 11, 10, 9, 9)
     CALL(btlevtcmd_AcSetGaugeParam, 100, 100, 100, 100)
     CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 6, 1, 0)
+    CALL(pm64AcMeter, 147, 650) /* (PM64's hurricane meter) */
     PM64_CAM_SELF
     PM64_FACE_TARGET
     CALL(pm64SetAnim, BTL_UNIT_SELF, 3, -1)
@@ -724,7 +767,10 @@ static EVT_BEGIN(sHurricaneEvt)
     CALL_CHILD(sHitAllEvt)
     CALL(evt_audience_ap_recovery)
     CALL(btlevtcmd_InviteApInfoReport)
+    /* (the Stylish: a press as the wind dies down) */
+    PM64_STYLISH_ARM(20, 12)
     WAIT_FRAMES(PM64_FRAMES(34))
+    PM64_STYLISH_GET
     LAKI_HOME
     PM64_END
 EVT_END()
@@ -735,9 +781,10 @@ EVT_END()
  * up (CloudNineBegin, 5 frames, then CloudNineIdle) and 15 frames on Mario hops onto him (12 behind, 13 up, 5
  * back, 18 frames, gravity 1), stands 3 frames. If Mario can't move, Lakilester instead turns, puffs up (20
  * frames), slips under him (12 ahead, 7 down, 5 in front, 20 frames, a 10 dip) and lifts him 40 (20 frames).
- * PM64's command: three chances to press A (97 frames); TTYD's: Dodgy Fog's three signals (kind 18). Each one
- * hit is a turn of Cloud Nine (PM64: the result as turns, a 50% dodge: TTYD's Dodgy for that many turns; none,
- * nothing). He deflates (CloudNineEnd) in a burst of 10 cloud puffs about Mario (one a frame), Mario drops to
+ * PM64's command: three chances to press A as each light comes on (97 frames, action_cmd/three_chances.c);
+ * ours Mini-Egg's three lights (PM64_AC_THREE_LIGHTS, Water Block's and Turbo Charge's too, with their help
+ * text). The turns are PM64's result: 1, plus one for each light caught (a 50% dodge: TTYD's Dodgy for those
+ * turns). He deflates (CloudNineEnd) in a burst of 10 cloud puffs about Mario (one a frame), Mario drops to
  * the floor (10 frames), Lakilester floats (Walk); 7 frames on Mario runs home (speed 8) while Lakilester sinks
  * 40 (30 frames; immobile: flies home, 20) and, 15 frames on, turns back (10 frames). Not here: PM64's cloud
  * around Mario (fx_ending_decals, growing in 5 frames): puffs instead; TTYD's Dodgy shows its own. */
@@ -754,11 +801,7 @@ static EVT_BEGIN(sCloudNineEvt)
     CALL(evt_btl_camera_set_homing_unit, 0, BTL_UNIT_SELF, LW(3))
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
     CALL(evt_btl_camera_set_zoom, 0, 300)
-    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
-    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
-    CALL(btlevtcmd_AcSetParamAll, 3, 0, 40, 0, 1, 1, 2, 8)
-    CALL(btlevtcmd_AcSetFlag, 5)
-    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 18, 1, 0)
+    PM64_AC_THREE_LIGHTS(97)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
     CALL(btlevtcmd_CheckActStatus, LW(3), LW(9))
     WAIT_FRAMES(PM64_FRAMES(10))
@@ -822,11 +865,14 @@ static EVT_BEGIN(sCloudNineEvt)
     CALL(btlevtcmd_AcGetOutputParam, 0, LW(10))
     CALL(btlevtcmd_StopAC)
     WAIT_FRAMES(PM64_FRAMES(3))
+    /* (PM64's turns: 1, plus one a light caught) */
+    CALL(evt_snd_sfxon, STRING("SFX_BTL_CLAUD_HIDE2"), 0)
+    CALL(pm64Fx, 3, LW(3), 0)
+    CALL(pm64Fx, 3, LW(3), 20)
+    SET_VALUE(LW(0), LW(10))
+    ADD(LW(0), 1)
+    CALL(lakilesterCloudNine, LW(12), LW(0))
     IF_INT_GREATER(LW(10), 0)
-        CALL(evt_snd_sfxon, STRING("SFX_BTL_CLAUD_HIDE2"), 0)
-        CALL(pm64Fx, 3, LW(3), 0)
-        CALL(pm64Fx, 3, LW(3), 20)
-        CALL(lakilesterCloudNine, LW(12), LW(10))
         CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
         SET_VALUE(LW(0), LW(10))
         SUBTRACT(LW(0), 1)
@@ -835,6 +881,7 @@ static EVT_BEGIN(sCloudNineEvt)
         CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))
         CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
     ELSE
+        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
         CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
     END_IF
     /* down again */

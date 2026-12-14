@@ -25,13 +25,13 @@
  * Here, in TTYD's look, he holds a pose of his own of the same kind meanwhile (SPIN_POSE); in Mario's Paper Mario
  * 64 look (pm64_player_pc.c), PM64's own spin animations (portSpinDashLookAnim) and its shading and afterimage
  * (pm64_enemy_pc.c).
- * No ROM needed (0.6.0, the owner): without a ROM linked or with its sounds off ("pm64_sfx"), the spin is TTYD's own,
+ * No ROM needed (0.6.0): without a ROM linked or with its sounds off ("pm64_sfx"), the spin is TTYD's own,
  * from what the game left unused: mario_motion.c's mot_kaze (MARIO_MOTION_KAZE, entered by no code; Z held, it
  * turned Mario in pose M_P_2 faster by 5 degrees a frame to 60, and let go, slower by 6 a frame to a stop facing
  * left or right) gives its turn and its pose (KAZE_POSE), the spin's time standing for the hold (the control stays
  * the Spin Dash's, never a controller's Z); Tornado Jump's whirlwind loop, SFX_BTL_JUMP_TATUMAKI1, its sound (the one
  * a tester's GameCube Spin Dash code plays, 11-25; before that the spin hammer's unused field loop KAITEN2). The dash (its speed, time, walls, what ends it) is Paper Mario's either way.
- * $TTYD_SPIN_KAZE=1 (tests, the owner's clip): the press enters mot_kaze itself, in place, held by the control.
+ * $TTYD_SPIN_KAZE=1 (tests): the press enters mot_kaze itself, in place, held by the control.
  * In this game it is the game's own machinery: the dash is marioSetForceMove's forced run (mot_dash's
  * footsteps, floors and falls), moved as a run is (marioMoveMain: walls, slopes, moving floors, a road exit's
  * push; a script's walk goes straight through them, and a spin through a map's edge or an exit's wall fell off
@@ -51,6 +51,7 @@
 
 #include "port/bindings.h"
 #include "port/brothers.h"
+#include "port/gameplus.h" /* (portPairTimerCounting) */
 #include "port/players.h"
 #include "port/pm64.h"
 #include "port/pm64_media.h"
@@ -86,6 +87,7 @@
 #define COOLDOWN 12       /* frames after a spin before the next (Paper Mario: the spin's own end) */
 #define WALL_FRAMES 20    /* frames held up (a wall) before the spin turns to its end (hitWallTime 10, at 30) */
 #define DUST_EVERY 4      /* frames between its puffs of dust */
+#define DUST_EVERY_PM64 3 /* (the PM64 look: a denser trail) */
 #define RUN_KEEP 1.0f     /* a move out of a spin keeps at most the run's speed (times this) */
 #define DIZZY_TURNS 3     /* src/encounter.c: dizzyAttack.duration 3 */
 #define DIZZY_WAIT 300    /* frames a Dizzy Attack's touch waits for its battle before it's forgotten */
@@ -137,6 +139,7 @@ static struct {
 } sDizzy;
 
 static int* sSetting;
+static int* sLookSetting;
 
 void marioGetStick(f32* dir, f32* mag); /* (mario_sbr.c: the stick's way and push, Mario's own reading) */
 
@@ -148,14 +151,30 @@ static int settingOn(void) {
 }
 
 int portSpinDashOn(void) {
-    /* (0.6.0, the owner: no ROM needed. The plain spin is TTYD's own (mot_kaze's turn, its pose, the spin hammer's
+    /* (0.6.0: no ROM needed. The plain spin is TTYD's own (mot_kaze's turn, its pose, the spin hammer's
        field loop: portSpinDashShape); online it is the host's setting, as any other move's. Its badges stay Paper
        Mario 64's, sold by Rowf with a ROM linked) */
     return settingOn() && !portConsoleAccurate();
 }
 
-/* Paper Mario 64's spin (its turn, its pose, its sounds) with a ROM linked and its sounds on ("pm64_sfx"); else
-   TTYD's own, from the game's unused spin motion (mario_motion.c mot_kaze, MARIO_MOTION_KAZE) */
+/* The Spin Dash look setting ("pm64_spin_look": 0 TTYD's, 1 PM64's). PM64's look is made of TTYD's own pieces: the
+   spin hammer's jump pose (SPIN_POSE) turning a steady 40 degrees a frame as Paper Mario's sprite does, a trail of
+   run dust behind (effKemuri2Entry) and the badges' white ribbons (eff_whirlwind_n64) as its motion lines, with or
+   without the badges. TTYD's is mot_kaze's turn and pose with a puff of dust. Cosmetic: the dash is the same */
+static int pm64Style(void);
+static int lookSet(void) {
+    if (sLookSetting == NULL) {
+        sLookSetting = portSettingsDeclare("pm64_spin_look", 0, 0, 1);
+    }
+    return sLookSetting != NULL && *sLookSetting != 0;
+}
+/* the turn and the pose: with a ROM linked and its sounds on they were always Paper Mario's (before the setting: still) */
+static int lookPm64(void) {
+    return lookSet() || pm64Style();
+}
+
+/* Paper Mario 64's own sounds (its Spin, Speedy Spin and Spin Attack) with a ROM linked and "pm64_sfx" on; else TTYD's
+   whirlwind loop. The turn and the pose are lookPm64's, the trail lookSet's */
 static int pm64Style(void) {
     return portPm64SfxActive();
 }
@@ -167,7 +186,7 @@ static int worn(int badge) {
 /* src/world/action/spin.c action_update_spin's numbers, at 30 frames a second, as this game's 60: its times
    doubled, its slowing and its turn a frame halved */
 void portSpinDashShape(PortSpinShape* out) {
-    out->kaze = !pm64Style();
+    out->kaze = !lookPm64();
     out->kazeRate = 0.0f;
     if (worn(PORT_PM64_BADGE_SPEEDY_SPIN)) {
         out->frames = 2 * (30 - 1); /* initialSpinTime 30 (its last frame already turns to the end) */
@@ -369,7 +388,17 @@ void portSpinDashStartFx(int who, float x, float y, float z) {
     effKemuriEntry(0, x, y, z, 0.0f);
 }
 
+int portSpinDashDustEvery(void) {
+    return lookSet() ? DUST_EVERY_PM64 : DUST_EVERY;
+}
+
 void portSpinDashDust(float x, float y, float z, float dir) {
+    if (lookSet()) {
+        /* a trail: the run's dust, drifting back along the way he goes (mario_kemuri.c, dir the way he comes from) */
+        const float a = 6.2831855f * revise360(dir) / 360.0f;
+        effKemuri2Entry(0, x, y + 1.5f, z, sinf(a), cosf(a));
+        return;
+    }
     effKemuriEntry(0, x, y, z, dir);
 }
 
@@ -384,8 +413,8 @@ void* portSpinDashRibbonStart(void* target, float sign) {
         type = 2;
     } else if (worn(PORT_PM64_BADGE_DIZZY_ATTACK)) {
         type = 4;
-    } else if (worn(PORT_PM64_BADGE_SPEEDY_SPIN)) {
-        type = 0;
+    } else if (worn(PORT_PM64_BADGE_SPEEDY_SPIN) || lookSet()) {
+        type = 0; /* (the PM64 look's motion lines: the white ribbons, badges or not) */
     } else {
         return NULL;
     }
@@ -450,6 +479,9 @@ static int canStart(MarioWork* mario) {
                          MARIO_FLAG_BG_MODE | MARIO_FLAG_IS_CARRYING_BOBBERY)) ||
         pouchEquipCheckBadge(ITEM_SLOW_GO)) {
         return 0;
+    }
+    if (portPairTimerCounting()) {
+        return 0; /* (a timer switch pair counting: its other switch is the partner's: gameplus.h) */
     }
     return 1;
 }
@@ -580,7 +612,7 @@ static void start(MarioWork* mario) {
         printf("[spin] Mario spins at (%.0f, %.0f, %.0f) toward %.0f: %d frames, %.2f a frame (the run's %.2f), %s%s%s%s%s\n",
                mario->position.x, mario->position.y, mario->position.z, sSpin.dir, sSpin.shape.frames,
                sSpin.run * sSpin.shape.scale, sSpin.run,
-               sSpin.shape.kaze ? "TTYD's spin (mot_kaze's turn, pose " KAZE_POSE ")" : "Paper Mario 64's spin", worn(PORT_PM64_BADGE_SPEEDY_SPIN) ? ", Speedy Spin" : "",
+               sSpin.shape.kaze ? "TTYD's spin (mot_kaze's turn, pose " KAZE_POSE ")" : "Paper Mario 64's spin (steady turn, pose " SPIN_POSE ")", worn(PORT_PM64_BADGE_SPEEDY_SPIN) ? ", Speedy Spin" : "",
                worn(PORT_PM64_BADGE_SPIN_ATTACK) ? ", Spin Attack" : "",
                worn(PORT_PM64_BADGE_DIZZY_ATTACK) ? ", Dizzy Attack" : "", sSpin.still ? ", in place" : "");
         fflush(stdout);
@@ -647,7 +679,7 @@ static int under(MarioWork* mario) {
             return 0;
         }
     }
-    if (sSpin.on % DUST_EVERY == 0) {
+    if (sSpin.on % portSpinDashDustEvery() == 0) {
         portSpinDashDust(mario->position.x, mario->position.y, mario->position.z, -sSpin.dir);
     }
     sSpin.on++;
@@ -677,7 +709,7 @@ void portSpinDashFrame(void) {
         return;
     }
     if (getenv("TTYD_SPIN_KAZE") != NULL && strcmp(getenv("TTYD_SPIN_KAZE"), "1") == 0) {
-        /* (tests and the owner's clip: the game's unused spin motion as TTYD wrote it, in place, held by the Spin
+        /* (tests: the game's unused spin motion as TTYD wrote it, in place, held by the Spin
            Dash control: mario_motion.c mot_kaze) */
         printf("[spin] Mario's bare mot_kaze spin (MARIO_MOTION_KAZE) at (%.0f, %.0f, %.0f)\n", mario->position.x,
                mario->position.y, mario->position.z);
@@ -732,7 +764,7 @@ int portSpinDashIsPose(const char* name) {
 }
 
 const char* portSpinDashPoseName(void) {
-    return pm64Style() ? SPIN_POSE : KAZE_POSE;
+    return lookPm64() ? SPIN_POSE : KAZE_POSE;
 }
 
 int portSpinDashLookAnim(void) {
@@ -780,7 +812,8 @@ NpcEntry* portSpinDashHit(NpcEntry* found, void* kindp) {
         /* the spin hammer's first strike (no hammer yet: a stomp's) */
         *kind = pouchGetPtr()->hammerLevel > 0 ? FBAT_HIT_SPIN_HAMMER : FBAT_HIT_JUMP;
         if (byLuigi) {
-            portCoopTouchForget(); /* (Luigi's spin counts as Mario's, as his hammer does) */
+            portCoopTouchForget(); /* (Luigi's spin: a first strike, as his hammer's) */
+            portBrothersSpinStrike(found); /* (... and his in the battle, port/brothers.h) */
         }
     } else {
         *kind = FBAT_HIT_CONTACT; /* (Dizzy Attack alone: Mario's touch, never the enemy's first strike) */

@@ -72,6 +72,13 @@ int portPm64BossesReady(void);
 /* fight (0..PM64_BOSS_FIGHTS-1) has an earlier version than the refights' default (its last): 1 Jr. Troopa */
 int portPm64FightHasEarly(int fight);
 int portPm64BossCount(void);
+/* The PM64 dojo (port/src/aurora/pm64_dojo_aurora.c): its fights in order, Chan, Lee and The Master's three rounds.
+ * portPm64DojoFight(k): fight k's evt_pm64boss_battle number (-1 before the tables or past the five). Not in
+ * portPm64BossCount: the boss list, the rush and the board keep the story's bosses alone. */
+#define PM64_DOJO_FIGHTS 5
+int portPm64DojoFight(int k);
+/* evt_pm64boss_battle's flag: the fight in a ring (the Glitz Pit's stage: the dojo's mat) over the area's own */
+#define PM64_BOSS_FLAG_RING 0x00800000
 const char* portPm64BossEnglish(int boss);
 /* Each PM64 boss its own Tattle Log entry (Aurora: pm64_bosses_aurora.c; the Journal's Paper Mario page after the
  * enemies, the settings' Tattle Log section): the boss units with a Tattle of their own in the ROM, in the boss
@@ -99,9 +106,63 @@ int portPm64BossCardRow(const struct BattleUnit* unit, int* sprite, int* palette
 int portPm64BossFx(const struct BattleUnit* unit, int* glow, float from[3], float to[3], int* age);
 /* a sprite in parts: the n-th part (0, 1) drawn over row; 0 none */
 int portPm64BossLayer(const struct BattleUnit* unit, int row, int n, int* anim);
+/* what a boss throws, while it flies (Tutankoopa's shell, General Guy's bomb, the Shy Stack's rock: PM64 sprite parts
+ * of the actor's own flown at the target): its sprite, palette and row, and where it is now from the unit (world
+ * units); 0 when nothing of its is in the air (headless: always 0) */
+int portPm64BossProp(const struct BattleUnit* unit, int* sprite, int* palette, int* row, float off[3]);
 /* a head on a vine (Lava Piranha): the vine's two segment rows and its height in PM64 units (the head is drawn
  * that far up); 0 none (headless: always 0) */
 int portPm64BossVine(const struct BattleUnit* unit, int* rowA, int* rowB, float* height);
+/* where a boss unit's body was drawn this frame, world y of its lowest and highest pixel (pm64_enemy_pc.c tells
+ * pm64_bosses_aurora.c: its moves keep it above the floor; headless: nothing) */
+void portPm64BossNoteDrawn(const struct BattleUnit* unit, float lo, float hi);
+/* PM64's reach and touch on a TTYD battle unit: the one rule for the PM64 bosses (pm64_bosses_aurora.c) and the PM64
+ * enemies that replace TTYD's (pm64_enemy_pc.c), so a sprite drawn flying or spiky is fought as PM64 fights it, not as
+ * the host underneath.
+ * Reach: a flyer (PM64's ACTOR_FLAG_FLYING) floats (UNIT_ATTR_FLOATING: quakes miss it) and every part of it carries
+ * TTYD's winged foes' PART_ATTR_HAMMERLIKE_CANNOT_TARGET and PART_ATTR_SHELL_TOSSLIKE_CANNOT_TARGET, so only jumps
+ * and what flies reach it; fly 0 takes them off again.
+ * Touch: what hurts whoever touches it, PM64_TOUCH_* bits (the bosses' HZ_* bits are the same), as TTYD's counter
+ * attributes: fire burns a jump on it (PM64's FIREY), spikes on top hurt a jump (SPIKY_TOP, a Spiny's and a Pokey's
+ * ALT_SPIKY), spikes in front hurt the hammer (SPIKY_FRONT), a shock any contact (ELECTRIFIED), ice (the bosses'
+ * frozen hands: PM64's ICY alone does nothing). portPm64Touch replaces only these counters on every part; the rest
+ * (a Bob-omb's explosive) stays the host's. */
+/* (a flyer's part attributes: battle/battle_unit.h's, expanded where used) */
+#define PM64_FLYER_PART_ATTRS (PART_ATTR_HAMMERLIKE_CANNOT_TARGET | PART_ATTR_SHELL_TOSSLIKE_CANNOT_TARGET)
+#define PM64_TOUCH_FIRE 1
+#define PM64_TOUCH_SPIKE 2
+#define PM64_TOUCH_SHOCK 4
+#define PM64_TOUCH_ICE 8
+#define PM64_TOUCH_FRONT 16
+/* a sprite's feet may sit a few pixels under its point (its shadow line, a boot's edge): that much is standing (the
+ * floor rule: a body drawn lower than that below its anchor is lifted or stood higher) */
+#define PM64_FLOOR_SLACK 8.0f
+struct BattleUnit;
+void portPm64Reach(struct BattleUnit* unit, int fly);
+unsigned portPm64TouchCounters(int touch);
+void portPm64Touch(struct BattleUnit* unit, int touch);
+/* The PM64 enemies that replace TTYD's (enemy variants with a PM64 look, port/include/port/pm64_enemy.h), each
+ * battle frame (battle_ac.c BattleActionCommandManager): their reach kept as PM64's (a host's script taking the
+ * hammer's guard off, a Ruff Puff dropping low, puts it back), and where each one's drawn body first touches Mario
+ * or his partner during an attack, for the guard judged on it (portPm64GuardShift). */
+struct BattleWork;
+void portPm64EnemiesFrame(struct BattleWork* wp);
+/* battle_detect.c BattleSamplingEnemy, before a target list is built: the PM64 enemies' reach as PM64's */
+void portPm64ReachRefresh(void);
+/* An enemy variant spawned (enemy_variant_pc.c portEnemyVariantSpawn): a PM64 one takes PM64's reach and touch. */
+struct PortEnemyVariant;
+void portPm64EnemySpawned(struct BattleUnit* unit, const struct PortEnemyVariant* v);
+/* battle_ac.c BattleActionCommandCheckDefence, a guard about to be judged on defender: how many frames ago the hit
+ * should have been judged, for a PM64 enemy whose drawn body touched defender earlier than its host's script
+ * judges the hit by more than superguard frames (the Superguard's window, as wide now): the windows are read that
+ * many frames back in the pad's history, so a press seen on the contact and up to that window later counts as the
+ * TTYD hit's would; 0 none (a touch within the window: a press on it already counts). Logs "[pm64] guard: ..." with
+ * $TTYD_PM64_LOG. */
+int portPm64GuardShift(struct BattleUnit* defender, int superguard);
+/* battle_event_cmd.c btlevtcmd_AttackDeclare: an attack of attacker's on target begins (a PM64 enemy's touches count
+ * from here, on target alone) */
+void portPm64AttackDeclared(struct BattleUnit* attacker, struct BattleUnit* target);
+void portPm64GuardJudged(struct BattleUnit* defender, int result, int shift);
 /* The story's PM64 enemies with no cousin here (Forest Fuzzies and Hyper Goombas in Boggly Woods, Shy Guys...):
  * units of the boss engine's, put into the fights picked in the areas they fit (Aurora: its hook registered). */
 void portPm64FoeUnitsInit(void);

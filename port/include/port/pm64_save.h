@@ -7,7 +7,8 @@
  * portPm64SaveScan); only "one was found" is kept (the setting "achievements_pm64_save": its "achievements" prefix keeps it
  * each player's own online, port/include/port/online_local.h), never the file, its
  * contents or where it was. It unlocks a cosmetic nod: the "Star Rod Veteran" achievement, whose plaque
- * shows in the trophy room. No ROM link needed, nothing that changes play, nothing online.
+ * shows in the trophy room. No ROM link needed, nothing that changes play, nothing online. (With the ROM linked,
+ * which of Rowf's badges the save owned is kept too, one bit a badge, for his parcel: port/include/port/pm64_gift.h.)
  *
  * Settings page and Start menu: port/settings/features/pm64_save.cpp. Tests: TTYD_PM64_SAVE=<file> checks
  * that file at the first look, as picking it would ("[pm64] save: ..." in the log); TTYD_PM64_SAVE=forget

@@ -7,7 +7,7 @@
  *   five Attack FX; Mega Jump, Mega Smash, Power Quake and Mega Quake are two or three of TTYD's Power
  *   Jump, Power Smash and Quake Hammer (the game's own power levels: each copy one more);
  *   Triple Dip two Double Dips; Damage Dodge a Defend Plus;
- * - their moves charge Paper Mario 64's own FP, as their text says (0.6.0, the owner's call on a Discord report:
+ * - their moves charge Paper Mario 64's own FP, as their text says (0.6.0, after a tester report:
  *   as copies they cost TTYD's doubling, Mega Quake 12 FP for its 7): portPm64BadgeWeaponFp, called by
  *   BtlUnit_GetWeaponCost (battle_unit.c), so the menu shows and the move pays the same;
  * - Dizzy Stomp: TTYD's Sleepy Stomp worn, its weapon making the enemy dizzy instead of asleep, named and
@@ -26,6 +26,7 @@
 #include "port/pm64.h"
 #include "port/pm64_media.h"
 #include "port/pm64_spin.h"
+#include "port/pm64_spirits.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "battle/battle.h"
@@ -80,14 +81,14 @@ int portPm64BadgesActive(void) {
     if (sOn == NULL) {
         sOn = portSettingsDeclare("pm64_badges", 0, 0, 1);
     }
-    return *sOn != 0 && portPm64Linked() != PM64_NONE && (!portStateSyncLinked() || portPm64PartnersActive());
+    return sOn != NULL && *sOn != 0 && portPm64Linked() != PM64_NONE && (!portStateSyncOn() || portPm64PartnersActive());
 }
 
 /* the badges a save holds keep working with the ROM unlinked (their effects are TTYD's own; their names and
  * icons stand in: pm64_badges_aurora.c), with the setting on; online as every player's game has them */
 static int badgesWork(void) {
     (void)portPm64BadgesActive(); /* (its setting declared) */
-    return *portSettingsFind("pm64_badges") != 0 && (!portStateSyncLinked() || portPm64PartnersActive());
+    return *portSettingsFind("pm64_badges") != 0 && (!portStateSyncOn() || portPm64PartnersActive());
 }
 
 int portPm64BadgeCount(void) {
@@ -118,6 +119,16 @@ static int badgeOf(int id) {
 
 int portPm64BadgeIndex(int id) {
     return badgeOf(id);
+}
+
+int portPm64BadgeByMove(int move) {
+    int i;
+    for (i = 0; i < BADGES; i++) {
+        if (kBadges[i].move == move) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 int portPm64BadgeGrants(int id, const short** grants) {
@@ -472,6 +483,9 @@ const void* portPm64BadgeIcon(int iconId, int* w, int* h) {
 }
 
 unsigned portPm64IconBinId(unsigned iconId) {
+    if (portPm64SpiritIconBin(iconId) != iconId) {
+        return portPm64SpiritIconBin(iconId); /* (a Star Spirit move's: a Special's frame, port/pm64_spirits.h) */
+    }
     if ((iconId >= PORT_ICON_PM64_BASE && iconId < PORT_ICON_PM64_BASE + PORT_PM64_BADGE_COUNT) ||
         (iconId >= PORT_ICON_PM64_BADGE2_BASE && iconId < PORT_ICON_PM64_BADGE2_BASE + PORT_PM64_BADGE2_COUNT)) {
         const int i = iconBadge((int)iconId);

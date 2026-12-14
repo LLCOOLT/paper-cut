@@ -24,6 +24,7 @@
 #include "port/pm64.h"
 #include "port/pm64_sound_ids.h"
 #include "port/settings.h"
+#include "port/sound_shuffle.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -419,8 +420,8 @@ static void setMix(Voice* v, int slotVolume, int slotPan) {
     const float sv = (float)slotVolume / 127.0f;
     int pan = (int)v->pan + (slotPan - 64);
     float a;
-    pan = pan < 0 ? 0 : pan > 127 ? 127 : pan;
-    a = (float)pan / 127.0f * 1.5707963f;
+    pan = salPcMono() ? 64 : pan < 0 ? 0 : pan > 127 ? 127 : pan; /* (the game's Mono: no pan heard) */
+    a = (pan <= 64 ? (float)pan / 64.0f : 1.0f + (float)(pan - 64) / 63.0f) * 0.78539816f; /* (64 the middle exactly) */
     v->toL = vol * sv * sv * cosf(a);
     v->toR = vol * sv * sv * sinf(a);
     v->rampLeft = v->delta > 0 ? v->delta : FRAME;
@@ -592,7 +593,16 @@ static struct {
     int live;          /* the slot was seen this frame */
     int started;       /* its PM64 sound was started (once a slot's sound) */
     int maxFrames;     /* the PM64 sound's longest life after its slot ended (audio frames) */
+    int standIn;       /* the game's own is silent by its entry (volume 0: Mario's jump): ours at STAND_IN_VOL */
 } sSlot[SLOTS];
+
+/* A game sound silent by its entry (volume 0: Mario's field and battle jump, only his voice heard) has no level of
+ * its own; the game passes its stand-ins the volume as if the entry were full (127). PM64 plays Mario's jump and his
+ * hammer swing at one level (both at the player, the default volume), and the hammer swing here plays at the game's
+ * hammer entry (SFX_MARIO_HAMMER_FURU1, 80): the jump at the same, PM64's own balance. At 127 it came out ~8 dB
+ * over that, ~5 dB over Mario's jump voice under it (the audio oracle's aoracle_sfx_pm64: the jump-voice window
+ * +6.5 dB against the GameCube's, where the jump itself is silent). */
+#define STAND_IN_VOL 80
 
 static Player sPlayer[PLAYERS];
 static s32 sCounter = INTERVAL;
@@ -1178,6 +1188,7 @@ static void audioFrame(float* mix) {
 
 static int* sSetting;
 static int* sGeneral;
+static int* sJump;
 static int* sSfxVolume;
 static int* sSfxMute;
 
@@ -1185,6 +1196,7 @@ static void declareSettings(void) {
     if (sSetting == NULL) {
         sSetting = portSettingsDeclare("pm64_sfx", 1, 0, 1);
         sGeneral = portSettingsDeclare("pm64_sfx_general", 0, 0, 1);
+        sJump = portSettingsDeclare("pm64_sfx_jump", 2, 0, 2); /* (2: as "pm64_sfx_general") */
         sSfxMute = portSettingsDeclare("sfx_mute", 0, 0, 1); /* (for the mixer, here on the game thread) */
         sSfxVolume = portSettingsDeclare("sfx_volume", 100, 0, 100);
     }
@@ -1192,12 +1204,20 @@ static void declareSettings(void) {
 
 int portPm64SfxActive(void) {
     declareSettings();
-    return *sSetting != 0 && portPm64Linked() != PM64_NONE;
+    return sSetting != NULL && *sSetting != 0 && portPm64Linked() != PM64_NONE;
 }
 
 int portPm64SfxGeneralActive(void) {
     declareSettings();
-    return *sGeneral != 0 && portPm64Linked() != PM64_NONE;
+    return sGeneral != NULL && *sGeneral != 0 && portPm64Linked() != PM64_NONE;
+}
+
+int portPm64SfxJumpActive(void) {
+    declareSettings();
+    if (sJump == NULL || portPm64Linked() == PM64_NONE) {
+        return 0;
+    }
+    return *sJump == 2 ? sGeneral != NULL && *sGeneral != 0 : *sJump != 0;
 }
 
 /* the game thread: every player stopped and the ROM's audio let go (the lock held only to take it away from
@@ -1249,7 +1269,8 @@ enum {
     W_OUT,   /* a partner's shared name: partner arg is the one out (battle or field) */
     W_ACT,   /* anyone's name: partner arg is the battle's acting unit (in the field: out) */
     W_ENEMY, /* an enemy's name: a PM64 enemy whose host is unit type arg is in the battle */
-    W_GEN,   /* anyone's general action (jump, hammer, coin, menu): with "pm64_sfx_general" on */
+    W_GEN,   /* anyone's general action (coin, heart, item, menu): with "pm64_sfx_general" on */
+    W_JUMP,  /* Mario's jump and hammer: with "pm64_sfx_jump" on (2, the default: as "pm64_sfx_general") */
 };
 
 enum { GOOMBARIO = 1, KOOPER, BOMBETTE, PARAKARRY, WATT, SUSHIE, LAKILESTER, BOW };
@@ -1411,7 +1432,7 @@ static const SfxMap kMap[] = {
     {"SFX_BTL_YOSHI_SWALLOW5", W_OWN, PARAKARRY, S_PARAKARRY_AIR_RAID_1, 0},
     {"SFX_BTL_YOSHI_TAIGUN1", W_OWN, PARAKARRY, S_PARAKARRY_AIR_RAID_2, 0},
 
-    /* Watt (Ms. Mowz's place): no steps (he floats), Electro Dash, Power Shock, Turbo Charge, Mega Shock */
+    /* Watt (Ms. Mowz's place): no steps (she floats), Electro Dash, Power Shock, Turbo Charge, Mega Shock */
     {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, WATT, SILENT_ID, 0},
     {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, WATT, SILENT_ID, 0},
     {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, WATT, SILENT_ID, 0},
@@ -1525,33 +1546,34 @@ static const SfxMap kMap[] = {
     {"SFX_ENM_KILLER_ATTACK1", W_ENEMY, UNIT_BULLET_BILL, S_BULLET_BILL_FIRE, 0},
     {"SFX_BTL_ENEMY_DIE1_2", W_ENEMY, UNIT_BULLET_BILL, S_BULLET_BILL_EXPLODE_A, 0},
 
-    /* general actions ("pm64_sfx_general", off by default): Mario's jump and hammer, the pick-ups, the menus.
-     * Last, so a partner's or enemy's own entry above wins. */
-    {"SFX_MARIO_JUMP1", W_GEN, 0, PM64_SOUND_QUICK_PLAYER_JUMP, 0},
-    {"SFX_MARIO_BATTLE_JUMP1", W_GEN, 0, PM64_SOUND_QUICK_PLAYER_JUMP, 0},
-    {"SFX_BTL_JUMP_CONTINUE1", W_GEN, 0, PM64_SOUND_JUMP_COMBO_1, 0},
-    {"SFX_BTL_JUMP_CONTINUE2", W_GEN, 0, PM64_SOUND_JUMP_COMBO_2, 0},
-    {"SFX_BTL_JUMP_CONTINUE3", W_GEN, 0, PM64_SOUND_JUMP_COMBO_3, 0},
-    {"SFX_BTL_JUMP_CONTINUE4", W_GEN, 0, PM64_SOUND_JUMP_COMBO_4, 0},
-    {"SFX_BTL_JUMP_CONTINUE5", W_GEN, 0, PM64_SOUND_JUMP_COMBO_5, 0},
-    {"SFX_BTL_JUMP_CONTINUE6", W_GEN, 0, PM64_SOUND_JUMP_COMBO_6, 0},
-    {"SFX_BTL_JUMP_CONTINUE7", W_GEN, 0, PM64_SOUND_JUMP_COMBO_7, 0},
-    {"SFX_BTL_JUMP_CONTINUE8", W_GEN, 0, PM64_SOUND_JUMP_COMBO_8, 0},
-    {"SFX_MARIO_HAMMER_HOLD1", W_GEN, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_HOLD2", W_GEN, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_HOLD3", W_GEN, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_FURU1", W_GEN, 0, PM64_SOUND_HAMMER_SWING_1, 0},
-    {"SFX_MARIO_HAMMER_FURU2", W_GEN, 0, PM64_SOUND_HAMMER_SWING_2, 0},
-    {"SFX_MARIO_HAMMER_FURU3", W_GEN, 0, PM64_SOUND_HAMMER_SWING_3, 0},
-    {"SFX_MARIO_HAMMER_SWING1", W_GEN, 0, PM64_SOUND_HAMMER_SWING_1, 0},
-    {"SFX_MARIO_HAMMER_SWING2", W_GEN, 0, PM64_SOUND_HAMMER_SWING_2, 0},
-    {"SFX_MARIO_HAMMER_SWING3", W_GEN, 0, PM64_SOUND_HAMMER_SWING_3, 0},
-    {"SFX_MARIO_HAMMER_DON1", W_GEN, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
-    {"SFX_MARIO_HAMMER_DON2", W_GEN, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
-    {"SFX_MARIO_HAMMER_DON3", W_GEN, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND1", W_GEN, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND2", W_GEN, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND3", W_GEN, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
+    /* general actions, last, so a partner's or enemy's own entry above wins: Mario's jump and hammer
+     * ("pm64_sfx_jump", which follows "pm64_sfx_general" until set), then the pick-ups and the menus
+     * ("pm64_sfx_general", off by default). */
+    {"SFX_MARIO_JUMP1", W_JUMP, 0, PM64_SOUND_QUICK_PLAYER_JUMP, 0},
+    {"SFX_MARIO_BATTLE_JUMP1", W_JUMP, 0, PM64_SOUND_QUICK_PLAYER_JUMP, 0},
+    {"SFX_BTL_JUMP_CONTINUE1", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_1, 0},
+    {"SFX_BTL_JUMP_CONTINUE2", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_2, 0},
+    {"SFX_BTL_JUMP_CONTINUE3", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_3, 0},
+    {"SFX_BTL_JUMP_CONTINUE4", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_4, 0},
+    {"SFX_BTL_JUMP_CONTINUE5", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_5, 0},
+    {"SFX_BTL_JUMP_CONTINUE6", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_6, 0},
+    {"SFX_BTL_JUMP_CONTINUE7", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_7, 0},
+    {"SFX_BTL_JUMP_CONTINUE8", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_8, 0},
+    {"SFX_MARIO_HAMMER_HOLD1", W_JUMP, 0, PM64_SOUND_HAMMER_WINDUP, 0},
+    {"SFX_MARIO_HAMMER_HOLD2", W_JUMP, 0, PM64_SOUND_HAMMER_WINDUP, 0},
+    {"SFX_MARIO_HAMMER_HOLD3", W_JUMP, 0, PM64_SOUND_HAMMER_WINDUP, 0},
+    {"SFX_MARIO_HAMMER_FURU1", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_1, 0},
+    {"SFX_MARIO_HAMMER_FURU2", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_2, 0},
+    {"SFX_MARIO_HAMMER_FURU3", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_3, 0},
+    {"SFX_MARIO_HAMMER_SWING1", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_1, 0},
+    {"SFX_MARIO_HAMMER_SWING2", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_2, 0},
+    {"SFX_MARIO_HAMMER_SWING3", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_3, 0},
+    {"SFX_MARIO_HAMMER_DON1", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
+    {"SFX_MARIO_HAMMER_DON2", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
+    {"SFX_MARIO_HAMMER_DON3", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND1", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND2", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND3", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
     {"SFX_COIN_GET1", W_GEN, 0, PM64_SOUND_COIN_PICKUP, 0},
     {"SFX_COIN_LEAPED1", W_GEN, 0, PM64_SOUND_COIN_BOUNCE, 0},
     {"SFX_HEART_GET1", W_GEN, 0, PM64_SOUND_HEART_PICKUP, 0},
@@ -1630,17 +1652,20 @@ static int enemyIn(int host) {
 static int pick(const char* name, int forPartner) {
     int i, out = -1, act = -1;
     int partners = forPartner >= 0 || portPm64SfxActive(), general = forPartner >= 0 || portPm64SfxGeneralActive();
+    int jump = forPartner >= 0 || portPm64SfxJumpActive();
     if (name == NULL || strncmp(name, "SFX_", 4) != 0) {
         return -1;
     }
     for (i = 0; i < MAPS; i++) {
         const SfxMap* m = &kMap[i];
         int yes = 0;
-        if (strcmp(m->name, name) != 0 || !(m->who == W_GEN ? general : partners)) {
+        if (strcmp(m->name, name) != 0 ||
+            !(m->who == W_GEN ? general : m->who == W_JUMP ? jump : partners)) {
             continue;
         }
         switch (m->who) {
         case W_GEN:
+        case W_JUMP:
             yes = 1;
             break;
         case W_OWN:
@@ -1776,7 +1801,11 @@ void portPm64SfxArm(int slot, unsigned serial, const char* name, int index) {
     sSlot[slot].serial = serial;
     sSlot[slot].sound = 0;
     sSlot[slot].started = 0;
+    sSlot[slot].standIn = 0;
     if (ready) {
+        unsigned fx;
+        int vol = 127, pitch;
+        sSlot[slot].standIn = index >= 0 && portPsndSfxInfo(index, &fx, &vol, &pitch) && vol == 0;
         sSlot[slot].sound = sound;
         sSlot[slot].maxFrames = cap != 0 ? cap : 2 * RATE / FRAME;
     }
@@ -1810,6 +1839,9 @@ void portPm64SfxSlot(int slot, unsigned serial, int volume, int pan) {
     LOCK();
     if (sSlot[slot].serial == serial && sSlot[slot].sound != 0) {
         const u16 sound = sSlot[slot].sound;
+        if (sSlot[slot].standIn) {
+            volume = volume * STAND_IN_VOL / 127;
+        }
         sSlot[slot].vol = volume < 0 ? 0 : volume > 127 ? 127 : volume;
         sSlot[slot].pan = pan < 0 ? 0 : pan > 127 ? 127 : pan;
         sSlot[slot].live = 2;

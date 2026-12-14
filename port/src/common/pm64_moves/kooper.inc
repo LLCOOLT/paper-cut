@@ -139,7 +139,7 @@ static USER_FUNC(kooperFireDamage) {
 /* The start every move of his shares. PM64: kooper.c N(shellToss) / N(powerShell) / N(dizzyShell) /
  * N(fireShell), their first lines: he runs (Run, speed 4) to 30 past Mario, stands (Idle) and tucks into his
  * shell (EnterShell); the move's command is set up there (TTYD's slides in meanwhile), 15 frames, then he
- * spins (ShellSpinSlowest). LW(10): the command (0 hold left, 1 mash). */
+ * spins (ShellSpinSlowest). LW(10): the command (0 hold left, 1 mash A, 2 tilt left again and again). */
 static EVT_BEGIN(sKooperIntoShellEvt)
     PM64_CAM_SELF
     CALL(pm64SetAnim, BTL_UNIT_SELF, 6, -1)
@@ -153,8 +153,14 @@ static EVT_BEGIN(sKooperIntoShellEvt)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 14, -1)
     IF_INT_EQUAL(LW(10), 0)
         PM64_AC_HOLD_LEFT
-    ELSE
+    END_IF
+    IF_INT_EQUAL(LW(10), 1)
         PM64_AC_MASH
+        CALL(pm64AcMeter, 72, 850) /* (PM64's dizzy_shell meter: 75 - 3 frames) */
+    END_IF
+    IF_INT_EQUAL(LW(10), 2)
+        PM64_AC_MASH_LEFT
+        CALL(pm64AcMeter, 72, 950) /* (PM64's fire_shell meter) */
     END_IF
     WAIT_FRAMES(PM64_FRAMES(15))
     CALL(pm64SetAnim, BTL_UNIT_SELF, 10, -1)
@@ -224,8 +230,9 @@ static EVT_BEGIN(sKooperChargeEvt)
     RETURN
 EVT_END()
 
-/* Dizzy Shell's and Fire Shell's charge: TTYD's mash gauge (Bob-ombast's) for PM64's stick-left mash meter (its
- * 72 frames: TTYD's own length), the shell spinning faster as the meter fills. LW(7): 0 Dizzy Shell (the
+/* Dizzy Shell's and Fire Shell's charge: TTYD's mash gauge (Bob-ombast's) for PM64's mash meters (its 72 frames:
+ * TTYD's own length; Dizzy Shell's presses A, PM64's action_cmd/dizzy_shell.c; Fire Shell's tilts the stick
+ * left and lets go, again and again, PM64's action_cmd/fire_shell.c: Shell Slam's input), the shell spinning faster as the meter fills. LW(7): 0 Dizzy Shell (the
  * whirlwind round the shell), 1 Fire Shell (flames on it). Out: LW(8) the meter (0-100). */
 static EVT_BEGIN(sKooperMashEvt)
     IF_INT_EQUAL(LW(7), 0)
@@ -328,7 +335,10 @@ static EVT_BEGIN(sKooperBackEvt)
         CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 20)
         CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(6), -1)
     END_IF
+    /* (the Stylish: a press as the last hop lands, before he comes out of his shell) */
+    PM64_STYLISH_ARM(2, 10)
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(4), -1)
+    PM64_STYLISH_GET
     CALL(pm64SetAnim, BTL_UNIT_SELF, 15, -1)
     WAIT_FRAMES(PM64_FRAMES(4))
     PM64_HOME(6, 7.0f)
@@ -536,7 +546,10 @@ EVT_END()
 /* The end of Dizzy Shell and Fire Shell. PM64: N(dizzyShell) / N(fireShell), last lines: 15 frames, out of the
  * shell (ExitShell), 15, stands (Idle) and runs home (Run, speed 7). */
 static EVT_BEGIN(sKooperOutEvt)
+    /* (the Stylish: a press as the shell settles back in place) */
+    PM64_STYLISH_ARM(8, 12)
     WAIT_FRAMES(PM64_FRAMES(15))
+    PM64_STYLISH_GET
     CALL(pm64SetAnim, BTL_UNIT_SELF, 15, -1)
     WAIT_FRAMES(PM64_FRAMES(15))
     CALL(pm64SetAnim, BTL_UNIT_SELF, 4, -1)
@@ -582,7 +595,8 @@ static EVT_BEGIN(sDizzyShellEvt)
 EVT_END()
 
 /* Kooper's Fire Shell. PM64: battle/partner/kooper.c N(fireShell), N(GetFireShellSpeedAndDamage). Into his
- * shell 30 past Mario; the mash meter (72 frames; TTYD's: Bob-ombast's gauge), flames on the shell (PM64's red
+ * shell 30 past Mario; the mash meter (72 frames; TTYD's: Bob-ombast's gauge, filled as PM64's is, by tilting the
+ * stick left and letting go again and again: Shell Slam's input and help text), flames on the shell (PM64's red
  * flames growing and his palette reddening by the meter: ours the flame effect, no palette), spinning faster as
  * it fills (from 40 Slower, 60 Faster, 80 Fastest). Damage by the meter's band, every rank: to 35 1, 60 3, 80 4,
  * 99 5, full 6 (kooperFireDamage); the shell's speed 10, 16 full. It shoots 350 on and off the stage trailing fire,
@@ -590,7 +604,7 @@ EVT_END()
  * the shell, home. */
 static EVT_BEGIN(sFireShellEvt)
     PM64_BEGIN(PM64_ALL)
-    SET_VALUE(LW(10), 1)
+    SET_VALUE(LW(10), 2)
     CALL_CHILD(sKooperIntoShellEvt)
     SET_VALUE(LW(7), 1)
     CALL_CHILD(sKooperMashEvt)

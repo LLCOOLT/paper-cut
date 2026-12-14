@@ -2,6 +2,7 @@
  * on this device for Paper Mario's save block; only "found" is kept. */
 #include "port/pm64_save.h"
 #include "port/file_pc.h"
+#include "port/pm64_gift.h"
 #include "port/pm64_rom_id.h"
 #include "port/settings.h"
 #include <stdio.h>
@@ -10,10 +11,11 @@
 
 static int* setting(void) {
     static int* sFound;
+    static int sNone;
     if (sFound == NULL) {
         sFound = portSettingsDeclare("achievements_pm64_save", 0, 0, 1);
     }
-    return sFound;
+    return sFound != NULL ? sFound : &sNone; /* (never NULL: a read of none, a write kept nowhere) */
 }
 
 /* Tests: TTYD_PM64_SAVE=<file> checks that file at the first look; "forget" forgets */
@@ -51,6 +53,7 @@ int portPm64SaveCheck(const uint8_t* data, size_t size) {
         *setting() = 1;
         portSettingsSave();
     }
+    portPm64GiftScan(data, size); /* (Rowf's parcel: which of his badges it owned, port/include/port/pm64_gift.h) */
     return 1;
 }
 
@@ -77,6 +80,7 @@ void portPm64SaveForget(void) {
         *setting() = 0;
         portSettingsSave();
     }
+    portPm64GiftForget();
     printf("[pm64] save: forgotten\n");
     fflush(stdout);
 }

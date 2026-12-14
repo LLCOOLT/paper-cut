@@ -9,6 +9,7 @@
 #include "port/pause_forms.h"
 #include "port/pm64.h"
 #include "port/pm64_rom_id.h"
+#include "port/player_menu.h" // portPlayerMenuStartMenuUp
 #include "port/offscreen.h"
 #include "port/settings.h"
 #include "port/statesync.h"
@@ -20,6 +21,7 @@
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#include <dolphin/vi.h> // VIGetRetraceCount: the unlinked note's game frames
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #if TARGET_OS_IPHONE
@@ -38,6 +40,7 @@
 #include <vector>
 
 extern "C" void portSettingsOpenAt(const char* tab); // settings_ui.cpp: the page open on a tab
+extern "C" int seqGetSeq(void); // seqdrv.c (2 the field: SEQ_GAME)
 
 namespace {
 
@@ -95,7 +98,7 @@ constexpr char kChanged[] = "That's Paper Mario (%s), but not an unmodified copy
                             "ROM or a bad dump doesn't link. Dump your cartridge again, or use the ROM as it came.";
 constexpr char kChangedShort[] = "That Paper Mario ROM was changed: only an unmodified one links.";
 
-// (the largest Paper Mario ROM is 40 MB: anything past this, a disc image say, is refused unread)
+// (the largest Paper Mario ROM, the European one, is 64 MB: anything past this, a disc image say, is refused unread)
 constexpr Sint64 kRomMax = 64 * 1024 * 1024;
 constexpr Sint64 kRomMin = 0x1000;
 constexpr char kTooBig[] = "That file is too big to be a Paper Mario ROM.";
@@ -103,13 +106,20 @@ constexpr char kNotRom[] = "That file isn't an N64 ROM.";
 constexpr char kUnreadable[] = "That file couldn't be read.";
 constexpr char kOnline[] = "Not while playing online: link or unlink once the session is over.";
 
-// The read, on a thread of its own (a slow card or a phone's content:// file doesn't stop the page);
-// its outcome waits under sLock for work() on the page's thread, where the ROM is checked and cached.
+// The read, the check and the new cache's write, on a thread of its own: a slow card, a phone's content://
+// file or the European ROM's 64 MB (its SHA-1, the table searches and a synced write, seconds on a phone)
+// never stop the page. A phone's render thread held that long as the app came back from the file picker
+// found its window's surface gone (Vulkan's VK_ERROR_SURFACE_LOST_KHR, playtest 0.7.0-2). Its outcome waits
+// under sLock for work() on the page's thread, which only puts the new cache in place (portPm64LinkCommit).
 struct Read {
   std::string path;
-  void* rom = nullptr;
+  void* rom = nullptr;       // (only with the thread-less fallback: checked on the page's thread then)
   size_t size = 0;
   const char* err = nullptr; // (English: kTooBig, kNotRom, kUnreadable)
+  int version = PM64_NONE;   // prepared: the cache waits as rom_cache.new
+  int claims = PM64_NONE;    // refused: what its header claims (port/include/port/pm64_rom_id.h)
+  char linkErr[256] = {};    // refused: portPm64LinkPrepare's reason
+  bool prepared = false;     // version/claims/linkErr are the check's outcome
   bool done = false;
 };
 Read& sRead = *new Read; // (sLock; never destroyed: see sLock)
@@ -157,19 +167,36 @@ void readFile(Read& r) {
   SDL_CloseIO(io);
 }
 
-int readThread(void*) {
+// the ROM checked and its cache written beside the one in use (any thread); the ROM freed
+void prepare(Read& r) {
+  r.version = portPm64LinkPrepare(r.rom, r.size, r.linkErr, sizeof(r.linkErr));
+  // (a refused ROM is big-endian by now: what its header claims)
+  r.claims = r.version == PM64_NONE ? portPm64RomHeaderVersion(static_cast<const uint8_t*>(r.rom), r.size)
+                                    : PM64_NONE;
+  SDL_free(r.rom);
+  r.rom = nullptr;
+  r.size = 0;
+  r.prepared = true;
+}
+
+int readThreadWith(bool check) {
   Read r;
   {
     std::lock_guard<std::mutex> lock(sLock);
     r.path = sRead.path;
   }
   readFile(r);
+  if (check && r.err == nullptr) {
+    prepare(r);
+  }
   std::lock_guard<std::mutex> lock(sLock);
-  sRead.rom = r.rom;
-  sRead.size = r.size;
-  sRead.err = r.err;
+  sRead = r;
   sRead.done = true;
   return 0;
+}
+
+int readThread(void*) {
+  return readThreadWith(true);
 }
 
 void refuse(const char* english) {
@@ -180,9 +207,10 @@ void refuse(const char* english) {
 }
 
 // The dialog's answer, a dropped ROM or one found: read through SDL (Android's content:// files too)
-// on a thread of its own, then (finish) checked and cached on the page's (or launcher's) thread; the ROM
-// itself isn't kept. One implementation for the settings page, the Start menu's form and the launcher.
-void finish(void* rom, size_t size);
+// and checked on a thread of its own, its new cache written there too, then (finish) put in place on the
+// page's (or launcher's) thread; the ROM itself isn't kept. One implementation for the settings page, the
+// Start menu's form and the launcher.
+void finish(Read& r);
 
 void linkPath(const std::string& path) {
   if (portStateSyncLinked()) {
@@ -204,21 +232,26 @@ void linkPath(const std::string& path) {
   if (t != nullptr) {
     SDL_DetachThread(t);
   } else {
-    readThread(nullptr); // (no threads here: read now)
+    readThreadWith(false); // (no threads here: read now; checked in work())
   }
 }
 
-void finish(void* rom, size_t size) {
+void finish(Read& r) {
   char err[256];
+  if (!r.prepared) {
+    prepare(r); // (the thread-less fallback)
+  }
   if (portStateSyncLinked()) {
-    SDL_free(rom);
+    if (r.version != PM64_NONE) {
+      portPm64LinkDiscard();
+    }
     refuse(kOnline);
     return;
   }
-  const int v = portPm64LinkRom(rom, size, err, sizeof(err));
-  // (a refused ROM is big-endian by now: what its header claims, port/include/port/pm64_rom_id.h)
-  const int claims = v == PM64_NONE ? portPm64RomHeaderVersion(static_cast<const uint8_t*>(rom), size) : PM64_NONE;
-  SDL_free(rom);
+  std::snprintf(err, sizeof(err), "%s", r.linkErr);
+  // (the only part on the page's thread: the old cache forgotten, the new one renamed into place)
+  const int v = r.version != PM64_NONE ? portPm64LinkCommit(r.version, err, sizeof(err)) : PM64_NONE;
+  const int claims = r.claims;
   sOutcome = v == PM64_NONE ? outcome(err) : nullptr;
   if (v == PM64_NONE) {
     if (std::strncmp(err, kUnknownPrefix, sizeof(kUnknownPrefix) - 1) == 0) {
@@ -244,6 +277,7 @@ void finish(void* rom, size_t size) {
     sMessage = text;
     sShort = portTr("Paper Mario linked: its partners can join you.");
     sLinkedAt = SDL_GetTicks();
+    portPm64LinkSource(r.path.c_str()); // (an older cache's new parts come from here: portPm64CacheRepair)
     std::printf("[pm64] linked %s\n", portPm64VersionName(v));
     portPresetPm64Linked(); // "Turn on all Paper Mario 64 content?" (enhancement_presets.cpp)
   }
@@ -268,7 +302,7 @@ void work() {
       if (r.err != nullptr) {
         refuse(r.err);
       } else {
-        finish(r.rom, r.size);
+        finish(r);
       }
     }
   }
@@ -485,6 +519,9 @@ const char* formAct(int id, int dir) {
       if (int* k = portSettingsFind("spm_music")) { // (and music.cpp's kSpm)
         *k = 0;
       }
+      if (int* k = portSettingsFind("ss_music")) { // (and music.cpp's kSs)
+        *k = 0;
+      }
     }
     portSettingsApply();
     portSettingsSave();
@@ -519,19 +556,29 @@ void joinNotice() {
 }
 
 // a file made with the ROM, played without it (portPm64UnlinkedNotice): one note per launch, a few seconds, at the
-// top of the screen as the joining notice is
+// top of the screen as the joining notice is. Its few seconds are the field's game frames (60 a second), counted only
+// while the field is up: never over a battle (the UI vet: posted from the field for 6 s of wall time, it stayed over
+// the first battle turn and the action command's line), its time not spent behind a loading or a battle
 void unlinkedNote() {
-  static double sStart = -1.0;
-  const double now = static_cast<double>(SDL_GetTicks()) / 1000.0;
-  if (sStart < 0.0) {
+  constexpr unsigned kShowFrames = 6 * 60;
+  constexpr int kSeqField = 2; // (seqdrv.h SEQ_GAME)
+  static bool sOn = false;
+  static unsigned sShown = 0, sLast = 0;
+  if (!sOn) {
     if (!portPm64UnlinkedNotice()) {
       return;
     }
-    sStart = now;
+    sOn = true;
+    sLast = VIGetRetraceCount();
   }
-  if (now - sStart > 6.0) {
+  const unsigned now = VIGetRetraceCount();
+  const unsigned step = now - sLast;
+  sLast = now;
+  if (sShown >= kShowFrames || seqGetSeq() != kSeqField || portPlayerMenuStartMenuUp()) {
+    // (never over a battle or the Start menu's tabs: its frames wait until the field is back)
     return;
   }
+  sShown += step < 10 ? step : 1; // (a long hitch or a pause of the game's clock: a frame, not seconds)
   portUiPostNotice("pm64unlinked", PORT_UI_AT_TOP, PORT_UI_ENGLISH,
                    "Paper Mario 64 isn't linked: its partners and items show as TTYD's until you link it again.");
 }
@@ -615,7 +662,7 @@ struct Pm64LinkSettings {
                            "nothing from it is uploaded, and the ROM itself isn't kept. Unlink deletes the cache.",
                            0, section, "paper mario 64 pm64 n64 rom link goombario kooper bombette parakarry watt sushie "
                            "lakilester partners");
-    portSettingsDeclare("pm64_partners", 0, 0, 1);
+    portSettingsDeclare("pm64_partners", 1, 0, 1);
     portSettingsDeclare("pm64_met_all", 0, 0, 1);
     // the partners not in the party standing about the world (port/src/aurora/pm64_npcs_aurora.c): on with them,
     // Paper Mario 64 partners' row
@@ -644,6 +691,14 @@ struct Pm64LinkSettings {
                           PORT_SETTING_CHANGES_PLAY, "pm64_field", kField, 2,
                           "paper mario 64 pm64 partners field abilities parakarry flutter lakilester spikes lava "
                           "sushie swim water skip");
+    // Stylish presses in their attacks (pm64_partner_pc.c's PM64_STYLISH_*: TTYD's own check and Star Power)
+    portSettingsDeclare("pm64_stylish", 1, 0, 1);
+    portSettingsAddToggle("Enhancements", "Stylish moves",
+                          "Each of their attacks has a Stylish moment, as with TTYD's partners: press {A} as they "
+                          "bounce back, land or settle after the hits, and the crowd gives more Star Power.",
+                          PORT_SETTING_CHANGES_PLAY, "pm64_stylish",
+                          "paper mario 64 pm64 partners stylish moves star power audience crowd press a timing "
+                          "goombario kooper bombette parakarry watt sushie lakilester bow");
     // the Spin Dash in the field (port/include/port/pm64_spin.h; GitHub #51): no ROM needed since 0.6.0 (TTYD's own
     // spin without one; Paper Mario's with one linked and its sounds on). Its row: Adventure, settings_layout.cpp
     portSettingsDeclare("pm64_spin", 0, 0, 1);
@@ -654,6 +709,16 @@ struct Pm64LinkSettings {
                           PORT_SETTING_CHANGES_PLAY, "pm64_spin",
                           "paper mario 64 pm64 spin dash z l speedy spin attack dizzy attack badges first strike move "
                           "twirl whirl");
+    // its look (pm64_spin_pc.c lookSet): TTYD's own spin pose, or Paper Mario's made of TTYD's pieces (a steady turn,
+    // a trail of run dust and the whirlwind ribbons for motion lines); cosmetic, the dash is the same
+    static const char* const kSpinLook[] = {"TTYD", "PM64"};
+    portSettingsDeclare("pm64_spin_look", 0, 0, 1);
+    portSettingsAddChoice("Enhancements", "Spin Dash look",
+                          "TTYD: Mario spins in the pose of the game's unused spin move. PM64: a steady spin like Paper "
+                          "Mario's, with a trail of dust behind and motion lines round him. Only the look; the dash is "
+                          "the same.",
+                          0, "pm64_spin_look", kSpinLook, 2,
+                          "spin dash look style ttyd pm64 paper mario 64 dust trail motion lines speed lines whirl");
     portUiAddPoster(joinNotice);
     portUiAddPoster(unlinkedNote);
     portPauseAddForm(&kForm);

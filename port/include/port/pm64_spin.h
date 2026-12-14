@@ -101,6 +101,8 @@ void portSpinDashTouchHeld(int port);
  * ends, however it ends (spin.c's set_action_state), and at a battle's start */
 void portSpinDashStartFx(int who, float x, float y, float z);
 void portSpinDashStopFx(int who);
+/* frames between the spin's puffs of dust, by the look */
+int portSpinDashDustEvery(void);
 void portSpinDashDust(float x, float y, float z, float dir);
 
 /* The badges' ribbons round a spinner (Paper Mario's fx_effect_46, the game's eff_whirlwind_n64): started for

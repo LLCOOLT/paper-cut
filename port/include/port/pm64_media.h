@@ -37,6 +37,8 @@ int portPm64BadgeCount(void);
 /* badge i's item (i < portPm64BadgeCount()); an item's badge index, -1 when it isn't one of these */
 int portPm64BadgeId(int i);
 int portPm64BadgeIndex(int id);
+/* the badge index whose move is gMoveTable's move (a Paper Mario 64 item's moveId), -1 none */
+int portPm64BadgeByMove(int move);
 int portPm64BadgeGrants(int id, const short** grants);
 const char* portPm64BadgeEnglish(int id);
 int portPm64BadgeText(int id, char* name, size_t nameSize, char* desc, size_t descSize);
@@ -70,16 +72,33 @@ void portPm64BadgesInit(void);
 /* Aurora, once (portPm64MediaInit): the Paper Mario 64 boss list's board at the Star Haven corner of Rogueport's
  * plaza, beside Rowf (pm64_board_aurora.c; with a ROM linked, not online or in a replay). */
 void portPm64BoardInit(void);
-/* Star Haven, the PM64 partners' room (pm64_haven_aurora.c; the Lab "pm64_integration"): its map ("tik_hv" on
- * tik_05's files) and the plaza's sign, once (portPm64MediaInit); it is open now (Lab on, a ROM linked, past the
- * prologue, no replay); the map Rowf and the board stand in (it, or the plaza gor_01); Mario is in it; Rowf's and
- * the board's places there. */
+/* The story bosses' badge (pm64_story_aurora.c: a partner's face in the game's emote bubble, bobbing over the head of
+ * the boss whose win frees it), for another feature's bosses (spm_bosses_aurora.c: a Pixl's): drawn now, from a
+ * dispEntry on the 3D camera (camId), its tail's tip at headTop + bob (0..3), face a size x size GX RGBA8 texture,
+ * fade 0..1. portBossBadgesShown: whether such badges show now (Mario free in the field, the HUD up, no replay). */
+void portBossBadgeDraw(int camId, const float headTop[3], const void* face, int size, float fade, float bob);
+int portBossBadgesShown(void);
+/* Star Haven (pm64_haven_aurora.c): a room of its own, "tik_hv", where the PM64 partners wait (the Lab
+ * "pm64_integration", with a ROM linked) and Super Paper Mario's bosses are fought again (spm_bosses_aurora.c, with
+ * the player's SPM disc; no ROM needed): its map and the plaza's sign, once (portPm64MediaInit); it is open now
+ * (either of those, past the prologue, no replay, its room made); the map Rowf and the board stand in (it, or the
+ * plaza gor_01); Mario is in it; Rowf's and the board's places there. */
 void portPm64HavenInit(void);
+/* Star Haven's room, its files made from the player's disc and handed to the game as m/PORT_PM64_HAVEN_FILES/{d,t,c}
+ * (haven_room_aurora.c, once: the first call; tools/port/gen_haven_room.py writes its map): 1 made, 0 not (the
+ * disc lacks a texture's source; Star Haven stays closed). */
+#define PORT_PM64_HAVEN_FILES "tik_hvp"
+int portPm64HavenRoomMake(void);
 int portPm64HavenOn(void);
 const char* portPm64HavenMap(void);
 int portPm64HavenHere(void);
 void portPm64HavenRowfAt(float* x, float* y, float* z, float* ry);
 void portPm64HavenBoardAt(float* x, float* y, float* z);
+/* Fast travel to Star Haven (the Journal map's Special places, warp_map_aurora.c): its row is shown while it is open
+ * and Mario has been there (GSW PM64_HAVEN b0); asking for the trip gives NULL (made once Mario has his controls in
+ * the field, to the room's east way in) or why not (English, for portTrGame). */
+int portPm64HavenTravelShown(void);
+const char* portPm64HavenTravel(void);
 /* Aurora, once: the Star Spirits over a Special move (pm64_touches_aurora.c, setting "pm64_star_spirits"). */
 void portPm64TouchesInit(void);
 
@@ -140,7 +159,9 @@ typedef struct Pm64FieldLook {
     float vine, scale;
     float hover; /* how high it floats over the floor, the field's units (Huff N. Puff: as in its battle) */
 } Pm64FieldLook;
-#define PM64_FIELD_LOOKS 36 /* (the story bosses: Rogueport's, their chapters' and Star Haven's) */
+#define PM64_FIELD_LOOKS_STORY 36 /* (the story bosses: Rogueport's, their chapters' and Star Haven's) */
+#define PM64_FIELD_LOOK_DOJO 36    /* (then the dojo's three in Star Haven: Chan, Lee, The Master; pm64_dojo_aurora.c) */
+#define PM64_FIELD_LOOKS 39
 extern Pm64FieldLook gPortPm64FieldLooks[PM64_FIELD_LOOKS];
 /* a Paper Mario 64 boss fight's own boss as it stands in the field (pm64_bosses_aurora.c): its look, pose -1;
  * talking: its talk row. 0 none (no ROM, no such fight). */
@@ -156,6 +177,8 @@ int portPm64FieldLookBounds(int i, float* halfWidth, float* bottom, float* top);
 int portPm64TexOpaqueBounds(const void* tex, int texW, int w, int h, int* x0, int* y0, int* x1, int* y1);
 /* The story's encounters with Paper Mario 64's bosses in Rogueport (pm64_story_aurora.c): its hooks. */
 void portPm64StoryInit(void);
+/* The dojo from Paper Mario 64 in Star Haven (pm64_dojo_aurora.c; setting "pm64_dojo"): its hooks and texts. */
+void portPm64DojoInit(void);
 /* The PM64 partners standing about the world while not in the party (pm64_npcs_aurora.c, GitHub #82): its hooks. */
 void portPm64NpcsInit(void);
 
@@ -172,8 +195,10 @@ int portPm64MarioAnim(const char* ttyd);
 #define PM64_PLAYER_MARIO1 0
 #define PM64_PLAYER_MARIOB1 2 /* battle: the hammer's swings (Smash1..3), Stomp */
 #define PM64_PLAYER_MARIOB2 3 /* battle: Spin Smash, Hammer Throw */
+#define PM64_PLAYER_MARIOB3 4 /* battle: Hustled, Petrified, the burns, the hammer's charge */
 #define PM64_PLAYER_MARIOW1 5 /* field: the hammer's swings (Smash1..3 Miss / Hit), carrying, pushing */
-#define PM64_PLAYER_MARIOW2 7 /* field: riding */
+#define PM64_PLAYER_MARIOW2 7 /* field: riding, the story's poses (Surprise, Panic, NodYesTwice...) */
+#define PM64_PLAYER_MARIOW3 8 /* field: ShakeHead, ShakeHeadHard (and the 8-bit Mario) */
 /* Mario1's spins (player_sprite_names.yaml; src/world/action/spin.c plays them): the field's Spin Dash */
 #define PM64_MARIO1_SPIN 16
 #define PM64_MARIO1_SPEEDY_SPIN 17
@@ -183,6 +208,35 @@ int portPm64MarioAnim(const char* ttyd);
  * his hands, at the hammer's level (TTYD's Hammer, Super, Ultra as PM64's Smash1, 2, 3) and PM64's own steps and
  * timing (pm64_player_pc.c); the rest Mario1's (portPm64MarioAnim) */
 int portPm64MarioLookAnim(const char* ttyd, int battle, int frames, int* sprite);
+/* The same, every one of TTYD Mario's animations from the look's table (pm64_player_pc.c kLook: anim_parity.py
+ * check fails on a name of his it lacks), with how the sprite moves for it: the Stylishes PM64 never had are his own,
+ * his sprites turned through the air on eased curves (roll: degrees about his middle, + backwards; spin: about his up
+ * axis), a hop (lift: sprite pixels up), a squash (sx, sy), a tip over backwards about his feet (tip: degrees, his
+ * death), and from: frames into the sprite animation it starts at (a pose taken from the middle of one of PM64's).
+ * mv NULL: the animation alone. */
+typedef struct Pm64LookMove {
+    float roll, spin, lift, sx, sy, tip;
+    int from;
+} Pm64LookMove;
+int portPm64MarioLookAnimMove(const char* ttyd, int battle, int frames, int* sprite, Pm64LookMove* mv);
+/* Mario's paper forms the look draws as PM64's sprites, not TTYD's folded model: the Spring Jump (paperFile
+ * "p_jyabara", paperAnim its PM_J_* animation; or, both NULL, the field's hang from a spring hook, poseAnim M_J_5A),
+ * the pipes ("p_dokan_x" / "p_dokan_y"), the effects over his pose (portPm64MarioPaperOver: a miss's dodge as PM64's
+ * Lucky, the status flickers and the Veil's shimmer his own pose's look), played for frames so far; -1 for any other (the plane, boat, tube and paper-thin
+ * side, which PM64 has no frames of: TTYD's folded model, anim_parity.py's PM64_PAPER_DELIBERATE) */
+/* the field's paper animation Mario's motion last set (marioChgPaper), NULL with no paper form on */
+const char* portPm64MarioFieldPaper(void);
+int portPm64MarioPaperLook(const char* paperFile, const char* paperAnim, const char* poseAnim, int battle,
+                           int frames, int* sprite, Pm64LookMove* mv);
+/* 1 for a paper effect played over Mario's pose (battle's "p_b_st", the Veil's "p_bibi"), which the look draws as his
+ * pose's own look (its clock his pose's), never a fold of his paper */
+int portPm64MarioPaperOver(const char* paperFile);
+/* the palette of the look's last pick (portPm64MarioLookAnimMove): -1 the sprite's own, else a status's (MarioB3's
+ * Burnt while he is burnt) */
+int portPm64MarioLookPalette(void);
+/* tests (TTYD_PM64_LOG), once a ROM is linked: each of the table's animations is in the ROM's sprites
+ * ("[pm64] mario look table: ...") */
+void portPm64MarioLookTableCheck(void);
 
 /* --- drawing (Aurora): an RGBA8 GX texture made from the ROM, on the 2D camera,
  * centred at (x, y), w x h; u, v the part of the texture used (its size over the

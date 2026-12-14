@@ -185,7 +185,7 @@ int portPm64FoesActive(void) {
         return 0;
     }
     /* online: only when every player has a ROM linked (the partners' session token says so) */
-    return !portStateSyncLinked() || portPm64OnlineToken()[0] != '\0';
+    return !portStateSyncOn() || portPm64OnlineToken()[0] != '\0';
 }
 
 int portPm64FoesPicks(unsigned h) {

@@ -6,8 +6,10 @@
 #include "port/hook_list.h"
 #include "port/mod_host.h"
 #include "port/pm64.h"
+#include "port/pm64_gift.h"
 #include "port/pm64_media.h"
 #include "port/tr.h"
+#include "port/who_speaks.h"
 #include "data/item_data.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
@@ -22,6 +24,7 @@
 #include "manager/evtmgr_cmd.h"
 #include "mario/mario.h"
 #include "mario/mariost.h"
+#include "pmario_sound.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -126,6 +129,9 @@ static void setTexts(void) {
     portModsSetMessage("pc_pm64_rowf_03", msgTr("You can't carry\nany more badges!<k>"));
     portModsSetMessage("pc_pm64_rowf_04", msgTr("Thank you! Anything else?<k>"));
     portModsSetMessage("pc_pm64_rowf_05", msgTr("You can't carry\nany more items!<k>"));
+    /* Rowf's parcel (port/include/port/pm64_gift.h) */
+    portModsSetMessage("pc_pm64_rowf_gift", msgTr("Oh, and a parcel came for you\nfrom Toad Town: the badges\nyou had back home!<p>"
+                                                  "I've put them with your\nbadges. One of each, on me!<k>"));
 }
 
 /* Tayce T.'s recipes' names and descriptions: the ROM's; with a ROM linked before the item table was read, or
@@ -183,6 +189,54 @@ USER_FUNC(evt_pc_rowf_is_food) {
     return EVT_RETURN_DONE;
 }
 
+/* The parcel's "You got" moment (the UI vet: the badges came in talk only, "I've put them with your badges", no
+ * count, no names, no fanfare): after Rowf's line, a window of its own (no tail, as the game's item-get windows)
+ * with how many and each badge's name, to the game's badge fanfare, the place's music dipped under it and back
+ * after, as itemdrv.c's item get does. In: LW n the badges given */
+USER_FUNC(evt_pc_rowf_parcel) {
+    static char sText[1200];
+    int ids[32], n, i, at;
+    char name[64], desc[256];
+    (void)isFirstCall;
+    n = portPm64GiftLast(ids, (int)(sizeof(ids) / sizeof(ids[0])));
+    if (n == 1) {
+        at = snprintf(sText, sizeof(sText), "%s", msgTr("You got a badge from the parcel!"));
+    } else {
+        at = snprintf(sText, sizeof(sText), msgTr("You got %d badges from the parcel!"), n);
+    }
+    for (i = 0; i < n && at > 0 && at < (int)sizeof(sText); i++) {
+        if (!portPm64BadgeText(ids[i], name, sizeof(name), desc, sizeof(desc))) {
+            snprintf(name, sizeof(name), "%s", portPm64BadgeEnglish(ids[i]));
+        }
+        /* (three names to a page, a name a line: a page break between) */
+        at += snprintf(sText + at, sizeof(sText) - (size_t)at, "%s%s", i % 3 == 0 ? "<p>" : "\n", name);
+    }
+    if (at > 0 && at < (int)sizeof(sText)) {
+        snprintf(sText + at, sizeof(sText) - (size_t)at, "<k>");
+    }
+    portModsSetMessage("pc_pm64_rowf_parcel", sText);
+    if (n > 0) {
+        if (!psndBGMChkSilent(0)) {
+            psndBGMOff(PSND_FADE_DIP_TO(40));
+        }
+        psndBGMOn(PSND_FADE_RESTART | PSND_FADE_OUT | PSND_CH(1), "BGM_FF_GET_BADGE1");
+    }
+    printf("[pm64] Rowf's parcel: the You got window, %d badge%s\n", n, n == 1 ? "" : "s");
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+
+/* the fanfare done with: the place's music back up (itemdrv.c's) */
+USER_FUNC(evt_pc_rowf_parcel_end) {
+    (void)event;
+    (void)isFirstCall;
+    if (psndBGMChk(1)) {
+        psndBGMOff(PSND_FADE_OUT | PSND_CH(1));
+    }
+    psndBGMOn(PSND_FADE_RESUME | PSND_FADE_UNDIP, NULL);
+    return EVT_RETURN_DONE;
+}
+
 /* Rowf comes for his badges or Tayce T.'s ingredients */
 static int rowfOn(void) {
     return portPm64BadgesActive() || portPm64FoodActive();
@@ -190,6 +244,15 @@ static int rowfOn(void) {
 
 static EVT_BEGIN(rowf_talk)
     CALL(evt_msg_print, 0, STRING("pc_pm64_rowf_00"), 0, STRING(ROWF))
+    /* Rowf's parcel: the badges the player's own Paper Mario 64 save owned (port/include/port/pm64_gift.h) */
+    CALL(portEvtPm64Gift, LW(0))
+    IF_INT_GREATER(LW(0), 0)
+        CALL(evt_msg_print, 0, STRING("pc_pm64_rowf_gift"), 0, STRING(ROWF))
+        CALL(evt_pc_rowf_parcel, LW(0))
+        CALL(evt_msg_toge, 1, 0, 0, 0) /* (no tail: the game's item-get windows have none) */
+        CALL(evt_msg_print, 0, STRING("pc_pm64_rowf_parcel"), 0, 0)
+        CALL(evt_pc_rowf_parcel_end)
+    END_IF
     CALL(evt_win_coin_on, 0, LW(8))
     LABEL(0)
     CALL(evt_pc_rowf_stock, LW(0))
@@ -360,7 +423,13 @@ static void frameHook(void) {
     rowfFrame();
 }
 
+/* the speaker tag's name for Rowf (who_speaks.h), NULL another NPC */
+static const char* speakerName(const char* npc) {
+    return strcmp(npc, ROWF) == 0 ? portTrGame("Rowf") : NULL;
+}
+
 void portPm64BadgesInit(void) {
+    portWhoSpeaksAddNamer(speakerName);
     portModHostAddHook(1, kSlot_marioStMain, (void*)frameHook);
     portModHostAddHook(0, kSlot_marioStMain, (void*)rowfGone);
 }

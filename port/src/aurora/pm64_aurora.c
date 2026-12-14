@@ -24,33 +24,14 @@ static void moveTexts(void) {
     static unsigned sSig = ~0u;
     static char sName[64][48], sDesc[64][160];
     const int n = portPm64MoveCountMapped();
-    static char sHave[64];
     unsigned sig = (portPm64Generation() * 8u + (unsigned)(portPm64TextLanguage() + 1)) * 0x9E3779B1u;
     int i;
-    for (i = 0; i < n && i < 64; i++) {
-        sig = sig * 31u + (unsigned)portPm64MoveWorn(i);
-    }
     if (sig == sSig) {
         return;
     }
     sSig = sig;
-    /* (the ROM's text only in the game's language: portPm64MoveText; else the game's own stays) */
     for (i = 0; i < n && i < 64; i++) {
-        sHave[i] = (char)(portPm64MoveWorn(i) && portPm64MoveText(i, sName[i], sizeof(sName[i]), sDesc[i], sizeof(sDesc[i])));
-    }
-    /* the TTYD texts back first (a tag two partners share is then set by the one out) */
-    for (i = 0; i < n && i < 64; i++) {
-        if (!sHave[i]) {
-            if (portPm64MoveTag(i, 0) != NULL) {
-                portModsSetMessage(portPm64MoveTag(i, 0), NULL);
-            }
-            if (portPm64MoveTag(i, 1) != NULL) {
-                portModsSetMessage(portPm64MoveTag(i, 1), NULL);
-            }
-        }
-    }
-    for (i = 0; i < n && i < 64; i++) {
-        if (sHave[i]) {
+        if (portPm64MoveText(i, sName[i], sizeof(sName[i]), sDesc[i], sizeof(sDesc[i]))) {
             if (portPm64MoveTag(i, 0) != NULL) {
                 portModsSetMessage(portPm64MoveTag(i, 0), sName[i]);
             }
@@ -128,7 +109,7 @@ static void bowVeil(PartyEntry* party) {
 }
 
 /* --- Watt (on Ms. Mowz): the partner button picks her up and puts her down, in place of Ms. Mowz's sniff
- * (pm64_field_pc.c) */
+ * (pm64_field_pc.c; her follow, in his hands too: pm64_follow_pc.c) */
 
 static int wattUse(PartyEntry** party) {
     if (portPm64PartnerOut() != PM64_PARTNER_WATT || *party == NULL) {
@@ -136,10 +117,6 @@ static int wattUse(PartyEntry** party) {
     }
     portPm64WattUse(*party);
     return 1;
-}
-
-static void wattFollow(PartyEntry* party) {
-    portPm64WattFollow(party);
 }
 
 /* Lakilester's own field ability instead of Flurrie's Gale Force (pm64_field_pc.c) */
@@ -179,7 +156,6 @@ void portPm64Init(void) {
     portModHostAddHook(0, kSlot_partyChgPaper, (void*)bowNoPartyPaperAnim);
     portModHostAddHook(1, kSlot_vivian_use, (void*)bowVeil);
     portModHostAddHook(0, kSlot_chuchu_use, (void*)wattUse);
-    portModHostAddHook(1, kSlot_chuchu_move, (void*)wattFollow);
     portModHostAddHook(0, kSlot_cloud_use, (void*)lakilesterUse);
     portModHostAddHook(1, kSlot_bomhei_use, (void*)bombetteUsed);
     portModHostAddHook(0, kSlot_partyDoWork, (void*)fieldRefuse);

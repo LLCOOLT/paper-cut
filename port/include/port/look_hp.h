@@ -24,12 +24,33 @@ int portLookHpShared(void);
  * change; in battle only with force, BattleChangeParty's, after the old unit's HP went to the pouch) */
 void portLookHpSync(int force);
 /* a look's own HP while it isn't the one in the pouch (look: 0 the partner, 1..8 a PM64 partner, PORT_LOOK_PIXL + i
- * a Pixl): 1 with *hp and *maxHp; 0 when the pouch's is the one to show (the look worn, the setting on, not kept) */
+ * a Pixl, PORT_LOOK_LUIGI + f a Luigi's partner): 1 with *hp and *maxHp; 0 when the pouch's is the one to show (the
+ * look worn, the setting on, not kept) */
 int portLookHpOf(int host, int look, int* hp, int* maxHp);
+/* a member's own HP and max HP (from the pouch if currently in it, else its parked record or full max) */
+void portMemberHp(int m, int* hp, int* maxHp);
 /* every put-away look of host (0: every place) to full: inns, Heart Blocks, Merlon's rank-ups, level-ups */
 void portLookHpHeal(int host);
 /* every put-away look's HP + hp (to its max): "Items heal every partner" */
 void portLookHpAddAll(int hp);
+/* the same but member skip's own (the one the item was used on: it had its HP already) */
+void portLookHpAddAllBut(int skip, int hp);
+/* 1 when member m's HP is the one in its place's pouch record (it is worn there, or the setting shares one HP) */
+int portLookHpInPouch(int m);
+/* member m's own HP + hp (to its max): the pouch's record when it holds m's, else m's kept one. The field's items
+ * on a partner (the Start menu's, the second screen's, a co-op guest's) */
+void portMemberAddHp(int m, int hp);
+/* the field item menu's targets after Mario (win_item.c's list, win_main.c's item use, the second screen's menu),
+ * member ids (port/members.h) into out (room for PORT_MEMBER_COUNT): the partner out first (none when no partner
+ * is out), then every other partner the party holds that can take an item, TTYD's in the menu's order, then Paper
+ * Mario 64's, then the Pixls. With "Shared partner HP" a place's looks share one HP, so a place is listed once, as
+ * its look worn. Returns the count. */
+int portMemberItemTargets(int* out);
+/* member m's put-away record (if it has one) to maxHp, full: its rank raised while away (portMemberSetRank) */
+void portLookHpTopUp(int m, int maxHp);
+/* first-seen rule for a member new to its place (the members migration's Luigi's partners, who shared the host's HP
+ * before): m's record, if it has none and isn't the pouch's, starts at its host's own HP and max. 1 when seeded */
+int portLookHpSeed(int m);
 /* every put-away look at 0 HP to 1: "Partners never at 0 HP" */
 void portLookHpRevive(void);
 /* the battle: its start (each look's status kept apart while swapped out: none yet) and a Change Partner row that

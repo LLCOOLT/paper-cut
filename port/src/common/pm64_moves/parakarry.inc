@@ -9,19 +9,7 @@
  * Frame counts, speeds and gravities in the comments are PM64's (30 fps); the scripts pass them through
  * PM64_FRAMES / PM64_SPEED / PM64_ACCEL (TTYD's 60), the shared blocks (pm64Zoom, sHitAllEvt's LW(11)) raw. */
 
-/* PM64's mash meters run 90 frames (Air Raid) and 87 (Air Lift) at 30 fps; TTYD's mash gauge (PM64_AC_MASH,
- * Bob-ombast's) runs LW(0) frames (150-300 by difficulty), gaining LW(1) a press and draining LW(2) a frame. This
- * sets its time to PM64's (PM64_FRAMES: at 60 fps) and scales the gain and the drain by the same factor, so the
- * gauge fills at the same press rate as TTYD's does at that difficulty, only in PM64's time. Right after
- * PM64_AC_MASH (its LW(0)-LW(2)), before StartAC. frames: PM64's (30 fps) count. */
-#define PARAKARRY_MASH_FRAMES(frames)                                                                         \
-    MULTIPLY(LW(1), LW(0))                                                                                    \
-    DIVIDE(LW(1), PM64_FRAMES(frames))                                                                        \
-    MULTIPLY(LW(2), LW(0))                                                                                    \
-    DIVIDE(LW(2), PM64_FRAMES(frames))                                                                        \
-    CALL(btlevtcmd_AcSetParam, 1, PM64_FRAMES(frames))                                                        \
-    CALL(btlevtcmd_AcSetParam, 3, LW(1))                                                                      \
-    CALL(btlevtcmd_AcSetParam, 4, LW(2))
+/* (Air Raid's and Air Lift's meters: PM64's, by pm64AcMeter: 90 and 87 frames at 30 fps, 850 and 820 a press) */
 
 /* parakarryGrab(unit): before Air Lift's hit on the unit, its turn as it is (Gale Force's reaction turns it) and
  * no damage code yet (parakarryCarried reads the one the hit leaves) */
@@ -91,6 +79,10 @@ static USER_FUNC(parakarryCarry) {
  * (Miss: 30) in 15 frames at gravity 1.4 (Miss: 1.0) at the height he is, holds Still, and hops 30 (Miss: 20) more
  * in 5 frames, turning to Run 4 frames into it; Idle 2 frames. The caller flies him home. */
 static EVT_BEGIN(sParakarryHopsEvt)
+    /* (the Stylish, after a hit: a press as the jump back ends) */
+    IF_INT_EQUAL(LW(9), 1)
+        PM64_STYLISH_ARM(20, 12)
+    END_IF
     CALL(pm64SetAnim, BTL_UNIT_SELF, LW(10), -1)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     IF_INT_EQUAL(LW(9), 1)
@@ -115,6 +107,7 @@ static EVT_BEGIN(sParakarryHopsEvt)
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(5), -1)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
     WAIT_FRAMES(PM64_FRAMES(2))
+    PM64_STYLISH_GET
     RETURN
 EVT_END()
 
@@ -275,8 +268,9 @@ static EVT_BEGIN(sShellShotEvt)
 EVT_END()
 
 /* Parakarry's Air Raid. PM64: battle/partner/parakarry.c N(airRaid), N(FlyAround), N(GetAirRaidDamage). He flies
- * 70 forward in 15 frames (Run, a 2 dip), Idle; the command starts (PM64's 90-frame mash; TTYD's: Bob-ombast's mash
- * gauge, set to 90 frames: PARAKARRY_MASH_FRAMES); 2 frames on he winds up 50 back, 30 up and 40 toward the
+ * 70 forward in 15 frames (Run, a 2 dip), Idle; the command starts (PM64's 90-frame push-left meter,
+ * action_cmd/air_raid.c: the stick tilted left and let go, again and again; TTYD's: Bob-ombast's mash gauge on
+ * Shell Slam's input, PM64's 90 frames and gain: pm64AcMeter); 2 frames on he winds up 50 back, 30 up and 40 toward the
  * camera in 10 frames (PreDive, a 10 dip, cosine in-out), 2 frames, and zooms about the whole stage in his shell
  * (ShellFlyFastest; pm64Zoom 1: 48 a frame, bouncing off a box x -190..190, y -30..160, for 90 frames, then out the
  * next side) while you mash. Every enemy then takes 2 + fill / 25 (2 to 6; PM64's 2 + fill * 100 / 2499), no
@@ -285,8 +279,8 @@ EVT_END()
  * blur and the trail behind him (fx_effect_65). */
 static EVT_BEGIN(sAirRaidEvt)
     PM64_BEGIN(PM64_ALL)
-    PM64_AC_MASH
-    PARAKARRY_MASH_FRAMES(90)
+    PM64_AC_MASH_LEFT
+    CALL(pm64AcMeter, 90, 850) /* (PM64's air_raid meter) */
     PM64_CAM_SELF
     CALL(pm64SetAnim, BTL_UNIT_SELF, 3, -1)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
@@ -327,14 +321,24 @@ static EVT_BEGIN(sAirRaidEvt)
     CALL(evt_audience_ap_recovery)
     CALL(btlevtcmd_InviteApInfoReport)
     WAIT_FRAMES(PM64_FRAMES(10))
-    SET_VALUE(LW(0), 0)
-    CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 200)
-    CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, EVT_NULLPTR, EVT_NULLPTR, LW(2))
+    /* (PM64: SetActorPos -200, 50, 0, his own side's edge, off the screen: by where home is, not by the way he
+       faced as he flew off, which turned him round and brought him back from the enemies' side; and past TTYD's
+       wider stage, -260, or he was seen to appear there, as Tidal Wave's Sushie) */
+    CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), EVT_NULLPTR, LW(2))
+    IF_INT_LESS(LW(0), 0)
+        SET_VALUE(LW(0), -260)
+        CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, 1)
+    ELSE
+        SET_VALUE(LW(0), 260)
+        CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, -1)
+    END_IF
     CALL(btlevtcmd_SetPos, BTL_UNIT_SELF, LW(0), 50, LW(2))
     CALL(pm64SetAnim, BTL_UNIT_SELF, 3, -1)
     CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, PM64_SPEED(12.0f))
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, 0, 0, 0, -1)
+    /* (the Stylish: a press as he is back in place) */
+    PM64_STYLISH_NOW(12)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 2, -1)
     PM64_END
 EVT_END()
@@ -354,7 +358,7 @@ EVT_END()
 static EVT_BEGIN(sAirLiftEvt)
     PM64_BEGIN(PM64_ONE)
     PM64_AC_MASH
-    PARAKARRY_MASH_FRAMES(87)
+    CALL(pm64AcMeter, 87, 820) /* (PM64's air_lift meter) */
     PM64_CAM_TARGET
     PM64_FACE_TARGET
     CALL(pm64SetAnim, BTL_UNIT_SELF, 3, -1)
@@ -430,6 +434,8 @@ static EVT_BEGIN(sAirLiftEvt)
     CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, PM64_SPEED(12.0f))
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, 0, 0, 0, -1)
+    /* (the Stylish: a press as he is back in place) */
+    PM64_STYLISH_NOW(12)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 2, -1)
     PM64_END
 EVT_END()

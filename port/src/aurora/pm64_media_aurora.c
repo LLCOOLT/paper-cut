@@ -6,8 +6,10 @@
  * before). Offline only, not in replays, with a linked ROM and "pm64_enemies".
  * And in the story's fights (port/include/port/pm64_foes.h, "pm64_story_enemies"): the picked field
  * enemies' fights, first. */
+#include "port/pm64.h"
 #include "port/pm64_enemy.h"
 #include "port/pm64_media.h"
+#include "port/rank_blocks.h"
 #include "port/pm64_foes.h"
 #include "port/modes.h"
 #include "port/versus.h"
@@ -21,6 +23,10 @@
 #include "port/master_quest.h"
 #include "port/mod_host.h"
 #include "port/replay.h"
+#include "port/spm_bosses.h"
+#include "port/spm_foes.h"
+#include "port/ss_things.h"
+#include "port/ss_bosses.h"
 #include "battle/battle.h"
 #include "battle/battle_database_common.h"
 #include "battle/battle_unit.h"
@@ -177,6 +183,26 @@ static int unitSetupPre(BOOL* result, BattleWork** wpp) {
     int kinds[PORT_VARIANT_ARMED_MAX], hp[PORT_VARIANT_ARMED_MAX], n = 0, i, mode, depth;
     (void)result;
     memset(&sBattle, 0, sizeof(sBattle));
+    if (g != NULL && gp != NULL && portPm64Linked() != PM64_NONE && getenv("TTYD_PM64_SWAP_ALL") != NULL) {
+        /* (tests, the pm64swap_* rows: every enemy of any fight with a cousin is it, the stand-ins too (Monty Mole for
+           the Big Bandit, Shy Guy for the Glitz Pit's Goomba), at the map's chapter; what else was armed (a made
+           battle's plain foes) put aside) */
+        const int chapter = portPm64FoesChapter(gp->currentMapName);
+        for (i = 0; i < g->numEnemies && n < PORT_VARIANT_ARMED_MAX; i++) {
+            const BattleUnitKind* k = g->enemyData[i].unitKindParams;
+            if (k != NULL && g->enemyData[i].alliance == 1) {
+                kinds[n] = (int)k->unitType;
+                hp[n++] = k->maxHp;
+            }
+        }
+        portEnemyVariantArm(NULL, 0);
+        i = portPm64ModeFoesArm(kinds, hp, n, chapter >= 0 ? chapter : 4, 0, 1u);
+        printf("[pm64] swap test: %d cousins armed\n", i);
+        fflush(stdout);
+        sBattle.story = 1;
+        sBattle.depth = chapter >= 0 ? chapter : 4;
+        return 0;
+    }
     /* the story's fights (not the play modes' own fights or versus battles) */
     if (g != NULL && gp != NULL && portPm64FoesActive() &&
         (portModeStatus()->mode == PORT_MODE_NONE || portModeStatus()->finished) && !portVersusOn() &&
@@ -260,7 +286,13 @@ void portPm64MediaInit(void) {
     portPm64BadgesInit(); /* Paper Mario 64's badges and Rowf (port/include/port/pm64_media.h) */
     portPm64BoardInit();  /* the boss list's board beside him */
     portPm64HavenInit();  /* Star Haven, the partners' room (the Lab pm64_integration) */
+    portSpmBossesInit();  /* Super Paper Mario's bosses there (port/include/port/spm_bosses.h) */
+    portSpmFoesInit();    /* Super Paper Mario's enemies in the modes (port/include/port/spm_foes.h) */
+    portSsThingsInit();   /* Sticker Star's Things and their collector there (port/include/port/ss_things.h) */
+    portSsBossesInit();   /* Sticker Star's bosses there (port/include/port/ss_bosses.h) */
+    portPm64DojoInit();   /* the PM64 dojo in Star Haven: Chan, Lee and The Master */
     portPm64StoryInit();  /* Paper Mario 64 bosses standing in Rogueport in the story */
     portPm64NpcsInit();   /* the partners about the world (after the bosses: its Tattle hook goes on to theirs) */
     portPm64TouchesInit(); /* the Star Spirits' cameo */
+    portRankBlocksInit();  /* Super Blocks and Ultra Stone */
 }

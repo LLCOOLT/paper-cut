@@ -35,6 +35,15 @@ static USER_FUNC(pm64BombDamage) {
 static EVT_BEGIN(sBombBodyEvt)
     PM64_BEGIN(IF_INT_EQUAL(LW(10), 0) PM64_ONE ELSE PM64_ALL END_IF)
     PM64_AC_MASH
+    /* (PM64's bomb meter by the move: Bomb 57 frames and 940 a press, Power Bomb 72 and 800, Mega Bomb 87 and 740) */
+    SWITCH(LW(10))
+        CASE_EQUAL(0)
+        CALL(pm64AcMeter, 57, 940)
+        CASE_EQUAL(1)
+        CALL(pm64AcMeter, 72, 800)
+        CASE_DEFAULT
+        CALL(pm64AcMeter, 87, 740)
+    END_SWITCH
     WAIT_FRAMES(PM64_FRAMES(10))
     PM64_CAM_TARGET
     PM64_FACE_TARGET
@@ -141,11 +150,14 @@ static EVT_BEGIN(sBombBodyEvt)
     CALL(btlevtcmd_SetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, PM64_ACCEL(0.6f))
+    /* (the Stylish: a press as she lands) */
+    PM64_STYLISH_ARM(30, 12)
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(20), -1)
     /* (upright here too: the spin above is a sibling of this event and lasts as long as the flight, so this
        RETURN can delete it a frame before it sets her straight) */
     CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, 0, 0)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 4, -1)
+    PM64_STYLISH_GET
     PM64_END
 EVT_END()
 static EVT_BEGIN(sBombEvt)
@@ -202,6 +214,8 @@ static EVT_BEGIN(sBodySlamEvt)
     CALL(evt_btl_camera_shake_h, 0, 2, 0, 6, 13)
     CALL_CHILD(sHitCheckedEvt)
     PM64_ONE_DONE
+    /* (the Stylish: a press as the long bounce back lands) */
+    PM64_STYLISH_ARM(40, 12)
     PM64_BOUNCE(17, 60, 25)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 14, -1)
     WAIT_FRAMES(PM64_FRAMES(1))
@@ -213,6 +227,7 @@ static EVT_BEGIN(sBodySlamEvt)
     WAIT_FRAMES(PM64_FRAMES(1))
     PM64_BOUNCE(17, 0, 4)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 4, -1)
+    PM64_STYLISH_GET
     WAIT_FRAMES(PM64_FRAMES(8))
     LABEL(95)
     PM64_HOME(8, 5.0f)

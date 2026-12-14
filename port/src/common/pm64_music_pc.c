@@ -17,9 +17,13 @@
  * Timing, voice allocation, envelopes and volume follow the N64 engine: an
  * audio frame of 184 samples at 32 kHz, at most one sequence tick a frame.
  * Paper Cut's own code under its MIT licence. */
+#include "port/platform.h" /* portWatchdogFrame */
 #include "port/pm64_music.h"
 #include "port/pm64.h"
+#include "port/file_pc.h"
 #include "port/settings.h"
+#include "port/nostalgic.h"
+#include "port/place_music.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -180,6 +184,7 @@ struct Pm64Song {
     u32 loopEnd[5];
     u8 loopCounter[5];
     int loopDepth;
+    int foreverJumps; /* the composition's endless loop taken (its seam; portPm64SongLoops) */
     int state; /* 0 fetch, 1 active, 2 stopped */
     s32 masterVolume, masterVolumeStep, masterVolumeTarget, masterVolumeTicks;
     s32 masterTempo, masterTempoStep, masterTempoTarget, masterTempoTicks;
@@ -563,17 +568,20 @@ static void endCompLoop(Pm64Song* s, u32 cmd) {
                 }
             } else {
                 s->compPos = s->loopLabel[label];
+                s->foreverJumps++;
             }
         } else if (d < 4) {
             d++;
             s->loopEnd[d] = s->compPos;
             s->loopCounter[d] = (u8)count;
             s->compPos = s->loopLabel[label];
+            s->foreverJumps += count == 0;
         }
     } else {
         s->loopEnd[d] = s->compPos;
         s->loopCounter[d] = (u8)count;
         s->compPos = s->loopLabel[label];
+        s->foreverJumps += count == 0;
     }
     s->loopDepth = d;
 }
@@ -1610,6 +1618,9 @@ static const TrackSong kTrackSongs[] = {
     {"STG7_DUN2", 0x62},
     {"STG8_LST1", 0x64},        {"STG8_LST2", 0x65},         {"STG8_LST3", 0x5F},
     {"STGK_CASTLE1", 0x66},
+    {"STGK_FIELD1", 0x11},      {"STGK_FIELD2", 0x66},       {"STGK_FIELD3", 0x24},
+    {"STGK_FIELD4", 0x15},      {"STGK_FIELD1_UP1", 0x11},   {"STGK_FIELD1_UP2", 0x11},
+    {"STGK_FIELD3_UP1", 0x24},  {"STGK_FIELD4_UP1", 0x15},
     {"ZAKO_BATTLE1", 0x02},     {"KOBOSS_BATTLE1", 0x03},    {"CHUBOSS_BATTLE1", 0x5B},
     {"BOSS_STG1_GONBABA1", 0x0D}, {"BOSS_STG3_3RDLEADER1", 0x0C}, {"BOSS_STG3_3WOMEN1", 0x0A},
     {"BOSS_STG3_CHAMP1", 0x08}, {"BOSS_STG3_GANCE1", 0x07},  {"BOSS_STG4_RUNPELL1", 0x0B},
@@ -1623,11 +1634,15 @@ static const TrackSong kTrackSongs[] = {
     {"EVT_KUPPA1", 0x66},       {"EVT_KUPPA2", 0x66},        {"EVT_MINIGAME1", 0x8D},
     {"EVT_COOKING1", 0x71},     {"EVT_HAPPY1", 0x7F},        {"EVT_STAGE_CLEAR1", 0x40},
     {"EVT_SAILING1", 0x81},     {"EVT_STG4_TRAIN1", 0x80},   {"EVT_PEACH_WALTZ1", 0x68},
-    {"EVT_WITCH1", 0x46},       {"EVT_QUIZ1", 0x77},
+    {"EVT_WITCH1", 0x46},       {"EVT_QUIZ1", 0x77},         {"EVT_QUIZ2", 0x77},
+    {"EVT_DOT_MARIO1", 0x85},
     {"FF_GET_PARTY1", 0x82},    {"FF_GET_STARSTONE1", 0x40}, {"FF_STG_START1", 0x41},
     {"FF_POWERUP1", 0x8E},      {"FF_GO_SLEEPING1", 0x88},
+    {"FF_KUPPA_GOAL1", 0x40},   {"FF_KUPPA_DOWN1", 0x87},
 };
 
+/* (each name is also the player's file name for the song, PM64_ and the name in capitals: portPm64SongFileName,
+   docs/SOUND.md. Renaming one renames the player's file: keep them) */
 static const struct {
     int song;
     const char* name;
@@ -1643,8 +1658,9 @@ static const struct {
     {0x26, "Yoshi's Village"}, {0x27, "Yoshi's Panic"}, {0x2C, "Master Battle"}, {0x31, "Flower Fields"},
     {0x35, "Sun Tower"}, {0x37, "Crystal Palace"}, {0x38, "Shiver City"}, {0x39, "Penguin Mystery"},
     {0x3C, "Starborn Valley"}, {0x3F, "Peach's Castle Party"}, {0x40, "Chapter End"},
-    {0x41, "Chapter Start"}, {0x46, "Kammy Koopa"}, {0x4B, "Toad Town Tunnels"}, {0x5B, "Miniboss Battle"},
-    {0x5D, "Club 64"}, {0x5F, "Bowser's Castle Falls"}, {0x61, "Shooting Star Summit"},
+    {0x41, "Chapter Start"}, {0x42, "Item Upgrade"}, {0x46, "Kammy Koopa"}, {0x4B, "Toad Town Tunnels"},
+    {0x5B, "Miniboss Battle"},
+    {0x5D, "Club 64"}, {0x5F, "Bowser's Castle Falls"}, {0x60, "Star Haven"}, {0x61, "Shooting Star Summit"},
     {0x62, "Starship"}, {0x64, "Bowser's Castle"}, {0x65, "Bowser's Castle Caves"},
     {0x66, "Bowser's Theme"}, {0x67, "Bowser Battle"}, {0x68, "Peach's Wishes"}, {0x69, "File Select"},
     {0x6A, "Main Theme"}, {0x6B, "Bowser Attacks"}, {0x6E, "The End"}, {0x71, "Stirring the Cake"},
@@ -1662,6 +1678,48 @@ const char* portPm64SongName(int songId) {
         }
     }
     return "";
+}
+
+int portPm64SongFileName(int songId, char* out, size_t size) {
+    const char* n = portPm64SongName(songId);
+    size_t k;
+    int gap = 0;
+    if (out == NULL || size < 6 || n[0] == '\0') {
+        if (out != NULL && size > 0) {
+            out[0] = '\0';
+        }
+        return 0;
+    }
+    memcpy(out, "PM64_", 5);
+    k = 5;
+    for (; *n != '\0' && k + 1 < size; n++) {
+        const char c = *n;
+        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+            if (gap && out[k - 1] != '_') {
+                out[k++] = '_';
+            }
+            out[k++] = c;
+            gap = 0;
+        } else if (c >= 'a' && c <= 'z') {
+            if (gap && out[k - 1] != '_') {
+                out[k++] = '_';
+            }
+            out[k++] = (char)(c - 32);
+            gap = 0;
+        } else if (c != '\'' && c != '.') {
+            gap = 1; /* (a space, a dash: one _; an apostrophe or a full stop: nothing) */
+        }
+    }
+    out[k < size ? k : size - 1] = '\0';
+    return 1;
+}
+
+int portPm64SongCount(void) {
+    return (int)(sizeof(kSongNames) / sizeof(kSongNames[0]));
+}
+
+int portPm64SongAt(int i) {
+    return i >= 0 && i < portPm64SongCount() ? kSongNames[i].song : -1;
 }
 
 int portPm64SongForTrack(const char* track) {
@@ -1686,6 +1744,74 @@ static int loudnessCounts(const char* track) {
     return strncmp(track, "STG", 3) == 0 || strstr(track, "_BATTLE1") != NULL || strncmp(track, "BOSS_", 5) == 0;
 }
 
+/* tests (tools/port/audio_oracle.py pm64): $TTYD_PM64_SONG_DUMP=<folder>: each song as this player renders it, from
+   its start for the report's seconds, to <folder>/<id>_<name>.wav (32 kHz stereo), and the frames where its
+   composition took its endless loop to <folder>/<id>_<name>.loops (one frame a line): the seams to check */
+static void songDump(const char* dir, int song, int seconds) {
+    enum { STEP = 160 }; /* 5 ms: a seam's frame to within it */
+    static short buf[STEP * 2];
+    char path[700], name[64];
+    const char* n = portPm64SongName(song);
+    Pm64Song* s = portPm64SongOpen(song);
+    FILE *w, *l;
+    unsigned frames = 0, total = (unsigned)seconds * 32000u, i;
+    int jumps = 0;
+    if (s == NULL) {
+        return;
+    }
+    for (i = 0; n[i] != '\0' && i + 1 < sizeof(name); i++) {
+        const char c = n[i];
+        name[i] = (char)((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? c : '_');
+    }
+    name[i] = '\0';
+    portMkdir(dir);
+    snprintf(path, sizeof(path), "%s/%02X_%s.wav", dir, song, name);
+    w = fopen(path, "wb");
+    snprintf(path, sizeof(path), "%s/%02X_%s.loops", dir, song, name);
+    l = fopen(path, "w");
+    if (w == NULL || l == NULL) {
+        if (w != NULL) fclose(w);
+        if (l != NULL) fclose(l);
+        portPm64SongClose(s);
+        return;
+    }
+    {
+        static const unsigned char hdr[44] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ',
+                                              16, 0, 0, 0, 1, 0, 2, 0, 0x00, 0x7D, 0, 0, 0x00, 0xF4, 1, 0, 4, 0, 16, 0,
+                                              'd', 'a', 't', 'a', 0, 0, 0, 0};
+        fwrite(hdr, 1, sizeof(hdr), w);
+    }
+    while (frames < total) {
+        const int got = portPm64SongRender(s, buf, STEP);
+        if (got <= 0) {
+            break;
+        }
+        if (s->foreverJumps != jumps) {
+            jumps = s->foreverJumps;
+            fprintf(l, "%u\n", frames);
+        }
+        fwrite(buf, 4, (size_t)got, w);
+        frames += (unsigned)got;
+        if (got < STEP) {
+            break;
+        }
+    }
+    {
+        const unsigned data = frames * 4u, riff = 36u + data;
+        unsigned char b[4];
+        fseek(w, 4, SEEK_SET);
+        b[0] = (unsigned char)riff; b[1] = (unsigned char)(riff >> 8); b[2] = (unsigned char)(riff >> 16); b[3] = (unsigned char)(riff >> 24);
+        fwrite(b, 1, 4, w);
+        fseek(w, 40, SEEK_SET);
+        b[0] = (unsigned char)data; b[1] = (unsigned char)(data >> 8); b[2] = (unsigned char)(data >> 16); b[3] = (unsigned char)(data >> 24);
+        fwrite(b, 1, 4, w);
+    }
+    fclose(w);
+    fclose(l);
+    portPm64SongClose(s);
+    printf("[pm64] song dump 0x%02X %s: %u frames, %d endless-loop jumps\n", song, n, frames, jumps);
+}
+
 void portPm64LoudnessReport(int seconds) {
     enum { BLOCK = 12800, MAXS = sizeof(kTrackSongs) / sizeof(kTrackSongs[0]) }; /* 400 ms */
     static short buf[BLOCK * 2];
@@ -1707,8 +1833,17 @@ void portPm64LoudnessReport(int seconds) {
         int b, blocks = seconds * 32000 / BLOCK;
         for (j = 0; j < i && kTrackSongs[j].song != song; j++) {
         }
-        if (j < i || (s = portPm64SongOpen(song)) == NULL) {
+        if (j < i) {
             continue; /* (each song once) */
+        }
+        /* (tests: every song rendered before the first frame, minutes long on a loaded machine: progress, not a
+           stall for $TTYD_WATCHDOG; roomchg_parlor_pm64 was killed at 60 s mid-pass) */
+        portWatchdogFrame();
+        if (getenv("TTYD_PM64_SONG_DUMP") != NULL && getenv("TTYD_PM64_SONG_DUMP")[0] != '\0') {
+            songDump(getenv("TTYD_PM64_SONG_DUMP"), song, seconds);
+        }
+        if ((s = portPm64SongOpen(song)) == NULL) {
+            continue;
         }
         for (b = 0; b < blocks; b++) {
             const int n = portPm64SongRender(s, buf, BLOCK);
@@ -1742,6 +1877,13 @@ void portPm64LoudnessReport(int seconds) {
             const double t = sorted[j];
             sorted[j] = sorted[j - 1];
             sorted[j - 1] = t;
+        }
+    }
+    if (getenv("TTYD_PM64_SONG_DUMP") != NULL && getenv("TTYD_PM64_SONG_DUMP")[0] != '\0') {
+        /* (and the songs features play that are no game track's: Star Haven's own, its room by the gold pipe) */
+        static const int kFeatureSongs[] = {0x60};
+        for (i = 0; i < sizeof(kFeatureSongs) / sizeof(kFeatureSongs[0]); i++) {
+            songDump(getenv("TTYD_PM64_SONG_DUMP"), kFeatureSongs[i], seconds);
         }
     }
     mid = n > 0 ? sorted[n / 2] : 0.0;
@@ -1781,6 +1923,14 @@ void portPm64MusicBossSong(int songId) {
     sBossPlayed = 0;
 }
 
+int portPm64MusicBossFor(const char* track) {
+    const int* on = portSettingsDeclare("pm64_boss_music", 1, 0, 1);
+    return sBossSong >= 0 && track != NULL && strcmp(track, PM64_BOSS_TRACK) == 0 && on != NULL && *on != 0 &&
+                   portPm64Linked() != PM64_NONE
+               ? sBossSong
+               : -1;
+}
+
 void portPm64MusicBattleStarted(void) {
     if (!sBossPlayed) {
         sBossSong = -1;
@@ -1793,6 +1943,25 @@ __attribute__((weak)) int portPm64MusicForced(const char* track) {
     return -1;
 }
 
+/* Star Haven's partner talks (port/src/aurora/pm64_haven_aurora.c): the title theme plays while one is talked to */
+static int sTitleHold;
+
+void portPm64MusicTitleHold(int on) {
+    sTitleHold = on;
+}
+
+/* a Super Block's upgrade (rank_blocks_aurora.c): its fanfare track plays PM64's jingle while held */
+static int sJingleSong = -1;
+
+void portPm64MusicJingleHold(int songId) {
+    sJingleSong = songId;
+}
+
+int portPm64MusicTitleReady(void) {
+    int* mode = portSettingsDeclare("pm64_music", 0, 0, 2);
+    return mode != NULL && *mode != 0 && portPm64Linked() != PM64_NONE;
+}
+
 int portPm64MusicPick(const char* track, const char* mapName) {
     static int* sMode;
     static int* sBossMusic;
@@ -1800,9 +1969,16 @@ int portPm64MusicPick(const char* track, const char* mapName) {
         sMode = portSettingsDeclare("pm64_music", 0, 0, 2);
         sBossMusic = portSettingsDeclare("pm64_boss_music", 1, 0, 1);
     }
+    if (sTitleHold && track != NULL && strcmp(track, "BGM_TITLE1") == 0 && sMode != NULL && *sMode != 0 &&
+        portPm64Linked() != PM64_NONE) {
+        return portPm64SongForTrack(track); /* (whatever the area: the partner's talk) */
+    }
+    if (sJingleSong >= 0 && track != NULL && strcmp(track, PM64_JINGLE_TRACK) == 0 && portPm64Linked() != PM64_NONE) {
+        return sJingleSong;
+    }
     if (sBossSong >= 0) {
         if (track != NULL && strcmp(track, PM64_BOSS_TRACK) == 0) {
-            if (*sBossMusic != 0 && portPm64Linked() != PM64_NONE) {
+            if (sBossMusic != NULL && *sBossMusic != 0 && portPm64Linked() != PM64_NONE) {
                 sBossPlayed = 1;
                 return sBossSong;
             }
@@ -1816,10 +1992,25 @@ int portPm64MusicPick(const char* track, const char* mapName) {
             return forced;
         }
     }
-    if (*sMode == 0 || portPm64Linked() == PM64_NONE) {
-        return -1;
+    /* Star Haven's own room (pm64_haven_aurora.c): with a Paper Mario 64 ROM linked, its own Star Haven theme, whatever
+       the area and whether or not the Soundtrack's Paper Mario 64 music is on (playtest 12-13: it played the Thousand-Year
+       Door's chamber theme); not linked, the game's track stays */
+    if (mapName != NULL && strcmp(mapName, "tik_hv") == 0 && track != NULL && strcmp(track, "BGM_STG0_TIK2") == 0 &&
+        portPm64Linked() != PM64_NONE && !portNostalgicWorn()) {
+        return 0x60;
     }
-    if (*sMode == 2 && areaKeepsTtyd(mapName)) {
+    if (sMode == NULL || *sMode == 0 || portPm64Linked() == PM64_NONE || portNostalgicWorn()) {
+        return -1; /* (Nostalgic Tunes worn: the disc's music; a boss's own song above still plays) */
+    }
+    {
+        /* a place's own pick (port/place_music.h: Audio > Soundtrack, Places' music): a song, or the game's; it
+           wins over "by area" too */
+        const int picked = portPlaceMusicPick(PORT_PLACE_MUSIC_PM64, track);
+        if (picked != PORT_PLACE_MUSIC_NONE) {
+            return picked == PORT_PLACE_MUSIC_GAME ? -1 : picked;
+        }
+    }
+    if (sMode != NULL && *sMode == 2 && areaKeepsTtyd(mapName)) {
         return -1;
     }
     return portPm64SongForTrack(track);

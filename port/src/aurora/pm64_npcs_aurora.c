@@ -23,6 +23,7 @@
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/tr.h"
+#include "port/who_speaks.h"
 #include "driver/hitdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
@@ -60,27 +61,36 @@ static const NpcSpot kSpots[PM64_PARTNER_COUNT] = {
        walks, doors and pipes, 70 or more from its NPCs and 120 or more from a story boss's spot in the same room) */
     /* Goombario: Petalburg, after chapter 1, where GitHub #82's video has a blue-capped Goomba: the grass south of
        the inn's path (Kooper's spot before #82's move, captured then) */
-    {"nok_00", -450, 0, 220, STORY_STG1_END_TO_STAGE_2, "Petalburg, the flower bed south of the inn's path"},
-    /* Kooper: Keelhaul Key's camp shop, after chapter 5, where #82's video has a red-shelled Koopa: the shop's west
-       end, before the counter (the clerk walks x -124..4 at z -69 behind it). NOT YET CAPTURED: try others with
-       $TTYD_PM64_NPC_AT if he stands in a wall or out of view */
-    {"muj_01", -175, 0, 15, STORY_STG5_END_THE_TRAIN_LEAVES, "Keelhaul Key, by the camp shop's counter"},
+    /* (moved, placement rows place_nok_00: at -450 0 220, the front corner, the camera cut him off) */
+    {"nok_00", -250, 0, 150, STORY_STG1_END_TO_STAGE_2, "Petalburg, the grass south of the inn's path"},
+    /* Kooper: Keelhaul Key's camp, after chapter 5, where #82's video has a red-shelled Koopa (captured: the
+       placement rows place_muj_01, kooper_shop_muj_01_rm) */
+    /* (moved, place_muj_01: at -175 0 15 he stood among the sailors, his talk taken by the audit) */
+    /* (moved, playtest 12-05: at 20 0 -110 he stood at the shop counter's front, in one line with the clerk (31 0 -199)
+       as the camera looks; the stand check's walk over the camp: its Bob-omb paces z 0 from x -349 to 350, a Toad
+       roams x -61..108 z 96..194, so the camp's way in from the west, before the barrels, clear of them all) */
+    {"muj_01", -410, 0, -60, STORY_STG5_END_THE_TRAIN_LEAVES, "Keelhaul Key, the camp's way in, by the barrels"},
     /* Bombette: Fahr Outpost, the Bob-ombs' town, after its story (chapter 7's end there) */
-    {"bom_01", 150, 0, 320, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "Fahr Outpost, the south yard, east"},
+    /* (moved, place_bom_01: at 150 0 320 the front wall hid her from the way in) */
+    {"bom_01", 330, 0, -150, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "Fahr Outpost, by the north-east fence"},
     /* Parakarry: Rogueport's east side (TTYD has no post office: the street where the town's letters go round),
        once his chapter is over (he joins with Yoshi); before the fence under Merlon's house, between the barrels
        and the pipe down (behind the barrels he was hidden from the camera) */
     {"gor_02", -340, 0, 270, STORY_STG3_END_TO_STAGE_4, "Rogueport's east side, before the fence under Merlon's"},
-    /* Watt: Twilight Town, the town that needs a light, after chapter 4 (he joins then): by the fence east of the
+    /* Watt: Twilight Town, the town that needs a light, after chapter 4 (she joins then): by the fence east of the
        inn (not in front of a house, nor behind the tree in the camera's way) */
-    {"usu_00", 400, 0, -40, STORY_STG4_31_FRANKLYS_HOUSE, "Twilight Town, by the fence east of the inn"},
+    /* (moved, place_usu_00: at 400 0 -40 he met Mario at the town's way in, before the inn's door) */
+    /* (moved, the stand check 12-05: at 420 0 -130 he stood behind that fence, out of Mario's walk) */
+    {"usu_00", 300, 0, -70, STORY_STG4_31_FRANKLYS_HOUSE, "Twilight Town, before the fence east of the inn"},
     /* Sushie: outside the Great Tree (mri_00), by its waterfalls, where #82's video has a Cheep Cheep; after
        chapter 2 (the Punies' scenes there done). West of the Punies' spots (x -34..50, z 121..214). NOT YET
        CAPTURED: try others with $TTYD_PM64_NPC_AT */
-    {"mri_00", -150, 0, 60, STORY_STG2_END_TO_GLITZVILLE, "outside the Great Tree, by the waterfalls"},
+    /* (moved, place_mri_00: at -150 0 60 she stood in the middle of the walk to the tree) */
+    {"mri_00", -420, 0, 160, STORY_STG2_END_TO_GLITZVILLE, "outside the Great Tree, off the walk by the water"},
     /* Lakilester: Glitzville, the town floating in the clouds, after chapter 4 (no scene of chapter 3 or Bowser's
        flight there after it): on the star before the stage, off the walk to the arena's steps */
-    {"tou_01", -150, 0, 380, STORY_STG4_16_LEAVING_TWILIGHT_TOWN, "Glitzville's plaza, the star's west side"},
+    /* (moved, place_tou_01: at -150 0 380 he floated in the middle of the star, in the walk from the blimp) */
+    {"tou_01", -450, 0, 250, STORY_STG4_16_LEAVING_TWILIGHT_TOWN, "Glitzville's plaza, the west side by the shops"},
     /* Bow: Creepy Steeple, a gloomy old house as her mansion, after chapter 4 (east, by the star pedestal, she
        stood hidden behind it; the west side is Tubba Blubba's, pm64_story_aurora.c's placement check's best spot
        there: the middle's south-east, floor 0, reached on foot, gw12_sp3) */
@@ -161,6 +171,17 @@ static const char* npcName(int p) {
         snprintf(sName[p], sizeof(sName[p]), "pc_pm64_np%d", p);
     }
     return sName[p];
+}
+
+/* the speaker tag's name for one of them (who_speaks.h): the ROM's name for him, NULL another NPC */
+static const char* speakerName(const char* npc) {
+    int p;
+    for (p = 1; p < PM64_PARTNER_COUNT; p++) {
+        if (strcmp(npc, npcName(p)) == 0) {
+            return portPm64PartnerGameName(p);
+        }
+    }
+    return NULL;
 }
 
 static int inField(void) {
@@ -396,15 +417,23 @@ static int preHook(void) {
 }
 
 /* Goombella's Tattle of one: PM64's own words of him (its partner menu's description), else hers for one she
- * can't place; the story bosses' hook goes on for the rest */
+ * can't place; the story bosses' hook goes on for the rest. The same for the partners waiting in Star Haven
+ * (pm64_haven_aurora.c's "pc_hv_<p>"), who had none: her "I don't know anything about this one" (a playtest
+ * report: some PM64 partners had no Tattle) */
 static const char* (*sTattleNext)(const char* name);
 
 static const char* npcTattle(const char* name) {
     static char sTag[24];
-    if (name != NULL && strncmp(name, "pc_pm64_np", 10) == 0) {
-        const int p = atoi(name + 10);
+    const int p = portPm64PartnerOfNpc(name);
+    if (p > 0) {
         snprintf(sTag, sizeof(sTag), "pc_np_tattle%d", p);
-        return portPm64PartnerMenuLine(p, 6, sTag);
+        const char* line = portPm64PartnerMenuLine(p, 6, sTag);
+        if (line != NULL) {
+            return line;
+        }
+        /* (PM64's words not to be had: Paper Cut's own short one of each) */
+        snprintf(sTag, sizeof(sTag), "pc_np_home%d", p);
+        return sTag;
     }
     return sTattleNext != NULL ? sTattleNext(name) : NULL;
 }
@@ -524,6 +553,7 @@ void portPm64NpcsInit(void) {
     (void)npcsOn(); /* (its setting declared) */
     sTattleNext = gPortTattleTagHook;
     gPortTattleTagHook = npcTattle;
+    portWhoSpeaksAddNamer(speakerName);
     portModHostAddHook(1, kSlot_marioStMain, (void*)frameHookAll);
     portModHostAddHook(0, kSlot_marioStMain, (void*)preHook);
 }

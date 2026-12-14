@@ -18,7 +18,10 @@
  * - Parakarry (on Yoshi) carries Mario over gaps as in PM64: X held, he's
  *   drawn over Mario holding him up, flying level (Yoshi's flutter, three
  *   times as long) up to a reach; let go or past it, Mario drops and stands
- *   (never a ride on the ground). Sushie's X is refused (the buzzer).
+ *   (never a ride on the ground). Sushie's X beside deep water hops Mario
+ *   onto her back (the nearest water when none lies the way he last walked;
+ *   the partner aids ring it on the water first); anywhere else it's refused
+ *   (the buzzer, as in PM64, and a notice of what she needs).
  *
  * The last three reach past what their hosts do (a gap Yoshi can't flutter,
  * a spiked floor, a sea): setting "pm64_field" 1, "Like their partner", leaves
@@ -38,12 +41,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "port/screen_live.h"
 #include "port/pm64.h"
+#include "port/anim_pc.h"
 #include "port/pixl.h"
+#include "port/players.h" /* PORT_PARTY_SLOTS */
 #include "driver/animdrv.h"
 #include "port/settings.h"
 #include "port/versions.h"
 #include "port/luigi.h"
+#include "port/tr.h"
 #ifdef PORT_MODS
 #include "port/mod_host.h"
 #include "port/postgame_extra.h"
@@ -77,6 +84,7 @@
 #include "system.h"
 
 MapObjectWork* portMobjGetWork(void);
+void portSaveStateNotice(const char* text); /* a notice over the picture (savestate_aurora.c; gameplus_pc.c's weak stub) */
 
 /* the movement extras on: "pm64_field" 0, full (as in Paper Mario) */
 static int extras(void) {
@@ -233,6 +241,12 @@ int portPm64FlutterButton(void) {
  * under a ceiling too low to lift Mario; Sushie away from deep water (PM64: only into it; beside it X hops Mario
  * onto her back, sushieBoard), and on her back (Vivian's Veil under her would sink Mario out of sight). */
 static int sushieBoard(MarioWork* mario);
+static int boatWater(void);
+static unsigned sFieldAnswers;
+
+unsigned portPm64FieldAnswers(void) {
+    return sFieldAnswers;
+}
 
 int portPm64FieldRefuse(void) {
     MarioWork* mario = marioGetPtr();
@@ -243,9 +257,26 @@ int portPm64FieldRefuse(void) {
     }
     if (out == PM64_PARTNER_SUSHIE) {
         if (!sSwimming && sushieBoard(mario)) {
+            sFieldAnswers++;
             return 1; /* (X used: he hops onto her back) */
         }
         why = sSwimming ? "on her back (no dive)" : "not on deep water";
+        if (!sSwimming) {
+            /* (the buzzer alone read as her move not working: what she needs, in plain words, at most every 3 s) */
+            static unsigned sTold;
+            const char* say = !extras()   ? "Sushie swims only with Field abilities set to Full."
+                              : boatWater() ? "Sushie can't swim here."
+                                            : "Sushie swims in deep water: stand at its edge, with no fence "
+                                              "in the way.";
+            if (sTold == 0 || gp->retraceCount - sTold > 180) {
+                sTold = gp->retraceCount;
+                portSaveStateNotice(portTr(say));
+                if (logOn()) {
+                    printf("[pm64] Sushie: told \"%s\"\n", say);
+                    fflush(stdout);
+                }
+            }
+        }
     } else if (out == PM64_PARTNER_PARAKARRY) {
         Vec pos = mario->position;
         f32 h = CARRY_HEADROOM;
@@ -256,6 +287,7 @@ int portPm64FieldRefuse(void) {
     if (why == NULL) {
         return 0;
     }
+    sFieldAnswers++;
     if (!sSwimming) {
         psndSFXOn((const char*)0x20014); /* the game's buzzer */
     }
@@ -330,6 +362,8 @@ static float sShoreY;
 static int sBoard;      /* frames of the hop left */
 static float sWalkDir;  /* the way Mario last walked (sushieBoardFrame) */
 static float sBoardDir, sBoardLeft;
+static float sBoardStep = BOARD_STEP; /* (this hop's speed: sushieBoard) */
+static float sBoardX, sBoardZ, sBoardGoal; /* where it began, and how far it goes */
 
 static HitEntry* floorBelow(float x, float y, float z, float* hy) {
     f32 hx, hz, dist = 200.0f, nx, ny, nz;
@@ -339,13 +373,21 @@ static HitEntry* floorBelow(float x, float y, float z, float* hy) {
     return h;
 }
 
-static int sushieBoard(MarioWork* mario) {
-    float d, wy = 0.0f;
-    const float dir = sWalkDir; /* (the way he last walked: directionView settles to left or right) */
-    if (!extras() || boatWater() || mario->hitobjStandOn == NULL ||
-        (hitGetAttr(mario->hitobjStandOn) & HIT_ATTR_DEEP_WATER)) {
-        return 0;
+/* A wall the hop's check counts: one Mario's own moves collide with (mario_hit.c chkfilterVec): the solid ones,
+ * not those only enemies and partners meet (HIT_ATTR_PASS_THROUGH without HIT_ATTR_PARTY_PASS) */
+static BOOL hopWall(HitCheckQuery* query, HitEntry* entry) {
+    (void)query;
+    if (entry->attributes & (HIT_ATTR_ALWAYS_SOLID | HIT_ATTR_TUBE_PASS)) {
+        return TRUE;
     }
+    return (entry->attributes & HIT_ATTR_PARTY_PASS) || !(entry->attributes & HIT_ATTR_PASS_THROUGH);
+}
+
+/* The water Mario would hop into along dir: 1 with how far ahead it starts (*ahead) and its height (*wy); 0 when
+ * there's none within BOARD_REACH, a ledge up or a wall (a fence, a rail) comes first, or it's too far below to
+ * get back out of. */
+static int sushieWaterAhead(const MarioWork* mario, float dir, float* ahead, float* wy, int log) {
+    float d;
     for (d = 20.0f; d <= BOARD_REACH; d += 10.0f) {
         float x = mario->position.x, z = mario->position.z, hy;
         HitEntry* h;
@@ -360,40 +402,112 @@ static int sushieBoard(MarioWork* mario) {
             }
             continue;
         }
-        wy = hy;
-        if (mario->position.y - wy > SWIM_DROP) {
-            if (logOn()) {
+        if (mario->position.y - hy > SWIM_DROP) {
+            if (log && logOn()) {
                 printf("[pm64] Sushie: the water at %.0f %.0f is %.0f below: too far to get back out\n", x, z,
-                       mario->position.y - wy);
+                       mario->position.y - hy);
                 fflush(stdout);
             }
             return 0;
         }
-        {   /* (nothing in the way at his middle) */
-            f32 hx, hyy, hz, dist = d, nx, ny, nz;
-            const float rad = dir * 3.14159265f / 180.0f;
-            if (hitCheckFilter(NULL, &hx, &hyy, &hz, &dist, &nx, &ny, &nz, mario->position.x, mario->position.y + 20.0f,
-                               mario->position.z, sinf(rad), 0.0f, -cosf(rad)) != NULL && dist < d - 10.0f) {
+        {   /* (nothing in the way at his middle, to just past where the water starts, either way along it: a wall
+               at its very edge, as the sewers' canal sides Mario passes only in Boat Mode, faces the water and
+               stopped the hop short on the bank; only walls that stop Mario, hopWall: the water's own edge walls his
+               rays skip, Rogueport harbour's A_mizu_kabe and Keelhaul Key's A_mizu_teki, he hops over) */
+            const float reach = d + 10.0f, rad = dir * 3.14159265f / 180.0f, sx = sinf(rad), sz = -cosf(rad);
+            const float y = mario->position.y + 20.0f;
+            f32 hx, hyy, hz, dist = reach, nx, ny, nz;
+            if (hitCheckFilter(hopWall, &hx, &hyy, &hz, &dist, &nx, &ny, &nz, mario->position.x, y, mario->position.z,
+                               sx, 0.0f, sz) != NULL) {
+                return 0;
+            }
+            dist = reach;
+            if (hitCheckFilter(hopWall, &hx, &hyy, &hz, &dist, &nx, &ny, &nz, mario->position.x + sx * reach, y,
+                               mario->position.z + sz * reach, -sx, 0.0f, -sz) != NULL) {
                 return 0;
             }
         }
-        memcpy(sShoreMap, gp->currentMapName, sizeof(sShoreMap));
-        sShoreY = mario->position.y;
-        sBoardDir = dir;
-        sBoardLeft = d + 15.0f; /* (over the edge and onto the water) */
-        sBoard = 60;
-        marioChgSmallJumpMotion();
-        mario->flags &= ~MARIO_FLAG_STOP_AIR_MOVEMENT;
-        mario->baseSpeed = BOARD_STEP;
-        mario->directionView = dir;
-        if (logOn()) {
-            printf("[pm64] Sushie: Mario hops onto her back from %.0f %.0f %.0f to the water %.0f ahead (%.0f below)\n",
-                   mario->position.x, mario->position.y, mario->position.z, d, mario->position.y - wy);
-            fflush(stdout);
-        }
+        *ahead = d;
+        *wy = hy;
         return 1;
     }
     return 0;
+}
+
+/* The way Mario hops onto Sushie's back from here: the way he last walked when there's water that way (the
+ * player's aim), else the nearest water around him within reach, so X beside the water works whichever way he
+ * last walked (along the quay, or stopped short of it). 1 with that way, how far ahead and the water's height. */
+#define BOARD_WAYS 16
+static int sushieBoardSpot(const MarioWork* mario, float* dir, float* ahead, float* wy, int log) {
+    float bestD = 1e9f;
+    int i, found = 0;
+    if (mario == NULL || !extras() || boatWater() || mario->hitobjStandOn == NULL ||
+        (hitGetAttr(mario->hitobjStandOn) & HIT_ATTR_DEEP_WATER)) {
+        return 0;
+    }
+    if (sushieWaterAhead(mario, sWalkDir, ahead, wy, log)) {
+        *dir = sWalkDir;
+        return 1;
+    }
+    for (i = 1; i < BOARD_WAYS; i++) {
+        float way = sWalkDir + 360.0f * (float)i / BOARD_WAYS, d, y;
+        if (way >= 360.0f) {
+            way -= 360.0f;
+        }
+        if (sushieWaterAhead(mario, way, &d, &y, 0) && d < bestD) {
+            bestD = d;
+            *dir = way;
+            *ahead = d;
+            *wy = y;
+            found = 1;
+        }
+    }
+    return found;
+}
+
+/* Where X would take Mario onto Sushie's back from here, for the partner aids' hint (explore_aids_pc.c): 1 with
+ * the spot on the water, while she's out and he stands ashore beside water she'd take him into */
+int portPm64SushieSpot(float* x, float* y, float* z) {
+    MarioWork* mario = marioGetPtr();
+    float dir, ahead, wy;
+    if (mario == NULL || outNow() != PM64_PARTNER_SUSHIE || sSwimming || sBoard > 0 || marioKeyOffChk() ||
+        !sushieBoardSpot(mario, &dir, &ahead, &wy, 0)) {
+        return 0;
+    }
+    *x = mario->position.x;
+    *z = mario->position.z;
+    movePos(x, z, ahead + 15.0f, dir);
+    *y = wy;
+    return 1;
+}
+
+static int sushieBoard(MarioWork* mario) {
+    float d, wy, dir;
+    if (!sushieBoardSpot(mario, &dir, &d, &wy, 1)) {
+        return 0;
+    }
+    memcpy(sShoreMap, gp->currentMapName, sizeof(sShoreMap));
+    sShoreY = mario->position.y;
+    sBoardDir = dir;
+    sBoardGoal = sBoardLeft = d + 15.0f; /* (over the edge and onto the water) */
+    sBoardX = mario->position.x;
+    sBoardZ = mario->position.z;
+    /* (the small jump is only about 15 frames in the air back to the same height, its air move slow to pick up: at
+       3 a frame water more than ~30 ahead was never reached, he landed short on the edge; now fast enough to be
+       over it in time, and the hop ends by the way actually come, not frames counted) */
+    sBoardStep = sBoardLeft / 8.0f > BOARD_STEP ? sBoardLeft / 8.0f : BOARD_STEP;
+    sBoard = 60;
+    marioChgSmallJumpMotion();
+    mario->flags &= ~MARIO_FLAG_STOP_AIR_MOVEMENT;
+    mario->baseSpeed = sBoardStep;
+    mario->directionView = dir;
+    if (logOn()) {
+        printf("[pm64] Sushie: Mario hops onto her back from %.0f %.0f %.0f to the water %.0f ahead (%.0f below; "
+               "toward %.0f, %.1f a frame)\n",
+               mario->position.x, mario->position.y, mario->position.z, d, mario->position.y - wy, dir, sBoardStep);
+        fflush(stdout);
+    }
+    return 1;
 }
 
 /* each frame of the hop: carried out over the water until he's there (or lands, or the game takes him) */
@@ -420,9 +534,12 @@ static void sushieBoardFrame(void) {
     sBoard--;
     /* (carried by the jump's own air move: its speed along his way, the stick's or not) */
     mario->flags &= ~MARIO_FLAG_STOP_AIR_MOVEMENT;
-    mario->baseSpeed = BOARD_STEP;
+    mario->baseSpeed = sBoardStep;
     mario->directionView = sBoardDir;
-    sBoardLeft -= BOARD_STEP;
+    {
+        const float dx = mario->position.x - sBoardX, dz = mario->position.z - sBoardZ;
+        sBoardLeft = sBoardGoal - sqrtf(dx * dx + dz * dz);
+    }
 }
 
 /* --- Lakilester (on Flurrie): Mario carried over spikes and lava ("Full")
@@ -787,10 +904,9 @@ static void wattFog(int watt) {
 
 /* Watt carried (PM64's world_watt ability): the partner button (Ms. Mowz's use, pm64_aurora.c's hook) picks her
  * up into Mario's hands, in front of him on the side he faces, and he walks and jumps with her; pressed again,
- * she floats down behind him. No freeze and no sniffing (Ms. Mowz's). Put down by a battle, a scene (Mario's
- * keys off), another room or partner. Held, the hidden blocks near her show, see-through (wattReveal); out, she
- * floats close behind Mario, as in Paper Mario, not at a walker's distance. */
-#define WATT_CLOSE 24.0f  /* her distance behind Mario, out */
+ * she floats down behind him. No freeze and no sniffing (Ms. Mowz's: chuchu_searchObject finds nothing for her).
+ * Put down by a battle, a scene (Mario's keys off), another room or partner. Held, the hidden blocks near her show,
+ * see-through (wattReveal); out, she flies after Mario as PM64's does, with Flurrie's follow (pm64_follow_pc.c). */
 #define WATT_REVEAL 150.0f /* how far from her the hidden blocks show, held */
 static int sWattHeld;
 static char sWattHeldMap[16];
@@ -845,12 +961,14 @@ void portPm64WattUse(void* p) {
     }
 }
 
-/* where she is (her own place: the game's, which the sparks and reveal measure from) */
+/* where she is in Mario's hands (her own place: the game's, which the sparks and reveal measure from), after each
+ * frame of her follow (pm64_follow_pc.c). Out of his hands her follow is Flurrie's own: no more pulling her to 24
+ * units of him each frame over the walk Ms. Mowz's follow wanted (her place jumped, she walked on the spot or
+ * stood with Mowz's poses while carried along, and fell behind where that walk stopped). */
 void portPm64WattFollow(void* p) {
     PartyEntry* party = (PartyEntry*)p;
     MarioWork* mario = marioGetPtr();
-    float dx, dz, d;
-    if (outNow() != PM64_PARTNER_WATT || mario == NULL || party == NULL) {
+    if (outNow() != PM64_PARTNER_WATT || mario == NULL || party == NULL || party != partyGetPtr(marioGetPartyId())) {
         return;
     }
     if (sWattHeld) {
@@ -885,14 +1003,6 @@ void portPm64WattFollow(void* p) {
                    party->position.y - mario->position.y);
             fflush(stdout);
         }
-        return;
-    }
-    dx = party->position.x - mario->position.x;
-    dz = party->position.z - mario->position.z;
-    d = sqrtf(dx * dx + dz * dz);
-    if (d > WATT_CLOSE) {
-        party->position.x = mario->position.x + dx * WATT_CLOSE / d;
-        party->position.z = mario->position.z + dz * WATT_CLOSE / d;
     }
 }
 
@@ -912,8 +1022,7 @@ static const Vec* wattAt(void) {
     return party != NULL ? &party->position : mario != NULL ? &mario->position : NULL;
 }
 
-static int nearWattIn(const MapObjectEntry* m, float r) {
-    const Vec* w = wattAt();
+static int nearIn(const Vec* w, const MapObjectEntry* m, float r) {
     float dx, dz;
     if (w == NULL) {
         return 0;
@@ -923,9 +1032,123 @@ static int nearWattIn(const MapObjectEntry* m, float r) {
     return dx * dx + dz * dz < r * r && m->position.y - w->y < r;
 }
 
-static int nearWatt(const MapObjectEntry* m, const MarioWork* mario) {
-    (void)mario;
-    return nearWattIn(m, 200.0f);
+static int nearWattIn(const MapObjectEntry* m, float r) {
+    return nearIn(wattAt(), m, r);
+}
+
+/* Watt on a co-op player's companion (players 3 and 4: a Paper Mario 64 look on a Ms. Mowz companion, the seat's
+ * copy): its player's X turns her light on and off at the companion (portPm64WattCompanion). Lit, the hidden blocks
+ * near her spark and show, see-through, as near the partner's Watt in Mario's hands; nothing more: the room's fog is
+ * the partner's Watt's alone, and nobody carries her. Put out by a battle, a scene, another room, or the companion
+ * gone or taking the partner's place. */
+#define WATT_LIT_MAX 2
+static struct {
+    PartyEntry* party;
+    char map[16];
+} sWattLit[WATT_LIT_MAX];
+
+static int wattLitIndex(const void* party) {
+    int i;
+    for (i = 0; party != NULL && i < WATT_LIT_MAX; i++) {
+        if (sWattLit[i].party == party) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int wattLitAny(void) {
+    int i;
+    for (i = 0; i < WATT_LIT_MAX; i++) {
+        if (sWattLit[i].party != NULL) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void wattLitOff(int i, const char* why) {
+    if (logOn()) {
+        printf("[pm64] Watt: her light at the companion off (%s)\n", why);
+        fflush(stdout);
+    }
+    sWattLit[i].party = NULL;
+}
+
+void portPm64WattCompanion(void* p, int on) {
+    PartyEntry* party = (PartyEntry*)p;
+    const int at = wattLitIndex(party);
+    int i;
+    if (party == NULL) {
+        return;
+    }
+    if (!on) {
+        if (at >= 0) {
+            wattLitOff(at, "its player's X");
+        }
+        return;
+    }
+    if (at >= 0 || gp == NULL || gp->inBattle || party == partyGetPtr(marioGetPartyId())) {
+        return; /* (lit already; a battle; the partner's Watt is Mario's to carry) */
+    }
+    for (i = 0; i < WATT_LIT_MAX && sWattLit[i].party != NULL; i++) {
+    }
+    if (i == WATT_LIT_MAX) {
+        return;
+    }
+    sWattLit[i].party = party;
+    memcpy(sWattLit[i].map, gp->currentMapName, sizeof(sWattLit[i].map));
+    if (logOn()) {
+        printf("[pm64] Watt: her light on at the companion (slot %d) at %.0f %.0f %.0f\n", (int)party->currentSlotId,
+               party->position.x, party->position.y, party->position.z);
+        fflush(stdout);
+    }
+}
+
+int portPm64WattCompanionLit(const void* party) {
+    return wattLitIndex(party) >= 0;
+}
+
+/* each field frame: a lit companion's light out where it no longer fits */
+static void wattLitFrame(void) {
+    int i;
+    for (i = 0; i < WATT_LIT_MAX; i++) {
+        PartyEntry* party = sWattLit[i].party;
+        if (party == NULL) {
+            continue;
+        }
+        if (gp->inBattle) {
+            wattLitOff(i, "a battle");
+        } else if (strcmp(sWattLit[i].map, gp->currentMapName) != 0) {
+            wattLitOff(i, "another room");
+        } else if (party->currentSlotId < 0 || party->currentSlotId >= PORT_PARTY_SLOTS ||
+                   partyGetPtr(party->currentSlotId) != party || party == partyGetPtr(marioGetPartyId())) {
+            wattLitOff(i, "the companion went");
+        } else if (marioKeyOffChk()) {
+            wattLitOff(i, "a scene");
+        }
+    }
+}
+
+/* a lit companion's Watt within r of m */
+static int nearWattLit(const MapObjectEntry* m, float r) {
+    int i;
+    for (i = 0; i < WATT_LIT_MAX; i++) {
+        if (sWattLit[i].party != NULL && nearIn(&sWattLit[i].party->position, m, r)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* a hidden block sparks near the partner's Watt out (watt) or a lit companion's */
+static int nearWattSpark(const MapObjectEntry* m, int watt) {
+    return (watt && nearWattIn(m, 200.0f)) || nearWattLit(m, 200.0f);
+}
+
+/* and shows, see-through, near the partner's Watt held (held) or a lit companion's */
+static int nearWattReveal(const MapObjectEntry* m, int held) {
+    return (held && nearWattIn(m, WATT_REVEAL)) || nearWattLit(m, WATT_REVEAL);
 }
 
 /* Held, the hidden blocks within WATT_REVEAL of her show, see-through: the block's own model posed as it is once
@@ -959,14 +1182,14 @@ static void wattReveal(int held) {
             animPoseSetMaterialEvtColor(m->poseId, kOwn);
             animPoseSetMaterialFlagOff(m->poseId, ANIM_MATERIAL_FLAG_EVT_COLOR);
             sReveal.block[k] = NULL;
-        } else if (!held || !nearWattIn(m, WATT_REVEAL)) {
+        } else if (!nearWattReveal(m, held)) {
             animPoseSetAnim(m->poseId, sReveal.anim[k], 1);
             animPoseSetMaterialEvtColor(m->poseId, kOwn);
             animPoseSetMaterialFlagOff(m->poseId, ANIM_MATERIAL_FLAG_EVT_COLOR);
             sReveal.block[k] = NULL;
         }
     }
-    if (!held || wp == NULL || wp->entries == NULL) {
+    if ((!held && !wattLitAny()) || wp == NULL || wp->entries == NULL) {
         return;
     }
     for (i = 0; i < wp->count; i++) {
@@ -974,7 +1197,7 @@ static void wattReveal(int held) {
         AnimationPose* pose;
         AnimationPoseData* data;
         int free = -1;
-        if (!(m->flags & MOBJ_FLAG_USED) || !(m->flags & MOBJ_FLAG_HIDDEN) || !nearWattIn(m, WATT_REVEAL)) {
+        if (!(m->flags & MOBJ_FLAG_USED) || !(m->flags & MOBJ_FLAG_HIDDEN) || !nearWattReveal(m, held)) {
             continue;
         }
         for (k = 0; k < REVEALS && sReveal.block[k] != m; k++) {
@@ -1021,8 +1244,8 @@ static void wattBlocks(int watt) {
     /* the ones no longer wanted: Watt gone, the block hit (shown) or far */
     for (k = 0; k < SPARKS; k++) {
         MapObjectEntry* m = sSparks.block[k];
-        if (m != NULL && (!watt || mario == NULL || !(m->flags & MOBJ_FLAG_USED) || !(m->flags & MOBJ_FLAG_HIDDEN) ||
-                          !nearWatt(m, mario))) {
+        if (m != NULL && (mario == NULL || !(m->flags & MOBJ_FLAG_USED) || !(m->flags & MOBJ_FLAG_HIDDEN) ||
+                          !nearWattSpark(m, watt))) {
             EffectEntry* e = sSparks.spark[k];
             /* (still ours: a room loaded again under the same name frees them) */
             if (e != NULL && (e->flags & EFFECT_FLAG_IN_USE) && e->type != NULL && !strcmp(e->type, "Spark")) {
@@ -1032,13 +1255,13 @@ static void wattBlocks(int watt) {
             sSparks.spark[k] = NULL;
         }
     }
-    if (!watt || mario == NULL || wp == NULL || wp->entries == NULL || gp->retraceCount % 10 != 0) {
+    if ((!watt && !wattLitAny()) || mario == NULL || wp == NULL || wp->entries == NULL || gp->retraceCount % 10 != 0) {
         return;
     }
     for (i = 0; i < wp->count; i++) {
         MapObjectEntry* m = &wp->entries[i];
         int free = -1;
-        if (!(m->flags & MOBJ_FLAG_USED) || !(m->flags & MOBJ_FLAG_HIDDEN) || !nearWatt(m, mario)) {
+        if (!(m->flags & MOBJ_FLAG_USED) || !(m->flags & MOBJ_FLAG_HIDDEN) || !nearWattSpark(m, watt)) {
             continue;
         }
         for (k = 0; k < SPARKS && sSparks.block[k] != m; k++) {
@@ -1059,14 +1282,18 @@ static void wattBlocks(int watt) {
 }
 
 /* tests: TTYD_PM64_UNLINK_AT=<frames> unlinks the ROM that many frames into play (the field and battles), as
- * the settings page's Unlink while playing */
+ * the settings page's Unlink while playing (the field's frames while it is on screen) */
 static void testUnlink(void) {
     static int sAt = -2, sFrames;
     if (sAt == -2) {
         const char* v = getenv("TTYD_PM64_UNLINK_AT");
         sAt = v != NULL && v[0] != 0 ? atoi(v) : -1;
     }
-    if (sAt > 0 && (seqGetSeq() == SEQ_GAME || seqGetSeq() == SEQ_BATTLE) && ++sFrames == sAt) {
+    char live[96];
+    /* (the field's frames counted once it is on screen: a fresh pipeline cache holds a room's fade in closed for
+       seconds, hundreds of frames under TTYD_FAST, and the unlink came before the Partner wheel's test pick) */
+    if (sAt > 0 && ((seqGetSeq() == SEQ_GAME && portScreenLive(live, sizeof(live))) || seqGetSeq() == SEQ_BATTLE) &&
+        ++sFrames == sAt) {
         portPm64Unlink();
         printf("[pm64] TTYD_PM64_UNLINK_AT: unlinked in %s\n", gp->currentMapName);
         fflush(stdout);
@@ -1117,7 +1344,7 @@ static struct {
 
 int portPm64BowVeilDefer(int poseId, float (*mtx)[4], int xluMode, float rotY, float scale) {
     if (sBowDefer.drawing || poseId < 0 || poseId != sBowDefer.pose || !sBowVeilTint || gp == NULL ||
-        gp->inBattle || xluMode < 0 || xluMode > 3) {
+        gp->inBattle || xluMode < 0 || xluMode > 3 || !portAnimGamePool()) {
         return 0;
     }
     PSMTXCopy(mtx, sBowDefer.mtx);
@@ -1281,13 +1508,92 @@ int portPm64TextLanguage(void) {
 }
 
 const char* portPm64FieldTattle(const char* npc, const char* tag) {
+    return portPm64FieldTattleAs(outNow(), npc, tag);
+}
+
+int portPm64PartnerOfNpc(const char* name) {
+    const char* d;
+    int p;
+    if (name == NULL) {
+        return 0;
+    }
+    if (strncmp(name, "pc_pm64_np", 10) == 0) {
+        d = name + 10; /* (about the world: pm64_npcs_aurora.c) */
+    } else if (strncmp(name, "pc_hv_", 6) == 0) {
+        d = name + 6; /* (in Star Haven: pm64_haven_aurora.c; its sign and pipe have words there, no number) */
+    } else {
+        return 0;
+    }
+    if (d[0] < '1' || d[0] > '9' || d[1] != '\0') {
+        return 0;
+    }
+    p = d[0] - '0';
+    return p < PM64_PARTNER_COUNT ? p : 0;
+}
+
+/* Goombario's Tattle of a Paper Mario 64 partner standing about (about the world or in Star Haven: his friends from
+ * his own adventure). Paper Mario's own where its line is still true now that they've travelled together (section
+ * 0x1A: Bombette's, Parakarry's at the post office, Sushie's); Kooper's (his lost shell), Parakarry's other (his
+ * lost letters) are of the time before they joined, and Watt, Lakilester and Bow have none in the field: Paper
+ * Cut's own words for them, in his voice. ({N}: the partner's name, the ROM's.) */
+static const unsigned short kPartnerTattle[PM64_PARTNER_COUNT] = {0, 0, 0, 0x7D, 0x23, 0, 0xCF, 0, 0};
+static const char* const kPartnerOwn[PM64_PARTNER_COUNT] = {
+    "",
+    "",
+    "That's {N}! He got his shell back and turned into a real adventurer.<p>Someday he wants to be a famous "
+    "archaeologist. I bet he will be!<k>",
+    "",
+    "",
+    "That's {N}. She's just a baby, but she can light up the darkest room.<p>Careful, though. Hug her too tight "
+    "and... ZAP!<k>",
+    "",
+    "That's {N}. He talks like a tough guy, but don't let him fool you.<p>Under that cloud, he's a big softie.<k>",
+    "That's {N}, the princess of the Boos.<p>She's proud and a little bossy, but she never leaves a friend "
+    "behind.<k>",
+};
+
+/* his own words of partner q as tag (Paper Cut's text, in the menu language; on the Japanese release its own font's
+ * Japanese), NULL none */
+static const char* partnerOwnTattle(int q, const char* tag) {
+#ifdef PORT_MODS
+    const int jp = PORT_GAME_ID[3] == 'J';
+    const char* line;
+    const char* name;
+    const char* at;
+    char text[900];
+    size_t o = 0;
+    if (q <= 0 || q >= PM64_PARTNER_COUNT || kPartnerOwn[q][0] == '\0') {
+        return NULL;
+    }
+    line = jp ? portTrGameNoPlayAs(kPartnerOwn[q]) : portTrNoPlayAs(kPartnerOwn[q]);
+    name = jp ? portPm64PartnerGameName(q) : portPm64PartnerName(q);
+    for (at = line; *at != '\0' && o + 40 < sizeof(text); at++) {
+        if (strncmp(at, "{N}", 3) == 0) {
+            o += (size_t)snprintf(text + o, sizeof(text) - o, "%s", name);
+            at += 2;
+        } else {
+            text[o++] = *at;
+        }
+    }
+    text[o] = '\0';
+    portModsSetMessage(tag, jp ? text : portGameLayout(text, 30, 3));
+    return tag;
+#else
+    (void)q;
+    (void)tag;
+    return NULL;
+#endif
+}
+
+const char* portPm64FieldTattleAs(int look, const char* npc, const char* tag) {
     static const char kTag[] = "pc_pm64_gtattle";
     const char* map;
     const char* said = tag;
     char raw[1024], text[1100];
     size_t o = 0;
-    int i, n, lang, which = -1;
-    if (tag == NULL || gp == NULL || outNow() != PM64_PARTNER_GOOMBARIO) {
+    int i, n, lang, which = -1, friendOf;
+    uint32_t id = 0;
+    if (tag == NULL || gp == NULL || look != PM64_PARTNER_GOOMBARIO) {
         return tag;
     }
     map = gp->currentMapName;
@@ -1299,13 +1605,26 @@ const char* portPm64FieldTattle(const char* npc, const char* tag) {
             break;
         }
     }
+    friendOf = portPm64PartnerOfNpc(npc);
+    if (which >= 0) {
+        id = PM64_MSG(kTattles[which].npc != NULL ? 0x1A : 0x19, kTattles[which].msg);
+    } else if (friendOf > 0 && kPartnerTattle[friendOf] != 0) {
+        id = PM64_MSG(0x1A, kPartnerTattle[friendOf]);
+    }
     lang = n = -1;
-    if (which < 0 || (lang = portPm64TextLanguage()) < 0 ||
-        (n = portPm64MessageText(PM64_MSG(kTattles[which].npc != NULL ? 0x1A : 0x19, kTattles[which].msg), lang,
-                                 raw, sizeof(raw))) <= 0) {
+    if (id == 0 || (lang = portPm64TextLanguage()) < 0 ||
+        (n = portPm64MessageText(id, lang, raw, sizeof(raw))) <= 0) {
+        if (friendOf > 0 && id == 0 && partnerOwnTattle(friendOf, kTag) != NULL) {
+            if (logOn()) {
+                printf("[pm64] Goombario's Tattle in %s: of his friend %s (%s), Paper Cut's own as %s\n", map,
+                       portPm64PartnerName(friendOf), npc, kTag);
+                fflush(stdout);
+            }
+            return kTag;
+        }
         if (logOn()) {
             printf("[pm64] Goombario's Tattle in %s: Goombella's line (%s)%s\n", map, tag,
-                   which < 0 ? "" : lang < 0 ? ": not in the ROM's languages" : ": no such message in the ROM");
+                   id == 0 ? "" : lang < 0 ? ": not in the ROM's languages" : ": no such message in the ROM");
             fflush(stdout);
         }
         return tag;
@@ -1332,8 +1651,9 @@ const char* portPm64FieldTattle(const char* npc, const char* tag) {
     said = kTag;
 #endif
     if (logOn()) {
-        printf("[pm64] Goombario's Tattle in %s: his own, PM64 %02X%04X as %s\n", map,
-               kTattles[which].npc != NULL ? 0x1A : 0x19, kTattles[which].msg, said);
+        printf("[pm64] Goombario's Tattle in %s: his own, PM64 %02X%04X as %s%s%s\n", map, (unsigned)(id >> 16),
+               (unsigned)(id & 0xFFFF), said, friendOf > 0 ? " of his friend " : "",
+               friendOf > 0 ? portPm64PartnerName(friendOf) : "");
         fflush(stdout);
     }
     return said;
@@ -1361,6 +1681,7 @@ void portPm64FieldFrame(void) {
     if (gp->inBattle && sWattHeld) {
         wattHold(0, "a battle");
     }
+    wattLitFrame();
     if (!gp->inBattle) {
         wattFog(watt);
         wattFrame(watt);

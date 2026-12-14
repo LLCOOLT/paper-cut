@@ -1,7 +1,8 @@
 /* Small Paper Mario 64 touches on Aurora (port/include/port/pm64_media.h), draw-only, from the linked ROM:
  * - while Mario does a Special move, one of the seven Star Spirits looks on from the top of the screen,
  *   over the audience, playing its battle sprite's idle; each Special has its own Spirit (setting
- *   "pm64_star_spirits", on);
+ *   "pm64_star_spirits", on); the Spirits' own powers (port/pm64_spirits.h) have their own show instead
+ *   (pm64_spirit_show_aurora.c, drawn from this hook);
  * Nothing shows without a ROM. */
 #include "port/achievements.h"
 #include "port/hook_list.h"
@@ -9,6 +10,7 @@
 #include "port/pm64.h"
 #include "port/pm64_media.h"
 #include "port/pm64_sfx.h"
+#include "port/pm64_spirits.h"
 #include "port/settings.h"
 #include "battle/battle.h"
 #include "battle/battle_unit.h"
@@ -31,6 +33,9 @@ extern BattleWeapon marioWeapon_Genki0, marioWeapon_Genki1, marioWeapon_BakuGame
 enum { ELDSTAR = 24, MAMAR, SKOLAR, MUSKULAR, MISSTAR, KLEVAR, KALMAR };
 
 static int spiritOf(const BattleWeapon* w) {
+    if (portPm64SpiritOf(w) >= 0) {
+        return ELDSTAR + portPm64SpiritOf(w); /* (a Star Spirit's own power: that Spirit, port/pm64_spirits.h) */
+    }
     if (w == &marioWeapon_Genki0) {
         return ELDSTAR; /* Sweet Treat: Eldstar's Refresh */
     }
@@ -81,11 +86,16 @@ static void frameHook(void) {
     if (sOn == NULL) {
         sOn = portSettingsDeclare("pm64_star_spirits", 1, 0, 1);
     }
-    if (*sOn && gp != NULL && gp->inBattle && wp != NULL && portPm64Linked() != PM64_NONE) {
+    portPm64SpiritShowFrame(); /* (a Star Spirit's own power's show: port/pm64_spirits.h) */
+    if (gp != NULL && gp->inBattle && wp != NULL && portPm64Linked() != PM64_NONE) {
         const s32 act = BattleGetSeq(wp, SEQ_ACT);
         unit = BattleGetUnitPtr(wp, wp->activeUnitId);
         if (unit != NULL && unit->currentKind == UNIT_MARIO && act >= 0x6000006 && act <= 0x6000007 /* (its attack running) */) {
-            want = spiritOf(wp->weaponTargets.weapon);
+            /* (the cameo over the game's Specials is the setting's; a Spirit's own power has its own show, where the
+               Spirit flies in by Mario: pm64_spirit_show_aurora.c) */
+            if (sOn != NULL && *sOn && portPm64SpiritOf(wp->weaponTargets.weapon) < 0) {
+                want = spiritOf(wp->weaponTargets.weapon);
+            }
         }
     }
     if (want >= 0 && (want != sSpirit || sGen != portPm64Generation())) {

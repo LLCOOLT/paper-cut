@@ -27,11 +27,14 @@
 #include "port/pm64.h"
 #include "port/pm64_foes.h"
 #include "port/pm64_media.h"
+#include "port/postgame_extra.h"
 #include "port/qol.h"
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/toggles.h"
 #include "port/view.h"
+#include "port/tr.h"
+#include "port/who_speaks.h"
 #include "data/item_data.h"
 #include "data/mapdata.h"
 #include "driver/camdrv.h"
@@ -45,6 +48,8 @@
 #include "driver/swdrv.h"
 #include "evt/evt_bero.h"
 #include "evt/evt_cmd.h"
+#include "evt/evt_mario.h"
+#include "evt/evt_msg.h"
 #include "evt/evt_npc.h"
 #include "evt/evt_story.h"
 #include "manager/evtmgr.h"
@@ -139,29 +144,41 @@ static const StoryBoss kBosses[] = {
     {9, 0, STORY_STG9_02_RETURN_TO_ROGUEPORT, "las_00", -100, 0, 180, 90, "the Palace of Shadow's hall, south-west", 8},
 
     /* --- in Star Haven (the Lab pm64_integration with "pm64_haven_bosses" on: pm64_haven_aurora.c), as memories
-       of old fights, from the same point in the story as in Rogueport; then nowhere else. The spots: the room's back
-       half behind the pedestal (0, -250), where the trophy room on the same floor stands its cut-outs (seen from the
-       room's camera), clear of the partners' ring (205 round the pedestal) and of Rowf and the board (+-330, -150);
-       the floor's height is looked up (HAVEN_Y: the ground, or the raised floor before the Door) --- */
-    {0, 1, 0, "tik_hv", -360, HAVEN_Y, -300, 90, "Star Haven, the back row's west end", HAVEN},
-    {1, 2, 0, "tik_hv", -320, HAVEN_Y, -440, 90, "Star Haven, the back row, west", HAVEN},
-    {6, 5, 0, "tik_hv", 240, HAVEN_Y, -540, 270, "Star Haven, the far wall, east", HAVEN},
-    {2, 4, 0, "tik_hv", -150, HAVEN_Y, -450, 90, "Star Haven, behind the pedestal, west", HAVEN},
-    {3, 6, 0, "tik_hv", -240, HAVEN_Y, -540, 90, "Star Haven, the far wall, west", HAVEN},
-    {5, 6, 0, "tik_hv", 70, HAVEN_Y, -520, 270, "Star Haven, the far wall, middle east", HAVEN},
-    {4, 0, STORY_STG4_31_FRANKLYS_HOUSE, "tik_hv", -70, HAVEN_Y, -520, 90, "Star Haven, the far wall, middle west",
-     HAVEN},
+       of old fights, from the same point in the story as in Rogueport; then nowhere else. The spots: open floor
+       (tools/port/gen_haven_room.py checks each), clear of the partners' arc (240 round the dais at (0, -330)), Rowf,
+       the collector and the east way in; the floor's height is looked up (HAVEN_Y). The east side of the plaza is
+       theirs (Paper Mario 64 the east, Sticker Star the back round the dais, Super Paper Mario the
+       west), 100 or more from the other games' (pm64_haven_aurora.c's spotCheck; the room tool checks the same). The
+       east side's part takes in the corner behind it too (x 140 and out, the back included: in the room's wide view
+       they still piled up at its right): the two biggest (Huff N. Puff and Bowser, 162 and 149 wide as
+       drawn) at the back, Bowser in the corner behind the dais, Tubba Blubba by the wall, the rest staggered between
+       so that from the field's camera (along the front and from the plaza's middle) no head hides behind another; each clear of the
+       others by its size as drawn (half widths and 15: spotCheck), 150 or more from where Mario and Kersti come in,
+       out of the walkway's lane (fitted from the room's camera along the front and the stills of the row
+       place_haven_groups: tools/port/gen_haven_room.py). Before, the big ones stood 92 to 103 apart, Huff N. Puff and
+       Bowser one crowd behind Lava Piranha and General Guy, and Kammy 130 from the way in. Huff N. Puff and Tutankoopa
+       once stood on the west side among Super Paper Mario's (-470 -370, -350 -400) --- */
+    {0, 1, 0, "tik_hv", 270, HAVEN_Y, -150, 270, "Star Haven, the east side, the middle, west end", HAVEN},
+    {1, 2, 0, "tik_hv", 360, HAVEN_Y, -90, 270, "Star Haven, the east side, front", HAVEN},
+    {6, 5, 0, "tik_hv", 430, HAVEN_Y, -340, 270, "Star Haven, the east side, back", HAVEN},
+    {2, 4, 0, "tik_hv", 550, HAVEN_Y, -120, 270, "Star Haven, the east side, by the wall, front", HAVEN},
+    {3, 6, 0, "tik_hv", 530, HAVEN_Y, -210, 270, "Star Haven, the east side, by the wall", HAVEN},
+    {5, 6, 0, "tik_hv", 310, HAVEN_Y, -250, 270, "Star Haven, the east side, the middle", HAVEN},
+    {4, 0, STORY_STG4_31_FRANKLYS_HOUSE, "tik_hv", 200, HAVEN_Y, -80, 270,
+     "Star Haven, the east side, front, west end", HAVEN},
 #if PM64_BOSS_FIGHTS > 10
-    {10, 3, 0, "tik_hv", -215, HAVEN_Y, -345, 90, "Star Haven, the back row, inner west", HAVEN},
+    /* (never stands: the Koopa Bros.' figure above offers its fight too, FIGHT_KOOPA_BROS_2) */
+    {10, 3, 0, "tik_hv", 360, HAVEN_Y, -90, 270, "Star Haven, the Koopa Bros.' figure", HAVEN},
 #endif
-    {7, 0, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "tik_hv", 150, HAVEN_Y, -450, 270,
-     "Star Haven, behind the pedestal, east", HAVEN},
-    {8, 0, STORY_STG8_00_START, "tik_hv", 320, HAVEN_Y, -440, 270, "Star Haven, the back row, east", HAVEN},
-    {9, 0, STORY_STG9_02_RETURN_TO_ROGUEPORT, "tik_hv", 360, HAVEN_Y, -300, 270, "Star Haven, the back row's east end",
+    {7, 0, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "tik_hv", 380, HAVEN_Y, -190, 270,
+     "Star Haven, the east side, the middle", HAVEN},
+    {8, 0, STORY_STG8_00_START, "tik_hv", 450, HAVEN_Y, -130, 270, "Star Haven, the east side, front",
      HAVEN},
+    {9, 0, STORY_STG9_02_RETURN_TO_ROGUEPORT, "tik_hv", 260, HAVEN_Y, -390, 270,
+     "Star Haven, the east side, back, behind the dais", HAVEN},
 };
 #define COUNT ((int)(sizeof(kBosses) / sizeof(kBosses[0])))
-_Static_assert(COUNT <= PM64_FIELD_LOOKS, "a look for each");
+_Static_assert(COUNT <= PM64_FIELD_LOOKS_STORY, "a look for each");
 
 /* --- the setting --- */
 
@@ -199,13 +216,46 @@ static int partyJoined(int party) {
     return pouch != NULL && party > 0 && party < 8 && (pouch->partyData[party].flags & POUCH_PARTY_FLAG_JOINED);
 }
 
+/* Star Haven's Koopa Bros.: one figure for both their fights, the chapter 1 fight and the
+ * Bowser's Castle rematch (the 11th pair fight). It stands once either is beaten, at the chapter 1 row's spot; met,
+ * it offers the beaten ones (both: the game's choice box, the talk's or its own), each fought as its own
+ * row's memory (its battle, no reward again). The rematch's own Star Haven row never stands (folded). */
+#define FIGHT_KOOPA_BROS 1
+#define FIGHT_KOOPA_BROS_2 10
+
+static int beaten(int fight) {
+    return fight >= 0 && fight < PM64_BOSS_FIGHTS && portPm64BossBeaten(fight) != 0;
+}
+
+/* kBosses' Star Haven row of a fight, -1 none */
+static int havenRow(int fight) {
+    int i;
+    for (i = 0; i < COUNT; i++) {
+        if (kBosses[i].chapter == HAVEN && kBosses[i].fight == fight) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* the Koopa Bros.' figure (both fights) / the rematch's row folded into it */
+static int bothFights(const StoryBoss* b) {
+    return b->chapter == HAVEN && b->fight == FIGHT_KOOPA_BROS && havenRow(FIGHT_KOOPA_BROS_2) >= 0;
+}
+static int folded(const StoryBoss* b) {
+    return b->chapter == HAVEN && b->fight == FIGHT_KOOPA_BROS_2 && havenRow(FIGHT_KOOPA_BROS) >= 0;
+}
+
 /* it has come in the story and isn't beaten yet (Star Haven's: beaten) */
 static int due(const StoryBoss* b) {
     if (b->fight >= PM64_BOSS_FIGHTS) {
         return 0;
     }
     if (b->chapter == HAVEN) {
-        return portPm64BossBeaten(b->fight) != 0;
+        if (folded(b)) {
+            return 0;
+        }
+        return beaten(b->fight) || (bothFights(b) && beaten(FIGHT_KOOPA_BROS_2));
     }
     if (portPm64BossBeaten(b->fight)) {
         return 0;
@@ -236,6 +286,18 @@ static const char* npcName(int i) {
     return sName[i];
 }
 
+/* the speaker tag's name for one of them (who_speaks.h): its boss's (a Koopa Bros. figure: theirs), NULL another NPC */
+static const char* speakerName(const char* npc) {
+    int i;
+    for (i = 0; i < COUNT; i++) {
+        if (strcmp(npc, npcName(i)) == 0) {
+            const char* english = portPm64BossEnglish(portPm64FightBoss(kBosses[i].fight));
+            return english[0] != '\0' ? portTrGame(english) : "";
+        }
+    }
+    return NULL;
+}
+
 static int inField(void) {
     return gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle;
 }
@@ -252,7 +314,6 @@ static int inField(void) {
  * (It once ran through the boss list's refight: a mode, the boss's stage map and back to where Mario stood, touching
  * the boss, whose talk was live at once: the A press after a loss met it again, a fight for ever.) */
 
-static int sArmed[COUNT]; /* a bump counts (Mario has been away from it since it stood, or since the last fight) */
 static int sFighting = -1; /* the boss (kBosses index) whose fight is on, -1 none */
 static int sFightEvt;      /*   its script (gone without its end: a Game Over, the title, a file loaded) */
 static int sCalm;          /* frames in the field since the last battle or map change (a meeting waits 1.5 s) */
@@ -328,7 +389,6 @@ USER_FUNC(evt_pc_story_fight_end) {
             }
         }
         fflush(stdout);
-        sArmed[i] = 0;
     }
     sFighting = -1;
     sCalm = 0;
@@ -362,10 +422,10 @@ static EVT_BEGIN(boss_fight)
     RETURN
 EVT_END()
 
-static void meet(int i, const char* how) {
+/* the fight of row `row` on the NPC of row `i` (the same, but for the Koopa Bros.' rematch in Star Haven) */
+static void fightOn(int i, int row, const char* how) {
     const char* why = NULL;
-    const int fight = kBosses[i].fight;
-    sArmed[i] = 0;
+    const int fight = kBosses[row].fight;
     if (sFighting >= 0 || sCalm < CALM_FRAMES) {
         /* (one on already, or straight back in the field: no meeting from the A press that closed the last one) */
         printf("[pm64] story boss: %s not met (%s): %s\n", portPm64FightEnglish(fight), how,
@@ -383,17 +443,17 @@ static void meet(int i, const char* how) {
     if (why == NULL) {
         EventEntry* e = evtEntry(boss_fight, 10, 0);
         /* (a Star Haven memory: a loss is no Game Over) */
-        const int flags = PM64_BOSS_FLAG_SCALE | PM64_BOSS_FLAG_EARLY | (kBosses[i].chapter == HAVEN ? NPC_BATTLE_LOSS_OK : 0);
+        const int flags = PM64_BOSS_FLAG_SCALE | PM64_BOSS_FLAG_EARLY | (kBosses[row].chapter == HAVEN ? NPC_BATTLE_LOSS_OK : 0);
         if (e == NULL) {
             return;
         }
-        sFighting = i;
+        sFighting = row;
         sFightEvt = e->eventId;
         e->lwData[0] = (EvtWord)npcName(i);
         e->lwData[1] = portPm64FightBoss(fight);
         e->lwData[2] = stageOf(gp->currentMapName);
         e->lwData[3] = flags;
-        e->lwData[4] = i;
+        e->lwData[4] = row;
         printf("[pm64] story boss: %s met (%s) in %s: an ordinary battle on its NPC (stage %d)\n",
                portPm64FightEnglish(fight), how, gp->currentMapName, stageOf(gp->currentMapName));
     } else {
@@ -405,13 +465,89 @@ static void meet(int i, const char* how) {
     fflush(stdout);
 }
 
-/* the talk script's: the boss Mario is nearest to (the one he spoke to) */
+static int sChoosing = -1; /* the Koopa Bros.' figure (kBosses index) whose choice is open, -1 none */
+
+USER_FUNC(evt_pc_story_kb_pick);
+
+/* the choice in a script of its own (Mario held for it, as the game's signboards hold him) */
+static EVT_BEGIN(kb_choose)
+    CALL(evt_npc_stop_for_event)
+    CALL(evt_mario_key_onoff, 0)
+    CALL(evt_mario_normalize)
+    CALL(evt_msg_print, 0, STRING("pc_pm64_kb_ask"), 0, LW(1))
+    CALL(evt_msg_select, 0, STRING("pc_pm64_kb_rows"))
+    CALL(evt_msg_continue)
+    CALL(evt_mario_key_onoff, 1)
+    CALL(evt_npc_start_for_event)
+    CALL(evt_pc_story_kb_pick, LW(0))
+    RETURN
+EVT_END()
+
+/* a meeting: its fight, or for the Koopa Bros.' figure in Star Haven the beaten ones' (both: the choice). 1 when
+ * the choice is to be asked by the caller's talk (talking: the talk's own window) */
+static int meet(int i, const char* how) {
+    const StoryBoss* b = &kBosses[i];
+    if (bothFights(b)) {
+        const int first = beaten(FIGHT_KOOPA_BROS), second = beaten(FIGHT_KOOPA_BROS_2);
+        if (first && second) {
+            if (sFighting >= 0 || sCalm < CALM_FRAMES || sChoosing >= 0) {
+                printf("[pm64] story boss: %s not met (%s): %s\n", portPm64FightEnglish(b->fight), how,
+                       sFighting >= 0   ? "a fight is on"
+                       : sChoosing >= 0 ? "its choice is open"
+                                        : "too soon after the last battle");
+                fflush(stdout);
+                return 0;
+            }
+            sChoosing = i;
+            printf("[pm64] story boss: Koopa Bros. (%s) in %s: both fights offered (the chapter 1 fight, the rematch)\n",
+                   how, gp->currentMapName);
+            fflush(stdout);
+            if (strcmp(how, "talk") == 0) {
+                return 1;
+            }
+            {
+                EventEntry* e = evtEntry(kb_choose, 10, 0);
+                if (e == NULL) {
+                    sChoosing = -1;
+                    return 0;
+                }
+                e->lwData[1] = (EvtWord)npcName(i);
+            }
+            return 0;
+        }
+        fightOn(i, !first && second ? havenRow(FIGHT_KOOPA_BROS_2) : i, how);
+        return 0;
+    }
+    fightOn(i, i, how);
+    return 0;
+}
+
+/* the choice's pick (LW(0) of the game's choice box: 0 the chapter 1 fight, 1 the rematch, 2 not now) */
+USER_FUNC(evt_pc_story_kb_pick) {
+    const int pick = evtGetValue(event, event->args[0]);
+    const int i = sChoosing;
+    (void)isFirstCall;
+    sChoosing = -1;
+    if (i < 0) {
+        return EVT_RETURN_DONE;
+    }
+    printf("[pm64] story boss: Koopa Bros. picked: %s\n",
+           pick == 0 ? "the chapter 1 fight" : pick == 1 ? "the rematch" : "not now");
+    fflush(stdout);
+    if (pick == 0 || pick == 1) {
+        sCalm = CALM_FRAMES; /* (the choice's own A presses: no wait for the calm) */
+        fightOn(i, pick == 0 ? i : havenRow(FIGHT_KOOPA_BROS_2), "choice");
+    }
+    return EVT_RETURN_DONE;
+}
+
+/* the talk script's: the boss Mario is nearest to (the one he spoke to); out: 1 if the Koopa Bros.' choice is to be
+ * asked, and the NPC's name */
 USER_FUNC(evt_pc_story_boss_talk) {
     MarioWork* mario = marioGetPtr();
     float best = 1e9f;
     int i, pick = -1;
     (void)isFirstCall;
-    (void)event;
     for (i = 0; i < COUNT; i++) {
         NpcEntry* npc = npcNameToPtr_NoAssert(npcName(i));
         float dx, dz;
@@ -425,14 +561,19 @@ USER_FUNC(evt_pc_story_boss_talk) {
             pick = i;
         }
     }
-    if (pick >= 0) {
-        meet(pick, "talk");
-    }
+    evtSetValue(event, event->args[0], pick >= 0 ? meet(pick, "talk") : 0);
+    evtSetValue(event, event->args[1], (EvtWord)(pick >= 0 ? npcName(pick) : ""));
     return EVT_RETURN_DONE;
 }
 
 static EVT_BEGIN(boss_talk)
-    CALL(evt_pc_story_boss_talk)
+    CALL(evt_pc_story_boss_talk, LW(0), LW(1))
+    IF_INT_EQUAL(LW(0), 1)
+        CALL(evt_msg_print, 0, STRING("pc_pm64_kb_ask"), 0, LW(1))
+        CALL(evt_msg_select, 0, STRING("pc_pm64_kb_rows"))
+        CALL(evt_msg_continue)
+        CALL(evt_pc_story_kb_pick, LW(0))
+    END_IF
     RETURN
 EVT_END()
 
@@ -497,8 +638,12 @@ static void spawn(int i) {
     e->lwData[3] = b->z;
     e->lwData[4] = b->ry;
     e->lwData[5] = (EvtWord)sSetup[i];
-    printf("[pm64] story boss: %s waits in %s at %d %d %d (%s)\n", portPm64FightEnglish(b->fight), b->map, b->x, y,
-           b->z, b->where);
+    printf("[pm64] story boss: %s waits in %s at %d %d %d (%s)%s\n", portPm64FightEnglish(b->fight), b->map, b->x, y,
+           b->z, b->where,
+           !bothFights(b)                                                       ? ""
+           : beaten(FIGHT_KOOPA_BROS) && beaten(FIGHT_KOOPA_BROS_2)             ? ": both fights, the choice"
+           : beaten(FIGHT_KOOPA_BROS_2)                                         ? ": the rematch"
+                                                                                : ": the chapter 1 fight");
     fflush(stdout);
 }
 
@@ -524,7 +669,7 @@ static void holdLooks(void) {
         }
         gPortPm64FieldLooks[i].pose = npc->poseId;
     }
-    for (i = COUNT; i < PM64_FIELD_LOOKS; i++) {
+    for (i = COUNT; i < PM64_FIELD_LOOKS_STORY; i++) { /* (the dojo's after them: its own) */
         gPortPm64FieldLooks[i].pose = -1;
     }
 }
@@ -549,23 +694,6 @@ static int preHook(void) {
         }
     }
     return 0; /* (a pre hook: nonzero would skip marioStMain) */
-}
-
-/* a bump: Mario walked into it (as a field enemy's touch), free to move, not straight back from its fight */
-static void bumps(int i, NpcEntry* npc) {
-    MarioWork* mario = marioGetPtr();
-    const float dx = npc->position.x - mario->position.x, dz = npc->position.z - mario->position.z;
-    const float d = sqrtf(dx * dx + dz * dz);
-    const float touch = (npc->width > 0.0f ? npc->width * 0.5f : 14.0f) + 18.0f;
-    if (d > touch + 40.0f) {
-        sArmed[i] = 1;
-        return;
-    }
-    if (sArmed[i] && d <= touch && fabsf(npc->position.y - mario->position.y) < 40.0f && marioChkCtrl() &&
-        marioStGetSystemLevel() == 0 && sFighting < 0) {
-        printf("[pm64] story boss: touched at %.0f (its width %.0f)\n", d, npc->width);
-        meet(i, "bump");
-    }
 }
 
 /* once a visit to a room of theirs: who stands in it (the tests' record) */
@@ -1036,7 +1164,7 @@ static void placementCheck(int i, NpcEntry* npc) {
     plGrid();
     plMainFill();
     plRoomMap();
-    reach = (npc->width > 0.0f ? npc->width * 0.5f : 14.0f) + 18.0f; /* (bumps: where a bump starts its fight) */
+    reach = (npc->width > 0.0f ? npc->width * 0.5f : 14.0f) + 18.0f;
     /* (and Mario's width with room to spare: a way past it just a Mario wide, brushing its sprite, is no way) */
     cut = (half > reach ? half : reach) + 45.0f;
     /* the floor under its width (its sprite faces the camera: across the room's x) */
@@ -1207,65 +1335,44 @@ static void badgeBubble(float r, u8 a) {
 }
 
 /* each face's visible pixels (x, y, w, h in its texture), measured once per face texture: the faces sit in their
- * textures with uneven room round them */
-static int sFaceBox[PM64_PARTNER_COUNT][4];
-static const void* sFaceBoxOf[PM64_PARTNER_COUNT];
+ * textures with uneven room round them (a Paper Mario 64 partner's here, a Pixl's for portBossBadgeDraw) */
+#define FACE_BOXES 32
+static int sFaceBox[FACE_BOXES][4];
+static const void* sFaceBoxOf[FACE_BOXES];
 
-static void faceBounds(int p, const void* face, int size) {
-    int x0, y0, x1, y1;
-    if (sFaceBoxOf[p] == face) {
-        return;
+static int faceBounds(const void* face, int size) {
+    int x0, y0, x1, y1, n;
+    for (n = 0; n < FACE_BOXES && sFaceBoxOf[n] != NULL; n++) {
+        if (sFaceBoxOf[n] == face) {
+            return n;
+        }
     }
-    sFaceBoxOf[p] = face;
+    if (n == FACE_BOXES) {
+        n = FACE_BOXES - 1; /* (never: 8 partners and 13 Pixls) */
+    }
+    sFaceBoxOf[n] = face;
     if (!portPm64TexOpaqueBounds(face, size, size, size, &x0, &y0, &x1, &y1)) {
         x0 = y0 = 0;
         x1 = y1 = size - 1;
     }
-    sFaceBox[p][0] = x0;
-    sFaceBox[p][1] = y0;
-    sFaceBox[p][2] = x1 - x0 + 1;
-    sFaceBox[p][3] = y1 - y0 + 1;
-    printf("[pm64] story boss badge face %s: %d %d %dx%d of %d\n", portPm64PartnerName(p), x0, y0, x1 - x0 + 1,
-           y1 - y0 + 1, size);
+    sFaceBox[n][0] = x0;
+    sFaceBox[n][1] = y0;
+    sFaceBox[n][2] = x1 - x0 + 1;
+    sFaceBox[n][3] = y1 - y0 + 1;
+    printf("[pm64] story boss badge face %d: %d %d %dx%d of %d\n", n, x0, y0, x1 - x0 + 1, y1 - y0 + 1, size);
     fflush(stdout);
+    return n;
 }
 
-static void badgeDisp(CameraId camId, void* param) {
-    const int i = (int)(intptr_t)param;
-    const CameraEntry* cam = camGetPtr(camId);
-    int p, size = 0;
-    float fade, bob, d, k, r, h, u0 = 0.0f, v0 = 0.0f, u1 = 1.0f, v1 = 1.0f, head[3];
-    const void* face = NULL;
+/* the badge, its tail's tip at at (the field's units): face (size x size GX RGBA8), else the game's Star Piece
+ * (smaller); counted (the tests' record of the PM64 bosses' badges) or not */
+static void badgeDraw(const CameraEntry* cam, Vec at, const void* face, int size, float fade, int counted) {
+    float d, k, r, h, u0 = 0.0f, v0 = 0.0f, u1 = 1.0f, v1 = 1.0f;
     GXTexObj obj;
-    Vec at, v;
+    Vec v;
     Mtx m;
     u8 a;
-    if (i < 0 || i >= COUNT || cam == NULL || !inField() || (portPhotoOn() && portPhotoHideHud())) {
-        return;
-    }
-    p = badgePartner(&kBosses[i]);
-    if (p > 0) {
-        face = portPm64MenuFace(p, &size);
-        if (face == NULL) {
-            return;
-        }
-    } else if (!BADGE_STAR || p == 0) {
-        return;
-    }
-    fade = (float)sBadgeFade[i] / (float)BADGE_FADE;
-    fade = fade * fade * (3.0f - 2.0f * fade);
-    bob = sinf((float)sBadgeTick * 0.07f + (float)i * 1.3f) * 1.5f + 1.5f; /* (0..3: never down into the head) */
     /* in the camera's space: the badge's middle, pulled 30 toward the eye (the same size on the screen) */
-    /* over its head as drawn this frame (its sprite's visible top centre), the tail's tip just above it */
-    /* (its height only: over the NPC's own place, as its sprite stands centred on it) */
-    at = sBadgeAt[i];
-    if (portPm64FieldLookHead(i, head)) {
-        at.y = head[1];
-        if (kBosses[i].fight == 3) {
-            at.y -= 22.0f; /* (Tubba Blubba: his sprite's top is the tuft of hair over his head, not his head) */
-        }
-    }
-    at.y += BADGE_R * 1.42f - 2.0f + bob;
     PSMTXMultVec((MtxPtr)cam->view, &at, &v);
     d = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
     if (d < 40.0f) {
@@ -1274,18 +1381,18 @@ static void badgeDisp(CameraId camId, void* param) {
     k = (d - 30.0f) / d;
     PSMTXTrans(m, v.x * k, v.y * k, v.z * k);
     GXLoadPosMtxImm(m, GX_PNMTX0);
-    r = BADGE_R * k * (p > 0 ? 1.0f : 0.7f) * (0.85f + 0.15f * fade);
+    r = BADGE_R * k * (face != NULL ? 1.0f : 0.7f) * (0.85f + 0.15f * fade);
     a = (u8)(255.0f * fade);
     /* the game's emote bubble, its tail down to the head */
     badgeBubble(r, a);
     /* the face, its visible pixels centred and filling 80% of the bubble's body, or the game's Star Piece */
     if (face != NULL) {
+        const int b = faceBounds(face, size);
         float span;
         GXInitTexObj(&obj, (void*)face, (u16)size, (u16)size, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
-        faceBounds(p, face, size);
-        span = (float)(sFaceBox[p][2] > sFaceBox[p][3] ? sFaceBox[p][2] : sFaceBox[p][3]);
-        u0 = ((float)sFaceBox[p][0] + (float)sFaceBox[p][2] * 0.5f - span * 0.5f) / (float)size;
-        v0 = ((float)sFaceBox[p][1] + (float)sFaceBox[p][3] * 0.5f - span * 0.5f) / (float)size;
+        span = (float)(sFaceBox[b][2] > sFaceBox[b][3] ? sFaceBox[b][2] : sFaceBox[b][3]);
+        u0 = ((float)sFaceBox[b][0] + (float)sFaceBox[b][2] * 0.5f - span * 0.5f) / (float)size;
+        v0 = ((float)sFaceBox[b][1] + (float)sFaceBox[b][3] * 0.5f - span * 0.5f) / (float)size;
         u1 = u0 + span / (float)size;
         v1 = v0 + span / (float)size;
         h = r * 0.74f * 0.8f;
@@ -1296,7 +1403,7 @@ static void badgeDisp(CameraId camId, void* param) {
     GXInitTexObjLOD(&obj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
     GXLoadTexObj(&obj, GX_TEXMAP0);
     badgeState(1);
-    if (!portInterpInBetween()) {
+    if (counted && !portInterpInBetween()) {
         sBadgesDrawn++; /* (the game's own frames: a frame drawn between them draws the same badges) */
     }
     GXBegin(GX_QUADS, GX_VTXFMT0, 4);
@@ -1312,6 +1419,59 @@ static void badgeDisp(CameraId camId, void* param) {
     GXPosition3f32(-h, -h, 0.15f);
     GXColor4u8(0xFF, 0xFF, 0xFF, a);
     GXTexCoord2f32(u0, v1);
+}
+
+static void badgeDisp(CameraId camId, void* param) {
+    const int i = (int)(intptr_t)param;
+    const CameraEntry* cam = camGetPtr(camId);
+    int p, size = 0;
+    float fade, bob, head[3];
+    const void* face = NULL;
+    Vec at;
+    if (i < 0 || i >= COUNT || cam == NULL || !inField() || (portPhotoOn() && portPhotoHideHud())) {
+        return;
+    }
+    p = badgePartner(&kBosses[i]);
+    if (p > 0) {
+        face = portPm64MenuFace(p, &size);
+        if (face == NULL) {
+            return;
+        }
+    } else if (!BADGE_STAR || p == 0) {
+        return;
+    }
+    fade = (float)sBadgeFade[i] / (float)BADGE_FADE;
+    fade = fade * fade * (3.0f - 2.0f * fade);
+    bob = sinf((float)sBadgeTick * 0.07f + (float)i * 1.3f) * 1.5f + 1.5f; /* (0..3: never down into the head) */
+    /* over its head as drawn this frame (its sprite's visible top centre), the tail's tip just above it */
+    /* (its height only: over the NPC's own place, as its sprite stands centred on it) */
+    at = sBadgeAt[i];
+    if (portPm64FieldLookHead(i, head)) {
+        at.y = head[1];
+        if (kBosses[i].fight == 3) {
+            at.y -= 22.0f; /* (Tubba Blubba: his sprite's top is the tuft of hair over his head, not his head) */
+        }
+    }
+    at.y += BADGE_R * 1.42f - 2.0f + bob;
+    badgeDraw(cam, at, face, size, fade, 1);
+}
+
+void portBossBadgeDraw(int camId, const float headTop[3], const void* face, int size, float fade, float bob) {
+    const CameraEntry* cam = camGetPtr((CameraId)camId);
+    Vec at;
+    if (cam == NULL || face == NULL || size <= 0 || !inField() || (portPhotoOn() && portPhotoHideHud())) {
+        return;
+    }
+    fade = fade < 0.0f ? 0.0f : fade > 1.0f ? 1.0f : fade;
+    fade = fade * fade * (3.0f - 2.0f * fade);
+    at.x = headTop[0];
+    at.y = headTop[1] + BADGE_R * 1.42f - 2.0f + bob;
+    at.z = headTop[2];
+    badgeDraw(cam, at, face, size, fade, 0);
+}
+
+int portBossBadgesShown(void) {
+    return badgesShown();
 }
 
 /* each field frame, after the bosses' own: each one's badge comes, goes and is queued to draw */
@@ -1360,15 +1520,21 @@ static void badgesFrame(void) {
 
 /* Goombella's Tattle of a story boss: while it frees a partner, the line saying so (npc_tattles_aurora.c's
  * "pc_pm64_free<fight>"); else the NPC's own (none: her line for one she can't place) */
+static const char* (*sTattleNext)(const char* name); /* (the hook set before this one: it goes on to it) */
+
 static const char* bossTattle(const char* name) {
     static char sTag[24];
     int i;
     if (strncmp(name, "pc_pm64_sb", 10) != 0) {
-        return NULL;
+        return sTattleNext != NULL ? sTattleNext(name) : NULL;
     }
     for (i = 0; i < COUNT; i++) {
-        if (strcmp(name, npcName(i)) == 0 && badgePartner(&kBosses[i]) > 0) {
-            snprintf(sTag, sizeof(sTag), "pc_pm64_free%d", kBosses[i].fight);
+        if (strcmp(name, npcName(i)) == 0) {
+            if (badgePartner(&kBosses[i]) > 0) {
+                snprintf(sTag, sizeof(sTag), "pc_pm64_free%d", kBosses[i].fight);
+            } else {
+                snprintf(sTag, sizeof(sTag), "pc_pm64_boss%d", kBosses[i].fight);
+            }
             return sTag;
         }
     }
@@ -1387,9 +1553,9 @@ static void frameHook(void) {
         sFighting = -1; /* (its script gone with no end: a Game Over, the title) */
     }
     if (!inField()) {
+        sChoosing = -1;
         for (i = 0; i < COUNT; i++) {
             sAsked[i] = 0;
-            sArmed[i] = 0;
             sBadgeFade[i] = 0;
         }
         sCalm = 0;
@@ -1406,7 +1572,6 @@ static void frameHook(void) {
         NpcEntry* npc = npcNameToPtr_NoAssert(npcName(i));
         if (strcmp(gp->currentMapName, b->map) != 0) {
             sAsked[i] = 0;
-            sArmed[i] = 0;
             sPlChecked[i] = 0;
             gPortPm64FieldLooks[i].pose = -1;
             continue;
@@ -1423,7 +1588,6 @@ static void frameHook(void) {
             }
             gPortPm64FieldLooks[i].pose = npc->poseId;
             npc->flags &= ~(NPC_FLAG_HIDDEN | NPC_FLAG_NO_SHADOW);
-            bumps(i, npc);
             placementCheck(i, npc);
             continue;
         }
@@ -1435,16 +1599,24 @@ static void frameHook(void) {
         }
         if (!sAsked[i] && !seqCheckSeq()) {
             sAsked[i] = 1;
-            sArmed[i] = 0; /* (Mario may stand beside it as it comes: back from its fight) */
             spawn(i);
         }
     }
     badgesFrame();
 }
 
+/* the Koopa Bros.' choice (Paper Cut's own words) */
+static const PortPgText kTexts[] = {
+    {"pc_pm64_kb_ask", "Koopa Bros., ready to strike a pose! Which of our fights is it this time?<o>", 1},
+    {"pc_pm64_kb_rows", "Our fortress|Bowser's Castle|Not now", 2},
+};
+
 void portPm64StoryInit(void) {
     (void)storyOn(); /* (its setting declared) */
+    portPgAddTexts(kTexts, (int)(sizeof(kTexts) / sizeof(kTexts[0])));
+    sTattleNext = gPortTattleTagHook;
     gPortTattleTagHook = bossTattle;
+    portWhoSpeaksAddNamer(speakerName);
     portModHostAddHook(1, kSlot_marioStMain, (void*)frameHook);
     portModHostAddHook(0, kSlot_marioStMain, (void*)preHook);
 }

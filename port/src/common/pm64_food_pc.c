@@ -30,6 +30,8 @@
  * Only with a ROM linked and "pm64_recipes" on; online only when every player has the ROM. */
 #include "port/file_pc.h"
 #include "port/file_write.h"
+#include "port/record_file.h"
+#include "port/replay.h"
 #include "port/battlex.h"
 #include "port/pm64.h"
 #include "port/pm64_media.h"
@@ -220,7 +222,7 @@ int portPm64FoodActive(void) {
     if (sOn == NULL) {
         sOn = portSettingsDeclare("pm64_recipes", 0, 0, 1);
     }
-    return *sOn != 0 && portPm64Linked() != PM64_NONE && (!portStateSyncLinked() || portPm64PartnersActive());
+    return sOn != NULL && *sOn != 0 && portPm64Linked() != PM64_NONE && (!portStateSyncOn() || portPm64PartnersActive());
 }
 
 int portPm64FoodCount(void) {
@@ -538,32 +540,38 @@ static void cookedSave(void) {
             fprintf(f, "%s\n", kFood[i].english);
         }
     }
-    portFileWriteClose(f, sCookedPath);
+    portRecordWriteClose(f, sCookedPath, 0); /* (with its backup: port/record_file.h) */
 }
 
 void portPm64FoodFileLoaded(void) {
     char line[64];
     FILE* f;
-    int sameName = 0;
     sCooked = 0;
     sCookedPath[0] = '\0';
     if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
         return;
     }
+    if (portReplayPlaying()) {
+        return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
+    }
     snprintf(sCookedName, sizeof(sCookedName), "%.16s", (const char*)gp->playerName);
     snprintf(sCookedPath, sizeof(sCookedPath), "%s/Recipes/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
              (int)gp->lastSlot + 1);
-    if (swByteGet(GSW_STORY_PROGRESS) == 0 || (f = portFopen(sCookedPath, "r")) == NULL) {
-        return; /* a new game: a book of its own */
+    if (swByteGet(GSW_STORY_PROGRESS) == 0) {
+        portRecordSetAside(sCookedPath, "recipes"); /* a new game: a book of its own, the old one set aside */
+        return;
+    }
+    /* (whatever the name in it: a file's record is never started over, port/record_file.h) */
+    if ((f = portRecordOpen(sCookedPath, sCookedName, "recipes", NULL, 0)) == NULL) {
+        return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
         int i;
         line[strcspn(line, "\r\n")] = '\0';
         if (strncmp(line, "name=", 5) == 0) {
-            sameName = strcmp(line + 5, sCookedName) == 0;
             continue;
         }
-        for (i = 0; sameName && i < FOODS; i++) {
+        for (i = 0; i < FOODS; i++) {
             if (strcmp(line, kFood[i].english) == 0) {
                 sCooked |= 1u << i;
             }

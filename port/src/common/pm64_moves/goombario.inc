@@ -335,6 +335,8 @@ static EVT_BEGIN(sGoombarioNiceHomeEvt)
     CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, 0, 0)
     CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
+    /* (the Stylish: a press at the first hop's top) */
+    PM64_STYLISH_ARM(5, 10)
     CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 20)
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(6), -1)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 7, -1)
@@ -350,6 +352,7 @@ static EVT_BEGIN(sGoombarioNiceHomeEvt)
     CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
     WAIT_FRAMES(PM64_FRAMES(2))
+    PM64_STYLISH_GET
     RETURN
 EVT_END()
 
