@@ -75,6 +75,9 @@ Mario mit einem Druck als sein Bruder oder seine Rivalen, alle Farben zufällig 
 Fire Mario
 Feuer-Mario
 
+Ice Mario
+Ice Mario
+
 Random
 Zufällig
 

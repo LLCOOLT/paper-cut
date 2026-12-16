@@ -75,6 +75,9 @@ Mario come suo fratello o i suoi rivali con un tocco, tutti i colori a caso o qu
 Fire Mario
 Mario di fuoco
 
+Ice Mario
+Ice Mario
+
 Random
 A caso
 
