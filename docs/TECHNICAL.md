@@ -392,6 +392,7 @@ Environment switches (all optional):
 | `AURORA_D3D_COMPILER=fxc` | Aurora on Windows: Direct3D 12 shaders compiled with FXC (the older compiler) instead of DXC, for an older driver that draws wrongly with DXC's shaders; `TTYD_GPU=d3d11` tries Direct3D 11 |
 | `AURORA_FAIL_BACKEND=d3d12[,vulkan,...]` | Aurora, tests: that graphics API's start reports a device-creation failure, as a driver in a bad state makes Dawn report one; it is passed over and the next API in the order starts (Direct3D 12, Vulkan, Direct3D 11 on Windows) |
 | `AURORA_BLOCKING_BUDGET_MS=N` | Aurora: how long a frame waits in all for pipelines it blocks on (`no_pop_in`) before building the rest in the background (1000; 0 no limit, the default with `TTYD_FAST`) |
+| `AURORA_EVEN_PACING=0` | Aurora: no even frame delivery (patch 0129): each frame is presented as soon as it is encoded, as before, instead of a frame that is ready early waiting for its slot, one frame interval after the present before it |
 | `TTYD_WINDOW_POS=x,y` | Aurora window position (off-screen for unattended runs) |
 | `TTYD_OFFSCREEN=1` | Aurora on a desktop, tests: the window is never shown, raised or focused (created hidden; on Windows no taskbar button), the game runs and draws as usual and every capture works, the sound goes to no device; message boxes, pickers and opened links are left out and logged (`[offscreen] ... not shown`). Not on Wayland, where a hidden window gets no surface ([TESTING.md](TESTING.md)) |
 | `TTYD_USER_DIR` | the user folder elsewhere: memory cards (both backends), Aurora's settings |
