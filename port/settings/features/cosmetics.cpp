@@ -3456,6 +3456,7 @@ constexpr Preset kLuigiPresets[] = {{"Original", "Original", "Original"},
                                     {"Wario", "Wario yellow", "Waluigi purple"},
                                     {"Waluigi", "Waluigi purple", "Black"},
                                     {"Fire Luigi", "White", "Luigi green"},
+                                    {"Ice Luigi", "Sky blue", "Luigi green"},
                                     {"Mr. L", "Black", "Custom (the colour picker)", kMrLTeal},
                                     // (the last, as Mario's: only with the Gold Medal)
                                     {"Gold Luigi", "Gold", "Gold"}};
@@ -3465,6 +3466,7 @@ constexpr Preset kLuigiPresetsNoMrL[] = {{"Original", "Original", "Original"},
                                          {"Wario", "Wario yellow", "Waluigi purple"},
                                          {"Waluigi", "Waluigi purple", "Black"},
                                          {"Fire Luigi", "White", "Luigi green"},
+                                         {"Ice Luigi", "Sky blue", "Luigi green"},
                                          {"Gold Luigi", "Gold", "Gold"}};
 struct Looks {
   const Preset* presets;
