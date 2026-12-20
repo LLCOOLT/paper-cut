@@ -75,6 +75,9 @@ Mario como o irmão ou os rivais dele com um toque, todas as cores ao acaso ou d
 Fire Mario
 Mario de fogo
 
+Ice Mario
+Ice Mario
+
 Random
 Aleatório
 

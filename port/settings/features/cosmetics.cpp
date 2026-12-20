@@ -3054,6 +3054,7 @@ constexpr Preset kPresets[] = {{"Original", "Original", "Original"},
                                {"Wario", "Wario yellow", "Waluigi purple"},
                                {"Waluigi", "Waluigi purple", "Black"},
                                {"Fire Mario", "White", "Red"},
+                               {"Ice Mario", "Sky blue", "Red"},
                                // the Gold Medal's (postgame_extra.h): listed once the file has it
                                {"Gold Mario", "Gold", "Gold"}};
 constexpr int kPresetCount = int(sizeof(kPresets) / sizeof(kPresets[0]));

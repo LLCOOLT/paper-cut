@@ -73,6 +73,9 @@ Mario jako jego brat lub rywale jednym naciśnięciem, każdy kolor losowo lub z
 Fire Mario
 Fire Mario
 
+Ice Mario
+Ice Mario
+
 Random
 Losowo
 

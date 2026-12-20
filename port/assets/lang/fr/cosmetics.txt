@@ -75,6 +75,9 @@ Mario en son frère ou en ses rivaux d'une pression, toutes les couleurs au hasa
 Fire Mario
 Mario de feu
 
+Ice Mario
+Ice Mario
+
 Random
 Au hasard
 
