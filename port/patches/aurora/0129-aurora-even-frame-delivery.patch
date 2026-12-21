@@ -1,0 +1,123 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nesdeq <129054196+nesdeq@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 22:55:55 +0000
+Subject: [PATCH] aurora: even frame delivery (a present ready early waits for
+ its slot)
+
+The game ends its frames at an even pace, but each is presented on the
+render worker once it is encoded and submitted, which takes a different
+time each frame. At 60 frames a second on a 120 Hz screen the present
+calls came 16.7 ms apart at the median but 17.4-18.3 ms at p90, so some
+frames were up for 3 refreshes and the next for 1.
+
+aurora_set_present_interval(ns) gives the frames' intended distance
+(0: off, as before). With it, the present call of a frame that is ready
+before its slot waits, before the surface's lock, until one interval
+less a small leak (1/128) after the present before it. A late frame
+goes out at once, and none waits longer than one interval.
+
+AURORA_EVEN_PACING=0 turns it off.
+---
+ include/aurora/aurora.h |  2 ++
+ lib/aurora.cpp          | 49 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 51 insertions(+)
+
+diff --git a/include/aurora/aurora.h b/include/aurora/aurora.h
+index acbeb64..e0405f7 100644
+--- a/include/aurora/aurora.h
++++ b/include/aurora/aurora.h
+@@ -152,6 +152,8 @@ void aurora_shutdown();
+ const AuroraEvent* aurora_update();
+ bool aurora_begin_frame();
+ void aurora_end_frame();
++/* Even frame delivery: the intended distance between presents in ns (0: off, frames go out when ready) */
++void aurora_set_present_interval(long long ns);
+ 
+ void aurora_set_log_level(AuroraLogLevel level);
+ void aurora_set_pause_on_focus_lost(bool value);
+diff --git a/lib/aurora.cpp b/lib/aurora.cpp
+index 3e39aba..93e2e8c 100644
+--- a/lib/aurora.cpp
++++ b/lib/aurora.cpp
+@@ -35,8 +35,12 @@
+ #include <SDL3/SDL_timer.h>
+ #include <fmt/format.h>
+ #include <algorithm>
++#include <atomic>
++#include <chrono>
++#include <cstdint>
+ #include <cstdio>
+ #include <cstdlib>
++#include <thread>
+ #include <vector>
+ #include <magic_enum.hpp>
+ 
+@@ -380,6 +384,47 @@ bool begin_frame() noexcept {
+   return true;
+ }
+ 
++// Even frame delivery. The game ends its frames at an even pace, but each is presented here, on the render worker,
++// once it is encoded and submitted, which takes a different time each frame: at half the display's rate (60 frames
++// a second on a 120 Hz screen) some frames were then up for 3 refreshes and the next for 1.
++// With an interval given (aurora_set_present_interval: the frames' intended distance; 0: off), the present call of
++// a frame that is ready before its slot waits for it; a late frame goes out at once. A slot is the present before
++// plus the interval less a small leak (1/128 of it), so the frames that take longest anchor the schedule and one
++// pushed late by a slow frame comes back; no frame waits longer than one interval, and a wake-up more than 1/8
++// interval late starts the count from its own time. (The schedule of Wind Waker HD's native port, EvenSchedule,
++// with its constants.) AURORA_EVEN_PACING=0 turns it off.
++namespace even_pacing {
++std::atomic<int64_t> g_intervalNs{0};
++
++// on the presenting thread, right before the present call
++void hold() {
++  using Clock = std::chrono::steady_clock;
++  static const bool on = [] {
++    const char* v = std::getenv("AURORA_EVEN_PACING");
++    return v == nullptr || v[0] != '0';
++  }();
++  static Clock::time_point last;
++  static bool valid = false;
++  const std::chrono::nanoseconds interval{g_intervalNs.load(std::memory_order_relaxed)};
++  if (!on || interval.count() <= 0) {
++    valid = false;
++    return;
++  }
++  const auto ready = Clock::now();
++  auto due = ready;
++  if (valid) {
++    const auto slot = last + interval - interval / 128;
++    if (slot > ready && slot - ready <= interval) {
++      due = slot;
++      std::this_thread::sleep_until(due);
++    }
++  }
++  const auto now = Clock::now();
++  last = now - due > interval / 8 ? now : due;
++  valid = true;
++}
++} // namespace even_pacing
++
+ void end_frame() noexcept {
+   ZoneScoped;
+ #ifdef AURORA_ENABLE_GX
+@@ -627,6 +672,7 @@ void end_frame() noexcept {
+       const bool status = window::is_presentable();
+ #else
+       wgpu::ConvertibleStatus status = wgpu::Status::Error;
++      even_pacing::hold(); // (before the surface's lock: nothing else waits for it meanwhile)
+       {
+         window::SurfaceLock surfaceLock;
+         if (window::is_presentable() && !webgpu::surface_stale()) {
+@@ -705,6 +751,9 @@ void aurora_shutdown() { aurora::shutdown(); }
+ const AuroraEvent* aurora_update() { return aurora::update(); }
+ bool aurora_begin_frame() { return aurora::begin_frame(); }
+ void aurora_end_frame() { aurora::end_frame(); }
++extern "C" void aurora_set_present_interval(long long ns) {
++  aurora::even_pacing::g_intervalNs.store(ns, std::memory_order_relaxed);
++}
+ SDL_Window* aurora_get_window() { return aurora::window::get_sdl_window(); }
+ AuroraWindowSize aurora_get_window_size() {
+   return aurora::window::get_sdl_window() != nullptr ? aurora::window::get_window_size() : AuroraWindowSize{};
+-- 
+2.47.1
+

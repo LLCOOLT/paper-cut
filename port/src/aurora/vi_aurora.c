@@ -602,6 +602,28 @@ static void paceFrame(void) {
     sNextRetrace += FIELD_TICKS;
 }
 
+/* Even frame delivery (Aurora's even_pacing, aurora.cpp): the frames are ended at the game's even pace here, but
+ * presented on Aurora's render worker once each is encoded, which takes a different time each frame: at 60 frames a
+ * second on a 120 Hz screen some were shown for 3 refreshes and the next for 1. Aurora holds a frame that is ready
+ * early until one interval after the last one: the interval is the frames' own (the game's field, or the in-between
+ * frames' share of it). Off (0) where the frames aren't on the wall clock at that pace: $TTYD_FAST, lockstep,
+ * fast-forward and slow speed, battery saver, a paused window. */
+static void evenPacingInterval(void) {
+    static int sFast = -1;
+    long long ns = 0;
+    if (sFast < 0) {
+        sFast = getenv("TTYD_FAST") != NULL;
+    }
+    if (!sFast && !portLockstep() && !portSpeedActive() && portClockSpeed() <= 1 && portSpeedPercent() >= 100 &&
+        !portBatterySaving() && !sWindowPaused) {
+        const int rate = portInterpActive() ? portInterpRate() : portFieldRate();
+        if (rate > 0) {
+            ns = 1000000000LL / rate;
+        }
+    }
+    aurora_set_present_interval(ns);
+}
+
 static void endFrame(void) {
     portStereoCompose(); /* stereoscopic 3D: the two eyes into the frame, under what follows (stereo_aurora.c) */
     portDisplayFrame(); /* the display options, and the frame's timing */
@@ -626,6 +648,7 @@ static void endFrame(void) {
         portWorkerPipelinesPump();
         portRemakeTargetsTick();
     }
+    evenPacingInterval();
     aurora_end_frame();
     portGpuStartFrame(); /* the first frame drawn: the graphics API started (port/include/port/gpu_start.h) */
     catchUpMeasure();
