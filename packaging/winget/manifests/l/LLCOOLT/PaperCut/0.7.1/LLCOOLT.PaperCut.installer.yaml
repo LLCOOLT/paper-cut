@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: LLCOOLT.PaperCut
+PackageVersion: 0.7.1
+InstallerType: zip
+NestedInstallerType: portable
+ArchiveBinariesDependOnPath: true
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/LLCOOLT/paper-cut/releases/download/v0.7.1/papercut-0.7.1-windows-x64.zip
+  InstallerSha256: 46736F239B3399C195C1FD946323C7214A149601BBC105FFB309F10A9F1DE203
+  NestedInstallerFiles:
+  - RelativeFilePath: papercut-0.7.1-windows-x64\Paper Cut.exe
+    PortableCommandAlias: papercut
+- Architecture: arm64
+  InstallerUrl: https://github.com/LLCOOLT/paper-cut/releases/download/v0.7.1/papercut-0.7.1-windows-arm64.zip
+  InstallerSha256: 5514CF0D874BD5705C2D5629329F0027270C92666587E9E955C5107B3AB81FAD
+  NestedInstallerFiles:
+  - RelativeFilePath: papercut-0.7.1-windows-arm64\Paper Cut.exe
+    PortableCommandAlias: papercut
+ManifestType: installer
+ManifestVersion: 1.10.0

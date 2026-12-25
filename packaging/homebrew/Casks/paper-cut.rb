@@ -1,6 +1,6 @@
 cask "paper-cut" do
-  version "0.7.0"
-  sha256 "b8752297407d2e37cbe27da57f3dd4f2d8f96241e1b0fe3f7532c727a331ce1a"
+  version "0.7.1"
+  sha256 "4249474438573eb98c864024094a528c33e5dece2fbe1dfe11c2016bcfbc6079"
 
   url "https://github.com/LLCOOLT/paper-cut/releases/download/v#{version}/papercut-#{version}-macos-universal.zip"
   name "Paper Cut"
