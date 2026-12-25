@@ -83,11 +83,21 @@ static struct {
     /* the boss's own place (melee) */
     int nSelf;
     float selfX[SAMPLES], selfY[SAMPLES];
+    float half;      /* (half its drawn width) */
+    int away;        /* (it has been off every foe) */
+    unsigned downAt; /* (a PM64 sprite) the last frame to the hit its drawn body was down on a foe: over them, its
+                        lowest pixel at their head */
     /* the tell: its strike, its touch (read as boss_tells.h reads it), its guard; the camera through the strike */
     int strikeKind;
     unsigned strikeAt, touchAt, guardAt;
     const BattleUnit* guardTarget;
     BossStrike strike;
+    BossStrike body; /* (the same strike, read on past its touch) */
+    unsigned onAt;   /* the frame its body first came onto its target (a point that moved there in the strike) */
+    float floorY, leapY; /* its unit's height as the strike began, the most since */
+    int key;         /* the frame its strike's own animation lands on (its move's table), 0 not known */
+    float gap;       /* its front short of its target's side at the guard (under 0: past it) */
+    int guardAnim;   /* its animation at the guard */
     int camFrames, camBoth, camBoss, camOver;
 } S;
 
@@ -190,13 +200,13 @@ static void unitMiddle(const BattleUnit* u, float out[3]) {
     out[2] = u->position.z;
 }
 
-/* the n-th foe of the boss standing (Mario's side) */
+/* the n-th foe of the boss standing (Mario's side; never the battle's system unit, in the stage's middle) */
 static const BattleUnit* foe(int n) {
     int i;
     for (i = 0; _battleWorkPointer != NULL && i < BATTLE_UNIT_MAX; i++) {
         const BattleUnit* u = BattleGetUnitPtr(_battleWorkPointer, i);
-        if (u != NULL && u->alliance == 0 && u->currentHp > 0 && !(u->attributeFlags & UNIT_ATTR_INACTIVE) &&
-            n-- == 0) {
+        if (u != NULL && u->alliance == 0 && (int)u->currentKind >= UNIT_MARIO &&
+            u->currentHp > 0 && !(u->attributeFlags & UNIT_ATTR_INACTIVE) && n-- == 0) {
             return u;
         }
     }
@@ -299,6 +309,37 @@ static void travel(const float* xs, const float* ys, int n, float* from, float* 
     }
 }
 
+#define DOWN_NEAR 12.0f /* (its drawn foot this near a foe's head is down on it) */
+#define DOWN_OFF 5 /* (on them as it hits: the hit's mark is told 4 frames ahead) */
+#define TELL_OFF 3 /* (frames the touch and the guard may be apart) */
+
+#define KEY_FAR 20   /* (the guard and its strike's own key frame, however it touched) */
+#define KEY_OFF 5    /* (and the guard and the strike's own key frame) */
+#define TELL_GAP 16.0f /* (the most its front may be short of its target: the step a lunge's stand leaves) */
+
+/* a strike of the boss's own body, in time: a stomp's touch, or a lunge's body come onto its target, within TELL_OFF
+ * frames of the guard. One that never moves onto it, its run having brought it there (Mizzter Blizzard leans in,
+ * Kamek's broom): its front at its target at the guard, on its strike's own key frame. (The hit itself is on
+ * boss_tells.h's touch, read off a swing's end too, so that alone proves nothing: Brobot's came 20 frames before its
+ * head butt, Gooper Blooper's 21 before its tentacle) */
+static int strikeInTime(void) {
+    if (S.guardAt == 0) {
+        return 0;
+    }
+    if (S.strikeKind == BOSS_STRIKE_STOMP) {
+        return S.touchAt != 0 && abs((int)(S.guardAt - S.touchAt)) <= TELL_OFF;
+    }
+    {
+        const int off = S.key == 0 ? 0 : abs((int)(S.guardAt - S.strikeAt) - S.key);
+        if (S.onAt == 0) {
+            return S.gap <= TELL_GAP && off <= KEY_OFF;
+        }
+        /* (or it leans on them first and its blow lands on its key frame: Tower Power Pokey's falling tower) */
+        return (abs((int)(S.guardAt - S.onAt)) <= TELL_OFF && off <= KEY_FAR) ||
+               (S.key != 0 && S.onAt < S.guardAt && S.gap <= 0.0f && off <= KEY_OFF);
+    }
+}
+
 /* the tell's line ("[bosstell] ...", bossfx_check.h) */
 static void tellVerdict(void) {
     static const char* const kKind[] = {"?", "lunge", "stomp", "landing", "everyone", "throw", "cast"};
@@ -324,7 +365,19 @@ static void tellVerdict(void) {
             const int c = (int)(S.touchAt - S.strikeAt), d = g - c;
             printf("[bosstell] %s move %d: %s strike at 0, touch at %d, guard at %d (its window %d..%d): off %d "
                    "frames %s\n",
-                   S.boss, S.move, kind, c, g, g - 7, g, d, d >= -3 && d <= 3 ? "ok" : "FAIL");
+                   S.boss, S.move, kind, c, g, g - 7, g, d, (S.strikeKind == BOSS_STRIKE_LUNGE && S.strike.seen ? strikeInTime() : abs(d) <= TELL_OFF) ? "ok"
+                                                                                                              : "FAIL");
+        }
+        if ((S.strikeKind == BOSS_STRIKE_LUNGE || S.strikeKind == BOSS_STRIKE_STOMP) && S.strike.seen) {
+            const char* ok = strikeInTime() ? "ok" : "FAIL";
+            if (S.strikeKind == BOSS_STRIKE_LUNGE && S.onAt == 0) {
+                printf("[bosstell] %s move %d: its front %.0f short of its target at the guard, on frame %d of its "
+                       "strike (its own key frame %d) %s\n",
+                       S.boss, S.move, S.gap, g, S.key, ok);
+            } else if (S.strikeKind == BOSS_STRIKE_LUNGE) {
+                printf("[bosstell] %s move %d: its body on its target %d frames before the guard (its own key frame %d) %s\n",
+                       S.boss, S.move, (int)(S.guardAt - S.onAt), S.key, ok);
+            }
         }
     }
     if (S.camFrames > 0) {
@@ -406,7 +459,18 @@ static void verdict(void) {
             float f0, f1;
             const int melee = strchr(e->flags, 'T') == NULL;
             travel(melee ? S.selfX : S.sx, melee ? S.selfY : S.sy, melee ? S.nSelf : S.nSamples, &f0, &f1);
-            if (f0 > 0.35f || f1 < 0.65f) {
+            /* (a strike of its body: its middle stays back by its own reach, so its front on them as they're hit is
+               what counts; one out of time fails however far it went) */
+            const int read = melee && S.strike.seen;
+            if (read && !strikeInTime()) {
+                fa += (size_t)snprintf(fx + fa, sizeof(fx) - fa, "travel %.2f..%.2f, its strike out of time ", f0, f1);
+                fxOk = 0;
+            } else if (melee && f1 < 0.65f && f0 <= 0.35f && S.downAt != 0 && S.hitAt != 0 &&
+                       (int)(S.hitAt - S.downAt) <= DOWN_OFF) {
+                /* (a body as big as Huff N. Puff's: its middle stays far above who it lands on) */
+                fa += (size_t)snprintf(fx + fa, sizeof(fx) - fa, "travel %.2f..%.2f, down on its target as it hits ", f0,
+                               f1);
+            } else if (f0 > 0.35f || (f1 < 0.65f && !read)) {
                 fa += (size_t)snprintf(fx + fa, sizeof(fx) - fa, "travel %.2f..%.2f (%d samples) ", f0, f1,
                                        melee ? S.nSelf : S.nSamples);
                 fxOk = 0;
@@ -467,6 +531,39 @@ void portBossFxBegin(const char* game, const char* boss, int move, const BattleU
     S.on = 1;
 }
 
+/* its animation now */
+static int animNow(const BattleUnit* u) {
+    const AnimationPose* pose = u != NULL && u->parts != NULL && u->parts->poseId >= 0
+                                    ? animPoseGetAnimPosePtr(u->parts->poseId)
+                                    : NULL;
+    return pose != NULL ? pose->animId : -1;
+}
+
+/* how far its foremost drawn point at its target's height is short of that one's near side now */
+static float gapNow(const BattleUnit* self, const BattleUnit* t) {
+    static float j[TELLS_JOINTS][3];
+    float best = 999.0f;
+    int i, n;
+    if (self == NULL || t == NULL) {
+        return best;
+    }
+    n = portBossJoints(self, j, TELLS_JOINTS);
+    for (i = 0; i < n; i++) {
+        const float y = j[i][1] - t->position.y;
+        if (y >= -6.0f && y <= (float)t->height * t->sizeMultiplier + 10.0f) {
+            const float d = fabsf(j[i][0] - t->position.x) - (float)t->width * t->sizeMultiplier * 0.5f;
+            best = d < best ? d : best;
+        }
+    }
+    return best;
+}
+
+void portBossFxKey(const BattleUnit* self, int frames) {
+    if (S.on && self == S.self && S.guardAt == 0) {
+        S.key = frames;
+    }
+}
+
 void portBossFxTarget(const BattleUnit* target) {
     if (S.on && target != NULL && target->alliance == 0) {
         S.target = target;
@@ -485,6 +582,8 @@ void portBossFxStrike(const BattleUnit* self, int kind) {
     portBossTellsTrack(self);
     /* (a move on everyone: its first target, the front one) */
     portBossStrikeBegin(&S.strike, self, S.target != NULL ? S.target : foe(0), kind);
+    S.floorY = S.leapY = self->position.y;
+    portBossStrikeBegin(&S.body, self, S.target != NULL ? S.target : foe(0), kind);
 }
 
 void portBossFxSeen(const BattleUnit* self) {
@@ -499,6 +598,8 @@ void portBossFxGuard(const BattleUnit* self, const BattleUnit* target) {
         return;
     }
     S.guardAt = gp->retraceCount;
+    S.guardAnim = animNow(self);
+    S.gap = gapNow(self, target);
     S.guardTarget = target;
     if (target != NULL && target->alliance == 0 && S.target == NULL) {
         S.target = target;
@@ -542,8 +643,16 @@ static void tellTick(void) {
        knock-back into the boss) */
     if (S.touchAt == 0 && S.strikeKind >= BOSS_STRIKE_LUNGE && S.strikeKind <= BOSS_STRIKE_AREA &&
         gp->retraceCount > S.strikeAt && (S.guardAt == 0 || gp->retraceCount <= S.guardAt + 3u) &&
-        portBossStrikeContact(&S.strike, u, S.target != NULL ? S.target : foe(0))) {
+        portBossStrikeContact(&S.strike, u, S.target != NULL ? S.target : foe(0)) &&
+        (S.strikeKind != BOSS_STRIKE_LAND || S.leapY <= S.floorY + 20.0f)) {
         S.touchAt = gp->retraceCount;
+    }
+    if (S.strikeKind == BOSS_STRIKE_LAND) {
+        /* (a leap its unit makes: down as its unit is, not as its drawn points are nearly there) */
+        S.leapY = fmaxf(S.leapY, u->position.y);
+        if (S.touchAt == 0 && S.leapY > S.floorY + 20.0f && u->position.y <= S.floorY + 1.0f) {
+            S.touchAt = gp->retraceCount;
+        }
     }
     {
         /* ($TTYD_BOSSTELL_TRACE=1: its joints each frame of the strike, as the touch reads them) */
@@ -564,6 +673,17 @@ static void tellTick(void) {
                    S.strike.leadMax, S.strike.upMax, S.strike.highMax - S.strike.high0, u->position.x,
                    S.target != NULL ? S.target->position.x : 0.0f, S.target != NULL ? (int)S.target->width : 0,
                    S.target != NULL ? (int)S.target->height : 0, riser, ahead);
+        }
+    }
+    if (S.target != NULL && S.onAt == 0 && S.strikeKind == BOSS_STRIKE_LUNGE &&
+        (S.guardAt == 0 || gp->retraceCount <= S.guardAt + TELL_OFF || animNow(u) == S.guardAnim)) {
+        /* (its drawn points in its target's box that came there in the strike: a boss that only stands against its
+           target isn't on it, and a touch read off a swing's end, which the hit itself takes, isn't one either) */
+        portBossStrikeContact(&S.body, u, S.target);
+        if (S.body.arrived >= 3) {
+            /* (its touch is its body there: a swing's end read before it was only its wind-up drawing back. Past the
+               guard, still in its strike's animation: the blow after the hit) */
+            S.onAt = S.touchAt = gp->retraceCount;
         }
     }
     if (S.guardAt == 0 || gp->retraceCount <= S.guardAt) {
@@ -655,9 +775,27 @@ void portBossFxPm64Draw(const BattleUnit* u, int row, unsigned state, float heig
     a[0] = u->position.x - half, a[1] = u->position.y, a[2] = u->position.z;
     b[0] = u->position.x + half, b[1] = u->position.y, b[2] = u->position.z;
     c[0] = u->position.x, c[1] = u->position.y + height, c[2] = u->position.z;
+    S.half = half;
     if (portBossFxProject(a, sa) && portBossFxProject(b, sb) && portBossFxProject(c, sc)) {
         const int shown = !(u->attributeFlags & UNIT_ATTR_HIDDEN) && u->parts != NULL && u->parts->dispColor.a > 0;
         visSample(shown, fabsf(sb[0] - sa[0]), fabsf(sa[1] - sc[1]), u->parts == NULL ? "no part" : "alpha 0 or hidden");
+    }
+}
+
+void portBossFxPm64Lowest(const BattleUnit* u, float lo) {
+    const BattleUnit* t;
+    int k, down = 0;
+    if (!S.on || u != S.self || (S.hitAt != 0 && gp->retraceCount > S.hitAt)) {
+        return;
+    }
+    for (k = 0; !down && (t = foe(k)) != NULL; k++) {
+        const float top = t->position.y + (float)t->height * t->sizeMultiplier;
+        down = fabsf(t->position.x - u->position.x) <= S.half && lo <= top + DOWN_NEAR;
+    }
+    if (!down) {
+        S.away = 1;
+    } else if (S.away) {
+        S.downAt = gp->retraceCount;
     }
 }
 
@@ -665,6 +803,21 @@ void portBossFxTraveller(const BattleUnit* self, const float pos[3]) {
     if (S.on && self == S.self && (S.phases & 1)) {
         sample(S.sx, S.sy, &S.nSamples, pos);
     }
+}
+
+/* an effect of the table's has started and not lived its share yet (Huff N. Puff's heal starts once his last Tuff Puff
+ * is in: read on for it) */
+static int fxShort(void) {
+    const Expect* e = expectOf(S.game, S.boss, S.move);
+    int j;
+    for (j = 0; e != NULL && j < S.nTypes; j++) {
+        const size_t n = strlen(S.typeName[j]);
+        const char* p = strstr(e->types, S.typeName[j]);
+        if (p != NULL && p[n] == ':' && S.typeLife[j] < atoi(p + n + 1)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /* each battle frame: the model's pose (not a PM64 boss: its draw reports), the effects, the flights */
@@ -679,7 +832,7 @@ static void tick(void) {
         verdict();
         return;
     }
-    if (S.hitAt != 0 && (int)(gp->retraceCount - S.hitAt) > 40) {
+    if (S.hitAt != 0 && (int)(gp->retraceCount - S.hitAt) > (fxShort() ? 70 : 40)) {
         verdict();
         return;
     }

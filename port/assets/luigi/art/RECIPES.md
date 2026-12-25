@@ -321,8 +321,9 @@ the `*#luigi` texture set as the panel does; its drawn fallbacks are
 - **When it's made.** "Preparing graphics" (`portArtPrepare`, before the game
   starts) makes every image not already in `<user>/art_cache/<game id>/`. An
   image's cache key is its recipe file, its path, the disc's id and the
-  runner's version: edit a recipe and the next start makes it again. Making is
-  fast (the icons take a few ms).
+  runner's version: edit a recipe and the next start makes it again. Beside it
+  the `.key` file holds the kept picture's size and hash, so one a power cut
+  damaged is made again too. Making is fast (the icons take a few ms).
 - **When it can't be made** (a missing source, a bad line), the log says why
   (`art: PATH can't be made from this disc (line N: ...)`) and the image's
   `fallback` stands in, or the game's own picture where there is none.

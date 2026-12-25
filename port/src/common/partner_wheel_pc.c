@@ -5,6 +5,7 @@
  * portQuickSwapPoll), as it takes any partner switch. */
 #include "port/gameplus.h"
 #include "port/members.h"
+#include "port/rando_pool.h"
 #include "port/pm64.h"
 #include "port/spm.h"
 #include "port/superluigi.h"
@@ -195,7 +196,8 @@ static void stressCheck(const PouchData* pouch, int current) {
         stressFail("joined partners changed", sStressJoined, stressJoinedMask(pouch));
         sStressJoined = stressJoinedMask(pouch);
     }
-    if (current != 0 && !stressHere(pouch, current) && !portLuigiEngineCarried(current)) {
+    if (current != 0 && !stressHere(pouch, current) && !portLuigiEngineCarried(current) &&
+        !portRandoPoolCarried(current)) {
         /* (one of Luigi's partners may be out on a host who hasn't joined: superluigi.h, sec. 1.3a) */
         stressFail("partner out hasn't joined (or is away)", current, pouch->partyData[current].flags);
     }

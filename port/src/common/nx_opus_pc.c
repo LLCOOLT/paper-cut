@@ -40,6 +40,9 @@ struct NxOpus {
     OpusDecoder* dec[MAX_STREAMS];
     unsigned next;     /* the next packet to decode */
     unsigned discard;  /* samples still to throw away (pre-skip, a seek's pre-roll) */
+    unsigned end;      /* samples (pre-skip included) the stream ends at, 0 its packets' end (an Ogg's last granule) */
+    unsigned pos;      /* the next sample out, counted as end is */
+    float gain;        /* an Ogg Opus header's output gain, 1 none */
     float* pcm;        /* one stream's decoded packet */
     short* out;        /* the decoded packet, stereo */
     int have, at;      /* frames in out, the next */
@@ -127,7 +130,7 @@ static int indexPackets(NxOpus* o, unsigned start, unsigned end, char* why, size
             break; /* (padding at the chunk's end) */
         }
         n = packetSamples(o->file + at + 8, size);
-        if (n < 0) {
+        if (n < 0 || o->total > 0xF0000000u) {
             say(why, whySize, "an Opus packet in it can't be read");
             return 0;
         }
@@ -204,7 +207,7 @@ NxOpus* portNxOpusOpen(FILE* f, NxOpusInfo* info, char* why, size_t whySize) {
         freeAll(o);
         return NULL;
     }
-    if ((size_t)dataAt + 8 > o->fileSize || rd32le(o->file + dataAt) != NX_DATA) {
+    if (dataAt > o->fileSize - 8 || rd32le(o->file + dataAt) != NX_DATA) {
         say(why, whySize, "its data chunk is missing");
         freeAll(o);
         return NULL;
@@ -224,7 +227,7 @@ NxOpus* portNxOpusOpen(FILE* f, NxOpusInfo* info, char* why, size_t whySize) {
     info->rate = 48000;
     info->length = o->total - o->skip;
     info->packets = o->count;
-    if (context != 0 && (size_t)context + 0x18 <= o->fileSize && rd32le(o->file + context) == NX_CONTEXT &&
+    if (context != 0 && context <= o->fileSize - 0x18 && rd32le(o->file + context) == NX_CONTEXT &&
         o->file[context + 9] != 0) {
         const unsigned ls = rd32le(o->file + context + 0x10), le = rd32le(o->file + context + 0x14);
         if (le > ls && le <= info->length + o->skip) {
@@ -249,6 +252,91 @@ NxOpus* portNxOpusOpen(FILE* f, NxOpusInfo* info, char* why, size_t whySize) {
         return NULL;
     }
     o->discard = o->skip;
+    o->gain = 1.f;
+    return o;
+}
+
+NxOpus* portNxOpusFromPackets(unsigned char* data, size_t size, const unsigned* offsets, const unsigned* sizes,
+                              unsigned count, const NxOpusLayout* layout, NxOpusInfo* info, char* why,
+                              size_t whySize) {
+    NxOpus* o;
+    unsigned i, s;
+    int err;
+    say(why, whySize, "");
+    o = calloc(1, sizeof(NxOpus));
+    if (o == NULL) {
+        free(data);
+        say(why, whySize, "out of memory");
+        return NULL;
+    }
+    o->file = data;
+    o->fileSize = size;
+    o->channels = layout->channels;
+    o->streams = layout->streams;
+    o->coupled = layout->coupled;
+    o->skip = layout->skip;
+    if (o->channels < 1 || o->channels > 2 * MAX_STREAMS || o->streams < 1 || o->streams > MAX_STREAMS ||
+        o->coupled > o->streams || o->streams + o->coupled < o->channels) {
+        say(why, whySize, "its channel layout isn't one this reads");
+        freeAll(o);
+        return NULL;
+    }
+    memcpy(o->mapping, layout->mapping, (size_t)o->channels);
+    for (i = 0; i < (unsigned)o->channels; i++) {
+        if (o->mapping[i] != 255 && o->mapping[i] >= o->streams + o->coupled) {
+            say(why, whySize, "its channel layout isn't one this reads");
+            freeAll(o);
+            return NULL;
+        }
+    }
+    o->packets = count != 0 ? malloc(count * sizeof(Packet)) : NULL;
+    if (o->packets == NULL) {
+        say(why, whySize, count == 0 ? "it holds no Opus packets" : "out of memory");
+        freeAll(o);
+        return NULL;
+    }
+    for (i = 0; i < count; i++) {
+        int n;
+        if (sizes[i] == 0 || offsets[i] > size || sizes[i] > size - offsets[i] ||
+            (n = packetSamples(data + offsets[i], sizes[i])) < 0 || o->total > 0xF0000000u) {
+            say(why, whySize, "an Opus packet in it can't be read");
+            freeAll(o);
+            return NULL;
+        }
+        o->packets[o->count].offset = offsets[i];
+        o->packets[o->count].size = sizes[i];
+        o->packets[o->count].start = o->total;
+        o->count++;
+        o->total += (unsigned)n;
+    }
+    if (o->skip >= o->total) {
+        o->skip = 0;
+    }
+    if (layout->end > o->skip && layout->end < o->total) {
+        o->end = layout->end; /* (the last page's granule: the encoder's padding past the music cut off) */
+    }
+    memset(info, 0, sizeof(*info));
+    info->channels = o->channels;
+    info->rate = 48000;
+    info->length = (o->end != 0 ? o->end : o->total) - o->skip;
+    info->packets = o->count;
+    for (s = 0; s < (unsigned)o->streams; s++) {
+        o->dec[s] = opus_decoder_create(48000, s < (unsigned)o->coupled ? 2 : 1, &err);
+        if (o->dec[s] == NULL) {
+            say(why, whySize, "the Opus decoder couldn't start");
+            freeAll(o);
+            return NULL;
+        }
+    }
+    o->pcm = malloc(sizeof(float) * MAX_FRAME * 2);
+    o->out = malloc(sizeof(short) * MAX_FRAME * 2);
+    if (o->pcm == NULL || o->out == NULL) {
+        say(why, whySize, "out of memory");
+        freeAll(o);
+        return NULL;
+    }
+    o->discard = o->skip;
+    o->gain = layout->gain > 0.f ? layout->gain : 1.f;
     return o;
 }
 
@@ -300,7 +388,7 @@ static int decodeNext(NxOpus* o) {
             }
             if (stream == s) {
                 for (i = 0; i < n && i < got; i++) {
-                    o->out[i * 2 + c] = clip(o->pcm[i * chans + sub]);
+                    o->out[i * 2 + c] = clip(o->pcm[i * chans + sub] * o->gain);
                 }
                 filled[c] = 1;
             }
@@ -320,10 +408,12 @@ static int decodeNext(NxOpus* o) {
     }
     o->have = n;
     o->at = 0;
+    o->pos = p->start;
     if (o->discard > 0) {
         const unsigned drop = o->discard < (unsigned)n ? o->discard : (unsigned)n;
         o->at = (int)drop;
         o->discard -= drop;
+        o->pos += drop;
     }
     return 1;
 }
@@ -339,8 +429,15 @@ int portNxOpusRead(NxOpus* o, short* out, int frames) {
         if (n > frames - done) {
             n = frames - done;
         }
+        if (o->end != 0 && o->pos + (unsigned)n > o->end) {
+            n = o->pos < o->end ? (int)(o->end - o->pos) : 0;
+            if (n == 0) {
+                break; /* (the stream's own end) */
+            }
+        }
         memcpy(out + done * 2, o->out + o->at * 2, sizeof(short) * (size_t)n * 2);
         o->at += n;
+        o->pos += (unsigned)n;
         done += n;
     }
     return done;
@@ -349,7 +446,7 @@ int portNxOpusRead(NxOpus* o, short* out, int frames) {
 int portNxOpusSeek(NxOpus* o, unsigned frame) {
     const unsigned target = frame + o->skip;
     unsigned lo = 0, hi = o->count, from, s;
-    if (target >= o->total) {
+    if (target >= (o->end != 0 ? o->end : o->total)) {
         return 0;
     }
     while (hi - lo > 1) { /* the packet holding target */

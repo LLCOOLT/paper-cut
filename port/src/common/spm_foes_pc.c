@@ -948,6 +948,18 @@ int portSpmFoesTattleModel(int kind, const char** model, const char** anim) {
     return *anim != NULL;
 }
 
+int portSpmFoeLogModel(int i, const char** model, const char** anim, float* tall, float* wide) {
+    const Model* m = i >= 0 && i < FOES && portSpmLinked() ? modelMade(&kFoes[i], 1) : NULL;
+    if (m == NULL) {
+        return 0;
+    }
+    *model = m->as;
+    *anim = mapAnim(&kFoes[i], m, "S_1");
+    *tall = m->tall;
+    *wide = m->wide;
+    return *anim != NULL;
+}
+
 int portSpmFoesDrawnLately(const char* english) {
     int i;
     for (i = 0; i < FOES && english != NULL; i++) {

@@ -552,7 +552,7 @@ static EVT_BEGIN(sSpinyFlipEvt)
     CALL(btlevtcmd_AcSetParamAll, LW(3), LW(4), PM64_FRAMES(80), LW(0), EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR)
     CALL(btlevtcmd_AcSetFlag, 0)
     CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 8, 1, 0)
-    BEGIN_SIBLING_EVENT
+    BEGIN_SIBLING_EVENT_GET_ID(LW(13))
         LOOP(45)
             CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 1, 0, 0)
             WAIT_FRAMES(PM64_FRAMES(1))
@@ -562,7 +562,7 @@ static EVT_BEGIN(sSpinyFlipEvt)
         CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
     END_SIBLING_EVENT
     WAIT_FRAMES(20) /* (TTYD's sight sliding in) */
-    BEGIN_SIBLING_EVENT
+    BEGIN_SIBLING_EVENT_GET_ID(LW(14))
         WAIT_FRAMES(PM64_FRAMES(20))
         CALL(lakilesterAnim, BTL_UNIT_SELF, 16)
         WAIT_FRAMES(PM64_FRAMES(30))
@@ -571,6 +571,9 @@ static EVT_BEGIN(sSpinyFlipEvt)
     CALL(btlevtcmd_StartAC, 1)
     CALL(btlevtcmd_ResultAC)
     CALL(btlevtcmd_StopAC)
+    /* (an aim over early, confused: the shaking and the straining end with it, not after the throw) */
+    DELETE_EVENT(LW(13))
+    DELETE_EVENT(LW(14))
     CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
     /* the throw */
     CALL(lakilesterAnim, BTL_UNIT_SELF, 18)

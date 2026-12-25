@@ -23,6 +23,7 @@
 #include <string.h>
 #include "port/gameplus.h"
 #include "port/luigi.h"
+#include "port/mario_lead.h"
 #include "mario/mario.h"
 #include "mario/mariost.h"
 
@@ -78,7 +79,7 @@ static int marioJumpHere(const MarioWork* mario) {
 }
 
 int portLuigiHighJump(void) {
-    return portLuigiOn() && portGameplus("luigi_high_jump") != 0;
+    return portMarioLeadMoves(PORT_MARIO_LEAD_HIGH_JUMP, portLuigiOn() && portGameplus("luigi_high_jump") != 0);
 }
 
 void portLuigiJumpStart(void) {

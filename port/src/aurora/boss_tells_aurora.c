@@ -19,7 +19,12 @@
 #include <string.h>
 
 #define TELL_GAP 0.0f /* (a lunge's stand: its front at the target's side, so a strike that barely moves still lands) */
-#define TOUCH_MORE 2 /* (points newly in the target's box that make a touch) */
+#define TOUCH_MORE 3 /* (points in the target's box, come there in the strike, that make a touch) */
+/* (a strike's first frames, its start read again on each: the pose before it (the wind-up's) still in what was last
+   drawn, its points jumped as the strike's own first frame came in. Read on the strike's first call, Gooper
+   Blooper's Tentacle Slap "touched" on frame 2, its tentacle still up, the hit before the slap: a playtest,
+   2026-12-20, "the hit lands, then the attack animation plays") */
+#define SETTLE 3
 #define STALE 1.0e9f  /* (a group's place not evaluated since the last read) */
 
 static const AnimationPose* poseOf(const BattleUnit* u) {
@@ -97,6 +102,15 @@ static struct {
     const BattleUnit* unit;
     float at[2];
 } sHead = {NULL, {0}, 0, 0.0f, -1, NULL, {0.0f, 0.0f}};
+
+/* its mouth (portBossMouthName): a group of its model's, its place read with the rest */
+static struct {
+    const BattleUnit* unit;
+    const AnimationPose* pose;
+    int group;
+    unsigned frame; /* read on */
+    float at[3];
+} sMouth = {NULL, NULL, -1, 0, {0.0f, 0.0f, 0.0f}};
 
 #define PER_SHAPE 8 /* (vertices read of each drawn shape: spread over it) */
 
@@ -186,10 +200,55 @@ static void fetch(const BattleUnit* self) {
     }
     if ((pose->flags & ANIM_POSE_FLAG_WORLD_POSITIONS) && pose->worldPositions != NULL && *pose->worldPositions != NULL) {
         Vec* p = *pose->worldPositions;
+        if (sMouth.unit == self && sMouth.pose == pose && sMouth.group >= 0 && sMouth.group < pose->numWorldPositions &&
+            p[sMouth.group].x != STALE) {
+            sMouth.at[0] = p[sMouth.group].x, sMouth.at[1] = p[sMouth.group].y, sMouth.at[2] = p[sMouth.group].z;
+            sMouth.frame = gp->retraceCount;
+        }
         for (i = 0; i < pose->numWorldPositions; i++) {
             p[i].x = STALE;
         }
     }
+}
+
+void portBossMouthName(const BattleUnit* self, const char* name) {
+    const AnimationPose* pose = poseOf(self);
+    const AnimationPoseData* d = pose != NULL ? animPoseGetAnimBaseDataPtr(self->parts->poseId) : NULL;
+    int g;
+    sMouth.unit = NULL;
+    sMouth.group = -1;
+    if (d == NULL || d->groups == NULL || name == NULL) {
+        return;
+    }
+    for (g = 0; g < d->groupCount && strcmp(d->groups[g].name, name) != 0; g++) {
+    }
+    if (g < d->groupCount) {
+        sMouth.unit = self;
+        sMouth.pose = pose;
+        sMouth.group = g;
+        sMouth.frame = 0;
+        portBossTellsTrack(self);
+    }
+    printf("[bosslook] its mouth: %s (group %d)\n", name, sMouth.group);
+    fflush(stdout);
+}
+
+int portBossMouth(const BattleUnit* self, float out[3]) {
+    int i;
+    if (self == NULL || sMouth.unit != self || sMouth.pose != poseOf(self)) {
+        return 0;
+    }
+    fetch(self);
+    if (sMouth.frame == 0 || gp->retraceCount - sMouth.frame > 8u) {
+        return 0; /* (not drawn lately) */
+    }
+    out[0] = sMouth.at[0], out[1] = sMouth.at[1], out[2] = self->position.z + 8.0f;
+    for (i = 0; i < sJ.n; i++) {
+        if (sJ.ok[i] && sJ.p[i][2] + 6.0f > out[2]) {
+            out[2] = sJ.p[i][2] + 6.0f; /* (in front of all of it: the mouth's own depth is inside its head) */
+        }
+    }
+    return 1;
 }
 
 int portBossJoints(const BattleUnit* self, float (*out)[3], int max) {
@@ -240,6 +299,29 @@ static int touching(const BattleUnit* self, const BattleUnit* target) {
     for (i = 0; i < sJ.n; i++) {
         if (sJ.ok[i] && fabsf(sJ.p[i][0] - target->position.x) <= halfW && sJ.p[i][1] >= target->position.y - 4.0f &&
             sJ.p[i][1] <= top) {
+            n++;
+        }
+    }
+    return n;
+}
+
+/* how many of its points are inside target's box now that have come MOVED or more since the strike's start (their own
+ * places then): what strikes, not a body that was against the target already as it began and sways there (Gooper
+ * Blooper's, 35 of its points in the box before its tentacle came down; Tower Power Pokey's base, its tower still
+ * upright). A body pushed further in (Megasparkle Goomba's Royal Charge, against its target from its run) counts */
+#define MOVED 12.0f
+static int arrived(const BossStrike* s, const BattleUnit* target) {
+    float halfW, top, bottom;
+    int i, n = 0;
+    if (target == NULL) {
+        return 0;
+    }
+    halfW = (float)target->width * target->sizeMultiplier * 0.5f + 6.0f;
+    bottom = target->position.y - 4.0f;
+    top = target->position.y + (float)target->height * target->sizeMultiplier + 8.0f;
+    for (i = 0; i < sJ.n; i++) {
+        if (sJ.ok[i] && s->had[i] && fabsf(sJ.p[i][0] - target->position.x) <= halfW && sJ.p[i][1] >= bottom &&
+            sJ.p[i][1] <= top && fabsf(sJ.p[i][0] - s->x0[i]) + fabsf(sJ.p[i][1] - s->y0[i]) >= MOVED) {
             n++;
         }
     }
@@ -309,12 +391,12 @@ static void firstRead(BossStrike* s, const BattleUnit* self, const BattleUnit* t
 }
 
 void portBossStrikeBegin(BossStrike* s, const BattleUnit* self, const BattleUnit* target, int kind) {
-    float low = 0.0f, high = 0.0f, lead = 0.0f;
     int i;
     s->kind = kind;
     s->frames = 0;
     s->seen = 0;
     s->touching0 = 0;
+    s->touching = s->arrived = s->points = 0;
     s->leadMin = s->leadMax = 0.0f;
     s->upMax = 0.0f;
     s->above = 0;
@@ -322,9 +404,7 @@ void portBossStrikeBegin(BossStrike* s, const BattleUnit* self, const BattleUnit
     for (i = 0; i < TELLS_JOINTS; i++) {
         s->had[i] = 0;
     }
-    if (self != NULL && portBossJointsNow(self, s->dir, &low, &high, &lead) > 0) {
-        firstRead(s, self, target, lead, high);
-    }
+    /* (its start read once the strike's own frames are drawn: portBossStrikeContact's first SETTLE frames) */
 }
 
 int portBossStrikeContact(BossStrike* s, const BattleUnit* self, const BattleUnit* target) {
@@ -334,8 +414,13 @@ int portBossStrikeContact(BossStrike* s, const BattleUnit* self, const BattleUni
     if (self == NULL || portBossJointsNow(self, s->dir, &low, &high, &lead) == 0) {
         return 0;
     }
-    if (!s->seen) {
-        firstRead(s, self, target, lead, high); /* (its first frame read: the strike counts from here) */
+    if (!s->seen || s->frames <= SETTLE) {
+        /* (its start read again each of its first frames: the strike counts from the last of them) */
+        int i;
+        for (i = 0; i < TELLS_JOINTS; i++) {
+            s->had[i] = 0;
+        }
+        firstRead(s, self, target, lead, high);
         s->leadMin = s->leadMax = 0.0f;
         return 0;
     }
@@ -357,13 +442,17 @@ int portBossStrikeContact(BossStrike* s, const BattleUnit* self, const BattleUni
     }
     landed = !rising && ((s->upMax >= near + 10.0f && up <= near) ||
                          (s->highMax - s->high0 >= near + 10.0f && high - s->high0 <= near && high < s->highMax - 10.0f));
-    /* the touch: more of it pushed into the target's box than the least there since it began (one that stands
-       with its front against the target, as a lunge's stand puts it, touches as its strike goes in) */
-    in = touching(self, target);
-    if (in < s->touching0) {
-        s->touching0 = in;
+    /* the touch: points in the target's box that have moved there (one that stands with its front against the
+       target, as a lunge's stand puts it, touches as its strike goes in). Counted as how many were in the box against
+       the fewest there since it began, Tower Power Pokey's base swaying against its target "touched" on frame 7 of a
+       Spike Slam whose tower comes down at 68 */
+    s->touching = touching(self, target);
+    s->points = sJ.n;
+    if (s->touching < s->touching0) {
+        s->touching0 = s->touching;
     }
-    in = in >= s->touching0 + TOUCH_MORE;
+    s->arrived = arrived(s, target);
+    in = s->arrived >= TOUCH_MORE;
     switch (s->kind) {
         case BOSS_STRIKE_STOMP:
         case BOSS_STRIKE_LAND:

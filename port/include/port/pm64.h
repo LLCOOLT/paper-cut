@@ -435,8 +435,9 @@ int portPm64FaceEnter(void);
 void portPm64FaceLeave(void);
 /* Puts pm64Partner in its host's place (0 with party: the TTYD partner back). */
 void portPm64PartnerWear(int party, int pm64Partner);
-/* Which have joined: each with its host (its TTYD counterpart), once the
- * setting is on and the host has joined. */
+/* With Mario now, to be listed and picked: port/members.h's portMemberAvailable
+ * of him; with nothing lent by a mode also one whose joining the next free
+ * moment marks (his host joined, his boss beaten). */
 int portPm64PartnerAvailable(int pm64Partner);
 /* Each field frame (portPm64FieldFrame): the ones whose host has joined since
  * marked joined (GSW 2011, Bow 2019), and told once Mario is free; the overlay
@@ -547,8 +548,8 @@ int portPm64ShapeTex(const void* pose, int shapeId, int texCount, const void* bo
 int portPm64DecodeTexture(const void* src, int fmt, int w, int h, unsigned char* out);
 /* (boxTex: the shape's own texture as animdrv.c's animBoxTexOf finds it, a PortBoxTex, for the poses' recolour) */
 int portPm64PoseRowAt(int pm64Partner, int i, int* battle, int* row);
-/* Ms. Mowz's slot (party 7) held by Watt alone: she joined there (after chapter 4, her boss beaten) with Ms. Mowz
- * herself not recruited. The slot is marked joined in the pouch while the PM64 partners are on, always wearing
+/* Ms. Mowz's slot (party 7) held by Watt alone: she joined there (after chapter 4, or her boss beaten:
+ * portPm64WattTime) with Ms. Mowz herself not recruited. The slot is marked joined in the pouch while the PM64 partners are on, always wearing
  * Watt; she isn't on the wheel, and the partner counts and the open world's checks leave her out (partyChkJoin(7)
  * stays true: the game's party switch and menus go by it, for her). Her own
  * recruitment (partyJoin 7: her quest, the open world's item) ends it: then both are there, as for any host.
@@ -629,6 +630,8 @@ const char* portPm64FieldTattleAs(int look, const char* npc, const char* tag);
  * 0 none: Goombella's Tattle of him (pm64_npcs_aurora.c) and Goombario's (above) */
 int portPm64PartnerOfNpc(const char* name);
 int portPm64Swimming(void);
+/* a way in that sets Mario down on the water: here is this room's shore for Sushie (1 if she carries him) */
+int portPm64ShoreHere(void);
 /* mot_jump.c: a jump off Sushie's back, higher (to reach the shore from the water) */
 void portPm64SwimJump(void);
 struct HitEntry;
@@ -671,19 +674,22 @@ void portPm64WornGet(unsigned char out[8]);
 void portPm64WornSet(const unsigned char in[8]);
 
 /* Partner p's joining was told on this file (GSW 2011 bit p, Bow GSW 2019
- * bit 0; 2011 bit 0: all, from 0.5.0's first builds), and its telling. */
+ * bit 0; 2011 bit 0: all, from 0.5.0's first builds), and its telling. About
+ * the file's story, never who is with Mario now (portPm64PartnerAvailable): a
+ * mode's lend isn't asked. */
 int portPm64PartnerMet(int pm64Partner);
 void portPm64PartnerSetMet(int pm64Partner);
-/* The PM64 message language for the game's own (portPm64MessageText's lang:
- * the European release's text language where a PAL ROM has it, else 0). */
+/* The PM64 message language to read the ROM's names and lines in (portPm64MessageText's lang):
+ * portPm64TextLanguage's, else 0, the ROM's English, for what has no words of Paper Cut's own (a partner's name,
+ * a boss's or an enemy's). */
 int portPm64GameLanguage(void);
 /* The PM64 message language that is the game's own text language, -1 none (a Japanese game, an Italian one, or
- * German, French or Spanish without a European ROM): the ROM's text stands in for the game's only then (the
- * battle's move texts, the Party tab, Goombario's Tattle); otherwise the game's own stays. */
+ * German, French or Spanish without a European ROM): the ROM's text is used only then; otherwise the partners'
+ * battle and Party tab texts are Paper Cut's own, translated (port/pm64_text.h), never their hosts'. */
 int portPm64TextLanguage(void);
 /* The Start menu's Party tab (win_party.c) with a PM64 partner out on host: the message tag of his own
- * description from the ROM (PM64's partner menu text, laid out as the game's help), NULL for the game's own
- * (none on host, the ROM's text not in the game's language, or no mods). The moves' names, descriptions and FP
+ * description (the ROM's partner menu text or Paper Cut's own words, port/pm64_text.h, laid out as the game's help),
+ * NULL for the game's own (none on host, or no mods). The moves' names, descriptions and FP
  * costs need nothing: they're the host weapons' own, which the battle's mapping already makes PM64's. */
 const char* portPm64PartyHelp(int host);
 /* the same for a PM64 partner by its own id (1..), the one on the Party tab's page whoever is worn in its place */
@@ -694,7 +700,8 @@ const char* portPm64BattleHelpFor(int pm64);
 /* --- battle: the hosts' moves that stand for PM64 moves */
 
 /* How many (host move, PM64 move) pairs there are; pair which's PM64 name
- * and battle description from the ROM (0 without text in the game's language: portPm64TextLanguage); the host
+ * and battle description, the ROM's or Paper Cut's own (port/pm64_text.h; 0: Goombario's Tattle, which keeps
+ * Goombella's words without the ROM's); the host
  * weapon's name or description message tag (may be NULL); whether its PM64
  * partner is the one out on its host now. */
 int portPm64MoveCountMapped(void);
@@ -723,10 +730,12 @@ struct BattleWeapon;
 /* battle_damage.c BattleCheckDamage: target Superguarded a hit (the TTYD look's PB_SGUARD, pm64_partner_pc.c) */
 void portPm64Superguarded(const struct BattleUnit* target);
 int portPm64ShockingBody(struct BattleUnit* attacker, struct BattleUnit* target, const struct BattleWeapon* weapon);
-/* battle_event_cmd.c btlevtcmd_CheckDamage / CommandCheckDamage, when the hit ended the attacker's event (a
- * counter): a PM64 move's leftovers (its forced row, held effects and damage, offset, turn, size, fade) undone,
- * since its own end never runs. */
+/* partner_move_cut_pc.c, when a hit ends attacker's own move (a counter, or anything else that hurts it in the
+ * middle): a PM64 move's leftovers of its own (its forced row, held effects and damage) let go, since its own end
+ * never runs. */
 void portPm64MoveCut(struct BattleUnit* attacker);
+/* the PM64 battle row a move has unit's sprite on, -1 none (tests) */
+int portPm64UnitRow(const struct BattleUnit* unit);
 /* unit_party_chuchurina.c: Tease's weapon as it's made (Mega Shock's). */
 struct BattleWeapon;
 void portPm64MadowaseWeapon(struct BattleWeapon* weapon);
@@ -736,6 +745,10 @@ void portPm64UnitsInit(void);
 int portPm64MemberMoves(int p, int rank, struct BattleWeapon** out, const char** names, int max);
 const char* portPm64PartnerNameGame(int p);
 int portPm64BossOf(int p);
+/* Watt's time in Ms. Mowz's slot (her host's place: the stand-in, pm64_partner_pc.c): chapter 4 over (222), or,
+ * with "Won from their bosses", General Guy beaten once he stands in Glitzville (172 on), outside chapter 4's
+ * stolen-party stretch (Doopliss's Trading Places to Back to Normal, 201-211) */
+int portPm64WattTime(void);
 
 /* --- online (port/include/port/statesync.h): "pm64" in the hello's mods list
  * when this game has the partners ("" when not); every player needs the same.

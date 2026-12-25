@@ -5,6 +5,7 @@
 #include "port/hook_list.h"
 #include "port/mod_host.h"
 #include "port/pm64.h"
+#include "port/pm64_text.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "port/versions.h"
@@ -18,13 +19,13 @@
 #include <stdio.h>
 #include <string.h>
 
-/* the host moves of the partners out now as PM64's (the ROM's text), the
- * rest the game's own; set again when that changes */
+/* the moves' names and explanations under their own tags (the ROM's text or ours: port/pm64_text.h), set again when
+ * they may read otherwise */
 static void moveTexts(void) {
     static unsigned sSig = ~0u;
-    static char sName[64][48], sDesc[64][160];
+    static char sName[64][96], sDesc[64][400];
     const int n = portPm64MoveCountMapped();
-    unsigned sig = (portPm64Generation() * 8u + (unsigned)(portPm64TextLanguage() + 1)) * 0x9E3779B1u;
+    const unsigned sig = portPm64WordsKey();
     int i;
     if (sig == sSig) {
         return;

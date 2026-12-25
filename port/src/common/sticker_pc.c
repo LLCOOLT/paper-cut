@@ -9,6 +9,7 @@
  * but an enemy's sticker is a pose in the game's pose pool and heap. None in
  * replays (the file is this player's alone). Not in the save-state section: a
  * save state loaded doesn't take stickers back off. */
+#include "port/file_in_play.h"
 #include "port/file_pc.h"
 #include "port/statesync.h"
 #include <math.h>
@@ -220,7 +221,7 @@ static void save(void) {
         fprintf(f, "stick %s %d %d %.2f %.2f %.2f %.1f %d\n", s->map, s->kind, s->id, s->x, s->y, s->z, s->yaw,
                 s->inside);
     }
-    portRecordWriteClose(f, sPath, 0); /* (with its backup: port/record_file.h) */
+    portRecordWriteClose(f, sPath, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
 }
 
 void portStickersFileLoaded(void) {
@@ -237,6 +238,9 @@ void portStickersFileLoaded(void) {
     }
     snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
     filePath(sPath, sizeof(sPath), portPracticeUserDir(), (int)gp->lastSlot + 1);
+    if (portFileNewGame()) {
+        portRecordSetAside(sPath, "stickers"); /* (an older game's in the slot, erased or begun over: not this one's) */
+    }
     /* (whatever the name in it: a file's record is never started over, port/record_file.h) */
     f = portRecordOpen(sPath, sName, "stickers", NULL, 0);
     if (f == NULL) {
@@ -267,6 +271,10 @@ void portStickersFileLoaded(void) {
 
 static int seen(int item) {
     return item >= 0 && item < BADGE_MAX && (sSeen[item / 8] & (1 << (item % 8)));
+}
+
+int portStickerItemSeen(int item) {
+    return sPath[0] != '\0' && item > 0 && seen(item);
 }
 
 int portStickerUnlocked(int i) {
@@ -543,7 +551,7 @@ static void stuckDisp(CameraId camId, void* param) {
 void portStickersFrame(void) {
     static unsigned sLastNote;
     int i;
-    if (gp == NULL || sPath[0] == '\0' || seqGetSeq() != SEQ_GAME || portStateSyncCopyHeld()) {
+    if (gp == NULL || sPath[0] == '\0' || seqGetSeq() != SEQ_GAME || !portFileInPlay() || portStateSyncCopyHeld()) {
         return; /* (a co-op guest in the host's world: the badges had and rooms are the host's, not this file's) */
     }
     /* In replays none (the stickers are this player's own file, and an enemy's is

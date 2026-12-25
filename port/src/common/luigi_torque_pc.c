@@ -26,11 +26,29 @@
  *                      Torque's next turn, a foe that lands on Luigi from
  *                      above meets the spikes instead (the game's top-spike
  *                      counter on Luigi's body); at Ultra, Luigi's Defense +1
+ *   Shell Drop   5 FP  (Ultra rank) his Ultra move, below
  * His poses (docs/LUIGI_ANIMS.md): F_1/F_2 Tune-up, F_3 tuck / F_4 braced shell
  * (field shell), A_1A-C Shell Slide, A_2A-D Wrench Work (D: one hard turn, each
  * press), A_3A-C Spike Guard (brace, braced, the jab; tools/port/friend_motions/torque.py),
  * O_1 appeal, and the partners' standard set. A pose the pack hasn't yet plays
- * the nearest one it has (ownPose). */
+ * the nearest one it has (ownPose).
+ *
+ * Shell Drop, the design (a fourth move at Ultra, as TTYD's partners have):
+ *   What   a Buzzy Beetle's own trick, the drop off the ceiling, done as a mechanic who has thought it through. 5 FP,
+ *          from Ultra rank (the menu and the party menu's fourth row). One foe, on the ground or in the air (not on
+ *          the ceiling): a winged foe is knocked to the ground and a shelled one flipped; his shell takes a spiky
+ *          or fiery top unhurt (a Buzzy's shell: top spikes and fire resisted).
+ *   AC     the game's timed press, the jump's (TimingA, SetupAC 1): A just as he hits. None of his other three is a
+ *          timed press (Shell Slide 3 stick hold, Wrench Work 10 button row, Spike Guard 11 the wide window).
+ *   Effect 6 damage on a good press, 3 on a miss. Why pick it: his only hit on a flying or spiky foe and his
+ *          heaviest single blow (Shell Slide is 2-3 along the ground); a Koops can't do it, the drop is a Buzzy's.
+ *   Look   the spring (A_4A, new: a deep crouch held a beat, then he launches, head snapping in, feet tucking
+ *          up), straight up out of the picture; the camera on the foe, he drops out of the rafters tucked and
+ *          spinning (A_1B, the shell's own turn) with the falling Buzzy's whistle, a thud and dust and a shake (harder
+ *          on a good press), bounces back toward his side, each hop lower, pops out (A_1C) and on a good press
+ *          twirls his wrench (A_2C). Every pose is a clip of his own parts (tools/port/friend_motions/torque.py):
+ *          nothing scales, shakes or tilts the whole of him. */
+#include "port/ui_kit.h" /* PORT_SFX_REFUSED */
 #include "port/superluigi.h"
 #include "port/superluigi_evt.h"
 #include "port/mod_host.h"
@@ -69,6 +87,7 @@
 #include "mario/mariost.h"
 #include "party.h"
 #include "system.h"
+#include "unit/party/unit_party_christine.h"
 #include "unit/party/unit_party_nokotarou.h"
 #include <dolphin/gx.h>
 #include <dolphin/pad.h>
@@ -128,9 +147,9 @@ static PoseTableEntry kGuardPoses[] = {
     {BTL_POSE_ZERO_GRAVITY, "J_1B"}, {49, "J_1A"}, {BTL_POSE_DEFEND, "G_1"}, {BTL_POSE_STAY_DEFAULT, "A_3B"},
 };
 
-static BattleWeapon sSlide, sWrench, sSpike, sFirst;
-/* the party menu's rows, in rank order (Spike Guard from Super); a NULL ends them: he has three moves, not four */
-static BattleWeapon* sWaza[4] = {&sSlide, &sWrench, &sSpike, NULL};
+static BattleWeapon sSlide, sWrench, sSpike, sDrop, sFirst;
+/* the party menu's rows, in rank order (Spike Guard from Super, Shell Drop from Ultra) */
+static BattleWeapon* sWaza[4] = {&sSlide, &sWrench, &sSpike, &sDrop};
 static BattleUnitKind sKind;
 static BattleUnitKindPart sParts[1];
 static BattleDataEntry sData[12];
@@ -283,6 +302,9 @@ static void makeMenu(BattleCommand* command, s32* count) {
     addMove(command, count, &sWrench);
     if (pouchGetPtr()->partyData[SLOT].attackLevel >= 1) { /* Super rank, as the party menu lists it */
         addMove(command, count, &sSpike);
+    }
+    if (pouchGetPtr()->partyData[SLOT].attackLevel >= 2) { /* Ultra */
+        addMove(command, count, &sDrop);
     }
 }
 
@@ -693,6 +715,145 @@ static EVT_BEGIN(tq_spike_evt)
     RETURN
 EVT_END()
 
+/* the log's line for Shell Drop (in: the pre-check, 1 a hit; the command's result word) */
+static USER_FUNC(tq_drop_log) {
+    const s32 hit = evtGetValue(event, event->args[0]), ac = evtGetValue(event, event->args[1]);
+    (void)isFirstCall;
+    printf("[torque] Shell Drop: %s, the command %s\n", hit == 1 ? "lands on the foe" : "the foe dodges",
+           (ac & 2) ? "right" : "missed");
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+
+/* Shell Drop (Ultra; the design is at the top of the file): a spring straight up and out of sight, then down out of
+ * the rafters onto the foe, tucked and spinning, as a Buzzy Beetle drops off a ceiling; A just as he hits */
+static EVT_BEGIN(tq_drop_evt)
+    CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
+    IF_INT_EQUAL(LW(3), -1)
+        GOTO(99)
+    END_IF
+    CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(12))
+    CALL(btlevtcmd_WeaponAftereffect, LW(12))
+    CALL(btlevtcmd_AttackDeclare, BTL_UNIT_SELF, LW(3), LW(4))
+    CALL(btlevtcmd_WaitGuardMove)
+    CALL(btlevtcmd_CommandPayWeaponCost, BTL_UNIT_SELF)
+    CALL(btlevtcmd_RunDataEventChild, BTL_UNIT_SELF, 7)
+    CALL(evt_btl_camera_set_mode, 0, 11)
+    CALL(evt_btl_camera_set_homing_unitparts, 0, BTL_UNIT_SELF, 1, LW(3), LW(4))
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 2)
+    CALL(evt_btl_camera_set_zoom, 0, 250)
+    /* the command: the game's timed press (the jump's), A just as he hits */
+    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(5))
+    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(5))
+    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 1, 1, 0)
+    CALL(btlevtcmd_CalculateFaceDirection, BTL_UNIT_SELF, -1, LW(3), LW(4), 16, LW(15))
+    CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
+    /* the spring (A_4A): a deep crouch, held a beat, then he launches, head in and feet tucking up */
+    CALL(tq_pose, STRING("A_4A"), STRING("J_1A"))
+    WAIT_FRAMES(9)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_MET_JUMP1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    /* straight up and out of the top of the picture (a jump in place: its top is far off screen); the camera
+       stays on the stage and lets him go (following him up showed the black over the set) */
+    CALL(evt_btl_camera_set_mode, 0, 0)
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
+    CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, FLOAT(0.7f))
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    BEGIN_SIBLING_EVENT_GET_ID(LW(15))
+        CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 64, -1)
+    END_SIBLING_EVENT
+    WAIT_FRAMES(8)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_MET_SHELL1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    WAIT_FRAMES(20)
+    DELETE_EVENT(LW(15))
+    /* gone; the camera on the foe, and he's over it in the rafters, tucked and spinning (A_1B) */
+    CALL(evt_btl_camera_set_mode, 0, 7)
+    CALL(evt_btl_camera_set_homing_unit, 0, LW(3), BTL_UNIT_NONE)
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 2)
+    CALL(evt_btl_camera_set_zoom, 0, 300)
+    CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_GetStageSize, EVT_NULLPTR, LW(8), EVT_NULLPTR)
+    CALL(btlevtcmd_SetPos, BTL_UNIT_SELF, LW(0), LW(8), LW(2))
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_1B"))
+    WAIT_FRAMES(18)
+    /* down he comes, whistling (the falling Buzzy's own sound) */
+    CALL(btlevtcmd_CommandPreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_LAST_HIT, LW(6))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_MET_FALL1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_StartAC, 1)
+    CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, FLOAT(0.6f))
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 22, -1)
+    CALL(btlevtcmd_ResultAC)
+    CALL(btlevtcmd_GetResultAC, LW(7))
+    CALL(btlevtcmd_StopAC)
+    CALL(tq_drop_log, LW(6), LW(7))
+    IF_INT_NOT_EQUAL(LW(6), 1)
+        IF_INT_EQUAL(LW(6), 3)
+            CALL(btlevtcmd_StartAvoid, LW(3), 38)
+        END_IF
+        IF_INT_EQUAL(LW(6), 6)
+            CALL(btlevtcmd_StartAvoid, LW(3), 39)
+        END_IF
+        IF_INT_EQUAL(LW(6), 2)
+            CALL(btlevtcmd_StartAvoid, LW(3), 40)
+        END_IF
+        SET_VALUE(LW(7), 0)
+        GOTO(90)
+    END_IF
+    /* the hit: a thud, the dust thrown off it, the stage shaken (harder on a good press) */
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_MET_LANDING1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    CALL(evt_eff, 0, STRING("kemuri_test"), 5, LW(0), LW(1), LW(2), FLOAT(1.2f), 0, 0, 0, 0, 0, 0, 0)
+    IF_BITS_SET(LW(7), 2)
+        CALL(evt_btl_camera_shake_h, 0, 6, 0, 12, 13)
+        CALL(btlevtcmd_CommandCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
+        CALL(btlevtcmd_GetResultPrizeLv, LW(3), 0, LW(6))
+        CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
+    ELSE
+        CALL(evt_btl_camera_shake_h, 0, 3, 0, 8, 13)
+        CALL(btlevtcmd_CommandCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_LAST_HIT, LW(5))
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
+    END_IF
+    LABEL(90)
+    /* he bounces off back toward his side, still spinning, each hop lower, down to the floor */
+    CALL(evt_btl_camera_set_mode, 0, 0)
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 2)
+    CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, FLOAT(0.7f))
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, EVT_NULLPTR, LW(1), EVT_NULLPTR)
+    CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 40)
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 22, -1)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_MET_LANDING1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, FLOAT(0.6f))
+    CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 18)
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 12, -1)
+    CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 8)
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 8, -1)
+    /* out of the shell (A_1C, its own hop) and, on a good press, a twirl of the wrench (A_2C) */
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_1C"))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_PARTY_BATTLE_JUMP1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    WAIT_FRAMES(20)
+    IF_BITS_SET(LW(7), 2)
+        CALL(tq_pose, STRING("A_2C"), STRING("A_2B"))
+        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_PEACH_MACHINE_SWITCH1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+        WAIT_FRAMES(36)
+    ELSE
+        CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_STAY)
+        WAIT_FRAMES(10)
+    END_IF
+    CALL(evt_audience_ap_recovery)
+    CALL(btlevtcmd_InviteApInfoReport)
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(4.0f))
+    CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_RUN)
+    CALL_CHILD(portSlFriendGoHome) /* (turned toward home: the caller sets his speed and pose) */
+    LABEL(99)
+    CALL(btlevtcmd_ResetFaceDirection, BTL_UNIT_SELF)
+    CALL_CHILD(btldefaultevt_SuitoruBadgeEffect)
+    CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
+    RETURN
+EVT_END()
+
 /* data tags: switched in (4), victory (64), revived (67) */
 static EVT_BEGIN(tq_spawn_evt)
     CALL(btlevtcmd_AnimeChangePoseFromTable, BTL_UNIT_PARTNER, 1)
@@ -807,9 +968,10 @@ static BattleUnitKind* torqueUnit(void) {
     /* his command is the hammer's lights (SetupAC 3), not Shell Toss's gauge: its help said "the gauge" (achelp MISMATCH) */
     sSlide.acHelpMsg = "msg_ac_hammer";
     sSlide.baseFpCost = 0;
+    /* (Koops's Shell Toss at the same rank, 1/2, 2/3, 3/5: 2/2/3 left him behind from Super on) */
     sSlide.hpDamageWork[0] = 1, sSlide.hpDamageWork[1] = 2;
-    sSlide.hpDamageWork[2] = 1, sSlide.hpDamageWork[3] = 2; /* he joins at rank 1: the plan's base */
-    sSlide.hpDamageWork[4] = 2, sSlide.hpDamageWork[5] = 3;
+    sSlide.hpDamageWork[2] = 2, sSlide.hpDamageWork[3] = 3;
+    sSlide.hpDamageWork[4] = 3, sSlide.hpDamageWork[5] = 5;
     sSlide.special |= SPECIAL_FLIPS_SHELLED | (sSlidePierce ? SPECIAL_PIERCES_DEFENSE : 0);
     sSlide.attackEvtScript = tq_slide_evt;
     /* Wrench Work: Luigi only */
@@ -828,6 +990,23 @@ static BattleUnitKind* torqueUnit(void) {
     /* his command is a press in time (SetupAC 11), not the Shell Shield's swing: his own help line */
     sSpike.acHelpMsg = "sl_tq_spike_ac";
     sSpike.attackEvtScript = tq_spike_evt;
+    /* Shell Drop (Ultra): 5 FP, one foe on the ground or in the air (Headbonk's reach, spiky foes too): 3/6 (the
+       rank's own pair: he has it only at Ultra); grounds a winged foe, flips a shelled one; his shell shrugs off a
+       spiky or fiery top */
+    sDrop = partyWeapon_ChristineNormalAttack;
+    sDrop.name = "sl_tq_drop";
+    sDrop.description = "sl_tq_drop_h";
+    sDrop.acHelpMsg = "sl_tq_drop_ac";
+    sDrop.icon = partyWeapon_NokotarouTsuranukiKoura.icon;
+    sDrop.baseFpCost = 5;
+    sDrop.hpDamageFn = weaponGetPowerFromPartyAttackLv;
+    memset(sDrop.hpDamageWork, 0, sizeof(sDrop.hpDamageWork));
+    sDrop.hpDamageWork[0] = 3, sDrop.hpDamageWork[1] = 6;
+    sDrop.hpDamageWork[2] = 3, sDrop.hpDamageWork[3] = 6;
+    sDrop.hpDamageWork[4] = 3, sDrop.hpDamageWork[5] = 6;
+    sDrop.targetPropertyFlags = TARGET_PROP_NO_CEILING | TARGET_PROP_START_OPPOSING_SIDE;
+    sDrop.counterResistFlags |= COUNTER_RESIST_TOP_SPIKY | COUNTER_RESIST_FIERY;
+    sDrop.attackEvtScript = tq_drop_evt;
     makeFirst();
 
     sParts[0] = unitdata_Party_Nokotarou.parts[0];
@@ -1005,7 +1184,7 @@ static EVT_BEGIN(tune_evt)
         CALL(evt_snd_sfxon, STRING("SFX_PEACH_MACHINE_SWITCH1"), 0)
         WAIT_MS(600)
         CALL(evt_party_set_pose, 0, STRING("S_1"))
-        CALL(evt_snd_sfxon, STRING("SFX_SYS_MENU_NG1"), 0) /* (nothing to fix: no word, a partner talks only to Tattle) */
+        CALL(evt_snd_sfxon, PTR(PORT_SFX_REFUSED), 0) /* (nothing to fix: no word, a partner talks only to Tattle) */
         CALL(evt_sl_ability_done)
         RETURN
     END_IF
@@ -1184,12 +1363,16 @@ static const char* const kText[] = {
     "sl_tq_wrench_h", "Tunes Mario up with his wrench.\nPress the buttons shown for HP.",
     "sl_tq_spike", "Spike Guard",
     "sl_tq_spike_h", "Bristles over Mario: a foe that\nlands on him meets the spikes.",
-    "sl_tq_spike_ac", "Press <icon PAD_A 0.6 -20 34 -10> when Torque's\nshell glints!",
+    "sl_tq_spike_ac", "Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!",
+    "sl_tq_drop", "Shell Drop",
+    "sl_tq_drop_h", "Drops out of the rafters onto\none foe. Flyers and spikes too.",
+    "sl_tq_drop_ac", "Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!",
     "sl_tq_tuneup_help", "<system>\n<col 0000ffff>Tune-up</col>: stand by a broken\nmachine and press <icon PAD_X_ON 0.5 -20 35 -10>. Torque gets\nunder it with his wrench.\n<k>\n<p>\nTap <icon PAD_A 0.6 -20 34 -10> to keep him working\nuntil the gauge fills. A machine\nyou've fixed stays fixed.\n<k>",
     NULL,
 };
 
-/* the rank each sWaza row comes at, as makeMenu offers them (Shell Slide, Wrench Work; Spike Guard from Super) */
+/* the rank each sWaza row comes at, as makeMenu offers them (Shell Slide, Wrench Work; Spike Guard from Super,
+   Shell Drop from Ultra) */
 static const signed char kMenuRanks[4] = {0, 0, 1, 2};
 
 static const PortSlFriend kTorque = {

@@ -1771,6 +1771,25 @@ void portSpmSfxStop(int handle) {
     UNLOCK();
 }
 
+int portSpmSfxStopLoops(void) {
+    int k, n = 0;
+    LOCK();
+    for (k = 0; k < VOICES; k++) {
+        if (sVoice[k].wave != NULL && sVoice[k].wave->loop && sVoice[k].fade == 0) {
+            sVoice[k].fade = sVoice[k].fadeLen = FADE_FRAMES;
+            n++;
+        }
+    }
+    for (k = 0; k < SEQS; k++) {
+        if (sSeq[k].state == 1 && sSeq[k].fade == 0) {
+            sSeq[k].fade = FADE_FRAMES;
+            n++;
+        }
+    }
+    UNLOCK();
+    return n;
+}
+
 void portSpmSfxFadeOut(int handle, int ms) {
     int k;
     const int len = ms * (RATE / 1000) > FADE_FRAMES ? ms * (RATE / 1000) : FADE_FRAMES;

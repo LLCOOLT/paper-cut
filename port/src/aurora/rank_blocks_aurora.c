@@ -120,7 +120,7 @@ static const char* tx(const char* english) {
 /* PM64's message id in the game's language from the linked ROM, as one text (its own line breaks made spaces: the
  * game's window lays it out again; a Japanese ROM's Shift-JIS keeps its lines); 0 if it has none in it */
 static int romText(uint32_t id, char* out, size_t size) {
-    char raw[768];
+    char raw[1024];
     const int lang = portPm64TextLanguage();
     const int sjis = portPm64TextSjis();
     int n, i;

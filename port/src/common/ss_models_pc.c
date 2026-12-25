@@ -82,6 +82,8 @@ int portSsModelMake(const char* path, const PortSsModelOptions* opt, const char*
     o.anims = opt != NULL ? opt->anims : NULL;
     o.noAnimTex = opt != NULL ? opt->noAnimTex : 0;
     o.hide = opt != NULL ? opt->hide : NULL;
+    o.made = opt != NULL ? opt->made : NULL;
+    o.madeCount = opt != NULL ? opt->madeCount : 0;
     if (name == NULL || name[0] == '\0') {
         defaultName(path, own, sizeof(own));
         name = own;
@@ -260,6 +262,84 @@ int portSsModelPoseBoundsAt(const char* path, const char* anim, float frame, flo
     }
     memcpy(bbox, b, sizeof(b));
     return 1;
+}
+
+/* name is one of list's (comma-separated; NULL or "": every name) */
+static int nameListed(const char* list, const char* name) {
+    const size_t len = strlen(name);
+    const char* p = list;
+    if (list == NULL || list[0] == '\0') {
+        return 1;
+    }
+    while (p != NULL && *p != '\0') {
+        const char* comma = strchr(p, ',');
+        const size_t n = comma != NULL ? (size_t)(comma - p) : strlen(p);
+        if (n == len && strncmp(p, name, len) == 0) {
+            return 1;
+        }
+        p = comma != NULL ? comma + 1 : NULL;
+    }
+    return 0;
+}
+
+int portSsModelReach(const char* path, const char* anims, float step, float bbox[6]) {
+    CtrCgfx* c = openCgfx(path, NULL, 0);
+    float b[6] = {1e30f, 1e30f, 1e30f, -1e30f, -1e30f, -1e30f};
+    const int nb = c != NULL ? ctrCgfxBoneCount(c) : 0, nm = c != NULL ? ctrCgfxMeshCount(c) : 0;
+    const int na = c != NULL ? ctrCgfxAnimCount(c, CTR_ANIM_SKELETAL) : 0;
+    CtrSrt* local;
+    float (*world)[3][4];
+    uint8_t* shown;
+    int a, m, v, k, n = 0;
+    if (c == NULL) {
+        return -1;
+    }
+    local = (CtrSrt*)calloc((size_t)nb + 1, sizeof(CtrSrt));
+    world = (float (*)[3][4])calloc((size_t)nb + 1, sizeof(*world));
+    shown = (uint8_t*)calloc((size_t)nm + 1, 1);
+    if (step < 1.0f) {
+        step = 1.0f;
+    }
+    for (a = 0; a < na && local != NULL && world != NULL && shown != NULL; a++) {
+        const char* name = ctrCgfxAnimName(c, CTR_ANIM_SKELETAL, a);
+        const float frames = ctrCgfxAnimFrames(c, CTR_ANIM_SKELETAL, a);
+        int vi;
+        float f;
+        if (name == NULL || !nameListed(anims, name)) {
+            continue;
+        }
+        vi = ctrCgfxAnimFind(c, CTR_ANIM_VISIBILITY, name);
+        for (f = 0.0f; f <= frames; f += step) {
+            ctrCgfxSampleSkeleton(c, a, f, local);
+            ctrCgfxWorld(c, local, world);
+            ctrCgfxSampleVisibility(c, vi, f, shown);
+            for (m = 0; m < nm; m++) {
+                const CtrMesh* x = ctrCgfxMesh(c, m);
+                if (!shown[m]) {
+                    continue;
+                }
+                for (v = 0; v < x->vertexCount; v++) {
+                    const CtrVertex* q = &x->vertices[v];
+                    for (k = 0; k < 3; k++) {
+                        const float p = q->bone >= 0 && q->bone < nb
+                                            ? world[q->bone][k][0] * q->local[0] + world[q->bone][k][1] * q->local[1] +
+                                                  world[q->bone][k][2] * q->local[2] + world[q->bone][k][3]
+                                            : q->pos[k];
+                        b[k] = p < b[k] ? p : b[k];
+                        b[3 + k] = p > b[3 + k] ? p : b[3 + k];
+                    }
+                }
+            }
+            n++;
+        }
+    }
+    free(local), free(world), free(shown);
+    ctrCgfxClose(c);
+    if (n == 0 || b[0] > b[3]) {
+        return 0;
+    }
+    memcpy(bbox, b, sizeof(b));
+    return n;
 }
 
 int portSsModelBones(const char* path, char* names, int max, int nameSize) {

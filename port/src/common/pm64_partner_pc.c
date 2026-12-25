@@ -15,8 +15,10 @@
 #include "port/ap_native.h"
 #include "port/file_pc.h"
 #include "port/labs.h"
+#include "port/open_world.h"
 #include "port/superluigi.h"
 #include "port/platform.h"
+#include "port/unit_grey.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -31,7 +33,10 @@
 #include "port/discover.h"
 #include "port/anim_pc.h"
 #include "port/members.h"
+#include "port/rando_pool.h"
 #include "port/pm64.h"
+#include "port/pm64_front.h"
+#include "port/pm64_text.h"
 #include "port/look_hp.h"
 #include "port/pm64_media.h"
 #include "port/spm.h" /* the battle's Pixl rows, the looks a place cycles through */
@@ -45,6 +50,7 @@
 #include "port/paper.h"
 #include "port/players.h"
 #include "port/settings.h"
+#include "port/sleep_anims.h"
 #include "port/toggles.h"
 #include "port/versions.h"
 #include "battle/battle.h"
@@ -160,41 +166,18 @@ static const struct {
     {5, 7, 7, "Lakilester"}, /* Flurrie: Gale Force (his ride over spikes and lava: pm64_field_pc.c) */
     {6, 4, 4, "Bow"},        /* Vivian: Mario hidden (Outta Sight for her Veil) */
 };
-/* the ROM's names: Menus_Party_<name>, read off the ROM's message table (section 0x1D: Goombario 0x07 to Lakilester
- * 0x0E, with Goompa at 0x0B and Bow after them at 0x0F) */
-static const unsigned short kNameMsg[PM64_PARTNER_COUNT] = {0, 0x07, 0x08, 0x09, 0x0A, 0x0C, 0x0D, 0x0E, 0x0F};
-
 int portPm64PartnerHost(int p) {
     return p > 0 && p < PM64_PARTNER_COUNT ? kWho[p].host : 0;
 }
-
-/* the Japanese release's names (マリオストーリー's, as Paper Cut's Japanese text names them: おプク, ポコピー,
- * レサレサ), Paper Cut's own text (a JP or iQue ROM's own text isn't decoded: pm64_pc.c); kSjis the same in
- * Shift-JIS */
-static const char* const kJapanese[PM64_PARTNER_COUNT] = {
-    "", "クリオ", "カメキ", "ピンキー", "パレッタ",
-    "アカリン", "おプク", "ポコピー", "レサレサ",
-};
 
 static int japaneseGame(void) {
     const PortVersionInfo* v = portVersionSelf();
     return v != NULL && v->id != NULL && v->id[3] == 'J';
 }
 
-int portPm64GameLanguage(void) {
-    /* the European release's text language (gp->language, as msgdrv.c's language_dir: 0 Japanese, 1 English,
-       2 German, 3 French, 4 Spanish, 5 Italian; the US release's is 1) as a PAL ROM's (0 English, 1 German,
-       2 French, 3 Spanish; Italian: English). (It was read as 0-based: a PAL ROM's German on the US release
-       and in the European one's English.) */
-    if (gp != NULL && gp->language >= 2 && gp->language <= 4) {
-        return gp->language - 1;
-    }
-    return 0;
-}
-
 /* tests: TTYD_PM64_NAME_DUMP=1 logs the ROM's section 0x1D from 0x00 to 0x20 in each of its languages, once linked
- * (as UTF-8: a Japanese or iQue ROM's too). Asked by every name lookup and every field frame (portPm64JoinFrame):
- * a row with no partner's name on screen still gets it */
+ * (as UTF-8: a Japanese or iQue ROM's too). Asked every field frame (portPm64JoinFrame): a row with no partner's
+ * name on screen gets it too */
 static void nameDump(void) {
     static int sDone, sWant = -1;
     char buf[64];
@@ -216,66 +199,10 @@ static void nameDump(void) {
     fflush(stdout);
 }
 
-/* Where the names begin in section 0x1D of language lang's messages (the US ROM's: 0x07). Not taken on trust: a
- * ROM whose section has more or fewer messages before them would name each partner after another (Bow as
- * Goompa, four before her). Found by the two names every language has as they are, Peach then Mario, the last of
- * the run (Goombario .. Bow, Goombaria, Twink, Peach, Mario: Mario 12 after Goombario); 0x07 if they aren't
- * there. */
-static int nameBase(int lang) {
-    static unsigned sGen[4];
-    static int sBase[4];
-    char a[32], b[32];
-    const unsigned gen = portPm64Generation() + 1;
-    int i;
-    if (lang < 0 || lang > 3) {
-        return 0x07;
-    }
-    if (sGen[lang] == gen) {
-        return sBase[lang];
-    }
-    sGen[lang] = gen;
-    sBase[lang] = 0x07;
-    for (i = 12; i < 0x60; i++) {
-        if (portPm64MessageText(PM64_MSG(0x1D, i), lang, a, sizeof(a)) > 0 && strcmp(a, "Mario") == 0 &&
-            portPm64MessageText(PM64_MSG(0x1D, i - 1), lang, b, sizeof(b)) > 0 && strcmp(b, "Peach") == 0) {
-            sBase[lang] = i - 12;
-            break;
-        }
-    }
-    if (sBase[lang] != 0x07 || i == 0x60) {
-        printf("[pm64] partner names: section 1D from %02X in language %d%s\n", sBase[lang], lang,
-               i == 0x60 ? " (Peach and Mario not found: as the US ROM)" : "");
-        fflush(stdout);
-    }
-    return sBase[lang];
-}
-
 /* who is a she, by our partner id (Goombario, Kooper, Bombette, Parakarry, Watt, Sushie, Lakilester, Bow) */
 int portPm64PartnerFemale(int p) {
     static const unsigned char kFemale[PM64_PARTNER_COUNT] = {0, 0, 0, 1, 0, 1, 1, 0, 1};
     return p > 0 && p < PM64_PARTNER_COUNT ? kFemale[p] : 0;
-}
-
-const char* portPm64PartnerName(int p) {
-    static char sName[PM64_PARTNER_COUNT][32];
-    static unsigned sGen[PM64_PARTNER_COUNT];
-    unsigned gen;
-    nameDump();
-    if (p <= 0 || p >= PM64_PARTNER_COUNT) {
-        return "";
-    }
-    if (japaneseGame()) {
-        return kJapanese[p];
-    }
-    gen = (portPm64Generation() + 1) * 8u + (unsigned)portPm64GameLanguage();
-    if (sGen[p] != gen) {
-        const int at = nameBase(portPm64GameLanguage()) + kNameMsg[p] - 0x07;
-        sGen[p] = gen;
-        if (portPm64MessageText(PM64_MSG(0x1D, at), portPm64GameLanguage(), sName[p], sizeof(sName[p])) <= 0) {
-            snprintf(sName[p], sizeof(sName[p]), "%s", kWho[p].english);
-        }
-    }
-    return sName[p];
 }
 
 const char* portPm64PartnerNameGame(int p) {
@@ -753,6 +680,7 @@ void portPm64PartnerWear(int party, int p) {
         const int before = portMemberRelookBefore(party);
         gp->gsw[PM64_GSW_WORN + party - 1] = (u8)p;
         portMemberRelookAfter(party, before);
+        portMemberPicked(party);
     }
 }
 
@@ -777,7 +705,7 @@ int portPm64PartnerMet(int p) {
     if (p == 0) {
         return (gp->gsw[PM64_GSW_MET] & 1) != 0;
     }
-    return portMemberJoined(portMemberOfPm64(p)) ||
+    return portMemberFileJoined(portMemberOfPm64(p)) ||
            (gp->gsw[PM64_GSW_MET] & 1) ||
            (p < 8 ? (gp->gsw[PM64_GSW_MET] >> p & 1) : (gp->gsw[PM64_GSW_MET2] >> (p - 8) & 1));
 }
@@ -895,21 +823,42 @@ void portPm64PartyJoined(int party) {
     }
 }
 
-/* Watt's time: chapter 4 over, back in Rogueport (the story as menus read it: the open world's chapter tracks too):
- * from the story value his boss, General Guy, waits from (pm64_story_aurora.c's kBosses: Frankly's house after
- * chapter 4). (It was "Off to the Keys", 229: General Guy, beaten from 222 on, then brought no Watt until Mario
- * set sail; tests/port/full_run/pm64/95p_general_guy.txt) */
+/* Watt's time: chapter 4 over, back in Rogueport (the story as menus read it: the open world's chapter tracks too),
+ * where General Guy's Rogueport spot waits from (pm64_story_aurora.c's kBosses: Frankly's house after chapter 4).
+ * (It was "Off to the Keys", 229: General Guy, beaten from 222 on, then brought no Watt until Mario set sail;
+ * tests/port/full_run/pm64/95p_general_guy.txt.) With "Won from their bosses" she comes as soon as he's beaten:
+ * he stands in Glitzville's plaza from chapter 3's end (172), so from then on, beaten, she joins
+ * there and then. Not while Doopliss has Mario's name and party (201, Trading Places, to 212, Back to Normal):
+ * Goombella, Koops, Flurrie and Yoshi leave him there and the chapter's scenes go by that party, so her slot
+ * is put away meanwhile (members_pc.c's standInFrame) and back after. */
+int portPm64WattTime(void) {
+    int story;
+    if (gp == NULL) {
+        return 0;
+    }
+    story = swStoryPeek();
+    if (portStoryReached(STORY_STG4_31_FRANKLYS_HOUSE)) {
+        return 1;
+    }
+    return portPm64JoinByBoss() && portStoryReached(STORY_STG3_34_RETURN_TO_ROGUEPORT) &&
+           (story < STORY_STG4_10_02_TRADING_PLACES || story >= STORY_STG4_15_02_BACK_TO_NORMAL) &&
+           portPm64BossBeaten(kBossOf[PM64_PARTNER_WATT]);
+}
+
 static int wattTime(void) {
-    return gp != NULL && swStoryPeek() >= STORY_STG4_31_FRANKLYS_HOUSE;
+    return portPm64WattTime();
 }
 
 /* the TTYD counterpart (the host) has joined, by the story, a save made since or the open world's item; Watt's:
- * Ms. Mowz, or chapter 4 over */
+ * Ms. Mowz, or chapter 4 over. For the file's own joinings, with nothing lent (portPm64PartnerAvailable) */
 static int hostJoined(int p) {
     PouchData* pouch = pouchGetPtr();
     unsigned flags;
     if (pouch == NULL) {
         return 0;
+    }
+    if (portRandoPoolFree(portMemberOfPm64(p))) {
+        return 1; /* (found as the randomizer's item: he needn't wait for him, port/rando_pool.h) */
     }
     flags = pouch->partyData[kWho[p].host].flags;
     if (p == PM64_PARTNER_WATT && !(flags & POUCH_PARTY_FLAG_AWAY) && wattTime()) {
@@ -923,10 +872,14 @@ void portPm64JoinHold(int on) {
 }
 
 int portPm64JoinHeld(void) {
-    return sJoinHold;
+    return sJoinHold || portMembersPlaceRanks();
 }
 
 int portPm64PartnerAvailable(int p) {
+    if (portMembersLent()) {
+        return p > 0 && portMemberAvailable(portMemberOfPm64(p)); /* (who the mode has, never what the file has met) */
+    }
+    /* with him by the file (portMemberAvailable), or about to be: portPm64JoinFrame marks him at the next free moment */
     if (p <= 0 || p >= PM64_PARTNER_COUNT || !portPm64PartnersActive() || pouchGetPtr() == NULL || !hostJoined(p) ||
         portPcApLocked(PORT_PCAP_PM64, p)) { /* (a Paper Cut Archipelago slot's file: once the slot finds him) */
         return 0;
@@ -1046,7 +999,8 @@ void portPm64JoinFrame(void) {
     }
     for (p = 1; p < PM64_PARTNER_COUNT; p++) {
         const int byBoss = portPm64JoinByBoss();
-        if (portPm64PartnerMet(p) || !hostJoined(p) || (byBoss && !portPm64BossBeaten(kBossOf[p]))) {
+        if (portPm64PartnerMet(p) || !hostJoined(p) || (byBoss && !portPm64BossBeaten(kBossOf[p])) ||
+            ((portRandoPoolFinds() & PORT_FINDS_PM64) && portPcApLocked(PORT_PCAP_PM64, p))) { /* (still to find) */
             continue;
         }
         portPm64PartnerSetMet(p);
@@ -1096,7 +1050,7 @@ int portPm64WheelChoice(int arg, int current) {
         return -1;
     }
     host = kWho[p].host;
-    if (!(pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED)) {
+    if (!(pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) && !portMemberAvailable(portMemberOfPm64(p))) {
         return -1; /* (Watt's time come, her slot not yet hers: never an unjoined partner out, nor its look changed) */
     }
     portLuigiPartnerWear(host, 0); /* (Luigi's partner in the place steps out for the PM64 partner) */
@@ -1284,16 +1238,16 @@ static const signed char kBattleRows[PM64_PARTNER_COUNT][B_COUNT] = {
     /* Parakarry */ {2, 2, 3, 20, 5, 18, 13, 19, 21, 2, 25, 0, 24, 2, 12, 19, 19, 15, 16, 19},
     /* Watt */ {2, 2, 3, 2, 2, 4, 12, 8, 6, 2, 15, 0, 10, 2, 19, 8, 8, 13, 14, 8},
     /* Sushie */ {2, 2, 3, 5, 6, 17, 13, 17, 10, 2, 16, 0, 19, 2, 20, 17, 17, 14, 15, 17},
-    /* Lakilester */ {2, 2, 3, 2, 2, 2, 10, 7, 18, 2, 8, 0, 2, 2, 26, 7, 7, 12, 13, 7},
+    /* Lakilester */ {2, 2, 3, 2, 2, 2, 10, 7, 18, 2, 8, 0, 9, 2, 26, 7, 7, 12, 13, 7},
     /* Bow */ {2, 2, 3, 3, 3, 4, 21, 17, 12, 2, 26, 0, 19, 2, 27, 17, 17, 22, 23, 17},
 };
 /* (2026-11-14, checked against the PM64 decomp, src/battle/partner/<name>.c and the battle sprites' animation lists
  * (tools/splat_ext/npc_sprite_names.yaml): standing, low HP and dizzy are N(DefaultAnims)' STATUS_KEY_NORMAL, its
- * Walk (Idle is only what a script sets for a moment); KO is STATUS_KEY_KO's Injured; sleep STATUS_KEY_SLEEP's (Walk
- * for Lakilester, who has none); guard what EVS_HandleEvent's EVENT_BLOCK plays (Block; Kooper LowerShell,
- * Parakarry OrientShell); hurt its EVENT_HIT's (Parakarry HurtStill); burnt its BurnHurt / BurnStill; glad and
- * victory EVS_Celebrate's (Goombario's and Bombette's CelebrateLoop first); run ReturnHome's Run. Talk: the
- * sprite's Talk, else (Lakilester) standing.) */
+ * Walk (Idle is only what a script sets for a moment); KO is STATUS_KEY_KO's Injured; sleep STATUS_KEY_SLEEP's
+ * (Lakilester has none, so PM64 left him standing: his Pray, as four of the others sleep in PM64); guard what
+ * EVS_HandleEvent's EVENT_BLOCK plays (Block; Kooper LowerShell, Parakarry OrientShell); hurt its EVENT_HIT's
+ * (Parakarry HurtStill); burnt its BurnHurt / BurnStill; glad and victory EVS_Celebrate's (Goombario's and
+ * Bombette's CelebrateLoop first); run ReturnHome's Run. Talk: the sprite's Talk, else (Lakilester) standing.) */
 
 /* the host poses of the moves (the name after the model's prefix; Bobbery's have none), per partner */
 enum { K_NONE = -1, K_KOOPER_SHELL = -2, K_ASCEND = -3 };
@@ -2157,7 +2111,7 @@ static void drawParts(const Pm64Anim* a, int paper, float dz) {
         GXInitTexObj(&tex, (void*)data, (u16)tw, (u16)th, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
         GXInitTexObjLOD(&tex, linear ? GX_LINEAR : GX_NEAR, linear ? GX_LINEAR : GX_NEAR, 0.0f, 0.0f, 0.0f, GX_FALSE,
                         GX_FALSE, GX_ANISO_1);
-        GXLoadTexObj(&tex, GX_TEXMAP0);
+        GXLoadTexObj(portUnitGreyObj(&tex), GX_TEXMAP0); /* (his turn over in the remake look's battle: grey) */
         /* PM64's quad: -w/2..w/2 across, 0..h up, about the part's point, turned
            by the part's own rotation (degrees: x, then z, then y, as PM64's
            sprite draw); half units. In the paper look the texture is pad bigger on each side, and the quad too. */
@@ -2397,7 +2351,7 @@ int portPm64DrawPose(int poseId, float (*mtx)[4], int xluMode, float rotY, float
  * languages, no mods). $TTYD_PM64_NPC_MSGDUMP logs all 13 of each partner once (choosing the lines). */
 const char* portPm64PartnerMenuLine(int p, int index, const char* tag) {
 #ifdef PORT_MODS
-    char raw[768], text[800];
+    char raw[1024], text[1100];
     const int lang = portPm64TextLanguage();
     int i, n;
     size_t o = 0;
@@ -2454,7 +2408,7 @@ const char* portPm64PartnerMenuLine(int p, int index, const char* tag) {
                line's top: in a bubble it drew a line low and to the right, over the next line's words, and on a
                page's first line the one ending the page before showed through, "[X]She'll walk off") */
             static const char kIcon[] = "<icon PAD_X_ON 0.5 -20 35 -10>";
-            static char sIcons[1200];
+            static char sIcons[2048];
             const char* laid = sjis ? text : portGameLayout(text, 30, 3);
             const char* at;
             size_t w = 0;
@@ -2625,6 +2579,9 @@ static int battleAnim(int p, int slot, const BattleUnit* unit, const BattleUnitP
         }
     }
     cls = winClass(wp, cls);
+    if (unit->sleepTurns > 0 && unit->currentHp > 0 && (cls == B_IDLE || cls == B_LOW)) {
+        cls = B_SLEEP; /* (asleep by its status while the game's row is still a standing one: as the TTYD look) */
+    }
     if (cls == B_JUMP) {
         sPlay[slot].restart = 0;
         cls = dy < -0.05f ? B_FALL : B_JUMP;
@@ -3973,6 +3930,42 @@ static float battleFace(int slot, const BattleUnit* unit, const BattleUnitPart* 
     return face * sPlay[slot].faceSpin;
 }
 
+/* tests (TTYD_PM64_LOG): a partner's sprite in battle, when its unit's matrix starts or stops turning it round: where
+ * its near side is drawn, after portPm64BattleFront ("towards the camera", never "AWAY") */
+static void frontLog(int p, Mtx m, float sx, float sz) {
+    static signed char sWas[PM64_PARTNER_COUNT];
+    const signed char now = m[2][2] < 0.0f ? 2 : 1;
+    if (!pm64Log() || portPaperShadowPass() || sWas[p] == now) {
+        return;
+    }
+    sWas[p] = now;
+    printf("[pm64] battle front: %s: the unit's matrix %s, the near parts %s, x by %.0f\n", kWho[p].english,
+           now == 2 ? "turned round" : "as it is", m[2][2] * sz < 0.0f ? "AWAY" : "towards the camera", sx);
+    fflush(stdout);
+}
+
+/* A field pose of the host's that is its sleep: its own table's sleep column (party.c's pose 6: Mario's deep sleep,
+ * evt_party_sleep_on), or a scene's N_ pose (gor.c's "PKR_N_1" while Luigi talks on) */
+static int fieldAsleep(int p, const char* animName) {
+    const int host = p > 0 && p < PM64_PARTNER_COUNT ? kWho[p].host : 0;
+    if (animName == NULL) {
+        return 0;
+    }
+    if (host > 0 && host < 8 && partyPoseTbl[host][6] != NULL && strcmp(partyPoseTbl[host][6], animName) == 0) {
+        return 1;
+    }
+    return portSleepPoseName(animName);
+}
+
+/* The TTYD look asleep: the community-made sleep, PB_SLEEP (Lakilester's), or Watt's N_1 (her eyes shut, a bubble
+ * at her mouth), else NULL: the pose of the sleep row (kBattleRows' B_SLEEP, PM64's own sleep, eyes shut as its
+ * texture swaps have them; Bombette's and Bow's N_1 keep their eyes open: not a sleep) */
+static const char* ttydLookSleep(int p) {
+    return portPm64ModelHasAnim(p, "PB_SLEEP")                                   ? "PB_SLEEP"
+           : p == PM64_PARTNER_WATT && portPm64ModelHasAnim(p, "N_1") ? "N_1"
+                                                                        : NULL;
+}
+
 /* TTYD-look overrides for new community-made PB_* rows & updated battle standing/menu/guard/win rows */
 static void ttydLookOverride(int p, int battle, int slot, const BattleUnit* unit, const char* animName, int anim,
                              const char** posed, int* frames, int* loop, int* keep) {
@@ -4056,8 +4049,8 @@ static void ttydLookOverride(int p, int battle, int slot, const BattleUnit* unit
             ov = "PB17";
         } else if (cls == B_ITEM && p != PM64_PARTNER_WATT && portPm64ModelHasAnim(p, "PB_ITEM")) {
             ov = "PB_ITEM";
-        } else if (cls == B_SLEEP && portPm64ModelHasAnim(p, "PB_SLEEP")) {
-            ov = "PB_SLEEP";
+        } else if (cls == B_SLEEP && (ov = ttydLookSleep(p)) != NULL) {
+            /* (asleep: the community-made sleep) */
         } else if (cls == B_DIZZY && portPm64ModelHasAnim(p, "PB_DIZZY")) {
             ov = "PB_DIZZY";
         } else if (cls == B_STILL && portPm64ModelHasAnim(p, "PB_STOP")) {
@@ -4085,6 +4078,9 @@ static void ttydLookOverride(int p, int battle, int slot, const BattleUnit* unit
                portPm64ModelHasAnim(p, "PB_LOW")) {
         ov = "PB_LOW";
     }
+    if (!battle && fieldAsleep(p, animName) && ttydLookSleep(p) != NULL) {
+        ov = ttydLookSleep(p); /* (asleep in the field: the community-made sleep, as in battle) */
+    }
     if (ov != NULL && portPm64CommAnimInfo(p, ov, frames, loop)) {
         *posed = ov;
         *keep = 0;
@@ -4093,6 +4089,13 @@ static void ttydLookOverride(int p, int battle, int slot, const BattleUnit* unit
         }
     } else {
         ov = NULL;
+        if (p == PM64_PARTNER_GOOMBARIO && *posed != NULL && strcmp(*posed, "PB19") == 0 &&
+            (battle ? unit != NULL && unit->sleepTurns > 0 : fieldAsleep(p, animName))) {
+            /* (asleep on his sleep row's pose, CloseEyes: it shuts his eyes by frame 8 and opens them again at 10, as
+               the sprite row's last frame doesn't: held shut) */
+            *frames = 9;
+            *loop = 0;
+        }
     }
     if (slot >= 0 && slot < PLAYS && ov != sPlay[slot].lookRow) {
         sPlay[slot].lookRow = ov; /* (the names are literals) */
@@ -4108,6 +4111,7 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
     AnimationPoseData* data;
     const char* animName = NULL;
     int host, p, look, battle, sprite, anim, ride, slot, unblacken, own, gal, galRow = -1, galP = 0, galStage = 1;
+    int sleepRow = 0, stage, asleep; /* (asleep in the field: a battle row played there; stage: whose rows) */
     Mtx m, t;
     const Pm64Anim* a;
     const BattleUnit* unit;
@@ -4166,7 +4170,17 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
         anim = kAnims[p][battle][sAsMove >= 0 && sAsMove < A_COUNT ? sAsMove
                                  : battle                          ? moveOf(animName)
                                                                    : fieldMoveOf(p, animName)];
+        if (!battle && sAsMove < 0 && fieldAsleep(p, animName)) {
+            /* asleep in the field (Mario's deep sleep, a scene's): PM64's world sprites have no sleep, so the
+               battle sprite's own sleep row (STATUS_KEY_SLEEP's, kBattleRows), played where it stands */
+            sleepRow = 1;
+            sprite = kWho[p].sprite + 8;
+            anim = kBattleRows[p][B_SLEEP];
+        }
     }
+    stage = battle || sleepRow;
+    asleep = sleepRow || (unit != NULL && unit->sleepTurns > 0 && unit->currentHp > 0 &&
+                          anim == kBattleRows[p][B_SLEEP]);
     /* their own field abilities (pm64_field_pc.c): Sushie swimming with Mario
        on her back, Lakilester carrying Mario on his cloud, Parakarry ridden */
     ride = 0;
@@ -4181,6 +4195,8 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
         }
         if (ride) {
             anim = kAnims[p][0][A_MOVE];
+            sprite = kWho[p].sprite;
+            sleepRow = stage = asleep = 0;
         }
     }
     /* $TTYD_PM64_GALLERY: every partner's rows in turn, sprite and model side by side */
@@ -4191,6 +4207,8 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
         sprite = kWho[p].sprite + (battle ? 8 : 0);
         anim = galRow;
         ride = 0;
+        stage = battle;
+        asleep = 0;
         galleryBackdrop(); /* (once a frame, at its first pass: the model's body draws in the opaque one) */
     }
     if (p == PM64_PARTNER_WATT && !gal && battle &&
@@ -4205,7 +4223,7 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
        sprite, the sprite (the gallery draws every row posed, and the model still where a row has none) */
     if (portPm64PosesOn() && portPm64PartnerModel(p) != NULL && !(gal && portPaperShadowPass())) {
         int frames = 0, loop = 1, keep = 0;
-        const char* posed = portPm64PoseAnim(p, battle, anim, &frames, &loop, &keep);
+        const char* posed = portPm64PoseAnim(p, stage, anim, &frames, &loop, &keep);
         if (!gal) {
             ttydLookOverride(p, battle, slot, unit, animName, anim, &posed, &frames, &loop, &keep);
         }
@@ -4213,8 +4231,8 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
             Mtx mm;
             float clock, frame, alpha = 1.0f;
             int sl;
-            const Pm64Anim* now = playOfLoop(poseId, p, battle, sprite, anim, loop, frames,
-                                             gal ? 1.0f : strideRate(p, battle, anim, slotOf(poseId), 1)); /* (the
+            const Pm64Anim* now = playOfLoop(poseId, p, stage, sprite, anim, loop, frames,
+                                             gal ? 1.0f : strideRate(p, stage, anim, slotOf(poseId), 1)); /* (the
                                                                        sprite's clock stepped, as its draw does) */
             sl = slotOf(poseId);
             clock = sPlay[sl].clock;
@@ -4231,10 +4249,10 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
                    unit's matrix may carry a half turn or a mirror (either shows a model's back). The host's paper
                    turn would face each model as its host's own model faces, and showed Goombario's, Bombette's,
                    Watt's, Sushie's and Bow's backs. */
-                const float axis = mm[0][0] < 0.0f ? -1.0f : 1.0f;
-                const float front = mm[2][2] < 0.0f ? -1.0f : 1.0f;
+                float f, front;
                 Mtx t2;
-                const float f = -battleFace(sl, unit, part, xluMode == 1 && !portPaperShadowPass()) * axis;
+                portPm64BattleFront((const float(*)[4])mm,
+                                    battleFace(sl, unit, part, xluMode == 1 && !portPaperShadowPass()), &f, &front);
                 PSMTXScale(t2, f, 1.0f, front);
                 PSMTXConcat(mm, t2, mm);
                 if (xluMode == 1) {
@@ -4285,10 +4303,14 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
                     if (!gal) {
                         ttydLookLog(p, battle ? "battle" : as > 0 ? "world" : "field");
                     }
+                    if (asleep && (own || unit != NULL)) {
+                        portSleepSaid(kWho[p].english, battle, posed);
+                        portSleepArmPm64(p); /* (Bombette's eye cards shut: sleep_faces_pc.c) */
+                    }
                     if ((own || unit != NULL) && pm64Log()) {
-                        modelLog(p, battle, posed);
+                        modelLog(p, stage, posed);
                         if (!gal) {
-                            rateLog(p, battle, anim, frames, loop, sl, clock);
+                            rateLog(p, stage, anim, frames, loop, sl, clock);
                         }
                     }
                     if (sPlay[sl].evAt != clock) {
@@ -4297,10 +4319,10 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
                                           : loop ? fmodf(sPlay[sl].evAt, (float)frames)
                                                  : sPlay[sl].evAt;
                         if (was > frame) {
-                            portPm64PoseEvents(p, battle, anim, was, (float)frames);
-                            portPm64PoseEvents(p, battle, anim, -1.0f, frame);
+                            portPm64PoseEvents(p, stage, anim, was, (float)frames);
+                            portPm64PoseEvents(p, stage, anim, -1.0f, frame);
                         } else {
-                            portPm64PoseEvents(p, battle, anim, was, frame);
+                            portPm64PoseEvents(p, stage, anim, was, frame);
                         }
                         sPlay[sl].evAt = clock;
                     }
@@ -4408,7 +4430,12 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
         galleryMarks();
         return 1;
     }
-    a = playOfRate(poseId, sprite, anim, strideRate(p, battle, anim, slotOf(poseId), 0));
+    a = playOfRate(poseId, sprite, anim, strideRate(p, stage, anim, slotOf(poseId), 0));
+    if (asleep && (own || unit != NULL) && !portPaperShadowPass()) {
+        char row[48];
+        snprintf(row, sizeof(row), "the %s sprite's row %d", sleepRow || battle ? "battle" : "world", anim);
+        portSleepSaid(kWho[p].english, battle, row);
+    }
     PSMTXCopy(mtx, m);
     if (unit != NULL) {
         /* In battle the sprite faces where the unit does: its faceDirection (+1 towards +x, the enemies),
@@ -4416,12 +4443,15 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
            turn and the hosts' models' own facing (their base rotations, some poses paper and some not)
            are left out: they differ by host, and turned some partners away from the enemies. PM64's
            sprites face left (-x): drawn with x scaled by sx, the front lies along -sx times the matrix's
-           x axis. */
+           x axis. Its parts' depths are kept towards the camera too (portPm64BattleFront): the unit's matrix is
+           turned half round for some hosts, and Parakarry's far wing was drawn over his face, his near one behind
+           his shell, until the victory pose. */
         /* A spinning unit (Koops' shell, Mowz's twirls, a stylish turn) keeps the facing it had before the
            spin: the sprite doesn't flip every half turn (PM64's rows spin by themselves); a turn that stays
            (running home turned around) counts once it has held for 4 frames. */
-        const float axis = m[0][0] < 0.0f ? -1.0f : 1.0f;
-        const float face = battleFace(slot, unit, part, 1);
+        float sx, sz;
+        portPm64BattleFront((const float(*)[4])m, battleFace(slot, unit, part, 1), &sx, &sz);
+        frontLog(p, m, sx, sz);
         if (p == PM64_PARTNER_WATT) {
             m[1][3] += 10.0f + 3.0f * sinf(0.07f * (float)gp->retraceCount);
         }
@@ -4429,7 +4459,7 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
             PSMTXScale(t, scale, scale, scale);
             PSMTXConcat(m, t, m);
         }
-        PSMTXScale(t, -face * axis, 1.0f, 1.0f);
+        PSMTXScale(t, sx, 1.0f, sz);
         PSMTXConcat(m, t, m);
         drawSpriteTint(a, m, pose, unblacken);
         coolSprite(a, m, pose, p);
@@ -4488,7 +4518,7 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
     drawSprite(a, m, pose);
     coolSprite(a, m, pose, p);
     if (p == PM64_PARTNER_WATT && !battle && !portPaperShadowPass()) {
-        wattFieldSparks(slotOf(poseId), sprite, m, pose);
+        wattFieldSparks(slotOf(poseId), kWho[p].sprite, m, pose); /* (her world sprite's, asleep too) */
     }
     sSeeThrough = 1.0f;
     if (own && ride == 0 && pm64Log() && !portPaperShadowPass()) {
@@ -4753,6 +4783,13 @@ static USER_FUNC(pm64SetAnim) {
         fflush(stdout);
     }
     return EVT_RETURN_DONE;
+}
+
+/* the PM64 battle row a move has unit's sprite on (pm64SetAnim), -1 none: the host pose's own (tests: the move sweep's
+ * check that a move leaves none) */
+int portPm64UnitRow(const BattleUnit* unit) {
+    const int i = forcedSlot(unit, 0);
+    return i >= 0 ? sForced[i].anim : -1;
 }
 
 static void forcedClear(int i) {
@@ -5940,18 +5977,18 @@ static int pm64MoveUser(const BattleUnit* unit) {
     return unit->currentKind >= TYPE_PARTNER_MIN && unit->currentKind < TYPE_PARTNER_MAX && selectedMove() >= 0;
 }
 
-/* btlevtcmd_CheckDamage / CommandCheckDamage: the attacker's event was ended by the hit (a counter: spiky,
- * fiery, electric, poison, Payback, ...), so a PM64 move's PM64_END will not run. Its leftovers go now, before
- * the hurt the counter plays: the row (the hurt pose shows), the held effects and damage, and the move's
- * offset, turn, size and fade back to plain (TTYD's own partners are reset the same way by their hurt). */
+/* portPartnerMoveCut (partner_move_cut_pc.c): the attacker's event is ended by a hit on it (a counter: spiky,
+ * fiery, electric, poison, Payback, ...; or anything else in the middle), so a PM64 move's PM64_END will not run.
+ * Its leftovers go now, before the hurt plays: the row (the hurt pose shows), the held effects and damage. */
+static void bowMarioStands(void);
+
 void portPm64MoveCut(BattleUnit* attacker) {
-    BattleUnitPart* part;
     int i;
     if (attacker == NULL || _battleWorkPointer == NULL || !pm64MoveUser(attacker)) {
         return;
     }
     if (pm64Log()) {
-        printf("[pm64] move cut short by a counter: its leftovers cleared\n");
+        printf("[pm64] move cut short by a hit: its leftovers cleared\n");
         fflush(stdout);
     }
     i = forcedSlot(attacker, 0);
@@ -5963,14 +6000,7 @@ void portPm64MoveCut(BattleUnit* attacker) {
     }
     sHeldDmg.w = NULL;
     sHeldDmg.owner = 0;
-    BtlUnit_SetDispOffset(attacker, 0.0f, 0.0f, 0.0f);
-    BtlUnit_SetRotate(attacker, 0.0f, 0.0f, 0.0f);
-    BtlUnit_SetRotateOffset(attacker, 0.0f, 0.0f, 0.0f);
-    BtlUnit_SetScale(attacker, 1.0f, 1.0f, 1.0f);
-    part = BtlUnit_GetPartsPtr(attacker, 1);
-    if (part != NULL) {
-        part->color.a = 255;
-    }
+    bowMarioStands();
 }
 
 /* pm64GaugeDamage(weapon, fill 0-100, base, per): the weapon's damage this time, by how full the gauge got (PM64's
@@ -6514,6 +6544,19 @@ static USER_FUNC(pm64MarioCrouch) {
         }
     }
     return EVT_RETURN_DONE;
+}
+
+/* Outta Sight cut short as Mario fades under her, before he is hidden: he stands again, solid */
+static void bowMarioStands(void) {
+    BattleUnit* mario = _battleWorkPointer != NULL ? BattleGetMarioPtr(_battleWorkPointer) : NULL;
+    BattleUnitPart* part;
+    if (!sMarioCrouched || sBowHidden || mario == NULL ||
+        (part = BtlUnit_GetPartsPtr(mario, BtlUnit_GetBodyPartsId(mario))) == NULL) {
+        return;
+    }
+    sMarioCrouched = 0;
+    part->color.a = 255;
+    BtlUnit_SetAnimType(part, BTL_POSE_STAY);
 }
 
 int portPm64BowOutWait(int phase) {
@@ -7063,34 +7106,12 @@ static int weaponRank(const BattleWeapon* w) {
     return 0;
 }
 
-/* PM64's message ids for move k of partner p: its name, its battle
- * description, and the full one the move table is found by */
-static uint32_t moveName(int p, int k) {
-    return PM64_MSG(0x2B, kWho[p].order * 4 + k);
-}
-
-static uint32_t moveShort(int p, int k) {
-    return PM64_MSG(0x28, kWho[p].order * 13 + 2 + k);
-}
-
-static uint32_t moveFull(int p, int k) {
-    return PM64_MSG(0x28, kWho[p].order * 13 + (k == 0 ? 7 : 9 + k));
-}
-
 int portPm64MoveText(int which, char* name, size_t nameSize, char* desc, size_t descSize) {
-    const MoveMap* m;
-    const int lang = portPm64TextLanguage();
-    if (which < 0 || which >= MOVES || lang < 0) {
-        return 0; /* (the ROM's text not in the game's language: the game's own names stay) */
-    }
-    m = &sMoves[which];
-    if (name != NULL && portPm64MessageText(moveName(m->p, m->move), lang, name, nameSize) <= 0) {
+    if (which < 0 || which >= MOVES) {
         return 0;
     }
-    if (desc != NULL && portPm64MessageText(moveShort(m->p, m->move), lang, desc, descSize) <= 0) {
-        desc[0] = '\0';
-    }
-    return 1;
+    return portPm64MoveWordsText(sMoves[which].p, sMoves[which].move, name, nameSize, desc, descSize) !=
+           PM64_WORDS_HOST;
 }
 
 /* the Party tab's help for host: the PM64 partner out on it, his partner menu description
@@ -7111,55 +7132,24 @@ const char* portPm64PartyHelpFor(int p) {
     static const char* const kTag[PM64_PARTNER_COUNT] = {
         "", "pc_pm64_party_help1", "pc_pm64_party_help2", "pc_pm64_party_help3", "pc_pm64_party_help4",
         "pc_pm64_party_help5", "pc_pm64_party_help6", "pc_pm64_party_help7", "pc_pm64_party_help8"};
-    static unsigned sGen[PM64_PARTNER_COUNT];
-    static char sHave[PM64_PARTNER_COUNT];
-    char raw[768];
+    static unsigned sKey[PM64_PARTNER_COUNT];
     char* const text = sPartyDesc[p > 0 && p < PM64_PARTNER_COUNT ? p : 0]; /* (kept: portPm64BattleHelpFor) */
-    const int lang = portPm64TextLanguage();
-    unsigned gen;
-    int i, n;
-    size_t o = 0;
-    if (p <= 0 || p >= PM64_PARTNER_COUNT || lang < 0) {
+    unsigned key;
+    if (p <= 0 || p >= PM64_PARTNER_COUNT) {
         return NULL;
     }
-    gen = (portPm64Generation() + 1) * 8u + (unsigned)lang;
-    if (gen != sGen[p]) {
-        sGen[p] = gen;
-        sHave[p] = 0;
-        text[0] = '\0';
-        /* "Press <C-Down> to ...": PM64's field ability button as TTYD's, X ({X}: the game's icon, as the button
-           prompts draw it). Read at its glyph: the gap it left ("Press  to") missed Bombette's "Press <C-Down>."
-           and Parakarry's "press<line> <C-Down> again", which showed no button */
-        n = portPm64MessageTextButton(PM64_MSG(0x28, kWho[p].order * 13 + 6), lang, raw, sizeof(raw), "{X}");
-        if (n > 0) {
-            const int sjis = portPm64TextSjis();
-            /* (PM64's line breaks are its own box's: one text, laid out in the game's lines and pages; a word
-               broken at its hyphen joined again. A Japanese ROM's Shift-JIS keeps its own lines: the layout
-               reads UTF-8 letters) */
-            for (i = 0; i < n && o + 6 < sizeof(sPartyDesc[0]); i++) {
-                if (raw[i] == '\n' && sjis) {
-                    text[o++] = '\n';
-                } else if (raw[i] == '\n') {
-                    if (o > 0 && text[o - 1] != ' ' && text[o - 1] != '-') {
-                        text[o++] = ' ';
-                    }
-                } else {
-                    text[o++] = raw[i];
-                }
-            }
-            while (o > 0 && text[o - 1] == ' ') {
-                o--;
-            }
-            text[o] = '\0';
-            portModsSetMessage(kTag[p], sjis ? text : portGameLayout(text, 30, 0));
-            sHave[p] = 1;
-        }
+    key = portPm64WordsKey() * 2u + 1u;
+    if (key != sKey[p]) {
+        const int whose = portPm64PartnerWords(p, text, sizeof(sPartyDesc[0]));
+        sKey[p] = key;
+        portModsSetMessage(kTag[p], PORT_GAME_ID[3] == 'J' ? text : portGameLayout(text, 30, 0));
         if (pm64Log()) {
-            printf("[pm64] Party tab: %s's description: %s\n", kWho[p].english, sHave[p] ? text : "(none in the ROM)");
+            printf("[pm64] Party tab: %s's description (%s): %s\n", kWho[p].english,
+                   whose == PM64_WORDS_ROM ? "the ROM's" : "our own", text);
             fflush(stdout);
         }
     }
-    return sHave[p] ? kTag[p] : NULL;
+    return kTag[p];
 #else
     (void)p;
     return NULL;
@@ -7179,7 +7169,7 @@ const char* portPm64BattleHelpFor(int p) {
         return NULL;
     }
     portHelpFirstSentence(sPartyDesc[p], one, sizeof(one));
-    portModsSetMessage(kTag[p], portPm64TextSjis() ? one : portGameLayout(one, 30, 0));
+    portModsSetMessage(kTag[p], PORT_GAME_ID[3] == 'J' ? one : portGameLayout(one, 30, 0));
     return kTag[p];
 #else
     (void)p;
@@ -7274,7 +7264,8 @@ static void wear(MoveMap* m) {
         w->description = desc;
         w->icon = icon;
     }
-    if (m->nameKey[0] != '\0' && portPm64TextLanguage() >= 0) {
+    if (m->nameKey[0] != '\0' && portPm64MoveWords(m->p, m->move) != PM64_WORDS_HOST) {
+        /* (its own words always: the host's name and explanation tell of the host's move) */
         w->name = m->nameKey;
         w->description = m->descKey;
     }
@@ -7377,7 +7368,7 @@ static void wear(MoveMap* m) {
         w->dizzyChance = 100;
         w->dizzyTime = 2;
     }
-    if (portPm64MoveByDesc(moveFull(m->p, m->move), &pm) >= 0) {
+    if (portPm64MoveByDesc(portPm64MoveFullMsg(m->p, m->move), &pm) >= 0) {
         w->baseFpCost = (s8)pm.costFP;
     }
     if (m->dmg[1] != 0 && w->hpDamageFn == weaponGetPowerFromPartyAttackLv) {
@@ -7637,7 +7628,7 @@ static void initOwnWeapons(void) {
 }
 
 int portPm64MemberMoves(int p, int rank, struct BattleWeapon** out, const char** names, int max) {
-    static char sNameBuf[PM64_PARTNER_COUNT][4][48];
+    static char sNameBuf[PM64_PARTNER_COUNT][4][96];
     int slot, count = 0;
     const int limit = rank >= 2 ? 4 : rank >= 1 ? 3 : 2;
     if (p <= 0 || p >= PM64_PARTNER_COUNT) {
@@ -7650,10 +7641,11 @@ int portPm64MemberMoves(int p, int rank, struct BattleWeapon** out, const char**
             if (sMoves[i].p == p && sMoves[i].move == slot) {
                 out[count] = &sMoves[i].ownWeapon;
                 if (names != NULL) {
-                    if (portPm64MoveText(i, sNameBuf[p][slot], sizeof(sNameBuf[p][slot]), NULL, 0)) {
+                    /* (the message tag: portMemberMoves looks it up; before it is set, and headless, the name) */
+                    names[count] = sMoves[i].ownWeapon.name;
+                    if (portPm64MoveWords(p, slot) != PM64_WORDS_HOST && !portMsgHas(names[count])) {
+                        portPm64MoveNameShown(p, slot, sNameBuf[p][slot], sizeof(sNameBuf[p][slot]));
                         names[count] = sNameBuf[p][slot];
-                    } else {
-                        names[count] = sMoves[i].ownWeapon.name;
                     }
                 }
                 count++;
@@ -7666,11 +7658,13 @@ int portPm64MemberMoves(int p, int rank, struct BattleWeapon** out, const char**
 
 /* tests: $TTYD_PM64_MOVES_CHECK=1, once the ROM's text is read: each PM64 partner's battle moves as the battle's
  * menu and the auto battler's computer get them (portMemberMoves) at every rank, each checked to be one of that
- * partner's own rows' weapons, named with PM64's name for it, never the host's TTYD move or its name (Goombario's
- * Charge was named Rally Wink, the TTYD move whose slot it takes). One line a partner and rank, "own" or "NOT OWN" */
+ * partner's own rows' weapons, named with PM64's name for it (the ROM's, or ours in the game's language) and
+ * explained, never the host's TTYD move or its name (Goombario's Charge was named Rally Wink, the TTYD move whose
+ * slot it takes; Parakarry's four were Yoshi's on the European release in Spanish with a US ROM). Then each one's
+ * line in the Change Partner list. One line a partner and rank, "own" or "NOT OWN" */
 static void movesCheck(void) {
     static int sDone, sReady;
-    char rom[48];
+    char rom[96];
     int p, rank;
     if (sDone || getenv("TTYD_PM64_MOVES_CHECK") == NULL || !portPm64MoveText(0, rom, sizeof(rom), NULL, 0) ||
         ++sReady < 30) {
@@ -7691,7 +7685,7 @@ static void movesCheck(void) {
             }
             for (k = 0; k < n; k++) {
                 const char* shown = out[k]->name != NULL ? msgSearch(out[k]->name) : NULL;
-                int i, row = -1, host = 0;
+                int i, row = -1, host = 0, words = PM64_WORDS_HOST;
                 for (i = 0; i < MOVES; i++) {
                     if (&sMoves[i].ownWeapon == out[k] && sMoves[i].p == p) {
                         row = i;
@@ -7705,8 +7699,19 @@ static void movesCheck(void) {
                     ok = 0;
                     snprintf(bad + strlen(bad), sizeof(bad) - strlen(bad), " %s: not this partner's own weapon",
                              shown != NULL ? shown : "?");
-                } else if (!portPm64MoveText(row, rom, sizeof(rom), NULL, 0) || shown == NULL ||
-                           strcmp(shown, rom) != 0 || (names[k] != NULL && strcmp(names[k], rom) != 0)) {
+                } else if ((words = portPm64MoveWords(p, sMoves[row].move)) == PM64_WORDS_HOST) {
+                    /* (Goombario's Tattle is Goombella's: the disc's own name for it; no other) */
+                    if (sMoves[row].weapon != &partyWeapon_ChristineMonosiri) {
+                        ok = 0;
+                        snprintf(bad + strlen(bad), sizeof(bad) - strlen(bad), " %s: the host's name",
+                                 shown != NULL ? shown : "?");
+                    }
+                } else if (portPm64MoveNameShown(p, sMoves[row].move, rom, sizeof(rom)), rom[0] == '\0') {
+                    ok = 0;
+                    snprintf(bad + strlen(bad), sizeof(bad) - strlen(bad), " move %d: no name", sMoves[row].move);
+                } else if (shown == NULL || strcmp(shown, rom) != 0 ||
+                           (names[k] != NULL && strcmp(names[k], rom) != 0) || out[k]->description == NULL ||
+                           !portMsgHas(out[k]->description)) {
                     ok = 0;
                     snprintf(bad + strlen(bad), sizeof(bad) - strlen(bad), " %s/%s: not PM64's name %s",
                              shown != NULL ? shown : "?", names[k] != NULL ? names[k] : "?", rom);
@@ -7721,6 +7726,11 @@ static void movesCheck(void) {
             printf("[pm64] moves check: %s rank %d: %s: %s%s\n", kWho[p].english, rank, line, ok ? "own" : "NOT OWN",
                    bad);
         }
+    }
+    for (p = 1; p < PM64_PARTNER_COUNT; p++) {
+        const char* help = portPm64BattleHelpFor(p);
+        printf("[pm64] list check: %s: %s\n", kWho[p].english,
+               help != NULL && portMsgHas(help) ? msgSearch(help) : "NOT OWN (the host's line)");
     }
     fflush(stdout);
 }

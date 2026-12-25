@@ -197,7 +197,7 @@ static int carrieFrame(PixlField* f) {
     } else {
         at[1] += seat() + HEAD_UP;
         if (pixlGateHit(PIXL_GATE_HAZARD, at, 12.0f) > 0) {
-            pixlSfx(NULL, "SFX_MOBJ_BLOCK_HIT1");
+            pixlSfx(NULL, "SFX_MOBJ_BLOCK_QUESTION1");
             pixlLog(PIXL_CARRIE, "gate solved by a jump from her at %.0f %.0f %.0f (%s)", at[0], at[1], at[2],
                     gp->currentMapName);
         }
@@ -618,14 +618,14 @@ static BattleWeapon sWeaponWaveShort = WAVE_WEAPON(1);
 /* her own anims for the host's kinds (field and battle): idle floats, hurt shakes */
 static const PixlAnimMap kAnims[] = {
     {"S", "S_1", PIXL_FX_BOB},    {"W", "W_1", 0},            {"R", "R_1", 0},
-    {"T", "T_1", 0},              {"N", "N_1", PIXL_FX_SWAY}, {"D", "O_2", PIXL_FX_FLINCH},
+    {"T", "T_1", 0},              {"N", "N_1", 0}, {"D", "O_2", PIXL_FX_FLINCH},
     {"X", "O_2", PIXL_FX_WOBBLE}, {"K", "O_2", PIXL_FX_KO},   {"O", "O_1", 0},
     {"A", "A_2", 0},              {"Y", "A_2", 0},            {"J", "S_1", PIXL_FX_STRETCH},
 };
 
 static void carrieInit(void) {
-    pixlMsg("pixl_carrie_tattle", "That's Carrie, a Pixl you can ride.<wait 150> She\nhovers over spikes and water"
-                                  "\nlike they're nothing!<k><p>In battle she glides right over\nspiky enemies "
+    pixlMsg("pixl_carrie_tattle", "That's Carrie, a Pixl you can ride.\n<wait 150>She hovers over spikes and"
+                                  "\nwater like they're nothing!<k><p>In battle she glides right over\nspiky enemies "
                                   "without a scratch.<k>");
 }
 

@@ -14,10 +14,12 @@
 #include "port/anim_pc.h"
 #include "port/pm64.h"
 #include "port/pm64_enemy.h"
+#include "port/pm64_mod_foes.h"
 #include "port/pm64_foes.h"
 #include "port/bossfx_check.h"
 #include "port/pm64_media.h"
 #include "port/pm64_spin.h"
+#include "port/pm64_text.h"
 #include "port/costume.h"
 #include "port/enemy_variant.h"
 #include "port/statesync.h"
@@ -110,7 +112,7 @@ const char* portPm64EnemyName(int i, char* out, int size) {
     if (i < 0 || i >= ENEMIES) {
         return out;
     }
-    if (portPm64MessageText(PM64_MSG(0x29, kEnemies[i].nameMsg), 0, out, (size_t)size) <= 0) {
+    if (portPm64MessageText(PM64_MSG(0x29, kEnemies[i].nameMsg), portPm64GameLanguage(), out, (size_t)size) <= 0) {
         snprintf(out, (size_t)size, "%s", kEnemies[i].english);
     }
     return out;
@@ -122,7 +124,7 @@ const char* portPm64EnemyTattle(int i, char* out, int size) {
     }
     out[0] = '\0';
     if (i >= 0 && i < ENEMIES) {
-        portPm64MessageText(PM64_MSG(0x1C, kEnemies[i].tattleMsg), 0, out, (size_t)size);
+        portPm64TattleText(kEnemies[i].tattleMsg, 0, 0, out, size);
     }
     return out;
 }
@@ -136,22 +138,35 @@ int portPm64EnemyVariant(int i, PortEnemyVariant* out) {
     out->pm64 = i + 1;
     out->attack = e->attack;
     out->defense = e->defense;
-    portPm64EnemyName(i, out->name, (int)sizeof(out->name));
-    portPm64EnemyTattle(i, out->tattle, (int)sizeof(out->tattle));
+    snprintf(out->name, sizeof(out->name), "%s", e->english);
     return 1;
 }
 
 /* --- seen on this PC --- */
 
-static unsigned char sSeen[ENEMIES];
+/* the enemies, then the newcomers (pm64_newcomers_pc.c): 0 not met, 1 met in a fight, 2 marked by hand (the
+   Practice tab's editor; "<name> (marked)" in the file) */
+#define NEWCOMERS_MAX 16
+#define SEEN_SLOTS (ENEMIES + NEWCOMERS_MAX)
+static unsigned char sSeen[SEEN_SLOTS];
 static int sSeenRead;
+static const char kMarked[] = " (marked)";
+
+static int seenSlots(void) {
+    const int n = portPm64NewcomerCount();
+    return ENEMIES + (n < NEWCOMERS_MAX ? n : NEWCOMERS_MAX);
+}
+
+static const char* slotName(int k) {
+    return k < ENEMIES ? kEnemies[k].english : portPm64NewcomerEnglish(k - ENEMIES);
+}
 
 static void seenPath(char* out, size_t size) {
     snprintf(out, size, "%s/pm64_tattles.txt", portSettingsUserPath());
 }
 
 static void seenRead(void) {
-    char path[1024], line[64];
+    char path[1024], line[96];
     FILE* f;
     if (sSeenRead) {
         return;
@@ -162,42 +177,115 @@ static void seenRead(void) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
-        int i;
-        for (i = 0; i < ENEMIES; i++) {
-            const size_t n = strlen(kEnemies[i].english);
-            if (strncmp(line, kEnemies[i].english, n) == 0 && (line[n] == '\n' || line[n] == '\r' || line[n] == 0)) {
-                sSeen[i] = 1;
+        size_t len = strcspn(line, "\r\n");
+        int k, how = 1;
+        line[len] = '\0';
+        if (len > sizeof(kMarked) - 1 && strcmp(line + len - (sizeof(kMarked) - 1), kMarked) == 0) {
+            line[len - (sizeof(kMarked) - 1)] = '\0';
+            how = 2;
+        }
+        for (k = 0; k < seenSlots(); k++) {
+            if (strcmp(line, slotName(k)) == 0 && (sSeen[k] == 0 || how == 1)) {
+                sSeen[k] = (unsigned char)how;
             }
         }
     }
     fclose(f);
 }
 
-static void seenMark(int i) {
+static int seenCount(void) {
+    int k, met = 0;
+    for (k = 0; k < seenSlots(); k++) {
+        met += sSeen[k] != 0;
+    }
+    return met;
+}
+
+static void seenWrite(void) {
     char path[1024];
     FILE* f;
     int k;
-    seenRead();
-    if (i < 0 || i >= ENEMIES || sSeen[i]) {
-        return;
-    }
-    sSeen[i] = 1;
     seenPath(path, sizeof(path));
     if ((f = portFileWriteOpen(path, "w")) == NULL) {
         return;
     }
-    fprintf(f, "# Paper Mario 64 enemies met in battle (the Tattle Log's Paper Mario 64 page)\n");
-    for (k = 0; k < ENEMIES; k++) {
-        if (sSeen[k]) {
-            fprintf(f, "%s\n", kEnemies[k].english);
+    fprintf(f, "# Paper Mario 64 enemies met in battle (the Tattle Log's Paper Mario 64 page; \"(marked)\": by hand)\n");
+    for (k = 0; k < seenSlots(); k++) {
+        if (sSeen[k] != 0) {
+            fprintf(f, "%s%s\n", slotName(k), sSeen[k] == 2 ? kMarked : "");
         }
     }
-    portFileWriteClose(f, path);
+    portFileWriteCloseLater(f, path); /* (in a battle: never waited for) */
+}
+
+static void seenMark(int k) {
+    seenRead();
+    if (k < 0 || k >= seenSlots() || sSeen[k] == 1) {
+        return;
+    }
+    sSeen[k] = 1; /* (one marked by hand, met now in a fight: met) */
+    printf("[pm64] tattle log: %s met (No. %d), %d of %d enemies\n", slotName(k), k + 1, seenCount(), seenSlots());
+    fflush(stdout);
+    seenWrite();
+}
+
+static void seenSet(int k, int on) {
+    seenRead();
+    if (k < 0 || k >= seenSlots() || (sSeen[k] != 0) == (on != 0)) {
+        return;
+    }
+    sSeen[k] = on ? 2 : 0;
+    printf("[pm64] tattle log edit: %s %s (No. %d), %d of %d\n", slotName(k), on ? "marked met" : "cleared", k + 1,
+           seenCount(), seenSlots());
+    fflush(stdout);
+    seenWrite();
+}
+
+void portPm64EnemyMetNamed(const char* english) {
+    static const char* sLast;
+    int k;
+    if (english == NULL || english == sLast) {
+        return; /* (the same unit drawn frame after frame: looked up once) */
+    }
+    sLast = english;
+    for (k = 0; k < seenSlots(); k++) {
+        if (strcmp(slotName(k), english) == 0) {
+            seenMark(k);
+            return;
+        }
+    }
 }
 
 int portPm64EnemySeen(int i) {
     seenRead();
-    return i >= 0 && i < ENEMIES && sSeen[i];
+    return i >= 0 && i < ENEMIES && sSeen[i] != 0;
+}
+
+int portPm64EnemyMetInPlay(int i) {
+    seenRead();
+    return i >= 0 && i < ENEMIES && sSeen[i] == 1;
+}
+
+void portPm64EnemySetSeen(int i, int on) {
+    if (i >= 0 && i < ENEMIES) {
+        seenSet(i, on);
+    }
+}
+
+int portPm64NewcomerSeen(int i) {
+    seenRead();
+    return i >= 0 && ENEMIES + i < seenSlots() && sSeen[ENEMIES + i] != 0;
+}
+
+int portPm64NewcomerMetInPlay(int i) {
+    seenRead();
+    return i >= 0 && ENEMIES + i < seenSlots() && sSeen[ENEMIES + i] == 1;
+}
+
+void portPm64NewcomerSetSeen(int i, int on) {
+    if (i >= 0 && ENEMIES + i < seenSlots()) {
+        seenSet(ENEMIES + i, on);
+    }
 }
 
 /* --- the PM64 bosses tattled (each its own Tattle Log entry: pm64_bosses_aurora.c), by key, in
@@ -262,6 +350,33 @@ int portPm64BossTattleMarkKey(const char* key) {
     return 1;
 }
 
+int portPm64BossTattleClearKey(const char* key) {
+    char path[1024];
+    FILE* f;
+    int i, at = -1;
+    bossKeysRead();
+    for (i = 0; key != NULL && i < sBossKeys; i++) {
+        if (strcmp(sBossKey[i], key) == 0) {
+            at = i;
+        }
+    }
+    if (at < 0) {
+        return 0;
+    }
+    memmove(sBossKey[at], sBossKey[at + 1], sizeof(sBossKey[0]) * (size_t)(sBossKeys - at - 1));
+    sBossKeys--;
+    bossKeysPath(path, sizeof(path));
+    if ((f = portFileWriteOpen(path, "w")) == NULL) {
+        return 1;
+    }
+    fprintf(f, "# Paper Mario 64 bosses tattled (each one's own Tattle Log entry)\n");
+    for (i = 0; i < sBossKeys; i++) {
+        fprintf(f, "%s\n", sBossKey[i]);
+    }
+    portFileWriteClose(f, path);
+    return 1;
+}
+
 int portPm64EnemyHp(int pm64) {
     if (pm64 < 1 || pm64 > ENEMIES || portPm64Linked() == PM64_NONE) {
         return -1;
@@ -277,6 +392,9 @@ int portPm64EnemiesActive(void) {
     if (sOn == NULL) {
         sOn = portSettingsDeclare("pm64_enemies", 0, 0, 1);
     }
+    if (portPm64ModActive()) {
+        return 1; /* (a mod asks for them here: port/include/port/pm64_mod_foes.h) */
+    }
     return sOn != NULL && *sOn != 0 && portPm64Linked() != PM64_NONE && !portStateSyncOn();
 }
 
@@ -284,6 +402,12 @@ int portPm64ModeFoesMix(void) {
     static int* sMix;
     if (sMix == NULL) {
         sMix = portSettingsDeclare("pm64_enemies_mix", 1, 0, 3);
+    }
+    {
+        int share = 0;
+        if (portPm64ModAsk(&share, NULL) && portPm64ModReady()) {
+            return share; /* (a mod's ask, over the setting) */
+        }
     }
     return sMix == NULL ? 25 : 25 * ((*sMix < 0 ? 0 : *sMix > 3 ? 3 : *sMix) + 1);
 }
@@ -1381,6 +1505,10 @@ static void liftMtx(float (*src)[4], float (*dst)[4], float v) {
     }
 }
 
+/* a vine's segments stand this much of their frame apart: they fill about half of it, and a whole frame apart the vine
+   was one leaf on the floor and a head in the air (Lava Piranha) */
+#define PM64_VINE_STEP 0.55f
+
 /* row's parts' extent up the sprite (pixels from its feet): where its lowest starts, how tall; 0 none */
 static int rowExtent(int poseId, int sprite, int row, float* bottom, float* height) {
     const Pm64Anim* a = playOf(poseId, sprite, row);
@@ -1647,7 +1775,7 @@ int portPm64EnemyDrawPose(int poseId, float (*mtx)[4], int xluMode, float rotY, 
                     liftMtx(mtx, m, (at - bottom) * 0.5f * scale * size);
                     m[2][3] -= 0.2f; /* (behind the head) */
                     drawOnPose(poseId, m, xluMode, rotY, scale * size, 1, sprite, palette, row, NULL);
-                    at += h;
+                    at += h * PM64_VINE_STEP;
                 }
                 liftMtx(mtx, head, vine * 0.5f * scale * size);
             }
@@ -2471,7 +2599,7 @@ int portPm64TattleCapture(int kind, int cardPose, unsigned tw, unsigned th) {
             draw[n].lift = at * 0.5f - b[2];
             draw[n].z = -0.2f;
             n++;
-            at += (b[3] - b[2]) * 2.0f;
+            at += (b[3] - b[2]) * 2.0f * PM64_VINE_STEP;
         }
     } else {
         vine = 0.0f;
@@ -2771,7 +2899,7 @@ static int drawFieldBoss(const Pm64FieldLook* l, int poseId, float (*mtx)[4], in
             liftMtx(mtx, m, (at - bottom) * 0.5f * size);
             m[2][3] -= 0.2f;
             drawOnPose(poseId, m, xluMode, rotY, size, 1, l->sprite, l->palette, row, NULL);
-            at += h;
+            at += h * PM64_VINE_STEP;
         }
         liftMtx(mtx, head, l->vine * 0.5f * size);
     }

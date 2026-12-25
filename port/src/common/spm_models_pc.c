@@ -21,6 +21,7 @@
 #include "mario/mariost.h"
 #include "port/anim_check.h"
 #include "port/costume.h"
+#include "port/linked_tex.h"
 #include "port/luigi.h"
 #include "port/mods.h"
 #include "port/tpl_pc.h" /* PORT_TPL_VERSION: a texture file is a texture palette */
@@ -433,7 +434,8 @@ static int tplDress(unsigned char** t, size_t* tSize, const char* map, const cha
     return 1;
 }
 
-int portSpmModelInstall(const char* spmName, char* as, size_t asSize, char* why, size_t whySize) {
+/* rig: 1, the caller only reads its pose (never draws it), so the test picture it carries is no matter */
+static int modelInstall(const char* spmName, char* as, size_t asSize, char* why, size_t whySize, int rig) {
     char path[128], tex[80], ourTex[80], anim[64], base[64], dressMap[16], dressTex[40];
     const char* at = strchr(spmName, '@');
     unsigned char* m;
@@ -523,7 +525,7 @@ int portSpmModelInstall(const char* spmName, char* as, size_t asSize, char* why,
         free(t);
         return 0;
     }
-    if (tplHasTestPicture(t, tSize)) {
+    if (!rig && tplHasTestPicture(t, tSize)) {
         snprintf(why, whySize, "its texture %s is the developers' test picture (a bare rig the game dresses at run time)",
                  tex);
         free(m);
@@ -549,6 +551,7 @@ int portSpmModelInstall(const char* spmName, char* as, size_t asSize, char* why,
     snprintf(path, sizeof(path), "/a/%s-", ourTex);
     portModsSetHostFile(path, t, tSize);
 #ifdef TTYD_BACKEND_AURORA
+    portLinkedTexSpmTpl(t, tSize); /* ($TTYD_LINKEDTEX_DUMP: its images under their Dolphin names) */
     /* (Aurora's overlay takes the host files again: those alone. A whole portModsReload here rescanned the mods and
        texture packs and flushed every texture, once per model: seven in a room's first frames with the Pixl party,
        one more for each new gate model; a phone took most of a minute) */
@@ -564,6 +567,14 @@ int portSpmModelInstall(const char* spmName, char* as, size_t asSize, char* why,
     free(m);
     free(t);
     return 1;
+}
+
+int portSpmModelInstall(const char* spmName, char* as, size_t asSize, char* why, size_t whySize) {
+    return modelInstall(spmName, as, asSize, why, whySize, 0);
+}
+
+int portSpmRigInstall(const char* spmName, char* as, size_t asSize, char* why, size_t whySize) {
+    return modelInstall(spmName, as, asSize, why, whySize, 1);
 }
 
 /* ---- The test model beside Mario ---- */

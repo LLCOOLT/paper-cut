@@ -22,6 +22,7 @@
 #include "port/png_read.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/sleep_anims.h"
 
 #include <dolphin/dvd.h>
 #include <dolphin/gx.h>
@@ -51,6 +52,7 @@
 
 #include "port/pm64_poses.h"
 #include "port/platform.h"
+#include "port/unit_grey.h"
 
 /* by PM64 partner number (PM64_PARTNER_GOOMBARIO 1 .. PM64_PARTNER_BOW 8) */
 static const struct {
@@ -1897,7 +1899,7 @@ static void quadsDraw(int s, Mtx m, const AnimationPose* pose, Mtx* groups, int 
         GXLoadPosMtxImm(mv, GX_PNMTX0);
         PSMTXInvXpose(mv, nrm);
         GXLoadNrmMtxImm(nrm, GX_PNMTX0);
-        GXLoadTexObj(&sLook[s].quad[k].tex, GX_TEXMAP0);
+        GXLoadTexObj(portUnitGreyObj(&sLook[s].quad[k].tex), GX_TEXMAP0);
         GXBegin(GX_QUADS, GX_VTXFMT0, 4);
         for (n = 0; n < 4; n++) {
             GXPosition3f32(sLook[s].quad[k].x[n], sLook[s].quad[k].y[n], sLook[s].quad[k].z);
@@ -2000,6 +2002,12 @@ int portPm64ShapeTex(const void* pose, int shapeId, int texCount, const void* bo
     if (pose == NULL || texCount != 1) {
         return 0;
     }
+    /* asleep with shut eyes its art hasn't (sleep_faces_pc.c): a stand-in as its partner sleeps, any other as armed */
+    for (s = 0; s < STANDS && !(sStand[s].pose1 != 0 && sLook[s].pose == (const AnimationPose*)pose); s++) {
+    }
+    if (portSleepShapeTex(pose, s < STANDS ? portSleepPm64Face(sStand[s].p) : -1, texCount, boxTex)) {
+        return 1;
+    }
     for (s = 0; s < STANDS; s++) {
         const void* data;
         if (sShell[s].pose1 != 0 && sShell[s].ptr == (const AnimationPose*)pose) {
@@ -2010,7 +2018,7 @@ int portPm64ShapeTex(const void* pose, int shapeId, int texCount, const void* bo
                              (GXTexWrapMode)t->wrapT, GX_FALSE);
                 GXInitTexObjLOD(&obj, t->linear ? GX_LINEAR : GX_NEAR, t->linear ? GX_LINEAR : GX_NEAR, 0.0f, 0.0f,
                                 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
-                GXLoadTexObj(&obj, GX_TEXMAP0);
+                GXLoadTexObj(portUnitGreyObj(&obj), GX_TEXMAP0);
                 return 1;
             }
             return 0;
@@ -2022,7 +2030,7 @@ int portPm64ShapeTex(const void* pose, int shapeId, int texCount, const void* bo
             const void* data;
             for (k = 0; k < sLook[s].n; k++) {
                 if (sLook[s].part[k].shape == shapeId) {
-                    GXLoadTexObj(&sLook[s].part[k].tex, GX_TEXMAP0);
+                    GXLoadTexObj(portUnitGreyObj(&sLook[s].part[k].tex), GX_TEXMAP0);
                     GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX0, GX_FALSE, GX_PTIDENTITY);
                     GXLoadTexMtxImm(sLook[s].part[k].mtx, GX_TEXMTX0, GX_MTX2x4);
                     return 1;
@@ -2035,7 +2043,7 @@ int portPm64ShapeTex(const void* pose, int shapeId, int texCount, const void* bo
                              (GXTexWrapMode)t->wrapT, GX_FALSE);
                 GXInitTexObjLOD(&obj, t->linear ? GX_LINEAR : GX_NEAR, t->linear ? GX_LINEAR : GX_NEAR, 0.0f, 0.0f,
                                 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
-                GXLoadTexObj(&obj, GX_TEXMAP0);
+                GXLoadTexObj(portUnitGreyObj(&obj), GX_TEXMAP0);
                 return 1;
             }
         }

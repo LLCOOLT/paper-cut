@@ -17,6 +17,7 @@
 #include "port/labs.h"
 #include "port/mod_host.h"
 #include "port/modes.h"
+#include "port/open_world.h"
 #include "port/pm64.h"
 #include "port/postgame_extra.h"
 #include "port/qol.h"
@@ -208,7 +209,7 @@ static int wanted(int p) {
     const MarioWork* mario = marioGetPtr();
     return s->map != NULL && npcsOn() && strcmp(gp->currentMapName, s->map) == 0 &&
            (m->mode == PORT_MODE_NONE || m->finished) && mario != NULL && mario->characterId == 0 &&
-           swByteGet(0) >= s->story && !sceneDue(s) && portPm64PartnerAvailable(p) && !inParty(p);
+           portStoryReached(s->story) && !sceneDue(s) && portPm64PartnerAvailable(p) && !inParty(p);
 }
 
 /* --- the talk --- */
@@ -534,7 +535,7 @@ static void logRoom(void) {
             printf("[pm64] npcs in %s: %s %s\n", gp->currentMapName, portPm64PartnerName(p),
                    wanted(p)                              ? "stands here"
                    : !npcsOn()                            ? "off (the setting, the Lab, the ROM or a replay)"
-                   : swByteGet(0) < spotOf(p)->story       ? "not yet (the story)"
+                   : !portStoryReached(spotOf(p)->story)     ? "not yet (the story)"
                    : sceneDue(spotOf(p))                 ? "not yet (the room's scene: the Atomic Boo)"
                    : !portPm64PartnerAvailable(p)         ? "not joined yet"
                    : inParty(p)                           ? "in the party"

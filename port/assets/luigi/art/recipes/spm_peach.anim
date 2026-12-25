@@ -1,0 +1,271 @@
+{
+ "_help": "Play as Peach from the player's own Super Paper Mario (p_peach): made at link time by port/src/common/spm_playas_pc.c. Written by tools/port/spm_playas.py from its map: don't edit.",
+ "model": "p_peach",
+ "anims": {
+  "M_Z_1": {
+   "from": "Z_1",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_Z_9": {
+   "from": "Z_1",
+   "end": 2.0,
+   "loop": false
+  },
+  "M_S_1": {
+   "from": "S_1",
+   "end": 288.0,
+   "loop": true
+  },
+  "M_S_1@b": {
+   "from": "S_1",
+   "end": 240.0,
+   "loop": true
+  },
+  "M_Z_1@b": {
+   "from": "Z_1",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_P_1@b": {
+   "from": "KJ_1B",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_P_2@b": {
+   "from": "KJ_1A",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_S_3": {
+   "from": "S_3",
+   "end": 120.0,
+   "loop": true
+  },
+  "M_W_1": {
+   "from": "W_1",
+   "end": 40.0,
+   "loop": true
+  },
+  "M_W_4A": {
+   "from": "W_1",
+   "end": 40.0,
+   "loop": true
+  },
+  "M_R_1": {
+   "from": "R_1",
+   "end": 20.0,
+   "loop": true
+  },
+  "M_J_1A": {
+   "from": "J_1B",
+   "end": 6.0,
+   "loop": false
+  },
+  "M_J_1B": {
+   "from": "J_1B",
+   "end": 2.0,
+   "loop": false
+  },
+  "M_J_1C": {
+   "from": "J_1C",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_P_1": {
+   "from": "KJ_1B",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_P_2": {
+   "from": "KJ_1A",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_O_1": {
+   "from": "O_2B",
+   "end": 32.0,
+   "loop": true
+  },
+  "M_O_2": {
+   "from": "O_3B",
+   "end": 32.0,
+   "loop": true
+  },
+  "M_D_1": {
+   "from": "D_2",
+   "end": 6.0,
+   "loop": false
+  },
+  "M_D_2": {
+   "from": "D_4",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_D_8": {
+   "from": "D_6",
+   "end": 16.0,
+   "loop": false
+  },
+  "M_Z_11@b": {
+   "from": "D_7",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_D_7": {
+   "from": "D_7",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_D_7@b": {
+   "from": "D_7",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_U_3": {
+   "from": "U_1",
+   "end": 12.0,
+   "loop": false
+  },
+  "M_U_3@b": {
+   "from": "U_1",
+   "end": 12.0,
+   "loop": false
+  },
+  "M_D_7B": {
+   "from": "U_1",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_D_6": {
+   "from": "E_3",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_D_6@b": {
+   "from": "E_3",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_I_O": {
+   "from": "E_3",
+   "end": 24.0,
+   "loop": true
+  },
+  "M_I_O@b": {
+   "from": "E_3",
+   "end": 24.0,
+   "loop": true
+  },
+  "M_X_1": {
+   "from": "P_1",
+   "end": 64.0,
+   "loop": true
+  },
+  "M_I_2": {
+   "from": "T_1",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_I_3": {
+   "from": "T_1",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_N_B": {
+   "from": "T_2",
+   "end": 34.0,
+   "loop": false
+  },
+  "M_N_C": {
+   "from": "T_2",
+   "end": 70.0,
+   "loop": false
+  },
+  "M_N_C@b": {
+   "from": "T_2",
+   "end": 70.0,
+   "loop": false
+  },
+  "M_I_1": {
+   "from": "I_1",
+   "end": 4.0,
+   "loop": false
+  },
+  "M_I_U": {
+   "from": "I_1",
+   "end": 0.0,
+   "loop": false,
+   "range": [
+    4.0,
+    4.0
+   ]
+  },
+  "M_N_1": {
+   "from": "N_1",
+   "end": 12.0,
+   "loop": false
+  },
+  "M_F_1": {
+   "from": "N_8",
+   "end": 16.0,
+   "loop": true
+  },
+  "M_V_1@b": {
+   "from": "N_2",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_C_2": {
+   "from": "N_8",
+   "end": 36.0,
+   "loop": false,
+   "turns": 4
+  },
+  "M_N_8@b": {
+   "from": "N_8",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_Z_10@b": {
+   "from": "Z_1",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_A_3A@b": {
+   "from": "AC_3",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_A_3B@b": {
+   "from": "AC_6",
+   "end": 4.0,
+   "loop": false
+  },
+  "M_A_4@b": {
+   "from": "AC_5",
+   "end": 4.0,
+   "loop": false
+  },
+  "M_A_5@b": {
+   "from": "AC_5",
+   "end": 2.0,
+   "loop": false
+  },
+  "M_A_6@b": {
+   "from": "AC_7",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_C_3@b": {
+   "from": "S_1B",
+   "end": 180.0,
+   "loop": true
+  },
+  "SPM_BURN": {
+   "from": "D_5",
+   "end": 40.0,
+   "loop": true
+  }
+ }
+}

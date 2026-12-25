@@ -873,7 +873,7 @@ static BattleWeapon sCudgeFirstStrike = {
 static const PixlAnimMap kAnims[] = {
     {"S", "S_1", PIXL_FX_BOB},  {"Z", "S_1", PIXL_FX_BOB},   {"W", "W_1", 0}, {"R", "R_1", 0},
     {"F", "W_1", 0},            {"J", "W_1", 0},             {"T", "T_1", 0}, {"I", "T_1", 0},
-    {"N", "N_1", PIXL_FX_SWAY}, {"A", "A_1", 0},             {"D", "S_1", PIXL_FX_FLINCH},
+    {"N", "N_1", 0}, {"A", "A_1", 0},             {"D", "S_1", PIXL_FX_FLINCH},
     {"E", "S_1", 0},            {"H", "S_1", 0},             {"K", "S_1", 0}, {"G", "S_1", 0},
     {"C", "S_1", PIXL_FX_SHAKE}, {"O", "O_2", 0},            {"U", "O_2", 0}, {"X", "O_2", 0},
     {"Y", "O_2", 0},

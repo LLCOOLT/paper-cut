@@ -14,8 +14,10 @@
 #include "port/labs.h"
 #include "port/nx_audio.h"
 #include "port/practice.h"
+#include "port/remake_tree.h" /* (a folder on a phone: its listing, never less than it has) */
 #include "port/settings.h"
 #include "port/statesync.h"
+#include "port/tracks_file.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -593,6 +595,64 @@ static int compareTracks(const void* a, const void* b) {
     return x->kind != y->kind ? x->kind - y->kind : strcasecmp(x->title, y->title);
 }
 
+/* A tracks.txt written at a link with less music: the streams it doesn't name anywhere added at its end, and the
+   default map's line for a track it has only Paper Cut's own empty line for (port/tracks_file.h). What stands in it,
+   and what the player took out or emptied, stays as it is */
+static void addNew(void) {
+    static int kept[sizeof(sMap) / sizeof(sMap[0])], def[sizeof(sMap) / sizeof(sMap[0])];
+    const int nBgm = portBgmCount() < (int)(sizeof(sMap) / sizeof(sMap[0])) ? portBgmCount()
+                                                                            : (int)(sizeof(sMap) / sizeof(sMap[0]));
+    const size_t cap = (size_t)(nBgm + sTrackCount + 16) * 220;
+    char file[1100];
+    char* text;
+    char* add;
+    unsigned char* isNew;
+    size_t n = 0;
+    int i, streams = 0, lines = 0;
+    userFile(file, sizeof(file), "tracks.txt");
+    text = portTracksFileRead(file);
+    add = (char*)malloc(cap);
+    isNew = (unsigned char*)calloc((size_t)sTrackCount + 1, 1);
+    for (i = 0; text != NULL && isNew != NULL && i < sTrackCount; i++) {
+        isNew[i] = !portTracksFileNames(text, sTracks[i].name);
+        streams += isNew[i];
+    }
+    if (streams == 0 || add == NULL) {
+        free(text);
+        free(add);
+        free(isNew);
+        return;
+    }
+    memcpy(kept, sMap, sizeof(sMap));
+    memset(sMap, 0, sizeof(sMap));
+    defaultMap();
+    memcpy(def, sMap, sizeof(sMap));
+    memcpy(sMap, kept, sizeof(sMap));
+    n += (size_t)snprintf(add + n, cap - n, "\n# Added by Paper Cut: a later link has music this file didn't name (nothing "
+                                            "above was changed).\n");
+    for (i = 1; i < nBgm; i++) {
+        if (def[i] > 0 && isNew[def[i] - 1] && sMap[i] == 0 &&
+            portTracksFileLine(text, portBgmName(i)) == PORT_TRACKS_LINE_BLANK) {
+            n += (size_t)snprintf(add + n, cap - n, "%s = %s\n", portBgmName(i), sTracks[def[i] - 1].name);
+            sMap[i] = def[i];
+            lines++;
+        }
+    }
+    n += (size_t)snprintf(add + n, cap - n, "# Its streams added:\n");
+    for (i = 0; i < sTrackCount; i++) {
+        if (isNew[i]) {
+            n += (size_t)snprintf(add + n, cap - n, "#   %s\n", sTracks[i].name);
+        }
+    }
+    if (portTracksFileAdd(file, text, add)) {
+        printf("[ss] tracks.txt: %d streams it didn't name added, %d lines for them\n", streams, lines);
+        fflush(stdout);
+    }
+    free(text);
+    free(add);
+    free(isNew);
+}
+
 static void indexMusic(void) {
     int i, n = ctrRomCount(sRom);
     sTrackCount = 0;
@@ -631,6 +691,8 @@ static void indexMusic(void) {
         if (sTrackCount > 0) {
             writeMap();
         }
+    } else {
+        addNew();
     }
     for (i = 1; i < (int)(sizeof(sMap) / sizeof(sMap[0])); i++) {
         if (sMap[i] != 0 && sTracks[sMap[i] - 1].bgm == 0) {
@@ -687,7 +749,7 @@ static int isSs(CtrRom* r) {
 #ifdef __ANDROID__
 /* a picked folder (a content:// tree): its files listed, by their paths under it */
 static CtrRom* openTree(const char* tree) {
-    char* list = portAndroidListTree(tree);
+    char* list = portTreeListGame(PORT_TREE_SS, tree, NULL);
     const char** names;
     const char** docs;
     int count = 0, cap = 0;
@@ -881,6 +943,7 @@ static int linkLocked(const char* path, char* why, size_t whySize, int save) {
     sRom = r;
     sGeneration++;
     snprintf(sSource, sizeof(sSource), "%s", path);
+    portTreeStored(PORT_TREE_SS, path);
     snprintf(sCode, sizeof(sCode), "%s", ctrRomProductCode(r));
     sTitle = ctrRomTitleId(r);
     snprintf(sRegion, sizeof(sRegion), "%s", sCode[0] != '\0' ? regionOfCode(sCode) : regionOfFolder(r));
@@ -941,6 +1004,9 @@ static void ensure(void) {
             stored[n] = '\0';
             stored[strcspn(stored, "\r\n")] = '\0';
             got = stored[0] != '\0' ? resolveStored(stored, path, sizeof(path)) : -1;
+            if (got > 0) {
+                portTreeStored(PORT_TREE_SS, path); /* (what its listing says is the link's, read or not) */
+            }
             if (got == 0) {
                 printf("[ss] the linked Sticker Star folder's access was lost: pick it again\n");
             } else if (got > 0 && linkLocked(path, why, sizeof(why), 0) != PORT_SS_LINKED) {
@@ -1075,6 +1141,7 @@ void portSsUnlink(void) {
     ctrRomClose(sRom);
     sRom = NULL;
     sGeneration++;
+    portTreeStored(PORT_TREE_SS, NULL);
     sSource[0] = sRegion[0] = sCode[0] = '\0';
     sTitle = 0;
     sTrackCount = 0;
@@ -1258,17 +1325,120 @@ int portSsTrackFind(const char* name) {
 
 /* ---- Streams ---- */
 
-struct PortSsStream {
+/* A stream is one file, or a song the game keeps in parts (Gooper Blooper's fight: STRM_BGM_BOSS_BATTLE_3_NORMAL1
+ * to NORMAL4, each its own looping file of the same 10 bars' length): its parts one after another, each from its
+ * loop start to its loop end, so the whole song plays and loops. A playtest (2026-12-20): "only the first part of
+ * his song plays", the first part's 13 seconds over and over. Each part's own loop start is where the next one
+ * comes in: at the bar line, measured on the player's own files as smooth as each part's own loop seam (the second
+ * before it, each part's lead-in from silence, is left out, as at the game's own seams). NORMAL1_2 is the first part
+ * again with the others' lead-in, the way back round to it: the song goes 1, 2, 3, 4, then 1_2, 2, 3, 4 again. */
+#define SS_PARTS 6
+
+typedef struct SsPart {
     NxAudio* a;
+    unsigned from, to; /* its frames played (its own) */
+    unsigned at;       /* where they start in the song */
+    char name[48];
+} SsPart;
+
+struct PortSsStream {
+    SsPart part[SS_PARTS];
+    int parts, cur;
     PortSsStreamInfo info;
-    unsigned pos;
-    int loop; /* it goes on from its loop start by itself */
+    unsigned pos; /* in the song */
+    int loop;     /* it goes on from its loop start by itself */
 };
+
+/* path's file opened (out: its info); NULL with why */
+static NxAudio* streamFileOpen(const char* path, NxAudioInfo* ni, char* why, size_t whySize) {
+    size_t n = 0;
+    unsigned char* data = (unsigned char*)portSsLoad(path, STREAM_MAX, &n);
+    if (data == NULL) {
+        snprintf(why, whySize, "%s", sRom != NULL ? "not in the linked game" : "no game linked");
+        return NULL;
+    }
+    return portNxAudioOpenMem(data, n, ni, why, whySize); /* (BCSTM: the BFSTM reader's, the same blocks) */
+}
+
+static int streamLogOn(void) {
+    static int sOnLog = -1;
+    if (sOnLog < 0) {
+        const char* e = getenv("TTYD_MUSIC_LOG");
+        sOnLog = e != NULL && e[0] != '\0' && e[0] != '0';
+    }
+    return sOnLog;
+}
+
+/* a song in parts: path's file the first (".../<base>NORMAL1.bcstm"), its others added after it (the stream's first
+ * part already in s, its info in ni); 0 when it has none (s as it was) */
+static int streamParts(PortSsStream* s, const char* path, const NxAudioInfo* ni) {
+    static const char* const kNext[] = {"NORMAL2", "NORMAL3", "NORMAL4", "NORMAL5", "NORMAL1_2"};
+    const char* dot = strrchr(path, '.');
+    const size_t len = strlen(path);
+    char base[200], file[240];
+    size_t baseLen;
+    unsigned at;
+    int k, back = 0;
+    if (dot == NULL || len < 13 || (size_t)(dot - path) < 7 || strncmp(dot - 7, "NORMAL1", 7) != 0 ||
+        (size_t)(dot - 7 - path) >= sizeof(base) || !ni->hasLoop || ni->loopEnd <= ni->loopStart) {
+        return 0;
+    }
+    baseLen = (size_t)(dot - 7 - path);
+    memcpy(base, path, baseLen);
+    base[baseLen] = '\0';
+    for (k = 0; k < (int)(sizeof(kNext) / sizeof(kNext[0])) && s->parts < SS_PARTS; k++) {
+        NxAudioInfo pi;
+        char why[96];
+        NxAudio* a;
+        snprintf(file, sizeof(file), "%s%s%s", base, kNext[k], dot);
+        if (portSsFind(file) < 0) {
+            continue;
+        }
+        a = streamFileOpen(file, &pi, why, sizeof(why));
+        if (a == NULL || pi.rate != ni->rate || pi.channels != ni->channels || !pi.hasLoop ||
+            pi.loopEnd <= pi.loopStart || pi.loopEnd > pi.length) {
+            printf("[ss] %s: its part %s left out (%s)\n", path, kNext[k], a == NULL ? why : "not like the first");
+            fflush(stdout);
+            if (a != NULL) {
+                portNxAudioClose(a);
+            }
+            continue;
+        }
+        s->part[s->parts].a = a;
+        s->part[s->parts].from = pi.loopStart;
+        s->part[s->parts].to = pi.loopEnd;
+        snprintf(s->part[s->parts].name, sizeof(s->part[0].name), "%s", kNext[k]);
+        back |= strcmp(kNext[k], "NORMAL1_2") == 0;
+        s->parts++;
+    }
+    if (s->parts < 2) {
+        return 0;
+    }
+    /* the first part from its start to its loop end (its own lead-in once), the others their loops */
+    s->part[0].from = 0;
+    s->part[0].to = ni->loopEnd < ni->length ? ni->loopEnd : ni->length;
+    snprintf(s->part[0].name, sizeof(s->part[0].name), "NORMAL1");
+    for (at = 0, k = 0; k < s->parts; k++) {
+        s->part[k].at = at;
+        at += s->part[k].to - s->part[k].from;
+    }
+    s->info.length = at;
+    s->info.loops = 1;
+    /* round again from the second part when the first has its way back (NORMAL1_2, last), else from the first's loop */
+    s->info.loopStart = back ? s->part[1].at : ni->loopStart;
+    s->info.loopEnd = at;
+    printf("[ss] %s: a song in %d parts, played in turn (%u frames; it loops from %u):", path, s->parts, at,
+           s->info.loopStart);
+    for (k = 0; k < s->parts; k++) {
+        printf(" %s %u-%u", s->part[k].name, s->part[k].from, s->part[k].to);
+    }
+    printf("\n");
+    fflush(stdout);
+    return 1;
+}
 
 PortSsStream* portSsStreamOpen(const char* path, PortSsStreamInfo* info, char* why, size_t whySize) {
     char tmp[96];
-    unsigned char* data;
-    size_t n = 0;
     NxAudioInfo ni;
     PortSsStream* s;
     if (why == NULL || whySize == 0) {
@@ -1278,28 +1448,27 @@ PortSsStream* portSsStreamOpen(const char* path, PortSsStreamInfo* info, char* w
     if (portSsIsMusicPath(path)) {
         path += sizeof(MUSIC_PREFIX) - 1;
     }
-    data = (unsigned char*)portSsLoad(path, STREAM_MAX, &n);
-    if (data == NULL) {
-        snprintf(why, whySize, "%s", sRom != NULL ? "not in the linked game" : "no game linked");
-        return NULL;
-    }
     s = (PortSsStream*)calloc(1, sizeof(PortSsStream));
     if (s == NULL) {
-        free(data);
         snprintf(why, whySize, "out of memory");
         return NULL;
     }
-    s->a = portNxAudioOpenMem(data, n, &ni, why, whySize); /* (BCSTM: the BFSTM reader's, the same blocks) */
-    if (s->a == NULL) {
+    s->part[0].a = streamFileOpen(path, &ni, why, whySize);
+    if (s->part[0].a == NULL) {
         free(s);
         return NULL;
     }
+    s->parts = 1;
     s->info.rate = ni.rate;
     s->info.channels = ni.channels;
-    s->info.length = ni.length;
-    s->info.loops = ni.hasLoop && ni.loopEnd > ni.loopStart;
-    s->info.loopStart = s->info.loops ? ni.loopStart : 0;
-    s->info.loopEnd = s->info.loops ? (ni.loopEnd < ni.length ? ni.loopEnd : ni.length) : ni.length;
+    if (!streamParts(s, path, &ni)) {
+        s->part[0].from = 0;
+        s->part[0].to = ni.length;
+        s->info.length = ni.length;
+        s->info.loops = ni.hasLoop && ni.loopEnd > ni.loopStart;
+        s->info.loopStart = s->info.loops ? ni.loopStart : 0;
+        s->info.loopEnd = s->info.loops ? (ni.loopEnd < ni.length ? ni.loopEnd : ni.length) : ni.length;
+    }
     s->loop = s->info.loops;
     if (info != NULL) {
         *info = s->info;
@@ -1313,6 +1482,24 @@ void portSsStreamLoop(PortSsStream* s, int loop) {
     }
 }
 
+/* to the song's frame: the part it's in, there */
+static int streamTo(PortSsStream* s, unsigned frame) {
+    int k = s->parts - 1;
+    while (k > 0 && frame < s->part[k].at) {
+        k--;
+    }
+    if (!portNxAudioSeek(s->part[k].a, s->part[k].from + (frame - s->part[k].at))) {
+        return 0;
+    }
+    if (k != s->cur && s->parts > 1 && streamLogOn()) {
+        printf("[ss] music: part %s from the song's frame %u\n", s->part[k].name, frame);
+        fflush(stdout);
+    }
+    s->cur = k;
+    s->pos = frame;
+    return 1;
+}
+
 int portSsStreamRead(PortSsStream* s, short* out, int frames) {
     int done = 0;
     if (s == NULL || frames <= 0) {
@@ -1320,17 +1507,33 @@ int portSsStreamRead(PortSsStream* s, short* out, int frames) {
     }
     while (done < frames) {
         int want = frames - done, got;
+        const SsPart* p;
+        unsigned end;
         if (s->loop && s->pos >= s->info.loopEnd) {
-            if (!portNxAudioSeek(s->a, s->info.loopStart)) {
+            if (!streamTo(s, s->info.loopStart)) {
                 break;
             }
-            s->pos = s->info.loopStart;
         }
         if (s->loop && s->pos + (unsigned)want > s->info.loopEnd) {
             want = (int)(s->info.loopEnd - s->pos);
         }
-        got = portNxAudioRead(s->a, out + done * 2, want);
+        p = &s->part[s->cur];
+        end = p->at + (p->to - p->from);
+        if (s->pos >= end && s->cur + 1 < s->parts) {
+            if (!streamTo(s, end)) { /* (the next part, from its loop start: on the bar line) */
+                break;
+            }
+            continue;
+        }
+        if (s->parts > 1 && s->pos + (unsigned)want > end) {
+            want = (int)(end > s->pos ? end - s->pos : 0);
+        }
+        got = want > 0 ? portNxAudioRead(p->a, out + done * 2, want) : 0;
         if (got <= 0) {
+            if (s->cur + 1 < s->parts) {
+                s->pos = end; /* (a part short of its loop end: the next all the same) */
+                continue;
+            }
             if (s->loop && s->pos > s->info.loopStart) {
                 s->pos = s->info.loopEnd; /* (short of its loop end: back to its start all the same) */
                 continue;
@@ -1344,16 +1547,18 @@ int portSsStreamRead(PortSsStream* s, short* out, int frames) {
 }
 
 int portSsStreamSeek(PortSsStream* s, unsigned frame) {
-    if (s == NULL || frame > s->info.length || !portNxAudioSeek(s->a, frame)) {
+    if (s == NULL || frame > s->info.length) {
         return 0;
     }
-    s->pos = frame;
-    return 1;
+    return streamTo(s, frame);
 }
 
 void portSsStreamClose(PortSsStream* s) {
     if (s != NULL) {
-        portNxAudioClose(s->a);
+        int k;
+        for (k = 0; k < s->parts; k++) {
+            portNxAudioClose(s->part[k].a);
+        }
         free(s);
     }
 }

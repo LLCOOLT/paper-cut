@@ -883,7 +883,7 @@ static void piccoloInit(void) {
 static const PixlAnimMap kAnims[] = {
     {"S", "S_1", PIXL_FX_BOB},     {"Z", "Z_1", 0},             {"W", "W_1", 0},
     {"J", "W_1", PIXL_FX_STRETCH}, {"F", "W_1", 0},             {"R", "R_1", 0},
-    {"T", "T_1", 0},               {"N", "N_1", PIXL_FX_SWAY},  {"D", "O_2", PIXL_FX_FLINCH},
+    {"T", "T_1", 0},               {"N", "N_1", 0},  {"D", "O_2", PIXL_FX_FLINCH},
     {"G", "S_1", 0},               {"C", "O_2", PIXL_FX_SHAKE}, {"I", "T_1", 0},
     {"O", "O_2", 0},               {"U", "A_2", 0},             {"X", "A_2", PIXL_FX_SPIN},
     {"Y", "A_2", PIXL_FX_SPIN},    {"A", "A_2", 0},             {"E", "S_1", 0},

@@ -55,6 +55,9 @@ int portSpmSfxPlay(const char* label, int vol, int pan, float pitch);
 void portSpmSfxSet(int handle, int vol, int pan);
 /* Stops it (a 10 ms fade). 0 handle: every SPM sound. */
 void portSpmSfxStop(int handle);
+/* Stops every sound that plays until stopped (the looping waves, the sequences going); returns how many. A battle's end:
+ * no boss move's loop sounds on after it. */
+int portSpmSfxStopLoops(void);
 /* A wave sound's longer fade-out (ms; at least the stop's 10 ms): a voice handing over to the next one */
 void portSpmSfxFadeOut(int handle, int ms);
 /* 1 while it plays */

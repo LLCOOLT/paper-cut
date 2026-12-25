@@ -1,0 +1,112 @@
+# The Wardrobe's costumes from behind (docs/COSTUMES.md): the pictures of a/pc_costume_back
+# (tools/port/costume_back.py), made from the enemies' own drawings on the player's disc. The game never
+# shows a Koopa, a Paratroopa, a Paragoomba, a Boo, a Bob-omb's key end-on, a Buzzy Beetle or a Spiny from
+# behind, so each is put together from what it does show: a whole shell from outside (c_koura), the wings,
+# domes and spikes as they are, a Boo without its face, the key's handle without its shaft.
+
+# the shell's white rim alone, and the dome's outline above it
+steps rim
+  piece rim model c_koura 2
+  @rim alpha set 0 where s>=0.3
+  @rim mask dome poly 27,64 30,46 44,28 62,14 84,5 112,5 134,13 154,28 168,46 173,64 160,84 134,99 100,103 66,99 40,84
+  @rim alpha set 0 in dome
+end
+
+# the Koopa's: the whole shell, its green the red of the Koopa's own
+image art/models/pc_costume_back/koopa.png
+  load model c_koura 2
+  hsv where h=70..170 s>=0.3 hue =13 val *1.18
+  scale 152 120 smooth
+end
+
+# the Paratroopa's: its wing, and the same wing the other way, grown from one place
+image art/models/pc_costume_back/para.png
+  piece r model c_nokoteki 0
+  @r crop 170 56 76 88
+  piece l model c_nokoteki 0
+  @l crop 170 56 76 88
+  @l flip x
+  canvas 152 88
+  paste l 0 0
+  paste r 76 0
+end
+
+# the Paragoomba's
+image art/models/pc_costume_back/parag.png
+  piece r model c_kuribo 5
+  @r crop 46 4 48 56
+  piece l model c_kuribo 5
+  @l crop 46 4 48 56
+  @l flip x
+  canvas 96 56
+  paste l 1 0
+  paste r 47 0
+end
+
+# the Boo: its own drawing, its face covered by the plain half of its body the other way round
+image art/models/pc_costume_back/boo.png
+  load model c_teresa 15
+  piece half model c_teresa 15
+  @half crop 51 0 39 57
+  @half flip x
+  piece plain model c_teresa 15
+  @plain crop 40 55 20 12
+  piece brow model c_teresa 15
+  @brow crop 53 14 6 16
+  paste half 9 0 copy
+  paste brow 46 14
+  paste plain 24 54
+end
+
+# the Bob-omb's key, end-on: its handle's outer half and the same the other way round, the shaft behind it
+image art/models/pc_costume_back/key.png
+  piece r model c_bomhey 5
+  @r crop 44 0 20 64
+  piece l model c_bomhey 5
+  @l crop 44 0 20 64
+  @l flip x
+  canvas 40 64
+  paste l 0 0
+  paste r 20 0
+end
+
+# the Buzzy Beetle's: the same shell, with the Buzzy Beetle's own dome in it (its near half, and the same
+# the other way round)
+image art/models/pc_costume_back/buzzy.png
+  load model c_koura 2
+  hsv where h=70..200 s>=0.3 hue =280 sat *0.5
+  mask inside poly 27,66 31,56 38,43 48,30 62,17 75,10 90,7 112,7 125,10 138,18 152,30 163,45 170,58 173,66 168,76 158,86 145,95 130,100 110,102 88,102 68,99 52,92 38,82 30,73
+  piece src model c_met 5
+  @src colours blue sample 40 30
+  piece blue canvas 200 136
+  @blue fill in inside blue
+  piece r model c_met 5
+  @r alpha set 0 where s<0.6 or l<30
+  @r crop 46 13 34 45
+  @r scale 80 104 smooth
+  piece l model c_met 5
+  @l alpha set 0 where s<0.6 or l<30
+  @l crop 46 13 34 45
+  @l flip x
+  @l scale 80 104 smooth
+  @blue paste l 20 2
+  @blue paste r 100 2
+  mask outside rect 0 0 199 135
+  mask outside - mask inside
+  @blue alpha set 0 in outside
+  paste blue 0 0
+  scale 152 120 smooth
+end
+
+# the Spiny's: its ball of spikes from outside, in the shell's rim
+image art/models/pc_costume_back/spiny.png
+  use rim
+  @rim scale 122 88 smooth
+  canvas 144 144
+  piece ball model c_togezo 0
+  @ball mask low rect 0 112 143 143
+  @ball alpha set 0 in low
+  paste ball 0 0
+  paste rim 11 38
+  crop 0 0 144 136
+end

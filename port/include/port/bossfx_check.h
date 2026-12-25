@@ -25,8 +25,13 @@ void portBossFxTarget(const struct BattleUnit* target);
  * strike at S, touch at C, guard at G (its window G-7..G): off D frames ok|FAIL" (FAIL past 3 frames), the touch
  * read from the boss's joints as drawn (boss_tells.h: a joint in the target's box, a swing's end, a landing), a
  * thrown part's or a flying look's arrival at the target; and "camera: the boss and its target in the frame N% of
- * the strike ok|FAIL" (FAIL under 90%) */
+ * the strike ok|FAIL" (FAIL under 90%). A lunge's or a stomp's has one more, "its body on its target N frames before
+ * the guard" (its drawn points come into the target's box in the strike) or "its front N short of its target at the
+ * guard, on frame F of its strike" (one its run brought there), and a move flagged M whose strike is out of time by
+ * them fails its [bossfx] line ("its strike out of time") */
 void portBossFxStrike(const struct BattleUnit* self, int kind);
+/* the frame its strike's own animation lands its blow on (its move's table), when the engine knows it */
+void portBossFxKey(const struct BattleUnit* self, int frames);
 void portBossFxGuard(const struct BattleUnit* self, const struct BattleUnit* target);
 /* what's seen on the first target now: an attack on everyone's effect put on it (its flash, its dust, its blast) or
  * the stage shaken by it; the touch, if nothing touched before (an attack on everyone whose body never reaches) */
@@ -36,6 +41,8 @@ void portBossFxPhase(const struct BattleUnit* self, int phase, int in);
 /* the PM64 boss draw (pm64_enemy_pc.c): its row, its frame's state, its sprite's height in the world and its paper
  * turn (degrees: 90 is edge-on) */
 void portBossFxPm64Draw(const struct BattleUnit* u, int row, unsigned state, float height, float turn);
+/* its lowest drawn pixel (world y): when its body comes down on a foe */
+void portBossFxPm64Lowest(const struct BattleUnit* u, float lo);
 /* something the engine flies itself (a PM64 prop or swarm): its place this frame */
 void portBossFxTraveller(const struct BattleUnit* self, const float pos[3]);
 /* a world point on the 640x480 screen; 0 if behind the camera */

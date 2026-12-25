@@ -7,6 +7,7 @@
 #include "port/gameplus.h"
 #include "port/legend_rank.h"
 #include "port/members.h"
+#include "port/rando_pool.h"
 #include "port/pm64.h"
 #include "port/replay.h"
 #include "port/save_words.h"
@@ -83,7 +84,8 @@ _Static_assert(PORT_GSW_LOOK_HP_POUCH_LAST - PORT_GSW_LOOK_HP_POUCH_FIRST + 1 ==
 _Static_assert(PM64_PARTNER_COUNT == 9, "look_hp: 8 PM64 partners");
 
 int portLookHpShared(void) {
-    return portGameplus("shared_partner_hp") != 0;
+    /* (a mode's lent pouch: the place's numbers are everyone's on it, members.h portMembersLend) */
+    return portGameplus("shared_partner_hp") != 0 || portMembersPlaceRanks();
 }
 
 static int memberFromLook(int host, int look) {
@@ -125,7 +127,8 @@ static int joined(const PouchPartyData* pd) {
 /* the place has someone of its own: its partner joined, or a friend of Luigi's carried on it while its partner hasn't
    (sec. 1.3a: the host's joined flag is never set; superluigi.h portLuigiEngineCarried) */
 static int placeIn(const PouchData* pouch, int host) {
-    return joined(&pouch->partyData[host]) || portLuigiEngineCarried(host);
+    return joined(&pouch->partyData[host]) || portLuigiEngineCarried(host) ||
+           portRandoPoolCarried(host); /* (port/rando_pool.h: a found partner the same way) */
 }
 
 static int keptHpForMax(int i, int maxNow) {
@@ -195,6 +198,10 @@ static void logLooks(const PouchData* pouch) {
     }
 }
 
+static void keepHostRank(int host, const PouchPartyData* pd) {
+    portMemberRaiseRankFlags(host, pd->techLevel);
+}
+
 void portLookHpSync(int force) {
     PouchData* pouch;
     int host;
@@ -224,6 +231,9 @@ void portLookHpSync(int force) {
                     lookSet(i, LOOK_MAX, maxM);
                 }
             }
+            if (!fresh) {
+                keepHostRank(host, pd);
+            }
             rank = portMemberRank(m);
             pd->HPLevel = pd->attackLevel = pd->techLevel = (s16)rank;
             gp->gsw[GSW_POUCH + host - 1] = (u8)(now + 1);
@@ -244,6 +254,9 @@ void portLookHpSync(int force) {
         if (!portLookHpShared()) {
             putAway(in, pd);
         }
+        if (in >= 0 && in < 7 && in + 1 == host && joined(pd)) {
+            keepHostRank(host, pd);
+        }
         rank = portMemberRank(m);
         pd->HPLevel = pd->attackLevel = pd->techLevel = (s16)rank;
         gp->gsw[GSW_POUCH + host - 1] = (u8)(now + 1);
@@ -254,6 +267,8 @@ void portLookHpSync(int force) {
             } else {
                 pd->currentHP = pd->maximumHP;
             }
+        } else if (pd->currentHP > pd->maximumHP) {
+            pd->currentHP = pd->maximumHP;
         }
         if (lookLogOn()) {
             printf("[lookhp] place %d: %s put away at %d/%d, %s in at %d/%d%s\n", host, portMemberName(in + 1),
@@ -368,6 +383,13 @@ void portLookHpAddAllBut(int skip, int hp) {
         eachKept(0, addOneBut, hp);
         sAddSkip = 0;
     }
+}
+
+int portLookHpPouchMember(int host) {
+    if (host < 1 || host > 7 || gp == NULL) {
+        return 0;
+    }
+    return gp->gsw[GSW_POUCH + host - 1];
 }
 
 int portLookHpInPouch(int m) {

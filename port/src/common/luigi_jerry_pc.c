@@ -14,7 +14,7 @@
  * every Blast point of the room within reach runs its script (a cracked wall,
  * packed ice, a fuse). Luigi too close is thrown back, unhurt.
  *
- * Battle: his own unit (on Bobbery's kind, his model and poses) and three
+ * Battle: his own unit (on Bobbery's kind, his model and poses) and four
  * moves of his own, each its own script with the game's action commands:
  *   Lit Fuse (0 FP)   he lights his fuse (hold A and let go as the fuse
  *                     meter lights: the power gauge), walks up to one foe
@@ -23,7 +23,27 @@
  *                     the blast gauge before time runs out;
  *   Short Fuse (2 FP) he winds himself up and charges Luigi's next attack:
  *                     rotate the stick until the fuse catches.
- * His field first strike (the Blast catching a foe) is his own as well. */
+ *   Demolition (6 FP, Ultra) his Ultra move, below.
+ * His field first strike (the Blast catching a foe) is his own as well.
+ *
+ * Demolition, the design (a fourth move at Ultra, as TTYD's partners have):
+ *   What   a Bob-omb's demolition job on one foe's armour. 6 FP, from Ultra rank (the menu and the party menu's
+ *          fourth row). One foe, wherever it stands (as Lit Fuse); explosive, unguardable, flips shelled and
+ *          bomb-flippable foes, and it PIERCES Defense.
+ *   AC     the buttons shown, in order (ButtonDown, SetupAC 10: Vivian's Veil's), three of them: each right one is
+ *          a charge packed in. None of his other three is a button row (Lit Fuse 15 power gauge, Big Bang 6 mash,
+ *          Short Fuse 9 stick rotate), and no partner of Mario's packs a charge.
+ *   Effect 5 damage on a success (any button pressed right), 3 on a miss, through Defense either way; and per
+ *          charge packed the foe's Defense drops by 1 for 2 turns (all three: Defense -3). A miss: the blast only.
+ *          Why pick it: Lit Fuse (0 FP) is his everyday hit; Demolition is the answer to an armoured foe (a
+ *          Koopatrol, Bowser, the Shadow Queen's hands) and sets up Luigi's own attacks on it for two turns.
+ *   Look   his fuse catches (L_1, embers) and he marches up to the foe's face (L_2, as Lit Fuse); there he sets his
+ *          shoulder to its armour, feet dug in, heaving (A_4A, new), and each right button is one hard tamp (A_4B,
+ *          new: rears up and rams the charge in, a stamp of the front foot, a clank and a spit of embers); then the
+ *          last of the fuse (A_3), the blast (the Bob-omb burst, the big one if any charge went in), and his own
+ *          blast throws him home (jerry_blown_home, A on the landing for a Stylish). Every pose is a clip of his own
+ *          parts (tools/port/friend_motions/jerry.py): nothing scales, shakes or tilts the whole of him. */
+#include "port/ui_kit.h" /* PORT_SFX_REFUSED */
 #include "port/superluigi.h"
 #include "port/superluigi_evt.h"
 #include "port/coop_abilities.h"
@@ -43,6 +63,8 @@
 #include "driver/animdrv.h"
 #include "driver/dispdrv.h"
 #include "driver/hitdrv.h"
+#include "driver/mobjdrv.h"
+#include "driver/casedrv.h"
 #include "driver/msgdrv.h"
 #include "driver/npcdrv.h"
 #include "eff/eff_bomb.h"
@@ -111,9 +133,10 @@ static PoseTableEntry kBattlePoses[] = {
     {BTL_POSE_ZERO_GRAVITY, "J_1B"}, {49, "J_1A"}, {BTL_POSE_DEFEND, "G_1"}, {BTL_POSE_STAY_DEFAULT, "S_1"},
 };
 
-static BattleWeapon sLitFuse, sBigBang, sShortFuse, sFirst;
-/* the party menu's rows, in rank order (Normal: 2 rows, Super: 3): Big Bang comes with Super, as in battle */
-static BattleWeapon* sWaza[4] = {&sLitFuse, &sShortFuse, &sBigBang, NULL};
+static BattleWeapon sLitFuse, sBigBang, sShortFuse, sDemolition, sFirst;
+/* the party menu's rows, in rank order (Normal: 2 rows, Super: 3, Ultra: 4): Big Bang comes with Super and
+   Demolition with Ultra, as in battle */
+static BattleWeapon* sWaza[4] = {&sLitFuse, &sShortFuse, &sBigBang, &sDemolition};
 static BattleUnitKind sKind;
 static BattleUnitKindPart sParts[1];
 static BattleDataEntry sData[16];
@@ -190,12 +213,17 @@ static void addMove(BattleCommand* command, s32* count, BattleWeapon* weapon) {
     (*count)++;
 }
 
-/* His battle menu (unit data tag 1): Lit Fuse and Short Fuse, and Big Bang from Super (as the party menu) */
+/* His battle menu (unit data tag 1): Lit Fuse and Short Fuse, Big Bang from Super and Demolition from Ultra (as
+   the party menu) */
 static void makeMenu(BattleCommand* command, s32* count) {
+    const short rank = pouchGetPtr()->partyData[SLOT].attackLevel;
     addMove(command, count, &sLitFuse);
     addMove(command, count, &sShortFuse);
-    if (pouchGetPtr()->partyData[SLOT].attackLevel >= 1) {
+    if (rank >= 1) {
         addMove(command, count, &sBigBang);
+    }
+    if (rank >= 2) {
+        addMove(command, count, &sDemolition);
     }
 }
 
@@ -243,8 +271,9 @@ static EVT_BEGIN(jerry_blown_home)
     CALL(btlevtcmd_WaitEventEnd, LW(15))
     IF_INT_GREATER_OR_EQUAL(LW(6), 2)
         CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("Y_1"))
-        CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(0))
-        CALL(btlevtcmd_AudienceDeclareAcrobatResult, LW(0), 1, 0, 0, 0)
+        /* (the move's own weapon, LW(12), which every caller sets: the first strike has no command menu, and asking
+           it for the weapon gave NULL, a crash as the Stylish was declared: 0.7.1, the Pit) */
+        CALL(btlevtcmd_AudienceDeclareAcrobatResult, LW(12), 1, 0, 0, 0)
         /* (his hops for joy are the clip's own: no squash of the unit) */
         WAIT_FRAMES(42)
     ELSE
@@ -671,6 +700,183 @@ static EVT_BEGIN(jerry_short_fuse)
     RETURN
 EVT_END()
 
+/* Demolition: the charges packed (in: the buttons pressed right, 0-3): the foe's Defense drops 1 a charge for 2
+   turns (the weapon's own Defense change, applied as it hits; none on a miss) */
+static USER_FUNC(jerry_demo_charges) {
+    s32 n = evtGetValue(event, event->args[0]);
+    (void)isFirstCall;
+    n = n < 0 ? 0 : n > 3 ? 3 : n;
+    sDemolition.defChangeChance = n > 0 ? 100 : 0;
+    sDemolition.defChangeTime = n > 0 ? 2 : 0;
+    sDemolition.defChangeStrength = (s8)-n;
+    printf("[jerry] Demolition: %d charge(s) packed, Defense -%d for %d turns\n", (int)n, (int)n, n > 0 ? 2 : 0);
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+
+/* Demolition (Ultra; the design is at the top of the file): fuse lit, he marches up to the foe's face, sets his
+ * shoulder to its armour and packs the charge (the buttons in order, a tamp for each), and goes off on it */
+static EVT_BEGIN(jerry_demolition)
+    CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 20, FLOAT(0.0f), FLOAT(0.69921875f))
+    CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
+    IF_INT_EQUAL(LW(3), -1)
+        GOTO(99)
+    END_IF
+    CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(12))
+    CALL(btlevtcmd_WeaponAftereffect, LW(12))
+    CALL(btlevtcmd_AttackDeclare, BTL_UNIT_SELF, LW(3), LW(4))
+    CALL(btlevtcmd_WaitGuardMove)
+    CALL(btlevtcmd_CommandPayWeaponCost, BTL_UNIT_SELF)
+    CALL(btlevtcmd_RunDataEventChild, BTL_UNIT_SELF, 7)
+    CALL(btlevtcmd_CalculateFaceDirection, BTL_UNIT_SELF, -1, LW(3), LW(4), 16, LW(15))
+    CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
+    CALL(evt_btl_camera_set_mode, 0, 11)
+    CALL(evt_btl_camera_set_homing_unitparts, 0, BTL_UNIT_SELF, 1, LW(3), LW(4))
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 2)
+    CALL(evt_btl_camera_set_zoom, 0, 200)
+    /* the fuse catches: he sets himself, lit (L_1), embers off it from here to the blast */
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("L_1"))
+    CALL(evt_snd_sfxon, STRING("SFX_ENM_BOMB_SPARK1"), 0)
+    BEGIN_SIBLING_EVENT_GET_ID(LW(14))
+        SET_VALUE(LW(8), 8)
+        SET_VALUE(LW(9), 3)
+        CALL_CHILD(jerry_fizz)
+    END_SIBLING_EVENT
+    WAIT_FRAMES(24)
+    /* up to the foe's face on his lit march (Bobbery's spot, as Lit Fuse) */
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING(JP_LWALK))
+    CALL(evt_snd_sfxon, STRING("SFX_ENM_BOMB_WAIT1"), LW(13))
+    CALL(jerry_bomb_hit_pos, BTL_UNIT_SELF, LW(3), LW(4), LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_GetStatusMg, BTL_UNIT_SELF, LW(6))
+    MULTIPLY_FLOAT(LW(6), 14)
+    CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), LW(6))
+    CALL(btlevtcmd_TransStageFloorPosition, LW(0), LW(1), LW(2))
+    ADD(LW(2), 5)
+    CALL(btlevtcmd_SetMoveSoundDataWork, BTL_UNIT_SELF, STRING("SFX_ENM_BOMB_MOVE1"), 0, 0, -1, -1, 0, 0)
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), 0, LW(2), 90, -2, 1)
+    /* there: his shoulder to its armour, feet dug in, heaving (A_4A); the camera in close */
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_4A"))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_PARTY_BATTLE_LANDING1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 2)
+    CALL(evt_btl_camera_set_zoom, 0, 300)
+    /* each button pressed right: one hard tamp of the charge (A_4B), a clank and a spit of embers off the fuse (the
+       press count, live from the command: a count left from an earlier command followed down first) */
+    BEGIN_SIBLING_EVENT_GET_ID(LW(15))
+        CALL(btlevtcmd_AcGetOutputParam, 0, LW(7))
+        LOOP(0)
+            CALL(btlevtcmd_AcGetOutputParam, 0, LW(6))
+            IF_INT_LESS(LW(6), LW(7))
+                SET_VALUE(LW(7), LW(6))
+            END_IF
+            IF_INT_GREATER(LW(6), LW(7))
+                SET_VALUE(LW(7), LW(6))
+                CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_4B"))
+                WAIT_FRAMES(6) /* (the ram lands) */
+                CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_STG7_CRANE_BUTTON_PUSH1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+                CALL(evt_snd_sfxon, STRING("SFX_ENM_BOMB_SPARK1"), 0)
+                CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+                CALL(btlevtcmd_GetHeight, BTL_UNIT_SELF, LW(9))
+                ADD(LW(1), LW(9))
+                CALL(jerry_embers, LW(0), LW(1), LW(2), 7, FLOAT(12.0f))
+                WAIT_FRAMES(8)
+                CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_4A"))
+            END_IF
+            WAIT_FRAMES(1)
+        END_LOOP
+    END_SIBLING_EVENT
+    /* the buttons shown, in order (Vivian's Veil's command), three of them; the time by difficulty */
+    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
+    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
+    CALL(btlevtcmd_AcGetDifficulty, LW(0))
+    SUBTRACT(LW(0), 3)
+    SWITCH(LW(0))
+        CASE_LESS_OR_EQUAL(-2)
+        SET_VALUE(LW(0), 300)
+        CASE_EQUAL(-1)
+        SET_VALUE(LW(0), 240)
+        CASE_EQUAL(0)
+        SET_VALUE(LW(0), 200)
+        CASE_EQUAL(1)
+        SET_VALUE(LW(0), 160)
+        CASE_DEFAULT
+        SET_VALUE(LW(0), 120)
+    END_SWITCH
+    CALL(btlevtcmd_AcSetParamAll, LW(0), 1, 3, -3, 3, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR)
+    CALL(btlevtcmd_AcSetFlag, 2)
+    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 10, 1, 0)
+    WAIT_FRAMES(22)
+    CALL(btlevtcmd_StartAC, 1)
+    CALL(btlevtcmd_ResultAC)
+    CALL(btlevtcmd_AcGetOutputParam, 0, LW(10))
+    CALL(btlevtcmd_GetResultAC, LW(0))
+    WAIT_FRAMES(14) /* (the last tamp lands) */
+    DELETE_EVENT(LW(15))
+    IF_BITS_CLEAR(LW(0), 2)
+        SET_VALUE(LW(10), 0)
+    END_IF
+    CALL(jerry_demo_charges, LW(10))
+    /* the last of the fuse: he draws himself up against it (A_3), the fuse spitting faster as it runs out */
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING(JP_SWELL))
+    DELETE_EVENT(LW(14))
+    BEGIN_SIBLING_EVENT_GET_ID(LW(14))
+        SET_VALUE(LW(8), 4)
+        SET_VALUE(LW(9), 4)
+        CALL_CHILD(jerry_fizz)
+    END_SIBLING_EVENT
+    WAIT_FRAMES(40)
+    DELETE_EVENT(LW(14))
+    CALL(evt_snd_sfxoff, LW(13))
+    /* the blast: the big burst once any charge went in */
+    CALL(evt_snd_sfxon, STRING("SFX_ENM_BOMB_ATTACK2"), 0)
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_GetHeight, BTL_UNIT_SELF, LW(6))
+    DIVIDE(LW(6), 2)
+    ADD(LW(1), LW(6))
+    IF_INT_GREATER(LW(10), 0)
+        CALL(evt_eff64, STRING(""), STRING("bomb_n64"), 1, LW(0), LW(1), LW(2), 0, 0, 0, 0, 0, 0, 0, 0)
+        CALL(evt_btl_camera_shake_h, 0, 8, 0, 16, 13)
+    ELSE
+        CALL(evt_eff64, STRING(""), STRING("bomb_n64"), 0, LW(0), LW(1), LW(2), 0, 0, 0, 0, 0, 0, 0, 0)
+        CALL(evt_btl_camera_shake_h, 0, 4, 0, 10, 13)
+    END_IF
+    CALL(btlevtcmd_StageDispellFog)
+    CALL(jerry_lit_guard, LW(3), LW(9))
+    CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), 256, LW(5))
+    IF_INT_NOT_EQUAL(LW(5), 1)
+        IF_INT_EQUAL(LW(5), 3)
+            CALL(btlevtcmd_StartAvoid, LW(3), 38)
+        END_IF
+        IF_INT_EQUAL(LW(5), 6)
+            CALL(btlevtcmd_StartAvoid, LW(3), 39)
+        END_IF
+        IF_INT_EQUAL(LW(5), 2)
+            CALL(btlevtcmd_StartAvoid, LW(3), 40)
+        END_IF
+        GOTO(90)
+    END_IF
+    IF_INT_GREATER(LW(10), 0)
+        CALL(btlevtcmd_CommandCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
+        CALL(btlevtcmd_GetResultPrizeLv, LW(3), 0, LW(6))
+        CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
+    ELSE
+        CALL(btlevtcmd_CommandCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), DAMAGE_FLAG_LAST_HIT, LW(5))
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
+    END_IF
+    LABEL(90)
+    CALL(btlevtcmd_StopAC)
+    /* thrown up by his own blast, he comes down at his place (A as he lands: a Stylish bounce) */
+    CALL_CHILD(jerry_blown_home)
+    CALL(evt_audience_ap_recovery)
+    CALL(btlevtcmd_InviteApInfoReport)
+    LABEL(99)
+    CALL(btlevtcmd_ResetFaceDirection, BTL_UNIT_SELF)
+    CALL_CHILD(btldefaultevt_SuitoruBadgeEffect)
+    CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
+    RETURN
+EVT_END()
+
 /* His field first strike (the Blast caught a foe): he runs in, fuse lit, and goes off on it */
 static EVT_BEGIN(jerry_first_attack)
     CALL(btlevtcmd_GetFirstAttackTarget, LW(3), LW(4))
@@ -799,9 +1005,10 @@ static void makeWeapons(void) {
     sLitFuse.description = "sl_je_lit_h";
     sLitFuse.acHelpMsg = "sl_je_lit_ac";
     sLitFuse.baseFpCost = 0;
-    sLitFuse.hpDamageWork[0] = 2, sLitFuse.hpDamageWork[1] = 3;
-    sLitFuse.hpDamageWork[2] = 3, sLitFuse.hpDamageWork[3] = 4;
-    sLitFuse.hpDamageWork[4] = 3, sLitFuse.hpDamageWork[5] = 4;
+    /* (a success as Bobbery's Bomb at the same rank, 4/5/6: 3/4/4 left him a third short at Ultra) */
+    sLitFuse.hpDamageWork[0] = 2, sLitFuse.hpDamageWork[1] = 4;
+    sLitFuse.hpDamageWork[2] = 3, sLitFuse.hpDamageWork[3] = 5;
+    sLitFuse.hpDamageWork[4] = 3, sLitFuse.hpDamageWork[5] = 6;
     sLitFuse.targetPropertyFlags = TARGET_PROP_START_OPPOSING_SIDE;
     sLitFuse.special |= SPECIAL_UNGUARDABLE;
     /* a bomb flips what a stomp can't touch: a Buzzy, a Spike Top (their defense 4 took it to 0, for ever) */
@@ -844,6 +1051,19 @@ static void makeWeapons(void) {
     sShortFuse.counterResistFlags = COUNTER_RESIST_ALL;
     sShortFuse.chargeStrength = rank >= 2 ? 4 : 3;
     sShortFuse.attackEvtScript = jerry_short_fuse;
+    /* Demolition (Ultra): 6 FP, one foe, explosive, through Defense: 3/5 (the rank's own pair: he has it only at
+       Ultra), and Defense -1 a charge packed for 2 turns (jerry_demo_charges, as the command ends) */
+    sDemolition = sLitFuse;
+    sDemolition.name = "sl_je_demo";
+    sDemolition.description = "sl_je_demo_h";
+    sDemolition.acHelpMsg = "sl_je_demo_ac";
+    sDemolition.baseFpCost = 6;
+    sDemolition.hpDamageWork[0] = 3, sDemolition.hpDamageWork[1] = 5;
+    sDemolition.hpDamageWork[2] = 3, sDemolition.hpDamageWork[3] = 5;
+    sDemolition.hpDamageWork[4] = 3, sDemolition.hpDamageWork[5] = 5;
+    sDemolition.special |= SPECIAL_PIERCES_DEFENSE;
+    sDemolition.defChangeChance = 0, sDemolition.defChangeTime = 0, sDemolition.defChangeStrength = 0;
+    sDemolition.attackEvtScript = jerry_demolition;
     /* the field first strike */
     sFirst = partyWeapon_SandersFirstAttack;
     sFirst.hpDamageWork[0] = sFirst.hpDamageWork[1] = 3;
@@ -913,6 +1133,7 @@ enum { JB_OFF, JB_HOP, JB_HELD, JB_FLY, JB_LIT, JB_GONE };
 #define JB_HOLD_UP 44.0f   /* on Luigi's raised hands (Bobbery sits 36 up on Mario's: Luigi is taller) */
 #define JB_FLY_FRAMES 22   /* the throw's flight */
 #define JB_FLY_ARC 26.0f   /* how high the arc goes over the straight line */
+#define JB_SWITCH_REACH 90.0f /* a blue switch his blast presses, from where he landed (Bobbery walks up to it) */
 #define JB_LAND_FUSE 90    /* the fuse left once he lands (1.5 s) */
 #define JB_HOLD_MAX 300    /* held this long (5 s), Luigi throws him anyway */
 
@@ -988,6 +1209,36 @@ static BOOL anyFilter(HitCheckQuery* q, HitEntry* e) {
     return TRUE;
 }
 
+MapObjectWork* portMobjGetWork(void); /* mobjdrv.c */
+
+/* the nearest shown switch a partner's action presses (MOBJ_HIT_PARTY_ACTION: a blue switch Bobbery walks his bomb
+   into, dou_05's and las_20's) within r of xyz across, 80 up and below down; its spot in at. Bobbery walks his bomb up to it, Jerry is
+   thrown and stays where he lands: the throw aims at it and his blast reaches it from there */
+static MapObjectEntry* switchNear(const float xyz[3], float r, float below, float at[3]) {
+    MapObjectWork* wp = portMobjGetWork();
+    MapObjectEntry* best = NULL;
+    float bd = r * r;
+    int i;
+    for (i = 0; wp != NULL && i < wp->count; i++) {
+        MapObjectEntry* e = &wp->entries[i];
+        float dx, dy, dz, d;
+        if (!(e->flags & MOBJ_FLAG_USED) || !(e->flags & MOBJ_HIT_PARTY_ACTION) ||
+            (e->flags & (MOBJ_FLAG_INVISIBLE | MOBJ_FLAG_NO_HIT | MOBJ_FLAG_HIT))) {
+            continue;
+        }
+        dx = e->position.x - xyz[0], dy = e->position.y - xyz[1], dz = e->position.z - xyz[2];
+        d = dx * dx + dz * dz; /* (across, and 80 up or down: as the bomb walls' reach, portBomheiBlastAt) */
+        if (d <= bd && dy <= 80.0f && dy >= -below) {
+            bd = d;
+            best = e;
+            if (at != NULL) {
+                at[0] = e->position.x, at[1] = e->position.y, at[2] = e->position.z;
+            }
+        }
+    }
+    return best;
+}
+
 /* where the throw lands him: toward a bomb wall or rock within 150 that isn't behind Luigi (in depth too: a wall up
  * the screen from him), short of it (22 from its middle, and 16 before a face in the way: never into the wall), else
  * up to 60 on along the way Luigi faces, the first spot with a floor under it; with none, a step ahead */
@@ -997,7 +1248,15 @@ static void landingSpot(Vec* out) {
     static const float kAhead[] = {60.0f, 46.0f, 32.0f, 20.0f};
     float at[3], fy;
     int i;
-    if (portHostTargetNear(3, (const float[3]){m->position.x, m->position.y, m->position.z}, 150.0f, at)) {
+    float sw[3];
+    const float here[3] = {m->position.x, m->position.y, m->position.z};
+    int aim = portHostTargetNear(3, here, 150.0f, at);
+    if (switchNear(here, 150.0f, 200.0f, sw) != NULL && /* (down off a ledge too: las_20) */
+        (!aim || hypotf(sw[0] - here[0], sw[2] - here[2]) < hypotf(at[0] - here[0], at[2] - here[2]))) {
+        memcpy(at, sw, sizeof(sw)); /* (a blue switch nearer than any wall: the throw goes to it) */
+        aim = 2;
+    }
+    if (aim) {
         const float dx = at[0] - m->position.x, dz = at[2] - m->position.z;
         const float dist = hypotf(dx, dz);
         if (dist > 1.0f && (dx * ahead > 0.0f || fabsf(dz) > fabsf(dx))) {
@@ -1012,7 +1271,8 @@ static void landingSpot(Vec* out) {
             d = d < 14.0f ? 14.0f : d > 100.0f ? 100.0f : d;
             for (i = 0; i < 3; i++, d -= 6.0f) {
                 const float x = m->position.x + ux * d, z = m->position.z + uz * d;
-                if (d >= 8.0f && floorAt(x, m->position.y, z, &fy)) {
+                /* (a switch down off a ledge: the floor it sits on, las_22's) */
+                if (d >= 8.0f && floorAt(x, aim == 2 ? at[1] : m->position.y, z, &fy)) {
                     out->x = x, out->y = fy, out->z = z;
                     return;
                 }
@@ -1141,9 +1401,54 @@ static void goOff(PartyEntry* party) {
     /* the slot's blast where he stands (party_bomhei.c) for what gives way, a bomb rock or a bomb wall in reach as
        the story needs, with Bobbery's look and sound left out: his own instead */
     sBlast.hits = !sBlast.held && portHostBlast(party, 0) ? 1 : 0;
+    if (!sBlast.held) {
+        /* a blue switch in his blast's reach, pressed as Bobbery's walking bomb presses it (mobjdrv.c: his
+           hitobjAction near it): 66_grotto_key, 89e_palace_key */
+        const float here[3] = {party->position.x, party->position.y, party->position.z};
+        MapObjectEntry* sw = switchNear(here, JB_SWITCH_REACH, 80.0f, NULL);
+        if (sw != NULL) {
+            sw->hitFlag = MOBJ_HIT_PARTY_ACTION;
+            sw->flags |= MOBJ_FLAG_HIT;
+            sBlast.hits++;
+            printf("[superluigi] Jerry's Blast pressed the switch %s\n", sw->name);
+            fflush(stdout);
+        }
+        if (sBlast.hits == 0) {
+            /* a tall bomb wall over him (its middle high above where he stands: dou_09's A_ki1 83 up, las_09's
+               A_wan1/2 184 up): Bobbery walks his bomb into its face, Jerry is thrown to its foot; his blast takes
+               the nearest one within his reach across and 220 up, as Bobbery's own wall case fires (casedrv.c) */
+            int i;
+            CaseEntry* best = NULL;
+            float bd = JB_SWITCH_REACH * JB_SWITCH_REACH;
+            for (i = 0; i < 64; i++) {
+                CaseEntry* c = caseIdToPtr(i);
+                Vec p;
+                float dx, dy, dz;
+                if (c == NULL || c->conditionId != CASE_COND_BOBBERY || c->hitObjName[0] == '\0' ||
+                    (c->flags & CASE_ENTRY_FLAG_TRIGGERED) || hitNameToPtr(c->hitObjName) == NULL) {
+                    continue;
+                }
+                hitObjGetPos(c->hitObjName, &p);
+                dx = p.x - here[0], dy = p.y - here[1], dz = p.z - here[2];
+                if (dx * dx + dz * dz <= bd && dy >= -80.0f && dy <= 220.0f) {
+                    bd = dx * dx + dz * dz;
+                    best = c;
+                } else {
+                    printf("[superluigi] Jerry's Blast missed the bomb wall %s at %.0f %.0f %.0f\n", c->hitObjName,
+                           p.x, p.y, p.z);
+                }
+            }
+            if (best != NULL) {
+                best->flags |= CASE_ENTRY_FLAG_TRIGGERED;
+                sBlast.hits++;
+                printf("[superluigi] Jerry's Blast took the bomb wall %s over him\n", best->hitObjName);
+            }
+            fflush(stdout);
+        }
+    }
     jerryBlastFx(party);
     if (sBlast.held) {
-        psndSFXOn("SFX_SYS_MENU_NG1"); /* (held: the wall stays, quietly) */
+        psndSFXOn(PORT_SFX_REFUSED); /* (held: the wall stays) */
     } else {
         sBlast.status = 1; /* (the scripts asking Bobbery's state see the blast's frame: evt_party_get_status 3) */
     }
@@ -1473,10 +1778,14 @@ static const char* const kText[] = {
     "sl_je_short", "Short Fuse",
     "sl_je_short_h", "Jerry winds himself up and\ncharges Mario's next attack.", /* (Mario: the hero played, portLuigiTextTag) */
     "sl_je_short_ac", "Rotate <icon STICK 0.6 0 12 -6> until the fuse\ncatches!",
+    "sl_je_demo", "Demolition",
+    "sl_je_demo_h", "Goes off through a foe's armor:\nits Defense drops for 2 turns.",
+    "sl_je_demo_ac", "Press the buttons as they\nappear to pack the charge!",
     NULL,
 };
 
-/* the rank each sWaza row comes at, as makeMenu offers them (Lit Fuse, Short Fuse; Big Bang from Super) */
+/* the rank each sWaza row comes at, as makeMenu offers them (Lit Fuse, Short Fuse; Big Bang from Super,
+   Demolition from Ultra) */
 static const signed char kMenuRanks[4] = {0, 0, 1, 2};
 
 static const PortSlFriend kJerry = {

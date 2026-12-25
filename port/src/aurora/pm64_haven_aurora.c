@@ -160,6 +160,13 @@ static const float kAt[PM64_PARTNER_COUNT][2] = {
     {0, 0}, {-222, -239}, {-180, -171}, {-116, -120}, {-40, -93}, {41, -94}, {117, -121}, {180, -171}, {223, -240},
 };
 
+/* floor at (x, z) within 12 of the plaza's level (floorAt answers 0 for none, which looks like the level) */
+static int floorNear(float x, float z) {
+    f32 hx, hy, hz, d = 1000.0f, nx, ny, nz;
+    return hitCheckFilter(NULL, &hx, &hy, &hz, &d, &nx, &ny, &nz, x, 400.0f, z, 0.0f, -1.0f, 0.0f) != NULL &&
+           fabsf(hy) <= 12.0f;
+}
+
 static float floorAt(float x, float z) {
     f32 hx, hy, hz, d = 1000.0f, nx, ny, nz;
     if (hitCheckFilter(NULL, &hx, &hy, &hz, &d, &nx, &ny, &nz, x, 400.0f, z, 0.0f, -1.0f, 0.0f) != NULL) {
@@ -633,7 +640,7 @@ static EVT_BEGIN(sign_read)
 EVT_END()
 
 static EVT_BEGIN(sign_spawn)
-    CALL(evt_mobj_signboard, STRING(SIGN), 270, 0, 405, PTR(sign_read), 0)
+    CALL(evt_mobj_signboard, STRING(SIGN), LW(0), LW(1), LW(2), PTR(sign_read), 0)
     RETURN
 EVT_END()
 
@@ -646,16 +653,21 @@ static int sSignAsked; /* the corner's way in set up for this visit of the plaza
  * walk-in and, the first time, the arrival scene). Its place: in the corner's back row, where Rowf stands while
  * Star Haven is closed (with it open he is in the room: pm64_badges_aurora.c), the first of these with floor under
  * it that passes the world's spot check (port/world_npc_clear.h: no way out, door, A spot, person, block or item
- * near), clear of the plaza's walk, the guide (150, 420) and the story's scenes in the corner (180, 420 and 470, 290:
- * pm64_story_aurora.c). Placed for this visit (portMapEditsPlaceNow: gone with the room), only while Star Haven is
- * open, and taken away when it closes in the room. The field items' twinkle (itemdrv.c's stardust) over it now and
+ * near, nor a pipe or block of the map edits), clear of the plaza's walk, the guide (150, 420) and the story's bosses
+ * near the corner (240, 540 and 470, 290: pm64_story_aurora.c). The second is the corner's east end, for when the pipe
+ * room's green pipe stands where the linked remake has it, right by the first (a playtest: the two stood in each other);
+ * the third, east of the harbour steps, for when Luigi and Blooey stand at that end; else the nearest open floor. If
+ * another pipe comes to stand by it later in the visit (the remake's pipe room turned on), it moves. Placed for this
+ * visit (portMapEditsPlaceNow: gone with the room), only while Star Haven is open, and taken away when it closes in the room. The field items' twinkle (itemdrv.c's stardust) over it now and
  * then. (The game's area-name banner, "Star Haven", comes up in the room itself, once Mario is free there: haven_banner.) The signboard of
  * before (A, "Go there") only stands in its place if the pipe couldn't be placed. */
 #define PIPE_ID "pc_hv_pipe"
 #define PIPE_TOP 30.0f
-static const float kPipeSpots[][2] = {{350.0f, 410.0f}, {350.0f, 365.0f}, {300.0f, 410.0f}};
+static const float kPipeSpots[][2] = {
+    {350.0f, 410.0f}, {425.0f, 352.0f}, {200.0f, 535.0f}, {350.0f, 365.0f}, {300.0f, 410.0f}};
 #define PIPE_SPOTS ((int)(sizeof(kPipeSpots) / sizeof(kPipeSpots[0])))
 static int sPipePlaced, sPipeFrames, sOffCheck;
+static int sPipeStays; /* no clear floor for it anywhere: not looked for again this visit */
 static float sPipeAt[3];
 
 static void pipePlace(void) {
@@ -663,6 +675,7 @@ static void pipePlace(void) {
     char what[96];
     float d = 0.0f;
     int i, pick = -1;
+    portMapEditsRemoveNow(PIPE_ID); /* (never two, and its own old place is free again) */
     for (i = 0; i < PIPE_SPOTS && pick < 0; i++) {
         const float x = kPipeSpots[i][0], z = kPipeSpots[i][1], y = floorAt(x, z);
         what[0] = '\0';
@@ -674,14 +687,14 @@ static void pipePlace(void) {
             pick = i;
         }
     }
-    if (pick < 0) {
-        pick = 0;
-        printf("[pm64] haven pipe: no spot clear, the first\n");
-    }
-    sPipeAt[0] = kPipeSpots[pick][0];
-    sPipeAt[2] = kPipeSpots[pick][1];
+    sPipeAt[0] = kPipeSpots[pick < 0 ? 0 : pick][0];
+    sPipeAt[2] = kPipeSpots[pick < 0 ? 0 : pick][1];
     sPipeAt[1] = floorAt(sPipeAt[0], sPipeAt[2]);
-    portMapEditsRemoveNow(PIPE_ID); /* (never two: one left from before a battle or a scene in the room) */
+    if (pick < 0) {
+        const int open = portWorldSpotOpen(PIPE_ID, sPipeAt, 400.0f);
+        printf("[pm64] haven pipe: none of its spots clear, %s\n", open ? "the nearest open floor" : "the first");
+        sPipeStays = !open;
+    }
     portMapThingInit(&t, PORT_MT_PIPE);
     snprintf(t.id, sizeof(t.id), "%s", PIPE_ID);
     t.pos[0] = sPipeAt[0];
@@ -715,8 +728,27 @@ static void cornerOff(void) {
     }
     sPipePlaced = 0;
     sSignAsked = 0;
+    sPipeStays = 0;
     printf("[pm64] haven: closed: the way in taken away\n");
     fflush(stdout);
+}
+
+/* the pipe still stands, and nothing of the map edits came to stand by it since (the remake's pipe room turned on or a
+ * game linked in the room, the room's things placed anew): else placed again, never under Mario */
+static void pipeCheck(void) {
+    const MarioWork* m = marioGetPtr();
+    char by[64] = "";
+    int type = 0;
+    float d;
+    if (!sPipePlaced || sPipeStays || m == NULL || hypotf(m->position.x - sPipeAt[0], m->position.z - sPipeAt[2]) < 60.0f) {
+        return;
+    }
+    d = portMapEditsNear(sPipeAt[0], sPipeAt[1], sPipeAt[2], PIPE_ID, by, sizeof(by), &type);
+    if (d >= (type == PORT_MT_PIPE ? 90.0f : 70.0f) && portMapEditsMobj(PIPE_ID) != NULL) { /* (the spot check's) */
+        return;
+    }
+    printf("[pm64] haven pipe: %s %.0f away: placed anew\n", portMapEditsMobj(PIPE_ID) != NULL ? by : "gone, the next", d);
+    pipePlace();
 }
 
 static void corner(void) {
@@ -730,6 +762,7 @@ static void corner(void) {
                 cornerOff();
                 return;
             }
+            pipeCheck();
         }
         if (sPipePlaced) {
             pipeFrame();
@@ -741,7 +774,15 @@ static void corner(void) {
     }
     pipePlace();
     if (!sPipePlaced && mobjNameToPtrNoAssert(SIGN) == NULL) {
-        evtEntry(sign_spawn, 10, 0); /* (no pipe: the sign, so the way in is still there) */
+        float at[3] = {270.0f, 0.0f, 405.0f};
+        EventEntry* e;
+        (void)portWorldSpotOffEdits(SIGN, at);
+        e = evtEntry(sign_spawn, 10, 0); /* (no pipe: the sign, so the way in is still there) */
+        if (e != NULL) {
+            e->lwData[0] = (EvtWord)(int)at[0];
+            e->lwData[1] = (EvtWord)(int)at[1];
+            e->lwData[2] = (EvtWord)(int)at[2];
+        }
         printf("[pm64] haven: the sign in the pipe's place\n");
         fflush(stdout);
     }
@@ -990,12 +1031,150 @@ static void spotCheck(void) {
     fflush(stdout);
 }
 
+/* --- a Heart Block for the fights fought here (the bosses' rematches, the dojo): the game's own, as the map edits'
+ * (port/map_edits.h's PORT_MT_HEART_BLOCK: 60 over the floor, 10 coins a use, its heart and coin bubble), so Mario
+ * heals without leaving the room after each fight. Its spot is chosen from the room as it stands, each load of it:
+ * the east front's floor (x 200..560, z -100..130, a grid of 20), the one with the most room round it from every
+ * person standing there (bosses of all three games, the partners, Rowf, the collector: an NPC's footprint is its
+ * half width as drawn (bossHalf) and its talk reach, 25 past that) and from the way in (490, 30), nearest the way in
+ * among spots as clear; never a spot with less than HEAL_BUFFER (80) past the footprint, nor one that fails the
+ * world's spot check (port/world_npc_clear.h: a way out, door, A spot, block or item near). Placed once the room's
+ * people are in (HEAL_WAIT frames after it loads), logged with its smallest clearance. --- */
+#define HEAL_ID "pc_hv_heal"
+#define HEAL_UP 60.0f
+#define HEAL_PRICE 10
+#define HEAL_BUFFER 80.0f  /* past an NPC's half width and talk reach, at the least */
+#define HEAL_REACH 25.0f   /* an NPC's talk reach past its half width (npcdrv.c: half Mario's width, 10) */
+#define HEAL_FRIEND 40.0f  /* a boss's buffer is HEAL_BUFFER; a friend's (partner, Rowf, the collector) that less this */
+#define HEAL_DEPTH 500.0f /* (see healClear) */
+#define HEAL_SIDE 90.0f /* a screen gap in units: about 60 px at 853 wide */
+#define HEAL_WAIT 150
+static int sHealPlaced, sHealFrames;
+
+/* the footprint's edge to (x, z) over every NPC of the room, and which: the smallest clearance (a big number: none) */
+static float healClear(float x, float z, char* who, size_t size) {
+    NpcWork* nw = npcGetWorkPtr();
+    float best = 9999.0f;
+    int i;
+    who[0] = '\0';
+    /* (the Thing collector's spots, ss_things_aurora.c's kSpots, whether he is there or not) */
+    for (i = 0; i < 3; i++) {
+        static const float kThing[3][2] = {{240.0f, 130.0f}, {100.0f, 150.0f}, {-30.0f, 150.0f}};
+        const float d = hypotf(kThing[i][0] - x, kThing[i][1] - z) - (15.0f + HEAL_REACH) + HEAL_FRIEND;
+        if (d < best) {
+            best = d;
+            snprintf(who, size, "the collector's spot (%.0f, %.0f)", kThing[i][0], kThing[i][1]);
+        }
+    }
+    for (i = 0; nw != NULL && i < nw->total; i++) {
+        const NpcEntry* n = &nw->entries[i];
+        const char* game;
+        float half, d, c;
+        if (!(n->flags & NPC_FLAG_USED)) {
+            continue;
+        }
+        game = bossGame(n->description);
+        half = game != NULL ? bossHalf(n, game) : 0.0f;
+        if (half <= 0.0f) {
+            half = n->width * 0.5f;
+        }
+        if (half < 15.0f) {
+            half = 15.0f;
+        }
+        /* (on screen: the camera looks along -z from the front, so a boss behind the spot draws round the block
+           unless it is HEAL_SIDE clear of the boss's drawn width sideways (about 60 px at 853 wide): that gap, as
+           a clearance, counts with the one on the floor) */
+        if (game != NULL && n->position.z < z && z - n->position.z < HEAL_DEPTH) {
+            const float gap = fabsf(n->position.x - x) - half - HEAL_SIDE + HEAL_BUFFER;
+            if (gap < best) {
+                best = gap;
+                snprintf(who, size, "%s (%.0f, %.0f) half %.0f: behind it on screen", n->description,
+                         n->position.x, n->position.z, half);
+            }
+        }
+        d = hypotf(n->position.x - x, n->position.z - z);
+        c = d - (half + HEAL_REACH) + (game != NULL ? 0.0f : HEAL_FRIEND);
+        if (c < best) {
+            best = c;
+            snprintf(who, size, "%s (%.0f, %.0f) half %.0f", n->description, n->position.x, n->position.z, half);
+        }
+    }
+    return best;
+}
+
+static void healPlace(void) {
+    PortMapThing t;
+    char what[96], who[96], whoBest[96] = "";
+    float d = 0.0f, bx = 0.0f, bz = 0.0f, bestClear = 0.0f, bestWay = 9999.0f;
+    float x, z, bestAny = -9999.0f, bax = 0.0f, baz = 0.0f;
+    int found = 0;
+    for (x = -560.0f; x <= 560.0f; x += 20.0f) {
+        for (z = -200.0f; z <= 180.0f; z += 20.0f) {
+            const float y = floorAt(x, z);
+            const float way = hypotf(x - 490.0f, z - 30.0f);
+            float c;
+            if (!floorNear(x, z) || way < 60.0f) {
+                continue;
+            }
+            /* (floor all round it, 40 out: Mario can walk up under it, no edge, rail or step by it) */
+            if (!floorNear(x + 40.0f, z) || !floorNear(x - 40.0f, z) || !floorNear(x, z + 40.0f) ||
+                !floorNear(x, z - 40.0f)) {
+                continue;
+            }
+            what[0] = '\0';
+            if (portWorldSpotBlocks(x, y, z, HEAL_ID, what, sizeof(what), &d)) {
+                continue;
+            }
+            c = healClear(x, z, who, sizeof(who));
+            if (c > bestAny) {
+                bestAny = c;
+                bax = x;
+                baz = z;
+            }
+            /* the most clearance anywhere on the plaza (to 250: past it, as good), nearer the way in on a tie */
+            if (c > 250.0f) {
+                c = 250.0f;
+            }
+            if (!found || c > bestClear + 5.0f || (c >= bestClear - 5.0f && way < bestWay)) {
+                found = 1;
+                bestClear = c;
+                bestWay = way;
+                bx = x;
+                bz = z;
+                snprintf(whoBest, sizeof(whoBest), "%s", who);
+            }
+        }
+    }
+    if (!found) {
+        printf("[pm64] haven heal: no spot with %.0f clear of every person: not placed (best %.0f at %.0f, %.0f)\n", HEAL_BUFFER, bestAny, bax, baz);
+        fflush(stdout);
+        sHealPlaced = 1; /* (not asked again this visit) */
+        return;
+    }
+    portMapEditsRemoveNow(HEAL_ID);
+    portMapThingInit(&t, PORT_MT_HEART_BLOCK);
+    snprintf(t.id, sizeof(t.id), "%s", HEAL_ID);
+    t.pos[0] = bx;
+    t.pos[1] = HEAL_UP + floorAt(bx, bz);
+    t.pos[2] = bz;
+    t.arg = HEAL_PRICE;
+    sHealPlaced = portMapEditsPlaceNow(&t);
+    printf("[pm64] haven heal: Heart Block %s at (%.0f, %.0f, %.0f), %.0f from the way in; nearest person: %s, "
+           "clearance %.0f past footprint (buffer %.0f %s)\n",
+           sHealPlaced ? "placed" : "NOT placed", t.pos[0], t.pos[1], t.pos[2], bestWay, whoBest, bestClear,
+           HEAL_BUFFER, bestClear >= HEAL_BUFFER ? "ok" : "NOT met");
+    fflush(stdout);
+}
+
 static void frameHook(void) {
     static int sTestAsked;
     if (gp == NULL) {
         return;
     }
     titleWatch();
+    if (!sHealPlaced && portPm64HavenHere() && !gp->inBattle && !seqCheckSeq() && ++sHealFrames >= HEAL_WAIT) {
+        healPlace();
+    }
     starTurn();
     spotCheck();
     if (travelFrame()) {
@@ -1015,6 +1194,7 @@ static void frameHook(void) {
         if (strcmp(gp->currentMapName, "gor_01") != 0 || (seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE)) {
             sSignAsked = 0;
             sPipePlaced = 0;
+            sPipeStays = 0;
         }
         return;
     }
@@ -1023,6 +1203,8 @@ static void frameHook(void) {
 
 /* (each map load starts the partners' list again) */
 static void mapStart(void) {
+    sHealPlaced = 0;
+    sHealFrames = 0;
     sSpawnNext = 0;
     sFirst = 0;
     memset(sNames, 0, sizeof(sNames));

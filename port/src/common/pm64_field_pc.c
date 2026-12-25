@@ -741,6 +741,19 @@ int portPm64Swimming(void) {
     return sSwimming;
 }
 
+/* A way in that sets Mario down on the water (remake_maps_pc.c's sea cave): where he is now counts as this room's
+ * shore, so Sushie carries him on from there as if he had swum out from it. 1 if she would (out, "Full", not the
+ * boat's water); 0 and nothing changed otherwise. */
+int portPm64ShoreHere(void) {
+    const MarioWork* mario = marioGetPtr();
+    if (mario == NULL || outNow() != PM64_PARTNER_SUSHIE || !extras() || boatWater()) {
+        return 0;
+    }
+    memcpy(sShoreMap, gp->currentMapName, sizeof(sShoreMap));
+    sShoreY = mario->position.y;
+    return 1;
+}
+
 /* tests: TTYD_PM64_LOG=1 logs the field abilities as they act, and each room's water, spike, lava and boat
  * panel hit objects as it loads */
 static int logOn(void) {
@@ -1484,29 +1497,6 @@ static const struct {
     {"mri_11", NULL, 0xFF},  /* the Great Tree's widest hollow: "so spacious... inside a tree" */
 };
 
-/* the PM64 message language that is the game's text language, -1 none: Japanese only with a Japanese ROM,
- * Italian none (no Paper Mario in it); the European release's German, French and Spanish
- * only with a European ROM, which has them (port/include/port/pm64.h) */
-int portPm64TextLanguage(void) {
-    static const uint32_t kSeg[4] = {PM64_SEG_MESSAGES, PM64_SEG_MESSAGES_DE, PM64_SEG_MESSAGES_FR,
-                                     PM64_SEG_MESSAGES_ES};
-    const PortVersionInfo* v = portVersionSelf();
-    if (v == NULL) {
-        return -1;
-    }
-    if (v->id[3] == 'J') {
-        return portPm64TextSjis() ? 0 : -1; /* (a Japanese ROM's text, in the game's font: pm64_pc.c) */
-    }
-    if (v->id[3] != 'P') {
-        return 0; /* (the US release's text is English) */
-    }
-    /* gp->language: msgdrv.c's language_dir, 1 English .. 4 Spanish, 5 Italian */
-    if (gp == NULL || gp->language < 1 || gp->language > 4) {
-        return -1;
-    }
-    return portPm64Segment(kSeg[gp->language - 1], NULL) != NULL ? (int)gp->language - 1 : -1;
-}
-
 const char* portPm64FieldTattle(const char* npc, const char* tag) {
     return portPm64FieldTattleAs(outNow(), npc, tag);
 }
@@ -1589,7 +1579,7 @@ const char* portPm64FieldTattleAs(int look, const char* npc, const char* tag) {
     static const char kTag[] = "pc_pm64_gtattle";
     const char* map;
     const char* said = tag;
-    char raw[1024], text[1100];
+    char raw[1536], text[1700]; /* (the US ROM's longest 611 letters) */
     size_t o = 0;
     int i, n, lang, which = -1, friendOf;
     uint32_t id = 0;

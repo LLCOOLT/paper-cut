@@ -11,10 +11,12 @@
 #include "port/gameplus.h"
 #include "port/labs.h"
 #include "port/practice.h"
+#include "port/remake_tree.h" /* (a folder on a phone: its listing, never less than it has) */
 #include "port/settings.h"
 #include "port/place_music.h"
 #include "port/nostalgic.h"
 #include "port/statesync.h"
+#include "port/tracks_file.h"
 #include "port/wii_disc.h"
 
 #ifdef _WIN32
@@ -193,11 +195,12 @@ static Track* trackNamed(const char* name) {
 static int sMap[2048]; /* the game's track -> its stream + 1, 0 none */
 
 #define MAX_SCOPED 64
-static struct {
+typedef struct PlacedTrack {
     int bgm;
     char where[64];
     int track; /* its stream + 1 */
-} sScoped[MAX_SCOPED];
+} PlacedTrack;
+static PlacedTrack sScoped[MAX_SCOPED];
 static int sScopedCount;
 
 /* The places a player asked to sound like one of Super Paper Mario's (playtest 11-25): each of their tracks, in its
@@ -529,8 +532,87 @@ static void writeMap(void) {
     portFileWriteClose(f, file);
 }
 
+/* A tracks.txt written at a link with less music: the streams it doesn't name anywhere added at its end, and the
+   default map's line for a track it has only Paper Cut's own empty line for (port/tracks_file.h). What stands in it,
+   and what the player took out or emptied, stays as it is */
+static void addNew(void) {
+    static int kept[sizeof(sMap) / sizeof(sMap[0])], def[sizeof(sMap) / sizeof(sMap[0])];
+    static PlacedTrack keptScoped[MAX_SCOPED], defScoped[MAX_SCOPED];
+    int keptScopedCount, defScopedCount;
+    const int nBgm = portBgmCount() < (int)(sizeof(sMap) / sizeof(sMap[0])) ? portBgmCount()
+                                                                            : (int)(sizeof(sMap) / sizeof(sMap[0]));
+    const size_t cap = (size_t)(nBgm + sTrackCount + 16) * 220;
+    char file[1100], key[160];
+    char* text;
+    char* add;
+    unsigned char* isNew;
+    size_t n = 0;
+    int i, streams = 0, lines = 0;
+    userFile(file, sizeof(file), "tracks.txt");
+    text = portTracksFileRead(file);
+    add = (char*)malloc(cap);
+    isNew = (unsigned char*)calloc((size_t)sTrackCount + 1, 1);
+    for (i = 0; text != NULL && isNew != NULL && i < sTrackCount; i++) {
+        isNew[i] = !portTracksFileNames(text, sTracks[i].name);
+        streams += isNew[i];
+    }
+    if (streams == 0 || add == NULL) {
+        free(text);
+        free(add);
+        free(isNew);
+        return;
+    }
+    memcpy(kept, sMap, sizeof(sMap));
+    memset(sMap, 0, sizeof(sMap));
+    memcpy(keptScoped, sScoped, sizeof(sScoped));
+    keptScopedCount = sScopedCount;
+    sScopedCount = 0;
+    defaultMap();
+    applyPins(0);
+    memcpy(defScoped, sScoped, sizeof(sScoped));
+    defScopedCount = sScopedCount;
+    memcpy(sScoped, keptScoped, sizeof(sScoped));
+    sScopedCount = keptScopedCount;
+    memcpy(def, sMap, sizeof(sMap));
+    memcpy(sMap, kept, sizeof(sMap));
+    n += (size_t)snprintf(add + n, cap - n, "\n# Added by Paper Cut: a later link has music this file didn't name (nothing "
+                                            "above was changed).\n");
+    for (i = 1; i < nBgm; i++) {
+        if (def[i] > 0 && isNew[def[i] - 1] && sMap[i] == 0 &&
+            portTracksFileLine(text, portBgmName(i)) == PORT_TRACKS_LINE_BLANK) {
+            n += (size_t)snprintf(add + n, cap - n, "%s = %s\n", portBgmName(i), sTracks[def[i] - 1].name);
+            sMap[i] = def[i];
+            lines++;
+        }
+    }
+    for (i = 0; i < defScopedCount; i++) {
+        const int bgm = defScoped[i].bgm;
+        const int track = defScoped[i].track;
+        const char* where = defScoped[i].where;
+        snprintf(key, sizeof(key), "%s@%s", portBgmName(bgm), where);
+        if (isNew[track - 1] && portTracksFileLine(text, key) == PORT_TRACKS_LINE_NONE) {
+            n += (size_t)snprintf(add + n, cap - n, "%s = %s\n", key, sTracks[track - 1].name);
+            addScoped(bgm, where, track);
+            lines++;
+        }
+    }
+    n += (size_t)snprintf(add + n, cap - n, "# Its streams added:\n");
+    for (i = 0; i < sTrackCount; i++) {
+        if (isNew[i]) {
+            n += (size_t)snprintf(add + n, cap - n, "#   %s\n", sTracks[i].name);
+        }
+    }
+    if (portTracksFileAdd(file, text, add)) {
+        printf("[spm] tracks.txt: %d streams it didn't name added, %d lines for them\n", streams, lines);
+        fflush(stdout);
+    }
+    free(text);
+    free(add);
+    free(isNew);
+}
+
 static void indexMusic(void) {
-    int i, n = wiiDiscCount(sDisc), pinned = 0;
+    int i, n = wiiDiscCount(sDisc), pinned = 0, read;
     sTrackCount = 0;
     sModels = 0;
     memset(sMap, 0, sizeof(sMap));
@@ -557,13 +639,17 @@ static void indexMusic(void) {
         }
     }
     sScopedCount = 0;
-    if (!readMap(&pinned)) {
+    read = readMap(&pinned);
+    if (!read) {
         defaultMap();
         applyPins(0);
         if (sTrackCount > 0) {
             writeMap();
         }
-    } else if (pinned < 8 && sTrackCount > 0) {
+    } else {
+        addNew();
+    }
+    if (read && pinned < 8 && sTrackCount > 0) {
         applyPins(pinned == 7 ? 1207 : pinned == 6 ? 1205 : pinned == 5 ? 1204 : pinned == 4 ? 1129 : pinned == 3 ? 1128 : pinned == 2 ? 1127 : pinned == 1 ? 1126 : 0); /* (a tracks.txt from before them: once, then it is the player's again) */
         writeMap();
         printf("[spm] tracks.txt: the places' own themes added\n");
@@ -612,7 +698,7 @@ static int isSpm(WiiDisc* d) {
 #ifdef __ANDROID__
 /* a picked folder (a content:// tree): its files listed, by name */
 static WiiDisc* openTree(const char* tree) {
-    char* list = portAndroidListTree(tree);
+    char* list = portTreeListGame(PORT_TREE_SPM, tree, NULL);
     const char** names;
     const char** docs;
     int count = 0, cap = 0;
@@ -780,6 +866,7 @@ static int linkLocked(const char* path, char* why, size_t whySize, int save) {
     sDisc = d;
     sLastFile = -1;
     snprintf(sSource, sizeof(sSource), "%s", path);
+    portTreeStored(PORT_TREE_SPM, path);
     snprintf(sRegion, sizeof(sRegion), "%s", regionOf(wiiDiscGameId(d)));
     indexMusic();
     if (save) {
@@ -831,6 +918,9 @@ static void ensure(void) {
             stored[n] = '\0';
             stored[strcspn(stored, "\r\n")] = '\0';
             got = stored[0] != '\0' ? resolveStored(stored, path, sizeof(path)) : -1;
+            if (got > 0) {
+                portTreeStored(PORT_TREE_SPM, path); /* (what its listing says is the link's, read or not) */
+            }
             if (got == 0) {
                 printf("[spm] the linked Super Paper Mario folder's access was lost: pick it again\n");
                 fflush(stdout);
@@ -953,6 +1043,7 @@ void portSpmUnlink(void) {
     LOCK();
     wiiDiscClose(sDisc);
     sDisc = NULL;
+    portTreeStored(PORT_TREE_SPM, NULL);
     sSource[0] = sRegion[0] = '\0';
     sTrackCount = sModels = 0;
     sLastFile = -1;

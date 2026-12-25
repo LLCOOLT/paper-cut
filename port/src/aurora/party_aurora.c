@@ -4,6 +4,7 @@
  * random numbers are never touched, so drawing and dealing change nothing in
  * the game). Nothing happens until a mode is started. */
 #include "port/party.h"
+#include "port/toggles.h" /* portDrawnCount: undrawn frames aren't a break */
 #include "port/moderun.h"
 #include "port/button_markup.h"
 #include "port/mod_host.h"
@@ -37,27 +38,15 @@ PORT_HOOK_LIST
 #undef PORT_HOOK
 
 unsigned long long portPartyHash(const char* text) {
-    unsigned long long h = 1469598103934665603ull;
-    if (text == NULL) {
-        return h;
-    }
-    while (*text != '\0') {
-        h ^= (unsigned char)*text++;
-        h *= 1099511628211ull;
-    }
-    return h;
+    return portPartyRandHash(text);
 }
 
-/* splitmix64 */
 unsigned portPartyNext(PortPartyRand* r) {
-    unsigned long long z = (r->s += 0x9E3779B97F4A7C15ull);
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-    return (unsigned)((z ^ (z >> 31)) >> 32);
+    return portPartyRandNext(r);
 }
 
 int portPartyBelow(PortPartyRand* r, int n) {
-    return n <= 1 ? 0 : (int)(portPartyNext(r) % (unsigned)n);
+    return portPartyRandBelow(r, n);
 }
 
 int portPartyFieldReady(void) {
@@ -88,10 +77,11 @@ static unsigned frameNow(void) {
 int portPartyWindowOpen(PortUiOpen* o, float x, float y, float w, float h) {
     const unsigned now = frameNow();
     int age, i, spare = -1;
-    if (!o->live || now - o->last > 2) {
+    if (!o->live || portDrawnLapsed(now, o->last, o->lastDrawn, 2)) {
         portUiOpenStart(o, o->sound); /* (drawn again after a gap: opens again) */
     }
     o->last = now;
+    o->lastDrawn = portDrawnCount();
     o->x = x;
     o->y = y;
     o->w = w;
@@ -131,7 +121,7 @@ void portPartyWindowsTick(void) {
         if (o == NULL) {
             continue;
         }
-        if (o->live && now - o->last >= 2) {
+        if (o->live && portDrawnLapsed(now, o->last, o->lastDrawn, 1)) {
             o->live = 0; /* no longer drawn: it closes */
             o->start = now;
             if (o->sound) {

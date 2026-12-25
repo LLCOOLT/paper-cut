@@ -40,8 +40,14 @@ int portPm64BadgeIndex(int id);
 /* the badge index whose move is gMoveTable's move (a Paper Mario 64 item's moveId), -1 none */
 int portPm64BadgeByMove(int move);
 int portPm64BadgeGrants(int id, const short** grants);
+/* its English name: for logs, records, the randomizer and Archipelago, whatever the language shown */
 const char* portPm64BadgeEnglish(int id);
+/* its name and description as shown now, for portModsSetMessage: the ROM's in the game's text language, else ours
+ * translated (port/pm64_text.h portPm64ItemWords; Attack FX A-E's description always ours: the sound each plays).
+ * PM64_WORDS_* of the name, 0 not one of these. Set again when portPm64WordsKey changes. */
 int portPm64BadgeText(int id, char* name, size_t nameSize, char* desc, size_t descSize);
+/* Dizzy Stomp in the battle's Jump list: its name and the move's short help */
+void portPm64DizzyStompText(char* name, size_t nameSize, char* desc, size_t descSize);
 int portPm64BadgeWorn(int id);
 /* 0.6.0: a PM64 badge's move charges Paper Mario 64's own FP (the ROM's move table, as its text says), not its
  * TTYD look-alike copies' stacked cost. For the battle weapon of item itemId whose cost TTYD scales by the copies
@@ -52,6 +58,15 @@ int portPm64BadgeWorn(int id);
 int portPm64BadgeWeaponFp(const void* unit, int itemId, int count, int* ttydCount, int* fp);
 /* a PM64 badge's move's FP (the ROM's, else the move table's as the decomp has it), 0 when it has no move */
 int portPm64BadgeMoveFp(int id);
+/* 0.7.1, Attack FX A-E: the name to play for a hit's TTYD Attack FX sound (battle_damage.c): ttydSfx itself, or
+ * "SOUND_X|ttydSfx" (pm64_sfx.h) when a PM64 Attack FX badge that counts as ttydBadge (ITEM_ATTACK_FX_R...) is worn
+ * and the ROM's sounds can be had: Paper Mario's own sound for it. Logged with $TTYD_PM64_SFX_LOG ("[attackfx]").
+ * And a PM64 badge item's Attack FX description (English, the sound it plays), NULL for the others. */
+const char* portPm64AttackFxSfx(int ttydBadge, const char* ttydSfx);
+/* ttydBadge's share of the random pick among the Attack FX worn (battle_damage.c): 2 with both its own badge and the
+ * PM64 one that counts as it worn, else 1, so every badge worn is heard as often as the next */
+int portPm64AttackFxShare(int ttydBadge);
+const char* portPm64AttackFxDesc(int id);
 int portPm64Peekaboo(void);
 int portPm64PayOff(void);
 /* the item table's entries (BP, price, icon), again after a link or unlink */
@@ -107,11 +122,19 @@ void portPm64TouchesInit(void);
  * (drawn as the badges' are). Setting "pm64_recipes"; their texts and battle frame in pm64_badges_aurora.c. */
 #define PORT_ICON_PM64_FOOD_BASE (PORT_ICON_PM64_BASE + 0x10)
 int portPm64FoodActive(void);
+/* The Journal's recipe log (src/window/win_log.c): Paper Mario 64's dishes listed after the game's recipes with
+ * the ROM linked and "pm64_recipes" on, counted apart (the "n/total" under the page stays the game's: gPortLogRecipeGame
+ * is the game's entries), found when this save file has cooked them. ids hold item - base; returns the new entry count */
+extern int gPortLogRecipeGame;
+/* tests ($TTYD_PM64_LOG): the log just sorted: how many of the game's lead it, and whether those are in order */
+void portLogRecipeSorted(const short* ids, int num, int base, const char* by, int (*compare)(const void*, const void*));
+int portLogRecipeAppend(short* ids, int num, int base);
+int portLogRecipeCooked(int idx);
 int portPm64FoodCount(void); /* the items: dishes first */
 int portPm64DishCount(void);
 int portPm64FoodIs(int id);
 const char* portPm64FoodEnglish(int id);
-/* the name and description from the ROM (UTF-8); 0 without them */
+/* the name and description as shown now, as portPm64BadgeText's: ours say what it restores (portPm64FoodRestores) */
 int portPm64FoodText(int id, char* name, size_t nameSize, char* desc, size_t descSize);
 /* what it restores; its kind (0 food, 1 Super Soda's cure, 2 thrown, 3 a random effect), -1 not one */
 int portPm64FoodRestores(int id, int* hp, int* fp);

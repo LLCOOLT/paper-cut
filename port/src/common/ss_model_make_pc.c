@@ -20,6 +20,8 @@
 #include "port/ss_model_make.h"
 
 #include "port/anim_pc.h"
+#include "port/ctr_cgfx.h"
+#include "port/linked_tex.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -252,13 +254,15 @@ static int listed(const char* list, const char* name) {
     return 0;
 }
 
-/* One animation's AnimData into out */
-static int makeAnim(const CtrCgfx* c, const SsMakeOptions* o, const char* name, int nb, const float* rest,
-                    int groupOfBone0, int meshes, int mats, const float (*restUv)[2], const SkinPos* skin, int S,
-                    Buf* out, float bbox[6]) {
-    const int kinds[3] = {ctrCgfxAnimFind(c, CTR_ANIM_SKELETAL, name), ctrCgfxAnimFind(c, CTR_ANIM_MATERIAL, name),
-                          ctrCgfxAnimFind(c, CTR_ANIM_VISIBILITY, name)};
-    float frames = 0.0f;
+/* One animation's AnimData into out: the model's animation name, or (md) one made from the model's own */
+static int makeAnim(const CtrCgfx* c, const SsMakeOptions* o, const char* name, const SsMadeAnim* md, int nb,
+                    const float* rest, int groupOfBone0, int meshes, int mats, const float (*restUv)[2],
+                    const SkinPos* skin, int S, Buf* out, float bbox[6]) {
+    const char* face = md != NULL ? (md->face != NULL ? md->face : md->bones) : name;
+    const int kinds[3] = {ctrCgfxAnimFind(c, CTR_ANIM_SKELETAL, md != NULL ? md->bones : name),
+                          md != NULL && md->face == NULL ? -1 : ctrCgfxAnimFind(c, CTR_ANIM_MATERIAL, face),
+                          ctrCgfxAnimFind(c, CTR_ANIM_VISIBILITY, face)};
+    float frames = 0.0f, srcFrames = 1.0f;
     int loops = -1, k, K, j, m;
     float* vals;
     double* times;
@@ -282,6 +286,15 @@ static int makeAnim(const CtrCgfx* c, const SsMakeOptions* o, const char* name, 
     }
     if (frames < 1.0f) {
         frames = 1.0f;
+    }
+    if (md != NULL) {
+        /* made: one pass of its bones' animation at its rate, a loop */
+        srcFrames = kinds[0] >= 0 ? ctrCgfxAnimFrames(c, CTR_ANIM_SKELETAL, kinds[0]) : 1.0f;
+        if (srcFrames < 1.0f) {
+            srcFrames = 1.0f;
+        }
+        frames = srcFrames / (md->rate > 0.01f ? md->rate : 1.0f);
+        loops = 1;
     }
     K = (int)ceil(frames / (float)o->keyStep) + 1;
     vals = (float*)calloc((size_t)K * (nv > 0 ? nv : 1), sizeof(float));
@@ -312,7 +325,8 @@ static int makeAnim(const CtrCgfx* c, const SsMakeOptions* o, const char* name, 
         }
         times[k] = (double)f * o->frameRate;
         if (nb > 0 && ctrCgfxBoneCount(c) > 0) {
-            ctrCgfxSampleSkeleton(c, kinds[0], loops == 1 && f >= frames ? 0.0f : f, loc);
+            const float at = loops == 1 && f >= frames ? 0.0f : f;
+            ctrCgfxSampleSkeleton(c, kinds[0], md != NULL ? fmodf(at * md->rate, srcFrames) : at, loc);
         }
         for (j = 0; j < nb && ctrCgfxBoneCount(c) > 0; j++) {
             v[j * 9 + 0] = loc[j].translate[0] * o->scale;
@@ -367,12 +381,14 @@ static int makeAnim(const CtrCgfx* c, const SsMakeOptions* o, const char* name, 
             }
         }
         if (meshes > 0) {
-            ctrCgfxSampleVisibility(c, kinds[2], loops == 1 && f >= frames ? 0.0f : f, vis + (size_t)k * meshes);
+            ctrCgfxSampleVisibility(c, kinds[2], md != NULL ? md->faceAt : loops == 1 && f >= frames ? 0.0f : f,
+                                    vis + (size_t)k * meshes);
         }
         if (mats > 0 && !o->noAnimTex && kinds[1] >= 0) {
             float* five = (float*)calloc((size_t)mats * 5, sizeof(float));
             if (five != NULL) {
-                ctrCgfxSampleMaterials(c, kinds[1], loops == 1 && f >= frames ? 0.0f : f, five, NULL);
+                ctrCgfxSampleMaterials(c, kinds[1], md != NULL ? md->faceAt : loops == 1 && f >= frames ? 0.0f : f,
+                                       five, NULL);
                 for (m = 0; m < mats; m++) {
                     float mt[2][3];
                     ctrCgfxUvMatrix(ctrCgfxMaterial(c, m)->matrixMode, five + m * 5, mt);
@@ -523,6 +539,7 @@ static uint8_t* makeTpl(const CtrCgfx* c, const int* texOf, int count, int white
     bput(&b, NULL, 8 * (size_t)count + 0x24 * (size_t)count);
     for (i = 0; i < count; i++) {
         int w = 4, h = 4, x, y, bx, by;
+        size_t texels;
         unsigned char* px = NULL;
         uint8_t* hdr;
         if (i != white) {
@@ -555,6 +572,7 @@ static uint8_t* makeTpl(const CtrCgfx* c, const int* texOf, int count, int white
         wr32(hdr + 8, (uint32_t)b.n);
         wr32(hdr + 0xC, 1), wr32(hdr + 0x10, 1); /* (repeat; each draw's wrap is its own: texData) */
         wr32(hdr + 0x14, 1), wr32(hdr + 0x18, 1); /* (linear) */
+        texels = b.n;
         for (by = 0; by < h; by += 4) {
             for (bx = 0; bx < w; bx += 4) {
                 uint8_t blk[64];
@@ -576,6 +594,18 @@ static uint8_t* makeTpl(const CtrCgfx* c, const int* texOf, int count, int white
                 bput(&b, blk, 64);
             }
         }
+#ifdef TTYD_BACKEND_AURORA
+        /* a Sticker Star pack's picture for it (port/include/port/linked_tex.h), by the 3DS's own bytes */
+        if (px != NULL && !b.fail) {
+            size_t rawSize = 0;
+            int rawFormat = 0;
+            const uint8_t* raw = ctrCgfxTextureRaw(c, texOf[i], &rawSize, &rawFormat);
+            if (raw != NULL) {
+                portLinkedTexSsOffer(raw, rawSize, w, h, rawFormat, b.p + texels);
+            }
+        }
+#endif
+        (void)texels;
         free(px);
     }
     balign(&b, 32);
@@ -619,6 +649,8 @@ int ssModelMake(const CtrCgfx* c, const SsMakeOptions* opt, const char* name, ui
         groups = {0}, anims = {0};
     char** animNames = NULL;
     int animCount = 0, ok = 0;
+    const SsMadeAnim* madeOf[SS_MADE_MAX];
+    int madeCount = 0, madeFirst = 0;
     *model = *texture = NULL;
     if (o.scale <= 0.0f) {
         o.scale = 1.0f;
@@ -1018,6 +1050,17 @@ int ssModelMake(const CtrCgfx* c, const SsMakeOptions* opt, const char* name, ui
             }
         }
     }
+    /* the made ones after them (one whose bones' animation the model hasn't is left out) */
+    {
+        int q;
+        madeFirst = animCount;
+        for (q = 0; q < o.madeCount && q < SS_MADE_MAX && o.made != NULL; q++) {
+            if (o.made[q].name != NULL && strlen(o.made[q].name) < 60 &&
+                ctrCgfxAnimFind(c, CTR_ANIM_SKELETAL, o.made[q].bones) >= 0) {
+                madeOf[madeCount++] = &o.made[q];
+            }
+        }
+    }
     /* the file: header, tables, the animation table, then each AnimData */
     {
         Buf* tables[24] = {&shapes, &drawCalls, &pos, &posIdx, &nrm, &nrmIdx, &clr, &clrIdx, &texIdx, NULL, NULL,
@@ -1039,23 +1082,24 @@ int ssModelMake(const CtrCgfx* c, const SsMakeOptions* opt, const char* name, ui
         }
         balign(&f, 4);
         ptrs[24] = (uint32_t)f.n;
-        counts[24] = (uint32_t)animCount;
+        counts[24] = (uint32_t)(animCount + madeCount);
         tableAt = f.n;
-        bput(&f, NULL, 0x40 * (size_t)animCount);
+        bput(&f, NULL, 0x40 * (size_t)(animCount + madeCount));
         balign(&f, 4);
         if (!f.fail) {
             wr32(f.p, (uint32_t)f.n); /* (the model's part, up to the first AnimData) */
         }
-        for (i = 0; i < animCount && !f.fail; i++) {
+        for (i = 0; i < animCount + madeCount && !f.fail; i++) {
             size_t at;
+            const SsMadeAnim* md = i >= madeFirst ? madeOf[i - madeFirst] : NULL;
             balign(&f, 4);
             at = f.n;
-            if (!makeAnim(c, &o, animNames[i], B > 0 ? nb : 0, rest, 0, M, mats, (const float(*)[2])restUv, skin, S,
-                          &f, bbox)) {
+            if (!makeAnim(c, &o, md != NULL ? md->name : animNames[i], md, B > 0 ? nb : 0, rest, 0, M, mats,
+                          (const float(*)[2])restUv, skin, S, &f, bbox)) {
                 f.fail = 1;
                 break;
             }
-            snprintf((char*)f.p + tableAt + 0x40 * (size_t)i, 0x3C, "%s", animNames[i]);
+            snprintf((char*)f.p + tableAt + 0x40 * (size_t)i, 0x3C, "%s", md != NULL ? md->name : animNames[i]);
             wr32(f.p + tableAt + 0x40 * (size_t)i + 0x3C, (uint32_t)at);
         }
         balign(&f, 32);

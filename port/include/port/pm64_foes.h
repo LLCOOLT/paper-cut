@@ -52,8 +52,6 @@ int portPm64FoeAttack(int i, int chapter);
 /* The rule for any PM64 number: value (HP, or an attack when attack is 1) of an enemy whose PM64 home chapter is
  * home, met in chapter. */
 int portPm64FoeScale(int value, int home, int chapter, int attack);
-/* A PM64 Tattle's "Max HP: N" and "Attack Power: N" rewritten in place to hp and attack. */
-void portPm64TattleNumbers(char* text, size_t size, int hp, int attack);
 
 /* Paper Mario 64's bosses as refights (port/src/aurora/pm64_bosses_aurora.c): setting "pm64_bosses" (with a
  * ROM linked, not online or in a replay); how many there are and each one's English name; and the draw:
@@ -95,7 +93,16 @@ const char* portPm64BossEntryTattle(int i, char* out, int size);
 const char* portPm64BossEntryOwnTattle(int i, int game, char* out, int size);
 int portPm64BossEntryHp(int i);
 int portPm64BossEntryLook(int i, int* sprite, int* palette, int* idle);
+/* the rows drawn with that idle row: over it (Huff N. Puff's face and arms; -1 none), and the vine under it (the Lava
+ * Piranha: vine sprite pixels of vineA and vineB in turn; 0 none); 0: no such entry */
+int portPm64BossEntryRows(int i, int over[2], int* vineA, int* vineB, float* vine);
 int portPm64BossEntryTattled(int i);
+/* Marked tattled (on) or cleared by hand: the Practice tab's "PM64 Tattle Log" editor; logged "[pm64] tattle log
+ * edit: boss <name> ..." */
+void portPm64BossEntrySetTattled(int i, int on);
+/* A story enemy of pm64_bosses/story_foes.c (a newcomer: port/include/port/pm64_enemy.h's portPm64Newcomer*) by its
+ * English name: its sprite, palette, idle row and PM64 HP, for its Tattle Log page; 0 none. */
+int portPm64StoryFoeLook(const char* english, int* sprite, int* palette, int* idle, int* hp);
 int portPm64BossDraw(const struct BattleUnit* unit, int* sprite, int* palette, int* anim, float* scale);
 /* Its Tattle card's picture (pm64_enemy_pc.c): its sprite, palette and idle row, standing as itself whatever it is
  * doing now (not toppled from a tower, mid-move or hurt); 0 if the unit isn't one (headless: always 0). */
@@ -149,6 +156,9 @@ struct BattleWork;
 void portPm64EnemiesFrame(struct BattleWork* wp);
 /* battle_detect.c BattleSamplingEnemy, before a target list is built: the PM64 enemies' reach as PM64's */
 void portPm64ReachRefresh(void);
+/* Each game frame: the texts of a fight's PM64 bosses and newcomers set again when the language or the ROM changed, and
+ * their Tattles when a unit's HP or attack isn't what they say (the difficulty, a mode's rule). */
+void portPm64BossTextsFrame(void);
 /* An enemy variant spawned (enemy_variant_pc.c portEnemyVariantSpawn): a PM64 one takes PM64's reach and touch. */
 struct PortEnemyVariant;
 void portPm64EnemySpawned(struct BattleUnit* unit, const struct PortEnemyVariant* v);

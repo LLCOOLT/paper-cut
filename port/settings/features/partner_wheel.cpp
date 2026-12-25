@@ -19,10 +19,12 @@
 #include "port/gameplus.h"
 #include "port/layout.h"
 #include "port/luigi.h"
+#include "port/luigi_rank.h"
 #include "port/members.h"
 #include "port/pm64.h"
 #include "port/pou.h"
 #include "port/remake_partywheel.h"
+#include "port/remake_sfx.h"
 #include "port/wheel_options.h"
 #include "port/wheel_preview.h"
 #include "port/savestate.h"
@@ -96,6 +98,14 @@ struct Wheel {
   int pick = 0;
   int closeIds[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS + PORT_SL_FRIENDS] = {};
   int closeN = 0, closeCurrent = 0;
+  // the remake ring's closing (remakeShut): the chosen face's own moment first (decide frames), then the ring's way out
+  bool shutRemake = false, shutSound = false; // (shutSound: the close's sound still to come)
+  int shutDecide = 0, shutFrames = 0;
+  float shutFrom = 0.f; // frames it had been open
+  bool effectTold = false; // (this let-go's choosing effect logged)
+  // the remake ring's turn as another is pointed at: from turnFrom places round, back to its own by turnAt + kTurnMs
+  Uint64 turnAt = 0;
+  float turnFrom = 0.f;
   // the preview beside Mario: the one shown (since shownAt), the one fading out, the last that had none (logged)
   int shown = 0, faded = 0, noPreview = 0;
   Uint64 shownAt = 0;
@@ -211,13 +221,35 @@ constexpr float kGrowMs = 45.f;  // a face's grow toward the one pointed at: its
 constexpr float kGrowBy = 0.26f; // the one pointed at, that much bigger at full grow
 constexpr Uint64 kPreviewMs = 170; // the preview's fade from one partner to the next
 constexpr unsigned kGlow = 0xFFE080D8u; // the glow's tint: the gold tile's, warm
-constexpr int kMaxIds = 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS;
+constexpr int kMaxIds = 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS + PORT_SL_FRIENDS; // (every set's, Luigi's partners too)
+// The remake's ring turns as its cursor moves. Ours is pointed at, not turned (a stick's direction, a finger or the mouse
+// finds a face where it is), so each face keeps its place: the ring swings a part of a place the way the pointer went and
+// comes back (both ours)
+constexpr float kTurnMs = 190.f;
+constexpr float kTurnBy = 0.34f;
 float sGrow[64]; // each wheel id's grow, 0..1
 
 // the motion's clock in ms: the game's own (virtual under $TTYD_FAST and in replays, so a capture shows the motion
 // at its speed; real otherwise), never slowed or sped with the game's speed
 Uint64 uiMs() {
   return static_cast<Uint64>(portLockstepClock() / (OS_TIMER_CLOCK / 1000));
+}
+
+// the remake ring's clock: its layouts' frames, 60 a second whatever the screen draws
+float frames60(Uint64 from) {
+  return static_cast<float>(uiMs() - from) * 0.06f;
+}
+
+// tests: TTYD_REMAKE_WHEEL_MOTION=0 the remake's ring as it was: no dimming, gone at once, no sound as it is let go
+bool remakeMotion() {
+  static const char* const e = SDL_getenv("TTYD_REMAKE_WHEEL_MOTION");
+  return e == nullptr || e[0] != '0';
+}
+
+float easeOut(float t);
+// the ring's turn now, in places round (0 at rest)
+float turnNow(Uint64 now) {
+  return sWheel.turnFrom * (1.f - easeOut(static_cast<float>(now - sWheel.turnAt) / kTurnMs));
 }
 
 float easeOut(float t) {
@@ -246,6 +278,31 @@ void close() {
   if (!sWheel.closing) {
     endPreview();
   }
+}
+
+// the remake's ring let go: decide, the choosing sound and the chosen face's own moment before the ring goes; else it goes
+// at once. The partner has changed already: a wait for it would slow a tap
+void remakeShut(bool decide) {
+  sWheel.shutFrames = portRemakePartyWheelCloseFrames();
+  sWheel.shutDecide = decide ? portRemakePartyWheelDecideFrames() : 0;
+  sWheel.shutFrom = frames60(sWheel.openedAt);
+  sWheel.shutSound = true;
+  sWheel.shutRemake = true;
+  sWheel.effectTold = false;
+  gPortPartnerWheelShutting = 1; // (the music low until it is gone)
+  sWheel.closing = true;
+  sWheel.closeAt = uiMs();
+  sWheel.pick = sWheel.choice;
+  sWheel.closeN = wheelSetList(sWheel.set, sWheel.closeIds, kMaxIds, &sWheel.closeCurrent);
+  if (decide) {
+    portRemakeUiSfx("#hbccaad2604571a91", PORT_UI_SFX_OK);
+  }
+  std::printf("[wheel] remake ring: let go on %d, %s\n", sWheel.pick, decide ? "chosen, then it closes" : "it closes");
+  std::fflush(stdout);
+}
+
+Uint64 closeMs() {
+  return sWheel.shutRemake ? static_cast<Uint64>((sWheel.shutDecide + sWheel.shutFrames) * 1000 / 60) : kCloseMs;
 }
 
 // the preview (port/include/port/wheel_preview.h): the one pointed at, small beside Mario in the ring's middle on the
@@ -308,6 +365,30 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
   const float dt = sWheel.lastDraw != 0 ? std::clamp(static_cast<float>(now - sWheel.lastDraw), 0.f, 100.f) : 16.f;
   sWheel.lastDraw = now;
   float ringK = 1.f, fade = 1.f, closeT = 0.f;
+  // the remake ring's: its height, its and its faces' strength, the black behind it, the chosen face's own moment
+  float rmHeight = 1.f, rmRing = 1.f, rmFace = 1.f, rmBlack = 0.f, rmDecide = -1.f;
+  if (remake && live) {
+    const float f = remakeMotion() ? frames60(sWheel.openedAt) : static_cast<float>(sWheel.openFrames - 1);
+    rmHeight = portRemakePartyWheelOpen(f);
+    if (remakeMotion()) {
+      rmRing = portRemakePartyWheelAlpha(0, 0, f);
+      rmFace = portRemakePartyWheelAlpha(1, 0, f);
+      rmBlack = portRemakePartyWheelBlack(f);
+    }
+  } else if (remake) {
+    const float f = frames60(sWheel.closeAt), out = f - static_cast<float>(sWheel.shutDecide);
+    rmBlack = portRemakePartyWheelBlack(sWheel.shutFrom + std::min(f, static_cast<float>(sWheel.shutDecide)));
+    if (out < 0.f) {
+      rmDecide = f;
+    } else {
+      rmHeight = portRemakePartyWheelClose(out);
+      rmRing = portRemakePartyWheelAlpha(0, 1, out);
+      rmFace = portRemakePartyWheelAlpha(1, 1, out);
+      // (the remake's goes with the ring, part way through a longer fade: here it is out as the ring is)
+      rmBlack *= 1.f - std::clamp(out / static_cast<float>(std::max(sWheel.shutFrames, 1)), 0.f, 1.f);
+      fade = rmFace;
+    }
+  }
   if (!remake && live) {
     ringK = 0.86f + 0.14f * easeOut(static_cast<float>(now - sWheel.openedAt) / static_cast<float>(kOpenMs));
   } else if (!remake) {
@@ -368,6 +449,16 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
     *x = std::cos(a) * ring * (toX / toY) * ringK;
     *y = -std::sin(a) * ringY * ringK;
   };
+  // where it is drawn: on the remake's ring, its turn too
+  auto drawnPlace = [&](int i, float* x, float* y) {
+    if (!remake) {
+      place(i, x, y);
+      return;
+    }
+    const float a = -kPi * 0.5f + 2.f * kPi * (i + turnNow(now)) / n;
+    *x = std::cos(a) * ring * (toX / toY);
+    *y = -std::sin(a) * ringY;
+  };
   // the remake's face of slot i (-1: none, the wheel's own tile: one the remake and the player's files have no face of)
   auto faceOf = [&](int i, bool smile) { return remake ? portRemakePartyWheelFace(ids[i], smile ? 1 : 0) : -1; };
   // a slot's size for the layout of the words about the ring (the pointed one's full grow: they don't move as it grows)
@@ -402,6 +493,19 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
     // game's own cursor sound, as its lists' hand moves
     if (remake) {
       psndSFXOn("SFX_BTL_POS_CHANGE1");
+      int from = -1, to = -1;
+      for (int i = 0; i < n; i++) {
+        from = ids[i] == sWheel.lastChoice ? i : from;
+        to = ids[i] == choice ? i : to;
+      }
+      if (remakeMotion() && from >= 0 && to >= 0) {
+        const int round = (to - from + n) % n; // (the shorter way round)
+        const float way = round * 2 <= n ? 1.f : -1.f;
+        sWheel.turnFrom = std::clamp(turnNow(now) + way * kTurnBy, -0.5f, 0.5f);
+        sWheel.turnAt = now;
+        std::printf("[wheel] remake ring: turns, %d to %d\n", sWheel.lastChoice, choice);
+        std::fflush(stdout);
+      }
     } else {
       portUiSfx(PORT_UI_SFX_MOVE);
     }
@@ -412,12 +516,15 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
   const float half = tile * 1.18f * 0.5f + 12.f;
   if (remake) {
     // the remake's ring (opening as its In animation does: grown up from its middle line), its picture's box
-    // about the ellipse's middle; no dimming (the remake's hangs over the field as it is)
-    const float open = portRemakePartyWheelOpen(static_cast<float>(sWheel.openFrames - 1));
+    // about the ellipse's middle; the field and the HUD behind it under a thin black
+    const float open = rmHeight;
+    if (rmBlack > 0.f) {
+      portUiPostPic("partnerwheel", PORT_RMPW_BLACK, 0.f, 0.f, 0.f, 0.f, rmBlack);
+    }
     const float kx = toX / toY;
     portUiPostPic("partnerwheel", PORT_RMPW_RING, (rg.box[0] + rg.box[2]) * 0.5f * rk * kx,
                   (rg.box[1] + rg.box[3]) * 0.5f * rk * open, (rg.box[2] - rg.box[0]) * rk * kx,
-                  (rg.box[3] - rg.box[1]) * rk * open, 1.f);
+                  (rg.box[3] - rg.box[1]) * rk * open, rmRing);
   } else {
     // behind the tiles a ring of the game's window, so they read as one wheel; its middle open, Mario in it
     portUiPostRing("partnerwheel", 0.f, 0.f, (ring + half) * ringK, std::max(ring - half, 0.f) * ringK, toX / toY,
@@ -441,21 +548,44 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
   for (int k = 0; k < n; k++) {
     const int i = order[k];
     float x, y;
-    place(i, &x, &y);
+    drawnPlace(i, &x, &y);
     const bool chosen = ids[i] == choice;
-    const float s = drawnSize(i);
+    float s = drawnSize(i);
+    // the chosen one's moment as the remake's ring is let go: how it is moved and sized, and its effect over it
+    float mx = 0.f, my = 0.f, sx = 1.f, sy = 1.f;
+    const bool deciding = remake && chosen && rmDecide >= 0.f;
+    if (deciding) {
+      portRemakePartyWheelDecide(rmDecide, &mx, &my, &sx, &sy);
+      x += mx * rk * (toX / toY);
+      y += my * rk;
+    }
+    auto effect = [&] {
+      float es, ey, ea;
+      if (!deciding || !portRemakePartyWheelEffect(rmDecide, &es, &ey, &ea)) {
+        return;
+      }
+      const float ek = slot * grow / rg.faceChosen;
+      portUiPostPic("partnerwheel", PORT_RMPW_DECIDE, x, y + ey * ek, es * ek, es * ek, ea);
+      if (!sWheel.effectTold) {
+        sWheel.effectTold = true;
+        std::printf("[wheel] remake ring: the choosing effect drawn\n");
+        std::fflush(stdout);
+      }
+    };
     // the remake's face (the one pointed at smiling, its glow behind it); one it has none of in the wheel's tile
     const int rface = faceOf(i, chosen);
     if (rface >= 0) {
       if (chosen) {
         const float g = s * rg.glow / rg.faceChosen;
-        portUiPostPic("partnerwheel", PORT_RMPW_GLOW, x, y, g, g, 1.f);
+        portUiPostPic("partnerwheel", PORT_RMPW_GLOW, x - mx * rk * (toX / toY), y - my * rk, g, g, rmFace);
       }
-      portUiPostPic("partnerwheel", rface, x, y, s, s, 1.f);
+      portUiPostPic("partnerwheel", rface, x, y, s * sx, s * sy, rmFace);
+      effect();
       continue;
     }
+    s *= sx; // (a tile: square)
     float a = fade; // (the one picked stays as it pops, then fades with the rest)
-    if (!live && ids[i] == sWheel.pick) {
+    if (!remake && !live && ids[i] == sWheel.pick) {
       a = 1.f - easeInOut((closeT - 0.45f) / 0.55f);
     }
     const float g = !remake && ids[i] > 0 && ids[i] < 64 ? sGrow[ids[i]] : 0.f;
@@ -488,6 +618,7 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
                        PORT_UI_CENTRE, 12.f, "*");
       }
     }
+    effect();
   }
   // the game's hand at the one pointed at, as on every list of the game's; not on the wide ring (the Paper
   // Mario 64 partners too), where the slots touch and it lay on the neighbour's tile: there the chosen one's
@@ -545,6 +676,26 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
   portUiPostWindow("partnerwheel", -w * 0.5f, top, w, h, portUiFade(PORT_UI_WHITE, fade));
   portUiPostText("partnerwheel", 0.f, top - 6.f, kScale, portUiFade(PORT_UI_INK, fade),
                  PORT_UI_CENTRE | PORT_UI_SQUEEZE, room, middle);
+  // one of Luigi's partners pointed at: his next rank's story moment under his name (port/luigi_rank.h: they rank up
+  // with the story, never at Merlon), so the way he grows is found where he is picked
+  if (live && choice > LUIGI_WHEEL_BASE && choice < LUIGI_WHEEL_BASE + PORT_SL_FRIENDS) {
+    if (const char* next = portLuigiRankNext(choice - LUIGI_WHEEL_BASE, 1, 0); next != nullptr) {
+      static int sToldNext = 0;
+      const char* shown = next; // (the game's encoding already)
+      constexpr float kNext = 0.45f;
+      const float nh = 24.f * kNext + 10.f;
+      const float nw = std::min(portUiMeasure(shown, kNext), std::max(room, 120.f)) + 20.f;
+      const float ny = top - h - 4.f;
+      portUiPostWindow("partnerwheel", -nw * 0.5f, ny, nw, nh, portUiFade(PORT_UI_WHITE, fade));
+      portUiPostText("partnerwheel", 0.f, ny - 4.f, kNext, portUiFade(PORT_UI_INK, fade),
+                     PORT_UI_CENTRE | PORT_UI_SQUEEZE, nw - 20.f, shown);
+      if (sToldNext != choice) {
+        sToldNext = choice;
+        std::printf("[wheel] next rank: %d: %s\n", choice, next);
+        std::fflush(stdout);
+      }
+    }
+  }
   if (!live) {
     return; // (shutting: the hint and the Options prompt are gone with the let-go)
   }
@@ -599,6 +750,13 @@ void drawRing(const int* ids, int n, int current, int choice, bool live, bool lo
   sWheel.options = portWheelOptionsPrompt("partnerwheel", sWheel.optionsBox) != 0;
 }
 
+// the remake's ring in the very frame it is let go: a frame without it, and the kit began to fade it, so it blinked
+void shutFrame() {
+  if (sWheel.closing && sWheel.shutRemake) {
+    drawRing(sWheel.closeIds, sWheel.closeN, sWheel.closeCurrent, sWheel.pick, false, false);
+  }
+}
+
 // Wheel abilities (port/include/port/explore_aids.h): the one pointed at picked, as letting go picks, and their
 // ability asked for once they are out; the ring shut until the control is let go. false: not here (the setting off,
 // nobody pointed at, another player's wheel, an online guest's): X shows the next game's partners as before
@@ -612,13 +770,19 @@ bool abilityPick(bool button) {
   if (!portWheelAbilityAsk(sWheel.choice, 0, button ? 1 : 0)) {
     return false;
   }
-  portUiSfx(PORT_UI_SFX_OK);
+  const bool shut = portRemakePartyWheelOn() && remakeMotion() && portRemakePartyWheelCloseFrames() > 0;
+  if (!shut) {
+    portUiSfx(PORT_UI_SFX_OK);
+  }
   if (sWheel.choice != current) {
     portCompanionTap(PORT_COMPANION_TAP_PARTNER, sWheel.choice, 0);
   }
   std::printf("[wheel] partner %d chosen for their ability (%s)\n", sWheel.choice, button ? "X" : "prompt");
   std::fflush(stdout);
-  if (!portRemakePartyWheelOn()) {
+  if (shut) {
+    remakeShut(true);
+  } else if (!portRemakePartyWheelOn()) {
+    sWheel.shutRemake = false;
     sWheel.closing = true; // (the GameCube ring eases shut, the one picked popping, as a let-go's)
     sWheel.closeAt = uiMs();
     sWheel.pick = sWheel.choice;
@@ -626,7 +790,20 @@ bool abilityPick(bool button) {
   }
   sWheel.spent = true;
   close();
+  shutFrame();
   return true;
+}
+
+// where the mouse is, in window points: its last move as the window was told of it (a test's too), else SDL's own word
+bool sMouseSeen = false;
+float sMouseX = 0.f, sMouseY = 0.f;
+void mouseAt(float* x, float* y) {
+  if (sMouseSeen) {
+    *x = sMouseX;
+    *y = sMouseY;
+  } else {
+    SDL_GetMouseState(x, y);
+  }
 }
 
 void draw(int pageOpen) {
@@ -637,13 +814,14 @@ void draw(int pageOpen) {
   if (*sOn == 0) {
     sWheel.down = false;
     sWheel.closing = false;
+    gPortPartnerWheelShutting = 0;
     close();
     return;
   }
   // tests (docs/TECHNICAL.md): TTYD_WHEEL_TEST=<id>[,<frames>] holds the wheel open that many drawn frames
   // (default 90) once the field is free, pointing at partner id (a Paper Mario 64 partner: 8 + 1..7, PM64_WHEEL_BASE), then
   // lets go; the list is logged as it opens
-  // (a third number: the set it opens on, 0 TTYD, 1 Paper Mario 64, 2 the Pixls; an id of -1: none pointed at,
+  // (a third number: the set it opens on, 0 TTYD, 1 Paper Mario 64, 2 the Pixls, 3 Luigi's partners; an id of -1: none pointed at,
   // so it closes on nobody, for a still of a set)
   static int sTestId = -2, sTestFrames = 90, sTestHeld = 0, sTestSet = -1;
   if (sTestId < -1) {
@@ -698,7 +876,7 @@ void draw(int pageOpen) {
     sWheel.told = false;
     sWheel.spent = false;
     sWheel.since = now;
-    SDL_GetMouseState(&sWheel.mouseX, &sWheel.mouseY);
+    mouseAt(&sWheel.mouseX, &sWheel.mouseY);
     sWheel.touchSet = false;
     if (sWheel.port != 0) {
       std::printf("[wheel] held by player %d\n", sWheel.port + 1);
@@ -710,6 +888,7 @@ void draw(int pageOpen) {
     if (sWheel.open && !portRemakePartyWheelOn()) {
       // (the GameCube ring: it eases shut over the next frames, the one picked popping and settling, its preview
       // fading; the game's own OK sound for the pick, as its menus' choosing)
+      sWheel.shutRemake = false;
       sWheel.closing = true;
       sWheel.closeAt = uiMs();
       sWheel.pick = sWheel.choice;
@@ -719,6 +898,10 @@ void draw(int pageOpen) {
         std::printf("[wheel] pick: %d pops as the ring eases shut\n", sWheel.choice);
         std::fflush(stdout);
       }
+    } else if (sWheel.open && remakeMotion() && portRemakePartyWheelCloseFrames() > 0) {
+      int ids[kMaxIds], current = 0;
+      wheelSetList(sWheel.set, ids, kMaxIds, &current);
+      remakeShut(sWheel.choice > 0 && sWheel.choice != current);
     }
     if (sWheel.open) {
       if (sWheel.choice > 0 && sWheel.port != 0) {
@@ -747,16 +930,17 @@ void draw(int pageOpen) {
       }
     }
     close();
+    shutFrame();
     return;
   }
   // the set shown: the one last shown while it has someone, else the next that does (a PM64 partner or Pixl out:
   // their set as it opens). X while open: the next game's (portPartnerWheelPad counts it, the game never sees it)
   if (!sWheel.open && sWheel.down && now - sWheel.since >= kHoldMs) {
     // (opening: the set of the one out now, a PM64 partner's or a Pixl's when one is worn)
-    int ids2[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS];
+    int ids2[kMaxIds];
     for (int s = 0; s < PORT_WHEEL_SETS; s++) {
       int cur = 0;
-      wheelSetList(s, ids2, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &cur);
+      wheelSetList(s, ids2, kMaxIds, &cur);
       if (cur != 0) {
         sWheel.set = s;
       }
@@ -775,8 +959,8 @@ void draw(int pageOpen) {
     // (tests: no set named, the one the partner pointed at is in; since the wheel shows one set at a time and its
     // pick is only ever of the set shown, an id of another set was dropped: every PM64 row's "9,90" chose nobody)
     for (int s = 0; s < PORT_WHEEL_SETS; s++) {
-      int idsT[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS], curT = 0;
-      const int nT = wheelSetList(s, idsT, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &curT);
+      int idsT[kMaxIds], curT = 0;
+      const int nT = wheelSetList(s, idsT, kMaxIds, &curT);
       for (int i = 0; i < nT; i++) {
         if (idsT[i] == sTestId) {
           sWheel.set = s;
@@ -807,14 +991,16 @@ void draw(int pageOpen) {
       std::fflush(stdout);
     }
   }
-  int ids[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS], current = 0;
-  const int n = wheelSetList(sWheel.set, ids, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &current);
+  int ids[kMaxIds], current = 0;
+  const int n = wheelSetList(sWheel.set, ids, kMaxIds, &current);
   if (sWheel.down && !sWheel.open && !sWheel.spent && now - sWheel.since >= kHoldMs && n > 0 &&
       portPartnerWheelFieldFree()) {
     sWheel.open = true;
     sWheel.choice = 0;
     sWheel.openFrames = 0;
     sWheel.lastChoice = 0;
+    gPortPartnerWheelShutting = 0;
+    sWheel.turnFrom = 0.f;
     sWheel.closing = false; // (held again while it was shutting: it opens afresh)
     sWheel.openedAt = uiMs();
     sWheel.lastDraw = 0;
@@ -826,8 +1012,8 @@ void draw(int pageOpen) {
     }
     if (testHeld) {
       // (every set's, as the one ring listed them before the sets; then the set shown)
-      int all[7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS], allCurrent = 0;
-      const int total = portPartnerWheelList(all, 7 + PM64_PARTNER_COUNT + PORT_SPM_PIXLS, &allCurrent);
+      int all[kMaxIds], allCurrent = 0;
+      const int total = portPartnerWheelList(all, kMaxIds, &allCurrent);
       std::printf("[wheel] test: %d entries:", total);
       for (int i = 0; i < total; i++) {
         std::printf(" %d", all[i]);
@@ -842,9 +1028,15 @@ void draw(int pageOpen) {
     portSaveStateNotice(portPartnerWheelWhyNot());
   }
   if (!sWheel.open) {
-    if (sWheel.closing && uiMs() - sWheel.closeAt < kCloseMs) {
+    if (sWheel.closing && sWheel.shutRemake && sWheel.shutSound &&
+        frames60(sWheel.closeAt) >= static_cast<float>(sWheel.shutDecide)) {
+      sWheel.shutSound = false;
+      portRemakeUiSfx("#h2ce2e50d85957263", 0);
+    }
+    if (sWheel.closing && uiMs() - sWheel.closeAt < closeMs() && sWheel.shutRemake == (portRemakePartyWheelOn() != 0)) {
       drawRing(sWheel.closeIds, sWheel.closeN, sWheel.closeCurrent, sWheel.pick, false, false);
     } else if (sWheel.closing) {
+      gPortPartnerWheelShutting = 0;
       sWheel.closing = false; // (shut: the preview's models freed)
       endPreview();
     }
@@ -896,7 +1088,7 @@ void draw(int pageOpen) {
   }
   if (!pointing && p1) {
     float mx = 0.f, my = 0.f;
-    SDL_GetMouseState(&mx, &my);
+    mouseAt(&mx, &my);
     const bool onUse = sWheel.ability && mx >= sWheel.abilityBox[0] && mx <= sWheel.abilityBox[2] &&
                        my >= sWheel.abilityBox[1] && my <= sWheel.abilityBox[3];
     const bool onSets = sWheel.setPills && mx >= sWheel.setBox[0] && mx <= sWheel.setBox[2] &&
@@ -942,6 +1134,11 @@ void draw(int pageOpen) {
 // a click or a tap on the Options prompt (the event taken); anything else goes on as it would
 int event(const void* sdlEvent) {
   const SDL_Event* ev = static_cast<const SDL_Event*>(sdlEvent);
+  if (ev->type == SDL_EVENT_MOUSE_MOTION) {
+    sMouseSeen = true;
+    sMouseX = ev->motion.x;
+    sMouseY = ev->motion.y;
+  }
   if (!sWheel.open || (!sWheel.options && !sWheel.ability && !sWheel.setPills)) {
     return 0;
   }
@@ -986,6 +1183,13 @@ const bool sAdded = [] {
                         "ring of your partners; point at one with a stick, the movement keys, the mouse or your "
                         "finger, and let go. A quick tap still swaps to the next one (with Partner quick-swap on).",
                         0, "partner_wheel", "partner wheel ring radial swap switch quick select");
+  // (the remake's partner switch is on L: port/settings/features/bindings.cpp swaps this button's default with Paper
+  // notes', whose default it is; a button chosen on the Bindings page stays)
+  portSettingsDeclare("wheel_on_l", 1, 0, 1);
+  portSettingsAddToggle("Controls", "Wheel on L",
+                        "The Partner wheel ({SWAP}) opens on the controller's L, as in the remake, and Paper notes "
+                        "take the left stick press. A button you chose on the Bindings page stays yours. Off puts the wheel back on the left stick press.",
+                        0, "wheel_on_l", "wheel L left shoulder bumper remake partner switch swap bindings notes");
   portSettingsAddOverlay(draw, event);
   return true;
 }();

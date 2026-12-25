@@ -65,6 +65,8 @@
 #include "port/statesync.h"
 #include "port/tr.h"
 #include "port/wardrobe_looks.h"
+#include "port/gold_look.h"
+#include "port/peach_hair.h"
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
 #include "driver/icondrv.h"
@@ -92,11 +94,16 @@ enum {
     KIND_HEADING, KIND_SUBHEADING, KIND_LOOKS, KIND_SLOT, KIND_YOSHI, KIND_PICKER, KIND_THEME,
     KIND_COSTUME, KIND_SKIN, KIND_STICKER_KIND, KIND_STICKER, KIND_STICK, KIND_PEEL,
     KIND_PM64, /* Mario's Paper Mario 64 look (port/include/port/pm64_media.h), with a ROM linked */
+    KIND_GOLD, /* Gold, the Journal's reward look (port/include/port/gold_look.h): locked until the Gold Medal */
+    KIND_HAIRSTYLE, /* Peach's hairstyle, Original or Ponytail (port/include/port/peach_hair.h, issue #146) */
     /* the saved looks (port/include/port/wardrobe_looks.h): the one chosen (left and right wear the next at
        once), save the look worn as a new one, save over the chosen one, rename it, delete it */
     KIND_LOOK, KIND_LOOK_SAVE, KIND_LOOK_OVER, KIND_LOOK_RENAME, KIND_LOOK_DELETE
 };
-enum { SHOW_MARIO, SHOW_HUD, SHOW_PARTNER, SHOW_STICKER, SHOW_BROTHER /* player 2's Luigi, Brothers mode */ };
+enum {
+    SHOW_MARIO, SHOW_HUD, SHOW_PARTNER, SHOW_STICKER, SHOW_BROTHER /* player 2's Luigi, Brothers mode */,
+    SHOW_PEACH /* Peach herself (her model in her interludes), when someone else is played */
+};
 
 typedef struct Row {
     int kind;
@@ -209,7 +216,7 @@ static const Row kLookRows[] = {
 };
 #define LOOK_ROWS ((s32)(sizeof(kLookRows) / sizeof(kLookRows[0])))
 #define REST ((s32)(sizeof(kRest) / sizeof(kRest[0])))
-#define MAX_ROWS (REST + 5 + LOOK_ROWS + 2 * (s32)(sizeof(kPickParts) / sizeof(kPickParts[0])))
+#define MAX_ROWS (REST + 9 + LOOK_ROWS + 2 * (s32)(sizeof(kPickParts) / sizeof(kPickParts[0])))
 
 /* the rows now: the pick's, then the rest (made again when the pick changes) */
 static Row kRows[MAX_ROWS];
@@ -242,6 +249,10 @@ static s32 sConfirm = -1; /* a row whose A asked "again?" (Save over it, Delete)
 static s32 sPartner[8] = {-1, -1, -1, -1, -1, -1, -1, -1}; /* each partner's pose, by PartyId (-1: none) */
 static s32 sYoshiColour = -1;                               /* the colour sPartner[4] was taken in */
 static s32 sBrother = -1; /* player 2's Luigi's pose (Brothers mode), -1 none */
+static s32 sPeach = -1;   /* Peach's own model (c_peach) for her Hairstyle row when she isn't the pick, -1 none */
+static const char* const kHairNote =
+    "Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the "
+    "remake look's models.";
 
 /* each partner's field model, its idle animation and its size on the stage
  * (they are of all sizes: Flurrie fills it, Yoshi is small) */
@@ -301,7 +312,13 @@ static void makeRows(void) {
     for (i = 0; i < sizeof(kPickParts) / sizeof(kPickParts[0]); i++) {
         if (portCosmeticsSlotPick(kPickParts[i].slot) == colours) {
             kRows[n++] = (Row){KIND_SLOT, kPickParts[i].slot, kPickParts[i].label, NULL, SHOW_MARIO, 0, 0};
+            if (kPickParts[i].slot == PORT_COSMETIC_PEACH_HAIR && look == pick) {
+                kRows[n++] = (Row){KIND_HAIRSTYLE, 0, "Hairstyle", NULL, SHOW_MARIO, 0, 0};
+            }
         }
+    }
+    if (look == pick) { /* (whoever is played: not over a character pack, which has its own model) */
+        kRows[n++] = (Row){KIND_GOLD, 0, "Gold", NULL, SHOW_MARIO, 0, 0};
     }
     kRows[n++] = (Row){KIND_COSTUME, 0, "Costume", NULL, SHOW_MARIO, 0, 0};
     if (brother) { /* player 2's Luigi (Brothers mode): his looks and colours, he on the stage */
@@ -324,6 +341,12 @@ static void makeRows(void) {
     }
     for (i = 0; i < (size_t)REST; i++) {
         kRows[n++] = kRest[i];
+    }
+    if (pick != PORT_PLAY_AS_PEACH) {
+        /* (Peach's hairstyle shows in her interludes too, whoever is played: her own row, she on the stage; last,
+           so the rows above keep their places) */
+        kRows[n++] = (Row){KIND_HEADING, 0, "Peach", NULL, SHOW_PEACH, 0, 0};
+        kRows[n++] = (Row){KIND_HAIRSTYLE, 0, "Hairstyle", NULL, SHOW_PEACH, 0, 0};
     }
     sRows = n;
     if (sRowsPick >= 0) { /* (the pick changed while the menu was open: back to the top) */
@@ -366,6 +389,9 @@ static int rowPlayer(s32 i) {
     if (r->kind == KIND_SLOT) {
         return portCosmeticsSlotPlayer(r->slot);
     }
+    if (r->kind == KIND_HAIRSTYLE) { /* (Peach's: her colours' player's, as her Hair row) */
+        return portCosmeticsSlotPlayer(PORT_COSMETIC_PEACH_HAIR);
+    }
     if (r->kind == KIND_LOOKS) { /* (a character's looks: its colours' player) */
         for (k = 0; k < sizeof(kPickParts) / sizeof(kPickParts[0]); k++) {
             if (portCosmeticsSlotPick(kPickParts[k].slot) == r->slot) {
@@ -401,6 +427,17 @@ static const char* rowNote(const Row* r) {
             return "This file hasn't unlocked this costume yet, so it isn't worn. Left and right: the ones it has.";
         }
         return "An enemy's outfit, cut from its own paper: one more each time an enemy joins the Tattle Log.";
+    }
+    if (r->kind == KIND_GOLD) {
+        /* (the setting is the device's, the unlock each file's, as a costume's) */
+        if (!portGoldLookUnlocked()) {
+            return "Earned with every Tattle, badge and recipe.";
+        }
+        return portGoldLookChosen() ? "Gold paper, everywhere: the reward for a complete Journal."
+                                    : "Your reward for a complete Journal: gold paper.";
+    }
+    if (r->kind == KIND_HAIRSTYLE) {
+        return kHairNote;
     }
     if (r->kind == KIND_LOOK) {
         return portLooksCount() == 0 ? "No saved looks yet: Save this look keeps the one you wear now."
@@ -446,6 +483,12 @@ static const char* rowValue(const Row* r) {
     }
     if (r->kind == KIND_PM64) {
         return portTrGame(portPm64MarioLookOn() ? "On" : "Off");
+    }
+    if (r->kind == KIND_HAIRSTYLE) {
+        return portTrGame(portPeachPonytailOn() ? "Ponytail" : "Original");
+    }
+    if (r->kind == KIND_GOLD) {
+        return portTrGame(!portGoldLookUnlocked() ? "Locked" : portGoldLookChosen() ? "On" : "Off");
     }
     if (r->kind == KIND_LOOK) {
         static char sLookText[PORT_LOOK_NAME + 8];
@@ -583,6 +626,18 @@ static int change(const Row* r, int dir) {
         portPm64MarioLookSet(!portPm64MarioLookOn());
         return 1;
     }
+    if (r->kind == KIND_HAIRSTYLE) {
+        /* (two styles: left, right and A all switch; her models in the field and on the stage follow at once) */
+        portPeachPonytailSet(!portPeachPonytailOn());
+        return 1;
+    }
+    if (r->kind == KIND_GOLD) {
+        if (!portGoldLookUnlocked()) {
+            return 0; /* (locked: the note says how it's earned) */
+        }
+        portGoldLookSet(!portGoldLookChosen());
+        return 1;
+    }
     if (r->kind == KIND_LOOK) {
         /* quick-switch: the next saved look, worn at once (the stage shows it); what couldn't be worn said */
         const int n = portLooksCount();
@@ -697,6 +752,15 @@ void portPauseWardrobeInit(WindowWork* wp) {
         animPoseSetAnim(sPartner[i], kPartnerModel[i].idle, 1);
         animPoseSetMaterialFlagOn(sPartner[i], ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
     }
+    /* Peach for her Hairstyle row when she isn't the pick (the pick's own stands on the Mario stage) */
+    sPeach = -1;
+    if (portPlayAs() != PORT_PLAY_AS_PEACH) {
+        sPeach = animPoseEntry("c_peach", 0);
+        if (sPeach >= 0) {
+            animPoseSetAnim(sPeach, "P_S_1", 1);
+            animPoseSetMaterialFlagOn(sPeach, ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
+        }
+    }
     /* player 2's Luigi in Brothers mode, his model as he walks (brothers_pc.c's: ours, the one recoloured) */
     sBrother = -1;
     if (portPlayAs() == PORT_PLAY_AS_MARIO && portBrothersOn() && portLuigiModelReady()) {
@@ -721,6 +785,10 @@ void portPauseWardrobeExit(WindowWork* wp) {
         animPoseRelease(sBrother);
     }
     sBrother = -1;
+    if (sPeach >= 0) {
+        animPoseRelease(sPeach);
+    }
+    sPeach = -1;
     sYoshiColour = -1;
 }
 
@@ -967,6 +1035,8 @@ s32 portPauseWardrobeMain(WindowWork* wp) {
             sRefusalRow = done ? -1 : sRow;
         } else if (change(r, 1)) {
             psndSFXOn((const char*)0x20005);
+        } else if (r->kind == KIND_GOLD) {
+            psndSFXOn((const char*)0x20013); /* (locked: the note says how it's earned) */
         }
     } else if (wp->dirRep & DEMO_STICK_UP) {
         move(-1);
@@ -977,6 +1047,8 @@ s32 portPauseWardrobeMain(WindowWork* wp) {
     } else if (wp->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)) {
         if (change(r, (wp->dirRep & DEMO_STICK_LEFT) ? -1 : 1)) {
             psndSFXOn((const char*)0x20005);
+        } else if (r->kind == KIND_GOLD) {
+            psndSFXOn((const char*)0x20013);
         }
     }
     pointAt(wp);
@@ -1242,6 +1314,8 @@ void portPauseWardrobeDisp(s32 camId, WindowWork* wp, s32 idx) {
         stand(wp, sPartner[p], x + STAGE_X, y + FEET_Y, kPartnerModel[p].scale, 0, p == 6);
     } else if (show == SHOW_BROTHER && sBrother >= 0) {
         stand(wp, sBrother, x + STAGE_X, y + FEET_Y, 2.2f, 0, 0);
+    } else if (show == SHOW_PEACH && sPeach >= 0) {
+        stand(wp, sPeach, x + STAGE_X, y + FEET_Y, 1.8f, 0, 0); /* (her size as the pick's on the Mario stage) */
     } else {
         /* (Peach, a head taller, and Bowser, twice as wide, a little smaller:
          * her crown clear of the tabs, his snout on the page) */

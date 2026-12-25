@@ -208,17 +208,37 @@ void tattleSection(int) {
   for (int i = 0; i < portPm64EnemyCount(); i++) {
     seen += portPm64EnemySeen(i);
   }
-  ImGui::Text(portTr("%d of %d met in battle"), seen, portPm64EnemyCount());
+  for (int i = 0; i < portPm64NewcomerCount(); i++) {
+    seen += portPm64NewcomerSeen(i);
+  }
+  ImGui::Text(portTr("%d of %d met in battle"), seen, portPm64EnemyCount() + portPm64NewcomerCount());
   for (int i = 0; i < portPm64EnemyCount(); i++) {
     char name[64];
     ImGui::PushID(i);
     if (!portPm64EnemySeen(i)) {
       ImGui::TextDisabled("%s", "???");
     } else if (ImGui::TreeNode(portPm64EnemyName(i, name, sizeof(name)))) {
-      static char tattle[1024];
+      static char tattle[PORT_PM64_TATTLE_MAX];
       const Pm64EnemyInfo* e = portPm64EnemyInfo(i);
       ImGui::Text(portTr("HP %d"), e->hp);
       ImGui::TextWrapped("%s", portPm64EnemyTattle(i, tattle, sizeof(tattle))[0] != 0 ? tattle : "");
+      ImGui::TreePop();
+    }
+    ImGui::PopID();
+  }
+  // the newcomers with no enemy page (Groove Guy, Clubba, Duplighost...): Paper Cut's own Tattles
+  for (int i = 0; i < portPm64NewcomerCount(); i++) {
+    char name[64];
+    ImGui::PushID(500 + i);
+    if (!portPm64NewcomerSeen(i)) {
+      ImGui::TextDisabled("%s", "???");
+    } else if (ImGui::TreeNode(portPm64NewcomerName(i, name, sizeof(name)))) {
+      static char tattle[1024];
+      int sprite = 0, palette = 0, idle = 0, hp = 0;
+      if (portPm64StoryFoeLook(portPm64NewcomerEnglish(i), &sprite, &palette, &idle, &hp)) {
+        ImGui::Text(portTr("HP %d"), hp);
+      }
+      ImGui::TextWrapped("%s", portPm64NewcomerTattle(i, 0, tattle, sizeof(tattle)));
       ImGui::TreePop();
     }
     ImGui::PopID();
@@ -237,7 +257,7 @@ void tattleSection(int) {
     if (!portPm64BossEntryTattled(i)) {
       ImGui::TextDisabled("%s", "???");
     } else if (ImGui::TreeNode(portPm64BossEntryName(i, name, sizeof(name)))) {
-      static char tattle[1024];
+      static char tattle[PORT_PM64_TATTLE_MAX];
       ImGui::Text(portTr("HP %d"), portPm64BossEntryHp(i));
       ImGui::TextWrapped("%s", portPm64BossEntryTattle(i, tattle, sizeof(tattle)));
       ImGui::TreePop();
@@ -304,23 +324,34 @@ void foesSet(int v) {
   }
 }
 
-// PM64 sounds: pm64_sfx (its characters'), pm64_sfx_general (everyday actions'); PM64 jump and hammer:
-// pm64_sfx_jump (Mario's jump and hammer, pm64_sfx_pc.c: 2, its default, as Everywhere; 0 and 1 the player's own)
+// PM64 sounds: pm64_sfx (its characters'), pm64_sfx_general (everyday actions'); PM64 jump: pm64_sfx_jump (Mario's
+// jump, pm64_sfx_pc.c: 2, its default, as Everywhere; 0 and 1 the player's own); PM64 hammer: pm64_sfx_hammer (his
+// hammer: 3, its default, as pm64_sfx_jump, the jump's and hammer's one setting before 0.7.1; 0, 1 and 2 as the jump's)
 const char* const kSounds[] = {"Off", "Its characters", "Everywhere"};
 const char* const kOnOff[] = {"Off", "On"};
 int soundsGet() { return key("pm64_sfx_general") != 0 ? 2 : key("pm64_sfx") != 0 ? 1 : 0; }
 void soundsSet(int v) {
   if (v == 2 && soundsGet() != 2) {
     setKey("pm64_sfx_jump", 2); // (Everywhere picked: the jump and hammer with it, as before)
+    setKey("pm64_sfx_hammer", 2);
   }
   setKey("pm64_sfx", v > 0 ? 1 : 0);
   setKey("pm64_sfx_general", v == 2 ? 1 : 0);
 }
-int jumpGet() {
-  const int v = key("pm64_sfx_jump");
-  return v == 2 ? (key("pm64_sfx_general") != 0 ? 1 : 0) : v != 0 ? 1 : 0;
+// a jump or hammer value (0 off, 1 on, 2 as Everywhere) as shown
+int sfxShown(int v) { return v == 2 ? (key("pm64_sfx_general") != 0 ? 1 : 0) : v != 0 ? 1 : 0; }
+int jumpGet() { return sfxShown(key("pm64_sfx_jump")); }
+void jumpSet(int v) {
+  if (key("pm64_sfx_hammer") == 3) {
+    setKey("pm64_sfx_hammer", key("pm64_sfx_jump")); // (the hammer kept as it was: no longer the jump's)
+  }
+  setKey("pm64_sfx_jump", v != 0 ? 1 : 0);
 }
-void jumpSet(int v) { setKey("pm64_sfx_jump", v != 0 ? 1 : 0); }
+int hammerGet() {
+  const int v = key("pm64_sfx_hammer");
+  return sfxShown(v == 3 ? key("pm64_sfx_jump") : v);
+}
+void hammerSet(int v) { setKey("pm64_sfx_hammer", v != 0 ? 1 : 0); }
 
 struct Pm64MediaSettings {
   Pm64MediaSettings() {
@@ -350,19 +381,20 @@ struct Pm64MediaSettings {
     portSettingsDeclare("pm64_badges", 0, 0, 1);
     portSettingsAddToggle("Enhancements", "Paper Mario 64 badges",
                           "With your Paper Mario ROM linked: Rowf comes from Toad Town to the Star Haven corner of "
-                          "Rogueport's plaza with Paper Mario badges TTYD hasn't got: Dizzy Stomp, Mega Jump, Mega "
-                          "Smash, Power Quake, Mega Quake, Triple Dip, Damage Dodge, Peekaboo, Pay-Off and Attack FX "
-                          "A to E, with their names, descriptions and icons from your ROM; with Spin Dash "
-                          "on, Speedy Spin, Spin Attack and Dizzy Attack too. Online only when every player has a ROM "
-                          "linked.",
+                          "Rogueport's plaza with the Paper Mario badges TTYD hasn't got: stronger jumps, hammer "
+                          "blows and quakes, three items in one turn, less damage taken, every enemy's HP shown, "
+                          "coins for the damage you take and other attack sounds; with Spin Dash on, three for it "
+                          "too. The icons come from your ROM, and so do the names and descriptions if it has the "
+                          "game's language; if not, they are Paper Cut's own. Online only when every player has a "
+                          "ROM linked.",
                           PORT_SETTING_CHANGES_PLAY, "pm64_badges",
                           "paper mario 64 pm64 n64 badges rowf merchant dizzy stomp peekaboo pay-off attack fx speedy "
                           "spin");
     portSettingsDeclare("pm64_recipes", 0, 0, 1);
     portSettingsAddToggle("Enhancements", "Tayce T.'s recipes",
                           "With your Paper Mario ROM linked: Zess T. cooks Paper Mario's dishes from its recipes "
-                          "too: Fried Shroom, Hot Shroom, Yummy Meal, Deluxe Feast, Kooky Cookie, Super Soda and "
-                          "more, with their names, descriptions, icons and effects from your ROM. Rowf (Star Haven "
+                          "too. Their icons and effects come from your ROM, and so do their names and descriptions "
+                          "if it has the game's language; if not, they are Paper Cut's own. Rowf (Star Haven "
                           "corner, Rogueport's plaza) sells the Paper Mario ingredients they need. In the Start "
                           "menu's recipe book. Online only when every player has a ROM linked.",
                           PORT_SETTING_CHANGES_PLAY, "pm64_recipes",
@@ -409,6 +441,7 @@ struct Pm64MediaSettings {
     portSettingsDeclare("pm64_sfx", 1, 0, 1); // port/include/port/pm64_sfx.h
     portSettingsDeclare("pm64_sfx_general", 0, 0, 1); // port/include/port/pm64_sfx.h
     portSettingsDeclare("pm64_sfx_jump", 2, 0, 2);    // port/include/port/pm64_sfx.h
+    portSettingsDeclare("pm64_sfx_hammer", 3, 0, 3);  // port/include/port/pm64_sfx.h
     portSettingsAddSection("Enhancements", "Tattle Log: Paper Mario 64", nullptr, 0, tattleSection,
                            "paper mario 64 pm64 tattle log enemies goombario");
     portSettingsAddSection("Enhancements", "Paper Mario 64 bosses: list", nullptr, PORT_SETTING_CHANGES_PLAY,
@@ -441,17 +474,22 @@ struct Pm64MediaSettings {
                             "With your Paper Mario ROM linked, its sounds read from your ROM. Its characters: the "
                             "Paper Mario partners and enemies, the Star Spirits and the Star Haven corner. "
                             "Everywhere: Mario's jump and hammer, coins, hearts, items and the menus' cursor too. "
-                            "PM64 jump and hammer, in its panel, picks Mario's jump and hammer on their own. Only "
-                            "you hear it.",
+                            "PM64 jump and PM64 hammer, in its panel, pick each on its own. Only you hear it.",
                             0, "pm64_sounds", soundsGet, soundsSet, kSounds, 3,
                             "paper mario 64 pm64 n64 sound effects sfx partners goombario kooper jump hammer coin "
                             "menu");
-    portSettingsAddChoiceOf("Audio", "PM64 jump and hammer",
-                            "With your Paper Mario ROM linked: Mario's jumps and hammer swings sound as in Paper "
-                            "Mario, whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.",
-                            0, "pm64_jump_hammer", jumpGet, jumpSet, kOnOff, 2,
-                            "paper mario 64 pm64 n64 sound effects sfx mario jump hammer swing only");
-    portSettingsSetInside("PM64 jump and hammer", "PM64 sounds"); // (its panel: one row on the Audio page)
+    portSettingsAddChoiceOf("Audio", "PM64 jump",
+                            "With your Paper Mario ROM linked: Mario's jumps sound as in Paper Mario, whatever PM64 "
+                            "sounds is set to. On when Everywhere is picked. Only you hear it.",
+                            0, "pm64_jump_sound", jumpGet, jumpSet, kOnOff, 2,
+                            "paper mario 64 pm64 n64 sound effects sfx mario jump only");
+    portSettingsAddChoiceOf("Audio", "PM64 hammer",
+                            "With your Paper Mario ROM linked: Mario's hammer swings sound as in Paper Mario, "
+                            "whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.",
+                            0, "pm64_hammer_sound", hammerGet, hammerSet, kOnOff, 2,
+                            "paper mario 64 pm64 n64 sound effects sfx mario hammer swing only");
+    portSettingsSetInside("PM64 jump", "PM64 sounds"); // (its panel: one row on the Audio page)
+    portSettingsSetInside("PM64 hammer", "PM64 sounds");
     portSettingsSetInside("Tattle Log: Paper Cut", "Tattle Log: Paper Mario 64"); // (one panel, two pages)
   }
 } sPm64Media;

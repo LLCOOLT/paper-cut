@@ -27,6 +27,8 @@
  * The game side runs on the game's frame (party_aurora.c's marioStMain
  * hook); the settings page draws on the same thread, between frames. */
 
+#include "port/party_rand.h"
+
 #include <stddef.h>
 
 #ifdef __cplusplus
@@ -56,9 +58,6 @@ int portPartyFieldReady(void);
 /* A seed's text as a number (FNV-1a), and a small generator of our own (never
  * the game's random numbers). */
 unsigned long long portPartyHash(const char* text);
-typedef struct PortPartyRand {
-    unsigned long long s;
-} PortPartyRand;
 unsigned portPartyNext(PortPartyRand* r);
 int portPartyBelow(PortPartyRand* r, int n); /* 0..n-1 */
 
@@ -208,7 +207,8 @@ void portCardsStageFrame(void);
 void portCardsStageInit(void); /* (portPartyInit: its map and battle hooks) */
 /* tests (flows_pc.c's "cards turn=S", "cards playable=S", "cards over"): what 0 side S's turn taking its
    player's keys now (no card walking on), 1 that and its cursor on a card it can play (or none in its hand
-   it can), 2 the duel decided, 3 side S's turn with its cursor on Curtain ("cards curtain=S"); a
+   it can), 2 the duel decided, 3 side S's turn with its cursor on Curtain ("cards curtain=S"),
+   4 S units or more standing in a duel not decided ("cards units=S"); a
    decided duel holds for all three (the waits after it end) */
 int portCardsStageTest(int s, int what);
 /* online, a guest: the host's 2.0 state (its size tells it from the old duel's); 1 when it was one */
@@ -228,8 +228,21 @@ void portCardsPlaybill(int opponent, int won);
 /* Today (UTC) as YYYYMMDD: everyone's day changes at the same moment. */
 int portDailyToday(void);
 /* The file in play is a daily file (Paper Cut's open world stamped with a
- * "DAILY-YYYYMMDD" seed): its date, else 0. */
+ * "DAILY-YYYYMMDD" seed and the day's choices): its date, else 0. */
 int portDailyFileDate(void);
+/* It has such a seed, but not the day's choices (Badges off, a goal of its own, a rule changed before it was begun...):
+ * its date, else 0. Another game than the day's: no clock, no results board, no achievement. */
+int portDailyFileOther(void);
+/* a daily seed's date (0: another seed), and whether a file's stamp (port/open_world.h) has that day's choices
+ * (port/archipelago/daily_day.h, by ttyd_rando.cpp) */
+struct PortOpenRules;
+int portDailySeedDate(const char* seed);
+int portDailyStampIs(int date, unsigned pools, int goal, const struct PortOpenRules* rules);
+/* the first setting that isn't as that day's rules have it, NULL: they are the day's (daily.cpp; NULL headless) */
+const char* portDailyRulesOther(int date);
+/* ... and the version of the open world's logic its places were made with (open_world.h's PORT_OPEN_LOGIC): each has
+ * its own clock file and its own results board, for its places are others. 0 not a daily file. */
+int portDailyFileLogic(void);
 /* Its frames played so far (60 a second), and the frames when its goal was
  * reached (0: not yet); the goal: portDailyGoalStars() Crystal Stars. */
 unsigned portDailyFrames(void);

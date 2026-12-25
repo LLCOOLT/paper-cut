@@ -212,14 +212,21 @@ static void statusWinPost(void) {
         {
             /* each change, in the log (the test pass's brothers_hp_* scenarios): his HUD's, and the game's
                (Mario's own unit's: statuswindow.c's portBrothersHudMario) */
-            static int sSaid[4] = {-1, -1, -1, -1};
+            /* (and the partner's, when one fights beside them: the heals for everyone's tests) */
+            static int sSaid[5] = {-1, -1, -1, -1, -1};
             BattleUnit* mario = (BattleUnit*)portBrothersHudMario(_battleWorkPointer, luigi);
-            const int now[4] = {luigi->currentHp, luigi->currentFp, mario->currentHp, mario->currentFp};
+            BattleUnit* party = BattleGetPartyPtr(_battleWorkPointer);
+            const int now[5] = {luigi->currentHp, luigi->currentFp, mario->currentHp, mario->currentFp,
+                                party != NULL ? party->currentHp : -1};
             if (memcmp(now, sSaid, sizeof(now)) != 0) {
+                char partner[32] = "";
                 memcpy(sSaid, now, sizeof(now));
-                printf("[brothers] battle HUD: Luigi HP %d/%d FP %d/%d, Mario HP %d/%d FP %d/%d (%s acts)\n",
+                if (party != NULL) {
+                    snprintf(partner, sizeof(partner), ", partner HP %d/%d", party->currentHp, party->maxHp);
+                }
+                printf("[brothers] battle HUD: Luigi HP %d/%d FP %d/%d, Mario HP %d/%d FP %d/%d (%s acts)%s\n",
                        luigi->currentHp, luigi->maxHp, luigi->currentFp, luigi->maxFp, mario->currentHp, mario->maxHp,
-                       mario->currentFp, mario->maxFp, portBrothersLuigiActs() ? "Luigi" : "not Luigi");
+                       mario->currentFp, mario->maxFp, portBrothersLuigiActs() ? "Luigi" : "not Luigi", partner);
                 fflush(stdout);
             }
         }

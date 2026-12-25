@@ -185,6 +185,20 @@ static USER_FUNC(goombarioChargeWeapon) {
     return EVT_RETURN_DONE;
 }
 
+/* goombarioChargeNow(weapon): the weapon's charge on himself, with its sparkle and message. Not a CheckDamage: a hit on
+ * the acting unit, even one that only brings a status, plays its hurt event in place of the move's script (the game's
+ * own Charge ends on it), and his hop never came */
+static USER_FUNC(goombarioChargeNow) {
+    BattleUnit* self = evtUnit(event, BTL_UNIT_SELF);
+    BattleWeapon* w = (BattleWeapon*)evtGetValue(event, event->args[0]);
+    (void)isFirstCall;
+    if (self != NULL && w != NULL) {
+        BattleSetStatusDamageFromWeapon(self, self, BtlUnit_GetPartsPtr(self, BtlUnit_GetBodyPartsId(self)), w,
+                                        DAMAGE_FLAG_LAST_HIT);
+    }
+    return EVT_RETURN_DONE;
+}
+
 /* goombarioTattle(unit, out): out := the unit's tattle line (TTYD's, as Goombella's Tattle reads it); the unit's
  * kind is marked tattled (its HP shows from now on, its log entry opens) */
 static USER_FUNC(goombarioTattle) {
@@ -638,7 +652,7 @@ static EVT_BEGIN(sChargeEvt)
     CALL(pm64SetAnim, BTL_UNIT_SELF, 1, -1)
     CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
     PM64_CAM_STAGE
-    CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
+    CALL(goombarioChargeNow, LW(12))
     WAIT_FRAMES(PM64_FRAMES(4))
     CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, PM64_ACCEL(1.4f))
     CALL(pm64SetAnim, BTL_UNIT_SELF, 4, -1)

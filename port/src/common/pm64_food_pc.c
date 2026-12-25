@@ -4,8 +4,8 @@
  * (gor_01.c cook_chk/cook_chk2 through portRecipeCook1/portRecipeCook and portPm64RecipeFirst); Rowf sells the
  * ingredients (pm64_badges_aurora.c); the Start menu's recipe book lists them (qol_pc.c).
  *
- * Their names, descriptions and what they restore are the linked ROM's (its item table, PM64_SEG_ITEMS), their
- * icons its icon archive's; the numbers below are Paper Mario's too, for a ROM linked before the item table was
+ * Their names and descriptions are the linked ROM's in the game's text language, else ours (port/pm64_text.h), what
+ * they restore the ROM's (its item table, PM64_SEG_ITEMS), their icons its icon archive's; the numbers below are Paper Mario's too, for a ROM linked before the item table was
  * read and for a save that holds them with no ROM linked (they stay food: the game's look, the English name).
  *
  * Effects on the game's machinery: a dish restores HP and FP as Zess T.'s dishes do (ItemWeaponData_CookingItem's
@@ -28,6 +28,7 @@
  * Cake's (BTL_ITEM(strange_cake) twice: the same random ailment), the rest the generic food script.
  *
  * Only with a ROM linked and "pm64_recipes" on; online only when every player has the ROM. */
+#include "port/file_in_play.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/record_file.h"
@@ -35,9 +36,11 @@
 #include "port/battlex.h"
 #include "port/pm64.h"
 #include "port/pm64_media.h"
+#include "port/pm64_text.h"
 #include "port/practice.h"
 #include "port/settings.h"
 #include "port/statesync.h"
+#include "port/tr.h"
 #include "pc_call.h"
 #include "battle/battle.h"
 #include "battle/battle_sub.h"
@@ -225,6 +228,50 @@ int portPm64FoodActive(void) {
     return sOn != NULL && *sOn != 0 && portPm64Linked() != PM64_NONE && (!portStateSyncOn() || portPm64PartnersActive());
 }
 
+int gPortLogRecipeGame;
+
+int portLogRecipeAppend(short* ids, int num, int base) {
+    int i;
+    if (portPm64FoodActive()) {
+        for (i = 0; i < DISHES; i++) {
+            ids[num++] = (short)(PORT_PM64_FOOD_MIN + i - base);
+        }
+        int cookedNow = 0;
+        for (i = 0; i < DISHES; i++) {
+            cookedNow += portPm64FoodCooked(PORT_PM64_FOOD_MIN + i) ? 1 : 0;
+        }
+        printf("[journal] recipe log: %d of the game's, %d of Paper Mario 64's, %d cooked\n", gPortLogRecipeGame, DISHES,
+               cookedNow);
+        fflush(stdout);
+    }
+    return num;
+}
+
+void portLogRecipeSorted(const short* ids, int num, int base, const char* by, int (*compare)(const void*, const void*)) {
+    int lead = 0, i, ordered = 1;
+    if (getenv("TTYD_PM64_LOG") == NULL) {
+        return;
+    }
+    while (lead < num && ids[lead] + base < PORT_PM64_FOOD_MIN) {
+        lead++;
+    }
+    for (i = 1; i < lead; i++) {
+        ordered &= compare(&ids[i - 1], &ids[i]) <= 0;
+    }
+    printf("[journal] recipes sorted by %s: %d of the game's %d first, %s\n", by, lead, gPortLogRecipeGame,
+           ordered ? "in order" : "OUT OF ORDER");
+    fflush(stdout);
+}
+
+/* a log entry (item - ITEM_SHROOM_FRY, the log's base) cooked: the game's by its switch, a Paper Mario 64 dish by the file's list */
+int portLogRecipeCooked(int idx) {
+    const int item = idx + ITEM_SHROOM_FRY;
+    if (item >= PORT_PM64_FOOD_MIN && item < PORT_PM64_FOOD_MIN + FOODS) {
+        return portPm64FoodCooked(item);
+    }
+    return swGet(0x41 + idx) != 0;
+}
+
 int portPm64FoodCount(void) {
     return FOODS;
 }
@@ -260,16 +307,46 @@ static void restores(int i, int* hp, int* fp) {
 
 int portPm64FoodText(int id, char* name, size_t nameSize, char* desc, size_t descSize) {
     const int i = foodOf(id);
+    const char* said;
+    int whose, hp, fp;
     Pm64Item it;
     name[0] = desc[0] = '\0';
-    if (i < 0 || !portPm64Item(kFood[i].pm64, &it)) {
-        return 0;
+    if (i < 0) {
+        return PM64_WORDS_HOST;
     }
-    if (portPm64MessageText(it.nameMsg, 0, name, nameSize) <= 0) {
-        snprintf(name, nameSize, "%s", kFood[i].english);
+    if (!portPm64Item(kFood[i].pm64, &it)) { /* (no ROM, or one linked before its item table was read) */
+        it.nameMsg = it.fullDescMsg = 0;
     }
-    portPm64MessageText(it.fullDescMsg, 0, desc, descSize);
-    return 1;
+    whose = portPm64ItemWords(kFood[i].english, it.nameMsg, NULL, it.fullDescMsg, name, nameSize, desc, descSize);
+    if (desc[0] != '\0') {
+        return whose;
+    }
+    /* ours: what it does here */
+    restores(i, &hp, &fp);
+    switch (kFood[i].kind) {
+    case KIND_THROWN:
+        snprintf(desc, descSize, "%s", portTrMessage("Throw it to damage an enemy."));
+        break;
+    case KIND_SODA:
+        said = portTrMessage("Cures your ailments and restores %d FP.");
+        snprintf(desc, descSize, said, fp);
+        break;
+    case KIND_RANDOM:
+        if (fp > 0) {
+            said = portTrMessage("Restores %d FP. Electrifies you, hides you or puts you to sleep.");
+            snprintf(desc, descSize, said, fp);
+        } else {
+            snprintf(desc, descSize, "%s", portTrMessage("Electrifies you, hides you or puts you to sleep."));
+        }
+        break;
+    default:
+        said = hp > 0 && fp > 0 ? portTrMessage("Restores %d HP and %d FP.")
+               : hp > 0         ? portTrMessage("Restores %d HP.")
+                                : portTrMessage("Restores %d FP.");
+        snprintf(desc, descSize, said, hp > 0 ? hp : fp, fp);
+        break;
+    }
+    return whose;
 }
 
 int portPm64FoodRestores(int id, int* hp, int* fp) {
@@ -540,7 +617,7 @@ static void cookedSave(void) {
             fprintf(f, "%s\n", kFood[i].english);
         }
     }
-    portRecordWriteClose(f, sCookedPath, 0); /* (with its backup: port/record_file.h) */
+    portRecordWriteClose(f, sCookedPath, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
 }
 
 void portPm64FoodFileLoaded(void) {
@@ -557,7 +634,7 @@ void portPm64FoodFileLoaded(void) {
     snprintf(sCookedName, sizeof(sCookedName), "%.16s", (const char*)gp->playerName);
     snprintf(sCookedPath, sizeof(sCookedPath), "%s/Recipes/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
              (int)gp->lastSlot + 1);
-    if (swByteGet(GSW_STORY_PROGRESS) == 0) {
+    if (portFileNewGame()) {
         portRecordSetAside(sCookedPath, "recipes"); /* a new game: a book of its own, the old one set aside */
         return;
     }
@@ -587,7 +664,7 @@ int portPm64FoodCooked(int id) {
 
 void portPm64FoodMarkCooked(int id) {
     const int i = foodOf(id);
-    if (i < 0 || portPm64FoodCooked(id) || portStateSyncCopyHeld()) {
+    if (i < 0 || portPm64FoodCooked(id) || !portFileInPlay() || portStateSyncCopyHeld()) {
         return; /* (a co-op guest's dish in the host's world: not this file's) */
     }
     sCooked |= 1u << i;

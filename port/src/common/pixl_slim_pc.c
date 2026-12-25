@@ -18,6 +18,7 @@
 #include <string.h>
 #include <dolphin/pad.h>
 #include "evt/evt_cmd.h" /* (before pixl.h: the pixlBtl* USER_FUNCs) */
+#include "port/ko_at0.h"
 #include "port/pixl.h"
 #include "battle/battle.h"
 #include "battle/battle_camera.h"
@@ -275,6 +276,7 @@ static EVT_BEGIN(sSliceEvt)
         CALL(pixlBtlLog, BTL_UNIT_SELF, STRING("Slice: cut 2"))
     END_IF
     LABEL(90)
+    CALL(portKoAt0, LW(3), LW(4)) /* (the first cut took it to 0 HP, the second was dodged) */
     IF_INT_EQUAL(LW(15), 0)
         CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
     END_IF
@@ -773,7 +775,7 @@ static const PixlGate kGates[] = {
 static const PixlAnimMap kAnims[] = {
     {"S", "S_1", PIXL_FX_BOB},    {"W", "W_1", 0},
     {"R", "R_1", 0},              {"T", "T_1", 0},
-    {"N", "N_1", PIXL_FX_SWAY},   {"D", "O_2", PIXL_FX_FLINCH},
+    {"N", "N_1", 0},   {"D", "O_2", PIXL_FX_FLINCH},
     {"Y", "O_2", PIXL_FX_WOBBLE}, {"X", "O_2", PIXL_FX_WOBBLE},
     {"A", "A_1", 0},
     /* (KO: the shared table's; the KO kind letter to come, then Z_1 + PIXL_FX_KO here) */

@@ -3,13 +3,19 @@
  * replay), once the prologue is over. Read, it lists Paper Mario's eleven boss fights (the Koopa Bros.' rematch
  * after their first: portPm64FightAt; two pages of six and five, with the page turn and Never mind: the game's
  * select windows hold eight rows), each marked beaten or with the partner it brings ("Beat their boss"), then
- * asks for a loadout; the fight is the settings page's list's (portModePm64Fight): then back to the board. */
+ * asks for a loadout; the fight is the settings page's list's (portModePm64Fight): then back to the board.
+ * In Star Haven it also stands for Super Paper Mario's or Sticker Star's bosses alone (no ROM), and read there it
+ * first says which of theirs comes next and after which chapter (haven_rivals_aurora.c), or that all have come. */
+#include "port/world_npc_clear.h"
+#include "port/haven_rivals.h"
 #include "port/hook_list.h"
 #include "port/mod_host.h"
 #include "port/modes.h"
 #include "port/pm64.h"
 #include "port/pm64_foes.h"
 #include "port/pm64_media.h"
+#include "port/spm_bosses.h"
+#include "port/ss_bosses.h"
 #include "port/postgame_extra.h"
 #include "port/tr.h"
 #include "driver/mobjdrv.h"
@@ -218,11 +224,29 @@ USER_FUNC(evt_pc_board_fight) {
     return EVT_RETURN_DONE;
 }
 
-/* LW(10) the page, LW(11) the boss, LW(0) the select's answer */
+/* out: 1 the rivals' line to show first (pc_hv_rivals: Super Paper Mario's and Sticker Star's bosses in Star Haven,
+ * haven_rivals_aurora.c), 1 Paper Mario 64's list follows (a ROM linked) */
+USER_FUNC(evt_pc_board_rivals) {
+    EvtWord* args = event->args;
+    const int haven = strcmp(gp->currentMapName, "gor_01") != 0;
+    (void)isFirstCall;
+    evtSetValue(event, args[0], haven && portHavenRivalsText());
+    evtSetValue(event, args[1], portPm64BossesReady());
+    return EVT_RETURN_DONE;
+}
+
+/* LW(10) the page, LW(11) the boss, LW(0) the select's answer, LW(14) the rivals' line, LW(15) the list */
 static EVT_BEGIN(board_read)
     CALL(evt_npc_stop_for_event)
     CALL(evt_mario_key_onoff, 0)
     CALL(evt_mario_normalize)
+    CALL(evt_pc_board_rivals, LW(14), LW(15))
+    IF_INT_EQUAL(LW(14), 1)
+        CALL(evt_msg_print, 0, STRING("pc_hv_rivals"), 0, 0)
+    END_IF
+    IF_INT_EQUAL(LW(15), 0)
+        GOTO(9)
+    END_IF
     CALL(evt_pc_board_texts)
     SET_VALUE(LW(10), 0)
     LABEL(0)
@@ -271,19 +295,19 @@ static EVT_BEGIN(board_read)
 EVT_END()
 
 /* in the corner's back row, west of Rowf (358, 0, 415; pm64_badges_aurora.c), where its partners once stood */
-static EVT_BEGIN(board_spawn)
-    CALL(evt_mobj_signboard, STRING(BOARD), 270, 0, 405, PTR(board_read), 0)
-    RETURN
-EVT_END()
+#define CORNER_X 270.0f
+#define CORNER_Z 405.0f
 
-/* in Star Haven (the Lab pm64_integration, pm64_haven_aurora.c): LW(0..2) its place there */
-static EVT_BEGIN(board_spawn_haven)
+/* LW(0..2) its place (there, or in Star Haven: the Lab pm64_integration, pm64_haven_aurora.c) */
+static EVT_BEGIN(board_spawn)
     CALL(evt_mobj_signboard, STRING(BOARD), LW(0), LW(1), LW(2), PTR(board_read), 0)
     RETURN
 EVT_END()
 
-static int boardOn(void) {
-    return portPm64BossesReady() && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS;
+/* (in Star Haven also for Super Paper Mario's or Sticker Star's bosses alone, no ROM: its line says who comes next) */
+static int boardOn(const char* map) {
+    return (portPm64BossesReady() && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS) ||
+           (strcmp(map, "gor_01") != 0 && (portSpmBossesHaven() || portSsBossesHaven()));
 }
 
 static int sAsked; /* this visit's board asked for */
@@ -296,21 +320,23 @@ static void frameHook(void) {
         }
         return;
     }
-    if (sAsked || seqCheckSeq() || !boardOn() || mobjNameToPtrNoAssert(BOARD) != NULL) {
+    if (sAsked || seqCheckSeq() || !boardOn(map) || mobjNameToPtrNoAssert(BOARD) != NULL) {
         return;
     }
-    if (strcmp(map, "gor_01") != 0) {
-        float x, y, z;
+    {
+        float at[3] = {CORNER_X, 0.0f, CORNER_Z};
         EventEntry* e;
-        portPm64HavenBoardAt(&x, &y, &z);
-        e = evtEntry(board_spawn_haven, 10, 0);
-        if (e != NULL) {
-            e->lwData[0] = (EvtWord)(int)x;
-            e->lwData[1] = (EvtWord)(int)y;
-            e->lwData[2] = (EvtWord)(int)z;
+        if (strcmp(map, "gor_01") != 0) {
+            portPm64HavenBoardAt(&at[0], &at[1], &at[2]);
+        } else {
+            (void)portWorldSpotOffEdits(BOARD, at); /* (the pipe room's pipe, where the linked remake has it) */
         }
-    } else {
-        evtEntry(board_spawn, 10, 0);
+        e = evtEntry(board_spawn, 10, 0);
+        if (e != NULL) {
+            e->lwData[0] = (EvtWord)(int)at[0];
+            e->lwData[1] = (EvtWord)(int)at[1];
+            e->lwData[2] = (EvtWord)(int)at[2];
+        }
     }
     sAsked = 1;
 }

@@ -116,7 +116,7 @@ enum {
 
 typedef struct PixlGate {
     const char* map;            /* the room ("hei_01") */
-    unsigned char bit;          /* 0..15: the gate's save bit in its Pixl's range (its reward's is bit + 16) */
+    unsigned char bit;          /* 0..7: the gate's save bit in its Pixl's range (its reward out: bit + 8, taken: bit + 16) */
     unsigned char kind;         /* PIXL_GATE_* */
     unsigned char block;        /* 1: Mario can't pass its cylinder until solved (or while not in the kind's state) */
     unsigned char pad;
@@ -166,7 +166,7 @@ enum {
     PIXL_FX_SQUASH,      /* land: squash then stretch back, 12 frames */
     PIXL_FX_STRETCH,     /* take-off: stretch up, 8 frames */
     PIXL_FX_WOBBLE,      /* dizzy / confused: a tilt wobble, looping */
-    PIXL_FX_SWAY,        /* asleep: a slow sway and sink, looping */
+    PIXL_FX_SWAY,        /* (retired: it tilted the whole model; asleep is the Pixl's own N_1 alone) */
     PIXL_FX_KO,          /* KO: tilt over, sink and dim, 30 frames, held */
     PIXL_FX_SHAKE,       /* charging: a fast shiver, looping */
     PIXL_FX_TILT_FWD,    /* lean into a move, held */
@@ -443,13 +443,14 @@ USER_FUNC(pixlBtlSelfStatus);
  * planted on a foe until it blows): the after-move check (pixlBtlAfterMove) lets it be; 0 when it is home again */
 USER_FUNC(pixlBtlPlanted);
 #endif
-/* battle_event_cmd.c (btlevtcmd_CheckDamage, TARGET_PC): attacker's move cut short by a counter; a Pixl's look
+/* partner_move_cut_pc.c: attacker's move cut short by a hit on it (a counter, or anything else); a Pixl's look
  * back to plain and any held foe let go */
 struct BattleUnit;
 void pixlBtlMoveCut(struct BattleUnit* attacker);
 /* battle_event_cmd.c (btlevtcmd_StartWaitEvent, TARGET_PC): a Pixl's turn over: logs whether it is back home, shown
  * and plain ("[pixl] X: after the move: home and shown" / "NOT BACK (why)": the battle rows fail on the latter) */
 void pixlBtlAfterMove(struct BattleUnit* unit);
+int pixlBtlPlantedOut(const struct BattleUnit* unit); /* out of its home spot on purpose (Remote Blast) */
 /* battle_event_cmd.c (btlevtcmd_ResultAC): 1 when a Pixl's action command kept its move waiting 15 s (ended as a
  * miss, logged); first: the call's first frame */
 struct BattleWork;

@@ -18,6 +18,7 @@
 #include "port/pm64.h"
 #include "port/pm64_enemy.h"
 #include "port/pm64_foes.h"
+#include "port/pm64_mod_foes.h"
 #include "port/enemy_variant.h"
 #include "port/dungeon_master.h"
 #include "port/labs.h"
@@ -95,6 +96,11 @@ static int pm64Index(int i, int* attack, int* home) {
         }
     }
     return 1;
+}
+
+int portPm64FoeHome(int i) {
+    int atk, home;
+    return pm64Index(i, &atk, &home) ? home : 1;
 }
 
 static int scaled(float v, float to, float from) {
@@ -178,6 +184,10 @@ static int foesFitHere(void) {
 }
 
 int portPm64FoesActive(void) {
+    /* a mod asking for them in the story's rooms (port/include/port/pm64_mod_foes.h): its share, the settings aside */
+    if (gp != NULL && portPm64FoesChapter(gp->currentMapName) >= 0 && portPm64ModActive()) {
+        return 1;
+    }
     if ((portPm64FoesMode() == 0 && !dmMix()) || portPm64Linked() == PM64_NONE) {
         return 0;
     }
@@ -190,6 +200,9 @@ int portPm64FoesActive(void) {
 
 int portPm64FoesPicks(unsigned h) {
     const int mode = portPm64FoesMode();
+    if (gp != NULL && portPm64FoesChapter(gp->currentMapName) >= 0 && portPm64ModActive()) {
+        return portPm64ModeFoesPick(h); /* (the mod's share: portPm64ModeFoesMix) */
+    }
     if (mode >= 2) {
         return 1;
     }
@@ -216,8 +229,23 @@ int portPm64EnemyVariantAt(int i, int kind, int chapter, PortEnemyVariant* out) 
     if (hostAttack(kind) + out->attack < 1) {
         out->attack = 1 - hostAttack(kind);
     }
-    portPm64TattleNumbers(out->tattle, sizeof(out->tattle), hp, atk);
     return 1;
+}
+
+void portPm64VariantNumbers(const PortEnemyVariant* v, int* hp, int* attack) {
+    const Pm64EnemyInfo* e = v != NULL && v->pm64 > 0 ? portPm64EnemyInfo(v->pm64 - 1) : NULL;
+    int atk, home;
+    *hp = *attack = 0;
+    if (e == NULL) {
+        return;
+    }
+    *hp = e->hp * v->hpPercent / 100 + v->hpAdd;
+    *hp = *hp < 1 ? 1 : *hp > 9999 ? 9999 : *hp;
+    pm64Index(v->pm64 - 1, &atk, &home);
+    if (atk > 0) { /* (a Bill Blaster never hits, its Bullet Bills do) */
+        *attack = hostAttack(v->baseKind) + v->attack;
+        *attack = *attack < 0 ? 0 : *attack;
+    }
 }
 
 void portPm64EnemyDepthAdjust(PortEnemyVariant* v, int chapter) {
@@ -294,11 +322,24 @@ static int cousinOf(int kind) {
  * Only a field enemy (NPC_FLAG_ENEMY, which the enemies' own init scripts set): every townsfolk NPC set up with
  * battleInfoId 0 (evt_npc_setup) holds its area's btlSetupTbl[0] fight too, one it never starts, so a Toad and
  * the Whacka on Keelhaul Key wandered as that fight's Ember. */
+/* a mod asking for every fight of the Pit of 100 Trials to be PM64's only (port/include/port/pm64_mod_foes.h): its
+ * field enemies wander as their fights' first cousins too (each fight's kinds all have one by then: Master Quest's
+ * formation step swapped the others), as the story's picked ones do */
+static int modPitAll(void) {
+    int share = 0, only = 0;
+    return gp != NULL && strncmp(gp->currentMapName, "jon_", 4) == 0 && portPm64ModAsk(&share, &only) &&
+           share >= 100 && only && portPm64ModReady();
+}
+
 static int pickedFight(NpcEntry* npc) {
     const NpcBattleInfo* info;
     const BattleGroupSetup* g;
-    int i, any = 0;
-    if (npc == NULL || gp == NULL || !portPm64FoesActive() || portPm64FoesChapter(gp->currentMapName) < 0) {
+    int i, any = 0, pit;
+    if (npc == NULL || gp == NULL) {
+        return 0;
+    }
+    pit = modPitAll();
+    if (!pit && (!portPm64FoesActive() || portPm64FoesChapter(gp->currentMapName) < 0)) {
         return 0;
     }
     info = &npc->battleInfo;
@@ -313,8 +354,8 @@ static int pickedFight(NpcEntry* npc) {
         }
         any |= cousinOf((int)u->unitKindParams->unitType) >= 0;
     }
-    if (!any) {
-        return 0;
+    if (!any || pit) {
+        return any;
     }
     /* All every one; Mixed two fights in five, the same ones every time (the dungeon master's mix likewise) */
     return portPm64FoesPicks(hashStr(hashStr(2166136261u, gp->currentMapName, 16), npc->description, 32));
@@ -491,27 +532,6 @@ int portPm64FoeFieldMoving(int poseId) {
         return dx * dx + dz * dz > 0.01f ? 1 : 0; /* (a script moving it: walking while it goes) */
     }
     return -1;
-}
-
-/* the ROM's Tattle with its "Max HP: N" and "Attack Power: N" as they are here */
-void portPm64TattleNumbers(char* t, size_t size, int hp, int attack) {
-    static const char* const kKeys[2] = {"Max HP: ", "Attack Power: "};
-    int k;
-    for (k = 0; k < 2; k++) {
-        char* at = strstr(t, kKeys[k]);
-        char tail[PORT_VARIANT_TATTLE_MAX];
-        char* end;
-        if (at == NULL) {
-            continue;
-        }
-        at += strlen(kKeys[k]);
-        strtol(at, &end, 10);
-        if (end == at) {
-            continue;
-        }
-        snprintf(tail, sizeof(tail), "%s", end);
-        snprintf(at, size - (size_t)(at - t), "%d%s", k == 0 ? hp : attack, tail);
-    }
 }
 
 int portPm64FoesArm(BattleWork* wp) {

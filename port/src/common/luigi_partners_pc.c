@@ -10,6 +10,7 @@
  *
  * Setting "luigi_partners" (Adventure > Style and hero): 0 Off, 1 On (2, an older build's "Luigi & his partners", is
  * read as On: luigi_setting_pc.c). */
+#include "port/ui_kit.h" /* PORT_SFX_REFUSED */
 #include "port/superluigi.h"
 #include "port/superluigi_evt.h"
 #include "port/superluigi_lang.h"
@@ -18,6 +19,7 @@
 #include "port/host_jobs.h"
 #include "port/luigi.h"
 #include "port/luigi_join.h"
+#include "port/luigi_rank.h"
 #include "port/ap_native.h"
 #include "port/replay.h"
 #include "port/hook_list.h"
@@ -162,6 +164,7 @@ static struct {
     PartyData field;      /* the host's own field entry, while he is in */
     char* poses[15];      /* the host's own pose names */
     int posesSaved;
+    void (*heldPost)(PartyEntry*); /* outgoing friend's post_func while heldOut */
 } sSlot[SLOTS];
 
 /* his battle unit, a member's own (portMemberRegisterUnit): the host's entry with his kind */
@@ -218,13 +221,21 @@ static void refreshFieldPartner(int partyId) {
     }
 }
 
-/* the pose names on engine slot i: his, or the host's own */
+/* the pose names and use/post handlers on engine slot i: his, or the host's own */
 static void posesPut(int i) {
+    const int partyId = kSlots[i].partyId;
     const PortSlFriend* f = sSlot[i].in;
-    if (f != NULL && f->fieldPoses != NULL) {
-        memcpy(partyPoseTbl[kSlots[i].partyId], f->fieldPoses, sizeof(sSlot[i].poses));
+    sSlot[i].heldPost = NULL;
+    if (f != NULL) {
+        if (f->fieldPoses != NULL) {
+            memcpy(partyPoseTbl[partyId], f->fieldPoses, sizeof(sSlot[i].poses));
+        }
+        partyDataTbl[partyId].use_func = slotUse;
+        partyDataTbl[partyId].post_func = slotPost;
     } else if (sSlot[i].posesSaved) {
-        memcpy(partyPoseTbl[kSlots[i].partyId], sSlot[i].poses, sizeof(sSlot[i].poses));
+        memcpy(partyPoseTbl[partyId], sSlot[i].poses, sizeof(sSlot[i].poses));
+        partyDataTbl[partyId].use_func = sSlot[i].field.use_func;
+        partyDataTbl[partyId].post_func = sSlot[i].field.post_func;
     }
 }
 
@@ -246,16 +257,14 @@ static void swapIn(const PortSlFriend* f) {
         return;
     }
     sSlot[i].in = f;
-    sSlot[i].field = partyDataTbl[f->partyId];
     if (!sSlot[i].posesSaved) {
+        sSlot[i].field = partyDataTbl[f->partyId];
         memcpy(sSlot[i].poses, partyPoseTbl[f->partyId], sizeof(sSlot[i].poses));
         sSlot[i].posesSaved = 1;
     }
     sUseNow[i] = NULL;
     partyDataTbl[f->partyId].name = (char*)f->model;
-    /* his field move, or his host's where the story needs the host's (slotUse) */
-    partyDataTbl[f->partyId].use_func = slotUse;
-    partyDataTbl[f->partyId].post_func = slotPost;
+    /* his field move, or his host's where the story needs the host's (slotUse): deferred with poses if held out */
     posesLater(i);
     if (f->battleUnit != NULL && f->id < PORT_SL_FRIENDS && sSetup[f->id].unitKindParams != NULL) {
         sSetup[f->id].unitKindParams = f->battleUnit(); /* (his moves made again: his rank now) */
@@ -270,12 +279,22 @@ static void swapIn(const PortSlFriend* f) {
 
 static void swapOut(int i) {
     const PortSlFriend* f = sSlot[i].in;
-    int partyId;
+    int partyId, held;
     if (f == NULL) {
         return;
     }
     partyId = f->partyId;
+    held = heldOut(partyId);
+    sSlot[i].heldPost =
+        !held                                                         ? NULL
+        : sUseNow[i] == portSlFieldHeld                               ? NULL
+        : sUseNow[i] != NULL && sUseNow[i] == sSlot[i].field.use_func ? sSlot[i].field.post_func
+                                                                      : f->fieldPost;
     partyDataTbl[partyId] = sSlot[i].field;
+    if (held) {
+        partyDataTbl[partyId].use_func = slotUse;
+        partyDataTbl[partyId].post_func = slotPost;
+    }
     sSlot[i].in = NULL;
     sUseNow[i] = NULL;
     posesLater(i);
@@ -473,7 +492,7 @@ USER_FUNC(evt_sl_ability_done) {
  *   Jerry   (Bobbery)   his own Blast, walked out to a bomb wall or rock in reach (portHostBlast: the wall gives way;
  *                       a foe caught: a first strike)
  *   Torque  (Koops)     his own use: Koops's shell (switches, items, foes), his Tune-up at a tune point
- *   Hayzee  (Flurrie)   Flurrie's gust (what it reveals, moves or blows away)
+ *   Hayzee  (Flurrie)   his own use: a tap sings, a hold belts Flurrie's gust (what it reveals, moves or blows away)
  *   Screamy (Vivian)    Vivian's hide (Luigi in Screamy's shadow), his own float at a float point
  * Chosen as the move starts, kept to its end (the host's post function with the host's move). */
 
@@ -488,6 +507,9 @@ static int ownFieldMove(const PortSlFriend* f, PartyEntry* party) {
         case PORT_SL_FRIEND_JERRY:  /* (his own walk to the wall and blast: portHostBlast gives the wall way) */
         case PORT_SL_FRIEND_TORQUE: /* (his own use picks Koops's shell or his Tune-up) */
         case PORT_SL_FRIEND_PATTY:  /* (his own use: Yoshi's ride on his entry, or his Hop: portHostRideUse) */
+        case PORT_SL_FRIEND_HAYZEE: /* (his own use: tap sings; hold belts, Flurrie's cloud_use on his entry, held
+                                       by portSlHostJobGo; the bare cloud_use would run with his host job unsaid, so
+                                       the gust getters read nothing and no wall cover blew away) */
             return 1;
         case PORT_SL_FRIEND_SCREAMY:
             return portSlPointNear(PORT_SL_ABILITY_FLOAT, m->position.x, m->position.z, NULL) != NULL;
@@ -519,7 +541,7 @@ void portSlFieldHeld(PartyEntry* party) {
         partyChgMoveMode(party, 0);
         partyChgMot(party, 0);
         partyChgPoseId(party, 1);
-        psndSFXOn("SFX_SYS_MENU_NG1");
+        psndSFXOn(PORT_SFX_REFUSED);
         party->moveFrames = 24;
         sOwnStep.party = party;
         sOwnStep.step = OWN_HELD;
@@ -540,6 +562,9 @@ static void slotUse(PartyEntry* party) {
     const int i = slotIndex(party->currentMemberId);
     const PortSlFriend* f = i >= 0 ? sSlot[i].in : NULL;
     if (f == NULL) {
+        if (i >= 0 && heldOut(party->currentMemberId)) {
+            return;
+        }
         if (i >= 0 && sSlot[i].field.use_func != NULL) {
             sSlot[i].field.use_func(party);
         }
@@ -562,6 +587,9 @@ static void slotPost(PartyEntry* party) {
     const PortSlFriend* f = i >= 0 ? sSlot[i].in : NULL;
     void (*post)(PartyEntry*);
     if (f == NULL) {
+        if (i >= 0 && heldOut(party->currentMemberId) && sSlot[i].heldPost != NULL) {
+            sSlot[i].heldPost(party);
+        }
         return;
     }
     post = sUseNow[i] == portSlFieldHeld                                 ? NULL
@@ -1260,4 +1288,5 @@ void portLuigiPartnerRegister(void) {
     portSlHayzeeRegister(); /* his dancers' frame and first strike */
     portHostJobsRegister(); /* the host jobs' gust getters and the X prompt over Luigi */
     portLuigiJoinRegister(); /* how they join: talk in Rogueport, wait NPCs (luigi_join_pc.c) */
+    portLuigiRankRegister(); /* their ranks: story moments (luigi_rank_pc.c) */
 }

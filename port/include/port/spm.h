@@ -94,6 +94,9 @@ const char* portSpmText(const char* key, int language);
  * a bare rig (OFF_door*) dressed with TTYD's own picture m/<map>/t <texture>, read from the disc at run time, given as
  * a/spm_<model>_<texture> */
 int portSpmModelInstall(const char* spmName, char* as, size_t asSize, char* why, size_t whySize);
+/* the same for a rig that is only posed, never drawn (the flip's card, a/OFF_rot: its angle read from the pose, its
+   faces the screen's picture): one whose texture is the developers' test picture too, which the other refuses */
+int portSpmRigInstall(const char* spmName, char* as, size_t asSize, char* why, size_t whySize);
 /* a/<spmName>'s animation names as the file has them (its table at 0x1AC, in order), into names (max of nameSize
  * bytes each), and its bounding box (min xyz, max xyz; NULL skips it): how many, -1 not there. Reads the disc. */
 int portSpmModelAnims(const char* spmName, char* names, int max, int nameSize, float bbox[6]);
@@ -215,14 +218,14 @@ int portSpmPixlIconForced(void);
  * (portQuickSwapPoll). */
 #define PORT_LOOK_PIXL 100
 #define PORT_PIXL_WHEEL_BASE 17
-int portSpmPixlAvailable(int which);
+int portSpmPixlAvailable(int which); /* (port/members.h portMemberAvailable of it: a mode's lend asked first) */
 /* How the Pixls join (won from their bosses is the main way), as the Paper Mario 64 partners do
  * (pm64.h portPm64JoinByBoss): "spm_pixl_join" 1 (the default) each Pixl once its partner has joined AND its Super
  * Paper Mario boss in Star Haven is beaten (spm_bosses.h: that boss's first win, GSW SPM_BOSSES), 0 with its partner;
  * "spm_pixl_met_all" 1 over it: with its partner, without the notices. One that has joined (GSWF PIXL_JOINED: in the
  * other mode, or a save from before this) stays. With the bosses off ("spm_bosses") they join with their partners.
  * portSpmPixlJoinByBoss: 1 while that rule holds; portSpmPixlBoss: Pixl which's boss (spm_bosses.h's PORT_SPMB_*);
- * portSpmPixlMet: joined on this file; portSpmBossPixls: the Pixls a boss's win frees (1 or 2, kBossOf's order);
+ * portSpmPixlMet: joined on this file, never who is with Mario now (portSpmPixlAvailable); portSpmBossPixls: the Pixls a boss's win frees (1 or 2, kBossOf's order);
  * portSpmBossBrings: those of them still waiting on it now (their partner joined or not: the badge over its head);
  * portSpmPixlFileLoaded: a save loaded (the file select, a save warp), for its first look (portPracticeFileLoaded).
  * Each joining is told once Mario is free ("<Pixl> joined too!", portSpmPixlsNoticeFrame), unless from the start. */

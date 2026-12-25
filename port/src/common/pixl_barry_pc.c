@@ -77,7 +77,7 @@ static const PixlAnimMap kAnims[] = {
     {"D", "O_2", PIXL_FX_FLINCH},
     {"A", "A_1", 0},
     {"K", "A_1", PIXL_FX_SPIN},
-    {"N", "N_1", PIXL_FX_SWAY},
+    {"N", "N_1", 0},
     {"Y", "O_1", 0}, /* appeal, victory */
     {"O", "O_2", 0},
 };
@@ -138,7 +138,7 @@ static void barryShatterShots(const MarioWork* m) {
         at[1] = n->position.y;
         at[2] = n->position.z;
         pixlFxModel("EFF_counter", "M_1", at, 0.6f, 0.0f);
-        pixlSfxAt("SFX_F_COUNTER_REBOUND1", "SFX_BTL_GUARD1", at);
+        pixlSfxAt("SFX_F_COUNTER_REBOUND1", "SFX_MARIO_GUARD1", at);
         pixlLog(PIXL_BARRY, "a shot shattered on the spikes (%s)", n->description);
     }
 }
@@ -197,7 +197,7 @@ static int barryFrame(PixlField* f) {
             pixlFxModel("EFF_counter", "M_1", ring, BARRY_RING_SCALE, 0.0f);
             sRing = pixlFxModel("EFF_counter", "M_2", ring, BARRY_RING_SCALE, 0.0f);
             pixlFxModelKeep(sRing); /* (his: held round Mario till the guard ends) */
-            pixlSfxAt("SFX_F_COUNTER_TURN1", "SFX_BTL_GUARD1", ring);
+            pixlSfxAt("SFX_F_COUNTER_TURN1", "SFX_MARIO_GUARD1", ring);
             pixlMarioSpeed(0.5f);
             host = pixlEmitShellHit(ring, BARRY_BURST_R);
             if (pixlEmitShellReach()) { /* a spike flung out ahead, as far as the shell flies (whatever the ring
@@ -400,7 +400,7 @@ static EVT_BEGIN(sBurstOnEvt)
     DIVIDE(LW(6), 2)
     ADD(LW(1), LW(6))
     CALL(pixlBtlFxModel, BTL_UNIT_SELF, PTR("EFF_counter"), PTR("M_1"), LW(0), LW(1), LW(2), FLOAT(1.0f))
-    CALL(pixlBtlSfx, BTL_UNIT_SELF, 0, PTR("SFX_BTL_GUARD1"))
+    CALL(pixlBtlSfx, BTL_UNIT_SELF, 0, PTR("SFX_MARIO_GUARD1"))
     RETURN
 EVT_END()
 

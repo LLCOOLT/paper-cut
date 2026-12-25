@@ -12,7 +12,7 @@
  *   Mamar     Lullaby     2 SP  every enemy may fall asleep for 3 turns (Sleepy Sheep's flock)
  *   Skolar    Star Storm  3 SP  6 damage to every enemy, through Defense (Shooting Star's stars)
  *   Muskular  Chill Out   2 SP  every enemy's Attack -2 for 3 turns (Ice Storm's wind)
- *   Misstar   Smooch      3 SP  Mario or his partner +20 HP
+ *   Misstar   Smooch      3 SP  Mario or his partner +20 HP (Brothers mode: everyone on the side)
  *   Klevar    Time Out    2 SP  every enemy may stop for 2 turns (Stopwatch's clock)
  *   Kalmar    Up & Away   3 SP  each enemy may be sent away at once (an instant KO; bosses resist)
  *
@@ -24,6 +24,7 @@
 #include "port/pm64_spirits.h"
 #include "port/pm64_sfx.h" /* the Star Beam's hum */
 #include "port/brothers.h" /* Refresh heals both brothers */
+#include "port/coop_extras.h" /* ... and players 3 and 4's own fighters */
 #include "port/discover.h"
 #include "port/pm64.h"
 #include "port/settings.h"
@@ -360,6 +361,38 @@ static USER_FUNC(spirit_cure) {
     return EVT_RETURN_DONE;
 }
 
+/* Brothers mode's heals for everyone (owner, 0.7.1): CALL(spirit_side_next, LW(i), LW(u), skip): from unit slot LW(i)
+   on, the next one of the player's side standing (Mario, Luigi, the partner, players 3 and 4's own fighters) other than
+   skip, its id in LW(u) and LW(i) past it; LW(u) -1 when there are no more, or Brothers mode is off */
+static USER_FUNC(spirit_side_next) {
+    EvtWord* args = event->args;
+    BattleWork* wp = _battleWorkPointer;
+    int i = (int)evtGetValue(event, args[0]);
+    const int skip = BattleTransID(event, (s32)evtGetValue(event, args[2]));
+    int mario, luigi;
+    (void)isFirstCall;
+    if (wp != NULL && !portVersusOn() && portBrothersBattleIds(&mario, &luigi)) {
+        for (; i >= 0 && i < BATTLE_UNIT_MAX; i++) {
+            BattleUnit* u = BattleGetUnitPtr(wp, i);
+            if (u == NULL || u->unitId == skip || u->alliance != 0 || u->currentHp <= 0 ||
+                BtlUnit_CheckStatus(u, STATUS_INSTANT_KILL) ||
+                !(u->currentKind == UNIT_MARIO ||
+                  (u->currentKind >= TYPE_PARTNER_MIN && u->currentKind < TYPE_PARTNER_MAX))) {
+                continue;
+            }
+            printf("[spirits] brothers: the heal is unit %d's too (HP %d/%d before)\n", u->unitId, u->currentHp,
+                   u->maxHp);
+            fflush(stdout);
+            evtSetValue(event, args[0], i + 1);
+            evtSetValue(event, args[1], u->unitId);
+            return EVT_RETURN_DONE;
+        }
+    }
+    evtSetValue(event, args[0], BATTLE_UNIT_MAX);
+    evtSetValue(event, args[1], -1);
+    return EVT_RETURN_DONE;
+}
+
 /* --- the show (port/pm64_spirits.h PortSpiritShow; drawn by pm64_spirit_show_aurora.c) --- */
 
 static PortSpiritShow sShow = {-1};
@@ -478,6 +511,20 @@ static EVT_BEGIN(spirit_refresh)
     IF_INT_NOT_EQUAL(LW(8), -1)
         CALL(spirit_cure, LW(8))
     END_IF
+    // players 3 and 4's own fighters standing: 5 HP and the cure, as the partner (as Sweet Treat heals them)
+    SET_VALUE(LW(12), 0)
+    LOOP(0)
+        CALL(portEvtCoopExtraNext, LW(12), LW(10))
+        IF_INT_EQUAL(LW(10), -1)
+            BREAK_LOOP
+        END_IF
+        SET_VALUE(LW(5), 5)
+        SET_VALUE(LW(6), 0)
+        CALL_CHILD(spirit_heal_fx)
+        CALL(btlevtcmd_GetBodyId, LW(10), LW(11))
+        CALL(btlevtcmd_RecoverHp, LW(10), LW(11), 5)
+        CALL(spirit_cure, LW(10))
+    END_LOOP
     WAIT_FRAMES(60)
     CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
     RETURN
@@ -550,9 +597,30 @@ static EVT_BEGIN(spirit_smooch)
     SET_VALUE(LW(5), 20)
     SET_VALUE(LW(6), 0)
     CALL_CHILD(spirit_heal_fx)
+    // Brothers mode: everyone else on the side standing gets the kiss's 20 HP too (spirit_side_next)
+    SET_VALUE(LW(7), LW(10))
+    SET_VALUE(LW(8), 0)
+    LOOP(0)
+        CALL(spirit_side_next, LW(8), LW(10), LW(7))
+        IF_INT_EQUAL(LW(10), -1)
+            BREAK_LOOP
+        END_IF
+        CALL_CHILD(spirit_heal_fx)
+    END_LOOP
+    SET_VALUE(LW(10), LW(7))
     WAIT_FRAMES(110)
     CALL(btlevtcmd_GetBodyId, LW(10), LW(11))
     CALL(btlevtcmd_RecoverHp, LW(10), LW(11), 20)
+    SET_VALUE(LW(8), 0)
+    LOOP(0)
+        CALL(spirit_side_next, LW(8), LW(10), LW(7))
+        IF_INT_EQUAL(LW(10), -1)
+            BREAK_LOOP
+        END_IF
+        CALL(btlevtcmd_GetBodyId, LW(10), LW(11))
+        CALL(btlevtcmd_RecoverHp, LW(10), LW(11), 20)
+    END_LOOP
+    SET_VALUE(LW(10), LW(7))
     WAIT_FRAMES(50)
     CALL(evt_btl_camera_set_mode, 0, 0)
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
@@ -836,7 +904,7 @@ static const char* beamMsg(const char* tag) {
     if (strcmp(tag, "pc_starbeam_peach") == 0) {
         /* (a message box's line: it waits for the button) */
         static char sLine[160];
-        snprintf(sLine, sizeof(sLine), "%s<k>", tr("The Star Beam became the Peach Beam!"));
+        snprintf(sLine, sizeof(sLine), "%s<k>", tr("The Star Beam became\nthe Peach Beam!"));
         return sLine;
     }
     return NULL;
@@ -1390,9 +1458,17 @@ int portPm64StarBeamPicture(int which, unsigned char* rgba, int* w, int* h) {
     } else {
         img = 0x9E8 + (size_t)which * 0xA00, pal = 0x11E8 + (size_t)which * 0xA00, side = 64;
     }
+    /* (the effect keeps these bottom row first: its quads (0x54F0, 0x5530) put t 0 at the foot, y 0, and the top
+       row at the head; read top row first, as the beam's other pictures are, every Spirit and Twink stood on its
+       head. Rows turned here, the picture is the right way up for every caller: the beam's stickers, its icons) */
     for (i = 0; i < side * side; i++) {
         const unsigned v = (i & 1) ? (g[img + i / 2] & 15u) : (unsigned)(g[img + i / 2] >> 4);
-        rgba5551(g + pal + v * 2, rgba + i * 4);
+        const int row = side - 1 - i / side, col = i % side;
+        rgba5551(g + pal + v * 2, rgba + ((size_t)row * side + col) * 4);
+    }
+    if (which == 0) {
+        printf("[starbeam] the Spirits' pictures read foot row first, upright\n");
+        fflush(stdout);
     }
     *w = *h = side;
     return 1;

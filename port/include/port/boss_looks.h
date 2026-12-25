@@ -23,16 +23,23 @@ enum {
     BOSS_LOOK_BLAST,      /* a blast over everyone (an explosion each) */
     BOSS_LOOK_COINS,      /* coins (rubees) raining onto everyone */
     BOSS_LOOK_SPELLS,     /* a ball of magic at each of everyone */
-    BOSS_LOOK_GREEN_FLAME,/* green fire falling onto the target, dust where it lands (Mr. L's Green Thunder) */
+    BOSS_LOOK_GREEN_FLAME,/* green fire round him, trailing behind his jump (Mr. L's Green Thunder) */
     BOSS_LOOK_COUNT
 };
 
 /* plays the look from `self` to `target` (NULL: at everyone on the player's side); fire and forget */
 void portBossLook(int look, const struct BattleUnit* self, const struct BattleUnit* target);
+/* a look that goes with him: a puff where he is now, every few frames of his move (Mr. L's green fire) */
+void portBossLookTrail(int look, const struct BattleUnit* self);
 /* the frames from a move's strike until its look reaches the target(s), where its hit (and its guard) lands: a ball
- * of magic flies 24 frames, a breath's stream about 16; a rock falls 29, leaves, snow and green fire 12;
+ * of magic flies 24 frames, a breath's stream about 16; a rock falls 29, leaves blow over in about 24, snow and green fire 12;
  * dust, a flash, stardust, coins and the rest are there at once (4) */
 int portBossLookArrival(int look);
+/* the same for the look as last played: a breath's own, from its mouth to the nearest target's box */
+int portBossLookReach(int look);
+/* each frame from the look on (1, 2, ...): 1 once it has reached the target(s): leaves as the first gets there, the
+ * others after portBossLookReach's frames */
+int portBossLookIn(int look, int frames);
 /* its landing on the target(s), at its arrival (the hit's frame): snow's and green fire's dust at their feet as it
  * comes down on them (put there with the look, it showed before the fall) */
 void portBossLookLand(int look, const struct BattleUnit* self, const struct BattleUnit* target);

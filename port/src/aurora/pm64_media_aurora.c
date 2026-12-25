@@ -11,6 +11,7 @@
 #include "port/pm64_media.h"
 #include "port/rank_blocks.h"
 #include "port/pm64_foes.h"
+#include "port/pm64_mod_foes.h"
 #include "port/modes.h"
 #include "port/versus.h"
 #include "port/dojo.h"
@@ -282,6 +283,7 @@ static int entryPre(BattleUnit** result, BattleUnitSetup** setupp) {
 void portPm64MediaInit(void) {
     portModHostAddHook(0, kSlot_Btl_UnitSetup, (void*)unitSetupPre);
     portModHostAddHook(0, kSlot_BtlUnit_Entry, (void*)entryPre);
+    portPm64ModFoesInit();  /* mods asking for them (port/include/port/pm64_mod_foes.h): the notice without a ROM */
     portPm64FoeUnitsInit(); /* the story's PM64 enemies with no cousin here (port/include/port/pm64_foes.h) */
     portPm64BadgesInit(); /* Paper Mario 64's badges and Rowf (port/include/port/pm64_media.h) */
     portPm64BoardInit();  /* the boss list's board beside him */

@@ -11,7 +11,7 @@
  * for: Hop, a spinning hop in place with the game's landing dust; a field foe in front: he hops onto it and the
  * battle opens with his own first strike. No X glyph (Mario's partners show none).
  *
- * Battle: his own unit (on Yoshi's kind, his model and poses) and three moves, each with its own action command:
+ * Battle: his own unit (on Yoshi's kind, his model and poses) and four moves, each with its own action command:
  *   Spin Hop (0 FP)    he spins up and hops onto one foe (ground or air): press A as he lands (TimingWide) and he
  *                      hops again, up to 2 hops (3 at Ultra), each 1/1, 1/2, 2/2 (fail/success by rank);
  *   Top Spin (3 FP)    he revs his spin while the gauge fills, L and R together to stop it (PowerGaugeLv), then
@@ -19,7 +19,21 @@
  *                      missed), Dizzy 30% at full;
  *   Layer Toss (4 FP, from Super)  he flings his rings one by one, the sight steered onto each foe in turn
  *                      (ShotTarget): 3 shots (5 at Ultra), 1 each (2 at Ultra), any foe; the last, the bun, also
- *                      takes 1 Defense off for a turn. Each ring flies as itself: his own model's ring, its colour.
+ *                      takes 1 Defense off for a turn. Each ring flies as itself: his own model's ring, its colour;
+ *   Tall Order (6 FP, from Ultra) the design:
+ *     - what: he takes the order and builds himself up, one layer higher for every button of it, then topples onto
+ *       the foes, his layers tumbling off across the stage onto every one of them: ground, air and ceiling alike,
+ *       with no contact (spikes, fire and the like don't touch him), shells flipped. The one move of his that
+ *       reaches everyone; the reason to pick it: flyers and spiky crowds that Top Spin can't touch;
+ *     - command: ButtonDown (10), the buttons shown pressed in order (Veil's and Fiery Jinx's kind; his others are
+ *       the timed hop, the L+R gauge and the sight): an order of four (A, B, X, Y in any order), a wrong button ends
+ *       it there, and what was built still counts;
+ *     - by the result: each foe takes 2 with nothing built (failed), 3, 4, 5, and 6 with the whole order of four;
+ *     - animation, all clips of his own layers (tools/port/patty_motions.py, the recipe): A_4C0 teetering while the
+ *       order shows, A_4B1..4 each button springing the gaps under his layers open a step (the bun last), A_4C1..4
+ *       teetering taller and wobblier, A_4D0..4 the topple from that height (a lean back, the tower tips forward,
+ *       the layers come off and tumble onto the floor ahead in a row, the bun farthest), A_4E back together, the
+ *       bottom first. The game's landing dust on each foe as it is hit, his own Spania sounds.
  * His field first strike, appeal (O_1: he tips his bun like a hat, a sesame sparkle) and victory pose (Y_1) are his
  * own. Every look of his is a clip of his own layers (the recipe), never the unit squashed, tilted or spun as a pose;
  * only Top Spin turns the unit, its rev, with his clip moving under it.
@@ -29,6 +43,8 @@
 #include "port/superluigi.h"
 #include "port/superluigi_evt.h"
 #include "port/host_jobs.h"
+#include "port/luigi_join.h"
+#include "port/ko_at0.h"
 #include "port/members.h"
 #include "battle/battle.h"
 #include "battle/battle_camera.h"
@@ -212,9 +228,10 @@ const char* portSlPattyPoseAlias(const char* name) {
  * Battle
  * ====================================================================== */
 
-static BattleWeapon sHop, sSpin, sSpinFull, sToss, sBun, sFirst;
-/* the party menu's rows, in rank order (Normal: Spin Hop, Top Spin; Super: Layer Toss) */
-static BattleWeapon* sWaza[4] = {&sHop, &sSpin, &sToss, NULL};
+static BattleWeapon sHop, sSpin, sSpinFull, sToss, sBun, sFirst, sOrder;
+/* the party menu's rows, in rank order (Normal: Spin Hop, Top Spin; Super: Layer Toss; Ultra: Tall Order) */
+static BattleWeapon* sWaza[4] = {&sHop, &sSpin, &sToss, &sOrder};
+static int sOrderLayers; /* Tall Order: the buttons of the order pressed (0 .. 4) */
 static BattleUnitKind sKind;
 static BattleUnitKindPart sParts[1];
 static BattleDataEntry sData[16];
@@ -223,7 +240,7 @@ static int sSpinLevel; /* Top Spin's gauge level reached (0 missed .. 3 full) */
 static const char* moveName(const BattleWeapon* w) {
     return w == NULL ? "?" : w == &sHop ? "Spin Hop" : w == &sSpin || w == &sSpinFull ? "Top Spin"
                            : w == &sToss ? "Layer Toss" : w == &sBun ? "Layer Toss (the bun)"
-                           : w == &sFirst ? "first strike" : "?";
+                           : w == &sFirst ? "first strike" : w == &sOrder ? "Tall Order" : "?";
 }
 
 /* a (fail, success) pair per rank (Normal, Super, Ultra): the command's success bit and his own rank */
@@ -260,13 +277,81 @@ static void addMove(BattleCommand* command, s32* count, BattleWeapon* weapon) {
     (*count)++;
 }
 
-/* his battle menu (unit data tag 1): Spin Hop and Top Spin, Layer Toss from Super (as the party menu) */
+/* Tall Order: 2 with nothing built, + 1 a layer (6 with the whole order of four) */
+static s32 pattyOrderPower(BattleUnit* attacker, BattleWeapon* weapon, BattleUnit* target, BattleUnitPart* part) {
+    const int layers = sOrderLayers < 0 ? 0 : sOrderLayers > 4 ? 4 : sOrderLayers;
+    const s32 power = 2 + layers;
+    (void)attacker;
+    (void)part;
+    say("%s hits unit kind %d: %d (rank %d, %d layers)", moveName(weapon), target != NULL ? (int)target->currentKind : -1,
+        (int)power, rank(), layers);
+    return power;
+}
+
+/* his battle menu (unit data tag 1): Spin Hop and Top Spin, Layer Toss from Super, Tall Order from Ultra (as the
+   party menu) */
 static void makeMenu(BattleCommand* command, s32* count) {
     addMove(command, count, &sHop);
     addMove(command, count, &sSpin);
     if (rank() >= 1) {
         addMove(command, count, &sToss);
     }
+    if (rank() >= 2) {
+        addMove(command, count, &sOrder);
+    }
+}
+
+/* his body (part 1) plays "A_4<kind><n>" (Tall Order's clips by the order's height) */
+static void orderPose(EventEntry* event, char kind, int n) {
+    BattleUnitPart* part = BattleGetUnitPartsPtr(BattleTransID(event, BTL_UNIT_SELF), 1);
+    char name[8];
+    snprintf(name, sizeof(name), "A_4%c%d", kind, n < 0 ? 0 : n > 4 ? 4 : n);
+    if (part != NULL) {
+        BtlUnit_SetAnim(part, name);
+    }
+}
+
+/* Tall Order's command while it runs (blocks until it is over): each button pressed springs him a layer taller
+   (A_4B<n>), then he teeters there (A_4C<n>); out: the buttons pressed */
+static USER_FUNC(patty_order_build) {
+    static int sShown, sSince;
+    const BattleActions* ac = &_battleWorkPointer->actionCommands;
+    const int running = ac->maincb != NULL && ac->acState < 1002;
+    int n = *(const s32*)&ac->outputParams[0];
+    if (isFirstCall) {
+        sShown = 0;
+        sSince = 0;
+    }
+    if (n < 0) {
+        n = 0;
+    }
+    if (n > sShown && n <= 4) {
+        sShown = n;
+        sSince = 0;
+        orderPose(event, 'B', n);
+        psndSFXOn("SFX_ENM_HANNYA_MOVE2");
+        say("Tall Order: layer %d", n);
+    } else if (++sSince == 10) {
+        orderPose(event, 'C', sShown);
+    }
+    if (running) {
+        return EVT_RETURN_BLOCK;
+    }
+    evtSetValue(event, event->args[0], sShown);
+    return EVT_RETURN_DONE;
+}
+
+/* in: the command's result word, the buttons pressed: out (the second): the layers built (0 when it failed), and the
+   topple from that height started (A_4D<n>) */
+static USER_FUNC(patty_order_topple) {
+    const int result = evtGetValue(event, event->args[0]);
+    const int n = evtGetValue(event, event->args[1]);
+    (void)isFirstCall;
+    sOrderLayers = (result & 2) ? (n < 0 ? 0 : n > 4 ? 4 : n) : 0;
+    say("Tall Order: ButtonDown %s, %d layers", (result & 2) ? "command ok" : "command missed", sOrderLayers);
+    evtSetValue(event, event->args[1], sOrderLayers);
+    orderPose(event, 'D', sOrderLayers);
+    return EVT_RETURN_DONE;
 }
 
 /* out: Spin Hop's most hops (2, 3 at Ultra); Layer Toss's shots (3, 5 at Ultra) */
@@ -603,8 +688,9 @@ static EVT_BEGIN(patty_hop_home)
     CALL(evt_eff, 0, STRING("kemuri_test"), 5, LW(0), LW(1), LW(2), FLOAT(0.7f), 0, 0, 0, 0, 0, 0, 0)
     IF_INT_GREATER_OR_EQUAL(LW(6), 2)
         CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_1E"))
-        CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(0))
-        CALL(btlevtcmd_AudienceDeclareAcrobatResult, LW(0), 1, 0, 0, 0)
+        /* (the move's own weapon, LW(12), which every caller sets, his first strike too: that has no command menu
+           to ask) */
+        CALL(btlevtcmd_AudienceDeclareAcrobatResult, LW(12), 1, 0, 0, 0)
         WAIT_FRAMES(42)
     ELSE
         CALL(evt_audience_acrobat_notry)
@@ -736,6 +822,7 @@ static EVT_BEGIN(patty_spin_hop)
         END_IF
     END_IF
     LABEL(80)
+    CALL(portKoAt0, LW(3), LW(4)) /* (a hop short of the last one took it to 0 HP) */
     CALL(btlevtcmd_StopAC)
     WAIT_FRAMES(4)
     CALL_CHILD(patty_hop_home)
@@ -984,6 +1071,127 @@ static EVT_BEGIN(patty_layer_toss)
     RETURN
 EVT_END()
 
+/* Tall Order: in front of the foes he takes the order (the buttons shown, in order: ButtonDown); each button builds
+ * him a layer taller; then the tower topples and his layers tumble across the stage onto every foe; then back
+ * together and home */
+static EVT_BEGIN(patty_tall_order)
+    CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
+    IF_INT_EQUAL(LW(3), -1)
+        GOTO(99)
+    END_IF
+    CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(12))
+    CALL(btlevtcmd_WeaponAftereffect, LW(12))
+    CALL(btlevtcmd_AttackDeclareAll, BTL_UNIT_SELF)
+    CALL(btlevtcmd_WaitGuardMove)
+    CALL(btlevtcmd_CommandPayWeaponCost, BTL_UNIT_SELF)
+    CALL(btlevtcmd_RunDataEventChild, BTL_UNIT_SELF, 7)
+    CALL(evt_btl_camera_set_mode, 0, 11)
+    CALL(evt_btl_camera_set_homing_unitparts, 0, BTL_UNIT_SELF, 1, LW(3), LW(4))
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 2)
+    CALL(evt_btl_camera_set_zoom, 0, 330)
+    /* up to the front of the foes, then facing them */
+    CALL(btlevtcmd_CalculateFaceDirection, BTL_UNIT_SELF, -1, LW(3), LW(4), 16, LW(15))
+    CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
+    CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 60)
+    CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_RUN)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(6.0f))
+    CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), 0, LW(2), 0, -1, 0)
+    CALL(btlevtcmd_CalculateFaceDirection, BTL_UNIT_SELF, -1, LW(3), LW(4), 16, LW(15))
+    CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_4C0"))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_HANNYA_CHARGE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    /* the order: four buttons, in order (Torque's Wrench Work's times) */
+    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
+    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
+    CALL(btlevtcmd_AcGetDifficulty, LW(0))
+    SUBTRACT(LW(0), 3)
+    SWITCH(LW(0))
+        CASE_LESS_OR_EQUAL(-2)
+        SET_VALUE(LW(0), 330)
+        CASE_EQUAL(-1)
+        SET_VALUE(LW(0), 270)
+        CASE_EQUAL(0)
+        SET_VALUE(LW(0), 220)
+        CASE_EQUAL(1)
+        SET_VALUE(LW(0), 180)
+        CASE_DEFAULT
+        SET_VALUE(LW(0), 140)
+    END_SWITCH
+    CALL(btlevtcmd_AcSetParamAll, LW(0), 1, 4, -3, 4, EVT_NULLPTR, EVT_NULLPTR, EVT_NULLPTR)
+    CALL(btlevtcmd_AcSetFlag, 2)
+    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 10, 1, 0)
+    WAIT_FRAMES(22)
+    CALL(btlevtcmd_StartAC, 1)
+    CALL(patty_order_build, LW(8))
+    CALL(btlevtcmd_ResultAC)
+    CALL(btlevtcmd_GetResultAC, LW(7))
+    CALL(btlevtcmd_AcGetOutputParam, 0, LW(8))
+    CALL(patty_ac_log, PTR("Tall Order: ButtonDown"), 0, LW(7), LW(8))
+    CALL(btlevtcmd_StopAC)
+    WAIT_FRAMES(8)
+    /* the topple: the tower tips (A_4D: the layers come off at its 12th frame and land from its 22nd) */
+    CALL(patty_order_topple, LW(7), LW(8))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_HANNYA_MOVE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(evt_btl_camera_set_mode, 0, 0)
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 2)
+    WAIT_FRAMES(24) /* (the bottom ring lands at 22, the bun at 32: each foe hit as the layers come down on it) */
+    SET_VALUE(LW(10), 0)
+    LABEL(10)
+    CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), 256, LW(5))
+    IF_INT_NOT_EQUAL(LW(5), 1)
+        PATTY_AVOID
+        GOTO(50)
+    END_IF
+    CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+    CALL(evt_eff, 0, STRING("kemuri_test"), 5, LW(0), LW(1), LW(2), FLOAT(1.0f), 0, 0, 0, 0, 0, 0, 0)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_HANNYA_MOVE3"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(evt_btl_camera_shake_h, 0, 3, 0, 8, 13)
+    IF_INT_GREATER(LW(8), 0)
+        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
+        /* the sign by what was built (the whole order the best) */
+        SET_VALUE(LW(6), LW(8))
+        SUBTRACT(LW(6), 4)
+        CALL(btlevtcmd_GetResultPrizeLv, LW(3), LW(6), LW(6))
+        CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
+    ELSE
+        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
+    END_IF
+    LABEL(50)
+    WAIT_FRAMES(4)
+    ADD(LW(10), 4)
+    CALL(btlevtcmd_GetSelectNextEnemy, LW(3), LW(4))
+    IF_INT_NOT_EQUAL(LW(3), -1)
+        GOTO(10)
+    END_IF
+    /* the rest of the topple (44 frames, 24 + 4 a foe gone), a beat lying there, then back together */
+    SET_VALUE(LW(0), 26)
+    SUBTRACT(LW(0), LW(10))
+    IF_INT_GREATER(LW(0), 0)
+        WAIT_FRAMES(LW(0))
+    END_IF
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_4E"))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_HANNYA_CHARGE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    WAIT_FRAMES(26)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_HANNYA_MOVE3"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    WAIT_FRAMES(10)
+    /* home */
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
+    CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_RUN)
+    CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(6.0f))
+    CALL_CHILD(portSlFriendGoHome)
+    CALL(evt_audience_ap_recovery)
+    CALL(btlevtcmd_InviteApInfoReport)
+    LABEL(99)
+    CALL(btlevtcmd_ResetFaceDirection, BTL_UNIT_SELF)
+    CALL_CHILD(btldefaultevt_SuitoruBadgeEffect)
+    CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
+    RETURN
+EVT_END()
+
 /* his field first strike (his hop landed on a foe): in from offstage, the spin-up, one hop onto it */
 static EVT_BEGIN(patty_first_attack)
     CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 20, FLOAT(0.0f), FLOAT(0.45f)) /* (a hop that stays in the shot) */
@@ -1156,6 +1364,22 @@ static void makeWeapons(void) {
     sBun.defChangeChance = 100;
     sBun.defChangeTime = 1;
     sBun.defChangeStrength = -1;
+    /* Tall Order: 6 FP, from Ultra, every foe (ground, air and ceiling), 2 + a layer built; no contact */
+    sOrder = sSpin;
+    sOrder.name = "sl_pa_order";
+    sOrder.description = "sl_pa_order_h";
+    sOrder.acHelpMsg = "sl_pa_order_ac";
+    sOrder.icon = partyWeapon_YoshiCallGuard.icon;
+    sOrder.baseFpCost = 6;
+    sOrder.hpDamageFn = pattyOrderPower;
+    sOrder.dizzyChance = 0;
+    sOrder.dizzyTime = 0;
+    memset(sOrder.hpDamageWork, 0, sizeof(sOrder.hpDamageWork));
+    sOrder.targetPropertyFlags = TARGET_PROP_START_OPPOSING_SIDE;
+    sOrder.special = SPECIAL_BADGE_BUFFABLE | SPECIAL_STATUS_BUFFABLE | SPECIAL_CHARGE_BUFFABLE | SPECIAL_FLIPS_SHELLED |
+                     SPECIAL_UNGUARDABLE;
+    sOrder.counterResistFlags = COUNTER_RESIST_ALL;
+    sOrder.attackEvtScript = patty_tall_order;
     /* his field first strike: one hop, 1 (Super and Ultra 2) */
     sFirst = partyWeapon_YoshiNormalAttack;
     sFirst.name = "sl_pa_hop";
@@ -1396,7 +1620,11 @@ static void pattyUse(PartyEntry* party) {
         NpcEntry* foe = script ? NULL : foeAhead();
         sRideHeld = 0;
         sHopWork.step = HOP_NONE;
-        if (!script && (foe != NULL || (m != NULL && m->currMotionId == MARIO_MOTION_STAY && !gapAhead()))) {
+        /* X standing still rides, as Yoshi's does (the story's rides are taken from a stand: playtest rows
+           pfull_story_*, 9 segments stuck on a Hop); Hop is his move with a foe in front, or standing still where no
+           ride is open to him (Yoshi not joined yet) */
+        if (!script && (foe != NULL || (m != NULL && m->currMotionId == MARIO_MOTION_STAY && !gapAhead() &&
+                                        !portLuigiHostJobAllowed(PORT_SL_FRIEND_PATTY)))) {
             hopStart(party, foe);
             partyChkGnd(party);
             return;
@@ -1446,12 +1674,16 @@ static const char* const kText[] = {
     "sl_pa_toss", "Layer Toss",
     "sl_pa_toss_h", "Flings his rings at foes. The\nlast, the bun, lowers Defense.",
     "sl_pa_toss_ac", "Steer the sight onto the foe\nwith <icon STICK 0.6 0 12 -6>!",
+    "sl_pa_order", "Tall Order",
+    "sl_pa_order_h", "Stacks up tall and topples onto\nevery foe, even ones in the air.",
+    "sl_pa_order_ac", "Press the buttons as they\nappear!",
     /* Goombella's tattle of him (his wait NPC in tik_07: luigi_join_aurora.c's) */
     "sl_pa_tattle", "That's Patty. He's a Spania...\nstacked up like a burger?\n<k>\n<p>\nHe says he went on Luigi's\nadventure too, but Luigi's book\nnever mentions him.\n<k>\n<p>\nHe rides like Yoshi does. Walk\nand press <icon PAD_X_ON 0.5 -20 35 -10>, and he'll spin\nyou right over a gap!\n<k>",
     NULL,
 };
 
-/* the rank each sWaza row comes at, as makeMenu offers them (Spin Hop, Top Spin; Layer Toss from Super) */
+/* the rank each sWaza row comes at, as makeMenu offers them (Spin Hop, Top Spin; Layer Toss from Super; Tall Order
+   from Ultra) */
 static const signed char kMenuRanks[4] = {0, 0, 1, 2};
 
 static const PortSlFriend kPatty = {

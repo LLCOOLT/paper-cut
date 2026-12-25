@@ -18,6 +18,7 @@
 #include "evt/evt_cmd.h"
 #include "battle/battle_sub.h" /* BTL_UNIT_SELF */
 #include "port/pixl.h"
+#include "port/ko_at0.h"
 #include "port/luigi.h"
 #include "battle/battle.h"
 #include "battle/battle_damage.h"
@@ -380,6 +381,7 @@ static EVT_BEGIN(sDashBonkEvt)
     DASH_PASS(DAMAGE_FLAG_LAST_HIT)
     CALL(pixlBtlLog, BTL_UNIT_SELF, PTR("Dash Bonk: second pass"))
     LABEL(90)
+    CALL(portKoAt0, LW(3), LW(4)) /* (the first pass took it to 0 HP, the second missed) */
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_NONE)
     DASH_HOME()
     DASH_END()
@@ -424,6 +426,7 @@ static EVT_BEGIN(sDashRushEvt)
     CALL(btlevtcmd_GetSelectNextEnemy, LW(3), LW(4))
     GOTO(10)
     LABEL(90)
+    CALL(portKoAt0Targets) /* (every foe but the last one hit: none of those hits was the move's last) */
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_NONE)
     DASH_HOME()
     DASH_END()
@@ -600,14 +603,14 @@ static BattleWeapon sWeaponMachSlow = MACH_WEAPON(1);
 
 static const PixlAnimMap kAnims[] = {
     {"S", "S_1", PIXL_FX_BOB},    {"W", "W_1", 0},            {"R", "R_1", 0},
-    {"T", "T_1", 0},              {"N", "N_1", PIXL_FX_SWAY}, {"D", "O_2", PIXL_FX_FLINCH},
+    {"T", "T_1", 0},              {"N", "N_1", 0}, {"D", "O_2", PIXL_FX_FLINCH},
     {"X", "O_2", PIXL_FX_WOBBLE}, {"K", "O_2", PIXL_FX_KO},   {"O", "O_1", 0},
     {"A", "A_1", 0},              {"Y", "A_1", 0},            {"J", "R_1", PIXL_FX_STRETCH},
 };
 
 static void dashellInit(void) {
-    pixlMsg("pixl_dashell_tattle", "That's Dashell.<wait 150> With him around, you\nrun super fast!<k><p>Take a "
-                                   "running jump from the right\nedge and you'll clear gaps you\nnever could.<k>"
+    pixlMsg("pixl_dashell_tattle", "That's Dashell.<wait 150> With him\naround, you run super fast!<k><p>Take a "
+                                   "running jump from the\nright edge and you'll clear gaps\nyou never could.<k>"
                                    "<p>In battle he's all speed: lots\nof quick hits.<k>");
 }
 

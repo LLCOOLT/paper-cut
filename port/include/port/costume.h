@@ -84,6 +84,8 @@ int portCostumeUnlockedCount(void);
  * Luigi, Peach and Bowser; one that can't sit sensibly on someone isn't worn
  * by them, and stepping skips it). */
 int portCostumeFits(int i);
+/* luigi_model_pc.c, at startup: the costumes' pictures from behind (a/pc_costume_back) were made from the disc */
+int portCostumeBackReady(void);
 /* portLuigiUpdate: poseId is Mario's at where (PORT_LUIGI_*), for this frame */
 void portCostumeNoteMario(int where, int poseId);
 /* poseId is one of Mario's noted in the last half second (Paper Mario 64's look, port/pm64_media.h) */
@@ -144,6 +146,8 @@ int portStickerCount(void);
 int portStickerKind(int i);
 const char* portStickerName(int i);
 int portStickerUnlocked(int i);
+/* an item or badge this file has had, as its stickers' record keeps them (the Album's other witness) */
+int portStickerItemSeen(int item);
 int portStickerIcon(int i);
 int portStickerPose(int i);
 /* the game's or a menu's frame: sticker i's pose (an enemy's) wanted (portCosmeticPoseWant) */

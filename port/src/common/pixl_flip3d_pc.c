@@ -194,7 +194,7 @@ static void snapBack(const char* why) {
 static void refuse(const char* log, const char* text, const char* why) {
     printf("[flip3d] refused: %s (%s, %s)\n", log, curMap(), why);
     fflush(stdout);
-    pixlSfx(NULL, "SFX_SYS_MENU_NG1");
+    pixlSfx(NULL, PORT_SFX_REFUSED);
     sNotice = NOTICE_FRAMES;
     sNoticeText = text;
 }

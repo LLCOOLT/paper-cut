@@ -1,0 +1,775 @@
+{
+ "_help": "Play as Luigi from the player's own Super Paper Mario (p_luigi): made at link time by port/src/common/spm_playas_pc.c. Written by tools/port/spm_playas.py from its map: don't edit.",
+ "model": "p_luigi",
+ "anims": {
+  "M_Z_1": {
+   "from": "luigi_Z_1",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_Z_1R": {
+   "from": "luigi_Z_1R",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_Z_9": {
+   "from": "luigi_Z_1",
+   "end": 2.0,
+   "loop": false
+  },
+  "M_S_1": {
+   "from": "luigi_S_1",
+   "end": 288.0,
+   "loop": true
+  },
+  "M_S_1R": {
+   "from": "luigi_S_1R",
+   "end": 288.0,
+   "loop": true
+  },
+  "M_S_1@b": {
+   "from": "luigi_S_1",
+   "end": 240.0,
+   "loop": true
+  },
+  "M_Z_1@b": {
+   "from": "luigi_Z_1",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_P_1@b": {
+   "from": "luigi_KJ_1B",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_P_2@b": {
+   "from": "luigi_KJ_1A",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_S_3": {
+   "from": "luigi_S_3",
+   "end": 120.0,
+   "loop": true
+  },
+  "M_W_1": {
+   "from": "luigi_W_1",
+   "end": 40.0,
+   "loop": true
+  },
+  "M_W_1R": {
+   "from": "luigi_W_1R",
+   "end": 40.0,
+   "loop": true
+  },
+  "M_W_4A": {
+   "from": "luigi_W_1",
+   "end": 40.0,
+   "loop": true
+  },
+  "M_R_1": {
+   "from": "luigi_R_1",
+   "end": 20.0,
+   "loop": true
+  },
+  "M_R_1R": {
+   "from": "luigi_R_1R",
+   "end": 20.0,
+   "loop": true
+  },
+  "M_J_1A": {
+   "from": "luigi_J_1B",
+   "end": 6.0,
+   "loop": false
+  },
+  "M_J_1B": {
+   "from": "luigi_J_1B",
+   "end": 2.0,
+   "loop": false
+  },
+  "M_J_1BR": {
+   "from": "luigi_J_1BR",
+   "end": 2.0,
+   "loop": false
+  },
+  "M_J_1C": {
+   "from": "luigi_J_1C",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_J_1CR": {
+   "from": "luigi_J_1CR",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_J_5A": {
+   "from": "luigi_J_2A",
+   "end": 2.0,
+   "loop": false
+  },
+  "M_J_5B": {
+   "from": "luigi_J_2B",
+   "end": 14.0,
+   "loop": false
+  },
+  "M_P_1": {
+   "from": "luigi_KJ_1B",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_P_2": {
+   "from": "luigi_KJ_1A",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_H_1": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_1R": {
+   "from": "luigi_H_1CR",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_4": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_4R": {
+   "from": "luigi_H_1CR",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_7": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_7R": {
+   "from": "luigi_H_1CR",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_2": {
+   "from": "luigi_H_1C",
+   "end": 4.0,
+   "loop": false,
+   "range": [
+    7.0,
+    8.0
+   ]
+  },
+  "M_H_2R": {
+   "from": "luigi_H_1CR",
+   "end": 6.0,
+   "loop": false,
+   "range": [
+    7.0,
+    8.0
+   ]
+  },
+  "M_H_5": {
+   "from": "luigi_H_1C",
+   "end": 4.0,
+   "loop": false,
+   "range": [
+    7.0,
+    8.0
+   ]
+  },
+  "M_H_5R": {
+   "from": "luigi_H_1CR",
+   "end": 6.0,
+   "loop": false,
+   "range": [
+    7.0,
+    8.0
+   ]
+  },
+  "M_H_8": {
+   "from": "luigi_H_1C",
+   "end": 4.0,
+   "loop": false,
+   "range": [
+    7.0,
+    8.0
+   ]
+  },
+  "M_H_8R": {
+   "from": "luigi_H_1CR",
+   "end": 6.0,
+   "loop": false,
+   "range": [
+    7.0,
+    8.0
+   ]
+  },
+  "M_H_3": {
+   "from": "luigi_H_1B",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_6": {
+   "from": "luigi_H_1B",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_9": {
+   "from": "luigi_H_1B",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_3A": {
+   "from": "luigi_H_1C",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    5.0,
+    5.0
+   ]
+  },
+  "M_H_6A": {
+   "from": "luigi_H_1C",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    5.0,
+    5.0
+   ]
+  },
+  "M_H_9A": {
+   "from": "luigi_H_1C",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    5.0,
+    5.0
+   ]
+  },
+  "M_H_3B": {
+   "from": "luigi_H_1B",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    17.0,
+    17.0
+   ]
+  },
+  "M_H_6B": {
+   "from": "luigi_H_1B",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    17.0,
+    17.0
+   ]
+  },
+  "M_H_9B": {
+   "from": "luigi_H_1B",
+   "end": 2.0,
+   "loop": false,
+   "range": [
+    17.0,
+    17.0
+   ]
+  },
+  "M_H_1A@b": {
+   "from": "luigi_H_1B",
+   "end": 24.0,
+   "loop": false,
+   "range": [
+    0.0,
+    24.0
+   ]
+  },
+  "M_H_5A@b": {
+   "from": "luigi_H_1B",
+   "end": 24.0,
+   "loop": false,
+   "range": [
+    0.0,
+    24.0
+   ]
+  },
+  "M_H_9A@b": {
+   "from": "luigi_H_1B",
+   "end": 24.0,
+   "loop": false,
+   "range": [
+    0.0,
+    24.0
+   ]
+  },
+  "M_H_17A@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": false,
+   "range": [
+    12.0,
+    24.0
+   ]
+  },
+  "M_H_18A@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": false,
+   "range": [
+    12.0,
+    24.0
+   ]
+  },
+  "M_H_19A@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": false,
+   "range": [
+    12.0,
+    24.0
+   ]
+  },
+  "M_H_1B@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": true,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_5B@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": true,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_9B@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": true,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_17B@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": true,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_18B@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": true,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_19B@b": {
+   "from": "luigi_H_1B",
+   "end": 6.0,
+   "loop": true,
+   "range": [
+    24.0,
+    24.0
+   ]
+  },
+  "M_H_1C@b": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_5C@b": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_9C@b": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_17C@b": {
+   "from": "luigi_H_1C",
+   "end": 12.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_18C@b": {
+   "from": "luigi_H_1C",
+   "end": 12.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_19C@b": {
+   "from": "luigi_H_1C",
+   "end": 12.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_3@b": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_7@b": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_13@b": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_14@b": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_15@b": {
+   "from": "luigi_H_1C",
+   "end": 10.0,
+   "loop": false,
+   "range": [
+    0.0,
+    8.0
+   ]
+  },
+  "M_H_4@b": {
+   "from": "luigi_H_1D",
+   "end": 0.0,
+   "loop": false,
+   "range": [
+    4.0,
+    4.0
+   ]
+  },
+  "M_H_8@b": {
+   "from": "luigi_H_1D",
+   "end": 0.0,
+   "loop": false,
+   "range": [
+    4.0,
+    4.0
+   ]
+  },
+  "M_O_1": {
+   "from": "luigi_O_2B",
+   "end": 32.0,
+   "loop": true
+  },
+  "M_O_2": {
+   "from": "luigi_O_3B",
+   "end": 32.0,
+   "loop": true
+  },
+  "M_O_2R": {
+   "from": "luigi_O_3BR",
+   "end": 32.0,
+   "loop": true
+  },
+  "M_U_2": {
+   "from": "luigi_U_6A",
+   "end": 10.0,
+   "loop": false
+  },
+  "M_U_2R": {
+   "from": "luigi_U_6AR",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_W_7": {
+   "from": "luigi_U_6B",
+   "end": 40.0,
+   "loop": true
+  },
+  "M_W_5": {
+   "from": "luigi_U_6B",
+   "end": 40.0,
+   "loop": true
+  },
+  "M_D_1": {
+   "from": "luigi_D_2",
+   "end": 6.0,
+   "loop": false
+  },
+  "M_D_2": {
+   "from": "luigi_D_4",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_D_8": {
+   "from": "luigi_D_6",
+   "end": 16.0,
+   "loop": false
+  },
+  "M_Z_11@b": {
+   "from": "luigi_D_7",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_D_7": {
+   "from": "luigi_D_7",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_D_7@b": {
+   "from": "luigi_D_7",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_U_3": {
+   "from": "luigi_U_1",
+   "end": 12.0,
+   "loop": false
+  },
+  "M_U_3@b": {
+   "from": "luigi_U_1",
+   "end": 12.0,
+   "loop": false
+  },
+  "M_D_7B": {
+   "from": "luigi_U_1",
+   "end": 8.0,
+   "loop": false
+  },
+  "M_D_6": {
+   "from": "luigi_E_3",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_D_6@b": {
+   "from": "luigi_E_3",
+   "end": 8.0,
+   "loop": true
+  },
+  "M_I_O": {
+   "from": "luigi_E_3",
+   "end": 24.0,
+   "loop": true
+  },
+  "M_I_O@b": {
+   "from": "luigi_E_3",
+   "end": 24.0,
+   "loop": true
+  },
+  "M_X_1": {
+   "from": "luigi_P_1",
+   "end": 64.0,
+   "loop": true
+  },
+  "M_I_2": {
+   "from": "luigi_T_1",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_I_2R": {
+   "from": "luigi_T_1R",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_I_3": {
+   "from": "luigi_T_1",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_I_3R": {
+   "from": "luigi_T_1R",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_N_B": {
+   "from": "luigi_T_2",
+   "end": 34.0,
+   "loop": false
+  },
+  "M_N_C": {
+   "from": "luigi_T_2",
+   "end": 70.0,
+   "loop": false
+  },
+  "M_N_C@b": {
+   "from": "luigi_T_2",
+   "end": 70.0,
+   "loop": false
+  },
+  "M_I_1": {
+   "from": "luigi_I_1",
+   "end": 4.0,
+   "loop": false
+  },
+  "M_I_U": {
+   "from": "luigi_I_1",
+   "end": 0.0,
+   "loop": false,
+   "range": [
+    4.0,
+    4.0
+   ]
+  },
+  "M_S_5": {
+   "from": "luigi_SI_1",
+   "end": 180.0,
+   "loop": true
+  },
+  "M_N_11": {
+   "from": "luigi_SI_2",
+   "end": 18.0,
+   "loop": false
+  },
+  "M_N_1": {
+   "from": "luigi_N_1",
+   "end": 12.0,
+   "loop": false
+  },
+  "M_F_1": {
+   "from": "luigi_N_8",
+   "end": 16.0,
+   "loop": true
+  },
+  "M_V_2": {
+   "from": "luigi_N_7",
+   "end": 6.0,
+   "loop": false
+  },
+  "M_V_1@b": {
+   "from": "luigi_N_2",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_C_2": {
+   "from": "luigi_N_8",
+   "end": 36.0,
+   "loop": false,
+   "turns": 4
+  },
+  "M_N_8@b": {
+   "from": "luigi_N_8",
+   "end": 60.0,
+   "loop": false
+  },
+  "M_Z_10@b": {
+   "from": "luigi_Z_1",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_A_3A@b": {
+   "from": "luigi_AC_2",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_A_3B@b": {
+   "from": "luigi_AC_6",
+   "end": 4.0,
+   "loop": false
+  },
+  "M_A_4@b": {
+   "from": "luigi_AC_5",
+   "end": 4.0,
+   "loop": false
+  },
+  "M_A_5@b": {
+   "from": "luigi_AC_5",
+   "end": 2.0,
+   "loop": false
+  },
+  "M_A_6@b": {
+   "from": "luigi_AC_4",
+   "end": 0.0,
+   "loop": false
+  },
+  "M_C_3@b": {
+   "from": "luigi_S_4",
+   "end": 180.0,
+   "loop": true
+  },
+  "SPM_BURN": {
+   "from": "luigi_D_5",
+   "end": 40.0,
+   "loop": true
+  }
+ }
+}

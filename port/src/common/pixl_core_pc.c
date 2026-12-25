@@ -290,10 +290,6 @@ static int preset(int fx, int t, float v[9]) {
             v[2] = 15.0f * sinf((float)t * 2.0f * pi / 30.0f);
             v[0] = 8.0f * sinf((float)t * 2.0f * pi / 45.0f);
             return 1;
-        case PIXL_FX_SWAY:
-            v[2] = 8.0f * sinf((float)t * 2.0f * pi / 120.0f);
-            v[7] = -4.0f - 2.0f * sinf((float)t * 2.0f * pi / 120.0f);
-            return 1;
         case PIXL_FX_KO:
             k = t >= 30 ? 1.0f : (float)t / 30.0f;
             v[2] = 80.0f * k;

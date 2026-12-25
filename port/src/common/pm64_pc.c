@@ -6,11 +6,13 @@
  * written anywhere but <user>/pm64/. */
 #include "port/file_pc.h"
 #include "port/file_write.h"
+#include "port/linked_tex.h"
 #include "port/pm64.h"
 #include "port/pm64_music.h"
 #include "port/pm64_poses.h"
 #include "port/pm64_rom_id.h"
 #include "port/settings.h"
+#include "port/text_fixes.h"
 #include "port/versions.h"
 #include <math.h>
 #ifndef _WIN32
@@ -1812,7 +1814,37 @@ const void* portPm64RasterTexture(const Pm64Sprite* cs, int i, int pal, int* tex
     }
     free(rgba);
     s->tex[slot] = out;
+#ifdef TTYD_BACKEND_AURORA
+    /* a linked-game pack's picture for it (port/include/port/linked_tex.h), registered before its first draw */
+    {
+        const uint8_t* r = s->data + s->raster[i];
+        const int p = pal >= 0 ? pal : r[6];
+        if (p < s->paletteCount) {
+            portLinkedTexPm64Offer(s->data + be32(r), s->data, s->data + s->size, w, h, s->data + s->palette[p],
+                                   s->palette, s->paletteCount, out, tw * 4, th * 4);
+        }
+    }
+#endif
     return out;
+}
+
+/* a linked-game pack's picture for raster i in palette pal (-1: its own): drawn from the plain texture */
+static int rasterHasPack(const Pm64Sprite* s, int i, int pal) {
+#ifdef TTYD_BACKEND_AURORA
+    const uint8_t* r;
+    int w, h, p;
+    if (!portPm64SpriteRaster(s, i, &w, &h, NULL)) {
+        return 0;
+    }
+    r = s->data + s->raster[i];
+    p = pal >= 0 && pal < s->paletteCount ? pal : r[6];
+    return p < s->paletteCount &&
+           portLinkedTexPm64Has(s->data + be32(r), s->data, s->data + s->size, w, h, s->data + s->palette[p], s->palette,
+                                s->paletteCount);
+#else
+    (void)s, (void)i, (void)pal;
+    return 0;
+#endif
 }
 
 static void tileRGBA(const uint8_t* rgba, int w, int h, uint8_t* out);
@@ -2146,7 +2178,7 @@ int portPm64RasterDrawTex(const Pm64Sprite* cs, int i, int pal, Pm64DrawTex* out
     if (s == NULL || !portPm64SpriteRaster(s, i, &w, &h, NULL) || w == 0 || h == 0) {
         return 0;
     }
-    if (portPm64SpritesSmooth()) {
+    if (portPm64SpritesSmooth() && !rasterHasPack(s, i, pal)) {
         static const short kAll[4] = {0, 0, 0, 0};
         int p = pal < 0 || pal >= s->paletteCount ? -1 : pal;
         const int slot = 2 * s->rasterCount * (s->paletteCount + 1) + i * (s->paletteCount + 1) + (p + 1);
@@ -2724,6 +2756,12 @@ static int decode(uint32_t id, int lang, int sjis, char* out, size_t outSize) {
             } else if (c == 0xFF) {
                 i += 1 + (size_t)ffArgs(m + i + 1, len - i - 1);
             }
+            if (lang == 2 && n > 1 && out[n - 1] == ' ' && (cp == ':' || cp == ';' || cp == '!' || cp == '?')) {
+                n--; /* (French's space before its marks: no line ends there, the mark would stand alone) */
+                if (!putUtf8(out, outSize, &n, 0xA0)) {
+                    break;
+                }
+            }
             if (cp != 0 && !putUtf8(out, outSize, &n, cp)) {
                 break;
             }
@@ -2734,6 +2772,9 @@ static int decode(uint32_t id, int lang, int sjis, char* out, size_t outSize) {
         n--;
     }
     out[n] = '\0';
+    if (v != PM64_JP && v != PM64_IQUE && lang == 0) {
+        n = portTextFixesPm64(out, outSize, n); /* (the ROM's English slips: text_fixes_pc.c) */
+    }
     return (int)n;
 }
 

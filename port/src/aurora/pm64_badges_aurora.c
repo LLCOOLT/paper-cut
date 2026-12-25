@@ -1,13 +1,17 @@
 /* Paper Mario 64's badges on Aurora (port/include/port/pm64_media.h, port/src/common/pm64_badges_pc.c):
- * their names and descriptions from the linked ROM as the game's messages, Dizzy Stomp's, and Rowf, who
+ * their names and descriptions (the linked ROM's, else ours: port/pm64_text.h) as the game's messages, Dizzy Stomp's, and Rowf, who
  * sells them at the Star Haven corner of Rogueport's plaza (gor_01, beside Goombario's spot), drawn as his
  * Paper Mario sprite over a Toad (gPortPm64RowfPose). With "pm64_badges" on and a ROM linked. */
+#include "port/world_npc_clear.h"
 #include "port/battlex.h"
 #include "port/hook_list.h"
 #include "port/mod_host.h"
 #include "port/pm64.h"
 #include "port/pm64_gift.h"
 #include "port/pm64_media.h"
+#include "port/pm64_sfx.h"
+#include "port/pm64_text.h"
+#include "port/postgame_extra.h"
 #include "port/tr.h"
 #include "port/who_speaks.h"
 #include "data/item_data.h"
@@ -34,93 +38,46 @@ PORT_HOOK_LIST
 
 /* --- texts --- */
 
-/* a description as the game's: lines of at most cols letters, broken between words (a Japanese ROM's Shift-JIS:
- * its own lines, as they are) */
-static void wrap(const char* in, char* out, size_t size, int cols) {
-    size_t n = 0;
-    int line = 0;
-    if (portPm64TextSjis()) {
-        snprintf(out, size, "%s", in);
-        return;
-    }
-    while (*in != '\0' && n + 2 < size) {
-        const char* w;
-        int len;
-        while (*in == ' ' || *in == '\n') {
-            in++;
-        }
-        w = in;
-        while (*in != '\0' && *in != '\n' &&
-               (*in != ' ' || (in[1] != '\0' && strchr(":;!?", in[1]) != NULL))) {
-            in++; /* (French's space before : ; ! ? never breaks: the mark stays with its word) */
-        }
-        len = (int)(in - w);
-        if (len == 0) {
-            break;
-        }
-        if (line > 0 && line + 1 + len > cols) {
-            out[n++] = '\n';
-            line = 0;
-        } else if (line > 0) {
-            out[n++] = ' ';
-            line++;
-        }
-        if (n + (size_t)len + 1 >= size) {
-            break;
-        }
-        memcpy(out + n, w, (size_t)len);
-        n += (size_t)len;
-        line += len;
-    }
-    out[n] = '\0';
+/* name and description as item id's messages: the description in the game's lines (30 columns; the help boxes break a
+ * line still too wide by the font). A Japanese ROM's Shift-JIS keeps its own lines: the layout reads UTF-8 */
+static void setItem(int id, const char* name, const char* desc) {
+    portModsSetMessage(itemDataTable[id].name, name);
+    portModsSetMessage(itemDataTable[id].description, portPm64Utf8(desc) ? portGameLayout(desc, 30, 0) : desc);
 }
 
-/* a message's text for portModsSetMessage, which takes UTF-8 (the US and EU releases' Latin-1 made from it) and
- * the JP release's Shift-JIS as it is: portTrGame's Latin-1 there was read as UTF-8 (German "Münzen" broke) */
+/* a line of Rowf's, for portModsSetMessage (UTF-8; the pick's name is put in once, by msgSearch as the message is
+ * looked up) */
 static const char* msgTr(const char* english) {
-    /* (the pick's name is put in once, by msgSearch as the message is looked up; portTr's would be
-     * swapped back there) */
-    return PORT_GAME_ID[3] == 'J' ? portTrGameNoPlayAs(english) : portTrNoPlayAs(english);
+    return portTrMessage(english);
 }
 
-/* The ROM unlinked (a save made with it, played on): the badges it holds keep their effects (pm64_badges_pc.c),
- * named in English with a note, their icons their TTYD look-alikes' (portPm64BadgesFill) */
-static void setStandInTexts(void) {
-    char wrapped[300];
-    int i;
-    wrap(msgTr("A Paper Mario badge. Link your Paper Mario ROM again to see it as it is."), wrapped, sizeof(wrapped),
-         30);
-    for (i = 0; i < portPm64BadgeCount(); i++) {
-        const int id = portPm64BadgeId(i);
-        portModsSetMessage(itemDataTable[id].name, portPm64BadgeEnglish(id));
-        portModsSetMessage(itemDataTable[id].description, wrapped);
-    }
-    portModsSetMessage("pc_pm64_dizzy_stomp", portPm64BadgeEnglish(PORT_PM64_BADGE_DIZZY_STOMP));
-    portModsSetMessage("pc_pm64_dizzy_stomp_desc", wrapped);
-}
-
+/* The badges' names and descriptions: the ROM's where it has the game's text language, else ours (pm64_badges_pc.c
+ * portPm64BadgeText). The ROM unlinked (a save made with it, played on): the badges it holds keep their effects and
+ * our names, with a note, their icons their TTYD look-alikes' (portPm64BadgesFill) */
 static void setTexts(void) {
-    char name[64], desc[256], wrapped[300];
+    const int linked = portPm64Linked() != PM64_NONE;
+    const int silent = portPm64SfxFailed(); /* (linked, its sounds unread: Attack FX A-E play TTYD's, and say so) */
+    char name[96], desc[640];
     int i;
-    Pm64Move m;
     for (i = 0; i < portPm64BadgeCount(); i++) {
         const int id = portPm64BadgeId(i);
-        if (!portPm64BadgeText(id, name, sizeof(name), desc, sizeof(desc))) {
-            snprintf(name, sizeof(name), "%s", portPm64BadgeEnglish(id));
-            desc[0] = '\0';
+        portPm64BadgeText(id, name, sizeof(name), desc, sizeof(desc));
+        if (!linked || (silent && portPm64AttackFxDesc(id) != NULL)) {
+            /* (Attack FX A-E: what they still do: their TTYD Attack FX's sound plays) */
+            snprintf(desc, sizeof(desc), "%s",
+                     msgTr(portPm64AttackFxDesc(id) != NULL
+                               ? "Changes the sound of Mario's attacks. Link your Paper Mario ROM again to hear its own."
+                               : "A Paper Mario badge. Link your Paper Mario ROM again to see it as it is."));
         }
-        wrap(desc, wrapped, sizeof(wrapped), 30);
-        portModsSetMessage(itemDataTable[id].name, name);
-        portModsSetMessage(itemDataTable[id].description, wrapped);
+        setItem(id, name, desc);
     }
     /* Dizzy Stomp in Sleepy Stomp's place in the battle menu: the move's battle description */
-    portPm64BadgeText(PORT_PM64_BADGE_DIZZY_STOMP, name, sizeof(name), desc, sizeof(desc));
-    if (portPm64Move(34, &m) && m.shortDescMsg != 0) {
-        portPm64MessageText(m.shortDescMsg, 0, desc, sizeof(desc));
-    }
-    wrap(desc, wrapped, sizeof(wrapped), 30);
+    portPm64DizzyStompText(name, sizeof(name), desc, sizeof(desc));
     portModsSetMessage("pc_pm64_dizzy_stomp", name);
-    portModsSetMessage("pc_pm64_dizzy_stomp_desc", wrapped);
+    portModsSetMessage("pc_pm64_dizzy_stomp_desc", portPm64Utf8(desc) ? portGameLayout(desc, 30, 0) : desc);
+    if (!linked) {
+        return;
+    }
     /* Rowf's lines (Paper Cut's own: the ROM's are his Toad Town shop's) */
     portModsSetMessage("pc_pm64_rowf_00", msgTr("Hello there! I'm Rowf. I've come\nall the way from Toad Town\nwith my badges.<p>"
                                                      "Badges like these you won't\nfind anywhere around here!\nHave a look!<k>"));
@@ -134,34 +91,15 @@ static void setTexts(void) {
                                                   "I've put them with your\nbadges. One of each, on me!<k>"));
 }
 
-/* Tayce T.'s recipes' names and descriptions: the ROM's; with a ROM linked before the item table was read, or
- * none (a save holding them), their English names and what they restore */
+/* Tayce T.'s recipes' names and descriptions (pm64_food_pc.c portPm64FoodText), with a ROM linked or not (a save
+ * holding them) */
 static void setFoodTexts(void) {
-    char name[64], desc[256], wrapped[300];
+    char name[96], desc[640];
     int i;
     for (i = 0; i < portPm64FoodCount(); i++) {
         const int id = PORT_PM64_FOOD_MIN + i;
-        int hp, fp;
-        if (!portPm64FoodText(id, name, sizeof(name), desc, sizeof(desc)) || desc[0] == '\0') {
-            const int kind = portPm64FoodRestores(id, &hp, &fp);
-            if (name[0] == '\0') {
-                snprintf(name, sizeof(name), "%s", portPm64FoodEnglish(id));
-            }
-            if (kind == 2) {
-                snprintf(desc, sizeof(desc), "%s", msgTr("Throw it to damage an enemy."));
-            } else if (kind == 3) {
-                snprintf(desc, sizeof(desc), "%s", msgTr("Electrifies you, hides you or puts you to sleep."));
-            } else if (hp > 0 && fp > 0) {
-                snprintf(desc, sizeof(desc), msgTr("Restores %d HP and %d FP."), hp, fp);
-            } else if (hp > 0) {
-                snprintf(desc, sizeof(desc), msgTr("Restores %d HP."), hp);
-            } else {
-                snprintf(desc, sizeof(desc), msgTr("Restores %d FP."), fp);
-            }
-        }
-        wrap(desc, wrapped, sizeof(wrapped), 30);
-        portModsSetMessage(itemDataTable[id].name, name);
-        portModsSetMessage(itemDataTable[id].description, wrapped);
+        portPm64FoodText(id, name, sizeof(name), desc, sizeof(desc));
+        setItem(id, name, desc);
     }
 }
 
@@ -196,20 +134,23 @@ USER_FUNC(evt_pc_rowf_is_food) {
 USER_FUNC(evt_pc_rowf_parcel) {
     static char sText[1200];
     int ids[32], n, i, at;
-    char name[64], desc[256];
+    char name[96], shown[192], desc[640];
     (void)isFirstCall;
     n = portPm64GiftLast(ids, (int)(sizeof(ids) / sizeof(ids[0])));
     if (n == 1) {
         at = snprintf(sText, sizeof(sText), "%s", msgTr("You got a badge from the parcel!"));
     } else {
-        at = snprintf(sText, sizeof(sText), msgTr("You got %d badges from the parcel!"), n);
+        at = snprintf(sText, sizeof(sText), msgTr("You got %d badges\nfrom the parcel!"), n);
     }
     for (i = 0; i < n && at > 0 && at < (int)sizeof(sText); i++) {
-        if (!portPm64BadgeText(ids[i], name, sizeof(name), desc, sizeof(desc))) {
-            snprintf(name, sizeof(name), "%s", portPm64BadgeEnglish(ids[i]));
+        portPm64BadgeText(ids[i], name, sizeof(name), desc, sizeof(desc));
+        if (portPm64Utf8(name)) {
+            snprintf(shown, sizeof(shown), "%s", name);
+        } else {
+            portTextFromGame(name, shown, sizeof(shown)); /* (one message, one encoding: a Japanese ROM's Shift-JIS) */
         }
         /* (three names to a page, a name a line: a page break between) */
-        at += snprintf(sText + at, sizeof(sText) - (size_t)at, "%s%s", i % 3 == 0 ? "<p>" : "\n", name);
+        at += snprintf(sText + at, sizeof(sText) - (size_t)at, "%s%s", i % 3 == 0 ? "\n<k>\n<p>\n" : "\n", shown);
     }
     if (at > 0 && at < (int)sizeof(sText)) {
         snprintf(sText + at, sizeof(sText) - (size_t)at, "<k>");
@@ -305,19 +246,9 @@ static NpcSetupInfo sRowfSetup[] = {
     {NULL},
 };
 
-/* (a Toad's model underneath, drawn as Rowf: gPortPm64RowfPose) at the east end of the corner's back row (pm64_aurora.c) */
+/* (a Toad's model underneath, drawn as Rowf: gPortPm64RowfPose) LW(0..3) his place and his turn: the east end of the
+ * plaza corner's back row (pm64_aurora.c), or in Star Haven (the Lab pm64_integration, pm64_haven_aurora.c) */
 static EVT_BEGIN(rowf_spawn)
-    CALL(evt_npc_entry, STRING(ROWF), STRING("c_kinopio"))
-    CALL(evt_npc_set_tribe, STRING(ROWF), STRING("\x83\x4C\x83\x6D\x83\x73\x83\x49"))
-    CALL(evt_npc_set_position, STRING(ROWF), 358, 0, 415)
-    CALL(evt_npc_set_ry, STRING(ROWF), 270)
-    CALL(evt_npc_setup, PTR(sRowfSetup))
-    CALL(evt_npc_set_anim, STRING(ROWF), STRING("S_1"))
-    RETURN
-EVT_END()
-
-/* in Star Haven (the Lab pm64_integration, pm64_haven_aurora.c): LW(0..3) his place there and his turn */
-static EVT_BEGIN(rowf_spawn_haven)
     CALL(evt_npc_entry, STRING(ROWF), STRING("c_kinopio"))
     CALL(evt_npc_set_tribe, STRING(ROWF), STRING("\x83\x4C\x83\x6D\x83\x73\x83\x49"))
     CALL(evt_npc_set_position, STRING(ROWF), LW(0), LW(1), LW(2))
@@ -374,18 +305,20 @@ static void rowfFrame(void) {
     if (sRowfAsked || !rowfOn() || swByteGet(0) < STORY_STG1_00_PETAL_MEADOWS) {
         return;
     }
-    if (strcmp(portPm64HavenMap(), "gor_01") != 0) {
-        float x, y, z, ry;
+    {
+        float at[3] = {358.0f, 0.0f, 415.0f}, ry = 270.0f;
         EventEntry* e;
-        portPm64HavenRowfAt(&x, &y, &z, &ry);
-        if ((e = evtEntry(rowf_spawn_haven, 10, 0)) != NULL) {
-            e->lwData[0] = (EvtWord)(int)x;
-            e->lwData[1] = (EvtWord)(int)y;
-            e->lwData[2] = (EvtWord)(int)z;
+        if (strcmp(portPm64HavenMap(), "gor_01") != 0) {
+            portPm64HavenRowfAt(&at[0], &at[1], &at[2], &ry);
+        } else {
+            (void)portWorldSpotOffEdits(ROWF, at); /* (the pipe room's pipe, where the linked remake has it) */
+        }
+        if ((e = evtEntry(rowf_spawn, 10, 0)) != NULL) {
+            e->lwData[0] = (EvtWord)(int)at[0];
+            e->lwData[1] = (EvtWord)(int)at[1];
+            e->lwData[2] = (EvtWord)(int)at[2];
             e->lwData[3] = (EvtWord)(int)ry;
         }
-    } else {
-        evtEntry(rowf_spawn, 10, 0);
     }
     sRowfAsked = 1;
 }
@@ -393,34 +326,22 @@ static void rowfFrame(void) {
 /* --- the frame --- */
 
 static void frameHook(void) {
-    static unsigned sGen = ~0u;
-    static int sLang = -1;
-    if (portPm64Linked() == PM64_NONE) {
-        if (sGen != portPm64Generation() || sLang != portTrLanguage()) {
-            portPm64BadgesFill(); /* (their icons the game's again) */
-            portPm64FoodFill();
-            setFoodTexts(); /* (a save's Paper Mario dishes keep a name) */
-            setStandInTexts(); /* (and its badges) */
-            sGen = portPm64Generation();
-            sLang = portTrLanguage();
-        }
-        portPm64BadgesBattleFrame(); /* (Sleepy Stomp's weapon back) */
-        if (gp != NULL) {
-            rowfFrame(); /* (Rowf gone if he's here; drawn as nothing till then, never the Toad) */
-        }
-        return;
-    }
-    portPm64BadgesFill();
+    static unsigned sKey = ~0u;
+    const unsigned key = portPm64WordsKey() * 2 + (portPm64SfxFailed() != 0);
+    portPm64BadgesFill(); /* (the icons: the game's again once the ROM is unlinked) */
     portPm64FoodFill();
-    if (sGen != portPm64Generation() || sLang != portTrLanguage()) {
-        sGen = portPm64Generation();
-        sLang = portTrLanguage();
+    if (sKey != key) { /* (a ROM linked or unlinked, another game or menu language) */
+        sKey = key;
         setTexts();
         setFoodTexts();
     }
-    portPm64BadgesBattleFrame();
-    portPm64FoodBattleFrame();
-    rowfFrame();
+    portPm64BadgesBattleFrame(); /* (unlinked: Sleepy Stomp's weapon back) */
+    if (portPm64Linked() != PM64_NONE) {
+        portPm64FoodBattleFrame();
+    }
+    if (gp != NULL) {
+        rowfFrame(); /* (unlinked: Rowf gone if he's here; drawn as nothing till then, never the Toad) */
+    }
 }
 
 /* the speaker tag's name for Rowf (who_speaks.h), NULL another NPC */

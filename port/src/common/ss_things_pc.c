@@ -27,6 +27,8 @@
  * after. While it's out the battle music gives way to the Thing's own cue from the game (its STRM_BGM_M_ART_*
  * stream, portSsMusicOverride), when it has one. Unlinked (a save that keeps one), the same attack with TTYD's
  * smoke and sounds only. */
+#include "port/haven_rivals.h"
+#include "port/open_world.h"
 #include "port/ss_things.h"
 
 #include "port/battlex.h"
@@ -107,37 +109,37 @@ typedef struct Thing {
 static const Thing kThings[PORT_SS_THINGS] = {
     {"Fan", "A Thing. Its gale hits all foes for 3 and can blow them away.",
      "/Graphics/robj/ROBJ_Fan.bcrez", "A_1|S_2|A_G_loop|A_G|S_1", "STRM_BGM_BTL_ELECTRIC_FAN", "SFX_ITEM_ICE_WIND1",
-     ITEM_DIZZY_DIAL, STORY_STG2_00_BOGGLY_WOODS, 25, MOVE_FRONT, 90.0f, 50},
+     ITEM_DIZZY_DIAL, PORT_HAVEN_AFTER_CH1, 25, MOVE_FRONT, 90.0f, 50},
     {"Scissors", "A Thing. Snips all foes for 6, right through Defense.",
      "/Graphics/robj/ROBJ_Scissors01.bcrez", "A_1|A_E|A_G_loop|A_G|S_2|S_1", "STRM_BGM_M_ART_SCISSORS_1",
-     "SFX_ITEM_KIRAKIRA_FALL1", ITEM_SHOOTING_STAR, STORY_STG2_00_BOGGLY_WOODS, 30, MOVE_SWEEP, 80.0f, 40},
+     "SFX_ITEM_KIRAKIRA_FALL1", ITEM_SHOOTING_STAR, PORT_HAVEN_AFTER_CH1, 30, MOVE_SWEEP, 80.0f, 40},
     {"Trumpet", "A Thing. A blast hits all foes for 4 and makes them dizzy.",
      "/Graphics/robj/ROBJ_Trumpet.bcrez", "A_1|A_2|A_G_loop|A_G|S_2|S_1", "STRM_BGM_M_ART_TRUMPETS", "SFX_ITEM_HORROR1",
-     ITEM_FRIGHT_MASK, STORY_STG3_00_WELCOME_TO_GLITZVILLE, 30, MOVE_FRONT, 80.0f, 50},
+     ITEM_FRIGHT_MASK, PORT_HAVEN_AFTER_CH2, 30, MOVE_FRONT, 80.0f, 50},
     {"Lightbulb", "A Thing. A blinding flash: 2 damage, all foes dizzy 3 turns.",
      "/Graphics/robj/ROBJ_Lamp.bcrez", "A_1|A_2|A_G_loop|A_G|S_2|S_1", NULL, "SFX_BTL_THUNDERS_ATTACK3", ITEM_THUNDER_BOLT,
-     STORY_STG3_00_WELCOME_TO_GLITZVILLE, 25, MOVE_OVER, 60.0f, 45},
+     PORT_HAVEN_AFTER_CH2, 25, MOVE_OVER, 60.0f, 45},
     {"Bowling Ball", "A Thing. Rolls into foes on the ground for 8; flips shells.",
      "/Graphics/robj/ROBJ_Bowling.bcrez", "A_1|A_G_loop|A_G|S_2|S_1", "STRM_BGM_M_ART_BOWLING_1", "SFX_ITEM_QUAKE1",
-     ITEM_POW_BLOCK, STORY_STG4_00_WELCOME_TO_STAGE_4, 40, MOVE_ROLL, 40.0f, 35},
+     ITEM_POW_BLOCK, PORT_HAVEN_AFTER_CH3, 40, MOVE_ROLL, 40.0f, 35},
     {"Sponge", "A Thing. You and your partner: 15 HP, 10 FP and Defense +1.",
      "/Graphics/robj/ROBJ_Sponge.bcrez", "A_1|A_2|A_G_loop|A_G|S_2|S_1", NULL, "SFX_ITEM_HP_FP_CHANGE1", ITEM_ULTRA_SHROOM,
-     STORY_STG4_00_WELCOME_TO_STAGE_4, 35, MOVE_SELF, 50.0f, 40},
+     PORT_HAVEN_AFTER_CH3, 35, MOVE_SELF, 50.0f, 40},
     {"Baseball Bat", "A Thing. A home-run swing: 14 damage to one foe, through Defense.",
      "/Graphics/robj/ROBJ_Bat.bcrez", "A_1|A_G_loop|A_G|S_2|S_1", "STRM_BGM_M_ART_BASEBALL", "SFX_MOBJ_POW_BLOCK1",
-     ITEM_POWER_PUNCH, STORY_STG5_00_LOGBOOK, 45, MOVE_SWING, 60.0f, 35}, /* (a bat a little taller than Mario) */
+     ITEM_POWER_PUNCH, PORT_HAVEN_AFTER_CH4, 45, MOVE_SWING, 60.0f, 35}, /* (a bat a little taller than Mario) */
     {"Pocket Lighter", "A Thing. 5 fire damage to all foes, and it burns them.",
      "/Graphics/robj/ROBJ_Zippo.bcrez", "A_1|A_G_loop|A_G|S_2|S_1", "STRM_BGM_M_ART_FIRE_LIGHTER_BURN", "SFX_ITEM_FIRE_FLOWER1",
-     ITEM_FIRE_FLOWER, STORY_STG6_00_START, 40, MOVE_OVER, 60.0f, 50},
+     ITEM_FIRE_FLOWER, PORT_HAVEN_AFTER_CH5, 40, MOVE_OVER, 60.0f, 50},
     {"Shaved Ice", "A Thing. 4 ice damage to all foes, and it can freeze them.",
      "/Graphics/robj/ROBJ_Shaved_ice.bcrez", "A_1|A_G_loop|A_G|S_2|S_1", "STRM_BGM_M_ART_ICE", "SFX_ITEM_ICE_THUNDER_FALL1",
-     ITEM_ICE_STORM, STORY_STG7_00_START, 40, MOVE_OVER, 70.0f, 50},
+     ITEM_ICE_STORM, PORT_HAVEN_AFTER_CH6, 40, MOVE_OVER, 70.0f, 50},
     {"Battery", "A Thing. 7 electric damage to all foes, right through Defense.",
      "/Graphics/robj/ROBJ_Battery_1.bcrez", "A_1|A_G_loop|A_G|S_2|S_1", "STRM_BGM_M_ART_BATTERY_1", "SFX_BTL_THUNDERS_ATTACK4",
-     ITEM_THUNDER_RAGE, STORY_STG7_00_START, 50, MOVE_OVER, 60.0f, 50},
+     ITEM_THUNDER_RAGE, PORT_HAVEN_AFTER_CH6, 50, MOVE_OVER, 60.0f, 50},
     {"Pocket Watch", "A Thing. Stops time: no foe can move for 4 turns.",
      "/Graphics/robj/ROBJ_PocketWatch.bcrez", "A_1|A_G_loop|A_G|S_2|S_1", "STRM_BGM_M_ART_CLOCK", "SFX_ITEM_STOP_WATCH1",
-     ITEM_STOPWATCH, STORY_STG8_00_START, 60, MOVE_OVER, 60.0f, 50},
+     ITEM_STOPWATCH, PORT_HAVEN_AFTER_CH7, 60, MOVE_OVER, 60.0f, 50},
 };
 
 /* --- the items --- */
@@ -205,7 +207,7 @@ int portSsThingsStock(int* out, int max) {
     int i, n = 0;
     portItemsInit();
     for (i = 0; i < PORT_SS_THINGS && n < max; i++) {
-        if (!portSsThingBought(i) && swByteGet(0) >= kThings[i].story) {
+        if (!portSsThingBought(i) && portStoryReached(kThings[i].story)) {
             out[n++] = portSsThingId(i);
         }
     }
@@ -215,7 +217,7 @@ int portSsThingsStock(int* out, int max) {
 int portSsThingsLater(void) {
     int i, n = 0;
     for (i = 0; i < PORT_SS_THINGS; i++) {
-        n += !portSsThingBought(i) && swByteGet(0) < kThings[i].story;
+        n += !portSsThingBought(i) && !portStoryReached(kThings[i].story);
     }
     return n;
 }

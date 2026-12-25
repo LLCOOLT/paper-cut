@@ -104,6 +104,7 @@ after | peach | fr | | est redevenu | est redevenue
 after | peach | fr | | s'est inscrit | s'est inscrite
 after | peach | fr | | est maintenant le champion | est maintenant la championne
 after | peach | fr | | est parti | est partie
+after | peach | fr | | est autorisé | est autorisée
 after | peach | fr | | est tombé | est tombée
 after | peach | fr | | est notre ami | est notre amie
 after | peach | fr | | est le champion | est la championne
@@ -115,6 +116,7 @@ after | peach | es | | ha sido mi salvador | ha sido mi salvadora
 after | peach | es | | es mi pichoncito | es mi pichoncita
 after | peach | es | | se ha proclamado campeón | se ha proclamado campeona
 after | peach | es | | está montado | está montada
+after | peach | es | | queda reducido | queda reducida
 after | peach | es | | es un tipo estupendo | es una chica estupenda
 after | peach | es | | es un adversario digno | es una adversaria digna
 after | peach | es | | ese | esa
@@ -135,6 +137,7 @@ after | peach | it | | è venuto | è venuta
 after | peach | it | | si è iscritto | si è iscritta
 after | peach | it | | è salpato | è salpata
 after | peach | it | | è partito | è partita
+after | peach | it | | è vicino | è vicina
 
 # --- Peach: where the name's words around it are her own ---
 phrase | peach | en | | He's Mario | She's Peach
@@ -433,6 +436,8 @@ phrase | luigi | ja | pro_01 | にいさん | ルイージ
 phrase | luigi | ja | pro_05 | にいさん | ルイージ
 phrase | luigi | ja | ep_32 | にいさんは | ルイージは
 phrase | luigi | ja | msg_luigi_book* | おにいさん | おとうと
+phrase | luigi | ja | | 兄さんを応援 | 弟を応援
+phrase | luigi | ja | | 兄さんをおうえん | おとうとをおうえん
 
 # --- Luigi: a game of his own is still a game of his own ---
 phrase | luigi | en | stg1_nok_07_1 | Paper Luigi | Paper Luigi

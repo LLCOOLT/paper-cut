@@ -461,7 +461,7 @@ static EVT_BEGIN(sDizzyEvt)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_2"), 1)
     CALL(btlevtcmd_StartAC, 1)
     /* the foe spins in the frame while the buttons run */
-    BEGIN_INLINE_EVENT
+    BEGIN_INLINE_EVENT_GET_ID(LW(10))
         SET_VALUE(LW(0), 0)
         LOOP(60)
             ADD(LW(0), 30)
@@ -471,6 +471,13 @@ static EVT_BEGIN(sDizzyEvt)
         CALL(btlevtcmd_SetRotate, LW(3), 0, 0, 0)
     END_INLINE_EVENT
     CALL(btlevtcmd_ResultAC)
+    /* (a command over early: the foe's spin ends first) */
+    LABEL(20)
+    IS_EVENT_RUNNING(LW(10), LW(0))
+    IF_INT_NOT_EQUAL(LW(0), 0)
+        WAIT_FRAMES(1)
+        GOTO(20)
+    END_IF
     WAIT_FRAMES(6)
     CALL(btlevtcmd_GetResultAC, LW(0))
     IF_BITS_SET(LW(0), 2)
@@ -731,7 +738,7 @@ static BattleWeapon sFleepFirstStrike = {
 static const PixlAnimMap kAnims[] = {
     {"S", "S_1", PIXL_FX_BOB},   {"Z", "S_1", PIXL_FX_BOB},   {"W", "W_1", 0},  {"R", "R_1", 0},
     {"F", "W_1", 0},             {"J", "W_1", 0},             {"T", "T_1", 0},  {"I", "T_1", 0},
-    {"N", "N_1", PIXL_FX_SWAY},  {"A", "A_2", 0},             {"D", "S_1", PIXL_FX_FLINCH},
+    {"N", "N_1", 0},  {"A", "A_2", 0},             {"D", "S_1", PIXL_FX_FLINCH},
     {"G", "S_1", 0},             {"C", "S_1", PIXL_FX_SHAKE}, {"O", "O_2", 0},  {"U", "O_2", 0},
     {"X", "O_2", 0},             {"Y", "O_2", 0},
 };

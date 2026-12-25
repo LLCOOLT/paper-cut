@@ -20,6 +20,7 @@
  * sends the host's) and the second controller's input (online, the guest's),
  * so both games of an online session do the same. The state is in the
  * save-state section (CMakeLists.txt). */
+#include "port/talk_guard.h"
 #include "port/brothers.h"
 #include "port/labs.h"
 #include "port/bros_attacks.h"
@@ -31,6 +32,7 @@
 #include "port/notes.h" /* portMarioAThing */
 #include "port/players.h"
 #include "port/pm64_spin.h"
+#include "port/seen_touch.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/versus.h"
@@ -375,6 +377,24 @@ static void healFrame(void) {
     sB.lastMaxHp = pouch->maximumHP;
     sB.lastMaxFp = pouch->maximumFP;
     saidStats("as Mario's");
+}
+
+/* A hazard of the field hurts him as it hurts Mario (mot_damage.c: deep water, a pit, spikes take 1 HP), only
+ * while his player walks him (following Mario he never walks into one) and never as the partner (partners take no
+ * field damage). A playtest of 0.7.1: player 2's Luigi fell in the river and came back unhurt. He is never knocked
+ * out in the field: 1 HP is the least a hazard leaves him (his KO is a battle's). */
+static void hurt(PartyEntry* p, const char* why) {
+    int hp, fp;
+    if (p == NULL || portBrothersLuigiPartner() || portStateSyncCoopLocalSeat() == 2 || gp->inBattle) {
+        return; /* (a co-op guest's own Luigi: his numbers are the host's game's) */
+    }
+    portBrothersGetStats(&hp, &fp);
+    sB.hp = hp > 1 ? hp - 1 : 1;
+    sB.fp = fp;
+    psndSFXOn_3D(SFX_NAME_WORD(0xCB), &p->position);
+    printf("[brothers] Luigi hurt by %s in %s: HP %d -> %d\n", why, gp->currentMapName, hp, sB.hp);
+    fflush(stdout);
+    saidStats(why);
 }
 
 /* --- Luigi's entry --- */
@@ -1157,7 +1177,7 @@ void portBrothersHitByName(const char* name) {
     MapObjectEntry* m = name != NULL && name[0] != '\0' ? mobjNameToPtrNoAssert(name) : NULL;
     if (m == NULL) {
         printf("[brothers] a co-op guest's Luigi hit '%s': no such block here\n", name != NULL ? name : "");
-    } else if (!((m->flags & 1) && m->event != 0)) {
+    } else if (portCoopMobjHitKind(m, PORT_COOP_HIT_BELOW) == 0) {
         printf("[brothers] a co-op guest's Luigi hit '%s': found here, nothing a hit runs\n", m->name);
     }
     fflush(stdout);
@@ -1245,7 +1265,7 @@ static NpcEntry* talkTarget(PartyEntry* p) {
     /* (an online co-op guest's own Luigi: its Mario's keys are always off; whether Mario can talk now is the host's
        game's, which answers its talk) */
     const int guest = guestOwn();
-    if (nw == NULL || (p->flags & (PARTY_FLAG_IS_JUMPING | PARTY_FLAG_IS_FALLING)) ||
+    if (nw == NULL || portTalkCooling() || (p->flags & (PARTY_FLAG_IS_JUMPING | PARTY_FLAG_IS_FALLING)) ||
         (!guest && (gp->fbatData == NULL || gp->fbatData->mode != 1 || gp->mapEventId || !marioChkTalkable() ||
                     mario->keyOffCount))) {
         return NULL;
@@ -1276,6 +1296,40 @@ static NpcEntry* talkTarget(PartyEntry* p) {
             continue; /* a wall between */
         }
         best = npc;
+        bestD = d;
+    }
+    return best;
+}
+
+/* The sign, chest or lock Luigi's A would work now (what Mario's A in front of it works: MOBJ_HIT_FRONT_ACTION),
+ * as talkTarget picks an NPC: within reach, in front of him, Mario able to talk and near enough for the scene that
+ * follows (his). A playtest of 0.7.1: player 2's A only talked or hopped. NULL none. */
+#define FRONT_REACH 40.0f
+static MapObjectEntry* frontTarget(PartyEntry* p) {
+    MarioWork* mario = marioGetPtr();
+    MapObjectWork* mw = portMobjGetWork();
+    MapObjectEntry* best = NULL;
+    float bestD = FRONT_REACH;
+    int i;
+    if (mw == NULL || guestOwn() || portTalkCooling() || (p->flags & (PARTY_FLAG_IS_JUMPING | PARTY_FLAG_IS_FALLING)) ||
+        gp->fbatData == NULL || gp->fbatData->mode != 1 || gp->mapEventId || !marioChkTalkable() ||
+        mario->keyOffCount) {
+        return NULL;
+    }
+    for (i = 0; i < mw->count; i++) {
+        MapObjectEntry* m = &mw->entries[i];
+        const float d = distABf(p->position.x, p->position.z, m->position.x, m->position.z);
+        const float dy = m->position.y - p->position.y;
+        float a;
+        if (portCoopMobjHitKind(m, PORT_COOP_HIT_ANY) != MOBJ_HIT_FRONT_ACTION || dy < -12.0f || dy > 50.0f ||
+            d >= bestD || distABf(mario->position.x, mario->position.z, m->position.x, m->position.z) > TALK_MARIO_NEAR) {
+            continue;
+        }
+        a = reviseAngle(angleABf(p->position.x, p->position.z, m->position.x, m->position.z) - p->moveDir);
+        if (a > 90.0f && a < 270.0f) {
+            continue; /* behind him */
+        }
+        best = m;
         bestD = d;
     }
     return best;
@@ -1346,7 +1400,7 @@ int portBrothersGuestTalk(const char* name, float x, float y, float z) {
     MarioWork* mario = marioGetPtr();
     NpcEntry* npc = name != NULL && name[0] != '\0' ? npcNameToPtr_NoAssert(name) : NULL;
     (void)y;
-    if (p == NULL || npc == NULL || mario == NULL || !portBrothersOn() || sB.tucked || sB.swing != 0 || !fieldControl() ||
+    if (p == NULL || npc == NULL || mario == NULL || portTalkCooling() || !portBrothersOn() || sB.tucked || sB.swing != 0 || !fieldControl() ||
         gp->fbatData == NULL || gp->fbatData->mode != 1 || gp->mapEventId || !marioChkTalkable() || mario->keyOffCount) {
         return 0;
     }
@@ -1433,7 +1487,7 @@ void portBrothersFbatHitPost(NpcEntry** r, u32 flags, void* result) {
     MarioWork* mario;
     NpcEntry* hit = NULL;
     float x, y, z, best = 1000.0f;
-    int i;
+    int i, was;
     if (*r != NULL && !(flags & FBAT_CHECK_QUERY)) {
         sStrike.pending = NULL; /* (the game's own hit: Mario's, or the partner's) */
     }
@@ -1453,6 +1507,7 @@ void portBrothersFbatHitPost(NpcEntry** r, u32 flags, void* result) {
     z = p->position.z;
     movePos(&x, &z, 30.0f, p->moveDir);
     y = p->position.y + 8.0f;
+    was = portSeenTouchBegin(2); /* online: a guest's Luigi, the enemies where that guest saw them */
     for (i = 0; i < nw->total; i++) {
         NpcEntry* npc = &nw->entries[i];
         float dx, dy, dz, d;
@@ -1473,6 +1528,8 @@ void portBrothersFbatHitPost(NpcEntry** r, u32 flags, void* result) {
             hit = npc;
         }
     }
+    portSeenTouchHit(hit);
+    portSeenTouchEnd(was);
     if (hit == NULL) {
         return;
     }
@@ -1499,7 +1556,8 @@ static void startJump(PartyEntry* p, float speed);
 NpcEntry* portBrothersStompHit(NpcEntry* found, void* kindp) {
     u32* kind = (u32*)kindp;
     PartyEntry* p = luigi();
-    float reach;
+    float reach, off;
+    int was;
     if (found == NULL || found != sStrike.pending) {
         sStrike.pending = NULL; /* (his hammer's hit kept only for the enemy it hit) */
     }
@@ -1510,9 +1568,12 @@ NpcEntry* portBrothersStompHit(NpcEntry* found, void* kindp) {
     /* as the game takes Mario's stomp (fbatHitCheck): coming down (not still rising) onto an enemy that can be
        struck in the field; the touch was his (the nearest character's: him, in reach) */
     reach = 0.5f * ((p->width > 0.0f ? p->width : 24.0f) + found->width) + 1.0f;
+    was = portSeenTouchBegin(2);
+    off = distABf(p->position.x, p->position.z, found->position.x, found->position.z);
+    portSeenTouchEnd(was);
     if (!(p->flags & PARTY_FLAG_IS_FALLING) || (p->flags & PARTY_FLAG_IS_JUMPING) ||
         (found->flags & NPC_FLAG_NO_FIELD_ATTACK) ||
-        distABf(p->position.x, p->position.z, found->position.x, found->position.z) > reach) {
+        off > reach) {
         return found;
     }
     *kind = FBAT_HIT_JUMP;
@@ -1912,6 +1973,7 @@ void portBrothersFieldFrame(void) {
     PartyEntry* p = luigi();
     MarioWork* mario;
     NpcEntry* npc;
+    MapObjectEntry* front;
     if (gp == NULL) {
         return;
     }
@@ -1934,6 +1996,16 @@ void portBrothersFieldFrame(void) {
     healFrame();
     if (p == NULL && (p = create()) == NULL) {
         return;
+    }
+    {
+        /* spikes (party_move.c's partyModeTail: the partners' damage return, runMode 13, which flies him up and
+           drops him back by Mario): hurt as Mario is, once each time */
+        static int sWasReturn;
+        const int ret = p->runMode == 13;
+        if (ret && !sWasReturn && sB.driven) {
+            hurt(p, "spikes");
+        }
+        sWasReturn = ret;
     }
     if (!(p->flags2 & PARTY_DISP_FLAG_HIDDEN) && !sB.tucked && p->animName != NULL) {
         portLookCheck(30, "luigi", p->position.x, p->position.y, p->position.z, p->displayDirection, p->animName);
@@ -2045,6 +2117,8 @@ void portBrothersFieldFrame(void) {
             } else {
                 startTalk(npc); /* A in front of someone: a talk, as Mario's A */
             }
+        } else if ((pressed & PAD_BUTTON_A) && sB.swing == 0 && sG.act == 0 && (front = frontTarget(p)) != NULL) {
+            work(front, PORT_COOP_HIT_ANY); /* A in front of a sign, a chest, a lock: as Mario's A works it */
         } else {
             sB.jump |= (pressed & PAD_BUTTON_A) != 0;
         }
@@ -2063,6 +2137,10 @@ void portBrothersFieldFrame(void) {
 
 /* --- his walk --- */
 
+/* (walked by his player: stopped at the map's edge, said once until he follows Mario again; outside sB, the
+   save-state section, as only a log's) */
+static int sHeldEdge;
+
 static void startJump(PartyEntry* p, float speed) {
     p->flags &= ~(PARTY_FLAG_IS_GROUNDED | PARTY_FLAG_IS_FALLING);
     p->flags |= PARTY_FLAG_IS_JUMPING;
@@ -2076,7 +2154,9 @@ static void startJump(PartyEntry* p, float speed) {
 /* a map object (a block, a switch) with a script, worked as Mario's hammer or a hit from below works it: through
  * its own main function, its checks with it (port/coop_mobj_hit.h; a timer switch's pair is never his alone) */
 static void work(MapObjectEntry* m, int kind) {
-    if (m != NULL && (m->flags & 1) && m->event != 0) {
+    /* (a ? block, a brick, a coin block: no script (event 0), their main function's own hit, as Mario's; a
+       playtest of 0.7.1: player 2's Luigi hit only blocks with a script) */
+    if (m != NULL && (m->flags & 1)) {
         printf("[brothers] Luigi hits '%s'\n", m->name);
         fflush(stdout);
         portCoopMobjHit(m, kind, "Luigi");
@@ -2107,7 +2187,7 @@ static void hammerFrame(PartyEntry* p) {
             MapObjectEntry* m = &mw->entries[i];
             const float d = hypotf(m->position.x - x, m->position.z - z);
             const float dy = m->position.y - p->position.y;
-            if ((m->flags & 1) && m->event != 0 && dy > -12.0f && dy < 50.0f && d < bestD) {
+            if (portCoopMobjHitKind(m, PORT_COOP_HIT_HAMMER) != 0 && dy > -12.0f && dy < 50.0f && d < bestD) {
                 best = m;
                 bestD = d;
             }
@@ -2426,6 +2506,10 @@ int portBrothersWalk(PartyEntry* p) {
     /* fallen, in deep water, stuck or left far behind: back at Mario's side (walked by his player, he
        is held at the picture's edge instead: coop_camera_pc.c; an online guest's has the room) */
     fell = portCoopFallen(0, p) || outOfWorld(p);
+    if (fell && !roams && sB.driven && p->runMode == 2) {
+        /* (walked into deep water or a pit by his player: as Mario, 1 HP) */
+        hurt(p, "water or a pit");
+    }
     if (fell || (!roams && p->position.y < mario->position.y - 200.0f) ||
         (!roams && !sB.driven && dist > LEASH * 2.0f) || sB.stuck > 120) {
         if (fell && roams) {
@@ -2688,9 +2772,18 @@ int portBrothersWalk(PartyEntry* p) {
     if (roams) {
         /* an online guest's: never off the map's edge (an exit's road: the host's Mario takes the exits) */
         portCoopHoldOnMap(p, was.x, was.y, was.z);
-    } else if (!sB.driven && grounded && !sB.aimOn && !(p->flags & PARTY_FLAG_IS_JUMPING)) {
-        /* following Mario on foot: never walked off a ledge into nothing (a drop onto a floor below is his way) */
-        portCoopHoldOnMap(p, was.x, was.y, was.z);
+    } else if (grounded && !sB.aimOn && !(p->flags & PARTY_FLAG_IS_JUMPING)) {
+        /* on foot, following Mario or walked by his player: never off a ledge into nothing (a drop onto a floor
+           below is his way, water and pits have theirs). Walked out along an exit's road he fell off its end into
+           the void below the room (a playtest of 0.7.1): the exits are Mario's, so he stops at the road's end */
+        if (portCoopHoldOnMap(p, was.x, was.y, was.z) && sB.driven && !sHeldEdge) {
+            sHeldEdge = 1;
+            printf("[brothers] Luigi held at the map's edge at (%.0f, %.0f, %.0f) in %s\n", p->position.x,
+                   p->position.y, p->position.z, gp->currentMapName);
+            fflush(stdout);
+        } else if (!sB.driven) {
+            sHeldEdge = 0;
+        }
     }
     sB.blocked = p->hitobjFront != NULL;
     /* the end of the rise (or a ceiling: a block there is hit from below) */

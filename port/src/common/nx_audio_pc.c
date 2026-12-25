@@ -177,7 +177,8 @@ static int parseBwav(NxAudio* a, const unsigned char* d, size_t size, char* why,
         if (c >= 2) {
             continue;
         }
-        if (mine != NX_CODEC_OTHER && !inside(a->size, at, codecBytes(mine, frames))) {
+        /* (every channel is played to the first one's length) */
+        if (mine != NX_CODEC_OTHER && (frames < a->info.length || !inside(a->size, at, codecBytes(mine, frames)))) {
             say(why, whySize, "its samples run past the end of the file");
             return 0;
         }
@@ -257,6 +258,16 @@ static int parseBfstm(NxAudio* a, const unsigned char* d, size_t size, char* why
     }
     if (a->lastStride == 0) {
         a->lastStride = a->blockSize;
+    }
+    /* the frames a block and the last one hold must fit their bytes, and the length the blocks: sampleAt goes by them */
+    if (a->info.length > (uint64_t)a->blockCount * a->blockSamples ||
+        (a->blockCount > 1 && codecBytes(a->info.codec, a->blockSamples) > a->blockSize) ||
+        (a->info.length > (uint64_t)(a->blockCount - 1) * a->blockSamples &&
+         codecBytes(a->info.codec, a->info.length - (uint64_t)(a->blockCount - 1) * a->blockSamples) >
+             a->lastStride) ||
+        (uint64_t)a->blockSize * (unsigned)chans > MAX_FILE) {
+        say(why, whySize, "its BFSTM stream info doesn't fit its blocks");
+        return 0;
     }
     a->blockStride = a->blockSize * (unsigned)chans;
     if (!inside(a->size, dataStart, (uint64_t)a->blockStride * (a->blockCount - 1) +
@@ -377,19 +388,16 @@ static int parseBfwav(NxAudio* a, const unsigned char* d, size_t size, char* why
 
 /* ---- Samples ---- */
 
-static short clamp16(int v) {
-    return (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
-}
 
 /* channel c's next sample at frame pos (DSP-ADPCM in order: the history carries over) */
 static short sampleAt(NxAudio* a, Chan* c, unsigned pos) {
     const unsigned b = pos / a->blockSamples;
     const unsigned i = pos % a->blockSamples;
-    const unsigned char* blk = c->base + (unsigned long)b * a->blockStride;
+    const unsigned char* blk = c->base + (size_t)b * a->blockStride;
     if (b + 1 == a->blockCount && a->lastStride != 0) {
         /* the last block: its channels a padded size apart, not a block apart */
         const ptrdiff_t chan = (c - a->ch);
-        blk = a->ch[0].base + (unsigned long)b * a->blockStride + (unsigned long)chan * a->lastStride;
+        blk = a->ch[0].base + (size_t)b * a->blockStride + (size_t)chan * a->lastStride;
     }
     switch (a->info.codec) {
     case NX_CODEC_PCM8:
@@ -403,13 +411,14 @@ static short sampleAt(NxAudio* a, Chan* c, unsigned pos) {
         const int idx = (f[0] >> 4) & 7;
         const unsigned char byte = f[1 + j / 2];
         int nib = (j & 1) ? (byte & 0xF) : (byte >> 4);
-        int v;
+        long long v; /* (a damaged file's coefficients can pass 32 bits before the shift) */
         if (nib >= 8) {
             nib -= 16;
         }
-        v = (nib * scale * 2048 + 1024 + c->coef[idx * 2] * c->h1 + c->coef[idx * 2 + 1] * c->h2) >> 11;
+        v = ((long long)nib * scale * 2048 + 1024 + (long long)c->coef[idx * 2] * c->h1 +
+             (long long)c->coef[idx * 2 + 1] * c->h2) >> 11;
         c->h2 = c->h1;
-        c->h1 = clamp16(v);
+        c->h1 = (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
         return c->h1;
     }
     }

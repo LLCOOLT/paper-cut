@@ -37,6 +37,7 @@
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_cmd.h"
+#include "evt/evt_mario.h"
 #include "evt/evt_msg.h"
 #include "evt/evt_npc.h"
 #include "evt/evt_story.h"
@@ -345,7 +346,10 @@ static EVT_BEGIN(dojo_talk)
     CALL(evt_npc_wait_battle_end)
     CALL(evt_npc_get_battle_result, LW(0))
     CALL(evt_pm64dj_end, LW(0), LW(2))
+    /* evt_npc_wait_battle_end turns Mario/partner control back on; lock it for the post-battle line. */
+    CALL(evt_mario_key_onoff, 0)
     CALL(evt_msg_print, 0, LW(2), 0, LW(13))
+    CALL(evt_mario_key_onoff, 1)
     RETURN
 EVT_END()
 
@@ -640,10 +644,10 @@ static const PortPgText kTexts[] = {
     {"pc_pm64dj_ask3", "The second round, then. I won't hold back this time. Ready?<o>", 1},
     {"pc_pm64dj_ask4", "The third and last round. Show me everything! Ready?<o>", 1},
     {"pc_pm64dj_ask5", "You hold my Diploma, Mario. Which round will it be?<o>", 1},
-    {"pc_pm64dj_rows", "Fight!|Not now", 2},
+    {"pc_pm64dj_rows", "Fight!|Not now", 4},
     /* (The Master's choice: his next round first, then those won, newest first) */
-    {"pc_pm64dj_rounds2", "Round 2|Round 1|Not now", 2},
-    {"pc_pm64dj_rounds3", "Round 3|Round 2|Round 1|Not now", 2},
+    {"pc_pm64dj_rounds2", "Round 2|Round 1|Not now", 4},
+    {"pc_pm64dj_rounds3", "Round 3|Round 2|Round 1|Not now", 4},
     /* (Chan's and Lee's rematches, in their own words) */
     {"pc_pm64dj_re0", "Back for a rematch? My shell spins faster than ever! Ready?<o>", 1},
     {"pc_pm64dj_re1", "A rematch? I've been practicing my disguises! Ready?<o>", 1},

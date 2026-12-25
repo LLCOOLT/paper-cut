@@ -41,6 +41,8 @@ void portPlayAsSetModelReady(int chr, int back, int ready);
  * drawn as their ghost, for Mario's animation mario: the model to load (NULL:
  * no pick), the animation in that model's pose (NULL: Mario's own model then,
  * as Luigi where he has no version), the size in Mario's place */
+/* model is Mario's own in the field: a_mario (and its outfits and back) or e_mario, his yawn, nap and gestures */
+int portPlayAsHeroModel(const char* model);
 const char* portPlayAsGhostModel(int chr, const char* mario);
 const char* portPlayAsGhostAnim(int chr, const char* mario, int pose);
 float portPlayAsScale(int chr);

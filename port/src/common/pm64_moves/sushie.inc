@@ -40,10 +40,13 @@ static EVT_BEGIN(sBellyFlopEvt)
     BEGIN_SIBLING_EVENT
         CALL(btlevtcmd_SetRotateOffset, BTL_UNIT_SELF, 0, 12, 0)
         SET_VALUE(LW(0), 0)
+        /* (36 a PM64 frame for 10: 18 a TTYD frame for 20. It once waited two frames a step: the turn took the whole
+           leap, and its last step, the 20 degrees she holds, came after the landing had set her upright: she stood
+           tipped over in every pose after) */
         LOOP(PM64_FRAMES(10))
             ADD(LW(0), 18)
             CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, 0, LW(0))
-            WAIT_FRAMES(PM64_FRAMES(1))
+            WAIT_FRAMES(1)
         END_LOOP
         CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, 0, 20)
     END_SIBLING_EVENT

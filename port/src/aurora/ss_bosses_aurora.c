@@ -78,13 +78,16 @@
  *     target A3_1 (hit at 104), gets back up A3_2. Segment Toss: A2_1, swings A2_2 (thrown at 56), A2_3. Pokey Quake:
  *     A2_1, A2_2's deepest bounce (32). Its body falls apart: D_1. The head: Head Bonk spins A1_2 into each hit;
  *     Spike Shower: hops and opens its flower crown A2_1, the petals fly A2_3 (36).
- *   Gooper Blooper (BGS_): Tentacle Slap: X_1, one tentacle swings down onto its target A_1A (86), lifts back A_1C.
- *     Ink Blast and Poison Ink: rears up with the ink A_8A, holds A_8B, spits A_8C (at 4; its recovery the rest of
- *     it). Body Slam: two tentacles crash down A_3A (85), back up A_3C. Tentacle Frenzy: tentacles up A_4A, a jab
+ *   Gooper Blooper (BGS_): Tentacle Slap: X_1, one tentacle arches over and its tip comes down on its target A_1A
+ *     (33; from there it only rears up and back, to 86), lifts back A_1C.
+ *     Ink Blast and Poison Ink: rears up with the ink A_8A, holds A_8B, spits A_8C (at 4; its recovery A_8C to
+ *     about its 80th frame, before its tentacles swing out again). Body Slam: two tentacles crash down A_3A
+ *     (85), back up A_3C. Tentacle Frenzy: tentacles up A_4A, a jab
  *     A_4B_a each throw (4).
  *   Petey Piranha (BPK_): Chomp: rears back X_1, runs R_1, the neck lunges A_3 (bite at 14). Goop Spit: X_1, A_3's
  *     lunge with its mouth open (8). Belly Flop: crouches and jumps A_1a, flies A_1b, falls and lands A_1c (landing
- *     at 18: it jumps itself). Rage: stomps on the spot A_1d. Leaf Storm: spins up A_4a, the tornado A_4b.
+ *     at 18: it jumps itself). Rage: stomps on the spot A_1d. Leaf Storm: spins up A_4a, the tornado A_4b, its leaves blown
+ *     over everyone from it (the hit as the first gets there).
  *   Mizzter Blizzard (SLM_: ten animations, no slam of his own): Snowball: the arm windmills with the snowball A_1
  *     (let go at 64). Snow Slam: shivers E_1, slides in, leans in X_1. Blizzard: E_1, blows with his mouth wide E_2.
  *     Fresh Snow: X_1. The cold gathered: E_1. Avalanche: A_1's windmill, the big one let go at 64.
@@ -96,8 +99,8 @@
  *     A_14C (14). Shell Guard: the car's canopy shuts A_9A. Shell Barrage: a lunge A_4 each hit (24). Junior Pound:
  *     ducks and rises A_6A, comes down A_6C (78: the car flies itself).
  *   Bowser (KPA_; giant: DKP_): Claw Swipe: A_4A, R_1, draws back A_4B, swipes A_4D (12). Fire Breath: inhales, head
- *     back A_1A (78), breathes with his mouth wide A_1B while the flames come out, A_1C. Shell Slam: into his shell,
- *     a jump and a spin A_3A (landing at 68: he jumps himself), out A_3C. Roar: X_1, A_1B's open mouth, A_1C. He
+ *     back A_1A (78), breathes with his mouth wide A_1B while the flames come out, A_1C. Shell Slam: into his shell
+ *     A_3A, up and down spinning in it A_3B (he jumps himself), out A_3C (bowser_shell). Roar: X_1, A_1B's open mouth, A_1C. He
  *     grows: X_1. Giant: Giant Stomp: crouches A_5A, leaps A_5C, A_5D, lands A_5E (10), A_5F, A_5G. Mega Fireball:
  *     head up A_1A, A_1B, lunges with his mouth wide A_1C (6), A_1E. Inferno: the same, the breath swept side to
  *     side A_1D while the flames come out.
@@ -121,8 +124,12 @@
  *
  * Tests: $TTYD_SSB_TEST=<0..7> puts Mario in Star Haven beside that boss once a game runs, its story point reached,
  * with the Stage kit of the chapter after its own ($TTYD_SSB_KIT=0: as the file is). */
+#include "port/open_world.h"
 #include "port/ss_bosses.h"
+#include "port/tlog_ledger.h"
+#include "port/haven_rivals.h"
 
+#include "port/boss_contact.h"
 #include "port/boss_looks.h"
 #include "port/boss_tells.h"
 #include "port/bossfx_check.h"
@@ -144,6 +151,7 @@
 #include "port/statesync.h"
 #include "port/sticker_star.h"
 #include "port/tattles_plus.h"
+#include "port/tattle_sisters.h" /* the Tattle Log's Sticker Star log: each boss's entry */
 #include "port/tr.h"
 #include "port/who_speaks.h"
 #include <dolphin/vi.h> /* VIGetRetraceCount */
@@ -172,6 +180,7 @@
 #include "evt/evt_cmd.h"
 #include "evt/evt_eff.h"
 #include "evt/evt_item.h"
+#include "evt/evt_mario.h"
 #include "evt/evt_msg.h"
 #include "evt/evt_npc.h"
 #include "evt/evt_story.h"
@@ -245,28 +254,28 @@ static const SsBoss kBoss[B_COUNT] = {
     /* (its game's own E_16KURIBO: the sixteen stacked into one big shiny Goomba, its big picture over them, as its
         fight shows it. It was a crowd of sixteen plain Goombas, fifteen standing behind the one in front: on the
         battle's stage a row of small Goombas along the floor, never the big one; bossfx sweep, 2026-12-01) */
-    {"Megasparkle Goomba", "ssb_goomba", "E_16KURIBO", "E_16KURIBO_CROWN", "e_kirakuribo", STORY_STG2_00_BOGGLY_WOODS,
+    {"Megasparkle Goomba", "ssb_goomba", "E_16KURIBO", "E_16KURIBO_CROWN", "e_kirakuribo", PORT_HAVEN_AFTER_CH1,
      {-140, -570, 90}, ITEM_MULTIBOUNCE, "STRM_BGM_BOSS_BATTLE_NORMAL", "STRM_BGM_BOSS_BATTLE_PINCH",
      UNIT_EPILOGUE_DOOPLISS_MARIO, 70, 15, 3, 10, 0, 1, 0, 0, 0, NULL, 1},
     {"Tower Power Pokey", "ssb_pokey", "e_dekasanbo_all", "e_dekasanbo_head", "e_sanbo_body",
-     STORY_STG3_00_WELCOME_TO_GLITZVILLE, {-230, -550, 90}, ITEM_SPIKE_SHIELD, "STRM_BGM_BOSS_BATTLE_2_NORMAL",
+     PORT_HAVEN_AFTER_CH2, {-230, -550, 90}, ITEM_SPIKE_SHIELD, "STRM_BGM_BOSS_BATTLE_2_NORMAL",
      "STRM_BGM_BOSS_BATTLE_2_PINCH", UNIT_EPILOGUE_FLURRIE, 75, 22, 4, 12, 0, 0, 56, COUNTER_ATTR_TOP_SPIKY},
-    {"Gooper Blooper", "ssb_blooper", "e_deka_gesso_re", NULL, NULL, STORY_STG4_00_WELCOME_TO_STAGE_4,
+    {"Gooper Blooper", "ssb_blooper", "e_deka_gesso_re", NULL, NULL, PORT_HAVEN_AFTER_CH3,
      {-280, -480, 90}, ITEM_FEELING_FINE, "STRM_BGM_BOSS_BATTLE_3_NORMAL1", NULL, UNIT_EPILOGUE_BOO, 80, 26, 4, 14,
      0, 0, 0, 0},
-    {"Petey Piranha", "ssb_petey", "e_boss_pakkun", NULL, NULL, STORY_STG5_00_LOGBOOK, {-10, -580, 90},
+    {"Petey Piranha", "ssb_petey", "e_boss_pakkun", NULL, NULL, PORT_HAVEN_AFTER_CH4, {-10, -580, 90},
      ITEM_HP_DRAIN_BADGE, "STRM_BGM_BOSS_BATTLE_5_NORMAL", "STRM_BGM_BOSS_BATTLE_5_PINCH",
      UNIT_EPILOGUE_ATOMIC_BOO, 85, 30, 5, 15, 1, 1, 0, 0},
-    {"Mizzter Blizzard", "ssb_blizzard", "e_slowman", NULL, "e_slowman_tama", STORY_STG6_00_START,
+    {"Mizzter Blizzard", "ssb_blizzard", "e_slowman", NULL, "e_slowman_tama", PORT_HAVEN_AFTER_CH5,
      {130, -490, 270}, ITEM_ICE_SMASH, "STRM_BGM_BOSS_BATTLE4_NORMAL", "STRM_BGM_BOSS_BATTLE4_PINCH",
      UNIT_EPILOGUE_MALE_TOAD, 85, 34, 5, 18, 1, 1, 0, 0},
-    {"Kamek", "ssb_kamek", "e_kamek_b", NULL, NULL, STORY_STG7_00_START, {-150, -480, 90}, ITEM_FLOWER_SAVER,
-     "STRM_BGM_MIDDLE_BOSS_BATTLE_NORMAL", "STRM_BGM_MIDDLE_BOSS_BATTLE_PINCH", UNIT_EPILOGUE_FEMALE_TOAD, 90, 40,
+    {"Kamek", "ssb_kamek", "e_kamek_b", NULL, NULL, PORT_HAVEN_AFTER_CH6, {-150, -480, 90}, ITEM_FLOWER_SAVER,
+     "STRM_BGM_KAMEK_BATTLE", "STRM_BGM_KAMEK_BATTLE_PINCH", UNIT_EPILOGUE_FEMALE_TOAD, 90, 40,
      6, 20, 1, 1, 0, 0},
-    {"Bowser Jr.", "ssb_jr", "e_koopa_Jr", NULL, NULL, STORY_STG8_00_START, {-70, -520, 90}, ITEM_POWER_PLUS,
+    {"Bowser Jr.", "ssb_jr", "e_koopa_Jr", NULL, NULL, PORT_HAVEN_AFTER_CH7, {-70, -520, 90}, ITEM_POWER_PLUS,
      "STRM_BGM_KOOPA_JR_BATTLE", "STRM_BGM_KOOPA_JR_BATTLE_PINCH", UNIT_UNUSED_ULTRA_BOB_OMB, 95, 45, 7, 24, 2, 2, 0,
      0},
-    {"Bowser", "ssb_bowser", "e_koopa", "e_dekakoopa01", "e_dekakoopa_tama01", STORY_STG9_00_EPILOGUE,
+    {"Bowser", "ssb_bowser", "e_koopa", "e_dekakoopa01", "e_dekakoopa_tama01", PORT_HAVEN_AFTER_CH8,
      {60, -530, 270}, ITEM_FIRE_DRIVE, "STRM_BGM_KOOPA_BATTLE", "STRM_BGM_KOOPA_BATTLE2", UNIT_UNUSED_TEST, 110, 55,
      8, 30, 2, 3, 0, 0},
 };
@@ -316,7 +325,24 @@ int portSsBossBeaten(int b) {
 }
 
 static int due(int b) {
-    return swByteGet(0) >= kBoss[b].story;
+    return portStoryReached(kBoss[b].story);
+}
+
+/* (port/include/port/haven_rivals.h) the next one still to come: the earliest story point not yet reached */
+const char* portSsBossNext(int* chapter) {
+    int b, next = -1;
+    for (b = 0; gp != NULL && b < B_COUNT; b++) {
+        if (!due(b) && (next < 0 || kBoss[b].story < kBoss[next].story)) {
+            next = b;
+        }
+    }
+    if (next < 0) {
+        return NULL;
+    }
+    if (chapter != NULL) {
+        *chapter = portHavenChapterOf(kBoss[next].story);
+    }
+    return kBoss[next].english;
 }
 
 static int bossOk(int b) {
@@ -340,6 +366,8 @@ typedef struct {
     char prefix[16];  /* its animations' own prefix ("BPK"), "" none */
     float bb[6];      /* its bounding box, drawn units */
     float scale;      /* drawn at (the fit) */
+    float depth;      /* its depth drawn at (stageDepth), 0 not worked out yet */
+    int depthFixed;   /* depthWatch has made it shallower once */
     int tried;
 } Model;
 
@@ -860,7 +888,7 @@ static void partFrom(BattleUnitKindPart* p, int num, const char* partName, const
     p->modelName = m->as;
     p->hitBaseOffset.y = hh * 0.5f;
     p->hitCursorBaseOffset.y = hh;
-    p->shadowSize = (s16)(ww < 120.0f ? ww : 120.0f);
+    p->shadowSize = (s16)portBossShadowSize(ww); /* (until it's drawn: evt_ssb_fit) */
     p->hitHeight = (s16)hh;
     p->baseAlpha = 255;
     p->defense = &sDef[def < 0 ? 0 : def > 3 ? 3 : def];
@@ -989,7 +1017,7 @@ static int lookOf(int move) {
         case M_SPIT: return BOSS_LOOK_INK;
         case M_FLOP: return BOSS_LOOK_QUAKE;
         case M_LEAF: return BOSS_LOOK_LEAVES;
-        case M_BLIZZ: return BOSS_LOOK_SNOW;
+        case M_BLIZZ: return BOSS_LOOK_ICE_BREATH; /* (he blows it, his mouth wide) */
         case M_AVALANCHE: return BOSS_LOOK_SNOW;
         case M_STORM: return BOSS_LOOK_SPELLS;
         case M_JFIRE: return BOSS_LOOK_FIRE;
@@ -999,7 +1027,8 @@ static int lookOf(int move) {
         case M_ROAR: return BOSS_LOOK_DARK_WAVE;
         case M_GSTOMP: return BOSS_LOOK_QUAKE;
         case M_FIREBALL: return BOSS_LOOK_FIRE;
-        case M_INFERNO: return BOSS_LOOK_FIRE_PILLAR;
+        case M_INFERNO: return BOSS_LOOK_FIRE; /* (fire pillars at their feet came from nowhere, unannounced: a
+                                                  playtest, 2026-12-21) */
         default: return BOSS_LOOK_NONE;
     }
 }
@@ -1309,6 +1338,51 @@ static void logPlayed(int b, int role, const char* name) {
     fflush(stdout);
 }
 
+/* tests (the move sweep): how far back, forward and up each move's model reaches as drawn (its joints' world places,
+ * boss_tells.h), logged as the next move starts: "[ssb] reach: <boss> <move>: z <back>..<front>, top <y>" (the stage's
+ * scenery behind it, stageFront) */
+static struct {
+    int move, boss;
+    float zMin, zMax, top, unitZ;
+} sReach = {-1, -1, 0.0f, 0.0f, 0.0f, 0.0f};
+
+static void reachLog(void) {
+    if (sReach.move >= 0 && bossOk(sReach.boss)) {
+        printf("[ssb] reach: %s %s: z %.0f..%.0f, top %.0f (its unit at z %.0f)\n", kBoss[sReach.boss].english,
+               kMoveName[sReach.move], sReach.zMin, sReach.zMax, sReach.top, sReach.unitZ);
+        fflush(stdout);
+    }
+    sReach.move = -1;
+}
+
+static void depthWatch(BattleUnit* u, int b, const float (*j)[3], int n);
+
+/* each frame of a move: its depth kept to the stage (depthWatch), and the sweep's reach log */
+static void reachTrack(BattleUnit* u, int b) {
+    static float j[TELLS_JOINTS][3];
+    const int move = sLookMove > M_NONE && sLookMove <= M_INFERNO ? sLookMove : M_NONE;
+    int i, n;
+    if (u == NULL || !bossOk(b)) {
+        return;
+    }
+    n = portBossJoints(u, j, TELLS_JOINTS);
+    depthWatch(u, b, (const float (*)[3])j, n);
+    if (!sweepOn()) {
+        return;
+    }
+    if (move != sReach.move || b != sReach.boss) {
+        reachLog();
+        sReach.move = move, sReach.boss = b;
+        sReach.zMin = 1e9f, sReach.zMax = -1e9f, sReach.top = -1e9f;
+    }
+    sReach.unitZ = u->position.z;
+    for (i = 0; i < n; i++) {
+        sReach.zMin = j[i][2] < sReach.zMin ? j[i][2] : sReach.zMin;
+        sReach.zMax = j[i][2] > sReach.zMax ? j[i][2] : sReach.zMax;
+        sReach.top = j[i][1] > sReach.top ? j[i][1] : sReach.top;
+    }
+}
+
 /* the step k of the role's chain on the boss's part 1 (an animation already on goes on, unless restart and k is 0);
  * its frames into userWork[1]. 0: no step k */
 static int playStep(EventEntry* event, int role, int k, int restart, int dflt) {
@@ -1345,6 +1419,7 @@ USER_FUNC(evt_ssb_play) {
             return EVT_RETURN_DONE;
         }
     }
+    reachTrack(selfUnit(event), bossOfUnit(selfUnit(event)));
     for (;;) {
         if (event->userWork[1] > 0) {
             event->userWork[1]--;
@@ -1366,12 +1441,26 @@ static BattleUnit* unitOfWord(EventEntry* event, EvtWord w) {
 
 /* the strike being played (evt_ssb_strike): read from its model's joints as drawn (boss_tells.h) */
 static BossStrike sStrike;
-static int sStrikeChainOver;
+static int sStrikeChainOver, sStrikeKey; /* (its chain over; its frames) */
 
 /* in: a role (R_STRIKE), 1 to start it over, the frames of a step with none given, the strike's kind
  * (BOSS_STRIKE_*); LW(3) its target. The role's chain played as evt_ssb_play's, done on the frame the model
  * touches the target (TTYD hits, and judges the guard, on the attacker's touch); a strike whose touch isn't read
  * by its chain's end gets 24 frames more, then is done there */
+/* a long swing whose wind-up reaches out and draws back first (Gooper Blooper's tentacles lifted, Bowser Jr.'s car
+ * leant back): read as a swing's end, the hit came 20 frames before the blow. Its touch is only what comes into
+ * its target's box */
+static int longSwing(const BattleWeapon* w) {
+    return w == &sTentacleSlap || w == &sShellSpin;
+}
+
+/* Tower Power Pokey's Spike Slam: his tower leans on them from its 81st frame, still upright, and comes down at 104:
+ * touched in its last frames only */
+#define SLAM_LAST 4
+static int stillUp(const BattleWeapon* w) {
+    return w == &sSpikeSlam && !sStrikeChainOver && sStrike.frames < sStrikeKey - SLAM_LAST;
+}
+
 USER_FUNC(evt_ssb_strike) {
     EvtWord* args = event->args;
     const int role = evtGetValue(event, args[0]);
@@ -1384,16 +1473,31 @@ USER_FUNC(evt_ssb_strike) {
         portBossTellsTrack(self);
         portBossStrikeBegin(&sStrike, self, target, evtGetValue(event, args[3]));
         portBossFxStrike(self, sStrike.kind);
+        {
+            const char* name;
+            int k, n, all = 0;
+            for (k = 0; bossOk(b) && chainStep(drawnModel(b, self->work[UW_DRAWN]), sRole[role], k,
+                                               evtGetValue(event, args[2]), &name, &n); k++) {
+                all += n > 0 ? n : 0;
+            }
+            sStrikeKey = all;
+            portBossFxKey(self, all); /* (its chain's frames: where its blow lands) */
+        }
         if (!playStep(event, role, 0, evtGetValue(event, args[1]), evtGetValue(event, args[2]))) {
             sStrikeChainOver = 1;
             event->userWork[1] = sStrike.kind == BOSS_STRIKE_AREA ? 2 : 24; /* (on everyone: its chain's end) */
         }
         return EVT_RETURN_BLOCK;
     }
-    if (portBossStrikeContact(&sStrike, self, target)) {
-        printf("[ssb] %s: %s touches on frame %d of its strike%s\n", bossOk(b) ? kBoss[b].english : "?",
+    reachTrack(self, b);
+    if (portBossStrikeContact(&sStrike, self, target)
+            ? !stillUp((const BattleWeapon*)evtGetValue(event, LW(9))) &&
+                  (!longSwing((const BattleWeapon*)evtGetValue(event, LW(9))) || sStrike.arrived >= 3)
+            : 0) {
+        printf("[ssb] %s: %s touches on frame %d of its strike%s (%d of its %d points in the box, %d come there)\n",
+               bossOk(b) ? kBoss[b].english : "?",
                kMoveName[sLookMove > M_NONE && sLookMove <= M_INFERNO ? sLookMove : M_NONE], sStrike.frames,
-               sStrikeChainOver ? " (past its chain)" : "");
+               sStrikeChainOver ? " (past its chain)" : "", sStrike.touching, sStrike.points, sStrike.arrived);
         fflush(stdout);
         return EVT_RETURN_DONE;
     }
@@ -1411,7 +1515,9 @@ USER_FUNC(evt_ssb_strike) {
         event->userWork[0]++;
         if (!playStep(event, role, (int)event->userWork[0], 0, evtGetValue(event, args[2]))) {
             sStrikeChainOver = 1;
-            event->userWork[1] = sStrike.kind == BOSS_STRIKE_AREA ? 2 : 24; /* (on everyone: its chain's end) */
+            /* (on everyone, or a lean that barely reached toward it (Mizzter Blizzard's Snow Slam: what moves is
+               his slide in, before it): its chain's end; else 24 frames more for its touch) */
+            event->userWork[1] = sStrike.kind == BOSS_STRIKE_AREA || sStrike.leadMax - sStrike.leadMin < 12.0f ? 2 : 24;
         }
     }
 }
@@ -1463,10 +1569,15 @@ USER_FUNC(evt_ssb_standoff) {
  * a stream: in the box 29 or 30 frames on) */
 USER_FUNC(evt_ssb_magic_wait) {
     const BattleUnit* target = unitOfWord(event, event->args[0]);
+    const int look = lookOf(sLookMove);
     if (isFirstCall) {
         event->userWork[0] = 0;
     }
     event->userWork[0] = (EvtWord)((int)event->userWork[0] + 1);
+    if (look == BOSS_LOOK_INK || look == BOSS_LOOK_FIRE) {
+        /* (a spit from its mouth: as it gets there) */
+        return (int)event->userWork[0] >= portBossLookReach(look) ? EVT_RETURN_DONE : EVT_RETURN_BLOCK;
+    }
     return (int)event->userWork[0] >= 28 || ((int)event->userWork[0] >= 12 && portBossMagicIn(target))
                ? EVT_RETURN_DONE
                : EVT_RETURN_BLOCK;
@@ -1545,8 +1656,17 @@ USER_FUNC(evt_ssb_look_land) {
 
 USER_FUNC(evt_ssb_look_wait) {
     (void)isFirstCall;
-    evtSetValue(event, event->args[0], portBossLookArrival(lookOf(sLookMove)));
+    evtSetValue(event, event->args[0], portBossLookReach(lookOf(sLookMove)));
     return EVT_RETURN_DONE;
+}
+
+/* done once an attack on everyone's look has reached them (boss_looks.h portBossLookIn) */
+USER_FUNC(evt_ssb_look_in) {
+    if (isFirstCall) {
+        event->userWork[0] = 0;
+    }
+    event->userWork[0] = (EvtWord)((int)event->userWork[0] + 1);
+    return portBossLookIn(lookOf(sLookMove), (int)event->userWork[0]) ? EVT_RETURN_DONE : EVT_RETURN_BLOCK;
 }
 
 /* out: 1 if its second form's model is there (else it stays as it is) */
@@ -1576,6 +1696,15 @@ USER_FUNC(evt_ssb_form_parts) {
     event->args = args;
     r = btlevtcmd_ReplaceParts(event, isFirstCall);
     event->args = was;
+    {
+        /* (what btlevtcmd_ReplaceParts leaves as they were) */
+        BattleUnitPart* const part = BattleGetUnitPartsPtr(BattleTransID(event, BTL_UNIT_SELF), 1);
+        if (part != NULL && part->kindPartParams != NULL) {
+            part->shadowSize = part->kindPartParams->shadowSize;
+            part->hitHeight = part->kindPartParams->hitHeight;
+            part->hitCursorBaseOffset = part->kindPartParams->hitCursorBaseOffset;
+        }
+    }
     return r;
 }
 
@@ -1601,6 +1730,23 @@ USER_FUNC(evt_ssb_lift) {
         }
     }
     evtSetValue(event, event->args[0], evtGetValue(event, event->args[0]) + (int)lift);
+    return EVT_RETURN_DONE;
+}
+
+/* in/out: where a throw starts: what it spits (Bowser's Mega Fireball) out of its mouth, as drawn */
+USER_FUNC(evt_ssb_mouth) {
+    EvtWord* args = event->args;
+    BattleUnit* u = selfUnit(event);
+    float m[3];
+    (void)isFirstCall;
+    if (sLookMove == M_FIREBALL && portBossMouth(u, m)) {
+        evtSetValue(event, args[0], (EvtWord)(int)m[0]);
+        evtSetValue(event, args[1], (EvtWord)(int)m[1]);
+        evtSetValue(event, args[2], (EvtWord)(int)m[2]);
+        printf("[ssb] %s: spat from its mouth, %.0f ahead, %.0f up\n", kBoss[bossOfUnit(u)].english,
+               fabsf(m[0] - u->position.x), m[1] - u->position.y);
+        fflush(stdout);
+    }
     return EVT_RETURN_DONE;
 }
 
@@ -1644,6 +1790,78 @@ static void crowdDisp(BattleUnitPart* part, s32 after) {
     }
 }
 
+/* Its depth on the stage. Rogueport's underground stage (stg_00_1) has its scenery close behind the fighters: rocks
+ * at z -17 and -30 at either side, the rubble wall at -50 and the town's skyline behind it (tik's btlobject data). A
+ * model reaching further back or forward in its animations than DEPTH_ROOM went through them: a playtest
+ * (2026-12-20), Gooper Blooper's tentacles, 212 behind it and 188 in front ("some animations clip through the
+ * room's background scenery"). Such a model is drawn shallower, its depth alone (never its height or width: what's
+ * seen from the battle's camera, its silhouette and every animation, stays as its own game's), so the most it
+ * reaches over all its animations (portSsModelReach, every 4 frames) is DEPTH_ROOM. A paper-thin fight, as TTYD's
+ * own bosses are. Worked out once a run (the model read whole), logged "[ssb] <boss>: reaches z ...". */
+#define DEPTH_ROOM 24.0f
+
+static float stageDepth(int b, int which, Model* m) {
+    if (m->depth <= 0.0f) {
+        float bb[6];
+        char* list = (char*)malloc((size_t)(m->count > 0 ? m->count : 1) * ANIM_NAME + 1);
+        const char* file = modelFile(b, which);
+        size_t used = 0;
+        int i, n = -1;
+        m->depth = 1.0f;
+        if (list != NULL && file != NULL && m->count > 0) {
+            list[0] = '\0';
+            for (i = 0; i < m->count; i++) {
+                const char* a = m->names + (size_t)i * ANIM_NAME;
+                const size_t len = strlen(a);
+                if (used > 0) {
+                    list[used++] = ',';
+                }
+                memcpy(list + used, a, len + 1);
+                used += len;
+            }
+            n = portSsModelReach(file, list, 4.0f, bb);
+        }
+        free(list);
+        if (n > 0) {
+            const float k = PORT_SS_MODEL_SCALE * m->scale;
+            const float back = -bb[2] * k, front = bb[5] * k, reach = back > front ? back : front;
+            if (reach > DEPTH_ROOM) {
+                m->depth = DEPTH_ROOM / reach;
+            }
+            printf("[ssb] %s: reaches z %.0f..%.0f over its animations (%d poses): its depth drawn at %.2f\n",
+                   kBoss[b].english, -back, front, n, m->depth);
+            fflush(stdout);
+        }
+    }
+    return m->depth;
+}
+
+/* As it's drawn: a pose reaching past DEPTH_ROOM all the same (Gooper Blooper's Body Slam, 42 behind it at the depth
+ * worked out from its animations) drawn shallower still from that frame on, and for the rest of the run (the model's
+ * depth kept). Once a run, and never below half the depth worked out: some of what's read as drawn doesn't take the
+ * unit's depth (made shallower again and again, Tower Power Pokey's still read 28 behind it, at a quarter) */
+static void depthWatch(BattleUnit* u, int b, const float (*j)[3], int n) {
+    Model* m = (Model*)drawnModel(b, u->work[UW_DRAWN]);
+    const float turn = (u->rotation.y + u->baseRotation.y + u->rotationOffset.y) * 3.14159265f / 180.0f;
+    float r = 0.0f;
+    int i;
+    if (fabsf(sinf(turn)) > 0.17f || m->depthFixed) {
+        return; /* (its unit turned toward the camera: its depth isn't what reaches back then) */
+    }
+    for (i = 0; i < n; i++) {
+        const float d = fabsf(j[i][2] - u->position.z);
+        r = d > r ? d : r;
+    }
+    if (r > DEPTH_ROOM + 3.0f && u->baseScale.z > 0.0f && m->depth > 0.0f && !m->depthFixed) {
+        const float k = DEPTH_ROOM / r > 0.5f ? DEPTH_ROOM / r : 0.5f;
+        m->depthFixed = 1;
+        m->depth *= k;
+        BtlUnit_SetBaseScale(u, u->baseScale.x, u->baseScale.y, u->baseScale.z * k);
+        printf("[ssb] %s: reached z %.0f as drawn: its depth drawn at %.2f\n", kBoss[b].english, r, m->depth);
+        fflush(stdout);
+    }
+}
+
 /* in: the form drawn (0 its first, 1 its second, its part just replaced): its size and its thrown thing's */
 USER_FUNC(evt_ssb_setup) {
     const int form = evtGetValue(event, event->args[0]);
@@ -1651,9 +1869,10 @@ USER_FUNC(evt_ssb_setup) {
     const int b = bossOfUnit(u);
     (void)isFirstCall;
     if (bossOk(b)) {
-        const Model* m = drawnModel(b, form);
+        Model* m = (Model*)drawnModel(b, form);
+        const int which = m == &sModel[b][MD_FORM] ? MD_FORM : MD_MAIN;
         u->work[UW_DRAWN] = form && hasModel(b, MD_FORM);
-        BtlUnit_SetBaseScale(u, m->scale, m->scale, m->scale);
+        BtlUnit_SetBaseScale(u, m->scale, m->scale, m->scale * stageDepth(b, which, m));
         if (hasModel(b, MD_PROP)) {
             BattleUnitPart* p = BtlUnit_GetPartsPtr(u, 2);
             const float s = sModel[b][MD_PROP].scale;
@@ -1887,6 +2106,7 @@ static EVT_BEGIN(ssb_throw)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_FaceDirectionAdd, BTL_UNIT_SELF, LW(0), 12)
     CALL(evt_ssb_lift, LW(1))
+    CALL(evt_ssb_mouth, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_SetPartsPos, BTL_UNIT_SELF, 2, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_AnimeChangePoseFromTable, BTL_UNIT_SELF, 2)
     CALL(btlevtcmd_OffPartsAttribute, BTL_UNIT_SELF, 2, PART_ATTR_HIDDEN)
@@ -2027,7 +2247,7 @@ static EVT_BEGIN(ssb_area)
     CALL(evt_ssb_ph, 1, 6)
     CALL(evt_ssb_look_wait, LW(0))
     IF_INT_GREATER(LW(0), 4)
-        WAIT_FRAMES(LW(0))
+        CALL(evt_ssb_look_in)
     END_IF
     /* (the stage shaken as it lands on them: what falls, at its arrival) */
     IF_INT_EQUAL(LW(11), 1)
@@ -2247,10 +2467,13 @@ MOVE_AREA(pokey_shower, sSpikeShower, "A2_1@40", "A2_3@36", "", S_CHARGE, 0, 0, 
 
 /* ---- Gooper Blooper (BGS_*) ---- */
 
-MOVE_MELEE(blooper_slap, sTentacleSlap, "X_1@20", "S_1", "A_1A@86", "A_1C@90", S_GESSO, 0, S_HIT)
-MOVE_TOSS(blooper_ink, sInkBlast, "A_8A@90>A_8B@20", "A_8C@4", "A_8C@100", S_GESSO_INK, 1, 1, 0, S_HIT)
+MOVE_MELEE(blooper_slap, sTentacleSlap, "X_1@20", "S_1", "A_1A@34", "A_1C@90", S_GESSO, 0, S_HIT)
+/* (the ink spat, its recovery A_8C on to about its 80th frame, the tentacles settled on the floor: past there A_8C
+   swings them out over the stage again, a second attack after the hit that had already landed: a playtest,
+   2026-12-20, "the hit lands, then the attack animation plays") */
+MOVE_TOSS(blooper_ink, sInkBlast, "A_8A@90>A_8B@20", "A_8C@4", "A_8C@40", S_GESSO_INK, 1, 1, 0, S_HIT)
 MOVE_AREA(blooper_body, sBodySlam, "A_3A@40", "A_3A@45", "A_3C@120", S_JUMP, 1, 0, "SFX_ENM_WAN_LANDING1")
-MOVE_AREA(blooper_poison, sPoisonInk, "A_8A@90>A_8B@20", "A_8C@4", "A_8C@100", S_GESSO_INK, 0, 2, S_HIT)
+MOVE_AREA(blooper_poison, sPoisonInk, "A_8A@90>A_8B@20", "A_8C@4", "A_8C@40", S_GESSO_INK, 0, 2, S_HIT)
 MOVE_TOSS(blooper_frenzy, sFrenzy, "A_4A@60", "A_4B_a@4", "", S_GESSO, 1, 3, 0, S_HIT)
 
 /* ---- Petey Piranha (BPK_*) ---- */
@@ -2320,7 +2543,90 @@ MOVE_QUAKE(jr_pound, sJrPound, "A_6A@96", "A_6C@78", "", 0, S_JUMP, S_HIT)
 
 MOVE_MELEE(bowser_claw, sClaw, "A_4A@20", "R_1|W_1", "A_4B@14>A_4D@12", "A_4D@14", S_KOOPA_BITE, 0, S_HIT)
 MOVE_AREA(bowser_breath, sFireBreath, "A_1A@78", "A_1B@0", "A_1C@40", S_KOOPA_FIRE, 0, 1, S_FIRE)
-MOVE_QUAKE(bowser_shell, sShellSlam, "", "A_3A@68", "A_3C@74", 0, S_KOOPA_JUMP, S_HIT)
+/* Shell Slam: into his shell, up in it, and down on the stage: everyone on the ground. Played whole, A_3A and A_3C
+ * fold him from a square sheet of paper, the shell printed on it: on his way in and out he stood there as a flat dark
+ * green box, and the hit came while he was still folding. Both turn edge-on (Bowser at A_3A's 5th frame and A_3C's
+ * 58th, his finished shell at A_3A's 51st), so he turns from one straight into the other */
+#define SHELL_IN 0
+#define SHELL_OUT 1
+USER_FUNC(evt_ssb_shell) {
+    static const struct {
+        const char* pose;
+        int from, to;
+    } kStep[2][4] = {
+        {{"KPA_A_3A", 0, 5}, {"KPA_A_3A", 51, 62}, {NULL, 0, 0}, {NULL, 0, 0}},
+        {{"KPA_A_3C", 0, 26}, {"KPA_A_3A", 60, 51}, {"KPA_A_3C", 58, 88}, {NULL, 0, 0}},
+    };
+    const int way = evtGetValue(event, event->args[0]) == SHELL_OUT;
+    BattleUnitPart* part = BattleGetUnitPartsPtr(BattleTransID(event, BTL_UNIT_SELF), 1);
+    int k, f;
+    if (isFirstCall) {
+        event->userWork[0] = 0; /* (the step) */
+        event->userWork[1] = 0; /* (its frame) */
+    }
+    k = (int)event->userWork[0];
+    f = (int)event->userWork[1];
+    if (part == NULL || kStep[way][k].pose == NULL) {
+        return EVT_RETURN_DONE;
+    }
+    if (f == 0 && strcmp(part->poseName, kStep[way][k].pose) != 0) {
+        /* (on at once: left to the battle's own frame, it started again from 0 after the time set below) */
+        BtlUnit_SetAnim(part, kStep[way][k].pose);
+        part->animFlags &= ~PART_ANIM_CHANGE;
+        animPoseSetAnim(part->poseId, kStep[way][k].pose, TRUE);
+        logPlayed(B_BOWSER, way ? R_RECOVER : R_WIND, kStep[way][k].pose);
+    }
+    {
+        const int back = kStep[way][k].to < kStep[way][k].from;
+        const int frames = back ? kStep[way][k].from - kStep[way][k].to : kStep[way][k].to - kStep[way][k].from;
+        animPoseSetLocalTime(part->poseId, (float)(kStep[way][k].from + (back ? -f : f)));
+        reachTrack(selfUnit(event), B_BOWSER);
+        if (f >= frames) {
+            event->userWork[0] = (EvtWord)(k + 1);
+            event->userWork[1] = 0;
+        } else {
+            event->userWork[1] = (EvtWord)(f + 1);
+        }
+    }
+    return EVT_RETURN_BLOCK;
+}
+
+static EVT_BEGIN(bowser_shell)
+    POSES("", "", "A_3B", "")
+    SET_VALUE(LW(9), PTR(&sShellSlam))
+    SET_VALUE(LW(7), PTR(S_HIT))
+    CALL_CHILD(ssb_target_all)
+    IF_INT_EQUAL(LW(3), -1)
+        RETURN
+    END_IF
+    SET_VALUE(LW(12), 2) /* (the stage with room for the leap) */
+    CALL_CHILD(ssb_declare_all)
+    CALL(evt_ssb_ph, 0, 14)
+    CALL(evt_ssb_shell, SHELL_IN)
+    /* (his shell's spikes out, spinning, up and down with him) */
+    CALL(evt_ssb_pose_first, R_STRIKE)
+    WAIT_FRAMES(12)
+    CALL(evt_ssb_sfx, STRING(S_KOOPA_JUMP))
+    CALL(evt_ssb_fx_strike, BOSS_STRIKE_LAND)
+    /* (up as high as the stage shows him: 50 frames took him out of it for most of them) */
+    CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 30, FLOAT(0.0f), FLOAT(0.8f))
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 26, -1)
+    CALL(evt_ssb_ph, 1, 1)
+    CALL(evt_ssb_look, -1, 0)
+    CALL(evt_ssb_sfx, STRING("SFX_ENM_WAN_LANDING1"))
+    CALL(evt_btl_camera_shake_h, 0, 8, 0, 30, 0)
+    /* (its dust ahead of him: at his own depth it cut through the shell in stripes) */
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    ADD(LW(2), 25)
+    CALL(evt_eff, 0, STRING("kemuri_test"), 4, LW(0), LW(1), LW(2), FLOAT(1.5f), 0, 0, 0, 0, 0, 0, 0)
+    SET_VALUE(LW(6), 0)
+    CALL_CHILD(ssb_hit_all)
+    WAIT_FRAMES(14)
+    CALL(evt_ssb_shell, SHELL_OUT)
+    CALL_CHILD(ssb_idle)
+    RETURN
+EVT_END()
 MOVE_AREA(bowser_roar, sRoar, "X_1@60", "A_1B@0", "A_1C@40", S_KOOPA_ROAR, 1, 0, S_HIT)
 MOVE_FORM(bowser_giant, "X_1@60")
 MOVE_QUAKE(bowser_gstomp, sGiantStomp, "A_5A@40", "A_5C@30>A_5D@20>A_5E@10", "A_5F@20>A_5G@20", 0, S_KOOPA_JUMP, S_HIT)
@@ -2475,8 +2781,90 @@ ATTACK(ssb_attack_6, B_JR)
 ATTACK(ssb_attack_7, B_BOWSER)
 #undef ATTACK
 
+static signed char sFitted[B_COUNT]; /* the form fitted (+1), 0 none yet (kindMake clears it) */
+
+/* touched by hand (port/include/port/boss_contact.h portBossOutlineByHand), its first form's and its second's; 0: as
+ * its outline has it. Megasparkle Goomba is one picture, its corners empty; Gooper Blooper's tentacles arch over the
+ * whole stage: its mantle; Tower Power Pokey's crown is over the top of the screen: the side of its head's neck */
+static const struct {
+    float x, y, halfWidth;
+} kSpot[B_COUNT][2] = {
+    [B_GOOMBA] = {{38.0f, 88.0f, 0.0f}, {38.0f, 88.0f, 0.0f}},
+    [B_BLOOPER] = {{42.0f, 100.0f, 58.0f}, {42.0f, 100.0f, 58.0f}},
+    [B_POKEY] = {{22.0f, 118.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
+};
+
+/* where what each breathes, spits or throws comes from: its model's own joint there (the makers' effect locators
+ * where they have them), its first form's and its second's; NULL: about its face */
+static const char* const kMouth[B_COUNT][2] = {
+    [B_BLOOPER] = {"effect_lct", "effect_lct"}, [B_PETEY] = {"SitaBero", "SitaBero"},
+    [B_BLIZZARD] = {"mouth", "mouth"},          [B_JR] = {"bom_lct", "bom_lct"},
+    [B_BOWSER] = {"effect_lct", "lct_bress"},
+};
+
+static PortBossOutline sOutline;     /* the boss's as it stands, its hits read against it (tests) */
+
+/* once each form stands drawn (its wait): where it's touched (port/include/port/boss_contact.h) at the front of
+ * what's drawn, near its top there, and its shadow the size of what's drawn, as Super Paper Mario's bosses' */
+USER_FUNC(evt_ssb_fit) {
+    static const int kParts[] = {1, 0};
+    BattleUnit* u = selfUnit(event);
+    const int b = bossOfUnit(u);
+    BattleUnitPart* part;
+    const PortBossOutline* o = &sOutline;
+    int form;
+    if (!bossOk(b) || u->parts == NULL) {
+        return EVT_RETURN_DONE;
+    }
+    form = (int)u->work[UW_DRAWN];
+    if (sFitted[b] == form + 1) {
+        return EVT_RETURN_DONE;
+    }
+    if (isFirstCall) {
+        portBossMouthName(u, kMouth[b][form ? 1 : 0]);
+        portBossOutlineRead(u, kParts, &sOutline);
+        event->userWork[0] = 0;
+        return EVT_RETURN_BLOCK;
+    }
+    event->userWork[0] = (EvtWord)((int)event->userWork[0] + 1);
+    if ((int)event->userWork[0] < 3 ||
+        (!portBossOutlineRead(u, kParts, &sOutline) && (int)event->userWork[0] < 60)) {
+        return EVT_RETURN_BLOCK; /* (its stand drawn a few frames first) */
+    }
+    sFitted[b] = (signed char)(form + 1);
+    part = BtlUnit_GetPartsPtr(u, 1);
+    if (part == NULL || o->n == 0) {
+        printf("[ssb] %s: no outline read: its spot kept\n", kBoss[b].english);
+        fflush(stdout);
+        return EVT_RETURN_DONE;
+    }
+    if (kSpot[b][form ? 1 : 0].y > 0.0f) {
+        portBossOutlineByHand(&sOutline, kSpot[b][form ? 1 : 0].x, kSpot[b][form ? 1 : 0].y,
+                              kSpot[b][form ? 1 : 0].halfWidth);
+    }
+    portBossContactSet(u, part, o);
+    printf("[ssb] %s%s: touched %.0f ahead of its middle, %.0f up (drawn %.0f ahead, %.0f behind, %.0f tall, %.0f "
+           "ahead near the floor)\n",
+           kBoss[b].english, form ? " (second form)" : "", o->hitX, o->hitY, o->front, -o->back, o->top, o->low);
+    portBossContactShadow(kBoss[b].english, part, o->front - o->back);
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+
+/* BattleCheckDamage, before (tests, $TTYD_BOSS_CONTACT): where what hits it stands */
+static int contactPre(s32* r, BattleUnit** attacker, BattleUnit** target, BattleUnitPart** part, BattleWeapon** weapon,
+                      s32* flags) {
+    const BattleUnit *a = *attacker, *t = *target;
+    (void)r, (void)flags;
+    if (a != NULL && t != NULL && *weapon != NULL && *part != NULL && a->alliance == 0 && bossOfUnit(t) >= 0) {
+        portBossContactHit(kBoss[bossOfUnit(t)].english, &sOutline, a, t, *part, *weapon);
+    }
+    return 0;
+}
+
 static EVT_BEGIN(ssb_wait)
     CALL(btlevtcmd_AnimeChangePoseFromTable, BTL_UNIT_SELF, 1)
+    CALL(evt_ssb_fit)
     RETURN
 EVT_END()
 
@@ -2543,6 +2931,8 @@ static void kindMake(int b) {
     const Model* m = &sModel[b][MD_MAIN];
     const float h0 = (m->bb[4] - m->bb[1]) * m->scale, w0 = (m->bb[3] - m->bb[0]) * m->scale;
     const float h = h0 < 20.0f ? 20.0f : h0 > 130.0f ? 130.0f : h0, w = w0 < 24.0f ? 24.0f : w0 > 110.0f ? 110.0f : w0;
+    sFitted[b] = 0; /* (fitted again to what's drawn: evt_ssb_fit) */
+    sOutline.n = 0;
     fillPoses(sPoses[b][0], m);
     partFrom(&sParts[b][0], 1, kName[b], m, b, kBoss[b].def, sPoses[b][0]);
     if (keepsFirst(b)) {
@@ -2720,6 +3110,29 @@ int portSsBossTattleCardIs(int kind) {
     return sTattleType >= 0 && kind == sTattleType;
 }
 
+/* the box its card's picture frames: the model as it stands (the file's own box is its rest pose's: Gooper Blooper's
+   tentacles lie far from how it stands, its picture small at the top of its frame). 1: bb filled */
+int portSsBossTattleBounds(int kind, float bb[6]) {
+    const Model* m;
+    int i;
+    if (sTattleType < 0 || kind != sTattleType || sFighting < 0 || !bossOk(sFighting)) {
+        return 0;
+    }
+    m = &sModel[sFighting][MD_MAIN];
+    if (m->bb[4] <= m->bb[1] || m->bb[3] <= m->bb[0]) {
+        return 0;
+    }
+    for (i = 0; i < 6; i++) {
+        bb[i] = m->bb[i];
+    }
+    return 1;
+}
+
+/* Defeat counts (port/include/port/tlog_ledger.h): the log entry's key of the fight on now (NULL none) */
+const char* portSsBossFightKey(void) {
+    return sFighting >= 0 && bossOk(sFighting) ? kBoss[sFighting].key : NULL;
+}
+
 /* in: the boss, the result (1 won); out: 1 its first win on this file (its badge given) */
 USER_FUNC(evt_ssb_end) {
     EvtWord* args = event->args;
@@ -2727,12 +3140,14 @@ USER_FUNC(evt_ssb_end) {
     const int result = evtGetValue(event, args[1]);
     int first = 0;
     (void)isFirstCall;
+    reachLog();
     sFighting = -1;
     tattleGiveBack();
     portSsMusicOverride(NULL, 0);
     if (bossOk(b) && result == 1) {
         first = !beaten(b);
         swByteSet(PORT_GSW_SS_BOSSES_FIRST, swByteGet(PORT_GSW_SS_BOSSES_FIRST) | (1 << b));
+        portTlogCountKey("xb:", kBoss[b].key); /* its Tattle Log page's count (port/include/port/tlog_ledger.h) */
     }
     printf("[ssb] %s: %s%s (battle result %d)\n", bossOk(b) ? kBoss[b].english : "?",
            result == 1 ? "won" : result == 3 ? "lost" : "left", first ? ", the first win: its badge" : "", result);
@@ -2824,6 +3239,8 @@ static EVT_BEGIN(ssb_talk_common)
     CALL(evt_npc_get_battle_result, LW(0))
     CALL(evt_ssb_end, LW(14), LW(0), LW(1))
     IF_INT_EQUAL(LW(0), 1)
+        /* evt_npc_wait_battle_end turns Mario/partner control back on; lock it for the win line and item get. */
+        CALL(evt_mario_key_onoff, 0)
         CALL(evt_msg_print, 0, LW(12), 0, LW(13))
         IF_INT_EQUAL(LW(1), 1)
             CALL(evt_ssb_reward, LW(14), LW(5), LW(6), LW(7), LW(8))
@@ -2834,6 +3251,7 @@ static EVT_BEGIN(ssb_talk_common)
             CALL(evt_item_flag_on, LW(9), ITEM_FLAG_NO_TOUCH)
             CALL(evt_item_get_item, LW(9))
         END_IF
+        CALL(evt_mario_key_onoff, 1)
     END_IF
     RETURN
 EVT_END()
@@ -3557,9 +3975,11 @@ static const char* textOf(const char* tag) {
 static int ssbDamagePre(s32* unitId, BattleUnit** target, BattleUnitPart** part, s32* damage, s32* fpDamage,
                         u32* result, u32* pattern, s32* flag) {
     BattleUnit* t = *target;
+    const char* hold = getenv("TTYD_SSB_HOLD"); /* (held at this percent for good: every attack played on it) */
     (void)unitId, (void)part, (void)fpDamage, (void)result, (void)pattern, (void)flag;
-    if (t != NULL && *damage > 0 && sweepHold(bossOfUnit(t))) {
-        const int floor = t->maxHp * 6 / 10 > 1 ? t->maxHp * 6 / 10 : 1;
+    if (t != NULL && *damage > 0 && bossOfUnit(t) >= 0 && (hold != NULL || sweepHold(bossOfUnit(t)))) {
+        const int share = hold != NULL ? atoi(hold) : 60;
+        const int floor = t->maxHp * share / 100 > 1 ? t->maxHp * share / 100 : 1;
         *damage = t->currentHp - *damage >= floor ? *damage : t->currentHp > floor ? t->currentHp - floor : 0;
     }
     return 0;
@@ -3575,7 +3995,64 @@ void portSsBossesInit(void) {
     }
     portModHostAddHook(1, kSlot_marioStMain, (void*)frameHook);
     portModHostAddHook(0, kSlot_marioStMain, (void*)preHook);
-    if (sweepOn()) {
+    if (sweepOn() || getenv("TTYD_SSB_HOLD") != NULL) {
         portModHostAddHook(0, kSlot_BattleDamageDirect, (void*)ssbDamagePre);
     }
+    if (portBossContactOn()) {
+        portModHostAddHook(0, kSlot_BattleCheckDamage, (void*)contactPre);
+    }
+}
+
+/* --- the Tattle Log's Sticker Star log (port/include/port/tattle_sisters.h) --- */
+
+int portSsBossLogCount(void) {
+    return B_COUNT;
+}
+
+int portSsBossLogInfo(int b, int make, PortSisterBoss* out) {
+    const Model* m;
+    if (out == NULL || !bossOk(b)) {
+        return 0;
+    }
+    memset(out, 0, sizeof(*out));
+    out->english = kBoss[b].english;
+    out->key = kBoss[b].key;
+    out->tattle = textOf(kTattle[b]);
+    out->hp = kBoss[b].hp;
+    out->story = kBoss[b].story;
+    out->due = gp != NULL && due(b);
+    out->beaten = gp != NULL && beaten(b);
+    out->model = "";
+    out->anim = "";
+    if (make && portSsOn()) {
+        modelRead(b, MD_MAIN);
+    }
+    m = &sModel[b][MD_MAIN];
+    if (m->as[0] != '\0') {
+        out->model = m->as;
+        out->anim = standOf(m);
+        memcpy(out->bb, m->bb, sizeof(out->bb));
+        if (b == B_GOOMBA) {
+            /* (review F11: standing, the stack shows only its big picture, one Goomba as plain as any. Its page
+               plays what makes it the boss, in its own clips: the big Goomba, the sixteen flipping round to show
+               themselves (F_1), stacked so a while, and back (F_2)) */
+            static const char* const kShow[PORT_SISTER_SHOW] = {"S_1", "F_1", "S_2", "F_2"};
+            static const short kFrames[PORT_SISTER_SHOW] = {150, 0, 150, 0};
+            int k, n = 0;
+            for (k = 0; k < PORT_SISTER_SHOW; k++) {
+                const char* name = pickOne(m, kShow[k]);
+                if (name == NULL) {
+                    n = 0; /* (all of them or none: the stand alone) */
+                    break;
+                }
+                out->show[n] = name;
+                out->showFrames[n] = kFrames[k];
+                n++;
+            }
+            if (n == 0) {
+                memset(out->show, 0, sizeof(out->show));
+            }
+        }
+    }
+    return 1;
 }

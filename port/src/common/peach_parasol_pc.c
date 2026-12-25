@@ -15,6 +15,7 @@
  * for the rest of that jump, so she drops as Mario does and lands into the Spring Jump. The Spin Jump
  * (A pressed again after the top) is untouched: its press starts the spin's own motion. */
 #include "port/luigi.h"
+#include "port/mario_lead.h"
 #include "port/rules.h"
 
 #include "driver/animdrv.h"
@@ -31,7 +32,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define FLOAT_FRAMES 105  /* the most it lasts after the peak: 1.75 s */
+/* Peach's moves: she is the pick (online, a guest's own Mario moves as the host's does, whoever is drawn) */
+static int herMoves(void) {
+    return portMarioLeadMoves(PORT_MARIO_LEAD_PARASOL, portPlayAs() == PORT_PLAY_AS_PEACH);
+}
+
+#define FLOAT_FRAMES PORT_PARASOL_FRAMES  /* the most it lasts after the peak: 1.75 s */
 #define FLOAT_SINK 1.0f   /* units a frame down while open (a fall reaches 18) */
 #define FLOAT_BRAKE 0.25f /* opened while falling faster: the share of the way to FLOAT_SINK a frame */
 #define FLOAT_DRIFT 0.75f /* the most she moves sideways, in her walking speeds (or her move as it opened) */
@@ -143,7 +149,7 @@ static void spinRead(const MarioWork* m) {
 }
 
 static int floating(const MarioWork* m) {
-    if (portPlayAs() != PORT_PLAY_AS_PEACH || m == NULL || m->characterId != 0) {
+    if (!herMoves() || m == NULL || m->characterId != 0) {
         return 0;
     }
     if (m->currMotionId != MARIO_MOTION_FALL || !(m->flags & MARIO_FLAG_IS_FALLING) ||
@@ -199,10 +205,10 @@ static int trace(void) {
 
 float portParasolFall(float spd) {
     MarioWork* m = marioGetPtr();
-    if (portPlayAs() == PORT_PLAY_AS_PEACH) {
+    if (herMoves()) {
         spinRead(m);
     }
-    if (trace() && portPlayAs() == PORT_PLAY_AS_PEACH) {
+    if (trace() && herMoves()) {
         printf("[parasol] air %d peak %d mot %d A %d y %.2f spd %.2f base %.2f float %d stick %d %d spin %.0f %d\n",
                m->airTimer,
                m->jumpPeakAirTime, m->currMotionId, (m->buttonHold & PAD_BUTTON_A) != 0, m->position.y, spd,
@@ -283,7 +289,7 @@ float portParasolDrift(float dist) {
     MarioWork* m = marioGetPtr();
     float most, keep;
     int reach;
-    if (m == NULL || portPlayAs() != PORT_PLAY_AS_PEACH) {
+    if (m == NULL || !herMoves()) {
         return dist;
     }
     if (m->airTimer != sDrift.air + 1 && m->airTimer != sDrift.air) {

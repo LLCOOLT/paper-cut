@@ -34,6 +34,9 @@ int ctrCgfxTextureFormat(const CtrCgfx* c, int i, int* w, int* h);
 /* i's first level as straight RGBA8, its top row first, malloc'd: NULL if damaged. Texture coordinates are V up:
  * (u, v) samples column u * w, row (1 - v) * h from the top. */
 unsigned char* ctrCgfxTextureDecode(const CtrCgfx* c, int i, int* w, int* h);
+/* i's first level as the 3DS holds it (*size bytes, its PICA format *format): NULL for one with no image. For the
+ * linked games' packs (linked_tex.h): Citra names a texture by these bytes */
+const uint8_t* ctrCgfxTextureRaw(const CtrCgfx* c, int i, size_t* size, int* format);
 /* The same for any PICA texture's bytes (format as above; 8x8 tiles, Morton order inside) */
 unsigned char* ctrPicaDecode(const uint8_t* data, size_t size, int format, int w, int h);
 

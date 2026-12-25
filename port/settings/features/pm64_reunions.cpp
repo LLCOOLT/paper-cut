@@ -8,7 +8,7 @@ const bool sAdded = [] {
   portSettingsDeclare("pm64_reunions", 1, 0, 1);
   portSettingsAddToggle("Games and mods", "PM64 reunions",
                         "With your Paper Mario 64 partners along, each of them and the partner whose place they take "
-                        "have a chat at the next inn Mario sleeps at, once a file.",
+                        "have a chat at the next inn Mario sleeps at, once a file, and now and then again.",
                         0, "pm64_reunions", "paper mario 64 pm64 partners reunion inn chat kooper bombette bow goombario");
   return true;
 }();

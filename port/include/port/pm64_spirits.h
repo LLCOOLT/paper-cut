@@ -133,7 +133,7 @@ typedef struct PortBeamShow {
     int serial;          /* + 1 each use */
 } PortBeamShow;
 const PortBeamShow* portPm64BeamShowState(void);
-/* the effect's own pictures, straight RGBA (top row first): 0..6 the Spirits (64 x 64), 7 Twink (32 x 32), 8 the beam's
+/* the effect's own pictures, straight RGBA (top row first, upright: the ROM keeps the Spirits and Twink foot row first): 0..6 the Spirits (64 x 64), 7 Twink (32 x 32), 8 the beam's
    texture (32 x 32, white, its alpha the IA4's intensity); 0 when the cache hasn't got them */
 int portPm64StarBeamPicture(int which, unsigned char* rgba, int* w, int* h);
 /* Aurora (pm64_bosses_aurora.c): unit is one of Paper Mario's bosses; its Star Rod barrier is up; Paper Mario's line

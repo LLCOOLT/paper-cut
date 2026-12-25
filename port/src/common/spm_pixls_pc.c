@@ -15,6 +15,7 @@
 #include "port/spm.h"
 #include "port/house_light.h"
 #include "port/ss_kersti.h"
+#include "port/sleep_anims.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -326,6 +327,10 @@ void portSpmPixlsFrame(void) {
         const char* still = s.which == 1 || s.which == 13 ? "S_2" : "S_1"; /* (kPixls: Tippi, Tiptron) */
         if (s.tattle > 0 && fabsf(v.x) + fabsf(v.z) < 12.0f) {
             play("T_1", still);
+        } else if (s.tattle == 0 && sp <= 0.05f && portSleepMarioDeep()) {
+            /* Mario sleeps deeply: it falls asleep with him, as the partner does (its own N_1, every Pixl has one) */
+            play("N_1", still);
+            portSleepSaid(kPixls[s.which - 1].name, 0, s.anim);
         } else if (sp > mario->baseWalkSpeed + 0.5f) {
             play("R_1", "W_1");
         } else {

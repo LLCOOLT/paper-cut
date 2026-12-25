@@ -9,6 +9,7 @@
 #include "port/player_menu.h" /* portCoopPixlOf */
 #include "port/save_words.h"
 #include "port/spm.h"
+#include "port/statesync.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -20,6 +21,7 @@
 #include "driver/camdrv.h"
 #include "driver/dispdrv.h"
 #include "driver/itemdrv.h"
+#include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_cam.h"
@@ -174,6 +176,10 @@ static void place(int which) {
     }
 }
 
+/* a gate's reward was thrown out and is noted when he takes it (0.7.1; files from before can't tell the two apart, so
+ * nothing comes again there) */
+#define REWARD_OUT 8
+
 static void giveReward(const PixlGate* g, int which, const float xyz[3]) {
     char name[24];
     if (g->reward == 0 || pixlGateSolved(which, g->bit + 16)) {
@@ -190,7 +196,9 @@ static void giveReward(const PixlGate* g, int which, const float xyz[3]) {
         return;
     }
     if (g->reward > 0) {
-        itemEntry(xyz[0], xyz[1] + 10.0f, xyz[2], name, g->reward, ITEM_ENTRY_BOUNCE, flagOf(which, g->bit + 16), NULL);
+        itemEntry(xyz[0], xyz[1] + 10.0f, xyz[2], name, g->reward, ITEM_ENTRY_BOUNCE, GSWF(flagOf(which, g->bit + 16)),
+                  NULL);
+        swSet(flagOf(which, g->bit + REWARD_OUT));
     } else {
         int n;
         for (n = 0; n < -g->reward && n < 20; n++) {
@@ -199,6 +207,36 @@ static void giveReward(const PixlGate* g, int which, const float xyz[3]) {
         swSet(flagOf(which, g->bit + 16));
     }
     pixlLog(which, "gate %d reward %d", g->bit, g->reward);
+}
+
+/* A reward pops out and is Mario's when he touches it. Left lying as he went, it was lost for good, its gate being solved
+ * already: it pops out again where the gate stood once he's back. */
+static void rewardsLeft(void) {
+    static int free;
+    int i;
+    if (gp->inBattle || seqGetSeq() != SEQ_GAME || seqCheckSeq() || portStateSyncCoopGuest() || marioKeyOffChk() ||
+        marioCtrlOffChk()) {
+        free = 0;
+        return;
+    }
+    if (++free < 60) {
+        return;
+    }
+    free = 0;
+    for (i = 0; i < sCount; i++) {
+        const PixlGate* g = sPlaced[i].g;
+        const float at[3] = {g->x, g->y, g->z};
+        char name[24];
+        if (g->reward <= 0 || !pixlGateSolved(sPlaced[i].which, g->bit + REWARD_OUT) ||
+            pixlGateSolved(sPlaced[i].which, g->bit + 16)) {
+            continue;
+        }
+        snprintf(name, sizeof(name), "pixl_g%d_%d", sPlaced[i].which, g->bit);
+        if (itemNameToPtr(name) == NULL) {
+            pixlLog(sPlaced[i].which, "gate %d reward left lying: again", g->bit);
+            giveReward(g, sPlaced[i].which, at);
+        }
+    }
 }
 
 static void solve(Placed* p) {
@@ -429,6 +467,7 @@ void pixlGatesFrame(void) {
             }
         }
     }
+    rewardsLeft();
     for (i = 0; i < sCount; i++) {
         Placed* p = &sPlaced[i];
         if (p->model.pose1 != 0 && !modelValid(&p->model)) {

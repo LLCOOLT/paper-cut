@@ -47,14 +47,12 @@ void brstmDspFrame(const unsigned char* in, const short* coefs, short* hist1, sh
     const int c1 = coefs[ci * 2], c2 = coefs[ci * 2 + 1];
     int i;
     for (i = 0; i < count && i < 14; i++) {
-        int nib = (i & 1) ? in[1 + i / 2] & 0xF : in[1 + i / 2] >> 4;
+        const int raw = (i & 1) ? in[1 + i / 2] & 0xF : in[1 + i / 2] >> 4;
+        const int nib = raw >= 8 ? raw - 16 : raw;
         int v;
-        if (nib >= 8) {
-            nib -= 16;
-        }
-        v = ((nib * scale) << 11) + 1024 + c1 * *hist1 + c2 * *hist2;
-        v >>= 11;
-        v = v < -32768 ? -32768 : v > 32767 ? 32767 : v;
+        /* (64 bits: a damaged file's coefficients can pass 32 before the shift) */
+        const long long sum = (long long)nib * scale * 2048 + 1024 + (long long)c1 * *hist1 + (long long)c2 * *hist2;
+        v = (int)(sum >> 11 < -32768 ? -32768 : sum >> 11 > 32767 ? 32767 : sum >> 11);
         *hist2 = *hist1;
         *hist1 = (short)v;
         out[i] = (short)v;
@@ -146,7 +144,7 @@ Brstm* brstmOpen(BrstmReadFn read, void* user, BrstmInfo* info, char* why, size_
         uint32_t atOff;
         uint32_t at;
         int k;
-        b->ch[i].block = (unsigned char*)malloc(b->blockSize > b->lastPadded ? b->blockSize : b->lastPadded);
+        b->ch[i].block = (unsigned char*)calloc(1, b->blockSize > b->lastPadded ? b->blockSize : b->lastPadded);
         if (b->ch[i].block == NULL) {
             free(b->ch[0].block);
             FAIL("out of memory");

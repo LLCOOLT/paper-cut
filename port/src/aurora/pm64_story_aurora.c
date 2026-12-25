@@ -19,10 +19,13 @@
  * the other, never both. Won in its chapter, it also leaves a Shine Sprite. Once beaten it waits in Star Haven (the
  * refight hall, with the bosses on and Star Haven open) as a memory: fought again any time, no Shine Sprite, star or
  * partner a second time (as in Boss refights), a loss no Game Over. */
+#include "port/world_npc_clear.h"
+#include "port/haven_rivals.h"
 #include "port/hook_list.h"
 #include "port/labs.h"
 #include "port/mod_host.h"
 #include "port/modes.h"
+#include "port/open_world.h"
 #include "port/platform.h"
 #include "port/pm64.h"
 #include "port/pm64_foes.h"
@@ -106,8 +109,9 @@ static const StoryBoss kBosses[] = {
     /* Chapter 5, once Bobbery joins: the Koopa Bros.' rematch (Bombette): the 11th pair fight */
     {10, 3, 0, "gor_01", -200, 0, 470, 90, "the plaza, south, west of the harbour steps"},
 #endif
-    /* After chapter 7 (the hideout gone, back under Rogueport): the Crystal King */
-    {7, 0, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "gor_01", 180, 0, 420, 90, "the Star Haven corner, west end"},
+    /* After chapter 7 (the hideout gone, back under Rogueport): the Crystal King (moved: at 180 0 420 the guide
+       stood in him, pc_guide_aurora.c, and the first Goomba villager's walk along z 390 went through him) */
+    {7, 0, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "gor_01", 240, 0, 540, 270, "the plaza, south, east of the harbour steps"},
     /* Chapter 8, on reaching the Palace of Shadow: Kammy Koopa */
     {8, 0, STORY_STG8_00_START, "gor_01", 470, 0, 290, 270, "the Star Haven corner, east end"},
     /* After the credits: Bowser (the harbour's pier is too narrow for him: its stairs behind him, the sailors
@@ -115,30 +119,37 @@ static const StoryBoss kBosses[] = {
     {9, 0, STORY_STG9_02_RETURN_TO_ROGUEPORT, "gor_02", -340, 0, 380, 90, "the east side, the yard behind the fence"},
 
     /* --- in their own chapters: the TTYD chapter that matches each one's Paper Mario chapter (as the soundtrack
-       pairs them, docs/ROM_EXTRAS.md), from the end of that chapter's story. The spots: open floor of the room's
+       pairs them, docs/ROM_EXTRAS.md), from the end of that chapter's story: its boss beaten (haven_rivals.h, as
+       everything told "after chapter N"), or where the room's own script still plays that chapter's end after it,
+       once that's done (Keelhaul Key's camp, muj_01.c: its people stand as they finally do from the train ticket,
+       STG5_65, on; before, the castaways' coming and going there). The spots: open floor of the room's
        collision (tools/port/mapdump.py), off its middle where Mario walks through, away from its doors and NPCs;
        the pm64_chapter_* scenarios check each (TTYD_PM64_PLACEMENT=14: any problem, and better spots) --- */
     /* Prologue/chapter 1 (Goomba Village, Pleasant Path): Jr. Troopa on Petal Meadows' low meadow by the pipe from
        Rogueport; the Koopa Bros. in Petalburg (the raised meadow west of the pipe is walled off from Mario and the
        meadows have no other spot for them; their fortress: Hooktail Castle's rooms are bridges and stairs with no
        room for them) */
-    {0, 1, STORY_STG1_END_TO_STAGE_2, "hei_00", -120, 25, -80, 90, "Petal Meadows, the low meadow's back", 1},
-    {1, 2, STORY_STG1_END_TO_STAGE_2, "nok_00", 400, 0, 280, 90, "Petalburg, the south-east corner", 1},
+    {0, 1, PORT_HAVEN_AFTER_CH1, "hei_00", -120, 25, -80, 90, "Petal Meadows, the low meadow's back", 1},
+    {1, 2, PORT_HAVEN_AFTER_CH1, "nok_00", 400, 0, 280, 90, "Petalburg, the south-east corner", 1},
     /* Chapter 6 (Flower Fields, Huff N. Puff's sky): Boggly Woods, Flurrie's chapter (Lakilester's counterpart) */
-    {6, 5, STORY_STG2_END_TO_GLITZVILLE, "win_00", -450, 0, -10, 90, "Boggly Woods' first glade, its west side (at its back edge the camera cut off his top)", 2},
-    /* Chapter 4 (Shy Guy's Toy Box): Glitzville's plaza, after chapter 4 as in Rogueport (Watt) */
-    {4, 0, STORY_STG4_31_FRANKLYS_HOUSE, "tou_01", 300, 0, 250, 90, "Glitzville's plaza, south-east", 3},
+    {6, 5, PORT_HAVEN_AFTER_CH2, "win_00", -450, 0, -10, 90, "Boggly Woods' first glade, its west side (at its back edge the camera cut off his top)", 2},
+    /* Chapter 4 (Shy Guy's Toy Box): Glitzville's plaza, once chapter 3 is over there: Mario leaving Glitzville as
+       champion (STG3_34, the Glitz Pit's own point after its boss, as the locker room's Rawk Hawk and the clerk's:
+       Grubba's fight, 164, and the Peach and Bowser turns after it play on until then). It waited for chapter 4's
+       end (222, Rogueport's point) before. With "Won from their bosses", Watt, his partner, joins as soon as he's
+       beaten here (her slot's time: pm64_partner_pc.c's portPm64WattTime), not at chapter 4's end */
+    {4, 0, STORY_STG3_34_RETURN_TO_ROGUEPORT, "tou_01", 300, 0, 250, 90, "Glitzville's plaza, south-east", 3},
     /* Chapter 3 (Boo's Mansion, Gusty Gulch): Creepy Steeple's courtyard */
-    {3, 6, STORY_STG4_16_LEAVING_TWILIGHT_TOWN, "jin_00", -300, 0, 60, 90, "Creepy Steeple's hall, the west side", 4},
+    {3, 6, PORT_HAVEN_AFTER_CH4, "jin_00", -300, 0, 60, 90, "Creepy Steeple's hall, the west side", 4},
     /* Chapters 2 and 5 (Dry Dry Ruins, Mt. Lavalava in Jade Jungle): Keelhaul Key's jungle */
 #if PM64_BOSS_FIGHTS > 10
     /* The Koopa Bros.' rematch (Bobbery's, chapter 5): a rematch in the Glitz Pit's town */
-    {10, 3, STORY_STG5_END_THE_TRAIN_LEAVES, "tou_01", -300, 0, 330, 90, "Glitzville's plaza, south-west", 5},
+    {10, 3, PORT_HAVEN_AFTER_CH5, "tou_01", -300, 0, 330, 90, "Glitzville's plaza, south-west", 5},
 #endif
-    {2, 4, STORY_STG5_END_THE_TRAIN_LEAVES, "muj_01", -20, -5, 360, 90, "Keelhaul Key's jungle, the south shore (the shop's stalls hid the west nook's back from the camera)", 5},
-    {5, 6, STORY_STG5_END_THE_TRAIN_LEAVES, "muj_01", 300, 0, 100, 90, "Keelhaul Key's jungle, the clearing's east", 5},
+    {2, 4, STORY_STG5_65_TRAIN_TICKET, "muj_01", -20, -5, 360, 90, "Keelhaul Key's jungle, the south shore (the shop's stalls hid the west nook's back from the camera)", 5},
+    {5, 6, STORY_STG5_65_TRAIN_TICKET, "muj_01", 300, 0, 100, 90, "Keelhaul Key's jungle, the clearing's east", 5},
     /* Chapter 7 (Shiver Region, Crystal Palace): Fahr Outpost */
-    {7, 0, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "bom_01", -40, 5, 260, 90, "Fahr Outpost, the yard's middle, south (the south yard's front wall hid his feet; the north yard is past the back wall)", 7},
+    {7, 0, PORT_HAVEN_AFTER_CH7, "bom_01", -40, 5, 260, 90, "Fahr Outpost, the yard's middle, south (the south yard's front wall hid his feet; the north yard is past the back wall)", 7},
     /* Chapter 8 (Bowser's Castle): the Palace of Shadow's entrance hall; Bowser after the credits */
     {8, 0, STORY_STG8_00_START, "las_00", 150, 0, -150, 270, "the Palace of Shadow's hall, north-east", 8},
     {9, 0, STORY_STG9_02_RETURN_TO_ROGUEPORT, "las_00", -100, 0, 180, 90, "the Palace of Shadow's hall, south-west", 8},
@@ -263,7 +274,7 @@ static int due(const StoryBoss* b) {
     if (b->party > 0 && !partyJoined(b->party)) {
         return 0;
     }
-    return swByteGet(0) >= b->story;
+    return portStoryReached(b->story);
 }
 
 /* it should stand in this room now: the setting on, no mode's run (a lent loadout joins every partner), in the
@@ -616,6 +627,7 @@ static int havenFloor(const StoryBoss* b, int* y) {
 
 static void spawn(int i) {
     const StoryBoss* b = &kBosses[i];
+    float at[3];
     EventEntry* e;
     int y = b->y;
     if (b->chapter == HAVEN ? !havenFloor(b, &y) : !floorAt(b)) {
@@ -628,14 +640,20 @@ static void spawn(int i) {
     sSetup[i][0].name = npcName(i);
     sSetup[i][0].flags = NPC_FLAG_SHADOW_NO_COLLISION;
     sSetup[i][0].talkEvent = boss_talk;
+    at[0] = b->x;
+    at[1] = (float)y;
+    at[2] = b->z;
+    if (b->chapter != HAVEN) {
+        (void)portWorldSpotOffEdits(npcName(i), at); /* (a pipe or a block where the linked remake has it) */
+    }
     e = evtEntry(boss_spawn, 10, 0);
     if (e == NULL) {
         return;
     }
     e->lwData[0] = (EvtWord)npcName(i);
-    e->lwData[1] = b->x;
-    e->lwData[2] = y;
-    e->lwData[3] = b->z;
+    e->lwData[1] = (EvtWord)(int)at[0];
+    e->lwData[2] = (EvtWord)(int)at[1];
+    e->lwData[3] = (EvtWord)(int)at[2];
     e->lwData[4] = b->ry;
     e->lwData[5] = (EvtWord)sSetup[i];
     printf("[pm64] story boss: %s waits in %s at %d %d %d (%s)%s\n", portPm64FightEnglish(b->fight), b->map, b->x, y,

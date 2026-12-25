@@ -18,6 +18,7 @@
 #include "port/anim_check.h"
 #include "port/anim_recipe.h"
 #include "port/art_recipe.h"
+#include "port/costume.h"
 #include "port/luigi.h"
 #include "port/superluigi.h"
 #include "port/char_pack.h"
@@ -450,31 +451,32 @@ static uint8_t* readArt(void* user, const char* path, uint32_t* size) {
     return readDisc(path, size);
 }
 
-/* pack k's recipe drawings made from the disc into art[]: 1, or 0 (logged) if one can't be */
-static int makeArt(size_t k, PortArtImage* art) {
+/* a recipe's drawings made from the disc into art[]: 1, or 0 (logged) if one can't be */
+static int makeDrawings(const unsigned char* recipe, unsigned int size, const char* const* paths, uint32_t count,
+                        PortArtImage* art) {
     char* text;
     PortArtDisc* disc;
     uint32_t i;
     int ok = 1;
-    if (kPacks[k].nArt == 0) {
+    if (count == 0) {
         return 1;
     }
-    if (kPacks[k].nArt > MAX_ART) {
+    if (count > MAX_ART) {
         return 0;
     }
-    text = malloc(*kPacks[k].recipeSize + 1);
+    text = malloc(size + 1);
     disc = portArtDiscOpen(readArt, NULL, NULL);
     if (text == NULL || disc == NULL) {
         free(text);
         portArtDiscClose(disc);
         return 0;
     }
-    memcpy(text, kPacks[k].recipe, *kPacks[k].recipeSize);
-    text[*kPacks[k].recipeSize] = 0;
-    for (i = 0; i < kPacks[k].nArt && ok; i++) {
+    memcpy(text, recipe, size);
+    text[size] = 0;
+    for (i = 0; i < count && ok; i++) {
         char err[256];
-        if (portArtMake(text, kPacks[k].art[i], disc, &art[i], err, sizeof(err)) != 1) {
-            LOG("play as: %s can't be made from this disc (%s)", kPacks[k].art[i], err);
+        if (portArtMake(text, paths[i], disc, &art[i], err, sizeof(err)) != 1) {
+            LOG("play as: %s can't be made from this disc (%s)", paths[i], err);
             art[i].px = NULL;
             ok = 0;
         }
@@ -482,6 +484,58 @@ static int makeArt(size_t k, PortArtImage* art) {
     free(text);
     portArtDiscClose(disc);
     return ok;
+}
+
+/* pack k's */
+static int makeArt(size_t k, PortArtImage* art) {
+    return kPacks[k].nArt == 0 ||
+           makeDrawings(kPacks[k].recipe, *kPacks[k].recipeSize, kPacks[k].art, kPacks[k].nArt, art);
+}
+
+/* The Wardrobe's costumes from behind (costume_pc.c): a/pc_costume_back is a model of our own, flat cards alone
+ * (tools/port/costume_back.py), and its textures the pictures costume_back.recipe makes from the player's disc, in
+ * the cards' order. 1 if they're there: without them the costumes keep their one picture from every side. */
+extern const unsigned char portCostumeBackModel[];
+extern const unsigned int portCostumeBackModel_size;
+extern const unsigned char portCostumeBackRecipe[];
+extern const unsigned int portCostumeBackRecipe_size;
+static const char* const kCostumeBackArt[] = {
+    "art/models/pc_costume_back/koopa.png", "art/models/pc_costume_back/para.png",
+    "art/models/pc_costume_back/parag.png", "art/models/pc_costume_back/boo.png",
+    "art/models/pc_costume_back/key.png",   "art/models/pc_costume_back/buzzy.png",
+    "art/models/pc_costume_back/spiny.png",
+};
+#define COSTUME_BACKS ((uint32_t)(sizeof(kCostumeBackArt) / sizeof(kCostumeBackArt[0])))
+static int sCostumeBack;
+
+int portCostumeBackReady(void) {
+    return sCostumeBack;
+}
+
+static void costumeBackMake(void) {
+    static const uint8_t kNoTpl[12] = {0x00, 0x20, 0xAF, 0x30, 0, 0, 0, 0, 0, 0, 0, 0x0C};
+    static const uint8_t kNoPack[0xE8];
+    PortArtImage art[MAX_ART];
+    Out tex = {0};
+    char why[160];
+    uint32_t i;
+    sCostumeBack = 0;
+    memset(art, 0, sizeof(art));
+    if (!portAnimCheckModel(portCostumeBackModel, portCostumeBackModel_size, NULL, NULL, why, sizeof(why))) {
+        LOG("costumes: the model of their backs fails its check (%s)", why);
+    } else if (makeDrawings(portCostumeBackRecipe, portCostumeBackRecipe_size, kCostumeBackArt, COSTUME_BACKS, art) &&
+               mergeTpl(kNoTpl, sizeof(kNoTpl), NULL, 0, kNoPack, NULL, 0, art, COSTUME_BACKS, &tex)) {
+        portModsSetHostFile("/a/pc_costume_back", portCostumeBackModel, portCostumeBackModel_size);
+        portModsSetHostFile("/a/pc_costume_back-", tex.p, tex.n);
+        sCostumeBack = 1;
+        LOG("costumes: their %u pictures from behind made from the disc", (unsigned)COSTUME_BACKS);
+    } else {
+        LOG("costumes: no pictures from behind; each keeps its one picture");
+    }
+    for (i = 0; i < MAX_ART; i++) {
+        free(art[i].px);
+    }
+    free(tex.p);
 }
 
 /* ---- textures made at startup from the disc's (luigi_pack.apply_tx: the
@@ -1038,6 +1092,7 @@ void portLuigiModelInit(void) {
     for (k = 0; k < sizeof(kPacks) / sizeof(kPacks[0]); k++) {
         portPlayAsSetModelReady(kPacks[k].chr, kPacks[k].back, 0);
     }
+    costumeBackMake();
     /* $TTYD_LUIGI_DISC: the disc's models as they are (side-by-side checks) */
     if (getenv("TTYD_LUIGI_DISC") != NULL) {
         portCharPacksInit();

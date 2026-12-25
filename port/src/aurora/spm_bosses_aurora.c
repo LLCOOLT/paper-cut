@@ -37,7 +37,7 @@
  *     a hammer move that cost FP his Spin Hammer; so the player picks what comes and knows its timing. A turn nobody
  *     attacked him he mocks Mario instead (Charge +2 for his next move). He
  *     faces Mario through every move ("[spmb] facing" lines, the tests). At half his HP he calls Brobot and fights
- *     in it: Robo Punch (5), Missile Volley (three missiles at anyone, 2 each), and every third turn Brobot Stomp
+ *     in it: Head Butt (5), Missile Volley (three missiles at anyone, 2 each), and every third turn Brobot Stomp
  *     (3, everyone on the ground).
  *     His rematch, Brobot L-type (after chapter 7, once he's been beaten; his own talk offers it beside his first
  *     fight; 110 HP, Attack 6, Defense 2, then 1): he starts in his rebuilt robot, drawn as Super Paper Mario puts it
@@ -101,8 +101,12 @@
  *
  * Tests: $TTYD_SPMB_TEST=<0..7> puts Mario in Star Haven beside that boss once a game runs, its story point reached
  * ($TTYD_SPMB_LTYPE=1 with 5: Mr. L's rematch's, his first fight marked won). */
+#include "port/open_world.h"
 #include "port/spm_bosses.h"
+#include "port/tlog_ledger.h"
+#include "port/haven_rivals.h"
 
+#include "port/boss_contact.h"
 #include "port/boss_looks.h"
 #include "port/boss_tells.h"
 #include "port/bossfx_check.h"
@@ -122,6 +126,7 @@
 #include "port/spm_sound.h"
 #include "port/statesync.h"
 #include "port/tattles_plus.h"
+#include "port/tattle_sisters.h" /* the Tattle Log's Super Paper Mario log: each boss's entry */
 #include "port/gameplus.h"
 #include "port/tr.h"
 #include "port/who_speaks.h"
@@ -150,6 +155,7 @@
 #include "evt/evt_cmd.h"
 #include "evt/evt_eff.h"
 #include "evt/evt_item.h"
+#include "evt/evt_mario.h"
 #include "evt/evt_msg.h"
 #include "evt/evt_npc.h"
 #include "evt/evt_story.h"
@@ -213,22 +219,22 @@ typedef struct {
    (170 wide) by the wall, O'Chunks at the back, the small ones in front, out of the lane and 150 or more from the
    west way in: fitted from the room's camera along the front, place_haven_groups) */
 static const SpmBoss kBoss[B_COUNT] = {
-    {"O'Chunks", "spmb_ochunks", "e_ddtas", NULL, "MOBJ_dodon_block", STORY_STG3_00_WELCOME_TO_GLITZVILLE,
+    {"O'Chunks", "spmb_ochunks", "e_ddtas", NULL, "MOBJ_dodon_block", PORT_HAVEN_AFTER_CH2,
      {-360, -380, 90}, ITEM_POWER_RUSH, "btl_dodontas", "SFX_BS_DDN_POSE_MUSCLE1", UNIT_UNUSED_ULTRA_BOB_OMB, 80, 22,
      4, 12, 0, 0},
-    {"Mimi", "spmb_mimi", "e_2D_manera", "e_3D_manera", "e_3D_manera_ruby", STORY_STG5_00_LOGBOOK, {-320, -80, 90},
+    {"Mimi", "spmb_mimi", "e_2D_manera", "e_3D_manera", "e_3D_manera_ruby", PORT_HAVEN_AFTER_CH4, {-320, -80, 90},
      ITEM_PRETTY_LUCKY, "btl_manera", "SFX_BS_MONELA_TRANS1", UNIT_UNUSED_TEST, 95, 30, 5, 15, 0, 1},
-    {"Dimentio", "spmb_dimentio", "e_dmen", NULL, "MOBJ_dmen_block_b", STORY_STG7_00_START, {-400, -110, 90},
+    {"Dimentio", "spmb_dimentio", "e_dmen", NULL, "MOBJ_dmen_block_b", PORT_HAVEN_AFTER_CH6, {-400, -110, 90},
      ITEM_QUICK_CHANGE, "btl_demen1", "SFX_BS_DMN_SNAP_FINGER1", UNIT_UNUSED_RED_BUZZY, 110, 40, 6, 20, 1, 1},
-    {"Fracktail", "spmb_fracktail", "e_zun_all", NULL, NULL, STORY_STG2_00_BOGGLY_WOODS, {-450, -220, 90},
+    {"Fracktail", "spmb_fracktail", "e_zun_all", NULL, NULL, PORT_HAVEN_AFTER_CH1, {-450, -220, 90},
      ITEM_CLOSE_CALL, "btl_boss_stg1", "SFX_BS_ZNB_VOICE2", UNIT_EPILOGUE_DOOPLISS_MARIO, 75, 15, 3, 10, 0, 0},
-    {"Francis", "spmb_francis", "e_kamere", NULL, "e_kamere_bom", STORY_STG4_00_WELCOME_TO_STAGE_4, {-290, -320, 90},
+    {"Francis", "spmb_francis", "e_kamere", NULL, "e_kamere_bom", PORT_HAVEN_AFTER_CH3, {-290, -320, 90},
      ITEM_PEEKABOO, "btl_boss_stg3", "SFX_BS_CMK_KYORO1", UNIT_EPILOGUE_FLURRIE, 85, 26, 4, 14, 1, 1},
-    {"Mr. L", "spmb_mrl", "e_dark_luigi", "e_lui_robo", "e_lui_robo_missile", STORY_STG6_00_START, {-270, -150, 90},
+    {"Mr. L", "spmb_mrl", "e_dark_luigi", "e_lui_robo", "e_lui_robo_missile", PORT_HAVEN_AFTER_CH5, {-270, -150, 90},
      ITEM_JUMPMAN, "btl_boss_stg4", "SFX_BS_LUIGI_JUMP1", UNIT_EPILOGUE_ATOMIC_BOO, 95, 34, 5, 18, 0, 2},
-    {"Bonechill", "spmb_bonechill", "e_shinigami", NULL, "e_shinigami_ice", STORY_STG8_00_START, {-550, -130, 90},
+    {"Bonechill", "spmb_bonechill", "e_shinigami", NULL, "e_shinigami_ice", PORT_HAVEN_AFTER_CH7, {-550, -130, 90},
      ITEM_ICE_POWER, "btl_boss_stg7", "SFX_BS_SINI_SAKEBI1", UNIT_EPILOGUE_MALE_TOAD, 95, 45, 7, 24, 2, 2},
-    {"Count Bleck", "spmb_bleck", "e_jigen", NULL, NULL, STORY_STG9_00_EPILOGUE, {-210, -370, 90},
+    {"Count Bleck", "spmb_bleck", "e_jigen", NULL, NULL, PORT_HAVEN_AFTER_CH8, {-210, -370, 90},
      ITEM_ALL_OR_NOTHING, "btl_mr_zigen1", "SFX_BS_ZIGEN_MANTLE1", UNIT_EPILOGUE_FEMALE_TOAD, 105, 55, 8, 30, 2, 2},
 };
 
@@ -273,7 +279,24 @@ static int beaten(int b) {
 }
 
 static int due(int b) {
-    return swByteGet(0) >= kBoss[b].story;
+    return portStoryReached(kBoss[b].story);
+}
+
+/* (port/include/port/haven_rivals.h) the next one still to come: the earliest story point not yet reached */
+const char* portSpmBossNext(int* chapter) {
+    int b, next = -1;
+    for (b = 0; gp != NULL && b < B_COUNT; b++) {
+        if (!due(b) && (next < 0 || kBoss[b].story < kBoss[next].story)) {
+            next = b;
+        }
+    }
+    if (next < 0) {
+        return NULL;
+    }
+    if (chapter != NULL) {
+        *chapter = portHavenChapterOf(kBoss[next].story);
+    }
+    return kBoss[next].english;
 }
 
 static int bossOk(int b) {
@@ -513,7 +536,7 @@ static int hasModel(int b, int which) {
 
 /* --- Mr. L's rematch, Brobot L-type (the top) --- */
 
-#define LTYPE_STORY STORY_STG8_00_START
+#define LTYPE_STORY PORT_HAVEN_AFTER_CH7
 #define LTYPE_HP 110
 #define LTYPE_LEVEL 48
 #define LTYPE_EXP 7
@@ -550,7 +573,7 @@ static int ltypeOk(void) {
 }
 
 static int ltypeDue(void) {
-    return beaten(B_MRL) && swByteGet(0) >= LTYPE_STORY;
+    return beaten(B_MRL) && portStoryReached(LTYPE_STORY);
 }
 
 /* each move's pose logged the first time it's picked */
@@ -669,7 +692,7 @@ static BattleWeapon sSpinHammer = {MELEE(5),
 static BattleWeapon sGreenThunder = {MELEE(5), .targetPropertyFlags = TARGET_PROP_JUMPLIKE |
                                                                      TARGET_PROP_START_OPPOSING_SIDE,
                                      .burnChance = 40, .burnTime = 2};
-static BattleWeapon sRoboPunch = {MELEE(5)};
+static BattleWeapon sHeadButt = {MELEE(5)};
 static BattleWeapon sMissile = {THROWN(2)};
 static BattleWeapon sBrobotStomp = {QUAKE(3)};
 /* Brobot L-type (the disc's L-type throws its fists, its mustache and its missiles) */
@@ -774,7 +797,7 @@ static void partFrom(BattleUnitKindPart* p, int num, const char* partName, const
     p->modelName = m->as;
     p->hitBaseOffset.y = hh * 0.5f;
     p->hitCursorBaseOffset.y = hh;
-    p->shadowSize = (s16)(ww < 120.0f ? ww : 120.0f);
+    p->shadowSize = (s16)portBossShadowSize(ww); /* (until it's drawn: contactFit) */
     p->hitHeight = (s16)hh;
     p->baseAlpha = 255;
     p->defense = &sDef[def < 0 ? 0 : def > 2 ? 2 : def];
@@ -817,7 +840,7 @@ enum {
     M_CHOMP, M_SWEEP, M_POUND,                                    /* Fracktail */
     M_TONGUE, M_CBOMB, M_CAMO, M_RAGE,                            /* Francis */
     M_MJUMP, M_MHAMMER, M_MSPIN, M_GREEN, M_MOCK,                 /* Mr. L */
-    M_BROBOT, M_PUNCH, M_MISSILES, M_BSTOMP,                      /* Brobot */
+    M_BROBOT, M_BUTT, M_MISSILES, M_BSTOMP,                      /* Brobot */
     M_BREATH, M_SHARD, M_CLAW, M_GATHER, M_BLIZZARD,              /* Bonechill */
     M_ORB, M_WAVE, M_CURSE, M_CHAOS, M_VBURST,                    /* Count Bleck */
     M_MKJUMP,                                                     /* Mr. L's Spin Jump (after the rest: their numbers kept) */
@@ -836,7 +859,7 @@ static const signed char kSweep[B_COUNT][SWEEP_MAX] = {
     {M_BOX, M_BARRAGE, M_SNAP, M_CIAO, M_BURST},
     {M_CHOMP, M_SWEEP, M_POUND},
     {M_TONGUE, M_CBOMB, M_CAMO, M_RAGE},
-    {M_MJUMP, M_MHAMMER, M_MSPIN, M_MKJUMP, M_GREEN, M_MOCK, M_BROBOT, M_PUNCH, M_MISSILES, M_BSTOMP},
+    {M_MJUMP, M_MHAMMER, M_MSPIN, M_MKJUMP, M_GREEN, M_MOCK, M_BROBOT, M_BUTT, M_MISSILES, M_BSTOMP},
     {M_BREATH, M_SHARD, M_CLAW, M_GATHER, M_BLIZZARD},
     {M_ORB, M_WAVE, M_CURSE, M_CHAOS, M_VBURST},
 };
@@ -950,6 +973,28 @@ USER_FUNC(evt_spmb_look) {
     }
     portBossLook(look, self, target);
     return EVT_RETURN_DONE;
+}
+
+/* in: frames, target; his green fire goes with him that long (Green Thunder's jump), a puff every other frame, then
+ * dust at the target's feet */
+USER_FUNC(evt_spmb_flame) {
+    BattleUnit* self = selfUnit(event);
+    if (isFirstCall) {
+        event->userWork[0] = 0;
+    }
+    if (self == NULL || (int)event->userWork[0] >= evtGetValue(event, event->args[0])) {
+        const s32 id = BattleTransID(event, evtGetValue(event, event->args[1]));
+        const BattleUnit* target = id >= 0 ? BattleGetUnitPtr(_battleWorkPointer, id) : NULL;
+        if (target != NULL) {
+            portBossLookLand(BOSS_LOOK_GREEN_FLAME, self, target);
+        }
+        return EVT_RETURN_DONE;
+    }
+    if ((int)event->userWork[0] % 2 == 0) {
+        portBossLookTrail(BOSS_LOOK_GREEN_FLAME, self);
+    }
+    event->userWork[0] = (EvtWord)((int)event->userWork[0] + 1);
+    return EVT_RETURN_BLOCK;
 }
 
 static int chance(int percent) {
@@ -1104,7 +1149,7 @@ USER_FUNC(evt_spmb_pick) {
                 move = M_BROBOT;
                 u->work[UW_FORM] = 1;
             } else if (u->work[UW_FORM] != 0 && formOk) {
-                move = turn % 3 == 0 ? M_BSTOMP : chance(50) ? M_PUNCH : M_MISSILES;
+                move = turn % 3 == 0 ? M_BSTOMP : chance(50) ? M_BUTT : M_MISSILES;
             } else {
                 move = mirrorPick(u, turn, cool, &line);
             }
@@ -1159,7 +1204,8 @@ USER_FUNC(evt_spmb_pick) {
         }
         sSheetMove = k < SWEEP_MAX ? k + 1 : 0;
         if (sSheetMove > 0) {
-            portBossFxBegin("spm", kBoss[b].english, sSheetMove, u); /* (tests: its state checks) */
+            /* (tests: its state checks; the rematch's sweep has moves of its own) */
+            portBossFxBegin("spm", rematchOn(b) ? "Brobot L-type" : kBoss[b].english, sSheetMove, u);
         }
     }
     sLookMove = move;
@@ -1288,6 +1334,42 @@ static BattleUnit* unitOfWord(EventEntry* event, EvtWord w) {
                                                  : NULL;
 }
 
+/* tests (the move sweep): how far back, forward and up each move's strike reaches as drawn (its joints' world
+ * places), logged as the next move's strike starts: "[spmb] reach: <boss> move <n>: z <back>..<front>, top <y>" (the
+ * stage's scenery close behind: ss_bosses_aurora.c's stageDepth) */
+static struct {
+    int move, boss;
+    float zMin, zMax, top;
+} sReach = {-1, -1, 0.0f, 0.0f, 0.0f};
+
+static void reachLog(void) {
+    if (sReach.move >= 0 && bossOk(sReach.boss)) {
+        printf("[spmb] reach: %s move %d: z %.0f..%.0f, top %.0f\n", kBoss[sReach.boss].english, sReach.move,
+               sReach.zMin, sReach.zMax, sReach.top);
+        fflush(stdout);
+    }
+    sReach.move = -1;
+}
+
+static void reachTrack(const BattleUnit* u, int b) {
+    static float j[TELLS_JOINTS][3];
+    int i, n;
+    if (!sweepOn() || u == NULL || !bossOk(b)) {
+        return;
+    }
+    if (sLookMove != sReach.move || b != sReach.boss) {
+        reachLog();
+        sReach.move = sLookMove, sReach.boss = b;
+        sReach.zMin = 1e9f, sReach.zMax = -1e9f, sReach.top = -1e9f;
+    }
+    n = portBossJoints(u, j, TELLS_JOINTS);
+    for (i = 0; i < n; i++) {
+        sReach.zMin = j[i][2] < sReach.zMin ? j[i][2] : sReach.zMin;
+        sReach.zMax = j[i][2] > sReach.zMax ? j[i][2] : sReach.zMax;
+        sReach.top = j[i][1] > sReach.top ? j[i][1] : sReach.top;
+    }
+}
+
 /* the strike being played (evt_spmb_strike): read from its model's joints as drawn (boss_tells.h) */
 static BossStrike sStrike;
 
@@ -1299,8 +1381,14 @@ static BossStrike sStrike;
  * touches, as TTYD's own lunges run their unit into the target */
 #define DASH_MAX 110.0f
 static int dashes(const BattleWeapon* w) {
-    return w == &sTongueLash || w == &sLegFlurry || w == &sHeadSpin;
+    return w == &sTongueLash || w == &sLegFlurry || w == &sHeadSpin ||
+           w == &sBoneClaw; /* (Bonechill claws the air over them: he swoops in on them with it) */
 }
+
+/* Brobot's head butt (A_5A): it rears back until about its 30th frame, then comes down; its touch read from there on,
+ * off what comes into its target's box alone (it stands with its nose against it, and its lean back read as a swing's
+ * end: the hit came 20 frames before the butt) */
+#define BUTT_FROM 30.0f
 
 USER_FUNC(evt_spmb_strike) {
     EvtWord* args = event->args;
@@ -1329,7 +1417,10 @@ USER_FUNC(evt_spmb_strike) {
         event->userWork[2] = 0;
         return EVT_RETURN_BLOCK;
     }
-    if (portBossStrikeContact(&sStrike, self, target)) {
+    reachTrack(self, b);
+    if (portBossStrikeContact(&sStrike, self, target) &&
+        ((const BattleWeapon*)evtGetValue(event, LW(9)) != &sHeadButt ||
+         (pose != NULL && pose->localFrame >= BUTT_FROM && sStrike.arrived >= 3))) {
         printf("[spmb] %s: move %d touches on frame %d of its strike\n", bossOk(b) ? kBoss[b].english : "?",
                sLookMove, sStrike.frames);
         fflush(stdout);
@@ -1550,7 +1641,7 @@ USER_FUNC(evt_spmb_look_land) {
 
 USER_FUNC(evt_spmb_look_wait) {
     (void)isFirstCall;
-    evtSetValue(event, event->args[0], portBossLookArrival(lookOf(sLookMove)));
+    evtSetValue(event, event->args[0], portBossLookReach(lookOf(sLookMove)));
     return EVT_RETURN_DONE;
 }
 
@@ -1571,6 +1662,16 @@ USER_FUNC(evt_spmb_form_data) {
     return EVT_RETURN_DONE;
 }
 
+/* what btlevtcmd_ReplaceParts leaves as they were: the part's shadow, height and cursor (Mr. L out of Brobot
+ * L-type kept the robot's shadow, a dark pool across half the stage) */
+static void replacedPart(BattleUnitPart* part) {
+    if (part != NULL && part->kindPartParams != NULL) {
+        part->shadowSize = part->kindPartParams->shadowSize;
+        part->hitHeight = part->kindPartParams->hitHeight;
+        part->hitCursorBaseOffset = part->kindPartParams->hitCursorBaseOffset;
+    }
+}
+
 /* its second form on its part 1, poses and part: btlevtcmd_AnimeSetPoseTable and btlevtcmd_ReplaceParts read their
  * pointers straight from the script's words (never a variable), so both are handed theirs here */
 USER_FUNC(evt_spmb_form_parts) {
@@ -1587,6 +1688,7 @@ USER_FUNC(evt_spmb_form_parts) {
     event->args = args;
     r = btlevtcmd_ReplaceParts(event, isFirstCall);
     event->args = was;
+    replacedPart(BattleGetUnitPartsPtr(BattleTransID(event, BTL_UNIT_SELF), 1));
     return r;
 }
 
@@ -1937,6 +2039,21 @@ USER_FUNC(evt_ltype_top) {
 static BattleUnitKindPart sLParts[LP_COUNT];
 static BattleUnitKind sKind[B_COUNT];
 
+/* the unit's own sizes and spots, from a body this wide and tall */
+static void ownSize(BattleUnit* u, float w, float h) {
+    u->width = (s16)w;
+    u->height = (s16)h;
+    u->statusIconOffset[1] = (s16)h;
+    u->offsetCenter.y = h * 0.5f;
+    u->heldItemBaseOffset.x = -w * 0.5f;
+    u->heldItemBaseOffset.y = h * 0.5f;
+    u->bintaHitOffset.y = h * 0.55f;
+    u->kissHitOffset.y = h * 0.55f;
+    u->cutBaseOffset.y = h * 0.5f;
+    u->cutWidth = w;
+    u->cutHeight = h;
+}
+
 /* the robot breaks: its fists and feet gone, Mr. L's own part in its place (btlevtcmd_ReplaceParts, as
  * evt_spmb_form_parts) on top of where it stood, its name his */
 USER_FUNC(evt_ltype_eject_parts) {
@@ -1964,9 +2081,9 @@ USER_FUNC(evt_ltype_eject_parts) {
     event->args = args;
     r = btlevtcmd_ReplaceParts(event, isFirstCall);
     event->args = was;
+    replacedPart(BtlUnit_GetPartsPtr(u, LP_BODY));
     sKind[B_MRL].name = "pc_spmb_n5"; /* (the cursor's name: his) */
-    u->height = 40;                    /* (his, kindMake's) */
-    u->width = 30;
+    ownSize(u, 30.0f, 40.0f);          /* (his, kindMake's; what's drawn then: evt_spmb_fit) */
     printf("[spmb] Brobot L-type breaks: Mr. L jumps out (HP %d of %d)\n", (int)u->currentHp, (int)u->maxHp);
     fflush(stdout);
     return r;
@@ -2931,6 +3048,9 @@ static EVT_BEGIN(mrl_green)
     POSE(MRL_AIR)
     CALL(evt_spmb_look, LW(3), 0)
     CALL(evt_spmb_ph, 1, 22)
+    BEGIN_SIBLING_EVENT
+        CALL(evt_spmb_flame, 46, LW(3))
+    END_SIBLING_EVENT
     CALL(evt_spmb_fx_strike, BOSS_STRIKE_STOMP)
     CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 48, FLOAT(0.0f), FLOAT(0.45f))
     SET_VALUE(LW(0), 48)
@@ -2963,7 +3083,9 @@ static EVT_BEGIN(mrl_brobot)
     RETURN
 EVT_END()
 
-MOVE_MELEE(brobot_punch, sRoboPunch, "A1a|A1", "W1a|W1", "A1c|A1b|A1", "SFX_BS_LRB_ATTACK1", 0,
+/* (its model has no arms and A_1 only sways: a butt of its whole head, A_5A's: it rears back off its foot and comes
+   down nose first onto its target) */
+MOVE_MELEE(brobot_butt, sHeadButt, "A1a|A1", "W1a|W1", "A5a|A1c|A1b|A1", "SFX_BS_LRB_ATTACK1", 0,
            "SFX_ENM_PATA_ATTACK1", "SFX_BS_LRB_OSITUBUSI1")
 MOVE_AREA(brobot_stomp, sBrobotStomp, "A3a|A3", "A3c|A3b|A3", "SFX_BS_LRB_MOVE_START1", 1, 0, "SFX_ENM_WAN_LANDING1",
           "SFX_BS_LRB_OSITUBUSI1")
@@ -3330,8 +3452,8 @@ static EVT_BEGIN(spmb_attack)
             CALL_CHILD(mrl_mock)
         CASE_EQUAL(M_BROBOT)
             CALL_CHILD(mrl_brobot)
-        CASE_EQUAL(M_PUNCH)
-            CALL_CHILD(brobot_punch)
+        CASE_EQUAL(M_BUTT)
+            CALL_CHILD(brobot_butt)
         CASE_EQUAL(M_MISSILES)
             CALL_CHILD(brobot_missiles)
         CASE_EQUAL(M_BSTOMP)
@@ -3400,12 +3522,275 @@ ATTACK(spmb_attack_6, B_BONECHILL)
 ATTACK(spmb_attack_7, B_BLECK)
 #undef ATTACK
 
+/* --- where it's hit: fitted to what's drawn ---
+ * Its hit spot, its target cursor, its status icons and its Burn flame are first set from its model's box (partFrom,
+ * kindMake). A form drawn up on long legs (Mimi's true form: her body high over the stage on her spider legs) has
+ * its body far over that box's middle, and the game's own spots (the jump's landing, the hit's stars, the flame)
+ * were all in the empty space between its legs. Once each form stands drawn (its wait, after it comes in and after
+ * a form change) its drawn points (boss_tells.h) are read: their heights over its feet, and the densest run of
+ * them, its body. A body that starts high up (on legs) gets every spot moved onto it: the jump lands on its top,
+ * the hit and the flame on its middle, the icons and the cursor over it; one drawn much taller or shorter than its
+ * box gets them from its drawn height. Else its box's stay. Hammers still come in on the ground under it, at its
+ * legs. (Brobot L-type is fitted by hand, ltypeKindMake, but for where it's touched: contactFit.) */
+#define FIT_BINS 16
+#define FIT_GROW 35    /* (a neighbouring band in its body while it holds this percent of the densest's points) */
+#define FIT_RAISED 0.4f /* (its body's bottom over this share of its height: on legs) */
+#define FIT_OFF 0.3f   /* (its drawn height this share off its box's: refitted to it) */
+static signed char sFitted[B_COUNT]; /* the form fitted (+1), 0 none yet (kindMake clears it) */
+static float sFitLift[B_COUNT];      /* a raised body's middle over its feet (its burn's flame: burnTickPost), 0 none */
+static float sFitPts[TELLS_JOINTS][3];
+
+static void fitDrawn(BattleUnit* u, int b, int form, int n) {
+    BattleUnitKind* k = &sKind[b];
+    BattleUnitPart* part = BtlUnit_GetPartsPtr(u, 1);
+    int bins[FIT_BINS], i, peak = 0, lo, hi, raised;
+    float top = 0.0f, low = 1.0e9f, halfW = 0.0f, bodyLo, bodyHi, hitY, midY, w;
+    /* (its form's own box: the part's kind as partFrom made it) */
+    const float boxTop = part != NULL && part->kindPartParams != NULL ? (float)part->kindPartParams->hitHeight
+                                                                      : (float)u->height;
+    memset(bins, 0, sizeof(bins));
+    for (i = 0; i < n; i++) {
+        const float y = sFitPts[i][1] - u->position.y, x = fabsf(sFitPts[i][0] - u->position.x);
+        top = y > top ? y : top;
+        low = y < low ? y : low;
+        halfW = x > halfW ? x : halfW;
+    }
+    if (part == NULL || top < 12.0f) {
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        int bin = (int)((sFitPts[i][1] - u->position.y) / top * FIT_BINS);
+        bins[bin < 0 ? 0 : bin >= FIT_BINS ? FIT_BINS - 1 : bin]++;
+    }
+    for (i = 1; i < FIT_BINS; i++) {
+        peak = bins[i] > bins[peak] ? i : peak;
+    }
+    lo = hi = peak;
+    while (lo > 0 && bins[lo - 1] * 100 >= bins[peak] * FIT_GROW) {
+        lo--;
+    }
+    while (hi < FIT_BINS - 1 && bins[hi + 1] * 100 >= bins[peak] * FIT_GROW) {
+        hi++;
+    }
+    bodyLo = top * (float)lo / FIT_BINS;
+    bodyHi = top * (float)(hi + 1) / FIT_BINS;
+    raised = bodyLo > top * FIT_RAISED;
+    if (getenv("TTYD_SPMB_FIT") != NULL) {
+        char line[FIT_BINS * 5 + 1];
+        int at = 0;
+        for (i = 0; i < FIT_BINS; i++) {
+            at += snprintf(line + at, sizeof(line) - at, " %d", bins[i]);
+        }
+        printf("[spmb] %s fit: %d points, %.0f..%.0f over its feet, %.0f wide; by height:%s\n", kBoss[b].english, n, low,
+               top, halfW * 2.0f, line);
+    }
+    if (!raised && fabsf(top - boxTop) <= boxTop * FIT_OFF) {
+        printf("[spmb] %s%s: drawn as its box (%.0f tall, its box %.0f): its spots kept\n", kBoss[b].english,
+               form ? " (second form)" : "", top, boxTop);
+        fflush(stdout);
+        return;
+    }
+    if (!raised) {
+        top = top > 130.0f ? 130.0f : top; /* (kindMake's most) */
+        bodyLo = 0.0f, bodyHi = top;
+    }
+    midY = (bodyLo + bodyHi) * 0.5f;
+    /* (the jump's landing: TTYD's own put it near the top, the bomb's at 25 of 30) */
+    hitY = raised ? bodyLo + (bodyHi - bodyLo) * 0.7f : top * 0.5f;
+    w = halfW * 2.0f;
+    w = w < 24.0f ? 24.0f : w > 110.0f ? 110.0f : w;
+    part->hitBaseOffset.y = hitY;
+    part->hitCursorBaseOffset.y = bodyHi;
+    part->hitHeight = (s16)(bodyHi - bodyLo > 20.0f ? bodyHi - bodyLo : 20.0f);
+    if (part->kindPartParams != NULL) {
+        /* (its kind's too: what the game copies back from (btlevtcmd_ReplaceParts) is the drawn one) */
+        BattleUnitKindPart* kp = part->kindPartParams;
+        kp->hitBaseOffset.y = hitY;
+        kp->hitCursorBaseOffset.y = bodyHi;
+        kp->hitHeight = part->hitHeight;
+    }
+    u->height = (s16)top;
+    u->width = (s16)w;
+    u->statusIconOffset[1] = (s16)top;
+    u->offsetCenter.y = midY;
+    u->heldItemBaseOffset.y = midY;
+    u->bintaHitOffset.y = midY;
+    u->kissHitOffset.y = midY;
+    u->cutBaseOffset.y = midY;
+    u->cutHeight = bodyHi - bodyLo;
+    u->cutWidth = w;
+    k->burnFlameOffset.y = raised ? midY : top * 0.55f; /* (read from its kind each frame: BSE_Fire) */
+    sFitLift[b] = raised ? midY : 0.0f;
+    k->talkTogeBaseOffset.y = top;
+    printf("[spmb] %s%s: fitted to what's drawn: %.0f tall%s, its body %.0f..%.0f: hit at %.0f, flame at %.0f, "
+           "icons at %.0f (its box %.0f tall)\n",
+           kBoss[b].english, form ? " (second form)" : "", top, raised ? ", raised on its legs" : "", bodyLo, bodyHi,
+           hitY, k->burnFlameOffset.y, top, boxTop);
+    fflush(stdout);
+}
+
+static PortBossOutline sOutline; /* the boss's as it stands (contactFit), its hits read against it (tests) */
+
+/* the parts its outline is made of (ended by 0): itself; Brobot L-type's body and feet (its fists float ahead of it:
+ * what's hit is the robot, under its hat's brim) */
+static const int* partsDrawn(int b, int form) {
+    static const int kOne[] = {1, 0}, kRobot[] = {LP_BODY, LP_FOOT_F, LP_FOOT_B, 0};
+    return form && rematchOn(b) ? kRobot : kOne;
+}
+
+/* touched by hand (portBossOutlineByHand), its first form's and its second's; 0: as its outline has it. Mimi's second
+ * is her head, up on its spider's legs; Dimentio's his hat, his sleeves' points out past it */
+static const struct {
+    float x, y;
+} kSpot[B_COUNT][2] = {
+    [B_MIMI] = {{0.0f, 0.0f}, {8.0f, 98.0f}},
+    [B_DIMENTIO] = {{12.0f, 48.0f}, {0.0f, 0.0f}},
+};
+
+/* where it's touched (port/include/port/boss_contact.h): the front of what's drawn, near its top there, so jumps
+ * come down onto it, and hammers and running partners stop in front of it; and its shadow the size of what's drawn.
+ * (At the middle of its box, as first set, jumps sank through its head to its waist, and hammers swung from between
+ * its feet.) */
+static void contactFit(BattleUnit* u, int b) {
+    BattleUnitPart* part = BtlUnit_GetPartsPtr(u, 1);
+    const PortBossOutline* o = &sOutline;
+    const int form = u->work[UW_DRAWN] != 0;
+    if (part == NULL || o->n == 0) {
+        printf("[spmb] %s: no outline read: its spot kept\n", kBoss[b].english);
+        fflush(stdout);
+        return;
+    }
+    if (kSpot[b][form].y > 0.0f) {
+        portBossOutlineByHand(&sOutline, kSpot[b][form].x, kSpot[b][form].y, 0.0f);
+    }
+    portBossContactSet(u, part, o);
+    printf("[spmb] %s%s: touched %.0f ahead of its middle, %.0f up (drawn %.0f ahead, %.0f behind, %.0f tall, %.0f "
+           "ahead near the floor)\n",
+           kBoss[b].english, u->work[UW_DRAWN] ? " (second form)" : "", o->hitX, o->hitY, o->front, -o->back, o->top,
+           o->low);
+    portBossContactShadow(kBoss[b].english, part, o->front - o->back);
+    fflush(stdout);
+}
+
+/* once each form stands drawn (its wait): its spots fitted to it (above) */
+USER_FUNC(evt_spmb_fit) {
+    BattleUnit* u = selfUnit(event);
+    const int b = bossOfUnit(u);
+    int form, n;
+    if (!bossOk(b) || u->parts == NULL) {
+        return EVT_RETURN_DONE;
+    }
+    form = (int)u->work[UW_DRAWN];
+    if (sFitted[b] == form + 1) {
+        return EVT_RETURN_DONE;
+    }
+    if (isFirstCall) {
+        portBossTellsTrack(u);
+        portBossOutlineRead(u, partsDrawn(b, form), &sOutline); /* (its limbs' places kept from here on) */
+        sOutline.n = 0;
+        event->userWork[0] = 0;
+        return EVT_RETURN_BLOCK;
+    }
+    if (form && rematchOn(b)) {
+        /* (Brobot L-type: its numbers by hand, ltypeKindMake; only where it's touched and its shadow) */
+        event->userWork[0] = (EvtWord)((int)event->userWork[0] + 1);
+        if ((int)event->userWork[0] < 3 ||
+            (!portBossOutlineRead(u, partsDrawn(b, form), &sOutline) && (int)event->userWork[0] < 60)) {
+            return EVT_RETURN_BLOCK;
+        }
+        contactFit(u, b);
+        sFitted[b] = (signed char)(form + 1);
+        return EVT_RETURN_DONE;
+    }
+    event->userWork[0] = (EvtWord)((int)event->userWork[0] + 1);
+    if ((int)event->userWork[0] < 3) {
+        return EVT_RETURN_BLOCK; /* (its stand drawn a few frames first) */
+    }
+    if (sOutline.n == 0 && (int)event->userWork[0] < 40) {
+        /* (its outline first: a read marks its places read, the next one needs a draw between) */
+        portBossOutlineRead(u, partsDrawn(b, form), &sOutline);
+        return EVT_RETURN_BLOCK;
+    }
+    n = portBossJoints(u, sFitPts, TELLS_JOINTS);
+    if (n < 8) {
+        if ((int)event->userWork[0] < 60) {
+            return EVT_RETURN_BLOCK;
+        }
+        printf("[spmb] %s: nothing drawn read to fit to: its box's spots kept\n", kBoss[b].english);
+        fflush(stdout);
+    } else {
+        fitDrawn(u, b, form, n);
+    }
+    contactFit(u, b);
+    sFitted[b] = (signed char)(form + 1);
+    if (form && getenv("TTYD_SPMB_FIT") != NULL) {
+        /* (tests, spmb_mimilegs: its second form Burned, its flame seen, and its next hits shot: evt_spmb_fit_shot) */
+        BtlUnit_SetStatus(u, STATUS_BURN, 3, 1);
+        portShotRequestIn("spmbfit_burn", 30);
+        printf("[spmb] %s fit: Burned to see its flame\n", kBoss[b].english);
+        fflush(stdout);
+    }
+    return EVT_RETURN_DONE;
+}
+
+/* tests ($TTYD_SPMB_FIT): its first hits taken in its second form shot as they land (spmbfit_hit<N>), their spot
+ * logged */
+USER_FUNC(evt_spmb_fit_shot) {
+    static int sShots;
+    BattleUnit* u = selfUnit(event);
+    const int b = bossOfUnit(u);
+    BattleUnitPart* part = u != NULL ? BtlUnit_GetPartsPtr(u, 1) : NULL;
+    (void)isFirstCall;
+    if (bossOk(b) && part != NULL && u->work[UW_DRAWN] && sFitted[b] == 2 && sShots < 6 &&
+        getenv("TTYD_SPMB_FIT") != NULL) {
+        char name[32];
+        float x, y, z;
+        BtlUnit_GetHitPos(u, part, &x, &y, &z);
+        snprintf(name, sizeof(name), "spmbfit_hit%d", ++sShots);
+        portShotRequestIn(name, 1);
+        printf("[spmb] %s fit: hit %d taken at %.0f over its feet\n", kBoss[b].english, sShots, y - u->position.y);
+        fflush(stdout);
+    }
+    return EVT_RETURN_DONE;
+}
+
+/* The Burn's turn-start flame (the 60-frame pulse before its damage, BSE_TurnFirstProcessEffectMain) is made at its
+ * body part's place, its feet: under a raised body that's the empty floor between its legs. It's carried up onto
+ * the body each frame it burns (the game's own code untouched for everyone else). */
+static void burnTickPost(BOOL* r, BattleUnit* u) {
+    const int b = bossOfUnit(u);
+    (void)r;
+    if (bossOk(b) && sFitLift[b] > 0.0f && u->burnDamageFlameEff != NULL && u->burnDamageFlameEff->userdata != NULL &&
+        sFitted[b] == (int)u->work[UW_DRAWN] + 1) {
+        f32* wk = (f32*)u->burnDamageFlameEff->userdata;
+        BattleUnitPart* part = BtlUnit_GetPartsPtr(u, BtlUnit_GetBodyPartsId(u));
+        f32 x, y, z;
+        if (part != NULL) {
+            BtlUnit_GetPartsWorldPos(part, &x, &y, &z);
+            wk[2] = y + sFitLift[b] * u->sizeMultiplier;
+            if (getenv("TTYD_SPMB_FIT") != NULL) {
+                static int sSaid;
+                if (!sSaid) {
+                    /* (tests, spmb_mimilegs: the flame seen mid-pulse) */
+                    sSaid = 1;
+                    portShotRequestIn("spmbfit_burntick", 20);
+                    printf("[spmb] %s fit: its burn's flame at %.0f over its feet\n", kBoss[b].english,
+                           wk[2] - y);
+                    fflush(stdout);
+                }
+            }
+        }
+    }
+}
+
 static EVT_BEGIN(spmb_wait)
     CALL(btlevtcmd_AnimeChangePoseFromTable, BTL_UNIT_SELF, 1)
+    CALL(evt_spmb_fit)
     RETURN
 EVT_END()
 
 static EVT_BEGIN(spmb_damage)
+    CALL(evt_spmb_fit_shot)
     SET_VALUE(LW(10), -2)
     SET_VALUE(LW(11), 1)
     CALL_CHILD(btldefaultevt_Damage)
@@ -3517,7 +3902,7 @@ static void ltypeKindMake(void) {
     p->hitBaseOffset.y = bh * 0.5f;
     p->hitCursorBaseOffset.y = bh;
     p->hitHeight = (s16)bh;
-    p->shadowSize = (s16)(w < 120.0f ? w : 120.0f);
+    p->shadowSize = (s16)portBossShadowSize(w);
     fillPropPoses(sPropPoses[b], &sModel[b][MD_PROP]);
     p = &sLParts[LP_MISSILE - 1];
     partFrom(p, LP_MISSILE, kName[b], &sModel[b][MD_PROP], 0, sPropPoses[b]);
@@ -3581,6 +3966,9 @@ static void kindMake(int b) {
     BattleUnitKind* k = &sKind[b];
     const Model* m;
     float h0, w0, h, w;
+    sFitted[b] = 0; /* (fitted again to what's drawn: evt_spmb_fit) */
+    sFitLift[b] = 0.0f;
+    sOutline.n = 0;
     if (b == B_MRL) {
         mirrorStart();
         mirrorPowers(0);
@@ -3764,6 +4152,11 @@ int portSpmBossTattleCardIs(int kind) {
     return sTattleType >= 0 && kind == sTattleType;
 }
 
+/* Defeat counts (port/include/port/tlog_ledger.h): the log entry's key of the fight on now (NULL none) */
+const char* portSpmBossFightKey(void) {
+    return sFighting < 0 || !bossOk(sFighting) ? NULL : rematchOn(sFighting) ? "spmb_ltype" : kBoss[sFighting].key;
+}
+
 /* in: the boss, the result (1 won); out: 1 its first win on this file (its badge given) */
 USER_FUNC(evt_spmb_end) {
     EvtWord* args = event->args;
@@ -3771,6 +4164,7 @@ USER_FUNC(evt_spmb_end) {
     const int result = evtGetValue(event, args[1]);
     int first = 0;
     (void)isFirstCall;
+    reachLog();
     sFighting = -1;
     tattleGiveBack();
     if (rematchOn(b) && result == 1) {
@@ -3779,6 +4173,9 @@ USER_FUNC(evt_spmb_end) {
     } else if (bossOk(b) && result == 1) {
         first = !beaten(b);
         swByteSet(PORT_GSW_SPM_BOSSES_FIRST, swByteGet(PORT_GSW_SPM_BOSSES_FIRST) | (1 << b));
+    }
+    if (result == 1 && bossOk(b)) {
+        portTlogCountKey("sb:", rematchOn(b) ? "spmb_ltype" : kBoss[b].key); /* its Tattle Log page's count */
     }
     printf("[spmb] %s: %s%s (battle result %d)\n", rematchOn(b) ? "Brobot L-type" : bossOk(b) ? kBoss[b].english : "?",
            result == 1 ? "won" : result == 3 ? "lost" : "left", first ? ", the first win: its badge" : "", result);
@@ -3881,6 +4278,8 @@ static EVT_BEGIN(spmb_talk_fight)
     CALL(evt_npc_get_battle_result, LW(0))
     CALL(evt_spmb_end, LW(14), LW(0), LW(1))
     IF_INT_EQUAL(LW(0), 1)
+        /* evt_npc_wait_battle_end turns Mario/partner control back on; lock it for the win line and item get. */
+        CALL(evt_mario_key_onoff, 0)
         CALL(evt_msg_print, 0, LW(12), 0, LW(13))
         IF_INT_EQUAL(LW(1), 1)
             CALL(evt_spmb_reward, LW(14), LW(5), LW(6), LW(7), LW(8))
@@ -3891,6 +4290,7 @@ static EVT_BEGIN(spmb_talk_fight)
             CALL(evt_item_flag_on, LW(9), ITEM_FLAG_NO_TOUCH)
             CALL(evt_item_get_item, LW(9))
         END_IF
+        CALL(evt_mario_key_onoff, 1)
     END_IF
     RETURN
 EVT_END()
@@ -4019,8 +4419,28 @@ static int spotClear(int b, float x, float z) {
     return 1;
 }
 
+/* its NPC's cylinder (what Mario bumps into in Star Haven) against its model's box as drawn: most of the box's width.
+ * Fracktail's box is his whole length, the tail laid along the floor and the head up in the air, and at 0.8 of it
+ * his cylinder (up to 136 across) took in the open floor round his neck: Mario stopped well short of him (a playtest
+ * still, 12-16, with the cylinders shown). In his own game he has no one body box at all: he's a chain of parts
+ * (head, neck, body, arms, feet, tail), each struck on its own. So his cylinder is the part of him that stands on the floor where he stands, his chest and the neck's foot:
+ * 0.4 of the box, 40..70 across */
+static float boxWidth(float drawnWidth) {
+    const float w = drawnWidth * 0.8f;
+    return w < 20.0f ? 20.0f : w;
+}
+
+static float cylinderWidth(int b, float drawnWidth) {
+    float w;
+    if (b != B_FRACKTAIL) {
+        return boxWidth(drawnWidth);
+    }
+    w = drawnWidth * 0.4f;
+    return w < 40.0f ? 40.0f : w > 70.0f ? 70.0f : w;
+}
+
 /* the boss's NPC on a townsperson's tribe (as the Haven's partners: a Toad's), its animations its model's own, its
- * size what's drawn */
+ * size what's drawn (its width: cylinderWidth) */
 USER_FUNC(evt_spmb_set_tribe) {
     EvtWord* args = event->args;
     const int b = evtGetValue(event, args[0]);
@@ -4043,14 +4463,16 @@ USER_FUNC(evt_spmb_set_tribe) {
     sTribe[b].runAnimation = stand;
     npc->tribe = &sTribe[b];
     npc->scale.x = npc->scale.y = npc->scale.z = m->scale;
-    npc->width = (m->bb[3] - m->bb[0]) * m->scale * 0.8f;
+    npc->width = cylinderWidth(b, (m->bb[3] - m->bb[0]) * m->scale);
+    /* (the shadow is drawn from the width too, npcdrv.c's npcMain: kept the size of most of the box, as before) */
+    npc->shadowScale = boxWidth((m->bb[3] - m->bb[0]) * m->scale) / npc->width;
     npc->height = (m->bb[4] - m->bb[1]) * m->scale;
-    if (npc->width < 20.0f) {
-        npc->width = 20.0f;
-    }
     if (npc->height < 20.0f) {
         npc->height = 20.0f;
     }
+    printf("[spmb] %s: its cylinder %.0f across, %.0f tall (drawn %.0f wide)\n", kBoss[b].english, npc->width,
+           npc->height, (m->bb[3] - m->bb[0]) * m->scale);
+    fflush(stdout);
     snprintf(npc->stayAnim, sizeof(npc->stayAnim), "%s", stand);
     snprintf(npc->talkAnim, sizeof(npc->talkAnim), "%s", talk);
     snprintf(npc->currentAnim, sizeof(npc->currentAnim), "%s", stand);
@@ -4545,9 +4967,11 @@ static const char* textOf(const char* tag) {
 static int spmbDamagePre(s32* unitId, BattleUnit** target, BattleUnitPart** part, s32* damage, s32* fpDamage,
                          u32* result, u32* pattern, s32* flag) {
     BattleUnit* t = *target;
+    const char* hold = getenv("TTYD_SPMB_HOLD"); /* (held at this percent for good: every attack played on it) */
     (void)unitId, (void)part, (void)fpDamage, (void)result, (void)pattern, (void)flag;
-    if (t != NULL && *damage > 0 && sweepHold(bossOfUnit(t))) {
-        const int floor = t->maxHp * 6 / 10 > 1 ? t->maxHp * 6 / 10 : 1;
+    if (t != NULL && *damage > 0 && bossOfUnit(t) >= 0 && (hold != NULL || sweepHold(bossOfUnit(t)))) {
+        const int share = hold != NULL ? atoi(hold) : 60;
+        const int floor = t->maxHp * share / 100 > 1 ? t->maxHp * share / 100 : 1;
         *damage = t->currentHp - *damage >= floor ? *damage : t->currentHp > floor ? t->currentHp - floor : 0;
     }
     return 0;
@@ -4558,7 +4982,11 @@ static int mirrorDamagePre(s32* r, BattleUnit** attacker, BattleUnit** target, B
                            BattleWeapon** weapon, s32* flags) {
     const BattleUnit *a = *attacker, *t = *target;
     const BattleWeapon* w = *weapon;
-    (void)r, (void)part, (void)flags;
+    (void)r, (void)flags;
+    if (portBossContactOn() && a != NULL && t != NULL && w != NULL && *part != NULL && a->alliance == 0 &&
+        t->alliance == 1 && bossOfUnit(t) >= 0) {
+        portBossContactHit(kBoss[bossOfUnit(t)].english, &sOutline, a, t, *part, w);
+    }
     if (a != NULL && t != NULL && w != NULL && a->alliance == 0 && t->alliance == 1 && bossOfUnit(t) == B_MRL) {
         sAttacked = 1;
         if (a->currentKind == UNIT_MARIO) {
@@ -4585,7 +5013,47 @@ void portSpmBossesInit(void) {
     portModHostAddHook(1, kSlot_marioStMain, (void*)frameHook);
     portModHostAddHook(0, kSlot_marioStMain, (void*)preHook);
     portModHostAddHook(0, kSlot_BattleCheckDamage, (void*)mirrorDamagePre);
-    if (sweepOn()) {
+    portModHostAddHook(1, kSlot_BSE_TurnFirstProcessEffectMain, (void*)burnTickPost);
+    if (sweepOn() || getenv("TTYD_SPMB_HOLD") != NULL) {
         portModHostAddHook(0, kSlot_BattleDamageDirect, (void*)spmbDamagePre);
     }
+}
+
+/* --- the Tattle Log's Super Paper Mario log (port/include/port/tattle_sisters.h): the eight, then Brobot L-type --- */
+
+int portSpmBossLogCount(void) {
+    return B_COUNT + 1;
+}
+
+int portSpmBossLogInfo(int i, int make, PortSisterBoss* out) {
+    const int ltype = i == B_COUNT;
+    const int b = ltype ? B_MRL : i;
+    const int which = ltype ? MD_FORM : MD_MAIN;
+    const Model* m;
+    if (out == NULL || i < 0 || i > B_COUNT) {
+        return 0;
+    }
+    memset(out, 0, sizeof(*out));
+    out->english = ltype ? "Brobot L-type" : kBoss[b].english;
+    out->key = ltype ? "spmb_ltype" : kBoss[b].key;
+    out->tattle = textOf(ltype ? "pc_spmb_t5l" : kTattle[b]);
+    out->hp = ltype ? LTYPE_HP : kBoss[b].hp;
+    out->story = ltype ? LTYPE_STORY : kBoss[b].story;
+    out->due = gp != NULL && (ltype ? ltypeDue() : due(b));
+    out->beaten = gp != NULL && (ltype ? swGet(PORT_GSWF_SPM_REMATCH_FIRST) != 0 : beaten(b));
+    out->model = "";
+    out->anim = "";
+    if (make && portSpmLinked()) {
+        modelRead(b, MD_MAIN);
+        if (ltype) {
+            modelRead(b, MD_FORM);
+        }
+    }
+    m = &sModel[b][which];
+    if (m->as[0] != '\0') {
+        out->model = m->as;
+        out->anim = pick(m, P_STAND);
+        memcpy(out->bb, m->bb, sizeof(out->bb));
+    }
+    return 1;
 }

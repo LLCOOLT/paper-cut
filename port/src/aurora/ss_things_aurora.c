@@ -5,7 +5,8 @@
  * there after chapter 7, 420 coins in all, so the set can always be had), through the merchants' list
  * (PORT_SELECT_MERCHANT, as Rowf's). He stands on the first spot of his list with a floor that's clear of every NPC
  * in the room and of Mario's way in, behind the same Star Haven frame hook the Super Paper Mario bosses use, so he
- * follows the room. Off online and in replays, with the setting off or nothing linked: then he isn't there.
+ * follows the room. Off online and in replays, with the setting off or nothing linked: then he isn't there. Before
+ * a file's first Thing he says they're one-time buys and asks again (pc_ssth_07, once a talk; Not now: the list).
  *
  * Tests: $TTYD_SSTH_TEST=1 puts Mario in Star Haven beside the collector once a game runs, the story past chapter 7
  * if it's short of it. */
@@ -62,6 +63,13 @@ static const PortPgText kTexts[] = {
     {"pc_ssth_04", "Thank you! Use it well. Anything else?<k>", 1},
     {"pc_ssth_05", "That's every Thing I have! Use them well.<k>", 1},
     {"pc_ssth_06", "More Things are on their way to me. Come back after your next adventure!<k>", 1},
+    /* before the file's first Thing is bought (a tester's suggestion, 12-16: that they're one-time buys wasn't
+       plain enough from the greeting): asked once a talk, the list again on Not now */
+    {"pc_ssth_07",
+     "Just so you know: every Thing is a one-time buy! I have only one of each, and once you use it in battle, "
+     "it's gone for good.<p>Still want it?<o>",
+     1},
+    {"pc_ssth_08", "Buy|Not now", 2}, /* (both already in every language) */
 };
 
 static void setItemTexts(void) {
@@ -89,6 +97,26 @@ USER_FUNC(evt_ssth_stock) {
     (void)isFirstCall;
     evtSetValue(event, event->args[0], portSsThingsStock(stock, PORT_SS_THINGS));
     evtSetValue(event, event->args[1], portSsThingsLater());
+    return EVT_RETURN_DONE;
+}
+
+/* out: 1 when the warning is due: no Thing bought on this file yet (the first purchase) */
+USER_FUNC(evt_ssth_warn_due) {
+    int i, any = 0;
+    (void)isFirstCall;
+    for (i = 0; i < PORT_SS_THINGS && !any; i++) {
+        any = portSsThingBought(i);
+    }
+    evtSetValue(event, event->args[0], any ? 0 : 1);
+    return EVT_RETURN_DONE;
+}
+
+/* in: the answer to the warning (0 Buy) */
+USER_FUNC(evt_ssth_warn_log) {
+    (void)isFirstCall;
+    printf("[ssthings] the collector: one-time warning before the first Thing: %s\n",
+           evtGetValue(event, event->args[0]) == 0 ? "buy" : "not now");
+    fflush(stdout);
     return EVT_RETURN_DONE;
 }
 
@@ -120,6 +148,20 @@ static EVT_BEGIN(ssth_talk)
         CALL(evt_win_coin_off, LW(8))
         CALL(evt_msg_print, 0, STRING("pc_ssth_01"), 0, STRING(TOAD))
         RETURN
+    END_IF
+    /* (the file's first Thing: that each is a one-time buy, once a talk; LW(9) asked already) */
+    IF_INT_EQUAL(LW(9), 0)
+        CALL(evt_ssth_warn_due, LW(9))
+        IF_INT_EQUAL(LW(9), 1)
+            CALL(evt_msg_print, 0, STRING("pc_ssth_07"), 0, STRING(TOAD))
+            CALL(evt_msg_select, 0, STRING("pc_ssth_08"))
+            CALL(evt_msg_continue)
+            CALL(evt_ssth_warn_log, LW(0))
+            IF_INT_NOT_EQUAL(LW(0), 0)
+                GOTO(0)
+            END_IF
+        END_IF
+        SET_VALUE(LW(9), 1)
     END_IF
     CALL(evt_pouch_get_coin, LW(0))
     IF_INT_LESS(LW(0), LW(3))
@@ -264,7 +306,7 @@ static int preHook(void) {
 
 /* tests ($TTYD_SSTH_TEST=1): the story past chapter 7, Mario in Star Haven, set down beside the collector */
 static void testFrame(void) {
-    static int sAskedRoom, sPlaced;
+    static int sAskedRoom, sPlaced, sCtrl;
     const char* e = getenv("TTYD_SSTH_TEST");
     if (e == NULL || atoi(e) == 0 || !inField()) {
         return;
@@ -282,7 +324,10 @@ static void testFrame(void) {
             return;
         }
     }
-    if (!sPlaced && strcmp(gp->currentMapName, HAVEN_MAP) == 0 && marioChkCtrl()) {
+    /* (once Mario has had the controls a second, as spm_bosses_aurora.c's: placed at the first frame he had them,
+       mid walk-in, the walk carried him back to the east door, and the collector's NPC had no place yet (0, 0)) */
+    sCtrl = strcmp(gp->currentMapName, HAVEN_MAP) == 0 && marioChkCtrl() ? sCtrl + 1 : 0;
+    if (!sPlaced && sCtrl >= 60) {
         NpcEntry* npc = npcNameToPtr_NoAssert(TOAD);
         MarioWork* mp = marioGetPtr();
         float y;

@@ -10,10 +10,12 @@
 #include <string.h>
 #include "port/anim_pc.h"
 #include "port/costume.h"
+#include "port/gold_look.h"
 #include "port/labs.h"
 #include "port/lua_mods.h"
 #include "port/luigi.h"
 #include "port/pm64.h"
+#include "port/remake_charmove.h"
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/tr.h"
@@ -23,6 +25,7 @@
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
 #include "mario/mariost.h"
+#include "port/practice.h"
 
 /* ------------------------------------------------------- our own poses */
 
@@ -240,6 +243,7 @@ void portLooksFrame(void) {
         costumeNews(); /* (a costume just unlocked: said over the picture) */
     }
     portStickersFrame(); /* (the room's enemy stickers) */
+    portGoldLookFrame(); /* (Gold, the Journal's reward look: its unlock said once; port/gold_look.h) */
     if (gp == NULL || (seq != SEQ_GAME && seq != SEQ_BATTLE)) {
         sWants = 0;
     }
@@ -268,7 +272,12 @@ enum { AT_HAT, AT_BODY, AT_FIGURE };
  * or his whole figure; its height as a part of his; where its middle goes,
  * in sizes of what it sits on from that one's middle (x: toward his back,
  * the models face -x; y: up); in front of him (z > 0) or behind, in his
- * model's units; and how see-through it is. */
+ * model's units; and its picture from behind (a wearer
+ * with his back to us): "@NAME" a card of our own model a/pc_costume_back
+ * (tools/port/costume_back.py: the pictures the enemy has none of, made from
+ * its own by costume_back.recipe), "*NAME" the same worn from every side (wings:
+ * a pair, grown from his back), else the parts of the enemy's model it is
+ * without its face's (NULL: the same picture). */
 static const struct Costume {
     const char* name;
     int unit, unit2;
@@ -277,26 +286,28 @@ static const struct Costume {
     const char* parts; /* comma-separated; NULL: all the model shows */
     int on;
     float size, x, y, z;
-    unsigned char alpha;
+    const char* back;
 } kCostumes[] = {
     {"Koopa shell", UNIT_KOOPA_TROOPA, UNIT_KP_KOOPA, "c_nokoteki", "NKT_Z_1", "koura", AT_BODY, 0.55f, 0.6f, 0.05f,
-     -1.5f, 0xFF},
+     -1.5f, "@koopa"},
     {"Paratroopa wings", UNIT_PARATROOPA, UNIT_KP_PARATROOPA, "c_nokoteki", "PTP_Z_1", "hidaeihane,migihane", AT_BODY,
-     0.5f, 0.3f, 0.25f, -1.6f, 0xFF},
+     0.5f, 0.3f, 0.25f, -1.6f, "*para"},
     {"Spiky Goomba helmet", UNIT_SPIKY_GOOMBA, UNIT_HYPER_SPIKY_GOOMBA, "c_kuribo", "TGK_Z_2", "toge", AT_HAT, 0.42f,
-     0.0f, 0.35f, 0.8f, 0xFF},
+     0.0f, 0.35f, 0.8f, NULL},
     {"Paragoomba wings", UNIT_PARAGOOMBA, UNIT_HYPER_PARAGOOMBA, "c_kuribo", "PTK_Z_2", "migihane,hidarihane", AT_BODY,
-     0.45f, 0.3f, 0.2f, -1.6f, 0xFF},
-    /* (the Boo's quiet face, K_1: no open mouth lying across him; its eyes
-     * and mouth at his head, a sheet thrown over him, more sheet than wash) */
-    {"Boo sheet", UNIT_BOO, 0, "c_teresa", "K_1", NULL, AT_FIGURE, 1.05f, 0.0f, 0.22f, 1.5f, 0xC8},
+     0.45f, 0.3f, 0.2f, -1.6f, "*parag"},
+    /* (the Boo's quiet face, K_1, at his head: a sheet thrown over him. Not see-through: he is drawn with what's
+     * solid, and scenery drawn after him covered a see-through sheet wherever he wasn't behind it) */
+    {"Boo sheet", UNIT_BOO, 0, "c_teresa", "K_1", NULL, AT_FIGURE, 1.05f, 0.0f, 0.22f, 1.5f, "@boo"},
+    /* (from behind: the hood without its goggles and what's dark between them) */
     {"X-Naut hood", UNIT_X_NAUT, 0, "c_zako_n", "Z_1",
-     "pPlane20,pPlane16,pPlane10,pPlane9,pPlane14,pPlane18,pPlane19,pPlane15", AT_HAT, 0.5f, 0.0f, 0.0f, 0.9f, 0xFF},
+     "pPlane20,pPlane16,pPlane10,pPlane9,pPlane14,pPlane18,pPlane19,pPlane15", AT_HAT, 0.5f, 0.0f, 0.0f, 0.9f,
+     "pPlane16,pPlane14,pPlane18,pPlane19,pPlane15"},
     {"Bob-omb key", UNIT_BOB_OMB, UNIT_BULKY_BOB_OMB, "c_bomhey", "BOM_Z_1", "pPlane2", AT_BODY, 0.3f, 0.6f, 0.1f,
-     -1.2f, 0xFF},
+     -1.2f, "@key"},
     {"Buzzy Beetle shell", UNIT_BUZZY_BEETLE, 0, "c_met", "MET_Z_1", "pPlane5", AT_BODY, 0.45f, 0.4f, 0.05f, -1.5f,
-     0xFF},
-    {"Spiny shell", UNIT_SPINY, 0, "c_togezo", "TGZ_Z_1", "pPlane4", AT_BODY, 0.5f, 0.4f, 0.1f, -1.5f, 0xFF},
+     "@buzzy"},
+    {"Spiny shell", UNIT_SPINY, 0, "c_togezo", "TGZ_Z_1", "pPlane4", AT_BODY, 0.5f, 0.4f, 0.1f, -1.5f, "@spiny"},
 };
 #define COSTUMES ((int)(sizeof(kCostumes) / sizeof(kCostumes[0])))
 
@@ -316,8 +327,34 @@ static const struct Fit* fitFor(int i, int pick) {
     return &kFits[i][pick >= 0 && pick < PORT_PLAY_AS_COUNT ? pick : 0];
 }
 
+/* our own model with the costumes' pictures from behind, and the one animation it stands in */
+#define BACK_MODEL "pc_costume_back"
+#define BACK_ANIM "Z_1"
+
+/* costume c's card there, for a wearer with his back to us (behind) or not, or NULL (it has none for that side, or
+ * the pictures couldn't be made from this disc) */
+static const char* cardOf(const struct Costume* c, int behind) {
+    return c->back != NULL && portCostumeBackReady() && (c->back[0] == '*' || (behind && c->back[0] == '@'))
+               ? c->back + 1
+               : NULL;
+}
+
+/* the game's frame: the poses costume i is drawn from, wanted together, so a wearer who turns round finds the other
+ * picture there */
+static void wantPoses(int i) {
+    portCosmeticPoseWant(kCostumes[i].model, kCostumes[i].anim);
+    if (cardOf(&kCostumes[i], 1) != NULL) {
+        portCosmeticPoseWant(BACK_MODEL, BACK_ANIM);
+    }
+}
+
 static const struct Fit* fitNow(int i) {
     return fitFor(i, portPlayAs());
+}
+
+/* the same for a wearer with his back to us (kBackFits: x and y are the whole way from the slot's middle) */
+static const struct Fit* backFitFor(int i, int pick) {
+    return &kBackFits[i][pick >= 0 && pick < PORT_PLAY_AS_COUNT ? pick : 0];
 }
 
 int portCostumeFits(int i) {
@@ -366,7 +403,7 @@ int portCostumeCurrent(void) {
    this frame, as this player's own is (the game's frame, never a draw) */
 void portCostumeWantOther(int costume) {
     if (costume >= 1 && costume <= COSTUMES) {
-        portCosmeticPoseWant(kCostumes[costume - 1].model, kCostumes[costume - 1].anim);
+        wantPoses(costume - 1);
     }
 }
 
@@ -374,7 +411,7 @@ void portCostumeWantOther(int costume) {
 static void costumeWant(void) {
     const int i = portCostumeCurrent() - 1;
     if (i >= 0 && i < COSTUMES && portCostumeUnlocked(i)) {
-        portCosmeticPoseWant(kCostumes[i].model, kCostumes[i].anim);
+        wantPoses(i);
     }
 }
 
@@ -399,7 +436,7 @@ int portCostumeUnlockedCount(void) {
 void portSaveStateNotice(const char* text); /* (savestate_aurora.c; gameplus_pc.c's weak stub) */
 static void costumeNews(void) {
     static unsigned sHad;
-    static int sSlot = -2, sSettled;
+    static int sLoads = -2, sSettled;
     const SequenceType seq = seqGetSeq();
     unsigned now = 0;
     int i;
@@ -413,9 +450,9 @@ static void costumeNews(void) {
     for (i = 0; i < COSTUMES; i++) {
         now |= (unsigned)(portCostumeUnlocked(i) != 0) << i;
     }
-    if (!sSettled || sSlot != gp->saveSlot) {
+    if (!sSettled || sLoads != portPracticeFileLoads()) {
         sHad = now;
-        sSlot = gp->saveSlot;
+        sLoads = portPracticeFileLoads();
         sSettled = 1;
         return;
     }
@@ -646,7 +683,7 @@ static int placeOn(int poseId, int on, Place* out) {
 }
 
 /* tests: $TTYD_COSTUME_LOG logs where a costume sits each time that changes ("[costume] ...") */
-static void costumeLog(const struct Costume* c, AnimationPoseData* d, int on, const Place* at) {
+static void costumeLog(const struct Costume* c, AnimationPoseData* d, int on, const Place* at, const char* behind) {
     /* (a log's own: kept outside the save states' sections, PORT_HOST_DATA, not put back with the game) */
     static const char* sLast[2] PORT_HOST_DATA;
     static char sModel[64] PORT_HOST_DATA;
@@ -662,9 +699,10 @@ static void costumeLog(const struct Costume* c, AnimationPoseData* d, int on, co
     sLast[1] = at->group;
     sOn = on;
     snprintf(sModel, sizeof(sModel), "%s", d->fileName);
-    printf("[costume] %s on %s: %s %s%s\n", c->name, d->fileName,
+    printf("[costume] %s on %s: %s %s%s%s%s\n", c->name, d->fileName,
            on == AT_HAT ? "hat" : on == AT_BODY ? "body" : "figure",
-           at->group != NULL ? "at " : "", at->group != NULL ? at->group : "by height");
+           at->group != NULL ? "at " : "", at->group != NULL ? at->group : "by height",
+           behind != NULL ? ", from behind: " : "", behind != NULL ? behind : "");
     fflush(stdout);
 }
 
@@ -696,7 +734,8 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
     AnimationPoseData* cd;
     Box part = {0};
     Place at;
-    Mtx m, t, id;
+    Mtx m, t, id, sheet;
+    const char *card, *parts;
     float height, k, nx, ny, z, turn;
     int pose, g, n, back, front;
 
@@ -704,10 +743,26 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
         return; /* (a paper form: a plane, a boat, ... is a picture of him) */
     }
     c = &kCostumes[i];
-    fit = fitFor(i, pick);
-    if ((pose = portCosmeticPose(c->model, c->anim)) < 0 || !placeOn(drawn, c->on, &at)) {
+    dd = animPoseGetAnimBaseDataPtr(drawn);
+    /* his back to us (Mario's back-facing model a_mario_r and its emblem copies a_mario_lr, _wr and _wlr; Peach's
+     * c_peach_r and ours of it, c_peach_r_pc; Bowser's c_koopa_r_pc; Luigi's R poses still show his front): his back
+     * is toward us, so everything is in front of him, each costume in its picture from behind */
+    {
+        const size_t len = strlen(dd->fileName);
+        back = (len > 2 && !strcmp(dd->fileName + len - 2, "_r")) ||
+               (len > 5 && !strcmp(dd->fileName + len - 5, "_r_pc")) ||
+               (!strncmp(dd->fileName, "a_mario_", 8) && dd->fileName[len - 1] == 'r');
+        /* (on the remake's model: by its own turn, and its own back) */
+        PSMTXCopy(mtx, sheet);
+        portRemakeSheetAt(drawn, sheet, &back);
+    }
+    fit = back ? backFitFor(i, pick) : fitFor(i, pick);
+    card = cardOf(c, back);
+    pose = card != NULL ? portCosmeticPose(BACK_MODEL, BACK_ANIM) : portCosmeticPose(c->model, c->anim);
+    if (pose < 0 || !placeOn(drawn, c->on, &at)) {
         return;
     }
+    parts = card != NULL ? card : back && c->back != NULL && strchr("@*", c->back[0]) == NULL ? c->back : c->parts;
     cd = animPoseGetAnimBaseDataPtr(pose);
     PSMTXIdentity(id);
     n = portAnimPoseGroupMatrices(pose, id, sCostumeMtx, MAX_GROUPS);
@@ -715,7 +770,7 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
         return;
     }
     for (g = 0; g < n; g++) {
-        sMask[g] = c->parts == NULL || listed(c->parts, cd->groups[g].name);
+        sMask[g] = parts == NULL || listed(parts, cd->groups[g].name);
         if (sMask[g]) {
             groupBox(pose, sCostumeMtx, g, &part);
         }
@@ -724,38 +779,35 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
         return;
     }
     /* his height (the model's own bounds: steady as he moves) */
-    dd = animPoseGetAnimBaseDataPtr(drawn);
     height = dd->bboxMax.y - dd->bboxMin.y;
     if (!(height > 4.0f && height < 200.0f)) {
         height = 23.0f;
     }
-    k = c->size * fit->size * height / (part.y1 - part.y0);
-    /* his back to us (Mario's back-facing model a_mario_r; Luigi's R poses
-     * still show his face): his back is toward us, not to the side, so what
-     * sits on it goes on him in the middle, and everything is in front (a
-     * helmet, a sheet over him, a shell on his back) */
-    {
-        /* (Peach's back-facing model c_peach_r, and ours of it, c_peach_r_pc; Bowser's c_koopa_r_pc; Mario's
-         * emblem copies of his, a_mario_lr, _wr and _wlr) */
-        const size_t len = strlen(dd->fileName);
-        back = (len > 2 && !strcmp(dd->fileName + len - 2, "_r")) ||
-               (len > 5 && !strcmp(dd->fileName + len - 5, "_r_pc")) ||
-               (!strncmp(dd->fileName, "a_mario_", 8) && dd->fileName[len - 1] == 'r');
-    }
-    /* in front of what it sits on (z > 0; from behind everything is) or behind it, clear of its drawings */
+    /* (a card of ours is made at the size it's worn) */
+    k = card != NULL ? fit->size : c->size * fit->size * height / (part.y1 - part.y0);
+    /* in front of what it sits on (z > 0) or behind it, clear of its drawings; from behind in front of all of him
+     * (his hair, Peach's crown and Bowser's spikes too) */
     front = back || c->z > 0.0f;
+    if (back) {
+        Box all = {0};
+        const int groups = animPoseGetAnimBaseDataPtr(drawn)->groupCount;
+        for (g = 0; g < groups && g < MAX_GROUPS; g++) {
+            groupBox(drawn, sMarioMtx, g, &all);
+        }
+        at.z1 = all.any ? fmaxf(all.z1, at.z1) : at.z1;
+    }
     z = front ? fmaxf(fabsf(c->z), at.z1 + 0.2f) + fit->dz : fminf(c->z, at.z0 - 0.2f) - fit->dz;
     /* moved on it as its group turns and squashes */
-    nx = (back ? 0.0f : c->x + fit->x) * at.w * at.squash;
-    ny = (c->y + fit->y) * at.h * at.squash;
+    nx = (back ? fit->x : c->x + fit->x) * at.w * at.squash;
+    ny = (back ? fit->y : c->y + fit->y) * at.h * at.squash;
     turn = 0.017453292f * at.turn;
     at.x += cosf(turn) * nx - sinf(turn) * ny;
     at.y += sinf(turn) * nx + cosf(turn) * ny;
-    costumeLog(c, dd, c->on, &at);
+    costumeLog(c, dd, c->on, &at, back ? (card != NULL ? card : parts) : NULL);
 
     /* as _animPoseDrawMtx turns and sizes him, then onto him */
     dp = animPoseGetAnimPosePtr(drawn);
-    PSMTXCopy(mtx, m);
+    PSMTXCopy(sheet, m);
     if (dp->flags & ANIM_POSE_FLAG_PERA) {
         if (dp->rotationY != 0.0f) {
             PSMTXRotRad(t, 'y', 0.017453292f * dp->rotationY);
@@ -782,11 +834,11 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
     k *= at.squash;
     PSMTXScale(t, k, k, k);
     PSMTXConcat(m, t, m);
-    PSMTXTrans(t, -(part.x0 + part.x1) * 0.5f, -(part.y0 + part.y1) * 0.5f, -(part.z0 + part.z1) * 0.5f);
+    PSMTXTrans(t, -(part.x0 + part.x1) * 0.5f, -(part.y0 + part.y1) * 0.5f,
+                back ? -part.z0 : -(part.z0 + part.z1) * 0.5f); /* (from behind the deepest part clears him) */
     PSMTXConcat(m, t, m);
 
-    /* his material as the game set it for this draw (fades, flashes), and
-     * the costume's own see-through */
+    /* his material as the game set it for this draw (fades, flashes) */
     cp = animPoseGetAnimPosePtr(pose);
     cp->flags &= ~(ANIM_POSE_FLAG_PERA | ANIM_POSE_FLAG_INSTANT_TURN);
     cp->materialFlag = dp->materialFlag;
@@ -795,13 +847,6 @@ static void costumeDraw(int i, int pick, int drawn, int source, Mtx mtx, int xlu
     cp->materialColor2 = dp->materialColor2;
     cp->gxCallback = dp->gxCallback;
     cp->disableDraw = dp->disableDraw;
-    if (c->alpha < 0xFF) {
-        if (!(cp->materialFlag & ANIM_MATERIAL_FLAG_EVT_COLOR)) {
-            cp->materialFlag |= ANIM_MATERIAL_FLAG_EVT_COLOR;
-            cp->materialColor = (GXColor){0xFF, 0xFF, 0xFF, 0xFF};
-        }
-        cp->materialColor.a = (unsigned char)(cp->materialColor.a * c->alpha / 0xFF);
-    }
     gPortAnimShapeMask = sMask;
     animPoseDrawMtx(pose, m, xluMode, 0.0f, 1.0f);
     gPortAnimShapeMask = NULL;

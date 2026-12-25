@@ -29,6 +29,8 @@ void portSsBossesInit(void);
 /* win_log.c's Tattle card: unit type kind is one of these bosses in its fight now (its card shows its name alone,
  * not the stand-in unit type's number) */
 int portSsBossTattleCardIs(int kind);
+/* the box (min xyz, max xyz) its tattle card's picture frames: the model as it stands; 1 filled */
+int portSsBossTattleBounds(int kind, float bb[6]);
 /* boss b (0 Megasparkle Goomba .. 7 Bowser, the order above) beaten on this file: 1. For other features' rewards
  * (a reward per refight stays finite: each boss's first win counts once). */
 int portSsBossBeaten(int b);

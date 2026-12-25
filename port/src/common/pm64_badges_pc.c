@@ -14,21 +14,28 @@
  *   told as Dizzy Stomp (while no real Sleepy Stomp is worn);
  * - Peekaboo: every enemy's HP shown, tattled or not (battle_seq_command.c BattleDrawEnemyHP);
  * - Pay-Off: as many coins as the damage Mario's side took, when the battle's won (battlex_pc.c);
- * - Speedy Spin, Spin Attack, Dizzy Attack: the Spin Dash's (pm64_spin_pc.c), with "pm64_spin" on.
+ * - Speedy Spin, Spin Attack, Dizzy Attack: the Spin Dash's (pm64_spin_pc.c), with "pm64_spin" on;
+ * - Attack FX A-E (0.7.1): their TTYD Attack FX's place in the fight, but each plays its own Paper Mario sound
+ *   from the ROM (portPm64AttackFxSfx below), their texts saying which.
  *
  * The icons' offsets are the icon archive's order (the decomp's tools/splat_ext/icon.yaml: each badge a
  * "pair", 32x32 CI4 and two palettes, 0x240 bytes), the moves' the move table's (src/move_table.yaml).
  *
- * Only with a ROM linked and "pm64_badges" on; online only when every player has the ROM (the hello's
+ * Only with a ROM linked and "pm64_badges" on (Attack FX A-E worn need no setting: badgeWorks); online only when every player has the ROM (the hello's
  * pm64, portPm64PartnersActive). Their ids are past the game's (port/include/port/battlex.h). */
+#include "port/rando_pool.h"
 #include "port/battlex.h"
 #include "port/brothers.h"
+#include "port/luigi_challenge.h"
 #include "port/pm64.h"
 #include "port/pm64_media.h"
+#include "port/pm64_sfx.h"
 #include "port/pm64_spin.h"
 #include "port/pm64_spirits.h"
+#include "port/pm64_text.h"
 #include "port/settings.h"
 #include "port/statesync.h"
+#include "port/toggles.h"
 #include "battle/battle.h"
 #include "battle/battle_mario.h"
 #include "battle/battle_unit.h"
@@ -40,7 +47,10 @@
 #include <string.h>
 
 typedef struct Pm64Badge {
-    const char* english;
+    const char* english; /* its name for logs, records and the randomizer, never translated */
+    const char* own;     /* what it does in Paper Cut's own words, where the ROM has none in the game's language
+                            (port/pm64_text.h; translated in port/assets/lang/<code>/pm64-items-071.txt); NULL Attack
+                            FX A-E: kAttackFx's below, always */
     int move;          /* gMoveTable index (the decomp's move_table.yaml order) */
     unsigned icon;     /* the icon archive's offset of its picture (a "pair": CI4 32x32, two palettes) */
     short grants[PORT_BADGE_GRANTS];
@@ -49,24 +59,48 @@ typedef struct Pm64Badge {
 } Pm64Badge;
 
 static const Pm64Badge kBadges[] = {
-    {"Attack FX A", 84, 0x18A80, {ITEM_ATTACK_FX_R}, ITEM_ATTACK_FX_R},
-    {"Attack FX B", 86, 0x21A80, {ITEM_ATTACK_FX_G}, ITEM_ATTACK_FX_G},
-    {"Attack FX C", 88, 0x21F00, {ITEM_ATTACK_FX_B}, ITEM_ATTACK_FX_B},
-    {"Attack FX D", 85, 0x21840, {ITEM_ATTACK_FX_Y}, ITEM_ATTACK_FX_Y},
-    {"Attack FX E", 87, 0x21CC0, {ITEM_ATTACK_FX_P}, ITEM_ATTACK_FX_P},
-    {"Dizzy Stomp", 34, 0x17F40, {ITEM_SLEEPY_STOMP}, ITEM_SLEEPY_STOMP, 2},
-    {"Mega Jump", 45, 0x1BE40, {ITEM_POWER_JUMP, ITEM_POWER_JUMP}, ITEM_POWER_JUMP, 6},
-    {"Mega Smash", 23, 0x1C500, {ITEM_POWER_SMASH, ITEM_POWER_SMASH}, ITEM_POWER_SMASH, 6},
-    {"Power Quake", 20, 0x16440, {ITEM_QUAKE_HAMMER, ITEM_QUAKE_HAMMER}, ITEM_QUAKE_HAMMER, 4},
-    {"Mega Quake", 14, 0x16680, {ITEM_QUAKE_HAMMER, ITEM_QUAKE_HAMMER, ITEM_QUAKE_HAMMER}, ITEM_QUAKE_HAMMER, 7},
-    {"Triple Dip", 54, 0x1B540, {ITEM_DOUBLE_DIP, ITEM_DOUBLE_DIP}, ITEM_DOUBLE_DIP, 6},
-    {"Damage Dodge", 51, 0x1F680, {ITEM_DEFEND_PLUS}, ITEM_DEFEND_PLUS},
-    {"Peekaboo", 118, 0x213C0, {0}, ITEM_TIMING_TUTOR},
-    {"Pay-Off", 99, 0x19EC0, {0}, ITEM_REFUND},
+    {"Attack FX A", NULL, 84, 0x18A80, {ITEM_ATTACK_FX_R}, ITEM_ATTACK_FX_R},
+    {"Attack FX B", NULL, 86, 0x21A80, {ITEM_ATTACK_FX_G}, ITEM_ATTACK_FX_G},
+    {"Attack FX C", NULL, 88, 0x21F00, {ITEM_ATTACK_FX_B}, ITEM_ATTACK_FX_B},
+    {"Attack FX D", NULL, 85, 0x21840, {ITEM_ATTACK_FX_Y}, ITEM_ATTACK_FX_Y},
+    {"Attack FX E", NULL, 87, 0x21CC0, {ITEM_ATTACK_FX_P}, ITEM_ATTACK_FX_P},
+    {"Dizzy Stomp",
+     "Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.",
+     34, 0x17F40, {ITEM_SLEEPY_STOMP}, ITEM_SLEEPY_STOMP, 2},
+    {"Mega Jump",
+     "Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.",
+     45, 0x1BE40, {ITEM_POWER_JUMP, ITEM_POWER_JUMP}, ITEM_POWER_JUMP, 6},
+    {"Mega Smash",
+     "Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.",
+     23, 0x1C500, {ITEM_POWER_SMASH, ITEM_POWER_SMASH}, ITEM_POWER_SMASH, 6},
+    {"Power Quake",
+     "Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.",
+     20, 0x16440, {ITEM_QUAKE_HAMMER, ITEM_QUAKE_HAMMER}, ITEM_QUAKE_HAMMER, 4},
+    {"Mega Quake",
+     "Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.",
+     14, 0x16680, {ITEM_QUAKE_HAMMER, ITEM_QUAKE_HAMMER, ITEM_QUAKE_HAMMER}, ITEM_QUAKE_HAMMER, 7},
+    {"Triple Dip",
+     "Lets you use three items in one turn. It costs 6 FP.",
+     54, 0x1B540, {ITEM_DOUBLE_DIP, ITEM_DOUBLE_DIP}, ITEM_DOUBLE_DIP, 6},
+    {"Damage Dodge",
+     "A well-timed guard takes 1 more off the damage.",
+     51, 0x1F680, {ITEM_DEFEND_PLUS}, ITEM_DEFEND_PLUS},
+    {"Peekaboo",
+     "Shows every enemy's HP in battle.",
+     118, 0x213C0, {0}, ITEM_TIMING_TUTOR},
+    {"Pay-Off",
+     "Pays you coins after a battle for the damage you took.",
+     99, 0x19EC0, {0}, ITEM_REFUND},
     /* 0.5.1: the Spin Dash's (their effects: pm64_spin_pc.c); Dizzy Attack, the 17th, is past the first range */
-    {"Speedy Spin", 109, 0x1D940, {0}, ITEM_SLOW_GO},
-    {"Spin Attack", 106, 0x1DB80, {0}, ITEM_BUMP_ATTACK},
-    {"Dizzy Attack", 107, 0x1D700, {0}, ITEM_HEAD_RATTLE},
+    {"Speedy Spin",
+     "Mario's Spin Dash goes farther.",
+     109, 0x1D940, {0}, ITEM_SLOW_GO},
+    {"Spin Attack",
+     "Mario's Spin Dash defeats weaker enemies on the spot.",
+     106, 0x1DB80, {0}, ITEM_BUMP_ATTACK},
+    {"Dizzy Attack",
+     "Mario's Spin Dash makes an enemy dizzy before the battle.",
+     107, 0x1D700, {0}, ITEM_HEAD_RATTLE},
 };
 #define BADGES (int)(sizeof(kBadges) / sizeof(kBadges[0]))
 typedef char kTripleDipId[PORT_PM64_BADGE_TRIPLE_DIP == PORT_PM64_BADGE_MIN + 10 ? 1 : -1];
@@ -88,7 +122,20 @@ int portPm64BadgesActive(void) {
  * icons stand in: pm64_badges_aurora.c), with the setting on; online as every player's game has them */
 static int badgesWork(void) {
     (void)portPm64BadgesActive(); /* (its setting declared) */
-    return *portSettingsFind("pm64_badges") != 0 && (!portStateSyncOn() || portPm64PartnersActive());
+    return (*portSettingsFind("pm64_badges") != 0 || (portRandoPoolWorldFinds() & PORT_FINDS_PM64_BADGES)) &&
+           (!portStateSyncOn() || portPm64PartnersActive());
+}
+
+#define ATTACK_FX 5 /* Attack FX A-E: kBadges' first five */
+
+/* badge i does what it says now. Attack FX A-E need no setting: "pm64_badges" (off by default) is Rowf and his
+ * stock, and a player who wears one of these hears it (a tester wore all five with it off and heard none). Not in
+ * Console-accurate mode; online as badgesWork */
+static int badgeWorks(int i) {
+    if (i >= 0 && i < ATTACK_FX && !portConsoleAccurate() && (!portStateSyncOn() || portPm64PartnersActive())) {
+        return 1;
+    }
+    return badgesWork();
 }
 
 int portPm64BadgeCount(void) {
@@ -135,7 +182,7 @@ int portPm64BadgeGrants(int id, const short** grants) {
     const int i = badgeOf(id);
     int n;
     *grants = NULL;
-    if (i < 0 || !badgesWork()) {
+    if (i < 0 || !badgeWorks(i)) {
         return 0;
     }
     for (n = 0; n < PORT_BADGE_GRANTS && kBadges[i].grants[n] != 0; n++) {
@@ -149,32 +196,146 @@ const char* portPm64BadgeEnglish(int id) {
     return i >= 0 ? kBadges[i].english : "";
 }
 
-/* the badge's name and description from the ROM (UTF-8); 0 without them */
 int portPm64BadgeText(int id, char* name, size_t nameSize, char* desc, size_t descSize) {
     const int i = badgeOf(id);
+    unsigned nameMsg = 0, descMsg = 0;
     Pm64Move m;
     name[0] = desc[0] = '\0';
-    if (i < 0 || !portPm64Move(kBadges[i].move, &m)) {
-        return 0;
+    if (i < 0) {
+        return PM64_WORDS_HOST;
     }
-    if (portPm64MessageText(m.nameMsg, 0, name, nameSize) <= 0) {
-        snprintf(name, nameSize, "%s", kBadges[i].english);
+    if (portPm64Move(kBadges[i].move, &m)) {
+        /* (the spin badges' moves have no name in the table: the badge's own, numbered as its description is) */
+        nameMsg = m.nameMsg != 0 ? m.nameMsg : m.fullDescMsg != 0 ? PM64_MSG(0x26, m.fullDescMsg & 0xFFFF) : 0;
+        descMsg = m.fullDescMsg;
     }
-    portPm64MessageText(m.fullDescMsg, 0, desc, descSize);
-    return 1;
+    if (kBadges[i].own == NULL) { /* Attack FX A-E: ours, the sound each plays (the ROM's say only that it changes) */
+        return portPm64ItemWords(kBadges[i].english, nameMsg, portPm64AttackFxDesc(id), 0, name, nameSize, desc, descSize);
+    }
+    return portPm64ItemWords(kBadges[i].english, nameMsg, kBadges[i].own, descMsg, name, nameSize, desc, descSize);
+}
+
+void portPm64DizzyStompText(char* name, size_t nameSize, char* desc, size_t descSize) {
+    char skip[64];
+    Pm64Move m;
+    portPm64BadgeText(PORT_PM64_BADGE_DIZZY_STOMP, name, nameSize, desc, descSize);
+    portPm64ItemWords("Dizzy Stomp", 0, "A jump that can leave an enemy dizzy.",
+                      portPm64Move(kBadges[badgeOf(PORT_PM64_BADGE_DIZZY_STOMP)].move, &m) ? m.shortDescMsg : 0, skip,
+                      sizeof(skip), desc, descSize);
 }
 
 /* how many of PM64 badge id are worn now (0 while they're off) */
 int portPm64BadgeWorn(int id) {
     PouchData* p = pouchGetPtr();
     int i, n = 0;
-    if (p == NULL || badgeOf(id) < 0 || !badgesWork()) {
+    if (p == NULL || badgeOf(id) < 0 || !badgeWorks(badgeOf(id))) {
         return 0;
     }
     for (i = 0; i < MAX_BADGES; i++) {
         n += p->equippedBadges[i] == id;
     }
     return n;
+}
+
+/* --- Attack FX A-E (0.7.1): Paper Mario's own sounds ---
+ * In Paper Mario (the decomp's src/battle/dmg_player.c, with src/inventory.c's player_team_is_ability_active) each
+ * Attack FX badge worn plays a sound of its own as Mario's attack lands: A a Life Shroom's chime, B a slide
+ * whistle, C a bonked Whacka, D a Bellbell Plant's ring (Lavalava Island's), E a Yoshi's call (one of those worn picked at random per hit,
+ * as TTYD picks among its own). Here each counts as one of TTYD's five (kBadges' grants: what Hooktail is weak to,
+ * how the game picks among those worn) and, as the hit's TTYD Attack FX sound would play, its Paper Mario sound
+ * plays in its place, the TTYD one its stand-in (its timing and 3D place; pm64_sfx.h). With no ROM linked, or its
+ * sounds unread, the TTYD Attack FX's own sound plays. */
+typedef struct AttackFx {
+    int badge;         /* kBadges' index */
+    short ttyd;        /* the TTYD Attack FX it counts as */
+    const char* sound; /* the PM64 sound (the decomp's enum SoundIDs name) */
+    const char* desc;  /* its description (Paper Cut's: the ROM's says only that the sound changes) */
+} AttackFx;
+static const AttackFx kAttackFx[] = {
+    {0, ITEM_ATTACK_FX_R, "SOUND_LIFE_SHROOM_CHIME", "Mario's attacks ring out with a Life Shroom's chime."},
+    {1, ITEM_ATTACK_FX_G, "SOUND_SLIDE_WHISTLE_OUT", "Mario's attacks sound like a slide whistle."},
+    {2, ITEM_ATTACK_FX_B, "SOUND_HIT_WHACKA", "Mario's attacks make the sound of a bonked Whacka."},
+    {3, ITEM_ATTACK_FX_Y, "SOUND_PLANTS_BELL", "Mario's attacks ring like a Bellbell Plant."},
+    {4, ITEM_ATTACK_FX_P, "SOUND_YOSHI", "Mario's attacks sound like a Yoshi's call."},
+};
+typedef char kAttackFxFit[sizeof(kAttackFx) / sizeof(kAttackFx[0]) == ATTACK_FX ? 1 : -1];
+
+const char* portPm64AttackFxDesc(int id) {
+    const int i = badgeOf(id);
+    int k;
+    for (k = 0; k < ATTACK_FX && i >= 0; k++) {
+        if (kAttackFx[k].badge == i) {
+            return kAttackFx[k].desc;
+        }
+    }
+    return NULL;
+}
+
+/* the Attack FX that counts as ttydBadge, how many of its PM64 badge are worn (*pm64) and of the others that count
+ * as ttydBadge (*ttyd: TTYD's own, and any other Paper Cut badge granting it) */
+static const AttackFx* attackFxWorn(int ttydBadge, int* pm64, int* ttyd) {
+    PouchData* p = pouchGetPtr();
+    int k, j;
+    *pm64 = *ttyd = 0;
+    for (k = 0; k < ATTACK_FX && kAttackFx[k].ttyd != ttydBadge; k++) {
+    }
+    if (k == ATTACK_FX || p == NULL) {
+        return k == ATTACK_FX ? NULL : &kAttackFx[k];
+    }
+    *pm64 = portPm64BadgeWorn(portPm64BadgeId(kAttackFx[k].badge));
+    for (j = 0; j < MAX_BADGES; j++) {
+        *ttyd += p->equippedBadges[j] == ttydBadge;
+    }
+    *ttyd += portBadgeEquippedGrants(ttydBadge) - *pm64;
+    return &kAttackFx[k];
+}
+
+int portPm64AttackFxShare(int ttydBadge) {
+    int pm64, ttyd;
+    attackFxWorn(ttydBadge, &pm64, &ttyd);
+    return pm64 > 0 && ttyd > 0 ? 2 : 1;
+}
+
+const char* portPm64AttackFxSfx(int ttydBadge, const char* ttydSfx) {
+    static char sName[96];
+    static int sLog = -1;
+    /* (a TTYD and a PM64 badge of one colour both worn: that colour's hits theirs in turn, no game rng. A turn of
+       each colour's own: one turn for all gave a jump's first hit always to Paper Mario's and its second, the one
+       left ringing, always to TTYD's) */
+    static unsigned sTurn[ATTACK_FX];
+    const AttackFx* fx;
+    const char* out = ttydSfx;
+    const char* why = "no PM64 Attack FX of it worn";
+    int pm64, ttyd;
+    if (sLog < 0) {
+        const char* e = getenv("TTYD_PM64_SFX_LOG");
+        sLog = e != NULL && e[0] == '1';
+    }
+    fx = attackFxWorn(ttydBadge, &pm64, &ttyd);
+    if (pm64 > 0 && (ttyd <= 0 || (sTurn[fx - kAttackFx]++ & 1) == 0)) {
+        if (!portPm64SfxReady()) {
+            why = "no Paper Mario sounds (no ROM linked or its audio unread)";
+        } else if (!portPm64SfxHas(fx->sound)) {
+            why = "this ROM hasn't the sound";
+        } else {
+            snprintf(sName, sizeof(sName), "%s|%s", fx->sound, ttydSfx);
+            portPm64SfxOwnNext(); /* (its own sound whatever PM64 sounds is set to: the badge is the pick) */
+            out = sName;
+            why = NULL;
+        }
+    } else if (pm64 > 0) {
+        why = "the TTYD badge's turn";
+    }
+    if (sLog) {
+        if (why == NULL) {
+            printf("[attackfx] %s: %s (PM64), stand-in %s\n", kBadges[fx->badge].english, fx->sound, ttydSfx);
+        } else {
+            printf("[attackfx] %s: %s (TTYD: %s)\n", fx != NULL && pm64 > 0 ? kBadges[fx->badge].english : "TTYD",
+                   ttydSfx, why);
+        }
+        fflush(stdout);
+    }
+    return out;
 }
 
 /* --- their FP (0.6.0): Paper Mario 64's own, not their TTYD copies' stacked cost --- */
@@ -316,11 +477,11 @@ void portPm64BadgesFill(void) {
         ItemData* d = &itemDataTable[portPm64BadgeId(i)];
         const ItemData* look = &itemDataTable[kBadges[i].looks];
         Pm64Move m;
-        int bp = look->bp_cost;
+        int bp = portBadgeRealCost(kBadges[i].looks);
         if (portPm64Move(kBadges[i].move, &m) && m.costBP > 0) {
             bp = m.costBP;
         }
-        d->bp_cost = (s8)bp;
+        portLuigiChallengeSetCost(portPm64BadgeId(i), bp);
         d->buy_price = d->discount_price = (u16)portBadgeMakerPrice(bp);
         d->sell_price = (u16)(d->buy_price / 2);
         d->star_piece_price = 0;

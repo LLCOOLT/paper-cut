@@ -42,6 +42,20 @@ const char* portPm64EnemyTattle(int i, char* out, int size);
 /* A variant that makes enemy i's host enemy i; 0 without a linked ROM. */
 struct PortEnemyVariant;
 int portPm64EnemyVariant(int i, struct PortEnemyVariant* out);
+/* Its texts as the battle shows them: a variant holds the enemy's English name and no Tattle (it is kept, shared and
+ * sent: never in one player's language, and a Tattle is longer than its room: the ROM's were cut short); the name and
+ * the whole Tattle are read from the ROM here, its numbers hp and attack (hp 0: portPm64VariantNumbers). A name or
+ * Tattle of its own stays; none, or the ROM's English kept in it by an older Paper Cut (cut short), is no own one. */
+#define PORT_PM64_TATTLE_MAX 1536 /* (the US ROM's longest 621 letters; a translation's half as long again, its
+                                     accents two bytes) */
+const char* portPm64VariantName(const struct PortEnemyVariant* v, char* out, int size);
+void portPm64VariantTexts(const struct PortEnemyVariant* v, int hp, int attack, char* name, int nameSize, char* tattle,
+                          int tattleSize);
+/* 1 when v's Tattle is the player's own (0 none, or an older Paper Cut's copy of the ROM's) */
+int portPm64VariantOwnTattle(const struct PortEnemyVariant* v);
+/* A PM64 variant's HP and its usual hit, whoever made it (a mode's, the story's, the Enemy maker's, a code's), before
+ * the difficulty and a mode's rules (enemy_variant.h portEnemyVariantUnitAttack adds those). */
+void portPm64VariantNumbers(const struct PortEnemyVariant* v, int* hp, int* attack);
 /* The HP a variant of PM64 enemy pm64 (PortEnemyVariant.pm64, 1-based) starts
  * from in place of its host's; -1 none. */
 int portPm64EnemyHp(int pm64);
@@ -65,7 +79,7 @@ int portPm64ModeFoesPick(unsigned h);
  * falls), taken from hp[] (the formation's max HP, by kind). Returns how many were armed. */
 int portPm64ModeFoesArm(const int* kinds, const int* hp, int count, int chapter, int keepHp, unsigned seed);
 /* The variant that makes enemy i (its host kind, or another kind it stands in for) PM64's enemy at chapter
- * (0..8): its HP and attack scaled as the story's (pm64_foes_pc.c), the Tattle's numbers to match. */
+ * (0..8): its HP and attack scaled as the story's (pm64_foes_pc.c). */
 int portPm64EnemyVariantAt(int i, int kind, int chapter, struct PortEnemyVariant* out);
 /* A PM64 variant (the Enemy maker's) met at chapter: its HP and attack scaled from PM64's to that depth, its own
  * changes kept on top; nothing for chapter < 0 or a variant that isn't PM64's. */
@@ -76,11 +90,47 @@ int portPm64CousinOf(int kind, int standIns, unsigned pick);
 /* Seen in battle on this PC (the Tattle Log's PM64 page): kept in
  * <user>/pm64_tattles.txt. */
 int portPm64EnemySeen(int i);
+/* One met that is no variant: a newcomer with its own moves (pm64_bosses/story_foes.c: a Shy Guy, a Hyper Goomba)
+ * drawn in battle, marked as seen by its English name (no-op for a name that isn't one of the enemies). */
+void portPm64EnemyMetNamed(const char* english);
+/* The Tattle Log's "Not met yet" line for enemy i, naming where that one turns up (port/src/common/
+ * pm64_tattle_where_pc.c; tools/port/pm64_tattle_reach.py checks each against the battle tables), in the game's
+ * font and the menu language. */
+const char* portPm64EnemyWhere(int i, char* out, int size);
+/* Marked met (on) or cleared by hand: the Practice tab's "PM64 Tattle Log" editor (port/settings/features/
+ * pm64_tattle_edit.cpp). Kept in pm64_tattles.txt as "<name> (marked)"; one marked by hand is met for the Log and the
+ * cards, but not for the achievements (portPm64EnemyMetInPlay) until it is met in a fight. Logged
+ * "[pm64] tattle log edit: <name> marked met|cleared". */
+void portPm64EnemySetSeen(int i, int on);
+/* Met in a fight on this PC (not only marked by hand) */
+int portPm64EnemyMetInPlay(int i);
+
+/* --- the newcomers with no enemy page (port/src/common/pm64_newcomers_pc.c) ---
+ * pm64_bosses/story_foes.c's units with no TTYD cousin and no entry in the enemies (Groove Guy, Spy Guy, Pyro Guy,
+ * Medi Guy, Clubba, Duplighost, Spear Guy): each a page of the Tattle Log after the enemies, met as it is drawn in
+ * battle (portPm64EnemyMetNamed), with Paper Cut's own Tattle and its own "Not met yet" place. */
+int portPm64NewcomerCount(void);
+const char* portPm64NewcomerEnglish(int i);
+/* its name from the ROM (the English without one) */
+const char* portPm64NewcomerName(int i, char* out, int size);
+/* Paper Cut's own Tattle, in the menu language (game: 1 the game's font and encoding, 0 UTF-8) */
+const char* portPm64NewcomerTattle(int i, int game, char* out, int size);
+/* the "Not met yet" line: the Pit of 100 Trials from its first floor, Master Quest from its first chapter */
+const char* portPm64NewcomerWhere(int i, char* out, int size);
+int portPm64NewcomerHome(int i);
+int portPm64NewcomerPitFloor(int i);
+int portPm64NewcomerMqChapter(int i);
+int portPm64NewcomerSeen(int i);
+int portPm64NewcomerMetInPlay(int i);
+void portPm64NewcomerSetSeen(int i, int on);
+
 /* The PM64 bosses tattled on this PC (each its own Tattle Log entry: port/include/port/pm64_foes.h's
  * portPm64BossEntry*), by a boss's key (its English name and Tattle number): kept in
  * <user>/pm64_boss_tattles.txt. Mark: 1 when it was new. */
 int portPm64BossTattledKey(const char* key);
 int portPm64BossTattleMarkKey(const char* key);
+/* cleared again (the editor): 1 when it was marked */
+int portPm64BossTattleClearKey(const char* key);
 /* luigi_pc.c's draw: a battle pose of a PM64 enemy drawn as its sprite; 1 if it was. */
 int portPm64EnemyDrawPose(int poseId, float (*mtx)[4], int xluMode, float rotY, float scale);
 /* Tests (an input step's "until pm64 drawn WHAT"): 1 if in battle, in the last 2 frames, a PM64 enemy's other part

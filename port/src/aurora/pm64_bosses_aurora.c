@@ -14,10 +14,14 @@
  * The fights: the boss rush and boss refights list them after the game's own (modes_aurora.c) when
  * "pm64_bosses" is on and a ROM is linked; refights open once the story is over. Off online and in replays
  * (the boss rush's own rule). */
+#include "port/boss_contact.h"
 #include "port/bossfx_check.h"
 #include "port/pm64.h"
+#include "port/pm64_text.h"
 #include "port/pm64_enemy.h"
+#include "port/enemy_variant.h"
 #include "port/pm64_foes.h"
+#include "port/tlog_ledger.h" /* (Defeat counts: a boss unit's entry key) */
 #include "port/pm64_media.h"
 #include "port/pm64_music.h"
 #include "port/pm64_sfx.h"
@@ -430,6 +434,12 @@ int portPm64BossDraw(const BattleUnit* unit, int* sprite, int* palette, int* ani
     }
     testTattle(unit, b);
     p = &kBosses[b];
+    if (p->home > 0) {
+        /* a story enemy joining with its own moves (story_foes.c: a Shy Guy, a Hyper Goomba): met, as a cousin is
+           when it spawns (enemy_variant_pc.c), on the Tattle Log's enemy page (it has no boss entry). Before, these
+           were never marked: a player fought Shy Guys and the page still said "Not met yet" */
+        portPm64EnemyMetNamed(p->english);
+    }
     *sprite = p->sprite;
     *palette = p->chargedPal > 0 && unit->work[UW_CHARGED] != 0 ? p->chargedPal - 1 : p->palette;
     /* (under the Star Rod's barrier he keeps his own palette: PM64's UpdateEnchantedBowserColors blends towards the
@@ -996,6 +1006,45 @@ static int rooted(const BattleUnit* unit) {
 
 #define FLOOR_SLACK PM64_FLOOR_SLACK /* (pm64_foes.h: the floor rule, the PM64 enemies' too) */
 
+static const BattleUnit* sTouchFit[BATTLE_UNIT_MAX]; /* the units touchFit has done (cleared with the fight) */
+static float sTouchTall[BATTLE_UNIT_MAX];            /* how tall each was drawn then */
+static float sTouchGrow[BATTLE_UNIT_MAX];            /* and how much over its box */
+
+/* touched on what's drawn (port/include/port/boss_contact.h): its size in PM64's table is its hit box there, often
+ * less than its picture (Tubba Blubba's 64 of 127, Bowser's 112 of 150), so a jump landed in his throat. On its first
+ * draw standing, and again as it stands much taller or lower than then (a Koopa Bro. on his back): its spot, where
+ * partners stop and its shadow */
+static void touchFit(const BattleUnit* unit, int slot, float hi) {
+    const int b = bossOfUnit(unit);
+    BattleUnitPart* part = BtlUnit_GetPartsPtr((BattleUnit*)unit, 1);
+    const float tall = hi - unit->position.y;
+    float grow;
+    int first;
+    if (b < 0 || rooted(unit) || rtOf(unit)->move >= 0 || part == NULL || unit->height <= 0 || tall < 8.0f ||
+        (sTouchFit[slot] == unit && fabsf(tall - sTouchTall[slot]) < sTouchTall[slot] * 0.25f)) {
+        return;
+    }
+    first = sTouchFit[slot] != unit;
+    sTouchFit[slot] = unit;
+    sTouchTall[slot] = tall;
+    grow = tall / (float)unit->height;
+    grow = grow < 1.05f ? 1.0f : grow > 2.0f ? 2.0f : grow;
+    if (first) {
+        sTouchGrow[slot] = grow; /* (its shadow's, as it stands) */
+    }
+    part->hitBaseOffset.x = (float)unit->width * 0.3f * grow;
+    part->hitBaseOffset.y = tall * 0.83f;
+    if (first) {
+        part->shadowSize = (s16)portBossShadowSize((float)unit->width * grow);
+    }
+    ((BattleUnit*)unit)->bintaHitOffset.x = ((BattleUnit*)unit)->kissHitOffset.x = (float)unit->width * 0.4f * grow;
+    if (bossLog()) {
+        printf("[pm64] %s: drawn %.0f tall of its box's %d: touched %.0f ahead, %.0f up\n", kBosses[b].english, tall,
+               (int)unit->height, part->hitBaseOffset.x, part->hitBaseOffset.y);
+        fflush(stdout);
+    }
+}
+
 /* where a unit's body is drawn (world y, its lowest and highest pixel), from its draw (pm64_enemy_pc.c) */
 void portPm64BossNoteDrawn(const BattleUnit* unit, float lo, float hi) {
     int i, slot = -1;
@@ -1015,6 +1064,8 @@ void portPm64BossNoteDrawn(const BattleUnit* unit, float lo, float hi) {
     sDrawnUnit[slot] = unit;
     sDrawnLo[slot] = lo;
     sDrawnHi[slot] = hi;
+    touchFit(unit, slot, hi);
+    portBossFxPm64Lowest(unit, lo);
     /* (the most it has hung below its point in any row so far: a landing row drawn lower than the one it was in when
        its landing height was asked for once still sank it) */
     if (unit->position.y - lo > sDrawnDeep[slot]) {
@@ -1696,6 +1747,37 @@ enum {
     BS_BARRIER0, BS_BARRIER1, BS_EXIT, BS_SWARM0, BS_SWARM1, BS_SWARM2, BS_SWARM3, BS_FLIP, BS_GO
 };
 
+/* the loops a move started with no game sound to stop them (SOUND_BOWSER_FIRE_BREATH_LOOP, SOUND_HEAVY_WIND_LOOP):
+ * stopped as the move ends, the unit falls or its slot is reset (and by portPm64SfxBattleEnd), never left to the
+ * sound player's own cap */
+static char sBossLoops[4][64];
+static void bossLoopNote(const char* name) {
+    int i;
+    if (name == NULL || strstr(name, "_LOOP") == NULL) {
+        return;
+    }
+    for (i = 0; i < 4; i++) {
+        if (strcmp(sBossLoops[i], name) == 0) {
+            return;
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        if (sBossLoops[i][0] == '\0') {
+            snprintf(sBossLoops[i], sizeof(sBossLoops[0]), "%s", name);
+            return;
+        }
+    }
+}
+static void bossLoopsStop(void) {
+    int i;
+    for (i = 0; i < 4; i++) {
+        if (sBossLoops[i][0] != '\0') {
+            portPm64SfxStopName(sBossLoops[i]);
+            sBossLoops[i][0] = '\0';
+        }
+    }
+}
+
 /* plays pm64 (a SOUND_ name, or a whole "SOUND_X|SFX_Y" / "SOUND_X|" name) for unit with stand-in standin (NULL:
  * none was played there); pm64 NULL: the stand-in as it was */
 static void bossSnd(BattleUnit* unit, const char* pm64, const char* standin) {
@@ -1705,6 +1787,14 @@ static void bossSnd(BattleUnit* unit, const char* pm64, const char* standin) {
     if (unit == NULL) {
         return;
     }
+    if (pm64 != NULL && bar == NULL && strstr(pm64, "_LOOP") != NULL && portPm64SfxActive() && portPm64SfxReady()) {
+        /* a loop (his fire breath, the wind): PM64's own, played on its own (no game sound under it to end it, or
+           to loop on in the stand-in's place) and stopped as the move ends (bossLoopsStop) */
+        bossLoopNote(pm64);
+        if (portPm64SfxPlayName(pm64, BOSS_SFX_VOLUME)) {
+            return;
+        }
+    }
     if (bar != NULL) {
         if (bar[1] != '\0') {
             BtlUnit_snd_se(unit, pm64, EVT_NULLPTR, 0);
@@ -1713,6 +1803,7 @@ static void bossSnd(BattleUnit* unit, const char* pm64, const char* standin) {
             const size_t n = (size_t)(bar - pm64) < sizeof(name) - 1 ? (size_t)(bar - pm64) : sizeof(name) - 1;
             memcpy(name, pm64, n);
             name[n] = '\0';
+            bossLoopNote(name);
             portPm64SfxPlayName(name, BOSS_SFX_VOLUME);
         }
     } else if (pm64 == NULL) {
@@ -1720,6 +1811,7 @@ static void bossSnd(BattleUnit* unit, const char* pm64, const char* standin) {
             BtlUnit_snd_se(unit, standin, EVT_NULLPTR, 0);
         }
     } else if (standin == NULL) {
+        bossLoopNote(pm64);
         portPm64SfxPlayName(pm64, BOSS_SFX_VOLUME);
     } else {
         char* name = sNames[sNext++ % 4];
@@ -2319,6 +2411,7 @@ USER_FUNC(evt_pm64boss_done) {
         rt->swell = 0;
         rt->move = -1;
     }
+    bossLoopsStop(); /* (its breath or wind ends with its move, whichever way the move ended) */
     return EVT_RETURN_DONE;
 }
 
@@ -2667,6 +2760,9 @@ USER_FUNC(evt_pm64boss_fell) {
     const int b = bossOfUnit(unit);
     int i;
     (void)isFirstCall;
+    if (b >= 0 && unit->currentHp <= 0) {
+        bossLoopsStop(); /* (it fell mid-move: its breath or wind falls silent with it) */
+    }
     /* its death sound, once, as it falls for good (not as it gives way to the unit that takes its place) */
     if (b >= 0 && unit->currentHp <= 0 && (kBosses[b].spawn1 == 0 || kBosses[b].exit == EXIT_BEATEN) &&
         !kBosses[b].illusory && !rtOf(unit)->died) {
@@ -2843,6 +2939,7 @@ USER_FUNC(evt_pm64boss_reset) {
         memset(rt, 0, sizeof(*rt));
         rt->move = -1;
     }
+    bossLoopsStop();
     return EVT_RETURN_DONE;
 }
 
@@ -3725,6 +3822,15 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
         case FX_FIRE_BREATH:
             /* final_bowser_1.c EVS_Attack_FireBreath: EFFECT_FIRE_BREATH from his mouth to 40 past the target, 20
                up: 50 puffs a frame apart, each 24 frames (type 2; 0 under the Star Rod's power) */
+            if (phase == FXP_GO && f == PM64_FRAMES(20) && getenv("TTYD_PM64_CUTMOVE") != NULL) {
+                /* tests ($TTYD_PM64_CUTMOVE=1, loopsfx_pm64_bowser_cut): he falls mid-breath; the loop must stop with him */
+                BattleUnit* self = (BattleUnit*)unit;
+                printf("[loopsfx] cut test: %s falls mid-breath\n", kBosses[bossOfUnit(unit)].english);
+                fflush(stdout);
+                self->currentHp = 0;
+                BtlUnit_ClearStatus(self);
+                BtlUnit_SetStatus(self, STATUS_INSTANT_KILL, 1, 1);
+            }
             if (phase == FXP_GO && (f == 0 || f == PM64_FRAMES(25))) {
                 /* (two waves of 50, one a frame here: PM64's 50 a frame at its 30 frames a second, for the
                    breath's 70-frame loop) */
@@ -4972,9 +5078,11 @@ static void buildKinds(void) {
         part->partNum = 1;
         part->partName = sTag[b][0];
         part->modelName = "c_koburon";
-        part->hitBaseOffset.y = vine + head * 0.5f;
+        /* touched as TTYD's own foes are (port/include/port/boss_contact.h): at the front, near the top */
+        part->hitBaseOffset.x = w * 0.3f;
+        part->hitBaseOffset.y = vine + head * 0.83f;
         part->hitCursorBaseOffset.y = h;
-        part->shadowSize = (s16)w;
+        part->shadowSize = (s16)portBossShadowSize(w);
         part->hitHeight = (s16)h;
         part->baseAlpha = 255;
         part->defense = &sDefence[b];
@@ -5007,6 +5115,7 @@ static void buildKinds(void) {
         k->heldItemBaseOffset.x = -w * 0.5f;
         k->heldItemBaseOffset.y = vine + head * 0.5f;
         k->burnFlameOffset.y = vine + head * 0.6f;
+        k->bintaHitOffset.x = k->kissHitOffset.x = w * 0.4f;
         k->bintaHitOffset.y = vine + head * 0.6f;
         k->kissHitOffset.y = vine + head * 0.6f;
         k->cutBaseOffset.y = vine + head * 0.5f;
@@ -5050,7 +5159,7 @@ static void buildKinds(void) {
  * box's, and a page of four ran off the bubble). A Japanese ROM's Shift-JIS keeps its lines (the layout reads UTF-8;
  * msgdrv.c's page guard splits a page past three), its pages with their key wait (a bare <p> made none) */
 static void speechText(unsigned id, const char* tag) {
-    char raw[640], out[768];
+    char raw[1280], out[1536]; /* (the US ROM's longest 509 letters: a cut line lost its end in German) */
     size_t o = 0;
     int i, n;
     const int sjis = portPm64TextSjis();
@@ -5097,7 +5206,7 @@ const char* portPm64BeamLine(int line) {
         return NULL;
     }
     id = line < 8 ? PM64_MSG(0x13, 0x86 + line) : PM64_MSG(0x13, 0xA4);
-    if (sGen[line] != portPm64Generation() + 1) {
+    if (sGen[line] != portPm64WordsKey()) {
         char probe[8];
         snprintf(sBeamTag[line], sizeof(sBeamTag[line]), "pc_pm64beam_%d", line);
         if (portPm64MessageText(id, portPm64GameLanguage(), probe, sizeof(probe)) <= 0) {
@@ -5105,7 +5214,7 @@ const char* portPm64BeamLine(int line) {
         } else {
             speechText(id, sBeamTag[line]);
         }
-        sGen[line] = portPm64Generation() + 1;
+        sGen[line] = portPm64WordsKey();
     }
     return sBeamTag[line][0] != '\0' ? sBeamTag[line] : NULL;
 }
@@ -5135,7 +5244,7 @@ static int hasTattle(int u) {
 static int tableAttack(int u) {
     int i;
     for (i = 0; i < BOSS_MOVES && !moveEnd(&kBosses[u].moves[i]); i++) {
-        if (kBosses[u].moves[i].weight > 0 && kBosses[u].moves[i].kind < MV_HEAL) {
+        if (kBosses[u].moves[i].weight > 0 && kBosses[u].moves[i].kind < MV_HEAL && kBosses[u].moves[i].power > 0) {
             return kBosses[u].moves[i].power;
         }
     }
@@ -5271,7 +5380,8 @@ const char* portPm64BossEntryName(int i, char* out, int size) {
     out[0] = '\0';
     entriesMake();
     if (i >= 0 && i < sEntries &&
-        portPm64MessageText(PM64_MSG(0x29, kBosses[sEntryUnit[i]].nameMsg), 0, out, (size_t)size) <= 0) {
+        portPm64MessageText(PM64_MSG(0x29, kBosses[sEntryUnit[i]].nameMsg), portPm64GameLanguage(), out,
+                            (size_t)size) <= 0) {
         snprintf(out, (size_t)size, "%s", kBosses[sEntryUnit[i]].english);
     }
     return out;
@@ -5286,7 +5396,8 @@ const char* portPm64BossEntryTattle(int i, char* out, int size) {
     if (i >= 0 && i < sEntries && ownTattle(sEntryUnit[i]) != NULL) {
         portPm64BossEntryOwnTattle(i, 0, out, size);
     } else if (i >= 0 && i < sEntries) {
-        portPm64MessageText(PM64_MSG(0x1C, kBosses[sEntryUnit[i]].tattleMsg), 0, out, (size_t)size);
+        portPm64MessageText(PM64_MSG(0x1C, kBosses[sEntryUnit[i]].tattleMsg), portPm64GameLanguage(), out,
+                            (size_t)size);
     }
     return out;
 }
@@ -5327,9 +5438,109 @@ int portPm64BossEntryLook(int i, int* sprite, int* palette, int* idle) {
     return 1;
 }
 
+int portPm64BossEntryRows(int i, int over[2], int* vineA, int* vineB, float* vine) {
+    const Pm64Boss* p;
+    const signed char* l;
+    entriesMake();
+    over[0] = over[1] = -1;
+    *vineA = *vineB = -1;
+    *vine = 0.0f;
+    if (i < 0 || i >= sEntries) {
+        return 0;
+    }
+    p = &kBosses[sEntryUnit[i]];
+    for (l = p->layers; l != NULL && l[0] >= 0; l += 3) {
+        if (l[0] == p->idle) {
+            over[0] = l[1];
+            over[1] = l[2];
+            break;
+        }
+    }
+    if (p->vineA > 0 && p->vine > 0) {
+        *vineA = p->vineA - 1;
+        *vineB = (p->vineB > 0 ? p->vineB : p->vineA) - 1;
+        *vine = (float)p->vine;
+    }
+    return 1;
+}
+
 int portPm64BossEntryTattled(int i) {
     entriesMake();
     return i >= 0 && i < sEntries && unitTattled(sEntryUnit[i]);
+}
+
+/* Defeat counts (port/include/port/tlog_ledger.h): the Tattle Log entry a boss unit counts for. A story foe
+   (story_foes.c: a Shy Guy, a Groove Guy) is its enemy page's ("p:<English>"); a boss its entry's ("pb:" and the entry
+   unit's tattle key: one entry per Tattle, so a boss in two fights' files counts once); 2: a boss unit with no entry
+   (a clone, one without a Tattle), counted nowhere; 0: not a PM64 boss unit */
+int portPm64BossDefeatKey(const BattleUnit* unit, char* out, int size) {
+    int u = bossOfUnit(unit), k;
+    char key[64];
+    if (u < 0 || out == NULL || size <= 0) {
+        return 0;
+    }
+    if (kBosses[u].copyTurns > 0 && bossOfParams(unit->kindParams) >= 0) {
+        u = bossOfParams(unit->kindParams); /* (Lee as a partner: his own entry, as his Tattle marks it) */
+    }
+    if (kBosses[u].home != 0) {
+        snprintf(out, (size_t)size, "p:%s", kBosses[u].english);
+        return 1;
+    }
+    if (kBosses[u].illusory || !hasTattle(u)) {
+        return 2;
+    }
+    entriesMake();
+    for (k = 0; k < sEntries; k++) {
+        const Pm64Boss* e = &kBosses[sEntryUnit[k]];
+        if (e->tattleMsg == kBosses[u].tattleMsg &&
+            (e->tattleMsg >= 0 || strcmp(e->english, kBosses[u].english) == 0)) {
+            tattleKey(sEntryUnit[k], key, sizeof(key));
+            snprintf(out, (size_t)size, "pb:%s", key);
+            return 1;
+        }
+    }
+    return 2;
+}
+
+const char* portPm64BossEntryKey(int i, char* out, int size) {
+    char key[64];
+    entriesMake();
+    if (i < 0 || i >= sEntries || out == NULL || size <= 0) {
+        return NULL;
+    }
+    tattleKey(sEntryUnit[i], key, sizeof(key));
+    snprintf(out, (size_t)size, "pb:%s", key);
+    return out;
+}
+
+void portPm64BossEntrySetTattled(int i, int on) {
+    char key[64];
+    int changed;
+    entriesMake();
+    if (i < 0 || i >= sEntries) {
+        return;
+    }
+    tattleKey(sEntryUnit[i], key, sizeof(key));
+    changed = on ? portPm64BossTattleMarkKey(key) : portPm64BossTattleClearKey(key);
+    if (changed) {
+        printf("[pm64] tattle log edit: boss %s %s\n", kBosses[sEntryUnit[i]].english, on ? "marked tattled" : "cleared");
+        fflush(stdout);
+    }
+}
+
+int portPm64StoryFoeLook(const char* english, int* sprite, int* palette, int* idle, int* hp) {
+    int u;
+    bossTables();
+    for (u = 0; english != NULL && u < BOSSES; u++) {
+        if (kBosses[u].home > 0 && strcmp(kBosses[u].english, english) == 0) {
+            *sprite = kBosses[u].sprite;
+            *palette = kBosses[u].palette;
+            *idle = kBosses[u].idle;
+            *hp = kBosses[u].hp;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /* a message's text for portModsSetMessage: UTF-8 (the US and EU releases' Latin-1 made from it), the JP release's
@@ -5339,47 +5550,54 @@ static const char* msgTr(const char* english) {
     return PORT_GAME_ID[3] == 'J' ? portTrGameNoPlayAs(english) : portTrNoPlayAs(english);
 }
 
-/* unit b's name and Tattle from the ROM (its numbers as they are here) */
-static void tattleTexts(int b, char* name, size_t nameSize, char* text, size_t textSize) {
-    if (portPm64MessageText(PM64_MSG(0x29, kBosses[b].nameMsg), portPm64GameLanguage(), name, nameSize) <= 0) {
-        snprintf(name, nameSize, "%s", kBosses[b].english);
-    }
-    {
-        /* the Tattle's numbers as they are here (post-game, or scaled to the chapter) */
-        int i, attack = 0;
-        for (i = 0; i < BOSS_MOVES && !moveEnd(&kBosses[b].moves[i]); i++) {
-            if (kBosses[b].moves[i].weight > 0 && kBosses[b].moves[i].kind < MV_HEAL) {
-                attack = (int)sWeapons[b][i].hpDamageWork[0];
-                break;
-            }
-        }
-        if (ownTattle(b) != NULL) {
-            /* (none in the ROM: Paper Cut's own, the Lab tattles_plus, with these numbers) */
-            char own[1024];
-            portTattlesPlusFill(ownTattle(b), 2, sKinds[b].maxHp, attack, ownDefence(b), own, (int)sizeof(own));
-            snprintf(text, textSize, "%s", portGameLayout(own, 30, 3));
-        } else {
-            if (kBosses[b].tattleMsg < 0 || portPm64MessageText(PM64_MSG(0x1C, kBosses[b].tattleMsg),
-                                                                portPm64GameLanguage(), text, textSize) <= 0) {
-                /* (Paper Mario never fights Kammy, so its ROM has no Tattle of her) */
-                snprintf(text, textSize, msgTr("That's %s, from Paper Mario.<p>Max HP is %d.<k>"),
-                         kBosses[b].english, sKinds[b].maxHp);
-            }
-            portPm64TattleNumbers(text, textSize, sKinds[b].maxHp, attack);
+/* unit b's HP and attack here (its kind's: post-game, or scaled to the chapter); its attack its first attack's */
+static void tattleKindNumbers(int b, int* hp, int* attack) {
+    int i;
+    *hp = sKinds[b].maxHp;
+    *attack = 0;
+    for (i = 0; i < BOSS_MOVES && !moveEnd(&kBosses[b].moves[i]); i++) {
+        if (kBosses[b].moves[i].weight > 0 && kBosses[b].moves[i].kind < MV_HEAL && kBosses[b].moves[i].power > 0) {
+            *attack = (int)sWeapons[b][i].hpDamageWork[0];
+            return;
         }
     }
 }
+
+/* unit b's name and Tattle from the ROM, its numbers as they are here */
+static void tattleTexts(int b, int hp, int attack, char* name, size_t nameSize, char* text, size_t textSize) {
+    if (portPm64MessageText(PM64_MSG(0x29, kBosses[b].nameMsg), portPm64GameLanguage(), name, nameSize) <= 0) {
+        snprintf(name, nameSize, "%s", kBosses[b].english);
+    }
+    if (ownTattle(b) != NULL) {
+        /* (none in the ROM: Paper Cut's own, the Lab tattles_plus, with these numbers) */
+        char own[1024];
+        portTattlesPlusFill(ownTattle(b), 2, hp, attack, ownDefence(b), own, (int)sizeof(own));
+        snprintf(text, textSize, "%s", portGameLayout(own, 30, 3));
+    } else if (portPm64TattleText(kBosses[b].tattleMsg, hp, attack, text, (int)textSize) <= 0) {
+        /* (Paper Mario never fights Kammy, so its ROM has no Tattle of her) */
+        snprintf(text, textSize, msgTr("That's %s, from Paper Mario.<p>Max HP is %d.<k>"), kBosses[b].english, hp);
+    }
+}
+
+/* a unit's Tattle as it is set (by its kind's place; hp 0: to be set), and the texts' language and ROM */
+static struct {
+    int hp, attack, shape;
+} sTold[BOSS_UNITS_MAX];
+static unsigned sToldKey;
 
 /* a copy (Lee's: MV_COPY) is tattled on the unit type of the one it copies, so its Tattle is set there as the shape
  * changes: the shape's own from the ROM (PM64's MSG_EnemyTattle_Lee<partner>, as PM64's Goombario says it while Lee
  * holds that shape), the one it copies' own again as it falls back (formSet) */
 static void formTattle(int self, int b) {
-    char name[64], text[1024];
+    char name[64], text[PORT_PM64_TATTLE_MAX];
+    int hp, attack;
     if (self < 0 || b < 0 || self >= BOSSES || b >= BOSSES || (b != self && kBosses[b].copyTurns <= 0)) {
         return;
     }
-    tattleTexts(b, name, sizeof(name), text, sizeof(text));
+    tattleKindNumbers(b, &hp, &attack);
+    tattleTexts(b, hp, attack, name, sizeof(name), text, sizeof(text));
     portBattlexVariantTexts(kBosses[self].unitType, name, text);
+    sTold[self].hp = 0; /* (the unit's own numbers: portPm64BossTextsFrame) */
     if (b != self) {
         printf("[pm64] boss tattle: %s takes %s's shape: its Tattle the shape's own (%s)\n", kBosses[self].english,
                kBosses[b].english, kBosses[b].tattleMsg >= 0 ? "the ROM's" : "none in the ROM");
@@ -5390,13 +5608,17 @@ static void formTattle(int self, int b) {
 /* a unit's Tattle Log entry, and its name and Tattle from the ROM */
 static void bossTexts(int b) {
     TattleEntry* tattle = battleGetUnitMonosiriPtr(kBosses[b].unitType);
-    char name[64], text[1024];
+    char name[64], text[PORT_PM64_TATTLE_MAX];
+    int hp, attack;
     tattle->enemyTag = sTag[b][0];
     tattle->tattleBtlTag = sTag[b][1];
     tattle->modelName = "c_koburon";
     tattle->poseName = "S_1";
-    tattleTexts(b, name, sizeof(name), text, sizeof(text));
+    tattleKindNumbers(b, &hp, &attack);
+    tattleTexts(b, hp, attack, name, sizeof(name), text, sizeof(text));
     portBattlexVariantTexts(kBosses[b].unitType, name, text);
+    sTold[b].hp = 0;
+    sToldKey = portPm64WordsKey();
     snprintf(sLineTag[b][0], sizeof(sLineTag[b][0]), "pc_pm64b%d_line", b);
     snprintf(sLineTag[b][1], sizeof(sLineTag[b][1]), "pc_pm64b%d_flee", b);
     speechText(kBosses[b].lineMsg, sLineTag[b][0]);
@@ -5430,6 +5652,52 @@ static void bossTexts(int b) {
         for (i = 0; i < BOSS_MOVES && !moveEnd(&kBosses[b].moves[i]); i++) {
             speechText(kBosses[b].moves[i].msg, sMoveTag[b][i]);
         }
+    }
+}
+
+void portPm64BossTextsFrame(void) {
+    int i, k, b, self, hp, attack;
+    if (gp == NULL || !gp->inBattle || _battleWorkPointer == NULL || sBossCount <= 0) {
+        return;
+    }
+    if (sToldKey != portPm64WordsKey()) {
+        /* (the units of this fight's files, those still to come in too: a fallen one's place, a summon) */
+        unsigned char again[BOSS_UNITS_MAX] = {0};
+        for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+            self = unitAt(i) != NULL ? bossOfParams(unitAt(i)->kindParams) : -1;
+            for (k = 0; self >= 0 && k < BOSSES; k++) {
+                again[k] |= k == self || (kBosses[self].home == 0 && sSetOf[k] == sSetOf[self]);
+            }
+        }
+        for (k = 0; k < BOSSES; k++) {
+            if (again[k]) {
+                bossTexts(k);
+            }
+        }
+        sToldKey = portPm64WordsKey();
+    }
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        const BattleUnit* unit = unitAt(i);
+        char name[64], text[PORT_PM64_TATTLE_MAX];
+        if (unit == NULL || (self = bossOfParams(unit->kindParams)) < 0 || (b = bossOfUnit(unit)) < 0) {
+            continue;
+        }
+        for (k = 0; k < i && (unitAt(k) == NULL || unitAt(k)->kindParams != unit->kindParams); k++) {
+        }
+        if (k < i) {
+            continue; /* (its kind's first unit speaks for all) */
+        }
+        tattleKindNumbers(b, &hp, &attack);
+        hp = unit->maxHp;
+        attack = portEnemyVariantUnitAttack(unit, attack);
+        if (sTold[self].hp == hp && sTold[self].attack == attack && sTold[self].shape == b) {
+            continue;
+        }
+        sTold[self].hp = hp;
+        sTold[self].attack = attack;
+        sTold[self].shape = b;
+        tattleTexts(b, hp, attack, name, sizeof(name), text, sizeof(text));
+        portBattlexVariantTexts(kBosses[self].unitType, name, text);
     }
 }
 
@@ -5718,6 +5986,7 @@ USER_FUNC(evt_pm64boss_battle) {
     memset(sRt, 0, sizeof(sRt));
     memset(sReachLogged, 0, sizeof(sReachLogged));
     memset(sDrawnUnit, 0, sizeof(sDrawnUnit));
+    memset(sTouchFit, 0, sizeof(sTouchFit));
     memset(sSaid, 0, sizeof(sSaid));
     /* (the last fight's swarm: its unit pointer may be a new fight's unit now) */
     memset(&sSwarm, 0, sizeof(sSwarm));
@@ -5860,6 +6129,9 @@ static void foeUnit(BattleUnitSetup* u, int foe) {
     u->itemDropTable = NULL;
     u->hitOffsetX = 0;
     memset(u->unitWork, 0, sizeof(u->unitWork));
+    /* at its own height, not the enemy's beside it: a Clubba copied from a Swooper's place hung at the ceiling's
+       130 (a player's report) */
+    u->position.y = (float)kBosses[foe].fly;
 }
 
 static int foeSlot(const NpcEntry* npc) {
@@ -5982,9 +6254,8 @@ static int modeFoeSetup(NpcEntry* npc) {
             u->attackPhase = BATTLE_PHASE_ENEMY;
         }
         u->position.x = escort ? g->enemyData[0].position.x + 70.0f : 185.0f;
-        u->position.y = 0.0f;
         u->position.z = escort ? 40.0f : -20.0f;
-        foeUnit(u, foe);
+        foeUnit(u, foe); /* (its height its own: foeUnit) */
         n++;
         /* nothing for it (the boss's rewards are the fight's; versus has none) */
         sKinds[foe].level = 0;
@@ -6014,6 +6285,8 @@ static int modeFoeSetup(NpcEntry* npc) {
             printf("[pm64] modes: %s %s joins%s (%d enemies), depth %d, HP %d, attack %d\n", portPm64ModeName(mode),
                    kBosses[foe].english, escort ? " as an escort" : "", n, depth, sKinds[foe].maxHp,
                    (int)sWeapons[foe][0].hpDamageWork[0]);
+            printf("[pm64] modes: %s stands at its own height, y %.0f (fly %d)\n", kBosses[foe].english,
+                   sFoePool[slot].units[n - 1].position.y, kBosses[foe].fly);
             fflush(stdout);
         }
     }
@@ -6132,6 +6405,9 @@ static void foeSetupPost(NpcEntry* npc, NpcSetupBattleInfo* setup) {
         if (log != NULL && log[0] != '\0' && log[0] != '0') {
             printf("[pm64] story: %s %s joins (%d enemies), HP %d, attack %d\n", gp->currentMapName,
                    kBosses[foe].english, n, sKinds[foe].maxHp, (int)sWeapons[foe][0].hpDamageWork[0]);
+            printf("[pm64] story: %s stands at its own height, y %.0f (fly %d; the place beside it at y %.0f)\n",
+                   kBosses[foe].english, sFoePool[slot].units[n - 1].position.y, kBosses[foe].fly,
+                   g->enemyData[g->numEnemies - 1].position.y);
             fflush(stdout);
             logSize(foe);
         }
@@ -6148,7 +6424,24 @@ static struct {
 
 static void calcPost(s32* result, BattleUnit* attacker, BattleUnit* target, BattleUnitPart* part, BattleWeapon* weapon,
                      u32* resultFlags, u32 flags) {
-    (void)result, (void)part, (void)resultFlags, (void)flags;
+    (void)result, (void)resultFlags, (void)flags;
+    if (portBossContactOn() && attacker != NULL && target != NULL && weapon != NULL && part != NULL &&
+        attacker->alliance == 0 && bossOfUnit(target) >= 0) {
+        /* (tests: where what hits it stands) */
+        static PortBossOutline box;
+        const Pm64Boss* p = &kBosses[bossOfUnit(target)];
+        const float f = p->scale * portPm64Size();
+        portBossOutlineBox((float)p->width * f, (float)p->vine * f, (float)(p->vine + p->height) * f, &box);
+        portBossOutlineByHand(&box, part->hitBaseOffset.x, part->hitBaseOffset.y, 0.0f);
+        portBossContactHit(p->english, &box, attacker, target, part, weapon);
+        {
+            int i, slot = -1;
+            for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+                slot = sTouchFit[i] == target ? i : slot;
+            }
+            portBossContactShadow(p->english, part, (float)p->width * f * (slot >= 0 ? sTouchGrow[slot] : 1.0f));
+        }
+    }
     sCalc.target = NULL;
     if (attacker == NULL || target == NULL || weapon == NULL || attacker->alliance != 0 || bossOfUnit(target) < 0) {
         return;
@@ -6199,6 +6492,7 @@ static int bossDamagePre(s32* unitId, BattleUnit** target, BattleUnitPart** part
         *damage = t->currentHp - *damage >= floor ? *damage : t->currentHp > floor ? t->currentHp - floor : 0;
         if (*damage <= 0) {
             *damage = 0;
+            rt->shed = p->shed1 > 0; /* (a hit held back breaks a piece off all the same: a move may need them) */
             return 0;
         }
     }

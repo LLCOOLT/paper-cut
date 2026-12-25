@@ -750,7 +750,7 @@ static void tiptronInit(void) {
 static const PixlAnimMap kAnims[] = {
     {"S", "S_2", PIXL_FX_BOB},     {"Z", "S_2", 0},             {"W", "W_1", 0},
     {"J", "W_1", PIXL_FX_STRETCH}, {"F", "W_1", 0},             {"R", "R_1", 0},
-    {"T", "T_2", 0},               {"N", "N_1", PIXL_FX_SWAY},  {"D", "O_3", PIXL_FX_FLINCH},
+    {"T", "T_2", 0},               {"N", "N_1", 0},  {"D", "O_3", PIXL_FX_FLINCH},
     {"G", "S_2", 0},               {"C", "O_2", PIXL_FX_SHAKE}, {"I", "T_1", 0},
     {"O", "O_2", 0},               {"U", "S_2", 0},             {"X", "S_2", PIXL_FX_SPIN_FAST},
     {"Y", "S_2", PIXL_FX_SPIN_FAST}, {"A", "S_2", PIXL_FX_TILT_FWD}, {"E", "S_2", 0},

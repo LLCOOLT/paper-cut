@@ -518,6 +518,27 @@ unsigned char* ctrCgfxTextureDecode(const CtrCgfx* c, int i, int* w, int* h) {
     return ctrPicaDecode(c->d + t->data, t->bytes, t->format, t->w, t->h);
 }
 
+const uint8_t* ctrCgfxTextureRaw(const CtrCgfx* c, int i, size_t* size, int* format) {
+    const Texture* t;
+    size_t need;
+    if (c == NULL || i < 0 || i >= c->texCount || c->tex[i].data == 0 || c->tex[i].format < 0 ||
+        c->tex[i].format > 13 || c->tex[i].w <= 0 || c->tex[i].h <= 0 || c->tex[i].w > 4096 || c->tex[i].h > 4096) {
+        return NULL;
+    }
+    t = &c->tex[i];
+    need = (size_t)t->w * (size_t)t->h * (size_t)kBits[t->format] / 8;
+    if (need == 0 || need > t->bytes) {
+        return NULL;
+    }
+    if (size != NULL) {
+        *size = need;
+    }
+    if (format != NULL) {
+        *format = t->format;
+    }
+    return c->d + t->data;
+}
+
 /* ---- The model ---- */
 
 static void readBones(CtrCgfx* c, uint32_t skel) {

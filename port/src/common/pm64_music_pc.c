@@ -1631,7 +1631,7 @@ static const TrackSong kTrackSongs[] = {
     {"BATTLE_LOSE1", 0x87},
     {"EVT_DANGER1", 0x6B},      {"EVT_DANGER2", 0x27},       {"EVT_REST1", 0x88},
     {"EVT_PEACH1", 0x73},       {"EVT_MARIO_HOUSE1", 0x94},  {"EVT_MARIO_HOUSE2", 0x94},
-    {"EVT_KUPPA1", 0x66},       {"EVT_KUPPA2", 0x66},        {"EVT_MINIGAME1", 0x8D},
+    {"EVT_KUPPA1", 0x66},       {"EVT_KUPPA2", 0x66},        {"EVT_MINIGAME1", 0x85},
     {"EVT_COOKING1", 0x71},     {"EVT_HAPPY1", 0x7F},        {"EVT_STAGE_CLEAR1", 0x40},
     {"EVT_SAILING1", 0x81},     {"EVT_STG4_TRAIN1", 0x80},   {"EVT_PEACH_WALTZ1", 0x68},
     {"EVT_WITCH1", 0x46},       {"EVT_QUIZ1", 0x77},         {"EVT_QUIZ2", 0x77},
@@ -1734,6 +1734,34 @@ int portPm64SongForTrack(const char* track) {
     for (i = 0; i < sizeof(kTrackSongs) / sizeof(kTrackSongs[0]); i++) {
         if (strcmp(kTrackSongs[i].track, track) == 0) {
             return kTrackSongs[i].song;
+        }
+    }
+    return -1;
+}
+
+/* The Pianta Parlor's four games (yuu_00..03) share one track, BGM_EVT_MINIGAME1: each plays one of Paper Mario
+ * 64's own minigame and toy-box songs, matched to its mood. The Plane game the Playroom's (Jump Attack's
+ * and Smash Attack's room), the Boat game the Boo Minigame's (a quick, playful chase), the Tube game's rolling course
+ * Toy Box Train, the Paper game's slots Shy Guy's Toy Box; anywhere else the track is the Playroom's (kTrackSongs). */
+static const struct {
+    const char* map;
+    int song;
+} kMinigameRooms[] = {
+    {"yuu_00", 0x85}, /* Plane game: Playroom */
+    {"yuu_01", 0x8D}, /* Boat game: Boo Minigame */
+    {"yuu_02", 0x21}, /* Tube game: Toy Box Train */
+    {"yuu_03", 0x20}, /* Paper game: Shy Guy's Toy Box */
+};
+
+/* the minigame room's own song for track in map, or -1 */
+static int minigameRoomSong(const char* track, const char* map) {
+    size_t i;
+    if (track == NULL || map == NULL || strcmp(track, "BGM_EVT_MINIGAME1") != 0) {
+        return -1;
+    }
+    for (i = 0; i < sizeof(kMinigameRooms) / sizeof(kMinigameRooms[0]); i++) {
+        if (strcmp(map, kMinigameRooms[i].map) == 0) {
+            return kMinigameRooms[i].song;
         }
     }
     return -1;
@@ -1881,7 +1909,7 @@ void portPm64LoudnessReport(int seconds) {
     }
     if (getenv("TTYD_PM64_SONG_DUMP") != NULL && getenv("TTYD_PM64_SONG_DUMP")[0] != '\0') {
         /* (and the songs features play that are no game track's: Star Haven's own, its room by the gold pipe) */
-        static const int kFeatureSongs[] = {0x60};
+        static const int kFeatureSongs[] = {0x60, 0x8D, 0x20, 0x21}; /* (and the Parlor games' own, kMinigameRooms) */
         for (i = 0; i < sizeof(kFeatureSongs) / sizeof(kFeatureSongs[0]); i++) {
             songDump(getenv("TTYD_PM64_SONG_DUMP"), kFeatureSongs[i], seconds);
         }
@@ -1962,9 +1990,43 @@ int portPm64MusicTitleReady(void) {
     return mode != NULL && *mode != 0 && portPm64Linked() != PM64_NONE;
 }
 
+/* tests ($TTYD_PM64_MUSIC_CHECK="yuu_00:BGM_EVT_MINIGAME1,gor_03:BGM_STG0_CSN1"): what each track plays in each
+   room by the settings now, logged once at the first track asked for ("[pm64] music check: ...") */
+static void musicCheck(void) {
+    static int sDone;
+    const char* e = getenv("TTYD_PM64_MUSIC_CHECK");
+    char list[1024], *item, *next;
+    if (sDone || e == NULL || e[0] == '\0') {
+        return;
+    }
+    sDone = 1;
+    snprintf(list, sizeof(list), "%s", e);
+    for (item = list; item != NULL; item = next) {
+        char* colon;
+        int song;
+        next = strchr(item, ',');
+        if (next != NULL) {
+            *next++ = '\0';
+        }
+        colon = strchr(item, ':');
+        if (colon == NULL) {
+            continue;
+        }
+        *colon = '\0';
+        song = portPm64MusicPick(colon + 1, item);
+        if (song >= 0) {
+            printf("[pm64] music check: %s in %s: 0x%02X %s\n", colon + 1, item, song, portPm64SongName(song));
+        } else {
+            printf("[pm64] music check: %s in %s: (the game's)\n", colon + 1, item);
+        }
+    }
+    fflush(stdout);
+}
+
 int portPm64MusicPick(const char* track, const char* mapName) {
     static int* sMode;
     static int* sBossMusic;
+    musicCheck();
     if (sMode == NULL) {
         sMode = portSettingsDeclare("pm64_music", 0, 0, 2);
         sBossMusic = portSettingsDeclare("pm64_boss_music", 1, 0, 1);
@@ -1982,6 +2044,10 @@ int portPm64MusicPick(const char* track, const char* mapName) {
                 sBossPlayed = 1;
                 return sBossSong;
             }
+            /* (said: a boss on TTYD's mid-boss track is otherwise a mystery in a player's log) */
+            printf("[music] %s: Paper Mario 64's boss song 0x%02X not played (%s): the game's track\n", track,
+                   sBossSong, portPm64Linked() == PM64_NONE ? "no ROM linked" : "pm64_boss_music off");
+            fflush(stdout);
         } else if (sBossPlayed) {
             sBossSong = -1; /* (the fight is over: its win jingle, the field's music) */
         }
@@ -2012,6 +2078,12 @@ int portPm64MusicPick(const char* track, const char* mapName) {
     }
     if (sMode != NULL && *sMode == 2 && areaKeepsTtyd(mapName)) {
         return -1;
+    }
+    {
+        const int room = minigameRoomSong(track, mapName); /* (a Pianta Parlor game's own) */
+        if (room >= 0) {
+            return room;
+        }
     }
     return portPm64SongForTrack(track);
 }

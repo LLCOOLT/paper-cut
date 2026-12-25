@@ -674,7 +674,8 @@ struct Pm64LinkSettings {
                             "With your Paper Mario ROM linked: Goombario, Kooper, Bombette, Parakarry, Watt, Sushie, "
                             "Lakilester and Bow, each in a TTYD partner's place with that partner's field ability and "
                             "their own moves in battle, chosen on the Partner wheel. Won from their bosses: each waits "
-                            "with its chapter's boss. Join with their partner: when Goombella, Koops, Bobbery, Yoshi, "
+                            "with its chapter's boss (Watt as soon as General Guy is beaten). Join with their partner: "
+                            "when Goombella, Koops, Bobbery, Yoshi, "
                             "Flurrie or Vivian does (Watt after chapter 4). Those not in your party wait around the "
                             "world: talk to one to bring them along. Online, only when everyone has the ROM linked.",
                             PORT_SETTING_CHANGES_PLAY, "pm64_partners_join", joinGet, joinSet, kJoin, 4,

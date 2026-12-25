@@ -1022,6 +1022,46 @@ static const struct {
 };
 #define TP_PLACE_ANY "Hmm... I can't read this place yet, Mario. Let's look around."
 
+/* Paper Cut's own rooms and the maps it puts on borrowed rooms, by map name (read before the area: "tik_hv" is Star
+ * Haven, not the sewers). '#' a digit, '?' a letter. tools/port/room_lines_lint.py holds every host map to a row here,
+ * so a new one can't be forgotten. */
+#define TP_ARENA "I can feel fierce hearts all around us. Be careful, Mario."
+static const struct {
+    const char* map;
+    const char* english;
+} kRooms[] = {
+    {"tik_hv", "So many warm hearts up here among the stars. I feel safe, Mario."},
+    {"tik_t0", "Every prize here remembers a brave day. Your heart does too, Mario."},
+    {"tik_t1", "So hushed in here... as if old stories are waiting to wake up."},
+    {"aaa_##", "Your home, Mario... It feels so warm. No wonder you come back."}, /* (the game's own, with no line) */
+    {"???_p#", "A thousand floors, one after another... Don't wear out your heart, Mario."},
+    {"???_g#", "Each floor feels different. Go gently, Mario. We only get one try."},
+    {"???_c#", "We've walked here before... but now I feel no kind hearts. Only foes."},
+    {"???_w##", "So many places stacked into one... My head is spinning, Mario."}, /* (the Paper Tower's rooms) */
+    {"???_s##", "So many places stacked into one... My head is spinning, Mario."}, /* (its moving sets) */
+    {"jon_tw", TP_ARENA},                                                         /* (its battles) */
+    {"tou_k#", "Such restless hearts! Everyone here dreams of reaching the top."}, /* (the Glitz Pit career) */
+    {"???_q#", "This room is keeping a secret. Let's think it through together."}, /* (the puzzles) */
+    {"???_fs", "A quiet spot to watch and learn. Look closely, Mario."},           /* (Field Study's stages) */
+    {"???_m#", TP_ARENA}, /* (the modes' arenas) */
+    {"???_b#", TP_ARENA}, /* (Boss Rush) */
+    {"???_r#", TP_ARENA}, /* (raids) */
+    {"???_v#", TP_ARENA}, /* (versus) */
+    {"???_d#", TP_ARENA}, /* (the dojos) */
+    {"???_pg", TP_ARENA}, /* (exhibition fights) */
+    {"gor_td", TP_ARENA}, /* (the card duels' stage) */
+    {"gor_cc", TP_ARENA}, /* (the curtain call) */
+};
+
+static int roomMatches(const char* pat, const char* map) {
+    for (; *pat != '\0'; pat++, map++) {
+        if (*pat == '#' ? *map < '0' || *map > '9' : *pat == '?' ? *map < 'a' || *map > 'z' : *map != *pat) {
+            return 0;
+        }
+    }
+    return *map == '\0';
+}
+
 /* the field Tattle of n in her words (machine: Tiptron's): the tag to print */
 const char* pixlTippiFieldWords(NpcEntry* n, int machine) {
     const char* own = machine ? "pixl_tiptron_field_line" : "pixl_tippi_field_line";
@@ -1056,16 +1096,24 @@ const char* pixlTippiFieldWords(NpcEntry* n, int machine) {
 const char* pixlTippiRoomWords(void) {
 #ifdef PORT_MODS
     const char* map = gp != NULL ? gp->currentMapName : "";
-    const char* english = TP_PLACE_ANY;
+    const char* english = NULL;
     size_t k;
-    for (k = 0; k < sizeof(kPlaces) / sizeof(kPlaces[0]); k++) {
-        if (strncmp(map, kPlaces[k].area, 3) == 0) {
-            english = kPlaces[k].english;
+    for (k = 0; k < sizeof(kRooms) / sizeof(kRooms[0]); k++) {
+        if (roomMatches(kRooms[k].map, map)) {
+            english = kRooms[k].english;
             break;
         }
     }
+    for (k = 0; english == NULL && k < sizeof(kPlaces) / sizeof(kPlaces[0]); k++) {
+        if (strncmp(map, kPlaces[k].area, 3) == 0) {
+            english = kPlaces[k].english;
+        }
+    }
+    if (english == NULL) {
+        english = TP_PLACE_ANY;
+    }
     if (composePage(english, 0, "pixl_tippi_room_line", strstr(english, "%s") != NULL ? portAreaPlaceName(map) : NULL)) {
-        pixlLog(ME, "her own words for the room %s", map);
+        pixlLog(ME, "her own words for the room %s: %s", map, english);
         return "pixl_tippi_room_line";
     }
 #endif
@@ -1311,7 +1359,7 @@ static EVT_BEGIN(sFlutterEvt)
     CALL(btlevtcmd_ResultAC)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SPIN_FAST)
     CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
-    CALL(evt_eff, 0, STRING("small_star"), 3, LW(0), LW(1), LW(2), 0, 0, 0, 0, 0, 0, 0, 0)
+    CALL(evt_eff, 0, STRING("small_star"), 3, LW(0), LW(1), LW(2), 0, -1, 0, 3, 0, 0, 0, 0) /* (3 stars, falling: a zero count drew none) */
     CALL(pixlBtlSfx, BTL_UNIT_SELF, 0, PTR("SFX_ITEM_KIRAKIRA_FALL1"))
     CALL(btlevtcmd_GetResultAC, LW(6))
     IF_BITS_SET(LW(6), 2)
@@ -1574,7 +1622,7 @@ static void tippiInit(void) {
 static const PixlAnimMap kAnims[] = {
     {"S", "S_2", PIXL_FX_BOB},     {"Z", "S_2", 0},            {"W", "W_1", 0},
     {"J", "W_1", PIXL_FX_STRETCH}, {"F", "W_1", 0},            {"R", "R_1", 0},
-    {"T", "T_1", 0},               {"N", "N_1", PIXL_FX_SWAY}, {"D", "O_3", PIXL_FX_FLINCH},
+    {"T", "T_1", 0},               {"N", "N_1", 0}, {"D", "O_3", PIXL_FX_FLINCH},
     {"G", "S_2", 0},               {"C", "O_2", 0},            {"I", "T_2", 0},
     {"O", "O_2", 0},               {"X", "S_2", PIXL_FX_SPIN}, {"Y", "S_2", PIXL_FX_SPIN},
     {"U", "O_4c", 0},              {"A", "O_4b", 0},           {"E", "S_2", 0},

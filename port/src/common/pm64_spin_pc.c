@@ -56,6 +56,7 @@
 #include "port/pm64.h"
 #include "port/pm64_media.h"
 #include "port/pm64_sfx.h"
+#include "port/seen_touch.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/toggles.h"
@@ -795,9 +796,14 @@ NpcEntry* portSpinDashHit(NpcEntry* found, void* kindp) {
     byLuigi = portCoopTouchedBy(found);
     if (byLuigi) {
         /* (another player's character touched it: a spin only if it's Luigi's, spinning, at it) */
+        const int was = portSeenTouchBegin(2); /* online: a guest's, the enemy where that guest saw it */
+        float off = 0.0f;
         luigi = portBrothersSpinning();
-        if (luigi == NULL || hypotf(luigi->position.x - found->position.x, luigi->position.z - found->position.z) >
-                                 0.5f * ((luigi->width > 0.0f ? luigi->width : 24.0f) + found->width) + 8.0f) {
+        if (luigi != NULL) {
+            off = hypotf(luigi->position.x - found->position.x, luigi->position.z - found->position.z);
+        }
+        portSeenTouchEnd(was);
+        if (luigi == NULL || off > 0.5f * ((luigi->width > 0.0f ? luigi->width : 24.0f) + found->width) + 8.0f) {
             return found;
         }
     } else if (sSpin.on == 0) {

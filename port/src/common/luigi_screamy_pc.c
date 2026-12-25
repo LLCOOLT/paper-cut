@@ -20,7 +20,21 @@
  *          Screamy's next turn (Invisible at Ultra rank);
  *   Scream (4 FP, Super rank) hold A to fill the gauge (Lip Lock's graded
  *          command): every foe may be frightened off, more with each level,
- *          and a full gauge may freeze them for a turn. */
+ *          and a full gauge may freeze them for a turn;
+ *   Soul Sap (5 FP, Ultra rank) the design:
+ *          - what: he glides onto one foe (ground or air, Swarm's reach), latches on and drinks its life: the
+ *            damage pierces Defense, and Mario gets back the HP the foe really lost. A ghost passes into the foe,
+ *            so it is no contact (spikes, fire and the like don't hurt him). The one move of Luigi's friends that
+ *            heals while it hits; the reason to pick it: a tough, armoured or spiky foe while Mario is low;
+ *          - command: RepeatedlyLv (6), mash A to fill the gauge before time runs out (Bob-ombast's and Smooch's
+ *            kind; his others are the signal, the graded hold and the buttons): three levels, 34 for each;
+ *          - by the result: failed (under level 1) 1 damage; level 1 2, level 2 3, a full gauge 4. Every point
+ *            drained heals Mario 1 HP (nothing if the foe dodges or takes none);
+ *          - animation, all his own clips (tools/port/friend_motions/screamy.py): A_1A the wind-up, A_1D the
+ *            glide over, A_4A the latch (a gape, then onto it, mouth closed round it), A_4B the drink while A is
+ *            mashed (gulping, swelling taller with each, eyes shut), A_4C letting go (a full hiccup hop backwards,
+ *            pleased), then home as Swarm goes, with its Stylish. The Shadow Queen's drain sounds, wisps of the
+ *            foe's life (stardust) rising off it while he drinks, and the game's recovery sparkle on Mario. */
 #include "port/superluigi.h"
 #include "port/superluigi_evt.h"
 #include "port/mod_host.h"
@@ -74,6 +88,7 @@ MapObjectWork* portMobjGetWork(void); /* mobjdrv.c */
 
 /* The shared host-jobs layer (Vivian's hide on a friend's entry, a host target near a place, the X-glyph prompt) */
 #include "port/host_jobs.h"
+#include "port/ko_at0.h"
 
 /* 1 if the model of pose poseId has an animation called name (the new poses fall back to near ones until they ship) */
 static int hasAnim(s32 poseId, const char* name) {
@@ -109,9 +124,10 @@ static PoseTableEntry kBattlePoses[] = {
     {BTL_POSE_ZERO_GRAVITY, "J_1B"}, {49, "J_1A"}, {BTL_POSE_DEFEND, "G_1"}, {BTL_POSE_STAY_DEFAULT, "S_1"},
 };
 
-static BattleWeapon sSwarm, sScream, sScreamWeak, sScreamLv1, sScreamLv2, sShade, sShadeUltra;
-/* the party menu's list, in rank order (Scream from Super rank), as the battle menu offers them */
-static BattleWeapon* sWaza[4] = {&sSwarm, &sShade, &sScream, NULL};
+static BattleWeapon sSwarm, sScream, sScreamWeak, sScreamLv1, sScreamLv2, sShade, sShadeUltra, sSap;
+/* the party menu's list, in rank order (Scream from Super rank, Soul Sap from Ultra), as the battle menu offers them */
+static BattleWeapon* sWaza[4] = {&sSwarm, &sShade, &sScream, &sSap};
+static int sSapLevel; /* Soul Sap's gauge level reached (0 failed .. 3 full) */
 static BattleUnitKind sKind;
 static BattleUnitKindPart sParts[1];
 static BattleUnitDefense sDefense = {{0, 0, 0, 0, 0}};
@@ -127,13 +143,54 @@ static void addMove(BattleCommand* command, s32* count, BattleWeapon* weapon) {
     (*count)++;
 }
 
-/* his battle menu (unit data tag 1): Swarm, Shade, and Scream from Super rank */
+/* his battle menu (unit data tag 1): Swarm, Shade, Scream from Super rank and Soul Sap from Ultra */
 static void makeMenu(BattleCommand* command, s32* count) {
     addMove(command, count, &sSwarm);
     addMove(command, count, &sShade);
     if (pouchGetPtr()->partyData[SLOT].attackLevel >= 1) {
         addMove(command, count, &sScream);
     }
+    if (pouchGetPtr()->partyData[SLOT].attackLevel >= 2) {
+        addMove(command, count, &sSap);
+    }
+}
+
+/* Soul Sap's damage: by the gauge level reached (1 failed, 2/3/4 by level) */
+static s32 sapPower(BattleUnit* attacker, BattleWeapon* weapon, BattleUnit* target, BattleUnitPart* part) {
+    static const s32 kByLevel[4] = {1, 2, 3, 4};
+    const s32 power = kByLevel[sSapLevel < 0 ? 0 : sSapLevel > 3 ? 3 : sSapLevel];
+    (void)attacker;
+    (void)weapon;
+    (void)part;
+    printf("[screamy] Soul Sap hits unit kind %d: %d (gauge level %d)\n", target != NULL ? (int)target->currentKind : -1,
+           (int)power, sSapLevel);
+    fflush(stdout);
+    return power;
+}
+
+/* in: the command's result word and its level output (outputParams[2]): Soul Sap's level (0 when it failed) */
+static USER_FUNC(sc_sap_level) {
+    const s32 result = evtGetValue(event, event->args[0]);
+    const s32 lv = evtGetValue(event, event->args[1]);
+    (void)isFirstCall;
+    sSapLevel = (result & 2) ? (lv < 1 ? 1 : lv > 3 ? 3 : lv) : 0;
+    printf("[screamy] Soul Sap: RepeatedlyLv %s, level %d\n", (result & 2) ? "command ok" : "command missed",
+           sSapLevel);
+    fflush(stdout);
+    evtSetValue(event, event->args[1], sSapLevel);
+    return EVT_RETURN_DONE;
+}
+
+/* in: the foe's HP before and after the hit: out: the HP drained (what Mario gets back), logged */
+static USER_FUNC(sc_sap_drained) {
+    const s32 before = evtGetValue(event, event->args[0]);
+    const s32 after = evtGetValue(event, event->args[1]);
+    const s32 drained = before > after ? before - after : 0;
+    (void)isFirstCall;
+    printf("[screamy] Soul Sap: drained %d, Mario +%d HP\n", (int)drained, (int)drained);
+    fflush(stdout);
+    evtSetValue(event, event->args[2], drained);
+    return EVT_RETURN_DONE;
 }
 
 /* out: his rank (0 normal, 1 Super, 2 Ultra) */
@@ -343,15 +400,21 @@ EVT_BEGIN(sc_swarm)
     END_LOOP
     CALL(btlevtcmd_ResultAC)
     CALL(btlevtcmd_GetResultAC, LW(6))
-    /* the finishing hit: a deeper, harder lunge, a hit-stop on contact, then the float back */
-    CALL(btlevtcmd_GetHp, LW(3), LW(5))
-    IF_INT_GREATER(LW(5), 0)
+    /* the finishing hit: a deeper, harder lunge, a hit-stop on contact, then the float back. For a foe a dart took to
+     * 0 HP too, as the game's own multi-hit moves do: only a move's last hit knocks out (skipped, it left the foe
+     * standing at 0 HP and still attacking, with no Nice for the player) */
+    IF_INT_NOT_EQUAL(LW(3), -1)
         CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_1B"))
         CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_TELESA_ATTACK1"), EVT_NULLPTR, 0, EVT_NULLPTR)
         CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
         CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 8)
         CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(14), LW(9), 5, 0, 5, 0, -1)
-        CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
+        CALL(btlevtcmd_GetHp, LW(3), LW(5))
+        IF_INT_GREATER(LW(5), 0)
+            CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
+        ELSE
+            CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_ALWAYS_HIT, LW(5))
+        END_IF
         IF_INT_NOT_EQUAL(LW(5), 1)
             IF_INT_EQUAL(LW(5), 3)
                 CALL(btlevtcmd_StartAvoid, LW(3), 38)
@@ -378,6 +441,7 @@ EVT_BEGIN(sc_swarm)
         WAIT_FRAMES(4)
     END_IF
     LABEL(90)
+    CALL(portKoAt0, LW(3), LW(4))
     CALL(btlevtcmd_StopAC)
     CALL(sc_pose, STRING("A_1C"), STRING("A_1B"))
     CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(13), LW(14), LW(9), 12, 6, 11, 0, -1)
@@ -633,6 +697,177 @@ EVT_BEGIN(sc_shade)
     RETURN
 EVT_END()
 
+/* --- Soul Sap (Ultra): he glides onto one foe and latches on; mash A to fill the gauge (RepeatedlyLv, 6) while he
+ * drinks. The hit pierces Defense, by the level reached; Mario gets back what the foe lost. --- */
+EVT_BEGIN(sc_sap)
+    CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
+    IF_INT_EQUAL(LW(3), -1)
+        GOTO(99)
+    END_IF
+    CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(12))
+    CALL(btlevtcmd_WeaponAftereffect, LW(12))
+    CALL(btlevtcmd_AttackDeclare, BTL_UNIT_SELF, LW(3), LW(4))
+    CALL(btlevtcmd_WaitGuardMove)
+    CALL(btlevtcmd_CommandPayWeaponCost, BTL_UNIT_SELF)
+    CALL(btlevtcmd_RunDataEventChild, BTL_UNIT_SELF, 7)
+    CALL(evt_btl_camera_set_mode, 0, 11)
+    CALL(evt_btl_camera_set_homing_unitparts, 0, BTL_UNIT_SELF, 1, LW(3), LW(4))
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 2)
+    CALL(evt_btl_camera_set_zoom, 0, 250)
+    /* the wind-up, then the glide over (Swarm's: in front of it at its body's height, never below the floor), the
+     * ready lean on the way */
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_1A"))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_PARTY_BATTLE_SUBHANG1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_CalculateFaceDirection, BTL_UNIT_SELF, -1, LW(3), LW(4), 16, LW(15))
+    CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
+    WAIT_FRAMES(12)
+    CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(6), LW(7), LW(8))
+    CALL(btlevtcmd_TransStageFloorPosition, LW(6), LW(7), LW(8))
+    CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 30)
+    SUBTRACT(LW(1), 20)
+    IF_INT_LESS(LW(1), LW(7))
+        SET_VALUE(LW(1), LW(7))
+    END_IF
+    ADD(LW(2), 6)
+    CALL(sc_pose, STRING("A_1D"), STRING("A_1B"))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_TELESA_MOVE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 26, 10, 11, 0, -1)
+    CALL(btlevtcmd_CalculateFaceDirection, BTL_UNIT_SELF, -1, LW(3), LW(4), 16, LW(15))
+    CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(13), LW(14), LW(9)) /* (the spot he lets go back to) */
+    /* the latch: a gape, then onto it (his clip's lunge lands at its 6th frame, with the unit's short dive) */
+    CALL(sc_pose, STRING("A_4A"), STRING("A_1B"))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_TELESA_ATTACK1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    WAIT_FRAMES(3)
+    CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 12)
+    CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(14), LW(9), 4, 0, 4, 0, -1)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_BOSS_BPCH_DRAIN1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    WAIT_FRAMES(7)
+    /* the drink, while A is mashed */
+    CALL(sc_pose, STRING("A_4B"), STRING("A_2D"))
+    CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))
+    CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))
+    CALL(btlevtcmd_AcGetDifficulty, LW(0))
+    SUBTRACT(LW(0), 3)
+    /* the time, the gain a press and the drain (Big Bang's, a little shorter) */
+    SWITCH(LW(0))
+        CASE_LESS_OR_EQUAL(-2)
+            SET_VALUE(LW(0), 240)
+            SET_VALUE(LW(1), 20)
+            SET_VALUE(LW(2), 20)
+        CASE_EQUAL(-1)
+            SET_VALUE(LW(0), 210)
+            SET_VALUE(LW(1), 17)
+            SET_VALUE(LW(2), 23)
+        CASE_EQUAL(0)
+            SET_VALUE(LW(0), 180)
+            SET_VALUE(LW(1), 16)
+            SET_VALUE(LW(2), 24)
+        CASE_DEFAULT
+            SET_VALUE(LW(0), 150)
+            SET_VALUE(LW(1), 14)
+            SET_VALUE(LW(2), 28)
+    END_SWITCH
+    /* A; the time; the gauge's width; the gain; the drain; 34 a level; level 1 a success */
+    CALL(btlevtcmd_AcSetParamAll, 1, LW(0), 178, LW(1), LW(2), 34, 34, EVT_NULLPTR)
+    CALL(btlevtcmd_AcSetGaugeParam, 34, 68, 100, 100)
+    CALL(btlevtcmd_AcSetFlag, 64)
+    CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 6, 1, 0)
+    WAIT_FRAMES(22)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_BOSS_BPCH_DRAIN2"), EVT_NULLPTR, 0, LW(11))
+    /* wisps of the foe's life rising off it as he drinks */
+    BEGIN_SIBLING_EVENT_GET_ID(LW(15))
+        LOOP(0)
+            CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(5), LW(6), LW(7))
+            CALL(evt_eff, STRING(""), STRING("stardust"), 2, LW(5), LW(6), LW(7), 16, 16, 10, 30, 0, 0, 0, 0)
+            WAIT_FRAMES(8)
+        END_LOOP
+    END_SIBLING_EVENT
+    CALL(btlevtcmd_StartAC, 1)
+    CALL(btlevtcmd_ResultAC)
+    DELETE_EVENT(LW(15))
+    CALL(evt_snd_sfxoff, LW(11))
+    CALL(btlevtcmd_GetResultAC, LW(6))
+    CALL(btlevtcmd_AcGetOutputParam, 2, LW(8))
+    CALL(sc_sap_level, LW(6), LW(8))
+    /* the hit: the HP it takes is the HP Mario gets back */
+    CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
+    IF_INT_NOT_EQUAL(LW(5), 1)
+        IF_INT_EQUAL(LW(5), 3)
+            CALL(btlevtcmd_StartAvoid, LW(3), 38)
+        END_IF
+        IF_INT_EQUAL(LW(5), 6)
+            CALL(btlevtcmd_StartAvoid, LW(3), 39)
+        END_IF
+        IF_INT_EQUAL(LW(5), 2)
+            CALL(btlevtcmd_StartAvoid, LW(3), 40)
+        END_IF
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
+        SET_VALUE(LW(10), 0)
+        GOTO(50)
+    END_IF
+    CALL(btlevtcmd_GetHp, LW(3), LW(7))
+    IF_BITS_SET(LW(6), 2)
+        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
+        /* the sign follows the level (1-3: each short of full a step lower) */
+        SUBTRACT(LW(8), 3)
+        CALL(btlevtcmd_GetResultPrizeLv, LW(3), LW(8), LW(8))
+        CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_ACSuccessEffect, LW(8), LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(8))
+    ELSE
+        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
+        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
+    END_IF
+    CALL(btlevtcmd_GetHp, LW(3), LW(8))
+    CALL(sc_sap_drained, LW(7), LW(8), LW(10))
+    LABEL(50)
+    CALL(btlevtcmd_StopAC)
+    /* he lets go: a full hiccup hop back to where he latched from */
+    CALL(sc_pose, STRING("A_4C"), STRING("A_2C"))
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_TELESA_MOVE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(13), LW(14), LW(9), 10, 6, 11, 0, -1)
+    /* what he drank, to Mario: the recovery sparkle over him and his HP back */
+    IF_INT_GREATER(LW(10), 0)
+        SET_VALUE(LW(3), BTL_UNIT_MARIO)
+        CALL(btlevtcmd_GetBodyId, LW(3), LW(4))
+        CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+        ADD(LW(1), 50)
+        CALL(evt_eff, STRING(""), STRING("recovery"), 4, LW(0), LW(1), LW(2), LW(10), 0, 0, 0, 0, 0, 0, 0)
+        CALL(btlevtcmd_RecoverHp, LW(3), LW(4), LW(10))
+    END_IF
+    WAIT_FRAMES(18) /* (the rest of A_4C: he settles) */
+    WAIT_MS(200)
+    /* home, gliding down on an eased arc, with a Stylish as he turns (Swarm's) */
+    CALL(evt_btl_camera_set_mode, 0, 0)
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
+    CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_RUN)
+    CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_CalculateFaceDirection, BTL_UNIT_SELF, -1, LW(0), LW(2), 1, LW(15))
+    CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
+    BEGIN_SIBLING_EVENT
+        CALL(btlevtcmd_ACRStart, BTL_UNIT_SELF, 6, 18, 18, 0)
+    END_SIBLING_EVENT
+    CALL(btlevtcmd_DivePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 30, 12, 11, 0, -1)
+    CALL(btlevtcmd_ResetFaceDirection, BTL_UNIT_SELF)
+    CALL(btlevtcmd_ACRGetResult, LW(6), LW(7))
+    IF_INT_EQUAL(LW(6), 2)
+        CALL(btlevtcmd_AudienceDeclareAcrobatResult, LW(12), 1, 0, 0, 0)
+        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("Y_1"))
+        WAIT_FRAMES(40)
+    END_IF
+    LABEL(99)
+    CALL(evt_btl_camera_set_mode, 0, 0)
+    CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
+    CALL(evt_audience_ap_recovery)
+    CALL(btlevtcmd_InviteApInfoReport)
+    CALL(btlevtcmd_ResetFaceDirection, BTL_UNIT_SELF)
+    CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
+    RETURN
+EVT_END()
+
 static BattleDataEntry sData[] = {
     {5, sc_appeal},
     {6, portSlFriendAudienceAttack},
@@ -655,7 +890,10 @@ static BattleUnitKind* screamyUnit(void) {
     memset(sSwarm.hpDamageWork, 0, sizeof(sSwarm.hpDamageWork));
     sSwarm.hpDamageWork[0] = sSwarm.hpDamageWork[1] = sSwarm.hpDamageWork[2] = 1;
     sSwarm.hpDamageWork[3] = sSwarm.hpDamageWork[4] = sSwarm.hpDamageWork[5] = 1;
-    sSwarm.special = SPECIAL_BADGE_BUFFABLE | SPECIAL_STATUS_BUFFABLE | SPECIAL_CHARGE_BUFFABLE | SPECIAL_USABLE_IF_CONFUSED;
+    /* (ghosts through armour: his hits of 1 pierce Defense. Vivian's Shade Fist is one hit of 3/4/5; against a foe's
+       Defense 1 or 2 every 1 of his took nothing, chapters 7 and 8's foes untouched, rows pfull_story_87/61a) */
+    sSwarm.special = SPECIAL_BADGE_BUFFABLE | SPECIAL_STATUS_BUFFABLE | SPECIAL_CHARGE_BUFFABLE | SPECIAL_USABLE_IF_CONFUSED |
+                     SPECIAL_PIERCES_DEFENSE;
     sSwarm.burnChance = 0;
     sSwarm.burnTime = 0;
     sSwarm.attackEvtScript = sc_swarm;
@@ -694,6 +932,21 @@ static BattleUnitKind* screamyUnit(void) {
     sShadeUltra.dodgyChance = 0; /* (Invisible covers it: one status, one message) */
     sShadeUltra.invisibleChance = 100;
     sShadeUltra.invisibleTime = 1;
+    /* Soul Sap (Ultra): one foe, ground or air (Swarm's reach), Defense pierced, no contact; by the gauge level */
+    sSap = partyWeapon_VivianNormalAttack;
+    sSap.name = "sl_sc_sap";
+    sSap.description = "sl_sc_sap_h";
+    sSap.acHelpMsg = "sl_sc_sap_ac";
+    sSap.icon = partyWeapon_VivianCharmKissAttack.icon; /* (Vivian's Ultra move's, as his is the Ultra one) */
+    sSap.baseFpCost = 5;
+    sSap.hpDamageFn = sapPower;
+    memset(sSap.hpDamageWork, 0, sizeof(sSap.hpDamageWork));
+    sSap.special = SPECIAL_BADGE_BUFFABLE | SPECIAL_STATUS_BUFFABLE | SPECIAL_CHARGE_BUFFABLE | SPECIAL_UNGUARDABLE |
+                   SPECIAL_PIERCES_DEFENSE;
+    sSap.counterResistFlags = COUNTER_RESIST_ALL;
+    sSap.burnChance = 0;
+    sSap.burnTime = 0;
+    sSap.attackEvtScript = sc_sap;
 
     sParts[0] = unitpartsdata_Party_Vivian[0];
     sParts[0].partName = "sl_name_screamy";
@@ -1235,10 +1488,13 @@ static const char* const kText[] = {
     "sl_sc_shade", "Shade",
     "sl_sc_shade_h", "Hides Mario in Screamy's shadow:\nfoes may miss him for a turn.",
     "sl_sc_shade_ac", "Press the buttons as they\nappear!",
+    "sl_sc_sap", "Soul Sap",
+    "sl_sc_sap_h", "Drains one foe through its\nDefense. Mario regains the HP.",
+    "sl_sc_sap_ac", "Press <icon PAD_A 0.6 1 2 6> over and over to\nfill the gauge before time\nruns out!",
     NULL,
 };
 
-/* the rank each sWaza row comes at, as makeMenu offers them (Swarm, Shade; Scream from Super) */
+/* the rank each sWaza row comes at, as makeMenu offers them (Swarm, Shade; Scream from Super; Soul Sap from Ultra) */
 static const signed char kMenuRanks[4] = {0, 0, 1, 2};
 
 static const PortSlFriend kScreamy = {

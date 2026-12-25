@@ -15,6 +15,19 @@
 extern "C" {
 #endif
 
+/* An animation made from the model's own (our numbers only, nothing of the game's): its bones as `bones` plays them,
+ * at rate times its speed and looped over one pass of it; its materials (an eye's cell) and the meshes shown held as
+ * `face` holds them at Sticker Star frame faceAt (face NULL: the materials at rest, the meshes as `bones` shows them
+ * at faceAt). */
+#define SS_MADE_MAX 4
+typedef struct SsMadeAnim {
+    const char* name;
+    const char* bones;
+    float rate;
+    const char* face;
+    float faceAt;
+} SsMadeAnim;
+
 typedef struct SsMakeOptions {
     float scale;     /* units: Sticker Star's to the game's */
     float frameRate; /* the game's frames per Sticker Star frame */
@@ -22,6 +35,8 @@ typedef struct SsMakeOptions {
     const char* anims; /* comma-separated names to include; NULL or "": all */
     int noAnimTex;   /* 1: texture-coordinate animations left out */
     const char* hide; /* comma-separated material names whose meshes are left out; NULL or "": none */
+    const SsMadeAnim* made; /* animations made from its own, after them (SS_MADE_MAX at most) */
+    int madeCount;
 } SsMakeOptions;
 
 /* c's model as file name (its fileName; its textureName the same, the texture file served as name + "-"): the

@@ -17,11 +17,13 @@
 #include "port/brothers.h"
 #include "port/costume.h"
 #include "port/spm.h"
+#include "port/spm_playas.h"
 #include "port/ss_looks.h"
 #include "port/spm_foes.h"
 #include "port/fire_breath.h"
 #include "port/gameplus.h"
 #include "port/paper.h"
+#include "port/paper_sheets.h"
 #include "port/pm64.h"
 #include "port/pm64_enemy.h"
 #include "port/pm64_media.h"
@@ -57,6 +59,9 @@ typedef PortPickPlain PlainMoves;
 typedef PortPick PlayChar;
 
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
+/* a stand-in's poses: its front model, its back one, Super Paper Mario's (port/include/port/spm_playas.h) */
+#define STAND_POSES 3
+#define STAND_SPM 2
 
 /* (kept outside the save states' sections, PORT_HOST_DATA: made from the linked game, not game state; the second screen's menu puts this file's statics back after each of its frames, and a save state or rewind would too, so a cache in them was made again and its last allocation lost) */
 static int sModelReady[PORT_PICKS_MAX][2] PORT_HOST_DATA;
@@ -81,9 +86,13 @@ static int hasBack(int chr) {
     return c->back != NULL || (c->pcBack != NULL && sModelReady[chr][1]);
 }
 
-/* the front model (0) or the back one (1) a character's stand-in loads */
+/* the front model (0), the back one (1) or Super Paper Mario's (2: port/include/port/spm_playas.h) a character's
+ * stand-in loads */
 static const char* charModel(int chr, int back) {
     const PlayChar* c = pickOf(chr);
+    if (back == STAND_SPM) {
+        return portSpmPlayAsFile(portPickBase(chr));
+    }
     if (back && hasBack(chr)) {
         return sModelReady[chr][1] && c->pcBack != NULL ? c->pcBack : c->back;
     }
@@ -97,11 +106,11 @@ static const char* charModel(int chr, int back) {
  * place + SLOTS: docs/CHARACTER_PACKS.md, Fallbacks). */
 #define SLOTS 5
 #define ALL_SLOTS (2 * SLOTS)
-#define SLOT_INIT {-1, 0, {-1, -1}, 0, ""}
+#define SLOT_INIT {-1, 0, {-1, -1, -1}, 0, ""}
 static struct {
     int source;
     int chr;
-    int pose[2];
+    int pose[STAND_POSES];
     int cur;
     char anim[60];
 } sStandIn[ALL_SLOTS] = {SLOT_INIT, SLOT_INIT, SLOT_INIT, SLOT_INIT, SLOT_INIT,
@@ -281,13 +290,13 @@ static int poseValid(int where, int chr, int back, int pose) {
     }
     p = animPoseGetAnimPosePtr(pose);
     return (p->flags & ANIM_POSE_FLAG_USED) && p->typeFlags == 0 && p->type == poolType(where) &&
-           !strcmp(animPoseGetAnimBaseDataPtr(pose)->fileName, charModel(chr, back));
+           charModel(chr, back) != NULL && !strcmp(animPoseGetAnimBaseDataPtr(pose)->fileName, charModel(chr, back));
 }
 
 /* the slot's stand-in poses go (the pick changed, or the option is off) */
 static void slotFree(int where) {
     int b;
-    for (b = 0; b < 2; b++) {
+    for (b = 0; b < STAND_POSES; b++) {
         if (poseValid(where, sStandIn[where].chr, b, sStandIn[where].pose[b])) {
             animPoseRelease(sStandIn[where].pose[b]);
         }
@@ -423,6 +432,83 @@ static const char* storyAnim(AnimationPoseData* d) {
     return NULL;
 }
 
+/* pose is a Super Paper Mario stand-in this file loaded for slot (any of a pick's models: Luigi's per hammer rank) */
+static int spmOurs(int slot, int pose) {
+    AnimationPose* p = animPoseGetAnimPosePtr(pose);
+    return (p->flags & ANIM_POSE_FLAG_USED) && p->typeFlags == 0 && p->type == poolType(slot) &&
+           !strncmp(animPoseGetAnimBaseDataPtr(pose)->fileName, "spm_pc_", 7);
+}
+
+/* the Super Paper Mario model's animation of exactly name for chr's stand-in in slot (Bowser's Fire Breath poses,
+ * named as c_koopa's), its pose loaded the first time; NULL none */
+static const char* spmExact(int slot, int chr, const char* name) {
+    const char* model;
+    if (name == NULL || (model = portSpmPlayAsModel(portPickBase(chr))) == NULL || chr != portPickBase(chr)) {
+        return NULL;
+    }
+    if (sStandIn[slot].pose[STAND_SPM] < 0) {
+        sStandIn[slot].pose[STAND_SPM] = animPoseEntry(model, poolType(slot));
+        sStandIn[slot].anim[0] = '\0';
+        if (trace()) {
+            printf("[play-as] Super Paper Mario's model: %s\n", model);
+        }
+        if (sStandIn[slot].pose[STAND_SPM] < 0) {
+            sStandIn[slot].pose[STAND_SPM] = -1;
+            return NULL;
+        }
+    }
+    return portCosmeticFindAnim(animPoseGetAnimBaseDataPtr(sStandIn[slot].pose[STAND_SPM]), name);
+}
+
+/* Super Paper Mario's version of Mario's animation mario for chr's stand-in in slot (port/include/port/spm_playas.h):
+ * an animation of the SPM model's named as Mario's (battle: "<name>@b", else the field one where Mario's two are the
+ * same: charAnim's rule), or our own moment for a status (burned); its pose loaded the first time. NULL: none (the
+ * pick's TTYD animation, as without the link) */
+static const char* spmAnim(int slot, int chr, int where, const char* mario) {
+    const char* model;
+    AnimationPoseData* d;
+    const char* found;
+    char name[64];
+    int i;
+    if (mario == NULL || where == PORT_LUIGI_VERSUS || (model = portSpmPlayAsModel(portPickBase(chr))) == NULL ||
+        chr != portPickBase(chr)) {
+        return NULL;
+    }
+    if (sStandIn[slot].pose[STAND_SPM] < 0) {
+        sStandIn[slot].pose[STAND_SPM] = animPoseEntry(model, poolType(slot));
+        sStandIn[slot].anim[0] = '\0';
+        if (trace()) {
+            printf("[play-as] Super Paper Mario's model: %s\n", model);
+        }
+        if (sStandIn[slot].pose[STAND_SPM] < 0) {
+            sStandIn[slot].pose[STAND_SPM] = -1;
+            return NULL;
+        }
+    }
+    d = animPoseGetAnimBaseDataPtr(sStandIn[slot].pose[STAND_SPM]);
+    if ((found = portSpmPlayAsMoment(where, mario)) != NULL && (found = portCosmeticFindAnim(d, found)) != NULL) {
+        return found;
+    }
+    if (frontOnly(chr) && isBack(mario) && strlen(mario) < sizeof(name)) {
+        snprintf(name, sizeof(name), "%.*s", (int)strlen(mario) - 1, mario); /* (his front view) */
+        mario = name;
+    }
+    if (where == PORT_LUIGI_BATTLE) {
+        char battle[72];
+        snprintf(battle, sizeof(battle), "%s@b", mario);
+        if ((found = portCosmeticFindAnim(d, battle)) != NULL) {
+            return found;
+        }
+        for (i = 0; i < COUNT(kSameInBattle); i++) {
+            if (!strcmp(kSameInBattle[i], mario)) {
+                return portCosmeticFindAnim(d, mario);
+            }
+        }
+        return NULL;
+    }
+    return portCosmeticFindAnim(d, mario);
+}
+
 /* one slot's stand-in (slot: its place, or its place + SLOTS for a pack's base) for chr: 1 if it has one
  * this frame */
 static int standIn(int slot, int chr, int poseId, int allowed) {
@@ -432,14 +518,18 @@ static int standIn(int slot, int chr, int poseId, int allowed) {
     int back = 0, b, pose;
     float ownFrame = -1.0f;
     int own = 0; /* Bowser's breath (port/include/port/fire_breath.h): his pose, on its own clock */
+    const char* plain = NULL; /* (the pick's own animation, before Peach's parasol or a story pose takes its place) */
     const int where = slot % SLOTS;
 
     if (sStandIn[slot].chr != chr) {
         slotFree(slot);
         sStandIn[slot].chr = chr;
     }
-    for (b = 0; b < 2; b++) {
+    for (b = 0; b < STAND_POSES; b++) {
         if (!poseValid(slot, chr, b, sStandIn[slot].pose[b])) {
+            if (b == STAND_SPM && sStandIn[slot].pose[b] >= 0 && spmOurs(slot, sStandIn[slot].pose[b])) {
+                animPoseRelease(sStandIn[slot].pose[b]); /* (Luigi's hammer rank changed: its other model) */
+            }
             sStandIn[slot].pose[b] = -1;
         }
     }
@@ -485,6 +575,7 @@ static int standIn(int slot, int chr, int poseId, int allowed) {
             }
         }
         anim = haveAnim(chr, slot, back, animPoseGetCurrentAnim(poseId)->name, anim);
+        plain = anim;
         if (anim != NULL && portPickBase(chr) == PORT_PLAY_AS_PEACH) {
             /* Peach floating: both hands on her open parasol (peach_parasol_pc.c), where her model has it */
             const char* fl = portParasolAnim(where, back);
@@ -499,12 +590,28 @@ static int standIn(int slot, int chr, int poseId, int allowed) {
                 anim = story;
             }
         }
+        if (anim != NULL && own && where != PORT_LUIGI_VERSUS) {
+            /* Bowser's Fire Breath: Super Paper Mario's own breath, where its model has the pose */
+            const char* spm = spmExact(slot, chr, anim);
+            if (spm != NULL) {
+                anim = spm;
+                back = STAND_SPM;
+            }
+        } else if (anim != NULL && anim == plain) {
+            /* Super Paper Mario's sprites (port/include/port/spm_playas.h), where its map has Mario's animation */
+            const char* spm = spmAnim(slot, chr, where, animPoseGetCurrentAnim(poseId)->name);
+            if (spm != NULL) {
+                anim = spm;
+                back = STAND_SPM;
+            }
+        }
         if (trace()) {
             static const char* const kWhere[SLOTS] = {"field", "battle", "menu", "journal", "versus"};
             static char last[ALL_SLOTS][80] PORT_HOST_DATA; /* (a log: not game state, a save state load put it back) */
             char now[80];
             snprintf(now, sizeof(now), "%s %d %s%s", animPoseGetCurrentAnim(poseId)->name, chr,
-                     anim != NULL ? anim : (src->paperId != -1 ? "(paper)" : "-"), back ? " (back)" : "");
+                     anim != NULL ? anim : (src->paperId != -1 ? "(paper)" : "-"),
+                     back == STAND_SPM ? " (spm)" : back ? " (back)" : "");
             if (strcmp(now, last[slot]) != 0) {
                 printf("[play-as] %s: Mario %s\n", kWhere[where], now);
                 fflush(stdout);
@@ -563,6 +670,12 @@ void portLuigiUpdate(int where, int poseId, int allowed) {
     if ((where == PORT_LUIGI_MENU || where == PORT_LUIGI_LOG) && poseId >= 0 &&
         strncmp(animPoseGetAnimBaseDataPtr(poseId)->fileName, "a_mario", 7) != 0) {
         allowed = 0;
+    }
+    if (where == PORT_LUIGI_FIELD && allowed) {
+        portSpmPlayAsFrame(); /* (Super Paper Mario's sprites ready: its notice, once) */
+        if (chr != PORT_PLAY_AS_MARIO) {
+            portPaperSheetsAhead(); /* (the plane's and the boat's paper, before he folds into them) */
+        }
     }
     /* his costume follows this pose (whoever stands in for him wears it: costume_pc.c fits it to them) */
     portCostumeNoteMario(where, allowed && where != PORT_LUIGI_VERSUS ? poseId : -1);
@@ -682,7 +795,7 @@ void portPlayAsThrownBattleStart(void) {
         if (poolType(where) != poolType(PORT_LUIGI_BATTLE)) {
             continue;
         }
-        for (b = 0; b < 2; b++) {
+        for (b = 0; b < STAND_POSES; b++) {
             sStandIn[where].pose[b] = -1;
         }
         sStandIn[where].source = -1;
@@ -694,7 +807,7 @@ void portPlayAsThrownBattleStart(void) {
 static int thrownIsStandIn(int pose) {
     int where, b;
     for (where = 0; where < ALL_SLOTS; where++) {
-        for (b = 0; b < 2; b++) {
+        for (b = 0; b < STAND_POSES; b++) {
             if (sStandIn[where].pose[b] == pose) {
                 return 1;
             }
@@ -897,6 +1010,9 @@ static void luigiDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float sca
             animPoseGetAnimPosePtr(poseId)->paperId == -1) {
             const PlayChar* pc = pickOf(sStandIn[where].chr);
             float k = where % SLOTS == PORT_LUIGI_MENU || where % SLOTS == PORT_LUIGI_LOG ? pc->menuScale : pc->scale;
+            if (sStandIn[where].cur == STAND_SPM) {
+                k *= portSpmPlayAsScale(portPickBase(sStandIn[where].chr)); /* (SPM's model: the TTYD one's height) */
+            }
             src = animPoseGetAnimPosePtr(poseId);
             copyMaterial(animPoseGetAnimPosePtr(pose), src); /* Mario's, as the game set it for this draw */
             if (k != 1.0f) {
@@ -1012,6 +1128,22 @@ struct AnimationPose* portLuigiPaperPose(struct AnimationPose* pose) {
         }
     }
     return pose;
+}
+
+const char* portLuigiPaperLeap(int poseId) {
+    int where, back = 0;
+    for (where = 0; where < ALL_SLOTS; where++) {
+        if (sStandIn[where].source >= 0 && slotHere(where) && poseId >= 0 && slotPose(where) == poseId) {
+            const char* anim = sStandIn[where].cur == STAND_SPM
+                                   ? spmAnim(where, sStandIn[where].chr, where % SLOTS, "M_J_1B")
+                                   : charAnim(sStandIn[where].chr, where % SLOTS, sStandIn[where].pose[0],
+                                              sStandIn[where].pose[1], "M_J_1B", &back);
+            return anim != NULL && !back && portCosmeticFindAnim(animPoseGetAnimBaseDataPtr(poseId), anim) != NULL
+                       ? anim
+                       : NULL;
+        }
+    }
+    return NULL;
 }
 
 void portLuigiRelease(int poseId) {
@@ -1966,6 +2098,10 @@ int portPlayAsKeepsMario(const char* english) {
         /* the feature's own name (the Party tab's page, the wheel's set, its setting): Luigi's, whoever is played;
            swapped, "Luigi & his partners" (Luigi played) read "Mario's partners" over Blooey and the rest */
         "Luigi's partners",
+        /* (the challenge's name, from the Paper Mario 64 mods: port/luigi_challenge.h) */
+        "Luigi's challenge",
+        /* the Super Paper Mario sprites row's help (spm_playas.cpp): names the three picks themselves */
+        "Luigi, Peach and Bowser are drawn from its sprites",
     };
     size_t k;
     if (english == NULL) {
@@ -2561,6 +2697,10 @@ load:
 
 /* the other player's ghost ("sync what matters" online, statesync_ghost_pc.c): drawn as their pick
  * chr, from this game's own models of it */
+int portPlayAsHeroModel(const char* model) {
+    return model != NULL && (!strncmp(model, "a_mario", 7) || !strncmp(model, "e_mario", 7));
+}
+
 const char* portPlayAsGhostModel(int chr, const char* mario) {
     if (chr <= PORT_PLAY_AS_MARIO || chr >= PORT_PLAY_AS_COUNT || mario == NULL) {
         return NULL;

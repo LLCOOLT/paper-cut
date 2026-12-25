@@ -37,6 +37,20 @@ int portNxOpusCheck(FILE* f);
 /* Reads the whole file f (closed here either way) and checks it. NULL with why (English, for the log and the
  * folder check) if it isn't one this reads. */
 NxOpus* portNxOpusOpen(FILE* f, NxOpusInfo* info, char* why, size_t whySize);
+/* An Opus stream from another container (an Ogg Opus file: port/include/port/ogg_opus.h): its packets, each
+ * offsets[i]/sizes[i] bytes into data (taken: freed by the stream, or here when it fails), and its layout as the
+ * container's header gives it. NULL with why as above. */
+typedef struct NxOpusLayout {
+    int channels, streams, coupled;
+    unsigned char mapping[16]; /* the output channel's place: coupled streams' channels first, 255 silent */
+    unsigned skip;             /* the encoder's pre-skip (samples) */
+    unsigned end;              /* samples (pre-skip included) the music ends at, 0 its packets' end */
+    float gain;                /* output gain (linear), 0 or 1 none */
+} NxOpusLayout;
+NxOpus* portNxOpusFromPackets(unsigned char* data, size_t size, const unsigned* offsets, const unsigned* sizes,
+                              unsigned count, const NxOpusLayout* layout, NxOpusInfo* info, char* why,
+                              size_t whySize);
+
 /* Interleaved stereo s16 frames at 48 kHz; fewer only at the end. */
 int portNxOpusRead(NxOpus* o, short* out, int frames);
 /* To frame (after the pre-skip): the packets just before it decoded again so the decoder settles. 1 done. */

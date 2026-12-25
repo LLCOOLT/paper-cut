@@ -4,8 +4,9 @@
 /* Paper Mario 64's sound effects (docs/ROM_LINK.md; port/src/common/pm64_sfx_pc.c): with the player's own
  * PM64 ROM linked and the setting "pm64_sfx" on (the default), the PM64 partners, the PM64 enemies, the Star
  * Spirits and the Star Haven corner sound as they do in Paper Mario; with "pm64_sfx_general" on (off by
- * default), the pick-ups and the menus too, and Mario's jump and hammer ("pm64_sfx_jump": on with it until
- * the player sets it on its own). A player of our own for the N64 game's
+ * default), the pick-ups and the menus too, and Mario's jump ("pm64_sfx_jump": on with it until the player sets
+ * it on its own) and hammer ("pm64_sfx_hammer": as the jump until set; 0.7.1 split them). A player of our own for
+ * the N64 game's
  * sound effect scripts (the SEF file in the ROM's SBN audio archive, its BK instrument banks) renders them at
  * 32 kHz on top of the game's mix.
  *
@@ -43,9 +44,23 @@ int portPm64SfxPlayName(const char* name, int volume);
 int portPm64SfxActive(void);
 /* "pm64_sfx_general" (general actions: pick-ups, menus) is on and a ROM is linked. */
 int portPm64SfxGeneralActive(void);
-/* Mario's jump and hammer are PM64's: "pm64_sfx_jump" on (1), or at 2 (its default: never set) with
- * "pm64_sfx_general" on; and a ROM is linked. */
+/* Mario's jump is PM64's: "pm64_sfx_jump" on (1), or at 2 (its default: never set) with "pm64_sfx_general" on;
+ * and a ROM is linked. */
 int portPm64SfxJumpActive(void);
+/* Mario's hammer is PM64's: "pm64_sfx_hammer" as "pm64_sfx_jump" is above, its 3 (its default: never set) taking
+ * "pm64_sfx_jump"'s value (one setting for both before 0.7.1: a saved choice plays as it did); a ROM is linked. */
+int portPm64SfxHammerActive(void);
+/* A ROM is linked and its sounds are read (loading them now if not yet): a PM64 sound asked for will play. */
+int portPm64SfxReady(void);
+/* The linked ROM's sounds were asked for and couldn't be read (0: read, not asked for yet, or no ROM linked). */
+int portPm64SfxFailed(void);
+/* The ROM's sounds are read and have name ("SOUND_X"); 0: its stand-in must play. */
+int portPm64SfxHas(const char* name);
+/* What a report says of them: "read", or why not. Loads them if not yet. */
+const char* portPm64SfxState(void);
+/* The next "SOUND_X|SFX_Y" name the game looks up plays X whatever "pm64_sfx" is (with a ROM linked): a sound
+ * that is the player's own pick, as a PM64 Attack FX badge's (pm64_badges_pc.c). */
+void portPm64SfxOwnNext(void);
 /* pmario_sound.c's searchPSSFXList: name "SOUND_X|SFX_Y" gives back "SFX_Y" (the stand-in to look up) and X's id in
  * *pm64 (0 for any other name); then portPm64SfxNamed with the list index found, which the next armed slot of
  * that index plays as X. */
@@ -62,6 +77,11 @@ void portPm64SfxSlot(int slot, unsigned serial, int volume, int pan);
 void portPm64SfxOff(int slot);
 /* Once a frame, after the slots: PM64 sounds whose slot ended are let finish (looping ones stopped). */
 void portPm64SfxFrame(void);
+/* Stops name's PM64 sound that portPm64SfxPlayName started (no game slot): a loop, as the move that began it ends. */
+void portPm64SfxStopName(const char* name);
+/* A battle is over (any way: won, lost, ran, a mode's end): the looping PM64 sounds (those started without a game slot,
+ * and the slots' own loops) stop, so no breath or wind sounds on after the move that began it. */
+void portPm64SfxBattleEnd(void);
 /* A PM64 sound (the decomp's SOUND_ ids, raw: no looping or alternating ids) played on its own, centred, at
  * volume (0-127): the corner's partners, the Star Spirits. */
 void portPm64SfxPlay(unsigned soundId, int volume);

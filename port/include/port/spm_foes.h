@@ -75,6 +75,11 @@ void portSpmFoesPoseAs(int poseId, int i);
 int portSpmFoesTattleModel(int kind, const char** model, const char** anim);
 int portSpmFoesTattleCardIs(int kind);
 
+/* The Tattle Log's Super Paper Mario log (port/include/port/tattle_sisters.h): enemy i's model made if it isn't yet
+ * (main thread, never while drawing), its name for animPoseEntry, the animation it stands in, and its height and
+ * width at 1; 0 if it can't be (no link, not on the disc). */
+int portSpmFoeLogModel(int i, const char** model, const char** anim, float* tall, float* wide);
+
 /* Tests: 1 if in battle, in the last 2 frames, Super Paper Mario's enemy named english ("Squiglet") was drawn */
 int portSpmFoesDrawnLately(const char* english);
 

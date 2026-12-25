@@ -62,7 +62,7 @@ static const PixlAnimMap kAnims[] = {
     {"T", "T_1", 0},
     {"D", "O_2", PIXL_FX_FLINCH},
     {"A", "A_1B", 0},
-    {"N", "N_1", PIXL_FX_SWAY},
+    {"N", "N_1", 0},
     {"Y", "O_1", 0}, /* appeal, victory */
     {"O", "O_2", 0},
 };

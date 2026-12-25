@@ -24,6 +24,7 @@
 #include "manager/evtmgr_cmd.h"
 #include "mario/mariost.h"
 #include "port/ac_cue.h"
+#include "port/ko_at0.h"
 #include "icon_ids.h"
 
 s32 battleAcResult_TimingA(BattleWork* work); /* (ac_timing_a.c) */
@@ -43,7 +44,7 @@ static char sDescTag[PIXL_COUNT][PIXL_MOVES][48];
 int pixlOwnMoves(void) {
     static const int* sOn;
     if (sOn == NULL) {
-        sOn = portSettingsFind("pixl_moves");
+        sOn = portSettingsDeclare("pixl_moves", 1, 0, 1); /* (pixls.cpp's, and the headless build's) */
     }
     return sOn == NULL || *sOn != 0;
 }
@@ -418,8 +419,8 @@ static int releaseHeld(void) {
     return n;
 }
 
-/* battle_event_cmd.c (btlevtcmd_CheckDamage, TARGET_PC): attacker's move was cut short (a counter: its script is
- * gone, its end never runs). A Pixl's: its look back to plain, and a foe it held let go (else the battle waits on
+/* portPartnerMoveCut (partner_move_cut_pc.c): attacker's move is cut short (a counter, or anything else that hurts
+ * it in the middle: its script goes, its end never runs). A Pixl's: its look back to plain, and a foe it held let go (else the battle waits on
  * that foe's hold for good: Thoreau's grab, pv2_r3) */
 void pixlBtlMoveCut(BattleUnit* attacker) {
     int host, which, n;
@@ -431,11 +432,9 @@ void pixlBtlMoveCut(BattleUnit* attacker) {
         return;
     }
     pixlLookReset(host, 1);
-    BtlUnit_SetDispOffset(attacker, 0.0f, 0.0f, 0.0f);
-    BtlUnit_SetRotate(attacker, 0.0f, 0.0f, 0.0f);
-    BtlUnit_SetScale(attacker, 1.0f, 1.0f, 1.0f);
     n = releaseHeld();
-    pixlLog(which, "move cut short by a counter: %d held foe(s) let go", n);
+    portKoAt0TargetsNow(attacker); /* (Afterimage Rush onto a Spiky Goomba: the foes before it, taken to 0 HP) */
+    pixlLog(which, "move cut short by a hit: %d held foe(s) let go", n);
 }
 
 /* battle_event_cmd.c (btlevtcmd_StartWaitEvent, TARGET_PC): a unit's turn is over and it waits. A Pixl's: back on
@@ -451,6 +450,11 @@ USER_FUNC(pixlBtlPlanted) {
         sPlanted[host] = evtGetValue(event, event->args[1]) != 0;
     }
     return EVT_RETURN_DONE;
+}
+
+int pixlBtlPlantedOut(const BattleUnit* unit) {
+    const int host = unit != NULL ? BattleTransPartyId((BattleUnitType)unit->currentKind) : 0;
+    return host >= 1 && host <= 7 && portSpmPixlInBattle(host) != 0 && sPlanted[host];
 }
 
 void pixlBtlAfterMove(BattleUnit* unit) {

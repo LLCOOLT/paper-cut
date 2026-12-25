@@ -5,8 +5,9 @@
  * touches its target isn't known ahead. TTYD lands a hit, and so judges its guard, on the frame its attacker touches
  * (unit_boss_koopa.c's bite, unit_boss_gonbaba.c's stomp): these read that frame from the model's own joints as it is
  * drawn (its pose's world positions), so the hit and the guard come with the touch the player sees:
- *  - a lunge (a bite, a swipe, a ram): the first frame a joint is inside the target's box, else the frame its
- *    reach toward the target stops growing (the swing's end);
+ *  - a lunge (a bite, a swipe, a ram): the first frame 3 of its points are inside the target's box that have come
+ *    12 or more since its start (read on its third frame drawn), else the frame its reach toward the target stops
+ *    growing (the swing's end);
  *  - a stomp onto the target or a landing: its joints up (the one that rises most, against its own start: a still
  *    tail or a prop below can't hide the leap) and back down near where they began.
  * A group the draw skips (hidden, or under a hidden one) keeps an old place in the pose's buffer: the buffer is marked
@@ -34,6 +35,9 @@ typedef struct BossStrike {
     int kind;
     int frames;    /* frames watched */
     int touching0; /* the fewest of its points in the target's box since it began */
+    int touching;  /* its points in the target's box now (the logs) */
+    int arrived;   /* of them, those come there in the strike */
+    int points;    /* all of its points read (the logs) */
     int seen;      /* a frame with its joints read */
     float dir;     /* toward the target: -1, 1 */
     float leadMin, leadMax; /* its reach toward the target (the joint moved furthest toward it from its own start):
@@ -54,6 +58,10 @@ void portBossStrikeBegin(BossStrike* s, const struct BattleUnit* self, const str
 int portBossStrikeContact(BossStrike* s, const struct BattleUnit* self, const struct BattleUnit* target);
 /* where a lunge stands (x) to strike target: its front a step short of the target's near side */
 float portBossStandOff(const struct BattleUnit* self, const struct BattleUnit* target);
+/* its mouth: the group of its model's by this name (NULL none), and its place as last drawn, in front of all of it
+ * (0: none, or not drawn lately). What it breathes or spits comes out there */
+void portBossMouthName(const struct BattleUnit* self, const char* name);
+int portBossMouth(const struct BattleUnit* self, float out[3]);
 /* its joints' world places now (up to max), how many */
 int portBossJoints(const struct BattleUnit* self, float (*out)[3], int max);
 /* the lowest and highest of its joints now, and how far its front reaches toward dir; 0: none read */

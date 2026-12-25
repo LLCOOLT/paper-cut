@@ -22,6 +22,8 @@
 #include <dolphin/pad.h>
 #include "evt/evt_cmd.h" /* (before pixl.h: the pixlBtl* USER_FUNCs) */
 #include "mario/mariost.h" /* gp */
+#include "port/ui_kit.h" /* PORT_SFX_REFUSED */
+#include "port/ko_at0.h"
 #include "port/pixl.h"
 #include "battle/battle.h"
 #include "battle/battle_camera.h"
@@ -323,6 +325,7 @@ static EVT_BEGIN(sDotPeltEvt)
     CALL_CHILD(sDotHitLast)
     CALL(pixlBtlLog, BTL_UNIT_SELF, STRING("Dot Pelt: the last peck"))
     LABEL(40)
+    CALL(portKoAt0, LW(3), LW(4)) /* (an earlier peck took it to 0 HP, the next was dodged) */
     IF_INT_EQUAL(LW(5), -1)
         CALL(pixlBtlAnim, BTL_UNIT_SELF, STRING("O_2"), 1)
         CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_FLINCH)
@@ -809,7 +812,7 @@ static int dottieFrame(PixlField* f) {
         dottieWaterFrame(m);
         if (f->frame > 2 && (pressed & PAD_BUTTON_X)) {
             if (sWater.skimming) {
-                pixlSfx(NULL, "SFX_SYS_MENU_NG1"); /* (not on the water: he'd sink at once) */
+                pixlSfx(NULL, PORT_SFX_REFUSED); /* (not on the water: he'd sink at once) */
                 break;
             }
             dottieBeginGrow(f, "pressed again");
@@ -898,7 +901,7 @@ static const PixlGate kGates[] = {
 static const PixlAnimMap kAnims[] = {
     {"S", "S_1", PIXL_FX_BOB},    {"W", "W_1", 0},
     {"R", "R_1", 0},              {"T", "T_1", 0},
-    {"N", "N_1", PIXL_FX_SWAY},   {"D", "O_2", PIXL_FX_FLINCH},
+    {"N", "N_1", 0},   {"D", "O_2", PIXL_FX_FLINCH},
     {"Y", "O_2", PIXL_FX_WOBBLE}, {"X", "O_2", PIXL_FX_WOBBLE},
     {"A", "A_1", 0},
 };

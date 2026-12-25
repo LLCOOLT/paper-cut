@@ -860,8 +860,8 @@ static const PixlAnimMap kAnims[] = {
     {"D_3", "O_2", PIXL_FX_SHAKE},
     {"D_4", "Z_1", PIXL_FX_KO},     /* stopped, frozen stiff; a failed escape */
     {"X_1", "O_2", PIXL_FX_WOBBLE}, /* dizzy, confused */
-    {"N_1", "N_1", PIXL_FX_SWAY},   /* asleep */
-    {"N_2", "N_1", PIXL_FX_SWAY},
+    {"N_1", "N_1", 0},   /* asleep */
+    {"N_2", "N_1", 0},
     {"G_1", "A_3", 0},              /* guarding: he braces, flat */
     {"G_2", "A_3", 0},
     {"C_1", "S_1", 0},              /* waiting for a command */
@@ -878,7 +878,7 @@ static const PixlAnimMap kAnims[] = {
     {"J", "A_1", PIXL_FX_STRETCH},      /* jumping: his take-off */
     {"F", "A_2", 0},                    /* falling: his drop */
     {"D", "O_2", PIXL_FX_FLINCH},
-    {"N", "N_1", PIXL_FX_SWAY},
+    {"N", "N_1", 0},
     {"Y", "A_3", PIXL_FX_SQUASH},       /* pleased, a win: a stomp */
     {"X", "A_3", PIXL_FX_SQUASH},       /* cheering */
     {"U", "T_1", 0},

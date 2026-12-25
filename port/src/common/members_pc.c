@@ -1,11 +1,13 @@
 /* Standalone members (port/include/port/members.h): PM64 partners (8..15) and Pixls (16..28)
  * as party members of their own, riding their TTYD engine (1..7) underneath. */
 #include "port/members.h"
+#include "port/rando_pool.h"
 
 #include "port/mod_host.h"
 #include "port/ap_native.h"
 #include "port/gameplus.h"
 #include "port/look_hp.h"
+#include "port/open_world.h"
 #include "port/players.h"
 #include "port/pm64.h"
 #include "port/replay.h"
@@ -31,6 +33,7 @@
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
 #include "party.h"
+#include "battle/battle_database_common.h" /* BattleWeapon: portMemberMoveShownName */
 #include "battle/battle_unit.h" /* a member's unit kind: its name (portMemberUnitSetup) */
 #include "port/registry_full.h"
 
@@ -129,8 +132,104 @@ static int sMovesRegN;
 
 static int sCanonical;
 static int sOwnLooks; /* (portMemberOwnLooks) */
-static int sSceneHoldEngine;
-static char sSceneHoldRoom[16];
+static PortSceneHold sSceneHold;
+
+/* --- lent with a mode's pouch (members.h portMembersLend) --- */
+enum { LENT_MAX = 3, BADGE_LOG_FIRST = 128, BADGE_LOG_BYTES = (BADGE_COUNT + 7) / 8 };
+static const struct {
+    s16 first, last;
+} kLentWords[] = {
+    {GSW_WORN, GSW_WORN + 6},
+    {PORT_GSW_LOOK_HP_FIRST, PORT_GSW_LOOK_HP_LAST},
+    {PORT_GSW_LOOK_HP_POUCH_FIRST, PORT_GSW_LOOK_HP_POUCH_LAST},
+    {PORT_GSW_LOOK_HP_MAX_FIRST, PORT_GSW_LOOK_HP_MAX_LAST},
+}, kLentFlags[] = {
+    {PORT_GSWF_MEMBER_RANK_FIRST, PORT_GSWF_MEMBER_RANK_LAST},
+    {LUIGI_RANK, LUIGI_RANK + 2 * LUIGI_MEMBERS - 1},
+    {PORT_GSWF_LOOK_HP_LUIGI_FIRST, PORT_GSWF_LOOK_HP_LUIGI_LAST},
+    {PORT_GSWF_LEGEND_FIRST, PORT_GSWF_LEGEND_LAST},
+};
+enum { LENT_WORDS = PORT_LENT_WORDS, LENT_FLAGS = PORT_LENT_FLAGS };
+_Static_assert(LENT_WORDS == 7 + 28 + 7 + 28 && LENT_FLAGS == 56 + 12 + 96 + 8, "a kept run's words (PortLentKeep)");
+#define LENT_KEEP_MAGIC 0x31544E4Cu /* "LNT1" (another table of words above: another number) */
+_Static_assert(PORT_GSW_LOOK_HP_LAST - PORT_GSW_LOOK_HP_FIRST + 1 == 28 &&
+                   PORT_GSW_LOOK_HP_POUCH_LAST - PORT_GSW_LOOK_HP_POUCH_FIRST + 1 == 7 &&
+                   PORT_GSW_LOOK_HP_MAX_LAST - PORT_GSW_LOOK_HP_MAX_FIRST + 1 == 28,
+               "the words a lend keeps");
+_Static_assert(PORT_GSWF_LOOK_HP_LUIGI_LAST - PORT_GSWF_LOOK_HP_LUIGI_FIRST + 1 == 96 &&
+                   PORT_GSWF_LEGEND_LAST - PORT_GSWF_LEGEND_FIRST + 1 == 8,
+               "the flags a lend keeps");
+typedef struct {
+    const char* who;
+    int kind;
+    int restore; /* 0: a co-op guest's (the words are the host's) */
+    u8 words[LENT_WORDS];
+    u8 flags[LENT_FLAGS];
+    u8 badges[BADGE_LOG_BYTES]; /* the Badges page (a run's badges aren't the file's, whose pouch comes back) */
+    u8 standIn;                 /* the file's mark that Ms. Mowz's place is held by another (PM64_STANDIN_BIT or 0) */
+    /* bit m, friends (8 on) only: who is with Mario while it is lent. The file isn't asked meanwhile: whoever was with
+       him as the lend began is in it, and each one who comes during it */
+    unsigned long long joined;
+    unsigned long long came;  /* those of them the lend itself brought (drawn, kept with the run, told by the host): no
+                                 gate of this file's holds them */
+    unsigned long long alone; /* those who need no place's partner (the randomizer's finds: portRandoPoolFree) */
+    int exact;                /* told who came: a run continued, another player's lend followed */
+    int stand;                /* told whose Ms. Mowz's place is there: 1 hers, 2 another's; 0 this file's mark says */
+} LentMembers;
+static LentMembers sLent[LENT_MAX];
+static int sLentN;
+
+int portMembersLent(void) {
+    return sLentN > 0 ? sLent[sLentN - 1].kind : 0;
+}
+
+int portMembersPlaceRanks(void) {
+    return portMembersLent() == PORT_LEND_PLACES;
+}
+
+static int lentCame(int m) {
+    return sLentN > 0 && (sLent[sLentN - 1].came >> m & 1);
+}
+
+static int lentExact(void) {
+    return sLentN > 0 && sLent[sLentN - 1].exact;
+}
+
+static void standInMark(int on) {
+    gp->gsw[GSW_STANDIN] = (u8)((gp->gsw[GSW_STANDIN] & ~PM64_STANDIN_BIT) | (on ? PM64_STANDIN_BIT : 0));
+}
+
+void portMemberLentJoin(int m) {
+    if (sLentN > 0 && m >= PORT_MEMBER_PM64_FIRST && m < PORT_MEMBER_COUNT) {
+        sLent[sLentN - 1].joined |= 1ull << m;
+        sLent[sLentN - 1].came |= 1ull << m;
+    }
+}
+
+/* m comes though his place's own partner isn't with Mario: Luigi's always, one the randomizer's player found; in a
+   mode's own pouch nobody does */
+static int comesAlone(int m) {
+    if (portMembersPlaceRanks()) {
+        return 0;
+    }
+    if (m >= PORT_MEMBER_LUIGI_FIRST) {
+        return 1; /* (the engine carries him while the host's own pouch place stays unjoined: mario_party.c,
+                     portLuigiEngineCarried) */
+    }
+    return sLentN > 0 ? (int)(sLent[sLentN - 1].alone >> m & 1) : portRandoPoolFree(m);
+}
+
+/* a Paper Cut Archipelago slot's file (or a randomizer's) that gates m hasn't found him. One the lend brought is with it
+   whatever this file waits for */
+static int gated(int m) {
+    if (lentCame(m)) {
+        return 0;
+    }
+    return m >= PORT_MEMBER_LUIGI_FIRST  ? portPcApLocked(PORT_PCAP_LUIGI, portMemberLuigi(m))
+           : m >= PORT_MEMBER_PIXL_FIRST ? portPcApLocked(PORT_PCAP_PIXL, portMemberPixl(m))
+           : m >= PORT_MEMBER_PM64_FIRST ? portPcApLocked(PORT_PCAP_PM64, portMemberPm64(m))
+                                         : 0;
+}
 
 static void ensureUnits(void) {
     static int sDone;
@@ -182,8 +281,11 @@ int portMemberEngine(int m) {
 }
 
 int portMemberStandIn(int engine) {
-    if (engine != MOWZ_ENGINE || gp == NULL) {
+    if (engine != MOWZ_ENGINE || gp == NULL || portMembersPlaceRanks()) { /* (a lent pouch's Ms. Mowz is herself) */
         return 0;
+    }
+    if (sLentN > 0 && sLent[sLentN - 1].stand != 0) {
+        return sLent[sLentN - 1].stand == 2;
     }
     return (gp->gsw[GSW_STANDIN] & PM64_STANDIN_BIT) != 0;
 }
@@ -209,6 +311,11 @@ int portMemberEngineUsable(int engine) {
     return (flags & POUCH_PARTY_FLAG_JOINED) != 0 && (flags & POUCH_PARTY_FLAG_AWAY) == 0;
 }
 
+int portMemberFileJoined(int m) {
+    const int flag = memberJoinedFlag(m);
+    return flag >= 0 && gp != NULL && swGet(flag) != 0;
+}
+
 int portMemberJoined(int m) {
     const PouchData* pouch = pouchGetPtr();
     if (m <= 0 || m >= PORT_MEMBER_COUNT || gp == NULL) {
@@ -220,50 +327,40 @@ int portMemberJoined(int m) {
         }
         return (pouch->partyData[m].flags & POUCH_PARTY_FLAG_JOINED) != 0 && !portMemberStandIn(m);
     }
-    return swGet(memberJoinedFlag(m)) != 0;
+    return sLentN > 0 ? (int)(sLent[sLentN - 1].joined >> m & 1) : portMemberFileJoined(m);
 }
 
 void portMemberSetJoined(int m) {
     const int flag = memberJoinedFlag(m);
     if (flag >= 0 && gp != NULL) {
         swSet(flag);
+        if (sLentN > 0) { /* (he joins while a mode runs: he is with it too, by the file's own rules) */
+            sLent[sLentN - 1].joined |= 1ull << m;
+            sLent[sLentN - 1].alone |= (unsigned long long)(portRandoPoolFree(m) != 0) << m;
+        }
     }
 }
 
+/* the one answer to "is this friend with Mario now, to be listed and picked" (members.h) */
 int portMemberAvailable(int m) {
-    int engine;
-    if (m <= 0 || m >= PORT_MEMBER_COUNT || gp == NULL || pouchGetPtr() == NULL) {
+    unsigned flags;
+    if (m <= 0 || m >= PORT_MEMBER_COUNT || gp == NULL || pouchGetPtr() == NULL || !portMemberJoined(m)) {
         return 0;
     }
-    engine = portMemberEngine(m);
-    if (m >= PORT_MEMBER_LUIGI_FIRST) {
-        /* Luigi's partners join regardless of their hosts:
-           the engine carries him while the host's own pouch place stays unjoined (mario_party.c
-           portLuigiEngineCarried); only a host away for the story keeps him in too */
-        if (!portMemberJoined(m) || (pouchGetPtr()->partyData[engine].flags & POUCH_PARTY_FLAG_AWAY)) {
-            return 0;
-        }
-        /* (a Paper Cut Archipelago slot's file that gates them: once the slot finds him) */
-        return portLuigiPartnersSetting() > 0 && !portReplayActive() &&
-               !portPcApLocked(PORT_PCAP_LUIGI, portMemberLuigi(m));
-    }
-    if (!portMemberEngineUsable(engine)) {
+    flags = pouchGetPtr()->partyData[portMemberEngine(m)].flags;
+    if ((flags & POUCH_PARTY_FLAG_AWAY) || (!(flags & POUCH_PARTY_FLAG_JOINED) && !comesAlone(m))) {
         return 0;
     }
     if (m <= 7) {
-        return !portMemberStandIn(m);
+        return 1;
     }
-    if (!portMemberJoined(m)) {
+    /* his game here and on, and no gate of the file's */
+    if (m >= PORT_MEMBER_LUIGI_FIRST ? portLuigiPartnersSetting() <= 0 || portReplayActive()
+        : m >= PORT_MEMBER_PIXL_FIRST ? !portSpmPixlPartyOn() || portReplayActive()
+                                      : !portPm64PartnersActive()) {
         return 0;
     }
-    if (m < PORT_MEMBER_PIXL_FIRST) {
-        const int p = portMemberPm64(m);
-        return portPm64PartnersActive() && !portPcApLocked(PORT_PCAP_PM64, p);
-    }
-    {
-        const int i = portMemberPixl(m);
-        return portSpmPixlPartyOn() && !portReplayActive() && !portPcApLocked(PORT_PCAP_PIXL, i);
-    }
+    return !gated(m);
 }
 
 const char* portMemberUnavailableReason(int m) {
@@ -276,10 +373,11 @@ const char* portMemberUnavailableReason(int m) {
     if (pouch->partyData[engine].flags & POUCH_PARTY_FLAG_AWAY) {
         return "Away for now";
     }
-    if (m >= PORT_MEMBER_LUIGI_FIRST) {
-        return portMemberJoined(m) ? NULL : "Not here yet"; /* (his host needn't have joined: sec. 1.3a) */
+    if (m >= PORT_MEMBER_LUIGI_FIRST && !portMemberJoined(m)) {
+        return "Not here yet";
     }
-    if (!(pouch->partyData[engine].flags & POUCH_PARTY_FLAG_JOINED)) {
+    /* (Luigi's come though their place's partner hasn't joined, but not in a mode's own pouch: comesAlone) */
+    if (!(pouch->partyData[engine].flags & POUCH_PARTY_FLAG_JOINED) && !comesAlone(m)) {
         return "Not here yet";
     }
     if (m <= 7 && portMemberStandIn(m)) {
@@ -288,26 +386,46 @@ const char* portMemberUnavailableReason(int m) {
     return NULL;
 }
 
+/* 1 when the TTYD partner h's place's pouch record is h's own (look_hp's record, not the look worn: a friend worn on
+   the place is drawn there before portLookHpSync puts the record away, and Merlon's canonical sync reads the rank
+   before the record is h's; reading the pouch by the look gave Goombella the Super rank of the Goombario worn on her
+   place, and so all seven partners Super at the next Merlon visit: #149) */
+static int pouchHoldsOwn(int h) {
+    const PouchData* pouch = pouchGetPtr();
+    int rec;
+    if (h < 1 || h > 7 || pouch == NULL || !(pouch->partyData[h].flags & POUCH_PARTY_FLAG_JOINED) ||
+        portMemberStandIn(h)) {
+        return 0;
+    }
+    rec = portLookHpPouchMember(h);
+    return rec == h || rec == 0; /* (0: the place not seen yet, its record the partner's own as in the game) */
+}
+
+/* the rank m's flags hold, whatever the pouch says */
+static int rankFlagged(int m) {
+    const int base = memberRankFlag(m);
+    return swGet(base + 1) ? 2 : swGet(base) ? 1 : 0;
+}
+
 int portMemberRank(int m) {
-    int base;
+    int rank;
     if (m <= 0 || m >= PORT_MEMBER_COUNT || gp == NULL) {
         return 0;
     }
-    base = memberRankFlag(m);
-    if (swGet(base + 1)) {
-        return 2;
+    if (portMembersPlaceRanks() && pouchGetPtr() != NULL) { /* (a lent pouch: the place's, in it) */
+        const int lv = pouchGetPtr()->partyData[portMemberEngine(m)].techLevel;
+        return lv < 0 ? 0 : lv > 2 ? 2 : lv;
     }
-    if (swGet(base)) {
-        return 1;
-    }
-    if (m <= 7) {
-        const PouchData* pouch = pouchGetPtr();
-        if (pouch != NULL && (pouch->partyData[m].flags & POUCH_PARTY_FLAG_JOINED) && !portMemberStandIn(m)) {
-            int lv = pouch->partyData[m].techLevel;
-            return lv < 0 ? 0 : lv > 2 ? 2 : lv;
+    rank = rankFlagged(m);
+    if (m <= 7 && pouchHoldsOwn(m)) {
+        /* (the pouch is the partner's own live record: Merlon's raise there counts before it reaches the flags) */
+        int lv = pouchGetPtr()->partyData[m].techLevel;
+        lv = lv < 0 ? 0 : lv > 2 ? 2 : lv;
+        if (lv > rank) {
+            rank = lv;
         }
     }
-    return 0;
+    return rank;
 }
 
 void portMemberSetRank(int m, int rank) {
@@ -322,6 +440,16 @@ void portMemberSetRank(int m, int rank) {
     if (rank > 2) {
         rank = 2;
     }
+    if (portMembersPlaceRanks()) { /* (a lent pouch: the one standing in the place, there only) */
+        engine = portMemberEngine(m);
+        if (pouch != NULL && portMemberWorn(engine) == m) {
+            PouchPartyData* pd = &pouch->partyData[engine];
+            pd->HPLevel = pd->attackLevel = pd->techLevel = (s16)rank;
+            pouchRevisePartyParam();
+            pd->currentHP = pd->maximumHP;
+        }
+        return;
+    }
     base = memberRankFlag(m);
     if (rank >= 1) {
         swSet(base);
@@ -334,7 +462,10 @@ void portMemberSetRank(int m, int rank) {
         swClear(base + 1);
     }
     engine = portMemberEngine(m);
-    if (pouch != NULL && engine >= 1 && engine <= 7 && portMemberWorn(engine) == m) {
+    if (pouch != NULL && engine >= 1 && engine <= 7 &&
+        (m <= 7 ? pouchHoldsOwn(m) : portLookHpPouchMember(engine) == m)) {
+        /* (the pouch's record m's own, not just its look worn there: the record another's until portLookHpSync, and
+           a rank written into it was read back as that one's, #149; the sync brings m's rank from its flags) */
         pouch->partyData[engine].HPLevel = (s16)rank;
         pouch->partyData[engine].attackLevel = (s16)rank;
         pouch->partyData[engine].techLevel = (s16)rank;
@@ -346,10 +477,13 @@ void portMemberSetRank(int m, int rank) {
     }
 }
 
-/* raise m's rank thermometer to rank, never lower, touching nothing else (the migration: no heal, no pouch write) */
+/* raise m's rank thermometer to rank, never lower, touching nothing else (the migration: no heal, no pouch write).
+   Measured against the flags alone: portMemberRank reads the partner's own pouch record too, the very rank to be kept,
+   so nothing was ever written, and a rank from a GameCube or 0.6.0 file (in the pouch only) was gone once a friend
+   worn on her place had the record */
 static void raiseRankFlags(int m, int rank) {
     const int base = memberRankFlag(m);
-    if (base < 0 || rank <= portMemberRank(m)) {
+    if (base < 0 || rank <= rankFlagged(m)) {
         return;
     }
     if (rank >= 1) {
@@ -360,19 +494,104 @@ static void raiseRankFlags(int m, int rank) {
     }
 }
 
-void portMemberSceneHold(int engine) {
-    if (engine < 1 || engine > 7 || gp == NULL) {
+/* m's thermometer at rank, lower too (a kept run's friend: the run's rank, never this file's higher one) */
+static void rankFlagsAt(int m, int rank) {
+    const int base = memberRankFlag(m);
+    if (base < 0 || portMembersPlaceRanks()) {
         return;
     }
-    sSceneHoldEngine = engine;
-    snprintf(sSceneHoldRoom, sizeof(sSceneHoldRoom), "%s", gp->currentMapName);
+    swClear(base);
+    swClear(base + 1);
+    raiseRankFlags(m, rank);
+}
+
+void portMemberRaiseRankFlags(int m, int rank) {
+    rank = rank < 0 ? 0 : rank > 2 ? 2 : rank;
+    raiseRankFlags(m, portMembersPlaceRanks() ? 0 : rank); /* (none by a pouch lent: its ranks are its places') */
+}
+
+void portMemberSceneHold(int engine) {
+    if (engine < 1 || engine > 7 || gp == NULL || portMembersPlaceRanks()) { /* (a lent partner has no joining scene) */
+        return;
+    }
+    memset(&sSceneHold, 0, sizeof(sSceneHold));
+    sSceneHold.engine = engine;
+    snprintf(sSceneHold.room, sizeof(sSceneHold.room), "%s", gp->currentMapName);
 }
 
 int portMemberSceneHeld(int engine) {
-    if (sSceneHoldEngine != 0 && gp != NULL && strcmp(sSceneHoldRoom, gp->currentMapName) != 0 && marioChkCtrl()) {
-        sSceneHoldEngine = 0;
+    if (sSceneHold.engine != 0 && gp != NULL && strcmp(sSceneHold.room, gp->currentMapName) != 0 && marioChkCtrl()) {
+        sSceneHold.engine = 0;
     }
-    return engine >= 1 && engine <= 7 && sSceneHoldEngine == engine;
+    return engine >= 1 && engine <= 7 && sSceneHold.engine == engine;
+}
+
+/* Mario free in the field: what lets the player open the menu or the wheel, and no lesson holding his buttons */
+static int fieldFree(void) {
+    return gp != NULL && !gp->inBattle && seqGetSeq() == SEQ_GAME && marioStGetSystemLevel() == 0 &&
+           !marioCheckMenuDisable() && marioGetPtr()->enableKeyMask == 0;
+}
+
+/* The scene hold ends for a pick (the wheel, the Party tab, the Start menu, Change Partner, a player's card): at once
+ * when Mario is free, in a menu opened from there, or in a battle once the scene is over; one made during the scene
+ * waits for its end. Before, it held until Mario left the room: a friend picked in the room the partner joined in
+ * never came out, nor after a save and Continue there. In the field the switch plays as any other (the relook) */
+static void sceneHoldPickEnds(void) {
+    const int engine = sSceneHold.engine;
+    int before;
+    if (engine == 0 || !sSceneHold.picked || gp == NULL ||
+        !(gp->inBattle ? sSceneHold.over : marioStGetSystemLevel() != 0 ? sSceneHold.field : fieldFree())) {
+        return;
+    }
+    before = portMemberRelookBefore(engine);
+    memset(&sSceneHold, 0, sizeof(sSceneHold));
+    printf("[member] scene hold: partner %d's place is the player's pick again (%s)\n", engine,
+           portMemberName(portMemberWorn(engine)));
+    fflush(stdout);
+    portMemberRelookAfter(engine, before);
+    portLookHpSync(gp->inBattle ? 1 : 0);
+    pouchRevisePartyParam();
+}
+
+/* each frame of play: whether Mario is free, and a pick made as the scene ended */
+static void sceneHoldFrame(void) {
+    if (sSceneHold.engine == 0) {
+        return;
+    }
+    if (!gp->inBattle && marioStGetSystemLevel() == 0) {
+        sSceneHold.field = fieldFree();
+        sSceneHold.over |= sSceneHold.field;
+    }
+    sceneHoldPickEnds();
+}
+
+void portMemberPicked(int engine) {
+    if (sSceneHold.engine != 0 && engine == sSceneHold.engine) {
+        sSceneHold.picked = 1;
+        sceneHoldPickEnds();
+    }
+}
+
+static void sceneHoldDrop(const char* why) {
+    if (sSceneHold.engine != 0) {
+        printf("[member] scene hold: partner %d's place let go (%s)\n", sSceneHold.engine, why);
+        fflush(stdout);
+    }
+    memset(&sSceneHold, 0, sizeof(sSceneHold));
+}
+
+void portMemberSceneHoldGet(PortSceneHold* out) {
+    *out = sSceneHold;
+}
+
+void portMemberSceneHoldSet(const PortSceneHold* in) {
+    sSceneHold = *in;
+}
+
+void portMemberSceneHoldStateLoaded(void) {
+    if (sSceneHold.over) {
+        sceneHoldDrop("a state loaded");
+    }
 }
 
 int portMemberOwnLooks(int on) {
@@ -547,9 +766,13 @@ void portMemberWear(int m) {
     } else if (m >= PORT_MEMBER_LUIGI_FIRST) {
         code = (u8)PORT_SL_WORN_CODE(portMemberLuigi(m));
     }
+    if (pouchHoldsOwn(engine)) { /* (the record's owner, not the look worn: #149) */
+        portMemberRaiseRankFlags(engine, pouchGetPtr()->partyData[engine].techLevel);
+    }
     before = portMemberRelookBefore(engine);
     gp->gsw[GSW_WORN + engine - 1] = code;
     portMemberRelookAfter(engine, before);
+    portMemberPicked(engine);
     portLookHpSync(gp->inBattle ? 1 : 0);
     pouchRevisePartyParam();
 }
@@ -579,6 +802,331 @@ void portMemberWornSet(const unsigned char in[8]) {
     }
     portLookHpSync(gp->inBattle ? 1 : 0);
     pouchRevisePartyParam();
+}
+
+int portMembersGameOf(int m) {
+    return portMemberPm64(m) != 0 ? PORT_MEMBERS_PM64 : portMemberPixl(m) != 0 ? PORT_MEMBERS_SPM : 0;
+}
+
+unsigned portMembersGamesWorn(void) {
+    unsigned games = PORT_MEMBERS_TOLD;
+    int h;
+    for (h = 1; h <= 7 && gp != NULL; h++) {
+        const int code = gp->gsw[GSW_WORN + h - 1];
+        const int m = code <= 8 ? portMemberOfPm64(code) : portMemberOfPixl(code - 8);
+        games |= (unsigned)portMembersGameOf(portMemberWorn(h));
+        /* (one put aside for a scene, portMemberSceneHeld, is back before the battle's units are made) */
+        if (portMemberEngine(m) == h && portMemberAvailable(m)) {
+            games |= (unsigned)portMembersGameOf(m);
+        }
+    }
+    return games;
+}
+
+/* a lend's words and flags, read (put 0) or put back */
+static void lentWords(u8* words, u8* flags, int put) {
+    size_t i;
+    int k, w = 0, f = 0;
+    for (i = 0; i < sizeof(kLentWords) / sizeof(kLentWords[0]); i++) {
+        for (k = kLentWords[i].first; k <= kLentWords[i].last; k++, w++) {
+            if (put) {
+                gp->gsw[k] = words[w];
+            } else {
+                words[w] = gp->gsw[k];
+            }
+        }
+    }
+    for (i = 0; i < sizeof(kLentFlags) / sizeof(kLentFlags[0]); i++) {
+        for (k = kLentFlags[i].first; k <= kLentFlags[i].last; k++, f++) {
+            if (!put) {
+                flags[f] = swGet(k) != 0;
+            } else if (flags[f]) {
+                swSet(k);
+            } else {
+                swClear(k);
+            }
+        }
+    }
+}
+
+/* the file's part a lend keeps, read (put 0) or put back: those words, whose Ms. Mowz's place is and the Badges page's
+   marks */
+static void lentCopy(LentMembers* l, int put) {
+    int k;
+    lentWords(l->words, l->flags, put);
+    if (put) {
+        standInMark(l->standIn);
+    } else {
+        l->standIn = gp->gsw[GSW_STANDIN] & PM64_STANDIN_BIT;
+    }
+    for (k = 0; k < BADGE_COUNT; k++) {
+        if (!put) {
+            l->badges[k / 8] |= (u8)((swGet(BADGE_LOG_FIRST + k) != 0) << (k % 8));
+        } else if (!(l->badges[k / 8] >> (k % 8) & 1)) {
+            swClear(BADGE_LOG_FIRST + k);
+        }
+    }
+}
+
+/* the log (the test pass reads it): the partners' ranks and HP on the file, at a lend and once it is over */
+static void lentLog(const char* who, const char* when) {
+    char line[640];
+    int m, n = 0;
+    line[0] = '\0';
+    for (m = 1; m < PORT_MEMBER_COUNT && n < (int)sizeof(line) - 48; m++) {
+        int hp, max;
+        if (!portMemberJoined(m)) {
+            continue;
+        }
+        portMemberHp(m, &hp, &max);
+        n += snprintf(line + n, sizeof(line) - (size_t)n, " %s r%d %d/%d,", portMemberName(m), portMemberRank(m), hp, max);
+    }
+    printf("[member] %s: the file's partners %s:%s\n", who, when, line);
+    fflush(stdout);
+}
+
+void portMembersLend(const char* who, int kind) {
+    LentMembers* l;
+    int i, m;
+    if (gp == NULL || who == NULL) {
+        return;
+    }
+    for (i = 0; i < sLentN; i++) {
+        if (strcmp(sLent[i].who, who) == 0) {
+            return; /* (lent already) */
+        }
+    }
+    if (sLentN >= LENT_MAX) {
+        portRegistryFull("lent partners", LENT_MAX);
+        return;
+    }
+    if (!portStateSyncCoopGuest()) {
+        portLookHpSync(0); /* (a look just picked: the pouch holds its numbers before both are kept) */
+        lentLog(who, "lent");
+    }
+    l = &sLent[sLentN];
+    memset(l, 0, sizeof(*l));
+    l->who = who;
+    l->kind = kind;
+    l->restore = !portStateSyncCoopGuest();
+    for (m = PORT_MEMBER_PM64_FIRST; m < PORT_MEMBER_COUNT; m++) { /* (asked before this one counts) */
+        l->joined |= (unsigned long long)(portMemberJoined(m) != 0) << m;
+        l->came |= (unsigned long long)(lentCame(m) != 0) << m;
+        l->alone |= (unsigned long long)(m < PORT_MEMBER_LUIGI_FIRST && comesAlone(m)) << m;
+    }
+    if (l->restore) {
+        lentCopy(l, 0);
+    }
+    sLentN++;
+}
+
+void portMembersReturn(const char* who) {
+    int i;
+    for (i = sLentN - 1; i >= 0 && who != NULL; i--) {
+        if (strcmp(sLent[i].who, who) == 0) {
+            sLentN = i; /* (and whatever was lent on top of it) */
+            if (gp != NULL && sLent[i].restore) {
+                lentCopy(&sLent[i], 1);
+                lentLog(who, "back");
+            }
+            return;
+        }
+    }
+}
+
+/* the member a worn word (code) puts on place h, 0 the place's own partner's (or not a word of this place) */
+static int wornCodeMember(int h, int v) {
+    const int m = v >= 1 && v <= 8                    ? portMemberOfPm64(v)
+                  : v >= 9 && v <= 8 + PORT_SPM_PIXLS ? portMemberOfPixl(v - 8)
+                  : v >= PORT_SL_WORN_CODE(1) && v < PORT_SL_WORN_CODE(PORT_SL_FRIENDS)
+                      ? portMemberOfLuigi(v - PORT_SL_WORN_CODE(0))
+                      : 0;
+    return m != 0 && portMemberEngine(m) == h ? m : 0;
+}
+
+static void lentJoinWorn(const unsigned char worn[8]) {
+    int h;
+    for (h = 1; h <= 7; h++) {
+        portMemberLentJoin(wornCodeMember(h, worn[h - 1]));
+    }
+}
+
+_Static_assert(PORT_MEMBER_COUNT - PORT_MEMBER_PM64_FIRST <= 30, "portMembersLentWith: a bit a member, two more");
+#define LENT_WITH_TOLD 0x80000000u
+#define LENT_WITH_STANDIN 0x40000000u /* Ms. Mowz's place is another's there */
+
+unsigned portMembersLentWith(void) {
+    unsigned with = LENT_WITH_TOLD | (portMemberStandIn(MOWZ_ENGINE) ? LENT_WITH_STANDIN : 0u);
+    int m;
+    if (sLentN <= 0) {
+        return 0;
+    }
+    for (m = PORT_MEMBER_PM64_FIRST; m < PORT_MEMBER_COUNT; m++) {
+        with |= portMemberAvailable(m) ? 1u << (m - PORT_MEMBER_PM64_FIRST) : 0u; /* (his lists' own question) */
+    }
+    return with;
+}
+
+void portMembersLentTake(const unsigned char worn[8], unsigned with) {
+    int m;
+    if (sLentN > 0 && (with & LENT_WITH_TOLD)) {
+        sLent[sLentN - 1].exact = 1;
+        sLent[sLentN - 1].joined = sLent[sLentN - 1].came = 0;
+        for (m = PORT_MEMBER_PM64_FIRST; m < PORT_MEMBER_COUNT; m++) {
+            if (with >> (m - PORT_MEMBER_PM64_FIRST) & 1u) {
+                portMemberLentJoin(m);
+            }
+        }
+        sLent[sLentN - 1].stand = with & LENT_WITH_STANDIN ? 2 : 1;
+        sLent[sLentN - 1].alone = sLent[sLentN - 1].joined; /* (his game answered for the places too) */
+        return;
+    }
+    lentJoinWorn(worn);
+}
+
+/* a kept run's joined[]: bit m a member with it, bit m + KEEP_ALONE one who needs no place's partner */
+enum { KEEP_ALONE = PORT_MEMBER_COUNT - PORT_MEMBER_PM64_FIRST };
+_Static_assert(PORT_MEMBER_COUNT + KEEP_ALONE <= 64, "PortLentKeep.joined");
+
+static void keepBit(PortLentKeep* k, int bit) {
+    k->joined[bit / 8] |= (u8)(1 << (bit % 8));
+}
+
+static int keptBit(const PortLentKeep* k, int bit) {
+    return k->joined[bit / 8] >> (bit % 8) & 1;
+}
+
+void portMembersLentKeep(PortLentKeep* out) {
+    int m;
+    memset(out, 0, sizeof(*out));
+    if (gp == NULL || sLentN <= 0) {
+        return;
+    }
+    out->magic = LENT_KEEP_MAGIC;
+    out->size = sizeof(*out);
+    out->kind = portMembersLent();
+    for (m = PORT_MEMBER_PM64_FIRST; m < PORT_MEMBER_COUNT; m++) {
+        /* (a pouch of the mode's own: who came with the run; a copy of the file's: whoever is there) */
+        if (out->kind == PORT_LEND_OWN ? portMemberJoined(m) && !gated(m) : lentCame(m)) {
+            keepBit(out, m);
+            if (m < PORT_MEMBER_LUIGI_FIRST && comesAlone(m)) {
+                keepBit(out, m + KEEP_ALONE);
+            }
+        }
+    }
+    if (out->kind == PORT_LEND_OWN) {
+        lentWords(out->words, out->flags, 0);
+        out->standIn = portMemberStandIn(MOWZ_ENGINE) ? 2 : 1;
+    }
+}
+
+void portMembersLentWear(const unsigned char worn[8], const PortLentKeep* keep) {
+    PouchData* pouch = pouchGetPtr();
+    LentMembers* l;
+    int h, m, own, kept;
+    if (gp == NULL || pouch == NULL || sLentN <= 0) {
+        return;
+    }
+    l = &sLent[sLentN - 1];
+    own = l->kind == PORT_LEND_OWN;
+    kept = keep != NULL && keep->magic == LENT_KEEP_MAGIC && keep->size == sizeof(*keep) && keep->kind == l->kind;
+    if (kept) {
+        if (own) {
+            l->joined = l->came = l->alone = 0; /* (this file's friends aren't the run's) */
+        }
+        for (m = PORT_MEMBER_PM64_FIRST; m < PORT_MEMBER_COUNT; m++) {
+            if (keptBit(keep, m)) {
+                portMemberLentJoin(m);
+                l->alone |= (unsigned long long)(own && keptBit(keep, m + KEEP_ALONE)) << m;
+            }
+        }
+        if (own) {
+            PortLentKeep k = *keep;
+            l->exact = 1;
+            lentWords(k.words, k.flags, 1); /* (every rank, put-away HP and whose record each place holds: the run's) */
+        }
+    }
+    if (own) {
+        /* whose the run's place of Ms. Mowz's is, never this file's: hers was Watt's on a file where he stands in for
+           her, and a file with her met since showed her in a run that had only Watt. (Not told by an older build's run:
+           nobody worn on the place, it is hers, one who stands in is always worn on it) */
+        if (kept && keep->standIn != 0) {
+            standInMark(keep->standIn == 2);
+        } else if ((pouch->partyData[MOWZ_ENGINE].flags & POUCH_PARTY_FLAG_JOINED) &&
+                   wornCodeMember(MOWZ_ENGINE, worn[MOWZ_ENGINE - 1]) == 0) {
+            standInMark(0);
+        }
+    }
+    for (h = 1; h <= 7; h++) {
+        m = wornCodeMember(h, worn[h - 1]);
+        gp->gsw[GSW_WORN + h - 1] = m != 0 ? worn[h - 1] : 0;
+        /* (a friend of Luigi's stands on a copy's place before its partner joined; never in a pouch of the mode's) */
+        if (!(pouch->partyData[h].flags & POUCH_PARTY_FLAG_JOINED) && !(own && m >= PORT_MEMBER_LUIGI_FIRST)) {
+            continue;
+        }
+        portMemberLentJoin(m);
+        if (kept && own) {
+            continue;
+        }
+        /* (the place's numbers are his; his game not linked now: portLookHpSync brings the place's partner in) */
+        m = m != 0 ? m : h;
+        gp->gsw[PORT_GSW_LOOK_HP_POUCH_FIRST + h - 1] = (u8)m;
+        rankFlagsAt(m, pouch->partyData[h].techLevel);
+    }
+    portLookHpSync(0);
+    pouchRevisePartyParam();
+    printf("[member] %s goes on:", l->who); /* (the test pass reads it) */
+    for (m = 1; m < PORT_MEMBER_COUNT; m++) {
+        if (portMemberJoined(m)) {
+            int hp, max;
+            portMemberHp(m, &hp, &max);
+            printf(" %s r%d %d/%d,", portMemberName(m), portMemberRank(m), hp, max);
+        }
+    }
+    printf(" %s\n", kept ? "as kept" : "an older build's run");
+    fflush(stdout);
+}
+
+int portMemberPlaceRankUp(int engine) {
+    PouchData* pouch = pouchGetPtr();
+    PouchPartyData* pd;
+    int rank;
+    if (engine < 1 || engine > 7 || pouch == NULL) {
+        return 0;
+    }
+    pd = &pouch->partyData[engine];
+    rank = pd->attackLevel < 0 ? 1 : pd->attackLevel < 2 ? pd->attackLevel + 1 : 2;
+    portMemberRaiseRankFlags(portMemberWorn(engine), rank); /* (no save word of a lent pouch's place) */
+    pd->attackLevel = pd->HPLevel = pd->techLevel = (s16)rank;
+    pouchRevisePartyParam();
+    pd->currentHP = pd->maximumHP;
+    printf("[member] place %d: %s is rank %d now, HP %d\n", engine, portMemberName(portMemberWorn(engine)), rank,
+           (int)pd->maximumHP);
+    fflush(stdout);
+    return rank;
+}
+
+void portMembersAllAtRank(int rank) {
+    int m, k;
+    if (gp == NULL) {
+        return;
+    }
+    for (m = 1; m < PORT_MEMBER_COUNT; m++) {
+        const int base = memberRankFlag(m);
+        for (k = 0; k < 2; k++) {
+            if (rank > k) {
+                swSet(base + k);
+            } else {
+                swClear(base + k);
+            }
+        }
+    }
+    for (k = PORT_GSWF_LEGEND_FIRST; k <= PORT_GSWF_LEGEND_LAST; k++) {
+        swClear(k);
+    }
+    for (k = PORT_GSW_LOOK_HP_POUCH_FIRST; k <= PORT_GSW_LOOK_HP_POUCH_LAST; k++) {
+        gp->gsw[k] = 0; /* (each place seen anew: everyone on it full, at his rank: portLookHpSync) */
+    }
 }
 
 void portMemberRegisterStats(int m, const short hp[3], int defense) {
@@ -647,6 +1195,36 @@ const char* portMemberNameTag(int m) {
 #endif
 }
 
+const char* portUnitShownNameQuiet(const char* kindTag, const char* partTag, int isYoshi) {
+    if (kindTag != NULL && (strncmp(kindTag, "pc_member_name_", 15) == 0 || strncmp(kindTag, "sl_name_", 8) == 0)) {
+        const char* own = msgSearch(kindTag);
+        if (own != NULL && own[0] != '\0') {
+            return own;
+        }
+    }
+    if (isYoshi) {
+        return pouchGetYoshiName();
+    }
+    return msgSearch(partTag);
+}
+
+const char* portUnitShownName(const char* kindTag, const char* partTag, int isYoshi) {
+    const char* name = portUnitShownNameQuiet(kindTag, partTag, isYoshi);
+    static char sSeen[32][48]; /* (each name once: the target box draws every frame; the test pass reads it) */
+    static int sSeenN;
+    int i;
+    if (name != NULL) {
+        for (i = 0; i < sSeenN && strcmp(sSeen[i], name) != 0; i++) {
+        }
+        if (i == sSeenN && sSeenN < 32) {
+            snprintf(sSeen[sSeenN++], sizeof(sSeen[0]), "%s", name);
+            printf("[member] target name: %s\n", name);
+            fflush(stdout);
+        }
+    }
+    return name;
+}
+
 int portMemberOfUnit(int host, const void* kindParams) {
     int m;
     const int worn = portMemberWorn(host);
@@ -713,6 +1291,25 @@ int portMemberMoves(int m, int rank, struct BattleWeapon** out, const char** nam
         }
     }
     return 0;
+}
+
+const char* portMemberMoveShownName(const struct BattleWeapon* w) {
+    struct BattleWeapon* out[8];
+    const char* names[8];
+    int m, k, n;
+    if (w == NULL) {
+        return NULL;
+    }
+    /* (not Luigi's partners: theirs are message tags already, and their lists remake their weapons) */
+    for (m = PORT_MEMBER_PM64_FIRST; m < PORT_MEMBER_LUIGI_FIRST; m++) {
+        n = portMemberMoves(m, 2, out, names, 8);
+        for (k = 0; k < n; k++) {
+            if (out[k] == w) {
+                return names[k] != NULL && names[k][0] != '\0' && names[k] != w->name ? names[k] : NULL;
+            }
+        }
+    }
+    return NULL;
 }
 
 const char* portMemberName(int m) {
@@ -792,7 +1389,7 @@ void portMemberCanonical(int ttydRecords) {
     } else {
         if (sCanonical) {
             for (h = 1; h <= 7; h++) {
-                if ((pouch->partyData[h].flags & POUCH_PARTY_FLAG_JOINED) && !portMemberStandIn(h)) {
+                if (pouchHoldsOwn(h)) { /* (a place whose record stayed a friend's, an online guest's: not hers) */
                     int lv = pouch->partyData[h].techLevel;
                     if (lv < 0) {
                         lv = 0;
@@ -895,23 +1492,26 @@ void portMemberApplyWornRecords(const unsigned char in[21]) {
     }
 }
 
-/* --- stand-in in Ms. Mowz's slot (Watt or Dottie after chapter 4 when Ms. Mowz hasn't joined) */
+/* --- stand-in in Ms. Mowz's slot (Watt or Dottie after chapter 4 when Ms. Mowz hasn't joined; Watt from General
+ * Guy's win with "Won from their bosses": portPm64WattTime) */
 static void standInFrame(void) {
     PouchData* pouch = pouchGetPtr();
     PouchPartyData* slot;
     int wattAvail, dottieAvail, anyAvail;
-    if (gp == NULL || pouch == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle) {
-        return;
+    const int exact = lentExact(); /* (a run continued: who was with it stands as he stood, whatever this file's story) */
+    if (gp == NULL || pouch == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle || portMembersPlaceRanks()) {
+        return; /* (a lent pouch: nobody holds a place in it for the story) */
     }
     slot = &pouch->partyData[MOWZ_ENGINE];
     wattAvail = portPm64PartnersActive() &&
-                swStoryPeek() >= STORY_STG4_31_FRANKLYS_HOUSE &&
+                (exact ? portMemberJoined(portMemberOfPm64(PM64_PARTNER_WATT))
+                       : portPm64WattTime()) && /* (222 on; with her boss beaten, from Glitzville's 172) */
                 !(slot->flags & POUCH_PARTY_FLAG_AWAY) &&
                 !portPcApLocked(PORT_PCAP_PM64, PM64_PARTNER_WATT) &&
                 (!portPm64JoinByBoss() || portMemberJoined(portMemberOfPm64(PM64_PARTNER_WATT)) ||
                  portPm64BossBeaten(portPm64BossOf(PM64_PARTNER_WATT)));
     dottieAvail = portSpmPixlPartyOn() && !portReplayActive() &&
-                  swStoryPeek() >= STORY_STG4_31_FRANKLYS_HOUSE &&
+                  (exact ? portMemberJoined(portMemberOfPixl(9)) : portStoryReached(STORY_STG4_31_FRANKLYS_HOUSE)) &&
                   !(slot->flags & POUCH_PARTY_FLAG_AWAY) &&
                   !portPcApLocked(PORT_PCAP_PIXL, 9) &&
                   (!portSpmPixlJoinByBoss() || portMemberJoined(portMemberOfPixl(9)) ||
@@ -942,7 +1542,7 @@ static void standInFrame(void) {
     }
 
     if (!portMemberStandIn(MOWZ_ENGINE)) {
-        if (!(slot->flags & POUCH_PARTY_FLAG_JOINED) && !portPm64JoinHeld()) {
+        if (!(slot->flags & POUCH_PARTY_FLAG_JOINED) && !portPm64JoinHeld() && !exact) {
             gp->gsw[GSW_STANDIN] |= PM64_STANDIN_BIT;
             slot->flags |= POUCH_PARTY_FLAG_JOINED;
             if (wattAvail) {
@@ -963,11 +1563,10 @@ static void standInFrame(void) {
         return;
     }
 
-    if (!(slot->flags & POUCH_PARTY_FLAG_JOINED) && !portPm64JoinHeld() &&
-        swStoryPeek() >= STORY_STG4_31_FRANKLYS_HOUSE) {
+    if (!(slot->flags & POUCH_PARTY_FLAG_JOINED) && !portPm64JoinHeld()) { /* (anyAvail: Watt's or Dottie's time) */
         slot->flags |= POUCH_PARTY_FLAG_JOINED;
     }
-    if (dottieAvail) {
+    if (dottieAvail && !exact) { /* (exact: with the run already, and this file hasn't met her by it) */
         portSpmPixlStandInJoin(9);
         portMemberSetJoined(portMemberOfPixl(9));
     }
@@ -980,6 +1579,8 @@ static void standInFrame(void) {
 static int sFileLoaded;
 
 void portMemberFileLoaded(void) {
+    sceneHoldDrop("a file loaded");
+    sLentN = 0; /* (its partners are its own, whatever ran before) */
     sFileLoaded = 1;
 }
 
@@ -1208,9 +1809,8 @@ void portMemberMigrate(void) {
     /* 3. Ranks: never lower. Mirror TTYD ranks and seed joined members from engine techLevel */
     for (h = 1; h <= 7; h++) {
         if ((pouch->partyData[h].flags & POUCH_PARTY_FLAG_JOINED) && !portMemberStandIn(h)) {
-            int lv = pouch->partyData[h].techLevel;
-            if (lv > portMemberRank(h)) {
-                portMemberSetRank(h, lv);
+            if (pouchHoldsOwn(h)) { /* (else the record is a friend's, and hers is in her flags already) */
+                portMemberRaiseRankFlags(h, pouch->partyData[h].techLevel);
             }
         }
     }
@@ -1245,7 +1845,9 @@ void portMemberFrame(void) {
     if (seqGetSeq() == SEQ_GAME) {
         portMemberMigrate();
         standInFrame();
+        sceneHoldFrame();
     }
+    portMemberMendFrame();
 }
 
 /* --- a named partner's own face (port/include/port/members.h PORT_ICON_OWN_FACE_BASE) --- */

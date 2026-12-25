@@ -1303,8 +1303,8 @@ static const PixlAnimMap kAnims[] = {
     {"PNK_D_5", "Z_1", PIXL_FX_KO},     /* KO */
     {"PNK_X_1", "O_2", PIXL_FX_WOBBLE}, /* dizzy, confused */
     {"PNK_H_1", "O_2", PIXL_FX_WOBBLE}, /* (the place's flipped pose) */
-    {"PNK_N_1", "N_1", PIXL_FX_SWAY},   /* asleep */
-    {"PNK_N_2", "N_1", PIXL_FX_SWAY},
+    {"PNK_N_1", "N_1", 0},   /* asleep */
+    {"PNK_N_2", "N_1", 0},
     {"PNK_G_1", "A_3B", 0},             /* guarding: a tight squeeze */
     {"PNK_G_2", "A_3B", 0},
     {"PNK_C_1", "S_1", PIXL_FX_BOB},    /* waiting for a command */
@@ -1319,7 +1319,7 @@ static const PixlAnimMap kAnims[] = {
     {"J", "R_1", 0},
     {"F", "R_1", 0},
     {"D", "O_2", PIXL_FX_FLINCH},
-    {"N", "N_1", PIXL_FX_SWAY},
+    {"N", "N_1", 0},
     {"Y", "A_4B", PIXL_FX_SPIN},        /* pleased, a win: a flourish */
     {"X", "A_4B", PIXL_FX_SPIN},        /* cheering */
     {"U", "A_2B", 0},                   /* holding something up: his grip */

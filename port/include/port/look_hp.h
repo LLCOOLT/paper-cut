@@ -37,6 +37,10 @@ void portLookHpAddAll(int hp);
 void portLookHpAddAllBut(int skip, int hp);
 /* 1 when member m's HP is the one in its place's pouch record (it is worn there, or the setting shares one HP) */
 int portLookHpInPouch(int m);
+/* the member whose numbers (rank, HP) the place host's pouch record holds now, 0 not seen yet (then the host's own):
+ * the worn look can change before portLookHpSync moves the record (#149: a rank read from the pouch by the worn look
+ * gave the place's partner the rank of the friend worn there) */
+int portLookHpPouchMember(int host);
 /* member m's own HP + hp (to its max): the pouch's record when it holds m's, else m's kept one. The field's items
  * on a partner (the Start menu's, the second screen's, a co-op guest's) */
 void portMemberAddHp(int m, int hp);

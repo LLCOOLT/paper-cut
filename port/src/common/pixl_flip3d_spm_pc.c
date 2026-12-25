@@ -2,7 +2,8 @@
  *
  * Super Paper Mario's flip, as the code below plays it:
  *
- * - Mario's flip, a few steps: on the first frame, measure a box around Mario on screen, copy the picture in it
+ * - Mario's flip, a few steps: on the first frame, measure a box around Mario on screen (here it stays round him: the
+ *   camera's turn moves him on the screen, and the box was left behind with him half out of it), copy the picture in it
  *   to an offscreen texture and lay it on a frame drawn with the model a/OFF_rot, animation A_1 (A_3 the other
  *   way); start the ring effect (effdata.dat's group "3D_switch", entry "B", in screen space at the box's middle)
  *   and play SFX_P_MARIO_3D2D_EFFECT1 and SFX_P_MARIO_3D2D_CURSOR1.
@@ -21,6 +22,7 @@
  * Timing: game frames (60 a second), the draw between two of them (a higher frame rate) blended by the game clock. */
 #include "port/flip3d.h"
 #include "port/pixl.h"
+#include "port/linked_tex.h"
 #include "port/platform.h"
 #include "port/spm.h"
 #include "port/costume.h"
@@ -40,7 +42,7 @@
 #include <dolphin/mtx.h>
 #include <dolphin/os.h>
 
-void portTexCopySrcGame(u16 left, u16 top, u16 wd, u16 ht); /* (widescreen_aurora.c, headless.c) */
+float portWidescreenScaleX(void); /* (widescreen_aurora.c, headless.c: the game's 608 units across the whole picture) */
 
 #define CARD_FRAMES 30 /* each of the card's two turns (OFF_rot's A_1 and A_5: 0..30) */
 #define BOX_HALF_H 80.0f /* the box's half height on the game's 608x480 picture; 4:3 like OFF_rot's 64x48 card */
@@ -52,6 +54,7 @@ static s64 sFrameClock;   /* the game clock at the last game frame */
 static int sInto;         /* 1: into 3D */
 static int sLeft;         /* turning the other way (A_3, A_6) */
 static float sCx, sCy;    /* the box's middle (2D camera: x right, y up, from the picture's middle) */
+static float sCx0, sCy0;  /* and where it began */
 static int sPose = -1;
 static char sPoseName[64];
 static int sGroupFront = -1, sGroupBg = -1;
@@ -110,6 +113,9 @@ static int effLoad(void) {
     sEffFailed = 1;
     sEff = (unsigned char*)portSpmLoad("eff/effdata.dat", 8u << 20, &sEffSize);
     sTpl = (unsigned char*)portSpmLoad("eff/effdata.tpl", 16u << 20, &sTplSize);
+#ifdef TTYD_BACKEND_AURORA
+    portLinkedTexSpmTpl(sTpl, sTpl != NULL ? sTplSize : 0); /* (a linked-game pack's pictures for its images) */
+#endif
     if (sEff == NULL || sTpl == NULL || sEffSize < 64) {
         effLog("%s", "no eff/effdata.dat or .tpl on the disc: no ring");
         return 0;
@@ -434,7 +440,7 @@ static int cardAt(float f, float* deg, int* bg) {
     return 1;
 }
 
-/* the picture as drawn so far this frame (the game's 4:3, 608x480), for the card's faces */
+/* the picture as drawn so far this frame (all of it, a wide one's sides too), for the card's faces */
 /* (its buffer: kept, sized again only when the picture's size changes; PORT_HOST_DATA, as sEff) */
 static void* sCopy PORT_HOST_DATA;
 static GXTexObj sCopyObj;
@@ -454,7 +460,7 @@ static int copyPicture(void) {
             return 0;
         }
     }
-    portTexCopySrcGame(0, 0, w, h);
+    GXSetTexCopySrc(0, 0, w, h);
     GXSetTexCopyDst(w, h, GX_TF_RGBA8, GX_FALSE);
     GXCopyTex(sCopy, GX_FALSE);
     GXPixModeSync();
@@ -500,6 +506,23 @@ static void quad2d(float x0, float y0, float x1, float y1, GXColor c) {
     GXEnd();
 }
 
+/* the box round Mario's middle where he is on the screen now (the camera as this frame draws it) */
+static void boxCentre(void) {
+    MarioWork* mario = marioGetPtr();
+    Vec at, scr;
+    if (mario == NULL) {
+        return;
+    }
+    at.x = mario->position.x;
+    at.y = mario->position.y + 24.0f;
+    at.z = mario->position.z;
+    getScreenPoint(&at, &scr);
+    if (fabsf(scr.x) < 2000.0f && fabsf(scr.y) < 2000.0f) { /* (else behind the eye: where it was) */
+        sCx = portWidescreenScaleX() < 0.0f ? -scr.x : scr.x; /* (a mirrored picture) */
+        sCy = scr.y;
+    }
+}
+
 static void boxDisp(CameraId camId, void* param) {
     CameraEntry* cam = camGetPtr(camId);
     const float f = nowFrames();
@@ -510,6 +533,7 @@ static void boxDisp(CameraId camId, void* param) {
     if (!sActive || cam == NULL) {
         return;
     }
+    boxCentre();
     GXSetCullMode(GX_CULL_NONE);
     GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
     GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
@@ -524,6 +548,10 @@ static void boxDisp(CameraId camId, void* param) {
     if (f < 2.0f * CARD_FRAMES && cardAt(local, &deg, &bg) && copyPicture()) {
         const float a = deg * 0.017453292f, ca = cosf(a), sa = sinf(a);
         float px[2], py[2][2];
+        /* the part of the box on the screen (near the picture's edge there is nothing past it to show: black there) */
+        const float wide = fabsf(portWidescreenScaleX()) > 0.01f ? fabsf(portWidescreenScaleX()) : 1.0f;
+        const float x0 = fmaxf(-hw, -304.0f / wide - sCx), x1 = fminf(hw, 304.0f / wide - sCx);
+        const float y0 = fmaxf(-hh, -240.0f - sCy), y1 = fminf(hh, 240.0f - sCy);
         int k;
         if (bg) {
             const GXColor black = {0, 0, 0, 255};
@@ -531,18 +559,19 @@ static void boxDisp(CameraId camId, void* param) {
         }
         /* its two upright edges, turned about the middle and seen from EYE_D (the near one larger) */
         for (k = 0; k < 2; k++) {
-            const float x = k == 0 ? -hw : hw;
+            /* (turned past its edge the card's left is on the right: the same part of the screen) */
+            const float x = ca < 0.0f ? (k == 0 ? -x1 : -x0) : (k == 0 ? x0 : x1);
             const float z = -x * sa; /* (toward the eye: +) */
             const float sc = EYE_D / (EYE_D - z);
             px[k] = sCx + x * ca * sc;
-            py[k][0] = sCy - hh * sc;
-            py[k][1] = sCy + hh * sc;
+            py[k][0] = sCy + y0 * sc;
+            py[k][1] = sCy + y1 * sc;
         }
-        if (fabsf(ca) > 0.002f) {
+        if (fabsf(ca) > 0.002f && x1 > x0 && y1 > y0) {
             /* the face toward the eye shows the region as it is drawn now, never mirrored (the back face's texture
                coordinates run the other way, as OFF_rot's "ura") */
-            const float u0 = (sCx - hw + 304.0f) / 608.0f, u1 = (sCx + hw + 304.0f) / 608.0f;
-            const float v0 = (240.0f - (sCy + hh)) / 480.0f, v1 = (240.0f - (sCy - hh)) / 480.0f;
+            const float u0 = ((sCx + x0) * wide + 304.0f) / 608.0f, u1 = ((sCx + x1) * wide + 304.0f) / 608.0f;
+            const float v0 = (240.0f - (sCy + y1)) / 480.0f, v1 = (240.0f - (sCy + y0)) / 480.0f;
             const int back = ca < 0.0f;
             /* (opaque: the copy's alpha is the frame buffer's, which most of the scene leaves at 0) */
             GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
@@ -602,13 +631,14 @@ void portFlip3dSpmStop(const char* why) {
 int portFlip3dSpmStart(int into) {
     MarioWork* mario = marioGetPtr();
     char why[200];
-    Vec at, scr;
     if (mario == NULL || !portSpmLinked()) {
         return 0;
     }
     portFlip3dSpmStop("a new flip");
     effLoad(); /* (the ring: skipped quietly if it can't be read) */
-    if (!portSpmModelInstall("OFF_rot", sPoseName, sizeof(sPoseName), why, sizeof(why))) {
+    /* (a rig: OFF_rot's own texture is the test picture, refused as a model since the tiny doors' fix, and every
+       flip went without its card and sounds) */
+    if (!portSpmRigInstall("OFF_rot", sPoseName, sizeof(sPoseName), why, sizeof(why))) {
         effLog("no card: %s", why);
         return 0;
     }
@@ -629,13 +659,9 @@ int portFlip3dSpmStart(int into) {
     /* the card turns away on Mario's facing side (SPM: A_1, or A_3 the other way) */
     sLeft = mario->displayDirection > 180.0f;
     animPoseSetAnim(sPose, sLeft ? "A_3" : "A_1", TRUE);
-    /* the box round Mario's middle, where it stays (SPM measures it once, at the start) */
-    at.x = mario->position.x;
-    at.y = mario->position.y + 24.0f;
-    at.z = mario->position.z;
-    getScreenPoint(&at, &scr);
-    sCx = scr.x;
-    sCy = scr.y;
+    boxCentre();
+    sCx0 = sCx;
+    sCy0 = sCy;
     sInto = into;
     snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
     sActive = 1;
@@ -681,7 +707,8 @@ int portFlip3dSpmFrame(void) {
     }
     if (sFrames >= 2 * CARD_FRAMES && (sRingRoot < 0 || sFrames >= sRingFrames)) {
         sActive = 0;
-        effLog("%s", "done");
+        printf("[flip3d] spm box: done, the card gone %.0f across and %.0f up with Mario\n", sCx - sCx0, sCy - sCy0);
+        fflush(stdout);
         return edge;
     }
     dispEntry(CAMERA_2D, 0.0f, 3, boxDisp, NULL);

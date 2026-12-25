@@ -27,6 +27,7 @@ int* sOn;
 SDL_Process* sMonitor;
 SDL_Process* sLock;
 std::atomic<int> sSleeping{0}; // 1: the system is about to sleep; 2: woke up
+std::atomic<bool> sDeaf{false}; // the watch has ended (gdbus gone): no lock held for a sleep it can't hear of
 SDL_Thread* sReader;
 
 void takeLock() {
@@ -57,7 +58,15 @@ int readMonitor(void*) {
   char line[512];
   size_t n = 0;
   char c;
-  while (out != nullptr && SDL_ReadIO(out, &c, 1) == 1) {
+  while (out != nullptr) {
+    if (SDL_ReadIO(out, &c, 1) != 1) {
+      // (the pipe never waits: nothing to read yet is not its end. Taken for it, the watch ended as it began)
+      if (SDL_GetIOStatus(out) != SDL_IO_STATUS_NOT_READY) {
+        break;
+      }
+      SDL_Delay(100);
+      continue;
+    }
     if (c != '\n' && n + 1 < sizeof(line)) {
       line[n++] = c;
       continue;
@@ -68,6 +77,7 @@ int readMonitor(void*) {
       sSleeping = std::strstr(line, "true") != nullptr ? 1 : 2;
     }
   }
+  sDeaf = true;
   return 0;
 }
 
@@ -104,7 +114,7 @@ void tick(int) {
   } else if (state == 2) {
     sGoingToSleep = false;
   }
-  if (!*sOn) {
+  if (!*sOn || sDeaf) {
     dropLock();
   } else if (sMonitor != nullptr && !sGoingToSleep) {
     takeLock(); // (on again, or awake again: nothing when it is held)

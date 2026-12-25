@@ -1,4 +1,5 @@
 /* Super Blocks and Ultra Stone state/logic (common for Aurora and headless). */
+#include "port/open_world.h"
 #include "port/rank_blocks.h"
 #include "port/members.h"
 #include "port/pm64.h"
@@ -40,14 +41,29 @@ const PortRankBlockSpot* portRankBlockSpot(int idx) {
     return &kBlocks[idx];
 }
 
+/* 1 while any of the eight partners, met or not, can still grow (a partner not yet met starts at Normal; one at
+ * Super grows once the Ultra Stone is found): with all eight at Ultra the unused blocks are gone for good. */
+static int anyPartnerCanGrow(void) {
+    int p;
+    for (p = 1; p < PM64_PARTNER_COUNT; p++) {
+        if (portMemberRank(portMemberOfPm64(p)) < 2) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int portRankBlockActive(int idx) {
     if (gp == NULL || idx < 0 || idx >= portRankBlockCount() || !portPm64PartnersActive()) {
+        return 0;
+    }
+    if (!anyPartnerCanGrow()) {
         return 0;
     }
     if (portMemberSuperBlockUsed(idx)) {
         return 0;
     }
-    return swStoryPeek() >= kBlocks[idx].story;
+    return portStoryReached(kBlocks[idx].story); /* (an open-world file's room rests before "after chapter N") */
 }
 
 int portRankBlockInRoom(void) {

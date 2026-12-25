@@ -2,7 +2,7 @@
  * folder's wardrobe_looks.txt, one block a look:
  *
  *   look=<name>
- *   pick=<Play as pick>  costume=<0 none, else 1 + its index>  theme=<n>  pm64=<0 or 1>
+ *   pick=<Play as pick>  costume=<0 none, else 1 + its index>  theme=<n>  pm64=<0 or 1>  gold=<0 or 1>  hair=<0 Original, 1 Ponytail>
  *   slots=<choice>:<own colour, hex>,...   (each Wardrobe slot in PORT_COSMETIC_* order)
  *
  * A slot a newer build adds is left as it is when an older look is worn. */
@@ -12,6 +12,8 @@
 #include "port/costume.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
+#include "port/gold_look.h"
+#include "port/peach_hair.h"
 #include "port/luigi.h"
 #include "port/pm64.h"
 #include "port/pm64_media.h"
@@ -28,6 +30,8 @@
 typedef struct {
     char name[PORT_LOOK_NAME];
     int pick, costume, theme, pm64;
+    int gold; /* (Gold, port/gold_look.h: -1 a look saved before it, left as it is) */
+    int hair; /* (Peach's hairstyle, port/peach_hair.h: -1 a look saved before it, left as it is) */
     int slots;
     int choice[SLOTS_MAX];
     int rgb[SLOTS_MAX];
@@ -69,6 +73,8 @@ static void readLooks(void) {
             l = &sLooks[sCount++];
             memset(l, 0, sizeof(*l));
             snprintf(l->name, sizeof(l->name), "%s", v);
+            l->gold = -1;
+            l->hair = -1;
         } else if (l == NULL) {
             continue;
         } else if (!strcmp(line, "pick")) {
@@ -79,6 +85,10 @@ static void readLooks(void) {
             l->theme = atoi(v);
         } else if (!strcmp(line, "pm64")) {
             l->pm64 = atoi(v) != 0;
+        } else if (!strcmp(line, "gold")) {
+            l->gold = atoi(v) != 0;
+        } else if (!strcmp(line, "hair")) {
+            l->hair = atoi(v) != 0;
         } else if (!strcmp(line, "slots")) {
             l->slots = 0;
             while (*v != '\0' && l->slots < SLOTS_MAX) {
@@ -107,8 +117,15 @@ static void writeLooks(void) {
     }
     for (i = 0; i < sCount; i++) {
         const Look* l = &sLooks[i];
-        fprintf(f, "look=%s\npick=%d\ncostume=%d\ntheme=%d\npm64=%d\nslots=", l->name, l->pick, l->costume,
-                l->theme, l->pm64);
+        fprintf(f, "look=%s\npick=%d\ncostume=%d\ntheme=%d\npm64=%d\n", l->name, l->pick, l->costume, l->theme,
+                l->pm64);
+        if (l->gold >= 0) {
+            fprintf(f, "gold=%d\n", l->gold);
+        }
+        if (l->hair >= 0) {
+            fprintf(f, "hair=%d\n", l->hair);
+        }
+        fprintf(f, "slots=");
         for (s = 0; s < l->slots; s++) {
             fprintf(f, "%s%d:%06x", s ? "," : "", l->choice[s], (unsigned)l->rgb[s] & 0xFFFFFFu);
         }
@@ -125,6 +142,8 @@ static void take(Look* l) {
     l->costume = portCostumeCurrent();
     l->theme = portCosmeticsTheme();
     l->pm64 = portPm64MarioLookOn() != 0;
+    l->gold = portGoldLookChosen();
+    l->hair = portPeachPonytailOn();
     l->slots = portCosmeticsSlotCount() < SLOTS_MAX ? portCosmeticsSlotCount() : SLOTS_MAX;
     for (s = 0; s < l->slots; s++) {
         const int own = portCosmeticsSlotOwnRgb(s);
@@ -239,6 +258,12 @@ const char* portLooksWear(int i) {
     if (portPm64Linked() != PM64_NONE) {
         portPm64MarioLookSet(l->pm64);
     }
+    if (l->gold >= 0 && l->gold != portGoldLookChosen()) {
+        portGoldLookSet(l->gold);
+    }
+    if (l->hair >= 0 && l->hair != portPeachPonytailOn()) {
+        portPeachPonytailSet(l->hair);
+    }
     pick = portSettingsFind("playable_luigi");
     if (pick != NULL && *pick != l->pick && l->pick >= 0 &&
         l->pick < PORT_PLAY_AS_COUNT) { /* (a look saved with a pick not offered now: its colours, Play as kept) */
@@ -251,6 +276,9 @@ const char* portLooksWear(int i) {
     portSettingsSave();
     if (why == NULL && l->costume > 0 && !portCostumeUnlocked(l->costume - 1)) {
         why = "Worn, but its costume isn't unlocked on this file yet.";
+    }
+    if (why == NULL && l->gold > 0 && !portGoldLookUnlocked()) {
+        why = "Worn, but Gold isn't unlocked on this file yet.";
     }
     sLast = i;
     printf("[wardrobe] look %d worn: %s%s\n", i + 1, l->name, why != NULL ? " (in part)" : "");

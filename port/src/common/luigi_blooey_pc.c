@@ -18,6 +18,7 @@
 #include "port/superluigi.h"
 #include "port/superluigi_evt.h"
 #include "port/mod_host.h"
+#include "port/port_text.h"
 #include "battle/battle.h"
 #include "battle/battle_party.h"
 #include "battle/battle_unit.h"
@@ -467,8 +468,7 @@ static EVT_BEGIN(bl_torpedo)
     IF_INT_EQUAL(LW(6), 2)
         /* stylish: a hop into his show-off swirl (O_2: mantle thrown back, tentacles fanned; his own animation,
            not a spin of the whole of him) */
-        CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(0))
-        CALL(btlevtcmd_AudienceDeclareAcrobatResult, LW(0), 1, 0, 0, 0)
+        CALL(btlevtcmd_AudienceDeclareAcrobatResult, LW(12), 1, 0, 0, 0) /* (the move's own weapon) */
         CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
         CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING(BL_POSE_APPEAL))
         CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 14, -1)
@@ -818,7 +818,7 @@ static USER_FUNC(bl_read_text) {
     char open[128], stats[128];
     (void)isFirstCall;
     if (unit == NULL) {
-        evtSetValue(event, event->args[1], (EvtWord)(AddrWord)"<snap>...<k>");
+        evtSetValue(event, event->args[1], (EvtWord)(AddrWord)portTextOwn("<snap>...<k>"));
         return EVT_RETURN_DONE;
     }
     if (hp < 0 && unit->kindParams != NULL) {
@@ -838,7 +838,7 @@ static USER_FUNC(bl_read_text) {
     printf("[superluigi] Blooey's Ink Read: kind %d: HP %d, ATK %d, DEF %d\n", (int)unit->currentKind, hp, atk,
            def);
     fflush(stdout);
-    evtSetValue(event, event->args[1], (EvtWord)(AddrWord)sText);
+    evtSetValue(event, event->args[1], (EvtWord)(AddrWord)portTextOwn(sText));
     return EVT_RETURN_DONE;
 }
 
@@ -1052,7 +1052,8 @@ static void setDamage(BattleWeapon* w, s32 a, s32 b, s32 c, s32 d, s32 e, s32 f)
 static BattleUnitKind* blooeyUnit(void) {
     const BattleDataEntry* d;
     int n = 0;
-    /* Torpedo, 0 FP: one foe on the ground or flying low (a fail, a success, by rank: 1/2, 2/3, 3/4) */
+    /* Torpedo, 0 FP: one foe on the ground or flying low (a fail, a success, by rank: 1/2, 2/4, 3/5;
+       Goombella's Headbonk is two hits of 1, 2, 3: 3 and 4 at Super and Ultra fell behind it) */
     sTorpedo = partyWeapon_ChristineNormalAttack;
     sTorpedo.name = "sl_bl_torpedo";
     sTorpedo.description = "sl_bl_torpedo_h";
@@ -1061,7 +1062,7 @@ static BattleUnitKind* blooeyUnit(void) {
     /* a ram from the side, as the hammer: spikes up top can't reach him, spikes in front can (Goombella's Headbonk
        comes from above: top spikes bounced him off hurt mid-move and the foe took nothing) */
     sTorpedo.counterResistFlags = COUNTER_RESIST_TOP_SPIKY;
-    setDamage(&sTorpedo, 1, 2, 2, 3, 3, 4);
+    setDamage(&sTorpedo, 1, 2, 2, 4, 3, 5);
     sTorpedo.attackEvtScript = bl_torpedo;
     /* Ink Squirt, 3 FP: every foe on the ground, no damage; dizzy (2 turns) on a full gauge, else a chance of 1 */
     sInk = partyWeapon_ClaudaBreathAttack;

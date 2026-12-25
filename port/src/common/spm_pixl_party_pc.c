@@ -48,6 +48,7 @@
  * Pixl's name is the partner's while it wears the place, Yoshi's own given name included. Story dialogue keeps the
  * partner's. */
 #include "port/ap_native.h"
+#include "port/open_world.h"
 #include "port/spm.h"
 #include "port/superluigi.h"
 #include "port/spm_bosses.h" /* the bosses that free the Pixls (portSpmPixlJoinByBoss) */
@@ -57,7 +58,9 @@
 #include "port/pixl.h"
 #include "port/look_hp.h"
 #include "port/log_repeat.h"
+#include "port/sleep_anims.h"
 #include "port/members.h"
+#include "port/rando_pool.h"
 #include "evt/evt_story.h"
 #include "port/spm_lines.h" /* the disc's own how-to lines (the Party tab's help) */
 #include "port/font_ext.h" /* portTextCharLen */
@@ -516,15 +519,23 @@ static int inPrimer(int host) {
 int portSpmPixlAvailable(int which) {
     const PouchData* pouch = pouchGetPtr();
     int host, engineOk;
+    if (portMembersLent()) {
+        return portMemberAvailable(portMemberOfPixl(which)); /* (who the mode has, never what the file has met) */
+    }
+    /* with Mario by the file (portMemberAvailable), or about to be: joinFrame marks it at the next free moment; never
+       through its partner's joining and lesson */
     if (which < 1 || which > PORT_SPM_PIXLS || (host = kPixls[which - 1].host) == 0 || !portSpmPixlPartyOn() ||
         pouch == NULL || inPrimer(host) || portPcApLocked(PORT_PCAP_PIXL, which)) {
         return 0;
     }
     engineOk = (pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) != 0 &&
                (pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY) == 0;
-    if (which == PIXL_DOTTIE && swStoryPeek() >= STORY_STG4_31_FRANKLYS_HOUSE &&
+    if (which == PIXL_DOTTIE && portStoryReached(STORY_STG4_31_FRANKLYS_HOUSE) &&
         !(pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY)) {
         engineOk = 1; /* Dottie is reachable in Ms. Mowz's slot after ch4 */
+    }
+    if (portRandoPoolFree(portMemberOfPixl(which))) {
+        return 1; /* (found as the randomizer's item: its partner needn't have joined, port/rando_pool.h) */
     }
     return engineOk &&
            (!portSpmPixlJoinByBoss() || portSpmPixlMet(which) || portSpmBossBeaten(portSpmPixlBoss(which)));
@@ -564,8 +575,9 @@ static const signed char kBossOf[PORT_SPM_PIXLS] = {
     PORT_SPMB_BLECK,     /* Piccolo */
     PORT_SPMB_BLECK,     /* Tiptron */
 };
-_Static_assert(PORT_GSWF_PIXL_JOINED_LAST - PORT_GSWF_PIXL_JOINED_FIRST + 1 == PORT_SPM_PIXLS,
-               "one PIXL_JOINED flag a Pixl: save_words.h");
+_Static_assert(PORT_GSWF_PIXL_JOINED_LAST - PORT_GSWF_PIXL_JOINED_FIRST + 1 == PORT_SPM_PIXLS &&
+                   PORT_GSWF_PIXL_JOINED_FIRST == PORT_GSWF_MEMBER_JOINED_FIRST + PORT_MEMBER_PIXL_FIRST - 1,
+               "one PIXL_JOINED flag a Pixl, its member's joined flag: save_words.h, members_pc.c");
 
 static int joinSetting(const int** at, const char* key, int def) {
     if (*at == NULL) {
@@ -593,7 +605,7 @@ int portSpmPixlBoss(int which) {
 }
 
 int portSpmPixlMet(int which) {
-    return gp != NULL && which >= 1 && which <= PORT_SPM_PIXLS && swGet(PORT_GSWF_PIXL_JOINED_FIRST + which - 1);
+    return portMemberFileJoined(portMemberOfPixl(which));
 }
 
 int portSpmBossPixls(int boss, int out[2]) {
@@ -653,7 +665,7 @@ static void joinFrame(void) {
         swSet(PORT_GSWF_PIXL_JOIN_SEEN_FIRST);
         for (i = 1; i <= PORT_SPM_PIXLS && sFileLoaded; i++) {
             if (hostWith(kPixls[i - 1].host)) {
-                swSet(PORT_GSWF_PIXL_JOINED_FIRST + i - 1);
+                portMemberSetJoined(portMemberOfPixl(i));
             }
         }
         printf("[pixl] join: this file's first look%s\n",
@@ -670,7 +682,7 @@ static void joinFrame(void) {
             portPcApLocked(PORT_PCAP_PIXL, i)) {
             continue;
         }
-        swSet(PORT_GSWF_PIXL_JOINED_FIRST + i - 1);
+        portMemberSetJoined(portMemberOfPixl(i));
         printf("[pixl] join: %s joins with partner %d%s\n", portSpmPixlName(i), kPixls[i - 1].host,
                byBoss ? ", its boss beaten" : "");
         fflush(stdout);
@@ -693,7 +705,7 @@ void portSpmPixlStandInJoin(int which) {
         return;
     }
     byBoss = portSpmPixlJoinByBoss();
-    swSet(PORT_GSWF_PIXL_JOINED_FIRST + which - 1);
+    portMemberSetJoined(portMemberOfPixl(which));
     printf("[pixl] join: %s joins into partner %d's slot (not recruited)%s\n", portSpmPixlName(which),
            kPixls[which - 1].host, byBoss ? ", its boss beaten" : "");
     fflush(stdout);
@@ -839,7 +851,8 @@ int portSpmPixlWheelChoice(int arg, int current) {
         return -1;
     }
     host = kPixls[which - 1].host;
-    if (!(pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) || (pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY)) {
+    if ((!(pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) && !portMemberAvailable(portMemberOfPixl(which))) ||
+        (pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY)) {
         return -1;
     }
     portLuigiPartnerWear(host, 0); /* (Luigi's partner in the place steps out for the Pixl) */
@@ -1813,6 +1826,9 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
                 printf("[spm] Pixl %s: %s %s plays %s\n", portSpmPixlName(which), *field ? "field" : "battle", want,
                        anim);
                 fflush(stdout);
+                if (portSleepPoseName(want)) {
+                    portSleepSaid(portSpmPixlName(which), !*field, anim); /* (its own N_1: asleep) */
+                }
             }
         }
         portSpmPixlRate(pose, src->localTimeRate, !sStand[s].ovr); /* (its stand and move loops slowed) */
@@ -2699,7 +2715,7 @@ static void pixlRankMomentsFrame(void) {
         {STORY_STG1_END_TO_STAGE_2, STORY_STG4_END_OFF_TO_THE_KEYS},          /* 13 Tiptron */
     };
     static int sCalm;
-    int i, story;
+    int i;
     if (gp == NULL || gp->inBattle || seqGetSeq() != SEQ_GAME || !portSpmPixlPartyOn()) {
         sCalm = 0;
         return;
@@ -2715,16 +2731,15 @@ static void pixlRankMomentsFrame(void) {
     if (++sCalm < 45) {
         return;
     }
-    story = swStoryPeek();
     for (i = 1; i <= PORT_SPM_PIXLS; i++) {
         const int m = portMemberOfPixl(i);
         int targetRank = 0;
         if (!portMemberJoined(m)) {
             continue;
         }
-        if (story >= kRankStory[i].ultraStory) {
+        if (portStoryReached(kRankStory[i].ultraStory)) {
             targetRank = 2;
-        } else if (story >= kRankStory[i].superStory) {
+        } else if (portStoryReached(kRankStory[i].superStory)) {
             targetRank = 1;
         }
         if (targetRank > portMemberRank(m)) {

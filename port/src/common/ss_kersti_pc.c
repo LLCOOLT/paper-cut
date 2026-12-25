@@ -9,7 +9,11 @@
  * Her follow is the Pixls' (spm_pixls_pc.c), nearer and higher: she sits by Mario's head, not behind his heels, so
  * a Pixl beside him too never meets her. */
 #include "port/ss_kersti.h"
+#include "port/rando_pool.h"
 #include "port/ctr_cgfx.h"
+#include "port/lent_moves.h" /* portMoveHas: the Boat and Plane Curses (Y's own use) */
+#include "port/sleep_anims.h"
+#include "port/ss_model_make.h"
 #include "port/sticker_star.h"
 
 #include <math.h>
@@ -31,7 +35,7 @@
 #include "manager/evtmgr_cmd.h"
 #include "mario/mario.h"
 #include "mario/mario_party.h"
-#include "mario/mario_pouch.h" /* pouchCheckItem: the Boat and Plane Curses (Y's own use) */
+#include "mario/mario_pouch.h"
 #include "mario/mario_sbr.h" /* toMovedir, marioChkPlanePlace */
 #include "mot/mot_ship.h"    /* marioChkShipPlace */
 #include <dolphin/pad.h>
@@ -75,12 +79,18 @@
 #define IDLE_AFTER 420     /* frames standing still before a turn of her idle */
 
 /* her animations by kind: the first of each kind's endings the model has (case aside) */
-enum { A_STILL, A_FLY, A_TALK, A_IDLE, A_FUN, A_SAD, A_ANGRY, A_SURPRISE, A_KINDS };
+enum { A_STILL, A_FLY, A_TALK, A_IDLE, A_FUN, A_SAD, A_ANGRY, A_SURPRISE, A_SLEEP, A_KINDS };
 static const char* const kEndings[A_KINDS][3] = {
     {"_s", NULL, NULL},          {"_w", NULL, NULL},         {"_t", "_t2", NULL},
     {"_z", "_preen", NULL},      {"_test_fun", NULL, NULL},  {"_test_sad", NULL, NULL},
-    {"_test_angry", NULL, NULL}, {"_test_surprise", NULL, NULL},
+    {"_test_angry", NULL, NULL}, {"_test_surprise", NULL, NULL}, {NULL, NULL, NULL},
 };
+
+/* Asleep (Mario sleeping deeply: the partners sleep, and she with them). Sticker Star gives her no sleep, so hers is
+ * made on the device from her own animations (ss_model_make.h's made ones; our numbers only): her stand's float
+ * slowed to a doze at 0.4 of its speed, her eyes held shut on the closed arcs of her glad face (the only shut cell
+ * her eye sheet has); portSsKerstiFrame floats her a little lower while she sleeps. */
+static const SsMadeAnim kSleep = {"p_lucie02_pc_sleep", "p_lucie02_s", 0.4f, "p_lucie02_test_fun", 0.0f};
 
 static struct {
     int failed;          /* 1: her model couldn't be made (not tried again this run) */
@@ -121,7 +131,7 @@ void portSsKerstiDeclare(void) {
 
 int portSsKerstiOn(void) {
     const int* v = (portSsKerstiDeclare(), portSettingsFind("ss_kersti"));
-    return v != NULL && *v != 0 && portSsOn() && portLabOn("ss_kersti");
+    return v != NULL && *v != 0 && portSsOn() && portLabOn("ss_kersti") && !portRandoPoolKerstiLocked();
 }
 
 int portSsKerstiOut(void) {
@@ -398,7 +408,7 @@ static void placeName(const char* area, char* out, size_t size) {
         return;
     }
     if (remake != NULL) {
-        snprintf(out, size, "%s", say(remake));
+        snprintf(out, size, "%s", remake);
         return;
     }
     snprintf(tag, sizeof(tag), "menu_monosiri_%s", area);
@@ -891,6 +901,8 @@ static int install(void) {
         logEyes();
     }
     opt.anims = sAnimList[0] != '\0' ? sAnimList : NULL;
+    opt.made = &kSleep;
+    opt.madeCount = 1;
     if (!portSsModelInstall(MODEL, &opt, s.as, sizeof(s.as), why, sizeof(why))) {
         printf("[kersti] her model: not given to the game: %s\n", why);
         fflush(stdout);
@@ -990,8 +1002,8 @@ static int yFree(const MarioWork* mario) {
         mario->currMotionId != MARIO_MOTION_DASH) {
         return 0;
     }
-    if ((pouchCheckItem(ITEM_BOAT_CURSE) > 0 && marioChkShipPlace(mario->hitobjStandOn)) ||
-        (pouchCheckItem(ITEM_PLANE_CURSE) > 0 && marioChkPlanePlace(mario->hitobjStandOn))) {
+    if ((portMoveHas(ITEM_BOAT_CURSE) && marioChkShipPlace(mario->hitobjStandOn)) ||
+        (portMoveHas(ITEM_PLANE_CURSE) && marioChkPlanePlace(mario->hitobjStandOn))) {
         return 0;
     }
     for (h = 0; h < 3; h++) {
@@ -1053,6 +1065,12 @@ void portSsKerstiFrame(void) {
         s.pose = id + 1;
         s.now = -1;
         s.placed = 0;
+        /* her sleep, made with her model (kSleep): played only if it is in it */
+        s.anim[A_SLEEP][0] = '\0';
+        if (portCosmeticFindAnim(animPoseGetAnimBaseDataPtr(id), kSleep.name) != NULL) {
+            snprintf(s.anim[A_SLEEP], sizeof(s.anim[A_SLEEP]), "%s", kSleep.name);
+            s.animFrames[A_SLEEP] = 0;
+        }
         printf("[kersti] follows Mario in %s (a/%s; anims %s; scale %.3f)\n", gp->currentMapName, s.as, sAnimList,
                s.scale);
         fflush(stdout);
@@ -1082,6 +1100,9 @@ void portSsKerstiFrame(void) {
         }
         target.x = mario->position.x + s.side * (back + s.g);
         target.y = mario->position.y + up + 1.5f * sinf((float)s.frame * 0.06f); /* (her hover) */
+        if (portSleepMarioDeep() && !s.talking && s.tattle == 0 && s.anim[A_SLEEP][0] != '\0') {
+            target.y -= 6.0f; /* (asleep: settled a little lower at his shoulder) */
+        }
         target.z = mario->position.z + 10.0f; /* (a little toward the camera) */
     }
     if (!s.placed) {
@@ -1137,9 +1158,15 @@ void portSsKerstiFrame(void) {
                 s.face = fx > 0.0f ? 1.0f : -1.0f;
             }
         }
-        /* her animations: a one-off plays out; talking; flying; still, now and then her idle */
+        /* her animations: a one-off plays out; talking; flying; still, now and then her idle; asleep with Mario */
         if (s.oneShot > 0) {
             s.oneShot--;
+        } else if (!s.talking && s.tattle == 0 && s.anim[A_SLEEP][0] != '\0' && portSleepMarioDeep() &&
+                   sqrtf(step.x * step.x + step.z * step.z) <= 0.3f) {
+            s.still = 0;
+            play(A_SLEEP, A_STILL, 0);
+            portSleepSaid("Kersti", 0, s.anim[A_SLEEP]);
+            portSleepFaceArm(animPoseGetAnimPosePtr(s.pose - 1), PORT_SLEEP_FACE_KERSTI); /* (her arcs turned over) */
         } else if (s.talking || (s.tattle > 0 && fabsf(v.x) + fabsf(v.z) < 14.0f)) {
             play(A_TALK, A_STILL, 0);
         } else if (sqrtf(step.x * step.x + step.z * step.z) > 0.3f) {

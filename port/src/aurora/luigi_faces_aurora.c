@@ -10,6 +10,7 @@
  *
  * Also the built-in art: port/assets/luigi/art's recipes and PNGs, built into
  * the executable by CMakeLists.txt (generated/luigi_art.c). */
+#include "port/rando_pool.h"
 #include "port/badge_builder.h"
 #include "port/art_recipe.h"
 #include "port/cosmetics.h"
@@ -29,11 +30,15 @@
 #include "port/pm64_spirits.h"
 #include "port/ss_things.h"
 #include "port/nostalgic.h"
+#include "port/gold_bump.h"
+#include "port/star_finder.h"
 #include "port/spm.h"
 #include "port/toggles.h"
 #include "port/ap_native.h"
 #include "port/remake_icons.h" /* portRemakeIconPickTex */
+#include "port/statesync.h" /* portStateSyncHeroPlayAs */
 #include "port/superluigi.h"
+#include "port/versus.h" /* portVersusOn */
 #include "port/members.h" /* portIconOwnFaceGame: a named partner's own face */
 #include <stdio.h>
 #include <stdlib.h>
@@ -239,6 +244,24 @@ int portFunCoolTexture(void* out) {
     return 1;
 }
 
+/* whose face the hero's HP face is with none forced: online, on a guest's screen, the host's pick, as the hero is
+ * drawn there (the bar had the guest's own pick by the host's Peach's HP); else the pick the text names. In a shared
+ * battle every game already has the world's pick (statesync_battle_pc.c). */
+static int hpFacePick(void) {
+    static int sSaid = -1;
+    const int pick = portVersusOn() ? -1 : portStateSyncHeroPlayAs();
+    if (pick != sSaid) {
+        sSaid = pick;
+        if (pick >= 0) {
+            printf("[faces] the hero's HP face: %s (the host's pick; this game's own %s)\n",
+                   pick == PORT_PLAY_AS_MARIO ? "Mario" : portPick(pick) != NULL ? portPick(pick)->name : "?",
+                   portPlayAsName());
+            fflush(stdout);
+        }
+    }
+    return pick >= 0 ? pick : portPlayAsText();
+}
+
 static int iconTexOverride(unsigned int iconId, void* out) {
     size_t k;
     if (portPadIconTex(iconId, out)) {
@@ -287,6 +310,16 @@ static int iconTexOverride(unsigned int iconId, void* out) {
             pm64 = portNostalgicIcon(iconId, GXGetTexObjData((GXTexObj*)out), (int)GXGetTexObjFmt((GXTexObj*)out),
                                      GXGetTexObjWidth((GXTexObj*)out), GXGetTexObjHeight((GXTexObj*)out), &w, &h);
         }
+        if (pm64 == NULL) {
+            /* (Star Finder: Heart Finder's picture, the frame's own texture, in a Star Piece's gold: star_finder.h) */
+            pm64 = portStarFinderIcon(iconId, GXGetTexObjData((GXTexObj*)out), (int)GXGetTexObjFmt((GXTexObj*)out),
+                                      GXGetTexObjWidth((GXTexObj*)out), GXGetTexObjHeight((GXTexObj*)out), &w, &h);
+        }
+        if (pm64 == NULL) {
+            /* (the golden Whacka Bump: the linked remake's picture, or the disc's in gold: gold_bump.h) */
+            pm64 = portGoldBumpIcon(iconId, GXGetTexObjData((GXTexObj*)out), (int)GXGetTexObjFmt((GXTexObj*)out),
+                                    GXGetTexObjWidth((GXTexObj*)out), GXGetTexObjHeight((GXTexObj*)out), &w, &h);
+        }
         if (pm64 != NULL) {
             GXInitTexObj((GXTexObj*)out, (void*)pm64, (u16)w, (u16)h, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
             GXInitTexObjLOD((GXTexObj*)out, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
@@ -330,7 +363,9 @@ static int iconTexOverride(unsigned int iconId, void* out) {
     /* (forced: a versus battle's Luigi side; otherwise whoever the text names,
      * portPlayAsText: Mario in versus and with Brothers mode on) */
     /* (a forced pick: a versus side, or another player's seat online, player_menu_pc.c) */
-    const int chr = sFaceForce >= 0 && sFaceForce < portPickCount() ? sFaceForce : portPlayAsText();
+    const int chr = sFaceForce >= 0 && sFaceForce < portPickCount() ? sFaceForce
+                    : iconId == kFaceIcons[0]                       ? hpFacePick()
+                                                                    : portPlayAsText();
     if (chr == PORT_PLAY_AS_MARIO) {
         return 0;
     }
@@ -437,6 +472,21 @@ int portIconTexOverride(unsigned int iconId, void* out) {
     static unsigned char seen[0x1000 / 8];
     const void* before = on > 0 ? GXGetTexObjData((const GXTexObj*)out) : NULL;
     int r;
+    if (portRandoPoolIconItem(iconId) != 0) {
+        /* a partner as the randomizer's item (port/rando_pool.h): their own face in their place's icon; the game
+           they are from not linked, the Mystery's own picture */
+        const int sl = sForcedFriend, pixl = portSpmPixlIconForced(), pm64 = portPm64IconFaced();
+        const int m = portRandoPoolMember(portRandoPoolIconItem(iconId));
+        const unsigned game = portRandoPoolIconBin(iconId);
+        sForcedFriend = portMemberLuigi(m) > 0 ? portMemberLuigi(m) : -1;
+        portSpmPixlIconForce(portMemberPixl(m) > 0 ? portMemberPixl(m) : -1);
+        portPm64IconFace(portMemberPm64(m) > 0 ? portMemberPm64(m) : -1);
+        r = portIconTexOverride(game, out);
+        sForcedFriend = sl;
+        portSpmPixlIconForce(pixl);
+        portPm64IconFace(pm64);
+        return r;
+    }
     if (portIconOwnFaceGame(iconId) != iconId) {
         /* a named partner's own face (port/members.h PORT_ICON_OWN_FACE_BASE): the game icon's picture with every
            worn look's override off (Luigi's partners, the Pixls, Paper Mario 64's), whoever is worn in her place;

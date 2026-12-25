@@ -258,6 +258,8 @@ static Inst* instrument(int bank, int patch, const u8** press, const u8** releas
 /* the INIT's banks and the SEF; 1 when they're there and held (romReady publishes them). The game thread,
  * outside the lock: the first call reads the whole segment from disk (several MB), and the audio thread
  * doesn't look at sRom until ready is 1 */
+static const char* sWhyNot = ""; /* why romLoad gave 0 */
+
 static int romLoad(void) {
     size_t size;
     const u8* init;
@@ -266,10 +268,12 @@ static int romLoad(void) {
     sRom.ready = -1;
     if ((sRom.sbn = portPm64Segment(PM64_SEG_AUDIO, &size)) == NULL || size < 0x40) {
         sRom.sbn = NULL;
+        sWhyNot = "the cache's sound part couldn't be read";
         return 0;
     }
     sRom.sbnSize = size;
     if ((io = rd32(sRom.sbn + 0x24)) == 0 || !inRange(sRom.sbn + io, 0x20)) {
+        sWhyNot = "no table of the sound banks in it";
         return 0;
     }
     init = sRom.sbn + io;
@@ -295,9 +299,11 @@ static int romLoad(void) {
     if (!inRange(init + extra, 2) || (sRom.sef = sbnFile(rd16(init + extra), 0x20, &sRom.sefSize)) == NULL ||
         sRom.sefSize < 0x22 || memcmp(sRom.sef, "SEF ", 4) != 0) {
         sRom.sef = NULL;
+        sWhyNot = "no sound effects in it";
         return 0;
     }
     /* (the segment stays while we read it, an unlink or not) */
+    sWhyNot = "too many of its songs are open";
     return portPm64AudioHold(sRom.sbn, 1);
 }
 
@@ -567,6 +573,7 @@ typedef struct Player {
     int owner;  /* the game's effect slot, or -1 */
     unsigned serial;
     int orphan; /* audio frames since its slot ended (0: still live) */
+    int asked;  /* portPm64SfxStopName stopped it (a loop ended by its move) */
     int cap;    /* how many it may go on for then */
     int fixedVol; /* without a slot: its volume */
     Inst* inst;
@@ -926,6 +933,8 @@ static void updateBasic(Player* p) {
     }
 }
 
+static int isLoopSound(u16 id);
+
 /* starts script at on player p */
 static void playerStart(Player* p, const u8* at, u16 soundId, int priority, int owner) {
     if (p->v.owned) {
@@ -935,6 +944,9 @@ static void playerStart(Player* p, const u8* at, u16 soundId, int priority, int 
     p->owner = owner;
     p->serial = owner >= 0 ? sSlot[owner].serial : 0;
     p->cap = owner >= 0 && sSlot[owner].maxFrames > 0 ? sSlot[owner].maxFrames : 2 * RATE / FRAME;
+    if (owner < 0 && isLoopSound(soundId)) {
+        p->cap = 20 * RATE / FRAME; /* (a loop played on its own plays until its move stops it: portPm64SfxStopName) */
+    }
     p->fixedVol = 100;
     p->soundId = soundId;
     p->priority = priority;
@@ -1159,6 +1171,9 @@ static void synthFrame(float* mix) {
     }
 }
 
+static int sLoopLog; /* $TTYD_PM64_SFX_LOG=1: the loops' ends are logged too */
+static int sLoopLogSet;
+
 /* one audio frame into mix (FRAME stereo floats, added) */
 static void audioFrame(float* mix) {
     int i;
@@ -1178,6 +1193,20 @@ static void audioFrame(float* mix) {
                     p->v.flags |= 0x10; /* released: its envelope's release */
                 }
                 p->pos = NULL;
+                if (sLoopLog && !p->asked && isLoopSound(p->soundId)) {
+                    /* (a loop its move never stopped: only its cap ended it) */
+                    printf("[pm64sfx] loop 0x%04X outlasted its move, ended by its cap (%s)\n", p->soundId,
+                           p->owner < 0 ? "no slot" : "slot ended");
+                    fflush(stdout);
+                }
+            }
+            if (p->orphan > p->cap + RATE / FRAME && p->pos == NULL && p->v.owned) {
+                /* released a second ago and still sounding (a looped sample whose release never ended): cut it */
+                voiceReset(&p->v);
+                if (sLoopLog) {
+                    printf("[pm64sfx] cut 0x%04X still sounding after its release\n", p->soundId);
+                    fflush(stdout);
+                }
             }
         }
     }
@@ -1189,6 +1218,7 @@ static void audioFrame(float* mix) {
 static int* sSetting;
 static int* sGeneral;
 static int* sJump;
+static int* sHammer;
 static int* sSfxVolume;
 static int* sSfxMute;
 
@@ -1197,6 +1227,9 @@ static void declareSettings(void) {
         sSetting = portSettingsDeclare("pm64_sfx", 1, 0, 1);
         sGeneral = portSettingsDeclare("pm64_sfx_general", 0, 0, 1);
         sJump = portSettingsDeclare("pm64_sfx_jump", 2, 0, 2); /* (2: as "pm64_sfx_general") */
+        /* (3, its default: as "pm64_sfx_jump", which was the jump's and the hammer's both before 0.7.1, so a
+         * settings.txt saved then plays as it did) */
+        sHammer = portSettingsDeclare("pm64_sfx_hammer", 3, 0, 3);
         sSfxMute = portSettingsDeclare("sfx_mute", 0, 0, 1); /* (for the mixer, here on the game thread) */
         sSfxVolume = portSettingsDeclare("sfx_volume", 100, 0, 100);
     }
@@ -1212,12 +1245,31 @@ int portPm64SfxGeneralActive(void) {
     return sGeneral != NULL && *sGeneral != 0 && portPm64Linked() != PM64_NONE;
 }
 
+/* a jump or hammer setting's 0 off, 1 on, 2 as "pm64_sfx_general" */
+static int followsGeneral(int v) {
+    return v == 2 ? sGeneral != NULL && *sGeneral != 0 : v != 0;
+}
+
 int portPm64SfxJumpActive(void) {
     declareSettings();
     if (sJump == NULL || portPm64Linked() == PM64_NONE) {
         return 0;
     }
-    return *sJump == 2 ? sGeneral != NULL && *sGeneral != 0 : *sJump != 0;
+    return followsGeneral(*sJump);
+}
+
+int portPm64SfxHammerActive(void) {
+    declareSettings();
+    if (sHammer == NULL || sJump == NULL || portPm64Linked() == PM64_NONE) {
+        return 0;
+    }
+    return followsGeneral(*sHammer == 3 ? *sJump : *sHammer);
+}
+
+static int romReady(void);
+
+int portPm64SfxReady(void) {
+    return portPm64Linked() != PM64_NONE && romReady();
 }
 
 /* the game thread: every player stopped and the ROM's audio let go (the lock held only to take it away from
@@ -1254,12 +1306,50 @@ static int romReady(void) {
     if (sRom.ready != 0 && sRom.generation != portPm64Generation()) {
         romDrop();
     }
-    if (sRom.ready == 0 && romLoad()) {
-        LOCK();
-        sRom.ready = 1; /* (published: the audio thread mixes from here on) */
-        UNLOCK();
+    if (sRom.ready == 0) {
+        const int ok = romLoad();
+        if (ok) {
+            LOCK();
+            sRom.ready = 1; /* (published: the audio thread mixes from here on) */
+            UNLOCK();
+        }
+        if (portPm64Linked() != PM64_NONE) { /* (in every log: which sounds a player hears) */
+            printf("[pm64] sounds (%s): %s\n", portPm64VersionName(portPm64Linked()), ok ? "read" : sWhyNot);
+            fflush(stdout);
+        }
     }
     return sRom.ready > 0;
+}
+
+int portPm64SfxFailed(void) {
+    return sRom.ready < 0 && sRom.generation == portPm64Generation() && portPm64Linked() != PM64_NONE;
+}
+
+const char* portPm64SfxState(void) {
+    return portPm64SfxReady() ? "read" : portPm64Linked() != PM64_NONE ? sWhyNot : "";
+}
+
+/* (trySound's lookup, nothing started) */
+int portPm64SfxHas(const char* name) {
+    const unsigned id = portPm64SfxId(name);
+    const u8* entry;
+    u32 index, section, table;
+    if (id == 0 || !portPm64SfxReady()) {
+        return 0;
+    }
+    if (id & 0x2000) {
+        index = (id - 1) & 0x1FF;
+        table = rd16(sRom.sef + 0x20);
+        entry = sRom.sef + table + index * 4;
+        return sRom.sef[0x0E] == 1 && table != 0 && index < 0x140 && inSef(entry, 4) && rd16(entry) != 0;
+    }
+    index = (id - 1) & 0xFF;
+    section = index >= 0xC0 ? (((id & 0x3FF) - 1) >> 8) + 4 : (id >> 8) & 3;
+    if (section >= 8 || (table = rd16(sRom.sef + 0x10 + section * 2)) == 0) {
+        return 0;
+    }
+    entry = sRom.sef + table + (index >= 0xC0 ? index - 0xC0 : index) * 4;
+    return inSef(entry, 4) && rd16(entry) != 0;
 }
 
 /* ---- the table: the game's sounds that become PM64's ---- */
@@ -1270,7 +1360,8 @@ enum {
     W_ACT,   /* anyone's name: partner arg is the battle's acting unit (in the field: out) */
     W_ENEMY, /* an enemy's name: a PM64 enemy whose host is unit type arg is in the battle */
     W_GEN,   /* anyone's general action (coin, heart, item, menu): with "pm64_sfx_general" on */
-    W_JUMP,  /* Mario's jump and hammer: with "pm64_sfx_jump" on (2, the default: as "pm64_sfx_general") */
+    W_JUMP,  /* Mario's jump: with "pm64_sfx_jump" on (2, the default: as "pm64_sfx_general") */
+    W_HAMMER, /* Mario's hammer: with "pm64_sfx_hammer" on (3, the default: as "pm64_sfx_jump") */
 };
 
 enum { GOOMBARIO = 1, KOOPER, BOMBETTE, PARAKARRY, WATT, SUSHIE, LAKILESTER, BOW };
@@ -1546,8 +1637,9 @@ static const SfxMap kMap[] = {
     {"SFX_ENM_KILLER_ATTACK1", W_ENEMY, UNIT_BULLET_BILL, S_BULLET_BILL_FIRE, 0},
     {"SFX_BTL_ENEMY_DIE1_2", W_ENEMY, UNIT_BULLET_BILL, S_BULLET_BILL_EXPLODE_A, 0},
 
-    /* general actions, last, so a partner's or enemy's own entry above wins: Mario's jump and hammer
-     * ("pm64_sfx_jump", which follows "pm64_sfx_general" until set), then the pick-ups and the menus
+    /* general actions, last, so a partner's or enemy's own entry above wins: Mario's jump ("pm64_sfx_jump",
+     * which follows "pm64_sfx_general" until set) and hammer ("pm64_sfx_hammer", which follows the jump's until
+     * set), then the pick-ups and the menus
      * ("pm64_sfx_general", off by default). */
     {"SFX_MARIO_JUMP1", W_JUMP, 0, PM64_SOUND_QUICK_PLAYER_JUMP, 0},
     {"SFX_MARIO_BATTLE_JUMP1", W_JUMP, 0, PM64_SOUND_QUICK_PLAYER_JUMP, 0},
@@ -1559,21 +1651,21 @@ static const SfxMap kMap[] = {
     {"SFX_BTL_JUMP_CONTINUE6", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_6, 0},
     {"SFX_BTL_JUMP_CONTINUE7", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_7, 0},
     {"SFX_BTL_JUMP_CONTINUE8", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_8, 0},
-    {"SFX_MARIO_HAMMER_HOLD1", W_JUMP, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_HOLD2", W_JUMP, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_HOLD3", W_JUMP, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_FURU1", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_1, 0},
-    {"SFX_MARIO_HAMMER_FURU2", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_2, 0},
-    {"SFX_MARIO_HAMMER_FURU3", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_3, 0},
-    {"SFX_MARIO_HAMMER_SWING1", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_1, 0},
-    {"SFX_MARIO_HAMMER_SWING2", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_2, 0},
-    {"SFX_MARIO_HAMMER_SWING3", W_JUMP, 0, PM64_SOUND_HAMMER_SWING_3, 0},
-    {"SFX_MARIO_HAMMER_DON1", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
-    {"SFX_MARIO_HAMMER_DON2", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
-    {"SFX_MARIO_HAMMER_DON3", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND1", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND2", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND3", W_JUMP, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
+    {"SFX_MARIO_HAMMER_HOLD1", W_HAMMER, 0, PM64_SOUND_HAMMER_WINDUP, 0},
+    {"SFX_MARIO_HAMMER_HOLD2", W_HAMMER, 0, PM64_SOUND_HAMMER_WINDUP, 0},
+    {"SFX_MARIO_HAMMER_HOLD3", W_HAMMER, 0, PM64_SOUND_HAMMER_WINDUP, 0},
+    {"SFX_MARIO_HAMMER_FURU1", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_1, 0},
+    {"SFX_MARIO_HAMMER_FURU2", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_2, 0},
+    {"SFX_MARIO_HAMMER_FURU3", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_3, 0},
+    {"SFX_MARIO_HAMMER_SWING1", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_1, 0},
+    {"SFX_MARIO_HAMMER_SWING2", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_2, 0},
+    {"SFX_MARIO_HAMMER_SWING3", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_3, 0},
+    {"SFX_MARIO_HAMMER_DON1", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
+    {"SFX_MARIO_HAMMER_DON2", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
+    {"SFX_MARIO_HAMMER_DON3", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND1", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND2", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND3", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
     {"SFX_COIN_GET1", W_GEN, 0, PM64_SOUND_COIN_PICKUP, 0},
     {"SFX_COIN_LEAPED1", W_GEN, 0, PM64_SOUND_COIN_BOUNCE, 0},
     {"SFX_HEART_GET1", W_GEN, 0, PM64_SOUND_HEART_PICKUP, 0},
@@ -1652,7 +1744,7 @@ static int enemyIn(int host) {
 static int pick(const char* name, int forPartner) {
     int i, out = -1, act = -1;
     int partners = forPartner >= 0 || portPm64SfxActive(), general = forPartner >= 0 || portPm64SfxGeneralActive();
-    int jump = forPartner >= 0 || portPm64SfxJumpActive();
+    int jump = forPartner >= 0 || portPm64SfxJumpActive(), hammer = forPartner >= 0 || portPm64SfxHammerActive();
     if (name == NULL || strncmp(name, "SFX_", 4) != 0) {
         return -1;
     }
@@ -1660,12 +1752,16 @@ static int pick(const char* name, int forPartner) {
         const SfxMap* m = &kMap[i];
         int yes = 0;
         if (strcmp(m->name, name) != 0 ||
-            !(m->who == W_GEN ? general : m->who == W_JUMP ? jump : partners)) {
+            !(m->who == W_GEN      ? general
+              : m->who == W_JUMP   ? jump
+              : m->who == W_HAMMER ? hammer
+                                   : partners)) {
             continue;
         }
         switch (m->who) {
         case W_GEN:
         case W_JUMP:
+        case W_HAMMER:
             yes = 1;
             break;
         case W_OWN:
@@ -1765,6 +1861,8 @@ const char* portPm64SfxName(unsigned id) {
  * next name looked up (a packed numeric id keeps it: evt_npc.c looks the name up, then plays the number). */
 static int sNamedIndex = -1;
 static u16 sNamedSound;
+static int sOwnNext;   /* portPm64SfxOwnNext: the next name looked up plays its PM64 sound whatever "pm64_sfx" is */
+static int sNamedOwn;  /* ...and that name's */
 
 const char* portPm64SfxSplit(const char* name, unsigned* pm64) {
     const char* bar;
@@ -1779,6 +1877,12 @@ const char* portPm64SfxSplit(const char* name, unsigned* pm64) {
 void portPm64SfxNamed(int index, unsigned pm64) {
     sNamedIndex = pm64 != 0 ? index : -1;
     sNamedSound = (u16)pm64;
+    sNamedOwn = sOwnNext;
+    sOwnNext = 0;
+}
+
+void portPm64SfxOwnNext(void) {
+    sOwnNext = 1;
 }
 
 static int sLog = -1;
@@ -1789,13 +1893,14 @@ void portPm64SfxArm(int slot, unsigned serial, const char* name, int index) {
     if (slot < 0 || slot >= SLOTS || portPm64Linked() == PM64_NONE) {
         return;
     }
-    if (index >= 0 && index == sNamedIndex && portPm64SfxActive()) { /* a writer's "SOUND_X|SFX_Y" */
+    if (index >= 0 && index == sNamedIndex && (sNamedOwn || portPm64SfxActive())) { /* a writer's "SOUND_X|SFX_Y" */
         sound = sNamedSound;
     } else if ((i = pick(name, -1)) >= 0) {
         sound = kMap[i].sound;
         cap = kMap[i].cap;
     }
     sNamedIndex = -1;
+    sNamedOwn = 0;
     ready = sound != 0 && romReady(); /* (before the lock: it may read the segment from disk) */
     LOCK();
     sSlot[slot].serial = serial;
@@ -1976,8 +2081,83 @@ static void dumpSounds(void) {
     memcpy(sPlayer, sSave, sizeof(sPlayer));
 }
 
+/* a sound whose decomp name says it loops (BOWSER_FIRE_BREATH_LOOP, HEAVY_WIND_LOOP): played without a game slot, it
+ * has nothing to stop it but its cap */
+static int isLoopSound(u16 id) {
+    int i;
+    for (i = 0; i < NAMES; i++) {
+        if (kNames[i].id == id && strstr(kNames[i].name, "LOOP") != NULL) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Stops name's PM64 sound that was started with portPm64SfxPlayName (no game slot): it is let go at its next audio
+ * frame (its release plays; cut a second later if it still sounds). The loop a move started, stopped as it ends. */
+void portPm64SfxStopName(const char* name) {
+    const unsigned id = portPm64SfxId(name);
+    int i;
+    if (id == 0 || sRom.ready <= 0) {
+        return;
+    }
+    LOCK();
+    for (i = 0; i < PLAYERS; i++) {
+        Player* p = &sPlayer[i];
+        if (p->owner < 0 && p->soundId == (u16)id && (p->pos != NULL || p->v.owned)) {
+            p->orphan = p->cap; /* (its next audio frame lets it go) */
+            p->asked = 1;
+            if (sLoopLog) {
+                printf("[pm64sfx] stop 0x%04X (asked)\n", p->soundId);
+                fflush(stdout);
+            }
+        }
+    }
+    UNLOCK();
+}
+
+/* A battle is over: every looping PM64 sound the port started without a game slot (a boss move's breath or wind)
+ * and every looping one on a slot stops now, whatever its move did or did not stop (a breath that went on sounding
+ * through the rest of the battle). One-shots (a boss's death sound) finish as they are. */
+void portPm64SfxBattleEnd(void) {
+    int i, n = 0;
+    if (!sLoopLogSet) {
+        const char* e = getenv("TTYD_PM64_SFX_LOG");
+        sLoopLog = e != NULL && e[0] == '1';
+        sLoopLogSet = 1;
+    }
+    if (sRom.ready <= 0) {
+        return;
+    }
+    LOCK();
+    for (i = 0; i < PLAYERS; i++) {
+        Player* p = &sPlayer[i];
+        if ((p->pos != NULL || p->v.owned) && ((p->owner < 0 && isLoopSound(p->soundId)) || (p->soundId & 0x2000) != 0)) {
+            if (sLoopLog) {
+                printf("[pm64sfx] battle over: stopped 0x%04X (%s)\n", p->soundId, p->owner < 0 ? "no slot" : "loop");
+            }
+            n++;
+            p->pos = NULL;
+            p->owner = -1;
+            if (p->v.owned) {
+                voiceReset(&p->v);
+            }
+        }
+    }
+    UNLOCK();
+    if (sLoopLog) {
+        printf("[pm64sfx] battle over: %d sounds stopped\n", n);
+        fflush(stdout);
+    }
+}
+
 void portPm64SfxFrame(void) {
     int i;
+    if (!sLoopLogSet) {
+        const char* e = getenv("TTYD_PM64_SFX_LOG");
+        sLoopLog = e != NULL && e[0] == '1';
+        sLoopLogSet = 1;
+    }
     if (portPm64Linked() != PM64_NONE && getenv("TTYD_PM64_SFX_DUMP") != NULL && romReady()) {
         LOCK();
         dumpSounds();

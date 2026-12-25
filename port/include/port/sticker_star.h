@@ -33,7 +33,7 @@
  *                                  loop points in the file. Names: STRM_BGM_* / SEQ_BGM_* music, *_PINCH a fight's
  *                                  low-HP version, STRM_BGM_M_ART_* / STRM_BTL_M_ART_* the Things' cues.
  *   sound/554G_sound.bcsar         the sound effects (not read yet).
- *   messages/<lang>/<x>.msbt       the text (MSBT): US_English, US_French, US_Spanish on a US release.
+ *   messages/<lang>/<x>.msbt       the text (MSBT): US_English, #h9f79b5798432b202, #hbcfe8a9fadc2927a on a US release.
  *   Data/kdm_<x>.bin, Script/..    the game's own data tables and scripts (KSMR / KDMR; not read).
  *
  * Threads: everything here may be called from any thread unless it says "main thread" (the reads are locked). */
@@ -131,6 +131,8 @@ typedef struct PortSsModelOptions {
     int noAnimTex;     /* 1: texture-coordinate animations left out */
     const char* hide;  /* comma-separated material names whose meshes are left out (a layer the linked game blends
                           by a shader of its own); NULL or "": none */
+    const struct SsMadeAnim* made; /* animations made from its own (port/ss_model_make.h), after them; NULL none */
+    int madeCount;
 } PortSsModelOptions;
 
 /* The model at path (a .bcrez path, or its bare name: portSsFind) made and handed to the game, once a run for each
@@ -162,6 +164,9 @@ int portSsModelBounds(const char* path, float bbox[6]);
 int portSsModelPoseBounds(const char* path, const char* anim, float bbox[6]);
 /* The same at a frame of the animation (Sticker Star frames from its start) */
 int portSsModelPoseBoundsAt(const char* path, const char* anim, float frame, float bbox[6]);
+/* The most it reaches over its animations (anims: comma-separated names, NULL or "": all), each posed every step
+ * frames: the bounds of all of them (as above) and the poses read; 0 none, -1 not a model. Opens the model once. */
+int portSsModelReach(const char* path, const char* anims, float step, float bbox[6]);
 int portSsModelBones(const char* path, char* names, int max, int nameSize);
 
 /* ---- Its textures ---- */
