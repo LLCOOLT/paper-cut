@@ -6,13 +6,16 @@
 #include "port/remake_icons.h"
 #include "port/remake_layout.h"
 #include "port/widescreen.h"
+#include "port/toggles.h" /* portDrawnCount: undrawn frames aren't a break */
 #include "driver/camdrv.h"
 #include "manager/fontmgr.h"
 #include "mario/mariost.h"
 
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define L_PLACE "ui/cmn/#ha2253476d9702b51.bfres.zst"
 #define K (480.0f / 1080.0f)
@@ -41,7 +44,7 @@ static int sLayState; /* 0 not read, 1 ready, -1 none */
 
 /* each banner's own motion: the retrace it came in (or began to go) on, and whether it is going */
 typedef struct {
-    u32 start, last;
+    u32 start, last, lastDrawn;
     int going, lastAlpha, shown;
 } PlaceShow;
 static PlaceShow sShow[2];
@@ -95,9 +98,10 @@ static int wdwReady(void) {
 
 static int placeLayout(void) {
     if (sLayState == 0) {
+        const int pending = portRemakeLayoutNamesPending(); /* (read again once the names are known) */
         const PortRemakeLayout* l = portRemakeLayout(L_PLACE);
         f32 wx = 0, wy = 0, tx = 0, ty = 0, a0 = 0, a1 = 0, b0 = 0, b1 = 0, c0 = 0, c1 = 0, d0 = 0, d1 = 0;
-        sLayState = -1;
+        sLayState = pending ? 0 : -1;
         if (l != NULL && portRemakeLayoutBone(l, "#ha2253476d9702b51", &sLay.x, &sLay.y) &&
             portRemakeLayoutBone(l, "#h8c0206ad7b34c39f", &wx, &wy) && portRemakeLayoutBox(l, "#h8c0206ad7b34c39f", &a0, &b0, &a1, &b1) &&
             portRemakeLayoutBone(l, "#h4d9be7cada9369c3", &tx, &ty) && portRemakeLayoutBox(l, "#h4d9be7cada9369c3", &c0, &d0, &c1, &d1)) {
@@ -144,7 +148,7 @@ static f32 placeOpacity(const char* anim, f32 frame) {
     return o < 0.0f ? 0.0f : o > 1.0f ? 1.0f : o;
 }
 
-static void wdwState(u8 alpha) {
+static void wdwState(GXTexObj* tex, u8 alpha) {
     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     GXSetZCompLoc(GX_TRUE);
     GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
@@ -153,7 +157,7 @@ static void wdwState(u8 alpha) {
     GXSetNumChans(0);
     GXSetNumTexGens(1);
     GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GXLoadTexObj(&sObj, GX_TEXMAP0);
+    GXLoadTexObj(tex, GX_TEXMAP0);
     GXSetNumTevStages(1);
     GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
     GXSetTevKColor(GX_KCOLOR0, (GXColor){0xFF, 0xFF, 0xFF, alpha});
@@ -190,7 +194,7 @@ int portRemakeTelopDisp(int slot, const char* msg, int alpha, float rect[4]) {
     s = &sShow[slot];
     now = (u32)gp->retraceCount;
     /* a new banner: not drawn for a few frames (each starts coming in); going once the game's alpha falls */
-    if (!s->shown || now - s->last > 3u) {
+    if (!s->shown || portDrawnLapsed(now, s->last, s->lastDrawn, 3u)) {
         s->start = now;
         s->going = 0;
         s->lastAlpha = alpha;
@@ -200,6 +204,7 @@ int portRemakeTelopDisp(int slot, const char* msg, int alpha, float rect[4]) {
     }
     s->shown = 1;
     s->last = now;
+    s->lastDrawn = portDrawnCount();
     s->lastAlpha = alpha;
     frame = (f32)(now - s->start);
     if (!s->going) {
@@ -231,7 +236,7 @@ int portRemakeTelopDisp(int slot, const char* msg, int alpha, float rect[4]) {
     h = sLay.wh * sy * K;
     a = (u8)(op * 255.0f + 0.5f);
 
-    wdwState(a);
+    wdwState(&sObj, a);
     GXBegin(GX_QUADS, GX_VTXFMT0, 4);
     GXPosition3f32(cx - w / 2.0f, cy + h / 2.0f, 0.0f);
     GXTexCoord2f32(0.0f, 0.0f);
@@ -261,6 +266,163 @@ int portRemakeTelopDisp(int slot, const char* msg, int alpha, float rect[4]) {
     FontDrawStart();
     FontDrawEdge(); /* (white letters with the font's dark edge, read on the paper as the remake's are) */
     FontDrawColor((GXColor){0xFF, 0xFF, 0xFF, a});
+    PSMTXTrans(m, cx - scale * (f32)width / 2.0f, cy + scale * 12.0f, 0.0f);
+    PSMTXScale(ms, scale, scale, 1.0f);
+    PSMTXConcat(m, ms, m);
+    FontDrawStringMtx(m, msg);
+    FontDrawEdgeOff();
+    return 1;
+}
+
+/* ---- the small place sign (portRemakeSignDisp) ------------------------------------------------------------------ */
+
+#define L_SIGN "ui/cmn/#h2f78571e3469f9f8.bfres.zst"
+/* (the sheet's bone, at the layout's lower right: its picture is named apart, place_names.cpp) */
+#define SIGN_ROOT "#hc1a4e2a7a8e20d58"
+#define SIGN_TEXT "#h4d9be7cada9369c3"
+#define SIGN_MATERIAL "#hc8c56ad8e65e840c"
+#define SIGN_TEXT_MATERIAL "#h3cb7228af2d1d4bf"
+
+static PlaceLayout sSignLay;
+static f32 sSignTextAt; /* the text's bone from the sheet's, at rest (its slide goes by it) */
+static int sSignLayState; /* 0 not read, 1 ready, -1 none */
+static u8* sSignTex;
+static GXTexObj sSignObj;
+static int sSignTexState;
+
+static int signLayout(void) {
+    if (sSignLayState == 0) {
+        const int pending = portRemakeLayoutNamesPending();
+        const PortRemakeLayout* l = portRemakeLayout(L_SIGN);
+        f32 wx = 0, wy = 0, tx = 0, ty = 0, a0 = 0, a1 = 0, b0 = 0, b1 = 0, c0 = 0, c1 = 0, d0 = 0, d1 = 0;
+        sSignLayState = pending ? 0 : -1;
+        if (l != NULL && portRemakeLayoutBone(l, SIGN_ROOT, &sSignLay.x, &sSignLay.y) &&
+            portRemakeLayoutBone(l, SIGN_ROOT, &wx, &wy) && portRemakeLayoutBox(l, SIGN_ROOT, &a0, &b0, &a1, &b1) &&
+            portRemakeLayoutBone(l, SIGN_TEXT, &tx, &ty) && portRemakeLayoutBox(l, SIGN_TEXT, &c0, &d0, &c1, &d1)) {
+            sSignLay.wx = wx + (a0 + a1) / 2.0f - sSignLay.x;
+            sSignLay.wy = wy + (b0 + b1) / 2.0f - sSignLay.y;
+            sSignLay.ww = a1 - a0;
+            sSignLay.wh = b1 - b0;
+            sSignLay.tx = tx + (c0 + c1) / 2.0f - sSignLay.x;
+            sSignLay.ty = ty + (d0 + d1) / 2.0f - sSignLay.y;
+            sSignTextAt = tx - sSignLay.x;
+            sSignLay.tw = c1 - c0;
+            sSignLay.th = d1 - d0;
+            sSignLay.inFrames = portRemakeLayoutAnimFrames(l, "#h225549b50989477e");
+            sSignLay.outFrames = portRemakeLayoutAnimFrames(l, "#hce8be49f2a2c70bf");
+            sSignLayState = sSignLay.ww > 0.0f && sSignLay.wh > 0.0f && sSignLay.tw > 0.0f ? 1 : -1;
+            if (sSignLayState == 1) {
+                printf("[place] sign layout: at %.0f %.0f, %.0f x %.0f, text %.0f x %.0f, in %d out %d\n", sSignLay.x,
+                       sSignLay.y, sSignLay.ww, sSignLay.wh, sSignLay.tw, sSignLay.th, sSignLay.inFrames,
+                       sSignLay.outFrames);
+                fflush(stdout);
+            }
+        }
+    }
+    return sSignLayState == 1;
+}
+
+static int signTexture(void) {
+    if (sSignTexState == 0) {
+        int w = 0, h = 0, y;
+        const unsigned char* rgba = portPlaceSignPicture(&w, &h);
+        if (rgba != NULL && w > 0 && h > 0 && w <= 2048 && h <= 512) {
+            const int tw = (w + 3) & ~3, th = (h + 3) & ~3;
+            unsigned char* padded = (unsigned char*)calloc((size_t)tw * (size_t)th, 4);
+            void* mem = malloc((size_t)tw * (size_t)th * 4 + 32);
+            sSignTexState = -1;
+            if (padded != NULL && mem != NULL) {
+                for (y = 0; y < h; y++) {
+                    memcpy(padded + (size_t)y * (size_t)tw * 4, rgba + (size_t)y * (size_t)w * 4, (size_t)w * 4);
+                }
+                sSignTex = (u8*)(((size_t)mem + 31) & ~(size_t)31); /* (kept for the run) */
+                toRgba8(padded, tw, th, sSignTex);
+                GXInitTexObj(&sSignObj, sSignTex, (u16)tw, (u16)th, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, GX_FALSE);
+                GXInitTexObjLOD(&sSignObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+                sSignTexState = 1;
+            } else {
+                free(mem);
+            }
+            free(padded);
+        }
+    }
+    return sSignTexState == 1;
+}
+
+int portRemakeSignDisp(const char* msg, int going, float age, float maxTop) {
+    const PortRemakeLayout* l;
+    const char* anim = going ? "#hce8be49f2a2c70bf" : "#h225549b50989477e";
+    f32 px, py, op = 1.0f, textOp = 1.0f, textX, side, anchor, halfW, cx, cy, w, h, scale, tw, lift, frames, top;
+    f32 diffuse[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    u16 width;
+    Mtx m, ms;
+    u8 a;
+    if (msg == NULL || gp == NULL || gcLook("TTYD_REMAKE_GC_TELOP") || !signLayout() || !signTexture()) {
+        return 0;
+    }
+    l = portRemakeLayout(L_SIGN);
+    frames = (f32)(going ? sSignLay.outFrames : sSignLay.inFrames);
+    if (age > frames) {
+        age = frames > 0.0f ? frames : 0.0f;
+    }
+    /* the sheet and the name fade by their materials; the name slides in along the sheet */
+    px = sSignLay.x;
+    py = sSignLay.y;
+    textX = sSignTextAt;
+    portRemakeLayoutAnim(l, anim, SIGN_TEXT, 7, age, &textX);
+    if (!portRemakeLayoutMatAnim(l, anim, SIGN_MATERIAL, "opacity", 0, age, &op)) {
+        op = 1.0f;
+    }
+    if (!portRemakeLayoutMatAnim(l, anim, SIGN_TEXT_MATERIAL, "opacity", 0, age, &textOp)) {
+        textOp = op;
+    }
+    op = op < 0.0f ? 0.0f : op > 1.0f ? 1.0f : op;
+    textOp = textOp < 0.0f ? 0.0f : textOp > 1.0f ? 1.0f : textOp;
+    (void)portRemakeLayoutParam(l, SIGN_MATERIAL, "diffuse", diffuse, 3);
+    halfW = 304.0f;
+    if (gPortWideHud && portWidescreenWide()) {
+        halfW = 240.0f * portWidescreenAspect();
+    }
+    /* as far in from the frame's edge it rests nearest as from the Switch's (960) */
+    side = sSignLay.x + sSignLay.wx >= 0.0f ? 1.0f : -1.0f;
+    anchor = side * (halfW - 960.0f * K);
+    cx = anchor + (px + sSignLay.wx) * K;
+    cy = (py + sSignLay.wy) * K;
+    w = sSignLay.ww * K;
+    h = sSignLay.wh * K;
+    /* under the HUD's rows (the bar may be out with it) */
+    top = (sSignLay.y + sSignLay.wy) * K + sSignLay.wh * K / 2.0f;
+    lift = top > maxTop ? maxTop - top : 0.0f;
+    cy += lift;
+    a = (u8)(op * 255.0f + 0.5f);
+
+    wdwState(&sSignObj, a);
+    GXSetTevKColor(GX_KCOLOR0, (GXColor){(u8)(diffuse[0] * 255.0f), (u8)(diffuse[1] * 255.0f),
+                                          (u8)(diffuse[2] * 255.0f), a});
+    GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K0);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_TEXC, GX_CC_KONST, GX_CC_ZERO);
+    GXBegin(GX_QUADS, GX_VTXFMT0, 4);
+    GXPosition3f32(cx - w / 2.0f, cy + h / 2.0f, 0.0f);
+    GXTexCoord2f32(0.0f, 0.0f);
+    GXPosition3f32(cx - w / 2.0f, cy - h / 2.0f, 0.0f);
+    GXTexCoord2f32(0.0f, 1.0f);
+    GXPosition3f32(cx + w / 2.0f, cy - h / 2.0f, 0.0f);
+    GXTexCoord2f32(1.0f, 1.0f);
+    GXPosition3f32(cx + w / 2.0f, cy + h / 2.0f, 0.0f);
+    GXTexCoord2f32(1.0f, 0.0f);
+    GXEnd();
+
+    width = FontGetMessageWidth(msg);
+    tw = sSignLay.tw * K;
+    scale = sSignLay.th * K * TXT_FILL / 24.0f;
+    if (width > 0 && scale * (f32)width > tw) {
+        scale = tw / (f32)width;
+    }
+    cx = anchor + (px + sSignLay.tx + textX - sSignTextAt) * K;
+    cy = (py + sSignLay.ty) * K + lift;
+    FontDrawStart();
+    FontDrawEdge();
+    FontDrawColor((GXColor){0xFF, 0xFF, 0xFF, (u8)(textOp * 255.0f + 0.5f)});
     PSMTXTrans(m, cx - scale * (f32)width / 2.0f, cy + scale * 12.0f, 0.0f);
     PSMTXScale(ms, scale, scale, 1.0f);
     PSMTXConcat(m, ms, m);

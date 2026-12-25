@@ -211,6 +211,16 @@ static void quad(f32 x0, f32 y0, f32 x1, f32 y1) {
 
 static const unsigned char kWhite[4] = {0xFF, 0xFF, 0xFF, 0xFF};
 
+/* said once a start each: which of these the remake's draws (the rows' proof; none said: the game's own) */
+static void sayDrawn(int which, const char* what) {
+    static unsigned said;
+    if (!(said & (1u << which))) {
+        said |= 1u << which;
+        printf("[remake files] %s is the remake's\n", what);
+        fflush(stdout);
+    }
+}
+
 /* ---- the layouts ---- */
 static int gcLook(const char* env) {
     const char* e = getenv(env);
@@ -255,17 +265,17 @@ static f32 sPromptFrame = 1e9f; /* frames since the words changed (the window's 
 int portRemakeFileSelectPrompt(const char* msg) {
     const PortRemakeLayout* l = portRemakeLayout(L_SLOTS);
     f32 wb[4], tb[4], cl[4], cr[4], k, ox, oy, sx, sy, tx, ty, wx = 0.0f, wy = 0.0f, f, frames;
-    if (msg == NULL || !portRemakeFileSelectOn() || !restBox(l, "Base_Wdw", wb) || !restBox(l, "#hb0b73e392a62c52c", tb) ||
+    if (msg == NULL || !portRemakeFileSelectOn() || !restBox(l, "#h82d97660bab58c53", wb) || !restBox(l, "#hb0b73e392a62c52c", tb) ||
         !picReady(P_WDW)) {
         return 0;
     }
-    /* each new prompt drops in again, as the remake's does (SaveSlot_Layout_Wdw_In) */
+    /* each new prompt drops in again, as the remake's does (#h84c78dc0374c6f6e) */
     portInterpKeep(&sPromptFrame, sizeof(sPromptFrame));
     if (strncmp(sPromptSeen, msg, sizeof(sPromptSeen) - 1) != 0) {
         snprintf(sPromptSeen, sizeof(sPromptSeen), "%s", msg);
         sPromptFrame = 0.0f;
     }
-    frames = (f32)portRemakeLayoutAnimFrames(l, "SaveSlot_Layout_Wdw_In");
+    frames = (f32)portRemakeLayoutAnimFrames(l, "#h84c78dc0374c6f6e");
     f = sPromptFrame < frames ? sPromptFrame : frames;
     sPromptFrame += 1.0f;
     /* the remake's words' box on the game's line, at the game's box's width */
@@ -274,22 +284,23 @@ int portRemakeFileSelectPrompt(const char* msg) {
     oy = PROMPT_MID_Y - 0.5f * (tb[1] + tb[3]) * k;
     /* Wdw's motion: its scale and its move from where it rests, about its own point */
     portRemakeLayoutBone(l, "Wdw", &wx, &wy);
-    sx = animAt(l, "SaveSlot_Layout_Wdw_In", "Wdw", 0, f, 1.0f);
-    sy = animAt(l, "SaveSlot_Layout_Wdw_In", "Wdw", 1, f, 1.0f);
-    tx = animAt(l, "SaveSlot_Layout_Wdw_In", "Wdw", 7, f, wx) - wx;
-    ty = animAt(l, "SaveSlot_Layout_Wdw_In", "Wdw", 8, f, wy) - wy;
+    sx = animAt(l, "#h84c78dc0374c6f6e", "Wdw", 0, f, 1.0f);
+    sy = animAt(l, "#h84c78dc0374c6f6e", "Wdw", 1, f, 1.0f);
+    tx = animAt(l, "#h84c78dc0374c6f6e", "Wdw", 7, f, wx) - wx;
+    ty = animAt(l, "#h84c78dc0374c6f6e", "Wdw", 8, f, wy) - wy;
 #define FS_X(x) (ox + (wx + ((x) - wx) * sx + tx) * k)
 #define FS_Y(y) (oy + (wy + ((y) - wy) * sy + ty) * k)
     /* the cords first (the window hangs on them), then the window */
     if (picReady(P_CORD)) {
         picState(P_CORD, kWhite);
-        if (restBox(l, "Cord_Left", cl)) {
+        if (restBox(l, "#h05df481fa16b2567", cl)) {
             quad(FS_X(cl[0]), FS_Y(cl[1]), FS_X(cl[2]), FS_Y(cl[3]));
         }
-        if (restBox(l, "Cord_Right", cr)) {
+        if (restBox(l, "#h8dc0b04018eeb818", cr)) {
             quad(FS_X(cr[0]), FS_Y(cr[1]), FS_X(cr[2]), FS_Y(cr[3]));
         }
     }
+    sayDrawn(0, "the prompt's window");
     picState(P_WDW, kWhite);
     quad(FS_X(wb[0]), FS_Y(wb[1]), FS_X(wb[2]), FS_Y(wb[3]));
     /* the game's words in its font, centred in the window's words' box */
@@ -416,6 +427,7 @@ int portRemakeFileSelectCopyArrow(int src, int dst, const float* cx, const float
     if (!picReady(pic) || !cardBox(bone, cx[src], cy[src], k, b)) {
         return 0;
     }
+    sayDrawn(1, "the copy's arrow");
     picState(pic, kWhite);
     quad(b[0], b[1], b[2], b[3]);
     return 1;
@@ -484,7 +496,7 @@ int portRemakeTitleLogoPlace(float halfW, float* x, float* y, float* w, float* h
         return 0;
     }
     /* the picture's box: the logo's own (every language's is the same size; the Japanese one is the plain name) */
-    if (!portRemakeLayoutBox(l, "Title_Logo_Global", &x0, &y0, &x1, &y1) &&
+    if (!portRemakeLayoutBox(l, "#h1aa085588207f2f9", &x0, &y0, &x1, &y1) &&
         !portRemakeLayoutBox(l, "#hdbf7db944c2ea8c5", &x0, &y0, &x1, &y1)) {
         return 0;
     }
@@ -531,6 +543,7 @@ int portRemakeTitleLogoDisp(float halfW) {
     }
     p = titleLogoPic(0.0f, 0.0f);
     if (w > 0.0f && h > 0.0f && p >= 0) {
+        sayDrawn(2, "the title's logo");
         picState(p, kWhite);
         quad(x - w / 2.0f, y - h / 2.0f, x + w / 2.0f, y + h / 2.0f);
     }
@@ -583,7 +596,7 @@ int portRemakeTitleDevelopedDisp(float halfW) {
     }
     frames = (f32)portRemakeLayoutMatAnimFrames(l, "#h0ab7709b5a772050");
     if (frames > 0.0f &&
-        !portRemakeLayoutMatAnim(l, "#h0ab7709b5a772050", "Mt_Txt_Developed", "opacity", 0, f < frames ? f : frames,
+        !portRemakeLayoutMatAnim(l, "#h0ab7709b5a772050", "#h81d9bb3ac332bb3c", "opacity", 0, f < frames ? f : frames,
                                  &v)) {
         v = 1.0f;
     }
@@ -655,16 +668,16 @@ int portRemakeTitlePressAlpha(int gameAlpha, float fadeAlpha) {
         return gameAlpha;
     }
     if (portRemakeTitleOn() && sOutFrame >= 0.0f) {
-        return 0; /* (gone with the logo, as the remake's Title_Access_Off on the press) */
+        return 0; /* (gone with the logo, as the remake's #hee2d789c6d9b6e06 on the press) */
     }
-    /* it fades in once (Title_Access_In) as the title's own fade comes up, and stays */
+    /* it fades in once (#hd9edee8ff4692742) as the title's own fade comes up, and stays */
     portInterpKeep(&sPressFrame, sizeof(sPressFrame));
     if (fadeAlpha <= 0.0f) {
         sPressFrame = 0.0f;
     }
-    frames = (f32)portRemakeLayoutMatAnimFrames(l, "Title_Access_In");
+    frames = (f32)portRemakeLayoutMatAnimFrames(l, "#hd9edee8ff4692742");
     if (frames > 0.0f &&
-        !portRemakeLayoutMatAnim(l, "Title_Access_In", "Mt_Txt_Access", "opacity", 0,
+        !portRemakeLayoutMatAnim(l, "#hd9edee8ff4692742", "#hb3e4cf6d0a8d2ffe", "opacity", 0,
                                  sPressFrame < frames ? sPressFrame : frames, &v)) {
         v = 1.0f;
     }

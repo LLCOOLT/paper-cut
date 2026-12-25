@@ -62,7 +62,7 @@ struct CheckLu {
   float sun[3]{}, sunRgb[3]{}, metalMul[3]{};
   float rotH = 0, rotV = 0, exposure = 1;
   float toRoom[3][4]{};
-  float row3[64][4]{}; // each row's specular fields (e48, e68, e72, e28)
+  float row3[128][4]{}; // each row's specular fields (e48, e68, e72, e28)
 };
 // (render worker) every tapped term recomputed with remake_coat_math.h and compared, logged as
 // "[rmdeferred] check: coat ... PASS|FAIL"

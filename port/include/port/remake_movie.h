@@ -50,6 +50,13 @@ int portRemakeMovieStart(const char* name, int flags);
 int portRemakeMoviePlaying(void);
 /* The playing movie's time in milliseconds (-1 none). */
 int portRemakeMovieTimeMs(void);
+/* 1 once the playing movie's first picture is on screen (its clock runs from its start, so a long first frame
+ * can carry it past a moment before any picture is decoded: the frame is black then). */
+int portRemakeMoviePictureUp(void);
+/* 1 while the playing movie hides the whole frame (black around its picture, or black before its first: nothing
+ * keyed out, not held, not in its fade out), as portRemakeMovieCoversFrame but without taking it: fadedrv.c lets
+ * a room's fade in go on under it, with no hold for a room nobody sees. */
+int portRemakeMovieCoversNow(void);
 void portRemakeMovieStop(void);
 
 /* marioStMain, each game frame: the frame shown chosen, the draw queued; the end, a room change and a scene

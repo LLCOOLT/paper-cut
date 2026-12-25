@@ -9,6 +9,8 @@
 #include "remake_fx.h"
 
 #include "remake_tex.h"
+
+#include <chrono>
 #include "room_params.h" // (the room's light: an effect on the HDR path takes its exposure and tone curve)
 #include "room_set.h"
 #include "room_lamps.h" // (the effects' own lamps join the room's: effectLampsFeed)
@@ -27,6 +29,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -38,10 +41,17 @@
 #include "port/remake_music.h"
 #include "port/remake_look.h" // portRemakeRoomLight: the room light's tier (its soft fades at Full)
 #include "port/room_light.h"  // portRoomLightGlowLevelAlpha: a glowing deferred particle's mark
+extern "C" int portDispAfterLight(void); // driver/dispdrv.h: this draw comes after the room's light
 extern "C" int portRemake3dLightWanted(void); // remake_3d_api/room_light.inc: a remake room lit this frame
 #include "port/remake_elf.h"
+#include "port/remake_ground_math.h" // the ground effects' names (portRemakeFxGround)
 #include "port/remake_names.h"
+#include "port/remake_shaft_math.h" // the light shafts' slide
 #include "port/remake_theatre.h" // portRemake3dRoomActive: the upright quads' pivot rule over a remake room
+
+extern "C" {
+#include "../../../include/driver/camdrv.h" // the 3D camera's eye: the light shafts slide as it travels
+}
 
 namespace fs = std::filesystem;
 
@@ -49,13 +59,27 @@ namespace {
 
 #define FLOG(...) (std::printf("[remakefx] " __VA_ARGS__), std::putchar('\n'), portLogFlushSoon())
 
+// the tests' and tuners' variables, each read from the environment once and kept by name (as remake_3d.cpp's envGet):
+// asked for per effect and emitter, a getenv each time takes the C runtime's lock and walks the whole environment
+const char* envKept(const char* k) {
+  static std::mutex sLock;
+  static std::unordered_map<std::string, std::unique_ptr<std::string>> sKept;
+  std::lock_guard lock(sLock);
+  auto it = sKept.find(k);
+  if (it == sKept.end()) {
+    const char* v = std::getenv(k);
+    it = sKept.emplace(k, v != nullptr ? std::make_unique<std::string>(v) : nullptr).first;
+  }
+  return it->second ? it->second->c_str() : nullptr;
+}
+
 bool envOn(const char* k) {
-  const char* v = std::getenv(k);
+  const char* v = envKept(k);
   return v != nullptr && v[0] == '1';
 }
 
 float envF(const char* k, float def) {
-  const char* v = std::getenv(k);
+  const char* v = envKept(k);
   return v != nullptr && v[0] != '\0' ? float(std::atof(v)) : def;
 }
 
@@ -68,13 +92,14 @@ void sayOnce(const std::string& s) {
 }
 
 // the size of one remake unit in GameCube units (the rooms' fitted scale) and remake frames per GameCube frame (the
-// remake runs its effects at 30 fps, the GameCube at 60): guesses for the first captures
+// remake's effects run 60 frames a second, as the GameCube's game: a switch's star, 26 frames, shows for 13 pictures
+// of Nintendo's 30 a second trailer; $TTYD_REMAKE_FX_RATE=0.5: half that, as through 0.7.0). The size: a guess
 float unitScale() {
   static const float s = envF("TTYD_REMAKE_FX_SCALE", 9.9f);
   return s;
 }
 float frameRate() {
-  static const float r = envF("TTYD_REMAKE_FX_RATE", 0.5f);
+  static const float r = envF("TTYD_REMAKE_FX_RATE", 1.0f);
   return r;
 }
 // the effect models (the damage star, the recovery heart and flower) times this over the unit (a guess for the
@@ -97,8 +122,15 @@ uint32_t rd32(const uint8_t* p);
 uint64_t rd64(const uint8_t* p);
 float rdf(const uint8_t* p);
 
-std::unordered_map<std::string, float> loadSetScales() {
-  std::unordered_map<std::string, float> out;
+// one record of that table, as the ground effects use it (portRemakeFxGround)
+struct SetRec {
+  std::string name, set; // the effect's name and the particle set it plays
+  uint32_t flags = 0;
+  float scale = 1.0f;
+};
+
+std::vector<SetRec> loadSetRecs() {
+  std::vector<SetRec> out;
   const std::string& rt = root();
   std::vector<uint8_t> d;
   if (rt.empty() || !rtex::readFile((fs::path(rt) / "data" / rtNameOf("#h4f59d74f1f20b123.elf.zst")).string(), d)) {
@@ -108,7 +140,7 @@ std::unordered_map<std::string, float> loadSetScales() {
   const size_t n = d.size();
   auto bad = [&]() {
     FLOG("the effect data: not the expected layout, every set at scale 1");
-    return std::unordered_map<std::string, float>{};
+    return std::vector<SetRec>{};
   };
   if (n < 0x40 || std::memcmp(d.data(), "\x7f" "ELF", 4) != 0 || d[4] != 2 || d[5] != 1) {
     return bad();
@@ -167,7 +199,8 @@ std::unordered_map<std::string, float> loadSetScales() {
   if (dataSec < 0 || count == 0 || dataOff > sh[dataSec].size || count * kRec > sh[dataSec].size - dataOff) {
     return bad();
   }
-  // the name pointers: RELA entries against the record section (sh_info) at a record's +0
+  out.resize(count);
+  // the name pointers: RELA entries against the record section (sh_info) at a record's +0 (its set's name at +8)
   for (const Sec& r : sh) {
     if (r.type != 4 || r.info != uint32_t(dataSec) || r.link >= shnum) { // RELA
       continue;
@@ -176,7 +209,11 @@ std::unordered_map<std::string, float> loadSetScales() {
     for (uint64_t o = 0; o + 24 <= r.size; o += 24) {
       const uint8_t* e = &d[r.off + o];
       const uint64_t at = rd64(e);
-      if (at < dataOff || (at - dataOff) % kRec != 0 || at - dataOff >= count * kRec) {
+      if (at < dataOff || at - dataOff >= count * kRec) {
+        continue;
+      }
+      const uint64_t field = (at - dataOff) % kRec;
+      if (field != 0 && field != 8) {
         continue;
       }
       const uint64_t symIdx = rd64(e + 8) >> 32;
@@ -192,16 +229,34 @@ std::unordered_map<std::string, float> loadSetScales() {
       if (name == nullptr) {
         continue;
       }
-      const uint8_t* rec = &d[sh[dataSec].off + at];
-      const uint32_t flags = rd32(rec + 0x68);
-      const float s = rdf(rec + 0x6C); // (x; y and z are the same in every record)
-      // the 2D-layer (0x100) and screen (0x200) sets' sizes are screen sizes: in the world they keep 1
-      if ((flags & 0x300) == 0 && s > 0.0f && s != 1.0f) {
-        out[name] = s;
+      SetRec& sr = out[size_t((at - dataOff) / kRec)];
+      if (field == 8) {
+        sr.set = name;
+        continue;
       }
+      const uint8_t* rec = &d[sh[dataSec].off + at];
+      sr.name = name;
+      sr.flags = rd32(rec + 0x68);
+      sr.scale = rdf(rec + 0x6C); // (x; y and z are the same in every record)
     }
   }
-  FLOG("the effect data: %u sets, %zu with their own scale", count, out.size());
+  return out;
+}
+// the table, read once (its first asker's frame)
+const std::vector<SetRec>& setRecs() {
+  static const std::vector<SetRec> recs = loadSetRecs();
+  return recs;
+}
+
+std::unordered_map<std::string, float> loadSetScales() {
+  std::unordered_map<std::string, float> out;
+  for (const SetRec& r : setRecs()) {
+    // the 2D-layer (0x100) and screen (0x200) sets' sizes are screen sizes: in the world they keep 1
+    if (!r.name.empty() && (r.flags & 0x300) == 0 && r.scale > 0.0f && r.scale != 1.0f) {
+      out[r.name] = r.scale;
+    }
+  }
+  FLOG("the effect data: %zu sets, %zu with their own scale", setRecs().size(), out.size());
   return out;
 }
 
@@ -209,6 +264,10 @@ float setScale(const std::string& set) {
   static const bool on = envF("TTYD_REMAKE_FX_SET_SCALE", 1.0f) != 0.0f;
   if (!on) {
     return 1.0f;
+  }
+  static bool named = false;
+  if (!named && !(named = rtNamesReady() != 0 || !rtNameHasKey(rtNameOf("#h4f59d74f1f20b123.elf.zst")))) {
+    return 1.0f; // (the file's name isn't known yet, right after linking: read once it is, not missed for good)
   }
   static const std::unordered_map<std::string, float> scales = loadSetScales();
   auto it = scales.find(set);
@@ -403,9 +462,10 @@ float warpTexels() {
   return t;
 }
 
-// when the GameCube effect ends first, its sets fade out over this many remake frames (0: their particles finish)
+// when the GameCube effect ends first, its sets fade out over this many remake frames (0: their particles finish):
+// ours, half a second
 float stopFade() {
-  static const float f = envF("TTYD_REMAKE_FX_FADE", 15.0f);
+  static const float f = envF("TTYD_REMAKE_FX_FADE", 30.0f);
   return f;
 }
 
@@ -667,20 +727,21 @@ struct Emitter {
   // where each texture slot's alpha comes from (combiner bytes 0x903 slot 0, 0x904 slot 1): 0 the texture's own
   // alpha. Our census of the player's files: the battle stage's dry ice (CMN Dryice_Loop_L/_R) carries 2 there, and
   // its smoke textures keep their mask in the colour channels over an opaque alpha. 2 is honoured as "alpha from the
-  // texture's red" (texFor's alphaFromRed); the other values (1, 3, 4, on a few hundred emitters) draw as 0.
+  // texture's red" (texFor's alphaFromRed), 1 too on a quad's opaque texture (quadTex); the others draw as 0.
   // The third (byte 0x905) is the primitive's (a mesh emitter's own). Our census: 2 there marks 27 mesh emitters, all
   // volumes seen through (jin's stained-glass light shafts, light cones, glow rings and spheres, ice prisms, fades);
   // the added ones (blend 1) take our soft edge in drawInst (their alpha fades where the surface turns edge-on)
   int alpha0In = 0, alpha1In = 0, alphaPrimIn = 0;
   int wrap1U = 1, wrap1V = 1;
   bool nearest1 = false;
-  // sampler 2 (@0xA30): a warp emitter's mask (win_00's Mirage: efft_win_env_miragemask, BC7 sRGB), its red the
+  // sampler 2 (@0xA30): a warp emitter's mask (win_00's Mirage: #h3e6deb8456c47725, BC7 sRGB), its red the
   // haze's alpha on the mesh's own UV (its scale kept at 1, its scroll from slot 2's UV block: Q36c 1.2)
   uint64_t tex2Id = ~0ull;
   int wrap2U = 1, wrap2V = 1;
   bool mask = false; // (the warp draws with it: fileFor)
   float maskScroll[2] = {};
   bool plainTex = false; // a plain white square texture, the colour is the whole look (fileFor)
+  bool bubble = false;   // the balloons' paper (fileFor): drawn as its picture is, white (drawInst)
   // a lit emitter (readEmitters, the CSDP section): its solid meshes on the plain texture are shaded and brightened by
   // litGain per channel (drawInst's mesh path). Off and 1 on every emitter the census found unlit
   bool litMesh = false;
@@ -689,6 +750,13 @@ struct Emitter {
   // is float 0, its roughness from float 1, its emission (and bloom strength) float 3 x 0.1 in the G-buffer's emission
   // channel, which the lighting takes x 10 (deferredEmission)
   float csdp[4] = {};
+  // a light shaft (its custom-shader parameters are six rates and a follow factor, seven floats and no more): its three
+  // textures drawn on its mesh, sliding as the camera travels (remake_shaft_math.h). tex3: the third one drawn too, by
+  // the combiner's texture-2 blends (the bytes after texture 1's), on slot 2's animation
+  bool slide = false, tex3 = false;
+  float slideRate[rshaft::kSlots] = {}, slideFollow = 0.0f;
+  int tex2Blend = 0, tex2ABlend = 0;
+  UvAnim uvA2;
   // the emitter's lamp (its custom action, picked by the callback number @0x960: 1 a point at the emitter, 2 a spot
   // at it, 4 a point on each particle, 5 a spot on each): flags (bit 0 the radii and cones follow the scale, bit 1
   // the colour the particle's, bit 2 the brightness its alpha or fade, bit 3 a point's shadow), intensity, colour,
@@ -966,6 +1034,8 @@ void readEmitter(const uint8_t* b, Emitter& e) {
   e.alphaMode = b[0x8F9];
   e.tex1Blend = b[0x8FA];
   e.tex1ABlend = b[0x8FD];
+  e.tex2Blend = b[0x8FB];
+  e.tex2ABlend = b[0x8FE];
   e.alpha0In = b[0x903];
   e.alpha1In = b[0x904];
   e.alphaPrimIn = b[0x905];
@@ -1018,6 +1088,7 @@ void readEmitter(const uint8_t* b, Emitter& e) {
     const UvAnim m2 = readUvAnim(b, 2);
     e.maskScroll[0] = m2.scrollAdd[0];
     e.maskScroll[1] = m2.scrollAdd[1];
+    e.uvA2 = m2;
   }
   e.uvA[0] = readUvAnim(b, 0);
   e.uvA[1] = readUvAnim(b, 1);
@@ -1054,6 +1125,8 @@ struct FxTex {
   GXTexObj obj{};
   bool ok = false;
   int w = 0, h = 0; // as uploaded (the texel units of an indirect offset)
+  int low = 255;    // the lowest alpha: 255, the picture is opaque and its alpha says nothing (quadTex)
+  int edge = 0;     // the highest alpha on its border: over kShapeEdge the picture has no shape of its own (shapeTex)
 };
 
 struct PtclFile {
@@ -1189,6 +1262,15 @@ void readEmitters(const std::vector<uint8_t>& d, size_t t, std::vector<Emitter>&
               e.csdp[i] = std::isfinite(v) ? v : 0.0f;
             }
           }
+          constexpr size_t kSlideFloats = size_t(rshaft::kSlots) + 1;
+          if (as.bin != ~0u && as.size == as.bin + kSlideFloats * 4 && at + kSlideFloats * 4 <= d.size()) {
+            e.slide = true;
+            for (size_t i = 0; i < kSlideFloats; i++) {
+              const float v = rdf(&d[at + i * 4]);
+              e.slide = e.slide && std::isfinite(v);
+              (i + 1 < kSlideFloats ? e.slideRate[i] : e.slideFollow) = v;
+            }
+          }
           if (as.bin != ~0u && as.size >= as.bin + kFloats * 4 && at + kFloats * 4 <= d.size()) {
             float f[kFloats];
             bool finite = true;
@@ -1314,6 +1396,13 @@ bool parsePtcl(PtclFile& f) {
 
 std::map<std::string, std::unique_ptr<PtclFile>> sFiles; // by file name; null: tried and missing
 
+// $TTYD_REMAKE_FX_SHAFT: 1 the light shafts' textures slide with the camera, -1 the other way, 0 one still texture, as
+// before 0.7.1
+float shaftMode() {
+  static const float m = std::clamp(envF("TTYD_REMAKE_FX_SHAFT", 1.0f), -1.0f, 1.0f);
+  return m;
+}
+
 PtclFile* fileFor(const std::string& name) {
   auto it = sFiles.find(name);
   if (it != sFiles.end()) {
@@ -1325,12 +1414,19 @@ PtclFile* fileFor(const std::string& name) {
     f = std::make_unique<PtclFile>();
     f->name = name;
     const fs::path p = fs::path(rt) / "effect" / "particle" / (name + ".ptcl.zst");
-    if (!rtex::readFile(p.string(), f->raw) || !parsePtcl(*f)) {
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool ahead = rtex::readAheadHas(p.string());
+    const bool read = rtex::readFile(p.string(), f->raw);
+    FLOG("%s: %zu KB, read in %.0f ms on the game thread%s", name.c_str(), f->raw.size() >> 10,
+         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+         ahead ? " (read ahead)" : "");
+    if (!read || !parsePtcl(*f)) {
       FLOG("%s: unreadable or not a VFXB file", p.string().c_str());
       f.reset();
     } else {
       // custom-shader emitters whose first texture is a distortion map (the status icons' backgrounds: a heat shimmer
       // behind the icon) bend the picture behind them; drawn as normal they are a dark striped box. Left out
+      int shafts = 0, thirds = 0;
       std::function<void(std::vector<Emitter>&)> dropDistort = [&](std::vector<Emitter>& v) {
         for (Emitter& e : v) {
           auto nm = f->texNames.find(e.texId);
@@ -1348,9 +1444,16 @@ PtclFile* fileFor(const std::string& name) {
             }
           }
           e.plainTex = nm != f->texNames.end() && rtNameEq("#h8575b35d3efa0a80", nm->second.c_str());
+          e.bubble = nm != f->texNames.end() && (rtNameEq("#h9352d863f67957a2", nm->second.c_str()) ||
+                                                 rtNameEq("#hb82c47306177b805", nm->second.c_str()));
           static const bool tex2On = envF("TTYD_REMAKE_FX_TEX2", 1.0f) != 0.0f;
-          e.tex2 = tex2On && e.draw && e.shaderKind == 0 && !e.warp && !e.distort && e.meshId == 0 &&
-                   e.tex1Id != 0 && f->texNames.count(e.tex1Id) != 0 && e.tex1Blend <= 2 && e.tex1ABlend <= 2;
+          const bool shaft = e.slide && e.meshId != 0 && shaftMode() != 0.0f;
+          e.tex2 = tex2On && e.draw && (e.shaderKind == 0 || shaft) && !e.warp && !e.distort &&
+                   (e.meshId == 0 || shaft) && e.tex1Id != 0 && f->texNames.count(e.tex1Id) != 0 && e.tex1Blend <= 2 && e.tex1ABlend <= 2;
+          e.tex3 = e.tex2 && shaft && f->texNames.count(e.tex2Id) != 0 && e.tex2Blend <= 2 && e.tex2ABlend <= 2;
+          e.slide = e.tex2 && shaft;
+          shafts += e.slide ? 1 : 0;
+          thirds += e.tex3 ? 1 : 0;
           dropDistort(e.children);
         }
       };
@@ -1360,6 +1463,9 @@ PtclFile* fileFor(const std::string& name) {
         dropDistort(s.second);
       }
       FLOG("%s: %zu sets, %zu top emitters, %zu textures", name.c_str(), f->sets.size(), ems, f->texNames.size());
+      if (shafts > 0) {
+        FLOG("%s: %d light shafts slide with the camera, %d with a third texture", name.c_str(), shafts, thirds);
+      }
     }
   }
   PtclFile* r = f.get();
@@ -1535,6 +1641,32 @@ void tileRgba8(const hd::Image& im, int w, int h, std::vector<uint8_t>& out) {
   }
 }
 
+// the picture at half its size, each texel the mean of four, its colour weighed by its alpha (no dark or light rim)
+void halve(hd::Image& im) {
+  hd::Image o;
+  o.resize(std::max(1, im.w / 2), std::max(1, im.h / 2));
+  for (int y = 0; y < o.h; y++) {
+    for (int x = 0; x < o.w; x++) {
+      int sum[4] = {}, plain[3] = {};
+      for (int k = 0; k < 4; k++) {
+        const int sx = std::min(x * 2 + (k & 1), im.w - 1), sy = std::min(y * 2 + (k >> 1), im.h - 1);
+        const uint8_t* p = &im.px[(size_t(sy) * size_t(im.w) + size_t(sx)) * 4];
+        for (int c = 0; c < 3; c++) {
+          sum[c] += p[c] * p[3];
+          plain[c] += p[c];
+        }
+        sum[3] += p[3];
+      }
+      uint8_t* q = &o.px[(size_t(y) * size_t(o.w) + size_t(x)) * 4];
+      for (int c = 0; c < 3; c++) {
+        q[c] = uint8_t(sum[3] > 0 ? (sum[c] + sum[3] / 2) / sum[3] : (plain[c] + 2) / 4);
+      }
+      q[3] = uint8_t((sum[3] + 2) / 4);
+    }
+  }
+  im = std::move(o);
+}
+
 GXTexWrapMode gxWrap(int w) {
   switch (w) {
   case 0:
@@ -1607,6 +1739,15 @@ FxTex* texFor(PtclFile& f, const Emitter& e, bool alphaFromRed, char mode = 0, i
           std::fclose(fp);
         }
       }
+      for (size_t i = 3; i < im.px.size(); i += 4) {
+        t->low = std::min<int>(t->low, im.px[i]);
+      }
+      for (int y = 0; y < im.h; y++) {
+        const int step = y == 0 || y == im.h - 1 ? 1 : std::max(1, im.w - 1);
+        for (int x = 0; x < im.w; x += step) {
+          t->edge = std::max<int>(t->edge, im.px[(size_t(y) * size_t(im.w) + size_t(x)) * 4 + 3]);
+        }
+      }
       int w = im.w, h = im.h;
       while (w > 512 || h > 512) {
         w = (w + 1) / 2;
@@ -1615,10 +1756,29 @@ FxTex* texFor(PtclFile& f, const Emitter& e, bool alphaFromRed, char mode = 0, i
       tileRgba8(im, w, h, t->gx);
       t->w = (w + 3) & ~3;
       t->h = (h + 3) & ~3;
+      // smaller copies, as the remake's files carry them: a picture of 256 drawn 20 pixels wide picked one texel in
+      // twelve, and thin lines (a balloon's mark) broke up into noise. Down to 32 a side only, so a sheet's cells don't
+      // run into each other; not a distortion map (its texels are lengths) nor a picture drawn in hard texels.
+      // $TTYD_REMAKE_FX_MIPS=0: the full size alone, as before
+      static const bool mipsOn = envF("TTYD_REMAKE_FX_MIPS", 1.0f) != 0.0f;
+      int levels = 1;
+      if (mipsOn && !nearest && mode != 'd' && (w & (w - 1)) == 0 && (h & (h - 1)) == 0) {
+        while (im.w > w || im.h > h) {
+          halve(im);
+        }
+        std::vector<uint8_t> one;
+        while (std::min(im.w, im.h) >= 64) {
+          halve(im);
+          tileRgba8(im, im.w, im.h, one);
+          t->gx.insert(t->gx.end(), one.begin(), one.end());
+          levels++;
+        }
+      }
       GXInitTexObj(&t->obj, t->gx.data(), u16((w + 3) & ~3), u16((h + 3) & ~3), GX_TF_RGBA8, gxWrap(wrapU),
-                   gxWrap(wrapV), GX_FALSE);
+                   gxWrap(wrapV), levels > 1 ? GX_TRUE : GX_FALSE);
       const GXTexFilter flt = nearest ? GX_NEAR : GX_LINEAR;
-      GXInitTexObjLOD(&t->obj, flt, flt, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+      GXInitTexObjLOD(&t->obj, levels > 1 ? GX_LIN_MIP_LIN : flt, flt, 0.0f, float(levels - 1), 0.0f, GX_FALSE,
+                      levels > 1 ? GX_TRUE : GX_FALSE, GX_ANISO_1);
       t->ok = true;
     } else {
       sayOnce(f.name + ": texture " + nm->second + ": " + err);
@@ -1704,6 +1864,7 @@ struct Inst {
   float rateAcc = 0;
   float nextEmit = -1; // a timed emitter's next emission (the dry ice's, dryIceTimed; -1 not yet)
   uint32_t emitted = 0; // particles made so far (their seq)
+  rshaft::Slide slide;  // a light shaft's (Emitter::slide)
   std::vector<Particle> ps;
 };
 
@@ -1732,6 +1893,7 @@ struct FxSet {
   float yaw = 0;           // degrees (the GameCube's rotY)
   float alpha = 1;         // the effect's own alpha
   bool propHidden = false; // the model isn't drawn now (the GameCube draws in its place)
+  float level = 1;         // how much of itself the GameCube effect shows now (portRemakeFxLevel): 0 nothing draws
   bool offWorld = false;   // the effect draws in another camera (a menu's): nothing of the set draws
   // portRemakeFxTurn: the turn the whole set stands at (about its origin: emitters, places, velocities)
   M3 turn = m3Id();
@@ -2134,6 +2296,13 @@ void stepSet(FxSet& s, float dt) {
       }
     }
     in.time += dt;
+    if (e.slide) { // (once a frame, not a draw: a mirror or a second view would count the travel twice)
+      constexpr float kJump = 5.0f; // ours: a remake unit count no walk or battle move reaches in a frame
+      const CameraEntry* cam = camGetPtr(CAMERA_3D);
+      const float u = 1.0f / unitScale();
+      const float eye[3] = {cam->cameraPos.x * u, cam->cameraPos.y * u, cam->cameraPos.z * u};
+      rshaft::step(in.slide, e.slideRate, e.slideFollow, eye, dt * 0.5f, kJump); // (two of ours to one of the remake's)
+    }
     float g[3] = {};
     if (e.gravScale != 0.0f) {
       float gl[3] = {e.grav[0] * e.gravScale, e.grav[1] * e.gravScale, e.grav[2] * e.gravScale};
@@ -2533,8 +2702,9 @@ int cellOf(const Emitter& e, const Particle& p, float t) {
   }
 }
 
-void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr) {
+void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr, FxTex* tex2 = nullptr) {
   const bool two = tex1 != nullptr; // (e.tex2 and its texture read: drawInst)
+  const bool three = two && tex2 != nullptr; // (e.tex3, a light shaft's)
   GXClearVtxDesc();
   GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
   GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
@@ -2547,7 +2717,7 @@ void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr) {
   GXSetNumChans(2);
   GXSetChanCtrl(GX_COLOR0A0, GX_FALSE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
   GXSetChanCtrl(GX_COLOR1A1, GX_FALSE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
-  GXSetNumTexGens(two ? 2 : 1);
+  GXSetNumTexGens(three ? 3 : two ? 2 : 1);
   GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
   GXSetNumIndStages(0);
   GXLoadTexObj(&tex->obj, GX_TEXMAP0);
@@ -2588,8 +2758,31 @@ void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr) {
                     GX_TEVREG2);
     GXSetTevDirect(GX_TEVSTAGE1);
     GXSetTevSwapMode(GX_TEVSTAGE1, GX_TEV_SWAP0, GX_TEV_SWAP0);
-    st0 = GX_TEVSTAGE2;
-    st1 = GX_TEVSTAGE3;
+    if (three) { // the third onto the two (register 2), the same way
+      GXSetVtxDesc(GX_VA_TEX2, GX_DIRECT);
+      GXSetVtxAttrFmt(GX_VTXFMT7, GX_VA_TEX2, GX_TEX_ST, GX_F32, 0);
+      GXSetTexCoordGen(GX_TEXCOORD2, GX_TG_MTX2x4, GX_TG_TEX2, GX_IDENTITY);
+      GXLoadTexObj(&tex2->obj, GX_TEXMAP2);
+      GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD2, GX_TEXMAP2, GX_COLOR_NULL);
+      if (e.tex2Blend == 0) {
+        GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_ZERO, GX_CC_C2, GX_CC_TEXC, GX_CC_ZERO);
+      } else {
+        GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_TEXC, GX_CC_ZERO, GX_CC_ZERO, GX_CC_C2);
+      }
+      if (e.tex2ABlend == 0) {
+        GXSetTevAlphaIn(GX_TEVSTAGE2, GX_CA_ZERO, GX_CA_A2, GX_CA_TEXA, GX_CA_ZERO);
+      } else {
+        GXSetTevAlphaIn(GX_TEVSTAGE2, GX_CA_TEXA, GX_CA_ZERO, GX_CA_ZERO, GX_CA_A2);
+      }
+      GXSetTevColorOp(GX_TEVSTAGE2, e.tex2Blend == 2 ? GX_TEV_SUB : GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE,
+                      GX_TEVREG2);
+      GXSetTevAlphaOp(GX_TEVSTAGE2, e.tex2ABlend == 2 ? GX_TEV_SUB : GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE,
+                      GX_TEVREG2);
+      GXSetTevDirect(GX_TEVSTAGE2);
+      GXSetTevSwapMode(GX_TEVSTAGE2, GX_TEV_SWAP0, GX_TEV_SWAP0);
+    }
+    st0 = three ? GX_TEVSTAGE3 : GX_TEVSTAGE2;
+    st1 = three ? GX_TEVSTAGE4 : GX_TEVSTAGE3;
     tc = GX_CC_C2;
     ta = GX_CA_A2;
     tco = GX_TEXCOORD_NULL;
@@ -2599,7 +2792,7 @@ void gxSetup(const Emitter& e, FxTex* tex, FxTex* tex1 = nullptr) {
   // the combiner: colour = C0 (0), C0 x tex (1), C0 x tex + C1 x (1 - tex) (2), C0 x tex + C1 (3); alpha = tex x A0
   // (0), (tex - (1 - A0)) x 2 (1), tex x A0 x A1 (4); 2 and 3 read the texture's red (the texture made so)
   const int cm = e.colorMode, am = e.alphaMode == 2 ? 0 : e.alphaMode == 3 ? 1 : e.alphaMode;
-  GXSetNumTevStages(two ? 4 : 2);
+  GXSetNumTevStages(three ? 5 : two ? 4 : 2);
   // stage 0: the C1 part (vertex colour 1)
   GXSetTevOrder(st0, tco, tmap, GX_COLOR1A1);
   if (cm == 2) {
@@ -2922,6 +3115,12 @@ void drawHalo(const FxSet& s, const Inst& in, float (*view)[4]) {
   if (!haloOn || !e.draw || !e.warp || e.distort || in.ps.empty() || hdrScale(e) < 4) {
     return;
   }
+  // Bowser's breath in the field (kSetAxis's field set) has none: a held breath lets out dozens of flames in one place,
+  // each with its halo, and together they hid a third of the picture, cut off straight at the ground, with the heat
+  // haze's copy of the picture (taken before them) standing in them as rectangles. In a fight it keeps them
+  if (!s.battle && rtNameEq("#h830f6ec86cba20c5", s.name.c_str())) {
+    return;
+  }
   constexpr float kHaloSize = 2.5f, kHaloStrength = 0.1f;
   FxTex* tex = haloTex();
   GXClearVtxDesc();
@@ -2981,6 +3180,44 @@ void drawHalo(const FxSet& s, const Inst& in, float (*view)[4]) {
   GXEnd();
 }
 
+// $TTYD_REMAKE_FX_SHAPE=0: a quad's alpha as before 0.7.1 (quadTex and shapeTex off)
+bool shapeOn() {
+  static const bool on = envF("TTYD_REMAKE_FX_SHAPE", 1.0f) != 0.0f;
+  return on;
+}
+// a quad's texture whose alpha source (Emitter::alpha0In, alpha1In) is 1 and whose own alpha is opaque all over: its red
+// is the alpha. Our census: 190 such slots (meshes' too), their shape or grain always in the colour channels (the smoke of every
+// explosion and fire hit, the foil and cloud of the Shadow Queen's smoke). Read by their opaque alpha they filled the quad:
+// red, then black squares on each fire hit. A texture with an alpha of its own keeps it, and meshes are left as they are
+FxTex* quadTex(PtclFile& f, const Emitter& e, FxTex* t, int source, int slot) {
+  if (!shapeOn() || t == nullptr || e.meshId != 0 || source != 1 || t->low < 255) {
+    return t;
+  }
+  FxTex* red = texFor(f, e, true, 0, slot);
+  return red != nullptr ? red : t;
+}
+// the texture that cuts a quad to its shape where its picture has none; null: none, drawn as before. A warp's is its
+// third, where the picture (cloud, foil, noise) runs to the quad's border unrepeated: without it the Shadow Queen's body
+// was a heap of purple squares. A distortion's is its second (the bent screen copy filled the whole quad). Only where the
+// combiner multiplies the alphas (0). An opaque one is read by its red, as quadTex's
+constexpr int kShapeEdge = 20; // (ours: a picture's border at or under it counts as empty)
+FxTex* shapeTex(PtclFile& f, const Emitter& e, const FxTex* picture, bool warpOn) {
+  if (!shapeOn() || e.meshId != 0 || e.stripe != 0) {
+    return nullptr;
+  }
+  const bool bare = picture->edge > kShapeEdge && e.uvA[1].rep[0] == 1 && e.uvA[1].rep[1] == 1;
+  const int slot = e.distort && e.tex1ABlend == 0 ? 1 : warpOn && bare && e.tex2ABlend == 0 ? 2 : 0;
+  return slot != 0 ? quadTex(f, e, texFor(f, e, false, 0, slot), 1, slot) : nullptr;
+}
+
+// an emitter cut out by its alpha that writes its depth: a paper puff of dust, a scrap, a blade of grass. Nothing of it
+// blends, so a remake room's light, paper edge and bloom take it as they take a paper character: it is drawn in its
+// place, before them. Drawn after the light with the see-through ones it was a flat white shape with ragged edges
+bool solidInst(const Emitter& e) {
+  return !blended(e) && !e.distort && e.depthWrite && pathClass(e.path) != kPathAfterPost;
+}
+int sPassParts = 0; // (portRemakeFxPass: 1 the solid emitters alone, 2 the others alone, 0 all)
+
 void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)[4]) {
   const Emitter& e = *in.em;
   if (!e.draw || in.ps.empty()) {
@@ -3009,11 +3246,14 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
   const bool red = e.alphaMode == 2 || e.alphaMode == 3 || (!e.warp && e.alpha0In == kAlphaFromRed);
   FxTex* tex1 = e.tex2 ? texFor(*s.file, e, e.alpha1In == kAlphaFromRed, 0, 1) : nullptr;
   FxTex* tex = texFor(*s.file, e, red, 0, e.warp ? 1 : 0);
+  tex1 = quadTex(*s.file, e, tex1, e.alpha1In, 1);
+  tex = quadTex(*s.file, e, tex, e.warp ? e.alpha1In : e.alpha0In, e.warp ? 1 : 0);
   if (tex == nullptr) {
     tex = whiteTex();
   }
-  gxSetup(e, tex, tex1);
-  const bool tex2On = tex1 != nullptr;
+  FxTex* tex2 = e.tex3 && tex1 != nullptr ? texFor(*s.file, e, false, 0, 2) : nullptr;
+  gxSetup(e, tex, tex1, tex2);
+  const bool tex2On = tex1 != nullptr, tex3On = tex2 != nullptr;
   const int hs = e.distort ? 1 : hdrScale(e); // (a distortion draws the screen copy, not its colours)
   const bool toned = toneRouted(e);
   const float emit = toned ? deferredEmission(e) : 1.0f;
@@ -3028,7 +3268,7 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
       }
     }
   } glowMark;
-  if (const int lv = toned ? deferredGlowLevel(e) : 0; lv > 0) {
+  if (const int lv = toned && portDispAfterLight() == 0 ? deferredGlowLevel(e) : 0; lv > 0) {
     GXSetAlphaUpdate(GX_TRUE);
     GXSetDstAlpha(GX_ENABLE, portRoomLightGlowLevelAlpha(lv));
     glowMark.cam = s.cam;
@@ -3058,11 +3298,18 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
   // a warp's mask (Emitter::mask): a third coordinate (the mesh's own UV, scrolled by slot 2's rate), the mask on
   // map 3, one more stage: alpha x the mask's (linear) red, the colour as it is
   FxTex* maskTex = warpOn && e.mask && mesh != nullptr ? texFor(*s.file, e, false, 'm', 2) : nullptr;
+  // a quad's shape (shapeTex) takes the same stage, on its own slot's animation
+  FxTex* shape = maskTex == nullptr ? shapeTex(*s.file, e, tex, warpOn) : nullptr;
+  if (shape != nullptr) {
+    maskTex = shape;
+  }
   if (maskTex != nullptr) {
-    GXSetVtxDesc(GX_VA_TEX2, GX_DIRECT);
-    GXSetVtxAttrFmt(GX_VTXFMT7, GX_VA_TEX2, GX_TEX_ST, GX_F32, 0);
+    // (a distortion has no second coordinate of the vertex: its first one's place is the copy's, from the position)
+    const GXAttr attr = e.distort ? GX_VA_TEX1 : GX_VA_TEX2;
+    GXSetVtxDesc(attr, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT7, attr, GX_TEX_ST, GX_F32, 0);
     GXSetNumTexGens(3);
-    GXSetTexCoordGen(GX_TEXCOORD2, GX_TG_MTX2x4, GX_TG_TEX2, GX_IDENTITY);
+    GXSetTexCoordGen(GX_TEXCOORD2, GX_TG_MTX2x4, e.distort ? GX_TG_TEX1 : GX_TG_TEX2, GX_IDENTITY);
     GXLoadTexObj(&maskTex->obj, GX_TEXMAP3);
     GXSetNumTevStages(3);
     GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD2, GX_TEXMAP3, GX_COLOR_NULL);
@@ -3074,7 +3321,7 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
     GXSetTevSwapMode(GX_TEVSTAGE2, GX_TEV_SWAP0, GX_TEV_SWAP0);
   }
   if (hdrPremul(e)) { // (after the texture stages and the warp's mask)
-    gxPremul(e, (tex2On ? 4 : 2) + (maskTex != nullptr ? 1 : 0));
+    gxPremul(e, (tex3On ? 5 : tex2On ? 4 : 2) + (maskTex != nullptr ? 1 : 0));
   }
   struct DistortEnd {
     bool on;
@@ -3093,6 +3340,7 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
     fade = std::clamp(s.time / kDryFade, 0.0f, 1.0f) *
            (s.stopped ? std::clamp(1.0f - (s.time - s.stopTime) / kDryFade, 0.0f, 1.0f) : 1.0f);
   }
+  fade *= s.level;
   const size_t n = std::min<size_t>(in.ps.size(), mesh != nullptr ? 2000 : 16000);
   const bool batched = mesh == nullptr && e.stripe == 0; // all quads in one begin; meshes and stripes each their own
   const float gain = setGain(s.name); // (our HDR stand-in, setGain)
@@ -3101,10 +3349,29 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
   // own colour (tou_02's added floor beams at 1.5 x). So its colours go in at 1/h, as the unlit shapes' do. Not a
   // multiply (blend 3: the frame times it, already at 1/h). $TTYD_REMAKE_FX_HEADROOM=0: x 1, as before
   static const bool headroomOn = envF("TTYD_REMAKE_FX_HEADROOM", 1.0f) != 0.0f;
-  const float hrDiv = headroomOn && s.cam == 4 && !e.distort && !(blended(e) && e.blendType == 3) &&
+  // (drawn after the light, dispdrv.h portDispAfterLight, nothing multiplies it any more)
+  const float hrDiv = headroomOn && s.cam == 4 && portDispAfterLight() == 0 && !e.distort && !(blended(e) && e.blendType == 3) &&
                               rset::headroom() > 1.0f
                           ? 1.0f / rset::headroom()
                           : 1.0f;
+  // a deferred particle in a field room is lit as a surface is: the light a paper character gets where the particles
+  // are (rfx3d::paperLight), with its own emission over it. Drawn at its whole colour, dust and drifting snow glared
+  // white in a dim corridor and at night. $TTYD_REMAKE_FX_LIT=0: as before
+  static const bool litOn = envF("TTYD_REMAKE_FX_LIT", 1.0f) != 0.0f;
+  float light[3] = {};
+  // (and smoke on the forward path: Fahr Outpost's chimney puffs were white clouds at night)
+  const bool smoke = pathClass(e.path) == kPathForward && e.blendType == 0 &&
+                     (e.name.rfind("smoke", 0) == 0 || e.name.rfind("Smoke", 0) == 0);
+  bool lit = litOn && toned && !s.battle && s.cam == 4 && (smoke || pathClass(e.path) == kPathDeferred);
+  if (lit) {
+    float mid[3] = {};
+    for (size_t i = 0; i < n; i++) {
+      for (int c = 0; c < 3; c++) {
+        mid[c] += in.ps[i].pos[c] / float(n);
+      }
+    }
+    lit = rfx3d::paperLight(mid, light);
+  }
   if (batched) {
     GXBegin(GX_QUADS, GX_VTXFMT7, u16(n * 4));
   }
@@ -3178,11 +3445,20 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
       c1[c] *= e.colorScale * e.ec1[c] * hrDiv;
     }
     const float lin0[3] = {c0[0], c0[1], c0[2]}; // (a lit mesh lights it before the display curve)
-    if (toned) { // the HDR frame's exposure (toneRouted), then as any emitter: the ramp mixed per pixel
+    // a balloon's paper: white as the GameCube's in every room, its shading its picture's own. The emitter's grey
+    // (0.43 of white) is meant for a tone step the emitters don't get here, and showed as a grey disc.
+    // $TTYD_REMAKE_FX_BUBBLE=0: that grey
+    static const bool white = envF("TTYD_REMAKE_FX_BUBBLE", 1.0f) != 0.0f;
+    if (e.bubble && white) {
+      for (int c = 0; c < 3; c++) {
+        c0[c] = hrDiv;
+      }
+    } else if (toned) { // the HDR frame's exposure (toneRouted), then as any emitter: the ramp mixed per pixel
       const float ex = rset::exposure() * emit; // (a deferred particle's emission over its colour: deferredEmission)
       for (int c = 0; c < 3; c++) {
-        c0[c] *= ex;
-        c1[c] *= ex;
+        const float k = lit ? light[c] + rset::exposure() * (emit - 1.0f) : ex;
+        c0[c] *= k;
+        c1[c] *= k;
       }
     }
     if (hs > 1) { // HDR: linear, down by the combiner's scale (hdrScale)
@@ -3209,6 +3485,10 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
       FLOG("draw %s t%.0f #%zu/%zu age %.0f at %.0f %.0f %.0f half %.1f %.1f rgba %d %d %d %d atest %d f%d ref %.2f",
            e.name.c_str(), in.time, i, n, p.age, p.pos[0], p.pos[1], p.pos[2], sx, sy, k0.r, k0.g, k0.b, k0.a,
            e.alphaTest ? 1 : 0, e.alphaFunc, e.alphaRef);
+      if (e.slide) {
+        FLOG("draw %s slides: offsets %.4f %.4f %.4f %.4f %.4f %.4f", e.name.c_str(), in.slide.fol[0], in.slide.fol[1],
+             in.slide.fol[2], in.slide.fol[3], in.slide.fol[4], in.slide.fol[5]);
+      }
     }
     // once a room, each added emitter as first drawn (its preset byte at 0x89e, the blend taken, its alpha and colour
     // as read and as sent, the exposure, headroom and TEV scale on it, a mesh's alpha source and vertex colour range).
@@ -3306,7 +3586,7 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
       // straight edge in the air over the stage (rfxe15 vs rfxe_flip2). A finding from that mask, not the library's
       // code. $TTYD_REMAKE_FX_TEX2FLIPV=0: as slot 0, as before
       static const bool tex2FlipV = envF("TTYD_REMAKE_FX_TEX2FLIPV", 1.0f) != 0.0f;
-      if (tex2On && tex2FlipV) {
+      if (tex2On && tex2FlipV && mesh == nullptr) { // (a light shaft's mesh has its own UV)
         t01 = 1.0f - t01;
       }
       float lu = (s01 - 0.5f) * wsu, lv = (t01 - 0.5f) * wsv;
@@ -3317,6 +3597,31 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
       }
       uu = float(wa.rep[0]) * (lu + 0.5f) + wou;
       vv = float(wa.rep[1]) * (lv + 0.5f) + wov;
+      if (e.slide) { // (the six are read as u and v of each texture in turn: inferred)
+        uu += in.slide.fol[2] * shaftMode();
+        vv += in.slide.fol[3] * shaftMode();
+      }
+    };
+    // a light shaft's third texture: slot 2's scale and scroll, and its slide
+    auto uv2Of = [&](float s01, float t01, float& uu, float& vv) {
+      const UvAnim& a = e.uvA2;
+      const float age = a.scroll ? p.age : 0.0f;
+      uu = float(a.rep[0]) * ((s01 - 0.5f) * a.uvScale[0] + 0.5f) + (a.scroll ? a.scrollInit[0] : 0.0f) +
+           a.scrollAdd[0] * age + in.slide.fol[4] * shaftMode();
+      vv = float(a.rep[1]) * ((t01 - 0.5f) * a.uvScale[1] + 0.5f) + (a.scroll ? a.scrollInit[1] : 0.0f) +
+           a.scrollAdd[1] * age + in.slide.fol[5] * shaftMode();
+    };
+    // the shape's coordinate: its slot's repetition (a quarter glow is mirrored into a round one), scale and scroll,
+    // without the random parts (none are kept for it)
+    auto shapeUv = [&](float s01, float t01, float& uu, float& vv) {
+      const UvAnim& a = e.distort ? e.uvA[1] : e.uvA2;
+      const float age = a.scroll ? p.age : 0.0f;
+      const float k[2] = {a.scaleAnim ? a.uvsInit[0] + a.uvsAdd[0] * p.age : 1.0f,
+                          a.scaleAnim ? a.uvsInit[1] + a.uvsAdd[1] * p.age : 1.0f};
+      uu = float(a.rep[0]) * ((s01 - 0.5f) * a.uvScale[0] * k[0] + 0.5f) + (a.scroll ? a.scrollInit[0] : 0.0f) +
+           a.scrollAdd[0] * age;
+      vv = float(a.rep[1]) * ((t01 - 0.5f) * a.uvScale[1] * k[1] + 0.5f) + (a.scroll ? a.scrollInit[1] : 0.0f) +
+           a.scrollAdd[1] * age;
     };
     auto texOut = [&](float s01, float t01) {
       float uu, vv;
@@ -3326,7 +3631,14 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
         uv1Of(s01, t01, uu, vv);
         GXTexCoord2f32(uu, vv);
       }
-      if (maskTex != nullptr) {
+      if (tex3On) {
+        uv2Of(s01, t01, uu, vv);
+        GXTexCoord2f32(uu, vv);
+      }
+      if (shape != nullptr) {
+        shapeUv(s01, t01, uu, vv);
+        GXTexCoord2f32(uu, vv);
+      } else if (maskTex != nullptr) {
         GXTexCoord2f32(s01 - e.maskScroll[0] * p.age, t01 - e.maskScroll[1] * p.age);
       }
     };
@@ -3494,8 +3806,8 @@ void drawInst(const FxSet& s, const Inst& in, float (*view)[4], float (*posView)
     // glare sat 73 units above its unit (fx #7's pivot census, fx7/piv.py). $TTYD_REMAKE_FX_PIVOT_ALL=1: every shape
     static const bool pivotAll = envOn("TTYD_REMAKE_FX_PIVOT_ALL");
     // the upright Y billboards too, but by their own pivot value: for these 3 is the bottom (the torches' and the
-    // bubble fires' Fire, Core and Glow, whose own offset lifts the flame's base off the locator, and the Fire_Under /
-    // Fire_Top pairs) and 2 the middle (the las candles' Fire/Core/Glow sit at 0 or -0.2 on the prop's flame locator
+    // bubble fires' Fire, Core and Glow, whose own offset lifts the flame's base off the locator, and the #h332b18583689cb44 /
+    // #hc1d769f52843c395 pairs) and 2 the middle (the las candles' Fire/Core/Glow sit at 0 or -0.2 on the prop's flame locator
     // so the flame's middle is the wick, the heart and flower stacks 2 and 4 apart, the dust, the sparkles). Raised on
     // 2 like the polygons, every candle's flame floated a flame's height over its wick (las_29), and jin_04's dust
     // rose as far again. The status icons (shape 0) stay centred.
@@ -3651,6 +3963,7 @@ struct AmbRec {
 std::vector<AmbRec> sAmb;
 unsigned sAmbGen = 0;
 bool sAmbOn = false;
+bool sAmbFlames = false; // (Effects not picked: only the room's own flames run, flameSet)
 int sAmbWait = 0; // GameCube frames to the next look at the records (their gates)
 
 int ambientMode() {
@@ -3696,6 +4009,25 @@ void ambientStop(FxSet& s) {
   s.stopped = true;
   s.stopTime = s.time;
   s.rec = -1;
+}
+
+// a set of flames that stand on the room's own things (candles, sconces, torches): they belong to the room, whatever
+// the Effects part says (remake_fx_pc.c fxRoomFlame). The rows of the GameCube's own flames name most; the rest by name
+bool flameSet(const std::string& set) {
+  for (const Row& r : kRows) {
+    if (r.kind == kRowSet && r.where != FX_BATTLE &&
+        (std::strcmp(r.entry, "effTorchEntry") == 0 ||
+         (std::strcmp(r.entry, "effFireEntry") == 0 && (r.type == 3 || r.type == 4 || r.type == 8))) &&
+        set == rtNameOf(r.set)) {
+      return true;
+    }
+  }
+  for (const char* word : {"Candle", "candle", "Torch", "torch", "Flame", "flame"}) {
+    if (set.find(word) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // a new room's records: the last room's ambient sets end, every record's state starts again
@@ -3896,6 +4228,12 @@ void ambientStep() {
   sAmbWait = 30;
   for (size_t i = 0; i < fx.size() && i < sAmb.size(); i++) {
     if (sAmb[i].claimedOnce || sAmb[i].thinned) {
+      continue;
+    }
+    if (sAmbFlames && !flameSet(fx[i].set)) {
+      if (FxSet* live = recSet(int(i)); live != nullptr && live->ambient) {
+        ambientStop(*live); // (Effects was picked until now)
+      }
       continue;
     }
     const bool want = rfx3d::roomFxShown(i) &&
@@ -4321,8 +4659,9 @@ int portRemakeFxSpawn(const char* func, int type, int inBattle, const char* area
       s->gcToo = true;
     }
     if (log) {
-      FLOG("%s type %d -> %s/%s (%zu emitters) at %.0f %.0f %.0f x%.2f", func, type, r.file, r.set, s->insts.size(),
-           x, y, z, scale);
+      char setKey[20];  // (the log names the set by its key: rows match keys, port/remake_names.h)
+      FLOG("%s type %d -> %s/%s (%zu emitters) at %.0f %.0f %.0f x%.2f", func, type, r.file,
+           rtNameHasKey(r.set) ? r.set : rtNameKey(r.set, setKey), s->insts.size(), x, y, z, scale);
       if (envOn("TTYD_REMAKE_FX_LOG_EMITTERS")) {
         for (const Emitter& e : *set) {
           auto tn = f->texNames.find(e.texId);
@@ -4371,6 +4710,7 @@ int portRemakeFxSpawn(const char* func, int type, int inBattle, const char* area
 
 void portRemakeFxAmbient(int on) {
   sAmbOn = on != 0;
+  sAmbFlames = on == 2;
 }
 
 void portRemakeFxNumber(const void* effect, int number) {
@@ -4603,6 +4943,14 @@ void portRemakeFxPose(const void* effect, float yawDeg, float alpha, int showMod
   }
 }
 
+void portRemakeFxLevel(const void* effect, float level) {
+  for (auto& s : sSets) {
+    if (s->effect == effect) {
+      s->level = std::clamp(level, 0.0f, 1.0f);
+    }
+  }
+}
+
 void portRemakeFxPropAnim(const void* effect, const char* anim, const char* then, int pin) {
   for (auto& s : sSets) {
     if (s->effect != effect || !s->prop || s->backdrop || s->model == nullptr || anim == nullptr) {
@@ -4632,6 +4980,31 @@ void portRemakeFxBackdrop(const void* effect, int cam, float alpha) {
       }
     }
   }
+}
+
+int portRemakeFxParts(unsigned id) {
+  int parts = 0;
+  for (const auto& s : sSets) {
+    if (s->id == id && s->model == nullptr) {
+      for (const Inst& in : s->insts) {
+        parts |= solidInst(*in.em) ? 1 : 2;
+      }
+    }
+  }
+  return parts;
+}
+
+void portRemakeFxPass(int parts) {
+  sPassParts = parts;
+}
+
+int portRemakeFxIsModel(unsigned id) {
+  for (const auto& s : sSets) {
+    if (s->id == id) {
+      return s->model != nullptr ? 1 : 0;
+    }
+  }
+  return 0;
 }
 
 int portRemakeFxCamOf(unsigned id) {
@@ -4678,7 +5051,7 @@ void effectLampsFeed(bool battle) {
   };
   for (const auto& sp : sSets) {
     const FxSet& s = *sp;
-    if (s.battle != battle || s.offWorld || (s.rec >= 0 && !rfx3d::roomFxShown(size_t(s.rec)))) {
+    if (s.battle != battle || s.offWorld || s.level <= 0.0f || (s.rec >= 0 && !rfx3d::roomFxShown(size_t(s.rec)))) {
       continue;
     }
     const float fade = s.stopped && stopFade() > 0.0f ? std::clamp(1.0f - (s.time - s.stopTime) / stopFade(), 0.0f, 1.0f)
@@ -4776,12 +5149,139 @@ void portRemakeFxStop(const void* effect) {
   }
 }
 
-int portRemakeFxTick(const char* area, int inBattle, unsigned* ids, float* centres, int max) {
+// The ground effects (port/src/common/remake_ground_pc.c): the effect the player's own table names for this action, on
+// this surface, in this form, in this room, started at (x, y, z) under the key `effect`. The caller's place, turn and
+// size stand alone: the record's own are for the remake's own callers. *flags: the record's (0x40: it turns with whom
+// it follows). 0: the table has none or its set isn't drawable, 1: started, 2: started with an emitter left out
+int portRemakeFxGround(int act, int painted, int surface, int style, const char* object, const char* room, float x,
+                       float y, float z, float scale, const void* effect, unsigned* flags) {
+  static const rgnd::Index index = [] {
+    rgnd::Index ix;
+    const std::vector<SetRec>& recs = setRecs();
+    for (size_t i = 0; i < recs.size(); i++) {
+      if (!recs[i].set.empty()) {
+        ix.add(recs[i].name, int(i));
+      }
+    }
+    FLOG("the ground effects: %zu named in the effect data", ix.size());
+    return ix;
+  }();
+  const int at = index.find(act, painted != 0, surface, style, object, room);
+  if (at < 0) {
+    sayOnce("ground: no effect for action " + std::to_string(act) + " on " + std::to_string(surface) + " in form " +
+            std::to_string(style));
+    return 0;
+  }
+  const SetRec& r = setRecs()[size_t(at)];
+  const std::vector<Emitter>* set = nullptr;
+  PtclFile* file = recFile(r.set, &set);
+  if (file == nullptr) {
+    sayOnce("ground: no particle set " + r.set);
+    return 0;
+  }
+  auto s = std::make_unique<FxSet>();
+  s->id = sNextId++;
+  if (sNextId == 0) {
+    sNextId = 1;
+  }
+  s->effect = effect;
+  s->scale = unitScale() * scale;
+  s->origin[0] = x, s->origin[1] = y, s->origin[2] = z;
+  s->pinned = act < PORT_GROUND_MOVE; // (left where it was made; the loops go along with him, portRemakeFxMove)
+  s->file = file;
+  s->name = r.set;
+  int skipped = 0;
+  for (const Emitter& e : *set) {
+    if (!e.skip.empty()) {
+      sayOnce(s->name + "/" + e.name + ": " + e.skip + " emitter not drawn yet");
+      skipped++;
+      continue;
+    }
+    skipped += addInst(*s, e, -1, m3Id());
+  }
+  if (s->insts.empty()) {
+    return 0;
+  }
+  if (flags != nullptr) {
+    *flags = r.flags;
+  }
+  if (envOn("TTYD_REMAKE_FX_LOG")) {
+    char k[20];
+    FLOG("ground: action %d on %d in form %d -> %s at %.0f %.0f %.0f x%.2f, %zu sets live", act, surface, style,
+         rtNameHasKey(r.name.c_str()) ? r.name.c_str() : rtNameKey(r.name.c_str(), k), x, y, z, scale,
+         sSets.size() + 1);
+  }
+  sSets.push_back(std::move(s));
+  return skipped > 0 ? 2 : 1;
+}
+
+// whether a set started under this key still runs
+int portRemakeFxAlive(const void* effect) {
+  for (const auto& s : sSets) {
+    if (s->effect == effect && !s->stopped) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+// the live size of the sets under this key (1 a remake unit; what is already out keeps the size it was made at)
+void portRemakeFxSize(const void* effect, float scale) {
+  for (auto& s : sSets) {
+    if (s->effect == effect) {
+      s->scale = unitScale() * scale;
+    }
+  }
+}
+
+// A battle's shared effects (CMN.ptcl, 8 MB packed, CMN.bfres, the area's own) read at its start by the reader threads
+// (rtex::readKeep), so its first effect doesn't wait on the disk: 2.7 s of the game thread on a busy PC, longer on an SD
+// card (12-18). $TTYD_REMAKE_FX_PRELOAD=0: read when first drawn, as before
+static void battlePreload() {
+  static const bool off = envF("TTYD_REMAKE_FX_PRELOAD", 1.0f) == 0.0f;
+  const std::string& rt = root();
+  if (off || rt.empty()) {
+    return;
+  }
+  int asked = 0;
+  for (const std::string& name : {std::string("CMN"), sArea}) {
+    if (!name.empty() && sFiles.count(name) == 0) {
+      rtex::readKeep((fs::path(rt) / "effect" / "particle" / (name + ".ptcl.zst")).string());
+      asked++;
+    }
+  }
+  const std::string models = rfx3d::fxModelFile("effect/particle/CMN");
+  if (!models.empty()) {
+    rtex::readKeep(models);
+    asked++;
+  }
+  static int s_told = 0;
+  if (asked > 0 && s_told < 4) {
+    s_told++;
+    FLOG("battle start: %d effect files read ahead (CMN%s%s)", asked, sArea.empty() ? "" : ", ", sArea.c_str());
+  }
+}
+
+int portRemakeFxTick(const char* area, int inBattle, int effectsOn, unsigned* ids, float* centres, int max) {
   sTickBattle = inBattle != 0;
   if (area != nullptr && sArea != area) {
     sArea = area;
     areaChanged(sArea);
   }
+  static bool s_wasBattle = false;
+  static std::string s_keptFor; // (the area whose files a battle's start asked for; "" none)
+  if (inBattle != 0 && !s_wasBattle && effectsOn != 0) {
+    battlePreload();
+    s_keptFor = sArea;
+  }
+  if (inBattle == 0 && !s_keptFor.empty() && s_keptFor != sArea) {
+    // (the area left: what its battles asked for and never drew isn't held for the rest of the session)
+    s_keptFor.clear();
+    if (const int n = rtex::readKeepDrop(); n > 0) {
+      FLOG("%d effect files read ahead and never drawn let go", n);
+    }
+  }
+  s_wasBattle = inBattle != 0;
   if (inBattle == 0) {
     ambientStep(); // (the room's own effects: they wait in a battle, as the field's do)
   }
@@ -4806,7 +5306,7 @@ int portRemakeFxTick(const char* area, int inBattle, unsigned* ids, float* centr
       sSets.erase(sSets.begin() + long(i));
       continue;
     }
-    if (n < max && !s.offWorld) {
+    if (n < max && !s.offWorld && s.level > 0.0f) {
       ids[n] = s.id;
       std::memcpy(centres + n * 3, s.origin, sizeof(float) * 3);
       n++;
@@ -4954,6 +5454,9 @@ void portRemakeFxDraw(unsigned id, float (*view)[4]) {
     for (const Inst* inp : order) {
       const Inst& in = *inp;
       const Emitter& e = *in.em;
+      if (sPassParts != 0 && solidInst(e) != (sPassParts == 1)) {
+        continue;
+      }
       static const bool meshSoftOn = envF("TTYD_REMAKE_FX_MESH_SOFT", 1.0f) != 0.0f;
       const bool meshSoft = meshSoftOn && seeThroughMesh(e);
       const bool sliced = soft && setDepth > 60.0f && blended(e) && e.depthTest && !e.distort && !e.warp &&

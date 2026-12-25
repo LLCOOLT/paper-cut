@@ -9,7 +9,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
+#include "port/remake_deferred_math.h"
 #include "port/room_coating.h"
 
 namespace rlf {
@@ -72,7 +74,7 @@ struct Item {
   bool alphaTest = false;
   float alphaRef = 0.5f;
   int cull = 0;              // 0 none, 1 front, 2 back (GX's, before the mirror)
-  bool pattern = false;      // the pattern lerp (Q20d): param_1v, k
+  bool pattern = false;      // the pattern lerp (Q20d): #h5c250355f2b03fec, k
   bool aurora = false;       // an aurora sheet (relay 489): its palette albedo, _d0's two tones, _p0 the UV3 mask
   float param1v[3]{};
   float k = 1.0f;
@@ -85,6 +87,8 @@ struct Item {
   float exEmitY = 0.0f;
   bool bakeOcc = false, bakeShadow = false, bakeLum = false;
   int row = 0;               // the material row (Q16, Q20a)
+  bool backRow = false;      // its faces seen from behind take the row after it
+  bool passes = false, passesBack = false; // light comes through it (front, back faces): t2.z holds _m0's blue
   // a decal (Q22(1)), drawn after every surface in the order offered: 0 none (a surface), 1 base (its albedo over
   // t0, its alpha raising t0.a), 2 detail (its albedo over t0, its F0 / roughness over t2's), 3 occlusion (the
   // smaller t0.a), 4 shadow (the smaller shadow result, t3.w: Q25a), 5 multimap (its map's occlusion and sun,
@@ -100,8 +104,10 @@ struct Item {
   float decalI = 1.0f, decalShadow = 0.0f;
   // a sun caster (Q27 a): drawn into the cascades and counted in the casters' box (a surface only)
   bool casts = false;
-  // a shadow model's shape (its bone's ShadowType 9): a sun caster only, never drawn into the G-buffer (a0 may be 0)
+  // a shadow model's shape (its bone's #h9b7aa806d546a3e9 9): a sun caster only, never drawn into the G-buffer (a0 may be 0)
   bool castOnly = false;
+  // a sun caster of the room's own model; one marked as hidden from the room; one marked late (Shadow::dropHidden ..)
+  bool castRoom = false, castHidden = false, castLate = false;
   // a paper character's card (6.2): its normal turned to face the camera, whichever way the triangle faces
   bool face = false;
   // an after-reflection shape (Q30-4): no trace, no sun lobe on its pixels (t1's 2-bit alpha carries it, and the
@@ -110,7 +116,7 @@ struct Item {
   // a no-sun-shadow surface (its bone's mask word; the stencil target's 0x01): w 1 on its pixels (Q30-3)
   bool noSunShadow = false;
   // a forward translucent's (Q29): its class (remake_deferred_math.h FwdBlend), its blend string "blend",
-  // translucency_render_order, its options (remake_matclass.h Class::fwdOpts)
+  // #h2ca5fd57bc747ab6, its options (remake_matclass.h Class::fwdOpts)
   int fwdClass = 0;
   bool fwdBlendString = false;
   int renderOrder = -1;
@@ -123,7 +129,7 @@ struct Item {
   rcoat::Params coat;
   uint32_t tm = 0;
   // ---- (the coating)
-  // ---- the normal map (use_normal_map; a surface or a forward translucent with tangents): n0 its texture
+  // ---- the normal map (#habe3634274b82763; a surface or a forward translucent with tangents): n0 its texture
   // (kTexBc5Snorm), its UV set (true _u0, false _u1) and the 2x3 its texsrt gives (remake_nmap_math.h srtMatrix)
   uint32_t n0 = 0;
   bool nmUv0 = true;
@@ -141,12 +147,15 @@ struct Item {
   int fadeProgram = 0;
   float fadeOpacity = 1.0f;
   int fadeClass = 0;
-  uint8_t fadeOpts = 0;
+  uint16_t fadeOpts = 0;
+  // an object the camera is near (remake_nearfade.inc), or somebody on it: its own pass straight over the lit frame,
+  // depth first, lit as the light pass lights it (room_chars.inc nearDraw); fadeClass 1 blended over, 2 added
+  bool nearFade = false;
   // ---- the decals' projection (room_decal.inc): a decal (1..5, 8) drawn as the remake's unit box placed by its bone,
   // never its shape's mesh: boxMv the box's view-space matrix (the bone's model-view x diag(DP1, DP3, DP2)), rect
   // DP[4..7] (start corner, end corner), paste the paste type (DP[8]), excl the exclusion state (remake_decal_math.h
-  // rdcl::State, from DP[11] and the Decal_Exclude_* keys), afterGrass (Decal_DrawPass 1: never on AR pixels),
-  // distAtten (use_distance_atten: x p0's red at |box y|)
+  // rdcl::State, from DP[11] and the Decal_Exclude_* keys), afterGrass (#hd5985c70e38399c4 1: never on AR pixels),
+  // distAtten (#h531fc242de59a9f5: x p0's red at |box y|)
   bool box = false;
   float boxMv[3][4]{};
   float rect[4]{0, 0, 1, 1};
@@ -156,6 +165,16 @@ struct Item {
   // a surface's stencil bits for the decals' tests: the map model (0x80), a decal receiver (0x20, its bone's mask
   // word); noPaperBit: a card without the paper characters' 0x40 (an after-reflection field item: 0x08 alone)
   bool mapModel = false, decalReceiver = false, noPaperBit = false;
+  // the star tiles (port/remake_star_math.h): the star picture in p0 on the albedo's UVs, how far through the loop,
+  // its points. Takes the normal map's and the pattern's places in the item
+  bool star = false;
+  float starPhase = 0.0f;
+  float starPacked[8]{};
+  // the sea's haze by height (remake_sea.inc): its colour, strength, the height it ends at, 1 over its span, its curve;
+  // the vertex's height in the fourth UVs' u. Takes the normal map's place in the item
+  bool haze = false;
+  float hazeV[7]{};
+  bool farAway = false; // (a surface: the darkness filter takes it as past everything, t3.w 2)
   // ---- (the decals' projection)
   // ---- the tracing-paper leaves (remake_leaf_math.h): a forward one (decal 10) drawn as the remake's tracing paper
   // after every other forward translucent: its colour from two pictures (RGBA8 sRGB, x rlf::kScale), d0 the albedo x
@@ -169,18 +188,58 @@ struct Item {
   float leafRest[3]{0, 0, 0};
   float leafFloor = 0.3f, leafAlphaScale = 0.7f;
   // ---- (the tracing-paper leaves)
+  int paperId = 0; // a paper character's shape that casts his own shadow (paperCaster's answer), whatever its decal
 };
 // (game thread) a leaf group's layer lights as its picture was made (the shader-equals-spec check's)
 void leafCheckLayer(int group, const rlf::Layer& layer);
 // (game thread, the scene's draw) a stencil-shadow caster record this frame: its bone's matrix as the draw loaded it
-// (view space: columns X, Y, Z and the translation), its ShadowType (2 ellipse, 4 circle, 5 rounded box; 3 the
-// box, unused by the data) and its StencilShadowParams (length: negative for an item's end-faded record)
+// (view space: columns X, Y, Z and the translation), its #h9b7aa806d546a3e9 (2 ellipse, 4 circle, 5 rounded box; 3 the
+// box, unused by the data) and its #hee79778c4b76bb29 (length: negative for an item's end-faded record)
 struct StencilCaster {
   float mv[3][4]{};
   int kind = 5;
   float len = 6.0f, dark = 0.5f, blur = 0.5f, radius = 0.0f;
+  // a character's GameCube shadow as a circle (remake_3d_deferred.inc portRemakeCharShadow): dropped where a remake
+  // character's own record (character) lies in its column (that character's shadow is its model's)
+  bool gc = false;
+  bool character = false;
+  float owner[3]{}; // (gc: where its character stands, view space: gone with his paper shadow)
 };
 void stencilCaster(const StencilCaster& c);
+// ---- the paper-shaped shadows (room_papercast.inc)
+// (game thread, the scene's draw) a character whose shapes cast his own shadow this frame; its id for Item::paperId
+// (0: none). Offered again under the same key: the same shadow
+struct PaperCaster {
+  int key = 0;            // who, the same from picture to picture and for each of his models
+  float at[3]{};          // where he stands (view space)
+  float reach = 5.0f;     // his round shadow's middle is within this of it, across (view units)
+  int channel = 0;        // the room's values: 0 the characters', 1 the solid ones'
+  bool rect = false;      // never a square map
+  bool none = false;      // no shadow at all, no round one either (a scene took it away)
+  bool ownLight = false;  // the way toward a light of his own (the room's axes)
+  float light[3]{0, 1, 0};
+  float mul = 1.0f;       // of the darkness
+};
+int paperCaster(const PaperCaster& c);
+// the last frame's: for the log
+struct PaperStats {
+  int shown = 0, offered = 0, dropped = 0, square = 0, flat = 0;
+  int sides[3]{}; // (maps of 128, 256, 512)
+  int width = 0, height = 0;
+  float light[3]{};
+  float unit = 1.0f;
+};
+const PaperStats& paperStats();
+// a battle (no G-buffer): the stage's depth taken before the first fighter is drawn, once a picture; then, with every
+// fighter drawn, their shadows over the stage (share: how much of a surface's colour a whole shadow takes). False: none
+// drawn, the round ones stand. And whether `key` has one in this picture; and that battles want them at all, so that
+// their pipelines are built behind the room's fade
+void paperStage();
+struct Light;
+bool paperFight(const Light& L, float share);
+bool paperHas(int key);
+void paperFightsWanted(bool want);
+// ---- (the paper-shaped shadows)
 // (game thread) the game's logic clock: one tick per 33.3 ms (30 calcs a second), counted from the start
 uint64_t logicTick();
 // (game thread, the scene's draw) one surface for this frame's G-buffer; `dynamic`: its positions and normals are
@@ -188,12 +247,30 @@ uint64_t logicTick();
 bool offer(const MeshDesc& mesh, bool dynamic, const Item& item); // (false: not taken)
 // this frame's light (the lighting notes 2.2, Q1-Q4, Q7, Q22(2)): the remake room's values, as the room
 // set gives them; no stand-in for a value the set doesn't have (Q21-1)
+// the finale's hands of shadow (port/settings/hd/remake_finale.inc fills it, features/room_hands.inc draws it). far: what
+// lies farther from the eye than `split` (or nothing at all); near: the rest where there is no row on the floor. P:
+// how far they have come; Size: across and along; Turned: from above. Floor values in the room's units, the angle
+// from the room's depth. pics: rhand::kFrames of each of the two moving hands, w x h bytes each
+struct Hands {
+  bool on = false, floorOn = false, fixedEye = false;
+  float farP = 0.0f, nearP = 0.0f, floorP = 0.0f;
+  float farSize[2]{1, 1}, nearSize[2]{1, 1}, floorSize[2]{40, 40};
+  bool farTurned = false, nearTurned = false;
+  float farSpeed[2]{1, 1}, floorSpeed[2]{1, 1};
+  float split = 200.0f, eye[3]{}, floorAngle = 0.0f, floorHeight = 100.0f;
+  int farRows = 0, floorRows = 0;
+  float steps = 30.0f, counter = 0.0f;
+  float tint[3]{0.15f, 0.15f, 0.15f}, tintFigure[3]{0.25f, 0.25f, 0.25f}, tintFar[3]{0.1f, 0.1f, 0.1f};
+  std::shared_ptr<const std::vector<uint8_t>> pics;
+  int w = 0, h = 0;
+};
 struct Light {
   float viewToRoom[3][4]{};    // rows: a view direction into the remake room's axes (unit)
   float viewToRoomPos[3][4]{}; // rows: a view point into the remake room's units
   float sunView[3]{0, 1, 0};   // toward the sun (view space, unit)
   float sunRgb[3]{};           // the sun's colour (linear; the CPU's x pi over the shader's 1/pi)
   bool sunShadow = false;      // the cascade on (sunShadowOn and a map this frame)
+  bool shadowOnMap = true;     // the map model's own surfaces take it (receiveSunDynamicOnBase)
   float ambient[3]{};          // globalAmbient
   float diffMul[3]{};          // the diffuse IBL's multiplier x its exposure (Env11); 0: off (Q3)
   float rotH = 0, rotV = 0;    // the IBL cube's turns (radians)
@@ -203,8 +280,9 @@ struct Light {
   float mulRatio = 0;          // dynMulBakeRatio
   float iblK = 0, iblKexp = 1; // dynShadowDiffIbl and its exponent
   float aoMix = 0;             // aoAlbedoMix
-  float rows[64][16]{};        // each row: metal, bake, bloomMask, overall; ratio, unlit, h, giScale; add rgb, 0;
+  float rows[rdm::kRows][16]{}; // each row: metal, bake, bloomMask, overall; ratio, unlit, h, giScale; add rgb, 0;
                                // tint, desat, tintByAlbedo, lampSpecular
+  float through[rdm::kRows][2]{}; // each row: the lamps' light from behind, from any side and by where the lamp is
   // the specular IBL (Q16): the cubes' multipliers x their exposure (Env3, Env12), the metal cube's turns (radians)
   float specMul[3]{}, metalMul[3]{};
   float rotHMetal = 0, rotVMetal = 0;
@@ -221,11 +299,17 @@ struct Light {
   // the characters' baked shade b (Q30-2): giShadowGain (raw), AsBright, the enhance curve's low and high,
   // peraCharaProbeShadowIntensity, W (BufferLevel / 255 with hiLumGain, else 0)
   float shadeP = 1.0f, shadeEl = 0.0f, shadeEh = 0.0f, shadeIpera = 1.0f, shadeW = 0.0f;
+  float shadeNight = 0.0f, shadeDusk = 0.0f; // (day and night: how much of the baked sun is gone, how low and warm it is; 0 by day)
   bool shadeBright = false;
   // the shadow factor F = 1 + SC (V - 1) + step(V >= t) (max(BS, 1) - 1) ((V - t) / (1 - t))^3 (the specular IBL's
   // without the lift): SC the event shadow light's colour while it is on, else white; BS, t the set's shadowCorrect
   float shadowColor[3] = {1, 1, 1};
   float shadeBs = 1.0f, shadeBegin = 0.0f;
+  // the darkness outside the flame lamps' circles, asked for by the finale's voices scenes whatever the set's own kind
+  // (room_lamps.cpp), and the lamps' share of their light in it
+  bool flameDark = false;
+  float flameShare = 1.0f;
+  Hands hands; // the finale's hands of shadow
   // the SSAO (Q30-3): /ssao/visible, radius, bias (a cosine threshold), power_exponent
   bool ssao = false;
   float ssaoRadius = 2.0f, ssaoBias = 0.5f, ssaoPower = 5.0f;
@@ -240,7 +324,12 @@ struct Light {
     float boxMin[3]{}, boxMax[3]{};
     float ddT0 = 0, ddT1 = 0;
     float extNew = 0, extBias = 0.001f;
+    float closeOffset = 0, depthCorrect = 0; // (rdm::closeReceiver's shift, rdm::casterDepth's share)
     int mapSet = 11; // /depthShadow/shadowMapSizeSet (Q28-1: the sizes' table row)
+    // a few sets' own rules (room_params.h dsNoSecond, dsRoomLate): the hidden casters left out; the room's own late;
+    // the marked ones late (in those sets only)
+    bool dropHidden = false, roomLate = false, markedLate = false;
+    float vsm[3]{4, 1.5f, 0.6f}; // the moments' blur (count, intensity, bias), when the set names none
   } shadow;
   // ---- the character passes (room_chars.inc) ----
   // the player's silhouette off (/etc/disablePlayerSil, a battle); hidden for the Stop state (an event has the
@@ -257,6 +346,24 @@ struct Light {
     float intensity[3]{1, 1, 1};
     float bakeK = 1, dynK = 1, useDetail = 0;
   } coat;
+  // the paper-shaped shadows (room_papercast.inc): the set's two channels, as they are now (a category's blend in
+  // them); distances in room units, darkness and share in percent
+  struct Paper {
+    bool on = false;
+    bool lighter = false; // (Lighting: Lighter)
+    bool fight = false;   // (a battle's: paperFight)
+    struct Channel {
+      float toward[3]{0, 1, 0}; // the way toward its light (the room's axes), before the turn after the camera
+      bool turn = false;
+      float limit = 90.0f;
+      float dark = 0.0f, share = 0.0f;
+      bool darkFadeOn = false, blurFadeOn = false;
+      float darkFade[2]{}, blurFade[2]{};
+      bool cut = false; // (a battle: nothing below this height casts)
+      float cutAt = 0.0f;
+    } ch[2];
+    float taps = 0.0f, intensity = 0.0f, spread = 0.0f;
+  } paper;
   bool skipSun = false; // (/ssr/new/skipSunSpecular: no sun specular lobe in the resolve)
 };
 // (game thread) the probe volumes (4.2): every probe's four lobes (axis0..3, rgb each, ((y nz + z) nx + x)), the

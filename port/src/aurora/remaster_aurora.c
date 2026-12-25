@@ -481,6 +481,7 @@ void portRemasterApply(void) {
 }
 
 int portRoomLightReadsDepth(void); /* room_light_aurora.c: the remake rooms' light this frame */
+int portDayNightReadsDepth(void);  /* daynight_aurora.c: the outdoor rooms' time of day this frame */
 
 int portScenePostReadsDepth(void) {
     static int* sRtLevel;
@@ -488,5 +489,5 @@ int portScenePostReadsDepth(void) {
         sRtLevel = portSettingsFind("rt_lighting");
     }
     return sReadsDepth || (sRtLevel != NULL && *sRtLevel > 0 && portRtLightingAvailable()) ||
-           portRoomLightReadsDepth();
+           portRoomLightReadsDepth() || portDayNightReadsDepth();
 }

@@ -34,8 +34,8 @@ int portRemakeScriptTryLockMs(int ms);
 void portRemakeScriptLock(void);
 void portRemakeScriptUnlock(void);
 /* for a long reader off the main thread, holding the lock, between its steps: when a TryLock came back 0 since the
- * lock was taken, it lets go for a moment (up to 50 ms) so that one gets it, then takes it again (blocking). The
- * reader's returned pointers are not valid across it */
+ * lock was taken, it lets go until that one has had its turn (250 ms at most; no other reader gets in between), then
+ * takes it again (blocking). Never on the game's thread. The reader's returned pointers are not valid across it */
 void portRemakeScriptYield(void);
 /* a reader's step run on the prep thread, under the lock, after every (re)load (and at once on that thread when the
  * rows are already read); one hook is added once however often this is called. A hook calls rt* directly and never

@@ -15,6 +15,11 @@ int portRemake3dFeetFloor(float x, float y, float z, float range, float band, Po
     return 0;
 }
 
+int portRemake3dFeetFloorBatch(int on) {
+    (void)on;
+    return 0;
+}
+
 int portRemake3dFeetRoomReady(void) {
     return 0;
 }

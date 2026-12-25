@@ -12,11 +12,12 @@
 // - After the tone map (0xb0, then 0xd1): roomEvfAfterTone, a resolve of the toned frame, then an encoder task of
 //   ours (decode to linear, the distortion, the radial blur, the feedback blur, EventFilter's pass mode 2, the
 //   monitor filter, in the remake's order) and a draw that puts the result back, encoded, in the scene's pass.
-// - OverWriteColor (0x20, 0x5f): the formulas only (remake_evf_math.h); its G-buffer pass belongs to the deferred
+// - #h345531b0f837a4a5 (0x20, 0x5f): the formulas only (remake_evf_math.h); its G-buffer pass belongs to the deferred
 //   path's surfaces (not drawn here).
 // The game thread holds every filter's state and runs its clock (the game's retrace count: 1/60 s a count, the
 // remake's 2 units per 33.3 ms calc at the same rate), never frozen for events or menus.
 #include <aurora/gfx.hpp>
+#include <aurora/scene.h>
 #include <webgpu/webgpu_cpp.h>
 
 #include <SDL3/SDL_log.h>
@@ -29,8 +30,10 @@
 #include <string>
 
 #include "port/remake_evf.h"
+#include "port/remake_deferred_math.h"
 #include "port/remake_evf_math.h"
 #include "port/room_deferred.h"
+#include "port/room_sway.h"
 #include "port/worker_pipelines.h"
 #include "room_stage_tap.h" // (the check's tap)
 
@@ -51,7 +54,7 @@ constexpr wgpu::TextureFormat kWork = wgpu::TextureFormat::RGBA16Float; // (the 
 struct State {
   EventFilter ef;
   bool starMasks = false;   // (the Crystal Stars drawn by their caller are marked)
-  bool whiteEnding = false; // (starstone_white_end's fade)
+  bool whiteEnding = false; // (#h3e7f8a6ce44cef3e's fade)
   float whiteT = 0;         // (its units, capped at 60)
   Radial rb;
   int rbMode = 0; // 0 none, 1 the battle helper's ramp, 2 a pulse
@@ -60,6 +63,7 @@ struct State {
   Feedback fb;
   Distortion dist;
   Monitor mon;
+  bool sepia = false; // the ending's photograph is up
   double clock = 0; // (the time of day the distortion and monitor read, seconds)
   float exposure = 1;
   unsigned lastRetrace = 0;
@@ -151,10 +155,19 @@ struct PostU {
                   // speed), noise alpha, colour bar; scroll speed, time, threshold, curve; scroll elapsed, T
   float fill[4];  // EventFilter mode 2: linear rgb / E, w
   float fillp[4]; // type, mask mode, the mark, -
+  // the sway of the sunken view (port/room_sway.h): a pixel's clip point (its w 1) to the room's y, z and w (rows);
+  // the viewport; the depth range, the clip's y and z (its y far up without one); the strength near and far, the near
+  // z, 1 / the span; the waves across and down, the clock's turn, 1 / the picture's shape; the way's cosine and sine
+  float sRow[3][4];
+  float sView[4];
+  float sClip[4];
+  float sAmp[4];
+  float sWave[4];
+  float sWay[4];
 };
 static_assert(sizeof(PostU) % 16 == 0);
 
-enum PostFlag : uint8_t {
+enum PostFlag : uint16_t {
   kPfDist = 1,
   kPfRadial = 2,
   kPfFbBlend = 4,
@@ -162,19 +175,22 @@ enum PostFlag : uint8_t {
   kPfFill = 16,
   kPfMon = 32,
   kPfMonHist = 64,
+  kPfSway = 128,
+  kPfSepia = 256,
 };
 struct PostPayload {
   WGPUTextureView snap = nullptr; // (the toned frame, display-encoded; its alpha the marks)
   aurora::gfx::Range uni{};
+  WGPUTextureView depth = nullptr; // (the sway's: the scene's depth under it; null without one)
   uint16_t w = 0, h = 0;
-  uint8_t flags = 0;
+  uint16_t flags = 0;
 };
 static_assert(sizeof(PostPayload) <= aurora::gfx::InlineDrawPayloadSize);
 struct BlitPayload {
   uint32_t frame = 0;
 };
 
-enum PostVariant { kPvDecode = 0, kPvDistort, kPvRadial, kPvFeedback, kPvFill, kPvMonitor, kPvCount };
+enum PostVariant { kPvDecode = 0, kPvDistort, kPvRadial, kPvFeedback, kPvFill, kPvMonitor, kPvSway, kPvSepia, kPvCount };
 enum FillVariant { kFvColor1 = 0, kFvBright1, kFvColor2, kFvBright2, kFvCount };
 
 constexpr const char* kPrelude = R"(
@@ -208,6 +224,12 @@ struct Post {
   m4: vec4f,
   fill: vec4f,
   fillp: vec4f,
+  s_row: array<vec4f, 3>,
+  s_view: vec4f,
+  s_clip: vec4f,
+  s_amp: vec4f,
+  s_wave: vec4f,
+  s_way: vec4f,
 };
 @group(0) @binding(0) var<uniform> u: Post;
 @group(0) @binding(1) var src: texture_2d<f32>;
@@ -219,7 +241,7 @@ struct Post {
 // when bound at full size
 @group(0) @binding(5) var<storage, read_write> etap: array<vec4f>;
 
-// the remake's uv at a pixel (v up: 0 at the bottom row, no flip of the script centre: cam::GetScreenPos's sense)
+// the remake's uv at a pixel (v up: 0 at the bottom row, no flip of the script centre: cam::#h22d58b0e05a6948b's sense)
 fn uv_of(pos: vec4f) -> vec2f {
   return vec2f(pos.x * u.size.z, 1.0 - pos.y * u.size.w);
 }
@@ -259,7 +281,7 @@ fn fs_decode(in: VsOut) -> @location(0) vec4f {
   return vec4f(decode(c.rgb), c.a);
 }
 
-// filter/event_radialblur and preset 1: N bilinear taps toward the centre, uv - k s d, s = |d| R / N
+// filter/#hccd1e05ddbcc48be and preset 1: N bilinear taps toward the centre, uv - k s d, s = |d| R / N
 @fragment
 fn fs_radial(in: VsOut) -> @location(0) vec4f {
   let frame = textureLoad(src, vec2i(in.pos.xy), 0);
@@ -299,7 +321,7 @@ fn fs_radial(in: VsOut) -> @location(0) vec4f {
   return o;
 }
 
-// filter/event_feedbackblur and preset 1: rate x the previous capture + (1 - rate) x the frame
+// filter/#he5505bd3283c7162 and preset 1: rate x the previous capture + (1 - rate) x the frame
 @fragment
 fn fs_feedback(in: VsOut) -> @location(0) vec4f {
   let frame = textureLoad(src, vec2i(in.pos.xy), 0);
@@ -314,6 +336,15 @@ fn fs_feedback(in: VsOut) -> @location(0) vec4f {
     etap[tb + 32] = o;
   }
   return o;
+}
+
+// an old photograph's brown: the picture's brightness in one warm colour (of our own), by the amount
+@fragment
+fn fs_sepia(in: VsOut) -> @location(0) vec4f {
+  let frame = textureLoad(src, vec2i(in.pos.xy), 0);
+  let grey = dot(frame.rgb, vec3f(0.3, 0.59, 0.11));
+  let brown = min(grey * vec3f(1.45, 1.0, 0.52), vec3f(1.0));
+  return vec4f(mix(frame.rgb, brown, u.radn.z), frame.a);
 }
 
 // EventFilter at 0xd1 (pass mode 2) on the toned frame: where the mask test passes (mask mode 1: the marked
@@ -356,7 +387,49 @@ fn fs_distort(in: VsOut) -> @location(0) vec4f {
 }
 )";
 
-// filter/event_monitor
+// the sway of what lies far under the sea (port/remake_sea_math.h, of our own): each point there reads the picture a
+// little beside itself, by a sine across the screen. Only points of the room under the one height and behind the other
+// depth move, and only by what lies there too, so nothing in front (Bowser, the HUD drawn after) smears into it
+constexpr const char* kPostSway = R"(
+fn sway_strength(p: vec2i) -> f32 {
+  let q = clamp(p, vec2i(0), vec2i(u.size.xy) - vec2i(1));
+  let d = textureLoad(aux, q, 0).r;
+  let at = vec2f(q) + vec2f(0.5);
+  let c = vec4f((at.x - u.s_view.x) / u.s_view.z * 2.0 - 1.0, 1.0 - (at.y - u.s_view.y) / u.s_view.w * 2.0,
+                (d - u.s_clip.x) / u.s_clip.y, 1.0);
+  let w = dot(u.s_row[2], c);
+  if (abs(w) < 1e-9) {
+    return 0.0;
+  }
+  let y = dot(u.s_row[0], c) / w;
+  let z = dot(u.s_row[1], c) / w;
+  if (y > u.s_clip.z || z > u.s_clip.w) {
+    return 0.0;
+  }
+  return mix(u.s_amp.x, u.s_amp.y, clamp((z - u.s_amp.z) * u.s_amp.w, 0.0, 1.0));
+}
+@fragment
+fn fs_sway(in: VsOut) -> @location(0) vec4f {
+  let px = vec2i(in.pos.xy);
+  let frame = textureLoad(src, px, 0);
+  let k = sway_strength(px);
+  if (k == 0.0) {
+    return frame;
+  }
+  let uv = in.pos.xy * u.size.zw;
+  let m = sin(6.2831853 * (uv.x * u.s_wave.x + uv.y * u.s_wave.y) + u.s_wave.z) * k;
+  let q = uv + vec2f(m * u.s_way.x * u.s_wave.w, -m * u.s_way.y);
+  // (the four texels it mixes: one that doesn't sway keeps the pixel as it was)
+  let b = vec2i(floor(q * u.size.xy - vec2f(0.5)));
+  if (sway_strength(b) == 0.0 || sway_strength(b + vec2i(1, 0)) == 0.0 || sway_strength(b + vec2i(0, 1)) == 0.0 ||
+      sway_strength(b + vec2i(1, 1)) == 0.0) {
+    return frame;
+  }
+  return vec4f(textureSampleLevel(src, lin, q, 0.0).rgb, frame.a);
+}
+)";
+
+// filter/#h29203738ccc0aa16
 constexpr const char* kPostMon = R"(
 fn hsv_of(c: vec3f) -> vec3f {
   let mx = max(c.r, max(c.g, c.b));
@@ -467,7 +540,7 @@ fn masked_out(pos: vec4f) -> bool {
   return marked != (f.p.y > 0.5);
 }
 
-// filter/event_color (blend preset 1; the frame exposed already: the colour as authored) or filter/brightness
+// filter/#h4c898502f9a13b77 (blend preset 1; the frame exposed already: the colour as authored) or filter/brightness
 // (multiply: (k, k, k, 1))
 fn fill_out() -> vec4f {
   if (f.p.x < 0.5) {
@@ -718,8 +791,8 @@ void checkEvfTap(const float* rec) {
 }
 
 std::mutex sGpuMutex;
-wgpu::BindGroupLayout sPostLayout, sBlitLayout, sFillLayout;
-wgpu::ShaderModule sBaseMod, sDistMod, sMonMod, sBlitMod, sFillMod;
+wgpu::BindGroupLayout sPostLayout, sSwayLayout, sBlitLayout, sFillLayout;
+wgpu::ShaderModule sBaseMod, sDistMod, sMonMod, sSwayMod, sBlitMod, sFillMod;
 wgpu::Sampler sLin, sRep;
 
 wgpu::ShaderModule moduleOf(const wgpu::Device& dev, const std::string& code, const char* label) {
@@ -750,6 +823,10 @@ void ensureShared(const wgpu::Device& dev) {
     }
     const wgpu::BindGroupLayoutDescriptor ld{.label = "Remake event filters", .entryCount = 6, .entries = e};
     sPostLayout = dev.CreateBindGroupLayout(&ld);
+    // (the sway's: the same, its second picture the depth, read texel by texel)
+    e[2].texture.sampleType = wgpu::TextureSampleType::UnfilterableFloat;
+    const wgpu::BindGroupLayoutDescriptor sd{.label = "Remake sway", .entryCount = 6, .entries = e};
+    sSwayLayout = dev.CreateBindGroupLayout(&sd);
   }
   {
     wgpu::BindGroupLayoutEntry e{.binding = 0,
@@ -777,6 +854,7 @@ void ensureShared(const wgpu::Device& dev) {
   sBaseMod = moduleOf(dev, head + kTapFn + kPostBase, "Remake event filters");
   sDistMod = moduleOf(dev, head + kTapFn + kPostDist, "Remake distortion filter");
   sMonMod = moduleOf(dev, head + kTapFn + kPostMon, "Remake monitor filter");
+  sSwayMod = moduleOf(dev, head + kPostSway, "Remake sway");
   sBlitMod = moduleOf(dev, std::string(kPrelude) + kBlit, "Remake event filters back");
   sFillMod = moduleOf(dev, std::string(kPrelude) + kFill + kTapFn, "Remake event filter");
   // (the SDK default the radial blur's object samples with: clamped, all linear; the monitor's Repeat)
@@ -826,14 +904,18 @@ wgpu::RenderPipeline postBuild(const wgpu::Device& dev, const aurora::gfx::Rende
   std::unique_lock lock{sGpuMutex};
   ensureShared(dev);
   static const char* const kEntry[kPvCount] = {"fs_decode", "fs_distort", "fs_radial", "fs_feedback", "fs_fill",
-                                               "fs_monitor"};
+                                               "fs_monitor", "fs_sway", "fs_sepia"};
   if (variant < 0 || variant >= kPvCount) {
     return {};
   }
-  const wgpu::ShaderModule& mod = variant == kPvDistort ? sDistMod : variant == kPvMonitor ? sMonMod : sBaseMod;
+  const wgpu::ShaderModule& mod = variant == kPvDistort   ? sDistMod
+                                  : variant == kPvMonitor ? sMonMod
+                                  : variant == kPvSway    ? sSwayMod
+                                                          : sBaseMod;
   const wgpu::ColorTargetState target{.format = kWork};
   const wgpu::FragmentState fragment{.module = mod, .entryPoint = kEntry[variant], .targetCount = 1, .targets = &target};
-  const wgpu::PipelineLayoutDescriptor pld{.bindGroupLayoutCount = 1, .bindGroupLayouts = &sPostLayout};
+  const wgpu::PipelineLayoutDescriptor pld{.bindGroupLayoutCount = 1,
+                                           .bindGroupLayouts = variant == kPvSway ? &sSwayLayout : &sPostLayout};
   const wgpu::RenderPipelineDescriptor desc{
       .label = "Remake event filters",
       .layout = dev.CreatePipelineLayout(&pld),
@@ -975,11 +1057,13 @@ void postTask(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEnc
   PostPayload pp;
   std::memcpy(&pp, data, sizeof(pp));
   const wgpu::TextureView snap = wgpu::TextureView::Acquire(pp.snap);
-  wgpu::BindGroupLayout layout;
+  const wgpu::TextureView depth = pp.depth != nullptr ? wgpu::TextureView::Acquire(pp.depth) : wgpu::TextureView{};
+  wgpu::BindGroupLayout layout, swayLayout;
   wgpu::Sampler lin, rep;
   {
     std::lock_guard lock{sGpuMutex};
     layout = sPostLayout;
+    swayLayout = sSwayLayout;
     lin = sLin;
     rep = sRep;
   }
@@ -1006,7 +1090,8 @@ void postTask(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEnc
         {.binding = 4, .sampler = rep},
         rstap::groupEntry(5, ctx.device, sEvfTap),
     };
-    const wgpu::BindGroupDescriptor gd{.layout = layout, .entryCount = 6, .entries = e};
+    const wgpu::BindGroupDescriptor gd{
+        .layout = variant == kPvSway ? swayLayout : layout, .entryCount = 6, .entries = e};
     const wgpu::RenderPassColorAttachment att{
         .view = sW.v[dst], .loadOp = wgpu::LoadOp::Clear, .storeOp = wgpu::StoreOp::Store, .clearValue = {0, 0, 0, 0}};
     const wgpu::RenderPassDescriptor rp{.label = label, .colorAttachmentCount = 1, .colorAttachments = &att};
@@ -1027,6 +1112,9 @@ void postTask(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEnc
     pass(variant, sW.v[cur], aux, 1 - cur, label);
     cur = 1 - cur;
   };
+  if ((pp.flags & kPfSway) && depth && swayLayout) {
+    step(kPvSway, depth, "Remake sway");
+  }
   if (pp.flags & kPfDist) {
     step(kPvDistort, sW.v[2], "Remake distortion filter");
   }
@@ -1042,6 +1130,9 @@ void postTask(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEnc
   }
   if (pp.flags & kPfFill) {
     step(kPvFill, snap, "Remake event filter after the tone map");
+  }
+  if (pp.flags & kPfSepia) {
+    step(kPvSepia, sW.v[2], "Remake sepia");
   }
   if (pp.flags & kPfMon) {
     if (!sW.historyOk) {
@@ -1114,7 +1205,7 @@ void prewarm() {
 // room_light.cpp's hooks
 // =====================================================================================================================
 // (game thread, each compose of the HDR frame, before its task is pushed) the clock advanced, this frame's HDR fill
-// handed to the task; true while a filter hides the room's depth of field (BeginFilter's HIDE_BY_LAYER on the DOF)
+// handed to the task; true while a filter hides the room's depth of field (#h189b781d635e0418's HIDE_BY_LAYER on the DOF)
 bool roomEvfBegin(float exposure) {
   if (!live()) {
     return false;
@@ -1215,6 +1306,63 @@ void roomEvfHdr(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandE
   evfProbe(ctx, cmd, hdr, mask, 1);
 }
 
+// (game thread) the sway the room asked for (port/room_sway.h), good for the frame it was given in
+static RoomSway sSway;
+static uint32_t sSwayFrame = ~0u;
+void roomSwayFrame(const RoomSway& in) {
+  sSway = in;
+  sSwayFrame = aurora::gfx::current_frame();
+}
+namespace {
+// its numbers for the pass; false: none this frame
+bool swayFill(PostU& u, uint32_t w, uint32_t h) {
+  const rsea::Sway& s = sSway.s;
+  AuroraSceneView view;
+  if (sSwayFrame != aurora::gfx::current_frame() || !rsea::draws(s) || w == 0 || h == 0 || !aurora_scene_view(&view) ||
+      view.viewport[2] < 1.0f || view.viewport[3] < 1.0f) {
+    return false;
+  }
+  rdm::M4 proj, inv;
+  std::memcpy(proj.m, view.proj, sizeof(proj.m));
+  if (!rdm::inverse(proj, inv)) {
+    return false;
+  }
+  for (int c = 0; c < 4; c++) {
+    for (int r = 0; r < 2; r++) { // (the room's y and z)
+      float v = 0.0f;
+      for (int k = 0; k < 4; k++) {
+        v += sSway.viewToRoom[r + 1][k] * inv.m[k][c];
+      }
+      u.sRow[r][c] = v;
+    }
+    u.sRow[2][c] = inv.m[3][c];
+  }
+  std::copy(view.viewport, view.viewport + 4, u.sView);
+  u.sClip[0] = view.depthRange[0];
+  u.sClip[1] = std::fabs(view.depthRange[1] - view.depthRange[0]) > 1e-6f ? view.depthRange[1] - view.depthRange[0] : 1.0f;
+  u.sClip[2] = s.clip ? s.clipY : 1e30f;
+  u.sClip[3] = s.clip ? s.clipZ : 1e30f;
+  const bool grows = s.baseZ != s.maxZ;
+  u.sAmp[0] = s.amp;
+  u.sAmp[1] = grows ? s.ampMax : s.amp;
+  u.sAmp[2] = s.baseZ;
+  u.sAmp[3] = grows ? 1.0f / (s.maxZ - s.baseZ) : 0.0f;
+  u.sWave[0] = s.across;
+  u.sWave[1] = s.down;
+  u.sWave[2] = speedTime(s.speed, sSway.seconds);
+  u.sWave[3] = float(h) / float(w);
+  const float a = s.angle * rsea::kTwoPi / 360.0f;
+  u.sWay[0] = std::cos(a);
+  u.sWay[1] = std::sin(a);
+  static bool told = false;
+  if (!told) {
+    told = true;
+    SDL_Log("remake sway: what lies under y %.1f and behind z %.1f", s.clip ? s.clipY : 0.0f, s.clip ? s.clipZ : 0.0f);
+  }
+  return true;
+}
+} // namespace
+
 // (game thread, right after the HDR frame's tone step was pushed into the scene's pass) the filters after the tone
 // map: the toned frame resolved, our task, the result drawn back
 void roomEvfAfterTone(uint32_t w, uint32_t h) {
@@ -1223,7 +1371,7 @@ void roomEvfAfterTone(uint32_t w, uint32_t h) {
   }
   sS.composeFrame = aurora::gfx::current_frame();
   sS.composed = true;
-  uint8_t flags = 0;
+  uint16_t flags = 0;
   PostU u{};
   u.size[0] = float(w);
   u.size[1] = float(h);
@@ -1235,6 +1383,10 @@ void roomEvfAfterTone(uint32_t w, uint32_t h) {
     std::memcpy(u.d, k.c, sizeof(u.d));
     u.dt[0] = speedTime(sS.dist.speed, sS.clock);
     flags |= kPfDist;
+  }
+  // the sway of the sunken view, where the room asked for it this frame; a script's own distortion wins
+  if ((flags & kPfDist) == 0 && swayFill(u, w, h)) {
+    flags |= kPfSway;
   }
   if (sS.rb.shown && sS.rb.radius != 0.0f && sS.rb.alpha != 0.0f) {
     u.rad[0] = sS.rb.cx;
@@ -1256,7 +1408,7 @@ void roomEvfAfterTone(uint32_t w, uint32_t h) {
     const Layer& l = sS.ef.layer[0];
     if (drawStageAt(sS.ef, kPtD1) >= 0 && (l.fillType == kFillColor || l.fillType == kFillBrightness)) {
       const LayerParams p = layerParams(l);
-      // (event_color divides by E, and nothing after 0xd1 multiplies it back)
+      // (#h4c898502f9a13b77 divides by E, and nothing after 0xd1 multiplies it back)
       const float k = l.fillType == kFillColor ? 1.0f / sS.exposure : 1.0f;
       u.fill[0] = p.rgb.x * k;
       u.fill[1] = p.rgb.y * k;
@@ -1267,6 +1419,10 @@ void roomEvfAfterTone(uint32_t w, uint32_t h) {
       u.fillp[2] = float(kMaskAlpha);
       flags |= kPfFill;
     }
+  }
+  if (sS.sepia) {
+    u.radn[2] = 1.0f;
+    flags |= kPfSepia;
   }
   if (sS.mon.shown) {
     const MonitorConsts k = monitorConsts(sS.mon);
@@ -1295,8 +1451,9 @@ void roomEvfAfterTone(uint32_t w, uint32_t h) {
     return;
   }
   aurora::gfx::ResolvedTargets snap;
-  if (!aurora::gfx::resolve_pass({.color = true, .depth = false, .normal = false}, snap) || !snap.color ||
-      snap.width != w || snap.height != h) {
+  const bool sway = (flags & kPfSway) != 0;
+  if (!aurora::gfx::resolve_pass({.color = true, .depth = sway, .normal = false}, snap) || !snap.color ||
+      (sway && !snap.depth) || snap.width != w || snap.height != h) {
     return;
   }
   PostPayload pp;
@@ -1307,11 +1464,18 @@ void roomEvfAfterTone(uint32_t w, uint32_t h) {
   }
   pp.snap = snap.color.Get();
   wgpuTextureViewAddRef(pp.snap);
+  if (sway) {
+    pp.depth = snap.depth.Get();
+    wgpuTextureViewAddRef(pp.depth);
+  }
   pp.w = uint16_t(std::min<uint32_t>(w, 0xFFFFu));
   pp.h = uint16_t(std::min<uint32_t>(h, 0xFFFFu));
   pp.flags = flags;
   if (!aurora::gfx::push_encoder_task(sPostTask, &pp, sizeof(pp))) {
     wgpuTextureViewRelease(pp.snap);
+    if (pp.depth != nullptr) {
+      wgpuTextureViewRelease(pp.depth);
+    }
     return;
   }
   BlitPayload bp;
@@ -1330,7 +1494,7 @@ void portRemakeEvfCmd(int cmd, float a, float b, float c) {
   }
   switch (cmd) {
   case PORT_EVF_STAR_WHITE_ON:
-    // gor_01 starstone_white_start: BeginFilterKeepEffectScene, mask mode 1, the seven stones masked, white at 1
+    // gor_01 #h816fc5b98328225b: BeginFilterKeepEffectScene, mask mode 1, the seven stones masked, white at 1
     beginFilter(sS.ef);
     sS.ef.maskMode = 1;
     sS.ef.masks = true;
@@ -1341,7 +1505,7 @@ void portRemakeEvfCmd(int cmd, float a, float b, float c) {
     sS.whiteT = 0;
     break;
   case PORT_EVF_STAR_WHITE_OFF:
-    // starstone_white_end: LINEAR 1 -> 0 over 60 units, then EndFilter
+    // #h3e7f8a6ce44cef3e: LINEAR 1 -> 0 over 60 units, then #he4a1004bff72ad24
     if (sS.ef.shown && sS.starMasks) {
       sS.whiteEnding = true;
       sS.whiteT = 0;
@@ -1373,6 +1537,9 @@ void portRemakeEvfCmd(int cmd, float a, float b, float c) {
   case PORT_EVF_FEEDBACK_OFF:
     feedbackStop(sS.fb);
     break;
+  case PORT_EVF_SEPIA:
+    sS.sepia = a != 0.0f;
+    break;
   case PORT_EVF_RESET: {
     const unsigned r = sS.lastRetrace;
     const bool have = sS.haveRetrace;
@@ -1387,6 +1554,7 @@ void portRemakeEvfCmd(int cmd, float a, float b, float c) {
   }
 }
 
+int portRemakeEvfDraws(void) { return live() && recent() ? 1 : 0; }
 int portRemakeEvfFeedbackOwns(void) {
   return live() && sS.fb.active && recent() ? 1 : 0;
 }

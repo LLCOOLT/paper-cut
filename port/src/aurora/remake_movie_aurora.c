@@ -755,6 +755,17 @@ int portRemakeMovieTimeMs(void) {
     return sMovie != NULL ? SDL_GetAtomicInt(&sMovie->clockMs) : -1;
 }
 
+int portRemakeMoviePictureUp(void) {
+    return sMovie != NULL && sMovie->shown >= 0;
+}
+
+int portRemakeMovieCoversNow(void) {
+    Movie* m = sMovie;
+    return m != NULL && !m->held && !(m->flags & (PORT_MOVIE_KEY_BLUE | PORT_MOVIE_NO_BLACK)) &&
+           (!(m->flags & PORT_MOVIE_FADE_OUT) || m->durationNs <= FADE_NS ||
+            m->durationNs - (long long)SDL_GetAtomicInt(&m->clockMs) * 1000000LL >= FADE_NS);
+}
+
 /* ---- The mixer (audio thread) ---- */
 
 void portRemakeMovieMix(short* out, unsigned frames) {

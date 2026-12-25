@@ -8,6 +8,9 @@
 // thread below the game's threads with a pause between pieces while the game runs (longer on phones); its disc files
 // are read on the main thread, in the game through the game's own open disc, a file a frame.
 //
+// After an update that changed a set's table, the set the version before made goes on being drawn until this version's
+// is whole (remake_set_old.h), also when the making is cut off or finds no room; the new one then takes its place
+// behind a room change, never in sight, and the old one is deleted. With no set from before:
 // Until a set is whole the game draws its own pictures; once it is, the set is registered at a quiet frame
 // (portRemakeLookQuietFrame: the logos, or a room with no menu up and no room change asked), both sets in the same
 // frame, Aurora's texture cache cleared (portModsRemakeTexturesAgain), so a picture is the game's or the remake's,
@@ -18,15 +21,23 @@
 #include "port/menu_tap.h"
 #include "port/practice.h"
 #include "port/mods.h"
+#include "port/remake_elf.h" // rtRemakeVersion
 #include "port/remake_icons.h"
 #include "port/remake_look.h"
 #include "port/remake_music.h"
 #include "port/remake_names.h"
 #include "port/remake_toggle.h"
+#include "port/remake_tree.h"
+#include "port/your_games.h"
 #include "port/settings.h"
 #include "port/tr.h"
+#include "port/port_text.h"
+#include "port/ui_kit.h"
+#include "../hd/remake_icons.h" // kIconTableVersion
+#include "../hd/remake_ui.h"    // kUiTableVersion
 #include "../settings_ui.h"
 #include "remake_art_auto.h"
+#include "remake_set_old.h" // roomNeeded
 
 #include <imgui.h>
 
@@ -35,6 +46,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 namespace {
 
@@ -46,15 +58,18 @@ struct Set {
   void (*start)(void);
   void (*step)(void);
   void (*forget)(void);
+  // versions of the set (0 none): the one the game has, the one it would have now, one that is whole whatever the row
   int (*chosen)(void);
   int (*wanted)(void);
+  int (*whole)(void);
   void (*choose)(int want);
+  int current; // this build's version
 };
 const Set kSets[2] = {
     {"icons", portRemakeIconsPrepState, portRemakeIconsPrepare, portRemakeIconsStep, portRemakeIconsForget,
-     portRemakeIconsChosen, portRemakeIconsWanted, portRemakeIconsChoose},
+     portRemakeIconsChosen, portRemakeIconsWanted, portRemakeIconsWhole, portRemakeIconsChoose, rtex::kIconTableVersion},
     {"windows", portRemakeUiPrepState, portRemakeUiPrepare, portRemakeUiStep, portRemakeUiForget,
-     portRemakeUiChosen, portRemakeUiWanted, portRemakeUiChoose},
+     portRemakeUiChosen, portRemakeUiWanted, portRemakeUiWhole, portRemakeUiChoose, rtex::kUiTableVersion},
 };
 
 int sState[2] = {PORT_REMAKE_PREP_NO_FILES, PORT_REMAKE_PREP_NO_FILES};
@@ -98,38 +113,50 @@ void percent() {
   sPercent = std::min(99, done * 100 / total);
 }
 
-// the game's registration brought to what each set wants (made, whole, its row on), at a quiet frame only; while a
-// set is still to make or being made, sets are only let go, never taken on: both arrive together, once
+bool busyNow() {
+  return running() || sState[0] == PORT_REMAKE_PREP_NOT_MADE || sState[1] == PORT_REMAKE_PREP_NOT_MADE;
+}
+
+bool sSwapWaits = false; // a set of this version waits for a room change to take the older one's place
+
+// the game's registration brought to what each set wants (made, whole, its row on). With no set from before, at a
+// quiet frame, and while a set is still to make, sets are only let go, never taken on: both arrive together, once.
+// An older version's set is taken at once and kept until every new one is whole
 void choose(bool game) {
-  const bool busy = running() || sState[0] == PORT_REMAKE_PREP_NOT_MADE || sState[1] == PORT_REMAKE_PREP_NOT_MADE;
-  bool want[2];
-  bool differs = false;
+  const bool busy = busyNow();
+  const bool hold = portRemakeArtHold() != 0;
+  int want[2];
+  bool differs = false, swap = false;
   for (int i = 0; i < 2; i++) {
-    const bool chosen = kSets[i].chosen() != 0;
-    want[i] = !sRebuild && sState[i] != PORT_REMAKE_PREP_NOT_MADE && kSets[i].wanted() != 0;
-    if (busy && want[i] && !chosen) {
-      want[i] = false; // (held back until the last set is whole)
+    const int chosen = kSets[i].chosen();
+    want[i] = sRebuild ? 0 : kSets[i].wanted();
+    if (busy && want[i] != 0 && (chosen != 0 || hold)) {
+      want[i] = chosen; // (held back until the last set is whole)
     }
     differs = differs || want[i] != chosen;
+    swap = swap || (want[i] != 0 && chosen != 0 && want[i] != chosen);
   }
+  sSwapWaits = game && swap;
   if (!differs) {
     return;
   }
   if (!game) {
     // (the launcher: nothing registered yet; the game's start registers what is ready)
     for (int i = 0; i < 2; i++) {
-      kSets[i].choose(want[i] ? 1 : 0);
+      kSets[i].choose(want[i]);
     }
     return;
   }
-  if (!portRemakeLookQuietFrame()) {
+  if (swap ? !portRemakeLookCovered() : !portRemakeLookQuietFrame()) {
     return;
   }
+  sSwapWaits = false;
   for (int i = 0; i < 2; i++) {
-    kSets[i].choose(want[i] ? 1 : 0);
+    kSets[i].choose(want[i]);
   }
   portModsRemakeTexturesAgain();
-  std::printf("[remake art] registered at a quiet frame: icons %s, windows %s\n",
+  std::printf("[remake art] registered at %s: icons %s, windows %s\n",
+              swap ? "a room change, in the place of the set from before the update" : "a quiet frame",
               kSets[0].chosen() ? "on" : "off", kSets[1].chosen() ? "on" : "off");
   std::fflush(stdout);
 }
@@ -158,6 +185,74 @@ void notice(bool game, int pageOpen) {
                 vp->WorkSize.y);
     std::fflush(stdout);
   }
+}
+
+// No room for this version's sets: said once an update, in the game's window, with how much is needed
+int* sRoomSaid;
+void roomNotice(bool game, int pageOpen) {
+  constexpr int kFrames = 600;
+  static int sFrames = 0;
+  static char sText[400];
+  const uint64_t need = rmauto::roomNeeded(0) + rmauto::roomNeeded(1);
+  const int update = rtex::kUiTableVersion * 1000 + rtex::kIconTableVersion;
+  if (!game || need == 0 || sFrames >= kFrames || sRoomSaid == nullptr || (sFrames == 0 && *sRoomSaid == update)) {
+    return;
+  }
+  if (busyNow() || pageOpen || !portRemakeLookOn() || gPortLauncherShown || !portRemakeLookQuietFrame()) {
+    return;
+  }
+  if (sFrames++ == 0) {
+    char gb[16];
+    const unsigned tenths = static_cast<unsigned>((need * 10 + (1ull << 30) - 1) >> 30);
+    std::snprintf(gb, sizeof(gb), "%u.%u", tenths / 10, tenths % 10);
+    const bool older = kSets[0].whole() != 0 || kSets[1].whole() != 0;
+    std::snprintf(sText, sizeof(sText),
+                  older ? portTrGame("Remake menus: about %s GB of free space is needed to update them. Until then the "
+                                     "ones from before stay; those are deleted afterwards.")
+                        : portTrGame("Not enough free space: about %s GB needed."),
+                  gb);
+    portSettingsSetKey("remake_room_said", std::to_string(update).c_str());
+    std::printf("[remake art] no room notice shown: %s GB\n", gb);
+    std::fflush(stdout);
+  }
+  portUiPostNotice("remake-art-room", PORT_UI_AT_BOTTOM, 0, portTextOwn(sText));
+}
+
+// Only a part of the linked folder is there: said once a start, in the game's window. Known from the folder's last
+// whole listing (portRemakeFolderShort), or from a set an earlier version made while the files it was made from
+// aren't found now
+void partNotice(bool game, int pageOpen) {
+  constexpr int kFrames = 600;
+  static int sFrames = 0;
+  if (!game || sFrames >= kFrames || busyNow() || pageOpen || !portRemakeLookOn() || gPortLauncherShown) {
+    return;
+  }
+  static const char* sText = nullptr;
+  if (sFrames == 0) {
+    if (portRemakePartSaid(0)) { // (the launcher asked)
+      return;
+    }
+    static int sWait = 0;
+    if (++sWait % 60 != 1) {
+      return;
+    }
+    sText = portLinkedFolderPart(PORT_TREE_REMAKE);
+  }
+  bool part = sFrames > 0 || sText != nullptr;
+  for (int i = 0; i < 2 && !part; i++) {
+    part = sState[i] == PORT_REMAKE_PREP_NO_FILES && kSets[i].whole() != 0 && rtRemakeVersion() != RT_REMAKE_UNSUPPORTED;
+  }
+  if (!part || !portRemakeLookQuietFrame()) {
+    return;
+  }
+  if (sFrames++ == 0) {
+    std::printf("[remake art] notice shown: only part of the remake folder is there\n");
+    std::fflush(stdout);
+  }
+  portUiPostNotice("remake-folder-part", PORT_UI_AT_BOTTOM, 0,
+                   sText != nullptr
+                       ? portUiGameTextMade(sText)
+                       : portUiGameText("Only part of your remake's folder could be read. Pick its main folder again."));
 }
 
 void tick(int pageOpen) {
@@ -192,15 +287,14 @@ void tick(int pageOpen) {
         if (sState[i] != PORT_REMAKE_PREP_NOT_MADE) {
           continue;
         }
-        if (game && kSets[i].chosen()) {
-          break; // (registered from before: let go at a quiet frame first, below)
+        if (game && kSets[i].chosen() == kSets[i].current) {
+          break; // (this version's registered, to be made again: let go at a quiet frame first, below)
         }
         if (!rtNamesReady()) { // (the sets name the remake's pictures by keys: the player's names first)
           rtNamesBuildAsync(portPracticeUserDir());
           break;
         }
-        std::printf("[remake art] %s: made by itself (%s)\n", kSets[i].name,
-                    game ? "while the game runs" : "in the launcher");
+        std::printf("[remake art] %s: made by itself (%s)\n", kSets[i].name, rmauto::where());
         std::fflush(stdout);
         kSets[i].start();
         look();
@@ -210,11 +304,16 @@ void tick(int pageOpen) {
     if (!sRebuild) {
       choose(game);
     }
+  } else if (sSwapWaits && portRemakeLookCovered()) {
+    choose(game); // (a room change's covered frames are few: not left to the next look)
   }
   notice(game, pageOpen);
+  roomNotice(game, pageOpen);
+  partNotice(game, pageOpen);
 }
 
 const bool sAdded = [] {
+  sRoomSaid = portSettingsDeclare("remake_room_said", 0, 0, 0x7fffffff);
   portSettingsAddOverlay(tick, nullptr);
   return true;
 }();
@@ -222,9 +321,27 @@ const bool sAdded = [] {
 } // namespace
 
 extern "C" int portRemakeArtBusy(void) {
-  return sRebuild || running() || sState[0] == PORT_REMAKE_PREP_NOT_MADE || sState[1] == PORT_REMAKE_PREP_NOT_MADE
-             ? 1
-             : 0;
+  return sRebuild || busyNow() ? 1 : 0;
+}
+
+extern "C" int portRemakeArtHold(void) {
+  if (sRebuild) {
+    return 1;
+  }
+  for (int i = 0; i < 2; i++) {
+    if ((sState[i] == PORT_REMAKE_PREP_NOT_MADE || sState[i] == PORT_REMAKE_PREP_RUNNING) && kSets[i].whole() == 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+// the states looked at now (remake_first.cpp, its sets made before the game: the game's registration at its start
+// reads portRemakeArtBusy, which would otherwise still hold the launcher's last look)
+extern "C" void portRemakeArtRefresh(void) {
+  look();
+  percent();
+  sLookedAt = SDL_GetTicks();
 }
 
 extern "C" void portRemakeArtFrame(void) {

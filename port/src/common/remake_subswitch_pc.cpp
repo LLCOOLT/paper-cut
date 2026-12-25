@@ -55,7 +55,7 @@ const char* const kName[N_COUNT] = {
     "#h8df657fb7d060afa", "#hbee01594fbc3237f", "#h0f313b2e10acbe5a", "#heeb5a04aedd4d7e6", "#heeb5a34aedd4dcff",
     "#heeb5a54aedd4e065", "#h363683544254adab", "#h363686544254b2c4", "#hd99a0c17e22c0bd0", "#h5bb7caa6ac46855b",
     "epilogue_evt", "#h69b4295a3d720530", "#hccd2927ff7fd0f2d", "#hdf04a152ea52e602", "#h9a8af91a7e4bf417",
-    "#ha3976714e1e4e220", "negotiation_event", "cortez_dead_event", "#h2428b82e668467b3", "#h2428b92e66846966",
+    "#ha3976714e1e4e220", "negotiation_event", "#h799dae7b02674786", "#h2428b82e668467b3", "#h2428b92e66846966",
     "#heb808dcf625050c2",
     "#h1ef3e49c5deb87e3", "gfx::#h1ef3e49c5deb87e3", "#h75d41b4a2d306dce",
     "#h5e6013e90817cfa1", "wait_msec", "#h2ce965ee9382c94e", "#h7746255786904973", "#haf083f67f7bbe890(", "#hed6716b00d159455",

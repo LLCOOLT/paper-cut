@@ -6,10 +6,14 @@
  * room's row, as the camera road is. Calls with no entry, a remake shot that can't be worked out, or a room not drawn
  * as the remake's keep the GameCube's camera; the timing and easing always stay the GameCube's. */
 #include "port/remake_roadcam.h"
+#include "port/remake_cam_arc.h"
+#include "port/remake_3d.h"
+#include "mario/mariost.h"
 #include "port/remake_elf.h"
 #include "port/remake_script.h"
 #include "port/remake_script_prep.h"
 #include "port/remake_names.h"
+#include "port/remake_npc_backs.h"
 #include "../../settings/hd/remake_3d_internal.h"
 #include "driver/camdrv.h"
 #include "mario/mario.h"
@@ -20,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 typedef struct ShotKey {
     const char* room;      /* the GameCube room (= the remake's MapId room) */
@@ -54,10 +59,26 @@ static const RtCamShot* sShots; /* its remake shots (the reader's: valid until i
 static int sShotNum;
 static int sGen;          /* bumped by camHook after every (re)load of the scripts: under the script lock */
 static int sReadGen = -1; /* sGen when sShots was read (-1: not read for this room) */
+/* each key row's shot, worked out when the room's rows were read (remake units) */
+enum { KEPT_NONE, KEPT_FIXED, KEPT_LIVE /* goes by where Mario or the partner stands: the rows each time */ };
+typedef struct Kept {
+    int is;
+    float eye[3], at[3];
+} Kept;
+static Kept sKeptShot[SHOT_KEYS];
+static int sKeptOn;  /* sKeptShot is this room's */
+static int sWants;   /* the room has key rows and they aren't read yet */
+/* a shot that was asked for while another reader had the scripts: put right when they are free (portRemakeShotsFrame) */
+static struct {
+    int on, key, frames;
+    float pos[3], at[3]; /* as the script gave it */
+} sLate;
+#define LATE_FRAMES 30 /* later than this the change would show as a jump: it stays the GameCube's */
 static char sLastMsg[48]; /* the last message key a script printed in this room ("": none yet) */
 
 void portRemakeShotMsg(const char* key) {
     snprintf(sLastMsg, sizeof(sLastMsg), "%s", key != NULL ? key : "");
+    portRemakeNpcBacksMsg(key);
 }
 
 static int roomHasKeys(const char* room) {
@@ -98,7 +119,10 @@ int portRemakeCamScriptTake(void) {
 }
 
 /* this room's remake shots, read again after a (re)load of the scripts; the script lock held */
+static const RtCamShot* findShot(const ShotKey* k);
 static void shotsRead(void) {
+    const clock_t start = clock();
+    int i;
     if (sReadGen == sGen) {
         return;
     }
@@ -109,7 +133,25 @@ static void shotsRead(void) {
         sShots = NULL;
     }
     sReadGen = sGen;
-    printf("[remake-cam] %s: %d remake camera calls read for its cutscene shots\n", sRoom, sShotNum);
+    /* what the room's rows come to, kept: a scene's shot then needs neither the rows nor their lock */
+    for (i = 0; i < SHOT_KEYS; i++) {
+        const ShotKey* k = &kShots[i];
+        const RtCamShot* s;
+        Kept* c = &sKeptShot[i];
+        c->is = KEPT_NONE;
+        if (k->kind != SK_SHOT || strcmp(k->room, sRoom) != 0 || k->module == NULL || k->module[0] == '\0' ||
+            (s = findShot(k)) == NULL) {
+            continue;
+        }
+        if (s->evalClass == 'c') {
+            c->is = KEPT_LIVE;
+        } else if (rtScriptCamShotEval(s, NULL, NULL, c->eye, c->at) && !isnan(c->eye[0]) && !isnan(c->at[0])) {
+            c->is = KEPT_FIXED;
+        }
+    }
+    sKeptOn = 1;
+    printf("[remake-cam] %s: %d remake camera calls read for its cutscene shots (%.1f ms)\n", sRoom, sShotNum,
+           1000.0 * (double)(clock() - start) / CLOCKS_PER_SEC);
     fflush(stdout);
 }
 
@@ -122,11 +164,14 @@ void portRemakeShotsRoom(const char* map) {
     sShots = NULL;
     sShotNum = 0;
     sReadGen = -1;
+    sKeptOn = sWants = sLate.on = 0;
     if (!roomHasKeys(map)) {
         return;
     }
-    if (portRemakeCamScriptTake()) { /* (now when the reader is free, else at the room's first shot) */
+    sWants = 1;
+    if (portRemakeCamScriptTake()) { /* (now when the reader is free, else portRemakeShotsFrame) */
         shotsRead();
+        sWants = 0;
         portRemakeScriptUnlock();
     }
 }
@@ -275,13 +320,135 @@ static int keyMap(const ShotKey* k, const float place[5], float pos[3], float at
     }
 }
 
+static int shotOf(int i, const float place[5], float p[3], float a[3]);
 static int sShotOn; /* the last evt_cam3d_evt_set took the remake's shot (or its road/held/zoom answer) */
 
 static int shotMap(float pos[3], float at[3]);
 
+static float sEnd[6]; /* the last shot of the remake's own handed out, as the camera stores it */
+static int sEndOn;
+
+static void shotGiven(const float pos[3], const float at[3]) {
+    memcpy(sEnd, pos, 3 * sizeof(float));
+    memcpy(sEnd + 3, at, 3 * sizeof(float));
+    sEndOn = sShotOn = 1;
+}
+
+/* key row i's shot in GameCube units: 1; 0 none (the GameCube's stays); -1 not now, the scripts are being read */
+static int shotOf(int i, const float place[5], float p[3], float a[3]) {
+    const ShotKey* k = &kShots[i];
+    int ok;
+    if (k->module == NULL || k->module[0] == '\0') {
+        return 0; /* (decided) */
+    }
+    if (sKeptOn && sKeptShot[i].is != KEPT_LIVE) {
+        if (sKeptShot[i].is == KEPT_FIXED) {
+            toGc(place, sKeptShot[i].eye, p);
+            toGc(place, sKeptShot[i].at, a);
+        }
+        return sKeptShot[i].is == KEPT_FIXED;
+    }
+    if (!portRemakeCamScriptTake()) {
+        return portRemakeScriptReady() < 0 ? 0 : -1;
+    }
+    shotsRead();
+    sWants = 0;
+    ok = sShotNum > 0 && keyMap(k, place, p, a);
+    portRemakeScriptUnlock();
+    return ok;
+}
+
+void portRemakeShotsFrame(CameraEntry* cam) {
+    const char *map, *remake;
+    float place[5], p[3], a[3];
+    int got;
+    if (sWants && portRemakeCamScriptTake()) { /* (asking makes the reader that has them give way) */
+        shotsRead();
+        sWants = 0;
+        portRemakeScriptUnlock();
+    }
+    if (!sLate.on) {
+        return;
+    }
+    if (++sLate.frames > LATE_FRAMES || cam->mode != 1 || (cam->stateA != 3 && cam->progressA != 1.0f) ||
+        memcmp(&cam->storedPos, sLate.pos, sizeof(sLate.pos)) != 0 ||
+        memcmp(&cam->storedAt, sLate.at, sizeof(sLate.at)) != 0 || !portRemake3dRoomPlace(&map, &remake, place) ||
+        place[0] == 0.0f || strcmp(map, sRoom) != 0) {
+        sLate.on = 0;
+        printf("[remake-cam] %s: a shot stayed the GameCube's, the scripts were being read\n", sRoom);
+        return;
+    }
+    if ((got = shotOf(sLate.key, place, p, a)) < 0) {
+        return;
+    }
+    sLate.on = 0;
+    if (got) {
+        portRemakeShotFit(p, a, 0);
+        cam->storedPos = (Vec){p[0], p[1], p[2]};
+        cam->storedAt = (Vec){a[0], a[1], a[2]};
+        shotGiven(p, a);
+        printf("[remake-cam] %s: a shot %d frames late, the scripts were being read\n", sRoom, sLate.frames);
+    }
+}
+
 int portRemakeShotMap(float pos[3], float at[3]) {
+    sLate.on = 0; /* (a new shot: the last one's no longer matters) */
     sShotOn = shotMap(pos, at);
+    if (sShotOn) {
+        shotGiven(pos, at);
+    }
     return sShotOn;
+}
+
+int portRemakeShotArc(const float oEye[3], const float oAt[3], const float sEye[3], const float sAt[3], float t,
+                      float eye[3], float at[3]) {
+    static int how = -1;
+    static int shownOk;  /* last frame's view came from the remake's own ends */
+    static int beganOk;  /* so did the view this shot began from */
+    static float turn, far_;
+    static s64 start;
+    static int state = -1;
+    const CameraEntry* cam = camGetPtr(CAMERA_3D);
+    int storedOk, oldOk, k, done;
+    if (how < 0) {
+        const char* v = getenv("TTYD_REMAKE_CAM_ARC");
+        how = v == NULL ? 1 : v[0] == '0' ? 0 : v[0] == '2' ? 2 : 1;
+    }
+    if (how == 0 || gp->inBattle || !portRemakeRoadOn() || !portRemakeMapsChosen()) {
+        shownOk = 0;
+        state = -1;
+        return 0;
+    }
+    storedOk = sEndOn && memcmp(sEnd, sEye, 3 * sizeof(float)) == 0 && memcmp(sEnd + 3, sAt, 3 * sizeof(float)) == 0;
+    if (state != cam->stateA || start != cam->startTimeA) { /* a move begins, or the last one is over */
+        if (far_ > 1.0f) {
+            printf("[camarc] a move's eye ran up to %.0f units beside the straight line\n", far_);
+        }
+        far_ = 0.0f;
+        turn = ARC_NO_TURN;
+        if (cam->stateA == 3) {
+            beganOk = shownOk;
+        }
+        state = cam->stateA;
+        start = cam->startTimeA;
+    }
+    oldOk = cam->stateA == 3 ? beganOk : (cam->flags & CAM_FLAG_ROAD_LOADED) != 0 && portRemakeRoadActive();
+    shownOk = t <= 0.0f ? storedOk : t >= 1.0f ? oldOk : oldOk && storedOk;
+    if (t <= 0.0f || t >= 1.0f || (how == 1 && !(oldOk && storedOk))) {
+        return 0;
+    }
+    /* to a shot: what is left of the view it began from; back to the road (state 1): what is left of the shot */
+    done = cam->stateA == 1 ? arcBlend(oEye, oAt, sEye, sAt, 1.0f - t, &turn, eye, at)
+                            : arcBlend(sEye, sAt, oEye, oAt, t, &turn, eye, at);
+    if (done) {
+        float d = 0.0f;
+        for (k = 0; k < 3; k++) {
+            const float off = eye[k] - (sEye[k] + (oEye[k] - sEye[k]) * t);
+            d += off * off;
+        }
+        far_ = fmaxf(far_, sqrtf(d));
+    }
+    return done;
 }
 
 int portRemakeShotActive(void) {
@@ -318,13 +485,15 @@ static int shotMap(float pos[3], float at[3]) {
         }
         if (k->kind == SK_SHOT) {
             /* the remake call's numbers: the rows only while the prep thread has them read and lets go of them */
-            int ok = 0;
-            if (k->module != NULL && k->module[0] != '\0' && portRemakeCamScriptTake()) {
-                shotsRead();
-                ok = sShotNum > 0 && keyMap(k, place, p, a);
-                portRemakeScriptUnlock();
+            const int got = shotOf(i, place, p, a);
+            if (got < 0) {
+                sLate.on = 1;
+                sLate.key = i;
+                sLate.frames = 0;
+                memcpy(sLate.pos, pos, sizeof(sLate.pos));
+                memcpy(sLate.at, at, sizeof(sLate.at));
             }
-            if (!ok) {
+            if (got <= 0) {
                 return 0;
             }
         } else if (!keyMap(k, place, p, a)) {

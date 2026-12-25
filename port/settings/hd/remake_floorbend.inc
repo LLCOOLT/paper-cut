@@ -42,6 +42,12 @@ struct FloorBend {
 const float kLas20Landing[] = {585.0f, 760.0f, -160.0f, 160.0f, 0.0f, 0.0f};
 const float kLas20Drop[] = {-367.0f, 0.0f, -363.0f, -50.0f, -357.0f, -50.0f, -353.0f, 0.0f};
 const char* const kLas20Mats[] = {"#h98a3236d94d1f36d", nullptr};
+// gor_04's platform is lifted 3.9 (kFloorFit): the flyers and the stone splinters lying on it go up with it, those on the
+// station's lower floor and at the stair's foot stay (one bone each for both floors). Buried, they left the platform's
+// baked shade of each as a black patch
+const float kGor04Platform[] = {-625.0f, -20.0f, 40.0f, 192.0f, 0.0f, 0.0f};
+const float kGor04Lift[] = {66.0f, 0.0f, 71.0f, 3.9f, 95.0f, 3.9f};
+const char* const kGor04Mats[] = {"#h792423eb971b0ed3", "#h32805ca2dd0c0a49", nullptr};
 // las_02/las_06's two stair runs (the same model): the long run from the middle landing up to the top floor and the
 // short one from the ground floor up to the middle landing (plates 2-8 and 9-15 in the bend log, run r5); what of
 // the room stretches there: the carpet, the stone steps, the rails and their covers (not the arches, pillars or gates).
@@ -86,6 +92,7 @@ const FloorBend kFloorBend[] = {
     {"las_22", "Cover", 1.0f, true},        // 91% -> 36%
     {"gra_06", "Floor", 1.0f, true},        // 60% -> 27%
     {"aji_19", "#he80b09063f4e24c7", 1.0f, true},       // 100% -> 0%
+    {"gor_04", "#haa8ae5b78c2a8f2f", 1.0f, true, 0.0f, 0.0f, kGor04Platform, 1, kGor04Mats, kGor04Lift, 3},
     {"dou_01", "Floor1", 1.0f, true},       // 47% -> 14%
     {"dou_01", "#h3c849bcb1bbcf976", 1.0f, true},       // 100% -> 54%
     // cameras+bridge #4, 11-19 (census floors tail; offline by the same rule, rmA/bendsim.py and platesim.py)

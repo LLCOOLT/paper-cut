@@ -86,12 +86,12 @@ inline T2 dummyT2(float m0g, int row) { return packT2(byteDecode(25), byteDecode
 
 // ---- material rows (Q16, Q20a, 12.2a) ----
 struct RowIn {
-  int useExtra = 0;    // the material's use_extra option
-  int colcorNo = 0;    // render info ext_colcorNo
+  int useExtra = 0;    // the material's #h3b4e7ae501f97bdd option
+  int colcorNo = 0;    // render info #h14f595d8005f0aa4
   bool metalMask = false;
-  bool applyBloomOff = false; // apply_bloom "0"
+  bool applyBloomOff = false; // #h91b59f72980aa04f "0"
   bool starstone = false;     // user data "starstone"
-  bool specularIbl = false;   // user data "SpecularIBL"
+  bool specularIbl = false;   // user data "#h4e4091ff249dca25"
   int ownRow = -1;            // the room's own-row ring slot (30+) when it has one
   bool chara = false;
   bool charaSelfLit = false;  // row 15 for self-lit materials, else 14 (Q21-9)
@@ -109,6 +109,34 @@ inline int rowId(const RowIn& in) {
   const int type = in.useExtra != 0 ? in.colcorNo : 0;
   const int v = in.metalMask ? 1 : in.applyBloomOff ? 2 : 0;
   return type * 3 + v;
+}
+// the light table's rows: 0-29 the fixed ones, the room's own from kOwnFirst (t2.w's 8 bits: 255 is a forward draw over)
+constexpr int kRows = 128, kOwnFirst = 30, kOwnMax = kRows - kOwnFirst;
+// an own row's values: the material's render infos. pass: how much light comes through from behind, by where the lamp
+// is (hdr) and from any side (amb); scale: its sun, its unlit light and its lamps' shine; wrap: the light's softness;
+// mask: kept out of the bloom. The faces seen from behind (#h3b4e7ae501f97bdd 3) have a row of their own right after
+// it: the front's with these three over it
+struct OwnVals {
+  float hdr = 0, amb = 0, scale = 1, wrap = 0, mask = 0;
+  float hdrBack = 0, ambBack = 0, scaleBack = 1;
+};
+inline bool ownPasses(const OwnVals& v, bool back) { return back ? v.hdrBack + v.ambBack > 0 : v.hdr + v.amb > 0; }
+// ... over a plain own row's 16 values (light_px's rows: metal, bake, mask, overall; ratio, unlit, h, gi; add; tint,
+// desat, e72, the lamps' shine): light that comes through takes no baked shadow
+inline void ownRow(const OwnVals& v, bool back, float r[16]) {
+  r[1] = ownPasses(v, back) ? 0.0f : 1.0f;
+  r[2] = v.mask;
+  r[3] = back ? v.scaleBack : v.scale;
+  r[6] = v.wrap;
+  r[15] = v.scale; // (the front's for both)
+}
+// ... and the lamps' term from behind (rowBack: amb, hdr, 1, the share that passes; -1: the texture's)
+inline void ownRowBack(float amb, float hdr, float r[4]) {
+  const bool on = amb + hdr > 0.0f;
+  r[0] = on ? amb : 0.0f;
+  r[1] = on ? hdr : 0.0f;
+  r[2] = 1.0f;
+  r[3] = on ? -1.0f : 0.0f;
 }
 // the bloom mask's rows (e8, Q21-9): 2, 5, 6, 7, 8, 11, 14, 16, 17, 20, 23, 26, 29 (not 15)
 inline bool rowBloomMasked(int row) {
@@ -197,7 +225,7 @@ inline bool rowWhiteTint(int row) { // (declared above)
 }
 
 // ---- albedo (Q18, Q20c, Q20d) ----
-// the pattern lerp: p = _p0.r at raw UV3, k = contrast_param.x; albedo = lerp(#h5c250355f2b03fec, _a0, S)
+// the pattern lerp: p = _p0.r at raw UV3, k = #h5eef17fbde7ad2a5.x; albedo = lerp(#h5c250355f2b03fec, _a0, S)
 inline float patternS(float p, float k) {
   const float f = p < 0.5f ? p : 1.0f - p;
   const float c = 0.5f * std::pow(2.0f * f, k);
@@ -261,6 +289,30 @@ inline float chebyshev(float d, float m1, float m2) {
   const float t = d - m1;
   return var / (var + t * t);
 }
+// a receiver close behind its caster (all ours but the set's value): its depth taken nearer by `shift`, whole where the
+// two lie together, none from kCloseWidth shifts apart: a caster's own face and a contact line lose their smudge, a
+// shadow cast on something else stays. kCloseUnit: a set's 1 in the map's depth
+constexpr float kCloseUnit = 0.0004f, kCloseWidth = 8.0f;
+inline float smooth01(float x) {
+  const float s = sat(x);
+  return s * s * (3.0f - 2.0f * s);
+}
+inline float closeReceiver(float d, float m1, float shift) {
+  if (!(shift > 0.0f) || d <= m1) {
+    return d;
+  }
+  return d - shift * (1.0f - smooth01((d - m1) / (shift * kCloseWidth)));
+}
+// the caster's own depth out of a blurred texel that mixes it with the receiver's (ours; the set gives the share): of
+// two depths, d the farther, the mean lies variance / (d - mean) behind the nearer. The variance as it is, without
+// Chebyshev's floor: a texel that is all caster stays where it is. Eased in while hardly any of it is caster (p near 1)
+inline float casterDepth(float m1, float m2, float d, float p, float share) {
+  if (!(share > 0.0f) || d <= m1) {
+    return m1;
+  }
+  const float z = std::max(m1 - std::max(m2 - m1 * m1, 0.0f) / std::max(d - m1, 1e-5f), 0.0f);
+  return mix(m1, z, sat(share) * smooth01((1.0f - p - 0.02f) / 0.1f));
+}
 // depthDiffDarkness (Q10): t0 clamped on the CPU; the fade only when t1 > 0 and p < 1
 inline float ddClampT0(float t0, float t1) { return std::max(0.0f, std::min(t0, t1 - 0.001f)); }
 inline float depthDiffFade(float p, float dist, float t0, float t1) {
@@ -270,8 +322,31 @@ inline float depthDiffFade(float p, float dist, float t0, float t1) {
   const float f = sat((dist - t0) / (t1 - t0));
   return p + f * (1.0f - p);
 }
-// the VSM blur's 7 taps (Q7): weights for offsets 0, +-1, +-2, +-3
-constexpr float kVsmBlur[4] = {0.196f, 0.179f, 0.136f, 0.087f};
+// the VSM blur's taps of the set's blur triple (count,
+// intensity, bias, read from the player's files) give count weights for the offsets 0, +-1 ..
+// +-(count - 1), each intensity x e^-(bias i)^2, scaled so the centre plus both sides sum to 1 (the intensity
+// cancels). The filter holds at most 12; a count under 1 leaves every weight 0. Returns the count used
+constexpr int kVsmTapsMax = 12;
+inline int vsmBlurWeights(float countF, float intensity, float bias, float w[kVsmTapsMax]) {
+  for (int i = 0; i < kVsmTapsMax; i++) {
+    w[i] = 0.0f;
+  }
+  const int count = std::min(int(countF), kVsmTapsMax);
+  if (count < 1) {
+    return 0;
+  }
+  float total = 0.0f;
+  for (int i = 0; i < count; i++) {
+    const float x = bias * float(i);
+    w[i] = intensity * std::exp(-(x * x));
+    total += i == 0 ? w[i] : 2.0f * w[i];
+  }
+  const float k = total != 0.0f ? 1.0f / total : 0.0f;
+  for (int i = 0; i < count; i++) {
+    w[i] *= k;
+  }
+  return count;
+}
 // cascade splits (Q21-7): auto = rate x log + (1 - rate) x uniform over [n, f]
 inline float autoSplit(float n, float f, float rate, int i, int count) {
   const float t = float(i) / float(count);
@@ -326,7 +401,7 @@ inline int fwdRank(int cls, bool blendString) { return cls == kFwdAddMul ? 0 : b
 inline bool fwdDepthWrite(int cls, bool blendString) { return cls == kFwdAddMul || blendString; }
 // unlit programs (#hea2439f0fe8bcdf7 0): mix(a e40, a (1 + emission.x), e36)
 inline V3 fwdUnlit(V3 a, float e40, float emission, float e36) { return mix(a * e40, a * (1.0f + emission), e36); }
-// the lit programs' sun: 0.75 x sun x (0.5 nl + 0.5)^2 (nl clamped at 0) x a x e24, x p raw with apply_shadow
+// the lit programs' sun: 0.75 x sun x (0.5 nl + 0.5)^2 (nl clamped at 0) x a x e24, x p raw with #h30a65f986fbdb148
 inline V3 fwdSun(V3 sunRgb, float nl, V3 a, float e24, float p) {
   const float hl = 0.5f * std::max(nl, 0.0f) + 0.5f;
   return sunRgb * a * (0.75f * hl * hl * e24 * p);
@@ -349,7 +424,7 @@ inline float fwdLobe(V3 n, V3 v, V3 l, float f0, float rough, float e28) {
 inline float fwdLobeTerm(V3 n, V3 v, V3 l, float f0, float rough, float e28, float aTex) {
   return fwdLobe(n, v, l, f0, rough, e28) * std::max(dot(n, l), 0.0f) * 3.14159265f / std::max(aTex, 0.01f);
 }
-// the forward visibilities (Q31 1, 2): g the bake's sun; V_sun g, or with apply_shadow mix(min(g, p), g p, ratio)
+// the forward visibilities (Q31 1, 2): g the bake's sun; V_sun g, or with #h30a65f986fbdb148 mix(min(g, p), g p, ratio)
 // (p raw); V_ibl the deferred form with g as Vbake and V_sun as Vrt; V_spec min(g, 1 + qR (V_sun - 1)); each
 // applied as 1 + ShadowColor (V - 1) (no lift)
 inline float fwdVsun(float g, float p, bool shadow, float ratio) {
@@ -690,7 +765,7 @@ inline int ssrTaps(float r, float blurSizeMax, int bufW, int count) {
 inline float ssrTapWeight(float x, float n) { return 1.0f - smoothstep(0.0f, 0.8f * n, x); } // Q21
 inline float ssrRayZFade(float t) { return std::max(0.3f * (1.0f - 0.9f * std::fabs(t)), 0.01f); } // Q21
 
-// the sun lobe in the ssr_blend resolve (Q19c): GGX D (incl. 1/pi, rho floor 0.04, alpha = rho^2), height-correlated
+// the sun lobe in the #h8cd598716b8d6397 resolve (Q19c): GGX D (incl. 1/pi, rho floor 0.04, alpha = rho^2), height-correlated
 // Smith Vis, Schlick F with f90 = sat(25 F0 e28); f = clamp(F D Vis, 0, 1) before N.L
 struct Lobe {
   float nh, vh, alpha, dPi, vis, F, f;

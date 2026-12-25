@@ -17,6 +17,7 @@
 
 #include "port/remake_3d.h"
 #include "port/remake_elf.h"
+#include "port/remake_names.h"
 #include "port/tr.h"
 #include "../../settings/hd/remake_3d_api/npc_tribe_clips.h"
 
@@ -70,7 +71,7 @@ static void readRoom(const char* room) {
     long n, i;
     snprintf(sRoom, sizeof(sRoom), "%s", room);
     sSwapCount = 0;
-    snprintf(rel, sizeof(rel), "data/map/%s/data_Npc.elf.zst", room);
+    snprintf(rel, sizeof(rel), "data/map/%s/%s.elf.zst", room, rtNameOf("#h0c66a7c19822db89"));
     {
         /* the remake models' folder (as remake_npc_tribe_pc.c): $TTYD_REMAKE_ROOT when set, else the linked one */
         const char* er = getenv("TTYD_REMAKE_ROOT");
@@ -188,6 +189,9 @@ int portRemakeNpcSwap(int poseId, const char** file, const char** anim) {
         return 0;
     }
     if (strncmp(sRoom, gp->currentMapName, sizeof(sRoom)) != 0) {
+        if (!rtNamesReady() && rtNameHasKey(rtNameOf("#h0c66a7c19822db89"))) {
+            return 0; /* (the remake's names aren't known yet: the room's file is looked for again) */
+        }
         readRoom(gp->currentMapName);
     }
     if (sSwapCount == 0) {

@@ -4,8 +4,9 @@
  * (and on the headless backend, which draws no remake) every part reads on and the room's light full, as before
  * the split. */
 #include "port/remake_look.h"
+#include <stdlib.h>
 
-static int sPart[PORT_RM_PART_COUNT] = {1, 1, 1, 1, 1, 1, 2, 1}; /* (shadows: 2 all) */
+static int sPart[PORT_RM_PART_COUNT] = {1, 1, 1, 1, 1, 1, 2, 1, 0}; /* (shadows: 2 all; the fighters' own: off) */
 static int sRoomLight;  /* 0 full, 1 lighter, 2 off (the room's own base light) */
 static int sDrawEnemy;  /* the field or battle draw under way is an enemy's */
 
@@ -41,4 +42,14 @@ void portRemakeDrawAsThrown(int thrown) {
 
 int portRemakeDrawingThrown(void) {
     return sDrawThrown;
+}
+
+float portRemakeClipRate(void) {
+    static float sRate = -1.0f;
+    if (sRate < 0.0f) {
+        const char* e = getenv("TTYD_REMAKE_CLIP_RATE");
+        const float r = e != NULL ? (float)atof(e) : 1.0f;
+        sRate = r > 0.0f ? r : 1.0f;
+    }
+    return sRate;
 }

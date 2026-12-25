@@ -1,5 +1,5 @@
 // Remake file select slots: the file select's four save files drawn on the remake's own slot cards (ui/demo
-// SaveSlot: SaveSlot_Base.1-4, blue, red, green and yellow, each with its name tab and its seven Crystal Star
+// SaveSlot: #h21a8b349cac9fedc.1-4, blue, red, green and yellow, each with its name tab and its seven Crystal Star
 // sockets), read from the player's own extracted remake folder at run time (nothing of it shipped) when Remake menus
 // and windows is on. src/sequence/seq_load.c draws them and lays the slot's words and stars out as the remake's
 // slot layout places them (SaveSlot.bfres's panes: the title at 0,160, Level at 80, Play Time at 20, the stars at
@@ -16,6 +16,7 @@
 #include <dolphin/mtx.h>
 
 #include "port/remake_elf.h"    // rtRemakeVersion: another remake release loads nothing
+#include "port/remake_names.h"  // rtNameOf: the tables' remake names are keys
 #include "port/remake_icons.h"  // portRemakeUiChosen, portRemakeUiGeneration
 #include "port/remake_music.h"  // portRemakeMusicFolder: where the player's remake folder is
 #include "port/remake_toggle.h" // portRemakeLookHeld
@@ -85,7 +86,7 @@ bool load() {
     }
     for (const rtex::Texture& t : b.textures) {
       for (int k = 0; k < 4; k++) {
-        if (t.name != "SaveSlot_Base." + std::to_string(k + 1) || !sCards[k].texels.empty()) {
+        if (t.name != std::string(rtNameOf("#h21a8b349cac9fedc")) + "." + std::to_string(k + 1) || !sCards[k].texels.empty()) {
           continue;
         }
         hd::Image img;

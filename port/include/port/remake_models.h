@@ -15,7 +15,9 @@ typedef struct RtModelAlias {
     const char* family; /* "npc" "battle" "player" "gobj" "item" "mobj" */
     const char* key;    /* the model entry's key (JP tribe name, "c_koura", the player's, "ITEM_*") */
     const char* state;  /* the state's name (JP: 通常, ペーパーモード ...) */
-    int face;           /* 0 front, 1 back */
+    int face;           /* 0 front, 1 back; 2 and 3 the same for a sheet seen mirrored (Luigi's L, a patch or a bag that
+                           keeps its side: remake_3d_sideclips.inc; in a paper form that form's own right-hand file);
+                           4 and 5 the player's hammer from the front and from behind */
     const char* file;   /* the group's model file basename (a model code) */
     const char* from;   /* the GameCube anim / JP action / "*Name" */
     const char* to;     /* the remake clip */

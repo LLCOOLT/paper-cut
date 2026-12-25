@@ -40,6 +40,7 @@
 
 #include "port/remake_elf.h"   // rtRemakeVersion: another remake release loads nothing
 #include "port/remake_end.h"
+#include "port/remake_look.h" // (portRemakeClipRate)
 #include "port/remake_names.h"
 #include "port/remake_music.h" // portRemakeMusicFolder: where the player's remake folder is
 #include "port/remake_script.h"      // readPhotos: the stage script's picture times
@@ -71,7 +72,7 @@ constexpr float kSnapHalfW = 420.0f, kSnapHalfH = 245.0f;
 constexpr float kFadeFrames = 30.0f;
 // the 2D layer (logos, THE END, the names): the remake's UI units (1080 high) to the game's 480-high screen
 constexpr float kUiToGame = 480.0f / 1080.0f;
-// the iris (StaffCredit_BG_IrisIn: Spot's scale at its frames, 30 a second, so two of the game's each), from when
+// the iris (#h05bf94fad9573fbb: Spot's scale at its clip's frames, 60 a second as In and Out's), from when
 // the curtain opens (end_00.c: a second in)
 constexpr int kIrisStart = 60;
 const float kIrisKeys[][2] = {{0, 1.0f},     {1, 1.0f},      {3, 1.78f},     {5, 6.48f},  {7, 15.88f},
@@ -304,11 +305,11 @@ struct RollLine {
 
 int sState;           // 0 not read yet, 1 ready, -1 missing (the empty stage)
 File sSnap;           // the snap layout, kept while the credits run (its pictures decoded as they come)
-Tex sFrame;           // StaffCredit_Frame's alpha (half size)
+Tex sFrame;           // #h5553df2ebd2e0f86's alpha (half size)
 Tex sSpot;            // the iris hole's alpha
 Tex sLogo[2];         // the two logos
 Tex sEnd;             // the language's THE END
-float sEndHalfW = 330.0f; // its plane's half width (THE_END 330, ENDE 200, FIN 150, FINE 200, EINDE 230)
+float sEndHalfW = 330.0f; // its plane's half width (#hb618567360df711e 330, ENDE 200, FIN 150, FINE 200, EINDE 230)
 std::map<std::string, Tex> sPics; // decoded pictures by texture name (a few at a time)
 std::vector<RollLine> sRoll;      // the roll's lines (empty: the GameCube's names)
 float sRollHeight = 0.0f;         // its whole height, the last gap included
@@ -325,19 +326,19 @@ const char* endTexFor(const char* lang, float* halfW) {
   const std::string l = lang != nullptr ? lang : "";
   if (l.rfind("de", 0) == 0) {
     *halfW = 200.0f;
-    return "Txt_Ende";
+    return "#hc070ae95195eaff0";
   }
   if (l.rfind("fr", 0) == 0 || l.rfind("es", 0) == 0) {
     *halfW = 150.0f;
-    return "Txt_Fin";
+    return "#h32d1be3974206b8d";
   }
   if (l.rfind("it", 0) == 0) {
     *halfW = 200.0f;
-    return "Txt_Fine";
+    return "#h7ad223a053175b38";
   }
   if (l.rfind("nl", 0) == 0) {
     *halfW = 230.0f;
-    return "Txt_Einde";
+    return "#hb209e083e863e42f";
   }
   *halfW = 330.0f;
   return "#h28278f396d853835";
@@ -353,9 +354,9 @@ const char* msgDirFor(const char* lang, int* column) {
     const char* dir;
     int column;
   };
-  static const L kL[] = {{"ja", "#h2b0a03e9748b7872", 0},       {"en_US", "#h8530e5db004c5d3d", 1}, {"en_GB", "EU_English", 2},
-                         {"de", "EU_German", 2},  {"fr", "EU_French", 2},           {"es", "EU_Spanish", 2},
-                         {"it", "EU_Italian", 2}, {"nl", "EU_Dutch", 2}};
+  static const L kL[] = {{"ja", "#h2b0a03e9748b7872", 0},       {"en_US", "#h8530e5db004c5d3d", 1}, {"en_GB", "#h7b4b0a6aaaf2df30", 2},
+                         {"de", "#h4c1a00c64ed234fa", 2},  {"fr", "#h442597114515d4e8", 2},           {"es", "#hae9780a0e391bfb0", 2},
+                         {"it", "#h46f8d88dc80a1848", 2}, {"nl", "#hf2ee43760cd7c706", 2}};
   for (const L& e : kL) {
     if (l.rfind(e.lang, 0) == 0) {
       *column = e.column;
@@ -579,11 +580,11 @@ bool load() {
   readPhotos();
   File f;
   if (readUi(root, kBgFile, f)) {
-    decodeNamed(f, "StaffCredit_Frame", true, 2, sFrame);
+    decodeNamed(f, "#h5553df2ebd2e0f86", true, 2, sFrame);
     decodeNamed(f, "#h1931203d7a205f0e", true, 1, sSpot);
   }
   if (readUi(root, kLogoFile, f)) {
-    decodeNamed(f, "Is_Logo", false, 1, sLogo[0]);
+    decodeNamed(f, "#h6c7db7cf319c5261", false, 1, sLogo[0]);
     decodeNamed(f, "#h27eb37b8b25b36a8", false, 1, sLogo[1]);
   }
   if (readUi(root, kTextFile, f)) {
@@ -610,6 +611,14 @@ bool ready() {
 }
 
 // picture i's texture name for this save's Yoshi colour and Ms. Mowz
+// a picture as the log gives it: its name's key ("<name>.<n>" -> "<key>.<n>": rows match keys, port/remake_names.h)
+std::string logName(const std::string& n) {
+  const size_t dot = n.find('.');
+  char k[20];
+  rtNameKey(n.substr(0, dot).c_str(), k);
+  return std::string(k) + (dot == std::string::npos ? std::string() : n.substr(dot));
+}
+
 std::string picName(int i, int yoshiColor, int mowz) {
   std::string bone = i >= 0 && i < int(sPhotos.size()) ? sPhotos[size_t(i)].bone : std::string();
   if (bone == "stg6_5" || bone == "stg7_6" || bone == "stg8_1") {
@@ -637,7 +646,7 @@ Tex* picture(int i, int yoshiColor, int mowz) {
   }
   Tex& t = sPics[name];
   if (!decodeNamed(sSnap, name, false, 1, t)) {
-    std::printf("[credits] picture %s missing\n", name.c_str());
+    std::printf("[credits] picture %s missing\n", logName(name).c_str());
   }
   return t.ok ? &t : nullptr;
 }
@@ -723,7 +732,7 @@ int pictureAt(int frame, int final, int gcPicture, int remakeMusic) {
 
 // the iris's scale at the roll's frame (IrisIn's keys, straight between them)
 float irisScale(int frame) {
-  const float f = float(frame - kIrisStart) * 0.5f;
+  const float f = float(frame - kIrisStart) * portRemakeClipRate();
   if (f <= 0.0f) {
     return kIrisKeys[0][1];
   }
@@ -802,14 +811,14 @@ extern "C" void portRemakeCreditsMonitorDraw(float (*view)[4], int frame, int fi
     sAlpha = 0.0f;
     std::printf("[credits] Yoshi colour %d, Ms. Mowz %s, %s music\n", yoshiColor, mowz ? "in" : "out",
                 remakeMusic ? "the remake's" : "the GameCube's");
-    std::printf("[credits] frame %d: picture %s\n", frame, picName(sCur, yoshiColor, mowz).c_str()); // (the first too)
+    std::printf("[credits] frame %d: picture %s\n", frame, logName(picName(sCur, yoshiColor, mowz)).c_str()); // (the first too)
   }
   if (want != sCur) {
     sAlpha -= dt / kFadeFrames;
     if (sAlpha <= 0.0f) {
       sAlpha = 0.0f;
       sCur = want;
-      std::printf("[credits] frame %d: picture %s\n", frame, picName(sCur, yoshiColor, mowz).c_str());
+      std::printf("[credits] frame %d: picture %s\n", frame, logName(picName(sCur, yoshiColor, mowz)).c_str());
     }
   } else {
     sAlpha = std::min(1.0f, sAlpha + dt / kFadeFrames);

@@ -8,10 +8,12 @@
  * unpacked and decoded in memory (port/settings/hd/remake_tex.h's Zstandard, BNTX, block-linear and BC7, written from
  * public format descriptions), and let go when the wall closes.
  *
- * As in the remake, the pieces open one at a time as Star Pieces are found: the file's Star Pieces found (every one
- * the world has, counted by their flags, not the ones in the bag) spread over the pieces in story order, the last
- * opening with the last Star Piece. The page lists every piece ("?" for one still shut, with how many more Star
- * Pieces open it), its thumbnail beside the list; A opens one full screen, L and R step through the open ones.
+ * As in the remake, a chapter's pieces open together: its story done and all of its Star Pieces found (port/
+ * chapter_goods.h); the prologue's with every Star Piece of Rogueport and its sewers, chapter 8's and the specials
+ * with the end of the game. What a file had open before 0.7.1, when each few Star Pieces opened one piece, stays
+ * open. The page lists every piece ("?" for one still shut, and what opens it beside the list), "New" on the open
+ * ones not looked at yet, the chosen one's thumbnail beside the list; A opens one full screen, L and R step through
+ * the open ones. The page itself is Paper Cut's own design.
  *
  * The reader (port/settings/features/art_gallery.cpp) runs on a thread of its own; the trophy room's page
  * (port/src/aurora/trophy_room_aurora.c) asks it each frame. Its switch: "remake_gallery" (Games and mods >
@@ -37,10 +39,8 @@ const void* portArtGalleryTexture(int i, int thumb, int* w, int* h, int* texW, i
 /* the wall closed: every piece read let go */
 void portArtGalleryRelease(void);
 
-/* The Star Pieces found on this file (their flags), of total; the trophy room's opening rule (portArtGalleryOpen):
- * piece i of count opens once found reaches its share; 0 still shut, with how many more it needs in *more */
-int portArtGalleryStarPieces(int* total);
-int portArtGalleryOpen(int i, int count, int* more);
+/* The trophy room's opening rule: piece i of count is open on this file */
+int portArtGalleryOpen(int i, int count);
 
 #ifdef __cplusplus
 }

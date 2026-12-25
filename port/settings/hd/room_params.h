@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "port/remake_sea_math.h"
+
 namespace rprm {
 
 // the tone curve's six numbers (the published GT curve's: P, a, m, l, c, b) and an exponent on its result
@@ -64,6 +66,7 @@ struct Block {
   // the paper characters' shadow
   float psDark = 100.0f, psAz = 125.0f, psAlt = 70.0f, psLimit = 60.0f, psBlurTaps = 8.0f, psBlurBias = 20.0f;
   bool psOwnDir = false, psOwnDark = false, psTowardEye = false;
+  bool psNpcFine = false; // (NPCs' shadows from the finer map)
   // its fades with the distance from the feet: darkness (min, max rate) and blur (min, max rate), each behind its
   // switch, and the blur's strength (the object's constructor values; a category's peraShadow_* keys over them)
   bool psDarkFadeOn = true, psBlurFadeOn = true;
@@ -105,7 +108,7 @@ struct Block {
   bool skipSun = false;
 };
 
-// the room's own switches and render blocks (render_params), defaults as on a reset
+// the room's own switches and render blocks (#hca8492089021e80c), defaults as on a reset
 struct Room {
   bool ok = false;
   std::string name;
@@ -172,6 +175,13 @@ struct Room {
   float dsFixedCenter[3] = {0, 0, 0}, dsFixedSize[3] = {50, 50, 50};
   float dsExtNew = 0.0f, dsExtBias = 0.001f;
   int dsMapSet = 11; // the maps' size set (Q28-1)
+  // the remake has two sun maps: the room's own model receives the first, everything else the second, which also holds
+  // the shapes marked as hidden from the room. One map here, with every caster, for all. A few sets change that:
+  // dsAllInBase one map with every caster; dsNoSecond one map without the hidden ones (they cast on nothing); dsNoBase
+  // none for the room, and with either of those none at all; dsRoomLate: the room's own shapes never stretch the box
+  // and cast only where something else does
+  bool dsAllInBase = false, dsNoSecond = false, dsNoBase = false, dsRoomLate = false;
+  float dsCloseOffset = 0.0f, dsDepthCorrect = 0.0f; // (rdm::closeReceiver, rdm::casterDepth)
   // the sun shadow's fade with its occluder's distance (depthShadow/depthDarkThreshMin/Max; world units):
   // on where the end is above 0
   bool ddOn = false;
@@ -190,9 +200,21 @@ struct Room {
   bool psDarkFadeOn = true, psBlurFadeOn = true;
   float psDarkFade[2] = {0.0f, 8.0f}, psBlurFade[2] = {0.2f, 2.0f};
   float psBlurTaps = 8.0f, psBlurIntensity = 10.0f, psBlurBias = 20.0f;
-  // the second channel (read for the parity check only: one channel is drawn)
-  bool ps2OwnDark = false, ps2DarkFadeOn = true, ps2BlurFadeOn = true;
+  // whether NPCs cast one at all (off: the player and the partner alone), whether theirs takes the finer map, and
+  // whether theirs keeps the plain rectangle round them (off: the circle where the shape allows it)
+  bool psNpcCast = true, psNpcFine = false, psNpcRect = false;
+  bool psNoMinVar = false; // (read for the log only, as the next)
+  float psMapMin = 0.0f;
+  // the second channel (3-D units' and the scripts'): never blended by a category; the blur's three values are the
+  // first channel's. Its two fades are off where a set says nothing
+  bool ps2OwnDark = false, ps2DarkFadeOn = false, ps2BlurFadeOn = false;
   float ps2Dark = 100.0f, ps2DarkFade[2] = {0.0f, 8.0f}, ps2BlurFade[2] = {0.2f, 2.0f};
+  bool ps2OwnDir = false, ps2TowardEye = false;
+  float ps2Az = 0.0f, ps2Alt = 45.0f, ps2Limit = 45.0f; // (ours, where a set has none; the files give every one)
+  bool ps2CutY = false; // nothing under this height casts
+  float ps2CutAt = 0.0f;
+  bool ps2NoMinVar = false; // (read for the log only, as the next)
+  float ps2MapMin = 0.0f;
   // the reflection block's keys the set held (its values are the live block's: Block::ssr*)
   int ssrKeys = 0;
   // depth of field: shown (the room's own switch: on in a few rooms' data only), its values; and the sharpen's limit
@@ -206,6 +228,9 @@ struct Room {
   float causticsSeaY = 200.0f, causticsIntensity = 1.0f;
   float causticsTenthDist = 1000.0f, causticsLodMaxDist = 1000.0f, causticsTimeScale = 5.0f;
   float causticsAz = 0.0f, causticsAlt = 90.0f, causticsLightDist = 200.0f;
+  // the sway of what lies far under the sea (kpa_03 alone shows it; a few sets keep its numbers with it off, which are
+  // then not read). Its strength near by is the live block's (Block::distortion: a category may move it)
+  rsea::Sway sway;
 };
 
 // the characters' light set (chara.data: "P_<room>", else the default set)
@@ -307,7 +332,16 @@ float ease(int id, float u);
 // change to category `name` over `seconds` with ease `ease` (the remake's curve id, ease(); 0 linear); keepProbes:
 // the call's "keep probes" mode (no place probe load on an instant change)
 void toCategory(const std::string& name, float seconds, int ease, bool keepProbes = false);
-// to the category of place `place`: the Nth whose place it is, N its stored state (setPlaceState)
+// where a running blend ends (at rest: the live light)
+const Block& ends();
+// a running blend at its end now (its target's place, probes and cubes with it); nothing at rest
+void finish();
+// timed changes as the remake makes them; $TTYD_REMAKE_SUBBLEND=0: as before (the set read again, its light alone
+// moved over the time)
+bool blendNew();
+// the category of place `place` ("" none): the Nth whose place it is, N its stored state (setPlaceState)
+std::string placeCategory(const std::string& place);
+// to that category; nothing where the place has none
 void toPlace(const std::string& place, float seconds);
 void setPlaceState(const std::string& place, int state);
 // a one-shot blend toward `name` at `rate` (0..1); at 1 (and finish) it becomes the resting category

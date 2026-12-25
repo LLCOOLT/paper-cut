@@ -7,4 +7,5 @@
  * one (they answer for that name alone, in their order). A model other tables share (sub-parts) takes its part's
  * battle group, keyed by the GameCube file ("@part" names another's); a "=" row takes one of the remake's
  * aliases by rule ("=FILE", "/b", "/f": remake_3d.cpp rtAliasToken). */
+{"KRT_Z_1", "#hf591e4a7cb31f4fd"}, /* her Tattle card's still (and the parade's): her true form as the battle's body part draws it, tiara, face and hair with it (KAG, the first form, stood with her head past the card) */
 {"@table", "c_q_kage_m"}, /* our marker: every table its own address, emptied or not (remake_3d.cpp tableHome) */

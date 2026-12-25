@@ -11,7 +11,7 @@
 //         +0x14 the value it drives (a byte offset into the full value block), +0x18 start, +0x1C end frame, +0x20
 //         scale, +0x24 offset;
 //   user data (0x40 bytes): +0x00 name, +0x08 values, +0x10 count, +0x14 type (0 int, 1 float, 2 string). The
-//         float list "LightParams" holds the lamp's strength, the start and end of its reach and its spot cone.
+//         float list (its parameter list) holds the lamp's strength, the start and end of its reach and its spot cone.
 // What the lamps' x means where something else places them (a bone, a placed object) is our reading of the data:
 // those lamps sit at x 0 or 1 with their other place values 0 (bones) or the room's (objects), and their curves drive
 // that x up and down as torches flicker, so there it is a dimmer.
@@ -33,6 +33,9 @@
 #include <deque>
 #include <filesystem>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <unordered_map>
 #include <set>
 #include <string>
 #include <vector>
@@ -221,6 +224,10 @@ struct Lamp {
   std::string obj;
   unsigned objFrame = 0;
   bool objSeen = false; // (objFrame set at least once: never seen, never lit)
+  std::string light;    // (its name in the object's file)
+  int listAt = 0;       // (its place in the file's first scene's list)
+  float clip0 = 0.0f;   // when what it plays started, on the room's lamp clock
+  float mult = 1.0f;    // its multiplier (a house's door: ObjectPlay)
   int boneAt = -1; // (the bone it follows, by the bone matrices' index)
   float bone[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
   float hostX = 0.0f;
@@ -239,7 +246,12 @@ std::vector<Lamp> sAll;
 std::set<std::string> sObjRead; // (the placed objects whose lamp files objectLamps read this room)
 // (each model's lamp file as read this room, by its path: a room's many copies of one object (gor_03's lamps and
 // crates) read and parsed it once each, 1.7 s of the room's first frame on a PC, 12-05)
-std::map<std::string, std::pair<std::vector<Lamp>, std::string>> sObjFiles;
+struct ObjFile;
+extern std::map<std::string, ObjFile> sObjFiles;
+float sPlaceFrame = 0.0f; // (the room's lamp clock as place() last had it)
+std::function<bool(int)> sBoneShown; // (bindBones: whether one of its bones is shown now)
+int sHidden = 0;  // (the bone lamps out with their bone, the last frame)
+int sHiddenTold = -1, sHiddenLines = 0;
 std::function<bool(int, float[12])> sBoneAt; // (bindBones: the room model's bone matrices now)
 // the lamp file's own table of placed lamps (its first embedded file): version, count, then 0x60-byte records of a
 // name (32 bytes), a kind (1 point, 2 spot), a place (x, y, z, room units) and a spot's azimuth and altitude
@@ -265,9 +277,9 @@ bool sAny = false;
 bool sLvRead = false, sLvHave = false, sLvNow = false;
 float sLvOff[3] = {0, 12, 0}, sLvRgb[3] = {1, 1, 1}, sLvStrength = 3.0f, sLvCone = 20.0f;
 // the level-up's select lamps: one object a block, at x -11, 0, 11.5 (y 8, z 0) in the theatre's units,
-// each playing the object's light animations C1 (dark), C1_ON_C2, C2 (lit), C2_OFF_C1; a one-shot settles to its end
+// each playing the object's light animations C1 (dark), #h2b3b17cf5070b08d, C2 (lit), #he6d5ef637596fcd7; a one-shot settles to its end
 enum LvScene { kLvC1, kLvOn, kLvC2, kLvOff, kLvScenes };
-const char* const kLvSceneName[kLvScenes] = {"C1", "C1_ON_C2", "C2", "C2_OFF_C1"};
+const char* const kLvSceneName[kLvScenes] = {"C1", "#h2b3b17cf5070b08d", "C2", "#he6d5ef637596fcd7"};
 constexpr float kLvSelectX[3] = {-11.0f, 0.0f, 11.5f}, kLvSelectY = 8.0f, kLvSelectZ = 0.0f;
 bool sLvSelRead = false, sLvSelHave = false, sLvSelNow = false;
 std::vector<Lamp> sLvSel[kLvScenes]; // (each scene's lamps)
@@ -280,8 +292,22 @@ LvSelLamp sLvSelState[3];
 std::deque<unsigned> sChanges; // (frames of the set's changes, the last 10 s)
 unsigned sFrame = 0;
 
+// (each variable read once and kept by name, as remake_3d.cpp's envGet: asked for per lamp, a getenv each time takes
+// the C runtime's lock and walks the whole environment)
+const char* envKept(const char* k) {
+  static std::mutex sLock;
+  static std::unordered_map<std::string, std::unique_ptr<std::string>> sKept;
+  std::lock_guard lock(sLock);
+  auto it = sKept.find(k);
+  if (it == sKept.end()) {
+    const char* v = std::getenv(k);
+    it = sKept.emplace(k, v != nullptr ? std::make_unique<std::string>(v) : nullptr).first;
+  }
+  return it->second ? it->second->c_str() : nullptr;
+}
+
 bool envOn(const char* k) {
-  const char* e = std::getenv(k);
+  const char* e = envKept(k);
   return e != nullptr && e[0] == '1';
 }
 
@@ -325,71 +351,24 @@ std::string suffixIn(const fs::path& dir) {
   return hit;
 }
 
-// the lights of one scene (`want`: its name; empty: by the rules in room_lamps.h)
-void readScenes(const std::vector<uint8_t>& bytes, const std::string& state, std::vector<Lamp>& out,
-                std::string& chosen, bool exact = false) {
-  const Rd r{bytes};
-  if (!r.ok(0, 0xA8) || std::memcmp(bytes.data(), "FRES", 4) != 0) {
-    return;
-  }
-  const uint64_t arr = r.u64(0x98);
-  const uint32_t n = std::min<uint32_t>(r.dictCount(r.u64(0xA0)), 256);
-  std::vector<std::string> names;
-  for (uint32_t i = 0; i < n; i++) {
-    const uint64_t s = arr + uint64_t(i) * 0x60;
-    names.push_back(r.ok(s, 4) && std::memcmp(bytes.data() + s, "FSCN", 4) == 0 ? r.str(r.u64(s + 8)) : std::string());
-  }
-  int pick = -1;
-  if (exact) {
-    for (uint32_t i = 0; i < n && pick < 0; i++) {
-      pick = names[i] == state || rtNameEq(state.c_str(), names[i].c_str()) ? int(i) : -1; // (a name or its key)
-    }
-    if (pick < 0) {
-      return;
-    }
-  }
-  if (const char* e = std::getenv("TTYD_REMAKE_LAMPSCENE"); !exact && e != nullptr && e[0] != '\0') {
-    for (uint32_t i = 0; i < n && pick < 0; i++) {
-      pick = names[i] == e ? int(i) : -1;
-    }
-    if (pick < 0 && e[0] >= '0' && e[0] <= '9' && std::atoi(e) < int(n)) {
-      pick = std::atoi(e);
-    }
-  }
-  if (pick < 0 && !state.empty()) {
-    const std::string tail = "_" + state;
-    for (uint32_t i = 0; i < n && pick < 0; i++) {
-      const std::string& s = names[i];
-      pick = s.size() > tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0 ? int(i) : -1;
-    }
-  }
-  // with no state's scene: the file's first (it plays as the model is made; scripts switch it after).
-  // $TTYD_REMAKE_LAMPSCENE0=0: the first whose name doesn't say off, as before
-  static const bool first = [] {
-    const char* e = std::getenv("TTYD_REMAKE_LAMPSCENE0");
-    return e == nullptr || e[0] != '0';
-  }();
-  if (first && pick < 0 && n > 0 && !names[0].empty()) {
-    pick = 0;
-  }
-  for (uint32_t i = 0; i < n && pick < 0; i++) {
-    std::string low = names[i];
-    std::transform(low.begin(), low.end(), low.begin(), [](char c) { return char(std::tolower(uint8_t(c))); });
-    pick = !names[i].empty() && low.find("off") == std::string::npos ? int(i) : -1;
-  }
-  if (pick < 0) {
-    return;
-  }
-  chosen = names[size_t(pick)];
-  const uint64_t sc = arr + uint64_t(pick) * 0x60;
+// one scene's light animations as the file holds them, in its order: each lamp, its on switch in this scene (the
+// "Enable" int, 1 when absent) and whether it carries its parameter list
+struct SceneLight {
+  Lamp l;
+  bool enabled = true, params = false;
+  int values = 0; // (how many the parameter list has)
+};
+void readLights(const Rd& r, const std::vector<uint8_t>& bytes, uint64_t sc, std::vector<SceneLight>& out) {
   const uint64_t la = r.u64(sc + 0x28);
   const uint32_t nl = std::min<uint32_t>(r.dictCount(r.u64(sc + 0x30)), 4096);
   for (uint32_t j = 0; j < nl; j++) {
+    SceneLight s;
     const uint64_t L = la + uint64_t(j) * 0x58;
     if (!r.ok(L, 0x58) || std::memcmp(bytes.data() + L, "FLIT", 4) != 0) {
+      out.push_back(std::move(s)); // (kept, so the scenes' lights still line up by their place in the list)
       continue;
     }
-    Lamp l;
+    Lamp& l = s.l;
     const uint16_t fl = r.u16(L + 4);
     l.loop = (fl & 4) != 0;
     l.name = r.str(r.u64(L + 8));
@@ -405,17 +384,16 @@ void readScenes(const std::vector<uint8_t>& bytes, const std::string& state, std
         l.base[kGroup[g][0] + q] = g == 0 ? float(r.u32(b)) : r.f32(b);
       }
     }
-    // the user data: the lamp's parameter list (paramsOf), and its on switch in this scene (an int, 1 when absent)
+    // the user data: the lamp's parameter list (paramsOf) and its on switch in this scene
     const uint64_t ud = r.u64(L + 0x20);
-    bool enabled = true;
     for (uint32_t q = 0; q < r.u16(L + 0x50) && q < 32; q++) {
       const uint64_t U = ud + uint64_t(q) * 0x40;
       const std::string un = r.str(r.u64(U));
       if ((un == "Enable" || un == "Enabled") && r.u32(U + 0x14) == 0 && r.u32(U + 0x10) >= 1) {
-        enabled = r.u32(r.u64(U + 8)) != 0;
+        s.enabled = r.u32(r.u64(U + 8)) != 0;
         continue;
       }
-      if (un != "LightParams" || r.u32(U + 0x14) != 1) {
+      if (!rtNameEq("#h3fed5adacd82b8bd", un.c_str()) || r.u32(U + 0x14) != 1) {
         continue;
       }
       const uint64_t v = r.u64(U + 8);
@@ -429,9 +407,8 @@ void readScenes(const std::vector<uint8_t>& bytes, const std::string& state, std
       l.start = std::max(0.0f, l.prm.inner);
       l.end = std::max(l.start + 0.01f, l.prm.outer);
       l.cone = l.spot ? l.prm.coneOut * 0.5f : l.cone; // (half the cone: the list gives the whole angle)
-    }
-    if (!enabled) {
-      continue; // (off in this scene)
+      s.params = true;
+      s.values = int(cnt);
     }
     // the curves
     const uint64_t ca = r.u64(L + 0x10);
@@ -464,9 +441,196 @@ void readScenes(const std::vector<uint8_t>& bytes, const std::string& state, std
       }
       l.curves.push_back(std::move(c));
     }
-    std::copy(l.base, l.base + kSlots, l.val);
-    out.push_back(std::move(l));
+    out.push_back(std::move(s));
   }
+}
+
+// the slots another scene animates on scene 0's lamps: the animated intensity (the place's x) and the colour
+bool sceneSlot(int slot) { return slot == kPlace || (slot >= kColour && slot < kColour + 3); }
+
+// a lamp that plays no animation holds its values as they stand at `frame` of its curves (none: its base values)
+void holdAt(Lamp& l, float frame) {
+  for (const Curve& c : l.curves) {
+    l.base[c.slot] = c.at(frame, l.loop);
+  }
+  l.curves.clear();
+}
+
+// the lamps of a light file as the remake keeps them (REMAKE_DECOMP_DELTA row 2): the lamp set and every lamp's
+// parameters always come from the file's first scene (its lamps that carry a parameter list); the scene that plays
+// (`state`, by the rules in room_lamps.h) only drives each lamp's colour (each part 0..1) and animated intensity
+// (0..100: place() clamps both). Another scene's lamps meet the first scene's by their place in the list, which is
+// how the remake binds them (by the first scene's name at that place). A lamp switched off in the playing scene
+// (Enable 0) isn't animated: it stays lit as the first scene left it when the switch came (the room's load: its
+// first frame). $TTYD_REMAKE_LAMPSCENEOLD=1: the old reading (the playing scene's own lamps, its switched-off ones
+// left out).
+// OPEN (not done): a house door's light switch plays a scene and then
+// puts that scene's values (by the light's name) over the intensity, radii and
+// cones and resets the sub-multiplier to 1: after it, the parameters are the playing scene's, not scene 0's.
+// OPEN: the held values assume scene 0 ran at least one frame before the script's switch; a switch before that
+// leaves the setup values (base values, intensity 0..1). They differ only for lamps with scene-0 curves
+void readScenes(const std::vector<uint8_t>& bytes, const std::string& state, std::vector<Lamp>& out,
+                std::string& chosen, bool exact = false) {
+  const Rd r{bytes};
+  if (!r.ok(0, 0xA8) || std::memcmp(bytes.data(), "FRES", 4) != 0) {
+    return;
+  }
+  const uint64_t arr = r.u64(0x98);
+  const uint32_t n = std::min<uint32_t>(r.dictCount(r.u64(0xA0)), 256);
+  std::vector<std::string> names;
+  for (uint32_t i = 0; i < n; i++) {
+    const uint64_t s = arr + uint64_t(i) * 0x60;
+    names.push_back(r.ok(s, 4) && std::memcmp(bytes.data() + s, "FSCN", 4) == 0 ? r.str(r.u64(s + 8)) : std::string());
+  }
+  int pick = -1;
+  if (exact) {
+    for (uint32_t i = 0; i < n && pick < 0; i++) {
+      pick = names[i] == state || rtNameEq(state.c_str(), names[i].c_str()) ? int(i) : -1; // (a name or its key)
+    }
+    if (pick < 0) {
+      return;
+    }
+  }
+  if (const char* e = envKept("TTYD_REMAKE_LAMPSCENE"); !exact && e != nullptr && e[0] != '\0') {
+    for (uint32_t i = 0; i < n && pick < 0; i++) {
+      pick = names[i] == e ? int(i) : -1;
+    }
+    if (pick < 0 && e[0] >= '0' && e[0] <= '9' && std::atoi(e) < int(n)) {
+      pick = std::atoi(e);
+    }
+  }
+  if (pick < 0 && !state.empty()) {
+    const std::string tail = "_" + state;
+    for (uint32_t i = 0; i < n && pick < 0; i++) {
+      const std::string& s = names[i];
+      pick = s.size() > tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0 ? int(i) : -1;
+    }
+  }
+  // with no state's scene: the file's first (it plays as the model is made; scripts switch it after).
+  // $TTYD_REMAKE_LAMPSCENE0=0: the first whose name doesn't say off, as before
+  static const bool first = [] {
+    const char* e = std::getenv("TTYD_REMAKE_LAMPSCENE0");
+    return e == nullptr || e[0] != '0';
+  }();
+  if (first && pick < 0 && n > 0 && !names[0].empty()) {
+    pick = 0;
+  }
+  for (uint32_t i = 0; i < n && pick < 0; i++) {
+    std::string low = names[i];
+    std::transform(low.begin(), low.end(), low.begin(), [](char c) { return char(std::tolower(uint8_t(c))); });
+    pick = !names[i].empty() && low.find("off") == std::string::npos ? int(i) : -1;
+  }
+  if (pick < 0) {
+    return;
+  }
+  chosen = names[size_t(pick)];
+  static const bool old = envOn("TTYD_REMAKE_LAMPSCENEOLD");
+  if (old) {
+    std::vector<SceneLight> ls;
+    readLights(r, bytes, arr + uint64_t(pick) * 0x60, ls);
+    for (SceneLight& s : ls) {
+      if (s.enabled && !s.l.name.empty()) {
+        std::copy(s.l.base, s.l.base + kSlots, s.l.val);
+        out.push_back(std::move(s.l));
+      }
+    }
+    return;
+  }
+  // the set: the first scene's lamps with a parameter list; one switched off there plays nothing (it holds its
+  // values as set up: its colour and intensity each 0..1)
+  std::vector<SceneLight> set;
+  readLights(r, bytes, arr, set);
+  for (SceneLight& s : set) {
+    if (!s.enabled) {
+      s.l.curves.clear(); // (never evaluated: the values it starts with)
+      s.l.base[kPlace] = std::clamp(s.l.base[kPlace], 0.0f, 1.0f);
+    }
+  }
+  int animated = 0, held = 0;
+  if (pick > 0) {
+    std::vector<SceneLight> sc;
+    readLights(r, bytes, arr + uint64_t(pick) * 0x60, sc);
+    for (size_t i = 0; i < set.size(); i++) {
+      Lamp& l = set[i].l;
+      if (i >= sc.size() || sc[i].l.name.empty()) {
+        holdAt(l, 0.0f); // (no light of the playing scene at its place: nothing animates it)
+        continue;
+      }
+      // the playing scene binds in place of the first: the first scene's curves stop where they stood
+      holdAt(l, 0.0f);
+      if (!sc[i].enabled) {
+        held++;
+        continue; // (switched off in the playing scene: lit as the first scene left it)
+      }
+      const Lamp& a = sc[i].l;
+      l.base[kPlace] = a.base[kPlace];
+      for (int q = 0; q < 3; q++) {
+        l.base[kColour + q] = a.base[kColour + q];
+      }
+      for (const Curve& c : a.curves) {
+        if (sceneSlot(c.slot)) {
+          l.curves.push_back(c);
+        }
+      }
+      l.loop = a.loop;
+      animated++;
+    }
+  }
+  for (size_t i = 0; i < set.size(); i++) {
+    SceneLight& s = set[i];
+    if (!s.params || s.l.name.empty()) {
+      continue; // (no parameter list: not one of the remake's lamps)
+    }
+    s.l.listAt = int(i);
+    std::copy(s.l.base, s.l.base + kSlots, s.l.val);
+    out.push_back(std::move(s.l));
+  }
+  if (pick > 0) {
+    char sceneKey[20];  // (the log names the scene by its key: rows match keys, port/remake_names.h)
+    RLLOG("lamps: scene %s over scene 0's %zu lamps: %d animated by it, %d held as scene 0 left them",
+          rtNameHasKey(chosen.c_str()) ? chosen.c_str() : rtNameKey(chosen.c_str(), sceneKey), out.size(), animated,
+          held);
+  }
+}
+
+// every scene of a light file, for the objects whose lamps change scene (objectLamps)
+struct ObjScene {
+  std::string name;
+  std::vector<SceneLight> lights;
+};
+void readAllScenes(const std::vector<uint8_t>& bytes, std::vector<ObjScene>& out) {
+  const Rd r{bytes};
+  if (!r.ok(0, 0xA8) || std::memcmp(bytes.data(), "FRES", 4) != 0) {
+    return;
+  }
+  const uint64_t arr = r.u64(0x98);
+  const uint32_t n = std::min<uint32_t>(r.dictCount(r.u64(0xA0)), 256);
+  for (uint32_t i = 0; i < n; i++) {
+    const uint64_t s = arr + uint64_t(i) * 0x60;
+    ObjScene o;
+    if (r.ok(s, 4) && std::memcmp(bytes.data() + s, "FSCN", 4) == 0) {
+      o.name = r.str(r.u64(s + 8));
+      readLights(r, bytes, s, o.lights);
+    }
+    out.push_back(std::move(o));
+  }
+}
+// a placed object's model's light file: its lamps as its first scene has them, that scene's name, all its scenes
+struct ObjFile {
+  std::vector<Lamp> lamps;
+  std::string first;
+  std::vector<ObjScene> scenes;
+  std::vector<TableRec> table; // (its own table of places, in the room's units; most have none)
+};
+std::map<std::string, ObjFile> sObjFiles;
+std::set<std::string> sObjTables; // (the models whose table's lamps are in this room's list: each table once)
+// $TTYD_REMAKE_OBJLAMPTABLE=0: an object's lamps on its bones alone, as before
+bool objTables() {
+  static const bool on = [] {
+    const char* e = std::getenv("TTYD_REMAKE_OBJLAMPTABLE");
+    return e == nullptr || e[0] != '0';
+  }();
+  return on;
 }
 
 // the lamp file's table (sTable): its first embedded file (the file's embedded-file array at +0xB8, each 0x10 bytes:
@@ -591,7 +755,7 @@ void levelUpSelectRead() {
     int have = 0;
     for (int k = 0; k < kLvScenes; k++) {
       std::string sc;
-      readScenes(bytes, kLvSceneName[k], sLvSel[k], sc, true);
+      readScenes(bytes, rtNameOf(kLvSceneName[k]), sLvSel[k], sc, true);
       for (const Lamp& l : sLvSel[k]) {
         for (const Curve& c : l.curves) {
           sLvSelEnd[k] = std::max(sLvSelEnd[k], std::max(c.end, c.frames.empty() ? 0.0f : c.frames.back()));
@@ -714,6 +878,7 @@ void load(const std::string& root, const std::string& room, const std::string& s
   sAll.clear();
   sObjRead.clear();
   sObjFiles.clear();
+  sObjTables.clear();
   sSnap = true;
   sFxCount = 0; // (the effects hand theirs in again next frame)
   sMask = 0;
@@ -751,9 +916,41 @@ void load(const std::string& root, const std::string& room, const std::string& s
   }
 }
 
-int bindBones(const std::function<int(const std::string&)>& find, const std::function<bool(int, float[12])>& at) {
+namespace {
+// a lamp a bone places takes the probes' lamp scale with or without probes loaded (rprm::lampScale); one the table
+// places only with them. No shipped field room is without probes and has such a lamp: this is for the battle stages.
+// $TTYD_REMAKE_LAMPBONESCALE=0: only with probes, as before
+void onBone(Lamp& l) {
+  static const bool on = [] {
+    const char* e = std::getenv("TTYD_REMAKE_LAMPBONESCALE");
+    return e == nullptr || e[0] != '0';
+  }();
+  l.fromFile = !on;
+  static std::string told;
+  if (on && l.prm.probeScale && !rprm::probes().ok && told != sRoom) {
+    told = sRoom;
+    RLLOG("lamps %s: no probes loaded: its bone lamps at the scale without them", sRoom.c_str());
+  }
+}
+// a table record's place and beam on a lamp: a spot by its azimuth A and altitude E along (-sin A cos E, -sin E,
+// cos A cos E) (altitude 90 straight down)
+void atTable(Lamp& l, const TableRec& t) {
+  const float A = t.az * 3.14159265f / 180.0f, E = t.alt * 3.14159265f / 180.0f;
+  std::copy(t.pos, t.pos + 3, l.tablePos);
+  l.tableDir[0] = -std::sin(A) * std::cos(E);
+  l.tableDir[1] = -std::sin(E);
+  l.tableDir[2] = std::cos(A) * std::cos(E);
+  l.byTable = true;
+}
+} // namespace
+
+int bindBones(const std::function<int(const std::string&)>& find, const std::function<bool(int, float[12])>& at,
+              const std::function<bool(int)>& shown) {
   int n = 0;
   sBoneAt = at;
+  sBoneShown = shown;
+  sHiddenTold = -1;
+  sHiddenLines = 0;
   for (Lamp& l : sAll) {
     float m[12];
     const int b = l.byHost || l.byTable || l.byObj ? -1 : find(kBonePrefix + l.name);
@@ -761,6 +958,7 @@ int bindBones(const std::function<int(const std::string&)>& find, const std::fun
       std::memcpy(l.bone, m, sizeof(m));
       l.boneAt = b;
       l.byBone = true;
+      onBone(l);
       n++;
     }
   }
@@ -770,35 +968,154 @@ int bindBones(const std::function<int(const std::string&)>& find, const std::fun
   return n;
 }
 
+// $TTYD_REMAKE_HOUSELAMPCLIP=0: a house's lamps play their file's first scene and go out with subOff, as before
+bool lampClips() {
+  static const bool on = [] {
+    const char* e = std::getenv("TTYD_REMAKE_HOUSELAMPCLIP");
+    return e == nullptr || e[0] != '0';
+  }();
+  return on;
+}
+
+namespace {
+// a name in the log: its key (rows match keys, port/remake_names.h)
+std::string keyed(const std::string& name) {
+  char key[20];
+  return name.empty() ? "-" : rtNameHasKey(name.c_str()) ? name : rtNameKey(name.c_str(), key);
+}
+
+// what a record's lamps play, kept over a reload of the same room's lamps
+struct ObjState {
+  int scene = 0;       // the scene of its file playing
+  float start = 0.0f;  // the room's lamp clock when it started
+  float end = 0.0f;    // its last frame (0: still)
+  bool loop = false;
+  float mult = 1.0f;   // the multiplier on each of its lamps
+  unsigned serial = 0; // the ask last taken
+  bool door = true;    // (a house's door asked: with the clip's own strength and radii)
+  bool asked = false;  // (a clip was found for one: `scene` is its choice, not the file's first)
+};
+std::map<std::string, ObjState> sObjState;
+std::string sObjStateRoom;
+
+// record's lamps to scene i of their file, from its first frame: the colour and the animated intensity by the light's
+// place in the list, as the file's scenes bind; at a house's door (params) the strength, radii, cones and probe flag too,
+// by the light's name. fresh: the first scene hasn't played a frame, so what this one leaves out keeps the values it
+// was set up with
+void playScene(ObjState& st, const std::string& record, const ObjFile& f, int i, bool params, bool fresh) {
+  const std::vector<SceneLight>& sc = f.scenes[size_t(i)].lights;
+  st.scene = i;
+  st.start = sPlaceFrame;
+  st.end = 0.0f;
+  st.loop = false;
+  for (Lamp& l : sAll) {
+    if (!l.byObj || l.obj != record) {
+      continue;
+    }
+    if (fresh) {
+      l.curves.clear();
+    } else {
+      holdAt(l, sPlaceFrame - l.clip0); // (what played before stops where it stood)
+    }
+    l.clip0 = sPlaceFrame;
+    if (size_t(l.listAt) < sc.size() && !sc[size_t(l.listAt)].l.name.empty() && sc[size_t(l.listAt)].enabled) {
+      const Lamp& a = sc[size_t(l.listAt)].l;
+      l.base[kPlace] = a.base[kPlace];
+      std::copy(a.base + kColour, a.base + kColour + 3, l.base + kColour);
+      for (const Curve& c : a.curves) {
+        if (sceneSlot(c.slot)) {
+          l.curves.push_back(c);
+          st.end = std::max(st.end, std::max(c.end, c.frames.empty() ? 0.0f : c.frames.back()));
+        }
+      }
+      l.loop = a.loop;
+      st.loop = st.loop || (a.loop && !l.curves.empty());
+    }
+    for (const SceneLight& s : sc) {
+      if (!params || !s.params || s.l.name != l.light) {
+        continue;
+      }
+      const bool probe = l.prm.probeScale;
+      l.strength = s.l.strength, l.start = s.l.start, l.end = s.l.end, l.cone = s.l.cone;
+      l.prm.intensity = s.l.prm.intensity, l.prm.inner = s.l.prm.inner, l.prm.outer = s.l.prm.outer;
+      l.prm.coneIn = s.l.prm.coneIn, l.prm.coneOut = s.l.prm.coneOut;
+      l.prm.probeScale = s.values >= (l.spot ? 8 : 7) ? s.l.prm.probeScale : probe;
+    }
+  }
+}
+
+// a house door's ask of a record's lamps: `clip` with the record's own last "_<number>", then `clip`; one of them
+// playing and not over is left alone, multiplier and all; else it plays from its start at multiplier 1. Neither in the
+// file: what plays goes on, at `value`
+void askClip(ObjState& st, const std::string& record, const ObjFile& f, const ObjectPlay& p, bool fresh) {
+  const size_t us = record.rfind('_');
+  std::string own;
+  if (us != std::string::npos && us + 1 < record.size() &&
+      std::all_of(record.begin() + long(us) + 1, record.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+    own = p.clip + record.substr(us);
+  }
+  int at = -1;
+  for (const std::string& want : {own, p.clip, p.other}) {
+    for (size_t i = 0; i < f.scenes.size() && at < 0 && !want.empty(); i++) {
+      at = f.scenes[i].name == want ? int(i) : -1;
+    }
+  }
+  const float now = sPlaceFrame - st.start;
+  if (at < 0) {
+    st.mult = p.value;
+  } else if (at != st.scene || (!st.loop && now >= st.end)) {
+    playScene(st, record, f, at, p.door, fresh);
+    st.door = p.door;
+    st.asked = true;
+    st.mult = 1.0f;
+  }
+  for (const Lamp& l : sAll) {
+    if (l.byObj && l.obj == record) {
+      RLLOG("lamps %s: %s %s: clip %s asked, %s, plays %s, multiplier %.2f, strength %.2f reach %.1f..%.1f",
+            sRoom.c_str(), p.door ? "house" : "object", keyed(l.name).c_str(), keyed(p.clip).c_str(), at >= 0 ? "there" : "not in its file",
+            keyed(f.scenes.empty() ? std::string() : f.scenes[size_t(st.scene)].name).c_str(), st.mult, l.strength,
+            l.start, l.end);
+    }
+  }
+}
+} // namespace
+
 int objectLamps(const std::string& record, const std::string& model, const std::function<int(const std::string&)>& find,
-                const std::function<bool(int, float[12])>& at, bool subOff) {
+                const std::function<bool(int, float[12])>& at, bool subOff, const ObjectPlay* play) {
   if (sRoom.empty() || envOn("TTYD_REMAKE_LAMPSOFF") || envOn("TTYD_REMAKE_OBJLAMPSOFF")) {
     return 0;
   }
-  if (sObjRead.insert(record).second) {
+  if (sObjStateRoom != sRoom) {
+    sObjStateRoom = sRoom;
+    sObjState.clear();
+  }
+  auto file = [&]() -> const ObjFile* {
+    const auto it = sObjFiles.find(model);
+    return it != sObjFiles.end() ? &it->second : nullptr;
+  };
+  const bool fresh = sObjRead.insert(record).second;
+  if (fresh) {
     // (first seen this room: its model's lamp file, scene 0's light animations (Q32 2.1: the scene-0 animation whose
     // name is the lamp's key); a light with no bone of its name on the model is never created (source A: the table
     // of world places, source B, is the room file's))
-    const fs::path mp(model);
-    const std::string suffix = suffixIn(mp.parent_path());
-    std::vector<Lamp> got;
-    std::string scene;
-    if (!suffix.empty()) {
-      const std::string file = model + suffix + ".zst";
-      auto it = sObjFiles.find(file);
-      if (it == sObjFiles.end()) {
-        std::vector<uint8_t> bytes;
-        std::pair<std::vector<Lamp>, std::string> read;
-        if (rtex::readFile(file, bytes)) {
-          readScenes(bytes, std::string(), read.first, read.second);
+    if (file() == nullptr) {
+      ObjFile read;
+      const std::string suffix = suffixIn(fs::path(model).parent_path());
+      std::vector<uint8_t> bytes;
+      if (!suffix.empty() && rtex::readFile(model + suffix + ".zst", bytes)) {
+        readScenes(bytes, std::string(), read.lamps, read.first);
+        if (!read.lamps.empty() && lampClips()) {
+          readAllScenes(bytes, read.scenes);
         }
-        it = sObjFiles.emplace(file, std::move(read)).first;
+        if (!read.lamps.empty() && objTables()) {
+          readTable(bytes, read.table);
+        }
       }
-      got = it->second.first;
-      scene = it->second.second;
+      sObjFiles.emplace(model, std::move(read));
     }
+    const ObjFile& f = *file();
     int on = 0;
-    for (Lamp& l : got) {
+    for (Lamp l : f.lamps) {
       const int b = find(kBonePrefix + l.name);
       if (b < 0) {
         continue;
@@ -806,20 +1123,78 @@ int objectLamps(const std::string& record, const std::string& model, const std::
       l.byObj = true;
       l.obj = record;
       l.boneAt = b;
+      onBone(l);
+      l.light = l.name;
       l.name = record + "/" + l.name;
       sAll.push_back(std::move(l));
       on++;
     }
-    if (!got.empty()) {
+    // the file's table: a lamp named in it and on no bone stands at its place in the room, not on the object (it
+    // never moves or hides with it, only the object's clips and multiplier change it). A model placed twice: once
+    int placed = 0;
+    if (!f.table.empty() && sObjTables.insert(model).second) {
+      for (const TableRec& t : f.table) {
+        const auto it = std::find_if(f.lamps.begin(), f.lamps.end(), [&](const Lamp& l) { return l.name == t.name; });
+        if (it == f.lamps.end() || find(kBonePrefix + t.name) >= 0) {
+          continue;
+        }
+        Lamp l = *it;
+        l.byObj = true;
+        l.obj = record;
+        atTable(l, t);
+        l.light = l.name;
+        l.name = record + "/" + l.name;
+        sAll.push_back(std::move(l));
+        placed++;
+      }
+    }
+    on += placed;
+    if (!f.lamps.empty()) {
       RLLOG("lamps %s: %s's own file, %zu lights (scene %s), %d on its bones", sRoom.c_str(), record.c_str(),
-            got.size(), scene.c_str(), on);
+            f.lamps.size(), f.first.c_str(), on - placed);
+    }
+    if (placed > 0) {
+      RLLOG("lamps %s: %s: %d at its own table's places, %zu lamps in the room's list (at most %d a frame)", sRoom.c_str(),
+            keyed(record).c_str(), placed, sAll.size(), kMaxList);
     }
     sAny = sAny || on > 0;
+    // (the room's lamps loaded again: what this record's played goes on, from its start)
+    if (auto it = sObjState.find(record); it != sObjState.end() && size_t(it->second.scene) < f.scenes.size() && on > 0) {
+      if (it->second.asked) {
+        playScene(it->second, record, f, it->second.scene, it->second.door, true);
+      }
+    }
+  }
+  float mult = 1.0f;
+  if (play != nullptr && lampClips()) {
+    const ObjFile* f = file();
+    ObjState& st = sObjState[record];
+    if (f != nullptr && !f->scenes.empty()) {
+      if (play->serial != st.serial) {
+        st.serial = play->serial;
+        askClip(st, record, *f, *play, fresh);
+      }
+      if (play->fading) {
+        st.mult = play->fade;
+      }
+      mult = st.mult;
+    }
+    subOff = false;
   }
   int n = 0;
   for (Lamp& l : sAll) {
+    if (!l.byObj || l.obj != record) {
+      continue;
+    }
+    l.mult = mult;
+    if (l.byTable) {
+      l.objFrame = subOff ? l.objFrame : sFrame;
+      l.objSeen = l.objSeen || !subOff;
+      n += subOff ? 0 : 1;
+      continue;
+    }
     // (sub-multiplier 0: out of the list, as an object not drawn)
-    if (l.byObj && l.obj == record && !subOff && at(l.boneAt, l.bone)) {
+    if (!subOff && at(l.boneAt, l.bone)) {
       l.objFrame = sFrame;
       l.objSeen = true;
       n++;
@@ -857,13 +1232,7 @@ int bindHosts(const std::vector<Host>& hosts) {
       if (l.byBone || it == byName.end()) {
         continue;
       }
-      const TableRec& t = *it->second;
-      const float A = t.az * 3.14159265f / 180.0f, E = t.alt * 3.14159265f / 180.0f;
-      std::copy(t.pos, t.pos + 3, l.tablePos);
-      l.tableDir[0] = -std::sin(A) * std::cos(E);
-      l.tableDir[1] = -std::sin(E);
-      l.tableDir[2] = std::cos(A) * std::cos(E);
-      l.byTable = true;
+      atTable(l, *it->second);
       n++;
     }
     int loose = 0;
@@ -940,6 +1309,16 @@ int bindHosts(const std::vector<Host>& hosts) {
 
 void place(const Mtx m, float k, float frame, const float (*fixed)[4]) {
   sFrame++;
+  if (frame < sPlaceFrame) { // (the clock began again with the room's light: what plays goes on where it was)
+    for (Lamp& l : sAll) {
+      l.clip0 += l.byObj && l.clip0 > 0.0f ? frame - sPlaceFrame : 0.0f;
+    }
+    for (auto& o : sObjState) {
+      o.second.start += frame - sPlaceFrame;
+    }
+  }
+  sPlaceFrame = frame;
+  sHidden = 0;
   static const bool still = envOn("TTYD_REMAKE_LAMPFREEZE");
   // (the old bone aim, down the bone's -y: $TTYD_REMAKE_LAMPAIMY=1)
   static const bool aimY = envOn("TTYD_REMAKE_LAMPAIMY");
@@ -950,7 +1329,7 @@ void place(const Mtx m, float k, float frame, const float (*fixed)[4]) {
     std::copy(l.base, l.base + kSlots, l.val);
     if (!still) {
       for (const Curve& c : l.curves) {
-        l.val[c.slot] = c.at(frame, l.loop);
+        l.val[c.slot] = c.at(frame - l.clip0, l.loop);
       }
     }
     float p[3] = {l.val[kPlace], l.val[kPlace + 1], l.val[kPlace + 2]};
@@ -960,7 +1339,9 @@ void place(const Mtx m, float k, float frame, const float (*fixed)[4]) {
     if (l.byObj) {
       // (a placed object's lamp on its bone, the GameCube's world: its curve's x the dimmer as a bone lamp's; the
       // object not drawn last frame: hidden with it)
-      dim = l.objSeen && l.objFrame + 1 >= sFrame ? std::clamp(p[0], 0.0f, 100.0f) : 0.0f;
+      // (one at its file's own table place: lit whether its object draws or not)
+      const bool shown = l.objSeen && (l.objFrame + 1 >= sFrame || (l.byTable && lampClips()));
+      dim = shown ? std::clamp(p[0], 0.0f, 100.0f) * l.mult : 0.0f;
       const float* b = l.bone;
       for (int q = 0; q < 3; q++) {
         p[q] = b[q * 4 + 3];
@@ -970,13 +1351,28 @@ void place(const Mtx m, float k, float frame, const float (*fixed)[4]) {
       }
       static const Mtx ident = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
       to = ident;
+      if (l.byTable) {
+        for (int q = 0; q < 3; q++) {
+          p[q] = l.tablePos[q];
+          aim[q] = p[q] + l.tableDir[q];
+        }
+        to = fixed != nullptr ? fixed : m;
+      }
     } else if (l.byBone || l.byHost || l.byTable) {
       // the animated intensity: its curve's x (a light's place values are never its place: its bone or its table
       // record places it; its animation writes only its colour and intensity)
       dim = std::clamp(p[0], 0.0f, 100.0f);
       if (l.byBone) {
-        // (its bone now: the room's moving parts carry their lamps. REMAKE_GAP(3.1): a hidden bone doesn't hide its
-        // lamp here, our bones have no visibility of their own)
+        // (its bone now: the room's moving parts carry their lamps, and one hidden by the room's clip or script takes
+        // its lamp out with it. $TTYD_REMAKE_LAMPBONEVIS=0: lit all the same, as before)
+        static const bool visOff = [] {
+          const char* e = std::getenv("TTYD_REMAKE_LAMPBONEVIS");
+          return e != nullptr && e[0] == '0';
+        }();
+        if (!visOff && sBoneShown && !sBoneShown(l.boneAt)) {
+          dim = 0.0f;
+          sHidden++;
+        }
         float bm[12];
         if (l.boneAt >= 0 && sBoneAt && sBoneAt(l.boneAt, bm)) {
           std::memcpy(l.bone, bm, sizeof(bm));
@@ -1005,7 +1401,10 @@ void place(const Mtx m, float k, float frame, const float (*fixed)[4]) {
     } else if (sTableRead) {
       dim = 0.0f; // (no bone and no record: lights nothing)
     }
-    if (l.val[0] == 0.0f) {
+    // (the animation's own on value is never read by the remake: a lamp is lit by its intensity alone, las_28's
+    // three lamps stored off among them. $TTYD_REMAKE_LAMPSCENEOLD=1: off as before)
+    static const bool onOld = envOn("TTYD_REMAKE_LAMPSCENEOLD");
+    if (onOld && l.val[0] == 0.0f) {
       dim = 0.0f;
     }
     Vec a = {p[0], p[1], p[2]}, w;
@@ -1052,6 +1451,11 @@ void place(const Mtx m, float k, float frame, const float (*fixed)[4]) {
     const float innerR = std::clamp(l.start, 0.01f, std::max(outerR - 0.01f, 0.01f));
     l.reach = outerR * k;
     l.knee = innerR * k;
+  }
+  if (sHidden != sHiddenTold && sHiddenLines < 20 && !sAll.empty()) {
+    sHiddenTold = sHidden;
+    sHiddenLines++;
+    RLLOG("lamps %s: %zu in the list, %d of them out with their hidden bone", sRoom.c_str(), sAll.size(), sHidden);
   }
 }
 
@@ -1291,7 +1695,10 @@ uint32_t toGx(const Mtx view) {
         for (const Curve& c : l0.curves) {
           v[c.slot] = c.at(f, false);
         }
-        const float dim = v[0] == 0.0f ? 0.0f : std::clamp(v[kPlace], 0.0f, 100.0f);
+        // (the animation's own on value isn't read, as in place(): the intensity alone; $TTYD_REMAKE_LAMPSCENEOLD=1:
+        // read as before)
+        static const bool onOld = envOn("TTYD_REMAKE_LAMPSCENEOLD");
+        const float dim = onOld && v[0] == 0.0f ? 0.0f : std::clamp(v[kPlace], 0.0f, 100.0f);
         const float b = brightOf(l0.strength * dim, l0.prm.probeScale, false);
         if (b <= 0.0f) {
           continue;

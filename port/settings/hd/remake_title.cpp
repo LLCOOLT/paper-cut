@@ -309,6 +309,10 @@ void readChars(RtScript* s) {
       if (!routine) {
         continue;
       }
+      static const bool stmtLog = std::getenv("TTYD_REMAKE_TITLE_LOG") != nullptr; // (diagnosis: the routine as read)
+      if (stmtLog) {
+        std::printf("[remake title] routine %d.%d: %s(%s) if %s\n", f, k, act, args.c_str(), cond.c_str());
+      }
       if (forceClip == act && st[k].nArgs >= 2 && sStill.empty()) {
         sStill = trim(st[k].args[1]);
       } else if (std::strcmp(act, "chr::SetPos") == 0 && std::regex_match(cond, m, slideRe)) {
@@ -437,8 +441,8 @@ float swayFrame() {
     since = std::fmod(ms, sBeatMs);
     len = sShortMs;
   }
-  // (the clip at the remake's 30 a second)
-  return since >= 0.0f && since < len ? since * 0.03f : 0.0f;
+  // (the clip from its start at its own 60 a second, then its first frame, still: the short sway is cut before its end)
+  return since >= 0.0f && since < len ? since * 0.06f * portRemakeClipRate() : 0.0f;
 }
 
 // ---- the characters, on the game's thread ----
@@ -599,11 +603,28 @@ void charAt(const Shown& s, float t, float halfWStage, float pos[3], const char*
   anim = s.still.c_str();
   frame = 0.0f;
   float k = t - c.wait;
-  // the slide in, from beyond the frame's edge on its own side
-  const float from = (c.pos[0] < 0.0f ? -1.0f : 1.0f) * (halfWStage + 4.0f * c.scale);
+  // the entrance: each kind comes straight from its own side, off the frame, and slows down its own way: 0 from above
+  // (eased), 1 from below (even), 2 from the left and 3 from the right (both eased more). $TTYD_REMAKE_TITLE_SIDES=0:
+  // everyone from the nearer side, as through 0.7.0
+  static const bool sides = [] {
+    const char* e = std::getenv("TTYD_REMAKE_TITLE_SIDES");
+    return e == nullptr || e[0] != '0';
+  }();
   if (k < sSlideFrames) {
-    const float u = easeOut(k / sSlideFrames);
-    pos[0] = from + (c.pos[0] - from) * u;
+    const float x = std::clamp(k / sSlideFrames, 0.0f, 1.0f);
+    if (sides && c.kind >= 0 && c.kind <= 3) {
+      constexpr float kOff = 30.0f; // how far off its place it starts (the stage is 43 wide and 24 high)
+      const float v = 1.0f - x;
+      const float left = kOff * (c.kind == 0 ? v * v : c.kind == 1 ? v : v * v * v); // still to go
+      if (c.kind < 2) {
+        pos[1] += c.kind == 0 ? left : -left;
+      } else {
+        pos[0] += c.kind == 2 ? -left : left;
+      }
+    } else {
+      const float from = (c.pos[0] < 0.0f ? -1.0f : 1.0f) * (halfWStage + 4.0f * c.scale);
+      pos[0] = from + (c.pos[0] - from) * easeOut(x);
+    }
     frame = std::max(t, 0.0f);
     return;
   }
@@ -652,8 +673,8 @@ void drawChars(Mtx stage, float (*view)[4], float halfWStage) {
     sShownFrom = logo;
   }
   sShownAt = logo;
-  // the script's frames are the remake's 30 a second against the game's 60
-  const float t = (logo - sShownFrom) * 0.5f;
+  // (the script's slide, hops and waits count 60ths of a second, two to each of the remake's pictures; so does the clips' frame)
+  const float t = (logo - sShownFrom) * portRemakeClipRate();
   // farthest first
   std::vector<const Shown*> order;
   for (const Shown& s : sShown) {
@@ -724,8 +745,8 @@ extern "C" int portRemakeTitleBgDraw(float (*view)[4], float halfW, float halfH,
   const float len = rfx3d::fxAnimFrames(model, kAnim);
   float f = swayFrame();
   if (f < 0.0f) {
-    // the pillars' sway on its own: the remake's 30 a second against the game's 60
-    f = frame * 0.5f;
+    // the pillars' sway on its own, at the clip's own 60 a second
+    f = frame * portRemakeClipRate();
     if (len > 1.0f) {
       f = std::fmod(f, len);
     }

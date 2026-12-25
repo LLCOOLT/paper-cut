@@ -13,6 +13,7 @@ void portRemakeFxMove(const void* effect, float x, float y, float z) { (void)eff
 void portRemakeFxPlace(const void* effect, int nth, float x, float y, float z) {
     (void)effect; (void)nth; (void)x; (void)y; (void)z;
 }
+void portRemakeFxLevel(const void* effect, float level) { (void)effect; (void)level; }
 void portRemakeFxPose(const void* effect, float yawDeg, float alpha, int showModel, int inWorld) {
     (void)effect; (void)yawDeg; (void)alpha; (void)showModel; (void)inWorld;
 }
@@ -23,7 +24,7 @@ void portRemakeFxTurnTo(const void* effect, const float frame[9], int gcAxis) {
     (void)effect; (void)frame; (void)gcAxis;
 }
 void portRemakeFxStop(const void* effect) { (void)effect; }
-int portRemakeFxTick(const char* area, int inBattle, unsigned* ids, float* centres, int max) {
+int portRemakeFxTick(const char* area, int inBattle, int effectsOn, unsigned* ids, float* centres, int max) {
     (void)area; (void)inBattle; (void)ids; (void)centres; (void)max;
     return 0;
 }
@@ -33,8 +34,25 @@ void portRemakeFxPropAnim(const void* effect, const char* anim, const char* then
     (void)effect; (void)anim; (void)then; (void)pin;
 }
 void portRemakeFxBackdrop(const void* effect, int cam, float alpha) { (void)effect; (void)cam; (void)alpha; }
+int portRemakeFxIsModel(unsigned id) {
+    (void)id;
+    return 0;
+}
+int portRemakeFxParts(unsigned id) {
+    (void)id;
+    return 0;
+}
+void portRemakeFxPass(int parts) { (void)parts; }
 int portRemakeFxCamOf(unsigned id) {
     (void)id;
     return 4; /* CAMERA_3D */
 }
 void portRemakeFxProj(float sx, float sy) { (void)sx; (void)sy; }
+int portRemakeFxGround(int act, int painted, int surface, int style, const char* object, const char* room, float x,
+                       float y, float z, float scale, const void* effect, unsigned* flags) {
+    (void)act; (void)painted; (void)surface; (void)style; (void)object; (void)room; (void)x; (void)y; (void)z;
+    (void)scale; (void)effect; (void)flags;
+    return 0;
+}
+int portRemakeFxAlive(const void* effect) { (void)effect; return 0; }
+void portRemakeFxSize(const void* effect, float scale) { (void)effect; (void)scale; }

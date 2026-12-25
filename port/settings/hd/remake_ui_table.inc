@@ -104,11 +104,11 @@
 // out and turned to face the game's way, its shape kept
 {kUiContain, {"tex1_48x40_f5a76e0ecb68c47b_14"}, "w/us/win.tpl", "ui/menu/MainMenu_Party.bfres.zst", "#h06cce4e186daf2dd", nullptr, 1, "swap arrows", {}, {}},
 // The title's logo (mariost.tpl 21-25: English, German, French, Spanish, Italian): the remake's, its shape kept
-{kUiContain, {"tex1_400x216_419f1baaac81cd70_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_Global", nullptr, 0, "title logo", {}, {}},
-{kUiContain, {"tex1_400x216_3e987e26d4c8814c_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_EUde", nullptr, 0, "title logo (German)", {}, {}},
-{kUiContain, {"tex1_400x216_8fc86c5746fc0b05_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_fr", nullptr, 0, "title logo (French)", {}, {}},
-{kUiContain, {"tex1_400x216_dcb319e8da9e57e8_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_es", nullptr, 0, "title logo (Spanish)", {}, {}},
-{kUiContain, {"tex1_400x216_c0d19a10410154bf_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_EUit", nullptr, 0, "title logo (Italian)", {}, {}},
+{kUiContain, {"tex1_400x216_419f1baaac81cd70_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h2576e4fe82e853b8", nullptr, 0, "title logo", {}, {}},
+{kUiContain, {"tex1_400x216_3e987e26d4c8814c_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h2d9edf985d2910e2", nullptr, 0, "title logo (German)", {}, {}},
+{kUiContain, {"tex1_400x216_8fc86c5746fc0b05_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h7a23d760a6fb4197", nullptr, 0, "title logo (French)", {}, {}},
+{kUiContain, {"tex1_400x216_dcb319e8da9e57e8_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h7a27be60a6fefff3", nullptr, 0, "title logo (Spanish)", {}, {}},
+{kUiContain, {"tex1_400x216_c0d19a10410154bf_5"}, "mariost.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h2dc4ca985d49bc70", nullptr, 0, "title logo (Italian)", {}, {}},
 // The file select's and name entry's backgrounds (w/us/name.tpl 33, 52: the same pattern as the system window's,
 // in their own colours): one repeat of the remake's, its colour moved to the game's
 {kUiSysTile, {"tex1_128x64_fea94dcd31ef97f3_14"}, "w/us/name.tpl", "ui/cmn/#h000d395e83c490d4.bfres.zst", "#h0758aa80474fdf4b", "~game", 0, "file select's background", {}, {}},
@@ -155,7 +155,7 @@
 // Boot logos (mariost.tpl 0 Nintendo, 1 Intelligent Systems, seq_logo.c): the remake's. The Nintendo one is drawn
 // in the game's red through its intensity; with the remake set it is drawn as it is (seq_logo.c)
 {kUiContain, {"tex1_376x104_949370410f4dcd6f_3"}, "mariost.tpl", "ui/demo/#h27eb37b8b25b36a8.bfres.zst", "#h27eb37b8b25b36a8", nullptr, 0, "Nintendo logo", {}, {}},
-{kUiContain, {"tex1_384x168_d06f7facaea3b54c_5"}, "mariost.tpl", "ui/demo/#h59b218067618e281.bfres.zst", "Is_Logo", nullptr, 0, "Intelligent Systems logo", {}, {}},
+{kUiContain, {"tex1_384x168_d06f7facaea3b54c_5"}, "mariost.tpl", "ui/demo/#h59b218067618e281.bfres.zst", "#h6c7db7cf319c5261", nullptr, 0, "Intelligent Systems logo", {}, {}},
 
 // The area name banner (e/us/effect.tpl 101, evt_telop.c: "Petal Meadows" as a chapter's area is first entered,
 // dissolved in and out through the noise mask 100): the remake's place scroll, the same rolled paper
@@ -524,8 +524,8 @@
 // ---- end of name entry
 // ---- title / file select (writer: the file select's prompt window, the save files' faces and medal, the copy's
 // arrows; port/src/aurora/remake_fileselect_aurora.c draws them where the file select's layouts say) ----
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#h639b4b4f4e2e7b4b.bfres.zst", "SlotSelect_Wdw", nullptr, 0, "file select prompt window", {}, {}, "fs_wdw"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#h639b4b4f4e2e7b4b.bfres.zst", "SlotSelect_Wdw_Cord", nullptr, 0, "file select prompt window cord", {}, {}, "fs_cord"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#h639b4b4f4e2e7b4b.bfres.zst", "#h0d8a6f7985102af2", nullptr, 0, "file select prompt window", {}, {}, "fs_wdw"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#h639b4b4f4e2e7b4b.bfres.zst", "#h5229201d72a79abf", nullptr, 0, "file select prompt window cord", {}, {}, "fs_cord"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Icon_Clear", nullptr, 0, "file select cleared medal", {}, {}, "fs_clear"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Icon_MAR.01", nullptr, 0, "file select face: Mario", {}, {}, "fs_mar1"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Icon_MAR.02", nullptr, 0, "file select face: Mario with the L Emblem", {}, {}, "fs_mar2"},
@@ -544,37 +544,39 @@
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h58e87822ffe14dec.11", nullptr, 0, "file select face: Yoshi (pink)", {}, {}, "fs_chara11"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h58e87822ffe14dec.12", nullptr, 0, "file select face: Yoshi (black)", {}, {}, "fs_chara12"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h58e87822ffe14dec.13", nullptr, 0, "file select face: Yoshi (white)", {}, {}, "fs_chara13"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot1_Arrow_Side", nullptr, 0, "file select copy arrow from file 1, beside", {}, {}, "fs_arrow1_side"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot1_Arrow_UnderTop", nullptr, 0, "file select copy arrow from file 1, above or below", {}, {}, "fs_arrow1_under"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot1_Arrow_Diagonal", nullptr, 0, "file select copy arrow from file 1, across", {}, {}, "fs_arrow1_diag"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot2_Arrow_Side", nullptr, 0, "file select copy arrow from file 2, beside", {}, {}, "fs_arrow2_side"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot2_Arrow_UnderTop", nullptr, 0, "file select copy arrow from file 2, above or below", {}, {}, "fs_arrow2_under"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot2_Arrow_Diagonal", nullptr, 0, "file select copy arrow from file 2, across", {}, {}, "fs_arrow2_diag"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot3_Arrow_Side", nullptr, 0, "file select copy arrow from file 3, beside", {}, {}, "fs_arrow3_side"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot3_Arrow_UnderTop", nullptr, 0, "file select copy arrow from file 3, above or below", {}, {}, "fs_arrow3_under"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot3_Arrow_Diagonal", nullptr, 0, "file select copy arrow from file 3, across", {}, {}, "fs_arrow3_diag"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot4_Arrow_Side", nullptr, 0, "file select copy arrow from file 4, beside", {}, {}, "fs_arrow4_side"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot4_Arrow_UnderTop", nullptr, 0, "file select copy arrow from file 4, above or below", {}, {}, "fs_arrow4_under"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "Slot4_Arrow_Diagonal", nullptr, 0, "file select copy arrow from file 4, across", {}, {}, "fs_arrow4_diag"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h83c0553c3a129ab8", nullptr, 0, "file select copy arrow from file 1, beside", {}, {}, "fs_arrow1_side"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h3b1cbf9c1a0c3d36", nullptr, 0, "file select copy arrow from file 1, above or below", {}, {}, "fs_arrow1_under"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h6a6ccb781af4dc14", nullptr, 0, "file select copy arrow from file 1, across", {}, {}, "fs_arrow1_diag"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h519ffbe4cf20376b", nullptr, 0, "file select copy arrow from file 2, beside", {}, {}, "fs_arrow2_side"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h332f0a10f2643711", nullptr, 0, "file select copy arrow from file 2, above or below", {}, {}, "fs_arrow2_under"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h1c7dd588fba73def", nullptr, 0, "file select copy arrow from file 2, across", {}, {}, "fs_arrow2_diag"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h5e006c7ab64a7806", nullptr, 0, "file select copy arrow from file 3, beside", {}, {}, "fs_arrow3_side"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h8b6fc92629adb81c", nullptr, 0, "file select copy arrow from file 3, above or below", {}, {}, "fs_arrow3_under"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h20cfb564f5fcbb72", nullptr, 0, "file select copy arrow from file 3, across", {}, {}, "fs_arrow3_diag"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#hdf19416292ff9601", nullptr, 0, "file select copy arrow from file 4, beside", {}, {}, "fs_arrow4_side"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#h6a69224b6734cb07", nullptr, 0, "file select copy arrow from file 4, above or below", {}, {}, "fs_arrow4_under"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/SaveSlot.bfres.zst", "#hec68ac17dd8cfc8d", nullptr, 0, "file select copy arrow from file 4, across", {}, {}, "fs_arrow4_diag"},
 // The title's logo whole, in each of the game's languages (seq_title.c draws it where the remake's logo layout puts it, at its
 // motion: remake_fileselect_aurora.c)
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_Global", nullptr, 0, "title logo, whole", {}, {}, "title_logo"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_fr", nullptr, 0, "title logo, whole (French)", {}, {}, "title_logo_fr"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_EUde", nullptr, 0, "title logo, whole (German)", {}, {}, "title_logo_de"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_EUit", nullptr, 0, "title logo, whole (Italian)", {}, {}, "title_logo_it"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo_es", nullptr, 0, "title logo, whole (Spanish)", {}, {}, "title_logo_es"},
-{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "TitleLogo", nullptr, 0, "title logo, whole (Japanese)", {}, {}, "title_logo_ja"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h2576e4fe82e853b8", nullptr, 0, "title logo, whole", {}, {}, "title_logo"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h7a23d760a6fb4197", nullptr, 0, "title logo, whole (French)", {}, {}, "title_logo_fr"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h2d9edf985d2910e2", nullptr, 0, "title logo, whole (German)", {}, {}, "title_logo_de"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h2dc4ca985d49bc70", nullptr, 0, "title logo, whole (Italian)", {}, {}, "title_logo_it"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h7a27be60a6fefff3", nullptr, 0, "title logo, whole (Spanish)", {}, {}, "title_logo_es"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/demo/#hdbf7db944c2ea8c5.bfres.zst", "#h96f4a430c00e894e", nullptr, 0, "title logo, whole (Japanese)", {}, {}, "title_logo_ja"},
 // The hand cursors as the remake's finger: the hand of the Start menu, the file select, the name
 // entry and the help boxes (w/us/win.tpl 0, name.tpl 0: the same picture), fitted whole; and the lists' cursor (icon.tpl
 // 533-542, ICON_1F0's frames: the game turns its hand and pokes it up), every frame the finger on the resting
-// hand's place (the game draws it mirrored, so the finger is turned): the remake's finger does not turn
+// hand's place (the game draws it mirrored, so the finger is turned): the remake's finger does not turn. Its fingertip
+// on the game's (the remake's finger points from its top, the game's hand from low on its picture: fitted to the
+// whole picture the finger pointed a third of a row above the row chosen, 0.7.1 playtest), a little smaller to fit
 {kUiContain, {"tex1_32x32_aeae698ba56187f6_14"}, "w/us/win.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, 0, "hand cursor", {}, {}},
-{kUiCell, {"tex1_40x40_7eb411d82ce837b3_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 9, 38, 39}, {}},
-{kUiCell, {"tex1_40x40_69a6fd8030424028_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 9, 38, 39}, {}},
-{kUiCell, {"tex1_40x40_d7ab34c66952b854_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 9, 38, 39}, {}},
-{kUiCell, {"tex1_40x40_3d99c9d0c9d4af37_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 9, 38, 39}, {}},
-{kUiCell, {"tex1_40x40_fca8817b96b06e45_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 9, 38, 39}, {}},
-{kUiCell, {"tex1_40x40_4a6aca8fc43301e5_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 9, 38, 39}, {}},
+{kUiCell, {"tex1_40x40_7eb411d82ce837b3_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 17, 30, 40}, {}},
+{kUiCell, {"tex1_40x40_69a6fd8030424028_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 17, 30, 40}, {}},
+{kUiCell, {"tex1_40x40_d7ab34c66952b854_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 17, 30, 40}, {}},
+{kUiCell, {"tex1_40x40_3d99c9d0c9d4af37_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 17, 30, 40}, {}},
+{kUiCell, {"tex1_40x40_fca8817b96b06e45_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 17, 30, 40}, {}},
+{kUiCell, {"tex1_40x40_4a6aca8fc43301e5_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4d70a4b72ea08", nullptr, -1, "lists' hand cursor", {2, 17, 30, 40}, {}},
 // The spinning Star Point (icon.tpl 418-421, ICON_18C's four frames: battle's stocked Star Points at the lower right,
 // the Star Points window at a battle's end): the remake's own four turns of it (ui/battle/Sp: StarPoint.1-4),
 // each on the game's frame of the same turn: front, turning, edge on, back
@@ -584,14 +586,15 @@
 {kUiContain, {"tex1_40x40_dab663964ed0d4ef_14"}, "icon.tpl", "ui/battle/Sp.bfres.zst", "StarPoint.4", nullptr, 0, "spinning Star Point, back", {}, {}},
 // The battle's target hand (icon.tpl 523-532, ICON_1EF's frames: it points down at the chosen target, pokes sideways
 // and back): the remake's down-pointing finger, every frame on the resting hand's
-// place; the remake's finger does not turn (the game flips it upside down itself for a target on the ceiling)
-{kUiCell, {"tex1_40x40_728a9b7c342b21c6_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {12, 3, 39, 39}, {}},
-{kUiCell, {"tex1_40x40_f4ed8a8de9bd42db_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {12, 3, 39, 39}, {}},
-{kUiCell, {"tex1_40x40_45294a646782a6ba_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {12, 3, 39, 39}, {}},
-{kUiCell, {"tex1_40x40_2d331ff46b6d6066_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {12, 3, 39, 39}, {}},
-{kUiCell, {"tex1_40x40_2b12c593e0c121c5_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {12, 3, 39, 39}, {}},
-{kUiCell, {"tex1_40x40_8784a56650090a33_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {12, 3, 39, 39}, {}},
-{kUiCell, {"tex1_40x40_8e2eb23f895a3d87_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {12, 3, 39, 39}, {}},
+// place; the remake's finger does not turn (the game flips it upside down itself for a target on the ceiling). Its
+// fingertip on the game's (fitted to the game hand's outline it pointed 11 pixels right of the target)
+{kUiCell, {"tex1_40x40_728a9b7c342b21c6_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {1, 3, 28, 39}, {}},
+{kUiCell, {"tex1_40x40_f4ed8a8de9bd42db_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {1, 3, 28, 39}, {}},
+{kUiCell, {"tex1_40x40_45294a646782a6ba_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {1, 3, 28, 39}, {}},
+{kUiCell, {"tex1_40x40_2d331ff46b6d6066_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {1, 3, 28, 39}, {}},
+{kUiCell, {"tex1_40x40_2b12c593e0c121c5_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {1, 3, 28, 39}, {}},
+{kUiCell, {"tex1_40x40_8784a56650090a33_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {1, 3, 28, 39}, {}},
+{kUiCell, {"tex1_40x40_8e2eb23f895a3d87_14"}, "icon.tpl", "ui/cmn/#hdef4d70a4b72ea08.bfres.zst", "#hdef4da0a4b72ef21", nullptr, 0, "battle target hand", {1, 3, 28, 39}, {}},
 // The spinning coin (icon.tpl 414-417, ICON_18B's four frames: dropped coins' pictures, the coin balloons, item
 // lists' coin): the remake's own four turns of it (ui/event: its four coin frames), each
 // onto the game's frame of the same turn at that frame's own outline (front, turning, edge on, back)
@@ -606,6 +609,7 @@
 // smiling faces and glow
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/cmn/#he9169a606135390e.bfres.zst", "Ring", nullptr, 0, "partner wheel ring", {}, {}, "pw_ring"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/cmn/#haca2b18a983cd582.bfres.zst", "#h071dc899521a4814", nullptr, 0, "partner wheel glow", {}, {}, "pw_glow"},
+{kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/cmn/#haca2b18a983cd582.bfres.zst", "#h493aa7407897a667", nullptr, 0, "partner wheel choosing", {}, {}, "pw_decide"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/cmn/#haca2b18a983cd582.bfres.zst", "#h58e87822ffe14dec.01", nullptr, 0, "partner wheel face: Goombella", {}, {}, "pw_chara1"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/cmn/#haca2b18a983cd582.bfres.zst", "#h58e87822ffe14dec.02", nullptr, 0, "partner wheel face: Koops", {}, {}, "pw_chara2"},
 {kUiOwn, {"tex1_72x72_c0ae4aed7dafb1c3_14"}, "f/msgWindow.tpl", "ui/cmn/#haca2b18a983cd582.bfres.zst", "#h58e87822ffe14dec.03", nullptr, 0, "partner wheel face: Bobbery", {}, {}, "pw_chara3"},

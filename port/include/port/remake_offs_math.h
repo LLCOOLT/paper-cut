@@ -212,7 +212,7 @@ inline float srgbToLinear(float c) {
 }
 
 // ------------------------------------------------------------------------------------- the backdrop ---
-// the backdrop (apply_shadow on): its own depth z_s against the map, f = (1 - Dk) + Dk s, F = C + (1 - C) f; with the
+// the backdrop (#h30a65f986fbdb148 on): its own depth z_s against the map, f = (1 - Dk) + Dk s, F = C + (1 - C) f; with the
 // distance fade, s corrected by the caster map first. out = A.rgb F, its depth fixed at 0.999
 inline float backdropFactor(float x, float y, float zs, float a, float dk, float c, bool fade = false,
                             float casterR = 1.0f, float maxCorr = 0.6f) {

@@ -74,6 +74,8 @@ bool cubeLevels(const std::string& root, const std::string& set, const std::stri
                 std::vector<uint32_t>& texels);
 // the cube read on the worker now (rahead), kept for cubeLevels (which waits for it if still being read)
 void cubeLevelsAhead(const std::string& root, const std::string& set, const std::string& name);
+// whether cubeLevels would answer without reading or waiting
+bool cubeLevelsReady(const std::string& root, const std::string& set, const std::string& name);
 // while one is alive, the IBL texture files cubes are read from are kept unpacked (each cube looked up read its
 // group's files again); the last one gone lets them go
 struct IblHold {
@@ -101,6 +103,12 @@ void put(const Set& s);
 // the sub-params slot `slot` ("C1".."C12") of now()'s set laid over it: a value the slot has replaces the set's, one
 // it lacks keeps the set's. false: no such slot (now() unchanged)
 bool slot(const std::string& root, const std::string& slot);
+// the light moved to slot `slot` ("C1".."C12"; any other name: the set itself) of the set already loaded, over `seconds`
+// with ease curve `ease` (room_params.h), nothing read from the settings again: rprm::tick moves it, adoptNow takes it.
+// false: the room's parameters aren't the loaded set's (nothing changed; read and slot, as a load does)
+bool change(const std::string& root, const std::string& slot, float seconds, int ease);
+// the cubes the loaded set's slots may light with, read ahead of any change to them (at a room's load); how many slots
+int slotsAhead(const std::string& root);
 // the first slot of now()'s set whose place is `place` ("" none)
 std::string slotAt(const std::string& root, const std::string& place);
 
@@ -110,7 +118,7 @@ uint32_t crc(const char* s);
 
 // ---- the files as they are, for room_params.cpp's reader ----
 using Entries = std::vector<std::pair<uint32_t, std::string>>;
-enum class Src { Room, Sub, Chara, Item };
+enum class Src { Room, Sub, Chara, Item, Wave };
 // set `setCrc` (the CRC-32 of its name) of one of the settings files; nullptr none
 const Entries* raw(const std::string& root, Src file, uint32_t setCrc);
 // a sub-params key's role (the key of its first slot) and its slot (0..11); false: not a slot key
@@ -129,6 +137,7 @@ float exposure();
 // their shown size (up to h, soft-shouldered) and the pass multiplies the lit pixels back by h, so a dark remake
 // texture under a bright set's light reads past its own colour as the remake's HDR light does; 1: none
 void setHeadroom(float h);
+void setOwnView(bool on); // (Player 2's own window is being drawn: headroom 1, that picture gets no pass)
 float headroom();
 // the shown light as GX takes it (a channel's register or a vertex colour): shown(), or with headroom its HDR
 // shown value over the headroom

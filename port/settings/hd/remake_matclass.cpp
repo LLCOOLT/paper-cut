@@ -101,14 +101,30 @@ Class read(const uint8_t* data, size_t size, uint64_t o, bool character) {
       const uint64_t at = r.u64(e + 8);
       const bool isFloat = r.u8(e + 0x12) == 1;
       const float fv = isFloat ? r.f32(at) : float(int32_t(r.u32(at)));
-      if (key == "use_extra") {
+      if (rtNameEq("#h3b4e7ae501f97bdd", key.c_str())) {
         useExtra = int(fv);
-      } else if (key == "ext_colcorNo") {
+      } else if (rtNameEq("#h14f595d8005f0aa4", key.c_str())) {
         colcorNo = int(fv);
-      } else if (key == "apply_bloom") {
+      } else if (rtNameEq("#h91b59f72980aa04f", key.c_str())) {
         applyBloom = int(fv);
-      } else if (key == "ext_specularMaskByAlbedo") {
+      } else if (rtNameEq("#h03debf03fa959504", key.c_str())) {
         maskByAlbedo = fv;
+      } else if (rtNameEq("#h50a233aa641204d1", key.c_str())) {
+        c.own.hdr = fv;
+      } else if (rtNameEq("#h014e82aa36c01c93", key.c_str())) {
+        c.own.amb = fv;
+      } else if (rtNameEq("#hb0007d2e56259188", key.c_str())) {
+        c.own.scale = fv;
+      } else if (rtNameEq("#h9900a010d4ea3aed", key.c_str())) {
+        c.own.wrap = fv;
+      } else if (rtNameEq("#ha71a7841cf6f9758", key.c_str())) {
+        c.own.mask = fv;
+      } else if (rtNameEq("#h2a92ca4ba053ea79", key.c_str())) {
+        c.own.hdrBack = fv;
+      } else if (rtNameEq("#hf26c0468d7dd5d0f", key.c_str())) {
+        c.own.ambBack = fv;
+      } else if (rtNameEq("#h232c5faee40378f2", key.c_str())) {
+        c.own.scaleBack = fv;
       } else if (rtNameEq("#h2ca5fd57bc747ab6", key.c_str())) {
         c.renderOrder = int(fv); // (Q29 5)
       }
@@ -127,6 +143,18 @@ Class read(const uint8_t* data, size_t size, uint64_t o, bool character) {
   c.useExtra = useExtra; // (the deferred G-buffer's row, Q20a)
   c.colcorNo = colcorNo;
   c.applyBloomOff = applyBloom == 0;
+  if (c.applyBloomOff) {
+    c.own.mask = 1.0f;
+  }
+  // its own mirror cube (user data, 0x40 each: name @0, data @8, count u32 @0x10, type u8 @0x14: 2 strings; at +0x68,
+  // the count u16 at +0xA6): the first name (a second is a soft cube, not used: the soft light stays the room's)
+  const uint64_t ua = r.u64(o + 0x68);
+  for (int k = 0; ua != 0 && k < r.u16(o + 0xA6) && k < 64; k++) {
+    const uint64_t e = ua + uint64_t(k) * 0x40;
+    if (r.u8(e + 0x14) == 2 && r.u32(e + 0x10) >= 1 && rtNameEq("#h4e4091ff249dca25", r.str(r.u64(e)).c_str())) {
+      c.ownCube = r.str(r.u64(r.u64(e + 8)));
+    }
+  }
   // shader assign: archive, program, vertex attributes bound, options (string values)
   const uint64_t sa = r.u64(o + 0x20);
   const std::string archive = sa != 0 ? r.str(r.u64(sa)) : std::string();
@@ -191,9 +219,9 @@ Class read(const uint8_t* data, size_t size, uint64_t o, bool character) {
   c.detailUv = opt("#hfeed480f303cf4de") == "1" ? 0 : opt("#hfeed470f303cf32b") == "1" ? 3 : 1;
   c.metalMask = opt("#hd6b8f2377fa89635") == "1";
   {
-    // the specular row (Q16, Q20a): type = ext_colcorNo, read only with use_extra; v = 1 with the metal option, else 2
-    // when apply_bloom is 0, else 0; row = 3 type + v (use_extra 0 or 1), the rows 0, 2, 12, 14, 24, 26, 27 and 29
-    // forced white, e72 0. use_extra 2 or more: the material's own row, tinted by its type, e72 its own
+    // the specular row (Q16, Q20a): type = #h14f595d8005f0aa4, read only with #h3b4e7ae501f97bdd; v = 1 with the metal option, else 2
+    // when #h91b59f72980aa04f is 0, else 0; row = 3 type + v (#h3b4e7ae501f97bdd 0 or 1), the rows 0, 2, 12, 14, 24, 26, 27 and 29
+    // forced white, e72 0. #h3b4e7ae501f97bdd 2 or more: the material's own row, tinted by its type, e72 its own
     const int type = useExtra != 0 ? std::max(colcorNo, 0) : 0;
     bool tinted = true;
     float e72 = 0.0f;
@@ -227,7 +255,7 @@ Class read(const uint8_t* data, size_t size, uint64_t o, bool character) {
         const float d = l <= 0.0031308f ? l * 12.92f : 1.055f * std::pow(l, 1.0f / 2.4f) - 0.055f;
         c.patternColour[k] = uint8_t(std::clamp(d, 0.0f, 1.0f) * 255.0f + 0.5f);
       }
-    } else if (pn == "contrast_param" && r.u8(e + 0x11) >= 4) {
+    } else if (rtNameEq("#h5eef17fbde7ad2a5", pn.c_str()) && r.u8(e + 0x11) >= 4) {
       c.patternK = std::max(r.f32(pv + r.u16(e + 0x12)), 0.0f);
     }
     if (rtNameEq("#h5c250355f2b03fec", pn.c_str()) && r.u8(e + 0x11) >= 12) {
@@ -249,7 +277,7 @@ Class read(const uint8_t* data, size_t size, uint64_t o, bool character) {
   }
 
   c.usePattern = opt("#hc97df45622d650a0") == "1";
-  c.distAtten = opt("#h531fc242de59a9f5") == "1"; // (use_distance_atten: the decals' projection)
+  c.distAtten = opt("#h531fc242de59a9f5") == "1"; // (#h531fc242de59a9f5: the decals' projection)
   c.distAttenSlot = c.distAtten ? slot("_p0") : -1;
   c.cullBack = culling == "back";
   c.alphaTest = opt("#h67661c80f0a69838") == "1";
@@ -286,8 +314,8 @@ Class read(const uint8_t* data, size_t size, uint64_t o, bool character) {
                       (opt("#h5dfc146724dbe28b") == "1" ? 4 : 0) | (opt("#he53cf6558e2638b4") == "1" ? 8 : 0) |
                       (opt("#h824dc8e66d72ad4a") == "1" ? 16 : 0) | (opt("#h82ba33fe7768e333") == "1" ? 32 : 0) |
                       (opt("#habe3634274b82763") == "1" ? 64 : 0));
-  // ---- the normal map (use_normal_map, port/include/port/remake_nmap_math.h): the _n0 sampler's texture, else the
-  // first one named *_NM; use_normal_uv picks _u0 through texsrt2 or _u1 through #h6a3ba0e1d88d6fa0 (the parameter's mode,
+  // ---- the normal map (#habe3634274b82763, port/include/port/remake_nmap_math.h): the _n0 sampler's texture, else the
+  // first one named *_NM; #hb3419e64c945000c picks _u0 through texsrt2 or _u1 through #h6a3ba0e1d88d6fa0 (the parameter's mode,
   // scale, rotation and translation as our texsrt0's matrix)
   c.normalMap = opt("#habe3634274b82763") == "1";
   if (c.normalMap) {
@@ -504,9 +532,9 @@ Class read(const uint8_t* data, size_t size, uint64_t o, bool character) {
     c.kind = Kind::Hidden;
     c.why = "no shader";
   }
-  // the battle theatre's lighting rig (Mobj_StgIllumination*_btl): its glass and bulb colours (Mt_Glass_Cover,
-  // Mt_Glass_Cover2, Mt_StgPurple, Mt_StgYellow) are forward translucent, lit by the stage like its frame
-  // (Mt_StgBlack, an ordinary opaque surface by the rules above), with no emission: the bulbs' glow is their colour
+  // the battle theatre's lighting rig (Mobj_StgIllumination*_btl): its glass and bulb colours (#h9854d9a66b279eeb,
+  // #hffccaec81452eabb, #h5e64f4cda1472971, #he8e0be5da9f80a87) are forward translucent, lit by the stage like its frame
+  // (#h03830401a98e517a, an ordinary opaque surface by the rules above), with no emission: the bulbs' glow is their colour
   // and their animations. Without the sun shading option the forward unlit rule above would draw them as painted,
   // bright in the level-up's dark. $TTYD_REMAKE_RIGGLASS=0: as the rules above leave them
   static const bool rigGlass = [] {
@@ -716,7 +744,7 @@ void decalStages(const Class& c, GXColor post, int sunEighths) {
       };
       const int eighths = std::clamp(int(r / float(sc) * 8.0f + 0.5f), 0, 8);
       if (eighths == 0) {
-        // (an intensity of 0, BedFrame's: nothing added)
+        // (an intensity of 0, #hbf11009b3861b2a9's: nothing added)
         GXSetTevOrder(GXTevStageID(n), GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
         GXSetTevColorIn(GXTevStageID(n), GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO);
         common(n);
@@ -1082,7 +1110,7 @@ int bakeStageRgb(int st, bool occ, bool shadow, GXColor ks, float visScale, bool
     return 0;
   }
   if (blendWanted(blend)) {
-    if (blend.unlit || !(shadow && visScale > 1.001f)) {
+    if (blend.unlit || !(shadow && std::fabs(visScale - 1.0f) > 0.001f)) {
       return blendStages(st, occ, shadow, blend.unlit ? GXColor{0xFF, 0xFF, 0xFF, 0xFF} : ks, blend);
     }
     // REMAKE_GAP(2.4): a mix in a room with baked light headroom (the decode below): no register is left for both,
@@ -1092,7 +1120,7 @@ int bakeStageRgb(int st, bool occ, bool shadow, GXColor ks, float visScale, bool
     }
   }
   // the decode (visScale > 1): REG2 = the shadow read x visScale, up to 1, first (REG0's alpha: a quarter of it, x 4)
-  const bool decode = shadow && visScale > 1.001f;
+  const bool decode = shadow && std::fabs(visScale - 1.0f) > 0.001f; // (under 1: day and night's sun share)
   const int st0 = st;
   if (decode) {
     GXSetTevColor(GX_TEVREG0, GXColor{ks.r, ks.g, ks.b, u8(std::clamp(visScale * 0.25f, 0.0f, 1.0f) * 255.0f + 0.5f)});

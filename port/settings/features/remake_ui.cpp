@@ -14,6 +14,7 @@
 #include "../hd/remake_ui.h"
 #include "../file_util.h"
 #include "remake_art_auto.h"
+#include "remake_set_old.h"
 
 #include <dolphin/dvd.h>
 #include <dolphin/gx.h> // GXTexObj, for aurora/texture.hpp
@@ -23,6 +24,7 @@
 
 #include "port/hd_textures.h"
 #include "port/labs.h"
+#include "port/launcher_chosen_disc.h"
 #include "port/remake_elf.h"
 #include "port/remake_icons.h"
 #include "port/remake_music.h"
@@ -77,9 +79,10 @@ std::string userPath() {
   return s;
 }
 
-std::string setDir() {
-  return userPath() + "/textures/" PORT_REMAKE_FOLDER "/ui-t" + std::to_string(rtex::kUiTableVersion);
-}
+std::string rootDir() { return userPath() + "/textures/" PORT_REMAKE_FOLDER; }
+std::string dirOf(int version) { return rootDir() + "/ui-t" + std::to_string(version); }
+// this build's set (made and looked at for its state; what is drawn may be an older one's: sShown)
+std::string setDir() { return dirOf(rtex::kUiTableVersion); }
 
 bool setMade() {
   std::error_code ec;
@@ -95,13 +98,8 @@ int countMade() {
   return n;
 }
 
-std::string discPath() {
-  std::string p = portfile::resolvePath(portfile::readFile(userPath() + "/last_disc.txt"));
-  while (!p.empty() && (p.back() == '\n' || p.back() == '\r' || p.back() == ' ')) {
-    p.pop_back();
-  }
-  return p;
-}
+// the launcher's chosen disc while it shows, else the last one played (#145: launcher_chosen_disc.h)
+std::string discPath() { return portChosenDiscPath(userPath()); }
 
 // whether the picked folder has the remake's windows (English, for portTr)
 const char* foundText(bool folder, bool found) {
@@ -111,8 +109,11 @@ const char* foundText(bool folder, bool found) {
   if (!found && rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) {
     return rtRemakeVersionMessage(); // (another release of the remake: nothing of it is read)
   }
+  if (!found && rtNameHasKey(rtNameOf(rtex::kUiProbeFile)) && !rtNamesReady()) {
+    return "Reading the remake's files"; // (their names aren't known yet: it can't be told)
+  }
   return found ? "The remake's windows are there."
-               : "The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.";
+               : "The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.";
 }
 bool sFound = false;
 std::string sFoundFor = "\x01";
@@ -128,7 +129,7 @@ bool found() {
   return sFound && rtRemakeVersion() != RT_REMAKE_UNSUPPORTED;
 }
 
-// a file of the remake's folder, unpacked if it is Zstandard
+// a file of the remake's folder, unpacked if it is Zstandard; its names answer the table's keys
 bool readRemake(const std::string& rel, std::vector<uint8_t>& out) {
   char path[1400];
   if (!portRemakeFolderFile(rtex::uiName(rel).c_str(), path, sizeof(path))) {
@@ -149,9 +150,13 @@ bool readRemake(const std::string& rel, std::vector<uint8_t>& out) {
   }
   std::fclose(f);
   if (raw.size() >= 4 && raw[0] == 0x28 && raw[1] == 0xB5 && raw[2] == 0x2F && raw[3] == 0xFD) {
-    return rtex::unzstd(raw.data(), raw.size(), out);
+    if (!rtex::unzstd(raw.data(), raw.size(), out)) {
+      return false;
+    }
+  } else {
+    out = std::move(raw);
   }
-  out = std::move(raw);
+  rtex::namesSeen(out.data(), out.size());
   return !out.empty();
 }
 
@@ -217,11 +222,13 @@ std::string trimmed(std::string s) {
 bool setReady() {
   static int sState = -1;
   static std::string sFor = "\x01";
-  static int sGen = -1;
+  static int sGen = -1, sNames = -1;
   const char* folder = portRemakeMusicFolder();
-  if (sState >= 0 && sFor == folder && sGen == sJob.finished) {
+  const int names = rtNamesReady();
+  if (sState >= 0 && sFor == folder && sGen == sJob.finished && sNames == names) {
     return sState != 0;
   }
+  sNames = names;
   sFor = folder;
   sGen = sJob.finished;
   std::error_code ec;
@@ -239,6 +246,11 @@ bool setReady() {
   } else {
     sState = 0;
   }
+  if (sState != 0 && rmauto::lacksNames(setDir())) {
+    std::printf("[remake art] %s: made while the remake's names weren't found: made again\n", setDir().c_str());
+    std::fflush(stdout);
+    sState = 0;
+  }
   return sState != 0;
 }
 
@@ -246,19 +258,23 @@ std::string failKey() {
   return std::string(portRemakeMusicFolder()) + (rmauto::gameDisc() ? "|game" : "|launcher");
 }
 
-// the other table versions' sets (made by an older Paper Cut): no longer read
-void dropOldVersions() {
-  std::error_code ec;
-  const fs::path root = u8path(userPath() + "/textures/" PORT_REMAKE_FOLDER);
-  const std::string keep = "ui-t" + std::to_string(rtex::kUiTableVersion);
-  for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
-    const auto& e = *it;
-    const std::string name = e.path().filename().string();
-    if (name.rfind("ui-t", 0) == 0 && name != keep && e.is_directory(ec)) {
-      fs::remove_all(e.path(), ec);
-      std::printf("[remake ui] an older version's set removed: %s\n", name.c_str());
-    }
+// the version of the set that can be drawn now: this build's once whole, until then the one the version before the
+// update made (remake_set_old.h); 0: none
+int wholeVersion() {
+  const int phase = sJob.phase;
+  if (phase != kRun && phase != kCollect && setReady()) {
+    return rtex::kUiTableVersion;
   }
+  static int sOlder = 0;
+  static std::string sFor = "\x01";
+  static int sGen = -1;
+  const char* folder = portRemakeMusicFolder();
+  if (sFor != folder || sGen != sJob.finished) {
+    sFor = folder;
+    sGen = sJob.finished;
+    sOlder = rmauto::olderWholeSet(rootDir(), "ui-t", rtex::kUiTableOldest, rtex::kUiTableVersion, folder);
+  }
+  return sOlder;
 }
 
 void joinWorker() {
@@ -286,20 +302,31 @@ void launchJob() {
     return;
   }
   const std::string dir = setDir();
-  std::error_code ec;
-  fs::remove_all(u8path(dir), ec);
-  fs::create_directories(u8path(dir), ec);
-  const fs::space_info space = fs::space(u8path(dir), ec);
-  if (!ec && space.available < (64u << 20)) {
-    fail("Not enough free space: about 0.1 GB needed.");
-    return;
-  }
-  portfile::writeAll(makingPath(), "making\n", 7);
   bool dds = false;
   if (!kPhone) {
     if (const wgpu::Device device = aurora::gfx::device()) {
       dds = device.HasFeature(wgpu::FeatureName::TextureCompressionBC);
     }
+  }
+  // (a run for the same folder and format that was cut off goes on from what it made)
+  const std::string mark = rmauto::makingMark(portRemakeMusicFolder(), dds);
+  const bool resume = portfile::readFile(makingPath()) == mark;
+  std::error_code ec;
+  if (!resume) {
+    fs::remove_all(u8path(dir), ec);
+  }
+  fs::create_directories(u8path(dir), ec);
+  constexpr uint64_t kSetBytes = 96u << 20; // (889 pieces: 66 MB as BC7)
+  const uint64_t made = resume ? rmauto::folderBytes(dir) : 0;
+  const uint64_t need = std::max<uint64_t>(16u << 20, made < kSetBytes ? kSetBytes - made : 0);
+  if (!rmauto::roomFor(rootDir(), need)) {
+    rmauto::roomNeeded(1) = need;
+    fail("Not enough free space: about 0.1 GB needed.");
+    return;
+  }
+  rmauto::roomNeeded(1) = 0;
+  if (!resume) {
+    portfile::writeAll(makingPath(), mark);
   }
   sJob.stop = false;
   sJob.done = 0;
@@ -313,9 +340,9 @@ void launchJob() {
   const std::string key = failKey();
   sJob.phase = kRun;
   std::printf("[remake ui] making %d rows into %s (%s, %s)\n", rows, dir.c_str(), dds ? "bc7" : "png",
-              rmauto::gameDisc() ? "while the game runs" : "in the launcher");
+              rmauto::where());
   std::fflush(stdout);
-  sJob.worker = std::thread([disc = std::move(disc), dir, dds, folder, key] {
+  sJob.worker = std::thread([disc = std::move(disc), dir, dds, folder, key, resume] {
     rmauto::workerStart();
     try {
       sJob.result = rtex::makeUiSet(
@@ -330,9 +357,11 @@ void launchJob() {
           readRemake, dir, dds,
           [](int done, int) {
             sJob.done = done;
+            rmauto::killAt("windows", done);
             rmauto::workerBreath();
             return !sJob.stop.load();
-          });
+          },
+          resume);
     } catch (const std::exception& e) {
       // (a damaged or unexpected file of the player's folder: this set fails, said so; never the game's end)
       sJob.result = rtex::UiSetResult{};
@@ -345,12 +374,19 @@ void launchJob() {
     std::printf("[remake ui] %d pieces made, %d rows not in the remake, %d not on this disc, %d failed%s%s\n",
                 sJob.result.made, sJob.result.missing, sJob.result.notOnDisc, sJob.result.failed,
                 sJob.result.error.empty() ? "" : ": ", sJob.result.error.c_str());
-    const int phase = sJob.stop ? kCancelled : sJob.result.made > 0 ? kDone : kFailed;
+    rtMark("remake windows: %d made, %d not in the folder, %d failed", sJob.result.made, sJob.result.missing,
+           sJob.result.failed);
+    if (sJob.result.kept > 0) {
+      std::printf("[remake ui] went on where the last run stopped: %d pieces were made already\n", sJob.result.kept);
+    }
+    // (many pieces that couldn't be written, a full disk: not whole, gone on with at the next start)
+    const bool whole = sJob.result.made > 0 && sJob.result.failed <= std::max(8, sJob.result.made / 10);
+    const int phase = sJob.stop ? kCancelled : whole ? kDone : kFailed;
     if (phase == kDone) {
       std::error_code ec2;
+      portfile::writeAll(dir + "/names.txt", std::to_string(rmauto::namesKnown()));
       portfile::writeAll(dir + "/ready.txt", folder.data(), folder.size());
       fs::remove(u8path(dir + "/making.txt"), ec2);
-      dropOldVersions();
     } else if (phase == kFailed) {
       sJob.note = "Couldn't make the remake's windows from that folder.";
       sJob.failedFor = key;
@@ -480,6 +516,13 @@ std::unordered_map<const void*, int> sLabelOf;
 // the Remake look row's panel: what the folder has and how far the set is (it makes itself: no Prepare), then the
 // one Rebuild for both sets, for troubleshooting (remake_art_auto.cpp)
 void below(int inGame) {
+  if (const char* why = portRemakeHudWhyOff()) {
+    ImGui::TextWrapped("%s", portTr(why)); // (the bar chosen and its files missing: remake_labels_aurora.c)
+    if (sOn == nullptr || *sOn == 0) {
+      portRemakeArtRebuildPanel(inGame); // (the HUD alone: its Rebuild, which the line names)
+      return;
+    }
+  }
   if (sOn == nullptr || *sOn == 0) {
     return;
   }
@@ -518,7 +561,7 @@ extern "C" int portRemakeUiGeneration(void) {
 
 // the set wanted at the last registration (portRemakeUiRegister), whether the live remake toggle holds it off or
 // not: what a flip registers again (port/include/port/remake_toggle.h)
-static bool sChosen = false;
+static int sChosen = 0; // (its version: this build's, or an older one's until this build's is made; 0: none)
 
 extern "C" void portRemakeTitleWarm(void); // remake_title.cpp
 
@@ -556,8 +599,49 @@ static void keepGameLooks() {
   }
 }
 
+// the version of the set the pictures are read from now (registered, or the status bar alone); 0: none
+static int sShown = 0;
+
+// the pieces the set of that version made (manifest "done"), into sMadeKeys
+static void readMadeKeys(int version) {
+  sMadeKeys.clear();
+  const std::string text = portfile::readFile(dirOf(version) + "/manifest.txt");
+  size_t at = 0;
+  while (at < text.size()) {
+    size_t end = text.find('\n', at);
+    if (end == std::string::npos) {
+      end = text.size();
+    }
+    const std::string line = text.substr(at, end - at);
+    const size_t sp = line.find(" done ");
+    if (sp != std::string::npos) {
+      sMadeKeys.insert(line.substr(0, sp));
+    }
+    at = end + 1;
+  }
+}
+
+// The remake's status bar alone (Remake menus' Custom with HUD on and Menus and windows off): its pieces (the plates,
+// band and orbs, hud_*, and the digits) read from the made set without registering it, so the rest stays the game's.
+// Before, the bar came with Menus and windows only: HUD on with it off drew the game's bar, HUD off with it on the
+// remake's ("I lost the HUD from the remake", 0.7.0)
+static int sHudOnly = 0; // (the version it is read from; 0: not alone)
+
+static bool hudPiece(const char* name) {
+  return std::strncmp(name, "hud_", 4) == 0 || std::strcmp(name, "shop_digits") == 0;
+}
+
+// Remake menus' HUD as the rows hold it (remake_look.cpp: the icons' key with it, as for its icons)
+static bool hudKeysOn() {
+  const int* icons = portSettingsFind("texture_remake_icons");
+  const int* hud = portSettingsFind("texture_remake_hud");
+  return icons != nullptr && *icons != 0 && hud != nullptr && *hud != 0;
+}
+
 static void registerSet() {
   sGeneration++;
+  sHudOnly = 0; // (looked at again: portRemakeUiHudChosen)
+  sShown = 0;
   if (sRegistered) {
     aurora::texture::unregister_replacements(sGroup);
     sGroup = {};
@@ -566,42 +650,53 @@ static void registerSet() {
   if (!sChosen || portRemakeLookHeld()) {
     return;
   }
-  sGroup = aurora::texture::load_replacement_directory(u8path(setDir()), {.priority = -1, .mipsFromBase = true});
+  sGroup = aurora::texture::load_replacement_directory(u8path(dirOf(sChosen)), {.priority = -1, .mipsFromBase = true});
   sRegistered = true;
-  sMadeKeys.clear();
+  sShown = sChosen;
   sLabelOf.clear();
-  {
-    const std::string text = portfile::readFile(setDir() + "/manifest.txt");
-    size_t at = 0;
-    while (at < text.size()) {
-      size_t end = text.find('\n', at);
-      if (end == std::string::npos) {
-        end = text.size();
-      }
-      const std::string line = text.substr(at, end - at);
-      const size_t sp = line.find(" done ");
-      if (sp != std::string::npos) {
-        sMadeKeys.insert(line.substr(0, sp));
-      }
-      at = end + 1;
-    }
-  }
+  readMadeKeys(sShown);
   keepGameLooks();
   portRemakeTitleWarm(); // (the title's script read ahead of the title: remake_title.cpp)
-  std::printf("[remake ui] set registered: %s\n", setDir().c_str());
+  std::printf("[remake ui] set registered: %s\n", dirOf(sShown).c_str());
+  if (sShown != rtex::kUiTableVersion) {
+    std::printf("[remake ui] the set from before the update (%d) is drawn until this version's (%d) is made\n", sShown,
+                rtex::kUiTableVersion);
+  }
   std::fflush(stdout);
 }
 
-// what the game would register now: the row on and the set whole, no run making it
-static bool wanted() {
-  const int phase = sJob.phase;
-  return portLabOn(kLab) && sOn != nullptr && *sOn != 0 && phase != kRun && phase != kCollect && setReady();
+// what the game would register now: the row on, and the version of the set that is whole (0: none)
+static int wanted() { return portLabOn(kLab) && sOn != nullptr && *sOn != 0 ? wholeVersion() : 0; }
+
+// what a registration takes: nothing while the art is held back (remake_art_auto.cpp), and never the new set over the
+// old one in sight (that swap is remake_art_auto.cpp's, behind a room change)
+static int pick() {
+  const int want = portRemakeArtHold() ? 0 : wanted();
+  return sChosen != 0 && sChosen < want && !portRemakeLookCovered() ? sChosen : want;
+}
+
+// each frame: the older versions' sets deleted once this version's has been drawn from (or the row is off: nothing is)
+static void dropOlder() {
+  static bool sDropped = false;
+  static int sFrames = 0;
+  if (sDropped || !rmauto::gameDisc()) {
+    return;
+  }
+  const bool off = sShown == 0 && sOn != nullptr && *sOn == 0 && !hudKeysOn();
+  if ((sShown != rtex::kUiTableVersion && !off) || !setReady()) {
+    sFrames = 0;
+    return;
+  }
+  if (++sFrames >= 30) {
+    sDropped = true;
+    rmauto::dropOlderSets(rootDir(), {"ui-t"}, rtex::kUiTableVersion, "remake ui");
+  }
 }
 
 extern "C" void portRemakeUiRegister(void) {
   // (a run under way goes on: remake_art_auto.cpp registers the set once it is whole, at a quiet frame)
   rmauto::gameDisc() = true;
-  sChosen = wanted() && !portRemakeArtBusy();
+  sChosen = pick();
   registerSet();
 }
 
@@ -611,7 +706,7 @@ extern "C" void portRemakeUiRegister(void) {
 // alone going left these drawn over the GameCube's icons (on an iPhone: "doubling up on icons")
 // (with the set whole and nothing of the 2D art being made: remake_art_auto.cpp, both sets arrive together)
 extern "C" void portRemakeUiAgain(void) {
-  sChosen = wanted() && !portRemakeArtBusy();
+  sChosen = pick();
   registerSet();
 }
 
@@ -666,6 +761,11 @@ extern "C" void portRemakeUiPrepCancel(void) {
 
 extern "C" void portRemakeUiStep(void) {
   collectStep();
+  if (sHudOnly != 0 && sHudOnly != wholeVersion() && portRemakeLookCovered()) {
+    sHudOnly = 0; // (the bar alone from the older set: the new one's from this room change on, portRemakeUiHudChosen)
+    sShown = 0;
+  }
+  dropOlder();
 }
 
 // Rebuild (troubleshooting): the set no longer ready, made again
@@ -673,6 +773,7 @@ extern "C" void portRemakeUiForget(void) {
   stopJob();
   std::error_code ec;
   fs::remove(u8path(readyPath()), ec);
+  fs::remove(u8path(makingPath()), ec); // (made again from the start)
   fs::remove(u8path(setDir() + "/manifest.txt"), ec); // (so it isn't taken as a set made before)
   sJob.phase = kIdle;
   sJob.note.clear();
@@ -680,12 +781,38 @@ extern "C" void portRemakeUiForget(void) {
   sJob.finished++;
 }
 
-extern "C" int portRemakeUiChosen(void) { return sChosen ? 1 : 0; }
+extern "C" int portRemakeUiChosen(void) { return sChosen; }
 
-extern "C" int portRemakeUiWanted(void) { return wanted() ? 1 : 0; }
+extern "C" int portRemakeUiWhole(void) { return wholeVersion(); }
+
+extern "C" int portRemakeUiHudChosen(void) {
+  if (sRegistered) {
+    sHudOnly = 0;
+    return hudKeysOn() ? 1 : 0;
+  }
+  int want = hudKeysOn() && portLabOn(kLab) && rmauto::gameDisc() && !portRemakeLookHeld() && !portRemakeArtHold()
+                 ? wholeVersion()
+                 : 0;
+  if (sHudOnly != 0 && sHudOnly < want) {
+    want = sHudOnly; // (the new set's bar from the next room change on: portRemakeUiStep)
+  }
+  if (want != sHudOnly) {
+    sHudOnly = want;
+    sShown = want;
+    if (want != 0) {
+      readMadeKeys(want);
+    }
+    sGeneration++; // (the bar's pictures made again from the set, or let go)
+    std::printf("[remake ui] the status bar alone: %s\n", want ? "on (HUD on, Menus and windows off)" : "off");
+    std::fflush(stdout);
+  }
+  return sHudOnly != 0 ? 1 : 0;
+}
+
+extern "C" int portRemakeUiWanted(void) { return wanted(); }
 
 extern "C" void portRemakeUiChoose(int want) {
-  sChosen = want != 0 && wanted();
+  sChosen = want != 0 && want == wanted() ? want : 0;
 }
 
 
@@ -779,7 +906,10 @@ extern "C" int portRemakeUiHasNamed(const char* name) {
 }
 
 extern "C" int portRemakeUiOwn(const char* name, int w, int h, unsigned char* rgba) {
-  if (!sRegistered || name == nullptr || rgba == nullptr || w <= 0 || h <= 0) {
+  if (name != nullptr && !sRegistered && !(sHudOnly && hudPiece(name))) {
+    return 0;
+  }
+  if (name == nullptr || rgba == nullptr || w <= 0 || h <= 0) {
     return 0;
   }
   const std::string key = name;
@@ -788,13 +918,15 @@ extern "C" int portRemakeUiOwn(const char* name, int w, int h, unsigned char* rg
   }
   hd::Image made;
   for (const char* ext : {".dds", ".png"}) {
-    const std::string file = portfile::readFile(setDir() + "/" + key + ext);
+    const std::string file = portfile::readFile(dirOf(sShown) + "/" + key + ext);
     if (!file.empty() && hd::decodeFile(std::vector<uint8_t>(file.begin(), file.end()), made)) {
       break;
     }
     made = {};
   }
-  if (made.w < w || made.h < h) {
+  // (asked for in whole 4 x 4 blocks: a picture whose own size isn't, as the file select's prompt window, faces and copy
+  // arrows, is up to 3 short of that and stretched over it; turned down for it, they were never drawn)
+  if (((made.w + 3) & ~3) < w || ((made.h + 3) & ~3) < h) {
     return 0;
   }
   // down to the game's size: each texel the mean of its made block (made at kUiScale: whole blocks)
@@ -865,8 +997,8 @@ extern "C" void portRemakeGenWrite(const char* name, int w, int h, const unsigne
 }
 
 // The remake's message lettering (readable_font.cpp draws it into the game's glyph sheet, per glyph): with Remake
-// menus and windows on, the game's letters are the remake's dialogue font, font/YoshiFont_EN.bfotf (the Japanese
-// game: YoshiFont_JP), read from the player's own folder when first wanted, never kept or shipped. A .bfotf is an
+// menus and windows on, the game's letters are the remake's dialogue font, font/#h82ed58d3b3300f76.bfotf (the Japanese
+// game: #h83053cd3b34471c3), read from the player's own folder when first wanted, never kept or shipped. A .bfotf is an
 // OpenType font behind an 8-byte header, its 32-bit big-endian words XOR'd with a key: the first word is the key
 // times 0x7F9A0218, the second the font's size. TTYD_REMAKE_GC_FONT (set, not "0") keeps the game's letters.
 bool portRemakeFontOn() {
@@ -883,8 +1015,8 @@ bool portRemakeDialogueFont(bool japanese, std::vector<uint8_t>& otf) {
     return false; // (another release of the remake: its font isn't read)
   }
   std::vector<uint8_t> raw;
-  if (!readRemake(japanese ? "font/YoshiFont_JP.bfotf.zst" : "font/YoshiFont_EN.bfotf.zst", raw) &&
-      !readRemake(japanese ? "font/YoshiFont_JP.bfotf" : "font/YoshiFont_EN.bfotf", raw)) {
+  if (!readRemake(japanese ? "font/#h83053cd3b34471c3.bfotf.zst" : "font/#h82ed58d3b3300f76.bfotf.zst", raw) &&
+      !readRemake(japanese ? "font/#h83053cd3b34471c3.bfotf" : "font/#h82ed58d3b3300f76.bfotf", raw)) {
     return false;
   }
   if (raw.size() < 16) {
@@ -914,7 +1046,7 @@ bool portRemakeDialogueFont(bool japanese, std::vector<uint8_t>& otf) {
     std::printf("[remake ui] dialogue font: not a font this reader knows\n");
     return false;
   }
-  std::printf("[remake ui] dialogue font: %s, %u bytes\n", japanese ? "YoshiFont_JP" : "YoshiFont_EN", size);
+  std::printf("[remake ui] dialogue font: %s, %u bytes\n", japanese ? "#h83053cd3b34471c3" : "#h82ed58d3b3300f76", size);
   std::fflush(stdout);
   return true;
 }

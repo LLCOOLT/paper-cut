@@ -16,9 +16,13 @@ struct MarioWork;
 /* Declares the settings (also called by the getters, so headless has them). */
 void portFieldRemakeDeclare(void);
 
-/* --- Shorter enemy notice range ("remake_notice_range") ---
- * npcdrv.c npcMain's sight check: the distance to Mario is multiplied by this
- * before it is held against the enemy's search range (1 when off). */
+/* --- Enemies must see you ("remake_notice_range", the key of the shorter range it replaces) ---
+ * npcdrv.c npcMain, each frame for a field enemy with its regular event's type st (1 wanders, 2 chases, 4 goes home),
+ * own: where Mario himself is while another player's character stands in for him. 1: decided here, the interrupt (NPC_INTERRUPT_*,
+ * or none) in bits; 0: the game's own look (the rule off, an enemy that hangs from a ceiling). notice_pc.c */
+int portNoticeLook(struct NpcEntry* npc, int st, const float own[3], unsigned* bits);
+/* the game's own look: the distance to Mario is multiplied by this before it is held against the enemy's search range
+ * (1; with the rule on and a 0.7.0 friend online, that version's shorter range). */
 float portNoticeDistScale(void);
 
 /* --- Field projectiles hurt ("remake_projectile_hurt") ---

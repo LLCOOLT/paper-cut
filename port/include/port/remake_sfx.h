@@ -41,6 +41,13 @@ extern const int kPortRemakeSfxBlipCount;
  * SFX_MESSAGE1_1 plays as that speaker's remake blip when the table has their model. */
 void portRemakeSfxSpeaker(const char* npcName);
 
+/* the blip that rule chose, "" none */
+const char* portRemakeSfxSpeakerNow(void);
+/* The next SFX_MESSAGE1_1 plays as this voice of the remake's, by its name; plain: the voice whose quieter form it is.
+ * NULL: no more. 0: the player's copy has no such sound (port/remake_talk.h) */
+int portRemakeSfxVoice(const char* name, const char* plain);
+int portRemakeSfxHas(const char* name);
+
 /* "remake_sfx_on" on (or $TTYD_REMAKE_SFX), the look not held, and the folder's sound archive read */
 int portRemakeSfxActive(void);
 /* the remake's sounds chosen and its folder linked (the archive not opened: sfx_levels_pc.c's start asks) */
@@ -58,8 +65,33 @@ int portRemakeSfxCategory(int slot, unsigned serial, int cat);
 void portRemakeSfxSlot(int slot, unsigned serial, int volume, int pan);
 /* The slot's sound was stopped (psndSFXOff) */
 void portRemakeSfxOff(int slot);
+/* One of the remake's sounds the game has none for, by its key ("#h...", port/remake_names.h): all its layers, in no
+ * slot of the game's, as loud as the game's gcSound (the id at the call: 0x20032), its limits its own. With the
+ * remake's sounds off, or no such sound in the player's copy, gcSound plays exactly as psndSFXOn plays it. The answer
+ * is for portRemakeUiSfxStop (a loop); 0 or less: nothing plays. gcSound 0: the game is silent there. Game thread */
+int portRemakeUiSfx(const char* key, int gcSound);
+void portRemakeUiSfxStop(int handle);
+/* the player's copy has it and it would be the one heard */
+int portRemakeUiSfxHas(const char* key);
+/* the same where the game plays two sounds for one press: the remake's one in place of both (gcSound 0: none first) */
+int portRemakeUiSfxBoth(const char* key, int gcSound, int gcSecond);
+/* The same by its name, at volume (0-127) over gcSound's own; plain: the sound its level is matched by, where name is
+ * a quieter form of one (NULL: its own). -1: the remake has no such sound (nothing was played), 0 its limits kept it
+ * out */
+int portRemakeSfxOwn(const char* name, const char* plain, int gcSound, int volume);
+/* the same as a loop of the room's ambience, begun at volume (0-127) over gcSound's own; and one of either kind made
+ * louder or softer under way */
+int portRemakeSfxOwnAmbience(const char* name, int gcSound, int volume);
+void portRemakeSfxOwnVolume(int handle, int volume);
+int portRemakeSfxOwnPlays(int handle);
+void portRemakeSfxOwnStop(int handle);
 /* Once a frame, after the slots */
 void portRemakeSfxFrame(void);
+/* pmario_sound.c, an ambience of the game's own in effect slot slot: its volume (0-127) as the remake's ambience is
+   turned down now, volume itself with the remake's sounds off or for one the remake plays */
+int portRemakeEnvVolume(int slot, int volume);
+/* the sounds begun in the fight on now out over ms (the room's own, waiting under it, stay) */
+void portRemakeSfxFightOut(int ms);
 /* Audio thread: adds the remake's sounds to frames stereo 32 kHz frames */
 void portRemakeSfxMix(short* out, unsigned frames);
 

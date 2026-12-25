@@ -7,6 +7,7 @@
 #include "port/remake_shop.h"
 #include "port/remake_icons.h"
 #include "port/remake_layout.h"
+#include "port/toggles.h" /* portDrawnCount: undrawn frames aren't a break */
 #include "port/remake_names.h"
 #include "port/text_language.h"
 #include "mario/mariost.h"
@@ -300,19 +301,25 @@ static int wordLanguage(void) {
     }
 }
 
-/* frames a piece has been drawn without a break (its In animation): 0 when not drawn in the last few retraces */
+/* game frames a piece has been drawn without a break (its In animation): 0 when not drawn in the last few frames shown
+ * (game frames run undrawn between two shown, a phone behind's, are no break, and count: the animation keeps its
+ * time) */
 static struct {
-    u32 at;
+    u32 at, drawn;
     int age;
 } sAge[4];
 static int age(int slot) {
     const u32 now = VIGetRetraceCount();
-    if (now - sAge[slot].at > 4u) {
+    if (portDrawnLapsed(now, sAge[slot].at, sAge[slot].drawn, 4u)) {
         sAge[slot].age = 0;
     } else if (now != sAge[slot].at && sAge[slot].age < 1000) {
-        sAge[slot].age++;
+        sAge[slot].age += (int)(now - sAge[slot].at);
+        if (sAge[slot].age > 1000) {
+            sAge[slot].age = 1000;
+        }
     }
     sAge[slot].at = now;
+    sAge[slot].drawn = portDrawnCount();
     return sAge[slot].age;
 }
 
@@ -1059,6 +1066,26 @@ void portRemakeLogListPreview(int kind, float c0x, float c0y, float* ix, float* 
     if (sLogList.lineY != 0.0f) {
         *ty = sLogList.lineY; /* (the count on the hint's line, clear of the cells and the box) */
     }
+}
+
+int portRemakeLogListName(float c0x, float c0y, float* x, float* y, float* w, float* h, unsigned char* rgb) {
+    const PortRemakeLayout* l = portRemakeLayout(L_LIST_PAGE);
+    f32 px, py, pw, ph, v[4];
+    const f32 k = sLogList.k;
+    int i;
+    c0x -= sLogList.dx; /* (the preview's plate stays where it was) */
+    if (k <= 0.0f || !piece(l, "Txt_Name", &px, &py, &pw, &ph) ||
+        portRemakeLayoutParam(l, "Mt_Txt_Name", "diffuse", v, 4) < 3) {
+        return 0;
+    }
+    *x = c0x + (px - sLogList.c0x) * k;
+    *y = c0y + (py - sLogList.c0y) * k;
+    *w = pw * k;
+    *h = ph * k;
+    for (i = 0; i < 3; i++) {
+        rgb[i] = (unsigned char)(v[i] * 255.0f + 0.5f);
+    }
+    return 1;
 }
 
 /* ---- the Journal's Tattle log as the remake's, at the pages' scale slid (cx, cy) with the menu: its

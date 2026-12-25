@@ -47,6 +47,10 @@ void bind(const aurora::gfx::EncoderTaskContext& ctx, const Frame* f, wgpu::Bind
 // apply's group 0
 void darkness(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEncoder& cmd, const wgpu::TextureView& hdr,
               const wgpu::BindGroup& group, const Frame* f);
+// (after it) the finale's hands of shadow, multiplied over it (room_hands.inc): the scene's depth, the G-buffer's own
+// and its rows
+void hands(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEncoder& cmd, const wgpu::TextureView& hdr,
+           const wgpu::TextureView& depth, const wgpu::TextureView& gdepth, const wgpu::TextureView& rows, const Frame* f);
 
 // (render worker, the check $TTYD_REMAKE_DEFERRED_CHECK) the lamp terms of one tapped pixel recomputed from its
 // inputs. Deferred: tap points at the pixel's tap (see room_deferred.cpp's light pass: vec4s 39..42), the pixel's

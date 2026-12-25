@@ -210,6 +210,7 @@ static void checkGeneration(void) {
 static int sWmLayout; /* 0 not read, 1 read, -1 none */
 static int wmLayout(void) {
     if (sWmLayout == 0) {
+        const int pending = portRemakeLayoutNamesPending(); /* (read again once the names are known) */
         const PortRemakeLayout* m = portRemakeLayout("ui/menu/#h990ccae37efe3bd6.bfres.zst");
         char name[48];
         int i, ok = m != NULL;
@@ -236,6 +237,10 @@ static int wmLayout(void) {
         }
         ok = ok && portRemakeLayoutBone(m, "#h81436d7a878ee8cd", &sDoorX, &sDoorY);
         sWmLayout = ok ? 1 : -1;
+        if (!ok && pending) {
+            sWmLayout = 0;
+            return 0;
+        }
         printf("[remake ui] world map layout: %s\n", ok ? "read" : "none (the GameCube map stays)");
         fflush(stdout);
     }

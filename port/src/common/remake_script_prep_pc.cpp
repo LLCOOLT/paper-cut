@@ -3,7 +3,6 @@
 #include "port/remake_elf.h"
 #include "port/remake_script.h"
 
-#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -16,7 +15,85 @@
 extern "C" const char* portPracticeUserDir(void);
 
 namespace {
-std::mutex sScript; // around every rt* call
+
+// The lock around every rt* call. A plain mutex gave a reader that let go for a frame's TryLock no say in who came
+// next: another reader blocked on it took it at once, and the two could pass it on past the game for as long as they
+// ran. Here a TryLock that comes back empty books the next turn: the reader that gives way (portRemakeScriptYield)
+// keeps every blocked reader off, itself too, until that turn was had or TURN_MS are over (nobody asked again).
+// Then the readers that gave way go on before the ones not begun, so two of them never take turns at each other's
+// cost, and each ends. The game's thread only ever asks: m is held for a few instructions, never over a wait
+constexpr int TURN_MS = 250; // a frame at 4 pictures a second
+struct Gate {
+    std::mutex m;
+    std::condition_variable cv;
+    bool held = false;
+    bool wanted = false; // a TryLock came back empty since the last one that didn't
+    bool booked = false; // given way for it: only a TryLock gets in
+    int resuming = 0;    // readers that gave way and want on
+    bool quitting = false;
+
+    // (at quit the reader's statics go: a thread that would read again stays here for good)
+    void parkIfQuitting(std::unique_lock<std::mutex>& l) {
+        if (quitting) {
+            l.unlock();
+            for (;;) {
+                std::this_thread::sleep_for(std::chrono::hours(1));
+            }
+        }
+    }
+    void lock() {
+        std::unique_lock<std::mutex> l(m);
+        cv.wait(l, [this] { return quitting || (!held && !booked && resuming == 0); });
+        parkIfQuitting(l);
+        held = true;
+    }
+    bool try_lock() {
+        std::lock_guard<std::mutex> l(m);
+        if (held || quitting) {
+            wanted = true;
+            return false;
+        }
+        held = true;
+        wanted = booked = false;
+        return true;
+    }
+    void unlock() {
+        {
+            std::lock_guard<std::mutex> l(m);
+            held = false;
+        }
+        cv.notify_all();
+    }
+    void giveWay() {
+        std::unique_lock<std::mutex> l(m);
+        if (quitting) {
+            held = false;
+            cv.notify_all();
+            parkIfQuitting(l);
+        }
+        if (!wanted) {
+            return;
+        }
+        held = false;
+        booked = true;
+        resuming++;
+        cv.wait_for(l, std::chrono::milliseconds(TURN_MS), [this] { return quitting || !booked; });
+        booked = wanted = false; // (had, or nobody came: one that still wants it asks again)
+        cv.notify_all();
+        cv.wait(l, [this] { return quitting || !held; });
+        parkIfQuitting(l);
+        resuming--;
+        held = true;
+    }
+    // no reader goes on after this; waits for the one at work to end its step
+    void quit() {
+        std::unique_lock<std::mutex> l(m);
+        quitting = true;
+        cv.notify_all();
+        cv.wait(l, [this] { return !held; });
+    }
+};
+Gate& sScript = *new Gate; // (never destroyed: threads may wait in it as the game quits)
 std::mutex sCtl;    // the fields below
 std::condition_variable sCv;
 std::string sRoot;  // the remake folder the models are read from ("": the remake music folder's)
@@ -27,7 +104,6 @@ bool sLoaded = false; // Setup + LoadAll done since the last reset (or under way
 int sState = 0;
 std::vector<PortRemakeScriptHook> sHooks;
 std::vector<PortRemakeScriptHook> sPending; // added after the rows were read: run once on the thread
-std::atomic<int> sWanted{0}; // a TryLock came back 0 since the lock was last taken (portRemakeScriptYield gives way)
 
 void loop() {
     for (;;) {
@@ -36,7 +112,7 @@ void loop() {
         if (sWantReset) {
             sWantReset = false;
             c.unlock();
-            std::lock_guard<std::mutex> s(sScript);
+            std::lock_guard<Gate> s(sScript);
             rtScriptReset();
             continue;
         }
@@ -48,7 +124,7 @@ void loop() {
             c.unlock();
             int n;
             {
-                std::lock_guard<std::mutex> s(sScript);
+                std::lock_guard<Gate> s(sScript);
                 const char* user = portPracticeUserDir();
                 rtScriptSetup(root.empty() ? nullptr : root.c_str(),
                               user != nullptr && user[0] != '\0' ? user : nullptr);
@@ -72,9 +148,10 @@ void loop() {
         const bool ok = sState == 1;
         c.unlock();
         if (ok) {
-            std::lock_guard<std::mutex> s(sScript);
+            std::lock_guard<Gate> s(sScript);
             for (PortRemakeScriptHook h : run) {
                 h();
+                sScript.giveWay(); // (the next hook is another reader)
             }
         }
     }
@@ -102,8 +179,8 @@ int portRemakeScriptPrepStart(void) {
     if (!sStarted) {
         sStarted = true;
         std::thread(loop).detach();
-        // (at quit: wait out a load under way and keep the thread off the reader's statics while they are destroyed)
-        std::atexit([] { sScript.lock(); });
+        // (at quit: wait out the step under way and keep the thread off the reader's statics while they are destroyed)
+        std::atexit([] { sScript.quit(); });
     }
     if (!sLoaded) {
         sLoaded = true;
@@ -129,7 +206,7 @@ int portRemakeScriptWait(void) {
         return -1;
     }
     c.unlock();
-    std::lock_guard<std::mutex> s(sScript);
+    std::lock_guard<Gate> s(sScript);
     int n = 0;
     for (int i = 0; i < rtScriptRoomCount(); i++) {
         const int k = rtScriptRoom(rtScriptRoomName(i), nullptr);
@@ -158,12 +235,7 @@ void portRemakeScriptSetRoot(const char* root) {
 }
 
 int portRemakeScriptTryLock(void) {
-    if (sScript.try_lock()) {
-        sWanted = 0;
-        return 1;
-    }
-    sWanted = 1;
-    return 0;
+    return sScript.try_lock() ? 1 : 0;
 }
 int portRemakeScriptTryLockMs(int ms) {
     const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms > 0 ? ms : 0);
@@ -179,18 +251,7 @@ int portRemakeScriptTryLockMs(int ms) {
 }
 void portRemakeScriptLock(void) { sScript.lock(); }
 void portRemakeScriptUnlock(void) { sScript.unlock(); }
-void portRemakeScriptYield(void) {
-    if (!sWanted) {
-        return;
-    }
-    sScript.unlock();
-    // (a frame's TryLock comes once a frame: room for one, up to 50 ms, before the long reader goes on)
-    for (int i = 0; i < 50 && sWanted; i++) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-    sScript.lock();
-    sWanted = 0; // (one that gave up asks again at its next TryLock)
-}
+void portRemakeScriptYield(void) { sScript.giveWay(); }
 
 void portRemakeScriptAddHook(PortRemakeScriptHook hook) {
     if (hook == nullptr) {

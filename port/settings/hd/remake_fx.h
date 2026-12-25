@@ -23,6 +23,8 @@ void portRemakeFxPlace(const void* effect, int nth, float x, float y, float z);
  * showModel 0: the model isn't drawn (the GameCube draws in its place); inWorld 0: the effect draws in another
  * camera (a menu's), so none of its sets draw */
 void portRemakeFxPose(const void* effect, float yawDeg, float alpha, int showModel, int inWorld);
+/* how much of itself the GameCube effect shows now, 0..1: its sets fade with it, and at 0 none draws */
+void portRemakeFxLevel(const void* effect, float level);
 /* a PROP row's animation, picked by its effect each frame (the stage's falling props: C1 falling, C1_Hit_C2 landed,
  * C2_Delete going): a new name starts it from its first frame; `then` (or null) follows a one-time one when it
  * ends; pin 1: the model stays where it is now (its animation moves it from there) */
@@ -30,6 +32,10 @@ void portRemakeFxPropAnim(const void* effect, const char* anim, const char* then
 /* a BACKDROP row's camera (the effect's own: itemget's work->camera) and alpha (0..1) this frame */
 void portRemakeFxBackdrop(const void* effect, int cam, float alpha);
 /* the camera set `id` draws in (4, CAMERA_3D, unless a backdrop's effect named another) */
+int portRemakeFxIsModel(unsigned id); /* a set that is one of the remake's models, not particles */
+/* what set `id` draws: 1 solid emitters (cut out by their alpha, their depth written), 2 others, 3 both; 0 a model */
+int portRemakeFxParts(unsigned id);
+void portRemakeFxPass(int parts); /* the draws from now on: 1 / 2 those emitters alone, 0 all */
 int portRemakeFxCamOf(unsigned id);
 /* the drawing camera's projection scale (its projection's [0][0] and [1][1]), before portRemakeFxDraw */
 void portRemakeFxProj(float sx, float sy);
@@ -44,16 +50,25 @@ void portRemakeFxTurn(const void* effect, float yawDeg, int mirrorZ);
 void portRemakeFxTurnTo(const void* effect, const float frame[9], int gcAxis);
 /* the effect is gone: its sets stop emitting and end when their particles do */
 void portRemakeFxStop(const void* effect);
+/* the ground effects (port/src/common/remake_ground_pc.c; actions, surfaces and forms: port/remake_ground.h): the
+ * effect the player's own table names for this action here, under the key `effect`; `object` a placed object's name in
+ * the remake's files or "". 0 none, 1 started, 2 started in part; *flags the table's (0x40: it turns with whom it
+ * follows). portRemakeFxAlive: a set under the key still runs; portRemakeFxSize: its size (1 as made) */
+int portRemakeFxGround(int act, int painted, int surface, int style, const char* object, const char* room, float x,
+                       float y, float z, float scale, const void* effect, unsigned* flags);
+int portRemakeFxAlive(const void* effect);
+void portRemakeFxSize(const void* effect, float scale);
 /* one GameCube frame: the sets of this mode (field or battle; the other mode's wait, as its effects do) step; up to
  * `max` live sets written as ids and their centres (xyz each) */
-int portRemakeFxTick(const char* area, int inBattle, unsigned* ids, float* centres, int max);
+/* effectsOn: the remake's effects are the ones drawn (else nothing of theirs is read ahead at a battle's start) */
+int portRemakeFxTick(const char* area, int inBattle, int effectsOn, unsigned* ids, float* centres, int max);
 /* the game's half (remake_fx_pc.c): the picture drawn so far this frame as a GX texture (a GXTexObj written to
  * texObj) and the frustum that maps a view-space place into it (s, t after the divide); 0: none */
 int portRemakeFxScreen(void* texObj, float (*frustum)[4]);
 /* draw set `id` seen by view (CAMERA_3D's) */
 void portRemakeFxDraw(unsigned id, float (*view)[4]);
 /* the room's ambient effects (rfx3d::roomFx: the remake's room effect records no GameCube effect claims) run this
- * frame: on = the remake effects are on in a field room ($TTYD_REMAKE_FX_AMBIENT=0 turns them off in the game's half) */
+ * frame: on = the remake effects are on in a field room, 2 = Effects not picked, the room's own flames alone ($TTYD_REMAKE_FX_AMBIENT=0 turns them off in the game's half) */
 void portRemakeFxAmbient(int on);
 /* the game's half (remake_fx_pc.c): whether the room's record `name` of set `set` draws now (the story gates the
  * remake's own scripts stand for; 1 draw, 0 not) */
@@ -92,6 +107,10 @@ bool fxAnimLoops(void* model, const char* anim);
 void fxModelDraw(void* model, const char* const* anims, const float* frames, int n, float (*place)[4],
                  float (*view)[4], const unsigned char* rgba, const char* variant = nullptr);
 
+// the light a paper character standing at `at` (the GameCube's world) gets in the remake room, linear, 0..1 a channel;
+// false: no remake room lights it
+bool paperLight(const float at[3], float out[3]);
+
 // a character's model ("character/pera/MAR") with its own texture set; null: missing. Fetch it each use
 void* charModel(const char* path);
 // it on `place` seen by `view`, posed by its clip `anim` (null: rest) at `frame`, drawn as a character's paper parts;
@@ -127,6 +146,8 @@ unsigned roomFxGen();
 void fxModelsForgetMissing();
 // the effect models fxModel holds (kept for the run, every room's): how many and their bytes (the memory tally)
 void fxModelsBytes(size_t& count, size_t& bytes);
+// the path fxModel(path, ...) reads; empty with no remake folder, or (all false) when fxModel has read it
+std::string fxModelFile(const char* path, bool all = false);
 
 // (tests: the parity dump) the live particle sets' emitters as read and drawn: one JSON object per emitter, comma
 // separated (file, set, emitter, its draw path, whether drawn, blended, the render state bytes as taken, the colour

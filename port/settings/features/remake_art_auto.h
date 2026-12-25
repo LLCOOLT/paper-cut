@@ -32,6 +32,18 @@ inline std::atomic<bool>& gameDisc() {
   return s;
 }
 
+// the sets being made before the game starts (remake_first.cpp: the game's disc open, nothing of the game's drawn
+// yet): no pause between pieces, and the logs say so
+inline std::atomic<bool>& preparing() {
+  static std::atomic<bool> s{false};
+  return s;
+}
+
+// where a run is made, for the logs
+inline const char* where() {
+  return preparing() ? "before the game starts" : gameDisc() ? "while the game runs" : "in the launcher";
+}
+
 // one file of the open disc (a path from its root), whole
 inline bool readOpenDiscFile(const char* path, std::vector<uint8_t>& out) {
   out.clear();
@@ -55,6 +67,9 @@ inline void workerStart() {}
 
 // between two pieces: a pause while the game runs (more on phones), so the game's frames keep their CPU
 inline void workerBreath() {
+  if (preparing()) {
+    return; // (nothing of the game's runs yet: the stage's frames are all the main thread does)
+  }
   if (kPhone) {
     std::this_thread::sleep_for(std::chrono::milliseconds(gameDisc() ? 6 : 2));
   } else if (gameDisc()) {

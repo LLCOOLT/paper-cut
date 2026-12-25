@@ -23,6 +23,12 @@ int portRemakeMoviePlaying(void) {
 int portRemakeMovieTimeMs(void) {
     return -1;
 }
+int portRemakeMoviePictureUp(void) {
+    return 0;
+}
+int portRemakeMovieCoversNow(void) {
+    return 0;
+}
 void portRemakeMovieStop(void) {
 }
 void portRemakeMovieFrame(void) {

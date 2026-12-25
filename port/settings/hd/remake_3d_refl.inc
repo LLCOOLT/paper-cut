@@ -33,6 +33,7 @@ std::vector<ReflItem> sReflItems;
 unsigned sReflItemFrame = ~0u, sReflItemGen = 0; // (passListFresh)
 unsigned sReflFails = 0;     // (its target refused: after a few the stage stays off)
 bool sReflDrawn = false;     // (this frame's target drawn)
+bool sReflAny = false;       // (a reflecting surface offered this pass list: the stage would draw)
 // (the parity dump: what the stage drew with last)
 struct ReflLast {
   bool on = false;
@@ -45,11 +46,22 @@ bool reflWanted() {
   static const bool off = envOff("TTYD_REMAKE_REFL");
   return !off && sCastWanted && sReflFails < 8 && rprm::room().ok;
 }
+// the stage's own reflectance target, trace, blurs and resolve (reflDraw, room_refl.cpp's task): nothing reads them.
+// The deferred path traces the remake's way (room_refl.cpp roomSsrRun) and drops this trace, and the room light's
+// pass binds the resolve (its binding 16) without sampling it. What IS read: this frame's PortRoomRefl (reflFill,
+// on = 1 gates the deferred path's trace in room_refl.cpp ssrPush, and carries its numbers) and the two cubes
+// (roomReflViews uploads them); both still come every frame the stage would have drawn. Drawn, the rest costs every
+// frame a second full-size draw of the room's lit surfaces and four full-screen passes (GitHub #142: the graphics
+// card's load). $TTYD_REMAKE_REFLSTAGE=1: drawn as before, for A/B
+bool reflStageDrawn() {
+  static const bool on = envOn("TTYD_REMAKE_REFLSTAGE");
+  return on && reflWanted();
+}
 
 void reflOffer(Model& m, const Material& mt, Shape& s, const float (*mv)[4], const DrawOpts& o, bool lit,
                const float* pos, Tex* t) {
   // every G-buffer material writes its reflectance (Q18: every listed material has a _d0): its map; the stand-in
-  // Cmn_Dummy_DM's texels decoded (F0 0.0097, roughness 0.990: Q16); an aurora sheet's two tones (Q20b)
+  // #he4e9aa7759d65fac's texels decoded (F0 0.0097, roughness 0.990: Q16); an aurora sheet's two tones (Q20b)
   const bool aurora = mt.cls.aurora;
   const bool hasD0 = mt.cls.detailSlot >= 0 && size_t(mt.cls.detailSlot) < mt.tex.size();
   if (!lit || o.paper || o.capture || o.fadePass != 0 || o.regionPass == 1 || mt.blend != kOpaque ||
@@ -59,12 +71,17 @@ void reflOffer(Model& m, const Material& mt, Shape& s, const float (*mv)[4], con
   }
   if (passListFresh(sReflItemFrame, sReflItemGen)) {
     sReflItems.clear();
+    sReflAny = false;
   }
   if (sReflItems.size() >= 4096) {
     return;
   }
   Tex* d0 = hasD0 ? texture(m, mt.tex[size_t(mt.cls.detailSlot)]) : nullptr;
   if (hasD0 && (d0 == nullptr || !d0->ok)) {
+    return;
+  }
+  sReflAny = true; // (the stage would draw this frame: reflFill hands the deferred path its values)
+  if (!reflStageDrawn()) {
     return;
   }
   static const bool noCull = envOn("TTYD_REMAKE_NOCULL");
@@ -92,7 +109,7 @@ void reflOffer(Model& m, const Material& mt, Shape& s, const float (*mv)[4], con
 //   d + (1 - c) a + c b with a = K0 (0, 1, 0), b = C0 (1, 0, 0), c = PREV, d = C1 (0, 0, metal)
 void reflDraw() {
   sReflDrawn = false;
-  if (!reflWanted() || sReflItemFrame != sStatFrame || sReflItems.empty()) {
+  if (!reflStageDrawn() || sReflItemFrame != sStatFrame || sReflItems.empty()) {
     return;
   }
   if (!portRoomReflBegin()) {
@@ -270,7 +287,10 @@ void reflCube(int which, const std::string& name, const char* fallback) {
 void reflFill(const PortRoomLight& in, Mtx camView) {
   PortRoomRefl r{};
   sReflLast.on = false;
-  if (!sReflDrawn || !reflWanted()) {
+  // (the frames the stage drew, or without its passes would have drawn: a reflecting surface offered this frame)
+  const bool stage = reflStageDrawn();
+  const bool would = stage ? sReflDrawn : sReflItemFrame == sStatFrame && sReflAny;
+  if (!would || !reflWanted()) {
     portRoomReflSet(&r);
     return;
   }
@@ -278,7 +298,15 @@ void reflFill(const PortRoomLight& in, Mtx camView) {
   // (the environment's names: an empty metal takes the specular name as read; a name not found, the slot's fallback)
   reflCube(0, rset::iblName(b.iblSpec, b.iblDiff, b.iblMetal, 0), rset::iblFallback(0));
   reflCube(1, rset::iblName(b.iblSpec, b.iblDiff, b.iblMetal, 2), rset::iblFallback(2));
-  r.on = 1;
+  r.on = 1; // (read by the deferred path's trace, room_refl.cpp ssrPush; the stage's own task also needs its target)
+  {
+    static unsigned told = ~0u;
+    if (told != sLightFrame0 && sStatFrame - sLightFrame0 > 120) {
+      told = sLightFrame0;
+      RLOG("reflection stage %s: cubes %s, %s; %s", sRoomName.c_str(), portRoomReflCubeName(0),
+           portRoomReflCubeName(1), stage ? "its own passes drawn" : "its own passes not drawn (unused)");
+    }
+  }
   // view to the room's axes: the camera's rotation undone (its transpose), then the world into the remake room's
   Mtx inv;
   for (int i = 0; i < 3; i++) {

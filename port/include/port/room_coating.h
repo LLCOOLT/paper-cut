@@ -11,12 +11,12 @@ namespace rcoat {
 // the material's coating (its user data: the AnisoCoatingComponent's values, defaults where it has none)
 struct Params {
   bool on = false;       // the user data names the aniso program
-  bool edgeArea = false; // option use_edgearea_map: the edge's pixels take the material's edge colour
+  bool edgeArea = false; // option #h25f054ccbc96bbe4: the edge's pixels take the material's edge colour
   float loopTime = 1.5f, highLightTime = 1.5f, startAngle = 0.0f, endAngle = 360.0f;
   float changeIntensity = 0.0f, dsi = 1.0f, fakeView = 0.0f;
   float param0f = 0.0f;  // the sweep's strength (material param_0f)
   int tmSlot = -1;       // the tangent map (an index into the material's textures), -1 none
-  // the reflection coating (its user data names the reflection_plane program): not this pass's; the light pass's
+  // the reflection coating (its user data names the #h3bada06e210a1f71 program): not this pass's; the light pass's
   // resolve adds the planes' picture over its pixels (remake_3d_deferred.inc). dm: its detail map's name ("DM=")
   bool refPlane = false;
   char dm[48]{};

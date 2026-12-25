@@ -57,7 +57,7 @@ inline void silCalc(SilState& s, float V) {
     s.fadeState--;
   }
 }
-// EnableSilhouette after a hide (and the Stop state's exit): a = 1, E = 0, two held calcs, then shown
+// #ha6f0ee490bd48400 after a hide (and the Stop state's exit): a = 1, E = 0, two held calcs, then shown
 inline void silShow(SilState& s) {
   if (s.hidden) {
     s.E = 0.0f;
@@ -80,7 +80,7 @@ inline rdm::V3 silFill(rdm::V3 dst, float E, float f) {
 // the kinds by the bone's #h9b7aa806d546a3e9: 2 ellipse, 3 box (the volume's own flat darkness: no asset uses it), 4 circle,
 // 5 the rounded box
 enum Kind : int { kEllipse = 2, kBox = 3, kCircle = 4, kRichBox = 5 };
-// the bone's StencilShadowParams when it has none: length, darkness, blur, radius
+// the bone's #hee79778c4b76bb29 when it has none: length, darkness, blur, radius
 constexpr float kSsDefault[4] = {6.0f, 0.5f, 0.5f, 0.0f};
 constexpr float kSsDarkness = 0.5f; // (the object's own m_Darkness, the box kind's)
 // a field item's records: length 2, the end fade on (inverted); a script length is clamped 0.5..1000
@@ -383,13 +383,13 @@ inline void fadeCalc(Fade& s, float frameRate = 1.0f) {
   s.f = f;
   s.t4 = t4 ? 1.0f : 0.0f;
 }
-// SetModelFadeToDefault
+// #hf4ea474fe6e4f5bc
 inline void fadeDefault(Fade& s) {
   s.type = 0;
   s.nearHide = false;
 }
-// the element programs' alpha (slot 11 holds f and the type-4 flag): 0 chara_pera / chara_mario, 1 the generic base
-// and base_translucency, 2 forward_base. a0 = the albedo's alpha, op = the material's opacity
+// the element programs' alpha (slot 11 holds f and the type-4 flag): 0 #hba092a89d18d8aa3 / #h3dc309b2d884f65f, 1 the generic base
+// and base_translucency, 2 #h760b5af8a32aaf22. a0 = the albedo's alpha, op = the material's opacity
 inline float fadeAlpha(int program, float f, float t4, float a0, float op) {
   if (program == 0) {
     return rdm::mix(f, op, t4);

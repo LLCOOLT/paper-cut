@@ -235,6 +235,18 @@ int portRemakeExplainPlace(int phase, float t, float* box, float* text) {
                 box[i] = by + (box[i] - by) * k;
                 text[i] = by + (text[i] - by) * k;
             }
+            /* (on a frame narrower than 16:9 the pages are smaller, the window isn't: grown by more than there, it
+               covered the lower rows. It keeps its share of the page and goes lower) */
+            if (portRemakeMenuK() < 480.0f / 1080.0f) {
+                f32 down = (box[3] - box[1]) * (1.0f - portRemakeMenuK() * 1080.0f / 480.0f);
+                if (box[1] - down < -236.0f) {
+                    down = box[1] + 236.0f;
+                }
+                for (i = 1; i < 4 && down > 0.0f; i += 2) {
+                    box[i] -= down;
+                    text[i] -= down;
+                }
+            }
         }
     }
     /* The remake's own sheets end above its place and the window covers only their empty foot. The game's and

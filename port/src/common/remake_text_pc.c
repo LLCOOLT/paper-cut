@@ -257,6 +257,71 @@ const unsigned char* portRemakeMsbtAttr(const PortRemakeMsbt* m, int index, size
     return m->d + m->atrOff + 8 + (size_t)index * m->atrEach;
 }
 
+/* ---- The project file's attributes ---- */
+
+int portRemakeMsbpList(const void* data, size_t size, const char* attr, int* at, char* names, size_t each, int max) {
+    static const char kBlock[3][5] = {"ALB1", "ATI2", "ALI2"};
+    const unsigned char* d = (const unsigned char*)data;
+    const unsigned char* b[3] = {NULL, NULL, NULL};
+    size_t len[3] = {0, 0, 0}, p, attrLen = strlen(attr);
+    unsigned i, k, blocks, slots, which = ~0u, list, n;
+    if (d == NULL || size < 0x20 || memcmp(d, "MsgPrjBn", 8) != 0 || d[8] != 0xFF || d[9] != 0xFE || each == 0) {
+        return 0;
+    }
+    blocks = rd16(d + 0xE);
+    for (i = 0, p = 0x20; i < blocks && inside(size, p, 16); i++) {
+        const size_t l = rd32(d + p + 4);
+        if (!inside(size, p + 16, l)) {
+            break;
+        }
+        for (k = 0; k < 3; k++) {
+            if (memcmp(d + p, kBlock[k], 4) == 0 && l >= 4) {
+                b[k] = d + p + 16;
+                len[k] = l;
+            }
+        }
+        p = (p + 16 + l + 15) & ~(size_t)15;
+    }
+    if (b[0] == NULL || b[1] == NULL || b[2] == NULL) {
+        return 0;
+    }
+    slots = rd32(b[0]); /* (the attributes' labels, as a text file's) */
+    for (i = 0; which == ~0u && i < slots && inside(len[0], 4 + (size_t)i * 8, 8); i++) {
+        const unsigned count = rd32(b[0] + 4 + i * 8);
+        p = rd32(b[0] + 8 + i * 8);
+        for (k = 0; k < count && inside(len[0], p, 1) && inside(len[0], p + 1, (size_t)b[0][p] + 4); k++) {
+            const unsigned l = b[0][p];
+            if (l == attrLen && memcmp(b[0] + p + 1, attr, l) == 0) {
+                which = rd32(b[0] + p + 1 + l);
+            }
+            p += (size_t)l + 5;
+        }
+    }
+    if (which >= rd32(b[1]) || !inside(len[1], 4 + (size_t)which * 8, 8) || b[1][4 + which * 8] != 9) {
+        return 0; /* (9: one of a list) */
+    }
+    list = rd16(b[1] + 4 + which * 8 + 2);
+    *at = (int)rd32(b[1] + 4 + which * 8 + 4);
+    if (list >= rd32(b[2]) || !inside(len[2], 4 + (size_t)list * 4, 4)) {
+        return 0;
+    }
+    p = rd32(b[2] + 4 + list * 4);
+    if (!inside(len[2], p, 4)) {
+        return 0;
+    }
+    n = rd32(b[2] + p);
+    for (i = 0; i < n && (int)i < max && inside(len[2], p + 4 + (size_t)i * 4, 4); i++) {
+        const size_t s = p + rd32(b[2] + p + 4 + i * 4);
+        size_t l = 0;
+        while (inside(len[2], s + l, 1) && b[2][s + l] != 0 && l < each - 1) {
+            names[i * each + l] = (char)b[2][s + l];
+            l++;
+        }
+        names[i * each + l] = 0;
+    }
+    return (int)i;
+}
+
 /* ---- Text ---- */
 
 typedef struct Out {
@@ -407,18 +472,18 @@ const char* const* portRemakeTextFiles(int* count) {
 /* each language's folders, the first found wins (some are keys: port/remake_names.h) */
 static const char* const kFolders[PORT_REMAKE_LANG_COUNT][2] = {
     {"#h2b0a03e9748b7872", NULL},
-    {"#h8530e5db004c5d3d", "EU_English"},
-    {"EU_German", NULL},
+    {"#h8530e5db004c5d3d", "#h7b4b0a6aaaf2df30"},
+    {"#h4c1a00c64ed234fa", NULL},
 #if defined(VERSION_G8ME01) && !defined(VERSION_G8MP01) /* (PAL builds define both) */
-    {"US_French", "EU_French"},
-    {"US_Spanish", "EU_Spanish"},
+    {"#h9f79b5798432b202", "#h442597114515d4e8"},
+    {"#hbcfe8a9fadc2927a", "#hae9780a0e391bfb0"},
 #else
-    {"EU_French", "US_French"},
-    {"EU_Spanish", "US_Spanish"},
+    {"#h442597114515d4e8", "#h9f79b5798432b202"},
+    {"#hae9780a0e391bfb0", "#hbcfe8a9fadc2927a"},
 #endif
-    {"EU_Italian", NULL},
-    {"#h8530e5db004c5d3d", "EU_English"},
-    {"EU_Dutch", NULL},
+    {"#h46f8d88dc80a1848", NULL},
+    {"#h8530e5db004c5d3d", "#h7b4b0a6aaaf2df30"},
+    {"#hf2ee43760cd7c706", NULL},
     {"KRko", NULL},
     {"CNzh", NULL},
     {"TWzh", NULL},
@@ -438,7 +503,7 @@ const char* portRemakeTextLangFolder(int lang) {
     }
     if (sPickedUnnamed && rtNamesReady()) {
         /* the names made since (a first launch with the remake linked): the folders looked for again, so
-           English is the folder its key names, not EU_English for the rest of the session */
+           English is the folder its key names, not #h7b4b0a6aaaf2df30 for the rest of the session */
         sPickedUnnamed = 0;
         portRemakeTextReset();
     }

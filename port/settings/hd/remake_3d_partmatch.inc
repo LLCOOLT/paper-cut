@@ -627,7 +627,7 @@ void partMatch(std::vector<K>& kept, std::vector<bool>& taken, Mtx room0, const 
         bridgePart(kp.name, "rec:" + rec, PORT_RB_POSITION);
         continue;
       }
-      // (not a house: a whole house following one small part of it hid with that part. gor_01's HouseBRDN followed
+      // (not a house: a whole house following one small part of it hid with that part. gor_01's #h16d85ad456dbf729 followed
       // polySurface926_q00577, a prop inside the GameCube's house hidden at load, so the house never drew and the black
       // cover under it showed behind the Toad (Thor playtest 3). A house shows and hides by its own door and inside
       // rules. $TTYD_REMAKE_HOUSEFOLLOW=1: it follows, as before)

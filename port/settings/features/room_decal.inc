@@ -2,9 +2,9 @@
 // deferred decals' projection, as the remake projects them: a decal is never its shape's mesh but the renderer's own
 // unit box (x, z in +-0.5, y from 0 down to -1) placed by its bone's matrix x diag(DP[1], DP[3], DP[2]). Each pixel
 // under it rebuilds its G-buffer point from depth, carries it into the box (q = B^-1 P), is discarded outside the box,
-// and samples the decal's picture at (q.x + 0.5, q.z + 0.5) through the DecalParams rect (texsrt0 dropped: the
+// and samples the decal's picture at (q.x + 0.5, q.z + 0.5) through the #h0e31ec3668d93a34 rect (texsrt0 dropped: the
 // identity in all the data). Zero alpha discards; paste type 1 weighs alpha by saturate(N . A)^2 (A the box's +y in
-// view space); use_distance_atten by _p0.r at (|q.y|, 0.5). The stencil tests by the decal's exclusion kind read the
+// view space); #h531fc242de59a9f5 by _p0.r at (|q.y|, 0.5). The stencil tests by the decal's exclusion kind read the
 // G-buffer's stencil bits (t4): our single G-buffer holds the after-reflection surfaces (0x08) beside the rest, so
 // the main pass's table paints only the pixels without 0x08 and the AR re-run's table (AR_DeferredDecal: the
 // unmasked default decals again, depth test off, no after-grass or receiver-only decal) is the only one painting the
@@ -335,7 +335,7 @@ fn fs_box_light(in: BOut) -> @location(0) vec4f {
   if (row_raw == 255u) {
     discard;
   }
-  let r0 = ld.rows[min(row_raw, 63u) * 4u];
+  let r0 = ld.rows[min(row_raw, 127u) * 4u];
   let da = g0.rgb * (1.0 - g2.r * r0.x);
   let vb = select(1.0, min(1.0, (1.0 - g2.b) / (1.0 - view.misc.y)), view.misc.y < 1.0); // (2.4: (1 - z) / (1 - W))
   let vg = 1.0 + r0.y * (vb - 1.0);

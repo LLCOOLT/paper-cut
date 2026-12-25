@@ -17,7 +17,11 @@
 namespace rtex {
 
 // the table's version: part of the set's folder name, so a changed table makes a new set
-constexpr int kIconTableVersion = 10;
+constexpr int kIconTableVersion = 11;
+// the oldest version whose set this build still draws until its own is made (remake_ui.h kUiTableOldest). 10 is
+// 0.7.0's and 0.7.1 playtest 1's: the same icons; 11 (playtest 2's) made the empty Star Power slot opaque (with 10 it
+// isn't seen on the game's own bar)
+constexpr int kIconTableOldest = 10;
 // where the icons are in an extracted remake folder (the RomFS root)
 constexpr const char* kIconFile = "ui/icon/icon.bntx.zst";
 // the Tattle pictures (ASTC 8x8, one per Tattle Log entry, named by the remake's own log number)
@@ -47,6 +51,10 @@ struct IconRow {
                                // status bubbles: the remake draws its bubble and icon apart)
   int rim = 0;                 // 1: a paper cut-out rim round it, as the game's HP faces have (withRim), its tone
                                // first brought to the game's picture's (toneLike)
+  int solid = 0;               // 1: the remake's picture made opaque before it is fitted (solidify): a faint
+                               // shade meant for the remake's own plate (its empty Star Power slot, 30% dark) is
+                               // cut away whole by the game's alpha test; made as it looks over the game picture's
+                               // own colour instead
 };
 const IconRow* iconTable(int& count);
 
@@ -76,13 +84,14 @@ using RemakeReader = std::function<bool(const std::string& path, std::vector<uin
 // "<key> done <remake>", "<key> missing <remake>" or "<key> fail <remake>"). The game's pictures the table
 // doesn't name stay the game's own.
 struct IconSetResult {
+  int kept = 0; // of made: what a run that was cut off had made already
   int made = 0, missing = 0, notOnDisc = 0, failed = 0;
   std::string error;
 };
 // progress(done, total) after each icon; return false to stop
 IconSetResult makeIconSet(const std::vector<std::vector<uint8_t>>& discTpls, const RemakeReader& read,
                           const std::string& dir, bool dds,
-                          const std::function<bool(int, int)>& progress = {});
+                          const std::function<bool(int, int)>& progress = {}, bool resume = false);
 
 // The Tattle pictures: the remake's picture of each Tattle Log entry for the game's enemy kinds that are that
 // entry (names only: remake_tattle_table.inc). Written as <dir>/<kind>.png, cropped to the enemy (the game frames
@@ -95,6 +104,6 @@ struct TattleRow {
 };
 const TattleRow* tattleTable(int& count);
 IconSetResult makeTattleSet(const RemakeReader& read, const std::string& dir,
-                            const std::function<bool(int, int)>& progress = {});
+                            const std::function<bool(int, int)>& progress = {}, bool resume = false);
 
 } // namespace rtex

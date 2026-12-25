@@ -25,6 +25,8 @@
  * keep working; the GameCube room (remake off, or $TTYD_REMAKE_HYBRID_COL unset) never gets here.
  * The same rules, offline: the remake collision tools' hyb.py. */
 #include "port/remake_collision.h"
+#include "port/remake_csb.h"
+#include "port/remake_collision_ceilings.h"
 #include "port/remake_names.h" // the skip words and stop records below may be keys: rtNameOf at each use
 #include "driver/mapdrv.h"
 #include "driver/mapfile.h"
@@ -111,6 +113,26 @@ static int rcolSkipNode(const char* n, int placed) {
     }
     return placed ? strstr(n, "Door") != NULL || strstr(n, "Party") != NULL || strstr(n, "Enemy") != NULL
                   : strstr(n, "Sync") != NULL;
+}
+
+/* a ceiling part: the last piece of its name (after ':') holds the word the remake's ceilings do, in one of the ways
+ * the files spell it */
+static int rcolCeilingNode(const char* n) {
+    static const struct {
+        const char* key;
+        size_t len;
+    } kWord[] = {{"#pe71cb84e88541da0", 7}, {"#pbd8c4c4fa90cab4b", 7}, {"#p7955e56c5f43b37d", 6},
+                 {"#p2a6ffd891aa1f92c", 8}, {"#ped4a797195f87505", 8}};
+    const char* last = strrchr(n, ':');
+    size_t i;
+    for (n = last != NULL ? last + 1 : n; *n != '\0'; n++) {
+        for (i = 0; i < sizeof(kWord) / sizeof(kWord[0]); i++) {
+            if (rtNamePrefixIs(n, kWord[i].key, kWord[i].len)) {
+                return 1;
+            }
+        }
+    }
+    return 0;
 }
 
 /* one .csb face (3 vertex indices, then its normal) placed by m (3x4: the GameCube room's place of the remake's
@@ -246,53 +268,24 @@ static s32 rcolParsePlaced(const u8* d, size_t size, const f32 m[3][4], unsigned
 }
 
 /* the .csb's triangles Mario meets, placed in the GameCube room (csb.py's layout); returns the count, *out malloc'd */
-static s32 rcolParse(const u8* d, size_t size, const float fit[5], RcolTri** out) {
-    size_t h = 0, at;
-    u32 n = 0, i, vcount, fcount, ssz;
+/* parts NULL: the parts Mario meets (rcolSkipNode); else the ceilings alone, and *parts each face's part number */
+static s32 rcolParse(const u8* d, size_t size, const float fit[5], RcolTri** out, s32** parts) {
+    size_t h;
+    u32 n, i, vcount, fcount, ssz;
     const u8 *names, *verts, *faces;
+    RemakeCsb csb;
     s32 count = 0;
     RcolTri* t;
     f32 cs, sn, m[3][4];
     u8* keepNode;
     u32* nodeOf;
-    for (h = 0; h + 16 <= size; h++) {
-        if (d[h] == 2 && d[h + 1] == 0 && d[h + 2] == 1 && d[h + 3] == 0) {
-            n = rd32(d + h + 4);
-            if (rd32(d + h + 8) == 0 && rd32(d + h + 12) == 10 && n > 0 && n < 100000) {
-                break;
-            }
-        }
-    }
-    if (h + 16 > size) {
+    if (!remakeCsbOpen(d, size, &csb)) {
         return 0;
     }
-    at = h + 8 + 7 * 4 * (size_t)n + 2 * (size_t)n; /* the name-offset array starts at h + 8 */
-    if (at + 4 > size) {
-        return 0;
-    }
-    ssz = rd32(d + at);
-    if ((uint64_t)ssz > size - (at + 4)) {
-        return 0;
-    }
-    names = d + at + 4;
-    {
-        static const char kMark[] = "DEADBEEF";
-        size_t m = at + 4 + (size_t)ssz;
-        while (m + 8 <= size && memcmp(d + m, kMark, 8) != 0) {
-            m++;
-        }
-        if (m + 0x88 > size) {
-            return 0;
-        }
-        vcount = rd32(d + m + 0x44);
-        fcount = rd32(d + m + 0x48);
-        if ((uint64_t)vcount * 12ULL > size - (m + 0x88) ||
-            (uint64_t)fcount * 24ULL > size - (m + 0x88) - (uint64_t)vcount * 12ULL) {
-            return 0;
-        }
-        verts = d + m + 0x88;
-        faces = verts + (size_t)vcount * 12;
-    }
+    h = csb.header, n = csb.nodes, ssz = csb.namesSize;
+    names = d + csb.names;
+    verts = csb.verts, vcount = csb.vcount;
+    faces = csb.faces, fcount = csb.fcount;
     keepNode = calloc(n, 1);
     nodeOf = calloc(fcount ? fcount : 1, sizeof(u32));
     t = malloc(sizeof(RcolTri) * (fcount ? fcount : 1));
@@ -311,7 +304,7 @@ static s32 rcolParse(const u8* d, size_t size, const float fit[5], RcolTri** out
                              ? (const char*)names + nameOff
                              : "";
         u32 f;
-        keepNode[i] = !rcolSkipNode(nm, 0) && kind != 10 && kind != 99 && kind != 84;
+        keepNode[i] = parts != NULL ? rcolCeilingNode(nm) : !rcolSkipNode(nm, 0) && kind != 10 && kind != 99 && kind != 84;
         for (f = f0; f < f1 && f < fcount; f++) {
             nodeOf[f] = i;
         }
@@ -324,18 +317,23 @@ static s32 rcolParse(const u8* d, size_t size, const float fit[5], RcolTri** out
     m[2][0] = -fit[0] * sn, m[2][1] = 0.0f, m[2][2] = fit[0] * cs, m[2][3] = fit[3];
     for (i = 0; i < fcount; i++) {
         if (keepNode[nodeOf[i]] && rcolTri(&t[count], verts, vcount, faces + (size_t)i * 24, m)) {
+            nodeOf[count] = nodeOf[i]; /* (count <= i) */
             count++;
         }
     }
     free(keepNode);
-    free(nodeOf);
+    if (parts != NULL) {
+        *parts = (s32*)nodeOf;
+    } else {
+        free(nodeOf);
+    }
     *out = t;
     return count;
 }
 
 int portRemakeColFloors(const unsigned char* data, size_t size, const float fit[5], float** out) {
     RcolTri* t = NULL;
-    const s32 n = rcolParse(data, size, fit, &t);
+    const s32 n = rcolParse(data, size, fit, &t, NULL);
     s32 i, k = 0;
     float* f;
     *out = NULL;
@@ -363,6 +361,31 @@ int portRemakeColFloors(const unsigned char* data, size_t size, const float fit[
     free(t);
     *out = f;
     return k;
+}
+
+int portRemakeColCeilings(const unsigned char* data, size_t size, const float fit[5], float** faces, int** parts) {
+    RcolTri* t = NULL;
+    s32* part = NULL;
+    const s32 n = rcolParse(data, size, fit, &t, &part);
+    float* f = n > 0 && t != NULL ? malloc(sizeof(float) * 9 * (size_t)n) : NULL;
+    s32 i, c;
+    *faces = f;
+    *parts = NULL;
+    if (f == NULL) {
+        free(t);
+        free(part);
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        for (c = 0; c < 3; c++) {
+            f[i * 9 + c * 3] = t[i].v[c].x;
+            f[i * 9 + c * 3 + 1] = t[i].v[c].y;
+            f[i * 9 + c * 3 + 2] = t[i].v[c].z;
+        }
+    }
+    free(t);
+    *parts = (int*)part;
+    return n;
 }
 
 /* -------------------------------------------------------------------------------------------- voxel sets --- */
@@ -736,7 +759,7 @@ void portRemakeColMapLoaded(MapWork* wp, const char* map, s32 group) {
         free(data);
         return;
     }
-    nt = rcolParse(data, size, fit, &t);
+    nt = rcolParse(data, size, fit, &t, NULL);
     free(data);
     if (nt <= 0) {
         free(t);
@@ -1147,6 +1170,38 @@ static void rcolStops(const char* map, s32 group) {
                "x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f\n",
                map, (int)kept, lo.x, hi.x, lo.y, hi.y, lo.z, hi.z);
     }
+}
+
+#define LEDGE_REACH 140.0f
+
+int portRemakeColLedge(const char* map, const unsigned char* data, size_t size, const float fit[5],
+                       const float mouth[3]) {
+    RcolSet none = {0};
+    RcolTri* t = NULL;
+    s32 nt, i, kept;
+    if (sActive) {
+        return 0;
+    }
+    nt = rcolParse(data, size, fit, &t, NULL);
+    for (i = 0; i < nt; i++) {
+        s32 k;
+        t[i].cut = t[i].kind != 0 || t[i].n.y < 0.9f;
+        for (k = 0; k < 3; k++) {
+            t[i].cut |= fabsf(t[i].v[k].y - mouth[1]) > 6.0f || fabsf(t[i].v[k].x - mouth[0]) > LEDGE_REACH ||
+                        fabsf(t[i].v[k].z - mouth[2]) > LEDGE_REACH;
+        }
+    }
+    kept = nt > 0 ? rcolBuild(t, nt, &none, 0) : 0;
+    free(t);
+    if (kept <= 0) {
+        rcolFree();
+        return 0;
+    }
+    snprintf(sMap, sizeof(sMap), "%s", map);
+    sActive = 2;
+    printf("[rcol] %s: the linked room's ledge before the pipe at %.0f %.0f %.0f: %d faces\n", map, mouth[0], mouth[1],
+           mouth[2], (int)kept);
+    return (int)kept;
 }
 
 HitEntry* portRemakeColLink(MapWork* wp, HitEntry* prev) {

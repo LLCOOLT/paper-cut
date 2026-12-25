@@ -39,6 +39,8 @@
 #include "port/remake_decal_math.h" // (the decals' projection: room_decal.inc)
 #include "port/remake_deferred_math.h"
 #include "port/remake_leaf_math.h" // (the tracing-paper leaves)
+#include "port/remake_star_math.h" // (the star tiles)
+#include "port/remake_papercast_math.h" // (room_papercast.inc)
 #include "port/room_cascades.h"
 #include "port/room_deferred_lamps.h" // (the lamps: room_lamps.cpp)
 #include "port/worker_pipelines.h"
@@ -51,7 +53,8 @@ extern "C" float portWidescreenScaleX(void);                     // (widescreen_
 const char* roomLightUniformWgsl();
 uint64_t roomLightUniformSize();
 // (room_refl.cpp, render worker) this frame's blurred trace and the two specular cubes
-bool roomReflViews(wgpu::TextureView& trace, wgpu::TextureView& spec, wgpu::TextureView& metal);
+bool roomReflViews(const wgpu::Device& dev, const wgpu::Queue& q, wgpu::TextureView& trace, wgpu::TextureView& spec,
+                   wgpu::TextureView& metal);
 // (room_refl.cpp, render worker) the deferred path's screen-space reflection: its lit-colour target this frame (none:
 // no trace), the trace over it (the light pass's binding 18), the end-of-pass stencil filter
 wgpu::TextureView roomSsrLit(const wgpu::Device& dev, uint32_t w, uint32_t h);
@@ -126,7 +129,7 @@ struct GpuItem {
   float mv[3][4];
   float nm[3][4];
   float srt[2][4];
-  float p1v[4];  // rgb param_1v, w k
+  float p1v[4];  // rgb #h5c250355f2b03fec, w k
   float edge[4]; // rgb edge colour, w alpha ref
   float misc[4]; // x emission.x, y row, z the reflectance map's UV set, w a decal's strength
   uint32_t flags[4];
@@ -155,6 +158,12 @@ enum : uint32_t {
   kFRecv = 524288,
   kFNmap = 1048576, // (the normal map: n0 bound, the mesh's tangents)
   kFAurora = 2097152, // (an aurora sheet: Item::aurora)
+  kFBackCw = 8388608,   // (Item::backRow: the back faces are the pipeline's front ones, ...
+  kFBackCcw = 16777216, // ... or, mirrored, its back ones)
+  kFPass = 33554432, kFPassBack = 67108864, // (Item::passes, passesBack)
+  kFFar = 134217728, // (Item::farAway)
+  kFStar = 536870912, // (Item::star: nmap0 and nmap1 its loop's points, p1v how far through and how strong)
+  kFHaze = 268435456, // (Item::haze: nmap0 its colour and strength, nmap1 its end, 1 / span and curve)
   kFExEmit = 4194304, // (the emissive pattern program: Item::exEmit; its emission.y in flags.w's high 16 bits)
 };
 
@@ -188,19 +197,19 @@ struct LightU {
   float rot2[4];        // the metal cube's turns (radians)
   float ssrA[4];        // x the trace on, y the up threshold, z toward its absolute value, w the rayZThreshold
   float up[4];          // the world's up (view); w the direct colour ratio (<= 0: none)
-  float rows[64][4][4];
+  float rows[rdm::kRows][4][4];
   // the sun's cascades (Q26b, Q27)
   float cas[2][4][4];    // view points to each cascade's map clip (rows)
   float casInv[2][4][4]; // each cascade's map clip back to the room's points (rows: the occluder, Q10)
   float casSplit[4];     // split0, split1, the fade band (far.w), the room's units per view unit
-  float casMisc[4];      // the receivers' bias in cascade 0 and 1, cascadeBorderBlendBand
+  float casMisc[4];      // the receivers' bias in cascade 0 and 1, cascadeBorderBlendBand, 1 the map's surfaces take none
   float casOn[4];        // cascade 0 and 1 drawn; the distance fade's t0 and t1 (t1 <= 0: off)
   float layer[4];        // x the forward trace (Q29); y: kept GameCube parts lit (their mark); z, w each cascade's
                          // map side
   float ssao[4];         // the SSAO (Q30-3): on, radius, bias, power_exponent
   float chk[4];          // the check's grid shifted by xy cells ($TTYD_REMAKE_DEFERRED_CHECK_SHIFT=x,y)
   float sl0[4];          // the baked shade b (Q30-2): shadowLight on, P (signed: AsBright negative), EL, EH
-  float sl1[4];          // Ipera, W
+  float sl1[4];          // Ipera, W, day and night's share of the baked sun gone
   float shc[4];          // the shadow colour SC (rgb)
   float shl[4];          // the lift: BS, t
   // the reflection coating (room_deferred.h Light::Coat): the view to the plane's volume (rows); the intensity
@@ -208,8 +217,9 @@ struct LightU {
   float coatM[3][4];
   float coatI[4];
   float coatK[4];
+  float casFix[4]; // the sun shadow's two late values: x closeReceiver's shift, y casterDepth's share
 };
-static_assert(sizeof(LightU) % 16 == 0);
+static_assert(sizeof(LightU) % 16 == 0 && sizeof(LightU) <= 16384); // (Vulkan's least uniform range)
 
 // ------------------------------------------------------------------------------- the packet (worker side) ---
 struct MeshUp {
@@ -235,7 +245,7 @@ struct Draw {
   int decal = 0;               // Item::decal
   uint8_t cast = 0;            // the cascades it is drawn into (bit 0, bit 1: Q27 a)
   bool castOnly = false;       // Item::castOnly: a shadow model's shape, drawn only into the casters' passes
-  // a forward translucent (Q29): its class, its depth write, the sort's keys (the rank, translucency_render_order,
+  // a forward translucent (Q29): its class, its depth write, the sort's keys (the rank, #h2ca5fd57bc747ab6,
   // its box centre's view z)
   int fwdClass = 0;
   bool fwdDepth = false;
@@ -248,10 +258,13 @@ struct Draw {
   // (the character passes, room_chars.inc: the silhouette's source role; a fading shape's blend class)
   uint8_t silRole = 0;
   int fadeClass = 0;
+  bool nearFade = false; // (Item::nearFade)
   // (the decals' projection, room_decal.inc: drawn as its box, not its mesh; left out this frame: culled, past the
   // frame's 80, or forward only)
   bool box = false, boxOff = false;
 };
+struct PaperFight; // (room_papercast.inc: a battle's)
+struct PaperFrame; // (room_papercast.inc: the paper characters' own shadows)
 struct CharsFrame; // (room_chars.inc: this frame's stencil casters, silhouette and fades)
 struct Packet {
   uint64_t seq = 0;
@@ -276,10 +289,21 @@ struct Packet {
   float viewport[4]{};
   float depthRange[2]{0, 1};
   std::shared_ptr<CharsFrame> chars; // (room_chars.inc)
+  std::shared_ptr<PaperFrame> paper; // (room_papercast.inc)
+  std::shared_ptr<PaperFight> fight; // (a battle's: its maps and mask alone, no G-buffer)
   aurora::gfx::Range decalU{};       // (room_decal.inc: the pixels' inverse projection)
 };
 // (room_chars.inc, game thread) this frame's character passes into the packet, once its view and light are pushed
 void charsFrame(const Light& L, const AuroraSceneView& view, Packet& p);
+// (room_papercast.inc) the paper characters' own shadows: a shape that casts one (game thread, offer), this frame's
+// maps (before charsFrame, whose round shadows give way to them: paperCircleKeep), the passes (render worker)
+void paperOffer(int id, uint32_t draw, bool posed, const float lo[3], const float hi[3]);
+void paperFrame(const Light& L, const AuroraSceneView& view, Packet& p);
+float paperCircleKeep(const StencilCaster& g, const float up[3]);
+void paperDraw(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEncoder& cmd, const Packet& p);
+void paperFightDraw(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEncoder& cmd, const Packet& p,
+                    uint64_t seq);
+bool sPaperFights = false; // (game thread: battles want them, paperFightsWanted)
 // (room_decal.inc) the decals' boxes this frame: their screen rects, the cull and the cap (game thread, before the
 // items go); the G-buffer decals right after the G-buffer pass; the light decals in the apply
 void decalsFrame(const AuroraSceneView& view, Packet& p);
@@ -323,6 +347,7 @@ struct Seen {
 // posed one a cube about its sphere (REMAKE_GAP: fixed-bounds models' designer box, animated bounds' collect box)
 struct CastRec {
   uint32_t draw = 0;
+  bool room = false, hidden = false, late = false; // (Item::castRoom, castHidden, castLate)
   float lo[3]{}, hi[3]{};
 };
 struct TexKey {
@@ -700,9 +725,11 @@ void memStats(size_t& meshBytes, size_t& texBytes, size_t& meshes, size_t& texs)
 void sendFrees(); // (below, with frame: a packet of frees alone, now)
 void pushPacket(std::shared_ptr<Packet> p);
 void charsRoomChanged(); // (room_chars.inc)
+void paperRoomChanged(); // (room_papercast.inc)
 
 void roomChanged() {
   charsRoomChanged();
+  paperRoomChanged();
   // the next room's transition held closed until its light is drawn (litHold)
   sHoldArmed = on();
   sHoldLit = sLitCount.load(std::memory_order_acquire);
@@ -736,7 +763,7 @@ void roomChanged() {
 
 bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
   if (!on() || mesh.pos == nullptr || mesh.idx == nullptr || mesh.nv == 0 || mesh.ni < 3 ||
-      (item.a0 == 0 && !item.castOnly) || (item.castOnly && (!item.casts || item.decal != 0))) {
+      (item.a0 == 0 && !item.castOnly) || (item.castOnly && ((!item.casts && item.paperId == 0) || item.decal != 0))) {
     return false;
   }
   static const bool noDyn = envOnK("TTYD_REMAKE_DEFERRED_NODYN"); // (tests: posed shapes left out)
@@ -774,6 +801,9 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
   if (item.casts && item.decal == 0) {
     CastRec cr;
     cr.draw = uint32_t(p.draws.size());
+    cr.room = item.castRoom;
+    cr.hidden = item.castHidden;
+    cr.late = item.castLate;
     if (dynamic) {
       boxOf(mesh.pos, mesh.nv, cr.lo, cr.hi);
       float r2 = 0.0f, mid[3];
@@ -791,6 +821,9 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
       std::copy(it->second.hi, it->second.hi + 3, cr.hi);
     }
     sG.casts.push_back(cr);
+  }
+  if (item.paperId != 0) {
+    paperOffer(item.paperId, uint32_t(p.draws.size()), dynamic, it->second.lo, it->second.hi);
   }
   Draw d;
   d.mesh = it->second.id;
@@ -838,6 +871,7 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
   d.silRole = uint8_t(d.decal == 0 ? std::clamp(item.silRole, 0, 2) : 0);
   if (d.decal == 12) {
     d.fadeClass = item.fadeClass;
+    d.nearFade = item.nearFade;
     float lo[3], hi[3];
     if (dynamic) {
       boxOf(mesh.pos, mesh.nv, lo, hi);
@@ -854,7 +888,7 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
   }
   // ---- (end of the character passes' block) ----
   if (d.decal == 10) {
-    // (Q29 5: the class, the depth write, the rank, translucency_render_order, the box centre's view z)
+    // (Q29 5: the class, the depth write, the rank, #h2ca5fd57bc747ab6, the box centre's view z)
     d.fwdClass = std::clamp(item.fwdClass, 0, 3);
     d.fwdDepth = rdm::fwdDepthWrite(d.fwdClass, item.fwdBlendString);
     d.fwdRank = rdm::fwdRank(d.fwdClass, item.fwdBlendString);
@@ -894,6 +928,7 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
   f |= uint32_t(d.decal) << 8;
   f |= item.additive ? kFAdditive : 0;
   f |= item.noStencilRecv ? kFNoRecv : 0;
+  f |= item.farAway && d.decal == 0 ? kFFar : 0;
   // (the emissive pattern program, a surface or its fade: its pattern in p0, emission.y in flags.w's high half)
   if (item.exEmit && item.p0 != 0 && !boxDecal && (d.decal == 0 || d.decal == 12)) {
     f |= kFExEmit;
@@ -921,8 +956,11 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
     f &= ~kFSrt; // (texsrt0 dropped: the identity in all the data)
   }
   // ---- (the decals' projection)
+  // (the material's back is GX's front, the pipelines' clockwise one; a mirrored projection turns it around)
+  f |= item.backRow ? (mirror ? kFBackCcw : kFBackCw) : 0;
+  f |= (item.passes ? kFPass : 0) | (item.passesBack ? kFPassBack : 0);
   // ---- the normal map (remake_nmap_math.h): its UV's 2x3 and set
-  f |= d.n0 != 0 && (d.decal == 0 || d.decal == 10) ? kFNmap : 0;
+  f |= d.n0 != 0 && (d.decal == 0 || d.decal == 10 || d.nearFade) ? kFNmap : 0;
   g.nmap[0][0] = item.nmSrt[0];
   g.nmap[0][1] = item.nmSrt[2];
   g.nmap[0][2] = item.nmSrt[4];
@@ -932,6 +970,18 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
   g.nmap[1][2] = item.nmSrt[5];
   g.nmap[1][3] = 0.0f;
   // ---- (the normal map)
+  if (item.star && item.p0 != 0 && d.decal == 0) {
+    f = (f & ~uint32_t(kFNmap | kFPattern)) | kFStar;
+    d.n0 = 0;
+    std::memcpy(g.nmap, item.starPacked, sizeof item.starPacked);
+    g.p1v[0] = item.starPhase;
+    g.p1v[1] = rstar::kStrength;
+  } else if (item.haze && (d.decal == 0 || d.decal == 10)) {
+    f = (f & ~uint32_t(kFNmap)) | kFHaze;
+    d.n0 = 0;
+    std::copy(item.hazeV, item.hazeV + 4, g.nmap[0]);
+    std::copy(item.hazeV + 4, item.hazeV + 7, g.nmap[1]);
+  }
   g.flags[0] = f;
   g.flags[1] = item.fwdOpts;
   if (d.decal == 10) {
@@ -991,7 +1041,9 @@ aurora::gfx::EncoderTaskId sTask = aurora::gfx::InvalidEncoderTask;
 
 // the moments pass's uniform
 struct CasU {
-  float moment[4]; // x: 0.001 + extNewMethod (extShadowBias - 0.001) (Q26b 3); y the blur's side; z the final side
+  float moment[4]; // x: 0.001 + extNewMethod (extShadowBias - 0.001) (Q26b 3); y the blur's side; z the final side;
+                   // w the blur's tap count (rdm::vsmBlurWeights)
+  float blur[rdm::kVsmTapsMax]; // its weights for the offsets 0, +-1 ..
 };
 
 float det3(const rdm::M4& a, int r0, int r1, int r2, int c0, int c1, int c2) {
@@ -1021,7 +1073,11 @@ void cascadeFrame(const Light& L, const AuroraSceneView& view, Packet& p, LightU
     if (cr.draw >= p.draws.size() || cr.draw >= sG.items.size()) {
       continue;
     }
+    if (cr.hidden && sh.dropHidden) {
+      continue;
+    }
     rcas::Caster c;
+    c.late = (cr.room && sh.roomLate) || (cr.late && sh.markedLate);
     c.mv = sG.items[cr.draw].mv;
     std::copy(cr.lo, cr.lo + 3, c.lo);
     std::copy(cr.hi, cr.hi + 3, c.hi);
@@ -1067,6 +1123,7 @@ void cascadeFrame(const Light& L, const AuroraSceneView& view, Packet& p, LightU
   lu.casMisc[0] = sh.bias[0]; // (Q28-5: the preset's receiver-bias flag never read)
   lu.casMisc[1] = sh.bias[1];
   lu.casMisc[2] = sh.blendBand;
+  lu.casMisc[3] = L.shadowOnMap ? 0.0f : 1.0f;
   p.casSize = 0;
   for (int c = 0; c < 2; c++) {
     shadowMapSizes(sh.mapSet, c, p.casDepth[c], p.casBlur, p.casFinal[c]);
@@ -1075,11 +1132,27 @@ void cascadeFrame(const Light& L, const AuroraSceneView& view, Packet& p, LightU
   }
   lu.casOn[2] = sh.ddT0;
   lu.casOn[3] = sh.ddT1;
+  lu.casFix[0] = sh.closeOffset;
+  lu.casFix[1] = sh.depthCorrect;
+  // the moments' blur from the set's own triple
+  float blurW[rdm::kVsmTapsMax];
+  int taps = rdm::vsmBlurWeights(sh.vsm[0], sh.vsm[1], sh.vsm[2], blurW);
+  if (taps < 1) {
+    blurW[0] = 1.0f, taps = 1; // (ours: a set with no taps isn't blurred)
+  }
+  static float toldVsm[3] = {-1, -1, -1};
+  if (toldVsm[0] != sh.vsm[0] || toldVsm[1] != sh.vsm[1] || toldVsm[2] != sh.vsm[2]) {
+    std::copy(sh.vsm, sh.vsm + 3, toldVsm);
+    DLOG("cascades: vsm blur %.2f %.2f %.2f: %d taps, weights %.3f %.3f %.3f %.3f", sh.vsm[0], sh.vsm[1], sh.vsm[2],
+         taps, blurW[0], blurW[1], blurW[2], blurW[3]);
+  }
   for (int c = 0; c < 2; c++) {
     CasU cu{};
     cu.moment[0] = 0.001f + sh.extNew * (sh.extBias - 0.001f);
     cu.moment[1] = float(p.casBlur);
     cu.moment[2] = float(p.casFinal[c]);
+    cu.moment[3] = float(taps);
+    std::copy(blurW, blurW + rdm::kVsmTapsMax, cu.blur);
     p.casUc[c] = aurora::gfx::push_uniform(reinterpret_cast<const uint8_t*>(&cu), sizeof cu);
   }
   static int told = 0;
@@ -1291,6 +1364,7 @@ void frame(const Light& L) {
     if (sHoldArmed && !sHoldOffered) { // (the room drawn: the transition's hold may run to kHoldDrawn, litHold)
       sHoldOffered = true;
     }
+    paperFrame(L, view, *p); // (room_papercast.inc: before the round shadows it stands in for)
     charsFrame(L, view, *p); // (room_chars.inc: before the items go, it sets the silhouette's slots in them)
     decalsFrame(view, *p);   // (room_decal.inc: the decals' rects, cull and cap, in the items too)
     ViewU vu{};
@@ -1366,6 +1440,8 @@ void frame(const Light& L) {
     lu.sl0[3] = L.shadeEh;
     lu.sl1[0] = L.shadeIpera;
     lu.sl1[1] = L.shadeW;
+    lu.sl1[2] = L.shadeNight;
+    lu.sl1[3] = L.shadeDusk;
     {
       static const std::pair<float, float> shift = [] {
         float x = 0.0f, y = 0.0f;
@@ -1423,7 +1499,7 @@ void frame(const Light& L) {
     }
   }
   // the forward translucents' order (Q29 5, Q31 3), per shape: the rank (addmul, blend, the rest),
-  // translucency_render_order descending, within one model the 0x400 / 0x200 flags' rank descending, the box centre
+  // #h2ca5fd57bc747ab6 descending, within one model the 0x400 / 0x200 flags' rank descending, the box centre
   // back to front (the view's z ascending: GX looks down -z)
   p->fwd.clear();
   for (size_t i = 0; i < p->draws.size(); i++) {
@@ -1514,6 +1590,12 @@ void sendFrees() {
 namespace {
 
 constexpr const char* kGbufWgsl = R"(
+// x^e for an x that may be 0 and an exponent from the room's own settings: WGSL's pow is exp2(e log2 x) on the GPU, so
+// 0^0 is no number and the surface draws black (a room set with an exponent of 0: every wall turned from the sun);
+// here 1, as everywhere else on that surface. tools/port/remake_shader_lint.py keeps such pows out
+fn powe(x: f32, e: f32) -> f32 {
+  return select(pow(max(x, 1e-20), e), select(1.0, 0.0, e > 0.0), x <= 0.0);
+}
 struct View {
   proj: mat4x4f,
   misc: vec4f,
@@ -1558,6 +1640,10 @@ const F_ADDITIVE = 4096u;
 const F_NMAP = 1048576u;
 const F_AURORA = 2097152u;
 const F_EXEMIT = 4194304u;
+const F_BACK_CW = 8388608u;
+const F_BACK_CCW = 16777216u;
+const F_PASS = 33554432u;
+const F_PASS_BACK = 67108864u;
 
 struct VIn {
   @location(0) pos: vec3f,
@@ -1658,7 +1744,7 @@ fn fs_cast(in: COut) -> @builtin(frag_depth) f32 {
 // the pattern lerp's S (Q20d): f = p < 0.5 ? p : 1 - p; c = 0.5 (2f)^k; S = p < 0.5 ? c : 1 - c
 fn pattern_s(p: f32, k: f32) -> f32 {
   let f = select(1.0 - p, p, p < 0.5);
-  let c = 0.5 * pow(max(2.0 * f, 0.0), k);
+  let c = 0.5 * powe(max(2.0 * f, 0.0), k);
   return select(1.0 - c, c, p < 0.5);
 }
 
@@ -1670,7 +1756,15 @@ struct FOut {
   @location(4) t4: u32,
 };
 
-// the aurora sheet's gradient noise (relay 489: at UV0 x param_1v.xy; its hash and gradients not stated: ours, a
+// a star tile's loop, one of its sixteen points (two in each number, twelve bits each)
+fn star_point(it: Item, i: u32) -> f32 {
+  let q = i >> 1u;
+  let v = select(it.nmap0, it.nmap1, q >= 4u)[q & 3u];
+  let x = floor(v / 4096.0);
+  return select(x, v - x * 4096.0, (i & 1u) == 1u) / 4095.0;
+}
+
+// the aurora sheet's gradient noise (relay 489: at UV0 x #h5c250355f2b03fec.xy; its hash and gradients not stated: ours, a
 // standard 2D gradient noise, about -0.7..0.7)
 // the aurora sheet's gradient noise (Q37a 2, program 97): each corner's gradient from the CPU's table (fp32 FMA hash,
 // the sin with its round-toward-zero reduction); a corner outside the table (cx -8..23, cy -8..7) from the same hash in
@@ -1706,7 +1800,7 @@ fn au_noise(p: vec2f) -> f32 {
 }
 
 @fragment
-fn fs_main(in: VOut) -> FOut {
+fn fs_main(in: VOut, @builtin(front_facing) cw: bool) -> FOut {
   let it = items[in.inst];
   let f = it.flags.x;
   // _a0 through texsrt0 (sRGB decoded by its view: Q1, I-7.1)
@@ -1725,7 +1819,7 @@ fn fs_main(in: VOut) -> FOut {
   let d = textureSample(d0_t, d0_s, duv);
   let m = textureSample(m0_t, m0_s, in.uv1);
   let ntx = textureSample(n0_t, n0_s, nmap_uv(it, in.uv0, in.uv1)).rg; // (the normal map's texel, -1..1)
-  // (a paper card: the hard cut, discarded at alpha <= alpha_ref, Q30-1; else the alpha test's own)
+  // (a paper card: the hard cut, discarded at alpha <= #hf0542e314070be61, Q30-1; else the alpha test's own)
   if ((card && a.a <= it.edge.w) || (!card && (f & F_ALPHA) != 0u && a.a < it.edge.w)) {
     discard;
   }
@@ -1733,11 +1827,15 @@ fn fs_main(in: VOut) -> FOut {
   if ((f & F_PATTERN) != 0u) {
     alb = mix(it.p1v.rgb, alb, pattern_s(p, it.p1v.w));
   }
+  if ((f & 268435456u) != 0u) {
+    // the sea's haze by height (remake_sea_math.h haze): whole low, none from its end up
+    alb = mix(alb, it.nmap0.rgb, powe(clamp((it.nmap1.x - in.uv3.x) * it.nmap1.y, 0.0, 1.0), it.nmap1.z) * it.nmap0.w);
+  }
   // the paper edge (Q20c): _u2.x >= 0.5, its colour linear as stored
   let edge = (f & F_EDGE) != 0u && in.uv2.x >= 0.5;
   // an aurora sheet (relay 489, Q20b): _a0's RGB a palette (strips at u 0.125 and 0.375, the base at 0.625), its
   // alpha the leaf pattern: albedo = mix(base, mix(colA, colB, w), leaf), colA at v = UV0.v 2 k, colB at
-  // v = 1.5 - fract(param_1v.z (0.5 - 0.5 V.x)) + 0.5 x the gradient noise at UV0 x param_1v.xy (Q37a 2), V the
+  // v = 1.5 - fract(#h5c250355f2b03fec.z (0.5 - 0.5 V.x)) + 0.5 x the gradient noise at UV0 x #h5c250355f2b03fec.xy (Q37a 2), V the
   // WORLD direction to the eye (Q37a 3), UV0 texsrt0's; w the UV3 mask (_p0, white
   // without one); F0 / gloss _d0's two tones at (0.25, 0.5) ground and (0.75, 0.5) leaf, mixed by the leaf alpha
   var dd = d;
@@ -1769,6 +1867,14 @@ fn fs_main(in: VOut) -> FOut {
     alb = mix(alb, pe.rgb, we * f32(it.flags.w >> 16u) / 65535.0);
     emi = clamp(we * it.misc.x, 0.0, 10.0);
   }
+  if ((f & 536870912u) != 0u) {
+    // the star tiles (remake_star_math.h): the stars are where the albedo's alpha is cut; each glows in its own time
+    let v = pe.r;
+    let turn = fract(it.p1v.x + v * 9.0 + dot(floor(uv), vec2f(0.371, 0.613))) * 16.0;
+    let at = u32(turn) & 15u;
+    let glow = mix(star_point(it, at), star_point(it, (at + 1u) & 15u), fract(turn));
+    emi = select((1.0 - a.a) * glow * it.p1v.y * (0.55 + 0.45 * clamp(v * 2.2, 0.0, 1.0)), 0.0, edge);
+  }
   let has_m = (f & F_M0) != 0u;
   let occ = select(1.0, m.r, has_m && (f & F_OCC) != 0u);
   let g = select(1.0, m.g, has_m && (f & F_SHADOW) != 0u);
@@ -1793,11 +1899,18 @@ fn fs_main(in: VOut) -> FOut {
   // z = (2s - 1)(1 - W) + W when s >= 0.5, else 2sW (W = BufferLevel / 255 with highLuminance, else 0: z = 1 - min(G + B, 1))
   let hw = view.misc.y;
   let bs = 1.0 - 0.5 * (g + l);
-  let bz = clamp(select(2.0 * bs * hw, (2.0 * bs - 1.0) * (1.0 - hw) + hw, bs >= 0.5), 0.0, 1.0);
-  o.t2 = vec4f(select(dd.r, 0.0, edge), select(1.0 - dd.g, 1.0, edge), bz, it.misc.y / 255.0);
-  o.t3 = vec4f(l, g, occ, 1.0);
+  // (one that light comes through takes no baked sun: z holds how much passes, the bake's blue. Its faces seen from
+  // behind may have the row after its own)
+  let behind = (cw && (f & F_BACK_CW) != 0u) || (!cw && (f & F_BACK_CCW) != 0u);
+  let through = has_m && (f & select(F_PASS, F_PASS_BACK, behind)) != 0u;
+  let bz = select(clamp(select(2.0 * bs * hw, (2.0 * bs - 1.0) * (1.0 - hw) + hw, bs >= 0.5), 0.0, 1.0), m.b, through);
+  o.t2 = vec4f(select(dd.r, 0.0, edge), select(1.0 - dd.g, 1.0, edge), bz,
+               (it.misc.y + select(0.0, 1.0, behind)) / 255.0);
+  // (w: the smaller of it and the sun shadow is taken, so 2 lights as 1 does and says "far away": room_lamps.cpp)
+  o.t3 = vec4f(l, g, occ, select(1.0, 2.0, (f & 134217728u) != 0u));
   // the stencil bits (Q30-3, Q30-4): 0x01 no sun shadow, 0x08 after reflection, 0x40 a paper card
   o.t4 = select(0u, 1u, (f & F_NSS) != 0u) | select(0u, 8u, arb) |
+         select(0u, 4u, has_m && (f & F_SHADOW) != 0u) | // (0x04: a baked sun map's surface: day and night)
          select(0u, 64u, (f & F_FACE) != 0u && (f & 262144u) == 0u) |
          select(0u, 16u, (f & 65536u) != 0u) | // (0x10: a stencil-shadow caster's shape, room_chars.inc)
          select(0u, 128u, (f & 131072u) != 0u) | select(0u, 32u, (f & 524288u) != 0u); // (the decals' map, receiver)
@@ -1827,7 +1940,7 @@ fn fs_decal_body(in: VOut, rep: bool) -> FOut {
   let k = clamp(it.misc.w, 0.0, 1.0);
   var o: FOut;
   if (kind == 11u) {
-    // a paper eye (Q30-1: g_trans after the opaque cards, farthest first, no depth write): its coverage
+    // a paper eye (Q30-1: #hf5b8b1e1aeb390c7 after the opaque cards, farthest first, no depth write): its coverage
     // sat((a' - 0.5 + w) / 2w), a' = sat(a (1 + 0.25 max(f, 0))), w = 0.45 / max(1 - f, 1) + 0.05; only the albedo
     // blends, by coverage x opacity
     let ap = clamp(ab.a * (1.0 + 0.25 * max(lod, 0.0)), 0.0, 1.0);
@@ -1924,7 +2037,7 @@ struct L {
   rot2: vec4f,
   ssr_a: vec4f,
   up: vec4f,
-  rows: array<vec4f, 256>,
+  rows: array<vec4f, 512>,
 };
 @group(2) @binding(0) var<uniform> ld: L;
 @group(2) @binding(1) var lt0: texture_2d<f32>;
@@ -1961,7 +2074,7 @@ fn fs_light_decal(in: VOut) -> @location(0) vec4f {
   if (row_raw == 255u) {
     discard;
   }
-  let r0 = ld.rows[min(row_raw, 63u) * 4u];
+  let r0 = ld.rows[min(row_raw, 127u) * 4u];
   let da = g0.rgb * (1.0 - g2.r * r0.x);
   let vb = select(1.0, min(1.0, (1.0 - g2.b) / (1.0 - view.misc.y)), view.misc.y < 1.0); // (2.4: (1 - z) / (1 - W))
   let vg = 1.0 + r0.y * (vb - 1.0);
@@ -1972,10 +2085,11 @@ fn fs_light_decal(in: VOut) -> @location(0) vec4f {
 }
 )";
 
-// the cascades' full-screen passes (Q26b 3-4): depth to moments, then the 7-tap Gaussian across, then down
+// the cascades' full-screen passes (Q26b 3-4): depth to moments, then the set's Gaussian across, then down
 constexpr const char* kCasWgsl = R"(
 struct CU {
   moment: vec4f,
+  w: array<vec4f, 3>,
 };
 @group(0) @binding(0) var dsrc: texture_depth_2d;
 @group(0) @binding(1) var<uniform> cu: CU;
@@ -2011,11 +2125,13 @@ fn src_at(q: vec2i) -> vec2f {
   }
   return textureLoad(src, q, 0).rg;
 }
-const W = array<f32, 4>(0.196, 0.179, 0.136, 0.087);
+// the set's taps (cu.moment.w of them, weights cu.w): the centre and as many less one on each side
 fn blur(q: vec2i, step: vec2i) -> vec4f {
+  let n = i32(cu.moment.w);
   var s = vec2f(0.0);
-  for (var i = -3; i <= 3; i++) {
-    s += W[abs(i)] * src_at(q + step * i);
+  for (var i = 1 - n; i < n; i++) {
+    let a = u32(abs(i));
+    s += cu.w[a >> 2u][a & 3u] * src_at(q + step * i);
   }
   return vec4f(s, 0.0, 0.0);
 }
@@ -2040,6 +2156,12 @@ fn fs_blur_v(@builtin(position) q: vec4f) -> @location(0) vec4f {
 )";
 
 constexpr const char* kApplyWgsl = R"(
+// x^e for an x that may be 0 and an exponent from the room's own settings: WGSL's pow is exp2(e log2 x) on the GPU, so
+// 0^0 is no number and the surface draws black (a room set with an exponent of 0: every wall turned from the sun);
+// here 1, as everywhere else on that surface. tools/port/remake_shader_lint.py keeps such pows out
+fn powe(x: f32, e: f32) -> f32 {
+  return select(pow(max(x, 1e-20), e), select(1.0, 0.0, e > 0.0), x <= 0.0);
+}
 // (after room_light.cpp's uniform block: u, VsOut, vs_main, to_linear, to_display)
 struct L {
   mode: vec4f,
@@ -2061,7 +2183,7 @@ struct L {
   rot2: vec4f,
   ssr_a: vec4f,
   up: vec4f,
-  rows: array<vec4f, 256>,
+  rows: array<vec4f, 512>,
   cas: array<mat4x4f, 2>,
   cas_inv: array<mat4x4f, 2>,
   cas_split: vec4f,
@@ -2077,6 +2199,7 @@ struct L {
   coat_m: array<vec4f, 3>,
   coat_i: vec4f,
   coat_k: vec4f,
+  cas_fix: vec4f,
 };
 
 // the probe shadow (shadowLight, the probe set's): its sample at a view point (trilinear; the padded zero border
@@ -2151,7 +2274,7 @@ fn shade_f(vv: f32, lift: bool) -> vec3f {
 @group(0) @binding(13) var gi3: texture_3d<f32>;
 @group(0) @binding(14) var giy: texture_2d<f32>;
 @group(0) @binding(15) var lin: sampler;
-@group(0) @binding(16) var scube: texture_cube<f32>;
+@group(0) @binding(16) var scube: texture_cube_array<f32>; // (0 the room's, 1 to 4 its materials' own)
 @group(0) @binding(17) var mcube: texture_cube<f32>;
 @group(0) @binding(18) var trace: texture_2d<f32>;
 // the check's tap ($TTYD_REMAKE_DEFERRED_CHECK): 16 pixels on a 4 x 4 grid, 36 vec4s each (inputs and every term)
@@ -2282,8 +2405,13 @@ fn cas_one(c: i32, pv: vec3f) -> f32 {
     return 1.0;
   }
   let ndc = h.xyz / h.w;
-  let d = clamp(ndc.z + lu.cas_misc[c], 0.0, 1.0);
+  var d = clamp(ndc.z + lu.cas_misc[c], 0.0, 1.0);
   let m = cas_moments(c, ndc.xy * 0.5 + vec2f(0.5));
+  // (remake_deferred_math.h closeReceiver)
+  let near_s = lu.cas_fix.x;
+  if (near_s > 0.0 && d > m.x) {
+    d -= near_s * (1.0 - smoothstep(0.0, 1.0, (d - m.x) / (near_s * 8.0)));
+  }
   var p = 1.0;
   if (d > m.x) {
     let vv = max(m.y - m.x * m.x, 1e-4);
@@ -2294,7 +2422,13 @@ fn cas_one(c: i32, pv: vec3f) -> f32 {
   var dist = 0.0;
   let t1 = lu.cas_on.w;
   if (t1 > 0.0 && p < 1.0) {
-    let o4 = vec4f(ndc.xy, m.x, 1.0) * lu.cas_inv[c];
+    // (remake_deferred_math.h casterDepth: of a texel that mixes caster and ground, the caster's)
+    var zc = m.x;
+    if (lu.cas_fix.y > 0.0) {
+      let z = max(m.x - max(m.y - m.x * m.x, 0.0) / max(d - m.x, 1e-5), 0.0);
+      zc = mix(m.x, z, lu.cas_fix.y * smoothstep(0.0, 1.0, (1.0 - p - 0.02) / 0.1));
+    }
+    let o4 = vec4f(ndc.xy, zc, 1.0) * lu.cas_inv[c];
     dist = length(o4.xyz / o4.w - room_pos(pv));
     let t0 = lu.cas_on.z;
     p = p + clamp((dist - t0) / (t1 - t0), 0.0, 1.0) * (1.0 - p);
@@ -2341,7 +2475,7 @@ fn fog_amount(v: vec3f) -> f32 {
     }
     let s = clamp((length(rel) - u.fog_d.x) / range, 0.0, 1.0);
     let e = u.fog_d.z;
-    a = select(1.0 - pow(1.0 - s, -e), pow(max(s, 1e-6), e), e >= 0.0);
+    a = select(1.0 - pow(max(1.0 - s, 1e-6), -e), pow(max(s, 1e-6), e), e >= 0.0);
   }
   if (u.fog_h.w > 0.5 && dot(rel, u.fog_up.xyz) >= u.fog_from.w) {
     var range = u.fog_h.y - u.fog_h.x;
@@ -2448,7 +2582,7 @@ fn fs_ssao(in: VsOut) -> @location(0) vec4f {
     }
   }
   let a = clamp(1.0 - 0.1 * sum, 0.0, 1.0);
-  let ao = pow(a, 2.0 * lu.ssao.w);
+  let ao = powe(a, 2.0 * lu.ssao.w);
   if (lu.rot.w > 0.5) {
     let cell = vec2i(floor((vec2f(p) + vec2f(0.5)) / size * 4.0 - lu.chk.xy));
     let mid = vec2i(floor((vec2f(cell) + vec2f(0.5) + lu.chk.xy) * size / 4.0));
@@ -2593,7 +2727,7 @@ fn light_px(in: VsOut) -> vec4f {
   if (row_raw == 255u) {
     discard; // (a forward draw over it: the scene's light kept)
   }
-  let row = min(row_raw, 63u);
+  let row = min(row_raw, 127u);
   let r0 = lu.rows[row * 4u];
   let r1 = lu.rows[row * 4u + 1u];
   let r2 = lu.rows[row * 4u + 2u];
@@ -2608,9 +2742,13 @@ fn light_px(in: VsOut) -> vec4f {
   if (lu.sun.w > 0.5 && (lu.cas_on.x > 0.5 || lu.cas_on.y > 0.5)) {
     var off = vec3f(0.0);
     if (u.shadow_n.x > 0.5) {
-      off = n * u.shadow_n.y * clamp(1.0 - nl, 0.0, 1.0);
+      // (row 14: a paper character without a light of his own, turned round in the sets that ask it)
+      off = n * u.shadow_n.y * clamp(1.0 - nl, 0.0, 1.0) * select(1.0, u.shadow_n.z, row == 14u);
     }
     pc = cascade_p(v, off);
+    if (lu.cas_misc.w > 0.5 && (textureLoad(stn, p, 0).r & 128u) != 0u) {
+      pc = 1.0; // (the map model's own surface, 0x80, in a set whose map takes no cascade: its bake has the shadows)
+    }
   }
   let vr = 1.0 - lu.shadow.x / 100.0 * (1.0 - pc);
   // the SSAO (Q30-3): received by the paper characters' pixels only (rows 14 / 15, their stencil 0x40), one bilinear
@@ -2637,6 +2775,11 @@ fn light_px(in: VsOut) -> vec4f {
     let z = round(clamp(ww * (1.0 - max(0.0, b - 1.0)) + (1.0 - ww) * max(0.0, 1.0 - b), 0.0, 1.0) * 255.0) / 255.0;
     vbx = min((1.0 - z) / max(1.0 - ww, 1e-6), 1.0);
     vbsx = vbx;
+  } else {
+    // (day and night: the sun the room's bake holds, on floors, walls and window edges alike, gone at night)
+    let gone = 1.0 - select(0.0, lu.sl1.z, (st & 4u) != 0u); // (a surface with no bake has no sun held: as it was)
+    vbx *= gone;
+    vbsx *= gone;
   }
   let vb = 1.0 + r0.y * (vbx - 1.0);
   let ratio_m = lu.shadow.z;
@@ -2644,7 +2787,7 @@ fn light_px(in: VsOut) -> vec4f {
   let x = min(vr, g3.w);
   let v_sun = mix(min(vb, x), vb * x, ratio_m);
   let k = lu.ibl.x;
-  let q = pow(max(0.0, (k - 1.0) + (2.0 - k) * (0.5 * nl + 0.5)), lu.ibl.y);
+  let q = powe(max(0.0, (k - 1.0) + (2.0 - k) * (0.5 * nl + 0.5)), lu.ibl.y);
   let si = 1.0 + q * (x - 1.0);
   let v_ibl = mix(min(vb, si), vb * si, ratio_m);
   // the terms
@@ -2652,6 +2795,9 @@ fn light_px(in: VsOut) -> vec4f {
   let cl = max(nl, 0.0);
   let hl = 0.5 * cl + 0.5;
   let wrap = mix(cl, hl * hl, h);
+  // (the low sun where the bake holds it: warm; lu.sl1.w is 0 by day)
+  let warm = mix(vec3f(1.0), vec3f(1.3, 0.95, 0.65),
+                 select(0.0, lu.sl1.w * clamp(vbx, 0.0, 1.0), (st & 4u) != 0u));
   let sun = da * lu.sun_rgb.rgb * ((1.0 - h / 4.0) * r0.w * wrap) * shade_f(v_sun, true);
   let rn = normalize(room_dir(n));
   let gi = da * gi_saturate(gi_at(room_pos(v), rn), lu.gi_misc.x) * (lu.gi_n.w * r1.w);
@@ -2664,7 +2810,12 @@ fn light_px(in: VsOut) -> vec4f {
   let f0c = vec3f(f0) * mix(vec3f(1.0), a, metal);
   let emis = 10.0 * e * mix(da, f0c, metal);
   // (+ the lamps, room_lamps.cpp: no Vbake, boost, sun shadow or outer e24; e24 inside their diffuse)
-  let lit = sun + emis + (gi + amb + ibl) * r0.w + r2.rgb + lamps_px(v, n, da, f0c, g2, row, r0, r3);
+  var lit = (sun + emis + (gi + amb + ibl) * r0.w) * warm + r2.rgb + lamps_px(v, n, da, f0c, g2, row, r0, r3);
+  // (day and night: with the baked sun gone, no surface falls under a little moonlight, so walls and doorways can
+  // still be made out; anything brighter is left as it is. lu.sl1.z is 0 by day)
+  if ((st & 4u) != 0u) {
+    lit = max(lit, da * vec3f(0.022, 0.026, 0.042) * lu.sl1.z);
+  }
   let ao = min(w, g3.z);
   o_xw = vec2f(x, w);
   let aot = mix(vec3f(ao), vec3f(1.0), clamp(a * lu.shadow.w, vec3f(0.0), vec3f(1.0)));
@@ -2704,19 +2855,25 @@ fn light_px(in: VsOut) -> vec4f {
   let dd = n + (rr - n) * (1.0 - r2s) * (sqrt(1.0 - r2s) + r2s); // (unnormalised)
   let rdd = room_dir(dd);
   var cs = vec3f(0.0);
-  if (metal > 0.5) {
+  let own_c = i32(max(-r2.w, 0.0) + 0.5); // (the row's own mirror cube: turned and scaled as the one it stands for)
+  if (own_c > 0) {
+    let lod = min(5.0 * rough, f32(textureNumLevels(scube)) - 1.0);
+    let turn = select(lu.rot.xy, lu.rot2.xy, metal > 0.5);
+    t_cs = textureSampleLevel(scube, lin, cube_dir(rdd, turn.x, turn.y), own_c, lod).rgb;
+    cs = t_cs * select(lu.spec_mul.rgb, lu.metal_mul.rgb, metal > 0.5);
+  } else if (metal > 0.5) {
     let lod = min(5.0 * rough, f32(textureNumLevels(mcube)) - 1.0);
     t_cs = textureSampleLevel(mcube, lin, cube_dir(rdd, lu.rot2.x, lu.rot2.y), lod).rgb;
     cs = t_cs * lu.metal_mul.rgb;
   } else {
     let lod = min(5.0 * rough, f32(textureNumLevels(scube)) - 1.0);
-    t_cs = textureSampleLevel(scube, lin, cube_dir(rdd, lu.rot.x, lu.rot.y), lod).rgb;
+    t_cs = textureSampleLevel(scube, lin, cube_dir(rdd, lu.rot.x, lu.rot.y), 0, lod).rgb;
     cs = t_cs * lu.spec_mul.rgb;
   }
   var ls = cs * r3.x * mix(vec3f(1.0), a, r3.z);
   // its shadow (Q21-3): min(Vbake, 1 + qR (x - 1)), qR by D.L (D unnormalised), Vbake from t2.b through e4
   let vbs = 1.0 + r0.y * (vbsx - 1.0);
-  let qr = pow(max(0.0, (k - 1.0) + (2.0 - k) * (0.5 * dot(dd, lu.sun.xyz) + 0.5)), lu.ibl.y);
+  let qr = powe(max(0.0, (k - 1.0) + (2.0 - k) * (0.5 * dot(dd, lu.sun.xyz) + 0.5)), lu.ibl.y);
   ls *= shade_f(min(vbs, 1.0 + qr * (x - 1.0)), false);
   ls += r3.y * (vec3f(0.33 * (ls.r + ls.g + ls.b)) - ls);
   ls *= ex;
@@ -2725,7 +2882,7 @@ fn light_px(in: VsOut) -> vec4f {
   let f90s = mix(clamp(16.5 * (f0c.r + f0c.g + f0c.b), 0.0, 1.0), 1.0, metal);
   let em = f90s * (vec3f(ab.x) + f0c * (ab.y - ab.x));
   let ms = vec3f(1.0) + f0c * (1.0 / max(ab.y, 1e-3) - 1.0);
-  var spec = em * ms * ls;
+  var spec = em * ms * ls * warm;
   var wssr = 0.0;
   // (the characters' rows 14 / 15 are the after-reflection pass's: no trace, no sun lobe; design 6, Q19a-2)
   let ar = g1.w > 0.1 && g1.w < 0.9; // (Q30-4: t1's after-reflection bit)
@@ -2955,6 +3112,7 @@ const FO_SHADOW = 2u;
 const FO_SPEC = 4u;
 const FO_SSR = 8u;
 const FO_LEAF = 256u; // (a tracing-paper leaf: remake_leaf_math.h)
+const FO_NEAR = 512u; // (an object fading near the camera: the light pass's sun, bake and added colour)
 
 struct FOut2 {
   @location(0) c: vec4f,
@@ -2988,7 +3146,7 @@ fn fwd_shade(in: FVOut, mul: bool) -> vec4f {
   // (output alpha _a0.a x opacity.x)
   let al = tex.a * clamp(it.misc.w, 0.0, 1.0);
   var a = tex.rgb;
-  let row = min(u32(it.misc.y + 0.5), 63u);
+  let row = min(u32(it.misc.y + 0.5), 127u);
   let r0 = lu.rows[row * 4u];
   let r1 = lu.rows[row * 4u + 1u];
   let r3 = lu.rows[row * 4u + 3u];
@@ -2999,6 +3157,9 @@ fn fwd_shade(in: FVOut, mul: bool) -> vec4f {
   if ((f & 4194304u) != 0u) {
     a = mix(a, pe.rgb, pe.a * f32(it.flags.w >> 16u) / 65535.0);
     emx = clamp(pe.a * it.misc.x, 0.0, 10.0);
+  }
+  if ((f & 268435456u) != 0u) {
+    a = mix(a, it.nmap0.rgb, powe(clamp((it.nmap1.x - in.uv3.x) * it.nmap1.y, 0.0, 1.0), it.nmap1.z) * it.nmap0.w); // (the sea's haze)
   }
   var c = vec3f(0.0);
   // the normal: the vertex normal, or with the normal map (option 64, flag 1048576) the bent one
@@ -3021,8 +3182,8 @@ fn fwd_shade(in: FVOut, mul: bool) -> vec4f {
   var cs = vec3f(0.0);
   var tr = vec4f(0.0);
   var tg = 0.0;
-  // the probe shadow (apply_probe_shadow, option 32): r from shadowLight at the point, V_probe = min(r, 1); with the
-  // bake map (use_bakeshadow_map) V = min(g, V_probe) takes the bake's and the cascade's slots; never with apply_shadow
+  // the probe shadow (#h82ba33fe7768e333, option 32): r from shadowLight at the point, V_probe = min(r, 1); with the
+  // bake map (#h48a78f58381aabd9) V = min(g, V_probe) takes the bake's and the cascade's slots; never with #h30a65f986fbdb148
   let probe = (opts & 32u) != 0u;
   let bake_p = probe && (f & 8u) != 0u && (f & 32u) != 0u;
   var rp = 1.0;
@@ -3054,7 +3215,7 @@ fn fwd_shade(in: FVOut, mul: bool) -> vec4f {
     if ((opts & FO_SHADOW) != 0u && lu.sun.w > 0.5 && (lu.cas_on.x > 0.5 || lu.cas_on.y > 0.5)) {
       var off = vec3f(0.0);
       if (u.shadow_n.x > 0.5) {
-        off = n * u.shadow_n.y * clamp(1.0 - nl, 0.0, 1.0);
+        off = n * u.shadow_n.y * clamp(1.0 - nl, 0.0, 1.0) * select(1.0, u.shadow_n.z, row == 14u);
       }
       p = cascade_p(v, off); // (raw: no sunDarkness)
     }
@@ -3062,18 +3223,32 @@ fn fwd_shade(in: FVOut, mul: bool) -> vec4f {
     let f0 = d.r;
     let rough = clamp(1.0 - d.g, 0.0, 1.0);
     let da = select(a, a * (1.0 - f0), metal > 0.5);
-    // (Q31 1, 2: g the bake's sun (_m0 green); V_sun g, or with apply_shadow mix(min(g, p), g p, the ratio), p raw;
+    // (Q31 1, 2: g the bake's sun (_m0 green); V_sun g, or with #h30a65f986fbdb148 mix(min(g, p), g p, the ratio), p raw;
     // F = 1 + ShadowColor (V - 1) + the shadowCorrect lift (shade_f; SC white at rest, the lift 0 in most sets))
-    let g_b = select(1.0, m.g, (f & 8u) != 0u && (f & 32u) != 0u);
+    var g_b = select(1.0, m.g, (f & 8u) != 0u && (f & 32u) != 0u);
+    let nearing = (opts & FO_NEAR) != 0u;
+    if (nearing) {
+      p = 1.0 - lu.shadow.x / 100.0 * (1.0 - p); // (the room's darkness)
+      if ((f & 8u) != 0u && (f & 64u) != 0u) {
+        g_b = min(g_b + m.b, 1.0); // (the baked extra light)
+      }
+    }
     var v_sun = select(g_b, mix(min(g_b, p), g_b * p, lu.shadow.z), (opts & FO_SHADOW) != 0u);
     if (probe) {
       v_sun = select(rp, min(g_b, rp), bake_p);
+      v_sun = select(v_sun, min(v_sun, p), nearing);
     }
     // (the V_ibl / V_spec bake reading: g, or with the probe and the bake map V)
     let g_i = select(g_b, v_sun, bake_p);
     let f_sun = shade_f(v_sun, true);
     let hl = 0.5 * max(nl, 0.0) + 0.5;
-    let sun = lu.sun_rgb.rgb * a * (0.75 * hl * hl * r0.w);
+    var sun = lu.sun_rgb.rgb * a * (0.75 * hl * hl * r0.w);
+    var own = vec3f(0.0); // (the row's added colour)
+    if (nearing) {
+      // (light_px's own, so that nothing changes but its share of the picture as it starts to go)
+      sun = lu.sun_rgb.rgb * da * ((1.0 - r1.z / 4.0) * r0.w * mix(max(nl, 0.0), hl * hl, r1.z));
+      own = lu.rows[row * 4u + 2u].rgb;
+    }
     let rn = normalize(room_dir(n));
     g = gi_at(room_pos(v), rn);
     let gi = da * gi_saturate(g, lu.gi_misc.x) * (lu.gi_n.w * r1.w);
@@ -3081,7 +3256,7 @@ fn fwd_shade(in: FVOut, mul: bool) -> vec4f {
     var ibl = vec3f(0.0);
     if (lu.diff_mul.w > 0.5) {
       dif = textureSampleLevel(dcube, lin, cube_dir(rn, lu.rot.x, lu.rot.y), 0.0).rgb;
-      let q = pow(max(0.0, (lu.ibl.x - 1.0) + (2.0 - lu.ibl.x) * (0.5 * nl + 0.5)), max(lu.ibl.y, 1e-4));
+      let q = powe(max(0.0, (lu.ibl.x - 1.0) + (2.0 - lu.ibl.x) * (0.5 * nl + 0.5)), lu.ibl.y);
       let si = 1.0 + q * (v_sun - 1.0);
       let v_ibl = mix(min(g_i, si), g_i * si, lu.shadow.z);
       // (the probe shadow without the bake map: no V_ibl, the diffuse IBL unshadowed)
@@ -3093,13 +3268,13 @@ fn fwd_shade(in: FVOut, mul: bool) -> vec4f {
     let lobe = fwd_lobe(n, -normalize(v), lu.sun.xyz, f0, rough, r3.w) * max(nl, 0.0) * 3.14159265 /
                max(tex.a, 0.01);
     t_lobe_f = lobe;
-    // (the lamps with apply_dynamic_light, option 16: room_lamps.cpp)
+    // (the lamps with #h824dc8e66d72ad4a, option 16: room_lamps.cpp)
     var lf = vec3f(0.0);
     if ((opts & 16u) != 0u) {
       lf = lamps_fwd(v, n, a, f0, rough, r0.w, r3.w);
     }
     t_lamps_f = lf;
-    let lit = (sun + lu.sun_rgb.rgb * lobe) * f_sun + emis + (gi + amb + ibl) * r0.w + lf;
+    let lit = (sun + lu.sun_rgb.rgb * lobe) * f_sun + emis + (gi + amb + ibl) * r0.w + lf + own;
     let occ = select(1.0, m.r, (f & 8u) != 0u && (f & 16u) != 0u);
     let aot = mix(vec3f(occ), vec3f(1.0), clamp(a * lu.shadow.w, vec3f(0.0), vec3f(1.0)));
     c = mix(a * aot * r1.y, aot * lit, r1.x);
@@ -3114,17 +3289,23 @@ fn fwd_shade(in: FVOut, mul: bool) -> vec4f {
       let r2s = rough * rough;
       let dd = n + (rr - n) * (1.0 - r2s) * (sqrt(1.0 - r2s) + r2s);
       let rdd = room_dir(dd);
-      if (metal > 0.5) {
+      let own_c = i32(max(-lu.rows[row * 4u + 2u].w, 0.0) + 0.5); // (the light pass's)
+      if (own_c > 0) {
+        let lod = min(5.0 * rough, f32(textureNumLevels(scube)) - 1.0);
+        let turn = select(lu.rot.xy, lu.rot2.xy, metal > 0.5);
+        cs = textureSampleLevel(scube, lin, cube_dir(rdd, turn.x, turn.y), own_c, lod).rgb *
+             select(lu.spec_mul.rgb, lu.metal_mul.rgb, metal > 0.5);
+      } else if (metal > 0.5) {
         let lod = min(5.0 * rough, f32(textureNumLevels(mcube)) - 1.0);
         cs = textureSampleLevel(mcube, lin, cube_dir(rdd, lu.rot2.x, lu.rot2.y), lod).rgb * lu.metal_mul.rgb;
       } else {
         let lod = min(5.0 * rough, f32(textureNumLevels(scube)) - 1.0);
-        cs = textureSampleLevel(scube, lin, cube_dir(rdd, lu.rot.x, lu.rot.y), lod).rgb * lu.spec_mul.rgb;
+        cs = textureSampleLevel(scube, lin, cube_dir(rdd, lu.rot.x, lu.rot.y), 0, lod).rgb * lu.spec_mul.rgb;
       }
       var ls = cs * r3.x * mix(vec3f(1.0), a, r3.z);
       // (Q31 2: V_spec = min(g, 1 + qR (V_sun - 1)), qR by D.L; x 1 + ShadowColor (V_spec - 1))
-      let qr = pow(max(0.0, (lu.ibl.x - 1.0) + (2.0 - lu.ibl.x) * (0.5 * dot(dd, lu.sun.xyz) + 0.5)),
-                   max(lu.ibl.y, 1e-4));
+      let qr = powe(max(0.0, (lu.ibl.x - 1.0) + (2.0 - lu.ibl.x) * (0.5 * dot(dd, lu.sun.xyz) + 0.5)),
+                   lu.ibl.y);
       ls *= select(shade_f(min(g_i, 1.0 + qr * (v_sun - 1.0)), false), vec3f(1.0), probe && !bake_p);
       ls += r3.y * (vec3f(0.33 * (ls.r + ls.g + ls.b)) - ls);
       ls *= ex;
@@ -3277,7 +3458,7 @@ struct LightTex {
 };
 LightTex sL;
 wgpu::Texture sBlack3, sBlackCube, sZero2, sZero4;
-wgpu::TextureView sBlack3V, sBlackCubeV, sZero2V, sZero4V;
+wgpu::TextureView sBlack3V, sBlackCubeV, sBlackCubesV, sZero2V, sZero4V;
 wgpu::Sampler sLinClamp;
 unsigned sFailures = 0;
 
@@ -3411,6 +3592,8 @@ void standIns(const wgpu::Device& dev) {
                         true, "Remake diffuse cube (none)");
   const wgpu::TextureViewDescriptor cv{.dimension = wgpu::TextureViewDimension::Cube};
   sBlackCubeV = sBlackCube.CreateView(&cv);
+  const wgpu::TextureViewDescriptor cav{.dimension = wgpu::TextureViewDimension::CubeArray};
+  sBlackCubesV = sBlackCube.CreateView(&cav);
   sZero2 = lightTex(dev, q, wgpu::TextureDimension::e2D, wgpu::TextureFormat::R16Float, 1, 1, 1, 1, 2, zero8, false,
                     "Remake floor heights (none)");
   sZero2V = sZero2.CreateView();
@@ -3538,7 +3721,7 @@ void ensureShared(const wgpu::Device& dev) {
     e[15] = {.binding = 15,
              .visibility = wgpu::ShaderStage::Fragment,
              .sampler = {.type = wgpu::SamplerBindingType::Filtering}};
-    tex(16, TS::Float, VD::Cube);
+    tex(16, TS::Float, VD::CubeArray);
     tex(17, TS::Float, VD::Cube);
     tex(18, TS::Float, VD::e2D);
     e[19] = {.binding = 19,
@@ -4519,6 +4702,11 @@ void gbufTask(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEnc
     }
     ctx.queue.WriteBuffer(sDyn, 0, p->dynVerts.data(), bytes);
   }
+  if (p->fight) {
+    sDrawnPacket.reset();
+    paperFightDraw(ctx, cmd, *p, tp.seq); // (room_papercast.inc: a battle's fighters, no G-buffer)
+    return;
+  }
   aurora::gfx::DrawContext dc{};
   dc.layout = gbufLayout();
   wgpu::RenderPipeline pl[3 * kDecalKinds];
@@ -4640,6 +4828,7 @@ void gbufTask(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEnc
   }
   pass.End();
   boxDecals(ctx, cmd, *p, viewGroup); // (room_decal.inc: the decals by their boxes over the G-buffer)
+  paperDraw(ctx, cmd, *p);            // (room_papercast.inc: the paper characters' own shadows into t3's z and w)
   // the cascades (Q26b 3-4): per cascade the casters' depth, then moments, the blur across, the blur down into its
   // layer; a cascade not drawn this frame: its layer white (p 1)
   sCasDrawn = false;
@@ -4919,12 +5108,13 @@ void checkTap(const float* rec, const LightU& L) {
         float h[4];
         xform(cm, pv, h);
         const bool behind = h[3] <= 0.0f; // (off the map: the white border, p = 1)
-        const float d = behind ? 0.0f : receiverDepth(h[2] / h[3], L.casMisc[ci]);
+        const float d = behind ? 0.0f
+                               : closeReceiver(receiverDepth(h[2] / h[3], L.casMisc[ci]), c0[0], L.casFix[0]);
         float pch = behind ? 1.0f : chebyshev(d, c0[0], c0[1]);
         float dist = 0.0f;
         float pdd = pch;
         if (L.casOn[3] > 0.0f && pch < 1.0f) {
-          const V3 o = xformDiv(ci4, v3(h[0] / h[3], h[1] / h[3], c0[0]));
+          const V3 o = xformDiv(ci4, v3(h[0] / h[3], h[1] / h[3], casterDepth(c0[0], c0[1], d, pch, L.casFix[1])));
           const V3 rp = v3(L.toRoomPos[0][0] * pv.x + L.toRoomPos[0][1] * pv.y + L.toRoomPos[0][2] * pv.z +
                                L.toRoomPos[0][3],
                            L.toRoomPos[1][0] * pv.x + L.toRoomPos[1][1] * pv.y + L.toRoomPos[1][2] * pv.z +
@@ -5182,7 +5372,7 @@ void checkFwdTap(const float* rec, const LightU& L) {
                                          : v3(0.0f);
       const V3 F0c = f0c(f0, a, metal);
       const V3 emis = mix(da, F0c, metal) * emx;
-      // (the lamps with apply_dynamic_light, option 16: room_lamps.cpp)
+      // (the lamps with #h824dc8e66d72ad4a, option 16: room_lamps.cpp)
       V3 lampsF = v3(0.0f);
       if ((opts & 16u) != 0u && sCheckLamps != nullptr) {
         rlmp::CheckIn ci{};
@@ -5610,7 +5800,7 @@ void checkCoatTap(const float* rec, const LightU& L) {
   c.rotV = L.rot2[1];
   c.exposure = L.rot[2];
   std::memcpy(c.toRoom, L.toRoom, sizeof c.toRoom);
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < rdm::kRows; i++) {
     std::memcpy(c.row3[i], L.rows[i][3], sizeof c.row3[i]);
   }
   rcoat::checkTap(rec, c);
@@ -5692,6 +5882,7 @@ void coatPass(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEnc
 // ---- the character passes: the player's silhouette, the stencil shadows, the model fade ----
 #include "room_chars.inc"
 // ---- (end of the character passes) ----
+#include "room_papercast.inc" // the paper characters' real shadows
 // ---- the decals' projection: the remake's unit box per decal, the stencil tables, the AR re-run ----
 #include "room_decal.inc"
 // ---- (end of the decals' projection) ----
@@ -5710,6 +5901,7 @@ void releaseTask(const aurora::gfx::EncoderTaskContext&, const wgpu::CommandEnco
     sT = {};
     sC = {};
     sCT = {};
+    sPT = {};
     sDrawn = false;
     sMaskDrawn = false;
     sCasDrawn = false;
@@ -5746,6 +5938,10 @@ bool pipelinesWarm() {
   want(sChCache, charsLayout(), 0, kChVariants);
   want(sBoxCache, boxLayout(), 1, 7); // (the decal boxes' kinds 1 to 5 and the detail's replaces, 6)
   want(sBoxLightCache, decalLayout(), 0, 1);
+  want(sPaperCache, paperLayout(), 0, sPaperFights ? kPaperVariants : kPaperRoomVariants);
+  if (sPaperFights) {
+    want(sPaperLayCache, aurora::gfx::scene_render_target_layout(), 0, 1);
+  }
   all = rcoat::pipelinesWarm() && all;
   all = rlmp::pipelinesWarm() && all;
   return roomSsrWarm() && all;
@@ -5808,6 +6004,7 @@ bool roomDeferredApply(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::C
   sDrawn = false;
   sMaskDrawn = false;
   charsBegin(); // (room_chars.inc: last frame's silhouette fill no longer the frame's)
+  sChSceneColor = sceneColor; // (room_chars.inc: the stencil shadows' receive rule reads the scene's marks)
   if (!on() || !drawn || !hdr || !sceneDepth || !shadow || !sceneColor || !sceneNormal || sT.w != w || sT.h != h ||
       !sT.depthV ||
       sLight.size == 0) {
@@ -5840,7 +6037,7 @@ bool roomDeferredApply(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::C
     return false;
   }
   wgpu::TextureView traceV, specV, metalV;
-  roomReflViews(traceV, specV, metalV);
+  roomReflViews(ctx.device, ctx.queue, traceV, specV, metalV);
   traceV = {}; // (the trace is this path's own, below: roomSsrRun over this frame's lit colour)
   wgpu::TextureView casMaps;
   {
@@ -5850,10 +6047,10 @@ bool roomDeferredApply(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::C
   {
     std::lock_guard lock{sGpuMutex};
     if (!specV) {
-      specV = sBlackCubeV;
+      specV = sBlackCubesV;
     }
     if (!metalV) {
-      metalV = specV;
+      metalV = sBlackCubeV; // (there is a metal view whenever there is a specular one: roomReflViews)
     }
     if (!traceV) {
       traceV = sZero4V;
@@ -5984,6 +6181,7 @@ bool roomDeferredApply(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::C
   charsAfterForward(ctx, cmd, hdr, sceneDepth, drawnP, e, 27); // (room_chars.inc: the model fade 0x88)
   // (the darkness filter after the forward draws, multiplied over the frame: room_lamps.cpp)
   rlmp::darkness(ctx, cmd, hdr, group, lampF.get());
+  rlmp::hands(ctx, cmd, hdr, sceneDepth, sT.depthV, sT.v[2], lampF.get());
   sLitCount.fetch_add(1, std::memory_order_release); // (the room transition's hold: litHold)
   return true;
 }

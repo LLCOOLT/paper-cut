@@ -69,9 +69,16 @@ int portRemakeRetargetCovers(const char* file, const char* anim);
 /* the next char draws' Wardrobe colours (remake_tint.cpp): rgb[slot] 0xRRGGBB or -1 (the game's own), n slots
  * (PORT_COSMETIC_*); NULL: none. Set by remake_3d_pc.c around a pose's draws, cleared after. */
 void portRemake3dCharTint(const int* rgb, int n);
+/* after it: the next char draws are a map edit's pipe in a colour (port/map_edits.h PORT_MT_TINT_*; 0 none) */
+void portRemake3dPipeTint(int tint);
 /* the next char draws' pose (animPose id; -1 none): keys a character's cross-fade apart from others of its file.
  * Set by remake_3d_pc.c around a pose's draws, cleared after. */
 void portRemake3dCharInstance(int id);
+/* the next char draws' own clock (remake_3d_pc.c, set around a pose's draws, cleared after): the GameCube pose's
+ * frames since its animation began (AnimationPose.rawFrame, unwrapped) while that animation loops, gcLoop its loop's
+ * length; frames < 0: none. A looping remake clip plays by it, wrapped at its own length: by the GameCube's frame,
+ * which wraps at the GameCube loop's length, the clip was cut there and started again mid-cycle. */
+void portRemake3dCharClock(float frames, float gcLoop);
 /* the next char draws' role for the remake look's deferred character passes (remake_3d_deferred.inc): 1 the field
  * player, 2 his partner, 0 anyone else; stop: the field player is in an event (his silhouette hidden). Set by
  * remake_3d_pc.c around a pose's draws, cleared after. */
@@ -158,7 +165,7 @@ float portRemake3dBgGain(void);
 void portRemake3dRoomLate(float (*view)[4]);
 // the map's blend colours multiplied (white: none), applied to the next room draws
 void portRemake3dRoomTint(const unsigned char* rgba);
-/* 1: a remake room or battle stage is drawn and its render_params set was read (the set decides the fog) */
+/* 1: a remake room or battle stage is drawn and its #hca8492089021e80c set was read (the set decides the fog) */
 int portRemake3dHasSet(void);
 /* debug ($TTYD_REMAKE_FEETLOG), in GameCube units on the remake room's drawn mesh: the surface straight above or
  * below (x, z) nearest height y within `range` (1: found; floorY, its material's name), and the first surface on the

@@ -70,7 +70,12 @@ int portRemakeMsbtTextEx(const PortRemakeMsbt* m, int index, int mode, PortRemak
 /* Text index i's ATR1 record (its size into *size); NULL if the file has none */
 const unsigned char* portRemakeMsbtAttr(const PortRemakeMsbt* m, int index, size_t* size);
 
-/* The folder name lang reads ("EU_German"; the player's name): NULL when the folder has none of its folders */
+/* The project file beside the texts (msg/<language>/msg.msbp, from memory: "MsgPrjBn"): the attribute named attr, one
+ * that picks from a list: where it stands in a text's ATR1 record into *at, and its list's names into names (each at
+ * most each - 1 bytes). How many, 0 when there's no such attribute */
+int portRemakeMsbpList(const void* data, size_t size, const char* attr, int* at, char* names, size_t each, int max);
+
+/* The folder name lang reads ("#h4c1a00c64ed234fa"; the player's name): NULL when the folder has none of its folders */
 const char* portRemakeTextLangFolder(int lang);
 /* The remake's files, by name without extension (46): the list this searches; count into *count. Some are keys:
  * rtNameOf each (port/remake_names.h) */

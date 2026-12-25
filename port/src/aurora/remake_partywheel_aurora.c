@@ -20,6 +20,8 @@
 
 #define L_RING "ui/cmn/#he9169a606135390e.bfres.zst"
 #define L_ICON "ui/cmn/#haca2b18a983cd582.bfres.zst"
+/* (the choosing effect's material) */
+#define M_EFFECT "#heedd3c6c8ee9084b"
 
 /* ---- the set's pictures (kUiOwn rows), each asked of the set at the size given (whole 4 x 4 blocks, at most the
  * made picture's size) ---- */
@@ -38,7 +40,7 @@ typedef struct {
    from the Super Paper Mario disc, one picture for both, the one pointed at growing over its glow) */
 #define GEN_SIZE 128
 enum {
-    P_FACE1 = 2,
+    P_FACE1 = 3,
     P_SMILE1 = P_FACE1 + 13,
     P_PM64 = P_SMILE1 + 13,                     /* 2 a partner: as shown, glad */
     P_PIXL = P_PM64 + 2 * (PM64_PARTNER_COUNT - 1), /* 1 a Pixl */
@@ -47,6 +49,7 @@ enum {
 static WheelPic sPic[P_COUNT] = {
     [PORT_RMPW_RING] = {"pw_ring", 420, 320},
     [PORT_RMPW_GLOW] = {"pw_glow", 168, 168},
+    [PORT_RMPW_DECIDE] = {"pw_decide", 120, 120},
     [P_FACE1] = {"pw_chara1", 188, 188},
     [P_FACE1 + 1] = {"pw_chara2", 188, 188},
     [P_FACE1 + 2] = {"pw_chara3", 188, 188},
@@ -160,12 +163,31 @@ static int picReady(int i) {
     return pw->state == 1;
 }
 
+static float clamp01(float v) {
+    return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+}
+
 /* the picture times alpha, on the 2D camera, no depth, w x h centred on (cx, cy) */
 static void picDraw(int i, float cx, float cy, float w, float h, float alpha) {
     const u8 a = (u8)(alpha <= 0.0f ? 0 : alpha >= 1.0f ? 255 : (int)(alpha * 255.0f));
     const f32 x0 = cx - w * 0.5f, x1 = cx + w * 0.5f, y0 = cy - h * 0.5f, y1 = cy + h * 0.5f;
+    if (i == PORT_RMPW_BLACK) {
+        portUiDim(a);
+        return;
+    }
+    GXColor colour = {0xFF, 0xFF, 0xFF, 0xFF};
     if (a == 0 || !picReady(i)) {
         return;
+    }
+    colour.a = a;
+    if (i == PORT_RMPW_DECIDE) {
+        /* (a plain picture the layout's material colours) */
+        float rgb[3];
+        if (portRemakeLayoutParam(portRemakeLayout(L_ICON), M_EFFECT, "diffuse", rgb, 3) >= 3) {
+            colour.r = (u8)(clamp01(rgb[0]) * 255.0f + 0.5f);
+            colour.g = (u8)(clamp01(rgb[1]) * 255.0f + 0.5f);
+            colour.b = (u8)(clamp01(rgb[2]) * 255.0f + 0.5f);
+        }
     }
     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     GXSetZCompLoc(GX_TRUE);
@@ -178,10 +200,10 @@ static void picDraw(int i, float cx, float cy, float w, float h, float alpha) {
     GXLoadTexObj(&sPic[i].obj, GX_TEXMAP0);
     GXSetNumTevStages(1);
     GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevKColor(GX_KCOLOR0, (GXColor){0xFF, 0xFF, 0xFF, a});
+    GXSetTevKColor(GX_KCOLOR0, colour);
     GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K0);
     GXSetTevKAlphaSel(GX_TEVSTAGE0, GX_TEV_KASEL_K0_A);
-    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_TEXC, GX_CC_KONST, GX_CC_ZERO);
     GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_TEXA, GX_CA_KONST, GX_CA_ZERO);
     GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
@@ -221,9 +243,10 @@ int portRemakePartyWheelOn(void) {
         portRemakeLayout(L_RING) == NULL || portRemakeLayout(L_ICON) == NULL) {
         return 0;
     }
+    /* (the choosing effect not asked for: a set made before it had the picture still draws the ring) */
     /* the ring, the glow and the seven partners' faces (Yoshi's other colours, when worn, are asked as drawn) */
     for (i = 0; i < P_SMILE1 + 7; i++) {
-        if ((i < P_FACE1 + 7 || i >= P_SMILE1) && !picReady(i)) {
+        if (i != PORT_RMPW_DECIDE && (i < P_FACE1 + 7 || i >= P_SMILE1) && !picReady(i)) {
             return 0;
         }
     }
@@ -280,6 +303,10 @@ float portRemakePartyWheelOpen(float frame) {
     }
     portRemakeLayoutAnim(l, "#hdfb5d1bfba5032d0", "Ring", 1, frame < 0.0f ? 0.0f : frame, &sy);
     return sy < 0.0f ? 0.0f : sy > 1.0f ? 1.0f : sy;
+}
+
+int portRemakePartyWheelEffect(float frame, float* size, float* y, float* alpha) {
+    return picReady(PORT_RMPW_DECIDE) && portRemakePartyWheelEffectAt(frame, size, y, alpha);
 }
 
 int portRemakePartyWheelFace(int id, int smile) {

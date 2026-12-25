@@ -57,7 +57,16 @@ namespace rtex {
 // 60: the title's credit line (title_dev1/2: the remake's credit words, a line each) and its whole logo
 //     (title_logo*: kUiOwn)
 // 61: the partner wheel in the remake's partner ring (pw_*: ui/cmn's ring and faces)
-constexpr int kUiTableVersion = 61;
+// 62: the table's names as keys (remake_names.h)
+// 63: the title's logo and Press Start, the file select's prompt window and copy arrows (ui/demo) again: 62 left them out
+// 64: the partner ring's choosing effect (pw_decide); no other picture changed
+constexpr int kUiTableVersion = 64;
+// The oldest version whose set this build still draws until its own is made (an update: features/remake_set_old.h).
+// 61 is 0.7.0's and 0.7.1 playtest 1's, 62 playtest 2's: the same pieces by the same names as 63's. 62 moved the two
+// finger cursors onto what they point at (61's point a little beside it), 63 and 64 changed no picture (a 62 made between
+// lacks the title's logo and the file select's pieces: the game's are drawn; one before 64 lacks the ring's effect). Raise this when a piece's size, cut
+// or meaning changes, so an older set is never drawn wrongly.
+constexpr int kUiTableOldest = 61;
 // the Journal's world map's pictures (remake_worldmap.inc, made after the table's rows): "wm_" and the row's id
 constexpr const char* kUiWorldMapPrefix = "wm_";
 // a file of the remake's the table uses, to tell whether a folder has the remake's UI (relative to the RomFS root)
@@ -256,6 +265,7 @@ struct UiWord {
 const UiWord* uiWords(int& count);
 
 struct UiSetResult {
+  int kept = 0; // of made: the pieces a run that was cut off had made already
   int made = 0, missing = 0, notOnDisc = 0, failed = 0;
   std::string error;
 };
@@ -263,9 +273,9 @@ struct UiSetResult {
 using UiReader = std::function<bool(const std::string& path, std::vector<uint8_t>& out)>;
 // Makes the set into dir: <key>.dds (BC7 with mips) or .png per piece, and manifest.txt ("<key> done <tex>",
 // "<key> missing <tex>", "<key> fail <tex>"). Pieces the table doesn't name stay the game's own.
-// progress(done, total) after each row; false stops.
+// progress(done, total) after each row; false stops. resume: the pieces dir's manifest has as done are kept.
 UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::string& dir, bool dds,
-                      const std::function<bool(int, int)>& progress = {});
+                      const std::function<bool(int, int)>& progress = {}, bool resume = false);
 
 // the recipes (for the test tool too): out has the game pieces' sizes times scale
 // a balloon layer from the remake's whole picture: game = the four game pieces, out = the four made

@@ -11,6 +11,7 @@
  * Story steps are the remake's EventFlg names (data/event/EventFlg.elf); their GameCube sequence (GSW 0) is
  * index + (index >= 186 ? 1 : 0) (GC 186 has no remake step).
  * Game thread or one worker, not both at once. */
+#include <stddef.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -51,6 +52,9 @@ void rtScriptSetup(const char* remakeRoot, const char* userDir);
  * -1 when the remake's files can't be read (no remake folder, no Zstandard in this build). Read into statements on
  * the first ask, then kept; the pointers stay valid until rtScriptSetup/rtScriptReset */
 int rtScriptRoom(const char* room, const RtStmt** out);
+/* a text the room's scripts give a name to ("some_name" in an argument, declared in one of the room's modules with a
+ * quoted text): 1 and it in out, 0 none. Reads the room's modules again, for a room load */
+int rtScriptRoomText(const char* room, const char* name, char* out, size_t n);
 /* every room at once: from <userDir>/remake_script_rooms.tsv when it was made from the same files (their sizes),
  * else read into statements, then cached. The number of rows; -1 as above */
 int rtScriptLoadAll(void);
@@ -93,6 +97,21 @@ int rtScriptGlobalNames(const RtScript* s, const char* prefix, const char** name
 /* the globals of one script type the module declares, in declaration order (type as rtScriptFuncGlobals); names stay
  * valid with the module. The count (at most max are written) */
 int rtScriptDeclGlobals(const RtScript* s, const char* type, const char** names, int max);
+/* What one of a module's globals starts as, read from its start-up code: a number, a text, or a list's numbers and texts
+ * in the order they stand there (a list of records gives each record's one after the other). rel as rtScriptLoad's, key
+ * the global's name as a key ("#h..." of the name or of "ns::name"). asFloat 1: its numbers are floats, 0: whole ones;
+ * every number must be from lo to hi. The count, all of them in out; 0, and nothing to use, when there is no linked copy,
+ * no such global, more than max values, a number out of range, a text too long, or a start that isn't plain values
+ * (worked out, another global's, asked of a function): one log line says which. Needs no rtScriptSetup and reads the file
+ * each time: ask once for each linked folder and keep the answer. Any thread (from its own rtRemakeSetRoot folder) */
+typedef struct RtScriptStart {
+    int isText;
+    int i;         /* a whole number (asFloat 0) */
+    float f;       /* a number, asFloat 0 or 1 */
+    char text[64]; /* "" for a number */
+} RtScriptStart;
+int rtScriptGlobalStart(const char* rel, const char* key, int asFloat, double lo, double hi, RtScriptStart* out,
+                        int max);
 /* every statement of a function (calls with side effects, stores) with its guard, in code order; target/entry are
  * "" (no walk), action = the called function's qualified name; args include a method's object first. The count;
  * valid until the module is freed */

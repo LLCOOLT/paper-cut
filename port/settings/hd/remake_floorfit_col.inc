@@ -30,7 +30,20 @@ const BoneMove kFloorFitCol[] = {
     {"gor_01", "#h3546409b4a009dd7", -1.9f},
     // gor_03: the road 5.0 under (24% -> 8%)
     {"gor_03", "Road", 5.0f},
+    // (its puddles and paint lie 1.2 over it: buried by the row above without theirs, tools/port/remake_buried.py)
+    {"gor_03", "#h4d2956cfea3e8efb", 5.0f},
+    {"gor_03", "#h4d2957cfea3e90ae", 5.0f},
+    {"gor_03", "#h4d2958cfea3e9261", 5.0f},
+    {"gor_03", "#hc3c249c62dc341b3", 5.0f},
+    {"gor_03", "#hc3c256c62dc357ca", 5.0f},
+    {"gor_03", "#hc3c257c62dc3597d", 5.0f},
     {"gor_04", "#h148a9a680f737c0f", -1.4f},
+    // (the paint and the gutter on the ground kFloorFit lifts 3.9: they lie 0.5 to 1.4 over it)
+    {"gor_04", "#hc3c24fc62dc34be5", 3.9f},
+    {"gor_04", "#hc3c24cc62dc346cc", 3.9f},
+    {"gor_04", "#h9bc7813a210fbe83", 3.9f},
+    {"gor_04", "#h9bc7803a210fbcd0", 3.9f},
+    {"gor_04", "#ha3000bba3d5b7c22", 3.9f},
     // jon_03/04/05: the floor's top 5.0 over (9% -> 1%)
     {"jon_03", "Top", -5.0f},
     {"jon_04", "Top", -5.0f},

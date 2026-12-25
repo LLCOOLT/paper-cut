@@ -7,6 +7,7 @@
 #include "port/prompt_check.h"
 #include "port/rules.h"
 #include "port/settings.h"
+#include "port/statesync.h"
 #include "driver/npcdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
@@ -72,15 +73,18 @@ static int setting(const char* key) {
     return v != NULL ? *v : 0;
 }
 
-/* --- Shorter enemy notice range --- */
+/* --- Enemies must see you: with a 0.7.0 friend, its rule (notice_pc.c has 0.7.1's) --- */
 
 /* the search range a third shorter: the distance counts as this much more */
 #define NOTICE_RANGE 0.65f
 
 float portNoticeDistScale(void) {
     const int on = setting("remake_notice_range");
-    portRuleTrace("remake_notice_range", on, "an enemy's sight to Mario measured x%.2f", on ? 1.0f / NOTICE_RANGE : 1.0f);
-    return on ? 1.0f / NOTICE_RANGE : 1.0f;
+    const int old = on && !portStateSyncRules071();
+    if (!on || old) {
+        portRuleTrace("remake_notice_range", on, "an enemy's sight to Mario measured x%.2f", old ? 1.0f / NOTICE_RANGE : 1.0f);
+    }
+    return old ? 1.0f / NOTICE_RANGE : 1.0f;
 }
 
 /* --- Field projectiles hurt --- */
@@ -611,17 +615,63 @@ static struct {
     int t;
 } sStance;
 
+static int stanceUnitLive(const BattleWork* wp, const BattleUnit* unit) {
+    int i;
+    for (i = 0; wp != NULL && unit != NULL && i < BATTLE_UNIT_MAX; i++) {
+        if (wp->units[i] == unit) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Whether Mario stands where a guard of his is seen and judged: not sunk in Vivian's Veil, under Koops' shell,
+ * hidden or see-through (a move or a stage event's), not asleep, stopped or frozen; and in one of his own
+ * standing poses, so a pose a move or a stage event gave him (the Veil's, a hide's, a scene's) is never
+ * replaced, and never put back over the pose he comes back out in. */
+static int stanceAllowed(BattleUnit* unit, BattleUnitPart* part) {
+    static const s32 kStand[] = {BTL_POSE_NORMAL, BTL_POSE_STAY, BTL_POSE_DEFEND, BTL_POSE_DANGER,
+                                 BTL_POSE_PERIL, BTL_POSE_STAY_DEFAULT};
+    const char* name;
+    int i;
+    if ((unit->attributeFlags & (UNIT_ATTR_VEILED | UNIT_ATTR_SHELL_SHIELDED | UNIT_ATTR_HIDDEN | UNIT_ATTR_INTANGIBLE)) ||
+        (part->attributes & PART_ATTR_HIDDEN) || (part->animFlags & PART_ANIM_NO_DISP) || !BtlUnit_CanGuardStatus(unit)) {
+        return 0;
+    }
+    if (sStance.t > 0 && sStance.unit == unit && strcmp(part->poseName, sStance.pose) == 0) {
+        return 1; /* a press again while the stance shows */
+    }
+    for (i = 0; i < (int)(sizeof(kStand) / sizeof(kStand[0])); i++) {
+        name = BtlUnit_GetPoseNameFromType(part, kStand[i]);
+        if (name != NULL && strcmp(part->poseName, name) == 0) {
+            return 1;
+        }
+    }
+    /* (a status's own stand: dizzy, tiny, poisoned...) */
+    for (i = 0; i < BTL_POSE_NORMAL; i++) {
+        if (BtlUnit_CheckStatus(unit, (StatusEffectType)i)) {
+            name = BtlUnit_GetPoseNameFromType(part, i);
+            if (name != NULL && strcmp(part->poseName, name) == 0) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 void portGuardStanceUpdate(BattleWork* wp) {
     BattleUnit* unit;
     BattleUnitPart* part;
     u32 trg;
-    if (sStance.t > 0 && --sStance.t == 0) {
-        /* back to the pose it had, unless something else changed it meanwhile (a hit) */
-        part = sStance.unit != NULL ? BtlUnit_GetPartsPtr(sStance.unit, BtlUnit_GetBodyPartsId(sStance.unit)) : NULL;
+    if (sStance.t > 0 && (--sStance.t == 0 || !stanceUnitLive(wp, sStance.unit))) {
+        /* back to the pose it had, unless something else changed it meanwhile (a hit, a hide) */
+        part = stanceUnitLive(wp, sStance.unit) ? BtlUnit_GetPartsPtr(sStance.unit, BtlUnit_GetBodyPartsId(sStance.unit))
+                                                : NULL;
         if (part != NULL && strcmp(part->poseName, sStance.pose) == 0) {
             strcpy(part->poseName, sStance.saved);
             part->animFlags = sStance.savedFlags | PART_ANIM_CHANGE;
         }
+        sStance.t = 0;
         sStance.unit = NULL;
     }
     if (wp == NULL) {
@@ -631,18 +681,24 @@ void portGuardStanceUpdate(BattleWork* wp) {
     if (!(trg & (PAD_BUTTON_A | PAD_BUTTON_B))) {
         return;
     }
-    /* only while an enemy's attack on Mario is coming (not a menu's A) */
+    /* only while an enemy's attack on Mario is coming (not a menu's A, nor after an attack that never reached him) */
     unit = (BattleUnit*)portAcCueDefender();
     if (unit == NULL || unit != BattleGetMarioPtr(wp) || unit->currentHp <= 0) {
+        return;
+    }
+    part = BtlUnit_GetPartsPtr(unit, BtlUnit_GetBodyPartsId(unit));
+    if (part == NULL) {
+        return;
+    }
+    if (!stanceAllowed(unit, part)) {
+        portRuleTrace("remake_guard_stance", setting("remake_guard_stance"),
+                      "%s pressed at an attack: no stance (Mario hidden or posed by a move, pose %s)",
+                      (trg & PAD_BUTTON_B) ? "B" : "A", part->poseName);
         return;
     }
     portRuleTrace("remake_guard_stance", setting("remake_guard_stance"), "%s pressed at an attack: %s",
                   (trg & PAD_BUTTON_B) ? "B" : "A", setting("remake_guard_stance") ? "a stance shown" : "no stance");
     if (!setting("remake_guard_stance")) {
-        return;
-    }
-    part = BtlUnit_GetPartsPtr(unit, BtlUnit_GetBodyPartsId(unit));
-    if (part == NULL) {
         return;
     }
     if (sStance.t == 0) {

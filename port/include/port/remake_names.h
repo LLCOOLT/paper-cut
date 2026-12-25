@@ -44,6 +44,10 @@ int rtNamesLoad(const char* userDir);
 int rtNamesReady(void);
 /* 1 while a scan for them runs (rtNamesBuildAsync's thread, or rtNamesBuild): a caller that needs them waits */
 int rtNamesBusy(void);
+/* the linked folder was picked or looked at again: names made while it lacked files are made again */
+void rtNamesFolderChanged(void);
+/* the files of the linked folder the last scan for names listed but couldn't open, read or unpack (0: none, or no scan) */
+int rtNamesUnread(void);
 /* how many keys the tables hold, and how many of them the player's files answered */
 void rtNamesCount(int* keys, int* found);
 

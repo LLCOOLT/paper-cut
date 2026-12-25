@@ -13,6 +13,7 @@
  * A word that reads as a reasonable float (1e-4 < |f| < 1e7) is one, any other an int; values are kept to six
  * significant digits. */
 #include "remake_sound_tables.h"
+#include "remake_sound_play.h"
 #include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 
 #include "port/file_pc.h" /* (portCloseWritten) */
@@ -21,6 +22,7 @@
 #include "port/remake_elf.h"
 #include "port/remake_music.h"
 #include "port/remake_names.h"
+#include "port/remake_text.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -37,15 +39,18 @@
 #include <strings.h>
 #endif
 
-#define CACHE_VERSION 10 /* (8: presets by name only, no sends; 9: never cached without the music's stems;
+#define CACHE_VERSION 14 /* (14: every named value; the voices, sequences, groups, events and zones in VOICES_NAME. 13: the voices' filters. 12: the voices' pitch. 11: the presets' effects and parameters, the sounds' sends, the music's environment flags; (8: presets by name only, no sends; 9: never cached without the music's stems;
                              10: Fahr Outpost's pair the right way round (A given B). 0.6.0
                             wrote tables before the remake's names were made: rooms and presets, but the music's
                             voice file (named by a key) unread, so no stems; 0.7.0 read that cache back and
                             Rogueport's street played its lead line alone, "instruments missing") */
 #define CACHE_NAME "remake_sound_tables.txt"
+#define VOICES_NAME "remake_sound_voices.bin" /* (remake_sound_play.h's tables, beside it) */
 
 typedef struct Preset {
     char* name;
+    int fxCount;
+    RvFx fx[RV_PRESET_FX];
 } Preset;
 
 typedef struct Room {
@@ -100,6 +105,12 @@ static float six(double v) {
     char b[32];
     snprintf(b, sizeof(b), "%g", v);
     return (float)strtod(b, NULL);
+}
+
+static uint32_t wordInt(const uint8_t* p) {
+    uint32_t v;
+    memcpy(&v, p, 4);
+    return v;
 }
 
 /* a word as the tables read it: 0, a float when it reads as a reasonable one, else an int */
@@ -179,6 +190,7 @@ static int addPreset(const char* name) {
         return -1;
     }
     sPresets = next;
+    memset(&sPresets[sPresetCount], 0, sizeof(Preset));
     sPresets[sPresetCount].name = dupStr(name);
     return sPresetCount++;
 }
@@ -186,8 +198,19 @@ static int addPreset(const char* name) {
 /* the sound's named values the port asks for (rsDefine): data_sndSystem.elf's snd::data::s_defineData, 16-byte
    rows {char* name, f32 value, u32}. the first two: how long (ms) a battle's command menu is up
    before its music turns to its Think layer; the third: that turn's crossfade (ms) */
-static const char* const kDefines[] = {"#he1700617f139338a", "#h9c39c3aa899afbce",
-                                       "#h8073edfb4c468fd3"};
+static const char* const kDefines[] = {"#he1700617f139338a", "#h9c39c3aa899afbce", "#h8073edfb4c468fd3",
+                                       /* the environment silences (remake_snd_env_pc.c): the talk's music, ambience
+                                          and sound volumes and its fade; the house's three and its fade; the pause
+                                          menu's music volume and its way back's fade */
+                                       "#h510e75617043b8b7", "#h58127d6173c59cd5", "#h9160fcb1f3b45a33",
+                                       "#hc6e453d1d36ee6b6", "#h29d0ca6e4f7543ad",
+                                       "#h0fb99a6e40a6ee67", "#h0e993cfcb8c81201", "#hdad43bb16d6c7d58",
+                                       "#h4060a6cdf61c648a", "#hacf97828ee3fd318",
+                                       /* the cinema's three volumes and its fade */
+                                       "#h4168f7d38f45e79e", "#h38bef7d38a5d06f4", "#had6dc03d1a0de1a8",
+                                       "#h81e8c75f30bd6cd7",
+                                       /* the roll mode's fades in and out (its music volume) */
+                                       "#hf780f53dfdc93f8e", "#h49d86e5634ad5a4f"};
 #define DEFINES ((int)(sizeof(kDefines) / sizeof(kDefines[0])))
 static float sDefine[DEFINES];
 static int sDefineHave[DEFINES];
@@ -202,16 +225,73 @@ static int defineIndex(const char* name) {
     return -1;
 }
 
+/* (every named value, for the rest: rsDefineKey) */
+typedef struct Define {
+    char* name;
+    float value;
+} Define;
+static Define* sAllDefines;
+static int sAllDefineCount, sAllDefineCap;
+
+static void addDefine(const char* name, float value) {
+    Define* next = (Define*)grow(sAllDefines, &sAllDefineCap, sAllDefineCount + 1, sizeof(Define));
+    if (next != NULL) {
+        sAllDefines = next;
+        sAllDefines[sAllDefineCount].name = dupStr(name);
+        sAllDefines[sAllDefineCount++].value = value;
+    }
+}
+
 static void readDefines(const RtElf* e) {
     const RtSym* t = rtElfSym(e, "#hbb83ba18fec2953b");
     uint64_t o;
     for (o = t != NULL ? t->value : 0; t != NULL && o + 16 <= t->value + t->size; o += 16) {
         const int i = defineIndex(strTarget(e, t->sec, o));
         const uint8_t* v = at(e, t->sec, o + 8, 4);
+        const char* name = strTarget(e, t->sec, o);
         if (i >= 0 && v != NULL) {
             sDefine[i] = wordValue(v);
             sDefineHave[i] = 1;
+        } else if (v != NULL && name[0] != '\0' && ascii(name) && strlen(name) < 200) {
+            addDefine(name, wordValue(v));
         }
+    }
+}
+
+/* a preset's effect list (the row's +0x08 list of 0x28-byte entries, +0x10 its count): each entry's aux bus (+0x04),
+   gain (+0x08) and rate (+0x0c), kind (+0x18) and parameter block (the pointer at +0x20) */
+static void readPresetFx(const RtElf* e, const RtSym* t, uint64_t row, Preset* p) {
+    uint64_t into = 0;
+    const RtSym v = sectionView(t->sec);
+    const RtSym* list = rtElfPtr(e, &v, row + 8, &into);
+    const uint8_t* cnt = at(e, t->sec, row + 16, 4);
+    int k, n = cnt != NULL ? (int)rd32(cnt) : 0;
+    for (k = 0; list != NULL && k < n && p->fxCount < RV_PRESET_FX; k++) {
+        const uint64_t off = into + (uint64_t)k * 0x28;
+        const uint8_t* en = rtElfData(e, list, off, 0x28);
+        uint64_t pin = 0, avail;
+        const RtSym* par;
+        RvFx* fx = &p->fx[p->fxCount];
+        float gain, rate;
+        if (en == NULL) {
+            break;
+        }
+        memset(fx, 0, sizeof(*fx));
+        fx->aux = (int)rd32(en + 4);
+        memcpy(&gain, en + 8, 4);
+        memcpy(&rate, en + 12, 4);
+        fx->level = gain * rate;
+        fx->type = (int)rd32(en + 0x18);
+        par = rtElfPtr(e, list, off + 0x20, &pin);
+        if (par != NULL && pin < par->size) {
+            const uint8_t* pd;
+            avail = par->size - pin;
+            avail = avail > sizeof(fx->word) ? sizeof(fx->word) : avail;
+            if ((pd = rtElfData(e, par, pin, avail)) != NULL) {
+                memcpy(fx->word, pd, (size_t)avail);
+            }
+        }
+        p->fxCount++;
     }
 }
 
@@ -227,12 +307,14 @@ static int readEffects(void) {
         const char* name = strTarget(e, t->sec, o);
         const RtSym* es = symTarget(e, t->sec, o + 8);
         /* (a preset with nothing in its list is no effect at all: its rooms stay dry) */
+        int p;
         if (es == NULL || es->size == 0 || name[0] == '\0' || !ascii(name) || rvDataPresetNamed(name) >= 0) {
             continue;
         }
-        if (addPreset(name) < 0) {
+        if ((p = addPreset(name)) < 0) {
             break;
         }
+        readPresetFx(e, t, o, &sPresets[p]);
     }
     readDefines(e);
     rtElfFree(e);
@@ -241,7 +323,22 @@ static int readEffects(void) {
 
 float rsDefine(const char* name, float fallback) {
     const int i = defineIndex(name);
-    return i >= 0 && sDefineHave[i] ? sDefine[i] : fallback;
+    return i < 0 ? rsDefineKey(name, fallback) : sDefineHave[i] ? sDefine[i] : fallback;
+}
+
+float rsDefineKey(const char* key, float fallback) {
+    int i;
+    for (i = 0; key != NULL && i < DEFINES; i++) {
+        if (strcmp(kDefines[i], key) == 0) {
+            return sDefineHave[i] && __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == 1 ? sDefine[i] : fallback;
+        }
+    }
+    for (i = 0; key != NULL && __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == 1 && i < sAllDefineCount; i++) {
+        if (rtNameEq(key, sAllDefines[i].name)) {
+            return sAllDefines[i].value;
+        }
+    }
+    return fallback;
 }
 
 int rvDataPresetNamed(const char* name) {
@@ -359,6 +456,499 @@ static void settleAliases(void) {
     sAliasCount = j;
 }
 
+/* each sound's own sends to the room effect's two aux buses (the voices that play it: +0x13c aux A, +0x140 aux B).
+   A voice that leaves a bus to its slot (the remake's -10000) or voices that disagree leave that bus unsettled (-1):
+   remake_reverb_pc.c keeps its own share for it */
+typedef struct SoundSend {
+    char* sound;
+    float a, b;
+} SoundSend;
+
+static SoundSend* sVoiceAux; /* (sorted by sound once read) */
+static int sVoiceAuxCount, sVoiceAuxCap;
+
+static void addSend(const char* sound, float a, float b) {
+    if (sound[0] == '\0' || !ascii(sound) || strlen(sound) > 200) {
+        return;
+    }
+    sVoiceAux = (SoundSend*)grow(sVoiceAux, &sVoiceAuxCap, sVoiceAuxCount + 1, sizeof(SoundSend));
+    if (sVoiceAux == NULL) {
+        sVoiceAuxCount = sVoiceAuxCap = 0;
+        return;
+    }
+    sVoiceAux[sVoiceAuxCount].sound = dupStr(sound);
+    sVoiceAux[sVoiceAuxCount].a = a;
+    sVoiceAux[sVoiceAuxCount].b = b;
+    sVoiceAuxCount++;
+}
+
+/* a voice row's send: its value, or -1 when it leaves it to its slot (any negative: the remake's -10000) */
+static float sendOf(const uint8_t* p) {
+    float f;
+    memcpy(&f, p, 4);
+    return f >= 0.f && f <= 4.f ? six(f) : -1.f;
+}
+
+static int voiceAuxCmp(const void* a, const void* b) {
+    return strcmp(((const SoundSend*)a)->sound, ((const SoundSend*)b)->sound);
+}
+
+/* sorted, one per sound: a bus the voices disagree on is unsettled */
+static void voiceAuxSettle(void) {
+    int i, j;
+    qsort(sVoiceAux, (size_t)sVoiceAuxCount, sizeof(SoundSend), voiceAuxCmp);
+    for (i = 0, j = 0; i < sVoiceAuxCount; i++) {
+        if (j > 0 && strcmp(sVoiceAux[j - 1].sound, sVoiceAux[i].sound) == 0) {
+            if (sVoiceAux[j - 1].a != sVoiceAux[i].a) {
+                sVoiceAux[j - 1].a = -1.f;
+            }
+            if (sVoiceAux[j - 1].b != sVoiceAux[i].b) {
+                sVoiceAux[j - 1].b = -1.f;
+            }
+            free(sVoiceAux[i].sound);
+            continue;
+        }
+        sVoiceAux[j++] = sVoiceAux[i];
+    }
+    sVoiceAuxCount = j;
+}
+
+void rsSoundSends(const char* sound, float* sendA, float* sendB) {
+    SoundSend key;
+    const SoundSend* r;
+    *sendA = *sendB = -1.f;
+    if (sound == NULL || __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return;
+    }
+    key.sound = (char*)sound;
+    r = (const SoundSend*)bsearch(&key, sVoiceAux, (size_t)sVoiceAuxCount, sizeof(SoundSend), voiceAuxCmp);
+    if (r != NULL) {
+        *sendA = r->a;
+        *sendB = r->b;
+    }
+}
+
+/* each voice's pitch in octaves (its own, +0xa4; a random part between two bounds drawn each time it plays, +0xdc
+   and +0xe0), with its sequence's added when it plays in one. A name can be a voice of its own, a sequence (then what
+   its first member plays at, the one whose sound rsVoiceSound gives) or only a member of sequences: the first of
+   these it is counts. Its filters likewise: the low-pass amount (+0x12c, a sequence's added), and one of two others by
+   the type at +0x130 (2 a high-pass, 3 a wide band-pass), their amount at +0x134 (a sequence's added, its
+   type over the member's). What its rows of that kind disagree on, or leave to their slot (the remake's -10000), is 0 */
+typedef struct VoicePitch {
+    char* name;
+    int rank; /* 0 its own, 1 a sequence, 2 a member */
+    float v[6]; /* base, low, high; low-pass, high-pass, band-pass */
+    int split;  /* (while settling) a bit per value its rows disagree on */
+} VoicePitch;
+
+static VoicePitch* sPitch; /* (sorted by name once read) */
+static int sPitchCount, sPitchCap;
+
+static float octaves(const uint8_t* p) {
+    float f = 0.f;
+    if (p != NULL) {
+        memcpy(&f, p, 4);
+    }
+    return f > -8.f && f < 8.f ? six(f) : 0.f;
+}
+
+static void addPitch(const char* name, int rank, const float v[6]) {
+    VoicePitch* p;
+    if (name[0] == '\0' || !ascii(name) || strlen(name) > 200) {
+        return;
+    }
+    sPitch = (VoicePitch*)grow(sPitch, &sPitchCap, sPitchCount + 1, sizeof(VoicePitch));
+    if (sPitch == NULL) {
+        sPitchCount = sPitchCap = 0;
+        return;
+    }
+    p = &sPitch[sPitchCount++];
+    memset(p, 0, sizeof(*p));
+    p->name = dupStr(name);
+    p->rank = rank;
+    memcpy(p->v, v, sizeof(p->v));
+}
+
+/* the voice row at r's pitch, on top of its sequence's (over, NULL none) */
+static void rowPitch(const RtElf* e, int sec, uint64_t r, const float* over, float out[8]) {
+    static const int kAt[3] = {0xa4, 0xdc, 0xe0};
+    int i;
+    for (i = 0; i < 3; i++) {
+        out[i] = octaves(at(e, sec, r + (uint64_t)kAt[i], 4)) + (over != NULL ? over[i] : 0.f);
+    }
+    {
+        const uint8_t* kind = at(e, sec, r + 0x130, 4);
+        /* (the kind a sequence has set stands over its member's; -10000 unset. The amounts add) */
+        const float type = over != NULL && over[6] >= 0.f ? over[6]
+                           : kind != NULL                  ? (float)(int32_t)wordInt(kind)
+                                                           : -1.f;
+        const float muffle = octaves(at(e, sec, r + 0x12c, 4)), own = octaves(at(e, sec, r + 0x134, 4));
+        float band = (own > 0.f ? own : 0.f) + (over != NULL ? over[7] : 0.f);
+        band = band > 1.f ? 1.f : band;
+        out[3] = (muffle > 0.f ? muffle : 0.f) + (over != NULL ? over[3] : 0.f);
+        out[3] = out[3] > 1.f ? 1.f : out[3];
+        out[4] = type == 2.f ? band : 0.f;
+        out[5] = type == 3.f ? band : 0.f;
+        out[6] = type;
+        out[7] = band;
+    }
+}
+
+static int pitchCmp(const void* a, const void* b) {
+    const VoicePitch *x = (const VoicePitch*)a, *y = (const VoicePitch*)b;
+    const int c = strcmp(x->name, y->name);
+    return c != 0 ? c : x->rank - y->rank;
+}
+
+static int pitchKeyCmp(const void* key, const void* row) {
+    return strcmp((const char*)key, ((const VoicePitch*)row)->name);
+}
+
+static void pitchSettle(void) {
+    int i, j, k, n;
+    qsort(sPitch, (size_t)sPitchCount, sizeof(VoicePitch), pitchCmp);
+    for (i = 0, j = 0; i < sPitchCount; i++) {
+        VoicePitch* last = j > 0 ? &sPitch[j - 1] : NULL;
+        if (last != NULL && strcmp(last->name, sPitch[i].name) == 0) {
+            for (k = 0; k < 6 && sPitch[i].rank == last->rank; k++) {
+                last->split |= sPitch[i].v[k] != last->v[k] ? 1 << k : 0;
+            }
+            free(sPitch[i].name);
+            continue;
+        }
+        sPitch[j++] = sPitch[i];
+    }
+    for (i = 0, n = 0; i < j; i++) {
+        VoicePitch* p = &sPitch[i];
+        if (p->split & 1) {
+            p->v[0] = 0.f;
+        }
+        if ((p->split & 6) || p->v[1] > p->v[2]) {
+            p->v[1] = p->v[2] = 0.f;
+        }
+        for (k = 3; k < 6; k++) {
+            p->v[k] = (p->split & 1 << k) ? 0.f : p->v[k];
+        }
+        p->split = 0;
+        for (k = 0; k < 6 && p->v[k] == 0.f; k++) {
+        }
+        if (k == 6) {
+            free(p->name); /* (as its wave is: nothing to keep) */
+            continue;
+        }
+        sPitch[n++] = *p;
+    }
+    sPitchCount = n;
+}
+
+int rsVoiceOf(const char* name, RsVoice* out) {
+    const VoicePitch* p;
+    memset(out, 0, sizeof(*out));
+    if (name == NULL || sPitchCount == 0 || __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return 0;
+    }
+    p = (const VoicePitch*)bsearch(name, sPitch, (size_t)sPitchCount, sizeof(VoicePitch), pitchKeyCmp);
+    if (p == NULL) {
+        return 0;
+    }
+    out->base = p->v[0];
+    out->low = p->v[1];
+    out->high = p->v[2];
+    out->muffle = p->v[3];
+    out->highPass = p->v[4];
+    out->bandPass = p->v[5];
+    return 1;
+}
+
+/* a sequence's row at r (its own voice row 0x18 in) and its members' */
+static void listPitch(const RtElf* e, int sec, uint64_t r, const RtSym* list, uint64_t into) {
+    float own[8], v[8];
+    uint64_t m;
+    int first = 1;
+    rowPitch(e, sec, r + 0x18, NULL, own);
+    for (m = list->value + into; m + 0x200 <= list->value + list->size; m += 0x200) {
+        const char* member = strTarget(e, list->sec, m + 8);
+        if (member[0] == '\0' || strTarget(e, list->sec, m + 0x38)[0] == '\0' || strncmp(member, "VIB_", 4) == 0 ||
+            strncmp(member, "FF_", 3) == 0) {
+            continue;
+        }
+        rowPitch(e, list->sec, m, own, v);
+        addPitch(member, 2, v);
+        if (first) {
+            addPitch(strTarget(e, sec, r + 0x18 + 8), 1, v);
+        }
+        first = 0;
+    }
+}
+
+/* the music files' environment flags (rsMusicEnvFlags), from the music voice file's voices */
+typedef struct MusicEnv {
+    char* file;
+    unsigned flags;
+} MusicEnv;
+
+static MusicEnv* sMusicEnv;
+static int sMusicEnvCount, sMusicEnvCap;
+
+static void addMusicEnv(const char* file, unsigned flags) {
+    sMusicEnv = (MusicEnv*)grow(sMusicEnv, &sMusicEnvCap, sMusicEnvCount + 1, sizeof(MusicEnv));
+    if (sMusicEnv == NULL) {
+        sMusicEnvCount = sMusicEnvCap = 0;
+        return;
+    }
+    sMusicEnv[sMusicEnvCount].file = dupStr(file);
+    sMusicEnv[sMusicEnvCount++].flags = flags;
+}
+
+int rsTablesReady(void) {
+    return __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == 1;
+}
+
+unsigned rsMusicEnvFlags(const char* file) {
+    int i;
+    if (file == NULL || __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return 0;
+    }
+    for (i = 0; i < sMusicEnvCount; i++) {
+        if (strcasecmp(sMusicEnv[i].file, file) == 0) {
+            return sMusicEnv[i].flags;
+        }
+    }
+    return 0;
+}
+
+/* every music voice (s_voiceData rows: slot +0x18, file +0x38, option 12 at +0x1e0) by the file it plays: bit 0 when
+   every one of its voices outside the special music slot opts in to the silences, bit 1 when any is outside it
+   (the pause lowers every music voice but the special slot's), bit 2 when one plays through the music slot itself
+   (the slot the paper modes turn down) */
+static void readMusicEnv(const RtElf* e, const RtSym* t) {
+    uint64_t r;
+    int i;
+    for (r = t->value; r + 0x200 <= t->value + t->size; r += 0x200) {
+        const char* file = strTarget(e, t->sec, r + 0x38);
+        const int special = rtNameEq("#h9e5cc6b5301ad761", strTarget(e, t->sec, r + 0x18));
+        const uint8_t* op = at(e, t->sec, r + 0x1e0, 4);
+        const int opt = op != NULL && (int32_t)rd32(op) > 0;
+        const unsigned slot = rtNameEq("#h15ce5b19b08f6dd1", strTarget(e, t->sec, r + 0x18)) ? 4u : 0u;
+        if (file[0] == '\0' || !ascii(file) || special) {
+            continue;
+        }
+        for (i = 0; i < sMusicEnvCount && strcmp(sMusicEnv[i].file, file) != 0; i++) {
+        }
+        if (i == sMusicEnvCount) {
+            addMusicEnv(file, (opt ? 1u : 0u) | 2u | slot);
+        } else {
+            sMusicEnv[i].flags = (sMusicEnv[i].flags & (opt ? ~0u : ~1u)) | slot;
+        }
+    }
+}
+
+/* ---- The voices and sequences whole, with their groups, events and zones (remake_sound_play.h) ---- */
+
+/* a voice row's fields as remake_sound_play.h lists them: their places in the row; kInt the ones kept as ints */
+static const short kRowAt[RSF_COUNT] = {
+    [RSF_VOLUME] = 0x50,       [RSF_FIELD] = 0x54,         [RSF_BATTLE] = 0x58,      [RSF_SCALE] = 0x138,
+    [RSF_RVOL_LO] = 0xd4,      [RSF_RVOL_HI] = 0xd8,       [RSF_PITCH] = 0xa4,       [RSF_RPITCH_LO] = 0xdc,
+    [RSF_RPITCH_HI] = 0xe0,    [RSF_PAN] = 0xa8,           [RSF_RPAN_LO] = 0xe4,     [RSF_RPAN_HI] = 0xe8,
+    [RSF_DELAY] = 0xb0,        [RSF_RDELAY_LO] = 0xf4,     [RSF_RDELAY_HI] = 0xf8,   [RSF_SWVOL] = 0xfc,
+    [RSF_SWVOL + 1] = 0x100,   [RSF_SWVOL + 2] = 0x104,    [RSF_SWVOL + 3] = 0x108,  [RSF_SWPITCH] = 0x10c,
+    [RSF_SWPITCH + 1] = 0x110, [RSF_SWPITCH + 2] = 0x114,  [RSF_SWPITCH + 3] = 0x118, [RSF_LOWPASS] = 0x12c,
+    [RSF_FILTER] = 0x130,      [RSF_FILTER_AMOUNT] = 0x134, [RSF_SEND_A] = 0x13c,    [RSF_SEND_B] = 0x140,
+    [RSF_START] = 0xb4,        [RSF_RSTART] = 0xb8,        [RSF_LONGEST] = 0xbc,     [RSF_ATTACK] = 0xc0,
+    [RSF_HOLD] = 0xc4,         [RSF_DECAY] = 0xc8,         [RSF_SUSTAIN] = 0xcc,     [RSF_RELEASE] = 0xd0,
+    [RSF_LOOKUP] = 0x98,       [RSF_REPEAT] = 0x44,        [RSF_SILENT] = 0x48,      [RSF_LOOP] = 0x4c,
+    [RSF_LIMIT] = 0x6c,        [RSF_PRIORITY] = 0x7c,      [RSF_KEEP_OLDEST] = 0x80, [RSF_SOFT_END] = 0x84,
+    [RSF_THIN_MS] = 0x88,      [RSF_THIN_RANGE] = 0x8c,    [RSF_THIN_VOLUME] = 0x90, [RSF_THIN_LOWPASS] = 0x94,
+    [RSF_ENV_OPTION] = 0x1e0,
+};
+
+static int rowInt(int f) {
+    return f == RSF_FILTER || f == RSF_LOOKUP || f == RSF_REPEAT || f == RSF_SILENT || f == RSF_LOOP || f == RSF_LIMIT ||
+           f == RSF_PRIORITY || f == RSF_KEEP_OLDEST || f == RSF_SOFT_END || f == RSF_ENV_OPTION;
+}
+
+/* the voice row at (sec, r): 1 read. A value outside any sane range is left to the row it names, as an unset one */
+static int rowFields(const RtElf* e, int sec, uint64_t r, float f[RSF_COUNT]) {
+    const uint8_t* p = at(e, sec, r, 0x200);
+    int i;
+    if (p == NULL) {
+        return 0;
+    }
+    for (i = 0; i < RSF_COUNT; i++) {
+        if (rowInt(i)) {
+            int32_t v;
+            memcpy(&v, p + kRowAt[i], 4);
+            f[i] = v > -10000 && v < 1000000 ? (float)v : RSP_UNSET;
+        } else {
+            float v;
+            memcpy(&v, p + kRowAt[i], 4);
+            f[i] = v > -9999.f && v < 1e7f ? v : RSP_UNSET;
+        }
+    }
+    return 1;
+}
+
+static void readRow(const RtElf* e, int sec, uint64_t r, int type) {
+    float f[RSF_COUNT];
+    const char *name = strTarget(e, sec, r + 8), *snd = strTarget(e, sec, r + 0x38);
+    if (name[0] != '\0' && ascii(name) && ascii(snd) && strlen(name) < 200 && strlen(snd) < 200 &&
+        rowFields(e, sec, r, f)) {
+        rspAddTop(type, name, snd, strTarget(e, sec, r + 0x18), strTarget(e, sec, r + 0x180), f);
+    }
+}
+
+/* a sequence (its row's start at r) and its members */
+static void readSequence(const RtElf* e, int sec, uint64_t r, const RtSym* list, uint64_t into) {
+    const uint8_t *type = at(e, sec, r + 0x14, 4), *count = at(e, sec, r + 0x220, 4);
+    const uint32_t n = count != NULL ? rd32(count) : 0;
+    const char* name = strTarget(e, sec, r + 0x18 + 8);
+    const int ours = type != NULL && n < 256 && rd32(type) != 9; /* (9: the music's stems, readMusic's) */
+    uint32_t i;
+    if (!ours || name[0] == '\0' || !ascii(name) || strlen(name) >= 200) {
+        return;
+    }
+    readRow(e, sec, r + 0x18, (int)rd32(type));
+    for (i = 0; i < n; i++) {
+        const uint64_t m = list->value + into + (uint64_t)i * 0x200;
+        const char* snd = strTarget(e, list->sec, m + 0x38);
+        float f[RSF_COUNT];
+        if (snd[0] != '\0' && ascii(snd) && strlen(snd) < 200 && rowFields(e, list->sec, m, f)) {
+            rspAddMember(snd, strTarget(e, list->sec, m + 0x18), strTarget(e, list->sec, m + 0x180), f);
+        }
+    }
+}
+
+/* the groups (their file's 0x68-byte rows: name, parent +0x08, most voices +0x10, volume +0x14, low-pass +0x18, action
+   sets +0x48) and what a sound's triggers do to them (the ducking file's triggers, actions and sets) */
+static void readGroups(void) {
+    RtElf* e = rtElfLoad("sound/data/#hf31423c189fb3f3d.elf.zst");
+    const RtSym* t = e != NULL ? rtElfSymSuffix(e, "10s_slotDataE") : NULL;
+    uint64_t o;
+    int k;
+    for (o = t != NULL ? t->value : 0; t != NULL && o + 0x68 <= t->value + t->size; o += 0x68) {
+        const uint8_t* p = at(e, t->sec, o, 0x68);
+        const char* sets[4];
+        float volume, low;
+        for (k = 0; k < 4; k++) {
+            sets[k] = strTarget(e, t->sec, o + 0x48 + (uint64_t)k * 8);
+        }
+        if (p == NULL) {
+            break;
+        }
+        memcpy(&volume, p + 0x14, 4);
+        memcpy(&low, p + 0x18, 4);
+        rspAddGroup(strTarget(e, t->sec, o), strTarget(e, t->sec, o + 8), (int)rd32(p + 0x10),
+                    volume >= 0.f && volume <= 4.f ? volume : 1.f, low > 0.f && low <= 1.f ? low : 0.f, sets);
+    }
+    rtElfFree(e);
+    if ((e = rtElfLoad("sound/data/#hbe572fc5e8b86d77.elf.zst")) == NULL) {
+        return;
+    }
+    if ((t = rtElfSym(e, "#h04e7c1a7555e9588")) != NULL) { /* (actions: volume +0x30, low-pass +0x40) */
+        for (o = t->value; o + 0x80 <= t->value + t->size; o += 0x80) {
+            const uint8_t* p = at(e, t->sec, o, 0x80);
+            float v[4];
+            if (p == NULL) {
+                break;
+            }
+            memcpy(&v[0], p + 0x38, 4);
+            memcpy(&v[1], p + 0x3c, 4);
+            memcpy(&v[2], p + 0x48, 4);
+            memcpy(&v[3], p + 0x4c, 4);
+            /* (values out of their range: that part of it does nothing) */
+            rspAddAction(strTarget(e, t->sec, o), rd32(p + 0x30) == 1 && v[0] >= 0.f && v[0] <= 4.f && v[1] >= 0.f, v[0],
+                         v[1], rd32(p + 0x40) == 1 && v[2] >= 0.f && v[2] <= 1.f && v[3] >= 0.f, v[2], v[3]);
+        }
+    }
+    if ((t = rtElfSym(e, "#hac70b1d6b4eb03af")) != NULL) { /* (triggers) */
+        for (o = t->value; o + 0xc8 <= t->value + t->size; o += 0xc8) {
+            const uint8_t* p = at(e, t->sec, o, 0xc8);
+            float ms;
+            if (p == NULL) {
+                break;
+            }
+            /* (by where Mario stands, +0x2c, +0x50 and +0x70: no sound fires those) */
+            if (rd32(p + 0x2c) != 0 || rd32(p + 0x50) != 0 || rd32(p + 0x70) != 0) {
+                continue;
+            }
+            memcpy(&ms, p + 0x24, 4);
+            rspAddTrigger(strTarget(e, t->sec, o), rd32(p + 0x28) == 1, rd32(p + 0x20) == 1 && ms > 0.f ? ms : 0.f,
+                          strTarget(e, t->sec, o + 0x98));
+        }
+    }
+    for (k = 0; k < 2; k++) { /* (their sets: 0xa8 with names from +0x08; 0xb0 with names from +0x10) */
+        const uint64_t size = k ? 0xb0 : 0xa8, from = k ? 0x10 : 0x08;
+        if ((t = rtElfSym(e, k ? "#h53de29cfa4ea7997" : "#h0380ae2cd203bb02")) == NULL) {
+            continue;
+        }
+        for (o = t->value; o + size <= t->value + t->size; o += size) {
+            const char* names[10];
+            int i;
+            for (i = 0; i < 10; i++) {
+                names[i] = strTarget(e, t->sec, o + from + (uint64_t)i * 0x10);
+            }
+            (k ? rspAddActionSet : rspAddTriggerSet)(strTarget(e, t->sec, o), names, 10);
+        }
+    }
+    rtElfFree(e);
+}
+
+/* the zones that change a room's music (the room file's sets, 0x18-byte rows: name, zones, count; a zone 0x3b0). A bad
+   zone is left out */
+static void readZones(void) {
+    RtElf* e = rtElfLoad("sound/data/#h07d5f4a9c3d125df.elf.zst");
+    const RtSym* t = e != NULL ? rtElfSymSuffix(e, "12s_envBgmDataE") : NULL;
+    uint64_t o;
+    for (o = t != NULL ? t->value : 0; t != NULL && o + 0x18 <= t->value + t->size; o += 0x18) {
+        const RtSym v = sectionView(t->sec);
+        uint64_t into = 0;
+        const RtSym* z = rtElfPtr(e, &v, o + 8, &into);
+        const uint8_t* cnt = at(e, t->sec, o + 16, 4);
+        const uint32_t n = cnt != NULL ? rd32(cnt) : 0;
+        const char* set = strTarget(e, t->sec, o);
+        uint32_t i;
+        if (set[0] == '\0' || !ascii(set) || z == NULL || n > 64) {
+            continue;
+        }
+        rspAddZoneSet(set);
+        for (i = 0; i < n; i++) {
+            const uint64_t zo = z->value + into + (uint64_t)i * 0x3b0;
+            const uint8_t* p = at(e, z->sec, zo, 0x3b0);
+            const char* name = strTarget(e, z->sec, zo);
+            RspPlace place[RSP_PLACES];
+            float fade, level;
+            int k, c, good = 1, places = 0;
+            if (p == NULL || name[0] == '\0' || !ascii(name)) {
+                continue;
+            }
+            memcpy(&fade, p + 0x1c, 4);
+            memcpy(&level, p + 0x20, 4);
+            good = fade >= 0.f && fade <= 10000.f && level >= 0.f && level <= 2.f;
+            for (k = 0; k < RSP_PLACES; k++) {
+                const uint8_t* q = p + 0x30 + k * 0x1c;
+                RspPlace* pl = &place[places];
+                pl->shape = (int)rd32(q);
+                if (pl->shape == 0) {
+                    continue;
+                }
+                memcpy(pl->a, q + 4, 12);
+                memcpy(pl->b, q + 16, 12);
+                good &= pl->shape >= 1 && pl->shape <= 5;
+                for (c = 0; c < 3; c++) {
+                    good &= fabsf(pl->a[c]) < 1e6f && fabsf(pl->b[c]) < 1e6f;
+                }
+                places++;
+            }
+            if (good) {
+                rspAddZone(name, (int)rd32(p + 0x10), fade, level, rd32(p + 0x24), rd32(p + 0x28), place, places);
+            } else {
+                printf("[remake sound] a music zone of %s left out: its values can't be right\n", set);
+            }
+        }
+    }
+    rtElfFree(e);
+}
+
 static void readVoices(const char* tag) {
     char rel[96];
     RtElf* e;
@@ -382,6 +972,8 @@ static void readVoices(const char* tag) {
                 const RtSym v = sectionView(y->sec);
                 if (rtElfPtr(e, &v, r + 0x218, &into) == list) {
                     listAlias(e, strTarget(e, y->sec, r + 0x18 + 8), list, into);
+                    listPitch(e, y->sec, r, list, into);
+                    readSequence(e, y->sec, r, list, into);
                 }
             }
         }
@@ -395,7 +987,17 @@ static void readVoices(const char* tag) {
             continue;
         }
         for (r = y->value; r + 0x200 <= y->value + y->size; r += 0x200) {
+            const uint8_t* sp = at(e, y->sec, r + 0x13c, 8);
+            if (strstr(y->name, "11s_voiceDataE") != NULL) { /* (not a sequence's own list: listPitch) */
+                float v[8];
+                rowPitch(e, y->sec, r, NULL, v);
+                addPitch(strTarget(e, y->sec, r + 8), 0, v);
+                readRow(e, y->sec, r, RSP_VOICE);
+            }
             addAlias(strTarget(e, y->sec, r + 8), strTarget(e, y->sec, r + 0x38), 0);
+            if (sp != NULL) {
+                addSend(strTarget(e, y->sec, r + 0x38), sendOf(sp), sendOf(sp + 4));
+            }
         }
     }
     rtElfFree(e);
@@ -835,6 +1437,9 @@ static int readMusic(void) {
     }
     /* the pieces' own volumes (s_voiceData: the voice named after its file and playing it; a group's wins) */
     t = rtElfSym(e, "#h26d53108fd8f11df");
+    if (t != NULL) {
+        readMusicEnv(e, t);
+    }
     for (r = t != NULL ? t->value : 0; t != NULL && r + 0x200 <= t->value + t->size; r += 0x200) {
         const char* name = strTarget(e, t->sec, r + 8);
         const char* ss = strTarget(e, t->sec, r + 0x38);
@@ -932,17 +1537,132 @@ int rsDuckKinds(void) {
     return __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == 1 ? sDuckKinds : 0;
 }
 
+/* ---- Whose voice text has ---- */
+
+typedef struct Speaker {
+    int kind;
+    char* name;
+    char* voice;
+} Speaker;
+static Speaker* sSpeakers;
+static int sSpeakerCount, sSpeakerCap;
+
+static void addSpeaker(int kind, const char* name, const char* voice) {
+    Speaker* next;
+    if (name == NULL || name[0] == '\0' || strlen(name) > 150 || strpbrk(name, "\t\r\n") != NULL || voice == NULL ||
+        strlen(voice) > 90 || strpbrk(voice, " \t\r\n") != NULL ||
+        (next = (Speaker*)grow(sSpeakers, &sSpeakerCap, sSpeakerCount + 1, sizeof(Speaker))) == NULL) {
+        return;
+    }
+    sSpeakers = next;
+    sSpeakers[sSpeakerCount].kind = kind;
+    sSpeakers[sSpeakerCount].name = dupStr(name);
+    sSpeakers[sSpeakerCount++].voice = dupStr(voice);
+}
+
+int rsSpeakerRow(int i, const char** name, const char** voice) {
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1 || i < 0 || i >= sSpeakerCount) {
+        return 0;
+    }
+    *name = sSpeakers[i].name;
+    *voice = sSpeakers[i].voice;
+    return sSpeakers[i].kind;
+}
+
+const char* rsSpeakerVoice(int kind, const char* name) {
+    int i;
+    for (i = 0; name != NULL && __atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) == 1 && i < sSpeakerCount; i++) {
+        if (sSpeakers[i].kind == kind && strcmp(sSpeakers[i].name, name) == 0) {
+            return sSpeakers[i].voice;
+        }
+    }
+    return NULL;
+}
+
+/* the character tables (a row's size, where its voice stands) */
+static const struct {
+    const char* rel;
+    const char* sym;
+    int kind;
+    uint32_t size, at;
+} kSpeakerFiles[] = {
+    {"data/character/#h4a85e600fba8e0bd.elf.zst", "9s_npcDataE", RS_SPEAKER_NPC, 0x108, 0xa0},
+    {"data/character/#h37f42af3a4bfcc9e.elf.zst", "11s_partyDataE", RS_SPEAKER_PARTY, 0xb8, 0x68},
+    {"data/battle/unit/data_BattleUnit_enemy.elf.zst", "10s_unitDataE", RS_SPEAKER_UNIT, 0x200, 0x168},
+    {"data/battle/unit/data_BattleUnit_mapobj.elf.zst", "10s_unitDataE", RS_SPEAKER_UNIT, 0x200, 0x168},
+    {"data/battle/unit/data_BattleUnit_mario.elf.zst", "10s_unitDataE", RS_SPEAKER_UNIT, 0x200, 0x168},
+    {"data/battle/unit/data_BattleUnit_npc.elf.zst", "10s_unitDataE", RS_SPEAKER_UNIT, 0x200, 0x168},
+    {"data/battle/unit/data_BattleUnit_party.elf.zst", "10s_unitDataE", RS_SPEAKER_UNIT, 0x200, 0x168},
+};
+#define SPEAKER_FILES ((int)(sizeof(kSpeakerFiles) / sizeof(kSpeakerFiles[0])))
+#define TEXT_FOLDER "msg/US_English_Final"
+#define TEXT_PROJECT TEXT_FOLDER "/msg.msbp" /* (who a text belongs to is the same in every language) */
+
+/* who each text belongs to, in the text files (the attribute's place and its names from the project file) */
+static void readTextOwners(void) {
+    static char names[64][32];
+    int count = 0, i, k, n, at = 0;
+    size_t size = 0;
+    void* d = rtRemakeReadFile(TEXT_PROJECT, &size);
+    const int owners = d != NULL ? portRemakeMsbpList(d, size, "holder", &at, names[0], sizeof(names[0]), 64) : 0;
+    const char* const* files = portRemakeTextFiles(&count);
+    free(d);
+    for (i = 0; owners > 0 && i < count; i++) {
+        char rel[160];
+        PortRemakeMsbt* m;
+        snprintf(rel, sizeof(rel), TEXT_FOLDER "/%s.msbt", rtNameOf(files[i]));
+        if ((d = rtRemakeReadFile(rel, &size)) == NULL) {
+            continue;
+        }
+        m = portRemakeMsbtParse(d, size);
+        free(d);
+        for (k = 0, n = portRemakeMsbtCount(m); k < n; k++) {
+            size_t each = 0;
+            const unsigned char* a = portRemakeMsbtAttr(m, k, &each);
+            char label[160];
+            if (a == NULL || at < 0 || (size_t)at >= each || a[at] >= owners || a[at] <= 2) {
+                continue; /* (the first three: nobody's, the system's, a choice's) */
+            }
+            if (portRemakeMsbtLabelOf(m, k, label, sizeof(label))) {
+                addSpeaker(RS_SPEAKER_TEXT, label, names[a[at]]);
+            }
+        }
+        portRemakeMsbtFree(m);
+    }
+}
+
+static void readSpeakers(void) {
+    int f;
+    for (f = 0; f < SPEAKER_FILES; f++) {
+        RtElf* e = rtElfLoad(rtNameOf(kSpeakerFiles[f].rel));
+        const RtSym* t = e != NULL ? rtElfSymSuffix(e, kSpeakerFiles[f].sym) : NULL;
+        uint64_t o;
+        if (t != NULL && t->size % kSpeakerFiles[f].size == 0) {
+            for (o = t->value; o + kSpeakerFiles[f].size <= t->value + t->size; o += kSpeakerFiles[f].size) {
+                addSpeaker(kSpeakerFiles[f].kind, strTarget(e, t->sec, o), strTarget(e, t->sec, o + kSpeakerFiles[f].at));
+            }
+        }
+        rtElfFree(e);
+    }
+    readTextOwners();
+}
+
 /* ---- The cache (the user folder's remake_sound_tables.txt) ---- */
 
 /* what the cache was read from: the files' sizes (rtRemakeFilesKey) */
 static void sourceKey(char* out, size_t size) {
-    static char rels[VOICE_FILES + 4][96];
-    const char* list[VOICE_FILES + 4];
+    static char rels[VOICE_FILES + SPEAKER_FILES + 6][96];
+    const char* list[VOICE_FILES + SPEAKER_FILES + 6];
     int i, n = 0;
     snprintf(rels[n++], sizeof(rels[0]), "%s", "sound/data/data_sndSystem.elf.zst");
     snprintf(rels[n++], sizeof(rels[0]), "%s", "sound/data/#h07d5f4a9c3d125df.elf.zst");
     snprintf(rels[n++], sizeof(rels[0]), "%s", "sound/data/#hbe572fc5e8b86d77.elf.zst");
     snprintf(rels[n++], sizeof(rels[0]), "%s", "sound/sound.bfsar");
+    snprintf(rels[n++], sizeof(rels[0]), "%s", "sound/data/#hf31423c189fb3f3d.elf.zst");
+    snprintf(rels[n++], sizeof(rels[0]), "%s", TEXT_PROJECT);
+    for (i = 0; i < SPEAKER_FILES; i++) {
+        snprintf(rels[n++], sizeof(rels[0]), "%s", kSpeakerFiles[i].rel);
+    }
     for (i = 0; i < VOICE_FILES; i++) {
         snprintf(rels[n++], sizeof(rels[0]), "sound/data/voice/data_sound_%s.elf.zst", kVoiceFiles[i]);
     }
@@ -954,6 +1674,17 @@ static void sourceKey(char* out, size_t size) {
 
 static void cachePath(char* out, size_t size) {
     snprintf(out, size, "%s/%s", portPracticeUserDir(), CACHE_NAME);
+}
+
+static void voicesPath(char* out, size_t size) {
+    snprintf(out, size, "%s/%s", portPracticeUserDir(), VOICES_NAME);
+}
+
+/* (their file's own key: the text cache's and its version) */
+static const char* voicesKey(const char* key) {
+    static char out[80];
+    snprintf(out, sizeof(out), "%d %s", CACHE_VERSION, key);
+    return out;
 }
 
 static int readCache(const char* key) {
@@ -1001,8 +1732,40 @@ static int readCache(const char* key) {
                 sDefine[d] = v;
                 sDefineHave[d] = 1;
             }
+        } else if (line[0] == 'W' && line[1] == '\t') { /* "W<tab>kind<tab>name<tab>voice" */
+            char* voice = strrchr(line, '\t');
+            if (line[2] != '\0' && line[3] == '\t' && voice > line + 3) {
+                *voice++ = '\0';
+                voice[strcspn(voice, "\r\n")] = '\0';
+                addSpeaker(line[2], line + 4, voice);
+            }
+        } else if (line[0] == 'D' && sscanf(line, "D %255s %f", name, &v) == 2) {
+            addDefine(name, v);
         } else if (line[0] == 'A' && sscanf(line, "A %255s %255s", name, sound) == 2) {
             addAlias(name, sound, 0);
+        } else if (line[0] == 'F') {
+            int pi, ty, ax, k, got;
+            unsigned w[12];
+            got = sscanf(line, "F %d %d %d %f %x %x %x %x %x %x %x %x %x %x %x %x", &pi, &ty, &ax, &v, &w[0], &w[1],
+                         &w[2], &w[3], &w[4], &w[5], &w[6], &w[7], &w[8], &w[9], &w[10], &w[11]);
+            if (got == 16 && pi >= 0 && pi < sPresetCount && sPresets[pi].fxCount < RV_PRESET_FX) {
+                RvFx* fx = &sPresets[pi].fx[sPresets[pi].fxCount++];
+                fx->type = ty;
+                fx->aux = ax;
+                fx->level = v;
+                for (k = 0; k < 12; k++) {
+                    fx->word[k] = w[k];
+                }
+            }
+        } else if (line[0] == 'S' && sscanf(line, "S %255s %f %f", name, &v, &w) == 3) {
+            addSend(name, v, w);
+        } else if (line[0] == 'O') {
+            float o[6];
+            if (sscanf(line, "O %255s %f %f %f %f %f %f", name, &o[0], &o[1], &o[2], &o[3], &o[4], &o[5]) == 7) {
+                addPitch(name, 0, o);
+            }
+        } else if (line[0] == 'E' && sscanf(line, "E %255s %x", name, &bits) == 2) {
+            addMusicEnv(name, bits);
         } else if (strncmp(line, "end", 3) == 0) {
             ok = 1;
             break;
@@ -1010,7 +1773,13 @@ static int readCache(const char* key) {
     }
     fclose(f);
     if (ok) {
+        voicesPath(path, sizeof(path));
+        ok = rspRead(path, voicesKey(key));
+    }
+    if (ok) {
         settleAliases();
+        voiceAuxSettle();
+        pitchSettle();
     }
     return ok && sPresetCount > 0;
 }
@@ -1019,6 +1788,11 @@ static void writeCache(const char* key) {
     char path[1200], tmp[1210];
     FILE* f;
     int i;
+    voicesPath(path, sizeof(path));
+    remove(path);
+    if (!rspWrite(path, voicesKey(key))) {
+        return; /* (no cache: made again at the next start) */
+    }
     cachePath(path, sizeof(path));
     snprintf(tmp, sizeof(tmp), "%s.new", path);
     if ((f = fopen(tmp, "w")) == NULL) {
@@ -1028,8 +1802,27 @@ static void writeCache(const char* key) {
     for (i = 0; i < sPresetCount; i++) {
         fprintf(f, "P %s\n", sPresets[i].name);
     }
+    for (i = 0; i < sPresetCount; i++) {
+        int k;
+        for (k = 0; k < sPresets[i].fxCount; k++) {
+            const RvFx* fx = &sPresets[i].fx[k];
+            fprintf(f, "F %d %d %d %.9g %x %x %x %x %x %x %x %x %x %x %x %x\n", i, fx->type, fx->aux, fx->level,
+                    fx->word[0], fx->word[1], fx->word[2], fx->word[3], fx->word[4], fx->word[5], fx->word[6],
+                    fx->word[7], fx->word[8], fx->word[9], fx->word[10], fx->word[11]);
+        }
+    }
     for (i = 0; i < sRoomCount; i++) {
         fprintf(f, "R %s %s\n", sRooms[i].room, sPresets[sRooms[i].preset].name);
+    }
+    for (i = 0; i < sVoiceAuxCount; i++) {
+        fprintf(f, "S %s %.9g %.9g\n", sVoiceAux[i].sound, sVoiceAux[i].a, sVoiceAux[i].b);
+    }
+    for (i = 0; i < sPitchCount; i++) {
+        const float* o = sPitch[i].v;
+        fprintf(f, "O %s %.9g %.9g %.9g %.9g %.9g %.9g\n", sPitch[i].name, o[0], o[1], o[2], o[3], o[4], o[5]);
+    }
+    for (i = 0; i < sMusicEnvCount; i++) {
+        fprintf(f, "E %s %x\n", sMusicEnv[i].file, sMusicEnv[i].flags);
     }
     for (i = 0; i < sStemCount; i++) {
         fprintf(f, "T %s %s %.9g\n", sStems[i].file, sStems[i].member, sStems[i].volume);
@@ -1053,6 +1846,12 @@ static void writeCache(const char* key) {
             fprintf(f, "N %s %.9g\n", kDefines[i], sDefine[i]);
         }
     }
+    for (i = 0; i < sSpeakerCount; i++) {
+        fprintf(f, "W\t%c\t%s\t%s\n", sSpeakers[i].kind, sSpeakers[i].name, sSpeakers[i].voice);
+    }
+    for (i = 0; i < sAllDefineCount; i++) {
+        fprintf(f, "D %s %.9g\n", sAllDefines[i].name, sAllDefines[i].value);
+    }
     fputs("end\n", f);
     if (portCloseWritten(f)) {
         remove(path);
@@ -1075,6 +1874,20 @@ static void clearAll(void) {
     sPresets = NULL;
     sRooms = NULL;
     sPresetCount = sPresetCap = sRoomCount = sRoomCap = 0;
+    rspClear();
+    for (i = 0; i < sAllDefineCount; i++) {
+        free(sAllDefines[i].name);
+    }
+    free(sAllDefines);
+    for (i = 0; i < sSpeakerCount; i++) {
+        free(sSpeakers[i].name);
+        free(sSpeakers[i].voice);
+    }
+    free(sSpeakers);
+    sSpeakers = NULL;
+    sSpeakerCount = sSpeakerCap = 0;
+    sAllDefines = NULL;
+    sAllDefineCount = sAllDefineCap = 0;
     for (i = 0; i < sStemCount; i++) {
         free(sStems[i].file);
         free(sStems[i].member);
@@ -1095,6 +1908,24 @@ static void clearAll(void) {
     free(sAliases);
     sAliases = NULL;
     sAliasCount = sAliasCap = 0;
+    for (i = 0; i < sVoiceAuxCount; i++) {
+        free(sVoiceAux[i].sound);
+    }
+    free(sVoiceAux);
+    sVoiceAux = NULL;
+    sVoiceAuxCount = sVoiceAuxCap = 0;
+    for (i = 0; i < sPitchCount; i++) {
+        free(sPitch[i].name);
+    }
+    free(sPitch);
+    sPitch = NULL;
+    sPitchCount = sPitchCap = 0;
+    for (i = 0; i < sMusicEnvCount; i++) {
+        free(sMusicEnv[i].file);
+    }
+    free(sMusicEnv);
+    sMusicEnv = NULL;
+    sMusicEnvCount = sMusicEnvCap = 0;
     free(sStems);
     free(sVolumes);
     free(sDuckMusic);
@@ -1131,8 +1962,9 @@ static int cachedTables(void) {
     }
     if (cached) {
         printf("[remake sound] tables from the cache: %d presets, %d rooms; %d stems, %d volumes, %d ducks; "
-               "%d voice names\n",
-               sPresetCount, sRoomCount, sStemCount, sVolumeCount, sDuckMusicCount, sAliasCount);
+               "%d voice names; %d voices and sequences, %d groups\n",
+               sPresetCount, sRoomCount, sStemCount, sVolumeCount, sDuckMusicCount, sAliasCount, rspTopCount(),
+               rspGroupCount());
         portLogFlushSoon();
         return 1;
     }
@@ -1157,6 +1989,14 @@ static int loadTables(void) {
         readVoices(kVoiceFiles[i]);
     }
     settleAliases();
+    voiceAuxSettle();
+    pitchSettle();
+    readGroups();
+    readZones();
+    readSpeakers();
+    if (!rspSettle()) {
+        printf("[remake sound] no voices to play from (each sound plays its one wave)\n");
+    }
     if (readMusic() && sStemCount > 0) {
         writeCache(key);
     } else {
@@ -1167,9 +2007,9 @@ static int loadTables(void) {
     }
     rtMark("remake tables: the sound tables made");
     printf("[remake sound] tables from the remake's files: %d presets, %d rooms; %d stems, %d volumes, %d ducks "
-           "(%d kinds) for %d sounds; %d voice names\n",
+           "(%d kinds) for %d sounds; %d voice names; %d voices and sequences, %d groups\n",
            sPresetCount, sRoomCount, sStemCount, sVolumeCount, sDuckMusicCount, sDuckKinds, sDuckSoundCount,
-           sAliasCount);
+           sAliasCount, rspTopCount(), rspGroupCount());
     portLogFlushSoon();
     return 1;
 }
@@ -1276,6 +2116,33 @@ const char* rvDataPresetName(int preset) {
         return "";
     }
     return preset >= 0 && preset < sPresetCount ? sPresets[preset].name : "";
+}
+
+int rvDataPresetFxCount(int preset) {
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1 || preset < 0 || preset >= sPresetCount) {
+        return 0;
+    }
+    return sPresets[preset].fxCount;
+}
+
+const RvFx* rvDataPresetFx(int preset, int i) {
+    if (rvDataPresetFxCount(preset) <= i || i < 0) {
+        return NULL;
+    }
+    return &sPresets[preset].fx[i];
+}
+
+int rvDataPresetKeyed(const char* key) {
+    int i;
+    if (__atomic_load_n(&sLoaded, __ATOMIC_ACQUIRE) != 1) {
+        return -1;
+    }
+    for (i = 0; key != NULL && i < sPresetCount; i++) {
+        if (rtNameEq(key, sPresets[i].name)) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 static int aliasKeyCmp(const void* key, const void* row) {

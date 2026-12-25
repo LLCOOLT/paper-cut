@@ -23,6 +23,10 @@
 extern "C" {
 #endif
 
+/* The fight about to start in room has a theme of its own in the track map, under place ("tou_mush": Prince Mush's);
+ * NULL, NULL: any other fight there. With no such file, the game track's usual one. */
+void portRemakeMusicFightPlace(const char* room, const char* place);
+
 /* What the folder check found (portRemakeMusicCheck) */
 enum {
     PORT_REMAKE_NO_FOLDER,  /* none picked */
@@ -51,14 +55,25 @@ const char* portRemakeMusicFolder(void);
  * portRemakeMusicFolder is "" and nothing of it is read; the check says PORT_REMAKE_UNREADABLE. The link shows it
  * as not found, with Pick again and Unlink (portRemakeMusicSetFolder(NULL)). */
 const char* portRemakeFolderNotFound(void);
+/* 1: only a part of the folder could be read (Android: clearly fewer files than the last time it was whole, and those
+ * don't open; or folders in it that gave no answer): port/remake_tree.h */
+int portRemakeFolderShort(void);
+/* counts each look at the folder (one picked, looked at again): what was seen of it before may differ now */
+int portRemakeFolderGeneration(void);
 /* 1: a path kept from before (a 2D set's ready.txt: the folder it was made from) is the folder picked now, `now`:
  * the same, or the same place under this launch's app container (iOS moves /var/mobile/Containers/Data/
  * Application/<id>/ on each app update, /private/var/... and /var/... alike), so an update doesn't make the sets
  * again */
 int portRemakeSameFolder(const char* before, const char* now);
 /* A folder picked (the settings page's picker; NULL or "" forgets it): kept in remake_music_folder.txt in the
- * user folder, then looked at again. */
+ * user folder, then looked at again. With none picked, a folder is found by itself (<user>/remake_music; on iOS also
+ * the romfs in Documents, port/remake_find.h); forgetting one found that way keeps it forgotten ("unlinked" kept)
+ * until a folder is picked. */
 void portRemakeMusicSetFolder(const char* path);
+/* The link as it is kept (remake_music_folder.txt's line; "" none), also one that can't be read now; and that line put
+ * back after another folder was tried */
+const char* portRemakeFolderStored(void);
+void portRemakeFolderPutBack(const char* stored);
 /* The link made now, as a pick in Games and mods makes it (main_aurora.c: RecompLauncher's setup step, --link-remake=):
  * path picked and looked at; a folder with none of the remake's files that play (can't be read, no music, packed
  * files only, a release not read yet) is refused, the folder before kept, and why gets the check's English words.
@@ -138,6 +153,11 @@ int portRemakeMusicFor(int id, const char* map, char* path, size_t pathSize, cha
  * 0 when the folder has no such file. A battle's music plays its intro first and its Think layer while a battle
  * menu is up; after a fight, its own Win file plays for BGM_BATTLE_WIN1/2 (portRemakeMusicFor). */
 int portRemakeMusicPart(const char* path, const char* part, char* out, size_t size);
+/* music_pc.c: the fight whose music is the file at path is won: 1 when the remake has a win piece of its own for it
+ * (the next portRemakeMusicFor of BGM_BATTLE_WIN1/2 gives it, after a save state's load too) */
+int portRemakeMusicFightWon(const char* path);
+/* music_pc.c: 1 when fight track id has the remake's theme in room map now */
+int portRemakeMusicHasFight(int id, const char* map);
 /* music_pc.c: when a battle's Think layer comes in, from the player's remake files (the sound's own values,
  * remake_sound_tables.h): how long (ms) the command menu is up first, Mario's (partner 0) or the partner's, and the
  * crossfade's length (ms) both ways. 1 read from the files; 0 none there (the values are left as they were) */
@@ -178,6 +198,20 @@ int portRemakeMusicStreamSeek(void* stream, unsigned frame);
    only before stream's first read. 1: laid over */
 int portRemakeMusicStreamOverlay(void* stream, const char* path);
 void portRemakeMusicStreamClose(void* stream);
+/* the stream is the room's music going on through a fight (1), or plays as any (0): under music_pc.c's lock */
+void portRemakeMusicStreamField(void* stream, int on);
+/* the stream is the room's music: each part of its piece at its level (port/remake_music_zones.h: RMZ_TRACKS of them),
+   beside every other gain; the first call at once. Under music_pc.c's lock */
+void portRemakeMusicStreamZones(void* stream, const float* level);
+/* the Great Tree's countdown: its music to the fight's piece (1) or back to the field's (0), over fadeMs. Game thread */
+void portRemakeMusicCountdown(int fight, float fadeMs);
+/* 1 when the remake's music plays in room map (on, linked, the look not held, the area one of the remake's) */
+int portRemakeMusicPlaysIn(const char* map);
+/* 1 when a line of the player's remake_tracks.txt picks game track id's file in room map */
+int portRemakeMusicPlayerPicked(int id, const char* map);
+/* the gain the remake's silences (port/remake_snd_env.h: the menu's, a talk's, a house's) give the music file at path
+   now: 1 none, or not one of the remake's files that take them. Game thread */
+float portRemakeMusicSilenceNow(const char* path);
 /* (game thread, each frame) a stream opened before the remake's sound tables were read gets its table stems, volume
    and duck once they are: opened and sought here, taken by the mixer at their frame */
 void portRemakeMusicLateStems(void);
@@ -201,6 +235,8 @@ void portRemakeMusicDoor(const char* mapobj, const char* hit);
    whether the story is past Fair Winds (STORY_STG5_58_FAIR_WINDS) and the camera road curve the camera is on or
    heading to (cam_road.c's, NULL none: the back alley's music follows it) */
 void portRemakeMusicTownFrame(const char* room, int inside, int fairWinds, const char* curve);
+/* X-Naut Fortress's per-floor stems (First Floor through Sublevel Four): room name and Mario's Y in aji_01 */
+void portRemakeMusicFortressFrame(const char* room, float marioY);
 /* Event command for the town's scripted dips: CALL(portEvtRemakeTown, PORT_TOWN_*, FLOAT(volume), fade ms) */
 enum { PORT_TOWN_FIELD_VOLUME = 0, PORT_TOWN_STEM_C = 1 };
 struct EventEntry;

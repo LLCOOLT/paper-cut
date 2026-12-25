@@ -27,7 +27,8 @@ typedef struct Row {
 #define T(bgm, file, from, areas) {{bgm, NULL, areas, file}, from}
 static Row kTracks[] = {
     /* the usual battles: each area's chapter theme (none elsewhere: the game's). The
-       Palace's battle key plays Chapter 1's file, but for its courtyard (las_09) and tower (las_17): Extra */
+       Palace: its courtyard (las_09) and tower (las_17) Extra; its other rooms' fights go on under the room's own
+       music (port/remake_fight_music.h), Chapter 1's file only where they can't (no sound data in the folder) */
     T("BGM_ZAKO_BATTLE1", "#h8271208f6fc5929f", "=", "las_09,las_17"),
     T("BGM_ZAKO_BATTLE1", "#h70e8ed1748415b47", "=", "tik,hei,las"),
     T("BGM_ZAKO_BATTLE1", "#h70e8ee1748415cfa", "=", "win,mri"),
@@ -70,6 +71,8 @@ static Row kTracks[] = {
     T("BGM_BOSS_STG3_3RDLEADER1", "#hbae818258b90bbc0", "=", "muj"),
     T("BGM_BOSS_STG3_3RDLEADER1", "#h2ff0d82e2530a0f4", "=", NULL),
     T("BGM_BOSS_STG3_3WOMEN1", "#h05819729a51c7200", "=", NULL),
+    /* (Prince Mush's bout asks as for a place of its own: portRemakeMusicFightPlace, exhibition_aurora.c) */
+    T("BGM_BOSS_STG3_CHAMP1", "#hcd5a59141a91689c", "=", "tou_mush"),
     T("BGM_BOSS_STG3_CHAMP1", "#hef79e01678a23246", "=", NULL),
     T("BGM_BOSS_STG3_GANCE1", "#h2ff0d92e2530a2a7", "=", NULL),
     T("BGM_BOSS_STG4_RUNPELL1", "#h2ff0d62e25309d8e", "=", NULL),

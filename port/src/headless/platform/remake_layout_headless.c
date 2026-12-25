@@ -11,6 +11,7 @@ const PortRemakeLayout* portRemakeLayout(const char* rel) {
     (void)rel;
     return NULL;
 }
+int portRemakeLayoutNamesPending(void) { return 0; }
 int portRemakeLayoutBone(const PortRemakeLayout* l, const char* bone, float* x, float* y) {
     (void)l; (void)bone; (void)x; (void)y;
     return 0;

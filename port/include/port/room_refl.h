@@ -73,7 +73,7 @@ typedef struct PortRoomRefl {
 int portRoomReflBegin(void);
 /* closes it, keeping its colour and depth for this frame's pass; 1 when kept */
 int portRoomReflEnd(void);
-/* the cube `which` (0 the specular, 1 the metal) as `name`: `size` x `size` faces (+X -X +Y -Y +Z -Z), `mips`
+/* the cube `which` (0 the specular, 1 the metal, 2 to 5 a room's materials' own mirrors) as `name`: `size` x `size` faces (+X -X +Y -Y +Z -Z), `mips`
  * levels, texels packed R11G11B10 (the float format's own bits: red low), face by face, each face's levels from the
  * largest. NULL texels: the cube dropped. Kept until another name is given */
 void portRoomReflCube(int which, const char* name, int size, int mips, const uint32_t* texels);

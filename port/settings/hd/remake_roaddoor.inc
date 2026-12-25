@@ -6,14 +6,14 @@
  * player presses at it (maplink LinkDoor's Check_Door); the GameCube's road has no such press, and its door
  * entrances' animations are what the door follow pairs leaves with (portRemake3dBeroDoorParts answers -2 for a road),
  * so the record stood shut and Mario walked through the closed door (tik_15's w_bero_2 and tik_18's e_bero_2,
- * the remake's ways to its tik_22, iPhone playtest rm4). Here such a door opens by itself (its own C1_Open_C<n> clip)
+ * the remake's ways to its tik_22, iPhone playtest rm4). Here such a door opens by itself (its own #h0d3ac66ac2fcde54<n> clip)
  * while Mario is near the exit, stands open when he came in by it, and shuts again (C<n>_Close_C1) once he has walked
  * away. $TTYD_REMAKE_ROADDOORS=0: shut always (the old way).
  *
  * EXIT CLEARANCE. A placed record standing across a GameCube road's walk out (Mario's knee to head, see the walk
  * below) that nothing on the GameCube's side leads (not a door the follow pairs or a road door, not following a kept
  * GameCube part, not a house, not a room-sized backdrop or sea) is the remake's own state of a way the GameCube has
- * open: tik_15's paper wall over the door to tik_22 (Mobj_FloatPaperE, which the remake's partner blows away; the
+ * open: tik_15's paper wall over the door to tik_22 (#h577b508bc4852831, which the remake's partner blows away; the
  * GameCube's road there is open from the start). It is left out for the room, once, as soon as the GameCube's
  * collision is in (behind the room's fade in). $TTYD_REMAKE_EXITCLEAR=0: drawn (the old way).
  *
@@ -417,7 +417,7 @@ void tick(Mtx room0, const char* tex) {
       d.record = record;
       std::memcpy(d.at, at, sizeof(d.at));
       // the open clip that swings the leaf away from the room, out along the GameCube's walk (the door models have
-      // one each way, #h77bd8d6953ade752 and C1_Open_C3: tik_18's door swung into the walkway on the first): each clip's last
+      // one each way, #h77bd8d6953ade752 and #h77bd8e6953ade905: tik_18's door swung into the walkway on the first): each clip's last
       // frame, the drawn shapes' middles placed in the world, against the exit's middle along its walk
       const float one[3] = {1.0f, 1.0f, 1.0f};
       const float rad[3] = {rec->rot[0] * 3.14159265f / 180.0f, rec->rot[1] * 3.14159265f / 180.0f,

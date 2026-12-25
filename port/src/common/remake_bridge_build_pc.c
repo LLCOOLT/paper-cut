@@ -1667,6 +1667,18 @@ static void readUnitKinds(Map* kinds, void (*fn)(const char* kind)) {
     }
 }
 
+int portRemakeBridgeUnitNames(int kind, char* out, size_t size) {
+    char number[16];
+    int j;
+    for (j = 0; j < NJOINS; j++) {
+        if (strcmp(kJoins[j].kind, "unitkind") == 0 && atoi(jf(&kJoins[j], 0, number, sizeof(number))) == kind) {
+            jf(&kJoins[j], 1, out, size);
+            return out[0] != '\0';
+        }
+    }
+    return 0;
+}
+
 /* ---- our story-flag rules (remake_flag_rules.inc), answered from the player's files. A rule names GameCube things
  * only; its answer is read here:
  *   'R' room a, record b: the flag of the record named b (a name the GameCube room's script uses too) in the remake

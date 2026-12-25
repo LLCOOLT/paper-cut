@@ -31,7 +31,7 @@ std::unordered_map<std::string, TheatreModel> sTheatreModels; // by path under t
 bool theatreLog() { return envOn("TTYD_REMAKE_THEATRE_LOG"); }
 
 bool theatreOn() {
-  if (const char* e = std::getenv("TTYD_REMAKE_THEATRE"); e != nullptr && e[0] == '0') {
+  if (const char* e = envGet("TTYD_REMAKE_THEATRE"); e != nullptr && e[0] == '0') {
     return false;
   }
   return modelsOn() && !root().empty();

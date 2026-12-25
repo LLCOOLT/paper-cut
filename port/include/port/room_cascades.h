@@ -17,6 +17,7 @@ namespace rcas {
 struct Caster {
   const float (*mv)[4] = nullptr;
   float lo[3]{}, hi[3]{};
+  bool late = false; // doesn't count for the casters' box, and is drawn only into a cascade another caster is in
 };
 struct Cascade {
   bool on = false;

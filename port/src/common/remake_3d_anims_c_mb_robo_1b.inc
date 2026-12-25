@@ -6,7 +6,7 @@
  * one (they answer for that name alone, in their order). A model other tables share (sub-parts) takes its part's
  * battle group, keyed by the GameCube file ("@part" names another's); a "=" row takes one of the remake's
  * aliases by rule ("=FILE", "/b", "/f": remake_3d.cpp rtAliasToken). */
-{"MGN_Z_1", "#hc08da950d1a4aa68"}, /* ? still (the remake has StopA1..D1) */
+{"MGN_Z_1", "#hc0831950d19b6133"}, /* still, whole (his Tattle card's picture, its one use): the first of the remake's four stills hides his body, arms and feet, and the card was empty */
 {"MGN_Z_2", "#hc0831950d19b6133"}, /* ? still */
 {"MGN_A1_5", "#hc8b71b4802f4f9b0"}, /* numbering as A1_1..9 (the n-th attack clip), still */
 {"MGN_A1_10", "#h042a735d064f8124"}, /* numbering as the n-th attack clip, loop 50 both */

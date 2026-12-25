@@ -6,12 +6,17 @@
  * is copied, written into the folder, decrypted or fetched: the files are read where they are, on this device,
  * and packed game files (NSP, XCI, NCA) are never opened. */
 #include "port/remake_music.h"
+#include "port/remake_music_walk.h"
+#include "port/remake_music_zones.h"
+#include "port/remake_snd_env.h"
 #include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 #include "port/labs.h"
 #include "port/remake_toggle.h"
 #include "remake_sound_tables.h"
+#include "remake_paper_music.h"
 #include "port/remake_elf.h"
 #include "port/remake_names.h"
+#include "port/remake_tree.h"
 #include "port/remake_text.h"
 #include "port/remake_script_prep.h"
 #include "port/link_wait.h"
@@ -66,6 +71,7 @@
 #define REMAKE_IOS 1
 #endif
 #endif
+#include "port/remake_find.h"
 
 #define MAX_TRACKS 2048
 #define MAX_LOOPS 1024
@@ -117,12 +123,16 @@ static char sFolder[1024];     /* as picked: a path, or a content:// tree */
 #define STORED_MAX 16384
 static char sStored[STORED_MAX];
 static int sFolderRead;
+static int sFoundByItself; /* sFolder is a default one (none picked): <user>/remake_music, or iOS's Documents' romfs */
+/* remake_music_folder.txt saying a folder found by itself was unlinked: none is looked for again until one is picked */
+#define STORED_UNLINKED "unlinked"
 static int sLost;              /* a folder was picked, but its access is gone (iOS: its bookmark no longer resolves) */
 /* a folder kept from before that isn't usable now, left out (nothing reads it; the link shows as not found):
    GONE not there, NOT_DIR a file where the folder was, UNLISTED a folder (or a phone's picked tree) that can't be
    listed (its access lost, moved or deleted) */
 enum { FOLDER_OK, FOLDER_GONE, FOLDER_NOT_DIR, FOLDER_UNLISTED };
 static int sMissing;
+static int sGeneration; /* (each look at the folder) */
 static char sMissingPath[1024]; /* (the folder as it was kept: shown as not found) */
 static Track* sTracks;
 static int sCount;
@@ -642,7 +652,7 @@ static char* treeCopy(const char* tree) {
     if (sTreeList == NULL || strcmp(sTreeFor, tree) != 0) {
         free(sTreeList);
         idxFree();
-        sTreeList = portAndroidListTree(tree);
+        sTreeList = portTreeListGame(PORT_TREE_REMAKE, tree, NULL);
         snprintf(sTreeFor, sizeof(sTreeFor), "%s", tree);
         sTreeFresh = sTreeList != NULL;
     }
@@ -767,6 +777,7 @@ static void readFolder(void) {
         return;
     }
     sFolderRead = 1;
+    sFoundByItself = 0;
     sLost = 0;
     sMissing = FOLDER_OK;
     sMissingPath[0] = '\0';
@@ -805,6 +816,12 @@ static void readFolder(void) {
         return;
     }
 #endif
+    if (strcmp(sStored, STORED_UNLINKED) == 0) {
+        sFolder[0] = '\0'; /* (a folder found by itself, unlinked: not looked for again) */
+        printf("[remake] unlinked: no folder looked for until one is picked\n");
+        portLogFlushSoon();
+        return;
+    }
     snprintf(sFolder, sizeof(sFolder), "%s", sStored);
 #ifdef REMAKE_IOS
     {
@@ -833,6 +850,7 @@ static void readFolder(void) {
         /* the folder kept from before, as it is now (a Discord report, 0.6.0 on Android: a folder linked, its files
            moved away afterwards, and every start closed): one that can't be used is left out, never read, and the
            link says it isn't found, with Pick again and Unlink */
+        portTreeStored(PORT_TREE_REMAKE, sFolder);
         sMissing = folderState(sFolder);
         if (sMissing != FOLDER_OK) {
             static const char* const kWhy[] = {"", "isn't there", "is a file, not a folder", "can't be listed"};
@@ -864,6 +882,17 @@ static void readFolder(void) {
             }
         }
 #endif
+#ifdef REMAKE_IOS
+        /* then the remake's romfs copied into the app's Documents, beside the disc images (Files: On My iPhone >
+           Paper Cut; issue 143): Documents/romfs, a folder holding it, or a romfs renamed (remake_find.h). Read in
+           place: in the app's own container, no bookmark needed */
+        if (sFolder[0] == '\0' && portRemakeFindIn(portIosDocumentsDir(), dflt, sizeof(dflt))) {
+            snprintf(sFolder, sizeof(sFolder), "%s", dflt);
+            printf("[remake] found in Documents: %s\n", sFolder);
+            portLogFlushSoon();
+        }
+#endif
+        sFoundByItself = sFolder[0] != '\0';
     }
 }
 
@@ -900,6 +929,13 @@ int portRemakeSameFolder(const char* before, const char* now) {
 const char* portRemakeFolderNotFound(void) {
     readFolder();
     return sMissing != FOLDER_OK ? sMissingPath : "";
+}
+
+int portRemakeFolderGeneration(void) { return sGeneration; }
+
+int portRemakeFolderShort(void) {
+    readFolder();
+    return sFolder[0] != '\0' && portTreePart(PORT_TREE_REMAKE, NULL);
 }
 
 const char* portRemakeMusicFolder(void) {
@@ -1189,7 +1225,7 @@ static void readOnDisc(void) {
     }
 }
 
-static int bgmIsMusic(int i) {
+int portBgmOnDisc(int i) {
     readOnDisc();
     return i > 0 && i < (int)sizeof(sOnDisc) && sOnDisc[i] && portBgmName(i)[0] != '\0';
 }
@@ -1260,12 +1296,16 @@ static int bgmHasAny(int i) {
 static RtElf* sGallery;
 static const RtSym* sGallerySym;
 static int sGalleryTried;
+static int sTitlesEarly; /* titles asked for while the names were still being read: asked again once they are */
 
 static const char* galleryTitle(const char* file) {
     static char out[256];
     uint64_t n, i;
     if (file == NULL || file[0] == '\0') {
         return NULL;
+    }
+    if (!rtNamesReady()) {
+        sTitlesEarly = 1;
     }
     if (!sGalleryTried) {
         sGalleryTried = 1;
@@ -1372,6 +1412,8 @@ int portRemakeMusicRescan(void) {
     declare();
     readFolder();
     galleryForget();
+    sGeneration++;
+    rtNamesFolderChanged(); /* (names made while the folder lacked files: made again) */
     sScanned = 1;
     sWalked = sWalkTotal = 0;
     sCount = sLoopCount = sAreaCount = sPacked = 0;
@@ -1438,7 +1480,7 @@ int portRemakeMusicRescan(void) {
     applyLoops();
     sOnDiscRead = 0; /* (the disc's streams looked up again with each scan) */
     for (i = 1; i < portBgmCount(); i++) {
-        if (bgmIsMusic(i)) {
+        if (portBgmOnDisc(i)) {
             sCheck.matched += bgmHasAny(i);
             sCheck.tracks++;
         }
@@ -1462,7 +1504,7 @@ int portRemakeMusicRescan(void) {
         if (portBgmName(i)[0] == '\0') {
             continue;
         }
-        if (!bgmIsMusic(i)) {
+        if (!portBgmOnDisc(i)) {
             printf("[remake]   not counted, no stream on the disc: %s\n", portBgmName(i));
         } else if (!bgmHasAny(i)) {
             printf("[remake]   no remake music for: %s (%s)\n", portBgmName(i), portBgmStream(i));
@@ -1747,7 +1789,7 @@ static int idxReady(void) {
     if (sTreeList == NULL || strcmp(sTreeFor, sFolder) != 0) {
         free(sTreeList);
         idxFree();
-        sTreeList = portAndroidListTree(sFolder);
+        sTreeList = portTreeListGame(PORT_TREE_REMAKE, sFolder, NULL);
         snprintf(sTreeFor, sizeof(sTreeFor), "%s", sFolder);
     }
     if (sIdxMade) {
@@ -2086,67 +2128,105 @@ static int eachIn(char* path, size_t rel0, int depth, void (*fn)(const char*, vo
     return n;
 }
 
+/* the linked folder's RomFS root by kPortRootMarks (a plain folder): its path in out, the mark, or NULL */
+static const PortRootMark* plainRoot(char* out, size_t size) {
+    const PortRootMark* m;
+    for (m = kPortRootMarks; m->rel != NULL; m++) {
+        const size_t k = strlen(m->rel);
+        if (!m->dir) {
+            if (folderFileOnce(m->rel, out, size) && strlen(out) > k + 1) {
+                out[strlen(out) - k - 1] = '\0'; /* (and its '/') */
+                return m;
+            }
+        } else {
+            char base[1024];
+            int up;
+            snprintf(base, sizeof(base), "%s", sFolder);
+            for (up = 0; up <= 3; up++) {
+                static const char* const kInner[] = {"", "/romfs"};
+                char dir[1200];
+                char *cut, *back;
+                int i;
+                for (i = 0; i < 2; i++) {
+                    snprintf(dir, sizeof(dir), "%s%s/%s", base, kInner[i], m->rel);
+                    if (portPathKind(dir) == 2) {
+                        snprintf(out, size, "%s%s", base, kInner[i]);
+                        return m;
+                    }
+                }
+                cut = strrchr(base, '/');
+                back = strrchr(base, '\\');
+                cut = back != NULL && (cut == NULL || back > cut) ? back : cut;
+                if (cut == NULL || cut == base) {
+                    break;
+                }
+                *cut = '\0';
+            }
+        }
+    }
+    return NULL;
+}
+
+/* the RomFS's sound folder picked alone: its files by their paths under the RomFS's root all the same */
+typedef struct {
+    const char* add;
+    void (*fn)(const char* rel, void* user);
+    void* user;
+} EachAdd;
+static void eachAdd(const char* rel, void* user) {
+    const EachAdd* e = (const EachAdd*)user;
+    char full[1300];
+    snprintf(full, sizeof(full), "%s%s", e->add, rel);
+    e->fn(full, e->user);
+}
+
 int portRemakeFolderEach(const char* root, void (*fn)(const char* rel, void* user), void* user) {
-    static const char kKnown[] = "data/data_ui.elf.zst"; /* (a file every remake copy has: where the root is) */
     char path[1200];
+    EachAdd add = {"", fn, user};
     if (fn == NULL) {
         return 0;
     }
     if (root == NULL || root[0] == '\0') {
-        size_t len;
+        const PortRootMark* mark;
         readFolder();
         if (sFolder[0] == '\0') {
             return 0;
         }
 #ifdef __ANDROID__
-        if (PORT_ANDROID_IS_CONTENT_URI(sFolder)) { /* the tree's listing: the known file's path says the root */
+        if (PORT_ANDROID_IS_CONTENT_URI(sFolder)) { /* the tree's listing: the paths in it say the root */
             char* list = treeCopy(sFolder);
             char* line;
-            char prefix[1024] = "";
-            int found = 0, n = 0, pass;
+            char prefix[1024];
+            int n = 0;
             if (list == NULL) {
                 return 0;
             }
-            for (pass = 0; pass < 2; pass++) {
-                char* copy = pass == 0 ? strdup(list) : list;
-                for (line = copy; line != NULL && *line != '\0';) {
-                    char* nl = strchr(line, '\n');
-                    const char *file, *uri, *rel;
-                    if (nl != NULL) {
-                        *nl = '\0';
-                    }
-                    if (treeLine(line, &file, &uri, &rel) && rel != file) {
-                        const size_t l = strlen(rel), k = sizeof(kKnown) - 1;
-                        if (pass == 0 && l >= k && strcmp(rel + l - k, kKnown) == 0 &&
-                            (l == k || rel[l - k - 1] == '/') && (!found || l - k < strlen(prefix))) {
-                            snprintf(prefix, sizeof(prefix), "%.*s", (int)(l - k), rel);
-                            found = 1;
-                        } else if (pass == 1 && found && strncmp(rel, prefix, strlen(prefix)) == 0) {
-                            fn(rel + strlen(prefix), user);
-                            n++;
-                        }
-                    }
-                    line = nl != NULL ? nl + 1 : NULL;
+            mark = portTreeRoot(list, prefix, sizeof(prefix));
+            for (line = list; mark != NULL && *line != '\0';) {
+                char* nl = strchr(line, '\n');
+                const char *file, *uri, *rel;
+                if (nl != NULL) {
+                    *nl = '\0';
                 }
-                if (pass == 0) {
-                    free(copy);
+                if (treeLine(line, &file, &uri, &rel) && rel != file && strncmp(rel, prefix, strlen(prefix)) == 0) {
+                    add.add = mark->add;
+                    eachAdd(rel + strlen(prefix), &add);
+                    n++;
                 }
-                if (!found) {
+                if (nl == NULL) {
                     break;
                 }
+                line = nl + 1;
             }
             free(list);
             return n;
         }
 #endif
-        if (!portRemakeFolderFile(kKnown, path, sizeof(path))) {
+        mark = plainRoot(path, sizeof(path));
+        if (mark == NULL) {
             return 0;
         }
-        len = strlen(path);
-        if (len <= sizeof(kKnown)) {
-            return 0;
-        }
-        path[len - (sizeof(kKnown) - 1) - 1] = '\0'; /* (and its '/') */
+        add.add = mark->add;
     } else if (portRemakeIsTreePath(root)) {
 #ifdef __ANDROID__
         /* the picked tree as a folder (remake_3d.cpp's root on Android): every file listed under root */
@@ -2196,17 +2276,22 @@ int portRemakeFolderEach(const char* root, void (*fn)(const char* rel, void* use
     } else {
         snprintf(path, sizeof(path), "%s", root);
     }
-    return eachIn(path, strlen(path) + 1, 0, fn, user);
+    return eachIn(path, strlen(path) + 1, 0, eachAdd, &add);
 }
 
 void portRemakeMusicSetFolder(const char* path) {
     char file[1100];
+    int unlinkFound;
     readFolder();
+    /* unlinking a folder found by itself (none picked) keeps it unlinked: otherwise it was found again at once */
+    unlinkFound = (path == NULL || path[0] == '\0') && sFoundByItself;
     snprintf(sFolder, sizeof(sFolder), "%s", path != NULL ? path : "");
-    snprintf(sStored, sizeof(sStored), "%s", sFolder);
+    snprintf(sStored, sizeof(sStored), "%s", unlinkFound ? STORED_UNLINKED : sFolder);
+    sFoundByItself = 0;
     sLost = 0;
     sMissing = FOLDER_OK;
     sMissingPath[0] = '\0';
+    portTreeStored(PORT_TREE_REMAKE, sFolder);
 #ifdef REMAKE_IOS
     if (sFolder[0] != '\0') {
         static char mark[STORED_MAX];
@@ -2228,6 +2313,23 @@ void portRemakeMusicSetFolder(const char* path) {
     portRemakeMusicRescan();
     /* the room scripts' reader lets go of the old folder's rows and reads again on the next ask (one picked after
      * boot: the new folder's) */
+    portRemakeScriptRestart();
+}
+
+const char* portRemakeFolderStored(void) {
+    readFolder();
+    return sStored;
+}
+
+void portRemakeFolderPutBack(const char* stored) {
+    char file[1100];
+    userFile(file, sizeof(file), "remake_music_folder.txt");
+    portFileWriteAll(file, stored, strlen(stored));
+    sFolderRead = 0; /* (read as at the start: one that can't be read is again the link that isn't found) */
+    readFolder();
+    printf("[remake] the folder before kept: %s\n",
+           sFolder[0] != '\0' ? sFolder : sMissing != FOLDER_OK ? sMissingPath : "(none)");
+    portRemakeMusicRescan();
     portRemakeScriptRestart();
 }
 
@@ -2277,7 +2379,7 @@ void portRemakeTreeAdopt(const char* tree, char* list) {
     pthread_mutex_lock(&sTreeLock);
     free(sTreeList);
     idxFree();
-    sTreeList = list;
+    sTreeList = portTreeListGame(PORT_TREE_REMAKE, tree, list);
     snprintf(sTreeFor, sizeof(sTreeFor), "%s", tree);
     sTreeFresh = 1;
     pthread_mutex_unlock(&sTreeLock);
@@ -2364,6 +2466,11 @@ static void tellWhy(void) {
 
 void portRemakeMusicFrame(void) {
     const char* why;
+    portRemakeMusicWalkFrame();
+    if (sTitlesEarly && rtNamesReady()) {
+        sTitlesEarly = 0; /* (the jukebox named the files, not the titles, for the rest of the session) */
+        galleryForget();
+    }
     if (sWhyFrames <= 0 || portMenuOpen()) {
         return; /* (not over a menu: it waits until the menu is closed) */
     }
@@ -2492,11 +2599,32 @@ static const Track* playerPick(int id, const char* map) {
     return NULL;
 }
 
+int portRemakeMusicPlayerPicked(int id, const char* map) {
+    return playerPick(id, map) != NULL;
+}
+
+int portRemakeMusicPlaysIn(const char* map) {
+    return portRemakeMusicOn() && !portRemakeLookHeld() && (*sOn != 2 || areaTakesRemake(map));
+}
+
+/* a fight with a theme of its own whose game track another fight has too (Prince Mush's, over Rawk Hawk's): the place
+   its row in the track map names, in the ring it is fought in; NULL none */
+static const char *sFightRoom, *sFightPlace;
+
+void portRemakeMusicFightPlace(const char* room, const char* place) {
+    sFightRoom = room;
+    sFightPlace = place;
+}
+
 /* the remake's track for game track id in room map, in the order the player's word, then the area's, wins */
 static const Track* pick(int id, const char* map) {
     const char* name = portBgmName(id);
     const Track* t;
     if ((t = playerPick(id, map)) != NULL) {
+        return t;
+    }
+    if (sFightPlace != NULL && map != NULL && isBattleMusic(name) && strcmp(map, sFightRoom) == 0 &&
+        (t = trackForEntry(portRemakeEntryFor(name, sFightPlace, 1))) != NULL) {
         return t;
     }
     if ((t = trackForEntry(portRemakeEntryFor(name, map, 1))) != NULL) {
@@ -2573,7 +2701,7 @@ int portRemakeMusicFor(int id, const char* map, char* path, size_t pathSize, cha
             return 0;
         }
         for (k = 0; want != NULL && k < sCount && t == NULL; k++) {
-            if (sTracks[k].playable && strcmp(sTracks[k].name, want) == 0) {
+            if (sTracks[k].playable && rtNameEq(want, sTracks[k].name)) {
                 t = &sTracks[k];
                 printf("[places] %s: its pick\n", bgm);
                 portLogFlushSoon();
@@ -2643,6 +2771,20 @@ int portRemakeMusicPart(const char* path, const char* part, char* out, size_t si
     }
     exportPath(p, out, size);
     return 1;
+}
+
+int portRemakeMusicFightWon(const char* path) {
+    const Track* t;
+    if (!portRemakeMusicOn() || portRemakeLookHeld() || (t = trackAt(path)) == NULL || partOf(t, "Win") == NULL) {
+        return 0;
+    }
+    sBattleTrack = (int)(t - sTracks);
+    return 1;
+}
+
+int portRemakeMusicHasFight(int id, const char* map) {
+    return portRemakeMusicOn() && !portRemakeLookHeld() && id > 0 && id < portBgmCount() &&
+           isBattleMusic(portBgmName(id)) && (*sOn != 2 || areaTakesRemake(map)) && pick(id, map) != NULL;
 }
 
 int portRemakeMusicThinkTimes(int partner, float* delayMs, float* fadeMs) {
@@ -3484,6 +3626,91 @@ int portEvtRemakeTown(EventEntry* event, int isFirstCall) {
     return EVT_RETURN_DONE;
 }
 
+/* ---- X-Naut Fortress's per-floor stems ----
+   The fortress's base track A plays alongside five floor stems (B: First Floor, C..F: Sublevels One..Four).
+   Rooms map to their floor (instant snap on room entry); inside the central elevator hall aji_01, Mario's Y
+   position crossfades between floors over TOWN_FADE_MS. */
+enum { FORTRESS_B, FORTRESS_C, FORTRESS_D, FORTRESS_E, FORTRESS_F, FORTRESS_STEMS };
+static const char* const kFortressA = "#ha55c41c7734df06b";
+static const char* const kFortressFile[FORTRESS_STEMS] = {
+    "#ha55c42c7734df21e", "#ha55c43c7734df3d1", "#ha55c44c7734df584", "#ha55c45c7734df737", "#ha55c46c7734df8ea"
+};
+static volatile float sFortressWant[FORTRESS_STEMS] = {1.f, 0.f, 0.f, 0.f, 0.f};
+static volatile float sFortressFadeMs;
+static volatile unsigned sFortressSerial = 1;
+
+static void fortressSet(int floor, float fadeMs) {
+    int i;
+    for (i = 0; i < FORTRESS_STEMS; i++) {
+        sFortressWant[i] = (i == floor) ? 1.f : 0.f;
+    }
+    sFortressFadeMs = fadeMs;
+    __atomic_add_fetch(&sFortressSerial, 1u, __ATOMIC_RELEASE);
+    if (portMusicLogOn()) {
+        printf("[remake] fortress stems: floor %d over %.0f ms\n", floor, (double)fadeMs);
+        portLogFlushSoon();
+    }
+}
+
+static int fortressFloorOf(const char* room, float marioY) {
+    if (room == NULL) {
+        return 0;
+    }
+    if (strcmp(room, "aji_01") == 0) {
+        if (marioY >= 2500.f) return 0;
+        if (marioY >= 1500.f) return 1;
+        if (marioY >= 500.f) return 2;
+        if (marioY >= -500.f) return 3;
+        return 4;
+    }
+    if (strcmp(room, "aji_00") == 0 || strcmp(room, "aji_02") == 0 || strcmp(room, "aji_19") == 0) return 0;
+    if (strcmp(room, "aji_03") == 0 || strcmp(room, "aji_04") == 0) return 1;
+    if (strcmp(room, "aji_05") == 0 || strcmp(room, "aji_06") == 0 || strcmp(room, "aji_07") == 0 ||
+        strcmp(room, "aji_08") == 0 || strcmp(room, "aji_09") == 0 || strcmp(room, "aji_10") == 0 ||
+        strcmp(room, "aji_11") == 0) return 2;
+    if (strcmp(room, "aji_12") == 0 || strcmp(room, "aji_13") == 0 || strcmp(room, "aji_14") == 0 ||
+        strcmp(room, "aji_18") == 0) return 3;
+    if (strcmp(room, "aji_15") == 0 || strcmp(room, "aji_16") == 0 || strcmp(room, "aji_17") == 0) return 4;
+    return 0;
+}
+
+void portRemakeMusicFortressFrame(const char* room, float marioY) {
+    static char map[16];
+    static int floor = -1;
+    const char* now = room != NULL ? room : "";
+    const int f = fortressFloorOf(now, marioY);
+    if (strncmp(now, map, sizeof(map)) != 0) {
+        snprintf(map, sizeof(map), "%s", now);
+        floor = f;
+        fortressSet(f, 0.f);
+        return;
+    }
+    if (strcmp(now, "aji_01") == 0 && f != floor) {
+        floor = f;
+        fortressSet(f, TOWN_FADE_MS);
+    }
+}
+
+/* ---- The Great Tree's countdown ----
+   Two pieces of one length, started together: the one the field has and the one a fight has, in the field's place at
+   the same bar (port/remake_fight_music.h says when). */
+static const char kCountField[] = "#h6f85978b75699aad", kCountFight[] = "#h6f85948b75699594";
+static volatile float sCountWant, sCountFadeMs; /* (0 the field's, 1 the fight's) */
+static volatile unsigned sCountSerial = 1;
+
+void portRemakeMusicCountdown(int fight, float fadeMs) {
+    if ((sCountWant != 0.f) == (fight != 0)) {
+        return;
+    }
+    sCountWant = fight ? 1.f : 0.f;
+    sCountFadeMs = fadeMs;
+    __atomic_add_fetch(&sCountSerial, 1u, __ATOMIC_RELEASE);
+    if (portMusicLogOn()) {
+        printf("[remake] countdown music: the %s's over %.0f ms\n", fight ? "fight" : "field", (double)fadeMs);
+        portLogFlushSoon();
+    }
+}
+
 typedef struct Stream {
     NxOpus* opus;
     NxAudio* nx;
@@ -3503,10 +3730,26 @@ typedef struct Stream {
     int duck;     /* (the remake's duck kind for this file, -1 none: rsDuckMusic) */
     float duckVol, duckFadeMs, duckBackMs; /* (its volume, fade and the way back's fade) */
     float duckGain; /* (where its duck is now: 1 none) */
+    char envBase[96]; /* (its name for the environment silences: port/remake_snd_env.h) */
+    int envKnown;     /* (its flags read: the tables were there) */
+    unsigned envFlags;
+    float envGain;    /* (where its silences are now) */
+    PaperMusic paper; /* (Mario's paper moves: portRemakeSndEnvPaper) */
+    int field;        /* (the room's music, going on through a fight: portRemakeSndEnvFieldGain) */
+    int zones;        /* (the room's music: at the levels of where Mario stands, portRemakeMusicStreamZones) */
+    float zoneWant[RMZ_TRACKS], zoneGain[RMZ_TRACKS];
     int town;     /* (Rogueport's town music: the file is its stem A and the stems its other four) */
+    unsigned char zoneOf[STEMS_MAX + 1]; /* (each stem's part of the piece, the file's own last: zoneTrack) */
     signed char townOf[STEMS_MAX]; /* (each stem's TOWN_*, -1 none) */
     float townGain[TOWN_STEMS], townFrom[TOWN_STEMS], townTo[TOWN_STEMS];
     unsigned townPos, townLen, townSerial; /* (the fade's frame and length; sTownSerial it follows) */
+    unsigned char fortress; /* (X-Naut Fortress: stem A with per-floor stems B..F) */
+    signed char fortressOf[STEMS_MAX]; /* (each stem's FORTRESS_*, -1 none) */
+    float fortressGain[FORTRESS_STEMS], fortressFrom[FORTRESS_STEMS], fortressTo[FORTRESS_STEMS];
+    unsigned fortressPos, fortressLen, fortressSerial;
+    int count;        /* (the countdown's: 1 + its fight piece's place among the stems, 0 not it) */
+    float countFrom, countTo;
+    unsigned countPos, countLen, countSerial;
     int stemSkip[STEMS_MAX]; /* (frames of the next block before a stem taken late comes in) */
     int stemFade[STEMS_MAX], stemFadeLen[STEMS_MAX]; /* (smooth 150 ms ramp on late-stem entry) */
     float stemVolFrom[STEMS_MAX]; /* (a stem opened before the tables, at the table's volume once they are: */
@@ -3530,7 +3773,9 @@ typedef struct Stream {
     NxOpus* offerStem[STEMS_MAX];
     float offerVol[STEMS_MAX];
     unsigned char offerOnce[STEMS_MAX];
+    unsigned char offerZone[STEMS_MAX];
     signed char offerTown[STEMS_MAX];
+    signed char offerFortress[STEMS_MAX];
     float offerOwnVol;
     int offerDuck;
     float offerDuckVol, offerDuckFadeMs, offerDuckBackMs;
@@ -3560,6 +3805,48 @@ static void townFollow(Stream* s) {
     }
     s->townPos = 0;
     s->townLen = (unsigned)(sTownFadeMs * (float)(s->rate > 0 ? s->rate : 48000) / 1000.f);
+}
+
+/* how far the countdown's music is from the field's piece to the fight's, at the fade's frame pos */
+static float countAt(const Stream* s, unsigned pos) {
+    return pos >= s->countLen ? s->countTo
+                              : s->countFrom + (s->countTo - s->countFrom) * (float)pos / (float)s->countLen;
+}
+
+static void countFollow(Stream* s) {
+    const unsigned serial = __atomic_load_n(&sCountSerial, __ATOMIC_ACQUIRE);
+    if (serial != s->countSerial) {
+        s->countSerial = serial;
+        s->countFrom = countAt(s, s->countPos);
+        s->countTo = sCountWant;
+        s->countPos = 0;
+        s->countLen = (unsigned)(sCountFadeMs * (float)(s->rate > 0 ? s->rate : 48000) / 1000.f);
+    }
+}
+
+static void fortressAt(const Stream* s, unsigned pos, float* g) {
+    int k;
+    for (k = 0; k < FORTRESS_STEMS; k++) {
+        g[k] = pos >= s->fortressLen
+                   ? s->fortressTo[k]
+                   : s->fortressFrom[k] + (s->fortressTo[k] - s->fortressFrom[k]) * (float)pos / (float)s->fortressLen;
+    }
+}
+
+static void fortressFollow(Stream* s) {
+    const unsigned serial = __atomic_load_n(&sFortressSerial, __ATOMIC_ACQUIRE);
+    int k;
+    if (!s->fortress || serial == s->fortressSerial) {
+        return;
+    }
+    s->fortressSerial = serial;
+    fortressAt(s, s->fortressPos, s->fortressGain);
+    for (k = 0; k < FORTRESS_STEMS; k++) {
+        s->fortressFrom[k] = s->fortressGain[k];
+        s->fortressTo[k] = sFortressWant[k];
+    }
+    s->fortressPos = 0;
+    s->fortressLen = (unsigned)(sFortressFadeMs * (float)(s->rate > 0 ? s->rate : 48000) / 1000.f);
 }
 
 /* the file's duck (rsDuckMusic), if its sounds fire it: its gain eased toward the rule's volume over the rule's fade,
@@ -3594,6 +3881,107 @@ static void duckApply(Stream* s, short* out, int frames) {
     }
 }
 
+/* the remake's environment silences on the file (port/remake_snd_env.h): its gain eased across the block from where
+   it was to where the game frame has it now (the silences move once a frame; the block spreads that step) */
+#define LATE_OWN_VOL_MS 4000 /* (a file's own volume from tables made after it opened: eased in over this) */
+
+static short softLimit(float v);
+
+void portRemakeMusicStreamField(void* stream, int on) {
+    ((Stream*)stream)->field = on;
+}
+
+void portRemakeMusicStreamZones(void* stream, const float* level) {
+    Stream* s = (Stream*)stream;
+    int i;
+    for (i = 0; i < RMZ_TRACKS; i++) {
+        s->zoneWant[i] = level[i];
+        if (!s->zones) {
+            s->zoneGain[i] = level[i];
+        }
+    }
+    s->zones = 1;
+}
+
+static int townIndex(const char* name, size_t n);
+static int nameIs(const char* key, const char* name, size_t n);
+
+/* which of its piece's parts a file is (RspZone's masks: the first one 0), by its name: Rogueport's are its stems, a
+   dungeon's its letters or its places in a row. An event's piece, or a file named otherwise, is one part alone */
+static int zoneTrack(const char* name, size_t n) {
+    static const struct {
+        const char* file;
+        int track;
+    } kOther[] = {{"#h4c4a339bda6d40c9", 1}, {"#h964632c5fe296038", 2}, {"#hdb8d8670a5dfbda5", 3}};
+    static const char* const kPlace[] = {"_1st", "_2nd", "_3rd"};
+    size_t i;
+    const int town = townIndex(name, n);
+    if (town >= 0) {
+        return town;
+    }
+    for (i = 0; i < sizeof(kOther) / sizeof(kOther[0]); i++) {
+        if (nameIs(kOther[i].file, name, n)) {
+            return kOther[i].track;
+        }
+    }
+    if (n < 8 || !rtNamePrefixIs(name, "#p059f9711c7951511", 8)) {
+        return 0;
+    }
+    for (i = 0; i < 3; i++) {
+        if (n > 4 && strncmp(name + n - 4, kPlace[i], 4) == 0) {
+            return (int)i;
+        }
+    }
+    return name[n - 2] == '_' && name[n - 1] >= 'A' && name[n - 1] <= 'D' ? name[n - 1] - 'A' : 0;
+}
+
+static void envApply(Stream* s, short* out, int frames) {
+    float target, step;
+    int i;
+    if (frames <= 0 || s->envBase[0] == '\0') {
+        return;
+    }
+    if (!s->envKnown) {
+        if (!rsTablesReady()) {
+            return;
+        }
+        s->envFlags = rsMusicEnvFlags(s->envBase);
+        s->envKnown = 1;
+        if (portMusicLogOn()) { /* (read late: the tables came after the file opened) */
+            printf("[music log] %s env flags 0x%x\n", s->envBase, s->envFlags);
+            portLogFlushSoon();
+        }
+    }
+    target = s->field ? portRemakeSndEnvFieldGain(s->envFlags) : portRemakeSndEnvMusicGain(s->envFlags);
+    if (target == 1.f && s->envGain == 1.f) {
+        return;
+    }
+    step = (target - s->envGain) / (float)frames;
+    if (target > 1.f || s->envGain > 1.f) { /* (louder than the file: bent to full scale, never clipped) */
+        for (i = 0; i < frames; i++) {
+            const float g = s->envGain + step * (float)(i + 1);
+            out[i * 2] = softLimit((float)out[i * 2] * g);
+            out[i * 2 + 1] = softLimit((float)out[i * 2 + 1] * g);
+        }
+        s->envGain = target;
+        return;
+    }
+    for (i = 0; i < frames; i++) {
+        const float g = s->envGain + step * (float)(i + 1);
+        out[i * 2] = (short)((float)out[i * 2] * g);
+        out[i * 2 + 1] = (short)((float)out[i * 2 + 1] * g);
+    }
+    s->envGain = target;
+}
+
+float portRemakeMusicSilenceNow(const char* path) {
+    char base[96];
+    if (path == NULL || !portRemakeMusicIsFile(path) || !musicName(path, base, sizeof(base)) || !rsTablesReady()) {
+        return 1.f;
+    }
+    return portRemakeSndEnvMusicGain(rsMusicEnvFlags(base));
+}
+
 /* the remake's duck for the music file at path into s (s->duck its kind, -1 none) */
 static void duckFor(Stream* s, const char* path) {
     char base[96];
@@ -3609,6 +3997,8 @@ static void duckFor(Stream* s, const char* path) {
         }
     }
 }
+
+static int zoneTrack(const char* name, size_t n);
 
 static int sStemsOffering; /* (lateOffer is opening a stream's late stems: logged as taken, not as opened) */
 
@@ -3640,8 +4030,10 @@ static int stemAdd(Stream* s, const char* path, int once, float vol, const NxOpu
     s->stemVol[s->stems] = vol;
     s->stemOnce[s->stems] = (unsigned char)(once != 0);
     s->townOf[s->stems] = -1;
+    s->fortressOf[s->stems] = -1;
     {
-        char leaf[160];
+        char leaf[160], base[96];
+        s->zoneOf[s->stems] = musicName(path, base, sizeof(base)) ? (unsigned char)zoneTrack(base, strlen(base)) : 0;
         snprintf(s->stemName[s->stems], sizeof(s->stemName[0]), "%s", leafName(path, leaf, sizeof(leaf)));
     }
     s->stem[s->stems++] = o;
@@ -3667,6 +4059,33 @@ static int townIndex(const char* name, size_t n) {
         }
     }
     return -1;
+}
+
+static int fortressIsA(const char* name, size_t n) {
+    char one[96];
+    const char* f = rtNameOf(kFortressA);
+    snprintf(one, sizeof(one), "%.*s", (int)(n < sizeof(one) ? n : sizeof(one) - 1), name);
+    return rtNameHasKey(f) ? rtNameEq(kFortressA, one) : strlen(f) == n && strncasecmp(name, f, n) == 0;
+}
+
+static int fortressIndex(const char* name, size_t n) {
+    char one[96];
+    int k;
+    snprintf(one, sizeof(one), "%.*s", (int)(n < sizeof(one) ? n : sizeof(one) - 1), name);
+    for (k = 0; k < FORTRESS_STEMS; k++) {
+        const char* f = rtNameOf(kFortressFile[k]);
+        if (rtNameHasKey(f) ? rtNameEq(kFortressFile[k], one) : strlen(f) == n && strncasecmp(name, f, n) == 0) {
+            return k;
+        }
+    }
+    return -1;
+}
+
+static int nameIs(const char* key, const char* name, size_t n) {
+    char one[96];
+    const char* f = rtNameOf(key);
+    snprintf(one, sizeof(one), "%.*s", (int)(n < sizeof(one) ? n : sizeof(one) - 1), name);
+    return rtNameHasKey(f) ? rtNameEq(key, one) : strlen(f) == n && strncasecmp(name, f, n) == 0;
 }
 
 /* name[0..n) as the log gives a remake file's name: its key (port/remake_names.h; rows match the keys) */
@@ -3763,6 +4182,7 @@ static void stemsOpenAs(Stream* s, const char* file, const NxOpusInfo* own, int 
         float volume;
         const char* stemFile = rsStem(k, &member, &volume);
         if (stemFile == NULL || strlen(stemFile) != n || strncasecmp(base, stemFile, n) != 0 ||
+            (nameIs(kCountField, base, n) && nameIs(kCountFight, member, strlen(member))) || /* (below) */
             !stemPath(file, dir, member, path, sizeof(path))) {
             continue;
         }
@@ -3771,6 +4191,7 @@ static void stemsOpenAs(Stream* s, const char* file, const NxOpusInfo* own, int 
             snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s%s%s", names[0] ? ", " : "",
                      stemKey(member, strlen(member), key), s->stemOnce[s->stems - 1] ? " (over its start)" : "");
             s->townOf[s->stems - 1] = (signed char)townIndex(member, strlen(member));
+            s->fortressOf[s->stems - 1] = (signed char)fortressIndex(member, strlen(member));
         }
     }
     if (townIndex(base, n) == TOWN_A && needTown) {
@@ -3808,6 +4229,45 @@ static void stemsOpenAs(Stream* s, const char* file, const NxOpusInfo* own, int 
             s->townGain[k] = s->townFrom[k] = s->townTo[k] = sTownWant[k];
         }
         s->townPos = s->townLen = 0;
+    }
+    if (nameIs(kCountField, base, n) && !lateOnly &&
+        stemPath(file, dir, rtNameOf(kCountFight), path, sizeof(path)) && stemAdd(s, path, 0, fileVolume(path), own)) {
+        s->count = s->stems; /* (without its file: the field's piece alone, in a fight too) */
+        s->countSerial = __atomic_load_n(&sCountSerial, __ATOMIC_ACQUIRE);
+        s->countFrom = s->countTo = sCountWant;
+        s->countPos = s->countLen = 0;
+        snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s%s", names[0] ? ", " : "", kCountFight);
+    }
+    if (fortressIsA(base, n) && needTown) {
+        int k, haveB = 0;
+        s->fortress = 1;
+        for (k = 0; k < s->stems; k++) {
+            haveB |= s->fortressOf[k] == FORTRESS_B;
+        }
+        if (!haveB && !lateOnly) {
+            if (!tables || rsStemCount() == 0) {
+                s->ownVol = 1.f; /* (ours: whole until the player's tables are read) */
+            }
+            if (stemPath(file, dir, rtNameOf(kFortressFile[FORTRESS_B]), path, sizeof(path)) &&
+                stemAdd(s, path, 0, s->ownVol, own)) {
+                s->fortressOf[s->stems - 1] = FORTRESS_B;
+                snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s%s", names[0] ? ", " : "",
+                         kFortressFile[FORTRESS_B]);
+            }
+        }
+        for (k = FORTRESS_C; k < FORTRESS_STEMS; k++) {
+            if (stemPath(file, dir, rtNameOf(kFortressFile[k]), path, sizeof(path)) &&
+                stemAdd(s, path, 0, s->ownVol, own)) {
+                s->fortressOf[s->stems - 1] = (signed char)k;
+                snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s%s", names[0] ? ", " : "",
+                         kFortressFile[k]);
+            }
+        }
+        s->fortressSerial = __atomic_load_n(&sFortressSerial, __ATOMIC_ACQUIRE);
+        for (k = 0; k < FORTRESS_STEMS; k++) {
+            s->fortressGain[k] = s->fortressFrom[k] = s->fortressTo[k] = sFortressWant[k];
+        }
+        s->fortressPos = s->fortressLen = 0;
     }
     if (s->stems > 0) {
         char key[20];
@@ -3886,7 +4346,7 @@ static void lateOffer(Stream* s) {
     {
         int hasTown = 0;
         for (i = 0; i < s->stems; i++) {
-            if (s->townOf[i] >= TOWN_C) {
+            if (s->townOf[i] >= TOWN_C || s->fortressOf[i] >= FORTRESS_C) {
                 hasTown = 1;
                 break;
             }
@@ -3917,6 +4377,18 @@ static void lateOffer(Stream* s) {
                 }
             }
         }
+        if (t->fortressOf[i] >= 0) {
+            for (j = 0; j < s->stems; j++) {
+                if (s->fortressOf[j] == t->fortressOf[i]) {
+                    dup = 1;
+                    if (fabsf(s->stemVol[j] - t->stemVol[i]) > 0.0005f && s->offerSetN < STEMS_MAX) {
+                        s->offerSetAt[s->offerSetN] = j;
+                        s->offerSetVol[s->offerSetN++] = t->stemVol[i];
+                    }
+                    break;
+                }
+            }
+        }
         if (dup || !portNxOpusSeek(t->stem[i], s->offerAt)) {
             portNxOpusClose(t->stem[i]); /* (already open or laid over the start, already over: as a seek past it) */
             continue;
@@ -3925,6 +4397,8 @@ static void lateOffer(Stream* s) {
         s->offerVol[n] = t->stemVol[i];
         s->offerOnce[n] = t->stemOnce[i];
         s->offerTown[n] = t->townOf[i];
+        s->offerZone[n] = t->zoneOf[i];
+        s->offerFortress[n] = t->fortressOf[i];
         n++;
     }
     s->offerN = n;
@@ -4015,6 +4489,8 @@ static void stemsTake(Stream* s, int frames) {
         s->stemVol[s->stems] = s->offerVol[i]; /* (the table's volume times the file's own, as at an open) */
         s->stemOnce[s->stems] = s->offerOnce[i];
         s->townOf[s->stems] = s->offerTown[i];
+        s->zoneOf[s->stems] = s->offerZone[i];
+        s->fortressOf[s->stems] = s->offerFortress[i];
         s->stemSkip[s->stems] = (int)(s->offerAt - s->pos);
         s->stemFadeLen[s->stems] = ramp;
         s->stemFade[s->stems] = ramp;
@@ -4032,10 +4508,14 @@ static void stemsTake(Stream* s, int frames) {
     }
     s->offerSetN = 0;
     if (s->offerOwnVol != s->ownVol) {
+        /* (the file's own volume, known only now: the tables were made after it opened, on the first launch with
+           the remake. Eased in over LATE_OWN_VOL_MS, slow enough to go unheard as a step; at 150 ms, the stems'
+           fade, the Twilight Town music dropped 4 dB at once a minute in) */
+        const int slow = (s->rate > 0 ? s->rate : 48000) / 1000 * LATE_OWN_VOL_MS;
         s->ownVolFrom = s->ownVol;
         s->ownVol = s->offerOwnVol;
-        s->ownVolFadeLen = ramp;
-        s->ownVolFade = ramp;
+        s->ownVolFadeLen = slow;
+        s->ownVolFade = slow;
     }
     if (s->offerDuck >= 0) {
         s->duckVol = s->offerDuckVol;
@@ -4073,9 +4553,17 @@ static short softLimit(float v) {
 /* the members' frames mixed with out's (the file's own), each at its volume */
 static void stemsMix(Stream* s, short* out, int frames) {
     int j, i;
-    if (frames <= 0 || (s->stems == 0 && s->ownVol == 1.f && s->ownVolFade == 0)) {
+    float z0[RMZ_TRACKS], z1[RMZ_TRACKS]; /* (each part's level at this block's start and end) */
+    int zoned = 0;
+    for (j = 0; j < RMZ_TRACKS; j++) {
+        z0[j] = s->zones ? s->zoneGain[j] : 1.f;
+        z1[j] = s->zones ? s->zoneWant[j] : 1.f;
+        zoned |= z0[j] != 1.f || z1[j] != 1.f;
+    }
+    if (frames <= 0 || (s->stems == 0 && s->ownVol == 1.f && s->ownVolFade == 0 && !zoned)) {
         return;
     }
+    memcpy(s->zoneGain, z1, sizeof(z1));
     if (s->stemBufFrames < frames) {
         short* b = realloc(s->stemBuf, sizeof(short) * 2u * (size_t)frames);
         int* acc = realloc(s->stemAcc, sizeof(int) * 2u * (size_t)frames);
@@ -4092,14 +4580,30 @@ static void stemsMix(Stream* s, short* out, int frames) {
     }
     /* (the town's: each stem's gain from where its fade is at this block's start to its end; the others 1) */
     float g0[TOWN_STEMS], g1[TOWN_STEMS];
+    float fg0[FORTRESS_STEMS], fg1[FORTRESS_STEMS];
     if (s->town) {
         townFollow(s);
         townAt(s, s->townPos, g0);
         s->townPos = s->townPos + (unsigned)frames < s->townLen ? s->townPos + (unsigned)frames : s->townLen;
         townAt(s, s->townPos, g1);
     }
+    if (s->fortress) {
+        fortressFollow(s);
+        fortressAt(s, s->fortressPos, fg0);
+        s->fortressPos = s->fortressPos + (unsigned)frames < s->fortressLen ? s->fortressPos + (unsigned)frames
+                                                                            : s->fortressLen;
+        fortressAt(s, s->fortressPos, fg1);
+    }
+    float c0 = 0.f, c1 = 0.f;
+    if (s->count) {
+        countFollow(s);
+        c0 = countAt(s, s->countPos);
+        s->countPos = s->countPos + (unsigned)frames < s->countLen ? s->countPos + (unsigned)frames : s->countLen;
+        c1 = countAt(s, s->countPos);
+    }
     {
-        const float a = s->town ? g0[TOWN_A] : 1.f, d = (s->town ? g1[TOWN_A] : 1.f) - a;
+        const int zt = s->zoneOf[STEMS_MAX];
+        const float a = (s->town ? g0[TOWN_A] : 1.f - c0) * z0[zt], d = (s->town ? g1[TOWN_A] : 1.f - c1) * z1[zt] - a;
         for (i = 0; i < frames; i++) {
             float ov = s->ownVol;
             if (s->ownVolFade > 0) {
@@ -4121,6 +4625,18 @@ static void stemsMix(Stream* s, short* out, int frames) {
         if (s->town && s->townOf[j] >= 0) {
             a = g0[s->townOf[j]];
             d = g1[s->townOf[j]] - a;
+        } else if (s->fortress && s->fortressOf[j] >= 0) {
+            a = fg0[s->fortressOf[j]];
+            d = fg1[s->fortressOf[j]] - a;
+        } else if (s->count == j + 1) {
+            a = c0;
+            d = c1 - a;
+        }
+        if (zoned) {
+            const int zt = s->zoneOf[j];
+            d = (a + d) * z1[zt];
+            a *= z0[zt];
+            d -= a;
         }
         {
             const int sk = s->stemSkip[j]; /* (taken late: from its frame in this block) */
@@ -4224,6 +4740,18 @@ void* portRemakeMusicStreamOpen(const char* path, PortRemakeStreamInfo* info, ch
             stemsOpen(s, file, &oi);
             duckFor(s, file);
             s->duckGain = 1.f;
+            s->envGain = 1.f;
+            if (musicName(file, s->envBase, sizeof(s->envBase))) {
+                s->zoneOf[STEMS_MAX] = (unsigned char)zoneTrack(s->envBase, strlen(s->envBase));
+            }
+            if (s->envBase[0] != '\0' && rsTablesReady()) {
+                s->envFlags = rsMusicEnvFlags(s->envBase);
+                s->envKnown = 1;
+                if (portMusicLogOn()) { /* (tools/port/audio_oracle.py's env check) */
+                    printf("[music log] %s env flags 0x%x\n", s->envBase, s->envFlags);
+                    portLogFlushSoon();
+                }
+            }
         }
     } else {
         NxAudioInfo ni;
@@ -4257,6 +4785,12 @@ int portRemakeMusicStreamRead(void* stream, short* out, int frames) {
     n = portNxOpusRead(s->opus, out, frames);
     stemsMix(s, out, n);
     duckApply(s, out, n);
+    envApply(s, out, n);
+    if (s->envFlags & 4u) { /* (the music Mario's roll turns down too) */
+        float low, narrow;
+        portRemakeSndEnvPaper(&low, &narrow);
+        paperMusicRun(&s->paper, out, n, (float)(s->rate > 0 ? s->rate : 48000), low, narrow);
+    }
     if (n > 0) {
         __atomic_store_n(&s->pos, s->pos + (unsigned)n, __ATOMIC_RELEASE);
     }

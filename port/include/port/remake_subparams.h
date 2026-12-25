@@ -1,7 +1,7 @@
 #ifndef PORT_REMAKE_SUBPARAMS_H
 #define PORT_REMAKE_SUBPARAMS_H
 
-/* The remake's sub render params (graphics/settings/sub_render_params.data): beside a room's render_params set, a
+/* The remake's sub render params (graphics/settings/#h2581580bec1a9bf5.data): beside a room's #hca8492089021e80c set, a
  * set "<set>_Sub" holds alternative lights, slots C1, C2 ... (room_set.h slot reads them). The remake's
  * scripts move a room's light to one of them during play. Which slot, how fast and after what wait is read at run
  * time from the player's own remake scripts (port/remake_script.h, through the switch table below), never
@@ -67,6 +67,10 @@ const char* portRemakeSubSlot(const char* room);
 /* 1 when portRemakeSubSlot's last answer was "not now" (the bridge table or the script reader not ready yet: a first
  * launch's first room), so the room's light asks again later; 0 when it was the answer */
 int portRemakeSubSlotPending(void);
+/* the script reader kept for the questions here until portRemakeSubLetGo (1; they nest), or 0 not now. Held over a
+ * light's load, so all its questions are answered or none. No other reader of the scripts in between. Game thread */
+int portRemakeSubHold(void);
+void portRemakeSubLetGo(void);
 
 /* during play (sublight.inc; headless: nothing): the light moves to slot `slot` ("C1"..; "default" or "": the set
  * itself), blended over `ms`. Game thread */
@@ -121,6 +125,21 @@ void portRemake3dSubParamsEye(const float* eye);
 /* the eye rule of remake room `room` (portRemakeSubSlot's rows): 1 and the slot plus t = (eye y - base) / span,
  * clamped 0..1, in the remake room's units; 0 none (or its guard is false now); -1 not readable yet. Game thread */
 int portRemakeSubEyeRule(const char* room, char* slot, int slotSize, float* base, float* span);
+
+/* the state the room's load-time script gives place `place` ("<room>_<house>") at the story now: which of the slots with
+ * that place its light takes, in their order; 0 none given, -1 not readable yet. $TTYD_REMAKE_PLACESTATE=0: always 0.
+ * Game thread */
+int portRemakeSubPlaceState(const char* room, const char* place);
+
+/* the light clips the room's load-time script gives objects by their name, at the story now (the last given stands):
+ * the count written, -1 not readable yet. Game thread */
+typedef struct PortObjectClip {
+    char object[32];
+    char clip[64];
+} PortObjectClip;
+int portRemakeObjectClips(const char* room, PortObjectClip* out, int max);
+/* where the GameCube's object of that name stands now; 0 none */
+int portRemakeObjectAt(const char* name, float at[3]);
 
 /* a field map's load (remake_3d_pc.c portRemakeMapLoad, before the room is set): the held and due switches go */
 void portRemakeSubParamsRoomLoad(void);

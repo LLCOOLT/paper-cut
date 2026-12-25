@@ -106,9 +106,10 @@ static GXColor matInk(const PortRemakeLayout* l, const char* material) {
 
 static int tecLayout(void) {
     if (sLayState == 0) {
+        const int pending = portRemakeLayoutNamesPending(); /* (read again once the names are known) */
         const PortRemakeLayout* l = portRemakeLayout(L_TEC);
         f32 a0 = 0, a1 = 0, b0 = 0, b1 = 0, c0 = 0, c1 = 0;
-        sLayState = -1;
+        sLayState = pending ? 0 : -1;
         if (l != NULL && portRemakeLayoutBox(l, "#h32f3f90d2b20d013", &a0, NULL, &a1, NULL) &&
             portRemakeLayoutBox(l, "#h35f7d25e97cedcac", &b0, NULL, &b1, NULL) && portRemakeLayoutBox(l, "A_1", &c0, NULL, &c1, NULL) &&
             a1 > a0 && b1 > b0 && c1 > c0) {

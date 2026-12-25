@@ -23,7 +23,7 @@ inline int tracedH(int h, float div, float divY) {
   return int(std::ceil(float(h) / std::max(divY > 0.0f ? divY : div, 1.0f)));
 }
 
-// ---- the mark (ssr_mask): ny' = mix(ny, |ny|, normalYAbs) >= normalYThreshold and Rz < rayZThreshold (hard cuts) ----
+// ---- the mark (#h076d1b73a4cac4c4): ny' = mix(ny, |ny|, normalYAbs) >= normalYThreshold and Rz < rayZThreshold (hard cuts) ----
 inline float upOf(float ny, float nyAbs) { return mix(ny, std::fabs(ny), nyAbs); }
 inline bool marked(float ny, float nyAbs, float thr, float rz, float rayZ) {
   return upOf(ny, nyAbs) >= thr && rz < rayZ;

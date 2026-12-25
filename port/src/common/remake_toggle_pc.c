@@ -105,6 +105,12 @@ static void stateLog(void) {
            gp != NULL ? (int)gp->inBattle : -1);
 }
 
+int portRemakeLookCovered(void) {
+    /* (seq_mapChange.c: 2 the old room unloaded after its fade out ended, 3 the new one's files; its script, which
+       fades it in, starts at the end of 3) */
+    return seqGetSeq() == SEQ_MAP_CHANGE && (seqWork.state == 2 || seqWork.state == 3);
+}
+
 int portRemakeLookQuietFrame(void) {
     const SequenceType seq = seqGetSeq();
     if (seq == SEQ_LOGO || seq == SEQ_TITLE) {

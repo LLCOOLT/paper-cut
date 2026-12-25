@@ -1,9 +1,9 @@
 #ifndef PORT_REMAKE_NMAP_MATH_H
 #define PORT_REMAKE_NMAP_MATH_H
-// The remake look's normal maps (use_normal_map): the vertex tangent (_t0, R8G8B8A8 SNORM: xyz the tangent, w the
+// The remake look's normal maps (#habe3634274b82763): the vertex tangent (_t0, R8G8B8A8 SNORM: xyz the tangent, w the
 // handedness), the BC5 SNORM normal texel read as -1..1 as sampled (no x 2 - 1), the bent normal
 // n = nx T + ny B + nz N with B = cross(N, T) w and nz = sqrt(sat(1 - nx^2 - ny^2)), N and T each normalised on its
-// own and n NOT normalised after; the normal map's UV (use_normal_uv 1: UV0 through texsrt2, 0: UV1 through
+// own and n NOT normalised after; the normal map's UV (#hb3419e64c945000c 1: UV0 through texsrt2, 0: UV1 through
 // #h6a3ba0e1d88d6fa0) as a 2x3 (u' = u m0 + v m2 + m4, v' = u m1 + v m3 + m5); and the deferred G-buffer's t1 encode of n in
 // view space (xy = n.xy / sqrt(2 |n.z| + 2) 0.5 + 0.5, z's sign in the 2-bit alpha, which also carries the
 // after-reflection bit: remake_deferred_math.h packT1a). Plain C++, header only, no state; the WGSL in
@@ -60,7 +60,7 @@ inline void srtApply(const float m[6], float u, float v, float& uo, float& vo) {
   uo = u * m[0] + v * m[2] + m[4];
   vo = u * m[1] + v * m[3] + m[5];
 }
-// the normal map's UV: use_normal_uv 1 UV0 (through texsrt2), 0 UV1 (through #h6a3ba0e1d88d6fa0); m the chosen one's 2x3
+// the normal map's UV: #hb3419e64c945000c 1 UV0 (through texsrt2), 0 UV1 (through #h6a3ba0e1d88d6fa0); m the chosen one's 2x3
 inline void nmUv(bool useUv0, const float m[6], const float uv0[2], const float uv1[2], float out[2]) {
   const float* s = useUv0 ? uv0 : uv1;
   srtApply(m, s[0], s[1], out[0], out[1]);

@@ -534,6 +534,10 @@ void stairsReport(const std::vector<StairGroup>& groups, const std::vector<Tread
     return;
   }
   int ok = 0, over = 0, small = 0;
+  // (probed: the drawn floor faces taken once for all the cells' probes, feet_probe.inc's batch; probe by probe it
+  // walked every triangle each time, over 60 s of one frame in nok_00: the stall watchdog's "no frame for 60 s")
+  const auto t0 = std::chrono::steady_clock::now();
+  const int batchFaces = probe ? portRemake3dFeetFloorBatch(1) : 0;
   for (size_t gi = 0; gi < groups.size(); gi++) {
     const StairGroup& g = groups[gi];
     if (g.size() < 6) {
@@ -618,8 +622,14 @@ void stairsReport(const std::vector<StairGroup>& groups, const std::vector<Tread
          sLo, sHi, nKept, bF, bS, aF, aS, limF, kStairSink, probe ? "probed" : "computed", nUnseen, nOver,
          nOver == 0 ? "ok" : "over");
   }
-  RLOG("%s: autofit: stairs fit: %d staircases ok, %d over (%d small or flat left out), %d shapes / %d vertices moved%s",
-       sRoom->map, ok, over, small, fitShapes, fitVerts, stairsOn() ? "" : " (off: $TTYD_REMAKE_AUTOFIT_STAIRS=0)");
+  if (probe) {
+    portRemake3dFeetFloorBatch(0);
+  }
+  RLOG("%s: autofit: stairs fit: %d staircases ok, %d over (%d small or flat left out), %d shapes / %d vertices moved%s; "
+       "measured in %.0f ms (%s)",
+       sRoom->map, ok, over, small, fitShapes, fitVerts, stairsOn() ? "" : " (off: $TTYD_REMAKE_AUTOFIT_STAIRS=0)",
+       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+       probe ? ("probed, " + std::to_string(batchFaces) + " floor faces binned").c_str() : "computed");
 }
 
 bool on() {
@@ -769,6 +779,95 @@ bool keptUse(Model& m, uint64_t sig) {
 
 bool skipMat(const Material& mt) {
   return mt.noDraw || mt.sky || mt.cover || rtNamePrefixIs(mt.name.c_str(), "#p1ce7ead5cc60216a", 8); // (the decal materials)
+}
+
+/* A TREAD THAT IS NO TREAD: a patch of a big floor lying flat over sloping GameCube ground looks like one, and 4b moves
+ * only the corners on the patch, so the floor's large faces are pulled up with them, over whatever lies there
+ * (Petalburg's road was buried under a fold of the grass 12 high, whose baked shade under the road is black). So: a
+ * tread whose move would fold flat drawn faces (corners moved by different amounts) of more area than a fringe of its
+ * own stays as drawn, the feet on it as on any kept tread. tools/port/remake_treadsim.py does the same offline. */
+template <class Shown, class World, class DeckOf>
+void treadsOnFloors(const Model& m, std::unordered_map<int64_t, std::vector<Deck>>& decks, std::vector<TreadFit>& treads,
+                    Shown&& shown, World&& world, DeckOf&& deckOf) {
+  struct Face {
+    int t[3];
+    float area;
+  };
+  std::vector<Face> faces; // (the flat faces with a corner on a moved tread)
+  std::vector<int> tread;
+  for (const Shape& s : m.shapes) {
+    if (treads.empty() || s.skin >= 2 || s.pos.empty() || s.bone < 0 || size_t(s.bone) >= sRoomWorld.size() ||
+        !shown(s) || size_t(s.mat) >= m.mats.size() || skipMat(m.mats[size_t(s.mat)])) {
+      continue;
+    }
+    const auto& w = sRoomWorld[size_t(s.bone)];
+    const size_t nv = s.pos.size() / 3;
+    tread.assign(nv, -1);
+    bool any = false;
+    for (size_t v = 0; v < nv; v++) {
+      float g[3];
+      world(w, &s.pos[v * 3], g);
+      const Deck* d = deckOf(g);
+      tread[v] = d != nullptr ? d->tread : -1;
+      any = any || (tread[v] >= 0 && treads[size_t(tread[v])].s != 0.0f);
+    }
+    for (size_t i = 0; any && i + 2 < s.idx.size(); i += 3) {
+      const uint32_t v[3] = {s.idx[i], s.idx[i + 1], s.idx[i + 2]};
+      if (v[0] >= nv || v[1] >= nv || v[2] >= nv) {
+        continue;
+      }
+      const int t[3] = {tread[v[0]], tread[v[1]], tread[v[2]]};
+      if (t[0] == t[1] && t[1] == t[2]) {
+        continue; // (moves whole, or not at all)
+      }
+      float p[3][3];
+      for (int c = 0; c < 3; c++) {
+        world(w, &s.pos[size_t(v[c]) * 3], p[c]);
+      }
+      const float e0[3] = {p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]};
+      const float e1[3] = {p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]};
+      const float n[3] = {e0[1] * e1[2] - e0[2] * e1[1], e0[2] * e1[0] - e0[0] * e1[2], e0[0] * e1[1] - e0[1] * e1[0]};
+      const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+      if (len > 1e-6f && std::fabs(n[1]) / len > 0.985f) {
+        faces.push_back({{t[0], t[1], t[2]}, 0.5f * std::fabs(n[1])});
+      }
+    }
+  }
+  int kept = 0;
+  for (bool again = !faces.empty(); again;) {
+    again = false; // (a tread kept changes what its neighbours' shared faces do: until none is)
+    std::vector<float> folded(treads.size(), 0.0f);
+    for (const Face& f : faces) {
+      float s[3];
+      for (int c = 0; c < 3; c++) {
+        s[c] = f.t[c] >= 0 ? treads[size_t(f.t[c])].s : 0.0f;
+      }
+      if (std::fmax(s[0], std::fmax(s[1], s[2])) - std::fmin(s[0], std::fmin(s[1], s[2])) <= 0.05f) {
+        continue;
+      }
+      for (int c = 0; c < 3; c++) {
+        if (s[c] != 0.0f && (c == 0 || f.t[c] != f.t[0]) && (c < 2 || f.t[c] != f.t[1])) {
+          folded[size_t(f.t[c])] += f.area;
+        }
+      }
+    }
+    for (size_t t = 0; t < treads.size(); t++) {
+      if (folded[t] > std::fmax(2.0f, 0.25f * float(treads[t].cells)) * kCell * kCell) {
+        treads[t].s = 0.0f, kept++, again = true;
+      }
+    }
+  }
+  if (kept == 0) {
+    return;
+  }
+  for (auto& [kk, v] : decks) {
+    for (Deck& e : v) {
+      if (e.tread >= 0 && treads[size_t(e.tread)].s == 0.0f && e.s != 0.0f) {
+        e.s = 0.0f, e.kept = true;
+      }
+    }
+  }
+  RLOG("%s: autofit: stairs fit: %d treads are parts of a floor that runs on: as drawn", sRoom->map, kept);
 }
 
 void tick() {
@@ -1120,6 +1219,30 @@ void tick() {
   // moves with it (the tread, its nose, the tops of the risers under it and the bottoms of those over it), so the
   // risers stretch and nothing else moves
   int fitShapes = 0, fitVerts = 0;
+  // the deck a vertex follows: the nearest one at its height (within 0.6), of any kind: a vertex of a floor or a
+  // ledge beside a tread follows its own surface (it stays)
+  auto deckOf = [&](const float g[3]) -> const Deck* {
+    const int cx = int(std::floor(g[0] / kCell)), cz = int(std::floor(g[2] / kCell));
+    float best = 1e9f;
+    const Deck* hit = nullptr;
+    for (int a = -1; a <= 1; a++) {
+      for (int b = -1; b <= 1; b++) {
+        const auto it = decks.find(key(cx + a, cz + b));
+        if (it == decks.end()) {
+          continue;
+        }
+        const float px = (float(cx + a) + 0.5f) * kCell - g[0], pz = (float(cz + b) + 0.5f) * kCell - g[2];
+        const float dist = px * px + pz * pz;
+        for (const Deck& o : it->second) {
+          if (std::fabs(o.y - g[1]) <= 0.6f && dist < best) {
+            best = dist, hit = &o;
+          }
+        }
+      }
+    }
+    return hit;
+  };
+  treadsOnFloors(m, decks, treads, shown, world, deckOf);
   std::vector<KeptFit::Moved> moved; // (for the kept fit)
   for (Shape& s : m.shapes) {
     if (treads.empty()) {
@@ -1143,25 +1266,8 @@ void tick() {
     for (size_t v = 0; v + 2 < s.pos.size(); v += 3) {
       float g[3];
       world(w, &saved.pos[v], g);
-      const int cx = int(std::floor(g[0] / kCell)), cz = int(std::floor(g[2] / kCell));
-      // the nearest deck at the vertex's height (within 0.6), of any kind: a vertex of a floor or a ledge beside a
-      // tread follows its own surface (it stays)
-      float best = 1e9f, d = 0.0f;
-      for (int a = -1; a <= 1; a++) {
-        for (int b = -1; b <= 1; b++) {
-          const auto it = decks.find(key(cx + a, cz + b));
-          if (it == decks.end()) {
-            continue;
-          }
-          const float px = (float(cx + a) + 0.5f) * kCell - g[0], pz = (float(cz + b) + 0.5f) * kCell - g[2];
-          const float dist = px * px + pz * pz;
-          for (const Deck& o : it->second) {
-            if (std::fabs(o.y - g[1]) <= 0.6f && dist < best) {
-              best = dist, d = o.tread >= 0 ? o.s : 0.0f;
-            }
-          }
-        }
-      }
+      const Deck* at = deckOf(g);
+      const float d = at != nullptr && at->tread >= 0 ? at->s : 0.0f;
       if (d == 0.0f) {
         continue;
       }

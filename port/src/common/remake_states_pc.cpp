@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -890,10 +891,13 @@ std::string stmtArgs(const RtStmt& s) {
     return args;
 }
 
-Built build(PickFn pick, const Names& gswf, const Names& gsw, const RecFlags& rflags) {
+Built build(PickFn pick, const Names& gswf, const Names& gsw, const RecFlags& rflags, void (*rest)()) {
     std::map<std::pair<std::string, std::string>, std::vector<PortRemakeStateRow>> per;
     std::set<std::pair<std::string, std::string>> bad;
     for (int ri = 0; ri < rtScriptRoomCount(); ri++) {
+        if (rest != nullptr) { // (nothing of the room before is used past here)
+            rest();
+        }
         const std::string room = rtScriptRoomName(ri);
         const RtStmt* st = nullptr;
         const int n = rtScriptRoom(room.c_str(), &st);
@@ -1046,9 +1050,12 @@ Built build(PickFn pick, const Names& gswf, const Names& gsw, const RecFlags& rf
 }
 
 // the records' own flags (+0x38) by (room, record): data_Mobj, then data_Aobj over it (recflags)
-RecFlags readRecFlags() {
+RecFlags readRecFlags(void (*rest)()) {
     RecFlags out;
     for (int ri = 0; ri < rtScriptRoomCount(); ri++) {
+        if (rest != nullptr) {
+            rest();
+        }
         const std::string room = rtScriptRoomName(ri);
         for (const char* file : {"data_Mobj", "data_Aobj"}) {
             const std::string rel = "data/map/" + room + "/" + file + ".elf.zst";
@@ -1298,8 +1305,11 @@ void pairsTake() {
                 sPairF.size() + sPairW.size() + words, n);
 }
 
-std::shared_ptr<const PortRemakeStates> buildNow() {
-    auto t = std::make_shared<PortRemakeStates>(portRemakeStatesBuild());
+std::atomic<int> sBuilding{0}; // off the game's thread, which then leaves it to that one
+
+// rest: portRemakeScriptYield off the game's thread, nullptr on it
+std::shared_ptr<const PortRemakeStates> buildNow(void (*rest)()) {
+    auto t = std::make_shared<PortRemakeStates>(portRemakeStatesBuild(rest));
     std::printf("[remake] states: %d records (%zu rows), %d left to the old path; %d nodes (%zu rows), %d left\n",
                 t->recordsKept, t->records.size(), t->recordsSkipped, t->nodesKept, t->nodes.size(),
                 t->nodesSkipped);
@@ -1315,11 +1325,15 @@ void bridgeLoaded(int offThread) {
         sTables = nullptr;
     }
     if (offThread && portRemakeScriptReady() == 1) {
+        sBuilding++;
         portRemakeScriptLock();
-        std::shared_ptr<const PortRemakeStates> t = buildNow();
+        std::shared_ptr<const PortRemakeStates> t = buildNow(portRemakeScriptYield);
         portRemakeScriptUnlock();
-        std::lock_guard<std::mutex> l(sMu);
-        sTables = t;
+        {
+            std::lock_guard<std::mutex> l(sMu);
+            sTables = t;
+        }
+        sBuilding--;
     }
 }
 
@@ -1333,22 +1347,26 @@ void prepHook() {
         taken = sPairsTaken;
     }
     if (taken) {
-        t = buildNow();
-        std::lock_guard<std::mutex> l(sMu);
-        sTables = t;
+        sBuilding++;
+        t = buildNow(portRemakeScriptYield);
+        {
+            std::lock_guard<std::mutex> l(sMu);
+            sTables = t;
+        }
+        sBuilding--;
     }
 }
 
 } // namespace
 
-PortRemakeStates portRemakeStatesBuild() {
+PortRemakeStates portRemakeStatesBuild(void (*rest)()) {
     Names gswf, gsw;
     {
         std::lock_guard<std::mutex> l(sMu);
         gswf = sPairF;
         gsw = sPairW;
     }
-    const RecFlags rflags = readRecFlags();
+    const RecFlags rflags = readRecFlags(rest);
     resolveRules(rflags);
     for (const CallWord* c = kCallWords; c->call != nullptr; c++) { // (a call that stands where a story word does)
         const int num = gcNumber(1, c->word);
@@ -1357,8 +1375,8 @@ PortRemakeStates portRemakeStatesBuild() {
         }
     }
     PortRemakeStates o;
-    Built r = build(pickRecord, gswf, gsw, rflags);
-    Built n = build(pickNode, gswf, gsw, rflags);
+    Built r = build(pickRecord, gswf, gsw, rflags, rest);
+    Built n = build(pickNode, gswf, gsw, rflags, rest);
     o.records = std::move(r.rows);
     o.recordsKept = r.kept;
     o.recordsSkipped = r.bad;
@@ -1395,10 +1413,13 @@ std::shared_ptr<const PortRemakeStates> portRemakeStatesGet() {
             return sTables;
         }
     }
+    if (sBuilding != 0) { /* (being made on another thread) */
+        return nullptr;
+    }
     if (!portRemakeScriptTryLock()) { /* (a load or another reader: a later frame) */
         return nullptr;
     }
-    std::shared_ptr<const PortRemakeStates> t = buildNow();
+    std::shared_ptr<const PortRemakeStates> t = buildNow(nullptr);
     portRemakeScriptUnlock();
     std::lock_guard<std::mutex> l(sMu);
     sTables = t;

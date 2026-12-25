@@ -201,7 +201,7 @@ inline V3 lampsDeferred(const std::vector<Rec>& recs, const Px& p, float shY, fl
   }
   return s;
 }
-// one lamp on a forward pixel (forward/base with apply_dynamic_light): the same fall-off, cone, wrap and D_V; the
+// one lamp on a forward pixel (forward/base with #h824dc8e66d72ad4a): the same fall-off, cone, wrap and D_V; the
 // diffuse a x e24 x diffTerm x 0.75 / pi (albedo, not dA); the specular the scalar F0 x e28 x s x nlc x D_V; no
 // shadow, mask, back term, cookie or dark-flame handling
 inline V3 lampForward(const Rec& r, V3 P, V3 N, V3 V, V3 a, float F0, float rough, float e24, float e28) {

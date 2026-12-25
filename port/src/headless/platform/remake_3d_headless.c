@@ -6,6 +6,7 @@
 int portRemakeModelsOn(void) { return 0; }
 int portRemakeMapsOn(void) { return 0; }
 int portRemakeMapsChosen(void) { return 0; }
+int portRemakeSceneDeferred(void) { return 0; } /* dispdrv.c: no remake room is lit here */
 int portRemakeLookParts(void) { return 0; }
 
 int portRemake3dCharDraw(const char* file, const char* anim, float frame, float (*matrix)[4], float (*view)[4],
@@ -30,6 +31,7 @@ int portRemake3dItemBox(const char* row, float* full, float* lo, float* hi) {
 }
 void portRemake3dItemAlbedo(const void* texObj) { (void)texObj; }
 void portRemake3dSetBattle(int battle) { (void)battle; }
+void portRemake3dOwnView(int on) { (void)on; }
 int portRemake3dRetargetWants(const char* file) { (void)file; return 0; }
 const char* portRemake3dRetargetKeepPart(void) { return NULL; }
 int portRemake3dRetargetKeepAt(float out[3]) { (void)out; return 0; }
@@ -44,7 +46,10 @@ int portRemakeRetargetCovers(const char* file, const char* anim) {
 void portRemake3dHoldModels(int on) { (void)on; }
 void portRemake3dSetRetargetCovers(int (*covers)(const char* file, const char* anim)) { (void)covers; }
 void portRemake3dCharTint(const int* rgb, int n) { (void)rgb; (void)n; }
+void portRemake3dPipeTint(int tint) { (void)tint; }
+void portRemake3dToadHue(float hue, float value) { (void)hue; (void)value; }
 void portRemake3dCharInstance(int id) { (void)id; }
+void portRemake3dCharClock(float frames, float gcLoop) { (void)frames; (void)gcLoop; }
 void portRemake3dCharRole(int role, int stop) { (void)role; (void)stop; }
 void portRemake3dCharMenu(int menu) { (void)menu; }
 void portRemake3dItemDrawing(int on) { (void)on; }
@@ -100,6 +105,7 @@ void portRemake3dStats(double* modelUs, double* mapUs) {
 /* the remake's battle stages (port/settings/hd/remake_3d_stage.h): none on the headless build */
 #include "../../../settings/hd/remake_3d_stage.h"
 void portRemake3dStageSet(const char* area, const char* sig, int rank) { (void)area; (void)sig; (void)rank; }
+int portRemake3dStageShown(void) { return 0; }
 int portRemake3dStageAnchors(void) { return 0; }
 const char* portRemake3dStageAnchorName(int i) { (void)i; return ""; }
 void portRemake3dStageAnchor(int i, float (*mtx)[4], int shown, int alpha) {
@@ -187,6 +193,10 @@ int portRemakeSpKeyRowDisp(int count, float x, float y, float spacing, int alpha
     (void)count; (void)x; (void)y; (void)spacing; (void)alpha;
     return 0;
 }
+void portRemakeSpKeyRowSlide(float t, float spacing, float* in, float* out) {
+    (void)t; (void)spacing;
+    *in = *out = 0.0f;
+}
 int portRemakeSpKeyBaseDisp(float x, float y, float size, int alpha) {
     (void)x; (void)y; (void)size; (void)alpha;
     return 0;
@@ -200,6 +210,8 @@ int portRemakeHealBlockDisp(const void* mtx, int number, int frame, int alpha) {
     return 0;
 }
 int portRemakeHudOn(void) { return 0; }
+int portRemakeHudCoinFrames(int clip) { (void)clip; return 0; }
+float portRemakeHudCoinAt(int clip, float frame) { (void)clip; (void)frame; return 0.0f; }
 int portRemakeHudDisp(PortRemakeHud* hud, float dy) {
     (void)hud; (void)dy;
     return 0;

@@ -257,8 +257,8 @@ static const AnimAlias kAnims_c_gesso3[] = { // Blooper's left tentacle
     REMAKE_CHAR("c_sinemon", "SMN", kAnims_c_sinemon, 0.88f), \
     REMAKE_CHAR("c_sinemon_w", "#hd94d98cdc19f2406", kAnims_c_sinemon_w, 0.88f), \
     REMAKE_CHAR("c_sinemon_h", "#h872720245f31c793", kAnims_c_sinemon_h, 0.88f), \
-    REMAKE_CHAR("c_sinemon_a", "#h872727245f31d378", kAnims_c_sinemon_a, 0.59f), \
-    REMAKE_CHAR("c_sinemon_m", "#h872723245f31ccac", kAnims_c_sinemon_m, 0.59f), \
+    REMAKE_CHAR("c_sinemon_a", "#h872727245f31d378", kAnims_c_sinemon_a, 0.747f), \
+    REMAKE_CHAR("c_sinemon_m", "#h872723245f31ccac", kAnims_c_sinemon_m, 0.747f), \
     /* Buzzies */ \
     REMAKE_CHAR_PRE("c_met", "MET_", "MET", kAnims_c_met_met, 0.95f), \
     REMAKE_CHAR_PRE("c_met", "SMT_", "MET", kAnims_c_met_smt, 0.95f), \

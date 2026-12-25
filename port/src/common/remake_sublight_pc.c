@@ -5,11 +5,13 @@
 #include "port/remake_subparams.h"
 #include "port/practice.h"
 #include "port/remake_bridge.h"
+#include "port/remake_names.h"
 #include "port/remake_script.h"
 #include "port/remake_script_prep.h"
 #include "port/remake_theatre.h" /* portRemake3dStageLevelUp */
 
 #include "driver/fadedrv.h"
+#include "driver/mobjdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_cmd.h"
 #include "evt/evt_story.h"
@@ -218,10 +220,29 @@ static int guardEval(const RtStmt* st, const char* room) {
 
 static int sPending = 0;
 
+/* the script lock kept over several questions: a long reader on another thread gives it up for one turn at a time,
+ * so the question right after an answered one came back empty, and the room's light, loaded again for that answer,
+ * went back to waiting: loaded again every few pictures for as long as the reader ran */
+static int sHeld = 0;
+
+int portRemakeSubHold(void) {
+    if (sHeld == 0 && (portRemakeScriptReady() != 1 || !portRemakeScriptTryLock())) {
+        return 0;
+    }
+    sHeld++;
+    return 1;
+}
+
+void portRemakeSubLetGo(void) {
+    if (sHeld > 0 && --sHeld == 0) {
+        portRemakeScriptUnlock();
+    }
+}
+
 /* the room's rows, under the script lock; 0 not now (the caller sets sPending) */
 static int rowsTake(const char* room, const RtStmt** st, int* n) {
     sNeedBridge = 0;
-    if (portRemakeScriptReady() != 1 || !portRemakeScriptTryLock()) {
+    if (!portRemakeSubHold()) {
         return 0;
     }
     *n = rtScriptRoom(room, st);
@@ -278,6 +299,11 @@ const char* portRemakeSubSlot(const char* room) {
        switch found no table) */
     portRemakeScriptPrepStart();
     (void)portRemakeSubSwitchReady();
+    e = getenv("TTYD_REMAKE_SUBFORCE"); /* (tests: that slot in whatever room, an event's light without its event) */
+    if (e != NULL && e[0] != '\0') {
+        snprintf(slot, sizeof(slot), "%s", e);
+        return slot;
+    }
     if (restSlot(room, slot, sizeof(slot))) {
         return slot;
     }
@@ -305,7 +331,7 @@ const char* portRemakeSubSlot(const char* room) {
             unread++;
         }
     }
-    portRemakeScriptUnlock();
+    portRemakeSubLetGo();
     if (sNeedBridge) {
         sPending = 1; /* (a guard's flag waits on the bridge's table: asked again later) */
         slot[0] = '\0';
@@ -343,8 +369,76 @@ int portRemakeSubEyeRule(const char* room, char* slot, int slotSize, float* base
             found = 1;
         }
     }
-    portRemakeScriptUnlock();
+    portRemakeSubLetGo();
     return sNeedBridge && !found ? -1 : found;
+}
+
+/* the statement that gives a place its state, by its key (the player's own name for it) */
+#define PLACE_STATE_CALL "#h380c2b0afd54f176"
+
+int portRemakeSubPlaceState(const char* room, const char* place) {
+    const RtStmt* st = NULL;
+    const char* e = getenv("TTYD_REMAKE_PLACESTATE");
+    const size_t len = place != NULL ? strlen(place) : 0;
+    int i, n = 0, state = 0;
+    if (room == NULL || len == 0 || (e != NULL && e[0] == '0')) {
+        return 0;
+    }
+    if (!rowsTake(room, &st, &n)) {
+        return -1;
+    }
+    for (i = 0; i < n; i++) {
+        const char* a = st[i].nArgs >= 2 ? st[i].args[0] : NULL;
+        if (a == NULL || st[i].action == NULL || !rtNameEq(PLACE_STATE_CALL, st[i].action) || a[0] != '"' ||
+            strncmp(a + 1, place, len) != 0 || strcmp(a + 1 + len, "\"") != 0 || !isInt(st[i].args[1])) {
+            continue;
+        }
+        if (guardEval(&st[i], room) == 1) {
+            state = (int)strtol(st[i].args[1], NULL, 10);
+        }
+    }
+    portRemakeSubLetGo();
+    return state;
+}
+
+/* the two statements that give an object's lamps a clip, by their keys: any object's, and a blue switch's own */
+#define LIGHT_CLIP_CALL "#h525b9e575571de7c"
+#define SWITCH_CLIP_CALL "#h2029344723aaac4d"
+
+int portRemakeObjectClips(const char* room, PortObjectClip* out, int max) {
+    const RtStmt* st = NULL;
+    int i, k, n = 0, count = 0;
+    if (room == NULL || !rowsTake(room, &st, &n)) {
+        return -1;
+    }
+    for (i = 0; i < n; i++) {
+        const char* t = st[i].target != NULL ? st[i].target : "";
+        const char* act = st[i].action != NULL ? st[i].action : "";
+        PortObjectClip c;
+        if (strncmp(t, "mobj:", 5) != 0 || strlen(t + 5) >= sizeof(c.object) ||
+            (!rtNameEq(LIGHT_CLIP_CALL, act) && !rtNameEq(SWITCH_CLIP_CALL, act)) ||
+            !slotArg(&st[i], c.clip, sizeof(c.clip)) || c.clip[0] == '\0' || guardEval(&st[i], room) != 1) {
+            continue;
+        }
+        snprintf(c.object, sizeof(c.object), "%s", t + 5);
+        for (k = 0; k < count && strcmp(out[k].object, c.object) != 0; k++) {
+        }
+        if (k < max) {
+            out[k] = c;
+            count = k == count ? count + 1 : count;
+        }
+    }
+    portRemakeSubLetGo();
+    return sNeedBridge ? -1 : count;
+}
+
+int portRemakeObjectAt(const char* name, float at[3]) {
+    const MapObjectEntry* m = mobjNameToPtrNoAssert(name);
+    if (m == NULL) {
+        return 0;
+    }
+    at[0] = m->position.x, at[1] = m->position.y, at[2] = m->position.z;
+    return 1;
 }
 
 /* ---- the events' switches ---- */

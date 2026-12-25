@@ -6,22 +6,28 @@
  * Kinds: one remake audience model per AudienceMemberType 0-12, in the GameCube's order (the table below).
  * Animations: each kind's GameCube scripts sit in fixed slots (battle_audience_kind_data.c: 0 wait front, 1 wait
  * back, 2 jump front, 3 jump back, 4 raise back, 5 item-on back, 6 item-throw back, 7 run front, 8 tumble front,
- * 9 damage front, 10 sleep front, 11 sleep back, 12 confuse front, 13 confuse back; 14 the kind's own: Dayzee sing,
- * Koopa shell, Bob-omb ignite front, Piranha eat; 15 Bob-omb ignite back), and the remake's models have one clip
+ * 9 damage front, 10 sleep front, 11 sleep back, 12 confuse front, 13 confuse back; then the kinds' own: 14 Dayzee
+ * sing, 15 Koopa shell back, 16 Bob-omb ignite front, 17 ignite back, 18 Piranha eat), and the remake's models have one clip
  * per slot by the same words. A slot's clip starts when the member's script changes.
- * Placement: the GameCube quad's bottom middle (its seat, hop and Boo bob, turned as the member is), mirrored when
- * the quad is drawn flipped, the model as tall as fill x the quad's height (fill 0.8: a guess at how much of the
- * 64-texel picture the figure takes; $TTYD_REMAKE_AUDIENCE_FIT overrides). Facing: the remake's _front clips face
- * the camera and its _back clips show the back on the same model facing it (a guess; $TTYD_REMAKE_AUDIENCE_TURN=1
- * turns the model round for the _back clips instead).
- * Throws: ITEM_AUDIENCE_CAN, _ROCK, _BONE, _HAMMER as the remake's matching battle props, spun as the icon is,
- * about its middle, 24 units tall x the item's scale (guess: an icon's size); good items stay icons (remake icons when those are on).
+ * Placement: the GameCube quad's bottom middle (its seat, hop and Boo bob, turned as the member is). Size: the model
+ * as made, 10 battle units a remake unit, times the member's own scale (baseScale: 1 unless an event changes it, its
+ * squash and stretch kept), so the kinds differ as in the remake. Mirrored when the member faces right, except in the
+ * clips that show its back by slot (1, 3, 4, 5, 6, 11, 13, 15, 17); Luigi only while he runs. Facing: the remake's
+ * _front clips face the camera and its _back clips show the back on the same model facing it (a guess;
+ * $TTYD_REMAKE_AUDIENCE_TURN=1 turns the model round for the _back clips instead).
+ * Throws: ITEM_AUDIENCE_CAN, _ROCK, _BONE, _HAMMER as the remake's matching battle props at their own size times the
+ * item's scale. Only the hammer and the bone turn, 18 degrees a frame in flight about their own origin, 10 units above
+ * the item's place (the GameCube spins the hammer alone: the bone's turn is ours); can and rock sit still at the
+ * item's place. Good items stay icons (remake icons when those are on).
+ * $TTYD_REMAKE_AUDIENCE_FIT=0 (or a share, 0.8 as it was): the sizes, mirroring and junk as before 0.7.1 (every kind that share of its seat).
  * Seats: a member who comes in after the opening house has the remake seat nearest its place play its pop-up
  * (remake_3d_stage.inc portRemake3dStageSeatPop; $TTYD_REMAKE_SEATPOP_OFF=1 without).
  * $TTYD_REMAKE_AUDIENCE=0 leaves the crowd the GameCube's (the A/B). */
 #include "port/remake_theatre.h"
 #include "port/remake_names.h"
 
+#include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -32,7 +38,11 @@
 #include <dolphin/mtx.h>
 
 #define AUD_MEMBERS 200
-#define AUD_SLOTS 16
+#define AUD_SLOTS 19
+#define AUD_ITEMS 100
+/* the slots whose clip shows the back: never mirrored */
+#define AUD_BACK_SLOTS                                                                                                 \
+    ((1u << 1) | (1u << 3) | (1u << 4) | (1u << 5) | (1u << 6) | (1u << 11) | (1u << 13) | (1u << 15) | (1u << 17))
 
 static const char* const kAudienceModel[AUDIENCE_MAX] = {
     "character/pera/#hfae7a62684012607",  "character/pera/#hcce4873439c0725d", "character/pera/#h794e50b4a595c99b",
@@ -52,6 +62,20 @@ static int sSlot[AUD_MEMBERS];
 static unsigned char sIn[AUD_MEMBERS]; /* active last step (a newcomer pops its seat: portRemake3dStageSeatPop) */
 static unsigned sStart[AUD_MEMBERS];
 static unsigned sNow;
+static int sFlight[AUD_ITEMS]; /* a thrown item's flight timer as first seen (0: not in flight) */
+
+/* $TTYD_REMAKE_AUDIENCE_FIT (the share of its quad a model filled before 0.7.1): the old sizes; 0 without it */
+static float oldFit(void) {
+    static float fill = -1.0f;
+    if (fill < 0.0f) {
+        const char* e = getenv("TTYD_REMAKE_AUDIENCE_FIT");
+        fill = e != NULL ? (float)atof(e) : 0.0f;
+        if (e != NULL && !(fill > 0.0f)) {
+            fill = 0.8f; /* (0: the way back, the share it had) */
+        }
+    }
+    return fill;
+}
 
 static int audienceOn(void) {
     static int off = -1;
@@ -68,14 +92,8 @@ static int memberSlot(const BattleAudienceMember* m) {
     if (m->animTable == NULL) {
         return -1;
     }
-    for (k = 0; k < AUD_SLOTS; k++) {
-        if (m->animTable[k] == NULL) {
-            if (k >= 14) {
-                break;
-            }
-            continue;
-        }
-        if (m->animTable[k] == m->animStart) {
+    for (k = 0; k < AUD_SLOTS; k++) { /* (every kind's table has all 19, NULL where it has no such script) */
+        if (m->animTable[k] != NULL && m->animTable[k] == m->animStart) {
             return k;
         }
     }
@@ -86,16 +104,20 @@ static const char* slotClip(int type, int slot) {
     if (slot >= 0 && slot < 14) {
         return kSlotClip[slot];
     }
-    if (slot == 14) {
-        switch (type) {
-            case AUDIENCE_CRAZY_DAYZEE: return "#h7c8dd819b24fd543";
-            case AUDIENCE_KOOPA: return "#hd3c7ba557cd0352c";
-            case AUDIENCE_BULKY_BOBOMB: return "#hffeed965b8502fba";
-            case AUDIENCE_PIRANHA_PLANT: return "#hf7b25dd7d1f24236";
-        }
+    if (slot == 14 && type == AUDIENCE_CRAZY_DAYZEE) {
+        return "#h7c8dd819b24fd543";
     }
-    if (slot == 15 && type == AUDIENCE_BULKY_BOBOMB) {
+    if (slot == 15 && type == AUDIENCE_KOOPA) {
+        return "#hd3c7ba557cd0352c";
+    }
+    if (slot == 16 && type == AUDIENCE_BULKY_BOBOMB) {
+        return "#hffeed965b8502fba";
+    }
+    if (slot == 17 && type == AUDIENCE_BULKY_BOBOMB) {
         return "#h6956ed17a0eeb43c";
+    }
+    if (slot == 18 && type == AUDIENCE_PIRANHA_PLANT) {
+        return "#hf7b25dd7d1f24236";
     }
     return "#h3bf9d1fc4138cabd";
 }
@@ -126,14 +148,24 @@ void portRemakeAudienceStep(void) {
             sStart[i] = sNow - (slot == 0 || slot == 1 ? (unsigned)(i * 7 % 40) : 0u);
         }
     }
+    /* (a flight's turn goes by its own timer: still while the battle is) */
+    for (i = 0; i < AUD_ITEMS; i++) {
+        const BattleAudienceItem* item = BattleAudienceItemGetPtr(i);
+        if (item == NULL || !(item->flags & AUDIENCE_ITEM_FLAG_ACTIVE) || item->state != 2) {
+            sFlight[i] = 0;
+        } else if (sFlight[i] < item->timer) {
+            sFlight[i] = item->timer;
+        }
+    }
 }
 
 /* member i in place of its quad: rot its turn, at (the quad's bottom middle), height its quad's height, flip
  * the GameCube's mirror. 1 drawn (skip the quad). */
 int portRemakeAudienceDraw(int i, float (*rot)[4], const float* at, float height, int flip, float (*view)[4]) {
     BattleAudienceMember* m = BattleAudienceGetPtr(i);
-    static float fill = -1.0f;
     static int turnBack = -1;
+    const float fill = oldFit();
+    int slot;
     const char* model;
     const char* clip;
     float h, k, frame;
@@ -143,13 +175,8 @@ int portRemakeAudienceDraw(int i, float (*rot)[4], const float* at, float height
     if (m == NULL || i < 0 || i >= AUD_MEMBERS || m->type >= AUDIENCE_MAX || !audienceOn()) {
         return 0;
     }
-    if (fill < 0.0f) {
-        const char* e = getenv("TTYD_REMAKE_AUDIENCE_FIT");
-        fill = e != NULL ? (float)atof(e) : 0.8f;
-        if (!(fill > 0.0f)) {
-            fill = 0.8f;
-        }
-        e = getenv("TTYD_REMAKE_AUDIENCE_TURN");
+    if (turnBack < 0) {
+        const char* e = getenv("TTYD_REMAKE_AUDIENCE_TURN");
         turnBack = e != NULL && e[0] == '1';
     }
     model = rtNameOf(kAudienceModel[m->type]);
@@ -157,11 +184,12 @@ int portRemakeAudienceDraw(int i, float (*rot)[4], const float* at, float height
     if (h <= 0.0f) {
         return 0;
     }
-    clip = rtNameOf(slotClip(m->type, sSlot[i] >= 0 ? sSlot[i] : memberSlot(m)));
+    slot = sSlot[i] >= 0 ? sSlot[i] : memberSlot(m);
+    clip = rtNameOf(slotClip(m->type, slot));
     if (!portRemake3dTheatreHasAnim(model, clip)) {
         clip = rtNameOf(strstr(clip, "_back") != NULL ? "#h3bf9d1fc4138cabd" : "#h55bbbe0e4f013c69");
     }
-    k = fill * height / h;
+    k = fill > 0.0f ? fill * height / h : 10.0f * m->baseScale.y;
     PSMTXCopy(rot, place);
     place[0][3] = at[0];
     place[1][3] = at[1];
@@ -169,6 +197,20 @@ int portRemakeAudienceDraw(int i, float (*rot)[4], const float* at, float height
     if (turnBack && strstr(clip, "_back") != NULL) {
         PSMTXRotRad(t, 'y', 3.14159265f);
         PSMTXConcat(place, t, place);
+    }
+    if (fill <= 0.0f) {
+        if (m->baseScale.y > 0.0f && m->baseScale.x != m->baseScale.y) { /* (an event's squash or stretch) */
+            PSMTXScale(t, m->baseScale.x / m->baseScale.y, 1.0f, 1.0f);
+            PSMTXConcat(place, t, place);
+        }
+        /* the caller's flip is the quad's: facing right, turned over again for a member showing its front to the
+           camera (but running, tumbling, hurt: battle_audience.c); taken back off, then the remake's own rule */
+        if ((u8)BattleAudience_GetFront(i) == 1 && slot != 7 && slot != 8 && slot != 9) {
+            flip = !flip;
+        }
+        if (m->type == AUDIENCE_LUIGI ? slot != 7 : slot >= 0 && (AUD_BACK_SLOTS & (1u << slot)) != 0) {
+            flip = 0;
+        }
     }
     if (flip) {
         flags |= REMAKE_THEATRE_MIRROR;
@@ -181,13 +223,23 @@ int portRemakeAudienceDraw(int i, float (*rot)[4], const float* at, float height
     tint[2] = 255;
     tint[3] = m->colorA;
     frame = (float)(sNow - sStart[i]);
+    {
+        static unsigned sSaid; /* (each kind's size once a run: tests look for it) */
+        if (fill <= 0.0f && (sSaid & (1u << m->type)) == 0) {
+            sSaid |= 1u << m->type;
+            printf("[remake audience] kind %d at its own size: %.0f units tall\n", m->type, h * k);
+            fflush(stdout);
+        }
+    }
     return portRemake3dTheatreDraw(model, clip, frame, place, view, k, tint, flags);
 }
 
-/* a thrown item at its place (pos), spun rotZ degrees about its middle 20 above it, at scale; 1 drawn */
+/* a thrown item at its place (pos, its entry's own: it tells one bone from another), the icon's turn rotZ, at
+ * scale; 1 drawn */
 int portRemakeAudienceItemDraw(int itemType, const float* pos, float rotZ, float scale, float (*view)[4]) {
     const char* model;
-    float h;
+    const float fill = oldFit();
+    float h, k;
     Mtx place, t;
     switch (itemType) {
         case ITEM_AUDIENCE_CAN: model = "mobj/battle/#h18188439fde59819"; break;
@@ -203,14 +255,30 @@ int portRemakeAudienceItemDraw(int itemType, const float* pos, float rotZ, float
     if (h <= 0.0f) {
         return 0;
     }
-    {
-        const float k = 24.0f * scale / h;
+    if (fill > 0.0f) {
+        k = 24.0f * scale / h;
         /* T(pos) . T(0, 20) . Rz . T(0, -h k / 2): the model's middle on the spin's point */
         PSMTXTrans(place, pos[0], pos[1] + 20.0f, pos[2]);
         PSMTXRotRad(t, 'z', 0.017453292f * rotZ);
         PSMTXConcat(place, t, place);
         PSMTXTrans(t, 0.0f, -0.5f * h * k, 0.0f);
         PSMTXConcat(place, t, place);
-        return portRemake3dTheatreDraw(model, "C1", 0.0f, place, view, k, NULL, REMAKE_THEATRE_LIT);
+    } else {
+        const int turns = itemType == ITEM_AUDIENCE_BONE || itemType == ITEM_AUDIENCE_HAMMER;
+        k = 10.0f * scale;
+        if (itemType == ITEM_AUDIENCE_BONE) {
+            const BattleAudienceItem* item =
+                (const BattleAudienceItem*)(const void*)((const char*)pos - offsetof(BattleAudienceItem, position));
+            const long at = (long)(item - BattleAudienceItemGetPtr(0));
+            if (at >= 0 && at < AUD_ITEMS && sFlight[at] > 0) {
+                rotZ = 18.0f * (float)(sFlight[at] - item->timer);
+            }
+        }
+        PSMTXTrans(place, pos[0], pos[1] + (turns ? 10.0f : 0.0f), pos[2]);
+        if (turns) {
+            PSMTXRotRad(t, 'z', 0.017453292f * rotZ);
+            PSMTXConcat(place, t, place);
+        }
     }
+    return portRemake3dTheatreDraw(model, "C1", 0.0f, place, view, k, NULL, REMAKE_THEATRE_LIT);
 }

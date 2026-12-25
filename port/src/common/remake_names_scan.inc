@@ -8,6 +8,8 @@ static const char* const kScanDirs[] = {"data/", "script/", "sound/data/", "effe
 static const char* const kScanSkip[] = {"ui/gallery/", "ui/demo/"};
 
 typedef struct RnScan {
+    int listed;
+    int failed;
     int files;
 } RnScan;
 
@@ -22,6 +24,7 @@ static void rnScanFile(const char* rel, void* user) {
     for (i = 0; i < sizeof(kScanSkip) / sizeof(kScanSkip[0]); i++) {
         want &= strncmp(rel, kScanSkip[i], strlen(kScanSkip[i])) != 0;
     }
+    sc->listed++;
     lockTake();
     scanBytes((const unsigned char*)rel, strlen(rel)); /* (every file's path: its folders' and its own names) */
     lockGive();
@@ -30,6 +33,7 @@ static void rnScanFile(const char* rel, void* user) {
     }
     d = rtRemakeReadFile(rel, &n);
     if (d == NULL) {
+        sc->failed++; /* (listed, but it couldn't be opened, read or unpacked: not the same as not there) */
         return;
     }
     lockTake();
@@ -39,12 +43,31 @@ static void rnScanFile(const char* rel, void* user) {
     sc->files++;
 }
 
-/* every file of the scan list; how many were read */
-static int rnScanAll(void) {
-    RnScan sc = {0};
+static void rnCountFile(const char* rel, void* user) {
+    (void)rel;
+    ++*(int*)user;
+}
+
+/* the files the linked folder has now */
+static int rnCountAll(void) {
+    int n = 0;
+    const int held = rtRemakeHoldLinkedRoot(1);
+    portRemakeFolderEach(rtRemakeRootDir(), rnCountFile, &n);
+    if (held) {
+        rtRemakeHoldLinkedRoot(0);
+    }
+    return n;
+}
+
+/* every file of the scan list; how many were read (*listed: how many the folder has, *failed: how many
+ * couldn't be read) */
+static int rnScanAll(int* listed, int* failed) {
+    RnScan sc = {0, 0, 0};
     lockTake();
     slotsInit();
     lockGive();
     portRemakeFolderEach(rtRemakeRootDir(), rnScanFile, &sc);
+    *listed = sc.listed;
+    *failed = sc.failed;
     return sc.files;
 }

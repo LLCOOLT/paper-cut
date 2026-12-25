@@ -42,6 +42,9 @@ int portRemakeLookRequest(void);
 /* 1: a quiet frame for the 2D sets to be registered or let go while the game runs (remake_art_auto.cpp): the
  * logos (nothing of the sets on screen yet), the title, or a room running with no room change asked and no menu up */
 int portRemakeLookQuietFrame(void);
+/* 1: a room change with the screen covered (the old room gone, the new one still loading): one 2D set may take
+ * another's place unseen */
+int portRemakeLookCovered(void);
 /* trace_pc.c, each game frame: a waiting flip done, the notice posted */
 void portRemakeLookFrame(void);
 

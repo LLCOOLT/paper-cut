@@ -35,6 +35,8 @@
 #include "room_params.h"
 #include "room_set.h"
 #include "port/remake_names.h"
+#include "port/remake_look.h" // (portRemakeClipRate)
+#include "port/remake_star_math.h" // (the star tiles)
 
 #include <algorithm>
 #include <array>
@@ -206,6 +208,9 @@ struct MatInfo {
   bool starPlane = false;  // the twinkling star floor's program (las_10..18's tiles)
   float starMean = -1.0f;  // its loop's glow as that program shows it, the mean over the loop (-1: none)
   float starSq = 0.0f;     // the mean of that glow squared: the stars' own self-light (the glow x the glow's mix)
+  std::vector<float> starLoop; // its loop's raw glow, one a frame
+  float starFrames = 0.0f;
+  float starPacked[8] = {};    // the same as the G-buffer takes it (lastStar)
   mutable bool starLogged = false; // (its line in the log, once a room)
 };
 
@@ -480,6 +485,8 @@ std::shared_ptr<Mats> load(const uint8_t* raw, size_t size, const std::string& f
               for (int f = 0; f < n; f++) {
                 e[size_t(f)] = c.eval(float(f) * a.frames / float(n));
               }
+              mi.starLoop = e;
+              mi.starFrames = a.frames;
               const auto [lo, hi] = std::minmax_element(e.begin(), e.end());
               const float span = *hi - *lo;
               double sum = 0.0, sq = 0.0;
@@ -497,6 +504,23 @@ std::shared_ptr<Mats> load(const uint8_t* raw, size_t size, const std::string& f
       }
     }
     m->anims.push_back(std::move(a));
+  }
+  {
+    // the star tiles' loops as the G-buffer takes them: between the least and the most of all the model's together
+    float lo = 1e30f, hi = -1e30f;
+    for (const MatInfo& mi : m->mats) {
+      for (const float x : mi.starLoop) {
+        lo = std::min(lo, x);
+        hi = std::max(hi, x);
+      }
+    }
+    for (MatInfo& mi : m->mats) {
+      float p[rstar::kPoints];
+      rstar::points(mi.starLoop, lo, hi, p);
+      for (int i = 0; i < rstar::kPoints / 2; i++) {
+        mi.starPacked[i] = rstar::pack(p[i * 2], p[i * 2 + 1]);
+      }
+    }
   }
   if (any && envOn("TTYD_REMAKE_MODEL_LOG")) {
     // one line a model, so a capture shows what played: its loops, and how many materials scroll, glow or are water
@@ -657,6 +681,7 @@ struct Cur {
   const Mats* m = nullptr;
   std::vector<Values> v;
   float idle = 0; // the idle clock, seconds
+  float idleFrame = 0; // (the same in the clips' frames)
   int base = 1;
   int minGens = 1; // texture coordinates the material system keeps (its baked map's TEXCOORD3: baseStages())
   GXColor post{0xFF, 0xFF, 0xFF, 0xFF};
@@ -712,7 +737,8 @@ void begin(const Mats* m, const char* anim, float frame, float idleFrame, const 
   sCur.base = std::max(1, baseStages);
   sCur.minGens = 1;
   sCur.post = post;
-  sCur.idle = idleFrame / 30.0f;
+  sCur.idleFrame = idleFrame;
+  sCur.idle = idleFrame / (60.0f * portRemakeClipRate()); // (our own sways are in seconds, whatever the clips' rate)
   if (lightView != nullptr) {
     std::memcpy(sCur.light, lightView, sizeof sCur.light);
   }
@@ -753,6 +779,7 @@ float sLastEmission = 0.0f; // (lastEmission)
 bool sLastEmissionSet = false;
 float sLastEmitX = 0.0f, sLastEmitY = 0.0f; // (lastEmissionXY: the two values raw, as animated)
 float sLastSrt[2][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}}; // (lastSrt)
+const MatInfo* sLastStar = nullptr;                  // (lastStar)
 bool sLastSrtOn = false;
 
 void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const float* nrm, size_t nrmCount,
@@ -760,6 +787,7 @@ void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const f
   sLastEmission = 0.0f;
   sLastEmitX = sLastEmitY = 0.0f;
   sLastSrtOn = false;
+  sLastStar = nullptr;
   if (m == nullptr || m != sCur.m || mat < 0 || size_t(mat) >= m->mats.size()) {
     if (sCur.dirty) {
       plain();
@@ -809,7 +837,7 @@ void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const f
   // whole-tile self-light (the glow x its rest, about a tenth) is left out: added after the display step it showed
   // as about a third of white over the whole floor. Lit as a normal surface (12.7), so no glow mark: the pass no
   // longer gathers a glow off every floor pixel nor drops its sun shadow. REMAKE_GAP(12.7): the star map itself
-  // (Cmn_las_StarTileA1_FM) and the per-tile frame and step are not drawn. $TTYD_REMAKE_STARMASK=0: the mean glow
+  // (#h872cac2a2b1f9fcf) and each star in its own time are the deferred path's alone (lastStar). $TTYD_REMAKE_STARMASK=0: the mean glow
   // over the whole tile as the round before; $TTYD_REMAKE_STARLIT=0: the floor marked as glowing again
   static const bool maskOff = std::getenv("TTYD_REMAKE_STARMASK") != nullptr &&
                               std::getenv("TTYD_REMAKE_STARMASK")[0] == '0';
@@ -823,6 +851,7 @@ void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const f
     emission = mi.starSq;
   }
   sLastEmission = starRoom && !starLitOff ? 0.0f : emission;
+  sLastStar = starRoom && !starLitOff && mi.starFrames > 1.0f ? &mi : nullptr;
   sLastEmissionSet = v.emissionSet;
   sLastEmitX = std::clamp(v.emission, 0.0f, 10.0f);
   sLastEmitY = std::clamp(v.emissionY, 0.0f, 1.0f);
@@ -918,7 +947,7 @@ void shape(const Mats* m, int mat, int shapeIndex, const float (*mv)[4], const f
     }
     // stage C (animated emission past 1, as las_10's star tiles run to 4): the texture's bright parts again on top,
     // a quarter per unit over 1, in eighths (the TEV's fixed konst fractions; no register left). Only the bright
-    // parts: the remake lights just the stars through a mask (Cmn_las_StarTileA1_FM), not the whole tile, so the
+    // parts: the remake lights just the stars through a mask (#h872cac2a2b1f9fcf), not the whole tile, so the
     // mask here is the texture itself, (tex - 0.5) x 2 (the stars white, the tiles' blue-grey ~0)
     const int eighths = mi.emitAnim && !emitAdd ? std::clamp(int((emission - 1.0f) * 0.25f * 8.0f + 0.5f), 0, 8) : 0;
     if (eighths > 0) {
@@ -1167,6 +1196,14 @@ void current(int& stages, int& texGens) {
 
 float lastEmission() { return sLastEmission; }
 bool lastEmissionSet() { return sLastEmissionSet; }
+bool lastStar(float& phase, float packed[8]) {
+  if (sLastStar == nullptr) {
+    return false;
+  }
+  phase = std::fmod(std::max(sCur.idleFrame, 0.0f), sLastStar->starFrames) / sLastStar->starFrames;
+  std::copy(sLastStar->starPacked, sLastStar->starPacked + 8, packed);
+  return true;
+}
 void lastEmissionXY(float& x, float& y) {
   x = sLastEmitX;
   y = sLastEmitY;

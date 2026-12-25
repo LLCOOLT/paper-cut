@@ -4,7 +4,9 @@
 //    over the tonemapped frame at 0.75 E, E fading by the visible share of the field player's samples;
 //  - StencilShadow (0x68): the small objects' straight-down (-Y) blob shadows, stencil volumes with an analytic
 //    footprint, an alpha mask multiplied onto the lit frame;
-//  - ModelFadeRenderer (0x88): a fading model drawn whole into its own float target, then cross-faded over the frame.
+//  - ModelFadeRenderer (0x88): a fading model drawn whole into its own float target, then cross-faded over the frame;
+//    an object fading because the camera is near it (Item::nearFade) the same picture without the target: its depth
+//    first, then its nearest surface alone blended over the lit frame (nearDraw).
 // The maths are port/include/port/remake_chars_math.h's (rchm), mirrored in the WGSL here. Stencil ops by name. Our
 // depth is reversed (cleared 0, nearer is larger), so the remake's Less is our Greater and its Greater our Less.
 
@@ -44,6 +46,7 @@ struct CharsFrame {
   bool silOn = false;                  // (the silhouette's draws counted this frame)
   float silAlpha = 0.0f;               // (0.75 E; 0: no fill)
   std::vector<uint32_t> silDraws, fadeOpaque, fadeBlend;
+  std::vector<uint32_t> nearOpaque, nearBlend; // (Item::nearFade's)
 };
 
 // the general 4x4 inverse (16 floats; false when singular)
@@ -207,11 +210,59 @@ void charsFrame(const Light& L, const AuroraSceneView& view, Packet& p) {
       }
     }
     static bool boxTold = false;
+    // (a character's GameCube circle where a remake character's own record lies in the same column, within its
+    // radius across: that character's shadow is its model's. A field item's or a block's record under a character
+    // takes nothing from it)
+    auto roomP = [&](const float v[3], float t[3]) {
+      for (int r = 0; r < 3; r++) {
+        t[r] = R[r][0] * v[0] + R[r][1] * v[1] + R[r][2] * v[2] + R[r][3];
+      }
+    };
+    auto roomT = [&](const StencilCaster& sc, float t[3]) {
+      const float v[3] = {sc.mv[0][3], sc.mv[1][3], sc.mv[2][3]};
+      roomP(v, t);
+    };
+    auto covered = [&](const StencilCaster& g) {
+      float tg[3];
+      roomT(g, tg);
+      float xr = 0.0f; // (half its X axis in the room: the circle's radius)
+      for (int r = 0; r < 3; r++) {
+        const float v = R[r][0] * g.mv[0][0] + R[r][1] * g.mv[1][0] + R[r][2] * g.mv[2][0];
+        xr += v * v;
+      }
+      xr = 0.5f * std::sqrt(xr);
+      float yh = 0.0f; // (its height in the room)
+      for (int r = 0; r < 3; r++) {
+        const float v = R[r][0] * g.mv[0][1] + R[r][1] * g.mv[1][1] + R[r][2] * g.mv[2][1];
+        yh += v * v;
+      }
+      yh = std::sqrt(yh);
+      for (const StencilCaster& m : sChG.casters) {
+        if (m.gc || !m.character) {
+          continue;
+        }
+        float tm[3];
+        roomT(m, tm);
+        const float dx = tm[0] - tg[0], dz = tm[2] - tg[2];
+        // (in the same column: a jump lifts the model's record over the ground, its shadow the remake's then)
+        if (dx * dx + dz * dz < xr * xr && std::fabs(tm[1] - tg[1]) < 8.0f * yh) {
+          return true;
+        }
+      }
+      return false;
+    };
     for (const StencilCaster& sc : sChG.casters) {
+      if (sc.gc && covered(sc)) {
+        continue;
+      }
+      const float keep = paperCircleKeep(sc, L.upView); // (room_papercast.inc: his paper shadow in its place)
+      if (!(keep > 0.01f)) {
+        continue;
+      }
       if (sc.kind == rchm::kBox) {
         if (!boxTold) {
           boxTold = true;
-          DLOG("stencil shadow: a box-kind record (ShadowType 3), which no shipped asset has: not drawn");
+          DLOG("stencil shadow: a box-kind record (#h9b7aa806d546a3e9 3), which no shipped asset has: not drawn");
         }
         continue;
       }
@@ -232,7 +283,7 @@ void charsFrame(const Light& L, const AuroraSceneView& view, Packet& p) {
       }
       c.kind = sc.kind;
       c.len = sc.len;
-      c.dark = sc.dark;
+      c.dark = keep < 1.0f ? sc.dark * keep : sc.dark;
       c.blur = sc.blur;
       c.radius = sc.radius;
       float lo[3], hi[3];
@@ -303,17 +354,22 @@ void charsFrame(const Light& L, const AuroraSceneView& view, Packet& p) {
   }
   // ---- the model fade (S4.1.5): classes 0 near to far; the rest by rank, far to near ----
   for (size_t i = 0; i < p.draws.size(); i++) {
-    if (p.draws[i].decal == 12) {
+    if (p.draws[i].decal == 12 && p.draws[i].nearFade) {
+      (p.draws[i].fadeClass == 0 ? cf->nearOpaque : cf->nearBlend).push_back(uint32_t(i));
+    } else if (p.draws[i].decal == 12) {
       (p.draws[i].fadeClass == 0 ? cf->fadeOpaque : cf->fadeBlend).push_back(uint32_t(i));
     }
   }
-  std::stable_sort(cf->fadeOpaque.begin(), cf->fadeOpaque.end(),
-                   [&](uint32_t a, uint32_t b) { return p.draws[a].fwdZ > p.draws[b].fwdZ; });
-  std::stable_sort(cf->fadeBlend.begin(), cf->fadeBlend.end(), [&](uint32_t a, uint32_t b) {
+  const auto nearFirst = [&](uint32_t a, uint32_t b) { return p.draws[a].fwdZ > p.draws[b].fwdZ; };
+  const auto farFirst = [&](uint32_t a, uint32_t b) {
     const Draw& x = p.draws[a];
     const Draw& y = p.draws[b];
     return x.fwdRank != y.fwdRank ? x.fwdRank < y.fwdRank : x.fwdZ < y.fwdZ;
-  });
+  };
+  std::stable_sort(cf->fadeOpaque.begin(), cf->fadeOpaque.end(), nearFirst);
+  std::stable_sort(cf->fadeBlend.begin(), cf->fadeBlend.end(), farFirst);
+  std::stable_sort(cf->nearOpaque.begin(), cf->nearOpaque.end(), nearFirst);
+  std::stable_sort(cf->nearBlend.begin(), cf->nearBlend.end(), farFirst);
   cf->u = aurora::gfx::push_uniform(reinterpret_cast<const uint8_t*>(&u), sizeof u);
   if (cf->u.size == 0) {
     return;
@@ -348,6 +404,7 @@ struct Inst {
 @group(0) @binding(4) var stn: texture_2d<u32>;
 @group(0) @binding(5) var src: texture_2d<f32>;
 @group(0) @binding(6) var gt2: texture_2d<f32>;
+@group(0) @binding(9) var scol: texture_2d<f32>; // (the scene's colour: its marks in alpha)
 // the check's taps ($TTYD_REMAKE_DEFERRED_CHECK): up to 16 fragments on the every-8th-pixel lattice (x, y = 4 mod 8)
 // claim a record each; written only when bound at full size
 struct CTap {
@@ -393,10 +450,13 @@ fn vs_full(@builtin(vertex_index) i: u32) -> FullOut {
 fn fs_ss_copy(in: FullOut) -> @builtin(frag_depth) f32 {
   return textureLoad(gdepth, vec2i(in.pos.xy), 0);
 }
-// the receive rule (B.8): the G-buffer's 0x10 pixels (a caster's own shapes) marked 0x10, so neither pass starts there
+// the receive rule (B.8): the G-buffer's 0x10 pixels (a caster's own shapes) marked 0x10, so neither pass starts there;
+// a GameCube-drawn character's too (its scene mark 112: no G-buffer shape of its own, the floor's depth behind it,
+// and its round shadow is a caster's, remake_3d_deferred.inc portRemakeCharShadow)
 @fragment
 fn fs_ss_recv(in: FullOut) {
-  if ((textureLoad(stn, vec2i(in.pos.xy), 0).r & 16u) == 0u) {
+  let p = vec2i(in.pos.xy);
+  if ((textureLoad(stn, p, 0).r & 16u) == 0u && i32(round(textureLoad(scol, p, 0).a * 255.0)) != 112) {
     discard;
   }
 }
@@ -655,6 +715,20 @@ fn fs_fade(in: FVOut) -> @location(0) vec4f {
   }
   return vec4f(c.rgb, a);
 }
+// an object fading near the camera, its depth alone: cut where its picture is
+@fragment
+fn fs_near_cut(in: FVOut) -> @location(0) vec4f {
+  let it = fitems[in.inst];
+  var uv = in.uv0;
+  if ((it.flags.x & 128u) != 0u) {
+    uv = vec2f(dot(it.srt0, vec4f(in.uv0, 0.0, 1.0)), dot(it.srt1, vec4f(in.uv0, 0.0, 1.0)));
+  }
+  let a = textureSample(fa0_t, fa0_s, uv).a;
+  if ((it.flags.x & 1u) != 0u && a < it.edge.w) {
+    discard;
+  }
+  return vec4f(0.0);
+}
 )";
 
 // ---- the shader-equals-spec gate ($TTYD_REMAKE_DEFERRED_CHECK) for the character passes: up to 16 fragments of
@@ -791,7 +865,7 @@ void ensureChars(const wgpu::Device& dev) {
           .visibility = wgpu::ShaderStage::Fragment,
           .texture = {.sampleType = t, .viewDimension = wgpu::TextureViewDimension::e2D}};
     };
-    const wgpu::BindGroupLayoutEntry e[9] = {
+    const wgpu::BindGroupLayoutEntry e[10] = {
         {.binding = 0, .visibility = vf,
          .buffer = {.type = wgpu::BufferBindingType::Uniform, .minBindingSize = sizeof(ViewU)}},
         {.binding = 1, .visibility = vf,
@@ -804,8 +878,9 @@ void ensureChars(const wgpu::Device& dev) {
         tx(6, TS::UnfilterableFloat),
         rstap::layoutEntry(7, kChTapOff), // (the check's taps: the footprints, the silhouette's fill)
         rstap::layoutEntry(8, kChTapOff),
+        tx(9, TS::UnfilterableFloat),
     };
-    const wgpu::BindGroupLayoutDescriptor ld{.label = "Remake character passes", .entryCount = 9, .entries = e};
+    const wgpu::BindGroupLayoutDescriptor ld{.label = "Remake character passes", .entryCount = 10, .entries = e};
     sChLayout = dev.CreateBindGroupLayout(&ld);
     const wgpu::BindGroupLayoutEntry te = rstap::layoutEntry(0, kChTapOff); // (the model fade's check tap: group 3)
     const wgpu::BindGroupLayoutDescriptor tld{.label = "Remake model fade check", .entryCount = 1, .entries = &te};
@@ -881,7 +956,10 @@ enum : int {
   kChFadeOp = 10,  // a fading class-0 shape: + the cull (0 none, 1 front, 2 back)
   kChFadeBl = 13,  // a fading blended shape: + the cull
   kChFadeRes = 16, // the fade's resolve over the lit frame
-  kChVariants = 17
+  kChNearZ = 17,   // an object fading near the camera, its depth: + the cull
+  kChNearCol = 20, // its colour over the lit frame, on that depth: + the cull
+  kChNearAdd = 23, // what it adds
+  kChVariants = 24
 };
 wgpu::RenderPipeline charsBuild(const wgpu::Device& dev, const aurora::gfx::RenderTargetLayout&, int v) {
   std::lock_guard lock{sGpuMutex};
@@ -1030,6 +1108,40 @@ wgpu::RenderPipeline charsBuild(const wgpu::Device& dev, const aurora::gfx::Rend
     };
     return dev.CreateRenderPipeline(&desc);
   }
+  if (v >= kChNearZ && v < kChVariants) {
+    // the nearest surface's depth into the copy of the scene's, then the colour where that depth is, blended by how
+    // much of it is seen. The colour's own depth is moved a hair nearer, as two pipelines may round it apart
+    const bool cut = v < kChNearCol, added = v == kChNearAdd;
+    const int cull = added ? 0 : (v - kChNearZ) % 3;
+    const wgpu::BindGroupLayout groups[4] = {sFwdLayout, sViewLayout, sTexLayout, sChTapLayout};
+    const wgpu::PipelineLayoutDescriptor pld{.bindGroupLayoutCount = 4, .bindGroupLayouts = groups};
+    const auto pl = dev.CreatePipelineLayout(&pld);
+    const wgpu::BlendState plus{
+        .color = {.operation = BO::Add, .srcFactor = BF::SrcAlpha, .dstFactor = BF::One}, .alpha = keepA};
+    const wgpu::ColorTargetState target{.format = kHdr,
+                                        .blend = cut ? nullptr : added ? &plus : &over,
+                                        .writeMask = cut ? wgpu::ColorWriteMask::None : rgb};
+    const wgpu::FragmentState fragment{
+        .module = sChFadeModule, .entryPoint = cut ? "fs_near_cut" : "fs_fade", .targetCount = 1, .targets = &target};
+    const wgpu::DepthStencilState ds{.format = kDepth,
+                                     .depthWriteEnabled = cut ? wgpu::OptionalBool::True : wgpu::OptionalBool::False,
+                                     .depthCompare = cut ? CF::Greater : CF::GreaterEqual,
+                                     .depthBias = cut ? 0 : 16};
+    const wgpu::RenderPipelineDescriptor desc{
+        .label = "Remake near fade",
+        .layout = pl,
+        .vertex = {.module = sChFadeModule, .entryPoint = "vs_fwd", .bufferCount = 1, .buffers = &vbl},
+        .primitive = {.topology = wgpu::PrimitiveTopology::TriangleList,
+                      .frontFace = wgpu::FrontFace::CW,
+                      .cullMode = cull == 1   ? wgpu::CullMode::Front
+                                  : cull == 2 ? wgpu::CullMode::Back
+                                              : wgpu::CullMode::None},
+        .depthStencil = &ds,
+        .multisample = ms,
+        .fragment = &fragment,
+    };
+    return dev.CreateRenderPipeline(&desc);
+  }
   if (v >= kChFadeOp && v < kChFadeRes) {
     // S4.1.5: classes 0 and 6 blend 0, scene depth Less (ours Greater) with write; the rest colour src-alpha over,
     // alpha One + One, Less (ours Greater) without write
@@ -1165,10 +1277,12 @@ wgpu::TextureView charsSilView(uint32_t w, uint32_t h) {
 }
 
 // a bind group of the full-screen / volume layout: `srcV` at binding 5 (a stand-in while it is a target)
+// (render worker: this apply's scene colour, roomDeferredApply's; the receive rule reads its marks)
+wgpu::TextureView sChSceneColor;
 wgpu::BindGroup chGroup(const aurora::gfx::EncoderTaskContext& ctx, const Packet& p, const CharsFrame& cf,
                         const wgpu::TextureView& srcV, const wgpu::TextureView& zero) {
   const bool inst = cf.inst.size != 0;
-  const wgpu::BindGroupEntry e[9] = {
+  const wgpu::BindGroupEntry e[10] = {
       {.binding = 0, .buffer = ctx.uniformBuffer, .offset = p.view.offset, .size = sizeof(ViewU)},
       {.binding = 1, .buffer = ctx.uniformBuffer, .offset = cf.u.offset, .size = sizeof(CharsU)},
       {.binding = 2, .buffer = inst ? ctx.storageBuffer : sChDummy, .offset = inst ? cf.inst.offset : 0,
@@ -1179,8 +1293,9 @@ wgpu::BindGroup chGroup(const aurora::gfx::EncoderTaskContext& ctx, const Packet
       {.binding = 6, .textureView = sT.v[2]},
       rstap::groupEntry(7, ctx.device, sChVolTap),
       rstap::groupEntry(8, ctx.device, sChSilTap),
+      {.binding = 9, .textureView = sChSceneColor ? sChSceneColor : zero},
   };
-  const wgpu::BindGroupDescriptor gd{.layout = sChLayout, .entryCount = 9, .entries = e};
+  const wgpu::BindGroupDescriptor gd{.layout = sChLayout, .entryCount = 10, .entries = e};
   return ctx.device.CreateBindGroup(&gd);
 }
 
@@ -1372,7 +1487,9 @@ void charsAfterLightRun(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::
 void charsAfterForwardRun(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEncoder& cmd,
                           const wgpu::TextureView& hdr, const wgpu::TextureView& sceneDepth,
                           const std::shared_ptr<Packet>& p, const wgpu::BindGroupEntry* frame, size_t frameCount) {
-  if (!p || !p->chars || (p->chars->fadeOpaque.empty() && p->chars->fadeBlend.empty()) || p->view.size == 0 ||
+  const bool fades = p && p->chars && !(p->chars->fadeOpaque.empty() && p->chars->fadeBlend.empty());
+  const bool nears = p && p->chars && !(p->chars->nearOpaque.empty() && p->chars->nearBlend.empty());
+  if (!(fades || nears) || p->view.size == 0 ||
       p->items.size == 0 || !sT.depthV || sT.w != p->w || sT.h != p->h) {
     return;
   }
@@ -1383,7 +1500,7 @@ void charsAfterForwardRun(const aurora::gfx::EncoderTaskContext& ctx, const wgpu
   aurora::gfx::DrawContext dc{};
   dc.layout = charsLayout();
   wgpu::RenderPipeline pl[kChVariants];
-  for (int v = kChFadeOp; v <= kChFadeRes; v++) {
+  for (int v = fades ? kChFadeOp : kChNearZ; v < (nears ? kChVariants : kChNearZ); v++) {
     pl[v] = sChCache.get(dc, v);
   }
   aurora::gfx::DrawContext ddc{};
@@ -1403,7 +1520,7 @@ void charsAfterForwardRun(const aurora::gfx::EncoderTaskContext& ctx, const wgpu
     dummy = sDummyD0;
     white = sWhite;
   }
-  if (!depthPipe || !pl[kChFadeRes] || !chLay || !viewLayout || !texLayout || !fwdLay || !depthLay || !zero ||
+  if (!depthPipe || (fades && !pl[kChFadeRes]) || !chLay || !viewLayout || !texLayout || !fwdLay || !depthLay || !zero ||
       !tapLay) {
     return;
   }
@@ -1450,20 +1567,13 @@ void charsAfterForwardRun(const aurora::gfx::EncoderTaskContext& ctx, const wgpu
   const wgpu::BindGroupDescriptor tpgd{.layout = tapLay, .entryCount = 1, .entries = &tpe};
   const auto tapGroup = ctx.device.CreateBindGroup(&tpgd);
   rstap::before(cmd, sChFadeTap); // (the check's tap: fs_fade writes it)
-  const wgpu::RenderPassDescriptor rp{
-      .label = "Remake model fade", .colorAttachmentCount = 1, .colorAttachments = &ca, .depthStencilAttachment = &da};
-  const wgpu::RenderPassEncoder pass = cmd.BeginRenderPass(&rp);
-  pass.SetViewport(p->viewport[0], p->viewport[1], std::max(p->viewport[2], 1.0f), std::max(p->viewport[3], 1.0f),
-                   std::clamp(p->depthRange[0], 0.0f, 1.0f), std::clamp(p->depthRange[1], 0.0f, 1.0f));
-  pass.SetBindGroup(0, frameGroup, 0, nullptr);
-  pass.SetBindGroup(1, viewGroup, 0, nullptr);
-  pass.SetBindGroup(3, tapGroup, 0, nullptr);
-  int bound = -1;
-  uint32_t drawn = 0;
-  for (int pick = 0; pick < 2; pick++) {
-    for (const uint32_t i : pick == 0 ? cf.fadeOpaque : cf.fadeBlend) {
+  // the shapes of a list, each by the pipeline `pick` names for it (below 0: none)
+  const auto shapes = [&](const wgpu::RenderPassEncoder& pass, const std::vector<uint32_t>& list, int& bound,
+                          auto&& pick) {
+    uint32_t n = 0;
+    for (const uint32_t i : list) {
       const Draw& d = p->draws[i];
-      const int v = (pick == 0 ? kChFadeOp : kChFadeBl) + std::clamp(d.cull, 0, 2);
+      const int v = pick(d);
       if (!pl[v] || !chBindMesh(pass, d)) {
         continue;
       }
@@ -1474,12 +1584,54 @@ void charsAfterForwardRun(const aurora::gfx::EncoderTaskContext& ctx, const wgpu
       pass.SetBindGroup(2, chTexGroup(ctx, d, texLayout, dummy, white), 0, nullptr);
       auto mi = sMeshes.find(d.mesh);
       pass.DrawIndexed(mi->second.ni, 1, 0, 0, i);
-      drawn++;
+      n++;
     }
+    return n;
+  };
+  const auto passSetup = [&](const wgpu::RenderPassEncoder& pass) {
+    pass.SetViewport(p->viewport[0], p->viewport[1], std::max(p->viewport[2], 1.0f), std::max(p->viewport[3], 1.0f),
+                     std::clamp(p->depthRange[0], 0.0f, 1.0f), std::clamp(p->depthRange[1], 0.0f, 1.0f));
+    pass.SetBindGroup(0, frameGroup, 0, nullptr);
+    pass.SetBindGroup(1, viewGroup, 0, nullptr);
+    pass.SetBindGroup(3, tapGroup, 0, nullptr);
+  };
+  // the objects fading near the camera (and who stands on them): one pass over the lit frame. Phones: no target of
+  // their own, no full-screen draw but the depth's copy; each opaque shape twice, the first time for its depth alone
+  const auto nearDraw = [&]() {
+    const wgpu::RenderPassColorAttachment na{
+        .view = hdr, .loadOp = wgpu::LoadOp::Load, .storeOp = wgpu::StoreOp::Store, .clearValue = {0, 0, 0, 0}};
+    const wgpu::RenderPassDepthStencilAttachment nd{
+        .view = sCT.fadeDepthV, .depthLoadOp = wgpu::LoadOp::Load, .depthStoreOp = wgpu::StoreOp::Discard};
+    const wgpu::RenderPassDescriptor nrp{
+        .label = "Remake near fade", .colorAttachmentCount = 1, .colorAttachments = &na, .depthStencilAttachment = &nd};
+    const wgpu::RenderPassEncoder pass = cmd.BeginRenderPass(&nrp);
+    passSetup(pass);
+    int bound = -1;
+    const auto cullOf = [](const Draw& d) { return std::clamp(d.cull, 0, 2); };
+    // (what they blend last, over their own opaque shapes)
+    shapes(pass, cf.nearOpaque, bound, [&](const Draw& d) { return kChNearZ + cullOf(d); });
+    shapes(pass, cf.nearOpaque, bound, [&](const Draw& d) { return kChNearCol + cullOf(d); });
+    shapes(pass, cf.nearBlend, bound,
+           [&](const Draw& d) { return d.fadeClass == 2 ? int(kChNearAdd) : kChNearCol + cullOf(d); });
+    pass.End();
+  };
+  if (!fades) {
+    nearDraw();
+    return;
   }
+  const wgpu::RenderPassDescriptor rp{
+      .label = "Remake model fade", .colorAttachmentCount = 1, .colorAttachments = &ca, .depthStencilAttachment = &da};
+  const wgpu::RenderPassEncoder pass = cmd.BeginRenderPass(&rp);
+  passSetup(pass);
+  int bound = -1;
+  uint32_t drawn = shapes(pass, cf.fadeOpaque, bound, [](const Draw& d) { return kChFadeOp + std::clamp(d.cull, 0, 2); });
+  drawn += shapes(pass, cf.fadeBlend, bound, [](const Draw& d) { return kChFadeBl + std::clamp(d.cull, 0, 2); });
   pass.End();
-  if (drawn == 0) {
-    return; // (S4.1.5 4: nothing resolved when no fading shape drew)
+  if (drawn == 0) { // (S4.1.5 4: nothing resolved when no fading shape drew)
+    if (nears) {
+      nearDraw();
+    }
+    return;
   }
   const auto rgroup = chGroup(ctx, *p, cf, sCT.fadeV, zero);
   const wgpu::RenderPassColorAttachment ha{
@@ -1490,6 +1642,9 @@ void charsAfterForwardRun(const aurora::gfx::EncoderTaskContext& ctx, const wgpu
   hpass.SetBindGroup(0, rgroup, 0, nullptr);
   hpass.Draw(3);
   hpass.End();
+  if (nears) {
+    nearDraw(); // (after: the characters' depth is in it)
+  }
 }
 
 // (render worker, in the apply) the passes, then the check's taps once a frame (a frame they didn't draw: idle)

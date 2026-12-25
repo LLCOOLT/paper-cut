@@ -91,6 +91,8 @@ void portRemakeLogListCell(int kind, float x, float y, int parity, int known, in
 void portRemakeLogListHand(float x, float y, float* hx, float* hy);
 void portRemakeLogListPreview(int kind, float c0x, float c0y, float* ix, float* iy, float* isize, float* tx,
                               float* ty);
+/* the chosen one's name's plate under the preview (Txt_Name): its middle, size and text colour; 0 when not there */
+int portRemakeLogListName(float c0x, float c0y, float* x, float* y, float* w, float* h, unsigned char* rgb);
 /* the Tattle log as the remake's (TTYD_REMAKE_GC_TATTLELOG keeps the game's book), slid (cx, cy) with the
  * menu: its sheet, title, total (the known count's words) and page marks (pages, this page); 0 when the game's book
  * is drawn. Row: the page's row i (0-15: two columns of eight) on Lct_EnemyNum01-16 (row[9]: 0-1 the number's box

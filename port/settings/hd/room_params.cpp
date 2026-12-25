@@ -8,6 +8,7 @@
 // how each kind of value blends) follows our clean-room rendering behaviour notes, in our own words in the
 // comments where it is done.
 #include "port/bg_write.h" // (portLogFlushSoon: the log macros)
+#include "port/remake_lightfade_math.h"
 #include "room_params.h"
 #include "room_set.h"
 
@@ -96,6 +97,10 @@ constexpr uint32_t kDsMapBox = 0x55914abcu, kDsFixedBox = 0x4ea44036u, kDsFixedP
 constexpr uint32_t kDsFixedCenter = 0x0ab8ae09u, kDsFixedSize = 0xc575c861u, kDsExtNew = 0xa8c5a850u;
 constexpr uint32_t kDsExtBias = 0xe36d6ca0u;
 constexpr uint32_t kDsMapSet = 0x74da528eu; // (/depthShadow/shadowMapSizeSet)
+// (/depthShadow/: which of the two sun maps a set has, and its room model as a late caster: room_params.h)
+constexpr uint32_t kDsAllInBase = 0x00679821u, kDsNoSecond = 0x16651e41u, kDsNoBase = 0xd3242141u;
+constexpr uint32_t kDsRoomLate = 0x2f4efb30u;
+constexpr uint32_t kDsCloseOffset = 0x9337682du, kDsDepthCorrect = 0x711e42b0u; // (/depthShadow/: two late values)
 constexpr uint32_t kRsSunDark = 0x9a5c1f92u, kRsPointDark = 0xdac05e68u, kRsToOcclusion = 0xd404602fu;
 constexpr uint32_t kRsOnBase = 0x1fc50ce3u, kRsNormalOffset = 0xc6756e63u, kRsReversePaper = 0x15a49dadu;
 // the paper characters' shadow channel, caustics
@@ -107,10 +112,19 @@ constexpr uint32_t kPsBlurTaps = 0x641b0851u, kPsBlurIntensity = 0x8b8cb716u, kP
 constexpr uint32_t kPs2OwnDark = 0x01868529u, kPs2Dark = 0x4ad3a778u, kPs2DarkFadeOn = 0x175d1fd3u;
 constexpr uint32_t kPs2DarkMin = 0xd2f54433u, kPs2DarkMax = 0x3495ebd2u, kPs2BlurFadeOn = 0x09b26035u;
 constexpr uint32_t kPs2BlurMin = 0xa3e25460u, kPs2BlurMax = 0x4582fb81u;
+constexpr uint32_t kPsNpcCast = 0x14dc7a68u, kPsNpcFine = 0x9ae8ef20u, kPsNpcRect = 0xd896d8bcu;
+constexpr uint32_t kPsNoMinVar = 0x4d438205u, kPsMapMin = 0x635aff1eu;
+constexpr uint32_t kPs2OwnDir = 0xe0bdaddcu, kPs2Az = 0xd4dec933u, kPs2Alt = 0xfba1fa44u;
+constexpr uint32_t kPs2TowardEye = 0x3180dd52u, kPs2Limit = 0xc62f2f0cu, kPs2CutY = 0x2413f2dcu;
+constexpr uint32_t kPs2CutAt = 0x7465f6d0u, kPs2NoMinVar = 0x6af20900u, kPs2MapMin = 0xe0b9d991u;
 constexpr uint32_t kDofNearStart = 0x27eb609au, kDofNearEnd = 0xff9a838du, kDofFarStart = 0x17861bbfu;
 constexpr uint32_t kDofFarEnd = 0x767db625u, kDofBlur = 0x82202e4cu, kDofOnlyFar = 0xc68b6bbfu;
 constexpr uint32_t kDofVisible = 0x39628752u;
 constexpr uint32_t kSharpenLimit = 0x704a57f0u;
+// (the sway of the sunken view)
+constexpr uint32_t kSwOn = 0x94022e03u, kSwAmp = 0x59fea4f8u, kSwSpeed = 0xced3e647u, kSwAngle = 0xc1745db8u;
+constexpr uint32_t kSwAcross = 0x9e909d89u, kSwDown = 0x0799cc33u, kSwClip = 0x2ddfbe37u, kSwClipZ = 0x2d03fbb1u;
+constexpr uint32_t kSwClipY = 0xb40aaa0bu, kSwBaseZ = 0x334a7ce3u, kSwMaxZ = 0x8b9458e6u, kSwAmpMax = 0xd536d5e4u;
 constexpr uint32_t kCauOn = 0x271b6714u, kCauSeaY = 0x97dbeeb0u, kCauIntensity = 0xd24ad89fu;
 constexpr uint32_t kCauTenthDist = 0x271d7a2eu, kCauLodMaxDist = 0xce9cbc7eu, kCauTimeScale = 0xb6fe4424u;
 constexpr uint32_t kCauAz = 0x1ed5cf52u, kCauAlt = 0x31acc362u, kCauLightDist = 0x5ef5f39au;
@@ -164,6 +178,7 @@ constexpr uint32_t kCPeraIndirect = 0x60a387d4u, kCPeraProbeShadow = 0x0dc2e36au
 constexpr uint32_t kCPeraHalfLambert = 0xf273a40cu, kCPeraRatio = 0xaf3230bcu, kCPeraDirect = 0xbc728ee0u;
 constexpr uint32_t kCPsDark = 0x836172c7u, kCPsAz = 0x80eb6d6cu, kCPsAlt = 0xf053e06bu, kCPsLimit = 0x75443711u;
 constexpr uint32_t kCPsOwnDir = 0x2e25b4f1u, kCPsOwnDark = 0x1b9559bau, kCPsTowardEye = 0xb8e13485u;
+constexpr uint32_t kCPsNpcFine = 0x4761cf13u;
 constexpr uint32_t kCPsBlurTaps = 0x3dc3f16eu, kCPsBlurBias = 0xeb6f2ec3u, kCPsBlurIntensity = 0xc4869d91u;
 constexpr uint32_t kCPsDarkFadeOn = 0x53f4154eu, kCPsDarkMin = 0xc823325cu, kCPsDarkMax = 0xf42e0d05u;
 constexpr uint32_t kCPsBlurFadeOn = 0x78d572b1u, kCPsBlurMin = 0x795b276au, kCPsBlurMax = 0x45561833u;
@@ -250,6 +265,7 @@ void roomDefaults(const Room& r, Block& b) {
   b.fogHStart = b.fogHEnd = 0.0f;
   b.sunShadowDark = r.rsSunDark;
   b.psOwnDir = r.psOwnDir, b.psAz = r.psAz, b.psAlt = r.psAlt, b.psTowardEye = r.psTowardEye, b.psLimit = r.psLimit;
+  b.psNpcFine = r.psNpcFine;
   b.psOwnDark = r.psOwnDark, b.psDark = r.psDark;
   b.psDarkFadeOn = r.psDarkFadeOn, b.psBlurFadeOn = r.psBlurFadeOn, b.psBlurIntensity = r.psBlurIntensity;
   b.psBlurTaps = r.psBlurTaps, b.psBlurBias = r.psBlurBias;
@@ -429,7 +445,13 @@ void readRoom(const rset::Entries& e, Room& r, Block& live) {
     case kDsFixedSize: rset::values(v, r.dsFixedSize, 3); break;
     case kDsExtNew: r.dsExtNew = num(v); break;
     case kDsExtBias: r.dsExtBias = num(v); break;
+    case kDsCloseOffset: r.dsCloseOffset = num(v); break;
+    case kDsDepthCorrect: r.dsDepthCorrect = num(v); break;
     case kDsMapSet: r.dsMapSet = int(num(v)); break;
+    case kDsAllInBase: r.dsAllInBase = on(v); break;
+    case kDsNoSecond: r.dsNoSecond = on(v); break;
+    case kDsNoBase: r.dsNoBase = on(v); break;
+    case kDsRoomLate: r.dsRoomLate = on(v); break;
     case kRsSunDark: r.rsSunDark = num(v), live.sunShadowDark = r.rsSunDark; break;
     case kRsPointDark: r.rsPointDark = num(v); break;
     case kRsToOcclusion: r.rsToOcclusion = num(v); break;
@@ -461,6 +483,20 @@ void readRoom(const rset::Entries& e, Room& r, Block& live) {
     case kPs2BlurFadeOn: r.ps2BlurFadeOn = on(v); break;
     case kPs2BlurMin: r.ps2BlurFade[0] = num(v); break;
     case kPs2BlurMax: r.ps2BlurFade[1] = num(v); break;
+    case kPsNpcCast: r.psNpcCast = on(v); break;
+    case kPsNpcFine: r.psNpcFine = on(v), live.psNpcFine = r.psNpcFine; break;
+    case kPsNpcRect: r.psNpcRect = on(v); break;
+    case kPsNoMinVar: r.psNoMinVar = on(v); break;
+    case kPsMapMin: r.psMapMin = num(v); break;
+    case kPs2OwnDir: r.ps2OwnDir = on(v); break;
+    case kPs2Az: r.ps2Az = num(v); break;
+    case kPs2Alt: r.ps2Alt = num(v); break;
+    case kPs2TowardEye: r.ps2TowardEye = on(v); break;
+    case kPs2Limit: r.ps2Limit = num(v); break;
+    case kPs2CutY: r.ps2CutY = on(v); break;
+    case kPs2CutAt: r.ps2CutAt = num(v); break;
+    case kPs2NoMinVar: r.ps2NoMinVar = on(v); break;
+    case kPs2MapMin: r.ps2MapMin = num(v); break;
     case kDofNearStart: r.dofNear[0] = num(v), r.dofSet = true; break;
     case kDofNearEnd: r.dofNear[1] = num(v), r.dofSet = true; break;
     case kDofFarStart: r.dofFar[0] = num(v), r.dofSet = true; break;
@@ -470,6 +506,18 @@ void readRoom(const rset::Entries& e, Room& r, Block& live) {
     case kDofVisible: r.dofVisible = on(v); break;
     case kSharpenLimit: r.sharpenLimit = num(v); break;
     case kCauOn: r.caustics = on(v); break;
+    case kSwOn: r.sway.on = on(v); break;
+    case kSwAmp: r.sway.amp = num(v); break;
+    case kSwSpeed: r.sway.speed = num(v); break;
+    case kSwAngle: r.sway.angle = std::trunc(num(v)); break; // (whole degrees)
+    case kSwAcross: r.sway.across = num(v); break;
+    case kSwDown: r.sway.down = num(v); break;
+    case kSwClip: r.sway.clip = on(v); break;
+    case kSwClipZ: r.sway.clipZ = num(v); break;
+    case kSwClipY: r.sway.clipY = num(v); break;
+    case kSwBaseZ: r.sway.baseZ = num(v); break;
+    case kSwMaxZ: r.sway.maxZ = num(v); break;
+    case kSwAmpMax: r.sway.ampMax = num(v); break;
     case kCauSeaY: r.causticsSeaY = num(v); break;
     case kCauIntensity: r.causticsIntensity = num(v); break;
     case kCauTenthDist: r.causticsTenthDist = num(v); break;
@@ -540,6 +588,10 @@ void readRoom(const rset::Entries& e, Room& r, Block& live) {
       break;
     }
   }
+  if (!r.sway.on) {
+    r.sway = rsea::Sway{}; // (hidden: none of its numbers count)
+  }
+  live.distortion = r.sway.amp; // (from the set at every load, so none is left from the last room)
   // (a render object with none of its block in the set: off)
   if (keyRules()) {
     auto any = [&](std::initializer_list<uint32_t> keys) {
@@ -665,6 +717,7 @@ void readCategory(uint32_t key, const std::string& v, Block& b) {
   case kCPsOwnDir: b.psOwnDir = on(v); break;
   case kCPsOwnDark: b.psOwnDark = on(v); break;
   case kCPsTowardEye: b.psTowardEye = on(v); break;
+  case kCPsNpcFine: b.psNpcFine = on(v); break;
   case kCPsBlurTaps: b.psBlurTaps = std::floor(num(v)); break;
   case kCPsBlurBias: b.psBlurBias = num(v); break;
   case kCPsBlurIntensity: b.psBlurIntensity = num(v); break;
@@ -690,18 +743,9 @@ void readCategory(uint32_t key, const std::string& v, Block& b) {
 }
 
 // ---- blending ----
-float lerp(float a, float b, float t) { return a + (b - a) * t; }
-// an azimuth the short way round, exactly the target's at the end
-float lerpAngle(float a, float b, float t) {
-  if (t >= 1.0f) {
-    return b;
-  }
-  float d = std::fmod(b - a, 360.0f);
-  d = d > 180.0f ? d - 360.0f : d < -180.0f ? d + 360.0f : d;
-  return a + d * t;
-}
-// a switch blends as 0/1 and is on wherever the blend is not exactly 0: on at the first frame, off only at the end
-bool lerpOn(bool a, bool b, float t) { return lerp(a ? 1.0f : 0.0f, b ? 1.0f : 0.0f, t) != 0.0f; }
+using rlfade::lerp; // (port/remake_lightfade_math.h: the moves themselves, tested on their own)
+using rlfade::lerpAngle;
+using rlfade::lerpOn;
 void lerp3(float* o, const float* a, const float* b, float t) {
   for (int i = 0; i < 3; i++) {
     o[i] = lerp(a[i], b[i], t);
@@ -720,6 +764,9 @@ Block mix(const Block& a, const Block& b, float t, bool dip) {
     o.probeSub = b.probeSub;
     return o;
   }
+  // (a value kept as a whole number is blended and then cut; $TTYD_REMAKE_SUBBLEND=0 blends most of them as before)
+  const bool old = !blendNew();
+  auto whole = [&](float x, float y) { return old ? lerp(x, y, t) : rlfade::lerpWhole(x, y, t); };
   Block o = b;
   o.sunAz = lerpAngle(a.sunAz, b.sunAz, t);
   o.sunAlt = lerp(a.sunAlt, b.sunAlt, t);
@@ -730,8 +777,7 @@ Block mix(const Block& a, const Block& b, float t, bool dip) {
   lerp3(o.metalIbl, a.metalIbl, b.metalIbl, t);
   lerp3(o.bakeSunMul, a.bakeSunMul, b.bakeSunMul, t);
   if (dip) {
-    o.indirect = t < 0.5f ? lerp(a.indirect, 0.2f * a.indirect, t / 0.5f)
-                          : lerp(0.2f * b.indirect, b.indirect, (t - 0.5f) / 0.5f);
+    o.indirect = rlfade::dip(a.indirect, b.indirect, t);
   } else {
     o.indirect = lerp(a.indirect, b.indirect, t);
   }
@@ -748,14 +794,14 @@ Block mix(const Block& a, const Block& b, float t, bool dip) {
   o.sunShadow = lerpOn(a.sunShadow, b.sunShadow, t);
   o.sunShadowDark = lerp(a.sunShadowDark, b.sunShadowDark, t);
   o.glowGain = lerp(a.glowGain, b.glowGain, t);
-  o.hlLevel = lerp(a.hlLevel, b.hlLevel, t);
+  o.hlLevel = whole(a.hlLevel, b.hlLevel);
   o.exposure = lerp(a.exposure, b.exposure, t);
   for (int i = 0; i < 4; i++) {
     o.bloom[i] = lerp(a.bloom[i], b.bloom[i], t);
   }
   o.cBloomCut = lerp(a.cBloomCut, b.cBloomCut, t);
   o.cBloomPow = lerp(a.cBloomPow, b.cBloomPow, t);
-  o.customBloom = lerpOn(a.customBloom, b.customBloom, t);
+  o.customBloom = old ? lerpOn(a.customBloom, b.customBloom, t) : b.customBloom; // (the target's at once, both ways)
   o.tone.maxBright = lerp(a.tone.maxBright, b.tone.maxBright, t);
   o.tone.contrast = lerp(a.tone.contrast, b.tone.contrast, t);
   o.tone.linStart = lerp(a.tone.linStart, b.tone.linStart, t);
@@ -773,7 +819,7 @@ Block mix(const Block& a, const Block& b, float t, bool dip) {
   o.fogHExp = lerp(a.fogHExp, b.fogHExp, t);
   o.fogIntensity = lerp(a.fogIntensity, b.fogIntensity, t);
   lerp3(o.fogRgb, a.fogRgb, b.fogRgb, t);
-  o.fogVisible = lerpOn(a.fogVisible, b.fogVisible, t);
+  o.fogVisible = old ? lerpOn(a.fogVisible, b.fogVisible, t) : b.fogVisible; // (the target's at once, both ways)
   o.specExp = lerp(a.specExp, b.specExp, t);
   o.diffExp = lerp(a.diffExp, b.diffExp, t);
   o.metalExp = lerp(a.metalExp, b.metalExp, t);
@@ -788,9 +834,9 @@ Block mix(const Block& a, const Block& b, float t, bool dip) {
   o.peraProbeShadow = lerp(a.peraProbeShadow, b.peraProbeShadow, t);
   o.peraEmission = lerp(a.peraEmission, b.peraEmission, t);
   o.peraHalfLambert = lerp(a.peraHalfLambert, b.peraHalfLambert, t);
-  o.peraRatio = lerp(a.peraRatio, b.peraRatio, t);
+  o.peraRatio = whole(a.peraRatio, b.peraRatio);
   o.peraDirect = lerp(a.peraDirect, b.peraDirect, t);
-  o.psDark = lerp(a.psDark, b.psDark, t);
+  o.psDark = whole(a.psDark, b.psDark);
   o.psAz = lerpAngle(a.psAz, b.psAz, t);
   o.psAlt = lerp(a.psAlt, b.psAlt, t);
   o.psLimit = lerp(a.psLimit, b.psLimit, t);
@@ -804,6 +850,7 @@ Block mix(const Block& a, const Block& b, float t, bool dip) {
   o.psOwnDir = lerpOn(a.psOwnDir, b.psOwnDir, t);
   o.psOwnDark = lerpOn(a.psOwnDark, b.psOwnDark, t);
   o.psTowardEye = lerpOn(a.psTowardEye, b.psTowardEye, t);
+  o.psNpcFine = lerpOn(a.psNpcFine, b.psNpcFine, t);
   o.ssrOn = lerpOn(a.ssrOn, b.ssrOn, t);
   o.ssrOnlyIbl = lerpOn(a.ssrOnlyIbl, b.ssrOnlyIbl, t);
   o.ssrModel = lerpOn(a.ssrModel, b.ssrModel, t);
@@ -817,15 +864,16 @@ Block mix(const Block& a, const Block& b, float t, bool dip) {
   o.mrLength = lerp(a.mrLength, b.mrLength, t);
   o.mrFade = lerp(a.mrFade, b.mrFade, t);
   for (int i = 0; i < 5; i++) {
-    o.ssrBlur[i] = lerp(a.ssrBlur[i], b.ssrBlur[i], t);
+    o.ssrBlur[i] = i == 4 ? whole(a.ssrBlur[i], b.ssrBlur[i]) : lerp(a.ssrBlur[i], b.ssrBlur[i], t);
   }
-  o.ssrBufDiv = lerp(a.ssrBufDiv, b.ssrBufDiv, t);
+  o.ssrBufDiv = whole(a.ssrBufDiv, b.ssrBufDiv);
   for (int i = 0; i < 5; i++) {
     o.ssrRay[i] = lerp(a.ssrRay[i], b.ssrRay[i], t);
   }
   o.ssrFillEdge = lerpOn(a.ssrFillEdge, b.ssrFillEdge, t);
   for (int i = 0; i < Block::kSnCount; i++) {
-    o.ssrNew[i] = lerp(a.ssrNew[i], b.ssrNew[i], t);
+    const bool n = i == Block::kSnDivY || i == Block::kSnHideShort || i == Block::kSnStepLimit;
+    o.ssrNew[i] = n ? whole(a.ssrNew[i], b.ssrNew[i]) : lerp(a.ssrNew[i], b.ssrNew[i], t);
   }
   o.mrAlpha = lerp(a.mrAlpha, b.mrAlpha, t);
   o.skipSun = lerpOn(a.skipSun, b.skipSun, t);
@@ -1118,7 +1166,7 @@ void loadChara(const std::string& root, const std::string& room) {
   sChara = Chara{};
   const rset::Entries* c = rset::raw(root, rset::Src::Chara, rset::crc(("P_" + room).c_str()));
   sCharaName = "P_" + room;
-  // (a set a script reached, gor_00_afterSTG4: with no chara set of its own name the map's stays, as the call tries
+  // (a set a script reached, #hc054ed28ecaca989: with no chara set of its own name the map's stays, as the call tries
   // the other sets only where they exist (6.1); before, Default)
   if (c == nullptr && room.size() > 6 && room[3] == '_' && room[6] == '_') {
     c = rset::raw(root, rset::Src::Chara, rset::crc(("P_" + room.substr(0, 6)).c_str()));
@@ -1243,12 +1291,16 @@ Events takeEvents() {
 
 void toCategory(const std::string& wanted, float seconds, int ease, bool keepProbes) {
   const std::string name = categoryIndex(wanted) >= 0 ? wanted : std::string("default");
-  // the old target is the blend's start
+  // the old target is the blend's start: a change made while another runs begins from where that one was going, with
+  // that one's place and probes in if its middle hadn't come yet
   const Block start = sRun.on ? sRun.target : blockOf(sTarget);
+  if (sRun.on && blendNew()) {
+    finish();
+  }
   const Block& to = blockOf(name);
   sTarget = name;
   sRun = Run{};
-  const float frames = seconds * 60.0f;
+  const float frames = blendNew() ? rlfade::changeFrames(seconds) : seconds * 60.0f;
   // the target's sub probe is chosen inside the loaded set at once
   sEvents.probeSub = true;
   sEvents.subProbeName = to.probeSub;
@@ -1259,6 +1311,9 @@ void toCategory(const std::string& wanted, float seconds, int ease, bool keepPro
     return;
   }
   sRun.on = true;
+  if (blendNew()) {
+    sLive = mix(start, to, 0.0f, false); // (from the old target exactly, not the picture of the moment)
+  }
   sRun.start = start;
   sRun.target = to;
   sRun.frames = frames;
@@ -1268,17 +1323,21 @@ void toCategory(const std::string& wanted, float seconds, int ease, bool keepPro
 
 void setPlaceState(const std::string& place, int state) { sPlaceState[place] = state; }
 
-void toPlace(const std::string& place, float seconds) {
+std::string placeCategory(const std::string& place) {
   const auto it = sPlaceState.find(place);
   const int want = it == sPlaceState.end() ? 0 : it->second;
   int seen = 0;
-  for (int i = 0; i < kCats; i++) {
-    if (sCatHas[i] && sCat[i].place == place) {
-      if (seen++ == want) {
-        toCategory("C" + std::to_string(i + 1), seconds, 0);
-        return;
-      }
+  for (int i = 0; i < kCats && !place.empty(); i++) {
+    if (sCatHas[i] && sCat[i].place == place && seen++ == want) {
+      return "C" + std::to_string(i + 1);
     }
+  }
+  return {};
+}
+
+void toPlace(const std::string& place, float seconds) {
+  if (const std::string c = placeCategory(place); !c.empty()) {
+    toCategory(c, seconds, 0);
   }
 }
 
@@ -1375,5 +1434,21 @@ void tick(float step) {
 }
 
 bool blending() { return sRun.on; }
+const Block& ends() { return sRun.on ? sRun.target : sLive; }
+
+bool blendNew() {
+  static const bool on = [] {
+    const char* e = std::getenv("TTYD_REMAKE_SUBBLEND");
+    return e == nullptr || e[0] != '0';
+  }();
+  return on;
+}
+
+void finish() {
+  if (sRun.on) {
+    sRun.frame = sRun.frames;
+    tick(0.0f);
+  }
+}
 
 } // namespace rprm

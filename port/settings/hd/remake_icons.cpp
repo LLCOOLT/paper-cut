@@ -1,5 +1,6 @@
 // Remake icons: the table, the fit and the set writer (remake_icons.h).
 #include "remake_icons.h"
+#include "remake_set_resume.h"
 #include "remake_tex.h"
 #include "remake_ui.h" // uiName: the tables' remake names are keys (port/remake_names.h)
 
@@ -191,6 +192,44 @@ hd::Image fitIcon(const hd::Image& game, const hd::Image& remake, int scale, boo
   return out;
 }
 
+// a faint picture made opaque (IconRow::solid): the remake's empty Star Power slot is a 30% dark disc over its own
+// plate; the game draws its icons with an alpha test, so on the game's bar it was cut away whole (the empty slots
+// gone, the filling slot's middle black). Made as it looks over the game's own picture's colour (its average where
+// solid: the game's empty orb's grey), opaque wherever the shade is drawn at all.
+static void solidify(hd::Image& img, const hd::Image& game) {
+  double sum[3] = {0, 0, 0};
+  int n = 0, top = 0;
+  for (int y = 0; y < game.h; y++) {
+    for (int x = 0; x < game.w; x++) {
+      const uint8_t* p = game.at(x, y);
+      if (p[3] >= 128) {
+        for (int c = 0; c < 3; c++) {
+          sum[c] += p[c];
+        }
+        n++;
+      }
+    }
+  }
+  for (int y = 0; y < img.h; y++) {
+    for (int x = 0; x < img.w; x++) {
+      top = std::max(top, int(img.at(x, y)[3]));
+    }
+  }
+  if (n == 0 || top == 0 || top == 255) {
+    return;
+  }
+  for (int y = 0; y < img.h; y++) {
+    for (int x = 0; x < img.w; x++) {
+      uint8_t* p = img.at(x, y);
+      const float a = float(p[3]) / 255.f;
+      for (int c = 0; c < 3; c++) {
+        p[c] = uint8_t(std::clamp(float(p[c]) * a + float(sum[c] / n) * (1.f - a) + 0.5f, 0.f, 255.f));
+      }
+      p[3] = uint8_t(std::min(255, (int(p[3]) * 255 + top / 2) / top));
+    }
+  }
+}
+
 const char* catFolder(int cat) {
   static const char* const kNames[kCatCount] = {"items", "hud", "battle"};
   return cat >= 0 && cat < kCatCount ? kNames[cat] : "items";
@@ -211,12 +250,7 @@ struct RemakeFiles {
   // 0 decoded, 1 not in the remake's files, 2 failed
   // (path and name as the tables have them: keys, made the player's names here)
   int get(const std::string& committedPath, const std::string& committedName, hd::Image& out) {
-    const std::string path = uiName(committedPath), name = uiName(committedName);
-    const std::string id = path + "|" + name;
-    if (const auto it = images.find(id); it != images.end()) {
-      out = it->second;
-      return 0;
-    }
+    const std::string path = uiName(committedPath);
     auto f = files.find(path);
     if (f == files.end()) {
       File nf;
@@ -231,6 +265,13 @@ struct RemakeFiles {
       }
       f = files.emplace(path, std::move(nf)).first;
       // (the sets point into the bytes: moved with the vector's buffer, so still valid)
+    }
+    // (the texture's name once its file is read: the file's own names answer its keys)
+    const std::string name = uiName(committedName);
+    const std::string id = path + "|" + name;
+    if (const auto it = images.find(id); it != images.end()) {
+      out = it->second;
+      return 0;
     }
     for (const Bntx& b : f->second.sets) {
       for (const Texture& t : b.textures) {
@@ -398,7 +439,8 @@ hd::Image fitComposite(const hd::Image& game, const hd::Image& bubble, const hd:
 } // namespace
 
 IconSetResult makeIconSet(const std::vector<std::vector<uint8_t>>& discTpls, const RemakeReader& read,
-                          const std::string& dir, bool dds, const std::function<bool(int, int)>& progress) {
+                          const std::string& dir, bool dds, const std::function<bool(int, int)>& progress,
+                          bool resume) {
   IconSetResult r;
   // the disc's pictures by texture-pack name
   struct Pic {
@@ -428,11 +470,23 @@ IconSetResult makeIconSet(const std::vector<std::vector<uint8_t>>& discTpls, con
   for (int c = 0; c < kCatCount; c++) {
     fs::create_directories(u8path(dir + "/" + catFolder(c)), ec);
   }
-  std::ofstream manifest(u8path(dir + "/manifest.txt"), std::ios::trunc);
-  if (!manifest) {
+  SetManifest list;
+  if (!list.open(dir, resume, [&dir](const std::string& name) {
+        if (name.rfind("pick", 0) == 0) {
+          return madeFile(dir + "/picks/" + name.substr(4) + ".png");
+        }
+        for (int c = 0; c < kCatCount; c++) {
+          const std::string path = dir + "/" + catFolder(c) + "/" + name;
+          if (madeFile(path + ".dds") || madeFile(path + ".png")) {
+            return true;
+          }
+        }
+        return false;
+      })) {
     r.error = "the folder can't be written";
     return r;
   }
+  std::ofstream& manifest = list.out;
   RemakeFiles remake{read, {}, {}};
   int count = 0;
   const IconRow* rows = iconTable(count);
@@ -444,6 +498,9 @@ IconSetResult makeIconSet(const std::vector<std::vector<uint8_t>>& discTpls, con
     int got = 1;
     if (pic == pics.end()) {
       r.notOnDisc++;
+    } else if (list.kept.count(row.key) != 0) {
+      r.made++;
+      r.kept++;
     } else if ((got = remake.get(file, row.remake, img)) == 0 &&
                (row.under == nullptr || (got = remake.get(file, row.under, under)) == 0)) {
       const hd::TplImage& t = pic->second.t;
@@ -451,6 +508,9 @@ IconSetResult makeIconSet(const std::vector<std::vector<uint8_t>>& discTpls, con
       std::vector<uint8_t> out;
       if (hd::decodeGx(tpl.data() + t.dataOffset, hd::gxBaseSize(t.w, t.h, t.format), t.w, t.h, t.format, game)) {
         const int scale = iconScale(t.w, t.h);
+        if (row.solid != 0) {
+          solidify(img, game);
+        }
         hd::Image fit = row.under != nullptr ? fitComposite(game, under, img, scale)
                                              : fitIcon(game, img, scale, row.stretch != 0);
         if (row.rim != 0) {
@@ -478,6 +538,7 @@ IconSetResult makeIconSet(const std::vector<std::vector<uint8_t>>& discTpls, con
       manifest << row.key << " fail " << row.remake << '\n';
       r.failed++;
     }
+    manifest.flush(); // (what is made so far, for a run that goes on from here)
     if (progress && !progress(i + 1, count)) {
       r.error = "stopped";
       break;
@@ -489,6 +550,11 @@ IconSetResult makeIconSet(const std::vector<std::vector<uint8_t>>& discTpls, con
   fs::create_directories(u8path(dir + "/picks"), ec);
   for (int i = 0; i < picks && r.error.empty(); i++) {
     const ItemPickRow& row = pickRows[i];
+    if (list.kept.count("pick" + std::to_string(i)) != 0) {
+      r.made++;
+      r.kept++;
+      continue;
+    }
     const auto pic = pics.find(row.key);
     hd::Image game, img;
     int got = 1;
@@ -530,7 +596,7 @@ const TattleRow* tattleTable(int& count) {
 }
 
 IconSetResult makeTattleSet(const RemakeReader& read, const std::string& dir,
-                            const std::function<bool(int, int)>& progress) {
+                            const std::function<bool(int, int)>& progress, bool resume) {
   IconSetResult r;
   std::vector<uint8_t> bytes;
   Bntx bntx;
@@ -546,16 +612,26 @@ IconSetResult makeTattleSet(const RemakeReader& read, const std::string& dir,
   }
   std::error_code ec;
   fs::create_directories(u8path(dir), ec);
-  std::ofstream manifest(u8path(dir + "/manifest.txt"), std::ios::trunc);
-  if (!manifest) {
+  SetManifest list;
+  if (!list.open(dir, resume, [&dir](const std::string& name) { return madeFile(dir + "/" + name + ".png"); })) {
     r.error = "the folder can't be written";
     return r;
   }
+  std::ofstream& manifest = list.out;
   int count = 0;
   const TattleRow* rows = tattleTable(count);
   std::unordered_map<int, std::vector<uint8_t>> made; // a picture's file (one picture serves several kinds)
   for (int i = 0; i < count; i++) {
     const TattleRow& row = rows[i];
+    if (list.kept.count(std::to_string(row.kind)) != 0) {
+      r.made++;
+      r.kept++;
+      if (progress && !progress(i + 1, count)) {
+        r.error = "stopped";
+        break;
+      }
+      continue;
+    }
     auto m = made.find(row.picture);
     if (m == made.end()) {
       std::vector<uint8_t> file;
@@ -595,6 +671,7 @@ IconSetResult makeTattleSet(const RemakeReader& read, const std::string& dir,
       manifest << row.kind << " fail " << row.picture << '\n';
       r.failed++;
     }
+    manifest.flush(); // (what is made so far, for a run that goes on from here)
     if (progress && !progress(i + 1, count)) {
       r.error = "stopped";
       break;

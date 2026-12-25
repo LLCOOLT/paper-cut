@@ -33,14 +33,16 @@ void prefetch(const std::string& root, const std::string& room, const std::strin
               const std::string& scene0 = std::string());
 // how many times the lamp file has been read and parsed (load and prefetch, not the kept ones), for the perf log
 unsigned fileReads();
-// before the room draws: the scene's curves at `frame` (30 a second), then the lamps into the GameCube's world by the
+// before the room draws: the scene's curves at `frame` (60 a second), then the lamps into the GameCube's world by the
 // room's place (remake room -> world) and scale k. fixed: the room's place without a followed part's motion, for the
 // lamps of the file's own table (they never move); null: place
 void place(const Mtx place, float k, float frame, const float (*fixed)[4] = nullptr);
 // lamps hung on bones of the room's model (a bone named the lamp's prefix + its name): find(name) gives the bone's
 // index (-1 none), at(index, out) its matrix in the room model now (3x4, row-major), false none; the lamps follow
 // their bones each frame by it. Returns how many were bound
-int bindBones(const std::function<int(const std::string&)>& find, const std::function<bool(int, float[12])>& at);
+// shown(index): the bone is shown now (none given: all are); a lamp on a hidden one is out
+int bindBones(const std::function<int(const std::string&)>& find, const std::function<bool(int, float[12])>& at,
+              const std::function<bool(int)>& shown = {});
 // lamps of placed objects ("<object><the prefix><light>"): each takes its place across from the nearest record of
 // its object. Returns how many were bound
 int bindHosts(const std::vector<Host>& hosts);
@@ -50,8 +52,19 @@ int bindHosts(const std::vector<Host>& hosts);
 // this frame lights nothing (a hidden model hides its lamps). subOff: its lamps' sub-multiplier 0 this frame (a
 // house's own lamps while Mario is outside: the door's "<door>_C2" scene, which the house's lamp file lacks, sets each
 // of its lamps to the passed 0). Returns how many of its lamps are on its bones
+// play: a house's door asks for a clip (below), instead of subOff
+struct ObjectPlay {
+  std::string clip;     // the door's clip ("<room>_<house>_C1", _C2)
+  std::string other;    // the clip where the file has no such one ("" none)
+  bool door = true;     // (a house's door: the clip's own strength and radii too, not only its colour and brightness)
+  float value = 1.0f;   // the multiplier for lamps whose file has no such clip
+  unsigned serial = 0;  // (a new number: a new ask)
+  bool fading = false;  // the lamps at multiplier `fade` on what plays now, before the next ask
+  float fade = 1.0f;
+};
 int objectLamps(const std::string& record, const std::string& model, const std::function<int(const std::string&)>& find,
-                const std::function<bool(int, float[12])>& at, bool subOff = false);
+                const std::function<bool(int, float[12])>& at, bool subOff = false, const ObjectPlay* play = nullptr);
+bool lampClips(); // ($TTYD_REMAKE_HOUSELAMPCLIP=0: no)
 // a lit draw's setup: the chosen lamps into GX_LIGHT1.., in view space; returns their mask (0: none)
 uint32_t toGx(const Mtx view);
 // the mask toGx last loaded

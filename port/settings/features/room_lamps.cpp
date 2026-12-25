@@ -11,6 +11,7 @@
 #include "port/room_deferred_lamps.h"
 
 #include <aurora/gfx.hpp>
+#include <aurora/scene.h>
 #include <webgpu/webgpu_cpp.h>
 
 #include <algorithm>
@@ -25,6 +26,7 @@
 #include "../hd/room_params.h"
 #include "../hd/room_set.h"
 #include "port/remake_deferred_math.h"
+#include "port/remake_hands_math.h"
 #include "port/remake_lamps_math.h"
 #include "port/worker_pipelines.h"
 
@@ -39,7 +41,7 @@ using rdm::V3;
 using rdm::v3;
 
 // the block's layout (vec4s): the header, the rows' back-term fields, then 7 vec4s a lamp record
-constexpr int kHdr = 112; // (48 + 64 rows)
+constexpr int kHdr = 48 + rdm::kRows;
 constexpr int kRowsAt = 48;
 constexpr int kRecVec4s = 7;
 constexpr int kSlotAt = 2;     // slot s: kSlotAt + 5 s: three rows (room -> its frame), (near, far, 1 / sin, layer), Lp
@@ -55,7 +57,7 @@ struct Pass {
 struct Frame {
   std::vector<float> block;      // (vec4s)
   std::vector<rlm::Rec> recs;    // (for the check)
-  float rowBack[64][4]{};        // e16, e20, e32, e88
+  float rowBack[rdm::kRows][4]{}; // e16, e20, e32, e88
   bool darkProgram = false;
   float pointDarkness = 100.0f, bias = 0.25f, clipDist = 0.5f;
   int slots = 0;
@@ -68,6 +70,8 @@ struct Frame {
   float toRoom[3][3]{};
   rlm::DarkFlame df;
   bool darkFilter = false;
+  rdef::Hands hands;             // the finale's hands (room_hands.inc), their numbers for the pass
+  aurora::gfx::Range handsU{};
   std::vector<Pass> passes;
   aurora::gfx::Range buf{};
 };
@@ -136,7 +140,7 @@ void readSet(const std::string& root, const std::string& name) {
   }
 }
 
-// the dark-flame program's values: the remake's other.data set "dark_flame" (H 1, S 0, V 1, R 0, G 0, B 1; bright
+// the dark-flame program's values: the remake's other.data set "#hde43b634628fde01" (H 1, S 0, V 1, R 0, G 0, B 1; bright
 // 2.9 x 3, intensity 0.7; weights org / spc S 10 / 2, V 0 / 10, R 0 / 10, G 10 / 0, B 0 / 10). We read no
 // other.data, so its stated values stand in
 rlm::DarkFlame darkFlameSet() {
@@ -184,6 +188,7 @@ M4 spotView(V3 pos, V3 travel) {
 
 std::shared_ptr<Frame> sPending; // (game thread)
 
+void put4(float o[4], float x, float y, float z, float w) { o[0] = x, o[1] = y, o[2] = z, o[3] = w; }
 void put(std::vector<float>& b, int at, float x, float y, float z, float w) {
   float* o = &b[size_t(at) * 4];
   o[0] = x, o[1] = y, o[2] = z, o[3] = w;
@@ -283,9 +288,13 @@ void gameFrame(const float camView[3][4], const rdef::Light& L, const std::strin
     const int cs = l.cookie ? (cookies++ % 4) + 1 : 0;
     f->recs.push_back(rlm::record(l, rlm::lampK(l), slotOf[i], cs));
   }
-  // the rows' back-term fields: the paper characters' rows 14 / 15 e20 1, e16 0, e88 0.2; every other row (and id 0)
-  // 0; e32 1 everywhere
-  for (int r = 0; r < 64; r++) {
+  // the rows' back-term fields: the paper characters' rows 14 / 15 e20 1, e16 0, e88 0.2; a room's own rows theirs
+  // (Light::through; e88 below 0: the pixel's own share, t2.z); every other row (and id 0) 0; e32 1 everywhere
+  for (int r = 0; r < rdm::kRows; r++) {
+    if (r >= rdm::kOwnFirst) {
+      rdm::ownRowBack(L.through[r][0], L.through[r][1], f->rowBack[r]);
+      continue;
+    }
     const bool pera = r == 14 || r == 15;
     f->rowBack[r][0] = 0.0f;
     f->rowBack[r][1] = pera ? 1.0f : 0.0f;
@@ -295,7 +304,15 @@ void gameFrame(const float camView[3][4], const rdef::Light& L, const std::strin
   // the darkness filter: shown, mode 7 (the lamp-driven one; the other modes draw darkness models we don't have, and
   // their composite over the white scratch is 1)
   const Darkness& dk = sSet.dark;
-  f->darkFilter = dk.visible && dk.mode == 7;
+  // (the finale's voices scenes ask for it on any set that shows the filter at all)
+  f->darkFilter = dk.visible && (dk.mode == 7 || L.flameDark);
+  f->hands = L.hands;
+  static std::string darkTold;
+  if (L.flameDark && darkTold != sSet.name) {
+    darkTold = sSet.name;
+    LLOG("darkness round the flame lamps on set %s: %s (its own kind %d)", sSet.name.c_str(),
+          f->darkFilter ? "drawn" : "the set hides it", dk.mode);
+  }
   std::vector<V3> dlp;
   std::vector<float> dlr;
   for (const rlm::Lamp& l : list) {
@@ -329,12 +346,12 @@ void gameFrame(const float camView[3][4], const rdef::Light& L, const std::strin
   put(b, kDarkAt, f->darkFilter ? 1.0f : 0.0f, dk.customFade ? 1.0f : 0.0f, dk.fadeWidth, dk.fadeExp);
   put(b, kDarkAt + 1, dk.lightIntensity, dk.special ? 1.0f : 0.0f, dk.specialId, dk.specialI);
   put(b, kDarkAt + 2, dk.def[0], dk.def[1], dk.def[2], float(dlp.size()));
-  put(b, kDarkAt + 3, dk.pera[0], dk.pera[1], dk.pera[2], 0.0f);
+  put(b, kDarkAt + 3, dk.pera[0], dk.pera[1], dk.pera[2], L.flameShare);
   put(b, kDarkAt + 4, dk.bg[0], dk.bg[1], dk.bg[2], 0.0f);
   for (size_t i = 0; i < dlp.size(); i++) {
     put(b, kDarkAt + 5 + int(i), dlp[i].x, dlp[i].y, dlp[i].z, dlr[i]);
   }
-  for (int r = 0; r < 64; r++) {
+  for (int r = 0; r < rdm::kRows; r++) {
     put(b, kRowsAt + r, f->rowBack[r][0], f->rowBack[r][1], f->rowBack[r][2], f->rowBack[r][3]);
   }
   for (size_t i = 0; i < n; i++) {
@@ -359,6 +376,9 @@ void gameFrame(const float camView[3][4], const rdef::Light& L, const std::strin
   sPending = std::move(f);
 }
 
+namespace {
+void handsFill(Frame& f, const float proj[16]); // (room_hands.inc)
+}
 std::shared_ptr<Frame> take(const float proj[16]) {
   std::shared_ptr<Frame> f = std::move(sPending);
   sPending.reset();
@@ -396,6 +416,7 @@ std::shared_ptr<Frame> take(const float proj[16]) {
       f->block[4 + size_t(s)] = 0.0f; // (its channel stays 1)
     }
   }
+  handsFill(*f, proj);
   f->buf = aurora::gfx::push_storage(reinterpret_cast<const uint8_t*>(f->block.data()), f->block.size() * 4);
   if (f->buf.size == 0) {
     return nullptr;
@@ -458,7 +479,7 @@ const char* wgsl() {
 // the lamp block (binding 26): the header (80 vec4s), then 7 vec4s a record; the lamp shadow layers (binding 27)
 @group(0) @binding(26) var<storage, read> lmp: array<vec4f>;
 @group(0) @binding(27) var omni: texture_2d_array<f32>;
-const LMP_HDR = 112u;
+const LMP_HDR = 176u; // (kHdr)
 const LMP_ROWS = 48u;
 var<private> t_lmp = vec3f(0.0);
 var<private> t_lmom = vec4f(1.0);
@@ -589,7 +610,7 @@ fn lamps_albedo(a: vec3f, n_v: vec3f, v: vec3f, row_raw: u32) -> vec3f {
   if (lmp[0].y < 0.5) {
     return a;
   }
-  let id = min(row_raw, 63u);
+  let id = min(row_raw, 127u);
   if (id == 14u || id == 15u) {
     return a;
   }
@@ -658,7 +679,7 @@ fn lamps_px(v: vec3f, n_v: vec3f, da: vec3f, f0c: vec3f, g2: vec4f, row: u32, r0
   t_lsh = vec4f(sh_y, sh_z, 0.0, f32(cnt));
   let rough = clamp(g2.g, 0.0, 1.0);
   let id = row;
-  let eb = lmp[LMP_ROWS + min(row, 63u)]; // (e16, e20, e32, e88)
+  let eb = lmp[LMP_ROWS + min(row, 127u)]; // (e16, e20, e32, e88)
   let e4 = r0.y;
   let e24 = r0.w;
   let e28 = r3.w;
@@ -702,7 +723,7 @@ fn lamps_px(v: vec3f, n_v: vec3f, da: vec3f, f0c: vec3f, g2: vec4f, row: u32, r0
   return sum;
 }
 
-// the forward draws' lamps (forward/base with apply_dynamic_light): the list's lamps with the same fall-off, cone,
+// the forward draws' lamps (forward/base with #h824dc8e66d72ad4a): the list's lamps with the same fall-off, cone,
 // wrap and D_V; diffuse a e24 diffTerm 0.75 / pi, specular the scalar F0 e28 s nlc D_V; no shadow, mask, back term,
 // cookie or dark-flame handling. v, n view space
 fn lamps_fwd(v: vec3f, n_v: vec3f, a: vec3f, f0: f32, rough: f32, e24: f32, e28: f32) -> vec3f {
@@ -750,7 +771,7 @@ fn fs_darkness(in: VsOut) -> @location(0) vec4f {
   var id = 0u;
   if (same) {
     let rr = u32(textureLoad(t2, px, 0).a * 255.0 + 1e-3);
-    id = select(min(rr, 63u), 0u, rr == 255u);
+    id = select(min(rr, 127u), 0u, rr == 255u);
   }
   let k0 = lmp[18];
   let k1 = lmp[19];
@@ -758,7 +779,7 @@ fn fs_darkness(in: VsOut) -> @location(0) vec4f {
   let cp = lmp[21].rgb;
   let cb = lmp[22].rgb;
   let far = select(ds >= 1.0, ds <= 0.0, reversed());
-  if (far) {
+  if (far || (same && textureLoad(t3, px, 0).w > 1.5)) {
     return vec4f(select(cb, cp, id == 14u), 1.0);
   }
   let p = room_pos(view_at(in.pos.xy, ds));
@@ -772,10 +793,11 @@ fn fs_darkness(in: VsOut) -> @location(0) vec4f {
       l = clamp((1.0 / (1.0 + d * d / max(q.w * q.w, 1e-12)) - 0.5) / 0.5, 0.0, 1.0);
     } else {
       let uu = clamp((d - k0.z) / (q.w - k0.z), 0.0, 1.0);
-      l = 1.0 - pow(uu * uu * (3.0 - 2.0 * uu), k0.w);
+      l = 1.0 - powe(uu * uu * (3.0 - 2.0 * uu), k0.w);
     }
     acc = max(l, acc) * k1.x;
   }
+  acc = acc * lmp[21].w; // (the lamps' share while the finale's stars rise; else 1)
   let base = select(cd.rgb, cp, id == 14u);
   let lit = select(1.0, k1.w, k1.y > 0.5 && f32(id) == k1.z);
   return vec4f(mix(base, vec3f(lit), acc), 1.0);
@@ -1288,6 +1310,8 @@ void darkness(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEnc
   pass.End();
 }
 
+#include "room_hands.inc"
+
 // ------------------------------------------------------------------------------------------ the check ---
 namespace {
 void roomOf(const Frame& f, const CheckIn& in, V3& P, V3& N, V3& V) {
@@ -1324,7 +1348,7 @@ float recvCheck(const Frame& f, int s, V3 P, V3 N, float mu, float m2) {
 bool checkDeferred(const Frame& f, const CheckIn& in, const float* tap, float lamps[3], float sh[2], float albedo[3]) {
   V3 P, N, V;
   roomOf(f, in, P, N, V);
-  const int row = std::clamp(in.row, 0, 63);
+  const int row = std::clamp(in.row, 0, rdm::kRows - 1);
   V3 a = v3(in.a[0], in.a[1], in.a[2]);
   if (f.darkProgram && row != 14 && row != 15) {
     float w = 0.0f;
@@ -1374,6 +1398,7 @@ bool pipelinesWarm() {
   }
   all = sBlurCache.settled(bdc, 0) && all;
   all = sBlurCache.settled(bdc, 1) && all;
+  all = sHandsCache.settled(ddc, 0) && all;
   return sDarkCache.settled(ddc, 0) && all;
 }
 } // namespace rlmp

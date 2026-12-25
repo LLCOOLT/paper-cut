@@ -16,6 +16,7 @@
 #include "../hd/remake_ui.h" // uiName
 #include "../file_util.h"
 #include "remake_art_auto.h"
+#include "remake_set_old.h"
 
 #include <dolphin/dvd.h>
 #include <dolphin/gx.h> // GXTexObj, for aurora/texture.hpp
@@ -26,6 +27,7 @@
 #include "port/mem_guard.h"
 #include "port/hd_textures.h"
 #include "port/labs.h"
+#include "port/launcher_chosen_disc.h"
 #include "port/remake_elf.h"
 #include "port/remake_icons.h"
 #include "port/remake_music.h"
@@ -33,6 +35,7 @@
 #include "port/remake_script_prep.h" // portRemakeScriptWait: the scripts' cache made before the exit
 #include "port/remake_toggle.h"
 #include "port/settings.h"
+#include "port/tattle_view.h" // portTattleViewScissor
 #include "port/tr.h"
 
 #include <imgui.h>
@@ -79,14 +82,17 @@ std::string userPath() {
   return s;
 }
 
-std::string setDir() {
-  return userPath() + "/textures/" PORT_REMAKE_FOLDER "/icons-t" + std::to_string(rtex::kIconTableVersion);
-}
+std::string rootDir() { return userPath() + "/textures/" PORT_REMAKE_FOLDER; }
+std::string dirOf(int version) { return rootDir() + "/icons-t" + std::to_string(version); }
+// this build's set (made and looked at for its state; what is drawn may be an older one's: sShown)
+std::string setDir() { return dirOf(rtex::kIconTableVersion); }
 
 // the Tattle pictures: not a texture pack (the Tattle card draws them: portRemakeTattleCapture)
-std::string tattleDir() {
-  return userPath() + "/textures/" PORT_REMAKE_FOLDER "/tattle-t" + std::to_string(rtex::kIconTableVersion);
-}
+std::string tattleDirOf(int version) { return rootDir() + "/tattle-t" + std::to_string(version); }
+std::string tattleDir() { return tattleDirOf(rtex::kIconTableVersion); }
+
+// the version of the set the pictures are read from now (registerSets); 0: none registered
+int sShown = 0;
 
 bool setMade() {
   std::error_code ec;
@@ -103,13 +109,8 @@ int countMade() {
   return n;
 }
 
-std::string discPath() {
-  std::string p = portfile::resolvePath(portfile::readFile(userPath() + "/last_disc.txt"));
-  while (!p.empty() && (p.back() == '\n' || p.back() == '\r' || p.back() == ' ')) {
-    p.pop_back();
-  }
-  return p;
-}
+// the launcher's chosen disc while it shows, else the last one played (#145: launcher_chosen_disc.h)
+std::string discPath() { return portChosenDiscPath(userPath()); }
 
 // ---------------------------------------------------------------- the folder
 
@@ -160,7 +161,7 @@ const char* foundText(const Found& f) {
     return "That folder has packed game files, which Paper Cut never opens. Pick the folder already extracted "
            "from your copy.";
   }
-  return "The remake's icons aren't in that folder. Pick the extracted folder that has ui/icon in it.";
+  return "The remake's icons aren't in that folder. Pick the remake's whole romfs folder: ui/icon is one of the folders in it.";
 }
 
 bool readRemakeFile(const std::string& path, std::vector<uint8_t>& out) {
@@ -179,9 +180,13 @@ bool readRemakeFile(const std::string& path, std::vector<uint8_t>& out) {
   }
   std::fclose(f);
   if (raw.size() >= 4 && raw[0] == 0x28 && raw[1] == 0xB5 && raw[2] == 0x2F && raw[3] == 0xFD) {
-    return rtex::unzstd(raw.data(), raw.size(), out);
+    if (!rtex::unzstd(raw.data(), raw.size(), out)) {
+      return false;
+    }
+  } else {
+    out = std::move(raw);
   }
-  out = std::move(raw);
+  rtex::namesSeen(out.data(), out.size()); // (its names answer the tables' keys)
   return !out.empty();
 }
 
@@ -225,11 +230,13 @@ std::string trimmed(std::string s) {
 bool setReady() {
   static int sState = -1;
   static std::string sFor = "\x01";
-  static int sGen = -1;
+  static int sGen = -1, sNames = -1;
   const char* folder = portRemakeMusicFolder();
-  if (sState >= 0 && sFor == folder && sGen == sJob.finished) {
+  const int names = rtNamesReady();
+  if (sState >= 0 && sFor == folder && sGen == sJob.finished && sNames == names) {
     return sState != 0;
   }
+  sNames = names;
   sFor = folder;
   sGen = sJob.finished;
   std::error_code ec;
@@ -247,6 +254,11 @@ bool setReady() {
   } else {
     sState = 0;
   }
+  if (sState != 0 && rmauto::lacksNames(setDir())) {
+    std::printf("[remake art] %s: made while the remake's names weren't found: made again\n", setDir().c_str());
+    std::fflush(stdout);
+    sState = 0;
+  }
   return sState != 0;
 }
 
@@ -256,20 +268,23 @@ std::string failKey() {
   return std::string(portRemakeMusicFolder()) + (rmauto::gameDisc() ? "|game" : "|launcher");
 }
 
-// the other table versions' sets (made by an older Paper Cut): no longer read
-void dropOldVersions() {
-  std::error_code ec;
-  const fs::path root = u8path(userPath() + "/textures/" PORT_REMAKE_FOLDER);
-  const std::string keep = "-t" + std::to_string(rtex::kIconTableVersion);
-  for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
-    const auto& e = *it;
-    const std::string name = e.path().filename().string();
-    if ((name.rfind("icons-t", 0) == 0 || name.rfind("tattle-t", 0) == 0) &&
-        name.substr(name.find("-t")) != keep && e.is_directory(ec)) {
-      fs::remove_all(e.path(), ec);
-      std::printf("[remake icons] an older version's set removed: %s\n", name.c_str());
-    }
+// the version of the set that can be drawn now: this build's once whole, until then the one the version before the
+// update made (remake_set_old.h); 0: none
+int wholeVersion() {
+  const int phase = sJob.phase;
+  if (phase != kRun && phase != kCollect && setReady()) {
+    return rtex::kIconTableVersion;
   }
+  static int sOlder = 0;
+  static std::string sFor = "\x01";
+  static int sGen = -1;
+  const char* folder = portRemakeMusicFolder();
+  if (sFor != folder || sGen != sJob.finished) {
+    sFor = folder;
+    sGen = sJob.finished;
+    sOlder = rmauto::olderWholeSet(rootDir(), "icons-t", rtex::kIconTableOldest, rtex::kIconTableVersion, folder);
+  }
+  return sOlder;
 }
 
 void joinWorker() {
@@ -355,21 +370,32 @@ void launchJob() {
   }
   auto paths = remakePaths();
   const std::string dir = setDir();
-  std::error_code ec;
-  fs::remove_all(u8path(dir), ec);
-  fs::remove_all(u8path(tattleDir()), ec);
-  fs::create_directories(u8path(dir), ec);
-  const fs::space_info space = fs::space(u8path(dir), ec);
-  if (!ec && space.available < (128u << 20)) {
-    fail("Not enough free space: about %s GB needed.", "0.2");
-    return;
-  }
-  portfile::writeAll(makingPath(), "making\n", 7);
   bool dds = false;
   if (!kPhone) {
     if (const wgpu::Device device = aurora::gfx::device()) {
       dds = device.HasFeature(wgpu::FeatureName::TextureCompressionBC);
     }
+  }
+  // (a run for the same folder and format that was cut off goes on from what it made)
+  const std::string mark = rmauto::makingMark(portRemakeMusicFolder(), dds);
+  const bool resume = portfile::readFile(makingPath()) == mark;
+  std::error_code ec;
+  if (!resume) {
+    fs::remove_all(u8path(dir), ec);
+    fs::remove_all(u8path(tattleDir()), ec);
+  }
+  fs::create_directories(u8path(dir), ec);
+  constexpr uint64_t kSetBytes = 48u << 20; // (the icons and Tattle pictures: 21 MB with BC7 icons)
+  const uint64_t made = resume ? rmauto::folderBytes(dir) + rmauto::folderBytes(tattleDir()) : 0;
+  const uint64_t need = std::max<uint64_t>(16u << 20, made < kSetBytes ? kSetBytes - made : 0);
+  if (!rmauto::roomFor(rootDir(), need)) {
+    rmauto::roomNeeded(0) = need;
+    fail("Not enough free space: about %s GB needed.", "0.1");
+    return;
+  }
+  rmauto::roomNeeded(0) = 0;
+  if (!resume) {
+    portfile::writeAll(makingPath(), mark);
   }
   sJob.stop = false;
   sJob.done = 0;
@@ -381,27 +407,32 @@ void launchJob() {
   const std::string key = failKey();
   sJob.phase = kRun;
   std::printf("[remake icons] making %d icons and %d Tattle pictures into %s (%s, %s)\n", rows, tattleRows,
-              dir.c_str(), dds ? "bc7" : "png", rmauto::gameDisc() ? "while the game runs" : "in the launcher");
+              dir.c_str(), dds ? "bc7" : "png", rmauto::where());
   std::fflush(stdout);
-  sJob.worker = std::thread([tpls = std::move(tpls), paths = std::move(paths), dir, dds, rows, folder, key] {
+  sJob.worker = std::thread([tpls = std::move(tpls), paths = std::move(paths), dir, dds, rows, folder, key, resume] {
     rmauto::workerStart();
     const rtex::RemakeReader read = [&paths](const std::string& rel, std::vector<uint8_t>& out) {
       const auto p = paths.find(rtex::uiName(rel));
       return p != paths.end() && readRemakeFile(p->second, out);
     };
+    int unwritten = 0;
     try {
       sJob.result = rtex::makeIconSet(tpls, read, dir, dds, [](int done, int) {
         sJob.done = done;
+        rmauto::killAt("icons", done);
         rmauto::workerBreath();
         return !sJob.stop.load();
-      });
+      }, resume);
+      unwritten = sJob.result.failed;
       if (!sJob.stop) {
         // the Tattle pictures (ASTC: the slow part on a phone, about a second each)
         const rtex::IconSetResult t = rtex::makeTattleSet(read, tattleDir(), [rows](int done, int) {
           sJob.done = rows + done;
           rmauto::workerBreath();
           return !sJob.stop.load();
-        });
+        }, resume);
+        unwritten += t.failed;
+        sJob.result.kept += t.kept;
         std::printf("[remake icons] Tattle pictures: %d made, %d missing, %d failed%s%s\n", t.made, t.missing,
                     t.failed, t.error.empty() ? "" : ": ", t.error.c_str());
       }
@@ -417,13 +448,21 @@ void launchJob() {
     std::printf("[remake icons] %d made, %d not in the remake's set, %d not on this disc, %d failed%s%s\n",
                 sJob.result.made, sJob.result.missing, sJob.result.notOnDisc, sJob.result.failed,
                 sJob.result.error.empty() ? "" : ": ", sJob.result.error.c_str());
-    const int phase = sJob.stop ? kCancelled : sJob.result.made > 0 ? kDone : kFailed;
+    rtMark("remake icons: %d made, %d not in the folder, %d failed", sJob.result.made, sJob.result.missing,
+           sJob.result.failed);
+    if (sJob.result.kept > 0) {
+      std::printf("[remake icons] went on where the last run stopped: %d pictures were made already\n",
+                  sJob.result.kept);
+    }
+    // (many pictures that couldn't be written, a full disk: not whole, gone on with at the next start)
+    const bool whole = sJob.result.made > 0 && unwritten <= std::max(8, sJob.result.made / 10);
+    const int phase = sJob.stop ? kCancelled : whole ? kDone : kFailed;
     if (phase == kDone) {
-      // the set whole: ready.txt last, then the older versions' sets go
+      // the set whole: ready.txt last (the older version's goes once this one has been drawn from: dropOlder)
       std::error_code ec2;
+      portfile::writeAll(dir + "/names.txt", std::to_string(rmauto::namesKnown()));
       portfile::writeAll(dir + "/ready.txt", folder.data(), folder.size());
       fs::remove(u8path(dir + "/making.txt"), ec2);
-      dropOldVersions();
     } else if (phase == kFailed) {
       sJob.note = "Couldn't make the remake's icons from that folder.";
       sJob.noteArg.clear();
@@ -552,16 +591,38 @@ bool on(const int* s) {
 
 struct TattlePic {
   int w = 0, h = 0;
+  bool scene = false; // (a Tattle picture: a scene cut by its frame, Smorg on the train's roof; not an enemy cut out)
   std::vector<uint8_t> tiles; // GX RGBA8 tiles
 };
 std::unordered_map<int, TattlePic> sPics; // by enemy kind (an empty one: none made)
 
+// a Tattle picture as it's drawn: a clear margin all round (some of the set's reach their file's edge, and what's past
+// a texture's edge is its last pixel again: Smorg's was long stripes and boxes), and whether it is a scene its own frame
+// cuts (most of its bottom row drawn)
+constexpr int kPicPad = 2;
+void framePic(hd::Image& img, bool& scene) {
+  int drawn = 0;
+  for (int x = 0; x < img.w; x++) {
+    drawn += img.at(x, img.h - 1)[3] >= 40 ? 1 : 0;
+  }
+  scene = drawn * 2 > img.w;
+  hd::Image out;
+  out.resize(img.w + 2 * kPicPad, img.h + 2 * kPicPad);
+  for (int y = 0; y < img.h; y++) {
+    std::copy_n(img.at(0, y), size_t(img.w) * 4, out.at(kPicPad, y + kPicPad));
+  }
+  img = std::move(out);
+}
+
 // a PNG as GX RGBA8 tiles (p left empty when it can't be read)
-void loadTiles(const std::string& path, TattlePic& p) {
+void loadTiles(const std::string& path, TattlePic& p, bool tattle = false) {
   const std::string text = portfile::readFile(path);
   hd::Image img;
   if (text.empty() || !hd::decodeFile(std::vector<uint8_t>(text.begin(), text.end()), img) || img.w <= 0) {
     return;
+  }
+  if (tattle) {
+    framePic(img, p.scene);
   }
   p.w = img.w;
   p.h = img.h;
@@ -592,14 +653,14 @@ const TattlePic& tattlePic(int kind) {
     sPics.clear();
   }
   TattlePic& p = sPics[kind];
-  loadTiles(tattleDir() + "/" + std::to_string(kind) + ".png", p);
+  loadTiles(tattleDirOf(sShown != 0 ? sShown : rtex::kIconTableVersion) + "/" + std::to_string(kind) + ".png", p, true);
   return p;
 }
 
 // the per-item picks' pictures (portRemakeIconPickTex), by pick, loaded when first drawn
 std::unordered_map<int, TattlePic> sPickPics;
 
-std::string pickPath(int i) { return setDir() + "/picks/" + std::to_string(i) + ".png"; }
+std::string pickPath(int i) { return dirOf(sShown != 0 ? sShown : rtex::kIconTableVersion) + "/picks/" + std::to_string(i) + ".png"; }
 
 } // namespace
 
@@ -613,8 +674,18 @@ extern "C" int portRemakeTattleCapture(int kind, unsigned tw, unsigned th) {
   }
   // framed as the card frames a model (win_log.c's capture): centred, the larger way filling about 55% of the picture
   // (the game's models keep that margin inside the card's frame; at 80% wings and feet ran into it)
-  const float s = 0.55f * std::min(float(tw) / float(p.w), float(th) / float(p.h));
-  const float rw = float(p.w) * s, rh = float(p.h) * s, rx = (float(tw) - rw) * 0.5f, ry = (float(th) - rh) * 0.5f;
+  float s = 0.55f * std::min(float(tw) / float(p.w), float(th) / float(p.h));
+  float rw = float(p.w) * s, rh = float(p.h) * s, rx = (float(tw) - rw) * 0.5f, ry = (float(th) - rh) * 0.5f;
+  if (p.scene) {
+    // (a scene: as wide as the card's frame inside its border, standing on its bottom edge)
+    unsigned fx, fy, fw, fh;
+    portTattleViewScissor(tw, th, &fx, &fy, &fw, &fh);
+    s = std::min(float(fw) / float(p.w - 2 * kPicPad), float(fh) / float(p.h - 2 * kPicPad));
+    rw = float(p.w) * s;
+    rh = float(p.h) * s;
+    rx = float(fx) + (float(fw) - rw) * 0.5f;
+    ry = float(fy + fh) + float(kPicPad) * s - rh;
+  }
   // an orthographic view of the capture's viewport, y down
   float proj[4][4] = {};
   proj[0][0] = 2.f / float(tw);
@@ -687,7 +758,7 @@ extern "C" void portRemakePrepareEnded(void) {
 
 // the sets wanted at the last registration (portRemakeIconsRegister), whether the live remake toggle holds them off
 // or not: what a flip registers again (port/include/port/remake_toggle.h)
-static bool sChosen = false;
+static int sChosen = 0; // (its version: this build's, or an older one's until this build's is made; 0: none)
 
 static void registerSets() {
   for (auto& g : sGroups) {
@@ -696,6 +767,7 @@ static void registerSets() {
   sGroups.clear();
   sPics.clear();
   sPickPics.clear();
+  sShown = portRemakeLookHeld() ? 0 : sChosen;
   // the per-item picks (port/include/port/remake_icons.h): on with the items part, each whose picture was made
   int picks = 0;
   const rtex::ItemPickRow* pickRows = rtex::itemPicks(picks);
@@ -716,7 +788,7 @@ static void registerSets() {
   const int* parts[rtex::kCatCount] = {sIconSet, sHud, sBattle};
   for (int c = 0; c < rtex::kCatCount; c++) {
     if (on(parts[c])) {
-      const std::string dir = setDir() + "/" + rtex::catFolder(c);
+      const std::string dir = dirOf(sShown) + "/" + rtex::catFolder(c);
       sGroups.push_back(aurora::texture::load_replacement_directory(u8path(dir), {.priority = -1, .mipsFromBase = true}));
       std::printf("[remake icons] set registered: %s\n", dir.c_str());
     }
@@ -724,24 +796,46 @@ static void registerSets() {
   std::fflush(stdout);
 }
 
-// what the game would register now: the row on and the set whole, no run making it
-static bool wanted() {
-  const int phase = sJob.phase;
-  return portLabOn(kLab) && sOn != nullptr && *sOn != 0 && phase != kRun && phase != kCollect && setReady();
+// what the game would register now: the row on, and the version of the set that is whole (0: none)
+static int wanted() { return portLabOn(kLab) && sOn != nullptr && *sOn != 0 ? wholeVersion() : 0; }
+
+// what a registration takes: nothing while the art is held back (remake_art_auto.cpp), and never the new set over the
+// old one in sight (that swap is remake_art_auto.cpp's, behind a room change)
+static int pick() {
+  const int want = portRemakeArtHold() ? 0 : wanted();
+  return sChosen != 0 && sChosen < want && !portRemakeLookCovered() ? sChosen : want;
+}
+
+// each frame: the older versions' sets deleted once this version's has been drawn from (or the row is off: nothing is)
+static void dropOlder() {
+  static bool sDropped = false;
+  static int sFrames = 0;
+  if (sDropped || !rmauto::gameDisc()) {
+    return;
+  }
+  const bool off = sShown == 0 && sOn != nullptr && *sOn == 0;
+  if ((sShown != rtex::kIconTableVersion && !off) || !setReady()) {
+    sFrames = 0;
+    return;
+  }
+  if (++sFrames >= 30) {
+    sDropped = true;
+    rmauto::dropOlderSets(rootDir(), {"icons-t", "tattle-t"}, rtex::kIconTableVersion, "remake icons");
+  }
 }
 
 extern "C" void portRemakeIconsRegister(void) {
   // the game's disc is open from here on: a run under way goes on (remake_art_auto.cpp registers the set once it
   // is whole, at a quiet frame); one not started yet reads the game's open disc
   rmauto::gameDisc() = true;
-  sChosen = wanted() && !portRemakeArtBusy();
+  sChosen = pick();
   registerSets();
 }
 
 // again after the switch changed or the live toggle flipped: chosen by the setting now (remake_ui.cpp's the same),
 // with the set whole and nothing of the 2D art being made (remake_art_auto.cpp: both sets arrive together)
 extern "C" void portRemakeIconsAgain(void) {
-  sChosen = wanted() && !portRemakeArtBusy();
+  sChosen = pick();
   registerSets();
 }
 
@@ -818,6 +912,7 @@ extern "C" void portRemakeIconsPrepCancel(void) {
 // each frame (remake_art_auto.cpp): a disc file read while the game runs, an ended worker joined
 extern "C" void portRemakeIconsStep(void) {
   collectStep();
+  dropOlder();
 }
 
 // Rebuild (troubleshooting): the set no longer ready, made again (remake_art_auto.cpp lets the game go of it first)
@@ -825,6 +920,7 @@ extern "C" void portRemakeIconsForget(void) {
   stopJob();
   std::error_code ec;
   fs::remove(u8path(readyPath()), ec);
+  fs::remove(u8path(makingPath()), ec); // (made again from the start)
   fs::remove(u8path(setDir() + "/manifest.txt"), ec); // (so it isn't taken as a set made before)
   sJob.phase = kIdle;
   sJob.note.clear();
@@ -832,14 +928,16 @@ extern "C" void portRemakeIconsForget(void) {
   sJob.finished++;
 }
 
-extern "C" int portRemakeIconsChosen(void) { return sChosen ? 1 : 0; }
+extern "C" int portRemakeIconsChosen(void) { return sChosen; }
+
+extern "C" int portRemakeIconsWhole(void) { return wholeVersion(); }
 
 // what portRemakeIconsChoose would choose now
-extern "C" int portRemakeIconsWanted(void) { return wanted() ? 1 : 0; }
+extern "C" int portRemakeIconsWanted(void) { return wanted(); }
 
 // the set chosen or let go for the game (registered by the caller: portModsRemakeTexturesAgain, at a quiet frame)
 extern "C" void portRemakeIconsChoose(int want) {
-  sChosen = want != 0 && wanted();
+  sChosen = want != 0 && want == wanted() ? want : 0;
 }
 
 // the Remake look row's panel (remake_look.cpp): what the folder has, how far the set is

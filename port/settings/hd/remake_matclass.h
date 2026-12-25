@@ -11,6 +11,8 @@
 
 #include <dolphin/gx.h>
 
+#include "port/remake_deferred_math.h"
+
 namespace rmc {
 
 // what a material is, for the drawer
@@ -43,7 +45,7 @@ struct Class {
   int mulPatternSlot = -1;  // the pattern option surfaces: the paper pattern (_p0) on the fourth UVs (_u3): its black
                             // takes patternColour (by default only the blocks' "?" and the locks' keyholes;
                             // $TTYD_REMAKE_PATTERN=1 all, =0 none), or -1
-  float patternK = 1.0f;    // its contrast_param.x: the pattern's contrast curve (Q20d)
+  float patternK = 1.0f;    // its #h5eef17fbde7ad2a5.x: the pattern's contrast curve (Q20d)
   uint8_t patternColour[3] = {0, 0, 0}; // the material's pattern colour: the pattern's colour (the "?" block's cream)
   bool greenGrey = false;   // the tracing paper archive: _a0 is packed (R the albedo, G the layer's thickness), blended by alpha
   bool leafSun = false;     // ...its sun shading option: the probes, the diffuse IBL and the sun light it too
@@ -70,7 +72,7 @@ struct Class {
   int detailSlot = -1;
   uint8_t detailUv = 1;
   bool metalMask = false;
-  bool detailDummy = false; // its _d0 is the stand-in (Cmn_Dummy_DM): F0 0.0097, roughness 0.990 (Q16, Q18)
+  bool detailDummy = false; // its _d0 is the stand-in (#he4e9aa7759d65fac): F0 0.0097, roughness 0.990 (Q16, Q18)
   // its specular row (Q16, Q20a) as the reflectance target's alpha: 128 + 64 if tinted (not a white-forced row) + 16 x
   // (type mod 4) + its tint-by-albedo e72 x 15
   uint8_t specCode = 128;
@@ -79,24 +81,26 @@ struct Class {
   // (the deferred G-buffer, port/include/port/room_deferred.h; linear as stored, Q21-2)
   float param1v[3] = {0, 0, 0};   // #h5c250355f2b03fec: the pattern's colour, linear (Q20d)
   float edgeLinear[3] = {0.3f, 0.3f, 0.3f}; // edge_color, linear (Q20c)
-  int useExtra = 0;               // render info use_extra (Q20a)
-  int colcorNo = 0;               // render info ext_colcorNo (Q20a)
-  bool applyBloomOff = false;     // render info apply_bloom 0 (Q20a)
+  int useExtra = 0;               // render info #h3b4e7ae501f97bdd (Q20a)
+  std::string ownCube;            // the mirror cube its user data names (#h4e4091ff249dca25), "" the room's
+  rdm::OwnVals own;               // (its own row's values, useExtra 2 or more)
+  int colcorNo = 0;               // render info #h14f595d8005f0aa4 (Q20a)
+  bool applyBloomOff = false;     // render info #h91b59f72980aa04f 0 (Q20a)
   bool usePattern = false;        // option #hc97df45622d650a0 "1" (Q20d), whatever $TTYD_REMAKE_PATTERN says
-  // (the decals' projection, room_decal.inc) option use_distance_atten "1": the decal's alpha x _p0's red at
+  // (the decals' projection, room_decal.inc) option #h531fc242de59a9f5 "1": the decal's alpha x _p0's red at
   // (|box y|, 0.5); its _p0 slot (-1 none)
   bool distAtten = false;
   int distAttenSlot = -1;
   // the forward translucents (Q29): the shader archive is the forward one; the blend class (remake_deferred_math.h
-  // FwdBlend) and whether the string is "blend" (its sort rank, its depth write); translucency_render_order; the
+  // FwdBlend) and whether the string is "blend" (its sort rank, its depth write); #h2ca5fd57bc747ab6; the
   // options (1 sun shading, 2 shadow, 4 specular IBL, 8 the trace, 16 lamps, 32 probe shadow, 64 normal map)
   bool forward = false;
   uint8_t fwdClass = 0;
   bool fwdBlendString = false;
   int renderOrder = -1;
   uint8_t fwdOpts = 0;
-  // ---- the normal map (use_normal_map; port/include/port/remake_nmap_math.h): its texture (the _n0 sampler's, or
-  // the first *_NM texture; an index into the textures, -1 none), its UV set (use_normal_uv 1: _u0 through texsrt2,
+  // ---- the normal map (#habe3634274b82763; port/include/port/remake_nmap_math.h): its texture (the _n0 sampler's, or
+  // the first *_NM texture; an index into the textures, -1 none), its UV set (#hb3419e64c945000c 1: _u0 through texsrt2,
   // 0: _u1 through #h6a3ba0e1d88d6fa0) and that texsrt as the 2x3 the shader applies (m0..m5)
   bool normalMap = false;
   int normalSlot = -1;

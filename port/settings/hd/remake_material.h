@@ -18,7 +18,7 @@ struct Mats; // one model's material parameters and material animations
 std::shared_ptr<Mats> load(const uint8_t* raw, size_t size, const std::string& file);
 
 // before a model's shapes: the animation its pose plays (nullptr: none) at that frame, the room's idle clock in
-// remake frames (30 a second), the remake room's name (its per-room material sets), how many TEV stages the
+// remake frames (60 a second), the remake room's name (its per-room material sets), how many TEV stages the
 // drawer set up (its own, plus its post-colour stage), that post colour, and the room's light as a direction
 // towards it in view space
 void begin(const Mats* m, const char* anim, float frame, float idleFrame, const char* room, int baseStages,
@@ -34,6 +34,9 @@ bool lastEmissionSet(); // (the last shape's material has the emission parameter
 // the last shape's emission as animated, its two values raw: x (0..10) and y (0..1). The emissive pattern program
 // (remake_matclass.h exEmitSlot) glows by its pattern's alpha x x and paints the pattern's colour in by its alpha x y
 void lastEmissionXY(float& x, float& y);
+// the last shape is a star tile with its loop playing: how far through it is (0..1) and its glow's sixteen points,
+// packed (port/remake_star_math.h); false: any other
+bool lastStar(float& phase, float packed[8]);
 // the colour texture's UV transform the last shape() set (texsrt0, rows of a 2x4: u' = row 0 . (u, v, 0, 1)); false
 // when it set none (identity). The deferred G-buffer reads it (port/include/port/room_deferred.h)
 bool lastSrt(float out[2][4]);

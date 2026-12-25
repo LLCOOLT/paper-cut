@@ -18,12 +18,25 @@ namespace rtex {
 bool unzstd(const uint8_t* data, size_t size, std::vector<uint8_t>& out);
 // a file read whole, unpacked if it is Zstandard (.zst); false if unreadable
 bool readFile(const std::string& path, std::vector<uint8_t>& out);
+// The names in a remake file's plain bytes answer the committed tables' keys from now on (port/remake_names.h). readFile
+// does this itself; a reader with a file handling of its own (the sets' makers, the 2D layouts) calls it on what it
+// read, before it looks a key up in the file: ui/demo's files are read by no scan before play, so a key of theirs is
+// answered here or never (tools/port/remake_names.py --answers)
+void namesSeen(const uint8_t* d, size_t n);
 // A file read ahead (12-05): read whole and unpacked by a thread of its own, readFile then takes its bytes (waits for
 // the read if it is under way; reads it itself if it hasn't begun). A room's files asked for behind its cover, so the
 // game thread's reads of them aren't its disk's waits. At most 160 MB read and not taken. $TTYD_REMAKE_READAHEAD=0: off
 void readAhead(const std::string& path);
+// readAhead's read that a room change keeps (readAheadDrop leaves it): a battle's shared effects, asked for at its
+// start, the battle's stage loading after
+void readKeep(const std::string& path);
+// whether path is read ahead or being read and not taken yet
+bool readAheadHas(const std::string& path);
 // every file read ahead and not taken let go (a room change: the last room's left over)
 void readAheadDrop();
+// readKeep's files nobody took let go too (a battle's effects it never drew: the battle over and its area left, or
+// memory short); how many
+int readKeepDrop();
 
 // The remake's folder as its readers see it: a plain folder, or on Android a folder picked with the system's picker
 // (port/remake_music.h's PORT_REMAKE_TREE_ROOT: its paths answered from the picked tree, nothing copied). Every

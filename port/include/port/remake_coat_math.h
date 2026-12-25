@@ -6,7 +6,7 @@
 //   line for line);
 // - the character image renders (the remake's combineAlbedo cores): the paper characters' lit image (the partner and
 //   NPC front reflection image), its fast sRGB encode and the cores' ortho texel mapping;
-// - the soap-film bubble (the remake's AuroraFilm pass, bubble_blower materials): its billboard, wobble, aurora uv,
+// - the soap-film bubble (the remake's AuroraFilm pass, #hbc44dc4a2f00badb materials): its billboard, wobble, aurora uv,
 //   colour noise and combine.
 // tests/port/remake_coat_test.inc checks them against the stated worked numbers.
 #include "port/remake_deferred_math.h"
@@ -31,7 +31,7 @@ inline V3 neg(V3 a) { return {-a.x, -a.y, -a.z}; }
 inline V3 sat3(V3 a) { return {sat(a.x), sat(a.y), sat(a.z)}; }
 inline V3 reflect(V3 i, V3 n) { return i - n * (2.0f * dot(n, i)); }
 
-// ---- the coating (aniso_coating) ----
+// ---- the coating (#h583a1be90ed83541) ----
 // the program's acos: sqrt(1 - |x|) (1.5707288 + |x| (-0.2121144 + |x| (-0.0187293))), mirrored by pi for x < 0
 inline float acosPoly(float x) {
   const float ax = std::min(std::fabs(x), 1.0f);
@@ -61,7 +61,7 @@ inline V3 coatTangent(V3 T, float tw, V3 n, bool hasMap, float mx, float my) {
   return norm(t0 * mx + b * my + n * std::sqrt(sat(1.0f - mx * mx - my * my)));
 }
 
-// the fake view: A = FakeViewIntensity pi/2; at A >= 0.001, wgt = 1 - sat(theta / A), Vr = V turned about -t0 by
+// the fake view: A = #hcc66e1bd30e1b692 pi/2; at A >= 0.001, wgt = 1 - sat(theta / A), Vr = V turned about -t0 by
 // (A - theta), Vf = mix(V, Vr, wgt); else Vf = V
 inline V3 fakeView(V3 n, V3 v, V3 t0, float fakeViewIntensity) {
   const float A = fakeViewIntensity * kPi * 0.5f;
@@ -168,8 +168,8 @@ inline V3 coatEnergy(V3 f0, float A, float B) { return v3(A) + f0 * (B - A); }
 inline V3 coatMs(V3 f0, float B) { return v3(1.0f) + f0 * (1.0f / std::max(B, 1e-4f) - 1.0f); }
 inline V3 coatIbl(V3 l1, V3 f0, float A, float B) { return l1 * coatEnergy(f0, A, B) * coatMs(f0, B); }
 
-// the sweep: cycle = LoopTime + HighLightTime, tm = time mod cycle, hl = (tm >= LoopTime) param_0f; u = max(0, tm -
-// LoopTime) / HighLightTime, ang = Start + (End - Start) frac(u) degrees; p1 = sat(Vf.(M n))^16 with M = -Rot(axis
+// the sweep: cycle = #he7e0efc4d5897dc2 + #h31158f1c1724b296, tm = time mod cycle, hl = (tm >= #he7e0efc4d5897dc2) param_0f; u = max(0, tm -
+// #he7e0efc4d5897dc2) / #h31158f1c1724b296, ang = Start + (End - Start) frac(u) degrees; p1 = sat(Vf.(M n))^16 with M = -Rot(axis
 // (1, 1, 0)/sqrt 2, -ang), p2 = sat(Vf.(-Rot(ang) (1, 0, 0)))^16 (the same axis); out = base (1 + hl p1)(1 + hl p2)
 struct Sweep {
   float loopTime = 1.5f, highLightTime = 1.5f, startAngle = 0.0f, endAngle = 360.0f, param0f = 0.0f;
@@ -198,7 +198,7 @@ inline float sweepMul(const Sweep& s, float time, V3 n, V3 vf) {
 }
 
 // ---- the character image renders (combineAlbedo) ----
-// the fast linear-to-sRGB encode (pera_combine, effects bit 128): 0.662002687 x^1/2 + 0.684122086 x^1/4 - 0.3235836
+// the fast linear-to-sRGB encode (#ha01cc1e8a96db1d9, effects bit 128): 0.662002687 x^1/2 + 0.684122086 x^1/4 - 0.3235836
 // x^1/8 - 0.0225411 x
 inline float fastSrgb(float x) {
   x = std::max(x, 0.0f);
@@ -210,7 +210,7 @@ inline float peraWrap(float nlc, float e44) {
   const float h = 0.5f * nlc + 0.5f;
   return nlc + e44 * (h * h - nlc);
 }
-// the partner / NPC image's lit colour (pera_combine_shading): sun = a Env1 (1/pi)(1 - e44/4) e24 wrap F_sun; GI = a
+// the partner / NPC image's lit colour (#h4b7059c4bc2c7acc): sun = a Env1 (1/pi)(1 - e44/4) e24 wrap F_sun; GI = a
 // S(probe) Env1.w e60; ambient a Env2; diffuse IBL a cube Env11 F_ibl; self a max(E, emission.x); lit = sun + self +
 // e24 (GI + ambient + diffuse IBL); out = mix(a e40, lit, e36). No specular IBL, no lobe, no lamps (stored linear)
 struct PeraIn {
@@ -251,7 +251,7 @@ inline void slitVolume(int mode, float& w, float& h) {
   h = mode == 0 ? 5.8f : mode == 1 ? 4.25f : 5.382f;
 }
 
-// ---- the soap-film bubble (bubble_blower) ----
+// ---- the soap-film bubble (#hbc44dc4a2f00badb) ----
 // the facing basis: F = normalize(E - O), R = normalize(F.z, 0, -F.x) (horizontal), U = normalize(F x R)
 struct Basis {
   V3 r, u, f;

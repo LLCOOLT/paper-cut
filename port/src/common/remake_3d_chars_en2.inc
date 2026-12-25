@@ -394,7 +394,7 @@ static const AnimAlias kAnims_c_atmic_trs[] = {
     REMAKE_CHAR("c_q_kage_b", "#hb092a152977b88ad", kAnims_c_q_kage_b, 0.94f), \
     REMAKE_CHAR("c_q_kage_f", "#hb092a152977b88ad", kAnims_c_q_kage_f, 0.94f), \
     REMAKE_CHAR("c_q_kage_h", "#hb092a152977b88ad", kAnims_c_q_kage_h, 0.94f), \
-    REMAKE_CHAR("c_q_kage_m", "KAG", kAnims_c_q_kage_m, 0.94f), \
+    REMAKE_CHAR("c_q_kage_m", "#hb092a152977b88ad", kAnims_c_q_kage_m, 0.94f), \
     REMAKE_CHAR("c_b_hand", "#hc7d1d7bd51edf73e", kAnims_c_b_hand, 0.94f), \
     REMAKE_CHAR("c_s_hand", "#hc7d1d7bd51edf73e", kAnims_c_s_hand, 1.78f), \
     REMAKE_CHAR("c_atmic_trs", "#h012be40216305a75", kAnims_c_atmic_trs, 0.47f), \

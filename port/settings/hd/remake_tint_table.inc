@@ -16,12 +16,16 @@
 //   eye openings). seeds: the model's own ink colours
 //   ("r,g,b;..."), a line starting only within 24 of one ("" any dark: Mario's lists his, so the hammer's
 //   wood-brown line in his pose pictures keeps its colour). A list entry "Prefix@x0,y0,x1,y1" is a box of the
-//   texture (0..1 across and down). GREY(model, slot, lMin, lMax, satMax, ref l, only, never): a colourless part.
+//   texture (0..1 across and down); "Prefix@x0,y0,x1,y1^v", of a REGION's, only the rule's texels in the box joined to
+//   one above v (a piece whose own line parts it from the same colour beside it).
+// GREY(model, slot, lMin, lMax, satMax, ref l, only, never): a colourless part.
 
 // Mario (MAR and its back model; textures MAR.M): cap and shirt red, its dark rim and highlights (L set); overalls blue (W
 // set); ink (60,46,26), his gloves' (75,77,85), up to ~4% of a texture deep (Face.010: 21 of 522)
-REGION("MAR", PORT_COSMETIC_CAP, 8.f, 22.f, 8.f, 0.2f, 0.06f, 0.66f, 10.f, 0.84f, 0.52f, "", "#hb120c59e2bf5a27e", "L", 1.f)
-REGION("MAR", PORT_COSMETIC_OVERALLS, 230.f, 25.f, 10.f, 0.25f, 0.08f, 0.8f, 234.f, 0.84f, 0.57f, "", "#hb120c59e2bf5a27e", "W", 1.f)
+REGION("MAR", PORT_COSMETIC_CAP, 8.f, 22.f, 8.f, 0.2f, 0.06f, 0.66f, 10.f, 0.84f, 0.52f,
+       "", "#hb120c59e2bf5a27e;Foot", "L", 1.f)
+REGION("MAR", PORT_COSMETIC_OVERALLS, 230.f, 25.f, 10.f, 0.25f, 0.08f, 0.8f, 234.f, 0.84f, 0.57f,
+       "", "#hb120c59e2bf5a27e;Foot", "W", 1.f)
 INK("MAR", PORT_COSMETIC_MARIO_OUTLINE, 0.36f, 0.07f, 18.f, "Eye;#h158cb63ad1081eb9;#hb120c59e2bf5a27e",
     "60,46,26;66,30,30;75,77,85;24,30,54;36,18,24")
 
@@ -86,15 +90,17 @@ INK("#hbc7bd5fae0060bc9", PORT_COSMETIC_MOWZ_OUTLINE, 0.3f, 0.07f, 18.f, "Eye;Ef
 INK("YOSB*", PORT_COSMETIC_YOSHI_OUTLINE, 0.3f, 0.07f, 18.f, "Eye;#hc9c371f95c92bc7c;Shadow;Title;Egg;Face@0.36,0.36,0.67,0.66",
     "")
 
-// Peach (PCH): dress pink (Body, Shoulder, Skirt; its creases with it); crown the gold at the top middle of her
-// front hair pictures, the rest of the gold her hair; gloves white (Hand); earrings blue; shoes the pink of her feet
-REGION("PCH", PORT_COSMETIC_PEACH_DRESS, 326.f, 16.f, 6.f, 0.4f, 0.22f, 1.f, 326.f, 0.85f, 0.82f, "Body;#h37721a5be6ec2a5d;#hb752d4a376d67498",
-       "", "", 1.f)
-REGION("PCH", PORT_COSMETIC_PEACH_CROWN, 46.f, 12.f, 6.f, 0.55f, 0.3f, 0.85f, 47.f, 0.95f, 0.58f, "#h524a0fc5f5a85c29@0.3,0,0.7,0.37",
-       "", "", 1.f)
+// Peach (PCH and its back model): dress pink (Body, Shoulder, Skirt, and the tails drawn with the petticoat's lace);
+// crown the gold of its own back picture and, on the front hair's pictures and the long back hair's, where it is drawn
+// on hair of the same gold, the piece at the top middle that the hair's line parts from it (whole, and no hair:
+// GitHub issue #150); the rest of the gold her hair; gloves white (Hand); earrings blue; shoes the pink of her feet
+REGION("PCH", PORT_COSMETIC_PEACH_DRESS, 326.f, 16.f, 6.f, 0.22f, 0.22f, 1.f, 326.f, 0.85f, 0.82f,
+       "Body;#h37721a5be6ec2a5d;#hb752d4a376d67498;#h8239c2b4a7145a46", "", "", 1.f)
+REGION("PCH", PORT_COSMETIC_PEACH_CROWN, 46.f, 12.f, 6.f, 0.55f, 0.3f, 0.85f, 47.f, 0.95f, 0.58f,
+       "#h1f0739009122bdb0;#h524a0fc5f5a85c29@0.3,0,0.7,0.45^0.3;#hf591307d00e9e39d@0.2,0,0.8,0.2^0.08", "", "", 1.f)
 REGION("PCH", PORT_COSMETIC_PEACH_HAIR, 46.f, 12.f, 6.f, 0.55f, 0.3f, 0.85f, 47.f, 0.95f, 0.58f, "Hair;Ponytail",
-       "#h524a0fc5f5a85c29@0.3,0,0.7,0.37", "", 1.f)
-GREY("PCH", PORT_COSMETIC_PEACH_GLOVES, 0.6f, 1.f, 0.15f, 0.9f, "Hand", "")
+       "#h524a0fc5f5a85c29@0.3,0,0.7,0.45^0.3;#hf591307d00e9e39d@0.2,0,0.8,0.2^0.08", "", 1.f)
+GREY("PCH", PORT_COSMETIC_PEACH_GLOVES, 0.45f, 1.f, 0.3f, 0.9f, "Hand", "")
 REGION("PCH", PORT_COSMETIC_PEACH_EARRINGS, 205.f, 20.f, 6.f, 0.4f, 0.25f, 0.85f, 205.f, 0.7f, 0.42f, "Earring", "", "",
        1.f)
 REGION("PCH", PORT_COSMETIC_PEACH_SHOES, 325.f, 14.f, 6.f, 0.4f, 0.45f, 1.f, 325.f, 0.7f, 0.72f, "Foot", "", "", 1.f)
@@ -104,11 +110,18 @@ INK("PCH", PORT_COSMETIC_PEACH_OUTLINE, 0.3f, 0.07f, 18.f, "Eye;#hc9c371f95c92bc
 // red-orange (Hair, and the top of his whole front picture); skin his orange (not his paler snout and belly); horns
 // and spikes their yellow; bracelets their grey (arms, hands, body: wrists and collar; not the white claws)
 REGION("KPA", PORT_COSMETIC_BOWSER_SHELL, 135.f, 20.f, 8.f, 0.3f, 0.1f, 1.f, 133.f, 0.6f, 0.38f, "", "", "", 1.f)
-REGION("KPA", PORT_COSMETIC_BOWSER_HAIR, 12.f, 14.f, 5.f, 0.45f, 0.3f, 0.8f, 12.f, 0.7f, 0.58f,
-       "Hair;#h6265f5d6a14c1269@0.4,0.1,0.64,0.24", "", "", 1.f)
-REGION("KPA", PORT_COSMETIC_BOWSER_SKIN, 30.f, 6.f, 4.f, 0.65f, 0.3f, 0.62f, 30.f, 0.85f, 0.48f, "", "Hair", "", 1.f)
+REGION("KPA", PORT_COSMETIC_BOWSER_HAIR, 12.f, 18.f, 6.f, 0.45f, 0.3f, 0.8f, 12.f, 0.7f, 0.58f,
+       "Hair;#h65334317f823cdec;#h6265f5d6a14c1269@0.4,0.1,0.64,0.258", "", "", 1.f)
+REGION("KPA", PORT_COSMETIC_BOWSER_SKIN, 30.f, 6.f, 4.f, 0.65f, 0.38f, 0.62f, 30.f, 0.85f, 0.48f, "",
+       "Hair;#h65334317f823cdec;#h6265f5d6a14c1269@0.4,0.1,0.64,0.258", "", 1.f)
 REGION("KPA", PORT_COSMETIC_BOWSER_SPIKES, 48.f, 5.f, 3.f, 0.5f, 0.45f, 0.68f, 48.f, 0.75f, 0.62f, "", "", "", 1.f)
-GREY("KPA", PORT_COSMETIC_BOWSER_BRACELETS, 0.3f, 0.65f, 0.12f, 0.5f, "Arm;Hand;Body", "")
+GREY("KPA", PORT_COSMETIC_BOWSER_BRACELETS, 0.3f, 0.57f, 0.12f, 0.5f, "Arm;Hand;Body",
+     "#h06e2128b553a5fa5;#h417430cfa263fd16")
+// (his far arm and hand are drawn in shade: the bracelets darker, the claws and studs as grey as the near ones'
+// bracelets; and the skin's shade by the cuff redder than the rest of it)
+GREY("KPA", PORT_COSMETIC_BOWSER_BRACELETS, 0.3f, 0.46f, 0.12f, 0.4f, "#h06e2128b553a5fa5;#h417430cfa263fd16", "")
+REGION("KPA", PORT_COSMETIC_BOWSER_SKIN, 27.f, 10.f, 5.f, 0.4f, 0.3f, 0.62f, 30.f, 0.85f, 0.48f,
+       "#h06e2128b553a5fa5;#h417430cfa263fd16", "", "", 1.f)
 INK("KPA", PORT_COSMETIC_BOWSER_OUTLINE, 0.3f, 0.07f, 18.f, "Eye;Title", "")
 
 // Any other slot a model's textures carry (a character the table has no row for, or a new slot): the generic rule,

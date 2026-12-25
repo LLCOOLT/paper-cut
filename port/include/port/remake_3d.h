@@ -38,7 +38,9 @@ int portRemakeCenterCurtainDrawn(int reset);
 /* animdrv.c's animPaperPoseDispSub: pose poseId drawn offscreen as the remake's model into its paper form's texture
  * (the plane, boat, tube... wear the remake's Mario); 1: skip the GameCube draw. The capture's box, size and timing
  * stay the game's */
-int portRemakePaperCapture(int poseId, float (*matrix)[4], float scale);
+/* (side: how the form shows its picture, port/paper_side.h; the next capture's, on the C++ side) */
+int portRemakePaperCapture(int poseId, float (*matrix)[4], float scale, int side);
+void portRemake3dCaptureSide(int side);
 
 /* icondrv.c's iconDisp: a world icon iconId at pos, scaled, its quad frameH tall before the scale (iconGX's: 0.6 of
  * the frame, the coin 0.8 and the Star Piece 0.9 of that), tex its frame's texture now (a PortTexInfo,
@@ -76,6 +78,19 @@ void portRemakeDeferredGcEnd(void);
 int portRemakeDeferredCharBegin(void);
 void portRemakeDeferredCharLight(int materialLightFlag);
 void portRemakeDeferredCharEnd(void);
+int portRemakeDeferredRoomActive(void);
+/* shadowdrv.c (through paper_pc.c portPaperShadowSkip): a character's GameCube round shadow in a deferred remake
+ * room, drawn as the room's soft stencil circle instead (1: taken, the GameCube's draw skipped). view the 3D camera's,
+ * mtx the shadow's placed matrix, owner its owner's position, strength its alpha share; placedByRay: the matrix was
+ * set on the ground by the shadow's ray */
+int portRemakeCharShadow(float (*view)[4], float (*mtx)[4], const float owner[3], float size, float sizeY,
+                         float strength, int placedByRay);
+/* battle_disp.c: the fighters' paper-shaped shadows over a remake stage (Remake rooms' Custom). Around a part's draw,
+ * who casts (0: nobody) and how dark (1 whole); and where the part's round shadow was put, which is left out in the
+ * same picture when the part has a shape of its own. The crowd: Smorg's swarm, one caster for all of it */
+#define PORT_REMAKE_FIGHTER_CROWD 0x100000
+void portRemakeFighterDraw(int key, float mul);
+void portRemakeFighterRound(int key, float x, float z);
 /* mapdrv.c's _mapDispMapObj: the object drawn as the remake's own object model instead (1: skip the GameCube's) */
 int portRemakeMapSwap(const char* name, float (*world)[4], const float* bbMin, const float* bbMax);
 /* mapdrv.c's _mapDispMapObj: a see-through object the remake room stands for, drawn this frame at alpha (0..255);

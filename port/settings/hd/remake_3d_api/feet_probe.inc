@@ -141,6 +141,60 @@ void modelTris(const Model& m, const std::vector<std::array<float, 12>>& world, 
   }
 }
 
+// every face the probe reads now, in its order: the room's shapes (skinned ones posed), then the objects drawn this
+// frame (and the last); f(a, b, c, material, what, opaque)
+template <class F> void eachFace(F&& f) {
+  if (portRemake3dFeetRoomReady()) {
+    Mtx place;
+    if (PSMTXInverse(sToRemake, place)) {
+      modelTris(*sRoomModel, sRoomWorld, sRoomPose.vis, place,
+                [&](const float* a, const float* b, const float* c, const char* mat, bool skinned, bool opaque,
+                    const char* shape) {
+                  // (the room's shape by name, "<bone>__<material>": which part to fit)
+                  f(a, b, c, mat, skinned ? "room skinned" : shape, opaque);
+                });
+    }
+  }
+  if (keep() && sFrame + 1 >= sStatFrame) {
+    for (const std::vector<Drawn>* list : {&sNow, &sLast}) {
+      if (list == &sLast && sFrame != sStatFrame) {
+        continue; // (sLast is the frame before sFrame: only current while sFrame is this frame)
+      }
+      for (const Drawn& dr : *list) {
+        Mtx pl;
+        std::memcpy(pl, dr.place.data(), sizeof(Mtx));
+        modelTris(*dr.m, dr.world, dr.vis, pl,
+                  [&](const float* a, const float* b, const float* c, const char* mat, bool, bool opaque, const char*) {
+                    f(a, b, c, mat, dr.what.c_str(), opaque);
+                  });
+      }
+    }
+  }
+}
+
+// THE BATCH (portRemake3dFeetFloorBatch): the stairs report probes every cell of every staircase, several times each
+// (the foot rule's four points), in one frame; each probe walked every triangle of the room and its objects (skinned
+// shapes posed again each time), 60+ s of one frame in nok_00 (145 staircases), bom_01, hom_00, mri_00, las_09 and
+// yuu_00 with $TTYD_REMAKE_FEETLOG: the stall watchdog's "no frame for 60 s" in the remake room sweep. The floor faces
+// are taken once and binned by x/z (a face in every cell its x/z box touches); a probe reads its own cell's.
+struct BatchFace {
+  float v[9];
+  const char* mat;
+  const char* what; // (the room's shape names and the drawn lists' records: alive while nothing is drawn)
+  bool opaque;
+};
+struct Batch {
+  bool on = false;
+  std::vector<BatchFace> faces;
+  std::unordered_map<int64_t, std::vector<uint32_t>> cells;
+};
+Batch sBatch;
+constexpr float kBatchCell = 32.0f; // (GameCube units: a few stair treads)
+inline int64_t batchCellKey(int cx, int cz) { return (int64_t(cx) << 32) | int64_t(uint32_t(cz)); }
+inline int64_t batchKey(float x, float z) {
+  return batchCellKey(int(std::floor(x / kBatchCell)), int(std::floor(z / kBatchCell)));
+}
+
 } // namespace feetprobe
 
 namespace { // (as drawModel's declaration of it)
@@ -207,6 +261,41 @@ int portRemake3dFeetRoomReady(void) {
   return !sInBattleStage && sRoomModel && sRoom != nullptr && sToRemakeOk ? 1 : 0;
 }
 
+int portRemake3dFeetFloorBatch(int on) {
+  using namespace feetprobe;
+  sBatch.faces.clear();
+  sBatch.cells.clear();
+  sBatch.on = false;
+  if (!on || sInBattleStage) {
+    return 0;
+  }
+  eachFace([&](const float* a, const float* b, const float* c, const char* mat, const char* what, bool opaque) {
+    // (only what the probe's test can take: not edge-on, a floor face by the foot rule)
+    const float d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    if (std::fabs(d) < 1e-6f || !floorFace(a, b, c)) {
+      return;
+    }
+    BatchFace f;
+    for (int k = 0; k < 3; k++) {
+      f.v[k] = a[k], f.v[3 + k] = b[k], f.v[6 + k] = c[k];
+    }
+    f.mat = mat, f.what = what, f.opaque = opaque;
+    const uint32_t id = uint32_t(sBatch.faces.size());
+    sBatch.faces.push_back(f);
+    const int x0 = int(std::floor(std::fmin(a[0], std::fmin(b[0], c[0])) / kBatchCell));
+    const int x1 = int(std::floor(std::fmax(a[0], std::fmax(b[0], c[0])) / kBatchCell));
+    const int z0 = int(std::floor(std::fmin(a[2], std::fmin(b[2], c[2])) / kBatchCell));
+    const int z1 = int(std::floor(std::fmax(a[2], std::fmax(b[2], c[2])) / kBatchCell));
+    for (int cx = x0; cx <= x1; cx++) {
+      for (int cz = z0; cz <= z1; cz++) {
+        sBatch.cells[batchCellKey(cx, cz)].push_back(id);
+      }
+    }
+  });
+  sBatch.on = true;
+  return int(sBatch.faces.size());
+}
+
 int portRemake3dFeetFloor(float x, float y, float z, float range, float band, PortFeetFloor* out) {
   using namespace feetprobe;
   out->found = 0;
@@ -254,31 +343,16 @@ int portRemake3dFeetFloor(float x, float y, float z, float range, float band, Po
       above = {h, mat, what, opaque};
     }
   };
-  if (portRemake3dFeetRoomReady()) {
-    Mtx place;
-    if (PSMTXInverse(sToRemake, place)) {
-      modelTris(*sRoomModel, sRoomWorld, sRoomPose.vis, place,
-                [&](const float* a, const float* b, const float* c, const char* mat, bool skinned, bool opaque,
-                    const char* shape) {
-                  // (the room's shape by name, "<bone>__<material>": which part to fit)
-                  test(a, b, c, mat, skinned ? "room skinned" : shape, opaque);
-                });
-    }
-  }
-  if (keep() && sFrame + 1 >= sStatFrame) {
-    for (const std::vector<Drawn>* list : {&sNow, &sLast}) {
-      if (list == &sLast && sFrame != sStatFrame) {
-        continue; // (sLast is the frame before sFrame: only current while sFrame is this frame)
-      }
-      for (const Drawn& dr : *list) {
-        Mtx pl;
-        std::memcpy(pl, dr.place.data(), sizeof(Mtx));
-        modelTris(*dr.m, dr.world, dr.vis, pl,
-                  [&](const float* a, const float* b, const float* c, const char* mat, bool, bool opaque, const char*) {
-                    test(a, b, c, mat, dr.what.c_str(), opaque);
-                  });
+  if (sBatch.on) {
+    const auto it = sBatch.cells.find(batchKey(x, z));
+    if (it != sBatch.cells.end()) {
+      for (const uint32_t i : it->second) { // (in the order the walk below meets them: ties go the same way)
+        const BatchFace& f = sBatch.faces[i];
+        test(f.v, f.v + 3, f.v + 6, f.mat, f.what, f.opaque);
       }
     }
+  } else {
+    eachFace(test);
   }
   const Hit& h = inBand.mat != nullptr ? inBand : below.mat != nullptr ? below : above;
   if (h.mat == nullptr) {

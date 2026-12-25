@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -69,6 +70,7 @@ constexpr int kSlots = 12;
 constexpr uint64_t kRoomFile = 0xfe391a344bd886c6ull, kSubFile = 0x20e608ca1248b2d1ull;
 constexpr uint64_t kCharFile = 0xd6847445d6670d4eull, kCubeDir = 0x2b9207192bc8987aull;
 constexpr uint64_t kItemFile = 0x0750d4edda95fd80ull;
+constexpr uint64_t kWaveFile = 0xd127e647d9c3ab2eull; // (the sea's waves)
 
 struct File {
   bool read = false;
@@ -260,9 +262,9 @@ std::string iblName(const std::string& spec, const std::string& diff, const std:
   }
   return d;
 }
-// the fallback for a name not found, by slot: Env0_Specular-CC, env0Diffuse-CC, nok_01_Specular-CC (all in Common)
+// the fallback for a name not found, by slot: #h6feb34238067574c-CC, env0Diffuse-CC, #h0599e9e5a8ff7fd9-CC (all in Common)
 const char* iblFallback(int slot) {
-  return slot == 1 ? "env0Diffuse-CC" : slot == 2 ? "nok_01_Specular-CC" : "Env0_Specular-CC";
+  return rtNameOf(slot == 1 ? "env0Diffuse-CC" : slot == 2 ? "#h0599e9e5a8ff7fd9-CC" : "#h6feb34238067574c-CC");
 }
 
 // the IBL texture files (graphics/textures/ibl/<Common|area|room>.bntx.zst), unpacked, kept while a hold is on
@@ -422,7 +424,7 @@ bool cubeMean(const std::string& root, const std::string& set, const std::string
 
 Set sNow;
 
-// a set whose own diffuse cube isn't in the player's files (aji_00_IBL_Diffuse-CC) takes a neutral grey for its
+// a set whose own diffuse cube isn't in the player's files (#h55ecd343504d3f29-CC) takes a neutral grey for its
 // mean (ours: 0.45, about the shared cubes' level), so its sky still lights the room (with none, aji_00's 1.43 sky
 // gave nothing and its ceiling drew black)
 bool cubeShared(const std::string& root, const std::string& set, float out[3]) {
@@ -430,7 +432,11 @@ bool cubeShared(const std::string& root, const std::string& set, float out[3]) {
   for (int k = 0; k < 3; k++) {
     out[k] = 0.45f;
   }
-  RSLOG("light cube for %s: none of its own, a neutral one", set.c_str());
+  static std::string told; // (once a set: a timed change comes here every frame)
+  if (told != set) {
+    told = set;
+    RSLOG("light cube for %s: none of its own, a neutral one", set.c_str());
+  }
   return true;
 }
 
@@ -630,8 +636,11 @@ const Entries* raw(const std::string& root, Src file, uint32_t setCrc) {
   if (root.empty()) {
     return nullptr;
   }
-  const uint64_t key = file == Src::Room ? kRoomFile : file == Src::Sub ? kSubFile : file == Src::Chara ? kCharFile
-                                                                                                      : kItemFile;
+  const uint64_t key = file == Src::Room    ? kRoomFile
+                       : file == Src::Sub   ? kSubFile
+                       : file == Src::Chara ? kCharFile
+                       : file == Src::Wave  ? kWaveFile
+                                            : kItemFile;
   File& f = fileFor(root, key);
   const auto it = f.sets.find(setCrc);
   return it == f.sets.end() ? nullptr : &it->second;
@@ -893,6 +902,37 @@ bool slot(const std::string& root, const std::string& slotName) {
   return true;
 }
 
+bool change(const std::string& root, const std::string& slotName, float seconds, int ease) {
+  const rprm::Room& r = rprm::room();
+  if (!sNow.ok || root.empty() || !r.ok || r.name != sNow.name) {
+    return false;
+  }
+  rprm::toCategory(slotName, seconds, ease);
+  sNow.slot = rprm::target() == "default" ? std::string() : rprm::target();
+  adopt(root, sNow);
+  return true;
+}
+
+int slotsAhead(const std::string& root) {
+  const rprm::Room& r = rprm::room();
+  int n = 0;
+  for (int i = 0; i < 12 && !root.empty() && r.ok; i++) {
+    const rprm::Block* c = rprm::category(i);
+    if (c == nullptr) {
+      continue;
+    }
+    n++;
+    for (int k = 0; k < 3; k++) {
+      cubeLevelsAhead(root, r.name, iblName(c->iblSpec, c->iblDiff, c->iblMetal, k));
+    }
+    float rgb[3];
+    if (const std::string dn = iblName(c->iblSpec, c->iblDiff, c->iblMetal, 1); !dn.empty()) {
+      cubeMean(root, r.name, dn, rgb);
+    }
+  }
+  return n;
+}
+
 std::string slotAt(const std::string& root, const std::string& place) {
   if (!sNow.ok || root.empty() || place.empty()) {
     return {};
@@ -1117,6 +1157,12 @@ bool cubeLevels(const std::string& root, const std::string& set, const std::stri
   return k->ok;
 }
 
+bool cubeLevelsReady(const std::string& root, const std::string& set, const std::string& name) {
+  std::lock_guard<std::mutex> lk(sCubeMu);
+  const auto it = sCubeKept.find(root + "|" + set + "|" + name);
+  return it != sCubeKept.end() && it->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+}
+
 IblHold::IblHold() {
   std::lock_guard<std::mutex> lk(iblCache().mu);
   iblCache().holds++;
@@ -1160,6 +1206,8 @@ float shown(float hdr) { return encode(curve(hdr * exposure())); }
 
 namespace {
 float sHead = 1.0f;
+bool sOwnView = false;
+float headNow() { return sOwnView ? 1.0f : sHead; } // (a view with no light pass: nothing gives it back)
 bool sunCap() {
   static const bool on = tune("TTYD_RL_SUNCAP", 1.0f) > 0.5f; // ($TTYD_RL_SUNCAP=0: the sun takes the headroom too)
   // (ours, not the remake's: a remake room's sun takes the headroom as its spec gives it. $TTYD_RL_SUNCAP=2: capped
@@ -1169,9 +1217,10 @@ bool sunCap() {
 }
 }
 void setHeadroom(float h) { sHead = std::max(h, 1.0f); }
-float headroom() { return sHead; }
+void setOwnView(bool on) { sOwnView = on; }
+float headroom() { return headNow(); }
 float shownGx(float hdr) {
-  if (sHead <= 1.0f) {
+  if (headNow() <= 1.0f) {
     return shown(hdr);
   }
   // (the gamma'd light without the knee, then a soft shoulder from 0.9 toward the headroom: under 0.9 as shown())
@@ -1183,13 +1232,13 @@ float shownGx(float hdr) {
   // lit floor x0.61). $TTYD_RL_SHOULDER=1: the shoulder there too)
   static const bool shoulderAll = tune("TTYD_RL_SHOULDER", 0.0f) > 0.5f;
   if (rprm::room().ok && !shoulderAll) {
-    return std::min(v, sHead) / sHead;
+    return std::min(v, headNow()) / headNow();
   }
   if (v > kS) {
-    const float r = sHead - kS;
+    const float r = headNow() - kS;
     v = kS + r * (1.0f - std::exp(-(v - kS) / r));
   }
-  return v / sHead;
+  return v / headNow();
 }
 
 void channel(const float a[3], const float s[3], GXColor& amb, GXColor& diff) {
@@ -1198,10 +1247,10 @@ void channel(const float a[3], const float s[3], GXColor& amb, GXColor& diff) {
     const float sun = std::max(s[k], 0.0f) * kSunGain;
     const float lo = shownGx(a[k] + sun * kSunWrap / (1.0f + kSunWrap));
     float hi = shownGx(a[k] + sun);
-    if (sHead > 1.0f && sunCap()) {
+    if (headNow() > 1.0f && sunCap()) {
       // (the headroom is the ambient's: the sun lifts a face up to full as before, past it only where the ambient
       // already is; with the sun in it too, the day rooms' lit floors blew out: tik_00, pik_00, tou_02)
-      hi = std::min(hi, std::max(lo, 1.0f / sHead));
+      hi = std::min(hi, std::max(lo, 1.0f / headNow()));
     }
     ac[k] = uint8_t(std::clamp(lo, 0.0f, 1.0f) * 255.0f + 0.5f);
     dc[k] = uint8_t(std::clamp(hi - lo, 0.0f, 1.0f) * 255.0f + 0.5f);

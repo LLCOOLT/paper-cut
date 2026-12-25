@@ -6,8 +6,10 @@
 #include "port/remake_icons.h" /* the icons' per-item picks */
 #include "port/remake_npc_swap.h"
 #include "port/remake_subparams.h"
+#include "port/remake_unit_look.h"
 #include "../../settings/hd/remake_3d_internal.h"
 #include "../../settings/hd/remake_3d_api/feet_probe.h"
+#include "../../settings/hd/remake_3d_api/sublight_finale.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -22,17 +24,21 @@
 #include "port/costume.h"
 #include "port/duo.h"
 #include "port/luigi.h"
+#include "port/map_edits.h" /* portMapEditsPipeTint */
 #include "port/menu_tap.h" /* portMenuOpen: the mod notice waits under a menu */
 #include "port/mods.h"
+#include "port/paper.h"
 #include "port/platform.h"
 #include "port/ui_kit.h" /* (portInputFrameNow: the animation audit's frame numbers) */
 #include "port/split_screen.h"
+#include "port/toad_spots.h"
 #include "port/text_language.h" /* portTextLanguageDir: portRemake3dLang on the US build */
 
 #include "data/item_data.h"
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
 #include "driver/dispdrv.h"
+#include "driver/envdrv.h" /* (envSetYami: the finale's darkness) */
 #include "driver/hitdrv.h"
 #include "driver/mapdrv.h"
 #include "driver/seqdrv.h"
@@ -223,6 +229,9 @@ static const char* rowFile(const AnimationPoseData* pd) {
 
 /* paper forms (packet C2): $TTYD_REMAKE_PAPERFORM=0 leaves the forms the remake has a model of (plane, boat, tube,
    spring) as the paper overlay; $TTYD_REMAKE_PAPERCAP=0 draws the GameCube character into the overlay (the old way) */
+/* the fight's own stage stands: as the curtain comes down the sequence is the battle's already, the field is still drawn
+   (its room's light went out in one frame there) */
+static int fightStage(void) { return seqGetSeq() == SEQ_BATTLE && gp->inBattle; }
 static int envDefaultOn(const char* name, int* cache) {
     if (*cache < 0) {
         const char* e = getenv(name);
@@ -231,14 +240,18 @@ static int envDefaultOn(const char* name, int* cache) {
     return *cache;
 }
 
-int portRemakePaperCapture(int poseId, float (*matrix)[4], float scale) {
+static int retargetPose(int poseId, AnimationPose* pose, AnimationPoseData* pd, const char* file);
+
+#include "remake_charmove.inc" /* how the remake's characters turn and move */
+
+int portRemakePaperCapture(int poseId, float (*matrix)[4], float scale, int side) {
     static int on = -1;
     AnimationPose* pose;
     AnimationPoseData* pd;
     AnimTableEntry* cur;
     CameraEntry* cam;
     int rgb[REMAKE_TINT_SLOTS];
-    int coloured, drawn;
+    int coloured, drawn, handed;
     if (!portRemakeModelsOn() || !envDefaultOn("TTYD_REMAKE_PAPERCAP", &on) || gPortAnimShapeMask != NULL) {
         return 0;
     }
@@ -255,17 +268,28 @@ int portRemakePaperCapture(int poseId, float (*matrix)[4], float scale) {
         return 0;
     }
     cur = animPoseGetCurrentAnim(poseId);
-    portRemake3dSetBattle(seqGetSeq() == SEQ_BATTLE);
+    portRemake3dSetBattle(fightStage());
     /* (the capture's own pass: the pose unturned, its colours white and unlit, as animPaperPoseDispSub set them; its
        Wardrobe colours as the remake's tint, as modelDraw hands them) */
     portRemake3dCharTint(coloured == 1 ? rgb : NULL, REMAKE_TINT_SLOTS);
+    {
+        const float toadHue = portToadSpotsHueFor(poseId); /* (a mode host's spots: its hue, then its value) */
+        portRemake3dToadHue(toadHue, portToadSpotsValueFor());
+    }
     GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, (GXColor){0xFF, 0xFF, 0xFF, 0xFF}); /* (offscreen: no map fog) */
     {
         const char* file = rowFile(pd);
         const char* anim = cur != NULL ? cur->name : "M_S_1";
         portRemakeNpcSwap(poseId, &file, &anim); /* (the remake's character for a room NPC, as modelDraw) */
+        /* (a move the remake has none of follows the GameCube's pose, as modelDraw: without it Peach's leap was her
+           stand) */
+        handed = retargetPose(poseId, pose, pd, pd->fileName);
+        portRemake3dCaptureSide(side);
         drawn = portRemake3dCharCapture(file, anim, pose->localFrame, matrix, cam->view, pd->bboxMax.y - pd->bboxMin.y,
                                         scale);
+        if (handed) {
+            portRemake3dRetargetPose(NULL, 0, NULL, NULL, NULL, NULL);
+        }
     }
     portRemake3dCharTint(NULL, 0);
     return drawn;
@@ -512,6 +536,10 @@ int portRemakeModelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY,
     if (sKeepDrawing) {
         return 0; /* (keepPartDraw's own GameCube draw of the kept part) */
     }
+    if (portPaperShadowPass()) {
+        /* Paper shadows are an Aurora GX pass; never draw full-color remake models flattened onto the floor. */
+        return 0;
+    }
     drawn = portRemakeModelDrawAudited(poseId, matrix, xluMode, rotY, scale);
     animAudit(poseId, matrix, scale, drawn);
     pd = animPoseGetAnimBaseDataPtr(poseId);
@@ -519,6 +547,13 @@ int portRemakeModelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY,
         sCenterCurtain = drawn ? 1 : 0; /* (the stage curtain: which model, for seq_load.c) */
     }
     return drawn;
+}
+
+/* the finale's darkness over a figure, where the remake's own dark set lights the room and him (remake_finale.inc):
+ * the linked model is drawn after all. One without a model keeps the GameCube's draw, dark as before */
+static int finaleFigure(u32 materialFlag) {
+    return portRemake3dFinaleFigures() &&
+           mapGetWork()->entries[0].tevCallbacks[(materialFlag & ANIM_MATERIAL_FLAG_TEV_CALLBACK_MASK) >> 24] == (void*)envSetYami;
 }
 
 static int portRemakeModelDrawAudited(int poseId, float (*matrix)[4], int xluMode, float rotY, float scale) {
@@ -537,9 +572,10 @@ static int portRemakeModelDrawAudited(int poseId, float (*matrix)[4], int xluMod
     }
     /* a pose the map's TEV callback colours (chapter 4's Shadow Mario while Doopliss has his name and body: the
        field's callback 10, rels' evt_kagemario.c; the battle's 11, on Mario and on Doopliss as Mario, unit_mario.c):
-       GX the remake's renderer doesn't run, so the remake's model drew him in his own colours (playtest 4, 12-12):
+       GX our own drawer doesn't run, so the linked model drew him in his own colours (playtest 4, 12-12):
        the GameCube's draws him, a flat silhouette either way */
-    if ((pose = animPoseGetAnimPosePtr(poseId)) != NULL && (pose->materialFlag & ANIM_MATERIAL_FLAG_TEV_CALLBACK_MASK)) {
+    if ((pose = animPoseGetAnimPosePtr(poseId)) != NULL && (pose->materialFlag & ANIM_MATERIAL_FLAG_TEV_CALLBACK_MASK) &&
+        !finaleFigure(pose->materialFlag)) {
         static int sTold;
         if (portRemakeModelsOn() && !sTold) {
             sTold = 1;
@@ -554,9 +590,18 @@ static int portRemakeModelDrawAudited(int poseId, float (*matrix)[4], int xluMod
         (pd = animPoseGetAnimBaseDataPtr(poseId)) != NULL && pd->fileName != NULL) {
         handed = retargetPose(poseId, pose, pd, pd->fileName);
     }
+    if (xluMode == 1 || xluMode == 2 || !portRemakeModelsOn()) {
+        moveSheetForget(poseId, moveView());
+    }
     drawn = modelDraw(poseId, matrix, xluMode, rotY, scale);
+    if (!drawn) {
+        moveSheetForget(poseId, moveView()); /* (the GameCube's model is on screen, turned by the game) */
+    }
     if (drawn && handed) {
-        keepPartDraw(poseId, matrix, xluMode, rotY, scale);
+        Mtx sheet;
+        PSMTXCopy(matrix, sheet);
+        portRemakeSheetAt(poseId, sheet, NULL); /* (in his hand as he is turned) */
+        keepPartDraw(poseId, sheet, xluMode, rotY, scale);
     }
     if (handed) {
         portRemake3dRetargetPose(NULL, 0, NULL, NULL, NULL, NULL);
@@ -705,6 +750,67 @@ static void modHiddenSay(const AnimationPoseData* pd) {
                      "look and HD.");
 }
 
+/* The Wizzerds' still MAH_Z_M (their Tattle card's: body and four hands in one picture). The remake's model has no such
+   clip, one hand alone at the most, so the card had none: the body is drawn, then a hand where each of the GameCube
+   still's stands, in its shape (the fist open, closed, or pointing), as the battle draws them as parts of their own */
+static void wizzerdHands(int poseId, const char* file, const char* anim, float (*m)[4], float (*view)[4], float gcH,
+                         float scale, const unsigned char* tint) {
+    static const char* const kHand[] = {"#ha33a60162f2fda6e", "#ha33de8162f32f75d", "#ha3414c162f35d720"};
+    static Mtx at[RETARGET_GROUPS];
+    const AnimationPose* pose = animPoseGetAnimPosePtr(poseId);
+    const AnimationPoseData* pd = animPoseGetAnimBaseDataPtr(poseId);
+    int g, n;
+    if (strncmp(file, "c_maho", 6) != 0 || strcmp(anim, "MAH_Z_M") != 0 || pose->texAnimEntries == NULL) {
+        return;
+    }
+    n = portAnimPoseGroupMatrices(poseId, m, at, RETARGET_GROUPS);
+    portRemake3dCharInstance(-1);
+    portRemake3dCharClock(-1.0f, 0.0f);
+    for (g = 0; g < n; g++) {
+        const AnimPoseGroup* gr = &pd->groups[g];
+        const AnimPoseShape* sh;
+        const AnimPoseShapeDraw* dr;
+        int tid, bind;
+        Mtx down, h;
+        if (strncmp(gr->name, "pPlane", 6) != 0 || gr->name[6] < '6' || gr->name[6] > '9' || gr->shapeId < 0 ||
+            gr->shapeId >= pd->shapeCount || at[g][0][0] == 0.0f) {
+            continue;
+        }
+        sh = &pd->shapes[gr->shapeId];
+        if (sh->shapeDrawCount <= 0) {
+            continue;
+        }
+        dr = &pd->draws[sh->shapeDrawStart];
+        tid = dr->texCount > 0 ? dr->texDataIds[dr->texCount - 1] : -1;
+        bind = tid >= 0 && tid < (int)pd->bufferTexAnimNum ? pose->texAnimEntries[tid].texBindIdx : 0;
+        PSMTXTrans(down, 0.0f, -1.5f, 0.0f); /* (the remake's hand stands on its feet, the GameCube's about its middle) */
+        PSMTXConcat(at[g], down, h);
+        portRemake3dCharDraw(file, kHand[bind < 0 || bind > 2 ? 0 : bind], 0.0f, h, view, gcH, 0.0f, scale, tint);
+    }
+}
+
+/* the Shadow Queen's still c_q_kage_m (her Tattle card's and the ending parade's: body, crown, hair and both hands in one
+   picture): the remake's body carries her crown and hair, her hands are a model of their own, put where the still's are */
+static void queenHands(const char* file, float (*m)[4], float (*view)[4], float scale, const unsigned char* tint) {
+    static const float kAt[2][4] = {{33.0f, 4.0f, 0.0f, 0.95f}, {-36.0f, 4.0f, 0.0f, 0.95f}}; /* x, y, tilt, size */
+    int i;
+    if (strcmp(file, "c_q_kage_m") != 0) {
+        return;
+    }
+    portRemake3dCharInstance(-1);
+    portRemake3dCharClock(-1.0f, 0.0f);
+    for (i = 0; i < 2; i++) {
+        Mtx a, b, h;
+        PSMTXTrans(a, kAt[i][0], kAt[i][1], 0.0f);
+        PSMTXRotRad(b, 'z', kAt[i][2] * 0.017453292f);
+        PSMTXConcat(a, b, h);
+        PSMTXScale(b, kAt[i][3], kAt[i][3], kAt[i][3]);
+        PSMTXConcat(h, b, h);
+        PSMTXConcat(m, h, h);
+        portRemake3dCharDraw("c_b_hand", "KRT_S_1", 0.0f, h, view, 71.0f, 0.0f, scale, tint);
+    }
+}
+
 static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, float scale) {
     static int paperForms = -1;
     AnimationPose* pose;
@@ -714,6 +820,7 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
     unsigned char tint[4] = {0xFF, 0xFF, 0xFF, 0xFF};
     int rgb[REMAKE_TINT_SLOTS];
     int coloured;
+    unsigned look;
     if (!portRemakeModelsOn()) {
         return 0;
     }
@@ -738,10 +845,15 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
         tint[2] = pose->materialColor.b;
         tint[3] = pose->materialColor.a;
     }
+    /* a fighter's status looks: his colour without the game's mix, the rest beside it (port/remake_unit_look.h) */
+    look = portRemakeUnitLookOf(pose, rowFile(pd), cur != NULL ? cur->name : "M_S_1", tint);
     if (pose->materialColor2.r != 0xFF) {
         tint[3] = (unsigned char)(tint[3] * pose->materialColor2.r / 255);
     }
-    portRemake3dSetBattle(seqGetSeq() == SEQ_BATTLE);
+    portRemake3dSetBattle(fightStage());
+    if (!fightStage()) {
+        portRemakeUnitLookField();
+    }
     /* a Bros. Attack or duo move: Mario and his brother keep one model each through it */
     portRemake3dHoldModels(seqGetSeq() == SEQ_BATTLE && (portBrosAttacksActive() || portDuoActive()));
     cam = camGetCurPtr();
@@ -829,11 +941,27 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
            line, in r3dscore_fix12b). The turn steps once, on the pass the remake draws in, and only when the
            remake does draw it (else the GameCube's draw steps it). $TTYD_REMAKE_PERA=0 the raw rotY (the old way) */
         int drawn;
+        RemakeCharMove mv;
+        int moved = 0;
         PSMTXCopy(matrix, m);
         /* this pose's Wardrobe colours, for both asks below (the remake's model tinted, or the GameCube's) */
         portRemake3dCharTint(coloured == 1 ? rgb : NULL, REMAKE_TINT_SLOTS);
+        {
+            const float toadHue = portToadSpotsHueFor(poseId); /* (a mode host's spots: its hue, then its value) */
+            portRemake3dToadHue(toadHue, portToadSpotsValueFor());
+        }
+        portRemake3dPipeTint(portMapEditsPipeTint(pose)); /* (a blue or gold pipe's) */
         portRemake3dCharInstance(poseId); /* (its cross-fade apart from others of its file) */
-        if (world && seqGetSeq() != SEQ_BATTLE) {
+        /* its own clock for a looping clip (an NPC's walk, a wait): the GameCube's frame wraps at the GameCube
+           loop's length, the remake clip's at its own (remake_3d.cpp portRemake3dCharClock) */
+        portRemake3dCharClock(rmOnly == NULL && pose->paperId == -1 && cur != NULL && cur->data != NULL &&
+                                      cur->data->loopInfo != NULL && *(const s32*)cur->data->loopInfo != 0
+                                  ? pose->rawFrame
+                                  : -1.0f,
+                              cur != NULL && cur->data != NULL && cur->data->loopInfo != NULL
+                                  ? cur->data->loopInfo[2] - cur->data->loopInfo[1]
+                                  : 0.0f);
+        if (world && !fightStage()) {
             /* the remake look's deferred character passes: the field player's pose (his silhouette's source, hidden
                while an event has him) and his partner's */
             MarioWork* who = marioGetPtr();
@@ -853,6 +981,12 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
             float flip = 1.0f;
             Mtx t;
             turn = portAnimPoseStepTurn(poseId, rotY, &flip);
+            if (world) {
+                /* the remake's own turn, the game's kept underneath: in m for the player and the partner, whose turn
+                   is in their matrix; in turn and flip for a pose the game turns itself */
+                sMoveRotY = rotY;
+                moved = moveDraw(poseId, pose, file, anim, cam, m, &turn, &flip, &mv);
+            }
             if (turn != 0.0f) {
                 PSMTXRotRad(t, 'y', 0.017453292f * turn);
                 PSMTXConcat(m, t, m);
@@ -873,7 +1007,26 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
         }
         portRemake3dFeetWorld(world); /* (the feet on the drawn floor: the world's camera only, never a menu's) */
         portRemake3dCharMenu(!world); /* (a menu's character: no remake room light) */
+        portRemake3dCharMove(moved ? &mv : NULL);
+        portRemake3dUnitLook(look, (float)fmod(moveClock(pose), 36000.0));
         drawn = portRemake3dCharDraw(file, anim, frame, m, drawHere ? cam->view : NULL, gcH, turn, scale, tint);
+        portRemake3dUnitLook(0, 0.0f);
+        portRemake3dCharMove(NULL);
+        if (drawn && world && xluMode == 2 && rotY == 0.0f && !(pose->flags & ANIM_POSE_FLAG_PERA)) {
+            /* the player's other pass comes before the one his model is drawn in: what hangs on him is drawn in both,
+               by this frame's sheet (found again in that pass, where it is kept) */
+            float flip = 1.0f;
+            Mtx sheet;
+            PSMTXCopy(matrix, sheet);
+            turn = 0.0f;
+            sMoveAhead = 1;
+            moveDraw(poseId, pose, file, anim, cam, sheet, &turn, &flip, &mv);
+            sMoveAhead = 0;
+        }
+        if (drawn && drawHere) {
+            wizzerdHands(poseId, file, anim, m, cam->view, gcH, scale, tint);
+            queenHands(file, m, cam->view, scale, tint);
+        }
         portRemake3dCharMenu(0);
         if (drawn) {
             modHiddenSay(pd); /* (a mod's character under the remake's model: said once a start; any pass that
@@ -882,6 +1035,7 @@ static int modelDraw(int poseId, float (*matrix)[4], int xluMode, float rotY, fl
         portRemake3dFeetWorld(0);
         portRemake3dCharTint(NULL, 0);
         portRemake3dCharInstance(-1);
+        portRemake3dCharClock(-1.0f, 0.0f);
         portRemake3dCharRole(0, 0);
         return drawn;
     }
@@ -1682,4 +1836,11 @@ int portRemakeIconPickBin(unsigned iconId) {
     return iconId >= PORT_ICON_REMAKE_PICK_BASE && i < PORT_ICON_REMAKE_PICK_COUNT && sPickKnown[i]
                ? (int)sPickOwn[i]
                : -1;
+}
+
+/* the pose is the partner out with Mario (remake_3d.cpp: its stand, walk and run fade into each other, an NPC's cut) */
+int portRemakePosePartner(int poseId);
+int portRemakePosePartner(int poseId) {
+    const PartyEntry* party = poseId >= 0 ? partyGetPtr(marioGetPartyId()) : NULL;
+    return party != NULL && party->paperAnimGroup == poseId;
 }

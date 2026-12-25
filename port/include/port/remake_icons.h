@@ -118,6 +118,9 @@ int portRemakeResultFrameDisp(int which, float x, float y, float w, float h, int
  * rows are there); a blue disc size across under a Clock Out button. 0 when there is none or TTYD_REMAKE_GC_SPKEYS
  * asks for the game's look */
 int portRemakeSpKeyRowDisp(int count, float x, float y, float spacing, int alpha);
+/* where the remake has Showstopper's new row (*in) and last row (*out) t (0-1) of the way through a row change, in
+ * units across from the middle, for holes spacing apart: its own two slides, in from the left and out to the right */
+void portRemakeSpKeyRowSlide(float t, float spacing, float* in, float* out);
 int portRemakeSpKeyBaseDisp(float x, float y, float size, int alpha);
 /* a word the game has no picture of, in the remake's lettering and wording (remake_ui_words.inc's own words, in the
  * game's text language, else English), centred on (x, y),
@@ -202,7 +205,11 @@ void portRemakeIconsPrepare(void);
 void portRemakeIconsPrepCancel(void);
 void portRemakeIconsStep(void);
 void portRemakeIconsForget(void);
+/* Chosen, Wanted and Choose speak of the set's version (0: none): this build's, or after an update the one the version
+ * before made, drawn until this build's is whole (port/settings/features/remake_set_old.h). Whole: the version that
+ * could be drawn now, whatever the row */
 int portRemakeIconsWanted(void);
+int portRemakeIconsWhole(void);
 void portRemakeIconsChoose(int want);
 int portRemakeUiPrepState(int* done, int* total);
 int portRemakeUiMade(void);
@@ -212,17 +219,32 @@ void portRemakeUiPrepCancel(void);
 void portRemakeUiStep(void);
 void portRemakeUiForget(void);
 int portRemakeUiWanted(void);
+int portRemakeUiWhole(void);
 void portRemakeUiChoose(int want);
 /* both sets together (remake_art_auto.cpp): the run's percent (-1: none running), and the Remake look row's
  * troubleshooting Rebuild (Dear ImGui, under the windows' lines) */
 int portRemakeArtProgress(void);
 /* 1: nothing being made or waiting to be, and the game's registration what each set wants ("until remake art") */
 int portRemakeArtSettled(void);
-/* 1: a set is being made, waits to be, or Rebuild let go of them: no set is registered meanwhile (both arrive
- * together; the sets' Register and Again read it) */
+/* 1: a set is being made, waits to be, or Rebuild let go of them */
 int portRemakeArtBusy(void);
+/* 1: no set is registered now: Rebuild, or one is being made and has none from before the update to draw meanwhile
+ * (both arrive together; the sets' Register and Again read it) */
+int portRemakeArtHold(void);
 /* the launcher's frame (launcher_ui.cpp): its loop draws no overlays, so the sets start and step from here there */
 void portRemakeArtFrame(void);
+/* the sets' states looked at now (remake_first.cpp, before the game's registration reads portRemakeArtBusy) */
+void portRemakeArtRefresh(void);
+/* The remake's one-time work, before the game starts (port/settings/features/remake_first.cpp): with a supported
+ * remake linked, what the game would otherwise make while it plays (the remake's names, the bridge table and room
+ * scripts with Remake rooms on, the 2D sets: icons, Tattle pictures, menus and windows) is made first, behind the
+ * "Preparing graphics" stage with a bar (any button, key, click or tap starts the game at once, the rest then made
+ * while it runs as before; a time limit, $TTYD_REMAKE_PREPARE_SECONDS, does the same). Each part is kept in the user
+ * folder, so a later start finds nothing to do and shows nothing. windowless: RecompLauncher's setup step
+ * (--prepare), progress lines on stdout instead of the stage. Scripted runs ($TTYD_FAST, $TTYD_INPUT, $TTYD_MAP)
+ * skip it unless $TTYD_REMAKE_PREPARE_FIRST=1; =0 turns it off. The disc must be open. Returns 1 when nothing is
+ * left to make (or there is nothing of the remake's to make), 0 when the rest is made while the game runs. */
+int portRemakePrepareFirst(int windowless);
 void portRemakeArtRebuildPanel(int inGame);
 
 /* Per-item picks (port/settings/hd/remake_icons.h itemPicks): items that share one game picture but have icons of
@@ -254,13 +276,30 @@ typedef struct PortRemakeHud {
     int stars; /* crystal stars' slots (0: no Star Power plate) */
     int ap;    /* Star Power, 100 a slot */
     int hide;  /* the game's blink bits: 1 Mario's HP, 2 FP, 4 Star Power, 8 the partner's HP, 0x10 coins */
+    int coinAlone; /* the coin counter stands at coinDy, not with the row (portRemakeHudCoinAt) */
+    float coinDy, coinTurn; /* above where it stands open (remake units); its turn about its middle, radians */
     /* out */
     float faceX[2], faceY[2], faceSize; /* 0 Mario's, 1 the partner's */
     float rowY, k;                      /* the row's middle; 2D units a remake unit */
     float low;                          /* the lowest edge drawn (the plates, the band, the orbs; 2D units) */
+    float coinLow;                      /* the coin plate's own lowest edge, standing at coinDy */
 } PortRemakeHud;
 int portRemakeHudOn(void);
 int portRemakeHudDisp(PortRemakeHud* hud, float dy);
+/* The coin counter on its own (GitHub #73: the remake brings down it alone for a coin, never the whole bar), by its
+ * layout's clips: PORT_REMAKE_COIN_IN and _OUT how far above its place it is at frame (remake units), _FULL its turn
+ * (radians) for a coin past the most the pouch holds. portRemakeHudCoinFrames: a clip's length, 0 not in the layout */
+enum { PORT_REMAKE_COIN_IN, PORT_REMAKE_COIN_OUT, PORT_REMAKE_COIN_FULL };
+int portRemakeHudCoinFrames(int clip);
+float portRemakeHudCoinAt(int clip, float frame);
+/* the pouch was full and a coin came anyway (src/mario/mario_pouch.c), told to the bar (src/statuswindow.c) */
+void portStatusWinCoinFull(void);
+/* the remake's bar is the player's choice and its pieces can be read (port/settings/features/remake_ui.cpp): Remake
+ * menus' HUD on (with Menus and windows, or alone: the set's bar pieces read without the rest of the set), the set
+ * whole, the look not held. portRemakeHudWhyOff: while chosen, why the game's bar is drawn anyway (English, a portTr
+ * key; NULL: the remake's bar, or not chosen) */
+int portRemakeUiHudChosen(void);
+const char* portRemakeHudWhyOff(void);
 
 /* The choice (msgdrv.c selectWindow_Disp) in the remake's own layout (its choice window, buttons and
  * finger): a window of the remake's three widths (S/M/L by the widest row) and 2-6 rows, a button per row

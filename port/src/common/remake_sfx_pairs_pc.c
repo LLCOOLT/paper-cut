@@ -301,12 +301,12 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_BTL_SAC_ZUBA_STAR2", "#h74a017de52318293"},
     {"SFX_BTL_SAC_ZUBA_STAR3", "#h73f453af571d0c69"},
     {"SFX_BTL_SAC_HEART_SHOOT1", "#h8df677133d17ce7e"},
-    {"SFX_BTL_SAC_SUKKIRI1", "#h93209df1a51c7a0b"},
+    {"SFX_BTL_SAC_SUKKIRI1", "#h53b4483c92b724a1"}, /* Showstopper: a right button (COMMAND_OK1's effect) */
     {"SFX_BTL_SAC_TIME1", "#h3372f081ab007c7b"},
     {"SFX_BTL_SAC_TIME2", "#hb3c733ba1b39edc4"},
     {"SFX_BTL_SAC_TIME3", "#h221d67befe7643ec"},
-    {"SFX_BTL_SAC_DOKKAN2", "#h2b950ebde9ddff14"},
-    {"SFX_BTL_SAC_DOKKAN3", "#h6a6a7289b483872d"},
+    {"SFX_BTL_SAC_DOKKAN2", "#h53b4483c92b724a1"}, /* Earth Tremor: a right press (COMMAND_OK1's effect) */
+    {"SFX_BTL_SAC_DOKKAN3", "#h53b7243c92b91d4c"}, /* its wrong or missed press (COMMAND_NG1's effect) */
     {"SFX_BTL_SAC_BODY1", "#h01088cdb59d29470"},
     {"SFX_BTL_SAC_BODY2", "#h48034fa382539866"},
     {"SFX_BTL_STAGE_DAMAGE_FORK1", "#h7e2a933934f99e4b"},
@@ -1694,13 +1694,13 @@ const PortRemakeSfxPairRow kPortRemakeSfxPairs[] = {
     {"SFX_BTL_SAC_DOKKAN5", "#h6a6a7289b483872d"},
     {"SFX_BTL_SAC_TIME4", "#hf0bc4dafac4330fd"},
     {"SFX_BTL_SAC_TIME5", "#hf0bc4aafac432be4"},
-    {"SFX_BTL_SAC_BODY3", "#h7d6a60d5e780300e"},
+    {"SFX_BTL_SAC_BODY3", "#h94b98c05adcfb0c1"}, /* Power Lift: the cursor's step */
     {"SFX_BTL_SAC_BODY4", "#h94a4732bb98db1cb"},
-    {"SFX_BTL_SAC_BODY5", "#hf598bb27b3738457"},
-    {"SFX_BTL_SAC_BODY6", "#h4ae100bcc2db5daf"},
+    {"SFX_BTL_SAC_BODY5", "#h4ae100bcc2db5daf"}, /* its poison mushroom */
+    {"SFX_BTL_SAC_BODY6", "#h48034fa382539866"}, /* a level gained */
     {"SFX_BTL_SAC_KAKONDEPON2", "#h69f45b037ce567d0"},
-    {"SFX_BTL_SAC_SUKKIRI2", "#he9cf07f8dfda9086"},
-    {"SFX_BTL_SAC_SUKKIRI3", "#h0b2359e4c8031458"},
+    {"SFX_BTL_SAC_SUKKIRI2", "#h53b7243c92b91d4c"}, /* its wrong button or time out (COMMAND_NG1's effect) */
+    {"SFX_BTL_SAC_SUKKIRI3", "#h1d770cedc602a568"}, /* a row done: the star's chime (START3's effect) */
     {"SFX_BTL_SAC_SUKKIRI4", "#h0b235be4c80317be"},
     {"SFX_BTL_SAC_SUKKIRI4_2", "#h9a9b5f8c721f5638"},
     {"SFX_BTL_SAC_SUKKIRI5", "#h0b2360e4c803203d"},

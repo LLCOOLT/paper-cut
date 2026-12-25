@@ -97,12 +97,15 @@ void fit(const rdef::Light::Shadow& sh, const float viewToRoomPos[3][4], const f
       lo = minOf(lo, q);
       hi = maxOf(hi, q);
     }
+    spheres[i] = {(lo + hi) * 0.5f, len(hi - lo) * 0.5f, true};
+    if (cr.late) {
+      continue;
+    }
     cmin = minOf(cmin, lo);
     cmax = maxOf(cmax, hi);
-    spheres[i] = {(lo + hi) * 0.5f, len(hi - lo) * 0.5f, true};
     any = true;
   }
-  // the scene box (Q27 a): the fixed box, else the casters' (the map's collision box is not had: the casters')
+  // the scene box (Q27 a): the fixed or the map's box, else the casters'
   V3 bmin = cmin, bmax = cmax;
   bool box = any;
   if (sh.box == 1) {
@@ -136,9 +139,13 @@ void fit(const rdef::Light::Shadow& sh, const float viewToRoomPos[3][4], const f
     // each caster whole against the light's frustum (Q27 a: its sphere, no submesh culling)
     rcm::Plane pl[6];
     rcm::frustumPlanes(f.m, pl);
-    for (size_t i = 0; i < spheres.size(); i++) {
-      if (spheres[i].ok && !rcm::sphereOutside(pl, spheres[i].c, spheres[i].r)) {
-        out.cast[i] |= uint8_t(1u << c);
+    bool drawn = false;
+    for (int late = 0; late < 2; late++) {
+      for (size_t i = 0; i < spheres.size() && (late == 0 || drawn); i++) {
+        if (spheres[i].ok && int(casters[i].late) == late && !rcm::sphereOutside(pl, spheres[i].c, spheres[i].r)) {
+          out.cast[i] |= uint8_t(1u << c);
+          drawn = true;
+        }
       }
     }
   }

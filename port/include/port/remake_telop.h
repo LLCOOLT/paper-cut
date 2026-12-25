@@ -16,6 +16,16 @@ extern "C" {
  * units, y up: left, bottom, right, top) where it is, 0 when off (the game's banner then) */
 int portRemakeTelopDisp(int slot, const char* msg, int alpha, float rect[4]);
 
+/* The small place sign (port/src/aurora/place_names_aurora.c, "area_banner_every" Small sign) as the remake's
+ * (ui/cmn's place sub layout): its picture, the name on its text box, age game frames into its slide in (going 0) or
+ * out (1); its top no higher than maxTop (2D units, y up: under the HUD's rows). 1 drawn, 0 when off. */
+int portRemakeSignDisp(const char* msg, int going, float age, float maxTop);
+/* the sign's picture from the player's files (w x h straight RGBA8, kept), NULL none
+ * (port/settings/features/place_names.cpp) */
+const unsigned char* portPlaceSignPicture(int* w, int* h);
+/* "area_banner_every" as it is now: never picked, the sign with the remake's menus, else off (place_names.cpp) */
+int portPlaceSignChoice(void);
+
 #ifdef __cplusplus
 }
 #endif

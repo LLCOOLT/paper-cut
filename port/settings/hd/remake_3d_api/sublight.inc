@@ -4,10 +4,19 @@
 // switch table (the player's own remake scripts); this file only blends, as the remake blends its categories
 // (room_params.h): straight over its time in game frames at 60 a second, an on/off value on from the first frame
 // and off only at the end, names at the middle.
+//
+// A change inside the set already loaded reads nothing again: the render params' live block moves (rset::change,
+// rprm::tick) and the whole light is taken from it each game frame, so the first frame is one step from the old light
+// and the last is what a fresh load of the slot gives. What it costs, on a phone too: while a change runs (0.1 to 3 s)
+// the light's numbers made again once a game frame (no pass, no draw, no file); at rest nothing. A house's probes,
+// read ahead with the room, swap at the middle. $TTYD_REMAKE_SUBBLEND=0: the set read again and mixLook, as before.
 
 } // extern "C" (C++ helpers below; reopened before the entry points)
 
+#include "sublight_finale.h"
 extern "C" void portShotRequest(const char* name); // (port/platform.h: a capture of the next frame)
+extern "C" BOOL portIsPaused(void);                // (port/platform.h)
+extern "C" BOOL winCheck(void);                    // (the pause menu)
 
 namespace subp {
 
@@ -74,6 +83,7 @@ rset::Set mixLook(const rset::Set& a, const rset::Set& b, float t) {
 struct Blend {
   bool on = false;
   bool battle = false;
+  bool live = false; // (rprm's own run; false: from and to by mixLook)
   rset::Set from, to;
   float t0 = 0, ms = 0;
   std::string slot;
@@ -137,13 +147,115 @@ void fieldReload() {
   lampsAttach();
 }
 
-void blendTo(const std::string& slotIn, float ms) {
+// the drawn light after the live block moved; whole: at a change's end, or with another probe set in (the sky's share
+// made again from the probes)
+void settle(bool battle, bool whole) {
+  rset::adoptNow(root());
+  if (battle || sRoom == nullptr || !whole) {
+    relight(battle);
+    return;
+  }
+  sSunTurned = false;
+  lookLight(sRoom->rotY);
+  roomLightFit(sRoom->rotY);
+}
+
+// (rows, $TTYD_REMAKE_SUBPARAMS_LOG: whether a change moved evenly. The light's plain numbers each frame, each as a
+// share of its whole way (none of them has a way to go: "unmeasured", which proves
+// nothing); the biggest step of any against one frame's share, and the drawn set against the live block. Not the
+// probes' strength: it dips on purpose where the probes change)
+constexpr int kTracked = 31;
+struct Track {
+  float first[kTracked], last[kTracked], end[kTracked], most = 0;
+  int frames = 0, apart = 0;
+} sTrack;
+void trackRead(const rprm::Block& b, float* v) {
+  const float now[kTracked] = {
+      b.exposure, b.ambient[0], b.ambient[1], b.ambient[2], b.sunRgb[0], b.sunRgb[1], b.sunRgb[2],
+      b.diffIbl[0], b.diffIbl[1], b.diffIbl[2], b.specAmb[0], b.specAmb[1], b.specAmb[2],
+      b.bakeSunMul[0], b.bakeSunMul[1], b.bakeSunMul[2], b.bakedShade, b.bloom[0], b.bloom[1], b.bloom[2],
+      b.tone.maxBright, b.tone.contrast, b.tone.linStart, b.tone.linLength, b.tone.blackTight,
+      b.fogDistStart, b.fogDistEnd, b.fogIntensity, b.fogRgb[0], b.fogRgb[1], b.fogRgb[2]};
+  std::copy(now, now + kTracked, v);
+}
+void trackStart(const rprm::Block& from, const rprm::Block& to) {
+  sTrack = Track{};
+  trackRead(from, sTrack.first);
+  trackRead(to, sTrack.end);
+  std::copy(sTrack.first, sTrack.first + kTracked, sTrack.last);
+}
+void track(bool done) {
+  float v[kTracked];
+  const rprm::Block& b = rprm::live();
+  trackRead(b, v);
+  sTrack.frames++;
+  for (int i = 0; i < kTracked; i++) {
+    const float way = std::fabs(sTrack.end[i] - sTrack.first[i]);
+    sTrack.most = way > 1e-4f ? std::fmax(sTrack.most, std::fabs(v[i] - sTrack.last[i]) / way) : sTrack.most;
+    sTrack.last[i] = v[i];
+  }
+  sTrack.apart += rset::now().bounce != b.indirect || rset::now().stops != b.exposure ? 1 : 0;
+  if (done) {
+    const float one = 1.0f / float(std::max(sTrack.frames, 1));
+    const char* how = sTrack.most > 1.5f * one || sTrack.apart != 0 ? "UNEVEN" : sTrack.most > 0.0f ? "even" : "unmeasured";
+    std::printf("[subparams] blend %s %s: biggest step %.4f of the way, a frame's share %.4f, %d frames, the drawn set "
+                "apart from the live light in %d\n",
+                sBlend.slot.c_str(), how, sTrack.most, one, sTrack.frames, sTrack.apart);
+  }
+}
+
+// blendTo inside the loaded set. false: not possible here (no render params for it), nothing done
+bool changeLive(const std::string& slot, float ms, bool battle, int ease) {
+  const rprm::Room& r = rprm::room();
+  if (!rprm::blendNew() || !r.ok || r.name != rset::now().name) {
+    return false;
+  }
+  const std::string before = rprm::target();
+  const std::string want = rprm::categoryIndex(slot) >= 0 ? slot : std::string("default"); // (an unknown name: the set)
+  const bool running = rprm::blending();
+  if (want == before && !running) {
+    return true; // (there already: at rest nothing happens)
+  }
+  if (want == before) {
+    rprm::finish(); // (asked again on the way: at its end now)
+  } else {
+    sPrev = before;
+    sNow = want;
+    rset::change(root(), want, ms / 1000.0f, ease);
+    trackStart(rprm::live(), rprm::ends());
+  }
+  settle(battle, placeProbes() || !rprm::blending());
+  RLOG("sub params: %s over %.0f ms ease %d (%s, before %s%s)", want.c_str(), ms, ease, battle ? "battle" : "field",
+       before.c_str(), running ? ", which was still on its way" : "");
+  std::printf("[subparams] blend %s over %.0f ms starts at frame %u\n", want.c_str(), double(ms), sStatFrame);
+  sBlend.on = rprm::blending();
+  if (sBlend.on) {
+    sBlend.live = true;
+    sBlend.slot = want;
+    sBlend.battle = battle;
+    sBlend.t0 = nowMs();
+    sBlend.ms = ms;
+    shot(want, "before");
+  }
+  return true;
+}
+
+// the light to a slot over ms; hold: the field room keeps the slot through its reloads (an event's change; a house's
+// door doesn't hold its own, the house he's in finds it again)
+void blendTo(const std::string& slotIn, float ms, int ease = 0, bool hold = true) {
   const std::string slot = slotIn.empty() ? "default" : slotIn;
   if (!mapsOn() || root().empty()) {
     return;
   }
   const bool battle = sInBattleStage;
   if (!battle && (sRoom == nullptr || !sRoomModel)) {
+    return;
+  }
+  if (!battle && hold) {
+    sHeldRoom = sRoom->remake;
+    sHeldSlot = slot;
+  }
+  if (changeLive(slot, ms, battle, ease)) {
     return;
   }
   const rset::Set from = rset::now();
@@ -158,8 +270,6 @@ void blendTo(const std::string& slotIn, float ms) {
       rset::slot(root(), slot);
     }
   } else {
-    sHeldRoom = sRoom->remake;
-    sHeldSlot = slot;
     fieldReload();
   }
   RLOG("sub params: %s over %.0f ms (%s, before %s)", slot.c_str(), ms, battle ? "battle" : "field", sPrev.c_str());
@@ -172,6 +282,7 @@ void blendTo(const std::string& slotIn, float ms) {
     return;
   }
   sBlend.on = true;
+  sBlend.live = false;
   sBlend.slot = slot;
   shot(slot, "before");
   sBlend.battle = battle;
@@ -189,6 +300,28 @@ void blendTick() {
   }
   if (sBlend.battle != sInBattleStage) { // (the battle began or ended under it: its end state stands)
     sBlend.on = false;
+    return;
+  }
+  if (sBlend.live) {
+    if (!rprm::blending()) { // (the room's light loaded again under it: already at its end)
+      sBlend.on = false;
+      return;
+    }
+    if (portIsPaused() || winCheck()) {
+      return;
+    }
+    rprm::tick(1.0f);
+    const bool done = !rprm::blending();
+    settle(sBlend.battle, placeProbes() || done);
+    if (envOn("TTYD_REMAKE_SUBPARAMS_LOG")) {
+      track(done);
+    }
+    if (done) {
+      sBlend.on = false;
+      std::printf("[subparams] blend %s done after %.0f ms (frame %u)\n", sBlend.slot.c_str(),
+                  double(nowMs() - sBlend.t0), sStatFrame);
+      shot(sBlend.slot, "after");
+    }
     return;
   }
   const float u = std::clamp((nowMs() - sBlend.t0) / sBlend.ms, 0.0f, 1.0f);
@@ -279,9 +412,109 @@ void laterTick() {
   }
 }
 
+// the houses of the room (port/remake_lightfade_math.h rlfade::DoorLights): which lamps are on and when the light goes to a
+// house's slot and back, by the player's own door table (houseDoorTimes)
+rlfade::DoorLights sHouseLight;
+std::vector<rlfade::DoorTimes> sHouseTimes;
+rlfade::RoomSlot sRoomSlot; // (the room's own light, for the way out)
+bool sHousesNew = false;
+
+void housesReset() { sHousesNew = true; }
+
+int houseIndex(const char* state) {
+  for (size_t i = 0; state != nullptr && i < sHouses.size(); i++) {
+    if (sHouses[i].state == state) {
+      return int(i);
+    }
+  }
+  return -1;
+}
+
+// a house as its door names it: the back door's is the house's
+std::string doorName(const std::string& state) {
+  return state.size() > 5 && state.compare(state.size() - 5, 5, "_back") == 0 ? state.substr(0, state.size() - 5) : state;
+}
+
+void houseTick() {
+  if (sRoom == nullptr || !sRoomModel || sInBattleStage || !mapsOn()) {
+    return;
+  }
+  const std::string room = sRoom->remake;
+  if (sHousesNew) {
+    sHousesNew = false;
+    sHouseTimes.clear();
+    for (const HouseBox& h : sHouses) {
+      const HouseDoorTimes& t = houseDoorTimes(room, h.state);
+      rlfade::DoorTimes d;
+      d.start = t.darken + t.reveal + t.bake1Wait + t.bake1Len; // (where the bake's second step begins)
+      d.lampWait = t.lampWait, d.lampLen = t.lampLen, d.subWait = t.subWait, d.subLen = t.subLen;
+      d.closeLampWait = t.closeLampWait, d.closeLampLen = t.closeLampLen;
+      d.closeSubWait = t.closeSubWait, d.closeSubLen = t.closeSubLen;
+      sHouseTimes.push_back(d);
+    }
+    sHouseLight.reset(int(sHouses.size()));
+    sRoomSlot.outside();
+  }
+  if (sHouses.empty() || portIsPaused() || winCheck()) {
+    return;
+  }
+  const char* in = houseInside();
+  sHouseLight.step(houseIndex(in), in != nullptr ? -1 : houseIndex(houseNear()), sHouseTimes);
+  for (const rlfade::DoorLights::Change& c : sHouseLight.take()) {
+    const std::string& house = sHouses[size_t(c.house >= 0 ? c.house : c.from)].state;
+    const std::string slot = housePlace(room, house);
+    // (gor_01's inn: its room script's own floors change its light, portEvtRemakeSubHotel)
+    const bool inn = room == "gor_01" && rtNameEq("#h026ad6e1b9e28fbd", house.c_str());
+    RLOG("house light %s %s: %s over %d frames%s", room.c_str(), RK(house),
+         c.house < 0 ? "back to the room's own" : slot.empty() ? "no slot of its own" : slot.c_str(), c.frames,
+         inn ? " (left to its floors' switches)" : "");
+    if (inn || slot.empty() || !rprm::blendNew()) {
+      continue;
+    }
+    const float ms = float(c.frames) * 1000.0f / 60.0f;
+    const std::string held = fieldSlot(room);
+    if (c.house >= 0) {
+      sRoomSlot.enter(held);
+      blendTo(slot, ms, 0, false);
+    } else {
+      // (the light it had when he went in; held as before: by an event's switch only)
+      const std::string own = sRoomSlot.leave();
+      RLOG("house light %s: the room's own is %s", room.c_str(), own.c_str());
+      blendTo(own, ms, 0, !held.empty());
+    }
+  }
+}
+
+bool housePlay(const std::string& house, rlamp::ObjectPlay& out) {
+  const std::string room = sRoom != nullptr ? sRoom->remake : "";
+  if (house.size() <= room.size() + 1 || house.compare(0, room.size(), room) != 0 || house[room.size()] != '_' ||
+      sHousesNew || sHouseLight.count() != int(sHouses.size())) {
+    return false;
+  }
+  const std::string name = doorName(house.substr(room.size() + 1));
+  const rlfade::DoorLights::Lamps* best = nullptr;
+  for (size_t i = 0; i < sHouses.size(); i++) {
+    if (doorName(sHouses[i].state) == name) {
+      const rlfade::DoorLights::Lamps& l = sHouseLight.lamps(int(i));
+      best = best == nullptr || l.serial > best->serial || l.fading ? &l : best; // (of two doors, the last used)
+    }
+  }
+  if (best == nullptr) {
+    return false;
+  }
+  out.clip = room + "_" + name + (best->in ? "_C1" : "_C2");
+  out.value = best->value;
+  out.serial = best->serial;
+  out.fading = best->fading;
+  out.fade = best->fade;
+  return true;
+}
+
 std::string fieldSlot(const std::string& room) {
   return !sHeldRoom.empty() && room == sHeldRoom ? sHeldSlot : std::string();
 }
+void roomSlotLoad(const std::string& slot) { sRoomSlot.load(slot); }
+bool slotWaits(const std::string& held) { return sRoomSlot.waits(held); }
 
 } // namespace subp
 
@@ -298,8 +531,12 @@ void portRemakeSubParamsField(const char* slot, float ms, const char* record) {
   if (sInBattleStage || sRoom == nullptr) {
     return;
   }
-  if (subp::sHeldRoom == sRoom->remake && subp::sHeldSlot == s) {
-    return; // (the same slot again)
+  if (subp::sHeldRoom == sRoom->remake && subp::sHeldSlot == s && !(rprm::blendNew() && rprm::target() != s)) {
+    // (the same slot again: nothing, or, with the change to it still on its way, its end now)
+    if (rprm::blendNew() && subp::sBlend.on && subp::sBlend.live) {
+      subp::blendTo(s, 0.0f);
+    }
+    return;
   }
   const float clip = subp::recordFadeMs(record);
   subp::blendTo(s, clip >= 0.0f ? clip : ms);
@@ -314,6 +551,7 @@ void portRemakeSubParamsFieldLater(const char* slot, float ms, float delayMs) {
 }
 
 void portRemakeSubParamsRoomLoad(void) {
+  portRemake3dFinaleLoad();
   subp::sHeldRoom.clear();
   subp::sHeldSlot.clear();
   subp::sLater.clear();
@@ -372,6 +610,9 @@ void portRemake3dSubParamsEye(const float* eye) {
 }
 
 void portRemake3dSubParamsTick(void) {
+  portRemake3dFinaleTick();
+  seaTick(portIsPaused() || winCheck()); // (the moving sea's clock: remake_sea.inc)
+  subp::houseTick();
   subp::laterTick();
   subp::stageTick();
   subp::blendTick();

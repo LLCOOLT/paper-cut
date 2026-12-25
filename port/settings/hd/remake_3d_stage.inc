@@ -12,7 +12,7 @@
 // scaled 10.
 //
 // Here: the remake's theatre and theatre pieces stand in for the GameCube's bti_0N (the parts the battle's scripts
-// use stay the GameCube's: nozzles, the iron frame, the escape wall, the spotlight), and the
+// use stay the GameCube's: nozzles, the escape wall, the spotlight), and the
 // remake's set pieces for the GameCube stage objects remake_3d_stage_pair.h pairs them with (on the device, from
 // the player's dispos tables and the GameCube side in remake_3d_stages.inc), following those
 // objects (falling, tilting, fading, hiding) through their map objects' matrices. GameCube objects no piece takes
@@ -45,7 +45,8 @@ const std::vector<rstage::GcStage>& gcStages() {
 
 // the theatre's GameCube parts the battle's scripts use (battle_stage_object.c, sac_deka.c) that the remake has no
 // piece for: still drawn. The iron frame (iron_frame, if_body, if_wire: the truss that falls over the stage once)
-// and the escape wall (escape_wall, slid in at x -175 for no-escape fights): no theatre model by name, place or
+// is the remake's own by the stage's rank (kFrameModels) and only the GameCube's while that can't be read; the
+// escape wall (escape_wall, slid in at x -175 for no-escape fights): no theatre model by name, place or
 // states (StgBGCoverA has no states; StgIlluminationA, the lighting tower, stands at x 210 and never falls; bti's
 // tables place neither). Not the stage floor (stg_b_yuka): it is the stage's whole top, which StgFloorA stands in
 // for, and kept drawn it lay in the same plane as the remake's floor and fought it for depth: the floor flashed
@@ -75,6 +76,12 @@ const TheatreDevice kTheatreDevices[] = {{"nozzle_l", "#h756b2913f3e1382b"},
                                          {"nozzle_r", "#h26582ce475ad7402"},
                                          {"spotlight", "#h93c89b30bee368e2"},
                                          {nullptr, nullptr}};
+// the frame hanging over the stage, by the stage's rank: its chains its own (the GameCube's wires left out with it).
+// At the GameCube object if_body's matrix: its fall, its shake and its fade carry over, as does hiding it (a stage
+// without one, the level-up's clean-up). $TTYD_REMAKE_STAGE_GCFRAME=1 keeps the GameCube's, for A/B
+const char* const kFrameModels[4] = {"#he627e400ddbf3dc6", "#h3a8f17da2636ddaf", "#h5ef0b1c69ea3156c",
+                                     "#h904db41cf80e26bd"};
+bool sFramePiece = false; // (the remake's frame stands for iron_frame, if_body and if_wire)
 bool theatreDevicesGc() { return envOn("TTYD_REMAKE_STAGE_GCNOZZLE"); }
 
 // ------------------------------------------------------------------------------------------- the remake side ---
@@ -163,7 +170,7 @@ struct StagePiece {
   bool hold = false;     // the clip plays once and holds its last frame (not dropped, not looped)
   bool hidden = false;   // its hide flag: not drawn (the level-up's curtain and lamps until it shows them)
   int lvSelect = -1;     // one of the level-up's three select lamps (0 HP, 1 FP, 2 BP), else -1
-  int lvScene = 0;       // ...its clip: 0 C1 (dark), 1 C1_ON_C2, 2 C2 (lit), 3 C2_OFF_C1
+  int lvScene = 0;       // ...its clip: 0 C1 (dark), 1 #h2b3b17cf5070b08d, 2 C2 (lit), 3 #he6d5ef637596fcd7
   // a set piece standing for TWO or more GameCube objects (eki stg3's gear piece: its first leaf sikake_01, its second
   // sikake_02): its Sync_<n> bones (n >= 2) and the untaken stage object each moves and hides with (stageExtras)
   std::vector<std::pair<int, int>> extra; // (bone, anchor; -1 none found)
@@ -194,7 +201,7 @@ unsigned sStageTick = 0; // game frames since the stage began (portRemake3dStage
 int sStageLvup = 0;      // the level-up's last step on this stage (portRemake3dStageLevelUp), 0 none
 
 // The level-up on the remake's stage (the battle's level-up steps, portRemake3dStageLevelUp): the back curtain
-// (record curtain_b, Mobj_StgCurtainB_btl) waits hidden; as the level-up's curtain comes down it shows and plays its
+// (record curtain_b, #h6f5768269e2e360f) waits hidden; as the level-up's curtain comes down it shows and plays its
 // close clip, and as the blocks come up its open clip, each once and held at its end; then the three select lamps
 // (#h93c89b30bee368e2, which the remake keeps 1000 below the stage until used) stand at x -11, 0, 11.5,
 // y 8, z 0 in the theatre's units and play their C1 once (their light: room_lamps.cpp). The lighting rig (record
@@ -207,7 +214,7 @@ int sStageLvup = 0;      // the level-up's last step on this stage (portRemake3d
 // REMAKE_GAP(12.4): the GameCube's level-up side curtains (its curtain fade, drawn as the theatre's side drape:
 // remake_3d_chars_theatre.inc) still close and open with it; whether the remake keeps them beside its back curtain
 // is not read. When the curtain and lamps go away again is not read either: both stay as their last clip left them
-// until the battle ends. As a block is picked the lamps play C1_ON_C2 / C2_OFF_C1 (portRemake3dStageStep).
+// until the battle ends. As a block is picked the lamps play #h2b3b17cf5070b08d / #he6d5ef637596fcd7 (portRemake3dStageStep).
 // REMAKE_GAP(12.4): what moves the rig later (the stage scripts' open / open light / move / shake clips) is in
 // script data not read: it stays on its still clip all battle.
 bool lvupStageOn() {
@@ -349,6 +356,7 @@ void stageClear() {
   sSetPieces.clear();
   sStageAnchors.clear();
   sStageKeep.clear();
+  sFramePiece = false;
   sStageModels.clear();
   sStageTick = 0;
   sStageLvup = 0;
@@ -451,6 +459,21 @@ void stageTheatre(int rank) {
   }
   if (gcDevices) {
     sStageKeep.emplace_back("nozzle");
+  }
+  static const bool gcFrame = envOn("TTYD_REMAKE_STAGE_GCFRAME");
+  if (!gcFrame) {
+    StagePiece pc;
+    pc.rec.name = "if_body";
+    pc.rec.model = rtNameOf(kFrameModels[std::clamp(rank, 0, 3)]);
+    pc.mode = kAt;
+    pc.model = stageModel(pc.rec.model, "default");
+    if (pc.model != nullptr) {
+      pc.anchor = stageAnchor("if_body");
+      sFramePiece = true;
+      RLOG("stage: the frame over the stage, rank %d: %.2f %.2f %.2f to %.2f %.2f %.2f", rank, pc.model->bbMin[0],
+           pc.model->bbMin[1], pc.model->bbMin[2], pc.model->bbMax[0], pc.model->bbMax[1], pc.model->bbMax[2]);
+      sTheatrePieces.push_back(pc);
+    }
   }
 }
 
@@ -705,7 +728,11 @@ void stageDrawPiece(const StagePiece& pc, Mtx view, int pass) {
   const Anim* play = pc.clip.empty() ? nullptr : animNamed(*pc.model, pc.clip.c_str());
   if (play != nullptr) {
     // the clip the game started (a nozzle's jet, a seat popping up): looped if it loops, else held at its end
-    float f = std::fmax(pc.clipFrame, 0.0f) * stageClipRate();
+    // (an in-between frame, 120 fps and up: the battle's step already made, the clip t of the way from the frame
+    // before; $TTYD_INTERP_SMOOTH_FIX=0: as the game frame)
+    const float ft0 = portInterpFrameT();
+    const float ft = pc.clipStep && portInterpInBetween() && ft0 > 0.0f ? ft0 : 1.0f;
+    float f = std::fmax(pc.clipFrame - 1.0f + ft, 0.0f) * stageClipRate();
     if (play->frames > 0) {
       f = play->loop && !pc.hold ? std::fmod(f, play->frames) : std::fmin(f, play->frames);
     }
@@ -807,13 +834,16 @@ void stageDraw(Mtx view) {
   // (none while the battle's maps load and the GameCube's stage stands in: no theatre yet)
   // (battleLightOn off: the stage's units only with its probes, as before the pass took battles)
   sStageAxes = battleLightOn() && bool(sTheatre);
+  if (sTheatre) {
+    sStageFrame = sStatFrame;
+  }
   if (sStageAxes || sStageGi) {
     PSMTXScale(sToRemake, 0.1f, 0.1f, 0.1f);
   }
   if (sStageGi) {
     sToRemakeOk = true;
   }
-  const char* only = std::getenv("TTYD_REMAKE_STAGE_ONLY");
+  const char* only = envGet("TTYD_REMAKE_STAGE_ONLY");
   const bool theatre = only == nullptr || std::strcmp(only, "theatre") == 0;
   const bool set = only == nullptr || std::strcmp(only, "set") == 0;
   if (set) {
@@ -907,8 +937,12 @@ int stageSkip(const char* name) {
   if (!sTheatre) {
     return 0;
   }
-  if (const char* e = std::getenv("TTYD_REMAKE_MAP_BOTH"); e != nullptr && e[0] == '1') {
-    return 0;
+  if (const char* e = envGet("TTYD_REMAKE_MAP_BOTH"); e != nullptr && e[0] == '1') {
+    return 0; // (envGet: read once. A getenv here, asked for every stage part drawn, was 30 % of a battle frame's game
+              // thread with the remake rooms: the C runtime's lock and a walk of the whole environment each time)
+  }
+  if (sFramePiece && (std::strcmp(name, "iron_frame") == 0 || std::strncmp(name, "if_", 3) == 0)) {
+    return 1;
   }
   for (const char* const* k = kStageKeep; *k != nullptr; k++) {
     if (std::strcmp(*k, name) == 0) {
@@ -957,6 +991,8 @@ void portRemake3dStageSet(const char* area, const char* sig, int rank) {
   stageTheatre(rank);
   stageSet(area, sig);
 }
+
+int portRemake3dStageShown(void) { return sInBattleStage && sTheatre ? 1 : 0; }
 
 int portRemake3dStageAnchors(void) { return int(sStageAnchors.size()); }
 
@@ -1018,7 +1054,7 @@ void portRemake3dStageStep(void) {
     }
   }
   // the select lamps' clips as a block is picked (their light does the same, room_lamps.cpp): the picked one
-  // C1_ON_C2 then C2 (lit), one left C2_OFF_C1 then C1. $TTYD_REMAKE_LVSELECT_CLIPS=0: C1 throughout
+  // #h2b3b17cf5070b08d then C2 (lit), one left #he6d5ef637596fcd7 then C1. $TTYD_REMAKE_LVSELECT_CLIPS=0: C1 throughout
   static const bool selClips = !envOff("TTYD_REMAKE_LVSELECT_CLIPS");
   int sel = -1;
   if (!selClips || sStageLvup < 2 || portLvupLampState(&sel) == 0) {
@@ -1032,9 +1068,9 @@ void portRemake3dStageStep(void) {
     const char* next = nullptr;
     int scene = pc.lvScene;
     if (on && (scene == 0 || scene == 3)) {
-      next = "C1_ON_C2", scene = 1;
+      next = "#h2b3b17cf5070b08d", scene = 1;
     } else if (!on && (scene == 1 || scene == 2)) {
-      next = "C2_OFF_C1", scene = 3;
+      next = "#he6d5ef637596fcd7", scene = 3;
     } else if (scene == 1 && over) {
       next = "C2", scene = 2;
     } else if (scene == 3 && over) {
@@ -1044,6 +1080,7 @@ void portRemake3dStageStep(void) {
       continue;
     }
     pc.lvScene = scene;
+    next = next != nullptr ? rtNameOf(next) : nullptr; // (the clips' names are keys here: port/remake_names.h)
     if (animNamed(*pc.model, next) != nullptr) {
       pc.clip = next;
       pc.clipFrame = 0;

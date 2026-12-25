@@ -31,7 +31,7 @@
  * in the game reaches the row: no caller, or every caller has a more specific row) and FX_PORTONLY (only the port's
  * own PM64 bosses and partners reach it, so nothing in the game settles it); both draw only as guesses do.
  * Placement: the GameCube effect's position; size x the room scale (9.9) x its scale argument (guess); timing: the
- * remake's frame counts are at 30 fps (guess), so a remake frame lasts two GameCube frames. */
+ * remake's frame counts are 60 a second, one for each GameCube frame. */
 
 // ---- Battle hits, damage, misses ----
 // eff_hit: 0 normal, 1 fire, 2 thunder, 3 cold
@@ -189,7 +189,7 @@ REMAKE_FX("effPokopiPchargeN64Entry", -1, FX_ANY, "", "CMN", "#h9527ebea7656c60d
 REMAKE_FX("effPokopiPchargeN64Entry", 0, FX_BATTLE, "", "EMY", "#h3feaebab701d16cd", FX_SCRIPT)
 REMAKE_FX_HIDE("effCrystalN64Entry", 3, FX_FIELD, "gor", FX_LIKELY)
 REMAKE_FX_HIDE("effCrystalN64Entry", 3, FX_FIELD, "tik", FX_LIKELY)
-REMAKE_FX("effPokopiPchargeN64Entry", 2, FX_FIELD, "gor", "NPC", "Eff_chSDR_FLD_Magic", FX_LIKELY)
+REMAKE_FX("effPokopiPchargeN64Entry", 2, FX_FIELD, "gor", "NPC", "#h65fc4bde00f2ab7c", FX_LIKELY)
 REMAKE_FX("effPokopiPchargeN64Entry", 2, FX_FIELD, "tik", "NPC", "#he05333ec60cc3471", FX_LIKELY)
 REMAKE_FX("effReleaseN64Entry", -1, FX_FIELD, "gor", "gor", "#h813c59f9eea5b41d", FX_SCRIPT)
 REMAKE_FX("effReleaseN64Entry", -1, FX_FIELD, "tik", "gor", "#h813c59f9eea5b41d", FX_SCRIPT)
@@ -306,9 +306,10 @@ REMAKE_FX("effFukidashiEntry", 4, FX_ANY, "", "CMN", "#h6f0d399867afa159", FX_PO
 REMAKE_FX("effFukidashiEntry", 4, FX_FIELD, "mri", "NPC", "#h65f214e667bbf6c1", FX_LIKELY)
 REMAKE_FX("effFukidashiEntry", 5, FX_ANY, "", "CMN", "#h6f0d399867afa159", FX_PORTONLY)
 REMAKE_FX("effFukidashiEntry", 6, FX_ANY, "", "CMN", "#h33321166762bd7f4", FX_SCRIPT)
-// eff_mario_balloon: 0 "!", 1 dots
+// eff_mario_balloon: 0 "!", 1 dots (over someone to talk to: the remake's effects have no dots; its troubled
+// scribble stood in for them, another feeling)
 REMAKE_FX("effMarioBalloonEntry", 0, FX_ANY, "", "CMN", "#h1cc6556198907b0d", FX_LIKELY)
-REMAKE_FX("effMarioBalloonEntry", 1, FX_ANY, "", "CMN", "#h6f0d399867afa159", FX_SCRIPT)
+REMAKE_FX_NONE("effMarioBalloonEntry", 1, "no counterpart")
 REMAKE_FX_NONE("effPeachFukidashiEntry", -1, "drawn as UI")
 REMAKE_FX("effPuniBalloonEntry", -1, FX_ANY, "", "NPC", "#h65f214e667bbf6c1", FX_LIKELY)
 REMAKE_FX("effSweatN64Entry", -1, FX_ANY, "", "NPC", "#h3bd9ba2514dc40ed", FX_SURE)
@@ -632,10 +633,10 @@ REMAKE_FX("effMistEntry", 4, FX_ANY, "", "NPC", "#hcbccb13864da6c7c", FX_LIKELY)
 REMAKE_FX("effMistEntry", 5, FX_ANY, "", "las", "#h889612282f0663d7", FX_UNREACH)
 REMAKE_FX("effMistEntry", 6, FX_FIELD, "las_29", "las", "#hf51d28eb1665bb1d", FX_SCRIPT)
 REMAKE_FX("effGuruguruN64Entry", -1, FX_ANY, "", "las", "#h97d46964bfc73b50", FX_LIKELY)
-REMAKE_FX("effLensflareN64Entry", -1, FX_FIELD, "las_29", "NPC", "Eff_chSDR_FLD_Magic", FX_SCRIPT)
+REMAKE_FX("effLensflareN64Entry", -1, FX_FIELD, "las_29", "NPC", "#h65fc4bde00f2ab7c", FX_SCRIPT)
 REMAKE_FX("effLensflareN64Entry", -1, FX_ANY, "", "muj", "#ha18c997269acb871", FX_UNREACH)
-REMAKE_FX("effLensflareN64Entry", -1, FX_FIELD, "tik", "NPC", "Eff_chSDR_FLD_Magic", FX_SCRIPT)
-REMAKE_FX("effLensflareN64Entry", -1, FX_FIELD, "gor", "NPC", "Eff_chSDR_FLD_Magic", FX_SCRIPT)
+REMAKE_FX("effLensflareN64Entry", -1, FX_FIELD, "tik", "NPC", "#h65fc4bde00f2ab7c", FX_SCRIPT)
+REMAKE_FX("effLensflareN64Entry", -1, FX_FIELD, "gor", "NPC", "#h65fc4bde00f2ab7c", FX_SCRIPT)
 REMAKE_FX("effSunlightN64Entry", -1, FX_FIELD, "muj", "muj", "#h05dd2f8f20991a5e", FX_LIKELY)
 REMAKE_FX("effSunlightN64Entry", -1, FX_BATTLE, "muj", "muj", "#hef24826fc90067d1", FX_LIKELY)
 REMAKE_FX("effSnowfallN64Entry", -1, FX_BATTLE, "", "bom", "#h1ee2ebb8cac91d26", FX_SURE)

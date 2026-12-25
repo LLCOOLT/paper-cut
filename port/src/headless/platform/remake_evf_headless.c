@@ -9,6 +9,9 @@ void portRemakeEvfCmd(int cmd, float a, float b, float c) {
     (void)b;
     (void)c;
 }
+int portRemakeEvfDraws(void) {
+    return 0;
+}
 int portRemakeEvfFeedbackOwns(void) {
     return 0;
 }

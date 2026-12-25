@@ -477,7 +477,8 @@ const bool sAdded = [] {
   sSwitch = portSettingsDeclare("remake_gallery", 1, 0, 1);
   portSettingsAddToggle("Enhancements", "Art gallery",
                         "With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art "
-                        "and sketches read from your own copy. A piece opens with each few Star Pieces you find.",
+                        "and sketches read from your own copy. A chapter's pieces open once it's done and all its "
+                        "Star Pieces are found.",
                         0, "remake_gallery", "art gallery remake concept art sketches trophy room star pieces");
   return true;
 }();

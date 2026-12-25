@@ -26,6 +26,22 @@ void portRemakeDeferredCharLight(int materialLightFlag) {
 void portRemakeDeferredCharEnd(void) {
 }
 
+int portRemakeDeferredRoomActive(void) {
+    return 0;
+}
+
+int portRemakeCharShadow(float (*view)[4], float (*mtx)[4], const float owner[3], float size, float sizeY,
+                         float strength, int placedByRay) {
+    (void)view;
+    (void)mtx;
+    (void)owner;
+    (void)size;
+    (void)sizeY;
+    (void)strength;
+    (void)placedByRay;
+    return 0;
+}
+
 void portRemake3dItemPicture(const struct PortTexInfo* tex) {
     (void)tex;
 }
@@ -33,4 +49,15 @@ void portRemake3dItemPicture(const struct PortTexInfo* tex) {
 void GXSetDstAlpha(GXBool enable, u8 alpha) {
     (void)enable;
     (void)alpha;
+}
+
+void portRemakeFighterDraw(int key, float mul) {
+    (void)key;
+    (void)mul;
+}
+
+void portRemakeFighterRound(int key, float x, float z) {
+    (void)key;
+    (void)x;
+    (void)z;
 }

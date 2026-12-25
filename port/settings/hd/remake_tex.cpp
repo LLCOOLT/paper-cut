@@ -260,6 +260,8 @@ bool firstRead(const std::string& path, size_t size) {
 // data is most of its bytes and holds no name, and scanning it was up to 0.8 s of the game thread for one texture
 // set at a room's load (MAR.M.bntx, 42 MB unpacked, 12-05). Everything else is scanned as before: the headers, the
 // texture infos, the string tables.
+} // namespace
+
 void namesSeen(const uint8_t* d, size_t n) {
   std::vector<std::pair<size_t, size_t>> skip;
   for (const size_t off : findBntx(d, n)) {
@@ -287,9 +289,9 @@ void namesSeen(const uint8_t* d, size_t n) {
     rtNameSeen(reinterpret_cast<const char*>(d + at), n - at);
   }
 }
-} // namespace
 
 namespace {
+
 bool readFileNow(const std::string& path, std::vector<uint8_t>& out) {
   long long end = 0;
   // ($TTYD_REMAKE_PERF=1) a read slower than 50 ms is said with its parts: the file's read, its unpacking, the names
@@ -298,6 +300,14 @@ bool readFileNow(const std::string& path, std::vector<uint8_t>& out) {
     return e != nullptr && e[0] == '1';
   }();
   const auto t0 = std::chrono::steady_clock::now();
+  // ($TTYD_REMAKE_READ_DELAY_MS=N, tests: every read N ms slower, a slow SD card or disk)
+  static const int delayMs = [] {
+    const char* e = std::getenv("TTYD_REMAKE_READ_DELAY_MS");
+    return e != nullptr ? std::max(0, std::atoi(e)) : 0;
+  }();
+  if (delayMs > 0) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+  }
   try {
     std::vector<uint8_t> raw;
     if (treePath(path)) {
@@ -364,6 +374,7 @@ struct Ahead {
   int state = 0; // 0 queued, 1 being read, 2 read, 3 taken or let go
   bool dropped = false;
   bool claimed = false;
+  bool kept = false; // (readKeep: not let go with the room's, readAheadDrop)
   bool ok = false;
   std::vector<uint8_t> bytes;
 };
@@ -429,7 +440,8 @@ bool aheadOff() {
 }
 } // namespace
 
-void readAhead(const std::string& path) {
+namespace {
+void readAheadKept(const std::string& path, bool kept) {
   if (path.empty() || aheadOff()) {
     return;
   }
@@ -440,6 +452,7 @@ void readAhead(const std::string& path) {
   }
   auto a = std::make_shared<Ahead>();
   a->path = path;
+  a->kept = kept;
   sAhead[key] = a;
   sAheadQ.push_back(a);
   if (sAheadThreads < kAheadThreads) {
@@ -448,20 +461,48 @@ void readAhead(const std::string& path) {
   }
   sAheadCv.notify_one();
 }
+} // namespace
 
-void readAheadDrop() {
+void readAhead(const std::string& path) { readAheadKept(path, false); }
+
+void readKeep(const std::string& path) { readAheadKept(path, true); }
+
+bool readAheadHas(const std::string& path) {
   std::lock_guard<std::mutex> lk(sAheadM);
-  for (auto& [key, a] : sAhead) {
+  return sAhead.count(aheadKey(path)) != 0;
+}
+
+// every file read ahead of one kind (readKeep's, or the rooms') and not taken let go; how many
+static int aheadDrop(bool kept) {
+  int n = 0;
+  std::lock_guard<std::mutex> lk(sAheadM);
+  for (auto it = sAhead.begin(); it != sAhead.end();) {
+    const std::shared_ptr<Ahead>& a = it->second;
+    if (a->kept != kept) {
+      ++it;
+      continue;
+    }
+    n++;
     a->dropped = true;
+    if (a->state == 2 && !a->claimed) {
+      sAheadBytes -= std::min(sAheadBytes, a->bytes.size());
+    }
     if (a->state == 0 || a->state == 2) {
       a->state = 3;
     }
     std::vector<uint8_t>().swap(a->bytes);
+    it = sAhead.erase(it);
   }
-  sAhead.clear();
-  sAheadQ.clear();
-  sAheadBytes = 0;
+  for (auto it = sAheadQ.begin(); it != sAheadQ.end();) {
+    it = (*it)->kept != kept ? std::next(it) : sAheadQ.erase(it);
+  }
+  return n;
 }
+
+// (readKeep's stay: a battle's effects, asked for at its start, which may change the room)
+void readAheadDrop() { aheadDrop(false); }
+
+int readKeepDrop() { return aheadDrop(true); }
 
 bool readFile(const std::string& path, std::vector<uint8_t>& out) {
   if (!aheadOff()) {

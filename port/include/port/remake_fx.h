@@ -33,6 +33,9 @@ extern "C" {
 void portRemakeFxSetNumber(void* effect, int number);
 /* the effect's position now: its remake sets follow (an effect placed off-screen, then moved: the starstone) */
 void portRemakeFxSetPos(void* effect, float x, float y, float z);
+/* how much of itself the GameCube effect shows now, 0..1 (a ship's wake shrinks to nothing when the ship stands or
+ * waits hidden): its remake sets fade with it and none draws at 0 */
+void portRemakeFxSetLevel(void* effect, float level);
 /* the effect's nth remake set (its table rows' order) stands at x, y, z for good, apart from the effect's place
  * (the stage's dry ice: one set at each side nozzle) */
 void portRemakeFxSetPlace(void* effect, int nth, float x, float y, float z);
@@ -67,6 +70,9 @@ int portRemakeFxHidden(const void* effect);
 /* 1 around an entry call whose effect stays the GameCube's (no remake sets, its own draws kept): Play as Bowser's
  * fire breath with $TTYD_REMAKE_FX_PLAYAS_BREATH=0 (fire_breath_pc.c) */
 extern int gPortRemakeFxKeepGc;
+/* 1 around an entry call whose effect takes the remake's set even where Effects isn't picked (the trophy room's
+ * Crystal Stars in a remake room: the GameCube's stone does not show over the remake's room); needs the remake models */
+extern int gPortRemakeFxForce;
 /* set before an entry call: the table row is looked up by this type instead of the entry's own (the first entry
  * only; reset to -1 by it). Play as Bowser's breath: every hammer rank's flame by his own type 7 row */
 extern int gPortRemakeFxTypeAs;
@@ -87,6 +93,8 @@ void portRemakeFxSetAim(void* effect, float dx, float dy, float dz);
 /* the GameCube effect's draws dropped with no remake set of its own: part of a look another effect's set already
  * has (the breath's companion layer under the remake flame) */
 void portRemakeFxHideGc(void* effect);
+/* the remake's effects are the ones drawn now */
+int portRemakeFxOn(void);
 
 #ifdef __cplusplus
 }
@@ -95,6 +103,7 @@ void portRemakeFxHideGc(void* effect);
 /* the number an effect shows; its position each frame (effects that move) */
 #define PORT_REMAKE_FX_NUMBER(effect, number) portRemakeFxSetNumber((effect), (number))
 #define PORT_REMAKE_FX_POS(effect, x, y, z) portRemakeFxSetPos((effect), (x), (y), (z))
+#define PORT_REMAKE_FX_LEVEL(effect, level) portRemakeFxSetLevel((effect), (level))
 #define PORT_REMAKE_FX_POSE(effect, x, y, z, yaw, alpha, showModel, inWorld)     portRemakeFxSetPose((effect), (x), (y), (z), (yaw), (alpha), (showModel), (inWorld))
 #define PORT_REMAKE_FX_PROP_ANIM(effect, anim, then, pin) portRemakeFxSetPropAnim((effect), (anim), (then), (pin))
 #define PORT_REMAKE_FX_BACKDROP(effect, camId, alpha) portRemakeFxSetBackdrop((effect), (camId), (alpha))

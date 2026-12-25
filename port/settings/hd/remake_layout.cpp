@@ -8,12 +8,15 @@
 #include "port/remake_elf.h"
 #include "port/remake_layout.h"
 #include "port/remake_music.h"
+#include "port/remake_names.h"
+#include "port/practice.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -40,6 +43,7 @@ struct PortRemakeLayout {
     int frames;
     std::vector<BoneAnim> bones;
   };
+  std::string rel; // its path as the caller gave it (keys), for the log
   std::vector<Bone> bones;
   std::map<std::string, Anim> anims;
   // material (shader parameter) animations: anim -> "material/param" -> per component its constant or curve
@@ -398,11 +402,25 @@ float evalCurve(const PortRemakeLayout::Curve& c, float f) {
   return per == 2 ? k[0] + k[1] * t : k[0] + t * (k[1] + t * (k[2] + t * k[3]));
 }
 
+// a caller's name (a key or plain) as this file has it. A key its own file didn't answer names nothing in it: said
+// once (the rows' proof that every key asked of a layout is one of its names)
+std::string layoutName(const PortRemakeLayout* l, const char* name) {
+  std::string want = rtex::uiName(name);
+  if (rtNameHasKey(want.c_str()) && rtNamesReady() != 0) {
+    static std::set<std::string> said;
+    if (said.insert(l->rel + "|" + want).second) {
+      std::printf("[remake layout] %s: no name in it answers %s\n", l->rel.c_str(), want.c_str());
+      std::fflush(stdout);
+    }
+  }
+  return want;
+}
+
 const PortRemakeLayout::Bone* findBone(const PortRemakeLayout* l, const char* name, int* index) {
   if (l == nullptr || name == nullptr) {
     return nullptr;
   }
-  const std::string want = rtex::uiName(name);
+  const std::string want = layoutName(l, name);
   for (size_t i = 0; i < l->bones.size(); i++) {
     if (l->bones[i].name == want) {
       if (index != nullptr) {
@@ -420,6 +438,31 @@ std::map<std::string, std::unique_ptr<PortRemakeLayout>>& cache() {
 }
 
 } // namespace
+
+extern "C" int portRemakeLayoutNamesPending(void) {
+  // (the status bar, the choice window, the Start menu's tabs, the battle menu, the world map and the place banners
+  // kept the game's look for the whole session when first drawn before the names: the first launch after an update,
+  // whose names cache is from the older build, D1's class for the 2D layouts)
+  static bool asked = false;
+  if (rtNamesReady() != 0) {
+    return 0;
+  }
+  if (rtNamesBusy() != 0) {
+    return 1;
+  }
+  if (!asked) {
+    asked = true;
+    const char* user = portPracticeUserDir();
+    if (rtNamesLoad(user) != 0) {
+      return 0;
+    }
+    rtNamesBuildAsync(user);
+    std::printf("[remake layout] the remake's names asked for: layouts read again once they are known\n");
+    std::fflush(stdout);
+    return rtNamesReady() == 0 && rtNamesBusy() != 0 ? 1 : 0;
+  }
+  return 0; // (asked, and the scan ended without them)
+}
 
 extern "C" const PortRemakeLayout* portRemakeLayout(const char* rel) {
   if (rel == nullptr || rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) {
@@ -447,7 +490,11 @@ extern "C" const PortRemakeLayout* portRemakeLayout(const char* rel) {
   }
   const bool zst = raw.size() >= 4 && raw[0] == 0x28 && raw[1] == 0xB5 && raw[2] == 0x2F && raw[3] == 0xFD;
   if (zst ? rtex::unzstd(raw.data(), raw.size(), data) : (data = std::move(raw), !data.empty())) {
+    // (its bones', materials' and animations' names answer the callers' keys: ui/demo's are in no file the scan
+    // before play reads, so without this the file select's prompt and the title's fades were asked for in vain)
+    rtex::namesSeen(data.data(), data.size());
     l = std::make_unique<PortRemakeLayout>();
+    l->rel = rel;
     if (!parse(data, *l)) {
       l.reset();
     }
@@ -506,7 +553,7 @@ extern "C" int portRemakeLayoutAnim(const PortRemakeLayout* l, const char* anim,
   if (findBone(l, bone, &bi) == nullptr || anim == nullptr || value < 0 || value > 9) {
     return 0;
   }
-  auto it = l->anims.find(rtex::uiName(anim));
+  auto it = l->anims.find(layoutName(l, anim));
   if (it == l->anims.end()) {
     return 0;
   }
@@ -530,7 +577,7 @@ extern "C" int portRemakeLayoutAnimFrames(const PortRemakeLayout* l, const char*
   if (l == nullptr || anim == nullptr) {
     return -1;
   }
-  auto it = l->anims.find(rtex::uiName(anim));
+  auto it = l->anims.find(layoutName(l, anim));
   return it == l->anims.end() ? -1 : it->second.frames;
 }
 
@@ -539,11 +586,11 @@ extern "C" int portRemakeLayoutParam(const PortRemakeLayout* l, const char* mate
   if (l == nullptr || material == nullptr || param == nullptr) {
     return 0;
   }
-  auto m = l->params.find(rtex::uiName(material));
+  auto m = l->params.find(layoutName(l, material));
   if (m == l->params.end()) {
     return 0;
   }
-  auto p = m->second.find(rtex::uiName(param));
+  auto p = m->second.find(layoutName(l, param));
   if (p == m->second.end()) {
     return 0;
   }
@@ -559,11 +606,11 @@ extern "C" int portRemakeLayoutMatAnim(const PortRemakeLayout* l, const char* an
   if (l == nullptr || anim == nullptr || material == nullptr || param == nullptr || component < 0 || component > 3) {
     return 0;
   }
-  auto a = l->matAnims.find(rtex::uiName(anim));
+  auto a = l->matAnims.find(layoutName(l, anim));
   if (a == l->matAnims.end()) {
     return 0;
   }
-  auto p = a->second.params.find(rtex::uiName(material) + "/" + rtex::uiName(param));
+  auto p = a->second.params.find(layoutName(l, material) + "/" + layoutName(l, param));
   if (p == a->second.params.end() || !p->second.has[component]) {
     return 0;
   }
@@ -581,6 +628,6 @@ extern "C" int portRemakeLayoutMatAnimFrames(const PortRemakeLayout* l, const ch
   if (l == nullptr || anim == nullptr) {
     return -1;
   }
-  auto a = l->matAnims.find(rtex::uiName(anim));
+  auto a = l->matAnims.find(layoutName(l, anim));
   return a == l->matAnims.end() ? -1 : a->second.frames;
 }

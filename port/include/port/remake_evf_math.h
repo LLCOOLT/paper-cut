@@ -5,7 +5,7 @@
 // tests/port/remake_evf_test.inc checks them against the worked numbers of the remake's notes. The filters, in the
 // remake's draw order: EventFilter (fills over masks, at 0x80 / 0x8e / 0x8f / 0xd1 by its pass mode), then after
 // the tone map the distortion, the radial blur and the feedback blur (0xb0, in that order), the monitor filter
-// (0xe9, or 0x8e in its HDR mode), and OverWriteColor (0x20, its after-reflection twin at 0x5f) in the G-buffer.
+// (0xe9, or 0x8e in its HDR mode), and #h345531b0f837a4a5 (0x20, its after-reflection twin at 0x5f) in the G-buffer.
 // Time: the remake's logic runs at 30 Hz, one calc = 2 units of 1/60 s (33.3 ms); a "frame" in its scripts is one
 // such unit (M_MSEC_TO_FRAME 0.06).
 #include <algorithm>
@@ -79,7 +79,7 @@ struct DarkFrame {
 constexpr int kDarkFrames = 256;
 
 struct EventFilter {
-  bool shown = false; // (hidden by script until a BeginFilter native)
+  bool shown = false; // (hidden by script until a #h189b781d635e0418 native)
   Layer layer[2];
   int maskMode = 0, passMode = 0, drawStage = 0;
   bool noDepthTestWhenMask = false;
@@ -88,11 +88,11 @@ struct EventFilter {
   float darkColor[3] = {0, 0, 0};
   float darkAlpha = 1;
   int darkCount = -1;
-  bool dofHidden = false; // (BeginFilter: HIDE_BY_LAYER on the room's DOF until EndFilter)
-  bool masks = false;     // (any model marked #h3da657f26aac11ce; EndFilter clears every one)
+  bool dofHidden = false; // (#h189b781d635e0418: HIDE_BY_LAYER on the room's DOF until #he4a1004bff72ad24)
+  bool masks = false;     // (any model marked #h3da657f26aac11ce; #he4a1004bff72ad24 clears every one)
 };
 
-// onEvent(1) and the BeginFilter natives (show: the natives; the reset hides)
+// onEvent(1) and the #h189b781d635e0418 natives (show: the natives; the reset hides)
 inline void filterReset(EventFilter& f, bool show) {
   for (Layer& l : f.layer) {
     l = Layer{};
@@ -108,12 +108,12 @@ inline void filterReset(EventFilter& f, bool show) {
   f.noDepthTestWhenMask = false;
   f.shown = show;
 }
-// BeginFilter / BeginFilter_NoPushEffect / BeginFilterKeepEffectScene (the effect push isn't drawn: no difference)
+// #h189b781d635e0418 / BeginFilter_NoPushEffect / BeginFilterKeepEffectScene (the effect push isn't drawn: no difference)
 inline void beginFilter(EventFilter& f) {
   filterReset(f, true);
   f.dofHidden = true;
 }
-// EndFilter: hides by script, ends every mask, the DOF back; passMode NOT reset (a mode-1 filter keeps its 0x80 draw)
+// #he4a1004bff72ad24: hides by script, ends every mask, the DOF back; passMode NOT reset (a mode-1 filter keeps its 0x80 draw)
 inline void endFilter(EventFilter& f) {
   f.shown = false;
   f.masks = false;
@@ -260,7 +260,7 @@ inline LayerParams layerParams(const Layer& l) {
 
 // filter/brightness with the multiply blend: frame x 2^b
 inline V3 brightnessPixel(V3 frame, float k) { return frame * k; }
-// filter/event_color with preset 1 on the lit targets, as the remake writes them (E the exposure 2^bias: the fill is
+// filter/#h4c898502f9a13b77 with preset 1 on the lit targets, as the remake writes them (E the exposure 2^bias: the fill is
 // divided by it, the tone map's x E brings back the authored colour). t1's blue is the bloom mask
 struct ColorOut {
   V3 t0, t1;
@@ -284,7 +284,7 @@ inline V3 grayscalePixel(V3 x, float w) {
   const float L = y >= 0.04045f ? std::pow((y + 0.055f) / 1.055f, 2.4f) : y / 12.92f;
   return mix(x, v3(L), w);
 }
-// filter/darkness_frame: 0 inside any sphere (world point P), else 1
+// filter/#hc7f48501cb307b54: 0 inside any sphere (world point P), else 1
 inline float darkVis(V3 P, const DarkFrame* fr, int n) {
   float vis = 1.0f;
   for (int k = 0; k < n; k++) {
@@ -296,9 +296,9 @@ inline float darkVis(V3 P, const DarkFrame* fr, int n) {
   return vis;
 }
 // the scripts' ramps
-// gor_01 starstone_white_end: t += the step each calc, capped at 60; alpha LINEAR 1 -> 0 over 60 units
+// gor_01 #h3e7f8a6ce44cef3e: t += the step each calc, capped at 60; alpha LINEAR 1 -> 0 over 60 units
 inline float starWhiteAlpha(float tUnits) { return intplLinear(1.0f, 0.0f, std::min(tUnits, 60.0f), 60.0f); }
-// gon_10 bgScroll: k from the camera eye's y; FilterBrightness(GON_10_BG_BRIGHTNESS x k)
+// gon_10 bgScroll: k from the camera eye's y; #hf48c4d8828fd870c(#h2c33750cbea86485 x k)
 inline float gon10K(float eyeY) { return sat((eyeY - 27.56f) / 89.94f); }
 constexpr float kGon10Brightness = -5.5f;
 
@@ -332,12 +332,12 @@ inline V3 radialBlur(V2 uv, V2 c, float R, int N, F fetch) {
 }
 // preset 1: frame <- A blur + (1 - A) frame
 inline V3 radialComposite(V3 blur, V3 frame, float A) { return blur * A + frame * (1.0f - A); }
-// helper::global_evt::EventBattleRadialBlur's ramp: radius x Decel(t, 1300) set before each next_frame
+// helper::#h7708b68ac4f35368::#hc5c055889b650db7's ramp: radius x Decel(t, 1300) set before each next_frame
 constexpr float kBattleBlurMs = 1300.0f;
 constexpr float kBattleBlurRadius = 0.7f;
 constexpr float kBattleBlurWaitMs = 900.0f; // (the wrapper returns 900 ms into the ramp)
 inline float battleBlurRadius(float tMs, float radius = kBattleBlurRadius) { return radius * decel(tMs, kBattleBlurMs); }
-// usu_00 / muj_01 sekai_yami_evt_radial_blur_once(333.3, LINEAR, 0.5): radius 0.5 x (1 - f / 20) on unit f
+// usu_00 / muj_01 #ha00490fce77dbf37(333.3, LINEAR, 0.5): radius 0.5 x (1 - f / 20) on unit f
 constexpr float kPulseMs = 333.3f;
 constexpr float kPulseRadius = 0.5f;
 inline float pulseRadius(float tMs) { return tMs >= kPulseMs ? 0.0f : intplLinear(kPulseRadius, 0.0f, tMs, kPulseMs); }
@@ -351,7 +351,7 @@ struct Feedback {
   float elapsed = 0;
   bool active = false, captured = false, starting = false;
 };
-// envBlurOn(msec) (mode 0) / envBlurOnceOn(msec) (mode 1): the first call
+// envBlurOn(msec) (mode 0) / #h11ced411744b4595(msec) (mode 1): the first call
 inline void feedbackOn(Feedback& f, int msec, int mode) {
   f.msec = msec;
   f.mode = mode;
@@ -622,7 +622,7 @@ inline V3 monitorPixel(V2 uv, float T, const MonitorConsts& k, F fetch, V3 hist,
 }
 
 // =====================================================================================================================
-// 6. OverWriteColor (0x20) and AR_OverWriteColor (0x5f)
+// 6. #h345531b0f837a4a5 (0x20) and AR_OverWriteColor (0x5f)
 // =====================================================================================================================
 // the colour fill (blend type 0) over the G-buffer with CoreBlend: t0 rgb and alpha, t1's blue (emission)
 struct OwcFillOut {
@@ -636,7 +636,7 @@ inline OwcFillOut owcFill(V3 t0, float t0a, float t1b, V3 albedo, float alpha, f
   o.t1b = mix(t1b, 0.1f * emission, emissionAlpha);
   return o;
 }
-// chr::SetAlbedoAndEmission: emission < 0 keeps the stored one and sets emissionAlpha 0
+// chr::#he1cb3718e50ed538: emission < 0 keeps the stored one and sets emissionAlpha 0
 struct OwcComponent {
   bool enable = false, toTargetNode = false;
   int blendType = 0;
@@ -701,7 +701,7 @@ inline float owcWaveAlpha(const OwcWave& w, V3 P, float T, float decalMask = -1)
 }
 // ExBlend on t0: rgb only (the baked occlusion in t0.a kept)
 inline V3 owcWaveBlend(V3 t0, V3 tex, float a) { return mix(t0, tex, a); }
-// an owc_mask decal's LDR alpha: 1 - a (1 - L), L the decal texel's luma
+// an #h104591f9ac089529 decal's LDR alpha: 1 - a (1 - L), L the decal texel's luma
 inline float owcDecalMask(float a, V3 texel) {
   const float L = 0.298912f * texel.x + 0.586611f * texel.y + 0.114478f * texel.z;
   return 1.0f - a * (1.0f - L);

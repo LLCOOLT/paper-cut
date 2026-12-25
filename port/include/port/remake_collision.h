@@ -25,6 +25,11 @@ HitEntry* portRemakeColLink(MapWork* wp, HitEntry* prev);
 int portRemakeColOwns(const HitEntry* hit);
 /* 1 while the hybrid collision is in use for the current room (logs, tests) */
 int portRemakeColActive(void);
+/* a GameCube room with a pipe mouth of the remake's and no floor before it (remake_sidepipes_pc.c): the linked file's
+ * own floor at that height, before the mouth, added while the remake's room is drawn; its triangles (0: none, or the
+ * hybrid has the room). data, size, fit: portRemake3dRoomCollision's; mouth: its middle, y the floor's */
+int portRemakeColLedge(const char* map, const unsigned char* data, size_t size, const float fit[5],
+                       const float mouth[3]);
 
 /* port/settings/hd/remake_3d.cpp (Aurora; 0 on headless): the room just set's GameCube map, its place (scale, tx,
  * ty, tz, rotY) and the remake's .csb read whole (malloc'd); bit 1: the row hides bones */

@@ -3,9 +3,9 @@
 // Per the remake: after the light pass, the reflections and the post-lighting decals, every element whose material
 // user data names the aniso coating program is drawn again over the lit frame, opaque, depth Equal against its own
 // surface, nearest first, and its pixels take a specular-only anisotropic shade (no diffuse, AO, fog or exposure
-// term of its own): the sun's aniso GGX lobe x DirectSpecularIntensity, the metal IBL cube along the bent normal's
+// term of its own): the sun's aniso GGX lobe x #h293d4d1ef8f777da, the metal IBL cube along the bent normal's
 // dominant direction, an isotropic twin of both mixed in by the data map's w, a fake view that tilts near head-on views
-// toward grazing, the streaks' spin over time (ChangeIntensity) and the sweep highlight (param_0f, 0 in every shipped
+// toward grazing, the streaks' spin over time (#h318e6e1c17a8c1c2) and the sweep highlight (param_0f, 0 in every shipped
 // material). The rainbow comes from the coated material's own albedo; the rainbow LUT the pass binds is never read,
 // so it isn't here. The formulas are port/include/port/remake_coat_math.h's, mirrored line for line below.
 //
@@ -22,7 +22,7 @@
 //   the GameCube's own models and their slit, roll and party-change looks the GameCube's own animations, and no
 //   surface of ours samples a front reflection image (the reflections trace the scene itself). The lit image's
 //   formula, its fast sRGB encode and the cores' mapping are in remake_coat_math.h for when one does;
-// - the soap-film bubbles (the remake's AuroraFilm pass, bubble_blower materials, on in two rooms only): their
+// - the soap-film bubbles (the remake's AuroraFilm pass, #hbc44dc4a2f00badb materials, on in two rooms only): their
 //   billboard, wobble, aurora uv, colour noise and combine are in remake_coat_math.h; the bubble keeps its aurora
 //   sheet draw meanwhile.
 #include "port/bg_write.h" // (portLogFlushSoon: the log macros)
@@ -188,8 +188,8 @@ Params readMaterial(const uint8_t* data, size_t size, uint64_t o, const char* co
 }
 
 // ------------------------------------------------------------------------------------------ the records ---
-// a record (three vec4s): (StartAngle, EndAngle, DirectSpecularIntensity, FakeViewIntensity); (LoopTime,
-// ChangeIntensity, HighLightTime, param_0f); (a tangent map, the edge area, 0, the time in seconds)
+// a record (three vec4s): (#h79e68df347d35396, #hdb0f7626dc15f449, #h293d4d1ef8f777da, #hcc66e1bd30e1b692); (#he7e0efc4d5897dc2,
+// #h318e6e1c17a8c1c2, #h31158f1c1724b296, param_0f); (a tangent map, the edge area, 0, the time in seconds)
 uint32_t add(Part& p, uint32_t draw, float viewZ, const Params& c, bool hasTangentMap) {
   if (!c.on || p.draws.size() >= 4096) {
     return 0;
@@ -457,7 +457,7 @@ fn fs_coat(in: CVOut) -> @location(0) vec4f {
   var b = cross(n, t);
   let time = cr.r2.w;
   if (cr.r1.y > 0.0) {
-    let ph = time * cr.r1.y; // (the streaks' spin: Env6.w x ChangeIntensity radians)
+    let ph = time * cr.r1.y; // (the streaks' spin: Env6.w x #h318e6e1c17a8c1c2 radians)
     t = co_rot(t, n, ph);
     b = co_rot(b, n, ph);
   }
@@ -477,7 +477,7 @@ fn fs_coat(in: CVOut) -> @location(0) vec4f {
   let at = max(al * (1.0 + s), 0.002);
   let ab = max(al * (1.0 - s), 0.002);
   // the row's specular fields: e48 the tint, e68 the desaturation, e72 the tint by albedo, e28
-  let r3 = lu.rows[min(u32(it.misc.y + 0.5), 63u) * 4u + 3u];
+  let r3 = lu.rows[min(u32(it.misc.y + 0.5), 127u) * 4u + 3u];
   let e48 = r3.x;
   let e68 = r3.y;
   let e72 = r3.z;
@@ -739,7 +739,7 @@ void pass(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEncoder
 // each tapped fragment's terms recomputed from its tapped inputs and the shader's own upstream terms (so a term's
 // difference is its own), with remake_coat_math.h; the cube's texels are inputs (the CPU can't sample it), its
 // lookup direction is checked. The split sum's (A, B) is the light pass's analytic fit on both sides (no table of the
-// remake's PreDFG is kept)
+// remake's #hca862fc9f44791e5 is kept)
 void checkTap(const float* rec, const CheckLu& L) {
   using namespace rcoatm;
   struct Term {
@@ -790,7 +790,7 @@ void checkTap(const float* rec, const CheckLu& L) {
     const float* r0 = v4(6);
     const float* r1 = v4(7);
     const float* r2 = v4(8);
-    const float* e = L.row3[std::clamp(int(tm[2] + 0.5f), 0, 63)];
+    const float* e = L.row3[std::clamp(int(tm[2] + 0.5f), 0, 127)];
     const float e48 = e[0], e68 = e[1], e72 = e[2], e28 = e[3];
     // the inputs: n, V, t0, the albedo (the edge area's colour on its flagged vertices), the data map
     const V3 n = norm(V(v4(0)));
@@ -864,7 +864,7 @@ void checkTap(const float* rec, const CheckLu& L) {
     std::printf("[rmdeferred] check: coat %-14s %3d values, worst %.3g, %s\n", t.name, t.n, t.worst,
                 t.bad == 0 ? "PASS" : "FAIL");
   }
-  std::printf("[rmdeferred] check: coat %d pixels (%u fragments on the lattice; dfg: the analytic fit, no PreDFG "
+  std::printf("[rmdeferred] check: coat %d pixels (%u fragments on the lattice; dfg: the analytic fit, no #hca862fc9f44791e5 "
               "table), %s\n",
               pixels, claimed,
               bad == 0 && pixels > 0 ? "PASS (the shader is the spec's math)" : pixels == 0 ? "none drawn" : "FAIL");

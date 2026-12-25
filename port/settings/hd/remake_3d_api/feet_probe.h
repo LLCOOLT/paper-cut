@@ -16,6 +16,10 @@ typedef struct PortFeetFloor {
     int seeThrough;   /* 1: the surface is see-through (water, glass): confirm by a still that it reads as floor */
 } PortFeetFloor;
 int portRemake3dFeetFloor(float x, float y, float z, float range, float band, PortFeetFloor* out);
+/* many probes in one frame (the stairs report: thousands of cells): 1 takes the floor faces of what is drawn now once,
+ * binned by x/z, and every portRemake3dFeetFloor until 0 reads those (the same answers, without walking every
+ * triangle of the room and its objects per probe); 0 drops them. The number of floor faces taken (0 when off). */
+int portRemake3dFeetFloorBatch(int on);
 /* 1 once a remake room is placed (its transform known): 0 means no remake room here, nothing to compare */
 int portRemake3dFeetRoomReady(void);
 /* how far a character with its feet at (x, y, z) is drawn up or down onto the visible stair tread (remake_autofit.inc:

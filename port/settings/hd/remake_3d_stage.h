@@ -10,6 +10,9 @@ extern "C" {
  * objects in the stage's order) and Mario's rank (0-3: the theatre bti_01..04); sig NULL: the battle ended (the
  * field's room again) */
 void portRemake3dStageSet(const char* area, const char* sig, int rank);
+/* 1 while a battle is on and the remake's theatre is what is drawn (linked, Remake maps on, its file loaded); 0 on the
+ * GameCube's stage and out of battles */
+int portRemake3dStageShown(void);
 /* the GameCube stage objects the remake's pieces move with: how many, each one's name */
 int portRemake3dStageAnchors(void);
 const char* portRemake3dStageAnchorName(int i);

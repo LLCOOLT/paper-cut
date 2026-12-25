@@ -429,6 +429,14 @@ int rtNamePrefixIs(const char* name, const char* key, size_t n) {
     return keyAt(asKey, &k) && strlen(name) >= n && rtNameHash(name, n) == k;
 }
 
+/* A whole remake folder answers about nine keys of ten. Far fewer: files were missing when the names were made (a copy
+ * without some of its folders, or a phone's folder read in part). Such a cache is good only while the folder has as many
+ * files as then (its "#files" line), an empty one never: taken as it was, it left the remake's menus, characters and rooms off for good, also
+ * with the folder whole again, its stamp (the keys, the release) being current */
+static int tooFew(void) {
+    return __atomic_load_n(&sFound, __ATOMIC_ACQUIRE) * 4 < NKEYS * 3;
+}
+
 int rtNamesReady(void) {
     return __atomic_load_n(&sReady, __ATOMIC_ACQUIRE);
 }
@@ -456,24 +464,44 @@ static void pathOf(const char* userDir, char* out, size_t size) {
     snprintf(out, size, "%s/remake_names.tsv", userDir != NULL && userDir[0] != '\0' ? userDir : ".");
 }
 
+static int sCacheFiles;         /* the files the folder had when the cache read was made (0: not kept) */
+static char sCacheFolder[1024]; /* the folder it was made from ("": not kept, a build before 0.7.1) */
+static int sCacheNames;         /* the names in it, also of one whose stamp isn't this build's */
+static int sCacheKeys;          /* the keys its build had (0: no cache) */
+static char sMadeFor[1024];     /* the folder this run's names are from */
+
 /* (lock held) */
 static int readCache(const char* path) {
-    char want[96], line[400];
+    char want[96], line[1100];
     FILE* f = fopen(path, "rb");
     int ok = 0;
     if (f == NULL) {
         return 0;
     }
     stampOf(want, sizeof(want));
+    sCacheFiles = sCacheNames = sCacheKeys = 0;
+    sCacheFolder[0] = '\0';
     if (fgets(line, sizeof(line), f) != NULL && strncmp(line, "#stamp\t", 7) == 0) {
         line[strcspn(line, "\r\n")] = '\0';
+        const char* k = strstr(line + 7, " k");
         ok = strcmp(line + 7, want) == 0;
+        sCacheKeys = k != NULL ? atoi(k + 2) : 0;
     }
-    while (ok && fgets(line, sizeof(line), f) != NULL) {
+    while (fgets(line, sizeof(line), f) != NULL) {
         char* tab = strchr(line, '\t');
         uint64_t k;
         char key[20];
+        if (strncmp(line, "#files\t", 7) == 0) {
+            sCacheFiles = atoi(line + 7);
+        } else if (strncmp(line, "#folder\t", 8) == 0) {
+            snprintf(sCacheFolder, sizeof(sCacheFolder), "%s", line + 8);
+            sCacheFolder[strcspn(sCacheFolder, "\r\n")] = '\0';
+        }
         if (tab == NULL || tab - line != 16) {
+            continue;
+        }
+        sCacheNames++;
+        if (!ok) {
             continue;
         }
         key[0] = '#';
@@ -492,7 +520,7 @@ static int readCache(const char* path) {
     return ok;
 }
 
-static void writeCache(const char* path) {
+static void writeCache(const char* path, int listed) {
     char stamp[96], tmp[1100];
     FILE* f;
     unsigned i;
@@ -502,7 +530,7 @@ static void writeCache(const char* path) {
         return;
     }
     stampOf(stamp, sizeof(stamp));
-    fprintf(f, "#stamp\t%s\n", stamp);
+    fprintf(f, "#stamp\t%s\n#files\t%d\n#folder\t%s\n", stamp, listed, sMadeFor);
     for (i = 0; sSlots != NULL && i <= sMask; i++) {
         if (sSlots[i].name != NULL) {
             fprintf(f, "%016llx\t%s\n", (unsigned long long)sSlots[i].key, sSlots[i].name);
@@ -516,6 +544,24 @@ static void writeCache(const char* path) {
     rename(tmp, path);
 }
 
+/* the player's files the names are read from (paths inside the remake's RomFS) */
+#include "remake_names_scan.inc"
+
+/* what other readers made while the names were missing, its own stamps saying nothing of that: made again with them */
+static void dropMadeWithout(const char* userDir) {
+    static const char* const kMade[] = {"remake_bridge.tsv",       "remake_bridge_parts.tsv", "remake_models.tsv",
+                                        "remake_battle_pose.tsv",  "remake_script_rooms.tsv", "remake_subswitch.tsv",
+                                        "remake_sound_tables.txt"};
+    char path[1200];
+    size_t i;
+    for (i = 0; i < sizeof(kMade) / sizeof(kMade[0]); i++) {
+        snprintf(path, sizeof(path), "%s/%s", userDir != NULL && userDir[0] != '\0' ? userDir : ".", kMade[i]);
+        if (remove(path) == 0) {
+            printf("[rmnames] %s was made without the names: made again\n", kMade[i]);
+        }
+    }
+}
+
 int rtNamesLoad(const char* userDir) {
     char path[1100];
     int ok;
@@ -527,14 +573,33 @@ int rtNamesLoad(const char* userDir) {
     slotsInit();
     ok = readCache(path);
     lockGive();
+    if (ok && sCacheFolder[0] != '\0' && !portRemakeSameFolder(sCacheFolder, portRemakeMusicFolder())) {
+        printf("[rmnames] another folder is linked than the names kept are from: made again\n");
+        ok = 0;
+    } else if (ok && tooFew() && (sCacheNames == 0 || sCacheFiles <= 0 || rnCountAll() != sCacheFiles)) {
+        printf("[rmnames] the names kept answer %d of %d keys: made while files were missing, made again\n", sFound, NKEYS);
+        ok = 0;
+    }
+    if (!ok && sCacheKeys > 0 && sCacheNames * 4 < sCacheKeys * 3) {
+        dropMadeWithout(userDir);
+        remove(path); /* (once: the names made next are written with what they are from) */
+    }
+    fflush(stdout);
     if (ok) {
+        snprintf(sMadeFor, sizeof(sMadeFor), "%s", portRemakeMusicFolder());
+        /* (said at each start: a report that only had the pictures' lines didn't tell a kept short list) */
+        printf("[rmnames] %d of %d keys answered by the names kept (made from %d files)\n", sFound, NKEYS, sCacheFiles);
+        fflush(stdout);
+        rtMark("remake names: %d of %d, kept from before (%d files)", sFound, NKEYS, sCacheFiles);
         __atomic_store_n(&sReady, 1, __ATOMIC_RELEASE);
     }
     return ok;
 }
 
-/* the player's files the names are read from (paths inside the remake's RomFS) */
-#include "remake_names_scan.inc"
+static int sUnread;   /* the files the last scan couldn't read */
+int rtNamesUnread(void) {
+    return __atomic_load_n(&sUnread, __ATOMIC_ACQUIRE);
+}
 
 static int sBuilding; /* a thread is making the names (one scan at a time; the others wait for it) */
 
@@ -551,7 +616,7 @@ static void napMs(int ms) {
 
 static int buildNow(const char* userDir) {
     char path[1100];
-    int files = 0, held;
+    int files = 0, listed = 0, failed = 0, held;
     {
         /* tests: $TTYD_REMAKE_NAMES_DELAY=<ms> holds the scan back, as a slow device's first launch after an update
          * does, so the game draws its first models before any name is known (rmchars_names_rebuild) */
@@ -563,22 +628,29 @@ static int buildNow(const char* userDir) {
     /* (the bridge's thread reads the shared folder, which the game thread points at other folders around its own
        reads: the scan reads the linked folder whatever it points at meanwhile) */
     held = rtRemakeHoldLinkedRoot(1);
-    if (rtRemakeVersion() != RT_REMAKE_SUPPORTED) {
+    if (rtRemakeVersion() == RT_REMAKE_UNSUPPORTED ||
+        (rtRemakeVersion() == RT_REMAKE_NONE && rtRemakeRootDir()[0] == '\0' && portRemakeMusicFolder()[0] == '\0')) {
         if (held) {
             rtRemakeHoldLinkedRoot(0);
         }
         return 0;
     }
     pathOf(userDir, path, sizeof(path));
-    files = rnScanAll();
+    snprintf(sMadeFor, sizeof(sMadeFor), "%s", portRemakeMusicFolder());
+    files = rnScanAll(&listed, &failed);
+    __atomic_store_n(&sUnread, failed, __ATOMIC_RELEASE);
     if (held) {
         rtRemakeHoldLinkedRoot(0);
     }
     lockTake();
-    writeCache(path);
+    if (listed > 0 && files > 0 && sFound > 0) { /* (nothing is no result: for this run only, asked again at the next) */
+        writeCache(path, failed == 0 ? listed : 0); /* (0: with files unread, few names are never taken again) */
+    }
     lockGive();
-    printf("[rmnames] %d of %d keys answered by your remake files (%d files read)\n", sFound, NKEYS, files);
+    printf("[rmnames] %d of %d keys answered by your remake files (%d files read, %d of %d couldn't be)\n", sFound, NKEYS,
+           files, failed, listed);
     fflush(stdout);
+    rtMark("remake names: %d of %d, looked up now (%d files, %d read, %d unread)", sFound, NKEYS, listed, files, failed);
     __atomic_store_n(&sReady, 1, __ATOMIC_RELEASE);
     return 1;
 }
@@ -619,6 +691,14 @@ static void* asyncMain(void* arg) {
     return NULL;
 }
 #endif
+
+void rtNamesFolderChanged(void) {
+    if (rtNamesReady() && !__atomic_load_n(&sBuilding, __ATOMIC_ACQUIRE) && portRemakeMusicFolder()[0] != '\0' &&
+        (tooFew() || !portRemakeSameFolder(sMadeFor, portRemakeMusicFolder()))) {
+        __atomic_store_n(&sAsyncStarted, 0, __ATOMIC_RELEASE);
+        __atomic_store_n(&sReady, 0, __ATOMIC_RELEASE);
+    }
+}
 
 int rtNamesBusy(void) {
     return __atomic_load_n(&sAsyncStarted, __ATOMIC_ACQUIRE) || __atomic_load_n(&sBuilding, __ATOMIC_ACQUIRE);

@@ -46,8 +46,9 @@ struct PortRemakeStates {
     int recordsKept = 0, recordsSkipped = 0, nodesKept = 0, nodesSkipped = 0;
 };
 
-/* builds the tables from what the script reader holds; call with the script lock held (the prep hook does) */
-PortRemakeStates portRemakeStatesBuild();
+/* builds the tables from what the script reader holds; call with the script lock held (the prep hook does). rest: called between
+ * two rooms (portRemakeScriptYield off the game's thread), or nullptr */
+PortRemakeStates portRemakeStatesBuild(void (*rest)() = nullptr);
 /* the tables made on the prep thread (nullptr until then, or without remake files); starts the prep (cheap) */
 std::shared_ptr<const PortRemakeStates> portRemakeStatesGet();
 /* one row as the old remake_3d_*.inc line (offline compare) */

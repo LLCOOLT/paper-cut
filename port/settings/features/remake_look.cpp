@@ -20,6 +20,7 @@
 #include "port/mods.h"
 #include "port/remake_music.h"
 #include "port/settings.h"
+#include "settings_new071.h"
 #include "port/soft_crash.h"
 
 #include <SDL3/SDL.h>
@@ -100,13 +101,15 @@ Piece kMenuPieces[] = {
     {"remake_m_places", "Place names", "The remake's names for places it renamed.", "remake place names banners"},
 };
 // Remake rooms' Custom switches (Lighting is a choice of its own, below)
-enum { kRMaps, kRObjects, kRShadows, kRCameras, kRoomPieceCount };
+enum { kRMaps, kRObjects, kRShadows, kRCameras, kRFighters, kRoomPieceCount };
 Piece kRoomPieces[] = {
     {"remake_r_maps", "Maps", "The remake's rooms and battle stages.", "remake maps rooms stages"},
     {"remake_r_objects", "Objects", "Blocks, switches, pipes and chests as the remake's.",
      "remake objects blocks pipes switches chests"},
     {"remake_r_shadows", "Shadows", "The sun's shadows in the remake's rooms.", "remake shadows sun"},
     {"remake_r_cameras", "Cameras", "The remake's cameras in its rooms and scenes.", "remake cameras"},
+    {"remake_r_fighters", "Battle shadows", "Fighters cast shadows in their own shape on the remake's stages. Off unless picked here.",
+     "remake shadows battle fighters stage paper", nullptr, true},
 };
 constexpr int kCharPieceCount = int(sizeof(kCharPieces) / sizeof(kCharPieces[0]));
 
@@ -444,7 +447,7 @@ void holdParts(bool again) {
   }
   bool r[kRoomPieceCount];
   for (int i = 0; i < kRoomPieceCount; i++) {
-    r[i] = rooms != kOff && (rooms != kCustom || on(kRoomPieces[i]));
+    r[i] = rooms != kOff && (rooms != kCustom ? !kRoomPieces[i].customOnly : on(kRoomPieces[i]));
   }
   // the lighting: Custom's choice, else by level (lighter: its light settings, no sun cascades; lighting off: the
   // room's base light). The shadows: 2 all, 1 the paper characters' only (lighter), 0 none
@@ -454,6 +457,7 @@ void holdParts(bool again) {
   parts[PORT_RM_OBJECTS] = r[kRObjects];
   parts[PORT_RM_SHADOWS] = !r[kRShadows] || light == 2 ? 0 : rooms == kCustom || light == 0 ? 2 : 1;
   parts[PORT_RM_CAMERAS] = r[kRCameras];
+  parts[PORT_RM_FIGHTERS] = r[kRFighters] && r[kRMaps];
   // the tests' $TTYD_REMAKE_MODELS=1 / $TTYD_REMAKE_MAPS=1 (remake_3d.cpp modelsChosen, mapsChosen): the remake drawn
   // without the rows, every part of it on, as before the split (the r3d_* rows set the variable, not remake_look)
   static const auto forced = [](const char* k) {
@@ -487,7 +491,6 @@ void holdParts(bool again) {
   hold("texture_remake_battle", m[kMBattle] ? 1 : 0);
   hold("texture_remake_tattle", m[kMTattle] ? 1 : 0);
   hold("texture_remake_ui", m[kMWindows] ? 1 : 0);
-  hold("remake_place_names", m[kMPlaces] ? 1 : 0);
 
   int bits2d = 0;
   for (int i = 0; i < kMenuPieceCount; i++) {
@@ -640,7 +643,8 @@ void addPieces(Piece* pieces, int n, const char* parent, int (*shown)(), bool ro
   for (int i = 0; i < n; i++) {
     Piece& p = pieces[i];
     p.value = portSettingsDeclare(p.key, p.customOnly ? 0 : 1, 0, 1);
-    if (!rows) {
+    if (!rows || (pieces == kMenuPieces && i == kMPlaces)) { // (its switch is Remake rules' Remake place names since
+                                                             // 0.7.1; the value read for a file from before)
       continue;
     }
     portSettingsAddToggle("Graphics", p.label, p.note, 0, p.key, p.words);
@@ -730,6 +734,18 @@ extern "C" const char* portRemakeLookWhyLocked(const int* value) {
   return nullptr;
 }
 
+void portRemakeNamesAsShown() {
+  const int menus = at(sMenus, 1);
+  int* names = portSettingsFind(kPlaceNames);
+  if (names == nullptr || *names == 0 || portSettingsRunOverride(kPlaceNames) != nullptr ||
+      (menus != 0 && (menus != kMenusCustom || on(kMenuPieces[kMPlaces])))) {
+    return;
+  }
+  *names = 0;
+  std::printf("[remake look] Remake place names off, as before 0.7.1 with Remake menus' off\n");
+  std::fflush(stdout);
+}
+
 extern "C" void portRemakeLookCarryOver(void) {
   // (the steps below up to the levels' are in the old numbers: 0 off, 1 on, 2 on, lighter)
   // a settings.txt from before 0.6.0's one switch: on when any part was on there (the models and maps on by their old
@@ -762,9 +778,14 @@ extern "C" void portRemakeLookCarryOver(void) {
     }
   }
   // the two-row split, for a settings.txt from before it: its one Remake look on -> the rooms on too, so nothing a
-  // player saw changes; the one switch left at its old default, off (no line) -> off, as it was
+  // player saw changes; the one switch left at its old default, off (no line) -> off, as it was. A look this run's
+  // step above made from a file older than the one switch (0.5.x, a remake linked) never showed the rooms, so they
+  // stay as chosen: before, such a file had the rooms turned on unasked (0.6.0 had them out and wrote them back Off;
+  // 0.7.0, with them in, kept them On)
   if (portSettingsUpgradeOnce("remake_rooms_060", portSettingsFileFound()) && !portSettingsExtraWasSet(kRooms)) {
-    if (portSettingsExtraWasSet(kKey) && valueOf(kKey, 0) != 0) {
+    if (portSettingsExtraWasSet(kKey) && valueOf(kKey, 0) != 0 && beforeOneSwitch) {
+      std::printf("[remake look] from the settings before the one switch: characters and menus on, rooms as chosen\n");
+    } else if (portSettingsExtraWasSet(kKey) && valueOf(kKey, 0) != 0) {
       portSettingsExtraSet(kRooms, "1");
       std::printf("[remake look] from the one switch before the split: characters and menus and rooms on\n");
     } else if (!beforeOneSwitch && !portSettingsExtraWasSet(kKey) && portSettingsRunOverride(kKey) == nullptr) {

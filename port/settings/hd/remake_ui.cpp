@@ -2,6 +2,7 @@
 #include "remake_ui.h"
 #include "remake_font.h"
 #include "remake_guard_mark.h"
+#include "remake_set_resume.h"
 #include "remake_tex.h"
 
 #include "port/remake_names.h" // the tables' remake names are keys: uiName at each use
@@ -44,7 +45,7 @@ const UiWordStyle kWordStyles[kWsCount] = {
     {"font/MARIO-Outline.bffnt.zst", "ui/battle/#h4c3c109356706e9a.bfres.zst", "#ffffff", "=back", 4, "#h7055e8d5a7f773ca", 12},
     {"font/MARIO-Outline.bffnt.zst", "ui/battle/#h4c3c109356706e9a.bfres.zst", "#ffffff", "=back", 4, "#h7055e4d5a7f76cfe", 20},
     // Press Start: the remake's title ramp, the game's dark outline
-    {"font/MARIO-Outline.bffnt.zst", "ui/demo/#h530995c441a7f79c.bfres.zst", "TxtColor_Start", "=dark", 0, nullptr, 0},
+    {"font/MARIO-Outline.bffnt.zst", "ui/demo/#h530995c441a7f79c.bfres.zst", "#h091e619232d7e9a1", "=dark", 0, nullptr, 0},
     // the level-up stat letters: the remake's HP pink, FP orange and BP green, the game's dark outline
     {"font/MARIO-Outline.bffnt.zst", "ui/battle/#hd9ed391e0e2450f1.bfres.zst", "#hed531191949fc6a1", "=dark", 6, nullptr, 0},
     {"font/MARIO-Outline.bffnt.zst", "ui/battle/#hd9ed391e0e2450f1.bfres.zst", "#hed4c4591949a004f", "=dark", 6, nullptr, 0},
@@ -1894,7 +1895,7 @@ static bool msbtTexts(const std::vector<uint8_t>& d, std::map<std::string, std::
 }
 
 UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::string& dir, bool dds,
-                      const std::function<bool(int, int)>& progress) {
+                      const std::function<bool(int, int)>& progress, bool resume) {
   UiSetResult r;
   // the game's pieces by texture-pack name
   std::unordered_map<std::string, hd::Image> pieces;
@@ -1935,11 +1936,16 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
   }
   std::error_code ec;
   fs::create_directories(u8path(dir), ec);
-  std::ofstream manifest(u8path(dir + "/manifest.txt"), std::ios::trunc);
-  if (!manifest) {
+  SetManifest list;
+  if (!list.open(dir, resume, [&dir](const std::string& name) {
+        return madeFile(dir + "/" + name + ".dds") || madeFile(dir + "/" + name + ".png");
+      })) {
     r.error = "the folder can't be written";
     return r;
   }
+  std::ofstream& manifest = list.out;
+  // (a piece the run before made: counted, not made again)
+  auto kept = [&](const std::string& name) { return list.kept.count(name) != 0; };
   // the remake's files, read once each, and their textures decoded once each
   struct File {
     std::vector<uint8_t> bytes;
@@ -1950,7 +1956,7 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
   std::map<std::string, hd::Image> decoded;
   // (file and name as the table has them: keys, made the player's names here)
   auto texture = [&](const char* committedFile, const char* committedName, hd::Image& out) -> bool {
-    const std::string file = uiName(committedFile), name = uiName(committedName);
+    const std::string file = uiName(committedFile);
     auto f = files.find(file);
     if (f == files.end()) {
       auto nf = std::make_unique<File>();
@@ -1965,6 +1971,9 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
     if (!f->second->ok) {
       return false;
     }
+    // (the texture's name once its file is read: the file's own names answer its keys, and ui/demo's are in no file
+    // the scan before play reads)
+    const std::string name = uiName(committedName);
     const std::string id = file + ":" + name;
     if (auto d = decoded.find(id); d != decoded.end()) {
       out = d->second;
@@ -2003,9 +2012,28 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
       }
       game[p] = it->second;
     }
+    // (the page's, the moves panel's, the sort window's, the name plate's and the boxes' pictures are Paper Cut's
+    // own: by their own names, which no texture pack key matches)
+    const int outputs = row.recipe == kUiBox || row.recipe == kUiNamePlate ? 2 : n;
+    auto outName = [&row](int p) -> const char* {
+      return row.recipe == kUiPage        ? kUiPageName
+             : row.recipe == kUiWaza      ? kUiWazaName
+             : row.recipe == kUiSort      ? kUiSortName
+             : row.recipe == kUiNamePlate ? (p == 0 ? kUiNameName : kUiNameTextName)
+             : row.recipe == kUiBox       ? (p == 0 ? kUiBoxName : kUiBoxDotsName)
+             : row.recipe == kUiOwn && row.own != nullptr ? row.own
+                                                          : row.keys[p];
+    };
+    bool have = onDisc;
+    for (int p = 0; p < outputs && have; p++) {
+      have = kept(outName(p));
+    }
     hd::Image src;
     if (!onDisc) {
       r.notOnDisc++;
+    } else if (have) {
+      r.made += outputs;
+      r.kept += outputs;
     } else if (!texture(row.file, row.tex, src)) {
       for (int p = 0; p < n; p++) {
         manifest << row.keys[p] << " missing " << row.tex << '\n';
@@ -2201,17 +2229,8 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
           row.recipe != kUiWide && row.recipe != kUiChannel) {
         flattenInside(made[0], 6 * kUiScale);
       }
-      // (the page's, the moves panel's, the sort window's, the name plate's and the boxes' pictures are Paper Cut's
-      // own: by their own names, which no texture pack key matches)
-      const int outputs = row.recipe == kUiBox || row.recipe == kUiNamePlate ? 2 : n;
       for (int p = 0; p < outputs; p++) {
-        const char* name = row.recipe == kUiPage   ? kUiPageName
-                           : row.recipe == kUiWaza ? kUiWazaName
-                           : row.recipe == kUiSort ? kUiSortName
-                           : row.recipe == kUiNamePlate ? (p == 0 ? kUiNameName : kUiNameTextName)
-                           : row.recipe == kUiBox  ? (p == 0 ? kUiBoxName : kUiBoxDotsName)
-                           : row.recipe == kUiOwn && row.own != nullptr ? row.own
-                                                   : row.keys[p];
+        const char* name = outName(p);
         if (ok && write(name, made[p])) {
           manifest << name << " done " << row.tex << '\n';
           r.made++;
@@ -2221,6 +2240,7 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
         }
       }
     }
+    manifest.flush(); // (what is made so far, for a run that goes on from here)
     if (progress && !progress(i + 1, count + words)) {
       r.error = "stopped";
       break;
@@ -2301,6 +2321,9 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
       const auto it = ownPiece.w > 0 ? pieces.end() : pieces.find(w.key);
       if (ownPiece.w == 0 && it == pieces.end()) {
         r.notOnDisc++;
+      } else if (kept(outKey)) {
+        r.made++;
+        r.kept++;
       } else {
         auto f = fonts.find(st.font);
         if (f == fonts.end()) {
@@ -2393,6 +2416,7 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
         }
       }
     }
+    manifest.flush();
     if (progress && !progress(count + j + 1, count + words)) {
       r.error = "stopped";
       break;
@@ -2417,6 +2441,11 @@ UiSetResult makeUiSet(const UiReader& disc, const UiReader& remake, const std::s
     for (const WorldMapPic& pic : kWorldMap) {
       const std::string name = std::string(kUiWorldMapPrefix) + pic.id;
       hd::Image src;
+      if (kept(name)) {
+        r.made++;
+        r.kept++;
+        continue;
+      }
       if (!texture(pic.file, pic.tex, src)) {
         manifest << name << " missing " << pic.tex << '\n';
         r.missing++;

@@ -2,12 +2,16 @@
  * set, their release, and the sets queued in CAMERA_3D once a frame; the particles themselves are
  * port/settings/hd/remake_fx.cpp's. */
 #include "port/remake_fx.h"
+#include "port/remake_grass.h"
+#include "port/remake_ground.h"
+#include "port/remake_prints.h"
 #include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 #include "port/remake_3d.h"
 #include "port/remake_look.h"
 #include "port/remake_names.h"
 #include "port/companion_menu.h"
 #include "port/remake_toggle.h"
+#include "port/remake_zoom.h"
 #include "port/widescreen.h"
 #include "../../settings/hd/remake_fx.h"
 
@@ -33,6 +37,7 @@ void portTexCopySrcGame(u16 left, u16 top, u16 wd, u16 ht); /* (widescreen_auror
 int gPortRemakeFxNoDisp;
 int gPortRemakeFxStatus = -1;
 int gPortRemakeFxKeepGc;
+int gPortRemakeFxForce;
 int gPortRemakeFxTypeAs = -1;
 
 /* the effects with remake sets (hidden: the GameCube draws are dropped) */
@@ -59,6 +64,9 @@ static int fxOn(void) {
         const char* e = getenv("TTYD_REMAKE_FX");
         env = !(e != NULL && e[0] == '0');
     }
+    if (env && gPortRemakeFxForce && portRemakeModelsOn()) {
+        return 1; /* (this entry's effect alone: gPortRemakeFxForce, remake_fx.h) */
+    }
     if (env && portRemakeModelsOn() && !portRemakeLookPart(PORT_RM_EFFECTS)) {
         /* Remake characters swaps characters only: every effect (projectiles, attack effects, the PM64 and SPM
            bosses' too) the GameCube's unless Effects is picked in Custom. Said once a start (the tests' proof) */
@@ -71,6 +79,30 @@ static int fxOn(void) {
         return 0;
     }
     return env && portRemakeModelsOn() && portRemakeLookPart(PORT_RM_EFFECTS); /* (Remake characters: Effects) */
+}
+
+int portRemakeFxOn(void) {
+    return fxOn();
+}
+
+/* in a remake room with Effects not picked: the flames that stand on the room's own candles, sconces and torches are
+ * the room's all the same. The remake's candles stand elsewhere than the GameCube's, so the GameCube's flames burned
+ * beside and above them in mid-air, and without them the candles had no flame at all.
+ * $TTYD_REMAKE_FX_ROOMFLAMES=0: the GameCube's, as before */
+static int fxRoomFlames(void) {
+    static int env = -1;
+    if (env < 0) {
+        const char* e = getenv("TTYD_REMAKE_FX_ROOMFLAMES");
+        const char* f = getenv("TTYD_REMAKE_FX");
+        env = !(e != NULL && e[0] == '0') && !(f != NULL && f[0] == '0');
+    }
+    return env && portRemakeModelsOn() && portRemakeMapsOn();
+}
+
+static int fxRoomFlame(const char* func, int type, int inBattle) {
+    /* (effFireEntry 3, 4 and 8: candles; the others burn units, or are thrown) */
+    const int candle = strcmp(func, "effFireEntry") == 0 && (type == 3 || type == 4 || type == 8);
+    return (candle || (!inBattle && strcmp(func, "effTorchEntry") == 0)) && fxRoomFlames();
 }
 
 /* the map's area prefix ("hei" of "hei_00"), "" outside a map */
@@ -188,7 +220,8 @@ int portRemakeFxEntry(const char* func, int type, float x, float y, float z, flo
     int r, i, twister;
     const int typeAs = gPortRemakeFxTypeAs;
     gPortRemakeFxTypeAs = -1; /* (the first entry only: not an inner one it makes, as the breath's companion layer) */
-    if (gPortCompanionMenu || e == NULL || func == NULL || !fxOn() || gPortRemakeFxKeepGc) {
+    if (gPortCompanionMenu || e == NULL || func == NULL || gPortRemakeFxKeepGc ||
+        (!fxOn() && !fxRoomFlame(func, type, (int)e->inBattle))) {
         return 0;
     }
     if (typeAs >= 0) {
@@ -287,7 +320,15 @@ int portRemakeFxEntry(const char* func, int type, float x, float y, float z, flo
         scale = 1.0f;
         y += 40.0f; /* (the caller starts it 40 under Mario for the N64 funnel's base; the set stands on Mario) */
     }
-    r = portRemakeFxSpawn(func, type, (int)e->inBattle, fxScene(), x, y, z, scale, effect);
+    /* a step, a landing or a hammer in a remake room: the effect of the surface under it (remake_ground_pc.c) */
+    r = portRemakeGroundTake(x, y, z, effect);
+    if (r == 3) {
+        portRemakeFxHideGc(effect);
+        return 1;
+    }
+    if (r == 0) {
+        r = portRemakeFxSpawn(func, type, (int)e->inBattle, fxScene(), x, y, z, scale, effect);
+    }
     if (r == 0) {
         return portRemakeFxHidden(effect); /* (an inner entry function's sets, if any, stand) */
     }
@@ -507,6 +548,12 @@ void portRemakeFxSetPos(void* effect, float x, float y, float z) {
     }
 }
 
+void portRemakeFxSetLevel(void* effect, float level) {
+    if (fxBound(effect)) {
+        portRemakeFxLevel(effect, level);
+    }
+}
+
 void portRemakeFxSetPlace(void* effect, int nth, float x, float y, float z) {
     if (fxBound(effect)) {
         portRemakeFxPlace(effect, nth, x, y, z);
@@ -585,6 +632,19 @@ static void fxDisp(CameraId camId, void* param) {
     }
 }
 
+/* the set's solid emitters, and its see-through ones (portRemakeFxParts) */
+static void fxDispSolid(CameraId camId, void* param) {
+    portRemakeFxPass(1);
+    fxDisp(camId, param);
+    portRemakeFxPass(0);
+}
+
+static void fxDispSee(CameraId camId, void* param) {
+    portRemakeFxPass(2);
+    fxDisp(camId, param);
+    portRemakeFxPass(0);
+}
+
 /* frames run (portRemakeFxFrame), for the screen copy's once a frame */
 static unsigned sFxFrame;
 
@@ -626,6 +686,12 @@ int portRemakeFxScreen(void* texObj, float (*frustum)[4]) {
         } else {
             C_MTXLightFrustum(fr, h / 2.0f - h, h / 2.0f, -(w / 2.0f), w / 2.0f, h / 2.0f / t, 0.5f, 0.5f, 0.5f,
                               0.5f);
+        }
+        {
+            Mtx zoom = {{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}};
+            if (portRemakeZoomView(cam, zoom, zoom)) { /* (a paper move's zoom: the copy has it, a view hasn't) */
+                PSMTXConcat(fr, zoom, fr);
+            }
         }
         copied = sFxFrame;
     }
@@ -733,6 +799,9 @@ void portRemakeFxFrame(void) {
         portRemakeFxMove(b->effect, v[0], v[1], v[2]);
     }
     sFxFrame++;
+    portRemakeGroundFrame();
+    portRemakeGrassFrame();
+    portRemakePrintsFrame();
     {
         /* the room's own effects (remake_fx.cpp's ambientStep): with the remake effects, in a field room */
         static int ambient = -1;
@@ -740,16 +809,30 @@ void portRemakeFxFrame(void) {
             const char* e = getenv("TTYD_REMAKE_FX_AMBIENT");
             ambient = !(e != NULL && e[0] == '0');
         }
-        portRemakeFxAmbient(ambient && fxOn());
+        portRemakeFxAmbient(!ambient ? 0 : fxOn() ? 1 : fxRoomFlames() ? 2 : 0);
     }
     /* (a room's own effects as well: las_29 places 132) */
-    n = portRemakeFxTick(fxArea(), gp->inBattle != 0, ids, centres, 256);
+    n = portRemakeFxTick(fxArea(), gp->inBattle != 0, fxOn(), ids, centres, 256);
     for (i = 0; i < n && !portRemakeLookHeld(); i++) { /* (none drawn under the live toggle's GameCube look) */
         Vec c;
         c.x = centres[i * 3];
         c.y = centres[i * 3 + 1];
         c.z = centres[i * 3 + 2];
         /* (in its effect's camera: the item-get backdrop's is 5, over the world) */
-        dispEntry((CameraId)portRemakeFxCamOf(ids[i]), dispCalcZ(&c), 2, fxDisp, (void*)(size_t)ids[i]);
+        /* (a set that is a model: before a remake room's light, which lights it; the particles after: dispdrv.h) */
+        /* (so do its solid emitters, a paper puff of dust: they take the light as a paper character does) */
+        const int model = portRemakeFxIsModel(ids[i]), parts = portRemakeFxParts(ids[i]);
+        const CameraId cam = (CameraId)portRemakeFxCamOf(ids[i]);
+        const f32 at = dispCalcZ(&c);
+        portDispEffects(!model && parts != 1);
+        if (parts == 3 && portRemakeMapsOn()) {
+            portDispEffects(0);
+            dispEntry(cam, at, 2, fxDispSolid, (void*)(size_t)ids[i]);
+            portDispEffects(1);
+            dispEntry(cam, at, 2, fxDispSee, (void*)(size_t)ids[i]);
+        } else {
+            dispEntry(cam, at, 2, fxDisp, (void*)(size_t)ids[i]);
+        }
+        portDispEffects(1);
     }
 }

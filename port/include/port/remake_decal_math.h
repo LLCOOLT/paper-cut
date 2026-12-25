@@ -163,7 +163,7 @@ inline float facing(V3 n, V3 a) {
   const float f = sat(dot(n, a));
   return f * f;
 }
-// use_distance_atten: alpha x _p0.r sampled at (|q.y|, 0.5) (0 at the top face, 1 at the bottom)
+// #h531fc242de59a9f5: alpha x _p0.r sampled at (|q.y|, 0.5) (0 at the top face, 1 at the bottom)
 inline float attenU(V3 q) { return std::fabs(q.y); }
 // the zero-alpha discard: exactly 0 (no #hf0542e314070be61, no threshold)
 inline bool keeps(float a) { return a != 0.0f; }
@@ -257,7 +257,7 @@ enum State : int {
   kForward = 10,
 };
 // #h0e31ec3668d93a34 kind (float 11) -> the state: 0 obj + chara, 1 receiver only, 2 forward only, 3 none, 4 map, 5 its own
-// Decal_Exclude_Map / _Obj / _Chara (all three: the receiver pass only)
+// #he83d7354a08cc4de / _Obj / _Chara (all three: the receiver pass only)
 inline int stateOf(int kind, bool exMap, bool exObj, bool exChara) {
   switch (kind) {
   case 0:

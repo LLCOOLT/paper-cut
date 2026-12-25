@@ -13,6 +13,8 @@
 #include "port/remake_music.h"
 #include "port/remake_elf.h"
 #include "port/remake_reverb.h"
+#include "port/remake_limiter.h"
+#include "port/remake_snd_env.h"
 #include "port/remake_toggle.h"
 #include "port/settings.h"
 #include "port/sfx_levels.h"
@@ -26,10 +28,13 @@
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
+#include "mario/mario.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
 #include "pmario_sound.h"
 
+#include "remake_sound_play.h"
+#include "remake_msg_voice.h"
 #include "remake_sound_tables.h"
 
 #include <math.h>
@@ -38,7 +43,8 @@
 #include <string.h>
 
 #define SLOTS 40        /* pmario_sound.c's effect slots */
-#define VOICES 48
+#define OWN_SLOTS 24    /* and those of the remake's sounds that have none of the game's (portRemakeUiSfx) */
+#define VOICES 96       /* (a sound of the remake's is up to RSP_LAYERS of them) */
 #define RATE 32000       /* the mixer's */
 #define LIST 0x2000      /* pmario_sound.c's sound list indices */
 #define CACHE_BYTES (48u << 20)
@@ -68,8 +74,8 @@ const char* portRemakeSfxPair(const char* gcName, char* buf, unsigned bufSize) {
 /* ---- Text blips by who talks ---- */
 
 #define BLIP_NAME "SFX_MESSAGE1_1" /* msgdrv.c's talking blip */
-static char sSpeakerBlip[48];       /* the remake's blip for who talks now, "" the game's */
-static char sLastBlip[48];          /* the last one looked up in the archive, and its sound */
+static char sSpeakerBlip[96];       /* the remake's blip for who talks now, "" the game's */
+static char sLastBlip[96];          /* the last one looked up in the archive, and its sound */
 static int sLastBlipPick = -1;
 
 void portRemakeSfxSpeaker(const char* npcName) {
@@ -108,6 +114,23 @@ void portRemakeSfxSpeaker(const char* npcName) {
     }
 }
 
+const char* portRemakeSfxSpeakerNow(void) {
+    return sSpeakerBlip;
+}
+
+static char sSpeakerPlain[96]; /* (sSpeakerBlip is a quieter form of this one, whose level it is set by; "" of none) */
+
+int portRemakeSfxHas(const char* name) {
+    return rsTablesReady() && rspFind(name) >= 0;
+}
+
+int portRemakeSfxVoice(const char* name, const char* plain) {
+    const int there = name != NULL && portRemakeSfxHas(name);
+    snprintf(sSpeakerBlip, sizeof(sSpeakerBlip), "%s", there ? name : "");
+    snprintf(sSpeakerPlain, sizeof(sSpeakerPlain), "%s", there && plain != NULL ? plain : "");
+    return there;
+}
+
 /* ---- The archive and its waves (game thread) ---- */
 
 typedef struct Wave {
@@ -118,6 +141,8 @@ typedef struct Wave {
     int rate;
     float gain;       /* the archive's volume (127 unity) */
     float pitch;
+    float octave;     /* played this far from its own pitch (its voice's: rsVoicePitch), in the pcm's rate already */
+    float filter[3];  /* its voice's filters, in the pcm already: low-pass, high-pass, band-pass amounts */
     unsigned duck;    /* the remake's kinds of music duck it fires while it plays (port/include/port/remake_music.h) */
     float peakAll;    /* its loudest sample anywhere (the louder side) */
     float rmsHead;    /* its RMS over PARITY_MS from its first heard sample (the louder side, loops followed) */
@@ -135,13 +160,14 @@ static char sLock;
 static NxSar* sSar;
 static int sSarTried;  /* 1 opened or failed; the folder's generation it was for */
 static char sSarFolder[1024];
-static Wave sWaves[256];
+static Wave sWaves[1024]; /* (a varied sound has several) */
 static size_t sCacheBytes;
 static unsigned sArchiveGen;
 static unsigned sClock;
 /* per sound list index: the remake's sound (>= 0), -1 none, -2 not looked up yet; and its log done */
 static int sPick[LIST];
 static unsigned char sLogged[LIST];
+static unsigned char sPitchKnown[LIST]; /* (its voice's pitch looked up: sPickPitch) */
 static int sPickReady;
 /* Made before the data they hang on (port/remake_names.h, remake_sound_tables.h): the pairs, scenes and blips are
    keys until the player's names are known (a first launch with only the remake's soundtrack on makes them on a
@@ -168,13 +194,16 @@ static unsigned char sQuiet[LIST];
 #define MATCH_MIN 0.25f /* (-12 dB) */
 #define MATCH_MAX 4.0f  /* (+12 dB) */
 #define MATCH_PEAK 29000.f /* (no boost past about -1 dBFS) */
-#define LEVELS_FILE "remake_sfx_levels5.txt" /* (2: learned from the whole wave; the first file's boosts were
+#define LEVELS_FILE "remake_sfx_levels8.txt" /* (8: a sound's layers measured together.) */ /* (2: learned from the whole wave; the first file's boosts were
                                                 learned from a part cut short and are dropped. 3: none learned
                                                 from a game sound cut short (parityCheck); 2's cuts dropped.
                                                 4: the volume on MusyX's curve, not a straight line. 5: pairs
                                                 repaired (Yoshi's flutter and steps, playtest 4): 4's gains were
-                                                learned for the waves they had before) */
+                                                learned for the waves they had before. 6: the Star Powers' presses
+                                                repaired (0.7.1), likewise. 7: the voices' own pitch (0.7.1): a gain learned at
+                                                another speed is another measure's) */
 static float sMatch[LIST];
+static int sTop[LIST]; /* the remake's own row for it (remake_sound_play.h): -1 none, its one wave; -2 not looked up */
 static int sQuietRead;
 #define QUIET_FILE "remake_sfx_quiet.txt" /* (the user folder's: the sounds that fell back, one name a line, made on
                                              this device by the check, so they play right from the start next time) */
@@ -275,6 +304,15 @@ static void declare(void) {
     }
 }
 
+/* a sound's level as the game's are measured, all its layers together (refOf), by its row and mode */
+typedef struct Ref {
+    int key; /* (row * 2 + mode + 1; 0 free) */
+    float loud, peak, rms;
+    float back; /* the rows turn most sounds well down (a footstep to a tenth): what brings this one back to its loudest
+                   layer's own level, where its one wave stood, so the match's limits and a sound the game itself plays
+                   silent (Mario's jump) stay as they were */
+} Ref;
+static Ref sRefs[512];
 static int armedOn(const Wave* w);
 static void disarmAll(void);
 static int logAll(void);
@@ -300,8 +338,11 @@ static void dropAll(void) {
     UNLOCK();
     for (i = 0; i < LIST; i++) {
         sPick[i] = -2;
+        sTop[i] = -2;
     }
+    memset(sRefs, 0, sizeof(sRefs));
     memset(sLogged, 0, sizeof(sLogged));
+    memset(sPitchKnown, 0, sizeof(sPitchKnown));
     memset(sStep, 0, sizeof(sStep));
     memset(sQuiet, 0, sizeof(sQuiet));
     memset(sMatch, 0, sizeof(sMatch));
@@ -508,7 +549,125 @@ static void waveDump(int sound, const short* pcm, unsigned frames, int rate) {
 }
 
 /* a cached wave of the archive's sound (decoded whole, stereo, at its own rate); NULL with why */
-static Wave* waveFor(int sound, char* why, size_t whySize) {
+/* a remake sound's pitch, by the voice name asked for (via: the one it plays, when the archive has another) */
+typedef RsVoice Pitch; /* (and its filters) */
+static Pitch sPickPitch[LIST];
+
+static Pitch pitchOf(const char* name, const char* via) {
+    Pitch p;
+    if (!rsVoiceOf(name, &p) && via != NULL) {
+        rsVoiceOf(via, &p);
+    }
+    return p;
+}
+
+/* (the random part: a sequence of our own, never the game's random numbers) */
+static float pitchDraw(float low, float high) {
+    static unsigned sSeed = 0x2545F491u;
+    sSeed ^= sSeed << 13;
+    sSeed ^= sSeed >> 17;
+    sSeed ^= sSeed << 5;
+    return low + (high - low) * ((float)(sSeed & 0xFFFFu) / 65535.0f);
+}
+
+/* --- A voice's filters, put on its wave once as it's cached: a voice that has none, and the mixer, do nothing more ---
+   (a random pitch then moves the cutoff with it, by a few percent) */
+
+/* An amount (0 to 1, the player's own files') to the filter it asks for. The curves and widths are our own round
+   numbers, not the remake's: smooth ones, held to the audio checks (rsfx_voice_filter). */
+
+/* low-pass amount to cutoff (Hz), 0 none: an octave down each tenth, a touch of it left out, never under 80 Hz */
+static double lowPassHz(float amount) {
+    const double hz = 25600.0 * pow(2.0, -10.0 * amount);
+    return amount <= 0.1f ? 0.0 : hz < 80.0 ? 80.0 : hz;
+}
+
+/* high-pass amount to its frequency (Hz): about six octaves over the whole range */
+static double highPassHz(float amount) {
+    return 145.0 * pow(2.0, 6.2 * amount);
+}
+
+/* the band-pass: one wide band, whatever the amount */
+#define BAND_LOW_HZ 50.0
+#define BAND_HIGH_HZ 10000.0
+
+typedef struct Biquad {
+    double b0, b1, b2, a1, a2;
+} Biquad;
+
+/* kind 0 the one-pole low-pass, 1 the high-pass, 2 the band-pass */
+static Biquad biquad(int kind, double hz, double q, double rate) {
+    Biquad c = {0};
+    const double w = 6.283185307179586 * hz / rate, cs = cos(w), al = sin(w) / (2.0 * q);
+    if (kind == 0) {
+        const double k = 2.0 - cs, p = k - sqrt(k * k - 1.0);
+        c.b0 = 1.0 - p;
+        c.a1 = -p;
+        return c;
+    }
+    c.b0 = kind == 1 ? (1.0 + cs) / 2.0 : al;
+    c.b1 = kind == 1 ? -(1.0 + cs) : 0.0;
+    c.b2 = kind == 1 ? c.b0 : -al;
+    c.a1 = -2.0 * cs;
+    c.a2 = 1.0 - al;
+    c.b0 /= 1.0 + al;
+    c.b1 /= 1.0 + al;
+    c.b2 /= 1.0 + al;
+    c.a1 /= 1.0 + al;
+    c.a2 /= 1.0 + al;
+    return c;
+}
+
+/* pcm (stereo) through the voice's filters; a loop goes round twice, so its end runs on into its start */
+static void waveFilter(short* pcm, unsigned frames, unsigned loopStart, unsigned loopEnd, double rate, const Pitch* v) {
+    Biquad f[3];
+    int n = 0, i, side;
+    const double low = lowPassHz(v->muffle);
+    const char* off = getenv("TTYD_REMAKE_SFX_FILTER"); /* (tests: 0 leaves the waves as they are) */
+    float* loop = NULL;
+    if (off != NULL && off[0] == '0') {
+        return;
+    }
+    if (low > 0.0 && low < rate * 0.49) {
+        f[n++] = biquad(0, low, 1.0, rate);
+    }
+    if (v->highPass > 0.f && highPassHz(v->highPass) < rate * 0.49) {
+        f[n++] = biquad(1, highPassHz(v->highPass), 0.85, rate);
+    }
+    if (v->bandPass > 0.f) {
+        const double centre = sqrt(BAND_LOW_HZ * BAND_HIGH_HZ);
+        f[n++] = biquad(2, centre, centre / (BAND_HIGH_HZ - BAND_LOW_HZ), rate);
+    }
+    if (n == 0) {
+        return;
+    }
+    if (loopEnd > loopStart && loopEnd <= frames) {
+        loop = (float*)malloc(sizeof(float) * (loopEnd - loopStart));
+    }
+    for (side = 0; side < 2; side++) {
+        double z[3][2] = {{0}};
+        unsigned p, turn;
+        for (p = loopStart; loop != NULL && p < loopEnd; p++) {
+            loop[p - loopStart] = pcm[p * 2 + side];
+        }
+        for (turn = 0; turn < (loop != NULL ? 2u : 1u); turn++) {
+            for (p = turn ? loopStart : 0; p < (loop != NULL ? loopEnd : frames); p++) {
+                double x = turn ? loop[p - loopStart] : pcm[p * 2 + side];
+                for (i = 0; i < n; i++) {
+                    const double y = f[i].b0 * x + z[i][0];
+                    z[i][0] = f[i].b1 * x - f[i].a1 * y + z[i][1];
+                    z[i][1] = f[i].b2 * x - f[i].a2 * y;
+                    x = y;
+                }
+                pcm[p * 2 + side] = (short)(x > 32767.0 ? 32767 : x < -32768.0 ? -32768 : (int)floor(x + 0.5));
+            }
+        }
+    }
+    free(loop);
+}
+
+static Wave* waveFor(int sound, const Pitch* v, char* why, size_t whySize) {
+    const float octave = v->base;
     int i, free_ = -1, oldest = -1;
     size_t size = 0;
     unsigned char* data;
@@ -518,7 +677,9 @@ static Wave* waveFor(int sound, char* why, size_t whySize) {
     void* stream = NULL;
     Wave* w;
     for (i = 0; i < (int)(sizeof(sWaves) / sizeof(sWaves[0])); i++) {
-        if (sWaves[i].pcm != NULL && sWaves[i].gen == sArchiveGen && sWaves[i].sound == sound) {
+        if (sWaves[i].pcm != NULL && sWaves[i].gen == sArchiveGen && sWaves[i].sound == sound &&
+            sWaves[i].octave == octave && sWaves[i].filter[0] == v->muffle && sWaves[i].filter[1] == v->highPass &&
+            sWaves[i].filter[2] == v->bandPass) {
             sWaves[i].lastUse = ++sClock;
             return &sWaves[i];
         }
@@ -565,6 +726,7 @@ static Wave* waveFor(int sound, char* why, size_t whySize) {
             return NULL;
         }
     }
+    info.pitch *= exp2f(octave);
     LOCK();
     /* a free place, or the least used one nobody plays (and room in the cache) */
     for (i = 0; i < (int)(sizeof(sWaves) / sizeof(sWaves[0])); i++) {
@@ -638,6 +800,8 @@ static Wave* waveFor(int sound, char* why, size_t whySize) {
                 info.pitch = 1.0f;
             }
         }
+        waveFilter(pcm, ai.length, ai.hasLoop ? ai.loopStart : 0, ai.hasLoop ? ai.loopEnd : 0,
+                   (double)ai.rate * info.pitch, v);
         LOCK();
         w->duck = duck;
         sDuckStale |= !tables;
@@ -645,6 +809,10 @@ static Wave* waveFor(int sound, char* why, size_t whySize) {
         w->send[1] = sendB;
         w->pcm = pcm;
         w->sound = sound;
+        w->octave = octave;
+        w->filter[0] = v->muffle;
+        w->filter[1] = v->highPass;
+        w->filter[2] = v->bandPass;
         w->gen = sArchiveGen;
         w->frames = ai.length;
         w->loopStart = ai.hasLoop ? ai.loopStart : 0;
@@ -702,6 +870,10 @@ static void waveMeasure(Wave* w) {
 typedef struct Slot {
     unsigned serial;
     Wave* wave;  /* armed: the remake's wave for its sound */
+    int layers;  /* its layers (wave is the first's), each with its place in play.layer's id */
+    Wave* waves[RSP_LAYERS];
+    RspPlay play;    /* its layers' delays, volumes and the rest; top -1: its one wave as it is */
+    float loud, refPeak, refRms; /* its level at full volume, its layers together (waveMeasure's three) */
     int silent;  /* armed with nothing: a later part of a scene the remake plays as one sound (kSceneSounds) */
     int keep;    /* a scene's one sound: the game stopping its own part doesn't cut it (kSceneSounds) */
     int cat;     /* PORT_MIX_SFX or PORT_MIX_AMBIENCE */
@@ -712,6 +884,8 @@ typedef struct Slot {
     float peak;  /* the loudest its remake voices have been (the mixer's, before the sliders) */
     float peakAll; /* the loudest its remake voices' waves get anywhere (the same scale) */
     float rmsHead; /* their waves' RMS over PARITY_MS from first heard (the same scale), the louder voice's */
+    float loudAll; /* their waves' loudest SFX_LEVELS_WINDOW_MS (the same scale): a swell's level, where its head is
+                      quiet */
     double energy; /* their sum of squares over the first PARITY_MS after first heard (as the game's) */
     int heardAt;   /* the mixer's frame it was first heard, -1 not yet */
     float match;   /* the gain that brings its remake sound to the game's loudness (1: as it is) */
@@ -736,31 +910,75 @@ typedef struct Voice {
        the remake's loop starting from its top each time the game's part ends; else it fades then */
     int linger;    /* game frames left (0: none) */
     int index;     /* the sound list index its slot played (-1 none) */
+    /* its layer (RspLayer), and where it is in it */
+    RspLayer l;
+    unsigned play;  /* its sound's number (every layer the same) */
+    double startMs; /* on nowMs's clock */
+    int wait;       /* mixer frames before it starts; HELD: when the stage before it has ended */
+    unsigned age;   /* mixer frames it has played */
+    int fadeOf;     /* the fade's whole length */
+    float env;      /* its envelopes' level (kept while it fades) */
+    float shape;    /* the last block's gain: envelopes, swings, its group, the field or battle volume */
+    int shaped;     /* (shape is set) */
+    double bend;    /* its pitch swing now, as a factor */
+    struct {
+        float at, step;
+        int left;
+    } swing[2];     /* (volume, pitch) */
+    float thin;     /* a low-pass over its own: played close on the last one */
+    int held;       /* a menu came up over it: it waits where it is (portRemakeSndEnvHeldGain) */
+    int low;        /* the filter below runs (1: from the next frame on) */
+    float x1[2], y1[2];
 } Voice;
+#define HELD (-1)
+#define BLOCK 32 /* (1 ms: how often a voice's shape moves, straight lines between) */
 #define LINGER_FRAMES 3
 
-static Slot sSlot[SLOTS];
+static Slot sSlot[SLOTS + OWN_SLOTS];
 static Voice sVoice[VOICES];
 static unsigned sBorn;
+static unsigned sPlayNo;
+static int sBattle; /* 1 in a battle: the rows' battle volume, else their field volume */
+#define GROUPS 96
+static float sGroup[GROUPS][2]; /* each group's volume and low-pass (a frame's, under the lock) */
+static int sHouseGroup[2] = {-2, -2}; /* the ambience groups of a house's inside, of the street: -1 none, -2 not looked up */
+static Wave* sLoading[RSP_LAYERS * 2]; /* (being gathered for one sound: not let go from the cache) */
+static int sLoadingN;
+/* the sounds playing that turn others down */
+static unsigned sEvents[64];
 
 /* (under the lock) a slot armed with w: it isn't let go from the cache */
 static int armedOn(const Wave* w) {
     int i;
-    for (i = 0; i < SLOTS; i++) {
-        if (sSlot[i].wave == w) {
+    for (i = 0; i < SLOTS + OWN_SLOTS; i++) {
+        int k;
+        for (k = 0; sSlot[i].wave != NULL && k < sSlot[i].layers; k++) {
+            if (sSlot[i].waves[k] == w) {
+                return 1;
+            }
+        }
+    }
+    for (i = 0; i < sLoadingN; i++) {
+        if (sLoading[i] == w) {
             return 1;
         }
     }
     return 0;
 }
 
+static void releaseSlot(int slot, int stop);
 /* (under the lock) every slot let go: the folder changed */
 static void disarmAll(void) {
     int i;
+    sHouseGroup[0] = sHouseGroup[1] = -2;
     for (i = 0; i < SLOTS; i++) {
         sSlot[i].wave = NULL;
         sSlot[i].silent = 0;
         sSlot[i].keep = 0;
+    }
+    for (; i < SLOTS + OWN_SLOTS; i++) {
+        releaseSlot(i, 1);
+        sSlot[i].wave = NULL;
     }
 }
 
@@ -859,7 +1077,7 @@ static int logAll(void) {
     return sLogAll;
 }
 
-static void parityCheck(int slot, int index, float peak, double rms, int learned, float match, int cut);
+static void parityCheck(int slot, int index, float peak, double rms, float loud, int learned, float match, int cut);
 /* a slot's loudest for the boost's limit: its waves' whole peak (a boost judged on the part played so far clipped
    the louder part after it), else what its voices have played */
 static float slotPeak(int slot) {
@@ -867,18 +1085,363 @@ static float slotPeak(int slot) {
 }
 static void releaseSlot(int slot, int stop);
 
+/* (logged once a sound, or each time with the full log: the audio check's, tools/port/audio_oracle.py) */
+static void pitchLog(const char* name, Pitch p) {
+    if (logAll() && (p.base != 0.f || p.low != 0.f || p.high != 0.f)) {
+        printf("[remake sfx] %s: its voice plays at %+.2f semitones, %+.2f to %+.2f at random\n", name,
+               (double)(p.base * 12.f), (double)(p.low * 12.f), (double)(p.high * 12.f));
+        portLogFlushSoon();
+    }
+    if (logAll() && (p.muffle != 0.f || p.highPass != 0.f || p.bandPass != 0.f)) {
+        printf("[remake sfx] %s: its voice's filters: low-pass %.0f Hz, high-pass %.0f Hz, band-pass %d (0 none)\n", name,
+               lowPassHz(p.muffle), p.highPass > 0.f ? highPassHz(p.highPass) : 0.0, p.bandPass > 0.f);
+        portLogFlushSoon();
+    }
+}
+
+/* ---- The remake's own way of playing a sound (remake_sound_play.h) ---- */
+
+/* tests: TTYD_REMAKE_SND_SEQ=0 each sound its one wave, as before; TTYD_REMAKE_SND_LIMITS=0 no limits, and nothing
+   turned down by another sound */
+static int switchOn(const char* name, int* state) {
+    if (*state == 0) {
+        const char* e = getenv(name);
+        *state = e != NULL && e[0] == '0' ? -1 : 1;
+    }
+    return *state > 0;
+}
+static int seqOn(void) {
+    static int s;
+    return switchOn("TTYD_REMAKE_SND_SEQ", &s);
+}
+static int limitsOn(void) {
+    static int s;
+    return switchOn("TTYD_REMAKE_SND_LIMITS", &s);
+}
+
+/* game time, in ms (60 frames a second whatever the screen's rate: portRemakeSfxFrame is the game's frame) */
+static double nowMs(void) {
+    return sFrameNo * (1000.0 / 60.0);
+}
+
+/* the remake's row for a pair's name: the row of that name, the varied sequence it is one of, or for Mario's feet and
+   hammer the sequence for the same floor (the pairs name one wave of each: left 1, right 2, landing 3); -1 none */
+static int topOf(const char* pair) {
+    char name[96];
+    size_t n;
+    int top;
+    if (pair == NULL || !seqOn() || !rvDataLoad() || !rspReady()) {
+        return -1;
+    }
+    n = strlen(pair);
+    if (strncmp(pair, "SE_SNK_FS_", 10) == 0 && n > 12 && pair[n - 2] == '_' && pair[n - 1] >= '1' &&
+        pair[n - 1] <= '3') {
+        static const char* const kFoot[3] = {"FSL", "FSR", "LND"};
+        snprintf(name, sizeof(name), "SE_MAR_%s_%.*s", kFoot[pair[n - 1] - '1'], (int)(n - 12), pair + 10);
+        if ((top = rspFind(name)) >= 0) {
+            return top;
+        }
+    }
+    if (strncmp(pair, "SE_MAR_Hammer_Hit_", 18) == 0 && n < sizeof(name) && pair[n - 1] >= '0' && pair[n - 1] <= '9') {
+        snprintf(name, sizeof(name), "%.*s", (int)(n - 1), pair);
+        if ((top = rspFind(name)) >= 0) {
+            return top;
+        }
+    }
+    if ((top = rspFind(pair)) >= 0) {
+        return top;
+    }
+    return rspVariedOf(pair);
+}
+
+/* the waves of p's layers; a layer the archive has no wave for is left out. How many there are */
+static int gather(RspPlay* p, Wave* waves[RSP_LAYERS]) {
+    char why[160];
+    int i, n = 0;
+    for (i = 0; i < p->layers; i++) {
+        RspLayer l = p->layer[i];
+        const Pitch v = {l.pitch, 0.f, 0.f, l.muffle, l.highPass, l.bandPass};
+        const int sound = portNxSarFind(sSar, l.wave);
+        Wave* w;
+        why[0] = '\0';
+        w = sound >= 0 ? waveFor(sound, &v, why, sizeof(why)) : NULL;
+        if (w == NULL) {
+            static int sSaid;
+            char k[20];
+            if (sSaid < 20) {
+                sSaid++;
+                printf("[remake sfx] a layer left out: %s %s\n", logKey(l.wave, k), sound < 0 ? "isn't in the archive" : why);
+                portLogFlushSoon();
+            }
+            continue;
+        }
+        LOCK();
+        if (sLoadingN < (int)(sizeof(sLoading) / sizeof(sLoading[0]))) {
+            sLoading[sLoadingN++] = w;
+        }
+        UNLOCK();
+        l.id = n;
+        waves[n] = w;
+        p->layer[n++] = l;
+    }
+    p->layers = n;
+    return n;
+}
+
+static void gathered(void) {
+    LOCK();
+    sLoadingN = 0;
+    UNLOCK();
+}
+
+static float envelopes(const RspLayer* l, float ms) {
+    float v = 1.f;
+    int i;
+    for (i = 0; i < l->envelopes; i++) {
+        const RspEnvelope* e = &l->envelope[i];
+        float t = ms + e->age;
+        if (t < e->attack) {
+            v *= t / e->attack;
+            continue;
+        }
+        t -= e->attack + e->hold;
+        v *= t < 0.f ? 1.f : t < e->decay ? 1.f + (e->sustain - 1.f) * t / e->decay : e->sustain;
+    }
+    return v;
+}
+
+/* a sound that its row silences altogether here (its field or battle volume 0) keeps the other's: the pair is ours */
+static void modeHeard(RspPlay* p) {
+    float most[2] = {0.f, 0.f};
+    int i, k;
+    for (i = 0; i < p->layers; i++) {
+        for (k = 0; k < 2; k++) {
+            most[k] = fmaxf(most[k], p->layer[i].mode[k] * p->layer[i].volume);
+        }
+    }
+    for (k = 0; k < 2; k++) {
+        for (i = 0; most[k] <= 0.f && i < p->layers; i++) {
+            p->layer[i].mode[k] = p->layer[i].mode[1 - k];
+        }
+    }
+}
+
+#define REF_FRAMES (RATE * 8) /* (no sound is louder later than that) */
+
+/* the level of the sound at top, every layer in its place, with nothing left to chance: what it is brought to the
+   game's loudness by, so its layers and variants keep their own differences. 0 when there's nothing to measure */
+static int refOf(int top, Ref* out) {
+    const int key = top * 2 + sBattle + 1;
+    Ref* at = &sRefs[(unsigned)key % (sizeof(sRefs) / sizeof(sRefs[0]))];
+    Wave* w[RSP_LAYERS];
+    RspPlay p;
+    float best = 0.f;
+    int i, n;
+    if (at->key == key) {
+        *out = *at;
+        return 1;
+    }
+    rspPlay(top, 1, &p);
+    if ((n = gather(&p, w)) == 0) {
+        return 0;
+    }
+    modeHeard(&p);
+    memset(out, 0, sizeof(*out));
+    out->key = key;
+    for (i = 0; i < n; i++) {
+        const float v = p.layer[i].volume * p.layer[i].mode[sBattle] * w[i]->gain * w[i]->loud;
+        if (v > best) {
+            best = v;
+            out->back = w[i]->gain * w[i]->loud;
+        }
+    }
+    if (n == 1 && p.layer[0].envelopes == 0) {
+        const float g = w[0]->gain * p.layer[0].volume * p.layer[0].mode[sBattle];
+        out->loud = g * w[0]->loud;
+        out->peak = g * w[0]->peakAll;
+        out->rms = g * w[0]->rmsHead;
+    } else {
+        unsigned frames = 0, k;
+        float *sum, peak = 0.f;
+        short* pcm;
+        for (i = 0; i < n; i++) {
+            const unsigned from = (unsigned)(p.layer[i].delay * (RATE / 1000.f));
+            const unsigned end = from + (w[i]->loopEnd != 0 ? w[i]->frames + RATE : w[i]->frames);
+            frames = end > frames ? end : frames;
+        }
+        frames = frames > REF_FRAMES ? REF_FRAMES : frames;
+        sum = (float*)calloc((size_t)frames * 2u, sizeof(float));
+        pcm = (short*)malloc((size_t)frames * 4u);
+        if (sum == NULL || pcm == NULL) {
+            free(sum);
+            free(pcm);
+            return 0;
+        }
+        for (i = 0; i < n; i++) {
+            const RspLayer* l = &p.layer[i];
+            const unsigned from = (unsigned)(l->delay * (RATE / 1000.f));
+            const float g = w[i]->gain * l->volume * l->mode[sBattle];
+            unsigned q = (unsigned)(l->start * (RATE / 1000.f));
+            for (k = from; k < frames; k++, q++) {
+                float e = g;
+                if (w[i]->loopEnd != 0 && q >= w[i]->loopEnd) {
+                    q = w[i]->loopStart;
+                }
+                if (q >= w[i]->frames || (l->longest > 0.f && (float)(k - from) > l->longest * (RATE / 1000.f))) {
+                    break;
+                }
+                if (l->envelopes > 0) {
+                    e *= envelopes(l, (float)(k - from) * (1000.f / RATE));
+                }
+                sum[k * 2] += e * w[i]->pcm[q * 2];
+                sum[k * 2 + 1] += e * w[i]->pcm[q * 2 + 1];
+            }
+        }
+        for (k = 0; k < frames * 2u; k++) {
+            peak = fmaxf(peak, fabsf(sum[k]));
+        }
+        if (peak > 0.f) {
+            Wave t;
+            const float scale = 30000.f / peak;
+            memset(&t, 0, sizeof(t));
+            for (k = 0; k < frames * 2u; k++) {
+                pcm[k] = (short)(sum[k] * scale);
+            }
+            t.pcm = pcm;
+            t.frames = frames;
+            t.rate = RATE;
+            t.pitch = 1.f;
+            waveMeasure(&t);
+            out->loud = t.loud / scale;
+            out->peak = peak;
+            out->rms = t.rmsHead / scale;
+        }
+        free(sum);
+        free(pcm);
+    }
+    if (out->loud <= 0.f || out->back <= 0.f) {
+        return 0;
+    }
+    out->back /= out->loud;
+    out->loud *= out->back;
+    out->peak *= out->back;
+    out->rms *= out->back;
+    *at = *out;
+    return 1;
+}
+
+/* (under the lock) the slot plays its one wave as it is, at its voice's pitch */
+static void armOne(Slot* s, Wave* w, const Pitch* p) {
+    RspLayer* l = &s->play.layer[0];
+    int i;
+    memset(&s->play, 0, sizeof(s->play));
+    s->play.top = -1;
+    s->play.layers = 1;
+    l->volume = l->mode[0] = l->mode[1] = 1.f;
+    l->pitchRandom = p->low != p->high ? pitchDraw(p->low, p->high) : 0.f;
+    l->muffle = p->muffle;
+    l->sendA = l->sendB = -1.f;
+    l->group = -1;
+    l->priority = 64;
+    for (i = 0; i < RSP_PATH; i++) {
+        l->path[i] = -1;
+    }
+    s->waves[0] = w;
+    s->layers = 1;
+    s->loud = w->gain * w->loud;
+    s->refPeak = w->gain * w->peakAll;
+    s->refRms = w->gain * w->rmsHead;
+    s->wave = w;
+}
+
+/* the slot plays the remake's row top as the remake does; its level by the row level (its own, or the plain form's of
+   one the remake has quieter forms of). The loudest layer's wave, NULL: nothing of it can be read */
+static Wave* armTop(int slot, unsigned serial, int top, int level) {
+    Slot* s = &sSlot[slot];
+    Wave* w[RSP_LAYERS];
+    Wave* most = NULL;
+    RspPlay p;
+    Ref ref;
+    float best = -1.f;
+    int i;
+    if (top < 0) {
+        return NULL;
+    }
+    rspPlay(top, 0, &p);
+    if (gather(&p, w) == 0 || !refOf(level, &ref)) {
+        gathered();
+        return NULL;
+    }
+    modeHeard(&p);
+    for (i = 0; i < p.layers; i++) {
+        const float v = p.layer[i].volume * p.layer[i].mode[sBattle] * w[i]->gain * w[i]->loud;
+        if (v > best) {
+            best = v;
+            most = w[i];
+        }
+    }
+    LOCK();
+    if (s->serial == serial) {
+        memcpy(s->waves, w, sizeof(w));
+        s->play = p;
+        for (i = 0; i < p.layers; i++) {
+            s->play.layer[i].volume *= ref.back;
+        }
+        s->layers = p.layers;
+        s->loud = ref.loud;
+        s->refPeak = ref.peak;
+        s->refRms = ref.rms;
+        s->cat = PORT_MIX_SFX;
+        s->wave = w[0];
+    }
+    sLoadingN = 0;
+    UNLOCK();
+    if (logAll()) {
+        char k[20];
+        if (p.dropped > 0 || p.deep) {
+            printf("[remake sfx] %s: %d quiet layers left out%s\n", logKey(rspName(top), k), p.dropped,
+                   p.deep ? ", and a name inside itself" : "");
+        }
+        for (i = 0; i < p.layers; i++) {
+            const RspLayer* l = &p.layer[i];
+            printf("[remake sfx]   slot %d layer %d: %s after %.0f ms, %+.2f dB, %+.2f semitones (%+.2f of it at random), "
+                   "group %s, low-pass %.0f Hz, high-pass %.0f Hz, band-pass %d (0 none)\n",
+                   slot, i + 1, logKey(l->wave, k), (double)l->delay,
+                   20.0 * log10(fmax(1e-5, (double)(l->volume * l->mode[sBattle]))),
+                   12.0 * (double)(l->pitch + l->pitchRandom), 12.0 * (double)l->pitchRandom,
+                   l->group >= 0 ? rspGroupName(l->group) : "-", lowPassHz(l->muffle),
+                   l->highPass > 0.f ? highPassHz(l->highPass) : 0.0, l->bandPass > 0.f);
+        }
+        portLogFlushSoon();
+    }
+    return most;
+}
+
+/* " (... layers of #key)" for the log, "" for its one wave */
+static const char* layersLog(int slot, char* out, size_t size) {
+    char k[20];
+    const RspPlay* p = &sSlot[slot].play;
+    out[0] = '\0';
+    if (p->top >= 0) {
+        snprintf(out, size, ", %d of %s", p->layers, logKey(rspName(p->top), k));
+    }
+    return out;
+}
+
 void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
     Wave* w = NULL;
     char why[160];
     int pDo = 0, pIndex = -1, pLearned = 0;
     float pPeak = 0.f, pMatch = 1.f;
     double pRms = 0.0;
+    float pLoud = 0.f;
     if (slot < 0 || slot >= SLOTS) {
         return;
     }
     LOCK();
     if (sSlot[slot].wave != NULL && sSlot[slot].started) {
         pDo = 1;
+        pLoud = sSlot[slot].loudAll;
         pIndex = sSlot[slot].index;
         pPeak = slotPeak(slot);
         pRms = sSlot[slot].rmsHead > 0.f ? sSlot[slot].rmsHead
@@ -894,13 +1457,14 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
     sSlot[slot].peak = 0.f;
     sSlot[slot].peakAll = 0.f;
     sSlot[slot].rmsHead = 0.f;
+    sSlot[slot].loudAll = 0.f;
     sSlot[slot].energy = 0.0;
     sSlot[slot].started = 0;
     sSlot[slot].learned = 0;
     sSlot[slot].match = 1.f;
     UNLOCK();
     if (pDo) {
-        parityCheck(slot, pIndex, pPeak, pRms, pLearned, pMatch, 1); /* (the sound it had, cut short) */
+        parityCheck(slot, pIndex, pPeak, pRms, pLoud, pLearned, pMatch, 1); /* (the sound it had, cut short) */
     }
     salPcTagPeakTake(slot + 1); /* (the game's sound on it starts its measure afresh) */
     salPcTagRmsTake(slot + 1);
@@ -913,6 +1477,7 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
     sSlot[slot].wave = NULL;
     sSlot[slot].silent = 0;
     sSlot[slot].keep = 0;
+    sSlot[slot].layers = 0;
     sSlot[slot].started = 0;
     UNLOCK();
     if (name == NULL || name[0] == '\0' || index < 0 || index >= LIST || !portRemakeSfxActive()) {
@@ -952,14 +1517,29 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
             if (pick < 0 && rtNameHasKey(scene) && !rtNamesReady()) {
                 sPickStale = 1;
             }
-            if (pick >= 0 && (w = waveFor(pick, why, sizeof(why))) != NULL) {
+            const Pitch p = pitchOf(scene, via);
+            const int top = topOf(scene);
+            if (armTop(slot, serial, top, top) != NULL) {
+                char k1[20], more[64];
+                printf("[remake sfx] %s -> %s (the scene's one sound%s%s, slot %d)\n", name, logKey(scene, k1),
+                       keep ? ", plays out" : "", layersLog(slot, more, sizeof(more)), slot);
+                portLogFlushSoon();
+                LOCK();
+                if (sSlot[slot].serial == serial) {
+                    sSlot[slot].keep = keep;
+                }
+                UNLOCK();
+                return;
+            }
+            if (pick >= 0 && (w = waveFor(pick, &p, why, sizeof(why))) != NULL) {
                 char k1[20], k2[20];
+                pitchLog(name, p);
                 printf("[remake sfx] %s -> %s%s%s (the scene's one sound%s, slot %d)\n", name, logKey(scene, k1),
                        via != NULL ? " = " : "", via != NULL ? logKey(via, k2) : "", keep ? ", plays out" : "", slot);
                 portLogFlushSoon();
                 LOCK();
                 if (sSlot[slot].serial == serial) {
-                    sSlot[slot].wave = w;
+                    armOne(&sSlot[slot], w, &p);
                     sSlot[slot].keep = keep;
                     sSlot[slot].cat = PORT_MIX_SFX;
                 }
@@ -970,6 +1550,15 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
     }
     if (sSpeakerBlip[0] != '\0' && strcmp(name, BLIP_NAME) == 0) {
         /* who talks has a blip of their own: that, else the table's */
+        const int voice = sSpeakerPlain[0] != '\0' && seqOn() ? rspFind(sSpeakerBlip) : -1;
+        if (voice >= 0 && armTop(slot, serial, voice, rspFind(sSpeakerPlain)) != NULL) {
+            if (logAll()) {
+                char k[20];
+                printf("[remake sfx] %s -> %s (the speaker's, slot %d)\n", name, logKey(sSpeakerBlip, k), slot);
+                portLogFlushSoon();
+            }
+            return;
+        }
         if (strcmp(sLastBlip, sSpeakerBlip) != 0) {
             snprintf(sLastBlip, sizeof(sLastBlip), "%s", sSpeakerBlip);
             sLastBlipPick = findSound(sLastBlip, NULL);
@@ -978,7 +1567,8 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
                 sPickStale = 1;
             }
         }
-        if (sLastBlipPick >= 0 && (w = waveFor(sLastBlipPick, why, sizeof(why))) != NULL) {
+        const Pitch blip = pitchOf(sLastBlip, NULL);
+        if (sLastBlipPick >= 0 && (w = waveFor(sLastBlipPick, &blip, why, sizeof(why))) != NULL) {
             if (logAll()) {
                 char k[20];
                 printf("[remake sfx] %s -> %s (the speaker's, slot %d)\n", name, logKey(sLastBlip, k), slot);
@@ -986,7 +1576,8 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
             }
             LOCK();
             if (sSlot[slot].serial == serial) {
-                sSlot[slot].wave = w;
+                const Pitch flat = {0};
+                armOne(&sSlot[slot], w, &flat);
                 sSlot[slot].cat = PORT_MIX_SFX;
             }
             UNLOCK();
@@ -1024,7 +1615,7 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
             }
             sStepName[index] = pair;
         }
-        if (sPick[index] < 0 && !sLogged[index]) {
+        if (sPick[index] < 0 && !sLogged[index] && topOf(pair) < 0) {
             sLogged[index] = 1;
             printf("[remake sfx] %s: the game's (no remake counterpart)\n", name);
             portLogFlushSoon();
@@ -1047,7 +1638,19 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
             int pick;
             snprintf(step, sizeof(step), "%.*s%s%c", (int)(mat + 4 - t), t, sFloor, t[len - 1]);
             pick = findSound(step, NULL);
-            if (pick >= 0 && (w = waveFor(pick, why, sizeof(why))) != NULL) {
+            const Pitch p = pitchOf(step, NULL);
+            const int top = topOf(step);
+            if ((w = armTop(slot, serial, top, top)) != NULL) {
+                if (logAll()) {
+                    char k[20], more[64];
+                    printf("[remake sfx] %s -> %s (the floor's%s, slot %d)\n", name,
+                           logKey(portNxSarName(sSar, w->sound), k), layersLog(slot, more, sizeof(more)), slot);
+                    portLogFlushSoon();
+                }
+                return;
+            }
+            if (pick >= 0 && (w = waveFor(pick, &p, why, sizeof(why))) != NULL) {
+                pitchLog(name, p);
                 if (logAll()) {
                     char k[20];
                     printf("[remake sfx] %s -> %s (the floor's, slot %d)\n", name, logKey(step, k), slot);
@@ -1055,7 +1658,7 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
                 }
                 LOCK();
                 if (sSlot[slot].serial == serial) {
-                    sSlot[slot].wave = w;
+                    armOne(&sSlot[slot], w, &p);
                     sSlot[slot].cat = PORT_MIX_SFX;
                 }
                 UNLOCK();
@@ -1063,8 +1666,34 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
             }
         }
     }
+    if (sTop[index] == -2) {
+        char buf[96];
+        sTop[index] = topOf(portRemakeSfxPair(name, buf, sizeof(buf)));
+        if (sTop[index] < 0 && seqOn() && !rsTablesReady() && !rvDataFailed()) {
+            sTop[index] = -2; /* (asked again once the tables are read) */
+        }
+    }
+    if (sTop[index] >= 0 && (w = armTop(slot, serial, sTop[index], sTop[index])) != NULL) {
+        if (!sLogged[index] || logAll()) {
+            char k[20], more[64];
+            sLogged[index] = 1;
+            printf("[remake sfx] %s -> %s%s (slot %d%s)\n", name, logKey(portNxSarName(sSar, w->sound), k),
+                   w->loopEnd != 0 ? ", looping" : "", slot, layersLog(slot, more, sizeof(more)));
+            portLogFlushSoon();
+        }
+        return;
+    }
     if (sPick[index] >= 0) {
-        w = waveFor(sPick[index], why, sizeof(why));
+        char buf[96];
+        Pitch p;
+        const char* pair;
+        if (!sPitchKnown[index]) {
+            pair = portRemakeSfxPair(name, buf, sizeof(buf));
+            sPickPitch[index] = pitchOf(pair, portNxSarName(sSar, sPick[index]));
+            sPitchKnown[index] = (unsigned char)rsTablesReady(); /* (else asked again once they are read) */
+        }
+        p = sPickPitch[index];
+        w = waveFor(sPick[index], &p, why, sizeof(why));
         if (w == NULL) {
             char k[20];
             printf("[remake sfx] %s: the game's (%s can't be read: %s)\n", name,
@@ -1081,9 +1710,10 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
                    w->loopEnd != 0 ? ", looping" : "", slot);
             portLogFlushSoon();
         }
+        pitchLog(name, p);
         LOCK();
         if (sSlot[slot].serial == serial) {
-            sSlot[slot].wave = w;
+            armOne(&sSlot[slot], w, &p);
             sSlot[slot].cat = PORT_MIX_SFX;
         }
         UNLOCK();
@@ -1104,7 +1734,7 @@ static float matchFor(double game, double rms, float peak) {
     return m;
 }
 
-static void parityCheck(int slot, int index, float peak, double rms, int learned, float match, int cut) {
+static void parityCheck(int slot, int index, float peak, double rms, float loud, int learned, float match, int cut) {
     const int seen = salPcTagRmsPeek(slot + 1); /* (over the part heard so far: louder than game when it is a part) */
     const int game = salPcTagRmsTake(slot + 1);
     /* (cut: the game stopped its sound or took its slot again. Before PARITY_MS of it were heard, the game's level is
@@ -1121,9 +1751,19 @@ static void parityCheck(int slot, int index, float peak, double rms, int learned
     if (index < 0 || name == NULL || part || gameSilent(index)) {
         return; /* (gameSilent: what the measure heard was another voice's) */
     }
+    /* (a swell: a wave whose head is more than PARITY_DB under its own loudest window, as the remake's cutscene sounds
+       for the game's song-type effects are (#h44bb1a9f2d2ca8d7 for the pedestal's map, -60 dB at its first 250 ms and
+       -26 dB a second later). Its head against the game's said nothing of the sound: the map's was found QUIETER and
+       the game's played from then on, and a learned boost would have put every later play 12 dB over. Judged whole:
+       its loudest window, and nothing learned from the head; the remake's own level, at the game's volume) */
+    const int swell = loud > 0.f && rms * 3.1623 < (double)loud;
+    /* (QUIETER only when even the remake's loudest window is PARITY_DB under the game's: a head a few dB under its
+       body against a loud game head (the game's song-type effects, SFX_OFF3_VIEW_ROOM1 -29 against -12) sent a sound
+       the remake has at full back to the game's) */
+    const double judged = loud > rms ? (double)loud : rms;
     gdb = 20.f * log10f((float)(game > 0 ? game : 1) / 32768.f);
-    rdb = 20.f * log10f((float)(rms > 1.0 ? rms : 1.0) / 32768.f);
-    m = learned ? match : game >= PARITY_HEARD ? matchFor(game, rms, peak) : 1.f;
+    rdb = 20.f * log10f((float)(judged > 1.0 ? judged : 1.0) / 32768.f);
+    m = learned ? match : swell ? 1.f : game >= PARITY_HEARD ? matchFor(game, rms, peak) : 1.f;
     mdb = 20.f * log10f(m);
     /* (measured at the start, learned 2: its level stays the measure's, but a play the game makes louder than measured
        (the first star point of a battle, 10 dB over the later ones) only falls back to the game's own when even the
@@ -1139,13 +1779,13 @@ static void parityCheck(int slot, int index, float peak, double rms, int learned
         quietAdd(name);
         return;
     }
-    if (!learned && game >= PARITY_HEARD && rms > 0.5) {
+    if (!learned && !swell && game >= PARITY_HEARD && rms > 0.5) {
         sMatch[index] = m;
         levelAdd(name, mdb);
     }
     if (logAll()) {
-        printf("[sfx parity] %s: the remake's %.1f dB RMS %+.1f dB, the game's %.1f dB (slot %d)\n", name, rdb, mdb,
-               gdb, slot);
+        printf("[sfx parity] %s: the remake's %.1f dB RMS %+.1f dB, the game's %.1f dB (slot %d)%s\n", name, rdb, mdb,
+               gdb, slot, swell ? " (a swell: judged by its loudest window)" : "");
         portLogFlushSoon();
     }
 }
@@ -1168,18 +1808,66 @@ int portRemakeSfxCategory(int slot, unsigned serial, int cat) {
     return armed ? PORT_MIX_SILENT : cat;
 }
 
-static int sHanded, sHandedTo, sHandedIndex; /* (startVoice's hand-over, logged outside the lock) */
+static int sHanded, sHandedTo, sHandedIndex; /* (startVoices' hand-over, logged outside the lock) */
 static unsigned sHandedPos;
 
-/* a voice for slot's wave (under the lock) */
-static void startVoice(int slot) {
+/* a voice fading out over at least frames, or its row's own release when that's longer */
+static void letGo(Voice* v, int frames) {
+    const int own = (int)(v->l.release * (RATE / 1000.f));
+    if (v->fade == 0) {
+        if (v->wait != 0) { /* (not started yet: never) */
+            v->wave->users--;
+            v->wave = NULL;
+            return;
+        }
+        v->fade = v->fadeOf = own > frames ? own : frames;
+    }
+}
+
+static unsigned sFightBorn; /* (sBorn as the fight began) */
+
+void portRemakeSfxFightOut(int ms) {
+    int i;
+    LOCK();
+    for (i = 0; i < VOICES && sBattle; i++) {
+        if (sVoice[i].wave != NULL && (int)(sVoice[i].born - sFightBorn) > 0) {
+            letGo(&sVoice[i], ms * (RATE / 1000));
+        }
+    }
+    UNLOCK();
+}
+
+/* a free voice (under the lock): else the oldest one let finish; -1 none */
+static int freeVoice(void) {
+    int i, pick = -1;
+    for (i = 0; i < VOICES; i++) {
+        if (sVoice[i].wave == NULL) {
+            return i;
+        }
+        if (sVoice[i].owner < 0 && (pick < 0 || sVoice[i].born < sVoice[pick].born)) {
+            pick = i;
+        }
+    }
+    if (pick >= 0) {
+        sVoice[pick].wave->users--;
+        sVoice[pick].wave = NULL;
+    }
+    return pick;
+}
+
+/* the voices for slot's sound (under the lock): RSP_OK, or why the remake's own limits keep it out */
+static int startVoices(int slot) {
     Slot* s = &sSlot[slot];
-    int i, pick = -1, same = 0, oldest = -1;
-    if (s->wave->loopEnd != 0 && s->index >= 0) {
-        /* the same looping sound the game just ended by itself and starts again: that voice goes on */
+    RspPlay* p = &s->play;
+    const unsigned play = ++sPlayNo ? sPlayNo : ++sPlayNo;
+    float thin = 1.f, thinLow = 0.f;
+    int i, k, handed = 0;
+    if (s->index >= 0) {
+        /* the same looping sound the game just ended by itself and starts again: its voices go on */
         for (i = 0; i < VOICES; i++) {
             Voice* v = &sVoice[i];
-            if (v->wave == s->wave && v->owner < 0 && v->linger > 0 && v->fade == 0 && v->index == s->index) {
+            if (v->wave != NULL && v->wave->loopEnd != 0 && v->owner < 0 && v->linger > 0 && v->fade == 0 &&
+                v->index == s->index && (p->top >= 0 ? v->l.path[0] == p->top : v->wave == s->wave)) {
                 sHanded = 1;
                 sHandedTo = slot;
                 sHandedIndex = s->index;
@@ -1191,56 +1879,100 @@ static void startVoice(int slot) {
                 v->pan = s->pan;
                 v->cat = s->cat;
                 v->match = s->match;
-                return;
+                handed = 1;
             }
         }
-    }
-    /* one wave started over and over (a crowd member's sound for each of a hundred members): no more than SAME_WAVE
-       of it at once, so a long wave doesn't pile up on itself into a roar */
-    for (i = 0; i < VOICES; i++) {
-        if (sVoice[i].wave == s->wave && sVoice[i].fade == 0) {
-            same++;
-            if (oldest < 0 || sVoice[i].born < sVoice[oldest].born) {
-                oldest = i;
-            }
+        if (handed) {
+            return RSP_OK;
         }
     }
-    if (same >= SAME_WAVE && oldest >= 0) {
-        sVoice[oldest].owner = -1;
-        sVoice[oldest].fade = FADE_FRAMES;
+    if (p->top >= 0 && limitsOn()) {
+        static RspLive live[VOICES];
+        static unsigned char stop[VOICES];
+        const double now = nowMs();
+        int why;
+        for (i = 0; i < VOICES; i++) {
+            const Voice* v = &sVoice[i];
+            live[i].used = v->wave == NULL || v->l.path[0] < 0 ? 0 : v->fade > 0 ? 2 : 1;
+            live[i].play = v->play;
+            live[i].start = (float)(v->startMs - now);
+            live[i].group = v->l.group;
+            live[i].priority = v->l.priority;
+            memcpy(live[i].path, v->l.path, sizeof(live[i].path));
+            stop[i] = 0;
+        }
+        why = rspAdmit(p, play, 0.f, live, VOICES, stop, &thin, &thinLow);
+        for (i = 0; i < VOICES; i++) {
+            if (stop[i] != 0 && sVoice[i].wave != NULL) {
+                if (stop[i] == 1) {
+                    sVoice[i].l.release = 0.f; /* (at once) */
+                }
+                sVoice[i].owner = -1;
+                letGo(&sVoice[i], FADE_FRAMES);
+            }
+        }
+        if (why != RSP_OK) {
+            return why;
+        }
     }
-    for (i = 0; i < VOICES; i++) {
-        if (sVoice[i].wave == NULL) {
-            pick = i;
+    for (k = 0; k < p->layers; k++) {
+        const RspLayer* l = &p->layer[k];
+        Wave* w = s->waves[l->id];
+        Voice* v;
+        int same = 0, oldest = -1;
+        /* one wave started over and over (a crowd member's sound for each of a hundred members): no more than SAME_WAVE
+           of it at once, so a long wave doesn't pile up on itself into a roar (where the remake has no limit for it) */
+        for (i = 0; i < VOICES; i++) {
+            if (sVoice[i].wave == w && sVoice[i].fade == 0 && sVoice[i].play != play) {
+                same++;
+                if (oldest < 0 || sVoice[i].born < sVoice[oldest].born) {
+                    oldest = i;
+                }
+            }
+        }
+        if (same >= SAME_WAVE && (p->top < 0 || !limitsOn() || !rspLimited(p))) {
+            sVoice[oldest].owner = -1;
+            letGo(&sVoice[oldest], FADE_FRAMES);
+        }
+        if ((i = freeVoice()) < 0) {
             break;
         }
+        v = &sVoice[i];
+        memset(v, 0, sizeof(*v));
+        v->wave = w;
+        v->owner = slot;
+        v->serial = s->serial;
+        v->pos = l->start * (RATE / 1000.0);
+        v->step = (double)w->rate * w->pitch / RATE;
+        if (l->pitchRandom != 0.f) {
+            v->step *= exp2f(l->pitchRandom);
+        }
+        v->vol = s->vol;
+        v->pan = s->pan;
+        v->cat = s->cat;
+        v->born = ++sBorn;
+        v->match = s->match;
+        v->index = s->index;
+        v->l = *l;
+        v->l.volume *= thin;
+        v->thin = thinLow;
+        v->play = play;
+        v->startMs = nowMs() + l->delay;
+        v->wait = l->stage > 0 ? HELD : (int)(l->delay * (RATE / 1000.f));
+        v->env = 1.f;
+        v->bend = 1.0;
+        w->users++;
     }
-    if (pick < 0) {
-        for (i = 0; i < VOICES; i++) { /* (all busy: the oldest one let finish) */
-            if (sVoice[i].owner < 0) {
-                sVoice[i].wave->users--;
-                pick = i;
+    if (p->triggerCount > 0 && limitsOn()) {
+        rspEventStart(p, play);
+        for (i = 0; i < (int)(sizeof(sEvents) / sizeof(sEvents[0])); i++) {
+            if (sEvents[i] == 0) {
+                sEvents[i] = play;
                 break;
             }
         }
     }
-    if (pick < 0) {
-        return;
-    }
-    sVoice[pick].wave = s->wave;
-    sVoice[pick].owner = slot;
-    sVoice[pick].serial = s->serial;
-    sVoice[pick].pos = 0.0;
-    sVoice[pick].step = (double)s->wave->rate * s->wave->pitch / RATE;
-    sVoice[pick].vol = s->vol;
-    sVoice[pick].pan = s->pan;
-    sVoice[pick].cat = s->cat;
-    sVoice[pick].fade = 0;
-    sVoice[pick].born = ++sBorn;
-    sVoice[pick].match = s->match;
-    sVoice[pick].linger = 0;
-    sVoice[pick].index = s->index;
-    s->wave->users++;
+    return RSP_OK;
 }
 
 /* (under the lock, as the slot's sound starts) its level from the game's sound measured at the start: both at the
@@ -1255,16 +1987,16 @@ static void measuredMatch(Slot* s) {
     s->measured = 0;
     s->entryVol = s->index >= 0 && portPsndSfxInfo(s->index, &fx, &vol, &pitch) ? vol : 127;
     game = s->index >= 0 ? portSfxGameLevel(s->index) : 0.f;
-    if (game > 0.f && s->entryVol > 0 && s->wave != NULL && s->wave->loud > 0.f) {
-        const float raw = LEVEL * s->wave->gain * salPcVolCurve((float)s->entryVol / 127.0f);
-        s->match = matchFor(game, raw * s->wave->loud, raw * s->wave->peakAll);
+    if (game > 0.f && s->entryVol > 0 && s->wave != NULL && s->loud > 0.f) {
+        const float raw = LEVEL * salPcVolCurve((float)s->entryVol / 127.0f);
+        s->match = matchFor(game, raw * s->loud, raw * s->refPeak);
         s->learned = 1;
         s->measured = 1;
     }
 }
 
 void portRemakeSfxSlot(int slot, unsigned serial, int volume, int pan) {
-    int i;
+    int i, refused = RSP_OK, refusedIndex = -1;
     if (slot < 0 || slot >= SLOTS) {
         return;
     }
@@ -1277,7 +2009,12 @@ void portRemakeSfxSlot(int slot, unsigned serial, int volume, int pan) {
         if (!s->started) {
             s->started = 1;
             measuredMatch(s);
-            startVoice(slot);
+            refused = startVoices(slot);
+            if (refused != RSP_OK) { /* (the game's own goes on, silent, for what waits on it) */
+                refusedIndex = s->index;
+                s->wave = NULL;
+                s->silent = 1;
+            }
         }
         for (i = 0; i < VOICES; i++) {
             if (sVoice[i].wave != NULL && sVoice[i].owner == slot && sVoice[i].serial == serial) {
@@ -1290,6 +2027,12 @@ void portRemakeSfxSlot(int slot, unsigned serial, int volume, int pan) {
     i = sHanded && sHandedTo == slot ? slot : -1;
     sHanded = 0;
     UNLOCK();
+    if (refused != RSP_OK && logAll()) {
+        static const char* const kWhy[] = {"", "too soon after its last", "as many of it as may play", "its group is full"};
+        const char* nm = portPsndSfxName(refusedIndex);
+        printf("[remake sfx] %s refused: limit (%s, slot %d)\n", nm != NULL ? nm : "?", kWhy[refused & 3], slot);
+        portLogFlushSoon();
+    }
     if (i >= 0) {
         const char* nm = portPsndSfxName(sHandedIndex);
         printf("[remake sfx] %s goes on in slot %d at its frame %u (the same loop, the game's part again: not from "
@@ -1311,8 +2054,8 @@ static void releaseSlot(int slot, int stop) {
         v->owner = -1;
         v->index = sSlot[slot].index;
         if (stop) {
-            v->fade = FADE_FRAMES;
             v->linger = 0;
+            letGo(v, FADE_FRAMES);
         } else if (v->wave->loopEnd != 0 && v->fade == 0) {
             v->linger = LINGER_FRAMES;
         }
@@ -1323,12 +2066,14 @@ void portRemakeSfxOff(int slot) {
     int pDo = 0, pIndex = -1, pLearned = 0;
     float pPeak = 0.f, pMatch = 1.f;
     double pRms = 0.0;
+    float pLoud = 0.f;
     if (slot < 0 || slot >= SLOTS) {
         return;
     }
     LOCK();
     if (sSlot[slot].wave != NULL && sSlot[slot].started) {
         pDo = 1;
+        pLoud = sSlot[slot].loudAll;
         pIndex = sSlot[slot].index;
         pPeak = slotPeak(slot);
         pRms = sSlot[slot].rmsHead > 0.f ? sSlot[slot].rmsHead
@@ -1343,13 +2088,157 @@ void portRemakeSfxOff(int slot) {
     sSlot[slot].live = 0;
     UNLOCK();
     if (pDo) {
-        parityCheck(slot, pIndex, pPeak, pRms, pLearned, pMatch, 1); /* (stopped by the game) */
+        parityCheck(slot, pIndex, pPeak, pRms, pLoud, pLearned, pMatch, 1); /* (stopped by the game) */
+    }
+}
+
+/* ---- Sounds with no slot of the game's ---- */
+
+#define OWN_HANDLE 0x40000000 /* (no id of the game's has it with a slot this far up) */
+static unsigned sOwnSerial;
+static int sOwnCat = PORT_MIX_SFX; /* (portRemakeSfxOwnAmbience's) */
+
+int portRemakeSfxOwn(const char* name, const char* plain, int gcSound, int volume) {
+    const int index = gcSound & (LIST - 1);
+    const int top = seqOn() && portRemakeSfxActive() && rvDataLoad() ? rspFind(name) : -1;
+    int i, level, why, handle = 0;
+    Slot* s;
+    if (top < 0) {
+        return -1;
+    }
+    level = plain != NULL ? rspFind(plain) : top;
+    if (psndGetFlag() & PSND_FLAG_SFX_OFF) {
+        return 0;
+    }
+    if (!sQuietRead) {
+        quietRead();
+    }
+    LOCK();
+    for (i = SLOTS; i < SLOTS + OWN_SLOTS && sSlot[i].wave != NULL; i++) {
+    }
+    UNLOCK();
+    if (i == SLOTS + OWN_SLOTS) {
+        return 0; /* (all taken: not heard, as with the game's) */
+    }
+    s = &sSlot[i];
+    LOCK();
+    memset(s, 0, sizeof(*s));
+    s->serial = ++sOwnSerial & 0x3FFFFF;
+    s->index = index;
+    s->heardAt = -1;
+    UNLOCK();
+    if (armTop(i, s->serial, top, level >= 0 ? level : top) == NULL) {
+        return -1;
+    }
+    LOCK();
+    s->pan = 64;
+    s->started = 1;
+    s->cat = sOwnCat;
+    measuredMatch(s);
+    if (!s->measured) { /* (the game's own never plays beside it: nothing to follow) */
+        s->match = sMatch[index] > 0.f ? sMatch[index] : 1.f;
+        s->learned = 1;
+    }
+    s->vol = (s->entryVol > 0 ? s->entryVol : 127) * (volume < 0 ? 0 : volume > 127 ? 127 : volume) / 127;
+    why = startVoices(i);
+    if (why != RSP_OK) {
+        s->wave = NULL;
+    } else {
+        handle = OWN_HANDLE | (int)(s->serial << 5) | (i - SLOTS);
+    }
+    UNLOCK();
+    if (logAll()) {
+        char k[20];
+        printf("[remake sfx] own %s%s (slot %d)\n", logKey(name, k), why != RSP_OK ? " refused: limit" : "", i);
+        portLogFlushSoon();
+    }
+    return handle;
+}
+
+/* the slot of a handle still playing, -1 none */
+static int ownSlot(int handle) {
+    const int slot = SLOTS + (handle & 31);
+    if (handle <= 0 || !(handle & OWN_HANDLE) || slot >= SLOTS + OWN_SLOTS || sSlot[slot].wave == NULL ||
+        sSlot[slot].serial != ((unsigned)(handle & ~OWN_HANDLE) >> 5)) {
+        return -1;
+    }
+    return slot;
+}
+
+int portRemakeSfxOwnAmbience(const char* name, int gcSound, int volume) {
+    int handle;
+    sOwnCat = PORT_MIX_AMBIENCE;
+    handle = portRemakeSfxOwn(name, NULL, gcSound, volume);
+    sOwnCat = PORT_MIX_SFX;
+    return handle;
+}
+
+void portRemakeSfxOwnVolume(int handle, int volume) {
+    const int slot = ownSlot(handle);
+    int i;
+    if (slot < 0) {
+        return;
+    }
+    LOCK();
+    sSlot[slot].vol = (sSlot[slot].entryVol > 0 ? sSlot[slot].entryVol : 127) *
+                      (volume < 0 ? 0 : volume > 127 ? 127 : volume) / 127;
+    for (i = 0; i < VOICES; i++) {
+        if (sVoice[i].wave != NULL && sVoice[i].owner == slot && sVoice[i].serial == sSlot[slot].serial) {
+            sVoice[i].vol = sSlot[slot].vol;
+        }
+    }
+    UNLOCK();
+}
+
+int portRemakeSfxOwnPlays(int handle) {
+    return ownSlot(handle) >= 0;
+}
+
+void portRemakeSfxOwnStop(int handle) {
+    const int slot = ownSlot(handle);
+    if (slot >= 0) {
+        LOCK();
+        releaseSlot(slot, 1);
+        sSlot[slot].wave = NULL;
+        UNLOCK();
+    }
+}
+
+/* (under the lock) each one's slot is free again once its voices have ended; none outlives its part of the game (a
+   loop nobody stopped) */
+static void ownFrame(void) {
+    static int sSeq = -1;
+    const int seq = seqGetSeq(), left = sSeq >= 0 && seq != sSeq;
+    int i, k;
+    sSeq = seq;
+    for (i = SLOTS; i < SLOTS + OWN_SLOTS; i++) {
+        int loops = 0;
+        if (sSlot[i].wave == NULL || !sSlot[i].started) {
+            continue;
+        }
+        for (k = 0; k < VOICES; k++) {
+            if (sVoice[k].wave != NULL && sVoice[k].owner == i && sVoice[k].serial == sSlot[i].serial) {
+                loops |= sVoice[k].wave->loopEnd != 0 ? 2 : 1;
+            }
+        }
+        if (loops == 0 || (left && loops >= 2)) {
+            releaseSlot(i, 1);
+            sSlot[i].wave = NULL;
+        }
+    }
+}
+
+void portRemakeUiSfxStop(int handle) {
+    if (handle > 0 && (handle & OWN_HANDLE)) {
+        portRemakeSfxOwnStop(handle);
+    } else if (handle > 0) {
+        psndSFXOff(handle);
     }
 }
 
 /* Tests: $TTYD_REMAKE_SFX_COVERAGE=1 logs once how many of the game's sounds have the remake's ("1+": and names
  * each one that has none; "12": and each pairing, "pair SFX_X -> #key", the remake sound it plays);
- * $TTYD_REMAKE_SFX_PLAY="SFX_A,SFX_B" plays each once, 90 frames apart (sounds no scene of a short run reaches);
+ * $TTYD_REMAKE_SFX_PLAY="SFX_A,SFX_B" ("#h...": the remake's own of that key) plays each once, 90 frames apart (sounds no scene of a short run reaches);
  * "+N" in the list puts the next one N frames on instead (first in the list: the first one N frames later) */
 static void testHooks(void) {
     static int covered, playAt = 120;
@@ -1408,7 +2297,11 @@ static void testHooks(void) {
         }
         printf("[remake sfx] test plays %s\n", one);
         portLogFlushSoon();
-        psndSFXOn(one);
+        if (one[0] == '#') { /* ("#h...": the remake's own by its key, or the menu's cursor) */
+            portRemakeUiSfx(one, 0x20005);
+        } else {
+            psndSFXOn(one);
+        }
         if (playNext[0] == '+') { /* ("+N": the next one N frames on, not 90) */
             playAt = atoi(playNext + 1) > 0 ? atoi(playNext + 1) : 1;
             n = strcspn(playNext, ",");
@@ -1417,12 +2310,110 @@ static void testHooks(void) {
     }
 }
 
+static int sGroupSaid[32], sGroupSaidN; /* (tests: the groups whose level moved, logged outside the lock) */
 static int sStuck[8], sStuckN; /* (tests: portRemakeSfxFrame's stuck loops, logged outside the lock) */
+
+/* (under the lock) the sounds that turn others down: let go once none of their voices is left; and each group's volume
+   and low-pass now */
+/* (under the lock) a menu up over the field: the sounds playing wait, the ambience begun under it too; the menu's own
+   and the text's, begun as it comes up or later, play. A new room has none of the last one's */
+#define HELD_MS 150.0 /* (ours: a menu's opening sound begins this long before the menu is up at most) */
+static void heldFrame(void) {
+    static int sWas;
+    static double sAt;
+    int held, i;
+    const float back = portRemakeSndEnvHeldGain(&held);
+    if (held && !sWas) {
+        sAt = nowMs() - HELD_MS;
+    }
+    sWas = held;
+    for (i = 0; i < VOICES; i++) {
+        Voice* v = &sVoice[i];
+        if (v->wave == NULL) {
+            continue;
+        }
+        if (held) {
+            v->held |= v->cat == PORT_MIX_AMBIENCE || v->startMs - v->l.delay < sAt;
+        } else if (v->held && seqGetSeq() == SEQ_MAP_CHANGE) {
+            v->wave->users--;
+            v->wave = NULL;
+        } else if (back >= 1.f) {
+            v->held = 0;
+        }
+    }
+}
+
+static void houseGroups(void) {
+    static const char* const kKey[2] = {"#hd39ff1ea05a173d4", "#h4021be680f49db3f"};
+    int g, k;
+    if (sHouseGroup[0] != -2 || !rspReady()) {
+        return;
+    }
+    sHouseGroup[0] = sHouseGroup[1] = -1;
+    for (g = 0; g < rspGroupCount() && g < GROUPS; g++) {
+        for (k = 0; k < 2; k++) {
+            if (rtNameEq(kKey[k], rspGroupName(g))) {
+                sHouseGroup[k] = g;
+            }
+        }
+    }
+}
+
+int portRemakeEnvVolume(int slot, int volume) {
+    float g, want;
+    int v;
+    if (slot < 0 || slot >= SLOTS || volume <= 0 || !portRemakeSfxActive() || sSlot[slot].wave != NULL ||
+        sSlot[slot].silent) {
+        return volume;
+    }
+    g = portRemakeSndEnvAmbGain();
+    if (g >= 1.f) {
+        return volume;
+    }
+    want = salPcVolCurve((float)volume / 127.f) * g;
+    for (v = volume; v > 0 && salPcVolCurve((float)v / 127.f) > want; v--) {
+    }
+    return v;
+}
+
+static void playsFrame(void) {
+    int i, k;
+    for (i = 0; i < (int)(sizeof(sEvents) / sizeof(sEvents[0])); i++) {
+        for (k = 0; sEvents[i] != 0 && k < VOICES; k++) {
+            if (sVoice[k].wave != NULL && sVoice[k].fade == 0 && sVoice[k].play == sEvents[i]) {
+                break;
+            }
+        }
+        if (sEvents[i] != 0 && k == VOICES) {
+            rspEventEnd(sEvents[i]);
+            sEvents[i] = 0;
+        }
+    }
+    if (rsTablesReady() && limitsOn()) {
+        rspEventStep(1000.f / 60.f);
+        for (i = 0; i < GROUPS; i++) {
+            const float was = sGroup[i][0], low = sGroup[i][1];
+            sGroup[i][0] = rspGroupVolume(i);
+            sGroup[i][1] = rspGroupMuffle(i);
+            if (logAll() && (was != sGroup[i][0] || low != sGroup[i][1]) && sGroupSaidN < 32) {
+                sGroupSaid[sGroupSaidN++] = i;
+            }
+        }
+    } else {
+        for (i = 0; i < GROUPS; i++) {
+            sGroup[i][0] = 1.f;
+            sGroup[i][1] = 0.f;
+        }
+    }
+}
+
+static volatile int sLimitOn; /* (the final limiter on: game thread, a frame's; read by the mixer) */
 
 void portRemakeSfxFrame(void) {
     int i, ended[SLOTS], endedIndex[SLOTS], endedLearned[SLOTS], endedCount = 0;
     float endedPeak[SLOTS], endedMatch[SLOTS];
     double endedRms[SLOTS];
+    float endedLoud[SLOTS];
     unsigned duck = 0;
     sFrameNo++;
     testHooks();
@@ -1442,26 +2433,46 @@ void portRemakeSfxFrame(void) {
         portLogFlushSoon();
     }
     if (sDuckStale && sSar != NULL && rvDataLoad()) {
-        /* (the sound tables read now: the waves cached before them get their ducking) */
-        int n = 0;
+        /* (the sound tables read now: the waves cached before them get their ducking and what they send to the room's
+           echo) */
+        int n = 0, dry = 0;
         sDuckStale = 0;
         for (i = 0; i < (int)(sizeof(sWaves) / sizeof(sWaves[0])); i++) {
             /* (this archive's waves only: one kept from before dropAll, still playing, is another archive's index) */
             if (sWaves[i].pcm != NULL && sWaves[i].sound >= 0 && sWaves[i].gen == sArchiveGen) {
-                const unsigned d = portRemakeDuckKindsFor(portNxSarName(sSar, sWaves[i].sound));
+                const char* name = portNxSarName(sSar, sWaves[i].sound);
+                const unsigned d = portRemakeDuckKindsFor(name);
+                const float a = portRemakeReverbSend(name, 0), b = portRemakeReverbSend(name, 1);
                 LOCK();
                 sWaves[i].duck = d;
+                dry += (a > 0.f || b > 0.f) && sWaves[i].send[0] == 0.f && sWaves[i].send[1] == 0.f;
+                sWaves[i].send[0] = a;
+                sWaves[i].send[1] = b;
                 UNLOCK();
                 n++;
             }
         }
-        printf("[remake sfx] the sound tables are read now: %d cached sounds' ducking set\n", n);
+        printf("[remake sfx] the sound tables are read now: %d cached sounds' ducking and echo set (%d were kept "
+               "without a room's echo)\n",
+               n, dry);
         portLogFlushSoon();
     }
+    if (sSar != NULL && rsTablesReady()) {
+        rmvReady(); /* (the voices scripts choose: read once, on the scripts' thread) */
+    }
     LOCK();
+    if (!sBattle && seqGetSeq() == SEQ_BATTLE) {
+        sFightBorn = sBorn;
+    }
+    sBattle = seqGetSeq() == SEQ_BATTLE;
+    playsFrame();
+    houseGroups();
+    heldFrame();
+    ownFrame();
     for (i = 0; i < VOICES; i++) { /* (a looping voice whose sound ended: faded once nobody took it on) */
-        if (sVoice[i].wave != NULL && sVoice[i].linger > 0 && sVoice[i].owner < 0 && --sVoice[i].linger == 0) {
-            sVoice[i].fade = FADE_FRAMES;
+        if (sVoice[i].wave != NULL && sVoice[i].linger > 0 && sVoice[i].owner < 0 && !sVoice[i].held &&
+            --sVoice[i].linger == 0) {
+            letGo(&sVoice[i], FADE_FRAMES);
         }
     }
     if (logAll()) {
@@ -1494,6 +2505,7 @@ void portRemakeSfxFrame(void) {
             ended[endedCount] = i;
             endedIndex[endedCount] = s->index;
             endedPeak[endedCount] = slotPeak(i);
+            endedLoud[endedCount] = s->loudAll;
             endedRms[endedCount] = s->rmsHead > 0.f ? s->rmsHead
                                                     : sqrt(s->energy / (PARITY_MS * RATE / 1000.0));
             endedLearned[endedCount] = s->learned + s->measured;
@@ -1525,10 +2537,20 @@ void portRemakeSfxFrame(void) {
         portLogFlushSoon();
     }
     sStuckN = 0;
+    for (i = 0; i < sGroupSaidN; i++) {
+        const int g = sGroupSaid[i];
+        printf("[remake sfx] group %s: volume %.3f, low-pass %.2f\n", rspGroupName(g), (double)sGroup[g][0],
+               (double)sGroup[g][1]);
+    }
+    sGroupSaidN = 0;
     for (i = 0; i < endedCount; i++) {
-        parityCheck(ended[i], endedIndex[i], endedPeak[i], endedRms[i], endedLearned[i], endedMatch[i], 0);
+        parityCheck(ended[i], endedIndex[i], endedPeak[i], endedRms[i], endedLoud[i], endedLearned[i], endedMatch[i], 0);
     }
     portRemakeMusicDuck(duck);
+    /* (the final limiter: on with the remake's own sound, its effects or its music; off, the GameCube's mix is
+       left exactly as it was) */
+    __atomic_store_n(&sLimitOn, portRemakeSfxActive() || portRemakeMusicOn(), __ATOMIC_RELEASE);
+    portRemakeSndEnvFrame(); /* (the remake's silences on its music: talks, houses, the pause, the roll mode) */
     /* the room's effect: the field's, or in a fight the remake's battle preset for Mario's rank */
     if (portRemakeSfxActive() && seqGetSeq() == SEQ_BATTLE) {
         portRemakeReverbBattle(pouchGetPtr()->rank);
@@ -1546,6 +2568,11 @@ void portRemakeSfxFrame(void) {
         portRemakeMusicTownFrame(gp != NULL ? gp->currentMapName : NULL,
                                  (psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) != 0,
                                  swStoryPeek() >= STORY_STG5_58_FAIR_WINDS, curve != NULL ? curve->name : NULL);
+        {
+            const MarioWork* mw = marioGetPtr();
+            portRemakeMusicFortressFrame(gp != NULL ? gp->currentMapName : NULL,
+                                         mw != NULL ? mw->position.y : 3000.f);
+        }
     }
 }
 
@@ -1556,11 +2583,14 @@ void portRemakeSfxFrame(void) {
 #define AUX_FRAMES 1024
 static float sAux[AUX_FRAMES * 2], sAuxB[AUX_FRAMES * 2]; /* (buses A and B) */
 
-static void addAux(short* out, unsigned frames) {
+/* the mix so far, unrounded: the stages before this one, then the remake's voices and rooms over it; out of here
+   through the remake's final limiter (port/remake_limiter.h: on while the remake's sound is) */
+static float sAcc[AUX_FRAMES * 2];
+
+static void addAux(unsigned frames) {
     unsigned n;
     for (n = 0; n < frames * 2; n++) {
-        const float y = out[n] + sAux[n];
-        out[n] = (short)(y > 32767.0f ? 32767 : y < -32768.0f ? -32768 : (int)y);
+        sAcc[n] += sAux[n];
     }
 }
 
@@ -1613,6 +2643,110 @@ static double waveChunkEnergy(const Voice* v, const Wave* w, unsigned frames, Sl
     return e;
 }
 
+/* 1 when v sounds in this chunk, from its frame *from on: a layer's delay, or the stage before it, is over */
+static int waited(Voice* v, unsigned frames, unsigned* from) {
+    int i;
+    if (v->wait == HELD) {
+        for (i = 0; i < VOICES; i++) {
+            if (sVoice[i].wave != NULL && sVoice[i].play == v->play && sVoice[i].l.stage < v->l.stage) {
+                return 0;
+            }
+        }
+        v->wait = (int)(v->l.delay * (RATE / 1000.f));
+    }
+    if (v->wait >= (int)frames) {
+        v->wait -= (int)frames;
+        v->wait += v->wait == 0; /* (0 is "started": next chunk's first frames) */
+        return 0;
+    }
+    *from = (unsigned)v->wait;
+    v->wait = 0;
+    return 1;
+}
+
+/* another layer of v's sound that doesn't itself wait for the others' end still plays */
+static int othersPlay(const Voice* v) {
+    int i;
+    for (i = 0; i < VOICES; i++) {
+        if (&sVoice[i] != v && sVoice[i].wave != NULL && sVoice[i].play == v->play && !sVoice[i].l.repeat) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int panOf(const Voice* v) {
+    const int p = v->pan + (int)lroundf(v->l.pan * 63.f);
+    return p < 0 ? 0 : p > 127 ? 127 : p;
+}
+
+/* a swing's place BLOCK frames on: in a line to one random target after another, each over a random time */
+static float swing(Voice* v, int k, const float row[4]) {
+    if (v->swing[k].left <= 0) {
+        const float ms = pitchDraw(row[2], row[3]), to = pitchDraw(row[0], row[1]);
+        v->swing[k].left = ms > 1.f ? (int)ms : 1;
+        v->swing[k].step = (to - v->swing[k].at) / (float)v->swing[k].left;
+    }
+    v->swing[k].left--;
+    v->swing[k].at += v->swing[k].step;
+    return v->swing[k].at;
+}
+
+/* v's gain at the end of the block that starts now, but for its volume and match */
+static float shapeNow(Voice* v) {
+    const RspLayer* l = &v->l;
+    float g = l->mode[sBattle];
+    if (l->envelopes > 0 && v->fade == 0) {
+        v->env = envelopes(l, (float)(v->age + BLOCK) * (1000.f / RATE));
+    }
+    g *= v->env;
+    if (l->group >= 0 && l->group < GROUPS) {
+        g *= sGroup[l->group][0];
+        if (l->group == sHouseGroup[0] || l->group == sHouseGroup[1]) {
+            g *= portRemakeSndEnvHouseGain(l->group == sHouseGroup[1]);
+        }
+    }
+    /* (talks, scenes, houses: port/remake_snd_env.h) */
+    if (v->cat == PORT_MIX_AMBIENCE) {
+        g *= portRemakeSndEnvAmbGain();
+    } else if (l->option) {
+        g *= portRemakeSndEnvSeGain();
+    }
+    if (v->held) {
+        int held;
+        g *= portRemakeSndEnvHeldGain(&held);
+    }
+    if (l->swingVolume[0] != 0.f || l->swingVolume[1] != 0.f) {
+        g *= fmaxf(0.f, 1.f + swing(v, 0, l->swingVolume));
+    }
+    if (l->swingPitch[0] != 0.f || l->swingPitch[1] != 0.f) {
+        v->bend = exp2f(swing(v, 1, l->swingPitch));
+    }
+    return g;
+}
+
+/* where the first block's line begins, against its end: an attack's start */
+static float startLevel(const Voice* v) {
+    const float at = envelopes(&v->l, 0.f);
+    return v->env > 0.f ? at / v->env : 1.f;
+}
+
+/* the poles of v's low-pass this chunk (biquad's kind 0): p1 the one its wave was made with, p2 the one it should have
+   now, with its group's amount and a play too close on the last added. */
+static void muffleNow(Voice* v, float* p1, float* p2) {
+    const float more = v->thin + (v->l.group >= 0 && v->l.group < GROUPS ? sGroup[v->l.group][1] : 0.f) +
+                       (v->cat == PORT_MIX_AMBIENCE ? portRemakeSndEnvAmbLow() : 0.f); /* (Mario rolled up) */
+    double was, now;
+    if (more <= 0.f && !v->low) {
+        return;
+    }
+    was = lowPassHz(v->l.muffle);
+    now = lowPassHz(fminf(1.f, v->l.muffle + more));
+    *p1 = was > 0.0 && was < RATE * 0.49 ? (float)-biquad(0, was, 1.0, RATE).a1 : 0.f;
+    *p2 = now > 0.0 && now < RATE * 0.49 ? (float)-biquad(0, now, 1.0, RATE).a1 : 0.f;
+    v->low = more <= 0.f ? 0 : v->low ? v->low : 1;
+}
+
 static void mixChunk(short* out, unsigned frames) {
     float gain[3];
     int i, any = 0;
@@ -1623,6 +2757,9 @@ static void mixChunk(short* out, unsigned frames) {
     gain[PORT_MIX_AMBIENCE] = LEVEL * portVolumeGain(*sMute[PORT_MIX_AMBIENCE] ? 0 : *sVol[PORT_MIX_AMBIENCE]);
     memset(sAux, 0, sizeof(float) * 2u * frames);
     memset(sAuxB, 0, sizeof(float) * 2u * frames);
+    for (n = 0; n < frames * 2; n++) {
+        sAcc[n] = (float)out[n];
+    }
     LOCK();
     for (i = 0; i < VOICES; i++) {
         any |= sVoice[i].wave != NULL;
@@ -1630,34 +2767,51 @@ static void mixChunk(short* out, unsigned frames) {
     if (!any) {
         UNLOCK();
         if (portRemakeReverbProcess(sAux, sAuxB, frames, RATE)) {
-            addAux(out, frames); /* (the room still ringing) */
+            addAux(frames); /* (the room still ringing) */
         }
+        portRemakeLimit(sAcc, out, frames, __atomic_load_n(&sLimitOn, __ATOMIC_ACQUIRE), RATE);
         return;
     }
     for (i = 0; i < VOICES; i++) {
         Voice* v = &sVoice[i];
         const Wave* w = v->wave;
-        float g, gl, gr;
+        float g, gl, gr, to = 0.f, by = 0.f, p1 = 0.f, p2 = 0.f;
+        unsigned from = 0;
         if (w == NULL) {
+            continue;
+        }
+        if (v->held) { /* (a menu up: down over one block, then it stays where it is) */
+            int held;
+            (void)portRemakeSndEnvHeldGain(&held);
+            if (held && (v->wait != 0 || !v->shaped || v->shape < 0.0001f)) {
+                continue;
+            }
+        }
+        if (v->wait != 0 && !waited(v, frames, &from)) {
             continue;
         }
         {
             /* (its slot's loudest, as the game's is measured: before the sliders, the louder side) */
             /* (the volume on MusyX's curve, as the game's own voice gets it: a straight line had a step across the
                room or a sound turned down several dB over the game's, the more the quieter it was asked for) */
-            const float raw = LEVEL * w->gain * salPcVolCurve((float)v->vol / 127.0f), pk = waveChunkPeak(v, w, frames);
+            const float whole = LEVEL * salPcVolCurve((float)v->vol / 127.0f);
+            const float raw = whole * w->gain * v->l.volume * v->l.mode[sBattle];
+            const float pk = waveChunkPeak(v, w, frames - from);
             if (v->owner >= 0 && sSlot[v->owner].serial == v->serial) {
                 Slot* o = &sSlot[v->owner];
                 if (raw * pk > o->peak) {
                     o->peak = raw * pk;
                 }
-                if (raw * w->peakAll > o->peakAll) {
-                    o->peakAll = raw * w->peakAll;
+                if (whole * o->refPeak > o->peakAll) {
+                    o->peakAll = whole * o->refPeak;
                 }
-                if (raw * w->rmsHead > o->rmsHead) {
-                    o->rmsHead = raw * w->rmsHead;
+                if (whole * o->refRms > o->rmsHead) {
+                    o->rmsHead = whole * o->refRms;
                 }
-                o->energy += raw * raw * waveChunkEnergy(v, w, frames, o);
+                if (whole * o->loud > o->loudAll) {
+                    o->loudAll = whole * o->loud;
+                }
+                o->energy += raw * raw * waveChunkEnergy(v, w, frames - from, o);
                 /* a sound neither measured at the start nor learned yet (its first play here, the start's measure
                    missing): never louder than the game's own has peaked so far, silent until the game's is heard,
                    while its level is learned (portRemakeSfxFrame, from 20 ms of both). Unchecked, its whole attack
@@ -1673,7 +2827,7 @@ static void mixChunk(short* out, unsigned frames) {
             }
         }
         g = gain[v->cat == PORT_MIX_AMBIENCE ? PORT_MIX_AMBIENCE : PORT_MIX_SFX] * w->gain *
-            salPcVolCurve((float)v->vol / 127.0f) * v->match;
+            salPcVolCurve((float)v->vol / 127.0f) * v->match * v->l.volume;
         /* pan 0..127, 64 centre: the game's own law (MusyX's: each side about 0.71 in the middle, 1 at its own side, 0
            at the other), over its middle (the level was matched there): a sound to one side leans as far as the
            game's own does. (The law here before, full on both sides in the middle, put a walker across the room a
@@ -1682,19 +2836,36 @@ static void mixChunk(short* out, unsigned frames) {
             gl = gr = g;
         } else {
             float pl, pr;
-            salPcPanGains(v->pan, &pl, &pr);
+            salPcPanGains(panOf(v), &pl, &pr);
             gl = g * pl / 0.7079f;
             gr = g * pr / 0.7079f;
         }
-        for (n = 0; n < frames; n++) {
+        muffleNow(v, &p1, &p2);
+        for (n = from; n < frames; n++) {
             unsigned p = (unsigned)v->pos;
             const float t = (float)(v->pos - p);
             unsigned q = p + 1;
             float l, r, f = 1.0f;
+            if (((n - from) & (BLOCK - 1)) == 0) {
+                /* (its envelopes, swings and its group's level: a straight line over each millisecond) */
+                to = shapeNow(v);
+                if (!v->shaped) {
+                    v->shape = v->age == 0 && v->l.envelopes > 0 ? to * startLevel(v) : to;
+                    v->shaped = 1;
+                }
+                by = (to - v->shape) / BLOCK;
+                if (v->l.longest > 0.f && v->fade == 0 && (float)v->age >= v->l.longest * (RATE / 1000.f)) {
+                    letGo(v, BLOCK * 2);
+                }
+            }
             if (w->loopEnd != 0 && q >= w->loopEnd) {
                 q = w->loopStart;
             }
             if (p >= w->frames) {
+                if (v->l.repeat && v->fade == 0 && othersPlay(v)) { /* (from its top as long as another layer plays) */
+                    v->pos = 0.0;
+                    continue;
+                }
                 v->wave = NULL;
                 break;
             }
@@ -1703,25 +2874,38 @@ static void mixChunk(short* out, unsigned frames) {
             }
             l = w->pcm[p * 2] + (w->pcm[q * 2] - w->pcm[p * 2]) * t;
             r = w->pcm[p * 2 + 1] + (w->pcm[q * 2 + 1] - w->pcm[p * 2 + 1]) * t;
+            if (v->low == 1) { /* (it starts from where the sound is) */
+                v->x1[0] = v->y1[0] = l, v->x1[1] = v->y1[1] = r;
+                v->low = 2;
+            }
+            if (v->low) { /* (the low-pass at p2 in place of the one at p1 that is in the wave already) */
+                const float k = (1.f - p2) / (1.f - p1);
+                const float yl = k * (l - p1 * v->x1[0]) + p2 * v->y1[0], yr = k * (r - p1 * v->x1[1]) + p2 * v->y1[1];
+                v->x1[0] = l, v->x1[1] = r;
+                v->y1[0] = l = yl, v->y1[1] = r = yr;
+            }
+            f = v->shape;
+            v->shape += by;
+            v->age++;
             if (v->fade > 0) {
-                f = (float)v->fade / FADE_FRAMES;
+                f *= (float)v->fade / v->fadeOf;
                 if (--v->fade == 0) {
                     v->wave = NULL;
                 }
             }
             {
-                const float yl = out[n * 2] + l * gl * f, yr = out[n * 2 + 1] + r * gr * f;
-                out[n * 2] = (short)(yl > 32767.0f ? 32767 : yl < -32768.0f ? -32768 : (int)yl);
-                out[n * 2 + 1] = (short)(yr > 32767.0f ? 32767 : yr < -32768.0f ? -32768 : (int)yr);
-                sAux[n * 2] += l * gl * f * w->send[0];
-                sAux[n * 2 + 1] += r * gr * f * w->send[0];
-                sAuxB[n * 2] += l * gl * f * w->send[1];
-                sAuxB[n * 2 + 1] += r * gr * f * w->send[1];
+                const float a = v->l.sendA >= 0.f ? v->l.sendA : w->send[0], b = v->l.sendB >= 0.f ? v->l.sendB : w->send[1];
+                sAcc[n * 2] += l * gl * f;
+                sAcc[n * 2 + 1] += r * gr * f;
+                sAux[n * 2] += l * gl * f * a;
+                sAux[n * 2 + 1] += r * gr * f * a;
+                sAuxB[n * 2] += l * gl * f * b;
+                sAuxB[n * 2 + 1] += r * gr * f * b;
             }
             if (v->wave == NULL) {
                 break;
             }
-            v->pos += v->step;
+            v->pos += v->step * v->bend;
             if (w->loopEnd != 0 && v->pos >= w->loopEnd) {
                 v->pos -= (double)(w->loopEnd - w->loopStart);
             }
@@ -1732,8 +2916,9 @@ static void mixChunk(short* out, unsigned frames) {
     }
     UNLOCK();
     if (portRemakeReverbProcess(sAux, sAuxB, frames, RATE)) {
-        addAux(out, frames);
+        addAux(frames);
     }
+    portRemakeLimit(sAcc, out, frames, __atomic_load_n(&sLimitOn, __ATOMIC_ACQUIRE), RATE);
 }
 
 void portRemakeSfxMix(short* out, unsigned frames) {

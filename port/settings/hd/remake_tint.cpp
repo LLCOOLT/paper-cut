@@ -8,9 +8,11 @@
 #include "remake_tex.h"
 
 #include "port/cosmetics.h"
+#include "port/gold_look.h"
 #include "port/remake_names.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -166,24 +168,22 @@ std::string codeOf(const std::string& rowModel) {
   return s == std::string::npos ? rowModel : rowModel.substr(s + 1);
 }
 
-// a texture's name begins with one of the ';'-separated prefixes (its full name, or the short one after its first
-// '_': "<code>_Eye.001" in a material is "Eye.001" in the set)
-// a list's entries: "Prefix" (the texture whole) or "Prefix@x0,y0,x1,y1" (a box of it, 0..1 across and down)
+// a list's entries, ';'-separated: "Prefix" (the texture whole), "Prefix@x0,y0,x1,y1" (a box of it, 0..1 across and
+// down), or "Prefix@x0,y0,x1,y1^v": in that box, the rule's texels joined to one above v (a piece drawn on another of
+// its own colour, the line between them its border: Peach's crown on her hair's picture)
 struct Entry {
-  std::string prefix;
+  std::string prefix; // (as the table has it: a name, or its key)
   bool box = false;
   float x0 = 0.f, y0 = 0.f, x1 = 1.f, y1 = 1.f;
+  float from = -1.f; // (^v; below 0 none)
 };
-// (the table's lists hold the remake's names as keys: made names again here, parsed again while they aren't known)
 const std::vector<Entry>& entries(const char* list) {
-  static std::unordered_map<const char*, std::pair<bool, std::vector<Entry>>> parsed;
-  auto it = parsed.find(list);
-  if (it != parsed.end() && it->second.first) {
-    return it->second.second;
+  static std::unordered_map<const char*, std::vector<Entry>> parsed;
+  if (auto it = parsed.find(list); it != parsed.end()) {
+    return it->second;
   }
-  const char* names = list != nullptr ? rtNameOf(list) : "";
   std::vector<Entry> out;
-  for (const char* p = names != nullptr ? names : ""; *p != '\0';) {
+  for (const char* p = list != nullptr ? list : ""; *p != '\0';) {
     const char* e = std::strchr(p, ';');
     const std::string one = e != nullptr ? std::string(p, size_t(e - p)) : std::string(p);
     p = e != nullptr ? e + 1 : p + one.size();
@@ -194,24 +194,43 @@ const std::vector<Entry>& entries(const char* list) {
     const size_t at = one.find('@');
     en.prefix = one.substr(0, at);
     if (at != std::string::npos) {
-      en.box = std::sscanf(one.c_str() + at + 1, "%f,%f,%f,%f", &en.x0, &en.y0, &en.x1, &en.y1) == 4;
+      en.box = std::sscanf(one.c_str() + at + 1, "%f,%f,%f,%f^%f", &en.x0, &en.y0, &en.x1, &en.y1, &en.from) >= 4;
     }
     out.push_back(en);
   }
-  auto& slot = parsed[list];
-  slot.first = !rtNameHasKey(names);
-  slot.second = std::move(out);
-  return slot.second;
+  return parsed.emplace(list, std::move(out)).first->second;
 }
 
+// name begins with p. A key in p ("#h" + 16 hex, port/remake_names.h) is matched by hashing name's own beginnings,
+// never by looking the key up: a prefix is often no whole name in the player's files, so no scan answers it, and one
+// unanswered key used to leave its whole list unmatched (GitHub issue #150: of Peach's dress only the bodice, the
+// list's one plain name, took the colour)
+bool begins(const char* name, const char* p) {
+  for (; *p != '\0'; p++, name++) {
+    if (p[0] == '#' && p[1] == 'h' && rtNameHasKey(std::string(p, strnlen(p, 18)).c_str())) {
+      char key[20];
+      for (size_t n = 1; n <= std::strlen(name); n++) {
+        if (std::strncmp(rtNameKey(std::string(name, n).c_str(), key), p, 18) == 0 && begins(name + n, p + 18)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    if (*p != *name) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// (the full name, or the short one after its first '_': "<code>_Eye.001" in a material is "Eye.001" in the set)
 bool prefixed(const std::string& name, const std::string& p) {
   const size_t u = name.find('_');
-  const std::string alt = u == std::string::npos ? name : name.substr(u + 1);
-  return !p.empty() && (name.compare(0, p.size(), p) == 0 || alt.compare(0, p.size(), p) == 0);
+  return !p.empty() && (begins(name.c_str(), p.c_str()) ||
+                        (u != std::string::npos && begins(name.c_str() + u + 1, p.c_str())));
 }
 
-// a texture's name begins with one of the list's whole entries (its full name, or the short one after its first
-// '_': "<code>_Eye.001" in a material is "Eye.001" in the set)
+// a texture's name begins with one of the list's whole entries
 bool named(const std::string& name, const char* list) {
   for (const Entry& e : entries(list)) {
     if (!e.box && prefixed(name, e.prefix)) {
@@ -232,13 +251,108 @@ std::vector<const Entry*> boxes(const std::string& name, const char* list) {
   return out;
 }
 
+bool inOne(const Entry& e, float u, float v) { return u >= e.x0 && u < e.x1 && v >= e.y0 && v < e.y1; }
+
 bool inBox(const std::vector<const Entry*>& b, float u, float v) {
   for (const Entry* e : b) {
-    if (u >= e->x0 && u < e->x1 && v >= e->y0 && v < e->y1) {
+    if (inOne(*e, u, v)) {
       return true;
     }
   }
   return false;
+}
+
+// the texels a grey rule leaves alone though they have its colour: thin ones, the blend of a white thing's edge with
+// its dark line (the claws beside Bowser's bracelets), in a piece with no 3 x 3 of the colour anywhere in it
+std::vector<uint8_t> thinGrey(const Region& r, const std::vector<Hsl>& hsl, const std::vector<uint8_t>& px, int w,
+                              int h) {
+  const size_t n = size_t(w) * size_t(h);
+  std::vector<uint8_t> on(n), thin(n);
+  for (size_t i = 0; i < n; i++) {
+    on[i] = thin[i] = px[i * 4 + 3] != 0 && weight(r, hsl[i]) > 0.f;
+  }
+  std::vector<size_t> queue;
+  for (int y = 1; y + 1 < h; y++) {
+    for (int x = 1; x + 1 < w; x++) {
+      bool core = true;
+      for (int k = 0; k < 9 && core; k++) {
+        core = on[size_t(y + k / 3 - 1) * size_t(w) + size_t(x + k % 3 - 1)] != 0;
+      }
+      const size_t i = size_t(y) * size_t(w) + size_t(x);
+      if (core && thin[i]) {
+        thin[i] = 0;
+        queue.push_back(i);
+      }
+    }
+  }
+  for (size_t q = 0; q < queue.size(); q++) { // (and what touches a solid piece is its edge)
+    const int x = int(queue[q] % size_t(w)), y = int(queue[q] / size_t(w));
+    const int nx[4] = {x - 1, x + 1, x, x}, ny[4] = {y, y, y - 1, y + 1};
+    for (int d = 0; d < 4; d++) {
+      if (nx[d] < 0 || ny[d] < 0 || nx[d] >= w || ny[d] >= h) {
+        continue;
+      }
+      const size_t j = size_t(ny[d]) * size_t(w) + size_t(nx[d]);
+      if (thin[j]) {
+        thin[j] = 0;
+        queue.push_back(j);
+      }
+    }
+  }
+  return thin;
+}
+
+// the texels of a w x h texture in the boxes b: a plain box whole; a "^v" one, the texels of rule r in it joined to
+// one above v (side by side, over texels that are more the rule's colour than not, so a line a texel wide parts two
+// pieces; then the blends round them). Empty: no boxes
+std::vector<uint8_t> boxMask(const std::vector<const Entry*>& b, const Region& r, const std::vector<Hsl>& hsl,
+                             const std::vector<uint8_t>& px, int w, int h) {
+  std::vector<uint8_t> mask;
+  if (b.empty()) {
+    return mask;
+  }
+  mask.assign(size_t(w) * size_t(h), 0);
+  auto uOf = [&](size_t i) { return (float(i % size_t(w)) + 0.5f) / float(w); };
+  auto vOf = [&](size_t i) { return (float(i / size_t(w)) + 0.5f) / float(h); };
+  for (const Entry* e : b) {
+    std::vector<uint8_t> taken(mask.size(), 0);
+    std::vector<size_t> queue;
+    for (size_t i = 0; i < mask.size(); i++) {
+      if (!inOne(*e, uOf(i), vOf(i))) {
+        continue;
+      }
+      if (e->from < 0.f) {
+        mask[i] = 1;
+      } else if (vOf(i) < e->from && px[i * 4 + 3] != 0 && weight(r, hsl[i]) >= 0.5f) {
+        taken[i] = 1;
+        queue.push_back(i);
+      }
+    }
+    for (size_t q = 0; q < queue.size(); q++) {
+      const size_t i = queue[q];
+      const int x = int(i % size_t(w)), y = int(i / size_t(w));
+      const int nx[4] = {x - 1, x + 1, x, x}, ny[4] = {y, y, y - 1, y + 1};
+      for (int d = 0; d < 4; d++) {
+        if (nx[d] < 0 || ny[d] < 0 || nx[d] >= w || ny[d] >= h) {
+          continue;
+        }
+        const size_t j = size_t(ny[d]) * size_t(w) + size_t(nx[d]);
+        if (!taken[j] && inOne(*e, uOf(j), vOf(j)) && px[j * 4 + 3] != 0) {
+          const float wt = weight(r, hsl[j]);
+          if (wt > 0.f) {
+            taken[j] = 1;
+            if (wt >= 0.5f) {
+              queue.push_back(j); // (a blend is taken, never gone on from)
+            }
+          }
+        }
+      }
+    }
+    for (size_t i = 0; i < mask.size(); i++) {
+      mask[i] |= taken[i];
+    }
+  }
+  return mask;
 }
 
 // the model's own ink colours ("r,g,b;r,g,b")
@@ -251,6 +365,22 @@ std::vector<std::array<int, 3>> seedColours(const char* list) {
     }
   }
   return out;
+}
+
+// the box round a picture's opaque texels (inclusive; the whole picture when it has none)
+struct Opaque {
+  int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+};
+Opaque opaqueOf(const uint8_t* px, int w, int h) {
+  Opaque b{w, h, -1, -1};
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      if (px[(size_t(y) * size_t(w) + size_t(x)) * 4 + 3] >= 128) {
+        b = Opaque{std::min(b.x0, x), std::min(b.y0, y), std::max(b.x1, x), std::max(b.y1, y)};
+      }
+    }
+  }
+  return b.x1 < 0 ? Opaque{0, 0, w - 1, h - 1} : b;
 }
 
 bool tinting() {
@@ -299,11 +429,17 @@ const hd::Image* altImage(const std::string& root, const std::string& rowModel, 
   std::unique_ptr<hd::Image> im;
   const size_t u = name.find('_');
   const std::string alt = u == std::string::npos ? name : name.substr(u + 1);
-  for (int pass = 0; pass < 2 && !im; pass++) {
-    const std::string& want = pass == 0 ? name : alt;
+  // (the last time whatever the case: the model's cap from behind is spelt with another letter than the set's)
+  auto same = [](const std::string& a, const std::string& b) {
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](unsigned char x, unsigned char y) {
+             return std::tolower(x) == std::tolower(y);
+           });
+  };
+  for (int pass = 0; pass < 3 && !im; pass++) {
+    const std::string& want = pass == 1 ? alt : name;
     for (const auto& b : a.bntx) {
       for (const auto& t : b.textures) {
-        if (t.name != want || im) {
+        if (im || (pass < 2 ? t.name != want : !same(t.name, want))) {
           continue;
         }
         auto one = std::make_unique<hd::Image>();
@@ -508,8 +644,8 @@ void rulesFor(const std::string& code, const int* colours, std::vector<const Reg
     return e != nullptr && e[0] == '1';
   }();
   for (int s = 0; s < kSlots; s++) {
-    if (colours[s] < 0) {
-      continue;
+    if (colours[s] < 0 || s == PORT_GOLD_SLOT) {
+      continue; // (Gold isn't a part's colour: apply's own)
     }
     bool ruled = false;
     for (const Region& r : kRegions) {
@@ -583,6 +719,9 @@ std::string key(const std::string& rowModel, const int* colours) {
   for (const Ink* i : inks) {
     add(i->slot);
   }
+  if (colours[PORT_GOLD_SLOT] >= 0) {
+    k = "gold"; // (over every colour)
+  }
   return k;
 }
 
@@ -592,6 +731,19 @@ bool apply(const std::string& root, const std::string& rowModel, const std::stri
   const size_t n = size_t(w) * size_t(h);
   if (w <= 0 || h <= 0 || rgba.size() < n * 4) {
     return false;
+  }
+  if (colours[PORT_GOLD_SLOT] >= 0) {
+    // Gold (port/include/port/gold_look.h): the hero's whole paper repainted by the GameCube's recipe, on the remake's
+    // own textures (not the title's or the shadow's cards)
+    if (named(name, "Title;Shadow")) {
+      return false;
+    }
+    static std::set<std::string> logged;
+    if (logged.insert(code).second) {
+      TLOG("gold: %s in gold paper", shownCode(code).c_str());
+    }
+    portGoldPaint(rgba, w, h);
+    return true;
   }
   std::vector<const Region*> all;
   std::vector<const Ink*> inks;
@@ -638,18 +790,27 @@ bool apply(const std::string& root, const std::string& rowModel, const std::stri
           own = nullptr;
         }
       }
+      const Opaque box = alt != nullptr ? opaqueOf(was.data(), w, h) : Opaque{};
+      const Opaque altBox = alt != nullptr ? opaqueOf(alt->px.data(), alt->w, alt->h) : Opaque{};
+      auto altAt = [&](int x, int y) {
+        const float u = (float(x - box.x0) + 0.5f) / float(box.x1 - box.x0 + 1);
+        const float v = (float(y - box.y0) + 0.5f) / float(box.y1 - box.y0 + 1);
+        return alt->at(std::clamp(altBox.x0 + int(std::floor(u * float(altBox.x1 - altBox.x0 + 1))), 0, alt->w - 1),
+                       std::clamp(altBox.y0 + int(std::floor(v * float(altBox.y1 - altBox.y0 + 1))), 0, alt->h - 1));
+      };
       // (only a box of the texture: Peach's crown on her hair's texture; or never a box of it)
       const bool whole = r.only[0] == '\0' || named(name, r.only);
-      const std::vector<const Entry*> onlyBox = whole ? std::vector<const Entry*>{} : boxes(name, r.only);
-      const std::vector<const Entry*> neverBox = boxes(name, r.never);
+      const std::vector<uint8_t> onlyBox =
+          boxMask(whole ? std::vector<const Entry*>{} : boxes(name, r.only), r, hsl, was, w, h);
+      const std::vector<uint8_t> neverBox = boxMask(boxes(name, r.never), r, hsl, was, w, h);
+      const std::vector<uint8_t> thin = r.grey ? thinGrey(r, hsl, was, w, h) : std::vector<uint8_t>{};
       for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
           const size_t i = size_t(y) * size_t(w) + size_t(x);
           if (was[i * 4 + 3] == 0) {
             continue;
           }
-          const float u = (float(x) + 0.5f) / float(w), v = (float(y) + 0.5f) / float(h);
-          if ((!whole && !inBox(onlyBox, u, v)) || inBox(neverBox, u, v)) {
+          if ((!thin.empty() && thin[i]) || (!whole && !onlyBox[i]) || (!neverBox.empty() && neverBox[i])) {
             continue;
           }
           const uint8_t* px = &was[i * 4];
@@ -663,12 +824,17 @@ bool apply(const std::string& root, const std::string& rowModel, const std::stri
             continue;
           }
           if (alt != nullptr) {
-            // (the alternate set at the same place: the drawn texture may be scaled or padded from the set's size)
-            const int ax = std::min(x * alt->w / w, alt->w - 1), ay = std::min(y * alt->h / h, alt->h - 1);
-            const uint8_t* o = alt->at(ax, ay);
+            // (the alternate set at the same place in the drawing: its picture may be padded or cut otherwise, and off
+            // by a texel, so the opaque parts of the two are laid over each other. And the hue is another there: a
+            // texel off, a shoe's edge or the moustache's differs from its neighbour too, but in lightness)
+            const uint8_t* o = altAt(x, y);
             const int d =
                 std::abs(int(px[0]) - int(o[0])) + std::abs(int(px[1]) - int(o[1])) + std::abs(int(px[2]) - int(o[2]));
-            wt *= ramp(float(d), 20.f, 50.f);
+            const Hsl ho = toHsl(float(o[0]) / 255.f, float(o[1]) / 255.f, float(o[2]) / 255.f);
+            wt *= ramp(float(d), 20.f, 50.f) * (ho.s < 0.05f ? 0.f : ramp(std::fabs(hueDelta(ho.h, hp.h)), 25.f, 50.f));
+            if (wt <= 0.f) {
+              continue;
+            }
           }
           if (wt > best[i]) {
             best[i] = wt;
@@ -702,12 +868,18 @@ bool apply(const std::string& root, const std::string& rowModel, const std::stri
     const int c = colours[ink->slot];
     const float col[3] = {float((c >> 16) & 255), float((c >> 8) & 255), float(c & 255)};
     // (Auto, PORT_COSMETIC_INK_AUTO: each texel of the line in the shade of the part nearest it, as cosmetics.cpp's
-    // ink pass does: the cap's line the cap's; nearest a part in no colour of the Wardrobe's, the remake's own ink;
-    // no part near, the outline's one colour)
+    // ink pass does: the remake's own ink there moved as that part's colour moved from its own (the region's ref),
+    // portCosmeticsAutoInkAt, the cap's line the cap's; nearest a part in no colour of the Wardrobe's, the remake's
+    // own ink; no part near, the outline's one colour)
     const bool perPart = (c & PORT_COSMETIC_INK_AUTO) != 0;
-    std::vector<int> regionInk(regions.size(), -1);
+    std::vector<int> regionInk(regions.size(), -1), regionRef(regions.size(), -1);
     for (size_t ri = 0; perPart && ri < regions.size(); ri++) {
       regionInk[ri] = portCosmeticsAutoInk(ink->slot, regions[ri]->slot, colours[regions[ri]->slot]);
+      float ref[3];
+      toRgb(regions[ri]->ref, ref);
+      regionRef[ri] = int(std::lround(std::clamp(ref[0], 0.f, 1.f) * 255.f)) << 16 |
+                      int(std::lround(std::clamp(ref[1], 0.f, 1.f) * 255.f)) << 8 |
+                      int(std::lround(std::clamp(ref[2], 0.f, 1.f) * 255.f));
     }
     // (the part nearest each texel of the line: grown in from the parts' texels over the line, the parts in a colour
     // first, so at the same distance theirs wins; -1 a part in none, -2 none within reach)
@@ -751,7 +923,13 @@ bool apply(const std::string& root, const std::string& rowModel, const std::stri
       }
     }
     auto partInk = [&](size_t i) {
-      return nearest[i] == -2 ? (c & 0xFFFFFF) : nearest[i] >= 0 ? regionInk[size_t(nearest[i])] : -1;
+      if (nearest[i] < 0) {
+        return nearest[i] == -2 ? (c & 0xFFFFFF) : -1;
+      }
+      const size_t ri = size_t(nearest[i]);
+      const int own = int(was[i * 4]) << 16 | int(was[i * 4 + 1]) << 8 | int(was[i * 4 + 2]);
+      const int at = portCosmeticsAutoInkAt(own, regionRef[ri], colours[regions[ri]->slot]);
+      return at >= 0 ? at : regionInk[ri];
     };
     // (and never a box of the texture: a line that is a face's detail, not the body's outline, Flurrie's eye
     // openings in her Face card)

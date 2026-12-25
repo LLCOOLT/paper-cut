@@ -286,7 +286,7 @@ int portRemakeVivianLinked(void) {
         char path[1024];
         const int was = sLinked;
         sLinked = portRemakeFolderFile(rtNameOf("msg/#h8530e5db004c5d3d/global.msbt"), path, sizeof(path)) ||
-                  portRemakeFolderFile("msg/EU_English/global.msbt", path, sizeof(path)) ||
+                  portRemakeFolderFile(rtNameOf("msg/#h7b4b0a6aaaf2df30/global.msbt"), path, sizeof(path)) ||
                   portRemakeFolderFile(rtNameOf("msg/#h2b0a03e9748b7872/global.msbt"), path, sizeof(path));
         if (sLinked && !was && sLinkedAt != 0) {
             portRemakeTextReset();

@@ -25,7 +25,7 @@
 #endif
 #if REMAKE_PASS == 1
 // gon_01, gon_09: the Plane Mode panels (hikou, hikou1: evt_map_entry_airport_harbor's groups, gon_01.c/gon_09.c) stay
-// the GameCube's: the remake places its panel (Mobj_PlacePlane) from its own scripts, so its room has nothing there,
+// the GameCube's: the remake places its panel (#hfc9921be160afcb9) from its own scripts, so its room has nothing there,
 // and the panel glows from the GameCube group while Mario stands on it.
 static const char* const kKeepGon01[] = {
     "door01", "door02", "hikou", "hikou1",

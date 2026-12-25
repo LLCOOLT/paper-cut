@@ -3882,6 +3882,57 @@ int rtScriptRoom(const char* room, const RtStmt** out) {
     return (int)o.rows.size();
 }
 
+int rtScriptRoomText(const char* room, const char* name, char* out, size_t n) {
+    if (room == nullptr || name == nullptr || name[0] == '\0' || out == nullptr || n == 0 || !loadSeq() || !loadRooms()) {
+        return 0;
+    }
+    for (const char* p = name; *p != '\0'; p++) {
+        if (!varCh(*p)) {
+            return 0; /* (an expression, not a name) */
+        }
+    }
+    for (const RoomRec& rec : gRooms) {
+        if (rec.map != room || rec.script.empty()) {
+            continue;
+        }
+        for (const std::string& path : roomModules(rec.script)) {
+            RtScript* m = moduleAt(path);
+            for (size_t i = 0; m != nullptr && i < m->rd.globals.size(); i++) {
+                const GlobalDecl& g = m->rd.globals[i];
+                if (g.name != name || g.init == nullptr) {
+                    continue;
+                }
+                std::vector<Stmt> st;
+                try {
+                    st = m->dec->run(g.init);
+                } catch (...) {
+                    continue;
+                }
+                for (const Stmt& s : st) {
+                    /* name = "text", or name = string("text") */
+                    const std::string head = g.name + " = ";
+                    if (s.call || !startsWith(s.text, head.c_str())) {
+                        continue;
+                    }
+                    std::string v = s.text.substr(head.size());
+                    if (startsWith(v, "string(") && endsWith(v, ")")) {
+                        v = v.substr(7, v.size() - 8);
+                    }
+                    if (v.size() < 2 || v[0] != '"' || v.back() != '"' || v.find('"', 1) != v.size() - 1 ||
+                        v.size() - 2 >= n) {
+                        continue;
+                    }
+                    memcpy(out, v.data() + 1, v.size() - 2);
+                    out[v.size() - 2] = '\0';
+                    return 1;
+                }
+            }
+        }
+        break;
+    }
+    return 0;
+}
+
 int rtScriptLoadAll(void) {
     if (!loadSeq() || !loadRooms()) {
         return -1;
@@ -4895,3 +4946,165 @@ float rtScriptGcScale(const char* room) {
 }
 
 } /* extern "C" */
+
+/* ---- a global's start value ---- */
+namespace rtsdetail {
+
+/* a function a value is only made with, never worked out by: a type's constructor or factory (its list's too) or an
+ * assignment. Any other call's literals are its arguments, not the value */
+bool makesOnly(const Func* f) {
+    if (f == nullptr) {
+        return false;
+    }
+    if (f->name[0] == '$' || f->name == "opAssign" || f->name == "opIndex") {
+        return true;
+    }
+    const TypeInfo* made = f->ret != nullptr ? f->ret->ti : nullptr;
+    return (f->objtype != nullptr && f->name == f->objtype->name) || (made != nullptr && f->name == made->name);
+}
+
+/* the literals of g's start-up code in order; false with why when it isn't only literals put into place */
+bool startValues(const Reader& r, const GlobalDecl& g, bool asFloat, std::vector<RtScriptStart>& out, std::string& why) {
+    auto number = [&](int64_t bits) {
+        const uint32_t u = (uint32_t)((uint64_t)bits & 0xFFFFFFFFu);
+        RtScriptStart v;
+        memset(&v, 0, sizeof(v));
+        if (asFloat) {
+            memcpy(&v.f, &u, sizeof(v.f));
+        } else {
+            v.i = (int32_t)u;
+            v.f = (float)v.i;
+        }
+        out.push_back(v);
+    };
+    auto itself = [&](int64_t ptr) {
+        const int64_t i = ptr >> 1;
+        return (ptr & 1) && i >= 0 && i < (int64_t)r.usedGlobals.size() && r.usedGlobals[(size_t)i].name == g.name &&
+               r.usedGlobals[(size_t)i].ns == g.ns;
+    };
+    for (const Ins& in : g.init->bc) {
+        const int64_t* a = in.a;
+        switch (in.op) {
+        case OP_SetG4:
+            if (!itself(a[0])) {
+                why = "it sets another global";
+                return false;
+            }
+            number(a[1]);
+            break;
+        case OP_PshC4:
+            number(a[0]);
+            break;
+        case OP_SetV1:
+        case OP_SetV2:
+        case OP_SetV4:
+            number(a[1]);
+            break;
+        case OP_PGA:
+        case OP_PshGPtr:
+            if (a[0] & 1) {
+                if (!itself(a[0])) {
+                    why = "it takes another global";
+                    return false;
+                }
+            } else {
+                const int64_t i = a[0] >> 1;
+                RtScriptStart v;
+                memset(&v, 0, sizeof(v));
+                if (i < 0 || i >= (int64_t)r.usedStrings.size() || r.usedStrings[(size_t)i].size() >= sizeof(v.text)) {
+                    why = "a text too long";
+                    return false;
+                }
+                v.isText = 1;
+                memcpy(v.text, r.usedStrings[(size_t)i].data(), r.usedStrings[(size_t)i].size());
+                out.push_back(v);
+            }
+            break;
+        case OP_LDG:
+        case OP_CpyVtoG4:
+            if (!itself(a[0])) {
+                why = "it uses another global";
+                return false;
+            }
+            break;
+        case OP_CALL:
+        case OP_CALLSYS:
+        case OP_CALLINTF:
+        case OP_Thiscall1:
+            if (a[0] < 0 || a[0] >= (int64_t)r.usedFuncs.size() || !makesOnly(r.usedFuncs[(size_t)a[0]])) {
+                why = "it asks a function";
+                return false;
+            }
+            break;
+        /* (what only puts values into place) */
+        case OP_SUSPEND: case OP_JitEntry: case OP_RET: case OP_PopPtr: case OP_PSF: case OP_SwapPtr:
+        case OP_PshVPtr: case OP_PshV4: case OP_PshNull: case OP_RDSPtr: case OP_PopRPtr: case OP_PshRPtr:
+        case OP_LDV: case OP_VAR: case OP_WRTV1: case OP_WRTV2: case OP_WRTV4: case OP_CpyVtoV4:
+        case OP_CpyVtoR4: case OP_COPY: case OP_ALLOC: case OP_FREE: case OP_LOADOBJ: case OP_STOREOBJ:
+        case OP_GETOBJ: case OP_GETOBJREF: case OP_GETREF: case OP_REFCPY: case OP_RefCpyV: case OP_ClrVPtr:
+        case OP_CHKREF: case OP_ChkRefS: case OP_ChkNullV: case OP_ChkNullS: case OP_OBJTYPE: case OP_TYPEID:
+        case OP_ADDSi: case OP_AllocMem: case OP_SetListSize: case OP_PshListElmnt: case OP_SetListType:
+        case OP_ObjInfo: case OP_VarDecl:
+            break;
+        default:
+            why = std::string("it is worked out (") + kBc[in.op].name + ")";
+            return false;
+        }
+    }
+    if (out.empty()) {
+        why = "no value in it";
+    }
+    return !out.empty();
+}
+
+} // namespace rtsdetail
+
+extern "C" int rtScriptGlobalStart(const char* rel, const char* key, int asFloat, double lo, double hi,
+                                   RtScriptStart* out, int max) {
+    if (rel == nullptr || key == nullptr || out == nullptr || max <= 0) {
+        return 0;
+    }
+    const std::unique_ptr<RtScript> m(loadModule(rtNameOf(rel)));
+    std::string why = "no such file in the linked copy";
+    if (m != nullptr) {
+        why = "no such global";
+        for (const GlobalDecl& g : m->rd.globals) {
+            if (!rtNameEq(key, g.name.c_str()) && !rtNameEq(key, (g.ns + "::" + g.name).c_str())) {
+                continue;
+            }
+            std::vector<RtScriptStart> v;
+            const int64_t tok = g.dt != nullptr && g.dt->ti == nullptr ? g.dt->tok : -1; /* (a plain number's type) */
+            const bool isFloat = tok >= 0 && tok < kTokCount && strcmp(kTok[tok], "float") == 0;
+            if (g.init == nullptr || !g.init->hasBc) {
+                why = "no start-up code";
+                break;
+            }
+            if (tok >= 0 && isFloat != (asFloat != 0)) {
+                why = isFloat ? "it is a float" : "it is no float";
+                break;
+            }
+            if (!startValues(m->rd, g, asFloat != 0, v, why)) {
+                break;
+            }
+            if (v.size() > (size_t)max) {
+                why = "more values than asked for";
+                break;
+            }
+            bool in = true;
+            for (const RtScriptStart& x : v) {
+                const double n = asFloat ? (double)x.f : (double)x.i;
+                in = in && (x.isText || (n >= lo && n <= hi)); /* (NaN: out) */
+            }
+            if (!in) {
+                why = "a number out of range";
+                break;
+            }
+            std::copy(v.begin(), v.end(), out);
+            return (int)v.size();
+        }
+    }
+    char k[20];
+    printf("[remake script] start value %s not read: %s\n", rtNameHasKey(key) ? key : rtNameKey(key, k), why.c_str());
+    fflush(stdout);
+    return 0;
+}

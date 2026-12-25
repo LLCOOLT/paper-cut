@@ -73,3 +73,20 @@ REMAKE_RULE("rules_tremor_stagehand", 1) // a stagehand carries a helpless partn
 // (no line needed: Spinies already use items while curled, and flying shelled
 // enemies already flip when a second hit grounds them, as in the remake)
 REMAKE_RULE("remake_pipe_room", 1)  // the remake pipe room's pipes in the sewers' warp pipe rooms (remake_maps.cpp)
+REMAKE_RULE("rules_hints_once", 1)  // Merluvlee never tells a hint twice on a file (hint_log_pc.c)
+REMAKE_RULE("remake_great_tree_music", 1)  // the Great Tree's own music after chapter 2, not the Punis' theme (great_tree_music_pc.c); the Palace's music on through its ordinary fights (remake_fight_music_pc.c)
+REMAKE_RULE("remake_ledge_drops", 1)  // jump a balcony's railing where the remake lets Mario drop (ledge_drops_pc.c)
+REMAKE_RULE("remake_spring_ceiling", 1)  // a Spring Jump bonks the remake's roofs indoors (spring_ceiling_pc.c)
+// (a digit of save_files.cpp's packed line only, where 0.7.1's third playtest had it as a rule: Remake place names is
+// each player's own, on by default and in no preset, setup or Remake rules' switch: place_names_pc.c)
+#ifdef REMAKE_RULE_DIGIT_ONLY
+REMAKE_RULE_DIGIT_ONLY("remake_place_names")
+#endif
+REMAKE_RULE("rules_glitz_pay", 1)        // Glitz Pit: paid by the team beaten, a bonus for the condition kept
+REMAKE_RULE("rules_hurt_mercy", 1)       // the theatre goes easier on a hurt Mario
+REMAKE_RULE("rules_audience_gifts", 1)   // the audience throws less often, and better things
+REMAKE_RULE("rules_status_turns", 1)     // shorter poison, sleep and stop from enemies
+REMAKE_RULE("rules_run_streak", 1)       // running away in a row gets harder
+REMAKE_RULE("rules_glitz_clear_head", 1) // Glitz Pit: no confusion in a match with a condition
+REMAKE_RULE("rules_merlee_99", 1)        // Merlee gives no Star Points at level 99
+REMAKE_RULE("rules_enemy_levels", 1)     // eleven enemies at the remake's levels

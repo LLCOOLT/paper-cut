@@ -54,9 +54,13 @@ enum {
     PORT_RM_OBJECTS, /* placed objects, the mobj rows (remake_3d.cpp charRow) */
     PORT_RM_SHADOWS, /* the sun's shadows (the room light's shadow map, port/include/port/room_light.h) */
     PORT_RM_CAMERAS, /* the remake's road and cutscene cameras (remake_cam_follow_pc.c, remake_camshots_pc.c) */
+    PORT_RM_FIGHTERS, /* the fighters' paper-shaped shadows over the remake's stages (remake_3d_deferred.inc) */
     PORT_RM_PART_COUNT
 };
 int portRemakeLookPart(int part);
+/* clip frames of the remake for each of the game's frames: 1 (its clips run 60 a second); $TTYD_REMAKE_CLIP_RATE
+ * for the before/after captures (0.5: as through 0.7.0) */
+float portRemakeClipRate(void);
 /* the rooms' lighting: 0 full, 1 lighter (Light's costs), 2 off (the room's base light). Read by the rooms once per room (remake_perf.cpp) */
 int portRemakeRoomLight(void);
 /* remake_look.cpp: the parts (PORT_RM_PART_COUNT values) and the rooms' lighting */

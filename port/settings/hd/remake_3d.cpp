@@ -3,15 +3,21 @@
 // GameCube's. Written from public format descriptions (nintendo-formats.com's BFRES/BNTX pages) and from looking at
 // the layouts in the player's files; no code copied. Names and numbers only in the repository.
 #include "port/bg_write.h"
+#include "port/daynight.h"
 #include "port/flight.h"
 #include "port/mem_guard.h"
 #include "port/remake_3d.h"
+#include "port/remake_csb.h"
+#include "port/remake_lightfade_math.h"
+#include "port/remake_nearfade_math.h"
+#include "port/tr.h" // portTextSjis
 #include "port/remake_bridge.h" // portRemakeBridgeRoomPart: the pairs below answer the bridge's part lookups
 #include "port/remake_elf.h" // rtRemakeVersion: the player's remake files are the supported release
 #include "port/remake_script_prep.h" // the room scripts' prep thread (started from portRemake3dFrame)
 #include "port/remake_states.h"      // the room scripts' load-time states, made at run time
 #include "port/aurora_pc.h"          // portPreparingGraphicsWait: the first room's wait for them, on a stage
 #include "port/remake_flowers.h"    // the GameCube flowers' colours, read from the disc
+#include "port/room_sway.h"         // the sway of the sunken view
 #include "port/remake_roadcam.h"    // portRemakeRoadFogEye: the eye the set's fog is measured from
 #include "remake_3d_internal.h"
 #include "port/remake_termdump.h" // (tests: the term dump's isolation modes and constants)
@@ -26,11 +32,13 @@
 #include "room_params.h"
 #include "port/remake_chars_math.h" // (the deferred path's character passes)
 #include "port/remake_deferred_math.h"
+#include "port/remake_paper_shadow.h" // (what a scene does to somebody's paper-shaped shadow)
 #include "port/remake_leaf_math.h" // (the deferred path's tracing-paper leaves)
 #include "port/remake_nmap_math.h" // (the deferred path's normal maps)
 #include "port/remake_post_math.h"
 #include "port/remake_decal_math.h" // (the decals' projection: the exclusion states)
 #include "port/room_deferred.h"
+#include "port/map_edits.h"       // (a coloured pipe: portMapEditsPipeTintPixel)
 #include "port/room_curtain.h"    // the stage curtain's planar shadow (remake_3d_curtain.inc)
 #include "port/remake_offs_math.h"
 #include "room_set.h"
@@ -39,6 +47,7 @@
 #include "remake_tint.h"
 #include "remake_perf.h"
 extern "C" {
+#include "port/paper.h"
 #include "port/split_screen.h"
 #include "port/stereo.h"
 #include "port/widescreen.h"
@@ -64,6 +73,7 @@ extern "C" {
 #include <fstream>
 #include <future>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -75,6 +85,7 @@ extern "C" {
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 #include <dolphin/gx/GXAurora.h>
+#include <dolphin/vi.h> // VIGetRetraceCount (modelsOn, mapsOn: once a retrace)
 #include <aurora/aurora.h> // (aurora_get_backend: the memory tally's Aurora figures)
 #include <aurora/gfx.h>    // (aurora_get_stats: the room's cover counts pipelines built on demand)
 
@@ -98,13 +109,20 @@ extern "C" {
 
 extern "C" int camGetCurNo(void); // driver/camdrv.h: the camera drawing now (a CameraId)
 extern "C" int portInterpInBetween(void); // port/platform.h: 1 while an in-between frame (120 fps and up) redraws
+extern "C" float portInterpFrameT(void);  // port/platform.h: how far an in-between frame is to the next game frame
 extern "C" int swStoryPeek(void); // driver/swdrv.h: the story (GSW 0), read with no side effects
 extern "C" void* mapGetMapObj(const char* name); // driver/mapdrv.h: the room's MapObject by joint name, or null
 extern "C" int portRemake3dRoomActive(void);      // (defined below)
+extern "C" int portRemakePosePartner(int poseId);  // remake_3d_pc.c: the pose is the partner out with Mario
 extern "C" int portRemakeShotActive(void); // remake_roadcam.h: 1 while the shown camera is the remake's (road or paired shot)
 extern "C" void portRemake3dSubParamsTick(void);  // (remake_3d_api/sublight.inc)
 namespace subp {
 std::string fieldSlot(const std::string& room); // (remake_3d_api/sublight.inc: the slot the room holds)
+void roomSlotLoad(const std::string& slot);     // (the same file: the slot its script picked as it loaded)
+bool slotWaits(const std::string& held);        // (the same file: the held slot is the room's, Mario in a house)
+void housesReset(); // (the same file: the room's houses, their lamps and light changes, from the start)
+// what the lamps of a record of house `house` ("<room>_<house>") play now; false: no such house here
+bool housePlay(const std::string& house, rlamp::ObjectPlay& out);
 }
 // story steps the room's light state reads (include/evt/evt_story.h; the game's headers aren't on this file's path)
 constexpr int kStoryEngineer = 329;         // STORY_STG6_46_ENGINEER
@@ -152,6 +170,7 @@ std::vector<std::string> rtex::rootTries() {
   return tries;
 }
 
+#include "port/toad_spots.h"
 namespace {
 
 #define RLOG(...) (std::printf("[remake3d] " __VA_ARGS__), std::putchar('\n'), portLogFlushSoon())
@@ -189,6 +208,10 @@ const char* envGet(const char* k) {
     it = sKept.emplace(k, v != nullptr ? std::make_unique<std::string>(v) : nullptr).first;
   }
   return it->second ? it->second->c_str() : nullptr;
+}
+// $TTYD_REMAKE_PLACELOG's records: a part of the name, or the whole name as its key
+bool placeWanted(const std::string& record, const char* want) {
+  return rtNameHasKey(want) ? rtNameEq(want, record.c_str()) != 0 : record.find(want) != std::string::npos;
 }
 bool envOn(const char* k) {
   const char* v = envGet(k);
@@ -401,6 +424,7 @@ struct Bone {
   // its user data's mask list holds the no-sun-shadow word (449 bones in the dump: bti_01's front floor and walls,
   // the eki battle fences): the remake's sun shadow doesn't fall on it
   bool noSunShadow = false;
+  bool castHidden = false, castLate = false; // its sun shadow's marks: never on the room; a late caster
   bool afterRefl = false; // (its mask words hold the after-reflection word: its own shapes are AR, Q30-4)
   // its user data has the decal-shield key (tou_03's shield planes, the arena doors' and stairs' planes): a
   // decal shield (the bone's user data looked up for that key, beside the reflection and decal keys), never a
@@ -423,19 +447,22 @@ struct Bone {
   bool decalParams = false;
   float decalI = 1.0f, decalShadow = 0.0f;
   // ---- the decals' projection (room_decal.inc): every #h0e31ec3668d93a34 float (up to 15: 1..3 the box's size, 4..7 the
-  // rect, 8 the paste type, 11 the kind) and their count; its Decal_Exclude_Map / _Obj / _Chara (bits 1, 2, 4: read
-  // for kind 5), Decal_DrawPass; the decal-receiver word in its mask list
+  // rect, 8 the paste type, 11 the kind) and their count; its #he83d7354a08cc4de / _Obj / _Chara (bits 1, 2, 4: read
+  // for kind 5), #hd5985c70e38399c4; the decal-receiver word in its mask list
   float decalP[15]{};
   int decalN = 0;
   int decalExcl = 0, decalDrawPass = 0;
   bool decalReceiver = false;
   // ---- (the decals' projection)
   float fogK[2] = {1.0f, 1.0f};
-  // (the deferred path's character passes, room_chars.inc) its StencilShadowParams (length, darkness, blur, radius;
+  // (the deferred path's character passes, room_chars.inc) its #hee79778c4b76bb29 (length, darkness, blur, radius;
   // the remake's defaults when the array is absent), and the effect-mask word in its mask list (an #h692e6c1367649064
   // surface: never drawn itself, it only clips the mask effects)
   float ssParams[4] = {6.0f, 0.5f, 0.5f, 0.0f};
   bool effectMask = false;
+  // the sea's haze by height: a colour, its strength, where it is whole and where it ends, its curve (remake_sea.inc)
+  bool haze = false;
+  float hazeV[7] = {};
   int altShadow = -1; // (the older "shadow" key's type: the stencil shadow reads it when there's no #h9b7aa806d546a3e9)
 };
 struct Shape {
@@ -548,6 +575,8 @@ struct Material {
   rmc::Class cls;               // its class (remake_matclass.cpp): decal kind, vertex colours, baked map, alpha test
   int bakeTex = -1;             // the baked shadow map's texture (an index into tex), or -1
   int bakeBlendTex = -1;        // the bake blend's second map (_l0; an index into tex), or -1: rmc::Class::bakeBlend
+  int starTex = -1;            // the star tiles' picture that tells the stars apart (a common texture), or -1
+  bool starLooked = false;     // (looked for, once, at the star tiles' first draw)
   int patternTex = -1;         // the pattern seen through the albedo's alpha (las_10's stars), or -1
   int mulPatternTex = -1;       // the paper pattern multiplied on _u3 (its pattern switch; $TTYD_REMAKE_PATTERN=1), or -1
   // light states (stateHidden()): the one its name carries (_Noon, _Evening, _Night, _Moamoa, _Morning; any case),
@@ -563,6 +592,7 @@ struct Material {
   mutable bool metalLogged = false;
   uint8_t variants = 0;
   bool nightOff = false;
+  int sea = 0;                  // the sea's own materials: 1 its surface, 2 a standing sheet of it (remake_sea.inc)
   bool cover = false;           // a backdrop cover (forward/clearcolor, the cover material) drawn as unlit black (coverTex)
   bool noDraw = false;          // never drawn, rooms too: a reflection plane (the reflection materials: an opaque quad with
                                 // a dark baked reflection, aji_01's floors), or no colour texture at all (colour
@@ -722,9 +752,9 @@ struct Model {
   std::unordered_map<std::string, std::shared_ptr<Tex>> tex; // (shared between models: sTexShared)
   std::unordered_map<std::string, std::shared_ptr<PrewarmJob>> pending; // prewarm's, not yet drawn (texture())
   float minY = 0, maxY = 0, bbMin[3]{}, bbMax[3]{};
-  // a grass blade model's GobjRotationFlag third int / 100 (1 when none): its BEND STRENGTH (Q37b), not a size
+  // a grass blade model's #h7361e9b8a689be6f third int / 100 (1 when none): its BEND STRENGTH (Q37b), not a size
   float gobjScale = 1.0f;
-  int gobjBehavior = 0;   // its GobjBehavior (bit 2: the bend weighted by vertex red, A3..A7)
+  int gobjBehavior = 0;   // its #h04bbacd72165b375 (bit 2: the bend weighted by vertex red, A3..A7)
   float gobjRed = 1.0f;   // (with that bit: its shapes' mean vertex red, read before the colours are dropped)
   // a grass blade model's albedo array layer (the record's variant, Q36d: its Mt_* textures are 2D arrays, the layer
   // the variant clamped to the last); 0 for every other model. findTex hands out that layer's texture
@@ -910,10 +940,10 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
         const uint64_t e = ua + uint64_t(k) * 0x40;
         const std::string key = r.str(r.u64(e));
         if (rtNameEq("#h7361e9b8a689be6f", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 3) {
-          // (GobjRotationFlag: two switches for the vertex stage, then the bend strength in percent, Q37b)
+          // (#h7361e9b8a689be6f: two switches for the vertex stage, then the bend strength in percent, Q37b)
           m.gobjScale = float(int32_t(r.u32(r.u64(e + 8) + 8))) / 100.0f;
         } else if (rtNameEq("#h04bbacd72165b375", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1) {
-          m.gobjBehavior = int32_t(r.u32(r.u64(e + 8))); // (GobjBehavior)
+          m.gobjBehavior = int32_t(r.u32(r.u64(e + 8))); // (#h04bbacd72165b375)
         } else if (rtNameEq("#h17a29a073214b72a", key.c_str()) && (r.u8(e + 0x14) == 2 || r.u8(e + 0x14) == 3)) {
           // (#h17a29a073214b72a: its strings, "Type=Plane" the plane; any other word logged, not read)
           const uint64_t dp = r.u64(e + 8);
@@ -930,6 +960,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
           bn.decalShield = !shields;
         } else if (rtNameEq("#h9b7aa806d546a3e9", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1) {
           bn.shadowType = int(r.u32(r.u64(e + 8)));
+        } else if (rtNameEq("#h05fd3c9f21d875b5", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1) {
+          bn.castHidden = r.u32(r.u64(e + 8)) == 1;
+          bn.castLate = r.u32(e + 0x10) >= 2 && r.u32(r.u64(e + 8) + 4) == 1;
         } else if (rtNameEq("#he51fe6d9667cc708", key.c_str()) && (r.u8(e + 0x14) == 2 || r.u8(e + 0x14) == 3)) {
           // (strings: the mask words, one or several)
           const uint64_t dp = r.u64(e + 8);
@@ -967,20 +1000,26 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
         } else if (r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1 &&
                    (rtNameEq("#he83d7354a08cc4de", key.c_str()) || rtNameEq("#hf99ab554aa6597dd", key.c_str()) ||
                     rtNameEq("#hba7cc57be2d970af", key.c_str()))) {
-          // (the decals' projection: Decal_Exclude_Map / _Obj / _Chara, ints, read for kind 5)
+          // (the decals' projection: #he83d7354a08cc4de / _Obj / _Chara, ints, read for kind 5)
           const int bit = rtNameEq("#he83d7354a08cc4de", key.c_str())   ? 1
                           : rtNameEq("#hf99ab554aa6597dd", key.c_str()) ? 2
                                                                         : 4;
           bn.decalExcl = r.u32(r.u64(e + 8)) != 0 ? (bn.decalExcl | bit) : (bn.decalExcl & ~bit);
         } else if (rtNameEq("#hd5985c70e38399c4", key.c_str()) && r.u8(e + 0x14) == 0 && r.u32(e + 0x10) >= 1) {
-          bn.decalDrawPass = int(r.u32(r.u64(e + 8))); // (Decal_DrawPass: 1 after the grass)
+          bn.decalDrawPass = int(r.u32(r.u64(e + 8))); // (#hd5985c70e38399c4: 1 after the grass)
         } else if (rtNameEq("#hbbc6e17f9c60388a", key.c_str()) && r.u8(e + 0x14) == 1 && r.u32(e + 0x10) >= 2) {
           const uint64_t dp = r.u64(e + 8);
           bn.fogParams = true;
           bn.fogK[0] = r.f32(dp);
           bn.fogK[1] = r.f32(dp + 4);
+        } else if (rtNameEq("#h795a6b9cda620069", key.c_str()) && r.u8(e + 0x14) == 1 && r.u32(e + 0x10) >= 7) {
+          const uint64_t dp = r.u64(e + 8);
+          bn.haze = true;
+          for (int q = 0; q < 7; q++) {
+            bn.hazeV[q] = r.f32(dp + 4 * uint64_t(q));
+          }
         } else if (rtNameEq("#hee79778c4b76bb29", key.c_str()) && r.u8(e + 0x14) == 1 && r.u32(e + 0x10) >= 4) {
-          // (the deferred path's stencil shadow: StencilShadowParams, length, darkness, blur, radius)
+          // (the deferred path's stencil shadow: #hee79778c4b76bb29, length, darkness, blur, radius)
           const uint64_t dp = r.u64(e + 8);
           for (int q = 0; q < 4; q++) {
             bn.ssParams[q] = r.f32(dp + 4 * uint64_t(q));
@@ -1120,6 +1159,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     // covers, the grass boxes, the baked shadow map
     mt.cls = rmc::read(data, size, o, false);
     const rmc::Class& cl = mt.cls;
+    mt.sea = rtNameEq("#he0144a6ea152dcf8", cl.program.c_str())   ? 1
+             : rtNameEq("#h705f1df7b0685d0a", cl.program.c_str()) ? 2
+                                                                  : 0;
     {
       // ---- the coating (room_coating.cpp): its user data, its tangent map among its textures
       std::vector<const char*> tn;
@@ -1156,7 +1198,7 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
                : cl.blend == rmc::Blend::AddMul ? kAddMul
                                              : kOpaque;
     // a screen model's shadow (ui/basic, a material named for a shadow: the stage curtain's #h3e251e8d4271f185 and
-    // Mt_CurtainUpperShadow, white where nothing is shaded) multiplies what is under it; drawn opaque it was white
+    // #h220a270af07259df, white where nothing is shaded) multiplies what is under it; drawn opaque it was white
     // cards behind the valance's panels and a white band under them
     if (cl.program == "ui/basic" && mt.blend == kOpaque && mt.name.find("Shadow") != std::string::npos) {
       mt.blend = kMul;
@@ -1340,7 +1382,7 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
         attrs.count(m.mats[size_t(s.mat)].cls.bakeUv) != 0) {
       u1a = attrs.find(m.mats[size_t(s.mat)].cls.bakeUv);
     }
-    // (and, on the deferred path, a normal map on the second UVs: use_normal_uv 0)
+    // (and, on the deferred path, a normal map on the second UVs: #hb3419e64c945000c 0)
     if (u1a != attrs.end() && s.mat < int(m.mats.size()) &&
         (m.mats[size_t(s.mat)].bakeTex >= 0 || m.mats[size_t(s.mat)].cls.bakeWant ||
          (rdef::on() && m.mats[size_t(s.mat)].cls.normalMap && !m.mats[size_t(s.mat)].cls.normalUv0))) {
@@ -1829,6 +1871,59 @@ void visInherit(const Model& m, Pose& p) {
   }
 }
 
+// a clip's bone tracks at frame f over the pose
+void boneTracks(const Anim& a, float f, Pose& p) {
+  for (const auto& ba : a.bones) {
+    if (ba.bone < 0) {
+      continue;
+    }
+    auto& l = p.local[size_t(ba.bone)];
+    for (int k = 0; k < 10; k++) {
+      l[size_t(k)] = ba.base[k];
+    }
+    for (const auto& c : ba.curves) {
+      const float v = c.eval(f);
+      switch (c.target) {
+      case 0x04: l[0] = v; break;
+      case 0x08: l[1] = v; break;
+      case 0x0C: l[2] = v; break;
+      case 0x10: l[7] = v; break;
+      case 0x14: l[8] = v; break;
+      case 0x18: l[9] = v; break;
+      case 0x20: l[3] = v; break;
+      case 0x24: l[4] = v; break;
+      case 0x28: l[5] = v; break;
+      case 0x2C: l[6] = v; break;
+      default: break;
+      }
+    }
+  }
+}
+
+// each bone's place in the model from the pose
+void poseWorld(const Model& m, Pose& p, std::vector<std::array<float, 12>>& world) {
+  const size_t nb = m.bones.size();
+  world.resize(nb);
+  for (size_t i = 0; i < nb; i++) {
+    const auto& l = p.local[i];
+    Mtx lm, w;
+    const float s[3] = {l[0], l[1], l[2]}, rr[3] = {l[3], l[4], l[5]}, t[3] = {l[7], l[8], l[9]};
+    eulerMtx(s, rr, t, lm);
+    const int par = m.bones[i].parent;
+    if (par >= 0 && size_t(par) < i) {
+      Mtx pm;
+      std::memcpy(pm, world[size_t(par)].data(), sizeof(Mtx));
+      PSMTXConcat(pm, lm, w);
+      if (!p.vis[size_t(par)] && !boneOwnVis()) {
+        p.vis[i] = false; // a hidden bone hides what hangs from it
+      }
+    } else {
+      PSMTXCopy(lm, w);
+    }
+    std::memcpy(world[i].data(), w, sizeof(Mtx));
+  }
+}
+
 void poseEval(const Model& m, const Anim* a, float f, Pose& p, std::vector<std::array<float, 12>>& world,
               const Anim* const* overlays = nullptr, int nOverlays = 0,
               const std::vector<std::array<float, 10>>* blendFrom = nullptr, float blendW = 1.0f) {
@@ -1847,31 +1942,7 @@ void poseEval(const Model& m, const Anim* a, float f, Pose& p, std::vector<std::
     p.vis[i] = b.visible;
   }
   if (a != nullptr) {
-    for (const auto& ba : a->bones) {
-      if (ba.bone < 0) {
-        continue;
-      }
-      auto& l = p.local[size_t(ba.bone)];
-      for (int k = 0; k < 10; k++) {
-        l[size_t(k)] = ba.base[k];
-      }
-      for (const auto& c : ba.curves) {
-        const float v = c.eval(f);
-        switch (c.target) {
-        case 0x04: l[0] = v; break;
-        case 0x08: l[1] = v; break;
-        case 0x0C: l[2] = v; break;
-        case 0x10: l[7] = v; break;
-        case 0x14: l[8] = v; break;
-        case 0x18: l[9] = v; break;
-        case 0x20: l[3] = v; break;
-        case 0x24: l[4] = v; break;
-        case 0x28: l[5] = v; break;
-        case 0x2C: l[6] = v; break;
-        default: break;
-        }
-      }
-    }
+    boneTracks(*a, f, p);
     for (const auto& vb : a->visBase) {
       if (vb.first >= 0) {
         p.vis[size_t(vb.first)] = vb.second;
@@ -1927,25 +1998,7 @@ void poseEval(const Model& m, const Anim* a, float f, Pose& p, std::vector<std::
       }
     }
   }
-  world.resize(nb);
-  for (size_t i = 0; i < nb; i++) {
-    const auto& l = p.local[i];
-    Mtx lm, w;
-    const float s[3] = {l[0], l[1], l[2]}, rr[3] = {l[3], l[4], l[5]}, t[3] = {l[7], l[8], l[9]};
-    eulerMtx(s, rr, t, lm);
-    const int par = m.bones[i].parent;
-    if (par >= 0 && size_t(par) < i) {
-      Mtx pm;
-      std::memcpy(pm, world[size_t(par)].data(), sizeof(Mtx));
-      PSMTXConcat(pm, lm, w);
-      if (!p.vis[size_t(par)] && !boneOwnVis()) {
-        p.vis[i] = false; // a hidden bone hides what hangs from it
-      }
-    } else {
-      PSMTXCopy(lm, w);
-    }
-    std::memcpy(world[i].data(), w, sizeof(Mtx));
-  }
+  poseWorld(m, p, world);
 }
 
 // --------------------------------------------------------------------------------------------- the textures ---
@@ -2525,6 +2578,16 @@ void finishTex(Tex& t, bool wrap) {
     GXInitTexObj(&t.skyObj, t.gx.data(), u16(t.w), u16(t.h), fmt, wm, GX_CLAMP, GX_FALSE);
     GXInitTexObjLOD(&t.skyObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
   }
+  // (its bytes are filled before this and never written again: Aurora keeps its decoded texture through the game's
+  // GXInvalidateTexAll, every frame and around each projected shadow. Before, every draw after one hashed all of
+  // its bytes again, 4 MB for a 1024 texture: about 90 MB a frame in a battle with the remake rooms, a whole core).
+  // $TTYD_REMAKE_TEXKEEP=0: the old way (tests: the before of a frame-time row)
+  static const bool keepOff = envOff("TTYD_REMAKE_TEXKEEP");
+  if (!keepOff) {
+    AuroraTexObjKept(&t.obj);
+    AuroraTexObjKept(&t.clampObj);
+    AuroraTexObjKept(&t.skyObj);
+  }
 }
 
 // where texture `want` of model m is (the exact name first, in every set, then the short one: a set may hold both
@@ -2573,7 +2636,7 @@ bool findTex(const Model& m, const std::string& want, const rtex::Bntx*& fb, con
 }
 
 // the paper pattern as the lerp reads it (Q20d): S of its RED (decoded to linear when stored sRGB), p < 0.5: c, else
-// 1 - c, c = 0.5 (2 f)^k with f = min(p, 1 - p), k its contrast_param.x; grey, repeating, one per texture and k
+// 1 - c, c = 0.5 (2 f)^k with f = min(p, 1 - p), k its #h5eef17fbde7ad2a5.x; grey, repeating, one per texture and k
 Tex* curvedPattern(Model& m, const std::string& want, float k) {
   char tag[32];
   std::snprintf(tag, sizeof(tag), "#curve%.4f", double(k));
@@ -2955,7 +3018,7 @@ void prewarm(Model& m) {
         }
       }
     }
-    for (const int k : {mt.bakeTex, mt.patternTex, mt.mulPatternTex}) {
+    for (const int k : {mt.bakeTex, mt.patternTex, mt.mulPatternTex, mt.starTex}) {
       if (k >= 0 && size_t(k) < mt.tex.size()) {
         want(mt.tex[size_t(k)]);
       }
@@ -3217,13 +3280,17 @@ void addBntx(Model& m, const fs::path& p) {
 
 int sPendingLayer = 0; // (modelFor: the albedo array layer of the model being loaded, Model::texLayer)
 std::unique_ptr<Model> loadModel(const fs::path& bfres, const std::vector<fs::path>& texFiles, bool wrap,
-                                 int modelIndex = 0) {
+                                 int modelIndex = 0, const std::vector<uint8_t>* given = nullptr) {
   const auto t0 = std::chrono::steady_clock::now();
   auto m = std::make_unique<Model>();
   m->texLayer = sPendingLayer;
   m->file = bfres.filename().string();
   m->wrap = wrap;
-  if (!rtex::readFile(bfres.string(), m->raw) || !parseBfres(*m, modelIndex)) {
+  // (given: the file's bytes read already, fxModel's)
+  if (given != nullptr) {
+    m->raw = *given;
+  }
+  if ((given == nullptr && !rtex::readFile(bfres.string(), m->raw)) || m->raw.empty() || !parseBfres(*m, modelIndex)) {
     RLOG("%s: unreadable or not a model", bfres.string().c_str());
     return nullptr;
   }
@@ -3395,7 +3462,7 @@ std::unique_ptr<Model> loadModel(const fs::path& bfres, const std::vector<fs::pa
     s.clr.clear();
   }
   if (charDropped > 0) {
-    RLOG("%s: vertex colours left out on %d character shapes (a room's shader: the edge colour)", m->file.c_str(),
+    RLOG("%s: vertex colours left out on %d character shapes (a room's shader: the edge colour)", RK(m->file),
          charDropped);
   }
   // a room's big triangles split for the per-vertex probe light (giSubdivide): the field rooms' own models only
@@ -3552,6 +3619,27 @@ bool drawFrameOff() {
   }();
   return off;
 }
+// the game frame as an in-between frame (120 fps and up) t of the way to the next sees it: the clips the remake's
+// clock plays (the room's idle loops, its material animations, the records' clips, a translucent wall's fade) move
+// between game frames too; before, they stepped on the game's frames (at 144 Hz by its frames' uneven 2 and 3 frames
+// shown). $TTYD_INTERP_SMOOTH_FIX=0: sStatFrame (interp_aurora.c portInterpFrameT)
+float sIdleProbe = -1.0f; // the last idle loop's frame drawn (portRemakeIdleProbe)
+bool sStatStepped = false; // sStatFrame stepped by the game frame's logic since the last frame the game drew itself
+float statFrameF() {
+  // sStatFrame steps in the logic (mapDisp's portRemakeMapDisp), after the game's own frame drew with the one before:
+  // an in-between frame of the same game frame is t of the way from that one to it
+  if (!portInterpInBetween()) {
+    sStatStepped = false;
+    return float(sStatFrame);
+  }
+  const float t = portInterpFrameT();
+  return sStatStepped && t > 0.0f ? float(sStatFrame) - 1.0f + t : float(sStatFrame);
+}
+// a clip's frames for that many game frames: the remake's clips (models, materials, lamps) run 60 frames a second, one
+// for each of the game's. Timed against Nintendo's own trailer: tou_01's sign lights change every 0.5 s (30 clip
+// frames), a "!" switch's lamp and the rest alike. $TTYD_REMAKE_CLIP_RATE=0.5: half that, as through 0.7.0 (the
+// before/after captures); the battle stage's pieces have a rate of their own (stageClipRate, 1 already)
+float clipFrames(float gameFrames) { return gameFrames * portRemakeClipRate(); }
 unsigned drawFrame() {
   if (drawFrameOff()) {
     return sStatFrame;
@@ -3570,7 +3658,9 @@ uint64_t sDlBytes[2] = {0, 0};
 
 struct DrawOpts {
   GXColor tint{0xFF, 0xFF, 0xFF, 0xFF};
+  bool glass = false; // a window's glass under day and night: GX's own colour kept over the deferred light
   bool paper = false; // characters: paper parts, farthest first, soft edges blended, unlit
+  bool soft = false;  // a paper character whose blended materials blend as they say (the Shadow Queen: gxBlend)
   bool lit = false;   // the room's light on it (rooms, map objects)
   bool cull = false;  // shapes outside the view left out (rooms)
   bool object = false; // a map object: its decals and shadow casters left out
@@ -3597,6 +3687,9 @@ struct DrawOpts {
   // a placed record the remake has see-through (translucentAlpha: its fade-out clip): drawn at this alpha.
   // 255: as itself
   uint8_t seeAlpha = 0xFF;
+  // a placed record on its way out or in while the camera is near it (remake_nearfade.inc): how much of it is seen,
+  // as one solid picture laid over the room; 1 all, never 0 here
+  float nearVis = 1.0f;
   // shapes by their material's name: with matPrefix set, matPass 1 leaves out the materials whose name holds it,
   // 2 draws only them (the title's characters: their drop shadows apart)
   const char* matPrefix = nullptr;
@@ -3741,6 +3834,10 @@ bool sSunTurned = false; // roomLightFit turned the set's sun round to match the
 void lookLight(float rotYDeg);
 bool sSubSlotPending = false; // lookLoad's sub-params slot couldn't be read yet: asked again each frame
 std::string lampScene(const std::string& room); // (the lamps' scene the room's script switches to; defined below)
+std::string housePlace(const std::string& room, const std::string& house); // (a house's slot; defined below)
+bool sPlaceUnread = false; // (housePlace's last: the place's state couldn't be read yet)
+std::string sPlacePending; // (lookLoad's house waits on that state too)
+#include "remake_finale.inc" // the finale's light: the scenes of the darkness and of everyone's voices
 void lookLoad(const std::string& room, float rotYDeg, const std::string& lamps = std::string(),
               const std::string& state = std::string()) {
   light();
@@ -3768,30 +3865,54 @@ void lookLoad(const std::string& room, float rotYDeg, const std::string& lamps =
            ms(t2, t3));
     }
   } lookTimes{lk0, lk1, lk2, room};
+  struct SubHold { // (every question of this load answered in one go, or none: remake_subparams.h)
+    const bool held = portRemakeSubHold() != 0;
+    ~SubHold() {
+      if (held) {
+        portRemakeSubLetGo();
+      }
+    }
+  } subHold;
   sSubSlotPending = false;
-  if (!lamps.empty()) {
+  sPlacePending.clear();
+  if (sFinale.on && !lamps.empty() && !state.empty()) {
+    finaleRead(room); // (the scene's own list says where its light rests, not the room's scripts)
+    RLOG("light %s: the finale's %s on set %s: %d timed change(s), step %d of %d, at rest %s", lamps.c_str(),
+         sFinale.voices ? "voices" : "darkness", room.c_str(), sFinale.n, sFinale.counter, sFinale.last,
+         rprm::target().c_str());
+  } else if (!lamps.empty()) {
     // the slot of its sub render params the room's script switches to as it loads (port/remake_subparams.h;
     // gon_11 after Hooktail, jon_06 by Zonbaba's flag ...), over the set: before the sun and sky below take it.
     // Not answerable yet (a first launch's bridge table still building): the room's light loads again once it is
     const char* slot = portRemakeSubSlot(lamps.c_str());
     sSubSlotPending = portRemakeSubSlotPending() != 0;
+    subp::roomSlotLoad(slot != nullptr ? slot : "");
     if (slot != nullptr && slot[0] != '\0' && rset::slot(root(), slot)) {
       RLOG("light %s: sub params %s (set %s)", lamps.c_str(), slot, room.c_str());
     }
+    bool housed = false; // (in a house whose slot is on: the room's rest, "default", waits outside)
     // a house's own slot (the first slot whose place is "<room>_<house>"); $TTYD_REMAKE_HOUSESUB=0 off
     if (!state.empty() && !envOff("TTYD_REMAKE_HOUSESUB")) {
-      const std::string placed = rset::slotAt(root(), lamps + "_" + state);
+      sPlaceUnread = false;
+      const std::string placed = rprm::blendNew() ? housePlace(lamps, state) : rset::slotAt(root(), lamps + "_" + state);
+      if (sPlaceUnread) {
+        sSubSlotPending = true;
+        sPlacePending = lamps + "_" + state;
+      }
       if (!placed.empty() && rset::slot(root(), placed)) {
+        housed = rprm::blendNew();
         RLOG("light %s: house %s sub params %s (set %s)", lamps.c_str(), state.c_str(), placed.c_str(), room.c_str());
       }
     }
     // then the switch an event made in this room and the room holds (gor_01's bar and inn: portRemakeSubParamsField)
     // (a slot by name: one of C1..C12; "default", "default<id>" or a name no slot has falls back to the set itself)
-    if (const std::string held = subp::fieldSlot(lamps); held == "default" && rset::read(root(), room)) {
+    if (const std::string held = subp::fieldSlot(lamps); held == "default" && !housed && rset::read(root(), room)) {
       RLOG("light %s: held sub params: the set itself (%s)", lamps.c_str(), room.c_str()); // (an event's "default")
-    } else if (!held.empty() && rset::slot(root(), held)) {
+    } else if (housed && subp::slotWaits(held)) {
+      RLOG("light %s: held sub params %s wait outside the house", lamps.c_str(), held.c_str());
+    } else if (!held.empty() && held != "default" && rset::slot(root(), held)) {
       RLOG("light %s: held sub params %s (set %s)", lamps.c_str(), held.c_str(), room.c_str());
-    } else if (!held.empty() && rset::read(root(), room)) {
+    } else if (!held.empty() && !(housed && held == "default") && rset::read(root(), room)) {
       RLOG("light %s: held sub params %s: no such slot, the set itself (%s)", lamps.c_str(), held.c_str(),
            room.c_str());
     }
@@ -3898,6 +4019,7 @@ bool sStageGi = false; // sGi holds a battle stage's probes (stageLook), in the 
 // stage has probes, so the deferred path's view-to-room, its cascades' battle box and the level-up lamps line up
 // (roomAxesOk). sToRemakeOk stays the probes' own switch for the GX path
 bool sStageAxes = false;
+unsigned sStageFrame = ~0u; // the picture the remake's stage was drawn in last (stageDraw; the fighters' shadows)
 // the battle stage through the deferred pass (lightPass, stageDraw): off by default, battles keep the GX light they
 // had; $TTYD_REMAKE_BATTLELIGHT=1 turns the deferred stage on. Off, sStageAxes stays false, so every roomAxesOk() /
 // roomScale() / model fade / probe choice falls back to its pre-pass rule
@@ -5264,6 +5386,12 @@ void gxBlend(const DrawOpts& o, const Material& mt) {
     GXSetAlphaCompare(GX_GEQUAL, 0x80, GX_AOP_AND, GX_ALWAYS, 0);
     GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+  } else if (o.paper && o.soft && mt.blend != kOpaque) {
+    // the Shadow Queen's hair and the stars on her: see-through by their alpha, thinning to nothing at the root and
+    // the curled tip. Cut at the paper's reference, all of a strand under half alpha was gone, its curl with it
+    GXSetAlphaCompare(GX_GREATER, 2, GX_AOP_AND, GX_ALWAYS, 0);
+    GXSetZMode(GX_TRUE, GX_LEQUAL, GX_FALSE);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, mt.blend == kAdd ? GX_BL_ONE : GX_BL_INVSRCALPHA, GX_LO_CLEAR);
   } else if (o.paper && deferredLive() && deferredPaper()) {
     // the deferred path's paper (Q30-1): a card cut hard at #hf0542e314070be61 (no blend band: its depth the G-buffer's); an
     // eye blended over, its depth not written (the G-buffer takes its coverage)
@@ -5825,9 +5953,16 @@ int poolStages(const rlamp::Pool* p, int n, const float (*w)[4], int st, int gen
 // --- Wardrobe colours on the remake's characters (remake_tint.cpp): this char draw's colours (slot -> 0xRRGGBB, -1
 // the game's own), set by portRemake3dCharTint; sTintKey "" while none of the drawn row's parts is coloured
 int sTintColours[rtint::kSlots];
+// a mode host Toad's spots (port/include/port/toad_spots.h): this char draw's hue turn (PORT_TOAD_SPOTS_NONE none) and
+// value, set by portRemake3dToadHue; sToadKeyed while the drawn row's tint key is the spots' own
+float sToadHue = PORT_TOAD_SPOTS_NONE, sToadValue = 1.0f;
+bool sToadKeyed = false;
+int sPipeTint = 0; // a map edit's blue or gold pipe is drawn (portRemake3dPipeTint; port/map_edits.h PORT_MT_TINT_*)
 bool sTintGiven = false;
 std::string sTintKey, sTintRow;
 unsigned sTintUse = 0;
+
+void emblemForget(const void* texels); // (below: a mirrored L made from a picture let go)
 
 // texture name of m (base, as texture() made it) in this draw's colours: a copy made once per colours, from base's
 // own texels (level 0 untiled, recoloured, tiled again with its mips); base itself when nothing of it changes
@@ -5836,12 +5971,27 @@ Tex* tinted(Model& m, const std::string& name, Tex* base) {
     return base;
   }
   m.tinted[sTintKey].lastUse = ++sTintUse;
-  if (m.tinted.size() > 3) {
+  // (a mode host's spots: up to five hosts in one room, each its own colours on the one Toad model, kept so none is
+  // remade a frame)
+  // (a fighter's grey copies stand beside his colours and go when the fight ends: not counted, not let go here)
+  auto greySet = [](const std::string& k) { return k.size() >= 5 && k.compare(k.size() - 5, 5, "|grey") == 0; };
+  size_t colours = 0;
+  for (const auto& [k, set] : m.tinted) {
+    colours += greySet(k) ? 0 : 1;
+  }
+  if (colours > (sToadKeyed ? 8u : 3u)) {
     // (the least recently drawn colours let go)
-    auto old = m.tinted.begin();
+    auto old = m.tinted.end();
     for (auto it = m.tinted.begin(); it != m.tinted.end(); ++it) {
-      if (it->second.lastUse < old->second.lastUse) {
+      if (!greySet(it->first) && (old == m.tinted.end() || it->second.lastUse < old->second.lastUse)) {
         old = it;
+      }
+    }
+    // (and the mirrored L made from each of its pictures: that cache is keyed by the texels' address, and a picture
+    // tinted later at the same address would show the old colours' cap, Luigi's green cap in battle after a recolour)
+    for (const auto& [texName, tex] : old->second.tex) {
+      if (tex) {
+        emblemForget(tex->gx.data());
       }
     }
     m.tinted.erase(old);
@@ -5895,7 +6045,31 @@ Tex* tinted(Model& m, const std::string& name, Tex* base) {
         }
       }
     }
-    if (rtint::apply(root(), sTintRow, name, im.px, w, h, sTintColours)) {
+    // a mode host's spots: their red turned (the picture's own pixels; the cap's white, the face and the vest kept)
+    size_t toadPx = 0;
+    if (sToadKeyed) {
+      for (size_t i = 0; i + 3 < im.px.size(); i += 4) {
+        float r = im.px[i] / 255.0f, g = im.px[i + 1] / 255.0f, b = im.px[i + 2] / 255.0f;
+        // (a little deeper than the game look's: the remake's bright light lifts a turned hue towards pastel)
+        if (portToadSpotsShift(&r, &g, &b, sToadHue, sToadValue * 0.75f)) {
+          im.px[i] = uint8_t(r * 255.0f + 0.5f);
+          im.px[i + 1] = uint8_t(g * 255.0f + 0.5f);
+          im.px[i + 2] = uint8_t(b * 255.0f + 0.5f);
+          toadPx++;
+        }
+      }
+      if (toadPx > 0) {
+        RLOG("toad spots: %s %s hue %+.0f: %zu pixels", sTintRow.c_str(), name.c_str(), sToadHue, toadPx);
+      }
+    }
+    const bool pipe = sPipeTint != 0 && sTintKey.compare(0, 4, "pipe") == 0;
+    if (pipe) {
+      for (size_t i = 0; i + 3 < im.px.size(); i += 4) {
+        portMapEditsPipeTintPixel(sPipeTint, &im.px[i]);
+      }
+      RLOG("pipe tint: %s %s %s", sTintRow.c_str(), name.c_str(), sPipeTint == PORT_MT_TINT_GOLD ? "gold" : "blue");
+    }
+    if (pipe || toadPx > 0 || (!sToadKeyed && rtint::apply(root(), sTintRow, name, im.px, w, h, sTintColours))) {
       t = std::make_unique<Tex>();
       t->flat = base->flat;
       t->blackRamp = base->blackRamp;
@@ -5936,6 +6110,7 @@ Tex* tinted(Model& m, const std::string& name, Tex* base) {
 // row between its left and right edges). Made once per picture.
 // static pointer-keyed caches cleared whenever models are freed in modelsRoomChanged() / portRemakeMemoryTrim()
 static std::unordered_map<const void*, std::unique_ptr<Tex>> sEmblemMirrored;
+void emblemForget(const void* texels) { sEmblemMirrored.erase(texels); }
 static std::unordered_map<const Anim*, Anim> sShowAll;
 // the deferred path's per-picture caches (remake_3d_deferred.inc): a coated material's row value, by its Material
 // (freed with its model), and a field item's decoded icon, by its GameCube texture data (freed with the room's data);
@@ -5943,6 +6118,8 @@ static std::unordered_map<const Anim*, Anim> sShowAll;
 static std::unordered_map<const void*, float> sCoatRowHeld;
 static std::unordered_map<const void*, std::vector<uint8_t>> sItemPics;
 
+bool sideShown(const Model& m, bool mirrored); // (remake_3d_sideclips.inc: on a paper form too)
+bool sidePicture(const Model& m, const std::string& name); // (remake_3d_sideclips.inc: a cap whose L is turned already)
 Tex* emblemMirrored(Model& m, const std::string& name, Tex* base) {
   auto& made = sEmblemMirrored; // by the picture's texels
   if (base == nullptr || base->gx.empty()) {
@@ -6213,18 +6390,27 @@ void bakeMapRecord(Shape& s, const float (*mv)[4], const float* pos, GXTexObj* b
 // the reflection stage (remake_3d_refl.inc): a lit opaque surface just drawn, kept for its reflectance target
 void reflOffer(Model& m, const Material& mt, Shape& s, const float (*mv)[4], const DrawOpts& o, bool lit,
                const float* pos, Tex* t);
+#include "remake_sea.inc" // the moving sea
 // the deferred path (remake_3d_deferred.inc): the same surface for the G-buffer, and the frame's task
 bool deferredOffer(Model& m, const Material& mt, Shape& s, const float (*mv)[4], const DrawOpts& o, bool lit,
                    const float* pos, const float* nrm, const float* tan, bool posed, Tex* t, Tex* bake, const float (*boneMv)[4]);
 // ...and a shadow model's shape (#h9b7aa806d546a3e9 9) as a sun caster alone
-void deferredCastOnly(const Model& m, const Shape& s, const float (*mv)[4], const DrawOpts& o, const float* pos,
+void deferredCastOnly(Model& m, const Shape& s, const float (*mv)[4], const DrawOpts& o, const float* pos,
                       const float* nrm, bool posed);
+// ...and who is drawn, for the shadow his own shapes cast
+void paperCastBegin(const DrawOpts& o, Mtx place, Mtx view);
 void deferredFrame(const PortRoomLight& in, Mtx camView);
 // the deferred path draws this frame: on, the room light pass allowed and the Lighting setting not Off. Only then
 // does the light pass run (lightPass: deferredFrame), so only then may a draw go into the G-buffer instead of GX's
 // frame: with Lighting Off the shapes it took were never lit and the room drew black (rmlight_gor_01_lightoff)
 bool lightPassAllowed();
+extern "C" int portDispAfterLight(void);   // (dispdrv.h: an effect drawn after the light)
+extern "C" void portDispEffectModel(void);
 bool deferredLive() {
+  if (portDispAfterLight() != 0) {
+    portDispEffectModel(); // (an effect's own model, drawn after the light: from now on before it; dispdrv.h)
+    return false;
+  }
   return rdef::on() && lightPassAllowed() && rperf::roomLight() <= 1 && portRoomLightAvailable() != 0;
 }
 // a character drawn in a menu's camera (portRemake3dCharMenu, remake_3d_deferred.inc): the Start menu's Mario, the
@@ -6277,7 +6463,7 @@ void parityDecal(const std::string& model, const std::string& shape, const std::
     sParityDecalRoom = sRoomName;
     sParityDecals.clear();
   }
-  // (by model and shape: a room's objects can carry decal bones of the room model's names, aji_11's DecalLight01)
+  // (by model and shape: a room's objects can carry decal bones of the room model's names, aji_11's #h8d02ae4962c023b5)
   const std::string base = model.substr(model.find_last_of("/\\") + 1);
   ParityDecal& d = sParityDecals[base + "|" + shape];
   d.model = base.substr(0, base.find('.')), d.shape = shape, d.bone = bone, d.kind = kind, d.program = program;
@@ -6519,6 +6705,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     objfeetCapture(m, p, world, place, o);
     meshFogRecord(m, p, world, place, o);
     stencilRecord(m, p, world, place, o, view); // (the deferred path's stencil shadows)
+    paperCastBegin(o, place, view);             // (and his paper-shaped one)
   }
   const bool fogTaken = o.meshFog == 0 && !o.caster && m.meshFog && meshFogTaken();
   struct Item {
@@ -6552,7 +6739,10 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
   static const bool noSkin = envOn("TTYD_REMAKE_NOSKIN");
   Mtx mvPlace;
   PSMTXConcat(view, place, mvPlace);
-  auto skinned = [&](const Shape& s) { return !s.bi.empty() && !noSkin && !m.invBind.empty(); };
+  // (the moving sea's shapes too: posed into model space by its waves, remake_sea.inc)
+  auto skinned = [&](const Shape& s) {
+    return (!s.bi.empty() && !noSkin && !m.invBind.empty()) || (!o.paper && seaShape(m, s) != 0);
+  };
   auto shapeMv = [&](const Shape& s) -> const float(*)[4] { return skinned(s) ? mvPlace : mvOf(s.bone); };
   // a shape's model space to the GameCube world (the see-through regions are boxes there)
   std::vector<std::array<float, 12>> wos(o.region ? world.size() : 0);
@@ -6586,6 +6776,17 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
   const float* skTanLast = nullptr; // (the last skin's posed tangents, xyzw; nullptr none: the normal maps)
   auto skin = [&](Shape& s, const float*& outPos, const float*& outNrm) {
     auto& slot = arena[sStatFrame & 1];
+    if (const int kind = o.paper ? 0 : seaShape(m, s); kind != 0) {
+      slot.resize(slot.size() + 4);
+      std::vector<float>*const v = &slot[slot.size() - 4];
+      seaPose(s, world[size_t(s.bone)], kind, v[0], v[1], v[2], v[3]);
+      sSeaUv = v[3].data();
+      outPos = v[0].data();
+      outNrm = v[1].data();
+      skTanLast = nullptr;
+      sSeaHeight = v[2].data();
+      return;
+    }
     const bool tanOk = !s.tan.empty() && s.tan.size() == s.pos.size() / 3 * 4;
     slot.emplace_back();
     slot.emplace_back();
@@ -6735,7 +6936,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       if (boneZ) {
         a = Vec{0, 0, 0};
       }
-      if (skinned(s) && !boneZ) {
+      if (skinned(s) && !boneZ && seaShape(m, s) == 0) {
         b = a;
       } else {
         Mtx w;
@@ -6745,7 +6946,8 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       z = b.z;
     } else {
       static const bool noFrustum = envOn("TTYD_REMAKE_NOFRUSTUM");
-      const bool cut = o.cull && !noFrustum && culled(s, shapeMv(s), proj);
+      // (the moving sea is never left out: its box is its bone's, and it is wider than that)
+      const bool cut = o.cull && !noFrustum && (o.paper || seaShape(m, s) == 0) && culled(s, shapeMv(s), proj);
       if (o.object) {
         recScreenLog(s, shapeMv(s), proj, cut);
       }
@@ -6985,7 +7187,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     PSMTXMultVecSR(view, &ld, &lv);
     const float lightView[3] = {lv.x, lv.y, lv.z};
     rmat::begin(m.matAnim.get(), p.anim != nullptr ? p.anim->name.c_str() : nullptr, p.frame,
-                float(sStatFrame) * 0.5f, sRoomName.c_str(), post ? 2 : 1, o.post, lightView);
+                clipFrames(statFrameF()), sRoomName.c_str(), post ? 2 : 1, o.post, lightView);
   }
   // the material system's per-shape stages (remake_matclass.cpp): a baked map after the drawer's, decals over them
   const int baseStages = postStageOn(o) ? 2 : 1;
@@ -7086,11 +7288,33 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
   Mtx leafTex;           // (and its picture's texgen, leafRamp)
   bool leafNow = false;  // (this shape draws through the leaves' picture)
   bool lastLit = false, lastSkyFull = false;
+  const DrawOpts& drawOpts = o;
+  float glass[4];
+  portDayNightGlass(glass);
   for (const Item& it : order) {
     leafNow = false;
     sLeafCur = nullptr; // (the deferred path's leaf group: leafRamp sets it for this shape)
     Shape& s = m.shapes[size_t(it.shape)];
     const Material& mt = m.mats[size_t(s.mat)];
+    // (day and night: a window's glass is the room's own sky material; it takes the sky's colour, unlit)
+    std::optional<DrawOpts> glassOpts;
+    if (glass[3] > 0.02f && rtNamePrefixIs(mt.name.c_str(), "#pac669877137b79ba", 6)) {
+      glassOpts = drawOpts;
+      auto mixed = [&](u8 post, int k) {
+        return u8(float(post) * (1.0f + (glass[k] - 1.0f) * std::min(glass[3] / 0.86f, 1.0f)) + 0.5f);
+      };
+      glassOpts->post = GXColor{mixed(drawOpts.post.r, 0), mixed(drawOpts.post.g, 1), mixed(drawOpts.post.b, 2),
+                                drawOpts.post.a};
+      glassOpts->glass = true;
+      glassOpts->lit = false;
+      static std::string said;
+      if (said != sRoomName) { // (once a room)
+        said = sRoomName;
+        std::printf("[daynight] the remake's window glass in %s takes the sky\n", said.c_str());
+        std::fflush(stdout);
+      }
+    }
+    const DrawOpts& o = glassOpts ? *glassOpts : drawOpts;
     const std::string& tn = shapeTexName(m, p, s);
     Tex* t = mt.cover ? coverTex(m) : tn.empty() ? nullptr : texture(m, tn);
     if (!sTintKey.empty() && !mt.cover && !tn.empty()) {
@@ -7197,7 +7421,9 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     // light's target when the room light takes it (hlPassTakes; bakeBoostK leaves it out of the stages then). The
     // shapes drawn blended (see-through, faded, a region's) keep the draws' lift
     static const bool lumOffB = envOff("TTYD_REMAKE_LUMMAP");
-    const bool hlToPass = bake != nullptr && lit && mt.cls.bakeLum && !lumOffB && !o.paper && !o.capture &&
+    // (day and night: the sun's share of the baked light, the patches under a window, gone at night)
+    const float bakeSun = portDayNightBakeSun();
+    const bool hlToPass = bakeSun >= 0.999f && bake != nullptr && lit && mt.cls.bakeLum && !lumOffB && !o.paper && !o.capture &&
                           o.fadePass == 0 && o.regionPass != 1 && mt.blend == kOpaque &&
                           mt.cls.kind == rmc::Kind::Surface && !mt.sky && hlPassTakes();
     static const bool noClr = envOn("TTYD_REMAKE_NOCLR");
@@ -7658,8 +7884,8 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
       }
       GXLoadNrmMtxImm(nm, GX_PNMTX0);
     }
-    if (rtNameEq("#h2293fd76c5a2fa6f", mt.name.c_str()) && mv[0][0] * mv[1][1] - mv[0][1] * mv[1][0] < 0.0f &&
-        m.file.find("LUG.bfres") != std::string::npos) {
+    if (rtNameEq("#h2293fd76c5a2fa6f", mt.name.c_str()) && m.file.find("LUG.bfres") != std::string::npos &&
+        sideShown(m, mv[0][0] * mv[1][1] - mv[0][1] * mv[1][0] < 0.0f) != sidePicture(m, tn)) {
       t = emblemMirrored(m, tn, t); // (Luigi seen mirrored: his cap's L turned back, emblemMirrored)
     }
     GXLoadTexObj(mt.sky && !mt.skyGrad ? &t->skyObj : &t->obj, GX_TEXMAP0); // (a grown sky card's edges run on)
@@ -7750,7 +7976,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
                                                GXColor{share(sLitAmb.r, sLitSun.r, sLitSkyShare[0]),
                                                        share(sLitAmb.g, sLitSun.g, sLitSkyShare[1]),
                                                        share(sLitAmb.b, sLitSun.b, sLitSkyShare[2]), 0xFF},
-                                               1.0f, mt.cls.bakeLum, bakeBoostK(hlToPass))
+                                               bakeSun, mt.cls.bakeLum, bakeBoostK(hlToPass))
                            : rmc::bakeStage(baseStages + n, mt.cls.bakeOcc, mt.cls.bakeShadow, sunEighths);
         n += nb;
       }
@@ -7999,7 +8225,7 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
         GXSetArray(GX_VA_CLR0, s.giClr.data(), u32(s.giClr.size()), 4, false);
       }
     }
-    GXSetArray(GX_VA_TEX0, s.uv.data(), u32(s.uv.size() * 4), 8, true);
+    GXSetArray(GX_VA_TEX0, !o.paper && seaShape(m, s) != 0 ? sSeaUv : s.uv.data(), u32(s.uv.size() * 4), 8, true);
     if (desc & kDescUv1) {
       GXSetArray(GX_VA_TEX1, s.uv1.data(), u32(s.uv1.size() * 4), 8, true);
     }
@@ -8090,7 +8316,23 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
     // (a forward translucent the deferred path took is its own, after the light: not GX's, Q29)
     if (!curtainTake(m, mt, s, mv, o, drawPos, t) &&
         !deferredOffer(m, mt, s, mv, o, lit, drawPos, drawNrm, drawTan, skinned(s), t, bake, mvOf(s.bone))) {
-      drawShape();
+      if (o.glass) {
+        // (the glass's picture times the sky's colour, whatever stages the material had; the next material sets its
+        // own again. Never a flat colour: with little of the hour in it, the glass looks as its picture does)
+        GXSetTevKColor(GX_KCOLOR3, o.post);
+        GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K3);
+        GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+        GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_TEXC, GX_CC_KONST, GX_CC_ZERO);
+        GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+        GXSetNumTevStages(1);
+        drawShape();
+        GXSetTevOp(GX_TEVSTAGE0, GX_MODULATE);
+        GXSetNumTevStages(postStageOn(drawOpts) ? 2 : 1);
+        clsDirty = true;
+        lastMat = -1;
+      } else {
+        drawShape();
+      }
     }
     // (a remake room: every baked-shadow shape's sun visibility for the pass, which takes min(Vb, Vrt), bakeVisTakes)
     const bool visToPass = !hlToPass && bake != nullptr && lit && mt.cls.bakeShadow && !o.paper && !o.capture &&
@@ -8119,2254 +8361,9 @@ void drawModel(Model& m, const Pose& p, const std::vector<std::array<float, 12>>
   lightMarkEnd();
 }
 
-// --------------------------------------------------------------------------------------- remake models ---
-
-struct AnimAlias {
-  const char* gc;
-  const char* remake;
-};
-
-// a GameCube model file drawn as a remake model (remake_3d_chars.inc)
-enum CharFlags : unsigned {
-  kPaper = 1,  // a paper character: parts layered, soft edges, unlit, turned with the paper
-  kLit = 2,    // an object: the room's light, alpha-tested
-  kBattle = 4, // the battle model: "@b" aliases first
-  kBackFile = 8, // a GameCube file seen from behind throughout (a_mario_lr, a_mario_wlr: not named "_r")
-  kFitHeight = 16, // a lit object sized as a character is (fit x the GameCube height / its own): one drawn in
-                   // place of a GameCube model or icon that isn't in mobj units (the star bomb, the field items)
-};
-struct CharRow {
-  const char* gc;     // the GameCube model file (animdrv's file name)
-  const char* model;  // the remake model under the folder, without ".bfres.zst" (its "<model>.M" texture set, if
-                      // there is one, is read too)
-  const char* back;   // the model for animations seen from behind (a name ending in R, not _R), or nullptr
-  const char* sizeOf; // the GameCube file of the row whose remake model sets the size (nullptr: this one)
-  float gcHeight;     // the GameCube height it is drawn at (0: the GameCube model's own bounds)
-  float fit;          // times this (by eye, on stills; $TTYD_REMAKE_MODEL_FIT overrides for tests)
-  unsigned flags;
-  const AnimAlias* anims; // GameCube animation -> remake animation
-  size_t nAnims;
-  const char* also;       // a row (GameCube file) whose aliases are tried next (Play as: "a_mario"), or nullptr
-  const char* prefix;     // only the file's animations named so ("PTK_": its Paragoombas), or nullptr: the rest
-  const char* tex;        // the texture set in the model's folder in place of "<model>.M" ("MAR.L": the L Emblem's
-                          // overalls), or nullptr; its model is cached apart from the plain one's
-};
-#define REMAKE_ANIMS(a) a, sizeof(a) / sizeof(a[0])
-#define REMAKE_NO_ANIMS nullptr, 0
-// the usual rows: a character from character/pera, its size the GameCube model's own times fit
-#define REMAKE_CHAR(gc, code, anims, fit) {gc, "character/pera/" code, nullptr, nullptr, 0.0f, fit, kPaper, REMAKE_ANIMS(anims), nullptr}
-#define REMAKE_CHAR_BACK(gc, code, backCode, anims, fit)                                                                {gc, "character/pera/" code, "character/pera/" backCode, nullptr, 0.0f, fit, kPaper, REMAKE_ANIMS(anims), nullptr}
-#define REMAKE_CHAR_AS(gc, code, backCode, anims, fit, alsoGc)                                                          {gc, "character/pera/" code, backCode, nullptr, 0.0f, fit, kPaper, REMAKE_ANIMS(anims), alsoGc}
-#define REMAKE_PC(code) "character/pera/" code
-// an object (mobj/, gobj/): lit, its size the GameCube object's
-// one of several characters a GameCube file holds, by its animations' prefix (c_kuribo: KUR_ Goomba, PTK_ Paragoomba)
-#define REMAKE_CHAR_PRE(gc, pre, code, anims, fit)                                                                    {gc, "character/pera/" code, nullptr, nullptr, 0.0f, fit, kPaper, REMAKE_ANIMS(anims), nullptr, pre}
-#define REMAKE_CHAR_PRE_BACK(gc, pre, code, backCode, anims, fit)                                                     {gc, "character/pera/" code, "character/pera/" backCode, nullptr, 0.0f, fit, kPaper, REMAKE_ANIMS(anims), nullptr, pre}
-#define REMAKE_OBJ(gc, path, fit) {gc, path, nullptr, nullptr, 0.0f, fit, kLit, REMAKE_NO_ANIMS, nullptr}
-#include "../../src/common/remake_3d_chars.inc"
-#undef REMAKE_ANIMS
-#undef REMAKE_NO_ANIMS
-
-// a map object row's extras (remake_3d_objs.inc, pass 3): its colour variant, bones shown or hidden, a lift, a second
-// model at its place
-struct ObjExtra {
-  const char* gc;
-  const char* variant; // a colour-pattern word in lower case ("red"), "own" (the material's own albedo), or nullptr
-  const char* only;    // ','-separated bones drawn with what hangs from them (the rest hidden), or nullptr
-  const char* hide;    // ','-separated bones hidden with what hangs from them, or nullptr
-  float dy;            // moved up, in the remake model's units
-  const char* with;    // a second model drawn still at the same place ("mobj/kpa/<model>"), or nullptr
-};
-const ObjExtra kObjExtras[] = {
-#define REMAKE_OBJ_PASS 3
-#include "../../src/common/remake_3d_objs.inc"
-#undef REMAKE_OBJ_PASS
-};
-const ObjExtra* objExtra(const char* gc) {
-  for (const ObjExtra& x : kObjExtras) {
-    if (std::strcmp(x.gc, gc) == 0) {
-      return &x;
-    }
-  }
-  return nullptr;
-}
-bool nameInList(const std::string& name, const char* list) {
-  list = rtNameOf(list);
-  for (const char* t = list; t != nullptr && *t != '\0';) {
-    const char* c = std::strchr(t, ',');
-    const size_t n = c != nullptr ? size_t(c - t) : std::strlen(t);
-    if (name.size() == n && name.compare(0, n, t, n) == 0) {
-      return true;
-    }
-    t = c != nullptr ? c + 1 : "";
-  }
-  return false;
-}
-
-// the name's kind's stand-in (<who>_<letter>_...: the letter after the first '_'), when the table hasn't the name
-const char* kindStandIn(const char* gc) {
-  const char* u = std::strchr(gc, '_');
-  const char k = u != nullptr && u[1] != '\0' ? u[1] : 'S';
-  switch (k) {
-  case 'W': return "#h83f8958fca94a795";
-  case 'R': return "#h7e2726eb49dfb9fd";
-  case 'J': return "N_JumpA1";
-  case 'H': return "#hfe9e1404c0ac6500";
-  case 'D': return "#h4beebfd0860d9b79";
-  case 'I': return "#h6d2446296d90eb43";
-  case 'N': return "#h7bffb49cf9be6499";
-  default: return "N_WaitA1";
-  }
-}
-
-// models by file (loaded on first draw, freed when a room passes without drawing them)
-std::unordered_map<std::string, std::unique_ptr<Model>> sModels;
-std::unordered_map<std::string, bool> sModelMissing;
-unsigned sRoomGen = 1;
-bool sInBattle = false;
-// the pose being drawn (portRemake3dCharInstance; -1 none): its cross-fade apart from others of its file
-int sCharInst = -1;
-// a Bros. Attack or duo move under way (portRemake3dHoldModels): each file's model (remake or not) as first drawn in it
-bool sHold = false;
-std::unordered_map<std::string, bool> sHeld;
-// the retarget's query (portRemake3dSetRetargetCovers): on by default; with $TTYD_REMAKE_RETARGET=0 the query
-// itself answers 0 (portRemakeRetargetCovers asks rtgt::on())
-int (*sRetargetCovers)(const char* file, const char* anim) = nullptr;
-bool retargetCovers(const char* file, const char* anim) {
-  return sRetargetCovers != nullptr && sRetargetCovers(file, anim) != 0;
-}
-
-bool settingOn(const char* lab, const char* key) {
-  static int* models = portSettingsDeclare("remake_models_on", 1, 0, 1);
-  static int* maps = portSettingsDeclare("remake_maps_on", 1, 0, 1);
-  const int* v = std::strcmp(key, "remake_models_on") == 0 ? models : maps;
-  return portLabOn(lab) && v != nullptr && *v != 0;
-}
-// chosen: the player's settings (or the tests' env); on: chosen and not held off by the live toggle
-// (port/include/port/remake_toggle.h). Loads go by chosen, so a flip back shows the remake on the next frame;
-// draws go by on.
-// (the tests' "0" wins over the setting: a GameCube control row, TTYD_REMAKE_MAPS=0 TTYD_REMAKE_MODELS=0, drew the
-// remake once the settings defaulted on: r60_o18a's G*g rows matched the remake rows pixel for pixel)
-bool envOff(const char* k) {
-  const char* v = envGet(k);
-  return v != nullptr && v[0] == '0';
-}
-// (the tests' variables read once: these are asked for every map object and model drawn, and a getenv each time
-// was a quarter of the game thread's frame with the remake look on)
-bool modelsChosen() {
-  static const bool off = envOff("TTYD_REMAKE_MODELS"), on = envOn("TTYD_REMAKE_MODELS");
-  return !off && (on || settingOn("remake_models", "remake_models_on"));
-}
-bool mapsChosen() {
-  // (Remake rooms stashed, labs.h PORT_REMAKE_ROOMS 0: never, $TTYD_REMAKE_MAPS=1 too)
-  static const bool off = envOff("TTYD_REMAKE_MAPS") || portLabStashed("remake_maps") != 0,
-                    on = envOn("TTYD_REMAKE_MAPS");
-  // (a device that can't run the rooms' light pass, rdef::deviceOk: the GameCube room, never an unlit remake one)
-  return !off && (on || settingOn("remake_maps", "remake_maps_on")) && rdef::deviceOk();
-}
-// the rooms chosen by the player but this device can't run their light pass (portRemake3dRoomSet says so per room)
-bool mapsDeviceRefused() {
-  static const bool off = envOff("TTYD_REMAKE_MAPS") || portLabStashed("remake_maps") != 0,
-                    on = envOn("TTYD_REMAKE_MAPS");
-  return !off && (on || settingOn("remake_maps", "remake_maps_on")) && !rdef::deviceOk();
-}
-// (on = chosen, a remake folder linked and not held: the settings are on by default, and with no folder there is
-// nothing of the remake's to draw, so no GameCube-look behaviour may change for them: the file select's curtain,
-// the partners' battle jump, the effects, Curtain Call's heights, the phone's resolution all keyed on these)
-bool modelsOn() { return modelsChosen() && !portRemakeLookHeld() && !root().empty(); }
-bool mapsOn() { return mapsChosen() && !portRemakeLookHeld() && !root().empty(); }
-
-// a remake model by its path under the folder ("character/pera/MAR"), its texture sets ';'-separated (missing
-// ones skipped)
-// ---- a room's models warmed behind its load (roomWarm). Every model a room asked for (modelFor: its characters, its
-// effects, its objects) is noted under the room and the tier, this run and in the user folder's remake_room_warm.txt
-// (the player's own file paths, never shipped); the next time the room loads, behind the transition's black, those
-// models are read and every texture their materials draw with made drawable, so the room's first frames of play
-// don't stall on them (every room change with the remake rooms on lagged, its first 240 frames
-// decoding 340-670 textures, mostly characters and effects). $TTYD_REMAKE_ROOMWARM=0: none (as before)
-extern bool sInBattleStage; // (remake_3d_stage.inc)
-struct WarmModel {
-  std::string path, tex;
-  bool wrap = false;
-};
-std::map<std::string, std::vector<WarmModel>> sWarm; // by room|tier
-// the textures each model's draws made drawable in the room (by room|tier, then the model's file), beyond its
-// materials' own: a face's expressions and a blink's frames (texture pattern animations), wanted only as they play
-std::map<std::string, std::map<std::string, std::vector<std::string>>> sWarmTex;
-std::set<std::string> sWarmTexSeen; // ("room|tier\tfile\twant")
-std::set<std::string> sWarmSeen;                     // ("room|tier\tpath\ttex\twrap")
-std::string sWarmRoom;                               // (the room noting now: "" none)
-bool sWarmRead = false;
-constexpr size_t kWarmMax = 600; // (a room's models at most: a town's crowd and its effects are 100-200)
-
-bool sPipeSetOn = false; // (a pipeline set recording this room's: AuroraPipelineSetBegin)
-
-// a room with no remake mesh: nothing noted, no pipeline set
-void warmStop() {
-  sWarmRoom.clear();
-  if (sPipeSetOn) {
-    AuroraPipelineSetBegin(nullptr);
-    sPipeSetOn = false;
-  }
-}
-
-bool warmOn() {
-  static const bool on = !envOff("TTYD_REMAKE_ROOMWARM");
-  return on;
-}
-
-std::string warmFile() {
-  const char* u = portPracticeUserDir();
-  return u != nullptr && u[0] != '\0' ? (fs::path(u) / "remake_room_warm.txt").string() : std::string();
-}
-
-void warmTexRead();
-
-void warmRead() {
-  if (sWarmRead) {
-    return;
-  }
-  sWarmRead = true;
-  warmTexRead();
-  const std::string f = warmFile();
-  if (f.empty()) {
-    return;
-  }
-  std::ifstream in(f);
-  std::string line;
-  while (std::getline(in, line)) {
-    // room|tier \t wrap \t path \t tex
-    const size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1),
-                 c = b == std::string::npos ? b : line.find('\t', b + 1);
-    if (c == std::string::npos) {
-      continue;
-    }
-    const std::string key = line.substr(0, a), path = line.substr(b + 1, c - b - 1), tex = line.substr(c + 1);
-    const bool wrap = line.compare(a + 1, b - a - 1, "1") == 0;
-    std::vector<WarmModel>& v = sWarm[key];
-    if (v.size() < kWarmMax && sWarmSeen.insert(key + "\t" + path + "\t" + tex + (wrap ? "\t1" : "\t0")).second) {
-      v.push_back(WarmModel{path, tex, wrap});
-    }
-  }
-}
-
-std::string warmTexFile() {
-  const char* u = portPracticeUserDir();
-  return u != nullptr && u[0] != '\0' ? (fs::path(u) / "remake_room_warm_tex.txt").string() : std::string();
-}
-
-void warmTexRead() {
-  const std::string f = warmTexFile();
-  if (f.empty()) {
-    return;
-  }
-  std::ifstream in(f);
-  std::string line;
-  while (std::getline(in, line)) {
-    const size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1);
-    if (b == std::string::npos) {
-      continue;
-    }
-    std::vector<std::string>& v = sWarmTex[line.substr(0, a)][line.substr(a + 1, b - a - 1)];
-    if (v.size() < 256 && sWarmTexSeen.insert(line).second) {
-      v.push_back(line.substr(b + 1));
-    }
-  }
-}
-
-void warmTexNote(const std::string& file, const std::string& want) {
-  if (sWarmRoom.empty() || sInBattleStage || !warmOn() || want.empty() ||
-      file.find_first_of("\t\n") != std::string::npos || want.find_first_of("\t\n") != std::string::npos) {
-    return;
-  }
-  const std::string line = sWarmRoom + "\t" + file + "\t" + want;
-  if (sWarmTexSeen.size() >= 200000 || !sWarmTexSeen.insert(line).second) {
-    return;
-  }
-  sWarmTex[sWarmRoom][file].push_back(want);
-  // (appended by the writer thread: an open and close of a growing file per texture first drawn held the game thread
-  // for whole frames at a room change, up to seconds a file on a PC whose scanner reads each file as it closes)
-  if (const char* u = portPracticeUserDir(); u != nullptr && u[0] != '\0') {
-    const std::string text = line + "\n";
-    portBgAppend((std::string(u) + "/remake_room_warm_tex.txt").c_str(), text.data(), text.size());
-  }
-}
-
-// modelFor's ask, noted under the room loading or shown now (not a battle's: its stage is its own)
-void warmNote(const std::string& path, const char* tex, bool wrap) {
-  if (sWarmRoom.empty() || sInBattleStage || !warmOn()) {
-    return;
-  }
-  const std::string t = tex != nullptr ? tex : "";
-  if (path.find('\t') != std::string::npos || t.find('\t') != std::string::npos ||
-      path.find('\n') != std::string::npos || t.find('\n') != std::string::npos) {
-    return;
-  }
-  std::vector<WarmModel>& v = sWarm[sWarmRoom];
-  if (v.size() >= kWarmMax || !sWarmSeen.insert(sWarmRoom + "\t" + path + "\t" + t + (wrap ? "\t1" : "\t0")).second) {
-    return;
-  }
-  v.push_back(WarmModel{path, t, wrap});
-  if (const char* u = portPracticeUserDir(); u != nullptr && u[0] != '\0') { // (the writer thread: warmTexNote)
-    const std::string text = sWarmRoom + "\t" + (wrap ? "1" : "0") + "\t" + path + "\t" + t + "\n";
-    portBgAppend((std::string(u) + "/remake_room_warm.txt").c_str(), text.data(), text.size());
-  }
-}
-
-// every texture model m's materials draw with made drawable now (decoded by the prewarm threads or here), as each
-// would be on its first draw: the set prewarm queues
-size_t warmTextures(Model& m) {
-  size_t n = 0;
-  auto want = [&](const std::string& w) {
-    if (!w.empty() && m.tex.count(w) == 0) {
-      textureFind(m, w);
-      n++;
-    }
-  };
-  for (const Material& mt : m.mats) {
-    if (mt.noDraw || mt.cover || mt.tex.empty() || mt.state >= 0) {
-      continue;
-    }
-    want(mt.tex[size_t(mt.texA0)]);
-    for (const int k : {mt.bakeBlendTex, mt.cls.detailDummy ? -1 : mt.cls.detailSlot, mt.bakeTex, mt.patternTex,
-                        mt.mulPatternTex}) {
-      if (k >= 0 && size_t(k) < mt.tex.size()) {
-        want(mt.tex[size_t(k)]);
-      }
-    }
-  }
-  return n;
-}
-
-Model* modelFor(const std::string& path0, const char* tex, bool wrap);
-
-// the model file modelFor(path0) would read, read ahead on the reader threads (rtex::readAhead): none when it is
-// loaded already or known missing
-void modelAhead(const std::string& path0) {
-  const std::string path = rtNameOf(path0.c_str());
-  if (sModels.count(path) != 0 || sModelMissing.count(path) != 0 || root().empty()) {
-    return;
-  }
-  const std::string file = path.substr(0, std::min({path.find('#'), path.find('@'), path.find("%L")}));
-  rtex::readAhead((fs::path(root()) / (file + ".bfres.zst")).string());
-}
-
-// the room's noted models read and their textures made drawable (portRemake3dRoomSet, behind the transition), and
-// from now on what it asks for noted under it
-void roomWarm(const std::string& key) {
-  if (!warmOn()) {
-    sWarmRoom.clear();
-    return;
-  }
-  warmRead();
-  sWarmRoom = key;
-  const auto it = sWarm.find(key);
-  if (it == sWarm.end() || it->second.empty()) {
-    return;
-  }
-  const auto t0 = std::chrono::steady_clock::now();
-  const std::vector<WarmModel> list = it->second; // (modelFor notes into the same map)
-  for (const WarmModel& w : list) {
-    modelAhead(w.path); // (read on the reader threads while the ones before them load here)
-  }
-  std::vector<Model*> models;
-  for (const WarmModel& w : list) {
-    if (Model* m = modelFor(w.path, w.tex.c_str(), w.wrap)) {
-      models.push_back(m); // (first all read: their textures queued for the decoder threads together)
-    }
-  }
-  size_t tex = 0;
-  const auto wt = sWarmTex.find(key);
-  for (Model* m : models) {
-    tex += warmTextures(*m);
-    if (wt != sWarmTex.end()) {
-      if (const auto f = wt->second.find(m->file); f != wt->second.end()) {
-        for (const std::string& w : f->second) {
-          if (m->tex.count(w) == 0) {
-            textureFind(*m, w); // (an expression or a blink's frame this room's draws made drawable before)
-            tex++;
-          }
-        }
-      }
-    }
-  }
-  RLOG("room warm %s: %zu of %zu models, %zu textures made drawable (%.1f ms)", key.c_str(), models.size(),
-       list.size(), tex,
-       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-}
-
-Model* modelFor(const std::string& path0, const char* tex, bool wrap) {
-  warmNote(path0, tex, wrap);
-  const char* const named = rtNameOf(path0.c_str()); // (the rows' keys made names: a copy only when one changed)
-  const std::string resolved = named != path0.c_str() ? std::string(named) : std::string();
-  const std::string& path = named != path0.c_str() ? resolved : path0;
-  tex = rtNameOf(tex);
-  auto it = sModels.find(path);
-  if (it != sModels.end()) {
-    it->second->lastUse = sRoomGen;
-    return it->second.get();
-  }
-  if (sModelMissing.count(path) != 0) {
-    return nullptr;
-  }
-  const std::string& r = root();
-  if (r.empty()) {
-    return nullptr; // (not noted missing: the folder may be found later in the run, root)
-  }
-  // "path#RRGGBB": a grass tuft with its colour key painted (a model of its own, as its texture differs); "#" then
-  // "F" = the keyed triangles drawn last (a flower's petals, over the green layer they lie on), else first (plain
-  // grass: the keyed layer under its green twin)
-  const size_t hash = path.find('#');
-  // "path@SET": the same model with another texture set (rowModel: an Emblem Mario), cached under its own key
-  const size_t at = path.find('@');
-  // "path%L<n>": a grass blade model drawn with its albedo arrays' layer n (Model::texLayer)
-  const size_t pct = path.find("%L");
-  const std::string file = path.substr(0, std::min({hash, at, pct}));
-  if (const char* e = envGet("TTYD_REMAKE_GRASSKEY"); e != nullptr && e[0] == '0' && hash != std::string::npos) {
-    return modelFor(file, tex, wrap); // tests: the atlas as it is (cyan)
-  }
-  std::vector<fs::path> sets;
-  for (const char* t = tex; t != nullptr && *t != '\0';) {
-    const char* e = std::strchr(t, ';');
-    const std::string one = e != nullptr ? std::string(t, size_t(e - t)) : std::string(t);
-    sets.push_back(fs::path(r) / (one + ".bntx.zst"));
-    t = e != nullptr ? e + 1 : "";
-  }
-  const auto loadT0 = std::chrono::steady_clock::now();
-  std::unique_ptr<Model> m;
-  if (pct != std::string::npos) {
-    // (the layer must be set before the textures are read: loaded bare, then its textures through the layer)
-    sPendingLayer = std::atoi(path.c_str() + pct + 2);
-  }
-  m = loadModel(fs::path(r) / (file + ".bfres.zst"), sets, wrap);
-  sPendingLayer = 0;
-  if (!m) {
-    sModelMissing[path] = true;
-    RLOG("missing: %s.bfres.zst (the GameCube model is drawn instead)", RK(file));
-    return nullptr;
-  }
-  if (hash != std::string::npos && hash + 7 <= path.size()) {
-    const unsigned long c = std::strtoul(path.substr(hash + 1, 6).c_str(), nullptr, 16);
-    m->keyed = true;
-    m->key[0] = uint8_t(c >> 16);
-    m->key[1] = uint8_t(c >> 8);
-    m->key[2] = uint8_t(c);
-    // every tuft is two coincident layers, one sampling the key square (A1 44 of 84 triangles, A4 85 of 460: its
-    // petal rings): the order picks the one shown (LEQUAL: the later wins at equal depth)
-    const bool last = path.size() > hash + 7 && path[hash + 7] == 'F';
-    for (Shape& s : m->shapes) {
-      if (s.uv.empty()) {
-        continue;
-      }
-      std::vector<uint32_t> keyTris, rest;
-      for (size_t i = 0; i + 2 < s.idx.size(); i += 3) {
-        bool k = true;
-        for (size_t c3 = 0; c3 < 3 && k; c3++) {
-          const size_t v = s.idx[i + c3];
-          k = v * 2 + 1 < s.uv.size() && keyUv(s.uv[v * 2], s.uv[v * 2 + 1]);
-        }
-        (k ? keyTris : rest).insert((k ? keyTris : rest).end(), &s.idx[i], &s.idx[i] + 3);
-      }
-      s.idx = last ? rest : keyTris;
-      s.idx.insert(s.idx.end(), last ? keyTris.begin() : rest.begin(), last ? keyTris.end() : rest.end());
-      s.lods.clear(); // (the level of detail: a tuft keeps its one ordered level)
-    }
-  }
-  m->lastUse = sRoomGen;
-  prewarm(*m); // (its textures now, with the colour key set: not as each shape first shows)
-  rperf::add(rperf::kModelLoads, 1);
-  rperf::modelTime(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - loadT0).count(),
-                   file.c_str());
-  Model* p = m.get();
-  sModels[path] = std::move(m);
-  return p;
-}
-
-// $TTYD_REMAKE_KEEPSETS=all (tests: the old way, to measure against): every common and gobj set kept across a room
-// change, the next area's or not, and the last room's placed objects' baked maps held until the next room's are read
-bool keepAllSets() {
-  static const bool v = [] {
-    const char* e = envGet("TTYD_REMAKE_KEEPSETS");
-    return e != nullptr && std::strcmp(e, "all") == 0;
-  }();
-  return v;
-}
-
-// a room changed: models no room drew since the last change are freed
-void modelsRoomChanged(const std::string& nextArea) {
-  // the old room's objects (map models: wrap) go now, before the next room's load, as do characters no room drew
-  // since the last change: the old set and the new one never stand together (an iPhone was killed at every room
-  // change, the next set loading over the last). The shared area sets stay a little (sBntxKeep), as the next room
-  // of the same area reads them again. GX first catches up (AuroraGXSync, as the game's own draw sync before a
-  // teardown): Aurora's thread reads texture bytes from these models as it goes.
-  // (none freed while the live toggle holds the GameCube look: they weren't drawn, and a flip back shows them at
-  // once; the first room change after it frees the ones still unused)
-  static const bool keepObjects = envOn("TTYD_REMAKE_KEEPOBJECTS"); // (tests: the old way)
-  // Only the sets the next room reads again are kept: its area's common set, the shared gobj set and default.bntx.
-  // Every common set was kept before, the last area's too, so leaving the sewers' tik_07 for the town's gor_03 held
-  // tik's whole set (with the rest, 80 MB of texture files) under gor_03's load, and an iPhone was ended there
-  // (12-04). keepAllSets: as before (tests)
-  sBntxKeep.clear();
-  for (auto& [path, w] : sBntxFiles) {
-    const fs::path fp(path);
-    const std::string name = fp.filename().string(), dir = fp.parent_path().filename().string();
-    const bool shared = name == "default.bntx.zst" || name == "gobj.bntx.zst";
-    const bool areaSet = dir == "common" && !nextArea.empty() && name == nextArea + ".bntx.zst";
-    const bool old = path.find("common") != std::string::npos || path.find("gobj") != std::string::npos;
-    if (keepAllSets() ? old : (shared || areaSet)) {
-      if (auto raw = w.lock()) {
-        sBntxKeep.push_back(raw);
-      }
-    }
-  }
-  sBntxKeepFrames = 180;
-  bool synced = false;
-  for (auto it = sModels.begin(); it != sModels.end() && !portRemakeLookHeld();) {
-    if (it->second->lastUse < sRoomGen || (it->second->wrap && !keepObjects)) {
-      if (!synced) {
-        AuroraGXSync();
-        synced = true;
-      }
-      RLOG("freed %s", it->second->file.c_str());
-      feetForget();
-      it = sModels.erase(it);
-    } else {
-      ++it;
-    }
-  }
-  if (synced) {
-    sEmblemMirrored.clear();
-    sShowAll.clear();
-    sCoatRowHeld.clear();
-    sItemPics.clear();
-  }
-  for (auto it = sTexShared.begin(); it != sTexShared.end();) {
-    it = it->second.expired() ? sTexShared.erase(it) : std::next(it);
-  }
-  for (auto it = sBntxFiles.begin(); it != sBntxFiles.end();) {
-    it = it->second.expired() ? sBntxFiles.erase(it) : std::next(it);
-  }
-  sRoomGen++;
-}
-
-// ---- what the remake look holds in memory (memTally): the flight record and the log say it at each room's load, so a
-// phone's climb can be read by part (an iPhone 17 Pro gained ~200 MB a room change and was ended at gor_04, 11-30)
-template <typename T>
-size_t vecBytes(const std::vector<T>& v) {
-  return v.capacity() * sizeof(T);
-}
-// a model's own bytes: its file, its shapes' arrays and display lists (textures apart: shared between models)
-size_t modelBytes(const Model& m, size_t* lists) {
-  size_t n = vecBytes(m.raw), dl = 0;
-  for (const Shape& s : m.shapes) {
-    n += vecBytes(s.pos) + vecBytes(s.uv) + vecBytes(s.nrm) + vecBytes(s.uv1) + vecBytes(s.uv2) + vecBytes(s.uv3) +
-         vecBytes(s.tan) + vecBytes(s.clr) + vecBytes(s.idx) + vecBytes(s.castIdx) + vecBytes(s.bi) + vecBytes(s.bw) +
-         vecBytes(s.giClr);
-    dl += vecBytes(s.dlBuf) + vecBytes(s.castBuf) + vecBytes(s.bakeBuf) + vecBytes(s.reflBuf);
-    for (const Shape::Lod& l : s.lods) {
-      n += vecBytes(l.idx);
-      dl += vecBytes(l.dlBuf) + vecBytes(l.castBuf) + vecBytes(l.bakeBuf) + vecBytes(l.reflBuf);
-    }
-  }
-  if (lists != nullptr) {
-    *lists += dl;
-  }
-  return n + dl;
-}
-extern std::unique_ptr<Model> sRoomModel;
-int sTallyAt = 0; // (frames to the room's second tally)
-
-// the GPU memory the backend pooled and no longer uses let go (AuroraReduceGpuMemory: staging and upload buffers,
-// pooled heaps), once, after the next submit: at a room change, the old room freed, behind its transition. Never while
-// the room is shown (once a room was up, 12-05: the next uploads make their heaps again, a held frame).
-// $TTYD_REMAKE_GPU_LETGO=0: kept for the run, as before (tests)
-void gpuMemoryLetGo() {
-  static const bool off = envOff("TTYD_REMAKE_GPU_LETGO");
-  if (!off) {
-    AuroraReduceGpuMemory();
-  }
-}
-void memTally(const char* when) {
-  std::set<const Tex*> seen;
-  size_t texBytes = 0, roomBytes = 0, roomLists = 0, objBytes = 0, objLists = 0, files = 0, filesN = 0;
-  auto texOf = [&](const Model& m) {
-    for (const auto& [name, t] : m.tex) {
-      if (t && seen.insert(t.get()).second) {
-        texBytes += vecBytes(t->gx) + vecBytes(t->bc5s);
-      }
-    }
-  };
-  if (sRoomModel) {
-    roomBytes = modelBytes(*sRoomModel, &roomLists);
-    texOf(*sRoomModel);
-  }
-  for (const auto& [path, m] : sModels) {
-    objBytes += modelBytes(*m, &objLists);
-    texOf(*m);
-  }
-  if (sDisposBake) {
-    texOf(*sDisposBake);
-  }
-  for (const auto& [path, w] : sBntxFiles) {
-    if (auto raw = w.lock()) {
-      files += vecBytes(*raw);
-      filesN++;
-    }
-  }
-  size_t defMesh = 0, defTex = 0, defMeshN = 0, defTexN = 0;
-  rdef::memStats(defMesh, defTex, defMeshN, defTexN);
-  // (and what the counters above left out, 12-04: the remake's own count was a tenth of what a room change left in
-  // use) the probe sets kept and the one drawn, the effect models (kept for the run), the textures freed whose GX
-  // objects wait for texObjsDrain; Aurora's live GPU textures and its caches; the backend's GPU memory: Dawn's
-  // estimate of the textures and buffers alive, and what its allocators use against what they hold (pooled: what
-  // gpuMemoryLetGo lets go). On a phone all of it counts against the app's limit; on a computer the GPU's own memory
-  // doesn't, its upload heaps do
-  size_t giN = 0, fxN = 0, fxBytes = 0, deadObjs = 0;
-  const size_t giBytes = giKeptBytes(giN), giNow = giVolumeBytes(sGi);
-  rfx3d::fxModelsBytes(fxN, fxBytes);
-  {
-    std::lock_guard lk(texObjsMu());
-    deadObjs = texObjsDead().size();
-  }
-  AuroraResourceStats ar{};
-  AuroraGpuMemoryStats gm{};
-  if (aurora_get_backend() != BACKEND_AUTO) {
-    AuroraGetResourceStats(&ar);
-    AuroraGetGpuMemoryStats(&gm);
-  }
-  char line[900];
-  std::snprintf(line, sizeof(line),
-                "remake memory %s: room %zu MB (lists %zu), %zu models %zu MB (lists %zu), %zu textures %zu MB, %zu "
-                "texture files %zu MB, deferred %zu meshes %zu MB + %zu maps %zu MB, light probes %zu kept %zu MB + "
-                "drawn %zu MB, %zu effect models %zu MB, %zu texture objects to let go | aurora %u textures %llu MB "
-                "(content %llu MB, copies %llu MB) | GPU textures %llu MB, buffers %llu MB, allocators %llu MB used of "
-                "%llu MB held, %u let-gos (%s)",
-                when, roomBytes >> 20, roomLists >> 20, sModels.size(), objBytes >> 20, objLists >> 20, seen.size(),
-                texBytes >> 20, filesN, files >> 20, defMeshN, defMesh >> 20, defTexN, defTex >> 20, giN,
-                giBytes >> 20, giNow >> 20, fxN, fxBytes >> 20, deadObjs, ar.textures,
-                (unsigned long long)(ar.textureBytes >> 20), (unsigned long long)(ar.contentBytes >> 20),
-                (unsigned long long)(ar.copyBytes >> 20), (unsigned long long)(gm.textureBytes >> 20),
-                (unsigned long long)(gm.bufferBytes >> 20), (unsigned long long)(gm.allocatorUsed >> 20),
-                (unsigned long long)(gm.allocatorHeld >> 20), gm.reduces, portMemGuardNowText());
-  RLOG("%s", line);
-  portFlightMark("%s", line);
-}
-
-// the row for a GameCube file (and the animation playing: a row with its prefix first, then the file's own)
-const CharRow* charRow(const char* file, const char* anim = nullptr) {
-  static std::unordered_map<std::string, const CharRow*> byFile;
-  if (byFile.empty()) {
-    for (const CharRow& c : kRemakeChars) {
-      byFile.emplace(c.prefix != nullptr ? std::string(c.gc) + "|" + c.prefix : std::string(c.gc), &c);
-    }
-  }
-  if (anim != nullptr) {
-    // a row for this very animation first (a "prefix" that is a whole name: d_mario's W_2 is Goombella's 8-bit
-    // walk, its W_1 Mario's: one GameCube file, a remake model per character)
-    auto exact = byFile.find(std::string(file) + "|" + anim);
-    if (exact != byFile.end()) {
-      return exact->second;
-    }
-    if (const char* u = std::strchr(anim, '_')) {
-      auto it = byFile.find(std::string(file) + "|" + std::string(anim, size_t(u - anim) + 1));
-      if (it != byFile.end()) {
-        return it->second;
-      }
-    }
-  }
-  auto it = byFile.find(file);
-  if (it == byFile.end()) {
-    return nullptr;
-  }
-  // a map object (blocks, switches, pipes, chests: the mobj rows, not the battle items' mobj/battle) belongs with the
-  // rooms (Remake rooms: remake_look.cpp): with the rooms off the GameCube's draws on the GameCube room
-  // (Remake rooms' Objects: portRemakeLookPart; $TTYD_REMAKE_MAPS=1, the tests' rooms without the setting, as before)
-  const std::string_view model = it->second->model;
-  static const bool mapsForced = envOn("TTYD_REMAKE_MAPS") && !envOff("TTYD_REMAKE_MAPS") &&
-                                 portLabStashed("remake_maps") == 0;
-  if (model.rfind("mobj/", 0) == 0 && model.rfind("mobj/battle/", 0) != 0 &&
-      !(mapsForced || portRemakeLookPart(PORT_RM_OBJECTS) != 0)) {
-    return nullptr;
-  }
-  return it->second;
-}
-
-// an object row's texture sets (kLit rows and their extra models): the ones a placed object takes (the room area's
-// common set, gobj, common/default), plus the set of an area's own mobj folder ("mobj/kpa/<model>" reads
-// common/kpa). Empty with $TTYD_REMAKE_ROWSETS=0 (no sets: the old way)
-std::string objectRowSets(const std::string& model) {
-  static const bool off = envOff("TTYD_REMAKE_ROWSETS");
-  if (off) {
-    return std::string();
-  }
-  const std::string area = sRoomName.substr(0, sRoomName.find('_'));
-  std::string sets = "graphics/textures/common/" + area;
-  if (model.rfind("mobj/", 0) == 0) {
-    const size_t e = model.find('/', 5);
-    const std::string folder = e == std::string::npos ? std::string() : model.substr(5, e - 5);
-    if (folder.size() == 3 && folder != area) {
-      sets += ";graphics/textures/common/" + folder;
-    }
-  }
-  return sets + ";graphics/textures/gobj;graphics/textures/common/default";
-}
-
-// a row's front or back model, with its texture sets ("<model>.M"; the back one's, then the front's). A row's own
-// set (c.tex: "MAR.L") goes first and keys the model apart ("character/pera/MAR@MAR.L"), so Emblem Mario and plain
-// Mario can both be loaded (the Start menu's preview beside the field)
-Model* rowModel(const CharRow& c, bool back) {
-  const size_t n = std::strlen(c.gc);
-  back = back || (c.flags & kBackFile) != 0 ||
-         (n > 2 && std::strcmp(c.gc + n - 2, "_r") == 0); // a back file (a_mario_r): from behind throughout
-  std::string own, key;
-  if (c.tex != nullptr) {
-    const char* slash = std::strrchr(c.model, '/');
-    own = (slash != nullptr ? std::string(c.model, size_t(slash - c.model) + 1) : std::string()) + c.tex + ";";
-    key = std::string("@") + c.tex;
-  }
-  // the shared sets after a row's own (missing-texture class, as the swap rows in swapsDraw): a character's decals
-  // read the shared decay ramp from common/default (15 models: their footprints went undrawn), and
-  // an object row (kLit) had no sets at all, so a shape whose colour lives in the area's set drew nothing (kpa's
-  // step pipes' bodies) and the treasure box, switch and block decals lost their footprint.
-  // An object row with no set of its own takes the sets a placed object takes, under the same key (one model for
-  // both: whichever loaded first used to decide). $TTYD_REMAKE_ROWSETS=0: as before
-  static const bool rowSetsOff = envOff("TTYD_REMAKE_ROWSETS");
-  const std::string shared = rowSetsOff ? std::string() : std::string(";graphics/textures/common/default");
-  if (back && c.back != nullptr) {
-    const std::string sets = own + c.back + ".M;" + c.model + ".M" + shared;
-    if (Model* m = modelFor(c.back + key, sets.c_str(), false)) {
-      return m;
-    }
-  }
-  if ((c.flags & kLit) != 0) {
-    const std::string sets = c.tex == nullptr ? objectRowSets(c.model) : std::string();
-    return modelFor(c.model + key, sets.c_str(), true);
-  }
-  const std::string set = own + c.model + ".M" + shared;
-  return modelFor(c.model + key, set.c_str(), false);
-}
-
-bool backAnim(const char* n) {
-  const size_t k = std::strlen(n);
-  return k > 4 && n[k - 1] == 'R' && n[k - 2] != '_';
-}
-
-const Anim* animNamed(Model& m, const char* name) {
-  auto it = m.animByName.find(rtNameOf(name));
-  return it == m.animByName.end() ? nullptr : &m.anims[size_t(it->second)];
-}
-
-/* The remake's own animation aliases, read at run time from the player's remake files (port/remake_models.h: every
- * model entry's states -> faces -> groups -> aliases, cached in the user folder; nothing of it is shipped), keyed by
- * the group's model file and the GameCube name, every row's clip kept in the tables' order, so a clip the
- * model lacks falls to the next as the committed tables do. Built once, on first use. Empty without remake files or
- * Zstandard (headless): the committed tables alone, as before.
- *   byContext: the non-battle families' rows as the plain name, the battle family's as "name@b" and, where no
- *     non-battle row has that name, as the plain name too;
- *   field / battle: the non-battle families' rows / the battle family's, by the plain name;
- *   part: the battle family's by the group's key, which is a GameCube file ("c_buki1": Cortez's sword, the battle
- *     unit part that model draws), then the plain name. */
-using RtNameMap = std::unordered_map<std::string, std::vector<const char*>>; // name -> clips
-using RtAliasMap = std::unordered_map<std::string, RtNameMap>;                 // file -> name -> clips
-struct RtAliasSets {
-  RtAliasMap byContext, field, battle;
-  std::unordered_map<std::string, RtAliasMap> part; // file -> GameCube file -> name -> clips (RtAliasMap's shape)
-};
-const RtAliasSets& rtAliasSets() {
-  static const RtAliasSets sets = [] {
-    RtAliasSets out;
-    // the models' folder (root(): $TTYD_REMAKE_ROOT or the picked music folder's romfs), else the reader's own
-    const int n = rtModelsLoad(root().empty() ? nullptr : root().c_str(), portPracticeUserDir());
-    std::set<std::pair<std::string, std::string>> plainNb;
-    for (int pass = 0; pass < 3; pass++) { // non-battle plain, battle "@b", battle plain where non-battle has none
-      for (int i = 0; i < n; i++) {
-        const RtModelAlias* a = rtModelAliasAt(i);
-        if (a == nullptr || a->file == nullptr || a->from == nullptr || a->to == nullptr) {
-          continue;
-        }
-        const bool bt = std::strcmp(a->family, "battle") == 0;
-        if (pass == 0 && !bt) {
-          out.byContext[a->file][a->from].push_back(a->to);
-          out.field[a->file][a->from].push_back(a->to);
-          plainNb.emplace(a->file, a->from);
-        } else if (pass == 1 && bt) {
-          out.byContext[a->file][std::string(a->from) + "@b"].push_back(a->to);
-          out.battle[a->file][a->from].push_back(a->to);
-          if (a->key != nullptr) {
-            out.part[a->file][a->key][a->from].push_back(a->to);
-          }
-        } else if (pass == 2 && bt && plainNb.count({a->file, a->from}) == 0) {
-          out.byContext[a->file][a->from].push_back(a->to);
-        }
-      }
-    }
-    RLOG("anim aliases: %d from the remake's model tables, %zu model files", n, out.byContext.size());
-    return out;
-  }();
-  return sets;
-}
-
-// the clips of `map` under file and name, or nullptr
-const std::vector<const char*>* rtFind(const RtAliasMap& map, const std::string& file, const std::string& name) {
-  auto f = map.find(file);
-  if (f == map.end()) {
-    return nullptr;
-  }
-  auto r = f->second.find(name);
-  return r == f->second.end() ? nullptr : &r->second;
-}
-
-std::string rtBaseName(const std::string& k) {
-  const size_t at = k.find('@');
-  return at == std::string::npos ? k : k.substr(0, at);
-}
-
-/* A table's rule rows (our side only, never a remake name): {"@part", "<GameCube file>"}: the remake's battle group
- * keyed by that file is the table's part (Cortez's second form, c_korutesu2, plays c_korutesu1's); {"@field",
- * "battle"}: outside battle too the part's clips come first (Cortez's and Kammy's battle models in a cutscene). */
-const char* tableRule(const CharRow& t, const char* name) {
-  for (size_t i = 0; i < t.nAnims; i++) {
-    if (std::strcmp(t.anims[i].gc, name) == 0) {
-      return t.anims[i].remake;
-    }
-  }
-  return nullptr;
-}
-
-// the first row drawing with this row's table (one table for every Yoshi colour or Vivian's enemy model: the
-// remake's aliases are the first row's model's, YOSB, VVA); the row itself without a table
-const CharRow& tableHome(const CharRow& t) {
-  if (t.nAnims == 0) {
-    return t;
-  }
-  for (const CharRow& c : kRemakeChars) {
-    // (the same count too: a table left with no rows of its own is a zero-length array at its neighbour's address,
-    // and Bobbery's empty one took Peach's table home: every Peach pick by Bobbery's aliases, none found)
-    if (c.anims == t.anims && c.nAnims == t.nAnims) {
-      return c;
-    }
-  }
-  return t;
-}
-
-// a remake model drawn by rows with different tables (Cortez's or Kammy's sub-parts, a shell and its rider): the
-// file's aliases are the whole model's, so such rows take the part's (rtAliasesFor)
-bool sharedModel(const CharRow& t) {
-  static const std::set<std::string> sharedModels = [] {
-    std::map<std::string, std::set<const AnimAlias*>> tables;
-    for (const CharRow& c : kRemakeChars) {
-      if (c.nAnims != 0) {
-        tables[c.model].insert(c.anims);
-      }
-    }
-    std::set<std::string> out;
-    for (const auto& [model, ts] : tables) {
-      if (ts.size() > 1) {
-        out.insert(model);
-      }
-    }
-    return out;
-  }();
-  return sharedModels.count(t.model) != 0;
-}
-
-std::string modelFileOf(const CharRow& t) {
-  const char* model = rtNameOf(t.model);
-  const char* slash = std::strrchr(model, '/');
-  return slash != nullptr ? slash + 1 : model;
-}
-
-/* The part of a sub-part row's model: the table's "@part", else the row's own GameCube file when the remake's battle
- * family has a group keyed by it, else the first such file among the rows drawing with the same table (c_karon's
- * table is c_karon_h's too: the field Dull Bones play the battle one's group); nullptr: none */
-const RtNameMap* rtPartOf(const CharRow& t, const std::string& file) {
-  const auto& parts = rtAliasSets().part;
-  auto f = parts.find(file);
-  if (f == parts.end()) {
-    return nullptr;
-  }
-  auto keyed = [&](const char* gc) -> const RtNameMap* {
-    auto p = f->second.find(gc);
-    return p == f->second.end() ? nullptr : &p->second;
-  };
-  if (const char* pk = tableRule(t, "@part")) {
-    return keyed(pk);
-  }
-  if (const RtNameMap* p = keyed(t.gc)) {
-    return p;
-  }
-  for (const CharRow& c : kRemakeChars) {
-    if (c.anims == t.anims && c.nAnims != 0) {
-      if (const RtNameMap* p = keyed(c.gc)) {
-        return p;
-      }
-    }
-  }
-  return nullptr;
-}
-
-void appendClips(std::vector<const char*>& out, const std::vector<const char*>* v) {
-  if (v != nullptr) {
-    out.insert(out.end(), v->begin(), v->end());
-  }
-}
-
-/* The run-time aliases of a row for a key ("M_W_1" or "M_W_1@b"), in the order they are tried: the remake's own
- * pairs for the table's model file (tableHome), by context; a sub-part's model (sharedModel) its part's battle
- * clips in battle, and outside battle the field families' then the part's ("@field battle": the part's first).
- * Empty: none (objects keep their resting state: no alias table) */
-std::vector<const char*> rtAliasesFor(const CharRow& t, const std::string& k) {
-  std::vector<const char*> out;
-  if ((t.flags & kPaper) == 0) {
-    return out;
-  }
-  const CharRow& home = tableHome(t);
-  const std::string file = modelFileOf(home);
-  const RtAliasSets& sets = rtAliasSets();
-  if (!sharedModel(home)) {
-    appendClips(out, rtFind(sets.byContext, file, k));
-    return out;
-  }
-  const std::string name = rtBaseName(k);
-  const RtNameMap* part = rtPartOf(t, file);
-  const std::vector<const char*>* own = nullptr;
-  if (part != nullptr) {
-    auto p = part->find(name);
-    own = p == part->end() ? nullptr : &p->second;
-  }
-  if (k.size() > 2 && k.compare(k.size() - 2, 2, "@b") == 0) {
-    appendClips(out, own);
-    return out;
-  }
-  const char* fieldRule = tableRule(t, "@field");
-  const bool partFirst = fieldRule != nullptr && std::strcmp(fieldRule, "battle") == 0;
-  if (partFirst) {
-    appendClips(out, own);
-  }
-  appendClips(out, rtFind(sets.field, file, name));
-  if (!partFirst) {
-    appendClips(out, own);
-  }
-  return out;
-}
-
-/* A committed row's rule for one of the remake's own aliases, by our side only: "=" [FILE] ["/b" | "/f" [N]], the
- * remake's alias for the row's own GameCube name g (without "@b") in model file FILE (default: the table's), by
- * context (as rtAliasesFor; another FILE: its plain or "@b" pairs as g says), or from the battle (/b) or field (/f)
- * families only, N: the N-th distinct clip of those (0 first). No remake name is committed: the rows that keep a
- * pick the run-time rule would not make say how to find it (Bowser's battle stand takes Mario's field one,
- * "=MAR/f"; Mario's hammer moves the hammer file's, "=<file>"). */
-std::vector<const char*> rtAliasToken(const CharRow& t, const char* g, const char* tok) {
-  std::vector<const char*> out;
-  std::string body = rtNameOf(tok) + 1;
-  char fam = 0;
-  int nth = -1;
-  const size_t slash = body.find('/');
-  if (slash != std::string::npos) {
-    fam = slash + 1 < body.size() ? body[slash + 1] : 0;
-    if (slash + 2 < body.size()) {
-      nth = std::atoi(body.c_str() + slash + 2);
-    }
-    body.resize(slash);
-  }
-  const std::string own = modelFileOf(tableHome(t));
-  const std::string file = body.empty() ? own : body;
-  const RtAliasSets& sets = rtAliasSets();
-  if (fam == 'b' || fam == 'f') {
-    const std::vector<const char*>* v = rtFind(fam == 'b' ? sets.battle : sets.field, file, rtBaseName(g));
-    std::vector<const char*> distinct;
-    if (v != nullptr) {
-      for (const char* c : *v) {
-        if (std::find_if(distinct.begin(), distinct.end(), [&](const char* d) { return std::strcmp(c, d) == 0; }) ==
-            distinct.end()) {
-          distinct.push_back(c);
-        }
-      }
-    }
-    if (nth < 0) {
-      return distinct;
-    }
-    if (size_t(nth) < distinct.size()) {
-      out.push_back(distinct[size_t(nth)]);
-    }
-    return out;
-  }
-  if (file == own) {
-    return rtAliasesFor(t, g);
-  }
-  appendClips(out, rtFind(sets.byContext, file, g));
-  return out;
-}
-
-// whether a row's committed table has a GameCube name (with or without "@b"): then it alone answers for that name
-// (our own rows, and the rule rows beside them in their order); the "@" rule rows are no names
-bool tableHasName(const CharRow& t, const std::string& k) {
-  const size_t at = k.find('@');
-  const size_t n = at == std::string::npos ? k.size() : at;
-  for (size_t i = 0; i < t.nAnims; i++) {
-    const char* g = t.anims[i].gc;
-    if (g[0] != '@' && std::strncmp(g, k.c_str(), n) == 0 && (g[n] == '\0' || g[n] == '@')) {
-      return true;
-    }
-  }
-  return false;
-}
-
-// the remake animation for the GameCube one, in battle or not (and how it was found, for the log)
-const Anim* pickAnimFor(Model& m, const CharRow& c, const char* gc, bool battle, const char** how) {
-  gc = rtNameOf(gc); // (a remake battle pose table's own names: "*" + an alias, or a clip)
-  std::string key = battle ? std::string(gc) + "@b" : std::string(gc);
-  auto cached = m.animPick.find(key);
-  if (cached != m.animPick.end()) {
-    *how = cached->second.second;
-    return cached->second.first;
-  }
-  const Anim* a = nullptr;
-  *how = "table";
-  const CharRow* also = c.also != nullptr ? charRow(c.also) : nullptr;
-  // a row's own: its committed rows for k, else (no committed row of that name) the remake's aliases of its model
-  auto byRow = [&](const CharRow& t, const std::string& k) -> const Anim* {
-    for (size_t i = 0; i < t.nAnims; i++) {
-      if (k != t.anims[i].gc) {
-        continue;
-      }
-      if (t.anims[i].remake[0] != '=') {
-        if (const Anim* f = animNamed(m, t.anims[i].remake)) {
-          return f;
-        }
-        continue;
-      }
-      for (const char* to : rtAliasToken(t, t.anims[i].gc, t.anims[i].remake)) { // a rule row: by our side only
-        if (const Anim* f = animNamed(m, to)) {
-          return f;
-        }
-      }
-    }
-    if (!tableHasName(t, k)) {
-      for (const char* to : rtAliasesFor(t, k)) {
-        if (const Anim* f = animNamed(m, to)) {
-          return f;
-        }
-      }
-    }
-    return nullptr;
-  };
-  auto byTable = [&](const std::string& k) -> const Anim* {
-    if (const Anim* f = byRow(c, k)) {
-      return f;
-    }
-    return also != nullptr ? byRow(*also, k) : nullptr;
-  };
-  if (battle) {
-    a = byTable(key);
-  }
-  if (a == nullptr) {
-    a = byTable(gc);
-  }
-  if (a == nullptr) {
-    std::string bare = gc;
-    if (bare.size() > 1 && bare.back() == 'R' && bare[bare.size() - 2] != '_') {
-      bare.pop_back(); // a back model's "M_W_1R" is the front's "M_W_1"
-      a = byTable(bare);
-    }
-  }
-  if (a == nullptr && (gc[0] == '*' || (gc[0] == 'N' && gc[1] == '_' && gc[2] >= 'A' && gc[2] <= 'Z'))) {
-    // one of the remake's own names (a remake battle pose table's: animdrv.c's remake-only names) no table or alias
-    // answers: the model's clip of that name ("*<name>" is the model tables' alias, else its clip <name>)
-    if ((a = animNamed(m, gc[0] == '*' ? gc + 1 : gc)) != nullptr) {
-      *how = "own";
-    }
-  }
-  if (a == nullptr) {
-    *how = "kind";
-    a = animNamed(m, kindStandIn(gc));
-    if (a == nullptr) {
-      a = animNamed(m, "N_WaitA1");
-    }
-    if (a == nullptr) {
-      a = animNamed(m, "C1"); // an object's resting state
-    }
-    if (a == nullptr && !m.anims.empty()) {
-      a = &m.anims[0];
-    }
-  }
-  m.animPick[key] = {a, *how};
-  return a;
-}
-
-const Anim* pickAnim(Model& m, const CharRow& c, const char* gc, const char** how) {
-  return pickAnimFor(m, c, gc, (c.flags & kBattle) != 0 || sInBattle, how);
-}
-
-// Mario's animations (field, then battle: anim_parity.py cnames), every one a Play-as pick can play
-const struct {
-  const char* name;
-  int battle;
-} kMarioAnimNames[] = {
-#include "../../src/common/play_as_mario_anims.inc"
-};
-
-/* Whether a Play-as row (one with "also": Luigi, Peach, Bowser, Brothers Luigi and the Bros. Attacks on
- * c_luigi_pc) draws its remake model at all: only when every one of Mario's animations has a real
- * or mapped remake clip on it. Otherwise the GameCube model plays every move for the whole session, so a pick never
- * flips models mid-move (REMAKE_MODES_AUDIT.md gap 5). Decided once per row and logged once, tagged "rowcover".
- * M_H_12 (Hammer Throw's flight) is never drawn as the pick (luigi_pc.c thrownDraw), so it doesn't count. */
-std::unordered_map<const CharRow*, bool> sRowCovered; // (namesRetry forgets it when the names arrive)
-bool rowCovered(const CharRow& c) {
-  auto& decided = sRowCovered;
-  auto it = decided.find(&c);
-  if (it != decided.end()) {
-    return it->second;
-  }
-  int missing = 0, total = 0;
-  std::string names;
-  bool model = true;
-  for (const auto& n : kMarioAnimNames) {
-    if (std::strcmp(n.name, "M_H_12") == 0) {
-      continue;
-    }
-    total++;
-    Model* m = rowModel(c, backAnim(n.name));
-    if (m == nullptr) {
-      model = false;
-      break;
-    }
-    const char* how = "";
-    pickAnimFor(*m, c, n.name, n.battle != 0 || (c.flags & kBattle) != 0, &how);
-    if (std::strcmp(how, "kind") == 0 && !retargetCovers(c.gc, n.name)) {
-      missing++;
-      if (missing <= 12) {
-        names += std::string(" ") + n.name + (n.battle ? "@b" : "");
-      }
-    }
-  }
-  const bool ok = model && missing == 0;
-  decided[&c] = ok;
-  if (!model) {
-    RLOG("rowcover %s: GameCube model all session (no remake model %s)", c.gc, c.model);
-  } else if (ok) {
-    RLOG("rowcover %s: remake model %s, all %d of Mario's animations have a remake clip", c.gc, c.model, total);
-  } else {
-    RLOG("rowcover %s: GameCube model all session; %d of Mario's %d animations have no remake clip on %s:%s%s", c.gc,
-         missing, total, c.model, names.c_str(), missing > 12 ? " ..." : "");
-  }
-  return ok;
-}
-
-/* $TTYD_REMAKE_ANIM_DUMP=1 (tests): once, every one of Mario's animations as his own rows pick it (a_mario, from
- * behind a_mario_r, in battle b_mario), one "[remake3d] mariopick" line each with how it was found. A "kind" pick
- * the retarget doesn't pose is a move the GameCube model plays mid-walk (gcMove): a model flip on screen. */
-void marioPickDump() {
-  static bool done = false;
-  if (done || !envOn("TTYD_REMAKE_ANIM_DUMP")) {
-    return;
-  }
-  done = true;
-  int flips = 0;
-  for (const auto& n : kMarioAnimNames) {
-    const char* file = n.battle ? "b_mario" : backAnim(n.name) ? "a_mario_r" : "a_mario";
-    const CharRow* c = charRow(file);
-    Model* m = c != nullptr ? rowModel(*c, backAnim(n.name)) : nullptr;
-    if (m == nullptr) {
-      RLOG("mariopick %s %s: no model", file, n.name);
-      continue;
-    }
-    const char* how = "";
-    const Anim* a = pickAnimFor(*m, *c, n.name, n.battle != 0, &how);
-    const bool rt = retargetCovers(file, n.name);
-    const bool flip = std::strcmp(how, "kind") == 0 && !rt;
-    flips += flip ? 1 : 0;
-    RLOG("mariopick %s %s -> %s %s (%s%s)%s", file, n.name, m->file.c_str(), a != nullptr ? a->name.c_str() : "-", how,
-         rt ? ", retarget" : "", flip ? " FLIP" : "");
-  }
-  RLOG("mariopick done: %d of Mario's animations flip to the GameCube model", flips);
-}
-
-/* How far a character that floats is lifted off the floor, as a share of its model's height (bounds, as rowScale
- * takes them). None by default: the remake's VVA clips already hang Vivian's tail down to the place the game hands
- * over, which is how the remake draws her; the GameCube's hover (a third of her height) added on top left her
- * floating well above the floor (playtest 1, Rogueport plaza, 11-23). $TTYD_REMAKE_LIFT=<share> lifts the VVA /
- * enemy rows for a side-by-side check against the GameCube (0.30 = its hover). */
-float rowLift(const CharRow& c, const Model& m) {
-  static const char* env = envGet("TTYD_REMAKE_LIFT");
-  if (env == nullptr || c.model == nullptr ||
-      (std::strcmp(rtNameOf(c.model), "character/pera/VVA") != 0 &&
-       std::strcmp(rtNameOf(c.model), rtNameOf("character/pera/#ha5c27f6e64a0b48c")) != 0)) {
-    return 0.0f;
-  }
-  return float(std::atof(env)) * std::fmax(m.maxY - std::fmin(m.minY, 0.0f), 0.01f);
-}
-
-/* Whether a character row is drawn at the one size every character shares, 5.00 GameCube units per remake unit (Mario
- * 1.3 x 23.5 over his 6.11, the partners' measured fits): the remake's own characters stand to each other as they do
- * in the remake, so lookalike NPCs match whatever their GameCube models' heights. Not: rows sized by another's model or a set height (Mario's files, the paper forms), the sub-parts of a
- * model other tables share (Cortez's, Kammy's ...: the GameCube part's height is no measure of the whole), the 8-bit
- * models, and the rows below whose GameCube model holds something else than the remake one at the same scale (a
- * shadow card, a crowd, a model of two: by their measured k far from 5, kept as fitted).
- * $TTYD_REMAKE_UNIFORM=0: every row by its fit (as before) */
-/* A sub-part row whose remake model is the whole rig with every piece on its own bones, shown by the clip: drawn at
- * the whole's size (the shared 5.00), so every piece stands where the whole has it. Cortez's #h269f609bf01632d2 holds his forms,
- * the bone pile, his four weapons and the falling sword; each row fitted to its own GameCube piece drew the whole rig
- * 242-925 units tall, once per piece (11-27 audit A2). Measured against its piece's GameCube bounds such a row is
- * meaningless, so the size log says "part" */
-bool wholeScalePart(const CharRow& c) {
-  // (his third form is his skull and hands alone: 58 units on the GameCube, the whole rig's size on the remake).
-  // The Shadow Queen's true form alike: #hb092a152977b88ad holds her body, tiara, faces and hair, which the GameCube splits
-  // into c_q_kage_b / _f / _h; each fitted to its own piece drew three tiaras at three sizes
-  static const char* const kParts[] = {"c_korutesu3", "c_honezuka", "c_buki1",   "c_buki2",   "c_buki3",
-                                       "c_buki4",     "c_otitabuki", "c_q_kage_b", "c_q_kage_f", "c_q_kage_h"};
-  for (const char* p : kParts) {
-    if (std::strcmp(c.gc, p) == 0) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool uniformSize(const CharRow& c) {
-  static const bool off = envOff("TTYD_REMAKE_UNIFORM");
-  static const char* const kOwnFit[] = {
-      "c_gonbaba3",  // Hooktail's shadow card
-      "c_gonbaba4",  // the audience Hooktail eats
-      "c_bom_sen",   // the parachuting Bob-omb (its rest pose holds the parachute)
-      "c_sinemon_a", // two of the Clefts (fitted at 0.59)
-      "c_sinemon_m",
-      "c_koopa2",    // Bowser in the side-view stages
-      "c_bomhey",    // the Bob-omb enemy (BOM: k 7.7 as fitted)
-      // the three dragons: at the shared 5.00 Hooktail stood 1.6x the GameCube's on the battle stage, her head over
-      // the battle menu and through the proscenium (11-27 audit A1); fitted to the GameCube model's bounds by eye
-      // (GBB, #he5a23fff269e24c9, #h85ccd07d598ab770: 41 remake units, k 3.8 against the GameCube's 174: her head as wide as the GameCube's)
-      "c_gonbaba",   // Hooktail
-      "c_gonbaba_b", // Gloomtail
-      "c_gonbaba_z", // Bonetail
-  };
-  // Play as Luigi, Peach and Bowser too ("shared scale": each the same size as the remake's own model
-  // beside Mario, front and back, never a second size of the same character)
-  static const char* const kPlayAsShared[] = {"c_peach_pc", "c_peach_r_pc", "c_koopa_pc", "c_koopa_r_pc", "c_luigi_pc"};
-  if (!off && (c.flags & kPaper) != 0) {
-    for (const char* pa : kPlayAsShared) {
-      if (std::strcmp(c.gc, pa) == 0) {
-        return true;
-      }
-    }
-  }
-  // whole characters whose remake model other rows' tables also draw (field and battle tables, a family's forms): the
-  // GameCube file holds the whole character, so it shares the size as well. Their siblings already did (a Paragoomba at
-  // 5.00 beside a Goomba at 6.02, a Parabuzzy at 5.00 beside a Buzzy at 3.07, Red/Dark Bones beside Dull Bones at
-  // 4.5-6.0, the Elite X-Naut beside X-Nauts at 3.8). The sub-part rows of such models stay fitted: thrown bones,
-  // Hooktail's flying card, a Koopa's lone shell, a lit bomb, Smorg's bone body (Cortez's and the Shadow Queen's
-  // pieces are one rig: wholeScalePart)
-  static const char* const kSharedWhole[] = {
-      "c_kuribo",     "c_kuri_kn",                     // Goombas, field and 2D (KUR)
-      "c_met",        "c_met_h",                       // Buzzy Beetles, Spike Tops
-      "c_karon",      "c_karon_h",  "c_karon_g", "c_karon_g_h", // Dull Bones
-      "c_zako_n",     "c_zako_kn",  "c_zako_m",  "c_zako_km",   // X-Nauts
-      "c_kanbu",      "c_kanbu_ibt",                   // Lord Crump (PKD)
-      "c_kamek_bb",   "c_kamek_be",                    // Kammy on her broom
-      "c_gonbaba",                                     // Hooktail (GBB)
-      "c_gesso",      "c_gesso4",                      // Blooper (GES)
-      "c_gesso2",     "c_gesso3",                      // Blooper's feet (the left's GameCube box is 0.1 tall)
-      "c_mb_robo_1a", "c_mb_robo_1b", "c_mb_robo_2a", "c_mb_robo_2b", // Magnus von Grapple 1.0, 2.0 (BTD, BTDS)
-      "c_mb_robo_c",                                   // Magnus 1.0's cross mark (mri_01; never drawn: kCarried)
-      "c_q_kage",     "c_q_kage_m",                    // the Shadow Queen (KAG)
-      "c_b_hand",     "c_s_hand",                      // her hands
-      "c_n_moa_a",    "c_n_moa_b",  "c_moa_a",   "c_moa_b",     // Smorg's Moamoas (MOA, MOAB)
-      "c_bteresa",    "c_bteresa2",                    // the Boo clerk, JP and US models (TRSC)
-      // Cortez's first two forms (#h269f609bf01632d2, 42 remake units: 210 at 5.00 against form 1's 215 on the GameCube)
-      "c_korutesu1",  "c_korutesu2",
-  };
-  bool shared = sharedModel(tableHome(c));
-  if (shared) {
-    for (const char* w : kSharedWhole) {
-      if (std::strcmp(c.gc, w) == 0) {
-        shared = false;
-        break;
-      }
-    }
-    if (wholeScalePart(c)) {
-      shared = false;
-    }
-  }
-  if (off || (c.flags & kPaper) == 0 || (c.flags & kLit) != 0 || c.also != nullptr || c.sizeOf != nullptr ||
-      c.gcHeight > 0.0f || shared) {
-    return false;
-  }
-  const char* cm = rtNameOf(c.model);
-  const size_t n = std::strlen(cm), g = std::strlen(c.gc);
-  if ((n > 4 && std::strcmp(cm + n - 4, "_Dot") == 0) || (g > 3 && std::strcmp(c.gc + g - 3, "_pc") == 0)) {
-    return false;
-  }
-  for (const char* own : kOwnFit) {
-    if (std::strcmp(c.gc, own) == 0) {
-      return false;
-    }
-  }
-  return true;
-}
-
-// remake units to GameCube ones for a row: its GameCube height over the size model's, times the fit
-float rowScale(const CharRow& c, Model& m, float gcH) {
-  if ((c.flags & kLit) && !(c.flags & kFitHeight)) {
-    // objects: mobjdrv's own 10x comes in as the draw's scale, and the GameCube MOBJ_* models and the remake's
-    // mobjs share units (the ? block is 2.5 tall on both); their own bounds hold far-off helper bones
-    return c.fit;
-  }
-  if (uniformSize(c) && envGet("TTYD_REMAKE_MODEL_FIT") == nullptr) {
-    return 5.0f;
-  }
-  Model* sz = &m;
-  if (c.sizeOf != nullptr) {
-    const CharRow* so = charRow(c.sizeOf);
-    if (Model* o = so != nullptr ? rowModel(*so, false) : nullptr) {
-      sz = o;
-    }
-  }
-  const float h = std::fmax(sz->maxY - std::fmin(sz->minY, 0.0f), 0.01f);
-  float fit = c.fit;
-  if (const char* e = envGet("TTYD_REMAKE_MODEL_FIT"); e != nullptr && (c.flags & kPaper)) {
-    fit = float(std::atof(e));
-  }
-  return fit * (c.gcHeight > 0.0f ? c.gcHeight : gcH) / h;
-}
-
-bool sCapture = false; // portRemake3dCharCapture's draw is under way
-void lookFog();             // (with the rooms, below)
-extern bool sInBattleStage; // (remake_3d_stage.inc)
-extern std::string sTheatreName; // (remake_3d_stage.inc)
-
-// the GameCube drawn with the remake look on ("are we rendering both the GC and remake assets?"):
-// one line per room, kind, name and reason, "gcdraw <room> <kind> <name>: <reason>", read by remake_gates.py into
-// REMAKE_COVERAGE.md's GameCube inventory. Kinds: room (no remake room: all of it), part (a map part), stage (a
-// battle stage object), char (a character or object model), prop (a GameCube part over a remake model)
-void gcDrawLog(const char* kind, const std::string& name, const std::string& reason) {
-  static std::set<std::string> said;
-  const std::string room = sInBattleStage ? "battle:" + sTheatreName : sRoomName.empty() ? "-" : sRoomName;
-  if (said.size() < 50000 && said.insert(room + "|" + kind + "|" + name + "|" + reason).second) {
-    RLOG("gcdraw %s %s %s: %s", room.c_str(), kind, name.c_str(), reason.c_str());
-  }
-}
-// ------------------------------------------------------------------------- the retarget (prototype) ---
-// the retarget (remake_retarget.h, on unless $TTYD_REMAKE_RETARGET=0): one of our own motions the map names (Play
-// as Luigi's hammer, spin jump, battle guard) drawn on the remake model from the GameCube pose the game's side hands
-// over just before the draw (portRemake3dRetargetPose), posed in memory each draw; with the map's held model (the
-// remake's hammer)
-rtgt::GcPose sRtPose;
-std::string sRtFile; // the GameCube file the pose is of
-// the GameCube group the last char draw keeps over its retargeted remake model (portRemake3dRetargetKeepPart)
-const char* sRtKeep = nullptr;
-// where that draw's remake hand holding it is, in the world (portRemake3dRetargetKeepAt)
-float sRtKeepAt[3];
-bool sRtKeepAtOk = false;
-
-// the retarget move for this draw, or nullptr (the usual way)
-const rtgt::MoveRow* retargetMove(const CharRow& c, Model& m, const char* file, const char* gcName,
-                                  const rtgt::CharMap** map) {
-  if (!rtgt::on() || sRtPose.n <= 0 || sRtFile != file) {
-    return nullptr;
-  }
-  const rtgt::CharMap* rt = rtgt::charFor(file);
-  if (rt == nullptr) {
-    return nullptr;
-  }
-  *map = rt;
-  const bool battle = (c.flags & kBattle) != 0 || sInBattle;
-  const rtgt::MoveRow* mv = rtgt::moveFor(*rt, gcName, battle);
-  if (mv == nullptr) {
-    // a name the map lists for the other context only (a field move played in a battle, versus or a mode), here
-    // with no remake clip: rowCovered counted it covered (field or battle), so it's posed rather than flipped to the
-    // GameCube model mid-session. A name with a clip of its own here keeps it (Peach's field M_J_1D, M_Z_10/11)
-    const char* how = "";
-    pickAnimFor(m, c, gcName, battle, &how);
-    if (std::strcmp(how, "kind") == 0) {
-      mv = rtgt::moveFor(*rt, gcName, !battle);
-    }
-  }
-  return mv;
-}
-
-rtgt::M34 m34(const std::array<float, 12>& a) {
-  rtgt::M34 r;
-  std::memcpy(r.m, a.data(), sizeof r.m);
-  return r;
-}
-
-bool retargetDraw(const CharRow& c, Model& m, const rtgt::CharMap& rt, const rtgt::MoveRow& mv, const char* file,
-                  const char* gcName, float (*matrix)[4], float (*view)[4], float gcH, float rotY, float scale,
-                  const unsigned char* tint, bool draw = true) {
-  const auto t0 = std::chrono::steady_clock::now();
-  if (!(gcH > 0.5f && gcH < 5000.0f)) {
-    gcH = 32.0f;
-  }
-  // the base clip's frame 0: the bones and drawings the map leaves alone ($TTYD_REMAKE_RETARGET_BASE: one for every
-  // move, for tests)
-  const char* baseName = envGet("TTYD_REMAKE_RETARGET_BASE");
-  const Anim* base = animNamed(m, baseName != nullptr && *baseName ? baseName : mv.base);
-  if (base == nullptr) {
-    base = animNamed(m, "N_WaitA1");
-  }
-  Pose p, rp;
-  std::vector<std::array<float, 12>> world, restWorld;
-  poseEval(m, nullptr, 0.0f, rp, restWorld);
-  poseEval(m, base, 0.0f, p, world);
-  const size_t nb = m.bones.size();
-  std::vector<std::string> names(nb);
-  std::vector<int> parent(nb);
-  std::vector<rtgt::M34> local(nb), rest(nb), out;
-  for (size_t i = 0; i < nb; i++) {
-    names[i] = m.bones[i].name;
-    parent[i] = m.bones[i].parent;
-    const auto& l = p.local[i];
-    const float s[3] = {l[0], l[1], l[2]}, r[3] = {l[3], l[4], l[5]}, t[3] = {l[7], l[8], l[9]};
-    Mtx lm;
-    eulerMtx(s, r, t, lm);
-    std::memcpy(local[i].m, lm, sizeof(Mtx));
-    rest[i] = m34(restWorld[i]);
-  }
-  const float k = rowScale(c, m, gcH);
-  if (!rtgt::solve(rt, sRtPose, k, names, parent, local, rest, out)) {
-    return false;
-  }
-  for (size_t i = 0; i < nb; i++) {
-    std::memcpy(world[i].data(), out[i].m, sizeof(Mtx));
-  }
-  for (const auto& d : rtgt::drawings(rt, sRtPose)) {
-    for (size_t mi = 0; mi < m.mats.size(); mi++) {
-      if (m.mats[mi].name == d.first) {
-        p.texName.resize(m.mats.size());
-        p.texName[mi] = d.second;
-      }
-    }
-  }
-  static std::string lastLogged;
-  if (lastLogged != std::string(file) + gcName) {
-    lastLogged = std::string(file) + gcName;
-    RLOG("retarget %s %s -> %s (base %s)", file, gcName, m.file.c_str(), base != nullptr ? base->name.c_str() : "-");
-  }
-  // the animation audit ($TTYD_REMAKE_RETARGET_PARTS=1): once per move, the GameCube groups it shows (with their
-  // drawing) that the map carries to no remake bone or drawing: a part that moves or swaps on the GameCube and sits
-  // still on the remake (Peach's raised arm and puffed skirt in her battle jump, r65)
-  static const bool partsLog = envOn("TTYD_REMAKE_RETARGET_PARTS");
-  if (partsLog) {
-    static std::unordered_map<std::string, bool> said;
-    if (!said[std::string(file) + gcName]) {
-      said[std::string(file) + gcName] = true;
-      std::string un, mapped;
-      for (int g = 0; g < sRtPose.n; g++) {
-        if (!rtgt::gcShown(sRtPose, g) || sRtPose.names[g] == nullptr || sRtPose.tex == nullptr ||
-            sRtPose.tex[g] < 0) {
-          continue;
-        }
-        bool part = false, draw = false;
-        for (size_t i = 0; i < rt.nParts; i++) {
-          part = part || std::strcmp(rt.parts[i].gc, sRtPose.names[g]) == 0;
-        }
-        for (size_t i = 0; i < rt.nDraws; i++) {
-          draw = draw || (std::strcmp(rt.draws[i].gc, sRtPose.names[g]) == 0 && rt.draws[i].gcTex == sRtPose.tex[g]);
-        }
-        (part ? mapped : un) += std::string(" ") + sRtPose.names[g] + ":" + std::to_string(sRtPose.tex[g]) +
-                                (part && !draw ? "(no drawing row)" : "");
-      }
-      RLOG("retarget parts %s %s: unmapped%s; mapped%s", file, gcName, un.empty() ? " -" : un.c_str(),
-           mapped.empty() ? " -" : mapped.c_str());
-    }
-  }
-  // placed as the usual draw places it
-  Mtx place, t;
-  PSMTXCopy(matrix, place);
-  PSMTXRotRad(t, 'y', rotY * 3.14159265f / 180.0f);
-  PSMTXConcat(place, t, place);
-  PSMTXScale(t, scale * k, scale * k, scale * k);
-  PSMTXConcat(place, t, place);
-  if (const float lift = rowLift(c, m); lift != 0.0f) {
-    PSMTXTrans(t, 0.0f, lift, 0.0f);
-    PSMTXConcat(place, t, place);
-  }
-  // the hand that holds a kept GameCube part (the hammer, Peach's parasol), in the world: the game's side draws the
-  // part at its depth (remake_3d_pc.c keepPartDraw), in every pass, so this is worked out in the passes the model
-  // isn't drawn in too
-  sRtKeepAtOk = false;
-  if ((mv.flags & rtgt::kHammer) && rt.attach != nullptr && rt.attach->model == nullptr && rt.attach->hand != nullptr) {
-    for (size_t i = 0; i < nb; i++) {
-      if (rtNameEq(rt.attach->hand, names[i].c_str())) {
-        Vec hl = {out[i].m[0][3], out[i].m[1][3], out[i].m[2][3]}, hw;
-        PSMTXMultVec(place, &hl, &hw);
-        sRtKeepAt[0] = hw.x;
-        sRtKeepAt[1] = hw.y;
-        sRtKeepAt[2] = hw.z;
-        sRtKeepAtOk = true;
-        break;
-      }
-    }
-  }
-  if (!draw) {
-    return true;
-  }
-  DrawOpts o;
-  o.paper = (c.flags & kPaper) != 0;
-  o.character = !envOn("TTYD_REMAKE_CHARSHADOW");
-  if (tint != nullptr) {
-    o.tint = GXColor{tint[0], tint[1], tint[2], tint[3]};
-  }
-  drawModel(m, p, world, place, o, view);
-  // the held model (the hammer), while its GameCube part shows
-  if ((mv.flags & rtgt::kHammer) && rt.attach != nullptr && rt.attach->model != nullptr) {
-    const std::string set = std::string(rt.attach->model) + ".M";
-    Model* h = modelFor(rt.attach->model, set.c_str(), false);
-    size_t hb = nb;
-    for (size_t i = 0; i < nb; i++) {
-      if (rtNameEq(rt.attach->hand, names[i].c_str())) {
-        hb = i;
-      }
-    }
-    rtgt::M34 hw;
-    const float height = std::fmax(m.maxY - std::fmin(m.minY, 0.0f), 0.01f);
-    if (h != nullptr && hb < nb &&
-        rtgt::attachWorld(rt, sRtPose, k, out[hb], rest[hb], height, h->bbMin, h->bbMax, hw)) {
-      Pose hp;
-      std::vector<std::array<float, 12>> hWorld;
-      poseEval(*h, nullptr, 0.0f, hp, hWorld);
-      const std::string tex = rtgt::attachDrawing(*rt.attach, sRtPose, gcName);
-      if (!tex.empty()) {
-        hp.texName.assign(h->mats.size(), tex);
-      }
-      Mtx hm, hplace;
-      std::memcpy(hm, hw.m, sizeof(Mtx));
-      PSMTXConcat(place, hm, hplace);
-      drawModel(*h, hp, hWorld, hplace, o, view);
-    }
-  }
-  sModelAcc += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
-  return true;
-}
-
-} // namespace
-
-extern "C" {
-
-void portRemake3dSetBattle(int battle) {
-  if ((battle != 0) != sInBattle) {
-  }
-  sInBattle = battle != 0;
-  if (sInBattle) {
-    sToRemakeOk = false; // the field room's probes don't light a battle
-  }
-}
-
-void portRemake3dSetRetargetCovers(int (*covers)(const char* file, const char* anim)) { sRetargetCovers = covers; }
-
-void portRemake3dHoldModels(int on) {
-  if ((on != 0) != sHold) {
-    sHold = on != 0;
-    sHeld.clear();
-  }
-}
-
-int portRemake3dRetargetWants(const char* file) { return rtgt::on() && rtgt::charFor(file) != nullptr ? 1 : 0; }
-
-const char* portRemake3dRetargetKeepPart(void) { return sRtKeep; }
-
-int portRemake3dRetargetKeepAt(float out[3]) {
-  if (sRtKeep == nullptr || !sRtKeepAtOk) {
-    return 0;
-  }
-  out[0] = sRtKeepAt[0];
-  out[1] = sRtKeepAt[1];
-  out[2] = sRtKeepAt[2];
-  return 1;
-}
-
-void portRemake3dRetargetPose(const char* file, int n, const char* const* names, const float (*now)[3][4],
-                              const float (*rest)[3][4], const int* tex) {
-  if (n <= 0 || file == nullptr) {
-    sRtPose = rtgt::GcPose();
-    sRtFile.clear();
-    return;
-  }
-  sRtPose.n = n;
-  sRtPose.names = names;
-  sRtPose.now = now;
-  sRtPose.rest = rest;
-  sRtPose.tex = tex;
-  sRtFile = file;
-}
-
-int portRemakeRetargetCovers(const char* file, const char* anim) {
-  if (!rtgt::on()) {
-    return 0;
-  }
-  const rtgt::CharMap* rt = rtgt::charFor(file);
-  return rt != nullptr && (rtgt::moveFor(*rt, anim, false) != nullptr || rtgt::moveFor(*rt, anim, true) != nullptr)
-             ? 1
-             : 0;
-}
-
-int portRemakeModelsOn(void) { return modelsOn() ? 1 : 0; }
-int portRemakeMapsOn(void) { return mapsOn() ? 1 : 0; }
-
-// the PM64 sprites' light in the remake look (pm64_partner_pc.c, pm64_enemy_pc.c): charColorAt at worldPos (the
-// character's middle); 0 none (no remake room or stage drawn, no probes): the GameCube light stays
-int portRemake3dRoomActive(void);
-int portRemakeCharLight(const float worldPos[3], unsigned char rgbOut[3]) {
-  // (lighting #9: no "no probes" gate of its own. charColorAt decides for both, so a PM64 sprite and a remake model
-  // side by side take the same light: in a battle stage, which never has probes, the sprites took the GameCube's
-  // light when the field room before it had none and the stage's when it had some, while the remake models always
-  // took the stage's)
-  if (worldPos == nullptr || rgbOut == nullptr || !portRemake3dRoomActive()) {
-    return 0;
-  }
-  const Vec at = {worldPos[0], worldPos[1], worldPos[2]};
-  GXColor c;
-  if (!charColorAt(at, c)) {
-    return 0;
-  }
-  rgbOut[0] = c.r;
-  rgbOut[1] = c.g;
-  rgbOut[2] = c.b;
-  return 1;
-}
-int portRemakeMapsChosen(void) { return mapsChosen() && !root().empty() ? 1 : 0; } // (no folder: nothing to load)
-int portRemakeLookParts(void) {
-  if (root().empty()) {
-    return 0;
-  }
-  return (modelsChosen() ? 1 : 0) | (mapsChosen() ? 2 : 0);
-}
-
-// ---------------------------------------------------------------------------- field items (packet F4) ---
-// remake_items_pc.c's half: the size of an item row's model as it is seen, and the picture for the common item model's
-// card. A field item's model is sized by what shows of it, as the GameCube picture's is (the drawn texels, not the
-// frame): the heart and flower items are paper cards (the item program) whose picture has margins,
-// and sizing their whole card (or the coin) to the GameCube icon's whole frame drew them about twice the size.
-
-const char* portRemake3dRowModel(const char* row) {
-  const CharRow* c = row != nullptr ? charRow(row) : nullptr;
-  return c != nullptr ? rtNameOf(c->model) : nullptr;
-}
-
-void portRemake3dItemAlbedo(const void* texObj) { sItemAlbedo = static_cast<const GXTexObj*>(texObj); }
-void portRemake3dItemPicture(const PortTexInfo* tex) { sItemPicture = tex; }
-
-int portRemake3dItemBox(const char* row, float* full, float* lo, float* hi) {
-  struct Box {
-    float full = 0, lo = 1e30f, hi = -1e30f;
-    bool ok = false;
-  };
-  static std::unordered_map<std::string, Box> cache;
-  if (row == nullptr) {
-    return 0;
-  }
-  auto it = cache.find(row);
-  if (it == cache.end()) {
-    const CharRow* c = charRow(row);
-    Model* m = c != nullptr ? rowModel(*c, false) : nullptr;
-    if (m == nullptr) {
-      return 0; // (not cached: the folder may come later)
-    }
-    Box b;
-    b.full = std::fmax(m->maxY - std::fmin(m->minY, 0.0f), 0.01f); // (rowScale's height)
-    // its pose as drawn ("C1" through the row's aliases: a bomb item's Broken card hidden), its first frame
-    const char* how = "";
-    const Anim* a = pickAnim(*m, *c, "C1", &how);
-    Pose p;
-    std::vector<std::array<float, 12>> world;
-    poseEval(*m, a, 0.0f, p, world);
-    visInherit(*m, p); // (as portRemake3dCharDraw draws the row)
-    // a paper card's picture: the first and last rows (0..1 from the top) with a texel at the alpha test
-    auto opaqueRows = [&](const std::string& name, int ref, float& top, float& bottom) {
-      for (const auto& bx : m->bntx) {
-        for (const auto& bt : bx.textures) {
-          if (bt.name != name) {
-            continue;
-          }
-          hd::Image im;
-          std::string err;
-          if (!rtex::decodeTexture(bx, bt, im, err) || im.w <= 0 || im.h <= 0) {
-            return false;
-          }
-          int first = -1, last = -1;
-          for (int y = 0; y < im.h; y++) {
-            for (int x = 0; x < im.w; x++) {
-              if (im.at(x, y)[3] >= ref) {
-                first = first < 0 ? y : first;
-                last = y;
-                break;
-              }
-            }
-          }
-          if (first < 0) {
-            return false;
-          }
-          top = float(first) / float(im.h);
-          bottom = float(last + 1) / float(im.h);
-          return true;
-        }
-      }
-      return false;
-    };
-    for (const Shape& s : m->shapes) {
-      const Material& mt = m->mats[size_t(s.mat)];
-      if (s.idx.empty() || mt.helper || mt.noDraw || mt.cls.kind != rmc::Kind::Surface ||
-          size_t(s.bone) >= world.size() || !p.vis[size_t(s.bone)]) {
-        continue; // (the shadow caster material, stand-ins, decals, hidden parts)
-      }
-      const auto& w = world[size_t(s.bone)];
-      const size_t nv = s.pos.size() / 3;
-      auto vy = [&](size_t v) {
-        const float* q = &s.pos[v * 3];
-        return s.skin >= 2 ? q[1] : w[4] * q[0] + w[5] * q[1] + w[6] * q[2] + w[7];
-      };
-      float slo = 1e30f, shi = -1e30f;
-      for (size_t v = 0; v < nv; v++) {
-        slo = std::fmin(slo, vy(v));
-        shi = std::fmax(shi, vy(v));
-      }
-      float top = 0, bottom = 1;
-      if (rtNameEq("#h37ece27eac0612c8/#h1ca6a21bed950a6f", mt.cls.program.c_str()) && !mt.tex.empty() && s.uv.size() >= nv * 2 && nv > 0 &&
-          mt.tex[size_t(mt.texA0)].find("Dummy") == std::string::npos &&
-          opaqueRows(mt.tex[size_t(mt.texA0)], mt.cls.alphaTest ? mt.cls.alphaRef : 128, top, bottom)) {
-        // the card's height runs along its v: the vertex at its least v and the one at its most
-        size_t v0 = 0, v1 = 0;
-        for (size_t v = 1; v < nv; v++) {
-          v0 = s.uv[v * 2 + 1] < s.uv[v0 * 2 + 1] ? v : v0;
-          v1 = s.uv[v * 2 + 1] > s.uv[v1 * 2 + 1] ? v : v1;
-        }
-        const float va = s.uv[v0 * 2 + 1], vb = s.uv[v1 * 2 + 1];
-        if (vb - va > 1e-4f) {
-          auto at = [&](float v) { return vy(v0) + (v - va) / (vb - va) * (vy(v1) - vy(v0)); };
-          // (a texel row's place in the picture is its v, 0 at the top)
-          const float y0 = at(std::clamp(top, va, vb)), y1 = at(std::clamp(bottom, va, vb));
-          slo = std::fmin(y0, y1);
-          shi = std::fmax(y0, y1);
-        }
-      }
-      b.lo = std::fmin(b.lo, slo);
-      b.hi = std::fmax(b.hi, shi);
-      b.ok = true;
-    }
-    RLOG("item %s -> %s: drawn %.2f..%.2f of its %.2f (%s)", row, RK(m->file), double(b.lo), double(b.hi),
-         double(b.full), b.ok ? "sized by what shows" : "nothing drawn");
-    it = cache.emplace(row, b).first;
-  }
-  if (!it->second.ok || it->second.hi - it->second.lo < 1e-3f) {
-    return 0;
-  }
-  *full = it->second.full;
-  *lo = it->second.lo;
-  *hi = it->second.hi;
-  return 1;
-}
-
-int portRemake3dSameClip(const char* file, const char* a, const char* b) {
-  const CharRow* c = file != nullptr && a != nullptr && b != nullptr ? charRow(file) : nullptr;
-  Model* m = c != nullptr && (c->flags & kPaper) != 0 ? rowModel(*c, false) : nullptr;
-  if (m == nullptr) {
-    return 0;
-  }
-  const char* howA = "";
-  const char* howB = "";
-  const Anim* pa = pickAnimFor(*m, *c, a, true, &howA);
-  const Anim* pb = pickAnimFor(*m, *c, b, true, &howB);
-  return pa != nullptr && pa == pb && std::strcmp(howA, "kind") != 0 && std::strcmp(howB, "kind") != 0;
-}
-
-// the row drawn now is one Remake characters' Custom keeps (remake_look.h): a map object's went by Objects (charRow)
-bool lookPartOn(const CharRow& c) {
-  const std::string_view model = c.model;
-  int part = portRemakeDrawingEnemy() ? PORT_RM_ENEMIES : PORT_RM_PEOPLE;
-  if (model.rfind("mobj/", 0) == 0) {
-    if (model.rfind("mobj/battle/", 0) != 0) {
-      return true;
-    }
-    part = PORT_RM_ITEMS;
-  }
-  if (portRemakeLookPart(part) != 0) {
-    return true;
-  }
-  static std::unordered_map<std::string, bool> said; // (once a model and part: the tests' proof)
-  const char* what = part == PORT_RM_ENEMIES ? "Enemies" : part == PORT_RM_ITEMS ? "Items" : "Characters";
-  bool& done = said[std::string(c.model) + "|" + what];
-  if (!done) {
-    done = true;
-    RLOG("%s: the GameCube's (Remake characters: %s off)", c.model, what);
-  }
-  return false;
-}
-
-/* $TTYD_REMAKE_SIZE_DUMP=1 (tests, tools/port/remake_size_check.py): once, every character row's remake model loaded
- * and one "[remake3d] rowsize" line each: its k at a GameCube height of 1 (a fitted row's k grows with the GameCube
- * height; a shared or set-height one's is final) and the remake model's height, so the check can put each row's
- * drawn height beside its GameCube model's bounds (read from the disc). $TTYD_REMAKE_SIZE_BONES=<file>,<file> (the
- * remake model files, "#h269f609bf01632d2"): those models' bones and shapes too, "[remake3d] rowbone" / "rowshape" lines */
-void rowSizeDump() {
-  static bool done = false;
-  if (done || !envOn("TTYD_REMAKE_SIZE_DUMP")) {
-    return;
-  }
-  done = true;
-  const char* bonesOf = envGet("TTYD_REMAKE_SIZE_BONES");
-  std::set<std::string> boned;
-  int n = 0;
-  for (const CharRow& c : kRemakeChars) {
-    if ((c.flags & kPaper) == 0 || (c.flags & kLit) != 0) {
-      continue;
-    }
-    Model* m = rowModel(c, false);
-    if (m == nullptr) {
-      RLOG("rowsize %s %s: no model", c.gc, c.model);
-      continue;
-    }
-    const float h = std::fmax(m->maxY - std::fmin(m->minY, 0.0f), 0.01f);
-    const bool fixed = uniformSize(c) || c.gcHeight > 0.0f;
-    RLOG("rowsize %s %s: %s k1 %.5f h %.3f", c.gc, modelFileOf(c).c_str(), fixed ? "final" : "pergc",
-         rowScale(c, *m, 1.0f), h);
-    n++;
-    const std::string mf = modelFileOf(c);
-    if (bonesOf != nullptr && nameInList(mf.c_str(), bonesOf) && boned.insert(mf).second) {
-      for (size_t i = 0; i < m->bones.size(); i++) {
-        RLOG("rowbone %s %zu %s parent %d %s", mf.c_str(), i, m->bones[i].name.c_str(), m->bones[i].parent,
-             m->bones[i].visible ? "shown" : "hidden");
-      }
-      for (const Shape& s : m->shapes) {
-        RLOG("rowshape %s %s bone %s skin %d mat %s lo %.1f %.1f %.1f hi %.1f %.1f %.1f", mf.c_str(), s.name.c_str(),
-             size_t(s.bone) < m->bones.size() ? m->bones[size_t(s.bone)].name.c_str() : "-", s.skin,
-             m->mats[size_t(s.mat)].name.c_str(), s.lo[0], s.lo[1], s.lo[2], s.hi[0], s.hi[1], s.hi[2]);
-      }
-      for (const Anim& a : m->anims) {
-        RLOG("rowanim %s %s frames %.0f vis %zu", mf.c_str(), a.name.c_str(), a.frames, a.visCurves.size());
-      }
-    }
-  }
-  RLOG("rowsize done: %d rows", n);
-}
-
-extern "C" float portRemake3dFeetOffset(float x, float y, float z); // (remake_autofit.inc)
-
-int portRemake3dCharDraw(const char* file, const char* gcName, float frame, float (*matrix)[4], float (*view)[4],
-                         float gcH, float rotY, float scale, const unsigned char* tint) {
-  sRtKeep = nullptr;
-  sRtKeepAtOk = false;
-  const CharRow* c = charRow(file, gcName);
-  // Remake characters' Custom (remake_look.cpp): a character's or an enemy's draw (the field and battle draws say
-  // which: portRemakeDrawingEnemy), the battle items' objects by Items; map objects went by Objects above (charRow)
-  if (c != nullptr && !lookPartOn(*c)) {
-    return 0;
-  }
-  if (c == nullptr) {
-    if (envOn("TTYD_REMAKE_MODEL_LOG")) {
-      static std::unordered_map<std::string, bool> seen;
-      if (!seen[file]) {
-        seen[file] = true;
-        RLOG("no remake model for GameCube model %s (%s; height %.1f)", file, gcName, gcH);
-      }
-    }
-    if (view != nullptr) {
-      gcDrawLog("char", file, "no remake row");
-    }
-    return 0;
-  }
-  // a GameCube piece drawn as a model of its own that the remake's model carries itself: answered drawn, nothing
-  // drawn. Magnus von Grapple's chest frame (the X, 2.0's "2"; the battle's part 3 "waku" and the field's frame NPCs,
-  // L_1 / MGN_L_1 kept at the body's locator17 by the game; mri_01's cross mark c_mb_robo_c, any animation, drawn at
-  // locator23): the remake's BTD / BTDS have it on the chest box, and the remake clip drawn a second time stood a lone
-  // X on the stage floor (11-27 audit B1), the cross mark a whole second robot. $TTYD_REMAKE_CARRIED=0: drawn.
-  // (Rows listed here keep their table: a size check, the anim gates still see them)
-  static const bool carriedOn = !envOff("TTYD_REMAKE_CARRIED");
-  static const char* const kCarried[][2] = {{"c_mb_robo_1a", "L_1"}, {"c_mb_robo_1b", "MGN_L_1"},
-                                            {"c_mb_robo_2a", "L_1"}, {"c_mb_robo_2b", "MGN_L_1"},
-                                            {"c_mb_robo_c", "*"},
-                                            // the Shadow Queen's true form: #hb092a152977b88ad (drawn by her body, c_q_kage_b)
-                                            // holds her face and hair pieces, which the GameCube draws apart at their
-                                            // own places: drawn again there, two tiaras stood side by side
-                                            {"c_q_kage_f", "*"}, {"c_q_kage_h", "*"}};
-  for (const auto& cp : kCarried) {
-    if (carriedOn && std::strcmp(c->gc, cp[0]) == 0 && (cp[1][0] == '*' || std::strcmp(gcName, cp[1]) == 0)) {
-      return 1;
-    }
-  }
-  // Remake characters swaps characters alone, never a projectile or a prop (only the character
-  // models are swapped, not projectiles and effects): the GameCube's draws. Two kinds: a part thrown apart from its unit
-  // (battle_disp.c: no main part, untargetable, placed in the world; it plays its thrower's file, so the remake drew
-  // the thrower's whole model where its hammer, magic or bone flew: Hammer, Fire and Boomerang Bros, Magikoopas, Dry
-  // Bones, Piders, Yux rings, X-Naut PhDs' potions, Dark Craws, a Pokey's thrown segment, Mario's thrown hammer, the
-  // PM64 enemies' hosts' thrown parts), but a Chain Chomp's chain links (its body); and the files that only ever hold
-  // a projectile or a prop: Yoshi's eggs, Bobbery's bombs, Koops's Shell Shield shell, the thrown bones, Cortez's
-  // weapons and falling bones. $TTYD_REMAKE_PROPS=1: drawn as before (A/B)
-  static const bool propsOn = envOn("TTYD_REMAKE_PROPS");
-  if (!propsOn) {
-    static const char* const kPropFiles[] = {"c_tamago",     "c_bakudan",    "c_koura",      "c_nagehone",
-                                             "c_nagehone_b", "c_nagehone_g", "c_nagehone_r", "c_buki1",
-                                             "c_buki2",      "c_buki3",      "c_buki4",      "c_otitabuki"};
-    const char* why = nullptr;
-    for (const char* p : kPropFiles) {
-      if (std::strcmp(c->gc, p) == 0) {
-        why = "a projectile's or prop's file";
-      }
-    }
-    if (why == nullptr && portRemakeDrawingThrown() && std::strcmp(c->gc, "c_wanwan") != 0 &&
-        std::strcmp(c->gc, "c_wanwan_a") != 0) {
-      why = "a part thrown apart from its unit";
-    }
-    if (why != nullptr) {
-      static std::set<std::string> said;
-      if (said.size() < 512 && said.insert(std::string(file) + "|" + gcName).second) {
-        RLOG("not a character: %s %s (%s): the GameCube's", file, gcName, why);
-      }
-      if (view != nullptr) {
-        gcDrawLog("char", std::string(file) + " " + gcName, std::string("not a character (") + why + ")");
-      }
-      return 0;
-    }
-  }
-  // a remake model that is only a skeleton the remake hangs other models on, drawn here as nothing: the GameCube's.
-  // Smorg (c_g_moamoa, _b: #hfd34289554cbbe0b, 66 bones and one 0.1-unit helper shape; the remake places a Moamoa on each bone)
-  // stood invisible on the battle stage (11-27). $TTYD_REMAKE_RIGONLY=1: drawn anyway (tests)
-  static const bool rigOnly = envOn("TTYD_REMAKE_RIGONLY");
-  if (!rigOnly && (std::strcmp(c->gc, "c_g_moamoa") == 0 || std::strcmp(c->gc, "c_g_moamoa_b") == 0)) {
-    if (view != nullptr) {
-      gcDrawLog("char", file, "remake model is a bare skeleton (its models placed on it are not drawn here)");
-    }
-    return 0;
-  }
-  // objects (O1's fits and state aliases); $TTYD_REMAKE_NOOBJECTS=1 leaves them the GameCube's, for tests
-  static const bool objects = !envOn("TTYD_REMAKE_NOOBJECTS");
-  if ((c->flags & kLit) && !objects) {
-    return 0;
-  }
-  if (std::strncmp(c->gc, "a_mario", 7) == 0) {
-    marioPickDump();
-  }
-  rowSizeDump();
-  // a Play-as pick: the remake model only if it has every one of Mario's animations, else GameCube all session
-  // ($TTYD_REMAKE_STANDINS=1 draws the remake with its stand-ins anyway, for checking them)
-  static const bool keepStandIns = envOn("TTYD_REMAKE_STANDINS");
-  if ((c->flags & kPaper) && c->also != nullptr && !keepStandIns && !rowCovered(*c)) {
-    if (view != nullptr) {
-      gcDrawLog("char", file, "play-as pick lacks remake animations (GameCube all session)");
-    }
-    return 0;
-  }
-  // the model's own sets, then the row's; the size model's is loaded by rowScale
-  Model* m = rowModel(*c, backAnim(gcName));
-  if (m == nullptr) {
-    if (view != nullptr) {
-      gcDrawLog("char", file, std::string("remake model file missing (") + c->model + ")");
-    }
-    return 0;
-  }
-  if ((c->flags & kLit) && envOn("TTYD_REMAKE_NOSKIN")) {
-    // (tests, skinning off: a skinned object, the ? and brick blocks' folded sheet or the springs, is the GameCube's)
-    for (const Shape& s : m->shapes) {
-      if (s.skin > 0 && !m->mats[size_t(s.mat)].helper) {
-        return 0;
-      }
-    }
-  }
-  // Wardrobe colours (portRemake3dCharTint): the remake's model always wears them, retargeted moves too
-  // (remake_tint.cpp: a slot with no rule for this model takes the generic one, logged); never the GameCube body
-  // for a colour. $TTYD_REMAKE_TINT=0 (a debug switch): the remake's own colours
-  std::string tintKey;
-  if (sTintGiven && rtint::covers(c->model, sTintColours)) {
-    tintKey = rtint::key(c->model, sTintColours);
-    // (whose colours they are now, by the first slot: "own", or "player N's" while another player plays that
-    // character here in co-op: tests tell this player's colours on a character another player holds from the
-    // same colours once the seat is free again)
-    const int whose = tintKey.empty() ? 0 : portCosmeticsSlotPlayer(std::atoi(tintKey.c_str()));
-    const std::string tag = whose > 0 ? "(player " + std::to_string(whose) + "'s)" : std::string("(own)");
-    // logged each time a model's colours change: a set of colours is logged again once it hasn't been drawn on that
-    // model for half a second (a colour that went wrong and came back, the guest's Goombella in the host's pink for
-    // a shared battle's first frames, was never logged a second time when each set was logged once); two of a model
-    // drawn every frame in different colours (two Marios) stay one line each
-    static std::map<std::string, std::chrono::steady_clock::time_point> seen;
-    if (!tintKey.empty()) {
-      const auto now = std::chrono::steady_clock::now();
-      const std::string k = std::string(c->model) + "|" + tintKey + tag;
-      const auto it = seen.find(k);
-      if (it == seen.end() || now - it->second > std::chrono::milliseconds(500)) {
-        RLOG("tint: %s wears %s %s", c->model, tintKey.c_str(), tag.c_str());
-      }
-      if (seen.size() >= 1024) {
-        seen.clear(); // (a long session's many colours: forget, at worst one line again each)
-      }
-      seen[k] = now;
-    }
-  }
-  // the retarget (on by default; $TTYD_REMAKE_RETARGET=0 off): one of our motions the map plays from the GameCube pose
-  {
-    const rtgt::CharMap* rt = nullptr;
-    if (const rtgt::MoveRow* mv = retargetMove(*c, *m, file, gcName, &rt)) {
-      // the GameCube's own part kept over the remake model (the hammer, Peach's parasol: the remake has no hammer
-      // of their own), drawn by the game's side after this (portRemake3dRetargetKeepPart)
-      const char* keep = (mv->flags & rtgt::kHammer) && rt->attach != nullptr && rt->attach->model == nullptr
-                             ? rt->attach->gc
-                             : nullptr;
-      if (view == nullptr) {
-        // (a pass it isn't drawn in; a kept part may be: posed without a draw for where its hand is)
-        if (keep != nullptr) {
-          retargetDraw(*c, *m, *rt, *mv, file, gcName, matrix, nullptr, gcH, rotY, scale, tint, false);
-        }
-        sRtKeep = keep;
-        return 1;
-      }
-      sTintKey = tintKey;
-      sTintRow = c->model;
-      const bool drawn = retargetDraw(*c, *m, *rt, *mv, file, gcName, matrix, view, gcH, rotY, scale, tint);
-      sTintKey.clear();
-      if (!drawn) {
-        gcDrawLog("char", std::string(file) + " " + gcName, "retarget did not draw (GameCube for this move)");
-        return 0;
-      }
-      if (keep != nullptr) {
-        gcDrawLog("prop", std::string(file) + " " + keep, "GameCube part over the remake model (no remake prop)");
-      }
-      sRtKeep = keep;
-      return 1;
-    }
-  }
-  const char* how = "";
-  const Anim* a = pickAnim(*m, *c, gcName, &how);
-  // a character move the remake has no animation for (Play as Luigi's hammer): the GameCube model plays it,
-  // not a stand-in pose ($TTYD_REMAKE_STANDINS=1 keeps the stand-ins, for checking them)
-  // (a move the Luigi retarget draws, unless $TTYD_REMAKE_RETARGET=0, isn't one: the retarget poses the remake model)
-  const bool gcMove =
-      (c->flags & kPaper) && std::strcmp(how, "kind") == 0 && !keepStandIns && !retargetCovers(c->gc, gcName);
-  if (sHold && (c->flags & kPaper)) {
-    // in a Bros. Attack or duo move (Mario and his brother): the model it started the attack with, all through it;
-    // a remake one plays a move it has no clip for by its kind's stand-in rather than flipping to the GameCube's
-    auto held = sHeld.emplace(file, !gcMove);
-    if (held.second) {
-      RLOG("rowcover hold %s: the %s model through the attack (first %s)", file, held.first->second ? "remake" :
-           "GameCube", gcName);
-    } else if (held.first->second && gcMove) {
-      static std::unordered_map<std::string, bool> said;
-      if (!said[std::string(file) + gcName]) {
-        said[std::string(file) + gcName] = true;
-        RLOG("rowcover hold %s %s: no remake clip, its kind's stand-in (no flip mid-attack)", file, gcName);
-      }
-    }
-    if (!held.first->second) {
-      if (view != nullptr) {
-        gcDrawLog("char", std::string(file) + " " + gcName, "held GameCube through a Bros. attack (no remake clip)");
-      }
-      return 0;
-    }
-  } else if (gcMove) {
-    if (view != nullptr) {
-      gcDrawLog("char", std::string(file) + " " + gcName, "no remake clip for this move");
-    }
-    return 0;
-  }
-  if (view == nullptr) {
-    return 1; // (a pass it isn't drawn in)
-  }
-  if (!sInBattleStage && portRemake3dRoomActive()) {
-    lookFog(); // (over the fog remake_3d_pc.c set for this model: the room's, as the room has it)
-  }
-  const auto t0 = std::chrono::steady_clock::now();
-  if (!(gcH > 0.5f && gcH < 5000.0f)) {
-    gcH = 32.0f;
-  }
-  float f = frame;
-  if (a != nullptr && a->frames > 0) {
-    f = a->loop ? std::fmod(f, a->frames) : std::fmin(f, a->frames);
-  }
-  // once per mapping (a model's animation and the clip it came to), not on every change between the last one and this
-  // one: several models alternate in a frame, and a line per frame is a log growing with the play
-  static std::unordered_set<std::string> sLoggedMaps;
-  if (envOn("TTYD_REMAKE_MODEL_LOG") &&
-      sLoggedMaps.insert(std::string(file) + "|" + gcName + "|" + m->file + "|" + (a ? a->name : "-") + "|" + how).second) {
-    RLOG("%s %s -> %s %s (%s)", file, gcName, m->file.c_str(), a ? a->name.c_str() : "-", how);
-  }
-  Pose p;
-  std::vector<std::array<float, 12>> world;
-  {
-    // cross-fades: the player's rows (Mario, the Play-as picks), in the field, a change of clip on the same model
-    // into its wait, walk or run fades $TTYD_REMAKE_XFADE frames (default 4; 0 = a cut, the old way); every other
-    // change cuts. In battle a battle character's change between its talk and stay poses (GameCube T_ and S_) fades
-    // $TTYD_REMAKE_XFADE_BTL frames (default 30; 0 = a cut); every other pose change cuts
-    struct CharBlend {
-      const Model* m = nullptr;
-      const Anim* a = nullptr;
-      char kind = 0; // the GameCube name's kind letter (T talk, S stay...)
-      std::vector<std::array<float, 10>> last, from;
-      int left = 0, n = 0;
-    };
-    static std::unordered_map<std::string, CharBlend> blends;
-    auto envFrames = [](const char* name, int def) {
-      const char* e = envGet(name);
-      return e == nullptr || e[0] == '\0' ? def : std::max(0, std::atoi(e));
-    };
-    static const int fadeN = envFrames("TTYD_REMAKE_XFADE", 4);
-    static const int fadeBtl = envFrames("TTYD_REMAKE_XFADE_BTL", 30);
-    const char* us = std::strchr(gcName, '_');
-    const char kind = us != nullptr && us[1] != '\0' ? us[1] : gcName[0];
-    const bool player = std::strncmp(c->gc, "a_mario", 7) == 0 || (c->also != nullptr && std::strcmp(c->also, "a_mario") == 0);
-    auto loco = [&](const Anim* x) {
-      if (x == nullptr) {
-        return false;
-      }
-      static const char* const kLoco[] = {"N_WaitA1", "#h83f8958fca94a795", "#h7e2726eb49dfb9fd", "#h8f8375eb07db803e",
-                                          "#h402e08771180932e", "#ha47fa75a3e88d34e", "#h7060694f846f5ab8"};
-      for (const char* n : kLoco) {
-        if (rtNameEq(n, x->name.c_str())) {
-          return true;
-        }
-      }
-      // the back model's ヘロヘロ wait
-      return x->name == "N_WaitB1" && m->file.find(rtNameOf("#ha3f8b6ccb37afa4d")) != std::string::npos;
-    };
-    const bool battle = sInBattle || (c->flags & kBattle) != 0;
-    CharBlend* st = nullptr;
-    if ((c->flags & kPaper) && ((!battle && player && fadeN > 0) || (battle && fadeBtl > 0))) {
-      char key[64];
-      std::snprintf(key, sizeof key, "|%p|%d", static_cast<void*>(view), sCharInst);
-      st = &blends[std::string(file) + key];
-      if (st->m != m) {
-        st->left = 0; // another model (front/back, a pick): a cut, as a new chr
-      } else if (st->a != a && !st->last.empty()) {
-        const bool talk = (kind == 'T' || kind == 'S') && (st->kind == 'T' || st->kind == 'S');
-        const int n = battle ? (talk ? fadeBtl : 0) : (loco(a) ? fadeN : 0);
-        if (n > 0) {
-          st->from = st->last;
-          st->left = st->n = n;
-        } else {
-          st->left = 0; // a cut, as the remake's
-        }
-      }
-    }
-    const bool fading = st != nullptr && st->left > 0;
-    const float w = fading ? float(st->n - st->left + 1) / float(st->n + 1) : 1.0f;
-    poseEval(*m, a, f, p, world, nullptr, 0, fading ? &st->from : nullptr, w);
-    visInherit(*m, p); // (a character: a hidden group hides its parts)
-    if (st != nullptr) {
-      if (fading) {
-        st->left--;
-      }
-      st->m = m;
-      st->a = a;
-      st->kind = kind;
-      st->last = p.local;
-    }
-  }
-  // a map object's extras (remake_3d_objs.inc pass 3: the goal flag's two halves, colour variants, a lift);
-  // $TTYD_REMAKE_OBJEXTRA=0 leaves them out (every colour kind the list's first, the goal pole drawn twice), for A/B
-  static const bool extrasOn = [] {
-    const char* e = envGet("TTYD_REMAKE_OBJEXTRA");
-    return e == nullptr || e[0] != '0';
-  }();
-  const ObjExtra* x = (c->flags & kLit) && extrasOn ? objExtra(c->gc) : nullptr;
-  if (x != nullptr && (x->only != nullptr || x->hide != nullptr)) {
-    // (parents come before their children in the remake's skeletons, as poseEval takes them)
-    std::vector<bool> inOnly(m->bones.size()), hidden(m->bones.size());
-    for (size_t i = 0; i < m->bones.size(); i++) {
-      const int par = m->bones[i].parent;
-      const bool hasPar = par >= 0 && size_t(par) < i;
-      inOnly[i] = x->only == nullptr || nameInList(m->bones[i].name, x->only) || (hasPar && inOnly[size_t(par)]);
-      hidden[i] = nameInList(m->bones[i].name, x->hide) || (hasPar && hidden[size_t(par)]);
-      if (!inOnly[i] || hidden[i]) {
-        p.vis[i] = false;
-      }
-    }
-  }
-  // the remake's model at the GameCube model's place: its size, standing on its feet, turned as the game turns it
-  const float k = rowScale(*c, *m, gcH);
-  static std::set<std::string> sized;
-  if (envOn("TTYD_REMAKE_MODEL_LOG") && sized.size() < 4096 && sized.insert(c->gc).second) {
-    // each row's size once (judging sizes: drawn height in GameCube units = k x the remake model's height), beside
-    // the GameCube model's own bounds: "FAR" outside 0.6-1.6x of them (the boss-size rows fail on it; a row sized by
-    // a set height or another's model is measured against that)
-    const float h = std::fmax(m->maxY - std::fmin(m->minY, 0.0f), 0.01f);
-    const float ref = c->gcHeight > 0.0f ? c->gcHeight : gcH, ratio = k * h / ref;
-    RLOG("size %s: k %.3f (%s), remake height %.2f, drawn %.2f GameCube units, GameCube height %.2f, ratio %.2f %s",
-         c->gc, k, uniformSize(*c) ? "shared" : "fit", h, k * h, ref, ratio,
-         wholeScalePart(*c) ? "part" : ratio >= 0.6f && ratio <= 1.6f ? "ok" : "FAR");
-  }
-  Mtx place, t;
-  PSMTXCopy(matrix, place);
-  // on stairs the automatic floor fit left as drawn (remake treads on a GameCube ramp): the feet on the visible tread;
-  // on a placed object (a lift, a crate) on its visible top, eased per pose (remake_autofit.inc, remake_objfeet.inc;
-  // 0 elsewhere, and with $TTYD_REMAKE_AUTOFIT off)
-  place[1][3] += objfeetDrawn(place[0][3], place[1][3], place[2][3]);
-  PSMTXRotRad(t, 'y', rotY * 3.14159265f / 180.0f);
-  PSMTXConcat(place, t, place);
-  PSMTXScale(t, scale * k, scale * k, scale * k);
-  PSMTXConcat(place, t, place);
-  if (const float lift = rowLift(*c, *m); lift != 0.0f) {
-    PSMTXTrans(t, 0.0f, lift, 0.0f);
-    PSMTXConcat(place, t, place);
-  }
-  if (x != nullptr && x->dy != 0.0f) {
-    PSMTXTrans(t, 0.0f, x->dy, 0.0f);
-    PSMTXConcat(place, t, place);
-  }
-  DrawOpts o;
-  o.paper = (c->flags & kPaper) != 0;
-  o.lit = (c->flags & kLit) != 0;
-  o.object = o.lit;
-  o.character = !envOn("TTYD_REMAKE_CHARSHADOW"); // (=1: the remake's own shadow decal too, the old way)
-  o.capture = sCapture;
-  if (tint != nullptr) {
-    o.tint = GXColor{tint[0], tint[1], tint[2], tint[3]};
-  }
-  // the colour variant as a placed record's ("_red": shapeTexName picks the red albedo from the pattern list)
-  const bool variant = x != nullptr && x->variant != nullptr && sDrawVariant.empty();
-  if (variant) {
-    sDrawVariant = std::string("_") + rtNameOf(x->variant);
-  }
-  sTintKey = tintKey;
-  sTintRow = c->model;
-  drawModel(*m, p, world, place, o, view);
-  sTintKey.clear();
-  if (x != nullptr && x->with != nullptr) {
-    if (Model* w = modelFor(x->with, objectRowSets(x->with).c_str(), true)) {
-      Pose wp;
-      std::vector<std::array<float, 12>> ww;
-      poseEval(*w, animNamed(*w, "C1"), 0.0f, wp, ww);
-      drawModel(*w, wp, ww, place, o, view);
-    }
-  }
-  if (variant) {
-    sDrawVariant.clear();
-  }
-  sModelAcc += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
-  return 1;
-}
-
-int portRemake3dCharCapture(const char* file, const char* anim, float frame, float (*matrix)[4], float (*view)[4],
-                            float gcH, float scale) {
-  // (a character row only: an object's lit draw has no paper form)
-  const CharRow* c = charRow(file, anim);
-  if (c == nullptr || !(c->flags & kPaper) || view == nullptr) {
-    return 0;
-  }
-  static const unsigned char white[4] = {0xFF, 0xFF, 0xFF, 0xFF};
-  sCapture = true;
-  const int drawn = portRemake3dCharDraw(file, anim, frame, matrix, view, gcH, 0.0f, scale, white);
-  sCapture = false;
-  if (drawn && envOn("TTYD_REMAKE_MODEL_LOG")) {
-    static std::unordered_map<std::string, bool> said;
-    if (!said[std::string(file) + anim]) {
-      said[std::string(file) + anim] = true;
-      RLOG("paper capture %s %s: the remake model in the paper form", file, anim);
-    }
-  }
-  return drawn;
-}
-
-void portRemake3dCharTint(const int* rgb, int n) {
-  sTintGiven = rgb != nullptr && n > 0;
-  for (int i = 0; i < rtint::kSlots; i++) {
-    sTintColours[i] = sTintGiven && i < n ? rgb[i] : -1;
-  }
-}
-
-void portRemake3dCharInstance(int id) { sCharInst = id; }
-
-void portRemake3dStats(double* modelUs, double* mapUs) {
-  if (modelUs) *modelUs = sModelUs;
-  if (mapUs) *mapUs = sMapUs;
-}
-
-} // extern "C"
+void switchLamps(const char* model, const Model& m, const Pose& pose, const std::vector<std::array<float, 12>>& world,
+                 const Mtx place); // (a switch's lamps, below)
+#include "remake_3d_chardraw.inc" // the characters on the remake's models
 
 // ---------------------------------------------------------------------------------------- remake maps ---
 
@@ -10523,6 +8520,9 @@ GXColor sRoomTint{0xFF, 0xFF, 0xFF, 0xFF}; // the map's scripted blend colours (
 // the room's hidden bones: always (Room::hide) and by a GameCube part (Room::links), and the parts' last frame drawn
 std::vector<bool> sRoomVisBase;
 std::vector<int> sHideAlways;
+// the room's bones hidden for a reason of our own (a room's hide list of ours, the walls that give way to the camera),
+// not by its clip or its script: a lamp on one stays lit
+std::vector<bool> sHidOurs, sHidOursAlways;
 std::vector<std::pair<std::string, int>> sHideLinks;
 // a link whose part starts with '!': the bone shows only once a script has hidden that part (MAPOBJ_FLAG_HIDE on its
 // MapObject, whose first word is the flags), the after-state of something that breaks; read from the flag, not from
@@ -11120,14 +9120,18 @@ void hideSetup() {
       sRoomKids[size_t(par)].push_back(int(i));
     }
   }
+  sHidOursAlways.assign(sRoomVisBase.size(), true);
   for (const char* const* h = sRoom->hide; h != nullptr && *h != nullptr; h++) {
     const int b = boneIndex(*sRoomModel, *h);
+    roomVisSet(sHidOursAlways, b, false);
     if (b < 0) {
       RLOG("%s: no bone %s to hide", sRoom->map, *h);
     } else {
       sHideAlways.push_back(b);
     }
   }
+  sHidOursAlways.flip(); // (true: hidden by that list)
+  sHidOurs = sHidOursAlways;
   nodeStatesApply(); // (the room script's own hides and shows at load)
   sPlacedGate.clear();
   sStoryGates.clear();
@@ -11300,6 +9304,10 @@ void hideApply(const float (*view)[4], const float (*place)[4]) {
       roomVisSet(v, b, false);
     }
   }
+  static std::vector<bool> beforeSide;
+  if (!sCamSide.empty()) {
+    beforeSide = v;
+  }
   if (!sCamSide.empty() && sCamSideRing > 0) {
     // the eye in world space (the view's rotation is orthonormal: eye = -R^T t), then in the room model's space
     const float eye[3] = {-(view[0][0] * view[0][3] + view[1][0] * view[1][3] + view[2][0] * view[2][3]),
@@ -11348,6 +9356,14 @@ void hideApply(const float (*view)[4], const float (*place)[4]) {
           RLOG("%s: camside eye %.0f %.0f %.0f middle %.0f %.0f; hidden:%s", sRoom->map, el.x, el.y, el.z, cx, cz,
                hid.c_str());
         }
+      }
+    }
+  }
+  if (!sCamSide.empty()) {
+    sHidOurs = sHidOursAlways;
+    for (size_t i = 0; i < v.size() && i < sHidOurs.size(); i++) {
+      if (beforeSide[i] && !v[i]) {
+        sHidOurs[i] = true;
       }
     }
   }
@@ -11401,7 +9417,11 @@ struct Dispos {
   std::string variant; // the record's name past the model's ("_nosheet_green"), lower case
   std::string record;  // the record's own name (its baked maps' key)
   std::string group;   // the house or place it belongs to ("<room>_<house>"; empty: none)
-  std::string parent;  // the record it hangs on (+208: the rope on the gallows; empty: none)
+  // it fades while the camera is near (+0xC9; remake_nearfade.inc): with the record of this name (+0xD0), or, when
+  // that is empty, by its own distance (+0xD8, the room's units)
+  bool nearFade = false;
+  std::string fadeParent;
+  float nearDist = 0.0f;
   // the remake's attachment (+0x90 parent, +0x98 its locator bone; remake_tables/map mobj.csv "attach"): a record
   // whose pos is 0 sits at that bone of that placed record (attachPlace)
   std::string attach, attachLoc;
@@ -11421,6 +9441,7 @@ struct Dispos {
   int layerGroup = -1;
 };
 std::vector<Dispos> sDispos;
+std::set<std::string> sNearHalf; // records whose own pieces the GameCube draws here: they never fade (remake_nearfade.inc)
 // the layer group of the record being drawn (sDrawRecord), -1 none
 int leafGroupNow() {
   for (const Dispos& d : sDispos) {
@@ -11544,6 +9565,8 @@ struct DoorLeaf {
   float side = 1.0f;      // +1 the hinge at the leaf's -x end (raising turns it +z), -1 at its +x end
   float restLift = 0.0f;  // the GameCube leaf's lift at its rest (radians, above level)
   float restTurn = 0.0f;  // the GameCube group's turn about z at its rest (radians)
+  float sunk = 0.0f;             // GroupFollow::sunk of its record
+  const char* pit = nullptr;     // GroupFollow::pit
 };
 // group follow: a placed record that stands for a whole GameCube group the scripts show, hide and move (gor_00's
 // ships: S_fune_a/b/c, kept and moved per story step). The record's root follows the group's motion from its rest,
@@ -11555,6 +9578,10 @@ struct GroupFollow {
   const char* room;
   const char* record;
   const char* group;
+  // the GameCube's group rests this far below where the remake places its record (GameCube units): a thing the
+  // scripts raise out of the ground, that the remake placed raised. Its every leaf starts that much lower
+  float sunk = 0.0f;
+  const char* pit = nullptr; // and it isn't drawn while this GameCube group (the shaft it lies in) is hidden
 };
 // reveal follows: the GameCube map animations the room scripts play once (evt_map_playanim, mode 0 or 2: a bush
 // slid aside, a gate raised, a statue turned, a lid opened) rather than as a loop. Each animated joint whose box at
@@ -11665,7 +9692,16 @@ const GroupFollow kGroupFollows[] = {
     // switch, B after). S_mizu_now, the drain event's whirlpool, stays the GameCube's (kept)
     {"mri_16", "#hc64f96952d20cd9c", "S_mizu_before"},
     {"mri_16", "#hc64f99952d20d2b5", "S_mizu_after"},
+    // bom_01's giant cannon: under the ground at every story step and every visit; only the launch scene raises it, by
+    // 1600 (bom_01.c evt_taihou, which ends in moo_03; the init never does), out of the shaft chika_off, which the
+    // init hides. The remake placed it raised (its box is the GameCube's, 1600 up), and with none of its parts in
+    // reach the claim's near rule tied it to the houses' and trees' always shown ones: it stood in the square from
+    // the first visit, on open ground Mario starts in, and those parts were left out. Its barrel and hatch have
+    // rows of their own (kNamedFollows)
+    {"bom_01", "#h63a71a556fa2ad5a", "S_dekatai", 1600.0f, "chika_off"},
 };
+const GroupFollow* groupFollowRow(const std::string& room, const std::string& record);
+bool squareGate(const std::string& record); // (the square's gate, played by squareGateClip: below)
 bool groupFollowOff() {
   static const bool off = [] {
     const char* e = envGet("TTYD_REMAKE_GROUPFOLLOW");
@@ -11674,6 +9710,10 @@ bool groupFollowOff() {
   return off;
 }
 const char* groupFollowOf(const std::string& room, const std::string& record) {
+  const GroupFollow* g = groupFollowRow(room, record);
+  return g != nullptr ? g->group : nullptr;
+}
+const GroupFollow* groupFollowRow(const std::string& room, const std::string& record) {
   if (groupFollowOff()) {
     return nullptr;
   }
@@ -11684,7 +9724,7 @@ const char* groupFollowOf(const std::string& room, const std::string& record) {
   }();
   for (const GroupFollow& g : kGroupFollows) {
     if (room == g.room && rtNameEq(g.record, record.c_str()) && !(trainOff && std::strcmp(g.group, "train") == 0)) {
-      return g.group;
+      return &g;
     }
   }
   return nullptr;
@@ -12197,7 +10237,7 @@ void fxJointTurn(Mtx at, float turn[9]) {
   }
 }
 
-// A room effect on a placed object's joint (las_29's 66 candle flames and 66 glow circles on the Lct_EffFire1/2
+// A room effect on a placed object's joint (las_29's 66 candle flames and 66 glow circles on the #h88eeb8aa1930fa97/2
 // locators of its 66 candlesticks) is made when the room loads, as the remake makes it: at that joint of the object
 // as the object table places it, its joint at rest, whether or not the port draws the object (a scripted, claimed or
 // hidden candlestick keeps its flame; the room's scripts show and hide the effects by their group). Waiting for the
@@ -12654,6 +10694,7 @@ std::string mapDataRoom(const std::string& room) {
   return room;
 }
 
+void nearLoad(const std::string& room); // (remake_nearfade.inc: the objects that fade near the camera)
 void disposLoad(const std::string& room) {
   sAttachAt.clear();
   sAttachWant.clear(); // (before the effects: they ask for their parents too)
@@ -12824,6 +10865,11 @@ void disposLoad(const std::string& room) {
         skipped++;
         if (const auto rn = s.find(b + 8); rn != s.end()) {
           hiddenRecs.insert(rn->second);
+          if (const char* want = envGet("TTYD_REMAKE_PLACELOG"); want != nullptr && placeWanted(rn->second, want)) {
+            RLOG("placelog %s %s (hidden): pos %.2f %.2f %.2f rot %.1f %.1f %.1f", room.c_str(), rn->second.c_str(),
+                 r.f32(tab->second.off + b + 24), r.f32(tab->second.off + b + 28), r.f32(tab->second.off + b + 32),
+                 r.f32(tab->second.off + b + 36), r.f32(tab->second.off + b + 40), r.f32(tab->second.off + b + 44));
+          }
         }
         continue;
       }
@@ -12925,8 +10971,12 @@ void disposLoad(const std::string& room) {
     if (const auto gn = s.find(b + 64); gn != s.end()) {
       d.group = gn->second;
     }
-    if (const auto pn = s.find(b + 208); pn != s.end()) {
-      d.parent = pn->second;
+    if (stride > 0xDC) {
+      d.nearFade = raw[size_t(tab->second.off + b + 0xC9)] != 0;
+      if (const auto pn = s.find(b + 0xD0); pn != s.end()) {
+        d.fadeParent = pn->second;
+      }
+      d.nearDist = r.f32(tab->second.off + b + 0xD8);
     }
     if (const auto an = s.find(b + 0x90); an != s.end()) {
       d.attach = an->second;
@@ -12954,11 +11004,18 @@ void disposLoad(const std::string& room) {
       d.pos[k] = r.f32(tab->second.off + b + 24 + 4 * k);
       d.rot[k] = r.f32(tab->second.off + b + 36 + 4 * k);
     }
+    if (room == "pik_01" && sRoom != nullptr && sRoom->rotY == 0.0f && rtNameEq("#h87f9d238e217d5eb", d.record.c_str())) {
+      // the pipe to the sewers: the remake has it 43 to the south-east of the GameCube's, whose collision Mario goes
+      // in and out by (a friend online without the remake has him there too), so he stood in the air beside it. Drawn
+      // on that one (its middle, the GameCube's world)
+      d.pos[0] = (-422.0f - sRoom->tx) / sRoom->scale;
+      d.pos[2] = (102.0f - sRoom->tz) / sRoom->scale;
+    }
     d.scripted = scripted || evtOnly;
     d.evtOnly = evtOnly;
     d.swept = swept;
-    // (diagnosis: $TTYD_REMAKE_PLACELOG=<record name part>: those records' place and turn as the table has them)
-    if (const char* want = envGet("TTYD_REMAKE_PLACELOG"); want != nullptr && d.record.find(want) != std::string::npos) {
+    // (diagnosis: $TTYD_REMAKE_PLACELOG=<record name part, or a whole one as its key>: those records' place and turn as the table has them)
+    if (const char* want = envGet("TTYD_REMAKE_PLACELOG"); want != nullptr && placeWanted(d.record, want)) {
       RLOG("placelog %s %s: pos %.2f %.2f %.2f rot %.1f %.1f %.1f%s%s", room.c_str(), d.record.c_str(), d.pos[0], d.pos[1],
            d.pos[2], d.rot[0], d.rot[1], d.rot[2], d.scripted ? " scripted" : "", d.swept ? " swept" : "");
     }
@@ -12975,9 +11032,32 @@ void disposLoad(const std::string& room) {
     const char* e = envGet("TTYD_REMAKE_CLAIMGROUP");
     return e != nullptr && e[0] == '0';
   }();
-  // a record hung (+208) on a claim the sweep lifted stays out as when it was claimed: gor_01's rope on the
-  // swept gallows drew a second, see-through noose beside the Gallows' own (the claim was lifted).
-  // $TTYD_REMAKE_SWEPTPARENT=0 draws them.
+  // a piece of a claimed record (kPieces) stays out with it, and when the sweep lifted the claim as well: gor_01's
+  // rope on the swept gallows drew a second, see-through noose beside the Gallows' own.
+  // $TTYD_REMAKE_SWEPTPARENT=0 draws it. (The table's +0xD0 was read as this; it says whose near fade a record takes.
+  // Of the records it names, only these two rooms' were ever out.) muj_04's bridge: its boards are the GameCube's
+  // ($TTYD_REMAKE_BRIDGEBOARDS=1: the remake's, following them)
+  struct Piece {
+    const char *room, *record, *of; // (record nullptr: whatever fades with `of`)
+  };
+  static const Piece kPieces[] = {{"gor_01", "#h9db198788a580cca", "#h53d3bb91994e59d5"},
+                                  {"muj_04", nullptr, "#h912f8944c2b53e5c"}};
+  static const bool boards = envOn("TTYD_REMAKE_BRIDGEBOARDS");
+  sNearHalf.clear();
+  const auto pieceOf = [&](const Dispos& d, const std::set<std::string>& recs) {
+    for (const Piece& p : kPieces) {
+      if (room != p.room || recs.count(rtNameOf(p.of)) == 0 || (p.record == nullptr && boards)) {
+        continue;
+      }
+      if (p.record != nullptr ? rtNameEq(p.record, d.record.c_str()) : rtNameEq(p.of, d.fadeParent.c_str())) {
+        if (p.record == nullptr) {
+          sNearHalf.insert(d.fadeParent);
+        }
+        return true;
+      }
+    }
+    return false;
+  };
   static const bool sweptParentOff = [] {
     const char* e = envGet("TTYD_REMAKE_SWEPTPARENT");
     return e != nullptr && e[0] == '0';
@@ -13002,9 +11082,8 @@ void disposLoad(const std::string& room) {
   }
   if (!sweptParentOff && !sweptRecs.empty()) {
     for (size_t i = 0; i < sDispos.size();) {
-      if (!sDispos[i].parent.empty() && sweptRecs.count(sDispos[i].parent) != 0) {
-        RLOG("placement: %s, %s hangs on the swept %s: left out", room.c_str(), sDispos[i].record.c_str(),
-             sDispos[i].parent.c_str());
+      if (pieceOf(sDispos[i], sweptRecs)) {
+        RLOG("placement: %s, %s belongs to a swept record: left out", room.c_str(), RK(sDispos[i].record));
         sDispos.erase(sDispos.begin() + std::ptrdiff_t(i));
         skipped++;
         continue;
@@ -13015,10 +11094,10 @@ void disposLoad(const std::string& room) {
   if (!claimGroupOff && !claimedRecs.empty()) {
     int inHouses = 0;
     for (size_t i = 0; i < sDispos.size();) {
-      // (and a record hung on a claimed one, +208: gor_01's rope on the claimed gallows drew a second
-      // noose beside the GameCube's)
+      // (and a claimed one's own piece: gor_01's rope on the claimed gallows drew a second noose beside the
+      // GameCube's)
       if ((!sDispos[i].group.empty() && claimedRecs.count("Mobj_" + sDispos[i].group) != 0) ||
-          (!sDispos[i].parent.empty() && claimedRecs.count(sDispos[i].parent) != 0)) {
+          pieceOf(sDispos[i], claimedRecs)) {
         sDispos.erase(sDispos.begin() + std::ptrdiff_t(i));
         inHouses++;
         continue;
@@ -13037,6 +11116,7 @@ void disposLoad(const std::string& room) {
   for (const Dispos& d : sDispos) {
     modelAhead(d.model);
   }
+  nearLoad(room);
 }
 
 // remake_3d_pc.c's part query, without marking the part drawn (it asks portRemake3dRoomSkip whether it is kept)
@@ -14056,7 +12136,7 @@ void sweepPair(Mtx room0, const char* tex) {
         continue;
       }
       // (only what draws as the room covers a part: a backdrop cover (drawn far behind, black), a sky or a
-      // never-drawn shape covers nothing, as roomTris. gor_01's Cover4, the black under the remake's houses, took
+      // never-drawn shape covers nothing, as roomTris. gor_01's #h3c849dcb1bbcfcdc, the black under the remake's houses, took
       // GameCube parts by box alone (the Thor playtest 3 sweep: gor_01 and gor_03 parts kept now, logged below).
       // $TTYD_REMAKE_SWEEPCOVERS=1: counted, as before)
       static const bool sweepCovers = envOn("TTYD_REMAKE_SWEEPCOVERS");
@@ -14778,6 +12858,10 @@ bool doorPair(Mtx room0) {
       {"dou_11", "#hdc26ac70022e0daa", "*", "S_taru_n04"},
       {"tik_02", "#h175c4bd4f4de5d8d", "*", "ugo_yuka_1"},
       {"tik_02", "#h175c48d4f4de5874", "*", "ugo_yuka_2"},
+      // bom_01's giant cannon: the barrel the scene tilts and kicks and the hatch it opens (the cannon itself:
+      // kGroupFollows). Their boxes are dekatai's and futa's, raised
+      {"bom_01", "#h63a71a556fa2ad5a", "#h5675763e355ef571", "dekatai"},
+      {"bom_01", "#h63a71a556fa2ad5a", "#h981d06cfd37c51e1", "futa"},
   };
   static const bool pivotOff = envOff("TTYD_REMAKE_FOLLOWPIVOT");
   for (const NamedFollow& nf : kNamedFollows) {
@@ -15277,6 +13361,15 @@ bool doorPair(Mtx room0) {
     }
   }
   sweepPair(room0, tex.c_str());
+  // (the square's gate leaves out the GameCube parts it stands for, but follows none: squareGateClip)
+  for (size_t i = 0; i < sDispos.size(); i++) {
+    if (squareGate(sDispos[i].record)) {
+      sDoorLeaves.erase(std::remove_if(sDoorLeaves.begin(), sDoorLeaves.end(),
+                                       [i](const DoorLeaf& l) { return l.rec == i; }),
+                        sDoorLeaves.end());
+      sDispos[i].followed = sDispos[i].gcLed = true;
+    }
+  }
   // a record its room script hides at init (stateHidden) whose leaves follow only parts of a group another record
   // already stands for (kGroupFollows) is that record's twin, not led by the GameCube: gor_04's train back record (the
   // train facing the other way, at the same place as the engine) paired 83 leaves with the "train" group's parts,
@@ -15332,8 +13425,12 @@ bool doorPair(Mtx room0) {
       RLOG("door follow %s: %zu twin leaves dropped", sRoomName.c_str(), dropped);
     }
   }
-  for (const DoorLeaf& l : sDoorLeaves) {
+  for (DoorLeaf& l : sDoorLeaves) {
     if (l.rec < sDispos.size()) {
+      if (const GroupFollow* g = groupFollowRow(sRoomName, sDispos[l.rec].record); g != nullptr) {
+        l.sunk = g->sunk;
+        l.pit = g->pit;
+      }
       sDispos[l.rec].followed = true; // (a scripted record draws once it follows: disposDraw)
       sDispos[l.rec].gcLed = true;
     }
@@ -15374,6 +13471,46 @@ bool doorPair(Mtx room0) {
          rlo[0], rlo[1], rlo[2], rhi[0], rhi[1], rhi[2], with.empty() ? " nothing (it stands where placed)" : with.c_str());
   }
   return true;
+}
+
+// Fahr Outpost's square opens in the launch scene: the GameCube swaps its whole ground (S_yuka1) for one with a hole
+// and slides two small leaves, then two large ones, out of the way. The remake's ground has that hole always, and its
+// gate, shut, is the ground there: so the gate is drawn at every visit, whatever the GameCube hides, and plays its own
+// two clips as far as the GameCube's leaves have come (a second to sink 20, three to part 170). At rest it is C1:
+// shut, its warning lamps under the snow. $TTYD_REMAKE_SQUAREGATE=0: led by the GameCube's hidden shaft, as before
+constexpr const char* kSquareGate = "#h17db00356f85489a";
+bool squareGate(const std::string& record) {
+  static const bool off = envOff("TTYD_REMAKE_SQUAREGATE");
+  return !off && sRoomName == "bom_01" && rtNameEq(kSquareGate, record.c_str());
+}
+const Anim* squareGateClip(Model& m, float& frame) {
+  const auto moved = [](const char* part, int axis) {
+    Mtx w, rest;
+    float lo[3], hi[3];
+    int see = 0;
+    return quietPartRest(part, w, rest, lo, hi, &see) < 0 ? 0.0f : w[axis][3] - rest[axis][3];
+  };
+  const float wide = moved("hiraku_l_1_b", 0), sunk = -moved("hiraku_l_1_b", 1), small = moved("hiraku_ss_1_b", 0);
+  const char* clip = "C1";
+  float at = 0.0f;
+  if (wide > 0.5f || sunk > 1.5f) { // (1: the shaft's own rest while it is hidden)
+    at = (std::clamp(sunk / 20.0f, 0.0f, 1.0f) + 3.0f * std::clamp(wide / 170.0f, 0.0f, 1.0f)) / 4.0f;
+    clip = at >= 0.999f ? "C3" : "#hcbb18ab1a365a848";
+  } else if (small > 0.5f) {
+    at = std::clamp(small / 20.0f, 0.0f, 1.0f);
+    clip = at >= 0.999f ? "C2" : "#h77bd8d6953ade752";
+  }
+  const Anim* a = animNamed(m, clip);
+  if (a == nullptr) {
+    return nullptr;
+  }
+  frame = at < 0.999f ? at * a->frames : a->loop && a->frames > 1.0f ? std::fmod(clipFrames(statFrameF()), a->frames) : 0.0f;
+  static std::set<std::string> said;
+  if (said.insert(clip).second) {
+    RLOG("square gate %s: %s (its leaves %.0f apart and %.0f down, the small ones %.0f)", sRoomName.c_str(),
+         RK(a->name), wide, sunk, small);
+  }
+  return a;
 }
 
 // a placed door's leaves where their GameCube parts are now: each leaf's bones moved by the part's motion from its
@@ -15437,7 +13574,21 @@ void doorApply(size_t rec, const Model& m, Pose& pose, std::vector<std::array<fl
         }
       }
     }
-    const int shown = mt.shown;
+    int shown = mt.shown;
+    if (shown > 0 && l.pit != nullptr) {
+      Mtx pw, pr;
+      const char* pp = nullptr;
+      if (portRemake3dMapGroupRest(l.pit, -1, &pp, pw, pr) == 0) {
+        shown = 0; // (its shaft closed: nothing of it to see)
+      }
+      static std::map<std::string, int> pitSaid;
+      if (const auto [it, first] = pitSaid.try_emplace(sRoomName + "/" + sDispos[rec].record, -1);
+          first || it->second != shown) {
+        it->second = shown;
+        RLOG("door follow %s: %s %s", sRoomName.c_str(), RK(sDispos[rec].record),
+             shown != 0 ? "drawn (its shaft is open)" : "not drawn (under the ground, its shaft closed)");
+      }
+    }
     Mtx mo, roomInv, mm;
     if (shown < 0 || !PSMTXInverse(room, roomInv)) {
       continue;
@@ -15468,6 +13619,11 @@ void doorApply(size_t rec, const Model& m, Pose& pose, std::vector<std::array<fl
       PSMTXTrans(b, -l.shift[0], -l.shift[1], -l.shift[2]);
       PSMTXConcat(mo, b, mo);
       PSMTXConcat(a, mo, mo);
+    }
+    if (l.sunk != 0.0f) { // (placed raised: down to the GameCube group's rest first, then that group's motion)
+      Mtx down;
+      PSMTXTrans(down, 0.0f, -l.sunk, 0.0f);
+      PSMTXConcat(mo, down, mo);
     }
     PSMTXConcat(mo, room0, mm);
     PSMTXConcat(roomInv, mm, mm);
@@ -15603,7 +13759,7 @@ void restHide(const Model& m, const std::string& model, Pose& pose) {
 }
 
 // a placed thing's own idle loop (the remake's looping "C1": trees and flowers sway, water's wave bones flow), on
-// the game's clock at the remake's 30 frames a second; $TTYD_REMAKE_NOIDLE=1 holds them at frame 0
+// the game's clock (clipFrames); $TTYD_REMAKE_NOIDLE=1 holds them at frame 0
 // ($TTYD_REMAKE_NOIDLE=<name>: only the models whose file holds the name)
 const Anim* idleAnim(Model& m, float& frame) {
   static const char* const offFor = [] {
@@ -15623,7 +13779,8 @@ const Anim* idleAnim(Model& m, float& frame) {
            double(a->frames), a->bones.size(), a->pats.size(), a->visCurves.size());
     }
   }
-  frame = std::fmod(float(sStatFrame) * 0.5f, a->frames);
+  frame = std::fmod(clipFrames(statFrameF()), a->frames);
+  sIdleProbe = frame; // (tests: $TTYD_SMOOTH_REMAKE)
   return a;
 }
 
@@ -15868,7 +14025,7 @@ const RoomScript& roomScript(const std::string& room) {
   }
   for (const auto& [r, t] : got.translucent) {
     RLOG("translucent %s %s: %s while the player's x is in %.2f..%.2f, else %s", room.c_str(), RK(r),
-         t.disappear.c_str(), t.x0, t.x1, t.appear.c_str());
+         RK(t.disappear), t.x0, t.x1, RK(t.appear));
   }
   return got;
 }
@@ -15877,8 +14034,20 @@ const std::map<std::string, TranslucentMobj>& translucentMobjs(const std::string
   return roomScript(room).translucent;
 }
 
+// whether the room's own module is still to be read (the reader busy or not ready: roomScript's kNone), asked each
+// frame of the room's cover (coverHold), which reads it there once the reader is free. The remake sets its see-through
+// arches up as the room loads (helper::player::#hfbb8bc2dfa672455: the clip by the player's x, then
+// chr::#h015266305468a7de to the clip's total frame: at its end before the first frame); read only once drawn, on a first
+// launch (the reader busy with the bridge's 780 modules) tik_03's arch drew solid for its first ~40 frames shown, then
+// went see-through. $TTYD_REMAKE_SCRIPTHOLD=0: not held for it
+bool roomScriptPending(const std::string& room) {
+  static const bool off = envOff("TTYD_REMAKE_SCRIPTHOLD");
+  return !off && !room.empty() && roomScript(room).room != room;
+}
+
+bool coverArmedNow(); // (below: the room's cover holds, sCover)
 // this frame's see-through of such a record (1: solid): its clip by where Mario stands, played from when he crossed
-// (at 30 a second, the idle clock's rate), held at its end
+// (at the idle clock's rate, clipFrames), held at its end
 float translucentAlpha(const std::string& record, const Model& m) {
   const auto& all = translucentMobjs(sRoomName);
   const auto it = all.find(record);
@@ -15888,7 +14057,13 @@ float translucentAlpha(const std::string& record, const Model& m) {
   const Vec gc = {sMarioAt[0], sMarioAt[1], sMarioAt[2]};
   Vec r;
   PSMTXMultVec(sToRemake, &gc, &r);
-  const bool within = r.x >= it->second.x0 && r.x <= it->second.x1;
+  // (tests: $TTYD_REMAKE_TRANSLUCENT=see holds every such arch see-through wherever Mario stands: the arch rows'
+  // pixel checks shown to tell a see-through arch from a solid one)
+  static const bool forceSee = [] {
+    const char* e = envGet("TTYD_REMAKE_TRANSLUCENT");
+    return e != nullptr && std::strcmp(e, "see") == 0;
+  }();
+  const bool within = forceSee || (r.x >= it->second.x0 && r.x <= it->second.x1);
   static std::string forRoom;
   static std::map<std::string, std::pair<bool, unsigned>> state; // record: within, since (frame)
   if (forRoom != sRoomName) {
@@ -15896,16 +14071,23 @@ float translucentAlpha(const std::string& record, const Model& m) {
     state.clear();
   }
   auto [st, made] = state.try_emplace(record, within, sStatFrame - 100000u); // (first seen: at the clip's end)
+  bool snapped = false;
   if (!made && st->second.first != within) {
-    st->second = {within, sStatFrame};
+    // behind the room's cover (the room still loading: Mario not yet placed at his entry, a door's or the old
+    // room's spot) a change goes to the clip's end too, as the remake's setup does once he stands at the entry
+    // (helper::player::#hfbb8bc2dfa672455); a change in the room shown plays the clip from its start
+    snapped = coverArmedNow();
+    st->second = {within, snapped ? sStatFrame - 100000u : sStatFrame};
   }
-  const float t = float(sStatFrame - st->second.second) * 0.5f;
+  const float t =
+      clipFrames(std::max(float(sStatFrame - st->second.second) + (statFrameF() - float(sStatFrame)), 0.0f));
   float frames = 0.0f;
   const float a = rmat::opacityAt(m.matAnim.get(), (within ? it->second.disappear : it->second.appear).c_str(), t,
                                   &frames);
-  if (made || t == 0.0f || (t <= frames && t + 0.5f > frames)) {
-    RLOG("translucent %s %s: Mario at x %.2f (remake), %s at %.1f of %.0f frames: opacity %.2f", sRoomName.c_str(),
-         RK(record), r.x, within ? it->second.disappear.c_str() : it->second.appear.c_str(), t, frames, a);
+  if (made || snapped || t == 0.0f || (t <= frames && t + 0.5f > frames)) {
+    RLOG("translucent %s %s: Mario at x %.2f (remake), %s at %.1f of %.0f frames: opacity %.2f%s", sRoomName.c_str(),
+         RK(record), r.x, RK(within ? it->second.disappear : it->second.appear), t, frames, a,
+         made ? " (first seen)" : snapped ? " (behind the cover: at its end)" : "");
   }
   return a;
 }
@@ -16485,7 +14667,7 @@ void houseDoorTableRead() {
   static const bool off = envOff("TTYD_REMAKE_HOUSEDOORTABLE"); // $TTYD_REMAKE_HOUSEDOORTABLE=0: Default for all
   if (!sHouseDoorRead && !off && !root().empty()) {
     sHouseDoorRead = true;
-    static const char* const kFile = "data/param/data_param_housedoor.elf.zst";
+    const char* const kFile = rtNameOf("data/param/#h4d6765f1cebcd9bc.elf.zst"); // (names known by now: the room is drawn)
     rtRemakeSetRoot(root().c_str());
     RtElf* e = rtElfLoad(kFile);
     rtRemakeSetRoot(nullptr);
@@ -16626,6 +14808,7 @@ void roomWarm(const std::string& tex, Mtx view) {
        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 }
 #include "remake_roaddoor.inc" // the remake doors on the GameCube's roads, and the exits' test gate
+#include "remake_nearfade.inc" // the objects that fade near the camera
 
 void disposDraw(Mtx room, Mtx room0, Mtx view) {
   if (sDoorState == 1 && doorPair(room0)) {
@@ -16684,6 +14867,7 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     }
   }
   roomWarm(tex, view);
+  nearStep(room, tex.c_str(), eye);
   for (size_t di = 0; di < sDispos.size(); di++) {
     const Dispos& d = sDispos[di];
     if ((d.scripted || d.swept) && (sDoorState != 2 || !d.followed)) {
@@ -16736,10 +14920,16 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
       }
     }
     if (const auto pl = sRecPlay.find(d.record); pl != sRecPlay.end()) {
-      // played by the port's code for the room (portRemake3dRecordPlay), at the idle loop's rate (30 a second)
+      // played by the port's code for the room (portRemake3dRecordPlay), at the idle loop's rate (clipFrames)
       if (const Anim* a = animNamed(*m, pl->second.anim.c_str()); a != nullptr && a->frames > 0.0f) {
-        const float t = float(sStatFrame - pl->second.start) * 0.5f;
+        const float t =
+            clipFrames(std::max(float(sStatFrame - pl->second.start) + (statFrameF() - float(sStatFrame)), 0.0f));
         fr = pl->second.loop && a->frames > 1.0f ? std::fmod(t, a->frames) : std::min(t, a->frames - 1.0f);
+        idle = a;
+      }
+    }
+    if (squareGate(d.record)) {
+      if (const Anim* a = squareGateClip(*m, fr); a != nullptr) {
         idle = a;
       }
     }
@@ -16793,7 +14983,10 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
       houseShown.clear();
     }
     const bool insideRule = !insideOff && !houseClaimOld() && houseUnfoldMode() != 0 && sRoomName != "muj_01";
-    if (insideRule && !d.group.empty() && !rtNameEq("#hea1f25ff4bf99338", d.group.c_str()) && d.record != "Mobj_" + d.group &&
+    // (a house's outside trimmings, hung on its walls and folding away with them, belong to its group too but are never
+    // hidden with its inside: the flower pots beside Poshley's front door left their baked shadows on a bare wall)
+    const bool trim = rtNameEndsWith(d.record.c_str(), "#hd4f88821994a8662") != 0;
+    if (insideRule && !trim && !d.group.empty() && !rtNameEq("#hea1f25ff4bf99338", d.group.c_str()) && d.record != "Mobj_" + d.group &&
         houseRecord("Mobj_" + d.group)) {
       // (a house not drawn here at all leaves its records as they were)
       if (const auto hs = houseShown.find(d.group); hs != houseShown.end() && hs->second + 1 < drawFrame()) {
@@ -16813,7 +15006,7 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
         it->second = {inHouse, sStatFrame};
       }
       const Anim* move = animNamed(*m, inHouse ? "#h952db32bd102b76e" : "#had9bf644e36e4337");
-      const float t = float(sStatFrame - it->second.second) * 0.5f;
+      const float t = clipFrames(float(sStatFrame - it->second.second));
       unfoldDone = inHouse && (move == nullptr || move->frames <= 0.0f || t >= move->frames);
       folding = !inHouse && move != nullptr && !made && t < move->frames;
       if (move != nullptr && move->frames > 0.0f && (inHouse || (!made && t < move->frames))) {
@@ -16828,6 +15021,9 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
     const Anim* rest[2 + kMaxLayerStates] = {};
     const int nRest = restOverlays(*m, idle, d.record, d.group, rest, d.variant, d.initState, &d.layerStates);
     poseEval(*m, idle, fr, pose, world, rest, nRest);
+    static std::vector<bool> lampVis; // (what its clips show, for its lamps: what we hide ourselves stays lit)
+    static const bool lampVisOff = envOff("TTYD_REMAKE_LAMPBONEVIS");
+    lampVis = pose.vis;
     restHide(*m, d.model, pose);
     // the house's inside: its hide-inside / show-inside clip in its own slot over the house's state, hidden from the
     // start and after the close, shown when the door opens, through the unfold and until the house has folded back up. Every house
@@ -16847,12 +15043,12 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
       if (const Anim* vis = animNamed(*m, shown ? "#h414e0d6ac95b1988" : "#hafc8bcf4cc5ff0a5"); vis != nullptr) {
         for (const auto& vb : vis->visBase) {
           if (vb.first >= 0 && size_t(vb.first) < pose.vis.size()) {
-            pose.vis[size_t(vb.first)] = vb.second;
+            lampVis[size_t(vb.first)] = pose.vis[size_t(vb.first)] = vb.second;
           }
         }
         for (const auto& vc : vis->visCurves) {
           if (vc.first >= 0 && size_t(vc.first) < pose.vis.size()) {
-            pose.vis[size_t(vc.first)] = vc.second.eval(vis->frames) > 0.5f;
+            lampVis[size_t(vc.first)] = pose.vis[size_t(vc.first)] = vc.second.eval(vis->frames) > 0.5f;
           }
         }
         static std::set<std::string> said;
@@ -16925,7 +15121,8 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
         rp->second.drawn = true;
       }
     }
-    if (eyeClear) {
+    bool eyeIn = false;
+    if (eyeClear && !nearRuled(di)) {
       // a placed object the GameCube camera stands in (or all but touches) is left out: the remake's camera never
       // goes there, the GameCube's does (aaa_00's front bushes; bom_01's cannon before its claim)
       float lo[3], hi[3];
@@ -16952,8 +15149,14 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
         if (logged.insert(sRoomName + "/" + d.record).second) {
           RLOG("eyeclear %s %s: the camera stands in it, left out", sRoomName.c_str(), d.record.c_str());
         }
-        continue;
+        eyeIn = true;
       }
+    }
+    // how much of it is seen (remake_nearfade.inc). One that is gone isn't drawn; its lamps, and what hangs on it,
+    // have their places all the same
+    const float nearVis = nearSeen(di, eyeIn);
+    if (nearVis <= 0.0f && !sNearOn) {
+      continue;
     }
     if (sDoorState == 2 && !gcOpened && !(inHouse && houseUnfoldMode() != 0)) { // (inside: the unfold lays the door flat)
       Mtx place0;
@@ -16961,11 +15164,23 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
       doorApply(di, *m, pose, world, place, place0);
       sDoorDrawn = sStatFrame;
     }
+    if (nearRoot(di) && !inHouse) {
+      // (its own distance counts only while something of it shows: a ship that isn't in the harbour yet fades nobody)
+      for (const Shape& s : m->shapes) {
+        if (!s.idx.empty() && size_t(s.bone) < pose.vis.size() && pose.vis[size_t(s.bone)]) {
+          sNear[di].shownAt = drawFrame();
+          break;
+        }
+      }
+    }
     DrawOpts o;
     o.lit = !envOn("TTYD_REMAKE_UNLIT");
     o.cull = true;
     o.object = true;
     o.post = sRoomTint;
+    // (Cortez's ship in the harbour casts nothing from the moment it starts to go until it is whole again; every
+    // other object keeps its shadow until it is gone)
+    o.noCast = nearVis < 1.0f && sRoomName == "gor_00" && rtNameEq("#he9322e32d91c1e43", d.record.c_str());
     sDrawVariant = d.variant;
     sDrawRecord = d.record;
     static std::vector<uint8_t> fade;
@@ -17191,7 +15406,17 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
         }
       }
     }
-    if (inside && !faded && !fade.empty()) {
+    if (nearVis < 1.0f) {
+      // (last: the tints above set the post colour whole)
+      o.nearVis = nearVis;
+      o.post.a = u8(float(o.post.a) * nearVis + 0.5f);
+      for (uint8_t& a : fade) { // (its see-through leaves by both)
+        a = a == 0xFF ? a : uint8_t(float(a) * nearVis + 0.5f);
+      }
+    }
+    if (nearVis <= 0.0f) {
+      // (gone)
+    } else if (inside && !faded && !fade.empty()) {
       o.fade = &fade; // (pass 0 alone: the front's bones left out, no see-through pass)
       o.fadePass = 0;
       drawModel(*m, pose, world, place, o, view);
@@ -17211,6 +15436,13 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
       const char* const named = rtNameOf(d.model.c_str());
       std::string file = named;
       file = file.substr(0, std::min(file.find('#'), file.find('@')));
+      // (the lamps of a house and of every record of it play the door's clips and fade with it. Their cost on a phone:
+      // a house's lamps are lit only from its door on, each one lamp more in the list per pixel it reaches (the
+      // tier's cap holds); outside, they are out of the list, where the furniture's stayed in before)
+      rlamp::ObjectPlay play;
+      const bool houseLamps = !envOn("TTYD_REMAKE_HOUSELAMPSON") && rlamp::lampClips() &&
+                              (houseRecord(d.record) ? subp::housePlay(d.record.substr(5), play)
+                                                     : !d.group.empty() && subp::housePlay(d.group, play));
       rlamp::objectLamps(
           d.record, (fs::path(root()) / file).string(),
           [&](const std::string& name) {
@@ -17225,6 +15457,10 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
             if (i < 0 || size_t(i) >= world.size()) {
               return false;
             }
+            // (its bone hidden by the object's own clip: out with it. Its own bit, not the bones' above it)
+            if (!lampVisOff && size_t(i) < lampVis.size() && !lampVis[size_t(i)] && !pose.vis[size_t(i)]) {
+              return false;
+            }
             Mtx bw, w;
             std::memcpy(bw, world[size_t(i)].data(), sizeof(bw));
             PSMTXConcat(place, bw, w);
@@ -17233,7 +15469,7 @@ void disposDraw(Mtx room, Mtx room0, Mtx view) {
           },
           // (a house's own lamps off while Mario is outside it: the house door's init plays "<door>_C2", a scene its
           // lamp file lacks, so each lamp's sub-multiplier is the passed 0. $TTYD_REMAKE_HOUSELAMPSON=1: on)
-          houseRecord(d.record) && !inHouse && !envOn("TTYD_REMAKE_HOUSELAMPSON"));
+          houseRecord(d.record) && !inHouse && !envOn("TTYD_REMAKE_HOUSELAMPSON"), houseLamps ? &play : nullptr);
     }
     if (taudit::on()) {
       std::string vis;
@@ -17286,920 +15522,7 @@ void fadeDrawsFlush(Mtx view) {
   sFadeDraws.clear();
 }
 
-// ------------------------------------------------------------------- dispos grass (shared item 6) ---
-// The remake fills its grass at run time: a room holds boxes ("GrassDispos_<kind>", the grass box material, no
-// textures) and its tuft table lists the tuft models (gobj/.../Gobj_<kind>); where the remake puts each tuft isn't in
-// the files. So the boxes are filled here: a jittered grid over each box, each tuft dropped onto the room's own
-// floor below it and kept only where that floor is ground (a material named *Grass*, *Weed*, *Ground*, *Lawn*,
-// *Moss*, *Leaf* or *Soil*), a fixed seed per room, a random turn. $TTYD_REMAKE_GRASS="spacing cap" (default "4 500"; "0" off).
-struct Tuft {
-  int kind = 0; // into sTuftModels
-  float pos[3]{};
-  float yaw = 0, scale = 1;
-  float bend = 1.0f, bendW = 1.0f; // (a placed blade: its bend strength and the bent position's weight, Q37b)
-  int bank = -1; // a placed blade's sway bank, (its index & 3) | (phase % 4) x 4; -1 a box-fill tuft
-  bool hasRot = false; // a placed blade: its record's 3x3 (rows) in place of the turn about y
-  float rot[9]{};
-};
-std::vector<Tuft> sTufts;
-std::vector<std::pair<std::string, std::string>> sTuftModels; // model path, texture sets (modelFor each frame:
-                                                             // a model is freed when no room asks for it)
-
-std::string sGrassRoom; // (the room the tufts were filled for: its influence map's own values, grassStep)
-
-// The room's placed blades (the batched grass): the room archive (map/field/<room>.bfres) embeds an ELF module,
-// <room>.grs, whose grass header starts with its version (3), then each table's count before its pointer:
-// points +0x04/+0x08, dispos +0x10/+0x18, emitter +0x20/+0x28, groups +0x30/+0x38. Group g (0x18 bytes: its id at
-// +0x00, #he58f0f636d269d6e's group number) points at +0x08 to its shape runs (count +0x10; a group may hold several);
-// each run (0x20 bytes) holds at +0x14 its number of points and at +0x18 a pointer to them, a point 0x50 bytes (0x40 in version 2): a 3x3 at +0x00
-// (the identity, or usu_00's ferns' half turn about y), the position at +0x24, then the variant, the sway phase and a size offset in
-// percent (+0x30, +0x34, +0x38, words). Group g draws the blade model Gobj_GrassA<g+1>. The room's own GrassDispos_*
-// boxes are the groups' authoring areas only, never drawn. Returns false when the room has no such module
-struct GrsPoint {
-  int group = 0; // the group entry's own id (+0x00): #he58f0f636d269d6e's group number
-  float rot[9]{1, 0, 0, 0, 1, 0, 0, 0, 1}; // the record's 3x3 (rows)
-  float pos[3]{};
-  uint32_t variant = 0, phase = 0, percent = 0;
-};
-bool grsLoad(const std::string& room, std::vector<GrsPoint>& out) {
-  out.clear();
-  // the room's archive as its mesh's load just read it (sRoomModel->raw, kept with the model), else read here: read
-  // again it was a second copy of the room's whole archive (46 to 59 MB unpacked: gor_03, gor_04) on top of the
-  // first, and up to 1.2 s of the game thread, at every room load (12-05)
-  std::vector<uint8_t> own;
-  const bool loaded = sRoomModel && sRoomModel->file == room + ".bfres.zst" && !sRoomModel->raw.empty();
-  if (!loaded && !rtex::readFile((fs::path(root()) / "map" / "field" / (room + ".bfres.zst")).string(), own)) {
-    return false;
-  }
-  const std::vector<uint8_t>& raw = loaded ? sRoomModel->raw : own;
-  for (size_t at = 0; at + 64 <= raw.size(); at++) {
-    if (raw[at] != 0x7F || raw[at + 1] != 'E' || raw[at + 2] != 'L' || raw[at + 3] != 'F' || raw[at + 4] != 2) {
-      continue;
-    }
-    const Rd h{raw.data() + at, raw.size() - at};
-    const uint64_t end = h.u64(0x28) + uint64_t(h.u16(0x3A)) * h.u16(0x3C);
-    if (end <= 64 || end > raw.size() - at) {
-      continue;
-    }
-    const std::vector<uint8_t> elf(raw.begin() + std::ptrdiff_t(at), raw.begin() + std::ptrdiff_t(at + end));
-    std::map<std::string, ElfSym> syms;
-    std::map<uint64_t, uint64_t> rel;
-    if (!elfSyms(elf, syms, &rel)) {
-      continue;
-    }
-    const ElfSym* data = nullptr;
-    for (const auto& [name, s] : syms) {
-      const std::string tail = "3fld4data4dataE";
-      if (name.size() >= tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0) {
-        data = &s;
-      }
-    }
-    if (data == nullptr) {
-      continue;
-    }
-    const Rd r{elf.data(), elf.size()};
-    auto ptr = [&](uint64_t slot) {
-      const auto it = rel.find(slot);
-      return it != rel.end() ? it->second : uint64_t(0);
-    };
-    const uint32_t version = r.u32(data->off);
-    const uint64_t groups = ptr(data->off + 0x38);
-    const uint32_t ngroups = r.u32(data->off + 0x30); // (the count before the group pointer)
-    const uint64_t stride = version == 2 ? 0x40 : 0x50;
-    if (groups == 0 || ngroups > 15) {
-      RLOG("grass: %s.grs version %u, %u groups: not read", room.c_str(), version, ngroups);
-      return false;
-    }
-    for (uint32_t g = 0; g < ngroups; g++) {
-      const uint64_t ge = groups + uint64_t(g) * 0x18, shapes = ptr(ge + 0x08);
-      const uint32_t nshapes = r.u32(ge + 0x10);
-      for (uint32_t k = 0; shapes != 0 && k < nshapes && k < 64; k++) {
-        const uint64_t se = shapes + uint64_t(k) * 0x20, pts = ptr(se + 0x18);
-        const uint32_t npts = r.u32(se + 0x14);
-        for (uint32_t i = 0; pts != 0 && i < npts && i < 4096; i++) {
-          const uint64_t p = pts + uint64_t(i) * stride;
-          if (!r.ok(p, size_t(stride))) {
-            break;
-          }
-          GrsPoint gp;
-          gp.group = int(r.u32(ge));
-          for (int c = 0; c < 9; c++) {
-            gp.rot[c] = r.f32(p + uint64_t(c) * 4);
-          }
-          for (int c = 0; c < 3; c++) {
-            gp.pos[c] = r.f32(p + 0x24 + uint64_t(c) * 4);
-          }
-          gp.variant = r.u32(p + 0x30);
-          gp.phase = r.u32(p + 0x34);
-          gp.percent = r.u32(p + 0x38);
-          out.push_back(gp);
-        }
-      }
-    }
-    RLOG("grass: %s.grs version %u, %u groups, %zu blades", room.c_str(), version, ngroups, out.size());
-    return true;
-  }
-  return false;
-}
-
-void grassLoad(const std::string& room) {
-  sTufts.clear();
-  sTuftModels.clear();
-  sGrassRoom = room;
-  if (!sRoomModel) {
-    return;
-  }
-  // on by default since r60_r3dcaps3 G1 (green once the (179,0,0) mask colour was dropped); "0" turns it off
-  float spacing = 4.0f, cap = 500.0f;
-  if (const char* e = envGet("TTYD_REMAKE_GRASS"); e != nullptr) {
-    std::sscanf(e, "%f %f", &spacing, &cap);
-  }
-  if (!(spacing > 0.5f) || cap < 1.0f) {
-    return;
-  }
-  // the room's placed blades (grsLoad), when it has them: every record drawn as it stands, no fill. Group g's model:
-  // the room's #he58f0f636d269d6e lists the group models in group order (nok_00: #h6f9f01783e723114..A7, group 0..6), else
-  // Gobj_GrassA<g+1>. Drawn at its bind-pose size times the record's 3x3 (Q37b: no scale; A3..A6 stand 2.33). The
-  // model's GobjRotationFlag (100% A1 and A2, 150% A3 to A7) less the record's percent, clamped at 0, is the bend
-  // strength: it multiplies the influence-map bend angle only. $TTYD_REMAKE_GRS=0: the box fill below, as before;
-  // $TTYD_REMAKE_GRASSSCALE=1: drawn at that value as a scale, as before Q37b
-  static const bool grsOff = envOff("TTYD_REMAKE_GRS");
-  if (std::vector<GrsPoint> pts; !grsOff && grsLoad(room, pts) && !pts.empty()) {
-    const std::string& rt = root();
-    const std::string area = room.substr(0, room.find('_'));
-    std::map<int, std::string> res; // group number -> model name, from #he58f0f636d269d6e's records {map, model, group}
-    {
-      std::vector<uint8_t> raw;
-      std::map<std::string, ElfSym> syms;
-      if (rtex::readFile((fs::path(rt) / "data" / "map" / room / "data_GobjRes.elf.zst").string(), raw) &&
-          elfSyms(raw, syms)) {
-        const Rd rr{raw.data(), raw.size()};
-        for (const auto& [name, s] : syms) {
-          for (const auto& [o, str] : s.strs) {
-            if (str.rfind("Gobj_", 0) == 0) {
-              res[int(rr.u32(s.off + o + 8))] = str; // (0x18 a record: map +0x00, model +0x08, group +0x10)
-            }
-          }
-        }
-      }
-    }
-    // (each group and variant its own model: the variant picks the albedo arrays' layer, Q36d; "%L<n>", modelFor.
-    // $TTYD_REMAKE_GRASSLAYER=0: layer 0 for every variant, as before)
-    static const bool layerOff = envOff("TTYD_REMAKE_GRASSLAYER");
-    std::map<int, int> groupKind; // group number x 256 + variant -> into sTuftModels (-1: no model)
-    std::map<int, float> groupScale, groupW;
-    static const bool asScale = envOn("TTYD_REMAKE_GRASSSCALE");
-    for (const GrsPoint& p : pts) {
-      const int variant = layerOff ? 0 : int(std::min<uint32_t>(p.variant, 255));
-      const int gk = p.group * 256 + variant;
-      if (groupKind.count(gk) == 0) {
-        const int g = p.group;
-        const auto rit = res.find(g);
-        const std::string model = rit != res.end() ? rit->second : "Gobj_GrassA" + std::to_string(g + 1);
-        std::string path;
-        for (const std::string dir : {"gobj/" + area + "/", std::string("gobj/Common/"), std::string("gobj/common/")}) {
-          std::error_code ec;
-          if (path.empty() && rtex::exists((fs::path(rt) / (dir + model + ".bfres.zst")).string())) {
-            path = dir + model;
-          }
-        }
-        int kind = -1;
-        float scale = 1.0f, w = 1.0f;
-        int bmBehavior = -1;
-        if (!path.empty()) {
-          const std::string tex = path + ";" + path + ";graphics/textures/common/" + area +
-                                  ";graphics/textures/common/default";
-          const std::string mp = variant > 0 ? path + "%L" + std::to_string(variant) : path;
-          if (Model* bm = modelFor(mp, tex.c_str(), true); bm != nullptr) {
-            kind = int(sTuftModels.size());
-            sTuftModels.emplace_back(mp, tex);
-            scale = bm->gobjScale;
-            bmBehavior = bm->gobjBehavior;
-            if ((bm->gobjBehavior & 2) != 0) {
-              w = bm->gobjRed; // (the bend weighted by vertex red, Q37b 4: A3..A7 0.702, A6 1.0)
-            }
-            // REMAKE_GAP(Q37b 4): A1 / A2 blend by y / 0.2 clamped per vertex; ours bends the whole blade (w 1)
-          }
-        }
-        RLOG("grass: group %d %s variant %d: %s, bend %.2f, weight %.3f (behavior %d)", g, model.c_str(), variant,
-             kind < 0 ? "no model" : "drawn", scale, w, bmBehavior);
-        groupKind[gk] = kind;
-        groupScale[g] = scale;
-        groupW[g] = w;
-      }
-      const int kind = groupKind[gk];
-      if (kind < 0) {
-        continue;
-      }
-      Tuft t;
-      t.kind = kind;
-      std::copy(p.pos, p.pos + 3, t.pos);
-      t.hasRot = true;
-      std::copy(p.rot, p.rot + 9, t.rot);
-      const float strength = std::max(0.0f, groupScale[p.group] - float(p.percent) / 100.0f);
-      t.scale = asScale ? strength : 1.0f;
-      t.bend = asScale ? 1.0f : strength;
-      t.bendW = asScale ? 1.0f : groupW[p.group];
-      t.bank = int(sTufts.size() & 3) | int(p.phase % 4) * 4;
-      sTufts.push_back(t);
-    }
-    RLOG("grass: %s, %zu placed blades in %zu groups (%zu named by table)", room.c_str(), sTufts.size(),
-         groupKind.size(), res.size());
-    return;
-  }
-  Model& rm = *sRoomModel;
-  auto xf = [&](int bone, const float* p, float* out) {
-    if (bone < 0 || size_t(bone) >= sRoomWorld.size()) {
-      std::memcpy(out, p, 3 * sizeof(float));
-      return;
-    }
-    const auto& w = sRoomWorld[size_t(bone)];
-    for (int i = 0; i < 3; i++) {
-      out[i] = w[size_t(i * 4)] * p[0] + w[size_t(i * 4 + 1)] * p[1] + w[size_t(i * 4 + 2)] * p[2] + w[size_t(i * 4 + 3)];
-    }
-  };
-  // the floors: every upward-facing triangle of the room (in its units), bucketed on a grid over x/z
-  struct Tri {
-    float a[3], b[3], c[3];
-    bool grass;
-  };
-  std::vector<Tri> tris;
-  for (const Shape& s : rm.shapes) {
-    const Material& mt = rm.mats[size_t(s.mat)];
-    if (mt.sky || rtNameEq("#h14d1815f3662d05b", mt.name.c_str()) || s.pos.empty() || s.skin >= 2) {
-      continue;
-    }
-    bool grass = false; // ground a tuft may stand on (not roads, water, stone or wood)
-    for (const char* k : {"Grass", "Weed", "Ground", "Lawn", "#h37a6f6aec56f1653", "Leaf", "#h8ad0f424f236fa22"}) {
-      grass = grass || mt.name.find(rtNameOf(k)) != std::string::npos;
-    }
-    for (size_t i = 0; i + 2 < s.idx.size(); i += 3) {
-      Tri t;
-      xf(s.bone, &s.pos[size_t(s.idx[i]) * 3], t.a);
-      xf(s.bone, &s.pos[size_t(s.idx[i + 1]) * 3], t.b);
-      xf(s.bone, &s.pos[size_t(s.idx[i + 2]) * 3], t.c);
-      const float ux = t.b[0] - t.a[0], uy = t.b[1] - t.a[1], uz = t.b[2] - t.a[2];
-      const float vx = t.c[0] - t.a[0], vy = t.c[1] - t.a[1], vz = t.c[2] - t.a[2];
-      const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const float n = std::sqrt(nx * nx + ny * ny + nz * nz);
-      if (n <= 1e-6f || std::fabs(ny) / n < 0.6f) {
-        continue; // walls and slivers (either winding: up or down facing both count as a floor's plane)
-      }
-      t.grass = grass;
-      tris.push_back(t);
-    }
-  }
-  const float cell = 4.0f;
-  std::unordered_map<int64_t, std::vector<uint32_t>> grid;
-  auto key = [&](int gx, int gz) { return (int64_t(gx) << 32) ^ int64_t(uint32_t(gz)); };
-  for (uint32_t i = 0; i < tris.size(); i++) {
-    const Tri& t = tris[i];
-    const int x0 = int(std::floor(std::min({t.a[0], t.b[0], t.c[0]}) / cell));
-    const int x1 = int(std::floor(std::max({t.a[0], t.b[0], t.c[0]}) / cell));
-    const int z0 = int(std::floor(std::min({t.a[2], t.b[2], t.c[2]}) / cell));
-    const int z1 = int(std::floor(std::max({t.a[2], t.b[2], t.c[2]}) / cell));
-    if ((x1 - x0) * (z1 - z0) > 4096) {
-      continue; // a huge floor (a backdrop plane): not where grass stands
-    }
-    for (int gx = x0; gx <= x1; gx++) {
-      for (int gz = z0; gz <= z1; gz++) {
-        grid[key(gx, gz)].push_back(i);
-      }
-    }
-  }
-  // the highest floor at (x, z) between lo and hi; its grass flag
-  auto floorAt = [&](float x, float z, float lo, float hi, float& y, bool& grass) {
-    const auto it = grid.find(key(int(std::floor(x / cell)), int(std::floor(z / cell))));
-    if (it == grid.end()) {
-      return false;
-    }
-    bool found = false;
-    for (uint32_t i : it->second) {
-      const Tri& t = tris[i];
-      const float d = (t.b[2] - t.c[2]) * (t.a[0] - t.c[0]) + (t.c[0] - t.b[0]) * (t.a[2] - t.c[2]);
-      if (std::fabs(d) < 1e-9f) {
-        continue;
-      }
-      const float l1 = ((t.b[2] - t.c[2]) * (x - t.c[0]) + (t.c[0] - t.b[0]) * (z - t.c[2])) / d;
-      const float l2 = ((t.c[2] - t.a[2]) * (x - t.c[0]) + (t.a[0] - t.c[0]) * (z - t.c[2])) / d;
-      const float l3 = 1.0f - l1 - l2;
-      if (l1 < 0 || l2 < 0 || l3 < 0) {
-        continue;
-      }
-      const float h = l1 * t.a[1] + l2 * t.b[1] + l3 * t.c[1];
-      if (h < lo || h > hi || (found && h <= y)) {
-        continue;
-      }
-      y = h;
-      grass = t.grass;
-      found = true;
-    }
-    return found;
-  };
-  const std::string& rt = root();
-  const std::string area = room.substr(0, room.find('_'));
-  uint32_t seed = rset::crc(room.c_str()) | 1u;
-  auto rnd = [&]() {
-    seed ^= seed << 13;
-    seed ^= seed >> 17;
-    seed ^= seed << 5;
-    return float(seed & 0xFFFFFF) / float(0x1000000);
-  };
-  int boxes = 0;
-  struct GrassBox {
-    int firstKind = 0, kinds = 1;
-    bool tall = false;
-    float lo[3]{}, hi[3]{};
-  };
-  std::vector<GrassBox> gboxes; // (each kind's box in the room's units, filled below)
-  for (const Shape& s : rm.shapes) {
-    if (!rtNameEq("#h14d1815f3662d05b", rm.mats[size_t(s.mat)].name.c_str()) || s.name.rfind("GrassDispos_", 0) != 0) {
-      continue;
-    }
-    std::string kind = s.name.substr(12);
-    kind = kind.substr(0, kind.find("__"));
-    std::string path;
-    // (a box's kind may carry a suffix the model's name hasn't: "GrassF1_1", "<kind>_HL")
-    for (std::string k = kind; path.empty() && !k.empty();) {
-      for (const std::string dir : {"gobj/" + area + "/", std::string("gobj/Common/"), std::string("gobj/common/")}) {
-        std::error_code ec;
-        if (path.empty() && rtex::exists((fs::path(rt) / (dir + "Gobj_" + k + ".bfres.zst")).string())) {
-          path = dir + "Gobj_" + k;
-          kind = k;
-        }
-      }
-      const size_t u = k.rfind('_');
-      k = u == std::string::npos ? std::string() : k.substr(0, u);
-    }
-    if (path.empty()) {
-      RLOG("grass: no model for %s", kind.c_str());
-      continue;
-    }
-    // the flowered tufts (A4-A7: petal rings in the key colour) stand only where the GameCube room has its
-    // flowers (decoDraw), in an area that has them (the rule: GameCube flowers -> the remake's flowers)
-    const bool flowered = rtNameEq("#h83c96b4fe40b8d40", kind.c_str()) || rtNameEq("#h83c96c4fe40b8ef3", kind.c_str()) ||
-                          rtNameEq("#h83c96d4fe40b90a6", kind.c_str()) || rtNameEq("#h83c96e4fe40b9259", kind.c_str());
-    bool areaFlowers = false;
-    for (const DecoKind& k : kDecoKinds) {
-      areaFlowers = areaFlowers || area == k.area;
-    }
-    // ...and the remake fills its own A4-A7 boxes too (hei_00: white and pink flowers among the tufts around the
-    // pipe, where the GameCube has none; audit #7, 2026-11-17), so the box fill keeps them, their petals painted the
-    // room's GameCube flower colours in turn (a GUESS: the colour isn't in the files).
-    // $TTYD_REMAKE_BOXFLOWERS=0: the old rule (flowered tufts only at the GameCube's flowers)
-    static const bool boxFlowersOff = [] {
-      const char* e = envGet("TTYD_REMAKE_BOXFLOWERS");
-      return e != nullptr && e[0] == '0';
-    }();
-    if (flowered && areaFlowers && boxFlowersOff) {
-      continue;
-    }
-    const std::string texDir = path.substr(0, path.rfind('/') + 1);
-    const std::string tex = path + ";" + texDir + "Gobj_" + kind + ";graphics/textures/common/" + area +
-                            ";graphics/textures/common/default";
-    // the key square painted the atlas's palest green (its top row beside the square; a GUESS: the
-    // colour for plain grass isn't in the files), the keyed layer under its green twin; a flowered tuft's key painted
-    // a flower colour, its petals drawn last (over the green), one model per colour
-    std::vector<std::string> paths;
-    if (flowered && areaFlowers) {
-      std::vector<uint32_t> cols;
-      for (const FlowerColour& f : flowersOf(room).rows) {
-        const uint32_t c = uint32_t(f.r) << 16 | uint32_t(f.g) << 8 | f.b;
-        if (std::find(cols.begin(), cols.end(), c) == cols.end()) {
-          cols.push_back(c);
-        }
-      }
-      if (cols.empty()) {
-        cols = {0xFFFFFFu, 0xFFC0EAu}; // (a room with no GameCube flowers: white and pink, as hei_00's remake shows)
-      }
-      for (uint32_t c : cols) {
-        char k[16];
-        std::snprintf(k, sizeof(k), "#%06XF", unsigned(c));
-        paths.push_back(path + k);
-      }
-    } else {
-      paths.push_back(kind.rfind("Grass", 0) == 0 ? path + "#CBFDC0" : path);
-    }
-    Model* m = modelFor(paths[0], tex.c_str(), true);
-    if (m == nullptr) {
-      continue;
-    }
-    boxes++;
-    const int firstKind = int(sTuftModels.size());
-    for (const std::string& p : paths) {
-      sTuftModels.emplace_back(p, tex);
-    }
-    // the box in the room's units (its corners through its bone)
-    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
-    for (int c = 0; c < 8; c++) {
-      const float p[3] = {(c & 1) ? s.hi[0] : s.lo[0], (c & 2) ? s.hi[1] : s.lo[1], (c & 4) ? s.hi[2] : s.lo[2]};
-      float w[3];
-      xf(s.bone, p, w);
-      for (int k = 0; k < 3; k++) {
-        lo[k] = std::min(lo[k], w[k]);
-        hi[k] = std::max(hi[k], w[k]);
-      }
-    }
-    // the tall kinds (A3-A7, wheat: 2.3 units, Mario's height) as sparse accents among the short ones, and
-    // smaller: every kind's box covers the same meadow, so an even fill drew a field of tall clumps (a guess until
-    // the remake's own placement is found)
-    GrassBox gb;
-    gb.firstKind = firstKind;
-    gb.kinds = int(paths.size());
-    gb.tall = m->bbMax[1] - m->bbMin[1] > 1.5f;
-    std::copy(lo, lo + 3, gb.lo);
-    std::copy(hi, hi + 3, gb.hi);
-    gboxes.push_back(gb);
-  }
-  // the fill: the kinds' boxes overlap (usu_00's five kinds share one meadow, gor_01's six, win_00's four), and a
-  // grid in each box stacked one meadow per kind (five times usu_00's tufts). One jittered grid over them all
-  // instead, each point taking one of the boxes that hold it (a tall kind kept one time in four: its sparser grid
-  // as before). $TTYD_REMAKE_GRASSSTACK=1: a grid in every box, the old way
-  static const bool stack = envOn("TTYD_REMAKE_GRASSSTACK");
-  auto plant = [&](const GrassBox& b, float x, float z, float sp) {
-    Tuft t;
-    t.kind = b.firstKind + int(rnd() * float(b.kinds)) % b.kinds;
-    t.pos[0] = x + (rnd() - 0.5f) * sp;
-    t.pos[2] = z + (rnd() - 0.5f) * sp;
-    bool grass = false;
-    if (!floorAt(t.pos[0], t.pos[2], b.lo[1] - 1.0f, b.hi[1] + 1.0f, t.pos[1], grass) || !grass) {
-      return;
-    }
-    t.yaw = rnd() * 6.2831853f;
-    t.scale = b.tall ? 0.5f + rnd() * 0.3f : 0.8f + rnd() * 0.4f;
-    sTufts.push_back(t);
-  };
-  if (stack) {
-    for (const GrassBox& b : gboxes) {
-      const float sp = b.tall ? spacing * 2.0f : spacing;
-      for (float x = b.lo[0] + sp * 0.5f; x < b.hi[0]; x += sp) {
-        for (float z = b.lo[2] + sp * 0.5f; z < b.hi[2]; z += sp) {
-          plant(b, x, z, sp);
-        }
-      }
-    }
-  } else if (!gboxes.empty()) {
-    float ulo[2] = {1e30f, 1e30f}, uhi[2] = {-1e30f, -1e30f};
-    for (const GrassBox& b : gboxes) {
-      ulo[0] = std::min(ulo[0], b.lo[0]), ulo[1] = std::min(ulo[1], b.lo[2]);
-      uhi[0] = std::max(uhi[0], b.hi[0]), uhi[1] = std::max(uhi[1], b.hi[2]);
-    }
-    std::vector<size_t> in;
-    for (float x = ulo[0] + spacing * 0.5f; x < uhi[0]; x += spacing) {
-      for (float z = ulo[1] + spacing * 0.5f; z < uhi[1]; z += spacing) {
-        in.clear();
-        for (size_t i = 0; i < gboxes.size(); i++) {
-          const GrassBox& b = gboxes[i];
-          if (x >= b.lo[0] && x < b.hi[0] && z >= b.lo[2] && z < b.hi[2]) {
-            in.push_back(i);
-          }
-        }
-        if (in.empty()) {
-          continue;
-        }
-        const GrassBox& b = gboxes[in[size_t(rnd() * float(in.size())) % in.size()]];
-        if (b.tall && rnd() >= 0.25f) {
-          continue;
-        }
-        plant(b, x, z, spacing);
-      }
-    }
-  }
-  // more than the cap: an even thinning (the same every visit)
-  if (float(sTufts.size()) > cap) {
-    std::vector<Tuft> kept;
-    const float step = float(sTufts.size()) / cap;
-    for (float f = 0; size_t(f) < sTufts.size() && float(kept.size()) < cap; f += step) {
-      kept.push_back(sTufts[size_t(f)]);
-    }
-    sTufts.swap(kept);
-  }
-  if (boxes > 0) {
-    RLOG("grass: %s, %d boxes, %zu tufts", room.c_str(), boxes, sTufts.size());
-  }
-}
-
-// The grass's influence map (12.7): 256 x 256 texels, 2 a remake unit (a 128-unit window centred on the player, moved
-// with him a texel at a time and its content shifted by his move), each frame first multiplied by the fill (red and
-// green 0.9, blue 0.7; alpha kept), then each influencer stamped in: a disc where f = clamp(1 - distance / radius),
-// red and green f x the unit way out from its centre, blue f x sqrt 2 (the stamps add), alpha its height. A tuft
-// reads red and green at its foot, halves each and keeps it within +-0.5, and leans by 1.0053 rad x that length
-// about the level axis across the push, its tips away from the centre (a lone stamp: about 0.5 rad at the middle,
-// nothing at the rim), only while its height is within the window (1.25) of the stamped height. win_05 fills by
-// 0.7 / 0.7, tou_07 by 0.7 / 0.7 with a window of 0.3. REMAKE_GAP(12.7): the influencers are Mario alone (the
-// remake's are its characters' bones with their own radius; ours 1 unit); a whole tuft leans (the remake bends each
-// blade in its shader); blue's shape term, the crush (the 480-frame wait and its clips) and the clear at an event's
-// start are not drawn; the two rooms' fills are written here, not read. $TTYD_REMAKE_GRASSBEND=0: no lean
-struct GrassMap {
-  static constexpr int kN = 256; // (a power of two: the ring's wrap is a mask)
-  // kN x kN x 4 (red, green, blue, alpha), a ring over the room's texels (2 a unit): world texel (gx, gz) at slot
-  // (gx & (kN - 1), gz & (kN - 1)) while it is inside the window. The fill is never run over the whole map: each
-  // texel keeps the clock it was last brought to (at), and its red, green and blue are the fill's powers of the
-  // clocks since (texelNow), so a frame touches only the stamp's few texels and the rows the window moved over
-  std::vector<float> px;
-  std::vector<uint32_t> at; // kN x kN: the clock each texel's values are at
-  int cx = 0, cz = 0;       // the window's centre, in texels
-  std::string room;
-  unsigned frame = 0;
-  uint32_t clock = 0; // (the fill's frames so far: at most 8 a step, as before)
-  float fillRg = 0.9f, fillB = 0.7f, window = 1.25f;
-};
-GrassMap sGrassMap;
-
-// slot of world texel (gx, gz) in the ring
-size_t grassSlot(int gx, int gz) {
-  constexpr int m = GrassMap::kN - 1;
-  return size_t(gz & m) * size_t(GrassMap::kN) + size_t(gx & m);
-}
-// a texel's values brought to the clock now (the fill for the frames since it was last touched)
-void grassTexelNow(GrassMap& g, size_t slot) {
-  const uint32_t age = g.clock - g.at[slot];
-  if (age != 0) {
-    float* q = &g.px[slot * 4];
-    const float frg = std::pow(g.fillRg, float(age)), fb = std::pow(g.fillB, float(age));
-    q[0] *= frg, q[1] *= frg, q[2] *= fb;
-    g.at[slot] = g.clock;
-  }
-}
-void grassTexelClear(GrassMap& g, size_t slot) {
-  std::fill_n(&g.px[slot * 4], 4, 0.0f);
-  g.at[slot] = g.clock;
-}
-
-void grassStep() {
-  static const bool off = envOff("TTYD_REMAKE_GRASSBEND");
-  GrassMap& g = sGrassMap;
-  if (off || !sToRemakeOk) {
-    g.px.clear();
-    g.at.clear();
-    return;
-  }
-  constexpr int n = GrassMap::kN;
-  Vec at{sMarioAt[0], sMarioAt[1], sMarioAt[2]}, p;
-  PSMTXMultVec(sToRemake, &at, &p);
-  const int cx = int(std::lround(p.x * 2.0f)), cz = int(std::lround(p.z * 2.0f));
-  if (g.room != sGrassRoom || g.px.empty()) {
-    g = GrassMap{};
-    g.room = sGrassRoom;
-    g.px.assign(size_t(n) * n * 4, 0.0f); // (once a room)
-    g.at.assign(size_t(n) * n, 0u);
-    g.cx = cx, g.cz = cz;
-    g.frame = sStatFrame;
-    if (g.room == "win_05") {
-      g.fillRg = g.fillB = 0.7f;
-    } else if (g.room == "tou_07") {
-      g.fillRg = g.fillB = 0.7f, g.window = 0.3f;
-    }
-  }
-  const int frames = int(std::min<unsigned>(sStatFrame - g.frame, 8u));
-  if (frames <= 0) {
-    return;
-  }
-  g.frame = sStatFrame;
-  g.clock += uint32_t(frames); // (the fill, once a frame: taken by each texel when next touched)
-  // the window follows the player: the ring's texels the window moved onto start empty (no copy, no allocation)
-  const int dx = cx - g.cx, dz = cz - g.cz;
-  if (dx != 0 || dz != 0) {
-    if (std::abs(dx) >= n || std::abs(dz) >= n) {
-      std::fill(g.px.begin(), g.px.end(), 0.0f);
-      std::fill(g.at.begin(), g.at.end(), g.clock);
-    } else {
-      // the columns entering (on the new window's rows: every ring row), then the rows entering
-      const int c0 = dx > 0 ? g.cx + n / 2 : cx - n / 2, c1 = dx > 0 ? cx + n / 2 : g.cx - n / 2;
-      for (int gx = c0; gx < c1; gx++) {
-        for (int r = 0; r < n; r++) {
-          grassTexelClear(g, grassSlot(gx, r));
-        }
-      }
-      const int r0 = dz > 0 ? g.cz + n / 2 : cz - n / 2, r1 = dz > 0 ? cz + n / 2 : g.cz - n / 2;
-      for (int gz = r0; gz < r1; gz++) {
-        for (int c = 0; c < n; c++) {
-          grassTexelClear(g, grassSlot(c, gz));
-        }
-      }
-    }
-    g.cx = cx, g.cz = cz;
-  }
-  // the stamp (Mario's disc at his feet)
-  const float radius = 1.0f, h = p.y;
-  const float ox = p.x * 2.0f - float(cx) + float(n / 2), oz = p.z * 2.0f - float(cz) + float(n / 2);
-  const int rt = int(std::ceil(radius * 2.0f));
-  for (int z = int(oz) - rt; z <= int(oz) + rt + 1; z++) {
-    for (int x = int(ox) - rt; x <= int(ox) + rt + 1; x++) {
-      if (x < 0 || z < 0 || x >= n || z >= n) {
-        continue;
-      }
-      const float ux = (float(x) + 0.5f - ox) * 0.5f, uz = (float(z) + 0.5f - oz) * 0.5f; // (units from the centre)
-      const float d = std::sqrt(ux * ux + uz * uz);
-      const float f = std::clamp(1.0f - d / radius, 0.0f, 1.0f);
-      if (f <= 0.0f) {
-        continue;
-      }
-      const size_t slot = grassSlot(cx - n / 2 + x, cz - n / 2 + z);
-      grassTexelNow(g, slot);
-      float* q = &g.px[slot * 4];
-      if (d > 1e-4f) {
-        q[0] += f * ux / d, q[1] += f * uz / d;
-      }
-      q[2] += f * 1.41421356f;
-      q[3] = h;
-    }
-  }
-}
-
-// a tuft's lean at its foot (room units): the axis and angle (false: none)
-bool grassLean(const float pos[3], Vec& axis, float& angle) {
-  const GrassMap& g = sGrassMap;
-  if (g.px.empty()) {
-    return false;
-  }
-  constexpr int n = GrassMap::kN;
-  const int x = int(std::floor(pos[0] * 2.0f - float(g.cx) + float(n / 2)));
-  const int z = int(std::floor(pos[2] * 2.0f - float(g.cz) + float(n / 2)));
-  if (x < 0 || z < 0 || x >= n || z >= n) {
-    return false;
-  }
-  const size_t slot = grassSlot(g.cx - n / 2 + x, g.cz - n / 2 + z);
-  const float* q = &g.px[slot * 4];
-  if (std::fabs(pos[1] - q[3]) > g.window) {
-    return false;
-  }
-  // (the fill since the texel was last touched: grassTexelNow without the write)
-  const float frg = std::pow(g.fillRg, float(g.clock - g.at[slot]));
-  const float vx = std::clamp(q[0] * frg * 0.5f, -0.5f, 0.5f), vz = std::clamp(q[1] * frg * 0.5f, -0.5f, 0.5f);
-  const float l = std::sqrt(vx * vx + vz * vz);
-  if (l < 1e-4f) {
-    return false;
-  }
-  angle = 1.0053f * l;
-  axis = Vec{vz / l, 0.0f, -vx / l}; // (up x the push: the tips go along the push)
-  return true;
-}
-
-void grassDraw(Mtx room, Mtx view) {
-  // (all grass hidden while Mario is inside a house: the house-door interior mode turns the grass's draw off and back
-  // on as he comes out)
-  if (sTufts.empty() || houseInside() != nullptr) {
-    return;
-  }
-  grassStep();
-  // one pose a model a frame (their idle sway together)
-  static std::vector<std::pair<Pose, std::vector<std::array<float, 12>>>> poses;
-  std::vector<Model*> models(sTuftModels.size());
-  poses.resize(sTuftModels.size());
-  // a placed blade's C1 sway: 4 sets 16 frames apart, each blade on set (phase % 4) and (its index & 3) frames
-  // behind it (bank (index & 3) | (phase % 4) x 4: 16 poses a model)
-  static std::vector<std::pair<Pose, std::vector<std::array<float, 12>>>> bankPoses;
-  bankPoses.resize(sTuftModels.size() * 16);
-  std::vector<uint8_t> bankUsed(sTuftModels.size() * 16, 0);
-  for (const Tuft& t : sTufts) {
-    if (t.bank >= 0) {
-      bankUsed[size_t(t.kind) * 16 + size_t(t.bank & 15)] = 1;
-    }
-  }
-  for (size_t k = 0; k < sTuftModels.size(); k++) {
-    models[k] = modelFor(sTuftModels[k].first, sTuftModels[k].second.c_str(), true);
-    if (models[k] != nullptr) {
-      float fr = 0;
-      const Anim* idle = idleAnim(*models[k], fr);
-      poseEval(*models[k], idle, fr, poses[k].first, poses[k].second);
-      for (int b = 0; b < 16; b++) {
-        if (bankUsed[k * 16 + size_t(b)] == 0) {
-          continue;
-        }
-        float bf = fr;
-        if (idle != nullptr) {
-          bf = std::fmod(fr - 16.0f * float(b >> 2) - float(b & 3) + 4.0f * idle->frames, idle->frames);
-        }
-        poseEval(*models[k], idle, bf, bankPoses[k * 16 + size_t(b)].first, bankPoses[k * 16 + size_t(b)].second);
-      }
-    }
-  }
-  DrawOpts o;
-  o.lit = !envOn("TTYD_REMAKE_UNLIT");
-  o.cull = true;
-  o.object = true;
-  o.noCast = true;
-  o.post = sRoomTint;
-  for (const Tuft& t : sTufts) {
-    Model* m = models[size_t(t.kind)];
-    if (m == nullptr) {
-      continue;
-    }
-    const float s3[3] = {t.scale, t.scale, t.scale}, r3[3] = {0, t.yaw, 0};
-    Mtx local, place;
-    eulerMtx(s3, r3, t.pos, local);
-    if (t.hasRot) {
-      // (a placed blade: its record's 3x3 (the identity, or a half turn about y: usu_00's R180 ferns), the scale,
-      // its position)
-      for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
-          local[i][j] = t.rot[i * 3 + j] * t.scale;
-        }
-        local[i][3] = t.pos[i];
-      }
-    }
-    Vec axis;
-    float angle = 0.0f;
-    if (grassLean(t.pos, axis, angle) && t.bend > 0.0f) {
-      // (leaned about its foot: the angle x the bend strength; the bent and unbent positions mixed by the weight)
-      Mtx lean, leaned;
-      PSMTXRotAxisRad(lean, &axis, angle * t.bend);
-      for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
-          lean[i][j] = t.bendW * lean[i][j] + (1.0f - t.bendW) * (i == j ? 1.0f : 0.0f);
-        }
-      }
-      for (int i = 0; i < 3; i++) {
-        lean[i][3] = t.pos[i] - (lean[i][0] * t.pos[0] + lean[i][1] * t.pos[1] + lean[i][2] * t.pos[2]);
-      }
-      PSMTXConcat(lean, local, leaned);
-      PSMTXCopy(leaned, local);
-    }
-    PSMTXConcat(room, local, place);
-    const auto& ps = t.bank >= 0 ? bankPoses[size_t(t.kind) * 16 + size_t(t.bank & 15)] : poses[size_t(t.kind)];
-    drawModel(*m, ps.first, ps.second, place, o, view);
-  }
-}
-
-float roomScale() {
-  // (a battle stage's: the theatre's units, the world / 10 (stageDraw); the room pass's distances there are the
-  // stage's, and the field room may be gone: none to read)
-  if (sInBattleStage && sStageAxes) {
-    return 10.0f;
-  }
-  if (sRoom == nullptr) {
-    return 1.0f;
-  }
-  float s = sRoom->scale;
-  if (const char* e = envGet("TTYD_REMAKE_MAP_FIT"); e != nullptr) {
-    std::sscanf(e, "%f", &s);
-  }
-  return s;
-}
-
-// the remake's own distances to the view's (GameCube) units. The set's fog and depth of field keys are remake world
-// units measured straight from the eye, unscaled: the units the room's model and its road camera's distance are in
-// (jon_06: camera 55, fog 45..75). The room and the road camera's eye are both placed at the room's scale, so the
-// pixel's distance from the eye in the view is the remake's distance x that scale, and the keys take it once to
-// compare alike. $TTYD_REMAKE_FOGSCALE=0 (the fog) / $TTYD_REMAKE_DOFSCALE=0 (the depth of field): the keys taken
-// straight as view units (a test of the units: the room then lies far past them)
-float fogScale() {
-  static const bool off = envOff("TTYD_REMAKE_FOGSCALE");
-  return off ? 1.0f : roomScale();
-}
-
-// the remake set's fog (FogOn), laid over the fog the caller set (remake_3d_pc.c remakeGcFog): its start and end in
-// the remake's units, times the room's scale; the camera's near and far from the projection. The room and every
-// remake model drawn over it take it alike (lighting #9: the models drew with whatever fog the last GameCube draw had
-// left set, since the GameCube sets it per model in the draw the remake replaces). An added fog (/expfog/blend 0:
-// gor_10/12, dou_05/10, gon_10, muj_04) can't be GX's (a blend toward its colour: gor_12's (.02 0 .008) blacked
-// the town and the sky), so it is left as a room with no fog here. $TTYD_REMAKE_FOGREAL=0:
-// every fog laid over, as before
-bool fogReal() {
-  static const bool on = !envOff("TTYD_REMAKE_FOGREAL");
-  return on;
-}
-// The remake measures its fog from its own eye. Where the frame is narrower than 16:9 the remake road's eye is moved
-// back to show the remake's width (remake_cam_follow_pc.c): the fog is measured from the remake's eye still,
-// or the room sinks into it by the move (jon_06's black fog, 45..75 remake units, took the whole of Bonetail's floor
-// at 4:3). In the view (GameCube units): the remake's eye, or 0 (the view's own). $TTYD_REMAKE_FOGEYE=0: from the
-// view's eye, as before
-bool fogEyeView(const float* view, float out[3]) {
-  out[0] = out[1] = out[2] = 0.0f;
-  static const bool off = envOff("TTYD_REMAKE_FOGEYE");
-  float e[3];
-  if (off || view == nullptr || !portRemakeRoadFogEye(e)) {
-    return false;
-  }
-  Mtx v;
-  std::memcpy(v, view, sizeof(Mtx));
-  Vec w = {e[0], e[1], e[2]}, ve;
-  PSMTXMultVec(v, &w, &ve);
-  out[0] = ve.x, out[1] = ve.y, out[2] = ve.z;
-  return true;
-}
-float sFogEyeAhead = 0.0f; // GX's fog: how far the remake's eye stands ahead of the view's (GameCube units), or 0
-bool passFog(); // (with the light pass, below: the pass draws the fog this frame)
-void lookFog() {
-  if (passFog() || !sLook.fog || sRoom == nullptr || envOn("TTYD_REMAKE_NOFOG") || (!sLook.fogLaid && fogReal())) {
-    return;
-  }
-  float pr[7] = {};
-  GXGetProjectionv(pr);
-  const float a = pr[5], b = pr[6]; // -n/(f-n), -fn/(f-n)
-  if (pr[0] == 0.0f && a != 0.0f && a != -1.0f) {
-    const float far = b / a, near = a * far / (a - 1.0f);
-    const float k = fogScale();
-    auto ch = [](float x) { return uint8_t(std::clamp(int(x * 255.0f + 0.5f), 0, 255)); };
-    // (GX's fog runs on the view's depth: the remake's eye's lead along the view added to both ends)
-    GXSetFog(GX_FOG_PERSP_LIN, sLook.fogNear * k + sFogEyeAhead, sLook.fogFar * k + sFogEyeAhead, near, far,
-             GXColor{ch(sLook.fogRgb[0]), ch(sLook.fogRgb[1]), ch(sLook.fogRgb[2]), 0xFF});
-  }
-}
-
-bool partNoBlend(const char* part); // (below: a GameCube part the map's blend leaves alone, a house's inside)
-
-void swapsDraw(Mtx view) {
-  for (const Placed& pl : sPlaced) {
-    if (pl.frame + 1 < drawFrame()) {
-      continue; // not drawn by the game lately (hidden by a script)
-    }
-    const Swap& sw = *pl.swap;
-    // a row with no sets of its own takes the shared ones every placed object takes (the area's "Cmn_<area>_*",
-    // the gobj set, common/default's edge texture and Cmn_R*G*_DM): with none, a shape whose texture lives there
-    // was skipped (hei_00's sun and moon stone faces; aji's curtain partition), and every swap row (88) had none. Keyed by area ("path@area"), as the sets differ.
-    // $TTYD_REMAKE_SWAPSETS=0: no sets, as before
-    static const bool setsOff = envOff("TTYD_REMAKE_SWAPSETS");
-    Model* m = nullptr;
-    if ((sw.tex == nullptr || sw.tex[0] == '\0') && !setsOff) {
-      const std::string area = sRoomName.substr(0, sRoomName.find('_'));
-      const std::string sets =
-          "graphics/textures/common/" + area + ";graphics/textures/gobj;graphics/textures/common/default";
-      m = modelFor(std::string(sw.model) + "@" + area, sets.c_str(), true);
-    } else {
-      m = modelFor(sw.model, sw.tex, true);
-    }
-    if (m == nullptr) {
-      continue;
-    }
-    static Pose pose;
-    static std::vector<std::array<float, 12>> world;
-    float fr = 0;
-    const Anim* idle = idleAnim(*m, fr);
-    const Anim* rest[2] = {nullptr, nullptr};
-    const int nRest = restOverlays(*m, idle, sw.part != nullptr ? sw.part : "", std::string(), rest);
-    poseEval(*m, idle, fr, pose, world, rest, nRest);
-    Mtx place, t;
-    std::memcpy(place, pl.at.data(), sizeof(Mtx));
-    PSMTXRotRad(t, 'y', sw.rotY * 3.14159265f / 180.0f);
-    PSMTXConcat(place, t, place);
-    const float k = roomScale() * (sw.scale > 0.0f ? sw.scale : 0.1f); // (Swap::scale: the map's 10x is in place)
-    PSMTXScale(t, k, k, k);
-    PSMTXConcat(place, t, place);
-    DrawOpts o;
-    o.lit = !envOn("TTYD_REMAKE_UNLIT"); // (unlit too, for the diagnosis rows: placed objects were always lit)
-    o.cull = true;
-    o.object = true;
-    o.post = sRoomTint; // (the room's scripted darkness over its placed objects too, as over the room)
-    if (partNoBlend(sw.part)) {
-      o.post = GXColor{0xFF, 0xFF, 0xFF, sRoomTint.a}; // (a house's inside part: the town's blend leaves it lit)
-    }
-    if (taudit::on() && sw.part != nullptr) {
-      taudit::drawNow.insert(std::string("swap:") + sw.part);
-    }
-    drawModel(*m, pose, world, place, o, view);
-  }
-}
-
-void decoDraw(Mtx view) {
-  static const bool off = [] {
-    const char* e = envGet("TTYD_REMAKE_FLOWERS");
-    return e != nullptr && e[0] == '0';
-  }();
-  if (off || sDecos.empty()) {
-    return;
-  }
-  for (const auto& [part, d] : sDecos) {
-    if (d.frame + 1 < drawFrame()) {
-      continue; // (not drawn by the game lately)
-    }
-    const uint32_t h = rset::crc(part.c_str());
-    // its colour: the GameCube flower's (its row read from the disc: flowersOf)
-    const uint8_t rgb[3] = {d.colour->r, d.colour->g, d.colour->b};
-    const char* base = d.kind->models[(h >> 4) % 4];
-    char path[160];
-    std::snprintf(path, sizeof(path), "%s#%02X%02X%02XF", base, rgb[0], rgb[1], rgb[2]);
-    const std::string area = sRoomName.substr(0, sRoomName.find('_'));
-    const std::string tex = std::string(base) + ";graphics/textures/common/" + area + ";graphics/textures/common/default";
-    Model* m = modelFor(path, tex.c_str(), true);
-    if (m == nullptr) {
-      continue;
-    }
-    static Pose pose;
-    static std::vector<std::array<float, 12>> world;
-    float fr = 0;
-    const Anim* idle = idleAnim(*m, fr);
-    poseEval(*m, idle, fr, pose, world);
-    // the tuft's foot: its bounds' bottom middle
-    const Vec mc = {(m->bbMin[0] + m->bbMax[0]) * 0.5f, m->bbMin[1], (m->bbMin[2] + m->bbMax[2]) * 0.5f};
-    Mtx place, t;
-    PSMTXTrans(place, d.pos[0], d.pos[1], d.pos[2]);
-    PSMTXRotRad(t, 'y', float(h >> 8 & 0xFFFF) / 65535.0f * 6.2831853f);
-    PSMTXConcat(place, t, place);
-    const float k = roomScale() * d.kind->scale;
-    PSMTXScale(t, k, k, k);
-    PSMTXConcat(place, t, place);
-    PSMTXTrans(t, -mc.x, -mc.y, -mc.z);
-    PSMTXConcat(place, t, place);
-    DrawOpts o;
-    o.lit = !envOn("TTYD_REMAKE_UNLIT");
-    o.cull = true;
-    o.object = true;
-    o.post = sRoomTint;
-    drawModel(*m, pose, world, place, o, view);
-  }
-}
+#include "remake_3d_grass.inc" // the rooms' grass tufts: placed, bent, drawn
 
 // $TTYD_REMAKE_LATEFADE=0: the see-through door leaves draw inside the room's own pass (before the characters, who
 // then drew over them at full strength: r60_seedoor jin_04), not in the late translucent pass
@@ -18399,8 +15722,8 @@ void roomDraw(Mtx view) {
     // it 1.9-2.3 s (gor_01, gor_03, every visit)
     autofit::tick();
   }
-  // (the lamp scene from when it was loaded, at the remake's 30 frames a second: one-shots play on entering)
-  rlamp::place(place, roomScale(), float(sStatFrame - sLightFrame0) * 0.5f, place0);
+  // (the lamp scene from when it was loaded, at the clips' rate, clipFrames: one-shots play on entering)
+  rlamp::place(place, roomScale(), clipFrames(float(sStatFrame - sLightFrame0)), place0);
   const bool fades = !sBoneFade.empty();
   if (fades) {
     o.fade = &sBoneFade;
@@ -18614,7 +15937,7 @@ int segmentHit(const float* p, const float* q, float* tHit, const char** mat) {
 }
 
 // ------------------------------------------------------------------- the room's light state (game state) ---
-// The remake keeps other lights for some rooms: a set in render_params, probes (map/field/<room>_<state>.probe.*)
+// The remake keeps other lights for some rooms: a set in #hca8492089021e80c, probes (map/field/<room>_<state>.probe.*)
 // and a lamp scene "..._<state>". Which one the game is in, from the GameCube's scripts (guesses, recorded):
 // - rsh_* (Excess Express): the GameCube map's variant: _a day ("noon"; "moamoa" while the Smorgs are on the train,
 //   STORY_STG6_47_00..STG6_48, rsh_05_a/rsh_06_a), _b evening (the story's steps 289-294 play on rsh_04_b and
@@ -18651,7 +15974,7 @@ unsigned sSigSince = 0;
 int sSigLines = 0;
 std::vector<unsigned> sStateFlips;
 
-// rooms with house interiors: the remake's probe sets "<room>_<house>" (render_params' names, light3/names.txt)
+// rooms with house interiors: the remake's probe sets "<room>_<house>" (#hca8492089021e80c' names, light3/names.txt)
 const char* const kHouseStates[][2] = {
     {"aaa_00", "#hd03f56ed3ff77969"},
     {"bom_01", "#hd2097f950b133d8e"},
@@ -18745,6 +16068,7 @@ unsigned sWatchSeen = 0;
 
 void housesLoad(const std::string& room) {
   sHouses.clear();
+  subp::housesReset();
   sHouseLast = 0;
   {
     for (const std::string& s : houseStates(room)) {
@@ -18898,6 +16222,144 @@ const char* houseNear() {
   return best;
 }
 
+// the switch scripts' own lists of rooms and the clip of the switch's light file each takes there, read once from the
+// player's files with the first remake room (switchClipsRead); a room on none takes its own clip, else the default
+std::map<std::string, std::string> sSwitchClips[2]; // (the red and blue ones', the floating blocks')
+// and the switches a room's script gives a clip by their name, which wins over the lists; read with the room's first
+// switch in view, asked again until its script can be read
+std::string sOwnClipRoom;
+std::vector<PortObjectClip> sOwnClips;
+const PortObjectClip* ownClip(const std::string& room, const Mtx place) {
+  if (sOwnClipRoom != room) {
+    PortObjectClip got[32];
+    const int n = portRemakeObjectClips(room.c_str(), got, 32);
+    if (n < 0) {
+      return nullptr;
+    }
+    sOwnClipRoom = room;
+    sOwnClips.assign(got, got + n);
+  }
+  for (const PortObjectClip& c : sOwnClips) {
+    float at[3];
+    if (portRemakeObjectAt(c.object, at) && std::fabs(at[0] - place[0][3]) < 10.0f && std::fabs(at[2] - place[2][3]) < 10.0f &&
+        std::fabs(at[1] - place[1][3]) < 40.0f) {
+      static std::string said;
+      if (const std::string now = room + "/" + c.object + "/" + c.clip; said != now) {
+        said = now;
+        RLOG("switch lamps %s: %s plays the clip its room's script gives it, %s", room.c_str(), c.object, RK(std::string(c.clip)));
+      }
+      return &c;
+    }
+  }
+  return nullptr;
+}
+void switchClipsRead() {
+  sOwnClipRoom.clear();
+  static std::string from;
+  if (root().empty() || from == root() || envOff("TTYD_REMAKE_SWITCHLAMPS")) {
+    return;
+  }
+  from = root();
+  static const char* const kFiles[3] = {"script/wld/fld/mobj/#h436281feb8b91c26.bin", "script/wld/fld/mobj/#he92ca8ef36fc0a35.bin",
+                                        "script/wld/fld/mobj/#h5533431437595e34.bin"};
+  sSwitchClips[0].clear();
+  sSwitchClips[1].clear();
+  rtRemakeSetRoot(from.c_str());
+  for (int k = 0; k < 3; k++) {
+    static RtScriptStart got[256];
+    const int n = rtScriptGlobalStart(rtNameOf(kFiles[k]), "#h465d31ffadef477d", 0, 0.0, 0.0, got, 256);
+    for (int i = 0; i + 1 < n; i += 2) {
+      if (got[i].isText && got[i + 1].isText) {
+        sSwitchClips[k == 2 ? 1 : 0].emplace(got[i].text, got[i + 1].text);
+      }
+    }
+  }
+  rtRemakeSetRoot(nullptr);
+  RLOG("switch lamps: %zu and %zu rooms with a clip of their own in the scripts", sSwitchClips[0].size(),
+       sSwitchClips[1].size());
+}
+
+// the lamps of a switch the game's scripts place (red, blue, floating-block, timer and flow-block switches), drawn as an
+// object of the GameCube's: called behind its model's draw. A red or blue one lights the clip the room's script gives it by name, else the one its script lists for the
+// room, else the room's own clip of its light file, else the file's Default, and goes out as it is pressed; the others play the clip their model plays.
+// Its lamps: a few more in the list per switch in view, as every object's. $TTYD_REMAKE_SWITCHLAMPS=0: none, as before
+void switchLamps(const char* model, const Model& m, const Pose& pose, const std::vector<std::array<float, 12>>& world,
+                 const Mtx place) {
+  static const bool off = envOff("TTYD_REMAKE_SWITCHLAMPS");
+  if (off || sInBattleStage || sRoom == nullptr || !sRoomModel || !mapsOn() || model == nullptr) {
+    return;
+  }
+  const char* const slash = std::strrchr(model, '/');
+  const char* const name = slash != nullptr ? slash + 1 : model;
+  const bool press = std::strcmp(name, "#h848961c964f6c8de") == 0;
+  const bool lift = std::strcmp(name, "#hca46778eaa50efd4") == 0;
+  if (!press && !lift && std::strcmp(name, "#hcba6870eb421141f") != 0 && std::strcmp(name, "#he96561e90682a7d7") != 0) {
+    return;
+  }
+  const std::string anim = pose.anim != nullptr ? pose.anim->name : std::string();
+  rlamp::ObjectPlay play;
+  play.door = false;
+  if (press || lift) {
+    const bool rests = anim.empty() || anim == "C1" || anim == "C3"; // (up: remake_3d_objs.inc's rests)
+    const auto& list = sSwitchClips[lift ? 1 : 0];
+    const auto it = list.find(sRoom->remake);
+    const PortObjectClip* const own = ownClip(sRoom->remake, place);
+    play.clip = press && !rests ? std::string("None") : own != nullptr ? std::string(own->clip)
+                : it != list.end() ? it->second : std::string(sRoom->remake) + "_C1";
+    play.other = "Default";
+  } else {
+    play.clip = anim;
+  }
+  play.serial = uint32_t(std::hash<std::string>{}(play.clip)) | 1u;
+  // (known by where it stands: the game gives its draw no name)
+  char record[96];
+  std::snprintf(record, sizeof(record), "%s@%d_%d_%d", name, int(std::lround(place[0][3] * 0.1f)),
+                int(std::lround(place[1][3] * 0.02f)), int(std::lround(place[2][3] * 0.1f)));
+  rlamp::objectLamps(
+      record, (fs::path(root()) / rtNameOf(model)).string(),
+      [&](const std::string& bone) {
+        for (size_t i = 0; i < m.bones.size() && i < world.size(); i++) {
+          if (m.bones[i].name == bone) {
+            return int(i);
+          }
+        }
+        return -1;
+      },
+      [&](int i, float out[12]) {
+        if (i < 0 || size_t(i) >= world.size() || (size_t(i) < pose.vis.size() && !pose.vis[size_t(i)])) {
+          return false;
+        }
+        Mtx bw, w;
+        std::memcpy(bw, world[size_t(i)].data(), sizeof(bw));
+        PSMTXConcat(place, bw, w);
+        std::memcpy(out, w, sizeof(w));
+        return true;
+      },
+      false, &play);
+}
+
+// the slot of the loaded set for a house of the room ("" none): the one whose place is "<room>_<house>"; of several, the
+// place's state picks which in their order: the room's own script gives it (portRemakeSubPlaceState), else the first
+std::string housePlace(const std::string& room, const std::string& house) {
+  const std::string place = room + "_" + house;
+  const int state = portRemakeSubPlaceState(room.c_str(), place.c_str());
+  sPlaceUnread = state < 0;
+  if (state >= 0) {
+    rprm::setPlaceState(place, state); // (not readable yet: as it was, the first)
+  }
+  return rprm::placeCategory(place);
+}
+
+// house `s`'s light is a slot of the room's own loaded set (none of its own): Mario walking in or out moves the light
+// to it and back (sublight.inc houseTick), and nothing is loaded again
+bool houseBySlot(const std::string& room, const std::string& s) {
+  if (s.empty() || !rprm::blendNew() || !rprm::room().ok || rprm::room().name != sLightSet ||
+      std::none_of(sHouses.begin(), sHouses.end(), [&](const HouseBox& h) { return h.state == s; })) {
+    return false;
+  }
+  return !rset::has(root(), room + "_" + s) && !housePlace(room, s).empty();
+}
+
 // the lamps' scene a room's script switches to as it loads, by its exact name ("" the light state's, else the file's
 // first): las_29's black-candle state (STG8_16 and the end) plays its C2, the candles' white dark-flame lamps.
 // REMAKE_GAP(3.9): the candle puzzle's own Normal / Dark switches and their transition scenes follow its script's
@@ -18950,13 +16412,13 @@ std::string lightState(const Room& r, int story, int sig) {
     return portRemake3dFlag(kGswfBonetailBeaten) != 0 ? "after" : "";
   }
   if (room.rfind("aji_", 0) == 0) {
-    // (the fortress's load_draw_pram: the red set from The Last Mail through the end of the last battle, plain
+    // (the fortress's #hfa658ad3488aef89: the red set from The Last Mail through the end of the last battle, plain
     // before and after; $TTYD_REMAKE_AJIRED=0: The Last Mail alone, as before)
     static const bool redOne = envOff("TTYD_REMAKE_AJIRED");
     if (redOne ? story == kStoryTheLastMail : story >= kStoryTheLastMail && story <= kStoryAfterTheBattle) {
       return "red";
     }
-    // (aji_17 the step before The Last Mail, 375, loads its dark set and C1: load_draw_pram)
+    // (aji_17 the step before The Last Mail, 375, loads its dark set and C1: #hfa658ad3488aef89)
     if (room == "aji_17" && (tint == 2 || (!redOne && story == kStoryTheLastMail - 1))) {
       return "dark";
     }
@@ -18996,10 +16458,49 @@ void lampsAttach() {
         }
         std::memcpy(out, sRoomWorld[size_t(i)].data(), sizeof(float) * 12);
         return true;
+      },
+      [](int i) {
+        // (hidden by the room's clip or script: its own bit, whatever the bones above say)
+        return i < 0 || size_t(i) >= sRoomPose.vis.size() || sRoomPose.vis[size_t(i)] || noUnfoldInside() ||
+               (size_t(i) < sHidOurs.size() && sHidOurs[size_t(i)]);
       });
   rlamp::bindHosts(sHosts);
 }
 
+// the box round the room's whole collision mesh (the remake room's units), for the sets whose sun shadow is fitted to
+// the map (row 80). Read once a room, at its load, only where a set asks; the same while the room is up
+bool sMapBoxOk = false;
+float sMapBoxLo[3] = {}, sMapBoxHi[3] = {};
+std::string sMapBoxRoom;
+bool mapBoxAsked(const rprm::Room& r) { return r.dsMapBox || (r.dsFlags[0] != 0.0f && int(r.dsFlags[3]) == 12); }
+void mapBoxRead(const std::string& room) {
+  static const bool off = envOff("TTYD_REMAKE_MAPBOX"); // ($TTYD_REMAKE_MAPBOX=0: the casters' box, as before)
+  if (sMapBoxRoom != room) {
+    sMapBoxRoom.clear();
+    sMapBoxOk = false;
+  }
+  if (off || !sMapBoxRoom.empty() || sInBattleStage || !rprm::room().ok || !mapBoxAsked(rprm::room())) {
+    return;
+  }
+  sMapBoxRoom = room;
+  const char* gc = nullptr;
+  float fit[5];
+  unsigned char* data = nullptr;
+  size_t size = 0;
+  if (portRemake3dRoomCollision(&gc, fit, &data, &size) != 0) {
+    sMapBoxOk = remakeCsbBox(data, size, sMapBoxLo, sMapBoxHi) != 0;
+  }
+  std::free(data);
+  if (sMapBoxOk) {
+    RLOG("sun shadow %s: the map's box %.1f %.1f %.1f to %.1f %.1f %.1f", room.c_str(), sMapBoxLo[0], sMapBoxLo[1],
+         sMapBoxLo[2], sMapBoxHi[0], sMapBoxHi[1], sMapBoxHi[2]);
+  } else {
+    RLOG("sun shadow %s: no collision mesh to fit it to, the casters' box", room.c_str());
+  }
+}
+
+bool placeProbes(); // (a slot's place: its probe set, below)
+void probesHook();
 // the room's set, probes and lamps for its light state; force: the room's model was just loaded. Cheap when nothing
 // changed (it runs every room draw: the alarm starts while Mario stands in aji_18).
 void roomLight(bool force) {
@@ -19008,6 +16509,9 @@ void roomLight(bool force) {
     return;
   }
   const int story = swStoryPeek();
+  finaleEnter(sRoom->remake);
+  const bool finaleMoved = sFinale.moved;
+  sFinale.moved = false;
   if (force || sLightRoom != sRoom) {
     housesLoad(sRoom->remake);
     sWatchPart = std::strcmp(sRoom->remake, "aji_04") == 0 ? "S_kuizu" : "";
@@ -19015,7 +16519,7 @@ void roomLight(bool force) {
   }
   const bool watched = !sWatchPart.empty() && sWatchSeen != 0 && sWatchSeen + 30 >= sStatFrame;
   const int sig = tintKind() * 1000 + houseAt() * 10 + (watched ? 1 : 0);
-  if (!force && sLightRoom == sRoom && sLightStory == story && sLightSig == sig) {
+  if (!force && !finaleMoved && sLightRoom == sRoom && sLightStory == story && sLightSig == sig) {
     sSigPending = sig;
     return;
   }
@@ -19026,7 +16530,7 @@ void roomLight(bool force) {
     const char* e = envGet("TTYD_REMAKE_STATEHOLD");
     return e == nullptr || e[0] != '0';
   }();
-  if (!force && sLightRoom == sRoom && sLightStory == story) {
+  if (!force && !finaleMoved && sLightRoom == sRoom && sLightStory == story) {
     if (sig != sSigPending) {
       sSigPending = sig;
       sSigSince = sStatFrame;
@@ -19063,9 +16567,16 @@ void roomLight(bool force) {
     std::error_code ec;
     return rset::has(root(), n) || rtex::exists((fs::path(root()) / "map" / "field" / (n + ".probe.header.zst")).string());
   };
+  // (the finale's scenes: their own set, whatever the story and the houses say)
+  if (const std::string fin = finaleState(has); !fin.empty()) {
+    st = fin;
+    sFinale.on = true;
+  } else {
+    sFinale.on = false;
+  }
   // the engine cab rsh_07 has no evening set (its noon and night only), so rsh_07_b's car drew at noon light under
   // the evening's windows and sky: it takes its one neighbour's (rsh_04, the front car it opens into): that car's
-  // evening set where render_params has one, and its own noon probes tinted as that car's evening probes are to its
+  // evening set where #hca8492089021e80c has one, and its own noon probes tinted as that car's evening probes are to its
   // noon ones.
   // $TTYD_REMAKE_NEARSET=0: noon, as before
   static const char* const kNearSet[][2] = {{"rsh_07", "rsh_04"}};
@@ -19083,7 +16594,7 @@ void roomLight(bool force) {
   if (!st.empty() && !has(st) && near.empty()) {
     st = room.rfind("rsh_", 0) == 0 && has("noon") ? "noon" : "";
   }
-  if (!force && st == sLightState) {
+  if (!force && st == sLightState && !(finaleMoved && sFinale.on)) {
     return;
   }
   // the gate: more than 2 state changes in 10 s without the room changing ("light <room>: state flicker")
@@ -19099,11 +16610,23 @@ void roomLight(bool force) {
   } else {
     sStateFlips.clear();
   }
+  if (!force && sameRoom && (st.empty() || houseBySlot(room, st)) &&
+      (sLightState.empty() || houseBySlot(room, sLightState))) {
+    RLOG("light %s: state %s, by the set's own slots: nothing loaded", room.c_str(), st.empty() ? "-" : st.c_str());
+    sLightState = st;
+    return;
+  }
   sLightState = st;
   sLightFrame0 = sStatFrame;
   const auto lightT0 = std::chrono::steady_clock::now(); // (the state's load time, logged below)
   const unsigned reads0 = sGiReads + rlamp::fileReads();
   const std::string named = st.empty() ? room : room + "_" + st;
+  // (loaded inside a house whose light is a slot: the room's probes first, as the ones to come back to, then the
+  // house's by its slot below)
+  const bool slotHouse = rprm::blendNew() && !st.empty() && !rset::has(root(), named) &&
+                         std::any_of(sHouses.begin(), sHouses.end(), [&](const HouseBox& h) { return h.state == st; });
+  const std::string probesOf = slotHouse ? room : named;
+  probesHook();
   if (!near.empty()) {
     // (the neighbour's evening over noon, per channel, from the probes' means: rsh_04's warm, dimmer evening)
     giLoad(near + rtNameOf("#h9cb7a873b4467a68"));
@@ -19127,7 +16650,7 @@ void roomLight(bool force) {
     RLOG("light %s: no %s set; %s_%s's, its own noon probes x %.2f %.2f %.2f", room.c_str(), st.c_str(),
          near.c_str(), st.c_str(), f[0], f[1], f[2]);
   } else {
-    giLoad(named);
+    giLoad(probesOf);
   }
   if (sGi.rgb.empty() && named != room) {
     giLoad(room);
@@ -19187,7 +16710,7 @@ void roomLight(bool force) {
       rlamp::prefetch(root(), room, std::string(), lampScene(room)); // (and the room's own, for coming out)
     }
     if (!houseAhead) {
-      giLoad(named); // (the kept copy: back to this state's)
+      giLoad(probesOf); // (the kept copy: back to this state's)
       if (sGi.rgb.empty() && named != room) {
         giLoad(room);
       }
@@ -19197,11 +16720,39 @@ void roomLight(bool force) {
          room.c_str(), n, since(p0), giMs, lampMs, lookMs, cubeMs,
          houseAhead ? "; probes and cubes read on the worker" : "");
   }
+  // (a second set the finale's scene takes later, at a camera cut: read with the room as a house's is)
+  if (sFinale.on && sFinale.voices && sFinale.room->late && !sFinale.second && has(finaleSet(true)) && housePrefetch) {
+    const std::string late = finaleSet(true);
+    rlamp::prefetch(root(), room, late, lampScene(room));
+    lookLoad(room + "_" + late, sRoom->rotY, room, late);
+    for (int slot = 0; slot < 3 && rprm::room().ok; slot++) {
+      const rprm::Block& b = rprm::live();
+      rset::cubeLevelsAhead(root(), rprm::room().name, rset::iblName(b.iblSpec, b.iblDiff, b.iblMetal, slot));
+    }
+  }
+  // (and the cubes of the slots the room's events may move its light to: a change then reads no file on screen)
+  if (force && rprm::blendNew()) {
+    const std::string set = rset::has(root(), named) ? named : room;
+    if (rset::read(root(), set)) {
+      const int n = rset::slotsAhead(root());
+      RLOG("light %s: %d slot(s)' cubes read ahead", room.c_str(), n);
+    }
+  }
   const auto lightT1 = std::chrono::steady_clock::now();
   sLightSet = !near.empty() && rset::has(root(), near + "_" + st) ? near + "_" + st
               : !st.empty() && rset::has(root(), named)           ? named
                                                                          : room;
   lookLoad(sLightSet, sRoom->rotY, room, st);
+  mapBoxRead(room);
+  if (slotHouse) {
+    if (rprm::live().place != named) {
+      giLoad(named); // (no slot of the set has it as its place)
+    } else {
+      placeProbes();
+    }
+    rset::adoptNow(root());
+    lookLight(sRoom->rotY);
+  }
   const auto lightT2 = std::chrono::steady_clock::now();
   roomLightFit(sRoom->rotY);
   const auto lightT3 = std::chrono::steady_clock::now();
@@ -19216,7 +16767,7 @@ void roomLight(bool force) {
        msOf(lightT1, lightT2), msOf(lightT2, lightT3), msOf(lightT3, lightT4));
 }
 
-// a battle's light: the stage's own set in its theatre, bti_0N_<remake stage> (render_params names all 276 that
+// a battle's light: the stage's own set in its theatre, bti_0N_<remake stage> (#hca8492089021e80c names all 276 that
 // way, e.g. bti_01_hei_stg2_1; N by Mario's rank), else the theatre's bti_0N; no lamps; after it, the room's set
 // and lamps again. rArea/rStage: the remake's stage ("hei", "stg<n>_<n>") once remake_3d_stages.inc has matched it
 // the battle stage ("<area>_stg<n>") whose init event's light switches remake_3d_api/sublight.inc plays, from the frame
@@ -19247,11 +16798,11 @@ void stageLook(bool battle, int rank, const char* rArea = nullptr, const char* r
     std::string stageId = std::string(rArea != nullptr ? rArea : "") + "_" + (rStage != nullptr ? rStage : "");
     static const bool stageIdOff = envOff("TTYD_REMAKE_STAGEID");
     static const char* const kStageIdReuse[][2] = {
-        {"las_stg6_2", "las_stg6"}, {"tou_stg0_3", "tou_stg0_1"},
+        {"las_stg6_2", "#hf4474141cc1ff31a"}, {"tou_stg0_3", "tou_stg0_1"},
         {"tik_stg1_E", "tik_stg1"}, {"tik_stg1_EP", "tik_stg1"}};
     for (const auto& r : kStageIdReuse) {
       if (!stageIdOff && stageId == r[0]) {
-        stageId = r[1];
+        stageId = rtNameOf(r[1]);
       }
     }
     char name[64];
@@ -19337,6 +16888,14 @@ bool statesStart() {
   }
   return statesStarted;
 }
+} // namespace
+
+// remake_first.cpp: the room scripts' thread started before the game (the first start's read then done behind its
+// stage, not at the first room). 1 once started
+extern "C" int portRemake3dStatesStart(void) { return statesStart() ? 1 : 0; }
+
+namespace {
+
 // a remake room loads: when the tables are still being made (the first boot; Continue or a warp straight in), wait
 // for them, up to 10 s, so the first room's states are the remake's and not the old path's
 void statesWaitForRoom() {
@@ -19531,6 +17090,21 @@ void lightMark(const Material& mt, const DrawOpts& o, float emission, bool custo
   // (the per-mesh bloom mask: $TTYD_REMAKE_CUSTOMBLOOM=0 leaves the shapes out of it)
   static const bool customOff = envOff("TTYD_REMAKE_CUSTOMBLOOM");
   int code = 0;
+  // a character drawn for a menu (portRemake3dCharMenu) outside the scene's cameras (dispdrv.c: 4 to 7) is no part of
+  // the picture the light pass reads, and the Tattle card copies its alpha: the paper mark (40) left nearly every
+  // enemy a faint shadow there and the gloss mark (8) none at all. Opaque shapes are whole (their texture's alpha can
+  // be something else); paper keeps its own soft edges. $TTYD_REMAKE_MENUMARK=1: marked, as before
+  static const bool menuMark = envOn("TTYD_REMAKE_MENUMARK");
+  if (!menuMark && sCharMenu && (camGetCurNo() < 4 || camGetCurNo() > 7)) {
+    if (!o.capture && !o.paper && mt.blend == kOpaque) {
+      GXSetAlphaUpdate(GX_TRUE);
+      GXSetDstAlpha(GX_ENABLE, 0xFF);
+      sMarking = true;
+    } else {
+      lightMarkEnd();
+    }
+    return;
+  }
   // the tracing-paper leaves (blended over the scene): forward-lit by their own layer lights, so the pass leaves their
   // pixels as drawn (no realtime shadow, occlusion, bake boost or lamps: the surface under a leaf isn't its light).
   // $TTYD_REMAKE_LEAFMARK=0: unmarked, relit with the surface under them as before
@@ -19542,8 +17116,8 @@ void lightMark(const Material& mt, const DrawOpts& o, float emission, bool custo
     if (customBloom && !customOff && !o.paper) {
       // a shape in the room's per-mesh bloom mask (its bone carries the custom-bloom word): the HDR frame's bright
       // pass takes the custom threshold and power there. REMAKE_GAP(7.4): which shapes carry the word and where the
-      // flag is set from is not read; ours: every bone with it, tou_02's six light shapes (LightA1-4, LightUnder,
-      // ChandelierGrow) taken as masked
+      // flag is set from is not read; ours: every bone with it, tou_02's six light shapes (#h27801a79e11590e1-4, #hc0b9059d39ef3e7b,
+      // #h74127ea2887984e9) taken as masked
       code = portRoomLightCustomBloomAlpha();
     } else if (emission > 0.25f && !o.paper) {
       // glowing (its emission from the player's material files): the pass's glow gathers around it; its strength's
@@ -19581,9 +17155,12 @@ void lightMarkEnd() {
 }
 
 // $TTYD_RMLIGHT=0: the pass off (tests and A/B)
+bool sOwnView = false; // (portRemake3dOwnView)
 bool lightPassAllowed() {
   static const bool off = envOff("TTYD_RMLIGHT");
-  return !off;
+  // (a view of its own, Player 2's window, gets no light pass: drawn for the main view's G-buffer, its room, Mario and
+  // partner stood a second time in the main picture, seen from the other camera)
+  return !off && !sOwnView;
 }
 
 } // namespace
@@ -20258,25 +17835,12 @@ void peraShadowFill(PortRoomLight& in) {
   }
 }
 
-// the reversed paper normal offset (5.3): in the sets that turn it on, a paper character's pixel takes its sun shadow
-// with the normal offset x -0.5 (half as far, into the surface); every other pixel and set as before.
-// REMAKE_GAP(5.3): only the paper characters without self-light take it in the remake (ours: every paper pixel, the
-// light pass has one paper mark), and the set key is not read: the named sets are written in (7 more are unnamed).
-// $TTYD_REMAKE_PAPEROFFSET=0: never
-float paperOffsetOf() {
+// the reversed paper normal offset (5.3): in the sets that turn it on, a paper character without a light of his own
+// takes his sun shadow with the normal offset x -0.5 (ours: half as far, into the sheet); every other pixel and set
+// as before. $TTYD_REMAKE_PAPEROFFSET=0: never
+bool paperOffsetReversed() {
   static const bool off = envOff("TTYD_REMAKE_PAPEROFFSET");
-  if (off || !rprm::room().ok) {
-    return 0.0f;
-  }
-  static const char* const kSets[] = {"eki_05",           "bti_01_las_stg6",   "bti_03_las_stg6",
-                                      "bti_04_las_stg6",  "bti_01_las_stg2_2", "bti_02_las_stg2_2",
-                                      "bti_03_las_stg2_2", "bti_04_las_stg2_2"};
-  for (const char* n : kSets) {
-    if (rprm::room().name == n) {
-      return -0.5f;
-    }
-  }
-  return 0.0f;
+  return !off && rprm::room().ok && rprm::room().rsReversePaper;
 }
 
 // the paper characters' light (toward it, world): the set's paper light, turned about y to within its threshold
@@ -20295,11 +17859,21 @@ void paperLightOf(const float L[3], Mtx camView, float Lp[3]) {
     const float cam = std::atan2(camView[2][0], camView[2][2]);
     const float hl = std::sqrt(Lp[0] * Lp[0] + Lp[2] * Lp[2]);
     if (hl > 1e-4f) {
+      // (both ways levelled: the level angle between two lines, the light's and the
+      // view's, folded at 90 degrees, and the turn toward the nearer end of the view line, so a backlight stays one:
+      // 150 degrees off at a threshold of 70 is 30 off the line's far end and kept. Before: taken as directions and
+      // swung 80 degrees round to the front, the shadows thrown the wrong way. $TTYD_REMAKE_PERACLAMPDIR=1: so again)
+      static const bool asDirections = envOn("TTYD_REMAKE_PERACLAMPDIR");
       float az = std::atan2(Lp[0], Lp[2]);
+      float end = cam;
       float d = std::remainder(az - cam, 6.2831853f);
-      const float lim = std::clamp(sLook.paperLimit, 0.0f, 180.0f) * 3.14159265f / 180.0f;
+      const float lim = std::clamp(sLook.paperLimit, 0.0f, asDirections ? 180.0f : 90.0f) * 3.14159265f / 180.0f;
+      if (!asDirections && std::fabs(d) > 1.5707963f) {
+        end = cam + 3.14159265f;
+        d = std::remainder(az - end, 6.2831853f);
+      }
       d = std::clamp(d, -lim, lim);
-      az = cam + d;
+      az = end + d;
       Lp[0] = hl * std::sin(az);
       Lp[2] = hl * std::cos(az);
     }
@@ -20949,6 +18523,20 @@ void parityDump(const PortRoomLight& in, Mtx camView) {
   vec("paper2.dark_fade", r.ps2DarkFade, 2);
   flag("paper2.blur_fade_on", r.ps2BlurFadeOn);
   vec("paper2.blur_fade", r.ps2BlurFade, 2);
+  flag("paper.npc_cast", r.psNpcCast);
+  flag("paper.npc_fine", b.psNpcFine);
+  flag("paper.npc_rect", r.psNpcRect);
+  flag("paper.no_min_variance", r.psNoMinVar);
+  num("paper.map_min", r.psMapMin);
+  flag("paper2.own_dir", r.ps2OwnDir);
+  num("paper2.az", r.ps2Az);
+  num("paper2.alt", r.ps2Alt);
+  flag("paper2.offset_dir", r.ps2TowardEye);
+  num("paper2.threshold", r.ps2Limit);
+  flag("paper2.cut_y_on", r.ps2CutY);
+  num("paper2.cut_y", r.ps2CutAt);
+  flag("paper2.no_min_variance", r.ps2NoMinVar);
+  num("paper2.map_min", r.ps2MapMin);
   // the characters' light in force
   {
     const rprm::Chara c = rprm::charaNow();
@@ -21157,10 +18745,53 @@ void parityDump(const PortRoomLight& in, Mtx camView) {
   }
 }
 
+// a category's sub probe set: the probes named
+// "<loaded set><its name>" (loaded with the room's set for each category that names one) take over the probe lobes,
+// the grid, yoffsets, shadowLight and the baked sun's colour; a
+// category with none, or one whose set isn't there, goes back to the loaded set. Our probe sets are whole, so the
+// sub set is loaded in the loaded set's place and the loaded set again when it ends. (No shipped category names
+// one: this keeps every room as it was; it is here so a set that does is lit as the remake lights it.)
+// $TTYD_REMAKE_SUBPROBES=0: ignored, as before
+void subProbes(const rprm::Events& ev) {
+  static const bool off = envOff("TTYD_REMAKE_SUBPROBES");
+  static std::string base, on; // (the set the sub set was chosen in, the sub set in use: "" none)
+  if (!on.empty() && sGiSet != base + on) {
+    on.clear(); // (another set came in since: a room or a place)
+  }
+  if (!ev.probeSub || off) {
+    return;
+  }
+  const std::string& sub = ev.subProbeName;
+  static std::string told;
+  if (told != rprm::target() + "|" + sub + "|" + sGiSet) {
+    told = rprm::target() + "|" + sub + "|" + sGiSet;
+    RLOG("sub probes: category %s, sub '%s', set %s", rprm::target().c_str(), sub.c_str(), sGiSet.c_str());
+  }
+  if (sub == on) {
+    return;
+  }
+  if (on.empty()) {
+    base = sGiSet;
+  }
+  const std::string want = base + sub;
+  const bool have = !sub.empty() && !base.empty() &&
+                    rtex::exists((fs::path(root()) / "map" / "field" / (want + ".probe.header.zst")).string());
+  if (have) {
+    giLoad(want);
+    on = sub;
+    RLOG("sub probes: %s", want.c_str());
+  } else if (!on.empty()) {
+    giLoad(base);
+    on.clear();
+    RLOG("sub probes: back to %s", base.c_str());
+  }
+}
+
 // a category's place (1.1, 4.4: gor_01's houses): its probe set loaded whole at once or at the blend's middle, and
 // the set's own again on a category with no place. Before, the blend's probe events were never read, so a house's
 // category lit with the room's probes. $TTYD_REMAKE_PLACEPROBES=0: as before
-void placeProbes() {
+// true: another probe set was loaded
+void probesHook() { // (the render params ask which places have probes)
   static const bool off = envOff("TTYD_REMAKE_PLACEPROBES");
   static bool hooked = false;
   if (!hooked) {
@@ -21170,20 +18801,26 @@ void placeProbes() {
       return !p.empty() && !off && rtex::exists((fs::path(root()) / "map" / "field" / (p + ".probe.header.zst")).string());
     });
   }
+}
+bool placeProbes() {
+  static const bool off = envOff("TTYD_REMAKE_PLACEPROBES");
+  probesHook();
   const rprm::Events ev = rprm::takeEvents();
-  if (!ev.probes || off) {
-    return;
+  const std::string was = sGiSet;
+  if (ev.probes && !off) {
+    static std::string base, placed;
+    if (sGiSet != placed) {
+      base = sGiSet; // (the set's own: what was loaded before the first place)
+    }
+    const std::string want = ev.probeSet.empty() ? base : ev.probeSet;
+    if (!want.empty() && want != sGiSet) {
+      giLoad(want);
+      RLOG("place probes: %s", want.c_str());
+    }
+    placed = ev.probeSet.empty() ? std::string() : sGiSet;
   }
-  static std::string base, placed;
-  if (sGiSet != placed) {
-    base = sGiSet; // (the set's own: what was loaded before the first place)
-  }
-  const std::string want = ev.probeSet.empty() ? base : ev.probeSet;
-  if (!want.empty() && want != sGiSet) {
-    giLoad(want);
-    RLOG("place probes: %s", want.c_str());
-  }
-  placed = ev.probeSet.empty() ? std::string() : sGiSet;
+  subProbes(ev);
+  return sGiSet != was;
 }
 
 #include "remake_termdump.inc" // (tests: the term dump's frame constants)
@@ -21407,7 +19044,7 @@ int lightPass(Mtx camView) {
     const rprm::Room& rr = rprm::room();
     in.shadowNormal = off ? 0 : 1;
     in.shadowNormalDist = !rr.ok || rr.rsNormalOffset ? 0.2f * (sRoom != nullptr ? roomScale() : 1.0f) : 0.0f;
-    in.shadowPaperScale = rr.ok && rr.rsReversePaper ? -0.5f : 1.0f;
+    in.shadowPaperScale = paperOffsetReversed() ? -0.5f : 1.0f;
   }
 
   static unsigned logged = ~0u;
@@ -21635,7 +19272,7 @@ int lightPass(Mtx camView) {
           in.shadowFade[2] = zf - zn;
           in.shadowFade[3] = on && t1 > t0 ? 1.0f : 0.0f;
         }
-        in.paperOffset = paperOffsetOf();
+        in.paperOffset = paperOffsetReversed() ? -0.5f : 0.0f;
         // the map's depth bias: the remake's sun writes its depth 0.001 deeper (of the map's depth range) and has
         // no other (no hardware or slope bias). $TTYD_REMAKE_SUNBIAS=0: ours, a texel and a half
         static const bool sunBias = !envOff("TTYD_REMAKE_SUNBIAS");
@@ -21749,6 +19386,7 @@ int lightPass(Mtx camView) {
 
 #include "remake_3d_stage.inc" // battle stages: in a battle, the room's entry points below hand over to these
 #include "remake_3d_lod.inc"   // the model level of detail by distance (lodPick, lodUse)
+#include "remake_3d_smorg.inc" // Smorg's swarm as the remake's figures
 
 extern "C" int seqGetSeq(void);    // seqdrv.c (SEQ_GAME 2)
 extern "C" int fadeIsFinish(void); // fadedrv.c (a BOOL)
@@ -21831,8 +19469,10 @@ struct Cover {
   bool async = false;
   unsigned asyncMax = 0; // (the most queued at once, for the log)
   uint32_t growsWas = 0;  // (AuroraFrameBuffersGrowing's count at the last frame)
+  unsigned scriptFrames = 0; // (frames held for the room's own script module: roomScriptPending)
 };
 Cover sCover;
+bool coverArmedNow() { return sCover.armed; }
 
 bool coverOn();
 
@@ -21949,8 +19589,17 @@ bool coverHold(bool litHeld) {
     coverRelease("the light's wait alone ($TTYD_REMAKE_COVER=0)");
     return false;
   }
-  // (and the room's pipelines, at most their limit; and the ones its draws queued)
-  const bool maps = rdef::mapsWaiting() || coverPipesWaiting() || coverPipesQueued();
+  // (and the room's pipelines, at most their limit; and the ones its draws queued; and the room's own script module,
+  // read here behind the black: its see-through arches start at their clip's end, as the remake sets them up)
+  const bool script = roomScriptPending(c.room);
+  if (script) {
+    c.scriptFrames++;
+  } else if (c.scriptFrames > 0) {
+    RLOG("cover %s: held %u frames for the room's script module (read behind the cover)", c.room.c_str(),
+         c.scriptFrames);
+    c.scriptFrames = 0;
+  }
+  const bool maps = rdef::mapsWaiting() || coverPipesWaiting() || coverPipesQueued() || script;
   if (!maps && c.quiet >= kCoverQuiet) {
     coverRelease("its loads done");
     return false;
@@ -22098,6 +19747,7 @@ void portRemakeMemoryTrim(int step) {
       sItemPics.clear();
     }
   }
+  rtex::readKeepDrop(); // (a battle's effect files read ahead and not drawn yet: read when first drawn instead)
   sBntxKeep.clear();
   sBntxKeepFrames = 0;
   for (auto it = sTexShared.begin(); it != sTexShared.end();) {
@@ -22116,6 +19766,14 @@ void portRemakeMemoryTrim(int step) {
   RLOG("memory guard step %d: %zu models not drawn in this room freed, the area's texture files let go%s", step, freed,
        step >= 2 ? ", textures at 128 from the next room on" : "");
   memTally("after the memory guard's step");
+}
+
+// (tests: the input script's "until remake script", flows_pc.c) 1 once the remake room's own script module is read
+// (its see-through arches and patterns known), or no remake room is up. A first launch's bridge build holds the
+// script reader for seconds, longer on a busy machine: the arch rows waited a fixed 180 frames and caught the room's
+// cover still held for it, or the arch before it was set up (still_tik_03_arch_see_high at four games at once, 12-18)
+int portRemake3dRoomScriptRead(void) {
+  return sRoomName.empty() || roomScript(sRoomName).room == sRoomName ? 1 : 0;
 }
 
 namespace {
@@ -22252,6 +19910,7 @@ int portRemake3dRoomSet(const char* map) {
   }
   statesWaitForRoom(); // (the records' and bones' states below come from the room scripts' tables)
   houseDoorTableRead(); // (the house doors' timings: once a run, here behind the transition, not at a door's fade)
+  switchClipsRead();    // (and the switches' lamps, the same)
   if (sRoomName == sRoom->remake) {
     sDisposRoom.clear(); // (same-room reload: re-run disposLoad, sExitGen, and door/sweep reset)
   }
@@ -23184,7 +20843,7 @@ int portRemake3dFrame(void) {
   // drawn as the GameCube's (Goombella, NPCs, enemies) and the animations picked without their names (Mario's
   // hammer swings) are looked up again. One flag read a frame; $TTYD_REMAKE_NAMES_RETRY=0: as before
   // The characters ask for the names themselves, once: two in three character rows name their model by key (the
-  // Hammer Bro's BRSH, the Fire Bro's BRSF), and only the bridge (Remake rooms), the music, the sounds and the 2D
+  // Hammer Bro's #h510304a76914a4ce, the Fire Bro's #h5102fea769149a9c), and only the bridge (Remake rooms), the music, the sounds and the 2D
   // sets asked for them, so with those off every such row stood the GameCube's all session (the Bros' rows in
   // their tests drew the GameCube's Bros, so a thrown weapon was never seen beside the remake's Bro)
   if (static bool namesAsked = false; !namesAsked && rtNamesReady() == 0 && rtNamesBusy() == 0 && modelsOn() &&
@@ -23223,6 +20882,7 @@ int portRemake3dFrame(void) {
     }
     memTally(sRoomName.c_str()); // (the room's own, its first ten seconds drawn)
   }
+  sStatStepped = true; // (statFrameF)
   if (++sStatFrame % 600 == 0 && (sModelUs > 0 || sMapUs > 0)) {
     RLOG("frame cost: model %.0f us, room %.0f us; shapes %u drawn, %u culled", sModelUs, sMapUs, sStatDrawn,
          sStatCulled);
@@ -23244,6 +20904,12 @@ int portRemake3dFrame(void) {
   return sRoom != nullptr && sRoomModel ? 1 : 0;
 }
 
+// dispdrv.c portDispOwnView: Player 2's own window is being drawn from here on (1), or done (0)
+void portRemake3dOwnView(int on) {
+  sOwnView = on != 0;
+  rset::setOwnView(sOwnView);
+  rset::channel(sLight.noProbe, sLight.sunHdr, sLight.ambC, sLight.diffC);
+}
 int portRemake3dRoomActive(void) { return mapsOn() && ((sRoom != nullptr && sRoomModel) || sInBattleStage) ? 1 : 0; }
 
 // the remake cameras: the extracted remake folder the rooms are read from ("" none)
@@ -23583,9 +21249,13 @@ void portRemake3dRoomDraw(float (*view)[4]) {
   }
   // the room's light again once its sub-params slot can be read (lookLoad couldn't yet: a first launch's bridge
   // table still building), as a set change loads it (stageLook)
-  if (sSubSlotPending && sRoom != nullptr && sRoomModel) {
+  if (sSubSlotPending && sRoom != nullptr && sRoomModel && portRemakeSubHold()) {
+    struct LetGo {
+      ~LetGo() { portRemakeSubLetGo(); }
+    } letGo; // (kept over the load, which asks the same again)
     portRemakeSubSlot(sRoom->remake);
-    if (!portRemakeSubSlotPending()) {
+    if (!portRemakeSubSlotPending() &&
+        (sPlacePending.empty() || portRemakeSubPlaceState(sRoom->remake, sPlacePending.c_str()) >= 0)) {
       RLOG("light %s: its sub params readable now: loaded again", sRoom->remake);
       lookLoad(sLightSet, sRoom->rotY, sRoom->remake, sLightState);
       roomLightFit(sRoom->rotY);
@@ -23738,6 +21408,18 @@ bool mesh(const uint8_t* bfres, size_t size, int index, Mesh& out) {
 
 namespace {
 std::map<std::string, std::unique_ptr<Model>> sFxModels; // "path#name"; null: missing
+// an effect file's bytes, read once for all its models (CMN.bfres: a battle's first of each read it twice, on the game
+// thread, 12-18); empty: unreadable
+std::map<std::string, std::vector<uint8_t>> sFxFiles;
+}
+
+std::string fxModelFile(const char* path, bool all) {
+  const std::string& rt = root();
+  if (rt.empty()) {
+    return std::string();
+  }
+  std::string file = (fs::path(rt) / (std::string(path) + ".bfres.zst")).string();
+  return all || sFxFiles.count(file) == 0 ? file : std::string();
 }
 
 void* fxModel(const char* path, const char* name) {
@@ -23749,11 +21431,23 @@ void* fxModel(const char* path, const char* name) {
   std::unique_ptr<Model> found;
   const std::string& rt = root();
   if (!rt.empty()) {
-    const fs::path file = fs::path(rt) / (std::string(path) + ".bfres.zst");
+    const fs::path file = fxModelFile(path, true);
     // the model's index by its name (the models' array, 0x78 apart)
-    std::vector<uint8_t> raw;
+    auto f = sFxFiles.find(file.string());
+    if (f == sFxFiles.end()) {
+      const auto t0 = std::chrono::steady_clock::now();
+      const bool ahead = rtex::readAheadHas(file.string());
+      f = sFxFiles.emplace(file.string(), std::vector<uint8_t>()).first;
+      if (!rtex::readFile(file.string(), f->second)) {
+        f->second.clear();
+      }
+      RLOG("effect models %s: %zu KB, %.0f ms on the game thread%s", path, f->second.size() >> 10,
+           std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+           ahead ? " (read ahead)" : "");
+    }
+    const std::vector<uint8_t>& raw = f->second;
     int index = -1;
-    if (rtex::readFile(file.string(), raw)) {
+    if (raw.size() > 0xE0) {
       Rd r{raw.data(), raw.size()};
       for (int i = 0; i < int(r.u16(0xDC)); i++) {
         if (r.str(r.u64(r.u64(0x28) + uint64_t(i) * 0x78 + 8)) == name) {
@@ -23763,7 +21457,7 @@ void* fxModel(const char* path, const char* name) {
       }
     }
     if (index >= 0) {
-      found = loadModel(file, {}, false, index);
+      found = loadModel(file, {}, false, index, &raw);
     }
     if (!found) {
       RLOG("%s: no model %s", file.string().c_str(), name);
@@ -23774,7 +21468,22 @@ void* fxModel(const char* path, const char* name) {
   return m;
 }
 
+bool paperLight(const float at[3], float out[3]) {
+  GXColor c;
+  if (!charColorAt(Vec{at[0], at[1], at[2]}, c)) {
+    return false;
+  }
+  const u8 v[3] = {c.r, c.g, c.b};
+  for (int k = 0; k < 3; k++) {
+    out[k] = std::pow(float(v[k]) / 255.0f, 2.2f);
+  }
+  return true;
+}
+
 void fxModelsForgetMissing() {
+  for (auto it = sFxFiles.begin(); it != sFxFiles.end();) {
+    it = it->second.empty() ? sFxFiles.erase(it) : std::next(it);
+  }
   for (auto it = sFxModels.begin(); it != sFxModels.end();) {
     it = it->second == nullptr ? sFxModels.erase(it) : std::next(it);
   }
@@ -23782,6 +21491,9 @@ void fxModelsForgetMissing() {
 
 void fxModelsBytes(size_t& count, size_t& bytes) {
   count = bytes = 0;
+  for (const auto& [file, raw] : sFxFiles) {
+    bytes += raw.size();
+  }
   for (const auto& [key, m] : sFxModels) {
     if (m) {
       count++;
@@ -23901,3 +21613,8 @@ void charDraw(void* model, const char* anim, float frame, float (*place)[4], flo
 }
 
 } // namespace rfx3d
+
+// tests (smooth_log_aurora.c, $TTYD_SMOOTH_REMAKE): the frame of the last idle loop a remake room's object drew, or -1
+extern "C" float portRemakeIdleProbe(void) {
+  return sIdleProbe;
+}

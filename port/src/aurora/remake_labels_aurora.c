@@ -8,7 +8,17 @@
 
 #include "port/remake_icons.h"
 #include "port/remake_layout.h"
+#include "port/remake_look.h" /* portRemakeClipRate */
 #include "port/text_language.h"
+#include "port/alone.h"
+#include "port/bindings.h"
+#include "port/button_markup.h"
+#include "port/gameplus.h"
+#include "port/hud_keys.h"
+#include "port/qol.h"
+#include "port/ui_kit.h"
+#include "port/toggles.h" /* portDrawnCount: undrawn frames aren't a break */
+#include "mario/mario.h"
 #include "mario/mariost.h"
 
 #include "driver/camdrv.h"
@@ -169,11 +179,11 @@ void portRemakePageNextBox(const float* box) {
 
 /* the last drawn page's bottom on the 2D camera and the retrace it was drawn at */
 static float sPageDrawnBottom;
-static u32 sPageDrawnAt;
+static u32 sPageDrawnAt, sPageDrawnN;
 static int sPageDrawn;
 
 int portRemakePageBottom(float* y) {
-    if (!sPageDrawn || VIGetRetraceCount() - sPageDrawnAt > 2) {
+    if (!sPageDrawn || portDrawnLapsed(VIGetRetraceCount(), sPageDrawnAt, sPageDrawnN, 2)) {
         return 0;
     }
     *y = sPageDrawnBottom;
@@ -238,6 +248,7 @@ int portRemakePageDisp(float x, float y) {
     GXSetTevSwapMode(GX_TEVSTAGE1, GX_TEV_SWAP0, GX_TEV_SWAP2);
     sPageDrawnBottom = boxed ? py0 : 18.0f + y + py0;
     sPageDrawnAt = VIGetRetraceCount();
+    sPageDrawnN = portDrawnCount();
     sPageDrawn = 1;
     PSMTXTrans(m, boxed ? 0.0f : x, boxed ? 0.0f : 18.0f + y, 0.0f);
     PSMTXConcat(camGetPtr(CAMERA_2D)->view, m, m);
@@ -1615,6 +1626,26 @@ int portRemakeSpKeyRowDisp(int count, float x, float y, float spacing, int alpha
     return 1;
 }
 
+/* Showstopper's row change as the remake's action command layout moves its two rows (read from the player's own files;
+ * without them, a row a screen's width off to its side, evenly) */
+void portRemakeSpKeyRowSlide(float t, float spacing, float* in, float* out) {
+    const f32 k = spacing / 109.0f; /* (as the rows are drawn) */
+    const PortRemakeLayout* l = portRemakeLayout("ui/battle/#hb91dd1366db25ba0.bfres.zst");
+    const int inFrames = portRemakeLayoutAnimFrames(l, "#h29651b06b2b1d536");
+    const int outFrames = portRemakeLayoutAnimFrames(l, "#hf656ea61998a3bf7");
+    f32 x;
+    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    *in = (t - 1.0f) * 1920.0f * k;
+    *out = t * 1920.0f * k;
+    if (inFrames > 0 && portRemakeLayoutAnim(l, "#h29651b06b2b1d536", "#h9d404d78c294aa6a", 7, t * (f32)inFrames, &x)) {
+        *in = x * k;
+    }
+    if (outFrames > 0 &&
+        portRemakeLayoutAnim(l, "#hf656ea61998a3bf7", "#hfbb8a632bf0cdba3", 7, t * (f32)outFrames, &x)) {
+        *out = x * k;
+    }
+}
+
 /* Clock Out's blue disc under a button, centred on (x, y), size units across; the same switch */
 int portRemakeSpKeyBaseDisp(float x, float y, float size, int alpha) {
     ParlorWindow* pw = &sParlor[50];
@@ -1843,6 +1874,7 @@ typedef struct {
     f32 spX, spW, coinX, coinW;      /* the Star Points' and coins' number panes' right from their plate, their widths */
     f32 orbX, orbY, orbStep, orbSize, gaugeY; /* Sp1 from the Star Power plate, the step to Sp2, its size, the gauge place above Sp1 */
     f32 gaugeBase, gaugeLine, gaugeFill; /* the gauge's Base and Line sizes, Fill's half */
+    f32 keyY[2];                     /* the two button hints' middles above the screen's (portHudKeysDraw), upper first */
 } HudLayout;
 static HudLayout sHud;
 static int sHudState; /* 0 not read, 1 ready, -1 none */
@@ -1857,6 +1889,8 @@ static int layBox(const PortRemakeLayout* l, const char* bone, f32* x0, f32* y0,
 
 static int hudLayout(void) {
     if (sHudState == 0) {
+        /* (asked before the read: names that land during it are read the next frame) */
+        const int pending = portRemakeLayoutNamesPending();
         const PortRemakeLayout* is = portRemakeLayout("ui/cmn/#hb681c1ce2195a450.bfres.zst");
         const PortRemakeLayout* us = portRemakeLayout("ui/cmn/#ha9d90ea2ac294baa.bfres.zst");
         const PortRemakeLayout* g = portRemakeLayout("ui/cmn/#h500aa32fc3c6402f.bfres.zst");
@@ -1882,6 +1916,12 @@ static int hudLayout(void) {
              layBox(g, "Fill", &x0, NULL, &x1, NULL);
         sHudState = -1;
         if (ok) {
+            f32 key1 = 0, key2 = 0;
+            if (layBone(is, "#ha06b73ffec137fd9", NULL, &key1) && layBone(is, "#ha06b70ffec137ac0", NULL, &key2) &&
+                key1 != key2) {
+                sHud.keyY[0] = key1 > key2 ? key1 : key2;
+                sHud.keyY[1] = key1 > key2 ? key2 : key1;
+            }
             sHud.row = 540.0f - io;
             sHud.band = 540.0f - sdwY;
             sHud.bandH = y1 - y0;
@@ -1909,6 +1949,18 @@ static int hudLayout(void) {
             sHud.gaugeFill = (x1 - x0) / 2.0f;
             sHudState = 1;
         }
+        if (sHudState != 1 && pending) {
+            /* the names still to come (the first launch after an update): read again once they are, never the
+               game's bar for the session */
+            static int sWaitSaid;
+            sHudState = 0;
+            if (!sWaitSaid) {
+                sWaitSaid = 1;
+                printf("[remake ui] status bar layout: waiting for the remake's names\n");
+                fflush(stdout);
+            }
+            return 0;
+        }
         printf("[remake ui] status bar layout: %s (numbers %.0f tall, current to %.0f, maximum from %.0f)\n",
                sHudState == 1 ? "read" : "none (the game's bar)", sHud.numH, sHud.curX, sHud.maxX);
         fflush(stdout);
@@ -1926,8 +1978,94 @@ static int hudReady(void) {
     return parlorReady(&sParlor[87]) && hudLayout();
 }
 
+/* Why the game's bar is drawn while the remake's is chosen (portRemakeHudWhyOff), said once a session in the game's
+ * window low on the screen as well as on Remake menus' panel: a piece of the bar the made set doesn't have, or its
+ * layout not in the player's folder (a lasting miss; the names still to come, or the set being made, are not) */
+#define HUD_WHY "Remake HUD off: its files couldn't be read from your remake folder. Settings, Graphics, Remake menus: Rebuild remake art."
+#define HUD_WHY_FRAMES 360 /* six seconds */
+static int sHudWhy;           /* 1 the bar chosen and its files missing */
+static int sHudWhyAge = -1;   /* the notice's frames shown, -1 not yet this session */
+
 int portRemakeHudOn(void) {
-    return !gcLook("TTYD_REMAKE_GC_HUD") && hudReady();
+    int on, i;
+    /* (the remake's bar follows Remake menus' HUD, not its Menus and windows: remake_ui.cpp portRemakeUiHudChosen) */
+    if (gcLook("TTYD_REMAKE_GC_HUD") || !portRemakeUiHudChosen()) {
+        sHudWhy = 0;
+        return 0;
+    }
+    on = hudReady();
+    sHudWhy = !on && sHudState == -1;
+    for (i = 96; !on && !sHudWhy && i <= 118; i++) {
+        const ParlorWindow* pw = &sParlor[i == 118 ? 87 : i];
+        sHudWhy = pw->state == -1 && pw->generation == portRemakeUiGeneration();
+    }
+    if (sHudWhy && sHudWhyAge < 0) {
+        sHudWhyAge = 0;
+        printf("[remake ui] status bar: the game's bar, the remake's chosen: %s\n",
+               sHudState == -1 ? "its layout isn't in the remake folder" : "a piece of it isn't in the made art");
+        fflush(stdout);
+    }
+    if (sHudWhy && sHudWhyAge >= 0 && sHudWhyAge < HUD_WHY_FRAMES) {
+        sHudWhyAge++;
+        portUiPostNotice("remake-hud-off", PORT_UI_AT_BOTTOM, PORT_UI_ENGLISH, HUD_WHY);
+    }
+    return on;
+}
+
+/* our own heights for the two button hints, where the layout has none (2D units from the screen's middle) */
+#define HUD_KEY_Y0 (-96.0f)
+#define HUD_KEY_Y1 (-126.0f)
+#define HUD_KEY_SCALE 0.6f
+
+/* the button's on the device in hand: the keyboard's key, else the controller's */
+static int hudKeyBound(int action) {
+    int a, b;
+    return portBindingsWhat(action, -1, 0, &a, &b) != 0 ||
+           (!portButtonsKeyboardShown() && portBindingsWhat(action, -1, 1, &a, &b) != 0);
+}
+
+int portHudKeysDraw(float left, float slide, float* right, float* top) {
+    static int sSaid = -1;
+    const char* e = getenv("TTYD_REMAKE_HUD_KEYS");
+    const char* line[2];
+    char text[2][96];
+    int ids[32], current = 0, n = 0, i, partners;
+    if ((e != NULL && e[0] == '0') || !portRemakeHudOn() || portUiTouchOn() || !portPartnerWheelFieldFree()) {
+        return 0;
+    }
+    partners = portPartnerWheelList(ids, 32, &current);
+    if (partners >= 2 && (gPortPartnerWheelOwns || portGameplus("quick_swap")) && hudKeyBound(PORT_BIND_QUICK_SWAP)) {
+        snprintf(text[n], sizeof(text[n]), "{SWAP} %s", portUiGameText("Partners"));
+        line[n] = text[n];
+        n++;
+    }
+    if ((partners >= 1 || portAloneOn()) && portQol("partner_hint") && hudKeyBound(PORT_BIND_PARTNER_HINT) &&
+        !(marioGetPtr()->flags & MARIO_FLAG_IS_8_BIT)) {
+        snprintf(text[n], sizeof(text[n]), "{HINT} %s", portUiGameText("Hint"));
+        line[n] = text[n];
+        n++;
+    }
+    if (n != sSaid) {
+        sSaid = n;
+        printf("[hud] button hints beside the D-pad's: %d%s%s\n", n, n > 0 ? ", " : "", n > 0 ? line[0] : "");
+        fflush(stdout);
+    }
+    for (i = 0; i < n; i++) {
+        const f32 at = sHud.keyY[0] != 0.0f ? sHud.keyY[i] * HUD_K_MAX : i == 0 ? HUD_KEY_Y0 : HUD_KEY_Y1;
+        const f32 y = at + slide + 12.0f * HUD_KEY_SCALE, w = portUiTextWidth(line[i], HUD_KEY_SCALE);
+        portUiText(left, y, HUD_KEY_SCALE, 0xFFFFFFFFu, PORT_UI_LEFT | PORT_UI_EDGE, 0.0f, line[i]);
+        if (i == 0) {
+            *top = y;
+            *right = left + w;
+        } else if (left + w > *right) {
+            *right = left + w;
+        }
+    }
+    return n > 0;
+}
+
+const char* portRemakeHudWhyOff(void) {
+    return sHudWhy ? HUD_WHY : NULL;
 }
 
 /* a unit's numbers: the current one ending at its pane's right, the maximum from its pane's left (either < 0: left out) */
@@ -1966,6 +2104,52 @@ static void hudWedge(f32 x, f32 y, f32 r, f32 share, GXColor c) {
         GXPosition3f32(x + r * cosf(a), y + r * sinf(a), 0.0f);
         GXTexCoord2f32(0.5f, 0.5f);
     }
+}
+
+#define HUD_STATUS "ui/cmn/#hb681c1ce2195a450.bfres.zst"
+static const char* const kCoinClip[3] = {"#h266a4f3c96a9e652", "#h238bcdf41f4fa30b", "#h11887bf414ea1db5"};
+
+int portRemakeHudCoinFrames(int clip) {
+    const PortRemakeLayout* l = portRemakeLayout(HUD_STATUS);
+    const int n = l != NULL && clip >= 0 && clip < 3 ? portRemakeLayoutAnimFrames(l, kCoinClip[clip]) : 0;
+    return n > 0 ? n : 0;
+}
+
+float portRemakeHudCoinAt(int clip, float frame) {
+    const PortRemakeLayout* l = portRemakeLayout(HUD_STATUS);
+    float v = 0.0f;
+    if (l == NULL || clip < 0 || clip > 2) {
+        return 0.0f;
+    }
+    /* (its place's height; the full pouch's: the plate's turn about the screen) */
+    if (!portRemakeLayoutAnim(l, kCoinClip[clip], clip == PORT_REMAKE_COIN_FULL ? "Coin" : "#hef56d47dd7fd0ec3",
+                              clip == PORT_REMAKE_COIN_FULL ? 5 : 8, frame, &v)) {
+        return 0.0f;
+    }
+    return v;
+}
+
+/* the coin counter: its plate and its number, its middle at (x, y), turned by turn about it */
+static void hudCoin(const PortRemakeHud* h, f32 x, f32 y, f32 k, f32 turn) {
+    CameraEntry* cam = camGetPtr(CAMERA_2D);
+    const f32 ny = y + sHud.numY * k, sx = sHud.sdwX * k, sy = sHud.sdwY * k, cell = sHud.numH * k;
+    Mtx keep, m;
+    PSMTXCopy(cam->view, keep);
+    if (turn != 0.0f) {
+        PSMTXRotRad(m, 'z', turn);
+        PSMTXTransApply(m, m, x, y, 0.0f);
+        PSMTXConcat(keep, m, m);
+        PSMTXTrans(cam->view, -x, -y, 0.0f);
+        PSMTXConcat(m, cam->view, cam->view);
+    }
+    centredSheet(&sParlor[105], x, y, 300.0f * k, 128.0f * k, 0xFF);
+    centredSheet(&sParlor[104], x, y, 300.0f * k, 128.0f * k, 0xFF);
+    if (!(h->hide & 0x10)) {
+        shopDigits(&sParlor[87], h->coins, x + sHud.coinX * k + sx, ny + sy, cell, 1.0f, sHud.coinW * k, 1, HUD_SHADOW,
+                   0xFF);
+        shopDigits(&sParlor[87], h->coins, x + sHud.coinX * k, ny, cell, 1.0f, sHud.coinW * k, 1, 0xFFFFFFu, 0xFF);
+    }
+    PSMTXCopy(keep, cam->view);
 }
 
 int portRemakeHudDisp(PortRemakeHud* h, float dy) {
@@ -2010,6 +2194,12 @@ int portRemakeHudDisp(PortRemakeHud* h, float dy) {
     h->faceX[1] = partyX + sHud.faceX * k;
     h->faceY[1] = y + sHud.faceY * k;
 
+    if (h->coinAlone) {
+        const f32 cy = 240.0f + h->coinDy * k - sHud.row * k;
+        h->coinLow = cy - 64.0f * k;
+        hudCoin(h, coinX, cy, k, h->coinTurn);
+    }
+
     /* the band behind the row (its picture cut to 136 of its 140) */
     centredSheet(&sParlor[106], 0.0f, top - sHud.band * k, 2.0f * halfW, sHud.bandH * (136.0f / 140.0f) * k, 77);
     /* the plates' shadows, then the plates (the pictures' own sizes, cut to whole 4 x 4 blocks) */
@@ -2022,7 +2212,9 @@ int portRemakeHudDisp(PortRemakeHud* h, float dy) {
         centredSheet(&sParlor[101], skX, y, 516.0f * k, 128.0f * k, 0xFF);
     }
     centredSheet(&sParlor[103], spX, y, 220.0f * k, 128.0f * k, 0xFF);
-    centredSheet(&sParlor[105], coinX, y, 300.0f * k, 128.0f * k, 0xFF);
+    if (!h->coinAlone) {
+        centredSheet(&sParlor[105], coinX, y, 300.0f * k, 128.0f * k, 0xFF);
+    }
     centredSheet(&sParlor[96], hpX, y, 372.0f * k, 128.0f * k, 0xFF);
     if (h->party) {
         centredSheet(&sParlor[96], partyX, y, 372.0f * k, 128.0f * k, 0xFF);
@@ -2032,7 +2224,9 @@ int portRemakeHudDisp(PortRemakeHud* h, float dy) {
         centredSheet(&sParlor[100], skX, y, 516.0f * k, 128.0f * k, 0xFF);
     }
     centredSheet(&sParlor[102], spX, y, 220.0f * k, 128.0f * k, 0xFF);
-    centredSheet(&sParlor[104], coinX, y, 300.0f * k, 128.0f * k, 0xFF);
+    if (!h->coinAlone) {
+        centredSheet(&sParlor[104], coinX, y, 300.0f * k, 128.0f * k, 0xFF);
+    }
 
     /* the Star Power: an orb per crystal star, its own colour when full, empty otherwise; the one filling a wedge
      * (the gauge layout: its faint disc, the wedge in its gauge material's orange, its ring over it) */
@@ -2064,7 +2258,7 @@ int portRemakeHudDisp(PortRemakeHud* h, float dy) {
         shopDigits(&sParlor[87], h->starPoints, spX + sHud.spX * k + sx, ny + sy, cell, 1.0f, sHud.spW * k, 1,
                    HUD_SHADOW, 0xFF);
         shopDigits(&sParlor[87], h->starPoints, spX + sHud.spX * k, ny, cell, 1.0f, sHud.spW * k, 1, 0xFFFFFFu, 0xFF);
-        if (!(h->hide & 0x10)) {
+        if (!(h->hide & 0x10) && !h->coinAlone) {
             shopDigits(&sParlor[87], h->coins, coinX + sHud.coinX * k + sx, ny + sy, cell, 1.0f, sHud.coinW * k, 1,
                        HUD_SHADOW, 0xFF);
             shopDigits(&sParlor[87], h->coins, coinX + sHud.coinX * k, ny, cell, 1.0f, sHud.coinW * k, 1, 0xFFFFFFu,
@@ -2087,7 +2281,7 @@ int portRemakeHudDisp(PortRemakeHud* h, float dy) {
  *   room right of it is the cancel key's, Txt_Key) and on the button's face;
  * - the cancel row's key mark (Txt_Key at the size's place, its box);
  * - the chosen button's push (its face flashes red and back over 16 frames) as it is picked;
- * - the finger (the finger cursor at the size's Lct_C_), poking left and back once a second
+ * - the finger (the finger cursor at the size's Lct_C_), poking left and back twice a second
  *   (its loop's Lct, 30 frames). */
 #define SEL_K (480.0f / 1080.0f)
 typedef struct {
@@ -2108,7 +2302,8 @@ static int selLayout(void) {
     static const char* const kWdw[3] = {"#h6432a238af7cb565", "#h64032a38af5478bb", "#h63ffa838af5165fe"};
     static const char* const kTxt[3] = {"Txt_", "#h921e5360fa59e3e7", "#h921e5260fa59e234"};
     if (sSelState == 0) {
-        const PortRemakeLayout* w = portRemakeLayout("ui/cmn/#h9807ddc348ec5053.bfres.zst");
+        const int pending = portRemakeLayoutNamesPending(); /* (hudLayout's: read again once the names are known) */
+        const PortRemakeLayout* w =portRemakeLayout("ui/cmn/#h9807ddc348ec5053.bfres.zst");
         const PortRemakeLayout* b = portRemakeLayout("ui/cmn/#hfeddc3120515f467.bfres.zst");
         const PortRemakeLayout* f = portRemakeLayout("ui/cmn/#hdef4d70a4b72ea08.bfres.zst");
         f32 x0 = 0, x1 = 0, y0 = 0, y1 = 0, b1 = 0, b2 = 0, jr = 0, jr0 = 0, txt = 0, text = 0, key = 0;
@@ -2137,6 +2332,10 @@ static int selLayout(void) {
         sSel.fingerH = y1 - y0;
         sSel.finger1 = f;
         sSelState = ok && sSel.rowStep > 0.0f ? 1 : -1;
+        if (sSelState != 1 && pending) {
+            sSelState = 0;
+            return 0;
+        }
         printf("[remake ui] choice layout: %s\n", sSelState == 1 ? "read" : "none (the game's window)");
         fflush(stdout);
     }
@@ -2148,7 +2347,7 @@ static int selReady(void) {
 }
 
 int portRemakeChoiceLayout(PortRemakeChoice* c) {
-    f32 halfH, halfW, side, mid;
+    f32 halfH, halfW, side, mid, grow;
     int i;
     if (c == NULL || c->rows < 2 || c->rows > 6 || gcLook("TTYD_REMAKE_GC_CHOICE") || !selReady()) {
         return 0;
@@ -2158,6 +2357,15 @@ int portRemakeChoiceLayout(PortRemakeChoice* c) {
         return 0;
     }
     halfW = 0.5f * sSel.winW[c->size] * SEL_K;
+    /* (a row wider than the large window's text box: the window, its buttons and the finger's and the key's places
+       move out by what is missing, half to each side, as the game's own window grows to its widest row: the badge
+       folder's Spanish "Plegar dos medallas en una" stood out of both sides. At most the 4:3 frame) */
+    grow = c->textW - sSel.textW[c->size] * SEL_K;
+    side = c->textW + 24.0f - 2.0f * (sSel.faceHalf + sSel.side[c->size]) * SEL_K; /* (on its button's face too) */
+    grow = 0.5f * (side > grow ? side : grow);
+    grow = grow > 300.0f - halfW ? 300.0f - halfW : grow;
+    grow = grow < 0.0f ? 0.0f : grow;
+    halfW += grow;
     halfH = 0.5f * (sSel.winH2 + sSel.rowStep * (f32)(c->rows - 2)) * SEL_K;
     /* (kept on the picture: 240 up and down, the 4:3 frame's 304 across) */
     if (c->cy + halfH > 236.0f) {
@@ -2182,12 +2390,12 @@ int portRemakeChoiceLayout(PortRemakeChoice* c) {
         c->rowY[i] = c->cy + mid * SEL_K;
         c->textY[i] = c->rowY[i] + sSel.faceY * SEL_K;
     }
-    c->textBoxW = sSel.textW[c->size] * SEL_K;
-    c->btnX0 = c->cx - (sSel.faceHalf + side) * SEL_K;
-    c->btnX1 = c->cx + (sSel.faceHalf + side) * SEL_K;
-    c->textX = c->cx + sSel.textX[c->size] * SEL_K;
-    c->fingerX = c->cx + sSel.finger[c->size] * SEL_K;
-    c->keyX = c->cx + (sSel.key[c->size] - sSel.keyW / 2.0f) * SEL_K;
+    c->textBoxW = sSel.textW[c->size] * SEL_K + 2.0f * grow;
+    c->btnX0 = c->cx - (sSel.faceHalf + side) * SEL_K - grow;
+    c->btnX1 = c->cx + (sSel.faceHalf + side) * SEL_K + grow;
+    c->textX = c->cx + sSel.textX[c->size] * SEL_K - grow;
+    c->fingerX = c->cx + sSel.finger[c->size] * SEL_K - grow;
+    c->keyX = c->cx + (sSel.key[c->size] - sSel.keyW / 2.0f) * SEL_K + grow;
     c->keySize = sSel.keyW * SEL_K;
     return 1;
 }
@@ -2249,13 +2457,13 @@ int portRemakeChoiceDisp(const PortRemakeChoice* c, int sel, int alpha, float pu
 }
 
 void portRemakeChoiceFinger(const PortRemakeChoice* c, float y, int alpha) {
-    /* the finger loop's Lct across, at its frame (30 a second) */
+    /* the finger loop's Lct across, at its frame (60 a second) */
     const u32 ms = (u32)OSTicksToMilliseconds(OSGetTime());
     f32 poke = 0.0f;
     if (c == NULL) {
         return;
     }
-    portRemakeLayoutAnim(sSel.finger1, "#ha22fb36b5f32b5db", "Lct", 7, (f32)((ms / 33u) % 30u), &poke);
+    portRemakeLayoutAnim(sSel.finger1, "#ha22fb36b5f32b5db", "Lct", 7, fmodf((f32)(ms % 60000u) * 0.06f * portRemakeClipRate(), 30.0f), &poke);
     centredSheet(&sParlor[135], c->fingerX + (poke + sSel.fingerX) * SEL_K, y + sSel.fingerY * SEL_K,
                  sSel.fingerW * SEL_K, sSel.fingerH * SEL_K, alpha);
 }
@@ -2285,10 +2493,11 @@ static int sTabState; /* 0 not read, 1 ready, -1 none */
 
 static int tabLayout(void) {
     if (sTabState == 0) {
+        const int pending = portRemakeLayoutNamesPending(); /* (hudLayout's: read again once the names are known) */
         const PortRemakeLayout* t = portRemakeLayout("ui/menu/Tab.bfres.zst");
         const PortRemakeLayout* c = portRemakeLayout("ui/menu/#ha170f356dee125c9.bfres.zst");
         f32 cx0, cy0, cx1, cy1, gx0, gx1, tx, ty, mx, sx, kx0, ky0, kx1, ky1, iy, wy0, wy1, ly0, ly1, in0, rest;
-        sTabState = -1;
+        sTabState = pending ? 0 : -1;
         if (t != NULL && c != NULL && portRemakeLayoutBone(t, "IO", NULL, &iy) &&
             portRemakeLayoutBone(t, "Ctrl", NULL, &sTab.ctrl) && portRemakeLayoutBox(t, "Tab", &cx0, &cy0, &cx1, &cy1) &&
             portRemakeLayoutBox(t, "Setting", &gx0, NULL, &gx1, NULL) && portRemakeLayoutBone(t, "Txt_", &tx, &ty) &&
@@ -2385,14 +2594,14 @@ static int tabRow(int n, const int* kinds, f32* mid, f32* width) {
     return 1;
 }
 
-/* the chosen tab's bounce: its select animation's frame (30 a second) since it was chosen */
+/* the chosen tab's bounce: its select animation's frame (60 a second) since it was chosen */
 static int sTabSel = -1;
-static u32 sTabSelAt, sTabDrawn;
+static u32 sTabSelAt, sTabDrawn, sTabDrawnN;
 
 static f32 tabCtrlY(int selected) {
     f32 y = selected ? sTab.stSelect : sTab.stDefault;
     if (selected) {
-        const f32 f = (f32)((u32)OSTicksToMilliseconds(OSGetTime()) - sTabSelAt) * 0.03f;
+        const f32 f = (f32)((u32)OSTicksToMilliseconds(OSGetTime()) - sTabSelAt) * 0.06f * portRemakeClipRate();
         if (f < (f32)sTab.toSelectFrames) {
             portRemakeLayoutAnim(sTab.tab, "#hdcdd83bd90c98616", "Ctrl", 8, f, &y);
         }
@@ -2459,11 +2668,12 @@ void portRemakeTabsDisp(int n, const int* kinds, const char* const* words, const
     if (!portRemakeTabsOn() || !tabRow(n, kinds, mid, width)) {
         return;
     }
-    if (sel != sTabSel || now - sTabDrawn > 4u) {
+    if (sel != sTabSel || portDrawnLapsed(now, sTabDrawn, sTabDrawnN, 4u)) {
         sTabSel = sel;
         sTabSelAt = (u32)OSTicksToMilliseconds(OSGetTime());
     }
     sTabDrawn = now;
+    sTabDrawnN = portDrawnCount();
     k = tabK();
     /* the others, then the chosen one in front (its select animation lifts Ctrl's z) */
     for (i = 0; i <= n; i++) {
@@ -2577,6 +2787,13 @@ void portRemakeMenuText(int page, const char* bone, const char* material, float 
         return;
     }
     portRemakeMenuColour(page, material, c);
+    if (!sdw && c[0] + c[1] + c[2] > 3 * 0xD0 &&
+        (strcmp(bone, "Txt_HP") == 0 || strcmp(bone, "Txt_Rank") == 0 || strcmp(bone, "Txt_BPTitle") == 0)) {
+        /* (white on the Party page's pale pink and the Badges page's pale green couldn't be read: the pages' brown) */
+        c[0] = 0x46;
+        c[1] = 0x2D;
+        c[2] = 0x28;
+    }
     sy = 0.8f * h * k / LABEL_LINE;
     sx = sy;
     width = (f32)FontGetMessageWidth(s) * sx;

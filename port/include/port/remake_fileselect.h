@@ -14,8 +14,8 @@ extern "C" {
 /* the file select drawn so: the remake's slot cards on (portRemakeSlotsOn), the remake's save-slot layout there, and
  * TTYD_REMAKE_GC_FILESELECT not set (to anything but "0": the game's window, words and arrow, for comparing) */
 int portRemakeFileSelectOn(void);
-/* the file select's prompt (msg, the game's words) on the remake's hanging window (SlotSelect_Wdw on its two cords)
- * where the game's box is (500 wide, its words' line 192 down to 160), dropping in by SaveSlot_Layout_Wdw_In each
+/* the file select's prompt (msg, the game's words) on the remake's hanging window (#h0d8a6f7985102af2 on its two cords)
+ * where the game's box is (500 wide, its words' line 192 down to 160), dropping in by #h84c78dc0374c6f6e each
  * time the words change. 0 when off (the game's box then) */
 int portRemakeFileSelectPrompt(const char* msg);
 /* a played save file's card extras, as SaveSlot's panes place them about the card's middle (cx, cy; k game units a
@@ -30,7 +30,7 @@ float portRemakeFileSelectTextLeft(float k);
  * the remake draws it: the source card's own arrow (Arrow_Slot<n>: Side, UnderTop or Diagonal) at its corner.
  * cx, cy: the four cards' middles; k as above. 0 when off (the game's arrow then) */
 int portRemakeFileSelectCopyArrow(int src, int dst, const float* cx, const float* cy, float k);
-/* the title's Press Start, each draw: its alpha (0-255) as the remake's Txt_Access fades in once (Title_Access_In)
+/* the title's Press Start, each draw: its alpha (0-255) as the remake's Txt_Access fades in once (#hd9edee8ff4692742)
  * while the title's fade (fadeAlpha, 0-1) comes up, and then stays, instead of the game's pulse (gameAlpha);
  * gameAlpha when off (TTYD_REMAKE_GC_TITLE, Remake menus and windows off, no title layout) */
 int portRemakeTitlePressAlpha(int gameAlpha, float fadeAlpha);

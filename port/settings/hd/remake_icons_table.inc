@@ -364,7 +364,7 @@
 {"tex1_24x24_3c94781bc075971d_14", "#h03b5829925719f37.6", "Star Power orb", 0, kCatHud, nullptr, nullptr},
 {"tex1_24x24_699391e1548cbde2_14", "#h03b5829925719f37.7", "Star Power orb", 0, kCatHud, nullptr, nullptr},
 {"tex1_24x24_c77a39e52512c5c9_14", "#h03b5829925719f37.8", "Star Power orb", 0, kCatHud, nullptr, nullptr},
-{"tex1_24x24_b2dcb77432308f1d_14", "#h03b5829925719f37.9", "Star Power orb", 0, kCatHud, nullptr, nullptr},
+{"tex1_24x24_b2dcb77432308f1d_14", "#h03b5829925719f37.9", "Star Power orb, empty (made opaque: the game's bar has no plate under it)", 0, kCatHud, nullptr, nullptr, 0, 1},
 {"tex1_48x48_068a9bf6502cb326_14", "#hd861e1d6874d8d27.01", "battle command", 0, kCatBattle, "ui/battle/#ha9315615eaa5caf5.bfres.zst", nullptr},
 {"tex1_48x48_d1315b110228ba9b_14", "#hd861e1d6874d8d27.02", "battle command", 0, kCatBattle, "ui/battle/#ha9315615eaa5caf5.bfres.zst", nullptr},
 {"tex1_48x48_d941cbd39064fa71_14", "#hd861e1d6874d8d27.03", "battle command", 0, kCatBattle, "ui/battle/#ha9315615eaa5caf5.bfres.zst", nullptr},

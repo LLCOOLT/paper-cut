@@ -582,9 +582,15 @@ struct Cube {
   wgpu::TextureView view;
 };
 Cube sCube[2];
+// a room's materials' own cubes (portRoomReflCube 2 to 5), and the specular cube with them behind it as one cube array:
+// the deferred path's (a view of the specular cube alone when there are none)
+constexpr int kOwnCubes = 4;
+Cube sOwn[kOwnCubes];
+wgpu::Texture sSpecAll;
+wgpu::TextureView sSpecAllV;
 // the cubes' names on their own lock (portRoomReflCubeName, the game thread's each frame): never behind an upload
 std::mutex sNameMutex;
-std::string sCubeName[2];
+std::string sCubeName[2 + kOwnCubes];
 
 // this frame's values (main thread) and the pass's state
 PortRoomRefl sSet{};
@@ -624,6 +630,26 @@ void release(const TaskPayload& p) {
   }
 }
 
+// a cube's faces into the texture's layers from `first`
+bool writeFaces(const wgpu::Queue& q, const wgpu::Texture& t, uint32_t first, const Cube& c) {
+  size_t at = 0;
+  for (uint32_t f = 0; f < 6; f++) {
+    for (int m = 0; m < c.mips; m++) {
+      const uint32_t s = std::max(1, c.size >> m);
+      const size_t n = size_t(s) * s;
+      if (at + n > c.texels.size()) {
+        return false;
+      }
+      const wgpu::TexelCopyTextureInfo dst{.texture = t, .mipLevel = uint32_t(m), .origin = {0, 0, first + f}};
+      const wgpu::TexelCopyBufferLayout layout{.bytesPerRow = s * 4, .rowsPerImage = s};
+      const wgpu::Extent3D ext{s, s, 1};
+      q.WriteTexture(&dst, c.texels.data() + at, n * 4, &layout, &ext);
+      at += n;
+    }
+  }
+  return true;
+}
+
 // (render worker) a cube's texture made from its texels when they changed
 void upload(const wgpu::Device& dev, const wgpu::Queue& q, Cube& c) {
   std::lock_guard lock{sMutex};
@@ -649,21 +675,9 @@ void upload(const wgpu::Device& dev, const wgpu::Queue& q, Cube& c) {
   if (!c.tex) {
     return;
   }
-  size_t at = 0;
-  for (uint32_t f = 0; f < 6; f++) {
-    for (int m = 0; m < c.mips; m++) {
-      const uint32_t s = std::max(1, c.size >> m);
-      const size_t n = size_t(s) * s;
-      if (at + n > c.texels.size()) {
-        c.tex = {};
-        return;
-      }
-      const wgpu::TexelCopyTextureInfo dst{.texture = c.tex, .mipLevel = uint32_t(m), .origin = {0, 0, f}};
-      const wgpu::TexelCopyBufferLayout layout{.bytesPerRow = s * 4, .rowsPerImage = s};
-      const wgpu::Extent3D ext{s, s, 1};
-      q.WriteTexture(&dst, c.texels.data() + at, n * 4, &layout, &ext);
-      at += n;
-    }
+  if (!writeFaces(q, c.tex, 0, c)) {
+    c.tex = {};
+    return;
   }
   const wgpu::TextureViewDescriptor vd{.dimension = wgpu::TextureViewDimension::Cube,
                                        .mipLevelCount = uint32_t(c.mips),
@@ -887,7 +901,7 @@ extern "C" int portRoomReflEnd(void) {
 }
 
 extern "C" void portRoomReflCube(int which, const char* name, int size, int mips, const uint32_t* texels) {
-  if (which < 0 || which > 1) {
+  if (which < 0 || which >= 2 + kOwnCubes) {
     return;
   }
   {
@@ -895,7 +909,7 @@ extern "C" void portRoomReflCube(int which, const char* name, int size, int mips
     sCubeName[which] = name != nullptr && texels != nullptr ? name : "";
   }
   std::lock_guard lock{sMutex};
-  Cube& c = sCube[which];
+  Cube& c = which < 2 ? sCube[which] : sOwn[which - 2];
   c.name = name != nullptr && texels != nullptr ? name : "";
   c.size = size;
   c.mips = mips;
@@ -1082,15 +1096,62 @@ bool roomReflPush(WGPUTextureView color, WGPUTextureView depth, WGPUTextureView 
   return true;
 }
 
+// (render worker, under sMutex) the specular cube and the materials' own as one array: layer 0 the room's, 1 to 4 theirs
+// (one of another size than the room's: the room's again)
+void specAll(const wgpu::Device& dev, const wgpu::Queue& q, bool changed) {
+  int last = 0;
+  for (int i = 0; i < kOwnCubes; i++) {
+    changed = changed || sOwn[i].dirty;
+    sOwn[i].dirty = false;
+    last = sOwn[i].texels.empty() ? last : i + 1;
+  }
+  if (!changed && sSpecAllV) {
+    return;
+  }
+  sSpecAll = {};
+  sSpecAllV = {};
+  const Cube& room = sCube[0];
+  if (!room.tex) {
+    return;
+  }
+  const uint32_t layers = 6 * uint32_t(1 + last);
+  if (last > 0) {
+    const wgpu::TextureDescriptor td{
+        .label = "Room reflection cubes",
+        .usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst,
+        .size = {uint32_t(room.size), uint32_t(room.size), layers},
+        .format = wgpu::TextureFormat::RG11B10Ufloat,
+        .mipLevelCount = uint32_t(room.mips),
+    };
+    sSpecAll = dev.CreateTexture(&td);
+    for (int i = 0; sSpecAll && i <= last; i++) {
+      const Cube& own = sOwn[std::max(i - 1, 0)];
+      const bool fits = i > 0 && !own.texels.empty() && own.size == room.size && own.mips == room.mips;
+      writeFaces(q, sSpecAll, 6 * uint32_t(i), fits ? own : room);
+    }
+  }
+  const wgpu::TextureViewDescriptor vd{.dimension = wgpu::TextureViewDimension::CubeArray,
+                                       .mipLevelCount = uint32_t(room.mips),
+                                       .arrayLayerCount = sSpecAll ? layers : 6};
+  sSpecAllV = (sSpecAll ? sSpecAll : room.tex).CreateView(&vd);
+}
+
 // (room_light.cpp, render worker: its light pass's bind group) the reflection this frame's task drew, or null; taken
 // once
 // (render worker, room_deferred.cpp) this frame's blurred trace (null: none this frame) and the two cubes (null:
-// none uploaded)
-bool roomReflViews(wgpu::TextureView& trace, wgpu::TextureView& spec, wgpu::TextureView& metal) {
+// none uploaded). The cubes are uploaded here when they changed: the stage's own task (which uploaded them) no
+// longer runs (remake_3d_refl.inc reflStageDrawn)
+bool roomReflViews(const wgpu::Device& dev, const wgpu::Queue& q, wgpu::TextureView& trace, wgpu::TextureView& spec,
+                   wgpu::TextureView& metal) {
   trace = sTraceFresh ? sTrV[0] : wgpu::TextureView{};
   sTraceFresh = false;
+  const wgpu::Texture before = sCube[0].tex;
+  for (Cube& c : sCube) {
+    upload(dev, q, c);
+  }
   std::lock_guard lock{sMutex};
-  spec = sCube[0].view;
+  specAll(dev, q, sCube[0].tex.Get() != before.Get() || !sSpecAllV);
+  spec = sSpecAllV; // (a cube array: the room's first)
   metal = sCube[1].view ? sCube[1].view : sCube[0].view;
   return bool(trace);
 }

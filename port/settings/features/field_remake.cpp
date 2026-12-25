@@ -11,9 +11,10 @@ constexpr const char* kTab = "Enhancements";
 struct Register {
   Register() {
     portFieldRemakeDeclare();
-    portSettingsAddToggle(kTab, "Shorter enemy notice range",
-                          "Enemies in the field notice Mario from about two thirds as far, as in the remake.", kPlay,
-                          "remake_notice_range", "remake enemy notice sight range see chase field");
+    portSettingsAddToggle(kTab, "Enemies must see you",
+                          "You can walk up behind them or hide behind a wall. Once you're out of sight for a while, "
+                          "they give up.", kPlay,
+                          "remake_notice_range", "remake enemy notice sight range see chase field behind wall hide sneak");
     portSettingsAddToggle(kTab, "Field projectiles hurt",
                           "A bone, hammer, Bullet Bill or beam an enemy sends at Mario in the field takes 1 HP "
                           "instead of starting a battle, as in the remake. At 1 HP the battle starts as before.",
@@ -36,9 +37,9 @@ struct Register {
                           "the remake.",
                           kPlay, "remake_plane_steady", "remake paper plane glide height panel");
     portSettingsAddToggle(kTab, "Remake Yoshi rides",
-                          "Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to "
-                          "people and opens doors without getting off, and Mario is back on him after a jump stand, "
-                          "as in the remake.",
+                          "Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without "
+                          "getting off, and Mario is back on him after a jump stand, as in the remake. His flutter "
+                          "lasts longer too, which is Paper Cut's own.",
                           kPlay, "remake_yoshi", "remake yoshi kid ride flutter edge door talk jump stand spring");
     portSettingsAddToggle(kTab, "Guard stances",
                           "In battle, pressing {A} or {B} as an enemy's attack comes shows Mario bracing for a Guard "

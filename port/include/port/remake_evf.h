@@ -19,7 +19,7 @@ struct EventEntry;
  * ring) flat white (EventFilter, mask mode 1, white at alpha 1); ON 0 fades the white out over 1000 ms, then ends
  * the filter */
 int portEvtRemakeEvfStarWhite(struct EventEntry* event, int isFirstCall);
-/* CALL(portEvtRemakeEvfBattleBlur): the remake's zoom streak before a field boss battle (EventBattleRadialBlur with
+/* CALL(portEvtRemakeEvfBattleBlur): the remake's zoom streak before a field boss battle (#hc5c055889b650db7 with
  * its defaults: centre (0.5, 0.5), radius 0.7, 1300 ms), run on its own; the caller doesn't wait */
 int portEvtRemakeEvfBattleBlur(struct EventEntry* event, int isFirstCall);
 /* CALL(portEvtRemakeEvfBlurPulse): one radial blur pulse (radius 0.5 down to 0 over 333.3 ms) */
@@ -27,6 +27,18 @@ int portEvtRemakeEvfBlurPulse(struct EventEntry* event, int isFirstCall);
 /* CALL(portEvtRemakeEvfFeedback, MSEC, ONCE): the feedback blur for MSEC ms (ONCE 1: one frame frozen and faded
  * out; 0: a trail); the caller doesn't wait */
 int portEvtRemakeEvfFeedback(struct EventEntry* event, int isFirstCall);
+/* CALL(portEvtRemakeFinale, WHAT): a moment of the finale's scenes for the remake look's light (WHAT: 1 the darkness
+ * comes, 2 the voices scene's last camera cut; settings/hd/remake_3d_api/sublight_finale.h). Done at once, always */
+int portEvtRemakeFinale(struct EventEntry* event, int isFirstCall);
+
+/* CALL(portEvtRemakePhoto, LW(n), NPC, NPC, NPC, LW(a), LW(b), LW(c), LW(d)): the ending's photograph (aaa_00's
+ * epilogue, before the book's film): LW(n) 1 when it is to be shown, LW(a..d) then the poses Mario and the three take. Only with the film to follow, the room, its people and its light the remake's, nobody else in
+ * Mario's place, no scene being skipped, and no speedrun timer or replay running (either would end up later) */
+int portEvtRemakePhoto(struct EventEntry* event, int isFirstCall);
+/* CALL(portEvtRemakePhotoShutter): its camera's sound, the remake's own; none without the remake's sounds */
+int portEvtRemakePhotoShutter(struct EventEntry* event, int isFirstCall);
+/* CALL(portEvtRemakeSepia, ON): the picture in an old photograph's brown, the counters and windows not */
+int portEvtRemakeSepia(struct EventEntry* event, int isFirstCall);
 
 /* envdrv.c: the GameCube's motion blur started (type 1: one frame, faded out; 0: a trail) and stopped, in the field */
 void portRemakeEvfEnvBlurOn(int type, int msec);
@@ -43,6 +55,8 @@ void portRemakeEvfStarstoneMarkEnd(void);
 /* (room_eventfilter.cpp, the core; stand-ins in the headless build) one command: see remake_evf_pc.c */
 void portRemakeEvfCmd(int cmd, float a, float b, float c);
 int portRemakeEvfFeedbackOwns(void);
+/* 1 while the room's frame is one the filters are drawn in */
+int portRemakeEvfDraws(void);
 int portRemakeEvfMarkWanted(int what);
 unsigned char portRemakeEvfMaskAlpha(void);
 /* (remake_evf_pc.c) the game's retrace count: the filters' clock, 1/60 s a count */
@@ -56,6 +70,7 @@ enum {
     PORT_EVF_FEEDBACK_ON = 5, /* a: msec, b: once (1) or trail (0) */
     PORT_EVF_FEEDBACK_OFF = 6,
     PORT_EVF_RESET = 7,
+    PORT_EVF_SEPIA = 8, /* a: on (1) or off (0) */
 };
 #define PORT_EVF_MARK_STARSTONE 1
 

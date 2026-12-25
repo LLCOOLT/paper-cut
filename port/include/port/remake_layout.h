@@ -15,6 +15,11 @@ typedef struct PortRemakeLayout PortRemakeLayout;
 /* The layout in rel (a path in the remake's RomFS: "ui/menu/Tab.bfres.zst"), read once and kept; NULL when the
  * remake's folder has no such file (or it is not a layout this reader knows) */
 const PortRemakeLayout* portRemakeLayout(const char* rel);
+/* 1 while the remake's names are still to come (port/remake_names.h: a layout's file and bones are named by keys, so
+ * a read before them misses): a caller that keeps "none" for the session reads again later instead. The names are
+ * asked for once here if nothing else has (the first launch after an update makes them again). 0 once they are
+ * known, or once a scan ended without them (the folder can't be read: "none" stands) */
+int portRemakeLayoutNamesPending(void);
 /* bone's place in the layout's rest pose (its parents' places and scales applied): 1 with x, y; 0 no such bone */
 int portRemakeLayoutBone(const PortRemakeLayout* l, const char* bone, float* x, float* y);
 /* bone's scale in the rest pose (its parents' scales applied): 1 with sx, sy; 0 no such bone */

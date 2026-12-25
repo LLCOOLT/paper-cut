@@ -23,6 +23,7 @@
 #include "port/remake_icons.h"
 #include "port/remake_layout.h"
 #include "port/hud.h"
+#include "port/toggles.h" /* portDrawnCount: undrawn frames aren't a break */
 
 #include <dolphin/gx.h>
 #include <dolphin/os.h>
@@ -295,9 +296,10 @@ static int btnRead(void) {
         sBtn.state = 0;
     }
     if (sBtn.state == 0) {
+        const int pending = portRemakeLayoutNamesPending(); /* (read again once the names are known) */
         const PortRemakeLayout* l = portRemakeLayout("ui/battle/#ha9315615eaa5caf5.bfres.zst");
         f32 rx, ry, x, y, sx = 1.0f, sy = 1.0f, x0, y0, x1, y1, ax, ay;
-        sBtn.state = -1;
+        sBtn.state = pending ? 0 : -1;
         if (l != NULL && portRemakeLayoutBone(l, "#ha9315615eaa5caf5", &rx, &ry) &&
             boneBox(l, "#hb114f56a37d9f65c", -rx, -ry, sBtn.circle) && boneBox(l, "#hbbb78c53c4bafbaf", -rx, -ry, sBtn.balloon) &&
             portRemakeLayoutBone(l, "Icon", &x, &y) && portRemakeLayoutBox(l, "Icon", &x0, &y0, &x1, &y1) &&
@@ -450,10 +452,11 @@ static int rowRead(void) {
         sRow.state = 0;
     }
     if (sRow.state == 0) {
+        const int pending = portRemakeLayoutNamesPending(); /* (read again once the names are known) */
         const PortRemakeLayout* l = portRemakeLayout("ui/battle/#hfed0eb6b8e04938a.bfres.zst");
         const PortRemakeLayout* c = portRemakeLayout("ui/battle/Command_Layout.bfres.zst");
         f32 rx, ry, x1, y1, y2, ix, tx, px, cx;
-        sRow.state = -1;
+        sRow.state = pending ? 0 : -1;
         if (l != NULL && c != NULL && portRemakeLayoutBone(l, "#hfed0eb6b8e04938a", &rx, &ry) &&
             boneBox(l, "#h4f2a2c59a91fbfdc", -rx, -ry, sRow.row) &&
             boneBox(l, "#h10093ceb6b0cb192", -rx, -ry, sRow.shadow) &&
@@ -567,7 +570,7 @@ int portRemakeCmdRowPlace(int i, float frac, float in01, float (*m)[4], float re
 
 /* the list's way in: frames since a list was first drawn (the finger's slide, the list's way-in animation) */
 static const void* sListWho;
-static u32 sListLast;
+static u32 sListLast, sListDrawn;
 static int sListAge;
 
 /* The finger (the remake's finger cursor, the set's "sel_finger") on visible row n, at the row's Lct_C_,
@@ -586,13 +589,14 @@ int portRemakeCmdFingerDisp(const void* list, int n) {
     if (c == NULL || f == NULL || !boneBox(f, "#h59d9734320c6cd12", 0.0f, 0.0f, b)) {
         return 0;
     }
-    if (list != sListWho || now - sListLast > 2) {
+    if (list != sListWho || portDrawnLapsed(now, sListLast, sListDrawn, 2)) {
         sListWho = list;
         sListAge = 0;
     } else if (now != sListLast) {
         sListAge += (int)(now - sListLast);
     }
     sListLast = now;
+    sListDrawn = portDrawnCount();
     io = ioEnd = 0.0f;
     frames = portRemakeLayoutAnimFrames(c, "#h1e2ded1478404817");
     if (frames > 0 &&
@@ -626,10 +630,11 @@ static int helpRead(void) {
         sHelp.state = 0;
     }
     if (sHelp.state == 0) {
+        const int pending = portRemakeLayoutNamesPending(); /* (read again once the names are known) */
         const PortRemakeLayout* e = portRemakeLayout("ui/battle/#h0233db853f7fc89e.bfres.zst");
         const PortRemakeLayout* c = portRemakeLayout("ui/battle/Command_Layout.bfres.zst");
         f32 lx, ly, tx, ty, b[4];
-        sHelp.state = -1;
+        sHelp.state = pending ? 0 : -1;
         if (e != NULL && c != NULL && portRemakeLayoutBone(c, "#h27afca4e3328ec88", &lx, &ly) &&
             boneBox(e, "#h0b207f2cdd0853d3", lx, ly, b) && portRemakeLayoutBone(e, "#hed8ea7da2fa7bee2", &tx, &ty)) {
             sHelp.box[0] = b[0] * REMAKE_K;
@@ -711,18 +716,22 @@ int portRemakeGetItemOn(void) {
 
 /* the In animations run on the window's age: frames since it was first drawn */
 static const void* sGetWho;
-static u32 sGetLast;
-static int sGetAge;
+static u32 sGetLast, sGetDrawn;
+static int sGetAge, sGetTold; /* (sGetTold: the plate's growing in logged, once a plate) */
 
 static int getAge(const void* who) {
     const u32 now = gp != NULL ? gp->retraceCount : 0;
-    if (who != sGetWho || now - sGetLast > 2) {
+    /* (a phone behind runs up to 3 game frames undrawn between two shown: a gap of retraces alone restarted the plate
+       every frame shown, its In animation never past its first frames, the plate unseen and its name never written) */
+    if (who != sGetWho || portDrawnLapsed(now, sGetLast, sGetDrawn, 2)) {
         sGetWho = who;
         sGetAge = 0;
+        sGetTold = 0;
     } else if (now != sGetLast) {
         sGetAge += (int)(now - sGetLast);
     }
     sGetLast = now;
+    sGetDrawn = portDrawnCount();
     return sGetAge;
 }
 
@@ -772,7 +781,18 @@ int portRemakeGetItemDisp(const void* who, int badge, int alpha, float textW, in
         /* the game's lines (24 apart) centred on the remake's text line */
         *textTop = ty * REMAKE_K + 12.0f * (f32)(lines > 0 ? lines : 1);
     }
-    return sx >= 0.98f && sy >= 0.98f;
+    if (sx >= 0.98f && sy >= 0.98f) {
+        static int sTold;
+        if (!sGetTold && sTold < 16) { /* (once a plate, a few a session: the tests' check) */
+            sGetTold = 1;
+            sTold++;
+            printf("[remake ui] item get plate in after %d game frames, %u frames shown in all\n", age,
+                   portDrawnCount());
+            fflush(stdout);
+        }
+        return 1;
+    }
+    return 0;
 }
 
 int portRemakeGetItemIconDisp(const void* who, int kind, float x, float y, int icon, int alpha) {

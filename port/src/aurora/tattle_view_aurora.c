@@ -4,7 +4,10 @@
 #include "port/tattles_plus.h"
 #include "port/replay.h"
 #include "port/tr.h"
+#include "battle/battle_monosiri.h"
 #include "battle/battle_unit.h"
+#include "driver/msgdrv.h"
+#include "port/pm64_enemy.h"
 #include "mario/mariost.h"
 #include "pmario_sound.h"
 #include <dolphin/pad.h>
@@ -110,6 +113,26 @@ const char* portTattleViewHint(void) {
 void portShotRequestIn(const char* name, int frames); /* shot_aurora.c */
 int portMsgWaiting(int* sel, int* numSel, const char** tag); /* msgdrv.c */
 
+/* the first of the card's own texts (its name, its place, its log page's text) that has none: its tag, or NULL.
+   The place line is left out where the card blanks it (a Paper Mario 64 enemy's) */
+static const char* cardMissingText(int id) {
+    const TattleEntry* t = id > 0 ? battleGetUnitMonosiriPtr(id) : NULL;
+    const char* tags[3];
+    int i;
+    if (t == NULL || gp == NULL) {
+        return NULL;
+    }
+    tags[0] = t->enemyTag;
+    tags[1] = portPm64TattleCardIs(id) ? NULL : t->locationTag;
+    tags[2] = t->tattleLogTag;
+    for (i = 0; i < 3; i++) {
+        if (tags[i] != NULL && !portMsgHas(tags[i])) {
+            return tags[i];
+        }
+    }
+    return NULL;
+}
+
 void portTattleCardShown(const void* card, int id, float x, float y, float curX, float curY, int alpha) {
     static int sOn = -1, sCount, sFull;
     static const void* sLast;
@@ -152,8 +175,12 @@ void portTattleCardShown(const void* card, int id, float x, float y, float curX,
     snprintf(name, sizeof(name), "tattle_%d_%d", id, sCount++);
     portShotRequestIn(name, 2);
     /* the picture: monosiri_disp's quad (32 + x, y - 8, 216 x 160) on the 2D camera (608 x 480, y up, centred) */
-    printf("[tattle] card: kind %d shot %s picture %.0f %.0f %.0f %.0f\n", id, name, 304.0f + 32.0f + x,
-           240.0f - (y - 8.0f), 304.0f + 32.0f + x + 216.0f, 240.0f - (y - 8.0f) + 160.0f);
+    {
+        const char* gone = cardMissingText(id);
+        printf("[tattle] card: kind %d shot %s picture %.0f %.0f %.0f %.0f texts %s%s\n", id, name, 304.0f + 32.0f + x,
+               240.0f - (y - 8.0f), 304.0f + 32.0f + x + 216.0f, 240.0f - (y - 8.0f) + 160.0f,
+               gone != NULL ? "missing " : "ok", gone != NULL ? gone : "");
+    }
     fflush(stdout);
     portTattlesPlusCardShown(id); /* (the Lab tattles_plus: its text box too) */
 }
