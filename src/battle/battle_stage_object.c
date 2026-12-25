@@ -57,6 +57,8 @@ typedef f32 (*IntplSubArgOrderFn)(s32 mode, f32 start, f32 end, s32 cur, s32 ste
 #endif
 #ifdef TARGET_PC
 #include "port/statesync.h"
+#include "port/rules.h"
+#include "port/battle_rules_data.h"
 #include "port/remake_3d_stage_pc.h"
 /* PC port, a shared online battle (port/include/port/statesync.h): every stage event (a falling object, the
  * iron frame, the nozzles' turns and bursts, a background set falling, the units' ceiling-fall reactions)
@@ -107,6 +109,10 @@ extern BattleWeaponData _nozzle_at_base_mario;
 extern BattleWeaponData _nozzle_at_base_monster;
 extern BattleStageNozzleData battle_stage_nozzle_data[];
 extern BattleStageFallObjectData battle_stage_fall_object_data[];
+#ifdef TARGET_PC
+static const BattleWeapon* sFallWeapon; // the falling object that lands now, and what it is
+static s32 sFallType;
+#endif
 
 /**
  * Finds the stage object with the given id (1-based, assigned in BattleStageObjectInit), or NULL.
@@ -4161,6 +4167,9 @@ static s32 _object_fall_attack(EventEntry* event, BOOL isFirstCall) {
                 }
             }
             if (e->kind == 0) {
+#ifdef TARGET_PC
+                s32 mercy;
+#endif
                 BattleSamplingEnemy(&targets, weapon, BattleGetSystemPtr(wp)->unitId, 1, weapon->targetClassFlags, weapon->targetPropertyFlags, -wp->alliances[1].attackDirection);
                 if (targets.numTargets <= 0) {
                     evtSetValue(event, outArg, event->userdata[1]);
@@ -4171,6 +4180,18 @@ static s32 _object_fall_attack(EventEntry* event, BOOL isFirstCall) {
                 e->unitId = unitId;
                 e->partId = partId;
                 e->noAc = 1;
+#ifdef TARGET_PC
+                // a hurt Mario's mercy (port/rules.h): a fork (4), water (5) or coins in place of the thing picked
+                mercy = weapon->targetClassFlags & TARGET_CLASS_SINGLE
+                            ? portRulesMercyFall(BattleGetUnitPtr(wp, unitId), fd->rates[4] > 0, fd->rates[5] > 0)
+                            : PORT_MERCY_FALL_NONE;
+                if (mercy == PORT_MERCY_FALL_FORK || mercy == PORT_MERCY_FALL_WATER) {
+                    e->type = mercy == PORT_MERCY_FALL_FORK ? 4 : 5;
+                    e->weapon = fd->weapons[e->type];
+                } else if (mercy == PORT_MERCY_FALL_COINS) {
+                    e->kind = 2;
+                }
+#endif
                 for (k = i; k >= 0; k--) {
                     o = &w->entries[k];
                     if (((e != o) && (o->kind == 0)) && (e->unitId == o->unitId)) {
@@ -4226,6 +4247,15 @@ static s32 _object_fall_attack(EventEntry* event, BOOL isFirstCall) {
         }
         acCount = 0;
         done = 0;
+#ifdef TARGET_PC
+        if (e3->kind == 2) { // coins, no weapon and no damage
+            unit = BattleGetUnitPtr(wp, e3->unitId);
+            BtlUnit_GetHitPos(unit, BattleGetUnitPartsPtr(e3->unitId, e3->partId), &hit.x, &hit.y, &hit.z);
+            portRulesMercyCoins(hit.x, hit.y, hit.z);
+            e3->index = -1;
+            continue;
+        }
+#endif
         if (e3->kind == 0) {
             unit = BattleGetUnitPtr(wp, e3->unitId);
             part = BattleGetUnitPartsPtr(e3->unitId, e3->partId);
@@ -4340,6 +4370,10 @@ static s32 _object_fall_attack(EventEntry* event, BOOL isFirstCall) {
                 continue;
             }
             weapon3 = &e3->weapon.weapon;
+#ifdef TARGET_PC
+            sFallWeapon = weapon3; // (portStageWakeId)
+            sFallType = e3->type;
+#endif
             if (e3->kind == 1) {
                 BattleAudience_Case_FallObject_Aud(e3->unitId, e3->type);
                 psndSFXOff(e3->sfxId);
@@ -4480,6 +4514,48 @@ static s32 _object_fall_attack(EventEntry* event, BOOL isFirstCall) {
     evtSetValue(event, outArg, event->userdata[1]);
     return 2;
 }
+
+#ifdef TARGET_PC
+int portStageWakeId(const BattleWeapon* weapon, int targetAlliance) {
+    const BattleWork* wp = _battleWorkPointer;
+    const BattleStageObjectWork* sw = STAGE_WORK(wp);
+    const s32 rank = (s32)(sw->fallObjectData - battle_stage_fall_object_data);
+
+    if (sw->fallObjectData != NULL && rank >= 0 && rank < 4) {
+        if (weapon == &sw->fallObjectData->frameWeapon.weapon) {
+            return PORT_WAKE_FRAME + rank;
+        }
+        if (weapon == sFallWeapon && sFallType >= 0 && sFallType < 9) {
+            return PORT_WAKE_FALL + rank * 9 + sFallType;
+        }
+    }
+    if ((weapon == sw->nozzleWeapons[0] || weapon == sw->nozzleWeapons[1]) && sw->nozzleType >= 0 && sw->nozzleType < 4) {
+        return PORT_WAKE_NOZZLE + sw->nozzleType;
+    }
+    if (weapon == &wp->fbatInfo->setup->stageData->bgAWeapon || weapon == &wp->fbatInfo->setup->stageData->bgBWeapon) {
+        if (!(weapon->targetClassFlags & (TARGET_CLASS_NO_OPPOSING_ALLIANCE | TARGET_CLASS_NO_OWN_ALLIANCE))) {
+            return PORT_WAKE_WALLS;
+        }
+        return PORT_WAKE_WALLS + (targetAlliance == 0 ? 1 : 2);
+    }
+    return -1;
+}
+
+int portStageNozzleAtMario(void) {
+    const BattleStageObjectWork* sw = STAGE_WORK(_battleWorkPointer);
+    s32 i;
+
+    if (sw->nozzleData == NULL || sw->nozzleType <= 0) { // (-1: not picked yet; 0: fog)
+        return 0;
+    }
+    for (i = 0; i < 3; i++) {
+        if (_get_nozzle_attack_index(i) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
 
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_stage_object.inc"

@@ -20,6 +20,10 @@
 
 static USER_FUNC(mario_kirimomi);
 static USER_FUNC(z);
+#ifdef TARGET_PC
+static USER_FUNC(portTumbleReset);
+static USER_FUNC(portTumbleArm);
+#endif
 
 /** Event script: puts the active partner (by party id) into its hurt pose during the flight through space. */
 static EVT_BEGIN(party_damage_pose)
@@ -119,6 +123,10 @@ static EVT_BEGIN(mario_fly)
     // Paper Cut: a flight after the ending (Fahr Outpost's cannon again, GitHub #77) lands on the Moon's first
     // crater by its west road, not in the story's crash (moo_04 then would play the X-Naut hideout's scene)
     IF_INT_GREATER(GSW(GSW_STORY_PROGRESS), STORY_STG8_END_AFTER_THE_BATTLE)
+        // The story's crash (moo_00's first visit) is what stands them up again; do it here instead, and stop the
+        // spin (it runs on until the map has changed): the partner was left tilted on the Moon after a repeat trip
+        CALL(portTumbleReset)
+        CALL(evt_mario_dispflag_onoff, 0, 2)
         CALL(evt_bero_mapchange, STRING("moo_00"), STRING("w_bero"))
         RETURN
     END_IF
@@ -133,6 +141,9 @@ EVT_END()
  * and the flight scene (mario_fly) with Mario and the partner tumbling.
  */
 EVT_BEGIN(moo_03_init_evt)
+#ifdef TARGET_PC
+    CALL(portTumbleArm)
+#endif
     CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STG7_MON1"))
     CALL(evt_snd_envon, PSND_FADE_RESTART | PSND_FADE_IN, STRING("ENV_STG7_MOO3"))
     CALL(evt_map_playanim, STRING("hosi_01"), 1, 0)
@@ -145,6 +156,38 @@ EVT_BEGIN(moo_03_init_evt)
     END_INLINE_EVENT
     RETURN
 EVT_END()
+
+#ifdef TARGET_PC
+static int sTumbleStopped;
+
+/** Paper Cut: a new flight spins again. */
+static USER_FUNC(portTumbleArm) {
+    sTumbleStopped = 0;
+    return EVT_RETURN_DONE;
+}
+
+/** Paper Cut: stops the spin and puts Mario and the partner upright, full size, with no rotation offset. */
+static USER_FUNC(portTumbleReset) {
+    MarioWork* mario = marioGetPtr();
+    PartyEntry* party = partyGetPtr(0);
+
+    if (getenv("TTYD_TEST_NO_TUMBLE_RESET") != NULL) { /* test only: the unfixed flight, for the before shots */
+        return EVT_RETURN_DONE;
+    }
+    sTumbleStopped = 1;
+    mario->scale.x = mario->scale.y = mario->scale.z = 1.0f;
+    mario->rotOfs.y = 0.0f;
+    mario->rot.z = 0.0f;
+    if (party != NULL) {
+        party->scale.x = party->scale.y = party->scale.z = 1.0f;
+        party->rotOfsY = 0.0f;
+        party->rotation = 0.0f;
+    }
+    printf("[moon cannon] tumble reset\n");
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+#endif
 
 /**
  * Script helper: stores in LW(0) the camera distance, as an event float,
@@ -165,6 +208,11 @@ static USER_FUNC(mario_kirimomi) {
     MarioWork* mario = marioGetPtr();
     PartyEntry* party = partyGetPtr(0);
 
+#ifdef TARGET_PC
+    if (sTumbleStopped) {
+        return EVT_RETURN_BLOCK;
+    }
+#endif
     mario->rotOfs.y = mario->wPlayerCollisionBox.y / 2;
     mario->rot.z -= 10.0f;
     mario->rot.z = fmod(mario->rot.z, 360.0);

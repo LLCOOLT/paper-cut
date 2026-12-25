@@ -1838,6 +1838,11 @@ BOOL PORT_HOOKABLE(BattleAudienceItemOn)(s32 index, u16 itemId, s32 numItems) {
 #endif
     if (audience_kind[member->type].itemTable->type == 0)
         return FALSE;
+#ifdef TARGET_PC
+    if (portRulesThrowRuled() && itemId == 0 &&
+        portRulesThrowTable(member->type, (const int*)audience_kind[member->type].itemTable)[0] == 0)
+        return FALSE;
+#endif
 #if VERSION >= VERSION_JP
     if (itemId >= 0x79 && itemId < 0xEC && swGet(GSWF_ITEM_TUTORIAL_SEEN) == 0)
         return FALSE;
@@ -1871,6 +1876,13 @@ BOOL PORT_HOOKABLE(BattleAudienceItemOn)(s32 index, u16 itemId, s32 numItems) {
         item = BattleAudienceItemGetPtr(0);
         for (; i < numItems; i++, item++) {
             if (!(item->flags & AUDIENCE_ITEM_FLAG_ACTIVE)) {
+#ifdef TARGET_PC
+                const int thrown = portRulesMercyThrow(member->type, itemId); // a hurt Mario's mercy (port/rules.h)
+                if (thrown < 0) {
+                    return FALSE;
+                }
+                itemId = (u16)thrown;
+#endif
                 item->flags |= AUDIENCE_ITEM_FLAG_ACTIVE;
                 item->state = 0;
                 item->audienceId = index;
@@ -1890,7 +1902,19 @@ BOOL PORT_HOOKABLE(BattleAudienceItemOn)(s32 index, u16 itemId, s32 numItems) {
  */
 static void BattleAudienceSetThrowItemMax(void) {
     BattleAudience* audience = BattleAudienceBaseGetPtr();
+#ifdef TARGET_PC
+    s32 r;
+
+    if (portRulesThrowRuled()) { // the remake: fewer throws ("rules_audience_gifts", port/rules.h)
+        audience->itemThrowMax = portRulesThrowMax(-1);
+        audience->itemThrowCount = 0;
+        audience->presentHitCount = 0;
+        return;
+    }
+    r = irand(100);
+#else
     s32 r = irand(100);
+#endif
 
     if (r < 80) {
         audience->itemThrowMax = 0;
@@ -1901,6 +1925,9 @@ static void BattleAudienceSetThrowItemMax(void) {
     } else if (r < 100) {
         audience->itemThrowMax = 3;
     }
+#ifdef TARGET_PC
+    portRulesThrowMax(audience->itemThrowMax); // (its trace line)
+#endif
     audience->itemThrowCount = 0;
     audience->presentHitCount = 0;
 }
@@ -1999,7 +2026,11 @@ static void BattleAudienceItemCtrlProcess(void) {
             case 0: {
                 it->flags |= AUDIENCE_ITEM_FLAG_VISIBLE;
                 if (it->itemType == 0) {
+#ifdef TARGET_PC
+                    s32* tbl = (s32*)portRulesThrowTable(((BattleAudienceMember*)aud)->type, (const int*)kd->itemTable);
+#else
                     s32* tbl = (s32*)kd->itemTable;
+#endif
                     s32 cnt = 0;
                     s32 sum;
                     s32 acc;
@@ -2017,6 +2048,11 @@ static void BattleAudienceItemCtrlProcess(void) {
                     if (cnt == 0) {
                         goto done;
                     }
+#ifdef TARGET_PC
+                    if (sum <= 0) { // (a list of nothing but zeros: a kind that never throws)
+                        goto done;
+                    }
+#endif
                     r = irand(sum);
                     j = 0;
                     acc = 0;
@@ -2027,6 +2063,11 @@ static void BattleAudienceItemCtrlProcess(void) {
                         acc += tbl[j * 2 + 1];
                     }
                     it->itemType = tbl[j * 2];
+#ifdef TARGET_PC
+                    if (portRulesThrowDropped(it->itemType)) {
+                        goto done;
+                    }
+#endif
                 }
                 it->timer = i + 180;
                 it->scale = 1.0f;
@@ -3978,10 +4019,23 @@ void PORT_HOOKABLE(BattleAudience_ApRecoveryBuild)(StarPowerInfo* info) {
         pm = 1.0f;
     }
 #ifdef TARGET_PC
+    { // remake balance with the remake linked: by its own numbers
+        int gain, chance;
+        if (portStarPowerLinked(info, &gain, &chance)) {
+            audience->starPowerGain = audience->starPowerGain + gain;
+            if (irand(100) < chance) {
+                BattleBreakSlot_PointInc();
+            }
+            return;
+        }
+    }
     { // Enhancements remake balance: the gain by source (crowd up; commands, Danger/Peril, BINGO down)
         f32 bingo = BattleBreakSlot_GetBreakTurn() >= 1 ? BattleBreakSlotGetPtr()->spMultiplier : 1.0f;
         if (portStarPowerRemake(&root, &a, &b, &mm, &pm, &bingo)) {
             audience->starPowerGain = audience->starPowerGain + (s32)(pm * (mm * (cnt * (root * (a + b)))) * bingo);
+            portRuleTrace("remake_balance, Star Power gain", 1, "%d hundredths by Paper Cut's shares (command %d%%, Stylish %d)",
+                          (int)(pm * (mm * (cnt * (root * (a + b)))) * bingo), (int)(info->spAcSuccessMultiplier * 100.0f),
+                          (int)info->stylishCommandMultiplier);
             if (irand(100) < (u8)info->bingoSlotChance) {
                 BattleBreakSlot_PointInc();
             }
@@ -3993,6 +4047,11 @@ void PORT_HOOKABLE(BattleAudience_ApRecoveryBuild)(StarPowerInfo* info) {
         audience->starPowerGain = audience->starPowerGain + (s32)((pm * (mm * (cnt * (scale * root * (a + b))))) * BattleBreakSlotGetPtr()->spMultiplier);
     } else {
         audience->starPowerGain = audience->starPowerGain + (s32)((mm * (cnt * (scale * root * (a + b)))) * pm);
+#ifdef TARGET_PC
+        portRuleTrace("remake_balance, Star Power gain", 0, "%d hundredths (command %d%%, Stylish %d)",
+                      (int)((mm * (cnt * (scale * root * (a + b)))) * pm), (int)(info->spAcSuccessMultiplier * 100.0f),
+                      (int)info->stylishCommandMultiplier);
+#endif
     }
     if (irand(100) < (u8)info->bingoSlotChance) {
         BattleBreakSlot_PointInc();
@@ -5450,7 +5509,11 @@ void PORT_HOOKABLE(BattleAudience_Case_TurnEnd)(void) {
             audience->turnEndPhaseEventChance = 100;
         }
         for (i = 0; i < group->numEnemies; i++, setup++) {
+#ifdef TARGET_PC
+            sum += portRulesEnemyLevel(setup->unitKindParams->unitType, setup->unitKindParams->level); // (port/rules.h)
+#else
             sum += setup->unitKindParams->level;
+#endif
         }
         turns = sum * 2 / mario->level;
         if (turns < 5) {
@@ -5503,7 +5566,11 @@ void PORT_HOOKABLE(BattleAudience_Case_Appeal)(BattleUnit* unit) {
         audience->numStylishCommandsThisAttack = 1;
 #else
     if (BattleAudience_GetPPAudienceNum() > 0.0f) {
+#ifdef TARGET_PC
+        audience->starPowerGain += (s32)(BattleAudience_GetPPAudienceNum() / 4.0f) + portRulesAppealBase(25);
+#else
         audience->starPowerGain += (s32)(BattleAudience_GetPPAudienceNum() / 4.0f) + 25;
+#endif
         if (unit->badgesEquipped.SuperAppeal) {
             audience->starPowerGain += unit->badgesEquipped.SuperAppeal * 25;
         }

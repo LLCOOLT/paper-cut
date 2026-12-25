@@ -13,11 +13,14 @@
 #include "port/look_hp.h"
 #include "port/members.h"
 #include "port/scene_skip.h"
+#include "port/statesync.h" /* (portStateSyncHostPage) */
 #include "port/menu_tap.h"
 #include "port/view.h"
+#include "wide_x.h" /* WIDE_SCISSOR: the lists' cuts on a widened frame */
 #include "port/platform.h"
 #include "port/toggles.h" /* portDrawFrames */
 #include "port/legend_rank.h"
+#include "port/rules.h"
 #include "port/spm.h"
 #include "port/costume.h" /* a partner's character pack worn: its name */
 #include "port/superluigi.h" /* a partner's row: her own picture (portSlFriendIconForce) */
@@ -41,6 +44,7 @@
 #include "evt/evt_johoya.h"
 #include "evt/evt_lottery.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include "memory.h"
 #include "party.h"
 #include "system.h"
@@ -514,6 +518,9 @@ USER_FUNC(unitwin_window_select_func) {
             break;
     }
 
+#ifdef TARGET_PC
+    portStateSyncHostPage("a list of stats or partners");
+#endif
     prev = wp->cursor;
     if (keyGetDirRep(0) & DEMO_STICK_DOWN) {
         wp->cursor += 1.0f;
@@ -681,7 +688,11 @@ USER_FUNC(unitwin_window_select_func) {
                 event->lwData[0] = 1;
                 event->lwData[1] = badge_bottakuru100_table[i];
                 event->lwData[2] = (EvtWord)itemDataTable[event->lwData[1]].id;
+#ifdef TARGET_PC
+                event->lwData[3] = portRulesPitPrice(event->lwData[1], itemDataTable[event->lwData[1]].buy_price, evtGetValue(NULL, GSW(GSW_JON_FLOOR))); // remake rules: its own prices
+#else
                 event->lwData[3] = ((evtGetValue(NULL, GSW(GSW_JON_FLOOR)) + 11) * itemDataTable[event->lwData[1]].buy_price) / 10;
+#endif
                 event->lwData[4] = itemDataTable[event->lwData[1]].bp_cost;
                 wp->mode = 0;
                 return EVT_RETURN_YIELD;
@@ -1538,6 +1549,9 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
         PSMTXTrans(mtx, -126.0f, -113.0f, 0.0f);
         iconNumberDispGx(mtx, wp->coin, 0, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
         if ((delta = coin - wp->coin)) {
+#ifdef TARGET_PC
+            const s32 coinWas = wp->coin;
+#endif
             delta /= 10;
             if (!delta) {
                 delta = coin > wp->coin ? 1 : -1;
@@ -1576,6 +1590,10 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
             }
         }
 #else
+#ifdef TARGET_PC
+            if ((wp->flags & UNITWIN_FLAG_COIN) || !portInterpPlaysHere() ||
+                !portMenuSfxPaid((wp->flags & UNITWIN_FLAG_SUPER_COIN) != 0, coinWas, wp->coin))
+#endif
             if (!unitwin_coin_se_wait) {
 #ifdef TARGET_PC
                 if (portInterpPlaysHere())
@@ -1650,7 +1668,7 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
             FontDrawString(81.0f, 111.0f, msgSearch("msg_window_title_1"));
             FontDrawEdgeOff();
             GXGetScissor(&sl, &st, &sw, &sh);
-            GXSetScissor(0x120, 0xA2, 0x11C, 0xBE - h);
+            WIDE_SCISSOR(0x120, 0xA2, 0x11C, 0xBE - h);
             for (i = 0; i < 32; i++) {
                 s32 id = pouchKeepItem(i);
                 ItemData* item = &itemDataTable[id];
@@ -1752,7 +1770,7 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
                 }
             }
             GXGetScissor(&sl, &st, &sw, &sh);
-            GXSetScissor(0x120, 0xA2, 0x11C, 0xBE - h);
+            WIDE_SCISSOR(0x120, 0xA2, 0x11C, 0xBE - h);
             for (tbl = badge_bottakuru100_table, i = 0; i < max; i++) {
 
                 GXColor color = {0x00, 0x00, 0x00, 0xFF};
@@ -1824,7 +1842,11 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
                                 xoff = 0;
                                 break;
                             case 15:
+#ifdef TARGET_PC
+                                sprintf(buf, "%3d", portRulesPitPrice((s32)(item - itemDataTable), item->buy_price, evtGetValue(NULL, GSW(GSW_JON_FLOOR)))); // remake rules: its own prices
+#else
                                 sprintf(buf, "%3d", item->buy_price * (evtGetValue(NULL, 0xF5DE06A9) + 11) / 10);
+#endif
                                 sc = 1.0f;
                                 xoff = -14;
                                 break;
@@ -1907,7 +1929,7 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
                 }
             }
             GXGetScissor(&sl, &st, &sw, &sh);
-            GXSetScissor(0x120, 0xA2, 0x11C, 0xBE - h);
+            WIDE_SCISSOR(0x120, 0xA2, 0x11C, 0xBE - h);
             for (i = 0, info = jdt->info; i < wp->count; i++, info++) {
                 char buf[32];
                 GXColor color;
@@ -1964,7 +1986,7 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
             FontDrawString(177.0f, 111.0f, msgSearch("msg_window_title_8"));
             FontDrawEdgeOff();
             GXGetScissor(&sl, &st, &sw, &sh);
-            GXSetScissor(0x120, 0xA2, 0x11C, 0xBE - h);
+            WIDE_SCISSOR(0x120, 0xA2, 0x11C, 0xBE - h);
             for (i = 0; party_id_table[i]; i++) {
                 const char* name;
                 s32 ty;
@@ -2092,7 +2114,7 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
             FontDrawString(177.0f, 111.0f, msgSearch("msg_window_title_10"));
             FontDrawEdgeOff();
             GXGetScissor(&sl, &st, &sw, &sh);
-            GXSetScissor(0x120, 0xA2, 0x11C, 0xBE - h);
+            WIDE_SCISSOR(0x120, 0xA2, 0x11C, 0xBE - h);
             for (i = 0; i < wp->count; i++) {
                 char buf[32];
                 char help[16];
@@ -2195,7 +2217,7 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
             FontDrawString(177.0f, 111.0f, msgSearch("msg_window_title_10"));
             FontDrawEdgeOff();
             GXGetScissor(&sl, &st, &sw, &sh);
-            GXSetScissor(0x120, 0xA2, 0x11C, 0xBE - h);
+            WIDE_SCISSOR(0x120, 0xA2, 0x11C, 0xBE - h);
             for (i = 0; i < wp->count; i++) {
                 char buf[32];
                 char help[16];
@@ -2274,7 +2296,7 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
             FontDrawString(177.0f, 111.0f, msgSearch("msg_window_title_10"));
             FontDrawEdgeOff();
             GXGetScissor(&sl, &st, &sw, &sh);
-            GXSetScissor(0x120, 0xA2, 0x11C, 0xBE - h);
+            WIDE_SCISSOR(0x120, 0xA2, 0x11C, 0xBE - h);
             for (i = 0; i < 3; i++) {
                 char buf[32];
                 char help[16];
@@ -2340,43 +2362,43 @@ static void evt_unitwin_disp_func(CameraId cameraId, void* param) {
             case 11:
             case 14:
             case 15:
-                strcpy(text, msgSearch("msg_window_select_6"));
+                MSG_COPY(text, msgSearch("msg_window_select_6"));
                 break;
             case 17:
-                strcpy(text, msgSearch("msg_window_select_8"));
+                MSG_COPY(text, msgSearch("msg_window_select_8"));
                 break;
             case 18:
-                strcpy(text, msgSearch("msg_window_select_7"));
+                MSG_COPY(text, msgSearch("msg_window_select_7"));
                 break;
             case 13:
             case 16:
-                strcpy(text, msgSearch("msg_window_select_10"));
+                MSG_COPY(text, msgSearch("msg_window_select_10"));
                 break;
             case 2:
             case 12:
-                strcpy(text, msgSearch("msg_window_select_2"));
+                MSG_COPY(text, msgSearch("msg_window_select_2"));
                 break;
             case 3:
-                strcpy(text, msgSearch("msg_window_select_3"));
+                MSG_COPY(text, msgSearch("msg_window_select_3"));
                 break;
             case 4:
-                strcpy(text, msgSearch("msg_window_select_4"));
+                MSG_COPY(text, msgSearch("msg_window_select_4"));
                 break;
             case 5:
-                strcpy(text, msgSearch("msg_window_select_11"));
+                MSG_COPY(text, msgSearch("msg_window_select_11"));
                 break;
             case 6:
-                strcpy(text, msgSearch("msg_window_select_11"));
+                MSG_COPY(text, msgSearch("msg_window_select_11"));
                 break;
             case 7:
-                strcpy(text, msgSearch("msg_window_select_12"));
+                MSG_COPY(text, msgSearch("msg_window_select_12"));
                 break;
             case 8:
             case 9:
-                strcpy(text, msgSearch("msg_window_select_9"));
+                MSG_COPY(text, msgSearch("msg_window_select_9"));
                 break;
             case 10:
-                strcpy(text, msgSearch("msg_window_select_9_1"));
+                MSG_COPY(text, msgSearch("msg_window_select_9_1"));
                 break;
         }
         line1 = text;

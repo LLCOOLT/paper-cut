@@ -30,6 +30,7 @@ static void winPageScissor(float x, float y, float w, float h); /* (below) */
 #include "icon_ids.h"
 #include "libc_decls.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include <dolphin/pad.h>
 #include <demo/DEMOPad.h>
 #ifdef PORT_MODS
@@ -226,6 +227,7 @@ static int winBadgeRemakeMouse(WindowWork* w) {
     } else if (w->badge.state == 10) {
         tab = w->badge.tab;
         cnt = (tab == 0 ? pouchGetHaveBadgeCnt() : w->badge.count) - w->badge.page[tab] * 8;
+        portMenuSfxMouse(RMS_LIST);
         if (portWinMouse(&w->badge.sel[tab], w->badge.page[tab] * 8, cnt < 8 ? cnt : 8, x0, (y0 + y1) / 2.0f, 0.0f, dy,
                          1, x1 - x0, y0 < y1 ? y1 - y0 : y0 - y1, SFX_NAME_WORD(0x20035))) {
             w->buttonTrg |= PAD_BUTTON_A;
@@ -495,6 +497,7 @@ s32 PORT_HOOKABLE(winBadgeMain)(WindowWork* w) {
     } else if (w->badge.state == 10) {
         tab = w->badge.tab;
         cnt = (tab == 0 ? pouchGetHaveBadgeCnt() : w->badge.count) - w->badge.page[tab] * 8;
+        portMenuSfxMouse(RMS_LIST);
         if (portWinMouse(&w->badge.sel[tab], w->badge.page[tab] * 8, cnt < 8 ? cnt : 8, -110.0f, 110.0f, 0.0f, 23.0f, 1, 260.0f, 23.0f, SFX_NAME_WORD(0x20035))) {
             w->buttonTrg |= PAD_BUTTON_A;
         }
@@ -535,7 +538,7 @@ remake_mouse:
             } else if (w->buttonTrg & PAD_TRIGGER_Z) {
                 winSortEntry(w, w->badge.tab == 0 ? WIN_SORT_BADGE_ALL : WIN_SORT_BADGE_EQUIP, -310.0f, 150.0f);
                 w->savedState = w->badge.state;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_SORT_IN);
                 w->badge.state = 1000;
             }
             w->helpTgtX = -270.0f;
@@ -554,6 +557,7 @@ remake_mouse:
             pages = (cnt + 7) / 8;
             tab = w->badge.tab;
 #ifdef TARGET_PC
+            WIN_SFX_FROM(w->badge.sel[tab], w);
             /* the second screen's menu: the game wears the badge or takes it off, from a tap
                (port/companion.h); the equipped list's mark changes here at once */
             if (gPortCompanionMenu && (w->buttonTrg & PAD_BUTTON_A)) {
@@ -572,21 +576,21 @@ remake_mouse:
                 if (tab == 0) {
                     s32 idx = w->badge.sel[tab];
                     if (pouchEquipCheckBadgeIndex(idx)) {
-                        psndSFXOn(SFX_NAME_WORD(0x20039));
+                        WIN_SFX(SFX_NAME_WORD(0x20039), RMS_BADGE_OFF);
                         pouchUnEquipBadgeIndex(idx);
 #ifdef TARGET_PC
                         portStateSyncCoopBadgeWorn(pouchHaveBadge(idx), 0);
                     } else if (portBadgeComboWearRefused(pouchHaveBadge(idx))) {
-                        psndSFXOn(SFX_NAME_WORD(0x20014)); /* (why: the help box, below) */
+                        WIN_SFX(SFX_NAME_WORD(0x20014), RMS_NO); /* (why: the help box, below) */
 #endif
                     } else if (pouch->availableBP >= itemDataTable[pouchHaveBadge(idx)].bp_cost) {
-                        psndSFXOn(SFX_NAME_WORD(0x20038));
+                        WIN_SFX(SFX_NAME_WORD(0x20038), RMS_BADGE_ON);
                         pouchEquipBadgeIndex(idx);
 #ifdef TARGET_PC
                         portStateSyncCoopBadgeWorn(pouchHaveBadge(idx), 1);
 #endif
                     } else {
-                        psndSFXOn(SFX_NAME_WORD(0x20014));
+                        WIN_SFX(SFX_NAME_WORD(0x20014), RMS_NO);
                     }
                     pouchReviseMarioParam();
                     pouchRevisePartyParam();
@@ -596,20 +600,22 @@ remake_mouse:
                     WindowWork* wt = (WindowWork*)((s32*)w + tab);
                     s32 idx = w->badge.list[wt->badge.sel[0]].idx;
                     if (w->badge.list[wt->badge.sel[0]].equipped) {
-                        psndSFXOn(SFX_NAME_WORD(0x20039));
+                        WIN_SFX(SFX_NAME_WORD(0x20039), RMS_BADGE_OFF);
                         pouchUnEquipBadgeIndex(idx);
                         w->badge.list[wt->badge.sel[0]].equipped = 0;
 #ifdef TARGET_PC
                         portStateSyncCoopBadgeWorn(pouchHaveBadge(idx), 0);
                     } else if (portBadgeComboWearRefused(pouchHaveBadge(idx))) {
-                        psndSFXOn(SFX_NAME_WORD(0x20014));
+                        WIN_SFX(SFX_NAME_WORD(0x20014), RMS_NO);
 #endif
                     } else if (pouch->availableBP >= itemDataTable[pouchHaveBadge(idx)].bp_cost) {
-                        psndSFXOn(SFX_NAME_WORD(0x20038));
+                        WIN_SFX(SFX_NAME_WORD(0x20038), RMS_BADGE_ON);
                         pouchEquipBadgeIndex(idx);
                         w->badge.list[wt->badge.sel[0]].equipped = 1;
 #ifdef TARGET_PC
                         portStateSyncCoopBadgeWorn(pouchHaveBadge(idx), 1);
+                    } else {
+                        WIN_SFX_ONLY(RMS_NO);
 #endif
                     }
                     pouchReviseMarioParam();
@@ -627,14 +633,14 @@ remake_mouse:
                     w->badge.page[tab] = 0;
                 }
                 w->badge.sel[tab] = w->badge.page[tab] * 8;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->badge.sel[tab], RMS_LIST, RMS_LIST_END);
             } else if (w->buttonRep & PAD_TRIGGER_R) {
                 w->badge.page[tab]++;
                 if (w->badge.page[tab] >= pages) {
                     w->badge.page[tab] = pages - 1;
                 }
                 w->badge.sel[tab] = w->badge.page[tab] * 8;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->badge.sel[tab], RMS_LIST, RMS_LIST_END);
 #ifdef TARGET_PC
             } else if (portListPageRows() && (w->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT))) {
                 /* Left and Right page through the list, as L and R (port/include/port/qol.h) */
@@ -646,18 +652,18 @@ remake_mouse:
                     w->badge.page[tab] = pages - 1;
                 }
                 w->badge.sel[tab] = w->badge.page[tab] * 8;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->badge.sel[tab], RMS_LIST, RMS_LIST_END);
 #endif
             } else if (w->dirRep & DEMO_STICK_UP) {
                 w->badge.sel[tab]--;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->badge.sel[tab], RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_DOWN) {
                 w->badge.sel[tab]++;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->badge.sel[tab], RMS_LIST, RMS_LIST_END);
             } else if (w->buttonTrg & PAD_TRIGGER_Z) {
                 winSortEntry(w, tab == 0 ? WIN_SORT_BADGE_ALL : WIN_SORT_BADGE_EQUIP, -310.0f, 150.0f);
                 w->savedState = w->badge.state;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_SORT_IN);
                 w->badge.state = 1000;
             }
             if (w->badge.sel[tab] < 0) {
@@ -974,9 +980,9 @@ void PORT_HOOKABLE(winBadgeDisp)(s32 camId, void* param, s32 n) {
 #endif
 #if VERSION >= VERSION_US
     tw = FontGetMessageWidth(msgSearch("msg_menu_badge_nokori")) * 0.5f + 60.0f;
-    winFontSet((Vec){4.0f + (16.0f + ((x - 260.0f) + (150.0f - tw))), ((20.0f + (y - 108.0f)) - 18.0f) + (10 - Q) * 13, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black, msgSearch("msg_menu_badge_nokori"));
+    winFontSet((Vec){4.0f + (16.0f + ((x - 260.0f) + (150.0f - tw))), ((20.0f + (y - 108.0f)) - 18.0f) + (10 - Q) * 13, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black, MSG_PLAIN(msgSearch("msg_menu_badge_nokori")));
 #else
-    winFontSet((Vec){x - 180.0f, ((20.0f + (y - 108.0f)) - 18.0f) + (10 - Q) * 13, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black, msgSearch("msg_menu_badge_nokori"));
+    winFontSet((Vec){x - 180.0f, ((20.0f + (y - 108.0f)) - 18.0f) + (10 - Q) * 13, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black, MSG_PLAIN(msgSearch("msg_menu_badge_nokori")));
 #endif
 #if VERSION <= VERSION_DEMO_JP
     winFontSet((Vec){x - 145.0f, ((20.0f + (y - 102.0f)) - 18.0f) + (10 - Q) * 13, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, black, "%d", pouch->availableBP);
@@ -1083,7 +1089,7 @@ static void badge_disp(WindowWork* w, f32 xo, f32 yo) {
         winIconSet(itemDataTable[badge].icon_id, (Vec){xo - 75.0f, (scroll + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.54f, 0.54f, 0.54f}, colA);
         item = &itemDataTable[badge];
         winFontInit();
-        winFontSet((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, item->id);
+        winFontSet((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, MSG_PLAIN(item->id));
         cost = &item->bp_cost;
         winFontSet((Vec){130.0f + xo, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, "%d", *cost);
 #else
@@ -1103,13 +1109,13 @@ static void badge_disp(WindowWork* w, f32 xo, f32 yo) {
         item = &itemDataTable[badge];
         winFontInit();
 #if VERSION >= VERSION_US
-        winFontSetWidth((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, 170.0f, msgSearch(item->name));
+        winFontSetWidth((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, 170.0f, MSG_PLAIN(msgSearch(item->name)));
 #else
-        winFontSet((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, item->id);
+        winFontSet((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, MSG_PLAIN(item->id));
 #endif
         cost = &item->bp_cost;
         sprintf(buf, "%s", winZenkakuStr(*cost));
-        winFontSet((Vec){(142.0f + xo) - (f32)(FontGetMessageWidth(buf) / 2), scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, buf);
+        winFontSet((Vec){(142.0f + xo) - (f32)(FontGetMessageWidth(buf) / 2), scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, MSG_TEXT(buf));
 #endif
         winTexInit((TEXPalette*)*w->res->data);
         for (j = 0; j < *cost; j++) {
@@ -1144,14 +1150,14 @@ static void badge_disp(WindowWork* w, f32 xo, f32 yo) {
         width = 0.7f * (f32)(u32)FontGetMessageWidth(msgSearch("msg_menu_sort_narabikae"));
         winFontInit();
         width = xo + (220.0f - width);
-        winFontSet((Vec){width, 20.0f + ((yo - 92.0f) - 10.0f), 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, colD, msgSearch("msg_menu_sort_narabikae"));
+        winFontSet((Vec){width, 20.0f + ((yo - 92.0f) - 10.0f), 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, colD, MSG_PLAIN(msgSearch("msg_menu_sort_narabikae")));
         winIconInit();
         winIconSet(ICON_217, (Vec){width - 30.0f, 20.0f + ((yo - 100.0f) - 10.0f), 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, colU);
         winFontInit();
 #ifdef TTYD_BACKEND_AURORA
         if (portPausePage() == NULL) /* (a page of Paper Cut's over the list: its panel starts under this line) */
 #endif
-        winFontSet((Vec){120.0f + xo, 135.0f + yo, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, colD, msgSearch("msg_menu_badge_hituyou"));
+        winFontSet((Vec){120.0f + xo, 135.0f + yo, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, colD, MSG_PLAIN(msgSearch("msg_menu_badge_hituyou")));
     }
 }
 

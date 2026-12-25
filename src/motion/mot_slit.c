@@ -16,6 +16,9 @@
 #include "mario/mario_pouch.h"
 #include "party/party_motion.h"
 #include <dolphin/pad.h>
+#ifdef TARGET_PC
+#include "port/lent_moves.h"
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_motion_mot_slit.h"
 #endif
@@ -64,7 +67,11 @@ BOOL PORT_HOOKABLE(marioSlitAbilityChk)(void) {
     if (mario->flags & MARIO_FLAG_SLIT_ABILITY_DISABLED) {
         return FALSE;
     }
+#ifdef TARGET_PC
+    if (!portMoveHas(ITEM_PAPER_CURSE)) { /* his own, or lent by a mode (port/lent_moves.h) */
+#else
     if (!pouchCheckItem(ITEM_PAPER_CURSE)) {
+#endif
         return FALSE;
     }
     if (mario->flags & MARIO_FLAG_IS_8_BIT) {

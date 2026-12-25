@@ -14,6 +14,9 @@
 #include "evt/evt_snd.h"
 #include "evt/evt_sub.h"
 #include "tou.h"
+#ifdef TARGET_PC
+#include "port/glitz_champ_pass.h" /* (after chapter 3: the corridor door opens for the champion) */
+#endif
 #include "mario/mario.h"
 #include "evt/evt_story.h"
 #include "driver/casedrv.h"
@@ -353,9 +356,20 @@ EVT_BEGIN(tou_09_init_evt)
     CALL(evt_bero_get_info)
     CALL_CHILD(evt_bero_info_run)
     CALL_CHILD(evt_tou_locker_init)
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): after chapter 3 the door to the corridor opens as
+    // any other; otherwise (and for the title match's shut-in) it sticks shut, as the game has it.
+    CALL(portEvtGlitzPass, LW(3))
+    IF_INT_EQUAL(LW(3), 1)
+        CALL(portEvtGlitzPassLog, STRING("the corridor door"))
+    ELSE
+#endif
     SET_VALUE(LW(0), 0)
     CALL_CHILD(bero_case_switch_off)
     CALL(evt_run_case_evt, CASE_COND_FRONT_A, 1, STRING("n_bero"), 0, PTR(evt_tojikome_msg), 0)
+#ifdef TARGET_PC
+    END_IF
+#endif
     CALL(evt_run_case_evt, CASE_COND_FRONT_A, 1, STRING("t_door_2"), 0, PTR(evt_toile), 0)
     CALL(evt_run_case_evt, CASE_COND_FRONT_A, 1, STRING("t_door_3"), 0, PTR(evt_toile2), 0)
     CALL(evt_hitobj_onoff, STRING("a_door_9_ura"), 1, 0)

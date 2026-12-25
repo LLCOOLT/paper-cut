@@ -113,6 +113,9 @@ static void effCoinFukidashiMain(EffectEntry* effect) {
     if (work->frame >= 61) {
         work->frame = 0;
     }
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    portDispSign((DispCallback)effCoinFukidashiDisp); /* (a sign: driver/dispdrv.h) */
+#endif
     dispEntry(CAMERA_3D, dispCalcZ(&position), 2, (DispCallback)effCoinFukidashiDisp, effect);
 }
 

@@ -31,10 +31,14 @@
 #ifdef TARGET_PC
 #include "port/button_markup.h" // PORT_ICON_PAD_BASE: players 2-4's own button icons
 #include "port/remake_3d.h"     // portRemakeItemDraw: the remake's 3D field items
+#include "port/daynight.h"      // portDayNightThing: a thing drawn in the field
 #include "port/remake_icons.h"  // portRemakeIconPickBin: the remake icons' per-item picks
 #include "port/ss_things.h"     // portSsThingIconBin: Sticker Star's Things' own icons
 #include "port/nostalgic.h"     // portNostalgicIconBin: Nostalgic Tunes' own icon
+#include "port/star_finder.h"   // portStarFinderIconBin: Star Finder's own icon
+#include "port/gold_bump.h"     // portGoldBumpIconBin: the golden Whacka Bump's own icon
 #include "port/members.h"       // portIconOwnFaceGame: a named partner's own face
+#include "port/rando_pool.h"     // portRandoPoolIconBin: a partner as the randomizer's item
 
 /* a GameCube button's icons (0 A, 1 B, 2 X, 3 Y, 4 Z, 5 L, 6 R, 7 Start), released and pressed */
 static const u16 kPortPadIcons[8][2] = {
@@ -56,6 +60,9 @@ static unsigned portIconBinIdPc(unsigned iconId) {
         const unsigned k = iconId - PORT_ICON_GC_BASE; /* (the GameCube's own, always: button_markup.h) */
         return kPortPadIcons[k >> 1][k & 1];
     }
+    if (portRandoPoolIconItem(iconId) != 0) {
+        return portRandoPoolIconBin(iconId); /* (a partner as the randomizer's item: their face's frame) */
+    }
     if (iconId == PORT_ICON_AP) {
         return ICON_18B; /* (a coin's frame, 40 x 40: the AP item's picture is the size of one) */
     }
@@ -67,6 +74,12 @@ static unsigned portIconBinIdPc(unsigned iconId) {
     }
     if (portNostalgicIconBin(iconId) != iconId) {
         return portIconBinIdPc(portNostalgicIconBin(iconId)); /* (Nostalgic Tunes: Attack FX R's frame) */
+    }
+    if (portStarFinderIconBin(iconId) != iconId) {
+        return portIconBinIdPc(portStarFinderIconBin(iconId)); /* (Star Finder: Heart Finder's frame) */
+    }
+    if (portGoldBumpIconBin(iconId) != iconId) {
+        return portIconBinIdPc(portGoldBumpIconBin(iconId)); /* (the golden Whacka Bump: the Whacka Bump's frame) */
     }
     if (portSsThingIconBin(iconId) != iconId) {
         /* (a Sticker Star Thing's own: its TTYD look-alike's frame, that id as the game's own would be) */
@@ -98,6 +111,13 @@ typedef struct IconBinData {
     IconFrame frames[1]; // 0x8
 } IconBinData;
 
+/* an animated icon's length in frames; none (a replaced icon.bin's frames can all be 0 long) counts as one */
+#ifdef TARGET_PC
+#define ICON_TICKS(total) ((total) > 0 ? (total) : 1)
+#else
+#define ICON_TICKS(total) total
+#endif
+
 #define ICON_ANIM_TPL(data, dst)                 \
     if ((data)->numIcons > 1) {                  \
         s32 total = 0;                           \
@@ -106,7 +126,7 @@ typedef struct IconBinData {
         for (i = 0; i < (data)->numIcons; i++) { \
             total += (data)->frames[i].delay;    \
         }                                        \
-        t = gp->retraceCount % total;            \
+        t = gp->retraceCount % ICON_TICKS(total);\
         for (i = 0; i < (data)->numIcons; i++) { \
             if (t < (data)->frames[i].delay) {   \
                 dst = (data)->frames[i].tplId;   \
@@ -124,7 +144,7 @@ typedef struct IconBinData {
         for (i = 0; i < (data)->numIcons; i++) { \
             total += (data)->frames[i].delay;    \
         }                                        \
-        t = (s32)gp->retraceCount % total;       \
+        t = (s32)gp->retraceCount % ICON_TICKS(total); \
         for (i = 0; i < (data)->numIcons; i++) { \
             if (t < (data)->frames[i].delay) {   \
                 dst = (data)->frames[i].tplId;   \
@@ -161,6 +181,11 @@ static inline IconBinData* iconGetBinData(s32 iconId) {
             iconId = icon_067_lang_tbl[gp->language];
             break;
     }
+#ifdef TARGET_PC
+    if ((u16)iconId >= bin->count) {
+        iconId = 0; /* (a number no icon has: a mod's message tag) */
+    }
+#endif
     return (IconBinData*)((u8*)bin + bin->offset[(u16)iconId]);
 }
 #else
@@ -175,6 +200,9 @@ static inline IconBinData* iconGetBinData(u16 iconId) {
     }
 #ifdef TARGET_PC
     iconId = (u16)portIconBinIdPc(iconId); /* (a ROM icon: a badge's frame, its picture by portIconTexOverride) */
+    if (iconId >= bin->count) {
+        iconId = 0; /* (a number no icon has: a mod's message tag) */
+    }
 #endif
     return (IconBinData*)((u8*)bin + bin->offset[iconId]);
 }
@@ -351,6 +379,31 @@ static void _callback_tpl(s32 error, DVDFileInfo* info) {
 
 #ifdef TARGET_PC
 static u32 icon_bin_size; /* bytes read into icon_bin */
+
+/* a replaced icon.bin (a mod's) that ends too soon: an icon whose frames aren't all in it shows the first one's, and
+ * without that (0) every icon is noIcons' one, nothing wide */
+static u16 noIcons[16] = {1, 4};
+static BOOL iconBinInside(IconBinary* bin, u32 size) {
+    s32 i;
+    if (size < 4 || bin->count == 0 || bin->count > (size - 2) / 2) {
+        return FALSE;
+    }
+    for (i = 0; i < bin->count; i++) {
+        const u32 at = bin->offset[i];
+        u32 frames = 0;
+        if ((at & 1) == 0 && at + sizeof(IconBinData) <= size) {
+            const IconBinData* data = (const IconBinData*)((u8*)bin + at);
+            frames = data->numIcons > 1 ? data->numIcons : 1;
+        }
+        if (frames == 0 || (frames - 1) * sizeof(IconFrame) > size - at - sizeof(IconBinData)) {
+            if (i == 0) {
+                return FALSE;
+            }
+            bin->offset[i] = bin->offset[0];
+        }
+    }
+    return TRUE;
+}
 #endif
 
 /** DVD read callback for icon.bin (per-icon size and animation frames): closes the file and marks it ready. */
@@ -359,6 +412,10 @@ static void _callback_bin(s32 error, DVDFileInfo* info) {
     /* PC port: icon.bin is all u16 (count, offsets, entries): swap the whole
      * file to native once, as it arrives. */
     portSwap16Run(icon_bin, icon_bin_size / 2);
+    if (!iconBinInside(icon_bin, icon_bin_size)) {
+        OSReport("icon.bin ends too soon: no icons\n");
+        icon_bin = (IconBinary*)noIcons;
+    }
 #endif
     DVDMgrClose(info->cb.userData);
     icon_bin_ok = TRUE;
@@ -707,6 +764,10 @@ static void iconDisp(CameraId camId, void* param) {
 
     camera = camGetPtr(camId);
 #ifdef TARGET_PC
+#ifdef TTYD_BACKEND_AURORA
+    /* (Day and night: no sky here, port/daynight.h) */
+    portDayNightThing(entry->position.x, entry->position.y + 10.0f * entry->scale, entry->position.z, 26.0f * entry->scale);
+#endif
     if (portItemModelDraw(entry, &entry->position.x, entry->scale, camera)) {
         return;
     }
@@ -762,7 +823,7 @@ void iconDispGxAlpha(Vec* position, s16 flags, u16 iconId, u8 alpha, f32 scale) 
             total += data->frames[i].delay;
         }
 
-        t = ((s32)gp->retraceCount) % total;
+        t = ((s32)gp->retraceCount) % ICON_TICKS(total);
         for (i = 0; i < data->numIcons; i++) {
             if (t < data->frames[i].delay) {
                 entry.tplId = data->frames[i].tplId;
@@ -823,7 +884,7 @@ void iconDispGx2(Mtx mtx, s16 flags, u16 iconId) {
             total += data->frames[i].delay;
         }
 
-        t = ((s32)gp->retraceCount) % total;
+        t = ((s32)gp->retraceCount) % ICON_TICKS(total);
         for (i = i * 0; i < data->numIcons; i++) {
             if (t < data->frames[i].delay) {
                 entry.tplId = data->frames[i].tplId;
@@ -921,7 +982,8 @@ int portIconFrameSize(unsigned iconId, u16* width, u16* height) {
     IconBinData* data;
     /* (and a combined badge's, port/include/port/badge_builder.h: its picture is drawn at its own size) */
     if ((portPm64IconBinId(iconId) == iconId && portBadgeComboIconSlot(iconId) < 0 && portRemakeIconPickBin(iconId) < 0 &&
-         portSsThingIconBin(iconId) == iconId && portNostalgicIconBin(iconId) == iconId) ||
+         portSsThingIconBin(iconId) == iconId && portNostalgicIconBin(iconId) == iconId &&
+         portStarFinderIconBin(iconId) == iconId && portGoldBumpIconBin(iconId) == iconId) ||
         !icon_tpl_ok || !icon_bin_ok) {
         return 0;
     }

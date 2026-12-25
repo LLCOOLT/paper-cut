@@ -2593,6 +2593,9 @@ static USER_FUNC(mono_capture_event) {
     id = BattleTransID(event, -2);
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
     BtlUnit_GetPartsPtr(unit, 1);
+#ifdef TARGET_PC
+    portInterpOwnFramePass((void*)mono_capture); /* (the game's frame's: platform.h) */
+#endif
     dispEntry(CAMERA_2D, 910.0f, 0, (DispCallback)mono_capture, unit);
     return EVT_RETURN_DONE;
 }

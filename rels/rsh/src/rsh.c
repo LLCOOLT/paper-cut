@@ -1,7 +1,9 @@
 // rsh: Excess Express (ressha, train), shared code for the whole area: car door open/close, window scenery, random passenger NPCs and their talk events, REL prolog/epilog.
 #ifdef TARGET_PC
+#include "port/open_world.h"
 #include "port/platform.h"
 #include "port/remake_subparams.h"
+#include "port/remake_zoom.h"
 #endif
 #include "battle/battle_unit.h"
 #include "evt/evt_cmd.h"
@@ -1951,7 +1953,15 @@ static void rsh_window_tev(MapTevCallbackInfo* info) {
     t = tan(6.2831855f * (camGetPtr(CAMERA_3D)->fovY / 2.0f) / 360.0f);
     C_MTXLightFrustum(mtx, gp->efbHeight / 2 - y1, gp->efbHeight / 2 - y0, x0 - gp->fbWidth / 2,
                       x1 - gp->fbWidth / 2, gp->efbHeight / 2.0f / t, 0.5f, 0.5f, 0.4f, 0.6f);
+#ifdef TARGET_PC
+    {
+        Mtx drawn; /* (the copy is of the picture as drawn, a remake room's zoom in it) */
+        portRemakeZoomView(camGetCurPtr(), camGetCurPtr()->view, drawn);
+        PSMTXConcat(mtx, drawn, mtx);
+    }
+#else
     PSMTXConcat(mtx, camGetCurPtr()->view, mtx);
+#endif
     PSMTXConcat(mtx, info->mtx, mtx);
     GXSetTexCoordGen2(texCoord, GX_TG_MTX3x4, GX_TG_POS, texmtx_tbl[texMap], GX_FALSE, GX_PTIDENTITY);
     GXLoadTexMtxImm(mtx, texmtx_tbl[texMap], GX_MTX3x4);
@@ -2011,7 +2021,12 @@ void _prolog(void) {
     for (ctor = _ctors; *ctor != NULL; ctor++) {
         (*ctor)();
     }
+#ifdef TARGET_PC
+    /* (Paper Cut's open world: the train's own chapter; the room Mario leaves as this loads can read another's) */
+    if ((portOpenOn() ? portOpenChapterStory(6) : swByteGet(GSW_STORY_PROGRESS)) < STORY_STG6_54_WELCOME_BACK) {
+#else
     if (swByteGet(GSW_STORY_PROGRESS) < STORY_STG6_54_WELCOME_BACK) {
+#endif
         relSetEvtAddr("rsh_00_a", rsh_00_a_init_evt);
         relSetEvtAddr("rsh_00_b", rsh_00_b_init_evt);
         relSetEvtAddr("rsh_00_c", rsh_00_c_init_evt);

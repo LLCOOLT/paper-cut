@@ -488,13 +488,25 @@ static void _btlSamplingEnemy(BattleWorkWeaponTargets* d) {
 #ifdef TARGET_PC
     if (d->classFlags & TARGET_CLASS_ONLY_MARIO) {
         /* (tests: a Mario-only move's targets, tests/port/testpass/battle_only_mario_targets.json; once while
-           they stay the same, the sampling repeats while the cursor is up) */
-        static const void* sLastWeapon;
-        static s32 sLastUnit = -2, sLastCount = -2;
-        if (d->weapon != sLastWeapon || d->unitId != sLastUnit || n != sLastCount) {
-            sLastWeapon = d->weapon;
-            sLastUnit = d->unitId;
-            sLastCount = n;
+           they stay the same, the sampling repeats while the cursor is up. One memory a move: a menu with two
+           Mario-only moves (Torque's Wrench Work and Spike Guard) samples both each frame, and a single memory
+           printed the line every frame) */
+        static const void* sSeenWeapon[8];
+        static s32 sSeenUnit[8], sSeenCount[8], sSeenNext;
+        s32 k;
+        for (k = 0; k < 8; k++) {
+            if (sSeenWeapon[k] == d->weapon && sSeenUnit[k] == d->unitId) {
+                break;
+            }
+        }
+        if (k == 8 || sSeenCount[k] != n) {
+            if (k == 8) {
+                k = sSeenNext;
+                sSeenNext = (sSeenNext + 1) % 8;
+                sSeenWeapon[k] = d->weapon;
+                sSeenUnit[k] = d->unitId;
+            }
+            sSeenCount[k] = n;
             printf("[targets] Mario-only move of unit %d: %d target(s)\n", (int)d->unitId, (int)n);
         }
     }

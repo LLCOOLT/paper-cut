@@ -21,11 +21,15 @@
 #endif
 #ifdef TARGET_PC
 #include "port/remake_fx.h" /* gPortRemakeFxTypeAs (the dust's background-layer rows) */
+#include "port/remake_ground.h"
 #include "port/host_jobs.h"
+/* remake rooms: the effect made next is the ground's under him (remake_ground_pc.c) */
+#define GROUND_NEXT(act) portRemakeGroundNext(act)
 /* Yoshi's ride dust: not Patty's Hop on his engine (portFieldHostStateMasked) */
 #define YOSHI_RIDE_DUST(party) \
     ((party)->runMode == 3 && (party)->currentMemberId == PARTY_MEMBER_YOSHI && !portFieldHostStateMasked(party))
 #else
+#define GROUND_NEXT(act) ((void)0)
 #define YOSHI_RIDE_DUST(party) ((party)->runMode == 3 && (party)->currentMemberId == PARTY_MEMBER_YOSHI)
 #endif
 
@@ -83,6 +87,7 @@ void PORT_HOOKABLE(mario_kemuri)(void) {
                         } else if (ct++ > 8) {
                             ct = 0;
                             sincosf(&s, &c, 6.2831855f * reviseAngle(-mario->directionView) / 360.0f);
+                            GROUND_NEXT(PORT_GROUND_WALK);
                             effKemuri7N64Entry(mario->position.x + 0.2f * (mario->wPlayerCollisionBox.x * s),
                                                0.5f + mario->position.y,
                                                mario->position.z + 0.2f * (mario->wPlayerCollisionBox.x * c),
@@ -135,6 +140,7 @@ void PORT_HOOKABLE(mario_land_kemuri)(void) {
             } else if (attr & HIT_ATTR_SHALLOW_WATER) {
                 mario_kemuri_landon();
             } else {
+                GROUND_NEXT(PORT_GROUND_LAND);
                 eff = effKemuriEntry(0, mario->position.x, mario->position.y, mario->position.z, 0.0f);
                 if (mario->flags & MARIO_FLAG_BG_MODE) {
                     ((effKemuriData*)eff->userdata)->scale = 0.6f;
@@ -160,6 +166,7 @@ static inline
     }
 #endif
     if (mario->currMotionId == MARIO_MOTION_JUMP && mario->airTimer == 1 && cnt2 == 10) {
+        GROUND_NEXT(PORT_GROUND_LEAVE);
         effWaterDamageN64Entry(type + 5, 30, mario->position.x, mario->position.y, mario->position.z, 1.0f);
         cnt2 = 0;
         effRippleEntry(0, mario->position.x, 11.0f + mario->position.y, mario->position.z);
@@ -178,6 +185,7 @@ static inline
         }
         if (mario->currMotionId == MARIO_MOTION_WALK || mario->currMotionId == MARIO_MOTION_DASH || mario->currMotionId == MARIO_MOTION_LAND) {
             if (gp->retraceCount % 20 == 0 || mario->currMotionId == MARIO_MOTION_LAND) {
+                GROUND_NEXT(mario->currMotionId == MARIO_MOTION_LAND ? PORT_GROUND_LAND : PORT_GROUND_WALK);
                 effWaterDamageN64Entry(type + 7, 30, mario->position.x, 11.0f + mario->position.y, mario->position.z, 1.0f);
             }
         }
@@ -207,6 +215,7 @@ static void kemuri_mugi(void) {
             }
         }
     } else if (mario->currMotionId == MARIO_MOTION_JUMP && mario->airTimer == 1 && ct2 == 10) {
+        GROUND_NEXT(PORT_GROUND_LEAVE);
         effMugiKemuriEntry(mario->position.x, 14.0f + mario->position.y, mario->position.z, dir);
         dir = reviseAngle(35.0f + dir);
         ct2 = 0;
@@ -261,6 +270,7 @@ static void kemuri(void) {
                     gPortRemakeFxTypeAs = 20;
                 }
 #endif
+                GROUND_NEXT(PORT_GROUND_LAND);
                 effKemuriEntry(0, x, y, z, dir);
             }
         }
@@ -280,6 +290,7 @@ static void kemuri(void) {
                     gPortRemakeFxTypeAs = 20;
                 }
 #endif
+                GROUND_NEXT(PORT_GROUND_WALK);
                 eff = effKemuri2Entry(0, x, y, z, s, c);
             }
             if (mario->flags & MARIO_FLAG_BG_MODE) {

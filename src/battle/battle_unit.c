@@ -120,6 +120,9 @@ BattleUnit* PORT_HOOKABLE(BtlUnit_Entry)(BattleUnitSetup* setup) {
     unit->groupSetupId = -1;
     unit->alliance = setup->alliance;
     unit->level = unit->kindParams->level;
+#ifdef TARGET_PC
+    unit->level = portRulesEnemyLevel(unit->currentKind, unit->level); // remake rules ("rules_enemy_levels")
+#endif
     if (unit->currentKind == UNIT_MARIO || (unit->currentKind >= TYPE_PARTNER_MIN && unit->currentKind < TYPE_PARTNER_MAX)) {
         unit->level = pouchGetPtr()->level;
     }

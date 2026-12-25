@@ -218,6 +218,9 @@ void PORT_HOOKABLE(BattleActionCommandManager)(BattleWork* wp) {
         if (disp) {
 #ifdef TARGET_PC
             sPortAcDisp = disp;
+            /* a command's first frame is the game's own, so what it holds (portBattleAcHold) is copied from its start
+               (at 144 Hz a game frame between two of the display's is otherwise left undrawn: platform.h) */
+            portInterpOwnFramePass((void*)portAcDispKept);
             dispEntry(CAMERA_2D, 900.0f, 1, portAcDispKept, wp);
 #else
             dispEntry(CAMERA_2D, 900.0f, 1, disp, wp);
@@ -376,6 +379,7 @@ s32 PORT_HOOKABLE(BattleActionCommandCheckDefence)(BattleUnit* unit, BattleWeapo
     normal = portBattleSpeedFrames(normal);
     superguard = portBattleSpeedFrames(superguard);
     const s32 mash = portBattleSpeedFrames(15);
+    portBattleSpeedGuardJudged(); // Real-time guards: 1x a moment more after it
     // a PM64 enemy whose drawn touch comes before its host's hit by more than the Superguard's window: the windows
     // read back from that touch
     sGuardShift = portPm64GuardShift(unit, superguard);

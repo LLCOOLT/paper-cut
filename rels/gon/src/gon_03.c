@@ -772,6 +772,11 @@ EVT_END()
 static void nokotaro_callback(s32 type) {
     PartyEntry* party = partyGetPtr(partyCtrlNo);
 
+#ifdef TARGET_PC
+    if (party == NULL) {
+        return; /* (nobody out: port/alone.h) */
+    }
+#endif
     switch (type) {
         case 0:
             partyChgPose(party, nokotaro_pose[1]);

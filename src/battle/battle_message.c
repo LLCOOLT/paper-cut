@@ -58,17 +58,17 @@ USER_FUNC(btlevtcmd_AnnounceMessage) {
             case 1:
 #if VERSION >= VERSION_US
                 if ((u32)gp->language == 0) {
-                    sprintf(announce->text, text, msgSearch(itemDataTable[announce->params[0]].name));
+                    MSG_SPRINTF(announce->text, text, msgSearch(itemDataTable[announce->params[0]].name));
                 } else {
-                    strcpy(announce->text, text);
+                    MSG_COPY_N(announce->text, 0x9A, text);
                     evtMsgFmtStr(announce->text, msgSearch(itemDataTable[announce->params[0]].name));
                 }
 #else
-                sprintf(announce->text, text, itemDataTable[announce->params[0]].id);
+                MSG_SPRINTF(announce->text, text, itemDataTable[announce->params[0]].id);
 #endif
                 break;
             default:
-                sprintf(announce->text, text);
+                MSG_SPRINTF(announce->text, text);
                 break;
         }
 #ifdef TARGET_PC

@@ -23,6 +23,7 @@
 #include "port/hooks/src_driver_envdrv.h"
 #endif
 #ifdef TARGET_PC
+#include "port/remake_zoom.h" /* portRemakeZoomView */
 #include "port/remake_evf.h" /* the remake look's event screen filters */
 #endif
 
@@ -1064,6 +1065,13 @@ _Static_assert(sizeof(EnvTexMtxWork) <= sizeof(((EnvironmentWork*)0)->texMtxWork
  * Builds and loads the texture matrix for environment TEV type type (reflection maps from the surface normals as
  * seen by the camera, scrolled or spun by the env work's angles).
  */
+#ifdef TARGET_PC
+/* the frame count a texture turns by: between game frames in an in-between frame (port/platform.h) */
+#define ENV_RETRACE_F portInterpRetraceF()
+#else
+#define ENV_RETRACE_F gp->retraceCount
+#endif
+
 static void envTevLoadTexMtxImm(s32 type, GXTexMtx id, GXTexMtx id2, GXTexMtxType mtxType) {
     static f32 a = 0.0f;
     EnvironmentWork* wp = envGetWork();
@@ -1289,7 +1297,7 @@ void PORT_HOOKABLE(envAddTev)(s32 type, MapTevCallbackInfo* info) {
             GXSetTevColorIn((GXTevStageID)stage, GX_CC_ZERO, GX_CC_CPREV, GX_CC_TEXC, GX_CC_ZERO);
             GXSetTevAlphaIn((GXTevStageID)stage, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
             ((EnvTexMtxWork*)wp->texMtxWork)->rotY = 10.0f;
-            ((EnvTexMtxWork*)wp->texMtxWork)->rotX = gp->retraceCount + 45;
+            ((EnvTexMtxWork*)wp->texMtxWork)->rotX = ENV_RETRACE_F + 45;
             ((EnvTexMtxWork*)wp->texMtxWork)->scale = 0.5f;
             envLoadTex(6, map);
             GXSetTexCoordGen2((GXTexCoordID)coord, GX_TG_MTX2x4, GX_TG_NRM, texmtx_tbl[map], (GXBool)0, GX_PTIDENTITY);
@@ -1303,7 +1311,7 @@ void PORT_HOOKABLE(envAddTev)(s32 type, MapTevCallbackInfo* info) {
             GXSetTevColorIn((GXTevStageID)stage, GX_CC_ZERO, GX_CC_CPREV, GX_CC_TEXC, GX_CC_TEXA);
             GXSetTevAlphaIn((GXTevStageID)stage, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
             ((EnvTexMtxWork*)wp->texMtxWork)->rotY = 10.0f;
-            ((EnvTexMtxWork*)wp->texMtxWork)->rotX = gp->retraceCount + 45;
+            ((EnvTexMtxWork*)wp->texMtxWork)->rotX = ENV_RETRACE_F + 45;
             ((EnvTexMtxWork*)wp->texMtxWork)->scale = 0.5f;
             envLoadTex(8, map);
             GXSetTexCoordGen2((GXTexCoordID)coord, GX_TG_MTX2x4, GX_TG_NRM, texmtx_tbl[map], (GXBool)0, GX_PTIDENTITY);
@@ -1576,7 +1584,7 @@ void PORT_HOOKABLE(envSetWater)(MapTevCallbackInfo* info) {
 #endif
     for (i = 0; i < 64; i++) {
         for (j = 0; j < 64; j++) {
-            f32 s = sin((f32)gp->retraceCount / 10.0f + (18.849552f * j) / 64.0f);
+            f32 s = sin((f32)ENV_RETRACE_F / 10.0f + (18.849552f * j) / 64.0f);
             s32 q;
             s32 o;
             u8* p;
@@ -1601,7 +1609,15 @@ void PORT_HOOKABLE(envSetWater)(MapTevCallbackInfo* info) {
 #endif
     C_MTXLightFrustum(mtx, gp->efbHeight / 2 - y1, gp->efbHeight / 2 - y0, x0 - gp->fbWidth / 2, x1 - gp->fbWidth / 2,
                       gp->efbHeight / 2.0f / t, 0.5f, 0.5f, 0.5f, 0.5f);
+#ifdef TARGET_PC
+    {
+        Mtx drawn; /* (the copy is of the picture as drawn, a remake room's zoom in it) */
+        portRemakeZoomView(camGetCurPtr(), camGetCurPtr()->view, drawn);
+        PSMTXConcat(mtx, drawn, mtx);
+    }
+#else
     PSMTXConcat(mtx, camGetCurPtr()->view, mtx);
+#endif
     PSMTXConcat(mtx, info->mtx, mtx);
     GXSetTexCoordGen2((GXTexCoordID)coord, GX_TG_MTX3x4, GX_TG_POS, texmtx_tbl[map], GX_FALSE, GX_PTIDENTITY);
     GXLoadTexMtxImm(mtx, texmtx_tbl[map], GX_MTX3x4);
@@ -1677,14 +1693,30 @@ void PORT_HOOKABLE(envSetYami)(MapTevCallbackInfo* info) {
             u2 += 10.0f;
         }
     }
+#ifdef TARGET_PC
+    /* (an in-between frame: the scroll between this game frame's and the one before's, port/platform.h) */
+    f32 u1d = u1, u2d = u2;
+    {
+        const f32 back = 0.004f * ((f32)v_count - portInterpRetraceF());
+        if (back > 0.0f && back <= 0.0081f) {
+            u1d -= back;
+            u2d += back;
+        }
+    }
+#define ENV_WATER_U1 u1d
+#define ENV_WATER_U2 u2d
+#else
+#define ENV_WATER_U1 u1
+#define ENV_WATER_U2 u2
+#endif
     GXSetTevColorOp(stage - 1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVREG0);
     GXSetTevAlphaOp(stage - 1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVREG0);
-    C_MTXLightOrtho(mtx, 72.0f, -72.0f, -96.0f, 96.0f, 0.5f, 0.5f, u1, 0.5f);
+    C_MTXLightOrtho(mtx, 72.0f, -72.0f, -96.0f, 96.0f, 0.5f, 0.5f, ENV_WATER_U1, 0.5f);
     PSMTXConcat(mtx, (MtxPtr)wp->yamiView, mtx);
     PSMTXConcat(mtx, info->mtx, mtx);
     GXLoadTexMtxImm(mtx, texmtx_tbl[map], GX_MTX3x4);
     GXSetTexCoordGen2(coord, GX_TG_MTX3x4, GX_TG_POS, texmtx_tbl[map], GX_FALSE, GX_PTIDENTITY);
-    C_MTXLightOrtho(mtx, 72.0f, -72.0f, -96.0f, 96.0f, 0.5f, 0.5f, u2, 0.5f);
+    C_MTXLightOrtho(mtx, 72.0f, -72.0f, -96.0f, 96.0f, 0.5f, 0.5f, ENV_WATER_U2, 0.5f);
     PSMTXConcat(mtx, (MtxPtr)wp->yamiView, mtx);
     PSMTXConcat(mtx, info->mtx, mtx);
     GXLoadTexMtxImm(mtx, texmtx_tbl[map + 1], GX_MTX3x4);
@@ -1723,6 +1755,8 @@ void PORT_HOOKABLE(envSetYami)(MapTevCallbackInfo* info) {
     info->indStage = indStage;
     info->texCoord = map;
 }
+#undef ENV_WATER_U1
+#undef ENV_WATER_U2
 
 #ifdef PORT_MODS
 #include "port/hooks/src_driver_envdrv.inc"

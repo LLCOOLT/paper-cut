@@ -2,10 +2,12 @@
 #include "port_hook.h"
 #include "version.h"
 #ifdef TARGET_PC
+#include "port/statesync.h" /* (portStateSyncPrizeList) */
 #include "port/scene_skip.h"
 #include "port/menu_tap.h"
 #include "port/view.h"
 #include "port/ap_native.h"
+#include "port/rules.h"
 #include "port/remake_shop.h" /* remake menus: the shop's price plates, name banner, points plate and prize list */
 #include <math.h>
 #endif
@@ -31,6 +33,7 @@
 #include "system.h"
 #include "memory.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include <dolphin/mtx.h>
 #include "driver/itemdrv.h"
 #include "evt/evt_mario.h"
@@ -54,6 +57,7 @@
 #include "port/gameplus.h"
 #include "port/tr.h"
 #include "port/shop_qty.h"
+#include "port/tlog_ledger.h" /* Where it's sold */
 #endif
 
 #define SHOP_PTS(p) ((p)->shopPoints)
@@ -105,6 +109,7 @@ static USER_FUNC(shopper_name);
 static USER_FUNC(unkeep_pouchcheck_func);
 #ifdef TARGET_PC
 static USER_FUNC(port_shop_qty_ok);
+static USER_FUNC(port_shop_own_item);
 #endif
 
 /**
@@ -370,6 +375,10 @@ static EVT_BEGIN(buy_evt)
     CALL(get_buy_evt, LW(1))
     IF_INT_NOT_EQUAL(LW(1), 0)
         SET_VALUE(LW(0), LW(12))
+#ifdef TARGET_PC
+        /* a seed's item on a shelf the story reads (the Westside shop's password: port_shop_own_item) */
+        CALL(port_shop_own_item, LW(0))
+#endif
         CALL_CHILD(LW(1))
     END_IF
     RETURN
@@ -1679,6 +1688,31 @@ static void list_disp(WinMgrEntry* entry) {
 }
 #endif
 
+#ifdef TARGET_PC
+/* the prize list as a co-op guest's copy (port/statesync.h portStateSyncPrizeList): its own three windows, open while
+   the host's are; B there reaches the host's game as Mario's. Only in a room with a shop of its own: the host's word can
+   come after this game has left it, and the windows draw that shop's list */
+ShopWork* portShopWorkHere(void);
+void portShopPrizeCopy(int open) {
+    static s32 sWin[3];
+    static int sOpen;
+    int i;
+    if (open == sOpen || (open && portShopWorkHere() == NULL)) {
+        return;
+    }
+    sOpen = open;
+    for (i = 0; i < 3; i++) {
+        if (open) {
+            sWin[i] = winMgrEntry(&list_desc[i]);
+            winMgrOpen(sWin[i]);
+        } else {
+            winMgrCloseAutoDelete(sWin[i]);
+        }
+    }
+    psndSFXOn(open ? (const char*)SHOP_SFX_LIST_OPEN : (const char*)SHOP_SFX_LIST_CLOSE);
+}
+#endif
+
 /**
  * Opens the three prize list windows (title, list, points), then blocks until B closes them;
  * plays the open and close sounds.
@@ -1692,6 +1726,9 @@ static USER_FUNC(disp_list) {
         winMgrOpen(event->userdata[1]);
         winMgrOpen(event->userdata[2]);
         psndSFXOn((const char*)SHOP_SFX_LIST_OPEN);
+#ifdef TARGET_PC
+        portStateSyncPrizeList(1); /* (on the screen of the guest who asked for it too) */
+#endif
     }
 #ifdef TARGET_PC
     portSceneSkipListening(); /* the list waits for the player (port/scene_skip.h) */
@@ -1702,6 +1739,9 @@ static USER_FUNC(disp_list) {
         winMgrCloseAutoDelete(event->userdata[1]);
         winMgrCloseAutoDelete(event->userdata[2]);
         psndSFXOn((const char*)SHOP_SFX_LIST_CLOSE);
+#ifdef TARGET_PC
+        portStateSyncPrizeList(0);
+#endif
         return EVT_RETURN_YIELD;
     }
     return EVT_RETURN_BLOCK;
@@ -1765,9 +1805,24 @@ USER_FUNC(PORT_HOOKABLE(evt_shop_setup)) {
             wp->itemFlags[i] |= SHOP_ITEM_FLAG_SOLD_OUT;
         }
 #ifdef TARGET_PC
-        /* an Archipelago seed's one-off item on this shelf, bought already (GitHub #106) */
+        /* an Archipelago seed's one-off item on this shelf, bought already (GitHub #106); a shelf the story reads
+           (the Westside shop's password, gor_03's uraguchi_check) sells its own item again instead */
         if (portApOnceSoldOut(&wp->items[i].id, wp->items[i].id)) {
-            wp->itemFlags[i] |= SHOP_ITEM_FLAG_SOLD_OUT;
+            s32 own, ownPrice;
+            if (portApShelfOwn(&wp->items[i].id, &own, &ownPrice)) {
+                printf("[shop] %s shelf %d: the seed's item found; its own item %d again (%d coins)\n", mapname, (int)i,
+                       (int)own, (int)ownPrice);
+                fflush(stdout);
+                wp->items[i].id = own;
+                wp->items[i].price = ownPrice;
+                iconDelete(buf);
+                iconEntry(buf, itemDataTable[own].icon_id);
+                portIconItemPicture(buf);
+                iconSetPos(buf, pos.x, pos.y + 6.0f, pos.z);
+                iconFlagOn(buf, ICON_FLAG_NO_MAP_BLEND);
+            } else {
+                wp->itemFlags[i] |= SHOP_ITEM_FLAG_SOLD_OUT;
+            }
         }
         /* tests ($TTYD_SHOP_LOG): each shelf's item and price as the shop sets up (GitHub #111) */
         if (getenv("TTYD_SHOP_LOG") != NULL) {
@@ -1777,6 +1832,19 @@ USER_FUNC(PORT_HOOKABLE(evt_shop_setup)) {
         }
 #endif
     }
+#ifdef TARGET_PC
+    {
+        /* Where it's sold (port/include/port/tlog_ledger.h): the shelves as the shop opens, a seed's shuffle and
+           its sold-out shelves as they are */
+        int its[6], prs[6], sold[6];
+        for (i = 0; i < wp->count && i < 6; i++) {
+            its[i] = (int)wp->items[i].id;
+            prs[i] = (int)wp->items[i].price;
+            sold[i] = (wp->itemFlags[i] & SHOP_ITEM_FLAG_SOLD_OUT) != 0 || portApWordRemoteName(&wp->items[i].id) != NULL;
+        }
+        portShopLedgerShelves(mapname, its, prs, sold, (int)i);
+    }
+#endif
     {
         NpcEntry* npc = npcNameToPtr(shopper->name);
         npc->talkEvt = shopper_talk_evt;
@@ -1996,6 +2064,27 @@ static USER_FUNC(get_msg) {
     return EVT_RETURN_DONE;
 }
 
+#ifdef TARGET_PC
+/* args[0] (the item just bought, in and out): the shelf's own item when the shelf is one the story reads and a
+ * seed put another item there (port/include/port/ap_native.h, portApShelfOwn): the shop's after-buy script counts
+ * the purchase as the game's (the Westside shop's Dried Shroom then Dizzy Dial: the Pianta Parlor's password) */
+static USER_FUNC(port_shop_own_item) {
+    EvtWord* args = event->args;
+    ShopWork* wp = _wp;
+    s32 item = evtGetValue(event, args[0]);
+    s32 own, ownPrice;
+    (void)isFirstCall;
+    if (wp != NULL && wp->cur >= 0 && wp->cur < wp->count && portApShelfOwn(&wp->items[wp->cur].id, &own, &ownPrice) &&
+        own != item) {
+        printf("[shop] %s shelf %d: bought item %d, counted as its own %d\n", mapname, (int)wp->cur, (int)item,
+               (int)own);
+        fflush(stdout);
+        evtSetValue(event, args[0], own);
+    }
+    return EVT_RETURN_DONE;
+}
+#endif
+
 /** Writes the shop's after-buy script (ShopperData.buy_evt, may be NULL) to args[0]. */
 static USER_FUNC(get_buy_evt) {
     evtSetValue(event, event->args[0], (EvtWord)_wp->shopper->buy_evt);
@@ -2010,7 +2099,9 @@ static USER_FUNC(get_buy_evt) {
 static USER_FUNC(port_shop_qty_ok) {
     EvtWord* args = event->args;
     ShopWork* wp = _wp;
-    const int ok = wp != NULL && wp->shopper->buy_evt == NULL && portApWordRemoteName(&wp->items[wp->cur].id) == NULL;
+    const int ok = wp != NULL && wp->shopper->buy_evt == NULL &&
+                   portApWordRemoteName(&wp->items[wp->cur].id) == NULL &&
+                   !portApOnceIs(&wp->items[wp->cur].id, wp->items[wp->cur].id);
     const s32 t1 = evtGetValue(event, args[1]);
     const s32 t2 = evtGetValue(event, args[2]);
     const s32 t3 = evtGetValue(event, args[3]);
@@ -2036,6 +2127,11 @@ static USER_FUNC(port_shop_qty_ok) {
  */
 static USER_FUNC(set_buy_item_id) {
     _wp->buyItem = evtGetValue(event, event->args[0]);
+#ifdef TARGET_PC
+    if (_wp->cur >= 0 && _wp->cur < _wp->count) {
+        portApOnceBought(&_wp->items[_wp->cur].id, _wp->items[_wp->cur].id); /* (a randomizer's find: once) */
+    }
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -2078,6 +2174,9 @@ static USER_FUNC(item_data_db_arrange) {
             db->save = itemDataTable[db->id].sell_price;
             itemDataTable[db->id].sell_price = db->price;
         }
+#ifdef TARGET_PC
+        portRulesShopPrices(1); // the remake's badge prices wait (port/rules.h)
+#endif
     }
     return EVT_RETURN_DONE;
 }
@@ -2089,6 +2188,9 @@ static USER_FUNC(item_data_db_restore) {
         for (; db->id; db++) {
             itemDataTable[db->id].sell_price = db->save;
         }
+#ifdef TARGET_PC
+        portRulesShopPrices(0);
+#endif
     }
     return EVT_RETURN_DONE;
 }
@@ -2181,6 +2283,7 @@ static USER_FUNC(evt_shop_main_func) {
                         winMgrOpen(wp->win[0]);
                         winMgrOpen(wp->win[1]);
                     }
+                    WIN_SFX_ONLY(wp->sel == -1 ? RMS_SHOP_IN : RMS_SHOP_NEXT);
                     wp->sel = i;
                     wp->cur = i;
                     winMgrHelpInit(winMgrGetPtr(wp->win[1]));
@@ -2189,6 +2292,7 @@ static USER_FUNC(evt_shop_main_func) {
             }
         }
         if (!found && wp->sel != -1) {
+            WIN_SFX_ONLY(RMS_SHOP_OUT);
             wp->sel = -1;
             winMgrClose(wp->win[0]);
             winMgrClose(wp->win[1]);
@@ -2257,6 +2361,34 @@ BOOL PORT_HOOKABLE(evtShopIsActive)(void) {
     }
     return FALSE;
 }
+
+#ifdef TARGET_PC
+/* tests (the full-seed playthrough, port/src/common/rando_fullrun_pc.c): the shop set up in this room, or NULL */
+ShopWork* portShopWorkHere(void) {
+    return _wp != NULL && gp != NULL && !strcmp(gp->currentMapName, mapname) ? _wp : NULL;
+}
+
+/* tests: the shelf's buy as A on it starts it (evt_shop_main_func's): buy_evt with the shelf picked; 1 if started */
+int portShopBuy(int shelf) {
+    ShopWork* wp = portShopWorkHere();
+    if (wp == NULL || shelf < 0 || shelf >= wp->count || (wp->flags & SHOP_FLAG_BUYING) ||
+        (wp->itemFlags[shelf] & SHOP_ITEM_FLAG_SOLD_OUT)) {
+        return 0;
+    }
+    if (wp->sel != -1) {
+        winMgrClose(wp->win[0]);
+        winMgrClose(wp->win[1]);
+    }
+    wp->sel = -1;
+    wp->cur = shelf;
+    marioKeyOff();
+    wp->buyEvt = evtEntry(buy_evt, 0, 0);
+    wp->buyEvt->lwData[0] = (EvtWord)wp;
+    wp->flags |= SHOP_FLAG_BUYING;
+    wp->buyItem = 0;
+    return 1;
+}
+#endif
 
 #ifdef PORT_MODS
 #include "port/hooks/src_event_evt_shop.inc"

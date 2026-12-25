@@ -8,6 +8,9 @@
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 #include "libc_decls.h"
+#ifdef TARGET_PC
+#include "port/remake_prints.h"
+#endif
 typedef struct EffKemuri7N64Work {
     BOOL active;     // 0x0
     s16 type;        // 0x4, never read or written
@@ -136,6 +139,11 @@ static void effKemuri7Disp(CameraId cameraId, EffectEntry* effect) {
     Mtx scale;
     GXTexObj texObj;
 
+#ifdef TARGET_PC
+    if (portRemakePrintsHere()) {
+        return; /* the remake's own prints lie there (remake_prints_pc.c) */
+    }
+#endif
     camera = camGetPtr(cameraId);
     work = effect->userdata;
     GXSetNumChans(0);

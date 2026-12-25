@@ -17,9 +17,11 @@
 #include "port/statesync.h"
 #include "port/view.h"
 #include "port/remake_roadcam.h" /* the remake cameras: a shot answered after a given line */
+#include "port/remake_talk.h"
 #include "port/clue_notebook.h"    /* a clue read: the Journal's Notes keep it */
 #include <stdint.h>
 void portCoopTextOpened(s32 window); /* port/src/common/second_player_pc.c */
+const char* portMsgSelectText(const char* tag, const char* text); /* src/driver/msgdrv.c */
 /* PC port: a message filled in from Paper Cut's text (its own message, or an item's name of its
  * own as a value) is Paper Cut's: drawn with the game's random numbers put back
  * (port/include/port/port_text.h). A value that is a number is never one of its texts. */
@@ -106,6 +108,9 @@ static s32 _evt_msg_print(EventEntry* event, BOOL isFirstCall, s32 flags, const 
                 npc = evtNpcNameToPtr(event, (const char*)name);
             }
             if (npc == (NpcEntry*)-1) {
+#ifdef TARGET_PC
+                portAloneSceneNeedsPartner("a scene's partner line"); /* (Mario alone: their line is theirs) */
+#endif
                 if (!(event->printWindowFlags & PRINT_WINDOW_TOGE_KIND)) {
                     PartyEntry* p = partyGetPtr(marioGetPartyId());
                     if (!p) {
@@ -206,6 +211,7 @@ static s32 _evt_msg_print(EventEntry* event, BOOL isFirstCall, s32 flags, const 
         }
         event->printWindowFlags = 0;
 #ifdef TARGET_PC
+        portRemakeTalkOpened(MSGW(win)); /* (the remake's voice for it: port/include/port/remake_talk.h) */
         /* "sync what matters": a scene the other player was pulled into shows them its text too */
         portStateSyncSceneText(msg, m, MSGW(win)->speakerName, event->printWindowId);
         portCoopTextOpened(event->printWindowId); /* (the partner's player's Tattle: theirs to read on) */
@@ -234,6 +240,7 @@ USER_FUNC(evt_msg_print) {
     }
     if (isFirstCall && !(a & MSG_PRINT_DIRECT)) {
         portRemakeShotMsg(b);
+        portRemakeTalkLabel(b);
         portClueRead(b);
     }
 #endif
@@ -322,6 +329,7 @@ USER_FUNC(evt_msg_print_party) {
     }
     if (isFirstCall) {
         portRemakeShotMsg(msg); /* (the script's own key, before the partner's suffix) */
+        portRemakeTalkLabel(msg);
     }
 #endif
     strcpy(partyLabel, msg);
@@ -357,7 +365,8 @@ USER_FUNC(evt_msg_print_party_add) {
     if (isFirstCall) {
         strcpy(partyLabel, msg);
         strcat(partyLabel, partyMsgStr[id]);
-        msgWindow_Add(msgSearch(partyLabel), event->printWindowId);
+        msgWindow_Add(PCCALL(portMsgAddText(event->printWindowId, msgSearch(partyLabel), 0), msgSearch(partyLabel)),
+                      event->printWindowId);
     }
     if (windowCheckID(event->printWindowId)) {
         return EVT_RETURN_BLOCK;
@@ -408,28 +417,38 @@ USER_FUNC(evt_msg_print_insert) {
             m = msgSearch(msg);
 #ifdef TARGET_PC
             portRemakeShotMsg(msg);
+            portRemakeTalkLabel(msg);
 #endif
         }
         switch (n) {
             case 0:
                 break;
             case 1:
-                sprintf(buf, m, vals[0]);
+                MSG_SPRINTF(buf, m, vals[0]);
                 break;
             case 2:
-                sprintf(buf, m, vals[0], vals[1]);
+                MSG_SPRINTF(buf, m, vals[0], vals[1]);
                 break;
             case 3:
-                sprintf(buf, m, vals[0], vals[1], vals[2]);
+                MSG_SPRINTF(buf, m, vals[0], vals[1], vals[2]);
                 break;
             case 4:
-                sprintf(buf, m, vals[0], vals[1], vals[2], vals[3]);
+                MSG_SPRINTF(buf, m, vals[0], vals[1], vals[2], vals[3]);
                 break;
         }
         MSG_FILLED(buf, m, vals, n);
     }
     return _evt_msg_print(event, isFirstCall, flags | MSG_PRINT_DIRECT, buf, c, d);
 }
+
+#ifdef TARGET_PC
+static void talkAdded(EventEntry* event, const char* label) {
+    WindowEntry* w = windowGetPointer(event->printWindowId);
+    if (w != NULL && (w->flags & WINDOW_FLAG_USED) && w->userdata != NULL && w->userdata->address != NULL) {
+        portRemakeTalkAdded(MSGW(w), label);
+    }
+}
+#endif
 
 /**
  * Appends message args[1] (literal text when args[0] bit 0 is set) to the script's open message window,
@@ -444,10 +463,13 @@ USER_FUNC(evt_msg_print_add) {
 #ifdef TARGET_PC
             portRemakeShotMsg(msg);
             portClueRead(msg);
+            talkAdded(event, msg);
 #endif
-            msgWindow_Add(msgSearch(msg), event->printWindowId);
+            msgWindow_Add(PCCALL(portMsgAddText(event->printWindowId, msgSearch(msg), strncmp(msg, "pc_", 3) == 0),
+                                 msgSearch(msg)),
+                          event->printWindowId);
         } else {
-            msgWindow_Add(msg, event->printWindowId);
+            msgWindow_Add(PCCALL(portMsgAddText(event->printWindowId, msg, 1), msg), event->printWindowId);
         }
     }
     if (windowCheckID(event->printWindowId)) {
@@ -483,20 +505,23 @@ USER_FUNC(evt_msg_print_add_insert) {
             case 0:
                 break;
             case 1:
-                sprintf(buf, m, vals[0]);
+                MSG_SPRINTF(buf, m, vals[0]);
                 break;
             case 2:
-                sprintf(buf, m, vals[0], vals[1]);
+                MSG_SPRINTF(buf, m, vals[0], vals[1]);
                 break;
             case 3:
-                sprintf(buf, m, vals[0], vals[1], vals[2]);
+                MSG_SPRINTF(buf, m, vals[0], vals[1], vals[2]);
                 break;
             case 4:
-                sprintf(buf, m, vals[0], vals[1], vals[2], vals[3]);
+                MSG_SPRINTF(buf, m, vals[0], vals[1], vals[2], vals[3]);
                 break;
         }
         MSG_FILLED(buf, m, vals, n);
-        msgWindow_Add(buf, event->printWindowId);
+#ifdef TARGET_PC
+        talkAdded(event, flags & MSG_PRINT_DIRECT ? NULL : msg);
+#endif
+        msgWindow_Add(PCCALL(portMsgAddText(event->printWindowId, buf, 0), buf), event->printWindowId);
     }
     if (windowCheckID(event->printWindowId)) {
         return EVT_RETURN_BLOCK;
@@ -548,6 +573,7 @@ USER_FUNC(evt_msg_select) {
         if (!(flags & MSG_PRINT_DIRECT)) {
             m = msgSearch(msg);
 #ifdef TARGET_PC
+            m = portMsgSelectText(msg, m); /* (a mod's or the remake's text with no <select>: the game's own choice) */
             portRemakeShotMsg(msg);
 #endif
         } else {
@@ -555,16 +581,47 @@ USER_FUNC(evt_msg_select) {
             msg = "DIRECT";
         }
         event->selectWindowId = PCCALL(((MsgWindow_EntryS32Fn)msgWindow_Entry)(m, 0, 0x14), msgWindow_Entry(m, 0, 0x14));
-        MSGW(windowGetPointer(event->selectWindowId))->tag = msg;
+        {
+            WindowEntry* w = event->selectWindowId >= 0 ? windowGetPointer(event->selectWindowId) : NULL;
+            if (w != NULL && w->userdata != NULL && w->userdata->address != NULL) {
+                MSGW(w)->tag = msg;
+            }
+        }
 #ifdef TARGET_PC
         portStateSyncSceneSelect(msg, m, event->selectWindowId); /* (a scene's: its players see the choice too) */
 #endif
     }
+    if (event->selectWindowId < 0) {
+        event->lwData[0] = 0; /* (no window slot was free: no choice was shown) */
+        return EVT_RETURN_DONE;
+    }
     if (windowCheckID(event->selectWindowId)) {
         return EVT_RETURN_BLOCK;
     }
-    event->lwData[0] = MSGW(windowGetPointer(event->selectWindowId))->sel;
-    windowDeleteID(event->selectWindowId);
+    {
+        /* still this choice's window (#139)? One that closed itself (a choice's text with no <select> shows as a text
+           box, deleted once read) left its slot empty, or another window is in it since: the choice then reads as
+           the first, and the other window is left alone. The game read and deleted the slot blindly. */
+        WindowEntry* w = windowGetPointer(event->selectWindowId);
+        const char* tag = w != NULL && (w->flags & WINDOW_FLAG_USED) && w->userdata != NULL && w->userdata->address != NULL
+                              ? MSGW(w)->tag
+                              : NULL;
+        /* (its tag: the message's, "DIRECT" for a literal text, set at its first call above) */
+        if (tag != NULL && ((flags & MSG_PRINT_DIRECT) ? strcmp(tag, "DIRECT") == 0 : tag == msg)) {
+            event->lwData[0] = MSGW(w)->sel;
+            windowDeleteID(event->selectWindowId);
+#ifdef TARGET_PC
+            portMsgAnswered(event->printWindowId); /* (Paper Cut's next line there turns the page: portMsgAddText) */
+#endif
+        } else {
+            event->lwData[0] = 0;
+#ifdef TARGET_PC
+            printf("[choice] %s: its window closed before a pick (no choice in its text): the first taken\n",
+                   (flags & MSG_PRINT_DIRECT) ? "DIRECT" : msg);
+            fflush(stdout);
+#endif
+        }
+    }
     return EVT_RETURN_DONE;
 }
 
@@ -613,7 +670,20 @@ USER_FUNC(evt_msg_pri) {
 /** Changes the speaker name stored in the script's open message window to args[0]. */
 USER_FUNC(evt_msg_npc) {
     const char* name = (const char*)evtGetValue(event, *event->args);
+#ifdef TARGET_PC
+    /* PC port: only while the script's message window is still up (as evt_msg_select's, #139): one that closed
+       itself (read through, or a text's ending that doesn't keep it open) has no data; the game wrote through NULL */
+    WindowEntry* w = event->printWindowId >= 0 ? windowGetPointer(event->printWindowId) : NULL;
+    if (w == NULL || !(w->flags & WINDOW_FLAG_USED) || w->userdata == NULL || w->userdata->address == NULL ||
+        name == NULL) {
+        printf("[msg] evt_msg_npc: the script's message window has closed: its speaker left as it was\n");
+        fflush(stdout);
+        return EVT_RETURN_DONE;
+    }
+    snprintf(MSGW(w)->speakerName, sizeof(MSGW(w)->speakerName), "%s", name);
+#else
     strcpy(MSGW(windowGetPointer(event->printWindowId))->speakerName, name);
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -635,6 +705,11 @@ void evtMsgFmtStr(char* buf, const char* name) {
     s32 form;
 
 #ifdef TARGET_PC
+    char nameFit[97]; /* (a mod's or a pack's name longer than any window: the callers' buffers have room for this) */
+    if (strlen(name) >= sizeof(nameFit)) {
+        MSG_COPY(nameFit, name);
+        name = nameFit;
+    }
     /* Each language builds the text in tmp only when buf holds one of its markers, then copies tmp
      * back: a message without one came back as whatever the stack held (on PC garbage text, or a
      * crash on a long unterminated run). No marker now leaves the message as it is. */
@@ -904,7 +979,7 @@ USER_FUNC(evt_msg_fmt_str) {
             name = src;
             break;
     }
-    strcpy(msg_article_buf, name);
+    MSG_COPY_N(msg_article_buf, 0x900, name);
     evtMsgFmtStr(msg_article_buf, item);
 #ifdef TARGET_PC
     portTextCopied(msg_article_buf, name, item); /* (Paper Cut's message or item name: MSG_FILLED) */
@@ -1104,7 +1179,7 @@ USER_FUNC(evt_msg_fmt_int) {
             name = src;
             break;
     }
-    strcpy(msg_count_buf, name);
+    MSG_COPY_N(msg_count_buf, 0x900, name);
     evtMsgFmtInt(msg_count_buf, count);
 #ifdef TARGET_PC
     portTextCopied(msg_count_buf, name, NULL); /* (Paper Cut's message: MSG_FILLED) */

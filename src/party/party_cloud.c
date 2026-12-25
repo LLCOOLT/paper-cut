@@ -9,6 +9,7 @@
 #include "party/party_cloud.h"
 #ifdef TARGET_PC
 #include "port/host_jobs.h" /* portFieldHostStateMasked: a Luigi friend's own move is not her gust */
+#include "port/remake_roadcam.h" /* portRemakeRoadGust */
 #endif
 #include "dolphin/types.h"
 #include "musyx/musyx.h"
@@ -1055,6 +1056,15 @@ void N__cloud_use(PartyEntry* party) {
         }
     }
 
+#ifdef TARGET_PC
+    /* a remake room's own camera road: the gust leads the view there, told each frame she blows */
+    if (party->useMotionId >= 10 && party->useMotionId <= 12 && !(party->flags & PARTY_FLAG_IS_EVT_USE)) {
+        if (portRemakeRoadGust(revise360(270.0f - mario->displayDirectionTarget) <= 180.0f ? 1 : -1)) {
+            mario->camShiftTargetX = 0.0f;
+        }
+    }
+#endif
+
     switch (party->useMotionId) {
         case 0:
             mario->dispFlags |= MARIO_DISP_FLAG_DIR_LOCK;
@@ -1097,6 +1107,11 @@ void N__cloud_use(PartyEntry* party) {
             if (!(party->flags & PARTY_FLAG_IS_EVT_USE)) {
                 mario->camShiftRate.x = 0.03f;
                 mario->camShiftTargetX = 70.0f * (revise360(270.0f - mario->displayDirectionTarget) <= 180.0f ? -1.0f : 1.0f);
+#ifdef TARGET_PC
+                if (portRemakeRoadGust(mario->camShiftTargetX < 0.0f ? 1 : -1)) {
+                    mario->camShiftTargetX = 0.0f;
+                }
+#endif
             }
             if (CW(party) != NULL && (u32)CW(party)->sfxId == 0xFFFFFFFF) {
                 CW(party)->sfxId = psndSFXOn_3D((const char*)0x930, &party->playerPtr->position);

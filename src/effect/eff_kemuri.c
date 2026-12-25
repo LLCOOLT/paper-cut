@@ -321,6 +321,9 @@ static void effKemuriDisp(CameraId camId, void* param) {
     GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    const int lit = portDispPaperBegin(camId); /* (dispdrv.h: a remake room's light) */
+#endif
     data++;
     for (i = 1; i < entry->count; i++, data++) {
         for (j = 0; j < 2; j++) {
@@ -354,6 +357,11 @@ static void effKemuriDisp(CameraId camId, void* param) {
             GXTexCoord2f32(0.0f, 1.0f);
         }
     }
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    if (lit) {
+        portDispPaperEnd();
+    }
+#endif
 }
 
 /** Draws the drifting puff, with an offset darker copy as shadow. */
@@ -389,7 +397,14 @@ static void effKemuri2Disp(CameraId camId, void* param) {
     GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    const int lit = portDispPaperBegin(camId); /* (dispdrv.h: a remake room's light) */
+    /* (its darker copy is a soft shadow only when blended: cut out it is pitch black, in the puff's own plane, so half
+     * of the puff was black) */
+    for (i = lit ? 1 : 0; i < 2; i++) {
+#else
     for (i = 0; i < 2; i++) {
+#endif
         if ((data->angle > 20.0f && data->angle < 160.0f) || (data->angle > 180.0f && data->angle < 340.0f)) {
             off = 1 - i;
             PSMTXTrans(t, data->x + off, data->y - off, data->z);
@@ -475,6 +490,11 @@ static void effKemuri2Disp(CameraId camId, void* param) {
         GXPosition3f32(-w2 / 2.0f, -w2 / 2.0f, 0.0f);
         GXTexCoord2f32(0.0f, 1.0f);
     }
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    if (lit) {
+        portDispPaperEnd();
+    }
+#endif
 }
 
 /* gen_eff_layouts.py: begin */

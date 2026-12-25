@@ -3,6 +3,7 @@
 #include "battle/battle_unit.h"
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
+#include "port/daynight.h"
 #include "port/gameplus.h"
 #include "port/inn_chats.h"
 #include "port/open_world.h"
@@ -853,6 +854,10 @@ EVT_BEGIN(evt_1day_end)
     END_IF
     SET_VALUE(GSW(GSW_STORY_PROGRESS), STORY_STG6_20_END_OF_DAY_1)
     CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_FF_GO_SLEEPING1"))
+#ifdef TARGET_PC
+    /* Day and night (port/include/port/daynight.h): on Cycle, a night's sleep moves the day on 8 hours */
+    CALL(portEvtDayNightSleep)
+#endif
     CALL(evt_snd_envoff, PSND_FADE_HOLD)
     SET_VALUE(GSWF(GSWF_RSH_SCRIPTED_ENTRY_PENDING), 1)
     CALL(evt_fade_set_mapchange_type, 0, FADE_OUT_SPOT, 3000, FADE_IN_BLACK, 300)
@@ -930,6 +935,10 @@ EVT_BEGIN(evt_2day_end)
     END_IF
     SET_VALUE(GSW(GSW_STORY_PROGRESS), STORY_STG6_44_END_OF_DAY_2)
     CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_FF_GO_SLEEPING1"))
+#ifdef TARGET_PC
+    /* Day and night (port/include/port/daynight.h): on Cycle, a night's sleep moves the day on 8 hours */
+    CALL(portEvtDayNightSleep)
+#endif
     CALL(evt_snd_envoff, PSND_FADE_HOLD)
     SET_VALUE(GSWF(GSWF_RSH_SCRIPTED_ENTRY_PENDING), 1)
     CALL(evt_fade_set_mapchange_type, 0, FADE_OUT_SPOT, 3000, FADE_IN_BLACK, 300)
@@ -960,6 +969,10 @@ EVT_BEGIN(evt_normal_yado)
     END_IF
     CALL(evt_snd_bgmoff, PSND_FADE_HOLD)
     CALL(evt_snd_bgmon, PSND_CH(1), STRING("BGM_FF_GO_SLEEPING1"))
+#ifdef TARGET_PC
+    /* Day and night (port/include/port/daynight.h): on Cycle, a night's sleep moves the day on 8 hours */
+    CALL(portEvtDayNightSleep)
+#endif
     CALL(evt_snd_envoff, PSND_FADE_HOLD)
     CALL(evt_fade_entry, FADE_OUT_SPOT, 3000, 0, 0, 0)
     CALL(evt_mario_get_pos, 0, LW(0), LW(1), LW(2))
@@ -977,9 +990,13 @@ EVT_BEGIN(evt_normal_yado)
     WAIT_MS(3000)
 #ifdef TARGET_PC
     /* Partner chats at inns (port/include/port/inn_chats.h): now and then two partners talk in the dark */
+    CALL(evt_fade_entry, FADE_OUT_BLACK_2D, 0, 0, 0, 0)
+    CALL(evt_fade_end_wait)
     PORT_INN_CHAT_EVT
-#endif
+    CALL(evt_fade_entry, FADE_IN_BLACK_2D, 1000, 0, 0, 0)
+#else
     CALL(evt_fade_entry, FADE_IN_BLACK, 1000, 0, 0, 0)
+#endif
     CALL(evt_fade_end_wait)
     CALL(evt_msg_print, 0, STRING("stg6_yado_01"), 0, 0)
     CALL(evt_snd_bgmoff, PSND_FADE_OUT | PSND_CH(1))
@@ -2308,6 +2325,10 @@ EVT_BEGIN(evt_nidome_bed)
     END_IF
 #endif
     CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_FF_GO_SLEEPING1"))
+#ifdef TARGET_PC
+    /* Day and night (port/include/port/daynight.h): on Cycle, a night's sleep moves the day on 8 hours */
+    CALL(portEvtDayNightSleep)
+#endif
     CALL(evt_snd_envoff, PSND_FADE_HOLD)
     CALL(evt_fade_set_mapchange_type, 1, FADE_OUT_SPOT, 3000, -1, -1)
     BEGIN_INLINE_EVENT

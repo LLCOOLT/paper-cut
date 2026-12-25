@@ -755,8 +755,8 @@ typedef struct
    uint16 coupling_steps;
    MappingChannel *chan;
    uint8  submaps;
-   uint8  submap_floor[15]; // varies
-   uint8  submap_residue[15]; // varies
+   uint8  submap_floor[16]; // varies (Paper Cut: submaps goes to 16)
+   uint8  submap_residue[16]; // varies
 } Mapping;
 
 typedef struct
@@ -947,9 +947,15 @@ static void *make_block_array(void *mem, int count, int size)
    return p;
 }
 
-static void *setup_malloc(vorb *f, int sz)
+// Paper Cut: sizes are worked out from the file's own numbers. They come here whole (size_t, never cut to an int)
+// and one no real file needs is refused as out of memory is.
+#define SETUP_SIZE_MAX ((size_t) 1 << 28)
+
+static void *setup_malloc(vorb *f, size_t size)
 {
-   sz = (sz+7) & ~7; // round up to nearest 8 for alignment of future allocs.
+   int sz;
+   if (size > SETUP_SIZE_MAX) return NULL;
+   sz = (int) ((size+7) & ~(size_t)7); // round up to nearest 8 for alignment of future allocs.
    f->setup_memory_required += sz;
    if (f->alloc.alloc_buffer) {
       void *p = (char *) f->alloc.alloc_buffer + f->setup_offset;
@@ -966,9 +972,11 @@ static void setup_free(vorb *f, void *p)
    free(p);
 }
 
-static void *setup_temp_malloc(vorb *f, int sz)
+static void *setup_temp_malloc(vorb *f, size_t size)
 {
-   sz = (sz+7) & ~7; // round up to nearest 8 for alignment of future allocs.
+   int sz;
+   if (size > SETUP_SIZE_MAX) return NULL;
+   sz = (int) ((size+7) & ~(size_t)7); // round up to nearest 8 for alignment of future allocs.
    if (f->alloc.alloc_buffer) {
       if (f->temp_offset - sz < f->setup_offset) return NULL;
       f->temp_offset -= sz;
@@ -1753,7 +1761,7 @@ static int codebook_decode_scalar(vorb *f, Codebook *c)
 
 #define DECODE(var,f,c)                                       \
    DECODE_RAW(var,f,c)                                        \
-   if (c->sparse) var = c->sorted_values[var];
+   if (c->sparse && var >= 0) var = c->sorted_values[var]; /* (Paper Cut: a book with no codes has no table) */
 
 #ifndef STB_VORBIS_DIVIDES_IN_CODEBOOK
   #define DECODE_VQ(var,f,c)   DECODE_RAW(var,f,c)
@@ -3649,29 +3657,39 @@ static int start_decoder(vorb *f)
    for (i=0; i < 6; ++i) header[i] = get8_packet(f);
    if (!vorbis_validate(header))                    return error(f, VORBIS_invalid_setup);
    //file vendor
+   // (Paper Cut: each length checked before it is used, and a packet that ends inside a text is a damaged file)
    len = get32_packet(f);
-   f->vendor = (char*)setup_malloc(f, sizeof(char) * (len+1));
+   if (len < 0 || len >= (int) SETUP_SIZE_MAX)      return error(f, VORBIS_invalid_setup);
+   f->vendor = (char*)setup_malloc(f, (size_t) len + 1);
    if (f->vendor == NULL)                           return error(f, VORBIS_outofmem);
    for(i=0; i < len; ++i) {
-      f->vendor[i] = get8_packet(f);
+      int b = get8_packet(f);
+      if (b == EOP)                                 return error(f, VORBIS_invalid_setup);
+      f->vendor[i] = (char) b;
    }
    f->vendor[len] = (char)'\0';
    //user comments
-   f->comment_list_length = get32_packet(f);
+   k = get32_packet(f);
+   f->comment_list_length = 0;                      // (what comment_list holds: vorbis_deinit frees just that)
    f->comment_list = NULL;
-   if (f->comment_list_length > 0)
+   if (k < 0 || k > (1 << 20))                      return error(f, VORBIS_invalid_setup);
+   if (k > 0)
    {
-      f->comment_list = (char**) setup_malloc(f, sizeof(char*) * (f->comment_list_length));
+      f->comment_list = (char**) setup_malloc(f, sizeof(char*) * (size_t) k);
       if (f->comment_list == NULL)                  return error(f, VORBIS_outofmem);
    }
 
-   for(i=0; i < f->comment_list_length; ++i) {
+   for(i=0; i < k; ++i) {
       len = get32_packet(f);
-      f->comment_list[i] = (char*)setup_malloc(f, sizeof(char) * (len+1));
+      if (len < 0 || len >= (int) SETUP_SIZE_MAX)   return error(f, VORBIS_invalid_setup);
+      f->comment_list[i] = (char*)setup_malloc(f, (size_t) len + 1);
       if (f->comment_list[i] == NULL)               return error(f, VORBIS_outofmem);
+      f->comment_list_length = i + 1;
 
       for(j=0; j < len; ++j) {
-         f->comment_list[i][j] = get8_packet(f);
+         int b = get8_packet(f);
+         if (b == EOP)                              return error(f, VORBIS_invalid_setup);
+         f->comment_list[i][j] = (char) b;
       }
       f->comment_list[i][len] = (char)'\0';
    }
@@ -3735,6 +3753,8 @@ static int start_decoder(vorb *f)
       c->sparse = ordered ? 0 : get_bits(f,1);
 
       if (c->dimensions == 0 && c->entries != 0)    return error(f, VORBIS_invalid_setup);
+      // (Paper Cut: the Vorbis library's own limit; past it entries * dimensions could wrap)
+      if (ilog(c->dimensions) + ilog(c->entries) > 24) return error(f, VORBIS_invalid_setup);
 
       if (c->sparse)
          lengths = (uint8 *) setup_temp_malloc(f, c->entries);
@@ -4176,6 +4196,9 @@ static int start_decoder(vorb *f)
       #endif
 
       // maximum reasonable partition size is f->blocksize_1
+
+      // (Paper Cut: it is taken from the stack while decoding. Real files need a few KB)
+      if (classify_mem > (1 << 18))                    return error(f, VORBIS_invalid_setup);
 
       f->temp_memory_required = classify_mem;
       if (imdct_mem > f->temp_memory_required)
@@ -4727,7 +4750,8 @@ static int seek_to_sample_coarse(stb_vorbis *f, uint32 sample_number)
    }
 
    right = f->p_last;
-   assert(right.last_decoded_sample != ~0U);
+   // (Paper Cut: the asserts here and in the seeks below told of a damaged file: they are errors)
+   if (right.last_decoded_sample == ~0U) goto error;
 
    // starting from the start is handled differently
    if (last_sample_limit <= left.last_decoded_sample) {
@@ -4740,7 +4764,7 @@ static int seek_to_sample_coarse(stb_vorbis *f, uint32 sample_number)
    }
 
    while (left.page_end != right.page_start) {
-      assert(left.page_end < right.page_start);
+      if (left.page_end > right.page_start) goto error;
       // search range in bytes
       delta = right.page_start - left.page_end;
       if (delta <= 65536) {
@@ -4782,7 +4806,7 @@ static int seek_to_sample_coarse(stb_vorbis *f, uint32 sample_number)
          if (mid.last_decoded_sample != ~0U) break;
          // (untested) no frames end on this page
          set_file_offset(f, mid.page_end);
-         assert(mid.page_start < right.page_start);
+         if (mid.page_start >= right.page_start) goto error;
       }
 
       // if we've just found the last page again then we're in a tricky file,
@@ -4805,7 +4829,7 @@ static int seek_to_sample_coarse(stb_vorbis *f, uint32 sample_number)
    set_file_offset(f, page_start);
    if (!start_page(f)) return error(f, VORBIS_seek_failed);
    end_pos = f->end_seg_with_known_loc;
-   assert(end_pos >= 0);
+   if (end_pos < 0) goto error;
 
    for (;;) {
       for (i = end_pos; i > 0; --i)
@@ -4887,8 +4911,7 @@ int stb_vorbis_seek_frame(stb_vorbis *f, unsigned int sample_number)
    if (!seek_to_sample_coarse(f, sample_number))
       return 0;
 
-   assert(f->current_loc_valid);
-   assert(f->current_loc <= sample_number);
+   if (!f->current_loc_valid || f->current_loc > sample_number) return error(f, VORBIS_seek_failed);
 
    // linear search for the relevant packet
    max_frame_samples = (f->blocksize_1*3 - f->blocksize_0) >> 2;
@@ -4924,9 +4947,9 @@ int stb_vorbis_seek(stb_vorbis *f, unsigned int sample_number)
    if (sample_number != f->current_loc) {
       int n;
       uint32 frame_start = f->current_loc;
-      stb_vorbis_get_frame_float(f, &n, NULL);
-      assert(sample_number > frame_start);
-      assert(f->channel_buffer_start + (int) (sample_number-frame_start) <= f->channel_buffer_end);
+      if (!stb_vorbis_get_frame_float(f, &n, NULL) || sample_number < frame_start ||
+          sample_number - frame_start > (uint32) (f->channel_buffer_end - f->channel_buffer_start))
+         return error(f, VORBIS_seek_failed);
       f->channel_buffer_start += (sample_number - frame_start);
    }
 

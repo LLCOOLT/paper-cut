@@ -39,6 +39,7 @@
 #include "port/fire_breath.h" /* Bowser's breath stood off: his shadow with him */
 #include "port/pm64.h" /* Bow's Outta Sight: her veiled body drawn, see-through */
 #include "port/view.h"  /* mirror mode: btlGetScreenPoint */
+#include "port/remake_unit_look.h" /* a fighter's status looks on the remake's models */
 #include "port/remake_look.h" /* Remake characters' Custom: a unit on the enemies' side is an enemy's draw */
 /* and a part thrown apart from its unit (no main part, untargetable, placed in the world: a Hammer Bro's hammers, a
    Magikoopa's magic, a Dry Bones' bones, a Yux's rings, Mario's thrown hammer) is a projectile's draw: Remake
@@ -50,6 +51,19 @@
     (portRemakeDrawAsEnemy(part->owner != NULL && part->owner->alliance == 1), \
      portRemakeDrawAsThrown(REMAKE_THROWN_PART(part)), portLuigiDrawMtx(id, m, x, r, s), portRemakeDrawAsThrown(0), \
      portRemakeDrawAsEnemy(0))
+#include "port/remake_3d.h" /* the fighters' paper-shaped shadows: who a part's draw is (portRemakeFighterDraw) */
+static int remakeFighterKey(const BattleUnitPart* part) {
+    return (part->owner->unitId + 1) * 64 + part->kindPartParams->partNum;
+}
+/* what of its darkness a fighter's shadow keeps: Magnus 2.0's goes as he leaves the ground (the height is ours) */
+static float remakeFighterDark(const BattleUnit* unit) {
+    float up;
+    if (unit->currentKind != UNIT_MAGNUS2_0) {
+        return 1.0f;
+    }
+    up = unit->position.y - BattleGetFloorHeight(_battleWorkPointer, unit->position.x, unit->position.y, unit->position.z);
+    return up <= 0.0f ? 1.0f : up >= 150.0f ? 0.0f : 1.0f - up / 150.0f;
+}
 #endif
 
 // FAKE: battle_disp.c calls iconDispGx through this prototype (the types it was compiled with) instead of the one in driver/icondrv.h; same registers, behaviour-identical.
@@ -413,6 +427,9 @@ void PORT_HOOKABLE(btlDispMain)(void) {
     s8 turns;
     s8 strength;
 
+#ifdef TARGET_PC
+    portRemakeUnitLookFrame();
+#endif
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
         unit = BattleGetUnitPtr(_battleWorkPointer, i);
         if (!unit)
@@ -499,6 +516,9 @@ void PORT_HOOKABLE(btlDispMain)(void) {
             }
         }
         unit->moveColorLvDisp = loop;
+#ifdef TARGET_PC
+        portRemakeUnitLookUnit(unit);
+#endif
         BtlUnit_HpGaugeMain(unit);
         unit->sizeMultiplier = 1.0f;
         BtlUnit_GetStatus(unit, STATUS_TINY, &turns, &strength);
@@ -521,6 +541,9 @@ void PORT_HOOKABLE(btlDispMain)(void) {
         for (part = unit->parts; part; part = part->nextPart) {
             if (part->poseId == -1)
                 continue;
+#ifdef TARGET_PC
+            portRemakeUnitLookPart(part);
+#endif
             poseName = PART_POSENAME(part);
             if (!(part->animFlags & PART_ANIM_MANUAL_POSE)) {
                 type = _GetStatusPoseType(unit);
@@ -684,6 +707,12 @@ void PORT_HOOKABLE(btlDispMain)(void) {
                 if (scale < 10.0f)
                     scale = 8.0f;
                 shadowEntry(spos.x, 10.0f + h, spos.z, scale);
+#ifdef TARGET_PC
+                portRemakeFighterRound(remakeFighterKey(part), spos.x, spos.z);
+                if (unit->currentKind == UNIT_SMORG) {
+                    portRemakeFighterRound(PORT_REMAKE_FIGHTER_CROWD, spos.x, spos.z); /* (his swarm's is his too) */
+                }
+#endif
             }
             {
                 s32 k = unit->currentKind;
@@ -984,7 +1013,15 @@ void PORT_HOOKABLE(btlUnitPartsDisp)(CameraId camId, BattleUnitPart* param) {
         color->g = color->g * unit->moveColorLvDisp / 255;
         color->b = color->b * unit->moveColorLvDisp / 255;
     }
+#ifdef TARGET_PC
+    {
+        unsigned char c[4] = {color->r, color->g, color->b, color->a};
+        portRemakeUnitLookBegin(part, c);
+        animPoseSetMaterialEvtColor(part->poseId, (GXColor){c[0], c[1], c[2], c[3]});
+    }
+#else
     animPoseSetMaterialEvtColor(part->poseId, *color);
+#endif
     animPoseSetMaterialFlagOn(part->poseId, ANIM_MATERIAL_FLAG_EVT_COLOR);
     if (part->dispCallback) {
         part->dispCallback(part, 0);
@@ -994,12 +1031,23 @@ void PORT_HOOKABLE(btlUnitPartsDisp)(CameraId camId, BattleUnitPart* param) {
     } else {
         animPoseSetMaterialFlagOff(part->poseId, ANIM_MATERIAL_FLAG_CHARGE_SHINE);
     }
+#ifdef TARGET_PC
+    if (camId == CAMERA_3D && !(unit->attributeFlags & UNIT_ATTR_NO_SHADOW) && !(part->attributes & PART_ATTR_NO_SHADOW)) {
+        portRemakeFighterDraw(remakeFighterKey(part), remakeFighterDark(unit));
+    }
+#endif
     animPoseDrawMtx(part->poseId, drawMtx, 1, rotY, 2.0f);
     animPoseDrawMtx(part->poseId, drawMtx, 2, rotY, 2.0f);
     animPoseDrawMtx(part->poseId, drawMtx, 3, rotY, 2.0f);
+#ifdef TARGET_PC
+    portRemakeFighterDraw(0, 1.0f);
+#endif
     if (part->dispCallback) {
         part->dispCallback(part, 1);
     }
+#ifdef TARGET_PC
+    portRemakeUnitLookEnd(); /* (his after-images keep the GameCube's colour) */
+#endif
     btlUnitPartsBlurControl(part, 0, blurMtx, *color, rotY);
 }
 

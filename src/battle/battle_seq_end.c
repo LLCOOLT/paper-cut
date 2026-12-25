@@ -58,6 +58,9 @@
 #include "driver/fadedrv.h"
 #include "driver/effdrv.h"
 #include "pmario_sound.h"
+#ifdef TARGET_PC
+#include "port/remake_fight_music.h"
+#endif
 #include "driver/msgdrv.h"
 #include "manager/fontmgr.h"
 #if VERSION >= VERSION_US || defined(TARGET_PC) /* (the PC's level-up fade reads gp on JP too) */
@@ -517,6 +520,13 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
             btl_camera_set_mode(0, 0x13);
             btl_camera_set_posoffset(0, 0.0f, 0.0f, 0.0f);
             fadeEntry(FADE_OUT_BLACK, 200, (GXColor){0, 0, 0, 255});
+#ifdef TARGET_PC
+            portFightSoundsOut();
+            if (!((u32)wp->fbatInfo->setup->battleFlags & NPC_BATTLE_LOSS_OK)) {
+                portFightMusicLost();
+                psndBGMOff_f_d(PSND_FADE_OUT | PSND_CH(1), portMusicFadeMs(PORT_FADE_LOST, 1, 1000), FALSE);
+            } else
+#endif
             psndBGMOff(PSND_FADE_OUT | PSND_CH(1));
             SS(0x7000002);
             break;
@@ -593,6 +603,11 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
             break;
         case 0x7000008: {
             s32 flag;
+#ifdef TARGET_PC
+            if (portBountyShower(wp)) { /* remake rules: a bounty's coins fall first, then the fanfare */
+                break;
+            }
+#endif
             BattleFogForceStop();
             work->levelUp = 0;
             work->exp = BattleGetStockExp(wp);
@@ -637,6 +652,11 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
                     flag = 1;
                 }
             }
+#ifdef TARGET_PC
+            if (portFightMusicWon((int)work->exp)) {
+                /* (the room's music goes on under the results: no fanfare) */
+            } else
+#endif
             if (!flag) {
                 psndBGMOff(PSND_FADE_HOLD);
                 psndBGMOn(PSND_CH(1), "BGM_BATTLE_WIN1");
@@ -790,6 +810,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
                 portRemakeSubParamsLevelUp(1); /* (remake look: the stage's light to C1 as the curtain comes down) */
 #endif
                 BattleStatusWindowSystemOff();
+#ifdef TARGET_PC
+                if (!portFightMusicLevelUp())
+#endif
                 psndBGMOff(PSND_FADE_HOLD);
                 psndBGMOn(PSND_CH(1), "BGM_BATTLE_WIN3");
             }
@@ -1161,6 +1184,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
             fadeEntry(FADE_OUT_BLACK, 200, (GXColor){0, 0, 0, 255});
             SS(0x700001E);
             psndBGMOff(PSND_FADE_OUT | PSND_CH(1));
+#ifdef TARGET_PC
+            portFightSoundsOut();
+#endif
         }
         case 0x700001E:
             if (!fadeIsFinish())
@@ -1236,6 +1262,9 @@ void PORT_HOOKABLE(btlseqEnd)(BattleWork* wp) {
                 ((PartyEntry*)pe)->flags2 &= ~PARTY_DISP_FLAG_HIDDEN;
             BtlActRec_JudgeRuleKeep();
             BattleAudienceSoundStop(1);
+#ifdef TARGET_PC
+            portSfxBattleStopNew(); /* an effect a move left looping (its attacker gone) stops with the battle */
+#endif
             break;
         }
     }
@@ -1354,7 +1383,7 @@ static void _LvupParamConfirmDisp(CameraId camId, void* param) {
     SeqEndWork* work = SEW((BattleWork*)param);
     cursorPtr = &work->cursor; // FAKE: pointer to the field; direct work->cursor differs
     pouchGetPtr();
-    sprintf(buf, msgSearch("btl_msg_lvup_ok"));
+    MSG_SPRINTF(buf, msgSearch("btl_msg_lvup_ok"));
     len = strlen(buf);
     PCCALL(((WindowDispWakuColFloatsFirstFn)windowDispGX_Waku_col)(-30.0f - (w = 6.25f * len), 30.0f, 12.5f * len + 65.0f, 32.0f, 10.0f, 0, (GXColor){0xFF, 0xFF, 0xFF, 0xFF}), windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, 0xFF}, -30.0f - (w = 6.25f * len), 30.0f, 12.5f * len + 65.0f, 32.0f, 10.0f));
     windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, 0xFF}, -70.0f, -10.0f, 130.0f, 60.0f, 10.0f);
@@ -2863,7 +2892,7 @@ static void _check_audience_battle_end_exec(void) {
     /* PC port: the real setup types (a unit kind's level is at 0xE only with
      * 4-byte pointers) */
     BattleGroupSetup* group = wp->fbatInfo->setup->groupSetup;
-    s32 level = group->enemyData[0].unitKindParams->level;
+    s32 level = portRulesEnemyLevel(group->enemyData[0].unitKindParams->unitType, group->enemyData[0].unitKindParams->level);
 #else
     SeqEndGroup* group = (SeqEndGroup*)wp->fbatInfo->setup->groupSetup;
     s32 level = group->units[0].kind[0xE];
@@ -2888,7 +2917,7 @@ static void _check_audience_battle_end_exec(void) {
 #ifdef TARGET_PC
     unit = group->enemyData;
     for (i = 0; i < group->numEnemies; i++, unit++) {
-        sum += unit->unitKindParams->level;
+        sum += portRulesEnemyLevel(unit->unitKindParams->unitType, unit->unitKindParams->level); // (port/rules.h)
     }
 #else
     unit = group->units;

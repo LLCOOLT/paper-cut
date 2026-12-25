@@ -1,15 +1,19 @@
 // Message driver: loads the message files, looks messages up by tag, parses their markup into
 // characters, icons and animations, and runs the speech windows and selection lists.
 #ifdef TARGET_PC
+#include "port/attack_fx_text.h"
+#include "port/place_names.h"
 #include "port/open_world.h"
 #include "port/duo.h"
 #include "port/legend_rank.h"
+#include "port/legend_mode.h"
 #include "port/bros_attacks.h"
 #include "port/pm64_spirits.h"
 #include "port/fire_breath.h"
 #include "port/inn_chats.h"
 #include "port/rules.h"
 #include "port/battle_aids.h"
+#include "port/glitz_champ_pass.h"
 #include "port/who_speaks.h"
 #include "port/badge_numbers.h"
 #include "port/eu_text.h"
@@ -20,6 +24,7 @@
 #ifdef TARGET_PC
 #include "port/platform.h"
 #include "port/remake_sfx.h"
+#include "port/remake_talk.h"
 #include "port/ui_kit.h" /* (portSelectClearX: the picture's safe edge) */
 #include "mario/mario.h"
 #include "port/speech.h"
@@ -50,6 +55,7 @@
 #include "port/scrapbook.h"
 #include "port/progress_hub.h"
 #include "port/pm64_media.h"
+#include "port/tattle_sisters.h"
 #include "port/warp_map.h"
 #include "port/remake_worldmap.h"
 #else
@@ -135,6 +141,8 @@ static inline const char* msgEntryText(MessageEntry* entry) {
 static char sMsgFile[2][32];
 static s32 sMsgCount[2];
 static int sMsgQuiet; /* > 0: a lookup that only asks whether a tag is there (portMsgHas) */
+/* > 0: msgSearch gives the game's own text, no mod's, text pack's or the remake's over it (portMsgSelectText) */
+static int sMsgGameOnly;
 
 static void portMsgLoaded(s32 index, const char* file, s32 count) {
     if (index < 0 || index > 1) {
@@ -167,6 +175,7 @@ static void selectWindow_Main(WindowEntry* window);
 #define PORT_SELECT_X_RIGHT 999
 static s32 sPortSelectRight;
 static void portSelectPlace(WindowEntry* window);
+static int portChoiceRemake(WindowEntry* window, PortRemakeChoice* rc);
 
 /* that list's left edge: at the picture's right (its right edge 16 inside the picture's safe edge, the 4:3
    frame's 288 at 4:3), or at its left when Mario would be behind it there. The locker room's camera has Mario
@@ -536,6 +545,47 @@ int portMsgWaiting(int* sel, int* numSel, const char** tag);
  * curPage, letters on it) has been read long enough and nothing else wants the press */
 int portAutoPageTurn(const void* window, int page, int letters);
 
+/* Tests ($TTYD_MSG_TYPE_TRACE=N, GitHub #136): how far each of the first 4 messages has printed, every 10 game frames
+ * of its first N: "[msgtype] message M frame F: L of C". The printing is timed by the game's clock (gp->renderTime,
+ * stepped once a game frame), so the lines are the same at every frame rate (the tests' log_same_as between a 60 Hz
+ * run and a 120 Hz or display-rate one) */
+static void portMsgTypeTrace(const MsgWinData* data) {
+    static int sMax = -1, sCount;
+    static struct {
+        const MsgWinData* data;
+        OSTime open;
+        int frames, id;
+    } sSeen[4];
+    int k;
+    if (sMax < 0) {
+        const char* v = getenv("TTYD_MSG_TYPE_TRACE");
+        sMax = v != NULL && atoi(v) > 0 ? atoi(v) : 0;
+    }
+    if (sMax == 0) {
+        return;
+    }
+    for (k = 0; k < 4; k++) {
+        if (sSeen[k].data == data && sSeen[k].open == data->openTime) {
+            break;
+        }
+    }
+    if (k == 4) {
+        if (sCount >= 4) {
+            return;
+        }
+        k = sCount;
+        sSeen[k].data = data;
+        sSeen[k].open = data->openTime;
+        sSeen[k].frames = 0;
+        sSeen[k].id = ++sCount;
+    }
+    if (++sSeen[k].frames <= sMax && sSeen[k].frames % 10 == 0) {
+        printf("[msgtype] message %d frame %d: %d of %d\n", sSeen[k].id, sSeen[k].frames, (int)data->nextEntry,
+               (int)data->charCount);
+        fflush(stdout);
+    }
+}
+
 /* the letters on the page a window waits at (its reading time): those after the key wait before it */
 static int portMsgPageLetters(const MsgWinData* data) {
     int j, from = 0, count = 0;
@@ -634,6 +684,9 @@ static s32 msgMain(smartEntry* smart) {
 #endif
 
     msgSEflag = 0;
+#ifdef TARGET_PC
+    portMsgTypeTrace(data); /* (tests: how far it has printed, $TTYD_MSG_TYPE_TRACE) */
+#endif
     if (data->flags & MSG_WIN_FLAG_FIRST_FRAME) {
         if (MSG_CB(data)) {
             MSG_CB(data)(0, smart);
@@ -705,9 +758,15 @@ static s32 msgMain(smartEntry* smart) {
                     MSG_CB(data)(1, smart);
                 }
                 data->nextEntry = i;
+#ifdef TARGET_PC
+                portRemakeTalkStop(data);
+#endif
                 return 0;
             case MSG_GLYPH_KEY:
                 if (entry->x == data->curPage) {
+#ifdef TARGET_PC
+                    portRemakeTalkStop(data);
+#endif
                     data->pageState = 1;
                     data->playTime = entry->time;
                     data->flags &= ~MSG_WIN_FLAG_FAST;
@@ -792,6 +851,11 @@ static s32 msgMain(smartEntry* smart) {
                 if (MSG_CB(data)) {
                     MSG_CB(data)(5, smart);
                 }
+#ifdef TARGET_PC
+                if (portRemakeTalkChar(data, entry)) {
+                    msgSEflag = 1; /* (the remake's voice for it: port/include/port/remake_talk.h) */
+                }
+#endif
                 if (entry->value & MSG_CHAR_DOT) {
                     msgVoiceSE(smart);
                 } else if (entry->value & MSG_CHAR_TALK) {
@@ -1374,6 +1438,17 @@ void PORT_HOOKABLE(msgAnalize)(smartEntry* smart, const char* msg) {
                 if (x > data->portTextW) {
                     data->portTextW = (s16)x;
                 }
+#if VERSION < VERSION_US
+                /* (the Japanese release never sizes a list from its rows: Paper Cut's own, given a width for another
+                   language's, grows to its widest row there too) */
+                if ((data->flags & MSG_WIN_FLAG_SELECT) && data->portText) {
+                    const s32 most = (s32)(portUiSafeHalfWidth() * 2.0f) - 32;
+                    const s32 want = (s32)data->portTextW + 80 > most ? most : (s32)data->portTextW + 80;
+                    if (want > data->selWidth) {
+                        data->selWidth = (s16)want;
+                    }
+                }
+#endif
 #endif
                 data->parseTime = time;
                 data->parseX = x;
@@ -2302,7 +2377,7 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
         /* Exact numbers and Badge totals (port/include/port/badge_numbers.h): an item's or badge's description with
            its numbers after it (its text looked up below as ever, a mod's too), the Badges page's tab help with the
            worn badges' totals */
-        const char* numbers = portBadgeNumbersMsg(tag);
+        const char* numbers = sMsgGameOnly ? NULL : portBadgeNumbersMsg(tag);
         if (numbers != NULL) {
             return numbers;
         }
@@ -2313,16 +2388,31 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
         const int own = portMemberOwnLooksOn() &&
                         (strncmp(tag, "name_party", 10) == 0 || strncmp(tag, "msg_menu_party_", 15) == 0 ||
                          strncmp(tag, "btl_cmd_pt_", 11) == 0);
-        const char* sl = own ? NULL : portSlPartnerMsg(tag);
+        const char* sl = own || sMsgGameOnly ? NULL : portSlPartnerMsg(tag);
         if (sl != NULL) {
             return portTextOwn(portLuigiTextTag(tag, sl)); /* (Mario in their text: the hero played) */
+        }
+    }
+#endif
+#ifdef TARGET_PC
+    {
+        /* Remake rules > Remake place names: a place the player's remake renamed, in the Journal's map, the Tattle Log
+           and every text that reads menu_monosiri_<area> (port/include/port/place_names.h) */
+        const char* place = sMsgGameOnly ? NULL : portPlaceNameMsg(tag);
+        if (place != NULL) {
+            return portTextOwn(place);
         }
     }
 #endif
 #ifdef PORT_MODS /* a mod's message for this tag wins (port/mods/mods.cpp) */
     {
         static int sOriginal; /* looking up the game's own text for a mod's (below) */
-        const char* modded = sOriginal ? NULL : portModMsgSearch(tag, language_dir[gp->language]);
+        const char* modded = sOriginal
+#ifdef TARGET_PC
+                                     || sMsgGameOnly
+#endif
+                                 ? NULL
+                                 : portModMsgSearch(tag, language_dir[gp->language]);
         if (modded != NULL) {
             /* its % conversions fitted to the game's own message's, so a whole text pack keeps every
              * one the game's has (portModsFitMessage) */
@@ -2345,17 +2435,18 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
         }
     }
 #endif
+#ifdef TTYD_BACKEND_AURORA /* the Attack FX badges' sounds told (port/include/port/attack_fx_text.h) */
+    if (!sMsgGameOnly) {
+        const char* fx = portAttackFxTextMsg(tag);
+        if (fx != NULL) {
+            return portTextOwn(portLuigiTextTag(tag, fx));
+        }
+    }
+#endif
 #if defined(TARGET_PC) && defined(PORT_MODS)
     {
         static int sRemakeOrig;
-        const char* remake = sRemakeOrig ? NULL : portRemakeTextLangMsg(tag, language_dir[gp->language],
-#if VERSION <= VERSION_JP
-                                                                        0
-#else
-                                                                        gp != NULL ? (int)gp->language : 1
-#endif
-                                                  );
-        if (remake != NULL) {
+        if (!sRemakeOrig && !sMsgGameOnly && portRemakeTextLangActive()) {
             const char* original;
             sRemakeOrig = 1;
             sMsgQuiet++;
@@ -2365,7 +2456,18 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
             if (original == ErrMessage[gp->language]) {
                 original = NULL;
             }
-            return portTextOwn(portLuigiTextTag(tag, portModsFitMessage(remake, original)));
+            if (original == NULL || strstr(original, "<select") == NULL) {
+                const char* remake = portRemakeTextLangMsg(tag, language_dir[gp->language],
+#if VERSION <= VERSION_JP
+                                                           0,
+#else
+                                                           gp != NULL ? (int)gp->language : 1,
+#endif
+                                                           original);
+                if (remake != NULL) {
+                    return portTextOwn(portLuigiTextTag(tag, portModsFitMessage(remake, original)));
+                }
+            }
         }
     }
 #endif
@@ -2377,6 +2479,9 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
         }
         if (pc == NULL) {
             pc = portLegendMsg(tag); /* Legend rank's moves and Merlon's lines (port/include/port/legend_rank.h) */
+        }
+        if (pc == NULL) {
+            pc = portLegendModeMsg(tag); /* the Legend difficulty's (port/include/port/legend_mode.h) */
         }
         if (pc == NULL) {
             pc = portBrosAttacksMsg(tag); /* Bros. Attacks' (port/include/port/bros_attacks.h) */
@@ -2395,6 +2500,9 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
         }
         if (pc == NULL) {
             pc = portBattleAidsMsg(tag); /* Retry this battle's Tactics entry (port/include/port/battle_aids.h) */
+        }
+        if (pc == NULL) {
+            pc = portGlitzPassMsg(tag); /* the champion's pass: the Glitz Pit's terminals (port/include/port/glitz_champ_pass.h) */
         }
         if (pc != NULL) {
             /* Paper Cut's text, in each player's language: the font puts the game's random
@@ -2418,6 +2526,9 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
         }
         if (pc == NULL) {
             pc = portPm64JournalMsg(tag); /* the Journal's Paper Mario 64 Tattle Log (port/src/aurora/pm64_journal_aurora.c) */
+        }
+        if (pc == NULL) {
+            pc = portTattleSisterMsg(tag); /* its Super Paper Mario and Sticker Star logs (port/src/aurora/tattle_sisters_aurora.c) */
         }
         if (pc == NULL) {
             pc = portQuestJournalMsg(tag); /* the Journal's Quests and map pins (port/src/aurora/journal_quests_aurora.c) */
@@ -2569,6 +2680,39 @@ int portMsgHas(const char* tag) {
     sMsgQuiet--;
     return found != ErrMessage[gp->language];
 }
+
+/* A choice's text (evt_msg_select, a co-op copy of another game's choice): text, msgSearch's for tag, as it is when it
+ * holds its <select>; when it doesn't (a mod's or a language pack's line for the tag, the remake's text, a missing
+ * tag), the game's own message for the tag in its place, when that one has the <select>. Without it the choice
+ * opened as a plain text box: no rows to pick, and the script read the choice of a window that had closed itself
+ * (GitHub #139: SIGSEGV in evt_msg_select). Each tag is logged once. */
+const char* portMsgSelectText(const char* tag, const char* text) {
+    static char sLogged[8][64];
+    static int sNext;
+    const char* own;
+    int i;
+    if (tag == NULL || (text != NULL && strstr(text, "<select") != NULL)) {
+        return text;
+    }
+    sMsgGameOnly++;
+    sMsgQuiet++;
+    own = msgSearch(tag);
+    sMsgQuiet--;
+    sMsgGameOnly--;
+    if (own == NULL || own == ErrMessage[gp->language] || strstr(own, "<select") == NULL) {
+        own = NULL;
+    }
+    for (i = 0; i < 8 && strcmp(sLogged[i], tag) != 0; i++) {
+    }
+    if (i == 8) {
+        snprintf(sLogged[sNext], sizeof(sLogged[sNext]), "%s", tag);
+        sNext = (sNext + 1) % 8;
+        printf("[choice] %s: its text has no <select> (a mod's, a language pack's or the remake's): %s\n", tag,
+               own != NULL ? "the game's own choice in its place" : "the game has none either, shown as it is");
+        fflush(stdout);
+    }
+    return own != NULL ? own : text;
+}
 #endif
 
 /**
@@ -2695,11 +2839,15 @@ static float portMsgIconWidth(const char* args) {
  * report: the Paper Mario 64 enemies' Tattles, all in one box), and a line wider than the bubble off its side. Such a
  * text is split where it overflows, with the game's own key wait and page turn ("\n<k>\n<p>\n"), as Large text's
  * rewrap does at scale 1; a text that fits is left exactly as it is, and so is the game's own text. Each one
- * paged is logged ("[msg pages]": the texts should never need it, tools/port/msg_pages.py checks them). Not while
- * online's state sync runs: the pages would ask for presses another player's game doesn't. start: the lines on the
+ * paged is logged ("[msg pages]": the texts should never need it, tools/port/msg_pages.py checks them). While
+ * online's state sync runs only line breaks move: a page more would ask for a press another player's game doesn't. start: the lines on the
  * page already (an added text's). The paged text in the game's heap, or NULL: as it is. */
 #define PORT_PAGE_LINES 3
-#define PORT_PAGE_ROOM 470.0f /* (the speech window's 560 less the text's left 62 and its border) */
+/* (the bubble's edge is about 450 from the text's left where it is widest; the discs' own lines stop at 427. With 470
+ * here a line of 450 crossed the edge: a player's report) */
+#define PORT_PAGE_ROOM 430.0f
+#define PORT_PAGE_ROOM_SYSTEM 470.0f /* (a <system> box: a plain frame, straight to its corners) */
+#define PORT_PAGE_ROOM_OF(msg) (strstr((msg), "<system>") != NULL ? PORT_PAGE_ROOM_SYSTEM : PORT_PAGE_ROOM)
 static char* portMsgPageGuard(const char* msg, int own, s32 start) {
     static const PortTextMeasure kMeasure = {portMsgLead, portMsgLetterWidth, portMsgIconWidth};
     static const char kScale[] = "<scale 1.000>"; /* (what the rewrap puts first at scale 1) */
@@ -2707,7 +2855,7 @@ static char* portMsgPageGuard(const char* msg, int own, s32 start) {
     char* out;
     char* heap;
     const char* body;
-    if (!own || msg == NULL || portStateSyncOn() || !portLargeTextMsgFits(msg) || strstr(msg, "scale") != NULL) {
+    if (!own || msg == NULL || !portLargeTextMsgFits(msg) || strstr(msg, "scale") != NULL) {
         return NULL; /* (a text with its own <scale>: the rewrap writes it anew, never "as it is") */
     }
     size = (s32)strlen(msg) * 3 + 256;
@@ -2715,7 +2863,7 @@ static char* portMsgPageGuard(const char* msg, int own, s32 start) {
     if (out == NULL) {
         return NULL;
     }
-    if (portLargeTextWrap(msg, out, size, PORT_PAGE_ROOM, 1.0f, PORT_PAGE_LINES, start, &kMeasure) < 0 ||
+    if (portLargeTextWrap(msg, out, size, PORT_PAGE_ROOM_OF(msg), 1.0f, PORT_PAGE_LINES, start, &kMeasure) < 0 ||
         strncmp(out, kScale, sizeof(kScale) - 1) != 0 || strcmp(body = out + sizeof(kScale) - 1, msg) == 0) {
         free(out);
         return NULL;
@@ -2729,6 +2877,10 @@ static char* portMsgPageGuard(const char* msg, int own, s32 start) {
         }
         for (p = body; (p = strstr(p, "<p>")) != NULL; p += 3) {
             after++;
+        }
+        if (after != before && portStateSyncOn()) {
+            free(out);
+            return NULL;
         }
         for (i = 0; i < 48 && msg[i] != '\0'; i++) { /* (its start, on one line) */
             shown[i] = msg[i] == '\n' ? '|' : msg[i];
@@ -2757,7 +2909,7 @@ int portMsgPagesOverflow(const char* text) {
     if ((out = malloc((size_t)size)) == NULL) {
         return -1;
     }
-    over = portLargeTextWrap(text, out, size, PORT_PAGE_ROOM, 1.0f, PORT_PAGE_LINES, 0, &kMeasure) >= 0 &&
+    over = portLargeTextWrap(text, out, size, PORT_PAGE_ROOM_OF(text), 1.0f, PORT_PAGE_LINES, 0, &kMeasure) >= 0 &&
            strcmp(out + 13, text) != 0; /* (past its "<scale 1.000>") */
     free(out);
     return over;
@@ -2948,6 +3100,16 @@ s32 PORT_HOOKABLE(msgWindow_Entry)(const char* msg, EvtWord callback, u16 priori
     data->pageCount = 0;
 #ifdef TARGET_PC
     data->portText = portTextIsOwn(msg); /* Paper Cut's text (msgDisp) */
+    if (data->portText) {
+        /* each page's last line ended before its "<p>" (port/include/port/large_text.h portMsgPageEnds) */
+        char* paged = portMsgPageEnds(copy);
+        if (paged != NULL) {
+            __memFree(HEAP_DEFAULT, copy);
+            copy = __memAlloc(HEAP_DEFAULT, strlen(paged) + 1);
+            strcpy(copy, paged);
+            free(paged);
+        }
+    }
     data->portJumpPages = portInnChatShowing(msg); /* (a page sliding up took the speaker's name off first) */
     {
         /* Large text (port/include/port/large_text.h): rewrapped for the bigger letters */
@@ -3029,6 +3191,12 @@ s32 PORT_HOOKABLE(msgWindow_Entry)(const char* msg, EvtWord callback, u16 priori
                 printf("[choice] frame x %d..%d, hand %s\n", (int)window->x, (int)(window->x + window->height),
                        window->x + 2 - 22 >= -safe && window->x + window->height <= safe ? "inside"
                                                                                        : "OUTSIDE the picture");
+                PortRemakeChoice rc;
+                if (portChoiceRemake(window, &rc)) {
+                    printf("[choice] remake frame x %d..%d, rows %d wide on buttons of %d: %s\n", (int)rc.x0,
+                           (int)rc.x1, (int)rc.textW, (int)(rc.btnX1 - rc.btnX0),
+                           rc.textW <= rc.textBoxW + 0.5f && rc.textW <= rc.btnX1 - rc.btnX0 ? "fits" : "TOO WIDE");
+                }
             }
 #endif
             data->cursorY = window->y - (data->sel * 31 + 58);
@@ -3081,6 +3249,9 @@ static void msgWindow_Delete(WindowEntry* window) {
         data = window->userdata->address;
         for (i = 0; i < data->charCount; i++) {
         }
+#ifdef TARGET_PC
+        portRemakeTalkClosed(data);
+#endif
         smartFree(window->userdata);
         window->userdata = NULL;
     }
@@ -3120,6 +3291,50 @@ void PORT_HOOKABLE(msgWindow_Add)(const char* msg, s32 id) {
     WIN_STATE(window) = 1;
     window->flags |= WINDOW_FLAG_PRINTING;
 }
+
+#ifdef TARGET_PC
+void portMsgAnswered(s32 id) {
+    WindowEntry* window = id >= 0 ? windowGetPointer(id) : NULL;
+    if (window != NULL && (window->flags & WINDOW_FLAG_USED) && window->userdata != NULL && window->type != 5 &&
+        WIN_STATE(window) == 2) {
+        WIN_DATA(window)->portAnswered = 1;
+    }
+}
+
+const char* portMsgAddText(s32 id, const char* msg, int ours) {
+    static char* sText; /* (the last one: msgWindow_Add reads it at once) */
+    char* paged;
+    WindowEntry* window = windowGetPointer(id);
+    MsgWinData* data;
+    const char* lead;
+    size_t n;
+    if (msg == NULL || window->userdata == NULL) {
+        return msg;
+    }
+    data = window->userdata->address;
+    ours = ours && portTextIsOwn(msg);
+    /* (lines on the page: msgAnalize's scroll, 32 a line) */
+    lead = portMsgAddLead(data->parseX != 0, data->parseScroll < 0, data->portText || portTextIsOwn(msg), ours,
+                          data->portAnswered, msg);
+    data->portAnswered = 0;
+    paged = portTextIsOwn(msg) ? portMsgPageEnds(msg) : NULL;
+    if (lead[0] == '\0' && paged == NULL) {
+        return msg;
+    }
+    n = strlen(lead) + strlen(paged != NULL ? paged : msg) + 1;
+    free(sText);
+    sText = malloc(n);
+    if (sText != NULL) {
+        snprintf(sText, n, "%s%s", lead, paged != NULL ? paged : msg);
+    }
+    free(paged);
+    if (sText == NULL) {
+        return msg;
+    }
+    portTextCopied(sText, msg, NULL);
+    return sText;
+}
+#endif
 
 /** Resumes printing in a message window that is waiting. */
 void PORT_HOOKABLE(msgWindow_Continue)(s32 id) {

@@ -26,6 +26,9 @@
 #include "port/look_hp.h"
 #include "port/members.h"
 #include "port/guard_notes.h"
+#include "port/run_rules.h"
+#include "port/rules.h"
+#include "port/tlog_ledger.h"
 #include "port/spm.h" /* portPartnerLookNow */
 #include <stdio.h>
 #include "port/battlex.h"
@@ -35,6 +38,7 @@
 #include "port/battle_notes.h"
 #include "port/gameplus.h"
 #include "port/ap_enemies.h"
+#include "port/foe_place.h"
 #include "port/ap_native.h"
 #include "port/coop_extras.h" /* tests: players 3 and 4's extras (extra_sleep, extra_confuse, extra_hp) */
 #endif
@@ -190,6 +194,7 @@ void PORT_HOOKABLE(BattleEnd)(void) {
     BattleAudience_End();
 #ifdef TARGET_PC
     portGuardNotesBattleEnd(); /* the Tattle Log's Guard notes: the moves seen kept (port/include/port/guard_notes.h) */
+    portTlogCountsFlush();     /* and its defeat counts (port/include/port/tlog_ledger.h) */
 #endif
     BattleBreakSlot_End();
     subMenu = wp->commandMenu.subMenu;
@@ -250,6 +255,11 @@ BOOL PORT_HOOKABLE(Btl_UnitSetup)(BattleWork* wp) {
             const s32 host = BattleTransPartyId((BattleUnitType)partyId);
             const s32 m = host > 0 ? portMemberWorn(host) : 0;
             const BattleUnitSetup* memberSetup = m > 7 ? portMemberUnitSetup(m) : NULL;
+            if (memberSetup != NULL && memberSetup->unitKindParams == NULL) {
+                /* (a member's unit not made: the host's own, never a unit with no kind, GitHub #148's class) */
+                printf("[battle] member %d has no unit kind: the partner's own unit\n", (int)m);
+                memberSetup = NULL;
+            }
             party = BtlUnit_Entry(memberSetup != NULL ? (BattleUnitSetup*)memberSetup
                                                       : &entryunit_party[partyId - UNIT_GOOMBELLA]);
         }
@@ -270,9 +280,22 @@ BOOL PORT_HOOKABLE(Btl_UnitSetup)(BattleWork* wp) {
 #endif
     for (i = 0; i < groupSetup->numEnemies; enemyData++, i++) {
 #ifdef TARGET_PC
+        if (enemyData->unitKindParams == NULL) {
+            /* GitHub #148: a group whose unit has no kind (read from 0xf0 in BtlUnit_Entry, a Goomba's battle in
+               hei_01 after a field trial was left and started again): that unit left out, never a crash */
+            printf("[battle] the group's unit %d of %d has no kind: left out\n", i, (int)groupSetup->numEnemies);
+            fflush(stdout);
+            continue;
+        }
         portEnemyVariantFormationEntry(1); /* (a variant's PM64 HP is for the formation's enemies only) */
-#endif
+        {
+            /* a ceiling hanger hangs only where the stage has a ceiling (a swapped-in one: port/foe_place.h) */
+            BattleUnitSetup placed;
+            enemy = BtlUnit_Entry(portFoePlaceEntry(enemyData, setup->stageData, &placed));
+        }
+#else
         enemy = BtlUnit_Entry(enemyData);
+#endif
 #ifdef TARGET_PC
         portEnemyVariantFormationEntry(0);
 #endif
@@ -1031,6 +1054,11 @@ void PORT_HOOKABLE(BattleStoreCoin)(BattleWork* wp, s32 coin) {
 
 /** Adds Star Points earned from a defeated enemy to the battle's running total. */
 void PORT_HOOKABLE(BattleStoreExp)(BattleWork* wp, s32 exp) {
+#ifdef TARGET_PC
+    if (portRunRulesNoStarPoints()) {
+        return; /* the run rule No level-ups (port/run_rules.h): none counted on the battle's screen either */
+    }
+#endif
     wp->stockExp += exp;
 }
 
@@ -1194,7 +1222,11 @@ u8 PORT_HOOKABLE(BattleMajinaiCheck)(void) {
     }
     pouch->turnsUntilMerleeActivation = 0;
     if ((u32)wp->fbatInfo->setup->battleFlags & NPC_BATTLE_MERLEE_NO_CURSE_4) {
+#ifdef TARGET_PC
+        r = irand(portRulesMerleeRange(100, 10, pouch->level)); // no Star Points charm at level 99 (port/rules.h)
+#else
         r = irand(100);
+#endif
         if (r < 45)
             pouch->merleeNextCurseType = 1;
         else if (r < 90)
@@ -1202,7 +1234,17 @@ u8 PORT_HOOKABLE(BattleMajinaiCheck)(void) {
         else
             pouch->merleeNextCurseType = 3;
     } else {
+#ifdef TARGET_PC
+        {
+            const s32 range = portRulesMerleeRange(100, 20, pouch->level);
+            r = irand(range);
+            if (r >= 60 && range != 100) {
+                r += 20; // (past the share left out: the coins)
+            }
+        }
+#else
         r = irand(100);
+#endif
         if (r < 30)
             pouch->merleeNextCurseType = 1;
         else if (r < 60)
@@ -1347,10 +1389,16 @@ int portFoeHpTest(int hp) {
 int portPartnerSleepTest(int turns) {
     BattleWork* wp = _battleWorkPointer;
     BattleUnit* u = wp != NULL ? BattleGetPartyPtr(wp) : NULL;
-    if (u == NULL || u->currentHp <= 0 || turns <= 0) {
+    BattleUnitPart* part;
+    if (u == NULL || u->currentHp <= 0 || turns <= 0 || !BtlUnit_SetStatus(u, STATUS_SLEEP, (s8)turns, 0)) {
         return 0;
     }
-    return BtlUnit_SetStatus(u, STATUS_SLEEP, (s8)turns, 0) ? 1 : 0;
+    for (part = u->parts; part != NULL; part = part->nextPart) {
+        if (part->poseId != -1 && !(part->animFlags & PART_ANIM_MANUAL_POSE)) {
+            btlDispPoseAnime(part); /* (its pose picked again, now asleep: as a lullaby's hit ends) */
+        }
+    }
+    return 1;
 }
 
 /* tests (the input script's "mario_status TYPE STRENGTH"): Mario under status TYPE (battle_status_effect.h's order:

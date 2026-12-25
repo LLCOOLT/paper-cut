@@ -19,6 +19,8 @@
 #ifdef TARGET_PC
 #include "port/gameplus.h"
 #include "port/rules.h"
+#include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 /* Enhancements (port/include/port/gameplus.h): args[0] = 1 when a Save Block saves without asking */
 static USER_FUNC(port_save_no_prompt) {
     portRuleTrace("save_no_prompt", portGameplus("save_no_prompt"), "a Save Block hit: %s",
@@ -173,6 +175,11 @@ static USER_FUNC(memcard_delete) {
     if (cardIsExec()) {
         return EVT_RETURN_BLOCK;
     }
+#ifdef TARGET_PC
+    if (cardGetCode() == 0) {
+        WIN_SFX_ONLY(RMS_FILE_DELETE);
+    }
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -188,6 +195,11 @@ static USER_FUNC(memcard_copy) {
     if (cardIsExec()) {
         return EVT_RETURN_BLOCK;
     }
+#ifdef TARGET_PC
+    if (cardGetCode() == 0) {
+        WIN_SFX_ONLY(RMS_COPY_DONE);
+    }
+#endif
     return EVT_RETURN_DONE;
 }
 

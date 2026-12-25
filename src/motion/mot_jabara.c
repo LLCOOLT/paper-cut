@@ -25,6 +25,12 @@
 #ifdef PORT_MODS
 #include "port/hooks/src_motion_mot_jabara.h"
 #endif
+#ifdef TARGET_PC
+#include "port/lent_moves.h"
+#define BOOTS_CHK portMoveHas(ITEM_ULTRA_BOOTS) /* (his own, or the Spring Jump lent by a mode) */
+#else
+#define BOOTS_CHK (s32)pouchCheckItem(ITEM_ULTRA_BOOTS)
+#endif
 
 // Bits of MotJabaraWork.flags.
 enum MotJabaraFlag {
@@ -139,7 +145,7 @@ BOOL PORT_HOOKABLE(marioPriCheckJabara)(void) {
         mario->wMotionTimer = 0;
         return FALSE;
     }
-    return pouchCheckItem(ITEM_ULTRA_BOOTS) != 0;
+    return BOOTS_CHK != 0;
 }
 
 /** Inline copy of marioPriCheckJabara for marioChkJabara. */
@@ -151,7 +157,7 @@ static inline BOOL priChk(void) {
         mario->wMotionTimer = 0;
         ret = FALSE;
     } else {
-        if ((s32)pouchCheckItem(ITEM_ULTRA_BOOTS) == 0) {
+        if (BOOTS_CHK == 0) {
             ret = FALSE;
         } else {
             ret = TRUE;
@@ -240,17 +246,20 @@ static inline void jabaraFreeWork(void) {
 
 #ifdef TARGET_PC
 #include "port/directors_cut.h"
+#include "port/remake_maps.h"
+#include "port/spring_ceiling.h"
 /* Director's Cut (port/src/aurora/directors_cut_aurora.c): tik_06's tall pipe (dokan_3, its top 90 up) leads
  * down into the cut pipe rooms, and the Spring Jump beside it is the way up; but the jump rises and falls
  * straight, so a player beside the pipe could never come down on its top (mx_directors_cut_tik_09_spring).
- * In that room only, with the setting on, the stick steers his fall while he is above the pipe's top and
- * the step takes him nearer its middle: down onto it, never away or anywhere else. */
+ * In that room only, with the setting on (or the Remake rule that opens the same rooms, remake_warp_pipes),
+ * the stick steers his fall while he is above the pipe's top and the step takes him nearer its middle: down onto
+ * it, never away or anywhere else. */
 static void jabaraSteerOntoPipe(void) {
     MarioWork* mario = marioGetPtr();
     Vec top;
     f32 dx, dz, nx, nz, ang;
-    if (!mario->controlStickSensitivity || !portDirectorsCut() || strcmp(gp->currentMapName, "tik_06") != 0 ||
-        hitNameToPtr("dokan_3") == NULL) {
+    if (!mario->controlStickSensitivity || (!portDirectorsCut() && !portRemakeMap(PORT_RM_WARP_PIPES)) ||
+        strcmp(gp->currentMapName, "tik_06") != 0 || hitNameToPtr("dokan_3") == NULL) {
         return;
     }
     hitObjGetPos("dokan_3", &top);
@@ -269,6 +278,9 @@ static void jabaraSteerOntoPipe(void) {
 }
 #endif
 
+#ifdef TARGET_PC
+int portHoldSpringCharge(void); /* port/src/common/hold_spring_pc.c */
+#endif
 static void swingMain(void);
 void jabaraSwingStart(s32 s);
 void jabaraSwingWalk(void);
@@ -367,7 +379,11 @@ void PORT_HOOKABLE(mot_jabara)(void) {
                 mario->position.y = hitY;
             }
 #endif
-            if (marioGetRub(PAD_BUTTON_A, &rubDir, &rubCount, &rubMag) == 1) {
+            if (marioGetRub(PAD_BUTTON_A, &rubDir, &rubCount, &rubMag) == 1
+#ifdef TARGET_PC
+                | portHoldSpringCharge()
+#endif
+            ) {
                 mario->hammerChargeTimer++;
                 if (mario->hammerChargeTimer >= 0x14) {
                     mario->hammerChargeTimer = 0x14;
@@ -455,6 +471,9 @@ void PORT_HOOKABLE(mot_jabara)(void) {
             mario->hitobjStandOn = 0;
             mario->mot.jabara.dir = mario->displayDirectionTarget;
             mario->currSubMotionId = 0x14;
+#ifdef TARGET_PC
+            portSpringCeilingLaunch();
+#endif
             break;
         case 0x14:
             marioMakeJumpPara();
@@ -463,6 +482,15 @@ void PORT_HOOKABLE(mot_jabara)(void) {
             } else {
                 hitY = marioChkOverhead();
             }
+#ifdef TARGET_PC
+            /* Remake rules' Spring Jump ceilings (port/spring_ceiling.h): the remake's roof where the room has none
+             * overhead, met as the game meets its own ceilings below */
+            if (mario->hitobjHead == NULL && portSpringCeilingReached(&hitY)) {
+                mario->position.y = hitY;
+                mario->currSubMotionId = mario->hammerChargeLv <= 2 ? 0x1e : 0x28;
+                break;
+            }
+#endif
             if (mario->hitobjHead == NULL) {
                 if (mario->jumpVelocityY <= 0.0f) {
                     mario->currSubMotionId = 0x1e;
@@ -557,6 +585,9 @@ void PORT_HOOKABLE(mot_jabara)(void) {
             if (strcmp(gp->currentMapName, "eki_02") == 0 && mario->position.x >= -450.0f && mario->position.x <= -190.0f) {
                 mario->flags |= MARIO_FLAG_WALLS_DISABLED;
             }
+#endif
+#ifdef TARGET_PC
+            portSpringCeilingBump(); /* Remake rules: the bump kept in the shot (port/spring_ceiling.h) */
 #endif
             psndSFXOn_3D(SFX_NAME_WORD(0x188), &mario->position);
             evtEntryType(quake_evt, 0, 0, 0);

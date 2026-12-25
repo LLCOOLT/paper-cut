@@ -753,9 +753,9 @@ BOOL PORT_HOOKABLE(BattleStatusChangeMsgMain)(BattleWork* wp) {
             for (i = 0; i < 28; i++) {
                 if (msg->type == _st_chg_msg_data[i].type || _st_chg_msg_data[i].type == -1) {
                     if (msg->changed) {
-                        sprintf(base->text, msgSearch(_st_chg_msg_data[i].msg1));
+                        MSG_SPRINTF(base->text, msgSearch(_st_chg_msg_data[i].msg1));
                     } else {
-                        sprintf(base->text, msgSearch(_st_chg_msg_data[i].msg0));
+                        MSG_SPRINTF(base->text, msgSearch(_st_chg_msg_data[i].msg0));
                     }
 #ifdef TARGET_PC
                     /* a mod's message: Paper Cut's (port/include/port/port_text.h) */

@@ -45,6 +45,7 @@
 #include "port/remake_icons.h" /* the remake's Sweet Treat stickers */
 #include "port/coop_extras.h"  /* players 3 and 4's own fighters: healed as the partner */
 #include "port/brothers.h"     /* Brothers mode: the other brother healed as the caster */
+#include "port/sac_sync.h"     /* a shared online battle: the player's minigame on every screen */
 /* their cure and heal after the partner's (below status_recover_evt) */
 extern EvtWord portGenkiExtrasEvt[];
 #endif
@@ -101,6 +102,10 @@ static int genkiSticker(s32 kind, s32 partyKind) {
         case 4:
         case 5:
             n = 15;
+            break;
+        case 7: /* (the other brother's head: Mario's sticker for Mario; Luigi's face overrides it for Luigi) */
+        case 8:
+            n = 1;
             break;
     }
     return n > 0 ? PORT_REMAKE_SP_TREAT + n - 1 : -1;
@@ -182,6 +187,17 @@ typedef struct GenkiWork {
     GenkiWeapon weapon[7];  // 0x10C
     GenkiObject object[10]; // 0x358
     GenkiStar star[7];      // 0x510
+#ifdef TARGET_PC
+    /* Brothers mode (port/include/port/brothers.h): the other brother's own heads (kinds 7 and 8, his face), their
+     * total over his head and the unit they heal (-1: no other brother standing, the game's three kinds alone);
+     * casterLuigi: Luigi casts (the caster's heads, kinds 0 and 1, are his face) */
+    s32 otherId;
+    s32 casterLuigi;
+    s32 score3;
+    f32 disp3;
+    s32 blink3;
+    EffectEntry* rec3;
+#endif
 } GenkiWork;
 
 static USER_FUNC(recover_cmd_disable);
@@ -193,6 +209,10 @@ static USER_FUNC(object_entry);
 static USER_FUNC(star_stone_appear);
 static USER_FUNC(wait_game_end);
 static USER_FUNC(start_game);
+#ifdef TARGET_PC
+static USER_FUNC(genki_other_score);
+static USER_FUNC(genki_aside);
+#endif
 static void main_star1(void);
 static void main_star0(s32 idx);
 static void main_star(void);
@@ -205,6 +225,54 @@ static void disp_3D_alpha(CameraId cam, void* param);
 static void disp_3D(CameraId cam, void* param);
 static void disp_2D(CameraId cam, void* param);
 static GenkiWork* get_ptr(void);
+#ifdef TARGET_PC
+/* Brothers mode: who stands beside the caster. The caster's heads (kinds 0 and 1) heal the caster, the other
+ * brother's (7 and 8) heal him, each with its own face and total, as the game's Mario and partner heads do. The deck
+ * gets as many of the other brother's heads as the caster's and drops faster to fit them in the same time, so each
+ * brother's share is what Mario's was alone (Sweet Treat: 7 heads, 32 items every 28 frames for 25 every 37; Sweet
+ * Feast: 12 + 4 big, 66 every 14 for 50 every 18). */
+static void genkiBrothersStart(GenkiWork* w) {
+    BattleUnit* self = BattleGetMarioPtr(_battleWorkPointer);
+    BattleUnit* other = NULL;
+    int mario, luigi;
+    const char* mode = w->mode == 0 ? "Sweet Treat" : "Sweet Feast";
+    w->otherId = -1;
+    w->casterLuigi = 0;
+    if (self == NULL || !portBrothersBattleIds(&mario, &luigi) || (self->unitId != mario && self->unitId != luigi)) {
+        /* (the heads: the caster's face, Play as's pick, or a versus fight's Luigi's) */
+        printf("[sweet treat] %s: the heads are %s's face (pick %d)\n", mode,
+               SAC_FOE_ALLIANCE == 0 || portPlayAsText() == PORT_PLAY_AS_LUIGI ? "Luigi"
+               : portPlayAsText() == PORT_PLAY_AS_MARIO                         ? "Mario"
+                                                                                : "the pick",
+               SAC_FOE_ALLIANCE == 0 ? PORT_PLAY_AS_LUIGI : portPlayAsText());
+        fflush(stdout);
+        return;
+    }
+    w->casterLuigi = self->unitId == luigi;
+    other = BattleGetUnitPtr(_battleWorkPointer, self->unitId == mario ? luigi : mario);
+    if (other != NULL && other->currentHp > 0 && !BtlUnit_CheckStatus(other, STATUS_INSTANT_KILL)) {
+        w->otherId = other->unitId;
+        w->rec3 = effRecoveryEntry(2, 0, 0.0f, -1000.0f, 0.0f); /* (his total over his head) */
+    }
+    printf("[sweet treat] %s, brothers: %s casts (his face on his heads), %s's heads %s\n", mode,
+           w->casterLuigi ? "Luigi" : "Mario", w->casterLuigi ? "Mario" : "Luigi",
+           w->otherId >= 0 ? "fall too, his face" : "stay out (he is down)");
+    fflush(stdout);
+}
+
+/* the face the next heads drawn wear: kind 0/1 the caster's, 7/8 the other brother's (portLuigiFaceForce: 1
+ * Luigi's, 0 Mario's own, -1 as Play as has it) */
+static int genkiHeadFace(const GenkiWork* w, s32 kind) {
+    const int luigiCasts = SAC_FOE_ALLIANCE == 0 || w->casterLuigi; /* (a versus fight's Luigi, or Brothers') */
+    if (kind == 7 || kind == 8) {
+        return luigiCasts ? 0 : 1;
+    }
+    if (kind == 0 || kind == 1) {
+        return luigiCasts ? 1 : w->otherId >= 0 ? 0 : -1;
+    }
+    return -1;
+}
+#endif
 
 /**
  * Per-frame driver of the Sweet Treat / Sweet Feast minigame, run as a sibling event by genki_evt_common.
@@ -230,14 +298,22 @@ static USER_FUNC(main_genki) {
         } else {
             w->weaponNum = 7;
         }
+#ifdef TARGET_PC
+        /* (room for Brothers mode's bigger deck: 32 and 66 items) */
+        w->table = BattleAlloc(w->mode == 0 ? 32 * sizeof(s32) : 66 * sizeof(s32));
+#else
         if (w->mode == 0) {
             w->table = BattleAlloc(100);
         } else {
             w->table = BattleAlloc(200);
         }
+#endif
         w->rec0 = effRecoveryEntry(2, 0, 0.0f, -1000.0f, 0.0f);
         w->rec1 = effRecoveryEntry(2, 0, 0.0f, -1000.0f, 0.0f);
         w->rec2 = effRecoveryEntry(3, 0, 0.0f, -1000.0f, 0.0f);
+#ifdef TARGET_PC
+        genkiBrothersStart(w);
+#endif
         for (i = 0; i < 7; i++) {
             w->weapon[i].eff = effStarStoneEntry(i, 0.0f, -1000.0f, 0.0f, 1.0f);
             for (j = 0; j < 3; j++) {
@@ -245,6 +321,11 @@ static USER_FUNC(main_genki) {
             }
         }
     }
+#ifdef TARGET_PC
+    if (portSacBegin(NULL)) {
+        goto disp; /* (another player's: held until their next presses are here) */
+    }
+#endif
     main_base();
     main_mario();
     main_target();
@@ -255,6 +336,10 @@ static USER_FUNC(main_genki) {
         main_object(i);
     }
     main_star();
+#ifdef TARGET_PC
+    portSacEnd();
+disp:
+#endif
     dispEntry((CameraId)CAMERA_2D, 901.0f, 1, disp_2D, NULL);
     dispEntry((CameraId)CAMERA_3D, 0.0f, 1, disp_3D, NULL);
     dispEntry((CameraId)CAMERA_3D, 0.0f, 2, disp_3D_alpha, NULL);
@@ -307,6 +392,15 @@ static void main_base(void) {
     if (w->blink2 > 0) {
         w->blink2--;
     }
+#ifdef TARGET_PC
+    if (w->disp3 != w->score3) {
+        w->disp3 += w->disp3 < w->score3 ? 1.0f : -1.0f;
+        w->blink3 = 60;
+    }
+    if (w->blink3 > 0) {
+        w->blink3--;
+    }
+#endif
 
     switch (w->state) {
         case 1:
@@ -332,11 +426,21 @@ static void main_base(void) {
                 if (portRulesSweetTreatPoisons(3) < 3) { // remake rules: 2 Poison Mushrooms, the third a heart
                     w->table[n - 1] = 0;
                 }
+                if (w->otherId >= 0) { // Brothers mode: the other brother's heads, as many as the caster's
+                    for (i = 0; i < 7; i++) {
+                        w->table[n++] = 7;
+                    }
+                }
 #endif
                 for (i = 0; i < 200; i++) {
                     s32 t;
+#ifdef TARGET_PC
+                    a = irand(n);
+                    j = irand(n);
+#else
                     a = irand(25);
                     j = irand(25);
+#endif
                     t = w->table[a];
                     w->table[a] = w->table[j];
                     w->table[j] = t;
@@ -364,10 +468,25 @@ static void main_base(void) {
                 for (i = 0; i < 2; i++) {
                     w->table[n++] = 6;
                 }
+#ifdef TARGET_PC
+                if (w->otherId >= 0) { // Brothers mode: the other brother's heads, as many as the caster's
+                    for (i = 0; i < 12; i++) {
+                        w->table[n++] = 7;
+                    }
+                    for (i = 0; i < 4; i++) {
+                        w->table[n++] = 8;
+                    }
+                }
+#endif
                 for (i = 0; i < 200; i++) {
                     s32 t;
+#ifdef TARGET_PC
+                    a = irand(n);
+                    j = irand(n);
+#else
                     a = irand(50);
                     j = irand(50);
+#endif
                     t = w->table[a];
                     w->table[a] = w->table[j];
                     w->table[j] = t;
@@ -381,6 +500,11 @@ static void main_base(void) {
                 } else {
                     w->objTimer = 18;
                 }
+#ifdef TARGET_PC
+                if (w->otherId >= 0) { // (Brothers mode: the bigger deck in the same time)
+                    w->objTimer = w->mode == 0 ? 28 : 14;
+                }
+#endif
                 if (w->timeLeft > 0) {
                     // FAKE: called through a cast so deferred codegen does not inline object_entry here (FAKES.md)
                     ((void (*)(void))object_entry)();
@@ -614,6 +738,9 @@ static void main_weapon(s32 idx) {
                     case 0:
                     case 2:
                     case 4:
+#ifdef TARGET_PC
+                    case 7:
+#endif
                         thr = 576.0f;
                         break;
                     default:
@@ -679,6 +806,16 @@ static void main_weapon(s32 idx) {
                     psndSFXOn_3D((const char*)0xA68, &wp->pos);
                     w->marioState = 3;
                     break;
+#ifdef TARGET_PC
+                case 7: // Brothers mode: the other brother's head, his total
+                case 8:
+                    psndSFXOn_3D((const char*)(o->kind == 7 ? 0xA64 : 0xA66), &wp->pos);
+                    w->score3 += o->kind == 7 ? 1 : 3;
+                    if (w->score3 >= 99) {
+                        w->score3 = 99;
+                    }
+                    break;
+#endif
             }
             switch (o->kind) {
                 case 0:
@@ -687,6 +824,10 @@ static void main_weapon(s32 idx) {
                 case 3:
                 case 4:
                 case 5:
+#ifdef TARGET_PC
+                case 7:
+                case 8:
+#endif
                     if (audience >= 1 && audience <= 49) {
                         BattleAudienceSoundCallKind(1);
                     }
@@ -766,6 +907,11 @@ static void main_object(s32 idx) {
             } else {
                 n = 50;
             }
+#ifdef TARGET_PC
+            if (w->otherId >= 0) { // (Brothers mode's bigger deck)
+                n = w->mode == 0 ? 32 : 66;
+            }
+#endif
             if (w->tableIdx < n) {
                 o->kind = w->table[w->tableIdx];
             } else if (irand(w->mode == 0 ? 7 : 14) == 0) {
@@ -776,6 +922,11 @@ static void main_object(s32 idx) {
                 } else {
                     o->kind = kinds[irand(2)];
                 }
+#ifdef TARGET_PC
+                if (w->otherId >= 0 && o->kind == 0 && irand(2) == 0) {
+                    o->kind = 7; // (Brothers mode: a head is either brother's)
+                }
+#endif
                 if (irand(5) == 0 && w->mode == 1) {
                     switch (o->kind) {
                         case 0:
@@ -787,6 +938,11 @@ static void main_object(s32 idx) {
                         case 4:
                             o->kind = 5;
                             break;
+#ifdef TARGET_PC
+                        case 7:
+                            o->kind = 8;
+                            break;
+#endif
                     }
                 }
             }
@@ -1072,6 +1228,12 @@ static USER_FUNC(end_genki) {
     effDelete(w->rec0);
     effDelete(w->rec1);
     effDelete(w->rec2);
+#ifdef TARGET_PC
+    if (w->rec3 != NULL) {
+        effDelete(w->rec3);
+        w->rec3 = NULL;
+    }
+#endif
     BattleFree(w->table);
     return 2;
 }
@@ -1183,24 +1345,41 @@ static void disp_3D(CameraId cam, void* param) {
                 iconNumberDispGx3D(m, w->disp2, 0, (GXColor){255, 255, 255, 255});
             }
         }
+#ifdef TARGET_PC
+        if (w->otherId >= 0 && w->rec3 != NULL) {
+            /* Brothers mode: the other brother's total over his own head, as Mario's is over his */
+            BattleUnit* other = BattleGetUnitPtr(_battleWorkPointer, w->otherId);
+            if (other != NULL) {
+                BtlUnit_GetHomePos(other, &px, &py, &pz);
+                py += 60.0f;
+                rec = w->rec3->userdata;
+                rec->position.x = px;
+                rec->position.y = py - 10.0f;
+                rec->position.z = 5.0f + pz;
+                p1 = (Vec){w->disp3 >= 10.0f ? 6.0f + px : px, py, 8.0f + pz};
+                PSMTXTrans(m, p1.x, p1.y, p1.z);
+                if (genki_blink(w->blink3)) {
+                    iconNumberDispGx3D(m, w->disp3, 0, (GXColor){255, 255, 255, 255});
+                }
+            }
+        }
+#endif
     }
 
-#ifdef TARGET_PC
-    /* a versus fight's Luigi casting (his foes are Mario's side): the hearts are his face */
-    if (SAC_FOE_ALLIANCE == 0) {
-        portLuigiFaceForce(1);
-    }
-#endif
     for (i = 0; i < 10; i++) {
         o = &w->object[i];
         if (o->state == 2) {
             flags = 0;
             s = 1.25f;
             switch (o->kind) {
+#ifdef TARGET_PC
+                case 7: // Brothers mode: the other brother's head (his face: genkiHeadFace)
+                case 8:
+#endif
                 case 0:
                 case 1:
                     icon = ICON_1A3;
-                    if (o->kind == 1) {
+                    if (o->kind == 1 || o->kind == 8) {
                         s = 2.0f;
                         if (genki_blink(o->timer)) {
                             flags |= ICON_FLAG_GRAYSCALE;
@@ -1283,18 +1462,16 @@ static void disp_3D(CameraId cam, void* param) {
 #ifdef TARGET_PC
             /* (remake on: the remake's own sticker, not the HUD's face; a Play as face still the pick's) */
             portRemakeSpIconNext(genkiSticker(o->kind, party != NULL ? party->currentKind : -1));
+            /* (a head: whose face it is, the caster's or, in Brothers mode, the other brother's; versus' Luigi his) */
+            portLuigiFaceForce(genkiHeadFace(w, o->kind));
 #endif
             ((IconDispGxColU16S32Fn)iconDispGxCol)(m, flags, icon, (GXColor){255, 255, 255, 255});
 #ifdef TARGET_PC
+            portLuigiFaceForce(-1);
             portRemakeSpIconNext(-1);
 #endif
         }
     }
-#ifdef TARGET_PC
-    if (SAC_FOE_ALLIANCE == 0) {
-        portLuigiFaceForce(-1);
-    }
-#endif
 
     if (w->targetState >= 2 && w->targetState <= 3) {
         PSMTXScale(m2, 0.5f, 0.5f, 0.5f);
@@ -1366,6 +1543,22 @@ EVT_BEGIN(genki_evt_common)
     CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_RUN)
     CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(3.0f))
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+#ifdef TARGET_PC
+    // Brothers mode: the other brother standing near the caster's spot (Mario's when Luigi casts) steps back out
+    // of his way meanwhile, as a partner would, and comes home with him after (genki_aside; LW(7) him, -1 none)
+    CALL(genki_aside, LW(7), LW(3))
+    IF_INT_NOT_EQUAL(LW(7), -1)
+        BEGIN_SIBLING_EVENT
+            CALL(btlevtcmd_GetPos, LW(7), LW(4), LW(5), LW(6))
+            CALL(btlevtcmd_ChangeFaceDirection, LW(7), -1) // (he turns and runs back)
+            CALL(btlevtcmd_AnimeChangePoseType, LW(7), 1, BTL_POSE_RUN)
+            CALL(btlevtcmd_SetMoveSpeed, LW(7), FLOAT(3.0f))
+            CALL(btlevtcmd_MovePosition, LW(7), LW(3), LW(5), LW(6), 0, -1, 0)
+            CALL(btlevtcmd_ChangeFaceDirection, LW(7), 1) // (and faces the stage again)
+            CALL(btlevtcmd_AnimeChangePoseType, LW(7), 1, BTL_POSE_STAY)
+        END_SIBLING_EVENT
+    END_IF
+#endif
     CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, -75, LW(1), LW(2), 0, -1, 0)
     CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("M_I_Y"))
     WAIT_FRAMES(40)
@@ -1381,6 +1574,17 @@ EVT_BEGIN(genki_evt_common)
     CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_RUN)
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(3.0f))
+#ifdef TARGET_PC
+    IF_INT_NOT_EQUAL(LW(7), -1) // (the brother who stepped aside goes home with him)
+        BEGIN_SIBLING_EVENT
+            CALL(btlevtcmd_GetHomePos, LW(7), LW(4), LW(5), LW(6))
+            CALL(btlevtcmd_AnimeChangePoseType, LW(7), 1, BTL_POSE_RUN)
+            CALL(btlevtcmd_SetMoveSpeed, LW(7), FLOAT(3.0f))
+            CALL(btlevtcmd_MovePosition, LW(7), LW(4), LW(5), LW(6), 0, -1, 0)
+            CALL(btlevtcmd_AnimeChangePoseType, LW(7), 1, BTL_POSE_STAY)
+        END_SIBLING_EVENT
+    END_IF
+#endif
     CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -1, 0)
 #if VERSION <= VERSION_JP
     CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_WALK)
@@ -1397,6 +1601,11 @@ EVT_BEGIN(genki_evt_common)
     SET_VALUE(LW(15), LW(10))
     ADD(LW(15), LW(11))
     ADD(LW(15), LW(12))
+#ifdef TARGET_PC
+    // (Brothers mode: the other brother's heads count too)
+    CALL(genki_other_score, -1, LW(1))
+    ADD(LW(15), LW(1))
+#endif
     IF_INT_GREATER_OR_EQUAL(LW(15), 1)
         CALL(sac_wao)
     END_IF
@@ -1426,13 +1635,14 @@ EVT_BEGIN(genki_evt_common)
     END_IF
 #ifdef TARGET_PC
     // Brothers mode: the other brother standing (Luigi when Mario casts, Mario when Luigi does) is cured and healed
-    // as the caster is, by the hearts' and the flowers' scores; the flowers' FP only when his FP is his own
-    // (port/include/port/brothers.h; GitHub #127)
+    // by his own heads' score (his face's, genki_other_score; the caster's when the game had none of his), and by
+    // the flowers' score; the flowers' FP only when his FP is his own (port/include/port/brothers.h; GitHub #127)
     CALL(portEvtBrothersOther, BTL_UNIT_SELF, LW(9), LW(8))
     IF_INT_NOT_EQUAL(LW(9), -1)
+        CALL(genki_other_score, LW(9), LW(15))
         CALL_CHILD(status_recover_evt)
         CALL(btlevtcmd_StartWaitEvent, LW(9))
-        CALL(btlevtcmd_RecoverHp, LW(9), 1, LW(10))
+        CALL(btlevtcmd_RecoverHp, LW(9), 1, LW(15))
         CALL(btlevtcmd_GetPos, LW(9), LW(0), LW(1), LW(2))
         CALL(evt_eff, STRING(""), STRING("stardust"), 2, LW(0), LW(1), LW(2), 50, 50, 50, 100, 0, 0, 0, 0)
         IF_INT_EQUAL(LW(8), 1)
@@ -1617,12 +1827,45 @@ static USER_FUNC(object_get_num) {
 static USER_FUNC(start_game) {
     GenkiWork* w = get_ptr();
     w->state = 1;
+#ifdef TARGET_PC
+    portSacStart(0);
+#endif
     return 2;
 }
 
 /** Waits until main_base reports the game is over (state 3). */
 static USER_FUNC(wait_game_end) {
+#ifdef TARGET_PC
+    GenkiWork* w = get_ptr();
+    int v[4];
+    s32 i;
+    if (w->state != 3) {
+        if (portSacCut()) {
+            w->timeLeft = 0;
+        }
+        return 0;
+    }
+    v[0] = w->score0;
+    v[1] = w->score1;
+    v[2] = w->score2;
+    v[3] = w->score3;
+    if (!portSacResult(1, v, 4)) {
+        return 0;
+    }
+    for (i = 0; i < 4; i++) {
+        v[i] = v[i] < 0 ? 0 : v[i] > 99 ? 99 : v[i];
+    }
+    w->score0 = v[0];
+    w->score1 = v[1];
+    w->score2 = v[2];
+    w->score3 = v[3];
+    printf("[sac] %s: hearts %d, partner %d, flowers %d\n", w->mode == 0 ? "Sweet Treat" : "Sweet Feast", v[0], v[1],
+           v[2]);
+    fflush(stdout);
+    return 2;
+#else
     return get_ptr()->state == 3 ? 2 : 0;
+#endif
 }
 
 /** Returns the three scores to the script: args[0] Mario's HP, args[1] the partner's HP, args[2] FP. */
@@ -1634,6 +1877,49 @@ static USER_FUNC(get_score) {
     evtSetValue(event, args[2], w->score2);
     return 2;
 }
+
+#ifdef TARGET_PC
+/** Brothers mode: the caster walks to x -75 for the game; the other brother standing within 35 of it (Mario, at -88 or
+ *  -100, when Luigi casts) steps back to -120 (Luigi's own place, empty meanwhile), so they never stand in each
+ *  other: args[0] his unit id (-1: none in the way), args[1] where he steps to. */
+static USER_FUNC(genki_aside) {
+    GenkiWork* w = get_ptr();
+    EvtWord* args = event->args;
+    BattleUnit* other = w->otherId >= 0 ? BattleGetUnitPtr(_battleWorkPointer, w->otherId) : NULL;
+    s32 id = -1;
+    f32 x, y, z;
+    if (other != NULL) {
+        BtlUnit_GetPos(other, &x, &y, &z);
+        if (x > -75.0f - 35.0f && x < -75.0f + 35.0f) {
+            id = other->unitId;
+            printf("[sweet treat] brothers: %s steps back from x %d to x -120 while %s plays\n",
+                   w->casterLuigi ? "Mario" : "Luigi", (int)x, w->casterLuigi ? "Luigi" : "Mario");
+            fflush(stdout);
+        }
+    }
+    evtSetValue(event, args[0], id);
+    evtSetValue(event, args[1], -120);
+    return 2;
+}
+
+/** Brothers mode: args[1] the score of the heads that heal args[0] (a unit id, the other brother): his own heads'
+ *  when they fell (Luigi's when Mario casts, Mario's when Luigi does), else the caster's, as before them. */
+static USER_FUNC(genki_other_score) {
+    GenkiWork* w = get_ptr();
+    EvtWord* args = event->args;
+    const s32 unit = evtGetValue(event, args[0]);
+    const s32 own = w->otherId >= 0 ? w->score3 : 0;
+    const s32 score = w->otherId >= 0 && unit == w->otherId ? w->score3 : unit >= 0 ? w->score0 : own;
+    if (unit >= 0) {
+        printf("[sweet treat] %s: caster's heads %d, the other brother's %d (unit %d healed %d HP), partner %d, "
+               "flowers %d\n", w->mode == 0 ? "Sweet Treat" : "Sweet Feast", w->score0, w->score3, unit, score,
+               w->score1, w->score2);
+        fflush(stdout);
+    }
+    evtSetValue(event, args[1], score);
+    return 2;
+}
+#endif
 
 /** Opens the HP / FP status window again for the healing that follows. */
 static USER_FUNC(status_on) {
@@ -1768,6 +2054,7 @@ int portSweetTreatAim(s32 delay) {
             case 0:
             case 2:
             case 4:
+            case 7:
                 thr = 576.0f;
                 break;
             default:

@@ -1,5 +1,8 @@
 // Mario's side of the partners: which partner is out, calling them (entry/hello/goodbye/kill), the partner
 // button, and partner join/leave, HP and level helpers.
+#ifdef TARGET_PC
+#include "port/mario_lead.h"
+#endif
 #include "port_hook.h"
 #include "mario/mario_party.h"
 #include "mario/mario.h"
@@ -18,7 +21,8 @@ void portPm64PartyJoined(int party);
 /* Luigi's partners join regardless of their hosts (port/superluigi.h): a friend worn on a host who hasn't joined comes
    out on the host's engine all the same (the host's own joined flag never set: the story's checks unchanged) */
 int portLuigiEngineCarried(int engine);
-#define PARTY_CAN_COME(id) (partyChkJoin(id) || portLuigiEngineCarried(id))
+int portRandoPoolCarried(int engine); /* (port/rando_pool.h: a found partner on a place not yet joined) */
+#define PARTY_CAN_COME(id) (partyChkJoin(id) || portLuigiEngineCarried(id) || portRandoPoolCarried(id))
 #else
 #define PARTY_CAN_COME(id) partyChkJoin(id)
 #endif
@@ -55,6 +59,11 @@ static inline void marioPartyKillSlot1(void) {
 s32 PORT_HOOKABLE(marioUseParty)(void) {
     MarioWork* mario = marioGetPtr();
     PartyEntry* party;
+#ifdef TARGET_PC
+    if (portMarioLeads()) {
+        return 0; /* online: the partner's move is the host's to start (port/mario_lead.h) */
+    }
+#endif
 
     if (N_marioChkUseParty()) {
         mario->partyUseDelay = 0;
@@ -236,6 +245,11 @@ void PORT_HOOKABLE(marioPartyKill)(void) {
 s32 PORT_HOOKABLE(marioUseParty)(void) {
     MarioWork* mario = marioGetPtr();
     PartyEntry* party;
+#ifdef TARGET_PC
+    if (portMarioLeads()) {
+        return 0; /* online: the partner's move is the host's to start (port/mario_lead.h) */
+    }
+#endif
 
     if ((mario->trigFlags & MARIO_TRIG_FLAG_JABARA_CHK) && marioKeyOffChk()) {
         mario->trigFlags &= ~MARIO_TRIG_FLAG_JABARA_CHK;

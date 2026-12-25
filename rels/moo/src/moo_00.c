@@ -144,7 +144,7 @@ EVT_END()
 static EVT_BEGIN(evt_first)
     // Controls off; the partner is put into its hurt pose.
     CALL(evt_mario_key_onoff, 0)
-    CALL(evt_party_stop, 0)
+    CALL(evt_party_stop_scene, 0)
     WAIT_FRAMES(1)
     CALL(evt_mario_dispflag_onoff, 1, 2)
     CALL(evt_mario_set_pose, STRING("M_F_1"))
@@ -451,6 +451,11 @@ EVT_END()
 static USER_FUNC(party_reset) {
     PartyEntry* party = partyGetPtr(0);
 
+#ifdef TARGET_PC
+    if (party == NULL) {
+        return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+    }
+#endif
     party->scale.x = party->scale.y = party->scale.z = 1.0f;
     party->rotOfsY = 0.0f;
     party->rotation = 0.0f;
@@ -478,6 +483,11 @@ static USER_FUNC(party_kirimomi) {
     f32 angle = evtGetFloat(event, event->args[0]);
     PartyEntry* party = partyGetPtr(0);
 
+#ifdef TARGET_PC
+    if (party == NULL) {
+        return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+    }
+#endif
     party->scale.x = party->scale.y = party->scale.z = 1.0f;
     party->rotOfsY = party->height / 2 * party->scale.y;
     party->rotation = angle;

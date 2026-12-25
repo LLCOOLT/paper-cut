@@ -4,6 +4,7 @@
 #include "battle/battle.h"
 #ifdef TARGET_PC
 #include "port/ap_native.h"
+#include "port/rules.h"
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_actrecord.h"
@@ -257,7 +258,11 @@ void PORT_HOOKABLE(BtlActRec_JudgeRuleKeep)(void) {
             rec->ruleKeepResult = _check_no_use(ar->partnerFpMoves);
             break;
         case ACT_RECORD_COND_PARTNERS_USE_MOVES_MORE:
+#ifdef TARGET_PC
+            rec->ruleKeepResult = _check_use(portRulesPartnerMoves(ar->partnerFpMoves, ar->partnerAttackMoves, ar->partnerSupportMoves));
+#else
             rec->ruleKeepResult = _check_use(ar->partnerFpMoves);
+#endif
             break;
         case ACT_RECORD_COND_PARTY_SPEND_LESS_FP_0x36:
             rec->ruleKeepResult = _check_no_use(ar->marioFpSpent + ar->partnerFpSpent);

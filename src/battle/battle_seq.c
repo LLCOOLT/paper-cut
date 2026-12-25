@@ -6,8 +6,10 @@
 #include "port/gameplus.h"
 #include "port/duo.h"
 #include "port/bros_attacks.h"
+#include "port/music.h" /* portMusicBattleCommandMade */
 #include "port/fire_breath.h"
 #include "port/pixl.h"
+#include "port/members.h" /* portPartnerMoveBegin */
 #include "port/superluigi.h"
 #include "port/rules.h"
 #include "port/remake_icons.h"
@@ -459,12 +461,30 @@ static void PORT_HOOKABLE(btlseqFirstAct)(BattleWork* wp) {
     int k;
     FieldBattleInfo* fb = wp->fbatInfo;
     void* info;
+#ifdef TARGET_PC
+    BattleWeapon* firstW = NULL; /* the first strike's weapon: asked once (_GetFirstAttackWeapon hands some over) */
+#endif
     type = (s32)fb->partyId;
 
     switch (BattleGetSeq(wp, SEQ_FIRST_ACT)) {
         case 0x2000000:
 #ifdef TARGET_PC
             pixlFirstAct(wp, NULL, NULL); /* (no Pixl's first strike until one is given below) */
+            if (type != 0) {
+                /* a first strike with nobody to make or take it, or no attack for it (another player's meeting, a
+                   mod's): the battle opens without one, never read through NULL below */
+                BattleGetFirstAttackUnit(wp, &a, &b);
+                if (type > 0 && type < 9) {
+                    firstW = _GetFirstAttackWeapon(type); /* (kept for the strike below: a second ask found a Pixl's or
+                                                             a Luigi partner's gone, and Koops's shell played) */
+                }
+                if (a == NULL || b == NULL || type < 0 ||
+                    (type < 9 ? (void*)firstW : (void*)a->attackEventCode) == NULL) {
+                    printf("[battle] first strike %d has nobody to make it here: the battle without one\n", (int)type);
+                    type = 0;
+                    fb->partyId = 0;
+                }
+            }
 #endif
             switch (type) {
                 case 0: {
@@ -522,10 +542,14 @@ static void PORT_HOOKABLE(btlseqFirstAct)(BattleWork* wp) {
             a->flags |= UNIT_FLAG_TURN_SKIPPED;
             if (type < 9) {
 #ifdef TARGET_PC
-                BattleWeapon* const fw = _GetFirstAttackWeapon(type);
+                BattleWeapon* const fw = firstW;
                 a->attackEventCode = (void*)fw->attackEvtScript;
-                if (type == 7 && fw != &partyWeapon_NokotarouFirstAttack) {
-                    /* a Pixl's: its move's script, given the struck foe and the field weapon (port/pixl.h) */
+                if ((type == 7 && fw != &partyWeapon_NokotarouFirstAttack) ||
+                    (type == 8 && fw != &partyWeapon_SandersFirstAttack)) {
+                    /* a Pixl's or one of Luigi's partners': its move's script, given the struck foe and the field
+                       weapon (port/pixl.h), which the move's script then gets as the command menu's (there is no
+                       menu yet). Bobbery's slot (8: Jerry's Blast) was left out: his landing's Stylish read a NULL
+                       weapon and crashed (0.7.1, the Pit) */
                     pixlFirstAct(wp, fw, b);
                 }
 #else
@@ -2104,12 +2128,12 @@ static void _rule_disp(CameraId cameraId, void* param) {
     {
         if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG3_34_RETURN_TO_ROGUEPORT) {
             if (evtGetValue(NULL, GSW(GSW_TOU_PLAYER_RANK)) < 11) {
-                sprintf(buf, msgSearch(_rule_msg_table_1bu[info->ruleType]), info->ruleParam);
+                MSG_SPRINTF(buf, msgSearch(_rule_msg_table_1bu[info->ruleType]), info->ruleParam);
             } else {
-                sprintf(buf, msgSearch(_rule_msg_table_2bu[info->ruleType]), info->ruleParam);
+                MSG_SPRINTF(buf, msgSearch(_rule_msg_table_2bu[info->ruleType]), info->ruleParam);
             }
         } else {
-            sprintf(buf, msgSearch(_rule_msg_table_after[info->ruleType]), info->ruleParam);
+            MSG_SPRINTF(buf, msgSearch(_rule_msg_table_after[info->ruleType]), info->ruleParam);
         }
     }
     width = FontGetMessageWidthLine(buf, &lines);
@@ -2584,6 +2608,7 @@ static void btlseqAct(BattleWork* wp) {
                 }
                 if (taken < 0) {
                     if (!BattleCommandInput(wp)) {
+                        portStateSyncBattleCommandView(wp); /* (where the menu is, shown to the others) */
                         break;
                     }
                     portStateSyncBattleCommandMade(wp);
@@ -2597,6 +2622,18 @@ static void btlseqAct(BattleWork* wp) {
             wp->flags &= ~BATTLE_FLAG_COMMAND_INPUT;
 #ifdef TARGET_PC
             portTurnReplayMenu(0);
+            {
+                /* the remake's Think layer (port/music.h), for a choice made here and one taken from another player's
+                   game alike: a swap of places, an answer to the audience, their item caught and a change that keeps
+                   the turn (Quick Change, the relay's switch) leave the turn's choice still to be made. (A turn passed
+                   by the versus timer keeps the last choice's act type, but not these ones' flag) */
+                const BattleCommand* cmd = &wp->commandMenu;
+                unit = BattleGetUnitPtr(wp, wp->activeUnitId);
+                portMusicBattleCommandMade(!cmd->cancelled && unit != NULL &&
+                                           (unit->attackEventFlags & ATTACK_EVENT_KEEP_STATUS_WINDOW) &&
+                                           (cmd->actType == 9 || cmd->actType == 11 || cmd->actType == 12 ||
+                                            (cmd->actType == 5 && cmd->operationType == 0 && unit->moveState == 3)));
+            }
 #endif
             BattleSetSeq(wp, SEQ_ACT, 0x6000006);
             break;
@@ -2653,6 +2690,9 @@ static void btlseqAct(BattleWork* wp) {
                     evt = evtEntry(btldefaultevt_BiribiriMove, 10, 0);
                 } else if (BtlUnit_CheckStatus(unit, STATUS_CONFUSE) && irand(100) < 50) {
                     unit->tokenFlags |= TOKEN_FLAG_CONFUSED_ACTION;
+#ifdef TARGET_PC
+                    portMusicBattleCommandMade(0); /* (a confused action in the Quick Change's place) */
+#endif
                     evt = evtEntry(unit->confusionEventCode, 10, 0);
                 } else {
                     evt = evtEntry(unit->attackEventCode, 10, 0);
@@ -2661,6 +2701,9 @@ static void btlseqAct(BattleWork* wp) {
             if (evt) {
                 unit->attackEventId = evt->eventId;
                 evt->unitId = unit->unitId;
+#ifdef TARGET_PC
+                portPartnerMoveBegin(unit); /* (a port partner's move: how the others stand, should it be cut short) */
+#endif
                 if (unit->waitEventId) {
                     evtDeleteID(unit->waitEventId);
                     unit->waitEventId = 0;

@@ -4,6 +4,8 @@
 #ifdef TARGET_PC
 #include "battle/battle_ac.h" /* portBattleAcHold */
 #include "port/remake_icons.h" /* the remake's Star Power pieces */
+#include "port/sac_sync.h" /* a shared online battle: the player's minigame on every screen */
+#include <stdio.h>
 #endif
 #include <dolphin/pad.h>
 #include "eff/eff_starstone.h"
@@ -206,6 +208,11 @@ static USER_FUNC(main_muki) {
             w->obj[i].eff = effStarStoneEntry(9, 0.0f, -1000.0f, 0.0f, 1.0f);
         }
     }
+#ifdef TARGET_PC
+    if (portSacBegin(NULL)) {
+        goto disp; /* (another player's: held until their next presses are here) */
+    }
+#endif
     main_base();
     main_cursor();
     for (i = 0; i < 9; i++) {
@@ -215,6 +222,10 @@ static USER_FUNC(main_muki) {
         main_icon(i);
     }
     main_star();
+#ifdef TARGET_PC
+    portSacEnd();
+disp:
+#endif
     dispEntry(CAMERA_2D, 901.0f, 1, disp_2D, 0);
     dispEntry(CAMERA_3D, 0.0f, 1, disp_3D, 0);
     dispEntry(CAMERA_3D, 0.0f, 2, disp_3D_alpha, 0);
@@ -1142,6 +1153,9 @@ static USER_FUNC(set_weapon) {
 static USER_FUNC(start_game) {
     MukiWork* w = get_ptr();
     w->state = 1;
+#ifdef TARGET_PC
+    portSacStart(0);
+#endif
     return 2;
 }
 
@@ -1150,10 +1164,33 @@ static USER_FUNC(wait_game_end) {
     MukiWork* w = get_ptr();
     EvtWord* args = event->args;
     if (w->state == 7) {
+#ifdef TARGET_PC
+        int v[2];
+        v[0] = (int)w->f14;
+        v[1] = (int)w->f1c;
+        if (!portSacResult(1, v, 2)) {
+            return 0;
+        }
+        v[0] = v[0] < 0 ? 0 : v[0] > 9 ? 9 : v[0];
+        v[1] = v[1] < 0 ? 0 : v[1] > 9 ? 9 : v[1];
+        if (v[0] != (int)w->f14) {
+            w->f14 = (f32)v[0];
+        }
+        if (v[1] != (int)w->f1c) {
+            w->f1c = (f32)v[1];
+        }
+        printf("[sac] Power Lift: attack %d, defense %d\n", v[0], v[1]);
+        fflush(stdout);
+#endif
         evtSetValue(event, args[0], (s32)w->f14);
         evtSetValue(event, args[1], (s32)w->f1c);
         return 2;
     }
+#ifdef TARGET_PC
+    if (portSacCut()) {
+        w->timeLeft = 0;
+    }
+#endif
     return 0;
 }
 

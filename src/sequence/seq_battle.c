@@ -7,6 +7,7 @@
 #include "port/statesync.h"
 #include "port/battle_aids.h"
 #include "port/run_rules.h"
+#include "port/remake_fight_music.h"
 #endif
 #include "battle/battle.h"
 #include "battle/battle_information.h"
@@ -93,7 +94,9 @@ static void seqBattleRefusedExit(void) {
     }
     L_psndBGM_stop();
     psndClearFlag(PSND_FLAG_MUTE_SFX);
-    psndBGMOn(PSND_FADE_RESUME | PSND_FADE_IN, NULL);
+    if (!portFightMusicOver()) {
+        psndBGMOn(PSND_FADE_RESUME | PSND_FADE_IN, NULL);
+    }
     psndENVOn(PSND_FADE_RESUME | PSND_FADE_IN, NULL);
 }
 #endif
@@ -150,18 +153,28 @@ void PORT_HOOKABLE(seq_battleInit)(SequenceWork* work) {
     /* PC port: no target (seqBattleRefuse above turns such a battle back at state 3, but this ran first): the
        battle's music read through NULL, which the GameCube read from address 0. The field's music plays on. */
     if (npc != NULL) {
+    if (portFightMusicStart(npc->battleInfo.bgmName) != PORT_FIELD_PALACE) { // (the room's goes on there)
 #endif
     if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG2_23_TIME_BOMB_ACTIVATED || evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG2_24_BOSS_BATTLE) {
         if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) != STORY_STG8_END_AFTER_THE_BATTLE) {
+#ifdef TARGET_PC
+            psndBGMOff_f_d(PSND_FADE_HOLD, portMusicFadeMs(PORT_FADE_FIGHT_IN, 0, 1000), FALSE);
+#else
             psndBGMOff(PSND_FADE_HOLD);
+#endif
             psndBGMOn(PSND_CH(1), (char*)npc->battleInfo.bgmName);
         }
     }
 #ifdef TARGET_PC
     portMusicBattleCheck(npc->battleInfo.bgmName, npc->battleInfo.battleFlags); // no fight is silent (port/music.h)
     }
+    }
 #endif
+#ifdef TARGET_PC
+    psndENVOff_f_d(PSND_FADE_HOLD, portSoundFadeMs(PORT_FADE_FIGHT_IN, 1000), 0);
+#else
     psndENVOff(PSND_FADE_HOLD);
+#endif
     padRumbleOff(0);
     evtStopAll(4);
     psndSetFlag(PSND_FLAG_MUTE_SFX);
@@ -539,6 +552,9 @@ static BOOL PORT_HOOKABLE(battle_init)(void) {
 static void battle_exit(void) {
     LightEntry* light;
     Mtx mtx;
+#ifdef TARGET_PC
+    const int musicWentOn = portFightMusicOver();
+#endif
 
     BattleEnd();
 #if VERSION >= VERSION_US
@@ -592,8 +608,15 @@ static void battle_exit(void) {
         psndBGMOn_f(PSND_FADE_RESUME | PSND_FADE_IN, 0, 0x2EE, 1);
     } else if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) != STORY_STG8_END_AFTER_THE_BATTLE && seqGetNextSeq() != SEQ_GAME_OVER) {
 #endif
+#ifdef TARGET_PC
+        if (!musicWentOn) {
+            psndBGMOn_f(PSND_FADE_RESUME | PSND_FADE_IN, NULL, portMusicFadeMs(PORT_FADE_FIGHT_OUT, 0, 1000), 0);
+        }
+        psndENVOn_f_d(PSND_FADE_RESUME | PSND_FADE_IN, NULL, portSoundFadeMs(PORT_FADE_FIGHT_OUT, 1000), 0);
+#else
         psndBGMOn(PSND_FADE_RESUME | PSND_FADE_IN, NULL);
         psndENVOn(PSND_FADE_RESUME | PSND_FADE_IN, NULL);
+#endif
     }
 }
 

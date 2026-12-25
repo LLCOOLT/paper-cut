@@ -68,6 +68,7 @@ extern u8 salPcStreamCat[64];  /* by stream slot */
 #define SAL_PC_TAGS 64
 int salPcTag(int tag);
 extern u8 salPcVoiceTag[SYNTH_MAX_VOICES];
+extern u8 salPcSeqTag[256]; /* by sequence instance: the slot tag it was started under */
 extern volatile s32 salPcTagPeak[SAL_PC_TAGS];
 int salPcTagPeakTake(int tag); /* (and clears it) */
 int salPcTagPeakPeek(int tag); /* (the same, kept) */

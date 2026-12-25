@@ -3,6 +3,9 @@
 #include "battle/battle_unit.h"
 #include "eff/eff_starstone.h"
 #include "evt/evt_cmd.h"
+#ifdef TARGET_PC
+#include "port/remake_evf.h"
+#endif
 
 #include "driver/offscreendrv.h"
 #include "mario/mario.h"
@@ -1527,6 +1530,10 @@ static EVT_BEGIN(sekai_yami_evt)
     END_INLINE_EVENT
 #endif
     CALL(evt_snd_sfxon, STRING("SFX_STG8_WORLD_DARK1"), 0)
+#ifdef TARGET_PC
+    // Paper Cut: the remake look's light starts to change with the darkness (no wait)
+    CALL(portEvtRemakeFinale, 1)
+#endif
     CALL(evt_sub_intpl_msec_init, 11, -800, 800, 5000)
     LOOP(0)
         CALL(evt_sub_intpl_msec_get_value)

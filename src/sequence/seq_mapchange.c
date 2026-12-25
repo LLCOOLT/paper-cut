@@ -11,6 +11,7 @@
 #include "port/area_maps.h"  /* (portAreaRoomMapName) */
 #include "port/express_dusk.h" /* (portExpressDuskMapChange) */
 void portSeqGameLoadedWatch(void); /* seq_game.c */
+void portCardLoadModesRoom(void);
 void portCardLoadModesBefore(void); /* src/manager/cardmgr.c: Mario's state a snapshot kept, put back on a load */
 void portCardLoadModesAfter(void);
 #endif
@@ -39,6 +40,9 @@ void portCardLoadModesAfter(void);
 #include "mario/mariost.h"
 #include "party.h"
 #include "pmario_sound.h"
+#ifdef TARGET_PC
+#include "port/remake_fight_music.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include "evt/evt_lottery.h"
@@ -64,6 +68,11 @@ void portCardLoadModesAfter(void);
 #include "evt/evt_fade.h"
 #include "evt/evt_mario.h"
 #include "mario/mario_sbr.h"
+#ifdef TARGET_PC
+#include "driver/hitdrv.h"    /* (a loaded place with no floor: portLoadPlaceLost) */
+#include "mario/mario_hit.h"
+#include "port/practice_more.h" /* portRoomWarpEntrances */
+#endif
 #include "evt/evt_story.h"
 #include "driver/seqdrv.h"
 
@@ -71,6 +80,23 @@ void portCardLoadModesAfter(void);
 char _next_area[0x20];
 char _next_map[0x20];
 char _next_bero[0x20];
+
+#ifdef TARGET_PC
+/* A loaded save's place nobody can stand on: a snapshot made under water, or in another fall (before those were left
+ * out: cardmgr.c's portCardSnapshotHeld), or on a lift that starts elsewhere. Mario fell, and the fall's respawn is
+ * that same place (N_marioSetBottomlessRespawnPos), so he fell for ever, no menu and no new snapshot. Watched
+ * from the load until he stands; and after, for as long as a fall leads back to that place (its floor may go: a house
+ * shut since), a second fall without a landing between counts as the same. */
+int gPortLoadLatest; /* warp_pc.c: the load coming is Continue's own snapshot (only those were made under water) */
+static struct {
+    int on;     /* 1: this room was loaded into, and he hasn't stood in it yet; 2: he has */
+    int falls;  /* 2: out of the room since he last stood */
+    int latest; /* gPortLoadLatest's */
+    Vec at;     /* where */
+    char map[sizeof(gp->currentMapName)];
+    char bero[sizeof(gp->beroEnterName)]; /* the entrance he had come in by, as the save has it */
+} sLoadPlace;
+#endif
 
 #ifdef TARGET_PC
 /* PC port: the loaded file's room live and the fade into it over: no curtain of the file select's left closed over
@@ -96,6 +122,9 @@ EVT_END()
 
 u8 rel_bss[0xF10];
 void _load(const char*, const char*, const char*);
+#ifdef TARGET_PC
+static void _arriveAt(Vec at);
+#endif
 
 #ifdef TARGET_PC /* the definition's return type (WebAssembly: a call must match its callee) */
 s32 evt_cam_road_reset(s32, s32);
@@ -174,8 +203,18 @@ void PORT_HOOKABLE(seq_mapChangeInit)(SequenceWork* work) {
         strncpy(_next_area, room, 3);
     }
 #endif
+#ifdef TARGET_PC
+    {
+        /* (the remake's sounds: its times, a longer one between two rooms of an area; port/remake_fight_music.h) */
+        const u32 ms = portSoundFadeMs(
+            strncmp(gp->currentMapName, _next_map, 3) == 0 ? PORT_FADE_DOOR_AREA : PORT_FADE_DOOR_ENV, 1000);
+        psndENVOff_f_d(PSND_FADE_OUT, ms, 0);
+        psndENVOff_f_d(PSND_FADE_OUT | PSND_CH(1), ms, 0);
+    }
+#else
     psndENVOff(PSND_FADE_OUT);
     psndENVOff(PSND_FADE_OUT | PSND_CH(1));
+#endif
     {
         int c0 = strcmp(gp->currentMapName, "");
         int c1 = strcmp(gp->currentMapName, "gor_01");
@@ -362,6 +401,19 @@ void PORT_HOOKABLE(seq_mapChangeMain)(SequenceWork* work) {
             break;
         case 3:
             if (setupDataCheck()) {
+#ifdef TARGET_PC
+                if (!(gp->flags & GLOBAL_FLAG_LOADED) && _next_bero[0] == '\0') {
+                    /* (following another player online, quicker here than there: port/statesync.h) */
+                    Vec t = marioGetPtr()->position;
+                    const int late = portStateSyncArriveLate(_next_map, &t.x, &t.y, &t.z);
+                    if (late < 0) {
+                        break;
+                    }
+                    if (late > 0) {
+                        _arriveAt(t);
+                    }
+                }
+#endif
                 if (psndGetFlag() & PSND_FLAG_WAIT_BGM_0) {
                     if (psndBGMPlayTime(0) < 3000)
                         break;
@@ -483,6 +535,11 @@ void PORT_HOOKABLE(seq_mapChangeMain)(SequenceWork* work) {
 #endif
 #if VERSION >= VERSION_JP
                         N_marioSetBottomlessRespawnPos(mario->position.x, 10.0f + mario->position.y, mario->position.z);
+#endif
+#ifdef TARGET_PC
+                        sLoadPlace.on = 1;
+                        sLoadPlace.at = mario->position;
+                        snprintf(sLoadPlace.map, sizeof(sLoadPlace.map), "%s", gp->currentMapName);
 #endif
                         marioKeyOff();
                         evtEntryType(key_off, 0, 0, 0);
@@ -623,6 +680,116 @@ static const char* resumeEntrance(const char* saved) {
     }
     return NULL;
 }
+
+/* a deep water's surface above him, no further than one sinks in it (mot_damage: 160, and a frame's step) */
+static BOOL underWater(const Vec* at) {
+    f32 y;
+    f32 up;
+    for (up = 10.0f; up <= 170.0f; up += 40.0f) {
+        const HitEntry* hit = searchUnder2(&y, at->x, at->y + up - 37.0f, at->z); /* (it looks from 37 above) */
+        if (hit != NULL && y > at->y + 5.0f && (hitGetAttr((HitEntry*)hit) & HIT_ATTR_DEEP_WATER)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+/* the floor just inside an entrance (as _load looks for it) is one to stand on: a channel's, sailed in by, is water,
+ * where he would be hurt over and over */
+static BOOL entranceDry(const char* name, Vec* at) {
+    static const char* dir_str[8] = {"e", "ne", "n", "nw", "w", "sw", "s", "se"};
+    const HitEntry* hit;
+    size_t len;
+    f32 y;
+    s32 i;
+    if (hitNameToPtr(name) == NULL) {
+        return FALSE;
+    }
+    hitObjGetPos(name, at);
+    for (i = 0; i < 8; i++) {
+        len = strlen(dir_str[i]);
+        if (!strncmp(name, dir_str[i], len) && !strncmp(name + len, "_bero", 5)) {
+            const f32 ang = 3.141592f * (2.0f * (f32)i) / 8.0f;
+            at->x += -30.0f * (f32)cos(ang);
+            at->z += 30.0f * (f32)sin(ang);
+            break;
+        }
+    }
+    hit = searchUnder2(&y, at->x, at->y, at->z);
+    return hit != NULL &&
+           !(hitGetAttr((HitEntry*)hit) & (HIT_ATTR_DEEP_WATER | HIT_ATTR_DAMAGE_LIQUID | HIT_ATTR_SPIKES));
+}
+
+/* The entrance to come in by from a lost place: the one he had come in by, else (a save made after a Continue names
+ * none) the nearest, so that nothing of the room between them is skipped: a door before a pipe */
+static const char* lostEntrance(const char* saved, const Vec* place) {
+    const char* ways[16];
+    const char* best = NULL;
+    f32 bestFar = 0.0f;
+    int i, pipes;
+    const int n = portRoomWarpEntrances(gp->currentMapName, ways, 16);
+    Vec at;
+    if (saved[0] != '\0' && entranceDry(saved, &at)) {
+        return saved;
+    }
+    for (pipes = 0; pipes < 2 && best == NULL; pipes++) {
+        for (i = 0; i < n; i++) {
+            f32 far;
+            if ((strstr(ways[i], "_bero") == NULL) != pipes || !entranceDry(ways[i], &at)) {
+                continue;
+            }
+            far = (at.x - place->x) * (at.x - place->x) + (at.y - place->y) * (at.y - place->y) +
+                  (at.z - place->z) * (at.z - place->z);
+            if (best == NULL || far < bestFar) {
+                best = ways[i];
+                bestFar = far;
+            }
+        }
+    }
+    return best != NULL ? best : resumeEntrance(saved[0] != '\0' ? saved : "*");
+}
+
+/* marioBottomless, each frame: the entrance to come in by instead when the loaded place is such a one, else NULL */
+const char* portLoadPlaceLost(void) {
+    const MarioWork* m = marioGetPtr();
+    const char* in;
+    if (!sLoadPlace.on || seqGetSeq() != SEQ_GAME) {
+        return NULL; /* (the first frame is still the map change's: one asked for then was lost, and he fell on) */
+    }
+    if (m->characterId == 2 || strncmp(sLoadPlace.map, gp->currentMapName, sizeof(sLoadPlace.map)) != 0) {
+        sLoadPlace.on = 0;
+        return NULL;
+    }
+    if (m->hitobjStandOn != NULL && !(m->flags & (MARIO_FLAG_IS_JUMPING | MARIO_FLAG_IS_FALLING)) &&
+        m->currMotionId != MARIO_MOTION_DAMAGE && m->currMotionId != MARIO_MOTION_DAMAGE_TOGE) {
+        const int first = sLoadPlace.on == 1;
+        sLoadPlace.on = 2;
+        sLoadPlace.falls = 0;
+        if (!first || !sLoadPlace.latest || m->currMotionId == MARIO_MOTION_SHIP || !underWater(&sLoadPlace.at)) {
+            return NULL; /* (he stands: a good place) */
+        }
+    } else if (sLoadPlace.on == 1 && m->currMotionId == MARIO_MOTION_DAMAGE && marioChkKey()) {
+        /* (no floor, but water or lava under it: thrown out of it he would come down at the room's middle, 0 0 0, on
+           a roof or in it again, for he has stood nowhere yet. Not in a scene, which puts him where it wants him) */
+    } else if (m->position.y > -2000.0f) {
+        return NULL;
+    } else if (sLoadPlace.on == 2) {
+        const Vec* back = &m->bottomlessResetPosition;
+        if (back->x != sLoadPlace.at.x || back->y != 10.0f + sLoadPlace.at.y || back->z != sLoadPlace.at.z) {
+            sLoadPlace.on = 0; /* (another place since: a boat's landing) */
+            return NULL;
+        }
+        if (marioBgmodeChk() == TRUE || m->bottomlessReload || sLoadPlace.falls++ == 0) {
+            return NULL; /* (the first fall: back to the loaded place, as ever) */
+        }
+    }
+    sLoadPlace.on = 0;
+    in = lostEntrance(sLoadPlace.bero, &sLoadPlace.at);
+    printf("[resume] no floor where the save was made in %s: Mario comes in by %s\n", gp->currentMapName,
+           in != NULL ? in : "no entrance (the room's middle)");
+    fflush(stdout);
+    return in != NULL ? in : "";
+}
 #endif
 
 void _load(const char* prevMapName, const char* newMapName, const char* beroName) {
@@ -633,6 +800,12 @@ void _load(const char* prevMapName, const char* newMapName, const char* beroName
     CameraEntry* cam;
 
     map = mapDataPtr(newMapName);
+#ifdef TARGET_PC
+    sLoadPlace.on = 0;
+    sLoadPlace.latest = gPortLoadLatest;
+    gPortLoadLatest = 0;
+    snprintf(sLoadPlace.bero, sizeof(sLoadPlace.bero), "%s", gp->beroEnterName); /* (a load's: the save's) */
+#endif
     strcpy(gp->beroEnterName, beroName ? beroName : "");
     strcpy(gp->currentMapName, map->mapName);
     strncpy(gp->currentAreaName, map->mapName, 3);
@@ -657,6 +830,9 @@ void _load(const char* prevMapName, const char* newMapName, const char* beroName
 #endif
     bgEntry(mapFile);
 #ifdef TARGET_PC
+    if (gp->flags & GLOBAL_FLAG_LOADED) {
+        portCardLoadModesRoom(); /* (Peach or Mario, before the room's script asks) */
+    }
     if (gPortLoadAtEntrance[0] != '\0') {
         /* an old quick resume save on a map with houses (warp_pc.c): walked in by an entrance,
            as from the next map, rather than put where it was made (maybe inside, where the
@@ -770,6 +946,26 @@ void _load(const char* prevMapName, const char* newMapName, const char* beroName
                     1.0f + cam->marioAt.x, 1.0f + cam->marioAt.y, 1.0f + cam->marioAt.z, 0.0f);
     }
 }
+
+#ifdef TARGET_PC
+/* Mario in the room just loaded, its script not begun yet, there instead, the camera with him (_load's end) */
+static void _arriveAt(Vec at) {
+    MarioWork* mw = marioGetPtr();
+    CameraEntry* cam = camGetPtr(CAMERA_3D);
+    CameraParams roadOut;
+    mw->position = mw->camTarget = at;
+    cam->marioPos.x = at.x;
+    cam->marioPos.y = 0.01f + at.y;
+    cam->marioPos.z = at.z;
+    cam->marioAt = cam->marioPos;
+    camRoadReset();
+    camShiftReset();
+    if (cam->flags & CAM_FLAG_ROAD_LOADED) {
+        camRoadMain(&roadOut, 1.0f + cam->marioPos.x, 1.0f + cam->marioPos.y, 1.0f + cam->marioPos.z,
+                    1.0f + cam->marioAt.x, 1.0f + cam->marioAt.y, 1.0f + cam->marioAt.z, 0.0f);
+    }
+}
+#endif
 
 /**
  * Names the map change compares and builds with: Glitzville and the tou2 REL it switches to for tou_03,

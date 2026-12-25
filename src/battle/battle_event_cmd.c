@@ -2,13 +2,15 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/ac_cue.h"
+#include "port/battle_speed.h" /* Real-time guards: an attack declared */
 #include "port/coop_extras.h"   /* players 3 and 4's fighters: btlevtcmd_GetPartyId while one acts */
 #include "port/coop_partners.h" /* co-op's own partners: each player's Star Points for a foe */
 #include "port/pm64.h"
 #include "port/pm64_foes.h"
-#include "port/pixl.h" /* pixlBtlMoveCut */
+#include "port/pixl.h" /* pixlBtlAfterMove, pixlBtlAcStuck */
 #include "port/rules.h"
 #include "port/statesync.h"
+#include <stdio.h> /* btlevtcmd_AudienceDeclareAcrobatResult's "[stylish]" line */
 #include "port/smart_foes.h"
 #include "port/together.h"
 #include "port/toggles.h"
@@ -4082,6 +4084,7 @@ USER_FUNC(btlevtcmd_AttackDeclare) {
     /* port/src/common/ac_cue_pc.c: an attack starts (the haptic guard cue of attacks that aren't jumps) */
     portAcCueAttack(BattleGetUnitPtr(_battleWorkPointer, id), BattleGetUnitPtr(_battleWorkPointer, unitIdx), args);
     portPm64AttackDeclared(BattleGetUnitPtr(_battleWorkPointer, id), BattleGetUnitPtr(_battleWorkPointer, unitIdx));
+    portBattleSpeedAttack(BattleGetUnitPtr(_battleWorkPointer, id), BattleGetUnitPtr(_battleWorkPointer, unitIdx));
 #endif
     evtSetValue(event, a, unitIdx);
     evtSetValue(event, b, partIdx);
@@ -4096,6 +4099,9 @@ USER_FUNC(btlevtcmd_AttackDeclareAll) {
     id = evtGetValue(event, event->args[0]);
     id = BattleTransID(event, id);
     BattleAttackDeclareAll(wp);
+#ifdef TARGET_PC
+    portBattleSpeedAttackAll(BattleGetUnitPtr(wp, id)); /* Real-time guards (port/include/port/battle_speed.h) */
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -4319,10 +4325,6 @@ USER_FUNC(btlevtcmd_CheckDamage) {
         const s32 totalBefore = target->totalHpDamageTaken;
         res = BattleCheckDamage(attacker, target, part, weapon, flags);
         portPm64HitLog(attacker, target, hpBefore, totalBefore, res, weapon != NULL ? weapon->element : -1); /* (tests: a PM64 move's hit, logged) */
-        if (res < 0 || !evtCheckID(event->eventId)) {
-            portPm64MoveCut(attacker); /* (countered: a PM64 move's own end won't run) */
-            pixlBtlMoveCut(attacker);  /* (a Pixl's: its held foe let go, port/pixl.h) */
-        }
     }
 #else
     res = BattleCheckDamage(attacker, target, part, weapon, flags);
@@ -4376,10 +4378,6 @@ USER_FUNC(btlevtcmd_CommandCheckDamage) {
         const s32 totalBefore = target->totalHpDamageTaken;
         res = BattleCheckDamage(attacker, target, part, weapon, flags);
         portPm64HitLog(attacker, target, hpBefore, totalBefore, res, weapon != NULL ? weapon->element : -1); /* (tests: a PM64 move's hit, logged) */
-        if (res < 0 || !evtCheckID(event->eventId)) {
-            portPm64MoveCut(attacker); /* (countered: a PM64 move's own end won't run) */
-            pixlBtlMoveCut(attacker);  /* (a Pixl's: its held foe let go, port/pixl.h) */
-        }
     }
 #else
     res = BattleCheckDamage(attacker, target, part, weapon, flags);
@@ -4714,6 +4712,16 @@ USER_FUNC(btlevtcmd_GetConfuseActEvent) {
     evt = NULL;
     while (!evt) {
         evt = BattleSetConfuseAct(_battleWorkPointer, unit);
+#ifdef TARGET_PC
+        if (evt != NULL && (uintptr_t)evt < 0x10000) {
+            /* (no script: a pick whose move has none; its script's CALL_CHILD read from it, a crash) */
+            const BattleCommand* cmd = &_battleWorkPointer->commandMenu;
+            printf("[battle] confused act: no script (%p) for unit kind %d, act type %d, operation %d: flustered\n",
+                   evt, unit != NULL ? (int)unit->currentKind : -1, (int)cmd->actType, (int)cmd->operationType);
+            fflush(stdout);
+            evt = subsetevt_confuse_flustered;
+        }
+#endif
         i++;
 #if VERSION <= VERSION_DEMO_JP
         if (i > 10) {
@@ -5661,25 +5669,51 @@ USER_FUNC(btlevtcmd_AudienceDeclareAcrobatResult) {
     x = evtGetFloat(event, args[2]);
     y = evtGetFloat(event, args[3]);
     z = evtGetFloat(event, args[4]);
+#ifdef TARGET_PC
+    /* PC port: a script that hands no weapon (a move's script run as a first strike asked the command menu for it,
+     * and a first strike has no menu: NULL, a crash reading 0x20, 0.7.1 Jerry in the Pit) takes the move being
+     * acted, if any; and a unit gone by now (knocked out, removed) is not read: no sign, the sound at the origin */
+    if (res == NULL) {
+        res = (u8*)BattleGetSelectWeapon(wp);
+    }
+    pos.x = pos.y = pos.z = 0.0f;
+    if (unit != NULL) {
+        BtlUnit_GetPos(unit, &pos.x, &pos.y, &pos.z);
+    }
+    printf("[stylish] %s: unit %d, weapon %s\n", good ? "good" : "bad", (int)event->unitId,
+           res == NULL ? "(none)" : ((BattleWeapon*)res)->name != NULL ? ((BattleWeapon*)res)->name : "(unnamed)");
+    fflush(stdout);
+#else
     BtlUnit_GetPos(unit, &pos.x, &pos.y, &pos.z);
+#endif
     if (good) {
         EffectEntry* eff;
 #ifdef TARGET_PC
         /* PC port: the weapon's fields by name (GameCube bytes 0x18 and 0x1B, which on PC are its
-         * baseAccuracy and superguardsAllowed: a Stylish counted 100 times over) */
-        aud[0] = (u8)((BattleWeapon*)res)->stylishCommandMultiplier;
-        aud[3] = (u8)((BattleWeapon*)res)->reserved_1B;
+         * baseAccuracy and superguardsAllowed: a Stylish counted 100 times over); with no weapon at all, a plain
+         * Stylish (x1) */
+        aud[0] = res != NULL ? (u8)((BattleWeapon*)res)->stylishCommandMultiplier : 1;
+        aud[3] = res != NULL ? (u8)((BattleWeapon*)res)->reserved_1B : 0;
+        portStarPowerStylish((BattleWeapon*)res); /* remake balance (port/rules.h) */
 #else
         aud[0] = res[0x18];
         aud[3] = res[0x1B];
 #endif
         BattleAudience_Case_AcrobatGood();
+#ifdef TARGET_PC
+        if (unit == NULL) {
+            return EVT_RETURN_DONE;
+        }
+#endif
         pos.y += BtlUnit_GetHeight(unit);
         pos.x += BtlUnit_GetWidth(unit) / 2;
         if (pos.x > 150.0f) {
             pos.x = 150.0f;
         }
         eff = effNiceEntry(7, pos.x + x, pos.y + y, pos.z + z);
+#ifdef TARGET_PC
+        if (eff != NULL && eff->userdata != NULL) /* (the effect pool full: no sign) */
+#endif
         ((NiceEffectWork*)eff->userdata)->overallScale = 0.75f;
     } else {
         BattleAudience_Case_AcrobatBad();
@@ -6757,6 +6791,12 @@ USER_FUNC(btlevtcmd_CommandGetWeaponAddress) {
     id = evtGetValue(event, args[0]);
     index = args[1];
     unit = BattleGetUnitPtr(_battleWorkPointer, BattleTransID(event, id));
+#ifdef TARGET_PC
+    if (unit == NULL) { /* (a unit gone: no weapon, never a read through NULL) */
+        evtSetValue(event, index, 0);
+        return EVT_RETURN_DONE;
+    }
+#endif
     kind = (s32)unit->currentKind;
     if (kind == UNIT_MARIO || (kind >= UNIT_GOOMBELLA && kind < UNIT_MAX)) {
         weapon = BattleGetSelectWeapon(wp);
@@ -6874,6 +6914,9 @@ USER_FUNC(btlevtcmd_WeaponAftereffect) {
                 a2 = 1;
         }
     }
+#ifdef TARGET_PC
+    portRulesMercyWalls(&a1, &a2, &b); // a hurt Mario's mercy (port/rules.h)
+#endif
     if (a1)
         BattleStage_DestroyA1();
     if (a2)
@@ -6883,6 +6926,9 @@ USER_FUNC(btlevtcmd_WeaponAftereffect) {
     if (irand(100) < w->stageEffectRates[5] || ((u32)wp->debug.flags & BATTLE_DEBUG_FORCE_NOZZLE_TURN))
         BattleStage_NozzleDirChangeCheck();
     if (irand(100) < w->stageEffectRates[6] || ((u32)wp->debug.flags & BATTLE_DEBUG_FORCE_NOZZLE_WORK))
+#ifdef TARGET_PC
+        if (!portRulesMercyNozzle())
+#endif
         BattleStage_NozzleWorkCheck(1);
     if (irand(100) < w->stageEffectRates[7] || ((u32)wp->debug.flags & BATTLE_DEBUG_FORCE_IRON_FRAME_FALL))
         BattleStage_IronFrameFallCheck();

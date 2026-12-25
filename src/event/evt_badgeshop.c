@@ -17,8 +17,10 @@
 #include "evt/evt_story.h"
 #ifdef TARGET_PC
 #include "port/directors_cut.h"
+#include "port/rando_pool.h" /* (the built-in randomizer's Dazzle: portRandoPoolDazzle) */
 #include "port/ap_native.h" /* (an Archipelago seed's Dazzle: portApDazzleNext) */
 #include "port/nostalgic.h"  /* (Nostalgic Tunes in Dazzle's list) */
+#include "port/star_finder.h" /* (Star Finder in Dazzle's list) */
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_event_evt_badgeshop.h"
@@ -165,7 +167,8 @@ s32 PORT_HOOKABLE(getBadgeStarmaniacTableMaxCount)(void) {
 #ifdef TARGET_PC /* Director's Cut's restored badges in his stock too (port/include/port/directors_cut.h) */
     /* (an Archipelago seed's Dazzle lists one reward: room for at least one, as here) */
     return (sizeof(badge_starmaniac_table) / sizeof(s32)) - 1 + portDirectorsCutDazzleCount() +
-           1; /* (room for Nostalgic Tunes, port/nostalgic.h) */
+           1 + /* (room for Nostalgic Tunes, port/nostalgic.h) */
+           1;  /* (and for Star Finder, port/star_finder.h) */
 #endif
     return (sizeof(badge_starmaniac_table) / sizeof(s32)) - 1;
 }
@@ -649,8 +652,10 @@ USER_FUNC(evt_badgeShop_starmaniac_dec) {
 
     value = (s16)evtGetValue(event, *event->args);
 #ifdef TARGET_PC
-    if (value == PORT_BADGE_NOSTALGIC) {
-        return EVT_RETURN_DONE; /* (Nostalgic Tunes: none of his table's; owned, it is offered no more) */
+    if (value == PORT_BADGE_NOSTALGIC || value == PORT_BADGE_STAR_FINDER) {
+        /* (Nostalgic Tunes, Star Finder: none of his table's, nor an Archipelago seed's reward; owned, offered no
+           more) */
+        return EVT_RETURN_DONE;
     }
     /* an Archipelago seed's Dazzle: his next reward offered from now (port/include/port/ap_native.h) */
     if (portApDazzleNext(NULL, NULL, NULL)) {
@@ -733,8 +738,9 @@ USER_FUNC(evt_badgeShop_starmaniac_get_kind_cnt) {
 #ifdef TARGET_PC
     portDirectorsCutDazzle(); /* Director's Cut's restored badges counted too */
     /* an Archipelago seed's Dazzle: his next reward, one at a time (none: all given) */
-    if (portApNativeOn() && portApNativePlaceOf(PORT_AP_PLACE_DAZZLE, 0) >= 0) {
-        evtSetValue(event, *args, portApDazzleNext(NULL, NULL, NULL));
+    if ((portApNativeOn() && portApNativePlaceOf(PORT_AP_PLACE_DAZZLE, 0) >= 0) || portRandoPoolDazzle(0) != 0) {
+        /* (and Star Finder beside it, port/star_finder.h) */
+        evtSetValue(event, *args, portApDazzleNext(NULL, NULL, NULL) + portStarFinderOffered());
         return EVT_RETURN_DONE;
     }
 #endif
@@ -747,6 +753,7 @@ USER_FUNC(evt_badgeShop_starmaniac_get_kind_cnt) {
     }
 #ifdef TARGET_PC
     count += portNostalgicOffered(); /* (Nostalgic Tunes: his list opens for it even once his own are sold) */
+    count += portStarFinderOffered(); /* (Star Finder: the same) */
 #endif
     evtSetValue(event, *args, count);
     return EVT_RETURN_DONE;

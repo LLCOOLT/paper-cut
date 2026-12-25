@@ -1,6 +1,6 @@
 // Game start-up and the main loop: marioStInit initialises every driver, marioStMain/marioStDisp run them each
 // frame; also the DVD error check thread and the rumble check.
-#if defined(TARGET_PC) && !defined(PORT_MODS)
+#if defined(TARGET_PC) && !defined(PORT_MODS) && !defined(PORT_HOOKS_SCAN)
 #define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
 #endif
 #include "port_hook.h"
@@ -12,6 +12,7 @@
 #include "port/platform.h"
 #include "port/soft_reset.h"
 #include "port/remake_movie.h"
+#include "port/mario_lead.h"
 void portStateSyncFrameEnd(void); /* online play: the frame's end (port/statesync.h, statesync_pc.c) */
 #endif
 
@@ -415,7 +416,13 @@ void PORT_HOOKABLE(marioStMain)(void) {
     hitMain();
     evtmgrMain();
     mapDisp();
+#ifdef TARGET_PC
+    portMarioLeadBegin(); /* online: a guest's own Mario, his keys open just here (port/mario_lead.h) */
+#endif
     marioMain();
+#ifdef TARGET_PC
+    portMarioLeadEnd();
+#endif
     mobjMain();
     npcMain();
     fadeMain();

@@ -255,6 +255,8 @@ static void effFunemizuMain(EffectEntry* effect) {
             work->layer1Height += (a - work->layer1Height) / 2;
             work->layer2Height += (b - work->layer2Height) / 2;
         }
+        /* (a ship that stands, or waits hidden off the pier, has no wake: its mesh has shrunk to nothing) */
+        PORT_REMAKE_FX_LEVEL(effect, work->layer1Width < 0.02f ? 0.0f : 3.0f * work->layer1Width);
         work->layer1Scroll += 0.05f * work->layer1Width;
         work->layer2Scroll += 0.1f * work->layer2Width;
         if (work->speed > 0.1f && work->timer % 10 == 0) {

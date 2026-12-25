@@ -4,6 +4,7 @@
 #include "port/assist.h"
 #include "port/remake_icons.h" /* portRemakeSpKeyBaseDisp */
 #include "port/platform.h"
+#include "port/sac_sync.h" /* a shared online battle: the player's minigame on every screen */
 #include <stdio.h>
 #endif
 #include "eff/eff_starstone.h"
@@ -448,7 +449,42 @@ USER_FUNC(bakuGameMain) {
         } else {
             w->flags &= ~2;
         }
+#ifdef TARGET_PC
+        portSacStart((int)(w->flags & 3));
+#endif
     }
+#ifdef TARGET_PC
+    if (w->state == 30) {
+        /* over: who held the bomb, the gauge (in hundredths) and the Stop's level (0 none) */
+        int v[3];
+        v[0] = w->cc;
+        v[1] = (int)(w->gauge * 100.0f);
+        v[2] = w->gauge >= 66.0f ? 4 : w->gauge >= 33.0f ? 3 : w->gauge > 0.0f ? 2 : 0;
+        if (!portSacResult(1, v, 3)) {
+            goto main_end; /* (another player's still going: its outcome isn't here yet) */
+        }
+        if (v[0] != w->cc) {
+            w->cc = v[0] < 0 || v[0] > 2 ? w->cc : (u8)v[0];
+        }
+        if (v[1] != (int)(w->gauge * 100.0f)) {
+            w->gauge = v[1] < 0 ? 0.0f : v[1] > 11000 ? 110.0f : (f32)v[1] / 100.0f;
+            if (v[2] >= 2 && w->gauge <= 0.0f) {
+                w->gauge = 0.01f;
+            }
+        }
+    } else {
+        int word = -1;
+        if (portSacCut() && w->state == 10) {
+            w->f0 = 0;
+        }
+        if (portSacBegin(&word)) {
+            goto main_end; /* (another player's: held until their next presses are here) */
+        }
+        if (word >= 0) {
+            w->flags = (w->flags & ~3u) | ((u32)word & 3u); /* (the seats and foes as the player's game found them) */
+        }
+    }
+#endif
 
     switch (w->state) {
         case 0:
@@ -1192,6 +1228,9 @@ state_end:
             break;
     }
 main_end:
+#ifdef TARGET_PC
+    portSacEnd();
+#endif
     if (w->poseId != -1) {
         animPoseMain(w->poseId);
     }

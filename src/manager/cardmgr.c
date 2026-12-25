@@ -3,6 +3,7 @@
 #include "port_hook.h"
 #include "version.h"
 #ifdef TARGET_PC
+#include "port/file_in_play.h"
 #include "port/platform.h"
 #endif
 #include "manager/cardmgr.h"
@@ -35,6 +36,7 @@ s32 CARDFormatAsync(s32 chan, CARDCallback callback);
 #include "port/area_maps.h" /* the rooms seen as of each slot's save (fast travel's) */
 #include "port/shared_storage.h" /* the shared box saved with the file that changed it */
 #include "driver/swdrv.h"   /* portCardSnapshot: the resume kind */
+#include "driver/hitdrv.h"  /* portCardSnapshotHeld: the floor under Mario */
 #include "evt/evt_story.h"
 #include "port/save_words.h" /* portCardSnapshot: Mario's state it keeps */
 #include "mario/mario_cam.h"
@@ -42,6 +44,7 @@ static void portCardLoadModesTake(void); /* (cardCopy2Main: below, with the snap
 #include <stdio.h>
 #include <stdlib.h>
 int portCoopFollowerSaveId(int memberId); /* port/src/common/second_player_pc.c: player 3's companion is never saved */
+void portCoopOwnReplaced(int slot); /* port/src/common/coop_save_pc.c */
 int portStateSyncSaveHeld(void); /* port/src/common/statesync_coop_pc.inc: a co-op guest's game never saves */
 void portDefeatsTableSet(void);  /* port/src/common/statesync_room_pc.c: the defeat records a save brought */
 #include "port/special_places.h"   /* a special place's visit: nothing saved (every build) */
@@ -452,6 +455,10 @@ void PORT_HOOKABLE(cardCopy2Main)(s32 slot) {
 #if VERSION >= VERSION_US
     language = gp->language;
 #endif
+#if defined(TARGET_PC) && VERSION < VERSION_US
+    /* (a save brought over from another release has that one's: its menus' pictures aren't on the Japanese disc) */
+    const s32 language = gp->language;
+#endif
 #if VERSION >= VERSION_DEMO_EU
     framerate = gp->framerate;
 #endif
@@ -492,7 +499,7 @@ void PORT_HOOKABLE(cardCopy2Main)(s32 slot) {
     } else {
         gp->flags &= ~GLOBAL_FLAG_PROGRESSIVE;
     }
-#if VERSION >= VERSION_US
+#if VERSION >= VERSION_US || defined(TARGET_PC)
     gp->language = language;
 #endif
 #if VERSION >= VERSION_DEMO_EU
@@ -506,6 +513,21 @@ void PORT_HOOKABLE(cardCopy2Main)(s32 slot) {
 }
 
 #ifdef TARGET_PC
+/* A save of the file being played begins (a Save Block's, an autosave's): what goes with it beside the game's own
+ * data, the save's id and settings first (the others know the file by its id) */
+static s32 sPortSaving = -1; /* the slot that save goes into, until it is written (write_main) */
+static void portCardSaved(s32 slot, const CardSaveSlot* save) {
+    sPortSaving = slot;
+    portFileInPlaySaved(slot, (long long)OSTicksToSeconds(save->data.global.saveTime), save->data.global.saveCount);
+    portFileInPlaySaving(slot); /* (a save warp's over a real file 4: the player's own word for it) */
+    portCardExtraSave(slot); /* the save file's id and own settings (cardsave_pc.h) */
+    portAreaMapsCardWrite(slot);
+    portSharedStorageCardWrite(slot); /* (after the id: a first save gives it) */
+#ifdef TTYD_BACKEND_AURORA
+    portJournalPinsSaved(slot);
+#endif
+}
+
 /* A save file's slot (GameCube image, port/include/port/cardsave_pc.h) into
  * the loaded card's slot, as a read would: the settings page's save warps
  * (port/src/common/warp_pc.c). FALSE: not a valid save. */
@@ -563,9 +585,38 @@ BOOL portCardPutImage(s32 slot, const void* image) {
     wp->flags |= CARD_FLAG_OP_BUSY;
     wp->flags &= ~(CARD_FLAG_OP_DONE | CARD_FLAG_OP_FAILED);
     wp->flags |= CARD_FLAG_WRITE_STAGED;
+    portCoopOwnReplaced(slot); /* (that file's game kept while its player was online: port/statesync.h) */
+    if (gPortSlotRecordsCopy != NULL) {
+        gPortSlotRecordsCopy(-1, slot); /* (the records of the file there before go with it) */
+    }
     portCardSlotExtraSet(slot, portCardImageExtra((const uint8_t*)image));
     portCardExtraCopy(slot, slot); /* (a copy's block: a new id) */
     portAreaMapsCardErase(slot);   /* (the file's area maps start afresh) */
+    return TRUE;
+}
+
+/* Autosave's (port/src/common/autosave_pc.c): the snapshot in image written into slot as a Save Block's save of
+ * the file being played: the same file (its id), its settings as they are now, and what is kept beside the card
+ * as of this save. It once went through the file select's Copy onto itself: a new id at each autosave (another
+ * file to the shared storage, the map pins and the library), the settings as of the last Save Block, and the next
+ * load of that slot kept whatever settings the file played in between had (portCardExtraKeepNext, for a load that
+ * never came). FALSE: the card busy or not read, or not a valid save; else cardIsExec until it is written. */
+BOOL portCardAutosave(s32 slot, const void* image) {
+    if (wp->data == NULL || slot < 0 || slot >= 4 || (wp->flags & CARD_FLAG_OP_BUSY)) {
+        return FALSE;
+    }
+    if (!portCardSlotFromImage((const uint8_t*)image, wp->writeBuf) ||
+        (wp->writeBuf->data.flags & (CARD_SAVE_FLAG_EMPTY | CARD_SAVE_FLAG_CORRUPT))) {
+        return FALSE;
+    }
+    wp->op = 1;
+    wp->currSlot = slot;
+    wp->opStep = 0;
+    wp->result = 0;
+    wp->flags |= CARD_FLAG_OP_BUSY;
+    wp->flags &= ~(CARD_FLAG_OP_DONE | CARD_FLAG_OP_FAILED);
+    wp->flags |= CARD_FLAG_WRITE_STAGED;
+    portCardSaved(slot, wp->writeBuf);
     return TRUE;
 }
 
@@ -588,6 +639,7 @@ BOOL portCardRestoreImage(s32 slot, const void* image) {
     wp->flags |= CARD_FLAG_OP_BUSY;
     wp->flags &= ~(CARD_FLAG_OP_DONE | CARD_FLAG_OP_FAILED);
     wp->flags |= CARD_FLAG_WRITE_STAGED;
+    portCoopOwnReplaced(slot); /* (never back over the backup the player chose) */
     portCardSlotExtraSet(slot, portCardImageExtra((const uint8_t*)image));
     return TRUE;
 }
@@ -620,6 +672,8 @@ enum {
     PORT_LOAD_MODE_TUBE = 0x02,  /* Tube Mode (marioEntry: marioReInit_roll) */
     PORT_LOAD_MODE_BOAT = 0x04,  /* Boat Mode on the water (marioReInit_ship) */
     PORT_LOAD_MODE_PAPER = 0x08, /* Paper Mode, sideways in a gap (marioReInit_slit) */
+    PORT_LOAD_MODE_PEACH = 0x10, /* the player is Peach: aji_01 and aji_15 only keep her, they never make her (Bowser's
+                                    rooms and her others do, from the story): Mario stood there after a load */
     /* (no Yoshi ride: marioChkKey is off all through one, so no snapshot is ever made on Yoshi: quick resume's,
        autosave's, a practice state's and the online hand-off's all wait for it; the one from before loads) */
 };
@@ -640,13 +694,17 @@ static s32 portCardModesOf(const MarioWork* m) {
     } else if (m->currMotionId == MARIO_MOTION_SLIT) {
         modes |= PORT_LOAD_MODE_PAPER;
     }
+    if (m->characterId == 1) {
+        modes |= PORT_LOAD_MODE_PEACH;
+    }
     return modes;
 }
 
 /* Why a snapshot now would load wrong (NULL: it loads as it is). The states above load as they were
  * (portCardModesOf); what's left are moves of a moment a load can't take up halfway: a plane over a gap loaded
  * him there in the air, falling, and the fall's respawn is that same place; a pipe, the wind, a cloud, a fall, a
- * jump over a pit alike, and a tube, a boat or the paper off the ground. Quick
+ * jump over a pit alike, under water or thrown up by it or by spikes until he stands again (the water's floor was
+ * above him: he fell for ever), and whatever else has no floor under him, or one that hurts. Quick
  * resume and the crash-safe snapshots keep the one from before (as inside a house: resume_aurora.c's safe()),
  * autosave waits until he is back, a practice state keeps its memory part alone. Logged as it changes. */
 const char* portCardSnapshotHeld(void) {
@@ -661,12 +719,21 @@ const char* portCardSnapshotHeld(void) {
     } else if (m->currMotionId == MARIO_MOTION_DOKAN || m->currMotionId == MARIO_MOTION_KAZE ||
                m->currMotionId == MARIO_MOTION_CLOUD || m->currMotionId == MARIO_MOTION_BOTTOMLESS) {
         why = "Mario in a move of his own (pipe, wind, cloud or a fall)";
+    } else if (m->currMotionId == MARIO_MOTION_DAMAGE || m->currMotionId == MARIO_MOTION_DAMAGE_TOGE ||
+               m->currMotionId == MARIO_MOTION_FORCE_RESET) {
+        why = "Mario hurt by water, spikes or a pit"; /* (till he is back on his feet) */
     } else if ((m->currMotionId >= MARIO_MOTION_JUMP && m->currMotionId <= MARIO_MOTION_FALL_2) ||
                m->currMotionId == MARIO_MOTION_HIP || m->currMotionId == MARIO_MOTION_HIP_2) {
         why = "Mario in the air";
-    } else if ((portCardModesOf(m) & ~PORT_LOAD_MODE_BG) != 0 &&
+    } else if ((portCardModesOf(m) & ~(PORT_LOAD_MODE_BG | PORT_LOAD_MODE_PEACH)) != 0 &&
                (m->hitobjStandOn == NULL || (m->flags & (MARIO_FLAG_IS_JUMPING | MARIO_FLAG_IS_FALLING)))) {
         why = "Mario in the air"; /* (a tube, a boat or the paper off the ground) */
+    } else if (m->characterId != 2 && m->hitobjStandOn == NULL) {
+        why = "Mario in the air"; /* (any other: a Spring Jump, hanging from a grate ...; Bowser stands on what he
+                                     rides without one, and swims) */
+    } else if (m->characterId != 2 && m->currMotionId != MARIO_MOTION_SHIP &&
+               (hitGetAttr(m->hitobjStandOn) & (HIT_ATTR_DEEP_WATER | HIT_ATTR_DAMAGE_LIQUID | HIT_ATTR_SPIKES))) {
+        why = "Mario on a floor that hurts"; /* (in Vivian's shadow on spikes) */
     }
     if (why != sSaid) {
         /* (the air comes and goes with every jump: said only for the others) */
@@ -686,6 +753,22 @@ static void portCardLoadModesTake(void) {
     gp->gsw[PORT_GSW_LOAD_MODES_FIRST] = 0;
     memcpy(sLoadModesMap, gp->currentMapName, sizeof(sLoadModesMap));
     sLoadModesMap[sizeof(sLoadModesMap) - 1] = '\0';
+}
+
+/* seq_mapchange.c's _load, a load's: who the player is, before the room's own script, which goes on from there. Peach
+ * as she comes in by a door; else Mario, though the game before the load was in her part or Bowser's. (Most of their
+ * rooms make them now, from the story, so nothing after this may change it.) */
+void portCardLoadModesRoom(void) {
+    MarioWork* m = marioGetPtr();
+    const int peach = sLoadModes > 0 && (sLoadModes & PORT_LOAD_MODE_PEACH) != 0 &&
+                      strncmp(sLoadModesMap, gp->currentMapName, sizeof(sLoadModesMap)) == 0;
+    if (m == NULL || m->characterId == peach) {
+        return;
+    }
+    if (peach && (m->flags & MARIO_FLAG_IS_8_BIT)) {
+        marioSetFamicomMode(0);
+    }
+    marioSetCharMode(peach);
 }
 
 /* seq_mapchange.c, a load's map start, before marioEntry: Mario's motion and background mode as the save had
@@ -725,9 +808,9 @@ void portCardLoadModesBefore(void) {
         camFollowYOff();
     }
     if (modes != 0) {
-        printf("[snapshot] loaded with Mario's state: %s%s%s%s\n", (modes & PORT_LOAD_MODE_BG) ? "background " : "",
+        printf("[snapshot] loaded with Mario's state: %s%s%s%s%s\n", (modes & PORT_LOAD_MODE_BG) ? "background " : "",
                (modes & PORT_LOAD_MODE_TUBE) ? "tube " : "", (modes & PORT_LOAD_MODE_BOAT) ? "boat " : "",
-               (modes & PORT_LOAD_MODE_PAPER) ? "paper " : "");
+               (modes & PORT_LOAD_MODE_PAPER) ? "paper " : "", (modes & PORT_LOAD_MODE_PEACH) ? "Peach " : "");
         fflush(stdout);
     }
 }
@@ -843,6 +926,10 @@ void PORT_HOOKABLE(cardErase)(s32 slotNo) {
         save->data.flags |= CARD_SAVE_FLAG_EMPTY;
         check_sum(save);
 #ifdef TARGET_PC
+        portCoopOwnReplaced(slotNo);
+        if (gPortSlotRecordsCopy != NULL) {
+            gPortSlotRecordsCopy(-1, slotNo); /* (its records kept under its own id: port/file_in_play.h) */
+        }
         portCardExtraErase(slotNo);
         portAreaMapsCardErase(slotNo);
 #endif
@@ -861,7 +948,16 @@ void PORT_HOOKABLE(cardCopy)(s32 from, s32 to) {
         wp->flags |= CARD_FLAG_WRITE_STAGED;
         memcpy(wp->writeBuf, &wp->data->saves[from], sizeof(CardSaveSlot));
 #ifdef TARGET_PC
+        if (from != to) {
+            portCoopOwnReplaced(to);
+        }
+        if (from != to && gPortSlotRecordsCopy != NULL) {
+            gPortSlotRecordsCopy(-1, to); /* (to's own records kept under its id, then from's copied with it) */
+        }
         portCardExtraCopy(from, to);
+        if (from != to && gPortSlotRecordsCopy != NULL) {
+            gPortSlotRecordsCopy(from, to);
+        }
         portAreaMapsCardCopy(from, to);
 #endif
     }
@@ -955,6 +1051,7 @@ void PORT_HOOKABLE(cardWrite)(s32 slot) {
            ahead with fast-forward and behind with slow speed, so a save's time was off the real date: the card's
            newer copy is picked by it, and "away for N days" (story_recap_aurora.c) reads it against the date. */
         gp->saveTime = (OSTime)portLockstepClock();
+        portSharedStorageCardSaving(slot); /* (the shared box's revision, in the save's words) */
 #else
         gp->saveTime = OSGetTime();
 #endif
@@ -979,12 +1076,7 @@ void PORT_HOOKABLE(cardWrite)(s32 slot) {
         save->data.flags &= ~CARD_SAVE_FLAG_CORRUPT;
         check_sum(save);
 #ifdef TARGET_PC
-        portCardExtraSave(slot); /* the save file's id and own settings (cardsave_pc.h) */
-        portAreaMapsCardWrite(slot);
-        portSharedStorageCardWrite(slot); /* (after the id: a first save gives it) */
-#ifdef TTYD_BACKEND_AURORA
-        portJournalPinsSaved(slot);
-#endif
+        portCardSaved(slot, save);
 #endif
     }
 }
@@ -1090,6 +1182,9 @@ static BOOL portCardTornSave(void) {
  */
 static void write_main(void) {
     if (wp->result) {
+#ifdef TARGET_PC
+        sPortSaving = -1;
+#endif
         wp->op = 8;
         wp->flags |= CARD_FLAG_OP_FAILED;
         wp->flags &= ~CARD_FLAG_OP_BUSY;
@@ -1172,6 +1267,12 @@ static void write_main(void) {
                     wp->flags &= ~CARD_FLAG_WRITE_STAGED;
                     memcpy(&wp->data->saves[wp->currSlot], wp->writeBuf, sizeof(CardSaveSlot));
                 }
+#ifdef TARGET_PC
+                if (sPortSaving == wp->currSlot) {
+                    portCardExtraSaved(sPortSaving);
+                }
+                sPortSaving = -1;
+#endif
                 break;
         }
         wp->opStep++;
@@ -1854,8 +1955,9 @@ static inline void make_data(void) {
         save->data.flags |= CARD_SAVE_FLAG_EMPTY;
         check_sum(save);
 #ifdef TARGET_PC
+        /* (in memory only: this runs at every start, before the card is read. It removed the four files' area maps
+           as of their saves, so each start's load took the rooms seen after the save too) */
         portCardExtraErase(i);
-        portAreaMapsCardErase(i);
 #endif
     }
 }

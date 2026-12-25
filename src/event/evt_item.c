@@ -388,6 +388,10 @@ USER_FUNC(evt_item_move_3d_position) {
         *z0 = item->position.z;
     }
 #ifdef TARGET_PC
+    if (item == NULL)
+        return EVT_RETURN_DONE; /* PC port: gone meanwhile (online: taken in the host's game) */
+#endif
+#ifdef TARGET_PC
     /* in 32 bits, as on the GameCube (64-bit userdata no longer wrapped: half the time the move was over at once) */
     if ((s32)(elapsed = OSTicksToMilliseconds((u32)gp->renderTime - (u32)event->userdata[0])) < ms) {
 #else

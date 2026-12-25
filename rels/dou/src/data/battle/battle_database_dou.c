@@ -1780,7 +1780,7 @@ EVT_END()
 #include "port/directors_cut.h"
 
 /*
- * The remake's map changes (port/include/port/remake_maps.h, "remake_ambushes"): an ambush in the Pirate's
+ * Paper Cut's own ambush (port/include/port/remake_maps.h, "remake_ambushes": and more), in the Pirate's
  * Grotto. A third fire in dou_02's water room, an Ember that brings dou_09's Ember fight (BTLNO_DOU_09_02).
  */
 static NpcSetupBattleInfo rm_dou_02_ambush = {
@@ -1800,8 +1800,54 @@ static const PortDirectorsCutEnemy rm_dou_ambushes[] = {
     {NULL},
 };
 
-/** Hands the remake's ambush to the port; dou.c's _prolog calls it. */
+#include "port/remake_maps.h"
+
+/*
+ * The remake's ambush here (port/src/common/remake_ambush_pc.c): one Bulky Bob-omb in dou_13.
+ */
+static BattleUnitSetup rm_dou_scene_party[] = {
+    {
+        &unit_heavy_bom, // unitKindParams
+        1, // alliance
+        {0}, // pad_05
+        BATTLE_PHASE_ENEMY, // attackPhase
+        {90.0f, 0.0f, 0.0f}, // position
+        0, // hitOffsetX
+        {0}, // unitWork
+        battle_item_heavy_bom, // itemDropTable
+    },
+};
+
+static BattleGroupSetup rm_dou_scene_group = {
+    1, // numEnemies
+    rm_dou_scene_party, // enemyData
+    25, // heldItemWeight
+    25, // randomItemWeight
+    50, // noItemWeight
+    battle_heart_drop_param_default2, // hpDropTable
+    battle_flower_drop_param_default, // fpDropTable
+    5, // reserved_1C
+};
+
+static NpcBattleSelect rm_dou_scene_select[] = {
+    {10, &rm_dou_scene_group, &dou_btlstage_data[1]},
+    {0},
+};
+
+static NpcSetupBattleInfo rm_dou_scene_battle = {
+    "pc_rm_dou_13", // name
+    NULL, 0, // mapName..fixedItem
+    -1, // swFlag
+    NULL, // altSelect
+    rm_dou_scene_select, // select
+    0, 0, // battleFlags, randomMode
+    {{3, 3}, {3, 3}, {3, 3}, {0}, {3, 3}, {3, 3}, {3, 3}, {3, 3}, {3, 3}, {3, 3}, {3, 3}, {3, 3}, {1, 1}, {1, 1}, {1, 1}, {1, 1}}, // randomRanges
+    "BGM_ZAKO_BATTLE1", // bgmName
+};
+
+/** Hands the ambushes to the port; dou.c's _prolog calls it. */
 void dou_remake_ambushes(void) {
+    portRemakeSceneFoe("dou", &rm_dou_scene_battle);
     portRemakeAmbushRel("dou", rm_dou_ambushes);
 }
 #endif

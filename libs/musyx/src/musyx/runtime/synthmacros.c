@@ -378,6 +378,11 @@ static void mcmdPlayMacro(SYNTH_VOICE* svoice, MSTEP* cstep) {
     svoice->child = new_child;
     if (svoice->fxFlag != 0) {
       synthFXCloneMidiSetup(&synthVoice[(u8)new_child], svoice);
+#if MUSY_TARGET == MUSY_TARGET_PC
+      /* the effect's own mix category: macStart took the one current now, whichever sound started last. A sound
+       * running silently under its replacement (SAL_PC_SILENT) was heard again through its later voices */
+      salPcVoiceCat[(u8)new_child] = salPcVoiceCat[svoice->id & 0xFF];
+#endif
     }
   } else {
     svoice->lastVID = 0xFFFFFFFF;
@@ -2054,7 +2059,8 @@ u32 macStart(u16 macid, u8 priority, u8 maxVoices,
 #if MUSY_TARGET == MUSY_TARGET_PC
       /* the mix category: a sequence's, or the one its effect started in */
       salPcVoiceCat[voice] = svoice->fxFlag ? salPcCategory(-1) : salPcSeqCat[midiSet];
-      salPcVoiceTag[voice] = svoice->fxFlag ? (u8)salPcTag(-1) : 0; /* (and its slot's, for the remake's check) */
+      /* (and its slot's, for the remake's check: an effect's, or the sequence's when a sound effect started it) */
+      salPcVoiceTag[voice] = svoice->fxFlag ? (u8)salPcTag(-1) : salPcSeqTag[midiSet];
 #endif
 
       svoice->macroId = macid;

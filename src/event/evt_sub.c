@@ -57,6 +57,9 @@
 // FAKE: evt_sub.c calls spline_getvalue through this prototype (the types it was compiled with) instead of the one in driver/mapdrv.h; same registers, behaviour-identical.
 typedef void (*Spline_getvalueLocalFn)(f32*, f32, s32, Vec*, f32*, Vec*);
 
+#ifdef TARGET_PC
+#include "port/rando_pool.h"
+#endif
 #include "system.h"
 #include "driver/msgdrv.h"
 #include "manager/fontmgr.h"
@@ -509,6 +512,11 @@ EVT_BEGIN(evt_sub_starstone)
     // Mario stops and the star goes into his pouch; the Doopliss scene (-1) adds nothing.
     CALL(evt_mario_key_onoff, 0)
     CALL(evt_party_stop, 0)
+#ifdef TARGET_PC
+    // The randomizer: another thing at this Crystal Star's place, given here (port/include/port/rando_pool.h).
+    CALL(portEvtRandoStarPlace, LW(0), LW(2))
+    IF_INT_EQUAL(LW(2), 0)
+#endif
     SWITCH(LW(0))
         CASE_EQUAL(1)
         CALL(evt_pouch_get_starstone, 1)
@@ -533,6 +541,9 @@ EVT_BEGIN(evt_sub_starstone)
         CALL(evt_pouch_add_item, ITEM_CRYSTAL_STAR, LW(2))
         CASE_EQUAL(-1)
     END_SWITCH
+#ifdef TARGET_PC
+    END_IF
+#endif
     // Remember which star this is for the rest of the scene.
     IF_INT_EQUAL(LW(0), 1)
         SET_VALUE(LF(1), 1)
@@ -879,6 +890,11 @@ EVT_BEGIN(evt_sub_starstone)
     // Mario stops and the star goes into his pouch; the Doopliss scene (-1) adds nothing.
     CALL(evt_mario_key_onoff, 0)
     CALL(evt_party_stop, 0)
+#ifdef TARGET_PC
+    // The randomizer: another thing at this Crystal Star's place, given here (port/include/port/rando_pool.h).
+    CALL(portEvtRandoStarPlace, LW(0), LW(2))
+    IF_INT_EQUAL(LW(2), 0)
+#endif
     SWITCH(LW(0))
         CASE_EQUAL(1)
         CALL(evt_pouch_get_starstone, 1)
@@ -903,6 +919,9 @@ EVT_BEGIN(evt_sub_starstone)
         CALL(evt_pouch_add_item, ITEM_CRYSTAL_STAR, LW(2))
         CASE_EQUAL(-1)
     END_SWITCH
+#ifdef TARGET_PC
+    END_IF
+#endif
     // Remember which star this is for the rest of the scene.
     IF_INT_EQUAL(LW(0), 1)
         SET_VALUE(LF(1), 1)
@@ -1222,6 +1241,11 @@ EVT_BEGIN(evt_sub_starstone)
     // Mario stops and the star goes into his pouch; the Doopliss scene (-1) adds nothing.
     CALL(evt_mario_key_onoff, 0)
     CALL(evt_party_stop, 0)
+#ifdef TARGET_PC
+    // The randomizer: another thing at this Crystal Star's place, given here (port/include/port/rando_pool.h).
+    CALL(portEvtRandoStarPlace, LW(0), LW(2))
+    IF_INT_EQUAL(LW(2), 0)
+#endif
     SWITCH(LW(0))
         CASE_EQUAL(1)
         CALL(evt_pouch_get_starstone, 1)
@@ -1246,6 +1270,9 @@ EVT_BEGIN(evt_sub_starstone)
         CALL(evt_pouch_add_item, ITEM_CRYSTAL_STAR, LW(2))
         CASE_EQUAL(-1)
     END_SWITCH
+#ifdef TARGET_PC
+    END_IF
+#endif
     // Remember which star this is for the rest of the scene.
     IF_INT_EQUAL(LW(0), 1)
         SET_VALUE(LF(1), 1)
@@ -2802,9 +2829,9 @@ static void coingetDisp(WinMgrEntry* entry) {
         s32 w;
 
         if ((u32)gp->language == 0) {
-            sprintf(buf, msgSearch("msg_window_coin_get"), work[0]);
+            MSG_SPRINTF(buf, msgSearch("msg_window_coin_get"), work[0]);
         } else {
-            strcpy(buf, msgSearch("msg_window_coin_get"));
+            MSG_COPY_N(buf, 0x300, msgSearch("msg_window_coin_get"));
             evtMsgFmtInt(buf, work[0]);
         }
         w = FontGetMessageWidthLine(buf, &lines) + 20;
@@ -2814,7 +2841,7 @@ static void coingetDisp(WinMgrEntry* entry) {
         }
         entry->height = entry->description->height + lines * 24;
 #else
-        sprintf(buf, msgSearch("msg_window_coin_get"), work[0]);
+        MSG_SPRINTF(buf, msgSearch("msg_window_coin_get"), work[0]);
 #endif
         FontDrawStart();
         FontDrawColor(coin_black);

@@ -6,6 +6,7 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/scene_skip.h"
+#include "port/statesync.h" /* (portStateSyncHostPage) */
 #include "port/menu_tap.h"
 #include "port/world_entrances.h"
 #endif
@@ -38,6 +39,9 @@
 #include <dolphin/pad.h>
 #include "evt/evt_pouch.h"
 #include "driver/casedrv.h"
+#ifdef TARGET_PC
+#include "mario/mariost.h"
+#endif
 
 typedef struct IraiWork {
     s32 state;
@@ -717,9 +721,9 @@ static USER_FUNC(irai_init_func) {
     }
     for (i = 0; i < 30; i++) {
         msg = msgSearch(irai_msg_client[i]);
-        strcpy(wp->client[i], msg);
+        MSG_COPY(wp->client[i], msg);
         msg = msgSearch(irai_msg_contents[i]);
-        strcpy(wp->contents[i], msg);
+        MSG_COPY(wp->contents[i], msg);
     }
     wp->cursor = 0;
     wp->last = wp->cursor;
@@ -737,6 +741,9 @@ static USER_FUNC(irai_init_func) {
  * the stick moves the cursor and L and R page through the list.
  * Finishes with LW(0) set to the chosen request number, or -1 if cancelled.
  */
+#ifdef TARGET_PC
+static const int* sIraiCopy; /* this game's board is a copy of the host's (portIraiCopy): its hand */
+#endif
 static USER_FUNC(irai_main_func) {
     IraiWork* wp = (IraiWork*)event->lwData[10];
     s32 prev;
@@ -763,7 +770,16 @@ static USER_FUNC(irai_main_func) {
             break;
         case 1:
 #ifdef TARGET_PC
+            if (sIraiCopy != NULL) {
+                wp->cursor = sIraiCopy[0];
+                wp->top = sIraiCopy[1];
+                goto hand;
+            }
             portSceneSkipListening(); /* the board takes the buttons (port/scene_skip.h) */
+            {
+                const int v[5] = {wp->cursor, wp->top, wp->count, 0, 0};
+                portStateSyncPage(SS_PAGE_BOARD, v); /* (on the screen of the guest who reads it) */
+            }
             portMenuMark(1);          /* B closes it on every controller (port/include/port/menu_buttons.h) */
 #endif
 #ifdef TARGET_PC
@@ -854,6 +870,9 @@ static USER_FUNC(irai_main_func) {
                 wp->cursor += n;
                 psndSFXOn((const char*)5);
             }
+#ifdef TARGET_PC
+        hand:
+#endif
             if (wp->cursor != wp->last) {
                 wp->cursorTimer = 0;
             }
@@ -928,6 +947,40 @@ static USER_FUNC(irai_end_func) {
     _mapFree((void*)event->lwData[10]);
     return EVT_RETURN_DONE;
 }
+
+#ifdef TARGET_PC
+/* the board on a co-op guest's screen (port/statesync.h portStateSyncPage), with its hand where the host's game has it */
+int portIraiCopy(const int* v) {
+    static EventEntry sEvt;
+    static int sUp;
+    IraiWork* wp;
+    if (v != NULL && !sUp && strncmp(gp->currentMapName, "gor_02", 6) == 0) {
+        memset(&sEvt, 0, sizeof(sEvt));
+        irai_init_func(&sEvt, TRUE);
+        sUp = 1;
+    }
+    if (!sUp) {
+        return 0;
+    }
+    wp = (IraiWork*)sEvt.lwData[10];
+    if (v == NULL || v[2] != wp->count || v[0] < 0 || v[0] >= wp->count || v[1] < 0 || v[1] > v[0]) {
+        if (wp->state != 0) {
+            wp->state = 101; /* (its icons gone, its sound) */
+            irai_main_func(&sEvt, FALSE);
+        }
+        irai_end_func(&sEvt, TRUE);
+        sUp = 0;
+        return 0;
+    }
+    if (wp->state == 1 && wp->cursor != v[0]) {
+        psndSFXOn((const char*)5);
+    }
+    sIraiCopy = v;
+    irai_main_func(&sEvt, FALSE);
+    sIraiCopy = NULL;
+    return 1;
+}
+#endif
 
 #ifdef TARGET_PC
 /* Several Troubles at once and Troubles on the map (port/troubles_more.h): under the board's title, how many are

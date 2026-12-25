@@ -15,8 +15,12 @@ static void winPageScissor(float x, float y, float w, float h); /* (below) */
 #ifdef TARGET_PC
 #include "port/ui_kit.h" /* the page arrows moved in off the touch controls */
 #define WIN_ARROWS_X(x, top, bottom) portUiTouchColumnX(x, top, bottom)
+/* the dark part of the blink of a target's row as an item is used on it; none with Less flashing */
+#include "port/calm.h"
+#define WIN_ITEM_BLINK_OFF() (!portCalm() && w->item.blink % 20 > 15)
 #else
 #define WIN_ARROWS_X(x, top, bottom) x
+#define WIN_ITEM_BLINK_OFF() (w->item.blink % 20 > 15)
 #endif
 #include "win/win_main.h"
 #include "win/win_party.h"
@@ -38,6 +42,7 @@ static void winPageScissor(float x, float y, float w, float h); /* (below) */
 #include "win/win_item.h"
 #include "icon_ids.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include "evt/evt_story.h"
 #include <dolphin/pad.h>
 #include <demo/DEMOPad.h>
@@ -49,6 +54,7 @@ static void winPageScissor(float x, float y, float w, float h); /* (below) */
 #include "port/statesync.h" /* a co-op guest playing Mario: the item used in the host's game too */
 #include <stdio.h>
 #include "port/gameplus.h"
+#include "port/gold_bump.h" /* Whacka's golden bump: the Important Things' one row the pouch hasn't */
 #include "port/menu_tap.h"
 #include "port/qol.h"
 #include "port/look_hp.h"
@@ -321,6 +327,11 @@ void PORT_HOOKABLE(winMakeSkipList)(WindowWork* w) {
             }
         }
     }
+#ifdef TARGET_PC
+    if (portGoldBumpOwned() && w->item.skipCount < (s32)(sizeof(w->item.skip) / sizeof(w->item.skip[0]))) {
+        w->item.skip[w->item.skipCount++] = PORT_ITEM_GOLD_BUMP; /* (last, whatever the sorting) */
+    }
+#endif
 }
 
 /**
@@ -453,6 +464,7 @@ static int winItemRemakeMouse(WindowWork* w) {
     }
     if (w->item.state == 0) {
         if (winItemRemakeCat(0, 0.0f, &c0, &d0, &c1, &d1) && winItemRemakeCat(1, 0.0f, &e0, &f0, &e1, &f1)) {
+            portMenuSfxMouse(w->item.mode == 0 ? RMS_ITEM_TO_KEYS : RMS_ITEM_TO_ITEMS);
             if (portWinMouse(&w->item.mode, 0, 2, c0, (d0 + d1) / 2.0f, 0.0f, (d0 + d1) / 2.0f - (f0 + f1) / 2.0f, 1,
                              c1 - c0, d1 - d0, SFX_NAME_WORD(0x20005))) {
                 w->buttonTrg |= PAD_BUTTON_A;
@@ -463,6 +475,7 @@ static int winItemRemakeMouse(WindowWork* w) {
         }
     } else if (w->item.state == 10) {
         cnt = (w->item.mode == 0 ? pouchGetHaveItemCnt() : w->item.skipCount) - w->item.page[w->item.mode] * 10;
+        portMenuSfxMouse(RMS_LIST);
         if (portWinMouse(&w->item.cursor[w->item.mode], w->item.page[w->item.mode] * 10, cnt < 10 ? cnt : 10, x0,
                          (y0 + y1) / 2.0f, dx, dy, 2, x1 - x0, y1 - y0, SFX_NAME_WORD(0x20035))) {
             w->buttonTrg |= PAD_BUTTON_A;
@@ -567,8 +580,18 @@ static void winItemDispRemake(WindowWork* w, s32 n) {
             portRemakeMenuPicture(31, a0, b0 + shift, a1, b1 + shift);
         }
     }
-    portRemakeMenuText(2, "Txt_Item", "Mt_Txt_Item", px, 0, 44.0f, 0, portTrGame("Items"));
-    portRemakeMenuText(2, "Txt_KeyItem", "Mt_Txt_KeyItem", px, 0, 44.0f, 0, portTrGame("Important Things"));
+    {
+        /* (the chosen one on its yellow card dark, the other light on its brown one: the layout's own colours are
+           changed by its clips there, and as they stand both were dark on dark) */
+        unsigned char dark[4] = {0x46, 0x2D, 0x28, 0xFF}, light[4] = {0xF5, 0xE6, 0xC8, 0xFF};
+        for (i = 0; i < 2; i++) {
+            if (winItemRemakeCat(i, px, &x0, &y0, &x1, &y1)) {
+                const f32 in = 14.0f * k;
+                portRemakeMenuBoxText(x0 + in, y0, x1 - in, y1, 0, 44.0f, 0, i == mode ? dark : light,
+                                      portTrGame(i == 0 ? "Items" : "Important Things"));
+            }
+        }
+    }
     portRemakeMenuPic(2, 33, "Base_lock", px);
     portRemakeMenuPic(2, 27, "Sheet_Item", px);
     if (inPage && portRemakeMenuBox(2, "Select_Nob", px, &a0, &b0, &a1, &b1)) {
@@ -895,6 +918,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
     } else
 #endif
     if (w->item.state == 0) {
+        portMenuSfxMouse(w->item.mode == 0 ? RMS_ITEM_TO_KEYS : RMS_ITEM_TO_ITEMS);
         if (portWinMouse(&w->item.mode, 0, 2, -275.0f, 125.0f, 0.0f, VERSION_PICK(40, 50), 1, 160.0f, 36.0f, SFX_NAME_WORD(0x20005))) {
             w->buttonTrg |= PAD_BUTTON_A;
         } else if (portWinMouseIn(-130.0f, 110.0f - 4 * 38.0f - 19.0f, 244.0f, 110.0f + 19.0f)) {
@@ -902,6 +926,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
         }
     } else if (w->item.state == 10) {
         cnt = (w->item.mode == 0 ? pouchGetHaveItemCnt() : w->item.skipCount) - w->item.page[w->item.mode] * 10;
+        portMenuSfxMouse(RMS_LIST);
         if (portWinMouse(&w->item.cursor[w->item.mode], w->item.page[w->item.mode] * 10, cnt < 10 ? cnt : 10, -155.0f, 110.0f, 204.0f, 38.0f, 2, 195.0f, 38.0f, SFX_NAME_WORD(0x20035))) {
             w->buttonTrg |= PAD_BUTTON_A;
         }
@@ -925,7 +950,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
             }
             if (w->dirRep & (DEMO_STICK_UP | DEMO_STICK_DOWN)) {
                 w->item.mode = 1 - w->item.mode;
-                psndSFXOn(SFX_NAME_WORD(0x20005));
+                WIN_SFX(SFX_NAME_WORD(0x20005), w->item.mode ? RMS_ITEM_TO_KEYS : RMS_ITEM_TO_ITEMS);
             } else if (w->buttonTrg & PAD_BUTTON_A) {
                 if (w->item.mode == 0 && pouchGetHaveItemCnt() == 0) {
                     break;
@@ -934,12 +959,12 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                     break;
                 }
                 w->item.state = 10;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), w->item.mode ? RMS_KEYS_IN : RMS_ITEM_IN);
                 break;
             } else if (w->buttonTrg & PAD_TRIGGER_Z) {
                 winSortEntry(w, w->item.mode != 0, -310.0f, 150.0f);
                 w->savedState = w->item.state;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_SORT_IN);
                 w->item.state = 1000;
             }
             w->helpTgtX = -275.0f;
@@ -957,8 +982,9 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
             }
             mode = w->item.mode;
             pages = (cnt + 9) / 10;
+            WIN_SFX_FROM(w->item.cursor[mode], w);
             if (w->buttonTrg & PAD_BUTTON_B) {
-                psndSFXOn(SFX_NAME_WORD(0x20013));
+                WIN_SFX(SFX_NAME_WORD(0x20013), RMS_ITEM_OUT);
                 w->item.state = 0;
             }
             if (w->buttonTrg & PAD_BUTTON_A) {
@@ -970,7 +996,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                         w->item.state = 300;
                         w->item.useTarget = 0;
                         w->item.blink = 0;
-                        psndSFXOn(SFX_NAME_WORD(0x20012));
+                        WIN_SFX(SFX_NAME_WORD(0x20012), RMS_ITEM_PICK);
                         entry = winMgrGetPtr(w->useWin[0]);
 #ifdef TARGET_PC
                         winItemTargetsMake(); /* (every partner, each its own: above) */
@@ -980,6 +1006,10 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
 #endif
                         winMgrOpen(w->useWin[0]);
                         winMgrOpen(w->useWin[1]);
+#ifdef TARGET_PC
+                    } else {
+                        WIN_SFX_ONLY(RMS_NO);
+#endif
                     }
                 } else {
                     c = w->item.skip[w->item.cursor[mode]];
@@ -996,11 +1026,11 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                         for (w->item.bookPages = 0; book[w->item.bookPages] != NULL; w->item.bookPages++) {
                         }
                         w->item.bookPages = (w->item.bookPages + 1) / 2;
-                        psndSFXOn(SFX_NAME_WORD(0x20012));
+                        WIN_SFX(SFX_NAME_WORD(0x20012), RMS_ITEM_PICK);
 #ifdef TTYD_BACKEND_AURORA
                     } else if (c == ITEM_MAILBOX_SP && portLettersAtMailbox()) {
                         /* letters from friends kept: their page (its last row the game's mail) */
-                        psndSFXOn(SFX_NAME_WORD(0x20012));
+                        WIN_SFX(SFX_NAME_WORD(0x20012), RMS_ITEM_PICK);
                         portPauseOpenPage(&gPortLettersPage, 0);
                         w->item.state = 2002;
 #endif
@@ -1008,10 +1038,10 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                         w->item.state = 200;
                         w->item.mailTgtX = -144.0f;
                         w->item.mailTgtY = 180.0f;
-                        psndSFXOn(SFX_NAME_WORD(0x20012));
+                        WIN_SFX(SFX_NAME_WORD(0x20012), RMS_ITEM_PICK);
                     } else if (c == ITEM_RAGGED_DIARY) {
                         w->item.useItem = c;
-                        psndSFXOn(SFX_NAME_WORD(0x20012));
+                        WIN_SFX(SFX_NAME_WORD(0x20012), RMS_ITEM_PICK);
                         return -2;
                     }
                 }
@@ -1021,14 +1051,14 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                     w->item.page[mode] = 0;
                 }
                 w->item.cursor[mode] = w->item.page[mode] * 10;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->item.cursor[mode], RMS_LIST, RMS_LIST_END);
             } else if (w->buttonRep & PAD_TRIGGER_R) {
                 w->item.page[mode]++;
                 if (w->item.page[mode] >= pages) {
                     w->item.page[mode] = pages - 1;
                 }
                 w->item.cursor[mode] = w->item.page[mode] * 10;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->item.cursor[mode], RMS_LIST, RMS_LIST_END);
 #ifdef TARGET_PC
             } else if (portListPageRows() &&
                        (((w->dirRep & DEMO_STICK_LEFT) && !(w->item.cursor[mode] % 2) && w->item.page[mode] > 0) ||
@@ -1044,7 +1074,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 }
                 n = w->item.page[mode] * 10 + c;
                 w->item.cursor[mode] = n < cnt ? n : cnt - 1;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->item.cursor[mode], RMS_LIST, RMS_LIST_END);
 #endif
             } else if (w->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)) {
                 if (w->item.cursor[mode] % 2) {
@@ -1056,14 +1086,14 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                         w->item.cursor[mode]++;
                     }
                 }
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->item.cursor[mode], RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_UP) {
                 c = w->item.cursor[mode];
                 if ((n = c - 2) >= 0 && n < cnt) {
                     w->item.cursor[mode] = c - 2;
                 }
                 w->item.page[mode] = w->item.cursor[mode] / 10;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->item.cursor[mode], RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_DOWN) {
                 c = w->item.cursor[mode];
                 if ((n = c + 2) >= 0 && n < cnt) {
@@ -1072,11 +1102,11 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                     w->item.cursor[mode] = cnt - 1;
                 }
                 w->item.page[mode] = w->item.cursor[mode] / 10;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->item.cursor[mode], RMS_LIST, RMS_LIST_END);
             } else if (w->buttonTrg & PAD_TRIGGER_Z) {
                 winSortEntry(w, w->item.mode != 0, -310.0f, 150.0f);
                 w->savedState = w->item.state;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_SORT_IN);
                 w->item.state = 1000;
             } else if (w->buttonTrg & PAD_BUTTON_START) {
                 return -2;
@@ -1152,7 +1182,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                     }
                     swSet(GSWF_MAIL_OPENED_ONCE);
                 }
-                psndSFXOn(SFX_NAME_WORD(0x20036));
+                WIN_SFX(SFX_NAME_WORD(0x20036), RMS_MAIL_OPEN);
                 w->item.state = 201;
                 mail = mailGetPtr(w->item.mail[w->item.mailSel].id);
                 FontGetMessageWidthLine(msgSearch(mail->body), &w->item.mailLines);
@@ -1183,7 +1213,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 w->item.mailPage = w->item.mailSel / 5;
                 w->item.mailLine = 0;
                 if (old != w->item.mailSel) {
-                    psndSFXOn(SFX_NAME_WORD(0x20036));
+                    WIN_SFX(SFX_NAME_WORD(0x20036), RMS_MAIL_LIST);
                 }
             } else if (w->dirRep & DEMO_STICK_DOWN) {
                 old = w->item.mailSel;
@@ -1194,7 +1224,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 w->item.mailPage = w->item.mailSel / 5;
                 w->item.mailLine = 0;
                 if (old != w->item.mailSel) {
-                    psndSFXOn(SFX_NAME_WORD(0x20036));
+                    WIN_SFX(SFX_NAME_WORD(0x20036), RMS_MAIL_LIST);
                 }
             } else if (w->buttonRep & PAD_TRIGGER_L) {
                 old = w->item.mailPage;
@@ -1204,7 +1234,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 }
                 w->item.mailSel = w->item.mailPage * 5;
                 if (old != w->item.mailPage) {
-                    psndSFXOn(SFX_NAME_WORD(0x20036));
+                    WIN_SFX(SFX_NAME_WORD(0x20036), RMS_MAIL_LIST);
                 }
             } else if (w->buttonRep & PAD_TRIGGER_R) {
                 pages = (w->item.mailNum + 4) / 5;
@@ -1215,12 +1245,12 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 }
                 w->item.mailSel = w->item.mailPage * 5;
                 if (old != w->item.mailPage) {
-                    psndSFXOn(SFX_NAME_WORD(0x20036));
+                    WIN_SFX(SFX_NAME_WORD(0x20036), RMS_MAIL_LIST);
                 }
             } else if (w->buttonTrg & PAD_TRIGGER_Z) {
                 winSortEntry(w, 7, w->item.mailTgtX, w->item.mailTgtY - 60.0f);
                 w->savedState = w->item.state;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_SORT_IN);
                 w->item.state = 1000;
             } else if (w->buttonTrg & PAD_BUTTON_START) {
                 w->item.mailTgtX = 320.0f;
@@ -1252,6 +1282,13 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
             }
             break;
         case 202:
+#ifdef TARGET_PC
+            /* (the text moving: while the C-stick is held and there is more of it that way) */
+            portMenuSfxHold(RMS_MAIL_TEXT, w->item.mailLines > 8 && !(w->buttonTrg & (PAD_BUTTON_B | PAD_BUTTON_START)) &&
+                                               (((keyGetDir(0) & DEMO_SUBSTICK_UP) && w->item.mailLine > 0) ||
+                                                ((keyGetDir(0) & DEMO_SUBSTICK_DOWN) &&
+                                                 w->item.mailLine + (VERSION <= VERSION_DEMO_JP ? 8 : 6) < w->item.mailLines)));
+#endif
             if (w->item.mailLines > 8) {
                 if (keyGetDirRep(0) & DEMO_SUBSTICK_UP) {
                     if (w->item.mailLine > 0) {
@@ -1268,7 +1305,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 }
             }
             if (w->buttonTrg & PAD_BUTTON_B) {
-                psndSFXOn(SFX_NAME_WORD(0x20036));
+                WIN_SFX(SFX_NAME_WORD(0x20036), RMS_MAIL_CLOSE);
                 if (w->mailRes) {
                     fileFree(w->mailRes);
                 }
@@ -1286,7 +1323,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
             break;
         case 300:
             if (w->buttonTrg & PAD_BUTTON_B) {
-                psndSFXOn(SFX_NAME_WORD(0x20013));
+                WIN_SFX(SFX_NAME_WORD(0x20013), RMS_ITEM_BACK);
                 w->item.state = 10;
                 w->item.useItem = 0;
                 winMgrClose(w->useWin[0]);
@@ -1294,7 +1331,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
             } else if (w->buttonTrg & PAD_BUTTON_A) {
                 mp = marioGetPtr();
 #if VERSION <= VERSION_DEMO_JP
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_ITEM_USE);
                 if (mp->currMotionId != MARIO_MOTION_SHIP && mp->currMotionId != MARIO_MOTION_PLANE &&
                     ((w->item.useTarget < 2 && !marioBgmodeChk()) || (w->item.useTarget < 1 && marioBgmodeChk()))) {
                     winMgrClose(w->useWin[0]);
@@ -1303,7 +1340,7 @@ s32 PORT_HOOKABLE(winItemMain)(WindowWork* w) {
                 }
 #else
                 ok = 0;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_ITEM_USE);
                 if (mp->currMotionId == MARIO_MOTION_SHIP || mp->currMotionId == MARIO_MOTION_PLANE) {
                     ok = 1;
                 }
@@ -1625,9 +1662,9 @@ static void item_disp(WindowWork* w, f32 xo, f32 yo) {
         winIconSet(itemDataTable[id].icon_id, (Vec){(xo - 125.0f) + (cx = col * 204), y, 0.0f}, w->item.mode == 0 ? (Vec){0.8f, 0.8f, 0.8f} : (Vec){0.6666667f, 0.6666667f, 0.6666667f}, white3);
         winFontInit();
 #if VERSION >= VERSION_US
-        winFontSetWidth((Vec){(xo - 105.0f) + cx, scroll + (20.0f + yBase), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, ok ? grayc : black, 155.0f, msgSearch(itemDataTable[id].name));
+        winFontSetWidth((Vec){(xo - 105.0f) + cx, scroll + (20.0f + yBase), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, ok ? grayc : black, 155.0f, MSG_PLAIN(msgSearch(itemDataTable[id].name)));
 #else
-        winFontSetPitch(20.0f, (Vec){(xo - 105.0f) + cx, scroll + (20.0f + yBase), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, ok ? grayc : black, msgSearch(itemDataTable[id].name));
+        winFontSetPitch(20.0f, (Vec){(xo - 105.0f) + cx, scroll + (20.0f + yBase), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, ok ? grayc : black, MSG_PLAIN(msgSearch(itemDataTable[id].name)));
 #endif
     }
     GXSetScissor(0, 0, 0x260, 0x1E0);
@@ -1648,7 +1685,7 @@ static void item_disp(WindowWork* w, f32 xo, f32 yo) {
     w2 = 0.7f * (f32)(u32)FontGetMessageWidth(msgSearch("msg_menu_sort_narabikae"));
     winFontInit();
     w4 = xo + (220.0f - w2);
-    winFontSet((Vec){w4, 20.0f + ((yo - 92.0f) - 10.0f), 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, black, msgSearch("msg_menu_sort_narabikae"));
+    winFontSet((Vec){w4, 20.0f + ((yo - 92.0f) - 10.0f), 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, black, MSG_PLAIN(msgSearch("msg_menu_sort_narabikae")));
     winIconInit();
     winIconSet(ICON_217, (Vec){w4 - 30.0f, 20.0f + ((yo - 100.0f) - 10.0f), 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, white2);
     if (w->item.bookX < 320.0f && w->item.bookY > -240.0f) {
@@ -1690,7 +1727,7 @@ static void winItemTargetRowDisp(WinMgrEntry* entry, WindowWork* w, s32 i, s32 t
     const char* name = NULL;
     s32 icon = ICON_155, k;
     int hp = 0, maxHp = 0;
-    if (m <= 0 || (w->item.blink % 20 > 15 && t == w->item.useTarget)) {
+    if (m <= 0 || (WIN_ITEM_BLINK_OFF() && t == w->item.useTarget)) {
         return;
     }
     for (k = 0; k < 7; k++) {
@@ -1725,7 +1762,7 @@ static void winItemTargetRowDisp(WinMgrEntry* entry, WindowWork* w, s32 i, s32 t
     portSpmPixlIconForce(0);
     portSlFriendIconForce(0);
     winFontInit();
-    winFontSet((Vec){entry->x + 50, rowY, 0.0f}, (Vec){FontGetMessageWidth(name) < 160.0f ? 1.0f : 160.0f / FontGetMessageWidth(name), 1.0f, 1.0f}, black, name);
+    winFontSet((Vec){entry->x + 50, rowY, 0.0f}, (Vec){FontGetMessageWidth(name) < 160.0f ? 1.0f : 160.0f / FontGetMessageWidth(name), 1.0f, 1.0f}, black, MSG_PLAIN(name));
     winFontSet((Vec){entry->x + 220, rowY, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, WI_HP_NAME);
 #if VERSION >= VERSION_DEMO_EU
     winFontSetRWidth((Vec){entry->x + 245, rowY, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 30.0f, "%d", hp);
@@ -1811,7 +1848,7 @@ static void itemUseDisp(WinMgrEntry* entry) {
                 }
             }
             if (i == 0) {
-                if (w->item.blink % 20 > 15 && t == w->item.useTarget) {
+                if (WIN_ITEM_BLINK_OFF() && t == w->item.useTarget) {
                     continue;
                 }
                 if (gray) {
@@ -1826,7 +1863,7 @@ static void itemUseDisp(WinMgrEntry* entry) {
                 winTexSet(0xAF, (Vec){entry->x + 220 + 0.9f * FontGetMessageWidth(WI_HP_NAME) / 2, entry->y - 19 - off, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, (GXColor){0xCB, 0x8C, 0xA2, 0xFE});
                 winTexSet(0xAF, (Vec){entry->x + 220 + 0.9f * FontGetMessageWidth(WI_HP_NAME) / 2, entry->y - 19 - (off3 = (i + 1) * 22), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, (GXColor){0xCB, 0xBE, 0x89, 0xFE});
                 winFontInit();
-                winFontSet((Vec){entry->x + 50, entry->y - 8 - off, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, msgSearch("name_mario"));
+                winFontSet((Vec){entry->x + 50, entry->y - 8 - off, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, MSG_PLAIN(msgSearch("name_mario")));
                 winFontSet((Vec){entry->x + 220, entry->y - 8 - off, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, WI_HP_NAME);
 #if VERSION >= VERSION_DEMO_EU
                 winFontSetRWidth((Vec){entry->x + 245, entry->y - 8 - off, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 30.0f, "%d", pouchGetHP());
@@ -1841,7 +1878,7 @@ static void itemUseDisp(WinMgrEntry* entry) {
 #endif
 #if VERSION >= VERSION_JP
                 if (itemDataTable[w->item.useItem].fp_restored) {
-                    if (w->item.blink % 20 > 15) {
+                    if (WIN_ITEM_BLINK_OFF()) {
                         continue;
                     }
                     black = (GXColor){0, 0, 0, 255};
@@ -1866,7 +1903,7 @@ static void itemUseDisp(WinMgrEntry* entry) {
                 continue;
 #endif
                 name = list[i - 1]->partyId != 4 ? msgSearch(list[i - 1]->name) : pouchGetYoshiName();
-                if (w->item.blink % 20 > 15 && t == w->item.useTarget) {
+                if (WIN_ITEM_BLINK_OFF() && t == w->item.useTarget) {
                     continue;
                 }
                 winTexInit(*w->res->data);
@@ -1881,9 +1918,9 @@ static void itemUseDisp(WinMgrEntry* entry) {
                 winIconSet(list[i - 1]->nameMsgId, (Vec){entry->x + 30, yoff + (entry->y - 20 - i * 28), 0.0f}, (Vec){0.65f, 0.65f, 0.65f}, white3);
                 winFontInit();
 #if VERSION >= VERSION_JP
-                winFontSet((Vec){entry->x + 50, yoff + (entry->y - 8 - i * 28), 0.0f}, (Vec){FontGetMessageWidth(name) < 160.0f ? 1.0f : 160.0f / FontGetMessageWidth(name), 1.0f, 1.0f}, black, name);
+                winFontSet((Vec){entry->x + 50, yoff + (entry->y - 8 - i * 28), 0.0f}, (Vec){FontGetMessageWidth(name) < 160.0f ? 1.0f : 160.0f / FontGetMessageWidth(name), 1.0f, 1.0f}, black, MSG_PLAIN(name));
 #else
-                winFontSet((Vec){entry->x + 50, yoff + (entry->y - 8 - i * 28), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, name);
+                winFontSet((Vec){entry->x + 50, yoff + (entry->y - 8 - i * 28), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, MSG_PLAIN(name));
 #endif
                 winFontSet((Vec){entry->x + 220, yoff + (entry->y - 8 - i * 28), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, WI_HP_NAME);
 #if VERSION >= VERSION_DEMO_EU
@@ -1947,12 +1984,12 @@ static void itemUseDisp2(WinMgrEntry* entry) {
         if (w > entry->width - 20) {
             w = entry->width - 20;
         }
-        winFontSetWidth((Vec){(f32)entry->x + ((f32)entry->width - w) / 2.0f, 134.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, color, entry->width - 20, msg);
+        winFontSetWidth((Vec){(f32)entry->x + ((f32)entry->width - w) / 2.0f, 134.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, color, entry->width - 20, MSG_PLAIN(msg));
 #else
         const char* msg = msgSearch("msg_window_select_5");
         f32 w = (f32)FontGetMessageWidth(msg);
         winFontInit();
-        winFontSet((Vec){(f32)entry->x + ((f32)entry->width - w) / 2.0f, 134.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, color, msg);
+        winFontSet((Vec){(f32)entry->x + ((f32)entry->width - w) / 2.0f, 134.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, color, MSG_PLAIN(msg));
 #endif
     }
 }

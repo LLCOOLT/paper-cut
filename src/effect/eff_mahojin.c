@@ -9,6 +9,9 @@
 #include "memory.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
+#ifdef TARGET_PC
+#include "port/remake_fx.h"
+#endif
 
 static void effMahojinMain(EffectEntry* effect);
 static void effMahojinDisp(CameraId cameraId, EffectEntry* effect);
@@ -278,6 +281,20 @@ static void effMahojinMain(EffectEntry* effect) {
                 break;
         }
     }
+#ifdef TARGET_PC
+    /* drawn by the remake's particles: effMahojinDisp, which steps the animations, isn't called. They step here, for
+     * the states above and the finale's script, which waits until the circle has appeared (gor_01, wait_mahojin) */
+    if (gPortRemakeFxNoDisp) {
+        for (i = 0, p = effect->userdata; i < effect->count; i++, p++) {
+            if (p->poseId[0] != -1) {
+                animPoseMain(p->poseId[0]);
+            }
+            if (p->poseId[1] != -1) {
+                animPoseMain(p->poseId[1]);
+            }
+        }
+    }
+#endif
     dispEntry(CAMERA_3D, dispCalcZ(&position), 2, (DispCallback)effMahojinDisp, effect);
 }
 

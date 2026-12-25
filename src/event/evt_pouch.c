@@ -160,6 +160,12 @@ USER_FUNC(evt_pouch_check_item) {
 #ifdef TARGET_PC
     portApTroublePack(evtGetValue(event, args[0])); /* Archipelago's Troublesanity packs (port/include/port/ap_native.h) */
 #endif
+#ifdef TARGET_PC
+    if (portOpenItemEarly(evtGetValue(event, args[0]))) { /* an open-world file (port/include/port/open_world.h) */
+        evtSetValue(event, args[1], 0);
+        return EVT_RETURN_DONE;
+    }
+#endif
     evtSetValue(event, args[1], pouchCheckItem(evtGetValue(event, args[0])));
     return EVT_RETURN_DONE;
 }

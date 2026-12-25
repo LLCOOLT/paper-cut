@@ -19,10 +19,14 @@
 #include "port/brothers.h"
 #include "port/members.h"
 #include "port/open_world.h"
+#include "port/rando_pool.h"
+#include "port/rando_fullrun.h"
 #include "port/ap_native.h"
 #include "port/battlex.h"
+#include "port/gold_bump.h"
 #include "port/badge_builder.h"
 #include "port/levels.h" /* portLevelCoinsKept */
+#include "port/remake_icons.h" /* portStatusWinCoinFull */
 /* The port's own badges and dishes (port/include/port/battlex.h) go in the badge and item lists too */
 #define POUCH_IS_HELD(t) (((t) >= ITEM_MIN && (t) < ITEM_MAX) || portItemIsHeld(t))
 #define POUCH_IS_BADGE(t) (((t) >= BADGE_MIN && (t) < BADGE_MAX) || portItemIsBadge(t))
@@ -149,7 +153,7 @@ void PORT_HOOKABLE(pouchInit)(void) {
 #if VERSION >= VERSION_DEMO_EU
     strcpy(mpp->yoshiName, "Yoshi");
 #elif VERSION >= VERSION_US
-    strcpy(mpp->yoshiName, msgSearch("name_party3"));
+    MSG_COPY(mpp->yoshiName, msgSearch("name_party3"));
 #else
     strcpy(mpp->yoshiName, "チビヨッシー");
 #endif
@@ -286,7 +290,14 @@ BOOL PORT_HOOKABLE(pouchGetItem)(ItemType type) {
     s32 size;
     BOOL ok;
 #ifdef TARGET_PC
+    if (type == PORT_ITEM_GOLD_BUMP) { /* Whacka's golden one: the win's flag keeps it, not the pouch (gold_bump.h) */
+        return 1;
+    }
+    portFullrunGotItem(type); /* tests: what the full-seed playthrough's story segments give (rando_fullrun.h) */
     if (portOpenGetItem(type)) { /* an open-world file: a partner's item, the progressive boots (port/open_world.h) */
+        return 1;
+    }
+    if (portRandoPoolGetItem(type)) { /* the randomizer's more finds: a linked game's partner (port/rando_pool.h) */
         return 1;
     }
     if (portApGetItem(type)) { /* Archipelago without its mod: the apworld's own ids (port/include/port/ap_native.h) */
@@ -302,6 +313,11 @@ BOOL PORT_HOOKABLE(pouchGetItem)(ItemType type) {
         if (mpp->coins < POUCH_COIN_CAP) {
             mpp->coins++;
         }
+#ifdef TARGET_PC
+        else {
+            portStatusWinCoinFull(); /* (as pouchAddCoin's: a coin picked up with the pouch full) */
+        }
+#endif
         return 1;
     }
     if (type == ITEM_PIANTA_TOKEN) {
@@ -405,6 +421,21 @@ BOOL PORT_HOOKABLE(pouchGetItem)(ItemType type) {
     if (!ok) {
         return 0;
     }
+#ifdef TARGET_PC
+    if (type >= ITEM_BOOTS && type <= ITEM_ULTRA_HAMMER) {
+        /* PC port: the boots' and hammer's levels (the battle menu's jumps and hammers and their power read them)
+         * are the best ones held, not the last one given: a randomizer gives them in any order, and a Super Boots
+         * after the Ultra Boots left the level at 2 with the Ultra Boots held (or a give that didn't fit at the
+         * level of boots never held) */
+        const BOOL added = pouchAdd(itemLists[0], itemLists[1], size, type);
+        if (type <= ITEM_ULTRA_BOOTS) {
+            pouchGetJumpLv();
+        } else {
+            pouchGetHammerLv();
+        }
+        return added;
+    }
+#endif
     return pouchAdd(itemLists[0], itemLists[1], size, type);
 }
 
@@ -504,6 +535,14 @@ BOOL PORT_HOOKABLE(pouchRemoveItem)(ItemType type) {
     for (i = 0; i < maximum; i++) {
         if (type == table1[i]) {
             pouchShift(table1, table2, i, maximum);
+#ifdef TARGET_PC
+            /* PC port: boots or a hammer taken away: the level is the best ones still held (pouchGetItem's) */
+            if (type >= ITEM_BOOTS && type <= ITEM_ULTRA_BOOTS) {
+                pouchGetJumpLv();
+            } else if (type >= ITEM_HAMMER && type <= ITEM_ULTRA_HAMMER) {
+                pouchGetHammerLv();
+            }
+#endif
             return 1;
         }
     }
@@ -1140,6 +1179,9 @@ s32 PORT_HOOKABLE(pouchAddCoin)(s32 coins) {
     }
     if (portLevelCoinsKept(coins)) { /* gained in a custom level: the level's, never the file's (port/levels.h) */
         return mpp->coins;
+    }
+    if (coins > 0 && mpp->coins >= POUCH_COIN_CAP) {
+        portStatusWinCoinFull(); /* (the remake's bar shows its counter for it: port/remake_icons.h) */
     }
 #endif
     mpp->coins += coins;

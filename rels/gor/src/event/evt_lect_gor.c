@@ -1297,6 +1297,11 @@ static USER_FUNC(lect_party_ido_sum) {
     s32 frames = evtGetValue(event, args[1]);
     s32 elapsed;
 
+#ifdef TARGET_PC
+    if (party == NULL) {
+        return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+    }
+#endif
     if (isFirstCall) {
         wwstart = event->lifetime;
         evtSetFloat(event, LW(3), party->position.x);

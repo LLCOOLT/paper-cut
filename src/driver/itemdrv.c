@@ -1414,15 +1414,15 @@ static void winNameDisp(WinMgrEntry* win) {
 #endif
     if ((u32)gp->language == 0) {
         if (ITEMDRV_IS_BADGE(entry->itemId)) {
-            sprintf(buffer, msgSearch("msg_window_badge_get"), name);
+            MSG_SPRINTF(buffer, msgSearch("msg_window_badge_get"), name);
         } else {
-            sprintf(buffer, msgSearch("msg_window_item_get"), name);
+            MSG_SPRINTF(buffer, msgSearch("msg_window_item_get"), name);
         }
     } else {
         if (ITEMDRV_IS_BADGE(entry->itemId)) {
-            strcpy(buffer, msgSearch("msg_window_badge_get"));
+            MSG_COPY_N(buffer, 0x300, msgSearch("msg_window_badge_get"));
         } else {
-            strcpy(buffer, msgSearch("msg_window_item_get"));
+            MSG_COPY_N(buffer, 0x300, msgSearch("msg_window_item_get"));
         }
         evtMsgFmtStr(buffer, name);
     }
@@ -1469,9 +1469,9 @@ static void winNameDisp(WinMgrEntry* win) {
     }
 #endif
     if (ITEMDRV_IS_BADGE(entry->itemId)) {
-        sprintf(buffer, msgSearch("msg_window_badge_get"), name);
+        MSG_SPRINTF(buffer, msgSearch("msg_window_badge_get"), name);
     } else {
-        sprintf(buffer, msgSearch("msg_window_item_get"), name);
+        MSG_SPRINTF(buffer, msgSearch("msg_window_item_get"), name);
     }
     ITEM_NAME_COPIED(buffer, name);
     width = FontGetMessageWidth(buffer);
@@ -1513,9 +1513,9 @@ static void winNameDisp2(WinMgrEntry* win) {
 
     name = msgSearch(itemDataTable[entry->itemId].name);
     if ((u32)gp->language == 0) {
-        sprintf(buffer, msgSearch("msg_window_item_release"), name);
+        MSG_SPRINTF(buffer, msgSearch("msg_window_item_release"), name);
     } else {
-        strcpy(buffer, msgSearch("msg_window_item_release"));
+        MSG_COPY_N(buffer, 0x300, msgSearch("msg_window_item_release"));
         evtMsgFmtStr(buffer, name);
     }
     ITEM_NAME_COPIED(buffer, name);
@@ -1555,7 +1555,7 @@ static void winNameDisp2(WinMgrEntry* win) {
     char buffer[1024];
 
     name = msgSearch(itemDataTable[entry->itemId].name);
-    sprintf(buffer, msgSearch("msg_window_item_release"), name);
+    MSG_SPRINTF(buffer, msgSearch("msg_window_item_release"), name);
     ITEM_NAME_COPIED(buffer, name);
     width = FontGetMessageWidth(buffer);
     if (width + 20 > win->width) {
@@ -1655,6 +1655,86 @@ static void winFullDisp(WinMgrEntry* win) {
 }
 #endif
 
+#ifdef TARGET_PC
+#include "port/statesync.h"
+#include "driver/seqdrv.h"
+WinMgrWork* portWinMgrWork(void);
+
+/* a got item's window n up now (not closing) */
+static WinMgrEntry* gotWindow(ItemEntry* entry, int n) {
+    WinMgrWork* w = portWinMgrWork();
+    WinMgrEntry* win;
+    if (entry->winId[n] < 0 || entry->winId[n] >= w->numEntries) {
+        return NULL;
+    }
+    win = &w->entries[entry->winId[n]];
+    return (win->flags & WINMGR_ENTRY_IN_USE) && !(win->flags & WINMGR_ENTRY_AUTO_DELETE) &&
+                   win->description == &itemdrv_window_desc[n] && win->param == entry
+               ? win
+               : NULL;
+}
+
+/* Playing together online (port/statesync.h portStateSyncPage): the "You got" box in the host's game, on every
+ * guest's screen too: the player who plays Mario closes it, and it was on the host's alone */
+int portItemGotState(int v[5]) {
+    ItemWork* w = &work[0];
+    s32 i;
+    memset(v, 0, 5 * sizeof(int));
+    if (gp->inBattle || seqGetSeq() != SEQ_GAME || seqCheckSeq() || w->entries == NULL) {
+        return 0;
+    }
+    for (i = 0; i < w->count; i++) {
+        ItemEntry* entry = &w->entries[i];
+        if ((entry->flags & ITEM_FLAG_USED) && entry->mode == 2 && gotWindow(entry, 0) != NULL) {
+            v[0] = (int)entry->itemId | (gotWindow(entry, 1) != NULL ? 1 << 16 : 0) |
+                   (gotWindow(entry, 2) != NULL ? 1 << 17 : 0);
+            v[1] = (int)entry->position.x;
+            v[2] = (int)entry->position.y;
+            v[3] = (int)entry->position.z;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int portItemGotCopy(const int* v) {
+    static ItemEntry sGot;
+    static int sUp;
+    const int id = v != NULL ? v[0] & 0xFFFF : 0;
+    int n;
+    if (sUp && (id != sGot.itemId || portItemGetShowing())) {
+        sUp = 0;
+        for (n = 0; n < 3; n++) {
+            if (gotWindow(&sGot, n) != NULL) {
+                winMgrCloseAutoDelete(sGot.winId[n]);
+            }
+        }
+        if (iconNameToPtr("onl_got") != NULL) {
+            iconDelete("onl_got");
+        }
+    }
+    if (id <= ITEM_NULL || id >= BADGE_MAX || itemDataTable[id].name == NULL || portItemGetShowing()) {
+        return 0;
+    }
+    if (!sUp) {
+        sUp = 1;
+        memset(&sGot, 0, sizeof(sGot));
+        sGot.itemId = id;
+        for (n = 0; n < 3; n++) {
+            sGot.winId[n] = -1;
+            if (n == 0 || (v[0] & (1 << (15 + n)))) {
+                sGot.winId[n] = winMgrEntry(&itemdrv_window_desc[n]);
+                winMgrOpen(sGot.winId[n]);
+                winMgrSetParam(sGot.winId[n], &sGot);
+            }
+        }
+        iconEntry("onl_got", itemDataTable[id].icon_id);
+        iconSetPos("onl_got", (f32)v[1], (f32)v[2], (f32)v[3]);
+    }
+    return 1;
+}
+#endif
+
 #if VERSION <= VERSION_DEMO_JP
 /**
  * The demo's item-get sequence: no retail sub-states 2 (control off) and 8 (motion abort),
@@ -1728,6 +1808,9 @@ static void itemseq_GetItem(ItemEntry* entry) {
                 type = 7;
                 bgm = -1;
 #ifdef TARGET_PC
+            } else if (entry->itemId >= PORT_FIND_PARTNER_MIN && entry->itemId < PORT_FIND_PARTNER_END) {
+                type = 6; /* (a partner found as the randomizer's item: a key item's light and fanfare) */
+                bgm = 1;
             } else if (ITEMDRV_IS_BADGE(entry->itemId)) {
 #else
             } else if (entry->itemId < BADGE_MAX) {
@@ -2047,6 +2130,9 @@ static void itemseq_GetItem(ItemEntry* entry) {
                 type = 7;
                 bgm = -1;
 #ifdef TARGET_PC
+            } else if (entry->itemId >= PORT_FIND_PARTNER_MIN && entry->itemId < PORT_FIND_PARTNER_END) {
+                type = 6; /* (a partner found as the randomizer's item: a key item's light and fanfare) */
+                bgm = 1;
             } else if (ITEMDRV_IS_BADGE(entry->itemId)) {
 #else
             } else if (entry->itemId < BADGE_MAX) {

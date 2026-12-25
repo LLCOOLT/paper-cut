@@ -50,24 +50,42 @@ static BeroEntry bero_entry_data[] = {
     {0},
 };
 
+/*
+ * PC port: the pipe's way in (hit dokan_1, the floor inside its mouth) stays at the floor's height on the disc: here it
+ * is a joint of its own, where tik_10's dokan_3 hangs from its pipe's collision and rises with it. Nothing led into
+ * this room, so nobody met it: Mario fell through the risen pipe to the floor inside it and could never go down, and
+ * the room has no other way out. It rises with the pipe here too.
+ */
+#ifdef TARGET_PC
+#define TIK09_ENTRY_BIND CALL(evt_hit_bind_mapobj, STRING("dokan_1"), STRING("dokan_1_s"))
+#define TIK09_ENTRY_UPDATE CALL(evt_hit_bind_update, STRING("dokan_1"))
+#else
+#define TIK09_ENTRY_BIND
+#define TIK09_ENTRY_UPDATE
+#endif
+
 /**
  * Raises the pipe (dokan_1_s) in the room out of the floor:
  * after 1.5 seconds it slides up 30 units over 100 frames, moving its hit area with it.
  */
 EVT_BEGIN(evt_tik09_dokan)
     CALL(evt_hit_bind_mapobj, STRING("a_dokan_1"), STRING("dokan_1_s"))
+    TIK09_ENTRY_BIND
     CALL(evt_mapobj_trans, 0, STRING("dokan_1_s"), 0, 0, 0)
     CALL(evt_hit_bind_update, STRING("a_dokan_1"))
+    TIK09_ENTRY_UPDATE
     WAIT_MS(1500)
     CALL(evt_sub_intpl_init, 13, 0, 30, 100)
     LOOP(100)
         CALL(evt_sub_intpl_get_value)
         CALL(evt_mapobj_trans, 0, STRING("dokan_1_s"), 0, LW(0), 0)
         CALL(evt_hit_bind_update, STRING("a_dokan_1"))
+        TIK09_ENTRY_UPDATE
         WAIT_FRAMES(1)
     END_LOOP
     CALL(evt_mapobj_trans, 0, STRING("dokan_1_s"), 0, 30, 0)
     CALL(evt_hit_bind_update, STRING("a_dokan_1"))
+    TIK09_ENTRY_UPDATE
     RETURN
 EVT_END()
 
@@ -78,8 +96,10 @@ EVT_END()
  */
 EVT_BEGIN(tik_09_init_evt)
     CALL(evt_hit_bind_mapobj, STRING("a_dokan_1"), STRING("dokan_1_s"))
+    TIK09_ENTRY_BIND
     CALL(evt_mapobj_trans, 1, STRING("dokan_1_s"), 0, 30, 0)
     CALL(evt_hit_bind_update, STRING("a_dokan_1"))
+    TIK09_ENTRY_UPDATE
     CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STG0_TIK1"))
     CALL(evt_snd_envon, PSND_FADE_RESTART | PSND_FADE_IN, STRING("ENV_STG0_TIK1"))
     CALL(evt_snd_set_rev_mode, 2)

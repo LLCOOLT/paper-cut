@@ -1203,6 +1203,10 @@ static USER_FUNC(win_item_move_3d_position) {
     ItemEntry* item = itemNameToPtr(name);
     s32 elapsed;
 
+#ifdef TARGET_PC
+    if (item == NULL)
+        return EVT_RETURN_DONE; /* PC port: gone meanwhile (online: taken in the host's game) */
+#endif
     if (isFirstCall) {
         if (item == NULL) {
             return EVT_RETURN_DONE;

@@ -13,6 +13,7 @@
 #include "battle/battle_database_common.h"
 #ifdef TARGET_PC /* declarations the GameCube code calls implicitly */
 #include "manager/evtmgr_cmd.h"
+#include "port/open_world.h"
 #endif
 #include "manager/evtmgr_cmd.h"
 #include "battle/battle_sub.h"
@@ -40,7 +41,11 @@ static BattleWeapon weapon_iron_sinemon_attack;
 static PoseTableEntry pose_table[18];
 static BattleDataEntry data_table[3];
 static EvtWord init_event2[18];
+#ifdef TARGET_PC
+static EvtWord init_event_sub[50];
+#else
 static EvtWord init_event_sub[47];
+#endif
 static EvtWord dmg_avoid_counter_thorn_head_event[76];
 static EvtWord damage_event[102];
 #if VERSION <= VERSION_DEMO_JP
@@ -259,6 +264,10 @@ EVT_END()
  * enlarges the model to 1.5x, sets the clanking walk/run sounds and starts the idle event.
  */
 static EVT_BEGIN(init_event_sub)
+#ifdef TARGET_PC
+    // Paper Cut's open world without Yoshi: anything that reaches them hurts them (port/include/port/open_world.h)
+    CALL(portEvtOpenIronClefts, BTL_UNIT_SELF)
+#endif
     CALL(btlevtcmd_SetEventWait, BTL_UNIT_SELF, PTR(wait_event))
     CALL(btlevtcmd_SetEventPhase, BTL_UNIT_SELF, PTR(phase_event))
     CALL(btlevtcmd_SetEventAttack, BTL_UNIT_SELF, PTR(attack_event))

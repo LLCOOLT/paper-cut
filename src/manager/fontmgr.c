@@ -1477,6 +1477,13 @@ u16 JUTFont_CodeToGlyph(u32 code) {
     }
     fontGlyphFound = found && (blockGlyph == NULL || glyph <= blockGlyph->lastcode);
     /* a letter the font lacks shows as its replacement (or past the sheet): said once, so a crawl finds it */
+    /* 0x8151 (the full-width low line) is the JP release's own centring pad: its Mario page's controls help starts
+       seven low lines, then a star, Mario's controls, a star, and the disc's font has no letter for it, so the game draws the font's
+       blank replacement there, as the original does (msgdrv.c reads 0x8151 as a space for the voice, too): asked
+       for all the same, not a missing letter of Paper Cut's text */
+    if ((u16)code == 0x8151) {
+        return glyph;
+    }
     if (!fontNoGlyphQuiet && (!found || (blockGlyph != NULL && glyph > blockGlyph->lastcode))) {
         portFontNoGlyph(code, glyph);
     }

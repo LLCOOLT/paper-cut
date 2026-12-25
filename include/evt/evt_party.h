@@ -13,6 +13,11 @@ USER_FUNC(evt_party_set_dir);
 USER_FUNC(evt_party_set_dir_npc);
 USER_FUNC(evt_party_set_pos);
 USER_FUNC(evt_party_stop);
+#ifdef TARGET_PC
+USER_FUNC(evt_party_stop_scene); /* evt_party_stop, the resting partner back first (port/alone.h) */
+#else
+#define evt_party_stop_scene evt_party_stop
+#endif
 
 USER_FUNC(evt_party_flg_onoff);
 USER_FUNC(evt_party_trigflg_onoff);

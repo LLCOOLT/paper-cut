@@ -1,4 +1,5 @@
 #include "port_hook.h"
+#include "port/keep_str.h"
 // Sequence driver: switches between the top-level game states (logo, title, game, map change,
 // battle, game over, load, e3 demo) and runs the current one.
 #include "driver/seqdrv.h"
@@ -17,6 +18,8 @@
 #include "port/special_places.h"
 #include "port/screening.h"
 #include "port/music.h"
+#include "port/owed_mail.h"
+#include "port/story_line.h"
 #endif
 extern SequenceCallback seq_data[8][3];
 
@@ -80,6 +83,9 @@ void PORT_HOOKABLE(seqSetSeq)(SequenceType seq, const char* map, const char* ber
             portOpenGate(&map, &bero); /* the open world's chapter gates (port/include/port/open_world.h) */
             portInterludeMapChange(&map, &bero); /* Skip the interludes on a replay (port/include/port/qol.h) */
             portApNativeMapChange(&map, &bero);  /* Archipelago's palace skip (port/include/port/ap_native.h) */
+            portOwedMapChange(&map, &bero);      /* chapter 7's end owed on a way out (port/owed_mail.h) */
+            portStoryLineMapChange(&map, &bero, gPortMapChangeByGame); /* chapter 6's train (port/story_line.h) */
+            portOpenNamelessMapChange(map);      /* out of Twilight Town without his name (port/open_world.h) */
         }
         if (!gPortMapChangeByGame && now_seq == SEQ_GAME) {
             portMusicPortMapChange(); /* the port's own trip from the field: a room's laid-over music out (music.h) */
@@ -97,6 +103,12 @@ void PORT_HOOKABLE(seqSetSeq)(SequenceType seq, const char* map, const char* ber
     }
 #endif
     next_seq = seq;
+#ifdef TARGET_PC
+    /* (kept by pointer till the next sequence starts: a caller's buffer may be gone or written again by then,
+       port/keep_str.h) */
+    map = portKeepStr(map);
+    bero = portKeepStr(bero);
+#endif
     next_p0 = map;
     next_p1 = bero;
 }

@@ -166,6 +166,9 @@ static void effKemuTestDisp(CameraId cameraId, void* param) {
             alpha = 0xc8;
             break;
     }
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    const int lit = alpha >= 0xc8 && portDispPaperBegin(cameraId); /* (dispdrv.h: a remake room's light) */
+#endif
     w = 32.0f;
     neg = -w;
     work++;
@@ -218,6 +221,11 @@ static void effKemuTestDisp(CameraId cameraId, void* param) {
             }
         }
     }
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    if (lit) {
+        portDispPaperEnd();
+    }
+#endif
 }
 
 /** Advances each smoke piece (delay, gravity, spread, texture frame) per type and deletes the effect when all end. */

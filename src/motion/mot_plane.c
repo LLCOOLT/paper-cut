@@ -2,6 +2,7 @@
 #include "port_hook.h"
 #ifdef TARGET_PC
 #include "port/field_remake.h"
+#include "port/remake_roadcam.h" /* portRemakeRoadPlane */
 #endif
 #include "mario/mario_hit.h"
 #include "dolphin/types.h"
@@ -373,6 +374,12 @@ void PORT_HOOKABLE(mot_plane)(void) {
         mp->camShiftTargetY = __fabsf(planeData[38]);
         camFollowYOff();
     }
+#ifdef TARGET_PC
+    if (portRemakeRoadPlane()) {
+        mp->camShiftTargetX = 0.0f;
+        mp->camShiftTargetY = 0.0f;
+    }
+#endif
 #else
     if (mp->position.y < 100.0f) {
         mp->camShiftTargetY = __fabsf(planeData[38]);

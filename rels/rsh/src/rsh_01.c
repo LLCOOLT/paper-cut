@@ -1135,6 +1135,12 @@ EVT_BEGIN(rsh_01_init_evt_nidome)
                 CALL(evt_snd_envon, PSND_FADE_RESTART | PSND_FADE_IN, STRING("ENV_STG6_RSH1"))
             END_IF
             IF_STR_EQUAL(LW(0), STRING("rsh_01_b"))
+#ifdef TARGET_PC
+                IF_INT_EQUAL(GSWF(GSWF_TRAIN_AT_RIVERSIDE), 0)
+                    CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STG6_RSH3"))
+                    CALL(evt_snd_envon, PSND_FADE_RESTART | PSND_FADE_IN, STRING("ENV_STG6_RSH1"))
+                END_IF
+#endif
             END_IF
             IF_STR_EQUAL(LW(0), STRING("rsh_01_c"))
                 CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STG6_RSH2"))

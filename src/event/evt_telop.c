@@ -20,6 +20,7 @@
 #include "evt/evt_story.h"
 #ifdef TARGET_PC
 #include "port/place_names.h" /* portTelopShow (GitHub #84) */
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 #endif
 #ifdef TTYD_BACKEND_AURORA
 #include "port/remake_telop.h"
@@ -62,6 +63,7 @@ static void telop(CameraId cameraId, void* param);
  * drawn after them: a sound's caption had its words hidden by "Petal Meadows") */
 static f32 sPortTelopRect[4];
 static u32 sPortTelopFrame;
+static unsigned sPortTelopFrameN; /* portDrawnCount() then (port/toggles.h) */
 static int sPortTelopDrawn;
 
 /* A banner of Paper Cut's (port/include/port/place_names.h, GitHub #84: on every area entry): its text in the
@@ -107,11 +109,11 @@ void portTelopFrame(void) {
 }
 
 int portTelopUp(void) {
-    return sPortFrame >= 0 || (sPortTelopDrawn && gp != NULL && gp->retraceCount - sPortTelopFrame <= 2);
+    return sPortFrame >= 0 || (sPortTelopDrawn && gp != NULL && !portDrawnLapsed((unsigned)gp->retraceCount, sPortTelopFrame, sPortTelopFrameN, 2u));
 }
 
 int portTelopRect(float out[4]) {
-    if (!sPortTelopDrawn || gp == NULL || gp->retraceCount - sPortTelopFrame > 2) {
+    if (!sPortTelopDrawn || gp == NULL || portDrawnLapsed((unsigned)gp->retraceCount, sPortTelopFrame, sPortTelopFrameN, 2u)) {
         return 0;
     }
     out[0] = sPortTelopRect[0];
@@ -218,6 +220,7 @@ static void telop(CameraId cameraId, void* param) {
             sPortTelopRect[2] = rect[2];
             sPortTelopRect[3] = rect[3];
             sPortTelopFrame = gp->retraceCount;
+            sPortTelopFrameN = portDrawnCount();
             sPortTelopDrawn = 1;
             return;
         }
@@ -233,6 +236,7 @@ static void telop(CameraId cameraId, void* param) {
     sPortTelopRect[2] = -10.0f + texW;
     sPortTelopRect[3] = -105.0f;
     sPortTelopFrame = gp->retraceCount;
+    sPortTelopFrameN = portDrawnCount();
     sPortTelopDrawn = 1;
 #endif
 

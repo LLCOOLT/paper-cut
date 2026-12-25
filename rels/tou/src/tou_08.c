@@ -14,6 +14,9 @@
 #include "evt/evt_sub.h"
 #include "tou.h"
 #include "evt/evt_npc.h"
+#ifdef TARGET_PC
+#include "port/glitz_champ_pass.h" /* (after chapter 3: the restroom door opens for the champion) */
+#endif
 #ifdef TARGET_PC /* declarations the GameCube code calls implicitly */
 #include "manager/evtmgr_cmd.h"
 #endif
@@ -775,6 +778,14 @@ EVT_BEGIN(evt_toile_door)
         CALL(evt_mario_key_onoff, 1)
         RETURN
     END_IF
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): after chapter 3 the restroom is free to the champion
+    // (its stall's pipe leads to tou_04 and on to tou_09, as before chapter 3); otherwise "OCCUPIED!" as the game has it.
+    CALL(portEvtGlitzPass, LW(3))
+    IF_INT_EQUAL(LW(3), 1)
+        CALL(portEvtGlitzPassLog, STRING("the restroom door"))
+    ELSE
+#endif
     IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG3_34_RETURN_TO_ROGUEPORT)
         CALL(evt_mario_key_onoff, 0)
         CALL(evt_msg_print, 0, STRING("stg3_tou_t_00"), 0, 0)
@@ -787,6 +798,9 @@ EVT_BEGIN(evt_toile_door)
         CALL(evt_msg_print, 0, STRING("stg3_tou_t_00"), 0, 0)
         CALL(evt_mario_key_onoff, 1)
         RETURN
+    END_IF
+#endif
+#ifdef TARGET_PC
     END_IF
 #endif
     CALL(evt_cam_letter_box_disable, 1)
@@ -984,6 +998,10 @@ USER_FUNC(tou_08_belt_camid) {
 
 /** Script helper: hides the belt item's icon. */
 static USER_FUNC(icon_off) {
+#ifdef TARGET_PC
+    if (itemNameToPtr("belt") == NULL)
+        return EVT_RETURN_DONE; /* PC port: gone meanwhile (online: taken in the host's game) */
+#endif
     iconFlagOn(itemNameToPtr("belt")->name, 2);
     return EVT_RETURN_DONE;
 }

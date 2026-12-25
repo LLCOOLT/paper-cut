@@ -18,6 +18,9 @@
 #include "evt/evt_telop.h"
 #include "evt/evt_story.h"
 #include "driver/casedrv.h"
+#ifdef TARGET_PC
+#include "port/open_world.h"
+#endif
 
 static BeroEntry bero_entry_data[3];
 static NpcSetupInfo npcEnt[3];
@@ -282,6 +285,13 @@ EVT_BEGIN(aji_00_init_evt)
     CALL(evt_map_playanim, STRING("hosi_03"), 1, 0)
     SWITCH(GSW(GSW_STORY_PROGRESS))
         CASE_BETWEEN(STORY_STG7_25_THE_LAST_MAIL, STORY_STG8_END_AFTER_THE_BATTLE)
+#ifdef TARGET_PC
+        // Paper Cut's open world: the moon's places can still be needed after the fortress (port/include/port/open_world.h)
+        CALL(portEvtOpenMoonAgain, LW(0))
+        IF_INT_EQUAL(LW(0), 1)
+            RETURN
+        END_IF
+#endif
         SET_VALUE(LW(0), STRING("w_bero"))
         CALL_CHILD(bero_case_switch_off)
         CALL(evt_run_case_evt, CASE_COND_FRONT_A, 1, STRING("w_bero"), 0, PTR(evt_door_msg), 0)

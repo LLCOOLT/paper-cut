@@ -2,14 +2,17 @@
 // level-ups, badges and the informant (winMgrSelect*).
 #ifdef TARGET_PC
 #include "port/members.h"
+#include "port/tlog_ledger.h" /* Where it's sold: the shops' lists */
 #include "port/menu_tap.h"
 #include "port/gameplus.h"
 #include "port/rules.h" /* $TTYD_RULE_TRACE: the sell list's marks */
 #include "port/speech.h" /* Read text aloud's "Messages and menus": the row under the cursor and its help */
 #include "port/scene_skip.h"
+#include "port/statesync.h" /* playing together: a list a guest chooses from on their own screen */
 #include "port/legend_rank.h" /* Legend rank: Merlon's list for it, the Legend stars */
 #include "port/ap_native.h" /* (an Archipelago seed's Dazzle: portApDazzleNext) */
 #include "port/nostalgic.h"  /* (Nostalgic Tunes in Dazzle's list) */
+#include "port/star_finder.h" /* (Star Finder in Dazzle's list) */
 #include "port/rankup_preview.h" /* Rank-up preview: the next rank's move beside Merlon's list */
 #include "port/rank_blocks.h" /* a Super Block's pick: the Paper Mario 64 partners in Merlon's list */
 #include "port/spm.h"        /* a partner's row: her own picture (portSpmPixlIconForce) */
@@ -41,11 +44,19 @@
 #include "win/win_item.h"
 #include "statuswindow.h"
 #include "win/win_main.h"
+#include "wide_x.h" /* WIDE_SCISSOR: the lists' cuts on a widened frame */
 #include "evt/evt_story.h"
 #include <dolphin/pad.h>
 #include <demo/DEMOPad.h>
 #ifdef PORT_MODS
 #include "port/hooks/src_manager_winmgr.h"
+#endif
+/* the arrows that say there is more: blinking, or steady with Less flashing */
+#ifdef TARGET_PC
+#include "port/calm.h"
+#define WINMGR_BLINK_ON() (portCalm() || (gp->retraceCount & 31) < 20)
+#else
+#define WINMGR_BLINK_ON() ((gp->retraceCount & 31) < 20)
 #endif
 #ifdef TARGET_PC
 #include "port/battlex.h"
@@ -770,7 +781,7 @@ void PORT_HOOKABLE(winMgrHelpDraw)(WinMgrEntry* entry) {
     if (!(entry->flags & WINMGR_ENTRY_ANIMATING)) {
         GXSetScissor(0, 384, 608, 56);
         if (!strcmp(entry->msg, msgSearch("msg_lottery_number"))) {
-            sprintf(buf, entry->msg, lotteryGetPtr()->number);
+            MSG_SPRINTF(buf, entry->msg, lotteryGetPtr()->number);
             FontDrawStart();
             FontDrawMessage(-210, -144.0f + 28.0f * entry->scroll, buf);
         } else {
@@ -789,7 +800,7 @@ void PORT_HOOKABLE(winMgrHelpDraw)(WinMgrEntry* entry) {
         if (entry->lines > 2) {
             s32 scroll = entry->scroll;
             if (scroll == 0) {
-                if ((gp->retraceCount & 31) < 20) {
+                if (WINMGR_BLINK_ON()) {
                     PSMTXTrans(mtx, entry->x + entry->width - 12, entry->y - entry->height - 4, 0.0f);
                     PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
                     PSMTXConcat(mtx, scale, mtx);
@@ -801,13 +812,13 @@ void PORT_HOOKABLE(winMgrHelpDraw)(WinMgrEntry* entry) {
 #else
             else if (entry->scroll + 2 == entry->lines) {
 #endif
-                if ((gp->retraceCount & 31) < 20) {
+                if (WINMGR_BLINK_ON()) {
                     PSMTXTrans(mtx, entry->x + entry->width - 12, entry->y - entry->height + 44, 0.0f);
                     PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
                     PSMTXConcat(mtx, scale, mtx);
                     iconDispGx2(mtx, ICON_DISP_2D, ICON_1B5);
                 }
-            } else if ((gp->retraceCount & 31) < 20) {
+            } else if (WINMGR_BLINK_ON()) {
                 PSMTXTrans(mtx, entry->x + entry->width - 12, entry->y - entry->height + 44, 0.0f);
                 PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
                 PSMTXConcat(mtx, scale, mtx);
@@ -835,6 +846,10 @@ void PORT_HOOKABLE(winMgrHelpDraw)(WinMgrEntry* entry) {
  * newItem is shown first, above a divider (the item being picked up when the bag is full).
  * Free with winMgrSelectDelete.
  */
+#ifdef TARGET_PC
+static void portWinMgrSelectTrack(WinMgrSelect* sel, int open);
+static int sSelectCopying;
+#endif
 WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL cancelable) {
     s32 n;
     WinMgrDesc* desc;
@@ -854,6 +869,7 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
     sel = __memAlloc(HEAP_DEFAULT, sizeof(WinMgrSelect));
     memset(sel, 0, sizeof(WinMgrSelect));
 #ifdef TARGET_PC
+    portWinMgrSelectTrack(sel, 1); /* (its hand and scroll blended at high frame rates) */
     /* PC port: type is a window type or a list of items (-1 ended). On the
      * GameCube the list's address read as an s32 is negative (0x80...); here
      * it is a 64-bit pointer, which as an s32 was taken for a window type. */
@@ -1160,13 +1176,26 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
                 /* an Archipelago seed's Dazzle: his next reward alone, at the apworld's step of Star Pieces
                    (port/include/port/ap_native.h) */
                 int apItem, apPrice;
+                /* Star Finder (port/star_finder.h): his gift, free, one a file, first in the list (in a seed too,
+                   beside his next reward; its room counted in getBadgeStarmaniacTableMaxCount) */
+                if (portStarFinderOffered()) {
+                    sel->items[sel->numItems++].id = PORT_BADGE_STAR_FINDER;
+                }
                 if (portApDazzleNext(&apItem, &apPrice, NULL)) {
-                    sel->items[0].id = (s16)apItem;
+                    sel->items[sel->numItems].id = (s16)apItem;
                     if (apPrice > pouchGetStarPiece()) {
-                        sel->items[0].flags |= (WINMGR_ITEM_GRAY | WINMGR_ITEM_DISABLED);
+                        sel->items[sel->numItems].flags |= (WINMGR_ITEM_GRAY | WINMGR_ITEM_DISABLED);
                     }
-                    sel->numItems = 1;
+                    sel->numItems++;
+                    if (sel->items[0].id == PORT_BADGE_STAR_FINDER) {
+                        printf("[star finder] in Dazzle's list beside a seed's reward (item 0x%X, %d Star Pieces)\n",
+                               (unsigned)apItem, apPrice);
+                        fflush(stdout);
+                    }
                     break;
+                }
+                if (portApNativeOn() && portApNativePlaceOf(PORT_AP_PLACE_DAZZLE, 0) >= 0) {
+                    break; /* (a seed's Dazzle with every reward given: Star Finder alone, never his own table) */
                 }
                 /* Nostalgic Tunes (port/nostalgic.h): free, with another game's soundtrack on, one a file (its room
                    counted in getBadgeStarmaniacTableMaxCount) */
@@ -1270,6 +1299,9 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
     }
 #ifdef TARGET_PC
 port_listed:
+    /* Where it's sold (port/include/port/tlog_ledger.h): a shop's list as it opens */
+    if (!sSelectCopying) /* (a copy's rows come after: portWinMgrSelectCopy) */
+    portShopLedgerList((long long)type, sel->type, sel->items, sel->numItems, (int)sizeof(WinMgrSelectItem));
 #endif
     if (sel->numItems < 8) {
         winMgrSetSize(sel->descriptorId[0], desc->x, desc->y, desc->width, desc->height - (8 - sel->numItems) * 24);
@@ -1441,7 +1473,11 @@ s32 PORT_HOOKABLE(winMgrSelectOther)(WinMgrSelect* sel, EventEntry* evt) {
             case 15:
                 evt->lwData[1] = id;
                 evt->lwData[2] = (EvtWord)VERSION_PICK(itemDataTable[id].id, msgSearch(itemDataTable[id].name));
+#ifdef TARGET_PC
+                evt->lwData[3] = portRulesPitPrice(id, itemDataTable[id].buy_price, evtGetValue(NULL, GSW(GSW_JON_FLOOR))); // remake rules: its own prices
+#else
                 evt->lwData[3] = ((evtGetValue(NULL, GSW(GSW_JON_FLOOR)) + 11) * itemDataTable[id].buy_price) / 10;
+#endif
                 evt->lwData[4] = itemDataTable[id].bp_cost;
                 break;
             case 16:
@@ -1495,6 +1531,8 @@ void PORT_HOOKABLE(winMgrSelectDelete)(WinMgrSelect* sel) {
     if (sel->type >= 6 && sel->type <= 8) {
         portMemberCanonical(0);
     }
+    portStateSyncListGone(sel); /* (a guest's copy of it closes too) */
+    portWinMgrSelectTrack(sel, 0);
 #endif
     items3 = (sel2 = (sel3 = sel))->items;
     items2 = items3;
@@ -1517,6 +1555,17 @@ s32 PORT_HOOKABLE(winMgrSelectGetCursor)(WinMgrSelect* sel) {
  * B cancels if allowed, then closes the windows and sets WINMGR_SELECT_DONE.
  * Cursor and scroll ease toward their targets by 1/6 a frame.
  */
+#ifdef TARGET_PC
+/* a list a guest chooses from on their own screen (port/statesync.h, portStateSyncListFrame): no button here counts */
+static int sSelectKeys = 1;
+#define SELECT_DIR_REP() (sSelectKeys ? keyGetDirRep(0) : 0)
+#define SELECT_DIR_TRG() (sSelectKeys ? keyGetDirTrg(0) : 0)
+#define SELECT_BUTTON_TRG() (sSelectKeys ? keyGetButtonTrg(0) : 0)
+#else
+#define SELECT_DIR_REP() keyGetDirRep(0)
+#define SELECT_DIR_TRG() keyGetDirTrg(0)
+#define SELECT_BUTTON_TRG() keyGetButtonTrg(0)
+#endif
 static void select_main(WinMgrEntry* entry) {
     WinMgrSelect* sel = entry->param;
     s32 prev;
@@ -1541,15 +1590,27 @@ static void select_main(WinMgrEntry* entry) {
             if ((wp->entries[sel->descriptorId[0]].flags & WINMGR_ENTRY_ANIMATING)) {
                 break;
             }
+#ifdef TARGET_PC
+            {
+                /* playing together, a guest's to choose from: on their screen (port/statesync.h) */
+                const int how = portStateSyncListFrame(sel);
+                sSelectKeys = how == 1;
+                if (how == 2) {
+                    psndSFXOn((sel->flags & WINMGR_SELECT_CANCELED) ? (const char*)0x20013 : (const char*)0x20012);
+                    sel->state++;
+                    break;
+                }
+            }
+#endif
             prev = sel->cursor;
-            if (keyGetDirRep(0) & DEMO_STICK_DOWN) {
+            if (SELECT_DIR_REP() & DEMO_STICK_DOWN) {
                 sel->cursor++;
             }
-            if (keyGetDirRep(0) & DEMO_STICK_UP) {
+            if (SELECT_DIR_REP() & DEMO_STICK_UP) {
                 sel->cursor--;
             }
             if (sel->cursor >= sel->numItems) {
-                if (keyGetDirTrg(0) & DEMO_STICK_DOWN) {
+                if (SELECT_DIR_TRG() & DEMO_STICK_DOWN) {
                     sel->cursor = 0;
                     sel->scrollTop = 0;
                 } else {
@@ -1557,7 +1618,7 @@ static void select_main(WinMgrEntry* entry) {
                 }
             }
             if (sel->cursor < 0) {
-                if (keyGetDirTrg(0) & DEMO_STICK_UP) {
+                if (SELECT_DIR_TRG() & DEMO_STICK_UP) {
                     sel->cursor = sel->numItems - 1;
                     if ((i = sel->numItems - 8) > 0) {
                         sel->scrollTop = i;
@@ -1579,7 +1640,8 @@ static void select_main(WinMgrEntry* entry) {
             portMenuMark(1); /* a list up: B backs out on every controller (port/include/port/menu_buttons.h) */
             /* a tap on a row (touch screens): selects it, or on the selected
              * one confirms it (port/src/common/menu_tap_pc.c) */
-            {
+            portMenuConfirm = 0;
+            if (sSelectKeys) {
                 const s32 tapped = portMenuTapRow(sel, &wp->entries[sel->descriptorId[0]]);
                 sel->cursor = tapped >= 0 ? tapped : sel->cursor;
                 portMenuConfirm = tapped >= 0 && tapped == prev;
@@ -1595,9 +1657,9 @@ static void select_main(WinMgrEntry* entry) {
             }
 #endif
 #ifdef TARGET_PC
-            if ((keyGetButtonTrg(0) & PAD_BUTTON_A) || portMenuConfirm) {
+            if ((SELECT_BUTTON_TRG() & PAD_BUTTON_A) || portMenuConfirm) {
 #else
-            if (keyGetButtonTrg(0) & PAD_BUTTON_A) {
+            if (SELECT_BUTTON_TRG() & PAD_BUTTON_A) {
 #endif
                 if (sel->items[sel->cursor].flags & WINMGR_ITEM_DISABLED) {
                     psndSFXOn((const char*)0x20014);
@@ -1605,7 +1667,7 @@ static void select_main(WinMgrEntry* entry) {
                     psndSFXOn((const char*)0x20012);
                     sel->state++;
                 }
-            } else if (keyGetButtonTrg(0) & PAD_BUTTON_B) {
+            } else if (SELECT_BUTTON_TRG() & PAD_BUTTON_B) {
                 if (sel->flags & WINMGR_SELECT_CANCELABLE) {
                     psndSFXOn((const char*)0x20013);
                     sel->flags |= WINMGR_SELECT_CANCELED;
@@ -1702,7 +1764,7 @@ static void select_disp(WinMgrEntry* entry) {
     if (!(wp->entries[sel->descriptorId[0]].flags & WINMGR_ENTRY_ANIMATING)) {
         GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
         GXGetScissor(&left, &top, &wd, &ht);
-        GXSetScissor(entry->x + 304, 274 - entry->y, entry->width, entry->height - 50);
+        WIDE_SCISSOR(entry->x + 304, 274 - entry->y, entry->width, entry->height - 50);
         ofs = 0.0f;
         for (i = 0; i < sel->numItems; i++) {
             f32 py;
@@ -1759,13 +1821,13 @@ static void select_disp(WinMgrEntry* entry) {
             winFontSetWidth((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
 #ifdef TARGET_PC
                             *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), nameRoom,
-                            msgSearch(item->name)); /* Enhancements: room for the spares mark; the remake's coin */
+                            MSG_PLAIN(msgSearch(item->name))); /* Enhancements: room for the spares mark; the remake's coin */
 #else
                             *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), 185.0f, msgSearch(item->name));
 #endif
 #elif VERSION <= VERSION_DEMO_JP
             winFontSet((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
-                       black, msgSearch(item->name));
+                       black, MSG_PLAIN(msgSearch(item->name)));
 #else
 #ifdef TARGET_PC
             {
@@ -1774,11 +1836,11 @@ static void select_disp(WinMgrEntry* entry) {
                 const f32 jpRoom = spare ? (nameRoom < 140.0f ? nameRoom : 140.0f) : nameRoom < 185.0f ? nameRoom : 1.0e9f;
                 winFontSet((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f},
                            (Vec){nameW > jpRoom ? jpRoom / nameW : 1.0f, 1.0f, 1.0f},
-                           *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), msgSearch(item->name));
+                           *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), MSG_PLAIN(msgSearch(item->name)));
             }
 #else
                         winFontSet((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
-                                   *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), msgSearch(item->name));
+                                   *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), MSG_PLAIN(msgSearch(item->name)));
 #endif
 #endif
             show = FALSE;
@@ -1795,7 +1857,9 @@ static void select_disp(WinMgrEntry* entry) {
                 case 13:
                     price = item->star_piece_price;
 #ifdef TARGET_PC
-                    portApDazzleNext(NULL, &price, NULL); /* (an Archipelago seed's Dazzle: the step's price) */
+                    if (sel->items[i].id != PORT_BADGE_STAR_FINDER) { /* (Star Finder: free, in a seed too) */
+                        portApDazzleNext(NULL, &price, NULL); /* (an Archipelago seed's Dazzle: the step's price) */
+                    }
 #endif
                     show = TRUE;
                     break;
@@ -1804,7 +1868,11 @@ static void select_disp(WinMgrEntry* entry) {
                     show = TRUE;
                     break;
                 case 15:
+#ifdef TARGET_PC
+                    price = portRulesPitPrice((s32)(item - itemDataTable), item->buy_price, evtGetValue(NULL, GSW(GSW_JON_FLOOR))); // remake rules: its own prices
+#else
                     price = item->buy_price * (evtGetValue(NULL, GSW(GSW_JON_FLOOR)) + 11) / 10;
+#endif
                     show = TRUE;
                     break;
                 case 16:
@@ -1844,17 +1912,17 @@ static void select_disp(WinMgrEntry* entry) {
             }
             winFontInit();
             winFontSetWidth((Vec){entry->x + entry->width - 10 - tw, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
-                            *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), 30.0f, buf);
+                            *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), 30.0f, MSG_TEXT(buf));
 #elif VERSION <= VERSION_DEMO_JP
             tw = FontGetMessageWidth(buf);
             winFontInit();
             winFontSet((Vec){entry->x + entry->width - 10 - tw, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
-                       black, buf);
+                       black, MSG_TEXT(buf));
 #else
                         tw = FontGetMessageWidth(buf);
                         winFontInit();
                         winFontSet((Vec){entry->x + entry->width - 10 - tw, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
-                                   *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), buf);
+                                   *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), MSG_TEXT(buf));
 #endif
 #ifdef TARGET_PC
         remake_price:
@@ -1863,7 +1931,7 @@ static void select_disp(WinMgrEntry* entry) {
                 winFontInit();
                 winFontSet((Vec){entry->x + entry->width - 50 - FontGetMessageWidth(buf) * 0.8f,
                                  sel->scrollY + (ofs + (entry->y - 34 - i * 24)), 0.0f},
-                           (Vec){0.8f, 0.8f, 1.0f}, (GXColor){0x10, 0x90, 0x30, 0xFF}, buf);
+                           (Vec){0.8f, 0.8f, 1.0f}, (GXColor){0x10, 0x90, 0x30, 0xFF}, MSG_TEXT(buf));
             }
 #endif
         }
@@ -1936,11 +2004,11 @@ static void select_disp(WinMgrEntry* entry) {
         }
         w = (entry->width - tw) / 2.0f;
         winFontInit();
-        winFontSetEdgeWidth((Vec){entry->x + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 120.0f, msg);
+        winFontSetEdgeWidth((Vec){entry->x + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 120.0f, MSG_PLAIN(msg));
 #else
         w = (entry->width - FontGetMessageWidth(msg)) / 2;
         winFontInit();
-        winFontSetEdge((Vec){entry->x + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, msg);
+        winFontSetEdge((Vec){entry->x + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, MSG_PLAIN(msg));
 #endif
         switch (sel->type) {
             case 3:
@@ -1978,7 +2046,7 @@ static void select_disp(WinMgrEntry* entry) {
     remake_title:
 #endif
         iconDispGx(&(Vec){sel->cursorX, sel->cursorY, 1.0f}, (ICON_DISP_2D | ICON_DISP_FLIP_X), ICON_1F0, 1.0f);
-        if (sel->numItems > 8 && (gp->retraceCount & 31) < 20) {
+        if (sel->numItems > 8 && WINMGR_BLINK_ON()) {
             if (sel->scrollTop != 0) {
                 iconDispGx(&(Vec){entry->x + entry->width / 2.0f, entry->y - 36, 1.0f}, ICON_DISP_2D, ICON_1B5, 0.6f);
             }
@@ -2034,7 +2102,7 @@ static void select_disp_party(WinMgrEntry* entry) {
     if (!(wp->entries[sel->descriptorId[0]].flags & WINMGR_ENTRY_ANIMATING)) {
         GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
         GXGetScissor(&left, &top, &wd, &ht);
-        GXSetScissor(entry->x + 304, 274 - entry->y, entry->width, entry->height - 50);
+        WIDE_SCISSOR(entry->x + 304, 274 - entry->y, entry->width, entry->height - 50);
         ofs = 0.0f;
         for (i = 0; i < sel->numItems; i++) {
             f32 py;
@@ -2063,7 +2131,7 @@ static void select_disp_party(WinMgrEntry* entry) {
                 }
                 winFontSet((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f},
                            (Vec){nameW > 170 ? 170.0f / nameW : 1.0f, 1.0f, 1.0f},
-                           *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), name);
+                           *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), MSG_PLAIN(name));
                 if (sel->items[i].flags & WINMGR_ITEM_GRAY) {
                     winIconGrayInit();
                 } else {
@@ -2087,11 +2155,11 @@ static void select_disp_party(WinMgrEntry* entry) {
 #endif
 #if VERSION <= VERSION_DEMO_JP
             winFontSet((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
-                       *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), party_name_table_rtn(sel->items[i].id));
+                       *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), MSG_PLAIN(party_name_table_rtn(sel->items[i].id)));
 #else
             winFontSet((Vec){entry->x + 60, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f},
                        (Vec){FontGetMessageWidth(party_name_table_rtn(sel->items[i].id)) > 170 ? 170.0f / FontGetMessageWidth(party_name_table_rtn(sel->items[i].id)) : 1.0f, 1.0f, 1.0f},
-                       *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), party_name_table_rtn(sel->items[i].id));
+                       *((sel->items[i].flags & WINMGR_ITEM_GRAY) ? &gray : &black), MSG_PLAIN(party_name_table_rtn(sel->items[i].id)));
 #endif
             if (sel->items[i].flags & WINMGR_ITEM_GRAY) {
                 winIconGrayInit();
@@ -2140,11 +2208,11 @@ static void select_disp_party(WinMgrEntry* entry) {
         }
         w = (120 - tw) / 2.0f;
         winFontInit();
-        winFontSetEdgeWidth((Vec){entry->x + (entry->width * 3 / 5 - 120) * 2 / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 100.0f, msg);
+        winFontSetEdgeWidth((Vec){entry->x + (entry->width * 3 / 5 - 120) * 2 / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 100.0f, MSG_PLAIN(msg));
 #else
         w = (120 - FontGetMessageWidth(msg)) / 2;
         winFontInit();
-        winFontSetEdge((Vec){entry->x + (entry->width * 3 / 5 - 120) * 2 / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, msg);
+        winFontSetEdge((Vec){entry->x + (entry->width * 3 / 5 - 120) * 2 / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, MSG_PLAIN(msg));
 #endif
         msg = msgSearch("msg_window_title_8");
 #if VERSION >= VERSION_US
@@ -2154,14 +2222,14 @@ static void select_disp_party(WinMgrEntry* entry) {
         }
         w = (85 - tw) / 2.0f;
         winFontInit();
-        winFontSetEdgeWidth((Vec){entry->x + entry->width * 3 / 5 + (entry->width * 2 / 5 - 85) / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 65.0f, msg);
+        winFontSetEdgeWidth((Vec){entry->x + entry->width * 3 / 5 + (entry->width * 2 / 5 - 85) / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 65.0f, MSG_PLAIN(msg));
 #else
         w = (85 - FontGetMessageWidth(msg)) / 2;
         winFontInit();
-        winFontSetEdge((Vec){entry->x + entry->width * 3 / 5 + (entry->width * 2 / 5 - 85) / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, msg);
+        winFontSetEdge((Vec){entry->x + entry->width * 3 / 5 + (entry->width * 2 / 5 - 85) / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, MSG_PLAIN(msg));
 #endif
         iconDispGx(&(Vec){sel->cursorX, sel->cursorY, 1.0f}, (ICON_DISP_2D | ICON_DISP_FLIP_X), ICON_1F0, 1.0f);
-        if (sel->numItems > 8 && (gp->retraceCount & 31) < 20) {
+        if (sel->numItems > 8 && WINMGR_BLINK_ON()) {
             if (sel->scrollTop != 0) {
                 iconDispGx(&(Vec){entry->x + entry->width / 2.0f, entry->y - 36, 1.0f}, ICON_DISP_2D, ICON_1B5, 0.6f);
             }
@@ -2203,7 +2271,7 @@ static void select_disp_mario(WinMgrEntry* entry) {
     if (!(wp->entries[sel->descriptorId[0]].flags & WINMGR_ENTRY_ANIMATING)) {
         GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
         GXGetScissor(&left, &top, &wd, &ht);
-        GXSetScissor(entry->x + 304, 274 - entry->y, entry->width, entry->height - 50);
+        WIDE_SCISSOR(entry->x + 304, 274 - entry->y, entry->width, entry->height - 50);
         ofs = 0.0f;
         for (i = 0; i < sel->numItems; i++) {
             f32 py;
@@ -2239,7 +2307,7 @@ static void select_disp_mario(WinMgrEntry* entry) {
             if (sel->items[i].flags & WINMGR_ITEM_GRAY) {
                 col = &gray;
             }
-            winFontSet((Vec){entry->x + 160, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, *col, buf);
+            winFontSet((Vec){entry->x + 160, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, *col, MSG_TEXT(buf));
             if (sel->items[i].flags & WINMGR_ITEM_DISABLED) {
                 continue;
             }
@@ -2257,7 +2325,7 @@ static void select_disp_mario(WinMgrEntry* entry) {
             if (sel->items[i].flags & WINMGR_ITEM_GRAY) {
                 col = &gray;
             }
-            winFontSet((Vec){entry->x + 240, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, *col, buf);
+            winFontSet((Vec){entry->x + 240, sel->scrollY + (ofs + (entry->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, *col, MSG_TEXT(buf));
             winIconInit();
             winIconSet(ICON_163, (Vec){entry->x + 220, sel->scrollY + (ofs + (entry->y - 44 - i * 24)), 0.0f}, (Vec){-0.55f, 0.55f, 0.55f}, iconcol);
         }
@@ -2270,11 +2338,11 @@ static void select_disp_mario(WinMgrEntry* entry) {
         }
         w = (120 - tw) / 2.0f;
         winFontInit();
-        winFontSetEdgeWidth((Vec){entry->x + (entry->width * 3 / 5 - 120) * 2 / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, 100.0f, msg);
+        winFontSetEdgeWidth((Vec){entry->x + (entry->width * 3 / 5 - 120) * 2 / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, 100.0f, MSG_PLAIN(msg));
 #else
         w = (120 - FontGetMessageWidth(msg)) / 2;
         winFontInit();
-        winFontSetEdge((Vec){entry->x + (entry->width * 3 / 5 - 120) * 2 / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, msg);
+        winFontSetEdge((Vec){entry->x + (entry->width * 3 / 5 - 120) * 2 / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, MSG_PLAIN(msg));
 #endif
         msg = msgSearch("msg_window_title_10");
 #if VERSION >= VERSION_US
@@ -2284,14 +2352,14 @@ static void select_disp_mario(WinMgrEntry* entry) {
         }
         w = (85 - tw) / 2.0f;
         winFontInit();
-        winFontSetEdgeWidth((Vec){entry->x + entry->width * 3 / 5 + (entry->width * 2 / 5 - 85) / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, 65.0f, msg);
+        winFontSetEdgeWidth((Vec){entry->x + entry->width * 3 / 5 + (entry->width * 2 / 5 - 85) / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, 65.0f, MSG_PLAIN(msg));
 #else
         w = (85 - FontGetMessageWidth(msg)) / 2;
         winFontInit();
-        winFontSetEdge((Vec){entry->x + entry->width * 3 / 5 + (entry->width * 2 / 5 - 85) / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, msg);
+        winFontSetEdge((Vec){entry->x + entry->width * 3 / 5 + (entry->width * 2 / 5 - 85) / 3 + w, entry->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, MSG_PLAIN(msg));
 #endif
         iconDispGx(&(Vec){sel->cursorX, sel->cursorY, 1.0f}, (ICON_DISP_2D | ICON_DISP_FLIP_X), ICON_1F0, 1.0f);
-        if (sel->numItems > 8 && (gp->retraceCount & 31) < 20) {
+        if (sel->numItems > 8 && WINMGR_BLINK_ON()) {
             if (sel->scrollTop != 0) {
                 iconDispGx(&(Vec){entry->x + entry->width / 2.0f, entry->y - 36, 1.0f}, ICON_DISP_2D, ICON_1B5, 0.6f);
             }
@@ -2332,7 +2400,7 @@ static void select_disp_luigi(WinMgrEntry* entry) {
     if (!(wp->entries[sel->descriptorId[0]].flags & WINMGR_ENTRY_ANIMATING)) {
         GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
         GXGetScissor(&left, &top, &wd, &ht);
-        GXSetScissor(ent->x + 304, 274 - ent->y, ent->width, ent->height - 50);
+        WIDE_SCISSOR(ent->x + 304, 274 - ent->y, ent->width, ent->height - 50);
         info = jdt->info;
         for (i = 0; i < sel->numItems; i++, info++) {
             py = sel->scrollY + (zero + (ent->y - 44 - i * 24));
@@ -2348,9 +2416,9 @@ static void select_disp_luigi(WinMgrEntry* entry) {
                 col = &black;
             }
 #if VERSION >= VERSION_US
-            winFontSetWidth((Vec){ent->x + 25, sel->scrollY + (zero + (ent->y - 32 - i * 24)), 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, *col, 200.0f, info->initEndPos);
+            winFontSetWidth((Vec){ent->x + 25, sel->scrollY + (zero + (ent->y - 32 - i * 24)), 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, *col, 200.0f, MSG_PLAIN(info->initEndPos));
 #else
-            winFontSet((Vec){ent->x + 25, sel->scrollY + (zero + (ent->y - 32 - i * 24)), 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, *col, info->initEndPos);
+            winFontSet((Vec){ent->x + 25, sel->scrollY + (zero + (ent->y - 32 - i * 24)), 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, *col, MSG_PLAIN(info->initEndPos));
 #endif
             info->initEndPos[info->tagEndPos] = save;
             if (sel->type == 17 && !(sel->items[i].flags & WINMGR_ITEM_GRAY)) {
@@ -2360,7 +2428,7 @@ static void select_disp_luigi(WinMgrEntry* entry) {
                 if (sel->items[i].flags & WINMGR_ITEM_GRAY) {
                     col = &gray;
                 }
-                winFontSet((Vec){ent->x + 245, sel->scrollY + (zero + (ent->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, *col, buf);
+                winFontSet((Vec){ent->x + 245, sel->scrollY + (zero + (ent->y - 32 - i * 24)), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, *col, MSG_TEXT(buf));
             }
         }
         GXSetScissor(left, top, wd, ht);
@@ -2384,11 +2452,11 @@ static void select_disp_luigi(WinMgrEntry* entry) {
         }
         w = (ent->width - tw) / 2.0f;
         winFontInit();
-        winFontSetEdgeWidth((Vec){ent->x + w, ent->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 120.0f, msg);
+        winFontSetEdgeWidth((Vec){ent->x + w, ent->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 120.0f, MSG_PLAIN(msg));
 #else
         w = (ent->width - FontGetMessageWidth(msg)) / 2;
         winFontInit();
-        winFontSetEdge((Vec){ent->x + w, ent->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, msg);
+        winFontSetEdge((Vec){ent->x + w, ent->y + 14, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, MSG_PLAIN(msg));
 #endif
 #if VERSION >= VERSION_JP
         switch (sel->type) {
@@ -2402,7 +2470,7 @@ static void select_disp_luigi(WinMgrEntry* entry) {
         }
 #endif
         iconDispGx(&(Vec){sel->cursorX, sel->cursorY, 1.0f}, (ICON_DISP_2D | ICON_DISP_FLIP_X), ICON_1F0, 1.0f);
-        if (sel->numItems > 8 && (gp->retraceCount & 31) < 20) {
+        if (sel->numItems > 8 && WINMGR_BLINK_ON()) {
             if (sel->scrollTop != 0) {
                 iconDispGx(&(Vec){ent->x + ent->width / 2.0f, ent->y - 36, 1.0f}, ICON_DISP_2D, ICON_1B5, 0.6f);
             }
@@ -2756,5 +2824,51 @@ static inline const char* party_name_table_rtn(u16 id) {
 /* frame interpolation (port/src/aurora/interp_aurora.c): the windows' fades, zooms and turns */
 WinMgrWork* portWinMgrWork(void) {
     return wp;
+}
+
+/* the lists open (winMgrSelectEntry until winMgrSelectDelete): their hand and scroll, blended (interp_regions) */
+#define PORT_SELECTS 8
+static WinMgrSelect* sPortSelects[PORT_SELECTS];
+
+static void portWinMgrSelectTrack(WinMgrSelect* sel, int open) {
+    int i;
+    for (i = 0; i < PORT_SELECTS; i++) {
+        if (open ? sPortSelects[i] == NULL : sPortSelects[i] == sel) {
+            sPortSelects[i] = open ? sel : NULL;
+            return;
+        }
+    }
+}
+
+/* Playing together online: a list another game can show with its rows alone (statesync_party_pc.inc). Not the
+ * Super Block's pick (the informants' rows are the area's own tales, which that game reads too: portJohoyaCopy). */
+int portWinMgrSelectShareable(const WinMgrSelect* sel) {
+    return sel->type <= 18 && !(sel->type == 6 && portRankBlockPicking());
+}
+
+/* ...and that game's list there, open with those rows (the caller checked them), the hand on row cursor. The window is
+ * the type's own, its title and prices with it; freed with winMgrSelectDelete as any. */
+WinMgrSelect* portWinMgrSelectCopy(int type, int newItem, int cancelable, const WinMgrSelectItem* rows, int count, int cursor) {
+    static s32 sNone[] = {-1};
+    const WinMgrDesc* desc = select_desc_tbl[type < 0 ? 0 : type].descriptors;
+    WinMgrSelect* sel;
+    sSelectCopying = 1;
+    sel = winMgrSelectEntry(type < 0 ? (EvtWord)sNone : (EvtWord)type, newItem, cancelable);
+    sSelectCopying = 0;
+    __memFree(HEAP_DEFAULT, sel->items);
+    sel->items = __memAlloc(HEAP_DEFAULT, (count + 1) * sizeof(WinMgrSelectItem));
+    memset(sel->items, 0, (count + 1) * sizeof(WinMgrSelectItem));
+    memcpy(sel->items, rows, count * sizeof(WinMgrSelectItem));
+    sel->numItems = count;
+    sel->cursor = cursor;
+    sel->scrollTop = cursor > 7 ? cursor - 7 : 0;
+    sel->scrollY = 24.0f * sel->scrollTop;
+    winMgrSetSize(sel->descriptorId[0], desc->x, desc->y, desc->width, desc->height - (count < 8 ? 8 - count : 0) * 24);
+    return sel;
+}
+
+/* the i-th slot (its list, NULL when none): a list deleted since empties it */
+WinMgrSelect** portWinMgrSelectSlot(int i) {
+    return i >= 0 && i < PORT_SELECTS ? &sPortSelects[i] : NULL;
 }
 #endif

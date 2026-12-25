@@ -22,6 +22,10 @@
 #include "evt/evt_msg.h"
 #include "evt/evt_snd.h"
 #include "jin.h"
+#ifdef TARGET_PC
+#include "port/rules.h"
+#include "evt/evt_eff.h"
+#endif
 
 // Unit work slots (btlevtcmd_SetUnitWork / GetUnitWork)
 enum {
@@ -73,10 +77,18 @@ BattleUnitSetup entry_gullible_christine;
 BattleUnitSetup entry_gullible_nokotarou;
 BattleUnitSetup entry_gullible_clauda;
 BattleUnitSetup entry_gullible_yoshi;
+#ifdef TARGET_PC
+static EvtWord init_event_fmario[192];
+#else
 static EvtWord init_event_fmario[189];
+#endif
 extern EvtWord fmario_entry_event[];
 extern EvtWord dead_event_fmario_down[];
+#ifdef TARGET_PC
+static EvtWord dead_event_fmario[209];
+#else
 static EvtWord dead_event_fmario[198];
+#endif
 static EvtWord damage_event_fmario[22];
 extern EvtWord phase_event_fmario[];
 static EvtWord attack_event_fmario[60];
@@ -664,6 +676,9 @@ static EVT_BEGIN(init_event_fmario)
     CALL(btlevtcmd_SetUnitWork, BTL_UNIT_SELF, UW_FAKER_MARIO_HP_25, LW(1))
     CALL(btlevtcmd_SetUnitWork, BTL_UNIT_SELF, UW_FAKER_MARIO_HP_LINE, 0)
     SET_VALUE(GW(21), 0)
+#ifdef TARGET_PC
+    SET_VALUE(GW(22), 0) // he has got up again (rules_doopliss, port/rules.h)
+#endif
     CALL(btlevtcmd_SetWalkSound, BTL_UNIT_SELF, STRING("SFX_BOSS_NM_MOVE1L"), STRING("SFX_BOSS_NM_MOVE1R"), 0, 20, 20)
     CALL(btlevtcmd_SetRunSound, BTL_UNIT_SELF, STRING("SFX_BOSS_NM_MOVE1L"), STRING("SFX_BOSS_NM_MOVE1R"), 0, 10, 10)
     CALL(btlevtcmd_SetJumpSound, BTL_UNIT_SELF, STRING("SFX_BOSS_NM_JUMP1"), STRING("SFX_BOSS_NM_LANDING1"))
@@ -706,6 +721,42 @@ EVT_BEGIN(dead_event_fmario_down)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/** The fake Mario falls and gets up again with 10 HP: the game's own Life Shroom scene, no item used. */
+static EVT_BEGIN(fmario_gets_up)
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("EM_S_1"))
+    WAIT_MS(300)
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("EM_K_1"))
+    WAIT_FRAMES(152)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_BOSS_NM_DOWN2"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_VOICE_NM_LAND_DAMAGE2"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("EM_D_2"))
+    WAIT_MS(1500)
+    CALL(btlevtcmd_ClearAllStatus, BTL_UNIT_SELF)
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    ADD(LW(1), 40)
+    CALL(btlevtcmd_DispItemIcon, LW(0), LW(1), LW(2), ITEM_LIFE_SHROOM, 90)
+    WAIT_FRAMES(90)
+    CALL(btlevtcmd_OnOffStatus, BTL_UNIT_SELF, STATUS_INSTANT_KILL, 0, 0, 0)
+    CALL(btlevtcmd_SetHp, BTL_UNIT_SELF, 0)
+    CALL(btlevtcmd_RecoverHp, BTL_UNIT_SELF, 1, 10)
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    ADD(LW(1), 30)
+    CALL(evt_eff, 0, STRING("recovery"), 0, LW(0), LW(1), LW(2), 10, 0, 0, 0, 0, 0, 0, 0)
+    WAIT_MS(2000)
+    CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_RUN)
+    CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 0, FLOAT(0.0f), FLOAT(0.69921875f))
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 20, -1)
+    SET_VALUE(GW(22), 1)
+    SET_VALUE(GW(19), 2)
+    WAIT_FRAMES(5)
+    SET_VALUE(GW(19), 0)
+    CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
+    RETURN
+EVT_END()
+#endif
+
 /**
  * Death event of the fake Mario in the second battle:
  * he returns to his home position, the first time Vivian is released from the party (vivian_comeback)
@@ -734,6 +785,15 @@ static EVT_BEGIN(dead_event_fmario)
     END_IF
     WAIT_FRAMES(1)
     CALL(btlevtcmd_WaitAttackEnd)
+#ifdef TARGET_PC
+    // Beaten before Vivian has joined Mario: he gets up again, as with a Life Shroom, and she comes at the next
+    // turn (rules_doopliss, port/rules.h). A double beaten with him waits for GW(19) to be 2.
+    CALL(portEvtRuleDooplissUp, GW(21), LW(0))
+    IF_INT_NOT_EQUAL(LW(0), 0)
+        CALL_CHILD(fmario_gets_up)
+        RETURN
+    END_IF
+#endif
     IF_INT_EQUAL(GW(21), 0)
         SET_VALUE(GW(21), 1)
         CALL(vivian_comeback)
@@ -812,6 +872,15 @@ EVT_BEGIN(phase_event_fmario)
     CALL(btlevtcmd_CheckPhase, LW(0), BATTLE_PHASE_BEFORE_PLAYER)
     IF_INT_NOT_EQUAL(LW(0), 0)
         CALL(btlevtcmd_get_turn, LW(0))
+#ifdef TARGET_PC
+        IF_INT_NOT_EQUAL(GW(22), 0) // (he got up again: she comes at once, whatever the turn, and once)
+            IF_INT_EQUAL(GW(21), 0)
+                SET_VALUE(LW(0), 3)
+            ELSE
+                SET_VALUE(LW(0), 0)
+            END_IF
+        END_IF
+#endif
         IF_INT_EQUAL(LW(0), 3)
             CALL(btlevtcmd_StatusWindowOnOff, 0)
             // Vivian says she is sorry to her sister but Mario has been the only one kind to her.

@@ -6,6 +6,17 @@
 #include "driver/windowdrv.h"
 #include "memory.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/msg_format.h"
+#else
+#define MSG_SPRINTF sprintf
+#define MSG_SPRINTF_N(buf, size, ...) sprintf(buf, __VA_ARGS__)
+#define MSG_PLAIN(msg) msg
+#define MSG_TEXT(msg) msg
+#define MSG_COPY(buf, msg) strcpy(buf, msg)
+#define MSG_COPY_N(buf, size, msg) strcpy(buf, msg)
+#define MSG_ADD(buf, size, msg) strcat(buf, msg)
+#endif
 
 // MsgChar.value of a letter entry: the text effects of the tags around it
 enum MsgCharFlags {
@@ -110,6 +121,8 @@ typedef struct MsgWinData {
                    // place with the next page's first letter, the closing fade with the text in it)
     s32 portShout; // PC port, <shout>: a speaker's short shout: a small bubble at the speaker, sized to its text,
                    // printed at once (msgdrv.c portShout*)
+    s32 portAnswered; // PC port: a choice under this window was just picked (evt_msg_select): Paper Cut's next line in
+                      // it turns the page first, as the game's own texts do (portMsgAddLead)
     s16 portTextW; // PC port: the widest line's width, the text's units (a shout's bubble is sized from it)
 #endif
 } MsgWinData;
@@ -178,6 +191,12 @@ void msgWindow_ForceClose(const char* name);
 /* PC port, playing together (port/src/common/statesync_battle_pc.c, a scene's text boxes): the reader's game says
    where its text box (or choice) is; a copy shown in another game follows it, never read on by keys of its own */
 void portMsgFollowOn(s32 id);
+/* a choice under window id was picked (evt_msg_select) */
+void portMsgAnswered(s32 id);
+/* the text to add to window id for msg (evt_msg_print_add): msg, or with what it lacks before it, put there (a line
+ * break, a page turn: port/large_text.h portMsgAddLead); ours: a line Paper Cut's code adds (a pc_ tag or a literal
+ * text), not the game's or a replacement of it */
+const char* portMsgAddText(s32 id, const char* msg, int ours);
 int portMsgProgress(s32 id, s32* entry, s32* page, s32* state, s32* sel);
 void portMsgFollow(s32 id, s32 entry, s32 page, s32 state, s32 sel);
 #endif

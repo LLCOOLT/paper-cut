@@ -15,6 +15,7 @@
 #include "libc_decls.h"
 #include "version.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include <dolphin/pad.h>
 #include <demo/DEMOPad.h>
 #include <dolphin/gx.h>
@@ -187,6 +188,7 @@ void PORT_HOOKABLE(nameEntOn)(s32 type) {
     wp->type = type;
     wp->loadState = 1;
     wp->state = 0;
+    WIN_SFX_ONLY(RMS_NAME_OPEN);
 #if VERSION >= VERSION_US
     if ((u32)gp->language == 0) {
         wp->charTable = hiragana_tbl;
@@ -257,6 +259,74 @@ void PORT_HOOKABLE(nameEntOff)(void) {
 /* PC port, Skip any scene (port/include/port/scene_skip.h): the name entry is on the screen (loading or open) */
 int portNameEntryOpen(void) {
     return wp->loadState == 1 || wp->loadState == 2;
+}
+#endif
+
+#ifdef TARGET_PC
+#include "port/statesync.h"
+/* Playing together online (port/statesync.h portStateSyncPage): the letters as they stand, for a guest's screen */
+int portNameEntryState(int v[5]) {
+    const int kata = wp->charTable == katakana_tbl;
+#if VERSION >= VERSION_US
+    const int kana = (u32)gp->language == 0;
+#else
+    const int kana = 1;
+#endif
+    if (!portNameEntryOpen()) {
+        return 0;
+    }
+    v[0] = (wp->type & 7) | (wp->state == 100 ? 1 : 0) << 3 | (wp->cursorX & 15) << 4 | (wp->cursorY & 15) << 8 |
+           (wp->nameLen & 15) << 12 | (wp->confirmSel & 1) << 16 | kata << 17 | kana << 18;
+    memcpy(&v[1], wp->name, 16);
+    return 1;
+}
+
+static int sNameCopy; /* this game's letters are a copy of the host's: no button of its own counts */
+
+int portNameEntryCopy(const int* v) {
+#if VERSION >= VERSION_US
+    const int kana = (u32)gp->language == 0;
+#else
+    const int kana = 1;
+#endif
+    int x, y, i;
+    if (v == NULL || (v[0] & 7) > 4 || (v[0] >> 18 & 1) != kana) {
+        if (sNameCopy) {
+            sNameCopy = 0;
+            nameEntOff();
+        }
+        return 0;
+    }
+    if (!sNameCopy) {
+        if (wp->loadState != 0 || !nameEntPrepare()) {
+            return 0;
+        }
+        nameEntOn(v[0] & 7);
+        sNameCopy = 1;
+    }
+    x = v[0] >> 4 & 15;
+    y = v[0] >> 8 & 15;
+    if (x < NAMEENT_COLS && y < 9 && (x != wp->cursorX || y != wp->cursorY)) {
+        wp->cursorX = x;
+        wp->cursorY = y;
+        psndSFXOn((const char*)5);
+    }
+    if (kana) {
+        wp->charTable = (v[0] >> 17 & 1) ? katakana_tbl : hiragana_tbl;
+    }
+    wp->nameLen = (v[0] >> 12 & 15) > 8 ? 8 : v[0] >> 12 & 15;
+    wp->confirmSel = v[0] >> 16 & 1;
+    wp->state = (v[0] >> 3 & 1) ? 100 : 0;
+    memcpy(wp->name, &v[1], 16);
+    if (!kana) {
+        wp->name[8] = 0;
+    }
+    for (i = 0; i < 8 && !kana; i++) { /* (letters of the grid's own alone) */
+        if ((u8)wp->name[i] < 0x20) {
+            wp->name[i] = ' ';
+        }
+    }
+    return 1;
 }
 #endif
 
@@ -377,16 +447,16 @@ static s32 nameMain(void) {
                         switch (wp->cursorY) {
                             case 4:
                                 wp->charTable = hiragana_tbl;
-                                psndSFXOn((const char*)0x2000C);
+                                WIN_SFX((const char*)0x2000C, RMS_NAME_PAGE);
                                 break;
                             case 5:
                                 wp->charTable = katakana_tbl;
-                                psndSFXOn((const char*)0x2000C);
+                                WIN_SFX((const char*)0x2000C, RMS_NAME_PAGE);
                                 break;
                             case 6:
                                 if (wp->nameLen > 0) {
                                     wp->nameLen--;
-                                    psndSFXOn((const char*)0x2000B);
+                                    WIN_SFX((const char*)0x2000B, RMS_NAME_DELETE);
                                 }
                                 break;
                             case 7:
@@ -402,12 +472,12 @@ static s32 nameMain(void) {
                             wp->cursorX = 10;
                             wp->cursorY = 7;
                         }
-                        psndSFXOn((const char*)0xA);
+                        WIN_SFX((const char*)0xA, RMS_NAME_TYPE);
                     } else if (wp->nameLen == 8) {
                         ((u16*)wp->name)[wp->nameLen - 1] = *(const u16*)wp->charTable[wp->cursorY * NAMEENT_COLS + off];
                         wp->cursorX = 10;
                         wp->cursorY = 7;
-                        psndSFXOn((const char*)0xA);
+                        WIN_SFX((const char*)0xA, RMS_NAME_TYPE);
                     }
                 } else if (keyGetButtonTrg(0) & PAD_BUTTON_START) {
                     wp->cursorX = 10;
@@ -419,11 +489,14 @@ static s32 nameMain(void) {
                     if (wp->nameLen > 0) {
                         wp->nameLen--;
                         ((u16*)wp->name)[wp->nameLen] = *(u16*)"\x81\x40";
-                        psndSFXOn((const char*)0xB);
+                        WIN_SFX((const char*)0xB, RMS_NAME_BACK);
                     } else if (wp->nameLen == 0 && wp->type == 0) {
                         psndSFXOn((const char*)0x13);
+                        WIN_SFX_ONLY(RMS_NAME_CLOSE);
                         wp->state = 0x65;
                         wp->flags |= NAMEENT_FLAG_CANCELLED;
+                    } else {
+                        WIN_SFX_ONLY(RMS_NAME_BACK_NONE); /* (a name that must be given: nothing to rub out) */
                     }
                 } else if (keyGetDirRep(0) & DEMO_STICK_LEFT) {
                     wp->cursorX--;
@@ -437,7 +510,7 @@ static s32 nameMain(void) {
                     } else if (wp->cursorX < 0) {
                         wp->cursorX = 13;
                     }
-                    psndSFXOn((const char*)5);
+                    WIN_SFX((const char*)5, RMS_NAME_MOVE);
                 } else if (keyGetDirRep(0) & DEMO_STICK_RIGHT) {
                     wp->cursorX++;
                     if (wp->cursorY > 3) {
@@ -450,13 +523,13 @@ static s32 nameMain(void) {
                     } else if (wp->cursorX >= NAMEENT_COLS) {
                         wp->cursorX = 0;
                     }
-                    psndSFXOn((const char*)5);
+                    WIN_SFX((const char*)5, RMS_NAME_MOVE);
                 } else if (keyGetDirRep(0) & DEMO_STICK_UP) {
                     wp->cursorY--;
                     if (wp->cursorY < 0) {
                         wp->cursorY = wp->cursorX > 9 ? 7 : 8;
                     }
-                    psndSFXOn((const char*)5);
+                    WIN_SFX((const char*)5, RMS_NAME_MOVE);
                 } else if (keyGetDirRep(0) & DEMO_STICK_DOWN) {
                     wp->cursorY++;
                     if (wp->cursorX > 9) {
@@ -469,7 +542,7 @@ static s32 nameMain(void) {
                     } else if (wp->cursorY >= 9) {
                         wp->cursorY = 0;
                     }
-                    psndSFXOn((const char*)5);
+                    WIN_SFX((const char*)5, RMS_NAME_MOVE);
                 }
             }
             idx = wp->cursorX;
@@ -493,7 +566,8 @@ static s32 nameMain(void) {
             if (keyGetButtonTrg(0) & PAD_BUTTON_A) {
                 if (wp->confirmSel == 0) {
                     wp->state++;
-                    psndSFXOn((const char*)0x12);
+                    WIN_SFX((const char*)0x12, RMS_NAME_END);
+                    WIN_SFX_ONLY(RMS_NAME_CLOSE);
                 } else {
                     wp->state = 0;
                     psndSFXOn((const char*)0x13);
@@ -615,7 +689,7 @@ static u32 nameEntPointerRemake(void) {
     if (cx != wp->cursorX || cy != wp->cursorY) {
         wp->cursorX = cx;
         wp->cursorY = cy;
-        psndSFXOn((const char*)5);
+        WIN_SFX((const char*)5, RMS_NAME_MOVE);
         return 0; /* (a tap on another: there first, as the lists) */
     }
     if (kind == 1 && getenv("TTYD_INPUT") != NULL) { /* scripted runs (tests) */
@@ -685,7 +759,7 @@ static u32 nameEntPointer(void) {
     if (cx != wp->cursorX || cy != wp->cursorY) {
         wp->cursorX = cx;
         wp->cursorY = cy;
-        psndSFXOn((const char*)5);
+        WIN_SFX((const char*)5, RMS_NAME_MOVE);
         return 0; /* (a tap on another: there first, as the lists) */
     }
     if (kind == 1 && getenv("TTYD_INPUT") != NULL) { /* scripted runs (tests) */
@@ -786,6 +860,7 @@ static s32 nameMain(void) {
 #ifdef TARGET_PC
     if (wp->flags & NAMEENT_FLAG_INPUT_ON) {
         portMenuMark(1); /* B deletes, and backs out, on every controller (port/include/port/menu_buttons.h) */
+        portMenuTextEntry(PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_START); /* (menu_tap.h) */
     }
 #endif
 #ifdef TARGET_PC
@@ -825,16 +900,16 @@ static s32 nameMain(void) {
                         switch (wp->cursorY) {
                             case 4:
                                 wp->charTable = hiragana_tbl;
-                                psndSFXOn((const char*)0x2000C);
+                                WIN_SFX((const char*)0x2000C, RMS_NAME_PAGE);
                                 break;
                             case 5:
                                 wp->charTable = katakana_tbl;
-                                psndSFXOn((const char*)0x2000C);
+                                WIN_SFX((const char*)0x2000C, RMS_NAME_PAGE);
                                 break;
                             case 6:
                                 if (wp->nameLen > 0) {
                                     wp->nameLen--;
-                                    psndSFXOn((const char*)0x2000B);
+                                    WIN_SFX((const char*)0x2000B, RMS_NAME_DELETE);
                                 }
                                 break;
                             case 7: {
@@ -854,7 +929,7 @@ static s32 nameMain(void) {
                                         wp->state = 100;
                                         psndSFXOn((const char*)0x20012);
                                         if (wp->type == 1 && k >= n) {
-                                            strcpy(wp->name, msgSearch("name_party3"));
+                                            MSG_COPY(wp->name, msgSearch("name_party3"));
                                             wp->nameLen = strlen(wp->name) / 2;
 #if VERSION >= VERSION_DEMO_EU
                                             if (wp->nameLen >= 8) {
@@ -863,7 +938,7 @@ static s32 nameMain(void) {
 #endif
                                         }
                                     } else {
-                                        psndSFXOn((const char*)0x20014);
+                                        WIN_SFX((const char*)0x20014, RMS_NO);
                                     }
                                 } else {
                                     s32 m;
@@ -879,7 +954,7 @@ static s32 nameMain(void) {
                                         wp->state = 100;
                                         psndSFXOn((const char*)0x20012);
                                         if (wp->type == 1 && m >= n) {
-                                            strcpy(wp->name, msgSearch("name_party3"));
+                                            MSG_COPY(wp->name, msgSearch("name_party3"));
                                             wp->nameLen = strlen(wp->name);
 #if VERSION >= VERSION_DEMO_EU
                                             if (wp->nameLen >= 8) {
@@ -888,7 +963,7 @@ static s32 nameMain(void) {
 #endif
                                         }
                                     } else {
-                                        psndSFXOn((const char*)0x20014);
+                                        WIN_SFX((const char*)0x20014, RMS_NO);
                                     }
                                 }
 #else
@@ -903,11 +978,11 @@ static s32 nameMain(void) {
                                     wp->state = 100;
                                     psndSFXOn((const char*)0x20012);
                                     if (wp->type == 1 && k >= n) {
-                                        strcpy(wp->name, msgSearch("name_party3"));
+                                        MSG_COPY(wp->name, msgSearch("name_party3"));
                                         wp->nameLen = strlen(wp->name) / 2;
                                     }
                                 } else {
-                                    psndSFXOn((const char*)0x20014);
+                                    WIN_SFX((const char*)0x20014, RMS_NO);
                                 }
 #endif
                             } break;
@@ -928,7 +1003,7 @@ static s32 nameMain(void) {
                             wp->cursorX = 10;
                             wp->cursorY = 7;
                         }
-                        psndSFXOn((const char*)0xA);
+                        WIN_SFX((const char*)0xA, RMS_NAME_TYPE);
                     } else if (wp->nameLen == 8) {
                         wp->nameLen = 7;
 #if VERSION >= VERSION_US
@@ -942,7 +1017,7 @@ static s32 nameMain(void) {
 #endif
                         wp->cursorX = 10;
                         wp->cursorY = 7;
-                        psndSFXOn((const char*)0xA);
+                        WIN_SFX((const char*)0xA, RMS_NAME_TYPE);
                     }
                 } else if (keyGetButtonTrg(0) & PAD_BUTTON_START) {
 #if VERSION >= VERSION_US
@@ -958,7 +1033,7 @@ static s32 nameMain(void) {
                             wp->state = 100;
                             psndSFXOn((const char*)0x12);
                             if (wp->type == 1 && j >= len) {
-                                strcpy(wp->name, msgSearch("name_party3"));
+                                MSG_COPY(wp->name, msgSearch("name_party3"));
                                 wp->nameLen = strlen(wp->name) / 2;
 #if VERSION >= VERSION_DEMO_EU
                                 if (wp->nameLen >= 8) {
@@ -967,7 +1042,7 @@ static s32 nameMain(void) {
 #endif
                             }
                         } else {
-                            psndSFXOn((const char*)0x20014);
+                            WIN_SFX((const char*)0x20014, RMS_NO);
                         }
                     } else {
                         s32 m;
@@ -983,7 +1058,7 @@ static s32 nameMain(void) {
                             wp->state = 100;
                             psndSFXOn((const char*)0x12);
                             if (wp->type == 1 && m >= len) {
-                                strcpy(wp->name, msgSearch("name_party3"));
+                                MSG_COPY(wp->name, msgSearch("name_party3"));
                                 wp->nameLen = strlen(wp->name);
 #if VERSION >= VERSION_DEMO_EU
                                 if (wp->nameLen >= 8) {
@@ -992,7 +1067,7 @@ static s32 nameMain(void) {
 #endif
                             }
                         } else {
-                            psndSFXOn((const char*)0x20014);
+                            WIN_SFX((const char*)0x20014, RMS_NO);
                         }
                     }
 #else
@@ -1007,11 +1082,11 @@ static s32 nameMain(void) {
                         wp->state = 100;
                         psndSFXOn((const char*)0x12);
                         if (wp->type == 1 && j >= len) {
-                            strcpy(wp->name, msgSearch("name_party3"));
+                            MSG_COPY(wp->name, msgSearch("name_party3"));
                             wp->nameLen = strlen(wp->name) / 2;
                         }
                     } else {
-                        psndSFXOn((const char*)0x20014);
+                        WIN_SFX((const char*)0x20014, RMS_NO);
                     }
 #endif
                 } else if (keyGetButtonTrg(0) & PAD_BUTTON_B) {
@@ -1019,42 +1094,60 @@ static s32 nameMain(void) {
                     if ((u32)gp->language == 0) {
                         if (wp->nameLen == 0 && wp->type == 0 && !strncmp(wp->name, "\x81\x40", 2)) {
                             psndSFXOn((const char*)0x13);
+                            WIN_SFX_ONLY(RMS_NAME_CLOSE);
                             wp->state = 0x65;
                             wp->flags |= NAMEENT_FLAG_CANCELLED;
+#ifdef TARGET_PC
+                        } else if (wp->nameLen == 0 && !strncmp(wp->name, "\x81\x40", 2)) {
+                            /* (nothing left to rub out, and this one can't be left) */
+                            WIN_SFX((const char*)0xB, RMS_NAME_BACK_NONE);
+#endif
                         } else {
                             ((u16*)wp->name)[wp->nameLen] = *(u16*)"\x81\x40";
                             wp->nameLen--;
                             if (wp->nameLen < 0) {
                                 wp->nameLen = 0;
                             }
-                            psndSFXOn((const char*)0xB);
+                            WIN_SFX((const char*)0xB, RMS_NAME_BACK);
                         }
                     } else {
                         if (wp->nameLen == 0 && wp->type == 0 && !strncmp(wp->name, " ", 1)) {
                             psndSFXOn((const char*)0x13);
+                            WIN_SFX_ONLY(RMS_NAME_CLOSE);
                             wp->state = 0x65;
                             wp->flags |= NAMEENT_FLAG_CANCELLED;
+#ifdef TARGET_PC
+                        } else if (wp->nameLen == 0 && !strncmp(wp->name, " ", 1)) {
+                            /* (nothing left to rub out, and this one can't be left) */
+                            WIN_SFX((const char*)0xB, RMS_NAME_BACK_NONE);
+#endif
                         } else {
                             wp->name[wp->nameLen] = *" ";
                             wp->nameLen--;
                             if (wp->nameLen < 0) {
                                 wp->nameLen = 0;
                             }
-                            psndSFXOn((const char*)0xB);
+                            WIN_SFX((const char*)0xB, RMS_NAME_BACK);
                         }
                     }
 #else
                     if (wp->nameLen == 0 && wp->type == 0 && !strncmp(wp->name, "\x81\x40", 2)) {
                         psndSFXOn((const char*)0x13);
+                        WIN_SFX_ONLY(RMS_NAME_CLOSE);
                         wp->state = 0x65;
                         wp->flags |= NAMEENT_FLAG_CANCELLED;
+#ifdef TARGET_PC
+                    } else if (wp->nameLen == 0 && !strncmp(wp->name, "\x81\x40", 2)) {
+                        /* (nothing left to rub out, and this one can't be left) */
+                        WIN_SFX((const char*)0xB, RMS_NAME_BACK_NONE);
+#endif
                     } else {
                         ((u16*)wp->name)[wp->nameLen] = *(u16*)"\x81\x40";
                         wp->nameLen--;
                         if (wp->nameLen < 0) {
                             wp->nameLen = 0;
                         }
-                        psndSFXOn((const char*)0xB);
+                        WIN_SFX((const char*)0xB, RMS_NAME_BACK);
                     }
 #endif
                 } else if (keyGetDirRep(0) & DEMO_STICK_LEFT) {
@@ -1074,7 +1167,7 @@ static s32 nameMain(void) {
                         } else if (wp->cursorX < 0) {
                             wp->cursorX = 13;
                         }
-                        psndSFXOn((const char*)5);
+                        WIN_SFX((const char*)5, RMS_NAME_MOVE);
                     }
                 } else if (keyGetDirRep(0) & DEMO_STICK_RIGHT) {
                     if (dist < 10.0f) {
@@ -1093,7 +1186,7 @@ static s32 nameMain(void) {
                         } else if (wp->cursorX >= NAMEENT_COLS) {
                             wp->cursorX = 0;
                         }
-                        psndSFXOn((const char*)5);
+                        WIN_SFX((const char*)5, RMS_NAME_MOVE);
                     }
                 } else if (keyGetDirRep(0) & DEMO_STICK_UP) {
                     if (dist < 10.0f) {
@@ -1106,7 +1199,7 @@ static s32 nameMain(void) {
                                 wp->cursorY = 8;
                             }
                         }
-                        psndSFXOn((const char*)5);
+                        WIN_SFX((const char*)5, RMS_NAME_MOVE);
                     }
                 } else if (keyGetDirRep(0) & DEMO_STICK_DOWN) {
                     if (dist < 10.0f) {
@@ -1125,7 +1218,7 @@ static s32 nameMain(void) {
                         } else if (wp->cursorY >= 9) {
                             wp->cursorY = 0;
                         }
-                        psndSFXOn((const char*)5);
+                        WIN_SFX((const char*)5, RMS_NAME_MOVE);
                     }
                 }
             }
@@ -1161,13 +1254,19 @@ static s32 nameMain(void) {
             }
             break;
         case 100:
+#ifdef TARGET_PC
+            if (sNameCopy) {
+                ; /* (answered in the host's game) */
+            } else
+#endif
             if (keyGetButtonTrg(0) & PAD_BUTTON_A) {
 #ifdef TTYD_BACKEND_AURORA
                 portRemakeNameEntPress(wp->confirmSel, 100, 1);
 #endif
                 if (wp->confirmSel == 0) {
                     wp->state++;
-                    psndSFXOn((const char*)0x12);
+                    WIN_SFX((const char*)0x12, RMS_NAME_END);
+                    WIN_SFX_ONLY(RMS_NAME_CLOSE);
                 } else {
                     wp->state = 0;
                     psndSFXOn((const char*)0x13);

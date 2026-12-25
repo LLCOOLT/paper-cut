@@ -209,7 +209,11 @@ typedef struct WinLogState {
     WinLogPage badge;             // 0xE84
     s16 badgeIds[100];            // 0xEB8, badge item ids - BADGE_MIN
     WinLogPage recipe;            // 0xF80 (US 0xF84)
+#ifdef TARGET_PC
+    s16 recipeIds[58 + 32];       // item ids - WIN_RECIPE_MIN; Paper Mario 64's dishes after the game's (port/pm64_media.h)
+#else
     s16 recipeIds[58];            // 0xFB4, item ids - WIN_RECIPE_MIN
+#endif
     f32 enemyX;                   // 0x1028, Guess: tattle panel offset like WinLogPage x/tx/y/ty; set, never read
     f32 enemyTx;                  // 0x102C
     f32 enemyY;                   // 0x1030

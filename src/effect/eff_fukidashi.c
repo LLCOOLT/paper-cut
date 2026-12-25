@@ -23,6 +23,9 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "wide_x.h" /* mirror mode: the marks and counts read as they are */
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
 #endif
 
 static void effFukidashiMain(EffectEntry* effect);
@@ -512,9 +515,9 @@ static void effFukidashiDisp(CameraId cameraId, EffectEntry* effect) {
                 GXSetChanCtrl(GX_COLOR0A0, GX_TRUE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT0, GX_DF_CLAMP, GX_AF_NONE);
                 GXSetChanAmbColor(GX_COLOR0A0, (GXColor){0xE0, 0xE0, 0xE0, alphaB});
                 lightPos = (Vec){0.0f, 0.0f, 0.0f};
-                lightPos.x = 10.0f * (f32)cos(gp->retraceCount / 10.0f) + work->position.x;
+                lightPos.x = 10.0f * (f32)cos(PORT_RETRACE_F() / 10.0f) + work->position.x;
                 lightPos.y = work->position.y;
-                lightPos.z = work->position.z - 10.0f * (f32)sin(gp->retraceCount / 10.0f);
+                lightPos.z = work->position.z - 10.0f * (f32)sin(PORT_RETRACE_F() / 10.0f);
                 lp = lightPos;
                 PSMTXMultVec(camGetPtr(cameraId)->view, &lp, &lp);
                 GXInitLightPos(&light, lp.x, lp.y, lp.z);
@@ -525,7 +528,7 @@ static void effFukidashiDisp(CameraId cameraId, EffectEntry* effect) {
                 PSMTXConcat(mF, mI, mH);
                 PSMTXRotRad(mI, 'z', 0.43633232f);
                 PSMTXConcat(mH, mI, mH);
-                PSMTXRotRad(mI, 'y', degToRad * (f32)(gp->retraceCount * 10));
+                PSMTXRotRad(mI, 'y', degToRad * (PORT_RETRACE_F() * 10.0f));
                 PSMTXConcat(mH, mI, mH);
                 PSMTXScale(mI, 0.15f, 0.15f, 0.15f);
                 PSMTXConcat(mH, mI, mH);

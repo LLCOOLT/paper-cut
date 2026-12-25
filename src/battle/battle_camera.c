@@ -15,6 +15,9 @@
 #include "port/bros_attacks.h"
 #include "wide_x.h"
 #include "port/battle_aids.h"
+#include "port/battle_rest_view.h"
+#include <stdio.h>
+#include <stdlib.h>
 /* the shakes' steps (battleCameraMain): Less screen shake's, never Calmer camera's */
 static int sPortCamShake;
 #endif
@@ -31,6 +34,35 @@ void btl_camera_nomove_x_onoff(s32 pri, s32 on);
 void btl_camera_nomove_y_onoff(s32 pri, s32 on);
 void btl_camera_nomove_z_onoff(s32 pri, s32 on);
 void battleCameraMoveTo(s32 mode, s32 clamp, f32 x, f32 y, f32 z, f32 atX, f32 atY, f32 atZ, f32* dX, f32* dY, f32* dZ, f32* dAtX, f32* dAtY, f32* dAtZ);
+
+#ifdef TARGET_PC
+/* PC port (port/include/port/battle_rest_view.h): the view at rest, nearer and aimed deeper on the remake's stage */
+void portBattleRestView(int size, float eye[3], float at[3]) {
+    static const f32 kFrom[4] = {750.0f, 830.0f, 920.0f, 1000.0f}; /* the GameCube's, by the theatre's size */
+    static int on = -1;
+    const int remake = portRemake3dStageShown();
+    if (on < 0) {
+        const char* v = getenv("TTYD_REMAKE_BATTLECAM");
+        on = v == NULL || v[0] != '0';
+    }
+    size = size < 0 ? 0 : size > 3 ? 3 : size;
+    eye[0] = 0.0f, eye[1] = 110.0f, eye[2] = kFrom[size];
+    at[0] = 0.0f, at[1] = 60.0f, at[2] = 0.0f;
+    if (!on || !remake) {
+        return;
+    }
+    if (size == 0) {
+        static f32 told;
+        remakeRestView(portWideFrameStretch(), eye, at);
+        if (told != eye[2]) {
+            told = eye[2];
+            printf("[battle-cam] the remake stage's rest view: eye %.1f %.1f at %.1f %.1f\n", eye[1], eye[2], at[1], at[2]);
+        }
+    } else {
+        at[2] = REST_AT_Z;
+    }
+}
+#endif
 
 /** this file uses -O4,s */
 void PORT_HOOKABLE(battleCameraInit)(void) {
@@ -97,6 +129,9 @@ void PORT_HOOKABLE(battleCameraMain)(void) {
     s16 moveLv2, zoomLv2;
     s32 phase2;
     s16 moveLv3;
+#ifdef TARGET_PC
+    f32 restEye[3], restAt[3];
+#endif
 
     part2 = 0;                    // FAKE: dead store, moves part2's variable record first so its case-8 web is a split temp (target r27)
     unit = BattleGetMarioPtr(wp); // FAKE: real zero-code first web of unit (the self-assign below emits nothing), so the case-8 unit web is a split temp (target r26)
@@ -124,12 +159,22 @@ void PORT_HOOKABLE(battleCameraMain)(void) {
     wp->cameraWork.prevAt.z = cam->cameraAt.z;
     switch (wp->cameraWork.mode) {
         case 0:
+#ifdef TARGET_PC
+            portBattleRestView(0, restEye, restAt);
+            battleCameraMoveTo(1, 1, restEye[0], restEye[1], restEye[2], restAt[0], restAt[1], restAt[2], &dX, &dY, &dZ, &dAtX, &dAtY, &dAtZ);
+#else
             battleCameraMoveTo(1, 1, 0.0f, 110.0f, 750.0f, 0.0f, 60.0f, 0.0f, &dX, &dY, &dZ, &dAtX, &dAtY, &dAtZ);
+#endif
             strcpy(name, "かめら　でふぉると");
             break;
         case 1:
             zz = 0.5f * wp->cameraWork.zoom;
+#ifdef TARGET_PC
+            portBattleRestView(0, restEye, restAt);
+            battleCameraMoveTo(1, 1, restEye[0], restEye[1], restEye[2] - zz, restAt[0], restAt[1], restAt[2] - zz, &dX, &dY, &dZ, &dAtX, &dAtY, &dAtZ);
+#else
             battleCameraMoveTo(1, 1, 0.0f, 110.0f, 750.0f - zz, 0.0f, 60.0f, -zz, &dX, &dY, &dZ, &dAtX, &dAtY, &dAtZ);
+#endif
             strcpy(name, "かめら　でふぉるとズーム");
             break;
         case 2:
@@ -175,7 +220,12 @@ void PORT_HOOKABLE(battleCameraMain)(void) {
                     zoomZ = 1000.0f;
                     break;
             }
+#ifdef TARGET_PC
+            portBattleRestView(pouchGetPtr()->rank, restEye, restAt);
+            battleCameraMoveTo(1, 1, restEye[0], restEye[1], restEye[2], restAt[0], restAt[1], restAt[2], &dX, &dY, &dZ, &dAtX, &dAtY, &dAtZ);
+#else
             battleCameraMoveTo(1, 1, 0.0f, 110.0f, zoomZ, 0.0f, 60.0f, 0.0f, &dX, &dY, &dZ, &dAtX, &dAtY, &dAtZ);
+#endif
             strcpy(name, "かめら　かんきゃく");
             break;
         case 7:
@@ -437,12 +487,22 @@ void PORT_HOOKABLE(battleCameraMain)(void) {
                 }
                 wp->cameraWork.moveSpeedLv = 3;
                 wp->cameraWork.zoomSpeedLv = 3;
+#ifdef TARGET_PC
+                portBattleRestView(pouchGetPtr()->rank, restEye, restAt);
+                battleCameraMoveTo(1, 1, restEye[0], restEye[1], restEye[2], restAt[0], restAt[1], restAt[2], &dX, &dY, &dZ, &dAtX, &dAtY, &dAtZ);
+#else
                 battleCameraMoveTo(1, 1, 0.0f, 110.0f, zoomZ, 0.0f, 60.0f, 0.0f, &dX, &dY, &dZ, &dAtX, &dAtY, &dAtZ);
+#endif
             }
             if (wp->cameraWork.modeFrame == 10) {
                 wp->cameraWork.modeFrame = 0;
                 btl_camera_set_mode(0, 3);
+#ifdef TARGET_PC
+                portBattleRestView(0, restEye, restAt);
+                btl_camera_set_moveto(0, restEye[0], restEye[1], restEye[2], restAt[0], restAt[1], restAt[2], 120, 4);
+#else
                 btl_camera_set_moveto(0, 0.0f, 110.0f, 750.0f, 0.0f, 60.0f, 0.0f, 120, 4);
+#endif
             }
             strcpy(name, "かめら　ふつうにはいった");
             break;
@@ -629,16 +689,18 @@ void battleCameraMoveTo(s32 mode, s32 clamp, f32 x, f32 y, f32 z, f32 atX, f32 a
          * view over the stage (mode 0's, where mode 1 would put it); a view from behind or below the stage is
          * left as it is. Its fast steps glide at the gentle one (a cut, speed 3, stays a cut) */
         f32 ox = wp->cameraWork.position.x, oy = wp->cameraWork.position.y, oz = wp->cameraWork.position.z;
+        f32 rest[3], restAt[3];
+        portBattleRestView(0, rest, restAt);
         if (wp->flags & BATTLE_FLAG_WIDE_STAGE) {
             oy += 0.25f * -mario->homePosition.z;
             oz += mario->homePosition.z;
         }
         x = ox + 0.5f * (x - ox);
-        y = (110.0f + oy) + 0.5f * (y - (110.0f + oy));
-        z = (750.0f + oz) + 0.5f * (z - (750.0f + oz));
+        y = (rest[1] + oy) + 0.5f * (y - (rest[1] + oy));
+        z = (rest[2] + oz) + 0.5f * (z - (rest[2] + oz));
         atX = ox + 0.5f * (atX - ox);
-        atY = (60.0f + oy) + 0.5f * (atY - (60.0f + oy));
-        atZ = oz + 0.5f * (atZ - oz);
+        atY = (restAt[1] + oy) + 0.5f * (atY - (restAt[1] + oy));
+        atZ = (restAt[2] + oz) + 0.5f * (atZ - (restAt[2] + oz));
         if (wp->cameraWork.moveSpeedLv == 0 || wp->cameraWork.moveSpeedLv == 2) {
             wp->cameraWork.moveSpeedLv = 1;
         }

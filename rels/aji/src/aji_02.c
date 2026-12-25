@@ -28,6 +28,7 @@
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
 #ifdef TARGET_PC
+#include "port/open_world.h"
 #include "port/puzzle_help.h" /* Puzzle help: the shocks, the lit way again and the "solve it" */
 #endif
 
@@ -405,7 +406,14 @@ static USER_FUNC(ride_chk) {
             mapGrpFlagOff(name, 1);
         }
     }
+#ifdef TARGET_PC
+    /* (an open-world file with the elevator unlocked first: the floor plays until its chest is opened, as the room's
+       init has it) */
+    if (portOpenStoryIf((int)evtGetValue(event, GSW(GSW_STORY_PROGRESS)), STORY_STG7_09_ELEVATOR_KEY_A_LIT_FLOOR, 1) >=
+        STORY_STG7_09_ELEVATOR_KEY_A_LIT_FLOOR) {
+#else
     if (evtGetValue(event, GSW(GSW_STORY_PROGRESS)) >= STORY_STG7_09_ELEVATOR_KEY_A_LIT_FLOOR) {
+#endif
         return EVT_RETURN_DONE;
     }
     return EVT_RETURN_BLOCK;

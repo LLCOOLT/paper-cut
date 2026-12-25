@@ -15,6 +15,7 @@
 #ifdef TARGET_PC
 #include <stdlib.h> /* malloc: the pose buffer heap grows (testAlloc) */
 #include "port/superluigi.h"
+#include "port/peach_hair.h" /* Peach's ponytail (the Wardrobe's Hairstyle) */
 #endif
 
 #include <string.h>
@@ -37,8 +38,21 @@
 #include "port/emblem.h"
 #include "port/toggles.h"
 #include "port/paper.h"
+#include "port/platform.h" /* portSymbolName (the walk trace) */
+/* tests ($TTYD_REMAKE_WALK_TRACE, tools/port/walktrace.py): a pose's animation started again, and by whom */
+static int portWalkTraceOn(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("TTYD_REMAKE_WALK_TRACE");
+        on = e != NULL && e[0] != '\0' && e[0] != '0';
+    }
+    return on;
+}
 #include "port/paper_box.h"
+#include "port/paper_sheets.h"
+#include "port/paper_side.h"
 #include "port/remake_3d.h"
+#include "port/daynight.h"
 #include "port/gxlog.h"
 int portPm64ShapeTex(const void* pose, int shapeId, int texCount, const void* boxTex); /* (port/pm64.h) */
 static void animBoxTexOf(AnimPoseShapeDraw* draw, PortBoxTex* t);
@@ -3508,12 +3522,23 @@ void portMapEditsTintPose(const void* pose);
 const void* portMapEditsTintTex(const void* data, int width, int height, int fmt);
 /* (and a guard's rating's letters: the guards' copies, port/include/port/remake_icons.h) */
 const void* portRemakeGuardTex(const void* data, int width, int height, int fmt);
+/* (and a mode host Toad's spots: their own colour, port/include/port/toad_spots.h) */
+void portToadSpotsPose(const void* pose, const char* file);
+const void* portToadSpotsTex(const void* data, int width, int height, int fmt);
 #define ANIM_TEX_TINT(h)                                                                                               \
-    ((void*)portRemakeGuardTex(portMapEditsTintTex(ANIM_TEX_DATA((h)->data), (h)->width, (h)->height, (h)->format),  \
-                               (h)->width, (h)->height, (h)->format))
+    ((void*)portRemakeGuardTex(                                                                                        \
+        portMapEditsTintTex(portToadSpotsTex(ANIM_TEX_DATA((h)->data), (h)->width, (h)->height, (h)->format),          \
+                            (h)->width, (h)->height, (h)->format),                                                     \
+        (h)->width, (h)->height, (h)->format))
 #else
 #define ANIM_TEX_DATA(p) (p)
 #define ANIM_TEX_TINT(h) ((h)->data)
+#endif
+#ifdef TARGET_PC
+#include "port/unit_grey.h" /* (a fighter gone grey: the very last, over all of those) */
+#else
+#define portUnitGreyObj(obj) (obj)
+#define portUnitGreyTlut(data, fmt, n) (data)
 #endif
 #ifdef TARGET_PC
 /* PC port: a model texture's object kept from one draw to the next. Each GXInitTexObj makes a new object, and Aurora
@@ -4191,6 +4216,13 @@ void animPoseSetLocalTime(s32 poseId, f32 localTimeFrames) {
     AnimationPose *pose, *pera;
 
     pose = &wp->poses[poseId];
+#ifdef TARGET_PC
+    if (portWalkTraceOn()) {
+        char who[96];
+        printf("[walktrace] time pose %d %s %.1f by %s\n", (int)poseId, animPoseGetBaseData(pose)->fileName,
+               (double)localTimeFrames, portSymbolName(__builtin_return_address(0), who, sizeof(who)));
+    }
+#endif
     pose->localTime = animTimeGetTime(pose->type) - (u64)(16.666666f * localTimeFrames);
     pose->localTimeInit = pose->localTime;
     if (pose->paperId != -1) {
@@ -4390,9 +4422,19 @@ void animPoseSetAnim(s32 poseId, const char* animName, BOOL reset) {
             reset = TRUE; /* (the jump starts from its first frame, though the GameCube's stand plays on) */
         }
         animName = portSlPoseAlias(animPoseGetBaseData(pose)->fileName, animName);
+        animName = portPeachHairAlias(pose, animPoseGetBaseData(pose), animName);
     }
 #endif
     animId = animPoseGetAnimIdx(animPoseGetBaseData(pose), animName);
+#ifdef TARGET_PC
+    if (portWalkTraceOn() && (reset || animId != pose->animId)) {
+        /* tests ($TTYD_REMAKE_WALK_TRACE, tools/port/walktrace.py): who starts a pose's animation again */
+        char who[96];
+        printf("[walktrace] set pose %d %s %s reset %d by %s\n", (int)poseId, animPoseGetBaseData(pose)->fileName,
+               animName, (int)(reset && animId == pose->animId),
+               portSymbolName(__builtin_return_address(0), who, sizeof(who)));
+    }
+#endif
     if (reset || animId != pose->animId) {
         pose->animId = animId;
         if (pose->paperId != -1 && pose->flags & ANIM_POSE_FLAG_PAPER_RECT_CACHE) {
@@ -5147,6 +5189,9 @@ void PORT_HOOKABLE(animPoseMain)(s32 poseId) {
             pose->scaleZFlip = 1.0f;
         }
     }
+#ifdef TARGET_PC
+    portPeachHairPose(poseId, pose, file); /* Peach's ponytail (port/include/port/peach_hair.h) */
+#endif
 }
 #else
 /**
@@ -5573,6 +5618,9 @@ void PORT_HOOKABLE(animPoseMain)(s32 poseId) {
             pose->scaleZFlip = 1.0f;
         }
     }
+#ifdef TARGET_PC
+    portPeachHairPose(poseId, pose, file); /* Peach's ponytail (port/include/port/peach_hair.h) */
+#endif
 }
 
 #endif
@@ -6008,12 +6056,12 @@ static void animSetMaterial_Texture(s32 texCount, s32* texIdRemap, AnimPoseTexEn
                 }
             }
             mipmap = hdr->minLOD != hdr->maxLOD;
-            GXInitTlutObj(&tlut, desc->CLUTHeader->data, desc->CLUTHeader->format, desc->CLUTHeader->numEntries);
+            GXInitTlutObj(&tlut, portUnitGreyTlut(desc->CLUTHeader->data, desc->CLUTHeader->format, desc->CLUTHeader->numEntries), desc->CLUTHeader->format, desc->CLUTHeader->numEntries);
             GXInitTexObjCI(&obj, ANIM_TEX_DATA(desc->textureHeader->data), desc->textureHeader->width, desc->textureHeader->height, (GXCITexFmt)desc->textureHeader->format, wrapS, wrapT, mipmap, 0);
             hdr = desc->textureHeader;
             GXInitTexObjLOD(&obj, hdr->minFilter, hdr->magFilter, hdr->minLOD, hdr->maxLOD, hdr->LODBias, (GXBool)0, hdr->edgeLODEnable, GX_ANISO_1);
             GXLoadTlut(&tlut, 0);
-            GXLoadTexObj(&obj, (GXTexMapID)i);
+            GXLoadTexObj(portUnitGreyObj(&obj), (GXTexMapID)i);
         } else {
             desc = TEXGet(*((TEXPalette**)texFile->handle->data), tex2);
             hdr = desc->textureHeader;
@@ -6036,7 +6084,7 @@ static void animSetMaterial_Texture(s32 texCount, s32* texIdRemap, AnimPoseTexEn
             GXInitTexObj(&obj, ANIM_TEX_TINT(hdr), hdr->width, hdr->height, (GXTexFmt)hdr->format, wrapS, wrapT, hdr->minLOD != hdr->maxLOD);
             hdr = desc->textureHeader;
             GXInitTexObjLOD(&obj, hdr->minFilter, hdr->magFilter, hdr->minLOD, hdr->maxLOD, hdr->LODBias, (GXBool)0, hdr->edgeLODEnable, GX_ANISO_1);
-            GXLoadTexObj(&obj, (GXTexMapID)i);
+            GXLoadTexObj(portUnitGreyObj(&obj), (GXTexMapID)i);
         }
     }
     {
@@ -6185,12 +6233,12 @@ static void animSetMaterial_Texture(s32 texCount_, s32* texIdRemap_, AnimPoseTex
                 }
             }
             mipmap = hdr->minLOD != hdr->maxLOD;
-            GXInitTlutObj(&tlut, desc->CLUTHeader->data, desc->CLUTHeader->format, desc->CLUTHeader->numEntries);
+            GXInitTlutObj(&tlut, portUnitGreyTlut(desc->CLUTHeader->data, desc->CLUTHeader->format, desc->CLUTHeader->numEntries), desc->CLUTHeader->format, desc->CLUTHeader->numEntries);
             GXInitTexObjCI(&obj, ANIM_TEX_DATA(desc->textureHeader->data), desc->textureHeader->width, desc->textureHeader->height, (GXCITexFmt)desc->textureHeader->format, wrapS, wrapT, mipmap, 0);
             hdr = desc->textureHeader;
             GXInitTexObjLOD(&obj, hdr->minFilter, hdr->magFilter, hdr->minLOD, hdr->maxLOD, hdr->LODBias, (GXBool)0, hdr->edgeLODEnable, GX_ANISO_1);
             GXLoadTlut(&tlut, 0);
-            GXLoadTexObj(&obj, (GXTexMapID)i[0]);
+            GXLoadTexObj(portUnitGreyObj(&obj), (GXTexMapID)i[0]);
         } else {
             desc = TEXGet(*((TEXPalette**)texFile->handle->data), tex2);
             hdr = desc->textureHeader;
@@ -6216,13 +6264,19 @@ static void animSetMaterial_Texture(s32 texCount_, s32* texIdRemap_, AnimPoseTex
                 hdr = desc->textureHeader;
                 GXInitTexObjLOD(&obj, hdr->minFilter, hdr->magFilter, hdr->minLOD, hdr->maxLOD, hdr->LODBias, (GXBool)0, hdr->edgeLODEnable, GX_ANISO_1);
                 animTexObjKeep(&obj, hdr, texData, wrapS, wrapT); /* (a big texture: the same object as before) */
+                if (gPortPaperSheetOwner >= 0) { /* the plane's and the boat's paper with the Play as pick on it */
+                    GXTexObj* sheet = portPaperSheetTex(gPortPaperSheetOwner, tex2);
+                    if (sheet != NULL) {
+                        obj = *sheet;
+                    }
+                }
             }
 #else
             GXInitTexObj(&obj, ANIM_TEX_TINT(hdr), hdr->width, hdr->height, (GXTexFmt)hdr->format, wrapS, wrapT, hdr->minLOD != hdr->maxLOD);
             hdr = desc->textureHeader;
             GXInitTexObjLOD(&obj, hdr->minFilter, hdr->magFilter, hdr->minLOD, hdr->maxLOD, hdr->LODBias, (GXBool)0, hdr->edgeLODEnable, GX_ANISO_1);
 #endif
-            GXLoadTexObj(&obj, (GXTexMapID)i[0]);
+            GXLoadTexObj(portUnitGreyObj(&obj), (GXTexMapID)i[0]);
         }
 #ifdef TARGET_PC
         if (i[0] < 8) {
@@ -6622,14 +6676,18 @@ static f32 animBoxF32(const f32* p, int be) {
 
 /* one fan of renderProc into the box: its index entries (32-bit, big-endian, the low 16 bits used) */
 static void animBoxFan(MtxPtr camMtx, const PortBoxTex* tex, const Vec* posArr, const GXColor* clrArr,
-                       const f32* texArr, const u32* posIdx, const u32* clrIdx, const u32* texIdx, s32 count) {
+                       const f32* texArr, const u32* posIdx, const u32* clrIdx, const u32* texIdx, s32 count,
+                       s32 cull) {
+    /* (cull >= 0: not the box but which way round a paper form shows its picture, port/paper_side.h) */
     Vec pos[64];
     f32 uv[64][2];
     u8 alpha[64];
     const int posBE = portGXIsDiscData(posArr), texBE = texArr != NULL && portGXIsDiscData(texArr);
     s32 k;
     if (count > 64) {
-        portPaperBoxFan(camMtx, tex, count, NULL, NULL, NULL); /* too many corners: the GX box stands */
+        if (cull < 0) {
+            portPaperBoxFan(camMtx, tex, count, NULL, NULL, NULL); /* too many corners: the GX box stands */
+        }
         return;
     }
     for (k = 0; k < count; k++) {
@@ -6646,6 +6704,10 @@ static void animBoxFan(MtxPtr camMtx, const PortBoxTex* tex, const Vec* posArr, 
         } else {
             uv[k][0] = uv[k][1] = 0.0f;
         }
+    }
+    if (cull >= 0) {
+        portPaperSideFan(camMtx, count, pos, (const f32(*)[2])uv, tex->mtx, cull);
+        return;
     }
     portPaperBoxFan(camMtx, tex, count, pos, (const f32(*)[2])uv, alpha);
 }
@@ -6840,6 +6902,27 @@ static void renderProc(s32 shapeId, s32 unused) {
                 data = rpCurData();
                 drawCall = &data->drawCalls[draw->firstDrawCall];
 #ifdef TARGET_PC
+                /* a paper form wearing its character's picture: which way round it shows it (port/paper_side.h) */
+                if (gPortPaperSide && (u32)wp->curPose->typeFlags != 0 && check1 && draw->texCount > 0) {
+                    static const s32 kCull[4] = {2, 1, 3, 0}; /* (animSetCullMode's) */
+                    const s32 tcs = texIds[draw->texCount - 1];
+                    AnimDrawCallEntry* dc = drawCall;
+                    s32 n;
+                    PortBoxTex sheet; /* (its matrix alone) */
+                    MtxPtr pm = (MtxPtr)wp->paperMtxPtr[texChange1 ? 0 : 1];
+                    if (tcs >= 0 && pm != NULL) {
+                        memcpy(sheet.mtx, pm, sizeof(sheet.mtx));
+                        for (n = 0; n < draw->drawCallCount; n++, dc++) {
+                            const s32 fd = dc->first;
+                            animBoxFan(camMtx, &sheet,
+                                       (const Vec*)((u8*)(wp->useFloatScratch ? (void*)wp->vtxArrayPos : (void*)wp->curPose->vtxArrayPos) + posVtxSize),
+                                       (const GXColor*)((u8*)data->clr0VtxBuffer + clr0VtxSize), texVtxIndices[tcs],
+                                       data->posIndex + (fd + draw->firstIdPos), data->clr0Index + (fd + draw->firstIdClr0),
+                                       data->texIndex[tcs] + (fd + firstId[tcs]), dc->count,
+                                       shape->cullMode >= 0 && shape->cullMode < 4 ? kCull[shape->cullMode] : 0);
+                        }
+                    }
+                }
                 /* the paper capture's box (port/paper_box.h): this draw's fans as the pixel engine counts them */
                 if (gPortPaperBox) {
                     PortBoxTex boxTex;
@@ -6857,7 +6940,7 @@ static void renderProc(s32 shapeId, s32 unused) {
                                        (const GXColor*)((u8*)data->clr0VtxBuffer + clr0VtxSize),
                                        tc0 >= 0 ? texVtxIndices[tc0] : NULL, data->posIndex + (fd + draw->firstIdPos),
                                        data->clr0Index + (fd + draw->firstIdClr0),
-                                       tc0 >= 0 ? data->texIndex[tc0] + (fd + firstId[tc0]) : NULL, dc->count);
+                                       tc0 >= 0 ? data->texIndex[tc0] + (fd + firstId[tc0]) : NULL, dc->count, -1);
                         }
                     }
                 }
@@ -6886,6 +6969,9 @@ static void renderProc(s32 shapeId, s32 unused) {
                 GXSetArray(GX_VA_NRM, nrmVtxPtr, sizeof(Vec));
                 GXSetVtxDesc(GX_VA_CLR0, GX_INDEX16);
                 GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+#ifdef TARGET_PC
+                clr0VtxPtr = (GXColor*)((u8*)portUnitGreyColors(data->clr0VtxBuffer, (int)data->clr0Num) + clr0VtxSize);
+#endif
                 GXSetArray(GX_VA_CLR0, clr0VtxPtr, sizeof(GXColor));
 
                 if (tc2 == 1) { // just use texIndex[0]
@@ -7212,6 +7298,9 @@ void _animPoseDrawMtx(AnimationPose* pose, Mtx matrix, s32 xluMode, f32 rotY, f3
     portMapEditsTintPose(pose); /* (a blue pipe's: its textures drawn blue, port/include/port/map_edits.h) */
 #endif
     data = animPoseGetBaseData(pose);
+#if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
+    portToadSpotsPose(pose, data->fileName); /* (a mode host Toad's: its spots in its own colour) */
+#endif
     keyframeIdx = pose->keyframeIdx;
     nextKeyframeIdx = pose->nextKeyframeIdx;
     keyframeBlend = pose->keyframeBlend;
@@ -7431,8 +7520,28 @@ void animPoseDrawMtx(s32 poseId, Mtx matrix, s32 xluMode, f32 rotY, f32 scale) {
     {
         static BOOL sCharMarked PORT_HOST_DATA = FALSE; /* (the pose drawn again below, marked: once) */
         if (!sCharMarked) {
+#ifdef TTYD_BACKEND_AURORA
+            portDayNightPose(poseId, matrix, scale); /* (Day and night: no sky here, port/daynight.h) */
+#endif
             /* Remake models: drawn as the remake's model (port/remake_3d.h) */
             if (portRemakeModelDraw(poseId, matrix, xluMode, rotY, scale)) {
+                /* A map object whose logic reads worldPositions (e.g. MOBJ_KururinFloor's half flip)
+                 * still needs the GameCube joint evaluation: returning early leaves them at 0.
+                 * Scoped to MOBJ_ poses so other poses (such as Smorg's swarm) stay untouched. */
+                AnimationPose* rp = &wp->poses[poseId];
+                if ((rp->flags & (ANIM_POSE_FLAG_USED | ANIM_POSE_FLAG_WORLD_POSITIONS)) ==
+                        (ANIM_POSE_FLAG_USED | ANIM_POSE_FLAG_WORLD_POSITIONS) &&
+                    rp->worldPositions != NULL && *rp->worldPositions != NULL && rp->groupVisibility != NULL &&
+                    rp->nodes != NULL && !(wp->inBattle && rp->type == 0) && !(!wp->inBattle && rp->type == 1)) {
+                    AnimationPoseData* rd = animPoseGetBaseData(rp);
+                    if (rd != NULL && strncmp(rd->fileName, "MOBJ_", 5) == 0 && rd->groupCount > 0 &&
+                        rp->animId >= 0 && rp->animId < rd->animCount && rd->anims[rp->animId].data != NULL) {
+                        if (rp->lastFrameZero == -1) {
+                            animPoseMainSub(rp);
+                        }
+                        apdEval(rp, matrix, rotY, scale);
+                    }
+                }
                 return;
             }
             /* a GameCube-drawn character in a remake room (ours: the PM64, SPM and SS characters, the dojo, the
@@ -7537,7 +7646,20 @@ void animPoseDrawMtx(s32 poseId, Mtx matrix, s32 xluMode, f32 rotY, f32 scale) {
         }
     }
     if (pose->paperId != (-1)) {
+#ifdef TARGET_PC
+        const BOOL side = camGetCurPtr() == camGetPtr(CAMERA_3D) && !portPaperShadowPass();
+        if (side) {
+            portPaperSideBegin(poseId);
+        }
+        gPortPaperSheetOwner = poseId;
+#endif
         _animPoseDrawMtx(paper, matrix, xluMode, rotY, scale);
+#ifdef TARGET_PC
+        gPortPaperSheetOwner = -1;
+        if (side) {
+            portPaperSideEnd();
+        }
+#endif
         wp->paperMtxPtr[0] = NULL;
         wp->paperMtxPtr[1] = NULL;
         wp->paperMtxPtr[2] = NULL;
@@ -7754,6 +7876,13 @@ static void animPaperPoseDispSub(s32 unused, AnimationPose* arg) {
     /* Play as Luigi: a paper form (spin, plane, boat, ...) captures Luigi's
      * stand-in pose with its bounds; Mario's pose keeps the capture's state */
     pose = portLuigiPaperPose(arg);
+    /* (the plane's and the boat's paper, port/paper_sheets.h, doesn't show this picture: Mario's then, for the paper's
+     * size, which comes from it; by the stand-in's, Bowser's plane was four times Mario's) */
+    const int sheetPick =
+        pose != arg && portPaperSheetKind(animPoseGetBaseData(&wp->poses[arg->paperId])->fileName) ? pose - wp->poses : -1;
+    if (sheetPick >= 0) {
+        pose = arg;
+    }
     d = animPoseGetBaseData(pose)->anims[pose->animId].data;
 #endif
     scale *= 25.74f / (d->bboxMax.y - d->bboxMin.y);
@@ -7778,7 +7907,8 @@ static void animPaperPoseDispSub(s32 unused, AnimationPose* arg) {
     portPaperBoxBegin(); /* the box as the pixel engine counts it (port/paper_box.h) */
     /* Remake models: the remake's character drawn into the capture, so the paper form (plane, boat, tube, side-step,
      * pipe, spring, spin) wears it; the box is then the GX one (its vertices), and the sizes below stay the game's */
-    if (!portRemakePaperCapture((s32)(pose - wp->poses), m, scale))
+    if (sheetPick >= 0 ||
+        !portRemakePaperCapture((s32)(pose - wp->poses), m, scale, portPaperSide((s32)(arg - wp->poses))))
 #endif
     _animPoseDrawMtx(pose, m, 2, 0.0f, scale);
     pose->flags = flags;
@@ -7903,7 +8033,67 @@ static void animPaperPoseDispSub(s32 unused, AnimationPose* arg) {
     GXPixModeSync();
     GXInitTexObj(&pose->paperTexObj[0], pose->paperCapture0->address, w, h, GX_TF_RGB5A3, GX_CLAMP, GX_CLAMP, GX_FALSE);
     pose->paperCapture1 = 0;
+#ifdef TARGET_PC
+    { /* the plane and the boat: painted on the disc with Mario on them (port/paper_sheets.h) */
+        AnimationPoseData* paper = animPoseGetBaseData(&wp->poses[pose->paperId]);
+        portPaperSheetsTake((s32)(arg - wp->poses), sheetPick, paper->fileName, paper->textureName);
+    }
+#endif
 }
+
+#ifdef TARGET_PC
+int portAnimCaptureDraw(int poseId, const char* anim, f32 frame, int mirror, int remake, int box[4]) {
+    AnimationPose* pose = &wp->poses[poseId];
+    const AnimationPose backup = *pose;
+    AnimData* d;
+    Mtx m, turn;
+    f32 scale;
+    u16 left, top, right, bottom, l2, t2, r2, b2;
+    if (anim != NULL) {
+        animPoseSetAnim(poseId, anim, TRUE);
+        animPoseSetLocalTime(poseId, frame);
+        animPoseMain(poseId);
+    }
+    d = animPoseGetBaseData(pose)->anims[pose->animId].data;
+    scale = 8.0f * 25.74f / (d->bboxMax.y - d->bboxMin.y);
+    MTXTrans(m, 0.0f, 0.25f * -(f32)DEMOGetRenderModeObj()->efbHeight - d->bboxMin.y * scale, 0.0f);
+    if (mirror) {
+        PSMTXScale(turn, -1.0f, 1.0f, 1.0f);
+        PSMTXConcat(m, turn, m);
+    }
+    pose->flags &= ~ANIM_POSE_FLAG_PERA;
+    pose->materialColor = (GXColor){0xFF, 0xFF, 0xFF, 0xFF};
+    pose->materialColor2 = (GXColor){0xFF, 0xFF, 0xFF, 0xFF};
+    pose->materialLightFlag = 0;
+    sysWaitDrawSync();
+    GXClearBoundingBox();
+    portPaperBoxBegin();
+    if (!remake || !portRemakePaperCapture(poseId, m, scale, 0 /* (the sheet shows it as taken) */)) {
+        _animPoseDrawMtx(pose, m, 2, 0.0f, scale);
+    }
+    sysWaitDrawSync();
+    GXReadBoundingBox(&left, &top, &right, &bottom);
+    if (portPaperBoxEnd(&l2, &t2, &r2, &b2) && left <= right) {
+        left = l2, top = t2, right = r2, bottom = b2;
+    }
+    box[0] = left, box[1] = top, box[2] = right + 1, box[3] = bottom + 1;
+    if (anim != NULL) {
+        /* the pose as it was, its keys read again from the start (its joints are the other animation's now) */
+        *pose = backup;
+        pose->lastFrameZero = -1;
+        pose->lastFrameTime = 0.0f;
+        pose->curKeyValue = 0;
+        animPoseMain(poseId);
+    } else {
+        pose->flags = backup.flags;
+        pose->materialFlag = backup.materialFlag;
+        pose->materialColor = backup.materialColor;
+        pose->materialColor2 = backup.materialColor2;
+        pose->materialLightFlag = backup.materialLightFlag;
+    }
+    return left < right && top < bottom;
+}
+#endif
 
 void _animPoseDrawMtx(AnimationPose* pose, Mtx matrix, s32 xluMode, f32 rotY, f32 scale);
 #include "sdk/DEMOInit.h"

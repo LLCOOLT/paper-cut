@@ -22,6 +22,7 @@
 #include "port/gameplus.h"
 #include "port/party.h"
 #include "port/legend_rank.h"
+#include "port/members.h"
 #include "port/field_study.h"
 #include "port/world_entrances.h"
 #endif
@@ -534,8 +535,25 @@ static USER_FUNC(enzan_cam_turn_keisan_f) {
     cam->durationA = 0;
     cam->stateA = 3;
     cam->curveA = 0;
+#ifdef TARGET_PC
+    if (t >= 1.0f) {
+        printf("[merlon] the camera's circle round the stone ends\n"); /* (tests: before it goes back, #149) */
+        fflush(stdout);
+    }
+#endif
     return EVT_RETURN_DONE;
 }
+
+#ifdef TARGET_PC
+/* tests: the ceremony's camera going back to Mario (after it, nothing of the ceremony moves it: #149) */
+static USER_FUNC(port_upgrade_cam_back) {
+    (void)event;
+    (void)isFirstCall;
+    printf("[merlon] the camera goes back to Mario\n");
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+#endif
 
 /**
  * Merlon's partner rank up ceremony in the power-up shop:
@@ -624,9 +642,19 @@ EVT_BEGIN(powerupya_party_lank_rtn)
     END_INLINE_EVENT
     CALL(evt_cam3d_evt_set, -362, 193, 686, -362, 37, -200, 1600, 11)
     WAIT_MS(1600)
+#ifdef TARGET_PC
+    /* Skip repeated scenes (port/include/port/gameplus.h): the gathering cut short once seen on this file. Its time
+       is read before the circling and the crystals start, so they last as long as the wait: the circling's fixed
+       7 s ran on past the camera's return (evt_cam3d_evt_off) and left it close in until the next room (#149) */
+    CALL(portEvtSceneMs, PORT_SCENE_UPGRADE, 7000, LW(8))
+#endif
     BEGIN_INLINE_EVENT
         // The camera circles the stone as crystals and sparkles gather around the partner.
+#ifdef TARGET_PC
+        CALL(evt_sub_intpl_msec_init, 11, 0, 100, LW(8))
+#else
         CALL(evt_sub_intpl_msec_init, 11, 0, 100, 7000)
+#endif
         LOOP(0)
             CALL(evt_sub_intpl_msec_get_value_para, LW(0), LW(1))
             CALL(enzan_cam_turn_keisan_f, LW(0))
@@ -637,7 +665,11 @@ EVT_BEGIN(powerupya_party_lank_rtn)
         END_LOOP
     END_INLINE_EVENT
     BEGIN_INLINE_EVENT
+#ifdef TARGET_PC
+        SET_VALUE(LW(6), LW(8))
+#else
         SET_VALUE(LW(6), 7000)
+#endif
         DIVIDE(LW(6), 1000)
         ADD(LW(6), 1)
         LOOP(LW(6))
@@ -671,9 +703,7 @@ EVT_BEGIN(powerupya_party_lank_rtn)
         END_SWITCH
     END_INLINE_EVENT
 #ifdef TARGET_PC
-    /* Skip repeated scenes (port/include/port/gameplus.h): the gathering cut short once seen on this file */
-    CALL(portEvtSceneMs, PORT_SCENE_UPGRADE, 7000, LW(8))
-    WAIT_MS(LW(8))
+    WAIT_MS(LW(8)) /* (portEvtSceneMs above) */
 #else
     WAIT_MS(7000)
 #endif
@@ -756,6 +786,9 @@ EVT_BEGIN(powerupya_party_lank_rtn)
     END_INLINE_EVENT
     // The camera returns to normal and the partner cheers, again with its own pose.
     CALL(evt_cam3d_evt_off, 1600, 11)
+#ifdef TARGET_PC
+    CALL(port_upgrade_cam_back)
+#endif
     WAIT_MS(1400)
     CALL(evt_party_set_breed_pose, 0, 1)
     CALL(evt_sub_intpl_msec_init, 11, 20, 0, 1000)
@@ -816,6 +849,13 @@ EVT_BEGIN(powerupya_party_rtn)
             BREAK_LOOP
         END_IF
         CALL(evt_mario_get_party, LW(8))
+#ifdef TARGET_PC
+        // #149: a linked game's friend worn in the picked partner's place: she herself comes out for the ceremony
+        CALL(portEvtMerlonPartner, LW(1), LW(9))
+        IF_INT_EQUAL(LW(9), 1)
+            SET_VALUE(LW(8), -1)
+        END_IF
+#endif
         IF_INT_NOT_EQUAL(LW(1), LW(8))
             CALL(evt_mario_goodbye_party, 0)
             CALL(evt_mario_hello_party, 0, LW(1))

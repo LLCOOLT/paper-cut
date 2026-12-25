@@ -1,6 +1,10 @@
 // Mario's work (MarioWork): init, per-frame main, the key/control locks, pose and paper changes, display and
 // shadow, and the per-map start-up hooks.
+#ifdef TARGET_PC
+#include "port/mario_lead.h"
+#endif
 #include "port_hook.h"
+#include "port/keep_str.h"
 #include "mario/mario.h"
 #include "driver/animdrv.h"
 #include "driver/hitdrv.h"
@@ -1228,6 +1232,19 @@ static inline void marioColorChk(void) {
     }
 }
 
+#ifdef TARGET_PC
+/* PC port: Mario wears Luigi's green (the L Emblem's outfit) for the Play as pick Luigi, which can go on or off in the
+   field with no D-pad or Start press and his control on (the settings page): the game's own check below doesn't look
+   then, and he stood there in green as himself. Only that change is looked for: a badge's keeps the game's moment. */
+static BOOL portLuigiOutfitStale(void) {
+    const BOOL green = (mp->colorId & 1) != 0;
+    if (mp->characterId) {
+        return FALSE;
+    }
+    return portLuigiOn() ? !green : green && !pouchEquipCheckBadge(ITEM_L_EMBLEM);
+}
+#endif
+
 /** Drops a coin at the given position; nothing calls it (marioMain calls itemCoinDrop directly). */
 static inline void marioCoinDropSub(Vec pos) {
     itemCoinDrop(&pos);
@@ -1275,6 +1292,11 @@ void PORT_HOOKABLE(marioMain)(void) {
     // The demo has no badge 0x143 check here.
     marioColorChk();
 #else
+#ifdef TARGET_PC
+    if (portLuigiOutfitStale()) {
+        marioColorChk();
+    }
+#endif
     if (N_marioChkUseParty()) {
         marioColorChk();
         p = mp;
@@ -1308,7 +1330,7 @@ void PORT_HOOKABLE(marioMain)(void) {
     }
 #endif
 #ifdef TARGET_PC
-    if (portFunOn(PORT_FUN_MOON_GRAVITY)) { /* fun toggles: the Moon's gravity everywhere */
+    if (portMarioLeadMoves(PORT_MARIO_LEAD_MOON, portFunOn(PORT_FUN_MOON_GRAVITY))) { /* fun toggles: the Moon's gravity everywhere */
         wp->playerGravity = 0.5f;
     }
 #endif
@@ -1335,7 +1357,7 @@ void PORT_HOOKABLE(marioMain)(void) {
         }
     }
 #ifdef TARGET_PC
-    if (portNoclipStep(wp)) {
+    if (portNoclipStep(wp) || portMarioLeadSkip()) { /* (online: no step of a slower guest's Mario due: mario_lead.h) */
         /* the Practice tab's noclip room explorer (port/include/port/dev_view.h): Mario moved by the stick and
          * A/B through everything, no motion, no collision; drawn, his partner following, the camera with him */
         marioPreDisp();
@@ -1922,6 +1944,9 @@ void PORT_HOOKABLE(marioChgEvtPose)(const char* name) {
     MarioWork* wp = mp;
     const char* animName;
 
+#ifdef TARGET_PC
+    name = portKeepStr(name); /* (a name kept by pointer: port/keep_str.h) */
+#endif
     if (!(mp->dispFlags & MARIO_DISP_FLAG_POSE_LOCK) && !(mp->flags & MARIO_FLAG_IS_8_BIT)) {
         animName = mp->animName;
         if (!animName || strcmp(animName, name)) {
@@ -1975,6 +2000,9 @@ void PORT_HOOKABLE(marioChgPose)(const char* name) {
     MarioWork* wp = mp;
     const char* dot;
 
+#ifdef TARGET_PC
+    name = portKeepStr(name); /* (a name kept by pointer: port/keep_str.h) */
+#endif
 #ifdef TARGET_PC /* Paper Mario 64's Spin Dash holds his pose: what is asked meanwhile is his once it ends */
     portSpinDashPoseAsked(name);
 #endif
@@ -2003,6 +2031,9 @@ void PORT_HOOKABLE(marioChgPoseTime)(const char* name, s16 frames) {
     MarioWork* wp = mp;
     const char* animName;
 
+#ifdef TARGET_PC
+    name = portKeepStr(name); /* (a name kept by pointer: port/keep_str.h) */
+#endif
 #ifdef TARGET_PC /* (the Spin Dash's held pose, as marioChgPose) */
     portSpinDashPoseAsked(name);
 #endif
@@ -2026,6 +2057,9 @@ void PORT_HOOKABLE(marioChgPaper)(const char* name) {
     s32 flags = wp->dispFlags;
     const char* animName;
 
+#ifdef TARGET_PC
+    name = portKeepStr(name); /* (a name kept by pointer: port/keep_str.h) */
+#endif
     if (flags & MARIO_DISP_FLAG_PAPER_ON && !(flags & MARIO_DISP_FLAG_POSE_LOCK) && !(mp->flags & MARIO_FLAG_IS_8_BIT)) {
         animName = mp->paperAnimName;
         if (!animName || strcmp(animName, name)) { // if different, do stuff

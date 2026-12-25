@@ -28,6 +28,8 @@
 #ifdef TARGET_PC
 #include "wide_x.h"
 #include "port/platform.h"
+#include "port/sac_sync.h" /* a shared online battle: the player's minigame on every screen */
+#include <stdio.h>
 #endif
 #include "evt/evt_img.h"
 #include "evt/evt_offscreen.h"
@@ -863,6 +865,9 @@ static s32 scissor_timer_get(EventEntry* evt) {
     EvtWord* args = evt->args;
     if (w->timer <= 59) {
         w->phase = 6;
+#ifdef TARGET_PC
+        portSacOver();
+#endif
     }
     evtSetValue(evt, args[0], w->timer);
     return 2;
@@ -874,6 +879,11 @@ static s32 scissor_timer_get(EventEntry* evt) {
  */
 static s32 PORT_HOOKABLE(scissor_timer_main)(void) {
     ScissorWork* w = GetScissorPtr();
+#ifdef TARGET_PC
+    if (portSacHeld()) {
+        return 0; /* (another player's drawing, held until their next presses are here: the clock with it) */
+    }
+#endif
     switch (w->state) {
         case 0:
             w->timerX = 320.0f;
@@ -948,10 +958,22 @@ static s32 scissor_control(EventEntry* evt, BOOL first) {
         memset(buf, 0, 0x1000);
         w->flags &= ~1;
     }
+#ifdef TARGET_PC
+    if (portSacCut() && w->timer > 60) {
+        w->timer = 60; /* (the player's is over, and nothing more of it to follow) */
+    }
+    if (portSacBegin(NULL)) {
+        dispEntry(CAMERA_2D, 0, 0.0f, scissor_disp_control, NULL);
+        return 0; /* (another player's: held until their next presses are here) */
+    }
+#endif
     w->stars.prevStickX = w->stars.stickX;
     w->stars.prevStickY = w->stars.stickY;
     w->stars.stickX = (f32)keyGetStickX(0);
     w->stars.stickY = (f32)keyGetStickY(0);
+#ifdef TARGET_PC
+    portSacEnd();
+#endif
     sqrt(w->stars.prevStickX * w->stars.prevStickX + w->stars.prevStickY * w->stars.prevStickY);
     if ((f32)sqrt(w->stars.stickX * w->stars.stickX + w->stars.stickY * w->stars.stickY) > 42.0f) {
         w->stars.velX += w->stars.stickX / 50.0f;
@@ -977,7 +999,12 @@ static s32 scissor_control(EventEntry* evt, BOOL first) {
         w->phase = 6;
         return 2;
     }
+#ifdef TARGET_PC
+    /* (in a shared battle by the minigame's own frames: the same points in every game) */
+    if (portSacFrame((unsigned)gp->retraceCount) % 6 == 0 && w->stars.count < 0x200) {
+#else
     if (gp->retraceCount % 6 == 0 && w->stars.count < 0x200) {
+#endif
         if (w->stars.lastX != w->stars.headX || w->stars.lastY != w->stars.headY) {
             if (__fabs(w->stars.headX - w->stars.lastX) >= 5.0 || __fabs(w->stars.headY - w->stars.lastY) >= 5.0) {
                 psndSFXOn("SFX_BTL_SAC_KAKONDEPON1");
@@ -1004,6 +1031,13 @@ static s32 scissor_control(EventEntry* evt, BOOL first) {
                     w->smart = NULL;
                 }
                 w->smart = smartAlloc(GXGetTexBufferSize(0x260, 0x1E0, 4, 0, 0), 1);
+#ifdef TARGET_PC
+                /* (tests: each loop closed, and whether its screen capture had room) */
+                printf("[artattack] loop closed: %d points, capture %s\n", (int)w->stars.count,
+                       w->smart != NULL ? "made" : "out of memory (no cut-out)");
+                fflush(stdout);
+                portInterpOwnFramePass((void*)scissor_capture); /* (the game's frame's: platform.h) */
+#endif
                 dispEntry(CAMERA_2D, 0, 0.0f, scissor_capture, NULL);
                 return 2;
             }
@@ -1064,6 +1098,37 @@ static s32 scissor_damage(EventEntry* evt, BOOL first) {
             }
         }
     }
+#ifdef TARGET_PC
+    {
+        /* a shared battle: what the player's loop covered in their game, each foe's power by its unit */
+        int v[11];
+        s32 k, j;
+        memset(v, 0, sizeof(v));
+        for (k = 0; k < n && k < 11; k++) {
+            v[k] = (int)((w->unitIds[k] << 8) | (w->power[k] & 0xFF));
+        }
+        if (!portSacResult(0, v, 11)) {
+            return 0;
+        }
+        ok = n > 0;
+        for (k = 0; k < n; k++) {
+            for (j = 0; j < 11; j++) {
+                if ((v[j] >> 8) == w->unitIds[k]) {
+                    const int p = v[j] & 0xFF;
+                    if (p != (w->power[k] & 0xFF)) {
+                        w->power[k] = p > 3 ? 3 : p;
+                    }
+                    break;
+                }
+            }
+            if (w->power[k] < 1) {
+                ok = 0;
+            }
+            printf("[sac] Art Attack: unit %d, power %d\n", (int)w->unitIds[k], (int)w->power[k]);
+        }
+        fflush(stdout);
+    }
+#endif
     if (n == 0) {
         ok = 0;
     }
@@ -1189,6 +1254,13 @@ static s32 scissor_damage_sub2(Vec pt) {
 static s32 scissor_ofscreen_ok(EventEntry* evt) {
     EvtWord* args = evt->args;
     ScissorWork* w = GetScissorPtr();
+#ifdef TARGET_PC
+    int covered = (w->flags & 1) != 0; /* (drawn: each screen's own answer, so a shared battle takes the player's) */
+    if (!portSacResult(0, &covered, 1)) {
+        return 0;
+    }
+    w->flags = covered ? w->flags | 1 : w->flags & ~1u;
+#endif
     if (w->flags & 1) {
         evtSetValue(evt, args[0], 1);
     } else {
@@ -1461,6 +1533,11 @@ static s32 star_stone_appear(void) {
 
 /** Waits until the star has dropped into place as the drawing cursor. */
 static s32 wait_star_standby(void) {
+#ifdef TARGET_PC
+    if (GetScissorPtr()->phase == 5) {
+        portSacStart(0); /* (the drawing begins) */
+    }
+#endif
     return GetScissorPtr()->phase == 5 ? 2 : 0;
 }
 

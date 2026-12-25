@@ -854,7 +854,14 @@ EVT_END()
 
 /** Item list for the blue cell door's key window: the Red Key and the Blue Key (-1 ends the list). */
 s32 key_table01[] = {
+#ifdef TARGET_PC
+    /* PC port: the Blue Key first. evt_check01 opens the cell for it alone, but the lock then takes the first of this
+     * list in hand: with both (a randomizer's Blue Key comes in any order) that was the red one, and the red cell
+     * stayed shut */
+    ITEM_BLUE_KEY, ITEM_RED_KEY, -1,
+#else
     ITEM_RED_KEY, ITEM_BLUE_KEY, -1,
+#endif
 };
 
 /**

@@ -30,6 +30,7 @@
 #include "data/mapdata.h"
 #include "mario/mario_pouch.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include "system.h"
 #include "memory.h"
 #include "string.h"
@@ -287,6 +288,7 @@ static USER_FUNC(evt_tou_print_ranking) {
         }
         dwp->page = rank / 11;
         dwp->scroll = dwp->target = dwp->page * 220;
+        WIN_SFX_ONLY(RMS_BOARD_IN);
         printRanking();
         return EVT_RETURN_BLOCK;
     }
@@ -295,16 +297,16 @@ static USER_FUNC(evt_tou_print_ranking) {
     portMenuMark(1);          /* B closes it on every controller (port/include/port/menu_buttons.h) */
 #endif
     if (keyGetButtonTrg(0) & PAD_BUTTON_B) {
-        psndSFXOn((const char*)0x13);
+        WIN_SFX((const char*)0x13, RMS_BOARD_OUT);
         return EVT_RETURN_YIELD;
     }
     if (dwp->page > 0 && (keyGetButtonTrg(0) & PAD_TRIGGER_L)) {
-        psndSFXOn((const char*)5);
+        WIN_SFX((const char*)5, RMS_BOARD_MOVE);
         dwp->page--;
     }
     if (dwp->page < 1 && (keyGetButtonTrg(0) & PAD_TRIGGER_R)) {
         dwp->page++;
-        psndSFXOn((const char*)5);
+        WIN_SFX((const char*)5, RMS_BOARD_MOVE);
     }
     dwp->target = dwp->page * 220;
     dwp->scroll += (dwp->target - dwp->scroll) / 8.0f;

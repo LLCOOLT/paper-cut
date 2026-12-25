@@ -29,6 +29,8 @@ void portRemasterApply(void); /* port/src/aurora/remaster_aurora.c */
 #include "port/view.h"
 #include "port/coop_camera.h"
 #include "port/flip3d.h"
+#include "port/remake_roadcam.h" /* portRemakeRoadHeightRate */
+#include "port/remake_zoom.h"
 #include <stdio.h>
 #include <stdlib.h>
 #endif
@@ -258,7 +260,12 @@ void camMain(void) {
         MTXConcat(rot, camera->view, camera->view);
         MTXConcat(trans, camera->view, camera->view);
 
+#ifdef TARGET_PC
+        /* (a remake room's own camera road: the remake's zoom, in the projection, instead of the one below) */
+        if (!portRemakeZoomCamera(cameraId) && cameraId == CAMERA_3D && !gp->inBattle) {
+#else
         if (cameraId == CAMERA_3D && !gp->inBattle) {
+#endif
             weight = marioGetPtr()->camZoomWeight;
 
             // Focus, M.
@@ -421,6 +428,7 @@ void camDraw(void) {
         }
         portInterpCamera(cameraId); /* frame interpolation by replay: what follows is this camera's */
         if (cameraId == CAMERA_2D) {
+            portDispSceneEffects(); /* a remake room's effects, over its light (dispdrv.h) */
             /* (port passes, not the game's: a replay of the frame runs them again here, interp_replay_aurora.c) */
             portInterpHookBegin();
             /* Remake maps' sun shadow first (remake_sunshadow_aurora.c), Graphics > Ray-traced lighting
@@ -587,6 +595,10 @@ static void cam3dMain(CameraEntry* camera) {
     if (camera->flags & CAM_FLAG_CTRL_OFF) {
         return;
     }
+#ifdef TARGET_PC
+    portRemakeShotsFrame(camera);
+    portRemakeRoadDepth(camera); /* (before Tippi's flip, which moves the near plane from what it finds) */
+#endif
 
     switch (camera->mode) {
         case 1:
@@ -654,8 +666,14 @@ static void cam3dMain(CameraEntry* camera) {
             }
 
             if (!(camera->flags & CAM_FLAG_FOLLOW_Y_OFF)) {
+#ifdef TARGET_PC
+                /* (a remake room's own camera road: slower, as the remake's) */
+                camera->marioPos.y += (((1.0f + marioGetPtr()->camTarget.y) - camera->marioPos.y) *
+                                       portRemakeRoadHeightRate(marioGetCamFollowRate()));
+#else
                 camera->marioPos.y +=
                     (((1.0f + marioGetPtr()->camTarget.y) - camera->marioPos.y) * marioGetCamFollowRate());
+#endif
             }
             camera->marioPos.x = 0.01f + marioGetPtr()->camTarget.x;
             camera->marioPos.z = marioGetPtr()->camTarget.z;
@@ -766,6 +784,18 @@ static void cam3dMain(CameraEntry* camera) {
                     camera->cameraPos.x = (work.pos.x * it) + (work2.pos.x * t);
                     camera->cameraPos.y = (work.pos.y * it) + (work2.pos.y * t);
                     camera->cameraPos.z = (work.pos.z * it) + (work2.pos.z * t);
+#ifdef TARGET_PC
+                    {
+                        /* PC port: between two of the remake's own views along an arc, as the remake's */
+                        const f32 oEye[3] = {work2.pos.x, work2.pos.y, work2.pos.z}, oAt[3] = {work2.at.x, work2.at.y, work2.at.z};
+                        const f32 sEye[3] = {work.pos.x, work.pos.y, work.pos.z}, sAt[3] = {work.at.x, work.at.y, work.at.z};
+                        f32 eye[3], at[3];
+                        if (portRemakeShotArc(oEye, oAt, sEye, sAt, t, eye, at)) {
+                            camera->cameraPos = (Vec){eye[0], eye[1], eye[2]};
+                            camera->cameraAt = (Vec){at[0], at[1], at[2]};
+                        }
+                    }
+#endif
                 }
             }
 #ifdef TARGET_PC

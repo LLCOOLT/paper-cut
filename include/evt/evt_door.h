@@ -32,3 +32,9 @@ USER_FUNC(evt_door_load_mapflag);
 USER_FUNC(evt_door_set_param);
 USER_FUNC(evt_door_end_wait);
 void door_position_sub(s32 type, const char* map, const char* hitIn, const char* hitOut, Vec* in, Vec* out, BOOL mario);
+#ifdef TARGET_PC
+#include "data_tables.h"
+DoorParam* portDoorNamed(const char* mapobj); /* the room's door by its map object, NULL none known */
+BOOL portDoorShown(const char* mapobj);       /* and it is shown from inside now */
+BOOL portDoorWalking(void);                   /* a house's door is being walked through, in or out */
+#endif

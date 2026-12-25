@@ -8,6 +8,9 @@
 #include "battle/battle_stage.h"
 #include "battle/battle_stage_object.h"
 #include "driver/npcdrv.h"
+#ifdef TARGET_PC
+#include "port/rules.h"
+#endif
 
 extern BattleUnitKind unit_hyper_jyugem;
 extern BattleUnitKind unit_jyugem;
@@ -9797,3 +9800,51 @@ NpcTerritoryInfo btl_jon_setup_no_tbl[] = {
     {"BTLNO_JON_100_ZONBABA", 51},
     {0},
 };
+
+#ifdef TARGET_PC
+/* PC port (port/include/port/rules.h, a bounty for each of the Pit's battles): every battle of the Pit and its name.
+ * Made from the symbols above. */
+#define PIT(n) {&btlgrp_jon_jon_##n, "jon_" #n}
+static const struct {
+    const BattleGroupSetup* group;
+    const char* name;
+} sPitNames[] = {
+    PIT(01_01_off_1), PIT(01_01_off_2), PIT(01_01_off_3), PIT(01_02_off_1), PIT(01_02_off_2), PIT(01_02_off_3),
+    PIT(01_03_off_1), PIT(01_03_off_2), PIT(01_03_off_3), PIT(01_04_off_1), PIT(01_04_off_2), PIT(01_04_off_3),
+    PIT(01_05_off_1), PIT(01_05_off_2), PIT(01_05_off_3), PIT(100_01_off_1), PIT(11_01_off_1), PIT(11_01_off_2),
+    PIT(11_01_off_3), PIT(11_02_off_1), PIT(11_02_off_2), PIT(11_02_off_3), PIT(11_03_off_1), PIT(11_03_off_2),
+    PIT(11_03_off_3), PIT(11_04_off_1), PIT(11_04_off_2), PIT(11_04_off_3), PIT(11_05_off_1), PIT(11_05_off_2),
+    PIT(11_05_off_3), PIT(21_01_off_1), PIT(21_01_off_2), PIT(21_01_off_3), PIT(21_02_off_1), PIT(21_02_off_2),
+    PIT(21_02_off_3), PIT(21_03_off_1), PIT(21_03_off_2), PIT(21_03_off_3), PIT(21_04_off_1), PIT(21_04_off_2),
+    PIT(21_04_off_3), PIT(21_05_off_1), PIT(21_05_off_2), PIT(21_05_off_3), PIT(31_01_off_1), PIT(31_01_off_2),
+    PIT(31_01_off_3), PIT(31_02_off_1), PIT(31_02_off_2), PIT(31_02_off_3), PIT(31_03_off_1), PIT(31_03_off_2),
+    PIT(31_03_off_3), PIT(31_04_off_1), PIT(31_04_off_2), PIT(31_04_off_3), PIT(31_05_off_1), PIT(31_05_off_2),
+    PIT(31_05_off_3), PIT(41_01_off_1), PIT(41_01_off_2), PIT(41_01_off_3), PIT(41_02_off_1), PIT(41_02_off_2),
+    PIT(41_02_off_3), PIT(41_03_off_1), PIT(41_03_off_2), PIT(41_03_off_3), PIT(41_04_off_1), PIT(41_04_off_2),
+    PIT(41_04_off_3), PIT(41_05_off_1), PIT(41_05_off_2), PIT(41_05_off_3), PIT(51_01_off_1), PIT(51_01_off_2),
+    PIT(51_01_off_3), PIT(51_02_off_1), PIT(51_02_off_2), PIT(51_02_off_3), PIT(51_03_off_1), PIT(51_03_off_2),
+    PIT(51_03_off_3), PIT(51_04_off_1), PIT(51_04_off_2), PIT(51_04_off_3), PIT(51_05_off_1), PIT(51_05_off_2),
+    PIT(51_05_off_3), PIT(61_01_off_1), PIT(61_01_off_2), PIT(61_01_off_3), PIT(61_02_off_1), PIT(61_02_off_2),
+    PIT(61_02_off_3), PIT(61_03_off_1), PIT(61_03_off_2), PIT(61_03_off_3), PIT(61_04_off_1), PIT(61_04_off_2),
+    PIT(61_04_off_3), PIT(61_05_off_1), PIT(61_05_off_2), PIT(61_05_off_3), PIT(71_01_off_1), PIT(71_01_off_2),
+    PIT(71_01_off_3), PIT(71_02_off_1), PIT(71_02_off_2), PIT(71_02_off_3), PIT(71_03_off_1), PIT(71_03_off_2),
+    PIT(71_03_off_3), PIT(71_04_off_1), PIT(71_04_off_2), PIT(71_04_off_3), PIT(71_05_off_1), PIT(71_05_off_2),
+    PIT(71_05_off_3), PIT(81_01_off_1), PIT(81_01_off_2), PIT(81_01_off_3), PIT(81_02_off_1), PIT(81_02_off_2),
+    PIT(81_02_off_3), PIT(81_03_off_1), PIT(81_03_off_2), PIT(81_03_off_3), PIT(81_04_off_1), PIT(81_04_off_2),
+    PIT(81_04_off_3), PIT(81_05_off_1), PIT(81_05_off_2), PIT(81_05_off_3), PIT(91_01_off_1), PIT(91_01_off_2),
+    PIT(91_01_off_3), PIT(91_02_off_1), PIT(91_02_off_2), PIT(91_02_off_3), PIT(91_03_off_1), PIT(91_03_off_2),
+    PIT(91_03_off_3), PIT(91_04_off_1), PIT(91_04_off_2), PIT(91_04_off_3), PIT(91_05_off_1), PIT(91_05_off_2),
+    PIT(91_05_off_3),
+};
+#undef PIT
+
+const char* portJonGroupName(const struct BattleGroupSetup* group) {
+    unsigned i;
+    for (i = 0; group != NULL && i < sizeof(sPitNames) / sizeof(sPitNames[0]); i++) {
+        if (sPitNames[i].group == group) {
+            return sPitNames[i].name;
+        }
+    }
+    return NULL;
+}
+#endif

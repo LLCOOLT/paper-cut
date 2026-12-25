@@ -1116,12 +1116,18 @@ USER_FUNC(btlevtcmd_audience_code_escape) {
 /** Script: audience reaction to a successful escape. */
 USER_FUNC(btlevtcmd_audience_code_escape_success) {
     BattleAudience_Case_Escape_Good();
+#ifdef TARGET_PC
+    portRulesRanAway(1); // the remake: the next one is harder to leave ("rules_run_streak", port/rules.h)
+#endif
     return EVT_RETURN_DONE;
 }
 
 /** Script: audience reaction to a failed escape. */
 USER_FUNC(btlevtcmd_audience_code_escape_fail) {
     BattleAudience_Case_Escape_Bad();
+#ifdef TARGET_PC
+    portRulesRanAway(0);
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -1150,13 +1156,13 @@ static USER_FUNC(_set_escape_ac_hlp_msg) {
 static USER_FUNC(_get_escape_rate) {
     BattleWork* wp = _battleWorkPointer;
 #ifdef TARGET_PC
-    /* the remake: an easier Run Away gauge against Doopliss ("rules_doopliss", port/rules.h) */
+    /* the remake: a full Run Away gauge while Doopliss can't be hurt ("rules_doopliss", port/rules.h) */
     /* an Archipelago seed's Full Run Bar (the apworld's full_run_bar): the gauge starts full (ac_repeatedly's
        params[7], its starting fill) */
     evtSetValue(event, event->args[0],
-                portApNativeOption(PORT_AP_OPT_FULL_RUN_BAR)
-                    ? 100
-                    : portRulesEscapeRate(wp->fbatInfo->setup->groupSetup->enemyData->unitKindParams->runRate));
+                portRulesEscapeRate(portApNativeOption(PORT_AP_OPT_FULL_RUN_BAR)
+                                        ? 100
+                                        : wp->fbatInfo->setup->groupSetup->enemyData->unitKindParams->runRate));
 #else
     evtSetValue(event, event->args[0],
                 wp->fbatInfo->setup->groupSetup->enemyData->unitKindParams->runRate);

@@ -34,6 +34,7 @@
 #endif
 #ifdef TARGET_PC /* PC port: the header's prototypes are skipped on PC (these are static here) */
 #include "port/remake_music.h"
+#include "port/remake_maps.h"
 static USER_FUNC(door_entry);
 #include "port/players.h"
 #include "port/statesync.h"
@@ -1834,6 +1835,7 @@ USER_FUNC(door_dark_flag) {
     door_dark_flag_sub(on, d->npcs, d->mobjs, d->items);
 #ifdef TARGET_PC
     portDoorSeen(d, on); /* (every way in calls it with 1 as it begins, every way out with 0 as it ends) */
+    portRemakeHouseDoor(d->mapobj); /* (a pipe of ours in there: lit and shown as the house's own things) */
 #endif
     return EVT_RETURN_DONE;
 }
@@ -2110,10 +2112,37 @@ static void portDoorSeen(DoorParam* d, BOOL in) {
     }
 }
 
+/* the room's door by its map object, as the room's own set-up made it known; NULL none (a way in that isn't the door's
+ * walk: evt_door_open_quick wants it, port/src/common/remake_maps_pc.c) */
+DoorParam* portDoorNamed(const char* mapobj) {
+    s32 i;
+    if (gp == NULL || strncmp(sPortDoors.map, gp->currentMapName, sizeof(sPortDoors.map)) != 0) {
+        return NULL;
+    }
+    for (i = 0; i < sPortDoors.n; i++) {
+        if (sPortDoors.d[i]->mapobj != NULL && strcmp(sPortDoors.d[i]->mapobj, mapobj) == 0) {
+            return sPortDoors.d[i];
+        }
+    }
+    return NULL;
+}
+
+/* the door by that map object is the one shown from inside now */
+BOOL portDoorShown(const char* mapobj) {
+    const DoorParam* d = portDoorNamed(mapobj);
+    return d != NULL && portStateSyncDoorInside() == portDoorIdOf(d);
+}
+
+BOOL portDoorWalking(void) {
+    return DoorFLAG != 0;
+}
+
 /* a room loading (mapLoad): none of its doors known yet, and none shown from inside (a room come into again, even
  * the same one, starts outside, whichever script sets its doors up) */
 void portStateSyncDoorRoom(void) {
     memset(&sPortDoors, 0, sizeof(sPortDoors));
+    DoorFLAG = 0; /* (a room left in the middle of a door's walk: its script is gone, and only a room with doors of its
+                     own would have cleared this) */
 }
 
 /* where the door shown from inside now is in the room's own data (port/rel_pc.h portRelDataOffset), 0 nowhere */

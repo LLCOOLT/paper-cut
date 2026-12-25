@@ -1455,7 +1455,7 @@ void winFontSetWidth(Vec pos, Vec scale, GXColor color, f32 width, const char* f
     if (w > width) {
         scale.x *= width / w;
     }
-    winFontSet(pos, scale, color, msg);
+    winFontSet(pos, scale, color, MSG_TEXT(msg));
 }
 #else
 /** Pre-US winFontSet: always formats into a 1 KB buffer, then draws it. */
@@ -1605,7 +1605,7 @@ void winFontSetEdgeWidth(Vec pos, Vec scale, GXColor color, f32 width, const cha
     if (w > width) {
         scale.x *= width / w;
     }
-    winFontSetEdge(pos, scale, color, msg);
+    winFontSetEdge(pos, scale, color, MSG_TEXT(msg));
 }
 #else
 /** Pre-US winFontSetEdge: always formats into a 1 KB buffer. */

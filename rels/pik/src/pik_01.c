@@ -6,6 +6,7 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/open_world.h"
 #endif
 
 #include "mario/mario.h"
@@ -1470,7 +1471,12 @@ EVT_END()
  * i.e. until the pipe to the Rogueport Sewers has been opened from the other side.
  */
 static EVT_BEGIN(evt_switch_init)
+#ifdef TARGET_PC
+    CALL(portEvtOpenPoshleyPipe, LW(0)) // (Paper Cut's open world: a mixed way can lead out of it)
+    IF_INT_EQUAL(LW(0), 0)
+#else
     IF_INT_EQUAL(GSWF(GSWF_TIK17_PIPE_PIK_OPEN), 0)
+#endif
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("S_dakan"), MAPOBJ_FLAG_HIDE)
         CALL(evt_hitobj_onoff, STRING("A_dokan"), 1, 0)
     END_IF

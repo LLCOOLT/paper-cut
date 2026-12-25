@@ -113,6 +113,7 @@ void effDrawMayaPoly(MayaPoly* poly);
 #define PORT_REMAKE_FX_RET(type, x, y, z, scale, call) (call)
 #define PORT_REMAKE_FX_NUMBER(effect, number) ((void)0)
 #define PORT_REMAKE_FX_POS(effect, x, y, z) ((void)0)
+#define PORT_REMAKE_FX_LEVEL(effect, level) ((void)0)
 #define PORT_REMAKE_FX_STATUS(status) ((void)0)
 #define PORT_REMAKE_FX_STATUS_MISS(status, x, y, z) ((void)0)
 #define PORT_REMAKE_FX_ORIENT(effect, yaw, pitch, roll, mx, my, mz, axis) ((void)0)

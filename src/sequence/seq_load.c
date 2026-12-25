@@ -26,6 +26,7 @@
 #include "mario/mario_party.h"
 #include "mario/mariost.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include "system.h"
 #include <dolphin/os.h>
 #include "driver/dispdrv.h"
@@ -35,10 +36,13 @@
 #include "port/alone.h"
 #endif
 #ifdef TARGET_PC
+#include "port/mode_holds.h"
 #include "port/platform.h"
+#include "port/special_places.h"
 #include "port/toggles.h" /* portDrawFrames */
 #include "port/qol.h"
 #include "port/together.h"
+#include "port/statesync.h" /* portCoopOwnFileSelect */
 /* a new file asked for from outside the file menu (the launcher's New adventure, a test's $TTYD_FILES_NEW:
    port/include/port/together.h): its slot chosen and its name entry skipped */
 static int sAutoNew;
@@ -156,6 +160,8 @@ typedef struct WinDt {
 
 // SFX(id): plays a sound effect by its numeric id (psndSFXOn takes a name or an id).
 #define SFX(id) psndSFXOn((const char*)(id))
+// SFX_AS(id, key): the same, or the remake's own for that place.
+#define SFX_AS(id, key) WIN_SFX((const char*)(id), key)
 // SLOTFLAGS(i): the flags word of save slot i.
 #define SLOTFLAGS(i) (cardGetFilePtr()->saves[(i)].data.flags)
 
@@ -532,7 +538,7 @@ static void loadMouse(u32* trg, u32* dir) {
         *trg |= kind == 1 ? PAD_BUTTON_A : 0;
     } else {
         wp->slot = i;
-        SFX(i < 4 ? 9 : 5);
+        SFX_AS(i < 4 ? 9 : 5, RMS_FILE_MOVE);
     }
 }
 #endif
@@ -605,6 +611,7 @@ static void loadMain(SequenceWork* seq) {
 
     switch (wp->state) {
         case 0:
+            WIN_SFX_ONLY(RMS_FILE_IN);
             wp->state++;
         case 1:
             wp->msg = msgSearch("msg_savefile_select");
@@ -695,11 +702,11 @@ static void loadMain(SequenceWork* seq) {
                     case 2:
                     case 3:
                         if (flags & CARD_SAVE_FLAG_CORRUPT) {
-                            SFX(0x13);
+                            SFX_AS(0x13, RMS_FILE_NO);
                         } else if (flags & CARD_SAVE_FLAG_EMPTY) {
 #ifdef TTYD_BACKEND_AURORA
                             if (portAdventureSetupOpen(wp->slot)) {
-                                SFX(0x12); /* (the new file's setup page first: adventure_setup.h) */
+                                SFX_AS(0x12, RMS_FILE_CHOSEN); /* (the new file's setup page first: adventure_setup.h) */
                                 break;
                             }
 #endif
@@ -708,16 +715,16 @@ static void loadMain(SequenceWork* seq) {
                                 /* Start in Rogueport on Offer: which way in, asked (port/include/port/gameplus.h) */
                                 portTipOffer(PORT_TIP_ROGUEPORT); /* (the window says what it gives: seen) */
                                 portNewFilePickOpen(loadNewGameName(), 0);
-                                SFX(0x12);
+                                SFX_AS(0x12, RMS_FILE_CHOSEN);
                                 break;
                             }
                             portQuickStartPick(portQuickStartDefault()); /* (Always: {A} starts in Rogueport) */
 #endif
                             wp->state = 0x1e;
-                            SFX(0x12);
+                            SFX_AS(0x12, RMS_FILE_CHOSEN);
                         } else {
                             wp->state = 0x14;
-                            SFX(0x12);
+                            SFX_AS(0x12, RMS_FILE_CHOSEN);
                         }
                         break;
                     case 4:
@@ -729,11 +736,11 @@ static void loadMain(SequenceWork* seq) {
                                 }
                             }
                             if (i < 4) {
-                                SFX(0x12);
+                                SFX_AS(0x12, RMS_FILE_CHOSEN);
                                 wp->slot = 0;
                                 wp->state = 0x28;
                             } else {
-                                SFX(0x13);
+                                SFX_AS(0x13, RMS_FILE_NO);
                             }
                         }
                         break;
@@ -746,39 +753,39 @@ static void loadMain(SequenceWork* seq) {
                                 }
                             }
                             if (i < 4) {
-                                SFX(0x12);
+                                SFX_AS(0x12, RMS_FILE_CHOSEN);
                                 wp->slot = 0;
                                 wp->state = 0x32;
                             } else {
-                                SFX(0x13);
+                                SFX_AS(0x13, RMS_FILE_NO);
                             }
                         }
                         break;
                     case 6:
-                        SFX(0x13);
+                        SFX_AS(0x13, RMS_FILE_BACK);
                         wp->state = 0xa;
                         break;
                     case 7:
-                        SFX(0x12);
+                        SFX_AS(0x12, RMS_FILE_CHOSEN);
 #if VERSION >= VERSION_JP
                         psndBGMOff(PSND_FADE_DIP_TO(10));
 #endif
                         wp->state = 0x64;
                         break;
                     case 8:
-                        SFX(0x12);
+                        SFX_AS(0x12, RMS_FILE_CHOSEN);
                         wp->state = 0xc8;
                         break;
                 }
             } else if (trg & PAD_BUTTON_B) {
-                SFX(0x13);
+                SFX_AS(0x13, RMS_FILE_BACK);
                 wp->state = 0xa;
             }
             if (prev != wp->slot) {
                 if (wp->slot < 4) {
-                    SFX(9);
+                    SFX_AS(9, RMS_FILE_MOVE);
                 } else {
-                    SFX(5);
+                    SFX_AS(5, RMS_FILE_MOVE);
                 }
             }
             wp->tx = win_dt[wp->slot].x + win_dt[wp->slot].ofsX;
@@ -803,6 +810,7 @@ static void loadMain(SequenceWork* seq) {
             if (!evtCheckID(wp->evt->eventId)) {
                 wp->flags &= ~LOAD_FLAG_EVENT_RUNNING;
                 if (evtGetValue(NULL, (s32)0xFD050F80) == 1) {
+                    WIN_SFX_ONLY(RMS_FILE_START);
                     wp->state++;
                 } else {
                     wp->state = 1;
@@ -828,7 +836,17 @@ static void loadMain(SequenceWork* seq) {
         case 0x18:
             if (!evtCheckID(wp->evt->eventId)) {
                 wp->flags &= ~LOAD_FLAG_EVENT_RUNNING;
+#ifdef TARGET_PC
+                {
+                    const int own = portCoopOwnFileSelect(wp->slot); /* (kept while playing online: port/statesync.h) */
+                    continueGame();
+                    if (own) {
+                        portCoopOwnFileSelectAfter(wp->slot);
+                    }
+                }
+#else
                 continueGame();
+#endif
             }
             break;
         case 0x1e:
@@ -941,23 +959,23 @@ static void loadMain(SequenceWork* seq) {
                 if (prev < 4) {
                     flags = SLOTFLAGS(wp->slot);
                     if ((flags & CARD_SAVE_FLAG_CORRUPT) || !(flags & CARD_SAVE_FLAG_EMPTY)) {
-                        SFX(0x12);
+                        SFX_AS(0x12, RMS_FILE_CHOSEN);
                         wp->state++;
                     } else {
-                        SFX(0x13);
+                        SFX_AS(0x13, RMS_FILE_NO);
                     }
                 } else {
                     wp->slot = 4;
                     wp->state = 1;
-                    SFX(0x13);
+                    SFX_AS(0x13, RMS_FILE_BACK);
                 }
             } else if (trg & PAD_BUTTON_B) {
                 wp->slot = 4;
                 wp->state = 1;
-                SFX(0x13);
+                SFX_AS(0x13, RMS_FILE_BACK);
             }
             if (prev != wp->slot && wp->slot < 4) {
-                SFX(9);
+                SFX_AS(9, RMS_FILE_MOVE);
             }
             wp->tx = win_dt2[wp->slot].x + win_dt2[wp->slot].ofsX;
             wp->ty = win_dt2[wp->slot].y + win_dt2[wp->slot].ofsY;
@@ -1006,20 +1024,20 @@ static void loadMain(SequenceWork* seq) {
                         wp->copySrc = wp->slot;
                         wp->copyDst = (wp->copySrc + 1) % 4;
                         wp->slot = wp->copyDst;
-                        SFX(0x12);
+                        SFX_AS(0x12, RMS_FILE_CHOSEN);
                     }
                 } else {
                     wp->slot = 5;
                     wp->state = 1;
-                    SFX(0x13);
+                    SFX_AS(0x13, RMS_COPY_BACK);
                 }
             } else if (trg & PAD_BUTTON_B) {
                 wp->slot = 5;
                 wp->state = 1;
-                SFX(0x13);
+                SFX_AS(0x13, RMS_COPY_BACK);
             }
             if (prev != wp->slot && wp->slot < 4) {
-                SFX(9);
+                SFX_AS(9, RMS_FILE_MOVE);
             }
             wp->tx = win_dt2[wp->slot].x + win_dt2[wp->slot].ofsX;
             wp->ty = win_dt2[wp->slot].y + win_dt2[wp->slot].ofsY;
@@ -1046,14 +1064,14 @@ static void loadMain(SequenceWork* seq) {
             } else if (trg & PAD_BUTTON_A) {
                 wp->state = 0x34;
                 wp->copyDst = wp->slot;
-                SFX(0x12);
+                SFX_AS(0x12, RMS_COPY_TO);
             } else if (trg & PAD_BUTTON_B) {
                 wp->slot = wp->copySrc;
                 wp->state = 0x32;
-                SFX(0x13);
+                SFX_AS(0x13, RMS_COPY_BACK);
             }
             if (prev != wp->slot && wp->slot < 4) {
-                SFX(9);
+                SFX_AS(9, RMS_FILE_MOVE);
             }
             wp->copyDst = wp->slot;
             wp->tx = win_dt2[wp->slot].x + win_dt2[wp->slot].ofsX;
@@ -2071,6 +2089,12 @@ static void continueGame(void) {
 void portRelEpilogNow(void); /* port/rel_pc.h */
 void portContinueGame(s32 slot) {
     s32 i;
+    /* what holds the file being left (a mode, a trial, a level, a visit) ends before the new one is in: it would put
+     * the old one's pouch and story into it later (port/include/port/mode_holds.h) */
+#ifdef TTYD_BACKEND_AURORA
+    portModeHoldsFileGoes();
+#endif
+    portSpecialSeq(SEQ_LOAD);
     wp->slot = slot;
     for (i = 0; i < 5; i++) { /* FadeWork.entries (fadedrv.h) */
         fadeReset(i);

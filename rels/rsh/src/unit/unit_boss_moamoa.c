@@ -22,6 +22,9 @@
 #include "battle/battle_database_common.h"
 #include "data_tables.h"
 #include "driver/extdrv.h"
+#ifdef TARGET_PC
+#include "port/remake_swarm.h" /* the swarm as the remake's figures */
+#endif
 #include "evt/evt_ext.h"
 #include "evt/evt_npc.h"
 #include "rsh.h"
@@ -1374,6 +1377,9 @@ static void ext_moamoa_init(void) {
     ExtdrvPose* pose;
     BtlMoamoa* elem;
 
+#ifdef TARGET_PC
+    portRemakeSwarmLoad();
+#endif
     pose = extGetPosePtr();
     elem = wp->elems;
     wp->targetScale = 1.0f;
@@ -1524,12 +1530,18 @@ static void ext_moamoa_main(void) {
 
 /** Draw callback of the boss swarm: loads the ext driver state and draws all sprites. */
 static void moamoa_draw(CameraId cameraId, void* param) {
+#ifdef TARGET_PC
+    if (!portRemakeSwarmDraw(0)) {
+#endif
     extLoadRenderMode();
     extLoadVertex();
     extLoadTexture();
     extLoadTev();
     extDraw();
     extLoadTextureExit();
+#ifdef TARGET_PC
+    }
+#endif
 }
 
 /**

@@ -6,6 +6,7 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/scene_skip.h"
+#include "port/statesync.h" /* (portStateSyncPage) */
 #include "port/remake_icons.h"
 #endif
 
@@ -312,7 +313,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                             gor_yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle2_minigame1"), 165);
 #endif
                             if (wp->mul < 0x100) {
-                                sprintf(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
+                                MSG_SPRINTF(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
                             } else {
                                 sprintf(buf, "%2d", wp->mul - 0x100);
                             }
@@ -323,13 +324,13 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
 #else
                             gor_yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle5_minigame1"), 165);
 #endif
-                            sprintf(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
+                            MSG_SPRINTF(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
                             FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 8.0f + wp->y, 18.0f, buf);
                         }
                     }
                 } else {
                     FontDrawColor((GXColor){0xFF, 0x3F, 0x3F, 0xFF});
-                    sprintf(buf, msgSearch("menu_error_minigame1"));
+                    MSG_SPRINTF(buf, msgSearch("menu_error_minigame1"));
 #if VERSION >= VERSION_US
                     yuuDrawRight(150.4f, 56.0f + wp->y, 1.0f, buf, 140, wp);
 #else
@@ -436,7 +437,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                             FontDrawScale(1.0f);
 #endif
                             if (wp->mul < 0x100) {
-                                sprintf(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
+                                MSG_SPRINTF(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
                             } else {
                                 sprintf(buf, "%2d", wp->mul - 0x100);
                             }
@@ -448,16 +449,16 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                             gor_yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle5_minigame1"), 165);
                             FontDrawScale(1.0f);
 #endif
-                            sprintf(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
+                            MSG_SPRINTF(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
                             FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 8.0f + wp->y, 18.0f, buf);
                         }
                     }
                 } else {
                     FontDrawColor((GXColor){0xFF, 0x3F, 0x3F, 0xFF});
                     if (wp->type == 3) {
-                        sprintf(buf, msgSearch("menu_error_minigame2"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame2"));
                     } else {
-                        sprintf(buf, msgSearch("menu_error_minigame3"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame3"));
                     }
 #if VERSION >= VERSION_US
                     yuuDrawLeft(37.59999f + wp->x, 56.0f + wp->y, 1.0f, buf, 140);
@@ -489,7 +490,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                             gor_yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle2_minigame4"), 165);
 #endif
                             if (wp->mul < 0x100) {
-                                sprintf(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
+                                MSG_SPRINTF(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
                             } else {
                                 sprintf(buf, "%2d", wp->mul - 0x100);
                             }
@@ -500,13 +501,13 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
 #else
                             gor_yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle5_minigame1"), 165);
 #endif
-                            sprintf(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
+                            MSG_SPRINTF(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
                             FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 8.0f + wp->y, 18.0f, buf);
                         }
                     }
                 } else {
                     FontDrawColor((GXColor){0xFF, 0x3F, 0x3F, 0xFF});
-                    sprintf(buf, msgSearch("menu_error_minigame4"));
+                    MSG_SPRINTF(buf, msgSearch("menu_error_minigame4"));
 #if VERSION >= VERSION_US
                     yuuDrawLeft(37.59999f + wp->x, 56.0f + wp->y, 1.0f, buf, 140);
 #else
@@ -519,7 +520,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
         FontDrawScale(1.0f);
         FontDrawColor((GXColor){0x00, 0x00, 0x00, 0xFF});
 #if VERSION <= VERSION_DEMO_JP
-        sprintf(buf, msgSearch("menu_subtitle3_totalmonte"));
+        MSG_SPRINTF(buf, msgSearch("menu_subtitle3_totalmonte"));
         FontDrawMessage(-150.4f + wp->x, -40.0f + wp->y, buf);
 #else
         gor_yuuranking_draw_msg_fit(-150.4f + wp->x, -40.0f + wp->y, 1.0f, msgSearch("menu_subtitle3_totalmonte"), 165);
@@ -636,7 +637,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
 #if VERSION >= VERSION_US
                         yuuDrawLeft(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), 1.0f, msgSearch("menu_error_minigame1"), 160);
 #else
-                        sprintf(buf, msgSearch("menu_error_minigame1"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame1"));
                         FontDrawMessage(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), buf);
 #endif
                     }
@@ -666,9 +667,9 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                         FontDrawStringPitch(75.19998f + wp->x, wp->y + (104.0f - 24.0f * ofs), 18.0f, buf);
                     } else {
                         if (wp->type == 3) {
-                            sprintf(buf, msgSearch("menu_error_minigame2"));
+                            MSG_SPRINTF(buf, msgSearch("menu_error_minigame2"));
                         } else {
-                            sprintf(buf, msgSearch("menu_error_minigame3"));
+                            MSG_SPRINTF(buf, msgSearch("menu_error_minigame3"));
                         }
 #if VERSION >= VERSION_US
                         yuuDrawLeft(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), 1.0f, buf, 160);
@@ -691,7 +692,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
 #if VERSION >= VERSION_US
                         yuuDrawLeft(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), 1.0f, msgSearch("menu_error_minigame4"), 160);
 #else
-                        sprintf(buf, msgSearch("menu_error_minigame4"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame4"));
                         FontDrawMessage(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), buf);
 #endif
                     }
@@ -700,6 +701,82 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
         }
     }
 }
+
+#ifdef TARGET_PC
+/* Playing together online: the ranking read at the board, on every guest's screen (port/statesync.h
+ * portStateSyncPage): three pages, two of its five rows in each (v[0] the game and which rows are there, v[1..4]
+ * their scores and Piantas), as the host's records have them */
+static void rankShare(const YuuRankingWork* wp) {
+    int page, i;
+    if (wp->mode != 2 || wp->type < 0 || wp->type > 3) {
+        return;
+    }
+    for (page = 0; page < 3; page++) {
+        int v[5] = {wp->type, 0, 0, 0, 0};
+        for (i = 0; i < 2 && page * 2 + i < 5; i++) {
+            const int row = page * 2 + i;
+            v[0] |= (YURANK(yuwp->recordOn)[wp->type][row] != 0) << (4 + i);
+            v[1 + 2 * i] = YURANK(yuwp->recordScore)[wp->type][row];
+            v[2 + 2 * i] = YURANK(yuwp->recordParam)[wp->type][row];
+        }
+        portStateSyncPage(SS_PAGE_RANK + page, v);
+    }
+}
+
+static YuuRankingWork* _wp; /* (this game's own board) */
+
+static struct {
+    YuuRankingWork work;
+    s32 on[6], score[6], param[6];
+} sRankCopy;
+
+/* (this game's own records stand aside while the host's rows are drawn) */
+static void rankSwap(void) {
+    const int t = sRankCopy.work.type;
+    int i;
+    for (i = 0; i < 6; i++) {
+        const s32 on = YURANK(yuwp->recordOn)[t][i], score = YURANK(yuwp->recordScore)[t][i],
+                  param = YURANK(yuwp->recordParam)[t][i];
+        YURANK(yuwp->recordOn)[t][i] = sRankCopy.on[i];
+        YURANK(yuwp->recordScore)[t][i] = sRankCopy.score[i];
+        YURANK(yuwp->recordParam)[t][i] = sRankCopy.param[i];
+        sRankCopy.on[i] = on;
+        sRankCopy.score[i] = score;
+        sRankCopy.param[i] = param;
+    }
+}
+
+static void rankCopyDisp(CameraId camera, void* param) {
+    rankSwap();
+    evt_yuuranking_disp_func(camera, param);
+    rankSwap();
+}
+
+int portRankCopy(const int v[3][5]) {
+    int page, i;
+    if (v == NULL || _wp != NULL || strncmp(gp->currentMapName, "gor_03", 6) != 0) {
+        return 0;
+    }
+    memset(&sRankCopy, 0, sizeof(sRankCopy));
+    sRankCopy.work.type = v[0][0] & 3;
+    sRankCopy.work.mode = 2;
+    sRankCopy.work.rank = -1;
+    sRankCopy.work.max = 10000;
+    for (page = 0; page < 3; page++) {
+        if ((v[page][0] & 3) != sRankCopy.work.type) {
+            return 0; /* (another game's rows still coming) */
+        }
+        for (i = 0; i < 2 && page * 2 + i < 5; i++) {
+            const int row = page * 2 + i, score = v[page][1 + 2 * i], param = v[page][2 + 2 * i];
+            sRankCopy.on[row] = v[page][0] >> (4 + i) & 1;
+            sRankCopy.score[row] = score < -1 ? -1 : score > 9999999 ? 9999999 : score;
+            sRankCopy.param[row] = param < 0 ? 0 : param > 9999 ? 9999 : param;
+        }
+    }
+    dispEntry(CAMERA_2D, 1000.0f, 0, rankCopyDisp, &sRankCopy.work);
+    return 1;
+}
+#endif
 
 /**
  * Per-frame driver of the ranking board (work block in LW(0)).
@@ -716,6 +793,9 @@ static USER_FUNC(evt_yuuranking_main_func) {
         return EVT_RETURN_DONE;
     }
     dispEntry(CAMERA_2D, 1000.0f, 0, evt_yuuranking_disp_func, wp);
+#ifdef TARGET_PC
+    rankShare(wp);
+#endif
     if (wp->mode == 0) {
         switch (wp->phase) {
             case 0:

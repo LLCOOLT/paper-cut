@@ -16,6 +16,7 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/companion_menu.h"
+#include "driver/dispdrv.h"
 #include "port/remake_fx.h" /* the PORT_REMAKE_FX_* calls past the entry line (effdrv.h has only that) */
 #endif
 #if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
@@ -386,6 +387,9 @@ void effAutoRelease(BOOL inBattle) {
         if (entry->flags & EFFECT_FLAG_IN_USE && (s32)entry->inBattle == inBattle && entry && entry->flags) {
 #ifdef TARGET_PC
             portRemakeFxRelease(entry);
+            /* (an entry an N64 effect took and gave up on before its work, a zero count or direction: no work to
+               free; the battle's end freed NULL, a crash: Tippi's Rainbow Flutter, then Run Away) */
+            if (entry->userdata != NULL)
 #endif
             __memFree(HEAP_EFFECT, entry->userdata);
             entry->flags = 0;
@@ -469,6 +473,9 @@ void effMain(void) {
     int count = wp->count;
     EffectEntry* entry = wp->entries;
 
+#ifdef TARGET_PC
+    portDispEffects(1); /* (dispdrv.h: drawn after a remake room's light) */
+#endif
     for (i = 0; i < count; i++, entry++) {
         if (gp->inBattle) {
             if ((s32)entry->inBattle != 1) {
@@ -492,6 +499,7 @@ void effMain(void) {
     }
 #ifdef TARGET_PC
     portRemakeFxFrame();
+    portDispEffects(0);
 #endif
     if ((u32)wp->language != (u32)gp->language) {
         if (wp->handle) {
@@ -519,6 +527,7 @@ void effDelete(EffectEntry* effect) {
     if (effect && effect->flags) {
 #ifdef TARGET_PC
         portRemakeFxRelease(effect);
+        if (effect->userdata != NULL) /* (as effAutoRelease) */
 #endif
         __memFree(HEAP_EFFECT, effect->userdata);
         effect->flags = 0;

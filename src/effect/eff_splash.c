@@ -17,6 +17,9 @@
 #include "libc_decls.h"
 #ifdef TARGET_PC
 #include "port/widescreen.h" /* (portGameEfbX: a float, cut to an int's bits when it was undeclared) */
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
 #endif
 
 static void effSplashMain(EffectEntry* effect);
@@ -492,13 +495,13 @@ static void effSplashDisp(CameraId cameraId, EffectEntry* effect) {
             case 0:
             case 1:
             case 4:
-                PSMTXTrans(trans, (f32)gp->retraceCount / 20.0f, 0.0f, 0.0f);
+                PSMTXTrans(trans, PORT_RETRACE_F() / 20.0f, 0.0f, 0.0f);
                 break;
             case 2:
-                PSMTXTrans(trans, (f32)gp->retraceCount / 40.0f, 0.0f, 0.0f);
+                PSMTXTrans(trans, PORT_RETRACE_F() / 40.0f, 0.0f, 0.0f);
                 break;
             case 3:
-                PSMTXTrans(trans, (f32)gp->retraceCount / 10.0f, 0.0f, 0.0f);
+                PSMTXTrans(trans, PORT_RETRACE_F() / 10.0f, 0.0f, 0.0f);
                 break;
         }
         GXLoadTexMtxImm(trans, GX_TEXMTX0, GX_MTX2x4);

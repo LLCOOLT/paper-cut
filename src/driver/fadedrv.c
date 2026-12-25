@@ -38,6 +38,8 @@
 #include "port/room_offscreen.h"   /* portRemakeOffsPipe: the remake's pipe-link fade set up */
 #endif
 #include "../../port/settings/hd/remake_3d_api/room_lit_hold.h" /* portRemakeRoomLitHold */
+#include "port/remake_maps.h"      /* portRemakeHouseFade */
+#include "port/remake_movie.h" /* portRemakeMovieCoversNow: no lit hold under a movie */
 #include <stdio.h>
 #include <stdlib.h>
 static int portRemakeGcSideCurtain(void) {
@@ -746,6 +748,86 @@ int portFadeCovered(void) {
     return 0;
 }
 
+/* Playing together online (port/statesync.h portStateSyncPage): the host's scene goes dark (an inn's night), and every
+ * guest's screen with it: the plain fades of the first slot, by what started them */
+static int fadeShareOut(int type) {
+    return type == FADE_OUT_IRIS || type == FADE_OUT_SPOT || type == FADE_OUT_SPOT_3D || type == FADE_OUT_BLACK ||
+           type == FADE_OUT_BLACK_2D || type == FADE_OUT_BLACK_3D;
+}
+
+static int fadeShareIn(int type) {
+    return type == FADE_IN_IRIS || type == FADE_IN_SPOT || type == FADE_IN_SPOT_3D || type == FADE_IN_BLACK ||
+           type == FADE_IN_BLACK_2D || type == FADE_IN_BLACK_3D;
+}
+
+int portFadeShareState(int v[5]) {
+    const FadeEntry* e = wp != NULL ? &wp->entries[0] : NULL;
+    memset(v, 0, 5 * sizeof(int));
+    if (e == NULL || wp->lastEntryId != 0 || !(e->flags & FADE_ENTRY_ACTIVE) || seqGetSeq() != SEQ_GAME || seqCheckSeq() ||
+        !(fadeShareOut(e->type) || (fadeShareIn(e->type) && !(e->flags & FADE_ENTRY_FINISHED)))) {
+        return 0;
+    }
+    v[0] = (int)e->type;
+    v[1] = e->duration > 10000 ? 10000 : (int)e->duration;
+    v[2] = e->color.r << 16 | e->color.g << 8 | e->color.b;
+    v[3] = (int)e->fadeSpotX;
+    v[4] = (int)e->fadeSpotY;
+    return 1;
+}
+
+static int sType; /* the last of the host's played here */
+
+/* the session over: a screen the host's scene left dark opens again */
+void portFadeShareEnd(void) {
+    if (wp != NULL && fadeShareOut(sType) && wp->lastEntryId == 0 && (wp->entries[0].flags & FADE_ENTRY_ACTIVE) &&
+        wp->entries[0].type == (FadeType)sType && seqGetSeq() == SEQ_GAME && !seqCheckSeq()) {
+        fadeEntry(FADE_IN_BLACK, 300, (GXColor){0, 0, 0, 0xFF});
+    }
+    sType = 0;
+}
+
+int portFadeShareCopy(const int* v) {
+    static int sGone;  /* frames since the host's word on a dark screen ended without its fade in */
+    const FadeEntry* e = wp != NULL ? &wp->entries[0] : NULL;
+    if (e == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle) {
+        sType = 0; /* (a room change or a battle: its own fades) */
+        return 0;
+    }
+    if (v == NULL || !(fadeShareOut(v[0]) || fadeShareIn(v[0]))) {
+        if (fadeShareOut(sType) && wp->lastEntryId == 0 && (e->flags & FADE_ENTRY_ACTIVE) && e->type == (FadeType)sType) {
+            /* (its fade in never came: the room change it covers comes meanwhile, or the picture comes back) */
+            if (++sGone < 180) {
+                return 1;
+            }
+            fadeEntry(FADE_IN_BLACK, 300, (GXColor){0, 0, 0, 0xFF});
+        }
+        sType = 0;
+        return 0;
+    }
+    sGone = 0;
+    if (v[0] != sType) {
+        const int in = fadeShareIn(v[0]);
+        const int was = sType;
+        sType = v[0];
+        if (!(in && !fadeShareOut(was)) && /* (opening on a picture that never closed here) */
+            !((e->flags & FADE_ENTRY_ACTIVE) && wp->lastEntryId == 0 && (int)e->type == v[0])) {
+            const int ms = v[1] < 0 ? 0 : v[1] > 10000 ? 10000 : v[1];
+            const int x = v[3] < -400 ? -400 : v[3] > 400 ? 400 : v[3];
+            const int y = v[4] < -400 ? -400 : v[4] > 400 ? 400 : v[4];
+            fadeSetSpotPos((f32)x, (f32)y);
+            fadeEntry(v[0], ms, (GXColor){(u8)(v[2] >> 16), (u8)(v[2] >> 8), (u8)v[2], 0xFF});
+        }
+    }
+    return 1;
+}
+
+/* a fade in (or the pipe's way out) held closed for a room's graphics this frame (screen_live.h portFadeHeld) */
+static int sPortFadeHeld;
+
+int portFadeHeld(void) {
+    return sPortFadeHeld;
+}
+
 /* the fade in held closed for the custom draws' pipelines (portWorkerPipelinesCoverHold), unless the player presses:
  * the game goes on behind a fade (a battle's menu, Mario's control), never played blind */
 static int portFadePipelinesHold(void) {
@@ -757,6 +839,57 @@ static int portFadePipelinesHold(void) {
         return 0;
     }
     return 1;
+}
+
+/* port/include/port/screen_live.h: the picture hidden now (the pipe's black or the white-out, the last fade a fade
+ * out that ended, or a fade in still nearly closed: its progress at 0.9 or more, as held for a room's loads). By the
+ * fade's own progress, not its timing: an instant fade in (duration 0) left active reads clear */
+int portScreenHidden(void) {
+    s32 i;
+    if (wp == NULL) {
+        return 0;
+    }
+    if (wp->flags & (FADE_WORK_BLACK_SCREEN | FADE_WORK_WHITE_OUT)) {
+        return 1;
+    }
+    for (i = 0; i < 5; i++) {
+        const FadeEntry* entry = &wp->entries[i];
+        if (!(entry->flags & FADE_ENTRY_ACTIVE)) {
+            continue;
+        }
+        switch (entry->type) {
+            case FADE_OUT_IRIS:
+            case FADE_OUT_SPOT:
+            case FADE_OUT_SPOT_3D:
+            case FADE_OUT_BLACK:
+            case FADE_OUT_BLACK_2D:
+            case FADE_COVER_BLACK_2D:
+            case FADE_OUT_BLACK_3D:
+            case FADE_OUT_WHITE:
+            case FADE_OUT_WHITE_2D:
+            case FADE_OUT_WHITE_3D:
+                if ((entry->flags & FADE_ENTRY_FINISHED) && i == wp->lastEntryId) {
+                    return 1;
+                }
+                break;
+            case FADE_IN_IRIS:
+            case FADE_IN_SPOT:
+            case FADE_IN_SPOT_3D:
+            case FADE_IN_BLACK:
+            case FADE_IN_BLACK_2D:
+            case FADE_IN_BLACK_3D:
+            case FADE_IN_WHITE:
+            case FADE_IN_WHITE_2D:
+            case FADE_IN_WHITE_3D:
+                if (!(entry->flags & FADE_ENTRY_FINISHED) && entry->progress >= 0.9f) {
+                    return 1;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+    return 0;
 }
 
 /* port/include/port/screen_live.h: the field on screen now, or what hides it */
@@ -839,6 +972,9 @@ void PORT_HOOKABLE(fadeMain)(void) {
     FadeEntry* entry;
     s32 i;
 
+#ifdef TARGET_PC
+    sPortFadeHeld = 0; /* (set again by each hold below, while it holds) */
+#endif
     entry = &wp->entries[0];
     for (i = 0; i < 5; i++, entry++) {
         if (!(entry->flags & FADE_ENTRY_ACTIVE)) {
@@ -866,14 +1002,19 @@ void PORT_HOOKABLE(fadeMain)(void) {
 #else
                         if (entry->duration != 0) {
 #ifdef TARGET_PC
-                            if (portRemakeRoomLitHold()) {
+                            /* (asked each frame all the same, so its waits run out as ever; a remake movie over the
+                               whole frame hides the room, which it never draws: the hold then only kept the movie
+                               black, the opening's first 3 s and its first narration window, remakemovie_opening) */
+                            if (portRemakeRoomLitHold() && !portRemakeMovieCoversNow()) {
                                 /* the remake rooms: the fade into the room held closed until its light is drawn,
                                    a few seconds at most (room_lit_hold.h): never an unlit room lit on screen */
+                                sPortFadeHeld = 1;
                             } else if (entry->elapsed <= 0.1f * (f32)entry->duration && portFadePipelinesHold()) {
                                 /* any room: the custom draws' pipelines its first frames asked for, built off the
                                    game thread behind the fade, closed until they are (room_lit_hold.h); the fade
                                    then plays whole */
                                 entry->elapsed = 0.0f;
+                                sPortFadeHeld = 1;
                             } else
 #endif
                             if ((s32)entry->delayFrames != 0) {
@@ -894,6 +1035,7 @@ void PORT_HOOKABLE(fadeMain)(void) {
                         if (portRemakeRoomLitHold() || portFadePipelinesHold()) {
                             entry->progress = 1.0f; /* (an instant fade into a remake room: closed until it is lit;
                                                        any room: until its first frames' custom pipelines are built) */
+                            sPortFadeHeld = 1;
                         } else
 #endif
                         {
@@ -963,6 +1105,9 @@ void PORT_HOOKABLE(fadeMain)(void) {
                         ) {
                             if (entry->paperPoseId < 0 && (entry->type == FADE_PIPE_UP_A2 || entry->type == FADE_PIPE_DOWN_A2 || entry->type == FADE_PIPE_LEFT_A2 || entry->type == FADE_PIPE_RIGHT_A2)) {
                                 wp->flags |= FADE_WORK_BLACK_SCREEN;
+#ifdef TARGET_PC
+                                sPortFadeHeld = 1;
+#endif
                             }
                             break;
                         }
@@ -974,6 +1119,14 @@ void PORT_HOOKABLE(fadeMain)(void) {
                             entry->image = NULL;
                         }
                         entry->paperPoseId = animPaperPoseEntry(entry->animFile, entry->imageType);
+#ifdef TARGET_PC
+                        /* a pipe inside a house (Twilight Town's): an open house has the rest of the room blended
+                           away, and the paper with it; kept out of that, as the page flips' is */
+                        if (portRemakeHouseFade()) {
+                            animPoseSetMaterialFlagOn(entry->paperPoseId,
+                                                      ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
+                        }
+#endif
                         imgEntry("fImg_dokan", entry->imageType);
                         entry->image = imgNameToPtr("fImg_dokan", entry->imageType);
                         entry->image->poseId = animPaperPoseGetId(entry->animFile, entry->imageType);

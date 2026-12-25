@@ -36,6 +36,7 @@
 #include "port/remake_maps.h"
 #include "port/remake_3d.h"
 #include "port/remake_collision.h"
+#include "port/spring_ceiling.h"
 #include "port/remake_3d_stage_pc.h"
 #include "port/flip3d.h"
 #include "port/statesync.h"
@@ -122,6 +123,13 @@ static MapObject* mapEntrySub(MapFileJoint* joint, MapObject* parent, Mtx mtx, B
 static void mapFlgOff(MapObject* obj, u32 flags, BOOL doNext);
 static void mapFlgOn(MapObject* obj, u32 flags, BOOL doNext);
 void mapGetBoundingBox(Vec* min, Vec* max);
+#ifdef TARGET_PC
+/* the frame count the draws pulse and scroll by: between game frames in an in-between frame (port/platform.h) */
+#define MAP_RETRACE_F portInterpRetraceF()
+#else
+#define MAP_RETRACE_F ((f32)gp->retraceCount)
+#endif
+
 static void mapGetJointsSub(MapFileJoint* joint, s32* numJoints);
 static void mapObjGetPosSub(MapObject* obj, Vec* sum, s32* count, BOOL doNext);
 static void mapReCalcMatrix(MapObject* obj, Mtx mtx, BOOL force);
@@ -1126,15 +1134,12 @@ static void _mapLoad(MapWork* wp, BOOL group, const char* map) {
         } else {
             wp->entries[group].flags &= 0x7FFF;
         }
-#ifdef TARGET_PC
-        /* PC port: the remake's map changes that add a model of the map's own (port/remake_maps.h) */
-        portRemakeMapsJoints(map, mapJoint, hitJoint);
-#endif
         PSMTXScale(scale, 10.0f, 10.0f, 10.0f);
         wp->entries[group].rootMapObj = mapEntry(mapJoint, scale, group);
         wp->entries[group].rootHitObj = hitEntry(hitJoint, scale, group);
 #ifdef TARGET_PC
         portRemakeColMapLoaded(wp, map, group); /* remake rooms: the hybrid collision (port/remake_collision.h) */
+        portSpringCeilingRoom(map, group);      /* Remake rules: the room's Spring Jump ceilings (port/spring_ceiling.h) */
 #endif
         {
             for (i = 0; i < wp->entries[group].lightTable->count; i++) {
@@ -2205,6 +2210,72 @@ void mapMain(void) {
         }
     }
 }
+
+#ifdef TARGET_PC
+/* Frame rates above 60 (port/src/aurora/interp_map_aurora.c): an animation's material, alpha and light tracks applied
+ * at time (between the game frame shown and the next), each place it writes kept first (keep) so the in-between frame
+ * puts it back. The animation itself is left as it is. */
+void portMapAnimTracksAt(MapEntryAnimData* anim, f32 time, void (*keep)(void* p, unsigned int n)) {
+    MapEntryAnimData a = *anim;
+    MapAnimList* ml = anim->anim->materialAnims;
+    MapAnimList* al = anim->anim->alphaAnims;
+    MapAnimList* ll = anim->anim->lightAnims;
+    MapAnimList* lc = anim->anim->lightColorAnims;
+    static const char* const kSuffix[3] = {NULL, "_v", "_v_x"};
+    char buf[0x100];
+    f32 v[9];
+    f32 cv[5];
+    s32 k, x;
+    a.time = time;
+    for (k = 0; ml != NULL && k < ml->count; k++) {
+        for (x = 0; x < 3; x++) {
+            u8* obj;
+            strcpy(buf, (const char*)ml->items[k]->name);
+            if (kSuffix[x] != NULL) {
+                strcat(buf, kSuffix[x]);
+            }
+            obj = mapMainFindTbl_(buf);
+            if (obj != NULL) {
+                keep(obj, sizeof(MapMaterial));
+                mapMainMatKeys_(&a, (void*)ml->items[k], obj);
+            }
+        }
+    }
+    for (k = 0; al != NULL && k < al->count; k++) {
+        for (x = 0; x < 3; x++) {
+            u8* obj;
+            strcpy(buf, (const char*)al->items[k]->name);
+            if (kSuffix[x] != NULL) {
+                strcat(buf, kSuffix[x]);
+            }
+            obj = mapMainFindTbl_(buf);
+            if (obj != NULL) {
+                keep(obj, sizeof(MapMaterial));
+                mapMainAlphaKeys_(&a, (void*)al->items[k], obj);
+            }
+        }
+    }
+    for (k = 0; ll != NULL && k < ll->count; k++) {
+        LightEntry* lp = lightNameToPtr((const char*)ll->items[k]->name);
+        if (lp != NULL) {
+            keep(lp, sizeof(LightEntry));
+            mapMainLight_ll(&a, lp, (MapAnimLightData*)ll->items[k], v);
+        }
+    }
+    for (k = 0; lc != NULL && k < lc->count; k++) {
+        LightEntry* lp = lightNameToPtr((const char*)lc->items[k]->name);
+        if (lp != NULL) {
+            keep(lp, sizeof(LightEntry));
+            mapMainLight_lc(&a, lp, (MapAnimLightData2*)lc->items[k], cv);
+        }
+    }
+}
+
+/* the material named name (its data in the loaded entries' tables), or NULL (tests: smooth_log_aurora.c) */
+void* portMapMaterialNamed(const char* name) {
+    return mapMainFindTbl_(name);
+}
+#endif
 
 static void mapSetTextureMatrix(MapMaterial* mat);
 
@@ -3334,7 +3405,7 @@ void mapSetMaterialTev(s32 texCount, s32 drawMode, s32 flags, Mtx mtx) {
 
             case 8:
                 GXSetTevColor(GX_TEVREG0, (GXColor){
-                                              0, (u8)((127.0f * sinf((TWO_PI * (f32)(2 * gp->retraceCount)) / 360.0f)) + 127.0f),
+                                              0, (u8)((127.0f * sinf((TWO_PI * (2.0f * MAP_RETRACE_F)) / 360.0f)) + 127.0f),
                                               0, 0});
                 GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
                 GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
@@ -3744,7 +3815,7 @@ void mapSetMaterialTev(s32 texCount, s32 drawMode, s32 flags, Mtx mtx) {
             r = 0xF0;
             g = 0xF0;
             b = 0x64;
-            pulse = cos((1.5707964f * gp->retraceCount) / 20.0f);
+            pulse = cos((1.5707964f * MAP_RETRACE_F) / 20.0f);
             a = (u8)(64.0f * (1.0f - pulse) / 2.0f + 64.0f);
         }
         GXSetTevOrder(tevStage, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
@@ -3768,7 +3839,7 @@ void mapSetMaterialTev(s32 texCount, s32 drawMode, s32 flags, Mtx mtx) {
         s32 level;
         f32 pulse;
 
-        pulse = cos((1.5707964f * gp->retraceCount) / 30.0f);
+        pulse = cos((1.5707964f * MAP_RETRACE_F) / 30.0f);
         level = (127.0f * (1.0f - pulse)) / 2.0f + 128.0f;
 #ifdef TARGET_PC
         {
@@ -3783,7 +3854,7 @@ void mapSetMaterialTev(s32 texCount, s32 drawMode, s32 flags, Mtx mtx) {
 #endif
         GXInitTexObj(&waveTex, texture_0, 4, 64, GX_TF_CMPR, GX_CLAMP, GX_REPEAT, GX_FALSE);
         GXLoadTexObj(&waveTex, (GXTexMapID)map);
-        C_MTXLightOrtho(texMtx, -2.0f, 2.0f, -2.0f, 2.0f, 0.5f, 0.5f, 0.5f, gp->retraceCount / 50.0f);
+        C_MTXLightOrtho(texMtx, -2.0f, 2.0f, -2.0f, 2.0f, 0.5f, 0.5f, 0.5f, MAP_RETRACE_F / 50.0f);
         C_MTXLookAt(lookMtx, &camPos, &camUp, &target);
         PSMTXConcat(texMtx, lookMtx, texMtx);
         GXLoadTexMtxImm(texMtx, texmtx_tbl[map], GX_MTX3x4);

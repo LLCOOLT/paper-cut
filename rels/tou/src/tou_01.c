@@ -6,6 +6,8 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/remake_evf.h"
+#include "port/remake_roadcam.h" /* portEvtRoadCurve */
 #include "port/world_entrances.h"
 #endif
 
@@ -21,6 +23,9 @@
 #include "manager/evtmgr_cmd.h"
 #include "driver/effdrv.h"
 #include "eff/eff_sleep.h"
+#ifdef TARGET_PC
+#include "port/remake_paper_shadow.h"
+#endif
 #include "driver/camdrv.h"
 #include "driver/mobjdrv.h"
 #include "evt/evt_bero.h"
@@ -2379,12 +2384,18 @@ EvtWord yoshi_data[] = {
  */
 EVT_BEGIN(evt_tamago_move)
     // The egg leaps out of the hot dog stand and bounces around the plaza along the yoshi_data points.
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("たまご"), PORT_PAPER_SHADOW_NONE)
+#endif
     CALL(evt_npc_flag_onoff, 1, STRING("たまご"), NPC_FLAG_NO_WALL_HIT | NPC_FLAG_INTANGIBLE)
     CALL(evt_npc_set_position, STRING("たまご"), -400, 10, -135)
     SET_VALUE(LW(3), 600)
     CALL(evt_npc_jump_position_nohit, STRING("たまご"), -400, 40, -60, LW(3), 60)
     SET_VALUE(LW(3), 400)
     CALL(evt_npc_jump_position_nohit, STRING("たまご"), -390, 10, -15, LW(3), 50)
+#ifdef TARGET_PC
+    CALL(portEvtRoadCurve, PORT_ROAD_EGG, 0)
+#endif
     SET_VALUE(LW(10), 0)
     LABEL(0)
     SET_INT_READ_ADDR(PTR(yoshi_data))
@@ -2427,6 +2438,9 @@ EVT_BEGIN(evt_tamago_move)
 #if VERSION >= VERSION_JP
     CALL(evt_mario_normalize)
 #endif
+#ifdef TARGET_PC
+    CALL(portEvtRoadCurve, PORT_ROAD_EGG, 1)
+#endif
     CALL(evt_npc_change_interrupt, STRING("ホットドッグ"), 1, PTR(dummy))
     CALL(evt_npc_restart_regular_event, STRING("ホットドッグ"))
     CALL(evt_set_dir_to_target, STRING("ホットドッグ"), STRING("たまご"))
@@ -2459,6 +2473,9 @@ EVT_BEGIN(evt_tamago_move)
     CALL(evt_cam3d_evt_set, -400, 211, 321, -400, 156, -132, 3000, 11)
     WAIT_MS(3000)
     CALL(evt_msg_print, 0, STRING("stg3_tou_245"), 0, STRING("たまご"))
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("たまご"), PORT_PAPER_SHADOW_PLAIN)
+#endif
     CALL(eff_sleep_on)
     WAIT_MS(2000)
     // The vendor goes back to his stand, the egg can be talked to and the plaza music returns.
@@ -3067,6 +3084,10 @@ static EVT_BEGIN(sekai_yami_evt)
     SET_VALUE(LW(0), STRING("ロテン2"))
     SPAWN_EVENT(sekai_yami_npc)
     CALL(evt_snd_sfxon, STRING("SFX_STG8_WORLD_DARK1"), 0)
+#ifdef TARGET_PC
+    // Paper Cut: the remake look's light starts to change with the darkness (no wait)
+    CALL(portEvtRemakeFinale, 1)
+#endif
     CALL(evt_sub_intpl_msec_init, 11, -600, 900, 5000)
     LOOP(0)
         CALL(evt_sub_intpl_msec_get_value)

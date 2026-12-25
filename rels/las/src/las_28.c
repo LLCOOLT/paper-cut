@@ -28,6 +28,9 @@
 #include "evt/evt_snd.h"
 #include "evt/evt_sub.h"
 #include "evt/evt_shuryolight.h"
+#ifdef TARGET_PC
+#include "port/remake_paper_shadow.h"
+#endif
 #include "las.h"
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
@@ -464,6 +467,9 @@ EVT_BEGIN(syuryo_evt)
         END_IF
         WAIT_FRAMES(1)
     END_LOOP
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("シュリョー"), PORT_PAPER_SHADOW_LIGHT)
+#endif
     // Controls off; Grodus laughs from the throne.
     CALL(evt_mario_key_onoff, 0)
     CALL(evt_mario_normalize)
@@ -513,6 +519,9 @@ EVT_BEGIN(syuryo_evt)
     CALL(evt_cam3d_evt_set, -160, 77, 279, -160, 35, -18, 0, 11)
     WAIT_FRAMES(1)
     CALL(evt_msg_print_party, STRING("stg8_las_57"))
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("シュリョー"), PORT_PAPER_SHADOW_PLAIN)
+#endif
     CALL(evt_npc_flag_onoff, 1, STRING("シュリョー"), NPC_FLAG_INSTANT_TURN)
     CALL(evt_cam3d_evt_set, 90, 85, 305, 90, 50, -18, 0, 11)
     WAIT_FRAMES(1)

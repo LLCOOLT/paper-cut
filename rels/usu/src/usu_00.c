@@ -61,6 +61,7 @@
 #include "evt/evt_story.h"
 #ifdef TARGET_PC
 #include "port/remake_maps.h"
+#include "port/open_world.h"
 #include "port/remake_evf.h"
 #include "port/restorations.h"
 #endif
@@ -130,6 +131,11 @@ static USER_FUNC(getYoshiColor) {
  * so the shadow tint applied during the night scenes no longer applies to him.
  */
 static USER_FUNC(party_tev) {
+#ifdef TARGET_PC
+    if (partyGetPtr(0) == NULL) {
+        return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+    }
+#endif
     animPoseSetMaterialFlagOff(partyGetPtr(0)->paperAnimGroup, ANIM_MATERIAL_FLAG_TEV_CALLBACK_MASK);
     return EVT_RETURN_DONE;
 }
@@ -2240,6 +2246,16 @@ static BeroEntry bero_entry_data[] = {
  * then the system message stg4_jin_151 says he cannot enter the pipe and control returns. Returns LW(0) = 0.
  */
 static EVT_BEGIN(oshimodo_event)
+#ifdef TARGET_PC
+    // Paper Cut's open world: the way out stays open, what frees Mario can lie elsewhere (port/include/port/open_world.h)
+    CALL(portEvtOpenNamelessMayLeave, LW(0))
+    IF_INT_EQUAL(LW(0), 1)
+        SET_VALUE(LW(13), STRING("tik_08"))
+        SET_VALUE(LW(14), STRING("dokan"))
+        SET_VALUE(LW(0), 0)
+        RETURN
+    END_IF
+#endif
     BEGIN_INLINE_EVENT
         CALL(evt_mario_key_onoff, 0)
         CALL(evt_bero_exec_wait, 65536)
@@ -3772,6 +3788,10 @@ static EVT_BEGIN(minnnanokoe_evt)
     CALL(evt_msg_print, 0, STRING("stg8_las_148_33"), 0, STRING("おばさん"))
     WAIT_MS(1000)
     CALL(evt_msg_print, 0, STRING("stg8_las_148_34"), 0, STRING("村長"))
+#ifdef TARGET_PC
+    // Paper Cut: the remake look's light for the end of the scene, on this camera cut (no wait)
+    CALL(portEvtRemakeFinale, 2)
+#endif
     CALL(evt_cam3d_evt_set, -185, 70, 858, -91, 111, -36, 0, 11)
     WAIT_FRAMES(1)
     CALL(evt_msg_print, 0, STRING("stg8_las_148_35"), 0, STRING("子供１"))
@@ -3787,6 +3807,11 @@ __declspec(section ".rodata") Vec party_scale_vec = {1.0f, 1.0f, 1.0f};
 
 /** Script helper: sets Mario's partner scale to party_scale_vec. */
 static USER_FUNC(party_scale) {
+#ifdef TARGET_PC
+    if (partyGetPtr(0) == NULL) {
+        return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+    }
+#endif
     partyGetPtr(0)->scale = party_scale_vec;
     return EVT_RETURN_DONE;
 }

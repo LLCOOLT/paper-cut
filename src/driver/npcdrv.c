@@ -1,10 +1,14 @@
 // NPC driver: the NPC entries, their movement, collision and events, and the field-battle (fbat)
 // encounter, talk and first-strike checks.
 #ifdef TARGET_PC
+#include "port/mario_lead.h"
+#endif
+#ifdef TARGET_PC
 #include "port/platform.h"
 #include "port/explore_aids.h" /* Foes stay beaten */
 #include "port/split_screen.h"
 #include "port/statesync.h"
+#include "port/seen_touch.h"
 #include "port/players.h"
 #include "port/brothers.h" /* Luigi's own first strikes */
 #include "port/gameplus.h"
@@ -21,17 +25,19 @@
 #include "port/remake_npc_tribe.h"
 #include "port/battle_aids.h" /* Easier First Strikes */
 #include "port/world_npc_clear.h" /* a talk reach of its own for some of Paper Cut's people */
+#include "port/talk_guard.h" /* one talk at a time */
 #include <stdio.h>
 #endif
 #ifndef TARGET_PC /* (the remake look's tribe states: PC only) */
 #define portRemakeTribeAnim(tribe, slot, name, poseId) (name)
 #endif
-#if defined(TARGET_PC) && !defined(PORT_MODS)
+#if defined(TARGET_PC) && !defined(PORT_MODS) && !defined(PORT_HOOKS_SCAN)
 #define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
 #endif
 #include "port_hook.h"
 #include "wide_x.h"
 #include "driver/npcdrv.h"
+#include "driver/seqdrv.h"
 #include "data/npc_data.h"
 #include "battle/battle_event_cmd.h"
 #include "evt/evt_mario.h"
@@ -654,15 +660,26 @@ void PORT_HOOKABLE(npcInit)(void) { // 1:1
 
     wp = &work.field;
     wp->total = NPC_FIELD_MAX_COUNT;
+#ifdef TARGET_PC
+    /* one more, blank: what npcNameToPtr gives for a name that isn't there (just past the table) */
+    wp->entries = __memAlloc(HEAP_DEFAULT, sizeof(NpcEntry) * (wp->total + 1));
+    memset(wp->entries, 0, sizeof(NpcEntry) * (wp->total + 1));
+#else
     wp->entries = __memAlloc(HEAP_DEFAULT, sizeof(NpcEntry) * wp->total);
     memset(wp->entries, 0, sizeof(NpcEntry) * wp->total);
+#endif
 
     release_wp = __memAlloc(HEAP_DEFAULT, sizeof(NpcFieldEntry) * wp->total);
 
     wp = &work.battle;
     wp->total = NPC_BATTLE_MAX_COUNT;
+#ifdef TARGET_PC
+    wp->entries = __memAlloc(HEAP_DEFAULT, sizeof(NpcEntry) * (wp->total + 1));
+    memset(wp->entries, 0, sizeof(NpcEntry) * (wp->total + 1));
+#else
     wp->entries = __memAlloc(HEAP_DEFAULT, sizeof(NpcEntry) * wp->total);
     memset(wp->entries, 0, sizeof(NpcEntry) * wp->total);
+#endif
 
     data = __memAlloc(HEAP_DEFAULT, sizeof(FieldBattleData));
     gp->fbatData = data;
@@ -677,7 +694,11 @@ void PORT_HOOKABLE(npcInit)(void) { // 1:1
  */
 void PORT_HOOKABLE(npcReset)(BOOL inBattle) {
     NpcWork* wp = npcGetWorkPtr2(inBattle);
+#ifdef TARGET_PC
+    memset(wp->entries, 0, sizeof(NpcEntry) * (wp->total + 1)); /* (and the blank one after them) */
+#else
     memset(wp->entries, 0, sizeof(NpcEntry) * wp->total);
+#endif
     wp->count = 0;
     if (!inBattle) {
         gp->fbatData->mode = 0;
@@ -921,6 +942,9 @@ void PORT_HOOKABLE(npcMain)(void) {
     f32 dist;
     Vec dv;
     Vec dv2;
+#ifdef TARGET_PC
+    Vec ownAt;
+#endif
 
     npcwork = gp->inBattle ? &work.battle : &work.field;
 #ifdef TARGET_PC
@@ -1053,6 +1077,7 @@ void PORT_HOOKABLE(npcMain)(void) {
                     }
                 }
 #ifdef TARGET_PC
+                ownAt = marioGetPtr()->position;    /* (before another player's character stands in for him) */
                 portStateSyncNpcTargetBegin(entry); /* online: an enemy finds the nearest player */
                 portCoopNpcTargetBegin(entry);      /* co-op: or the nearest player's character */
 #endif
@@ -1068,6 +1093,12 @@ void PORT_HOOKABLE(npcMain)(void) {
                                 goto interrupt;
                             }
                         }
+#ifdef TARGET_PC
+                        /* remake: enemies must see him (notice_pc.c); not under that rule: the game's own, below */
+                        if (portNoticeLook(entry, st, &ownAt.x, &entry->interruptFlags)) {
+                            goto interrupt;
+                        }
+#endif
                         if (entry->territoryType != 0 && (st == 1 || st == 2)) {
                             int trig;
                             trig = 0;
@@ -1163,7 +1194,7 @@ void PORT_HOOKABLE(npcMain)(void) {
                                 }
                             }
 #ifdef TARGET_PC
-                            sd *= portNoticeDistScale(); /* remake: a shorter notice range (field_remake_pc.c) */
+                            sd *= portNoticeDistScale(); /* a shorter notice range, with a 0.7.0 friend only (field_remake_pc.c) */
 #endif
                             PSVECSubtract(&entry->prevPosition, &entry->position, &step);
                             dir = reviseAngle(entry->direction) < 180.0f ? 90.0f : 270.0f;
@@ -1192,7 +1223,7 @@ void PORT_HOOKABLE(npcMain)(void) {
                                     f32 a14;
                                     dist = sqrtf(dist);
 #ifdef TARGET_PC
-                                    dist *= portNoticeDistScale(); /* remake: a shorter notice range */
+                                    dist *= portNoticeDistScale(); /* a shorter notice range, with a 0.7.0 friend only */
 #endif
                                     if (dist > 0.25f * entry->searchRange) {
                                         if (dist > entry->searchRange) {
@@ -2063,11 +2094,17 @@ void fbatEncountCheck(void) {
     f32 best;
 #ifdef TARGET_PC
     int luigiStomp = 0;
+    NpcEntry* askedNpc;
 #endif
     wp->talkTarget = NULL;
     if (((u32)marioStGetSystemLevel()) != 0) {
         return;
     }
+#ifdef TARGET_PC
+    if (portMarioLeads()) {
+        goto talk_partner; /* online: a guest's own Mario only looks for who to talk to (port/mario_lead.h) */
+    }
+#endif
     if (!(wp->flags & NPC_WORK_FLAG_CTRL_OFF_OK)) {
         if ((marioKeyOffChk() || marioCtrlOffChk())
 #ifdef TARGET_PC
@@ -2086,8 +2123,12 @@ void fbatEncountCheck(void) {
 #endif
     data = gp->fbatData;
     kind = (u32*)&data->hitKind;
+#ifdef TARGET_PC
+    if (portMarioLeadHitsBegin()) /* online: a guest's Mario, the enemies where that guest saw them */
+#endif
     npc = fbatHitCheck(FBAT_CHECK_ENEMIES | FBAT_CHECK_BOMB | FBAT_CHECK_SHELL | FBAT_CHECK_SPIN_HAMMER | FBAT_CHECK_HAMMER | FBAT_CHECK_JUMP | FBAT_CHECK_CONTACT | FBAT_CHECK_LIVE_ATTACK, kind);
 #ifdef TARGET_PC
+    portMarioLeadHitsEnd(npc);
     /* co-op: an enemy touching another player's character (a companion, the partner they walk, Luigi)
        starts the battle too, with no first strike either way (port/include/port/players.h) */
     npc = portCoopFieldTouch(npc, kind);
@@ -2100,6 +2141,11 @@ void fbatEncountCheck(void) {
     npc = pixlFieldTouch(npc, kind);
     /* one of Luigi's partners' field moves reached a foe: his first strike (port/include/port/superluigi.h) */
     npc = portSlFieldTouch(npc, kind);
+    {
+        /* tests: a touch written down, with no battle ($TTYD_NPC_TRACE_NOFIGHT, statesync_room_pc.c) */
+        extern NpcEntry* portNpcTraceTouch(NpcEntry * touched, const u32* how);
+        npc = portNpcTraceTouch(npc, kind);
+    }
 #endif
     if (npc && (data->mode == 1)) {
         AnimationPose* pose;
@@ -2115,6 +2161,7 @@ void fbatEncountCheck(void) {
             return;
         }
 #ifdef TARGET_PC
+        portSeenTouchTaken(npc); /* online: a guest's touch, the enemy left where that guest saw it (port/seen_touch.h) */
         portRulesFieldTouch(npc); /* the players' wish: a much weaker group beaten on touch (port/rules.h) */
         /* Brothers mode: the hit Luigi's (his jump, hammer or spin): the battle opens with his strike, and a jump's
            bounce off the enemy is his, not Mario's (port/brothers.h) */
@@ -2216,8 +2263,15 @@ void fbatEncountCheck(void) {
 
         return;
     }
+#ifdef TARGET_PC
+talk_partner:
+#endif
     best = 1000.0f;
+#ifdef TARGET_PC
+    if (marioChkTalkable() && (!mario->keyOffCount || portMarioLeads())) {
+#else
     if (marioChkTalkable() && (!mario->keyOffCount)) {
+#endif
         talk = NULL;
         npc = wp->entries;
         for (i = 0; i < total; i++, npc++) {
@@ -2320,6 +2374,11 @@ void fbatEncountCheck(void) {
                     }
                 }
             }
+#ifdef TARGET_PC
+            if (portMarioLeads()) {
+                continue; /* (the NPC itself is the host's to turn) */
+            }
+#endif
             if (hit) {
                 if (!(npc->jumpFlags & NPC_STATUS_MARIO_NEAR)) {
                     MarioWork* m = marioGetPtr();
@@ -2348,7 +2407,22 @@ void fbatEncountCheck(void) {
 #endif
 
         mario->touchNpc = talk;
+#ifdef TARGET_PC
+        if (portMarioLeads()) {
+            return;
+        }
+        portTalkTick();
+        if (wp->talkTarget && portTalkCooling()) {
+            wp->talkTarget = NULL; /* (the A that closed the last line starts no new talk) */
+        }
+        askedNpc = portMarioLeadTalk(); /* online: the NPC a guest's Mario talks to */
+        if (askedNpc != NULL) {
+            wp->talkTarget = askedNpc;
+        }
+        if (wp->talkTarget && ((keyGetButtonTrg(0) & PAD_BUTTON_A) || askedNpc != NULL)) {
+#else
         if (wp->talkTarget && (keyGetButtonTrg(0) & PAD_BUTTON_A)) {
+#endif
             npc = wp->talkTarget;
             data = gp->fbatData;
             if (data->mode != 1) {
@@ -2361,6 +2435,11 @@ void fbatEncountCheck(void) {
             return;
         }
     }
+#ifdef TARGET_PC
+    if (portMarioLeads()) {
+        return;
+    }
+#endif
     data = gp->fbatData;
     if (data->mode == 1) {
         u32* hitKind = (u32*)&data->hitKind;
@@ -2428,9 +2507,28 @@ void fbatTalkMode(void) {
             evt->ownerNPC = npc;
             data->evtId = evt->eventId;
             data->subState++;
+#ifdef TARGET_PC
+            portTalkStarted(npc->description);
+#endif
             break;
         case 1:
+#ifdef TARGET_PC
+            /* a fight started from the talk (evt_npc_battle_start): its battle runs on the battle's own event pool,
+               where the talk's event isn't, so the talk read as over at the battle's start and Mario was free for
+               the rest of it (a Star Haven rival's win line, its badge: playtest 12-20). The talk waits for the
+               field again, still holding Mario, and ends with its own event */
+            if (gp->inBattle || seqGetSeq() != SEQ_GAME) {
+                portTalkInBattle();
+                break;
+            }
+            if (evtCheckID(data->evtId)) {
+                portTalkRunning();
+            }
+#endif
             if (!evtCheckID(data->evtId)) {
+#ifdef TARGET_PC
+                portTalkEnded();
+#endif
                 if (!(npc->jumpFlags & NPC_STATUS_MARIO_NEAR)) {
                     evtStartID(data->npc->regularEvtId);
                     npc->direction = npc->savedDirection;
@@ -4287,6 +4385,37 @@ BOOL PORT_HOOKABLE(N_fbatPreventMarioEventChk)(void) {
     }
     return FALSE;
 }
+
+#ifdef TARGET_PC
+/* Whether npcMain draws this NPC (and so moves its animation on) this frame: the same view test as its own */
+static int portNpcInFieldView(NpcEntry* entry) {
+    CameraEntry* cam;
+    Vec dv;
+
+    if (entry->flags & (NPC_FLAG_NO_DISPLAY | NPC_FLAG_HIDDEN)) {
+        return 0;
+    }
+    if (entry->flags & NPC_FLAG_ALWAYS_VISIBLE) {
+        return 1;
+    }
+    cam = camGetPtr((CameraId)4);
+    PSMTXMultVec(cam->view, &entry->position, &dv);
+    PSMTX44MultVec(cam->projection, &dv, &dv);
+    return (dv.z > -1.0f && dv.z < 0.0f && dv.x >= -WIDE_X(2.0f) && dv.x <= WIDE_X(2.0f) && dv.y >= -2.0f &&
+            dv.y <= 2.0f) ||
+           portSplitScreenSees(&entry->position, 2.0f, 1);
+}
+
+/* evt_npc_wait_anim: an NPC out of the view isn't drawn, so its animation stood still; moved on as a drawn one's
+ * (its clock is the game's time, so it lands where it would have been). 1 when it was moved on. */
+int portNpcKeepClock(NpcEntry* entry) {
+    if (entry->poseId < 0 || portNpcInFieldView(entry)) {
+        return 0;
+    }
+    animPoseMain(entry->poseId);
+    return 1;
+}
+#endif
 
 #if defined(PORT_MODS) || defined(PORT_HEADLESS_HOOKS)
 #include "port/hooks/src_driver_npcdrv.inc"

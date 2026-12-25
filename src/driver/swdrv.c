@@ -6,6 +6,9 @@
 #include <string.h>
 #ifdef TARGET_PC
 #include "port/open_world.h"
+#include "port/remake_maps.h"
+#include "evt/evt_story.h"
+#include "port/story_line.h"
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_driver_swdrv.h"
@@ -39,6 +42,14 @@ void PORT_HOOKABLE(swSet)(s32 index) { // set specific bit
 
 /** Returns whether global saved flag GSWF(index) is set. */
 BOOL PORT_HOOKABLE(swGet)(s32 index) { // get specific bit
+#ifdef TARGET_PC
+    if (index >= GSWF_TIK16_PIPE_MRI_OPEN && index <= GSWF_TIK17_BIG_BLOCK_BROKEN) {
+        const int open = portRemakePipeOpen(index); /* the remake's pipe room: by the story (port/remake_maps.h) */
+        if (open != 0) {
+            return open > 0;
+        }
+    }
+#endif
     return (gp->gswf[index / 32] & (1 << (index % 32))) != 0;
 }
 
@@ -52,6 +63,9 @@ void PORT_HOOKABLE(swByteSet)(s32 index, s32 value) {
     if (index == 0) {
 #ifdef TARGET_PC
         if (portOpenStorySet(value)) { /* an open-world file: the chapter's own story (port/open_world.h) */
+            return;
+        }
+        if (portStoryLineKeeps(value)) { /* a chapter played again never goes back (port/story_line.h) */
             return;
         }
 #endif

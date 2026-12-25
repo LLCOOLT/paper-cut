@@ -28,6 +28,7 @@
 #ifdef TARGET_PC
 #include <stdio.h>
 #include "port/statesync.h"
+int portNpcKeepClock(NpcEntry* entry); /* npcdrv.c: an NPC out of the view moved on as a drawn one */
 #include "port/remake_npc_tribe.h"
 #include "port/world_npc_clear.h"
 /* evt_npc_battle_start gave a fight already won with the other players its result (no battle started):
@@ -1433,6 +1434,22 @@ USER_FUNC(evt_npc_wait_anim) {
 
     name = (const char*)evtGetValue(event, args[0]);
     loops = evtGetFloat(event, args[1]);
+#ifdef TARGET_PC
+    /* An NPC's animation only moves on while it is drawn (npcdrv.c: npcDisp runs animPoseMain), and only an NPC
+     * in the field camera's view is drawn. Each scene's GameCube camera has the NPC it waits on in view; a camera
+     * of its own (the remake rooms' cutscene shots: Magnus 2.0's reveal in aji_14 looks up at his head, his feet
+     * far below the picture) may not, and the wait never ended. The NPC waited on keeps its clock. */
+    {
+        NpcEntry* npc = evtNpcNameToPtr(event, name);
+        if (npc->poseId >= 0 && animPoseGetLoopTimes(npc->poseId) < loops && portNpcKeepClock(npc)) {
+            static int sSaid;
+            if (!sSaid) {
+                sSaid = 1;
+                printf("[npc] a script waits on an NPC's animation out of the camera's view: its clock kept going\n");
+            }
+        }
+    }
+#endif
     if (animPoseGetLoopTimes(evtNpcNameToPtr(event, name)->poseId) >= loops) {
         return EVT_RETURN_DONE;
     }

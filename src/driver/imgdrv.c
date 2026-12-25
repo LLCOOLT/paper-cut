@@ -634,6 +634,9 @@ void imgMain(void) {
         }
     }
 
+#ifdef TARGET_PC
+    portInterpOwnFramePass((void*)imgCapture); /* (its capture is the game's frame's: platform.h) */
+#endif
     for (i = 0; i < 13; i++) {
         dispEntry(i, 0.0f, 7, imgCapture, NULL);
     }

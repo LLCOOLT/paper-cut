@@ -179,6 +179,16 @@ EVT_END()
 static EVT_BEGIN(evt_unlock)
     SET_VALUE(LW(0), STRING("e_bero_1"))
     CALL_CHILD(bero_case_switch_on)
+#ifdef TARGET_PC
+    // Paper Cut's open world: the hall's north door needs a Steeple Key first (port/include/port/open_world.h)
+    CALL(portEvtOpenSteepleKeyKept, LW(1))
+    IF_INT_EQUAL(LW(1), 1)
+        CALL(evt_msg_print, 0, STRING("pc_open_steeple_key"), 0, 0)
+    END_IF
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        RETURN
+    END_IF
+#endif
     CALL(evt_pouch_remove_item, ITEM_STEEPLE_KEY_0x17, LW(0))
     RETURN
 EVT_END()

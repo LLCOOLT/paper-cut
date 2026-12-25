@@ -291,6 +291,11 @@ static USER_FUNC(starstone_rotate_func) {
     char* name = (char*)evtGetValue(event, args[0]);
     f32 angle = evtGetValue(event, args[1]);
 
+#ifdef TARGET_PC
+    /* PC port: gone meanwhile (online: taken in the host's game) */
+    if (itemNameToPtr(name) == NULL || itemNameToPtr(name)->effect == NULL)
+        return EVT_RETURN_BLOCK;
+#endif
     ((EffStarStoneWork*)itemNameToPtr(name)->effect->userdata)->rotY = angle;
     return EVT_RETURN_BLOCK;
 }

@@ -1,5 +1,8 @@
 // Mario subroutines: stick and rub input, falling out of the map (bottomless respawn), move rate, gravity,
 // touched NPC, and the paper/plane/boat checks.
+#ifdef TARGET_PC
+#include "port/mario_lead.h"
+#endif
 #include "port_hook.h"
 #include "mario/mario_sbr.h"
 #include "mario/mario.h"
@@ -20,6 +23,8 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/pm64_spin.h"
+#include "port/statesync.h"
+const char* portLoadPlaceLost(void); /* seq_mapchange.c */
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_mario_mario_sbr.h"
@@ -102,6 +107,15 @@ void PORT_HOOKABLE(marioBottomless)(void) {
     MarioWork* mario = marioGetPtr();
     PartyEntry* party;
 
+#ifdef TARGET_PC
+    const char* in = portLoadPlaceLost();
+    if (in != NULL && !portStateSyncMapChangeHeld(gp->currentMapName, in)) {
+        /* (a loaded save's place he can only fall from: in by an entrance, seq_mapchange.c) */
+        gPortMapChangeByGame = 1;
+        seqSetSeq(SEQ_MAP_CHANGE, gp->currentMapName, in);
+        return;
+    }
+#endif
     if (mario->position.y > -2000.0f) {
         return;
     }
@@ -109,6 +123,9 @@ void PORT_HOOKABLE(marioBottomless)(void) {
         marioChgMot(MARIO_MOTION_BOTTOMLESS);
     } else if (mario->bottomlessReload) {
 #ifdef TARGET_PC
+        if (portStateSyncMapChangeHeld(gp->currentMapName, gp->beroEnterName)) {
+            return; /* (the host's Mario's fall, not this guest's copy of him) */
+        }
         gPortMapChangeByGame = 1;
 #endif
         seqSetSeq(SEQ_MAP_CHANGE, gp->currentMapName, gp->beroEnterName);
@@ -540,6 +557,11 @@ void marioGetStick(f32* dir, f32* mag) {
     if (!m) {
         a = mario->moveDirection;
     }
+#ifdef TARGET_PC
+    if (m) {
+        a += portMarioLeadStickYaw(mario->targetYaw) - mario->targetYaw; /* online: by the guest's camera */
+    }
+#endif
     *dir = revise360(a + mario->targetYaw);
     *mag = m;
 }

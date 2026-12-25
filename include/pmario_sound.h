@@ -262,6 +262,8 @@ s32 psndSFXChk(s32 id);
 #ifdef TARGET_PC
 int portSfxPlaying(char* out, int size); /* tests: the effects playing, by name */
 int portSfxLive(s32* ids, const char** names, int max); /* tests: the effects playing, by id and name */
+void portSfxBattleMark(void); /* a battle begins: the effects playing are the field's */
+int portSfxBattleStopNew(void); /* the battle is over for good: the ones it left playing stop (how many) */
 #endif
 u8 psndSFX_get_vol(s32 id);
 s32 psndBGMChk(s32 id);

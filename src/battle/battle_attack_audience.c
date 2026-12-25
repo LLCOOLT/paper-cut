@@ -171,7 +171,11 @@ static s32 _get_present_target_id(EventEntry* event, BOOL isFirstCall) {
 static void _get_item_announce_disp(s32 cameraId, void* param) {
     u16 lines;
     const char* itemName;
+#ifdef TARGET_PC
+    char buf[0x300]; /* (a mod's longer message and name) */
+#else
     char buf[128];
+#endif
     const char* msg;
     s32 width;
     s32 no;
@@ -183,14 +187,14 @@ static void _get_item_announce_disp(s32 cameraId, void* param) {
 #if VERSION >= VERSION_US
     if ((u32)gp->language == 0) {
         msg = msgSearch("btl_msg_get_item");
-        sprintf(buf, msg, itemName);
+        MSG_SPRINTF(buf, msg, itemName);
     } else {
-        strcpy(buf, msgSearch("btl_msg_get_item"));
+        MSG_COPY_N(buf, 0x200, msgSearch("btl_msg_get_item"));
         evtMsgFmtStr(buf, itemName);
     }
 #else
     msg = msgSearch("btl_msg_get_item");
-    sprintf(buf, msg, itemName);
+    MSG_SPRINTF(buf, msg, itemName);
 #endif
 #ifdef TARGET_PC
     /* an item's name from Paper Cut: drawn with the game's random numbers put back (port/port_text.h) */

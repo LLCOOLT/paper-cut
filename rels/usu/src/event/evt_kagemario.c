@@ -14,6 +14,9 @@
 #include "evt/evt_party.h"
 #include "usu.h"
 #include "evt/evt_story.h"
+#ifdef TARGET_PC
+#include "port/open_world.h"
+#endif
 
 static void callback(MapTevCallbackInfo* info);
 static s32 color_change_evt(s32 on);
@@ -111,6 +114,11 @@ static USER_FUNC(evt_kagemario_change) {
  */
 static USER_FUNC(test) {
     marioGetPtr()->prevPartyMemberId[0] = 0;
+#ifdef TARGET_PC
+    if (portOpenOn()) {
+        return EVT_RETURN_DONE; /* (the follower stays: portEvtOpenKeepFollower) */
+    }
+#endif
     marioGetPtr()->prevPartyMemberId[1] = 0;
     return EVT_RETURN_DONE;
 }
@@ -136,10 +144,18 @@ EVT_BEGIN(evt_usu_kagemario_party_kill)
         CALL(evt_party_set_pos, 0, 0, -1000, 0)
         CALL(evt_party_cont_onoff, 0, 0)
         CALL(evt_mario_kill_party, 0)
+#ifdef TARGET_PC
+        // Paper Cut's open world: a follower can be with Mario here, and is none of Doopliss's (port/open_world.h)
+        CALL(portEvtOpenKeepFollower, LW(15))
+        IF_INT_EQUAL(LW(15), 0)
+#endif
         CALL(evt_party_stop, 1)
         CALL(evt_party_set_pos, 1, 0, -1000, 0)
         CALL(evt_party_cont_onoff, 1, 0)
         CALL(evt_mario_clear_party, 1)
+#ifdef TARGET_PC
+        END_IF
+#endif
         CALL(test)
     END_SWITCH
     RETURN

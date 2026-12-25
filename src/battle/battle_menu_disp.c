@@ -4,6 +4,7 @@
 #pragma dont_inline on
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 #endif
 #ifdef TARGET_PC
 #include "port/large_text.h" /* portHelpBoxWrap */
@@ -212,6 +213,7 @@ static void portPartyRowHpCheck(s32 row, s32 kind, s32 hp, s32 maxHp) {
 /* The mouse in the battle menus (port/src/common/menu_tap_pc.c): where the last frame put the ring's
  * settled icons (drawn about 27 above that point; the front one's bubble from 76 left to 62 right of it,
  * 20 to 65 above) and the list's rows (a bar 304 x 24 from x -52, its bottom at y), in the 2D units. */
+s32 portBtlcmdMirroring(void); /* battle_seq_command.c: another player's menu shown here (online) */
 static Vec sPickIcon[BTL_MENU_RING_MAX];
 static s32 sPickIconOn[BTL_MENU_RING_MAX];
 static u32 sPickIconFrame;
@@ -306,6 +308,9 @@ int portBattleMenuMouse(int list) {
     s32 hit;
     s32 fwd;
 
+    if (portBtlcmdMirroring()) {
+        return FALSE; /* (online: another player's menu shown here: theirs to move, never this pointer's) */
+    }
     /* a battle menu up: B backs out on every controller, everyone's (a second player's partner turn reads
      * its own); the actions after it keep the bindings (port/include/port/menu_buttons.h) */
     portMenuMark(0xF);
@@ -595,10 +600,12 @@ static void GetRingOffset(f32 angle, f32* x, f32* y) {
  * a roguelike's "Revived!") */
 static f32 sPortRingRect[4];
 static u32 sPortRingFrame;
+static unsigned sPortRingFrameN; /* portDrawnCount() then (port/toggles.h) */
 static s32 sPortRingAny;
 static void portRingRectBegin(void) {
     sPortRingAny = 0;
     sPortRingFrame = gp != NULL ? gp->retraceCount : 0;
+    sPortRingFrameN = portDrawnCount();
 }
 static void portRingRectAdd(f32 x0, f32 y0, f32 x1, f32 y1) {
     if (!sPortRingAny) {
@@ -616,7 +623,7 @@ static void portRingRectAdd(f32 x0, f32 y0, f32 x1, f32 y1) {
 }
 int portBattleRingRect(float out[4]);
 int portBattleRingRect(float out[4]) {
-    if (!sPortRingAny || gp == NULL || gp->retraceCount - sPortRingFrame > 2) {
+    if (!sPortRingAny || gp == NULL || portDrawnLapsed((unsigned)gp->retraceCount, sPortRingFrame, sPortRingFrameN, 2u)) {
         return 0;
     }
     out[0] = sPortRingRect[0];
@@ -1120,6 +1127,16 @@ static void DrawSubIconSub(BattleSubMenu* menu, s32 i, Mtx m, s32 enabled, u16 i
         PSMTXScale(scl, 0.8f, 0.8f, 0.8f);
     }
 #endif
+#ifdef TARGET_PC
+    /* (a list that squeezes no name, the items', the moves' and tactics' before the European release: a name past the
+       row, a Paper Mario 64 item's in a player's language, ran over its edge) */
+    {
+        const f32 room = 0.8f * (cost != 0 || p34 != 0 ? 220.0f : 295.0f); /* (up to its cost, or the row's end) */
+        if (FontGetMessageWidth(name) * scl[0][0] > room) {
+            PSMTXScale(scl, room / FontGetMessageWidth(name), 0.8f, 0.8f);
+        }
+    }
+#endif
     PSMTXConcat(m, trn, out);
     PSMTXConcat(out, scl, out);
     FontDrawStringMtx(out, name);
@@ -1448,10 +1465,11 @@ static void DrawMenuPartyChangeButton(void) {
  * notice's last word, u13_d) */
 static f32 sPortSwapRect[4];
 static u32 sPortSwapFrame;
+static unsigned sPortSwapFrameN; /* portDrawnCount() then (port/toggles.h) */
 static s32 sPortSwapDrawn;
 int portBattleSwapRect(float out[4]);
 int portBattleSwapRect(float out[4]) {
-    if (!sPortSwapDrawn || gp == NULL || gp->retraceCount - sPortSwapFrame > 2) {
+    if (!sPortSwapDrawn || gp == NULL || portDrawnLapsed((unsigned)gp->retraceCount, sPortSwapFrame, sPortSwapFrameN, 2u)) {
         return 0;
     }
     out[0] = sPortSwapRect[0];
@@ -1470,6 +1488,7 @@ static void DrawMenuPartyChangeButton_Sub(u32 id, f32 x, f32 y, f32 angle) {
     sPortSwapRect[2] = x + 42.0f;
     sPortSwapRect[3] = y + 18.0f;
     sPortSwapFrame = gp != NULL ? gp->retraceCount : 0;
+    sPortSwapFrameN = portDrawnCount();
     sPortSwapDrawn = 1;
 #endif
 
@@ -1753,18 +1772,22 @@ static void DrawMenuHelpWin(const char* msg, f32 x, f32 y) {
         int n = 0;
         const char* wrapped = portHelpBoxWrap(PORT_HELP_BOX_BATTLE, msg, 450.0f, 470.0f, 2, &n);
         if (wrapped != NULL && n > 2) {
-            int wide = 0;
-            const char* two = portHelpBoxWrap(PORT_HELP_BOX_BATTLE_WIDE, msg, 562.0f, 470.0f, 2, &wide);
-            if (two != NULL && wide <= 2) {
-                wrapped = two;
+            /* (past that a Paper Mario 64 ROM's German, French or Spanish: a little narrower, else three lines in a
+               window a line taller, below; tools/port/pm64_fit_lint.py) */
+            static const f32 kRoom[] = {562.0f, 660.0f, 780.0f};
+            static const u8 kMost[] = {2, 3, 3};
+            int wide = 9, k;
+            for (k = 0; k < 3 && (k == 0 || wide > kMost[k - 1]); k++) {
+                const char* two = portHelpBoxWrap(PORT_HELP_BOX_BATTLE_WIDE + k, msg, kRoom[k], 470.0f, 2, &wide);
+                wrapped = two != NULL ? two : wrapped;
             }
         }
         if (wrapped != NULL) {
             msg = wrapped;
         }
     }
-    if (hasNumbers && msg != NULL) {
-        /* (the help's lines: two or more, the numbers' line goes under them in a taller window) */
+    if (msg != NULL) {
+        /* (the help's lines: two or more, the numbers' line goes under them in a taller window; its own third too) */
         const char* q;
         int helpLines = msg[0] != '\0';
         for (q = msg; *q != '\0'; q++) {
@@ -1772,7 +1795,7 @@ static void DrawMenuHelpWin(const char* msg, f32 x, f32 y) {
                 helpLines++;
             }
         }
-        if (helpLines >= 2) {
+        if (helpLines >= (hasNumbers ? 2 : 3)) {
             grow = 24.0f;
         }
     }
@@ -1870,8 +1893,15 @@ static void DrawMenuHelpWin(const char* msg, f32 x, f32 y) {
                 }
             }
             if (used < 3) {
-                const f32 w = 0.8f * FontGetMessageWidth(numbers);
-                f32 sx = w > 360.0f ? 0.8f * 360.0f / w : 0.8f;
+                f32 w = 0.8f * FontGetMessageWidth(numbers);
+                f32 sx;
+                char* cut;
+                /* (a list too long even so, all that a Super Soda cures: as many as fit, never past the window) */
+                while (w > 576.0f && (cut = strrchr(numbers, ',')) != NULL) {
+                    strcpy(cut, cut[1] != '\0' && strlen(cut) > 3 ? "..." : "");
+                    w = 0.8f * FontGetMessageWidth(numbers);
+                }
+                sx = w > 360.0f ? 0.8f * 360.0f / w : 0.8f;
                 FontDrawScaleVec((Vec){sx < 0.5f ? 0.5f : sx, 0.8f, 0.8f});
                 FontDrawString(tx, y - 4.0f - 24.0f * used, numbers);
             }

@@ -16,6 +16,9 @@
 #include "tou.h"
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
+#ifdef TARGET_PC
+#include "port/remake_roadcam.h" /* portEvtRoadCurve */
+#endif
 
 /**
  * Door animation callback for the west door (door_1), opening: LW(0) is the swing angle;
@@ -66,6 +69,9 @@ static BeroEntry bero_data[] = {
  * sound); the partner remarks stg3_tou_307_13_00 and control returns.
  */
 static EVT_BEGIN(evt_kinoshikowa)
+#ifdef TARGET_PC
+    CALL(portEvtRoadCurve, PORT_ROAD_SPY, 1)
+#endif
     CALL(evt_npc_set_position, STRING("キノシコワ"), -200, 0, 10)
     CALL(evt_mapobj_rotate, 1, STRING("door_1"), 0, 30, 0)
     LOOP(0)
@@ -94,6 +100,9 @@ static EVT_BEGIN(evt_kinoshikowa)
     CALL(evt_party_stop, 0)
     WAIT_MS(300)
     CALL(evt_msg_print_party, STRING("stg3_tou_307_13_00"))
+#ifdef TARGET_PC
+    CALL(portEvtRoadCurve, PORT_ROAD_SPY, 0)
+#endif
     CALL(evt_mario_key_onoff, 1)
     CALL(evt_party_run, 0)
     RETURN

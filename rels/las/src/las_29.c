@@ -34,6 +34,7 @@
 #ifdef TARGET_PC
 int portPm64SlotStandIn(int party); /* port/src/common/pm64_partner_pc.c (Watt in Ms. Mowz's slot) */
 #include "port/postgame_extra.h"
+#include "port/remake_paper_shadow.h"
 #include "port/restorations.h"
 #endif
 #include "evt/evt_env.h"
@@ -2222,6 +2223,9 @@ EVT_BEGIN(last_evt_3_2)
     WAIT_MS(500)
     CALL(evt_msg_pri, 20)
     CALL(evt_msg_print_party, STRING("stg8_las_148_75"))
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ブラックピーチ"), PORT_PAPER_SHADOW_NONE)
+#endif
     CALL(evt_cam3d_evt_set, -100, 150, 520, 200, 150, 0, 0, 11)
     WAIT_FRAMES(1)
     WAIT_MS(500)
@@ -2248,6 +2252,10 @@ EVT_BEGIN(last_evt_3_2)
     END_INLINE_EVENT
     CALL(evt_msg_pri, 20)
     CALL(evt_msg_print_party, STRING("stg8_las_148_77"))
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("mario"), PORT_PAPER_SHADOW_NONE)
+    CALL(evt_port_paper_shadow, STRING("party"), PORT_PAPER_SHADOW_NONE)
+#endif
     CALL(evt_mario_set_dir, 90, 300, 0)
     WAIT_MS(500)
     CALL(evt_cam3d_evt_set, -100, 150, 520, 200, 150, 0, 0, 11)
@@ -2397,8 +2405,16 @@ EVT_BEGIN(last_evt_3_2)
     END_INLINE_EVENT
     CALL(evt_msg_pri, 20)
     CALL(evt_msg_toge, 1, 0, 0, 0)
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ピーチ姫"), PORT_PAPER_SHADOW_NONE)
+#endif
     // Peach calls to Mario from inside the Queen; his partner answers.
     CALL(evt_msg_print, 0, STRING("stg8_las_149"), 0, STRING("ピーチ姫"))
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ブラックピーチ"), PORT_PAPER_SHADOW_PLAIN)
+    CALL(evt_port_paper_shadow, STRING("mario"), PORT_PAPER_SHADOW_PLAIN)
+    CALL(evt_port_paper_shadow, STRING("party"), PORT_PAPER_SHADOW_PLAIN)
+#endif
     CALL(evt_mario_get_pos, 0, LW(0), LW(1), LW(2))
     CALL(evt_snd_sfxon_3d, STRING("SFX_VOICE_MARIO_SURPRISED2_3"), LW(0), LW(1), LW(2), 0)
 #if VERSION <= VERSION_DEMO_JP
@@ -2415,8 +2431,14 @@ EVT_BEGIN(last_evt_3_2)
     WAIT_FRAMES(1)
     WAIT_MS(500)
     CALL(evt_npc_flag_onoff, 0, STRING("ブラックピーチ"), NPC_FLAG_INSTANT_TURN)
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ブラックピーチ"), PORT_PAPER_SHADOW_NONE)
+#endif
     CALL(evt_msg_pri, 20)
     CALL(evt_msg_print_party, STRING("stg8_las_150"))
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ブラックピーチ"), PORT_PAPER_SHADOW_PLAIN)
+#endif
     CALL(evt_npc_flag_onoff, 1, STRING("ブラックピーチ"), NPC_FLAG_INSTANT_TURN)
     CALL(evt_cam3d_evt_set, -150, 178, 288, 195, 150, 0, 0, 11)
     WAIT_FRAMES(1)
@@ -2555,6 +2577,9 @@ EVT_BEGIN(last_evt_3_2)
     CALL(evt_msg_toge, 1, 0, 0, 0)
     // Peach says farewell and the Queen threatens Mario once more.
     CALL(evt_msg_print, 0, STRING("stg8_las_156"), 0, STRING("ピーチ姫"))
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ブラックピーチ"), PORT_PAPER_SHADOW_NONE)
+#endif
     CALL(evt_npc_flag_onoff, 0, STRING("ブラックピーチ"), NPC_FLAG_INSTANT_TURN)
     CALL(evt_sub_intpl_msec_init, 11, 51, 0, 1000)
     LABEL(1)
@@ -2616,6 +2641,10 @@ EVT_END()
  * then the story is set to STORY_STG8_END_AFTER_THE_BATTLE and the map changes to gor_11.
  */
 EVT_BEGIN(last_evt_4)
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ブラックピーチ"), PORT_PAPER_SHADOW_PLAIN)
+    CALL(evt_port_paper_shadow, STRING("ピーチ姫"), PORT_PAPER_SHADOW_NONE)
+#endif
     // The Shadow Queen is gone: the music stops and the Sirens and Mario's partners speak.
     CALL(evt_snd_bgmoff, PSND_FADE_OUT)
     CALL(evt_mario_key_onoff, 0)
@@ -2745,6 +2774,9 @@ EVT_BEGIN(last_evt_4)
             BREAK_LOOP
         END_IF
     END_LOOP
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ピーチ姫"), PORT_PAPER_SHADOW_PLAIN)
+#endif
     CALL(evt_npc_flag_onoff, 0, STRING("ピーチ姫"), NPC_FLAG_HIDDEN)
     BEGIN_INLINE_EVENT
         WAIT_MS(1500)

@@ -440,8 +440,13 @@ static USER_FUNC(mario_main_setup_func) {
 
     op[0].dist = distABf(cx, -cz, cx + mario->position.x, -(cz + mario->position.z));
     op[0].angle = angleABf(cx, -cz, cx + mario->position.x, -(cz + mario->position.z));
-    op[1].dist = distABf(cx, -cz, cx + party->position.x, -(cz + party->position.z));
-    op[1].angle = angleABf(cx, -cz, cx + party->position.x, -(cz + party->position.z));
+#ifdef TARGET_PC
+    if (party != NULL) /* (Mario alone: port/alone.h) */
+#endif
+    {
+        op[1].dist = distABf(cx, -cz, cx + party->position.x, -(cz + party->position.z));
+        op[1].angle = angleABf(cx, -cz, cx + party->position.x, -(cz + party->position.z));
+    }
     op[2].dist = distABf(cx, -cz, cx + npc1->position.x, -(cz + npc1->position.z));
     op[2].angle = angleABf(cx, -cz, cx + npc1->position.x, -(cz + npc1->position.z));
     op[3].dist = distABf(cx, -cz, cx + npc2->position.x, -(cz + npc2->position.z));
@@ -499,7 +504,12 @@ static USER_FUNC(mario_main_func) {
     npc6 = evtNpcNameToPtr(event, "オドオド水夫");
     d = b - a;
     ORBIT(0, mario->position);
-    ORBIT(1, party->position);
+#ifdef TARGET_PC
+    if (party != NULL) /* (Mario alone: port/alone.h) */
+#endif
+    {
+        ORBIT(1, party->position);
+    }
     ORBIT(2, npc1->position);
     ORBIT(3, npc2->position);
     ORBIT(4, npc3->position);
@@ -2922,7 +2932,7 @@ EVT_END()
 EVT_BEGIN(kaizoku_vs_dai3)
     // The fight begins: Mario loses control and the crowds on both ships are set up.
     CALL(evt_mario_key_onoff, 0)
-    CALL(evt_party_stop, 0)
+    CALL(evt_party_stop_scene, 0)
     CALL(evt_mario_cont_onoff, 0)
     CALL(evt_party_cont_onoff, 0, 0)
     CALL(evt_mario_clear_party, 1)
@@ -3272,7 +3282,7 @@ EVT_BEGIN(dai3_beat_back)
     CALL(evt_mario_cont_onoff, 0)
     CALL(evt_party_cont_onoff, 0, 0)
 #else
-    CALL(evt_party_stop, 0)
+    CALL(evt_party_stop_scene, 0)
     CALL(evt_party_set_pos, 0, -71, 45, -240)
 #endif
     CALL(evt_npc_set_position, STRING("第三勢力幹部"), -448, 60, -236)

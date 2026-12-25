@@ -2345,6 +2345,9 @@ EVT_BEGIN(senteresa_evt)
     SET_VALUE(GSWF(GSWF_JIN00_ATOMIC_BOO_DEFEATED), 1)
     RETURN
 EVT_END()
+#ifdef TARGET_PC
+const unsigned portSenteresaWords = sizeof(senteresa_evt) / sizeof(senteresa_evt[0]); /* (port/open_world.h) */
+#endif
 
 /**
  * Creepy Steeple main hall (jin_00) map init: sets the steeple music and reverb, the shadow-Mario tint,

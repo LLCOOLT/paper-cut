@@ -231,7 +231,7 @@ EVT_BEGIN(name_seikai)
         END_LOOP
     END_INLINE_EVENT
     BEGIN_INLINE_EVENT
-        CALL(evt_party_stop, 0)
+        CALL(evt_party_stop_scene, 0)
         LOOP(0)
             LOOP(0)
                 CALL(evt_npc_get_position, STRING("にせマリオ"), LW(0), LW(1), LW(2))

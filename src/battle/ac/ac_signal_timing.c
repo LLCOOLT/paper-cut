@@ -13,6 +13,10 @@
 #include <string.h>
 #include "icon_ids.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/ac_cue.h"
+#include "battle/battle_unit.h"
+#endif
 #ifdef TTYD_BACKEND_AURORA
 #include "port/remake_actrack.h"
 #include "port/remake_acplate.h"
@@ -102,6 +106,28 @@ static s32 _get_ok_frame_range(s32 difficulty) {
  * Counts hits in outputParams[0] ([1] is the last answer, 1 or -1) and succeeds with params[3] or more.
  * The releases also stop taking presses once every signal is answered.
  */
+#ifdef TARGET_PC
+s32 battleAcMain_SignalTiming(BattleWork* work);
+/* tests' presses (port/ac_cue.h): the button the signal row wants now, as pad bits, a frame into its ok window
+   to a frame before it closes, once a signal (0: none now, a stick direction's, or answered; -1: no signal row running).
+   Without it the hands held the stick through every one: Swarm, Shade Fist, Dodgy Fog never landed an answer */
+int portPressCueSignal(void) {
+    BattleWork* wp = _battleWorkPointer;
+    const BattleActions* ac = wp != NULL ? &wp->actionCommands : NULL;
+    const SignalTimingWork* w;
+    if (ac == NULL || ac->maincb != battleAcMain_SignalTiming || ac->acUnit == NULL || ac->acUnit->alliance != 0 ||
+        ac->acState < 99 || ac->acState > 1002) {
+        return -1;
+    }
+    w = (const SignalTimingWork*)ac->work;
+    if (ac->acState != 1001 || w->pressed || w->index < ST_LEAD(wp) || w->frame < w->okStart + 1 ||
+        w->frame > w->okEnd - 1 || (w->button & 0xF00) == 0) {
+        return 0;
+    }
+    return (int)(w->button & 0xF00);
+}
+#endif
+
 s32 battleAcMain_SignalTiming(BattleWork* work) {
     const char* sfxPi;
     const char* sfxPone;

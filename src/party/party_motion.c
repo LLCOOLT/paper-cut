@@ -32,6 +32,7 @@
 /* PC port: a Paper Mario 64 flier worn on its host (Watt on Ms. Mowz, Parakarry on Yoshi, Bow on Vivian) follows
  * as Flurrie does, her distances and rules too (port/src/common/pm64_follow_pc.c) */
 int portPm64FollowFlies(const void* party);
+int portLedgeDropsHop(const PartyEntry* party, f32 dir); /* port/include/port/ledge_drops.h */
 #define PARTY_FLIES_AS_FLURRIE(p) ((p)->currentMemberId == PARTY_MEMBER_FLURRIE || portPm64FollowFlies(p))
 #else
 #define PARTY_FLIES_AS_FLURRIE(p) ((p)->currentMemberId == PARTY_MEMBER_FLURRIE)
@@ -3440,6 +3441,13 @@ found:
                 party->wallStuckFrames++;
                 if (party->wallStuckFrames > 8) {
                     party->wallStuckFrames = 0;
+#ifdef TARGET_PC
+                    if (portLedgeDropsHop(party, dir)) { /* (Mario jumped down over this railing) */
+                        party->moveTarget = mario->position;
+                        partyChgMot(party, 2);
+                        return;
+                    }
+#endif
                     if (partyGetTargetDistY(id, party->position.y) >= 1.0f) {
                         getFrontFloor(party, &t, party->targetDir);
                         if (t.y - party->position.y > 5.0f) {
@@ -3783,6 +3791,11 @@ void PORT_HOOKABLE(party_motion_homing_fly)(PartyEntry* party) {
     if (party->flags & PARTY_FLAG_DISABLE_FRONT_WALL_CHK) {
         hit = NULL;
     }
+#ifdef TARGET_PC
+    if (hit && portLedgeDropsHop(party, dir)) { /* (she flies over the railing Mario jumped down over) */
+        hit = NULL;
+    }
+#endif
     if (!hit) {
         if (!(party->trigFlags & PARTY_TRIG_FLAG_DOOR_MOVE)) {
             getFrontFloor(party, &ff, party->targetDir);
@@ -4482,8 +4495,20 @@ static inline void partyJumpCalc(PartyEntry* party, MarioWork* mario, f32 d) {
     if (party->moveFrames > 40) {
         party->moveFrames = 40;
     }
+#ifdef TARGET_PC
+    /* Remake rules' Ledge drops: over a railing after Mario, a hop as high as his (the game's own way down is 10) */
+    const int railHop = portLedgeDropsHop(party, party->targetDir);
+    if (railHop && party->moveFrames < 20) {
+        party->moveFrames = 20;
+    }
+#endif
     t = 0.5f * party->moveFrames;
     dy = partyJumpHeight(party->moveTarget.y - party->position.y);
+#ifdef TARGET_PC
+    if (railHop) {
+        dy = 40.0f;
+    }
+#endif
     // FAKE: dead int-guarded re-definition (folded only by the post-RA peephole) keeps the moveDistance value d live
     // across the jump-height block so it takes f5 and dy f6 as in the target; behaviour-identical (gz is 0).
     gz = 0;

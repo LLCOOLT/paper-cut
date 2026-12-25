@@ -4,6 +4,8 @@
 #ifdef TARGET_PC
 #include "battle/battle_ac.h" /* portBattleAcHold */
 #include "port/remake_icons.h" /* portRemakeSpKeyRowDisp */
+#include "port/sac_sync.h" /* a shared online battle: the player's minigame on every screen */
+#include <stdio.h>
 #endif
 #include "eff/n64/eff_crystal_n64.h"
 #include "eff/eff_starstone.h"
@@ -202,11 +204,20 @@ static USER_FUNC(main_suki) {
         strcpy(w->names[5], "sac_suki_img5");
         w->pos = (Vec){0.0f, -1000.0f, 0.0f};
     }
+#ifdef TARGET_PC
+    if (portSacBegin(NULL)) {
+        goto disp; /* (another player's: held until their next presses are here) */
+    }
+#endif
     main_base();
     for (i = 0; i < 7; i++) {
         main_button(i);
     }
     main_star();
+#ifdef TARGET_PC
+    portSacEnd();
+disp:
+#endif
     dispEntry(CAMERA_2D, 901.0f, 1, disp_2D, 0);
     dispEntry(CAMERA_3D, 0.0f, 1, disp_3D, 0);
     dispEntry(CAMERA_3D, 0.0f, 2, disp_3D_alpha, 0);
@@ -501,6 +512,58 @@ static USER_FUNC(end_suki) {
     return 2;
 }
 
+#ifdef TARGET_PC
+/* With the remake set on: the remake's row of button holes and the buttons in it (side 0 the last round's, 1 this
+ * one's), whole, xoff units across from its place in the middle. The buttons stand on their foot, 40 high. */
+static void portRemakeRowDisp(s32 side, f32 xoff) {
+    static const u16 kIcon[7][2] = {{0x100, ICON_064}, {0x200, ICON_066}, {0x400, ICON_068}, {0x800, ICON_06A},
+                                    {0x40, ICON_07E},  {0x20, ICON_080},  {0x10, ICON_082}};
+    SukiWork* w = get_ptr();
+    const SukiBtn* b = side == 0 ? w->btn2 : w->btn;
+    const s32 pressed = side == 0 ? w->prev : w->cur;
+    s32 count = 0, i, k;
+    for (i = 0; i < 7; i++) {
+        if (b[i].state == 2) {
+            count++;
+        }
+    }
+    if (count == 0) {
+        return;
+    }
+    portRemakeSpKeyRowDisp(count, xoff, 60.0f - 40.0f + 20.0f, 60.0f, 0xFF);
+    for (i = 0; i < 7; i++) {
+        if (b[i].state != 2) {
+            continue;
+        }
+        for (k = 0; k < 7; k++) {
+            if (kIcon[k][0] == b[i].button) {
+                Vec pos;
+                pos.x = b[i].pos.x + xoff;
+                pos.y = 60.0f + b[i].pos.y;
+                pos.z = b[i].pos.z;
+                /* (each button's picture, then its pressed one) */
+                iconDispGx(&pos, ICON_DISP_2D, kIcon[k][1] + (i < pressed ? 1 : 0), 1.0f);
+            }
+        }
+    }
+}
+
+/* The remake's row change: it has no panel to slide the rows behind, so nothing is cut off. The new row comes in from
+ * the left as the last one goes out to the right, both whole, in the game's own 15 frames (offsetY counts them: from
+ * -80, or from -60 as a missed row leaves, and it rests a step short of 0, so a settled row goes by the state) */
+static void portRemakeRowsDisp(void) {
+    SukiWork* w = get_ptr();
+    const s32 moving = (w->state == 2 || w->state == 3) && w->timer > 0;
+    const f32 t = moving ? 1.0f + w->offsetY / (w->state == 3 ? 60.0f : 80.0f) : 1.0f;
+    f32 in, out;
+    portRemakeSpKeyRowSlide(t, 60.0f, &in, &out);
+    if (t < 1.0f) {
+        portRemakeRowDisp(0, out);
+    }
+    portRemakeRowDisp(1, in);
+}
+#endif
+
 /**
  * Draws the 2D panel: the frame, the remaining-time bar
  * and the button row (the last round's buttons sliding out above the current ones),
@@ -514,10 +577,11 @@ static void disp_2D(CameraId cam, void* param) {
     SukiWork* w = get_ptr();
     s32 i;
 #ifdef TARGET_PC
-    /* remake set on: the remake's row of button holes stands in for the game's long panel (below) */
-    const s32 remakeRows = portRemakeSpKeyRowDisp(0, 0.0f, 0.0f, 0.0f, 0);
-
-    if (!remakeRows) {
+    /* remake set on: the remake's rows of button holes stand in for the game's long panel and what it clips */
+    if (portRemakeSpKeyRowDisp(0, 0.0f, 0.0f, 0.0f, 0)) {
+        portRemakeRowsDisp();
+        return;
+    }
 #endif
     PSMTXScale(m, 26.0f, 1.0f, 1.0f);
     PSMTXTransApply(m, m, w->pos.x, 60.0f + w->pos.y, w->pos.z);
@@ -536,33 +600,7 @@ static void disp_2D(CameraId cam, void* param) {
         b.z = w->pos.z;
         iconDispGx(&b, ICON_DISP_2D, ICON_08F, 1.0f);
     }
-#ifdef TARGET_PC
-    }
-#endif
     GXSetScissor(0, 0x91, gp->fbWidth, 0x50);
-#ifdef TARGET_PC
-    /* the rows' holes behind their buttons: the buttons stand on their y (anchored at their foot, 40 high) 60
-     * apart round x 0, the last round's row 80 higher; a row slides in with the game's panel (pos.x) */
-    if (remakeRows) {
-        s32 prevCount = 0;
-        s32 curShown = 0;
-        for (i = 0; i < 7; i++) {
-            if (w->btn2[i].state != 0) {
-                prevCount++;
-            }
-            if (w->btn[i].state != 0) {
-                curShown = 1;
-            }
-        }
-        if (prevCount >= 3) {
-            portRemakeSpKeyRowDisp(prevCount, w->pos.x, 60.0f + w->offsetY + w->btn2[0].pos.y + 80.0f + 20.0f,
-                                   60.0f, 0xFF);
-        }
-        if (curShown) {
-            portRemakeSpKeyRowDisp(w->need, w->pos.x, 60.0f + w->offsetY - 40.0f + 20.0f, 60.0f, 0xFF);
-        }
-    }
-#endif
 #if VERSION <= VERSION_DEMO_JP
     for (i = 0; i < 7; i++) {
         u16 icon;
@@ -840,6 +878,25 @@ int portShowstopperWants(s32* button, s32* cur, s32* round) {
     return 1;
 }
 
+/* (tests: "until showstopper ...", flows_pc.c) the row on now, 1-5, and how many frames into its change it is (0: it
+ * stands and takes presses, -1: neither); 0 out of the button game, 6 past the last row's change */
+int portShowstopperRow(s32* change) {
+    SukiWork* w;
+    *change = -1;
+    if (_battleWorkPointer == NULL) {
+        return 0;
+    }
+    w = get_ptr();
+    if (w->state == 4) {
+        *change = 0;
+    } else if ((w->state == 2 || w->state == 3) && w->timer > 0) {
+        *change = w->timer;
+    } else {
+        return 0;
+    }
+    return w->round + 1;
+}
+
 int portVersusShowstopperSoft(void); /* port/include/port/versus.h */
 
 /* Versus with the Showstopper rule off (docs/VERSUS.md): its hit takes a
@@ -857,6 +914,9 @@ static s32 portShowstopperDamage(struct BattleUnit* attacker, struct BattleWeapo
 static USER_FUNC(start_game) {
     SukiWork* w = get_ptr();
     w->state = 1;
+#ifdef TARGET_PC
+    portSacStart(0);
+#endif
     return 2;
 }
 
@@ -868,9 +928,23 @@ static USER_FUNC(wait_game_end) {
     SukiWork* w = get_ptr();
     EvtWord* args = event->args;
     if (w->state == 5) {
+#ifdef TARGET_PC
+        int round = w->round;
+        if (!portSacResult(1, &round, 1)) {
+            return 0;
+        }
+        w->round = round < 0 ? 0 : round > 5 ? 5 : round;
+        printf("[sac] Showstopper: %d rounds\n", (int)w->round);
+        fflush(stdout);
+#endif
         evtSetValue(event, args[0], w->round + 1);
         return 2;
     }
+#ifdef TARGET_PC
+    if (portSacCut() && w->state == 4) {
+        w->time = 0;
+    }
+#endif
     return 0;
 }
 

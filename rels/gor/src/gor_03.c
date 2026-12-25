@@ -7,6 +7,8 @@
 #ifdef TARGET_PC
 #include "port/remake_music.h"
 #include "port/scene_skip.h"
+#include "port/statesync.h" /* (portStateSyncPage) */
+#include "driver/seqdrv.h"
 #include "port/side_jobs.h"
 #endif
 
@@ -317,12 +319,12 @@ static USER_FUNC(evt_exchange_msg_set) {
 
 #if VERSION >= VERSION_US
     if ((u32)gp->language == 0) {
-        sprintf(exchange_msgp, msg, value, exchange_ryokin_medal_tbl[n][0].medal, exchange_ryokin_medal_tbl[n][0].ryokin, exchange_ryokin_medal_tbl[n][1].medal, exchange_ryokin_medal_tbl[n][1].ryokin, exchange_ryokin_medal_tbl[n][2].medal, exchange_ryokin_medal_tbl[n][2].ryokin);
+        MSG_SPRINTF_N(exchange_msgp, 0x100, msg, value, exchange_ryokin_medal_tbl[n][0].medal, exchange_ryokin_medal_tbl[n][0].ryokin, exchange_ryokin_medal_tbl[n][1].medal, exchange_ryokin_medal_tbl[n][1].ryokin, exchange_ryokin_medal_tbl[n][2].medal, exchange_ryokin_medal_tbl[n][2].ryokin);
     } else {
-        sprintf(exchange_msgp, msg, value);
+        MSG_SPRINTF_N(exchange_msgp, 0x100, msg, value);
     }
 #else
-    sprintf(exchange_msgp, msg, value, exchange_ryokin_medal_tbl[n][0].medal, exchange_ryokin_medal_tbl[n][0].ryokin, exchange_ryokin_medal_tbl[n][1].medal, exchange_ryokin_medal_tbl[n][1].ryokin, exchange_ryokin_medal_tbl[n][2].medal, exchange_ryokin_medal_tbl[n][2].ryokin);
+    MSG_SPRINTF_N(exchange_msgp, 0x100, msg, value, exchange_ryokin_medal_tbl[n][0].medal, exchange_ryokin_medal_tbl[n][0].ryokin, exchange_ryokin_medal_tbl[n][1].medal, exchange_ryokin_medal_tbl[n][1].ryokin, exchange_ryokin_medal_tbl[n][2].medal, exchange_ryokin_medal_tbl[n][2].ryokin);
 #endif
     evtSetValue(event, args[2], (EvtWord)exchange_msgp);
     return EVT_RETURN_DONE;
@@ -350,6 +352,21 @@ static USER_FUNC(minigameselect_msg_set) {
     flags[3] = evtGetValue(event, GSWF(GSWF_YUU_BOAT_GAME_UNLOCKED));
     j = 0;
     i = 0;
+#ifdef TARGET_PC
+    /* (a mod's message that hasn't its five lines and its menu's sizes, or is longer than the buffer: as it is) */
+    {
+        s32 lines = 0;
+        const char* end = strchr((const char*)msg, '>');
+        const char* space = strchr((const char*)msg, ' ');
+        for (k = 0; msg[k] != '\0'; k++) {
+            lines += msg[k] == '\n';
+        }
+        if (lines < 5 || k >= 0x100 || end == NULL || space == NULL || space > end || end > strchr((const char*)msg, '\n')) {
+            evtSetValue(event, args[1], (EvtWord)msg);
+            return EVT_RETURN_DONE;
+        }
+    }
+#endif
     while (msg[i] != '\n') {
         exchange_msgp[j++] = msg[i++];
     }
@@ -6668,6 +6685,82 @@ rotate:
     return stopped;
 }
 
+#ifdef TARGET_PC
+/* Playing together online: the machine being played, on every guest's screen (port/statesync.h portStateSyncPage): its
+ * reels, lever and marker. v[0] the machine, each reel's state, the marker's, the lights just begun; v[1..4] the reels'
+ * angles, the lever's and the reels' speeds */
+static void slotsShare(const SlotWork* d) {
+    int v[5];
+    if (d->phase < 2 || d->phase > 10) {
+        return;
+    }
+    v[0] = (d->nowSlot & 1) | (d->state[0] & 7) << 1 | (d->state[1] & 7) << 4 | (d->state[2] & 7) << 7 |
+           (d->cursor & 3) << 10 | (d->neonCount > 24) << 12;
+    v[1] = (int)d->angle[d->nowSlot][0] | (int)d->angle[d->nowSlot][1] << 16;
+    v[2] = (int)d->angle[d->nowSlot][2] | ((int)d->reberAngle & 0xFFFF) << 16;
+    v[3] = ((int)(d->speed[0] * 64.0f) & 0xFFFF) | (int)((unsigned)((int)(d->speed[1] * 64.0f) & 0xFFFF) << 16);
+    v[4] = (int)(d->speed[2] * 64.0f) & 0xFFFF;
+    portStateSyncPage(SS_PAGE_SLOTS, v);
+}
+
+int portSlotsCopy(const int* v) {
+    static int sUp, sSlot, sNeon;
+    static int sWas[3];
+    MiniGameWork* wp = (v != NULL || sUp) && strncmp(gp->currentMapName, "gor_03", 6) == 0 && seqGetSeq() == SEQ_GAME && !seqCheckSeq()
+                           ? (MiniGameWork*)dataadr[1]
+                           : NULL;
+    SlotWork* d = wp != NULL ? wp->data : NULL;
+    int i, angle[3], speed[3];
+    if (v == NULL || d == NULL || d->phase != 0) {
+        if (sUp && d != NULL && d->phase == 0) {
+            for (i = 0; i < 3; i++) { /* (the last word came before they all stood: each at its nearest face) */
+                d->state[i] = 0;
+                d->angle[sSlot][i] = 45.0f * (((int)(d->angle[sSlot][i] / 45.0f + 0.5f)) & 7);
+                mapObjRotate(drumname[sSlot].drum[i], 0.0f, 0.0f, d->angle[sSlot][i]);
+            }
+            mapObjRotate(drumname[sSlot].reber, 0.0f, 0.0f, 0.0f);
+        }
+        sUp = 0;
+        return 0;
+    }
+    angle[0] = v[1] & 0xFFFF;
+    angle[1] = v[1] >> 16 & 0xFFFF;
+    angle[2] = v[2] & 0xFFFF;
+    speed[0] = (s16)(v[3] & 0xFFFF);
+    speed[1] = (s16)(v[3] >> 16 & 0xFFFF);
+    speed[2] = (s16)(v[4] & 0xFFFF);
+    if (!sUp) {
+        sUp = 1;
+        sNeon = 0;
+        sWas[0] = sWas[1] = sWas[2] = -1;
+    }
+    sSlot = d->nowSlot = v[0] & 1;
+    d->cursor = (v[0] >> 10 & 3) > 2 ? 2 : v[0] >> 10 & 3;
+    if ((v[0] >> 12 & 1) && !sNeon) {
+        sNeon = 1;
+        mapPlayAnimationLv(drumname[sSlot].neon[0], 0, 0);
+    }
+    for (i = 0; i < 3; i++) {
+        const int state = v[0] >> (1 + 3 * i) & 7;
+        if (state == 2 && sWas[i] == 2) {
+            d->angle[sSlot][i] += speed[i] / 64.0f; /* (turning freely: on by itself between two words) */
+        } else {
+            d->angle[sSlot][i] = (f32)(angle[i] % 360);
+        }
+        while (d->angle[sSlot][i] >= 360.0f) {
+            d->angle[sSlot][i] -= 360.0f;
+        }
+        while (d->angle[sSlot][i] < 0.0f) {
+            d->angle[sSlot][i] += 360.0f;
+        }
+        sWas[i] = d->state[i] = (s8)(state <= 4 ? state : 0);
+        mapObjRotate(drumname[sSlot].drum[i], 0.0f, 0.0f, d->angle[sSlot][i]);
+    }
+    mapObjRotate(drumname[sSlot].reber, 0.0f, 0.0f, (f32)((s16)(v[2] >> 16) % 360));
+    return 1;
+}
+#endif
+
 /**
  * Per-frame state machine of the slot game (data->phase):
  * 1 resets, 2 lights the neons, 3 spins up, 4 handles the A presses that stop the reels one by one,
@@ -6693,6 +6786,7 @@ void goryuugijo_main_slot(EventEntry* event, BOOL isFirstCall) {
 
 #ifdef TARGET_PC
     portSceneSkipListening(); /* the slots take A: no scene to skip (port/scene_skip.h) */
+    slotsShare(data);
 #endif
     switch (data->phase) {
         case 1:

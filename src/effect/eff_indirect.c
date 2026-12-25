@@ -10,6 +10,7 @@
 #include <dolphin/mtx.h>
 #ifdef TARGET_PC
 #include "wide_x.h"
+#include "port/remake_zoom.h"
 #endif
 #ifdef TARGET_PC /* PC port: the header's prototypes are skipped on PC (these are static here) */
 static void effIndirectMain(EffectEntry* effect);
@@ -192,7 +193,15 @@ static void effIndirectDisp(CameraId cameraId, EffectEntry* effect) {
 #else
     C_MTXLightPerspective(mtx, 25.0f, 1.2666667f, 0.5f, -0.5f, 0.505f, 0.505f);
 #endif
+#ifdef TARGET_PC
+    {
+        Mtx drawn; /* (a remake room's zoom in it, as in the copy) */
+        portRemakeZoomView(camera, camera->view, drawn);
+        PSMTXConcat(mtx, drawn, mtx);
+    }
+#else
     PSMTXConcat(mtx, camera->view, mtx);
+#endif
     PSMTXConcat(mtx, final, mtx);
     GXLoadTexMtxImm(mtx, GX_TEXMTX0, GX_MTX3x4);
 #if VERSION <= VERSION_DEMO_JP

@@ -17,6 +17,7 @@
 #ifdef TARGET_PC
 #include "port/coop_camera.h"
 #include "port/host_jobs.h"
+#include "port/remake_roadcam.h" /* portRemakeRoadActive */
 /* her gust's camera only for her gust: not Hayzee's song on her engine (portFieldHostStateMasked) */
 #define FLURRIE_GUSTING(party) \
     ((party)->currentMemberId == PARTY_MEMBER_FLURRIE && ((party)->flags & PARTY_FLAG_IS_BEING_USED) && \
@@ -317,6 +318,12 @@ BOOL PORT_HOOKABLE(marioCamZoomUp)(void) {
     if (marioBgmodeChk() == 1) {
         return FALSE;
     }
+#ifdef TARGET_PC
+    /* a remake room's own road camera goes on as Mario turns into the boat (no close shot there) */
+    if (portRemakeRoadActive()) {
+        return FALSE;
+    }
+#endif
 
     if (!party || !FLURRIE_GUSTING(party)) {
         if (camGetPtr(CAMERA_3D)->stateA) {

@@ -30,6 +30,8 @@
 #include "tou.h"
 #ifdef TARGET_PC
 #include "port/qol.h"
+#include "port/ap_story_gates.h" /* (an Archipelago play: Grubba's office open from the first fight) */
+#include "port/glitz_champ_pass.h" /* (after chapter 3: every room but the ring open to the champion) */
 #endif
 #include "version.h"
 #include "evt/evt_story.h"
@@ -592,6 +594,15 @@ EVT_END()
  * and turns a major leaguer away (stg3_tou_96).
  */
 EVT_BEGIN(talk_g_1)
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): the minor-league locker room's guard waves the champion in, his line for a minor
+    // leaguer ("You're the Great Gonzales, right? Head on in.").
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        CALL(evt_msg_print, 0, STRING("stg3_tou_95"), 0, 0)
+        RETURN
+    END_IF
+#endif
     SWITCH(GSW(GSW_STORY_PROGRESS))
         CASE_LESS(STORY_STG3_06_1ST_MATCH)
         CALL(evt_msg_print, 0, STRING("stg3_tou_39"), 0, 0)
@@ -631,6 +642,15 @@ EVT_END()
  * above 10 (the minor league), and after that the same once Mario has re-entered the league.
  */
 EVT_BEGIN(move_g_1)
+#ifdef TARGET_PC
+    // The champion's pass: he steps out of the minor-league door's way as for a minor leaguer.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        SET_VALUE(LW(0), 0)
+        CALL_CHILD(move_g)
+        RETURN
+    END_IF
+#endif
     IF_INT_EQUAL(GSWF(GSWF_TOU04_GUARD_ESCORT_MINORS), 1)
         RETURN
     END_IF
@@ -754,6 +774,14 @@ EVT_END()
 
 /** Talk script of guard 3 (stg3_tou_99, 98, 99_01, 40). */
 EVT_BEGIN(talk_g_3)
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): the major-league locker room's guard waves him in, his line for a major leaguer.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        CALL(evt_msg_print, 0, STRING("stg3_tou_98"), 0, 0)
+        RETURN
+    END_IF
+#endif
     CALL(evt_tou_get_ranking, LW(0))
     SWITCH(LW(0))
         CASE_LESS(1)
@@ -775,6 +803,15 @@ EVT_END()
  * or is the champion (rank 0) while Jolene's escort to the champion's room is pending.
  */
 EVT_BEGIN(move_g_3)
+#ifdef TARGET_PC
+    // The champion's pass: he steps out of the major-league door's way as for a major leaguer.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        SET_VALUE(LW(0), 2)
+        CALL_CHILD(move_g)
+        RETURN
+    END_IF
+#endif
     IF_INT_EQUAL(GSWF(GSWF_TOU04_GUARD_ESCORT_MAJORS), 1)
         RETURN
     END_IF
@@ -819,6 +856,15 @@ EVT_END()
  * with variants for the Trouble Center jobs and Jolene's rematch calls.
  */
 EVT_BEGIN(init_g_4)
+#ifdef TARGET_PC
+    // The champion's pass: at his post, stepping aside as Mario comes (move_g_4), not walking back in front of the
+    // door behind him.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        CALL(evt_npc_set_position, STRING("me"), -350, 0, -530)
+        RETURN
+    END_IF
+#endif
     IF_INT_LESS(GSW(GSW_STORY_PROGRESS), STORY_STG3_34_RETURN_TO_ROGUEPORT)
         CALL(evt_npc_set_position, STRING("me"), -350, 0, -530)
     ELSE
@@ -875,6 +921,47 @@ EVT_END()
  * and gives story- dependent lines about the league, Grubba and the rematch.
  */
 EVT_BEGIN(talk_g_4)
+#ifdef TARGET_PC
+    // An Archipelago play (port/include/port/ap_story_gates.h): from the first fight to the new champion's scenes he
+    // steps aside and opens the way to Grubba's office, as he does once the chapter is over.
+    CALL(portEvtApOfficeOpen, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        CALL(evt_npc_get_position, STRING("me"), LW(3), LW(4), LW(5))
+        IF_INT_EQUAL(LW(3), -350)
+            CALL(evt_msg_print, 0, STRING("pc_ap_office"), 0, 0)
+            CALL(evt_mario_get_pos, 0, LW(0), LW(1), LW(2))
+            CALL(evt_npc_flag_onoff, 1, STRING("me"), NPC_FLAG_INTANGIBLE)
+            CALL(evt_npc_status_onoff, 1, STRING("me"), 2)
+            IF_INT_LESS(LW(0), LW(3))
+                ADD(LW(3), 50)
+                CALL(evt_npc_move_position, STRING("me"), LW(3), LW(5), 0, FLOAT(80.0f), 1)
+                CALL(evt_npc_set_ry, STRING("me"), 270)
+            ELSE
+                ADD(LW(3), -50)
+                CALL(evt_npc_move_position, STRING("me"), LW(3), LW(5), 0, FLOAT(80.0f), 1)
+                CALL(evt_npc_set_ry, STRING("me"), 90)
+            END_IF
+            CALL(memoryRY)
+            CALL(evt_npc_flag_onoff, 0, STRING("me"), NPC_FLAG_INTANGIBLE)
+            SET_VALUE(LW(0), 5)
+            CALL_CHILD(bero_case_switch_on)
+            RETURN
+        END_IF
+    END_IF
+    // The champion's pass (port/include/port/glitz_champ_pass.h): the way is open; he says who is inside, his
+    // lines for it (to sign up again: stg3_tou_re_312; else stg3_tou_re_313).
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        IF_INT_EQUAL(GSWF(GSWF_TOU_REENTERED_LEAGUE), 0)
+            IF_INT_EQUAL(GSWF(GSWF_TOU_LEFT_AS_CHAMPION), 1)
+                CALL(evt_msg_print, 0, STRING("stg3_tou_re_312"), 0, 0)
+                RETURN
+            END_IF
+        END_IF
+        CALL(evt_msg_print, 0, STRING("stg3_tou_re_313"), 0, 0)
+        RETURN
+    END_IF
+#endif
     // Before the match with Grubba is arranged, the guard lets Mario through the first time he asks to become
     // a fighter.
     SWITCH(GSW(GSW_STORY_PROGRESS))
@@ -982,6 +1069,15 @@ EVT_END()
  * he starts at (-400, 0, -530) and walks back in front of the door once Mario is through.
  */
 EVT_BEGIN(move_g_4)
+#ifdef TARGET_PC
+    // The champion's pass: he steps out of the office door's way, as he does for Jolene's escorts.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        SET_VALUE(LW(0), 3)
+        CALL_CHILD(move_g)
+        RETURN
+    END_IF
+#endif
     IF_INT_EQUAL(GSWF(GSWF_TOU_GRUBBA_ESCORT_PENDING), 1)
         SET_VALUE(LW(0), 3)
         CALL_CHILD(move_g)
@@ -1045,6 +1141,14 @@ EVT_END()
 
 /** Talk script of guard 6 (stg3_tou_101, 102_00, 102). */
 EVT_BEGIN(talk_g_6)
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): the champion's room's guard waves him in, his line for the champion.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        CALL(evt_msg_print, 0, STRING("stg3_tou_101"), 0, 0)
+        RETURN
+    END_IF
+#endif
     CALL(evt_tou_get_ranking, LW(0))
     SWITCH(LW(0))
         CASE_LESS(1)
@@ -1064,6 +1168,15 @@ EVT_END()
  * while Grubba's escort is pending.
  */
 EVT_BEGIN(move_g_6)
+#ifdef TARGET_PC
+    // The champion's pass: he steps out of the champion's room's way as for the champion.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        SET_VALUE(LW(0), 5)
+        CALL_CHILD(move_g)
+        RETURN
+    END_IF
+#endif
     IF_INT_EQUAL(GSWF(GSWF_TOU04_GUARD_ESCORT_CHAMP_ROOM), 1)
         RETURN
     END_IF
@@ -1089,6 +1202,15 @@ EVT_END()
 
 /** Talk script of guard 7: lines before the first match and during Grubba's plans (stg3_tou_40, 100_01, 100). */
 EVT_BEGIN(talk_g_7)
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): the other major-league locker room's (tou_09) guard waves him in, guard 3's line
+    // for a major leaguer.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        CALL(evt_msg_print, 0, STRING("stg3_tou_98"), 0, 0)
+        RETURN
+    END_IF
+#endif
     SWITCH(GSW(GSW_STORY_PROGRESS))
         CASE_LESS(STORY_STG3_06_1ST_MATCH)
         CALL(evt_msg_print, 0, STRING("stg3_tou_40"), 0, 0)
@@ -1102,6 +1224,15 @@ EVT_END()
 
 /** Movement script of guard 7 (empty). */
 EVT_BEGIN(move_g_7)
+#ifdef TARGET_PC
+    // The champion's pass: he steps out of tou_09's door's way (along z, as guard 9 for the title match).
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        SET_VALUE(LW(0), 7)
+        CALL_CHILD(move_g)
+        RETURN
+    END_IF
+#endif
     RETURN
 EVT_END()
 
@@ -1144,6 +1275,15 @@ EVT_END()
  * and after Mario re-enters the league.
  */
 EVT_BEGIN(talk_g_9)
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): the empty minor-league locker room's (tou_11) guard waves him in, guard 1's line
+    // for a minor leaguer.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        CALL(evt_msg_print, 0, STRING("stg3_tou_95"), 0, 0)
+        RETURN
+    END_IF
+#endif
     SWITCH(GSW(GSW_STORY_PROGRESS))
         CASE_LESS(STORY_STG3_06_1ST_MATCH)
         CALL(evt_msg_print, 0, STRING("stg3_tou_39"), 0, 0)
@@ -1166,6 +1306,15 @@ EVT_END()
  * while GSWF_TOU04_GUARD_ESCORT_TITLE_ROOM is set; otherwise he does nothing.
  */
 EVT_BEGIN(move_g_9)
+#ifdef TARGET_PC
+    // The champion's pass: he steps out of tou_11's door's way, as for the title match's escort.
+    CALL(portEvtGlitzPass, LW(6))
+    IF_INT_EQUAL(LW(6), 1)
+        SET_VALUE(LW(0), 8)
+        CALL_CHILD(move_g)
+        RETURN
+    END_IF
+#endif
     IF_INT_EQUAL(GSWF(GSWF_TOU04_GUARD_ESCORT_TITLE_ROOM), 1)
         SET_VALUE(LW(0), 8)
         CALL_CHILD(move_g)
@@ -1317,7 +1466,7 @@ static USER_FUNC(make_list) {
 #endif
     for (i = 0; i < 7; i++) {
         strcat(tmp, "\n");
-        strcat(tmp, msgSearch(list[i]));
+        MSG_ADD(tmp, 0xFF0, msgSearch(list[i]));
     }
     evtSetValue(event, args[0], (EvtWord)tmp);
     return EVT_RETURN_DONE;
@@ -2710,6 +2859,27 @@ EVT_BEGIN(tou_04_init_evt)
         SET_VALUE(LW(0), STRING("s_bero_4"))
         CALL_CHILD(bero_case_switch_on)
     END_IF
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): after chapter 3 every door off the corridor but
+    // the ring's is open: tou_11, tou_09, the champion's room, the office, both league locker rooms (the storage
+    // room's is open from its key on).
+    CALL(portEvtGlitzPass, LW(3))
+    IF_INT_EQUAL(LW(3), 1)
+        SET_VALUE(LW(0), 1)
+        CALL_CHILD(bero_case_switch_on)
+        SET_VALUE(LW(0), 2)
+        CALL_CHILD(bero_case_switch_on)
+        SET_VALUE(LW(0), 3)
+        CALL_CHILD(bero_case_switch_on)
+        SET_VALUE(LW(0), 5)
+        CALL_CHILD(bero_case_switch_on)
+        SET_VALUE(LW(0), 6)
+        CALL_CHILD(bero_case_switch_on)
+        SET_VALUE(LW(0), 7)
+        CALL_CHILD(bero_case_switch_on)
+        CALL(portEvtGlitzPassLog, STRING("every door but the ring's"))
+    END_IF
+#endif
     IF_INT_NOT_EQUAL(GSWF(GSWF_TOU_JOLENE_ESCORT_MAJORS_PENDING), 1)
         IF_INT_NOT_EQUAL(GSWF(GSWF_TOU_JOLENE_ESCORT_CHAMP_PENDING), 1)
             CALL(evt_tou_get_ranking, LW(0))

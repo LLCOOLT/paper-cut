@@ -48,6 +48,7 @@ static USER_FUNC(iri_13_make_name);
 static USER_FUNC(make_tbl);
 #ifdef TARGET_PC
 #include "port/ap_native.h"
+#include "port/open_world.h"
 #include "driver/swdrv.h"
 static USER_FUNC(pc_ap_trunks);
 /* the spots job 13's own trunks took this load (bit: the spot in list), for the seed's to keep off (pc_ap_trunks) */
@@ -228,6 +229,15 @@ static s32 key_tbl[] = {
 static EVT_BEGIN(evt_chk)
     CALL(evt_pouch_check_item, ITEM_STORAGE_KEY_0x13, LW(0))
     IF_INT_GREATER(LW(0), 0)
+#ifdef TARGET_PC
+        // Paper Cut's open world: the key can come from elsewhere before the ranks' scenes (port/include/port/open_world.h)
+        CALL(portEvtOpenStorageKeyEarly, LW(1))
+        IF_INT_EQUAL(LW(1), 1)
+            CALL(evt_msg_print, 0, STRING("pc_open_storage"), 0, 0)
+            CALL(evt_mobj_exec_cancel, STRING("me"))
+            RETURN
+        END_IF
+#endif
 #if VERSION <= VERSION_DEMO_JP
         CALL(evt_win_item_select, PTR(key_tbl), LW(0))
 #else

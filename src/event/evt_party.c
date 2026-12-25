@@ -7,6 +7,7 @@
 #include "evt/evt_npc.h"
 #ifdef TARGET_PC
 #include "evt/evt_mario.h"
+#include "port/alone.h"
 #endif
 #include "mario/mario.h"
 #include "mario/mariost.h"
@@ -215,6 +216,9 @@ USER_FUNC(evt_party_outofscreen) {
     EvtWord* args = event->args;
     p = GETPARTY(args);
     if (p == NULL) {
+#ifdef TARGET_PC
+        evtSetFloat(event, args[1], 1.0f); /* (nobody to bring into the picture: the variable kept what it held) */
+#endif
         return EVT_RETURN_DONE;
     }
     evtSetFloat(event, args[1], (f32)(s32)(((p->flags2 >> 23) & 1) ^ 1));
@@ -257,6 +261,16 @@ USER_FUNC(evt_party_get_pos) {
     PartyEntry* p;
     EvtWord* args = event->args;
     p = GETPARTY(args);
+#ifdef TARGET_PC
+    if (p == NULL && args[0] == 0 && portAloneStandsIn()) {
+        /* Mario alone (port/alone.h): he stands where the script looks for his partner */
+        const MarioWork* mario = marioGetPtr();
+        evtSetFloat(event, args[1], mario->position.x);
+        evtSetFloat(event, args[2], mario->position.y);
+        evtSetFloat(event, args[3], mario->position.z);
+        return EVT_RETURN_DONE;
+    }
+#endif
     if (p == NULL) {
         evtSetFloat(event, args[1], -5000.0f);
         evtSetFloat(event, args[2], -5000.0f);
@@ -419,6 +433,19 @@ USER_FUNC(evt_party_stop) {
     }
     return EVT_RETURN_DONE;
 }
+
+#ifdef TARGET_PC
+/**
+ * evt_party_stop for the start of a scene that is the partner's as much as Mario's: with Mario alone (port/alone.h)
+ * the partner comes back first. Takes evt_party_stop's place in a script, so the script keeps its length.
+ */
+USER_FUNC(evt_party_stop_scene) {
+    if (isFirstCall && event->args[0] == 0) {
+        portAloneSceneNeedsPartner("a scene with the partner in it");
+    }
+    return evt_party_stop(event, isFirstCall);
+}
+#endif
 
 /** Lets the partner in a slot follow Mario again after evt_party_stop (partyRun). */
 USER_FUNC(evt_party_run) {
@@ -803,6 +830,9 @@ USER_FUNC(L_evt_party_dokan) {
     EvtWord* args = event->args;
     p = GETPARTY(args);
     if (p == NULL) {
+#ifdef TARGET_PC
+        evtSetValue(event, args[1], 0); /* (nobody to jump along: the variable kept what it held) */
+#endif
         return EVT_RETURN_DONE;
     }
     dst = args[1];
@@ -848,6 +878,11 @@ USER_FUNC(evt_party_get_name_hitobj_head) {
     args = event->args;
     p = GETPARTY(args);
     if (p == NULL) {
+#ifdef TARGET_PC
+        /* nobody there stands on nothing: the variable kept what it held, and scripts compare it as a name
+           (las_24's jump_evt had a position in it) */
+        evtSetValue(event, args[1], 0);
+#endif
         return EVT_RETURN_DONE;
     }
     dst = args[1];
@@ -867,6 +902,11 @@ USER_FUNC(evt_party_get_name_hitobj_ride) {
     args = event->args;
     p = GETPARTY(args);
     if (p == NULL) {
+#ifdef TARGET_PC
+        /* nobody there stands on nothing: the variable kept what it held, and scripts compare it as a name
+           (las_24's jump_evt had a position in it) */
+        evtSetValue(event, args[1], 0);
+#endif
         return EVT_RETURN_DONE;
     }
     dst = args[1];
@@ -1143,6 +1183,9 @@ USER_FUNC(evt_party_nokotaro_get_status) {
     EvtWord* args = event->args;
     p = GETPARTY(args);
     if (p == NULL) {
+#ifdef TARGET_PC
+        evtSetValue(event, args[1], 0); /* (no shell out: scripts wait for the 0) */
+#endif
         return EVT_RETURN_DONE;
     }
     if (p->currentMemberId != PARTY_MEMBER_KOOPS) {

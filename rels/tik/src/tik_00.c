@@ -59,6 +59,7 @@
 #include "evt/evt_uranaisi.h"
 #ifdef TARGET_PC
 #include "port/remake_subparams.h"
+#include "port/uranai_box.h"
 #endif
 #include "evt/evt_win.h"
 #include "evt/evt_window.h"
@@ -626,7 +627,7 @@ static USER_FUNC(evt_uranaisi_msg_set) {
         }
         ofs[k] -= FontGetMessageWidth(num);
     }
-    sprintf(uranaisi_msgp, buf, ofs[0], uranaisi_ryokin_rtn(0), ofs[1], uranaisi_ryokin_rtn(1), ofs[2], uranaisi_ryokin_rtn(2));
+    MSG_SPRINTF_N(uranaisi_msgp, 0x100, buf, ofs[0], uranaisi_ryokin_rtn(0), ofs[1], uranaisi_ryokin_rtn(1), ofs[2], uranaisi_ryokin_rtn(2));
     evtSetValue(event, args[1], (EvtWord)uranaisi_msgp);
     return EVT_RETURN_DONE;
 }
@@ -639,7 +640,7 @@ static USER_FUNC(evt_uranaisi_msg_set) {
     EvtWord* args = event->args;
     const char* msg = msgSearch((const char*)evtGetValue(event, args[0]));
 
-    sprintf(uranaisi_msgp, msg, uranaisi_ryokin_rtn(0), uranaisi_ryokin_rtn(1), uranaisi_ryokin_rtn(2));
+    MSG_SPRINTF_N(uranaisi_msgp, 0x100, msg, uranaisi_ryokin_rtn(0), uranaisi_ryokin_rtn(1), uranaisi_ryokin_rtn(2));
     evtSetValue(event, args[1], (EvtWord)uranaisi_msgp);
     return EVT_RETURN_DONE;
 }
@@ -904,7 +905,11 @@ EVT_BEGIN(uranai_init)
     CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("card_omote_5"), MAPOBJ_FLAG_DISPLAY_LIST)
     CALL(evt_offscreen_entry, STRING("ofs"))
     CALL(evt_npc_set_offscreen, STRING("うらない師"), STRING("ofs"))
+#ifdef TARGET_PC
+    CALL(portEvtUranaiBox, STRING("ofs"), LW(0), LW(1), LW(2), LW(3))
+#else
     CALL(evt_offscreen_get_boundingbox, STRING("ofs"), LW(0), LW(1), LW(2), LW(3))
+#endif
     CALL(uranai_bbox, LW(0), LW(1), LW(2), LW(3))
     CALL(evt_offscreen_delete, STRING("ofs"))
     CALL(evt_npc_set_offscreen, STRING("うらない師"), 0)
@@ -3064,6 +3069,19 @@ EVT_END()
 EVT_BEGIN(tensou_sw_event)
 #if VERSION >= VERSION_JP
     CALL(evt_snd_sfxon, STRING("SFX_STG7_SWITCH_WARP1"), 0)
+#endif
+#ifdef TARGET_PC
+    // Paper Cut's open world: the fortress can be gone back to (port/include/port/open_world.h)
+    CALL(portEvtOpenMoonAgain, LW(0))
+    IF_INT_EQUAL(LW(0), 1)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("sui__1"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("sui__2"), MAPOBJ_FLAG_HIDE)
+        CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 0, STRING("wa_pu"), MAPOBJ_FLAG_HIDE)
+        SPAWN_EVENT(tensou_anim_event)
+        CALL(evt_run_case_evt, CASE_COND_STAND_ON, 1, STRING("tensou"), 0, PTR(tensou_event), 0)
+        CALL(evt_exit_case_evt)
+        RETURN
+    END_IF
 #endif
     IF_INT_LESS(GSW(GSW_STORY_PROGRESS), STORY_STG7_26_THE_HIDEOUT_EXPLODES)
         CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("sui__1"), MAPOBJ_FLAG_HIDE)

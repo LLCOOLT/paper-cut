@@ -1,6 +1,7 @@
 // Peach as the player in the Peach interludes (X-Naut fortress): her poses, states (normal, transparent, happy,
 // angry...) and motions.
 #include "port_hook.h"
+#include "port/keep_str.h"
 #include "dolphin/types.h"
 #include "mario/mario.h"
 #include "mario/mario_motion.h"
@@ -142,6 +143,9 @@ void PORT_HOOKABLE(peachSetStsCarry)(void) {
  */
 void peachChgPose(const char* name) {
     MarioWork* mario = marioGetPtr();
+#ifdef TARGET_PC
+    name = portKeepStr(name); /* (a name kept by pointer: port/keep_str.h) */
+#endif
     if (mario->dispFlags & MARIO_DISP_FLAG_POSE_LOCK)
         return;
     if (mario->peachFlags & PEACH_FLAG_XNAUT_DISGUISE) {

@@ -1,6 +1,9 @@
 // Battle unit events: running the hit, phase, wait and init event scripts attached to a unit.
 #include "port_hook.h"
 #include "battle/battle_unit_event.h"
+#ifdef TARGET_PC
+#include "port/members.h" /* portPartnerMoveCut */
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_unit_event.h"
 #endif
@@ -42,6 +45,11 @@ s32 PORT_HOOKABLE(BattleRunHitEventDirect)(BattleUnit* unit, s32 damageCode, voi
     s32 id, newId;
 
     newId = 0;
+#ifdef TARGET_PC
+    if (unit->attackEventId && evtCheckID(unit->attackEventId)) {
+        portPartnerMoveCut(unit); /* (hit in its own move, a counter or not: a port partner's move's end won't run) */
+    }
+#endif
     id = unit->damageEventId;
     if (id) {
         evtDeleteID(id);

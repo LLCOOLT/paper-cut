@@ -5,6 +5,11 @@
 #include "memory.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
+#ifdef TARGET_PC
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
+#endif
 
 static void effTorchDisp(CameraId cameraId, EffectEntry* effect);
 static void effTorchMain(EffectEntry* effect);
@@ -242,7 +247,7 @@ static void effTorchDisp(CameraId cameraId, EffectEntry* effect) {
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
     GXSetCullMode(GX_CULL_NONE);
     for (i = 0; i < 6; i++) {
-        PSMTXTrans(texMtx, 0.0f, (f32)(gp->retraceCount + i) / -100.0f, 0.0f);
+        PSMTXTrans(texMtx, 0.0f, (PORT_RETRACE_F() + (f32)i) / -100.0f, 0.0f);
         GXLoadTexMtxImm(texMtx, GX_TEXMTX0, GX_MTX2x4);
         GXBegin(GX_QUADS, GX_VTXFMT0, 4);
         GXPosition3f32(-40.0f, -20.0f, 0.0f);

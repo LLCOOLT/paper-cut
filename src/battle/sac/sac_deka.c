@@ -5,6 +5,8 @@
 #include "battle/battle_ac.h" /* portBattleAcHold */
 #include "port/remake_icons.h" /* portRemakeSpBarDisp */
 #include "port/settings.h" /* portDrawsWaitWhole */
+#include "port/sac_sync.h" /* a shared online battle: the player's minigame on every screen */
+#include <stdio.h>
 #endif
 #include <dolphin/pad.h>
 #include "battle/battle.h"
@@ -177,6 +179,11 @@ static USER_FUNC(main_deka) {
         return 2;
     }
 #endif
+#ifdef TARGET_PC
+    if (portSacBegin(NULL)) {
+        goto disp; /* (another player's: held until their next presses are here) */
+    }
+#endif
     main_base();
     main_gauge();
     for (i = 0; i < 8; i++) {
@@ -185,6 +192,10 @@ static USER_FUNC(main_deka) {
     main_star();
     main_enemy();
     yuka_main();
+#ifdef TARGET_PC
+    portSacEnd();
+disp:
+#endif
     dispEntry(CAMERA_2D, 901.0f, 1, disp_2D, 0);
     dispEntry(CAMERA_3D, 0.0f, 1, disp_3D, 0);
     dispEntry(CAMERA_3D, 0.0f, 2, disp_3D_alpha, 0);
@@ -1473,12 +1484,36 @@ static USER_FUNC(wait_star_stone_take_on) {
 static USER_FUNC(start_game) {
     DekaWork* w = get_ptr();
     w->state = 1;
+#ifdef TARGET_PC
+    portSacStart(0);
+#endif
     return 2;
 }
 
 /** Waits until the timing game has ended (cleared all rounds or missed). */
 static USER_FUNC(wait_game_end) {
+#ifdef TARGET_PC
+    DekaWork* w = get_ptr();
+    int v;
+    if (w->state != 5) {
+        if (portSacCut() && w->state == 3) {
+            w->state = 5; /* (as a miss ends it) */
+            w->gaugeState = 4;
+            psndSFXOff(w->sfx);
+        }
+        return 0;
+    }
+    v = w->result;
+    if (!portSacResult(1, &v, 1)) {
+        return 0;
+    }
+    w->result = v < 0 ? 0 : v > 6 ? 6 : v;
+    printf("[sac] Earth Tremor: result %d\n", (int)w->result);
+    fflush(stdout);
+    return 2;
+#else
     return get_ptr()->state == 5 ? 2 : 0;
+#endif
 }
 
 /** Starts the Crystal Star appearing above Mario (main_star state 1). */

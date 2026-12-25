@@ -1,10 +1,14 @@
 // Mario's motion table and motion changes (marioChgMot), jump and fall parameters, and the checks that start
 // jumps, hammer, spin and the paper transformations from the controls.
+#ifdef TARGET_PC
+#include "port/mario_lead.h"
+#endif
 #include "port_hook.h"
 #ifdef TARGET_PC
 #include "port/field_remake.h"
 #include "port/pm64_spin.h"
 #include "port/host_jobs.h"
+#include "port/lent_moves.h"
 #endif
 #include "dolphin/types.h"
 #include "mario/mario.h"
@@ -58,6 +62,7 @@ float portParasolFall(float spd); /* Play as Peach's parasol float (port/include
 /* Luigi's higher jump (port/include/port/luigi.h) */
 void portLuigiJumpRise(float prev);
 void portLuigiJumpTop(void);
+int portHoldSpringFull(void); /* port/src/common/hold_spring_pc.c */
 int portRulesSpringLanding(void); /* port/include/port/rules.h */
 void portRulesJumpLog(const char* what);
 #endif
@@ -83,7 +88,11 @@ static void mot_shadow(void);
 static void mot_partyUse(void);
 static void mot_dummy(void);
 
+#ifdef TARGET_PC
+#define PCHK(x) portMoveHas(x) /* (the curses 3-5: his own, or lent by a mode: port/lent_moves.h) */
+#else
 #define PCHK(x) pouchCheckItem(x)
+#endif
 
 /**
  * Mario's motions by motion id (standing, walking, dashing, jumping, ... and Bowser's): the function that runs
@@ -420,6 +429,11 @@ void PORT_HOOKABLE(marioChgMot)(MarioMotion id) {
     if (mario->flags & MARIO_FLAG_CHG_MOT_DISABLED) {
         return;
     }
+#ifdef TARGET_PC
+    if (!portMarioLeadMotionOk(id)) {
+        return; /* online: a move the host's Mario makes first (port/mario_lead.h) */
+    }
+#endif
     if (mario->prevMotionId == MARIO_MOTION_HIP || mario->prevMotionId == MARIO_MOTION_HIP_2) {
         if (mario->dispFlags & MARIO_DISP_FLAG_BLUR) {
             mario->dispFlags &= ~MARIO_DISP_FLAG_BLUR;
@@ -445,6 +459,11 @@ void PORT_HOOKABLE(marioChgMotSub)(MarioMotion id, s32 callPost) {
     if (mario->flags & MARIO_FLAG_CHG_MOT_DISABLED) {
         return;
     }
+#ifdef TARGET_PC
+    if (!portMarioLeadMotionOk(id)) {
+        return; /* online: a move the host's Mario makes first (port/mario_lead.h) */
+    }
+#endif
     if (mario->prevMotionId == MARIO_MOTION_HIP || mario->prevMotionId == MARIO_MOTION_HIP_2) {
         if (mario->dispFlags & MARIO_DISP_FLAG_BLUR) {
             mario->dispFlags &= ~MARIO_DISP_FLAG_BLUR;
@@ -480,6 +499,11 @@ void PORT_HOOKABLE(marioChgMot2)(MarioMotion id) {
     if (mario->flags & MARIO_FLAG_CHG_MOT_DISABLED) {
         return;
     }
+#ifdef TARGET_PC
+    if (!portMarioLeadMotionOk(id)) {
+        return; /* online: a move the host's Mario makes first (port/mario_lead.h) */
+    }
+#endif
     mario->prevMotionId = mario->currMotionId;
     mario->currMotionId = id;
     mario->trigFlags &= ~MARIO_TRIG_FLAG_IS_STARTING_NEW_MOTION;
@@ -660,7 +684,11 @@ void PORT_HOOKABLE(marioJump)(void) {
 #ifdef TARGET_PC
     portLuigiJumpRise(prev); /* Luigi's higher jump eases into its top (luigi_jump_pc.c) */
 #endif
-    if (mario->jumpVelocityY > 0.0f && mario->airTimer >= 4 && !(mario->buttonHold & PAD_BUTTON_A)) {
+    if (mario->jumpVelocityY > 0.0f && mario->airTimer >= 4 && !(mario->buttonHold & PAD_BUTTON_A)
+#ifdef TARGET_PC
+        && !portHoldSpringFull() /* Hold to Spring Jump: the standing jump of a tap, begun as A comes up */
+#endif
+    ) {
         mario->jumpVelocityY += -0.526f;
     }
     if (mario->jumpVelocityY <= 0.0f) {
@@ -1156,6 +1184,17 @@ int portMarioAThing(void) {
     }
     return portAThingAt(mario->hitobjFrontA, FALSE) || portAThingAt(mario->hitobjFront, FALSE) ||
            portAThingAt(mario->hitobjStandOn, TRUE);
+}
+
+/* port: Y turns Mario into the boat or the plane here now (marioChkTransform's own test): a pop-up's Options
+   button leaves Y to the game then (port/include/port/pou.h) */
+int portMarioYTransforms(void) {
+    MarioWork* mario = marioGetPtr();
+    if (mario == NULL || mario->currMotionId == MARIO_MOTION_YOSHI || mario->hitobjStandOn == NULL) {
+        return 0;
+    }
+    return (PCHK(5) > 0 && marioChkShipPlace(mario->hitobjStandOn)) ||
+           (PCHK(4) > 0 && marioChkPlanePlace(mario->hitobjStandOn));
 }
 #endif
 

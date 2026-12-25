@@ -1,6 +1,6 @@
 // Battle damage: computes damage, defense, status effects, counterattacks and the resulting hit events.
 #include "port/pixl.h"
-#if defined(TARGET_PC) && !defined(PORT_MODS)
+#if defined(TARGET_PC) && !defined(PORT_MODS) && !defined(PORT_HOOKS_SCAN)
 #define PORT_HEADLESS_HOOKS 1 /* (headless: Paper Cut's own hooks on this file's functions, port/src/headless/hooks_headless.c) */
 #endif
 #include "port_hook.h"
@@ -14,6 +14,7 @@
 #include "port/versus.h"
 #include "port/toggles.h"
 #include "port/battlex.h"
+#include "port/tlog_ledger.h"
 #include "port/enemy_variant.h"
 #include "port/ap_enemies.h"
 #include "port/platform.h" /* (the damage preview: the game's random numbers kept) */
@@ -21,11 +22,13 @@
 #include "port/bros_attacks.h"
 #include "port/duo.h"
 #include "port/pm64.h"
+#include "port/pm64_media.h" /* (Attack FX A-E: Paper Mario's sounds) */
 #include "port/battle_aids.h"
 #include "port/battle_notes.h"
 #include "port/guard_notes.h"
 #include "battle/battle_weapon_power.h" /* (the damage preview: which moves an action command decides) */
 #include "port/play_together.h" /* Buddy mode: a helper's character takes no damage */
+#include "port/legend_mode.h" /* the Legend difficulty: a Guard's 1 after the 3x */
 #endif
 #include "eff/eff_nice.h"
 #include "pc_call.h"
@@ -63,6 +66,9 @@ typedef void (*BtlUnit_GetStatusS8Fn)(BattleUnit*, s8, s8*, s8*);
 // FAKE: battle_damage.c calls BtlUnit_SetStatus through this prototype (the types it was compiled with) instead of the one in battle/battle_unit.h; same registers, behaviour-identical.
 typedef BOOL (*BtlUnit_SetStatusS8Fn)(BattleUnit*, s8, s8, s8);
 
+#ifdef TARGET_PC
+static BattleWeapon* sHitWeapon; // BattleCheckDamage's, while BattleDamageDirect takes its damage (portRulesWakeChance)
+#endif
 static void _getSickStatusParam(BattleUnit* unit, BattleWeapon* weapon, u32 type, s8* outTime, s8* outStrength);
 static s32 BattleSetStatusDamage(u32* result, BattleUnit* unit, BattleUnitPart* part, u32 special, s32 type, s32 rate, s32 levelDiff, s8 time, s8 strength);
 static u32 BattleCheckPikkyoro(BattleWeapon* weapon, u32* flags);
@@ -264,8 +270,13 @@ void PORT_HOOKABLE(BattleDamageDirect)(s32 unitId, BattleUnit* target, BattleUni
     }
 
     if (pattern != 0x13 && pattern != 0x1b) {
+#ifdef TARGET_PC /* a PM64 Attack FX badge's own Paper Mario sound in the TTYD one's place (port/pm64_media.h) */
+#define ATTACK_FX_SFX(badge, name) portPm64AttackFxSfx(badge, name)
+#else
+#define ATTACK_FX_SFX(badge, name) (name)
+#endif
         if (result & DAMAGE_FLAG_ATTACK_FX_R) {
-            psndSFXOn_3D("SFX_MARIO_HAMMER_PIKKYO_R1", &pos);
+            psndSFXOn_3D(ATTACK_FX_SFX(ITEM_ATTACK_FX_R, "SFX_MARIO_HAMMER_PIKKYO_R1"), &pos);
 #if VERSION <= VERSION_DEMO_JP
         } else if (result & DAMAGE_FLAG_ATTACK_FX_Y) {
             psndSFXOn_3D("SFX_MARIO_HAMMER_PIKKYO_B1", &pos);
@@ -275,14 +286,14 @@ void PORT_HOOKABLE(BattleDamageDirect)(s32 unitId, BattleUnit* target, BattleUni
             psndSFXOn_3D("SFX_MARIO_HAMMER_PIKKYO_Y1", &pos);
 #else
         } else if (result & DAMAGE_FLAG_ATTACK_FX_Y) {
-            psndSFXOn_3D("SFX_MARIO_HAMMER_PIKKYO_Y1", &pos);
+            psndSFXOn_3D(ATTACK_FX_SFX(ITEM_ATTACK_FX_Y, "SFX_MARIO_HAMMER_PIKKYO_Y1"), &pos);
         } else if (result & DAMAGE_FLAG_ATTACK_FX_B) {
-            psndSFXOn_3D("SFX_MARIO_HAMMER_PIKKYO_B1", &pos);
+            psndSFXOn_3D(ATTACK_FX_SFX(ITEM_ATTACK_FX_B, "SFX_MARIO_HAMMER_PIKKYO_B1"), &pos);
         } else if (result & DAMAGE_FLAG_ATTACK_FX_G) {
-            psndSFXOn_3D("SFX_MARIO_HAMMER_PIKKYO_G1", &pos);
+            psndSFXOn_3D(ATTACK_FX_SFX(ITEM_ATTACK_FX_G, "SFX_MARIO_HAMMER_PIKKYO_G1"), &pos);
 #endif
         } else if (result & DAMAGE_FLAG_ATTACK_FX_P) {
-            psndSFXOn_3D("SFX_MARIO_HAMMER_PIKKYO_P1", &pos);
+            psndSFXOn_3D(ATTACK_FX_SFX(ITEM_ATTACK_FX_P, "SFX_MARIO_HAMMER_PIKKYO_P1"), &pos);
         } else if (BtlUnit_GetBelong(target) == 0 && (result & DAMAGE_FLAG_GUARDED)) {
 #ifdef TARGET_PC
             if (portGuardSoundPlays(4))
@@ -365,7 +376,7 @@ void PORT_HOOKABLE(BattleDamageDirect)(s32 unitId, BattleUnit* target, BattleUni
     }
 #ifdef TARGET_PC
     if (flag && (damage > 0 || fpDamage > 0) && BtlUnit_CheckStatus(target, STATUS_SLEEP) &&
-        irand(100) < portRulesWakeChance(50)) { // remake rules: sleepers harder to wake
+        irand(100) < portRulesWakeChance(50, unitId, sHitWeapon, target, damage + fpDamage)) { // remake rules: sleepers harder to wake
 #else
     if (flag && (damage > 0 || fpDamage > 0) && BtlUnit_CheckStatus(target, STATUS_SLEEP) && irand(100) < 50) {
 #endif
@@ -419,6 +430,7 @@ void PORT_HOOKABLE(BattleDamageDirect)(s32 unitId, BattleUnit* target, BattleUni
                 if (target->currentKind >= UNIT_GOOMBA && target->currentKind < UNIT_UNUSED_TREE) {
 #ifdef TARGET_PC
                     portBattlexDefeated(target->currentKind); /* the recap, the lifetime stats */
+                    portTlogDefeated(target); /* the Tattle Log's defeat counts (port/include/port/tlog_ledger.h) */
 #endif
                     BattleAudience_Case_KillEnemy(target->level);
                     BattleAudience_Case_FinalAttack();
@@ -479,6 +491,14 @@ static u32 BattleCheckPikkyoro(BattleWeapon* weapon, u32* flags) {
     }
     if (count > 0) {
         if (count >= 2) {
+#ifdef TARGET_PC /* a colour worn as both TTYD's badge and Paper Mario's: two of the badges picked among */
+            static const s16 kColours[5] = {ITEM_ATTACK_FX_R, ITEM_ATTACK_FX_Y, ITEM_ATTACK_FX_B, ITEM_ATTACK_FX_G,
+                                            ITEM_ATTACK_FX_P};
+            for (count = 0, idx = 0; idx < 5; idx++) {
+                table[idx] *= portPm64AttackFxShare(kColours[idx]);
+                count += table[idx];
+            }
+#endif
             r = irand(count);
             for (idx = 4; idx > 0; idx--) {
                 r -= table[idx];
@@ -532,6 +552,9 @@ static s32 PORT_HOOKABLE(BattleCalculateDamage)(BattleUnit* attacker, BattleUnit
     s8 turns;
     s8 strength;
     WeaponPowerFn fn;
+#ifdef TARGET_PC
+    int legendGuard = 0; // (the Legend difficulty's Guard: below)
+#endif
 
     if (target->tokenFlags & TOKEN_FLAG_GUARDING) {
         flags |= DAMAGE_FLAG_GUARDING;
@@ -728,7 +751,14 @@ skip:
             }
         }
     }
+#ifdef TARGET_PC
+    // the Legend difficulty: an enemy's guarded hit loses the Guard's 1 after the 3x below, not here (only a
+    // Superguard fully blocks: port/include/port/legend_mode.h)
+    legendGuard = (flags & DAMAGE_FLAG_GUARDED) && !portVersusOn() && portLegendModeGuardLate(attacker, target, 1);
+    if ((flags & DAMAGE_FLAG_GUARDED) && !legendGuard) {
+#else
     if (flags & DAMAGE_FLAG_GUARDED) {
+#endif
         damage--;
     }
 #if VERSION >= VERSION_JP
@@ -786,6 +816,9 @@ skip:
     // the Gameplay tab's difficulty: an enemy's attack on Mario or a partner
     if (attacker != NULL && attacker->alliance == 1 && target->alliance == 0 && !portVersusOn()) { // (not a versus fight's Luigi)
         damage = portEnemyDamage(damage);
+        if (legendGuard && damage > 1) {
+            damage--; // the Legend difficulty: the Guard's 1, after the 3x (a guarded hit is never 0)
+        }
         damage = portLevelSyncDamage(damage, attacker->kindParams->level); // level sync (port/toggles.h)
         damage = portChallengeDamage(damage, target->currentHp); // challenge: one-hit KO
         damage = portBuddyDamage(target, damage); // Buddy mode: a helper's character takes none
@@ -1338,7 +1371,11 @@ static s32 BattleSetStatusDamage(u32* result, BattleUnit* unit, BattleUnitPart* 
             chance += levelDiff;
         }
     }
+#ifdef TARGET_PC
+    if (portRulesClearHead(unit, type, time) || irand(100) >= chance) { // (port/rules.h)
+#else
     if (irand(100) >= chance) {
+#endif
 #ifdef TARGET_PC
         portPopupResisted(unit, type); // Enhancements battle pop-ups
         portBattleLogStatus(unit, type, time, 0); // Battle log (port/include/port/battle_notes.h)
@@ -1758,6 +1795,7 @@ s32 PORT_HOOKABLE(BattleSetStatusDamageFromWeapon)(BattleUnit* attacker, BattleU
                     break;
             }
 #ifdef TARGET_PC
+            time = (s8)portRulesStatusTurns(attacker, i, time, rate); // the remake's shorter ones (port/rules.h)
             if (i == 2) { /* Stop: a turn more from a versus fight's Luigi side (portVersusStopTime) */
                 time = (s8)portVersusStopTime(attacker, time);
             }
@@ -2103,11 +2141,17 @@ s32 PORT_HOOKABLE(BattleCheckDamage)(BattleUnit* attacker, BattleUnit* target, B
                 pattern = 0;
             }
         }
+#ifdef TARGET_PC
+        sHitWeapon = weapon;
+#endif
         if (status & STATUS_RESULT_SLEEP) {
             BattleDamageDirect(attacker->unitId, target, part, damage, fpDamage, result, pattern, 0);
         } else {
             BattleDamageDirect(attacker->unitId, target, part, damage, fpDamage, result, pattern, 1);
         }
+#ifdef TARGET_PC
+        sHitWeapon = NULL;
+#endif
         break;
     }
     attacker->superguardedCount++;

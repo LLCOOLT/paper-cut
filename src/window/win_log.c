@@ -39,6 +39,7 @@
 #include "port/tattle_view.h" /* the Tattle log's model viewer */
 #include "port/settings.h" /* portDrawsWaitBegin: the card's picture drawn whole */
 #include "port/guard_notes.h" /* and its Guard notes beside the card */
+#include "port/tlog_ledger.h" /* and its Defeat counts on the card */
 #include "port/remake_icons.h" /* the Switch remake's Tattle pictures */
 #include "port/button_markup.h" /* its hint's button pictures sized with its letters */
 #include "port/pm64_enemy.h" /* the Tattle card's picture of a Paper Mario 64 enemy or boss */
@@ -55,20 +56,36 @@
 #include "port/scrapbook.h" /* and the Scrapbook */
 #include "port/progress_hub.h" /* and the Progress book in its place (a Lab) */
 #include "port/journal_notes.h" /* the Notes book, and the Tattle Log's other logs (the eight books of 0.6.0) */
+#include "port/tattle_sisters.h" /* and its Super Paper Mario and Sticker Star logs */
 #include "port/remake_shop.h" /* remake menus: the front page as the remake's MainMenu_Log */
 #include "port/tr.h"
+#define WIZZERD_HANDS 4 /* MAH_Z_M's texture slots 1 to 4: its hands (pPlane9 to pPlane6) */
 #endif
 #ifdef TARGET_PC
 #include "port/menu_tap.h" /* the mouse and touch on the list and the map */
+#include "wide_x.h" /* WIDE_SCISSOR: the pages' cuts; portScreenSpaceBegin: the card's picture past the squeeze */
+#include "port/calm.h"
 #include "port/bedecode.h"
 /* Play as Luigi: the journal map's walking figure is drawn through Luigi's stand-in (port/include/port/luigi.h) */
 #include "port/luigi.h"
 #define animPoseDrawMtx portLuigiDrawMtx
 #define animPoseRelease portLuigiRelease
 #endif
+/* the Journal's panels sliding to their places; there at once with Less flashing (port/calm.h) */
+#ifdef TARGET_PC
+#define LOG_EASE(n) (portCalm() ? 1.0f : FPS_EASE(n))
+#define LOG_EASE_D(jp, us) (portCalm() ? 1.0f : FPS_EASE_D(jp, us))
+#else
+#define LOG_EASE(n) FPS_EASE(n)
+#define LOG_EASE_D(jp, us) FPS_EASE_D(jp, us)
+#endif
 #include "mario/mario.h"
 #include "win/win_log.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
+#ifdef TARGET_PC
+static s32 tattlePage; /* (the Tattle Log's page before the frame's step, for its sound) */
+#endif
 #include "system.h"
 #include "driver/msgdrv.h"
 #include "manager/fontmgr.h"
@@ -77,6 +94,18 @@
 #include "evt/evt_story.h"
 #include <dolphin/pad.h>
 #include <demo/DEMOPad.h>
+#ifdef TARGET_PC
+#ifdef TARGET_PC
+#include "port/pm64_media.h"
+/* the recipe log's cooked test: a Paper Mario 64 dish is cooked by its save file's list (port/pm64_media.h) */
+#define LOG_RECIPE_COOKED(idx) portLogRecipeCooked(idx)
+#else
+#define LOG_RECIPE_COOKED(idx) (swGet(WIN_RECIPE_COOKED_SW(idx)) != 0)
+#endif
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
+#endif
 
 #ifdef TARGET_PC
 /* The Journal's entries a row apart: the game's 45 for up to six; Paper Cut's own entries (Photos, Records, the
@@ -116,19 +145,9 @@ void portStartMenuFitScissor(float* x, float* y, float* w, float* h);
 /* a scissor in the Start menu's pages: fitted with them while the menu is fitted over its help box */
 static void logScissor(float x, float y, float w, float h) {
     portStartMenuFitScissor(&x, &y, &w, &h);
-    /* a scissor left of the screen (the panel off to one side) cut at the edge, not wrapped to 0 with its whole
-     * width: the map's art then showed left of its frame */
-    if (x < 0.0f) {
-        w += x;
-        x = 0.0f;
-    }
-    if (y < 0.0f) {
-        h += y;
-        y = 0.0f;
-    }
-    w = w < 0.0f ? 0.0f : w;
-    h = h < 0.0f ? 0.0f : h;
-    GXSetScissor((u32)x, (u32)y, (u32)(w + 0.5f), (u32)(h + 0.5f));
+    /* (cut at the screen's edge when the panel is off to one side, and as narrow as a widened frame draws the page:
+     * the map's art showed left of its frame, and on both sides of it on a wide screen) */
+    WIDE_SCISSOR(x, y, w, h);
 }
 #endif
 
@@ -382,6 +401,25 @@ static WindowWork* sLogMapWin;
 /* the Paper Mario 64 Tattle Log or the card players' book is open from the Tattle Log's page (its strip of logs,
  * port/include/port/journal_notes.h): B there comes back to the Tattle Log, not to the list */
 static BOOL sLogSister;
+
+/* the log a book state is (18 Paper Mario 64, 25 the card players, 26 Super Paper Mario's or Sticker Star's), -1 none */
+static int logSisterOf(s32 state) {
+    if (state == 26) {
+        return portTattleSisterCurrent() == PORT_TATTLE_SISTER_SS ? PORT_SISTER_SS : PORT_SISTER_SPM;
+    }
+    return state == 18 ? PORT_SISTER_PM64 : state == 25 ? PORT_SISTER_CARDS : -1;
+}
+
+/* log to (PORT_SISTER_*, not the game's) opened in the Tattle Log's place: the state its book runs in */
+static s32 logSisterOpen(WindowWork* w, int to) {
+    portTattleSisterClose(); /* (the one open before, if any: its model let go) */
+    switch (to) {
+    case PORT_SISTER_PM64: portPm64JournalOpen(w); return 18;
+    case PORT_SISTER_SPM: portTattleSisterOpen(w, PORT_TATTLE_SISTER_SPM); return 26;
+    case PORT_SISTER_SS: portTattleSisterOpen(w, PORT_TATTLE_SISTER_SS); return 26;
+    default: portCardsJournalOpen(w); return 25;
+    }
+}
 #endif
 
 int portJournalMapState(const char** selected) {
@@ -745,6 +783,11 @@ void PORT_HOOKABLE(winLogInit)(WindowWork* w) {
         }
     }
     qqsort(w->log.recipeIds, w->log.recipe.num, sizeof(s16), compare_func6_2);
+#ifdef TARGET_PC
+    /* Paper Mario 64's dishes after the game's, counted apart (the header's count stays the game's) */
+    gPortLogRecipeGame = w->log.recipe.num;
+    w->log.recipe.num = portLogRecipeAppend(w->log.recipeIds, w->log.recipe.num, ITEM_SHROOM_FRY);
+#endif
     w->log.recipe.cursor = 0;
     w->log.recipe.x = w->log.recipe.tx = 320.0f;
     w->log.recipe.y = w->log.recipe.ty = -240.0f;
@@ -831,6 +874,7 @@ void PORT_HOOKABLE(winLogExit)(WindowWork* w) {
 #endif
 #ifdef TTYD_BACKEND_AURORA
     portJournalNotesClose(); /* (a page it had open: closed with the menu) */
+    portTattleSisterClose();
     sLogSister = FALSE;
     portMapMusicLeave(); /* (the map closed with the menu: the room's own track back, port/niceties.h) */
 #endif
@@ -901,6 +945,72 @@ int portJournalState(int* cursorId, int* state) {
     *cursorId = sLogSeen.cursorId;
     *state = sLogSeen.state;
     return 1;
+}
+
+/* The mouse and touch on the badge, recipe and Tattle logs: a click or a tap moves the cursor to the cell or row
+ * (the Tattle log's chosen one again: A, its entry), and on a page arrow turns the page as L and R do. The arrows
+ * and the Tattle log's rows are where the last frame drew them (either look); the grid is the game's or the
+ * remake's cells at rest. */
+static struct {
+    f32 x, y;
+    u32 frame;
+} sLogArrow[2];
+static struct {
+    f32 x, y, w, h;
+    u32 frame;
+} sLogRow[16];
+
+void portLogArrowAt(int down, float x, float y) {
+    sLogArrow[down != 0].x = x;
+    sLogArrow[down != 0].y = y;
+    sLogArrow[down != 0].frame = VIGetRetraceCount();
+}
+
+static void logRowAt(int i, f32 x, f32 y, f32 w, f32 h) {
+    sLogRow[i].x = x;
+    sLogRow[i].y = y;
+    sLogRow[i].w = w;
+    sLogRow[i].h = h;
+    sLogRow[i].frame = VIGetRetraceCount();
+}
+
+/* PAD_TRIGGER_L or R for a click on the up or down arrow, else 0 */
+static u32 logArrowClick(void) {
+    s32 k;
+    for (k = 0; k < 2; k++) {
+        if (VIGetRetraceCount() - sLogArrow[k].frame <= 2 &&
+            portWinClickIn(sLogArrow[k].x - 20.0f, sLogArrow[k].y - 24.0f, sLogArrow[k].x + 20.0f,
+                           sLogArrow[k].y + 24.0f)) {
+            if (getenv("TTYD_INPUT") != NULL) { /* scripted runs (tests) */
+                printf("[journal] pointer: page %s\n", k ? "down" : "up");
+                fflush(stdout);
+            }
+            return k ? PAD_TRIGGER_R : PAD_TRIGGER_L;
+        }
+    }
+    return 0;
+}
+
+/* a log's Tattle rows: the one under the pointer gets the cursor; 1 a click on the cursor's */
+static BOOL logRowMouse(WindowWork* w) {
+    const s32 old = w->log.enemySel;
+    BOOL click = FALSE;
+    s32 i;
+    for (i = 0; i < 16; i++) {
+        const s32 n = w->log.enemyPage * 16 + i;
+        portMenuSfxMouse(RMS_TATTLE);
+        if (n < w->log.enemyNum && VIGetRetraceCount() - sLogRow[i].frame <= 2 &&
+            portWinMouse(&w->log.enemySel, n, 1, sLogRow[i].x, sLogRow[i].y, 0.0f, 0.0f, 1, sLogRow[i].w,
+                         sLogRow[i].h, SFX_NAME_WORD(0x20035))) {
+            click = TRUE;
+        }
+    }
+    portMenuSfxMouse(NULL);
+    if (w->log.enemySel != old && getenv("TTYD_INPUT") != NULL) { /* scripted runs (tests) */
+        printf("[journal] pointer: tattle row %d\n", w->log.enemySel);
+        fflush(stdout);
+    }
+    return click;
 }
 #endif
 #ifdef TTYD_BACKEND_AURORA
@@ -1016,7 +1126,7 @@ static BOOL logRemakeKnown(WindowWork* w, s32 a, s32 n, s32* icon) {
         return swGet(w->log.badgeIds[n] + GSWF_BADGE_FOUND_BASE) != 0;
     }
     *icon = itemDataTable[w->log.recipeIds[n] + WIN_RECIPE_MIN].icon_id;
-    return swGet(WIN_RECIPE_COOKED_SW(w->log.recipeIds[n])) != 0;
+    return LOG_RECIPE_COOKED(w->log.recipeIds[n]);
 }
 
 /* the badge and recipe logs' grid slid at rest: the game's grid's top left (winHakoGX's) there */
@@ -1079,8 +1189,29 @@ static BOOL logRemakeHako(WindowWork* w, s32 a, f32 x, f32 y) {
         winIconInit();
         winIconSet(icon, (Vec){ix, iy, 0.0f}, (Vec){isz / 40.0f, isz / 40.0f, 1.0f}, kW);
     }
+    {
+        /* its name on the plate under the preview, "???" till it is found, narrowed to fit the plate */
+        f32 nx, ny, nw, nh;
+        u8 rgb[3];
+        if (cursor >= 0 && cursor < num && portRemakeLogListName(g[0], g[1], &nx, &ny, &nw, &nh, rgb)) {
+            const s32 item = a ? w->log.recipeIds[cursor] + WIN_RECIPE_MIN : w->log.badgeIds[cursor] + BADGE_MIN;
+            const char* name = msgSearch(logRemakeKnown(w, a, cursor, &icon) ? itemDataTable[item].name
+                                                                          : "msg_menu_stone_none_name");
+            const f32 sc = 0.75f * nh / 24.0f;
+            const f32 tw = (f32)FontGetMessageWidth(name);
+            const f32 sx = tw * sc > 0.84f * nw ? 0.84f * nw / tw : sc; /* (the plate's round ends) */
+            winFontInit();
+            winFontSet((Vec){nx - tw * sx / 2.0f, ny + 12.0f * sc, 0.0f}, (Vec){sx, sc, sc},
+                       (GXColor){rgb[0], rgb[1], rgb[2], 0xFF}, "%s", name);
+        }
+    }
 #if VERSION >= VERSION_US
-    sprintf(buf, (u32)gp->language != 0 ? "%d/%d" : "%d／%d", a ? w->log.recipe.page : w->log.badge.page, num);
+    sprintf(buf, (u32)gp->language != 0 ? "%d/%d" : "%d／%d", a ? w->log.recipe.page : w->log.badge.page,
+#ifdef TARGET_PC
+            a ? gPortLogRecipeGame : num);
+#else
+            num);
+#endif
     mw = 0.75f * FontGetMessageWidth(buf);
     winFontInit();
     winFontSetEdge((Vec){tx - mw / 2.0f, ty + 9.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, kW, "%s", buf);
@@ -1097,12 +1228,14 @@ static BOOL logRemakeHako(WindowWork* w, s32 a, f32 x, f32 y) {
         winTexSet(0x17, (Vec){fx, top - 25.0f, 0.0f}, (Vec){-1.0f, -1.0f, -1.0f}, kW);
         winIconInit();
         winIconSet(ICON_07E, (Vec){fx, top - 40.0f, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, kW);
+        portLogArrowAt(0, fx, top - 32.0f);
     }
     if (num > page * 28 + 28) {
         winTexInit((TEXPalette*)*w->res->data);
         winTexSet(0x17, (Vec){fx, bottom + 25.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, kW);
         winIconInit();
         winIconSet(ICON_080, (Vec){fx, bottom + 40.0f, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, kW);
+        portLogArrowAt(1, fx, bottom + 32.0f);
     }
     msg = msgSearch("msg_menu_sort_narabikae");
     mw = 0.7f * FontGetMessageWidth(msg);
@@ -1125,6 +1258,32 @@ static BOOL logRemakeHakoHand(s32 n, f32* hx, f32* hy) {
     *hx -= 16.0f;
     *hy += 8.0f;
     return TRUE;
+}
+#endif
+
+#ifdef TARGET_PC
+/* the badge and recipe logs' grid: the cell under the pointer gets the cursor */
+static void logGridMouse(s32* cursor, s32 num, s32 idx) {
+    f32 x = -130.0f, y = 120.0f - 28.0f, dx = 56.0f, dy = 56.0f; /* (the game's cells: winHakoGX's, at rest) */
+    const s32 first = idx * 28;
+    const s32 n = num - first < 28 ? num - first : 28;
+    s32 old;
+#ifdef TTYD_BACKEND_AURORA
+    f32 g[11];
+    if (portRemakeLogListBegin(0.0f, 0.0f, g) > 0.0f) {
+        x = g[0] - g[2] / 2.0f;
+        y = g[1];
+        dx = g[2];
+        dy = g[3];
+    }
+#endif
+    old = *cursor;
+    portMenuSfxMouse(RMS_LIST);
+    portWinMouse(cursor, first, n, x, y, dx, dy, 7, dx, dy, SFX_NAME_WORD(0x20035));
+    if (*cursor != old && getenv("TTYD_INPUT") != NULL) { /* scripted runs (tests) */
+        printf("[journal] pointer: cell %d\n", *cursor);
+        fflush(stdout);
+    }
 }
 #endif
 
@@ -1268,7 +1427,8 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                         break;
 #endif
                 }
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_CHOSEN);
+                WIN_SFX_ONLY(RMS_PAGE_IN);
             }
 #ifdef TTYD_BACKEND_AURORA
             if (!remakeLog) /* (the remake's grid put the hand on its button) */
@@ -1336,6 +1496,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
             }
             if (w->buttonTrg & PAD_BUTTON_B) {
                 psndSFXOn(SFX_NAME_WORD(0x20013));
+                WIN_SFX_ONLY(RMS_PAGE_OUT);
                 for (i = 0; i < w->log.count; i++) {
                     w->log.menu[i].state = 40;
                 }
@@ -1458,7 +1619,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                     ex = NULL;
                 if (ex != NULL) {
                     if (sLogMapExtra == NULL || strcmp(sLogMapExtra, ex) != 0)
-                        psndSFXOn(SFX_NAME_WORD(0x20035));
+                        WIN_SFX(SFX_NAME_WORD(0x20035), RMS_MAP_PLACE);
                     sprintf(name, "%s", portRemakeWorldMapExtraName(ex));
                     sprintf(help, "pc_wm_help_%s", ex);
                     w->log.mapSel = -1;
@@ -1473,7 +1634,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 sprintf(name, "menu_monosiri_%s", tubuDt[sel].map);
                 sprintf(help, "menu_map_%s", tubuDt[sel].map);
                 if (w->log.mapSel != sel)
-                    psndSFXOn(SFX_NAME_WORD(0x20035));
+                    WIN_SFX(SFX_NAME_WORD(0x20035), RMS_MAP_PLACE);
                 w->log.mapSel = sel;
 #ifdef TTYD_BACKEND_AURORA
                 /* fast travel refused on this place: why, in the help box, until the glove leaves it */
@@ -1590,6 +1751,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
         case 11:
             if (w->buttonTrg & PAD_BUTTON_B) {
                 psndSFXOn(SFX_NAME_WORD(0x20013));
+                WIN_SFX_ONLY(RMS_PAGE_OUT);
                 for (i = 0; i < w->log.count; i++) {
                     w->log.menu[i].state = 40;
                 }
@@ -1604,8 +1766,12 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 w->log.stoneTgtRot = 51.42857f * w->log.stoneSel;
                 while (w->log.stoneRot < w->log.stoneTgtRot)
                     w->log.stoneRot += 360.0f;
+#ifdef TARGET_PC
+                portRemakeUiSfxBoth(RMS_STARS_TURN, 0x209D6, 0x20037);
+#else
                 psndSFXOn(SFX_NAME_WORD(0x209D6));
                 psndSFXOn(SFX_NAME_WORD(0x20037));
+#endif
             } else if (w->dirRep & DEMO_STICK_RIGHT) {
                 w->log.stoneSel++;
                 while (w->log.stoneSel > 6)
@@ -1613,8 +1779,21 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 w->log.stoneTgtRot = 51.42857f * w->log.stoneSel;
                 while (w->log.stoneRot > w->log.stoneTgtRot)
                     w->log.stoneRot -= 360.0f;
+#ifdef TARGET_PC
+                portRemakeUiSfxBoth(RMS_STARS_TURN, 0x209D6, 0x20037);
+#else
                 psndSFXOn(SFX_NAME_WORD(0x209D6));
                 psndSFXOn(SFX_NAME_WORD(0x20037));
+#endif
+#ifdef TARGET_PC
+            } else if (w->buttonTrg & PAD_BUTTON_A) {
+                /* (the game has nothing for A here: the sound alone, where the remake's are heard) */
+                if (w->log.stoneSel < w->log.stoneNum) {
+                    portMenuSfxStar(w->log.stoneSel + 1);
+                } else {
+                    WIN_SFX_ONLY(RMS_STAR_NONE);
+                }
+#endif
             } else if (w->buttonTrg & PAD_BUTTON_START) {
                 return -2;
             }
@@ -1637,8 +1816,19 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
             break;
         case 12:
             pages = (w->log.badge.num + 27) / 28;
+#ifdef TARGET_PC
+            {
+                const u32 arrow = logArrowClick();
+                w->buttonRep |= arrow;
+                if (!arrow) {
+                    logGridMouse(&w->log.badge.cursor, w->log.badge.num, w->log.badge.idx);
+                }
+            }
+#endif
+            WIN_SFX_FROM(w->log.badge.cursor, w);
             if (w->buttonTrg & PAD_BUTTON_B) {
                 psndSFXOn(SFX_NAME_WORD(0x20013));
+                WIN_SFX_ONLY(RMS_PAGE_OUT);
                 for (i = 0; i < w->log.count; i++) {
                     w->log.menu[i].state = 40;
                 }
@@ -1653,27 +1843,27 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 if (w->log.badge.idx < 0)
                     w->log.badge.idx = 0;
                 w->log.badge.cursor = w->log.badge.idx * 28;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.badge.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->buttonRep & PAD_TRIGGER_R) {
                 w->log.badge.idx++;
                 if (w->log.badge.idx >= pages)
                     w->log.badge.idx = pages - 1;
                 w->log.badge.cursor = w->log.badge.idx * 28;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.badge.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_RIGHT) {
                 if (w->log.badge.cursor % 7 < 6 && w->log.badge.cursor + 1 < w->log.badge.num)
                     w->log.badge.cursor++;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.badge.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_LEFT) {
                 if (w->log.badge.cursor % 7 > 0)
                     w->log.badge.cursor--;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.badge.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_UP) {
                 if ((s32)(w->log.badge.cursor - 7) >= 0 && w->log.badge.cursor - 7 < w->log.badge.num) {
                     w->log.badge.cursor -= 7;
                 }
                 w->log.badge.idx = w->log.badge.cursor / 28;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.badge.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_DOWN) {
                 if ((s32)(w->log.badge.cursor + 7) >= 0 && w->log.badge.cursor + 7 < w->log.badge.num) {
                     w->log.badge.cursor += 7;
@@ -1681,11 +1871,11 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                     w->log.badge.cursor = w->log.badge.num - 1;
                 }
                 w->log.badge.idx = w->log.badge.cursor / 28;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.badge.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->buttonTrg & PAD_TRIGGER_Z) {
                 winSortEntry(w, 4, -310.0f, 150.0f);
                 w->savedState = w->log.state;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_SORT_IN);
                 w->log.state = 1000;
             } else if (w->buttonTrg & PAD_BUTTON_START) {
                 return -2;
@@ -1710,8 +1900,19 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
             break;
         case 13:
             pages = (w->log.recipe.num + 27) / 28;
+#ifdef TARGET_PC
+            {
+                const u32 arrow = logArrowClick();
+                w->buttonRep |= arrow;
+                if (!arrow) {
+                    logGridMouse(&w->log.recipe.cursor, w->log.recipe.num, w->log.recipe.idx);
+                }
+            }
+#endif
+            WIN_SFX_FROM(w->log.recipe.cursor, w);
             if (w->buttonTrg & PAD_BUTTON_B) {
                 psndSFXOn(SFX_NAME_WORD(0x20013));
+                WIN_SFX_ONLY(RMS_PAGE_OUT);
                 for (i = 0; i < w->log.count; i++) {
                     w->log.menu[i].state = 40;
                 }
@@ -1726,27 +1927,27 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 if (w->log.recipe.idx < 0)
                     w->log.recipe.idx = 0;
                 w->log.recipe.cursor = w->log.recipe.idx * 28;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.recipe.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->buttonRep & PAD_TRIGGER_R) {
                 w->log.recipe.idx++;
                 if (w->log.recipe.idx >= pages)
                     w->log.recipe.idx = pages - 1;
                 w->log.recipe.cursor = w->log.recipe.idx * 28;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.recipe.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_RIGHT) {
                 if (w->log.recipe.cursor % 7 < 6 && w->log.recipe.cursor + 1 < w->log.recipe.num)
                     w->log.recipe.cursor++;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.recipe.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_LEFT) {
                 if (w->log.recipe.cursor % 7 > 0)
                     w->log.recipe.cursor--;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.recipe.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_UP) {
                 if ((s32)(w->log.recipe.cursor - 7) >= 0 && w->log.recipe.cursor - 7 < w->log.recipe.num) {
                     w->log.recipe.cursor -= 7;
                 }
                 w->log.recipe.idx = w->log.recipe.cursor / 28;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.recipe.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->dirRep & DEMO_STICK_DOWN) {
                 if ((s32)(w->log.recipe.cursor + 7) >= 0 && w->log.recipe.cursor + 7 < w->log.recipe.num) {
                     w->log.recipe.cursor += 7;
@@ -1754,11 +1955,11 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                     w->log.recipe.cursor = w->log.recipe.num - 1;
                 }
                 w->log.recipe.idx = w->log.recipe.cursor / 28;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.recipe.cursor, RMS_LIST, RMS_LIST_END);
             } else if (w->buttonTrg & PAD_TRIGGER_Z) {
                 winSortEntry(w, 5, -310.0f, 150.0f);
                 w->savedState = w->log.state;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_SORT_IN);
                 w->log.state = 1000;
             } else if (w->buttonTrg & PAD_BUTTON_START) {
                 return -2;
@@ -1775,7 +1976,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 }
             }
 #endif
-            if (swGet(WIN_RECIPE_COOKED_SW(w->log.recipeIds[w->log.recipe.cursor]))) {
+            if (LOG_RECIPE_COOKED(w->log.recipeIds[w->log.recipe.cursor])) {
                 winMsgEntry(w, -2, itemDataTable[w->log.recipeIds[w->log.recipe.cursor] + WIN_RECIPE_MIN].menu_description, itemDataTable[w->log.recipeIds[w->log.recipe.cursor] + WIN_RECIPE_MIN].name);
             } else {
                 winMsgEntry(w, -2, "msg_menu_stone_none_help", "msg_menu_stone_none_name");
@@ -1788,19 +1989,31 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 /* the Tattle Log's other logs (X and Y, or a click or tap on the strip): that book in this page's
                  * place, B there back here */
                 const int to = portJournalSistersMain(w, PORT_SISTER_GAME);
-                if (to == PORT_SISTER_PM64 || to == PORT_SISTER_CARDS) {
-                    if (to == PORT_SISTER_PM64)
-                        portPm64JournalOpen(w);
-                    else
-                        portCardsJournalOpen(w);
-                    w->log.state = to == PORT_SISTER_PM64 ? 18 : 25;
+                if (to > PORT_SISTER_GAME) {
+                    w->log.state = logSisterOpen(w, to);
                     sLogSister = TRUE;
                     break;
                 }
             }
 #endif
+#ifdef TARGET_PC
+            {
+                const u32 arrow = logArrowClick();
+                w->buttonRep |= arrow;
+                if (!arrow) {
+                    if (logRowMouse(w)) {
+                        w->buttonTrg |= PAD_BUTTON_A;
+                    }
+                }
+            }
+#endif
+#ifdef TARGET_PC
+            tattlePage = w->log.enemyPage; /* (before the frame's step: another page has its own sound) */
+#endif
+            WIN_SFX_FROM(w->log.enemySel, w);
             if (w->buttonTrg & PAD_BUTTON_B) {
                 psndSFXOn(SFX_NAME_WORD(0x20013));
+                WIN_SFX_ONLY(RMS_PAGE_OUT);
                 for (i = 0; i < w->log.count; i++) {
                     w->log.menu[i].state = 40;
                 }
@@ -1813,13 +2026,13 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 if (w->log.enemyPage < 0)
                     w->log.enemyPage = 0;
                 w->log.enemySel = w->log.enemyPage * 16;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.enemySel, w->log.enemyPage != tattlePage ? RMS_TATTLE_PAGE : RMS_TATTLE, RMS_TATTLE_END);
             } else if (w->buttonRep & PAD_TRIGGER_R) {
                 w->log.enemyPage++;
                 if (w->log.enemyPage >= pages)
                     w->log.enemyPage = pages - 1;
                 w->log.enemySel = w->log.enemyPage * 16;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.enemySel, w->log.enemyPage != tattlePage ? RMS_TATTLE_PAGE : RMS_TATTLE, RMS_TATTLE_END);
             } else if (w->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)) {
                 if (w->log.enemySel % 16 < 8) {
                     w->log.enemySel += 8;
@@ -1830,7 +2043,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                     w->log.enemySel = w->log.enemyNum - 1;
                 if (w->log.enemySel < 0)
                     w->log.enemySel = 0;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.enemySel, w->log.enemyPage != tattlePage ? RMS_TATTLE_PAGE : RMS_TATTLE, RMS_TATTLE_END);
             } else if (w->dirRep & DEMO_STICK_UP) {
                 if (w->log.enemySel % 8 == 0) {
                     w->log.enemySel -= 9;
@@ -1840,7 +2053,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 if (w->log.enemySel < 0)
                     w->log.enemySel = 0;
                 w->log.enemyPage = w->log.enemySel / 16;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.enemySel, w->log.enemyPage != tattlePage ? RMS_TATTLE_PAGE : RMS_TATTLE, RMS_TATTLE_END);
             } else if (w->dirRep & DEMO_STICK_DOWN) {
                 if (w->log.enemySel % 8 == 7) {
                     w->log.enemySel += 9;
@@ -1850,7 +2063,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 if (w->log.enemySel >= w->log.enemyNum)
                     w->log.enemySel = w->log.enemyNum - 1;
                 w->log.enemyPage = w->log.enemySel / 16;
-                psndSFXOn(SFX_NAME_WORD(0x20035));
+                WIN_SFX_STEP(SFX_NAME_WORD(0x20035), w->log.enemySel, w->log.enemyPage != tattlePage ? RMS_TATTLE_PAGE : RMS_TATTLE, RMS_TATTLE_END);
             } else if (w->buttonTrg & PAD_BUTTON_A) {
                 if (swGet(w->log.enemy[w->log.enemySel].id + GSWF_TATTLE_BASE)) {
                     psndSFXOn(SFX_NAME_WORD(0x20012));
@@ -1863,7 +2076,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
             } else if (w->buttonTrg & PAD_TRIGGER_Z) {
                 winSortEntry(w, 6, -310.0f, 150.0f);
                 w->savedState = w->log.state;
-                psndSFXOn(SFX_NAME_WORD(0x20012));
+                WIN_SFX(SFX_NAME_WORD(0x20012), RMS_SORT_IN);
                 w->log.state = 1001;
             } else if (w->buttonTrg & PAD_BUTTON_START) {
                 return -2;
@@ -1895,6 +2108,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
         case 23: /* and the Notes (the Quests and the Tracker in it) */
         case 24: /* and the Scrapbook */
         case 25: /* and the Tattle card players */
+        case 26: /* and the Super Paper Mario and Sticker Star logs */
         {
             /* Paper Cut's pages: A, B, X and Y as the controller's own confirm, back and third
              * (port/include/port/menu_buttons.h) */
@@ -1902,19 +2116,16 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
             int r;
             w->buttonTrg = (s32)portMenuButtons(0, (unsigned)trg);
             w->buttonRep = (s32)portMenuButtons(0, (unsigned)rep);
-            if (sLogSister && (w->log.state == 18 || w->log.state == 25)) {
+            if (sLogSister && logSisterOf(w->log.state) >= 0) {
                 /* one of the Tattle Log's other logs: its strip turns to another, or back to the Tattle Log */
-                const int to = portJournalSistersMain(w, w->log.state == 18 ? PORT_SISTER_PM64 : PORT_SISTER_CARDS);
+                const int to = portJournalSistersMain(w, logSisterOf(w->log.state));
                 if (to >= 0) {
                     w->buttonTrg = trg;
                     w->buttonRep = rep;
-                    if (to == PORT_SISTER_PM64) {
-                        portPm64JournalOpen(w);
-                        w->log.state = 18;
-                    } else if (to == PORT_SISTER_CARDS) {
-                        portCardsJournalOpen(w);
-                        w->log.state = 25;
+                    if (to > PORT_SISTER_GAME) {
+                        w->log.state = logSisterOpen(w, to);
                     } else {
+                        portTattleSisterClose();
                         w->log.state = 14;
                         sLogSister = FALSE;
                     }
@@ -1928,6 +2139,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                 : w->log.state == 23 ? portJournalNotesMain(w)
                 : w->log.state == 24 ? portProgressHubMain(w)
                 : w->log.state == 25 ? portCardsJournalMain(w)
+                : w->log.state == 26 ? portTattleSisterMain(w)
                                      : portPm64JournalMain(w);
             if (w->log.state == 19) {
                 portMapMusicPlace(NULL); /* (fast travel's pages: the place's music plays on, port/niceties.h) */
@@ -1943,7 +2155,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                         w->log.state = 10; /* back to the map */
                         break;
                     }
-                    if (sLogSister && (w->log.state == 18 || w->log.state == 25)) {
+                    if (sLogSister && logSisterOf(w->log.state) >= 0) {
                         w->log.state = 14; /* back to the Tattle Log's own page */
                         sLogSister = FALSE;
                         break;
@@ -2059,27 +2271,27 @@ void PORT_HOOKABLE(winLogMain2)(WindowWork* w) {
                 w->log.menu[i].state++;
                 break;
         }
-        w->log.menu[i].x += (w->log.menu[i].tx - w->log.menu[i].x) / FPS_EASE(8.0f);
-        w->log.menu[i].y += (w->log.menu[i].ty - w->log.menu[i].y) / FPS_EASE(8.0f);
+        w->log.menu[i].x += (w->log.menu[i].tx - w->log.menu[i].x) / LOG_EASE(8.0f);
+        w->log.menu[i].y += (w->log.menu[i].ty - w->log.menu[i].y) / LOG_EASE(8.0f);
     }
-    w->log.mapPanelX += (w->log.mapPanelTx - w->log.mapPanelX) / FPS_EASE_D(8.0, 8.0f);
-    w->log.mapPanelY += (w->log.mapPanelTy - w->log.mapPanelY) / FPS_EASE_D(8.0, 8.0f);
-    w->log.stoneX += (w->log.stoneTx - w->log.stoneX) / FPS_EASE_D(8.0, 8.0f);
-    w->log.stoneY += (w->log.stoneTy - w->log.stoneY) / FPS_EASE_D(8.0, 8.0f);
-    w->log.stoneAlpha += (w->log.stoneTgtAlpha - w->log.stoneAlpha) / FPS_EASE_D(8.0, 8.0f);
-    w->log.stoneRot += (w->log.stoneTgtRot - w->log.stoneRot) / FPS_EASE(4.0f);
+    w->log.mapPanelX += (w->log.mapPanelTx - w->log.mapPanelX) / LOG_EASE_D(8.0, 8.0f);
+    w->log.mapPanelY += (w->log.mapPanelTy - w->log.mapPanelY) / LOG_EASE_D(8.0, 8.0f);
+    w->log.stoneX += (w->log.stoneTx - w->log.stoneX) / LOG_EASE_D(8.0, 8.0f);
+    w->log.stoneY += (w->log.stoneTy - w->log.stoneY) / LOG_EASE_D(8.0, 8.0f);
+    w->log.stoneAlpha += (w->log.stoneTgtAlpha - w->log.stoneAlpha) / LOG_EASE_D(8.0, 8.0f);
+    w->log.stoneRot += (w->log.stoneTgtRot - w->log.stoneRot) / LOG_EASE(4.0f);
     w->log.badge.scrollTgt = w->log.badge.idx * 0xE8;
-    w->log.badge.scroll += (w->log.badge.scrollTgt - w->log.badge.scroll) / FPS_EASE(6.0f);
-    w->log.badge.x += (w->log.badge.tx - w->log.badge.x) / FPS_EASE(6.0f);
-    w->log.badge.y += (w->log.badge.ty - w->log.badge.y) / FPS_EASE(6.0f);
-    w->log.badge.iconX += (w->log.badge.iconTx - w->log.badge.iconX) / FPS_EASE(6.0f);
-    w->log.badge.iconY += (w->log.badge.iconTy - w->log.badge.iconY) / FPS_EASE(6.0f);
+    w->log.badge.scroll += (w->log.badge.scrollTgt - w->log.badge.scroll) / LOG_EASE(6.0f);
+    w->log.badge.x += (w->log.badge.tx - w->log.badge.x) / LOG_EASE(6.0f);
+    w->log.badge.y += (w->log.badge.ty - w->log.badge.y) / LOG_EASE(6.0f);
+    w->log.badge.iconX += (w->log.badge.iconTx - w->log.badge.iconX) / LOG_EASE(6.0f);
+    w->log.badge.iconY += (w->log.badge.iconTy - w->log.badge.iconY) / LOG_EASE(6.0f);
     w->log.recipe.scrollTgt = w->log.recipe.idx * 0xE8;
-    w->log.recipe.scroll += (w->log.recipe.scrollTgt - w->log.recipe.scroll) / FPS_EASE(6.0f);
-    w->log.recipe.x += (w->log.recipe.tx - w->log.recipe.x) / FPS_EASE(6.0f);
-    w->log.recipe.y += (w->log.recipe.ty - w->log.recipe.y) / FPS_EASE(6.0f);
-    w->log.recipe.iconX += (w->log.recipe.iconTx - w->log.recipe.iconX) / FPS_EASE(6.0f);
-    w->log.recipe.iconY += (w->log.recipe.iconTy - w->log.recipe.iconY) / FPS_EASE(6.0f);
+    w->log.recipe.scroll += (w->log.recipe.scrollTgt - w->log.recipe.scroll) / LOG_EASE(6.0f);
+    w->log.recipe.x += (w->log.recipe.tx - w->log.recipe.x) / LOG_EASE(6.0f);
+    w->log.recipe.y += (w->log.recipe.ty - w->log.recipe.y) / LOG_EASE(6.0f);
+    w->log.recipe.iconX += (w->log.recipe.iconTx - w->log.recipe.iconX) / LOG_EASE(6.0f);
+    w->log.recipe.iconY += (w->log.recipe.iconTy - w->log.recipe.iconY) / LOG_EASE(6.0f);
 }
 
 static void mapGX(WindowWork* w, f32 x, f32 y);
@@ -2262,7 +2474,7 @@ void PORT_HOOKABLE(winLogDisp)(s32 camId, void* param, s32 idx) {
             width = 0.75f * FontGetMessageWidth(buf);
             winFontInit();
             winFontSet((Vec){(f32)((100 - width) / 2) + ((x + w->log.badge.iconX) - 50.0f), (y + w->log.badge.iconY) - 128.0f, 0.0f},
-                       (Vec){0.75f, 0.75f, 0.75f}, black, buf);
+                       (Vec){0.75f, 0.75f, 0.75f}, black, MSG_TEXT(buf));
         }
 #endif
         winTexInit(*w->res->data);
@@ -2288,16 +2500,21 @@ void PORT_HOOKABLE(winLogDisp)(s32 camId, void* param, s32 idx) {
 
             black = (GXColor){0x00, 0x00, 0x00, 0xFF};
             winKirinukiGX(w, 0, (x + w->log.recipe.iconX) - 50.0f, (y + w->log.recipe.iconY) - 120.0f, 100.0f, 30.0f);
-            sprintf(buf, (u32)gp->language != 0 ? "%d/%d" : "%d／%d", w->log.recipe.page, w->log.recipe.num);
+            sprintf(buf, (u32)gp->language != 0 ? "%d/%d" : "%d／%d", w->log.recipe.page,
+#ifdef TARGET_PC
+            gPortLogRecipeGame);
+#else
+            w->log.recipe.num);
+#endif
             width = 0.75f * FontGetMessageWidth(buf);
             winFontInit();
             winFontSet((Vec){(f32)((100 - width) / 2) + ((x + w->log.recipe.iconX) - 50.0f), (y + w->log.recipe.iconY) - 128.0f, 0.0f},
-                       (Vec){0.75f, 0.75f, 0.75f}, black, buf);
+                       (Vec){0.75f, 0.75f, 0.75f}, black, MSG_TEXT(buf));
         }
 #endif
         winTexInit(*w->res->data);
         winTexSet(0x96, (Vec){x + w->log.recipe.iconX, y + w->log.recipe.iconY, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, c2);
-        if (swGet(WIN_RECIPE_COOKED_SW(w->log.recipeIds[w->log.recipe.cursor]))) {
+        if (LOG_RECIPE_COOKED(w->log.recipeIds[w->log.recipe.cursor])) {
             winIconInit();
             winIconSet(itemDataTable[w->log.recipeIds[w->log.recipe.cursor] + WIN_RECIPE_MIN].icon_id, (Vec){x + w->log.recipe.iconX, (y + w->log.recipe.iconY) - 10.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, c2);
         }
@@ -2335,13 +2552,16 @@ void PORT_HOOKABLE(winLogDisp)(s32 camId, void* param, s32 idx) {
             foot[1] = sx - 0.7f * FontGetMessageWidth(msgSearch("msg_menu_sort_narabikae")) - 96.0f;
             foot[2] = sy;
         }
-        if (foot[1] - foot[0] >= 150.0f) { /* (room for three keys a finger can hit) */
+        if (foot[1] - foot[0] >= 50.0f * (float)portJournalSistersCount()) { /* (room for keys a finger can hit) */
             portJournalSistersDisp(w, x, y, PORT_SISTER_GAME, foot);
         } else {
             portJournalSistersDisp(w, x, y, PORT_SISTER_GAME, NULL);
         }
-    } else if (sLogSister && (w->log.state == 18 || w->log.state == 25)) {
-        portJournalSistersDisp(w, x, y, w->log.state == 18 ? PORT_SISTER_PM64 : PORT_SISTER_CARDS, NULL);
+    } else if (sLogSister && logSisterOf(w->log.state) >= 0) {
+        portJournalSistersDisp(w, x, y, logSisterOf(w->log.state), NULL);
+    }
+    if (w->log.state == 26) {
+        portTattleSisterDisp(w, x, y);
     }
     if (w->log.state == 25) {
         portCardsJournalDisp(w, x, y);
@@ -2559,7 +2779,7 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
             }
             logDotPos(w->log.mapIdx, &px, &py);
             PSMTXTrans(m, mx + px, my + py, 0.0f);
-            animPoseSetLocalTime(w->log.pose, gp->retraceCount % (s32)(data->loopInfo)[2]);
+            animPoseSetLocalTime(w->log.pose, fmodf(PORT_RETRACE_F(), (f32)(s32)(data->loopInfo)[2]));
             animPoseMain(w->log.pose);
             portLuigiUpdate(PORT_LUIGI_LOG, w->log.pose, TRUE);
             animPoseDrawMtx(w->log.pose, m, 1, 0.0f, scale);
@@ -2574,7 +2794,7 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
          * the remake's look) */
         portRemakeWorldMapFrame(x, y);
         /* the remake's arrows, bobbing as the game's while there is more map that way */
-        s = fabs(2.0f * (f32)sin((f32)gp->retraceCount / 8.0f));
+        s = fabs(2.0f * (f32)sin(PORT_RETRACE_F() / 8.0f));
         portRemakeWorldMapScrollRange(&ax0, &ax1, &ay0, &ay1); /* (the map's ends: its painted part's) */
         o = ay0 == w->log.scrollY ? 0.0f : s;
         if (!portRemakeWorldMapArrow(0, x, top + o)) {
@@ -2624,6 +2844,11 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
             if (swByteGet(GSW_STORY_PROGRESS) >= t->id || tubuCheck(t->type)) {
 #endif
                 if (w->log.mapSel == i) {
+#ifdef TARGET_PC /* Less flashing (port/calm.h): the chosen place lit, not blinking */
+                    if (portCalm()) {
+                        winTexSet(0xB9, (Vec){mx + t->x, my + t->y, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white);
+                    } else
+#endif
                     winTexSet((tex = 0xBA, ((gp->retraceCount >> 4) & 1) ? tex = 0xB9 : 0, tex), (Vec){mx + t->x, my + t->y, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white);
                 } else {
 #ifdef TTYD_BACKEND_AURORA /* fast travel: a place Mario has been in none of the rooms of, dark */
@@ -2691,7 +2916,7 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
                 scale = 3.0f;
             }
             PSMTXTrans(m, mx + tubuDt[w->log.mapIdx].x, my + tubuDt[w->log.mapIdx].y, 0.0f);
-            animPoseSetLocalTime(w->log.pose, gp->retraceCount % (s32)(data->loopInfo)[2]);
+            animPoseSetLocalTime(w->log.pose, fmodf(PORT_RETRACE_F(), (f32)(s32)(data->loopInfo)[2]));
             animPoseMain(w->log.pose);
 #ifdef TARGET_PC
             portLuigiUpdate(PORT_LUIGI_LOG, w->log.pose, TRUE);
@@ -2713,7 +2938,7 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
         winTexSet(0xBF, (Vec){4.0f + (230.0f + x), y, 0.0f}, (Vec){1.0f, 32.0f, 1.0f}, white);
         winTexSet(0xBF, (Vec){x, 4.0f + top, 0.0f}, (Vec){59.5f, 1.0f, 1.0f}, white);
         winTexSet(0xBF, (Vec){x, (y - 120.0f) - 4.0f, 0.0f}, (Vec){59.5f, 1.0f, 1.0f}, white);
-        s = fabs(2.0f * (f32)sin((f32)gp->retraceCount / 8.0f));
+        s = fabs(2.0f * (f32)sin(PORT_RETRACE_F() / 8.0f));
         winTexInit(*w->res->data);
         o = -240.0f == w->log.scrollY ? 0.0f : s;
         winTexSet(0xBD, (Vec){x, top + o, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white);
@@ -2797,14 +3022,14 @@ static void monoshiriGX(WindowWork* w, f32 x, f32 y) {
 #endif
     winFontInit();
 #if VERSION >= VERSION_US
-    winFontSetWidth((Vec){(x - 108.0f) + (100 - tw) / 2, y - 166.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k1, 80.0f, msg);
+    winFontSetWidth((Vec){(x - 108.0f) + (100 - tw) / 2, y - 166.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k1, 80.0f, MSG_PLAIN(msg));
     sprintf(buf, (u32)gp->language != 0 ? "%d/%d" : "%d／%d", w->log.enemyKnown, w->log.enemyNum);
 #else
-    winFontSet((Vec){(x - 108.0f) + (100 - tw) / 2, y - 166.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k1, msg);
+    winFontSet((Vec){(x - 108.0f) + (100 - tw) / 2, y - 166.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k1, MSG_PLAIN(msg));
     sprintf(buf, "%d／%d", w->log.enemyKnown, w->log.enemyNum);
 #endif
     tw = 0.75f * FontGetMessageWidth(buf);
-    winFontSet((Vec){(x - 108.0f) + (100 - tw) / 2, y - 184.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k1, buf);
+    winFontSet((Vec){(x - 108.0f) + (100 - tw) / 2, y - 184.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k1, MSG_TEXT(buf));
 #ifdef TTYD_BACKEND_AURORA
 names:
 #endif
@@ -2849,20 +3074,24 @@ names:
             fw = sc * (f32)FontGetMessageWidth(num);
             winFontSet((Vec){remakeRow[1] - fw, ty, 0.0f}, (Vec){sc, sc, sc}, k2, "%s", num);
             fw = sc * (f32)FontGetMessageWidth(name);
+            logRowAt(i, remakeRow[0], remakeRow[4], remakeRow[2] + remakeRow[3] - remakeRow[0], remakeRow[5]);
             winFontSet((Vec){remakeRow[2], ty, 0.0f},
                        (Vec){fw > remakeRow[3] && remakeRow[3] > 0.0f ? sc * remakeRow[3] / fw : sc, sc, sc}, k2, "%s",
                        name);
             continue;
         }
 #endif
+#ifdef TARGET_PC
+        logRowAt(i, (19.0f + x) + (i / 8) * 216, (y - 26.0f) - (i % 8) * 24, 184.0f, 24.0f);
+#endif
 #if VERSION >= VERSION_US
         sprintf(num, (u32)gp->language != 0 ? "%d. " : "%d．", enemy_monoshiri_sort_table[id]);
         winFontSetWidth((Vec){((24.0f + x) - 5.0f) + (i / 8) * 216, (y - 16.0f) - (i % 8) * 24, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k2, 40.0f, num);
-        winFontSetWidth((Vec){(56.0f + x) + (i / 8) * 216, (y - 16.0f) - (i % 8) * 24, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k2, 145.0f, name);
+        winFontSetWidth((Vec){(56.0f + x) + (i / 8) * 216, (y - 16.0f) - (i % 8) * 24, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k2, 145.0f, MSG_PLAIN(name));
 #else
         sprintf(num, "%d．", enemy_monoshiri_sort_table[id]);
         winFontSet((Vec){((24.0f + x) - 5.0f) + (i / 8) * 216, (y - 16.0f) - (i % 8) * 24, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k2, num);
-        winFontSet((Vec){(56.0f + x) + (i / 8) * 216, (y - 16.0f) - (i % 8) * 24, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k2, name);
+        winFontSet((Vec){(56.0f + x) + (i / 8) * 216, (y - 16.0f) - (i % 8) * 24, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, k2, MSG_PLAIN(name));
 #endif
     }
 #ifdef TTYD_BACKEND_AURORA
@@ -2884,12 +3113,14 @@ names:
             winTexSet(0x17, (Vec){upX, 18.0f + upY, 0.0f}, (Vec){-1.0f, -1.0f, -1.0f}, white);
             winIconInit();
             winIconSet(ICON_07E, (Vec){upX, upY, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, white);
+            portLogArrowAt(0, upX, upY + 9.0f);
         }
         if (w->log.enemyPage < (w->log.enemyNum + 15) / 16 - 1) {
             winTexInit(*w->res->data);
             winTexSet(0x17, (Vec){dnX, dnY - 15.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white);
             winIconInit();
             winIconSet(ICON_080, (Vec){dnX, dnY, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, white);
+            portLogArrowAt(1, dnX, dnY - 8.0f);
         }
     }
 #else
@@ -2920,12 +3151,12 @@ names:
             if (remakeRows && portRemakeLogEnemySort(x + 170.0f, y - 130.0f, &sx, &sy)) {
                 ix = sx - fw;
             }
-            winFontSet((Vec){ix, sy + 10.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, k1, msg);
+            winFontSet((Vec){ix, sy + 10.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, k1, MSG_PLAIN(msg));
             winIconInit();
             winIconSet(ICON_217, (Vec){ix - 30.0f, sy, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, white);
         }
 #else
-        winFontSet((Vec){ix, y - 210.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, k1, msg);
+        winFontSet((Vec){ix, y - 210.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, k1, MSG_PLAIN(msg));
         winIconInit();
         winIconSet(ICON_217, (Vec){ix - 30.0f, y - 220.0f, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, white);
 #endif
@@ -3061,8 +3292,8 @@ void PORT_HOOKABLE(monosiriMain)(MonosiriWork* m) {
         dispEntry(2, 0.0f, 6, capture, m);
     }
 #endif
-    m->curX += (m->x - m->curX) / FPS_EASE(6.0f);
-    m->curY += (m->y - m->curY) / FPS_EASE(6.0f);
+    m->curX += (m->x - m->curX) / LOG_EASE(6.0f);
+    m->curY += (m->y - m->curY) / LOG_EASE(6.0f);
     if (m->state > 0) {
         dispEntry(8, 0.0f, 0, monosiri_disp, m);
     }
@@ -3193,6 +3424,15 @@ static void capture(CameraId camera, void* param) {
     data = animPoseGetAnimDataPtr(m->pose1);
     min = (Vec){data->bboxMin.x, data->bboxMin.y, data->bboxMin.z};
     max = (Vec){data->bboxMax.x, data->bboxMax.y, data->bboxMax.z};
+#ifdef TTYD_BACKEND_AURORA
+    {
+        float sb[6];
+        if (portSsBossTattleBounds(m->id, sb)) {
+            min = (Vec){sb[0], sb[1], sb[2]};
+            max = (Vec){sb[3], sb[4], sb[5]};
+        }
+    }
+#endif
     cx = (max.x + min.x) / 2.0f;
     cy = (max.y + min.y) / 2.0f;
     GXGetViewportv(vp);
@@ -3204,12 +3444,15 @@ static void capture(CameraId camera, void* param) {
     GXSetViewport(0.0f, 0.0f, tw, th, 0.0f, 1.0f);
     GXSetScissor(1, 1, tw - 2, th - 2);
 #ifdef TTYD_BACKEND_AURORA
+    portScreenSpaceBegin(); /* (its own small picture, put back over the frame by the card: squeezed by widescreen here
+                               and again there, every enemy stood a quarter too narrow) */
     /* The picture is taken once and kept while the card shows: its draws wait for their pipelines whatever
        no_pop_in says (a phone skipped them and the card's frame was empty), and it is taken again next frame while
        any was still building (a frame's waits have a budget: a phone's is a tenth of a second) */
     portDrawsWaitBegin();
-    if (portTattleViewOn()) {
-        /* the model viewer: zoomed in, the model (and the card's soft edge round it) stays inside the frame */
+    {
+        /* the model viewer zoomed in, and a big enemy's picture without it (Smorg, battle's card): the model (and the
+           card's soft edge round it) stays inside the frame */
         unsigned int kx, ky, kw, kh;
         portTattleViewScissor(tw, th, &kx, &ky, &kw, &kh);
         GXSetScissor(kx, ky, kw, kh);
@@ -3246,8 +3489,14 @@ static void capture(CameraId camera, void* param) {
         if ((s32)portBE32(&e->id) == m->id) break;
     }
 #ifdef TTYD_BACKEND_AURORA
-    if (i < n && strncmp(animPoseGetAnimBaseDataPtr(m->pose1)->fileName, "spm_", 4) == 0) {
-        i = n; /* (a Super Paper Mario enemy's own model: the card's placing of its host's doesn't fit it) */
+    if (i < n) {
+        const char* fn = animPoseGetAnimBaseDataPtr(m->pose1)->fileName;
+        if (strncmp(fn, "spm_", 4) == 0 || strncmp(fn, "ssb_", 4) == 0 || strncmp(fn, "ss_", 3) == 0 ||
+            strncmp(fn, "ssl_", 4) == 0) {
+            /* (another game's own model, Super Paper Mario's or Sticker Star's: the card's placing of its stand-in's
+               model doesn't fit it: Gooper Blooper small at the top of its frame, a playtest, 2026-12-20) */
+            i = n;
+        }
     }
 #endif
     if (i < n) {
@@ -3274,6 +3523,16 @@ static void capture(CameraId camera, void* param) {
     PSMTXConcat(t, sm, t);
     PSMTXConcat(view, t, view);
 #ifdef TTYD_BACKEND_AURORA
+    if (m->id == UNIT_SHADOW_QUEEN_DEMON) {
+        /* her crown went out of the top of the frame: all of her in it */
+        PSMTXTrans(t, 9.0f, 0.5f, 0.0f);
+        PSMTXScale(sm, 0.8f, 0.8f, 0.8f);
+        PSMTXConcat(t, sm, t);
+        PSMTXConcat(view, t, view);
+    }
+    if (m->id == UNIT_POKEY || m->id == UNIT_POISON_POKEY) {
+        view[2][3] /= 0.88f; /* (as tall as the frame, head and foot cut by it: from a little further) */
+    }
     if (portTattleViewOn()) {
         /* turned about the upright through its middle */
         f32 yaw, zoom;
@@ -3298,6 +3557,16 @@ static void capture(CameraId camera, void* param) {
     animPoseSetMaterialFlagOn(m->pose1, ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
     animPosePeraOff(m->pose1);
     PSMTXIdentity(t);
+#ifdef TTYD_BACKEND_AURORA
+    if (strncmp(animPoseGetAnimBaseDataPtr(m->pose1)->fileName, "c_maho", 6) == 0 &&
+        animPoseGetAnimBaseDataPtr(m->pose1)->bufferTexAnimNum > WIZZERD_HANDS &&
+        animPoseGetAnimPosePtr(m->pose1)->texAnimEntries != NULL) {
+        /* the Wizzerds: the still's pointing hand read badly on its own: all four closed, as its lower left is */
+        for (i = 1; i <= WIZZERD_HANDS; i++) {
+            animPoseGetAnimPosePtr(m->pose1)->texAnimEntries[i].texBindIdx = 1;
+        }
+    }
+#endif
     animPoseDrawMtx(m->pose1, t, 1, 0.0f, 1.0f);
     animPoseDrawMtx(m->pose1, t, 2, 0.0f, 1.0f);
     animPoseDrawMtx(m->pose1, t, 3, 0.0f, 1.0f);
@@ -3372,6 +3641,9 @@ pm64_drawn:
     GXSetViewport(vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
     GXSetProjectionv(proj);
     GXSetScissor(sx, sy, sw, sh);
+#ifdef TTYD_BACKEND_AURORA
+    portScreenSpaceEnd();
+#endif
 }
 
 /**
@@ -3561,7 +3833,7 @@ static void monosiri_disp(CameraId camera, void* param) {
 #endif
         w = 0.75f * FontGetMessageWidth(buf);
         winFontInit();
-        winFontSet((Vec){(16.0f + x) + (248.0f - w) / 2.0f, y - 180.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, buf);
+        winFontSet((Vec){(16.0f + x) + (248.0f - w) / 2.0f, y - 180.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, MSG_TEXT(buf));
 #if VERSION >= VERSION_US
         sprintf(buf, (u32)gp->language != 0 ? "%s %s" : "%s　%s", msgSearch("menu_monosiri_derutokoro"), msgSearch(te->locationTag));
 #else
@@ -3574,9 +3846,14 @@ static void monosiri_disp(CameraId camera, void* param) {
 #endif
         w = 0.75f * FontGetMessageWidth(buf);
 #if VERSION <= VERSION_DEMO_JP
-        winFontSet((Vec){(16.0f + x) + (248.0f - w) / 2.0f, y - 210.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, buf);
+        winFontSet((Vec){(16.0f + x) + (248.0f - w) / 2.0f, y - 210.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, MSG_TEXT(buf));
 #else
-        winFontSet((Vec){1.0f + ((16.0f + x) + (248.0f - w) / 2.0f), y - 210.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, buf);
+        winFontSet((Vec){1.0f + ((16.0f + x) + (248.0f - w) / 2.0f), y - 210.0f, 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, MSG_TEXT(buf));
+#endif
+#ifdef TTYD_BACKEND_AURORA
+        /* Defeat counts (port/include/port/tlog_ledger.h): how many this file has defeated, right of the picture, and
+           the picture's frame gold at 100 */
+        portTlogCardDisp(id, x, y, m->alpha, *(TEXPalette**)m->file1->data);
 #endif
     }
 #ifdef TTYD_BACKEND_AURORA

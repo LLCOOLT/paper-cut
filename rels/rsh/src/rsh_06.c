@@ -29,6 +29,9 @@
 #include "evt/evt_sub.h"
 #include "data_tables.h"
 #include "driver/extdrv.h"
+#ifdef TARGET_PC
+#include "port/remake_swarm.h" /* the swarm as the remake's figures */
+#endif
 #include "map/sharin.h"
 #include "map/moamoa.h"
 #include "driver/envdrv.h"
@@ -711,6 +714,9 @@ static void ext_moamoa_init(void) {
     wp->moa = _mapAlloc(wp->count * sizeof(Moamoa));
     memset(wp->moa, 0, wp->count * sizeof(Moamoa));
     moamoa_pose_init();
+#ifdef TARGET_PC
+    portRemakeSwarmLoad();
+#endif
     pose = extGetPosePtr();
     moa = wp->moa;
     for (i = 0; i < wp->count; i++, pose++, moa++) {
@@ -756,12 +762,18 @@ static void ext_disp(CameraId camera, void* param) {
     if (camera == CAMERA_OFFSCREEN2) {
         GXClearBoundingBox();
     }
+#ifdef TARGET_PC
+    if (!portRemakeSwarmDraw(camera == CAMERA_OFFSCREEN2)) {
+#endif
     extLoadRenderMode();
     extLoadVertex();
     extLoadTexture();
     extLoadTev();
     extDraw();
     extLoadTextureExit();
+#ifdef TARGET_PC
+    }
+#endif
     GXSetNumIndStages(0);
     GXSetTevDirect(GX_TEVSTAGE0);
     if (camera == CAMERA_OFFSCREEN2) {

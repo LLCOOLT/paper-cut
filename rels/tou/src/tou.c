@@ -10,6 +10,8 @@
 #include "port/rules.h"
 #include "port/scene_skip.h"
 #include "port/menu_tap.h"
+#include "port/glitz_champ_pass.h"
+#include "port/open_world.h"
 #endif
 #include "mario/mariost.h"
 #include "battle/battle_unit.h"
@@ -33,6 +35,7 @@
 #include "stdio.h"
 #include "system.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include "driver/dispdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/animdrv.h"
@@ -178,6 +181,7 @@ extern EvtWord evt_doku_cake[];
 extern EvtWord evt_michel_1[];
 
 #ifdef TARGET_PC
+#include "port/ap_bribe.h"
 #include "port/qol.h"
 #include "port/statesync.h"
 static int sPortRankLoaded; /* the ranking is built (this REL's area is loaded) */
@@ -208,6 +212,59 @@ static int portTouRosterGet(int i, const char** name, const char** title, int* i
         }
     }
     return 0;
+}
+
+/*
+ * Archipelago's Grubba bribe (port/include/port/ap_bribe.h): Mario moved to place target of the board, as the lobby
+ * shows it (the hidden fighters not counted). Up: the shown fighters above him from that place on count as beaten
+ * (below him); down: as many shown ones below him as places count as above him again. Then his next match is the one
+ * just above (the last rule met, the last opponent forgotten, as the AP mod's own) and the board is sorted again.
+ */
+static int portTouRankSet(int target, int* places) {
+    s32 rank;
+    s32 i;
+    s32 n;
+    s32 p;
+
+    if (!sPortRankLoaded || rank_wp == NULL || rank_wp->entries == NULL) {
+        return -1;
+    }
+    for (p = 0; p < rank_wp->count && !(rank_wp->entries[p].flags & RANK_PLAYER); p++) {
+    }
+    if (p >= rank_wp->count) {
+        return -1;
+    }
+    for (i = 0, n = 0; i < rank_wp->count; i++) {
+        n += !(rank_wp->entries[i].flags & RANK_HIDDEN);
+    }
+    *places = n;
+    GET_RANK(rank, i);
+    if (target < 0 || target >= n || target == rank) {
+        return rank;
+    }
+    if (target < rank) {
+        n = 0;
+        for (i = 0; i < p; i++) {
+            RankEntry* e = &rank_wp->entries[i];
+            if (!(e->flags & RANK_HIDDEN) && n++ >= target) {
+                e->flags |= 1;
+            }
+        }
+    } else if (target > rank) {
+        n = target - rank;
+        for (i = p + 1; i < rank_wp->count && n > 0; i++) {
+            RankEntry* e = &rank_wp->entries[i];
+            if (!(e->flags & RANK_HIDDEN)) {
+                e->flags &= ~1;
+                n--;
+            }
+        }
+    }
+    swSet(GSWF_TOU_LAST_RULE_MET);
+    swClear(GSWF_TOU_LAST_OPPONENT_VALID);
+    rankingControll();
+    GET_RANK(rank, i);
+    return rank;
 }
 #endif
 
@@ -240,6 +297,7 @@ void _prolog(void) {
 #ifdef TARGET_PC
     sPortRankLoaded = 1;
     portTouRosterRegister(portTouRosterGet);
+    portTouRankSetRegister(portTouRankSet);
 #endif
 }
 
@@ -250,6 +308,7 @@ void _epilog(void) {
 #ifdef TARGET_PC
     sPortRankLoaded = 0;
     portTouRosterRegister(NULL);
+    portTouRankSetRegister(NULL);
 #endif
     rankingExit();
     for (dtor = _dtors; *dtor != NULL; dtor++) {
@@ -663,6 +722,15 @@ static int portRankRand(void) {
     return (int)(sPortRankSeed & 0x7FFF);
 }
 #define rand portRankRand
+/* portRulesGlitzDraw on one of the tables; mode 10 leaves the same three out as the game's draw */
+static s32 portRankDrawRule(const RuleData* dt, s32 num, s32 mode) {
+    int ids[32];
+    s32 i;
+    for (i = 0; i < num && i < 32; i++) {
+        ids[i] = mode == 10 && (dt[i].id == 0x30 || dt[i].id == 0x20 || dt[i].id == 0x40) ? -1 : dt[i].id;
+    }
+    return portRulesGlitzDraw(ids, i, portRankRand);
+}
 #endif
 /**
  * Script helper: picks a match rule for the registration.
@@ -684,7 +752,8 @@ static USER_FUNC(evt_tou_get_rule_info) {
     {
         const char* speech;
         int id, param, param2;
-        if (portRulesGlitzRule(mode, evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG3_34_RETURN_TO_ROGUEPORT,
+        GET_RANK(rank, i);
+        if (portRulesGlitzRule(mode, evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG3_34_RETURN_TO_ROGUEPORT, rank > 10,
                                &speech, &id, &param, &param2)) {
             evtSetValue(event, args[1], (EvtWord)speech);
             evtSetValue(event, args[2], id);
@@ -726,6 +795,10 @@ static USER_FUNC(evt_tou_get_rule_info) {
                 break;
             }
         }
+#ifdef TARGET_PC
+    } else if ((i = portRankDrawRule(dt, num, mode)) >= 0) {
+        // the remake: none of the last ones again soon ("rules_glitz_conditions", port/rules.h)
+#endif
     } else if (mode == 10) {
         while (TRUE) {
             i = rand() % num;
@@ -1482,6 +1555,7 @@ static USER_FUNC(evt_tou_print_ranking) {
         GET_RANK(rank, i);
         dwp->page = rank / 11;
         dwp->scroll = dwp->target = dwp->page * 220;
+        WIN_SFX_ONLY(RMS_BOARD_IN);
         printRanking();
         return EVT_RETURN_BLOCK;
     }
@@ -1490,16 +1564,16 @@ static USER_FUNC(evt_tou_print_ranking) {
     portMenuMark(1);          /* B closes it on every controller (port/include/port/menu_buttons.h) */
 #endif
     if (keyGetButtonTrg(0) & PAD_BUTTON_B) {
-        psndSFXOn((const char*)0x13);
+        WIN_SFX((const char*)0x13, RMS_BOARD_OUT);
         return EVT_RETURN_YIELD;
     }
     if (dwp->page > 0 && (keyGetButtonTrg(0) & PAD_TRIGGER_L)) {
-        psndSFXOn((const char*)5);
+        WIN_SFX((const char*)5, RMS_BOARD_MOVE);
         dwp->page--;
     }
     if (dwp->page < 1 && (keyGetButtonTrg(0) & PAD_TRIGGER_R)) {
         dwp->page++;
-        psndSFXOn((const char*)5);
+        WIN_SFX((const char*)5, RMS_BOARD_MOVE);
     }
     dwp->target = dwp->page * 220;
     dwp->scroll += (dwp->target - dwp->scroll) / 8.0f;
@@ -2404,6 +2478,46 @@ EVT_BEGIN(evt_tou_match_make_default)
                 END_IF
             END_IF
         END_SWITCH
+#ifdef TARGET_PC
+        // Paper Cut's open world: a story that ran ahead of the ranks doesn't stop them (port/include/port/open_world.h)
+        IF_INT_EQUAL(LF(10), 1)
+            IF_INT_EQUAL(LF(2), 0)
+                CALL(portEvtOpenRanksBook, LF(1), LW(0))
+                IF_INT_EQUAL(LW(0), 1)
+                    SET_VALUE(LF(10), 0)
+                END_IF
+            END_IF
+        END_IF
+        // The champion's pass (port/include/port/glitz_champ_pass.h): with every locker room open after chapter 3,
+        // a terminal still books only its own league's matches (the game's own refusal for a major leaguer in the
+        // minors' room; Paper Cut's for the rest, and for a champion not signed up again with Jolene).
+        IF_INT_EQUAL(LF(10), 0)
+            IF_INT_EQUAL(LF(11), 0)
+                SET_VALUE(LW(2), 0)
+                IF_INT_EQUAL(LF(1), 1)
+                    SET_VALUE(LW(2), 1)
+                END_IF
+                IF_INT_EQUAL(LF(2), 1)
+                    SET_VALUE(LW(2), 2)
+                END_IF
+                CALL(evt_tou_get_ranking, LW(1))
+                CALL(portEvtGlitzPassTerminal, LW(1), LW(2), LW(3))
+                IF_INT_EQUAL(LW(3), 1)
+                    SET_VALUE(LF(11), 1)
+                END_IF
+                IF_INT_GREATER_OR_EQUAL(LW(3), 2)
+                    CALL(evt_msg_print_add, 1, STRING("<scrl_auto><once_stop>"))
+                    IF_INT_EQUAL(LW(3), 2)
+                        CALL(evt_msg_print_add, 0, STRING("pc_gcp_term_league"))
+                    ELSE
+                        CALL(evt_msg_print_add, 0, STRING("pc_gcp_term_signup"))
+                    END_IF
+                    CALL(evt_mario_key_onoff, 1)
+                    RETURN
+                END_IF
+            END_IF
+        END_IF
+#endif
         // Reservations suspended: the system says so and the partner comments.
         IF_INT_EQUAL(LF(10), 1)
             CALL(evt_party_stop, 0)
@@ -3061,6 +3175,10 @@ static USER_FUNC(fight_money) {
     } else {
         money = 1;
     }
+#ifdef TARGET_PC
+    // the remake: by the beaten team, and more for its condition kept ("rules_glitz_pay", port/rules.h)
+    money = portRulesGlitzPay(swByteGet(GSW_TOU_LAST_OPPONENT_ID), win, money);
+#endif
     evtSetValue(event, args[2], money);
     return EVT_RETURN_DONE;
 }
@@ -3784,6 +3902,12 @@ EVT_END()
 
 /** Prints the rank-change message after a match: champion, moved up, moved down or unchanged (stg3_rank_01 to 06). */
 EVT_BEGIN(evt_tou_ranking_msg)
+#ifdef TARGET_PC
+    CALL(portEvtRuleGlitzBonus, LW(2)) // the part of the pay that is for the condition (port/rules.h)
+    IF_INT_NOT_EQUAL(LW(2), 0)
+        CALL(evt_msg_print_add, 1, LW(2))
+    END_IF
+#endif
     CALL(evt_tou_get_ranking, LW(0))
     IF_INT_LESS(LW(0), GSW(GSW_TOU_RANK_BEFORE_MATCH))
         IF_INT_EQUAL(LW(0), 0)

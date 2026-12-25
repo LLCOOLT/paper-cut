@@ -6,6 +6,7 @@
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/remake_evf.h"
 #include "port/eu_text.h"
 #include "port/text_fixes.h"
 #endif
@@ -1300,6 +1301,10 @@ static EVT_BEGIN(sekai_yami_evt)
     SET_VALUE(LW(0), STRING("ノコリン"))
     SPAWN_EVENT(sekai_yami_npc)
     CALL(evt_snd_sfxon, STRING("SFX_STG8_WORLD_DARK1"), 0)
+#ifdef TARGET_PC
+    // Paper Cut: the remake look's light starts to change with the darkness (no wait)
+    CALL(portEvtRemakeFinale, 1)
+#endif
     CALL(evt_sub_intpl_msec_init, 11, -600, 600, 5000)
     LOOP(0)
         CALL(evt_sub_intpl_msec_get_value)

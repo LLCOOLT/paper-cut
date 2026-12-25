@@ -19,6 +19,9 @@
 #include "data_tables.h"
 #include "evt/evt_story.h"
 #include "evt/evt_pouch.h"
+#ifdef TARGET_PC
+#include "port/remake_paper_shadow.h"
+#endif
 
 static BeroEntry bero_entry_data[6];
 static TreeAccess tree_access_data[5];
@@ -201,6 +204,9 @@ EVT_BEGIN(guide_bigtree)
         CALL(evt_mario_key_onoff, 1)
     END_INLINE_EVENT
     CALL(evt_mapobj_trans, 0, STRING("S_hai_dokan_2"), 0, 0, -4)
+#ifdef TARGET_PC
+    CALL(evt_port_paper_shadow, STRING("ガイド"), PORT_PAPER_SHADOW_NONE)
+#endif
     CALL(evt_npc_set_position, STRING("ガイド"), FLOAT(-158.7998f), FLOAT(-30.0f), FLOAT(-500.0f))
     WAIT_MS(200)
     CALL(evt_npc_set_position, STRING("ガイド"), FLOAT(-158.7998f), FLOAT(-0.5595703f), FLOAT(-448.0f))

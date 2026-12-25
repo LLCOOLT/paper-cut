@@ -317,6 +317,12 @@ static USER_FUNC(get_width) {
     EvtWord* args = event->args;
     PartyEntry* party = partyGetPtr(evtGetValue(event, args[0]));
 
+#ifdef TARGET_PC
+    if (party == NULL) {
+        evtSetFloat(event, args[1], 0.0f); /* (nobody in the gate's way) */
+        return EVT_RETURN_DONE;
+    }
+#endif
     evtSetFloat(event, args[1], 0.8f * party->width);
     return EVT_RETURN_DONE;
 }

@@ -90,6 +90,11 @@ static USER_FUNC(proj_on) {
     animPoseSetMaterialFlagOn(marioGetPtr()->paperAnimGroupId[0], ANIM_MATERIAL_FLAG_PROJ_TEXTURE);
     animPoseSetMaterialFlagOn(marioGetPtr()->paperAnimGroupId[1], ANIM_MATERIAL_FLAG_PROJ_TEXTURE);
     animPoseSetMaterialFlagOn(marioGetPtr()->paperAnimGroupId[2], ANIM_MATERIAL_FLAG_PROJ_TEXTURE);
+#ifdef TARGET_PC
+    if (partyGetPtr(marioGetPartyId()) == NULL) {
+        return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+    }
+#endif
     animPoseSetMaterialFlagOn(partyGetPtr(marioGetPartyId())->paperAnimGroup, ANIM_MATERIAL_FLAG_PROJ_TEXTURE);
     return EVT_RETURN_DONE;
 }
@@ -102,6 +107,11 @@ static USER_FUNC(proj_off) {
     animPoseSetMaterialFlagOff(marioGetPtr()->paperAnimGroupId[0], ANIM_MATERIAL_FLAG_PROJ_TEXTURE);
     animPoseSetMaterialFlagOff(marioGetPtr()->paperAnimGroupId[1], ANIM_MATERIAL_FLAG_PROJ_TEXTURE);
     animPoseSetMaterialFlagOff(marioGetPtr()->paperAnimGroupId[2], ANIM_MATERIAL_FLAG_PROJ_TEXTURE);
+#ifdef TARGET_PC
+    if (partyGetPtr(marioGetPartyId()) == NULL) {
+        return EVT_RETURN_DONE; /* (Mario alone: port/alone.h) */
+    }
+#endif
     animPoseSetMaterialFlagOff(partyGetPtr(marioGetPartyId())->paperAnimGroup, ANIM_MATERIAL_FLAG_PROJ_TEXTURE);
     return EVT_RETURN_DONE;
 }
@@ -321,8 +331,14 @@ static USER_FUNC(cam_test) {
     MarioWork* mario = marioGetPtr();
     PartyEntry* party = partyGetPtr(marioGetPartyId());
     CameraEntry* camera = camGetPtr(CAMERA_3D);
+#ifdef TARGET_PC
+    const Vec* with = party != NULL ? &party->position : &mario->position; /* (Mario alone: port/alone.h) */
+    f32 cx = (mario->position.x + with->x) / 2;
+    f32 cz = (mario->position.z + with->z) / 2;
+#else
     f32 cx = (mario->position.x + party->position.x) / 2;
     f32 cz = (mario->position.z + party->position.z) / 2;
+#endif
     CameraParams road;
     Vec dir;
 
@@ -346,8 +362,14 @@ static USER_FUNC(cam_test2) {
     MarioWork* mario = marioGetPtr();
     PartyEntry* party = partyGetPtr(marioGetPartyId());
     CameraEntry* camera = camGetPtr(CAMERA_3D);
+#ifdef TARGET_PC
+    const Vec* with = party != NULL ? &party->position : &mario->position; /* (Mario alone: port/alone.h) */
+    f32 cx = (mario->position.x + with->x) / 2;
+    f32 cz = (mario->position.z + with->z) / 2;
+#else
     f32 cx = (mario->position.x + party->position.x) / 2;
     f32 cz = (mario->position.z + party->position.z) / 2;
+#endif
     CameraParams road;
     Vec dir;
 

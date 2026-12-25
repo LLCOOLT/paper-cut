@@ -437,6 +437,48 @@ void PORT_HOOKABLE(yuugijou_init)(void) {
 
 // the demo's 2D icon flag is 4 (retail 0x10)
 
+#ifdef TARGET_PC
+#include "port/statesync.h"
+/* Playing together online (port/statesync.h portStateSyncPage): the counter up in the host's game, on a guest's screen;
+ * a guest's own count stands aside meanwhile */
+int portTokensState(int v[5]) {
+    memset(v, 0, 5 * sizeof(int));
+    if (!(yuwp->flags & PARLOR_FLAG_COUNTER_SHOWN) || !(yuwp->flags & PARLOR_FLAG_TOKENS_OUT)) {
+        return 0;
+    }
+    v[0] = (yuwp->flags & PARLOR_FLAG_COUNTER_HIGH) != 0;
+    v[1] = yuwp->tokens;
+    return 1;
+}
+
+int portTokensCopy(const int* v) {
+    static u32 sFlags, sKept;
+    static s32 sTokens;
+    static int sUp;
+    if (v == NULL) {
+        if (sUp) {
+            sUp = 0;
+            yuwp->flags = sFlags;
+            yuwp->keptTokens = sKept;
+            yuwp->tokens = sTokens;
+            yuwp->dispTokens = sTokens;
+        }
+        return 0;
+    }
+    if (!sUp) {
+        sUp = 1;
+        sFlags = yuwp->flags;
+        sKept = yuwp->keptTokens;
+        sTokens = yuwp->tokens;
+        yuwp->dispTokens = v[1] < 0 ? 0 : v[1] > 99999 ? 99999 : v[1];
+    }
+    yuwp->flags = (yuwp->flags & ~PARLOR_FLAG_COUNTER_HIGH) | PARLOR_FLAG_COUNTER_SHOWN | PARLOR_FLAG_TOKENS_OUT |
+                  ((v[0] & 1) ? PARLOR_FLAG_COUNTER_HIGH : 0);
+    yuwp->tokens = v[1] < 0 ? 0 : v[1] > 99999 ? 99999 : v[1];
+    return 1;
+}
+#endif
+
 /**
  * Draws the Pianta token counter (window, token icons and number) while flags 1 and 2 are set,
  * higher on screen with flag 4.

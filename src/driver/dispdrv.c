@@ -15,6 +15,7 @@
 #endif
 #if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
 #include "port/interp_replay.h"
+#include "port/remake_3d.h"
 #include "port/remaster.h"
 #include "port/split_screen.h"
 #include "port/stereo.h"
@@ -22,6 +23,8 @@
 #include <dolphin/gx.h>
 #include <stdlib.h>
 static void portDispPassesBefore(DispEntry* entry);
+static int portDispEffectWaits(DispEntry* entry);
+static void portDispDrawEffects(void);
 #endif
 
 #define DISP_MAX_ENTRIES 1024
@@ -40,6 +43,13 @@ DispEntry* currentWorkPtr;
 s32 entry_n;
 DispEntry** pSortWork;
 DispEntry* pDispWork;
+
+#ifdef TARGET_PC
+static int sEffectsQueue; /* (portDispEffects) */
+void portDispEffects(int on) {
+    sEffectsQueue = on;
+}
+#endif
 
 // local prototypes
 static s32 _sort(const void* sortA, const void* sortB);
@@ -77,6 +87,9 @@ void dispEntry(CameraId camId, f32 order, s32 renderMode, DispCallback callback,
 #endif
     entry->cameraId = camId;
     entry->renderMode = (u8)renderMode;
+#ifdef TARGET_PC
+    entry->portEffect = (u8)(sEffectsQueue != 0);
+#endif
     entry->callback = callback;
     entry->param = param;
 
@@ -137,6 +150,9 @@ void dispDraw(CameraId camId) {
 #if defined(TARGET_PC) && defined(TTYD_BACKEND_AURORA)
         if (entry->cameraId == camId && portDispDefer(entry)) {
             continue; /* (drawn over the 3D scene's passes: portDispDrawAfterPost) */
+        }
+        if (entry->cameraId == camId && portDispEffectWaits(entry)) {
+            continue; /* (an effect over a room the remake's light is still to light: portDispDrawEffects) */
         }
         if (entry->cameraId == camId) {
             portDispPassesBefore(entry); /* (a fade on the 3D camera: the scene's passes run under it) */
@@ -261,6 +277,8 @@ int portDispDepthPassBegin(CameraId cameraId) {
 void portRtLightingApply(void);      /* port/src/aurora/rt_lighting_aurora.c */
 void portRoomLightApply(void);       /* port/src/aurora/room_light_aurora.c: the remake rooms' light */
 void portBloomApply(void);           /* port/src/aurora/bloom_aurora.c */
+int portDayNightSignsOver(void);     /* (there: the Great Tree at night) */
+void portDayNightApply(void);        /* port/src/aurora/daynight_aurora.c: the outdoor rooms' time of day */
 #define BEFORE_PASSES_MAX 4
 static DispCallback sBeforePasses[BEFORE_PASSES_MAX];
 static int sPassesEarly; /* (this view's depth passes already ran, before a fade's entry) */
@@ -300,6 +318,7 @@ void portSceneDepthPasses(void) {
     portRoomLightApply();
     portRtLightingApply();
     portRemasterApply();
+    portDayNightApply();
     sPassesEarly = 1;
 }
 
@@ -312,15 +331,24 @@ void portScenePasses(void) {
         portRoomLightApply();
         portRtLightingApply();
         portRemasterApply();
+        portDayNightApply();
     }
     sPassesEarly = 0;
     portBloomApply();
 }
 
+/* (include/driver/dispdrv.h) a view of the scene drawn for itself, into a picture of its own */
+static int sOwnView;
+void portRemake3dOwnView(int on); /* port/settings/hd/remake_3d.cpp */
+void portDispOwnView(int on) {
+    sOwnView = on;
+    portRemake3dOwnView(on);
+}
+
 static void portDispPassesBefore(DispEntry* entry) {
     int i, listed = 0;
     CameraEntry* camera;
-    if (sPassesEarly || entry->cameraId != CAMERA_3D) {
+    if (sOwnView || sPassesEarly || entry->cameraId != CAMERA_3D) {
         return;
     }
     for (i = 0; i < BEFORE_PASSES_MAX && sBeforePasses[i] != NULL; i++) {
@@ -333,6 +361,7 @@ static void portDispPassesBefore(DispEntry* entry) {
     portInterpHookBegin(); /* (a port pass inside the game's frame: run again at its place in each replay) */
     portSceneDepthPasses();
     portInterpHookEnd(PORT_INTERP_HOOK_DEPTH_PASSES);
+    portDispDrawEffects(); /* (those farther than the fade, under it) */
     /* the 3D camera's state again, as camDraw set it for dispDraw */
     camera = camGetPtr(CAMERA_3D);
     GXSetViewport(camera->viewport[0], camera->viewport[1], camera->viewport[2], camera->viewport[3],
@@ -362,14 +391,20 @@ void portDispAfterPost(DispCallback callback) {
     }
 }
 
+static DispCallback sSign;
+void portDispSign(DispCallback callback) {
+    sSign = callback;
+}
+
 int portDispDefer(DispEntry* entry) {
     int i, listed = 0;
-    if (entry->cameraId < CAMERA_3D || entry->cameraId > CAMERA_3D_EFFECTB) {
+    if (sOwnView || entry->cameraId < CAMERA_3D || entry->cameraId > CAMERA_3D_EFFECTB) {
         return 0;
     }
     for (i = 0; i < AFTER_POST_MAX && sAfterPost[i] != NULL; i++) {
         listed |= sAfterPost[i] == entry->callback;
     }
+    listed |= sSign != NULL && sSign == entry->callback && portDayNightSignsOver();
     /* (split screen and stereoscopic 3D: drawn in place, as each view or eye draws its cameras) */
     if (!listed || sDeferredCount >= DEFERRED_MAX || !portScenePostReadsDepth() || portSplitScreenShown() ||
         portStereoMode() != PORT_STEREO_OFF) {
@@ -379,11 +414,103 @@ int portDispDefer(DispEntry* entry) {
     return 1;
 }
 
+/* (include/driver/dispdrv.h) the effects drawn after a remake room's light */
+int portRemakeSceneDeferred(void); /* port/settings/hd/remake_3d_deferred.inc: this frame's 3D scene is lit so */
+static DispEntry* sEffects[DISP_MAX_ENTRIES];
+static int sEffectCount;
+static int sAfterLight;
+#define EFFECT_MODELS_MAX 32
+static DispCallback sEffectModels[EFFECT_MODELS_MAX]; /* (effects that draw a model: portDispEffectModel) */
+
+int portDispAfterLight(void) {
+    return sAfterLight;
+}
+
+void portDispEffectModel(void) {
+    int i;
+    if (!sAfterLight || currentWorkPtr == NULL) {
+        return;
+    }
+    for (i = 0; i < EFFECT_MODELS_MAX; i++) {
+        if (sEffectModels[i] == currentWorkPtr->callback) {
+            return;
+        }
+        if (sEffectModels[i] == NULL) {
+            sEffectModels[i] = currentWorkPtr->callback;
+            return;
+        }
+    }
+}
+
+/* the modes dispDraw blends over what is there, tested against the depth */
+static int portDispBlends(int mode) {
+#if VERSION >= VERSION_JP
+    if (mode == 9 || mode == 10) {
+        return 1;
+    }
+#endif
+    return mode == 2 || mode == 5;
+}
+
+/* (mode 8: an effect that sets its own state, over all of the scene: each of them blends or is cut out by its alpha and
+   writes no depth, so the light took them as it took the others: the talk balloon, the damage star, the price balloon,
+   Nice and Great, the splashes) */
+static int portDispEffectWaits(DispEntry* entry) {
+    static int sOn = -1;
+    int i;
+    if (sOwnView || !entry->portEffect || (!portDispBlends(entry->renderMode) && entry->renderMode != 8) || sPassesEarly ||
+        entry->cameraId < CAMERA_3D || entry->cameraId > CAMERA_3D_EFFECTB) {
+        return 0;
+    }
+    if (sOn < 0) {
+        const char* e = getenv("TTYD_FX_AFTERLIGHT");
+        sOn = !(e != NULL && e[0] == '0');
+    }
+    if (!sOn || sEffectCount >= DISP_MAX_ENTRIES || portSplitScreenShown() || portStereoMode() != PORT_STEREO_OFF ||
+        !portRemakeSceneDeferred()) {
+        return 0;
+    }
+    for (i = 0; i < EFFECT_MODELS_MAX && sEffectModels[i] != NULL; i++) {
+        if (sEffectModels[i] == entry->callback) {
+            return 0;
+        }
+    }
+    sEffects[sEffectCount++] = entry;
+    return 1;
+}
+
+static void portDispDrawLate(DispEntry** list, int count);
+static void portDispDrawEffects(void) {
+    if (sEffectCount > 0) {
+        const int n = sEffectCount;
+        sEffectCount = 0;
+        sAfterLight = 1;
+        portDispDrawLate(sEffects, n);
+        sAfterLight = 0;
+    }
+}
+
+void portDispSceneEffects(void) {
+    if (sEffectCount > 0) {
+        portInterpHookBegin(); /* (as before a fade: each replay runs the passes here, then the effects, then bloom) */
+        portSceneDepthPasses();
+        portInterpHookEnd(PORT_INTERP_HOOK_DEPTH_PASSES);
+        portDispDrawEffects();
+    }
+}
+
 void portDispDrawAfterPost(void) {
+    const int n = sDeferredCount;
+    sDeferredCount = 0;
+    portDispDrawLate(sDeferred, n);
+    portWidescreenCameraDone();
+}
+
+static void portDispDrawLate(DispEntry** list, int count) {
     const CameraId curNo = camGetCurNo(); /* (the entries' own camera is current while they draw, as in dispDraw) */
     int i;
-    for (i = 0; i < sDeferredCount; i++) {
-        DispEntry* entry = sDeferred[i];
+    for (i = 0; i < count; i++) {
+        DispEntry* entry = list[i];
         const CameraId camId = (CameraId)entry->cameraId;
         CameraEntry* camera = camGetPtr(camId);
         if (camera == NULL || (camera->flags & CAM_FLAG_HIDDEN)) {
@@ -398,7 +525,7 @@ void portDispDrawAfterPost(void) {
         GXSetColorUpdate(GX_TRUE);
         GXSetAlphaUpdate(camId == CAMERA_3D_IMAGE ? GX_TRUE : GX_FALSE);
         GXSetZScaleOffset(1.0f, 0.0f);
-        if (entry->renderMode == 2 || entry->renderMode == 5) {
+        if (portDispBlends(entry->renderMode)) {
             GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
             GXSetZCompLoc(GX_TRUE);
             GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
@@ -411,11 +538,31 @@ void portDispDrawAfterPost(void) {
         entry->callback(camId, entry->param);
         portHudDraw(camId, NULL, NULL);
     }
-    if (sDeferredCount > 0) {
+    if (count > 0) {
         camSetCurNo(curNo);
     }
-    sDeferredCount = 0;
-    portWidescreenCameraDone();
+}
+
+int portDispPaperBegin(CameraId cameraId) {
+    static int sOff = -1;
+    if (sOff < 0) {
+        const char* e = getenv("TTYD_FX_LITSMOKE");
+        sOff = e != NULL && e[0] == '0';
+    }
+    /* (asked after the light, the draw is only noted: in its place from the next frame on) */
+    if (sOff || sOwnView || cameraId != CAMERA_3D || !portRemakeDeferredCharBegin()) {
+        return 0;
+    }
+    GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+    GXSetZCompLoc(GX_FALSE);
+    GXSetAlphaCompare(GX_GEQUAL, 0x80, GX_AOP_OR, GX_NEVER, 0);
+    GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+    return 1;
+}
+
+void portDispPaperEnd(void) {
+    portRemakeDeferredCharEnd();
+    portDispDepthPassEnd();
 }
 
 /* (dispDraw's state for a see-through entry on the 3D camera, as before Begin) */

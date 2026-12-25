@@ -17,11 +17,14 @@
 #ifdef TARGET_PC
 #include "port/companion_menu.h"
 #include "port/ss_kersti.h"
+#include "port/sleep_anims.h"
 #include "port/nostalgic.h"
+#include "port/star_finder.h"
 #endif
 #ifdef TARGET_PC
 void portSecondPlayerRoute(void);
 void portRumbleTestFrame(void); /* port/src/common/rumble_test_pc.c: $TTYD_RUMBLE_TEST */
+void portCoopRumbleMirror(void); /* port/src/common/second_player_pc.c */
 void portCompanionRoute(void); /* port/include/port/companion.h */
 void portPingFrame(void);      /* port/include/port/ping.h */
 void portLooksFrame(void);     /* port/include/port/costume.h */
@@ -672,6 +675,7 @@ void makeKey(void) {
 #endif
 #ifdef TARGET_PC
     portRumbleTestFrame(); /* $TTYD_RUMBLE_TEST: the game's rumble calls at a set frame (tests) */
+    portCoopRumbleMirror(); /* second_player_pc.c: seated players 2-4 feel player 1's rumble */
 #endif
 
 #if VERSION == VERSION_JP || VERSION == VERSION_US || VERSION == VERSION_EU
@@ -710,9 +714,11 @@ void makeKey(void) {
     portRaceFrame();          /* a race room: the runners' chapters and splits, off unless in one (race_room_pc.c) */
     portSpmModelsFrame();     /* Super Paper Mario's models (spm_models_pc.c): off unless linked and asked for */
     portSsKerstiFrame();      /* Kersti beside Mario (ss_kersti_pc.c): off unless Sticker Star is linked */
+    portSleepAnimsFrame();    /* the added partners asleep: what they play (sleep_anims_pc.c) */
     portRunRulesFrame();      /* the run rules: permadeath, one partner, no badges (run_rules_pc.c) */
     portRandoFindsFrame();    /* the randomizer's finds' importance and the seeds played (rando_finds_pc.c) */
     portNostalgicFrame();     /* Nostalgic Tunes: Dazzle's offer ready, the badge's state (nostalgic_pc.c) */
+    portStarFinderFrame();    /* Star Finder: the chime near a Star Piece or Shine Sprite not found (star_finder_pc.c) */
     portDiscoverFrame();      /* a feature ready: its one-line notice at a quiet moment, once (discover_pc.c) */
     portUiKitFrame();        /* the port's notices and windows in the game's look, posted last frame (ui_kit_pc.c) */
 #endif

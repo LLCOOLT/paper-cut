@@ -9,6 +9,7 @@
 #include "evt/evt_fade.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/open_world.h"
 #endif
 
 #include "driver/imgdrv.h"
@@ -852,6 +853,16 @@ EVT_END()
  * sets GF(11) and clears LW(0) so the train-door script does not reset anything on the way out.
  */
 EVT_BEGIN(resha_noru)
+#ifdef TARGET_PC
+    // Paper Cut's open world: before chapter 6 the train is boarded as in Rogueport, not without what the attendant asks
+    // for (port/include/port/open_world.h). LW(0) 1 leaves the door shut
+    CALL(portEvtOpenStationDoor, LW(0))
+    IF_INT_NOT_EQUAL(LW(0), 0)
+        CALL(evt_msg_print, 0, LW(0), 0, 0)
+        SET_VALUE(LW(0), 1)
+        RETURN
+    END_IF
+#endif
     SET_VALUE(GF(11), 1)
     SET_VALUE(LW(0), 0)
     RETURN

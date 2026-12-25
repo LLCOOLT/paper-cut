@@ -8,6 +8,11 @@
 #ifdef TARGET_PC
 float portWidescreenEdgeScale(void);
 #define WIDE_X(x) ((x) * portWidescreenEdgeScale())
+/* WIDE_SCISSOR: a cut (GXSetScissor) measured in the game's own 608 x 480 picture, put where the current
+ * camera draws that picture: GXSetScissor's 608 units are the whole widened frame's width, so a window's
+ * cut is too wide there. For a cut with sides of its own; one the whole width across stays so. */
+void portGameScissor(float x, float y, float w, float h);
+#define WIDE_SCISSOR(x, y, w, h) portGameScissor(x, y, w, h)
 /* Widescreen HUD: how far a status bar part at xpos (its left-based x,
  * 0-608) moves toward its edge: left of the star points, left; the rest,
  * right (0 at 4:3 with the HUD at its own size, and with the setting off).
@@ -71,6 +76,7 @@ void portWideSqueezeBegin(void);
 void portWideSqueezeEnd(void);
 #else
 #define WIDE_X(x) x
+#define WIDE_SCISSOR(x, y, w, h) GXSetScissor(x, y, w, h)
 #define WIDE_HUD_DX(xpos) 0
 #define WIDE_HUD_SP_DX() 0
 #define WIDE_HUD_BINGO_DY() 0

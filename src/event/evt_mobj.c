@@ -8,6 +8,7 @@
 #include "port/open_world.h" /* (a block's "10 Coins": portOpenCoinsAt) */
 #include "port/statesync.h" /* (a scene's text boxes shown to the players pulled into it) */
 #include "wide_x.h" /* mirror mode: the pole score reads as it is */
+#include "port/battlex.h" /* (PORT_ITEM_END: the item ids, the randomizer's partners among them) */
 #include "port/ap_native.h" /* (a seed's item where a block fills anew: portApOnceItem) */
 #include "port/gameplus.h" /* (portPairTimerCounting) */
 #endif
@@ -2035,7 +2036,7 @@ static s32 mobj_lock(MapObjectEntry* mobj) {
             if (mobj->typeDataU[0] & 0x80000000) {
 #endif
                 item = 0;
-#if VERSION >= VERSION_US
+#if VERSION >= VERSION_US || defined(TARGET_PC)
                 for (i = 0;; i++) {
                     s32* list = mobj->typeDataList[0];
                     s32 r;
@@ -2073,6 +2074,9 @@ static s32 mobj_lock(MapObjectEntry* mobj) {
                 item = 0;
             }
             if (item) {
+#ifdef TARGET_PC
+                if (!portOpenLockKeepsKey(item)) /* (an open-world file: a lock that isn't to take it yet) */
+#endif
                 pouchRemoveItem((ItemType)item);
                 mobj->state++;
             } else {
@@ -3219,10 +3223,10 @@ static s32 powerupblkItem(MapObjectEntry* mobj) {
         const char* v = getenv("TTYD_SHINE_BLOCK_ITEM");
         sTestItem = v != NULL ? (s32)strtol(v, NULL, 0) : 0;
     }
-    if (sTestItem > 0 && sTestItem < 0x200) {
+    if (sTestItem > 0 && sTestItem < PORT_ITEM_END) {
         return sTestItem;
     }
-    return mobj->event > 0 && mobj->event < 0x200 ? (s32)mobj->event : ITEM_SHINE_SPRITE;
+    return mobj->event > 0 && mobj->event < PORT_ITEM_END ? (s32)mobj->event : ITEM_SHINE_SPRITE;
 }
 #define POWERUPBLK_ITEM(mobj) powerupblkItem(mobj)
 #else
@@ -3285,6 +3289,12 @@ static s32 mobj_powerupblk(MapObjectEntry* mobj) {
                  * does; the coin popped out of the block at the hit and the coin counter shows it. */
                 const BOOL noGetSequence = pwr == NULL || (pwr->flags & ITEM_FLAG_INSTANT_GET);
                 if (pwr != NULL) {
+                    /* (its place: the block's flag. Made with no flag of its own, Archipelago's pickup found its
+                       place by the item's kind alone, and a shop shelf of the area that holds the same item was
+                       checked instead: a Fire Flower from gor_02's block checked gor_03's shelf) */
+                    if (mobj->flagVar >= GSWF(0) && mobj->flagVar <= EVTDAT_GSWF_MAX) {
+                        portApItemMadeBy(pwr, mobj->flagVar + EVTDAT_GSWF_BASE);
+                    }
                     itemForceGet(pwr);
                 }
                 if (noGetSequence) {
@@ -3954,7 +3964,16 @@ static s32 mobj_kururing_floor(MapObjectEntry* mobj) {
                 mobj->state = 1;
                 item = itemNameToPtr(mobj->name);
                 if (item == NULL || !(((ItemEntry*)item)->flags & ITEM_FLAG_USED)) {
+#ifdef TARGET_PC
+                    /* the item the panel's script names (evt_mobj_kururing_floor's sixth argument, kept in
+                       typeData[0]): a randomizer's or an Archipelago seed's item there, which the game's own
+                       code never read (every story map names the Star Piece) */
+                    printf("[panel] %s flipped: item %d\n", mobj->name, (int)mobj->typeData[0]);
+                    fflush(stdout);
+                    if (itemEntry(mobj->position.x, 30.0f + mobj->position.y, mobj->position.z, mobj->name, mobj->typeData[0], ITEM_ENTRY_LAUNCH, mobj->flagVar, NULL)) {
+#else
                     if (itemEntry(mobj->position.x, 30.0f + mobj->position.y, mobj->position.z, mobj->name, ITEM_STAR_PIECE, ITEM_ENTRY_LAUNCH, mobj->flagVar, NULL)) {
+#endif
                         item = itemNameToPtr(mobj->name);
                         itemFlagOn(item, ITEM_FLAG_CUSTOM_BOUNCE);
                         ((ItemEntry*)item)->bounceFactor = 0.6f;
@@ -4052,8 +4071,8 @@ static s32 mobj_kururing_floor(MapObjectEntry* mobj) {
 }
 /**
  * Places a flipping floor panel.
- * args: name, x, y, z, map group under it (flagged 0x400000), unused,
- * flag variable of the Star Piece underneath.
+ * args: name, x, y, z, map group under it (flagged 0x400000), the item underneath (the game's own code
+ * always gives the Star Piece; the PC build gives this one: a seed's item), flag variable of that item.
  */
 USER_FUNC(evt_mobj_kururing_floor) {
     const char* grp;
@@ -4063,12 +4082,19 @@ USER_FUNC(evt_mobj_kururing_floor) {
     const char* anim;
     MapObjectEntry* mobj;
     f32 x, y, z;
+#ifdef TARGET_PC
+    s32 under;
+#endif
     name = (const char*)evtGetValue(event, args[0]);
     x = evtGetFloat(event, args[1]);
     y = evtGetFloat(event, args[2]);
     z = evtGetFloat(event, args[3]);
     grp = (const char*)evtGetValue(event, args[4]);
+#ifdef TARGET_PC
+    under = evtGetValue(event, args[5]);
+#else
     evtGetValue(event, args[5]);
+#endif
     flagVar = args[6];
     anim = "MOBJ_KururinFloor";
     if (animGroupBaseAsync(anim, gp->inBattle != 0, NULL) == 0) {
@@ -4079,6 +4105,10 @@ USER_FUNC(evt_mobj_kururing_floor) {
     mobj->position = (Vec){x, 0.1f + y, z};
     mobj->mainFunc = mobj_kururing_floor;
     mobj->flagVar = flagVar;
+#ifdef TARGET_PC
+    /* the item under the panel (mobj_kururing_floor): the script's, the Star Piece when the word isn't an item id */
+    mobj->typeData[0] = under > 0 && under < PORT_ITEM_END ? under : ITEM_STAR_PIECE;
+#endif
     mobj->state = 0;
     mobj->flags |= MOBJ_HIT_HAMMER | MOBJ_HIT_SPIN_JUMP;
     mobj->flags |= MOBJ_FLAG_NO_SHADOW;

@@ -9,6 +9,11 @@
 #include <dolphin/mtx.h>
 #include "version.h"
 #include "libc_decls.h"
+#ifdef TARGET_PC
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
+#endif
 
 static void effSleepMain(EffectEntry* effect);
 // US effect texture ids are 0x1C lower for these entries.
@@ -183,8 +188,8 @@ static void effSleepDisp(CameraId camId, EffectEntry* effect) {
             j = 0;
             off = 0;
             while (j < 8) {
-                s0 = 0.5f * (f32)sin((t = (tau * (f32)(u32)(gp->retraceCount + base + off)), t *= 0.015625f));
-                s1 = 0.5f * (f32)sin((t = (tau * (f32)(u32)(gp->retraceCount + base + (j + 1) * 10)), t *= 0.015625f));
+                s0 = 0.5f * (f32)sin((t = (tau * (PORT_RETRACE_F() + (f32)(u32)(base + off))), t *= 0.015625f));
+                s1 = 0.5f * (f32)sin((t = (tau * (PORT_RETRACE_F() + (f32)(u32)(base + (j + 1) * 10))), t *= 0.015625f));
                 xh = x0;
                 xh *= 0.5f;
                 GXBegin(GX_QUADS, GX_VTXFMT0, 4);

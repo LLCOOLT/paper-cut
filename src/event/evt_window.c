@@ -335,6 +335,11 @@ USER_FUNC(evt_win_one_message) {
     return EVT_RETURN_BLOCK;
 }
 
+#ifdef TARGET_PC
+static CoinWin sCopy;  /* playing together online: the host's counter on a guest's screen (portCoinWinCopy) */
+static s32 sCopyHeld;  /* ... and what the host's game holds */
+#endif
+
 /**
  * Draws the coin counter window (type 0 coins, 1 Shine Sprites, 2 Star Pieces)
  * and rolls the shown number toward the pouch value,
@@ -374,6 +379,9 @@ static void coin_disp(WinMgrEntry* entry) {
             break;
     }
 #ifdef TARGET_PC
+    if (w == &sCopy) {
+        target = sCopyHeld;
+    }
     /* remake menus: the remake's counter plate on the window's middle (winMgrDisp leaves the game's frame out) */
     if (portRemakeCoinWinDisp(entry->x + entry->width / 2.0f, entry->y - entry->height / 2.0f, w->type, w->coins)) {
         goto roll;
@@ -436,6 +444,14 @@ roll:
 #endif
 }
 
+#ifdef TARGET_PC
+#include "port/statesync.h"
+#include "driver/seqdrv.h"
+static CoinWin* sCoinWin; /* the counter up now, its type and room */
+static int sCoinType;
+static char sCoinMap[16];
+#endif
+
 /**
  * Opens the counter window of type args[0] (0 coins, 1 Shine Sprites, 2 Star Pieces) at the top left,
  * as shops do while buying; args[1] gets the window handle for evt_win_coin_off/wait.
@@ -461,8 +477,53 @@ USER_FUNC(evt_win_coin_on) {
     winMgrSetParam(w->id, w);
     winMgrOpen(w->id);
     evtSetValue(event, args[1], (EvtWord)w);
+#ifdef TARGET_PC
+    sCoinWin = w;
+    sCoinType = type;
+    strncpy(sCoinMap, gp->currentMapName, sizeof(sCoinMap) - 1);
+#endif
     return EVT_RETURN_DONE;
 }
+
+#ifdef TARGET_PC
+static int coinWinHeld(int type) {
+    return type == 0 ? pouchGetCoin() : type == 1 ? RAW_GET(pouchGetSuperCoin)() : RAW_GET(pouchGetStarPiece)();
+}
+
+/* Playing together online (port/statesync.h portStateSyncPage): the counter up in the host's game, on every guest's
+ * screen too (the counts themselves are the same in every game) */
+int portCoinWinState(int v[5]) {
+    if (seqGetSeq() != SEQ_GAME || seqCheckSeq() || strncmp(sCoinMap, gp->currentMapName, sizeof(sCoinMap)) != 0) {
+        sCoinWin = NULL; /* (its room is gone, and its script with it) */
+    }
+    memset(v, 0, 5 * sizeof(int));
+    v[0] = sCoinType;
+    v[1] = coinWinHeld(sCoinType); /* (a guest's own count follows once the scene is over) */
+    return sCoinWin != NULL;
+}
+
+int portCoinWinCopy(const int* v) {
+    static int sUp;
+    if (sUp && (v == NULL || v[0] != sCopy.type)) {
+        sUp = 0;
+        winMgrCloseAutoDelete(sCopy.id);
+    }
+    if (v == NULL || v[0] < 0 || v[0] > 2) {
+        return 0;
+    }
+    if (!sUp) {
+        sUp = 1;
+        memset(&sCopy, 0, sizeof(sCopy));
+        sCopy.type = v[0];
+        sCopy.coins = v[1] < 0 ? 0 : v[1] > 9999 ? 9999 : v[1];
+        sCopy.id = winMgrEntry(&coin_desc);
+        winMgrSetParam(sCopy.id, &sCopy);
+        winMgrOpen(sCopy.id);
+    }
+    sCopyHeld = v[1] < 0 ? 0 : v[1] > 9999 ? 9999 : v[1];
+    return 1;
+}
+#endif
 
 /** Waits until counter window args[0] has finished rolling to the pouch value, then closes and frees it. */
 USER_FUNC(evt_win_coin_off) {
@@ -482,6 +543,11 @@ USER_FUNC(evt_win_coin_off) {
     if (w->coins != coins) {
         return EVT_RETURN_BLOCK;
     }
+#ifdef TARGET_PC
+    if (sCoinWin == w) {
+        sCoinWin = NULL;
+    }
+#endif
     winMgrCloseAutoDelete(w->id);
     _mapFree(w);
     return EVT_RETURN_DONE;

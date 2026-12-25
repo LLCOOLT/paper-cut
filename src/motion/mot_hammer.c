@@ -24,6 +24,8 @@
 #include "version.h"
 #include <dolphin/pad.h>
 #ifdef TARGET_PC
+#include "port/remake_grass.h"
+#include "port/remake_ground.h"
 #include "port/field_remake.h"
 #include "port/fire_breath.h"
 #endif
@@ -373,6 +375,10 @@ void PORT_HOOKABLE(mot_hammer)(void) {
         }
 #endif
         if (efType > 0) {
+#ifdef TARGET_PC
+            portRemakeGrassHammer(px, py, pz);
+            portRemakeGroundNext(efType == 0x16 ? PORT_GROUND_WALL : PORT_GROUND_HAMMER);
+#endif
             effKemuTestEntry(efType, px, py + ez, pz, 1.0f);
         }
 #endif

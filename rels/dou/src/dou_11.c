@@ -33,6 +33,9 @@
 #include "data_tables.h"
 #include "version.h"
 #include "evt/evt_story.h"
+#ifdef TARGET_PC
+#include "port/remake_maps.h"
+#endif
 #include "libc_decls.h"
 #include "driver/casedrv.h"
 
@@ -2816,6 +2819,21 @@ EVT_BEGIN(dou_11_init_evt)
     SPAWN_EVENT(ukishima_init2)
 #if VERSION <= VERSION_DEMO_JP
     IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG5_32_CORTEZS_WARNING)
+#elif defined(TARGET_PC)
+    // The remake's map changes (port/remake_maps.h): the second pair of barrels is gone only from Cortez until
+    // chapter 5 ends (the remake's dou_11 script hides them for story STG5_33..STG5_58); after it they float
+    // again, as they did before the boss.
+    SET_VALUE(LW(15), 0)
+    IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG5_33_CORTEZ_AND_THE_TREASURE)
+        SET_VALUE(LW(15), 1)
+    END_IF
+    IF_INT_GREATER(GSW(GSW_STORY_PROGRESS), STORY_STG5_58_FAIR_WINDS)
+        CALL(portEvtRemakeOn, PORT_RM_KEELHAUL, LW(14))
+        IF_INT_EQUAL(LW(14), 1)
+            SET_VALUE(LW(15), 0)
+        END_IF
+    END_IF
+    IF_INT_EQUAL(LW(15), 1)
 #else
     IF_INT_GREATER_OR_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG5_33_CORTEZ_AND_THE_TREASURE)
 #endif

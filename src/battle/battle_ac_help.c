@@ -11,15 +11,17 @@
 #ifdef TARGET_PC
 #include "mario/mariost.h"
 #include "port/menu_tap.h"
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 /* PC port (port/src/common/ui_kit_pc.c): where the hint box was last drawn (2D units, y up: left, bottom, right,
  * top) and the frame it was, so the port's low notices stand above it while it shows (it is drawn after them: the
  * crowd-control notice was hidden under the stick's hint) */
 static f32 sPortAcHelpRect[4];
 static u32 sPortAcHelpFrame;
+static unsigned sPortAcHelpFrameN; /* portDrawnCount() then (port/toggles.h) */
 static int sPortAcHelpDrawn;
 int portAcHelpRect(float out[4]);
 int portAcHelpRect(float out[4]) {
-    if (!sPortAcHelpDrawn || gp == NULL || gp->retraceCount - sPortAcHelpFrame > 2) {
+    if (!sPortAcHelpDrawn || gp == NULL || portDrawnLapsed((unsigned)gp->retraceCount, sPortAcHelpFrame, sPortAcHelpFrameN, 2u)) {
         return 0;
     }
     out[0] = sPortAcHelpRect[0];
@@ -112,6 +114,7 @@ static void _ac_help_disp(CameraId cameraId, void* param) {
             sPortAcHelpRect[2] = x - 20.0f + (f32)most;
             sPortAcHelpRect[1] = sPortAcHelpRect[3] - (f32)(lines * 29 + 1);
             sPortAcHelpFrame = gp != NULL ? gp->retraceCount : 0;
+            sPortAcHelpFrameN = portDrawnCount();
             sPortAcHelpDrawn = 1;
             {
                 /* (the text squeezed across only, its height the game's: FontDrawMessage draws at full size
@@ -134,6 +137,7 @@ static void _ac_help_disp(CameraId cameraId, void* param) {
     sPortAcHelpRect[2] = x - 20.0f + (f32)(width + 40);
     sPortAcHelpRect[1] = sPortAcHelpRect[3] - (f32)(lines * 29 + 1);
     sPortAcHelpFrame = gp != NULL ? gp->retraceCount : 0;
+    sPortAcHelpFrameN = portDrawnCount();
     sPortAcHelpDrawn = 1;
 #endif
     y = -148.0f;

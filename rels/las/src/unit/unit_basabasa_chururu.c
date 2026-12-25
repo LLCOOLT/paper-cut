@@ -527,7 +527,7 @@ static EVT_BEGIN(attack_event)
     GOTO(98)
     LABEL(91)
 #ifdef TARGET_PC
-    // The remake's Swoop ("rules_swoopula_swoop", port/include/port/rules.h): half the time a plain swoop, no
+    // The remake's Swoop ("rules_swoopula_swoop", port/include/port/rules.h): sometimes a plain swoop, no
     // drain and no piercing, then it backs off as after a miss.
     CALL(portEvtRuleSwoop, PTR(&weapon_basabasa_attack), LW(9))
     IF_INT_NOT_EQUAL(LW(9), 0)

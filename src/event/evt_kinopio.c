@@ -28,6 +28,7 @@
 #include "evt/evt_window.h"
 #ifdef TARGET_PC
 #include "port/gameplus.h"
+#include "port/daynight.h"
 #include "port/inn_chats.h"
 #include "port/widescreen.h"
 #endif
@@ -449,6 +450,8 @@ EVT_BEGIN(kinopio_house_talk_evt)
     WAIT_MS(LW(9))
     CALL(portEvtSceneSeen, PORT_SCENE_INN_SPOT) /* (the rest done: seen on this file) */
     CALL(portEvtSceneSeen, PORT_SCENE_INN_DARK)
+    /* Day and night (port/include/port/daynight.h): on Cycle, a night's sleep moves the day on 8 hours */
+    CALL(portEvtDayNightSleep)
     /* Partner chats at inns (port/include/port/inn_chats.h): now and then two partners talk in the dark */
     PORT_INN_CHAT_EVT
 #else

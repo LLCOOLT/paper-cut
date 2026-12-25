@@ -4,6 +4,7 @@
 #include "eff/eff_starstone.h"
 #include "evt/evt_cmd.h"
 #ifdef TARGET_PC
+#include "port/daynight.h"
 #include "port/inn_chats.h"
 #endif
 
@@ -690,6 +691,10 @@ EVT_BEGIN(evt_tou_bed)
         WAIT_MS(3000)
 #ifdef TARGET_PC
         /* Partner chats at inns (port/include/port/inn_chats.h): now and then two partners talk in the dark */
+        CALL(evt_fade_entry, FADE_OUT_BLACK_2D, 0, 0, 0, 0)
+        CALL(evt_fade_end_wait)
+        /* Day and night (port/include/port/daynight.h): on Cycle, a night's sleep moves the day on 8 hours */
+        CALL(portEvtDayNightSleep)
         PORT_INN_CHAT_EVT
 #endif
         // The sleep ends: Mario wakes and the partners return to their places beside him.
@@ -736,7 +741,11 @@ EVT_BEGIN(evt_tou_bed)
 #if VERSION >= VERSION_JP
         CALL(tou_07_snd_on)
 #endif
+#ifdef TARGET_PC
+        CALL(evt_fade_entry, FADE_IN_BLACK_2D, 1000, 0, 0, 0)
+#else
         CALL(evt_fade_entry, FADE_IN_BLACK, 1000, 0, 0, 0)
+#endif
     END_IF
     // Control returns to the player.
     CALL(evt_party_run, 0)
@@ -913,6 +922,10 @@ static USER_FUNC(paper_on) {
 #if VERSION >= VERSION_JP
 /** Script helper: hides the belt item's icon. */
 USER_FUNC(tou_07_icon_off) {
+#ifdef TARGET_PC
+    if (itemNameToPtr("belt") == NULL)
+        return EVT_RETURN_DONE; /* PC port: gone meanwhile (online: taken in the host's game) */
+#endif
     iconFlagOn(itemNameToPtr("belt")->name, 2);
     return EVT_RETURN_DONE;
 }

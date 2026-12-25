@@ -588,6 +588,11 @@ s32 evt_if_equal(EventEntry* entry) { // 24
     lhs = evtGetValue(entry, args[0]);
     rhs = evtGetValue(entry, args[1]);
 #ifdef TARGET_PC
+    if (args[0] == GSW(GSW_STORY_PROGRESS)) {
+        lhs = portOpenStoryIf((int)lhs, (int)rhs, 0); /* (port/open_world.h) */
+    }
+#endif
+#ifdef TARGET_PC
     if (args[0] == GSW(GSW_TROUBLE_ACTIVE)) {
         lhs = portTroubleCompare((int)lhs, (int)rhs); /* Several Troubles at once (port/troubles_more.h) */
     }
@@ -627,6 +632,11 @@ s32 evt_if_small(EventEntry* entry) { // 26
 
     lhs = evtGetValue(entry, args[0]);
     rhs = evtGetValue(entry, args[1]);
+#ifdef TARGET_PC
+    if (args[0] == GSW(GSW_STORY_PROGRESS)) {
+        lhs = portOpenStoryIf((int)lhs, (int)rhs, 1); /* (port/open_world.h) */
+    }
+#endif
     if (lhs >= rhs) {
         entry->nextCommand = evtSearchElse(entry);
         return EVT_RETURN_DONE;
@@ -672,6 +682,11 @@ s32 evt_if_large_equal(EventEntry* entry) { // 29
 
     lhs = evtGetValue(entry, args[0]);
     rhs = evtGetValue(entry, args[1]);
+#ifdef TARGET_PC
+    if (args[0] == GSW(GSW_STORY_PROGRESS)) {
+        lhs = portOpenStoryIfReached((int)lhs, (int)rhs); /* (port/open_world.h) */
+    }
+#endif
     if (lhs < rhs) {
         entry->nextCommand = evtSearchElse(entry);
         return EVT_RETURN_DONE;
@@ -763,6 +778,18 @@ s32 evt_switchi(EventEntry* entry) { // 35
     return EVT_RETURN_DONE;
 }
 
+#ifdef TARGET_PC
+/* a case's value where its SWITCH reads the chapter's story: only a story step in the story's own switch differs */
+static EvtWord portOpenStoryCaseOf(const EventEntry* entry, EvtWord value, EvtWord step, s32 less) {
+    if (less && entry->ownerNPC != NULL && step >= STORY_STG0_19_BLOOPER_BATTLE && step < STORY_STG9_00_EPILOGUE) {
+        value = (EvtWord)portOpenStoryCaseNpc((int)value, (int)step);
+    }
+    return step >= STORY_STG0_19_BLOOPER_BATTLE && value >= step && value < STORY_STG9_00_EPILOGUE
+               ? portOpenStoryCase((int)value, (int)step, less)
+               : value;
+}
+#endif
+
 /**
  * CASE_EQUAL(x): enters the case when the switch value equals x, else jumps to the next case label.
  * Reached after a matched case ran (state 0), it acts as the break and jumps to END_SWITCH;
@@ -789,6 +816,9 @@ s32 evt_case_equal(EventEntry* entry) { // 36
             inputValue = portTroubleCompare((int)inputValue, (int)targetValue);
             entry->switchValues[depth] = inputValue;
         }
+#endif
+#ifdef TARGET_PC
+        inputValue = portOpenStoryCaseOf(entry, inputValue, targetValue, 0); /* (a SWITCH on the story: port/open_world.h) */
 #endif
         if (targetValue != inputValue) {
             entry->nextCommand = evtSearchCase(entry);
@@ -844,6 +874,9 @@ s32 evt_case_small(EventEntry* entry) { // 38
         entry->nextCommand = evtSearchEndSwitch(entry);
         return EVT_RETURN_DONE;
     } else {
+#ifdef TARGET_PC
+        inputValue = portOpenStoryCaseOf(entry, inputValue, targetValue, 1); /* (a SWITCH on the story: port/open_world.h) */
+#endif
         if (targetValue <= inputValue) {
             entry->nextCommand = evtSearchCase(entry);
         } else {
@@ -1635,10 +1668,23 @@ s32 evt_getrf(EventEntry* entry) { // 90
  * The first call passes isFirstCall TRUE with args moved past the function pointer;
  * while it returns BLOCK it is called again each frame with FALSE. Its return code is passed on.
  */
+#ifdef TARGET_PC
+static int sInUserFunc;
+
+/* 1 inside a C function that a script called: what asks then is that script (port/modes.h: a host's own talk) */
+int portEvtInUserFunc(void) {
+    return sInUserFunc;
+}
+#endif
+
 s32 evt_user_func(EventEntry* entry) { // 91
     EvtWord* args = entry->args;
     s32 result;
 
+#ifdef TARGET_PC
+    const int was = sInUserFunc;
+    sInUserFunc = 1;
+#endif
     switch (entry->blocked) {
         case 0:
             entry->userfunc = (UserFunction)evtGetValue(entry, *args++);
@@ -1663,6 +1709,9 @@ s32 evt_user_func(EventEntry* entry) { // 91
             break;
     }
 
+#ifdef TARGET_PC
+    sInUserFunc = was;
+#endif
     return result;
 }
 
@@ -1738,6 +1787,13 @@ s32 evt_run_child_evt(EventEntry* entry) { // 94
     script = portOpenChildScript(entry, script); /* an open-world file: a partner's scene (port/open_world.h) */
     if (portEvtNullScript(entry, script, "CALL_CHILD")) {
         return EVT_RETURN_DONE; /* nothing to wait for: the caller goes on */
+    }
+    if ((uintptr_t)script < 0x10000) {
+        char a[160];
+        printf("[evt] CALL_CHILD of %p, no script (event %d '%s', at %s): skipped\n", (void*)script, (int)entry->eventId,
+               entry->name != NULL ? entry->name : "", portSymbolName(entry->nextCommand, a, sizeof(a)));
+        fflush(stdout);
+        return EVT_RETURN_DONE;
     }
 #endif
     evtChildEntry(entry, script, 0);
@@ -2749,7 +2805,13 @@ EvtWord evtSetValue(EventEntry* entry, EvtWord index, EvtWord value) {
     if (index <= EVTDAT_GSW_MAX) {
         index += EVTDAT_GSW_BASE;
         result = swByteGet(index);
+#ifdef TARGET_PC
+        portOpenStoryScript(1); /* (port/open_world.h) */
+#endif
         swByteSet(index, value);
+#ifdef TARGET_PC
+        portOpenStoryScript(0);
+#endif
 #ifdef TARGET_PC
         if (index == 0) { /* the story, by a script (port/scrapbook.h) */
             gPortStoryScriptValue = (int)value;
@@ -2767,6 +2829,11 @@ EvtWord evtSetValue(EventEntry* entry, EvtWord index, EvtWord value) {
     if (index <= EVTDAT_GSWF_MAX) {
         index += EVTDAT_GSWF_BASE;
         result = swGet(index);
+#ifdef TARGET_PC
+        if (value != 0 && portOpenDropKept(index)) {
+            return result; /* (a randomizer's item still lies there: port/include/port/open_world.h) */
+        }
+#endif
         if (value != 0) {
             swSet(index);
         } else {

@@ -12,6 +12,7 @@
 #include "evt/evt_story.h"
 #ifdef TARGET_PC
 #include "port/qol.h"
+#include "port/hint_log.h"
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_event_evt_uranaisi.h"
@@ -254,6 +255,14 @@ s32 uranaisi_data_make_next(const char* prefix, s32 type);
         }                                           \
     }
 
+#ifdef TARGET_PC
+/* a hint she may tell (port/include/port/hint_log.h): not told yet this visit and, with the remake's rule, never on
+   this file */
+#define URANAI_UNTOLD(table, kind, idx) (johoya_get(table, idx) == 0 && portHintLogMayTell(kind, idx))
+#else
+#define URANAI_UNTOLD(table, kind, idx) (johoya_get(table, idx) == 0)
+#endif
+
 /** Number of fortune entries the last uranaisi_data_alloc collected. */
 static inline s32 uranaiCount(UranaiWork* w) {
     return w->count;
@@ -363,7 +372,7 @@ USER_FUNC(uranaisi_starpiece_check) {
     s32 count = 0;
 
     for (i = 0; i < wp->count; i++) {
-        if (johoya_get(wp->starpiece, wp->info[i].idx) == 0) {
+        if (URANAI_UNTOLD(wp->starpiece, 0, wp->info[i].idx)) {
             count++;
         }
     }
@@ -388,7 +397,7 @@ USER_FUNC(uranaisi_starpiece_makelabel) {
     n = 0;
 
     for (i = 0; i < wp->count; i++) {
-        if (johoya_get(wp->starpiece, wp->info[i].idx) == 0) {
+        if (URANAI_UNTOLD(wp->starpiece, 0, wp->info[i].idx)) {
             if (target == n) {
                 sprintf(wp->buf, "%s_%04d", wp->prefix, wp->info[i].idx);
                 evtSetValue(event, args[1], (EvtWord)wp->buf);
@@ -409,6 +418,7 @@ USER_FUNC(uranaisi_starpiece_setreadflag) {
     johoya_set(wp->starpiece, wp->info[wp->cur].idx, 1);
 #ifdef TARGET_PC
     portFortuneRecord(wp->buf); /* Notes: the reading told (port/include/port/qol.h) */
+    portHintLogTold(PORT_HINT_STAR_PIECE, wp->info[wp->cur].idx); /* the Journal's hint log */
 #endif
     return 2;
 }
@@ -420,7 +430,7 @@ USER_FUNC(uranaisi_supercoin_check) {
     s32 count = 0;
 
     for (i = 0; i < wp->count; i++) {
-        if (johoya_get(wp->supercoin, wp->info[i].idx) == 0) {
+        if (URANAI_UNTOLD(wp->supercoin, 1, wp->info[i].idx)) {
             count++;
         }
     }
@@ -445,7 +455,7 @@ USER_FUNC(uranaisi_supercoin_makelabel) {
     n = 0;
 
     for (i = 0; i < wp->count; i++) {
-        if (johoya_get(wp->supercoin, wp->info[i].idx) == 0) {
+        if (URANAI_UNTOLD(wp->supercoin, 1, wp->info[i].idx)) {
             if (target == n) {
                 sprintf(wp->buf, "%s_%04d", wp->prefix, wp->info[i].idx);
                 evtSetValue(event, args[1], (EvtWord)wp->buf);
@@ -466,6 +476,7 @@ USER_FUNC(uranaisi_supercoin_setreadflag) {
     johoya_set(wp->supercoin, wp->info[wp->cur].idx, 1);
 #ifdef TARGET_PC
     portFortuneRecord(wp->buf); /* Notes: the reading told (port/include/port/qol.h) */
+    portHintLogTold(PORT_HINT_SHINE_SPRITE, wp->info[wp->cur].idx); /* the Journal's hint log */
 #endif
     return 2;
 }

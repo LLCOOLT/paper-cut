@@ -23,15 +23,18 @@
 #include "port/audio_mix.h"
 #include "port/gameplus.h"
 #include "port/luigi.h"
+#include "port/fight_bgm.h"
 #include "port/music.h"
 #include "port/niceties.h"
 #include "port/pm64_sfx.h"
 #include "port/remake_sfx.h"
+#include "port/remake_fight_music.h"
 #include "port/sound_pack.h"
 #include "port/play_as_voice.h"
 #include "port/companion_menu.h"
 #include "port/captions.h"
 #include "port/sound_shuffle.h"
+#include "port/great_tree_music.h"
 #include "port/sfx_levels.h"
 #include "port/platform.h"
 #include "port/statesync.h"
@@ -9955,6 +9958,8 @@ BOOL _psndPushGroup_trg = 0;
 static void psndBGMMain(void);
 #ifdef TARGET_PC
 static int sPortBgmRestarting; /* portPsndBgmRestart is running (port/music.h) */
+static u32 sPortBgmLostId[2] = {0, 0}; /* a restart that found no stream channel: the track still owed (0 none) */
+static PaperSoundBGM sPortBgmLostKeep[2];
 #endif
 static void psndENVMain(void);
 static void psndSFXMain(void);
@@ -10535,6 +10540,11 @@ void PORT_HOOKABLE(psndSFXAllOff)(void) {
 #else
         wp->sfxFadeTime = wp->sfxFadeMax = 750.0f / PSND_FRAME_MS;
 #endif
+#ifdef TARGET_PC
+        if (portMusicDoorNow()) { /* (port/remake_fight_music.h) */
+            wp->sfxFadeTime = wp->sfxFadeMax = portSoundFadeMs(PORT_FADE_DOOR_SFX, wp->sfxFadeMax * PSND_FRAME_MS + 0.5f) / PSND_FRAME_MS;
+        }
+#endif
     }
 }
 
@@ -10727,10 +10737,28 @@ static void psndBGMMain(void) {
     }
 }
 
+#if defined(TARGET_PC) && VERSION > VERSION_DEMO_JP
+/* psndBGMOn_f_d with the usual 750 ms for the track before, or the remake's time for it (port/remake_fight_music.h):
+   through a door the new one waits until the old has gone */
+static BOOL portBgmOnAfter(u32 flags, char* bgm_name, u32 fadetime, s32 unused) {
+    const int ch = (int)(flags & 0xF);
+    const u32 out = portMusicSwapMs(ch, bgm_name, 750);
+    BOOL started;
+    if (ch == 0 && out != 750 && psbgm[0].listId != 0xFFFFFFFF && psbgm[0].fade.state != 4) {
+        portMusicStartAfter(out);
+    }
+    started = psndBGMOn_f_d(flags, bgm_name, fadetime, out, unused);
+    portMusicStartAfter(0);
+    return started;
+}
+#endif
+
 /** the demo's psndBGMOn_f_d has no fade-out time parameter (it always fades the old BGM out over 750 ms) */
 BOOL PORT_HOOKABLE(psndBGMOn)(u32 flags, char* bgm_name) {
 #if VERSION <= VERSION_DEMO_JP
     return psndBGMOn_f_d(flags, bgm_name, 1000, 0);
+#elif defined(TARGET_PC)
+    return portBgmOnAfter(flags, bgm_name, 1000, 0);
 #else
     return psndBGMOn_f_d(flags, bgm_name, 1000, 750, 0);
 #endif
@@ -10740,14 +10768,24 @@ BOOL PORT_HOOKABLE(psndBGMOn)(u32 flags, char* bgm_name) {
 BOOL PORT_HOOKABLE(psndBGMOn_f)(u32 flags, char* bgm_name, u32 fadetime, s32 unused) {
 #if VERSION <= VERSION_DEMO_JP
     return psndBGMOn_f_d(flags, bgm_name, fadetime, unused);
+#elif defined(TARGET_PC)
+    return portBgmOnAfter(flags, bgm_name, fadetime, unused);
 #else
     return psndBGMOn_f_d(flags, bgm_name, fadetime, 750, unused);
 #endif
 }
 
 /** Returns a free stream channel for a new BGM, stopping streams that are fading out if none is free. */
+#ifdef TARGET_PC
+int gPortTestStreamsBusy; /* (tests: port/music.h) */
+#endif
 static inline s32 psndSSFindCh(void) {
     u32 ch;
+#ifdef TARGET_PC
+    if (gPortTestStreamsBusy) {
+        return -1;
+    }
+#endif
     for (ch = 0; ch < 3; ch++) {
         if (!SoundSSCheck(ch)) {
             return ch;
@@ -10857,6 +10895,11 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, s32 u
         return FALSE;
     }
     i = psndBGMSearch(bgm_name);
+#ifdef TARGET_PC
+    if (!SFX_NAME_IS_ID(bgm_name)) { /* (Remake rules: the Great Tree's own music after chapter 2) */
+        i = portGreatTreeMusicAsked(bgm_name, i);
+    }
+#endif
     idx = flags & 0xF;
     // FAKE: the BGM id lives in the bgm_name parameter once the name is looked up (the demo reuses its
     // register: a separate id local coalesces with i and colours r28, not r27)
@@ -10864,6 +10907,9 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, s32 u
     fade = &psbgm[flags & 0xF].fade;
     if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG2_20_PUNIO_AND_PETUNI && (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG2_21_PUNIES_VS_JABBIES_2 || evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG2_21_04_ESCAPE)) {
         if (strcmp(gp->currentMapName, "mri_00") && i == 0x4F) {
+#ifdef TARGET_PC
+            if (!portGreatTreeMusicKeep()) /* (Remake rules: the Great Tree's own music after chapter 2) */
+#endif
             bgm_name = (char*)0x50;
         }
     }
@@ -11057,6 +11103,11 @@ done:
     return TRUE;
 }
 #else
+#ifdef TARGET_PC
+#define PORT_NOT_OWN && !fightOwn
+#else
+#define PORT_NOT_OWN
+#endif
 /** JP, US and PAL form of psndBGMOn_f_d above; fadeout is the fade-out time for the BGM being replaced. */
 BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 fadeout, s32 unused) {
 #ifdef TARGET_PC
@@ -11079,6 +11130,7 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 f
     u32 fl;
 #ifdef TARGET_PC
     SoundBGMEntry* heard;
+    int fightOwn = 0; /* the remake has its own piece where the game starts none (port/fight_bgm.h) */
 #endif
     // FAKE: fo/ft/fl copies of the params; flags is reused as a holder for the vol value and fadetime for the PSND_FADE_RESTART test
     // (blocks copy-propagation of ft); the dead guard after the early return (gz is always 0, no code) gives ft and fo a
@@ -11092,6 +11144,9 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 f
         portJukeboxHeard(id, (s32)(flags & 0xF));
     }
 #endif
+    if (!sPortBgmRestarting) { /* (the game's own start of this channel: nothing owed any more) */
+        sPortBgmLostId[fl & 1] = 0;
+    }
     if (psnd.flags & PSND_FLAG_BGM_OFF) {
         return FALSE;
     }
@@ -11104,6 +11159,9 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 f
     }
     psndBGMSearchP(bgm_name, &i);
 #ifdef TARGET_PC
+    if (!SFX_NAME_IS_ID(bgm_name)) { /* (Remake rules: the Great Tree's own music after chapter 2) */
+        i = portGreatTreeMusicAsked(bgm_name, i);
+    }
     if (!sPortBgmRestarting) { /* (a restart names the track playing: remapped already) */
         i = portSoundRemapBgm(i); /* the music shuffle and the sound editor (port/include/port/sound_shuffle.h) */
     }
@@ -11113,6 +11171,9 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 f
     fade = &psbgm[fl & 0xF].fade;
     if ((evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG2_20_PUNIO_AND_PETUNI) && ((evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG2_21_PUNIES_VS_JABBIES_2) || (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG2_21_04_ESCAPE))) {
         if (strcmp(gp->currentMapName, "mri_00") && (i == 0x4F)) {
+#ifdef TARGET_PC
+            if (!portGreatTreeMusicKeep()) /* (Remake rules: the Great Tree's own music after chapter 2) */
+#endif
             id = 0x50;
         }
     }
@@ -11121,6 +11182,21 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 f
             id = 0xA4;
         }
     }
+#ifdef TARGET_PC
+    /* a fight's fanfare, or Bowser's theme in chapter 3: left out as on the GameCube, but for the remake's own piece
+       (port/fight_bgm.h: the tests for these ids below are the same rule) */
+    if (id == PORT_BGM_BOSS_BOWSER || portFightBgmIsWin(id)) {
+        const s32 story = evtGetValue(NULL, GSW(GSW_STORY_PROGRESS));
+        fightOwn = sPortBgmRestarting || portMusicFightOwn(id, idx);
+        if (portFightBgmRefused(id, (int)psbgm[0].listId, (int)psbgm[1].listId, story, fightOwn)) {
+            return FALSE;
+        }
+        if (fightOwn && id == PORT_BGM_BOSS_BOWSER && idx == 1 && portFightBgmInChapter3(story) &&
+            psbgm[0].listId == PORT_BGM_BOWSER_SCENE && !sPortBgmRestarting) {
+            psndBGMOff_f_d(PSND_FADE_HOLD, 750, 1); /* (his scene's music, which the game keeps on through the fight) */
+        }
+    }
+#endif
     if ((evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG2_23_TIME_BOMB_ACTIVATED) && (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG2_24_BOSS_BATTLE)) {
         PaperSoundBGM* b0;
         if (id == 0x4F) {
@@ -11142,7 +11218,7 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 f
             return FALSE;
         }
         b0 = psbgm;
-        if (((id == 0x90) || (id == 0x91)) && (b0->listId == 0xA4)) {
+        if (((id == 0x90) || (id == 0x91)) && (b0->listId == 0xA4) PORT_NOT_OWN) {
             return FALSE;
         }
         if ((id == 0x92) && (b0->listId == 0xA4)) {
@@ -11151,11 +11227,11 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 f
     }
     if ((evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG3_00_WELCOME_TO_GLITZVILLE) && (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_00_WELCOME_TO_STAGE_4)) {
         PaperSoundBGM* b0;
-        if (id == 0x8C) {
+        if (id == 0x8C PORT_NOT_OWN) {
             return FALSE;
         }
         b0 = psbgm;
-        if (((id == 0x90) || (id == 0x91)) && (b0->listId == 0xC3)) {
+        if (((id == 0x90) || (id == 0x91)) && (b0->listId == 0xC3) PORT_NOT_OWN) {
             return FALSE;
         }
         if (((id == 0) && (b0->listId == 0xC3)) && (!(fl & PSND_FADE_RESUME))) {
@@ -11168,7 +11244,7 @@ BOOL PORT_HOOKABLE(psndBGMOn_f_d)(u32 flags, char* bgm_name, u32 fadetime, u32 f
     if ((evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG3_32_BOSS_BATTLE) && (id == 0x53)) {
         id = 0x54;
     }
-    if ((id == 0x90) || (id == 0x91)) {
+    if (((id == 0x90) || (id == 0x91)) PORT_NOT_OWN) {
         old = psbgm[1].listId;
         if ((((old == 0x80) || ((old - 0x81) <= 0xB)) || (old == 0x8E)) || (old == 0x8D)) {
             return FALSE;
@@ -11332,6 +11408,11 @@ done:
 
 /** Stops or fades BGM channel flags & 0xF with a 1 second fade (psndBGMOff_f_d). */
 BOOL PORT_HOOKABLE(psndBGMOff)(u32 flags) {
+#ifdef TARGET_PC
+    if ((flags & PSND_FADE_OUT) && (flags & 0xF) == 0 && portMusicDoorNow()) {
+        return psndBGMOff_f_d(flags, portMusicFadeMs(PORT_FADE_DOOR, 0, 1000), FALSE); /* (port/remake_fight_music.h) */
+    }
+#endif
     return psndBGMOff_f_d(flags, 1000, FALSE);
 }
 
@@ -11348,6 +11429,9 @@ BOOL PORT_HOOKABLE(psndBGMOff_f_d)(s32 flags, u32 fadetime, u32 someswitch) {
     if (gPortCompanionMenu) { /* the second screen's menu is silent (port/companion_menu.h) */
         return FALSE;
     }
+#endif
+#ifdef TARGET_PC
+    sPortBgmLostId[flags & 1] = 0; /* (the game stops this channel: the music owed to it is no longer owed) */
 #endif
     PaperSoundBGM* bgm = &psbgm[flags & 0xF];
     s32 silent = silent_tbl[(flags >> 12) & 0xF];
@@ -11371,7 +11455,11 @@ BOOL PORT_HOOKABLE(psndBGMOff_f_d)(s32 flags, u32 fadetime, u32 someswitch) {
         if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG2_23_TIME_BOMB_ACTIVATED && evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG2_24_BOSS_BATTLE && bgm->listId == 0xA4) {
             return FALSE;
         }
-        if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG3_00_WELCOME_TO_GLITZVILLE && evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_00_WELCOME_TO_STAGE_4 && psbgm[0].listId == 0xC3) {
+        if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) >= STORY_STG3_00_WELCOME_TO_GLITZVILLE && evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_00_WELCOME_TO_STAGE_4 && psbgm[0].listId == 0xC3
+#ifdef TARGET_PC
+            && !portFightBgmStops(flags & 0xF, (int)bgm->listId) /* (the remake's theme for this fight, its win) */
+#endif
+        ) {
             if (bgm->listId != 0x92) {
                 return FALSE;
             }
@@ -12228,6 +12316,42 @@ int portSfxLive(s32* ids, const char** names, int max) {
     }
     return n;
 }
+
+/* A battle begins: the effects playing now are the field's (port/include/port/battlex.h). */
+static s32 sBattleMark[40];
+static int sBattleMarked;
+void portSfxBattleMark(void) {
+    int i;
+    for (i = 0; i < 40; i++) {
+        sBattleMark[i] = pssfx[i].listId != 0xFFFFFFFF ? (s32)pssfx[i].serial : -1;
+    }
+    sBattleMarked = 1;
+}
+
+/* The battle is over for good: every effect it started and left playing (a looping sound whose move was cut short,
+ * its attacker gone) stops, so none sounds on in the field. Environment sounds and the ones kept across maps are
+ * left. Returns how many stopped, each logged "[sfx] battle over: stopped <name> left playing". */
+int portSfxBattleStopNew(void) {
+    int i, n = 0;
+    if (!sBattleMarked) {
+        return 0;
+    }
+    sBattleMarked = 0;
+    for (i = 0; i < 40; i++) {
+        PaperSoundEffect* sfx = &pssfx[i];
+        if (sfx->listId == 0xFFFFFFFF || (sfx->flags & (PSND_SFX_ENV | PSND_SFX_KEEP))) {
+            continue;
+        }
+        if (sBattleMark[i] == (s32)sfx->serial) {
+            continue; /* (the field's, playing before the battle) */
+        }
+        printf("[sfx] battle over: stopped %s left playing\n", pssfxlist[sfx->listId & 0x1FFF].name);
+        fflush(stdout);
+        psndSFXOff((s32)(((sfx->serial & 0xFFFFu) << 8) | (u32)i));
+        n++;
+    }
+    return n;
+}
 #endif
 
 /** Returns the volume of playing effect id, 0 when it is gone. */
@@ -12343,6 +12467,9 @@ static inline void psndENVApply(PaperSoundEnv* e) {
     if ((u32)id != 0xFFFFFFFF) {
         sfx = &pssfx[id & 0xFF];
         if (sfx->listId != 0xFFFFFFFF) {
+#ifdef TARGET_PC
+            vol = portRemakeEnvVolume(id & 0xFF, vol); /* (under the remake's sounds: port/remake_sfx.h) */
+#endif
             sfx->volume = vol;
         }
     }
@@ -12579,6 +12706,11 @@ static void psndENVMain(void) {
 
 /** Starts environment sound name on channel flags & 0xF with a 1 second fade (psndENVOn_f_d). */
 BOOL PORT_HOOKABLE(psndENVOn)(u32 flags, const char* name) {
+#ifdef TARGET_PC
+    if (portMusicDoorNow()) { /* (port/remake_fight_music.h) */
+        return psndENVOn_f_d(flags, name, portSoundFadeMs(PORT_FADE_DOOR_IN, 1000), 0);
+    }
+#endif
     return psndENVOn_f_d(flags, name, 1000, 0);
 }
 
@@ -12628,6 +12760,10 @@ BOOL PORT_HOOKABLE(psndENVOn_f_d)(u32 flags, const char* name, u32 fadetime, s32
 #ifdef TARGET_PC
     if (gPortCompanionMenu) { /* the second screen's menu is silent (port/companion_menu.h) */
         return FALSE;
+    }
+    if (portMusicLogOn() && name != NULL && !SFX_NAME_IS_ID(name)) { /* (tests: $TTYD_MUSIC_LOG) */
+        printf("[music log] ENV on: channel %d asks %s (flags 0x%X)\n", (int)(flags & 0xF), name, (unsigned)flags);
+        fflush(stdout);
     }
 #endif
     u16 cur;
@@ -12841,6 +12977,18 @@ void psndStrippedPool(f32* f, s32 i) {
 }
 
 #ifdef TARGET_PC
+int gPortMusicFieldGoesOn; /* (port/remake_fight_music.h: here to be in the save-state data) */
+
+int portPsndBgmIndex(const char* name) {
+#if VERSION <= VERSION_DEMO_JP
+    return psndBGMSearch((char*)name);
+#else
+    s32 i = 0;
+    psndBGMSearchP((char*)name, &i);
+    return i;
+#endif
+}
+
 /* The Enhancements tab's jukebox (port/include/port/gameplus.h): the BGM table */
 int portBgmCount(void) {
     return 0x106;
@@ -12858,23 +13006,41 @@ int portPsndBgmRestart(int idx) {
     PaperSoundBGM* b;
     u32 id;
     BOOL ok;
+    int owed = 0;
     if (idx < 0 || idx > 1 || !init_f) {
         return 0;
     }
     b = &psbgm[idx];
-    id = b->listId;
+    if (b->listId == 0xFFFFFFFFu && sPortBgmLostId[idx] != 0) {
+        /* (an earlier restart found every stream channel busy and the channel went silent: started again here,
+           with what it was playing, until a stream is free, so a run of switches always ends with the music) */
+        keep = sPortBgmLostKeep[idx];
+        id = sPortBgmLostId[idx];
+        owed = 1;
+    } else {
+        id = b->listId;
+        keep = *b;
+    }
     if (id == 0 || id >= 0x106 || !(psbgmlist[id].flags & SFX_FLAG_STREAM) || psbgmlist[id].name == NULL) {
         return 0;
     }
-    keep = *b;
     sPortBgmRestarting = 1;
 #if VERSION <= VERSION_DEMO_JP
-    ok = psndBGMOn_f_d((u32)idx | PSND_FADE_RESTART | PSND_FADE_IN, (char*)psbgmlist[id].name, 300, 0);
+    ok = psndBGMOn_f_d((u32)idx | (owed ? 0 : PSND_FADE_RESTART) | PSND_FADE_IN, (char*)psbgmlist[id].name, 300, 0);
 #else
-    ok = psndBGMOn_f_d((u32)idx | PSND_FADE_RESTART | PSND_FADE_IN, (char*)psbgmlist[id].name, 300, 100, 0);
+    ok = psndBGMOn_f_d((u32)idx | (owed ? 0 : PSND_FADE_RESTART) | PSND_FADE_IN, (char*)psbgmlist[id].name, 300, 100, 0);
 #endif
     sPortBgmRestarting = 0;
     if (!ok || b->listId != id) {
+        /* (the start found no free stream: psndBGMOn left the channel empty; owed until it can start) */
+        if (b->listId == 0xFFFFFFFFu) {
+            sPortBgmLostId[idx] = id;
+            sPortBgmLostKeep[idx] = keep;
+            if (!owed)
+            printf("[music] restart of channel %d found no free stream: %s owed until one is free\n", idx,
+                   portBgmName((int)id));
+            fflush(stdout);
+        }
         return 0;
     }
     {
@@ -12886,7 +13052,17 @@ int portPsndBgmRestart(int idx) {
         b->fade.time = fade.time;
         b->fade.timeMax = fade.timeMax;
     }
+    if (owed) {
+        sPortBgmLostId[idx] = 0;
+        printf("[music] the owed track is playing again on channel %d: %s\n", idx, portBgmName((int)id));
+        fflush(stdout);
+    }
     return 1;
+}
+
+/* port/music.h: 1 while BGM channel idx is silent through a restart that found no free stream */
+int portPsndBgmOwed(int idx) {
+    return idx >= 0 && idx < 2 && sPortBgmLostId[idx] != 0 && psbgm[idx].listId == 0xFFFFFFFFu;
 }
 
 const char* portBgmStream(int id) {

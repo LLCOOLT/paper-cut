@@ -1038,6 +1038,10 @@ static USER_FUNC(effect_position) {
     x = 5.0f * (f32)sin(angle);
     z = 5.0f * (f32)cos(angle);
     eff = effNameToPtr("map_wave");
+#ifdef TARGET_PC
+    if (item == NULL)
+        return EVT_RETURN_BLOCK; /* PC port: gone meanwhile (online: taken in the host's game) */
+#endif
     if (eff != NULL) {
         ((EffCrystalN64Work*)eff->userdata)->position.x = item->position.x + x;
         ((EffCrystalN64Work*)eff->userdata)->position.y = item->position.y;

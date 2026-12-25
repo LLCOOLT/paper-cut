@@ -74,4 +74,8 @@ struct WinMgrEntry;
 /* remake menus: the window's frame is the remake's, drawn by its own disp function (the shop's item name window and
  * points windows), so winMgrDisp leaves the game's frame out */
 int portShopRemakeFrame(struct WinMgrEntry* entry);
+/* the shop set up in this room (its shelves, their items), or NULL: tests (rando_fullrun_pc.c) */
+ShopWork* portShopWorkHere(void);
+/* tests: the shelf's own buy (buy_evt) started as A on it starts it; 1 if started */
+int portShopBuy(int shelf);
 #endif

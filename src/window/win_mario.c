@@ -16,6 +16,7 @@
 #include "driver/msgdrv.h"
 #include "manager/fontmgr.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include <dolphin/gx.h>
 #include <string.h>
 #include "libc_decls.h"
@@ -32,6 +33,11 @@
 #include "port/menu_tap.h"
 /* Play as Luigi: the Mario page's and badge page's figure is drawn through Luigi's stand-in (port/include/port/luigi.h) */
 #include "port/luigi.h"
+#ifdef TARGET_PC
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
+#endif
 #define animPoseDrawMtx portLuigiDrawMtx
 #define animPoseRelease portLuigiRelease
 #define LUIGI_MENU_UPDATE(pose) portLuigiUpdate(PORT_LUIGI_MENU, (pose), TRUE)
@@ -264,7 +270,7 @@ s32 PORT_HOOKABLE(winMarioMain)(WindowWork* w) {
                 if (w->marioSel == 12) {
                     w->mario.wazaOpen = 1;
                     w->mario.wazaCursor = 0;
-                    psndSFXOn((const char*)0x20012);
+                    WIN_SFX((const char*)0x20012, RMS_POWERS_IN);
                 }
             } else if (w->buttonTrg & PAD_BUTTON_B) {
                 psndSFXOn((const char*)0x20013);
@@ -344,6 +350,7 @@ s32 PORT_HOOKABLE(winMarioMain)(WindowWork* w) {
         case 1:
 #ifdef TARGET_PC
             /* the mouse (portWinMouse): the Special Moves' rows */
+            portMenuSfxMouse(RMS_LIST);
 #ifdef TTYD_BACKEND_AURORA
             {
                 /* (the remake's page: its moves list's rows) */
@@ -365,16 +372,16 @@ s32 PORT_HOOKABLE(winMarioMain)(WindowWork* w) {
                 if (w->mario.wazaCursor < 0) {
                     w->mario.wazaCursor = w->mario.wazaCount - 1;
                 }
-                psndSFXOn((const char*)0x20005);
+                WIN_SFX((const char*)0x20005, RMS_LIST);
             } else if (w->dirRep & DEMO_STICK_DOWN) {
                 w->mario.wazaCursor++;
                 if (w->mario.wazaCursor >= w->mario.wazaCount) {
                     w->mario.wazaCursor = 0;
                 }
-                psndSFXOn((const char*)0x20005);
+                WIN_SFX((const char*)0x20005, RMS_LIST);
             } else if (w->buttonTrg & PAD_BUTTON_B) {
                 w->mario.wazaOpen = 0;
-                psndSFXOn((const char*)0x20013);
+                WIN_SFX((const char*)0x20013, RMS_POWERS_OUT);
             } else if (w->buttonTrg & PAD_BUTTON_START) {
                 return -2;
             }
@@ -569,6 +576,11 @@ static void winMarioRemakeText(const char* bone, const char* material, f32 px, s
         return;
     }
     portRemakeMenuColour(0, material, c);
+    if (!sdw && c[0] + c[1] + c[2] > 3 * 0xB0 && strncmp(bone, "Txt_Tltle", 9) != 0) {
+        c[0] = 0x46; /* (white by itself on the page's pale pink couldn't be read: its brown) */
+        c[1] = 0x2D;
+        c[2] = 0x28;
+    }
     sy = 0.8f * h * k / 24.0f;
     sx = sy;
     width = (f32)FontGetMessageWidth(s) * sx;
@@ -713,8 +725,14 @@ static int winMarioS3Key(s32 k, f32* x, f32* top, f32* kw, f32* kh, const char**
         portRemakeMenuBox(0, "Icon_StarPoint", 0.0f, &a0, &b0, &a1, &b1)) {
         const s32 line = k == 0 || playAs == NULL ? 0 : 1;
         *x = (a0 < a1 ? a0 : a1) + WIN_MARIO_S3_RM_LEFT * portRemakeMenuK();
-        *top = y0 - WIN_MARIO_S3_RM_DROP - WIN_MARIO_S3_RM_STEP * (f32)line;
-        *kw = WIN_MARIO_S3_RM_W;
+        {
+            /* (the page is smaller on a frame narrower than 16:9: the keys over the arch's foot then, clear of the
+               counters under it) */
+            const f32 rk = portRemakeMenuK() * 1080.0f / 480.0f;
+            const f32 up = rk < 1.0f ? (WIN_MARIO_S3_RM_DROP + 2.0f * WIN_MARIO_S3_RM_STEP) * (1.0f - rk) : 0.0f;
+            *top = y0 + up - WIN_MARIO_S3_RM_DROP - WIN_MARIO_S3_RM_STEP * (f32)line;
+            *kw = rk < 1.0f && WIN_MARIO_S3_RM_W * rk > 96.0f ? WIN_MARIO_S3_RM_W * rk : rk < 1.0f ? 96.0f : WIN_MARIO_S3_RM_W;
+        }
         *kh = WIN_MARIO_S3_RM_H;
         return 1;
     }
@@ -878,6 +896,11 @@ static void winMarioDispRemake(WindowWork* w, s32 idx) {
             const f32 left = (x0 + x1) / 2.0f - (rw + gap + tw) / 2.0f;
             u8 c[4] = {0x46, 0x2D, 0x28, 0xFF};
             portRemakeMenuColour(0, "Mt_Txt_Rank", c);
+            if (c[0] > 0xE0 && c[1] > 0xE0 && c[2] > 0xE0) {
+                c[0] = 0x46; /* (white on the pale pink: the page's brown) */
+                c[1] = 0x2D;
+                c[2] = 0x28;
+            }
             portRemakeMenuPicture(9, left, s0, left + rw, s1);
             winFontInit();
             winFontSet((Vec){left + rw + gap, (y0 + y1) / 2.0f + 12.0f * sy, 0.0f}, (Vec){sy, sy, sy},
@@ -991,7 +1014,7 @@ static void winMarioDispRemake(WindowWork* w, s32 idx) {
     animPoseGetAnimPosePtr(w->mario.poseId);
     anim = animPoseGetAnimDataPtr(w->mario.poseId);
     if (w->mario.hammerHold == 0) {
-        animPoseSetLocalTime(w->mario.poseId, (f32)(gp->retraceCount % (s32)anim->loopInfo[2]));
+        animPoseSetLocalTime(w->mario.poseId, fmodf(PORT_RETRACE_F(), (f32)(s32)anim->loopInfo[2]));
     }
     animPoseMain(w->mario.poseId);
     LUIGI_MENU_UPDATE(w->mario.poseId);
@@ -1090,14 +1113,14 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
      * bar: at its own width it ran under them) */
     if (0.8f * FontGetMessageWidth(msgSearch("name_mario")) > PORT_NAME_BAR_MAX) {
         winFontSetEdgeWidth((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, PORT_NAME_BAR_MAX,
-                            msgSearch("name_mario"));
+                            MSG_PLAIN(msgSearch("name_mario")));
         cx += PORT_NAME_BAR_MAX;
     } else {
-        winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msgSearch("name_mario"));
+        winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("name_mario")));
         cx += 0.8f * FontGetMessageWidth(msgSearch("name_mario"));
     }
 #else
-    winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msgSearch("name_mario"));
+    winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("name_mario")));
     cx += 0.8f * FontGetMessageWidth(msgSearch("name_mario"));
 #endif
     cx += 20.0f;
@@ -1105,18 +1128,18 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     winIconSet(ICON_19E, (Vec){cx, 142.0f + y, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, white);
     cx += 20.0f;
     winFontInit();
-    winFontSetEdgeWidth((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, 45.0f, msgSearch("msg_menu_mario_level"));
+    winFontSetEdgeWidth((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, 45.0f, MSG_PLAIN(msgSearch("msg_menu_mario_level")));
     sprintf(buf, "%s", winZenkakuStr(pouch->level));
     nameW = FontGetMessageWidth(buf);
     if (nameW > 20.0f) {
         nameW = 20.0f;
     }
     winFontInit();
-    winFontSetEdgeWidth((Vec){(190.0f + (x - 265.0f)) - nameW - 10.0f, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, 20.0f, buf);
+    winFontSetEdgeWidth((Vec){(190.0f + (x - 265.0f)) - nameW - 10.0f, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, 20.0f, MSG_TEXT(buf));
     winTexInit(*w->res->data);
     winTexSet(0xB0, (Vec){x - 255.0f, 112.0f + y, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white);
     winFontInit();
-    winFontSetWidth((Vec){x - 240.0f, 124.0f + y, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, black, 140.0f, msgSearch(BattleGetRankNameLabel(pouch->level)));
+    winFontSetWidth((Vec){x - 240.0f, 124.0f + y, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, black, 140.0f, MSG_PLAIN(msgSearch(BattleGetRankNameLabel(pouch->level))));
 
     for (i = 0; i < 6; i++) {
         if (w->marioSel != pri[i]) {
@@ -1150,7 +1173,7 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
         winTexSet(0xAF, (Vec){rowL, (cx2 = (y - 38.0f) - (f32)(i * 34)) - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, cols[i]);
         winFontInit();
         winFontSet((Vec){col - nameW2 / 2.0f, 12.0f + cx2, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, N_stat_name_tbl[gp->language][i]);
-        winFontSet((Vec){col - rubyW / 2.0f, 21.0f + cx2, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, reds[i], msgSearch(ruby[i]));
+        winFontSet((Vec){col - rubyW / 2.0f, 21.0f + cx2, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, reds[i], MSG_PLAIN(msgSearch(ruby[i])));
     }
 
     winIconInit();
@@ -1181,7 +1204,7 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
         cx3 = 70.0f + y;
         winIconSet(ICON_197, (Vec){col6, cx3, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white);
         winFontInit();
-        winFontSetWidth((Vec){10.0f + (70.0f + x), 10.0f + cx3, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, 175.0f, msgSearch("msg_menu_mario_special"));
+        winFontSetWidth((Vec){10.0f + (70.0f + x), 10.0f + cx3, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, 175.0f, MSG_PLAIN(msgSearch("msg_menu_mario_special")));
         winIconInit();
         cx4 = 10.0f + (80.0f + x);
         for (i = 0; i < w->mario.wazaCount; i++) {
@@ -1221,15 +1244,15 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     col7 = 10.0f + (35.0f + x);
     rowA2 = 12.0f + y;
     row0b = 10.0f + rowA2;
-    winFontSetWidth((Vec){col7, row0b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 140.0f, msgSearch("msg_menu_mario_num_sp"));
+    winFontSetWidth((Vec){col7, row0b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 140.0f, MSG_PLAIN(msgSearch("msg_menu_mario_num_sp")));
     row1b = 10.0f + (rowA2 - 28.0f);
-    winFontSetWidth((Vec){col7, row1b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 140.0f, msgSearch("msg_menu_mario_num_coin"));
+    winFontSetWidth((Vec){col7, row1b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 140.0f, MSG_PLAIN(msgSearch("msg_menu_mario_num_coin")));
     row2b = 10.0f + (rowA2 - 56.0f);
-    winFontSetWidth((Vec){col7, row2b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 140.0f, msgSearch("msg_menu_mario_num_hoshi"));
+    winFontSetWidth((Vec){col7, row2b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 140.0f, MSG_PLAIN(msgSearch("msg_menu_mario_num_hoshi")));
     row3 = 10.0f + (rowA2 - 84.0f);
-    winFontSetWidth((Vec){col7, row3, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 140.0f, msgSearch("msg_menu_mario_num_super_coin"));
+    winFontSetWidth((Vec){col7, row3, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 140.0f, MSG_PLAIN(msgSearch("msg_menu_mario_num_super_coin")));
     rowA3 = 10.0f + (rowA2 - 112.0f);
-    winFontSetWidth((Vec){col7, rowA3, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 125.0f, msgSearch("msg_menu_mario_num_playtime"));
+    winFontSetWidth((Vec){col7, rowA3, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, 125.0f, MSG_PLAIN(msgSearch("msg_menu_mario_num_playtime")));
     winFontSetR((Vec){numX = 2.0f + (8.0f + (205.0f + x)), row0b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, "%s", winZenkakuStr(pouch->starPoints));
     winFontSetR((Vec){numX, row1b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, "%s", winZenkakuStr(pouch->coins));
     winFontSetR((Vec){numX, row2b, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, "%s", winZenkakuStr(pouch->starPieceCount));
@@ -1264,7 +1287,7 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     animPoseGetAnimPosePtr(w->mario.poseId);
     anim = animPoseGetAnimDataPtr(w->mario.poseId);
     if (w->mario.hammerHold == 0) {
-        animPoseSetLocalTime(w->mario.poseId, (f32)(gp->retraceCount % (s32)anim->loopInfo[2]));
+        animPoseSetLocalTime(w->mario.poseId, fmodf(PORT_RETRACE_F(), (f32)(s32)anim->loopInfo[2]));
     }
     animPoseMain(w->mario.poseId);
     LUIGI_MENU_UPDATE(w->mario.poseId);
@@ -1277,18 +1300,18 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
         const char* msg = msgSearch("msg_menu_mario_sac_waza");
         winWazaGX(w, 0, x - 270.0f, 160.0f, 270.0f, 254.0f);
         winFontInit();
-        winFontSetEdge((Vec){(x - 270.0f) + (f32)((240 - FontGetMessageWidth(msg)) / 2), 155.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msg);
-        winFontSetEdge((Vec){rowB3 - 270.0f, 155.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msgSearch("btl_cost_disp_AP"));
+        winFontSetEdge((Vec){(x - 270.0f) + (f32)((240 - FontGetMessageWidth(msg)) / 2), 155.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msg));
+        winFontSetEdge((Vec){rowB3 - 270.0f, 155.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("btl_cost_disp_AP")));
         y2 = 10.0f + (left - 270.0f);
         x2 = (228.0f + x) - 270.0f;
         cx6 = 4.0f + ((17.0f + rowB3) - 270.0f);
         for (i = 0; i < w->mario.wazaCount; i++) {
             char sbuf[0x20];
 
-            winFontSetWidth((Vec){y2, (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, 180.0f, msgSearch(superActionTable[i]->name));
+            winFontSetWidth((Vec){y2, (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, 180.0f, MSG_PLAIN(msgSearch(superActionTable[i]->name)));
             sprintf(sbuf, "%s", winZenkakuStr(superActionTable[i]->baseSpCost));
-            winFontSet((Vec){x2 - (f32)(FontGetMessageWidth(sbuf) / 2), (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, sbuf);
-            winFontSet((Vec){cx6, (f32)(120 - i * 26), 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black, msgSearch("btl_cost_disp_AP"));
+            winFontSet((Vec){x2 - (f32)(FontGetMessageWidth(sbuf) / 2), (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, MSG_TEXT(sbuf));
+            winFontSet((Vec){cx6, (f32)(120 - i * 26), 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black, MSG_PLAIN(msgSearch("btl_cost_disp_AP")));
         }
     }
 #ifdef TTYD_BACKEND_AURORA
@@ -1362,14 +1385,14 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     if (0.8f * FontGetMessageWidth(msgSearch("name_mario")) > PORT_NAME_BAR_MAX) {
         /* (narrowed by its x scale: winFontSetEdgeWidth is the US build's and up only) */
         const f32 sx = PORT_NAME_BAR_MAX / (f32)FontGetMessageWidth(msgSearch("name_mario"));
-        winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){sx, 0.8f, 0.8f}, white, msgSearch("name_mario"));
+        winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){sx, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("name_mario")));
         cx += PORT_NAME_BAR_MAX;
     } else {
-        winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msgSearch("name_mario"));
+        winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("name_mario")));
         cx += 0.8f * FontGetMessageWidth(msgSearch("name_mario"));
     }
 #else
-    winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msgSearch("name_mario"));
+    winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("name_mario")));
     cx += 0.8f * FontGetMessageWidth(msgSearch("name_mario"));
 #endif
     cx += 20.0f;
@@ -1377,14 +1400,14 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     winIconSet(0x19E, (Vec){cx, 142.0f + y, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, white);
     cx += 20.0f;
     winFontInit();
-    winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msgSearch("msg_menu_mario_level"));
+    winFontSetEdge((Vec){cx, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("msg_menu_mario_level")));
     sprintf(buf, "%s", winZenkakuStr(pouch->level));
     winFontInit();
-    winFontSetEdge((Vec){(190.0f + (x - 265.0f)) - 0.8f * FontGetMessageWidth(buf) - 10.0f, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, buf);
+    winFontSetEdge((Vec){(190.0f + (x - 265.0f)) - 0.8f * FontGetMessageWidth(buf) - 10.0f, 152.0f + y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_TEXT(buf));
     winTexInit(*w->res->data);
     winTexSet(0xB0, (Vec){x - 255.0f, 112.0f + y, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white);
     winFontInit();
-    winFontSet((Vec){x - 240.0f, 124.0f + y, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, black, msgSearch(BattleGetRankNameLabel(pouch->level)));
+    winFontSet((Vec){x - 240.0f, 124.0f + y, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, black, MSG_PLAIN(msgSearch(BattleGetRankNameLabel(pouch->level))));
 
     for (i = 0; i < 6; i++) {
         if (w->marioSel != pri[i]) {
@@ -1410,7 +1433,7 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
         winTexSet(0xAF, (Vec){rowA, (cx = (y - 38.0f) - (f32)(i * 34)) - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, cols[i]);
         winFontInit();
         winFontSet((Vec){col - nameW / 2.0f, 12.0f + cx, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, N_stat_name_tbl[i]);
-        winFontSet((Vec){col - rubyW / 2.0f, 21.0f + cx, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, reds[i], msgSearch(ruby[i]));
+        winFontSet((Vec){col - rubyW / 2.0f, 21.0f + cx, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, reds[i], MSG_PLAIN(msgSearch(ruby[i])));
     }
 
     winIconInit();
@@ -1447,7 +1470,7 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
         cx = 70.0f + y;
         winIconSet(0x197, (Vec){col, cx, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white);
         winFontInit();
-        winFontSet((Vec){10.0f + (70.0f + x), 10.0f + cx, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, msgSearch("msg_menu_mario_special"));
+        winFontSet((Vec){10.0f + (70.0f + x), 10.0f + cx, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, MSG_PLAIN(msgSearch("msg_menu_mario_special")));
         winIconInit();
         cx = 10.0f + (80.0f + x);
         for (i = 0; i < w->mario.wazaCount; i++) {
@@ -1472,20 +1495,20 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     col = 10.0f + (35.0f + x);
     rowA = 12.0f + y;
     row0 = 10.0f + rowA;
-    winFontSet((Vec){col, row0, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, msgSearch("msg_menu_mario_num_sp"));
+    winFontSet((Vec){col, row0, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, MSG_PLAIN(msgSearch("msg_menu_mario_num_sp")));
     row1 = 10.0f + (rowA - 28.0f);
-    winFontSet((Vec){col, row1, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, msgSearch("msg_menu_mario_num_coin"));
+    winFontSet((Vec){col, row1, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, MSG_PLAIN(msgSearch("msg_menu_mario_num_coin")));
     row2 = 10.0f + (rowA - 56.0f);
-    winFontSet((Vec){col, row2, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, msgSearch("msg_menu_mario_num_hoshi"));
+    winFontSet((Vec){col, row2, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, MSG_PLAIN(msgSearch("msg_menu_mario_num_hoshi")));
     row3 = 10.0f + (rowA - 84.0f);
 #if VERSION <= VERSION_DEMO_JP
     // demo: the label writes the row's expression again instead of row3 (float register order)
-    winFontSet((Vec){col, 10.0f + (rowA - 84.0f), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, msgSearch("msg_menu_mario_num_super_coin"));
+    winFontSet((Vec){col, 10.0f + (rowA - 84.0f), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, MSG_PLAIN(msgSearch("msg_menu_mario_num_super_coin")));
 #else
-    winFontSet((Vec){col, row3, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, msgSearch("msg_menu_mario_num_super_coin"));
+    winFontSet((Vec){col, row3, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, MSG_PLAIN(msgSearch("msg_menu_mario_num_super_coin")));
 #endif
     rowA = 10.0f + (rowA - 112.0f);
-    winFontSet((Vec){col, rowA, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, msgSearch("msg_menu_mario_num_playtime"));
+    winFontSet((Vec){col, rowA, 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, black, MSG_PLAIN(msgSearch("msg_menu_mario_num_playtime")));
 #if VERSION <= VERSION_DEMO_JP
     // The demo prints the counters and the play time with plain digits.
     numX = 8.0f + (205.0f + x);
@@ -1544,10 +1567,10 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     animPoseGetAnimPosePtr(w->mario.poseId);
     anim = animPoseGetAnimDataPtr(w->mario.poseId);
 #if VERSION <= VERSION_DEMO_JP
-    animPoseSetLocalTime(w->mario.poseId, (f32)(gp->retraceCount % (s32)anim->loopInfo[2]));
+    animPoseSetLocalTime(w->mario.poseId, fmodf(PORT_RETRACE_F(), (f32)(s32)anim->loopInfo[2]));
 #else
     if (w->mario.hammerHold == 0) {
-        animPoseSetLocalTime(w->mario.poseId, (f32)(gp->retraceCount % (s32)anim->loopInfo[2]));
+        animPoseSetLocalTime(w->mario.poseId, fmodf(PORT_RETRACE_F(), (f32)(s32)anim->loopInfo[2]));
     }
 #endif
     animPoseMain(w->mario.poseId);
@@ -1560,7 +1583,7 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
     if (w->mario.wazaOpen) {
         winWazaGX(w, 0, x - 270.0f, 160.0f, 270.0f, 254.0f);
         winFontInit();
-        winFontSetEdge((Vec){(90.0f + x) - 270.0f, 155.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msgSearch("msg_menu_mario_sac_waza"));
+        winFontSetEdge((Vec){(90.0f + x) - 270.0f, 155.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("msg_menu_mario_sac_waza")));
 #if VERSION <= VERSION_DEMO_JP
         numX = rowB - 270.0f;
         winFontSetEdge((Vec){numX, 155.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, "\x82\x72\x82\x6F");
@@ -1571,7 +1594,7 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
 
             winFontSetLabel((Vec){x, (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, superActionTable[i]->name);
             sprintf(sbuf, "%d", superActionTable[i]->baseSpCost);
-            winFontSet((Vec){numX, (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, sbuf);
+            winFontSet((Vec){numX, (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, MSG_TEXT(sbuf));
             winFontSet((Vec){cx, (f32)(120 - i * 26), 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black, "\x82\x72\x82\x6F");
         }
 #else
@@ -1584,7 +1607,7 @@ void PORT_HOOKABLE(winMarioDisp)(s32 camId, void* param, s32 idx) {
 
             winFontSetLabel((Vec){y, (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, superActionTable[i]->name);
             sprintf(sbuf, "%s", winZenkakuStr(superActionTable[i]->baseSpCost));
-            winFontSet((Vec){x - (f32)(FontGetMessageWidth(sbuf) / 2), (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, sbuf);
+            winFontSet((Vec){x - (f32)(FontGetMessageWidth(sbuf) / 2), (f32)(130 - i * 26), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, MSG_TEXT(sbuf));
             winFontSet((Vec){cx, (f32)(120 - i * 26), 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black, "\x82\x72\x82\x6F");
         }
 #endif

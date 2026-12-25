@@ -4,6 +4,9 @@
 #include <dolphin/types.h>
 #include "evt/evt_word.h"
 #include "manager/evtmgr.h"
+#ifdef TARGET_PC
+int portEvtInUserFunc(void); /* 1 inside a C function a script called */
+#endif
 
 s32 evtmgrCmd(EventEntry* entry);
 EvtWord evtGetValue(EventEntry* entry, EvtWord index);

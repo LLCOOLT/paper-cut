@@ -2,6 +2,11 @@
 #include "evt/evt_cmd.h"
 #include "driver/dispdrv.h"
 #include "driver/icondrv.h"
+#ifdef TARGET_PC
+#include "driver/msgdrv.h"
+#else
+#define MSG_SPRINTF sprintf
+#endif
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
 #include "manager/fontmgr.h"
@@ -66,7 +71,7 @@ static void twoddisp_disp(CameraId camera, void* param) {
                 FontDrawScale(p->scale);
                 fogt = twod_text_fog_color;
                 GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, fogt);
-                sprintf(buf, (const char*)p->id);
+                MSG_SPRINTF(buf, (const char*)p->id);
                 col = (GXColor){0, 0, 0, 255};
                 FontDrawColor(col);
                 FontDrawString(p->baseX + p->x, p->baseY + p->y, buf);

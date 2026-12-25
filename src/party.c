@@ -1,6 +1,10 @@
 // Partner entries (PartyEntry): creating, removing and drawing partners, poses and paper animations, and the
 // appear positions.
+#ifdef TARGET_PC
+#include "port/mario_lead.h"
+#endif
 #include "port_hook.h"
+#include "port/keep_str.h"
 #include "party.h"
 #include "driver/animdrv.h"
 #include "mario/mario_pouch.h"
@@ -32,6 +36,7 @@
  * player 4's companion and Brothers mode's Luigi, one each */
 #include "port/brothers.h"
 #include "port/players.h"
+#include "port/rando_pool.h"
 #include "port/alone.h"
 #else
 #define PORT_PARTY_SLOTS 2
@@ -355,6 +360,9 @@ const char* partyChgPoseId(PartyEntry* party, s32 index) {
 
 /** Starts the named pose on the partner unless the pose is locked, already playing, or she is in 8-bit form. */
 void PORT_HOOKABLE(partyChgPose)(PartyEntry* party, const char* pose) {
+#ifdef TARGET_PC
+    pose = portKeepStr(pose); /* (a name kept by pointer: port/keep_str.h) */
+#endif
     if (!(party->flags2 & PARTY_DISP_FLAG_POSE_LOCK)) {
         if (party->animName == NULL || strcmp(party->animName, pose)) {
             if (!(party->flags2 & PARTY_DISP_FLAG_FAMICOM)) {
@@ -371,6 +379,9 @@ void PORT_HOOKABLE(partyChgPose)(PartyEntry* party, const char* pose) {
  * or it is already playing.
  */
 void PORT_HOOKABLE(partyChgPaper)(PartyEntry* party, const char* paper) {
+#ifdef TARGET_PC
+    paper = portKeepStr(paper); /* (a name kept by pointer: port/keep_str.h) */
+#endif
     if (!(party->flags2 & PARTY_DISP_FLAG_POSE_LOCK)) {
         if (party->paperAnimName == 0 || strcmp(party->paperAnimName, paper)) {
             party->paperAnimName = paper;
@@ -1412,6 +1423,7 @@ void PORT_HOOKABLE(partyMain)(void) {
     PartyEntry* party;
 
 #ifdef TARGET_PC
+    portMarioLeadParty(1); /* online: this game's hidden party keeps its lock (port/mario_lead.h) */
     portBrothersFieldFrame();
     portPartySlotsLitAsMario();
 #endif
@@ -1429,6 +1441,9 @@ void PORT_HOOKABLE(partyMain)(void) {
             }
         }
     }
+#ifdef TARGET_PC
+    portMarioLeadParty(0);
+#endif
 }
 
 void party_kemuri(PartyEntry* party);
@@ -1703,6 +1718,11 @@ BOOL PORT_HOOKABLE(partyDoWork)(void) {
     if (party->runMode != 0 && party->runMode != 1 && party->runMode != 2) {
         return FALSE;
     }
+#ifdef TARGET_PC
+    if (portRandoPoolHeldMove(party)) {
+        return FALSE; /* (the randomizer's found partner whose place's own hasn't joined: port/rando_pool.h) */
+    }
+#endif
     marioGetPtr()->baseSpeed = 0.0f;
     partyChgRunMode(party, 3);
 #ifdef TARGET_PC
@@ -4009,6 +4029,11 @@ static inline void partyPoseEntryF(PartyEntry* party) {
  * Unused in C.
  */
 void PORT_HOOKABLE(partySetFamicomMode)(PartyEntry* party, s32 mode) {
+#ifdef TARGET_PC
+    if (party == NULL) {
+        return; /* (nobody out: a partner who comes out later takes the form Mario has, partyEntryMain) */
+    }
+#endif
     if (mode == 1) {
         if (party->flags2 & PARTY_DISP_FLAG_FAMICOM) {
             return;

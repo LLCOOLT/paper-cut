@@ -1,4 +1,7 @@
 // Mario's walk and run motion.
+#ifdef TARGET_PC
+#include "port/mario_lead.h"
+#endif
 #include "port_hook.h"
 #include "dolphin/types.h"
 #ifdef TARGET_PC
@@ -145,10 +148,10 @@ f32 PORT_HOOKABLE(marioGetDashSpd)(void) {
 
     dashSpeed *= mario->playerGravity;
 #ifdef TARGET_PC
-    dashSpeed *= portPairTimerCounting() ? 1.0f : gPortRunSpeed; /* PC port: the run speed setting (not while a
+    dashSpeed *= portMarioLeads() ? portMarioLeadRun(1.0f) : portPairTimerCounting() ? 1.0f : gPortRunSpeed; /* PC port: the run speed setting (not while a
                                                                    timer switch pair counts: gameplus.h) */
     portRuleTrace("run_speed", gPortRunSpeed != 1.0f, "Mario runs at %d%%", (int)(gPortRunSpeed * 100.0f + 0.5f));
-    dashSpeed *= portWalkBoost(); /* Enhancements: the walk-speed boost, while held */
+    dashSpeed *= portMarioLeads() ? 1.0f : portWalkBoost(); /* Enhancements: the walk-speed boost, while held */
 #endif
     return dashSpeed;
 }
@@ -162,7 +165,7 @@ f32 PORT_HOOKABLE(marioGetDashSpd)(void) {
 static f32 sSprintBoostSeen = 1.0f;
 
 static void portSprintRescale(MarioWork* mario, BOOL starting) {
-    const f32 boost = portWalkBoost();
+    const f32 boost = portMarioLeads() ? 1.0f : portWalkBoost();
     if (!starting && boost != sSprintBoostSeen && sSprintBoostSeen > 0.0f && mario->forceMoveTimer == 0 &&
         !(mario->flags & MARIO_FLAG_FORCED_MOVEMENT) && !marioKeyOffChk()) {
         mario->baseSpeed *= boost / sSprintBoostSeen;

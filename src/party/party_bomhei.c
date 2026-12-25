@@ -558,6 +558,13 @@ static void bomhei_use_main(PartyEntry* party) {
         memset(party->useStruct, 0, sizeof(BomheiWork));
         party->useMotionId = 0;
     }
+#ifdef TARGET_PC
+    if (party->useStruct == NULL) {
+        party->useStruct = __memAlloc(HEAP_DEFAULT, sizeof(BomheiWork));
+        memset(party->useStruct, 0, sizeof(BomheiWork));
+        party->useMotionId = 0;
+    }
+#endif
 
     switch (party->useMotionId) {
         case 0:

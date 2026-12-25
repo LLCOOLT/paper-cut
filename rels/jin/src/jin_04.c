@@ -27,6 +27,9 @@
 #include "evt/evt_snd.h"
 #include "party.h"
 #include "evt/evt_story.h"
+#ifdef TARGET_PC
+#include "port/open_world.h"
+#endif
 #include "evt/evt_pouch.h"
 #include "driver/casedrv.h"
 #include <dolphin/pad.h>
@@ -98,6 +101,24 @@ static BeroEntry bero_entry_data[] = {
  * Afterwards the Mario-swap scene (irekawatta_mario) runs and the story becomes "Doopliss battle".
  */
 EVT_BEGIN(ranperu_toujou)
+#ifdef TARGET_PC
+    // Paper Cut's open world: what Mario needs once Doopliss has his name isn't in hand (port/include/port/open_world.h)
+    CALL(portEvtOpenNamelessReady, LW(0))
+    IF_INT_EQUAL(LW(0), 0)
+        CALL(evt_mario_key_onoff, 0)
+        CALL(evt_mario_normalize)
+        CALL(evt_msg_toge, 1, 0, 0, 0)
+        CALL(evt_msg_print, 0, STRING("pc_open_doopliss"), 0, 0)
+        CALL(evt_msg_print, 0, STRING("pc_open_doopliss_ask"), 0, 0)
+        CALL(evt_msg_select, 0, STRING("pc_open_doopliss_select"))
+        CALL(evt_msg_continue)
+        IF_INT_EQUAL(LW(0), 0)
+            CALL(evt_bero_mapchange, STRING("jin_00"), STRING("n_bero_2"))
+            RETURN
+        END_IF
+        CALL(evt_mario_key_onoff, 1)
+    END_IF
+#endif
     // Mario and his partner turn to face Doopliss, who is on the stairs above.
     CALL(evt_mario_normalize)
     WAIT_MS(500)

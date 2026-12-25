@@ -14,6 +14,7 @@
 #include "mario/mariost.h"
 #include "memory.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include <string.h>
 #ifdef PORT_MODS
 #include "port/hooks/src_statuswindow.h"
@@ -21,6 +22,7 @@
 #ifdef TARGET_PC
 #include "port/brothers.h"
 #include "port/platform.h"
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 #include "port/hud.h"
 #include "port/qol.h"
 #include "port/split_screen.h"
@@ -35,6 +37,7 @@ int portOnlineNoticeUp(void); /* port/online_status.h */
 int portOnlineEndUp(void);    /* port/online_end.h */
 #ifdef TTYD_BACKEND_AURORA
 int portSettingsIsOpen(void); /* port/settings/settings_ui.cpp: the settings page (F1) is up */
+#include "port/hud_keys.h"
 #endif
 BOOL winCheck(void); /* win/win_main.h */
 #endif
@@ -164,6 +167,100 @@ static BOOL portPartyRowNew(const SVal* v) {
     return TRUE;
 }
 
+/* Remake HUD: a change of the coin count alone brings down the coin counter, not the bar (its layout's own clips:
+ * port/remake_icons.h portRemakeHudCoinAt): in, held for the two seconds the bar would be, out. A coin with the pouch
+ * full does too, with a wobble. Any other change opens the bar as ever, the counter staying where it is as the rest
+ * comes down to it. */
+enum { COIN_AWAY, COIN_IN, COIN_HOLD, COIN_OUT };
+static s32 sCoinAt, sCoinFrame, sCoinHold;
+static s32 sCoinWobble = -1; /* the full pouch's clip's frame, -1 none */
+static BOOL sCoinFull; /* a coin past the most the pouch holds, since the last look */
+
+void portStatusWinCoinFull(void) {
+    sCoinFull = TRUE;
+}
+
+static void statusGetValue(SVal* values);
+static BOOL sDrawingOther;
+
+/* (before valueCheck: the coins differ from the bar's and nothing else does) */
+static BOOL portCoinsChangedAlone(void) {
+    SVal v;
+    statusGetValue(&v);
+    return v.coins != wp->cur.coins && v.hp == wp->cur.hp && v.maxHp == wp->cur.maxHp && v.fp == wp->cur.fp &&
+           v.maxFp == wp->cur.maxFp && v.ap == wp->cur.ap && v.maxAp == wp->cur.maxAp &&
+           v.starPoints == wp->cur.starPoints && !sPartyRowCounting &&
+           (v.party == 0 || (v.party == wp->cur.party && v.partyHp == wp->cur.partyHp &&
+                             v.partyMaxHp == wp->cur.partyMaxHp));
+}
+
+/* the counter can come alone: the remake's bar, one screen, this screen's own (not a co-op guest's turned bar, the
+   game's layout), its clips in the player's files */
+static BOOL portCoinCanComeAlone(void) {
+    f32 tx, ty, edge;
+    return portRemakeHudOn() && !portHudSplitPlace(&tx, &ty, &edge) && !portStateSyncCoopGuest() &&
+           portRemakeHudCoinFrames(PORT_REMAKE_COIN_IN) > 0 && portRemakeHudCoinFrames(PORT_REMAKE_COIN_OUT) > 0;
+}
+
+static void portCoinShow(BOOL full) {
+    if (sCoinAt == COIN_AWAY || sCoinAt == COIN_OUT) {
+        /* (on its way out: in again from the height it has) */
+        s32 frame = 0;
+        if (sCoinAt == COIN_OUT) {
+            const f32 at = portRemakeHudCoinAt(PORT_REMAKE_COIN_OUT, (f32)sCoinFrame);
+            while (frame < portRemakeHudCoinFrames(PORT_REMAKE_COIN_IN) &&
+                   portRemakeHudCoinAt(PORT_REMAKE_COIN_IN, (f32)frame) > at) {
+                frame++;
+            }
+        } else {
+            printf("[hud] the coin counter alone%s\n", full ? " (the pouch full)" : "");
+            fflush(stdout);
+        }
+        sCoinAt = COIN_IN;
+        sCoinFrame = frame;
+    }
+    sCoinHold = gp->framerate * 2;
+    if (full) {
+        sCoinWobble = 0;
+    }
+}
+
+/* (once a frame, after the bar's own slide) */
+static void portCoinStep(void) {
+    if (sCoinAt == COIN_AWAY) {
+        return;
+    }
+    if (wp->t >= 1.0f || !portCoinCanComeAlone()) {
+        sCoinAt = COIN_AWAY; /* (the whole bar is down: the counter is its own again) */
+        sCoinWobble = -1;
+        return;
+    }
+    if (sCoinWobble >= 0 && sCoinAt == COIN_HOLD && ++sCoinWobble > portRemakeHudCoinFrames(PORT_REMAKE_COIN_FULL)) {
+        sCoinWobble = -1;
+    }
+    switch (sCoinAt) {
+        case COIN_IN:
+            if (++sCoinFrame >= portRemakeHudCoinFrames(PORT_REMAKE_COIN_IN)) {
+                sCoinAt = COIN_HOLD;
+            }
+            break;
+        case COIN_HOLD:
+            if (sCoinHold > 0) {
+                sCoinHold--;
+            } else if (!statusWinCheck()) {
+                sCoinAt = COIN_OUT;
+                sCoinFrame = 0;
+            }
+            break;
+        default:
+            if (++sCoinFrame >= portRemakeHudCoinFrames(PORT_REMAKE_COIN_OUT)) {
+                sCoinAt = COIN_AWAY;
+                sCoinWobble = -1;
+            }
+            break;
+    }
+}
+
 /* PC port: while the screen is split (port/hud.h portHudSplitPlace) the bar is scaled into player 1's half about its
    top, and the hints, low on the screen in the game's layout, would float in the middle of that view: left out */
 static BOOL portHudSplitHintsAway(void) {
@@ -200,6 +297,7 @@ static BOOL portMenuHintsNotOurs(void) {
  * screen's top; statusWinMain hands the last frame's on. */
 static f32 sRowsAcc, sRowsShown;
 static u32 sRowsAt;
+static unsigned sRowsAtN; /* portDrawnCount() then (port/toggles.h) */
 /* the same with the bar where it stands open (its slide in and out left out): the room the modes' boxes keep
    free under it, so they never move with the slide (port/overlay_place.h); kept from the last bar drawn */
 static f32 sRowsOpenAcc, sRowsOpenShown;
@@ -217,6 +315,7 @@ static void portRowsPublish(void) {
     sCardsShown = sCardsAcc;
     sCardsAcc = 0.0f;
     sRowsAt = gp != NULL ? (u32)gp->retraceCount : 0u;
+    sRowsAtN = portDrawnCount();
 }
 
 void portHudCardsDrawn(float below) {
@@ -228,10 +327,11 @@ void portHudCardsDrawn(float below) {
 /* the D-pad's menu hints (Party, Gear, Badges, Journal, low on the left) as last drawn: their right end and top in
    2D units (port/hud.h portHudMenuHints; a mode's hint box low in the middle steps right of them) */
 static u32 sHintsAt;
+static unsigned sHintsAtN; /* portDrawnCount() then (port/toggles.h) */
 static f32 sHintsRight, sHintsTop;
 
 int portHudMenuHints(float* right, float* top) {
-    if (gp == NULL || sHintsAt == 0 || (u32)gp->retraceCount - sHintsAt > 3u) {
+    if (gp == NULL || sHintsAt == 0 || portDrawnLapsed((unsigned)gp->retraceCount, sHintsAt, sHintsAtN, 3u)) {
         return 0;
     }
     *right = sHintsRight;
@@ -246,7 +346,7 @@ int portHudShowing(void) {
     if (wp == NULL || (wp->flags & STATUSWIN_FLAG_DISP_OFF)) {
         return 0;
     }
-    return wp->y < wp->closeY - 0.5f || wp->y > wp->closeY + 0.5f;
+    return sCoinAt != COIN_AWAY || wp->y < wp->closeY - 0.5f || wp->y > wp->closeY + 0.5f;
 }
 
 /* the change blink's hidden half drawn this frame (Mario's face and HP, the partner's, FP or coins left out after
@@ -275,7 +375,7 @@ void portStatusWinSnap(void) {
 /* the BINGO cards' small row's bottom as last drawn, in units below the screen's top; 0 with no card up
    (port/src/aurora/mode_hud_aurora.c: a mode's box at the top right stands under the row, not on it) */
 float portHudCardsBottom(void) {
-    if (gp == NULL || (u32)gp->retraceCount - sRowsAt > 3u) {
+    if (gp == NULL || portDrawnLapsed((unsigned)gp->retraceCount, sRowsAt, sRowsAtN, 3u)) {
         return 0.0f;
     }
     return sCardsShown > sCardsAcc ? sCardsShown : sCardsAcc;
@@ -284,7 +384,7 @@ float portHudCardsBottom(void) {
 /* the bar's rows alone (no cards), in units below the screen's top at the HUD's size; 0 with no bar */
 float portHudStatusBarBottom(void) {
     f32 below;
-    if (gp == NULL || (u32)gp->retraceCount - sRowsAt > 3u) {
+    if (gp == NULL || portDrawnLapsed((unsigned)gp->retraceCount, sRowsAt, sRowsAtN, 3u)) {
         return 0.0f;
     }
     below = sRowsShown > sRowsAcc ? sRowsShown : sRowsAcc;
@@ -352,8 +452,19 @@ static BOOL portRemakeStatusDisp(f32 y, s32 blinkOn) {
     }
     h.stars = stars;
     h.hide = blinkOn ? 0 : wp->blink;
+    if (sCoinAt != COIN_AWAY && !sDrawingOther && !sDrawingTurned) {
+        h.coinAlone = 1;
+        h.coinDy = sCoinAt == COIN_HOLD ? 0.0f
+                                        : portRemakeHudCoinAt(sCoinAt == COIN_IN ? PORT_REMAKE_COIN_IN
+                                                                                 : PORT_REMAKE_COIN_OUT,
+                                                              (f32)sCoinFrame);
+        h.coinTurn = sCoinWobble > 0 ? portRemakeHudCoinAt(PORT_REMAKE_COIN_FULL, (f32)sCoinWobble) : 0.0f;
+    }
     if (!portRemakeHudDisp(&h, y - wp->openY)) {
         return FALSE;
+    }
+    if (h.coinAlone && !(wp->flags & STATUSWIN_FLAG_DISP_OFF)) {
+        portRowsNote(wp->openY, h.coinLow);
     }
     if (y > 0.0f && !(wp->flags & STATUSWIN_FLAG_DISP_OFF)) {
         portRowsNote(y, h.low); /* (its lowest drawn edge: the plates, band and orbs) */
@@ -389,7 +500,7 @@ float portHudStatusRowsBottomOpen(void) {
 
 float portHudStatusRowsBottom(void) {
     f32 below, cards;
-    if (gp == NULL || (u32)gp->retraceCount - sRowsAt > 3u) {
+    if (gp == NULL || portDrawnLapsed((unsigned)gp->retraceCount, sRowsAt, sRowsAtN, 3u)) {
         return 0.0f; /* (no field or battle frame just now: no bar) */
     }
     below = sRowsShown > sRowsAcc ? sRowsShown : sRowsAcc;
@@ -504,7 +615,14 @@ void PORT_HOOKABLE(statusWinMain)(void) {
                 valueCheck();
                 wp->idle = 0;
                 wp->forceTimer = 0;
+#ifdef TARGET_PC
+                sCoinHold = 0;
+                sCoinFull = FALSE;
+#endif
             } else {
+#ifdef TARGET_PC
+                const BOOL coinsAlone = portCoinsChangedAlone() && !statusWinCheck() && portCoinCanComeAlone();
+#endif
                 if (VECDistance(&wp->prevPos, &mario->position) < 1.0f) {
                     wp->idle++;
                     if (wp->idle > gp->framerate * 10) {
@@ -536,6 +654,18 @@ void PORT_HOOKABLE(statusWinMain)(void) {
                         psndSFXOn((const char*)0x2B);
                     }
                 }
+#ifdef TARGET_PC
+                if (sCoinFull) {
+                    sCoinFull = FALSE;
+                    if (!statusWinCheck() && portCoinCanComeAlone()) {
+                        portCoinShow(TRUE);
+                    }
+                }
+                if (coinsAlone) {
+                    valueCheck();
+                    portCoinShow(FALSE);
+                } else
+#endif
                 if (valueCheck()) {
                     wp->forceTimer = gp->framerate * 2;
                     if (!statusWinCheck()) {
@@ -591,6 +721,9 @@ void PORT_HOOKABLE(statusWinMain)(void) {
     inv = 1.0f - t;
     wp->x = wp->openX * t + wp->closeX * inv;
     wp->y = wp->openY * t + wp->closeY * inv;
+#ifdef TARGET_PC
+    portCoinStep();
+#endif
     valueUpdate();
     if (!(wp->flags & STATUSWIN_FLAG_DISP_OFF)) {
         dispEntry(CAMERA_2D, 500.0f, 0, statusWinDisp, NULL);
@@ -909,6 +1042,7 @@ menuHints:;
         MTXConcat(m2, s2, m2);
 #ifdef TARGET_PC
         sHintsAt = (u32)gp->retraceCount;
+        sHintsAtN = portDrawnCount();
         sHintsRight = HUD_ABS(-130.0f) + 64.0f; /* (the Badges label's right end, the furthest) */
         sHintsTop = 50.0f + y2 + 16.0f;          /* (the Gear label's top) */
 #endif
@@ -958,6 +1092,16 @@ menuHints:;
         MTXScale(s2, 0.75f, 0.75f, 0.75f);
         MTXConcat(m2, s2, m2);
         iconDispGxCol(m2, 0x10, 0x216, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+#endif
+#ifdef TTYD_BACKEND_AURORA
+        {
+            /* the remake's two more, right of the cross and above the Badges label (port/hud_keys.h) */
+            f32 right, top;
+            if (portHudKeysDraw(HUD_ABS(-150.0f), wp->openY - wp->y, &right, &top)) {
+                sHintsRight = right > sHintsRight ? right : sHintsRight;
+                sHintsTop = top > sHintsTop ? top : sHintsTop;
+            }
+        }
 #endif
     }
 #endif
@@ -1136,7 +1280,11 @@ static void valueUpdate(void) {
     if (count & 1) {
         return;
     }
+#ifdef TARGET_PC
+    if (!statusWinCheck() && sCoinAt == COIN_AWAY) {
+#else
     if (!statusWinCheck()) {
+#endif
         return;
     }
     d = calcStep(v.coins, wp->cur.coins);
@@ -1151,6 +1299,9 @@ static void valueUpdate(void) {
     wp->cur.maxHp += calcStep(v.maxHp, wp->cur.maxHp);
     wp->cur.fp += calcStep(v.fp, wp->cur.fp);
     wp->cur.maxFp += calcStep(v.maxFp, wp->cur.maxFp);
+#ifdef TARGET_PC
+    portMenuSfxPower(wp->cur.ap, wp->cur.ap + calcStep(v.ap, wp->cur.ap));
+#endif
     wp->cur.ap += calcStep(v.ap, wp->cur.ap);
     wp->cur.maxAp += calcStep(v.maxAp, wp->cur.maxAp);
     wp->cur.starPoints += calcStep(v.starPoints, wp->cur.starPoints);

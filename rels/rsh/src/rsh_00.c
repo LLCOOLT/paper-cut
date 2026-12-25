@@ -20,6 +20,9 @@
 #include "evt/evt_npc.h"
 #include "data_tables.h"
 #include "driver/extdrv.h"
+#ifdef TARGET_PC
+#include "port/remake_swarm.h" /* the swarm as the remake's figures */
+#endif
 #include "map/moamoa.h"
 #include "evt/evt_cam.h"
 #include "evt/evt_case.h"
@@ -291,6 +294,9 @@ static void moamoa_init(void) {
     wp->moa = _mapAlloc(wp->count * sizeof(MoamoaScene));
     memset(wp->moa, 0, wp->count * sizeof(MoamoaScene));
     moamoa_pose_init();
+#ifdef TARGET_PC
+    portRemakeSwarmLoad();
+#endif
     pose = extGetPosePtr();
     moa = wp->moa;
     for (i = 0; i < wp->count; i++, pose++, moa++) {
@@ -377,12 +383,18 @@ static void moamoa_init(void) {
  * textures and TEV setup and draws all sprites.
  */
 static void ext_disp(CameraId camera, void* param) {
+#ifdef TARGET_PC
+    if (!portRemakeSwarmDraw(0)) {
+#endif
     extLoadRenderMode();
     extLoadVertex();
     extLoadTexture();
     extLoadTev();
     extDraw();
     extLoadTextureExit();
+#ifdef TARGET_PC
+    }
+#endif
 }
 
 /**
@@ -1173,6 +1185,12 @@ EVT_BEGIN(rsh_00_init_evt_nidome)
                 CALL(evt_snd_envon, PSND_FADE_RESTART | PSND_FADE_IN, STRING("ENV_STG6_RSH1_4"))
             END_IF
             IF_STR_EQUAL(LW(0), STRING("rsh_00_b"))
+#ifdef TARGET_PC
+                IF_INT_EQUAL(GSWF(GSWF_TRAIN_AT_RIVERSIDE), 0)
+                    CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STG6_RSH3"))
+                    CALL(evt_snd_envon, PSND_FADE_RESTART | PSND_FADE_IN, STRING("ENV_STG6_RSH1_4"))
+                END_IF
+#endif
             END_IF
             IF_STR_EQUAL(LW(0), STRING("rsh_00_c"))
                 CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STG6_RSH2"))

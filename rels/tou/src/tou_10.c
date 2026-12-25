@@ -5,6 +5,7 @@
 #include "manager/evtmgr_cmd.h"
 #ifdef TARGET_PC
 #include "port/bedecode.h"
+#include "port/open_world.h"
 #endif
 
 #include "mario/mario.h"
@@ -1843,6 +1844,14 @@ EVT_END()
 
 /** Run when the yellow block is hit: sets the story stage to STORY_STG3_20_03_THE_YELLOW_BLOCK. */
 static EVT_BEGIN(evt_block)
+#ifdef TARGET_PC
+    // Paper Cut's open world: with a Super Hammer from elsewhere it can break before the ranks' scenes, and the
+    // terminals then book no match (port/include/port/open_world.h)
+    CALL(portEvtOpenYellowBlockEarly, LW(0))
+    IF_INT_EQUAL(LW(0), 1)
+        RETURN
+    END_IF
+#endif
     SET_VALUE(GSW(GSW_STORY_PROGRESS), STORY_STG3_20_03_THE_YELLOW_BLOCK)
     RETURN
 EVT_END()

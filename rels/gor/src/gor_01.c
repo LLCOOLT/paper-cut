@@ -17,9 +17,11 @@
 #include "port/remake_subparams.h"
 #include "port/remake_evf.h"
 #include "port/ap_native.h" /* (an Archipelago seed's recipes: portApCookedItem, portApCookEverHad) */
+#include "port/port_text.h"
 #include "port/recipe_cook.h" /* Cook from the recipe book (pc_book_*) */
 #include "port/discover.h"
 #include "win/win_main.h" /* (the Recipe Log's flags: WIN_RECIPE_MIN, WIN_RECIPE_COOKED_SW) */
+#include "port/shop_books.h" /* (a seed's shelves beside a Super Luigi book) */
 #include "port/badge_try.h" /* Try a badge before you buy: the shelves' Try it first */
 #endif
 #include "eff/eff_mahojin.h"
@@ -4666,6 +4668,9 @@ EVT_BEGIN(gor_01_shop_setup)
                 CASE_EQUAL(4)
                 SET_VALUE(LW(10), PTR(goods_luigi5))
             END_SWITCH
+#ifdef TARGET_PC
+            CALL(port_shop_book_shelves, PTR(goods_list), LW(10)) /* (a seed's shelves stay beside the book) */
+#endif
         END_IF
         CALL(evt_shop_setup, PTR(obj_list), LW(10), PTR(&shopper_data), PTR(trade_list))
     END_IF
@@ -5805,6 +5810,10 @@ static EVT_BEGIN(sekai_yami_evt)
     SET_VALUE(LW(0), STRING("ボッタクール"))
     SPAWN_EVENT(sekai_yami_npc)
     CALL(evt_snd_sfxon, STRING("SFX_STG8_WORLD_DARK1"), 0)
+#ifdef TARGET_PC
+    // Paper Cut: the remake look's light starts to change with the darkness (no wait)
+    CALL(portEvtRemakeFinale, 1)
+#endif
     CALL(evt_sub_intpl_msec_init, 11, 700, -850, 5000)
     LOOP(0)
         CALL(evt_sub_intpl_msec_get_value)
@@ -8182,7 +8191,7 @@ static USER_FUNC(pc_book_list) {
         snprintf(sLine, sizeof(sLine), "<p>%s",
                  portRecipeCookSay(0, "Which dish from your recipe book?",
                                    NULL, NULL, NULL, "<o>"));
-        evtSetValue(event, event->args[1], (EvtWord)sLine);
+        evtSetValue(event, event->args[1], (EvtWord)portTextOwn(sLine));
     }
     return EVT_RETURN_DONE;
 }

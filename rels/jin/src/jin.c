@@ -11,6 +11,10 @@
 #include "jin.h"
 #include "rel_module.h"
 #ifdef TARGET_PC
+#include "evt/evt_item.h"
+#include "port/open_world.h"
+extern EvtWord senteresa_evt[]; /* jin_00.c */
+extern const unsigned portSenteresaWords;
 void jin_directors_cut(void);
 #endif
 
@@ -52,6 +56,7 @@ void _prolog(void) {
     relSetEvtAddr("jin_11", jin_11_init_evt);
     relSetBtlAddr("jin", btlsetup_jin_tbl, btl_jin_setup_no_tbl);
 #ifdef TARGET_PC
+    portBooSceneSet(senteresa_evt, portSenteresaWords, evt_item_entry);
     jin_directors_cut(); /* Director's Cut's cut battles (its battle database) */
     jin_dark_atmic_teresa_kind(); /* the Atomic Dark Boo's unit, from the Atomic Boo's (port/dark_boo.h) */
 #endif
@@ -63,6 +68,9 @@ void _prolog(void) {
 void _epilog(void) {
     voidfunctionptr* dtor;
 
+#ifdef TARGET_PC
+    portBooSceneSet(NULL, 0, NULL);
+#endif
     for (dtor = _dtors; *dtor != NULL; dtor++) {
         (*dtor)();
     }

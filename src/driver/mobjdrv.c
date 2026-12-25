@@ -328,6 +328,12 @@ int mobjCheckKururingFloorItem(MapObjectEntry* entry);
 static inline int mobjCheckKururingFloorItem(MapObjectEntry* entry);
 #endif
 
+#ifdef TARGET_PC
+#define MOBJ_TABLE(wp) ((wp)->count + 1) /* one more, blank: what mobjNameToPtr gives for a name that isn't there */
+#else
+#define MOBJ_TABLE(wp) (wp)->count
+#endif
+
 /**
  * Switches to a separate 128-entry map object table (in map memory) for Bowser's side-scrolling stages
  * and marks them running; nothing in the main program calls it, so it comes from the map code.
@@ -339,8 +345,8 @@ void PORT_HOOKABLE(mobjKoopaOn)(void) {
 
         koopaRunFlag = TRUE;
         wp->count = 128;
-        wp->entries = _mapAlloc(sizeof(MapObjectEntry) * wp->count);
-        memset(wp->entries, 0, sizeof(MapObjectEntry) * wp->count);
+        wp->entries = _mapAlloc(sizeof(MapObjectEntry) * MOBJ_TABLE(wp));
+        memset(wp->entries, 0, sizeof(MapObjectEntry) * MOBJ_TABLE(wp));
     }
 }
 
@@ -476,13 +482,13 @@ void PORT_HOOKABLE(mobjInit)(void) {
     cubeDNToNative();
 #endif
     wp->count = 16;
-    wp->entries = __memAlloc(HEAP_DEFAULT, sizeof(MapObjectEntry) * wp->count);
-    memset(wp->entries, 0, sizeof(MapObjectEntry) * wp->count);
+    wp->entries = __memAlloc(HEAP_DEFAULT, sizeof(MapObjectEntry) * MOBJ_TABLE(wp));
+    memset(wp->entries, 0, sizeof(MapObjectEntry) * MOBJ_TABLE(wp));
 
     wp = &work[1];
     wp->count = 8;
-    wp->entries = __memAlloc(HEAP_DEFAULT, sizeof(MapObjectEntry) * wp->count);
-    memset(wp->entries, 0, sizeof(MapObjectEntry) * wp->count);
+    wp->entries = __memAlloc(HEAP_DEFAULT, sizeof(MapObjectEntry) * MOBJ_TABLE(wp));
+    memset(wp->entries, 0, sizeof(MapObjectEntry) * MOBJ_TABLE(wp));
 
     koopaRunFlag = FALSE;
 }
@@ -490,7 +496,7 @@ void PORT_HOOKABLE(mobjInit)(void) {
 /** Clears the field or battle map object table and leaves Bowser's stage mode; run when a map or battle starts. */
 void PORT_HOOKABLE(mobjReset)(BOOL inBattle) {
     MapObjectWork* wp = mobjGetWorkFlag(inBattle);
-    memset(wp->entries, 0, sizeof(MapObjectEntry) * wp->count);
+    memset(wp->entries, 0, sizeof(MapObjectEntry) * MOBJ_TABLE(wp));
 #ifdef TARGET_PC
     /* PC port: mobjMain's last-frame hits (MobjWorkHit, kept in pad_08) point into the map being unloaded. On the
        next map's first frames mobjMain strcmp's their names: hitGetName returns NULL for a hit outside the loaded

@@ -11,6 +11,11 @@
 #include "eff/n64/eff_magic1_n64.h"
 #include "libc_decls.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
+#endif
 
 /** Colour pulse of the magic bolt's three rings: a phase and an RGB colour for each ring. */
 static u8 anime_data[12] = {0x00, 0xFF, 0xD0, 0x1A, 0x78, 0x4D, 0xD0, 0xFE, 0xF0, 0xFE, 0x4C, 0x6E};
@@ -207,12 +212,12 @@ static void main_dl(EffectEntry* effect, Mtx base) {
             PSMTXConcat(m68, m38, m38);
             PSMTXConcat(base, m38, m38);
             GXLoadPosMtxImm(m38, GX_PNMTX0);
-            GXSetTevColor(GX_TEVREG0, (GXColor){(u8)(s32)effMagic1Blend(a[1], 0, (f32)(s32)(180 + (gp->retraceCount << 5) + a[0])),
-                                                (u8)(s32)effMagic1Blend(a[2], 0, (f32)(s32)(180 + (gp->retraceCount << 5) + a[0])),
-                                                (u8)(s32)effMagic1Blend(a[3], 0, (f32)(s32)(180 + (gp->retraceCount << 5) + a[0])), alpha});
-            GXSetTevColor(GX_TEVREG1, (GXColor){(u8)(s32)effMagic1Blend(a[1], 255, (f32)(s32)((gp->retraceCount << 5) + a[0])),
-                                                (u8)(s32)effMagic1Blend(a[2], 255, (f32)(s32)((gp->retraceCount << 5) + a[0])),
-                                                (u8)(s32)effMagic1Blend(a[3], 255, (f32)(s32)((gp->retraceCount << 5) + a[0])), 255});
+            GXSetTevColor(GX_TEVREG0, (GXColor){(u8)(s32)effMagic1Blend(a[1], 0, (180.0f + PORT_RETRACE_F() * 32.0f + (f32)a[0])),
+                                                (u8)(s32)effMagic1Blend(a[2], 0, (180.0f + PORT_RETRACE_F() * 32.0f + (f32)a[0])),
+                                                (u8)(s32)effMagic1Blend(a[3], 0, (180.0f + PORT_RETRACE_F() * 32.0f + (f32)a[0])), alpha});
+            GXSetTevColor(GX_TEVREG1, (GXColor){(u8)(s32)effMagic1Blend(a[1], 255, (PORT_RETRACE_F() * 32.0f + (f32)a[0])),
+                                                (u8)(s32)effMagic1Blend(a[2], 255, (PORT_RETRACE_F() * 32.0f + (f32)a[0])),
+                                                (u8)(s32)effMagic1Blend(a[3], 255, (PORT_RETRACE_F() * 32.0f + (f32)a[0])), 255});
             if (type == 0)
                 sz = 15;
             else

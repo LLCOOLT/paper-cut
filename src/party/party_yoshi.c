@@ -238,6 +238,11 @@ void PORT_HOOKABLE(marioRideYoshi)(void) {
 BOOL PORT_HOOKABLE(marioGetoffYoshi)(void) {
     PartyEntry* party = partyGetPtr(marioGetPartyId());
 
+#ifdef TARGET_PC
+    if (party == NULL) {
+        return 0; /* (nobody out to get off) */
+    }
+#endif
     if (!(party->flags & PARTY_FLAG_IS_BEING_USED)) {
         return 0;
     }

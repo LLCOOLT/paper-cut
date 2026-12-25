@@ -3,6 +3,7 @@
 #ifdef TARGET_PC
 #include "port/field_remake.h"
 void portRulesJumpLog(const char* what); /* port/include/port/rules.h */
+int portHoldSpringStay(int newMot);       /* port/src/common/hold_spring_pc.c */
 #endif
 #include "dolphin/types.h"
 #include "mario/mario.h"
@@ -253,6 +254,11 @@ void PORT_HOOKABLE(mot_stay)(void) {
             return;
         }
     }
+#ifdef TARGET_PC
+    if (portHoldSpringStay(newMot)) {
+        return;
+    }
+#endif
     marioChkJump();
     marioChkTransform();
 #if VERSION >= VERSION_US

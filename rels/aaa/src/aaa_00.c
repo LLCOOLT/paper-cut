@@ -4,6 +4,7 @@
 #include "evt/evt_cmd.h"
 #include "driver/animdrv.h"
 #ifdef TARGET_PC
+#include "port/remake_evf.h"
 #include "port/remake_movie.h"
 #endif
 
@@ -29,6 +30,7 @@
 #include "evt/evt_eff.h"
 #include "evt/evt_fade.h"
 #ifdef TARGET_PC
+#include "port/daynight.h"
 #include "port/gameplus.h"
 #include "port/special_places.h"
 #include "driver/casedrv.h"
@@ -758,8 +760,16 @@ static EVT_BEGIN(epilogue_evt2)
     CALL(evt_snd_sfxon_3d, STRING("SFX_VOICE_MARIO_SURPRISED2"), LW(0), LW(1), LW(2), 0)
     CALL(evt_mario_set_pose, STRING("M_N_5B"))
     WAIT_MS(550)
+#ifdef TARGET_PC
+    SET_VALUE(GF(1), 0) // (1: the photograph below, for which Luigi stands still)
+#endif
     BEGIN_INLINE_EVENT
         LOOP(0)
+#ifdef TARGET_PC
+            IF_INT_EQUAL(GF(1), 1)
+                BREAK_LOOP
+            END_IF
+#endif
             CALL(evt_npc_reverse_ry, STRING("ルイージ"))
             WAIT_FRAMES(1)
             CALL(evt_npc_wait_pera, STRING("ルイージ"))
@@ -804,13 +814,48 @@ static EVT_BEGIN(epilogue_evt2)
     // picture and the book closing on it (port/remake_movie.h). The spotlight's black (the fade layer, over the
     // movie's) is lifted while the movie covers the room with its own; its last picture is held while the
     // screen fades to black over it, as the remake's does.
+    // Before it, with the room and its people the remake's too: the four of them in an old photograph (the places, the
+    // shot and the time it stays are our own). They change places while the screen is black.
+    CALL(portEvtRemakePhoto, LW(11), STRING("ルイージ"), STRING("ピーチ姫"), STRING("キノじい"), LW(12), LW(13), LW(14), LW(15))
+    IF_INT_EQUAL(LW(11), 1)
+        SET_VALUE(GF(1), 1)
+        CALL(portEvtRemakePhotoShutter)
+        WAIT_MS(400)
+        CALL(evt_mario_set_pos, -112, 30, -180)
+        CALL(evt_mario_set_dir, 270, 0, 0)
+        CALL(evt_mario_set_pose, LW(12))
+        CALL(evt_npc_set_position, STRING("ルイージ"), -136, 30, -204)
+        CALL(evt_npc_set_ry, STRING("ルイージ"), 90)
+        CALL(evt_npc_set_anim, STRING("ルイージ"), LW(13))
+        CALL(evt_npc_set_position, STRING("ピーチ姫"), -88, 30, -156)
+        CALL(evt_npc_set_ry, STRING("ピーチ姫"), 270)
+        CALL(evt_npc_set_anim, STRING("ピーチ姫"), LW(14))
+        CALL(evt_npc_set_position, STRING("キノじい"), -62, 30, -130)
+        CALL(evt_npc_set_ry, STRING("キノじい"), 270)
+        CALL(evt_npc_set_anim, STRING("キノじい"), LW(15))
+        CALL(evt_cam3d_evt_set, -232, 92, -36, -100, 62, -168, 0, 11)
+        CALL(portEvtRemakeSepia, 1)
+        WAIT_FRAMES(2)
+        CALL(evt_fade_set_spot_pos, -100, 60, -168)
+        CALL(evt_fade_entry, FADE_IN_SPOT, 250, 0, 0, 0)
+        CALL(evt_cam3d_evt_set, -246, 95, -22, -100, 62, -168, 5000, 0)
+        WAIT_MS(5000)
+    END_IF
     CALL(evt_port_movie_start, STRING("ending"), PORT_MOVIE_HOLD, LW(10))
+    IF_INT_EQUAL(LW(10), 0)
+        IF_INT_EQUAL(LW(11), 1)
+            CALL(evt_fade_entry, FADE_OUT_BLACK, 300, 0, 0, 0)
+            CALL(evt_fade_end_wait)
+            CALL(portEvtRemakeSepia, 0)
+        END_IF
+    END_IF
     IF_INT_EQUAL(LW(10), 1)
         CALL(evt_fade_entry, FADE_IN_BLACK, 1, 0, 0, 0)
         CALL(evt_port_movie_wait)
         CALL(evt_fade_entry, FADE_OUT_BLACK, 500, 0, 0, 0)
         CALL(evt_fade_end_wait)
         CALL(evt_port_movie_stop)
+        CALL(portEvtRemakeSepia, 0)
     END_IF
 #endif
     WAIT_MS(3000)
@@ -907,6 +952,8 @@ static EVT_BEGIN(aaa_00_top_bunk)
     CALL(evt_fade_end_wait)
     CALL(evt_pouch_mario_recovery)
     CALL(evt_pouch_all_party_recovery)
+    /* Day and night (port/include/port/daynight.h): on Cycle, a night's sleep moves the day on 8 hours */
+    CALL(portEvtDayNightSleep)
     WAIT_MS(2000)
     DELETE_EVENT(LW(10))
     CALL(portEvtBunkLie, FLOAT(-1.0f))

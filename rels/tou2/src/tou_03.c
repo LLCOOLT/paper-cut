@@ -4034,6 +4034,10 @@ static inline s32 item_jump_sub(EventEntry* event, BOOL isFirstCall, f32 speed, 
     y = evtGetFloat(event, args[1]);
     z = evtGetFloat(event, args[2]);
     item = itemNameToPtr("stone");
+#ifdef TARGET_PC
+    if (item == NULL)
+        return EVT_RETURN_DONE; /* PC port: gone meanwhile (online: taken in the host's game) */
+#endif
     if (isFirstCall) {
         dy = y - item->position.y;
         t = distABf(x, z, item->position.x, item->position.z) / speed;
@@ -4162,7 +4166,13 @@ static s32 getY(EventEntry* event, BOOL isFirstCall) {
 /** Script helper: arg0 = 0 mutes, 1 enables the humming sound flag of the "stone" item's star-stone effect. */
 static s32 starstone_sound_onoff(EventEntry* event, BOOL isFirstCall) {
     s32 flag = evtGetValue(event, event->args[0]);
+#ifdef TARGET_PC
+    /* PC port: gone meanwhile (online: taken in the host's game) */
+    ItemEntry* stone = itemNameToPtr("stone");
+    EffectEntry* eff = stone != NULL ? stone->effect : NULL;
+#else
     EffectEntry* eff = itemNameToPtr("stone")->effect;
+#endif
 
     if (eff) {
         if (flag == 0) {
@@ -4178,8 +4188,18 @@ static s32 starstone_sound_onoff(EventEntry* event, BOOL isFirstCall) {
 /** Script helper: sets the rotation (arg0, degrees) of the "stone" item's star-stone effect. */
 static s32 evt_boss_stone_r(EventEntry* event, BOOL isFirstCall) {
     EvtWord* args = event->args;
+#ifdef TARGET_PC
+    /* PC port: gone meanwhile (online: taken in the host's game) */
+    ItemEntry* stone = itemNameToPtr("stone");
+    EffectEntry* eff = stone != NULL ? stone->effect : NULL;
+#else
     EffectEntry* eff = itemNameToPtr("stone")->effect;
+#endif
 
+#ifdef TARGET_PC
+    if (eff == NULL)
+        return EVT_RETURN_DONE;
+#endif
     ((EffStarStoneWork*)eff->userdata)->rotY = evtGetFloat(event, args[0]);
     return EVT_RETURN_DONE;
 }

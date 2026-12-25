@@ -15,6 +15,7 @@
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include "data/item_data.h"
 #include "driver/msgdrv.h"
 #include "manager/fontmgr.h"
@@ -52,6 +53,7 @@
 #include "port/legend_rank.h"
 #include "port/move_items.h"
 #include "port/superluigi.h" /* Luigi's partners: a page of their own */
+#include "port/luigi_rank.h"   /* their ranks: the next story moment, after the stars */
 #include "port/luigi_join.h"   /* their card: where the next waits, Show me */
 #ifdef PORT_MODS
 #include "port/mod_host.h" /* (portModsSetMessage: a partner's own words under a tag of the page's) */
@@ -59,6 +61,11 @@
 #include <string.h>
 /* the figures here drawn as the field draws poses (port/include/port/luigi.h), each stand-in released with its pose */
 #include "port/luigi.h"
+#ifdef TARGET_PC
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
+#endif
 #define animPoseDrawMtx portLuigiDrawMtx
 #define animPoseRelease portLuigiRelease
 /* Legend rank (port/include/port/legend_rank.h): the partner's Legend move as a fifth row, the rows a little
@@ -1143,7 +1150,7 @@ static void winPartyMouse(WindowWork* wp) {
     while (wp->party.angleTarget - wp->party.angle > 180.0f) {
         wp->party.angle += 360.0f;
     }
-    psndSFXOn((const char*)0x209D6);
+    WIN_SFX((const char*)0x209D6, RMS_PARTY_TURN);
     for (i = 0; i < WIN_PARTY_DT_SCAN; i++) {
         if (wp->party.partyIds[pick] == winPartyDt[i].partyId) {
             wp->party.dtIdx = i;
@@ -1983,7 +1990,7 @@ s32 PORT_HOOKABLE(winPartyMain)(WindowWork* wp) {
 #ifdef TARGET_PC
                 const s32 m = winPartyCurMember(wp);
                 if (!portMemberAvailable(m)) {
-                    psndSFXOn((const char*)0x20014);
+                    WIN_SFX((const char*)0x20014, RMS_NO);
                     break;
                 }
                 if (winPartyRestsHere(wp)) {
@@ -1999,10 +2006,11 @@ s32 PORT_HOOKABLE(winPartyMain)(WindowWork* wp) {
                 printf("[member] Party tab: %s out (engine %d)\n", portMemberName(m), portMemberEngine(m));
                 fflush(stdout);
                 if (portMemberEngine(m) == portAloneCurrent(!marioBgmodeChk() ? marioGetParty() : marioGetPtr()->prevPartyMemberId[0])) {
-                    psndSFXOn((const char*)0x20012);
+                    portMenuSfxPartner(m, 0x20012);
                     wp->party.switchRequested = 0;
                     return -2;
                 }
+                portMenuSfxPartner(m, 0);
                 wp->party.openCursor = -1;
 #endif
                 wp->party.switchRequested = 1;
@@ -2033,7 +2041,7 @@ s32 PORT_HOOKABLE(winPartyMain)(WindowWork* wp) {
             if (wp->buttonTrg & PAD_BUTTON_X) {
                 wp->party.mode = 1;
                 wp->party.wazaCursor = 0;
-                psndSFXOn((const char*)0x20012);
+                WIN_SFX((const char*)0x20012, RMS_PARTY_IN);
             } else if (wp->buttonTrg & PAD_BUTTON_B) {
                 psndSFXOn((const char*)0x20013);
                 wp->party.switchRequested = 0;
@@ -2052,7 +2060,7 @@ s32 PORT_HOOKABLE(winPartyMain)(WindowWork* wp) {
                     wp->party.angle += 360.0f;
                 }
                 if (prev != wp->party.cursor) {
-                    psndSFXOn((const char*)0x209D6);
+                    WIN_SFX((const char*)0x209D6, RMS_PARTY_TURN);
                 }
                 for (i = 0; i < WIN_PARTY_DT_SCAN; i++) {
                     if (wp->party.partyIds[wp->party.cursor] == winPartyDt[i].partyId) {
@@ -2071,7 +2079,7 @@ s32 PORT_HOOKABLE(winPartyMain)(WindowWork* wp) {
                     wp->party.angle -= 360.0f;
                 }
                 if (prev != wp->party.cursor) {
-                    psndSFXOn((const char*)0x209D6);
+                    WIN_SFX((const char*)0x209D6, RMS_PARTY_TURN);
                 }
                 for (i = 0; i < WIN_PARTY_DT_SCAN; i++) {
                     if (wp->party.partyIds[wp->party.cursor] == winPartyDt[i].partyId) {
@@ -2093,6 +2101,7 @@ s32 PORT_HOOKABLE(winPartyMain)(WindowWork* wp) {
         case 1:
 #ifdef TARGET_PC
             /* the mouse (portWinMouse): the moves' rows */
+            portMenuSfxMouse(RMS_LIST);
 #ifdef TTYD_BACKEND_AURORA
             {
                 /* (the remake's page: its moves' rows) */
@@ -2116,17 +2125,17 @@ s32 PORT_HOOKABLE(winPartyMain)(WindowWork* wp) {
                 if (wp->party.wazaCursor < 0) {
                     wp->party.wazaCursor = rows - 1;
                 }
-                psndSFXOn((const char*)0x20005);
+                WIN_SFX((const char*)0x20005, RMS_LIST);
             } else if (wp->dirRep & DEMO_STICK_DOWN) {
                 const s32 rows = winPartyWazaCount(wp);
                 wp->party.wazaCursor++;
                 if (wp->party.wazaCursor >= rows) {
                     wp->party.wazaCursor = 0;
                 }
-                psndSFXOn((const char*)0x20005);
+                WIN_SFX((const char*)0x20005, RMS_LIST);
             } else if (wp->buttonTrg & PAD_BUTTON_B) {
                 wp->party.mode = 0;
-                psndSFXOn((const char*)0x20013);
+                WIN_SFX((const char*)0x20013, RMS_PARTY_OUT);
             } else if (wp->buttonTrg & PAD_BUTTON_START) {
                 wp->party.switchRequested = 0;
                 return -2;
@@ -2251,7 +2260,7 @@ static void winPartyDispRemake(WindowWork* wp, s32 idx) {
             animName = winPartyDt[j].partyId == 4 ? kYoshi8[col >= 0 && col < 7 ? col : 6] : winPartyDt[j].animName2;
         }
         animPoseSetAnim(pose, animName, 0);
-        animPoseSetLocalTime(pose, (f32)(gp->retraceCount % (s32)anim->loopInfo[2]));
+        animPoseSetLocalTime(pose, fmodf(PORT_RETRACE_F(), (f32)(s32)anim->loopInfo[2]));
         animPoseMain(pose);
         if (wp->party.partyIds[i] == 6) {
             Vec vp = {cx, cy, 0.0f};
@@ -2362,6 +2371,26 @@ static void winPartyDispRemake(WindowWork* wp, s32 idx) {
     }
     /* Check Moves's key and word */
     portRemakeMenuText(1, "Txt_Key", "Mt_Txt_Key", px, 1, 30.0f, 0, msgSearch("msg_menu_party_waza_kakunin"));
+    /* one of Luigi's partners: his next rank's story moment on the moves panel's foot, left of "Check Moves", in its
+       ink and size (port/luigi_rank.h; the GameCube layout says it in its Rank row, where the remake's has no room) */
+    {
+        const s32 curM = winPartyCurMember(wp);
+        const char* next = curM >= PORT_MEMBER_LUIGI_FIRST ? portLuigiRankNext(portMemberLuigi(curM), 1, 1) : NULL;
+        f32 k0, k1, k2, k3, t0, t1, t2, t3;
+        if (next != NULL && portRemakeMenuBox(1, "Txt_Key", px, &k0, &k1, &k2, &k3) &&
+            portRemakeMenuBox(1, "Txt_Skill_Title", px, &t0, &t1, &t2, &t3)) {
+            static s32 sToldNext;
+            unsigned char ink[4] = {0x60, 0x40, 0x50, 0xFF};
+            const f32 left = (t0 < t2 ? t0 : t2) + 12.0f, right = k0 > k2 ? k0 : k2;
+            (void)portRemakeMenuColour(1, "Mt_Txt_Key", ink);
+            portRemakeMenuBoxText(left, k1 < k3 ? k1 : k3, left + (right - left) * 0.6f, k1 < k3 ? k3 : k1, -1, 30.0f, 0,
+                                  ink, next);
+            if (sToldNext != curM) {
+                sToldNext = curM;
+                printf("[party] next rank (remake menus): %s: %s\n", portMemberName(curM), next);
+            }
+        }
+    }
     /* Y's hint, as on the game's page: "{Y} Next Look" left of Check Moves while there is another look to put on;
        a click or a tap on it is Y (winPartyMouse) */
     sYHintValid = 0;
@@ -2638,9 +2667,9 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
             GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_A0, GX_CA_TEXA, GX_CA_ZERO);
             winTexSet(0xAF, (Vec){tx, (fy = by - ((f32)(i * 32))) - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, cols[i]);
             winFontInit();
-            winFontSet((Vec){bx - (w1 / 2.0f), 12.0f + fy, 0.0f}, (Vec){scale, scale, scale}, black2, msgSearch(msgs[i]));
+            winFontSet((Vec){bx - (w1 / 2.0f), 12.0f + fy, 0.0f}, (Vec){scale, scale, scale}, black2, MSG_PLAIN(msgSearch(msgs[i])));
             if (i < 1) {
-                winFontSet((Vec){bx - (w2 / 2.0f), 21.0f + fy, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, red[i], msgSearch(msgs2[i]));
+                winFontSet((Vec){bx - (w2 / 2.0f), 21.0f + fy, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, red[i], MSG_PLAIN(msgSearch(msgs2[i])));
             }
         }
     }
@@ -2670,6 +2699,27 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
 #endif
             winIconSet(itemDataTable[0x57].icon_id, (Vec){bx + ((f32)(i * 34)), iy = 4.0f + (by - 32.0f), 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white2);
         }
+#ifdef TARGET_PC
+        /* one of Luigi's partners: his next rank's story moment after his stars (port/luigi_rank.h: they rank up with
+           the story, never at Merlon) */
+        if (curM >= PORT_MEMBER_LUIGI_FIRST) {
+            static s32 sToldNext;
+            const char* next = portLuigiRankNext(portMemberLuigi(curM), 1, 1);
+            if (next != NULL) {
+                /* (in the Rank row after the stars, short of the stats window's right edge: winKirinukiGX at x - 10, 240 wide) */
+                const f32 nx = bx - 14.0f + (f32)(stars * 34) + (stars > 0 ? 4.0f : 0.0f);
+                const f32 room = x + 224.0f - nx;
+                const f32 w = (f32)FontGetMessageWidth(next) * 0.6f;
+                const f32 sc = w > room ? 0.6f * room / w : 0.6f;
+                winFontInit();
+                winFontSet((Vec){nx, 4.0f + (by - 32.0f) + 9.0f, 0.0f}, (Vec){sc, sc, sc}, black, "%s", next);
+                if (sToldNext != curM) {
+                    sToldNext = curM;
+                    printf("[party] next rank: %s: %s\n", portMemberName(curM), next);
+                }
+            }
+        }
+#endif
 
         winTexInit(*wp->res->data);
 #if VERSION <= VERSION_DEMO_JP
@@ -2763,7 +2813,7 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
                 animName = winPartyDt[j].animName;
             }
             animPoseSetAnim(pose, animName, 0);
-            animPoseSetLocalTime(pose, (f32)(gp->retraceCount % (s32)anim->loopInfo[2]));
+            animPoseSetLocalTime(pose, fmodf(PORT_RETRACE_F(), (f32)(s32)anim->loopInfo[2]));
         } else {
             PSMTXTrans(m, (x - 140.0f) + v.x, 20.0f + (y + v.y) + WIN_PARTY_WHEEL_DY, v.z);
             PSMTXScale(s, WIN_PARTY_WHEEL_BACK(wp->party.count), WIN_PARTY_WHEEL_BACK(wp->party.count),
@@ -2874,7 +2924,7 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
                     name = pouchGetYoshiName();
                 }
                 w2 = FontGetMessageWidth(name);
-                winFontSetEdge((Vec){((200.0f - w2) / 2.0f) + (x - 230.0f), fy, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, name);
+                winFontSetEdge((Vec){((200.0f - w2) / 2.0f) + (x - 230.0f), fy, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white2, MSG_PLAIN(name));
             }
         }
 #endif
@@ -2900,7 +2950,7 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
         winFontInit();
         w1 = 0.8f * FontGetMessageWidth(msgSearch("msg_menu_party_henkou"));
         fy = ((-230.0f - w1) / 2.0f) + x;
-        winFontSet((Vec){fy, WIN_PARTY_SWAP_Y(y - 90.0f), 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, black, msgSearch("msg_menu_party_henkou"));
+        winFontSet((Vec){fy, WIN_PARTY_SWAP_Y(y - 90.0f), 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, black, MSG_PLAIN(msgSearch("msg_menu_party_henkou")));
 #endif
         winIconInit();
         winIconSet(ICON_064, (Vec){fy - 30.0f, WIN_PARTY_SWAP_Y(y - 100.0f), 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white);
@@ -2920,7 +2970,7 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
     winFontInit();
     w1 = 0.7f * FontGetMessageWidth(msgSearch("msg_menu_party_waza_kakunin"));
     fy = x + (250.0f - w1);
-    winFontSet((Vec){fy, y - 100.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, black, msgSearch("msg_menu_party_waza_kakunin"));
+    winFontSet((Vec){fy, y - 100.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, black, MSG_PLAIN(msgSearch("msg_menu_party_waza_kakunin")));
     winIconInit();
     winIconSet(ICON_1F5, (Vec){fy - 20.0f, y - 110.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, white);
 #ifdef TTYD_BACKEND_AURORA
@@ -2956,7 +3006,7 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
     winFontInit();
     w1 = 0.8f * FontGetMessageWidth(msgSearch("msg_menu_party_waza"));
     fy = 45.0f + y;
-    winFontSetEdge((Vec){((200.0f - w1) / 2.0f) + x, fy, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, msgSearch("msg_menu_party_waza"));
+    winFontSetEdge((Vec){((200.0f - w1) / 2.0f) + x, fy, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, MSG_PLAIN(msgSearch("msg_menu_party_waza")));
     bx = 230.0f + x;
 #if VERSION <= VERSION_DEMO_JP
     winFontSetEdge((Vec){costX = bx - 20.0f, fy, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, white, VERSION_PICK("\x82\x65\x82\x6F", msgSearch("btl_cost_disp_FP")));
@@ -2973,12 +3023,12 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
             BattleWeapon* w = winPartyWazaAt(wp, i, &nm);
             if (w == NULL) continue;
 #if VERSION >= VERSION_US
-            winFontSetWidth((Vec){10.0f + x, fy = (wy - ((f32)i * rowH)) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, 165.0f, nm);
+            winFontSetWidth((Vec){10.0f + x, fy = (wy - ((f32)i * rowH)) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, 165.0f, MSG_PLAIN(nm));
 #else
             winFontSetLabel((Vec){10.0f + x, fy = (wy - ((f32)i * rowH)) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, w->name);
 #endif
             sprintf(buf, "%s", winZenkakuStr((u8)w->baseFpCost));
-            winFontSet((Vec){(((238.0f + x) - 20.0f) - ((f32)(FontGetMessageWidth(buf) / 2))) - 2.0f, fy, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, buf);
+            winFontSet((Vec){(((238.0f + x) - 20.0f) - ((f32)(FontGetMessageWidth(buf) / 2))) - 2.0f, fy, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, MSG_TEXT(buf));
             winFontSet((Vec){2.0f + (2.0f + ((17.0f + bx) - 20.0f)), fy - 10.0f, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black2, VERSION_PICK("\x82\x65\x82\x6F", msgSearch("btl_cost_disp_FP")));
         }
     }
@@ -2989,27 +3039,27 @@ void PORT_HOOKABLE(winPartyDisp)(s32 camId, void* param, s32 idx) {
         // The demo prints the FP cost with %d at a fixed column.
         winFontSetLabel((Vec){10.0f + x, iy = (wy - ((f32)(i * 26))) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, winPartyDt[wp->party.dtIdx].waza[i]->name);
         sprintf(buf, "%d", (u8)winPartyDt[wp->party.dtIdx].waza[i]->baseFpCost);
-        winFontSet((Vec){costX, iy, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, buf);
+        winFontSet((Vec){costX, iy, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, MSG_TEXT(buf));
         winFontSet((Vec){(17.0f + bx) - 20.0f, iy, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black2, VERSION_PICK("\x82\x65\x82\x6F", msgSearch("btl_cost_disp_FP")));
 #else
 #ifdef TARGET_PC
         /* (Legend rank: a fifth row, the rows closer: WAZA_AT, WAZA_ROW_H above. A long name squeezed to 165, not 175:
            at 175 it ran to the FP column's dotted divider, "Stachelsturm", "Embestida punzante", J2 11-20) */
 #if VERSION >= VERSION_US
-        winFontSetWidth((Vec){10.0f + x, fy = (wy - ((f32)i * WAZA_ROW_H(wp))) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, 165.0f, msgSearch(WAZA_AT(&winPartyDt[wp->party.dtIdx], i)->name));
+        winFontSetWidth((Vec){10.0f + x, fy = (wy - ((f32)i * WAZA_ROW_H(wp))) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, 165.0f, MSG_PLAIN(msgSearch(WAZA_AT(&winPartyDt[wp->party.dtIdx], i)->name)));
 #else
         winFontSetLabel((Vec){10.0f + x, fy = (wy - ((f32)i * WAZA_ROW_H(wp))) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, WAZA_AT(&winPartyDt[wp->party.dtIdx], i)->name);
 #endif
         sprintf(buf, "%s", winZenkakuStr((u8)WAZA_AT(&winPartyDt[wp->party.dtIdx], i)->baseFpCost));
 #else
 #if VERSION >= VERSION_US
-        winFontSetWidth((Vec){10.0f + x, fy = (wy - ((f32)(i * 26))) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, 175.0f, msgSearch(winPartyDt[wp->party.dtIdx].waza[i]->name));
+        winFontSetWidth((Vec){10.0f + x, fy = (wy - ((f32)(i * 26))) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, 175.0f, MSG_PLAIN(msgSearch(winPartyDt[wp->party.dtIdx].waza[i]->name)));
 #else
         winFontSetLabel((Vec){10.0f + x, fy = (wy - ((f32)(i * 26))) - 30.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, winPartyDt[wp->party.dtIdx].waza[i]->name);
 #endif
         sprintf(buf, "%s", winZenkakuStr((u8)winPartyDt[wp->party.dtIdx].waza[i]->baseFpCost));
 #endif
-        winFontSet((Vec){(((238.0f + x) - 20.0f) - ((f32)(FontGetMessageWidth(buf) / 2))) - 2.0f, fy, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, buf);
+        winFontSet((Vec){(((238.0f + x) - 20.0f) - ((f32)(FontGetMessageWidth(buf) / 2))) - 2.0f, fy, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black2, MSG_TEXT(buf));
         winFontSet((Vec){2.0f + (2.0f + ((17.0f + bx) - 20.0f)), fy - 10.0f, 0.0f}, (Vec){0.5f, 0.5f, 0.5f}, black2, VERSION_PICK("\x82\x65\x82\x6F", msgSearch("btl_cost_disp_FP")));
 #endif
     }

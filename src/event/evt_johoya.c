@@ -87,6 +87,40 @@ USER_FUNC(johoya_data_alloc) {
     return 2;
 }
 
+#ifdef TARGET_PC
+#include "port/statesync.h"
+/* Playing together online: the tales of a list of that type (winmgr.c: 17 Grifty's, 18 Luigi's) for the copy on a
+ * guest's screen, read as johoya_data_alloc does; 0 puts back what was there. How many there are. */
+int portJohoyaCopy(int type) {
+    static InformantWork sWas;
+    static int sOn;
+    InformantWork* wp = &_jdt;
+    if (sOn) {
+        sOn = 0;
+        if (wp->info != NULL) {
+            _mapFree(wp->info);
+        }
+        wp->info = sWas.info;
+        wp->count = sWas.count;
+        wp->prefix = sWas.prefix;
+        wp->infoEnd = sWas.infoEnd;
+        wp->curIndex = sWas.curIndex;
+    }
+    if (type != 17 && type != 18) {
+        return 0;
+    }
+    sWas = *wp;
+    sOn = 1;
+    wp->prefix = type == 17 ? "jperfect_code" : "gor_luigi_talk";
+    wp->count = johoya_data_make(wp->prefix, 0);
+    wp->info = _mapAlloc((wp->count + 4) * sizeof(InformantInfo));
+    memset(wp->info, 0, (wp->count + 4) * sizeof(InformantInfo));
+    wp->infoEnd = &wp->info[wp->count];
+    johoya_data_make(wp->prefix, 1);
+    return wp->count;
+}
+#endif
+
 /** Frees the rumour list from johoya_data_alloc and clears the count and prefix; safe to call twice. */
 USER_FUNC(johoya_data_free) {
     InformantWork* wp = &_jdt;

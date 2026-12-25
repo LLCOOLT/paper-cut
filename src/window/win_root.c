@@ -4,6 +4,7 @@
 #define PORT_SECTION_MENU
 #include "port/companion_section.h"
 #include "port/results.h"
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 #include "port/world_entrances.h"
 #include "port/labs.h"
 #include "port/presets.h"
@@ -15,6 +16,7 @@
 #include "port/ui_boxes.h"
 #include "port/ui_kit.h" /* the help box off the touch controls */
 #include "port/menu_speed.h"
+#include "port/calm.h"
 #include "port/statesync.h"
 #include "port/large_text.h"
 #include "port/port_text.h"
@@ -26,13 +28,20 @@
 #endif
 #include "version.h"
 #include "port_hook.h"
+#include "port/keep_str.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 
 #ifdef TARGET_PC
 /* a slide's length in frames, at the player's menu speed (port/include/port/menu_speed.h) */
 #define WIN_SLIDE(n) portMenuFrames(FPS_FRAMES(n))
 /* and an easing's, the cursor hand's (it trailed the tabs at Instant) */
 #define WIN_EASE(n) portMenuEase(FPS_EASE(n))
+/* the help box's slide, the game's own at every menu speed; none, and no blinking arrows, with Less flashing */
+#define WIN_MSG_SLIDE(n) (portCalm() ? 1 : FPS_FRAMES(n))
+#define WIN_BLINK_ON() (portCalm() || (gp->retraceCount & 0x1F) < 0x14)
 #else
+#define WIN_MSG_SLIDE(n) FPS_FRAMES(n)
+#define WIN_BLINK_ON() ((gp->retraceCount & 0x1F) < 0x14)
 #define WIN_SLIDE(n) FPS_FRAMES(n)
 #define WIN_EASE(n) FPS_EASE(n)
 #endif
@@ -43,6 +52,13 @@
 #define WIN_ARROWS_X(x, top, bottom) x
 #endif
 #include "win/win_main.h"
+#ifdef TARGET_PC
+#include "port/pm64_media.h"
+/* the recipe log's cooked test: a Paper Mario 64 dish is cooked by its save file's list (port/pm64_media.h) */
+#define LOG_RECIPE_COOKED(idx) portLogRecipeCooked(idx)
+#else
+#define LOG_RECIPE_COOKED(idx) (swGet(WIN_RECIPE_COOKED_SW(idx)) != 0)
+#endif
 #include "battle/battle_monosiri.h"
 #include "data/item_data.h"
 #include "data/mail_data.h"
@@ -67,6 +83,11 @@
 #include "evt/evt_story.h"
 #include <dolphin/pad.h>
 #include <demo/DEMOPad.h>
+#ifdef TARGET_PC
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
+#endif
 
 typedef struct WinSortData {
     const char* name;
@@ -381,6 +402,7 @@ int portWinMouse(int* cur, int first, int n, float x, float y, float dx, float d
     f32 hy;
     s32 k;
     const int kind = portMenuPoint(&gx, &gy);
+    const char* key = portMenuSfxMouseTake();
 
     sWinList.n = n;
     sWinList.cols = cols > 0 ? cols : 1;
@@ -399,9 +421,7 @@ int portWinMouse(int* cur, int first, int n, float x, float y, float dx, float d
                 return kind == 1;
             }
             *cur = first + k;
-            if (sfx != NULL) {
-                psndSFXOn(sfx);
-            }
+            portMenuSfxMousePlay(sfx, key);
             return 0;
         }
     }
@@ -755,8 +775,7 @@ static void winModesGo(WindowWork* w) {
         winModesPut("its page open");
     } else {
         if (w->tabSel != at) {
-            psndSFXOn((const char*)0x20032);
-            psndSFXOn((const char*)0x20031);
+            portMenuSfxTab(PORT_PAUSE_MODES_TAB);
             for (i = 4; i > 0; i--) {
                 w->menu[i] = w->menu[i - 1];
             }
@@ -1137,12 +1156,17 @@ s32 PORT_HOOKABLE(winRootMain)(WindowWork* w) {
 #else
             } else if (WIN_ROOT_TAB_PREV(w)) {
 #endif
+#ifndef TARGET_PC
                 psndSFXOn((const char*)0x20032);
                 psndSFXOn((const char*)0x20031);
+#endif
                 w->tabSel--;
                 if (w->tabSel < 0) {
                     w->tabSel = w->tabNum - 1;
                 }
+#ifdef TARGET_PC
+                portMenuSfxTab(w->tab[w->tabSel].id);
+#endif
                 for (i = 4; i > 0; i--) {
                     w->menu[i] = w->menu[i - 1];
                 }
@@ -1156,12 +1180,17 @@ s32 PORT_HOOKABLE(winRootMain)(WindowWork* w) {
 #else
             } else if (WIN_ROOT_TAB_NEXT(w)) {
 #endif
+#ifndef TARGET_PC
                 psndSFXOn((const char*)0x20032);
                 psndSFXOn((const char*)0x20031);
+#endif
                 w->tabSel++;
                 if (w->tabSel >= w->tabNum) {
                     w->tabSel = 0;
                 }
+#ifdef TARGET_PC
+                portMenuSfxTab(w->tab[w->tabSel].id);
+#endif
                 for (i = 4; i > 0; i--) {
                     w->menu[i] = w->menu[i - 1];
                 }
@@ -1318,6 +1347,9 @@ s32 PORT_HOOKABLE(winRootMain)(WindowWork* w) {
             }
             break;
         case 20:
+#ifdef TARGET_PC
+            portMenuSfxHold(NULL, 0);
+#endif
             psndSFXOn((const char*)0x2002B);
             for (i = 0; i < w->tabNum; i++) {
                 w->tab[i].state = 10;
@@ -1554,8 +1586,9 @@ void portStartMenuFitScissor(float* x, float* y, float* w, float* h) {
    when no help box is up */
 static f32 sPortHelpTop;
 static u32 sPortHelpTopAt;
+static unsigned sPortHelpTopAtN; /* portDrawnCount() then (port/toggles.h) */
 int portPauseHelpTopPage(float* y) {
-    if (gp->retraceCount - sPortHelpTopAt > 2u) {
+    if (portDrawnLapsed((unsigned)gp->retraceCount, sPortHelpTopAt, sPortHelpTopAtN, 2u)) {
         return 0;
     }
     *y = sPortHelpTop;
@@ -2052,8 +2085,8 @@ static void winMsgMain(WindowWork* wp) {
             wp->msgState++;
             break;
         case 1:
-            wp->msgOfsX = intplGetValue(11, -800.0f, 0.0f, wp->msgTimer++, FPS_FRAMES(16));
-            if (wp->msgTimer > FPS_FRAMES(16)) {
+            wp->msgOfsX = intplGetValue(11, -800.0f, 0.0f, wp->msgTimer++, WIN_MSG_SLIDE(16));
+            if (wp->msgTimer > WIN_MSG_SLIDE(16)) {
                 wp->msgState++;
             }
             break;
@@ -2063,17 +2096,28 @@ static void winMsgMain(WindowWork* wp) {
                 break;
             }
 #endif
+#ifdef TARGET_PC
+            portMenuSfxHelp(wp->msg, wp->msgLines, wp->msgLine);
+#endif
             if (keyGetDirTrg(0) & DEMO_SUBSTICK_UP) {
                 wp->msgLine -= 2;
                 if (wp->msgLine < 0) {
                     wp->msgLine = 0;
                 } else {
+#ifdef TARGET_PC
+                    portMenuSfxHelpTurn(0);
+#else
                     psndSFXOn(SFX_NAME_WORD(0x20006));
+#endif
                 }
             } else if (keyGetDirTrg(0) & DEMO_SUBSTICK_DOWN) {
                 if (wp->msgLine / 2 < (wp->msgLines + 1) / 2 - 1) {
                     wp->msgLine += 2;
+#ifdef TARGET_PC
+                    portMenuSfxHelpTurn(1);
+#else
                     psndSFXOn(SFX_NAME_WORD(0x20006));
+#endif
                 }
             }
 #ifdef TTYD_BACKEND_AURORA
@@ -2108,8 +2152,8 @@ static void winMsgMain(WindowWork* wp) {
             wp->msgState++;
             break;
         case 11:
-            wp->msgOfsX = intplGetValue(11, 0.0f, -800.0f, wp->msgTimer++, FPS_FRAMES(16));
-            if (wp->msgTimer > FPS_FRAMES(16)) {
+            wp->msgOfsX = intplGetValue(11, 0.0f, -800.0f, wp->msgTimer++, WIN_MSG_SLIDE(16));
+            if (wp->msgTimer > WIN_MSG_SLIDE(16)) {
                 wp->msgState++;
             }
             break;
@@ -2353,7 +2397,7 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
     const int portExplain =
         wp->msgState >= 1 && wp->msgState <= 12 &&
         portRemakeExplainPlace(wp->msgState == 1 ? 0 : wp->msgState >= 11 ? 2 : 1,
-                               wp->msgState == 12 ? 1.0f : (f32)wp->msgTimer / (f32)FPS_FRAMES(16), portEx, portExText);
+                               wp->msgState == 12 ? 1.0f : (f32)wp->msgTimer / (f32)WIN_MSG_SLIDE(16), portEx, portExText);
     const f32 portExBase = portExplain ? (portExText[3] - portExText[1]) / 56.0f : 1.0f;
     const f32 portExS = portK * portExBase; /* the words' scale */
     f32 portExTop = 0.0f, portExLeft = 0.0f, portExRoom = 0.0f;
@@ -2443,6 +2487,7 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
     }
     sPortHelpTop = by; /* (portPauseHelpTopPage) */
     sPortHelpTopAt = gp->retraceCount;
+    sPortHelpTopAtN = portDrawnCount();
 #ifdef TTYD_BACKEND_AURORA
     if (portExplain) {
         /* the remake's window over the box as narrowed and raised; its text box kept as far in from its sides;
@@ -2513,10 +2558,10 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
                 }
                 winFontInit();
 #if VERSION >= VERSION_US
-                winFontSetWidth((Vec){ofs + ((x - 120.0f) + (240.0f - fw) / 2.0f), ny - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, ink, 210.0f, m);
+                winFontSetWidth((Vec){ofs + ((x - 120.0f) + (240.0f - fw) / 2.0f), ny - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, ink, 210.0f, MSG_PLAIN(m));
 #else /* JP has no winFontSetWidth: narrow a long name by its x scale instead */
                 winFontSet((Vec){ofs + ((x - 120.0f) + (240.0f - fw) / 2.0f), ny - 4.0f, 0.0f},
-                           (Vec){FontGetMessageWidth(m) > 210.0f ? 210.0f / FontGetMessageWidth(m) : 1.0f, 1.0f, 1.0f}, ink, m);
+                           (Vec){FontGetMessageWidth(m) > 210.0f ? 210.0f / FontGetMessageWidth(m) : 1.0f, 1.0f, 1.0f}, ink, MSG_PLAIN(m));
 #endif
                 goto name_done;
             }
@@ -2528,10 +2573,10 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
             fw = 210.0f;
         }
         winFontInit();
-        winFontSetEdgeWidth((Vec){ofs + ((x - 120.0f) + (240.0f - fw) / 2.0f), ny - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 210.0f, m);
+        winFontSetEdgeWidth((Vec){ofs + ((x - 120.0f) + (240.0f - fw) / 2.0f), ny - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, 210.0f, MSG_PLAIN(m));
 #else
         winFontInit();
-        winFontSetEdge((Vec){ofs + ((x - 120.0f) + (240.0f - fw) / 2.0f), ny - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, m);
+        winFontSetEdge((Vec){ofs + ((x - 120.0f) + (240.0f - fw) / 2.0f), ny - 4.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white, MSG_PLAIN(m));
 #endif
 #ifdef TTYD_BACKEND_AURORA
     name_done:;
@@ -2548,7 +2593,7 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
             portExViewDone();
         }
         if (wp->msg != NULL && strcmp(wp->msg, "msg_lottery_number") == 0) {
-            sprintf(buf, msgSearch(wp->msg), lotteryGetPtr()->number);
+            MSG_SPRINTF(buf, msgSearch(wp->msg), lotteryGetPtr()->number);
             src = buf;
         } else if (wp->msg != NULL) {
             src = msgSearch(wp->msg);
@@ -2600,7 +2645,7 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
            controls, or its words kept short of one; and at 100 % a line of Paper Cut's that runs past the box */
         const f32 room = portTextW < portBoxW - 70.0f ? portTextW : portBoxW - 70.0f;
         if (strcmp(wp->msg, "msg_lottery_number") == 0) {
-            sprintf(buf, msgSearch(wp->msg), lotteryGetPtr()->number);
+            MSG_SPRINTF(buf, msgSearch(wp->msg), lotteryGetPtr()->number);
             portText = portHelpLarge(buf, portK, room, &portLines);
         } else {
             portText = portHelpLarge(msgSearch(wp->msg), portK, room, &portLines);
@@ -2622,9 +2667,9 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
         GXSetScissor(0, (u32)(240.0f - (by -= 14.0f)), 0x260, 0x38);
         if (strcmp(wp->msg, "msg_lottery_number") == 0) {
             n = lotteryGetPtr()->number;
-            sprintf(buf, msgSearch(wp->msg), n);
+            MSG_SPRINTF(buf, msgSearch(wp->msg), n);
             winFontInit();
-            winFontSet((Vec){WIN_HELP_TX, by + (f32)(wp->msgLine * 28), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, buf);
+            winFontSet((Vec){WIN_HELP_TX, by + (f32)(wp->msgLine * 28), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, MSG_TEXT(buf));
         } else {
             winFontInit();
             winFontSetLabel((Vec){WIN_HELP_TX, by + (f32)(wp->msgLine * 28), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, black, wp->msg);
@@ -2644,9 +2689,9 @@ static void winMsgDisp(WindowWork* wp, f32 x, f32 y) {
                                 wp->active == PORT_PAUSE_QUIT_TAB + 11 ||
                                 (sWardrobe.over && wp->active >= 11 && wp->active < 20) ||
                                 wp->active == 12; /* (the Party tab's, which turn by themselves too) */
-#define PORT_ARROW_ON (portSteady || (gp->retraceCount & 0x1F) < 0x14)
+#define PORT_ARROW_ON (portSteady || WIN_BLINK_ON())
 #else
-#define PORT_ARROW_ON ((gp->retraceCount & 0x1F) < 0x14)
+#define PORT_ARROW_ON WIN_BLINK_ON()
 #endif
         winIconInit();
         if (wp->msgLine == 0) {
@@ -2741,6 +2786,12 @@ void PORT_HOOKABLE(winMsgEntry)(WindowWork* wp, s32 item, const char* msg, const
     BOOL changed;
     u16 lines;
 
+#ifdef TARGET_PC
+    msg = portKeepStr(msg); /* (a name kept by pointer: port/keep_str.h) */
+#endif
+#ifdef TARGET_PC
+    name = portKeepStr(name); /* (a name kept by pointer: port/keep_str.h) */
+#endif
     changed = FALSE;
     if (msg) {
         if (wp->lastMsg != msg) {
@@ -3111,7 +3162,7 @@ void PORT_HOOKABLE(winBookGX)(WindowWork* w, s32 a, f32 x, f32 y) {
         } else {
             animPoseSetAnim(pose, "HOS_E_1", 0);
         }
-        animPoseSetLocalTime(pose, gp->retraceCount % (s32)anim->loopInfo[2]);
+        animPoseSetLocalTime(pose, fmodf(PORT_RETRACE_F(), (f32)(s32)anim->loopInfo[2]));
         animPoseMain(pose);
         animPoseDraw(pose, 425.0f + x, y - 275.0f, 0.0f, 180.0f, 5.0f, 2);
 #endif
@@ -3248,7 +3299,7 @@ void PORT_HOOKABLE(winMailGX)(WindowWork* wp, f32 x, f32 y) {
     winRootTexQuad(wp, 0x54, x + 384 + 8, y - 24 - 8, -8, -8);
     winRootTexQuad(wp, 0x54, x + 16, y - 264, 8, 8);
     winRootTexQuad(wp, 0x54, x + 384 + 8, y - 264, -8, 8);
-    GXSetScissor(x + 304 + 32, 240 - y + 32 + 1, 344, 200);
+    WIDE_SCISSOR(x + 304 + 32, 240 - y + 32 + 1, 344, 200);
 }
 
 /**
@@ -3309,7 +3360,7 @@ void PORT_HOOKABLE(winHakoGX)(WindowWork* w, s32 a, f32 x, f32 y) {
         /* (the Start menu fitted over the help box on a short screen: the box's scissor with it) */
         float sx = 304.0f + x, sy = 240.0f - y, sw = 400.0f, sh = 228.0f;
         portStartMenuFitScissor(&sx, &sy, &sw, &sh);
-        GXSetScissor((u32)sx, (u32)sy, (u32)(sw + 0.5f), (u32)(sh + 0.5f));
+        WIDE_SCISSOR(sx, sy, sw, sh);
     }
 #else
     GXSetScissor(304.0f + x, 240.0f - y, 400, 228);
@@ -3324,7 +3375,13 @@ void PORT_HOOKABLE(winHakoGX)(WindowWork* w, s32 a, f32 x, f32 y) {
         if (scroll + (y - j * 56) - py > 400.0f || scroll + (y - j * 56) - py < -400.0f) {
             continue;
         }
+#ifdef TARGET_PC
+        /* the game's last page holds one entry (a lone tile, not a page of them): only while it does (Paper Mario 64's
+         * dishes after the game's recipes fill that page) */
+        if (((ofs != 0 && p == 2) || (ofs != 1 && p == 3)) && num - p * 28 <= 1) {
+#else
         if ((ofs != 0 && p == 2) || (ofs != 1 && p == 3)) {
+#endif
             winBookTex(w, (a * 13 + 0x7B), x, y + scroll - p * 232, 56.0f, 56.0f);
             winBookTex(w, (a * 13 + 0x7D), x, y - 56.0f + scroll - p * 232, 8.0f, 8.0f);
             winBookTex(w, (a * 13 + 0x7E), 8.0f + x, y - 56.0f + scroll - p * 232, 48.0f, 8.0f);
@@ -3395,7 +3452,7 @@ void PORT_HOOKABLE(winHakoGX)(WindowWork* w, s32 a, f32 x, f32 y) {
                         continue;
                     }
                 } else {
-                    if (swGet(WIN_RECIPE_COOKED_SW(w->log.recipeIds[n]))) {
+                    if (LOG_RECIPE_COOKED(w->log.recipeIds[n])) {
                         continue;
                     }
                 }
@@ -3421,7 +3478,7 @@ void PORT_HOOKABLE(winHakoGX)(WindowWork* w, s32 a, f32 x, f32 y) {
                     }
                     icon = itemDataTable[w->log.badgeIds[n] + BADGE_MIN].icon_id;
                 } else {
-                    if (!swGet(WIN_RECIPE_COOKED_SW(w->log.recipeIds[n]))) {
+                    if (!LOG_RECIPE_COOKED(w->log.recipeIds[n])) {
                         continue;
                     }
                     icon = itemDataTable[w->log.recipeIds[n] + WIN_RECIPE_MIN].icon_id;
@@ -3439,6 +3496,9 @@ void PORT_HOOKABLE(winHakoGX)(WindowWork* w, s32 a, f32 x, f32 y) {
         winTexSet(0x17, (Vec){fx, 15.0f + y, 0.0f}, (Vec){-1.0f, -1.0f, -1.0f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
         winIconInit();
         winIconSet(ICON_07E, (Vec){fx, y, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+#ifdef TARGET_PC
+        portLogArrowAt(0, fx, y + 8.0f);
+#endif
     }
     if (num > page * 28 + 28) {
         winTexInit((TEXPalette*)*w->res->data);
@@ -3446,13 +3506,16 @@ void PORT_HOOKABLE(winHakoGX)(WindowWork* w, s32 a, f32 x, f32 y) {
         winTexSet(0x17, (Vec){fx, y - 235.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
         winIconInit();
         winIconSet(ICON_080, (Vec){fx, y - 220.0f, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+#ifdef TARGET_PC
+        portLogArrowAt(1, fx, y - 228.0f);
+#endif
     }
 
     msg = msgSearch("msg_menu_sort_narabikae");
     mw = 0.7f * FontGetMessageWidth(msg);
     winFontInit();
     fx = x + (380.0f - mw);
-    winFontSet((Vec){fx, y - 228.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, (GXColor){0x00, 0x00, 0x00, 0xFF}, msg);
+    winFontSet((Vec){fx, y - 228.0f, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, (GXColor){0x00, 0x00, 0x00, 0xFF}, MSG_PLAIN(msg));
     winIconInit();
     winIconSet(ICON_217, (Vec){fx - 30.0f, y - 237.0f, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
 }
@@ -4225,13 +4288,22 @@ static s32 compare_func6_2_r(const void* a, const void* b) {
     return 0;
 }
 
+#ifdef TARGET_PC
+#define LOG_RECIPE_SORT_NUM(wp) gPortLogRecipeGame /* (Paper Mario 64's dishes stay after the game's) */
+#else
+#define LOG_RECIPE_SORT_NUM(wp) ((wp)->log.recipe.num)
+#endif
 /** Journal recipe log (log.recipeIds) by name. */
 static void sort_6_1_func(WindowWork* wp) {
     if (!wp->sortRev) {
-        qqsort(wp->log.recipeIds, wp->log.recipe.num, sizeof(s16), compare_func6_1);
+        qqsort(wp->log.recipeIds, LOG_RECIPE_SORT_NUM(wp), sizeof(s16), compare_func6_1);
     } else {
-        qqsort(wp->log.recipeIds, wp->log.recipe.num, sizeof(s16), compare_func6_1_r);
+        qqsort(wp->log.recipeIds, LOG_RECIPE_SORT_NUM(wp), sizeof(s16), compare_func6_1_r);
     }
+#ifdef TARGET_PC
+    portLogRecipeSorted(wp->log.recipeIds, wp->log.recipe.num, WIN_RECIPE_MIN, "name",
+                        wp->sortRev ? compare_func6_1_r : compare_func6_1);
+#endif
     wp->sortRev = 1 - wp->sortRev;
     wp->log.recipe.cursor = 0;
     wp->log.recipe.idx = wp->log.recipe.cursor / 28;
@@ -4240,10 +4312,14 @@ static void sort_6_1_func(WindowWork* wp) {
 /** Journal recipe log by type. */
 static void sort_6_2_func(WindowWork* wp) {
     if (!wp->sortRev) {
-        qqsort(wp->log.recipeIds, wp->log.recipe.num, sizeof(s16), compare_func6_2);
+        qqsort(wp->log.recipeIds, LOG_RECIPE_SORT_NUM(wp), sizeof(s16), compare_func6_2);
     } else {
-        qqsort(wp->log.recipeIds, wp->log.recipe.num, sizeof(s16), compare_func6_2_r);
+        qqsort(wp->log.recipeIds, LOG_RECIPE_SORT_NUM(wp), sizeof(s16), compare_func6_2_r);
     }
+#ifdef TARGET_PC
+    portLogRecipeSorted(wp->log.recipeIds, wp->log.recipe.num, WIN_RECIPE_MIN, "kind",
+                        wp->sortRev ? compare_func6_2_r : compare_func6_2);
+#endif
     wp->sortRev = 1 - wp->sortRev;
     wp->log.recipe.cursor = 0;
     wp->log.recipe.idx = wp->log.recipe.cursor / 28;
@@ -4619,16 +4695,17 @@ static void winSortMain(WindowWork* wp) {
 #if VERSION >= VERSION_US
     // US: Start closes the sort menu first, without a sound
     if (trg & PAD_BUTTON_START) {
+        WIN_SFX_ONLY(RMS_SORT_OUT);
         wp->sortActive = 0;
         wp->sortTgtX = -600.0f;
     } else
 #endif
         if (trg & PAD_BUTTON_B) {
-        psndSFXOn(SFX_NAME_WORD(0x20013));
+        WIN_SFX(SFX_NAME_WORD(0x20013), RMS_SORT_OUT);
         wp->sortActive = 0;
         wp->sortTgtX = -600.0f;
     } else if (rep & DEMO_STICK_UP) {
-        psndSFXOn(SFX_NAME_WORD(0x20005));
+        WIN_SFX(SFX_NAME_WORD(0x20005), RMS_CURSOR);
 #if VERSION >= VERSION_DEMO_EU
         wp->sortRev = 0;
 #endif
@@ -4637,7 +4714,7 @@ static void winSortMain(WindowWork* wp) {
             wp->sortSel = wp->sortNum - 1;
         }
     } else if (rep & DEMO_STICK_DOWN) {
-        psndSFXOn(SFX_NAME_WORD(0x20005));
+        WIN_SFX(SFX_NAME_WORD(0x20005), RMS_CURSOR);
 #if VERSION >= VERSION_DEMO_EU
         wp->sortRev = 0;
 #endif
@@ -4646,7 +4723,11 @@ static void winSortMain(WindowWork* wp) {
             wp->sortSel = 0;
         }
     } else if (trg & PAD_BUTTON_A) {
+#ifdef TARGET_PC
+        portMenuSfxSorted(wp->sortType);
+#else
         psndSFXOn(SFX_NAME_WORD(0x20012));
+#endif
         sort_data[wp->sortType][wp->sortSel].func(wp);
     }
 #if VERSION <= VERSION_JP
@@ -4727,7 +4808,7 @@ static void winSortGX(WindowWork* wp) {
     GXSetCurrentMtx(0);
 
     if (wp->sortType == 7) {
-        GXSetScissor((u32)(16.0f + (16.0f + (304.0f + wp->item.mailX))),
+        WIDE_SCISSOR((u32)(16.0f + (16.0f + (304.0f + wp->item.mailX))),
                      (u32)(40.0f + (240.0f - wp->item.mailY)), 0x200, 0xC0);
     }
 
@@ -4951,7 +5032,7 @@ static void winMailDisp(WindowWork* wp) {
                     winTexSet(0x65 + (kind + 1) % 10, (Vec){2.0f + (104.0f + wp->item.mailX), wp->item.mailScroll + (((wp->item.mailY - 56.0f) - (f32)(i * 40)) - 3.0f), 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white);
                     winFontInit();
 #if VERSION >= VERSION_US
-                    winFontSetWidth((Vec){120.0f + wp->item.mailX, wp->item.mailScroll + (8.0f + ((wp->item.mailY - 56.0f) - (f32)(i * 40))), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, 230.0f, msgSearch(mail->name));
+                    winFontSetWidth((Vec){120.0f + wp->item.mailX, wp->item.mailScroll + (8.0f + ((wp->item.mailY - 56.0f) - (f32)(i * 40))), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, 230.0f, MSG_PLAIN(msgSearch(mail->name)));
 #else
                     winFontSetLabel((Vec){120.0f + wp->item.mailX, wp->item.mailScroll + (8.0f + ((wp->item.mailY - 56.0f) - (f32)(i * 40))), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, mail->name);
 #endif
@@ -4981,20 +5062,20 @@ static void winMailDisp(WindowWork* wp) {
             winTexSet(0x65 + (kind2 + 1) % 10, (Vec){2.0f + (104.0f + wp->item.mailX), (wp->item.mailY - 56.0f) - 3.0f, 0.0f}, (Vec){1.0f, 1.0f, 1.0f}, white);
             winFontInit();
 #if VERSION >= VERSION_US
-            winFontSetWidth((Vec){120.0f + wp->item.mailX, 8.0f + (wp->item.mailY - 56.0f), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, 230.0f, msgSearch(mail->name));
+            winFontSetWidth((Vec){120.0f + wp->item.mailX, 8.0f + (wp->item.mailY - 56.0f), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, 230.0f, MSG_PLAIN(msgSearch(mail->name)));
 #else
             winFontSetLabel((Vec){120.0f + wp->item.mailX, 8.0f + (wp->item.mailY - 56.0f), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, black, mail->name);
 #endif
 #if VERSION <= VERSION_DEMO_JP
-            GXSetScissor((u32)(32.0f + (304.0f + wp->item.mailX)), (u32)(72.0f + (240.0f - wp->item.mailY)), 0x158, 0xAE);
+            WIDE_SCISSOR((u32)(32.0f + (304.0f + wp->item.mailX)), (u32)(72.0f + (240.0f - wp->item.mailY)), 0x158, 0xAE);
 #else
-            GXSetScissor((u32)(32.0f + (304.0f + wp->item.mailX)), (u32)(72.0f + (240.0f - wp->item.mailY)), 0x158, 0xB1);
+            WIDE_SCISSOR((u32)(32.0f + (304.0f + wp->item.mailX)), (u32)(72.0f + (240.0f - wp->item.mailY)), 0x158, 0xB1);
 #endif
             winTexInit((TEXPalette*)*wp->res->data);
             winTexSet(0x77, (Vec){4.0f + (208.0f + wp->item.mailX), (wp->item.mailY - 56.0f) - 80.0f, 0.0f}, (Vec){1.0f, 7.5f, 1.0f}, col);
             winFontInit();
 #if VERSION >= VERSION_US
-            winFontSetWidth((Vec){80.0f + wp->item.mailX, (wp->item.mailY - 80.0f) + (f32)(wp->item.mailLine * 21), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, (GXColor){0x00, 0x00, 0x00, 0xFF}, 280.0f, msgSearch(mail->body));
+            winFontSetWidth((Vec){80.0f + wp->item.mailX, (wp->item.mailY - 80.0f) + (f32)(wp->item.mailLine * 21), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, (GXColor){0x00, 0x00, 0x00, 0xFF}, 280.0f, MSG_PLAIN(msgSearch(mail->body)));
 #else
             winFontSetLabel((Vec){80.0f + wp->item.mailX, (wp->item.mailY - 80.0f) + (f32)(wp->item.mailLine * 21), 0.0f}, (Vec){0.75f, 0.75f, 0.75f}, (GXColor){0x00, 0x00, 0x00, 0xFF}, mail->body);
 #endif
@@ -5013,7 +5094,7 @@ static void winMailDisp(WindowWork* wp) {
             {
                 winIconInit();
                 if (wp->item.mailLine == 0) {
-                    if ((gp->retraceCount & 0x1F) < 0x14) {
+                    if (WIN_BLINK_ON()) {
                         winIconSet(ICON_1B6, (Vec){360.0f + wp->item.mailX, (20.0f + (wp->item.mailY - 230.0f)) - 24.0f, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
                     }
 #if VERSION <= VERSION_DEMO_JP
@@ -5021,11 +5102,11 @@ static void winMailDisp(WindowWork* wp) {
 #else
                 } else if (wp->item.mailLine + 6 == wp->item.mailLines) {
 #endif
-                    if ((gp->retraceCount & 0x1F) < 0x14) {
+                    if (WIN_BLINK_ON()) {
                         winIconSet(ICON_1B5, (Vec){360.0f + wp->item.mailX, 24.0f + (20.0f + (wp->item.mailY - 230.0f)), 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
                     }
                 } else {
-                    if ((gp->retraceCount & 0x1F) < 0x14) {
+                    if (WIN_BLINK_ON()) {
                         winIconSet(ICON_1B5, (Vec){360.0f + wp->item.mailX, 24.0f + (20.0f + (wp->item.mailY - 230.0f)), 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
                         winIconSet(ICON_1B6, (Vec){360.0f + wp->item.mailX, (20.0f + (wp->item.mailY - 230.0f)) - 24.0f, 0.0f}, (Vec){0.6f, 0.6f, 0.6f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
                     }

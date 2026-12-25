@@ -403,6 +403,9 @@ void salPcSetCategoryGain(int cat, float gain) {
 }
 
 u8 salPcVoiceTag[SYNTH_MAX_VOICES] PORT_HOST_DATA;
+/* a sequence's slot tag (a song-type sound effect's, pmario_sound.c), by sequence instance as salPcSeqCat: its
+   voices count as that slot's, as an effect's do (else the remake's stand-in heard the game's as silent: muted) */
+u8 salPcSeqTag[256] PORT_HOST_DATA;
 volatile s32 salPcTagPeak[SAL_PC_TAGS] PORT_HOST_DATA;
 static int sTag PORT_HOST_DATA;
 /* (the loudness: each slot's sum of squares and the quantum it was first heard in, -1 not yet) */

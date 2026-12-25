@@ -7,6 +7,8 @@
 #include "wide_x.h"
 #include "port/platform.h"
 #include "port/remake_icons.h" /* the remake's Star Power pieces */
+#include "port/sac_sync.h" /* a shared online battle: the player's minigame on every screen */
+#include <stdio.h>
 #endif
 #include "driver/fadedrv.h"
 #include "eff/eff_starstone.h"
@@ -480,7 +482,29 @@ static USER_FUNC(zubastar_main) {
         pts[3] = (Vec){-96.0f, -240.0f, 0.0f};
         zubastar_create_takaku(4, pts);
         w->cursor.pos = (Vec){0.0f, -1000.0f, 0.0f};
+#ifdef TARGET_PC
+        portSacStart(0);
+#endif
     }
+#ifdef TARGET_PC
+    if (w->phase == 40) {
+        int level = w->level;
+        if (portSacResult(1, &level, 1)) {
+            w->level = level < 0 ? 0 : level > 5 ? 5 : level;
+            printf("[sac] Supernova: level %d\n", (int)w->level);
+            fflush(stdout);
+        } else {
+            goto disp; /* (another player's still going: its outcome isn't here yet) */
+        }
+    } else {
+        if (portSacCut() && w->phase == 11) {
+            w->acTimer = 0;
+        }
+        if (portSacBegin(NULL)) {
+            goto disp; /* (another player's: held until their next presses are here) */
+        }
+    }
+#endif
     switch (w->phase) {
         case 0:
             w->phase = 5;
@@ -866,6 +890,10 @@ static USER_FUNC(zubastar_main) {
                 break;
         }
     }
+#ifdef TARGET_PC
+    portSacEnd();
+disp:
+#endif
     dispEntry((CameraId)CAMERA_2D, 900.0f, 1, zubastar_disp2D, NULL);
     return 0;
 }
@@ -884,6 +912,9 @@ static USER_FUNC(zubastar_bomb) {
     s32 i;
     s32 k;
     if (isFirstCall) {
+#ifdef TARGET_PC
+        portInterpOwnFramePass((void*)zubastar_capture); /* (the game's frame's: platform.h) */
+#endif
         dispEntry((CameraId)CAMERA_2D, 0.0f, 0, zubastar_capture, NULL);
         w->phase = 0;
         return 0;

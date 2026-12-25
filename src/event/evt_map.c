@@ -19,6 +19,12 @@
 #include "evt/evt_map.h"
 #include "eff/eff_torch.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/lent_moves.h"
+#define CURSE_CHK(x) portMoveHas(x) /* (his own, or lent by a mode) */
+#else
+#define CURSE_CHK(x) (s32)pouchCheckItem(x)
+#endif
 // FAKE: evt_map.c calls mapObjSetColor through this prototype (the types it was compiled with) instead of the one in driver/mapdrv.h; same registers, behaviour-identical.
 typedef void (*MapObjSetColorGxcolorFn)(const char*, GXColor);
 
@@ -492,7 +498,7 @@ USER_FUNC(evt_map_entry_airport_harbor) {
         case 0:
             if (!animGroupBaseAsync("p_hikohki", 0, NULL))
                 return EVT_RETURN_BLOCK;
-            if ((s32)pouchCheckItem(ITEM_PLANE_CURSE) == 1) {
+            if (CURSE_CHK(ITEM_PLANE_CURSE) == 1) {
                 lw[0] = (EvtWord)name;
                 lw[1] = (EvtWord)hit;
                 evtRunCaseEntry(0, 0, hit, 0, evt_ride_airport, lw);
@@ -504,7 +510,7 @@ USER_FUNC(evt_map_entry_airport_harbor) {
         case 1:
             if (!animGroupBaseAsync("p_hune", 0, NULL))
                 return EVT_RETURN_BLOCK;
-            if ((s32)pouchCheckItem(ITEM_BOAT_CURSE) == 1) {
+            if (CURSE_CHK(ITEM_BOAT_CURSE) == 1) {
                 lw[0] = (EvtWord)name;
                 lw[1] = (EvtWord)hit;
                 evtRunCaseEntry(0, 0, hit, 0, evt_ride_airport, lw);

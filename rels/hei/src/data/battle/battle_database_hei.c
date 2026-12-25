@@ -2454,7 +2454,7 @@ NpcTerritoryInfo btl_hei_setup_no_tbl[] = {
 #include "port/directors_cut.h"
 
 /*
- * The remake's map changes (port/include/port/remake_maps.h, "remake_ambushes"): an ambush on the way to
+ * Paper Cut's own ambush (port/include/port/remake_maps.h, "remake_ambushes": and more), on the way to
  * Shhwonk Fortress. A third Paragoomba in hei_06, the last field before the fortress, that brings the fight of
  * hei_04's (BTLNO_HEI_04_01: Paragoomba x3, or a Paragoomba and a Koopa Troopa).
  */
@@ -2475,8 +2475,79 @@ static const PortDirectorsCutEnemy rm_hei_ambushes[] = {
     {NULL},
 };
 
-/** Hands the remake's ambush to the port; hei.c's _prolog calls it. */
+/*
+ * The partner field trials' (port/include/port/field_trials.h): Goombella's Meadow Tattles needs a Bald Cleft, and
+ * the game's only ones in Petal Meadows are hei_03's two pillar guards, there only until the gate opens
+ * (STORY_STG1_04_BALD_CLEFT, hei_03.c's init): after chapter 1 the trial's target was nowhere in the area (GitHub
+ * #148). While that trial runs, a Bald Cleft roams hei_03's floor, with the room's own fight (BTLNO_HEI_03_01:
+ * Bald Cleft x2) as a field battle's.
+ */
+static NpcSetupBattleInfo ft_hei_03_cleft = {
+    "pc_ft_cleft", // name
+    NULL, 0, // mapName..fixedItem
+    -1, // swFlag
+    NULL, // altSelect
+    btlgrpsel_hei_btlno_hei_03_01_off, // select
+    0, 0, // battleFlags, randomMode
+    {{5, 5}, {0}, {0}, {0}, {0}, {5, 5}, {0}, {0}, {5, 5}, {0}, {10, 10}, {0}, {1, 1}, {0}, {0}, {0}}, // randomRanges
+    "BGM_ZAKO_BATTLE1", // bgmName
+};
+
+static const PortDirectorsCutEnemy ft_hei_foes[] = {
+    {"hei_03", "pc_ft_cleft", "シンノスケ", "シンノスケ", {0.0f, 0.0f, 60.0f}, {120.0f, 50.0f, 60.0f},
+     {250.0f, 100.0f, 120.0f}, &ft_hei_03_cleft},
+    {NULL},
+};
+
+#include "port/remake_maps.h"
+
+/*
+ * The remake's ambush here (port/src/common/remake_ambush_pc.c): one Koopa Troopa out of hei_02's bush.
+ */
+static BattleUnitSetup rm_hei_scene_party[] = {
+    {
+        &unit_nokonoko, // unitKindParams
+        1, // alliance
+        {0}, // pad_05
+        BATTLE_PHASE_ENEMY, // attackPhase
+        {90.0f, 0.0f, 0.0f}, // position
+        0, // hitOffsetX
+        {0}, // unitWork
+        battle_item_nokonoko, // itemDropTable
+    },
+};
+
+static BattleGroupSetup rm_hei_scene_group = {
+    1, // numEnemies
+    rm_hei_scene_party, // enemyData
+    25, // heldItemWeight
+    25, // randomItemWeight
+    50, // noItemWeight
+    battle_heart_drop_param_default, // hpDropTable
+    battle_flower_drop_param_default, // fpDropTable
+    5, // reserved_1C
+};
+
+static NpcBattleSelect rm_hei_scene_select[] = {
+    {10, &rm_hei_scene_group, &hei_btlstage_data[1]},
+    {0},
+};
+
+static NpcSetupBattleInfo rm_hei_scene_battle = {
+    "pc_rm_hei_02", // name
+    NULL, 0, // mapName..fixedItem
+    -1, // swFlag
+    NULL, // altSelect
+    rm_hei_scene_select, // select
+    0, 0, // battleFlags, randomMode
+    {{5, 5}, {0}, {0}, {0}, {0}, {5, 5}, {0}, {0}, {10, 10}, {0}, {5, 5}, {0}, {1, 1}, {0}, {0}, {0}}, // randomRanges
+    "BGM_ZAKO_BATTLE1", // bgmName
+};
+
+/** Hands the ambushes and the field trials' foes to the port; hei.c's _prolog calls it. */
 void hei_remake_ambushes(void) {
+    portRemakeSceneFoe("hei", &rm_hei_scene_battle);
     portRemakeAmbushRel("hei", rm_hei_ambushes);
+    portFieldTrialFoesRel("hei", ft_hei_foes);
 }
 #endif

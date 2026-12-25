@@ -33,6 +33,9 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/remake_maps.h"
+#include "port/owed_mail.h"
+#include "port/story_line.h"
+#include "port/statesync.h"
 #endif
 
 //.bss
@@ -230,18 +233,30 @@ USER_FUNC(evt_bero_mapchange) {
 
     map = (const char*)evtGetValue(event, args[0]);
     bero = (const char*)evtGetValue(event, args[1]);
-    if (isFirstCall) {
 #ifdef TARGET_PC
+    if (isFirstCall) {
+        event->userdata[0] = 0;
+    }
+    if (event->userdata[0] == 0 && !portStateSyncMapChangeHeld(map, bero)) {
+        event->userdata[0] = 1;
         gPortMapChangeByGame = 1;
-#endif
         seqSetSeq(SEQ_MAP_CHANGE, map, bero);
     }
+#else
+    if (isFirstCall) {
+        seqSetSeq(SEQ_MAP_CHANGE, map, bero);
+    }
+#endif
     return EVT_RETURN_BLOCK;
 }
 
 /** s32 retIndex */
 USER_FUNC(evt_bero_get_entername) {
+#ifdef TARGET_PC
+    evtSetValue(event, *event->args, (EvtWord)portRemakePipeEnterName(gp->beroEnterName));
+#else
     evtSetValue(event, *event->args, (EvtWord)&gp->beroEnterName);
+#endif
     return EVT_RETURN_DONE;
 }
 
@@ -409,6 +424,8 @@ USER_FUNC(PORT_HOOKABLE(evt_bero_get_info)) {
         return EVT_RETURN_DONE;
     }
     portRemakeMapsRoom(event); /* the remake's map changes (port/remake_maps.h): an exit pointed elsewhere, new things */
+    portOwedMailRoom(event);   /* Peach's mail owed on a way back that missed its room (port/owed_mail.h) */
+    portStoryLineRoom();       /* the Ultra Boots' chest, passed by (port/story_line.h) */
 #endif
 
     {
@@ -418,6 +435,11 @@ USER_FUNC(PORT_HOOKABLE(evt_bero_get_info)) {
             if (!en->hitName) {
                 break;
             }
+#ifdef TARGET_PC
+            if (!h && portRemakePipeTop(en->hitName, (float[3]){0})) {
+                continue; /* the remake's pipe: placed as the room comes in (port/remake_maps.h) */
+            }
+#endif
             if (!h) {
                 mapErrorEntry(1, en->hitName);
             }
@@ -702,6 +724,15 @@ USER_FUNC(bero_get_position_normal) {
  * Start and end points for pipe travel: id 0 goes into the pipe, otherwise out of it;
  * side pipes move a units along X (floor-snapped), up/down pipes a units along Y, others stay at the hit object.
  */
+#ifdef TARGET_PC
+/* a pipe's place: the remake's pipe room's (port/remake_maps.h) may not stand there yet */
+static void beroPipePos(const char* name, Vec* at) {
+    if (!portRemakePipeTop(name, &at->x)) {
+        hitObjGetPos(name, at);
+    }
+}
+#define hitObjGetPos beroPipePos
+#endif
 static void bero_get_position_pipe_sub(s32 id, s32 a, EvtWord name, s32 kind, Vec* start, Vec* end) {
     f32 hx, hy, hz, dist, nx, ny, nz;
     f32 ofs;
@@ -752,6 +783,9 @@ static void bero_get_position_pipe_sub(s32 id, s32 a, EvtWord name, s32 kind, Ve
             break;
     }
 }
+#ifdef TARGET_PC
+#undef hitObjGetPos
+#endif
 
 // Sets BeroS*/BeroE* for a pipe (args: 0 in / 1 out, length), 37.5 lower for upward pipes.
 // Retail also sets the bottomless-pit respawn to the end point.

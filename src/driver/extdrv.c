@@ -22,6 +22,9 @@
 typedef void (*AnimPoseDisp_MakeExtTextureLocalFn)(const char*, const char*, f32, f32, GXTexObj*, void***, s32*, s32*, s32*, s32*);
 
 static ExtdrvWork work[2];
+#ifdef TARGET_PC
+static const ExtdrvTexInfo* sPortTexInfo[2]; /* field, battle: extEntry's list (port/remake_swarm.h draws from it) */
+#endif
 static u8 shadow_dl[32];
 static f32 shadow_vtx[16];
 static f32 shadow_coord[8];
@@ -30,6 +33,12 @@ static f32 shadow_coord[8];
 static inline ExtdrvWork* extGetWork(void) {
     return gp->inBattle ? &work[1] : &work[0];
 }
+
+#ifdef TARGET_PC
+const ExtdrvTexInfo* portExtTexInfo(void) {
+    return extGetWork()->poses != NULL ? sPortTexInfo[gp->inBattle ? 1 : 0] : NULL;
+}
+#endif
 
 static void extMakeTexture(CameraId camId, void* param);
 static s32 compare(const void* a, const void* b);
@@ -147,6 +156,9 @@ void extEntry(s32 poseNum, ExtdrvTexInfo* texInfo, void (*initFunc)(void), void 
     }
     PSMTXIdentity(wp->shadowMtx);
     dispEntry(CAMERA_OFFSCREEN, 0.0f, 1, extMakeTexture, texInfo);
+#ifdef TARGET_PC
+    sPortTexInfo[gp->inBattle ? 1 : 0] = texInfo;
+#endif
     if (initFunc != NULL) {
         initFunc();
     }
@@ -235,6 +247,9 @@ void extReset(void) {
         __memFree(HEAP_EXT, wp->dlSize);
     }
     memset(wp, 0, sizeof(ExtdrvWork));
+#ifdef TARGET_PC
+    sPortTexInfo[gp->inBattle ? 1 : 0] = NULL;
+#endif
 }
 
 /** The 3D camera's yaw in degrees (0..360), from the direction it looks along. */

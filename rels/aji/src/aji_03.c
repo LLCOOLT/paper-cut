@@ -1316,7 +1316,11 @@ static USER_FUNC(evt_itemNameToItemID) {
     ItemEntry* item = itemNameToPtr(name);
 
     strncpy(tmp, name, sizeof(tmp));
+#ifdef TARGET_PC
+    evtSetValue(event, args[1], item != NULL ? item->itemId : 0); /* PC port: gone meanwhile (online: taken in the host's game) */
+#else
     evtSetValue(event, args[1], item->itemId);
+#endif
     evtSetValue(event, args[2], (EvtWord)name);
     return EVT_RETURN_DONE;
 }

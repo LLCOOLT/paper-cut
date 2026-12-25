@@ -28,6 +28,9 @@
 #include "evt/evt_msg.h"
 #include "evt/evt_npc.h"
 #include "evt/evt_seq.h"
+#ifdef TARGET_PC
+#include "port/statesync.h"
+#endif
 #include "evt/evt_snd.h"
 #include "evt/evt_twoddisp.h"
 #include "koopa.h"
@@ -317,6 +320,9 @@ static USER_FUNC(kpa_add_coin) {
  * kpa_03, 3: kpa_05). Called on a timeout, a pit fall or lethal damage.
  */
 EVT_BEGIN(kpa_dead)
+#ifdef TARGET_PC
+    CALL(portEvtHostsOwn) // online: the host's Bowser dies, never a guest's copy of him
+#endif
     IF_INT_EQUAL(LSWF(3), 1)
         RETURN
     END_IF
@@ -394,6 +400,9 @@ EVT_END()
  * waits until Bowser stands on a hit object again (he has landed at the bottom of the pit), then runs kpa_dead.
  */
 EVT_BEGIN(kpa_fall_sub)
+#ifdef TARGET_PC
+    CALL(portEvtHostsOwn) // online: the host's Bowser falls, never a guest's copy of him
+#endif
     CALL(evt_cam_letter_box_disable, 1)
     CALL(evt_cam_letter_box_onoff, 0, 0)
     CALL(evt_mario_key_onoff, 0)

@@ -9,6 +9,7 @@
 #include "driver/mapdrv.h"
 #ifdef TARGET_PC
 #include "port/paper_box.h"
+#include "port/platform.h" /* portInterpRetraceF */
 
 /* PC port: one ribbon quad into the paper capture's box (port/paper_box.h), as the pixel engine counts it:
  * corners at x = -1 / +1 under the two segment matrices (view x model), the texture animdrv set up */
@@ -91,7 +92,12 @@ void vivihimo(Mtx a, Mtx b, f32 speed, f32 scale, f32 offA, f32 offB) {
                 off.z = -dir.z;
                 dn = off;
             }
+#ifdef TARGET_PC
+            /* (the frame count between game frames in an in-between frame, 120 fps and up: port/platform.h) */
+            wob = (f32)sin(0.1f * (portInterpRetraceF() * speed));
+#else
             wob = (f32)sin(0.1f * ((f32)gp->retraceCount * speed));
+#endif
             wob = wob * 2.5f;
             PSVECSubtract(&pw->p1, &pw->p0, &delta);
             pt = pts;

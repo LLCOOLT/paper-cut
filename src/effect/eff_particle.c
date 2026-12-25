@@ -10,6 +10,11 @@
 #include <dolphin/mtx.h>
 #include "libc_decls.h"
 #include <math.h>
+#ifdef TARGET_PC
+#include "port/interp_clock.h" /* PORT_RETRACE_F: between game frames at high frame rates */
+#else
+#define PORT_RETRACE_F() ((f32)gp->retraceCount)
+#endif
 
 typedef struct ParticleItem {
     s32 next; // 0x0
@@ -351,7 +356,7 @@ static void effParticleDisp(CameraId cameraId, EffectEntry* effect) {
         PSMTXConcat(cam->view, mX, mX);
         PSMTXRotRad(mT, 'y', d2r * -camGetPtr(cameraId)->viewYaw);
         PSMTXConcat(mX, mT, mX);
-        PSMTXRotRad(mT, 'x', d2r * (f32)((gp->retraceCount + idx) % 360 * 10));
+        PSMTXRotRad(mT, 'x', d2r * (fmodf(PORT_RETRACE_F() + (f32)idx, 360.0f) * 10.0f));
         PSMTXConcat(mX, mT, mX);
         GXLoadPosMtxImm(mX, 0);
         GXSetCurrentMtx(0);

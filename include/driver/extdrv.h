@@ -76,3 +76,7 @@ void extLoadShadowTev(void);
 void extLoadShadowRenderMode(void);
 void extLoadShadowMtx(Mtx mtx);
 void extDrawShadow(void);
+#ifdef TARGET_PC
+/* PC port: the list extEntry was given (the driver itself keeps none), a pose's texId its line in it; NULL: no crowd */
+const ExtdrvTexInfo* portExtTexInfo(void);
+#endif

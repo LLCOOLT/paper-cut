@@ -314,7 +314,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                             yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle2_minigame1"), 165);
 #endif
                             if (wp->mul < 0x100) {
-                                sprintf(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
+                                MSG_SPRINTF(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
                             } else {
                                 sprintf(buf, "%2d", wp->mul - 0x100);
                             }
@@ -325,13 +325,13 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
 #else
                             yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle5_minigame1"), 165);
 #endif
-                            sprintf(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
+                            MSG_SPRINTF(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
                             FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 8.0f + wp->y, 18.0f, buf);
                         }
                     }
                 } else {
                     FontDrawColor((GXColor){0xFF, 0x3F, 0x3F, 0xFF});
-                    sprintf(buf, msgSearch("menu_error_minigame1"));
+                    MSG_SPRINTF(buf, msgSearch("menu_error_minigame1"));
 #if VERSION >= VERSION_US
                     yuuDrawRight(150.4f, 56.0f + wp->y, 1.0f, buf, 140, wp);
 #else
@@ -390,23 +390,23 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                                     break;
                             }
                             if (wp->mul < 0x100) {
-                                sprintf(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
+                                MSG_SPRINTF(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
                             } else {
                                 sprintf(buf, "%2d", wp->mul - 0x100);
                             }
                             FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 8.0f + wp->y, 18.0f, buf);
                         } else if (wp->mul < 0) {
                             FontDrawMessage(-150.4f + wp->x, 8.0f + wp->y, msgSearch("menu_subtitle5_minigame1"));
-                            sprintf(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
+                            MSG_SPRINTF(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
                             FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 8.0f + wp->y, 18.0f, buf);
                         }
                     }
                 } else {
                     FontDrawColor((GXColor){0xFF, 0x3F, 0x3F, 0xFF});
                     if (wp->type == 3) {
-                        sprintf(buf, msgSearch("menu_error_minigame2"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame2"));
                     } else {
-                        sprintf(buf, msgSearch("menu_error_minigame3"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame3"));
                     }
                     FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 56.0f + wp->y, 18.0f, buf);
                 }
@@ -470,7 +470,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                             yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, str, 165);
                             FontDrawScale(1.0f);
                             if (wp->mul < 0x100) {
-                                sprintf(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
+                                MSG_SPRINTF(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
                             } else {
                                 sprintf(buf, "%2d", wp->mul - 0x100);
                             }
@@ -478,16 +478,16 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                         } else if (wp->mul < 0) {
                             yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle5_minigame1"), 165);
                             FontDrawScale(1.0f);
-                            sprintf(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
+                            MSG_SPRINTF(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
                             FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 8.0f + wp->y, 18.0f, buf);
                         }
                     }
                 } else {
                     FontDrawColor((GXColor){0xFF, 0x3F, 0x3F, 0xFF});
                     if (wp->type == 3) {
-                        sprintf(buf, msgSearch("menu_error_minigame2"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame2"));
                     } else {
-                        sprintf(buf, msgSearch("menu_error_minigame3"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame3"));
                     }
 #if VERSION >= VERSION_US
                     yuuDrawLeft(37.59999f + wp->x, 56.0f + wp->y, 1.0f, buf, 140);
@@ -520,7 +520,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                             yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle2_minigame4"), 165);
 #endif
                             if (wp->mul < 0x100) {
-                                sprintf(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
+                                MSG_SPRINTF(buf, msgSearch("menu_subtitle4_minigame1"), wp->mul);
                             } else {
                                 sprintf(buf, "%2d", wp->mul - 0x100);
                             }
@@ -531,13 +531,13 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
 #else
                             yuuranking_draw_msg_fit(-150.4f + wp->x, 8.0f + wp->y, 1.0f, msgSearch("menu_subtitle5_minigame1"), 165);
 #endif
-                            sprintf(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
+                            MSG_SPRINTF(buf, msgSearch("menu_subtitle6_minigame1"), -wp->mul);
                             FontDrawStringPitch(wp->x + (150.4f - fontlenpitch(buf, 18)), 8.0f + wp->y, 18.0f, buf);
                         }
                     }
                 } else {
                     FontDrawColor((GXColor){0xFF, 0x3F, 0x3F, 0xFF});
-                    sprintf(buf, msgSearch("menu_error_minigame4"));
+                    MSG_SPRINTF(buf, msgSearch("menu_error_minigame4"));
 #if VERSION >= VERSION_US
                     yuuDrawLeft(37.59999f + wp->x, 56.0f + wp->y, 1.0f, buf, 140);
 #else
@@ -550,7 +550,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
         FontDrawScale(1.0f);
         FontDrawColor((GXColor){0x00, 0x00, 0x00, 0xFF});
 #if VERSION <= VERSION_DEMO_JP
-        sprintf(buf, msgSearch("menu_subtitle3_totalmonte"));
+        MSG_SPRINTF(buf, msgSearch("menu_subtitle3_totalmonte"));
         FontDrawMessage(-150.4f + wp->x, -40.0f + wp->y, buf);
 #else
         yuuranking_draw_msg_fit(-150.4f + wp->x, -40.0f + wp->y, 1.0f, msgSearch("menu_subtitle3_totalmonte"), 165);
@@ -666,7 +666,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
 #if VERSION >= VERSION_US
                         yuuDrawLeft(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), 1.0f, msgSearch("menu_error_minigame1"), 160);
 #else
-                        sprintf(buf, msgSearch("menu_error_minigame1"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame1"));
                         FontDrawMessage(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), buf);
 #endif
                     }
@@ -696,9 +696,9 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
                         FontDrawStringPitch(75.19998f + wp->x, wp->y + (104.0f - 24.0f * ofs), 18.0f, buf);
                     } else {
                         if (wp->type == 3) {
-                            sprintf(buf, msgSearch("menu_error_minigame2"));
+                            MSG_SPRINTF(buf, msgSearch("menu_error_minigame2"));
                         } else {
-                            sprintf(buf, msgSearch("menu_error_minigame3"));
+                            MSG_SPRINTF(buf, msgSearch("menu_error_minigame3"));
                         }
 #if VERSION >= VERSION_US
                         yuuDrawLeft(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), 1.0f, buf, 160);
@@ -721,7 +721,7 @@ static void evt_yuuranking_disp_func(CameraId camera, void* param) {
 #if VERSION >= VERSION_US
                         yuuDrawLeft(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), 1.0f, msgSearch("menu_error_minigame4"), 160);
 #else
-                        sprintf(buf, msgSearch("menu_error_minigame4"));
+                        MSG_SPRINTF(buf, msgSearch("menu_error_minigame4"));
                         FontDrawMessage(-75.200005f + wp->x, wp->y + (104.0f - 24.0f * ofs), buf);
 #endif
                     }

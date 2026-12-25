@@ -5,6 +5,9 @@
 #include "evt/evt_cmd.h"
 #include "evt/evt_bero.h"
 #include "tou.h"
+#ifdef TARGET_PC
+#include "port/glitz_champ_pass.h" /* (after chapter 3: the corridor door opens for the champion) */
+#endif
 #include "evt/evt_npc.h"
 #include "evt/evt_cam.h"
 #include "evt/evt_case.h"
@@ -317,9 +320,20 @@ EVT_BEGIN(tou_11_init_evt)
         CALL(evt_hitobj_onoff, STRING("a_pos_1"), 1, 0)
     END_IF
     CALL(evt_mapobj_flag_onoff, MAPOBJ_GROUP, 1, STRING("kuro_1"), MAPOBJ_FLAG_HIDE)
+#ifdef TARGET_PC
+    // The champion's pass (port/include/port/glitz_champ_pass.h): after chapter 3 the door to the corridor opens as
+    // any other; otherwise (and for the title match's shut-in) it sticks shut, as the game has it.
+    CALL(portEvtGlitzPass, LW(3))
+    IF_INT_EQUAL(LW(3), 1)
+        CALL(portEvtGlitzPassLog, STRING("the corridor door"))
+    ELSE
+#endif
     SET_VALUE(LW(0), 0)
     CALL_CHILD(bero_case_switch_off)
     CALL(evt_run_case_evt, CASE_COND_FRONT_A, 1, STRING("n_bero"), 0, PTR(evt_tojikome_msg), 0)
+#ifdef TARGET_PC
+    END_IF
+#endif
     CALL(evt_bero_get_entername, LW(0))
     IF_STR_EQUAL(LW(0), STRING("nidome"))
         CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STG3_TOU2"))

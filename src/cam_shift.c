@@ -5,6 +5,10 @@
 #include "system.h"
 #include "cam_road.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include <math.h>
+#include "port/remake_roadcam.h" /* portRemakeRoadLeadLimit */
+#endif
 
 typedef struct CamShiftWork {
     f32 current;            // 0x0
@@ -38,6 +42,37 @@ static CamShiftWork work;
  */
 static CamShiftWork* wp = &work;
 
+#ifdef TARGET_PC
+static f32 sWalkSide; /* the side the lead last filled up for: -1, 1, 0 none */
+
+/* On the remake's own camera road the goal is its newest curve's limit on the side Mario walks to and follows that limit
+ * every frame. A lead past it (he came onto a curve with a smaller one) goes toward a little under it at
+ * the GameCube's own pace for a view going back (PORT_LEAD_BACK), stopping at it, in place of the normal step: 1 when it
+ * did that */
+static int remakeLead(void) {
+    f32 limit;
+    f32 n;
+    if (!portRemakeRoadLeadLimit(&limit)) {
+        return 0;
+    }
+    wp->target = sWalkSide * limit;
+    if (wp->current <= limit && wp->current >= -limit) {
+        return 0;
+    }
+    n = getV60FPS(1.0f, wp->prevTime, camShiftClock());
+    n = 1.0f - powf(1.0f - PORT_LEAD_BACK, n > 0.0f ? n : 0.0f);
+    if (wp->current > 0.0f) {
+        wp->current += (limit - PORT_LEAD_PAST - wp->current) * n;
+        wp->current = wp->current < limit ? limit : wp->current;
+    } else {
+        wp->current += (PORT_LEAD_PAST - limit - wp->current) * n;
+        wp->current = wp->current > -limit ? -limit : wp->current;
+    }
+    wp->rate = 0.0f;
+    return 1;
+}
+#endif
+
 /**
  * Clears the sideways camera lead and sets its tuning:
  * 300 units of held stick before it starts, at most 3 units per frame, easing in at 0.002 per frame.
@@ -54,6 +89,9 @@ void camShiftInit(void) {
     wp->accel = 0.002f;
     wp->lastX = 0.0f;
     wp->lastZ = 0.0f;
+#ifdef TARGET_PC
+    sWalkSide = 0.0f;
+#endif
 }
 
 /**
@@ -79,6 +117,9 @@ void camShiftMain(CameraEntry* camera, MarioWork* mario, f32* out) {
         stick = 0.0f;
         wp->target = stick;
         wp->active = 1.0f;
+#ifdef TARGET_PC
+        sWalkSide = 0.0f;
+#endif
     } else {
         stick = (s8)mario->wStickDir1;
         if (stick > 0.0f) {
@@ -108,6 +149,9 @@ void camShiftMain(CameraEntry* camera, MarioWork* mario, f32* out) {
                 }
                 wp->target = -shiftRate;
                 wp->stickAccum = -wp->stickLimit;
+#ifdef TARGET_PC
+                sWalkSide = -1.0f;
+#endif
             }
         } else {
             if (wp->stickAccum < 0.0f) {
@@ -122,9 +166,19 @@ void camShiftMain(CameraEntry* camera, MarioWork* mario, f32* out) {
                 }
                 wp->target = shiftRate;
                 wp->stickAccum = wp->stickLimit;
+#ifdef TARGET_PC
+                sWalkSide = 1.0f;
+#endif
             }
         }
     }
+
+#ifdef TARGET_PC
+    if (!reset && remakeLead()) {
+        *out = wp->current;
+        return;
+    }
+#endif
 
     if (wp->active) {
         wp->rate += getV60FPS(wp->accel, wp->prevTime, camShiftClock());
@@ -192,4 +246,7 @@ void camShiftReset(void) {
     wp->accel = 0.002f;
     wp->lastX = 0.0f;
     wp->lastZ = 0.0f;
+#ifdef TARGET_PC
+    sWalkSide = 0.0f;
+#endif
 }
