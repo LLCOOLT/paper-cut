@@ -197,7 +197,7 @@ function pose(x) {
   const text = String((await lobby.fetch(new Request("https://lobby/budget"))).body);
   const m = text.match(/^budget (\d+) (\d+) \S+\nhubs (\d+) (\d+)/);
   check("/budget's two lines", m !== null, text);
-  check("the hubs' share counted apart (with the walkers' closes above)", m && Number(m[3]) >= 100 && Number(m[3]) < 110 && Number(m[4]) === 30000, text);
+  check("the hubs' share counted apart (with the walkers' closes above)", m && Number(m[3]) >= 100 && Number(m[3]) < 110 && Number(m[4]) === 27000, text);
   check("the day counts the hubs too", m && Number(m[1]) >= 300, text);
   // (0.7.0) the hubs' count and the day's health record never share a key: a health count, then a hub's meter,
   // and both still read right (before, /budget said "hubs NaN" and the day's health was written over)

@@ -14,6 +14,7 @@
  * the partner's positions. */
 #include "port/mem_guard.h" /* (portMemGuardQuit: the Aurora backend's) */
 #include "port/file_pc.h"
+#include "port/bg_write.h" /* (portLogPipeDrain) */
 #include "battle/battle.h"
 #include "battle/battle_unit.h"
 #include "driver/npcdrv.h"
@@ -197,6 +198,9 @@ void portTestExit(int code) {
 #ifdef TTYD_BACKEND_AURORA
     portMemGuardQuit(); /* (every test's end: the memory guard's record and "[memory] peak over the run") */
 #endif
+    /* (the log's pipe written out while its writer still runs: the exit's own callback can't get back a read the
+       writer had taken from the pipe and not yet written, port/bg_write.h) */
+    portLogPipeDrain(2000);
     _Exit(code);
 }
 

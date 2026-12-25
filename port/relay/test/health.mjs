@@ -62,8 +62,17 @@ function makeStorage() {
       Array.isArray(k) ? new Map(k.filter((x) => store.has(x)).map((x) => [x, copy(store.get(x))])) : copy(store.get(k)),
     put: async (k, v) => void store.set(k, copy(v)),
     delete: async (k) => (Array.isArray(k) ? k.filter((x) => store.delete(x)).length : store.delete(k)),
-    list: async ({ prefix = "" } = {}) =>
-      new Map([...store.keys()].filter((k) => k.startsWith(prefix)).sort().map((k) => [k, copy(store.get(k))])),
+    list: async ({ prefix = "", limit = Infinity } = {}) =>
+      new Map([...store.keys()].filter((k) => k.startsWith(prefix)).sort().slice(0, limit)
+        .map((k) => [k, copy(store.get(k))])),
+    // (a Room's alarm: its kept ends, counted once nobody took them back; run by the test, ringAlarms)
+    alarmAt: null,
+    getAlarm: async function () {
+      return this.alarmAt;
+    },
+    setAlarm: async function (t) {
+      this.alarmAt = t;
+    },
   };
 }
 
@@ -112,6 +121,7 @@ env.ROOMS = {
         const sockets = [];
         const ctx = {
           id: { toString: () => "room-" + id },
+          storage: makeStorage(),
           acceptWebSocket(ws, tags) {
             ws.tags = tags;
             sockets.push(ws);
@@ -151,6 +161,16 @@ const open = async (code, query, ip) => {
 };
 const ticketOf = (ws) => (ws.received.find((m) => m.startsWith("T ticket ")) || "").slice(9);
 const roomOf = (code) => rooms.get(code).room;
+// every room's alarm that is due, rung (as the runtime would)
+const ringAlarms = async () => {
+  for (const { room } of rooms.values()) {
+    const st = room.ctx.storage;
+    if (st.alarmAt !== null && st.alarmAt <= clock) {
+      st.alarmAt = null;
+      await room.alarm();
+    }
+  }
+};
 const leave = async (code, ws, closeCode) => {
   ws.gone = true;
   await roomOf(code).webSocketClose(ws, closeCode);
@@ -220,12 +240,14 @@ minutes(1.5);
 await open("CCCC", "role=watch");
 check(lobbyAsked.count === countsBefore + 2, `a minute on: ${lobbyAsked.count - countsBefore} sends, not 2`);
 const unitsAfter = (await lobbyStorage.get("d:" + new Date().toISOString().slice(0, 10))) || 0;
-check(unitsAfter - unitsBefore === 40, `the counts' own sends in the day's meter: ${unitsAfter - unitsBefore} units, not 40`);
+// (each a request, its health record and the count itself written; a few rows read)
+check(unitsAfter - unitsBefore >= 120 && unitsAfter - unitsBefore <= 140,
+      `the counts' own sends in the day's meter: ${unitsAfter - unitsBefore} units, not 120 to 140`);
 
-// --- the day's budget: a caps host told busy past 80%, turned away past 95% ---
-await lobbyStorage.put("d:" + new Date().toISOString().slice(0, 10), 850 * 20);
+// --- the day's budget: a caps host told busy past 75%, turned away past 85% ---
+await lobbyStorage.put("d:" + new Date().toISOString().slice(0, 10), 780 * 20);
 const dHost = await open("DDDD", "role=host&framed=1&caps=1");
-check(typeof dHost === "object" && dHost.received.includes("T busy"), "a caps host at 85% wasn't told busy");
+check(typeof dHost === "object" && dHost.received.includes("T busy"), "a caps host at 78% wasn't told busy");
 await lobbyStorage.put("d:" + new Date().toISOString().slice(0, 10), 960 * 20);
 check(/^429 .*\[today\]$/.test(String(await open("EEEE", "role=host&framed=1&caps=1"))),
       "a caps host at 96% wasn't turned away (or no reason)");
@@ -263,6 +285,9 @@ minutes(220);
 await leave("BBBB", bGuest3, 1000);
 await leave("BBBB", bHost, 1000);
 await leave("DDDD", dHost, 4999);
+// (the players' ends kept for their reconnects: counted once none came back, 11 minutes on)
+minutes(12);
+await ringAlarms();
 
 // --- /health: rate-limited like the room list (120 a minute an address), then read ---
 let slowAt = 0;
@@ -288,12 +313,16 @@ const want = {
   refused: { no_host: 3, host_taken: 1, full: 2, watch_full: 0, today: 1, removed: 1, blocked: 0, slow_room: 0,
              bad_code: 1, bad_role: 1, not_websocket: 1 },
   resume: { asked: 4, ok: 2, took_over: 1, expired: 1, refused: 1 },
-  end: { clean: 4, away: 1, dropped: 2, replaced: 1, removed: 1, blocked: 0, flood: 1, too_long: 0, bad_split: 0, other: 1 },
+  // (the next release: one session, one end: the guest's drop it came back from, and the connection its second
+  // reconnect replaced, are no ends)
+  end: { clean: 4, away: 1, dropped: 1, replaced: 0, removed: 1, blocked: 0, flood: 1, too_long: 0, bad_split: 0, other: 1 },
   guard: { slow_http: 1, flood: 1, too_long: 0, bad_split: 0, drop: 1, drop_block: 0, busy_told: 1 },
   error: { worker: 1, room_open: 0, room_message: 1, room_close: 0, lobby: 0 },
-  // player connections (watchers aside): the replaced one <1 min; the dropped guest, the removed peer, the
-  // flooder (2 min) and the lockstep guest (3) 1-5; the seat and host (20) 15-60; the rest past 3 h
-  session: { "0_1m": 1, "1_5m": 4, "5_15m": 0, "15_60m": 2, "1_3h": 0, "3h_plus": 3 },
+  // player sessions (watchers aside): the removed peer, the flooder (2 min) and the lockstep guest (3) 1-5; the
+  // seat and host (20) 15-60; the rest past 3 h (the sync room's guest from its first connection, across its
+  // drop and two reconnects)
+  session: { "0_1m": 0, "1_5m": 3, "5_15m": 0, "15_60m": 2, "1_3h": 0, "3h_plus": 3 },
+  room_end: { host_clean: 2, host_away: 0, host_dropped: 0, host_other: 1 },
   life: { "0_1m": 0, "1_5m": 0, "5_15m": 0, "15_60m": 1, "1_3h": 0, "3h_plus": 2 },
   // every close as it came (the relay's own closes come back as their codes too: the flooder's 1008, the
   // removed peer's 4001; the replaced guest's 4000 close never came back here, 1006)

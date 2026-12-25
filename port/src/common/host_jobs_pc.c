@@ -4,6 +4,7 @@
 #include "port/host_jobs.h"
 #include "port/coop_abilities.h"
 #include "port/members.h"
+#include "port/rando_pool.h"
 #include "port/pixl.h"
 #include "port/superluigi.h"
 #include "port/ui_kit.h"
@@ -139,6 +140,9 @@ int portFieldPartnerTalkId(void) {
         return 0;
     }
     m = portFieldPartnerRealId(party);
+    if (portRandoPoolCarried(party->currentMemberId)) {
+        return m; /* (a found partner on a place whose own hasn't joined: never taken for them, port/rando_pool.h) */
+    }
     if (portMemberLuigi(m) == 0) {
         return party->currentMemberId;
     }

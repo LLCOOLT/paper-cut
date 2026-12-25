@@ -1,10 +1,24 @@
 # Paper Cut's online relay (docs/ONLINE_RELAY.md): `npx wrangler deploy` from
-# this folder, on a free Cloudflare account. The free plan's Durable Objects
+# this folder, on a free or paid Cloudflare account. The free plan's Durable Objects
 # are the SQLite-backed kind (new_sqlite_classes).
 name = "papercut-relay"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
 workers_dev = true
+
+# The day's hard limit (src/index.js, dayLimit). As it is, for the free plan: 90,000 of its 100,000, the rest kept for
+# the watch on the faster route's bill. Set a smaller number if other Workers on the account need some of the day. On
+# Workers Paid, take the # off the next two lines: 600,000 a day is at most about $8.50 a month in all
+# (docs/ONLINE_RELAY.md, "What it costs"). At the limit the relay closes until midnight UTC, on either plan.
+# [vars]
+# RELAY_DAY_REQUESTS = "600000"
+
+# A deploy leaves the rooms being played alone: each keeps the code it started with until it's quiet for a moment
+# or over, up to this long (seconds: 4 hours). One still going then is restarted, and its games come back by
+# themselves. To replace a broken relay at once: npx wrangler deploy --durable-objects-code-update-mode immediate
+[durable_objects.code_update_strategy]
+mode = "deferred"
+max_delay = 14400
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -65,18 +79,18 @@ class_name = "Raid"
 tag = "raid-v1"
 new_sqlite_classes = ["Raid"]
 
-# 0.5.1's per-address limits (src/index.js, overLimit): without these bindings the Worker counts in
-# its own memory (best effort). If the account's plan offers the rate limiting binding, uncomment
-# these: the counts are then Cloudflare's, per location, and much harder to get around.
-# [[ratelimits]]
-# name = "ROOM_LIMIT"
-# namespace_id = "1001"
-# simple = { limit = 30, period = 60 }
-#
-# [[ratelimits]]
-# name = "HTTP_LIMIT"
-# namespace_id = "1002"
-# simple = { limit = 120, period = 60 }
+# The limits a minute for one address (src/index.js, overLimit), counted by Cloudflare per location. Should a
+# deploy refuse them (a plan without the rate limiting binding), put a # before each of these lines: the Worker
+# then counts in its own memory (best effort).
+[[ratelimits]]
+name = "ROOM_LIMIT"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "HTTP_LIMIT"
+namespace_id = "1002"
+simple = { limit = 120, period = 60 }
 
 # hub lobbies (0.6.0): one Durable Object per place, shard and hub protocol (src/index.js, the Hub class).
 # RELAY_HUB_DAY_REQUESTS (a [vars] entry) caps the hubs' share of the day; without it, 30% of the day's limit.
@@ -117,3 +131,16 @@ class_name = "Goal"
 [[migrations]]
 tag = "goal-v1"
 new_sqlite_classes = ["Goal"]
+
+# the faster route (0.7.1): the one Durable Object that hands out TURN credentials and watches their bill
+# (src/index.js, the Turn class; docs/ONLINE_RELAY.md, "The faster route"). Off until its four secrets are set
+# (npx wrangler secret put): TURN_KEY_ID, TURN_KEY_TOKEN, TURN_ACCOUNT_ID, TURN_USAGE_TOKEN. RELAY_TURN = "off"
+# turns it off. The limits can be changed in [vars]: RELAY_TURN_DAY_GB (30; more than 32 can cost money),
+# RELAY_TURN_LIFE (3600 seconds, 7200 at most), RELAY_TURN_LIVE (100 credentials at once).
+[[durable_objects.bindings]]
+name = "TURN"
+class_name = "Turn"
+
+[[migrations]]
+tag = "turn-v1"
+new_sqlite_classes = ["Turn"]

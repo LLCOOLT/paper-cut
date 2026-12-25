@@ -1,6 +1,8 @@
 /* Find games on your network: port/include/port/lan_find.h. A host's datagram once a second while it shows its
  * room; the join page's listener; the rooms heard. Plain C, no game state but the online session's (statesync.h):
  * on the headless build too, which is how two test games on one computer find each other. */
+#include "port/online_direct.h"
+#include "port/friends.h"
 #include "port/lan_find.h"
 #include "port/labs.h"
 #include "port/settings.h"
@@ -145,6 +147,9 @@ static int hostedRoom(int* port, char* code, size_t size, int* players) {
     if (portStateSyncPhase() != PORT_SYNC_WAITING && portStateSyncPhase() != PORT_SYNC_LINKED) {
         return 0;
     }
+    if (ssNetRoomBack()) {
+        return 0; /* (its old code, not its again yet: nobody hosts it) */
+    }
     *players = portStateSyncPlayersLinked();
     if (*players < 1) {
         *players = 1;
@@ -163,7 +168,7 @@ static int hostedRoom(int* port, char* code, size_t size, int* players) {
         }
     }
     code[n] = '\0';
-    return n == PORT_ONLINE_CODE_LENGTH; /* (a room: once the relay gave its code) */
+    return n == PORT_ONLINE_CODE_LENGTH && !portFriendsNeverList(code); /* (a room: once the relay gave its code) */
 }
 
 static void sayFrame(unsigned long long now) {
@@ -414,6 +419,7 @@ static void earFrame(unsigned long long now) {
                 printf("[lan] test: joining the room found on this network (%s)\n",
                        L.heard[i].room.byAddress ? "by address" : "by its code");
                 fflush(stdout);
+                portDirectFoundListed(L.heard[i].room.where);
                 if (!portStateSyncJoin(L.heard[i].room.where)) {
                     printf("[lan] test: the join was refused: %s\n", portStateSyncNote());
                     fflush(stdout);

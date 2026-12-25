@@ -24,6 +24,7 @@
 #define PORT_SECTION_MENU
 #include "port/companion_section.h"
 #include "port/labs.h"
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 #include "port/luigi.h" /* portPlayAsName: seat 1 is the pick */
 #include "port/button_markup.h"
 #include "port/text_fit.h"
@@ -32,13 +33,18 @@
 #include "port/companion_menu.h"
 #include "port/menu_tap.h"
 #include "port/menu_typing.h"
+#include "port/calls.h"
+#include "port/friends.h"
+#include "port/online_direct.h"
 #include "port/online.h"
 #include "port/online_menu.h"
+#include "port/online_pages.h" /* the page's lists (SUB_*) and the way back out of them */
 #include "port/online_social.h"
 #include "port/hub.h"
 #include "port/postgame.h"
 #include "port/online_fail.h"
 #include "port/online_status.h"
+#include "port/online_switch.h"
 #include "port/lan_find.h" /* (0.6.0: find games on your network) */
 #include "port/update_check.h"
 #include "port/notes.h"
@@ -77,6 +83,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include "../../../libs/qrcodegen/qrcodegen.h"
 
 /* invite.cpp: an invite link's room code waiting (left there), or taken (once) */
 int portOnlinePeekInvite(char* out, size_t size);
@@ -121,6 +129,7 @@ enum {
     ROW_RULE,        /*   one (arg: its place in portStateSyncRuleDiffAt) */
     ROW_RETRY,       /* the online service couldn't be reached: Try again */
     ROW_GIVE_UP,     /*   and Back */
+    ROW_NEW_ROOM,    /* the old room's code can't be had again: a new room */
     ROW_DIAG,        /* Copy diagnostics (port/include/port/online_status.h) */
     ROW_UPDATE,      /* refused, the friend's Paper Cut newer: Check for updates (port/include/port/update_check.h) */
     ROW_RESUME,      /* the room this game was in when it closed (a crash, the system): back in it */
@@ -161,14 +170,31 @@ enum {
     /* 0.6.0, options where they are met (port/include/port/pou.h's rule): a Settings row shown and changed here */
     ROW_MORE_PAGE, /* Online...'s More options... */
     ROW_SETTING,   /*   a Settings row (arg: its place in sSetRows): the same key, the same locks */
+    /* 0.7.1: friends (pause_friends_aurora.inc) */
+    ROW_PAL_PLAY,   /* Play with <friend> (arg: the friend) */
+    ROW_PAL_OPEN,   /*   they aren't there: Open the room, */
+    ROW_PAL_WAIT,   /*   Wait for them, */
+    ROW_PAL_STOP,   /*   Stop */
+    ROW_PAL_ASKS,   /* <player> wants to be friends (arg: the player) */
+    ROW_PAL,        /* Friends...: one (arg: the friend) */
+    ROW_OLD_PAGE,   /*   Played before... (0.7.0's list) */
+    ROW_PAL_MUTE,   /*   a friend's Mute */
+    ROW_PAL_REMOVE, /*   and Remove friend */
+    ROW_P_ADD,      /* a player of the room: Add as friend, */
+    ROW_P_MUTE,     /*   Mute, */
+    ROW_P_COME,     /*   Come to me, */
+    ROW_P_GO,       /*   Go to them, */
+    ROW_P_REMOVE,   /*   Remove, */
+    ROW_P_CLOSE,    /*   Remove and close */
+    ROW_SAME_YES,   /*   the same name as a friend's: the same person, */
+    ROW_SAME_NO,    /*   or not */
+    ROW_CALL_ALL,   /* Players...: Call everyone */
+    ROW_DOOR,       /*   New players: Let in, Kept out */
+    ROW_QR,         /* the invite's QR code */
+    ROW_PAGES,      /* a list longer than the page: More */
+    ROW_GROUP,      /* a page of rows that belong together (arg: its SUB_*; pause_online_pages.inc) */
 };
 
-/* the page's lists: the front, Invite online, Who's who, the dungeon master's commander; 0.6.0's hub lobbies
-   (the hub, its emotes, its phrases), friends (the list, one of them, a letter to them), who takes the room (the
-   hand-off) and Lua party modes (the modes, their last results) */
-enum { SUB_MAIN, SUB_INVITE, SUB_SEATS, SUB_DM, SUB_RUSH, SUB_PLAYERS, SUB_RULES, SUB_HUB, SUB_HUB_EMOTES,
-       SUB_HUB_SAYS, SUB_FRIENDS, SUB_FRIEND, SUB_HANDOFF, SUB_LUA, SUB_LUA_RESULTS, SUB_LETTER,
-       SUB_OPTIONS /* Online...'s More options...: the online options that were only on the Settings page */ };
 static int sSub;
 static int sFriendAt; /* SUB_FRIEND: which friend */
 static int sHandoffLeave; /* SUB_HANDOFF: opened by Leave the room (the host leaves once it's passed on) */
@@ -183,10 +209,17 @@ typedef struct Row {
     int arg;
 } Row;
 
+static void homeSet(int from, const Row* r); /* pause_online_pages.inc */
+static int pagesOn(void);
+static void homeSync(void);
+
 #define MAX_ROWS 40
 /* (Large text and a phone's floor, port/include/port/text_scale.h: bigger letters, taller rows, fewer a view) */
 #define GROW portUiPageGrow()
-#define VISIBLE ((int)(6.0f / GROW + 0.001f)) /* rows shown at most: fewer while the status above takes their room (sVisible) */
+/* (an upright phone's floor grows the letters by a fifth: six rows of them still fit the box, a step of 22 apart) */
+#define SIX_FIT (portOnl(PORT_ONL_PAGES) && GROW <= 1.25f)
+#define VISIBLE (SIX_FIT ? 6 : (int)(6.0f / GROW + 0.001f)) /* rows shown at most: fewer while the status above takes their room (sVisible) */
+#define STEP_ROOM 4.0f /* the rows' box has this much to spare under six rows (SIX_FIT) */
 /* the page: the status at the top, the rows under it */
 #define PANEL_X (-262.0f)
 #define PANEL_W 524.0f
@@ -200,12 +233,13 @@ typedef struct Row {
 /* (six rows in ROWS_H: the last one's letters end clear of the box's bottom edge, the JP font's too,
    which a step of 24 put a few pixels past it) */
 #define ROW_Y0 40.0f
-#define ROW_STEP (22.0f * GROW)
+#define ROW_STEP (SIX_FIT ? 22.0f : 22.0f * GROW)
 #define HELP_COLS 30
 
 static Row sRows[MAX_ROWS];
 static int sCount;
 static u32 sDrawnAt; /* the retrace the page last drew (portOnlineRowAt: rows only while it is up) */
+static unsigned sDrawnAtN; /* portDrawnCount() then (port/toggles.h) */
 static s32 sRow, sTop;
 /* the status's lines past its two: the status box grows by sGrow, the rows' box starts that much lower
    and shows sVisible of its VISIBLE rows (syncStatusDisp sets them each frame) */
@@ -533,6 +567,26 @@ static int kbPointer(void) {
     return 0;
 }
 
+/* tests ("dev keys", "dev finger key:K"): the keyboard's key i: its middle and half sizes (2D units) and its name
+ * (a letter, or Paste, Space, OK, ...); 0 past the last, or with the keyboard not up */
+int portPauseOnlineKeyBox(int i, float* gx, float* gy, float* hw, float* hh, char* name, int size) {
+    int acts[5];
+    const int keys = kbKeyCount(), total = keys + kbActions(acts);
+    f32 w;
+    if (!sKb.open || portMenuTextEntryPads() == 0 || i < 0 || i >= total) {
+        return 0;
+    }
+    kbAt(i, gx, gy, &w);
+    *hw = w / 2.0f;
+    *hh = KEY_H / 2.0f;
+    if (i < keys) {
+        snprintf(name, (size_t)size, "%c", kbChar(i));
+    } else {
+        snprintf(name, (size_t)size, "%s", kActNames[acts[i - keys]]);
+    }
+    return 1;
+}
+
 /* the keyboard's typing (port/include/port/menu_typing.h): the layout's letters
  * (in its case: a code's capitals, an address's small letters), Backspace,
  * Enter (OK) and Esc; 1 for OK, -1 to leave, else 0 */
@@ -596,6 +650,11 @@ static int kbMainFrame(WindowWork* wp) {
     const int rows = kbRows();
     const int typed = kbTyped(total);
     int press = kbPointer() || (wp->buttonTrg & PAD_BUTTON_A) || typed > 0;
+    portMenuTextEntry(PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_START | PAD_TRIGGER_L | PAD_TRIGGER_R |
+                      (sKb.layout == KEYS_NAME ? PAD_BUTTON_Y : PAD_BUTTON_X) | PORT_MENU_ENTRY_C);
+    /* (a key under the touch C-stick is the key's tap) */
+    portMenuKeyZone(KEY_X0 - KEY_W / 2, KEY_Y0 - rows * (KEY_H + 4.0f) - 6.0f - KEY_H / 2,
+                    KEY_X0 + (KEY_COLS - 0.5f) * KEY_W, KEY_Y0 + KEY_H / 2);
     if (typed < 0) {
         sKb.open = 0;
         return 0;
@@ -856,13 +915,19 @@ static struct {
     int row; /* 0 Refresh, then the rooms */
     int top;
 } sList;
-#define LIST_VISIBLE ((int)(6.0f / GROW + 0.001f))
+#define LIST_VISIBLE (SIX_FIT ? 6 : (int)(6.0f / GROW + 0.001f))
+#define LIST_MORE_X 120.0f
 /* the list's row i (0 Refresh, then the rooms from the view's first): its text's top */
 static f32 listRowY(int i) {
     return i == 0 ? 68.0f : ROW_Y0 - (i - 1 - sList.top) * ROW_STEP;
 }
 
+static int listPages(int n) {
+    return portOnl(PORT_ONL_PAGES) ? (n + LIST_VISIBLE - 1) / LIST_VISIBLE : 1;
+}
+
 static int listMain(WindowWork* wp) {
+    int turn = 0; /* (More, at Refresh's right, pressed) */
     const int n = portOnlineMenuListCount();
     const int was = sList.row;
     f32 gx, gy;
@@ -873,7 +938,10 @@ static int listMain(WindowWork* wp) {
         sList.open = 0;
         return 0;
     }
-    if (kind != 0) { /* the row under the pointer */
+    if (listPages(n) > 1 && kind == 1 && gx >= LIST_MORE_X && gx <= VALUE_X + 8.0f && gy <= listRowY(0) + 4.0f &&
+        gy > listRowY(0) - 20.0f) {
+        turn = 1;
+    } else if (kind != 0) { /* the row under the pointer */
         int i;
         for (i = 0; i <= n; i++) {
             const f32 ry = listRowY(i) - 8.0f;
@@ -900,6 +968,7 @@ static int listMain(WindowWork* wp) {
             if (portOnlineMenuListGet(sList.row - 1, code, sizeof(code), name, sizeof(name), &players)) {
                 /* a player: the guest's place, or player 3 or 4's when it's taken (the relay says) */
                 portStateSyncWatchNext(0);
+                portDirectFoundListed(code);
                 if (!portStateSyncJoin(code)) {
                     sAnswer = portStateSyncNote()[0] != '\0' ? portStateSyncNote() : "Couldn't join.";
                     sAnswerN++;
@@ -908,6 +977,10 @@ static int listMain(WindowWork* wp) {
                 return 0;
             }
         }
+    } else if (listPages(n) > 1 && (turn != 0 || (wp->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)))) {
+        const int pages = listPages(n), page = sList.top / LIST_VISIBLE;
+        const int to = (page + (turn == 0 && (wp->dirRep & DEMO_STICK_LEFT) ? pages - 1 : 1)) % pages;
+        sList.row = to * LIST_VISIBLE + 1; /* (its first room) */
     } else if (wp->dirRep & DEMO_STICK_UP) {
         sList.row = (sList.row + n) % (n + 1);
     } else if (wp->dirRep & DEMO_STICK_DOWN) {
@@ -925,6 +998,9 @@ static int listMain(WindowWork* wp) {
         }
         if (sList.row - 1 >= sList.top + LIST_VISIBLE) {
             sList.top = sList.row - LIST_VISIBLE;
+        }
+        if (portOnl(PORT_ONL_PAGES)) { /* (in pages, never scrolled) */
+            sList.top = (sList.row - 1) / LIST_VISIBLE * LIST_VISIBLE;
         }
     }
     wp->helpTgtX = ROW_X - 24.0f;
@@ -959,6 +1035,10 @@ static void listDisp(WindowWork* wp, f32 x, f32 y) {
     winKirinukiGX(wp, 0, x + PANEL_X, y + 78.0f, PANEL_W, 176.0f);
     winFontInit();
     fitText(x + ROW_X, y + listRowY(0), 200.0f, 0.8f * GROW, sList.row == 0 ? kBlack : kGrey, portTrGame("Refresh"), 0);
+    if (listPages(n) > 1) {
+        snprintf(text, sizeof(text), "%s %d/%d", portTrGame("More"), sList.top / LIST_VISIBLE + 1, listPages(n));
+        fitText(x + VALUE_X, y + listRowY(0), VALUE_X - LIST_MORE_X, 0.8f * GROW, kBlack, text, 1);
+    }
     for (i = sList.top; i < n && i < sList.top + LIST_VISIBLE; i++) {
         char code[16], name[32], gname[40], shownCode[16];
         int players;
@@ -1047,15 +1127,19 @@ static int gridMain(WindowWork* wp) {
     if (press) {
         psndSFXOn((const char*)0x20012);
         if (gridPick(sGrid.at) == PORT_PICK_DM) { /* who commands: the next list */
+            const int from = sSub;
             sGrid.open = 0;
             sSub = SUB_DM;
             sRow = sTop = 0;
+            homeSet(from, &(Row){.kind = ROW_PARTY});
             return 0;
         }
         if (gridPick(sGrid.at) == PORT_PICK_BOSS_RUSH) { /* where it begins: the next list */
+            const int from = sSub;
             sGrid.open = 0;
             sSub = SUB_RUSH;
             sRow = sTop = 0;
+            homeSet(from, &(Row){.kind = ROW_PARTY});
             sWasKind = -1;
             sWasArg = -1;
             return 0;
@@ -1176,6 +1260,10 @@ static const HelpLine* helpLines(int page, int* n) {
     return kHelpCouch + page * 4;
 }
 
+#define HELP_QR 9 /* not one of its pages: the invite's QR code (pause_friends_aurora.inc) */
+static void qrDisp(WindowWork* wp, f32 x, f32 y);
+static int inRoom(void);
+
 static int helpMain(WindowWork* wp) {
     f32 gx, gy;
     const int was = sHelpPage.page;
@@ -1184,6 +1272,14 @@ static int helpMain(WindowWork* wp) {
         psndSFXOn((const char*)0x20013);
         sHelpPage.open = 0;
         return 0;
+    }
+    if (sHelpPage.page == HELP_QR) { /* (the invite's QR code) */
+        if (!inRoom() || (wp->buttonTrg & PAD_BUTTON_A) || kind == 1) {
+            sHelpPage.open = 0;
+        }
+        wp->helpTgtX = PANEL_X - 6.0f;
+        wp->helpTgtY = STATUS_TOP - 12.0f;
+        return sHelpPage.open;
     }
     if (kind == 1) {
         /* a tap on the heading: its half; below it, the next page */
@@ -1274,6 +1370,11 @@ static int selectable(int kind) {
     return kind != ROW_HEADING;
 }
 
+static void buildPalFront(void); /* pause_friends_aurora.inc */
+static void buildPlayersMore(void);
+static void build(void);
+static int pagesOn(void);
+
 /* --- Settings rows on this page (0.6.0: every online option where online is met) ---
  * A ROW_SETTING row is the Settings page's own control (portSettingsControls: its label, note, kind, choices,
  * flags and Experimental tag), found by its key and only while the Settings page shows it; act() changes the same
@@ -1289,6 +1390,9 @@ static const PortSettingsControl* settingControl(const char* key) {
     static PortSettingsControl sAll[1024];
     const int* v = portSettingsFind(key);
     int i;
+    if (v == NULL) {
+        v = portSettingsChoiceOfValue(key); /* (a choice made of other settings: Direct connection) */
+    }
     if (sSetAllN < 0) {
         sSetAllN = portSettingsControls(sAll, (int)(sizeof(sAll) / sizeof(sAll[0])));
     }
@@ -1333,7 +1437,7 @@ static const char* settingLocked(const PortSettingsControl* c) {
 }
 
 /* the online options that were only on the Settings page (Multiplayer > Online and its Experimental switches) */
-static const char* const kMoreKeys[] = {"online_direct",  "online_lan_show", "cosmetic_others", "online_quality_icon",
+static const char* const kMoreKeys[] = {"online_direct_mode", "online_lan_show", "cosmetic_others", "online_quality_icon",
                                         "watch_crowd",    "lab_online_own",  "lab_handoff",     "lab_succession",
                                         "lab_lua_party"};
 
@@ -1395,9 +1499,9 @@ static int brothersChoice(void) {
 static const char* partName(int seat) {
     switch (portTogetherSeatPart(seat)) {
         case PORT_PART_MARIO: {
-            /* (whoever is played: its player's Play as pick, another game's when they sit there, as the cards
+            /* (whoever is played: the host's Play as pick on a guest's game, as the hero is drawn and the cards
                say it, player_menu_pc.c; "Mario" alone keeps his name) */
-            const int pick = portStateSyncSeatPlayAs(seat);
+            const int pick = portStateSyncHeroPlayAs();
             return pick >= 0 && portPick(pick) != NULL ? portPick(pick)->name : portPlayAsName();
         }
         case PORT_PART_LUIGI:
@@ -1416,8 +1520,25 @@ static const char* partLabel(int seat) {
 
 static int sMark; /* Who's who: the seat chosen first (a swap's other seat next), 0 none */
 
+/* a host's old room not its again yet, or never again (online_fail.h): only Back and a new room go on from there */
+static int roomBack(void) {
+    return ssNetRoomBack() || portOnlineRoomGone();
+}
+
+/* the room's code, as it can be given to anyone: none while the room isn't open */
+static const char* roomCode(void) {
+    return roomBack() ? "" : portStateSyncCode();
+}
+
 static int serviceFailed(void) {
     return portStateSyncPhase() == PORT_SYNC_FAILED && !strcmp(portStateSyncNote(), PORT_SYNC_NO_SERVICE);
+}
+
+static void addRoomBack(void) {
+    if (roomBack()) { /* (at once: the old code may be held for minutes, or for as long as someone is in that room) */
+        add(ROW_NEW_ROOM, "Start a new room", "Opens a room with a new code to give your friends.", 0);
+        add(ROW_GIVE_UP, "Back", "Play on this computer: the room is let go.", 0);
+    }
 }
 
 static void buildMain(void) {
@@ -1428,6 +1549,7 @@ static void buildMain(void) {
         add(ROW_RETRY, "Try again", PORT_SYNC_NO_SERVICE, 0);
         add(ROW_GIVE_UP, "Back", "Play on this computer: the room is let go.", 0);
     }
+    addRoomBack();
     if (portStateSyncPhase() == PORT_SYNC_FAILED || portOnlineJoinSlow()) {
         /* a join that failed or takes long: the way forward first (the status above says which step) */
 #ifndef __EMSCRIPTEN__
@@ -1450,6 +1572,7 @@ static void buildMain(void) {
             add(ROW_INVITE, "Join the invite's room", "An invite link came for this room: join it.", 0);
         }
     }
+    buildPalFront();
     {
         /* the room this game was in when it closed without a Leave (a crash, the system ending it): offered
            for 15 minutes, never joined by itself (statesync_pc.c portStateSyncResumeOffer) */
@@ -1479,7 +1602,7 @@ static void buildMain(void) {
         inRoom() ? "The room's code, the invite link, and leaving."
                  : "Host a room or join one: by code, from the room list, or by address.",
         0);
-    if (inRoom() && portStreamerMode() && portStateSyncCode()[0] != '\0') {
+    if (inRoom() && portStreamerMode() && roomCode()[0] != '\0') {
         /* (streamer mode: the code isn't shown, so the way to invite is here, in sight) */
         add(ROW_COPY_LINK, "Copy invite link",
             "A papercut:// link to the clipboard: it opens Paper Cut on this room. Streamer mode keeps it off the "
@@ -1492,7 +1615,9 @@ static void buildMain(void) {
             "battles.",
             0);
     }
-    if (portFriendsCount() > 0) {
+    if (portFriendsOn()) {
+        add(ROW_FRIENDS_PAGE, "Friends...", "Play together with no code, and the people you've played with before.", 0);
+    } else if (portFriendsCount() > 0) {
         add(ROW_FRIENDS_PAGE, "Friends...", "People you've played with online, remembered on this device: play "
                                             "with them again.",
             0);
@@ -1535,7 +1660,7 @@ static void buildMain(void) {
                 0);
         }
     }
-    if (inRoom()) {
+    if (inRoom() && !roomBack()) {
         add(ROW_LEAVE, "Leave the room", "Each of you goes on alone from here, with everything you have now.",
             portStateSyncPhase() == PORT_SYNC_LINKED);
     }
@@ -1558,8 +1683,9 @@ static void buildMain(void) {
 #ifndef __EMSCRIPTEN__
 static char sLanLabels[PORT_LAN_ROOMS][48];
 
+static void lanRooms(void);
+
 static void buildLan(void) {
-    int i;
     portLanFindListen();
     add(ROW_HEADING, "On this network", NULL, 0);
     if (portLanFindCount() == 0) {
@@ -1569,6 +1695,11 @@ static void buildLan(void) {
             0);
         return;
     }
+    lanRooms();
+}
+
+static void lanRooms(void) {
+    int i;
     for (i = 0; i < portLanFindCount() && i < PORT_LAN_ROOMS; i++) {
         PortLanRoom room;
         if (!portLanFindGet(i, &room)) {
@@ -1593,13 +1724,19 @@ static void buildLan(void) {
 static void buildInvite(void) {
     const int relay = portOnlineMenuHasRelay();
     if (inRoom()) {
-        if (portStateSyncCode()[0] != '\0') {
+        if (roomCode()[0] != '\0') {
             add(ROW_COPY_CODE, "Copy room code", "The room's code to the clipboard.", 0);
             add(ROW_COPY_LINK, "Copy invite link",
                 "A papercut:// link to the clipboard: it opens Paper Cut on this room.", 0);
+            if (portFriendsOn() && !portStreamerMode()) {
+                add(ROW_QR, "Show QR code", "Your friend scans it with their phone, and Paper Cut opens on this room.", 0);
+            }
         }
-        add(ROW_LEAVE, "Leave the room", "Each of you goes on alone from here, with everything you have now.",
-            portStateSyncPhase() == PORT_SYNC_LINKED);
+        addRoomBack();
+        if (!roomBack()) {
+            add(ROW_LEAVE, "Leave the room", "Each of you goes on alone from here, with everything you have now.",
+                portStateSyncPhase() == PORT_SYNC_LINKED);
+        }
         add(ROW_GHOSTS, "See-through players",
             "The other players are drawn see-through, so they never hide you or the way ahead.", 0);
         if (portLabOn("streamer")) {
@@ -1618,7 +1755,7 @@ static void buildInvite(void) {
         add(ROW_GIVE_UP, "Back", "Play on this computer: the room is let go.", 0);
     }
     add(ROW_NAME, "Your name",
-        "What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.", 0);
+        "What the others see in the room: at first a made-up name. Up to 24 letters.", 0);
     if (relay) {
         add(ROW_HOST, "Host a room", "Opens a room with a code to give your friends: up to four play.", 0);
         add(ROW_JOIN_CODE, "Join by code...", "Type the room code your friend gives you.", 0);
@@ -1742,7 +1879,9 @@ static void buildPlayers(void) {
         if (sPlayerNames[p][0] == '\0') {
             snprintf(sPlayerNames[p], sizeof(sPlayerNames[p]), "%s", portTrGame(p == 1 ? "The host" : "A player"));
         }
-        note = ssNetIsHost() && p >= 2 ? "Their seat, their computer and their connection. {A} removes them from the "
+        note = portFriendsOn() ? (p == portStateSyncMe() ? "This is you: your seat, your computer and your connection."
+                                                         : "{A} opens their page: friends, mute and more.")
+               : ssNetIsHost() && p >= 2 ? "Their seat, their computer and their connection. {A} removes them from the "
                                          "room (asked twice)."
                                        : "Their seat, their computer and their connection.";
         /* the Playbill's title they wear (its id came in their PLAYER messages; named in this game's language) */
@@ -1755,6 +1894,7 @@ static void buildPlayers(void) {
         }
         addArg(ROW_PLAYER, sPlayerNames[p], note, 0, p);
     }
+    buildPlayersMore();
 }
 
 /* the host hand-off: who takes the room (every guest but watchers); from Leave, the room's end for everyone too */
@@ -2035,14 +2175,46 @@ static void buildLuaResults(void) {
 }
 
 /* the rows for now */
+static void valueText(const Row* r, char* out, size_t size);
+#include "pause_friends_aurora.inc"
+#include "pause_online_pages.inc"
+
+static void testRow(void) {
+    int i;
+    /* tests: $TTYD_ONLINE_ROW="Online...>Copy diagnostics", English labels joined by '>': the cursor put on
+       each in turn, once, as it comes up (the script's A then chooses it, as a player's would) */
+    static const char* sPath;
+    static int sPathInit;
+    if (!sPathInit) {
+        sPathInit = 1;
+        sPath = getenv("TTYD_ONLINE_ROW");
+    }
+    if (sPath != NULL && *sPath != '\0') {
+        const char* end = strchr(sPath, '>');
+        const size_t len = end != NULL ? (size_t)(end - sPath) : strlen(sPath);
+        for (i = 0; i < sCount; i++) {
+            if (sRows[i].label != NULL && strlen(sRows[i].label) == len && strncmp(sRows[i].label, sPath, len) == 0) {
+                sRow = i;
+                sWasKind = sRows[i].kind;
+                sWasArg = sRows[i].arg;
+                printf("[online] test: the cursor on '%.*s'\n", (int)len, sPath);
+                fflush(stdout);
+                sPath = end != NULL ? end + 1 : "";
+                break;
+            }
+        }
+    }
+}
+
 static void build(void) {
     int i;
     sCount = 0;
     sSetCount = 0;
-    switch (sSub) {
+    homeSync();
+    if (!buildShort()) switch (sSub) {
         case SUB_OPTIONS:
             buildOptions();
-            if (sCount == 0) { /* (its last row gone, a feature switched off elsewhere: the page before it) */
+            if (sCount == 0 && !pagesOn()) { /* (its last row gone, a feature switched off elsewhere: the page before) */
                 sSub = SUB_INVITE;
                 buildInvite();
             }
@@ -2092,17 +2264,30 @@ static void build(void) {
         case SUB_RUSH:
             buildRush();
             break;
+        case SUB_PALS:
+            buildPals();
+            break;
+        case SUB_PAL:
+            buildPal();
+            break;
+        case SUB_PERSON:
+            buildPerson();
+            break;
+        case SUB_SAME:
+            buildSame();
+            break;
         default:
             buildMain();
             break;
     }
+    testRow(); /* (its row on whichever page it is) */
+    if (inPages(sSub)) {
+        buildPages();
+    } else {
+        sPages = 1;
+    }
     if (sCount == 0 && sSub != SUB_MAIN) {
-        sSub = (sSub == SUB_LETTER)                              ? SUB_FRIEND
-               : (sSub == SUB_LUA_RESULTS)                       ? SUB_LUA
-               : (sSub == SUB_OPTIONS)                           ? SUB_INVITE
-               : (sSub == SUB_HUB_EMOTES || sSub == SUB_HUB_SAYS) ? SUB_HUB
-               : (sSub == SUB_FRIEND)                            ? SUB_FRIENDS
-                                                                 : SUB_MAIN;
+        sSub = pagesOn() ? homeUp() : sSub == SUB_FRIENDS && !palsOn() ? SUB_MAIN : portPageOwner(sSub);
         sRow = sTop = 0;
         sWasKind = sWasArg = -1;
         build();
@@ -2161,31 +2346,6 @@ static void build(void) {
         sLanRows = lanRows;
     }
 #endif
-    {
-        /* tests: $TTYD_ONLINE_ROW="Online...>Copy diagnostics", English labels joined by '>': the cursor put on
-           each in turn, once, as it comes up (the script's A then chooses it, as a player's would) */
-        static const char* sPath;
-        static int sPathInit;
-        if (!sPathInit) {
-            sPathInit = 1;
-            sPath = getenv("TTYD_ONLINE_ROW");
-        }
-        if (sPath != NULL && *sPath != '\0') {
-            const char* end = strchr(sPath, '>');
-            const size_t len = end != NULL ? (size_t)(end - sPath) : strlen(sPath);
-            for (i = 0; i < sCount; i++) {
-                if (sRows[i].label != NULL && strlen(sRows[i].label) == len && strncmp(sRows[i].label, sPath, len) == 0) {
-                    sRow = i;
-                    sWasKind = sRows[i].kind;
-                    sWasArg = sRows[i].arg;
-                    printf("[online] test: the cursor on '%.*s'\n", (int)len, sPath);
-                    fflush(stdout);
-                    sPath = end != NULL ? end + 1 : "";
-                    break;
-                }
-            }
-        }
-    }
     if (sRow >= sCount) {
         sRow = 0;
     }
@@ -2207,6 +2367,7 @@ static void build(void) {
 
 static void valueText(const Row* r, char* out, size_t size) {
     out[0] = '\0';
+    palValue(r, out, size);
     switch (r->kind) {
         case ROW_NAME:
             gameText(portOnlineMenuName(), out, size);
@@ -2279,8 +2440,8 @@ static void valueText(const Row* r, char* out, size_t size) {
             break;
         }
         case ROW_INVITE_PAGE:
-            if (portStateSyncCode()[0] != '\0') {
-                portStreamerCode(portStateSyncCode(), out, size); /* (streamer mode: dots) */
+            if (roomCode()[0] != '\0') { /* (no old code while the room isn't open: Getting your room back...) */
+                portStreamerCode(roomCode(), out, size); /* (streamer mode: dots) */
             }
             break;
         case ROW_STREAMER:
@@ -2341,7 +2502,9 @@ static void valueText(const Row* r, char* out, size_t size) {
                     const int link = ssNetIsHost() ? (r->arg != me ? r->arg : 0) : (r->arg == 1 || r->arg == me ? 1 : 0);
                     if (link > 0) {
                         n = strlen(out);
-                        snprintf(out + n, size - n, ", %s", portTrGame(ssNetDirect(link) ? "direct" : "relay"));
+                        snprintf(out + n, size - n, ", %s", portTrGame(portOnl(PORT_ONL_ROUTE) ? portOnlineWay(link)
+                                                                              : ssNetDirect(link)      ? "direct"
+                                                                                                       : "relay"));
                     }
                 }
             }
@@ -2488,6 +2651,9 @@ static const char* choose(int pick, int arg, int* ok) {
 
 /* A (dir 0), or left and right: the row's action; its answer for the help box, or NULL */
 static const char* act(const Row* r, int dir) {
+    if (r->kind >= ROW_PAL_PLAY) {
+        return palAct(r, dir);
+    }
     switch (r->kind) {
         case ROW_PARTY:
             if (dir == 0) {
@@ -2554,6 +2720,15 @@ static const char* act(const Row* r, int dir) {
             if (dir != 0) {
                 return NULL;
             }
+            if (portFriendsOn()) { /* (their page: friends, mute, and there the removal) */
+                if (r->arg == portStateSyncMe()) {
+                    return NULL;
+                }
+                sPersonAt = r->arg;
+                sPersonIs = personIs(r->arg);
+                goSub(SUB_PERSON, -1, -1);
+                return NULL;
+            }
             if (!ssNetIsHost()) {
                 return "Only the host can remove a player.";
             }
@@ -2581,6 +2756,11 @@ static const char* act(const Row* r, int dir) {
                     return portStateSyncNote()[0] != '\0' ? portStateSyncNote() : "Couldn't join.";
                 }
                 return "Trying again...";
+            }
+            return NULL;
+        case ROW_NEW_ROOM:
+            if (dir == 0 && !portOnlineNewRoom()) {
+                return portStateSyncNote()[0] != '\0' ? portStateSyncNote() : "Couldn't start hosting.";
             }
             return NULL;
         case ROW_GIVE_UP:
@@ -2901,6 +3081,7 @@ static const char* act(const Row* r, int dir) {
                 printf("[online] joining a room found on this network (%s)\n",
                        room.byAddress ? "by address" : "by its code");
                 fflush(stdout);
+                portDirectFoundListed(room.where);
                 if (!portStateSyncJoin(room.where)) {
                     return portStateSyncNote()[0] != '\0' ? portStateSyncNote() : "Couldn't join.";
                 }
@@ -2982,7 +3163,7 @@ static const char* act(const Row* r, int dir) {
         case ROW_FRIEND:
             if (dir == 0) {
                 sSub = r->kind == ROW_HUB_PAGE      ? SUB_HUB
-                       : r->kind == ROW_FRIENDS_PAGE ? SUB_FRIENDS
+                       : r->kind == ROW_FRIENDS_PAGE ? (portFriendsOn() ? SUB_PALS : SUB_FRIENDS)
                        : r->kind == ROW_HUB_EMOTES   ? SUB_HUB_EMOTES
                        : r->kind == ROW_HUB_SAYS     ? SUB_HUB_SAYS
                                                      : SUB_FRIEND;
@@ -3056,6 +3237,10 @@ static const char* act(const Row* r, int dir) {
             return NULL;
         case ROW_FRIEND_LETTER:
             if (dir == 0) {
+                sLetterPal = sSub == SUB_PAL;
+                if (sLetterPal) {
+                    sFriendAt = palLetterAt(sPalId);
+                }
                 if (!portLettersCanWrite(sFriendAt)) {
                     return "Their letters address comes when you play together in a room (both on Paper Cut 0.6.0 or "
                            "newer).";
@@ -3204,6 +3389,10 @@ static void pointAt(WindowWork* wp) {
         help(wp, sAnswer != NULL ? sAnswer : portTogetherPickNote(gridPick(sGrid.at)));
         return;
     }
+    if (sHelpPage.open && sHelpPage.page == HELP_QR) {
+        help(wp, "{B} goes back.");
+        return;
+    }
     if (sHelpPage.open) {
         help(wp, "Left and right turn the pages; {B} goes back.");
         return;
@@ -3265,6 +3454,10 @@ void portPauseOnlineInit2(WindowWork* wp) {
 static void move(int dir) {
     int guard = MAX_ROWS;
     if (sCount <= 0) {
+        return;
+    }
+    if (sPages > 1 && (dir > 0 ? sRow == sCount - 1 : sRow == 0)) {
+        pageTurn(dir); /* (past More: the next page's first row; up from the first: the page before's last) */
         return;
     }
     do {
@@ -3367,14 +3560,16 @@ static void logView(void) {
     static const char* const kSubs[] = {"front",   "invite",      "who's who",      "dungeon master",   "boss rush",
                                         "players", "rules",       "hub",            "hub emotes",       "hub phrases",
                                         "friends", "friend",      "pass the room",  "mod party modes",  "mod party results",
-                                        "letter",  "more options"};
+                                        "letter",  "more options", "my friends",    "my friend",        "player",
+                                        "same person", "seats",     "party and more", "options",         "other ways",
+                                        "online options"};
     static int sWas = -1;
     const int view = sSub * 64 + sKb.open + sList.open * 2 + sGrid.open * 4 + sHelpPage.open * 8 +
                      portPauseNotesIsOpen() * 16 + sSettings * 32;
     if (view != sWas) {
         sWas = view;
         printf("[online] page: %s\n", sSettings ? "multiplayer settings" : sKb.open ? "keyboard" : sList.open ? "room list" : sGrid.open ? "pictures"
-                                      : sHelpPage.open ? "help" : portPauseNotesIsOpen() ? "paper notes"
+                                      : sHelpPage.open ? (sHelpPage.page == HELP_QR ? "qr code" : "help") : portPauseNotesIsOpen() ? "paper notes"
                                       : sSub >= 0 && sSub < (int)(sizeof(kSubs) / sizeof(kSubs[0])) ? kSubs[sSub]
                                                                                                     : "?");
         fflush(stdout);
@@ -3400,7 +3595,7 @@ int portOnlineRowAt(const char* want, float* gx, float* gy) {
     int i;
     if (strcmp(want, "Tabs") == 0) {
         /* the front list's {B} Back, to the tabs (B's way; "Back" and "Close" stay the button at the right) */
-        if (!frontList() || VIGetRetraceCount() - sMainAt > 2u || VIGetRetraceCount() - sDrawnAt > 2u) {
+        if (!frontList() || VIGetRetraceCount() - sMainAt > 2u || portDrawnLapsed((unsigned)VIGetRetraceCount(), sDrawnAt, sDrawnAtN, 2u)) {
             return 0;
         }
         portFlowsRowCursor(2); /* (a button) */
@@ -3410,7 +3605,7 @@ int portOnlineRowAt(const char* want, float* gx, float* gy) {
     }
     if (strcmp(want, "Back") == 0 || strcmp(want, "Close") == 0) {
         if (sKb.open || portPauseNotesIsOpen() || sSettings || VIGetRetraceCount() - sMainAt > 2u ||
-            VIGetRetraceCount() - sDrawnAt > 2u) {
+            portDrawnLapsed((unsigned)VIGetRetraceCount(), sDrawnAt, sDrawnAtN, 2u)) {
             return 0;
         }
         portFlowsRowCursor(2); /* (a button: one tap presses it) */
@@ -3418,7 +3613,7 @@ int portOnlineRowAt(const char* want, float* gx, float* gy) {
         *gy = BACK_TOP - BACK_H / 2.0f;
         return 1;
     }
-    if (sKb.open || sList.open || sGrid.open || sHelpPage.open || sSettings || VIGetRetraceCount() - sDrawnAt > 2u) {
+    if (sKb.open || sList.open || sGrid.open || sHelpPage.open || sSettings || portDrawnLapsed((unsigned)VIGetRetraceCount(), sDrawnAt, sDrawnAtN, 2u)) {
         /* (not drawn just now, or Multiplayer settings... over it: its rows are an old page's, and a tap there
            landed on another tab's, grad_friends_size_phone_land) */
         return 0;
@@ -3445,6 +3640,12 @@ int portOnlineRowAt(const char* want, float* gx, float* gy) {
             return 1;
         }
     }
+    for (i = 0; sPages > 1 && i < sAllCount; i++) {
+        if (sAllRows[i].label != NULL && strcmp(sAllRows[i].label, want) == 0) {
+            portFlowsRowAway(i / sPageEach < sPageNow ? -1 : 1); /* (on another page of the list) */
+            return 0;
+        }
+    }
     return 0;
 }
 
@@ -3452,7 +3653,7 @@ int portOnlineRowAt(const char* want, float* gx, float* gy) {
  * that page is up, where gridMain takes a click or tap (one picks it: a button) */
 int portOnlinePictureAt(int i, float* gx, float* gy) {
     f32 x, y;
-    if (!sGrid.open || i < 0 || i >= PORT_PARTY_GAMES || VIGetRetraceCount() - sDrawnAt > 2u) {
+    if (!sGrid.open || i < 0 || i >= PORT_PARTY_GAMES || portDrawnLapsed((unsigned)VIGetRetraceCount(), sDrawnAt, sDrawnAtN, 2u)) {
         return 0;
     }
     portFlowsRowCursor(2); /* (a button: one click or tap picks it) */
@@ -3471,7 +3672,7 @@ s32 portPauseOnlineMain(WindowWork* wp) {
        the stick and Start, as in 0.5.1 (on a phone they had gone from the Start menu); its rows, Back and
        Close still take a finger or a click too */
     if (portStateSyncMenuCloseWanted() && !sKb.open && !sList.open && !sGrid.open && !sHelpPage.open &&
-        !portPauseNotesIsOpen() && !sSettings && (sSub == SUB_MAIN || sSub == SUB_INVITE) && !gPortCompanionMenu) {
+        !portPauseNotesIsOpen() && !sSettings && (sSub == SUB_MAIN || sSub == SUB_INVITE || sSub == SUB_WAYS) && !gPortCompanionMenu) {
         /* joined from here: the whole menu closes, as the page's Close does, and the game follows the host's */
         printf("[online] joined: the Start menu closes for the host's game\n");
         fflush(stdout);
@@ -3516,8 +3717,9 @@ s32 portPauseOnlineMain(WindowWork* wp) {
     }
     if (portMenuCrawl() != NULL && strcmp(portMenuCrawl(), "online") == 0) {
         /* tests: its rows walked down by themselves, nothing chosen, then the end */
+        static int sAt;
         portTextFitScreen("Multiplayer");
-        if (!portMenuCrawlPad(wp, "online", sCount + 2)) {
+        if (pagesOn() ? crawlShort(wp, &sAt) : !portMenuCrawlPad(wp, "online", sCount + 2)) {
             portMenuCrawlDone();
         }
     }
@@ -3566,6 +3768,11 @@ s32 portPauseOnlineMain(WindowWork* wp) {
         psndSFXOn((const char*)0x20013);
         sAnswer = NULL;
         sConfirm = 0;
+        if (homeBack() || palBack()) {
+            build();
+            pointAt(wp);
+            return 0;
+        }
         if (sSub == SUB_LETTER || sSub == SUB_LUA_RESULTS) {
             /* (0.6.0: a letter back to its friend's rows; the last results back to the modes) */
             sWasKind = sSub == SUB_LETTER ? ROW_FRIEND_LETTER : ROW_LUA_RESULTS;
@@ -3594,15 +3801,7 @@ s32 portPauseOnlineMain(WindowWork* wp) {
             return 0;
         }
         if (sSub != SUB_MAIN) { /* (back to the front list; the commander's back to the pictures) */
-            sWasKind = sSub == SUB_SEATS     ? ROW_SEATS
-                       : sSub == SUB_INVITE  ? ROW_INVITE_PAGE
-                       : sSub == SUB_PLAYERS ? ROW_PLAYERS
-                       : sSub == SUB_RULES   ? ROW_RULES
-                       : sSub == SUB_HUB     ? ROW_HUB_PAGE
-                       : sSub == SUB_FRIENDS ? ROW_FRIENDS_PAGE
-                       : sSub == SUB_LUA     ? ROW_LUA_PAGE
-                       : sSub == SUB_HANDOFF ? (sHandoffLeave ? ROW_LEAVE : ROW_HANDOFF_PAGE)
-                                             : ROW_PARTY;
+            sWasKind = pageRow(sSub);
             sHandoffLeave = 0;
             sWasArg = -1;
             sRemoveStep = 0;
@@ -3622,9 +3821,14 @@ s32 portPauseOnlineMain(WindowWork* wp) {
             sConfirm = 1;
             sAnswer = NULL;
         } else {
+            const Row chosen = *r;
+            const int from = sSub;
             sConfirm = 0;
             sAnswer = act(r, 0);
             sAnswerN++;
+            if (sSub != from) {
+                homeSet(from, &chosen);
+            }
             if (sSettingsAsk) {
                 /* Multiplayer settings...: the Settings tab's Multiplayer page here, B back to this list */
                 sSettingsAsk = 0;
@@ -3646,7 +3850,8 @@ s32 portPauseOnlineMain(WindowWork* wp) {
     } else if (wp->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)) {
         const int k = sRows[sRow].kind;
         if (k == ROW_LIST_MINE || k == ROW_PORT || k == ROW_GHOSTS || k == ROW_OWN_GAME || k == ROW_TEAM_BONUS || k == ROW_BROTHERS ||
-            k == ROW_LAN_SHOW || k == ROW_LETTER_PHRASE || k == ROW_LETTER_WORD || k == ROW_SETTING) {
+            k == ROW_LAN_SHOW || k == ROW_LETTER_PHRASE || k == ROW_LETTER_WORD || k == ROW_SETTING ||
+            k == ROW_PAL_MUTE || k == ROW_P_MUTE || k == ROW_DOOR || k == ROW_PAGES) {
             /* (a refusal or an answer said, as for A: console-accurate mode's lock was silent on left and right) */
             const char* answer = act(&sRows[sRow], (wp->dirRep & DEMO_STICK_LEFT) ? -1 : 1);
             if (answer != NULL) {
@@ -3685,7 +3890,7 @@ void portPauseOnlineExit(WindowWork* wp) {
 /* each their own game's status: hosting (the code or the address to give), joining, playing */
 static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
     const int phase = portStateSyncPhase();
-    const char* code = portStateSyncCode();
+    const char* code = roomCode();
     const char* note = portStateSyncNote();
     const int hosting = portStateSyncOn() && (code[0] != '\0' ? phase == PORT_SYNC_WAITING : portStateSyncPort() > 0);
     char title[200], detail[400], address[96], codeShown[16];
@@ -3695,11 +3900,17 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
     detail[0] = '\0';
     switch (phase) {
         case PORT_SYNC_WAITING:
+            if (ssNetRoomBack()) {
+                /* (not open yet: "waiting for friends" would have them told a code nobody hosts) */
+                portOnlineRoomBackText(1, title, sizeof(title), detail, sizeof(detail));
+                break;
+            }
             snprintf(title, sizeof(title), "%s",
                      portTrGame(hosting ? "Room open: waiting for friends." : "Joining..."));
             if (hosting) {
                 snprintf(detail, sizeof(detail), "%s",
                          portTrGame(code[0] != '\0' ? "Tell your friends this code: Online, then Join by code."
+                                    : pagesOn() ? "Give your friends this address: Online, Other ways, then Join by address."
                                                     : "Give your friends this address: Online, then Join by "
                                                       "address."));
             } else {
@@ -3760,7 +3971,7 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
             } else {
                 /* (the Party... row is a Lab online: with it off, no word of it) */
                 snprintf(detail, sizeof(detail), "%s",
-                         portTrGame(portLabOn("online_party")
+                         portTrGame(portLabOn("online_party") && !pagesOn()
                                         ? "Everyone plays your adventure. Party... starts a game for all of you."
                                         : "Everyone plays your adventure."));
             }
@@ -3772,7 +3983,7 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
                     snprintf(detail, sizeof(detail), "%s%s%s", line, advice != NULL ? "\n" : "",
                              advice != NULL ? portTrGame(advice) : "");
                 } else {
-                    int anyDirect = 0, anyRelay = 0, rtt = -1, p;
+                    int anyDirect = 0, anyRelay = 0, rtt = -1, worst = ssNetIsHost() ? 0 : 1, p;
                     if (!ssNetIsHost()) {
                         anyDirect = (code[0] == '\0') || ssNetDirect(1);
                         anyRelay = !anyDirect;
@@ -3784,6 +3995,7 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
                                 const int pr = ssNetRttMs(p);
                                 anyDirect |= d;
                                 anyRelay |= !d;
+                                worst = worst == 0 || ssNetWay(p) == SS_WAY_RELAY ? p : worst;
                                 if (pr > rtt) {
                                     rtt = pr;
                                 }
@@ -3791,7 +4003,8 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
                         }
                     }
                     if (anyDirect || anyRelay) {
-                        const char* kind = anyDirect && anyRelay ? "Direct + Relay"
+                        const char* kind = portOnl(PORT_ONL_ROUTE)   ? portOnlineWay(worst)
+                                           : anyDirect && anyRelay ? "Direct + Relay"
                                            : anyDirect           ? "Direct"
                                                                  : "Relay";
                         char linkLine[96];
@@ -3934,6 +4147,10 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
                  portTrGame("People you've played with online, remembered on this device only: no account, nothing "
                             "sent."));
     }
+    palStatus(title, sizeof(title), detail, sizeof(detail));
+    if (portFriendsNeverList(code)) {
+        code = ""; /* (two friends' own room keeps its code for good: never on screen) */
+    }
     if (portStreamerMode()) {
         /* streamer mode: the code and the address never on screen (dots in their shape) */
         portStreamerCode(code, codeShown, sizeof(codeShown));
@@ -3953,7 +4170,11 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
         f32 bigS = 1.45f, bigW = 200.0f, bigY = 28.0f, room, extra, most;
         /* (Large text: the title and the note grow to a fifth, their lines' steps and the box with them) */
         const f32 sk = portUiGameScaleK(0.7f, 0.84f);
-        const f32 titleStep = 24.0f * sk, noteStep = 20.0f * sk, over = STATUS_H * (sk - 1.0f);
+        const f32 titleStep = 24.0f * sk, noteStep = 20.0f * sk;
+        const f32 over = SIX_FIT ? (sk > 1.0f ? STEP_ROOM : 0.0f) : STATUS_H * (sk - 1.0f);
+        /* (nothing wrong and nothing under way: the page's rows stay in sight, a long note turns its own pages) */
+        const int keep = !pagesOn() || (phase != PORT_SYNC_LINKED && phase != PORT_SYNC_OFF) ? MIN_ROWS
+                         : sAllCount > VISIBLE ? VISIBLE : sAllCount < MIN_ROWS ? MIN_ROWS : sAllCount;
         int titles, details, perPage, pages, from, shownN, i;
         if (code[0] != '\0' && phase != PORT_SYNC_FAILED) {
             label = portTrGame("Room code");
@@ -3995,7 +4216,7 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
         details = detail[0] != '\0' ? portPauseWrapLines(detail, room, 0.7f * sk, sDetail, DETAIL_MAX) : 0;
         /* (one title line and two of the note fit the box as it is: 24 a title line past it, 20 a note's; with
            Large text all of it taller by sk, the box's own growth (over) taken from the rows' room first) */
-        most = (f32)(VISIBLE - MIN_ROWS) * ROW_STEP;
+        most = (f32)(VISIBLE - keep) * ROW_STEP + (SIX_FIT ? over : 0.0f);
         perPage = 2 + (int)((most - over - (f32)(titles - 1) * titleStep) / noteStep);
         perPage = perPage < 1 ? 1 : perPage;
         pages = details > perPage ? (details + perPage - 1) / perPage : 1;
@@ -4024,7 +4245,7 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
         shownN = pages > 1 ? perPage : details;
         extra = over + (f32)(titles - 1) * titleStep + (f32)(shownN > 2 ? shownN - 2 : 0) * noteStep;
         sGrow = extra > most ? most : extra;
-        sVisible = VISIBLE - (int)((sGrow + ROW_STEP - 1.0f) / ROW_STEP);
+        sVisible = VISIBLE - (int)((sGrow - (SIX_FIT ? over : 0.0f) + ROW_STEP - 1.0f) / ROW_STEP);
         if (sRow >= sTop + sVisible) {
             sTop = sRow - sVisible + 1; /* (the chosen row stays in view) */
         }
@@ -4064,6 +4285,10 @@ static void syncStatusDisp(WindowWork* wp, f32 x, f32 y) {
 static const char* labelShown(const Row* r) {
     static char sRing[4][96];
     static int sAt;
+    if (r->label == sMadeLabel[0] || r->label == sMadeLabel[1] || r->kind == ROW_PAL) {
+        portTextOwn(r->label);
+        return r->label; /* (made with a name in it: already the game's) */
+    }
     if (r->kind == ROW_FRIEND || r->kind == ROW_LAN_ROOM || r->kind == ROW_PLAYER || r->kind == ROW_HANDOFF_TO) {
         char* out = sRing[sAt];
         sAt = (sAt + 1) % 4;
@@ -4087,7 +4312,8 @@ static const char* labelShown(const Row* r) {
    font's one), or -1 when it has none. Never a player's or a friend's name (their own letters) */
 static int opensDots(const Row* r, const char* t) {
     const size_t n = t != NULL ? strlen(t) : 0;
-    if (r->kind == ROW_FRIEND || r->kind == ROW_LAN_ROOM || r->kind == ROW_PLAYER || r->kind == ROW_HANDOFF_TO) {
+    if (r->kind == ROW_FRIEND || r->kind == ROW_LAN_ROOM || r->kind == ROW_PLAYER || r->kind == ROW_HANDOFF_TO ||
+        r->label == sMadeLabel[0] || r->label == sMadeLabel[1] || r->kind == ROW_PAL) {
         return -1;
     }
     if (n > 3 && strcmp(t + n - 3, "...") == 0) {
@@ -4123,6 +4349,7 @@ void portPauseOnlineDisp(s32 camId, WindowWork* wp, s32 idx) {
     int i;
     (void)camId;
     sDrawnAt = VIGetRetraceCount();
+    sDrawnAtN = portDrawnCount();
     sCut = 0.0f;
     if (!sSettings && !sKb.open && !sList.open && !sGrid.open && !sHelpPage.open && !portPauseNotesIsOpen() &&
         portPauseHelpLift > 0.0f && gp->retraceCount - portPauseHelpLiftAt <= 2u && !portStartMenuFitOn()) {
@@ -4152,7 +4379,7 @@ void portPauseOnlineDisp(s32 camId, WindowWork* wp, s32 idx) {
         return;
     }
     if (sHelpPage.open) {
-        helpDisp(wp, x, y);
+        (sHelpPage.page == HELP_QR ? qrDisp : helpDisp)(wp, x, y);
         return;
     }
     if (portPauseNotesIsOpen()) {
@@ -4180,7 +4407,7 @@ void portPauseOnlineDisp(s32 camId, WindowWork* wp, s32 idx) {
            player can't use: a guest's Brothers mode and Party (the host chooses) */
         /* (and a Settings row its own locks hold, dimmed as the Settings page dims it) */
         const PortSettingsControl* set = settingOf(r);
-        const int off = ((r->kind == ROW_BROTHERS || r->kind == ROW_PARTY) && !portTogetherCanPick()) ||
+        const int off = palOff(r) || ((r->kind == ROW_BROTHERS || r->kind == ROW_PARTY) && !portTogetherCanPick()) ||
                         (set != NULL && settingLocked(set) != NULL);
         const GXColor c = off && (!inside || i != sRow) ? kGrey : kBlack;
         char value[64];

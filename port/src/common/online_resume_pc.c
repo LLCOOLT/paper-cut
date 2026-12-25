@@ -8,6 +8,7 @@
  * It holds the room's whole code (as an invite link does), the session id, the relay's ticket for this
  * game's place, its player number and seat, the host's name, and a host's players' session ids and seats:
  * nothing of anyone's computer. One "key value" a line. */
+#include "port/bg_write.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include <stdio.h>
@@ -21,8 +22,8 @@
 #define RESUME_MAX_S (15 * 60) /* offered this long after it was last written */
 #define RESUME_MAGIC "papercut-online-resume 1"
 
-static void pathOf(char* out, size_t cap, const char* ext) {
-    snprintf(out, cap, "%s/online_resume.txt%s", portSettingsUserPath(), ext);
+static void pathOf(char* out, size_t cap) {
+    snprintf(out, cap, "%s/online_resume.txt", portSettingsUserPath());
 }
 
 #ifdef _WIN32
@@ -43,26 +44,6 @@ static FILE* openPath(const char* path, const char* mode) {
 #endif
 }
 
-static int replaceFile(const char* from, const char* to) {
-#ifdef _WIN32
-    wchar_t wf[1024], wt[1024];
-    return widen(from, wf, 1024) && widen(to, wt, 1024) && MoveFileExW(wf, wt, MOVEFILE_REPLACE_EXISTING);
-#else
-    return rename(from, to) == 0;
-#endif
-}
-
-static void removePath(const char* path) {
-#ifdef _WIN32
-    wchar_t w[1024];
-    if (widen(path, w, 1024)) {
-        DeleteFileW(w);
-    }
-#else
-    remove(path);
-#endif
-}
-
 /* a text kept on one line (a name is cleaned already: no control characters; this keeps it so) */
 static void oneLine(const char* in, char* out, size_t cap) {
     size_t n = 0;
@@ -73,29 +54,24 @@ static void oneLine(const char* in, char* out, size_t cap) {
 }
 
 void ssResumeWrite(const SsResumeFile* r) {
-    char path[1024], tmp[1040], where[sizeof(r->net.where)], ticket[sizeof(r->net.ticket)], name[sizeof(r->hostName)];
-    FILE* f;
-    int ok;
-    pathOf(path, sizeof(path), "");
-    pathOf(tmp, sizeof(tmp), ".tmp");
-    f = openPath(tmp, "wb");
-    if (f == NULL) {
-        return;
-    }
+    char path[1024], where[sizeof(r->net.where)], ticket[sizeof(r->net.ticket)], name[sizeof(r->hostName)], text[1024];
+    int n;
+    pathOf(path, sizeof(path));
     oneLine(r->net.where, where, sizeof(where));
     oneLine(r->net.ticket, ticket, sizeof(ticket));
     oneLine(r->hostName, name, sizeof(name));
-    ok = fprintf(f,
+    n = snprintf(text, sizeof(text),
                  RESUME_MAGIC "\nat %lld\nhost %d\nroom %d\nport %d\nnonce %016llx\npeer %d\nwatch %d\nplayer %d\n"
                               "seat %d\npeers %016llx %016llx %016llx\nseats %d %d %d %d %d\nwhere %s\nticket %s\n"
-                              "name %s\nsucc %d\n",
+                              "name %s\nsucc %d\nhostn %u\n",
                  (long long)time(NULL), r->net.host, r->net.room, r->net.port, (unsigned long long)r->net.nonce,
                  r->net.asPeer, r->watch, r->player, r->seat, (unsigned long long)r->net.peers[0],
                  (unsigned long long)r->net.peers[1], (unsigned long long)r->net.peers[2], r->lastSeat[1],
-                 r->lastSeat[2], r->lastSeat[3], r->lastSeat[4], r->hostSeat, where, ticket, name, r->succ) > 0;
-    ok = fclose(f) == 0 && ok;
-    if (!ok || !replaceFile(tmp, path)) {
-        removePath(tmp);
+                 r->lastSeat[2], r->lastSeat[3], r->lastSeat[4], r->hostSeat, where, ticket, name, r->succ, r->net.hostN);
+    if (n > 0 && n < (int)sizeof(text)) {
+        /* (the writer thread's: a host whose guests may host on without it writes this every 2 seconds, and on the
+           game's thread a slow disk or a scanner held its frame, and so every guest's) */
+        portBgReplace(path, text, (size_t)n);
     }
 }
 
@@ -125,7 +101,8 @@ int ssResumeRead(SsResumeFile* r) {
     FILE* f;
     int magic = 0;
     memset(r, 0, sizeof(*r));
-    pathOf(path, sizeof(path), "");
+    portBgFlush();
+    pathOf(path, sizeof(path));
     f = openPath(path, "rb");
     if (f == NULL) {
         return 0;
@@ -174,6 +151,8 @@ int ssResumeRead(SsResumeFile* r) {
             snprintf(r->net.ticket, sizeof(r->net.ticket), "%s", v);
         } else if ((v = valueOf(line, "succ")) != NULL) {
             r->succ = atoi(v) != 0;
+        } else if ((v = valueOf(line, "hostn")) != NULL) {
+            r->net.hostN = (unsigned)strtoul(v, NULL, 10);
         } else if ((v = valueOf(line, "name")) != NULL) {
             snprintf(r->hostName, sizeof(r->hostName), "%s", v);
         }
@@ -192,7 +171,8 @@ int ssResumeRead(SsResumeFile* r) {
 }
 
 void ssResumeDelete(void) {
+    /* (emptied, behind any write of it still queued: a file taken away here would be put back by that one) */
     char path[1024];
-    pathOf(path, sizeof(path), "");
-    removePath(path);
+    pathOf(path, sizeof(path));
+    portBgReplace(path, "", 0);
 }

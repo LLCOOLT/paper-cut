@@ -3,7 +3,8 @@
  *
  * The record is up to RELAY_MAX parts. A part is a run of play by one name in one chapter: a new one starts when the
  * chapter changes (the story's GSW 0 passing a chapter's end, as save_info_pc.c counts them) or when the file is
- * played on a device whose name differs (the online name: Settings, Multiplayer). Each part keeps its play time (the
+ * played on a device whose name differs (the online name: Settings, Multiplayer). In an open-world file the chapter is
+ * the one last played (Rogueport between chapters is part of it), and going back to one goes on with its part. Each part keeps its play time (the
  * game's own clock, gp->retraceLocalTime, as the file select's) and its best fight won (the battle recap's numbers,
  * port/include/port/stats.h: the most enemies for the least damage, Stylish moves and Superguards counting).
  *
@@ -12,6 +13,7 @@
  * every build; nothing in a replay. */
 #include "port/play_together.h"
 #include "port/online_menu.h"
+#include "port/open_world.h"
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/stats.h"
@@ -60,6 +62,18 @@ static int chapterOf(s32 story) {
         }
     }
     return 9;
+}
+
+/* the chapter being played (an open-world file's gsw0 is Rogueport's own story: the chapter last played there) */
+static int chapterNow(void) {
+    if (portOpenOn() && gp->gsw0 >= STORY_STG0_19_BLOOPER_BATTLE) {
+        const int c = gp->gsw[PORT_OPEN_STICKY];
+        if (portOpenChapterStory(8) >= STORY_STG8_END_AFTER_THE_BATTLE) {
+            return 9;
+        }
+        return c >= 1 && c <= 8 ? c : 0; /* (none begun yet) */
+    }
+    return chapterOf(gp->gsw0);
 }
 
 int portRelayOn(void) {
@@ -148,6 +162,16 @@ static Part* current(int chapter) {
     if (p != NULL && p->chapter == chapter && strcmp(p->name, name) == 0) {
         return p;
     }
+    if (portOpenOn()) {
+        /* (chapters in any order, left and come back to: this runner's part of it since the last hand-over goes on,
+           or a few walks through the sewers would push the older parts out) */
+        int i;
+        for (i = R.count - 1; i >= 0 && strcmp(R.part[i].name, name) == 0; i--) {
+            if (R.part[i].chapter == chapter) {
+                return &R.part[i];
+            }
+        }
+    }
     if (R.count == RELAY_MAX) {
         memmove(&R.part[0], &R.part[1], sizeof(Part) * (RELAY_MAX - 1)); /* (the oldest part goes) */
         R.count--;
@@ -184,7 +208,7 @@ void portRelayFrame(void) {
         R.known = 1;
         R.recap = portBattleRecapLast(&recap);
     }
-    p = current(chapterOf(gp->gsw0));
+    p = current(chapterNow());
     if (R.last != 0 && gp->retraceLocalTime > R.last &&
         gp->retraceLocalTime - R.last < (long long)OSSecondsToTicks((OSTime)5)) {
         p->ticks += gp->retraceLocalTime - R.last;

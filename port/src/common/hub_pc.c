@@ -422,7 +422,7 @@ static void ghostDisp(CameraId camId, void* param) {
     if (!ours(i) || mario == NULL) {
         return;
     }
-    scale = marioGetScale() * (w->pose.chr > 0 && strncmp(w->model, "a_mario", 7) != 0 ? portPlayAsScale(w->pose.chr)
+    scale = marioGetScale() * (w->pose.chr > 0 && !portPlayAsHeroModel(w->model) ? portPlayAsScale(w->pose.chr)
                                                                                          : 1.0f);
     PSMTXScale(m, scale, scale, scale);
     dir = fmodf(w->pose.dir, 360.0f);
@@ -450,7 +450,7 @@ static void ghostDisp(CameraId camId, void* param) {
         animPoseDrawMtx(w->pose1 - 1, m, xlu, 0.0f, 1.0f);
         if (w->pose.costume > 0) {
             /* (fitted to their pick when it stands in, else on Mario's own model) */
-            portCostumeDrawOther(w->pose.costume, strncmp(w->model, "a_mario", 7) != 0 ? w->pose.chr : 0, w->pose1 - 1,
+            portCostumeDrawOther(w->pose.costume, !portPlayAsHeroModel(w->model) ? w->pose.chr : 0, w->pose1 - 1,
                                  m, xlu, 0.0f, 1.0f);
         }
     }
@@ -464,8 +464,8 @@ static int drawGhost(int i) {
     Vec v;
     snprintf(model, sizeof(model), "%.*s", (int)sizeof(w->pose.model), w->pose.model);
     snprintf(anim, sizeof(anim), "%.*s", (int)sizeof(w->pose.anim), w->pose.anim);
-    /* their pick, standing in for Mario's field model, when its own animation has a version of this one */
-    if (w->pose.chr > 0 && !strncmp(model, "a_mario", 7)) {
+    /* their pick, standing in for Mario's model (his field or event one), when its own animation has a version of this one */
+    if (w->pose.chr > 0 && portPlayAsHeroModel(model)) {
         stand = portPlayAsGhostModel(w->pose.chr, anim);
     }
     if (stand != NULL && load(i, stand)) {

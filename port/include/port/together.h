@@ -45,6 +45,7 @@ int portStateSyncCoopGuest(void); /* this game follows the host's world as a co-
    (port/src/common/coop_copy_pc.c), into a file of the player's choice, never over one without asking. */
 int portCoopCopyPending(char* hostName, size_t cap, unsigned char* image);
 void portCoopCopyDone(void);
+void portCoopCopyKept(void); /* Done, and it is in one of the player's files */
 
 /* the host's pick (sent to every guest: portStateSyncPickSet) */
 enum {

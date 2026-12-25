@@ -933,7 +933,7 @@ static void draw(int dash, int battle) {
        here (the picture is 4:3), and the game's again after */
     const f32 scaleX = portWidescreenScaleX();
     int id;
-    GXSetProjectionScaleX(1.0f);
+    portWidescreenSetScaleX(1.0f);
     if (dash) {
         dispEntry(CAMERA_2D, 250.0f, 0, dashDisp, battle ? (void*)&sWork : NULL);
     } else {
@@ -973,7 +973,7 @@ static void draw(int dash, int battle) {
     GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_OR, GX_ALWAYS, 0);
     GXSetViewport(0.0f, 0.0f, (f32)rmode->fbWidth, (f32)rmode->efbHeight, 0.0f, 1.0f);
     GXSetScissor(0, 0, rmode->fbWidth, rmode->efbHeight);
-    GXSetProjectionScaleX(scaleX);
+    portWidescreenSetScaleX(scaleX);
     if (sStream == 0) {
         sStream = AuroraReadbackCreateStream();
     }

@@ -5,6 +5,7 @@
  * code, the relay unreachable), each to a kind by a few of its words. A kind has a short title and hint,
  * translated (port/assets/lang/<code>/online-errors.txt). */
 #include "port/online_fail.h"
+#include "port/friends.h"
 #include "port/online_link.h"
 #include "port/online_social.h"
 #include "port/statesync.h"
@@ -39,6 +40,9 @@ static const struct {
     {409, 409, "[watch_full]", NULL, PORT_FAIL_FULL, "As many are watching that room as can: try again later."},
     {409, 409, "[full]", "players", PORT_FAIL_FULL, "That room has as many players as it can: watch it instead."},
     {409, 409, "[full]", NULL, PORT_FAIL_FULL, "That room already has its second player: play as player 3 or 4, or watch."},
+    {409, 409, "[host_wait]", NULL, PORT_FAIL_TAKEN, PORT_WS_HOST_WAIT},
+    {409, 409, "[old_host]", NULL, PORT_FAIL_TAKEN, PORT_WS_OLD_HOST},
+    {409, 409, "[not_named]", NULL, PORT_FAIL_TAKEN, PORT_WS_NOT_NAMED},
     {409, 409, "[host_taken]", NULL, PORT_FAIL_TAKEN, "That room code is taken."},
     /* (a reconnect whose place another game has now) */
     {409, 409, "[expired]", NULL, PORT_FAIL_LOST, "Your place in the room was taken while you were away."},
@@ -77,6 +81,7 @@ static const struct {
     {1011, 1013, NULL, NULL, PORT_FAIL_LOST, PORT_WS_RESTARTED},
     {1007, 1007, NULL, NULL, PORT_FAIL_OTHER, "The relay closed the connection: a message it couldn't split."},
     {1008, 1008, NULL, NULL, PORT_FAIL_OTHER, "The relay closed the connection: this game sent too much at once."},
+    {4004, 4004, NULL, NULL, PORT_FAIL_OTHER, PORT_WS_REPLACED}, /* (this host passed the room on, and it was taken) */
     {4000, 4000, NULL, NULL, PORT_FAIL_OTHER, PORT_WS_REPLACED}, /* (another took this place with its ticket) */
     {4001, 4001, NULL, NULL, PORT_FAIL_REMOVED, "Removed: the host removed you from the room."},
     /* (the room's key never agreed: the code's second half) */
@@ -168,6 +173,9 @@ static const struct {
     {"many are watching", PORT_FAIL_FULL},
     {"can't take a third", PORT_FAIL_FULL},
     {"code is taken", PORT_FAIL_TAKEN},
+    {"still its host's", PORT_FAIL_TAKEN},
+    {"has another host", PORT_FAIL_TAKEN},
+    {"this game's to host", PORT_FAIL_TAKEN},
     {"already has a host", PORT_FAIL_TAKEN},
     {"left the room", PORT_FAIL_HOST_LEFT},
     {"couldn't be reached", PORT_FAIL_NO_SERVICE},
@@ -338,6 +346,13 @@ void portOnlineFailText(int kind, const char* note, int game, char* title, size_
                 return;
             }
             break;
+        case PORT_FAIL_TAKEN:
+            if (strcmp(note, PORT_WS_NOT_NAMED) == 0) {
+                snprintf(title, titleCap, "%s", tr(PORT_WS_NOT_NAMED, game));
+                snprintf(hint, hintCap, "%s", tr("Start a new room to get a new code.", game));
+                return;
+            }
+            break;
         case PORT_FAIL_TIMEOUT:
             if (note[0] != '\0') {
                 /* (the step's own hint, English: online_status_pc.c stepHint) */
@@ -353,6 +368,21 @@ void portOnlineFailText(int kind, const char* note, int game, char* title, size_
             break;
     }
     snprintf(hint, hintCap, "%s", tr(kHints[kind], game));
+}
+
+void portOnlineRoomBackText(int game, char* title, size_t titleCap, char* hint, size_t hintCap) {
+    snprintf(title, titleCap, "%s", tr("Getting your room back...", game));
+    snprintf(hint, hintCap, "%s", tr(PORT_ROOM_HELD, game));
+}
+
+int portOnlineRoomGone(void) {
+    return portStateSyncPhase() == PORT_SYNC_FAILED && strcmp(portStateSyncNote(), PORT_WS_NOT_NAMED) == 0;
+}
+
+int portOnlineNewRoom(void) {
+    portPalPlayDrop(); /* (a room with a friend whose code is held: this one instead) */
+    portStateSyncLeave();
+    return portStateSyncHost(0, 0);
 }
 
 int portOnlineFailRetry(int kind) {

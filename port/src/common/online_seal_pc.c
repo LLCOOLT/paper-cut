@@ -67,6 +67,11 @@ int portSealReadyAt(int link) {
     (void)link;
     return 0;
 }
+int portSealBindingAt(int link, unsigned char out[32]) {
+    (void)link;
+    (void)out;
+    return 0;
+}
 size_t portSealAt(int link, int channel, const unsigned char* in, size_t len, unsigned char* out) {
     (void)link;
     return portSeal(channel, in, len, out);
@@ -102,6 +107,7 @@ typedef struct {
     mbedtls_ecjpake_context pake;
     int host, paking, ready;
     Way out[2], in[2]; /* [PORT_SEAL_STREAM], [PORT_SEAL_PACKET] */
+    unsigned char binding[32]; /* the friends' (portSealBindingAt), while ready */
 } Link;
 
 static Link sLink[PORT_SEAL_LINKS];
@@ -168,6 +174,7 @@ void portSealResetAt(int link) {
         }
         L->ready = 0;
     }
+    mbedtls_platform_zeroize(L->binding, sizeof(L->binding));
     SDL_UnlockMutex(sLock);
 }
 
@@ -220,6 +227,10 @@ int portPakeRoundTwoAt(int link, const unsigned char* in, size_t len) {
     keyed(&L->in[PORT_SEAL_STREAM], secret, L->host ? "stream guest to host" : "stream host to guest");
     keyed(&L->out[PORT_SEAL_PACKET], secret, L->host ? "packets host to guest" : "packets guest to host");
     keyed(&L->in[PORT_SEAL_PACKET], secret, L->host ? "packets guest to host" : "packets host to guest");
+    if (mbedtls_hkdf(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), (const unsigned char*)"Paper Cut online", 16, secret,
+                     sizeof(secret), (const unsigned char*)"friends link", 12, L->binding, sizeof(L->binding)) != 0) {
+        mbedtls_platform_zeroize(L->binding, sizeof(L->binding)); /* (no friends on this link; play goes on) */
+    }
     L->ready = 1;
     SDL_UnlockMutex(sLock);
     mbedtls_platform_zeroize(secret, sizeof(secret));
@@ -229,6 +240,15 @@ int portPakeRoundTwoAt(int link, const unsigned char* in, size_t len) {
 int portSealReadyAt(int link) {
     Link* L = linkAt(link);
     return L != NULL && L->ready;
+}
+
+int portSealBindingAt(int link, unsigned char out[32]) {
+    Link* L = linkAt(link);
+    if (L == NULL || !L->ready) {
+        return 0;
+    }
+    memcpy(out, L->binding, sizeof(L->binding));
+    return 1;
 }
 
 static void nonce(unsigned char out[12], unsigned long long count) {

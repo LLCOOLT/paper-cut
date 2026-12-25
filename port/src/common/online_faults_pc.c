@@ -13,6 +13,165 @@ typedef struct {
     unsigned char* data;
 } Held;
 
+/* ---- a line in netshape.py's words (port/online_faults.h PortNetLine) ---- */
+
+static double lineRandom(PortNetLine* l) {
+    uint64_t z = (l->rng += 0x9E3779B97F4A7C15ull);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    return (double)((z ^ (z >> 31)) >> 11) * (1.0 / 9007199254740992.0);
+}
+
+int portNetLineRule(PortNetLine* l, const char* rule) {
+    static const struct {
+        const char* name;
+        const char* rules[4];
+    } kLines[] = {{"good", {"lat:20"}},
+                  {"far", {"lat:65", "jitter:20", "loss:5"}},
+                  {"stall", {"lat:65", "jitter:20", "loss:5", "stall_every:30+2"}}};
+    const char* v = strchr(rule, ':');
+    const size_t k = v != NULL ? (size_t)(v - rule) : 0;
+    char* end;
+    double a, b;
+    size_t i;
+    if (v == NULL) {
+        return 0;
+    }
+    v++;
+#define RULE(word) (k == sizeof(word) - 1 && strncmp(rule, word, k) == 0)
+    if (RULE("line")) {
+        for (i = 0; i < sizeof(kLines) / sizeof(kLines[0]); i++) {
+            if (strcmp(v, kLines[i].name) == 0) {
+                int r;
+                for (r = 0; r < 4 && kLines[i].rules[r] != NULL; r++) {
+                    portNetLineRule(l, kLines[i].rules[r]);
+                }
+                return 1;
+            }
+        }
+        return 0;
+    }
+    if (RULE("seed")) {
+        l->rng = strtoull(v, NULL, 0) * 0x9E3779B97F4A7C15ull + 0x632BE59BD9B4E019ull;
+        l->seeded = 1;
+        return 1;
+    }
+    a = strtod(v, &end);
+    if (end == v || a < 0) {
+        return 0;
+    }
+    if (RULE("lat")) {
+        b = *end == '-' ? strtod(end + 1, NULL) : a;
+        l->latLo = a;
+        l->latHi = b > a ? b : a;
+    } else if (RULE("jitter")) {
+        l->jitter = a;
+    } else if (RULE("loss")) {
+        l->loss = a;
+    } else if (RULE("dup2")) {
+        l->dup = a;
+    } else if (RULE("bw")) {
+        l->bw = a;
+    } else if (RULE("burst")) {
+        double len, loss;
+        if (*end != '/') {
+            return 0;
+        }
+        len = strtod(end + 1, &end);
+        if (*end != '/') {
+            return 0;
+        }
+        loss = strtod(end + 1, NULL);
+        l->burstEvery = a;
+        l->burstLen = len;
+        l->burstLoss = loss;
+    } else if (RULE("stall_every")) {
+        b = *end == '+' ? strtod(end + 1, NULL) : 0;
+        if (!(a > b) || b < 0) {
+            return 0; /* (longer apart than it lasts) */
+        }
+        l->everyS = a * 1000.0;
+        l->everyD = b * 1000.0;
+    } else if (RULE("stall")) {
+        l->stalls = 0;
+        while (*end == '+' && l->stalls < (int)(sizeof(l->stallAt) / sizeof(l->stallAt[0]))) {
+            b = strtod(end + 1, &end);
+            l->stallAt[l->stalls] = a * 1000.0;
+            l->stallFor[l->stalls++] = b * 1000.0;
+            if (*end != '/') {
+                break;
+            }
+            a = strtod(end + 1, &end);
+        }
+        if (l->stalls == 0) {
+            return 0;
+        }
+    } else {
+        return 0;
+    }
+#undef RULE
+    l->rules++;
+    return 1;
+}
+
+unsigned long long portNetLineStall(const PortNetLine* l, unsigned long long at) {
+    double t, end = -1;
+    int i;
+    if (l->start == 0 || at < l->start) {
+        return 0;
+    }
+    t = (double)(at - l->start);
+    for (i = 0; i < l->stalls; i++) {
+        if (t >= l->stallAt[i] && t < l->stallAt[i] + l->stallFor[i] && l->stallAt[i] + l->stallFor[i] > end) {
+            end = l->stallAt[i] + l->stallFor[i];
+        }
+    }
+    if (l->everyS > 0 && t >= l->everyS) {
+        const double since = t - l->everyS * (double)(unsigned long long)(t / l->everyS);
+        if (since < l->everyD && t - since + l->everyD > end) {
+            end = t - since + l->everyD;
+        }
+    }
+    return end > t ? l->start + (unsigned long long)(end + 0.999) : 0;
+}
+
+int portNetLinePacket(PortNetLine* l, unsigned long long now, size_t len, unsigned long long due[2]) {
+    double loss = l->loss, base = (double)now;
+    int copies, c, n = 0;
+    if (l->start == 0) {
+        l->start = now;
+    }
+    l->packets++;
+    if (l->burstEvery > 0 && l->burstLoss > loss) {
+        const double t = (double)(now - l->start);
+        if (t - l->burstEvery * (double)(unsigned long long)(t / l->burstEvery) < l->burstLen) {
+            loss = l->burstLoss;
+        }
+    }
+    if (loss > 0 && lineRandom(l) * 100.0 < loss) {
+        l->lost++;
+        return 0;
+    }
+    if (l->bw > 0) {
+        l->busy = (l->busy > base ? l->busy : base) + (double)len / l->bw;
+        base = l->busy;
+    }
+    copies = l->dup > 0 && lineRandom(l) * 100.0 < l->dup ? 2 : 1;
+    for (c = 0; c < copies; c++) {
+        const double t = base + l->latLo + (l->latHi > l->latLo ? (l->latHi - l->latLo) * lineRandom(l) : 0) +
+                         (l->jitter > 0 ? l->jitter * lineRandom(l) : 0);
+        if (portNetLineStall(l, (unsigned long long)t) != 0) {
+            l->stalled++; /* (as the shaper's: what would come in a stall doesn't come) */
+            continue;
+        }
+        due[n++] = (unsigned long long)t;
+    }
+    return n;
+}
+
+/* ---- $TTYD_NET_FAULTS ---- */
+
+static PortNetLine sLine; /* (stall_every alone) */
 static int sRead, sOn;
 static double sDrop, sDup, sReorder; /* percent */
 static int sDelayLo, sDelayHi, sQuiet;
@@ -32,6 +191,8 @@ static unsigned long long sSeed, sRand;
 static int sSide = -1;
 static Held* sQueue;
 static size_t sQueueLen, sQueueCap;
+static int sPolling;      /* a pass over the queue runs (portNetFaultsPoll) */
+static size_t sDroppedTo; /* the queue's messages before this one were dropped during the pass: it frees them unsent */
 static unsigned long long sLastRelease;
 static Held sHeld; /* a message to go after the next (reorder) */
 static int sHaveHeld;
@@ -120,6 +281,10 @@ static void readRules(void) {
                 }
                 p++;
             }
+        } else if (strcmp(tok, "stall_every") == 0) {
+            char rule[64];
+            snprintf(rule, sizeof(rule), "stall_every:%s", v);
+            portNetLineRule(&sLine, rule);
         } else if (strcmp(tok, "disconnect_every") == 0) {
             sEvery = (unsigned)strtoul(v, NULL, 10);
         } else if (strcmp(tok, "quiet") == 0) {
@@ -200,6 +365,14 @@ static void enqueue(const void* data, size_t len, unsigned long long nowMs) {
         release += (unsigned long long)sDelayLo + next() % span;
         sDelayed++;
     }
+    if (sLine.rules > 0) {
+        unsigned long long end;
+        if (sLine.start == 0) {
+            sLine.start = nowMs;
+        }
+        end = portNetLineStall(&sLine, release);
+        release = end > release ? end : release;
+    }
     if (release < sLastRelease) {
         release = sLastRelease;
     }
@@ -213,13 +386,19 @@ int portNetFaultsPoll(unsigned long long nowMs, PortNetFaultsWrite write) {
     if (!sOn) {
         return 1;
     }
+    if (sPolling) {
+        /* write() has sent something of its own (the controller's messages as a line opens again): queued by
+           portNetFaultsSend, and the pass under way writes it. A pass of its own here freed the queue under that one. */
+        return 1;
+    }
+    sPolling = 1;
     if (sHaveHeld && nowMs - sHeldAt > 40) { /* nothing came after it for a while: it goes */
         sHaveHeld = 0;
         enqueue(sHeld.data, sHeld.len, nowMs);
         free(sHeld.data);
     }
-    while (i < sQueueLen && sQueue[i].release <= nowMs) {
-        if (ok && !write(sQueue[i].data, sQueue[i].len)) {
+    while (i < sQueueLen && (i < sDroppedTo || sQueue[i].release <= nowMs)) {
+        if (ok && i >= sDroppedTo && !write(sQueue[i].data, sQueue[i].len)) {
             ok = 0;
         }
         free(sQueue[i].data);
@@ -231,6 +410,8 @@ int portNetFaultsPoll(unsigned long long nowMs, PortNetFaultsWrite write) {
         }
         sQueueLen -= i;
     }
+    sDroppedTo = 0;
+    sPolling = 0;
     return ok;
 }
 
@@ -279,10 +460,15 @@ void portNetFaultsReset(void) {
     if (!sOn) {
         return;
     }
-    for (i = 0; i < sQueueLen; i++) {
-        free(sQueue[i].data);
+    if (sPolling) {
+        /* (write() has closed the line: the pass still holds the queue, the message being written too) */
+        sDroppedTo = sQueueLen;
+    } else {
+        for (i = 0; i < sQueueLen; i++) {
+            free(sQueue[i].data);
+        }
+        sQueueLen = 0;
     }
-    sQueueLen = 0;
     sLastRelease = 0;
     if (sHaveHeld) {
         sHaveHeld = 0;

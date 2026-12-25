@@ -222,4 +222,8 @@ void portCoopCopyDone(void) {
     printf("[together] the co-op copy is taken (or declined)\n");
     fflush(stdout);
 }
+
+void portCoopCopyKept(void) {
+    portCoopCopyDone();
+}
 #endif

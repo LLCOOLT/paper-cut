@@ -5,6 +5,8 @@
 #include "../online_prefs.h"
 #include "../file_util.h"
 #include "port/detach.h"
+#include "port/friends_core.h"
+#include "port/online_switch.h"
 #include "port/online.h"
 #include "port/http.h"
 #include "port/online_menu.h"
@@ -68,8 +70,15 @@ void loadPrefs() {
     return;
   }
   gPrefs.loaded = true;
-  const char* user = SDL_getenv("USERNAME") != nullptr ? SDL_getenv("USERNAME") : SDL_getenv("USER");
-  std::snprintf(gPrefs.name, sizeof(gPrefs.name), "%s", user != nullptr ? user : "Player");
+  // (never this computer's user name: it's often the player's real one, and the room showed it to everybody)
+  const bool madeUp = portOnl(PORT_ONL_FRIEND) != 0;
+  bool named = false;
+  if (!madeUp) {
+    const char* user = SDL_getenv("USERNAME") != nullptr ? SDL_getenv("USERNAME") : SDL_getenv("USER");
+    std::snprintf(gPrefs.name, sizeof(gPrefs.name), "%s", user != nullptr ? user : "Player");
+  } else if (!portFcMadeUpName(gPrefs.name, sizeof(gPrefs.name))) {
+    std::snprintf(gPrefs.name, sizeof(gPrefs.name), "%s", "Player");
+  }
   fitName(gPrefs.name, sizeof(gPrefs.name));
   const std::string text = portfile::readFile(prefsPath());
   size_t at = 0;
@@ -88,6 +97,7 @@ void loadPrefs() {
     if (k == "name") {
       std::snprintf(gPrefs.name, sizeof(gPrefs.name), "%s", v.c_str());
       fitName(gPrefs.name, sizeof(gPrefs.name));
+      named = true;
     } else if (k == "address") {
       std::snprintf(gPrefs.address, sizeof(gPrefs.address), "%s", v.c_str());
     } else if (k == "port") {
@@ -95,6 +105,9 @@ void loadPrefs() {
     } else if (k == "list") {
       gPrefs.listMine = v == "1";
     }
+  }
+  if (madeUp && !named) {
+    savePrefs(); // (the same made-up name next time)
   }
 }
 

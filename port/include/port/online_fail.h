@@ -61,6 +61,17 @@ void portOnlineFailText(int kind, const char* note, int game, char* title, size_
 /* the rows that make sense: Try again (not for another version, disc or mods, nor when removed) */
 int portOnlineFailRetry(int kind);
 
+/* what a host is told whose old room isn't its again yet: true for every way that ends (the relay keeps a code 11 minutes
+   after it last saw anyone there, port/relay's RESUME_KEEP_MS, and a minute before that for a room passed on) */
+#define PORT_ROOM_HELD \
+    "Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once."
+/* the same for a host whose old room isn't its again yet (ssNetRoomBack) */
+void portOnlineRoomBackText(int game, char* title, size_t titleCap, char* hint, size_t hintCap);
+/* the room's host was told no for its old code (portStateSyncNote's): only a new room is left to it */
+int portOnlineRoomGone(void);
+/* ... and that new room: the refused one let go, a code of its own; 0 not opened (portStateSyncNote says why) */
+int portOnlineNewRoom(void);
+
 /* logged once per kind and place, for tests: "fail: shown <key> (<where>): <title> | <hint>" */
 void portOnlineFailShown(int kind, const char* where, const char* note);
 void portOnlineFailForget(const char* where);

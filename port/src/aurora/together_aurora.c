@@ -30,6 +30,7 @@
 #include "port/versus.h"
 #include "driver/seqdrv.h"
 #include "mario/mario_pouch.h"
+#include "mario/mariost.h"
 #include <dolphin/pad.h>
 #include <stdio.h>
 #include <string.h>
@@ -306,18 +307,50 @@ static void follow(void) {
     portTogetherGuestOwedSet(pick == PORT_PICK_BINGO ? 1 : 2);
 }
 
+/* the host's game is in its adventure (never the title's demo, a map of its own) */
+static int hostPlaying(void) {
+    const SsPeer* h = ssPeerOf(1);
+    return h->valid && (h->seq == SEQ_GAME || h->seq == SEQ_MAP_CHANGE || h->seq == SEQ_BATTLE) && h->map[0] != '\0' &&
+           strncmp(h->map, "dmo", 3) != 0;
+}
+
+/* a lost battle sends the whole room to the Game Over and then the title: this game, back on its title from one,
+   goes into the host's game again as soon as the host is in it (its save loaded), as at the join. Nothing sent it
+   there before: the host had picked the adventure once, long ago, and each guest stood on its title */
+static void guestBackFromOver(void) {
+    static int sFromOver, sWasTitle;
+    const int title = seqGetSeq() == SEQ_TITLE;
+    if (title && !sWasTitle && seqGetPrevSeq() == SEQ_GAME_OVER) {
+        sFromOver = 1; /* (as the title comes: once. Kept over the title's demo, which comes and goes) */
+    }
+    sWasTitle = title;
+    if (atTitle()) {
+        if (sFromOver && portTogetherGuestOwed() == 0 && sPicked == PORT_PICK_TOGETHER &&
+            hostPlaying()) {
+            sFromOver = 0;
+            printf("[together] back from the game over: the host is in its game again\n");
+            fflush(stdout);
+            portTogetherGuestOwedSet(2);
+        }
+    } else if (seqGetSeq() == SEQ_GAME && gp != NULL && strncmp(gp->currentMapName, "dmo", 3) != 0) {
+        sFromOver = 0; /* (in a game again) */
+    }
+}
+
 /* a guest's way into the host's game, kept until it can be taken: a guest links whenever it likes (the
    logos still up, the file menu open, the launcher's join while its game boots, in its own field) and the
    host's pick comes once, at the link: the title takes it (its no-save file, which the co-op engine brings
    to the host's room; bingo: the files), the file menu goes back to the title for it (seq_load.c), and a
    game already in the field needs nothing (the engine brings it along) */
 static void guestGo(void) {
-    const int go = portTogetherGuestOwed();
+    int go;
     SequenceType seq;
     if (!guest()) {
         portTogetherGuestOwedSet(0);
         return;
     }
+    guestBackFromOver();
+    go = portTogetherGuestOwed();
     if (go == 0) {
         return;
     }
@@ -715,8 +748,13 @@ static void partyFrame(void) {
 /* --- hosting: the room plays the host's adventure --- */
 
 static void hostFrame(void) {
+    static int sLeft; /* the host's game back on its title since the pick (a lost battle, the reset) */
     unsigned version = 0;
-    if (atTitle() || portTitleTempFile() || seqGetSeq() != SEQ_GAME) {
+    if (seqGetSeq() == SEQ_TITLE) {
+        sLeft = online() && !guest();
+    }
+    if (atTitle() || portTitleTempFile() || seqGetSeq() != SEQ_GAME ||
+        (gp != NULL && strncmp(gp->currentMapName, "dmo", 3) == 0)) { /* (the title's demo is no file) */
         return;
     }
     /* a room with nothing picked yet once the host is in a file (hosted there, or from the title and then its
@@ -730,8 +768,14 @@ static void hostFrame(void) {
             portStateSyncPickSet(PORT_PICK_TOGETHER, 0, 0);
             printf("[together] hosting in a file: the room plays the host's adventure (pick 1, sent)\n");
             fflush(stdout);
+        } else if (sLeft && portStateSyncPick(NULL, NULL, NULL) == PORT_PICK_TOGETHER) {
+            /* (said again: the guests, sent to their titles with this game, come back into it) */
+            portStateSyncPickSet(PORT_PICK_TOGETHER, 0, 0);
+            printf("[together] the host is back in a file: the adventure again (pick 1, sent)\n");
+            fflush(stdout);
         }
     }
+    sLeft = 0;
 }
 
 void portTogetherFrame(void) {

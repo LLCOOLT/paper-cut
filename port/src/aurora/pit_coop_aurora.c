@@ -15,9 +15,13 @@
  * host's Pit together on the Online tab): every player's game starts the
  * same run, each player on their own Mario (no second player), and they go
  * down the floors together (statesync_modes_pc.inc). */
+#include "port/haven_rivals.h"
 #include "port/file_pc.h"
+#include "port/practice_more.h"
 #include "port/file_write.h"
+#include "port/open_world.h"
 #include "port/playmodes.h"
+#include "port/mode_holds.h"
 #include "port/playbill.h"
 #include "port/moderun.h"
 #include "port/modes.h"
@@ -84,7 +88,7 @@ static void writeBest(void) {
 }
 
 int portPitCoopUnlocked(void) {
-    return gp != NULL && (swByteGet(GSW_JON_DEEPEST_FLOOR) > 0 || swStoryPeek() >= STORY_STG2_END_TO_GLITZVILLE);
+    return gp != NULL && (swByteGet(GSW_JON_DEEPEST_FLOOR) > 0 || portStoryReached(PORT_HAVEN_AFTER_CH2));
 }
 
 int portPitCoopActive(void) {
@@ -113,6 +117,7 @@ int portPitCoopBest(int* floor, unsigned long long* ms) {
 }
 
 int portPitCoopStart(const char** why) {
+    const char* refusal;
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle) {
         *why = "Start it in the field, with a file loaded.";
         return 0;
@@ -125,9 +130,10 @@ int portPitCoopStart(const char** why) {
         *why = "The Pit of 100 Trials opens once this file has found it (or after chapter 2).";
         return 0;
     }
-    if (portPitCoopActive() || portChapterActive() ||
-        (portModeStatus()->mode != PORT_MODE_NONE && !portModeStatus()->finished)) {
-        *why = "Not while another mode runs.";
+    if ((refusal = portModeStartRefusal()) != NULL) {
+        /* (another mode, indoors, someone following Mario, and the story's stretches: the run ends in Rogueport, and
+           from the Excess Express, Keelhaul Key or the Moon there was no way back; port/story_line.h) */
+        *why = refusal;
         return 0;
     }
     __atomic_store_n(&sStartAsked, 1, __ATOMIC_SEQ_CST);
@@ -247,8 +253,17 @@ static void endRun(int goHome) {
     if (goHome && gp != NULL && strncmp(gp->currentMapName, "tik", 3) != 0 &&
         strncmp(gp->currentMapName, "gor", 3) != 0) {
         marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-        seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "tik_06", NULL);
+        seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "tik_06",
+                  portRoomFirstWay(sReturnMap[0] != '\0' ? sReturnMap : "tik_06"));
     }
+}
+
+void portPitCoopFileGone(void) {
+    if (sActive) {
+        endRun(0);
+    }
+    __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
 }
 
 void portPitCoopFrame(void) {
@@ -284,7 +299,7 @@ void portPitCoopFrame(void) {
     }
     /* (and once a menu is closed: the Start menu's page starts it too) */
     if (seq == SEQ_GAME && gp != NULL && !gp->inBattle && !seqCheckSeq() && marioStGetSystemLevel() == 0 &&
-        __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST)) {
+        !portModeStartWaits() && __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST)) {
         int* v = portSettingsFind("second_player");
         snprintf(sReturnMap, sizeof(sReturnMap), "%s", gp->currentMapName);
         if (v != NULL && !sOnline) {

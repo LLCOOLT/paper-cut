@@ -24,6 +24,10 @@ const char* portWsError(void); /* English: why it closed or never opened */
 /* portWsError's words when the relay closed this connection because another took its place with its ticket
    (4000): the host hand-off's sign that the new host is in (statesync_handoff_pc.inc) */
 #define PORT_WS_REPLACED "Replaced: another game took this place in the room."
+/* 0.7.1's relay about the host's place (docs/ONLINE_RELAY.md, "Who hosts a room") */
+#define PORT_WS_HOST_WAIT "That room is still its host's for a moment."
+#define PORT_WS_OLD_HOST "That room has another host now."
+#define PORT_WS_NOT_NAMED "That room isn't this game's to host."
 /* one binary message out (the bytes are copied) */
 void portWsSend(const void* data, size_t len);
 /* one text message out, to the relay itself (a listed host's "list") */
@@ -34,7 +38,11 @@ size_t portWsBacklog(void);
 size_t portWsRead(void* out, size_t cap);
 /* the relay's next text message ("you <address>", "peer", "gone"), 0 when none */
 int portWsText(char* out, size_t cap);
-void portWsClose(void);
+void portWsClose(void); /* a leave: closed 1000 */
+/* closed as "going away" (1001; the browser build, which can't send 1001, 4003): a link let go of to connect
+   again with its ticket, the app gone to the background. The relay's health counts it "away", never a leave.
+   lastWords: what is queued for the other games still goes (as with a leave), else no more of it */
+void portWsCloseAway(int lastWords);
 /* Mbed TLS's PSA set up once (online_seal_pc.c; built wherever Mbed TLS is): 1 when ready. Every PSA
  * user calls this, never psa_crypto_init (it isn't safe from two threads at once in this build) */
 int portOnlinePsaInit(void);
@@ -72,6 +80,9 @@ int portPakeRoundOneAt(int link, const unsigned char* in, size_t len, unsigned c
                        size_t* outLen);
 int portPakeRoundTwoAt(int link, const unsigned char* in, size_t len);
 int portSealReadyAt(int link);
+/* 32 bytes only the two ends of this link have (another HKDF of its secret, "friends link"): what friends prove
+   themselves with (port/friends_core.h's binding). 0: no key agreed */
+int portSealBindingAt(int link, unsigned char out[32]);
 size_t portSealAt(int link, int channel, const unsigned char* in, size_t len, unsigned char* out);
 int portOpenAt(int link, int channel, const unsigned char* in, size_t len, unsigned char* out, size_t* outLen);
 void portSealResetAt(int link);

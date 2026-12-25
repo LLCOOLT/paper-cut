@@ -33,6 +33,8 @@
  * random numbers as they were (second_player_pc.c's notices). */
 #include "port/ui_kit.h"
 #include "port/online_status.h"
+#include "port/online_direct.h"
+#include "port/online_ice.h"
 #include "port/text_scale.h"
 #include "port/online_social.h"
 #include "port/online.h"
@@ -308,7 +310,15 @@ static void resetTime(char* out, size_t cap) {
 
 int portOnlineBusyLine(char* out, size_t cap) {
     char at[16];
+    int minutes;
     out[0] = '\0';
+    if (ssNetDayEnds(&minutes)) {
+        resetTime(at, sizeof(at));
+        snprintf(out, cap,
+                 portTrGame("Online play stops soon: the free relay's day is used up. It starts again at %s your time."),
+                 at);
+        return 1;
+    }
     if (portStateSyncRelayBusy()[0] == '\0') {
         return 0;
     }
@@ -322,6 +332,27 @@ int portOnlineBusyLine(char* out, size_t cap) {
 /* the host, as the relay first says it's busy: a notice once a session */
 static void busyFrame(void) {
     static int sSaid;
+    static int sEnds; /* the relay's words that its day ends told so far (every player, not only the host) */
+    int minutes = 0;
+    const int ends = ssNetDayEnds(&minutes);
+    if (ends != sEnds) {
+        sEnds = ends;
+        if (ends) {
+            static char sLine[256]; /* (a notice keeps the pointer) */
+            if (minutes >= 2) {
+                snprintf(sLine, sizeof(sLine),
+                         portTrGame("Online play stops in about %d minutes, for today. Save now."), minutes);
+            } else {
+                snprintf(sLine, sizeof(sLine), "%s", portTrGame("Online play stops in a moment, for today. Save now."));
+            }
+            portCoopNoticeMade(sLine);
+            ssLog("quality: online play stops in about %d minutes (the relay's day): told the player", minutes);
+        }
+    }
+    if (ends) {
+        sSaid = 1; /* ("busy" says this room plays on: not any more) */
+        return;
+    }
     if (!portStateSyncOn() || !ssNetIsHost()) {
         sSaid = 0;
         return;
@@ -691,6 +722,11 @@ static const char* phaseName(int phase) {
     }
 }
 
+const char* portOnlineWay(int player) {
+    const int way = ssNetWay(player);
+    return !ssNetRoom() || way == SS_WAY_DIRECT ? "Direct" : way == SS_WAY_HIDDEN ? "Relayed" : "Relayed (slow network)";
+}
+
 size_t portOnlineDiagnostics(char* out, size_t cap) {
     const int phase = portStateSyncPhase();
     const int on = portStateSyncOn() && phase != PORT_SYNC_OFF;
@@ -720,6 +756,19 @@ size_t portOnlineDiagnostics(char* out, size_t cap) {
         for (p = 1; p <= SS_PLAYERS; p++) {
             if (!measured(p) || (!ssNetLinked(p) && Q[p].count == 0)) {
                 continue;
+            }
+            {
+                /* the way used, and how late they are drawn (never an address) */
+                PortIceStats st;
+                int jitter = 0;
+                const int behind = portStateSyncPlayerSmooth(p, &jitter);
+                DIAG_ADD("player %d: way %s, jitter %d ms, drawn %d ms past the way there",
+                         p, ssNetWay(p) == SS_WAY_HIDDEN ? "hidden" : ssNetDirect(p) ? "direct" : ssNetRoom() ? "relay" : "address", behind >= 0 ? jitter : -1, behind);
+                if (portIceStats(ssNetIsHost() ? p - 2 : 0, &st)) {
+                    DIAG_ADD(", direct: round trip %d ms +- %d, %u tries, up %u times, %u s in all, lost %u times",
+                             st.rttMs, st.jitterMs, st.tries, st.ups, st.upSeconds, st.fallbacks);
+                }
+                DIAG_ADD("\n");
             }
             DIAG_ADD("player %d: %s%s, last %d ms, p90 %d ms, quiet %lld ms, %s\n", p, ssNetLinked(p) ? "linked" : "not linked",
                 ssNetDirect(p) ? " direct" : "", ssNetRttMs(p), portOnlineLinkRttP90(p), ssNetQuietMs(p),
@@ -1269,11 +1318,31 @@ static void drawFrame(void) {
 }
 #endif
 
+/* a host whose old room isn't its again yet, or never: what its page says, once in the log (tests) */
+static void roomBackFrame(void) {
+    static int sSaid;
+    const int now = ssNetRoomBack() ? 1 : portOnlineRoomGone() ? 2 : 0;
+    if (now == sSaid) {
+        return;
+    }
+    if (now == 1) {
+        char title[160], hint[300];
+        portOnlineRoomBackText(0, title, sizeof(title), hint, sizeof(hint));
+        ssLog("room back: shown: %s | %s", title, hint);
+    } else if (now == 2) {
+        portOnlineFailForget("host");
+        portOnlineFailShown(PORT_FAIL_TAKEN, "host", portStateSyncNote());
+    }
+    sSaid = now;
+}
+
 void portOnlineStatusFrame(void) {
     joinFrame();
+    roomBackFrame();
     qualityFrame();
     busyFrame();
     windowFrame();
+    portDirectFrame();
 #ifdef TTYD_BACKEND_AURORA
     drawFrame();
     if (!N.said && (sNoticeUi.live || sNoticeUi.closing)) {

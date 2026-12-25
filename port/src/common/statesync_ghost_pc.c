@@ -16,6 +16,7 @@
  * their pick, costume_pc.c). A pose is taken only while the pool has room
  * (portCosmeticPoolRoom): with a full pool, a ghost waits. ghost_see_through
  * (this player's own setting) draws them all see-through. */
+#include "port/peach_hair.h"
 #include "driver/animdrv.h"
 #include "driver/dispdrv.h"
 #include "driver/seqdrv.h"
@@ -30,6 +31,7 @@
 #include "port/settings.h"
 #include "port/spm.h" /* a companion's Pixl look (portSpmPixlGhostStandIn) */
 #include "port/statesync.h"
+#include "port/net_feel.h"
 #include "port/superluigi.h" /* a companion's Luigi's partner look (PORT_LOOK_LUIGI) */
 #include "system.h"
 #include <dolphin/mtx.h>
@@ -161,15 +163,15 @@ static void ghostDisp(CameraId camId, void* param) {
                evt_kagemario.c), never in full colour */
             const int marioPose = mario->paperAnimGroupId[marioAnimeId()];
             const u32 mask = ANIM_MATERIAL_FLAG_TEV_CALLBACK_MASK;
-            const u32 shadow = marioPose >= 0 && ((w % PER == 0 && !strncmp(g->model, "a_mario", 7)) || w % PER == STAND_IN)
+            const u32 shadow = marioPose >= 0 && ((w % PER == 0 && portPlayAsHeroModel(g->model)) || w % PER == STAND_IN)
                                    ? animPoseGetMaterialFlag(marioPose) & mask
                                    : 0;
             p->materialFlag = (p->materialFlag & ~mask) | shadow;
         }
     }
     {
-        /* their costume: on their pick standing in (fitted to it), or on Mario's own field model */
-        const int wears = g->at.costume > 0 && (w % PER == STAND_IN || (w % PER == 0 && !strncmp(g->model, "a_mario", 7)));
+        /* their costume: on their pick standing in (fitted to it), or on Mario's own model */
+        const int wears = g->at.costume > 0 && (w % PER == STAND_IN || (w % PER == 0 && portPlayAsHeroModel(g->model)));
         const int pick = w % PER == STAND_IN ? g->at.chr : 0;
         const int helper = w % PER == PARTNER || w % PER == FOLLOWER || w % PER == COMPANION;
         /* a co-op guest: the host's partner, follower and companion are the characters its players play, and
@@ -334,7 +336,7 @@ void portLookCheck(int who, const char* name, float x, float y, float z, float d
     int walk, stand;
     if (sOn < 0) {
         const char* e = getenv("TTYD_LOOK_CHECK");
-        sOn = e != NULL && (e[0] == '1' || e[0] == '2') ? e[0] - '0' : 0; /* (2: a line every frame) */
+        sOn = e != NULL && e[0] >= '1' && e[0] <= '3' ? e[0] - '0' : 0; /* (2: a line every frame) */
     }
     if (!sOn || who < 0 || who >= PORT_LOOK_WHO || anim == NULL) {
         return;
@@ -435,12 +437,63 @@ void portLookCheck(int who, const char* name, float x, float y, float z, float d
     }
 }
 
+/* ---- tests: what the online recorder counts, said as it happens (statesync_feel_pc.inc, $TTYD_LOOK_CHECK=3) ---- */
+
+void portLookFeel(int id, const char* kind, float units) {
+    static unsigned sSaid;
+    const int npc = id >= 2 * PORT_FEEL_PLAYERS;
+    if (++sSaid <= 2000u) {
+        ssLog("look: FEEL:%s %s %d in %s: %.0f units", kind, npc ? "npc" : id >= PORT_FEEL_PLAYERS ? "partner" : "player",
+              npc ? id - 2 * PORT_FEEL_PLAYERS : id % PORT_FEEL_PLAYERS + 1, gp->currentMapName, units);
+    }
+}
+
+void portLookPlace(int id, float x, float y, float z, int flags, const char* anim) {
+    static struct {
+        unsigned long long ms;
+        float x, y, z, walk, still;
+    } sAt[PORT_FEEL_CHARS];
+    const unsigned long long now = ssNetMs();
+    float frames, step;
+    if (id < 0 || id >= PORT_FEEL_CHARS || (sAt[id].ms != 0 && now - sAt[id].ms < 12)) {
+        return;
+    }
+    frames = (float)(now - sAt[id].ms) / 16.667f;
+    step = sqrtf((x - sAt[id].x) * (x - sAt[id].x) + (y - sAt[id].y) * (y - sAt[id].y) + (z - sAt[id].z) * (z - sAt[id].z));
+    if (sAt[id].ms != 0 && frames < 15.0f && !(flags & (PORT_FEEL_PUT | PORT_FEEL_UNSEEN))) {
+        if (step > 30.0f + (frames > 1.0f ? (frames - 1.0f) * 12.0f : 0.0f)) {
+            portLookFeel(id, "pop", step);
+        } else if (flags & PORT_FEEL_WALK) {
+            sAt[id].walk += frames;
+            sAt[id].still += step / frames < 0.1f ? frames : 0.0f;
+        }
+        if (sAt[id].walk >= 60.0f) {
+            if (sAt[id].still * 10.0f >= sAt[id].walk) {
+                portLookFeel(id, "hop", sAt[id].still);
+                ssLog("look: FEEL: ... %.0f of %.0f frames of its walk standing (pose %s)", sAt[id].still, sAt[id].walk,
+                      anim != NULL ? anim : "");
+            }
+            sAt[id].walk = sAt[id].still = 0.0f;
+        }
+    }
+    sAt[id].ms = flags & PORT_FEEL_UNSEEN ? 0 : now;
+    sAt[id].x = x, sAt[id].y = y, sAt[id].z = z;
+}
+
 /* slot w (loaded) plays anim, stepped once this frame, and is drawn at pose */
 static void show(int w, const char* anim, const SsGhostPose* pose, float scale) {
     static const char* const kName[PER] = {"ghost-player", "ghost-partner", "ghost-pick", "ghost-luigi",
                                            "ghost-follower", "ghost-companion"};
     Ghost* g = &sGhost[w];
     Vec v;
+    {
+        /* (their Peach in their own hairstyle, port/peach_hair.h: the player the slot is, as the draw counts) */
+        int player = w / PER + 1;
+        if (ssNetMe() != 0 && player >= ssNetMe()) {
+            player++;
+        }
+        portPeachHairPlayerBegin(player);
+    }
     if (strcmp(g->anim, anim) != 0 && anim[0] && hasAnim(g->pose1 - 1, anim)) {
         animPoseSetAnim(g->pose1 - 1, anim, 1);
         snprintf(g->anim, sizeof(g->anim), "%s", anim);
@@ -449,6 +502,7 @@ static void show(int w, const char* anim, const SsGhostPose* pose, float scale) 
     if (g->shown != gp->retraceCount) {
         animPoseMain(g->pose1 - 1);
     }
+    portPeachHairPlayerEnd();
     g->shown = gp->retraceCount;
     g->at = *pose;
     g->scale = scale;
@@ -469,8 +523,9 @@ void ssGhostDraw(int other, int which, const SsGhostPose* pose) {
     if (memchr(pose->model, '\0', sizeof(pose->model)) == NULL || memchr(pose->anim, '\0', sizeof(pose->anim)) == NULL) {
         return; /* (the other game's names, unterminated: not drawn) */
     }
-    /* their pick, standing in for Mario's field model (not a scene's own, e_mario) */
-    if (which == 0 && pose->chr > 0 && !strncmp(pose->model, "a_mario", 7)) {
+    /* their pick, standing in for Mario's field model and his event one (his yawn and nap after a while with no
+       input, a scene's gestures), as their own game draws it */
+    if (which == 0 && pose->chr > 0 && portPlayAsHeroModel(pose->model)) {
         const char* model = portPlayAsGhostModel(pose->chr, pose->anim);
         const char* anim;
         if (model != NULL && load(base + STAND_IN, model) &&

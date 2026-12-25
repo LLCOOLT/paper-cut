@@ -56,7 +56,7 @@ void* portLoadMenuTpl(void); /* seq_load.c: the file menu's pictures */
 #define SFX_MOVE ((const char*)9)
 #define SFX_OK ((const char*)0x12)
 
-enum { R_OWN, R_TITLE, R_RETRY, R_BACK };
+enum { R_OWN, R_TITLE, R_RETRY, R_BACK, R_NEW };
 
 static struct {
     int why;      /* PORT_END_*, 0 none */
@@ -71,6 +71,7 @@ static struct {
     int kind;          /* PORT_FAIL_*: what failed (PORT_END_NO_SERVICE: any failure this window tells; SERVICE: lost) */
     char note[256];    /* the session's note as it failed (its values: the disc releases) */
     char host[96];     /* UTF-8 */
+    int asked;         /* Title screen picked with unsaved progress of the player's own: said, picked again to go */
 } E;
 
 /* the wait for the host (portOnlineWait): said this frame (asked), shown (a calm moment came), its row */
@@ -89,6 +90,8 @@ static const char* rowLabel(int r) {
             return "Title screen";
         case R_RETRY:
             return "Try again";
+        case R_NEW:
+            return "Start a new room";
         default:
             return "Back";
     }
@@ -102,6 +105,9 @@ static long long slotSaved(int i) {
     PortSaveInfo info;
     if (i < 0 || i > 3) {
         return -1;
+    }
+    if (portCoopOwnKept(i)) {
+        return 0x7FFFFFFFFFFFFFFFll; /* (this player's own game as it was at the join, saved yet or not) */
     }
     if (card == NULL) {
         return -2;
@@ -230,14 +236,18 @@ static void open_(int why, const char* host, int ownSlot) {
     E.at = 0;
     E.row = 0;
     E.count = 0;
+    E.asked = 0;
     snprintf(E.host, sizeof(E.host), "%s", host != NULL ? host : "");
     /* (a file that is really there: a game started without one, as a test's or the launcher's warp, still
        says file 1, and loading an empty file leaves the screen black; none: the title screen alone) */
-    E.ownSlot = slotSaved(ownSlot) != -1 ? ownSlot : newestSlot();
+    E.ownSlot = portCoopOwnSlot() >= 0 ? portCoopOwnSlot() : slotSaved(ownSlot) != -1 ? ownSlot : newestSlot();
     /* what failed: the room's connection lost while playing (after its own reconnects: Try again rejoins), or the
        session's failure as it is now (the relay unreachable, its day used up, a code no one hosts...) */
     snprintf(E.note, sizeof(E.note), "%s", portStateSyncNote());
-    E.kind = why == PORT_END_SERVICE      ? PORT_FAIL_LOST
+    E.kind = why == PORT_END_SERVICE      ? (portOnlineFailKind(E.note) == PORT_FAIL_FULL ||
+                                                    portOnlineFailKind(E.note) == PORT_FAIL_BUSY
+                                                ? portOnlineFailKind(E.note) /* (the relay's day over: when it's back) */
+                                                : PORT_FAIL_LOST)
              : why == PORT_END_HOST_LEFT  ? PORT_FAIL_HOST_LEFT
              : why == PORT_END_REMOVED    ? PORT_FAIL_REMOVED
              : why == PORT_END_NO_SERVICE ? portOnlineFailKind(E.note)
@@ -245,7 +255,12 @@ static void open_(int why, const char* host, int ownSlot) {
     if (why == PORT_END_NO_SERVICE && E.kind == PORT_FAIL_NONE) {
         E.kind = PORT_FAIL_NO_SERVICE;
     }
-    if ((why == PORT_END_NO_SERVICE && portOnlineFailRetry(E.kind)) || why == PORT_END_SERVICE) {
+    if (why == PORT_END_NO_SERVICE && portOnlineRoomGone()) {
+        E.rows[E.count++] = R_NEW; /* (the old code isn't this host's any more: asking again gets the same answer) */
+    } else if ((why == PORT_END_NO_SERVICE && portOnlineFailRetry(E.kind)) || why == PORT_END_SERVICE ||
+        (why == PORT_END_HOST_LEFT && W.said)) {
+        /* (the host gone without a goodbye, waited for in vain: the room's own code asked for again, should they be
+           back later. A host that left on purpose closed the room: nothing to try) */
         E.rows[E.count++] = R_RETRY;
     }
     if (why == PORT_END_NO_SERVICE) {
@@ -268,6 +283,9 @@ static void open_(int why, const char* host, int ownSlot) {
 void portOnlineEnd(int why, const char* host, int ownSlot) {
     if (E.why != PORT_END_NONE && E.why != PORT_END_NO_SERVICE) {
         return; /* (already asking: the first reason stands) */
+    }
+    if (why == PORT_END_HOST_LEFT && portOnlineFailKind(portStateSyncNote()) == PORT_FAIL_FULL) {
+        why = PORT_END_SERVICE; /* (away so long that others have every place: the host is still there) */
     }
     open_(why, host, ownSlot);
 }
@@ -336,6 +354,12 @@ static void choose(int r) {
                 ssLog("end: nothing to try again (%s)", portStateSyncNote());
             }
             return;
+        case R_NEW:
+            close_();
+            if (!portOnlineNewRoom()) {
+                ssLog("end: no new room (%s)", portStateSyncNote());
+            }
+            return;
         /* (the room left first, then the window closed: left after, a game still in a room asked "where now"
            once more for its own leave, and the answer to the first was that second window's) */
         case R_BACK:
@@ -356,6 +380,13 @@ static void choose(int r) {
             return;
         }
         default:
+            if (!E.asked && portCoopOwnUnsaved(E.ownSlot) && getenv("TTYD_SYNC_END_PICK") == NULL) {
+                /* (the title lets go of what this player hadn't saved before joining: said first, a second press goes) */
+                E.asked = 1;
+                ssLog("end: the title screen would lose this player's unsaved progress: asked again");
+                return;
+            }
+            portCoopOwnDrop();
             portStateSyncLeave();
             close_();
             if (gp != NULL) {
@@ -434,7 +465,8 @@ static void disp(CameraId camId, void* param) {
     /* the window as tall as its words and rows (at a fixed 230 a lone "Title screen" sat over a third of it
        empty), the note at the help lines' 0.6 */
     {
-        const char* note = portTrGame(E.ownSlot >= 0 ? "Your copy of the adventure is kept."
+        const char* note = portTrGame(E.asked ? "Progress since your last save will be lost."
+                                      : E.ownSlot >= 0 ? "Your copy of the adventure is kept."
                                                      : "Your copy of the adventure is kept: the launcher offers to put "
                                                        "it in a file of your own.");
         const float g = GROW;
@@ -620,7 +652,9 @@ void portOnlineEndFrame(void) {
            used up, its code taken. A guest's join says its failures in the join's window, online_status_pc.c) */
         const int failed = portStateSyncPhase() == PORT_SYNC_FAILED &&
                            (!strcmp(portStateSyncNote(), PORT_SYNC_NO_SERVICE) ||
-                            (portOnlineJoinStepNow() == PORT_JOIN_NONE && portStateSyncNote()[0] != '\0'));
+                            ((portOnlineJoinStepNow() == PORT_JOIN_NONE || portOnlineJoinStepNow() >= PORT_JOIN_DONE) &&
+                             portStateSyncNote()[0] != '\0')); /* (a join long done has no window of its own: one that
+                                                                 failed later, a watcher's, sat there unsaid) */
         if (failed && !E.noServiceSeen) {
             E.noServiceSeen = 1;
             open_(PORT_END_NO_SERVICE, NULL, -1);
@@ -677,12 +711,12 @@ void portOnlineEndFrame(void) {
            read the failed session as it was) */
         const int autoPick = want != NULL || E.why != PORT_END_NO_SERVICE || E.kind == PORT_FAIL_NO_SERVICE;
 #endif
-        if (autoPick && E.at == 60) {
+        if (autoPick && E.at == 60 && !(want != NULL && !strcmp(want, "stay"))) { /* (stay: nobody answers it) */
             int i, pick = E.count - 1;
             for (i = 0; want != NULL && i < E.count; i++) {
                 const int r = E.rows[i];
                 if ((r == R_OWN && !strcmp(want, "own")) || (r == R_TITLE && !strcmp(want, "title")) ||
-                    (r == R_RETRY && !strcmp(want, "retry")) || (r == R_BACK && !strcmp(want, "back"))) {
+                    (r == R_RETRY && !strcmp(want, "retry")) || (r == R_NEW && !strcmp(want, "new")) || (r == R_BACK && !strcmp(want, "back"))) {
                     pick = i;
                 }
             }

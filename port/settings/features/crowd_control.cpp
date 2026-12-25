@@ -29,6 +29,7 @@
 #include "port/crowd.h"
 #include "port/labs.h"
 #include "port/mod_host.h"
+#include "port/name_clean.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
@@ -237,6 +238,7 @@ bool heard(const std::string& viewer, const std::string& text) {
     }
     shown = shown.substr(0, cut) + "...";
   }
+  portNameClean(shown.data()); // (from the chat, shown in the game's text)
   sNotices.push_back({now, shown, command});
   while (sNotices.size() > 8) {
     sNotices.pop_front();

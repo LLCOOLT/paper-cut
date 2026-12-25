@@ -146,7 +146,9 @@ void portP2WindowCapture(void) {
         }
         portWidescreenCamera(id);
         GXSetProjection(cam->projection, cam->projType);
+        portDispOwnView(1); /* (this picture gets no pass: nothing is kept for the main view's) */
         dispDraw((CameraId)id);
+        portDispOwnView(0);
         sysDummyDraw(cam->view);
     }
 
@@ -175,6 +177,12 @@ void portP2WindowCapture(void) {
     GXSetScissor(0, 0, rmode->fbWidth, rmode->efbHeight);
     GXSetTexCopySrc(0, 0, (u16)w, (u16)h);
     GXSetTexCopyDst((u16)w, (u16)h, GX_TF_RGBA8, GX_FALSE);
+    /* (the copy clears only what may be written: after a see-through draw the depth stayed, and the main picture had
+       holes in the shape of this view's room and people) */
+    GXSetColorUpdate(GX_TRUE);
+    GXSetAlphaUpdate(GX_TRUE);
+    GXSetDstAlpha(GX_DISABLE, 0);
+    GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
     GXCopyTex(&sCopyId, GX_TRUE);
     if (!sInFlight) {
         src.key = ++sKey;

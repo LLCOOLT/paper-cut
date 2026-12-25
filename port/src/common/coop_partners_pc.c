@@ -8,6 +8,7 @@
 #include "port/coop_partners.h"
 #include "port/brothers.h"
 #include "port/gameplus.h"
+#include "port/luigi_challenge.h"
 #include "port/labs.h"
 #include "port/players.h"
 #include "port/replay.h"
@@ -97,6 +98,12 @@ int portCoopOwnPartnersOn(void) {
            !portVersusOn();
 }
 
+/* (Luigi's challenge: no level-ups for them either, so its starting BP) */
+static int bpOf(const Stats* s) {
+    const int start = portLuigiChallengeStart();
+    return s->bp > start ? s->bp : start;
+}
+
 int portCoopPartnersStats(int player, PortCoopStats* out) {
     const Stats* s = stats(player);
     if (s == NULL || out == NULL) {
@@ -108,13 +115,13 @@ int portCoopPartnersStats(int player, PortCoopStats* out) {
     out->maxHp = s->maxHp;
     out->fp = s->fp;
     out->maxFp = s->maxFp;
-    out->bp = s->bp;
+    out->bp = bpOf(s);
     return 1;
 }
 
 int portCoopPartnersBp(int player) {
     const Stats* s = stats(player);
-    return s != NULL && portCoopOwnPartnersOn() ? s->bp : -1;
+    return s != NULL && portCoopOwnPartnersOn() ? bpOf(s) : -1;
 }
 
 /* --- the save file's Paper Cut block --- */

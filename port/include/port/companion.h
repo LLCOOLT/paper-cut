@@ -136,8 +136,9 @@ int portCompanionText(char* out, int size);
 /* Taps (any thread), queued until the game reads them as input. */
 enum {
     PORT_COMPANION_TAP_ITEM = 1,    /* arg: the item's place in the bag; target 0 Mario, 1 the partner out */
-    PORT_COMPANION_TAP_PARTNER = 2, /* arg: the partner to switch to (1-7) */
-    PORT_COMPANION_TAP_ITEM_ON = 3, /* arg: the item's place in the bag; target: 0 Mario, else that partner (a member, port/members.h: 1-28) */
+    PORT_COMPANION_TAP_PARTNER = 2, /* arg: the partner to switch to, a Partner wheel id (1-7, a PM64 partner, a Pixl,
+                                       Alone, one of Luigi's partners 33-38: the whole byte, no target) */
+    PORT_COMPANION_TAP_ITEM_ON = 3, /* arg: the item's place in the bag; target: 0 Mario, else that partner (a member, port/members.h: 1-34) */
     PORT_COMPANION_TAP_BADGE = 4,   /* arg: a badge's place in the badge list (0-199), worn or taken off */
     PORT_COMPANION_TAP_SORT = 5,    /* arg: pouchSortItem's mode (the second screen's Start menu sorted) */
     /* From 6 on a tap takes no target, and portCompanionTapValue's value can be more than a byte: */

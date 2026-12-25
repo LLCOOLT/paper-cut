@@ -8,15 +8,23 @@
  * the menus put it into a save file of the player's choice (never over one without asking). Only the
  * host's save data crosses: 0x4000 bytes the guest's game checks before it keeps them
  * (portSaveImageInfo), nothing else of the host's computer. */
+#include "manager/cardmgr.h"
+#include "port/achievements.h"
 #include "port/cardsave_pc.h"
+#include "port/file_in_play.h"
+#include "port/friends.h"
+#include "port/platform.h" /* portLockstepClock */
+#include "port/play_mark.h"
 #include "port/save_files.h"
 #include "port/settings.h"
 #include "port/statesync.h"
-#include "port/file_write.h"
+#include "port/bg_write.h"
+#include <dolphin/types.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -27,6 +35,7 @@
 #define COPY_EXT ".sav"
 #define TAKEN_EXT ".taken"
 #define NAME_EXT ".name" /* beside a copy: the host's name as it is (UTF-8) */
+#define MINE_EXT ".mine" /* beside a copy this player hosted on in, with play of their own: that room's session */
 
 static void dirPath(char* out, size_t cap) {
     snprintf(out, cap, "%s/coop", portSettingsUserPath());
@@ -50,26 +59,6 @@ static FILE* openPath(const char* path, const char* mode) {
 #endif
 }
 
-static void makeDir(const char* path) {
-#ifdef _WIN32
-    wchar_t w[1024];
-    if (widen(path, w, 1024)) {
-        CreateDirectoryW(w, NULL);
-    }
-#else
-    mkdir(path, 0755);
-#endif
-}
-
-static int replaceFile(const char* from, const char* to) {
-#ifdef _WIN32
-    wchar_t wf[1024], wt[1024];
-    return widen(from, wf, 1024) && widen(to, wt, 1024) && MoveFileExW(wf, wt, MOVEFILE_REPLACE_EXISTING);
-#else
-    return rename(from, to) == 0;
-#endif
-}
-
 static void removePath(const char* path) {
 #ifdef _WIN32
     wchar_t w[1024];
@@ -79,6 +68,33 @@ static void removePath(const char* path) {
 #else
     remove(path);
 #endif
+}
+
+static int renamePath(const char* from, const char* to) {
+#ifdef _WIN32
+    wchar_t a[1024], b[1024];
+    return widen(from, a, 1024) && widen(to, b, 1024) && MoveFileW(a, b);
+#else
+    return rename(from, to) == 0;
+#endif
+}
+
+static int exists(const char* path) {
+    FILE* f = openPath(path, "rb");
+    if (f != NULL) {
+        fclose(f);
+        return 1;
+    }
+    return 0;
+}
+
+static void fileSafe(const char* in, char* out, size_t cap);
+
+/* the room's part of a copy's name: its code, or, for two friends' own room, a name that gives the code away to nobody
+   (the copies go into backups) and stays the same every evening */
+static void roomSafe(const char* room, char* out, size_t cap) {
+    char own[24];
+    fileSafe(portFriendsRoomName(room, own, sizeof(own)) ? own : room != NULL && room[0] != '\0' ? room : "address", out, cap);
 }
 
 /* a name fit for a file: letters, digits, - and _ (others as _), at most 40 */
@@ -128,42 +144,161 @@ static void hostOfName(const char* name, char* out, size_t cap) {
     }
 }
 
-/* a guest: the host's save as it came; 1 written */
-int portCoopCopyWrite(const char* hostName, const char* room, const uint8_t* image, size_t n) {
-    char dir[768], name[64], code[24], path[1024], tmp[1040];
-    PortSaveInfo info;
+/* ---- a copy this player played on in ----
+ * Two friends' own room has one copy, by the same name every evening. When the friend leaves first and this player
+ * hosts on, what is played then is in this copy alone; the friend's older adventure, opened the next evening, was
+ * written over it as soon as this player joined. So a copy with play of this player's own has MINE_EXT beside it, with
+ * the session it was played in (it stays that room's through a hand-off and a host back again), and a save of another
+ * session, or of an earlier time in the same one, first sends it aside under a name with the date. It is listed in Save
+ * files as any other. Put into a file it is safe there: the mark goes. */
+
+#define BACK_SECONDS 30 /* the play time a host's save may be behind (a hand-off counts it from the last save) */
+
+/* the copy written last in this run (its mark and play time, not read from the disk each time) */
+static struct {
+    char path[1024];
+    int mine;
+    int live; /* (written in this run: not only looked at) */
+    uint64_t session;
+    long long seconds;
+} sNow;
+
+static int readCopy(const char* path, uint8_t* image);
+
+static void mineWrite(const char* path, uint64_t session) {
+    char mark[1040];
     FILE* f;
+    snprintf(mark, sizeof(mark), "%s" MINE_EXT, path);
+    if ((f = openPath(mark, "wb")) != NULL) {
+        fprintf(f, "%016llx\n", (unsigned long long)session);
+        fclose(f);
+    }
+}
+
+/* sNow as the disk has that copy */
+static void nowRead(const char* path) {
+    static uint8_t sOld[PORT_CARD_SLOT_SIZE];
+    char mark[1040];
+    FILE* f;
+    memset(&sNow, 0, sizeof(sNow));
+    snprintf(sNow.path, sizeof(sNow.path), "%s", path);
+    snprintf(mark, sizeof(mark), "%s" MINE_EXT, path);
+    if ((f = openPath(mark, "rb")) != NULL) {
+        char line[24] = "";
+        PortSaveInfo info;
+        sNow.mine = 1;
+        if (fgets(line, sizeof(line), f) != NULL) {
+            sNow.session = strtoull(line, NULL, 16);
+        }
+        fclose(f);
+        portBgFlush(); /* (whole first) */
+        sNow.seconds = readCopy(path, sOld) && portSaveImageInfo(sOld, &info) ? info.seconds : 0;
+    }
+}
+
+/* the copy at path (dir/key.sav) out of the way of the one coming, under a name of its own; 1 the way is free */
+static int setAside(const char* dir, const char* key, const char* path) {
+    char kept[96], to[1024], from[1040], other[1040], host[96];
+    const time_t now = time(NULL);
+    const struct tm* t = localtime(&now);
+    char when[24] = "";
+    int i;
+    FILE* f;
+    portBgFlush(); /* (the copy, and its name, whole on the disk) */
+    if (exists(path)) {
+        strftime(when, sizeof(when), "%Y%m%d-%H%M", t);
+        for (i = 1;; i++) {
+            if (i == 1) {
+                snprintf(kept, sizeof(kept), "%s-%s", key, when);
+            } else {
+                snprintf(kept, sizeof(kept), "%s-%s-%d", key, when, i);
+            }
+            snprintf(to, sizeof(to), "%s/%s" COPY_EXT, dir, kept);
+            if (!exists(to)) {
+                break;
+            }
+            if (i == 99) {
+                return 0;
+            }
+        }
+        /* (what is beside it first: cut off half way, the copy is still where it was) */
+        snprintf(from, sizeof(from), "%s" NAME_EXT, path);
+        host[0] = '\0';
+        if ((f = openPath(from, "rb")) != NULL) {
+            host[fread(host, 1, sizeof(host) - 1, f)] = '\0';
+            fclose(f);
+        }
+        snprintf(other, sizeof(other), "%s" NAME_EXT, to);
+        if (host[0] != '\0' && (f = openPath(other, "wb")) != NULL) {
+            fputs(host, f);
+            fclose(f);
+        }
+        mineWrite(to, 0);
+        snprintf(from, sizeof(from), "%s" TAKEN_EXT, path);
+        if (exists(from)) { /* (declined for good: not offered again under its new name) */
+            snprintf(from, sizeof(from), "%s" TAKEN_EXT, to);
+            if ((f = openPath(from, "wb")) != NULL) {
+                fclose(f);
+            }
+        }
+        if (!renamePath(path, to)) {
+            removePath(other);
+            removePath(from);
+            snprintf(from, sizeof(from), "%s" TAKEN_EXT, to);
+            removePath(from);
+            snprintf(from, sizeof(from), "%s" MINE_EXT, to);
+            removePath(from);
+            return 0;
+        }
+        portAchievementsCoopCopyAside(key, kept);
+        printf("[coop] a copy this player hosted on in stays in Save files (%s): another adventure comes in its place\n",
+               when);
+        fflush(stdout);
+    }
+    snprintf(from, sizeof(from), "%s" MINE_EXT, path);
+    removePath(from);
+    return 1;
+}
+
+/* a guest: the host's save as it came; 1 kept (queued for the writer thread, port/bg_write.h: written whole to a
+   .new file, then renamed over the last). Written here, the copy's open, write, close and rename held the guest's
+   game thread for seconds at a host's room change on a PC whose disk was busy or whose scanner reads each file as it
+   closes: online_story 06, 58, 73 (12-21: 2 to 16 s of 20 frames, the host's scenes over before the guest's room
+   was up, and once its relay link timed out meanwhile) */
+int portCoopCopyWriteAs(const char* hostName, const char* room, const uint8_t* image, size_t n, uint64_t session,
+                        int hosting, int played) {
+    char dir[768], name[64], code[24], path[1024], key[96];
+    PortSaveInfo info;
     if (image == NULL || n != PORT_CARD_SLOT_SIZE || !portSaveImageInfo(image, &info)) {
         return 0; /* (only a save the game reads as one is ever kept) */
     }
-    dirPath(dir, sizeof(dir));
-    makeDir(dir);
+    dirPath(dir, sizeof(dir)); /* (its folder made by the writer thread) */
     hostSafe(hostName, name, sizeof(name));
-    fileSafe(room != NULL && room[0] != '\0' ? room : "address", code, sizeof(code));
-    snprintf(path, sizeof(path), "%s/%s_%s" COPY_EXT, dir, name, code);
-    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    f = openPath(tmp, "wb");
-    if (f == NULL) {
-        return 0;
+    roomSafe(room, code, sizeof(code));
+    snprintf(key, sizeof(key), "%s_%s", name, code);
+    snprintf(path, sizeof(path), "%s/%s" COPY_EXT, dir, key);
+    if (strcmp(sNow.path, path) != 0) {
+        nowRead(path);
+    } else if (hosting && session == 0) {
+        session = sNow.session; /* (hosted on with the room closed: still that one) */
     }
-    if (fwrite(image, 1, n, f) != n) {
-        fclose(f);
-        removePath(tmp);
-        return 0;
+    if (sNow.mine && (session != sNow.session || (session == 0 && !(hosting && sNow.live)) ||
+                      (!hosting && info.seconds + BACK_SECONDS < sNow.seconds))) {
+        if (!setAside(dir, key, path)) {
+            printf("[coop] the copy this player hosted on in couldn't be moved: the host's save isn't kept this time\n");
+            fflush(stdout);
+            return 0;
+        }
+        sNow.mine = 0;
     }
-    if (fflush(f) != 0) {
-        fclose(f);
-        removePath(tmp);
-        return 0;
+    if (played && !sNow.mine) {
+        mineWrite(path, session);
+        sNow.mine = 1;
     }
-    if (fclose(f) != 0) {
-        removePath(tmp);
-        return 0;
-    }
-    if (!replaceFile(tmp, path)) {
-        removePath(tmp);
-        return 0;
-    }
+    sNow.live = 1;
+    sNow.session = session;
+    sNow.seconds = info.seconds;
+    portBgReplace(path, (const char*)image, n);
     {
         /* (a new copy is to be offered again, even if an older one of this session was taken) */
         char taken[1040];
@@ -173,13 +308,32 @@ int portCoopCopyWrite(const char* hostName, const char* room, const uint8_t* ima
     {
         /* the host's name as it is ("Test Host", not the file's "Test_Host"), for the menus that offer it */
         char named[1040];
+        const char* shown = hostName != NULL && hostName[0] != '\0' ? hostName : name;
         snprintf(named, sizeof(named), "%s" NAME_EXT, path);
-        if ((f = portFileWriteOpen(named, "wb")) != NULL) { /* (to .tmp, renamed over it once whole) */
-            fputs(hostName != NULL && hostName[0] != '\0' ? hostName : name, f);
-            portFileWriteClose(f, named);
-        }
+        portBgReplace(named, shown, strlen(shown));
     }
     return 1;
+}
+
+int portCoopCopyWrite(const char* hostName, const char* room, const uint8_t* image, size_t n) {
+    return portCoopCopyWriteAs(hostName, room, image, n, 0, 0, 0);
+}
+
+/* the room goes back to a host who hasn't this player's play in it: the next save is another adventure's */
+void portCoopCopyApart(void) {
+    if (sNow.mine) {
+        sNow.session = 0;
+        sNow.live = 0;
+        mineWrite(sNow.path, 0);
+    }
+}
+
+/* that copy (its file name) is in a save file of the player's now */
+static void mineDone(const char* dir, const char* file) {
+    char mark[1300];
+    snprintf(mark, sizeof(mark), "%s/%s" MINE_EXT, dir, file);
+    removePath(mark);
+    memset(&sNow, 0, sizeof(sNow));
 }
 
 /* a copy's host name as it came (its NAME_EXT beside it); else the file's own up to its last _, without a hash
@@ -201,15 +355,6 @@ static int hostNameOf(const char* dir, const char* file, char* out, size_t cap) 
         }
     }
     hostOfName(file, out, cap);
-    return 0;
-}
-
-static int exists(const char* path) {
-    FILE* f = openPath(path, "rb");
-    if (f != NULL) {
-        fclose(f);
-        return 1;
-    }
     return 0;
 }
 
@@ -239,6 +384,7 @@ static char sOffered[512];
 static int newest(char* out, size_t cap) {
     char dir[768], path[1024], taken[1040];
     int found = 0;
+    portBgFlush(); /* (a copy still being written by the writer thread: whole first) */
 #ifdef _WIN32
     wchar_t w[1024];
     WIN32_FIND_DATAW fd;
@@ -324,11 +470,185 @@ static int offered(char* out, size_t cap) {
     return newest(out, cap);
 }
 
+/* ---- a guest's own game, as it was when the host's world came (statesync_party_pc.inc) ---- */
+
+/* kept in memory: the end window's "Back to your own adventure" (warp_pc.c's portWarpFrame) goes back to it, never to
+   the card's older save. Never written to the card by itself: a save is the player's to make */
+BOOL portCardSnapshot(void* image);                      /* cardmgr.c */
+BOOL portCardLoadSlotImage(s32 slot, const void* image); /* cardmgr.c */
+BOOL portCardSlotHold(s32 slot, int keep);               /* cardmgr.c */
+void portContinueGame(s32 slot);                         /* seq_load.c */
+void portAreaMapsLatestNext(void);                       /* area_maps.h */
+void portCoopNotice(const char* english);                /* second_player_pc.c */
+extern char gPortLoadAtEntrance[16];                     /* seq_mapchange.c */
+
+static OSTime cardTime(int slot) {
+    const CardData* card = cardGetFilePtr();
+    return card != NULL ? card->saves[slot].data.global.saveTime : 0;
+}
+
+static struct {
+    uint8_t image[PORT_CARD_SLOT_SIZE];
+    int kept, slot, unsaved;
+    OSTime cardTime;   /* the card's save in that file then */
+    OSTime at;         /* and when it was kept, by the clock a save is dated with */
+    char entrance[16]; /* made inside a house: back at its room's entrance ("" where it was made) */
+    char name[PORT_PLAY_FILE_NAME]; /* its file's, for one with no id yet (port/play_mark.h) */
+    int copy;      /* a save warp's play, with file 4 only borrowed (portFileCopy): never that file's own */
+    char id[80];   /* its file's id, as the card's slot had it ("" none) */
+    unsigned play; /* and its number (portFilePlayNumber) */
+    int back;      /* gone back to: what is played since is an ordinary game */
+} sOwn;
+
+/* that file saved since it was kept (the save is the newer one). The time alone changes too as the card is read for the
+   first time, at the title's files after the launcher's Continue */
+static int ownSaved(void) {
+    return !sOwn.copy && sOwn.cardTime != cardTime(sOwn.slot) && cardTime(sOwn.slot) > sOwn.at;
+}
+
+/* The game kept here won't come back by itself (its file was replaced, or it was a save warp's and file 4 is played, or
+   another game is): what wasn't saved of it goes into Save files, as a file of its own, and the player is told. 1 so */
+static int ownAway(const char* why) {
+    if (!sOwn.kept || !sOwn.unsaved || sOwn.back || ownSaved()) {
+        return 0;
+    }
+    if (gPortCardKeepGame == NULL || !gPortCardKeepGame(sOwn.slot, sOwn.image)) {
+        printf("[coop] file %d: the game this player left to play online couldn't be kept in Save files (%s)\n",
+               sOwn.slot + 1, why);
+        fflush(stdout);
+        return 0;
+    }
+    sOwn.kept = 0;
+    portCoopNotice("The game you left to play online is in Save files.");
+    printf("[coop] file %d: the game this player left to play online put into Save files (%s)\n", sOwn.slot + 1, why);
+    fflush(stdout);
+    return 1;
+}
+
+int portCoopOwnKeep(int slot, int unsaved, const char* entrance) {
+    static uint8_t sNew[PORT_CARD_SLOT_SIZE];
+    if (slot < 0 || slot > 3 || !portCardSnapshot(sNew)) {
+        return 0; /* (a jump, a pipe...: the one from a moment before stays) */
+    }
+    if (sOwn.play != portFilePlayNumber()) {
+        (void)ownAway("another game goes online");
+    }
+    memcpy(sOwn.image, sNew, sizeof(sOwn.image));
+    sOwn.kept = 1;
+    sOwn.back = 0;
+    sOwn.copy = portFileCopy();
+    sOwn.play = portFilePlayNumber();
+    portCardSlotId(slot, sOwn.id, sizeof(sOwn.id));
+    sOwn.slot = slot;
+    sOwn.unsaved = unsaved;
+    sOwn.cardTime = cardTime(slot);
+    sOwn.at = (OSTime)portLockstepClock();
+    snprintf(sOwn.name, sizeof(sOwn.name), "%s", portFilePlayName());
+    sOwn.entrance[0] = '\0';
+    if (entrance != NULL) {
+        snprintf(sOwn.entrance, sizeof(sOwn.entrance), "%s", entrance[0] != '\0' ? entrance : "*");
+    }
+    return 1;
+}
+
+int portCoopOwnKept(int slot) {
+    char id[80];
+    if (!sOwn.kept || slot < 0 || slot > 3 || sOwn.slot != slot) {
+        return 0;
+    }
+    if (sOwn.copy) {
+        return 1; /* (whatever file 4 on the card is: it comes back as the save warp's, portCoopOwnLoad) */
+    }
+    /* (never put back behind a save made since, nor into another file's place: its id tells the two apart, a copied file
+       has the older time) */
+    portCardSlotId(slot, id, sizeof(id));
+    return strcmp(id, sOwn.id) == 0 && !ownSaved();
+}
+
+/* the file select writes another save into slot (Copy, Erase, a backup or a co-op copy put there: cardmgr.c), before it
+   does: the game kept of the file there before is no longer that slot's, though a backup has the same id */
+void portCoopOwnReplaced(int slot) {
+    if (sOwn.kept && !sOwn.copy && sOwn.slot == slot) {
+        (void)ownAway("its file is replaced");
+        sOwn.kept = 0;
+    }
+}
+
+/* a file is loaded (portStateSyncHostWorldGone), slot the one it plays as: the kept game is over with if it is that one,
+   and else it isn't left to memory alone, where the end of the program took it without a word */
+void portCoopOwnFileLoaded(int slot) {
+    if (sOwn.kept && slot >= 0 && !ownAway("another game is played") && (sOwn.back || sOwn.slot == slot)) {
+        sOwn.kept = 0;
+    }
+}
+
+/* the file whose game is kept, -1 none */
+int portCoopOwnSlot(void) {
+    return portCoopOwnKept(sOwn.slot) ? sOwn.slot : -1;
+}
+
+int portCoopOwnUnsaved(int slot) {
+    return portCoopOwnKept(slot) && sOwn.unsaved;
+}
+
+/* the file select's continue (seq_load.c), around its load: the file whose game is kept here with progress not saved yet
+   (a Game Over while hosting a room taken over, then the title) comes back as it was kept, not as last saved. Never a
+   save warp's: file 4 is the player's own there, and the warp's game taken for it was saved over it by the next autosave.
+   1: After follows it */
+int portCoopOwnFileSelect(int slot) {
+    if (!portCoopOwnUnsaved(slot) || sOwn.copy || !portCardSlotHold(slot, 1)) {
+        return 0;
+    }
+    if (!portCardLoadSlotImage(slot, sOwn.image)) {
+        portCardSlotHold(slot, 0);
+        return 0;
+    }
+    portFileInPlayNamed(sOwn.name);
+    sOwn.back = 1;
+    return 1;
+}
+
+void portCoopOwnFileSelectAfter(int slot) {
+    portCardSlotHold(slot, 0);
+    if (sOwn.entrance[0] != '\0') {
+        snprintf(gPortLoadAtEntrance, sizeof(gPortLoadAtEntrance), "%s", sOwn.entrance);
+    }
+    portAreaMapsLatestNext(); /* (newer than the card's save: area_maps.h) */
+    portCoopNotice("Your own adventure, as you left it to play online.");
+    printf("[coop] file %d: this player's own game as it was kept, newer than its save\n", slot + 1);
+    fflush(stdout);
+}
+
+int portCoopOwnLoad(int slot) {
+    int ok;
+    if (!portCoopOwnKept(slot) || !portCardSlotHold(slot, 1)) {
+        return 0;
+    }
+    ok = portCardLoadSlotImage(slot, sOwn.image);
+    if (ok) {
+        portFileInPlayCopy(sOwn.copy); /* (the title's files may have read the card since: file 4's own is there then) */
+        portFileInPlayNamed(sOwn.name);
+        sOwn.back = 1;
+        portContinueGame(slot); /* (the slot is in the game at once; the room loads after) */
+        if (sOwn.entrance[0] != '\0') {
+            snprintf(gPortLoadAtEntrance, sizeof(gPortLoadAtEntrance), "%s", sOwn.entrance);
+        }
+    }
+    if (!ok || !sOwn.copy) { /* (a save warp's stays in the slot in memory, as its load leaves it: warp_pc.c) */
+        portCardSlotHold(slot, 0); /* (the card's own file as it was) */
+    }
+    return ok;
+}
+
+void portCoopOwnDrop(void) {
+    sOwn.kept = 0;
+}
+
 /* the copy's name without ".sav" (<host>_<room>, as portCoopCopyWrite names it): the guest's achievements' record */
 void portCoopCopyKey(const char* hostName, const char* room, char* out, size_t cap) {
     char name[64], code[24];
     hostSafe(hostName, name, sizeof(name));
-    fileSafe(room != NULL && room[0] != '\0' ? room : "address", code, sizeof(code));
+    roomSafe(room, code, sizeof(code));
     snprintf(out, cap, "%s_%s", name, code);
 }
 
@@ -345,6 +665,15 @@ int portCoopCopyPendingKey(char* out, size_t cap) {
     }
     snprintf(out, cap, "%s", name);
     return 1;
+}
+
+void portCoopCopyKept(void) {
+    char name[512], dir[768];
+    if (offered(name, sizeof(name))) {
+        dirPath(dir, sizeof(dir));
+        mineDone(dir, name);
+        portCoopCopyDone();
+    }
 }
 
 void portCoopCopyDone(void) {
@@ -374,6 +703,11 @@ static void infoFor(const char* dir, const char* name, long long mtime, int take
             out->room[strlen(out->room) - 4] = '\0';
         }
     }
+    {
+        char mark[1300];
+        snprintf(mark, sizeof(mark), "%s/%s" MINE_EXT, dir, name);
+        out->mine = exists(mark);
+    }
     out->mtime = mtime;
     out->taken = taken;
 }
@@ -381,6 +715,7 @@ static void infoFor(const char* dir, const char* name, long long mtime, int take
 int portCoopCopyList(PortCoopCopyInfo* out, int max) {
     char dir[768], path[1024], taken[1040];
     int n = 0, i, j;
+    portBgFlush(); /* (a copy still being written by the writer thread: whole first) */
     if (out == NULL || max <= 0) {
         return 0;
     }
@@ -473,6 +808,7 @@ int portCoopCopyRead(const char* file, uint8_t* image) {
     PortSaveInfo info;
     FILE* f;
     size_t n;
+    portBgFlush(); /* (a copy still being written by the writer thread: whole first) */
     if (file == NULL || strchr(file, '/') != NULL || strchr(file, '\\') != NULL || strstr(file, "..") != NULL) {
         return 0;
     }
@@ -489,6 +825,7 @@ int portCoopCopyRead(const char* file, uint8_t* image) {
 void portCoopCopyMarkTaken(const char* file) {
     char dir[768], taken[1300];
     FILE* f;
+    portBgFlush(); /* (a copy still being written by the writer thread: whole first) */
     if (file == NULL || strchr(file, '/') != NULL || strchr(file, '\\') != NULL) {
         return;
     }
@@ -497,10 +834,12 @@ void portCoopCopyMarkTaken(const char* file) {
     if ((f = openPath(taken, "wb")) != NULL) {
         fclose(f);
     }
+    mineDone(dir, file);
 }
 
 int portCoopCopyDelete(const char* file) {
     char dir[768], path[1300], taken[1320];
+    portBgFlush(); /* (a copy still being written by the writer thread: whole first) */
     if (file == NULL || strchr(file, '/') != NULL || strchr(file, '\\') != NULL || strstr(file, "..") != NULL) {
         return 0;
     }
@@ -511,5 +850,8 @@ int portCoopCopyDelete(const char* file) {
     snprintf(taken, sizeof(taken), "%s" NAME_EXT, path);
     removePath(taken);
     removePath(path);
+    if (!exists(path)) {
+        mineDone(dir, file);
+    }
     return !exists(path);
 }

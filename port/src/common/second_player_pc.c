@@ -54,6 +54,7 @@
 #include "party/party_move.h"
 #include "version.h"
 #include "party/party_yoshi.h"
+#include "port/talk_guard.h"
 #include "port/ui_kit.h"
 #include "port/coop_mobj_hit.h"
 #include "port/gameplus.h"
@@ -76,6 +77,7 @@
 #include "port/versus.h"
 #include "port/duo.h"
 #include "port/players.h"
+#include "port/seen_touch.h"
 #include "port/coop_partners.h"
 #include "port/coop_abilities.h" /* players 3 and 4's field moves (coop_abilities_pc.c) */
 #include "port/coop_baton.h"     /* ... and the trade with the partner for the moves that carry Mario */
@@ -1278,7 +1280,8 @@ static void interactFind(float x, float y, float z, float reach, NpcEntry** npcO
     for (i = 0; npc == NULL && mw != NULL && i < mw->count; i++) {
         MapObjectEntry* m = &mw->entries[i];
         const float d = hypotf(m->position.x - x, m->position.z - z);
-        if ((m->flags & MOBJ_FLAG_USED) && m->event != 0 && m->position.y - y < 80.0f && m->position.y - y > -20.0f &&
+        /* (what a hit works now, a ? block's item too: no script there, event 0) */
+        if (portCoopMobjHitKind(m, PORT_COOP_HIT_ANY) != 0 && m->position.y - y < 80.0f && m->position.y - y > -20.0f &&
             d < best) {
             mobj = m;
             best = d;
@@ -1291,6 +1294,9 @@ static void interactFind(float x, float y, float z, float reach, NpcEntry** npcO
 /* helper h's talk with this NPC, started (as A in front of it starts Mario's) */
 static void helperTalk(int h, PartyEntry* party, NpcEntry* npc) {
     EventEntry* e;
+    if (portTalkCooling()) {
+        return; /* (the A that closed the last line starts no new talk) */
+    }
     evtStopID(npc->regularEvtId);
     marioKeyOff();
     partyKeyOff();
@@ -1373,10 +1379,16 @@ static int strikeBegin(int h, PartyEntry* party) {
 /* the host's game: helper h's guest struck at this enemy (its character at x, y, z there) */
 int portCoopGuestStrike(int h, const char* name, float x, float y, float z) {
     PartyEntry* party = h >= 1 && h < HELPERS && !playsPartner(h) ? helperParty(h) : NULL;
-    NpcEntry* npc;
+    NpcEntry *npc, *found;
+    int was;
     if (party == NULL || name == NULL || name[0] == '\0' || !fieldControl() || sCoop.talkEvt >= 0 ||
-        gp->fbatData == NULL || gp->fbatData->mode != 1 || (npc = npcNameToPtr_NoAssert(name)) == NULL ||
-        strikeFind(x, y, z, REACH + 20.0f) != npc) {
+        gp->fbatData == NULL || gp->fbatData->mode != 1 || (npc = npcNameToPtr_NoAssert(name)) == NULL) {
+        return 0;
+    }
+    was = portSeenTouchBegin((h + 2) | PORT_SEEN_STRIKE); /* (the enemies where that guest saw them) */
+    found = strikeFind(x, y, z, REACH + 20.0f);
+    portSeenTouchEnd(was);
+    if (found != npc) {
         return 0;
     }
     strikeSet(h, npc, " (its own game's B)");
@@ -1385,18 +1397,23 @@ int portCoopGuestStrike(int h, const char* name, float x, float y, float z) {
 
 /* fbatEncountCheck's touch check (portCoopFieldTouch): the strike waiting, if its enemy can still be hit */
 static NpcEntry* strikeTake(void) {
-    NpcEntry* npc = sStrike.npc;
+    NpcEntry *npc = sStrike.npc, *found;
     PartyEntry* party;
+    int was;
     if (sStrike.frames <= 0 || npc == NULL) {
         return NULL;
     }
     sStrike.npc = NULL;
     sStrike.frames = 0;
     party = helperParty(sStrike.h);
-    if (party == NULL || strikeFind(party->position.x, party->position.y, party->position.z, REACH + 20.0f) != npc) {
-        return NULL; /* (gone, or out of reach meanwhile) */
+    if (party == NULL) {
+        return NULL;
     }
-    return npc;
+    was = portSeenTouchBegin(sStrike.h + 2);
+    found = strikeFind(party->position.x, party->position.y, party->position.z, REACH + 20.0f);
+    portSeenTouchHit(found);
+    portSeenTouchEnd(was);
+    return found == npc ? npc : NULL; /* (else gone, or out of reach meanwhile) */
 }
 
 /* Goombella's Tattle for player 3 or 4: its text in the game's window, read on with their A (a talk's: talkFrame,
@@ -1436,7 +1453,7 @@ static int helperTattle(int h, PartyEntry* party, int look) {
         return 0;
     }
     if (portCoopAbilityRunning() || abilityRunning()) {
-        psndSFXOn("SFX_SYS_MENU_NG1"); /* (one field move at a time) */
+        psndSFXOn(PORT_SFX_REFUSED); /* (one field move at a time) */
         printf("[coop] P%d's X: another move runs\n", h + 2);
         fflush(stdout);
         return 0;
@@ -1525,7 +1542,7 @@ int portCoopCompanionStrike(int h, NpcEntry* npc) {
 }
 
 /* B: the nearest NPC within reach's talk (as A in front of it starts it), or
- * else the nearest block or switch's event (as a hit runs it) */
+ * else the nearest block or switch a hit works (as a hit works it) */
 static void interact(int h, PartyEntry* party) {
     NpcEntry* npc;
     MapObjectEntry* mobj;
@@ -1591,7 +1608,7 @@ int portCoopGuestHit(int h, const char* name, float x, float y, float z) {
         (mobj = mobjNameToPtrNoAssert(name)) == NULL) {
         return 0;
     }
-    if (!(mobj->flags & MOBJ_FLAG_USED) || mobj->event == 0 || mobj->position.y - y >= 80.0f ||
+    if (portCoopMobjHitKind(mobj, PORT_COOP_HIT_ANY) == 0 || mobj->position.y - y >= 80.0f ||
         mobj->position.y - y <= -20.0f || hypotf(mobj->position.x - x, mobj->position.z - z) > REACH + 20.0f) {
         return 0;
     }
@@ -1631,6 +1648,11 @@ static void abilityTextFrame(void) {
         gp->buttonNew[0] |= gp->buttonNew[p] & (PAD_BUTTON_A | PAD_BUTTON_B);
         gp->button[0] |= gp->button[p] & (PAD_BUTTON_A | PAD_BUTTON_B);
     }
+}
+
+/* the seat (2-4) whose character's talk or text box is up, 0 none */
+int portCoopTalkSeat(void) {
+    return sCoop.talkEvt >= 0 && sCoop.talkBy >= 0 && sCoop.talkBy < HELPERS ? sCoop.talkBy + 2 : 0;
 }
 
 /* a helper's talk ended: the NPC back to its own script, the controls back */
@@ -2456,6 +2478,8 @@ static void lookFrame(void) {
         if (p != 0 && (!looksActive() || !coopOn() ||
                        (p > 0 && FOLLOWER_FORM(lookHost(p)) != companionForm(h)) ||
                        (p > 0 && p < PORT_LOOK_PIXL && !portPm64PartnersActive()) ||
+                       (p > 0 && p < PORT_LOOK_PIXL && portMembersLent() && !portPm64PartnerAvailable(p) &&
+                        partyChkJoin((PartyId)lookHost(p))) || /* (not in the mode's party: none of the strip's) */
                        (lookPixl(p) > 0 && !portSpmPixlAvailable(lookPixl(p))) ||
                        (lookLuigi(p) > 0 && !portMemberAvailable(portMemberOfLuigi(lookLuigi(p)))) ||
                        (p > PORT_LOOK_PIXL && lookPixl(p) == 0 && lookLuigi(p) == 0) ||
@@ -3759,6 +3783,18 @@ int portCoopPartnerWalk(PartyEntry* party) {
             } else if (now < -8.0f) {
                 help->held = 0;
             }
+            if (!(party->flags & (PARTY_FLAG_IS_JUMPING | PARTY_FLAG_IS_FALLING)) &&
+                portCoopHoldOnMap(party, was.x, was.y, was.z)) {
+                /* on foot, never off a ledge into nothing: walked out along an exit's road it fell off its end
+                   into the void below the room (a playtest of 0.7.1); the exits are Mario's */
+                static int sSaid[4];
+                if (!sSaid[h & 3]) {
+                    sSaid[h & 3] = 1;
+                    printf("[coop] player %d's character: held at the map's edge at (%.1f, %.1f, %.1f)\n", h + 2,
+                           party->position.x, party->position.y, party->position.z);
+                    fflush(stdout);
+                }
+            }
         } else {
             /* an online guest's: never off the map's edge (an exit's road: the host's Mario takes the exits) */
             portCoopHoldOnMap(party, was.x, was.y, was.z);
@@ -4012,7 +4048,9 @@ NpcEntry* portCoopFieldTouch(NpcEntry* found, void* kind) {
         const PartyEntry* p = chars[c];
         const float width = p->width > 0.0f ? p->width : 24.0f;
         const float height = p->height > 0.0f ? p->height : 24.0f;
-        for (i = 0; i < nw->total; i++) {
+        const int was = portSeenTouchBegin(who[c] + 1); /* (a guest's: the enemies where that guest saw them) */
+        const int quiet = portSeenTouchQuiet(who[c] + 1); /* (its line stands still: nobody touches it) */
+        for (i = 0; !quiet && i < nw->total; i++) {
             NpcEntry* npc = &nw->entries[i];
             float dx, dz, d;
             if ((npc->flags & (NPC_FLAG_ACTIVE | NPC_FLAG_ENEMY)) != (NPC_FLAG_ACTIVE | NPC_FLAG_ENEMY) ||
@@ -4031,8 +4069,10 @@ NpcEntry* portCoopFieldTouch(NpcEntry* found, void* kind) {
                 best = d;
                 hit = npc;
                 hitWho = who[c];
+                portSeenTouchHit(npc);
             }
         }
+        portSeenTouchEnd(was);
     }
     if (hit == NULL) {
         return NULL;
@@ -4893,6 +4933,59 @@ static void hopLand(const Helper* help, PartyEntry* party) {
     (void)landFrom(party, help->hopY);
 }
 
+/* a call (statesync_call_pc.inc): mover on the floor beside `by` (NULL: Mario), a step to one side of them where nothing is
+   between, else where they stand. 0: no floor under them (in the air): not now, and nothing moved */
+int portCoopPlaceBeside(PartyEntry* mover, PartyEntry* by) {
+#if VERSION > VERSION_DEMO_JP
+    static const float kSide[6][2] = {{-1.0f, 0.0f}, {1.0f, 0.0f}, {-0.7f, 0.7f}, {0.7f, 0.7f}, {0.0f, 1.0f}, {0.0f, -1.0f}};
+    const MarioWork* mario = marioGetPtr();
+    const float step = 34.0f;
+    Vec at, was;
+    float floorY, y;
+    int i;
+    if (mover == NULL || mario == NULL) {
+        return 0;
+    }
+    at = by != NULL ? by->position : mario->position;
+    was = mover->position;
+    mover->position = at;
+    if (!groundUnder(mover, at.y, &floorY) || fabsf(floorY - at.y) > 12.0f) {
+        mover->position = was;
+        return 0;
+    }
+    mover->position.y = floorY;
+    for (i = 0; i < 6; i++) {
+        f32 hx, hy, hz, nx, ny, nz, d = step + 18.0f;
+        if (hitCheckFilter(NULL, &hx, &hy, &hz, &d, &nx, &ny, &nz, at.x, floorY + 14.0f, at.z, kSide[i][0], 0.0f,
+                           kSide[i][1]) != NULL) {
+            continue; /* (a wall) */
+        }
+        mover->position.x = at.x + kSide[i][0] * step;
+        mover->position.y = floorY;
+        mover->position.z = at.z + kSide[i][1] * step;
+        if (groundUnder(mover, floorY, &y) && fabsf(y - floorY) <= 10.0f) {
+            mover->position.y = y;
+            break;
+        }
+        mover->position = at;
+        mover->position.y = floorY;
+    }
+    mover->groundY = mover->position.y;
+    mover->flags &= ~(PARTY_FLAG_IS_JUMPING | PARTY_FLAG_IS_FALLING | PARTY_FLAG_IS_STEPPING);
+    mover->flags |= PARTY_FLAG_IS_GROUNDED;
+    mover->velY = 0.0f;
+    mover->accelY = 0.0f;
+    if (mover->motionId == 2 || mover->motionId == 3) {
+        partyChgMot(mover, 0);
+    }
+    return 1;
+#else
+    (void)mover;
+    (void)by;
+    return 0;
+#endif
+}
+
 int portCoopHelperLand(PartyEntry* party) {
     const MarioWork* mario = marioGetPtr();
     if (party == NULL || mario == NULL) {
@@ -5302,4 +5395,29 @@ int portCoopWhere(int print) {
         fflush(stdout);
     }
     return settled;
+}
+
+/* The game rumbles controller 1 only (padRumbleOn(0): a quake, the hammer's thud, a battle's shake; a playtest of
+ * 0.7.1: player 2's controller never rumbled). Each frame before makeKey drives the motors: every other seated
+ * controller on this computer gets player 1's motor state, and one that leaves its seat is stopped. The game's own
+ * per-controller stop (rumbleHardStop: a pause, a menu) is already set for every port. */
+void portCoopRumbleMirror(void) {
+    static u8 sMirrored[PAD_MAX_CONTROLLERS];
+    int i;
+    if (gp == NULL || portReplayActive()) {
+        return;
+    }
+    for (i = 1; i < PAD_MAX_CONTROLLERS; i++) {
+        if (rawPad(i) && localSeated(i)) {
+            if (!sMirrored[i]) {
+                sMirrored[i] = 1;
+                printf("[coop] player %d's controller rumbles with player 1's\n", i + 1);
+                fflush(stdout);
+            }
+            gp->rumbleStatus[i] = gp->rumbleStatus[0];
+        } else if (sMirrored[i]) {
+            sMirrored[i] = 0;
+            gp->rumbleStatus[i] = PAD_MOTOR_STOP;
+        }
+    }
 }

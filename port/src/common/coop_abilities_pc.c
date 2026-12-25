@@ -17,6 +17,7 @@
  *
  * Everything here is game state and the players' input: the same in every game of a session; online the host's
  * game runs the moves (a guest's X comes as an action: portCoopGuestAbilityAt). In the save-state section. */
+#include "port/ui_kit.h" /* PORT_SFX_REFUSED */
 #include "port/coop_abilities.h"
 #include "port/coop_baton.h"
 #include "port/coop_mobj_hit.h"
@@ -166,7 +167,7 @@ static int busy(void) {
 }
 
 static void buzz(int h, const char* why) {
-    psndSFXOn("SFX_SYS_MENU_NG1");
+    psndSFXOn(PORT_SFX_REFUSED);
     printf("[coop] P%d's X: %s\n", h + 2, why);
     fflush(stdout);
 }
@@ -752,7 +753,7 @@ void portCoopAbilityFrame(void) {
            running with a Pixl out on Mario's partner: his X goes to the Pixl button, which buzzes with its own
            reason (the same Pixl, or one at a time: pixl_core_pc.c) */
         if (gp->buttonNew[0] & PAD_BUTTON_X) {
-            psndSFXOn("SFX_SYS_MENU_NG1");
+            psndSFXOn(PORT_SFX_REFUSED);
             printf("[coop] the partner's X: another move runs\n");
             fflush(stdout);
         }

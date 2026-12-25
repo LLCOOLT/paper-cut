@@ -13,8 +13,12 @@
  *     and every map's that calls them) keeps Mario alone;
  *   - any partner coming out ends it: a pick (the menu, the wheel, the quick swap), or the story putting one out
  *     (evt_mario_set_party, evt_mario_hello_party and the like: partyEntryMain);
- *   - a scene that has the partner speak (evt_msg_print_party, _add) brings the last partner back first, at Mario's
- *     side, so their line is theirs (the game has no line for no partner past the prologue);
+ *   - a scene that has the partner speak (evt_msg_print_party, _add; a line of the speaker "party") brings the last
+ *     partner back first, at Mario's side, so their line is theirs (the game has no line for no partner past the
+ *     prologue); so does a scene that moves the partner about long before that line (evt_party_stop_scene);
+ *   - a script that asks where the partner is hears where Mario is (evt_party_get_pos): a trap or a lift that waits
+ *     for both goes with Mario alone, and a camera set between the two stays on him. Every script that waits for
+ *     the partner is listed, with why it ends, in tools/port/alone_scene_lint.txt (checked by alone_scene_lint.py);
  *   - battles have no partner unit: no Change Partner (the game's own, with no partner out), as the prologue's;
  *   - a field ability needs its partner out: none while alone (the game's own check, slot empty).
  * Only Mario's, on his own: not while another player plays (on one computer or online, where player 2 is the
@@ -46,8 +50,13 @@ void portAloneBegin(int last);
 void portAlonePartnerOut(int member);
 /* evt_mario.c's evt_mario_set_prev_party*: 1 while alone for slot 0 (the previous partner stays away) */
 int portAloneKeepAway(int slot);
-/* evt_msg.c's evt_msg_print_party*: a partner line while alone: the last partner back first (instantly) */
+/* a scene that is the partner's too, begun while alone: the last partner back first (instantly). evt_msg.c: any line
+   the partner speaks; evt_party.c's evt_party_stop_scene: a scene that moves the partner about before the first line */
 void portAloneSceneNeedsPartner(const char* why);
+/* 1 while Mario stands in for the partner he goes without (alone; or an open-world file nobody has joined yet): the
+   rooms' scripts that ask where the partner is (evt_party_get_pos) hear where Mario is. The game's own answer for an
+   empty slot, -5000, is kept everywhere else (Peach's and Bowser's parts, a house's back strip, the prologue) */
+int portAloneStandsIn(void);
 /* seq_load.c continueGame: the save's partner (savePartyId[0]) to put out; 0 when the file is alone (the partner
    then only remembered, as prevPartyMemberId[0]) */
 int portAloneLoadPartner(int saved);

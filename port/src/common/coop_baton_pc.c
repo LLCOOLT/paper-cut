@@ -21,6 +21,7 @@
  * The host's game decides (a guest's X comes as an action, statesync_coop_pc.inc); a guest's game only maps its seats
  * from the host's word. Everything here follows the game's state and the players' input: the same in a replay. The
  * state is in the save-state section (CMakeLists.txt), as second_player_pc.c's, whose party slots it changes. */
+#include "port/ui_kit.h" /* PORT_SFX_REFUSED */
 #include "port/coop_baton.h"
 #include "port/brothers.h"
 #include "port/coop_partners.h"
@@ -260,7 +261,7 @@ static void wornSetOne(int host, unsigned char v) {
 }
 
 static void refuse(int h, const char* why, const char* notice) {
-    psndSFXOn("SFX_SYS_MENU_NG1");
+    psndSFXOn(PORT_SFX_REFUSED);
     if (notice != NULL) {
         portCoopNotice(notice);
     }

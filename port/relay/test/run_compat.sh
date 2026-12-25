@@ -14,6 +14,8 @@ grep -E "events|boards:|ROOM LIST|DIFFERS|FRAMED|framed host|SPLIT|split host|NO
 node "$here/health.mjs" "$tmp/new.mjs" > "$tmp/health.txt" || { cat "$tmp/health.txt"; exit 1; }
 cat "$tmp/health.txt"
 # /health, /health.json and /budget read through the front door, also over a 0.6.0 relay's storage (its 1101)
+# one session, one connection; guests' leaves by reason; the tools' rooms aside (the next release)
+node "$here/sessions.mjs" "$tmp/new.mjs"
 node "$here/health_http.mjs" "$here/../src/index.js"
 # the hub lobbies (0.6.0) and the hubs' share of the day: this worker alone (no older one has them)
 node "$here/hub.mjs" "$here/../src/index.js"
@@ -23,3 +25,10 @@ node "$here/mail.mjs" "$here/../src/index.js"
 node "$here/echoes.mjs" "$here/../src/index.js"
 # the weekend goal (the next release): this worker alone
 node "$here/goal.mjs" "$here/../src/index.js"
+# fair shares, the day's end, wrong codes, real boards, what is kept (0.7.1): this worker alone
+node "$here/limits.mjs" "$here/../src/index.js"
+# who hosts a room: the number, the names, and a modified guest (0.7.1): this worker alone
+node "$here/hosts.mjs" "$here/../src/index.js"
+# the faster route: TURN credentials, their limits and the bill, and the free plan's day used up by play, by refused
+# requests and by a thief, with a made-up Cloudflare (0.7.1): this worker alone. A few minutes on a busy computer
+node "$here/turn.mjs" "$here/../src/index.js"

@@ -44,12 +44,12 @@ const check = (ok, what) => {
 const dayOf = (ago) => new Date(Date.now() - ago * 86400e3).toISOString().slice(0, 10);
 
 // one relay: the worker's front door, its Lobby on a storage seeded with seed
-function relay(seed) {
+function relay(seed, vars = {}) {
   const storage = makeStorage();
   for (const [k, v] of Object.entries(seed)) {
     storage.store.set(k, v);
   }
-  const env = { RELAY_DAY_REQUESTS: "100000" };
+  const env = { RELAY_DAY_REQUESTS: "100000", ...vars };
   const lobby = new mod.Lobby({ id: { toString: () => "lobby" }, storage }, env);
   env.LOBBY = {
     idFromName: (n) => n,
@@ -69,7 +69,13 @@ function relay(seed) {
   return { get, storage, lobby };
 }
 
+// (the Worker keeps /health and /budget a moment: each read here is a minute after the last)
+const realNow = Date.now;
+let later = 0;
+Date.now = () => realNow() + later;
+
 async function read(r, label) {
+  later += 60e3;
   const text = await r.get("/health");
   const json = await r.get("/health.json");
   const budget = await r.get("/budget");
@@ -130,6 +136,16 @@ const rep2 = await read(legacy, "over a 0.6.0 relay, after a report");
 check(rep2 && rep2.days[0].counts.rooms.opened === 1 && rep2.days[0].counts.close.c1006 === 1,
       "over a 0.6.0 relay: the day's counts after it don't show");
 check(rep2 && rep2.days[1].counts.rooms.opened === 0, "over a 0.6.0 relay: a hub count read as counts");
+
+// HASH_SALT set or not: said, never what it is
+for (const [salt, set] of [[undefined, false], ["", false], ["  ", false], ["never-shown-5f1c", true]]) {
+  const r = relay({}, salt === undefined ? {} : { HASH_SALT: salt });
+  later += 60e3;
+  const [text, json, budget] = [await r.get("/health"), await r.get("/health.json"), await r.get("/budget")];
+  check(text.text.includes("\naddress hashes: HASH_SALT is " + (set ? "set" : "NOT set") + "\nnow: "), `salt ${set}: /health says ${text.text.slice(0, 200)}`);
+  check(JSON.parse(json.text).salted === set, `salt ${set}: /health.json`);
+  check(![text, json, budget].some((p) => p.text.includes("never-shown")), "the salt itself is shown");
+}
 
 console.log("health over http: /health, /health.json and /budget on a new relay and over a 0.6.0 one's storage, " +
             (problems.length === 0 ? "as they should be" : "PROBLEMS"));

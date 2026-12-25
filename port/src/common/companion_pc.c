@@ -20,6 +20,7 @@
 #include "port/settings.h"
 #include "port/spectate.h"
 #include "port/statesync.h"
+#include "port/place_names.h"
 #include "port/tr.h"
 #ifdef TTYD_BACKEND_AURORA
 #include "port/journal_hint.h"
@@ -359,6 +360,9 @@ static void fillMap(PortCompanionSnapshot* s) {
     MarioWork* mario = marioGetPtr();
     snprintf(tag, sizeof(tag), "menu_monosiri_%s", gp->currentAreaName);
     gameName(tag, s->area, PORT_COMPANION_NAME);
+    if (portPlaceNameOwnRoom(gp->currentMapName) != NULL) {
+        snprintf(s->area, sizeof(s->area), "%s", portTr(portPlaceNameOwnRoom(gp->currentMapName)));
+    }
     snprintf(s->map, sizeof(s->map), "%s", gp->currentMapName);
     s->hint[0] = '\0';
 #ifdef TTYD_BACKEND_AURORA
@@ -648,9 +652,12 @@ static struct {
 } sQueue[QUEUE];
 static int sQueueHead, sQueueCount;
 
-/* (a badge's place, a sort's mode and every tap from 6 on take the whole byte: no target) */
+/* (a badge's place, a sort's mode, a partner pick and every tap from 6 on take the whole byte: no target. A partner
+   pick is a Partner wheel id, past 31 for Luigi's partners (LUIGI_WHEEL_BASE + f, port/superluigi.h): in five bits
+   it was refused, and the wheel's pick of one of them did nothing) */
 static int wideKind(int kind) {
-    return kind == PORT_COMPANION_TAP_BADGE || kind == PORT_COMPANION_TAP_SORT || kind >= PORT_COMPANION_TAP_FORM;
+    return kind == PORT_COMPANION_TAP_BADGE || kind == PORT_COMPANION_TAP_SORT || kind == PORT_COMPANION_TAP_PARTNER ||
+           kind >= PORT_COMPANION_TAP_FORM;
 }
 
 static void push(int kind, int arg, int target) {
@@ -669,8 +676,16 @@ void portCompanionTap(int kind, int arg, int target) {
     }
     lock();
     const int wide = wideKind(kind);
-    if (sQueueCount < QUEUE && kind > 0 && kind < TAP_MORE && arg >= 0 && arg < (wide ? 256 : 32)) {
-        push(kind, arg, wide ? 0 : kind == PORT_COMPANION_TAP_ITEM_ON ? target & 31 : target != 0);
+    if (kind == PORT_COMPANION_TAP_ITEM_ON && target > 7) {
+        /* (a member past the seven, port/members.h: a Paper Mario 64 partner, a Pixl, one of Luigi's partners. The
+           pad carries three bits of target, so member 8 read as Mario and 29 as Koops: it goes ahead in a byte of
+           its own, as a value's upper bytes do) */
+        if (sQueueCount + 2 <= QUEUE && target < PORT_MEMBER_COUNT && arg >= 0 && arg < 32) {
+            push(TAP_MORE, target, 0);
+            push(kind, arg, 0);
+        }
+    } else if (sQueueCount < QUEUE && kind > 0 && kind < TAP_MORE && arg >= 0 && arg < (wide ? 256 : 32)) {
+        push(kind, arg, wide ? 0 : kind == PORT_COMPANION_TAP_ITEM_ON ? target : target != 0);
     }
     unlock();
 }
@@ -816,6 +831,25 @@ static int heldWhileFocused(int kind, int arg) {
 }
 
 void portCompanionApplyPad(PADStatus* pad) {
+    int held;
+    {
+        /* tests: $TTYD_COMPANION_ITEM_ON_TEST=<bag slot>,<member>[,<field frames>]: the second screen's item on a
+           partner (its Start menu's, port/members.h's member), once, through the controller's input as the menu
+           sends it, after that many free field frames (60) */
+        static int sTest = -1, sSlot, sMember, sWait = 60, sFrames;
+        if (sTest < 0) {
+            const char* t = getenv("TTYD_COMPANION_ITEM_ON_TEST");
+            sTest = t != NULL && sscanf(t, "%d,%d,%d", &sSlot, &sMember, &sWait) >= 2;
+        }
+        if (sTest > 0 && gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle && marioStGetSystemLevel() == 0 &&
+            ++sFrames == sWait) {
+            portCompanionTap(PORT_COMPANION_TAP_ITEM_ON, sSlot, sMember);
+            printf("[companion] TTYD_COMPANION_ITEM_ON_TEST: bag slot %d on member %d (%s)\n", sSlot, sMember,
+                   portMemberName(sMember));
+            fflush(stdout);
+            sTest = 0;
+        }
+    }
     /* analogA and analogB are never the game's: kept clear but for a tap */
     pad[0].analogA = 0;
     pad[0].analogB = 0;
@@ -826,10 +860,20 @@ void portCompanionApplyPad(PADStatus* pad) {
         }
     }
     lock();
-    if (sQueueCount > 0 && sFocus && heldWhileFocused(sQueue[sQueueHead].kind, sQueue[sQueueHead].arg)) {
+    {
+        /* (a byte ahead of its tap, TAP_MORE, is held or let through as its tap is: a member's item tap went ahead
+           of the second screen's menu closing) */
+        int k = 0, at = sQueueHead;
+        while (k + 1 < sQueueCount && sQueue[at].kind == TAP_MORE) {
+            at = (at + 1) % QUEUE;
+            k++;
+        }
+        held = sQueueCount > 0 && heldWhileFocused(sQueue[at].kind, sQueue[at].arg);
+    }
+    if (sQueueCount > 0 && sFocus && held) {
         sFocusLeave = 1; /* (the game does it in the field: the controller goes back for it) */
     }
-    if (sQueueCount > 0 && !((sFocus || sFocusTail) && heldWhileFocused(sQueue[sQueueHead].kind, sQueue[sQueueHead].arg))) {
+    if (sQueueCount > 0 && !((sFocus || sFocusTail) && held)) {
         pad[0].analogA = (u8)(PAD_MARK | sQueue[sQueueHead].kind);
         pad[0].analogB = (u8)(sQueue[sQueueHead].arg | (sQueue[sQueueHead].target << 5)); /* (wide: target 0) */
         sQueueHead = (sQueueHead + 1) % QUEUE;
@@ -896,6 +940,9 @@ void portCompanionRoute(void) {
         sTapKind = a & 0x0F;
         sTapArg = wideKind(sTapKind) ? b : b & 0x1F;
         sTapTarget = wideKind(sTapKind) ? 0 : (b >> 5) & 7;
+        if (sTapKind == PORT_COMPANION_TAP_ITEM_ON && sTapHigh != 0) {
+            sTapTarget = (int)(sTapHigh & 0xFF); /* (a member past the seven, in the byte ahead: portCompanionTap) */
+        }
         sTapValue = (sTapHigh << 8) | b;
         sTapHigh = 0; /* (a value's bytes come in a row, its tap last: a frame without one between them is fine) */
         printf("[companion] tap %d %d %d (%u)\n", sTapKind, sTapArg, sTapTarget, sTapValue);

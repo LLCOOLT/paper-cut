@@ -89,9 +89,9 @@ EM_JS(int, webWsText, (char* out, int cap), {
     return 1;
 });
 
-EM_JS(void, webWsClose, (void), {
+EM_JS(void, webWsClose, (int code), {
     const ws = Module.papercutWs;
-    if (ws && ws.sock) { try { ws.sock.close(1000); } catch (e) {} }
+    if (ws && ws.sock) { try { ws.sock.close(code); } catch (e) {} }
     if (ws) ws.state = 3;
 });
 
@@ -129,7 +129,11 @@ int portWsText(char* out, size_t cap) {
     return webWsText(out, (int)cap);
 }
 void portWsClose(void) {
-    webWsClose();
+    webWsClose(1000);
+}
+void portWsCloseAway(int lastWords) {
+    (void)lastWords; /* (what the page's own socket has can't be taken back) */
+    webWsClose(4003); /* (a browser may close with 1000 or 3000-4999 only) */
 }
 
 #elif defined(__EMSCRIPTEN__) || !defined(PORT_ONLINE_WS)
@@ -165,6 +169,9 @@ int portWsText(char* out, size_t cap) {
     return 0;
 }
 void portWsClose(void) {}
+void portWsCloseAway(int lastWords) {
+    (void)lastWords;
+}
 
 #else
 
@@ -242,11 +249,12 @@ static void bufTake(Buf* b, size_t n) {
 typedef struct {
     int refs;           /* the game's (until it closes) and the thread's (until it ends) */
     int state, stop;
+    int closeCode;      /* the close frame's code once stopped: 1000 a leave, 1001 going away (portWsCloseAway) */
     char error[160];
     Buf out;            /* whole frames, ready to go */
     size_t writing;     /* the bytes the thread took from out and is still writing */
     Buf in;             /* the binary messages' bytes */
-    char texts[TEXTS][96];
+    char texts[TEXTS][512]; /* (a credential's word is under 400: port/online_turn.h) */
     int textHead, textCount;
     unsigned sent;      /* binary messages sent (what the relay counts), logged at the end */
 } Link;
@@ -278,8 +286,9 @@ typedef struct {
     unsigned maskSeed;
     int tlsHeld; /* this thread holds sTlsBusy */
     int ponged;  /* the relay answered a ping on this connection: its silence can be timed (RX_DEAD_MS) */
+    int closing; /* this side's close frame sent: the relay's close back is its answer, nothing to say */
     int fragOp;
-    char textFrag[96];
+    char textFrag[512];
     size_t textFragLen;
     Link* link;
 } Conn;
@@ -844,6 +853,10 @@ static int handleFrames(Conn* c) {
                error); anything else the room closed */
             const int code = len >= 2 ? ((int)p[0] << 8) | p[1] : 1005;
             char why[124];
+            if (c->closing) {
+                bufTake(&c->rx, n + len);
+                return 0; /* (the closing handshake's answer) */
+            }
             const size_t whyLen = len > 2 && len - 2 < sizeof(why) ? (size_t)len - 2 : 0;
             const char* note;
             memcpy(why, p + 2, whyLen);
@@ -882,9 +895,10 @@ static int SDLCALL run(void* data) {
     }
     while (ok) {
         Buf out = {0};
-        int stop;
+        int stop, closeCode;
         SDL_LockMutex(sLock);
         stop = L->stop;
+        closeCode = L->closeCode != 0 ? L->closeCode : 1000;
         out = L->out;
         memset(&L->out, 0, sizeof(L->out));
         L->writing = out.len;
@@ -924,8 +938,20 @@ static int SDLCALL run(void* data) {
         if (stop) {
             if (ok) {
                 Buf bye = {0};
-                if (frame(&bye, 8, "\x03\xE8", 2, &c->maskSeed)) { /* 1000: normal */
-                    writeAll(c, bye.p, bye.len);
+                /* 1000: normal; 1001: going away (portWsCloseAway), big-endian */
+                const unsigned char code[2] = {(unsigned char)(closeCode >> 8), (unsigned char)(closeCode & 0xff)};
+                if (frame(&bye, 8, code, 2, &c->maskSeed) && writeAll(c, bye.p, bye.len)) {
+                    /* the closing handshake: the relay's own close back (a quarter second at most) before the
+                       socket goes, or it may see the socket gone before the close (1006: a drop) and count a
+                       leave or a going away as one */
+                    int i;
+                    c->closing = 1;
+                    for (i = 0; i < 5; i++) {
+                        const int got = readSome(c, 50);
+                        if (got < 0 || (got > 0 && !handleFrames(c))) {
+                            break;
+                        }
+                    }
                 }
                 free(bye.p);
             }
@@ -1103,9 +1129,34 @@ int portWsText(char* out, size_t cap) {
     return got;
 }
 
-/* Never waits: the thread is told to stop and left to end by itself (what's queued still goes out,
- * then the close frame, as before), the link freed by whichever side lets go last. */
-void portWsClose(void) {
+/* a link given up: of what is queued only the words to the relay itself still go. The games' messages were sealed for a
+ * link that is over: the reliable ones go again on the next, and one of them may hold a player's address, which must not
+ * leave once the network is back, with its yes long gone (the queue is of whole frames, this side's: frame()) */
+static void dropBinary(Buf* b) {
+    size_t at = 0, kept = 0;
+    while (at < b->len) {
+        const unsigned char* p = b->p + at;
+        const unsigned small = p[1] & 0x7Fu;
+        size_t len = small, head = 2, i;
+        if (small >= 126) {
+            head = small == 126 ? 4 : 10;
+            for (len = 0, i = 2; i < head; i++) {
+                len = (len << 8) | p[i];
+            }
+        }
+        len += head + 4;
+        if ((p[0] & 0x0F) != 2) {
+            memmove(b->p + kept, p, len);
+            kept += len;
+        }
+        at += len;
+    }
+    b->len = kept;
+}
+
+/* Never waits: the thread is told to stop and left to end by itself (the last words still go out, what's
+ * queued; then the close frame), the link freed by whichever side lets go last. */
+static void closeWith(int code, int lastWords) {
     Link* L = sLink;
     int state;
     unsigned sent;
@@ -1116,14 +1167,26 @@ void portWsClose(void) {
     sLink = NULL;
     SDL_LockMutex(sLock);
     L->stop = 1;
+    L->closeCode = code;
+    if (!lastWords) {
+        dropBinary(&L->out);
+    }
     state = L->state;
     sent = L->sent;
     snprintf(sError, sizeof(sError), "%s", L->error);
     linkRelease(L);
     SDL_UnlockMutex(sLock);
     sNoLinkState = PORT_WS_IDLE;
-    SDL_Log("online: relay: %u messages sent; closed%s without waiting for its thread", sent,
-            state == PORT_WS_OPENING ? " while still connecting," : "");
+    SDL_Log("online: relay: %u messages sent; closed%s%s without waiting for its thread", sent,
+            code == 1001 ? " (going away)" : "", state == PORT_WS_OPENING ? " while still connecting," : "");
+}
+
+void portWsClose(void) {
+    closeWith(1000, 1);
+}
+
+void portWsCloseAway(int lastWords) {
+    closeWith(1001, lastWords);
 }
 
 #endif

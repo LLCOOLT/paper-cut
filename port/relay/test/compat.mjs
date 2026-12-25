@@ -89,7 +89,7 @@ function makeRoom(RoomClass, reports) {
             meterUnits.n += JSON.parse(init.body).units;
             return new MockResponse("budget 0 100000");
           }
-          if (String(url).endsWith("/budget")) {
+          if (/\/budget(\?by=\w+)?$/.test(String(url))) {
             return new MockResponse(budgetAnswer.text);
           }
           // (the relay's health counts, 0.5.1: on their own, or riding on a report as "h"; nothing any game
@@ -99,7 +99,11 @@ function makeRoom(RoomClass, reports) {
           }
           const body = init && init.body ? JSON.parse(init.body) : null;
           if (body) {
+            // (nor what a connection costs and whose listing it is, 0.7.1: limits.mjs)
+            meterUnits.n += body.pay ? body.pay.units : 0;
             delete body.h;
+            delete body.pay;
+            delete body.from;
           }
           reports.push(body || url);
           return new MockResponse("ok");
@@ -376,21 +380,21 @@ async function split(modPath) {
   if (g2.received.join() !== B(raw)) {
     problems.push("an old host's message changed: " + g2.received.join(" | "));
   }
-  // the count: four connections (20 each) and three messages in (the bad one among them), told as they close
-  meterUnits.n = 0;
+  // the count: the two rooms' six connections (OPEN_UNITS, 200 each, told as they came) and two messages in (the bad one among
+  // them), told as they close
   for (const ws of [guest, p0, p1, host]) {
     ws.gone = true;
     await room.webSocketClose(ws, 1000);
   }
-  if (meterUnits.n !== 4 * 20 + 2) {
-    problems.push(`the day's count: ${meterUnits.n} units told, ${4 * 20 + 2} came`);
+  if (meterUnits.n !== 6 * 200 + 2) {
+    problems.push(`the day's count: ${meterUnits.n} units told, ${6 * 200 + 2} came`);
   }
   // the day mostly used: a new caps host told "busy"; nearly all used: turned away (429), its reconnect let in
-  budgetAnswer.text = "budget 85000 100000";
+  budgetAnswer.text = "budget 80000 100000";
   const r3 = makeRoom(mod.Room, []);
   await r3.room.fetch(new Request("https://relay/room/K7P4?role=host&caps=1"));
   if (!r3.sockets[0] || !r3.sockets[0].received.includes("T busy")) {
-    problems.push("a host at 85% of the day wasn't told \"busy\"");
+    problems.push("a host at 80% of the day wasn't told \"busy\"");
   }
   budgetAnswer.text = "budget 96000 100000";
   const r4 = makeRoom(mod.Room, []);
@@ -399,8 +403,9 @@ async function split(modPath) {
     problems.push(`a new host at 96% of the day: ${full.status}, not 429`);
   }
   const old = await r4.room.fetch(new Request("https://relay/room/K7P5?role=host"));
-  if (old.status !== 101) {
-    problems.push(`an older game's host at 96% of the day: ${old.status} (it's never refused by the count)`);
+  if (old.status !== 429) {
+    // (0.7.1: until then let in, whatever the day; those games know a 429, Cloudflare's own at the limit)
+    problems.push(`an older game's new host at 96% of the day: ${old.status}, not 429`);
   }
   // the Lobby: counts added up for the day, "budget <requests> <limit>"
   const store = new Map();
@@ -414,8 +419,8 @@ async function split(modPath) {
   await l.fetch(new Request("https://lobby/meter", { method: "POST", body: JSON.stringify({ units: 2000 }) }));
   await l.fetch(new Request("https://lobby/meter", { method: "POST", body: JSON.stringify({ units: 380 }) }));
   const b = String((await l.fetch(new Request("https://lobby/budget"))).body).trim();
-  if (!b.startsWith("budget 122 100000")) {
-    problems.push("the Lobby's count: " + b + " (2,380 units and three requests: 122 of 100000)");
+  if (!/^budget 12[45] 90000 /.test(b)) {
+    problems.push("the Lobby's count: " + b + " (2,380 units, three requests and two rows written: 124 of 90000)");
   }
   budgetAnswer.text = "budget 0 100000";
   return problems;
@@ -839,7 +844,15 @@ async function boards(modPath) {
   await call(5, "GET", "/daily/" + ymd(now + 86400e3) + dq("Early", 3600000));
   await call(6, "GET", "/daily/" + today);
   await call(6, "GET", "/daily/" + ymd(now - 2 * 86400e3));
-  await env.DAILY.get(today).alarm(); // (the day's board dropped, as its alarm does)
+  {
+    // (the day's board dropped, as its last alarm does: 0.7.1's first lets go of the senders alone, limits.mjs)
+    const o = env.DAILY.get(today);
+    const kept = await o.ctx.storage.get("board");
+    if (kept.drop) {
+      await o.ctx.storage.put("board", { ...kept, drop: 1 });
+    }
+    await o.alarm();
+  }
   await call(6, "GET", "/daily/" + today);
 
   // --- the raid boss's weekly boards (raid.cpp) ---
@@ -937,6 +950,15 @@ async function rogueBoards(modPath) {
   if ((await obj.ctx.storage.getAlarm()) === null) {
     problems.push("a rogue board has no end");
   }
+  const end = await obj.ctx.storage.get("due");
+  if (!(end > Date.now() + 39 * 86400e3 && end < Date.now() + 41 * 86400e3)) {
+    problems.push("a rogue board's end isn't in 40 days");
+  }
+  await obj.alarm(); // (the next day's: only the day's allowance goes)
+  if (!(await call(5, "GET", `/board?${q}`)).text.startsWith("board 3")) {
+    problems.push("a rogue board lost its runs before its end");
+  }
+  await obj.ctx.storage.put("due", Date.now() - 1);
   await obj.alarm();
   if ((await call(5, "GET", `/board?${q}`)).text !== "board 0") {
     problems.push("a rogue board's end left its runs");
@@ -1143,7 +1165,7 @@ async function guards(modPath) {
         refusedAt = i;
       }
     }
-    if (refusedAt !== 121 || asked !== 120) {
+    if (refusedAt !== 121 || asked !== 1) { // (asked once: the list is kept a few seconds in the Worker)
       problems.push(`requests: refused at ${refusedAt}, ${asked} reached the lobby`);
     }
     hinted = undefined;

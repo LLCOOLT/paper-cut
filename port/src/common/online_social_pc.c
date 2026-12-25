@@ -4,10 +4,13 @@
  * version: statesync_net_pc.c). */
 #include "port/online_social.h"
 #include "port/labs.h"
+#include "port/bg_write.h"
 #include "port/file_pc.h"
+#include "port/friends.h"
 #include "port/hub.h"
 #include "port/letters.h"
 #include "port/online.h"
+#include "port/online_direct.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/tr.h"
@@ -36,6 +39,7 @@ static const struct {
     SYNC_SINCE(11, "0.7.0")
     SYNC_SINCE(12, "0.7.0")
     SYNC_SINCE(13, "0.7.0")
+    SYNC_SINCE(14, "0.7.1")
 };
 
 const char* portSyncLowestVersion(unsigned proto) {
@@ -286,34 +290,28 @@ static void friendsLoad(void) {
 }
 
 static void friendsSave(void) {
-    char path[1024], tmp[1040];
-    FILE* f;
+    static char text[PORT_FRIENDS_MAX * 520 + 128]; /* (a name's 64 bytes are 192 at most, and 60 more) */
+    char path[1024];
+    size_t at;
     int i;
-    friendsPath(path, sizeof(path));
-    snprintf(tmp, sizeof(tmp), "%s.new", path);
-    f = portFopen(tmp, "w");
-    if (f == NULL) {
-        return;
-    }
-    fprintf(f, "# Paper Cut: people you've played with online (this device only): code, hosted, time, name\n");
-    for (i = 0; i < sFriendCount; i++) {
+    at = (size_t)snprintf(text, sizeof(text),
+                          "# Paper Cut: people you've played with online (this device only): code, hosted, time, name\n");
+    for (i = 0; i < sFriendCount && at + 520 < sizeof(text); i++) {
         const unsigned char* c;
-        fprintf(f, "%s %d %lld ", sFriends[i].code, sFriends[i].hosted, sFriends[i].at);
+        at += (size_t)snprintf(text + at, sizeof(text) - at, "%s %d %lld ", sFriends[i].code, sFriends[i].hosted,
+                               sFriends[i].at);
         for (c = (const unsigned char*)sFriends[i].name; *c != '\0'; c++) {
             if ((*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z') || *c == '-' ||
                 *c == '_' || *c == '.') {
-                fputc(*c, f);
+                text[at++] = (char)*c;
             } else {
-                fprintf(f, "%%%02X", *c);
+                at += (size_t)snprintf(text + at, sizeof(text) - at, "%%%02X", *c);
             }
         }
-        fprintf(f, " %s\n", sFriends[i].mail[0] != '\0' ? sFriends[i].mail : "-");
+        at += (size_t)snprintf(text + at, sizeof(text) - at, " %s\n", sFriends[i].mail[0] != '\0' ? sFriends[i].mail : "-");
     }
-    if (!portCloseWritten(f)) { /* (the error flag too: a write the flush didn't see failing) */
-        portRemove(tmp);
-        return;
-    }
-    portRename(tmp, path);
+    friendsPath(path, sizeof(path));
+    portBgReplace(path, text, at); /* (the writer thread's: while playing, a busy disk held the frame) */
     sDirty = 0;
 }
 
@@ -338,7 +336,7 @@ static void remember(const char* code, const char* name, int hosted, const char*
     snprintf(F.name, sizeof(F.name), "%s", name);
     snprintf(F.mail, sizeof(F.mail), "%s", mail != NULL ? mail : at >= 0 ? sFriends[at].mail : "");
     if (mail != NULL && (at < 0 || strcmp(sFriends[at].mail, mail) != 0)) {
-        printf("[friends] '%s' can be written to (letters address %.2s******)\n", name, mail);
+        printf("[friends] a player's letters address kept: they can be written to\n");
     }
     F.hosted = hosted;
     F.at = (long long)time(NULL);
@@ -348,7 +346,7 @@ static void remember(const char* code, const char* name, int hosted, const char*
     memmove(&sFriends[1], &sFriends[0], sizeof(Friend) * (size_t)at);
     sFriends[0] = F;
     sDirty = 1;
-    printf("[friends] remembered player '%s' of room %.4s-****%s\n", name, code, hosted ? " (hosted)" : "");
+    printf("[friends] remembered a player of this room%s\n", hosted ? " (hosted)" : ""); /* (no name, no code) */
     fflush(stdout);
 }
 
@@ -357,6 +355,7 @@ void portFriendsFrame(void) {
     char code[16];
     const char* shown;
     int p, n = 0;
+    portFriendsTick(); /* (friends proper, and questions over the field: port/friends.h) */
     if (!portLabOn("friends")) {
         return; /* (a Lab off: nobody remembered, no letters: port/include/port/labs.h) */
     }
@@ -383,13 +382,16 @@ void portFriendsFrame(void) {
     if (!codeOk(code)) {
         return; /* (by address: no code to come back to) */
     }
+    if (portDirectStrangers() != 0) {
+        return; /* (a room strangers may be in: they pushed the people one really plays with out of the list) */
+    }
     for (p = 1; p <= SS_PLAYERS; p++) {
         char name[SS_NAME];
         if (p == ssNetMe() || !ssPeerOf(p)->valid) {
             continue;
         }
         cleanName(portStateSyncPlayerName(p), name, sizeof(name), 0);
-        if (name[0] != '\0') {
+        if (name[0] != '\0' && !portFriendsNeverList(code)) { /* (two friends' own room: its code stays theirs) */
             remember(code, name, ssNetIsHost(), portLettersOf(p));
         }
     }

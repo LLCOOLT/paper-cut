@@ -87,9 +87,13 @@ static void offerClose(const char* why) {
     S.answer = NULL;
 }
 
-/* the copy taken or declined for good (the engine marks it; not offered again) */
-static void copyDone(void) {
-    portCoopCopyDone();
+/* the copy taken (kept: in a file now) or declined for good (the engine marks it; not offered again) */
+static void copyDone(int kept) {
+    if (kept) {
+        portCoopCopyKept();
+    } else {
+        portCoopCopyDone();
+    }
     printf("[together] the co-op copy is taken (or declined)\n");
     fflush(stdout);
 }
@@ -316,7 +320,7 @@ int portCoopCopyOffer(unsigned trg, unsigned dir) {
         }
         if (cardGetCode() == CARD_RESULT_READY && !slotFree(S.slot)) {
             portAchievementsCoopCopyKept(S.slot); /* (its achievements go with it: port/include/port/achievements.h) */
-            copyDone();
+            copyDone(1);
             S.never = 1;
             S.answer = "Kept in File %d.";
             psndSFXOn(SFX_OK);
@@ -380,7 +384,7 @@ int portCoopCopyOffer(unsigned trg, unsigned dir) {
                 offerClose("not now");
             } else {
                 psndSFXOn(SFX_OK);
-                copyDone();
+                copyDone(0);
                 S.never = 1;
                 offerClose("don't ask again");
             }

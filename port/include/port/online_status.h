@@ -25,6 +25,10 @@
 extern "C" {
 #endif
 
+/* the way of a player's messages in a word (in English, for portTr): "Direct", "Relayed" (UDP by the hidden route) or
+   "Relayed (slow network)" (the relay's WebSocket: UDP doesn't get through, or not yet) */
+const char* portOnlineWay(int player);
+
 /* the join's steps, in order */
 enum {
     PORT_JOIN_NONE,

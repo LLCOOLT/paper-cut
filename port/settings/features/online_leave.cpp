@@ -21,7 +21,7 @@ void section(int inGame) {
     return;
   }
   // its description with the button it is about (the row's own note stood alone under "Not in a room.")
-  portui::hint("Leave the room you play in online, from anywhere (the Start menu's Online page has it too).");
+  portui::hint("Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).");
   const char* code = portStateSyncCode();
   if (code != nullptr && code[0] != '\0') {
     char shown[16];

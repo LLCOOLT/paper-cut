@@ -35,6 +35,7 @@ enum { HO_WHY_NONE, HO_WHY_BUSY, HO_WHY_NOT_PLAYING, HO_WHY_BAD, HO_WHY_TIMEOUT 
 enum { HO_IDLE, HO_PENDING, HO_OFFERED, HO_GOING, HO_CANCELLED, HO_GUESTING, HO_REVERTED, HO_ACCEPTED, HO_NEWHOST,
        HO_MOVING };
 
+/* 0.7.1's relay (docs/ONLINE_RELAY.md, "Who hosts a room"): the ticket's place in an offer or a record stays empty */
 /* the offer's bytes: kind, version, flags (1 auto: it's its own go; 2 the host leaves), the taker's player number,
    the host's session id, its relay ticket, its players' session ids by place, its room list's name, the seats
    (the player in seats 1-4, the host's numbering; 0x80 a second controller's), the save's length, the save */
@@ -60,9 +61,11 @@ enum { HO_IDLE, HO_PENDING, HO_OFFERED, HO_GOING, HO_CANCELLED, HO_GUESTING, HO_
 #define HO_GO_BUSY_MS 8000ull     /* the taker, busy as the go came: free within this (under HO_TAKE_MS), else no */
 #define HO_RETRY_MS 1500ull       /* the host: a busy taker's no, offered again no sooner than this */
 #define HO_CONFIRM_MS 30000ull    /* the new host: its place its own for good after this (or the old host in) */
+#define HO_REJOIN_MOST 40         /* the tries at a guest's place, 16 s apart at the end: about ten minutes */
 #define HO_MOVING_MS 180000ull    /* another guest: the move said on screen at most this long */
 
 int portCardSnapshot(void* image);                  /* cardmgr.c: the running game as a save image */
+const char* portCardSnapshotHeld(void);              /* cardmgr.c: why there is none now (NULL: there is) */
 int portCardLoadSlotImage(int slot, const void* image); /* cardmgr.c */
 int portCardSlotHold(int slot, int keep);           /* cardmgr.c */
 void portContinueGame(int slot);                    /* seq_load.c */
@@ -88,7 +91,6 @@ static struct {
     /* the taker: the offer */
     uint8_t image[PORT_CARD_SLOT_SIZE];
     uint64_t hostNonce;
-    char hostTicket[HO_TICKET];
     uint64_t peers[SS_PLAYERS - 1];
     /* names as shown (the game's encoding), and the new host's as it came (UTF-8, the wait window's) */
     char toName[SS_NAME * 2], fromName[SS_NAME * 2];
@@ -110,6 +112,15 @@ static struct {
     unsigned long long askedAt, retryAt;
     int retries;
     unsigned overs; /* tests: the hand-off steps that end one here, moved or not (wait_peer handoff_over) */
+    /* the old host into the new host's room (or a new host stepping down into the old one's): tried again, later and
+       later, until it's in or the player leaves. Tried once, one relay failure left it out for good (swap_02) */
+    int rejoin;                  /* trying to be in the room as a guest */
+    int rejoinOff;               /* ... the last try never got on line (the session off because of it, not a Leave) */
+    int rejoins;                 /* ... the tries so far */
+    unsigned long long rejoinAt; /* ... the next one no sooner than this */
+    int placeHow;                /* SS_HOST_WAS: H.placeTicket is this game's from when it hosted; else 0 */
+    int mineHow;                 /* how H.mine's ticket is meant (SS_HOST_OWN, SS_HOST_TAKE) */
+    int back;                    /* HO_GUESTING after a long absence, into the room a guest hosts on (succReturn) */
 } H;
 
 /* (statesync_pc.c's portStateSyncPeerShows "handoff_over": declared there) */
@@ -137,6 +148,19 @@ static void hoPhase(int phase) {
     if (phase != HO_ACCEPTED) {
         H.goWait = 0;
     }
+}
+
+/* nothing of a hand-off under way: idle, or this game's room for good since it took it (that phase stays: a host that
+   had taken its room never named who hosts on after it, and its own crash or Leave ended the room) */
+static int hoRests(void) {
+    return H.phase == HO_IDLE || (H.phase == HO_NEWHOST && H.confirmed);
+}
+
+/* Whether that player may be given the room: by the relay's word alone, so never on a relay from before 0.7.1. That one
+   takes any game with the host's ticket for the host, and with it a modified game had the room whenever it liked: the
+   ticket goes to nobody */
+static int mayTake(int p) {
+    return ssNetHostN() != 0 && p >= 2 && p <= SS_PLAYERS;
 }
 
 static int hoTestOff(void) {
@@ -280,7 +304,7 @@ static const char* hoCheck(int player, int anyPhase) {
         no = "Passing the room is in Labs: switch it on there first.";
     } else if (!ssNetRoom()) {
         no = "Only a room on the online service can be passed on: by address, your computer is the room.";
-    } else if (!anyPhase && H.phase != HO_IDLE && !(H.phase == HO_NEWHOST && H.confirmed)) {
+    } else if (!anyPhase && !hoRests()) {
         no = "A hand-off is already under way.";
     } else if (player < 2 || player > SS_PLAYERS || !ssNetLinked(player) || !present(player)) {
         no = "That player isn't in the room.";
@@ -290,7 +314,7 @@ static const char* hoCheck(int player, int anyPhase) {
         no = "Only the adventure together can be passed on, not a party game.";
     } else if (ssPlayerAway(player)) {
         no = "That player stepped away.";
-    } else if (H.can[player] < 1) {
+    } else if (H.can[player] < 1 || !mayTake(player)) {
         no = "That player has Pass the room turned off in Online options, or is on an older version.";
     }
     return no;
@@ -318,6 +342,7 @@ int portStateSyncHandoff(int player, int thenLeave, const char** why) {
     H.reverted = 0;
     H.retries = 0;
     H.retryAt = 0;
+    H.rejoin = 0;
     hoName(player, H.toName, sizeof(H.toName));
     hoPhase(HO_PENDING);
     H.askedAt = H.at;
@@ -338,7 +363,7 @@ static int hoHead(uint8_t* m, int kind, int to, int flags) {
     m[HO_AT_FLAGS] = (uint8_t)flags;
     m[HO_AT_TO] = (uint8_t)to;
     hoPut64(m + HO_AT_NONCE, H.mine.nonce);
-    hoText(m + HO_AT_TICKET, HO_TICKET, H.mine.ticket);
+    memset(m + HO_AT_TICKET, 0, HO_TICKET); /* (the host's ticket until 0.7.1: mayTake) */
     for (s = 0; s < SS_PLAYERS - 1; s++) {
         hoPut64(m + HO_AT_PEERS + 8 * s, H.mine.peers[s]);
     }
@@ -358,6 +383,9 @@ static int hoOffer(int autoGo) {
     if (!hoHead(m, HO_OFFER, b, (autoGo ? 1 : 0) | (H.leave ? 2 : 0)) || !portCardSnapshot(H.image)) {
         ssLog("handoff: no save to offer (not in a file's game)");
         return 0;
+    }
+    if (autoGo) {
+        ssNetHostPass(b);
     }
     portCardImageDropExtra(H.image); /* (this game's own Paper Cut block stays here: the taker's game is its own) */
     m[HO_AT_LEN] = (uint8_t)len;
@@ -382,6 +410,7 @@ static int hoOffer(int autoGo) {
 /* the host: every guest told where the room goes (each takes it as the host coming back) */
 static void hoGoAll(void) {
     int p;
+    ssNetHostPass(H.to); /* (before the go: the taker is quick) */
     for (p = 2; p <= SS_PLAYERS; p++) {
         if (ssNetLinked(p)) {
             hoWord(p, HO_GO, H.to);
@@ -393,6 +422,7 @@ static void hoGoAll(void) {
 
 static void hoCancelAll(int why) {
     int p;
+    ssNetHostPass(0);
     for (p = 2; p <= SS_PLAYERS; p++) {
         if (ssNetLinked(p)) {
             hoWord(p, HO_CANCEL, why);
@@ -402,32 +432,119 @@ static void hoCancelAll(int why) {
 
 /* the session left for the hand-off: no goodbye to anyone, no "where now" window, the world as it is */
 static void hoQuietLeave(void) {
+    if (G.on && ssNetIsHost()) {
+        worldDoneKeep(); /* (hoRevert may host this room again) */
+    }
     sHoQuiet = 1;
     portStateSyncLeave();
     sHoQuiet = 0;
 }
 
+/* into the room as a guest in the place kept for it (H.place*): the old host into the new host's, a new host
+   stepping down into its old one. Watched after (hoRejoinFrame): a try that fails is tried again */
+static int hoJoinPlace(void) {
+    int ok;
+    if (G.on) {
+        hoQuietLeave();
+    }
+    ssNetResumeSet(H.placeNonce, H.placeTicket, H.placePeer, NULL);
+    if (H.placeHow != 0) {
+        ssNetResumeHost(0, H.placeHow);
+    }
+    K.welcomed = 1; /* (no "welcome back": this player is new in that place) */
+    {
+        /* tests: $TTYD_SYNC_HANDOFF_JOIN_FAIL=<n> the first n tries fail as a relay failure would (never on line) */
+        static int sFails = -1;
+        if (sFails < 0) {
+            const char* v = getenv("TTYD_SYNC_HANDOFF_JOIN_FAIL");
+            sFails = v != NULL ? atoi(v) : 0;
+        }
+        if (sFails > 0) {
+            sFails--;
+            ssLog("test: this try into the guest's place fails (the relay not reached)");
+            ok = 0;
+        } else {
+            ok = portStateSyncJoin(H.code);
+        }
+    }
+    H.rejoin = 1;
+    H.rejoinOff = !ok;
+    H.rejoinAt = ssNetMs() + (2000ull << (H.rejoins < 3 ? H.rejoins : 3)); /* (2, 4, 8, then 16 s apart) */
+    return ok;
+}
+
+static void hoRejoinStart(void) {
+    H.rejoins = 0;
+    (void)hoJoinPlace();
+}
+
+/* each frame (on line or off): a guest's place not reached yet tried again until it is. 1: off line because of it
+   (the rest of handoffFrame waits) */
+static int hoRejoinFrame(void) {
+    const unsigned long long now = ssNetMs();
+    if (!H.rejoin) {
+        return 0;
+    }
+    if (G.on && ssNetLinked(1) && ssNetMe() >= 2) {
+        if (H.rejoins > 0) {
+            ssLog("handoff: in the room as a guest after %d more tries", H.rejoins);
+        }
+        H.rejoin = 0;
+        return 0;
+    }
+    if (G.on == H.rejoinOff) {
+        H.rejoin = 0; /* (the player left, or hosted or joined another room meanwhile: no more tries) */
+        return 0;
+    }
+    if (G.on && ssNetFailed() && strstr(portStateSyncNote(), "removed") != NULL) {
+        ssLog("handoff: the host removed this game from the room: no more tries to join it");
+        H.rejoin = 0;
+        return 0;
+    }
+    if ((!G.on || ssNetFailed()) && H.rejoins >= HO_REJOIN_MOST) {
+        ssLog("handoff: not in the room after %d tries: no more", H.rejoins);
+        H.rejoin = 0; /* (handoffFrame says so) */
+        return 0;
+    }
+    if ((!G.on || ssNetFailed()) && now >= H.rejoinAt) {
+        const char* why = G.on ? portStateSyncNote() : "never on line";
+        int ok;
+        H.rejoins++;
+        ssLog("handoff: not in the room as a guest (%s): try %d", why != NULL && why[0] != '\0' ? why : "?",
+              H.rejoins + 1);
+        ok = hoJoinPlace();
+        ssLog("handoff: into the room again as a guest: %s (the next try in %llu s if it fails)",
+              ok ? "on" : portStateSyncNote(), (H.rejoinAt - ssNetMs()) / 1000ull);
+    }
+    return !G.on;
+}
+
 /* the old host: the new host has the place; into its room as a guest in the taker's old place (or gone: Leave) */
 static void hoBecomeGuest(void) {
     int ok;
+    H.back = 0;
+    /* (the taker's old ticket is the new host's past: this game's own, from when it hosted, lets it in) */
+    snprintf(H.placeTicket, sizeof(H.placeTicket), "%s", H.mine.ticket);
+    H.placeHow = SS_HOST_WAS;
     hoHold(0);
     hoQuietLeave();
     if (H.leave) {
         hoNotice("You passed the room to %s.", H.toName, NULL);
+        if (sHostWorld) {
+            portOnlineEnd(PORT_END_LEFT, NULL, K.ownSlot); /* (the room was taken over: their own game, coopLeave's) */
+        }
         hoPhase(HO_IDLE);
         return;
     }
-    ssNetResumeSet(H.placeNonce, H.placeTicket, H.placePeer, NULL);
-    K.welcomed = 1; /* (no "welcome back": this player is new in that place) */
-    ok = portStateSyncJoin(H.code);
+    hoRejoinStart();
+    ok = !H.rejoinOff;
     ssLog("handoff: into player %d's old place as a guest (%s): %s", H.to, H.placePeer ? "a peer's" : "the guest's",
           ok ? "on" : portStateSyncNote());
     if (!ok) {
-        hoNotice("Couldn't rejoin the room as a guest (%s).", portStateSyncNote(), NULL);
-        hoPhase(HO_IDLE);
-        return;
+        hoNotice("Couldn't rejoin the room as a guest (%s): trying again.", portStateSyncNote(), NULL);
+    } else {
+        hoNotice("%s takes the room: you're a guest now.", H.toName, NULL);
     }
-    hoNotice("%s takes the room: you're a guest now.", H.toName, NULL);
     hoPhase(HO_GUESTING);
 }
 
@@ -435,6 +552,9 @@ static void hoBecomeGuest(void) {
    others see their host come back), every seat as it was */
 static void hoRevert(void) {
     int p, s, ok;
+    /* (a dead connection in the place goes only for the ticket) */
+    const int ask = H.back && H.mine.hostN == 0 && ssNetHostSilentMs() == 0;
+    H.rejoin = 0; /* (hosting it again instead) */
     hoQuietLeave();
     memset(K.lastSeat, 0, sizeof(K.lastSeat));
     K.hostSeat = 0;
@@ -447,12 +567,26 @@ static void hoRevert(void) {
         }
     }
     ssNetResumeSet(H.mine.nonce, H.mine.ticket, 0, H.mine.peers);
+    if (H.mine.hostN != 0) {
+        ssNetResumeHost(H.mine.hostN, H.mineHow != 0 ? H.mineHow : SS_HOST_OWN);
+    }
+    if (ask) {
+        ssNetResumeAsk(); /* (a guest may have taken the room this moment: then it's that guest's) */
+    }
     portStateSyncListAs(H.list[0] != '\0' ? H.list : NULL);
     snprintf(sHostCode, sizeof(sHostCode), "%s", H.code);
     ok = portStateSyncHost(0, 0);
     sHostCode[0] = '\0';
-    ssLog("handoff: player %d's game never hosted the room: this game hosts it again (%s)", H.to,
-          ok ? "on" : portStateSyncNote());
+    if (ok) {
+        worldDoneBack();
+    }
+    if (H.back) {
+        ssLog("succession: no one hosts the room after all: this game hosts it again (%s)",
+              ok ? "on" : portStateSyncNote());
+    } else {
+        ssLog("handoff: player %d's game never hosted the room: this game hosts it again (%s)", H.to,
+              ok ? "on" : portStateSyncNote());
+    }
     if (!ok) {
         hoNotice("Couldn't host the room again (%s).", portStateSyncNote(), NULL);
         hoPhase(HO_IDLE);
@@ -460,15 +594,29 @@ static void hoRevert(void) {
     }
     ssNetHandoffHold(1); /* (a late take by the new host is followed, not fought: HO_REVERTED) */
     H.reverted = 1;
-    hoNotice("%s didn't come: you host the room again.", H.toName, NULL);
+    if (!H.back) {
+        hoNotice("%s didn't come: you host the room again.", H.toName, NULL);
+    }
+    H.back = 0;
     hoPhase(HO_REVERTED);
 }
 
-/* the taker: the room's save loaded, the room hosted with the old host's session and ticket */
+static void fileSay(const char* what); /* (these three: below, with the succession) */
+static void fileTest(void);
+static void fileClockFrame(void);
+
+/* the taker: the room's save loaded, the room hosted with the old host's session */
 static void hoTake(void) {
     SsNetResume own;
     int s, p, ok;
     const int b = H.to;
+    if (ssNetHostN() == 0) {
+        /* (the host counted on the relay's word, and this game's relay connection never heard of it) */
+        ssLog("handoff: no way to take the room: this relay doesn't number the hosts");
+        hoWord(1, HO_REFUSE, HO_WHY_BAD);
+        hoPhase(HO_IDLE);
+        return;
+    }
     if (!ssNetResumeInfo(&own) || !portCardSlotHold(HO_SLOT, 1)) {
         hoWord(1, HO_REFUSE, HO_WHY_BAD);
         hoPhase(HO_IDLE);
@@ -486,6 +634,7 @@ static void hoTake(void) {
     H.placeNonce = own.nonce;
     snprintf(H.placeTicket, sizeof(H.placeTicket), "%s", own.ticket);
     H.placePeer = own.asPeer;
+    H.placeHow = 0;
     snprintf(H.code, sizeof(H.code), "%s", own.where);
     snprintf(H.owner, sizeof(H.owner), "%s", portStateSyncPlayerName(1));
     worldCarryTake(); /* (the mirror: the world this game hosts from, at the old host's revision) */
@@ -511,9 +660,12 @@ static void hoTake(void) {
     portContinueGame(HO_SLOT); /* (cardCopy2Main takes the slot into the game at once; the room loads after) */
     portCardSlotHold(HO_SLOT, 0);
     ssLog("handoff: the room's save taken into the game (card slot %d is the player's own again)", HO_SLOT + 1);
+    fileSay("the file hosted from");
     sHostWorld = 1; /* (the room's adventure: never saved over this player's own file) */
     H.world = 1;
-    ssNetResumeSet(H.hostNonce, H.hostTicket, 0, H.peers);
+    /* (the relay numbers the hosts: this game's own ticket, for the place after host own.hostN's) */
+    ssNetResumeSet(H.hostNonce, own.ticket, 0, H.peers);
+    ssNetResumeHost(own.hostN, SS_HOST_TAKE);
     portStateSyncListAs(H.list[0] != '\0' ? H.list : NULL);
     snprintf(sHostCode, sizeof(sHostCode), "%s", H.code);
     ok = portStateSyncHost(0, 0);
@@ -541,15 +693,22 @@ static void hoTake(void) {
 
 /* the new host: the old host took the room back (its ticket): back to this game's old place as a guest */
 static void hoStepDown(void) {
+    SsNetResume mine;
     int ok;
-    hoQuietLeave();
-    ssNetResumeSet(H.placeNonce, H.placeTicket, H.placePeer, NULL);
-    K.welcomed = 1;
-    ok = portStateSyncJoin(H.code);
+    if (ssNetResumeInfo(&mine) && mine.host && mine.hostN != 0) {
+        /* (its player's ticket went for the host's: that one lets it in now) */
+        snprintf(H.placeTicket, sizeof(H.placeTicket), "%s", mine.ticket);
+        H.placeHow = SS_HOST_WAS;
+    }
+    handoffKeep("the old host takes the room back"); /* (what was played here since: never only in memory) */
+    portCoopCopyApart(); /* (that host's adventure is from before it: the copy made just now goes aside for its save) */
+    hoQuietLeave(); /* (H.world stays until that host's world comes: worldTheirs) */
+    hoRejoinStart(); /* (a failed try tried again: hoRejoinFrame) */
+    ok = !H.rejoinOff;
     ssLog("handoff: the old host hosts the room again: this game back in its place as a guest: %s",
           ok ? "on" : portStateSyncNote());
     if (!ok) {
-        hoNotice("Couldn't rejoin the room (%s).", portStateSyncNote(), NULL);
+        hoNotice("Couldn't rejoin the room (%s): trying again.", portStateSyncNote(), NULL);
         hoPhase(HO_IDLE);
         return;
     }
@@ -584,7 +743,6 @@ static void hoOfferIn(const uint8_t* p, size_t n) {
     H.autoGo = (p[HO_AT_FLAGS] & 1) != 0;
     H.leave = (p[HO_AT_FLAGS] & 2) != 0;
     H.hostNonce = hoGet64(p + HO_AT_NONCE);
-    hoTextGet(H.hostTicket, sizeof(H.hostTicket), p + HO_AT_TICKET, HO_TICKET);
     for (s = 0; s < SS_PLAYERS - 1; s++) {
         H.peers[s] = hoGet64(p + HO_AT_PEERS + 8 * s);
     }
@@ -659,6 +817,7 @@ static void handoffRel(int from, const uint8_t* p, size_t n) {
                 break;
             }
             ssLog("handoff: player %d says no (%d)", from, n >= 2 ? p[1] : 0);
+            ssNetHostPass(0);
             if (H.phase == HO_GOING) {
                 hoCancelAll(HO_WHY_BUSY);
                 ssNetHandoffHold(0);
@@ -765,18 +924,119 @@ static void hoCrashTest(const char* when) {
     }
 }
 
+static void takeTest(void);
+static unsigned long long succQuietMs(void);
+static void worldTheirs(void);
 static void succFrame(void);
 static void titleJoinFrame(void);
+static int keepCopy(const char* owner, const char* why, int played);
+static void handoffKeepFrame(void);
+static void succFile(void);
+
+/* a host out of its room long enough for a guest to host it on: back into it as a player like any other, never with
+   its ticket (that put the new host out, and everyone back into this game's world from before it went). mine and
+   seats (H.seats' way): its session as it was, hosted again should no one be hosting after all */
+static int succReturn(const SsNetResume* mine, int taking) {
+    H.mine = *mine;
+    snprintf(H.code, sizeof(H.code), "%s", mine->where);
+    snprintf(H.list, sizeof(H.list), "%s", ssNetListName());
+    if (!taking) {
+        H.placeNonce = 0; /* (a new player: whatever place is free) */
+        H.placeTicket[0] = '\0';
+        H.placePeer = 0;
+        H.placeHow = 0;
+        if (mine->hostN != 0) {
+            /* (the relay lets an earlier host in by its old ticket, whatever its day) */
+            snprintf(H.placeTicket, sizeof(H.placeTicket), "%s", mine->ticket);
+            H.placeHow = SS_HOST_WAS;
+        }
+    } /* (else back to its own place, which it had left to take the room: hoTake) */
+    H.mineHow = taking ? SS_HOST_TAKE : SS_HOST_OWN;
+    H.to = 0;
+    H.toName[0] = '\0';
+    H.leave = H.autoGo = H.reverted = H.took = 0;
+    H.back = 1;
+    hoRejoinStart();
+    hoPhase(HO_GUESTING);
+    return !H.rejoinOff;
+}
+
+static void succPassed(void) {
+    SsNetResume mine;
+    const int taking = ssNetTaking();
+    int s, p;
+    hoHold(0);
+    if (!ssNetResumeInfo(&mine)) {
+        return;
+    }
+    if (H.world) {
+        handoffKeep("a guest hosts the room on");
+    } else {
+        snprintf(H.code, sizeof(H.code), "%s", mine.where);
+        (void)keepCopy(portStateSyncPlayerName(1), "a guest hosts the room on: this game's own as it was", 0);
+    }
+    for (s = 1; s <= 4; s++) {
+        H.seats[s] = holder(s) | (seatSub(s) ? 0x80 : 0);
+    }
+    for (p = 2; p <= SS_PLAYERS; p++) {
+        if (K.lastSeat[p] >= 1 && K.lastSeat[p] <= 4 && H.seats[K.lastSeat[p]] == 0) {
+            H.seats[K.lastSeat[p]] = p; /* (a game just opened again: its players weren't back yet) */
+        }
+    }
+    ssLog("succession: a guest hosts the room now: this game joins it as a player");
+    (void)succReturn(&mine, taking);
+}
+
+/* The relay's day is over and it closed the room (ssNetDayOver): no host comes back today, so a guest doesn't wait two
+   minutes for one. Its game has the shared adventure as of a moment ago, the host's last save can be three minutes
+   old: its co-op copy is made from the game first, then the room's end says when online play is back */
+static void dayOverFrame(void) {
+    static int sDone;
+    if (!ssNetDayOver() || ssNetIsHost()) {
+        sDone = 0;
+        return;
+    }
+    if (sDone || !C.was || G.watch || K.bye || K.kicked) {
+        return;
+    }
+    sDone = 1;
+    if (W.have && G.baseline && G.seq == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && !ssBattleBusy()) {
+        worldPin();
+        succFile();
+        snprintf(H.code, sizeof(H.code), "%s", ssNetCode());
+        (void)keepCopy(portStateSyncPlayerName(1), "the relay's day is over", 0);
+    }
+    ssLog("net: the relay's day is over: the room ends for this guest now");
+    K.lostAt = 1; /* (waited for long enough: coopPeopleFrame ends it, with the relay's words) */
+}
+
+/* Whose adventure is in memory: the room's this game hosts on (H.world, kept under H.owner and H.code) until another
+   host's whole world is taken here. Then it's that host's, and never kept under the last room's name */
+static void worldTheirs(void) {
+    if (H.world && G.on && !ssNetIsHost() && C.took) {
+        H.world = 0;
+        ssLog("handoff: another host's adventure is in memory now: the last room's co-op copy stays as it is");
+    }
+}
 
 /* each frame, on or off line (the room's save loading, a switch's next step) */
 static void handoffFrame(void) {
     const unsigned long long now = ssNetMs();
     const unsigned long long since = now > H.at ? now - H.at : 0;
     int p;
+    worldTheirs();
+    handoffKeepFrame();
+    fileTest();
+    fileClockFrame();
+    dayOverFrame();
     succFrame();
     titleJoinFrame();
+    takeTest();
+    if (hoRejoinFrame()) {
+        return; /* (off line between tries: the guest's place tried again) */
+    }
     if (!G.on) {
-        H.reverted = 0;
+        H.reverted = H.back = 0;
         if (H.phase != HO_IDLE) {
             hoHold(0);
             hoPhase(HO_IDLE); /* (left meanwhile: nothing to finish) */
@@ -784,6 +1044,10 @@ static void handoffFrame(void) {
         return;
     }
     hoTests();
+    if (ssNetRoomPassed()) {
+        succPassed();
+        return;
+    }
     if (H.took && (!ssNetIsHost() || H.phase == HO_PENDING || H.phase == HO_OFFERED || H.phase == HO_GOING)) {
         H.took = 0; /* (a guest again, or passing the room on itself: what comes next is that's own) */
     } else if (H.took && ssNetReplaced() != H.tookReplaced) {
@@ -876,11 +1140,27 @@ static void handoffFrame(void) {
             if (ssNetLinked(1) && ssNetMe() >= 2) {
                 hoWord(1, HO_DONE, 0);
                 ssLog("handoff: in the new host's room as player %d: done", ssNetMe());
+                if (H.back) {
+                    char host[SS_NAME * 2];
+                    H.back = 0;
+                    hoName(1, host, sizeof(host));
+                    hoNotice("%s hosts the room now.", host, NULL);
+                }
                 hoPhase(HO_IDLE);
-            } else if (since > hoRevertMs()) {
+            } else if (H.back && G.on && strstr(portStateSyncNote(), "hosting") != NULL) {
+                hoRevert(); /* (the relay: no one hosts it; the room is this game's as it was) */
+            } else if (H.back) {
+                /* (no timer: a full room, or this game's own internet, says nothing of who hosts. Only a host's place
+                   held and silent as long as any guest waits for a silent host) */
+                if (H.mine.hostN == 0 && ssNetHostSilentMs() > succQuietMs()) {
+                    ssLog("succession: the host's place is held but nothing came from it: a dead connection");
+                    hoRevert();
+                }
+            } else if (since > hoRevertMs() && (H.reverted || ssNetHostSilentMs() != 0 ||
+                                                strstr(portStateSyncNote(), "hosting") != NULL)) {
                 if (!H.reverted) {
                     hoRevert();
-                } else {
+                } else if (!H.rejoin) { /* (tries go on while hoRejoinFrame has them: not given up) */
                     hoNotice("The room didn't move: couldn't rejoin.", NULL, NULL);
                     hoPhase(HO_IDLE);
                 }
@@ -957,14 +1237,46 @@ static const char* handoffWaitName(void) {
     return H.phase == HO_MOVING && H.toUtf8[0] != '\0' ? H.toUtf8 : NULL;
 }
 
+/* the room's code as the co-op copies are named by it (ssNetCode's way, 7K3Q-RXYM): H.code has no dash, and the copy
+   made after hosting on was a second one of the same adventure */
+static const char* copyCode(void) {
+    static char sCode[sizeof(H.code) + 1];
+    if (strlen(H.code) == 8 && strchr(H.code, '-') == NULL) {
+        snprintf(sCode, sizeof(sCode), "%.4s-%s", H.code, H.code + 4);
+    } else {
+        snprintf(sCode, sizeof(sCode), "%s", H.code);
+    }
+    return sCode;
+}
+
+static struct {
+    unsigned frame, at; /* the frames this game has hosted (or held) the room's adventure; the last copy's */
+    char map[16];
+    int played;                    /* that adventure isn't what it was when this game took it */
+    unsigned long long hash;       /* ...by its progress as its room was up (0: not yet) */
+} sKeep;
+
+/* has the adventure hosted on here changed since this game took the room? (coop_save_pc.c: such a copy has play in it
+   that no other file has) */
+static int keepPlayed(void) {
+    static Progress sP;
+    if (!sKeep.played && sKeep.hash != 0) {
+        readProgress(&sP);
+        sKeep.played = worldHash(&sP) != sKeep.hash;
+    }
+    return sKeep.played;
+}
+
 /* the new host's save (cardWrite, statesync_coop_pc.inc's portStateSyncSaveHeld): the adventure came with the
-   room, so it's kept as this player's co-op copy of it, never over their own file. 1: done so */
-static int handoffSaveHere(void) {
+   room, so it's kept as this player's co-op copy of it, never over their own file (asked: they saved it themselves).
+   1: done so */
+static int handoffSaveHere(int asked) {
     static uint8_t sImage[PORT_CARD_SLOT_SIZE];
     if (!H.world || !sHostWorld) {
         return 0;
     }
-    if (portCardLiveImage(sImage) && portCoopCopyWrite(H.owner, H.code, sImage, sizeof(sImage))) {
+    if (portCardLiveImage(sImage) && portCoopCopyWriteAs(H.owner, copyCode(), sImage, sizeof(sImage), ssNetSessionOwn(),
+                                                         1, asked || keepPlayed())) {
         portCoopNotice("Saved to your copy of the room's adventure (Save files, Co-op copies).");
         ssLog("handoff: a save: kept as this player's co-op copy of the room's adventure");
     } else {
@@ -977,13 +1289,66 @@ static void handoffWorldGone(void) {
     H.world = 0;
 }
 
+/* The adventure as it stands in this game, kept as a co-op copy without a word on screen: the room's, hosted on here
+   (as a save of it is, handoffSaveHere), or this host's own as it joins the room a guest hosts on now (under its own
+   name). 1 kept (the writer thread has it) */
+static int keepCopy(const char* owner, const char* why, int played) {
+    static uint8_t sImage[PORT_CARD_SLOT_SIZE];
+    const int seq = gp != NULL ? seqGetSeq() : -1;
+    if ((seq != SEQ_GAME && seq != SEQ_BATTLE) || seqCheckSeq() || (G.on && (!G.baseline || modeHold()))) {
+        return 0; /* (no adventure in memory whole: a room loading, the title, a mode's lent pouch) */
+    }
+    if (!portCardLiveImage(sImage) ||
+        !portCoopCopyWriteAs(owner, copyCode(), sImage, sizeof(sImage),
+                             ssNetIsHost() ? ssNetSessionOwn() : ssNetSessionOf(1), 1, played)) {
+        return 0;
+    }
+    ssLog("handoff: this player's co-op copy of %s's adventure kept (%s; %s)", owner[0] != '\0' ? owner : "the host", why,
+          gp->currentMapName);
+    return 1;
+}
+
+static int handoffKeep(const char* why) {
+    worldTheirs();
+    if (!H.world || !sHostWorld || (G.on && !ssNetIsHost()) || !keepCopy(H.owner, why, keepPlayed())) {
+        return 0;
+    }
+    sKeep.at = sKeep.frame;
+    snprintf(sKeep.map, sizeof(sKeep.map), "%s", gp->currentMapName);
+    return 1;
+}
+
+/* each frame, on line or off: the room's adventure hosted on here has no autosave or quick resume of its own (it's no
+   file of this player's), and a crash took everything since the last Save Block. Its copy at the guests' pace
+   (coopSaveFrame): a new room, at most every 30 seconds, else every 3 minutes, in the field */
+static void handoffKeepFrame(void) {
+    if (!H.world || !sHostWorld || (G.on && !ssNetIsHost())) {
+        memset(&sKeep, 0, sizeof(sKeep));
+        return;
+    }
+    sKeep.frame++;
+    if (sKeep.hash == 0 && gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && (!G.on || G.baseline)) {
+        static Progress sP;
+        readProgress(&sP);
+        sKeep.hash = worldHash(&sP);
+    }
+    if (gp == NULL || gp->inBattle || seqGetSeq() != SEQ_GAME ||
+        !(sKeep.frame - sKeep.at >= SAVE_EVERY_FRAMES ||
+          (sKeep.frame - sKeep.at >= SAVE_ROOM_FRAMES && strcmp(sKeep.map, gp->currentMapName) != 0))) {
+        return;
+    }
+    if (!handoffKeep(strcmp(sKeep.map, gp->currentMapName) != 0 ? "a new room" : "every few minutes")) {
+        sKeep.at += 60; /* (a second on) */
+    }
+}
+
 /* a phone's app going to the background (portStateSyncBackground) as a room's host: the room to the guest with the
    best link, the offer its own go (no answer can come back while the app is held). 1: handed on */
 static int handoffAway(void) {
     int p, best = 0, bestRtt = 0;
     const char* v = getenv("TTYD_SYNC_HANDOFF_AWAY");
     const int phone = coopPlatformSelf() == PORT_SYNC_OS_IOS || coopPlatformSelf() == PORT_SYNC_OS_ANDROID;
-    if (!(phone || (v != NULL && *v == '1')) || !G.on || !ssNetIsHost() || H.phase != HO_IDLE || !hoHostCalm()) {
+    if (!(phone || (v != NULL && *v == '1')) || !G.on || !ssNetIsHost() || !hoRests() || !hoHostCalm()) {
         return 0;
     }
     for (p = 2; p <= SS_PLAYERS; p++) {
@@ -1041,6 +1406,49 @@ static int handoffBack(void) {
 #define SUCC_EVERY 600u        /* the host: its record again at least every this many frames */
 #define SUCC_LEN (HO_HEAD + SS_PLAYERS - 1) /* the record: an offer's head, then the order (player numbers, 0 ends) */
 
+/* the host's last save as it came (titleJoinImage), and its room */
+static uint8_t sTitleImage[PORT_CARD_SLOT_SIZE];
+static char sTitleImageRoom[16];
+static int sTitleImageOk;
+/* the game's own clocks (play time, and the ones its timers read) since that save came, on this game's clocks: a guest
+   that hosts the room on adds them to the save's (succFile) */
+#define FILE_CLOCKS 7
+static OSTime sFileRan[FILE_CLOCKS];
+static OSTime sFileLast[FILE_CLOCKS];
+
+static OSTime* fileClock(GlobalWork* g, int i) {
+    switch (i) {
+        case 0:
+            return &g->renderTime;
+        case 1:
+            return &g->renderFieldTime;
+        case 2:
+            return &g->systemLv0Time;
+        case 3:
+            return &g->systemLv1Time;
+        case 4:
+            return &g->systemLv2Time;
+        case 5:
+            return &g->retraceLocalTime; /* (the file's play time as shown, and what the contact lens, the Troubles' mail
+                                            and the shops' double points wait by) */
+        default:
+            return &g->systemLv3Time;
+    }
+}
+
+/* each frame: what each clock ran (a jump is another file loaded, not time played) */
+static void fileClockFrame(void) {
+    int i;
+    for (i = 0; gp != NULL && i < FILE_CLOCKS; i++) {
+        const OSTime now = *fileClock(gp, i);
+        const OSTime ran = now - sFileLast[i];
+        if (ran > 0 && ran < (OSTime)OS_TIMER_CLOCK * 10) {
+            sFileRan[i] += ran;
+        }
+        sFileLast[i] = now;
+    }
+}
+
 static struct {
     /* the host: what each player was last told, and when */
     uint8_t sent[SS_PLAYERS + 1][SUCC_LEN];
@@ -1053,7 +1461,14 @@ static struct {
     int go;                    /* the host left on purpose: the player it named (0 none) */
     unsigned long long lostAt; /* the host's link gone since (0 linked) */
     int waitSaid;
+    unsigned long long settleAt; /* a guest whose turn it is: since when it settles (succSettled; 0 not) */
+    int named; /* the host: a guest who may host on was in the room, as of its own last moment in it */
 } SC;
+
+/* a host that says nothing this long is gone, for its guests and for an old host back in the room alike */
+static unsigned long long succQuietMs(void) {
+    return hoEnvMs("TTYD_SYNC_SUCCESSION_WAIT", SUCC_QUIET_MS);
+}
 
 static int succOff(void) {
     /* tests: $TTYD_SYNC_SUCCESSION_OFF=1 plays a game from before succession */
@@ -1070,7 +1485,7 @@ static int succHostOff(void) {
 /* the host: that player could take the room (a co-op player, linked, not watching, not stepped away) */
 static int succCan(int p) {
     return p >= 2 && p <= SS_PLAYERS && ssNetLinked(p) && present(p) && !G.pl[p].info.watch && coopPlayer(p) &&
-           !ssPlayerAway(p);
+           !ssPlayerAway(p) && mayTake(p);
 }
 
 /* the host: its record (go: HO_SUCC_GO naming that player), its length, 0 none (not a relay room playing
@@ -1098,6 +1513,47 @@ static int succRecord(uint8_t* m, int go) {
     return n > 0 ? SUCC_LEN : 0;
 }
 
+/* what a save has of the file and the shared world hasn't (succFile), as one number: the shops, the parlor, the shop
+   points, the mail, the lottery ... Without the clocks */
+static unsigned long long fileHash(void) {
+    const PouchData* pd = pouchGetPtr();
+    unsigned long long h = 0xCBF29CE484222325ull;
+    h = fnv(bdsw, sizeof(BadgeShopWork), h);
+    h = fnv(&yuwp->keptTokens, sizeof(yuwp->keptTokens), h);
+    h = fnv(&yuwp->tokens, sizeof(yuwp->tokens), h);
+    h = fnv(yuwp->recordOn, sizeof(yuwp->recordOn), h);
+    h = fnv(yuwp->recordScore, sizeof(yuwp->recordScore), h);
+    h = fnv(&_jdt.readFlags, sizeof(_jdt.readFlags), h);
+    h = fnv(&gp->lotteryInfo, sizeof(gp->lotteryInfo), h);
+    h = fnv(pd->emailIds, sizeof(pd->emailIds), h);
+    h = fnv(pd->emailReceivedFlags, sizeof(pd->emailReceivedFlags), h);
+    h = fnv(pd->emailReadFlags, sizeof(pd->emailReadFlags), h);
+    h = fnv(&pd->shopPoints, sizeof(pd->shopPoints), h);
+    h = fnv(&pd->shopPointRewardFlags, sizeof(pd->shopPointRewardFlags), h);
+    h = fnv(&pd->merleeCurseUsesRemaining, 3, h); /* (the uses, the turns, the kind) */
+    return h;
+}
+
+/* the host with a successor named: bought, mailed or drawn something: its save to the guests soon (else at the next
+   room or 3 minutes on), or the one hosting on would have the badge in the shop again */
+static void succFileFrame(void) {
+    static unsigned long long sHash;
+    static unsigned sChangedAt;
+    unsigned long long h;
+    if (!SC.named || G.frame % 30 != 0 || G.seq != SEQ_GAME || seqCheckSeq() || !G.baseline || gp == NULL ||
+        bdsw == NULL || yuwp == NULL) {
+        return;
+    }
+    h = fileHash();
+    if (h != sHash) {
+        sChangedAt = sHash != 0 ? G.frame | 1 : 0;
+        sHash = h;
+    } else if (sChangedAt != 0 && G.frame - sChangedAt >= 120 && G.frame - sSaveOut.lastAt >= 600) {
+        sChangedAt = 0;
+        sSaveOut.lastAt = 0; /* (coopSaveFrame: at once) */
+    }
+}
+
 /* the host each frame: each guest told of a change, and again now and then (a guest back from a blip has it) */
 static void succHostFrame(void) {
     static uint8_t m[SUCC_LEN];
@@ -1107,7 +1563,30 @@ static void succHostFrame(void) {
             SC.sentOk[p] = 0;
         }
     }
-    if (G.frame % 30 != 0 || H.phase != HO_IDLE || (n = succRecord(m, 0)) == 0) {
+    if (!ssNetSelfDown()) { /* (its own link down says nothing of theirs: they are still there, and take the room) */
+        SC.named = 0;
+        for (p = 2; p <= SS_PLAYERS; p++) {
+            SC.named |= SC.sentOk[p];
+        }
+        {
+            /* (under the soonest a guest takes the room its own ticket is safe; past the longest, a taken place is a
+               guest's) */
+            const unsigned long long test = hoEnvMs("TTYD_SYNC_SUCCESSION_WAIT", 0);
+            ssNetSuccessor(SC.named, (int)((test != 0 ? test : SUCC_MS - 1000ull) / 1000ull),
+                           (int)(succQuietMs() / 1000ull));
+        }
+    }
+    succFileFrame();
+    if (G.frame % 30 != 0 || !hoRests()) {
+        return;
+    }
+    n = succRecord(m, 0);
+    if (n != 0) {
+        ssNetHostSucc(m + HO_HEAD, SS_PLAYERS - 1);
+    } else if (succHostOff() || !coopTogether() || modeHold()) {
+        ssNetHostSucc(NULL, 0); /* (not a moment without players: their names are for just such a one) */
+    }
+    if (n == 0) {
         return;
     }
     for (p = 2; p <= SS_PLAYERS; p++) {
@@ -1145,13 +1624,15 @@ static int succLeave(void) {
     static uint8_t m[SUCC_LEN];
     char name[SS_NAME * 2];
     int p, to;
-    if (succRecord(m, 0) == 0 || H.phase != HO_IDLE) {
+    if (succRecord(m, 0) == 0 || !hoRests()) {
         return 0;
     }
     to = SC.leaveTo >= 2 && succCan(SC.leaveTo) ? SC.leaveTo : m[HO_HEAD];
     SC.leaveTo = 0;
     m[0] = HO_SUCC_GO;
     m[HO_AT_TO] = (uint8_t)to;
+    ssNetHostPass(to);
+    sLeftPassed = 1;
     for (p = 2; p <= SS_PLAYERS; p++) {
         if (ssNetLinked(p)) {
             ssNetSendRelTo(p, SS_R_HANDOFF_WORD, m, SUCC_LEN);
@@ -1209,19 +1690,132 @@ static void succRel(int from, const uint8_t* p, size_t n) {
 
 /* a guest: calm enough to take the room (its own game as the save: the field, no battle, no room loading) */
 static int succCalm(void) {
-    return gp != NULL && G.seq == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && !portOnlineEndUp() && G.baseline;
+    if (getenv("TTYD_SYNC_TEST_BUSY") != NULL) {
+        return 0; /* (tests: a player in a battle or a menu for as long as it takes) */
+    }
+    return gp != NULL && G.seq == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && !portOnlineEndUp() && G.baseline &&
+           portCardSnapshotHeld() == NULL; /* (Mario in the air: no save of it yet, and the room was given up) */
+}
+
+/* A guest about to take the room: the host's world whole in its hands first. Held in the host's scene (or on its way
+   into one, or a battle's invitation), everything the host sent since waited for that scene's end, and leaving the
+   room threw it away: what the scene had given everyone was gone. So the scene is let go, and what waited is taken.
+   1: nothing left to wait for (at most 10 s of a flight from a battle) */
+#define SUCC_SETTLE_MS 10000ull
+static int succSettled(void) {
+    const unsigned long long now = ssNetMs();
+    if (SC.settleAt == 0) {
+        SC.settleAt = now | 1;
+        if (ssBattleHeld()) {
+            ssLog("succession: held in the old host's scene as it goes: let go, what it sent meanwhile taken first");
+            ssBattleStop();
+        }
+    }
+    if (msSince(SC.settleAt, now) >= SUCC_SETTLE_MS) {
+        return 1;
+    }
+    if (ssBattleBusy()) {
+        return 0;
+    }
+    flushDeferred();
+    return !ssNewsWaiting();
+}
+
+/* The old host's save as it last sent it (coopSaveRel, for this player's copy): everything a save has and the shared
+   world hasn't, the clocks with what was played since. This game's own are its player's file's: its play time (the
+   timers in the shared words count on the host's: a 3 minute wait took hours, or none), its shops' stock (a badge the
+   host had bought for sale again), its shop points, mail and lottery */
+static void succFile(void) {
+    static CardSaveSlot sSlot;
+    PouchData* pd = pouchGetPtr();
+    const PouchData* hp = &sSlot.data.pouch;
+    GlobalWork* hg = &sSlot.data.global;
+    int i;
+    if (!sTitleImageOk || strcmp(sTitleImageRoom, ssNetCode()) != 0 || bdsw == NULL || yuwp == NULL ||
+        !portCardSlotFromImage(sTitleImage, &sSlot) ||
+        (sSlot.data.flags & (CARD_SAVE_FLAG_EMPTY | CARD_SAVE_FLAG_CORRUPT))) {
+        ssLog("succession: no save of the old host's here: the play time, the shops and the mail as this game has them");
+        return;
+    }
+    memcpy(bdsw, &sSlot.data.badgeShop, sizeof(BadgeShopWork));
+    memcpy(yuwp, &sSlot.data.parlor, sizeof(PiantaParlorWork));
+    memcpy(&_jdt.readFlags, &sSlot.data.informant, sizeof(_jdt.readFlags));
+    for (i = 0; i < FILE_CLOCKS; i++) {
+        const OSTime saved = *fileClock(hg, i);
+        *fileClock(gp, i) = (saved > 0 ? saved : 0) + sFileRan[i];
+    }
+    gp->lotteryInfo = hg->lotteryInfo;
+    memcpy(gp->playerName, hg->playerName, sizeof(gp->playerName));
+    gp->playerName[sizeof(gp->playerName) - 1] = 0;
+    gp->saveCount = hg->saveCount;
+    memcpy(pd->emailIds, hp->emailIds, sizeof(pd->emailIds));
+    memcpy(pd->emailReceivedFlags, hp->emailReceivedFlags, sizeof(pd->emailReceivedFlags));
+    memcpy(pd->emailReadFlags, hp->emailReadFlags, sizeof(pd->emailReadFlags));
+    pd->shopPoints = hp->shopPoints;
+    pd->shopPointRewardFlags = hp->shopPointRewardFlags;
+    pd->merleeCurseUsesRemaining = hp->merleeCurseUsesRemaining;
+    pd->turnsUntilMerleeActivation = hp->turnsUntilMerleeActivation;
+    pd->merleeNextCurseType = hp->merleeNextCurseType;
+    pd->superBowserCoins = hp->superBowserCoins;
+    pd->superBowserScore = hp->superBowserScore;
+    pd->powerBounceRecord = hp->powerBounceRecord;
+    memcpy(pd->yoshiName, hp->yoshiName, sizeof(pd->yoshiName));
+    pd->yoshiName[sizeof(pd->yoshiName) - 1] = '\0';
+    ssLog("succession: the badge shops and the Pianta Parlor from the old host's last save, and its play time, shop "
+          "points, mail and lottery");
+}
+
+/* the file's own part as this game has it now, for the log: hours played, shop points, badges in stock */
+static void fileSay(const char* what) {
+    int i, stock = 0;
+    for (i = 0; bdsw != NULL && i < (int)sizeof(bdsw->special_table); i++) {
+        stock += bdsw->special_table[i];
+    }
+    ssLog("succession: %s: %d hours played, %d shop points, badge stock %d", what,
+          (int)(gp->retraceLocalTime / ((OSTime)OS_TIMER_CLOCK * 3600)), pouchGetPtr()->shopPoints, stock);
+}
+
+/* tests: $TTYD_SYNC_TEST_FILE=<hours>:<shop points>:<badge stock>, this game's file as one played that long with that
+   many points and that much in stock, once the game is in the field */
+static void fileTest(void) {
+    static int sDone = -1;
+    int hours = 0, points = 0, stock = 0, i;
+    const char* v;
+    if (sDone == 1 || (sDone < 0 && (v = getenv("TTYD_SYNC_TEST_FILE")) == NULL && (sDone = 1) == 1) || gp == NULL ||
+        bdsw == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq()) {
+        return;
+    }
+    sDone = 1;
+    (void)sscanf(getenv("TTYD_SYNC_TEST_FILE"), "%d:%d:%d", &hours, &points, &stock);
+    for (i = 0; i < FILE_CLOCKS; i++) {
+        *fileClock(gp, i) = (OSTime)OS_TIMER_CLOCK * 3600 * hours + OS_TIMER_CLOCK * 60;
+    }
+    pouchGetPtr()->shopPoints = (s16)points;
+    memset(bdsw->special_table, 0, sizeof(bdsw->special_table));
+    bdsw->special_table[0] = (u8)stock;
+    fileSay("this game's own file (a test's)");
 }
 
 /* a guest: this game takes the room from the host's record */
 static void succTake(const char* why) {
     int s;
+    if (ssNetHostN() == 0) {
+        ssLog("succession: no way to take the room here: this relay doesn't number the hosts");
+        SC.have = 0;
+        return;
+    }
+    if (W.have) {
+        worldPin(); /* (its link gone, nothing held this game's memory to the host's world: whatever its own copy of
+                       the room's scripts wrote since would have become everyone's story) */
+    }
+    succFile();
+    fileSay("the room's file");
     if (!portCardSnapshot(H.image)) {
         ssLog("succession: no save of this game to host from (not in a file's game): not taken");
         SC.have = 0;
         return;
     }
     H.hostNonce = hoGet64(SC.rec + HO_AT_NONCE);
-    hoTextGet(H.hostTicket, sizeof(H.hostTicket), SC.rec + HO_AT_TICKET, HO_TICKET);
     for (s = 0; s < SS_PLAYERS - 1; s++) {
         H.peers[s] = hoGet64(SC.rec + HO_AT_PEERS + 8 * s);
     }
@@ -1260,6 +1854,7 @@ static void succGuestFrame(void) {
         }
         SC.lostAt = 0;
         SC.waitSaid = 0;
+        SC.settleAt = 0;
         return;
     }
     if (!C.was || !ssNetRoom() || K.bye || K.kicked || (H.phase != HO_IDLE && H.phase != HO_MOVING)) {
@@ -1291,9 +1886,67 @@ static void succGuestFrame(void) {
         }
         return;
     }
+    if (!succSettled()) {
+        return;
+    }
+    SC.settleAt = 0;
     succTake(SC.go == me              ? "the host left and named this game"
              : ssNetHostGoneWord()    ? "the host's place is empty"
                                       : "the host is silent");
+}
+
+/* tests: $TTYD_SYNC_TEST_TAKE=<frame>|removed: a modified guest that asks the relay for the host's place out of turn, with
+   the host's ticket if the host sent it (0.7.0's did), else its own. At that frame, the host still
+   there; or once the host has removed it */
+static void takeTest(void) {
+    static SsNetResume own;
+    static char ticket[HO_TICKET];
+    static uint64_t nonce;
+    static int sDone;
+    const char* v = getenv("TTYD_SYNC_TEST_TAKE");
+    const int removed = v != NULL && strcmp(v, "removed") == 0;
+    if (v == NULL || sDone || strcmp(v, "old") == 0) {
+        return;
+    }
+    if (G.on && !ssNetIsHost() && ssNetLinked(1) && ssNetMe() >= 2 && SC.have) {
+        ssNetResumeInfo(&own);
+        nonce = hoGet64(SC.rec + HO_AT_NONCE);
+        hoTextGet(ticket, sizeof(ticket), SC.rec + HO_AT_TICKET, HO_TICKET);
+    }
+    if (own.where[0] == '\0' || (removed ? G.on && !K.kicked && !ssNetFailed() : G.frame < (unsigned)atoi(v))) {
+        return;
+    }
+    sDone = 1;
+    ssLog("test: a modified game asks for the host's place (%s, with %s ticket)", removed ? "removed" : "the host there",
+          ticket[0] != '\0' ? "the host's" : "its own");
+    if (G.on) {
+        hoQuietLeave();
+    }
+    ssNetResumeSet(nonce, ticket[0] != '\0' ? ticket : own.ticket, 0, NULL);
+    if (own.hostN != 0) {
+        ssNetResumeHost(own.hostN, SS_HOST_TAKE);
+    }
+    snprintf(sHostCode, sizeof(sHostCode), "%s", own.where);
+    (void)portStateSyncHost(0, 0);
+    sHostCode[0] = '\0';
+}
+
+static int successionNamed(void) {
+    return SC.named;
+}
+
+/* portStateSyncResume: a host whose game closed, back too late to take its room as its host */
+static int resumeAsPlayer(const SsResumeFile* r) {
+    int p, ok;
+    memset(H.seats, 0, sizeof(H.seats));
+    H.seats[r->hostSeat >= 2 && r->hostSeat <= 4 ? r->hostSeat : 1] = 1;
+    for (p = 2; p <= SS_PLAYERS; p++) {
+        if (r->lastSeat[p] >= 1 && r->lastSeat[p] <= 4) {
+            H.seats[r->lastSeat[p]] = p;
+        }
+    }
+    ok = succReturn(&r->net, 0);
+    return ok;
 }
 
 static void succFrame(void) {
@@ -1314,21 +1967,13 @@ static void succFrame(void) {
  * with but its attract demo: a guest joined there waited on the title until the demo began (c60-005/051/056).
  * Here it does what Aurora's does, with the host's save that came for its co-op copy: loaded through the hand-off's
  * slot (in memory only, the player's own card kept), into a game the host's room then brings along. */
-#ifndef TTYD_BACKEND_AURORA
-static uint8_t sTitleImage[PORT_CARD_SLOT_SIZE];
-static int sTitleImageOk;
-#endif
-
 static void titleJoinImage(const uint8_t* p, size_t n) {
-#ifndef TTYD_BACKEND_AURORA
     if (p != NULL && n == PORT_CARD_SLOT_SIZE) {
         memcpy(sTitleImage, p, n);
+        snprintf(sTitleImageRoom, sizeof(sTitleImageRoom), "%s", ssNetCode());
         sTitleImageOk = 1;
+        memset(sFileRan, 0, sizeof(sFileRan));
     }
-#else
-    (void)p;
-    (void)n;
-#endif
 }
 
 static void titleJoinFrame(void) {
@@ -1351,6 +1996,7 @@ static void titleJoinFrame(void) {
     if (portCardLoadSlotImage(HO_SLOT, sTitleImage)) {
         portContinueGame(HO_SLOT);
         sHostWorld = 1; /* (the room's adventure: never saved over this player's own file) */
+        K.ownSlot = -1; /* (the slot it came by isn't this player's file) */
         ssLog("co-op: joined on the title: into a game from the host's save (the host's room brings it along)");
     } else {
         ssLog("co-op: joined on the title: the host's save didn't load here");

@@ -33,11 +33,13 @@ enum {
     M_LOOK, /* a player's Wardrobe colours (port/cosmetics.h, docs/ONLINE_COLOURS.md): u8 origin player, u8
                version (LOOK_VERSION), u8 count, count x (u8 slot, u8 r, u8 g, u8 b); a slot not listed is the
                game's own colour; bytes after the entries are a later build's and skipped */
+    M_FRIEND, /* 0.7.1: friends (port/friends.h FriendMsg), only between games that both can (SS_ABIL_FRIEND), the
+                 host and one player: taken before it comes here (statesync_wire_pc.inc), never passed on */
 };
 _Static_assert(M_HANDOFF == SS_R_MODES + 6 && M_LUA == SS_R_MODES + 7 && M_MAIL == SS_R_MODES + 8 &&
-                   M_LOOK == SS_R_MODES + 9,
+                   M_LOOK == SS_R_MODES + 9 && M_FRIEND == SS_R_FRIEND,
                "the modes' message numbers never move (an older game reads them by number)");
-_Static_assert(M_LOOK < SS_R_MODES_END, "the modes' messages stay in their range");
+_Static_assert(M_FRIEND < SS_R_MODES_END, "the modes' messages stay in their range");
 static void handoffRel(int from, const uint8_t* p, size_t n); /* statesync_handoff_pc.inc */
 
 #define LUA_WORD_MAX 4096
@@ -172,6 +174,10 @@ int portStateSyncPlayerInRoom(int player) {
     /* (still linked, heard from lately or not: a game held still by a party game may say little for a while) */
     return player == ssNetMe() ||
            (G.pl[player].info.valid && (ssNetIsHost() || player == 1 ? ssNetLinked(player) : ssNetLinked(1)));
+}
+
+int portStateSyncPlayerCardArenas(int player) {
+    return portStateSyncPlayerInRoom(player) && (player == ssNetMe() || (G.pl[player].caps & PLAYER_CAP_ARENAS) != 0);
 }
 
 int portStateSyncPlayerHere(int player) {
@@ -328,8 +334,8 @@ void portStateSyncMailSay(const char* address) {
     uint8_t m[1 + PORT_ONLINE_CODE_LENGTH];
     const int me = ssNetMe();
     if (!portStateSyncLinked() || me < 1 || address == NULL || strlen(address) != PORT_ONLINE_CODE_LENGTH ||
-        G.watch) {
-        return;
+        G.watch || portDirectStrangers() != 0) {
+        return; /* (never to strangers: it's this device's, the same in every room, and anyone who has it can write) */
     }
     m[0] = (uint8_t)me;
     memcpy(m + 1, address, PORT_ONLINE_CODE_LENGTH);
@@ -342,6 +348,9 @@ static void mailHeard(int from, const uint8_t* p, size_t n) {
     if (n != 1 + PORT_ONLINE_CODE_LENGTH || p[0] < 1 || p[0] > SS_PLAYERS || (from != 1 && p[0] != from) ||
         !mailAddressOk(p + 1)) {
         return; /* (a guest speaks only for itself; the host passes on the others') */
+    }
+    if (portDirectStrangers() > 0) {
+        return; /* (0.7.0 still says it in a listed room: not passed on, not kept) */
     }
     if (ssNetIsHost() && from >= 2) {
         for (q = 2; q <= SS_PLAYERS; q++) {

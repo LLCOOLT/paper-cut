@@ -48,6 +48,8 @@
 #include "port/brothers.h"
 #include "port/text_scale.h"
 #include "port/gameplus.h"
+#include "port/calls.h"
+#include "port/friends.h"
 #include "port/companion.h"
 #include "port/menu_tap.h"
 #include "port/platform.h"
@@ -106,7 +108,9 @@ extern BinaryFontHeader* pfh;             /* fontmgr.c: the font, NULL until the
 #define PM64_PICK_MARK 0xF0 /* 11110: a Paper Mario 64 partner picked there (1-8, port/pm64.h), less one */
 #define PIXL_PICK_MARK 0xD0 /* 1101: a Pixl picked there (1-13, port/spm.h), less one, in the low four bits */
 #define LUIGI_PICK_MARK 0xF8 /* 11111: one of Luigi's partners picked there (1-6, port/superluigi.h), less one */
-#define STRIP_MAX 32 /* the strip's entries: the seven partners, the PM64 partners and the Pixls after their hosts */
+/* the strip's entries: the seven partners, the PM64 partners, the Pixls and Luigi's partners after their hosts (34: a
+   32 left Luigi's last two off the strip with the whole party joined) */
+#define STRIP_MAX (7 + (PM64_PARTNER_COUNT - 1) + PORT_SPM_PIXLS + (PORT_SL_FRIENDS - 1))
 /* (the strip's Pixls are the Partner wheel's ids, player_menu.h's 13 are spm.h's, and they fit the mark's four bits) */
 typedef char StripPixlCheck[PORT_STRIP_PIXL(1) == PORT_PIXL_WHEEL_BASE + 1 && PORT_SPM_PIXLS == 13 ? 1 : -1];
 #define EMOTE_GAP 40     /* frames between a player's emotes */
@@ -131,7 +135,9 @@ typedef char StripPixlCheck[PORT_STRIP_PIXL(1) == PORT_PIXL_WHEEL_BASE + 1 && PO
 /* (PAGE_BADGES after PAGE_SCREEN: an online card names its page by number, and Badges is never online) */
 enum { PAGE_HOME, PAGE_CHARACTER, PAGE_SEATS, PAGE_EMOTES, PAGE_CONTROLS, PAGE_SCREEN, PAGE_BADGES };
 /* the home card's buttons */
-enum { B_CHARACTER, B_SEATS, B_EMOTES, B_CONTROLS, B_SCREEN, B_LEAVE, B_BADGES, B_MULTI, B_COUNT };
+enum { B_CHARACTER, B_SEATS, B_EMOTES, B_CONTROLS, B_SCREEN, B_LEAVE, B_BADGES, B_MULTI,
+       B_GO, B_CALL, /* online: beside Mario, everyone here (port/include/port/calls.h) */
+       B_COUNT };
 static int homeCols(void); /* (4 a row; 3 on a card as narrow as a 4:3 picture's bars) */
 #define HOME_COLS homeCols()
 
@@ -485,6 +491,20 @@ static int homeButtons(int port, int* out) {
 #ifdef TTYD_BACKEND_AURORA
     out[n++] = B_CONTROLS;
 #endif
+    if (ownOnline(port) && portCallOn() && seatOf(port) >= 2) {
+        /* (the same list on every screen that shows this card: from what all of them know) */
+        const int mine = portStateSyncSeatPlayer(seatOf(port)), mario = portStateSyncSeatPlayer(1);
+        int s, others = 0;
+        if (mine > 0 && portCallTakes(mine) && portCallTakes(mario)) {
+            out[n++] = B_GO;
+            for (s = 2; s <= PORT_SEATS; s++) {
+                others |= portStateSyncSeatPlayer(s) > 0 && portStateSyncSeatPlayer(s) != mine;
+            }
+            if (others) {
+                out[n++] = B_CALL;
+            }
+        }
+    }
     if (ownOnline(port)) {
         out[n++] = B_SCREEN;
         out[n++] = B_MULTI;
@@ -500,7 +520,7 @@ static int homeButtons(int port, int* out) {
 static const char* buttonName(int b) {
     static const char* const kNames[B_COUNT] = {"Character", "Who's who", "Emotes",   "Controls",
                                                 "Your screen", "Leave the room", "Badges",
-                                                "Multiplayer..."};
+                                                "Multiplayer...", "Go to Mario", "Call everyone"};
     return b >= 0 && b < B_COUNT ? kNames[b] : "";
 }
 
@@ -719,6 +739,19 @@ static void homeAct(int port, int b) {
             psndSFXOn(SFX_OK);
             setPage(port, PAGE_BADGES);
             return;
+        case B_GO:
+        case B_CALL: {
+            const char* why = NULL;
+            if (!portCallSend(b == B_GO ? PORT_CALL_GO_TO : PORT_CALL_EVERYONE, b == B_GO ? portStateSyncSeatPlayer(1) : 0,
+                              &why)) {
+                psndSFXOn(SFX_BACK);
+                m->answer = why;
+                return;
+            }
+            psndSFXOn(SFX_OK);
+            closeMenu(port, "a call");
+            return;
+        }
         case B_MULTI:
             if (!guestGame()) {
                 /* (a test's look on one computer: player 1's Start menu has the page) */
@@ -1179,7 +1212,7 @@ static void mirrorFrame(void) {
         }
         v->answer = NULL;
         if (v->emoteSeen >= 0 && c[6] != v->emoteSeen && (c[6] & 7) >= 1 && (c[6] & 7) <= EMOTES &&
-            !portStateSyncCoopHost()) {
+            !portStateSyncCoopHost() && !portFriendsMuted(player)) {
             /* (the host's game has a guest's emote from its controller already) */
             showEmoteOver(s - 1, c[6] & 7);
         }
@@ -1393,13 +1426,13 @@ static void barsFrame(void) {
         sRowShown = fadeShown(sRowAge, sRowOn);
     }
     {
-        /* seat 1's name while the bars are up, when it follows another game's player's pick (seatName) */
+        /* seat 1's name while the bars are up, when it follows the host's pick (seatName) */
         static int sSaid = -2;
-        const int pick = sBarsUp ? portStateSyncSeatPlayAs(1) : sSaid;
+        const int pick = sBarsUp ? portStateSyncHeroPlayAs() : sSaid;
         if (pick != sSaid) {
             sSaid = pick;
             if (pick >= 0) {
-                printf("[playermenu] seat 1 is player %d's: named %s (their Play as pick)\n",
+                printf("[playermenu] seat 1 is player %d's: named %s (the host's Play as pick)\n",
                        portStateSyncSeatPlayer(1), portPick(pick) != NULL ? portPick(pick)->name : "?");
                 fflush(stdout);
             }
@@ -1884,7 +1917,8 @@ void portPlayerMenuTakePad(PADStatus* pads) {
         if ((a & 0xF8) == EMOTE_MARK) {
             const int e = a & 7;
             pads[port].analogA = 0;
-            if (e >= 1 && e <= EMOTES) {
+            if (e >= 1 && e <= EMOTES &&
+                !(port > 0 && portStateSyncCoopHost() && portFriendsMuted(portStateSyncSeatPlayer(port + 1)))) {
                 showEmote(port, e);
             }
         } else if ((a & 0xF8) == PICK_MARK) {
@@ -2304,8 +2338,8 @@ static void seatFaceAs(int seat, int character, float x, float y, float s, GXCol
 /* a seat's face (seat 1 Mario, or whoever is played; 2-4 the partner, Luigi or a companion) */
 static void seatFace(int seat, float x, float y, float s, GXColor c) {
     if (seat == 1) {
-        /* (online, Mario's seat another game's: its player's pick, not this game's own) */
-        const int pick = portStateSyncSeatPlayAs(1);
+        /* (online, a guest's game: the host's pick, as the hero is drawn, not this game's own) */
+        const int pick = portStateSyncHeroPlayAs();
         portLuigiFaceForce(pick);
         icon(ICON_19E, x, y, s, c);
         portLuigiFaceForce(-1);
@@ -2318,10 +2352,10 @@ static const char* seatName(int seat) {
     int character;
     if (seat == 1) {
         /* whoever is played (Play as: the pick, as the seat's face is; Mario in versus and with Brothers mode on).
-           ("Mario" alone keeps his name in portTrGame: a choice that is a name). Online, when another game's
-           player sits there, that player's pick: a guest playing Mario called a Peach host "1P Mario" (logged in
+           ("Mario" alone keeps his name in portTrGame: a choice that is a name). Online, on a guest's game, the
+           host's pick, as the hero is drawn: a guest playing Mario called a Peach host "1P Mario" (logged in
            barsFrame: this runs only where the bars are drawn, never headless) */
-        const int pick = portStateSyncSeatPlayAs(1);
+        const int pick = portStateSyncHeroPlayAs();
         if (pick >= 0 && portPick(pick) != NULL) {
             return portTrGame(portPick(pick)->name);
         }
@@ -2761,6 +2795,12 @@ static void homeButtonPicture(int port, int b, float cx, float cy, float s, GXCo
         case B_MULTI:
             icon(ICON_19E, cx, cy, 0.62f * s, c); /* (the Multiplayer page's help has it for hosting a room) */
             break;
+        case B_GO:
+            seatFace(1, cx, cy, 0.62f * s, c);
+            break;
+        case B_CALL:
+            bubble(5, cx, cy + 2.0f, 0.85f * s, s > 1.0f, c.r);
+            break;
         case B_BADGES:
             icon(itemDataTable[ITEM_POWER_JUMP].icon_id, cx, cy, 0.62f * s, c); /* (a badge's picture) */
             break;
@@ -2818,6 +2858,15 @@ static void characterDisp(int port, const Menu* m, float x, float top, unsigned 
     int members[STRIP_MAX], states[STRIP_MAX], i;
     const int n = strip(port, members, states);
     const float cx = x + CARD_W / 2.0f, cy = top - HEAD_H - 40.0f;
+    {
+        static int sSaid[PORTS] = {-1, -1, -1, -1}; /* (tests: the strip's length, once each time it changes) */
+        if (port >= 0 && port < PORTS && sSaid[port] != n) {
+            sSaid[port] = n;
+            printf("[playermenu] player %d's Character strip: %d partners (of %d), the last %d\n", port + 1, n,
+                   STRIP_MAX, n > 0 ? members[n - 1] : 0);
+            fflush(stdout);
+        }
+    }
     const float step = 36.0f;
     const GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
     char line[96];

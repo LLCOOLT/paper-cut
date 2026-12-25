@@ -26,6 +26,9 @@ enum {
     W_ITEM = 7,  /* u8 list, s16 id, u8 count */
     W_COUNTS = 8, /* s16 coins, star pieces, shines */
     W_STATS = 9, /* Stats */
+    W_DONE = 10, /* 0.7.1: u8 count, count x WorldDone (port/online_wire.h): what is counted of the lone guests' bundles.
+                    Always a delta's last op, and not in the hash: 0.7.0 leaves it out and is in step all the same.
+                    Never sent while nobody's bundle was counted */
 };
 #define WORLD_HDR 22 /* u32 rev, u32 base, u64 hash, u16 ops, u32 hostSession */
 #define WORLD_MAX 16384
@@ -56,7 +59,84 @@ static struct {
     uint32_t session; /* this host's own (a new one each time it opens a room: a guest's rev from another is
                          nothing to it) */
     unsigned refused; /* progress a guest playing together sent (a protocol error: a newer guest never does) */
+    /* 0.7.1, both: what the host counted of each lone guest's bundles, by session (the newest last) */
+    WorldDone done[WORLD_DONE_MAX];
+    int doneN, doneNew; /* (New: the host's changed since its last delta) */
 } W;
+
+/* a player here now, or whose place is kept, is counted under that name */
+static int worldDoneHere(uint64_t who) {
+    int p;
+    for (p = 2; p <= SS_PLAYERS; p++) {
+        if (ssNetCountName(p) == who) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the host: the bundles counted under that name (ssNetCountName) up to upTo; why (DONE_NO_*): the next one was refused,
+   and those after it, 0 none was */
+static void worldDoneSet(uint64_t who, uint32_t upTo, uint8_t why) {
+    WorldDone d;
+    int i;
+    if (who == 0) {
+        return;
+    }
+    memset(&d, 0, sizeof(d));
+    d.who = who;
+    d.upTo = upTo;
+    d.refused = why != DONE_OK;
+    d.why = why;
+    for (i = 0; i < W.doneN && W.done[i].who != who; i++) {
+    }
+    if (i == WORLD_DONE_MAX) {
+        /* (the one counted longest ago of those not here: a game that comes back under new ids never pushes out a
+           friend's count) */
+        for (i = 0; i < WORLD_DONE_MAX - 1 && worldDoneHere(W.done[i].who); i++) {
+        }
+    }
+    if (i < W.doneN) {
+        memmove(&W.done[i], &W.done[i + 1], (size_t)(W.doneN - i - 1) * sizeof(d));
+        W.doneN--;
+    }
+    W.done[W.doneN++] = d;
+    W.doneNew = 1;
+}
+
+static const WorldDone* worldDoneOf(uint64_t who) {
+    int i;
+    for (i = 0; i < W.doneN; i++) {
+        if (W.done[i].who == who) {
+            return &W.done[i];
+        }
+    }
+    return NULL;
+}
+
+/* the table as it crosses (u8 count, the entries), and back: the bytes read, 0 none that make sense */
+static size_t worldDonePut(uint8_t* out) {
+    out[0] = (uint8_t)W.doneN;
+    memcpy(out + 1, W.done, (size_t)W.doneN * sizeof(WorldDone));
+    return 1 + (size_t)W.doneN * sizeof(WorldDone);
+}
+static size_t worldDoneGet(const uint8_t* p, size_t n) {
+    int i;
+    if (n < 1 || p[0] > WORLD_DONE_MAX || n < 1 + p[0] * sizeof(WorldDone)) {
+        return 0;
+    }
+    W.doneN = p[0];
+    memcpy(W.done, p + 1, p[0] * sizeof(WorldDone));
+    for (i = 0; i < W.doneN; i++) {
+        WorldDone* d = &W.done[i];
+        if (d->refused != 0 || d->why != DONE_OK) {
+            d->refused = 1;
+            d->why = d->why == DONE_OK || d->why >= DONE_NO_COUNT ? DONE_NO_VALUE : d->why;
+        }
+    }
+    return 1 + p[0] * sizeof(WorldDone);
+}
+#define WORLD_DONE_BYTES (1 + 1 + WORLD_DONE_MAX * sizeof(WorldDone))
 
 static int worldHasMirror(void) {
     return W.have;
@@ -188,7 +268,7 @@ static int worldLogReplay(int to, uint32_t rev) {
 /* ---- the host: its world out ---- */
 
 typedef struct WorldOut {
-    uint8_t buf[WORLD_MAX];
+    uint8_t buf[WORLD_MAX + WORLD_DONE_BYTES]; /* (W_DONE's room kept past WORLD_MAX) */
     size_t n;
     unsigned ops;
 } WorldOut;
@@ -197,8 +277,14 @@ static void worldFlush(WorldOut* o) {
     uint32_t base;
     unsigned long long hash;
     uint16_t ops;
-    if (o->ops == 0) {
+    if (o->ops == 0 && !W.doneNew) {
         return;
+    }
+    if (W.doneNew) {
+        W.doneNew = 0;
+        o->buf[o->n] = W_DONE;
+        o->n += 1 + worldDonePut(o->buf + o->n + 1);
+        o->ops++;
     }
     base = W.outRev;
     W.outRev++;
@@ -217,7 +303,7 @@ static void worldFlush(WorldOut* o) {
 }
 
 static void worldReserve(WorldOut* o, size_t n) {
-    if (o->n + 1 + n > sizeof(o->buf)) {
+    if (o->n + 1 + n > WORLD_MAX) {
         worldFlush(o); /* (a delta that doesn't fit one message: the next revision takes the rest) */
     }
 }
@@ -357,15 +443,25 @@ static int worldShadowOwned(void) {
 
 /* the host: its whole world, at its revision, to a guest (SS_ALL: every one) */
 static void worldSnapshot(int to) {
-    static uint8_t sBuf[16 + sizeof(Progress)];
+    static uint8_t sBuf[16 + sizeof(Progress) + WORLD_DONE_BYTES];
+    size_t n = 16 + sizeof(Progress);
     unsigned long long hash;
+    if (getenv("TTYD_SYNC_WORLD_HOLD") != NULL && G.frame < (unsigned)atoi(getenv("TTYD_SYNC_WORLD_HOLD"))) {
+        /* (tests: $TTYD_SYNC_WORLD_HOLD=<frame>: the host's whole world not sent before it, as a guest whose join is
+           slow has not taken it when the pick comes) */
+        ssLog("test: the host's whole world held back");
+        return;
+    }
     worldOut(); /* (this frame's changes first: the snapshot is the world as sent, at the revision sent) */
     hash = worldHash(&G.shadow);
     memcpy(sBuf, &W.outRev, 4);
     memcpy(sBuf + 4, &W.session, 4);
     memcpy(sBuf + 8, &hash, 8);
     memcpy(sBuf + 16, &G.shadow, sizeof(Progress));
-    ssNetSendRelTo(to, SS_R_WSNAP, sBuf, sizeof(sBuf));
+    if (W.doneN > 0) {
+        n += worldDonePut(sBuf + n); /* (after the world: an older game reads no further) */
+    }
+    ssNetSendRelTo(to, SS_R_WSNAP, sBuf, n);
     if (to == SS_ALL) {
         ssLog("world: the whole world at rev %u to every player (story %d)", W.outRev, G.shadow.gsw0);
     } else {
@@ -662,18 +758,37 @@ int ssWorldMirrorHeld(void) {
 /* each frame's end: the pin, where this game takes the host's world now (the field: a battle's or a scene's
    world is the battle's until it ends, as the host's deltas wait meanwhile) */
 static void worldPinFrame(void) {
+    static uint32_t sLetGo; /* the mirror let go for a mode; then the frame this game was together again (0: not) */
+    static uint32_t sBackAt;
+    if (!G.on || ssNetIsHost() || W.have) {
+        sLetGo = sBackAt = 0;
+    }
     if (G.on && (!coopTogether() || modeHold())) {
         /* (a party game, a mode's lent loadout: the world each game's own meanwhile; the host's whole world comes
            again after) */
         W.hostOn = 0;
         if (W.have && !ssNetIsHost()) {
             W.have = 0;
+            sLetGo = 1;
             ssLog("world: playing apart for now: the mirror let go");
         }
+        sBackAt = 0;
         return;
+    }
+    if (sLetGo && worldOn()) {
+        /* (the host out of the mode first, its world sent while this game was still in it: let go, and nothing sent it
+           again until the digests said drift, ten seconds in which what the host changed didn't show here. The host's
+           pick usually brings it: asked for only when it hasn't) */
+        if (sBackAt == 0) {
+            sBackAt = G.frame != 0 ? G.frame : 1;
+        } else if (G.frame - sBackAt >= 60) {
+            sLetGo = sBackAt = 0;
+            worldAskWhole("playing together again");
+        }
     }
     if (worldMirrorHeld() && !relMustWait(SS_R_WORLD) && G.seq == SEQ_GAME) {
         worldPin();
+        partyPin(); /* (HP, FP, Star Power and the worn badges: statesync_party_pc.inc) */
     }
 }
 
@@ -759,6 +874,14 @@ static void worldApplyOps(const uint8_t* p, size_t n, unsigned ops) {
                 memcpy(&m->stats, p + at, sizeof(Stats)); /* (as the host has them: the pin clamps its copy) */
                 at += sizeof(Stats);
                 break;
+            case W_DONE: {
+                const size_t k = worldDoneGet(p + at, n - at);
+                if (k == 0) {
+                    return;
+                }
+                at += k;
+                break;
+            }
             default:
                 ssLog("world: op %d not known: the rest of rev %u left out", op, W.rev);
                 return;
@@ -883,6 +1006,22 @@ static void worldRel(const uint8_t* p, size_t n) {
     worldPinFrame();
 }
 
+/* tests (the fuzzer): the head of the delta this guest's mirror wants next, changing nothing: its bytes, 0 none */
+size_t ssWorldNext(uint8_t* out) {
+    const uint32_t rev = W.rev + 1;
+    const unsigned long long hash = W.have ? worldHash(&W.mirror) : 0;
+    const uint16_t ops = 1;
+    if (!W.have || ssNetIsHost()) {
+        return 0;
+    }
+    memcpy(out, &rev, 4);
+    memcpy(out + 4, &W.rev, 4);
+    memcpy(out + 8, &hash, 8);
+    memcpy(out + 16, &ops, 2);
+    memcpy(out + 18, &W.hostSession, 4);
+    return WORLD_HDR;
+}
+
 /* a guest: the host's whole world */
 static void worldSnapRel(const uint8_t* p, size_t n) {
     uint32_t rev, session;
@@ -904,6 +1043,8 @@ static void worldSnapRel(const uint8_t* p, size_t n) {
     }
     memcpy(&W.mirror, p + 16, sizeof(Progress)); /* (exactly the host's: its hash is the host's; what the pin
                                                      writes into this game is kept to the game's ranges there) */
+    W.doneN = 0;
+    (void)worldDoneGet(p + 16 + sizeof(Progress), n - 16 - sizeof(Progress));
     W.rev = rev;
     W.hostSession = session;
     W.hash = hash;
@@ -922,6 +1063,12 @@ static void worldSnapRel(const uint8_t* p, size_t n) {
         /* (the co-op guest's bookkeeping: its own file to go back to, the area's, the join's step 4. The host's
            whole world says it plays together, whatever this game has heard of the host's pick yet) */
         takeSnapshot(&W.mirror);
+    } else if (!sHostWorld) {
+        /* (a watcher's game holds the host's world too, the pin writes it: never saved over its own file, and its own
+           game to go back to) */
+        ownKeepTry(1);
+        K.ownSlot = coopOwnFile();
+        sHostWorld = 1;
     }
     readProgress(&G.shadow);
     ssLog("world: the host's whole world taken at rev %u (story %d%s)", rev, W.mirror.gsw0,
@@ -975,6 +1122,8 @@ typedef struct WorldCarry {
     int have;
     uint32_t rev, session;
     Progress mirror;
+    WorldDone done[WORLD_DONE_MAX];
+    int doneN;
 } WorldCarry;
 static WorldCarry sCarry;
 static int sCarried; /* (put: the file's game that begins next keeps the shadow; what differs goes out as a delta) */
@@ -991,6 +1140,8 @@ static void worldCarryTake(void) {
     sCarry.rev = W.rev;
     sCarry.session = W.hostSession;
     sCarry.mirror = W.mirror;
+    memcpy(sCarry.done, W.done, sizeof(sCarry.done));
+    sCarry.doneN = W.doneN;
 }
 
 static void worldCarryPut(void) {
@@ -1002,10 +1153,31 @@ static void worldCarryPut(void) {
     worldLogClear();
     W.session = sCarry.session;
     W.outRev = sCarry.rev;
+    memcpy(W.done, sCarry.done, sizeof(W.done)); /* (what the old host counted stays counted) */
+    W.doneN = sCarry.doneN;
     W.hostOn = 1;
     G.shadow = sCarry.mirror; /* (the world as sent: this game's own changes from it go out as the next revision) */
     ssLog("world: this game hosts the world from its mirror: the old host's session %08x, rev %u (hash %016llx)",
           sCarry.session, sCarry.rev, worldHash(&sCarry.mirror));
+}
+
+/* a host that lets its room go for a guest and then hosts it again after all (hoRevert): its game still has what those
+   bundles brought, so what was counted of them stays counted. Kept as it leaves, put back once it hosts */
+static WorldDone sDoneKept[WORLD_DONE_MAX];
+static int sDoneKeptN;
+
+static void worldDoneKeep(void) {
+    memcpy(sDoneKept, W.done, sizeof(sDoneKept));
+    sDoneKeptN = W.doneN;
+}
+
+static void worldDoneBack(void) {
+    memcpy(W.done, sDoneKept, sizeof(W.done));
+    W.doneN = sDoneKeptN;
+    W.doneNew = W.doneN > 0;
+    if (W.doneN > 0) {
+        ssLog("world: the room hosted again: what was counted of %d players' bundles stays counted", W.doneN);
+    }
 }
 
 /* the room's over (left, a new room): the mirror is nothing now; a host's next room is a new session */

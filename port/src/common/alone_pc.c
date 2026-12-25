@@ -3,6 +3,7 @@
 #include "port/alone.h"
 #include "port/brothers.h"
 #include "port/gameplus.h"
+#include "port/open_world.h"
 #include "port/players.h"
 #include "port/save_words.h"
 #include "port/statesync.h"
@@ -128,6 +129,14 @@ void portAloneSceneNeedsPartner(const char* why) {
         marioPartyEntry((PartyId)last); /* (partyEntryMain ends alone) */
     }
     setOn(0, why, last);
+}
+
+int portAloneStandsIn(void) {
+    const MarioWork* mario = marioGetPtr();
+    if (gp == NULL || mario == NULL || mario->characterId != 0 || mario->currPartySlotId[0] >= 0 || marioBgmodeChk()) {
+        return 0;
+    }
+    return portAloneOn() || (portOpenOn() && lastPartner() == 0);
 }
 
 int portAloneLoadPartner(int saved) {

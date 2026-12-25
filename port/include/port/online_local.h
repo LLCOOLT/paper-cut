@@ -12,7 +12,7 @@ static const char* const kPortOnlineLocalKeys[] = {
     "cloud_sync", "rumble", "phone_rumble", "touch_", "auto_run", "stick_fixed", "tap_a", "orientation",
     "safe_area", "ff_", "launcher_skip", "dump_textures", "key2_", "menu_language", "speedrun_timer", "timer_",
     "split_category", "livesplit", "memory_watch", "achievements", "button_prompts", "aspect_", "hud_scale",
-    "text_scale", "aniso", "lod_bias", "texture_upscale", "supersample", "post_filter", "paper_grain", "vrr", "perf_overlay",
+    "text_scale", "aniso", "lod_bias", "texture_upscale", "supersample", "post_filter", "paper_grain", "vrr", "even_pacing", "perf_overlay",
     "hdr", "collectible_tracker", "sell_helper", "menu_mouse", "quick_resume", "save_backups", "sharp_text",
     "update_check", "window_", "jukebox", "cosmetic", "mirror", "free_cam", "input_display", "second_screen",
     "companion", "ac_cue", "controller_haptics", "crowd_", "custom_music", "settings_hint", "game_sound_mode", "speakers",
@@ -34,7 +34,7 @@ static const char* const kPortOnlineLocalKeys[] = {
     /* 0.5.0's own look and sound, and this device's: the picture's bloom and ray-traced light, the sound's
        rate, the Paper Mario 64 soundtrack, the talk blips, the texture pack's memory, the touchpad, the
        handheld's one-time preset, the save before the device sleeps */
-    "bloom", "rt_lighting", "audio_48k", "pm64_music", "pm64_sfx", "pm64_sfx_general", "pm64_sfx_jump", "pg_talk_blips", "texture_pack_memory", "touchpad_scroll",
+    "bloom", "rt_lighting", "audio_48k", "pm64_music", "pm64_sfx", "pm64_sfx_general", "pm64_sfx_jump", "pm64_sfx_hammer", "pg_talk_blips", "texture_pack_memory", "touchpad_scroll",
     "handheld_preset", "save_before_sleep",
     /* stereoscopic 3D: the picture for two eyes (this player's screen or glasses) */
     "stereo_",
@@ -54,6 +54,8 @@ static const char* const kPortOnlineLocalKeys[] = {
     "online_direct",
     /* 0.6.0: "Show my room on this network" (port/lan_find.h): each player's own */
     "online_lan",
+    /* 0.7.1's online parts' switches (port/online_switch.h): each game says for itself what it takes */
+    "onl_",
     /* 0.6.0: the Switch remake's soundtrack, from this player's own files (port/remake_music.h) */
     "remake_music",
     /* 0.6.0: the remake's sound effects, from this player's own files (port/remake_sfx.h) */
@@ -88,6 +90,18 @@ static const char* const kPortOnlineLocalKeys[] = {
        soundtrack's places' picks (place_music.txt beside the settings), the remake's art gallery from their own
        files, and Nostalgic Tunes' switch (a badge worn only puts the disc's music back for its wearer) */
     "pm64_sprite_smooth", "side_bar_info", "place_music", "remake_gallery", "nostalgic_tunes",
+    /* 0.7.1's looks and texts, this player's own (a shared battle took a guest's ponytail and gold off, and the
+       Rules list said the room plays on the host's Day and night): Peach's hairstyle, Gold, Play as from Super Paper
+       Mario's sprites (and its first-time word), day and night with its clock, the names and tags over who speaks,
+       the Tattle log's counts, where an item is sold, the place banners, the textures of a linked pack */
+    "peach_ponytail", "gold_look", "spm_playas", "daynight", "who_speaks", "tattle_counts", "shop_ledger",
+    "area_banner", "linked_tex",
+    /* 0.7.1's controls: the partner wheel on L, the jump button held for the Spring Jump */
+    "wheel_on_l", "hold_spring",
+    /* 0.7.1: the Great Tree's own music (only what is heard: "remake_" below made it a session rule) */
+    "remake_great_tree_music",
+    /* the settings file's own marks (an upgrade's step done once), never a rule */
+    "field_text_071", "pm64_boss_music_071", "remake_rules_071", "place_names_071", "battle_themes_071",
 };
 
 /* The session's field rules: the host's in every game for the whole session, not only in shared
@@ -104,6 +118,8 @@ static const char* const kPortOnlineSessionKeys[] = {
     "rules_pit_shop", "rules_bandit_returns",
     /* how high a level-up raises HP, FP and BP (and level sync's ceilings with them): the host's rule too */
     "stat_caps",
+    /* Luigi's challenge: what a badge costs to wear (port/luigi_challenge.h), and its starting BP */
+    "challenge_luigi",
     /* how high Luigi jumps (when he is the pick): a ledge he reaches is the host's rule too */
     "luigi_high_jump",
     /* how far the Paper Mario 64 partners' field abilities reach (pm64_field_pc.c): the host's rule too */
@@ -114,8 +130,9 @@ static const char* const kPortOnlineSessionKeys[] = {
        so two games of one session could differ in the field): Console-accurate's lock-out (it turns level_sync,
        chaos_mode and the fun toggles off), the Director's Cut's enemies, stock and pipe, every remake_ room and
        field change (pipes, blocks, ambushes, merchants, enemies' notice, field projectiles, the field hammer:
-       "remake_" takes remake_balance in too), every rules_ rule, the daily shop specials, the Pit's pay, the
-       battle grades' coins, the remix's enemies and badge draft, moon gravity's jumps (as luigi_high_jump), and
+       "remake_" takes remake_balance in too), every rules_ rule (0.7.1's too: the Glitz Pit's pay and
+       conditions, mercy, the audience's gifts, status turns, running again, Merlee, enemy levels, badge prices), the
+       daily shop specials, the Pit's pay, the battle grades' coins, the remix's enemies and badge draft, moon gravity's jumps (as luigi_high_jump), and
        Brothers mode's Luigi in the field */
     "console_accurate", "directors_cut", "remake_", "rules_", "daily_specials", "pit_plus", "battle_grades", "remix_",
     "fun_moon_gravity", "brothers_mode", "rs_xnaut_crowd",
@@ -125,6 +142,8 @@ static const char* const kPortOnlineSessionKeys[] = {
     /* the scenes skipped and the fixed random numbers: every guest is pulled into the host's scenes and shared
        battles, so these match the host's (the daily specials' day is the host's too: its roster, statesync_pc.c) */
     "skip_scenes", "rng_fixed", "rng_seed",
+    /* 0.7.1: whether there is a Star Finder badge (as pc_badges), and which of the Glitz Pit's rooms are open */
+    "star_finder", "glitz_champ_pass",
     /* which modes there are (port/include/port/labs.h's PortModeInfo): the host's Modes list and hosts in the world */
     "mode_on_",
 };

@@ -31,6 +31,7 @@
 #include "port/spm_foes.h"   /* a Super Paper Mario enemy's own model */
 #include "port/superluigi.h" /* Luigi's partners' */
 #include "port/settings.h"
+#include "port/place_names.h"
 #include "port/tr.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
@@ -955,7 +956,9 @@ static void mapPanel(float x, float top, float w, float h) {
     char tag[48];
     box(x, top, w, h);
     snprintf(tag, sizeof(tag), "menu_monosiri_%s", gp->currentAreaName);
-    textMid(x + w / 2.0f, top - 8.0f, 0.75f, kBlack, w - 24.0f, 0, msgSearch(tag));
+    textMid(x + w / 2.0f, top - 8.0f, 0.75f, kBlack, w - 24.0f, 0,
+            portPlaceNameOwnRoom(gp->currentMapName) != NULL ? portTrGame(portPlaceNameOwnRoom(gp->currentMapName))
+                                                             : msgSearch(tag));
     if (sMapWorld) {
         worldMapDisp(x + 8.0f, top - 32.0f, w - 16.0f, h - 40.0f);
     } else {

@@ -2,9 +2,12 @@
  * the addresses heard in rooms, and the relay's box asked (the transport: Aurora's port/settings/features/letters.cpp,
  * or the tests' stand-in). Plain C, every build; nothing here touches the game. */
 #include "port/letters.h"
+#include "port/bg_write.h"
 #include "port/labs.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
+#include "port/friends.h"
+#include "port/online_direct.h"
 #include "port/notes.h"
 #include "port/online.h"
 #include "port/online_social.h"
@@ -15,6 +18,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
+#include <pthread.h>
+#endif
 
 void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture (a literal: kept) */
 
@@ -131,25 +142,18 @@ static int makeBox(void) {
 }
 
 static void saveLetters(void) {
-    char file[1024], tmp[1040];
-    FILE* f;
-    int i;
+    /* (written by the writer thread, whole or not at all: a busy disk held the game's frame here) */
+    static char text[128 + PORT_LETTERS_MAX * 128];
+    char file[1024];
+    int i, n;
     path("letters.txt", file, sizeof(file));
-    snprintf(tmp, sizeof(tmp), "%s.new", file);
-    f = portFopen(tmp, "w");
-    if (f == NULL) {
-        return;
-    }
-    fprintf(f, "# Paper Cut: letters from friends, newest first: id, from, phrase, word, sent, unread\n");
-    for (i = 0; i < L.count; i++) {
+    n = snprintf(text, sizeof(text), "# Paper Cut: letters from friends, newest first: id, from, phrase, word, sent, unread\n");
+    for (i = 0; i < L.count && n < (int)sizeof(text) - 128; i++) {
         const Letter* l = &L.letters[i];
-        fprintf(f, "%s %s %d %d %lld %d\n", l->id, l->from, l->phrase, l->word, l->sent, l->unread);
+        n += snprintf(text + n, sizeof(text) - (size_t)n, "%s %s %d %d %lld %d\n", l->id, l->from, l->phrase, l->word,
+                      l->sent, l->unread);
     }
-    if (!portCloseWritten(f)) {
-        portRemove(tmp); /* (a full disk: letters.txt stays as it was) */
-        return;
-    }
-    portRename(tmp, file);
+    portBgReplace(file, text, (size_t)n);
 }
 
 /* past their week: gone */
@@ -229,6 +233,7 @@ void portLettersHeard(int player, const char* address) {
         printf("[letters] player %d's letters address heard\n", player);
         fflush(stdout);
     }
+    portFriendsMailHeard(player, address);
 }
 
 const char* portLettersOf(int player) {
@@ -256,16 +261,17 @@ void portLettersAnswer(int request, int status, const char* text) {
 
 /* the box's letters ("letters <N>", then "<ID> <FROM> <PHRASE> <WORD> <SENT>" lines) taken in */
 static void tookLetters(const char* text) {
-    int fresh = 0;
+    int fresh = 0, muted = 0;
     const char* at = strchr(text, '\n');
-    char firstFrom[64] = "";
     while (at != NULL && at[1] != '\0') {
         Letter l;
         char from[32];
         int i, known = 0;
         memset(&l, 0, sizeof(l));
         if (sscanf(at + 1, "%15s %31s %d %d %lld", l.id, from, &l.phrase, &l.word, &l.sent) == 5 && addressOk(from) &&
-            l.phrase >= 0 && l.phrase < 256 && l.word >= 0 && l.word < 1024) {
+            l.phrase >= 0 && l.phrase < 256 && l.word >= 0 && l.word < 1024 && portFriendsLetterMuted(from)) {
+            muted++; /* (someone muted, or a friend removed: never shown) */
+        } else if (l.id[0] != '\0' && addressOk(from) && l.phrase >= 0 && l.phrase < 256 && l.word >= 0 && l.word < 1024) {
             snprintf(l.from, sizeof(l.from), "%s", from);
             l.unread = 1;
             for (i = 0; i < L.count; i++) {
@@ -279,17 +285,17 @@ static void tookLetters(const char* text) {
                 L.letters[0] = l;
                 L.count++;
                 fresh++;
-                if (firstFrom[0] == '\0' && !portFriendsNameOfMail(from, firstFrom, sizeof(firstFrom))) {
-                    snprintf(firstFrom, sizeof(firstFrom), "%s", "?");
-                }
             }
         }
         at = strchr(at + 1, '\n');
     }
     dropOld();
+    if (muted > 0) {
+        printf("[letters] %d left out (muted)\n", muted);
+    }
     if (fresh > 0) {
         saveLetters();
-        printf("[letters] %d new letter%s (the first from '%s')\n", fresh, fresh == 1 ? "" : "s", firstFrom);
+        printf("[letters] %d new letter%s\n", fresh, fresh == 1 ? "" : "s");
         fflush(stdout);
         portCoopNotice(fresh == 1 ? "A letter from a friend came: read it at the Mailbox SP."
                                   : "Letters from friends came: read them at the Mailbox SP.");
@@ -345,19 +351,73 @@ static void answered(int status, const char* text) {
     }
 }
 
+/* the tests' stand-in, asked on a thread of its own: it has 3 s to answer, and on a busy PC the game's frame stood for
+   all of them, a minute into every online row */
+typedef struct TestAsk {
+    int request;
+    char where[64], body[1024];
+} TestAsk;
+
+#ifdef _WIN32
+static DWORD WINAPI testAsk(LPVOID p) {
+#else
+static void* testAsk(void* p) {
+#endif
+    TestAsk* a = (TestAsk*)p;
+    char* out = (char*)calloc(1, sizeof(L.answer));
+    const int status = out != NULL ? ssNetTestAsk(a->where, a->body, out, sizeof(L.answer)) : 0;
+    portLettersAnswer(a->request, status, out);
+    free(out);
+    free(a);
+    return 0;
+}
+
+static int testAskStart(const char* where, const char* body, int request) {
+    TestAsk* a = (TestAsk*)calloc(1, sizeof(TestAsk));
+    int started = 0;
+    if (a == NULL) {
+        return 0;
+    }
+    a->request = request;
+    snprintf(a->where, sizeof(a->where), "%s", where);
+    snprintf(a->body, sizeof(a->body), "%s", body);
+#ifdef _WIN32
+    {
+        HANDLE t = CreateThread(NULL, 0, testAsk, a, 0, NULL);
+        if (t != NULL) {
+            CloseHandle(t);
+            started = 1;
+        }
+    }
+#else
+    {
+        pthread_t t;
+        if (pthread_create(&t, NULL, testAsk, a) == 0) {
+            pthread_detach(t);
+            started = 1;
+        }
+    }
+#endif
+    if (!started) {
+        free(a);
+    }
+    return started;
+}
+
 /* the request on its way: 1, or 0 (no way to the relay) */
 static int ask(int what, const char* to, const char* body) {
     char where[64];
     snprintf(where, sizeof(where), "/mail?to=%s", to);
     if (getenv("TTYD_SYNC_TEST_RELAY") != NULL) {
         /* (the tests' stand-in, before the services' address: the tests point that at nothing, port 9, and the
-           Aurora build always has its poster, so every letter went there and none reached the stand-in.
-           Asked here and now, on the game's thread) */
-        static char out[4096];
-        const int status = ssNetTestAsk(where, body, out, sizeof(out));
+           Aurora build always has its poster, so every letter went there and none reached the stand-in) */
         L.busy = what;
-        answered(status, out);
-        return 1;
+        L.request++;
+        if (testAskStart(where, body, L.request)) {
+            return 1;
+        }
+        L.busy = 0;
+        return 0;
     }
     if (sPost != NULL) {
         L.busy = what;
@@ -371,7 +431,7 @@ static int ask(int what, const char* to, const char* body) {
 static void check(void) {
     char body[64];
     load();
-    if (L.busy || L.address[0] == '\0' || portFriendsCount() == 0) {
+    if (L.busy || L.address[0] == '\0' || (portFriendsCount() == 0 && portPalCount() == 0)) {
         return; /* (no address said in a room yet, or nobody to write: no box anyone could have written to) */
     }
     snprintf(body, sizeof(body), "take %s", L.key);
@@ -530,7 +590,7 @@ void portLettersFrame(void) {
             L.heard[p][0] = '\0';
         }
     }
-    if (portStateSyncLinked() && mask != 0 && (mask != L.saidMask || L.frame - L.saidAt >= SAY_FRAMES)) {
+    if (portStateSyncLinked() && mask != 0 && portDirectStrangers() == 0 && (mask != L.saidMask || L.frame - L.saidAt >= SAY_FRAMES)) {
         L.saidMask = mask;
         L.saidAt = L.frame;
         portStateSyncMailSay(portLettersAddress());
@@ -540,7 +600,7 @@ void portLettersFrame(void) {
     testFrame();
     if (L.frame == FIRST_CHECK_FRAMES || (L.frame > FIRST_CHECK_FRAMES && L.frame - FIRST_CHECK_FRAMES == L.nextCheck)) {
         L.nextCheck = L.frame - FIRST_CHECK_FRAMES + CHECK_FRAMES;
-        if (portFriendsCount() > 0) {
+        if (portFriendsCount() > 0 || portPalCount() > 0) {
             check();
         }
     }

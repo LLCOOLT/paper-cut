@@ -3,6 +3,8 @@
 // the default, fair or poor or reconnecting; Never), and Copy diagnostics, the same short text for a report as
 // the Multiplayer page's (the build, the protocol, the connection, the join's steps, the last online lines;
 // names and the code's secret half left out) to the clipboard. Nothing is sent anywhere.
+#include "port/net_feel.h"
+#include "port/offscreen.h"
 #include "port/online_status.h"
 #include "port/settings.h"
 #include "port/tr.h"
@@ -15,6 +17,10 @@ namespace {
 
 const char* kChoices[] = {"Always", "When it's bad", "Never"};
 const char* sAnswer; // the last copy's answer (English)
+#if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
+#define RECORDINGS_FOLDER 1 // (a phone has no folder to open: Report a problem's zip has the newest recording)
+char sFolderSaid[1200];
+#endif
 
 void section(int inGame) {
   (void)inGame;
@@ -28,6 +34,18 @@ void section(int inGame) {
     ImGui::SameLine();
     ImGui::TextDisabled("%s", portTr(sAnswer));
   }
+#ifdef RECORDINGS_FOLDER
+  if (portNetFeelAny() &&
+      (ImGui::Button(portTrLabel("Open the recordings folder##online_feel")) || portui::testPress("online_feel"))) {
+    sFolderSaid[0] = '\0';
+    if (!portOpenFolder(portNetFeelFolder())) {
+      portOpenError(sFolderSaid, sizeof(sFolderSaid), portNetFeelFolder(), true);
+    }
+  }
+  if (sFolderSaid[0] != '\0') {
+    ImGui::TextWrapped("%s", sFolderSaid);
+  }
+#endif
 }
 
 const bool sAdded = [] {
